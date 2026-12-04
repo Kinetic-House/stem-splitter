@@ -71,7 +71,7 @@ def main(folder: str, out: str = "", limit: int = 0, threshold_db: float = -20.0
 
     def results(ts):
         inputs = (t.read_bytes() for t in ts)  # read lazily so 20 GB never sits in memory
-        outputs = splitter.split.map(inputs, kwargs={"threshold_db": threshold_db}, return_exceptions=True, wrap_returned_exceptions=False)
+        outputs = splitter.split.map(inputs, kwargs={"threshold_db": threshold_db}, return_exceptions=True)
         yield from zip(ts, outputs)
 
     summary = batch.run(tracks, out_dir, results)

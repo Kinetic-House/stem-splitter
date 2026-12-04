@@ -9,6 +9,7 @@ import hashlib
 import os
 import shutil
 import subprocess
+import tempfile
 import urllib.request
 from pathlib import Path
 
@@ -85,12 +86,19 @@ def load_model(ckpt: Checkpoint, weights_path: Path, device: str):
 
 def decode_audio(path_or_bytes: Path | bytes, sample_rate: int) -> np.ndarray:
     """Decode any format with ffmpeg to float32 stereo at ``sample_rate``. Returns (2, samples)."""
-    cmd = ["ffmpeg", "-nostdin", "-v", "error", "-i", "pipe:0", "-f", "f32le", "-ac", "2", "-ar", str(sample_rate), "pipe:1"]
-    data = path_or_bytes.read_bytes() if isinstance(path_or_bytes, Path) else path_or_bytes
-    proc = subprocess.run(cmd, input=data, capture_output=True, check=False)
-    if proc.returncode != 0 or not proc.stdout:
-        raise RuntimeError(f"ffmpeg could not decode audio: {proc.stderr.decode(errors='replace')[:300]}")
-    return np.frombuffer(proc.stdout, dtype=np.float32).reshape(-1, 2).T.copy()
+    # Temp files, not stdin/stdout pipes: piping both ways deadlocked ffmpeg inside Modal containers.
+    with tempfile.TemporaryDirectory() as tmp:
+        src = Path(tmp) / "in"
+        dst = Path(tmp) / "out.f32"
+        if isinstance(path_or_bytes, Path):
+            src = path_or_bytes
+        else:
+            src.write_bytes(path_or_bytes)
+        cmd = ["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(src), "-f", "f32le", "-ac", "2", "-ar", str(sample_rate), str(dst)]
+        proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=300, check=False)
+        if proc.returncode != 0 or not dst.exists() or dst.stat().st_size == 0:
+            raise RuntimeError(f"ffmpeg could not decode audio: {proc.stderr.decode(errors='replace')[:300]}")
+        return np.fromfile(dst, dtype=np.float32).reshape(-1, 2).T.copy()
 
 
 def _window(chunk: int, fade: int):
