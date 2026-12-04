@@ -17,7 +17,7 @@ All stems go into one flat `Stems` folder. Each stem's filename is the stem labe
 
 ## Consequences
 
-- Stage 3 must run on the files after Mixed In Key, never on the stage 1 output, so the key and tempo are in the name.
+- Stem split runs on the cleaned, Mixed In Key-prefixed filenames (ADR 0015), so the key and tempo are in the stem names.
 - The app never parses or rewrites the Mixed In Key part of the name; it is treated as opaque text. This keeps working if Andy changes Mixed In Key's naming template (for example to Camelot keys).
 - Filename labels are lowercase: `vocals` (Acapella stem), `tonal` (Tonal stem), `drums` (Drums stem).
 - Name collisions (two tracks with the same Mixed In Key name) get a ` (2)` suffix rather than overwriting.
