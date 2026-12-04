@@ -17,7 +17,9 @@ from stemsplit.rename import Proposal, _dedupe, apply, clean_part, parse_filenam
         ("www.musicsite.com - Sade - Kiss Of Life", ("Sade", "Kiss Of Life")),
         ("SADE - SMOOTH OPERATOR", ("Sade", "Smooth Operator")),
         ("Simon & Garfunkel – The Boxer", ("Simon & Garfunkel", "The Boxer")),
-        ("Dancing With Myself", None),
+        ("Dancing With Myself", (None, "Dancing With Myself")),
+        ("06 - Mr. Wrong", (None, "Mr. Wrong")),
+        ("09 Cousin of Mine", (None, "Cousin of Mine")),
     ],
 )
 def test_parse_filename(stem, expected):
@@ -80,3 +82,11 @@ def test_numbers_removed_after_prefix_only(tmp_path):
     p = propose(f)
     assert p.new_name == "Bm - 120 - Sade - Sweetest Taboo.mp3"
     assert "numbers removed" in p.note
+
+
+def test_artist_left_out_when_unsure(tmp_path):
+    from stemsplit.rename import propose
+
+    f = tmp_path / "Bb - 90 - 09 Cousin of Mine.mp3"
+    f.write_bytes(b"x")  # no tags, filename has no artist
+    assert propose(f).new_name == "Bb - 90 - Cousin of Mine.mp3"

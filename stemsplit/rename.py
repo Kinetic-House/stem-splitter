@@ -97,23 +97,23 @@ def needs_loose_split(stem: str) -> bool:
     return len([p for p in _DASH.split(_prepare(stem)) if p.strip()]) < 2
 
 
-def parse_filename(stem: str) -> tuple[str, str] | None:
+def parse_filename(stem: str) -> tuple[str | None, str] | None:
     """Return (artist, title) parsed from a filename without extension, or None.
 
     Splits on spaced dashes. If there are none, falls back to the first bare hyphen
     ("Sade-Sweetest Taboo"); callers flag those for review since "Jay-Z" style names
-    can be split wrongly.
+    can be split wrongly. Purely numeric parts are track numbers and are dropped; if
+    only a title is left, artist is None.
     """
     text = _prepare(stem)
     pieces = _DASH.split(text)
     if len([p for p in pieces if p.strip()]) < 2 and "-" in text:
         pieces = text.split("-", 1)
-    parts = [p for p in (clean_part(p) for p in pieces) if p]
-    # A leftover purely numeric first part ("01 - Artist - Song") is a track number.
-    while len(parts) > 2 and parts[0].isdigit():
-        parts.pop(0)
-    if len(parts) < 2:
+    parts = [p for p in (clean_part(p) for p in pieces) if p and not p.isdigit()]
+    if not parts:
         return None
+    if len(parts) == 1:
+        return None, parts[0]
     return parts[0], parts[1]
 
 
@@ -160,46 +160,68 @@ def _same(a: tuple[str, str], b: tuple[str, str]) -> bool:
 
 
 def propose(path: Path, acoustid_key: str | None = None) -> Proposal:
+    """Propose ``Key - Tempo - Artist - Song``. When the artist is uncertain it is
+    left out, giving ``Key - Tempo - Song`` (ADR 0017)."""
     ext = path.suffix.lower()
     prefix, rest = split_mik_prefix(path.stem)
     lead = f"{prefix} - " if prefix else ""
     tag_artist, tag_title = read_tags(path)
     from_tags = None
+    tags_messy = False
     if _sane(tag_artist) and _sane(tag_title):
         a, t = clean_part(tag_artist), clean_part(tag_title)
         if a and t:
             from_tags = (a, t)
+            # Track numbers etc. inside the title tag mean the tags were filled in carelessly.
+            tags_messy = any(c.isdigit() for c in tag_title)
     from_name = parse_filename(rest)
+    named = from_name if from_name and from_name[0] else None
+    notes: list[str] = []
 
-    if from_tags and from_name and _same(from_tags, from_name):
-        artist, title, source, conf, note = *from_tags, "tags", "high", "tags and filename agree"
+    artist: str | None
+    if from_tags and named and _same(from_tags, named):
+        artist, title, source, conf = *from_tags, "tags", "high"
+        notes.append("tags and filename agree")
+    elif from_tags and not tags_messy:
+        artist, title, source = *from_tags, "tags"
+        conf = "medium" if named else "high"
+        if named:
+            notes.append(f"filename suggested '{named[0]} - {named[1]}'")
     elif from_tags:
-        note = f"filename suggested '{from_name[0]} - {from_name[1]}'" if from_name else ""
-        artist, title, source, conf = *from_tags, "tags", "high" if not from_name else "medium"
-    elif from_name:
-        loose = needs_loose_split(rest)
-        artist, title, source = *from_name, "filename"
-        conf, note = ("low", "split on a hyphen without spaces; check") if loose else ("medium", "")
+        artist, title, source, conf = None, from_tags[1], "tags", "medium"
+        notes.append(f"artist left out: tags look unreliable (artist tag '{tag_artist}')")
+    elif named:
+        artist, title, source = *named, "filename"
+        conf = "medium"
+        if needs_loose_split(rest):
+            conf = "low"
+            notes.append("split on a hyphen without spaces; check")
     else:
         found = acoustid_lookup(path, acoustid_key) if acoustid_key else None
         if found:
             artist, title = clean_part(found[0]), clean_part(found[1])
-            source, conf, note = "acoustid", "medium", "identified by audio fingerprint"
+            source, conf = "acoustid", "medium"
+            notes.append("identified by audio fingerprint")
+        elif from_name:
+            artist, title, source, conf = None, from_name[1], "filename", "medium"
+            notes.append("artist unknown, left out")
         else:
-            return Proposal(path.name, path.name, "none", "low", "could not work out artist/title; fix by hand")
-    if any(c.isdigit() for c in artist + title):
-        new_artist, new_title = strip_numbers(artist), strip_numbers(title)
-        if (new_artist, new_title) != (artist, title):
-            note = (note + "; " if note else "") + f"numbers removed from '{artist} - {title}'"
+            return Proposal(path.name, path.name, "none", "low", "could not work out the song name; fix by hand")
+
+    parts = [x for x in (artist, title) if x]
+    if any(c.isdigit() for c in "".join(parts)):
+        stripped = [strip_numbers(x) for x in parts]
+        if stripped != parts:
+            notes.append(f"numbers removed from '{' - '.join(parts)}'")
             conf = "medium" if conf == "high" else conf
         else:
-            note = (note + "; " if note else "") + "kept numbers: name is only numbers"
+            notes.append("kept numbers: name is only numbers")
             conf = "low"
-        artist, title = new_artist, new_title
+        parts = stripped
     if not prefix:
-        note = (note + "; " if note else "") + "no Mixed In Key prefix found"
+        notes.append("no Mixed In Key prefix found")
         conf = "low"
-    return Proposal(path.name, f"{lead}{artist} - {title}{ext}", source, conf, note)
+    return Proposal(path.name, f"{lead}{' - '.join(parts)}{ext}", source, conf, "; ".join(notes))
 
 
 def _dedupe(proposals: list[Proposal], existing: set[str]) -> None:
