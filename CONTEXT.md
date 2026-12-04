@@ -12,6 +12,15 @@ Architecture decisions live in `docs/adr/`.
 - **Ensemble**: Combining the outputs of several checkpoints to improve quality.
 - **Backend**: The compute target a model runs on: CUDA (cloud GPU), MPS or Core ML (Apple Silicon), or CPU.
 
+- **Library**: The folder of tracks Andy wants processed (about 20 GB).
+- **Batch**: One run of the pipeline over a library, tracked per track so it can resume.
+- **Rename**: Stage 1. Cleans filenames to `Artist name - Song name`, approved by Andy before applying.
+- **Key detect**: Stage 2. Andy runs files through Mixed In Key on his Mac. Outside the app.
+- **Stem split**: Stage 3. Produces three stems per track on the cloud GPU.
+- **Silence strip**: Stage 4. Removes silence under -20 dB from stems.
+- **Acapella**: Stem with vocals only.
+- **Tonal**: Stem with no vocals and no drums (bass + other instruments).
+- **Drums**: Stem with drums only.
 - **Deployment**: The app running on the cloud GPU host, behind a password.
 - **Local run**: The same app running on Andy's Mac for testing.
 - **Job**: One request to separate one mix into stems, from upload to downloadable results.
@@ -20,6 +29,7 @@ Architecture decisions live in `docs/adr/`.
 
 - Personal tool for Andy only (ADR 0001).
 - Used through a simple, friendly web page (ADR 0002).
+- Main job: batch processing a whole library through Rename, Key detect (Mixed In Key, manual), Stem split and Silence strip (ADR 0004).
 - One app: deployed to a cloud GPU for real use, run on the Mac for testing (ADR 0003).
 
 ## Open questions
