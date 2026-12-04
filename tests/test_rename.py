@@ -60,3 +60,23 @@ def test_plan_apply_undo(tmp_path: Path):
     assert (tmp_path / "Bm - 120 - Sade - Sweetest Taboo.mp3").exists()
     assert undo(tmp_path, tmp_path / "log.jsonl") == 2
     assert all((tmp_path / n).exists() for n in names)
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [("Sweetest Taboo 2011", "Sweetest Taboo"), ("Blink-182", "Blink"), ("50 Cent", "Cent"), ("1999", "1999"), ("Track 3 Mix 2", "Track Mix")],
+)
+def test_strip_numbers(text, expected):
+    from stemsplit.rename import strip_numbers
+
+    assert strip_numbers(text) == expected
+
+
+def test_numbers_removed_after_prefix_only(tmp_path):
+    from stemsplit.rename import propose
+
+    f = tmp_path / "Bm - 120 - 07 Sade - Sweetest Taboo 2011 Remaster.mp3"
+    f.write_bytes(b"x")
+    p = propose(f)
+    assert p.new_name == "Bm - 120 - Sade - Sweetest Taboo.mp3"
+    assert "numbers removed" in p.note

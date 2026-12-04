@@ -29,7 +29,7 @@ _FEAT = re.compile(r"\s+(?:feat\.?|ft\.?|featuring)\s+.*$", re.IGNORECASE)
 _URL = re.compile(r"\b(?:https?://)?(?:www\.)?[\w-]+\.(?:com|net|org|ru|co|io|info|biz|me|to|cc)\b", re.IGNORECASE)
 _LEADING_NUM = re.compile(r"^\s*(?:(?:cd|disc)\s*\d+\s*[-._]?\s*)?(?:[A-D]?\d{1,3})(?:\s*[-._)]\s*|\s+)(?=\S)", re.IGNORECASE)
 _JUNK_WORDS = re.compile(
-    r"\b(?:official\s+(?:music\s+)?(?:video|audio)|lyrics?\s+video|lyric\s+video|hq|hd|320\s*kbps|128\s*kbps|\d{2,3}kbps)\b",
+    r"\b(?:remaster(?:ed)?(?:\s+version)?|(?:radio|club|extended|original|dub|vocal)\s+(?:edit|mix|version)|official\s+(?:music\s+)?(?:video|audio)|lyrics?\s+video|lyric\s+video|hq|hd|320\s*kbps|128\s*kbps|\d{2,3}kbps)\b",
     re.IGNORECASE,
 )
 _DASH = re.compile(r"\s*[‐-―−]\s*|\s+-\s*|\s*-\s+")
@@ -67,6 +67,13 @@ def clean_part(text: str) -> str:
     text = _JUNK_WORDS.sub("", text)
     text = _FEAT.sub("", text)
     return _tidy(text)
+
+
+def strip_numbers(text: str) -> str:
+    """Remove every digit from an artist or title (ADR 0016). Keeps the text if nothing else is left."""
+    stripped = _tidy(re.sub(r"\d+", " ", text))
+    stripped = re.sub(r"\s*-\s*$|^\s*-\s*", "", stripped).strip()
+    return stripped if any(c.isalpha() for c in stripped) else text
 
 
 def split_mik_prefix(stem: str) -> tuple[str, str]:
@@ -180,6 +187,15 @@ def propose(path: Path, acoustid_key: str | None = None) -> Proposal:
             source, conf, note = "acoustid", "medium", "identified by audio fingerprint"
         else:
             return Proposal(path.name, path.name, "none", "low", "could not work out artist/title; fix by hand")
+    if any(c.isdigit() for c in artist + title):
+        new_artist, new_title = strip_numbers(artist), strip_numbers(title)
+        if (new_artist, new_title) != (artist, title):
+            note = (note + "; " if note else "") + f"numbers removed from '{artist} - {title}'"
+            conf = "medium" if conf == "high" else conf
+        else:
+            note = (note + "; " if note else "") + "kept numbers: name is only numbers"
+            conf = "low"
+        artist, title = new_artist, new_title
     if not prefix:
         note = (note + "; " if note else "") + "no Mixed In Key prefix found"
         conf = "low"
