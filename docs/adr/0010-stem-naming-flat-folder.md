@@ -13,11 +13,11 @@ All stems go into one flat `Stems` folder. Each stem's filename is the stem labe
 
     Stems/vocals Bm - 120 - Sade - Sweetest Taboo.flac
     Stems/drums Bm - 120 - Sade - Sweetest Taboo.flac
-    Stems/<tonal label> Bm - 120 - Sade - Sweetest Taboo.flac
+    Stems/tonal Bm - 120 - Sade - Sweetest Taboo.flac
 
 ## Consequences
 
 - Stage 3 must run on the files after Mixed In Key, never on the stage 1 output, so the key and tempo are in the name.
 - The app never parses or rewrites the Mixed In Key part of the name; it is treated as opaque text. This keeps working if Andy changes Mixed In Key's naming template (for example to Camelot keys).
-- The Acapella stem's filename label is `vocals`. The exact labels for Tonal and Drums are a follow-up decision.
+- Filename labels are lowercase: `vocals` (Acapella stem), `tonal` (Tonal stem), `drums` (Drums stem).
 - Name collisions (two tracks with the same Mixed In Key name) get a ` (2)` suffix rather than overwriting.
