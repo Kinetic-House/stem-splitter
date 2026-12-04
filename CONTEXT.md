@@ -17,7 +17,7 @@ Architecture decisions live in `docs/adr/`.
 - **Rename**: Stage 1. Cleans filenames to `Artist name - Song name`, approved by Andy before applying.
 - **Key detect**: Stage 2. Andy runs files through Mixed In Key on his Mac. Outside the app.
 - **Stem split**: Stage 3. Produces three stems per track on the cloud GPU.
-- **Silence strip**: Stage 4. Removes silence under -20 dB from stems.
+- **Silence strip**: Stage 4. Trims leading and trailing audio below -20 dBFS, by the same amount on all three stems of a track (ADR 0006).
 - **Acapella**: Stem with vocals only.
 - **Tonal**: Stem with no vocals and no drums (bass + other instruments).
 - **Drums**: Stem with drums only.
@@ -30,6 +30,7 @@ Architecture decisions live in `docs/adr/`.
 - Personal tool for Andy only (ADR 0001).
 - Used through a simple, friendly web page (ADR 0002).
 - Main job: batch processing a whole library through Rename, Key detect (Mixed In Key, manual), Stem split and Silence strip (ADR 0004).
+- Cloud GPU and web host: Modal (ADR 0005).
 - One app: deployed to a cloud GPU for real use, run on the Mac for testing (ADR 0003).
 
 ## Open questions
