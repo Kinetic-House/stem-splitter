@@ -20,7 +20,7 @@ Architecture decisions live in `docs/adr/`.
 - **Key detect**: Stage 2. Andy runs files through Mixed In Key on his Mac. Outside the app. Mixed In Key renames files to `Key - Tempo - Artist - Song`, e.g. `Bm - 120 - Sade - Sweetest Taboo`.
 - **MIK filename**: The filename Mixed In Key produces. Treated as opaque text and reused in stem names.
 - **Stem split**: Stage 3. Produces three stems per track on the cloud GPU.
-- **Silence strip**: Stage 4. Trims leading and trailing audio below -20 dBFS, by the same amount on all three stems of a track (ADR 0006).
+- **Silence strip**: Stage 4. Trims leading and trailing audio below -20 dBFS from each stem independently (ADR 0006). Stems no longer line up with each other.
 - **Acapella**: Stem with vocals only.
 - **Tonal**: Stem with no vocals and no drums (bass + other instruments).
 - **Drums**: Stem with drums only.
