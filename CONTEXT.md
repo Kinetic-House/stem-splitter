@@ -12,6 +12,10 @@ Architecture decisions live in `docs/adr/`.
 - **Ensemble**: Combining the outputs of several checkpoints to improve quality.
 - **Backend**: The compute target a model runs on: CUDA (cloud GPU), MPS or Core ML (Apple Silicon), or CPU.
 
+## Scope
+
+- Personal tool for Andy only (ADR 0001).
+
 ## Open questions
 
 Tracked in the design interview; resolved items move into ADRs.
