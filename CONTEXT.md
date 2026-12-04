@@ -16,7 +16,8 @@ Architecture decisions live in `docs/adr/`.
 - **Library**: The folder of tracks Andy wants processed (about 20 GB).
 - **Batch**: One run of the pipeline over a library, tracked per track so it can resume.
 - **Rename**: Stage 1. Cleans filenames to `Artist name - Song name`, approved by Andy before applying.
-- **Key detect**: Stage 2. Andy runs files through Mixed In Key on his Mac. Outside the app.
+- **Key detect**: Stage 2. Andy runs files through Mixed In Key on his Mac. Outside the app. Mixed In Key renames files to `Key - Tempo - Artist - Song`, e.g. `Bm - 120 - Sade - Sweetest Taboo`.
+- **MIK filename**: The filename Mixed In Key produces. Treated as opaque text and reused in stem names.
 - **Stem split**: Stage 3. Produces three stems per track on the cloud GPU.
 - **Silence strip**: Stage 4. Trims leading and trailing audio below -20 dBFS, by the same amount on all three stems of a track (ADR 0006).
 - **Acapella**: Stem with vocals only.
@@ -33,6 +34,7 @@ Architecture decisions live in `docs/adr/`.
 - Main job: batch processing a whole library through Rename, Key detect (Mixed In Key, manual), Stem split and Silence strip (ADR 0004).
 - Cloud GPU and web host: Modal (ADR 0005).
 - Stem format: FLAC, 24-bit, source sample rate (ADR 0009).
+- Stems saved in one flat Stems folder as `<label> <Mixed In Key filename>.flac` (ADR 0010).
 - Separation model: BS-RoFormer (lucidrains implementation) with MSST community checkpoints (ADR 0007).
 - One app: deployed to a cloud GPU for real use, run on the Mac for testing (ADR 0003).
 
