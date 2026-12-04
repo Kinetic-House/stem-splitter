@@ -8,6 +8,7 @@ Architecture decisions live in `docs/adr/`.
 - **Stem**: One isolated source from a mixed track (for example vocals, drums, bass, other).
 - **Mix**: The full input track that stems are extracted from.
 - **Separation model**: A neural network that takes a mix and outputs stems (for example SubRoformer, BS-RoFormer, Mel-RoFormer).
+- **MSST**: ZFTurbo's Music-Source-Separation-Training repo, the main source of trained RoFormer checkpoints.
 - **Checkpoint**: A specific set of trained weights for a separation model. Each has its own license.
 - **Ensemble**: Combining the outputs of several checkpoints to improve quality.
 - **Backend**: The compute target a model runs on: CUDA (cloud GPU), MPS or Core ML (Apple Silicon), or CPU.
@@ -31,6 +32,7 @@ Architecture decisions live in `docs/adr/`.
 - Used through a simple, friendly web page (ADR 0002).
 - Main job: batch processing a whole library through Rename, Key detect (Mixed In Key, manual), Stem split and Silence strip (ADR 0004).
 - Cloud GPU and web host: Modal (ADR 0005).
+- Separation model: BS-RoFormer (lucidrains implementation) with MSST community checkpoints (ADR 0007).
 - One app: deployed to a cloud GPU for real use, run on the Mac for testing (ADR 0003).
 
 ## Open questions
