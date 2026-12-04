@@ -32,6 +32,7 @@ Architecture decisions live in `docs/adr/`.
 - v1: Claude runs the pipeline for Andy (rename in place, batch script on the Mac using Modal). Web page deferred (ADR 0008, defers ADR 0002).
 - Main job: batch processing a whole library through Rename, Key detect (Mixed In Key, manual), Stem split and Silence strip (ADR 0004).
 - Cloud GPU and web host: Modal (ADR 0005).
+- Stem format: FLAC, 24-bit, source sample rate (ADR 0009).
 - Separation model: BS-RoFormer (lucidrains implementation) with MSST community checkpoints (ADR 0007).
 - One app: deployed to a cloud GPU for real use, run on the Mac for testing (ADR 0003).
 
