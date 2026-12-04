@@ -15,7 +15,7 @@ Architecture decisions live in `docs/adr/`.
 
 - **Library**: The folder of tracks Andy wants processed (about 20 GB).
 - **Batch**: One run of the pipeline over a library, tracked per track so it can resume.
-- **Rename**: Stage 1. Cleans filenames to `Artist name - Song name` from tags, then filename, then AcoustID audio lookup (ADR 0011). Andy approves a before/after list first; every rename is logged and undoable.
+- **Rename**: Stage 1. Cleans filenames to `Artist name - Song name` from tags, then filename, then AcoustID audio lookup (ADR 0011). Strips feat. credits and mix/version text (ADR 0012). Andy approves a before/after list first; every rename is logged and undoable.
 - **AcoustID**: Free audio-fingerprint service used to identify tracks whose tags and filename are unusable.
 - **Key detect**: Stage 2. Andy runs files through Mixed In Key on his Mac. Outside the app. Mixed In Key renames files to `Key - Tempo - Artist - Song`, e.g. `Bm - 120 - Sade - Sweetest Taboo`.
 - **MIK filename**: The filename Mixed In Key produces. Treated as opaque text and reused in stem names.
