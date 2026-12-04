@@ -9,7 +9,7 @@ Three stems for ~2,000 tracks is large: about 280 GB as WAV, 140 GB as FLAC, 60 
 
 ## Decision
 
-Write stems as lossless FLAC, 24-bit, at the sample rate of the source track.
+Write stems as lossless FLAC, 24-bit, at 44.1 kHz (the separation model's native rate; sources at other rates are resampled on decode).
 
 ## Consequences
 
