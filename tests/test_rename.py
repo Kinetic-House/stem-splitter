@@ -92,12 +92,40 @@ def test_artist_left_out_when_unsure(tmp_path):
     assert propose(f).new_name == "Bb - 90 - Cousin of Mine.mp3"
 
 
-def test_artist_numbers_kept_title_numbers_removed(tmp_path):
+def test_all_numbers_removed_after_prefix(tmp_path):
     from stemsplit.rename import propose
 
     f = tmp_path / "Ab - 98 - 01 - Jackson 5 - I Want You Back 2009.mp3"
     f.write_bytes(b"x")
-    assert propose(f).new_name == "Ab - 98 - Jackson 5 - I Want You Back.mp3"
+    assert propose(f).new_name == "Ab - 98 - Jackson - I Want You Back.mp3"
+
+
+def test_meaningful_brackets_kept_version_brackets_stripped():
+    from stemsplit.rename import clean_part, strip_numbers
+
+    assert clean_part("La La (Means I Love You)") == "La La (Means I Love You)"
+    assert clean_part("Bad (Extended Dance Version)") == "Bad"
+    assert clean_part("Soul Twist / Introduction") == "Soul Twist Introduction"
+    assert strip_numbers("Save Your Love (For #1)") == "Save Your Love (For)"
+
+
+def test_clashing_versions_keep_mix_name(tmp_path):
+    from stemsplit.rename import plan
+
+    for n in ["Am - 118 - Smooth Criminal.mp3", "Am - 118 - Smooth Criminal (Annie Mix).mp3", "Am - 118 - Smooth Criminal (Radio Edit).mp3"]:
+        (tmp_path / n).write_bytes(b"x")
+    names = {p.new_name for p in plan(tmp_path, tmp_path / "p.csv")}
+    assert names == {"Am - 118 - Smooth Criminal.mp3", "Am - 118 - Smooth Criminal (Annie Mix).mp3", "Am - 118 - Smooth Criminal (Radio Edit).mp3"}
+
+
+def test_truncated_id3v1_title_uses_filename(tmp_path, monkeypatch):
+    from stemsplit import rename
+    from stemsplit.rename import propose
+
+    f = tmp_path / "Dm - 88 - 14.Girl Don't Take Your Love From Me.mp3"
+    f.write_bytes(b"x")
+    monkeypatch.setattr(rename, "read_tags", lambda p: ("Gladys Knight", "Girl Don't Take Your Love From"))
+    assert propose(f).new_name == "Dm - 88 - Gladys Knight - Girl Don't Take Your Love From Me.mp3"
 
 
 def test_blank_files_skipped(tmp_path):

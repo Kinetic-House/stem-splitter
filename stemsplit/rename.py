@@ -17,7 +17,8 @@ import json
 import os
 import re
 import time
-from dataclasses import dataclass, asdict
+from collections import Counter
+from dataclasses import dataclass, asdict, field
 from pathlib import Path
 
 from . import AUDIO_EXTENSIONS
@@ -25,6 +26,29 @@ from . import AUDIO_EXTENSIONS
 PLAN_FIELDS = ["old_name", "new_name", "source", "confidence", "note"]
 
 _BRACKETS = re.compile(r"\s*[\(\[\{][^\)\]\}]*[\)\]\}]")
+# Brackets holding these words are version/mix/source junk and get stripped; others
+# ("La La (Means I Love You)") are part of the song name and stay (ADR 0020).
+_VERSION_WORDS = re.compile(
+    r"\b(?:mix|remix|rmx|edit|version|ver|remaster(?:ed)?|live|mono|stereo|feat|ft|featuring|demo|instrumental|"
+    r"inst|bonus|single|album|dub|extended|radio|club|original|digital|explicit|clean|acapella|a\s*cappella|"
+    r"video|audio|lyrics?|hq|hd|kbps|promo|vinyl|rip|cd|disc|take|session|outtake|alternate|alt|reprise|"
+    r"rework|re-?edit|bootleg|vip|intro|outro|dirty|7\"|12\"|7 inch|12 inch|\d{4})\b",
+    re.IGNORECASE,
+)
+
+
+def _strip_version_brackets(text: str) -> str:
+    return _BRACKETS.sub(lambda m: m.group(0) if not _VERSION_WORDS.search(m.group(0)) else "", text)
+
+
+def version_label(text: str | None) -> str:
+    """The text of the first stripped version bracket, e.g. 'Annie Mix' (used to tell clashing versions apart)."""
+    for m in _BRACKETS.finditer(text or ""):
+        if _VERSION_WORDS.search(m.group(0)):
+            inner = _tidy(re.sub(r"\d+", " ", m.group(0).strip()[1:-1]))
+            if any(c.isalpha() for c in inner):
+                return inner
+    return ""
 _FEAT = re.compile(r"\s+(?:feat\.?|ft\.?|featuring)\s+.*$", re.IGNORECASE)
 _URL = re.compile(r"\b(?:https?://)?(?:www\.)?[\w-]+\.(?:com|net|org|ru|co|io|info|biz|me|to|cc)\b", re.IGNORECASE)
 _LEADING_NUM = re.compile(r"^\s*(?:(?:cd|disc)\s*\d+\s*[-._]?\s*)?(?:[A-D]?\d{1,3})(?:\s*[-._)]\s*|\s+)(?=\S)", re.IGNORECASE)
@@ -50,19 +74,20 @@ class Proposal:
     source: str  # tags | filename | acoustid | none
     confidence: str  # high | medium | low
     note: str = ""
+    version: str = field(default="", repr=False)  # stripped mix name, used only to break clashes
 
 
 def _tidy(text: str) -> str:
-    text = text.replace("_", " ")
+    text = _ILLEGAL.sub(" ", text.replace("_", " "))
     text = re.sub(r"\s+", " ", text).strip(" .-_,")
     if text and (text.isupper() or text.islower()) and any(c.isalpha() for c in text):
         text = " ".join(w[:1].upper() + w[1:].lower() if w.isalpha() else w for w in text.split(" "))
-    return _ILLEGAL.sub("", text).strip()
+    return text.strip()
 
 
 def clean_part(text: str) -> str:
-    """Strip brackets (mix names), feat. credits, URLs and junk words from an artist or title."""
-    text = _BRACKETS.sub("", text)
+    """Strip version brackets (mix names), feat. credits, URLs and junk words from an artist or title."""
+    text = _strip_version_brackets(text)
     text = _URL.sub("", text)
     text = _JUNK_WORDS.sub("", text)
     text = _FEAT.sub("", text)
@@ -71,7 +96,8 @@ def clean_part(text: str) -> str:
 
 def strip_numbers(text: str) -> str:
     """Remove every digit from an artist or title (ADR 0016). Keeps the text if nothing else is left."""
-    stripped = _tidy(re.sub(r"\d+", " ", text))
+    stripped = _tidy(re.sub(r"(?:No\.?\s*|#)?\d+", " ", text))
+    stripped = re.sub(r"\s*\(\s*\)", "", re.sub(r"\(\s+", "(", re.sub(r"\s+\)", ")", stripped))).strip()
     stripped = re.sub(r"\s*-\s*$|^\s*-\s*", "", stripped).strip()
     return stripped if any(c.isalpha() for c in stripped) else text
 
@@ -87,7 +113,7 @@ def split_mik_prefix(stem: str) -> tuple[str, str]:
 
 def _prepare(stem: str) -> str:
     text = stem.replace("_", " ")
-    text = _BRACKETS.sub("", text)
+    text = _strip_version_brackets(text)
     text = _URL.sub("", text)
     return _LEADING_NUM.sub("", text)
 
@@ -176,6 +202,9 @@ def propose(path: Path, acoustid_key: str | None = None) -> Proposal:
             tags_messy = any(c.isdigit() for c in tag_title)
     from_name = parse_filename(rest)
     named = from_name if from_name and from_name[0] else None
+    # ID3v1 tags cut titles at 30 characters; prefer the filename's longer title.
+    if from_tags and from_name and len(from_name[1]) > len(from_tags[1]) and from_name[1].casefold().startswith(from_tags[1].casefold()):
+        from_tags = (from_tags[0], from_name[1])
     notes: list[str] = []
 
     artist: str | None
@@ -208,7 +237,13 @@ def propose(path: Path, acoustid_key: str | None = None) -> Proposal:
         else:
             return Proposal(path.name, path.name, "none", "low", "could not work out the song name; fix by hand")
 
-    # ADR 0019: numbers in the artist name are kept (Jackson 5); only the title loses them.
+    # ADR 0020 (replaces 0019): every number after the Key - Tempo prefix goes, artist included.
+    if artist and any(c.isdigit() for c in artist):
+        new_artist = strip_numbers(artist)
+        if new_artist != artist:
+            notes.append(f"numbers removed from '{artist}'")
+            conf = "medium" if conf == "high" else conf
+            artist = new_artist
     if title and any(c.isdigit() for c in title):
         new_title = strip_numbers(title)
         if new_title != title:
@@ -222,11 +257,19 @@ def propose(path: Path, acoustid_key: str | None = None) -> Proposal:
     if not prefix:
         notes.append("no Mixed In Key prefix found")
         conf = "low"
-    return Proposal(path.name, f"{lead}{' - '.join(parts)}{ext}", source, conf, "; ".join(notes))
+    version = version_label(tag_title if source == "tags" else rest) or version_label(rest)
+    return Proposal(path.name, f"{lead}{' - '.join(parts)}{ext}", source, conf, "; ".join(notes), version)
 
 
 def _dedupe(proposals: list[Proposal], existing: set[str]) -> None:
-    """Give clashing names a ' (2)', ' (3)' suffix (ADR 0012)."""
+    """Tell clashing versions apart by their mix name ('Smooth Criminal (Annie Mix)'), then
+    give any remaining clashes a ' (2)', ' (3)' suffix (ADR 0012, 0020)."""
+    counts = Counter(p.new_name.casefold() for p in proposals)
+    for p in proposals:
+        if p.version and counts[p.new_name.casefold()] > 1:
+            base, ext = os.path.splitext(p.new_name)
+            p.new_name = f"{base} ({p.version}){ext}"
+            p.note = (p.note + "; " if p.note else "") + "mix name kept to tell versions apart"
     taken = {n.casefold() for n in existing} - {p.old_name.casefold() for p in proposals}
     for p in proposals:
         base, ext = os.path.splitext(p.new_name)
@@ -264,7 +307,7 @@ def plan(folder: Path, out_csv: Path, acoustid_key: str | None = None) -> list[P
     proposals = [propose(p, acoustid_key) for p in files]
     _dedupe(proposals, {p.name for p in folder.iterdir()})
     with open(out_csv, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=PLAN_FIELDS)
+        w = csv.DictWriter(fh, fieldnames=PLAN_FIELDS, extrasaction="ignore")
         w.writeheader()
         for p in proposals:
             w.writerow(asdict(p))

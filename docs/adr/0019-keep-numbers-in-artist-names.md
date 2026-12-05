@@ -1,7 +1,7 @@
 # 19. Keep numbers in artist names; skip blank files
 
 Date: 2026-12-05
-Status: Accepted. Amends ADR 0016.
+Status: Superseded in part by ADR 0020 (artist numbers are removed again). Blank-file skipping still applies.
 
 ## Context
 
