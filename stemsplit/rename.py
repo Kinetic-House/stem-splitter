@@ -25,7 +25,25 @@ from . import AUDIO_EXTENSIONS
 
 PLAN_FIELDS = ["old_name", "new_name", "source", "confidence", "note"]
 
-_BRACKETS = re.compile(r"\s*[\(\[\{][^\)\]\}]*[\)\]\}]")
+# One level of nesting: "(Single Version (Stereo))" is one bracket.
+_BRACKETS = re.compile(r"\s*[\(\[\{](?:[^\(\)\[\]\{\}]|[\(\[\{][^\(\)\[\]\{\}]*[\)\]\}])*[\)\]\}]")
+# "Part 1", "Parts 1 & 2", "Pt. 1", "Takes 1-4": the whole phrase goes with its numbers.
+_PART = re.compile(r"\b(?:parts?|pts?\.?|takes?)\s*\d+(?:\s*(?:&|and|-|,|/)\s*\d+)*", re.IGNORECASE)
+_PAIRS = {"(": ")", "[": "]", "{": "}"}
+
+
+def _balance(text: str) -> str:
+    """Drop closing brackets with no opener and close brackets a cut-off name left open."""
+    out, stack = [], []
+    for c in text:
+        if c in _PAIRS:
+            stack.append(c)
+        elif c in _PAIRS.values():
+            if not stack or _PAIRS[stack[-1]] != c:
+                continue
+            stack.pop()
+        out.append(c)
+    return "".join(out).rstrip() + "".join(_PAIRS[c] for c in reversed(stack))
 # Brackets holding these words are version/mix/source junk and get stripped; others
 # ("La La (Means I Love You)") are part of the song name and stay (ADR 0020).
 _VERSION_WORDS = re.compile(
@@ -79,7 +97,10 @@ class Proposal:
 
 def _tidy(text: str) -> str:
     text = _ILLEGAL.sub(" ", text.replace("_", " "))
-    text = re.sub(r"\s+", " ", text).strip(" .-_,")
+    text = re.sub(r"\s+", " ", text)
+    text = re.sub(r"([\(\[\{])\s+", r"\1", re.sub(r"\s+([\)\]\}])", r"\1", text))
+    text = re.sub(r"\s*[\(\[\{][\s&,.-]*[\)\]\}]", "", text)  # brackets left empty
+    text = _balance(text).strip(" .-_,&")
     if text and (text.isupper() or text.islower()) and any(c.isalpha() for c in text):
         text = " ".join(w[:1].upper() + w[1:].lower() if w.isalpha() else w for w in text.split(" "))
     return text.strip()
@@ -105,10 +126,10 @@ def strip_numbers(text: str) -> str:
         inner = m.group(0).strip()[1:-1]
         if not any(c.isdigit() for c in inner):
             return m.group(0)
-        rest = _NUM.sub(" ", inner).split()
+        rest = _NUM.sub(" ", _PART.sub(" ", inner)).split()
         return f" ({' '.join(rest)})" if len(rest) > 1 else " "
 
-    stripped = _tidy(_NUM.sub(" ", _BRACKETS.sub(_bracket, text)))
+    stripped = _tidy(_NUM.sub(" ", _BRACKETS.sub(_bracket, _PART.sub(" ", text))))
     stripped = re.sub(r"\s*\(\s*\)", "", re.sub(r"\(\s+", "(", re.sub(r"\s+\)", ")", stripped))).strip()
     stripped = re.sub(r"\s*-\s*$|^\s*-\s*", "", stripped).strip()
     return stripped if any(c.isalpha() for c in stripped) else text

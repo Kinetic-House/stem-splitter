@@ -20,3 +20,5 @@ Andy reviewed the Motown rename plan and decided that every number goes except t
 - For `NN - Artist - Album - Title` names, the song is the last part, not the album.
 - A number's inch mark goes with it (`7' Version` becomes `Version`). A kept bracket that held a number and is left with one word or less is dropped (`Save Your Love (For #1)` becomes `Save Your Love`).
 - A title tag that is only numbers (`634-5789`) no longer counts as messy tags, so the artist is kept.
+- "Part 1", "Parts 1 & 2", "Pt. 1" and "Takes 1-4" go as whole phrases, not just their digits.
+- Brackets can nest one level ("(Single Version (Stereo))"). Stray closing brackets are dropped, brackets a cut-off name left open are closed, and spaces just inside brackets are removed.

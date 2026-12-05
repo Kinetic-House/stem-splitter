@@ -143,3 +143,25 @@ def test_blank_files_skipped(tmp_path):
     (tmp_path / "Bm - 90 - Real - Song.mp3").write_bytes(b"\0" * 1000 + b"x")
     assert is_blank_file(tmp_path / "Bm - 90 - Blank - Song.mp3")
     assert [p.old_name for p in plan(tmp_path, tmp_path / "p.csv")] == ["Bm - 90 - Real - Song.mp3"]
+
+
+@pytest.mark.parametrize(
+    "raw,expected",
+    [
+        ("Funky Drummer (Parts 1 & 2)", "Funky Drummer"),
+        ("Soul Power Parts 1 & 2", "Soul Power"),
+        ("Make It Funky (Part 1) (Single Version (Stereo))", "Make It Funky"),
+        ("Get On The Good Foot, Pt. 1 (Single Version (Stereo))", "Get On The Good Foot"),
+        ("There Was A Time (I Got Move) (Studio Version))", "There Was A Time (I Got Move)"),
+        ("Where You There _ [False Start] (Takes 1-4)", "Where You There [False Start]"),
+        ("Let's Make Tonight (An Evening To Remember", "Let's Make Tonight (An Evening To Remember)"),
+        ("Superwoman ( Where Were You When I Needed You )", "Superwoman (Where Were You When I Needed You)"),
+    ],
+)
+def test_title_cleanup_edge_cases(raw, expected):
+    from stemsplit.rename import clean_part, strip_numbers
+
+    out = clean_part(raw)
+    if any(c.isdigit() for c in out):
+        out = strip_numbers(out)
+    assert out == expected
