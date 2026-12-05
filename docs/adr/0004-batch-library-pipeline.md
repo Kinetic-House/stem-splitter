@@ -1,7 +1,7 @@
 # 4. Batch library pipeline in four stages
 
 Date: 2026-12-03
-Status: Accepted
+Status: Accepted. Stage order superseded by ADR 0015 (input is already Mixed In Key scanned).
 
 ## Context
 

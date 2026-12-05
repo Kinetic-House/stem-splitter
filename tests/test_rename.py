@@ -1,0 +1,92 @@
+from pathlib import Path
+
+import pytest
+
+from stemsplit.rename import Proposal, _dedupe, apply, clean_part, parse_filename, plan, split_mik_prefix, undo
+
+
+@pytest.mark.parametrize(
+    "stem,expected",
+    [
+        ("01 - Sade - Sweetest Taboo", ("Sade", "Sweetest Taboo")),
+        ("01_Sade-Sweetest Taboo (Remastered)", ("Sade", "Sweetest Taboo")),
+        ("03. Daft Punk - One More Time [Radio Edit]", ("Daft Punk", "One More Time")),
+        ("A2 - Artist Name - Track Title (Extended Mix)", ("Artist Name", "Track Title")),
+        ("Drake ft. Rihanna - Take Care (Official Video)", ("Drake", "Take Care")),
+        ("Calvin Harris - Feel So Close feat. Someone", ("Calvin Harris", "Feel So Close")),
+        ("www.musicsite.com - Sade - Kiss Of Life", ("Sade", "Kiss Of Life")),
+        ("SADE - SMOOTH OPERATOR", ("Sade", "Smooth Operator")),
+        ("Simon & Garfunkel – The Boxer", ("Simon & Garfunkel", "The Boxer")),
+        ("Dancing With Myself", (None, "Dancing With Myself")),
+        ("06 - Mr. Wrong", (None, "Mr. Wrong")),
+        ("09 Cousin of Mine", (None, "Cousin of Mine")),
+    ],
+)
+def test_parse_filename(stem, expected):
+    assert parse_filename(stem) == expected
+
+
+@pytest.mark.parametrize(
+    "stem,prefix,rest",
+    [
+        ("Bm - 120 - 01_Sade-Sweetest Taboo", "Bm - 120", "01_Sade-Sweetest Taboo"),
+        ("8A - 124 - Artist - Song", "8A - 124", "Artist - Song"),
+        ("F#m - 128.5 - Artist - Song", "F#m - 128.5", "Artist - Song"),
+        ("12B-90-Artist - Song", "12B - 90", "Artist - Song"),
+        ("Ab - Artist - Song", "Ab", "Artist - Song"),
+        ("Sade - Sweetest Taboo", "", "Sade - Sweetest Taboo"),
+    ],
+)
+def test_split_mik_prefix(stem, prefix, rest):
+    assert split_mik_prefix(stem) == (prefix, rest)
+
+
+def test_clean_part_keeps_with_in_titles():
+    assert clean_part("Dancing With Myself (2001 Remaster)") == "Dancing With Myself"
+
+
+def test_dedupe_numbers_clashes():
+    ps = [Proposal("a.mp3", "Bm - 120 - X - Y.mp3", "filename", "high"), Proposal("b.mp3", "Bm - 120 - X - Y.mp3", "filename", "high")]
+    _dedupe(ps, {"a.mp3", "b.mp3"})
+    assert [p.new_name for p in ps] == ["Bm - 120 - X - Y.mp3", "Bm - 120 - X - Y (2).mp3"]
+    assert ps[1].confidence == "medium"
+
+
+def test_plan_apply_undo(tmp_path: Path):
+    names = ["Bm - 120 - 01_Sade-Sweetest Taboo (Remaster).mp3", "8A - 124 - 02 Daft Punk - One More Time [Edit].mp3", "notes.txt"]
+    for n in names:
+        (tmp_path / n).write_bytes(b"not really audio")
+    props = plan(tmp_path, tmp_path / "plan.csv")
+    assert {p.new_name for p in props} == {"Bm - 120 - Sade - Sweetest Taboo.mp3", "8A - 124 - Daft Punk - One More Time.mp3"}
+    assert apply(tmp_path, tmp_path / "plan.csv", tmp_path / "log.jsonl") == 2
+    assert (tmp_path / "Bm - 120 - Sade - Sweetest Taboo.mp3").exists()
+    assert undo(tmp_path, tmp_path / "log.jsonl") == 2
+    assert all((tmp_path / n).exists() for n in names)
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [("Sweetest Taboo 2011", "Sweetest Taboo"), ("Blink-182", "Blink"), ("50 Cent", "Cent"), ("1999", "1999"), ("Track 3 Mix 2", "Track Mix")],
+)
+def test_strip_numbers(text, expected):
+    from stemsplit.rename import strip_numbers
+
+    assert strip_numbers(text) == expected
+
+
+def test_numbers_removed_after_prefix_only(tmp_path):
+    from stemsplit.rename import propose
+
+    f = tmp_path / "Bm - 120 - 07 Sade - Sweetest Taboo 2011 Remaster.mp3"
+    f.write_bytes(b"x")
+    p = propose(f)
+    assert p.new_name == "Bm - 120 - Sade - Sweetest Taboo.mp3"
+    assert "numbers removed" in p.note
+
+
+def test_artist_left_out_when_unsure(tmp_path):
+    from stemsplit.rename import propose
+
+    f = tmp_path / "Bb - 90 - 09 Cousin of Mine.mp3"
+    f.write_bytes(b"x")  # no tags, filename has no artist
+    assert propose(f).new_name == "Bb - 90 - Cousin of Mine.mp3"

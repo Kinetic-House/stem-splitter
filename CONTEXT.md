@@ -15,9 +15,9 @@ Architecture decisions live in `docs/adr/`.
 
 - **Library**: The folder of tracks Andy wants processed (about 20 GB).
 - **Batch**: One run of the pipeline over a library, tracked per track so it can resume.
-- **Rename**: Stage 1. Cleans filenames to `Artist name - Song name` from tags, then filename, then AcoustID audio lookup (ADR 0011). Strips feat. credits and mix/version text (ADR 0012). Andy approves a before/after list first; every rename is logged and undoable.
+- **Rename**: Stage 1. Keeps the Mixed In Key `Key - Tempo` prefix and cleans the rest to `Artist - Song` (ADR 0015), from tags, then filename, then AcoustID audio lookup (ADR 0011). Strips feat. credits and mix/version text (ADR 0012). Andy approves a before/after list first; every rename is logged and undoable.
 - **AcoustID**: Free audio-fingerprint service used to identify tracks whose tags and filename are unusable.
-- **Key detect**: Stage 2. Andy runs files through Mixed In Key on his Mac. Outside the app. Mixed In Key renames files to `Key - Tempo - Artist - Song`, e.g. `Bm - 120 - Sade - Sweetest Taboo`.
+- **Key detect**: Done by Andy in Mixed In Key before the pipeline runs (ADR 0015). Mixed In Key renames files to `Key - Tempo - Artist - Song`, e.g. `Bm - 120 - Sade - Sweetest Taboo`.
 - **MIK filename**: The filename Mixed In Key produces. Treated as opaque text and reused in stem names.
 - **Stem split**: Stage 3. Produces three stems per track on the cloud GPU.
 - **Silence strip**: Stage 4. Trims leading and trailing audio below -20 dBFS from each stem independently (ADR 0006). Stems no longer line up with each other.
@@ -32,11 +32,11 @@ Architecture decisions live in `docs/adr/`.
 
 - Personal tool for Andy only (ADR 0001).
 - v1: Claude runs the pipeline for Andy (rename in place, batch script on the Mac using Modal). Web page deferred (ADR 0008, defers ADR 0002).
-- Main job: batch processing a whole library through Rename, Key detect (Mixed In Key, manual), Stem split and Silence strip (ADR 0004).
-- Cloud GPU and web host: Modal (ADR 0005).
-- Stem format: FLAC, 24-bit, source sample rate (ADR 0009).
+- Main job: batch processing a library already scanned by Mixed In Key, through Rename, Stem split and Silence strip (ADR 0004, 0015).
+- Cloud GPU: Modal, L4 by default (ADR 0005, 0018).
+- Stem format: MP3 320 kbps, 44.1 kHz by default; FLAC optional (ADR 0018, replaces ADR 0009).
 - Stems saved in one flat Stems folder as `<label> <Mixed In Key filename>.flac`, labels `vocals`, `tonal`, `drums` (ADR 0010).
-- Separation model: BS-RoFormer (lucidrains implementation) with MSST community checkpoints (ADR 0007).
+- Separation model: BS-RoFormer (lucidrains implementation) pinned at 0.4.1, with the 6-stem BS-RoFormer SW checkpoint; tonal = bass + other + guitar + piano (ADR 0007, 0014).
 - One app: deployed to a cloud GPU for real use, run on the Mac for testing (ADR 0003).
 
 ## Open questions
