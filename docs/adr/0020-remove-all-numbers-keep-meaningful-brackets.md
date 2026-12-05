@@ -14,3 +14,9 @@ Andy reviewed the Motown rename plan and decided that every number goes except t
 - When several files would get the same name, the stripped mix name is put back (`Smooth Criminal (Annie Mix)`). Only clashes without a mix name get `(2)`, `(3)`.
 - If the title tag is a cut-off start of the filename's title, the filename's full title is used.
 - Illegal filename characters become spaces before spaces are collapsed.
+
+### Follow-up after the second Motown plan
+
+- For `NN - Artist - Album - Title` names, the song is the last part, not the album.
+- A number's inch mark goes with it (`7' Version` becomes `Version`). A kept bracket that held a number and is left with one word or less is dropped (`Save Your Love (For #1)` becomes `Save Your Love`).
+- A title tag that is only numbers (`634-5789`) no longer counts as messy tags, so the artist is kept.

@@ -45,7 +45,7 @@ def version_label(text: str | None) -> str:
     """The text of the first stripped version bracket, e.g. 'Annie Mix' (used to tell clashing versions apart)."""
     for m in _BRACKETS.finditer(text or ""):
         if _VERSION_WORDS.search(m.group(0)):
-            inner = _tidy(re.sub(r"\d+", " ", m.group(0).strip()[1:-1]))
+            inner = _tidy(_NUM.sub(" ", m.group(0).strip()[1:-1]))
             if any(c.isalpha() for c in inner):
                 return inner
     return ""
@@ -94,9 +94,21 @@ def clean_part(text: str) -> str:
     return _tidy(text)
 
 
+# A number with any "No."/"#" before it and a 7"/12' inch mark after it.
+_NUM = re.compile(r"(?:No\.?\s*|#)?\d+(?:['\"’”]|\s*inch\b)?", re.IGNORECASE)
+
+
 def strip_numbers(text: str) -> str:
     """Remove every digit from an artist or title (ADR 0016). Keeps the text if nothing else is left."""
-    stripped = _tidy(re.sub(r"(?:No\.?\s*|#)?\d+", " ", text))
+    # A bracket that held a number and is left with one word or less ("(For #1)", "(Jackson 5)") goes entirely.
+    def _bracket(m: re.Match) -> str:
+        inner = m.group(0).strip()[1:-1]
+        if not any(c.isdigit() for c in inner):
+            return m.group(0)
+        rest = _NUM.sub(" ", inner).split()
+        return f" ({' '.join(rest)})" if len(rest) > 1 else " "
+
+    stripped = _tidy(_NUM.sub(" ", _BRACKETS.sub(_bracket, text)))
     stripped = re.sub(r"\s*\(\s*\)", "", re.sub(r"\(\s+", "(", re.sub(r"\s+\)", ")", stripped))).strip()
     stripped = re.sub(r"\s*-\s*$|^\s*-\s*", "", stripped).strip()
     return stripped if any(c.isalpha() for c in stripped) else text
@@ -140,7 +152,8 @@ def parse_filename(stem: str) -> tuple[str | None, str] | None:
         return None
     if len(parts) == 1:
         return None, parts[0]
-    return parts[0], parts[1]
+    # "Artist - Album - Title": the song is the last part, not the album (ADR 0020).
+    return parts[0], parts[-1]
 
 
 def _sane(value: str | None) -> bool:
@@ -199,7 +212,8 @@ def propose(path: Path, acoustid_key: str | None = None) -> Proposal:
         if a and t:
             from_tags = (a, t)
             # Track numbers etc. inside the title tag mean the tags were filled in carelessly.
-            tags_messy = any(c.isdigit() for c in tag_title)
+            # A title that is only numbers ("634-5789") is a real title, not mess.
+            tags_messy = any(c.isdigit() for c in tag_title) and any(c.isalpha() for c in tag_title)
     from_name = parse_filename(rest)
     named = from_name if from_name and from_name[0] else None
     # ID3v1 tags cut titles at 30 characters; prefer the filename's longer title.

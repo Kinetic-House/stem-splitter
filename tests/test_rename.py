@@ -106,7 +106,15 @@ def test_meaningful_brackets_kept_version_brackets_stripped():
     assert clean_part("La La (Means I Love You)") == "La La (Means I Love You)"
     assert clean_part("Bad (Extended Dance Version)") == "Bad"
     assert clean_part("Soul Twist / Introduction") == "Soul Twist Introduction"
-    assert strip_numbers("Save Your Love (For #1)") == "Save Your Love (For)"
+    assert strip_numbers("Save Your Love (For #1)") == "Save Your Love"
+    assert strip_numbers("I Want You Back (Jackson 5)") == "I Want You Back"
+    assert strip_numbers("Bad (7' Version)") == "Bad"
+
+
+def test_artist_album_title_uses_last_part():
+    from stemsplit.rename import parse_filename
+
+    assert parse_filename("05 - Stevie Wonder - Talking Book  - You've Got It Bad Girl") == ("Stevie Wonder", "You've Got It Bad Girl")
 
 
 def test_clashing_versions_keep_mix_name(tmp_path):
