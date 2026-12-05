@@ -165,3 +165,41 @@ def test_title_cleanup_edge_cases(raw, expected):
     if any(c.isdigit() for c in out):
         out = strip_numbers(out)
     assert out == expected
+
+
+def _write_plan(path, pairs):
+    import csv
+
+    with open(path, "w", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, fieldnames=["old_name", "new_name", "source", "confidence", "note"])
+        w.writeheader()
+        for o, n in pairs:
+            w.writerow({"old_name": o, "new_name": n})
+
+
+def test_apply_handles_waiting_names_swaps_and_resume(tmp_path):
+    from stemsplit.rename import apply, undo
+
+    for n in ["a.mp3", "b.mp3", "x.mp3", "y.mp3", "done.mp3"]:
+        (tmp_path / n).write_text(n)
+    # b -> a.mp3 must wait until a.mp3 moves on; x and y swap; c.mp3 was already renamed to done.mp3.
+    _write_plan(tmp_path / "p.csv", [("b.mp3", "a.mp3"), ("a.mp3", "a (3).mp3"), ("x.mp3", "y.mp3"), ("y.mp3", "x.mp3"), ("c.mp3", "done.mp3")])
+    assert apply(tmp_path, tmp_path / "p.csv", tmp_path / "log.jsonl") == 4
+    assert (tmp_path / "a.mp3").read_text() == "b.mp3"
+    assert (tmp_path / "a (3).mp3").read_text() == "a.mp3"
+    assert (tmp_path / "y.mp3").read_text() == "x.mp3" and (tmp_path / "x.mp3").read_text() == "y.mp3"
+    assert not list(tmp_path.glob(".stemsplit-tmp-*"))
+    undo(tmp_path, tmp_path / "log.jsonl")
+    for n in ["a.mp3", "b.mp3", "x.mp3", "y.mp3"]:
+        assert (tmp_path / n).read_text() == n
+
+
+def test_apply_refuses_to_overwrite_unrelated_file(tmp_path):
+    from stemsplit.rename import apply
+
+    (tmp_path / "a.mp3").write_text("a")
+    (tmp_path / "keep.mp3").write_text("keep")
+    _write_plan(tmp_path / "p.csv", [("a.mp3", "keep.mp3")])
+    with pytest.raises(FileExistsError):
+        apply(tmp_path, tmp_path / "p.csv", tmp_path / "log.jsonl")
+    assert (tmp_path / "keep.mp3").read_text() == "keep"

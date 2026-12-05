@@ -350,20 +350,64 @@ def plan(folder: Path, out_csv: Path, acoustid_key: str | None = None) -> list[P
 
 
 def apply(folder: Path, plan_csv: Path, log_path: Path) -> int:
-    """Rename files per the plan. Writes a JSON-lines log for undo. Returns count renamed."""
+    """Rename files per the plan. Writes a JSON-lines log for undo. Returns count renamed.
+
+    Files can swap names or be waiting on each other ("A" -> "A (3)" while "B" -> "A"), and the
+    Mac's disk ignores case, so renames run in dependency order; a cycle is broken by parking one
+    file under a temporary name. Already-renamed rows are skipped, so a stopped run can resume.
+    Never overwrites a file that is not itself being renamed.
+    """
     with open(plan_csv, newline="", encoding="utf-8") as fh:
         rows = list(csv.DictReader(fh))
+    todo = {}  # current name -> final name
+    for row in rows:
+        old_name, new_name = row["old_name"], row["new_name"]
+        if old_name == new_name or not (folder / old_name).exists():
+            continue
+        todo[old_name] = new_name
+
+    def blocker(new_name: str, old_name: str) -> str | None:
+        """Name of the file occupying ``new_name`` (case-insensitively), other than ``old_name`` itself."""
+        target = folder / new_name
+        if not target.exists():
+            return None
+        try:
+            if os.path.samefile(target, folder / old_name):
+                return None  # case-only change of the same file
+        except OSError:
+            pass
+        for name in todo:
+            if name.casefold() == new_name.casefold() and name != old_name:
+                return name
+        return new_name
+
     count = 0
     with open(log_path, "a", encoding="utf-8") as log:
-        for row in rows:
-            old, new = folder / row["old_name"], folder / row["new_name"]
-            if row["old_name"] == row["new_name"] or not old.exists():
-                continue
-            if new.exists() and new.resolve() != old.resolve():
-                raise FileExistsError(f"refusing to overwrite {new}")
-            old.rename(new)
-            log.write(json.dumps({"old": row["old_name"], "new": row["new_name"]}) + "\n")
-            count += 1
+
+        def move(src: str, dst: str) -> None:
+            (folder / src).rename(folder / dst)
+            log.write(json.dumps({"old": src, "new": dst}) + "\n")
+            log.flush()
+
+        parked = 0
+        while todo:
+            progressed = False
+            for old_name, new_name in list(todo.items()):
+                b = blocker(new_name, old_name)
+                if b is None:
+                    move(old_name, new_name)
+                    del todo[old_name]
+                    count += 1
+                    progressed = True
+                elif b not in todo:
+                    raise FileExistsError(f"refusing to overwrite {folder / new_name}")
+            if not progressed:  # every remaining file waits on another: park one
+                old_name, new_name = next(iter(todo.items()))
+                parked += 1
+                tmp = f".stemsplit-tmp-{os.getpid()}-{parked}{Path(old_name).suffix}"
+                move(old_name, tmp)
+                del todo[old_name]
+                todo[tmp] = new_name
     return count
 
 
