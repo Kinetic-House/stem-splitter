@@ -44,11 +44,11 @@ def write_result(track: Path, result: TrackResult, out_dir: Path, state: BatchSt
     written: list[str] = []
     reserved: set[Path] = set()
     for label in STEM_LABELS:
-        if label not in result.flac:
+        if label not in result.audio:
             continue
-        dest = unique_path(out_dir / stem_filename(label, track), reserved)
+        dest = unique_path(out_dir / stem_filename(label, track, result.ext), reserved)
         reserved.add(dest)
-        dest.write_bytes(result.flac[label])
+        dest.write_bytes(result.audio[label])
         copy_tags(track, dest, label, result.trims.get(label))
         written.append(dest.name)
     state.mark(track, written, result)

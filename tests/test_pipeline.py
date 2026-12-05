@@ -71,12 +71,22 @@ def test_batch_writes_flat_stems_and_resumes(separator, tmp_path):
     assert len(tracks) == 1
     summary = batch.run(tracks, out, results, log=lambda _: None)
     assert summary["ok"] == 1
-    names = sorted(p.name for p in out.glob("*.flac"))
+    names = sorted(p.name for p in out.glob("*.mp3"))
     written = set(names)
     for label in ("vocals", "tonal", "drums"):
         if label not in summary["silent"].get(tracks[0].name, []):
-            assert f"{label} Bm - 120 - Sade - Sweetest Taboo.flac" in written
+            assert f"{label} Bm - 120 - Sade - Sweetest Taboo.mp3" in written
     if names:
-        info = sf.info(out / names[0])
-        assert info.format == "FLAC" and info.subtype == "PCM_24" and info.samplerate == 44100
+        from mutagen.mp3 import MP3
+
+        info = MP3(out / names[0]).info
+        assert info.bitrate == 320000 and info.sample_rate == 44100
     assert batch.pending_tracks(music, out) == []  # resumable
+
+
+def test_flac_output_still_available(separator):
+    mix = np.random.default_rng(1).standard_normal((2, 44100)).astype(np.float32) * 0.3
+    buf = __import__("io").BytesIO()
+    sf.write(buf, mix.T, 44100, format="WAV")
+    r = process_track(separator, buf.getvalue(), threshold_db=-90.0, fmt="flac")
+    assert r.ext == "flac" and all(v[:4] == b"fLaC" for v in r.audio.values())

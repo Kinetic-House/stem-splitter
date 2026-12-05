@@ -6,7 +6,7 @@ Personal batch pipeline for a DJ library already scanned by Mixed In Key:
 2. **Stem split** with BS-RoFormer on Modal GPUs into vocals, tonal (no vocals, no drums) and drums.
 3. **Silence strip**: each stem's start and end below -20 dBFS are trimmed.
 
-Stems land in `<folder>/Stems/` as `vocals Bm - 120 - Sade - Sweetest Taboo.flac` (24-bit FLAC, 44.1 kHz).
+Stems land in `<folder>/Stems/` as `vocals Bm - 120 - Sade - Sweetest Taboo.mp3` (MP3 320 kbps by default, or 24-bit FLAC with `--fmt flac`).
 See `CONTEXT.md` and `docs/adr/` for the reasoning.
 
 ## Setup (Mac)
@@ -31,7 +31,7 @@ stemsplit stems "/path/to/music" --limit 1                   # local test on the
 ```
 
 Runs are resumable: re-running skips tracks whose stems already exist.
-`STEMSPLIT_GPU` (default `L40S`) and `STEMSPLIT_MAX_GPUS` (default 10) tune the Modal run.
+`STEMSPLIT_GPU` (default `L4`) and `STEMSPLIT_MAX_GPUS` (default 10) tune the Modal run.
 
 ## Tests
 

@@ -9,8 +9,8 @@ from stemsplit.trim import trim_silence
 
 def test_stem_filename_uses_mik_name_verbatim():
     src = Path("/music/Bm - 120 - Sade - Sweetest Taboo.mp3")
-    assert stem_filename("vocals", src) == "vocals Bm - 120 - Sade - Sweetest Taboo.flac"
-    assert stem_filename("tonal", src) == "tonal Bm - 120 - Sade - Sweetest Taboo.flac"
+    assert stem_filename("vocals", src) == "vocals Bm - 120 - Sade - Sweetest Taboo.mp3"
+    assert stem_filename("tonal", src, "flac") == "tonal Bm - 120 - Sade - Sweetest Taboo.flac"
     with pytest.raises(ValueError):
         stem_filename("bass", src)
 

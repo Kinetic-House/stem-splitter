@@ -1,9 +1,15 @@
-"""Turn one track into trimmed FLAC stems. Shared by the Modal worker and local runs."""
+"""Turn one track into trimmed stems. Shared by the Modal worker and local runs.
+
+Output format (ADR 0018): MP3 320 kbps by default; FLAC (24-bit) still available.
+"""
 
 from __future__ import annotations
 
 import io
+import subprocess
+import tempfile
 from dataclasses import dataclass, field
+from pathlib import Path
 
 import numpy as np
 import soundfile as sf
@@ -11,10 +17,14 @@ import soundfile as sf
 from .separate import Separator, decode_audio
 from .trim import DEFAULT_THRESHOLD_DB, trim_silence
 
+FORMATS = ("mp3", "flac")
+DEFAULT_FORMAT = "mp3"
+
 
 @dataclass
 class TrackResult:
-    flac: dict[str, bytes] = field(default_factory=dict)  # label -> FLAC bytes
+    audio: dict[str, bytes] = field(default_factory=dict)  # label -> encoded bytes
+    ext: str = DEFAULT_FORMAT
     trims: dict[str, tuple[int, int]] = field(default_factory=dict)  # label -> (start, end) samples removed
     silent: list[str] = field(default_factory=list)  # stems with nothing above the threshold
     sample_rate: int = 44100
@@ -26,16 +36,41 @@ def encode_flac(audio: np.ndarray, sample_rate: int) -> bytes:
     return buf.getvalue()
 
 
-def process_track(separator: Separator, audio_bytes: bytes, threshold_db: float = DEFAULT_THRESHOLD_DB) -> TrackResult:
+def encode_mp3(audio: np.ndarray, sample_rate: int, bitrate: str = "320k") -> bytes:
+    """MP3 via ffmpeg/LAME. Temp files, not pipes (pipes deadlocked inside Modal)."""
+    with tempfile.TemporaryDirectory() as tmp:
+        src, dst = Path(tmp) / "in.wav", Path(tmp) / "out.mp3"
+        sf.write(src, np.clip(audio, -1.0, 1.0), sample_rate, subtype="FLOAT")
+        cmd = ["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(src), "-codec:a", "libmp3lame", "-b:a", bitrate, str(dst)]
+        proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=300, check=False)
+        if proc.returncode != 0 or not dst.exists():
+            raise RuntimeError(f"ffmpeg could not encode MP3: {proc.stderr.decode(errors='replace')[:300]}")
+        return dst.read_bytes()
+
+
+def encode(audio: np.ndarray, sample_rate: int, fmt: str) -> bytes:
+    if fmt == "mp3":
+        return encode_mp3(audio, sample_rate)
+    if fmt == "flac":
+        return encode_flac(audio, sample_rate)
+    raise ValueError(f"unknown format {fmt!r}; use one of {FORMATS}")
+
+
+def process_track(
+    separator: Separator,
+    audio_bytes: bytes,
+    threshold_db: float = DEFAULT_THRESHOLD_DB,
+    fmt: str = DEFAULT_FORMAT,
+) -> TrackResult:
     sr = separator.ckpt.sample_rate
     mix = decode_audio(audio_bytes, sr)
     stems = separator.separate(mix)
-    result = TrackResult(sample_rate=sr)
+    result = TrackResult(ext=fmt, sample_rate=sr)
     for label, audio in stems.items():
         t = trim_silence(audio, sr, threshold_db)
         result.trims[label] = (t.start, t.end)
         if t.audio is None:
             result.silent.append(label)
             continue
-        result.flac[label] = encode_flac(t.audio, sr)
+        result.audio[label] = encode(t.audio, sr, fmt)
     return result

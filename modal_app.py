@@ -15,7 +15,7 @@ from pathlib import Path
 
 import modal
 
-GPU = os.environ.get("STEMSPLIT_GPU", "L40S")
+GPU = os.environ.get("STEMSPLIT_GPU", "L4")  # ADR 0018: cheapest per track
 MAX_GPUS = int(os.environ.get("STEMSPLIT_MAX_GPUS", "10"))
 
 app = modal.App("stem-splitter")
@@ -50,14 +50,14 @@ class Splitter:
             weights_volume.commit()
 
     @modal.method()
-    def split(self, audio_bytes: bytes, threshold_db: float = -20.0):
+    def split(self, audio_bytes: bytes, threshold_db: float = -20.0, fmt: str = "mp3"):
         from stemsplit.process import process_track
 
-        return process_track(self.separator, audio_bytes, threshold_db)
+        return process_track(self.separator, audio_bytes, threshold_db, fmt)
 
 
 @app.local_entrypoint()
-def main(folder: str, out: str = "", limit: int = 0, threshold_db: float = -20.0):
+def main(folder: str, out: str = "", limit: int = 0, threshold_db: float = -20.0, fmt: str = "mp3"):
     from stemsplit import batch
 
     src = Path(folder).expanduser()
@@ -71,7 +71,7 @@ def main(folder: str, out: str = "", limit: int = 0, threshold_db: float = -20.0
 
     def results(ts):
         inputs = (t.read_bytes() for t in ts)  # read lazily so 20 GB never sits in memory
-        outputs = splitter.split.map(inputs, kwargs={"threshold_db": threshold_db}, return_exceptions=True)
+        outputs = splitter.split.map(inputs, kwargs={"threshold_db": threshold_db, "fmt": fmt}, return_exceptions=True)
         yield from zip(ts, outputs)
 
     summary = batch.run(tracks, out_dir, results)

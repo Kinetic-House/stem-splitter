@@ -33,8 +33,8 @@ Architecture decisions live in `docs/adr/`.
 - Personal tool for Andy only (ADR 0001).
 - v1: Claude runs the pipeline for Andy (rename in place, batch script on the Mac using Modal). Web page deferred (ADR 0008, defers ADR 0002).
 - Main job: batch processing a library already scanned by Mixed In Key, through Rename, Stem split and Silence strip (ADR 0004, 0015).
-- Cloud GPU and web host: Modal (ADR 0005).
-- Stem format: FLAC, 24-bit, 44.1 kHz (ADR 0009).
+- Cloud GPU: Modal, L4 by default (ADR 0005, 0018).
+- Stem format: MP3 320 kbps, 44.1 kHz by default; FLAC optional (ADR 0018, replaces ADR 0009).
 - Stems saved in one flat Stems folder as `<label> <Mixed In Key filename>.flac`, labels `vocals`, `tonal`, `drums` (ADR 0010).
 - Separation model: BS-RoFormer (lucidrains implementation) pinned at 0.4.1, with the 6-stem BS-RoFormer SW checkpoint; tonal = bass + other + guitar + piano (ADR 0007, 0014).
 - One app: deployed to a cloud GPU for real use, run on the Mac for testing (ADR 0003).
