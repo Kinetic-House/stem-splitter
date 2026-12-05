@@ -55,6 +55,17 @@ class Splitter:
 
         return process_track(self.separator, audio_bytes, threshold_db, fmt)
 
+    @modal.method()
+    def split_indexed(self, index: int, audio_bytes: bytes, threshold_db: float = -20.0, fmt: str = "mp3"):
+        """Like ``split`` but never raises and tags the result with its index, so results can
+        come back in any order and one slow or broken track cannot hold up the rest (ADR 0021)."""
+        from stemsplit.process import process_track
+
+        try:
+            return index, process_track(self.separator, audio_bytes, threshold_db, fmt)
+        except Exception as e:  # report, don't crash the container
+            return index, f"{type(e).__name__}: {e}"
+
 
 @app.local_entrypoint()
 def main(folder: str, out: str = "", limit: int = 0, threshold_db: float = -20.0, fmt: str = "mp3"):
@@ -66,15 +77,27 @@ def main(folder: str, out: str = "", limit: int = 0, threshold_db: float = -20.0
     if not tracks:
         print("nothing to do")
         return
+    print(f"checking {len(tracks)} files can be decoded...")
+    tracks, unreadable = batch.split_unreadable(tracks)
     print(f"{len(tracks)} tracks -> {out_dir} on up to {MAX_GPUS} x {GPU}")
     splitter = Splitter()
 
     def results(ts):
-        inputs = (t.read_bytes() for t in ts)  # read lazily so 20 GB never sits in memory
-        outputs = splitter.split.map(inputs, kwargs={"threshold_db": threshold_db, "fmt": fmt}, return_exceptions=True)
-        yield from zip(ts, outputs)
+        # Read lazily so 20 GB never sits in memory; results arrive as they finish, not in order.
+        inputs = ((i, t.read_bytes()) for i, t in enumerate(ts))
+        outputs = splitter.split_indexed.starmap(
+            inputs, kwargs={"threshold_db": threshold_db, "fmt": fmt}, order_outputs=False, return_exceptions=True
+        )
+        for out in outputs:
+            if isinstance(out, BaseException):  # infrastructure error with no index attached
+                print(f"WARNING: a track failed on Modal: {out}")
+                continue
+            i, result = out
+            yield ts[i], RuntimeError(result) if isinstance(result, str) else result
 
     summary = batch.run(tracks, out_dir, results)
-    print(f"done: {summary['ok']} ok, {len(summary['failed'])} failed")
+    print(f"done: {summary['ok']} ok, {len(summary['failed'])} failed, {len(unreadable)} skipped as unreadable")
     for f in summary["failed"]:
         print("  failed:", f)
+    for t in unreadable:
+        print("  unreadable:", t.name)

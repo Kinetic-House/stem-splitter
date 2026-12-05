@@ -90,3 +90,16 @@ def test_flac_output_still_available(separator):
     sf.write(buf, mix.T, 44100, format="WAV")
     r = process_track(separator, buf.getvalue(), threshold_db=-90.0, fmt="flac")
     assert r.ext == "flac" and all(v[:4] == b"fLaC" for v in r.audio.values())
+
+
+def test_unreadable_files_are_skipped_locally(tmp_path):
+    import soundfile as sf
+
+    from stemsplit.batch import split_unreadable
+
+    good = tmp_path / "Bm - 90 - Good - Song.wav"
+    sf.write(good, np.zeros((4410, 2), dtype=np.float32) + 0.1, 44100)
+    bad = tmp_path / "Bm - 90 - Bad - Song.mp3"
+    bad.write_bytes(b"\x13\x37" * 50_000)  # not blank, not audio
+    ok, skipped = split_unreadable([good, bad], log=lambda m: None)
+    assert ok == [good] and skipped == [bad]

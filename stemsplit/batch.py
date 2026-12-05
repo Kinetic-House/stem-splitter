@@ -6,6 +6,7 @@ Resumable: a track is skipped when its stems are already recorded in the state f
 from __future__ import annotations
 
 import json
+import subprocess
 from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 
@@ -38,6 +39,29 @@ def pending_tracks(folder: Path, out_dir: Path, limit: int | None = None) -> lis
     state = BatchState(out_dir)
     todo = [t for t in audio_files(folder) if not state.is_done(t) and not is_blank_file(t)]
     return todo[:limit] if limit else todo
+
+
+def is_decodable(track: Path, timeout: int = 120) -> bool:
+    """True if ffmpeg can decode the whole file. A file that is damaged (not blank) is caught
+    here on the Mac instead of stalling a GPU on Modal (ADR 0021)."""
+    cmd = ["ffmpeg", "-nostdin", "-v", "error", "-i", str(track), "-map", "0:a:0", "-f", "null", "-"]
+    try:
+        proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=timeout, check=False)
+    except subprocess.TimeoutExpired:
+        return False
+    return proc.returncode == 0
+
+
+def split_unreadable(tracks: list[Path], workers: int = 8, log: Callable[[str], None] = print) -> tuple[list[Path], list[Path]]:
+    """Check every track locally in parallel. Returns (readable, unreadable), order kept."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    with ThreadPoolExecutor(workers) as pool:
+        ok = list(pool.map(is_decodable, tracks))
+    bad = [t for t, good in zip(tracks, ok) if not good]
+    for t in bad:
+        log(f"SKIPPED (cannot be decoded, re-copy it): {t.name}")
+    return [t for t, good in zip(tracks, ok) if good], bad
 
 
 def write_result(track: Path, result: TrackResult, out_dir: Path, state: BatchState) -> list[str]:
