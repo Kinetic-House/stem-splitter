@@ -90,3 +90,20 @@ def test_artist_left_out_when_unsure(tmp_path):
     f = tmp_path / "Bb - 90 - 09 Cousin of Mine.mp3"
     f.write_bytes(b"x")  # no tags, filename has no artist
     assert propose(f).new_name == "Bb - 90 - Cousin of Mine.mp3"
+
+
+def test_artist_numbers_kept_title_numbers_removed(tmp_path):
+    from stemsplit.rename import propose
+
+    f = tmp_path / "Ab - 98 - 01 - Jackson 5 - I Want You Back 2009.mp3"
+    f.write_bytes(b"x")
+    assert propose(f).new_name == "Ab - 98 - Jackson 5 - I Want You Back.mp3"
+
+
+def test_blank_files_skipped(tmp_path):
+    from stemsplit.rename import is_blank_file, plan
+
+    (tmp_path / "Bm - 90 - Blank - Song.mp3").write_bytes(b"\0" * 300_000)
+    (tmp_path / "Bm - 90 - Real - Song.mp3").write_bytes(b"\0" * 1000 + b"x")
+    assert is_blank_file(tmp_path / "Bm - 90 - Blank - Song.mp3")
+    assert [p.old_name for p in plan(tmp_path, tmp_path / "p.csv")] == ["Bm - 90 - Real - Song.mp3"]

@@ -11,7 +11,7 @@ from pathlib import Path
 
 from .naming import STEM_LABELS, stem_filename, unique_path
 from .process import TrackResult
-from .rename import audio_files
+from .rename import audio_files, is_blank_file
 from .tags import copy_tags
 
 STATE_FILE = ".stemsplit-state.json"
@@ -36,7 +36,7 @@ class BatchState:
 def pending_tracks(folder: Path, out_dir: Path, limit: int | None = None) -> list[Path]:
     out_dir.mkdir(parents=True, exist_ok=True)
     state = BatchState(out_dir)
-    todo = [t for t in audio_files(folder) if not state.is_done(t)]
+    todo = [t for t in audio_files(folder) if not state.is_done(t) and not is_blank_file(t)]
     return todo[:limit] if limit else todo
 
 

@@ -208,16 +208,17 @@ def propose(path: Path, acoustid_key: str | None = None) -> Proposal:
         else:
             return Proposal(path.name, path.name, "none", "low", "could not work out the song name; fix by hand")
 
-    parts = [x for x in (artist, title) if x]
-    if any(c.isdigit() for c in "".join(parts)):
-        stripped = [strip_numbers(x) for x in parts]
-        if stripped != parts:
-            notes.append(f"numbers removed from '{' - '.join(parts)}'")
+    # ADR 0019: numbers in the artist name are kept (Jackson 5); only the title loses them.
+    if title and any(c.isdigit() for c in title):
+        new_title = strip_numbers(title)
+        if new_title != title:
+            notes.append(f"numbers removed from '{title}'")
             conf = "medium" if conf == "high" else conf
         else:
-            notes.append("kept numbers: name is only numbers")
+            notes.append("kept numbers: title is only numbers")
             conf = "low"
-        parts = stripped
+        title = new_title
+    parts = [x for x in (artist, title) if x]
     if not prefix:
         notes.append("no Mixed In Key prefix found")
         conf = "low"
@@ -241,12 +242,25 @@ def _dedupe(proposals: list[Proposal], existing: set[str]) -> None:
         taken.add(candidate.casefold())
 
 
+def is_blank_file(path: Path, probe: int = 1 << 16) -> bool:
+    """True if the file is all zero bytes (damaged copy). Checks the start, middle and end."""
+    size = path.stat().st_size
+    if size == 0:
+        return True
+    with open(path, "rb") as fh:
+        for offset in (0, max(0, size // 2 - probe // 2), max(0, size - probe)):
+            fh.seek(offset)
+            if any(fh.read(probe)):
+                return False
+    return True
+
+
 def audio_files(folder: Path) -> list[Path]:
     return sorted(p for p in folder.iterdir() if p.is_file() and p.suffix.lower() in AUDIO_EXTENSIONS and not p.name.startswith("."))
 
 
 def plan(folder: Path, out_csv: Path, acoustid_key: str | None = None) -> list[Proposal]:
-    files = audio_files(folder)
+    files = [f for f in audio_files(folder) if not is_blank_file(f)]
     proposals = [propose(p, acoustid_key) for p in files]
     _dedupe(proposals, {p.name for p in folder.iterdir()})
     with open(out_csv, "w", newline="", encoding="utf-8") as fh:
