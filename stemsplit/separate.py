@@ -84,18 +84,26 @@ def load_model(ckpt: Checkpoint, weights_path: Path, device: str):
     return model.to(device).eval()
 
 
-def decode_audio(path_or_bytes: Path | bytes, sample_rate: int) -> np.ndarray:
-    """Decode any format with ffmpeg to float32 stereo at ``sample_rate``. Returns (2, samples)."""
+def decode_audio(path_or_bytes: Path | bytes, sample_rate: int, suffix: str = "") -> np.ndarray:
+    """Decode any format with ffmpeg to float32 stereo at ``sample_rate``. Returns (2, samples).
+
+    ``suffix`` (".mp3") names the temp file like the original, which helps ffmpeg pick the
+    right demuxer for files with odd headers."""
     # Temp files, not stdin/stdout pipes: piping both ways deadlocked ffmpeg inside Modal containers.
     with tempfile.TemporaryDirectory() as tmp:
-        src = Path(tmp) / "in"
+        src = Path(tmp) / f"in{suffix}"
         dst = Path(tmp) / "out.f32"
         if isinstance(path_or_bytes, Path):
             src = path_or_bytes
         else:
             src.write_bytes(path_or_bytes)
-        cmd = ["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(src), "-f", "f32le", "-ac", "2", "-ar", str(sample_rate), str(dst)]
-        proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=300, check=False)
+        out = ["-f", "f32le", "-ac", "2", "-ar", str(sample_rate), str(dst)]
+        # Second try tolerates damaged frames (some MP3s the Mac plays but strict decoding rejects).
+        for extra in ([], ["-err_detect", "ignore_err", "-fflags", "+discardcorrupt+genpts"]):
+            cmd = ["ffmpeg", "-nostdin", "-v", "error", "-y", *extra, "-i", str(src), *out]
+            proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=300, check=False)
+            if proc.returncode == 0 and dst.exists() and dst.stat().st_size > 0:
+                break
         if proc.returncode != 0 or not dst.exists() or dst.stat().st_size == 0:
             raise RuntimeError(f"ffmpeg could not decode audio: {proc.stderr.decode(errors='replace')[:300]}")
         return np.fromfile(dst, dtype=np.float32).reshape(-1, 2).T.copy()

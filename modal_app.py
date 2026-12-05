@@ -38,6 +38,8 @@ WEIGHTS_DIR = "/weights"
     timeout=15 * 60,
     max_containers=MAX_GPUS,
     scaledown_window=60,
+    # L4s get preempted; retry the input instead of losing it (ADR 0022).
+    retries=modal.Retries(max_retries=3, initial_delay=1.0, backoff_coefficient=1.0),
 )
 class Splitter:
     @modal.enter()
@@ -56,13 +58,13 @@ class Splitter:
         return process_track(self.separator, audio_bytes, threshold_db, fmt)
 
     @modal.method()
-    def split_indexed(self, index: int, audio_bytes: bytes, threshold_db: float = -20.0, fmt: str = "mp3"):
+    def split_indexed(self, index: int, audio_bytes: bytes, threshold_db: float = -20.0, fmt: str = "mp3", suffix: str = ""):
         """Like ``split`` but never raises and tags the result with its index, so results can
         come back in any order and one slow or broken track cannot hold up the rest (ADR 0021)."""
         from stemsplit.process import process_track
 
         try:
-            return index, process_track(self.separator, audio_bytes, threshold_db, fmt)
+            return index, process_track(self.separator, audio_bytes, threshold_db, fmt, suffix)
         except Exception as e:  # report, don't crash the container
             return index, f"{type(e).__name__}: {e}"
 
@@ -79,25 +81,42 @@ def main(folder: str, out: str = "", limit: int = 0, threshold_db: float = -20.0
         return
     print(f"checking {len(tracks)} files can be decoded...")
     tracks, unreadable = batch.split_unreadable(tracks)
-    print(f"{len(tracks)} tracks -> {out_dir} on up to {MAX_GPUS} x {GPU}")
     splitter = Splitter()
 
     def results(ts):
         # Read lazily so 20 GB never sits in memory; results arrive as they finish, not in order.
-        inputs = ((i, t.read_bytes()) for i, t in enumerate(ts))
+        inputs = ((i, t.read_bytes(), threshold_db, fmt, t.suffix.lower()) for i, t in enumerate(ts))
         outputs = splitter.split_indexed.starmap(
-            inputs, kwargs={"threshold_db": threshold_db, "fmt": fmt}, order_outputs=False, return_exceptions=True
+            inputs, order_outputs=False, return_exceptions=True
         )
         for out in outputs:
-            if isinstance(out, BaseException):  # infrastructure error with no index attached
-                print(f"WARNING: a track failed on Modal: {out}")
+            if isinstance(out, BaseException):  # cancelled by a preemption: no index, picked up next pass
                 continue
             i, result = out
             yield ts[i], RuntimeError(result) if isinstance(result, str) else result
 
-    summary = batch.run(tracks, out_dir, results)
-    print(f"done: {summary['ok']} ok, {len(summary['failed'])} failed, {len(unreadable)} skipped as unreadable")
-    for f in summary["failed"]:
-        print("  failed:", f)
+    # Inputs lost to GPU preemption come back with no result; keep passing over what is
+    # still missing until a pass makes no progress (ADR 0022).
+    failed: dict[str, str] = {}
+    ok = 0
+    for attempt in range(1, 6):
+        if not tracks:
+            break
+        print(f"pass {attempt}: {len(tracks)} tracks -> {out_dir} on up to {MAX_GPUS} x {GPU}")
+        summary = batch.run(tracks, out_dir, results)
+        ok += summary["ok"]
+        for f in summary["failed"]:
+            name, _, why = f.partition(": ")
+            failed[name] = why
+        remaining = [t for t in batch.pending_tracks(src, out_dir) if t.name not in failed and t not in unreadable]
+        if len(remaining) == len(tracks):
+            break  # no progress
+        tracks = remaining
+    missing = [t for t in batch.pending_tracks(src, out_dir) if t.name not in failed and t not in unreadable]
+    print(f"done: {ok} ok, {len(failed)} failed, {len(unreadable)} skipped as unreadable, {len(missing)} still missing")
+    for name, why in failed.items():
+        print("  failed:", name, "-", why[:200])
     for t in unreadable:
         print("  unreadable:", t.name)
+    for t in missing:
+        print("  missing (re-run to retry):", t.name)

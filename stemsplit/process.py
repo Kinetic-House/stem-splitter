@@ -61,9 +61,10 @@ def process_track(
     audio_bytes: bytes,
     threshold_db: float = DEFAULT_THRESHOLD_DB,
     fmt: str = DEFAULT_FORMAT,
+    suffix: str = "",
 ) -> TrackResult:
     sr = separator.ckpt.sample_rate
-    mix = decode_audio(audio_bytes, sr)
+    mix = decode_audio(audio_bytes, sr, suffix)
     stems = separator.separate(mix)
     result = TrackResult(ext=fmt, sample_rate=sr)
     for label, audio in stems.items():
