@@ -15,7 +15,7 @@ import numpy as np
 import soundfile as sf
 
 from .separate import Separator, decode_audio
-from .trim import DEFAULT_THRESHOLD_DB, trim_silence
+from .trim import DEFAULT_FADE_MS, DEFAULT_THRESHOLD_DB, trim_silence
 
 FORMATS = ("mp3", "flac")
 DEFAULT_FORMAT = "mp3"
@@ -27,6 +27,7 @@ class TrackResult:
     ext: str = DEFAULT_FORMAT
     trims: dict[str, tuple[int, int]] = field(default_factory=dict)  # label -> (start, end) samples removed
     silent: list[str] = field(default_factory=list)  # stems with nothing above the threshold
+    silent_audio: dict[str, bytes] = field(default_factory=dict)  # untrimmed silent stems, kept for a listen (ADR 0024)
     sample_rate: int = 44100
 
 
@@ -62,16 +63,21 @@ def process_track(
     threshold_db: float = DEFAULT_THRESHOLD_DB,
     fmt: str = DEFAULT_FORMAT,
     suffix: str = "",
+    recipes: dict | None = None,
+    fade_ms: float = DEFAULT_FADE_MS,
+    keep_silent: bool = False,
 ) -> TrackResult:
     sr = separator.ckpt.sample_rate
     mix = decode_audio(audio_bytes, sr, suffix)
-    stems = separator.separate(mix)
+    stems = separator.separate(mix, recipes)
     result = TrackResult(ext=fmt, sample_rate=sr)
     for label, audio in stems.items():
-        t = trim_silence(audio, sr, threshold_db)
+        t = trim_silence(audio, sr, threshold_db, fade_ms)
         result.trims[label] = (t.start, t.end)
         if t.audio is None:
             result.silent.append(label)
+            if keep_silent:
+                result.silent_audio[label] = encode(audio, sr, fmt)
             continue
         result.audio[label] = encode(t.audio, sr, fmt)
     return result

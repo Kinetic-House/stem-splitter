@@ -161,8 +161,11 @@ class Separator:
         path = ensure_weights(ckpt, Path(weights_dir))
         self.model = load_model(ckpt, path, self.device)
 
-    def separate(self, mix: np.ndarray) -> dict[str, np.ndarray]:
-        """``mix`` (2, T) at the checkpoint's sample rate -> {'vocals','tonal','drums'}: (T, 2)."""
+    def separate(self, mix: np.ndarray, recipes: dict | None = None) -> dict[str, np.ndarray]:
+        """``mix`` (2, T) at the checkpoint's sample rate -> {'vocals','tonal','drums'}: (T, 2).
+
+        ``recipes`` (label -> model parts) comes from stemsplit.toml [stems]; default STEM_RECIPES."""
         raw = demix(self.model, mix, self.ckpt.chunk_size, self.ckpt.num_overlap, self.device, len(self.ckpt.stems))
         by_name = dict(zip(self.ckpt.stems, raw))
-        return {label: sum(by_name[s] for s in parts).T.astype(np.float32) for label, parts in STEM_RECIPES.items()}
+        recipes = recipes or STEM_RECIPES
+        return {label: sum(by_name[s] for s in parts).T.astype(np.float32) for label, parts in recipes.items()}

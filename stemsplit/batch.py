@@ -10,7 +10,8 @@ import subprocess
 from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 
-from .naming import STEM_LABELS, stem_filename, unique_path
+from .config import Settings
+from .naming import stem_filename, unique_path
 from .process import TrackResult
 from .rename import audio_files, is_blank_file
 from .tags import copy_tags
@@ -64,17 +65,31 @@ def split_unreadable(tracks: list[Path], workers: int = 8, log: Callable[[str], 
     return [t for t, good in zip(tracks, ok) if good], bad
 
 
-def write_result(track: Path, result: TrackResult, out_dir: Path, state: BatchState) -> list[str]:
+def write_result(track: Path, result: TrackResult, out_dir: Path, state: BatchState, settings: Settings | None = None) -> list[str]:
+    """Write trimmed stems to ``out_dir``. Silent stems (if the worker kept them) go to
+    ``out_dir/<silent_folder>`` for Andy to listen to; they are never deleted (ADR 0024)."""
+    settings = settings or Settings()
+    labels = settings.stems.labels
     written: list[str] = []
     reserved: set[Path] = set()
-    for label in STEM_LABELS:
+    for label in labels:
         if label not in result.audio:
             continue
-        dest = unique_path(out_dir / stem_filename(label, track, result.ext), reserved)
+        name = stem_filename(label, track, result.ext, settings.naming, labels)
+        dest = unique_path(out_dir / name, reserved)
         reserved.add(dest)
         dest.write_bytes(result.audio[label])
         copy_tags(track, dest, label, result.trims.get(label))
         written.append(dest.name)
+    silent_dir = out_dir / settings.trim.silent_folder
+    for label in labels:
+        if label not in result.silent_audio:
+            continue
+        silent_dir.mkdir(exist_ok=True)
+        dest = unique_path(silent_dir / stem_filename(label, track, result.ext, settings.naming, labels), reserved)
+        reserved.add(dest)
+        dest.write_bytes(result.silent_audio[label])
+        copy_tags(track, dest, label, None)
     state.mark(track, written, result)
     return written
 
@@ -84,6 +99,7 @@ def run(
     out_dir: Path,
     results: Callable[[Iterable[Path]], Iterator[tuple[Path, TrackResult | Exception]]],
     log: Callable[[str], None] = print,
+    settings: Settings | None = None,
 ) -> dict:
     """Feed ``tracks`` to ``results`` (local or Modal) and write what comes back."""
     state = BatchState(out_dir)
@@ -93,7 +109,7 @@ def run(
             summary["failed"].append(f"{track.name}: {result}")
             log(f"[{i}/{len(tracks)}] FAILED {track.name}: {result}")
             continue
-        files = write_result(track, result, out_dir, state)
+        files = write_result(track, result, out_dir, state, settings)
         if result.silent:
             summary["silent"][track.name] = result.silent
         summary["ok"] += 1

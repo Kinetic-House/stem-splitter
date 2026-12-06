@@ -10,11 +10,15 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from .config import Naming
+
+DEFAULT_NAMING = Naming()
 STEM_LABELS = ("vocals", "tonal", "drums")
 _ALIASES = {"minus_drums": "tonal", "minus drums": "tonal", "no drums": "tonal", "instrumental": "tonal", "acapella": "vocals", "vocal": "vocals"}
 BPM_MIN, BPM_MAX = 70, 180
 
 _PREFIX = re.compile(r"^\s*(?P<key>(?:1[0-2]|[1-9])[ABab]|[A-G](?:#|b)?(?:maj|min|m)?)\s*-\s*(?P<bpm>\d{2,3}(?:\.\d+)?)\s*-\s*(?P<rest>.*)$")
+_ILLEGAL = re.compile(r'[\\/:*?"<>|]')
 _DUP_SUFFIX = re.compile(r"\s*\(\d+\)\s*$")
 # Acts whose name contains a separator but are one act, not several artists.
 _WHOLE_ACTS = {
@@ -26,29 +30,31 @@ _ARTIST_SPLIT = re.compile(r"\s*(?:,|/|;|\s&\s|\band\b|\bfeat\.?|\bft\.?|\bfeatu
 _AND_THE = re.compile(r"\s(?:&|and)\s+the\s", re.IGNORECASE)
 
 
-def normalise_label(label: str) -> str:
+def normalise_label(label: str, labels: tuple[str, ...] | None = None) -> str:
     label = label.strip().lower()
     label = _ALIASES.get(label, label)
-    if label not in STEM_LABELS:
+    if label not in (labels or STEM_LABELS):
         raise ValueError(f"unknown stem label {label!r}")
     return label
 
 
-def fold_bpm(bpm: float) -> int:
+def fold_bpm(bpm: float, lo: int = BPM_MIN, hi: int = BPM_MAX) -> int:
     """Halve or double until the tempo sits in 70-180 (MIK often reports half or double time)."""
     if bpm <= 0:
         raise ValueError("bpm must be positive")
-    while bpm > BPM_MAX:
+    if hi < 2 * lo - 1:
+        raise ValueError("bpm range must span at least an octave")
+    while bpm > hi:
         bpm /= 2
-    while bpm < BPM_MIN:
+    while bpm < lo:
         bpm *= 2
     return int(round(bpm))
 
 
-def first_artist(artist: str) -> str:
+def first_artist(artist: str, extra_acts: tuple[str, ...] = ()) -> str:
     """'Michael Jackson & Jackson' -> 'Michael Jackson'; one-act names ('Kool & The Gang') stay whole."""
     a = artist.strip()
-    if a.casefold() in _WHOLE_ACTS:
+    if a.casefold() in _WHOLE_ACTS or a.casefold() in {x.casefold() for x in extra_acts}:
         return a
     m = _AND_THE.search(a)
     head = a[: m.start()] if m else a  # 'Smokey Robinson & The Miracles' is one act: protect its tail
@@ -66,7 +72,7 @@ def _no_numbers(text: str) -> str:
     return strip_numbers(text)
 
 
-def parse_source(source: Path) -> tuple[str, int, str | None, str] | None:
+def parse_source(source: Path, rules: Naming = DEFAULT_NAMING) -> tuple[str, int, str | None, str] | None:
     """'Am - 113 - Sade - Mr. Wrong (2).mp3' -> ('Am', 113, 'Sade', 'Mr. Wrong'). None without a MIK prefix."""
     m = _PREFIX.match(source.stem)
     if not m:
@@ -79,23 +85,28 @@ def parse_source(source: Path) -> tuple[str, int, str | None, str] | None:
     parts = named or parts[-1:]
     if not parts:
         return None
-    artist = first_artist(_no_numbers(parts[0])) if len(parts) > 1 else None
+    artist = first_artist(_no_numbers(parts[0]), rules.whole_acts) if len(parts) > 1 else None
     title = _no_numbers(" - ".join(parts[1:]) if len(parts) > 1 else parts[0])
-    return m.group("key"), fold_bpm(float(m.group("bpm"))), artist or None, title
+    return m.group("key"), fold_bpm(float(m.group("bpm")), rules.bpm_min, rules.bpm_max), artist or None, title
 
 
-def stem_filename(label: str, source: Path, ext: str = "mp3") -> str:
+def stem_filename(
+    label: str, source: Path, ext: str = "mp3", rules: Naming = DEFAULT_NAMING, labels: tuple[str, ...] | None = None
+) -> str:
     """'tonal' + 'Am - 113 - Sade - Mr. Wrong.mp3' -> 'tonal [Am - 113] Sade - Mr. Wrong.mp3'.
 
+    The layout comes from ``rules.pattern`` (stemsplit.toml [naming]).
     Files without a Mixed In Key prefix keep their name: '<label> <name>.<ext>'.
     """
-    label = normalise_label(label)
-    parsed = parse_source(source)
+    label = normalise_label(label, labels)
+    parsed = parse_source(source, rules)
     if not parsed:
         return f"{label} {_DUP_SUFFIX.sub('', source.stem)}.{ext}"
     key, bpm, artist, title = parsed
-    name = f"{artist} - {title}" if artist else title
-    return f"{label} [{key} - {bpm}] {name}.{ext}"
+    pattern = rules.pattern if artist else rules.pattern_no_artist
+    name = pattern.format(label=label, key=key, bpm=bpm, artist=artist or "", title=title)
+    name = re.sub(r"\s+", " ", _ILLEGAL.sub(" ", name)).strip()
+    return f"{name}.{ext}"
 
 
 def unique_path(path: Path, reserved: set[Path] | None = None) -> Path:

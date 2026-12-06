@@ -2,7 +2,7 @@
 name = "stemsplit"
 version = "0.1.0"
 description = "Personal batch pipeline: rename tracks, split stems with BS-RoFormer on Modal, trim silence."
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
     "numpy",
     "soundfile>=0.12",

@@ -21,17 +21,25 @@ export ACOUSTID_API_KEY=...           # optional, free from acoustid.org, for un
 
 ## Use
 
-```bash
-stemsplit rename-plan  "/path/to/music"     # writes rename-plan.csv, changes nothing
-stemsplit rename-apply "/path/to/music"     # after reviewing/editing the CSV
-stemsplit rename-undo  "/path/to/music"     # if needed
+**Follow [docs/RUNBOOK.md](docs/RUNBOOK.md)** for a new folder: health check, duplicates,
+rename, stems on Modal with a cost check, trim. Settings live in [stemsplit.toml](stemsplit.toml).
 
-modal run modal_app.py --folder "/path/to/music" --limit 7   # cloud GPUs (pilot)
+```bash
+stemsplit check        "/path/to/music"     # blank/broken files -> check-report.csv
+stemsplit dupes-plan   "/path/to/music"     # duplicates -> duplicates-plan.csv, changes nothing
+stemsplit dupes-apply  "/path/to/music"     # move extras to Duplicates (dupes-undo reverses)
+stemsplit rename-plan  "/path/to/music"     # writes rename-plan.csv, changes nothing
+stemsplit rename-apply "/path/to/music"     # after reviewing/editing the CSV (rename-undo reverses)
+
+modal run modal_app.py --folder "/path/to/music" --dry-run   # cost check only
+modal run modal_app.py --folder "/path/to/music"             # cloud GPUs
 stemsplit stems "/path/to/music" --limit 1                   # local test on the Mac (MPS/CPU, slow)
+
+stemsplit trim-preview "/path/to/stems"     # for stems made elsewhere
+stemsplit trim-apply   "/path/to/stems"
 ```
 
 Runs are resumable: re-running skips tracks whose stems already exist.
-`STEMSPLIT_GPU` (default `L4`) and `STEMSPLIT_MAX_GPUS` (default 10) tune the Modal run.
 
 ## Tests
 
