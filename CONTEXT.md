@@ -18,7 +18,7 @@ Architecture decisions live in `docs/adr/`.
 - **Rename**: Stage 1. Keeps the Mixed In Key `Key - Tempo` prefix and cleans the rest to `Artist - Song` (ADR 0015), from tags, then filename, then AcoustID audio lookup (ADR 0011). Strips feat. credits and mix/version text (ADR 0012). Andy approves a before/after list first; every rename is logged and undoable.
 - **AcoustID**: Free audio-fingerprint service used to identify tracks whose tags and filename are unusable.
 - **Key detect**: Done by Andy in Mixed In Key before the pipeline runs (ADR 0015). Mixed In Key renames files to `Key - Tempo - Artist - Song`, e.g. `Bm - 120 - Sade - Sweetest Taboo`.
-- **MIK filename**: The filename Mixed In Key produces. Treated as opaque text and reused in stem names.
+- **MIK filename**: The filename Mixed In Key produces (`Key - Tempo - Artist - Song`). Parsed for stem names (ADR 0023).
 - **Stem split**: Stage 3. Produces three stems per track on the cloud GPU.
 - **Silence strip**: Stage 4. Trims leading and trailing audio below -20 dBFS from each stem independently (ADR 0006). Stems no longer line up with each other.
 - **Acapella**: Stem with vocals only.
@@ -35,7 +35,7 @@ Architecture decisions live in `docs/adr/`.
 - Main job: batch processing a library already scanned by Mixed In Key, through Rename, Stem split and Silence strip (ADR 0004, 0015).
 - Cloud GPU: Modal, L4 by default (ADR 0005, 0018).
 - Stem format: MP3 320 kbps, 44.1 kHz by default; FLAC optional (ADR 0018, replaces ADR 0009).
-- Stems saved in one flat Stems folder as `<label> <Mixed In Key filename>.flac`, labels `vocals`, `tonal`, `drums` (ADR 0010).
+- Stems saved in one flat Stems folder as `<label> [<Key> - <BPM>] <Artist> - <Song>.mp3`, labels `vocals`, `tonal`, `drums`; BPM folded into 70-180, first artist only, no other numbers, clashes get `(Alt)` (ADR 0023).
 - Separation model: BS-RoFormer (lucidrains implementation) pinned at 0.4.1, with the 6-stem BS-RoFormer SW checkpoint; tonal = bass + other + guitar + piano (ADR 0007, 0014).
 - One app: deployed to a cloud GPU for real use, run on the Mac for testing (ADR 0003).
 

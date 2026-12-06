@@ -7,19 +7,37 @@ from stemsplit.naming import stem_filename, unique_path
 from stemsplit.trim import trim_silence
 
 
-def test_stem_filename_uses_mik_name_verbatim():
-    src = Path("/music/Bm - 120 - Sade - Sweetest Taboo.mp3")
-    assert stem_filename("vocals", src) == "vocals Bm - 120 - Sade - Sweetest Taboo.mp3"
-    assert stem_filename("tonal", src, "flac") == "tonal Bm - 120 - Sade - Sweetest Taboo.flac"
+@pytest.mark.parametrize(
+    "label,source,expected",
+    [
+        ("tonal", "Am - 113 - Sade - Mr. Wrong.mp3", "tonal [Am - 113] Sade - Mr. Wrong.mp3"),
+        ("minus_drums", "Bm - 120 - Sade - Sweetest Taboo.mp3", "tonal [Bm - 120] Sade - Sweetest Taboo.mp3"),
+        ("vocals", "Cm - 190 - Sade - Cherish The Day.mp3", "vocals [Cm - 95] Sade - Cherish The Day.mp3"),
+        ("drums", "F#m - 64 - Artist - Song.flac", "drums [F#m - 128] Artist - Song.mp3"),
+        ("vocals", "A - 103 - Michael Jackson & Jackson - Touch.mp3", "vocals [A - 103] Michael Jackson - Touch.mp3"),
+        ("vocals", "D - 120 - Kool & The Gang - Get Down On It.mp3", "vocals [D - 120] Kool & The Gang - Get Down On It.mp3"),
+        ("vocals", "Am - 125 - Earth, Wind & Fire - September.mp3", "vocals [Am - 125] Earth, Wind & Fire - September.mp3"),
+        ("vocals", "Ab - 114 - Michael Jackson, Diana Ross - Got to be There.mp3", "vocals [Ab - 114] Michael Jackson - Got to be There.mp3"),
+        ("vocals", "Bm - 83 - Sade - No Ordinary Love (2).mp3", "vocals [Bm - 83] Sade - No Ordinary Love.mp3"),
+        ("vocals", "C - 113 - Otis Redding - 634-5789.mp3", "vocals [C - 113] Otis Redding - 634-5789.mp3"),
+        ("vocals", "Bb - 90 - Cousin of Mine.mp3", "vocals [Bb - 90] Cousin of Mine.mp3"),
+        ("tonal", "Guitar Man.flac", "tonal Guitar Man.mp3"),
+    ],
+)
+def test_stem_filename_standard(label, source, expected):
+    assert stem_filename(label, Path("/music") / source) == expected
+
+
+def test_stem_filename_rejects_other_labels():
     with pytest.raises(ValueError):
-        stem_filename("bass", src)
+        stem_filename("bass", Path("Am - 113 - A - B.mp3"))
 
 
-def test_unique_path(tmp_path: Path):
-    p = tmp_path / "vocals X.flac"
+def test_unique_path_uses_alt_not_numbers(tmp_path: Path):
+    p = tmp_path / "vocals X.mp3"
     p.write_bytes(b"")
-    assert unique_path(p).name == "vocals X (2).flac"
-    assert unique_path(tmp_path / "new.flac", {tmp_path / "new.flac"}).name == "new (2).flac"
+    assert unique_path(p).name == "vocals X (Alt).mp3"
+    assert unique_path(p, {tmp_path / "vocals X (Alt).mp3"}).name == "vocals X (Alt B).mp3"
 
 
 def test_trim_removes_quiet_ends_only():
