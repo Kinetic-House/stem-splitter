@@ -21,6 +21,11 @@ Architecture decisions live in `docs/adr/`.
 - **MIK filename**: The filename Mixed In Key produces (`Key - Tempo - Artist - Song`). Parsed for stem names (ADR 0023).
 - **Stem split**: Stage 3. Produces three stems per track on the cloud GPU.
 - **Silence strip**: Stage 4. Trims leading and trailing audio below -20 dBFS from each stem independently (ADR 0006). Stems no longer line up with each other.
+- **Health check**: Step 1. Lists blank and undecodable files so they are skipped (ADR 0021, 0024).
+- **Duplicates**: Step 2. Extra copies of a song are moved to `Duplicates`, after Andy approves the list (ADR 0024).
+- **Silent stem**: A stem with nothing above the trim threshold. Kept in `_Silent stems to check` for a listen, never deleted (ADR 0024).
+- **Settings file**: `stemsplit.toml`, where every rule Andy may change lives (ADR 0024).
+- **Runbook**: `docs/RUNBOOK.md`, the step-by-step process for a new folder.
 - **Acapella**: Stem with vocals only.
 - **Tonal**: Stem with no vocals and no drums (bass + other instruments).
 - **Drums**: Stem with drums only.

@@ -1,0 +1,57 @@
+# Andy's settings for the stem pipeline (ADR 0024).
+# Change a value here and every step picks it up on its next run.
+# A folder can override any of these with its own stemsplit.toml next to the music.
+
+[library]
+# Where artist folders live. Each artist folder holds full songs already scanned by Mixed In Key.
+root = "/Volumes/Andy 4TB/Music Stems"
+
+[duplicates]
+# Extra copies are MOVED here (inside the artist folder), never deleted.
+folder = "Duplicates"
+# "one-per-song": keep one version of each song (what Andy chose for Sade).
+# "exact-copies-only": only move true copies, keep different mixes and edits.
+keep = "one-per-song"
+# Prefer the original album version over remixes, live, extended and edits...
+prefer_original = true
+# ...unless it is below this bitrate and a better copy exists.
+min_kbps = 192
+# Copies whose lengths differ by more than this are treated as different versions.
+same_length_seconds = 10
+
+[naming]
+# Stem file name. Fields: {label} {key} {bpm} {artist} {title}
+pattern = "{label} [{key} - {bpm}] {artist} - {title}"
+# Used when the artist is unknown.
+pattern_no_artist = "{label} [{key} - {bpm}] {title}"
+# BPM is halved or doubled until it sits in this range.
+bpm_min = 70
+bpm_max = 180
+# Acts with "&" or "," in the name that are one act, not several artists.
+# Added to the built-in list (Earth, Wind & Fire, Kool & The Gang, Sam & Dave, ...).
+whole_acts = []
+
+[stems]
+# Which stems to make and what goes in each. Model parts: vocals, drums, bass, other, guitar, piano.
+# Delete a line to stop making that stem. Labels must stay lower case.
+vocals = ["vocals"]
+drums = ["drums"]
+tonal = ["bass", "other", "guitar", "piano"]
+# "mp3" (320 kbps) or "flac" (24-bit).
+format = "mp3"
+
+[trim]
+# Start and end below this level are cut from each stem on its own.
+threshold_db = -20
+fade_ms = 5
+# Stems that never go above the threshold are put here for Andy to listen to, never deleted.
+silent_folder = "_Silent stems to check"
+
+[cost]
+gpu = "L4"
+# Andy's upload speed feeds about 4 GPUs; more just costs money sitting idle.
+max_gpus = 4
+# Measured: Motown 1,588 songs ~$25, Sade 58 songs $0.93 -> about 1.6 cents a song.
+dollars_per_song = 0.016
+# Modal's free credit each month. The run stops before the month's spend passes this.
+monthly_cap = 30
