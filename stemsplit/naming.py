@@ -59,8 +59,8 @@ def first_artist(artist: str) -> str:
 
 
 def _no_numbers(text: str) -> str:
-    if not any(c.isalpha() for c in text):
-        return text.strip()  # an all-number title such as '634-5789'
+    if not any(c.isdigit() for c in text) or not any(c.isalpha() for c in text):
+        return text.strip()  # nothing to strip, or an all-number title such as '634-5789'
     from .rename import strip_numbers
 
     return strip_numbers(text)
@@ -73,6 +73,10 @@ def parse_source(source: Path) -> tuple[str, int, str | None, str] | None:
         return None
     rest = _DUP_SUFFIX.sub("", m.group("rest")).strip()
     parts = [p.strip() for p in re.split(r"\s+-\s+", rest) if p.strip()]
+    # Track numbers ('04 - Artist - Song') are dropped; a title that is only numbers stays.
+    alpha = [any(c.isalpha() for c in p) for p in parts]
+    named = [p for i, p in enumerate(parts) if alpha[i] or (i == len(parts) - 1 and any(alpha[:i]))]
+    parts = named or parts[-1:]
     if not parts:
         return None
     artist = first_artist(_no_numbers(parts[0])) if len(parts) > 1 else None

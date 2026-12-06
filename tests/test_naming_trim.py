@@ -22,6 +22,9 @@ from stemsplit.trim import trim_silence
         ("vocals", "C - 113 - Otis Redding - 634-5789.mp3", "vocals [C - 113] Otis Redding - 634-5789.mp3"),
         ("vocals", "Bb - 90 - Cousin of Mine.mp3", "vocals [Bb - 90] Cousin of Mine.mp3"),
         ("tonal", "Guitar Man.flac", "tonal Guitar Man.mp3"),
+        ("vocals", "Am - 140 - 04 - Artist - 07 Song 2009.mp3", "vocals [Am - 140] Artist - Song.mp3"),
+        ("vocals", "Am - 140 - 07.Song.mp3", "vocals [Am - 140] Song.mp3"),
+        ("vocals", "Am - 140 - Jackson 5 - ABC.mp3", "vocals [Am - 140] Jackson - ABC.mp3"),
     ],
 )
 def test_stem_filename_standard(label, source, expected):
