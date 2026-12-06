@@ -1,0 +1,69 @@
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from stemsplit.naming import stem_filename, unique_path
+from stemsplit.trim import trim_silence
+
+
+@pytest.mark.parametrize(
+    "label,source,expected",
+    [
+        ("tonal", "Am - 113 - Sade - Mr. Wrong.mp3", "tonal [Am - 113] Sade - Mr. Wrong.mp3"),
+        ("minus_drums", "Bm - 120 - Sade - Sweetest Taboo.mp3", "tonal [Bm - 120] Sade - Sweetest Taboo.mp3"),
+        ("vocals", "Cm - 190 - Sade - Cherish The Day.mp3", "vocals [Cm - 95] Sade - Cherish The Day.mp3"),
+        ("drums", "F#m - 64 - Artist - Song.flac", "drums [F#m - 128] Artist - Song.mp3"),
+        ("vocals", "A - 103 - Michael Jackson & Jackson - Touch.mp3", "vocals [A - 103] Michael Jackson - Touch.mp3"),
+        ("vocals", "D - 120 - Kool & The Gang - Get Down On It.mp3", "vocals [D - 120] Kool & The Gang - Get Down On It.mp3"),
+        ("vocals", "Am - 125 - Earth, Wind & Fire - September.mp3", "vocals [Am - 125] Earth, Wind & Fire - September.mp3"),
+        ("vocals", "Ab - 114 - Michael Jackson, Diana Ross - Got to be There.mp3", "vocals [Ab - 114] Michael Jackson - Got to be There.mp3"),
+        ("vocals", "Bm - 83 - Sade - No Ordinary Love (2).mp3", "vocals [Bm - 83] Sade - No Ordinary Love.mp3"),
+        ("vocals", "C - 113 - Otis Redding - 634-5789.mp3", "vocals [C - 113] Otis Redding - 634-5789.mp3"),
+        ("vocals", "Bb - 90 - Cousin of Mine.mp3", "vocals [Bb - 90] Cousin of Mine.mp3"),
+        ("tonal", "Guitar Man.flac", "tonal Guitar Man.mp3"),
+        ("vocals", "Am - 140 - 04 - Artist - 07 Song 2009.mp3", "vocals [Am - 140] Artist - Song.mp3"),
+        ("vocals", "Am - 140 - 07.Song.mp3", "vocals [Am - 140] Song.mp3"),
+        ("vocals", "Am - 140 - Jackson 5 - ABC.mp3", "vocals [Am - 140] Jackson - ABC.mp3"),
+    ],
+)
+def test_stem_filename_standard(label, source, expected):
+    assert stem_filename(label, Path("/music") / source) == expected
+
+
+def test_stem_filename_rejects_other_labels():
+    with pytest.raises(ValueError):
+        stem_filename("bass", Path("Am - 113 - A - B.mp3"))
+
+
+def test_unique_path_uses_alt_not_numbers(tmp_path: Path):
+    p = tmp_path / "vocals X.mp3"
+    p.write_bytes(b"")
+    assert unique_path(p).name == "vocals X (Alt).mp3"
+    assert unique_path(p, {tmp_path / "vocals X (Alt).mp3"}).name == "vocals X (Alt B).mp3"
+
+
+def test_trim_removes_quiet_ends_only():
+    sr = 1000
+    audio = np.zeros((5000, 2), dtype=np.float32)
+    audio[1000:1500] = 0.5  # loud
+    audio[2000:2100] = 0.05  # quiet gap content inside (below -20 dBFS = 0.1)
+    audio[3000:3500] = 0.5  # loud
+    audio[4000:4500] = 0.05  # quiet tail
+    r = trim_silence(audio, sr, -20.0, fade_ms=0)
+    assert (r.start, r.end) == (1000, 1500)
+    assert r.audio.shape == (2500, 2)
+    assert np.allclose(r.audio[1000:1100], 0.05)  # inside untouched
+
+
+def test_trim_fades_cut_edges():
+    sr = 1000
+    audio = np.full((3000, 1), 0.5, dtype=np.float32)
+    audio[:500] = 0.0
+    r = trim_silence(audio, sr, -20.0, fade_ms=10)
+    assert r.audio[0, 0] == 0.0 and r.audio[-1, 0] == 0.5  # faded in at the cut, original end kept
+
+
+def test_silent_stem_is_flagged():
+    r = trim_silence(np.full((100, 2), 0.01, dtype=np.float32), 1000)
+    assert r.audio is None
