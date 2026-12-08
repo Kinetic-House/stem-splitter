@@ -29,6 +29,10 @@ Architecture decisions live in `docs/adr/`.
 - **Acapella**: Stem with vocals only.
 - **Tonal**: Stem with no vocals and no drums (bass + other instruments).
 - **Drums**: Stem with drums only.
+- **Type word**: First word of every file name: `full`, `vocals`, `tonal` or `drums` (ADR 0025).
+- **Key notation**: Note plus `maj`/`min`, sharps only, e.g. `Cmaj`, `A#min` (ADR 0025).
+- **Genre / Subgenre**: The only two folder levels in Music Stems, e.g. `R&B/Old R&B`. Full songs and stems sit mixed inside (ADR 0026).
+- **Search-first naming**: Names are designed so typing a type, key or BPM into Ableton's browser finds only those files (ADR 0025).
 - **Deployment**: The app running on the cloud GPU host, behind a password.
 - **Local run**: The same app running on Andy's Mac for testing.
 - **Job**: One request to separate one mix into stems, from upload to downloadable results.
@@ -40,7 +44,8 @@ Architecture decisions live in `docs/adr/`.
 - Main job: batch processing a library already scanned by Mixed In Key, through Rename, Stem split and Silence strip (ADR 0004, 0015).
 - Cloud GPU: Modal, L4 by default (ADR 0005, 0018).
 - Stem format: MP3 320 kbps, 44.1 kHz by default; FLAC optional (ADR 0018, replaces ADR 0009).
-- Stems saved in one flat Stems folder as `<label> [<Key> - <BPM>] <Artist> - <Song>.mp3`, labels `vocals`, `tonal`, `drums`; BPM folded into 70-180, first artist only, no other numbers, clashes get `(Alt)` (ADR 0023).
+- Files named `<type> <key> - <BPM> <Artist> - <Song>`, e.g. `tonal Amin - 113 Sade - Mr Wrong.mp3`; types `full`, `vocals`, `tonal`, `drums`; BPM folded into 70-180, first artist only, no other numbers, clashes get `(Alt)` (ADR 0023, 0025).
+- Library laid out as `Music Stems/<Genre>/<Subgenre>/`, full songs and stems mixed, no artist or stem-type folders (ADR 0026).
 - Separation model: BS-RoFormer (lucidrains implementation) pinned at 0.4.1, with the 6-stem BS-RoFormer SW checkpoint; tonal = bass + other + guitar + piano (ADR 0007, 0014).
 - One app: deployed to a cloud GPU for real use, run on the Mac for testing (ADR 0003).
 
