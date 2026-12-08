@@ -15,9 +15,8 @@ Music Stems had at least five layouts: `Genre/Artist/Stems` (Sade, Janet Jackson
 - Artist folders under a subgenre (Janet Jackson incl. Interludes, Sade, Mariah, Billie Eilish, Ariana Grande, FKA Twigs, Alina Baraz, Sabrina Claudio) are flattened into it.
 - Folders with no genre:
   - Motown -> R&B/Motown
-  - Aphex Twin -> Electronic/IDM
-  - Jungle Fall -> Jungle/Jungle
-  - Jet Set Radio, Loukeman, A Thousand Faces -> Electronic/Indie Electronic
+  - Jungle Fall, Aphex Twin, Jet Set Radio -> Jungle/Jungle
+  - Loukeman, A Thousand Faces -> Electronic/Indie Electronic
 - Check folders stay inside the subgenre and are never deleted: `Duplicates`, `_Silent stems to check`.
 
 ## Consequences
