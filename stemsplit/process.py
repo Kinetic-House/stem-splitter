@@ -17,8 +17,14 @@ import soundfile as sf
 from .separate import Separator, decode_audio
 from .trim import DEFAULT_FADE_MS, DEFAULT_THRESHOLD_DB, trim_silence
 
-FORMATS = ("mp3", "flac")
+FORMATS = ("source", "mp3", "flac", "wav", "aiff")
 DEFAULT_FORMAT = "mp3"
+# "source": stems keep the song's file type. Lossy types MP3 cannot keep (m4a, ogg...) go to lossless FLAC.
+_SOURCE = {".mp3": "mp3", ".flac": "flac", ".wav": "wav", ".aif": "aiff", ".aiff": "aiff"}
+
+
+def output_format(fmt: str, suffix: str) -> str:
+    return _SOURCE.get(suffix.lower(), "flac") if fmt == "source" else fmt
 
 
 @dataclass
@@ -31,9 +37,9 @@ class TrackResult:
     sample_rate: int = 44100
 
 
-def encode_flac(audio: np.ndarray, sample_rate: int) -> bytes:
+def encode_flac(audio: np.ndarray, sample_rate: int, container: str = "FLAC") -> bytes:
     buf = io.BytesIO()
-    sf.write(buf, np.clip(audio, -1.0, 1.0), sample_rate, format="FLAC", subtype="PCM_24")
+    sf.write(buf, np.clip(audio, -1.0, 1.0), sample_rate, format=container, subtype="PCM_24")
     return buf.getvalue()
 
 
@@ -52,8 +58,8 @@ def encode_mp3(audio: np.ndarray, sample_rate: int, bitrate: str = "320k") -> by
 def encode(audio: np.ndarray, sample_rate: int, fmt: str) -> bytes:
     if fmt == "mp3":
         return encode_mp3(audio, sample_rate)
-    if fmt == "flac":
-        return encode_flac(audio, sample_rate)
+    if fmt in ("flac", "wav", "aiff"):  # all 24-bit
+        return encode_flac(audio, sample_rate, fmt.upper())
     raise ValueError(f"unknown format {fmt!r}; use one of {FORMATS}")
 
 
@@ -70,6 +76,7 @@ def process_track(
     sr = separator.ckpt.sample_rate
     mix = decode_audio(audio_bytes, sr, suffix)
     stems = separator.separate(mix, recipes)
+    fmt = output_format(fmt, suffix)
     result = TrackResult(ext=fmt, sample_rate=sr)
     for label, audio in stems.items():
         t = trim_silence(audio, sr, threshold_db, fade_ms)

@@ -21,9 +21,9 @@ same_length_seconds = 10
 
 [naming]
 # Stem file name. Fields: {label} {key} {bpm} {artist} {title}
-pattern = "{label} [{key} - {bpm}] {artist} - {title}"
+pattern = "{label} {key} - {bpm} {artist} - {title}"
 # Used when the artist is unknown.
-pattern_no_artist = "{label} [{key} - {bpm}] {title}"
+pattern_no_artist = "{label} {key} - {bpm} {title}"
 # BPM is halved or doubled until it sits in this range.
 bpm_min = 70
 bpm_max = 180
@@ -37,8 +37,10 @@ whole_acts = []
 vocals = ["vocals"]
 drums = ["drums"]
 tonal = ["bass", "other", "guitar", "piano"]
-# "mp3" (320 kbps) or "flac" (24-bit).
-format = "mp3"
+# "source" keeps each song's file type: FLAC in gives FLAC stems, WAV gives WAV, AIFF gives AIFF,
+# MP3 gives 320 kbps MP3, anything else (m4a...) gives FLAC. Lossless stems are 24-bit.
+# Or force one type for every song: "mp3", "flac", "wav", "aiff".
+format = "source"
 
 [trim]
 # Start and end below this level are cut from each stem on its own.

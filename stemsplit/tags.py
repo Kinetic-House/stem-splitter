@@ -41,16 +41,20 @@ def copy_tags(source: Path, stem: Path, label: str, trim: tuple[int, int] | None
         values, key, comment = {}, None, None
     trim_text = f"{trim[0]},{trim[1]}" if trim else None
 
-    if stem.suffix.lower() == ".mp3":
-        try:
-            easy = EasyID3(stem)
-        except ID3NoHeaderError:
-            ID3().save(stem)
-            easy = EasyID3(stem)
+    if stem.suffix.lower() in (".mp3", ".wav", ".aiff", ".aif"):  # all carry ID3 tags
+        if stem.suffix.lower() == ".mp3":
+            try:
+                id3 = ID3(stem)
+            except ID3NoHeaderError:
+                id3 = ID3()
+            target = None
+        else:
+            target = mutagen.File(stem)
+            if target.tags is None:
+                target.add_tags()
+            id3 = target.tags
         for k, v in values.items():
-            easy[k] = v
-        easy.save()
-        id3 = ID3(stem)
+            EasyID3.Set[k](id3, k, v)
         if key:
             id3.add(TKEY(encoding=3, text=key))
         if comment:
@@ -58,7 +62,10 @@ def copy_tags(source: Path, stem: Path, label: str, trim: tuple[int, int] | None
         id3.add(TXXX(encoding=3, desc="STEM", text=label))
         if trim_text:
             id3.add(TXXX(encoding=3, desc="STEMSPLIT_TRIM_SAMPLES", text=trim_text))
-        id3.save(stem)
+        if target is None:
+            id3.save(stem)
+        else:
+            target.save()
     else:
         dest = FLAC(stem)
         for k, v in values.items():

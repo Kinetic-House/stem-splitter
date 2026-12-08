@@ -1,7 +1,7 @@
 """Stem output names (ADR 0010, 0018, 0023).
 
-Andy's standard (2026-12-06): '<label> [<Key> - <BPM>] <Artist> - <Title>.<ext>', e.g.
-'tonal [Am - 113] Sade - Mr. Wrong.mp3'. The only number is the BPM (70-180), the artist is
+Andy's standard (ADR 0025): '<label> <Key> - <BPM> <Artist> - <Title>.<ext>', e.g.
+'tonal Amin - 113 Sade - Mr. Wrong.mp3'. The only number is the BPM (70-180), the artist is
 the first credited one, and the label is one of vocals / tonal / drums.
 """
 
@@ -18,6 +18,9 @@ _ALIASES = {"minus_drums": "tonal", "minus drums": "tonal", "no drums": "tonal",
 BPM_MIN, BPM_MAX = 70, 180
 
 _PREFIX = re.compile(r"^\s*(?P<key>(?:1[0-2]|[1-9])[ABab]|[A-G](?:#|b)?(?:maj|min|m)?)\s*-\s*(?P<bpm>\d{2,3}(?:\.\d+)?)\s*-\s*(?P<rest>.*)$")
+# ADR 0025 source names: 'full G#min - 110 Aaliyah - Got to Give It Up' (no dash after the BPM).
+_FULL = re.compile(r"^\s*full\s+(?P<key>[A-G](?:#|b)?(?:maj|min|m)?)\s+-\s+(?P<bpm>\d{2,3}(?:\.\d+)?)\s+(?P<rest>.*)$")
+_FLATS = {"Db": "C#", "Eb": "D#", "Gb": "F#", "Ab": "G#", "Bb": "A#", "Cb": "B", "Fb": "E"}
 _ILLEGAL = re.compile(r'[\\/:*?"<>|]')
 _DUP_SUFFIX = re.compile(r"\s*\(\d+\)\s*$")
 # Acts whose name contains a separator but are one act, not several artists.
@@ -72,8 +75,25 @@ def _no_numbers(text: str) -> str:
     return strip_numbers(text)
 
 
+def normalise_key(key: str) -> str:
+    """ADR 0025: sharps only, 'maj'/'min' spelled out. 'Am' -> 'Amin', 'Db' -> 'C#maj'. Camelot keys stay."""
+    m = re.fullmatch(r"([A-G])([#b]?)(maj|min|m)?", key.strip())
+    if not m:
+        return key.strip()
+    note = m.group(1) + m.group(2)
+    note = _FLATS.get(note, note)
+    return note + ("maj" if not m.group(3) or m.group(3) == "maj" else "min")
+
+
 def parse_source(source: Path, rules: Naming = DEFAULT_NAMING) -> tuple[str, int, str | None, str] | None:
     """'Am - 113 - Sade - Mr. Wrong (2).mp3' -> ('Am', 113, 'Sade', 'Mr. Wrong'). None without a MIK prefix."""
+    m = _FULL.match(source.stem)
+    if m:  # already in the ADR 0025 form, so numbers are part of names ('112'), never track numbers
+        rest = _DUP_SUFFIX.sub("", m.group("rest")).strip()
+        artist, sep, title = rest.partition(" - ")
+        if not sep:
+            artist, title = "", rest
+        return normalise_key(m.group("key")), fold_bpm(float(m.group("bpm")), rules.bpm_min, rules.bpm_max), first_artist(artist, rules.whole_acts) if artist else None, title.strip()
     m = _PREFIX.match(source.stem)
     if not m:
         return None
@@ -87,7 +107,7 @@ def parse_source(source: Path, rules: Naming = DEFAULT_NAMING) -> tuple[str, int
         return None
     artist = first_artist(_no_numbers(parts[0]), rules.whole_acts) if len(parts) > 1 else None
     title = _no_numbers(" - ".join(parts[1:]) if len(parts) > 1 else parts[0])
-    return m.group("key"), fold_bpm(float(m.group("bpm")), rules.bpm_min, rules.bpm_max), artist or None, title
+    return normalise_key(m.group("key")), fold_bpm(float(m.group("bpm")), rules.bpm_min, rules.bpm_max), artist or None, title
 
 
 def stem_filename(
