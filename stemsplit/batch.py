@@ -11,7 +11,8 @@ from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 
 from .config import Settings
-from .naming import stem_filename, unique_path
+from . import AUDIO_EXTENSIONS
+from .naming import STEM_LABELS, parse_source, stem_filename, unique_path
 from .process import TrackResult
 from .rename import audio_files, is_blank_file
 from .tags import copy_tags
@@ -24,21 +25,45 @@ class BatchState:
         self.path = out_dir / STATE_FILE
         self.data: dict = json.loads(self.path.read_text()) if self.path.exists() else {"done": {}}
 
+    def key(self, track: Path) -> str:
+        """Track name, or its path under the root in same-folder mode (album folders can share names)."""
+        root = self.path.parent
+        return track.relative_to(root).as_posix() if track.is_relative_to(root) else track.name
+
     def is_done(self, track: Path) -> bool:
-        entry = self.data["done"].get(track.name)
+        entry = self.data["done"].get(self.key(track))
         return bool(entry) and all((self.path.parent / f).exists() for f in entry["files"])
 
     def mark(self, track: Path, files: list[str], result: TrackResult) -> None:
-        self.data["done"][track.name] = {"files": files, "silent": result.silent, "trims": result.trims}
+        self.data["done"][self.key(track)] = {"files": files, "silent": result.silent, "trims": result.trims}
         tmp = self.path.with_suffix(".tmp")
         tmp.write_text(json.dumps(self.data, indent=1))
         tmp.replace(self.path)
 
 
+def same_folder(folder: Path, out_dir: Path) -> bool:
+    return folder.resolve() == out_dir.resolve()
+
+
+def full_songs(folder: Path) -> list[Path]:
+    """Same-folder mode (ADR 0026): full songs in the folder and its album folders. Stems
+    sitting beside them, '_' folders and songs without a key and BPM (unscanned) are left out."""
+    found = []
+    for p in sorted(folder.rglob("*")):
+        rel = p.relative_to(folder).parts
+        if not p.is_file() or p.suffix.lower() not in AUDIO_EXTENSIONS or any(x.startswith((".", "_")) for x in rel):
+            continue
+        if p.name.split(" ", 1)[0].lower() in STEM_LABELS or parse_source(p) is None:
+            continue
+        found.append(p)
+    return found
+
+
 def pending_tracks(folder: Path, out_dir: Path, limit: int | None = None) -> list[Path]:
     out_dir.mkdir(parents=True, exist_ok=True)
     state = BatchState(out_dir)
-    todo = [t for t in audio_files(folder) if not state.is_done(t) and not is_blank_file(t)]
+    files = full_songs(folder) if same_folder(folder, out_dir) else audio_files(folder)
+    todo = [t for t in files if not state.is_done(t) and not is_blank_file(t)]
     return todo[:limit] if limit else todo
 
 
@@ -66,21 +91,23 @@ def split_unreadable(tracks: list[Path], workers: int = 8, log: Callable[[str], 
 
 
 def write_result(track: Path, result: TrackResult, out_dir: Path, state: BatchState, settings: Settings | None = None) -> list[str]:
-    """Write trimmed stems to ``out_dir``. Silent stems (if the worker kept them) go to
+    """Write trimmed stems to ``out_dir`` (or beside the song when it sits under ``out_dir``,
+    same-folder mode). Silent stems (if the worker kept them) go to
     ``out_dir/<silent_folder>`` for Andy to listen to; they are never deleted (ADR 0024)."""
     settings = settings or Settings()
     labels = settings.stems.labels
     written: list[str] = []
     reserved: set[Path] = set()
+    dest_dir = track.parent if track.is_relative_to(out_dir) else out_dir
     for label in labels:
         if label not in result.audio:
             continue
         name = stem_filename(label, track, result.ext, settings.naming, labels)
-        dest = unique_path(out_dir / name, reserved)
+        dest = unique_path(dest_dir / name, reserved)
         reserved.add(dest)
         dest.write_bytes(result.audio[label])
         copy_tags(track, dest, label, result.trims.get(label))
-        written.append(dest.name)
+        written.append(dest.relative_to(out_dir).as_posix())
     silent_dir = out_dir / settings.trim.silent_folder
     for label in labels:
         if label not in result.silent_audio:

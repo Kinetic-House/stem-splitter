@@ -21,9 +21,9 @@ same_length_seconds = 10
 
 [naming]
 # Stem file name. Fields: {label} {key} {bpm} {artist} {title}
-pattern = "{label} [{key} - {bpm}] {artist} - {title}"
+pattern = "{label} {key} - {bpm} {artist} - {title}"
 # Used when the artist is unknown.
-pattern_no_artist = "{label} [{key} - {bpm}] {title}"
+pattern_no_artist = "{label} {key} - {bpm} {title}"
 # BPM is halved or doubled until it sits in this range.
 bpm_min = 70
 bpm_max = 180

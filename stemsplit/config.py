@@ -27,8 +27,8 @@ class Duplicates:
 
 @dataclass(frozen=True)
 class Naming:
-    pattern: str = "{label} [{key} - {bpm}] {artist} - {title}"
-    pattern_no_artist: str = "{label} [{key} - {bpm}] {title}"
+    pattern: str = "{label} {key} - {bpm} {artist} - {title}"
+    pattern_no_artist: str = "{label} {key} - {bpm} {title}"
     bpm_min: int = 70
     bpm_max: int = 180
     whole_acts: tuple[str, ...] = ()
