@@ -37,7 +37,7 @@ class Naming:
 @dataclass(frozen=True)
 class Stems:
     recipes: dict = field(default_factory=lambda: dict(DEFAULT_RECIPES))
-    format: str = "mp3"
+    format: str = "source"
 
     @property
     def labels(self) -> tuple[str, ...]:
@@ -91,8 +91,8 @@ def _merge(s: Settings, raw: dict) -> Settings:
     if "stems" in raw:
         st = dict(raw["stems"])
         fmt = st.pop("format", s.stems.format)
-        if fmt not in ("mp3", "flac"):
-            raise ValueError('[stems] format must be "mp3" or "flac"')
+        if fmt not in ("source", "mp3", "flac", "wav", "aiff"):
+            raise ValueError('[stems] format must be "source", "mp3", "flac", "wav" or "aiff"')
         recipes = s.stems.recipes
         if st:  # any recipe line replaces the whole set, so deleting a line drops that stem
             recipes = {}

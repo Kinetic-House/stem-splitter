@@ -93,3 +93,20 @@ def test_trim_fades_cut_edges():
 def test_silent_stem_is_flagged():
     r = trim_silence(np.full((100, 2), 0.01, dtype=np.float32), 1000)
     assert r.audio is None
+
+
+@pytest.mark.parametrize("suffix,fmt", [(".flac", "flac"), (".wav", "wav"), (".aif", "aiff"), (".mp3", "mp3"), (".m4a", "flac")])
+def test_source_format_keeps_file_type(tmp_path: Path, suffix, fmt):
+    import soundfile as sf
+
+    from stemsplit.process import encode, output_format
+    from stemsplit.tags import copy_tags
+
+    assert output_format("source", suffix) == fmt
+    assert output_format("mp3", suffix) == "mp3"
+    if fmt == "mp3":
+        return  # needs ffmpeg; covered by the pipeline tests
+    stem = tmp_path / f"vocals x.{fmt}"
+    stem.write_bytes(encode(np.zeros((4410, 2)), 44100, fmt))
+    assert sf.info(stem).subtype == "PCM_24"
+    copy_tags(tmp_path / "missing.flac", stem, "vocals")  # no source tags: still labels the stem
