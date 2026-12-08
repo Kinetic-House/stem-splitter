@@ -32,6 +32,8 @@ class Naming:
     bpm_min: int = 70
     bpm_max: int = 180
     whole_acts: tuple[str, ...] = ()
+    # "short" keeps Mixed In Key's own spelling (Am, C#, A#m), flats as sharps. "long" writes Amin / C#maj.
+    key_style: str = "short"
 
 
 @dataclass(frozen=True)

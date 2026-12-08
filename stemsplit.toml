@@ -30,6 +30,9 @@ bpm_max = 180
 # Acts with "&" or "," in the name that are one act, not several artists.
 # Added to the built-in list (Earth, Wind & Fire, Kool & The Gang, Sam & Dave, ...).
 whole_acts = []
+# Mixed In Key's "Key - BPM" is always kept in stem names (Andy, 2026-12-08).
+# "short" writes keys the way Mixed In Key does (Am, C#, A#m; flats become sharps). "long" writes Amin / C#maj.
+key_style = "short"
 
 [stems]
 # Which stems to make and what goes in each. Model parts: vocals, drums, bass, other, guitar, piano.

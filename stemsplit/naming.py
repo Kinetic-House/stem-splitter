@@ -1,7 +1,7 @@
 """Stem output names (ADR 0010, 0018, 0023).
 
-Andy's standard (ADR 0025): '<label> <Key> - <BPM> <Artist> - <Title>.<ext>', e.g.
-'tonal Amin - 113 Sade - Mr. Wrong.mp3'. The only number is the BPM (70-180), the artist is
+Andy's standard (ADR 0025, 0027): '<label> <Key> - <BPM> <Artist> - <Title>.<ext>', e.g.
+'tonal Am - 113 Sade - Mr. Wrong.mp3'. Mixed In Key's 'Key - BPM' is always kept when the source has it. The only number is the BPM (70-180), the artist is
 the first credited one, and the label is one of vocals / tonal / drums.
 """
 
@@ -75,14 +75,18 @@ def _no_numbers(text: str) -> str:
     return strip_numbers(text)
 
 
-def normalise_key(key: str) -> str:
-    """ADR 0025: sharps only, 'maj'/'min' spelled out. 'Am' -> 'Amin', 'Db' -> 'C#maj'. Camelot keys stay."""
+def normalise_key(key: str, style: str = "short") -> str:
+    """Sharps only. Andy keeps Mixed In Key's own key in stem names (ADR 0027): 'Am' -> 'Am', 'Db' -> 'C#',
+    'Amin' -> 'Am'. style='long' gives the ADR 0025 spelling: 'Am' -> 'Amin', 'Db' -> 'C#maj'. Camelot keys stay."""
     m = re.fullmatch(r"([A-G])([#b]?)(maj|min|m)?", key.strip())
     if not m:
         return key.strip()
     note = m.group(1) + m.group(2)
     note = _FLATS.get(note, note)
-    return note + ("maj" if not m.group(3) or m.group(3) == "maj" else "min")
+    minor = m.group(3) in ("m", "min")
+    if style == "long":
+        return note + ("min" if minor else "maj")
+    return note + ("m" if minor else "")
 
 
 def parse_source(source: Path, rules: Naming = DEFAULT_NAMING) -> tuple[str, int, str | None, str] | None:
@@ -93,7 +97,7 @@ def parse_source(source: Path, rules: Naming = DEFAULT_NAMING) -> tuple[str, int
         artist, sep, title = rest.partition(" - ")
         if not sep:
             artist, title = "", rest
-        return normalise_key(m.group("key")), fold_bpm(float(m.group("bpm")), rules.bpm_min, rules.bpm_max), first_artist(artist, rules.whole_acts) if artist else None, title.strip()
+        return normalise_key(m.group("key"), rules.key_style), fold_bpm(float(m.group("bpm")), rules.bpm_min, rules.bpm_max), first_artist(artist, rules.whole_acts) if artist else None, title.strip()
     m = _PREFIX.match(source.stem)
     if not m:
         return None
@@ -107,7 +111,7 @@ def parse_source(source: Path, rules: Naming = DEFAULT_NAMING) -> tuple[str, int
         return None
     artist = first_artist(_no_numbers(parts[0]), rules.whole_acts) if len(parts) > 1 else None
     title = _no_numbers(" - ".join(parts[1:]) if len(parts) > 1 else parts[0])
-    return normalise_key(m.group("key")), fold_bpm(float(m.group("bpm")), rules.bpm_min, rules.bpm_max), artist or None, title
+    return normalise_key(m.group("key"), rules.key_style), fold_bpm(float(m.group("bpm")), rules.bpm_min, rules.bpm_max), artist or None, title
 
 
 def stem_filename(

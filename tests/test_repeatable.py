@@ -56,7 +56,7 @@ def test_config_typos_are_caught(tmp_path, text):
 def test_naming_pattern_and_extra_acts():
     rules = Naming(pattern="{artist} - {title} ({label}, {key}, {bpm})", whole_acts=("Peaches & Cream",))
     src = Path("Am - 113 - Peaches & Cream - Song.mp3")
-    assert stem_filename("vocals", src, "mp3", rules) == "Peaches & Cream - Song (vocals, Amin, 113).mp3"
+    assert stem_filename("vocals", src, "mp3", rules) == "Peaches & Cream - Song (vocals, Am, 113).mp3"
     assert stem_filename("bass", src, "mp3", rules, ("bass",)).startswith("Peaches & Cream - Song (bass")
 
 
@@ -187,6 +187,6 @@ def test_silent_stems_are_kept_for_review(tmp_path):
     out.mkdir()
     r = TrackResult(audio={"tonal": b"T" * 2000}, ext="mp3", silent=["drums"], silent_audio={"drums": b"D" * 2000})
     written = batch.write_result(src, r, out, batch.BatchState(out), config.load(path=config.REPO_CONFIG))
-    assert written == ["tonal Amin - 113 Sade - Pearls.mp3"]
-    assert (out / "_Silent stems to check" / "drums Amin - 113 Sade - Pearls.mp3").read_bytes().endswith(b"D" * 2000)
+    assert written == ["tonal Am - 113 Sade - Pearls.mp3"]
+    assert (out / "_Silent stems to check" / "drums Am - 113 Sade - Pearls.mp3").read_bytes().endswith(b"D" * 2000)
     assert batch.pending_tracks(tmp_path, out) == []  # done, and the review folder isn't mistaken for input
