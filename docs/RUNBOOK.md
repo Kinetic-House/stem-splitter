@@ -139,3 +139,18 @@ happened to every stem, and a re-run skips stems already done.
 - **A rule** (names, stems, trim level, cap): edit `stemsplit.toml`. No code change.
 - **A new step or a new kind of rule**: ask Claude to change the app. Decisions are recorded in
   `docs/adr/`, and this runbook should be updated with them.
+
+## Warp a folder in Ableton (downbeat to 1.1.1, ADR 0030-0034)
+
+Scripts live in `~/Documents/Stem Extractor/warp` on the M1; the 16" kit is on the 2TB in `Music Stems/_warp-pipeline`.
+
+1. **M1, 4TB and 2TB plugged in:** `warp/.venv/bin/python warp/plan.py "<Genre>/<Subgenre>"` writes `_warp-plan.json`
+   (skips files already in `Music Stems/_warp-log.tsv` with the same name, BPM and trim).
+2. **M1:** `warp/copy_out.sh "<Genre>/<Subgenre>"` copies the folder and plan to the 2TB, keeping file dates.
+3. **16" (once):** copy `_warp-pipeline/WarpBatch2TB` into Live 11's `User Library/Remote Scripts`, pick it as a
+   Control Surface in Live's Link/Tempo/MIDI settings, and allow Terminal in System Settings > Privacy & Security >
+   Accessibility.
+4. **16", Live 11 open on a normal desktop:** `python3 "/Volumes/Andy 2TB/Music Stems/_warp-pipeline/run16.py" "<Genre>/<Subgenre>"`.
+   It loads, warps, presses Save Default Clip, reloads and checks each chunk; safe to stop and run again.
+5. **M1, 2TB back:** `warp/.venv/bin/python warp/copy_back.py "<Genre>/<Subgenre>"` copies verified `.asd` files to
+   the 4TB, logs them, and writes `_check-by-ear.txt` and `_warp-not-back.txt` in the folder.
