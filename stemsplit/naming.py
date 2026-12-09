@@ -1,8 +1,10 @@
-"""Stem output names (ADR 0010, 0018, 0023).
+"""Stem output names (ADR 0010, 0018, 0023, 0027, 0028).
 
-Andy's standard (ADR 0025, 0027): '<label> <Key> - <BPM> <Artist> - <Title>.<ext>', e.g.
-'tonal Am - 113 Sade - Mr. Wrong.mp3'. Mixed In Key's 'Key - BPM' is always kept when the source has it. The only number is the BPM (70-180), the artist is
-the first credited one, and the label is one of vocals / tonal / drums.
+Andy's standard (ADR 0028): '<tag>_<Key>_<BPM> <Artist> - <Title>.<ext>', e.g. 'ton_Am_113 Sade - Mr. Wrong.flac',
+with tags vox / drm / ton / ful. Mixed In Key's key and BPM are always kept when the source has them; sources
+without them give 'drm_x_x <name>'. The only number is the BPM (70-180) and the artist is the first credited one.
+Sources may be in any of the library's forms: 'Am - 113 - Sade - Mr. Wrong', 'full Am - 113 Sade - Mr. Wrong'
+or 'ful_Am_113 Sade - Mr. Wrong'.
 """
 
 from __future__ import annotations
@@ -19,7 +21,11 @@ BPM_MIN, BPM_MAX = 70, 180
 
 _PREFIX = re.compile(r"^\s*(?P<key>(?:1[0-2]|[1-9])[ABab]|[A-G](?:#|b)?(?:maj|min|m)?)\s*-\s*(?P<bpm>\d{2,3}(?:\.\d+)?)\s*-\s*(?P<rest>.*)$")
 # ADR 0025 source names: 'full G#min - 110 Aaliyah - Got to Give It Up' (no dash after the BPM).
-_FULL = re.compile(r"^\s*full\s+(?P<key>[A-G](?:#|b)?(?:maj|min|m)?)\s+-\s+(?P<bpm>\d{2,3}(?:\.\d+)?)\s+(?P<rest>.*)$")
+_FULL = re.compile(r"^\s*full\s+(?P<key>[A-G](?:#|b)?(?:maj|min|m)?)\s+-\s+(?P<bpm>\d{2,3}(?:\.\d+)?)\s+(?:-\s+)?(?P<rest>.*)$")
+# ADR 0028 source names: 'ful_G#m_110 Aaliyah - Got to Give It Up'.
+_SHORT = re.compile(r"^\s*ful_(?P<key>[A-G](?:#|b)?(?:maj|min|m)?)_(?P<bpm>\d{2,3}(?:\.\d+)?)\s+(?P<rest>.*)$")
+_SHORT_NO_KEY = re.compile(r"^\s*(?:ful|drm|vox|ton)_x_x\s+")
+STEM_TAGS = ("vox", "drm", "ton")
 _FLATS = {"Db": "C#", "Eb": "D#", "Gb": "F#", "Ab": "G#", "Bb": "A#", "Cb": "B", "Fb": "E"}
 _ILLEGAL = re.compile(r'[\\/:*?"<>|]')
 _DUP_SUFFIX = re.compile(r"\s*\(\d+\)\s*$")
@@ -91,7 +97,7 @@ def normalise_key(key: str, style: str = "short") -> str:
 
 def parse_source(source: Path, rules: Naming = DEFAULT_NAMING) -> tuple[str, int, str | None, str] | None:
     """'Am - 113 - Sade - Mr. Wrong (2).mp3' -> ('Am', 113, 'Sade', 'Mr. Wrong'). None without a MIK prefix."""
-    m = _FULL.match(source.stem)
+    m = _SHORT.match(source.stem) or _FULL.match(source.stem)
     if m:  # already in the ADR 0025 form, so numbers are part of names ('112'), never track numbers
         rest = _DUP_SUFFIX.sub("", m.group("rest")).strip()
         artist, sep, title = rest.partition(" - ")
@@ -123,12 +129,16 @@ def stem_filename(
     Files without a Mixed In Key prefix keep their name: '<label> <name>.<ext>'.
     """
     label = normalise_label(label, labels)
+    tag = (rules.tags or {}).get(label, label)
     parsed = parse_source(source, rules)
     if not parsed:
-        return f"{label} {_DUP_SUFFIX.sub('', source.stem)}.{ext}"
+        rest = _DUP_SUFFIX.sub("", _SHORT_NO_KEY.sub("", source.stem)).strip()
+        rest = re.sub(r"^full\s+", "", rest, flags=re.IGNORECASE)
+        name = rules.pattern_no_key.format(tag=tag, label=label, name=rest)
+        return f"{re.sub(r'\s+', ' ', _ILLEGAL.sub(' ', name)).strip()}.{ext}"
     key, bpm, artist, title = parsed
     pattern = rules.pattern if artist else rules.pattern_no_artist
-    name = pattern.format(label=label, key=key, bpm=bpm, artist=artist or "", title=title)
+    name = pattern.format(tag=tag, label=label, key=key, bpm=bpm, artist=artist or "", title=title)
     name = re.sub(r"\s+", " ", _ILLEGAL.sub(" ", name)).strip()
     return f"{name}.{ext}"
 

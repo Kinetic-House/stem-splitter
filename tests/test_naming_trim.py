@@ -10,21 +10,21 @@ from stemsplit.trim import trim_silence
 @pytest.mark.parametrize(
     "label,source,expected",
     [
-        ("tonal", "Am - 113 - Sade - Mr. Wrong.mp3", "tonal Am - 113 Sade - Mr. Wrong.mp3"),
-        ("minus_drums", "Bm - 120 - Sade - Sweetest Taboo.mp3", "tonal Bm - 120 Sade - Sweetest Taboo.mp3"),
-        ("vocals", "Cm - 190 - Sade - Cherish The Day.mp3", "vocals Cm - 95 Sade - Cherish The Day.mp3"),
-        ("drums", "F#m - 64 - Artist - Song.flac", "drums F#m - 128 Artist - Song.mp3"),
-        ("vocals", "A - 103 - Michael Jackson & Jackson - Touch.mp3", "vocals A - 103 Michael Jackson - Touch.mp3"),
-        ("vocals", "D - 120 - Kool & The Gang - Get Down On It.mp3", "vocals D - 120 Kool & The Gang - Get Down On It.mp3"),
-        ("vocals", "Am - 125 - Earth, Wind & Fire - September.mp3", "vocals Am - 125 Earth, Wind & Fire - September.mp3"),
-        ("vocals", "Ab - 114 - Michael Jackson, Diana Ross - Got to be There.mp3", "vocals G# - 114 Michael Jackson - Got to be There.mp3"),
-        ("vocals", "Bm - 83 - Sade - No Ordinary Love (2).mp3", "vocals Bm - 83 Sade - No Ordinary Love.mp3"),
-        ("vocals", "C - 113 - Otis Redding - 634-5789.mp3", "vocals C - 113 Otis Redding - 634-5789.mp3"),
-        ("vocals", "Bb - 90 - Cousin of Mine.mp3", "vocals A# - 90 Cousin of Mine.mp3"),
-        ("tonal", "Guitar Man.flac", "tonal Guitar Man.mp3"),
-        ("vocals", "Am - 140 - 04 - Artist - 07 Song 2009.mp3", "vocals Am - 140 Artist - Song.mp3"),
-        ("vocals", "Am - 140 - 07.Song.mp3", "vocals Am - 140 Song.mp3"),
-        ("vocals", "Am - 140 - Jackson 5 - ABC.mp3", "vocals Am - 140 Jackson - ABC.mp3"),
+        ("tonal", "Am - 113 - Sade - Mr. Wrong.mp3", "ton_Am_113 Sade - Mr. Wrong.mp3"),
+        ("minus_drums", "Bm - 120 - Sade - Sweetest Taboo.mp3", "ton_Bm_120 Sade - Sweetest Taboo.mp3"),
+        ("vocals", "Cm - 190 - Sade - Cherish The Day.mp3", "vox_Cm_95 Sade - Cherish The Day.mp3"),
+        ("drums", "F#m - 64 - Artist - Song.flac", "drm_F#m_128 Artist - Song.mp3"),
+        ("vocals", "A - 103 - Michael Jackson & Jackson - Touch.mp3", "vox_A_103 Michael Jackson - Touch.mp3"),
+        ("vocals", "D - 120 - Kool & The Gang - Get Down On It.mp3", "vox_D_120 Kool & The Gang - Get Down On It.mp3"),
+        ("vocals", "Am - 125 - Earth, Wind & Fire - September.mp3", "vox_Am_125 Earth, Wind & Fire - September.mp3"),
+        ("vocals", "Ab - 114 - Michael Jackson, Diana Ross - Got to be There.mp3", "vox_G#_114 Michael Jackson - Got to be There.mp3"),
+        ("vocals", "Bm - 83 - Sade - No Ordinary Love (2).mp3", "vox_Bm_83 Sade - No Ordinary Love.mp3"),
+        ("vocals", "C - 113 - Otis Redding - 634-5789.mp3", "vox_C_113 Otis Redding - 634-5789.mp3"),
+        ("vocals", "Bb - 90 - Cousin of Mine.mp3", "vox_A#_90 Cousin of Mine.mp3"),
+        ("tonal", "Guitar Man.flac", "ton_x_x Guitar Man.mp3"),
+        ("vocals", "Am - 140 - 04 - Artist - 07 Song 2009.mp3", "vox_Am_140 Artist - Song.mp3"),
+        ("vocals", "Am - 140 - 07.Song.mp3", "vox_Am_140 Song.mp3"),
+        ("vocals", "Am - 140 - Jackson 5 - ABC.mp3", "vox_Am_140 Jackson - ABC.mp3"),
     ],
 )
 def test_stem_filename_standard(label, source, expected):
@@ -34,10 +34,10 @@ def test_stem_filename_standard(label, source, expected):
 @pytest.mark.parametrize(
     "source,expected",
     [
-        ("full G#m - 110 Aaliyah - Got to Give It Up.flac", "vocals G#m - 110 Aaliyah - Got to Give It Up.mp3"),
-        ("full Am - 95 112 - Cupid.flac", "vocals Am - 95 112 - Cupid.mp3"),  # numeric artist kept
-        ("full Em - 88 Toni Braxton - He Wasn't Man Enough (Alt).flac", "vocals Em - 88 Toni Braxton - He Wasn't Man Enough (Alt).mp3"),
-        ("full A#m - 127 Beats da Streets.flac", "vocals A#m - 127 Beats da Streets.mp3"),
+        ("full G#m - 110 Aaliyah - Got to Give It Up.flac", "vox_G#m_110 Aaliyah - Got to Give It Up.mp3"),
+        ("full Am - 95 112 - Cupid.flac", "vox_Am_95 112 - Cupid.mp3"),  # numeric artist kept
+        ("full Em - 88 Toni Braxton - He Wasn't Man Enough (Alt).flac", "vox_Em_88 Toni Braxton - He Wasn't Man Enough (Alt).mp3"),
+        ("full A#m - 127 Beats da Streets.flac", "vox_A#m_127 Beats da Streets.mp3"),
     ],
 )
 def test_stem_filename_from_full_song(source, expected):
@@ -50,7 +50,7 @@ def test_same_folder_takes_only_scanned_full_songs(tmp_path: Path):
     album = tmp_path / "(1996) Album"
     album.mkdir()
     song = album / "full Cm - 99 Artist - Song.flac"
-    for n in [song.name, "vocals Cm - 99 Artist - Song.mp3", "full Ginuwine - [silence].flac"]:
+    for n in [song.name, "vox_Cm_99 Artist - Song.mp3", "full Ginuwine - [silence].flac"]:
         (album / n).write_bytes(b"x" * 70000)
     assert batch.full_songs(tmp_path) == [song]
     state = batch.BatchState(tmp_path)
@@ -115,10 +115,10 @@ def test_source_format_keeps_file_type(tmp_path: Path, suffix, fmt):
 @pytest.mark.parametrize(
     "source,expected",
     [
-        ("C - 84 - Loukeman - Ride.flac", "vocals C - 84 Loukeman - Ride.flac"),  # MIK key and BPM kept
-        ("full C - 84 Loukeman - Ride.flac", "vocals C - 84 Loukeman - Ride.flac"),
-        ("full Cmaj - 84 Loukeman - Ride.flac", "vocals C - 84 Loukeman - Ride.flac"),
-        ("Ebm - 125 - Loukeman - Shadow.flac", "vocals D#m - 125 Loukeman - Shadow.flac"),
+        ("C - 84 - Loukeman - Ride.flac", "vox_C_84 Loukeman - Ride.flac"),  # MIK key and BPM kept
+        ("full C - 84 Loukeman - Ride.flac", "vox_C_84 Loukeman - Ride.flac"),
+        ("full Cmaj - 84 Loukeman - Ride.flac", "vox_C_84 Loukeman - Ride.flac"),
+        ("Ebm - 125 - Loukeman - Shadow.flac", "vox_D#m_125 Loukeman - Shadow.flac"),
     ],
 )
 def test_mixed_in_key_prefix_is_kept_short(source, expected):
@@ -129,4 +129,27 @@ def test_long_key_style_still_available():
     from stemsplit.config import Naming
 
     rules = Naming(key_style="long")
-    assert stem_filename("tonal", Path("Am - 113 - Sade - Mr. Wrong.mp3"), "mp3", rules) == "tonal Amin - 113 Sade - Mr. Wrong.mp3"
+    assert stem_filename("tonal", Path("Am - 113 - Sade - Mr. Wrong.mp3"), "mp3", rules) == "ton_Amin_113 Sade - Mr. Wrong.mp3"
+
+
+@pytest.mark.parametrize(
+    "source,label,expected",
+    [
+        ("ful_A_101 John Gary Williams - Come What May.flac", "drums", "drm_A_101 John Gary Williams - Come What May.flac"),
+        ("ful_A#m_82 Sade - Feel No Pain.flac", "vocals", "vox_A#m_82 Sade - Feel No Pain.flac"),
+        ("ful_Am_95 112 - Cupid.flac", "tonal", "ton_Am_95 112 - Cupid.flac"),
+        ("ful_x_x Monica - Miss Thang.flac", "drums", "drm_x_x Monica - Miss Thang.flac"),
+        ("full A - 101 - John Gary Williams - Come What May.flac", "tonal", "ton_A_101 John Gary Williams - Come What May.flac"),
+    ],
+)
+def test_short_tag_standard(source, label, expected):
+    """ADR 0028: 'drm_A_120 Artist - Song', from any of the library's source forms."""
+    assert stem_filename(label, Path(source), "flac") == expected
+
+
+def test_stems_are_not_taken_for_full_songs(tmp_path):
+    from stemsplit.batch import full_songs
+
+    for n in ("ful_A_101 X - Song.flac", "drm_A_101 X - Song.flac", "vox_A_101 X - Song.flac", "ton_A_101 X - Song.flac"):
+        (tmp_path / n).write_bytes(b"")
+    assert [p.name for p in full_songs(tmp_path)] == ["ful_A_101 X - Song.flac"]

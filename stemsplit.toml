@@ -20,10 +20,13 @@ min_kbps = 192
 same_length_seconds = 10
 
 [naming]
-# Stem file name. Fields: {label} {key} {bpm} {artist} {title}
-pattern = "{label} {key} - {bpm} {artist} - {title}"
+# Stem file name (Andy, 2026-12-09, ADR 0028): "drm_A_120 Sade - Smooth Operator".
+# Fields: {tag} {label} {key} {bpm} {artist} {title}. Underscores, because "/" is not safe in Mac file names.
+pattern = "{tag}_{key}_{bpm} {artist} - {title}"
 # Used when the artist is unknown.
-pattern_no_artist = "{label} {key} - {bpm} {title}"
+pattern_no_artist = "{tag}_{key}_{bpm} {title}"
+# Used when the source has no Mixed In Key key/BPM.
+pattern_no_key = "{tag}_x_x {name}"
 # BPM is halved or doubled until it sits in this range.
 bpm_min = 70
 bpm_max = 180
@@ -33,6 +36,8 @@ whole_acts = []
 # Mixed In Key's "Key - BPM" is always kept in stem names (Andy, 2026-12-08).
 # "short" writes keys the way Mixed In Key does (Am, C#, A#m; flats become sharps). "long" writes Amin / C#maj.
 key_style = "short"
+# Short tag for each stem. Searching "drm_Am_" in Ableton's browser finds every A minor drum stem.
+tags = { vocals = "vox", drums = "drm", tonal = "ton", full = "ful" }
 
 [stems]
 # Which stems to make and what goes in each. Model parts: vocals, drums, bass, other, guitar, piano.
