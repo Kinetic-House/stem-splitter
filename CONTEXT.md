@@ -37,6 +37,21 @@ Architecture decisions live in `docs/adr/`.
 - **Local run**: The same app running on Andy's Mac for testing.
 - **Job**: One request to separate one mix into stems, from upload to downloadable results.
 
+### Warping
+
+- **Downbeat**: Beat 1 of a bar.
+- **First downbeat**: The first downbeat of the song's main groove. A fill or pickup before it does not count.
+- **1.1.1**: Bar 1, beat 1 in Ableton. Each stem has its own: placed on the first downbeat inside that stem, so every stem launches on bar 1. Any fill or pickup before it plays ahead of bar 1. Stems of one song do not share a bar count.
+- **Trusted / shaky stem**: Trusted when the detected tempo fits the filename BPM (allowing half, double or dotted time) and the drums need a marker on at most half the bars; otherwise shaky (ADR 0033).
+- **Drift marker**: A warp marker on a bar downbeat, added only where a trusted stem's beats would sit more than 30 ms off the grid (ADR 0033).
+- **Section marker**: A warp marker on the downbeat that starts a song section (verse, chorus, bridge, outro). Used only for shaky stems (ADR 0033).
+- **Beat source**: The one file per song the beats and downbeats are found in: the full mix, or the drums stem when there is no usable full mix. Results are moved onto each stem using its recorded trim.
+- **Plan**: The file the M1 writes for a folder, listing for every stem its 1.1.1 point, warp markers, BPM and warp mode. The 16" warps from it (ADR 0031).
+- **Verify**: Reloading a saved chunk in Live and checking every clip against its plan before its `.asd` goes back (ADR 0030).
+- **Master copy**: The 4TB drive. The only place a song's audio and name change (ADR 0032).
+- **Working copy**: The folders copied to the 2TB for the 16" to warp. Only their `.asd` files come back (ADR 0032).
+- **Warp log**: The record on the 4TB of every file whose warp came back, with the name, BPM and trim it was warped at. A file needs warping when it has no entry or any of the three has changed (ADR 0032).
+
 ## Scope
 
 - Personal tool for Andy only (ADR 0001).
