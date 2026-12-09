@@ -45,7 +45,7 @@ Architecture decisions live in `docs/adr/`.
 - **Trusted / shaky stem**: Trusted when the detected tempo fits the filename BPM (allowing half, double or dotted time) and the drums need a marker on at most half the bars; otherwise shaky (ADR 0033).
 - **Drift marker**: A warp marker on a bar downbeat, added only where a trusted stem's beats would sit more than 30 ms off the grid (ADR 0033).
 - **Section marker**: A warp marker on the downbeat that starts a song section (verse, chorus, bridge, outro). Used only for shaky stems (ADR 0033).
-- **Beat source**: The one file per song the beats and downbeats are found in: the full mix, or the drums stem when there is no usable full mix. Results are moved onto each stem using its recorded trim.
+- **Beat source**: The one file per song the beats and downbeats are found in: the full mix, or the drums stem when there is no usable full mix. Results are moved onto each stem using its recorded trim. A stem with no recorded trim is its own beat source, with the tempo locked to the filename BPM (ADR 0034).
 - **Plan**: The file the M1 writes for a folder, listing for every stem its 1.1.1 point, warp markers, BPM and warp mode. The 16" warps from it (ADR 0031).
 - **Verify**: Reloading a saved chunk in Live and checking every clip against its plan before its `.asd` goes back (ADR 0030).
 - **Master copy**: The 4TB drive. The only place a song's audio and name change (ADR 0032).
