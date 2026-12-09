@@ -27,11 +27,13 @@ class Duplicates:
 
 @dataclass(frozen=True)
 class Naming:
-    # Andy's short-tag standard (ADR 0028): 'drm_A_120 Sade - Smooth Operator'. Fields: {tag} {label} {key} {bpm} {artist} {title}
-    pattern: str = "{tag}_{key}_{bpm} {artist} - {title}"
-    pattern_no_artist: str = "{tag}_{key}_{bpm} {title}"
-    # Sources with no Mixed In Key key/BPM: 'drm_x_x <name>'.
-    pattern_no_key: str = "{tag}_x_x {name}"
+    # Andy's standard (ADR 0029): '120_A Sade - Smooth Operator (drm)', 'A_120 Sade - Smooth Operator (vox)'.
+    # Fields: {lead} {tag} {label} {key} {bpm} {artist} {title}; {lead} is '{bpm}_{key}' for tempo_first tags, else '{key}_{bpm}'.
+    pattern: str = "{lead} {artist} - {title} ({tag})"
+    pattern_no_artist: str = "{lead} {title} ({tag})"
+    # Sources with no Mixed In Key key/BPM: 'x_x <name> (drm)'.
+    pattern_no_key: str = "x_x {name} ({tag})"
+    tempo_first: tuple[str, ...] = ("drm",)
     # Short tag written for each stem label; a label not listed here is written as is.
     tags: dict = field(default_factory=lambda: {"vocals": "vox", "drums": "drm", "tonal": "ton", "full": "ful"})
     bpm_min: int = 70

@@ -12,7 +12,7 @@ from pathlib import Path
 
 from .config import Settings
 from . import AUDIO_EXTENSIONS
-from .naming import STEM_LABELS, STEM_TAGS, parse_source, stem_filename, unique_path
+from .naming import STEM_LABELS, is_stem_name, parse_source, stem_filename, unique_path
 from .process import TrackResult
 from .rename import audio_files, is_blank_file
 from .tags import copy_tags
@@ -54,7 +54,7 @@ def full_songs(folder: Path) -> list[Path]:
         if not p.is_file() or p.suffix.lower() not in AUDIO_EXTENSIONS or any(x.startswith((".", "_")) for x in rel):
             continue
         first = p.name.split(" ", 1)[0].lower()
-        if first in STEM_LABELS or first.split("_", 1)[0] in STEM_TAGS or parse_source(p) is None:
+        if first in STEM_LABELS or is_stem_name(p.stem) or parse_source(p) is None:
             continue
         found.append(p)
     return found
