@@ -46,6 +46,32 @@ _ARTIST_SPLIT = re.compile(r"\s*(?:,|/|;|\s&\s|\band\b|\bfeat\.?|\bft\.?|\bfeatu
 _AND_THE = re.compile(r"\s(?:&|and)\s+the\s", re.IGNORECASE)
 
 
+_BRACKETS = re.compile(r"\s*[\(\[\{][^\(\)\[\]\{\}]*[\)\]\}]")
+
+
+def plain_part(text: str, artist: bool = False) -> str:
+    """Andy's plain names (ADR 0029): no brackets or their contents, letters/digits/spaces and & . , only.
+    Artists also lose apostrophes and accents ('D'Angelo' -> 'DAngelo'); titles keep accents and straight '.
+    A title that is only brackets keeps their words ('(1999)' -> '1999')."""
+    out = text
+    while _BRACKETS.search(out):
+        out = _BRACKETS.sub(" ", out)
+    if not artist and not _plain_chars(out, artist).strip():
+        out = text
+    return _plain_chars(re.sub(r"[\(\)\[\]\{\}]", " ", out), artist)
+
+
+def _plain_chars(text: str, artist: bool) -> str:
+    import unicodedata
+
+    text = re.sub(r"['’‘`´]", "" if artist else "'", text)
+    text = re.sub(r"[-‐‑–—]", " ", text)
+    if artist:
+        text = unicodedata.normalize("NFC", "".join(c for c in unicodedata.normalize("NFD", text) if unicodedata.category(c) != "Mn"))
+    text = "".join(c if c.isalnum() or c in " &.,'" else " " for c in text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
 def normalise_label(label: str, labels: tuple[str, ...] | None = None) -> str:
     label = label.strip().lower()
     label = _ALIASES.get(label, label)
@@ -141,9 +167,12 @@ def stem_filename(
     if not parsed:
         rest = _TAG_END.sub("", _DUP_SUFFIX.sub("", _SHORT_NO_KEY.sub("", source.stem))).strip()
         rest = re.sub(r"^full\s+", "", rest, flags=re.IGNORECASE)
+        a, sep, t = rest.partition(" - ")
+        rest = f"{plain_part(a, True)} - {plain_part(t)}" if sep and plain_part(a, True) and plain_part(t) else plain_part(rest) or rest
         name = rules.pattern_no_key.format(tag=tag, label=label, name=rest)
         return f"{re.sub(r'\s+', ' ', _ILLEGAL.sub(' ', name)).strip()}.{ext}"
     key, bpm, artist, title = parsed
+    artist, title = (plain_part(artist, True) if artist else None), plain_part(title) or title
     pattern = rules.pattern if artist else rules.pattern_no_artist
     lead = f"{bpm}_{key}" if tag in rules.tempo_first else f"{key}_{bpm}"
     name = pattern.format(lead=lead, tag=tag, label=label, key=key, bpm=bpm, artist=artist or "", title=title)

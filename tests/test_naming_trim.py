@@ -19,7 +19,7 @@ from stemsplit.trim import trim_silence
         ("vocals", "Am - 125 - Earth, Wind & Fire - September.mp3", "Am_125 Earth, Wind & Fire - September (vox).mp3"),
         ("vocals", "Ab - 114 - Michael Jackson, Diana Ross - Got to be There.mp3", "G#_114 Michael Jackson - Got to be There (vox).mp3"),
         ("vocals", "Bm - 83 - Sade - No Ordinary Love (2).mp3", "Bm_83 Sade - No Ordinary Love (vox).mp3"),
-        ("vocals", "C - 113 - Otis Redding - 634-5789.mp3", "C_113 Otis Redding - 634-5789 (vox).mp3"),
+        ("vocals", "C - 113 - Otis Redding - 634-5789.mp3", "C_113 Otis Redding - 634 5789 (vox).mp3"),
         ("vocals", "Bb - 90 - Cousin of Mine.mp3", "A#_90 Cousin of Mine (vox).mp3"),
         ("tonal", "Guitar Man.flac", "x_x Guitar Man (ton).mp3"),
         ("vocals", "Am - 140 - 04 - Artist - 07 Song 2009.mp3", "Am_140 Artist - Song (vox).mp3"),
@@ -36,7 +36,7 @@ def test_stem_filename_standard(label, source, expected):
     [
         ("full G#m - 110 Aaliyah - Got to Give It Up.flac", "G#m_110 Aaliyah - Got to Give It Up (vox).mp3"),
         ("full Am - 95 112 - Cupid.flac", "Am_95 112 - Cupid (vox).mp3"),  # numeric artist kept
-        ("full Em - 88 Toni Braxton - He Wasn't Man Enough (Alt).flac", "Em_88 Toni Braxton - He Wasn't Man Enough (Alt) (vox).mp3"),
+        ("full Em - 88 Toni Braxton - He Wasn't Man Enough (Alt).flac", "Em_88 Toni Braxton - He Wasn't Man Enough (vox).mp3"),
         ("full A#m - 127 Beats da Streets.flac", "A#m_127 Beats da Streets (vox).mp3"),
     ],
 )
@@ -164,3 +164,17 @@ def test_stems_are_not_taken_for_full_songs(tmp_path):
     for n in ("ful_A_101 X - Song.flac", "101_A X - Song (drm).flac", "A_101 X - Song (vox).flac", "A_101 X - Song (ton).flac"):
         (tmp_path / n).write_bytes(b"")
     assert [p.name for p in full_songs(tmp_path)] == ["ful_A_101 X - Song.flac"]
+
+
+@pytest.mark.parametrize(
+    "source,expected",
+    [
+        ("Am_81 D'Angelo - Shit, Damn, Motherfucker (Remastered) (ful).flac", "Am_81 DAngelo - Shit, Damn, Motherfucker (vox).flac"),
+        ("F_119 Prince - (1999) (ful).flac", "F_119 Prince - 1999 (vox).flac"),
+        ("Am_90 Tony! Toni! Toné! - Señorita’s Song [Live] (ful).flac", "Am_90 Tony Toni Tone - Señorita's Song (vox).flac"),
+        ("x_x Usher - Intro‐lude (feat. X) (ful).flac", "x_x Usher - Intro lude (vox).flac"),
+    ],
+)
+def test_plain_names(source, expected):
+    """ADR 0029: brackets and symbols go; artists lose apostrophes and accents, titles keep them."""
+    assert stem_filename("vocals", Path(source), "flac") == expected

@@ -26,4 +26,4 @@ and asked for plain artist and song names (no brackets, no special characters) w
 The Music Stems drive was cleaned (3,974 files: brackets and symbols removed from artist/song; artist names also lose
 apostrophes and accents, titles keep them) and then renamed to this form (16,699 files) on 2026-12-09.
 Undo logs: `_plain-names-log-2026-12-09.csv` and `_tags-at-end-log-2026-12-09.csv` on the drive.
-The app writes tags at the end but does not yet strip brackets from new names.
+The app applies the same plain-name rules to new stems (`plain_part` in naming.py).
