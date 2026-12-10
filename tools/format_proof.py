@@ -496,6 +496,30 @@ def offset_tag(b1):
     return txt
 
 
+def first_sound(stem, full, off, sr, thr_db=-40.0, hold_s=0.25, bleed_db=20.0):
+    """Song time of a stem's first real sound: the first 50 ms frame from which the stem stays above thr_db for
+    hold_s, and is not bleed. Bleed = the stem sits more than bleed_db below the full mix at that moment (a quiet copy
+    of other instruments, e.g. piano leaking into the vocal stem). Returns None if nothing qualifies."""
+    hop = int(0.05 * sr)
+    def rms_frames(y):
+        m = y.mean(axis=1) if y.ndim == 2 else y
+        n = len(m) // hop
+        return np.sqrt(np.mean(m[: n * hop].reshape(n, hop) ** 2, axis=1) + 1e-12)
+    rs = rms_frames(stem)
+    i0 = int(round(off * sr)) // hop
+    rf = rms_frames(full)[i0: i0 + len(rs)]
+    rf = np.pad(rf, (0, len(rs) - len(rf)), constant_values=1e-6)
+    thr = 10 ** (thr_db / 20)
+    ok = (rs >= thr) & (rs >= rf * 10 ** (-bleed_db / 20))
+    need = max(1, int(round(hold_s / 0.05)))
+    run = 0
+    for i, v in enumerate(ok):
+        run = run + 1 if v else 0
+        if run >= need:
+            return off + (i - need + 1) * hop / sr
+    return None
+
+
 def regrid(proof, song_substring):
     """Re-plan one song by ADR 0058 and write full mix + stems into PROOF/regrid (copies) for Andy to hear."""
     proof = Path(proof)
@@ -536,10 +560,9 @@ def regrid(proof, song_substring):
             # nearest to it counted back from the drop at the first section's tempo; marker 2 on the drop's downbeat.
             # Bars keep their place, so the first sound may sit on beat 2, 3 or 4 of bar 1.
             yp, _ = sf.read(p, always_2d=True)
-            loud_idx = np.where(np.abs(yp).max(axis=1) >= 10 ** (-40 / 20))[0]  # vox/ton: -40 dB (Andy)
             t_drop = markers[0][1]
-            if len(loud_idx):
-                t_fs = off + loud_idx[0] / sr
+            t_fs = first_sound(yp, yf, off, sr)  # -40 dB, sustained, not bleed (Andy)
+            if t_fs is not None:
                 if t_fs < t_drop - 0.05:
                     spb = (markers[1][1] - markers[0][1]) / (markers[1][0] - markers[0][0])
                     back = max(0.5, round(2 * (t_drop - t_fs) / spb) / 2)  # snapped to 8ths (Andy)
