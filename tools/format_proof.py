@@ -585,9 +585,9 @@ def piece_markers(beats, downs, a, b, t0, every=4):
     nxt = next((k for k in range(k0, len(beats)) if is_down[k]), k0)
     pos0 = (4 - (nxt - k0) % 4) % 4  # bar position of beat k0 (0 = downbeat)
     num = lambda k: float(pos0 + (k - k0))
-    keep = [k for k in range(k0, len(beats)) if beats[k] <= b + 0.02 and (is_down[k] or k == k0)]
-    keep = [k for i, k in enumerate(keep) if i == 0 or (is_down[k] and (num(k) - pos0) % (every if every > 4 else 4) == 0)
-            and (every <= 4 or round(num(k) - num(keep[0])) % every < 4)]
+    dk = [k for k in range(k0, len(beats)) if beats[k] <= b + 0.02 and is_down[k]]
+    step = max(1, every // 4)  # every Nth downbeat (bars)
+    keep = ([k0] if (not dk or dk[0] != k0) else []) + dk[::step]
     mk = [[num(k), round(float(beats[k]) - t0, 4)] for k in keep]
     lead = (beats[k0] - a) / spb
     if lead >= 0.25:  # first sound clearly before beat k0: its own first marker on the nearest 8th
