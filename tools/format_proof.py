@@ -396,7 +396,23 @@ def name_bpm(path):
     """MIK BPM from the file name: our '101_Am Artist ...' or MIK's own 'Am - 101.12 - Artist ...'."""
     n = Path(path).name
     m = re.match(r"\s*(\d+(?:\.\d+)?)_", n) or re.match(r"\s*[A-G][#b]?m?\s*-\s*(\d+(?:\.\d+)?)\s*-\s", n)
-    return float(m.group(1)) if m else None
+    if m:
+        return float(m.group(1))
+    return mik_grid_bpm(path)
+
+
+def mik_grid_bpm(path):
+    """MIK's tempo from its beatgrid tag (base64 JSON with "tempo"), when the name carries no BPM."""
+    import base64
+    raw = flac_tags(path).get("beatgrid") if Path(path).suffix.lower() == ".flac" else None
+    if not raw:
+        return None
+    try:
+        txt = raw.strip()
+        js = json.loads(base64.b64decode(txt + "=" * (-len(txt) % 4)).decode("utf-8", "replace").strip("\x00"))
+        return float(js.get("tempo")) if js.get("tempo") else None
+    except Exception:
+        return None
 
 
 def song_beats(full_path):

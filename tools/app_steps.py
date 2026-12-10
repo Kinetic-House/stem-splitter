@@ -12,7 +12,17 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 
-UNDO = ".stemsplit-undo"
+# Undo data lives on the internal disk, not in the music folder (files other than audio get removed from Andy's
+# folders, e.g. by Mixed In Key; ADR 0055 puts app state on the internal disk).
+STATE = Path.home() / "Documents" / "Stem Extractor" / "state" / "undo"
+
+
+def undo_dir(folder):
+    import hashlib
+    folder = Path(folder).resolve()
+    d = STATE / (folder.name + "-" + hashlib.sha1(str(folder).encode()).hexdigest()[:8])
+    d.mkdir(parents=True, exist_ok=True)
+    return d
 
 
 # ---------- FLAC metadata transplant (keep every tag and the cover art when the audio is rewritten) ----------
@@ -108,8 +118,7 @@ def strip_tags(folder):
 # ---------- step 2: trim ----------
 def trim(folder, db=-40.0, margin_ms=5):
     folder = Path(folder)
-    undo = folder / UNDO
-    undo.mkdir(exist_ok=True)
+    undo = undo_dir(folder)
     thr = 10 ** (float(db) / 20)
     for p in sorted(folder.glob("*.flac")):
         if p.name.startswith("._"):
@@ -142,7 +151,7 @@ def trim(folder, db=-40.0, margin_ms=5):
 
 
 def undo_trim(folder):
-    folder = Path(folder); undo = folder / UNDO
+    folder = Path(folder); undo = undo_dir(folder)
     for j in sorted(undo.glob("*.json")):
         meta = json.loads(j.read_text())
         p = folder / meta["file"]
