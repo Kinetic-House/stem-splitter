@@ -364,11 +364,14 @@ def plan_anchor(full_path, drum_path, tonal_path=None, threshold_db=-20.0):
     beats, downs = np.asarray(beats, float), np.asarray(downs, float)
     yf, sr = sf.read(full_path, always_2d=True)
     yd, _ = sf.read(drum_path, always_2d=True)
+    yd = yd / (np.abs(yd).max() or 1.0)  # threshold relative to the stem's own peak
     off = stem_offset(yf, yd, sr)
     thr = 10 ** (threshold_db / 20)
 
     def loud(y, t, o):  # peak in the 100 ms after time t (full-mix time), for a stem starting at o
         a = int((t - o) * sr)
+        if -0.05 * sr <= a < 0:  # beat a hair before the stem's first sample: read from its start
+            a = 0
         if a < 0 or a >= len(y):
             return 0.0
         return float(np.abs(y[a:a + int(0.1 * sr)]).max())
@@ -391,6 +394,7 @@ def plan_anchor(full_path, drum_path, tonal_path=None, threshold_db=-20.0):
         rhythmic = False
         if tonal_path:
             yt, _ = sf.read(tonal_path, always_2d=True)
+            yt = yt / (np.abs(yt).max() or 1.0)
             to = stem_offset(yf, yt, sr)
             rhythmic = np.mean([loud(yt, t, to) >= thr for t in intro]) >= 0.5
         if steady and rhythmic:
@@ -426,6 +430,11 @@ def regrid(proof, song_substring):
             yp, _ = sf.read(p, always_2d=True)
             off = stem_offset(yf, yp, sr)
         mk = [[b, round(t - off, 4)] for b, t in markers if t - off >= 0]
+        cut = [m for m in markers if m[1] - off < 0]
+        if cut and mk:  # marker at the stem's first sample, on the cut segment's tempo
+            (b0, t0), (b1, t1) = cut[-1], (mk[0][0], mk[0][1] + off)
+            t = off + 0.001
+            mk.insert(0, [round(b0 + (t - t0) * (b1 - b0) / (t1 - t0), 6), 0.001])
         if len(mk) < 2:
             print(f"  skip {p.name}: too few markers after offset {off:.2f}s")
             continue
