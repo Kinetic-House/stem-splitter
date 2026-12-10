@@ -499,8 +499,10 @@ def regrid(proof, song_substring):
                     b1 = (4 - back % 4) % 4  # position of the first sound inside bar 1
                     shift = b1 + back       # the drop's beat number in this stem
                     mk = [[float(b1), round(t_fs - off, 4)]] + [[b + shift, round(t - off, 4)] for b, t in markers if t - off >= 0]
-                    start_beat = float(b1)
-                    print(f"    name tag (ADR 0061): {offset_tag(b1) or '(none, starts on the 1)'}")
+                    padded, mk = pad_to_bar(yp, sr, mk)  # clip starts on 1.1.1 so browser preview stays in sync
+                    sf.write(dst, padded, sr, subtype="PCM_24")
+                    start_beat = 0.0
+                    print(f"    name tag (ADR 0061): {offset_tag(b1) or '(none, starts on the 1)'}; padded to the bar's 1")
         mode = "Beats" if stem_type(p.name) == "drums" else "ComplexPro"
         det = {"delta": 0.005, "gap_ms": 20.0, "k": 4} if mode == "Beats" else None
         write_one(dst, mk, mode, start_beat, mk[-1][0], detect=det)
@@ -526,6 +528,21 @@ def _kick_times(y, sr, thr_db=-20.0):
     env = env / (env.max() or 1.0)
     on = (env >= 10 ** (thr_db / 20)) & (np.r_[0, env[:-1]] < 10 ** (thr_db / 20))
     return np.where(on)[0] * 0.005
+
+
+def pad_to_bar(audio, sr, mk):
+    """Live's synced browser preview (and a quantized launch) starts the clip's start marker on the next bar, so a
+    clip that starts on an upbeat would play its first hit on the 1. Pad silence back to that bar's downbeat so the
+    clip starts on 1.1.1 and the pickup lands on its own beat or sub-beat. Returns (audio, markers)."""
+    if not mk or mk[0][0] <= 0:
+        return audio, mk
+    b1, t1 = mk[0]
+    spb = (mk[1][1] - mk[0][1]) / (mk[1][0] - mk[0][0]) if len(mk) > 1 else 0.5
+    pad_s = b1 * spb - t1  # time from the bar's downbeat to the file's first sample
+    n = max(int(round(pad_s * sr)), 0)
+    audio = np.concatenate([np.zeros((n, audio.shape[1]), audio.dtype), audio])
+    sh = n / sr
+    return audio, [[0.0, 0.0]] + [[b, round(t + sh, 4)] for b, t in mk]
 
 
 def piece_markers(beats, downs, a, b, t0, every=4):
@@ -664,9 +681,10 @@ def drumsplit(proof, src="live"):
             mk, b1 = piece_markers(beats, downs, a, b, off + ia / sr, every=4)
             name = drum.name.replace("(drm)", f"{offset_tag(b1) + ' ' if offset_tag(b1) else ''}({tag})")
             dst = out / name
-            sf.write(dst, yd[ia:ib], sr, subtype="PCM_24")
+            audio, mk = pad_to_bar(yd[ia:ib], sr, mk)
+            sf.write(dst, audio, sr, subtype="PCM_24")
             if len(mk) >= 2:
-                write_one(dst, mk, "Beats", mk[0][0], mk[-1][0], detect=dense)
+                write_one(dst, mk, "Beats", 0.0, mk[-1][0], detect=dense)
             print(f"    wrote {name}: first marker {mk[0] if mk else None}, {len(mk)} markers")
         im = int((t_main - off) * sr)
         dst = out / drum.name
