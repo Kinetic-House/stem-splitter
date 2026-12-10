@@ -131,8 +131,10 @@ def trim(folder, db=-40.0, margin_ms=5):
             print(f"nothing to trim: {p.name}")
             continue
         stem = undo / p.stem
-        sf.write(f"{stem}.head.flac", y[:a], sr, subtype=info.subtype)
-        sf.write(f"{stem}.tail.flac", y[b:], sr, subtype=info.subtype)
+        if a > 0:  # an empty piece isn't a valid FLAC; a missing piece means nothing was cut there
+            sf.write(f"{stem}.head.flac", y[:a], sr, subtype=info.subtype)
+        if b < len(y):
+            sf.write(f"{stem}.tail.flac", y[b:], sr, subtype=info.subtype)
         (undo / f"{p.stem}.json").write_text(json.dumps({"file": p.name, "cut_start": a, "cut_end": len(y) - b,
                                                          "frames": len(y), "sr": sr, "subtype": info.subtype}))
         rewrite_flac_audio(p, y[a:b], sr, info.subtype, "STEMSPLIT_TRIM_SAMPLES", f"{a},{len(y) - b}")
@@ -146,11 +148,15 @@ def undo_trim(folder):
         p = folder / meta["file"]
         dt = "int32" if meta["subtype"] == "PCM_24" else "int16"
         y, sr = sf.read(p, always_2d=True, dtype=dt)
-        h, _ = sf.read(str(undo / f"{p.stem}.head.flac"), always_2d=True, dtype=dt)
-        t, _ = sf.read(str(undo / f"{p.stem}.tail.flac"), always_2d=True, dtype=dt)
+        def piece(name):
+            f = undo / name
+            if not f.exists() or f.stat().st_size == 0:
+                return np.zeros((0, y.shape[1]), y.dtype)
+            return sf.read(str(f), always_2d=True, dtype=dt)[0]
+        h, t = piece(f"{p.stem}.head.flac"), piece(f"{p.stem}.tail.flac")
         rewrite_flac_audio(p, np.concatenate([h, y, t]), sr, meta["subtype"], "STEMSPLIT_TRIM_SAMPLES", None)
         for f in (j, undo / f"{p.stem}.head.flac", undo / f"{p.stem}.tail.flac"):
-            f.unlink()
+            f.unlink(missing_ok=True)
         print(f"restored {p.name}")
 
 
