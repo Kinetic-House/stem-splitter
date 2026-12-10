@@ -74,7 +74,7 @@ int Read(string path)
 //        "transients": [[frame, energy], ...], "markers": [[beat, seconds], ...] (>= 2),
 //        "mode": "Beats" | "ComplexPro" | "Complex", "clip_start_beat": 0, "clip_end_beat": 512.0,
 //        "template": optional Live-saved .asd whose clip and warp settings are reused,
-//        "read_only": false }
+//        "read_only": false, "transient_resolution": optional Beats "Preserve" index (Live default 6 = Transients) }
 int Write(string jobPath)
 {
     var job = JsonNode.Parse(File.ReadAllText(jobPath))!.AsObject();
@@ -107,6 +107,7 @@ int Write(string jobPath)
         Markers = markers,
         NextMarkerId = markers.Count,
         MarkersGenerated = false,
+        TransientResolution = (int?)job["transient_resolution"] ?? (template?.Warp ?? new Warp()).TransientResolution,
     };
     var clip = (template?.Clip ?? new Clip()) with
     {

@@ -194,15 +194,17 @@ def write(proof):
     (proof / "written.json").write_text(json.dumps(results, indent=2))
 
 
-def write_one(audio, markers, mode, start, end, template=None, read_only=False):
+def write_one(audio, markers, mode, start, end, template=None, read_only=False, detect=None, resolution=None):
     y, sr = sf.read(audio, dtype="float32", always_2d=True)
-    tr = transients(audio)
+    tr = transients(audio, **(detect or {}))
     with tempfile.TemporaryDirectory() as td:
         raw = Path(td) / "a.f32"
         raw.write_bytes(np.ascontiguousarray(y).tobytes())
         job = {"out": str(audio) + ".asd", "raw": str(raw), "channels": y.shape[1], "file_size": Path(audio).stat().st_size,
                "transients": tr, "markers": markers, "mode": mode, "clip_start_beat": start, "clip_end_beat": end,
                "template": str(template) if template else "", "read_only": read_only}
+        if resolution is not None:
+            job["transient_resolution"] = resolution
         jp = Path(td) / "job.json"
         jp.write_text(json.dumps(job))
         res = tool("write", jp)
@@ -305,6 +307,37 @@ def tune(proof):
     (proof / "tune.json").write_text(json.dumps(best, indent=2))
 
 
+# ---------- A/B listening set for drum stems ----------
+def ab(proof):
+    """PROOF/ab: each Live-warped drum stem 4 ways, same markers, for Andy to compare by ear in Live's browser.
+    A = Live's own .asd; B = ours, even detector; C = ours, dense detector; D = ours, Beats preserving 1/16 notes."""
+    proof = Path(proof)
+    live, out = proof / "live", proof / "ab"
+    out.mkdir(exist_ok=True)
+    variants = {"B ours": ({"delta": 0.01, "gap_ms": 20.0, "k": 16}, None),
+                "C ours dense": ({"delta": 0.005, "gap_ms": 20.0, "k": 4}, None),
+                "D ours 1-16": ({"delta": 0.01, "gap_ms": 20.0, "k": 16}, 4)}
+    ledger_p = proof / "ledger.json"
+    ledger = json.loads(ledger_p.read_text()) if ledger_p.exists() else {}
+    for p in audio_files(live):
+        if stem_type(p.name) != "drums" or not (g := live_saved(live / (p.name + ".asd"))):
+            continue
+        a = out / f"A Live {p.name}"
+        shutil.copy2(p, a)
+        shutil.copy2(live / (p.name + ".asd"), a.with_name(a.name + ".asd"))
+        ledger["ab/" + a.name + ".asd"] = sha(a.with_name(a.name + ".asd"))
+        c = g["clip"]
+        start = c["LoopStart"] + (c["SampleOffset"] if c["LoopOn"] else 0)
+        end = c["OutMarker"] if c["LoopOn"] else c["LoopEnd"]
+        for tag, (det, res) in variants.items():
+            f = out / f"{tag} {p.name}"
+            shutil.copy2(p, f)
+            r = write_one(f, g["markers"], g["warp"]["Mode"], start, end, detect=det, resolution=res)
+            ledger["ab/" + f.name + ".asd"] = r["sha256"]
+        print("A/B set:", p.name)
+    ledger_p.write_text(json.dumps(ledger, indent=2))
+
+
 # ---------- tags ----------
 def tags(proof):
     proof = Path(proof)
@@ -330,7 +363,8 @@ def tags(proof):
 def verify(proof):
     proof = Path(proof)
     ledger = json.loads((proof / "ledger.json").read_text())
-    changed = [n for n, h in ledger.items() if not (proof / "app" / n).exists() or sha(proof / "app" / n) != h]
+    path = lambda n: proof / n if n.startswith("ab/") else proof / "app" / n
+    changed = [n for n, h in ledger.items() if not path(n).exists() or sha(path(n)) != h]
     print(f"{len(ledger) - len(changed)}/{len(ledger)} .asd files unchanged after Live")
     for n in changed:
         print("  CHANGED by Live:", n)
@@ -341,7 +375,7 @@ def verify(proof):
 
 if __name__ == "__main__":
     cmd, *rest = sys.argv[1:] or ["help"]
-    fn = {"setup": setup, "write": write, "retrim": retrim, "compare": compare, "tune": tune, "tags": tags, "verify": verify}.get(cmd)
+    fn = {"setup": setup, "write": write, "retrim": retrim, "compare": compare, "tune": tune, "ab": ab, "tags": tags, "verify": verify}.get(cmd)
     if not fn:
         print(__doc__)
         sys.exit(2)
