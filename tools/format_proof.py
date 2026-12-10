@@ -404,6 +404,15 @@ def plan_anchor(full_path, drum_path, tonal_path=None, threshold_db=-20.0):
     return {"anchor": entry, "beats": beats, "why": why, "drum_offset": off, "loose_intro": entry > 0}
 
 
+def offset_tag(b1):
+    """ADR 0061: beats from the nearest downbeat, signed; '' on the 1. Beat 3 counts forward (+2)."""
+    off = b1 if b1 <= 2 else b1 - 4
+    if off == 0:
+        return ""
+    txt = f"{off:+.1f}".rstrip("0").rstrip(".")
+    return txt
+
+
 def regrid(proof, song_substring):
     """Re-plan one song by ADR 0058 and write full mix + stems into PROOF/regrid (copies) for Andy to hear."""
     proof = Path(proof)
@@ -450,11 +459,12 @@ def regrid(proof, song_substring):
                 t_fs = off + loud_idx[0] / sr
                 if t_fs < t_drop - 0.05:
                     spb = (markers[1][1] - markers[0][1]) / (markers[1][0] - markers[0][0])
-                    back = max(1, int(round((t_drop - t_fs) / spb)))
+                    back = max(0.5, round(2 * (t_drop - t_fs) / spb) / 2)  # snapped to 8ths (Andy)
                     b1 = (4 - back % 4) % 4  # position of the first sound inside bar 1
                     shift = b1 + back       # the drop's beat number in this stem
                     mk = [[float(b1), round(t_fs - off, 4)]] + [[b + shift, round(t - off, 4)] for b, t in markers if t - off >= 0]
                     start_beat = float(b1)
+                    print(f"    name tag (ADR 0061): {offset_tag(b1) or '(none, starts on the 1)'}")
         mode = "Beats" if stem_type(p.name) == "drums" else "ComplexPro"
         det = {"delta": 0.005, "gap_ms": 20.0, "k": 4} if mode == "Beats" else None
         write_one(dst, mk, mode, start_beat, mk[-1][0], detect=det)
