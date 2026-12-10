@@ -20,16 +20,26 @@ min_kbps = 192
 same_length_seconds = 10
 
 [naming]
-# Stem file name. Fields: {label} {key} {bpm} {artist} {title}
-pattern = "{label} {key} - {bpm} {artist} - {title}"
+# Stem file name (Andy, 2026-12-09, ADR 0029): "120_A Sade - Smooth Operator (drm)", "A_120 Sade - Smooth Operator (vox)".
+# Fields: {lead} {tag} {label} {key} {bpm} {artist} {title}. {lead} is "{bpm}_{key}" for tempo_first tags, else "{key}_{bpm}".
+pattern = "{lead} {artist} - {title} ({tag})"
 # Used when the artist is unknown.
-pattern_no_artist = "{label} {key} - {bpm} {title}"
+pattern_no_artist = "{lead} {title} ({tag})"
+# Used when the source has no Mixed In Key key/BPM.
+pattern_no_key = "x_x {name} ({tag})"
+# Andy (2026-12-10, ADR 0030): every type starts with the tempo, e.g. "118_A#m Artist - Song (ton)".
+tempo_first = ["drm", "vox", "ton", "ful"]
 # BPM is halved or doubled until it sits in this range.
 bpm_min = 70
 bpm_max = 180
 # Acts with "&" or "," in the name that are one act, not several artists.
 # Added to the built-in list (Earth, Wind & Fire, Kool & The Gang, Sam & Dave, ...).
 whole_acts = []
+# Mixed In Key's "Key - BPM" is always kept in stem names (Andy, 2026-12-08).
+# "short" writes keys the way Mixed In Key does (Am, C#, A#m; flats become sharps). "long" writes Amin / C#maj.
+key_style = "short"
+# Short tag for each stem. Searching "drm_Am_" in Ableton's browser finds every A minor drum stem.
+tags = { vocals = "vox", drums = "drm", tonal = "ton", full = "ful" }
 
 [stems]
 # Which stems to make and what goes in each. Model parts: vocals, drums, bass, other, guitar, piano.

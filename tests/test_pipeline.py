@@ -75,7 +75,7 @@ def test_batch_writes_flat_stems_and_resumes(separator, tmp_path):
     written = set(names)
     for label in ("vocals", "tonal", "drums"):
         if label not in summary["silent"].get(tracks[0].name, []):
-            assert f"{label} Bmin - 120 Sade - Sweetest Taboo.mp3" in written
+            assert dict(vocals="120_Bm Sade - Sweetest Taboo (vox).mp3", drums="120_Bm Sade - Sweetest Taboo (drm).mp3", tonal="120_Bm Sade - Sweetest Taboo (ton).mp3")[label] in written
     if names:
         from mutagen.mp3 import MP3
 
