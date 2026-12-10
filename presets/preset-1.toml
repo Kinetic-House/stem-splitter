@@ -31,12 +31,15 @@ clip_start = "1.1.1"         # drag from browser starts on the downbeat; pickup 
 marker_on_the_1 = true
 beats = "regularised_from_drop"   # adaptive walk, Beat This beat taken within 15% of a beat
 drift_tolerance_s = 0.030    # Douglas-Peucker on downbeats
+drift_marker_every_bars = 8  # at most one drift marker per 8 bars
+felt_half_time = "per song"  # e.g. swung blues (Lucille ~76): grid on every 2nd beat
 onset_snap_s = 0.030         # markers snap to full-mix onsets; never the 1 Andy marked
 keep_hand_saved = true       # .asd hash ledger tells ours from Andy's
 
 [stems]                      # steps 6-7, ADR 0059-0061
-# Clip start (preview + drag) = the full song's beat nearest each stem's first sound over this level; the stem
-# keeps its full length and the full song's warp, audio before the start stays in the file (Andy 22:42/22:44).
+# Stems keep full length and the full song's warp; audio before the clip start stays in the file (Andy 22:42).
+# Clip start (preview + drag) is always on a bar's 1 (Andy 23:22/23:25): drums on the main groove's 1 (intros go
+# to (perc)/(fill) files); vox/ton on the 1 of the bar with their first sound over start_db, a pickup -> next 1.
 start_db = { drm = -20.0, fill = -20.0, perc = -20.0, vox = -40.0, ton = -40.0 }
 vox_ton_first_marker = "first_sound"   # -40 dB held 250 ms, 1 s of sound within 3 s
 bleed_db = 20.0
