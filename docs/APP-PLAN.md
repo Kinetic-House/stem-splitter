@@ -88,4 +88,4 @@ Note (Andy, 2026-12-10): all Macs run Live 12.4.16 with auto-update off. When An
 proof once before trusting app-written .asd files there.
 
 Release 2 also adds the watch folder (ADR 0063): songs dropped into a watched Places folder are queued automatically.
-Before the grid, original full songs are trimmed in place below -20 dB at start and end, once, with Undo (ADR 0064).
+Before the grid, original full songs are trimmed in place below -40 dB at start and end, once, with Undo (ADR 0064).

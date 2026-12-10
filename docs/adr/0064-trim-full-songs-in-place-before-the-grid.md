@@ -2,7 +2,7 @@
 
 Date: 2026-12-10. Decided by Andy ("Yes, trim the originals").
 
-Before Beat This and the grid step, the app strips silence below -20 dBFS from the start and end of each original
+Before Beat This and the grid step, the app strips silence below -40 dBFS (Andy, 20:49; stems keep -20 dB) from the start and end of each original
 full-song file, in place, once. The grid, the drop and every stem's warp map are then built on the trimmed song.
 
 Safeguards:
