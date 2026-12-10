@@ -2,6 +2,7 @@
 
   python tools/app_steps.py trim FOLDER [--db -40]     step 2: strip silence in place (ADR 0064), Undo data kept
   python tools/app_steps.py undo-trim FOLDER           put the cut silence back, byte-exact audio
+  python tools/app_steps.py strip-tags FOLDER          remove ALL tags and pictures (audio frames untouched)
 """
 import json
 import struct
@@ -87,6 +88,23 @@ def rewrite_flac_audio(path, audio, sr, subtype, tag_key, tag_value):
     part.replace(path)
 
 
+def strip_tags(folder):
+    """Bare files: keep only STREAMINFO and the audio frames, byte for byte. Tags, cover art, cue sheets, seek
+    tables and application blocks (Serato etc.) are all removed."""
+    for p in sorted(Path(folder).glob("*.flac")):
+        if p.name.startswith("._"):
+            continue
+        data = p.read_bytes()
+        blocks, frames_at = _blocks(data)
+        streaminfo = next(b for k, b in blocks if k == 0)
+        dropped = [k for k, _ in blocks if k != 0]
+        out = b"fLaC" + bytes([0x80]) + len(streaminfo).to_bytes(3, "big") + streaminfo + data[frames_at:]
+        part = p.with_name("._stemsplit_part_" + p.name)
+        part.write_bytes(out)
+        part.replace(p)
+        print(f"stripped {p.name}: removed {len(dropped)} metadata blocks, {len(data) - len(out)} bytes")
+
+
 # ---------- step 2: trim ----------
 def trim(folder, db=-40.0, margin_ms=5):
     folder = Path(folder)
@@ -143,6 +161,8 @@ if __name__ == "__main__":
         if "--db" in rest:
             db = float(rest[rest.index("--db") + 1]); rest = rest[:rest.index("--db")]
         trim(rest[0], db)
+    elif cmd == "strip-tags":
+        strip_tags(rest[0])
     elif cmd == "undo-trim":
         undo_trim(rest[0])
     else:
