@@ -13,5 +13,5 @@ The first sound snaps to the nearest 8th note (any beat or the "and" between), c
 So in Ableton the offset tells Andy where to drop the clip without opening it.
 
 Clash tags (Andy, same day): "Alt 2", "Alt 3" become **"V2", "V3"** in new names, and the beat number goes after
-it: `Song V2 +1 (vox)`. Open: whether the first copy is plain or V1. Renaming the existing library's Alt tags waits
+it: `Song V2 +1 (vox)`. The first copy stays plain (no V1); the second is V2, then V3. Renaming the existing library's Alt tags waits
 for Andy.
