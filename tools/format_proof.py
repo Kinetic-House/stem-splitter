@@ -620,6 +620,40 @@ def piece_markers(beats, downs, a, b, t0, every=4):
     return mk, (mk[0][0] % 4 if mk else 0.0)
 
 
+def full_song_markers(beats, downs, t_drop, every=32):
+    """The full song's warp markers: 1.1.1 on the drop (ADR 0058), a marker on every bar before it (negative beats,
+    the intro) and every `every` beats after it, plus the last beat."""
+    kd = int(np.argmin(abs(beats - t_drop)))
+    down_set = {round(float(d), 3) for d in downs}
+    intro = [k for k in range(kd) if round(float(beats[k]), 3) in down_set]
+    if not intro and kd > 0:
+        intro = [0]
+    after = list(range(kd, len(beats), every))
+    if after[-1] != len(beats) - 1:
+        after.append(len(beats) - 1)
+    return [[float(k - kd), round(float(beats[k]), 4)] for k in intro + after]
+
+
+def derive_markers(full_mk, a, b, t0):
+    """Markers for a piece cut from song time a to b (file starts at song time t0), taken from the FULL song's warp
+    markers: the full markers inside the piece plus interpolated ones at its edges, so the piece plays on exactly
+    the full song's warp map. Beat numbers are shifted by whole bars so the piece's first sound keeps its place in
+    bar 1. Returns (markers, bar position of the first sound)."""
+    fb = np.array([m[0] for m in full_mk]); fs = np.array([m[1] for m in full_mk])
+    def beat_at(t):
+        if t <= fs[0]:
+            return fb[0] + (t - fs[0]) * (fb[1] - fb[0]) / (fs[1] - fs[0])
+        if t >= fs[-1]:
+            return fb[-1] + (t - fs[-1]) * (fb[-1] - fb[-2]) / (fs[-1] - fs[-2])
+        return float(np.interp(t, fs, fb))
+    ba, bb = beat_at(a), beat_at(b)
+    shift = 4 * np.floor(ba / 4 + 1e-6)
+    mk = [[round(ba - shift, 4), round(a - t0, 4)]]
+    mk += [[round(x - shift, 4), round(t - t0, 4)] for x, t in full_mk if a + 0.02 < t < b - 0.02]
+    mk.append([round(bb - shift, 4), round(b - t0, 4)])
+    return mk, round((ba - shift) * 2) / 2
+
+
 def drumsplit(proof, src="live"):
     """ADR 0060 test. For each full song + (drm) stem in PROOF/<src> (plus (ton) if present), find the main drop and
     cut what comes before it into pieces: an upbeat lead-in before the first downbeat -> (fill); whole bars before
@@ -730,25 +764,38 @@ def drumsplit(proof, src="live"):
         for k, a, b, nb in row["pieces"]:
             print(f"    {k}: {a:.2f}-{b:.2f}s ({nb} beats)")
         print("    bars (kicks/hits/full bass/tonal bass vs song median):", " ".join(f"{r['bar']}:{r['kicks']}k/{r['hits']}h/{r['bass']}/{r['ton_bass']}" for r in rows[:12]))
-        seen = {}
         dense = {"delta": 0.005, "gap_ms": 20.0, "k": 4}
+        # 1) the full song's warp map: Andy's hand-saved .asd if there is one (ADR 0046), else written by us
+        fdst = out / full.name
+        shutil.copy2(full, fdst)
+        saved = live_saved(full.with_name(full.name + ".asd")) if full.with_name(full.name + ".asd").exists() else None
+        if saved:
+            full_mk = saved["markers"]
+            shutil.copy2(full.with_name(full.name + ".asd"), fdst.with_name(fdst.name + ".asd"))
+            print(f"    full song: using its saved .asd ({len(full_mk)} markers)")
+        else:
+            fm = full_song_markers(beats, downs, t_main)
+            write_one(fdst, fm, "ComplexPro", fm[0][0], fm[-1][0])
+            full_mk = tool("read", fdst.with_name(fdst.name + ".asd"))["markers"]  # read back: the file is the grid
+            print(f"    full song: wrote .asd, 1.1.1 on the drop, {len(full_mk)} markers")
+        # 2) every piece takes its markers from the full song's .asd
+        seen = {}
         for k, a, b in pieces:
             seen[k] = seen.get(k, 0) + 1
             tag = k if seen[k] == 1 else f"{k} {seen[k]}"
             ia, ib = max(int((a - off) * sr) - int(0.01 * sr), 0), int((b - off) * sr)
-            mk, b1 = piece_markers(beats, downs, a, b, off + ia / sr, every=4)
+            mk, b1 = derive_markers(full_mk, a, b, off + ia / sr)
             name = drum.name.replace("(drm)", f"{offset_tag(b1) + ' ' if offset_tag(b1) else ''}({tag})")
             dst = out / name
-            sf.write(dst, yd[ia:ib], sr, subtype="PCM_24")  # no silence padding (Andy): the clip starts on its first hit
-            if len(mk) >= 2:
-                write_one(dst, mk, "Beats", mk[0][0], mk[-1][0], detect=dense)
-            print(f"    wrote {name}: first marker {mk[0] if mk else None}, {len(mk)} markers")
+            sf.write(dst, yd[ia:ib], sr, subtype="PCM_24")  # no silence padding (Andy)
+            write_one(dst, mk, "Beats", mk[0][0], mk[-1][0], detect=dense)
+            print(f"    wrote {name}: {len(mk)} markers, first {mk[0]}")
         im = int((t_main - off) * sr)
         dst = out / drum.name
         sf.write(dst, yd[im:], sr, subtype="PCM_24")
-        mk, _ = piece_markers(beats, downs, t_main, off + len(yd) / sr, off + im / sr, every=32)
-        if len(mk) >= 2:
-            write_one(dst, mk, "Beats", mk[0][0], mk[-1][0], detect=dense)
+        mk, _ = derive_markers(full_mk, t_main, off + len(yd) / sr, off + im / sr)
+        write_one(dst, mk, "Beats", mk[0][0], mk[-1][0], detect=dense)
+        print(f"    wrote {drum.name}: {len(mk)} markers, first {mk[0]}")
     (out / "drumsplit.json").write_text(json.dumps(report, indent=1))
 
 # ---------- tags ----------
