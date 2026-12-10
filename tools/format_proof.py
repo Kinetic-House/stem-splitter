@@ -6,6 +6,7 @@ The originals are never touched.
     python tools/format_proof.py setup  SRC PROOF   # PROOF/live = copy with Live's .asd, PROOF/app = audio only, + edge cases
     python tools/format_proof.py write  PROOF       # write our .asd into PROOF/app (Live's markers, our transients)
     python tools/format_proof.py compare PROOF      # ours vs Live's: clip, warp, transients -> PROOF/report.json
+    python tools/format_proof.py tune   PROOF       # grid-search our onset detector against Live's drum transients
     python tools/format_proof.py tags   PROOF       # write test tags into PROOF/app (Live must be closed)
     python tools/format_proof.py verify PROOF       # after opening PROOF/app in Live: hashes unchanged? tags in index?
 
@@ -55,13 +56,22 @@ def audio_files(folder):
     return sorted(p for p in Path(folder).iterdir() if p.suffix.lower() in AUDIO and not p.name.startswith("._"))
 
 
+def live_saved(asd_path):
+    """Live's .asd is a usable reference only if its default clip was saved with at least two markers."""
+    g = tool("read", asd_path)
+    return g if g["default_clip_saved"] and len(g["markers"]) >= 2 else None
+
+
 def stem_type(name):
     n = name.lower()
     return "drums" if "(drm)" in n or n.startswith("drums") else "full" if "(ful)" in n else "other"
 
 
 # ---------- onsets (our transients) ----------
-def transients(path, hop=256, n_fft=1024):
+DETECT = {"delta": 0.07, "gap_ms": 30.0, "k": 8}
+
+
+def transients(path, hop=256, n_fft=1024, delta=None, gap_ms=None, k=None):
     """Spectral-flux onsets, backtracked to the attack start. Returns [[frame, energy 0..1], ...]."""
     y, sr = sf.read(path, dtype="float32", always_2d=True)
     m = y.mean(axis=1)
@@ -76,13 +86,15 @@ def transients(path, hop=256, n_fft=1024):
         return []
     flux /= flux.max()
     # adaptive threshold: local mean + delta, local maximum within ±3 frames, at least 30 ms apart
-    k = 8
+    delta = DETECT["delta"] if delta is None else delta
+    gap_ms = DETECT["gap_ms"] if gap_ms is None else gap_ms
+    k = DETECT["k"] if k is None else k
     pad = np.pad(flux, k, mode="edge")
     local_mean = np.convolve(pad, np.ones(2 * k + 1) / (2 * k + 1), mode="valid")
     local_max = np.maximum.reduce([np.roll(flux, s) for s in range(-3, 4)])
-    peaks = np.where((flux >= local_max) & (flux > local_mean + 0.07))[0]
+    peaks = np.where((flux >= local_max) & (flux > local_mean + delta))[0]
     out, last = [], -10**9
-    min_gap = int(0.03 * sr / hop)
+    min_gap = max(1, int(gap_ms / 1000 * sr / hop))
     w = max(1, int(0.001 * sr))  # 1 ms energy envelope
     energy = np.sqrt(np.convolve(m.astype(np.float64) ** 2, np.ones(w) / w, mode="same"))
     for p in peaks:
@@ -151,11 +163,14 @@ def write(proof):
     meta = json.loads((proof / "proof.json").read_text())
     live, app = proof / "live", proof / "app"
     ledger, results = {}, {}
-    template = next(iter(sorted(live.glob("*.asd"))), None)
+    template = next((a for a in sorted(live.glob("*.asd")) if not a.name.startswith("._") and live_saved(a)), None)
     for p in audio_files(app):
         golden_src = live / p.name
         if golden_src.exists():
-            g = tool("read", golden_src.with_name(golden_src.name + ".asd"))
+            g = live_saved(golden_src.with_name(golden_src.name + ".asd"))
+            if not g:
+                print(f"skip {p.name}: Live never saved a warp for it")
+                continue
             markers, mode = g["markers"], g["warp"]["Mode"]
             end = g["clip"]["LoopEnd"] if not g["clip"]["LoopOn"] else g["clip"]["OutMarker"]
             start = g["clip"]["LoopStart"] + (g["clip"]["SampleOffset"] if g["clip"]["LoopOn"] else 0)
@@ -227,8 +242,11 @@ def compare(proof):
     live, app = proof / "live", proof / "app"
     report, ok = {}, True
     for p in audio_files(live):
+        g = live_saved(live / (p.name + ".asd"))
+        if not g or not (app / (p.name + ".asd")).exists():
+            print(f"skip {p.name}: no saved Live warp to compare with")
+            continue
         a = tool("read", app / (p.name + ".asd"))
-        g = tool("read", live / (p.name + ".asd"))
         dm = max(abs(x[1] - y[1]) * 1000 for x, y in zip(a["markers"], g["markers"]))
         sr = sf.info(p).samplerate
         lt = [t[0] for t in g["transients"]]
@@ -254,6 +272,37 @@ def compare(proof):
               f"recall {r['transient_recall']}  median {r['transient_median_ms']} ms  {p.name}")
     (proof / "report.json").write_text(json.dumps({"pass_marks": PASS, "all_pass": ok, "files": report}, indent=2))
     print("ALL PASS" if ok else "SOME FAIL", "->", proof / "report.json")
+
+
+# ---------- tune the onset detector against Live's own drum transients ----------
+def recall_vs_live(audio, live_tr, **kw):
+    sr = sf.info(audio).samplerate
+    ours = np.array([t[0] for t in transients(audio, **kw)] or [10**12])
+    d = np.array([abs(ours[np.argmin(abs(ours - x))] - x) / sr * 1000 for x in live_tr])
+    hit = d <= PASS["transient_match_ms"]
+    return float(hit.mean()), float(np.median(d[hit])) if hit.any() else 99.0, len(ours)
+
+
+def tune(proof):
+    proof = Path(proof)
+    live = proof / "live"
+    drums = []
+    for p in audio_files(live):
+        if stem_type(p.name) == "drums" and (g := live_saved(live / (p.name + ".asd"))):
+            drums.append((p, [t[0] for t in g["transients"]]))
+    best = []
+    for delta in (0.005, 0.01, 0.02, 0.03, 0.05, 0.07):
+        for gap in (20.0, 30.0, 45.0):
+            for k in (4, 8, 16):
+                rs = [recall_vs_live(p, lt, delta=delta, gap_ms=gap, k=k) for p, lt in drums]
+                ratio = np.mean([n / len(lt) for (_, _, n), (_, lt) in zip(rs, drums)])
+                row = (round(min(r[0] for r in rs), 3), round(float(np.mean([r[0] for r in rs])), 3),
+                       round(float(np.median([r[1] for r in rs])), 2), round(float(ratio), 2), delta, gap, k)
+                best.append(row)
+                print("min recall %.3f  mean %.3f  median %.2f ms  ours/Live %.2f  delta=%s gap=%s k=%s" % row, flush=True)
+    best.sort(key=lambda r: (-r[0], abs(r[3] - 1)))
+    print("BEST:", best[0])
+    (proof / "tune.json").write_text(json.dumps(best, indent=2))
 
 
 # ---------- tags ----------
@@ -292,7 +341,7 @@ def verify(proof):
 
 if __name__ == "__main__":
     cmd, *rest = sys.argv[1:] or ["help"]
-    fn = {"setup": setup, "write": write, "retrim": retrim, "compare": compare, "tags": tags, "verify": verify}.get(cmd)
+    fn = {"setup": setup, "write": write, "retrim": retrim, "compare": compare, "tune": tune, "tags": tags, "verify": verify}.get(cmd)
     if not fn:
         print(__doc__)
         sys.exit(2)
