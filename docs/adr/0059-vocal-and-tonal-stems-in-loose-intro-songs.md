@@ -20,5 +20,5 @@ in the proof tool, unused, in case this changes.
 
 Open: whether the snap is to quarter beats or 8ths, and what songs with no drums at all do.
 
-Bleed (Andy, 20:51): the first sound must hold above -40 dB for at least 250 ms and be no more than 20 dB below the
+Bleed (Andy, 20:51): the first sound must hold above -40 dB for at least 250 ms, with at least 1 s of sound in the 3 s from there (an isolated burst is a separation artifact; a short pickup that leads into singing still counts), and be no more than 20 dB below the
 full mix at that moment; quieter sound is treated as bleed from other instruments and skipped.

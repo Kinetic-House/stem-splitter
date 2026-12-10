@@ -512,11 +512,15 @@ def first_sound(stem, full, off, sr, thr_db=-40.0, hold_s=0.25, bleed_db=20.0):
     thr = 10 ** (thr_db / 20)
     ok = (rs >= thr) & (rs >= rf * 10 ** (-bleed_db / 20))
     need = max(1, int(round(hold_s / 0.05)))
-    run = 0
+    win = int(round(3.0 / 0.05))  # the 3 s from a candidate must hold >= 1 s of sound in total, so a short pickup
+    run = 0                       # that leads into singing counts, but an isolated burst (separation artifact) doesn't
     for i, v in enumerate(ok):
         run = run + 1 if v else 0
         if run >= need:
-            return off + (i - need + 1) * hop / sr
+            st = i - need + 1
+            if ok[st:st + win].sum() * 0.05 >= 1.0:
+                return off + st * hop / sr
+            run = 0
     return None
 
 
