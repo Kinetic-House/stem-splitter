@@ -499,10 +499,8 @@ def regrid(proof, song_substring):
                     b1 = (4 - back % 4) % 4  # position of the first sound inside bar 1
                     shift = b1 + back       # the drop's beat number in this stem
                     mk = [[float(b1), round(t_fs - off, 4)]] + [[b + shift, round(t - off, 4)] for b, t in markers if t - off >= 0]
-                    padded, mk = pad_to_bar(yp, sr, mk)  # clip starts on 1.1.1 so browser preview stays in sync
-                    sf.write(dst, padded, sr, subtype="PCM_24")
-                    start_beat = 0.0
-                    print(f"    name tag (ADR 0061): {offset_tag(b1) or '(none, starts on the 1)'}; padded to the bar's 1")
+                    start_beat = float(b1)  # no silence padding (Andy): the clip starts on its first sound
+                    print(f"    name tag (ADR 0061): {offset_tag(b1) or '(none, starts on the 1)'}")
         mode = "Beats" if stem_type(p.name) == "drums" else "ComplexPro"
         det = {"delta": 0.005, "gap_ms": 20.0, "k": 4} if mode == "Beats" else None
         write_one(dst, mk, mode, start_beat, mk[-1][0], detect=det)
@@ -681,10 +679,9 @@ def drumsplit(proof, src="live"):
             mk, b1 = piece_markers(beats, downs, a, b, off + ia / sr, every=4)
             name = drum.name.replace("(drm)", f"{offset_tag(b1) + ' ' if offset_tag(b1) else ''}({tag})")
             dst = out / name
-            audio, mk = pad_to_bar(yd[ia:ib], sr, mk)
-            sf.write(dst, audio, sr, subtype="PCM_24")
+            sf.write(dst, yd[ia:ib], sr, subtype="PCM_24")  # no silence padding (Andy): the clip starts on its first hit
             if len(mk) >= 2:
-                write_one(dst, mk, "Beats", 0.0, mk[-1][0], detect=dense)
+                write_one(dst, mk, "Beats", mk[0][0], mk[-1][0], detect=dense)
             print(f"    wrote {name}: first marker {mk[0] if mk else None}, {len(mk)} markers")
         im = int((t_main - off) * sr)
         dst = out / drum.name

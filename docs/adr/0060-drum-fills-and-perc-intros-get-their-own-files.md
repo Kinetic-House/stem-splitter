@@ -20,10 +20,9 @@ the cut, in Beats mode with dense transients, so it plays on the same grid as th
 piece that starts on an upbeat gets its first marker at its first sound, snapped to the nearest 8th, keeping its
 place in the bar (like ADR 0059), and its name carries the beat offset (ADR 0061), e.g. `... -1 (fill)`.
 
-Browser preview (Andy, same day): Live's synced preview starts a clip's start marker on the next bar, so a clip
-starting on an upbeat would land its first sound on the 1. Every clip therefore starts on 1.1.1: the file is padded
-with silence back to the downbeat of the bar its first sound falls in, and the first sound sits on its own beat or
-sub-beat inside bar 1. The beat-offset tag in the name (ADR 0061) still says where the sound begins.
+Browser preview (Andy, same day): no silence is added. The clip starts on its first sound, so Live's synced
+preview (which starts a clip on the next bar) plays that first sound on the 1; Andy accepted that. pad_to_bar() stays
+in the proof tool, unused, in case this changes.
 
 How the first proof found them (tools/format_proof.py `drumsplit`): first drum sound above -20 dBFS; kick onsets from the
 band below 120 Hz; main start = first downbeat at or after the first kick. Anything before it is a perc intro when it
