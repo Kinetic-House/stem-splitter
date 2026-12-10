@@ -12,7 +12,7 @@ from pathlib import Path
 
 from .config import Settings
 from . import AUDIO_EXTENSIONS
-from .naming import STEM_LABELS, is_stem_name, parse_source, stem_filename, unique_path
+from .naming import STEM_LABELS, is_stem_name, parse_source, stem_filename, unique_path, working_stem_name
 from .process import TrackResult
 from .rename import audio_files, is_blank_file
 from .tags import copy_tags
@@ -91,7 +91,9 @@ def split_unreadable(tracks: list[Path], workers: int = 8, log: Callable[[str], 
     return [t for t, good in zip(tracks, ok) if good], bad
 
 
-def write_result(track: Path, result: TrackResult, out_dir: Path, state: BatchState, settings: Settings | None = None) -> list[str]:
+def write_result(
+    track: Path, result: TrackResult, out_dir: Path, state: BatchState, settings: Settings | None = None, warp_first: bool = False
+) -> list[str]:
     """Write trimmed stems to ``out_dir`` (or beside the song when it sits under ``out_dir``,
     same-folder mode). Silent stems (if the worker kept them) go to
     ``out_dir/<silent_folder>`` for Andy to listen to; they are never deleted (ADR 0024)."""
@@ -100,10 +102,16 @@ def write_result(track: Path, result: TrackResult, out_dir: Path, state: BatchSt
     written: list[str] = []
     reserved: set[Path] = set()
     dest_dir = track.parent if track.is_relative_to(out_dir) else out_dir
+
+    def name_for(label: str) -> str:
+        if warp_first:  # untrimmed, under the full track's MIK name until the final rename (ADR 0041)
+            return working_stem_name(label, track, result.ext, settings.naming)
+        return stem_filename(label, track, result.ext, settings.naming, labels)
+
     for label in labels:
         if label not in result.audio:
             continue
-        name = stem_filename(label, track, result.ext, settings.naming, labels)
+        name = name_for(label)
         dest = unique_path(dest_dir / name, reserved)
         reserved.add(dest)
         dest.write_bytes(result.audio[label])
@@ -114,7 +122,7 @@ def write_result(track: Path, result: TrackResult, out_dir: Path, state: BatchSt
         if label not in result.silent_audio:
             continue
         silent_dir.mkdir(exist_ok=True)
-        dest = unique_path(silent_dir / stem_filename(label, track, result.ext, settings.naming, labels), reserved)
+        dest = unique_path(silent_dir / name_for(label), reserved)
         reserved.add(dest)
         dest.write_bytes(result.silent_audio[label])
         copy_tags(track, dest, label, None)
@@ -128,6 +136,7 @@ def run(
     results: Callable[[Iterable[Path]], Iterator[tuple[Path, TrackResult | Exception]]],
     log: Callable[[str], None] = print,
     settings: Settings | None = None,
+    warp_first: bool = False,
 ) -> dict:
     """Feed ``tracks`` to ``results`` (local or Modal) and write what comes back."""
     state = BatchState(out_dir)
@@ -137,7 +146,7 @@ def run(
             summary["failed"].append(f"{track.name}: {result}")
             log(f"[{i}/{len(tracks)}] FAILED {track.name}: {result}")
             continue
-        files = write_result(track, result, out_dir, state, settings)
+        files = write_result(track, result, out_dir, state, settings, warp_first)
         if result.silent:
             summary["silent"][track.name] = result.silent
         summary["ok"] += 1

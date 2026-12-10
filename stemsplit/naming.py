@@ -180,6 +180,15 @@ def stem_filename(
     return f"{name}.{ext}"
 
 
+def working_stem_name(label: str, source: Path, ext: str, rules: Naming = DEFAULT_NAMING) -> str:
+    """Warp-first order (ADR 0041): stems keep their full track's Mixed In Key name until the final rename,
+    with the stem tag in place of '(ful)': 'A - 101.18 - John Gary Williams - Come What May (ful).flac'
+    -> 'A - 101.18 - John Gary Williams - Come What May (vox).flac'."""
+    label = normalise_label(label)
+    tag = (rules.tags or {}).get(label, label)
+    return f"{_TAG_END.sub('', source.stem).strip()} ({tag}).{ext}"
+
+
 def unique_path(path: Path, reserved: set[Path] | None = None) -> Path:
     """Clashes get ' Alt 2', ' Alt 3'... before the '(drm)' tag (Andy, 2026-12-09: no brackets around Alt)."""
     reserved = reserved or set()
