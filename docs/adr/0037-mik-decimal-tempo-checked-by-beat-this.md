@@ -20,4 +20,5 @@ slow songs can come out doubled, and research (2026-12-10) found BPM detectors a
 
 ## Consequences
 
-- Open: where MIK stores the decimal tempo (tag or database) must be checked on a scanned file before code is written.
+- Mixed In Key writes the decimal tempo into the filename (`A - 101.18 - John Gary Williams - Come What May (ful).flac`,
+  seen in Motown/Full Mixes on 2026-12-10), so it is read from the name until the final rename (ADR 0041).
