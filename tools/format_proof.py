@@ -393,13 +393,16 @@ def stem_offset(full, stem, sr, path=None):
 
 
 def name_bpm(path):
-    m = re.match(r"\s*(\d+(?:\.\d+)?)_", Path(path).name)
+    """MIK BPM from the file name: our '101_Am Artist ...' or MIK's own 'Am - 101.12 - Artist ...'."""
+    n = Path(path).name
+    m = re.match(r"\s*(\d+(?:\.\d+)?)_", n) or re.match(r"\s*[A-G][#b]?m?\s*-\s*(\d+(?:\.\d+)?)\s*-\s", n)
     return float(m.group(1)) if m else None
 
 
 def song_beats(full_path):
-    """Beat This beats + downbeats for the full song, folded to the file name's BPM (MIK, already half/double-time
-    folded by Andy's rules): Beat This sometimes tracks 8th notes (Otis "Shake" 163 vs 81, Sam Cooke 179 vs 88).
+    """Beat This beats + downbeats for the full song. ADR 0065: the TEMPO is Beat This's (decimal, from its beats);
+    MIK's BPM in the name only picks the octave, because Beat This sometimes tracks 8th notes (Otis "Shake" 163 vs
+    81, Sam Cooke 179 vs 88). Anything else off by more than 2% goes on the listen list.
     Returns (beats, downs, note)."""
     from beat_this.inference import File2Beats
     beats, downs = File2Beats(checkpoint_path="final0", device="mps", dbn=False)(str(full_path))
@@ -438,7 +441,7 @@ def song_beats(full_path):
         return np.sort(np.r_[beats, mids]), downs, f"filled half time ({found:.1f} -> {found * 2:.1f}, name {bpm:g})"
     if not 0.9 <= r <= 1.1:
         return beats, downs, f"TEMPO MISMATCH: Beat This {found:.1f} vs name {bpm:g} (listen list)"
-    return beats, downs, f"tempo ok ({found:.1f}, name {bpm:g})"
+    return beats, downs, f"tempo ok ({found:.2f}, name {bpm:g})"
 
 
 def plan_anchor(full_path, drum_path, tonal_path=None, threshold_db=-20.0):

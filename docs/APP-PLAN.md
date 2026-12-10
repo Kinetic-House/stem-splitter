@@ -1,6 +1,6 @@
 # Build plan: the stem pipeline as one app
 
-Design: ADR 0043 to 0064 (2026-12-10). Reviews: docs/PLAN-REVIEW.md and docs/PLAN-REVIEW-2.md, both adopted
+Design: ADR 0043 to 0065 (2026-12-10). Reviews: docs/PLAN-REVIEW.md and docs/PLAN-REVIEW-2.md, both adopted
 (ADR 0055, 0057). Input is FLAC or WAV only, and every stem is FLAC. Steps run in this order, and each one ends with
 something Andy can try. Not touched by this work: the Motown warp run in progress on the M1.
 
@@ -89,3 +89,4 @@ proof once before trusting app-written .asd files there.
 
 Release 2 also adds the watch folder (ADR 0063): songs dropped into a watched Places folder are queued automatically.
 Before the grid, original full songs are trimmed in place below -40 dB at start and end, once, with Undo (ADR 0064).
+Tempo comes from Beat This (MIK picks the octave), key from Mixed In Key (ADR 0065).
