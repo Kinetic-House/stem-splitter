@@ -485,50 +485,86 @@ def _kick_times(y, sr, thr_db=-20.0):
     return np.where(on)[0] * 0.005
 
 
-def drumsplit(proof):
-    """Report and cut drum-stem pickups: a fill before the first downbeat -> (fill); a kick-less intro -> (perc).
-    Writes cut copies into PROOF/drumsplit; the main (drm) copy starts on the kit's first downbeat. Originals untouched."""
+def drumsplit(proof, src="live"):
+    """ADR 0060 test. For each full song + (drm) stem in PROOF/<src> (plus (ton) if present), find the main drop and
+    cut what comes before it into pieces: an upbeat lead-in before the first downbeat -> (fill); whole bars before
+    the drop -> (perc); a busy last intro bar right before the drop -> its own (fill). The drop is the first downbeat
+    whose bar has kick hits and, when a tonal stem exists, the band (tonal low end) playing too.
+    Writes cut copies + a per-bar table into PROOF/drumsplit/<src>; originals untouched."""
     proof = Path(proof)
-    live, out = proof / "live", proof / "drumsplit"
-    out.mkdir(exist_ok=True)
+    live, out = proof / src, proof / "drumsplit" / src
+    out.mkdir(parents=True, exist_ok=True)
+    files = audio_files(live)
     report = []
-    for drum in [p for p in audio_files(live) if stem_type(p.name) == "drums"]:
+    for drum in [p for p in files if stem_type(p.name) == "drums"]:
         key = drum.name.lower().replace("(drm)", "")
-        full = next((p for p in audio_files(live) if stem_type(p.name) == "full" and p.name.lower().replace("(ful)", "") == key), None)
+        full = next((p for p in files if stem_type(p.name) == "full" and p.name.lower().replace("(ful)", "") == key), None)
+        ton = next((p for p in files if "(ton)" in p.name.lower() and p.name.lower().replace("(ton)", "") == key), None)
         if not full:
+            print(f"skip {drum.name}: no full song next to it")
             continue
+        from beat_this.inference import File2Beats
+        beats, downs = File2Beats(checkpoint_path="final0", device="mps", dbn=False)(str(full))
+        beats, downs = np.asarray(beats, float), np.asarray(downs, float)
         yf, sr = sf.read(full, always_2d=True)
         yd, _ = sf.read(drum, always_2d=True)
         off = stem_offset(yf, yd, sr)
-        plan = plan_anchor(full, drum)
-        beats = plan["beats"]
+        ydn = yd / (np.abs(yd).max() or 1.0)
         loud_idx = np.where(np.abs(yd).max(axis=1) >= 10 ** (-20 / 20))[0]
         if not len(loud_idx):
             continue
-        t_first = off + loud_idx[0] / sr                       # first drum sound, song time
-        kicks = [off + k for k in _kick_times(yd, sr)]
-        downs = beats[plan["anchor"]::4]
-        t_kick = next((k for k in kicks if k >= t_first - 0.02), None)
-        # main stem starts on the first downbeat at/after the first kick (within 60 ms before it)
-        t_main = next((d for d in downs if t_kick is not None and d >= t_kick - 0.06), None)
-        if t_main is None:
-            t_main = next((d for d in beats if d >= t_first - 0.05), t_first)
+        t_first = off + loud_idx[0] / sr
+        kicks = np.array([off + k for k in _kick_times(yd, sr)])
+        onsets = np.array([off + f / sr for f, _ in transients(drum, delta=0.005, gap_ms=20.0, k=4)])
+        band = None
+        if ton:
+            yt, _ = sf.read(ton, always_2d=True)
+            toff = stem_offset(yf, yt, sr)
+            band = np.array([off * 0 + toff + k for k in _kick_times(yt, sr, thr_db=-20.0)])  # tonal low-end hits
         spb = float(np.median(np.diff(beats)))
-        pre = t_main - t_first
-        kind = None
-        if pre > 0.05:
-            has_kick = t_kick is not None and t_kick < t_main - 0.06
-            kind = "perc" if not has_kick and pre >= 4 * spb * 0.9 else "fill"
-        row = {"song": drum.name, "first_sound": round(t_first, 3), "first_kick": t_kick and round(t_kick, 3),
-               "main_start": round(float(t_main), 3), "pre_beats": round(pre / spb, 2), "split": kind}
+        bars = [d for d in downs if d >= t_first - 0.06]
+        rows = []
+        for i, d in enumerate(bars):
+            e = bars[i + 1] if i + 1 < len(bars) else d + 4 * spb
+            rows.append({"bar": i + 1, "t": round(float(d), 3),
+                         "kicks": int(((kicks >= d - 0.03) & (kicks < e - 0.03)).sum()),
+                         "hits": int(((onsets >= d - 0.03) & (onsets < e - 0.03)).sum()),
+                         "band": None if band is None else int(((band >= d - 0.03) & (band < e - 0.03)).sum())})
+        main = next((r for r in rows if r["kicks"] >= 2 and (r["band"] is None or r["band"] >= 1)), rows[0] if rows else None)
+        if main is None:
+            continue
+        t_main = main["t"]
+        pieces = []  # (kind, start, end) in song time
+        first_down = rows[0]["t"]
+        if first_down - t_first > 0.05:
+            pieces.append(["fill", t_first, min(first_down, t_main)])
+        intro = [r for r in rows if r["t"] < t_main]
+        if intro:
+            end = t_main
+            if len(intro) >= 2:
+                med = float(np.median([r["hits"] for r in intro[:-1]])) or 1.0
+                if intro[-1]["hits"] >= 1.5 * med and intro[-1]["hits"] >= 6:
+                    pieces.append(["fill", intro[-1]["t"], t_main])  # busy last bar -> fill into the drop
+                    end = intro[-1]["t"]
+            if end > intro[0]["t"]:
+                pieces.insert(len(pieces) - (1 if end < t_main else 0), ["perc", intro[0]["t"], end])
+        pieces.sort(key=lambda x: x[1])
+        row = {"song": drum.name, "first_sound": round(t_first, 3), "drop": t_main,
+               "pre_beats": round((t_main - t_first) / spb, 2),
+               "pieces": [[k, round(a, 3), round(b, 3), round((b - a) / spb, 2)] for k, a, b in pieces], "bars": rows[:12]}
         report.append(row)
-        print(row)
-        if kind:
-            a, b = int((t_first - off) * sr), int((t_main - off) * sr)
-            sf.write(out / drum.name.replace("(drm)", f"({kind})"), yd[max(a - int(0.01 * sr), 0):b], sr, subtype="PCM_24")
-            sf.write(out / drum.name, yd[b:], sr, subtype="PCM_24")
+        print(f"{drum.name}: first sound {t_first:.2f}s, drop {t_main:.2f}s ({row['pre_beats']} beats before)")
+        for k, a, b, nb in row["pieces"]:
+            print(f"    {k}: {a:.2f}-{b:.2f}s ({nb} beats)")
+        print("    bars:", " ".join(f"{r['bar']}:{r['kicks']}k/{r['hits']}h" + ("" if r["band"] is None else f"/{r['band']}b") for r in rows[:12]))
+        seen = {}
+        for k, a, b in pieces:
+            seen[k] = seen.get(k, 0) + 1
+            tag = k if seen[k] == 1 else f"{k} {seen[k]}"
+            ia, ib = max(int((a - off) * sr) - int(0.01 * sr), 0), int((b - off) * sr)
+            sf.write(out / drum.name.replace("(drm)", f"({tag})"), yd[ia:ib], sr, subtype="PCM_24")
+        sf.write(out / drum.name, yd[int((t_main - off) * sr):], sr, subtype="PCM_24")
     (out / "drumsplit.json").write_text(json.dumps(report, indent=1))
-
 
 # ---------- tags ----------
 def tags(proof):
