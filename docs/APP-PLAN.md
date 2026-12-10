@@ -1,6 +1,6 @@
 # Build plan: the stem pipeline as one app
 
-Design: ADR 0043 to 0057 (2026-12-10). Reviews: docs/PLAN-REVIEW.md and docs/PLAN-REVIEW-2.md, both adopted
+Design: ADR 0043 to 0058 (2026-12-10). Reviews: docs/PLAN-REVIEW.md and docs/PLAN-REVIEW-2.md, both adopted
 (ADR 0055, 0057). Input is FLAC or WAV only, and every stem is FLAC. Steps run in this order, and each one ends with
 something Andy can try. Not touched by this work: the Motown warp run in progress on the M1.
 
@@ -39,7 +39,9 @@ winner becomes the default.
    and the warp plans also copied to the drive. It runs these steps:
    - Health check: flag files that aren't FLAC/WAV and hold back songs with no MIK key.
    - True duplicates (Chromaprint plus duration).
-   - Downbeats with Beat This, one 60-180 tempo range, and the preset's feel with an octave-mismatch flag.
+   - Downbeats with Beat This, anchored where the drums come in unless the intro grooves (ADR 0058), one 60-180 tempo
+     range, and the preset's feel with an octave-mismatch flag.
+   - Drum transients from our detector at the dense setting (Andy preferred it to Live's own in the A/B test).
    - Full-track warp plan and `.asd` write, keeping hand-saved warps.
    - Resumable upload, then the Modal split to FLAC.
    - Line-up check (stems summed against the song).
