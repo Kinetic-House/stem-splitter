@@ -291,7 +291,44 @@ def _sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def warp_full(folder, drops_json=None):
+def phase_to_mark(beats, t_mark):
+    """Shift the beat grid so a beat lands on Andy's marked time. Returns (beats, t_drop, shift in beats)."""
+    beats = np.asarray(beats, float)
+    k = int(np.argmin(abs(beats - t_mark)))
+    gaps = np.diff(beats)
+    spb = float(np.median(gaps[max(0, k - 4):k + 4]))
+    frac = (t_mark - beats[k]) / spb
+    if abs(frac) <= 0.25:
+        return beats, float(beats[k]), 0.0
+    g = np.r_[gaps, gaps[-1]] if frac > 0 else np.r_[gaps[0], gaps]
+    return beats + frac * g, float(beats[k] + frac * g[k]), round(float(frac), 2)
+
+
+def bass_entry(y, sr, beats, t_drop, max_bars=4, ratio_db=-6.0):
+    """Move the 1 forward bar by bar while the bar's <150 Hz level is more than 6 dB under the median of the 8
+    bars after it. Returns (t_drop, bars moved, per-bar dB profile from the original 1)."""
+    sys.path.insert(0, str(Path(__file__).parent))
+    import format_proof as fp
+    low = fp._lowpass(y, sr, 150)
+    beats = np.asarray(beats, float)
+    kd = int(np.argmin(abs(beats - t_drop)))
+    def bar_db(k):
+        if k + 4 >= len(beats):
+            return None
+        seg = low[int(beats[k] * sr):int(beats[k + 4] * sr)]
+        return 20 * np.log10(np.sqrt(np.mean(seg ** 2)) + 1e-9)
+    prof = [bar_db(kd + 4 * i) for i in range(max_bars + 9)]
+    prof = [round(float(v), 1) for v in prof if v is not None]
+    moved = 0
+    while moved < max_bars and len(prof) > moved + 8:
+        if prof[moved] - float(np.median(prof[moved + 1:moved + 9])) < ratio_db:
+            moved += 1
+        else:
+            break
+    return float(beats[kd + 4 * moved]), moved, prof
+
+
+def warp_full(folder, drops_json=None, only=None):
     """Step 4: the full song's warp map (.asd next to the song): 1.1.1 on the drop, a marker on every bar of the
     intro (negative beats) and every 8 bars after, ComplexPro. Drops Andy marked (listen list) win over the finder.
     Skips a song whose .asd Andy saved by hand in Live (ADR 0051)."""
@@ -302,8 +339,9 @@ def warp_full(folder, drops_json=None):
     ledger_f, ledger = _asd_ledger(folder)
     log_f = undo_dir(folder) / "warp-full.json"
     log = {e["song"]: e for e in (json.loads(log_f.read_text()) if log_f.exists() else [])}
+    only = [o.strip().lower() for o in only.split(",")] if only else None
     for p in sorted(folder.glob("*.flac")):
-        if p.name.startswith("._"):
+        if p.name.startswith("._") or (only and not any(o in p.name.lower() for o in only)):
             continue
         asd = p.with_name(p.name + ".asd")
         if asd.exists() and fp.live_saved(asd) and ledger.get(p.name) != _sha(asd):
@@ -318,16 +356,32 @@ def warp_full(folder, drops_json=None):
             gb, P, lv, st = bar_patterns(y, sr, beats, downs)
             gi, _ = find_groove(gb, P, lv, st)
             t_drop, why = (gb[gi], "steady-groove finder") if gi is not None else (float(downs[0]), "first downbeat")
-        t_drop = float(downs[int(np.argmin(abs(downs - t_drop)))])  # snap to the nearest downbeat of the grid
+        checks = []
+        if key is not None:
+            # Off-beat check (Andy 22:14: Lucille, You Send Me grids sat on the upbeat). Andy's marked time is the
+            # beat; if Beat This's nearest beat is more than a quarter beat away, move the whole grid by that
+            # fraction of each local beat (keeps the drift), then the marked beat is 1.1.1, no downbeat snap.
+            beats, t_drop, frac = phase_to_mark(beats, t_drop)
+            if frac:
+                checks.append(f"grid moved {frac:+.2f} beat to Andy's mark")
+        else:
+            t_drop = float(downs[int(np.argmin(abs(downs - t_drop)))])  # snap to the nearest downbeat of the grid
+        # One-bar-early check (Andy 22:14: Lonesome Road, I Need You Now had 1.1.1 a bar before the drop): the 1
+        # moves forward a bar while that bar's bass is well under the bass of the 8 bars after it.
+        y, sr = sf.read(p, always_2d=True)
+        t_drop, moved, prof = bass_entry(y, sr, beats, t_drop)
+        if moved:
+            checks.append(f"moved {moved} bar(s) later to where the bass comes in")
+        print(f"  bass per bar from the 1 (dB): {prof}")
         mk = fp.full_song_markers(beats, downs, t_drop, every=32)
         fp.write_one(p, mk, "ComplexPro", mk[0][0], mk[-1][0])
         ledger[p.name] = _sha(asd)
         ledger_f.write_text(json.dumps(ledger, indent=1))
         back = fp.tool("read", asd)
         tempo = 60.0 / float(np.polyfit(np.arange(len(beats)), beats, 1)[0])
-        print(f"{p.name}: 1.1.1 at {t_drop:.2f}s ({why}); {len(back['markers'])} markers, first {back['markers'][0]}; "
-              f"tempo {tempo:.2f}; {note}")
-        log[p.name] = {"song": p.name, "drop": t_drop, "why": why, "markers": len(back["markers"]), "tempo": round(tempo, 2)}
+        print(f"{p.name}: 1.1.1 at {t_drop:.2f}s ({why}{'; ' + '; '.join(checks) if checks else ''}); "
+              f"{len(back['markers'])} markers, first {back['markers'][0]}; tempo {tempo:.2f}; {note}")
+        log[p.name] = {"song": p.name, "drop": t_drop, "why": why, "checks": checks, "markers": len(back["markers"]), "tempo": round(tempo, 2)}
         log_f.write_text(json.dumps(list(log.values()), indent=1))
 
 
@@ -375,7 +429,9 @@ if __name__ == "__main__":
             db = float(rest[rest.index("--db") + 1]); rest = rest[:rest.index("--db")]
         trim(rest[0], db)
     elif cmd == "warp-full":
-        warp_full(rest[0], rest[1] if len(rest) > 1 else None)
+        only = rest[rest.index("--only") + 1] if "--only" in rest else None
+        pos = [r for i, r in enumerate(rest) if r != "--only" and (i == 0 or rest[i - 1] != "--only")]
+        warp_full(pos[0], pos[1] if len(pos) > 1 else None, only)
     elif cmd == "tune-drop":
         tune_drop(rest[0], rest[1])
     elif cmd == "grid":
