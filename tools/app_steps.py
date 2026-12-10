@@ -365,7 +365,7 @@ def onset_snap(y, sr, markers, win=0.03, min_rise=1.5, fixed=()):
     return out, shifts
 
 
-def warp_full(folder, drops_json=None, only=None):
+def warp_full(folder, drops_json=None, only=None, half=None):
     """Step 4: the full song's warp map (.asd next to the song): 1.1.1 on the drop, a marker on every bar of the
     intro (negative beats) and every 8 bars after, ComplexPro. Drops Andy marked (listen list) win over the finder.
     Skips a song whose .asd Andy saved by hand in Live (ADR 0051)."""
@@ -405,6 +405,12 @@ def warp_full(folder, drops_json=None, only=None):
             t_drop = float(downs[int(np.argmin(abs(downs - t_drop)))])  # snap to the nearest downbeat of the grid
         # (bass_entry is kept but OFF: Andy 22:27, the 1 is the compositional bar start, not where the bass enters.)
         y, sr = sf.read(p, always_2d=True)
+        if half and any(h.strip().lower() in p.name.lower() for h in half.split(",")):
+            # felt half time (Andy 23:22: Lucille is a swung blues that feels ~76): keep every 2nd beat, on the 1
+            b = np.asarray(beats, float)
+            k1 = int(np.argmin(abs(b - t_drop)))
+            beats = b[k1 % 2::2]
+            checks.append("felt half time")
         mk = fp.full_song_markers(beats, downs, t_drop, every=32)
         # Faint-drum genres (Andy 22:27, You Send Me "a little early"): every marker snaps to the strongest
         # full-mix onset within 30 ms, so the 1 sits on the attack you hear, not on Beat This's 20 ms frame grid.
@@ -478,16 +484,20 @@ def warp_stems(folder, only=None):
         mk = g["markers"]
         bs, ts = np.array([m[0] for m in mk], float), np.array([m[1] for m in mk], float)
         t0 = stem_first_sound(stem, full, START_DB[typ])
+        # Clip start (Andy 23:22): always on a bar's 1. Drums: the 1 of the main groove (the song's 1.1.1), or the
+        # first bar after it if the drums only come in later. Vox/ton: the 1 of the bar holding the first sound; a
+        # pickup (first sound in the last beat of a bar) starts on the next 1. Audio before stays in the file.
+        drums = typ in ("drm", "fill", "perc")
         if t0 is None:
             print(f"{stem.name}: no sound over {START_DB[typ]} dB, start on the 1")
             start = 0.0
         else:
-            b0 = float(np.interp(t0, ts, bs))
-            start = round(b0 * 2) / 2
-            if float(np.interp(start, bs, ts)) - t0 > 0.06:  # nearest half beat would clip the attack
-                start -= 0.5
-            start = max(start, float(bs[0]))
-        drums = typ in ("drm", "fill", "perc")
+            b0 = float(np.interp(t0, ts, bs)) + 0.06 / max(1e-3, float(np.median(np.diff(ts) / np.diff(bs))))
+            bar = float(np.floor(b0 / 4) * 4)
+            start = bar + 4 if b0 - bar >= 3 else bar
+            if drums:
+                start = max(start, 0.0)
+            start = max(start, float(np.ceil(bs[0] / 4) * 4) if bs[0] % 4 else float(bs[0]))
         fp.write_one(stem, mk, "Beats" if drums else "ComplexPro", start, float(bs[-1]),
                      detect={"delta": 0.005, "gap_ms": 20.0, "k": 4} if drums else None)
         ledger["Stems/" + stem.name] = _sha(sasd)
@@ -547,7 +557,9 @@ if __name__ == "__main__":
     elif cmd == "warp-full":
         only = rest[rest.index("--only") + 1] if "--only" in rest else None
         pos = [r for i, r in enumerate(rest) if r != "--only" and (i == 0 or rest[i - 1] != "--only")]
-        warp_full(pos[0], pos[1] if len(pos) > 1 else None, only)
+        half = rest[rest.index("--half") + 1] if "--half" in rest else None
+        pos = [r for i, r in enumerate(rest) if r != "--half" and (i == 0 or rest[i - 1] != "--half")]
+        warp_full(pos[0], pos[1] if len(pos) > 1 else None, only, half)
     elif cmd == "warp-stems":
         warp_stems(rest[0], rest[2] if len(rest) > 2 and rest[1] == "--only" else None)
     elif cmd == "tune-drop":

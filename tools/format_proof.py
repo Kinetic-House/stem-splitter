@@ -716,9 +716,10 @@ def _dp(points, tol):
 def full_song_markers(beats, downs, t_drop, every=32, tol=0.03):
     """The full song's warp markers: 1.1.1 on the drop (ADR 0058/0066), beats regularised from the drop outwards,
     and a marker on a downbeat wherever the music drifts more than tol (30 ms, Andy's drift rule) from a straight
-    line; first and last beats always kept. `every` is kept for compatibility (unused)."""
+    line; first and last beats always kept. Candidates sit every `every` beats (32 = 8 bars: Andy's "at most one
+    drift marker per 8 bars", 23:22 Lucille had too many)."""
     rb, kd = regular_beats(beats, t_drop)
-    pts = [[float(k - kd), round(float(rb[k]), 4)] for k in range(len(rb)) if (k - kd) % 4 == 0]
+    pts = [[float(k - kd), round(float(rb[k]), 4)] for k in range(len(rb)) if (k - kd) % every == 0]
     if pts[0][0] != float(-kd):
         pts.insert(0, [float(-kd), round(float(rb[0]), 4)])
     last = [float(len(rb) - 1 - kd), round(float(rb[-1]), 4)]
