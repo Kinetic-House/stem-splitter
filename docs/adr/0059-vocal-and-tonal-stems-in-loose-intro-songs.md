@@ -5,7 +5,7 @@ Date: 2026-12-10. Decided by Andy after hearing Golden Lady's regrid.
 In a song whose 1 sits where the drums enter (ADR 0058, a loose intro such as a free piano opening):
 
 - **Drum stem:** the clip starts on 1.1.1, the first downbeat where the drums start.
-- **Vocal and tonal stems:** the first warp marker sits at the stem's first sound above -20 dBFS, snapped to the
+- **Vocal and tonal stems:** the first warp marker sits at the stem's first sound above -40 dBFS (Andy changed it from -20 on 2026-12-10), snapped to the
   nearest beat counted back from the drop at the first section's tempo. Bars keep their place, so that first sound
   can land on beat 2, 3 or 4 of bar 1 (an upbeat start). The clip starts there.
 - The **second warp marker** is the drop: the first downbeat where the drums start in the full song. Later markers

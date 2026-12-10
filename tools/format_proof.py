@@ -532,11 +532,11 @@ def regrid(proof, song_substring):
             continue
         start_beat = 0.0
         if p != full and stem_type(p.name) != "drums" and plan.get("loose_intro"):
-            # ADR 0059: vox/ton in a loose-intro song. Marker 1 at the stem's first sound above -20 dBFS, on the beat
+            # ADR 0059: vox/ton in a loose-intro song. Marker 1 at the stem's first sound above -40 dBFS, on the beat
             # nearest to it counted back from the drop at the first section's tempo; marker 2 on the drop's downbeat.
             # Bars keep their place, so the first sound may sit on beat 2, 3 or 4 of bar 1.
             yp, _ = sf.read(p, always_2d=True)
-            loud_idx = np.where(np.abs(yp).max(axis=1) >= 10 ** (-20 / 20))[0]
+            loud_idx = np.where(np.abs(yp).max(axis=1) >= 10 ** (-40 / 20))[0]  # vox/ton: -40 dB (Andy)
             t_drop = markers[0][1]
             if len(loud_idx):
                 t_fs = off + loud_idx[0] / sr

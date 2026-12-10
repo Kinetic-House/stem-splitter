@@ -12,3 +12,6 @@ Safeguards:
 - A full song with a hand-saved Live .asd (ADR 0051) has its markers shifted by the cut and rewritten, so the warp
   Andy saved still lands on the same music.
 - Only after Andy has confirmed the folder is backed up (pre-run check).
+
+Thresholds (Andy, 20:50): full songs -40 dB; vocal and tonal stems -40 dB (trim, and their first-sound marker in
+ADR 0059); drum, fill and perc stems -20 dB.
