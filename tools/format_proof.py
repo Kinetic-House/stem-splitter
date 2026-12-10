@@ -410,9 +410,28 @@ def song_beats(full_path):
     found = 60.0 / float(np.median(np.diff(beats)))
     r = found / bpm
     if 1.8 <= r <= 2.2:  # 8th notes: keep every other beat, on the downbeats' phase; every other downbeat is the bar
+        # greedy walk from the first downbeat: next beat = the 8th-note beat nearest to one quarter later (Beat This
+        # sometimes drops or adds an 8th, which flips a plain every-other pick, e.g. James Brown)
+        q = 2 * float(np.median(np.diff(beats)))
         d0 = int(np.argmin(abs(beats - downs[0]))) if len(downs) else 0
-        beats = beats[d0 % 2::2]
-        downs = downs[::2]
+        keep, k = [d0], d0
+        while True:
+            want = beats[k] + q
+            if want > beats[-1] + q / 4:
+                break
+            k2 = int(np.argmin(abs(beats - want)))
+            if k2 <= k:
+                k2 = k + 1
+            if k2 >= len(beats):
+                break
+            keep.append(k2)
+            k = k2
+        back = beats[d0] - q * np.arange(1, int(beats[d0] // q) + 1)  # quarters before the first downbeat
+        beats = np.r_[back[::-1][back[::-1] > 0], beats[keep]]
+        # downbeats: Beat This's downbeats that land on a kept beat, every other one (they were half bars)
+        kept = set(np.round(beats, 3))
+        dd = [d for d in downs if round(float(d), 3) in kept]
+        downs = np.asarray(dd[::2] if len(dd) > len(beats) / 6 else dd)
         return beats, downs, f"folded double time ({found:.1f} -> {found / 2:.1f}, name {bpm:g})"
     if 0.45 <= r <= 0.55:  # half time: add the midpoints
         mids = (beats[:-1] + beats[1:]) / 2
@@ -671,29 +690,43 @@ def drumsplit(proof, src="live"):
         if main is None:
             continue
         t_main = main["t"]
+        # ADR 0060: clear drops are cut automatically; unclear ones go on the listen list for Andy to mark
+        clear = best >= 1.8 or (best == 0.0 and (t_main - t_first) / spb <= 6)
+        verdict = "clear drop" if clear else "LISTEN LIST (unclear drop: Andy marks it in the page)"
         pieces = []
         pre_beats = (t_main - t_first) / spb
-        intro = [r for r in rows if r["t"] < t_main]
-        if pre_beats <= 0.1:
-            pass
-        elif pre_beats <= 4.5:
-            pieces.append(["fill", t_first, t_main])
-        else:
-            end = t_main
-            if len(intro) >= 2:
-                mh = float(np.median([r["hits"] for r in intro[:-1]])) or 1.0
-                if intro[-1]["hits"] >= 1.5 * mh and intro[-1]["hits"] >= 6:
-                    pieces.append(["fill", intro[-1]["t"], t_main])
-                    end = intro[-1]["t"]
-            pieces.append(["perc", t_first, end])
-            kick_bars = sum(r["kicks"] >= 2 for r in intro if r["t"] < end)
-            print(f"    intro bars with kick: {kick_bars} of {sum(r['t'] < end for r in intro)}")
+        if pre_beats > 0.1:
+            # hits per beat in the intro (beat-level, so a fill of any length is found)
+            ib = [t for t in beats if t_first - spb / 2 <= t < t_main]
+            dens = [int(((onsets >= t - 0.03) & (onsets < t + spb - 0.03)).sum()) for t in ib]
+            med = float(np.median(dens)) if dens else 0.0
+            start, end = t_first, t_main
+            # lead-in: first sound clearly before the first downbeat -> (fill)
+            first_down = next((d for d in downs if d >= t_first - spb / 4), t_main)
+            if first_down - t_first >= spb / 4 and first_down < t_main:
+                pieces.append(["fill", t_first, first_down])
+                start = first_down
+            # busy beats right before the drop -> (fill): walk back while a beat has >= 1.5x the intro's median hits
+            j = len(ib)
+            while j > 0 and ib[j - 1] >= start - 0.02 and med and dens[j - 1] >= max(1.5 * med, med + 2):
+                j -= 1
+            if j < len(ib) and ib[j] > start + 0.02:
+                end = float(ib[j])
+                pieces.append(["fill", end, t_main])
+            elif j < len(ib):
+                end = start  # the whole rest of the intro is busy: one fill
+                pieces.append(["fill", start, t_main])
+            if end - start > 0.05:
+                pieces.append(["perc", start, end])
+            if pre_beats <= 4.5 and len(pieces) > 1 and not any(k == "perc" for k, *_ in pieces):
+                pieces = [["fill", t_first, t_main]]  # one short lead-in made only of fills
+            print(f"    intro beat density (hits/beat): {dens}  median {med:g}")
         pieces.sort(key=lambda x: x[1])
-        row = {"song": drum.name, "first_sound": round(t_first, 3), "drop": t_main,
+        row = {"song": drum.name, "first_sound": round(t_first, 3), "drop": t_main, "verdict": verdict, "bass_step": round(best, 2),
                "pre_beats": round((t_main - t_first) / spb, 2),
                "pieces": [[k, round(a, 3), round(b, 3), round((b - a) / spb, 2)] for k, a, b in pieces], "bars": rows[:12]}
         report.append(row)
-        print(f"{drum.name}: first sound {t_first:.2f}s, drop {t_main:.2f}s ({row['pre_beats']} beats before)")
+        print(f"{drum.name}: first sound {t_first:.2f}s, drop {t_main:.2f}s ({row['pre_beats']} beats before); {verdict}, bass step {best:.2f}")
         for k, a, b, nb in row["pieces"]:
             print(f"    {k}: {a:.2f}-{b:.2f}s ({nb} beats)")
         print("    bars (kicks/hits/full bass/tonal bass vs song median):", " ".join(f"{r['bar']}:{r['kicks']}k/{r['hits']}h/{r['bass']}/{r['ton_bass']}" for r in rows[:12]))

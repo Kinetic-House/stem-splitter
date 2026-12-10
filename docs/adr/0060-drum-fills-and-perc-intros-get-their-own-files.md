@@ -24,6 +24,10 @@ Browser preview (Andy, same day): no silence is added. The clip starts on its fi
 preview (which starts a clip on the next bar) plays that first sound on the 1; Andy accepted that. pad_to_bar() stays
 in the proof tool, unused, in case this changes.
 
+Unclear drops (Andy, same day): when the bass doesn't clearly jump at the drop, the app doesn't guess. The song
+goes on the listen list and Andy marks the drop in the page's player; the cuts follow from his mark. Clear drops are
+cut automatically.
+
 How the first proof found them (tools/format_proof.py `drumsplit`): first drum sound above -20 dBFS; kick onsets from the
 band below 120 Hz; main start = first downbeat at or after the first kick. Anything before it is a perc intro when it
 has no kick and lasts at least about a bar, otherwise a fill.
