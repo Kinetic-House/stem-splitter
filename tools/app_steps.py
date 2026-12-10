@@ -5,6 +5,8 @@
   python tools/app_steps.py strip-tags FOLDER          remove ALL tags and pictures (audio frames untouched)
   python tools/app_steps.py grid FOLDER                step 3: tempo (Beat This), grid and drop per full song; read-only,
                                                        writes grid.json to the state folder
+  python tools/app_steps.py warp-full FOLDER [DROPS.json] step 4: write each full song's .asd, 1.1.1 on the drop
+                                                       (Andy's marked drops override the finder)
 """
 import json
 import struct
@@ -277,6 +279,42 @@ def grid(folder):
     (undo_dir(folder) / "grid.json").write_text(json.dumps(out, indent=1))
 
 
+def warp_full(folder, drops_json=None):
+    """Step 4: the full song's warp map (.asd next to the song): 1.1.1 on the drop, a marker on every bar of the
+    intro (negative beats) and every 8 bars after, ComplexPro. Drops Andy marked (listen list) win over the finder.
+    Skips a song whose .asd Andy saved by hand in Live (ADR 0051)."""
+    sys.path.insert(0, str(Path(__file__).parent))
+    import format_proof as fp
+    folder = Path(folder)
+    marked = json.loads(Path(drops_json).read_text()) if drops_json else {}
+    log = []
+    for p in sorted(folder.glob("*.flac")):
+        if p.name.startswith("._"):
+            continue
+        asd = p.with_name(p.name + ".asd")
+        if asd.exists() and fp.live_saved(asd):
+            print(f"keep hand-saved warp: {p.name}")
+            continue
+        beats, downs, note = fp.song_beats(p)
+        key = next((k for k in marked if k.lower() in p.name.lower()), None)
+        if key is not None:
+            t_drop, why = float(marked[key]), "marked by Andy"
+        else:
+            y, sr = sf.read(p, always_2d=True)
+            gb, P, lv, st = bar_patterns(y, sr, beats, downs)
+            gi, _ = find_groove(gb, P, lv, st)
+            t_drop, why = (gb[gi], "steady-groove finder") if gi is not None else (float(downs[0]), "first downbeat")
+        t_drop = float(downs[int(np.argmin(abs(downs - t_drop)))])  # snap to the nearest downbeat of the grid
+        mk = fp.full_song_markers(beats, downs, t_drop, every=32)
+        fp.write_one(p, mk, "ComplexPro", mk[0][0], mk[-1][0])
+        back = fp.tool("read", asd)
+        tempo = 60.0 / float(np.polyfit(np.arange(len(beats)), beats, 1)[0])
+        print(f"{p.name}: 1.1.1 at {t_drop:.2f}s ({why}); {len(back['markers'])} markers, first {back['markers'][0]}; "
+              f"tempo {tempo:.2f}; {note}")
+        log.append({"song": p.name, "drop": t_drop, "why": why, "markers": len(back["markers"]), "tempo": round(tempo, 2)})
+    (undo_dir(folder) / "warp-full.json").write_text(json.dumps(log, indent=1))
+
+
 def tune_drop(folder, truth_json):
     """Sweep the groove-finder settings against Andy's drops (song-name substring -> seconds in the file)."""
     sys.path.insert(0, str(Path(__file__).parent))
@@ -320,6 +358,8 @@ if __name__ == "__main__":
         if "--db" in rest:
             db = float(rest[rest.index("--db") + 1]); rest = rest[:rest.index("--db")]
         trim(rest[0], db)
+    elif cmd == "warp-full":
+        warp_full(rest[0], rest[1] if len(rest) > 1 else None)
     elif cmd == "tune-drop":
         tune_drop(rest[0], rest[1])
     elif cmd == "grid":
