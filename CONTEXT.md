@@ -65,7 +65,7 @@ Architecture decisions live in `docs/adr/`.
 - New folders follow the warp-first order (ADR 0042); existing stems keep the per-stem warp rules (ADR 0033, 0034).
 - Main job: batch processing a library already scanned by Mixed In Key, through Rename, Stem split and Silence strip (ADR 0004, 0015).
 - Cloud GPU: Modal, L4 by default (ADR 0005, 0018).
-- Stem format: same as the source, at the highest quality (FLAC in, FLAC stems; Andy 2026-12-08, replaces ADR 0018's MP3 default).
+- Stem format: FLAC or WAV songs in, FLAC stems out; MP3 and other lossy files are flagged, not processed (ADR 0057).
 - File names follow ADR 0029 and later naming decisions (tag at the end: `(drm)`, `(vox)`, `(ton)`, `(ful)`). In the app, the BPM is the felt drum tempo within one 60-180 range, with the feel as a Live tag (ADR 0053).
 - Library laid out as `Music Stems/<Genre>/<Subgenre>/`, full songs and stems mixed, no artist or stem-type folders (ADR 0026).
 - Separation model: BS-RoFormer (lucidrains implementation) pinned at 0.4.1, with the 6-stem BS-RoFormer SW checkpoint; tonal = bass + other + guitar + piano (ADR 0007, 0014).
