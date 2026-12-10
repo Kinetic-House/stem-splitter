@@ -19,3 +19,6 @@ preview (which starts a clip on the next bar) plays that first sound on the 1; A
 in the proof tool, unused, in case this changes.
 
 Open: whether the snap is to quarter beats or 8ths, and what songs with no drums at all do.
+
+Bleed (Andy, 20:51): the first sound must hold above -40 dB for at least 250 ms and be no more than 20 dB below the
+full mix at that moment; quieter sound is treated as bleed from other instruments and skipped.
