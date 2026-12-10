@@ -24,6 +24,8 @@ _PREFIX = re.compile(r"^\s*(?P<key>(?:1[0-2]|[1-9])[ABab]|[A-G](?:#|b)?(?:maj|mi
 _FULL = re.compile(r"^\s*full\s+(?P<key>[A-G](?:#|b)?(?:maj|min|m)?)\s+-\s+(?P<bpm>\d{2,3}(?:\.\d+)?)\s+(?:-\s+)?(?P<rest>.*)$")
 # ADR 0028/0029 source names: 'ful_G#m_110 Aaliyah - Got to Give It Up', 'G#m_110 Aaliyah - Got to Give It Up (ful)'.
 _SHORT = re.compile(r"^\s*(?:ful_)?(?P<key>[A-G](?:#|b)?(?:maj|min|m)?)_(?P<bpm>\d{2,3}(?:\.\d+)?)\s+(?P<rest>.*)$")
+# ADR 0030 source names: '122_Am Blackstreet - The Lord Is Real (ful)'.
+_TEMPO_FIRST = re.compile(r"^\s*(?P<bpm>\d{2,3}(?:\.\d+)?)_(?P<key>[A-G](?:#|b)?(?:maj|min|m)?)\s+(?P<rest>.*)$")
 _SHORT_NO_KEY = re.compile(r"^\s*(?:(?:ful|drm|vox|ton)_)?x_x\s+")
 _TAG_END = re.compile(r"\s*\((?:ful|drm|vox|ton)\)\s*$")
 STEM_TAGS = ("vox", "drm", "ton")
@@ -130,7 +132,7 @@ def normalise_key(key: str, style: str = "short") -> str:
 
 def parse_source(source: Path, rules: Naming = DEFAULT_NAMING) -> tuple[str, int, str | None, str] | None:
     """'Am - 113 - Sade - Mr. Wrong (2).mp3' -> ('Am', 113, 'Sade', 'Mr. Wrong'). None without a MIK prefix."""
-    m = _SHORT.match(source.stem) or _FULL.match(source.stem)
+    m = _TEMPO_FIRST.match(source.stem) or _SHORT.match(source.stem) or _FULL.match(source.stem)
     if m:  # already in the ADR 0025 form, so numbers are part of names ('112'), never track numbers
         rest = _TAG_END.sub("", _DUP_SUFFIX.sub("", m.group("rest"))).strip()
         artist, sep, title = rest.partition(" - ")

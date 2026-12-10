@@ -34,7 +34,7 @@ def test_repo_config_loads_and_matches_defaults():
     s = config.load(path=config.REPO_CONFIG)
     assert s.stems.labels == ("vocals", "drums", "tonal")
     assert s.trim.threshold_db == -20 and s.cost.max_gpus == 4 and s.cost.monthly_cap == 30
-    assert s.naming.pattern == "{lead} {artist} - {title} ({tag})" and s.naming.tempo_first == ("drm",)
+    assert s.naming.pattern == "{lead} {artist} - {title} ({tag})" and s.naming.tempo_first == ("drm", "vox", "ton", "ful")
 
 
 def test_folder_config_overrides(tmp_path):
@@ -187,6 +187,6 @@ def test_silent_stems_are_kept_for_review(tmp_path):
     out.mkdir()
     r = TrackResult(audio={"tonal": b"T" * 2000}, ext="mp3", silent=["drums"], silent_audio={"drums": b"D" * 2000})
     written = batch.write_result(src, r, out, batch.BatchState(out), config.load(path=config.REPO_CONFIG))
-    assert written == ["Am_113 Sade - Pearls (ton).mp3"]
+    assert written == ["113_Am Sade - Pearls (ton).mp3"]
     assert (out / "_Silent stems to check" / "113_Am Sade - Pearls (drm).mp3").read_bytes().endswith(b"D" * 2000)
     assert batch.pending_tracks(tmp_path, out) == []  # done, and the review folder isn't mistaken for input

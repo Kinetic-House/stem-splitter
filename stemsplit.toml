@@ -27,7 +27,8 @@ pattern = "{lead} {artist} - {title} ({tag})"
 pattern_no_artist = "{lead} {title} ({tag})"
 # Used when the source has no Mixed In Key key/BPM.
 pattern_no_key = "x_x {name} ({tag})"
-tempo_first = ["drm"]
+# Andy (2026-12-10, ADR 0030): every type starts with the tempo, e.g. "118_A#m Artist - Song (ton)".
+tempo_first = ["drm", "vox", "ton", "ful"]
 # BPM is halved or doubled until it sits in this range.
 bpm_min = 70
 bpm_max = 180

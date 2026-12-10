@@ -33,7 +33,7 @@ class Naming:
     pattern_no_artist: str = "{lead} {title} ({tag})"
     # Sources with no Mixed In Key key/BPM: 'x_x <name> (drm)'.
     pattern_no_key: str = "x_x {name} ({tag})"
-    tempo_first: tuple[str, ...] = ("drm",)
+    tempo_first: tuple[str, ...] = ("drm", "vox", "ton", "ful")
     # Short tag written for each stem label; a label not listed here is written as is.
     tags: dict = field(default_factory=lambda: {"vocals": "vox", "drums": "drm", "tonal": "ton", "full": "ful"})
     bpm_min: int = 70
