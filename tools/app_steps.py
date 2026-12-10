@@ -279,6 +279,18 @@ def grid(folder):
     (undo_dir(folder) / "grid.json").write_text(json.dumps(out, indent=1))
 
 
+def _asd_ledger(folder):
+    """Hashes of every .asd the app wrote (ADR 0055 hash ledger). A Live-saved .asd whose hash is in here is ours,
+    not Andy's, so it may be rewritten; one Andy re-saved in Live has a new hash and is kept."""
+    f = undo_dir(folder) / "asd-ledger.json"
+    return f, (json.loads(f.read_text()) if f.exists() else {})
+
+
+def _sha(path):
+    import hashlib
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
 def warp_full(folder, drops_json=None):
     """Step 4: the full song's warp map (.asd next to the song): 1.1.1 on the drop, a marker on every bar of the
     intro (negative beats) and every 8 bars after, ComplexPro. Drops Andy marked (listen list) win over the finder.
@@ -287,12 +299,14 @@ def warp_full(folder, drops_json=None):
     import format_proof as fp
     folder = Path(folder)
     marked = json.loads(Path(drops_json).read_text()) if drops_json else {}
-    log = []
+    ledger_f, ledger = _asd_ledger(folder)
+    log_f = undo_dir(folder) / "warp-full.json"
+    log = {e["song"]: e for e in (json.loads(log_f.read_text()) if log_f.exists() else [])}
     for p in sorted(folder.glob("*.flac")):
         if p.name.startswith("._"):
             continue
         asd = p.with_name(p.name + ".asd")
-        if asd.exists() and fp.live_saved(asd):
+        if asd.exists() and fp.live_saved(asd) and ledger.get(p.name) != _sha(asd):
             print(f"keep hand-saved warp: {p.name}")
             continue
         beats, downs, note = fp.song_beats(p)
@@ -307,12 +321,14 @@ def warp_full(folder, drops_json=None):
         t_drop = float(downs[int(np.argmin(abs(downs - t_drop)))])  # snap to the nearest downbeat of the grid
         mk = fp.full_song_markers(beats, downs, t_drop, every=32)
         fp.write_one(p, mk, "ComplexPro", mk[0][0], mk[-1][0])
+        ledger[p.name] = _sha(asd)
+        ledger_f.write_text(json.dumps(ledger, indent=1))
         back = fp.tool("read", asd)
         tempo = 60.0 / float(np.polyfit(np.arange(len(beats)), beats, 1)[0])
         print(f"{p.name}: 1.1.1 at {t_drop:.2f}s ({why}); {len(back['markers'])} markers, first {back['markers'][0]}; "
               f"tempo {tempo:.2f}; {note}")
-        log.append({"song": p.name, "drop": t_drop, "why": why, "markers": len(back["markers"]), "tempo": round(tempo, 2)})
-    (undo_dir(folder) / "warp-full.json").write_text(json.dumps(log, indent=1))
+        log[p.name] = {"song": p.name, "drop": t_drop, "why": why, "markers": len(back["markers"]), "tempo": round(tempo, 2)}
+        log_f.write_text(json.dumps(list(log.values()), indent=1))
 
 
 def tune_drop(folder, truth_json):
