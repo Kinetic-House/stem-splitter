@@ -392,12 +392,40 @@ def stem_offset(full, stem, sr, path=None):
     return float(np.argmax(c) / fps)
 
 
+def name_bpm(path):
+    m = re.match(r"\s*(\d+(?:\.\d+)?)_", Path(path).name)
+    return float(m.group(1)) if m else None
+
+
+def song_beats(full_path):
+    """Beat This beats + downbeats for the full song, folded to the file name's BPM (MIK, already half/double-time
+    folded by Andy's rules): Beat This sometimes tracks 8th notes (Otis "Shake" 163 vs 81, Sam Cooke 179 vs 88).
+    Returns (beats, downs, note)."""
+    from beat_this.inference import File2Beats
+    beats, downs = File2Beats(checkpoint_path="final0", device="mps", dbn=False)(str(full_path))
+    beats, downs = np.asarray(beats, float), np.asarray(downs, float)
+    bpm = name_bpm(full_path)
+    if bpm is None or len(beats) < 8:
+        return beats, downs, "no name BPM"
+    found = 60.0 / float(np.median(np.diff(beats)))
+    r = found / bpm
+    if 1.8 <= r <= 2.2:  # 8th notes: keep every other beat, on the downbeats' phase; every other downbeat is the bar
+        d0 = int(np.argmin(abs(beats - downs[0]))) if len(downs) else 0
+        beats = beats[d0 % 2::2]
+        downs = downs[::2]
+        return beats, downs, f"folded double time ({found:.1f} -> {found / 2:.1f}, name {bpm:g})"
+    if 0.45 <= r <= 0.55:  # half time: add the midpoints
+        mids = (beats[:-1] + beats[1:]) / 2
+        return np.sort(np.r_[beats, mids]), downs, f"filled half time ({found:.1f} -> {found * 2:.1f}, name {bpm:g})"
+    if not 0.9 <= r <= 1.1:
+        return beats, downs, f"TEMPO MISMATCH: Beat This {found:.1f} vs name {bpm:g} (listen list)"
+    return beats, downs, f"tempo ok ({found:.1f}, name {bpm:g})"
+
+
 def plan_anchor(full_path, drum_path, tonal_path=None, threshold_db=-20.0):
     """Returns dict(anchor_index, beats, downbeats, why). Beat indices refer to Beat This's beat list."""
-    from beat_this.inference import File2Beats
-    f2b = File2Beats(checkpoint_path="final0", device="mps", dbn=False)
-    beats, downs = f2b(str(full_path))
-    beats, downs = np.asarray(beats, float), np.asarray(downs, float)
+    beats, downs, tempo_note = song_beats(full_path)
+    print(f"  grid: {tempo_note}")
     yf, sr = sf.read(full_path, always_2d=True)
     yd, _ = sf.read(drum_path, always_2d=True)
     yd = yd / (np.abs(yd).max() or 1.0)  # threshold relative to the stem's own peak
@@ -591,9 +619,8 @@ def drumsplit(proof, src="live"):
         if not full:
             print(f"skip {drum.name}: no full song next to it")
             continue
-        from beat_this.inference import File2Beats
-        beats, downs = File2Beats(checkpoint_path="final0", device="mps", dbn=False)(str(full))
-        beats, downs = np.asarray(beats, float), np.asarray(downs, float)
+        beats, downs, tempo_note = song_beats(full)
+        print(f"{full.name}: grid {tempo_note}")
         yf, sr = sf.read(full, always_2d=True)
         yd, _ = sf.read(drum, always_2d=True)
         off = stem_offset(yf, yd, sr, drum)
