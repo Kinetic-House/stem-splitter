@@ -464,9 +464,10 @@ def regrid(proof, song_substring):
 # ---------- drum fill / perc intro split (ADR 0060) ----------
 def _kick_times(y, sr, thr_db=-20.0):
     """Kick onsets: rises in the <120 Hz envelope within thr_db of that band's peak."""
-    from scipy.signal import butter, sosfilt
     mono = y.mean(axis=1)
-    low = np.abs(sosfilt(butter(4, 120, "low", fs=sr, output="sos"), mono))
+    spec = np.fft.rfft(mono)
+    spec[np.fft.rfftfreq(len(mono), 1 / sr) > 120] = 0  # numpy-only low-pass (no scipy in the warp kit venv)
+    low = np.abs(np.fft.irfft(spec, len(mono)))
     hop = int(sr * 0.005)
     env = np.array([low[i:i + hop].max() for i in range(0, len(low) - hop, hop)])
     env = env / (env.max() or 1.0)
