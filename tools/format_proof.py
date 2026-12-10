@@ -472,6 +472,13 @@ def regrid(proof, song_substring):
 
 
 # ---------- drum fill / perc intro split (ADR 0060) ----------
+def _lowpass(y, sr, hz):
+    mono = y.mean(axis=1) if y.ndim == 2 else y
+    spec = np.fft.rfft(mono)
+    spec[np.fft.rfftfreq(len(mono), 1 / sr) > hz] = 0
+    return np.fft.irfft(spec, len(mono))
+
+
 def _kick_times(y, sr, thr_db=-20.0):
     """Kick onsets: rises in the <120 Hz envelope within thr_db of that band's peak."""
     mono = y.mean(axis=1)
@@ -489,7 +496,8 @@ def drumsplit(proof, src="live"):
     """ADR 0060 test. For each full song + (drm) stem in PROOF/<src> (plus (ton) if present), find the main drop and
     cut what comes before it into pieces: an upbeat lead-in before the first downbeat -> (fill); whole bars before
     the drop -> (perc); a busy last intro bar right before the drop -> its own (fill). The drop is the first downbeat
-    whose bar has kick hits and, when a tonal stem exists, the band (tonal low end) playing too.
+    where the FULL track's bass (<150 Hz) reaches 60% of the song's median bar and stays there (Andy: the drop has
+    more bass). Bar lines come from the full track's grid; the drum stem only says what plays in each bar.
     Writes cut copies + a per-bar table into PROOF/drumsplit/<src>; originals untouched."""
     proof = Path(proof)
     live, out = proof / src, proof / "drumsplit" / src
@@ -514,40 +522,49 @@ def drumsplit(proof, src="live"):
         if not len(loud_idx):
             continue
         t_first = off + loud_idx[0] / sr
-        kicks = np.array([off + k for k in _kick_times(yd, sr)])
         onsets = np.array([off + f / sr for f, _ in transients(drum, delta=0.005, gap_ms=20.0, k=4)])
-        band = None
-        if ton:
-            yt, _ = sf.read(ton, always_2d=True)
-            toff = stem_offset(yf, yt, sr)
-            band = np.array([off * 0 + toff + k for k in _kick_times(yt, sr, thr_db=-20.0)])  # tonal low-end hits
         spb = float(np.median(np.diff(beats)))
         bars = [d for d in downs if d >= t_first - 0.06]
+        # bass energy per bar from the FULL track (Andy: the drop has more bass), relative to the song's median bar
+        lowf = _lowpass(yf, sr, 150)
+        def rms(x, a, b):
+            seg = x[max(int(a * sr), 0):max(int(b * sr), 0)]
+            return float(np.sqrt(np.mean(seg ** 2))) if len(seg) else 0.0
+        ends = bars[1:] + [bars[-1] + 4 * spb] if bars else []
+        low = [rms(lowf, d, e) for d, e in zip(bars, ends)]
+        med = float(np.median(low)) if low else 1.0
+        # kicks: drum onsets whose <100 Hz peak is near the level of the song's real kicks (calibrated on the loud half)
+        lowd = np.abs(_lowpass(yd, sr, 100))
+        lp = np.array([lowd[max(int((t - off) * sr), 0):max(int((t - off) * sr), 0) + int(0.05 * sr)].max(initial=0) for t in onsets])
+        ref = float(np.percentile(lp, 75)) if len(lp) else 1.0
+        is_kick = lp >= 0.4 * ref
         rows = []
-        for i, d in enumerate(bars):
-            e = bars[i + 1] if i + 1 < len(bars) else d + 4 * spb
-            rows.append({"bar": i + 1, "t": round(float(d), 3),
-                         "kicks": int(((kicks >= d - 0.03) & (kicks < e - 0.03)).sum()),
-                         "hits": int(((onsets >= d - 0.03) & (onsets < e - 0.03)).sum()),
-                         "band": None if band is None else int(((band >= d - 0.03) & (band < e - 0.03)).sum())})
-        main = next((r for r in rows if r["kicks"] >= 2 and (r["band"] is None or r["band"] >= 1)), rows[0] if rows else None)
+        for i, (d, e) in enumerate(zip(bars, ends)):
+            sel = (onsets >= d - 0.03) & (onsets < e - 0.03)
+            rows.append({"bar": i + 1, "t": round(float(d), 3), "kicks": int((sel & is_kick).sum()), "hits": int(sel.sum()),
+                         "bass": round(low[i] / (med or 1.0), 2)})
+        # drop: first bar whose bass reaches 60% of the song's median and stays there for the next bar
+        main = next((r for i, r in enumerate(rows) if r["bass"] >= 0.6 and (i + 1 >= len(rows) or rows[i + 1]["bass"] >= 0.6)), rows[0] if rows else None)
         if main is None:
             continue
         t_main = main["t"]
-        pieces = []  # (kind, start, end) in song time
-        first_down = rows[0]["t"]
-        if first_down - t_first > 0.05:
-            pieces.append(["fill", t_first, min(first_down, t_main)])
+        pieces = []
+        pre_beats = (t_main - t_first) / spb
         intro = [r for r in rows if r["t"] < t_main]
-        if intro:
+        if pre_beats <= 0.1:
+            pass
+        elif pre_beats <= 4.5:
+            pieces.append(["fill", t_first, t_main])
+        else:
             end = t_main
             if len(intro) >= 2:
-                med = float(np.median([r["hits"] for r in intro[:-1]])) or 1.0
-                if intro[-1]["hits"] >= 1.5 * med and intro[-1]["hits"] >= 6:
-                    pieces.append(["fill", intro[-1]["t"], t_main])  # busy last bar -> fill into the drop
+                mh = float(np.median([r["hits"] for r in intro[:-1]])) or 1.0
+                if intro[-1]["hits"] >= 1.5 * mh and intro[-1]["hits"] >= 6:
+                    pieces.append(["fill", intro[-1]["t"], t_main])
                     end = intro[-1]["t"]
-            if end > intro[0]["t"]:
-                pieces.insert(len(pieces) - (1 if end < t_main else 0), ["perc", intro[0]["t"], end])
+            pieces.append(["perc", t_first, end])
+            kick_bars = sum(r["kicks"] >= 2 for r in intro if r["t"] < end)
+            print(f"    intro bars with kick: {kick_bars} of {sum(r['t'] < end for r in intro)}")
         pieces.sort(key=lambda x: x[1])
         row = {"song": drum.name, "first_sound": round(t_first, 3), "drop": t_main,
                "pre_beats": round((t_main - t_first) / spb, 2),
@@ -556,7 +573,7 @@ def drumsplit(proof, src="live"):
         print(f"{drum.name}: first sound {t_first:.2f}s, drop {t_main:.2f}s ({row['pre_beats']} beats before)")
         for k, a, b, nb in row["pieces"]:
             print(f"    {k}: {a:.2f}-{b:.2f}s ({nb} beats)")
-        print("    bars:", " ".join(f"{r['bar']}:{r['kicks']}k/{r['hits']}h" + ("" if r["band"] is None else f"/{r['band']}b") for r in rows[:12]))
+        print("    bars (kicks/hits/bass vs song median):", " ".join(f"{r['bar']}:{r['kicks']}k/{r['hits']}h/{r['bass']}" for r in rows[:12]))
         seen = {}
         for k, a, b in pieces:
             seen[k] = seen.get(k, 0) + 1
