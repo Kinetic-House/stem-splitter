@@ -674,18 +674,56 @@ def piece_markers(beats, downs, a, b, t0, every=4):
     return mk, (mk[0][0] % 4 if mk else 0.0)
 
 
-def full_song_markers(beats, downs, t_drop, every=32):
-    """The full song's warp markers: 1.1.1 on the drop (ADR 0058), a marker on every bar before it (negative beats,
-    the intro) and every `every` beats after it, plus the last beat."""
+def regular_beats(beats, t_drop):
+    """A clean beat list for warping, walked out from the drop in both directions. The expected next beat is one
+    local beat-length away (median of the last 8 accepted gaps); Beat This's beat is taken when it is within 15% of
+    a beat of that, otherwise the expected time is used. This fixes intros tracked at half speed (Get Down) or
+    erratically (ambient intros) without flattening real drift in live songs."""
+    beats = np.asarray(beats, float)
     kd = int(np.argmin(abs(beats - t_drop)))
-    down_set = {round(float(d), 3) for d in downs}
-    intro = [k for k in range(kd) if round(float(beats[k]), 3) in down_set]
-    if not intro and kd > 0:
-        intro = [0]
-    after = list(range(kd, len(beats), every))
-    if after[-1] != len(beats) - 1:
-        after.append(len(beats) - 1)
-    return [[float(k - kd), round(float(beats[k]), 4)] for k in intro + after]
+    spb0 = float(np.median(np.diff(beats[kd:kd + 33]))) if len(beats) - kd > 8 else float(np.median(np.diff(beats)))
+    def walk(direction, start, limit):
+        out, gaps, t = [], [spb0] * 8, start
+        while True:
+            spb = float(np.median(gaps[-8:]))
+            want = t + direction * spb
+            if (direction > 0 and want > limit) or (direction < 0 and want < limit):
+                return out
+            j = int(np.argmin(abs(beats - want)))
+            got = float(beats[j]) if abs(beats[j] - want) <= 0.15 * spb else want
+            gaps.append(abs(got - t))
+            out.append(got)
+            t = got
+    first = float(beats[0]) - 0.15 * spb0
+    back = walk(-1, float(beats[kd]), max(first, 0.0))
+    fwd = walk(+1, float(beats[kd]), float(beats[-1]) + 0.15 * spb0)
+    return np.array(back[::-1] + [float(beats[kd])] + fwd), len(back)
+
+
+def _dp(points, tol):
+    """Douglas-Peucker on (beat, time): keep the fewest markers so every downbeat stays within tol seconds."""
+    if len(points) <= 2:
+        return points
+    (b0, t0), (b1, t1) = points[0], points[-1]
+    errs = [abs(t - (t0 + (b - b0) * (t1 - t0) / (b1 - b0))) for b, t in points[1:-1]]
+    i = int(np.argmax(errs)) + 1
+    if errs[i - 1] <= tol:
+        return [points[0], points[-1]]
+    return _dp(points[:i + 1], tol)[:-1] + _dp(points[i:], tol)
+
+
+def full_song_markers(beats, downs, t_drop, every=32, tol=0.03):
+    """The full song's warp markers: 1.1.1 on the drop (ADR 0058/0066), beats regularised from the drop outwards,
+    and a marker on a downbeat wherever the music drifts more than tol (30 ms, Andy's drift rule) from a straight
+    line; first and last beats always kept. `every` is kept for compatibility (unused)."""
+    rb, kd = regular_beats(beats, t_drop)
+    pts = [[float(k - kd), round(float(rb[k]), 4)] for k in range(len(rb)) if (k - kd) % 4 == 0]
+    if pts[0][0] != float(-kd):
+        pts.insert(0, [float(-kd), round(float(rb[0]), 4)])
+    last = [float(len(rb) - 1 - kd), round(float(rb[-1]), 4)]
+    if pts[-1] != last:
+        pts.append(last)
+    return [[b, t] for b, t in _dp(pts, tol)]
 
 
 def derive_markers(full_mk, a, b, t0):
