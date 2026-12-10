@@ -5,6 +5,8 @@
   python tools/app_steps.py strip-tags FOLDER          remove ALL tags and pictures (audio frames untouched)
   python tools/app_steps.py grid FOLDER                step 3: tempo (Beat This), grid and drop per full song; read-only,
                                                        writes grid.json to the state folder
+  python tools/app_steps.py warp-stems FOLDER [--only TEXT]  steps 6/7: each stem in FOLDER/Stems gets the full
+                                                       song's warp, clip start on the half beat nearest its first sound
   python tools/app_steps.py warp-full FOLDER [DROPS.json] step 4: write each full song's .asd, 1.1.1 on the drop
                                                        (Andy's marked drops override the finder)
 """
@@ -422,6 +424,85 @@ def warp_full(folder, drops_json=None, only=None):
         log_f.write_text(json.dumps(list(log.values()), indent=1))
 
 
+START_DB = {"drm": -20.0, "fill": -20.0, "perc": -20.0, "vox": -40.0, "ton": -40.0}  # Preset 1 [stems].start_db
+
+
+def _rms50(path):
+    y, sr = sf.read(path, always_2d=True)
+    m = y.mean(axis=1)
+    hop = int(0.05 * sr)
+    n = len(m) // hop
+    return np.sqrt(np.mean(m[: n * hop].reshape(n, hop) ** 2, axis=1) + 1e-12)
+
+
+def stem_first_sound(stem, full, thr_db, hold_s=0.25, bleed_db=20.0):
+    """Seconds of a stem's first real sound (ADR 0059 rules: holds hold_s, >= 1 s of sound in the next 3 s, not
+    bleed). Works on 50 ms frames of each file at its own rate, so a 44.1 kHz stem of a 96 kHz song is fine."""
+    rs, rf = _rms50(stem), _rms50(full)
+    rf = np.pad(rf[:len(rs)], (0, max(0, len(rs) - len(rf))), constant_values=1e-6)
+    ok = (rs >= 10 ** (thr_db / 20)) & (rs >= rf * 10 ** (-bleed_db / 20))
+    need, run = int(round(hold_s / 0.05)), 0
+    for i, v in enumerate(ok):
+        run = run + 1 if v else 0
+        if run >= need:
+            st = i - need + 1
+            if ok[st:st + 60].sum() * 0.05 >= 1.0:
+                return st * 0.05
+            run = 0
+    return None
+
+
+def warp_stems(folder, only=None):
+    """Steps 6/7 (Andy 22:42): every stem in FOLDER/Stems is the WHOLE song split, so it takes the full song's
+    saved .asd markers unchanged. Its clip start (preview + drag) is the half beat nearest its first sound over the
+    stem type's level (drums -20 dB, vox/ton -40 dB), never after the first sound by more than 60 ms. Drums are
+    Beats mode with dense transients, vox/ton Complex Pro. Audio is not touched."""
+    sys.path.insert(0, str(Path(__file__).parent))
+    import format_proof as fp
+    folder = Path(folder)
+    ledger_f, ledger = _asd_ledger(folder)
+    log = []
+    for stem in sorted((folder / "Stems").glob("*.flac")):
+        if stem.name.startswith("._") or (only and only.lower() not in stem.name.lower()):
+            continue
+        base, _, tag = stem.stem.rpartition(" (")
+        typ = tag.rstrip(")")
+        full = folder / (base + ".flac")
+        fasd = full.with_name(full.name + ".asd")
+        if typ not in START_DB or not fasd.exists():
+            print(f"skip {stem.name}: {'unknown type' if typ not in START_DB else 'no full-song warp'}")
+            continue
+        sasd = stem.with_name(stem.name + ".asd")
+        if sasd.exists() and fp.live_saved(sasd) and ledger.get("Stems/" + stem.name) != _sha(sasd):
+            print(f"keep hand-saved warp: {stem.name}")
+            continue
+        g = fp.tool("read", fasd)
+        mk = g["markers"]
+        bs, ts = np.array([m[0] for m in mk], float), np.array([m[1] for m in mk], float)
+        t0 = stem_first_sound(stem, full, START_DB[typ])
+        if t0 is None:
+            print(f"{stem.name}: no sound over {START_DB[typ]} dB, start on the 1")
+            start = 0.0
+        else:
+            b0 = float(np.interp(t0, ts, bs))
+            start = round(b0 * 2) / 2
+            if float(np.interp(start, bs, ts)) - t0 > 0.06:  # nearest half beat would clip the attack
+                start -= 0.5
+            start = max(start, float(bs[0]))
+        drums = typ in ("drm", "fill", "perc")
+        fp.write_one(stem, mk, "Beats" if drums else "ComplexPro", start, float(bs[-1]),
+                     detect={"delta": 0.005, "gap_ms": 20.0, "k": 4} if drums else None)
+        ledger["Stems/" + stem.name] = _sha(sasd)
+        ledger_f.write_text(json.dumps(ledger, indent=1))
+        back = fp.tool("read", sasd)
+        same = back["markers"] == mk
+        ts0 = f"{t0:.2f}s" if t0 is not None else "none"
+        print(f"{stem.name}: first sound {ts0}, clip start beat {start:+g} ({float(np.interp(start, bs, ts)):.2f}s); "
+              f"{len(mk)} markers {'= full song' if same else 'DIFFER from full song'}")
+        log.append({"stem": stem.name, "first_sound": t0, "start_beat": start, "markers_match": same})
+    (undo_dir(folder) / "warp-stems.json").write_text(json.dumps(log, indent=1))
+
+
 def tune_drop(folder, truth_json):
     """Sweep the groove-finder settings against Andy's drops (song-name substring -> seconds in the file)."""
     sys.path.insert(0, str(Path(__file__).parent))
@@ -469,6 +550,8 @@ if __name__ == "__main__":
         only = rest[rest.index("--only") + 1] if "--only" in rest else None
         pos = [r for i, r in enumerate(rest) if r != "--only" and (i == 0 or rest[i - 1] != "--only")]
         warp_full(pos[0], pos[1] if len(pos) > 1 else None, only)
+    elif cmd == "warp-stems":
+        warp_stems(rest[0], rest[2] if len(rest) > 2 and rest[1] == "--only" else None)
     elif cmd == "tune-drop":
         tune_drop(rest[0], rest[1])
     elif cmd == "grid":
