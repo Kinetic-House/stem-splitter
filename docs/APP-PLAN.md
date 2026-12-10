@@ -1,27 +1,47 @@
 # Build plan: the stem pipeline as one app
 
-Design: ADR 0043 to 0054 (2026-12-10). Steps run in this order; each ends with something Andy can try.
+Design: ADR 0043 to 0055 (2026-12-10). Review: docs/PLAN-REVIEW.md. Steps run in this order, and each one ends with
+something Andy can try. Not touched by this work: the Motown warp run in progress on the M1.
 
-1. **Prove app-written `.asd` files (ADR 0046).** On 5 songs (full track + stems, drums in Beats mode), write `.asd`
-   files with AbleKit from our planned warps and onset-detected transients, with no Live save. Include a stem that is
-   trimmed, then re-trimmed, with its `.asd` rewritten from the full song's markers shifted by the cut. Andy opens them
-   in Live 12: do they load, sit on the full song's grid, keep their markers, and stay unchanged after Live closes? If not, fall back
-   to Live saving (16" as optional second worker) and revisit.
-2. **Engine.** One resumable per-folder job (state file next to the folder) that chains the existing steps: health
-   check, true-duplicate detection by audio (ADR 0050), downbeats, full-track warp plan, `.asd` write, upload + Modal
-   split, stem warp + silence strip, rename, browser tags. Held-back no-MIK songs, hand-saved warps kept, silent checks (ADR 0052), feel detection
-   and one 60-180 tempo range (ADR 0053), queue, whole-folder Undo, keep-awake and drive-drop pause/resume (ADR 0051).
-   Every step keeps its undo log.
-3. **Page, release 1.** Local browser page on the M1: pick folder, preset, test-song suggestions with swap, test review
-   (results, duplicates, cost estimate, OK), run progress with time estimate, listen list, player with spectrogram toggle,
-   Modal storage, macOS notifications, monthly cap (ADR 0044, 0045, 0049, 0051).
-4. **Settings and presets.** Rule editor with genre presets and tag choice; each folder stores the rule set it ran
-   with; Update offer with preview (ADR 0048).
-5. **Warp fixer, release 1.** Waveform + click, drag the 1, tempo nudge, drift markers; writes `.asd`, re-derives stems
-   (ADR 0047).
-6. **Analysis tags** (ADR 0054) and the optional break finder (ADR 0052).
-7. **Catalogue the existing library**, read-only (ADR 0048).
-8. **First real run** on a new, not-yet-split folder (ADR 0050).
-9. **Release 2:** full Live-style warp editor; then drop the Live check from the test run.
+## Step 1: format proof (ADR 0046, 0055)
 
-Not touched by this work: the Motown warp run in progress on the M1.
+On 5 songs (full tracks and stems, drums in Beats mode, at least one MP3 source), using the pinned AbleKit build
+packaged as an osx-arm64 helper on the Mac:
+
+- Write each `.asd` from our warp plan and our onset-detected transients, with no Live save.
+- Trim a stem, then re-trim it. Each time, rewrite its `.asd` from the full song's markers shifted by the cut.
+- Compare our transients with Live's own analysis of copies of the same stems, and A/B a hard drum loop at ±20%.
+- Measure and correct the MP3 encoder delay.
+- Write browser tags with Live closed, then confirm Live shows them.
+- Hash every file, open and close them in Live, and check that nothing changed.
+
+If this fails, fall back to Live saving (with the 16" as an optional second worker) and revisit.
+
+## Release 1
+
+1. **Engine.** Resumable per-folder job with SQLite state on the internal disk, atomic writes and an `.asd` hash
+   ledger. It runs these steps:
+   - Health check, holding back songs with no MIK key.
+   - True duplicates via Chromaprint plus duration.
+   - Downbeats with Beat This, one 60-180 tempo range, and the preset's feel with an octave-mismatch flag.
+   - Full-track warp plan and `.asd` write, keeping hand-saved warps.
+   - Resumable upload, then the Modal split.
+   - Stem warps and silence trim.
+   - Silence checks (bars with sound, loudness; bleed advisory).
+   - Wave-1 tags, written with Live closed and merged with existing keywords.
+   - Rename.
+   - Whole-folder Undo, keep-awake, and pause/resume when the drive drops.
+2. **Minimal page.** Pick folder and preset. Test-song suggestions with swap. Test review with a player (results,
+   duplicates, cost estimate, OK). Run progress, listen list with drag-the-1 and tempo nudge, macOS notifications,
+   $75 monthly cap.
+3. **First real run** on a new, not-yet-split folder.
+
+## Release 2
+
+Preset editor and tag choice, Update previews per folder, queue, self-correcting time estimate, spectrogram toggle,
+drift-marker editing, read-only library catalogue, snare-based feel detector, wave-2 tags (each after an accuracy
+check), optional break finder, Modal storage view and retention setting.
+
+## Release 3
+
+Full Live-style warp editor, then drop the Live check from the test run.

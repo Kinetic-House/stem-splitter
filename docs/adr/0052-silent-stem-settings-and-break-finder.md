@@ -4,7 +4,7 @@ Date: 2026-12-10
 
 ## Status
 
-Accepted.
+Accepted. Amended by ADR 0055 (bleed is advisory, not a silence check).
 
 ## Decision
 
