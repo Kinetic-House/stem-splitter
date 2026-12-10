@@ -183,7 +183,8 @@ def grid(folder):
         beats, downs, note = fp.song_beats(p)
         y, sr = sf.read(p, always_2d=True)
         spb = float(np.median(np.diff(beats)))
-        tempo = 60.0 / spb
+        # tempo from a straight-line fit through all beat times (the median gap sits on Beat This's 20 ms frames)
+        tempo = 60.0 / float(np.polyfit(np.arange(len(beats)), beats, 1)[0])
         mik = fp.mik_grid_bpm(p)
         low = fp._lowpass(y, sr, 150)
         def rms(a, b):
@@ -200,11 +201,11 @@ def grid(folder):
             sc = post / max(pre, 0.02)
             if sc >= 1.35 and post >= 0.5 and sc > best:
                 best, drop = sc, i
-        clear = best >= 1.8 or best == 0.0
+        clear = best >= 1.8 or best == 0.0  # 0.0 = no bass step at all: bass plays from bar 1 (no intro)
         mism = mik and not (0.98 <= tempo / mik <= 1.02 or 0.98 <= tempo / (2 * mik) <= 1.02 or 0.98 <= 2 * tempo / mik <= 1.02)
         row = {"song": p.name, "tempo_beat_this": round(tempo, 2), "mik_tempo": mik and round(mik, 2), "grid_note": note,
                "first_downbeat": round(float(bars[0]), 3), "drop": round(float(bars[drop]), 3), "drop_bar": drop + 1,
-               "bass_step": round(best, 2), "drop_verdict": "clear" if clear else "LISTEN LIST",
+               "bass_step": round(best, 2), "drop_verdict": ("no intro, bass from bar 1" if best == 0.0 else "clear") if clear else "LISTEN LIST",
                "tempo_verdict": "LISTEN LIST (Beat This vs MIK > 2%)" if mism else "ok",
                "bass_by_bar": [round(v, 2) for v in lv[:16]]}
         out.append(row)
