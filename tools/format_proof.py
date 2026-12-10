@@ -718,8 +718,8 @@ def drumsplit(proof, src="live"):
                 pieces.append(["fill", start, t_main])
             if end - start > 0.05:
                 pieces.append(["perc", start, end])
-            if pre_beats <= 4.5 and len(pieces) > 1 and not any(k == "perc" for k, *_ in pieces):
-                pieces = [["fill", t_first, t_main]]  # one short lead-in made only of fills
+            if not any(t_first + spb / 4 <= d < t_main - spb / 4 for d in downs):
+                pieces = [["fill", t_first, t_main]]  # no downbeat inside: a lead-in shorter than a bar is a fill
             print(f"    intro beat density (hits/beat): {dens}  median {med:g}")
         pieces.sort(key=lambda x: x[1])
         row = {"song": drum.name, "first_sound": round(t_first, 3), "drop": t_main, "verdict": verdict, "bass_step": round(best, 2),
