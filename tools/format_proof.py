@@ -338,6 +338,103 @@ def ab(proof):
     ledger_p.write_text(json.dumps(ledger, indent=2))
 
 
+# ---------- regrid (ADR 0058: anchor the 1 where the drums come in unless the intro grooves) ----------
+def _env(y, sr, ms=5):
+    m = np.abs(y.mean(axis=1)) if y.ndim > 1 else np.abs(y)
+    n = int(sr * ms / 1000)
+    m = m[: len(m) // n * n].reshape(-1, n).max(axis=1)
+    return m, sr / n
+
+
+def stem_offset(full, stem, sr):
+    """Seconds into the full mix where the (trimmed) stem file starts, by envelope cross-correlation."""
+    fe, fps = _env(full, sr)
+    se, _ = _env(stem[: int(sr * 60)], sr)
+    se = se - se.mean()
+    fe = fe - fe.mean()
+    c = np.correlate(fe, se, mode="valid")
+    return float(np.argmax(c) / fps)
+
+
+def plan_anchor(full_path, drum_path, tonal_path=None, threshold_db=-20.0):
+    """Returns dict(anchor_index, beats, downbeats, why). Beat indices refer to Beat This's beat list."""
+    from beat_this.inference import File2Beats
+    f2b = File2Beats(checkpoint_path="final0", device="mps", dbn=False)
+    beats, downs = f2b(str(full_path))
+    beats, downs = np.asarray(beats, float), np.asarray(downs, float)
+    yf, sr = sf.read(full_path, always_2d=True)
+    yd, _ = sf.read(drum_path, always_2d=True)
+    off = stem_offset(yf, yd, sr)
+    thr = 10 ** (threshold_db / 20)
+
+    def loud(y, t, o):  # peak in the 100 ms after time t (full-mix time), for a stem starting at o
+        a = int((t - o) * sr)
+        if a < 0 or a >= len(y):
+            return 0.0
+        return float(np.abs(y[a:a + int(0.1 * sr)]).max())
+
+    bi = {round(b, 3): i for i, b in enumerate(beats)}
+    entry = None
+    for d in downs:
+        i = bi.get(round(d, 3), int(np.argmin(abs(beats - d))))
+        bar = beats[i:i + 4]
+        if len(bar) == 4 and sum(loud(yd, t, off) >= thr for t in bar) >= 3:
+            entry = i
+            break
+    if entry is None:
+        return {"anchor": int(np.argmin(abs(beats - downs[0]))), "beats": beats, "why": "no drum entry found", "drum_offset": off}
+    intro = beats[:entry + 1]
+    why = f"drums enter at {beats[entry]:.2f}s"
+    if len(intro) >= 17:
+        ibi = np.diff(intro)
+        steady = float(np.std(ibi) / np.mean(ibi)) < 0.03
+        rhythmic = False
+        if tonal_path:
+            yt, _ = sf.read(tonal_path, always_2d=True)
+            to = stem_offset(yf, yt, sr)
+            rhythmic = np.mean([loud(yt, t, to) >= thr for t in intro]) >= 0.5
+        if steady and rhythmic:
+            first = int(np.argmin(abs(beats - downs[0])))
+            return {"anchor": first, "beats": beats, "why": "intro grooves (steady + rhythmic)", "drum_offset": off}
+        why += f"; intro loose (beat-gap spread {np.std(ibi) / np.mean(ibi):.1%})"
+    return {"anchor": entry, "beats": beats, "why": why, "drum_offset": off}
+
+
+def regrid(proof, song_substring):
+    """Re-plan one song by ADR 0058 and write full mix + stems into PROOF/regrid (copies) for Andy to hear."""
+    proof = Path(proof)
+    live, out = proof / "live", proof / "regrid"
+    out.mkdir(exist_ok=True)
+    files = [p for p in audio_files(live) if song_substring.lower() in p.name.lower()]
+    full = next(p for p in files if stem_type(p.name) == "full")
+    drum = next(p for p in files if stem_type(p.name) == "drums")
+    tonal = next((p for p in files if "(ton)" in p.name.lower()), None)
+    plan = plan_anchor(full, drum, tonal)
+    beats, a = plan["beats"], plan["anchor"]
+    idx = list(range(a, len(beats), 32))  # a marker every 8 bars
+    if idx[-1] != len(beats) - 1:
+        idx.append(len(beats) - 1)
+    markers = [[float(i - a), round(float(beats[i]), 4)] for i in idx]
+    print(f"{full.name}: 1.1.1 at {beats[a]:.3f}s ({plan['why']}); {len(markers)} markers")
+    yf, sr = sf.read(full, always_2d=True)
+    for p in files:
+        dst = out / p.name
+        shutil.copy2(p, dst)
+        if p == full:
+            off = 0.0
+        else:
+            yp, _ = sf.read(p, always_2d=True)
+            off = stem_offset(yf, yp, sr)
+        mk = [[b, round(t - off, 4)] for b, t in markers if t - off >= 0]
+        if len(mk) < 2:
+            print(f"  skip {p.name}: too few markers after offset {off:.2f}s")
+            continue
+        mode = "Beats" if stem_type(p.name) == "drums" else "ComplexPro"
+        det = {"delta": 0.005, "gap_ms": 20.0, "k": 4} if mode == "Beats" else None
+        write_one(dst, mk, mode, 0.0, mk[-1][0], detect=det)
+        print(f"  {p.name}: starts {off:.2f}s into the song, {len(mk)} markers, {mode}")
+
+
 # ---------- tags ----------
 def tags(proof):
     proof = Path(proof)
@@ -375,7 +472,7 @@ def verify(proof):
 
 if __name__ == "__main__":
     cmd, *rest = sys.argv[1:] or ["help"]
-    fn = {"setup": setup, "write": write, "retrim": retrim, "compare": compare, "tune": tune, "ab": ab, "tags": tags, "verify": verify}.get(cmd)
+    fn = {"setup": setup, "write": write, "retrim": retrim, "compare": compare, "tune": tune, "ab": ab, "regrid": regrid, "tags": tags, "verify": verify}.get(cmd)
     if not fn:
         print(__doc__)
         sys.exit(2)
