@@ -50,12 +50,19 @@ Architecture decisions live in `docs/adr/`.
 - **Verify**: Reloading a saved chunk in Live and checking every clip against its plan before its `.asd` goes back (ADR 0030).
 - **Master copy**: The 4TB drive. The only place a song's audio and name change (ADR 0032).
 - **Working copy**: The folders copied to the 2TB for the 16" to warp. Only their `.asd` files come back (ADR 0032).
+- **Warp-first order**: For new folders: MIK scan, health check, duplicates, downbeats, full-track warp (with upload in parallel), split, stem warp + silence strip, rename (ADR 0042).
+- **Full-track warp**: The warp saved on a song's full track in Live. The only warp that is found or fixed by hand; every stem copies it from the saved `.asd` (ADR 0035, 0040).
+- **Listen list**: Songs whose full-track warp is doubtful (Beat This disagrees with MIK's tempo by over 2%, or shaky). Their stems wait until Andy saves the full track in Live (ADR 0037, 0040).
+- **Bar-line cut**: Silence strip for warp-first stems: the start is cut at the last full-track downbeat before the stem's first sound, which becomes its 1.1.1 (ADR 0036).
+- **MIK decimal tempo**: Mixed In Key's unrounded tempo, used as the full track's Seg. BPM after halftime folding (ADR 0037).
+- **Modal Volume**: Cloud storage the full tracks are uploaded to before a burst of GPUs splits them (ADR 0039).
 - **Warp log**: The record on the 4TB of every file whose warp came back, with the name, BPM and trim it was warped at. A file needs warping when it has no entry or any of the three has changed (ADR 0032).
 
 ## Scope
 
 - Personal tool for Andy only (ADR 0001).
 - v1: Claude runs the pipeline for Andy (rename in place, batch script on the Mac using Modal). Web page deferred (ADR 0008, defers ADR 0002).
+- New folders follow the warp-first order (ADR 0042); existing stems keep the per-stem warp rules (ADR 0033, 0034).
 - Main job: batch processing a library already scanned by Mixed In Key, through Rename, Stem split and Silence strip (ADR 0004, 0015).
 - Cloud GPU: Modal, L4 by default (ADR 0005, 0018).
 - Stem format: MP3 320 kbps, 44.1 kHz by default; FLAC optional (ADR 0018, replaces ADR 0009).
