@@ -427,28 +427,26 @@ def warp_full(folder, drops_json=None, only=None):
 START_DB = {"drm": -20.0, "fill": -20.0, "perc": -20.0, "vox": -40.0, "ton": -40.0}  # Preset 1 [stems].start_db
 
 
-def _rms50(path):
+def _peak50(path):
     y, sr = sf.read(path, always_2d=True)
-    m = y.mean(axis=1)
+    m = np.abs(y).max(axis=1)
     hop = int(0.05 * sr)
     n = len(m) // hop
-    return np.sqrt(np.mean(m[: n * hop].reshape(n, hop) ** 2, axis=1) + 1e-12)
+    return m[: n * hop].reshape(n, hop).max(axis=1) + 1e-9
 
 
-def stem_first_sound(stem, full, thr_db, hold_s=0.25, bleed_db=20.0):
-    """Seconds of a stem's first real sound (ADR 0059 rules: holds hold_s, >= 1 s of sound in the next 3 s, not
-    bleed). Works on 50 ms frames of each file at its own rate, so a 44.1 kHz stem of a 96 kHz song is fine."""
-    rs, rf = _rms50(stem), _rms50(full)
-    rf = np.pad(rf[:len(rs)], (0, max(0, len(rs) - len(rf))), constant_values=1e-6)
-    ok = (rs >= 10 ** (thr_db / 20)) & (rs >= rf * 10 ** (-bleed_db / 20))
-    need, run = int(round(hold_s / 0.05)), 0
-    for i, v in enumerate(ok):
-        run = run + 1 if v else 0
-        if run >= need:
-            st = i - need + 1
-            if ok[st:st + 60].sum() * 0.05 >= 1.0:
-                return st * 0.05
-            run = 0
+def stem_first_sound(stem, full, thr_db, min_s=None, bleed_db=20.0):
+    """Seconds of a stem's first real sound: the first 50 ms frame whose PEAK is over thr_db (drum hits are short,
+    so RMS missed soft drums, 23:05 run) and that has at least min_s of frames over it in the next 3 s (drums 0.2 s
+    = a few hits, vox/ton 0.5 s), and is not bleed (peak more than bleed_db under the full mix's peak). Each file
+    is read at its own rate, so a 44.1 kHz stem of a 96 kHz song is fine."""
+    ps, pf = _peak50(stem), _peak50(full)
+    pf = np.pad(pf[:len(ps)], (0, max(0, len(ps) - len(pf))), constant_values=1e-9)
+    ok = (ps >= 10 ** (thr_db / 20)) & (ps >= pf * 10 ** (-bleed_db / 20))
+    need = int(round((min_s if min_s is not None else (0.2 if thr_db > -30 else 0.5)) / 0.05))
+    for i in np.flatnonzero(ok):
+        if ok[i:i + 60].sum() >= need:
+            return i * 0.05
     return None
 
 

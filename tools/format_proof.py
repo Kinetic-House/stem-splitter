@@ -694,8 +694,9 @@ def regular_beats(beats, t_drop):
             gaps.append(abs(got - t))
             out.append(got)
             t = got
-    first = float(beats[0]) - 0.15 * spb0
-    back = walk(-1, float(beats[kd]), max(first, 0.0))
+    # back to the top of the file even where Beat This found no beats (Get Down's 6 s pad intro), so every stem
+    # can start on its first sound (Andy 22:59)
+    back = walk(-1, float(beats[kd]), 0.0)
     fwd = walk(+1, float(beats[kd]), float(beats[-1]) + 0.15 * spb0)
     return np.array(back[::-1] + [float(beats[kd])] + fwd), len(back)
 
