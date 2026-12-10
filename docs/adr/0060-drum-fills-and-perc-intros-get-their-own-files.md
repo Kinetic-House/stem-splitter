@@ -1,0 +1,17 @@
+# 0060 Drum fills and percussion intros get their own files
+
+Date: 2026-12-10. Decided by Andy.
+
+The drum stem always starts on 1.1.1, the first downbeat of the kit (ADR 0059). What sounds before that is cut off
+into its own file instead of being lost or left ahead of the 1:
+
+- **(fill):** the drum stem starts on an upbeat, such as a fill leading into the first downbeat. The pickup becomes
+  `... (fill)`.
+- **(perc):** the drum stem opens with percussion and no kick drum (hats, shakers, congas). That intro becomes
+  `... (perc)`, and the main `(drm)` stem starts on the first downbeat where the kick comes in.
+
+How the proof finds them (tools/format_proof.py `drumsplit`): first drum sound above -20 dBFS; kick onsets from the
+band below 120 Hz; main start = first downbeat at or after the first kick. Anything before it is a perc intro when it
+has no kick and lasts at least about a bar, otherwise a fill.
+
+Open (asked one at a time): naming and BPM/key in the name, minimum length, and how the split files are warped.

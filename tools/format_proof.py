@@ -461,6 +461,64 @@ def regrid(proof, song_substring):
         print(f"  {p.name}: starts {off:.2f}s into the song, {len(mk)} markers, {mode}, first marker {mk[0]}")
 
 
+# ---------- drum fill / perc intro split (ADR 0060) ----------
+def _kick_times(y, sr, thr_db=-20.0):
+    """Kick onsets: rises in the <120 Hz envelope within thr_db of that band's peak."""
+    from scipy.signal import butter, sosfilt
+    mono = y.mean(axis=1)
+    low = np.abs(sosfilt(butter(4, 120, "low", fs=sr, output="sos"), mono))
+    hop = int(sr * 0.005)
+    env = np.array([low[i:i + hop].max() for i in range(0, len(low) - hop, hop)])
+    env = env / (env.max() or 1.0)
+    on = (env >= 10 ** (thr_db / 20)) & (np.r_[0, env[:-1]] < 10 ** (thr_db / 20))
+    return np.where(on)[0] * 0.005
+
+
+def drumsplit(proof):
+    """Report and cut drum-stem pickups: a fill before the first downbeat -> (fill); a kick-less intro -> (perc).
+    Writes cut copies into PROOF/drumsplit; the main (drm) copy starts on the kit's first downbeat. Originals untouched."""
+    proof = Path(proof)
+    live, out = proof / "live", proof / "drumsplit"
+    out.mkdir(exist_ok=True)
+    report = []
+    for drum in [p for p in audio_files(live) if stem_type(p.name) == "drums"]:
+        key = drum.name.lower().replace("(drm)", "")
+        full = next((p for p in audio_files(live) if stem_type(p.name) == "full" and p.name.lower().replace("(ful)", "") == key), None)
+        if not full:
+            continue
+        yf, sr = sf.read(full, always_2d=True)
+        yd, _ = sf.read(drum, always_2d=True)
+        off = stem_offset(yf, yd, sr)
+        plan = plan_anchor(full, drum)
+        beats = plan["beats"]
+        loud_idx = np.where(np.abs(yd).max(axis=1) >= 10 ** (-20 / 20))[0]
+        if not len(loud_idx):
+            continue
+        t_first = off + loud_idx[0] / sr                       # first drum sound, song time
+        kicks = [off + k for k in _kick_times(yd, sr)]
+        downs = beats[plan["anchor"]::4]
+        t_kick = next((k for k in kicks if k >= t_first - 0.02), None)
+        # main stem starts on the first downbeat at/after the first kick (within 60 ms before it)
+        t_main = next((d for d in downs if t_kick is not None and d >= t_kick - 0.06), None)
+        if t_main is None:
+            t_main = next((d for d in beats if d >= t_first - 0.05), t_first)
+        spb = float(np.median(np.diff(beats)))
+        pre = t_main - t_first
+        kind = None
+        if pre > 0.05:
+            has_kick = t_kick is not None and t_kick < t_main - 0.06
+            kind = "perc" if not has_kick and pre >= 4 * spb * 0.9 else "fill"
+        row = {"song": drum.name, "first_sound": round(t_first, 3), "first_kick": t_kick and round(t_kick, 3),
+               "main_start": round(float(t_main), 3), "pre_beats": round(pre / spb, 2), "split": kind}
+        report.append(row)
+        print(row)
+        if kind:
+            a, b = int((t_first - off) * sr), int((t_main - off) * sr)
+            sf.write(out / drum.name.replace("(drm)", f"({kind})"), yd[max(a - int(0.01 * sr), 0):b], sr, subtype="PCM_24")
+            sf.write(out / drum.name, yd[b:], sr, subtype="PCM_24")
+    (out / "drumsplit.json").write_text(json.dumps(report, indent=1))
+
+
 # ---------- tags ----------
 def tags(proof):
     proof = Path(proof)
@@ -498,7 +556,7 @@ def verify(proof):
 
 if __name__ == "__main__":
     cmd, *rest = sys.argv[1:] or ["help"]
-    fn = {"setup": setup, "write": write, "retrim": retrim, "compare": compare, "tune": tune, "ab": ab, "regrid": regrid, "tags": tags, "verify": verify}.get(cmd)
+    fn = {"setup": setup, "write": write, "retrim": retrim, "compare": compare, "tune": tune, "ab": ab, "regrid": regrid, "drumsplit": drumsplit, "tags": tags, "verify": verify}.get(cmd)
     if not fn:
         print(__doc__)
         sys.exit(2)
