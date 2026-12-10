@@ -496,8 +496,8 @@ def drumsplit(proof, src="live"):
     """ADR 0060 test. For each full song + (drm) stem in PROOF/<src> (plus (ton) if present), find the main drop and
     cut what comes before it into pieces: an upbeat lead-in before the first downbeat -> (fill); whole bars before
     the drop -> (perc); a busy last intro bar right before the drop -> its own (fill). The drop is the first downbeat
-    where the FULL track's bass (<150 Hz) reaches 60% of the song's median bar and stays there (Andy: the drop has
-    more bass). Bar lines come from the full track's grid; the drum stem only says what plays in each bar.
+    with the biggest jump in bass (<150 Hz of the tonal stem, else the full track; Andy: the drop has more
+    bass). Bar lines come from the full track's grid; the drum stem only says what plays in each bar.
     Writes cut copies + a per-bar table into PROOF/drumsplit/<src>; originals untouched."""
     proof = Path(proof)
     live, out = proof / src, proof / "drumsplit" / src
@@ -526,13 +526,20 @@ def drumsplit(proof, src="live"):
         spb = float(np.median(np.diff(beats)))
         bars = [d for d in downs if d >= t_first - 0.06]
         # bass energy per bar from the FULL track (Andy: the drop has more bass), relative to the song's median bar
-        lowf = _lowpass(yf, sr, 150)
+        # bass from the TONAL stem when there is one (the full track's low end also holds the kick)
+        if ton:
+            yt, _ = sf.read(ton, always_2d=True)
+            toff = stem_offset(yf, yt, sr)
+            lowf = np.concatenate([np.zeros(max(int(toff * sr), 0)), _lowpass(yt, sr, 150)])
+        else:
+            lowf = _lowpass(yf, sr, 150)
         def rms(x, a, b):
             seg = x[max(int(a * sr), 0):max(int(b * sr), 0)]
             return float(np.sqrt(np.mean(seg ** 2))) if len(seg) else 0.0
         ends = bars[1:] + [bars[-1] + 4 * spb] if bars else []
         low = [rms(lowf, d, e) for d, e in zip(bars, ends)]
-        med = float(np.median(low)) if low else 1.0
+        song_bars = [rms(lowf, a, b) for a, b in zip(downs[:-1], downs[1:])]
+        med = float(np.median(song_bars)) if song_bars else 1.0
         # kicks: drum onsets whose <100 Hz peak is near the level of the song's real kicks (calibrated on the loud half)
         lowd = np.abs(_lowpass(yd, sr, 100))
         lp = np.array([lowd[max(int((t - off) * sr), 0):max(int((t - off) * sr), 0) + int(0.05 * sr)].max(initial=0) for t in onsets])
@@ -543,8 +550,16 @@ def drumsplit(proof, src="live"):
             sel = (onsets >= d - 0.03) & (onsets < e - 0.03)
             rows.append({"bar": i + 1, "t": round(float(d), 3), "kicks": int((sel & is_kick).sum()), "hits": int(sel.sum()),
                          "bass": round(low[i] / (med or 1.0), 2)})
-        # drop: first bar whose bass reaches 60% of the song's median and stays there for the next bar
-        main = next((r for i, r in enumerate(rows) if r["bass"] >= 0.6 and (i + 1 >= len(rows) or rows[i + 1]["bass"] >= 0.6)), rows[0] if rows else None)
+        # drop: the biggest step up in bass within the first 16 bars (next 4 bars vs all bars before), if it is a real
+        # jump (>= 1.35x) into a normal bass level (>= 50% of the song's median); otherwise the bass is there from bar 1
+        main = rows[0] if rows else None
+        best = 0.0
+        for i in range(1, min(len(rows), 17)):
+            pre = float(np.mean([r["bass"] for r in rows[:i]]))
+            post = float(np.mean([r["bass"] for r in rows[i:i + 4]]))
+            score = post / max(pre, 0.02)
+            if score >= 1.35 and post >= 0.5 and score > best:
+                best, main = score, rows[i]
         if main is None:
             continue
         t_main = main["t"]
