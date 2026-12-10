@@ -8,13 +8,13 @@ Accepted.
 
 ## Context
 
-Andy runs Live warping on his 16" MacBook (Intel, Live 11). Beat detection needs a GPU to be quick: the M1 has one and
+Andy runs Live warping on his 16" MacBook (Intel, Live 12; Live 11 cannot be scripted, ADR 0030). Beat detection needs a GPU to be quick: the M1 has one and
 already holds cached results for about 8,500 files, while the 16" ran at about a third speed overnight.
 
 ## Decision
 
 The M1 finds beats and downbeats and writes a plan file per folder. The 16" reads the plan and only
-loads, warps and saves in Live 11. Neither machine does the other's half.
+loads, warps and saves in Live 12. Neither machine does the other's half.
 
 ## Consequences
 

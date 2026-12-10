@@ -27,4 +27,6 @@ then listed.
 
 - Live must be open on a normal desktop Space, not behind a full-screen app, while a run saves.
 - The script must not clear or reload clips until the save is confirmed (a chunk was lost once that way).
-- Runs on Andy's 16" MacBook (Live 11), not the M1.
+- Runs on Andy's 16" MacBook in Live 12. Live 11 exposes no buttons to macOS accessibility (that came with Live 12's
+  screen-reader support), so it cannot be used; Andy installed Live 12 Suite on the 16" (2026-12-09).
+- Live's accessibility tree must be walked element by element; AppleScript's "entire contents" returns nothing.
