@@ -47,7 +47,8 @@ winner becomes the default.
    - Silence checks (bars with sound, loudness; bleed advisory).
    - Rename, then wave-1 tags (Live closed, merged, Live spellings).
    - Whole-folder Undo, keep-awake, pause/resume when the drive drops, and Check library.
-2. **Minimal page.**
+2. **Minimal page.** Intuitive, user-friendly and sleek (Andy, 2026-12-10). It gets a UI design pass (wireframe and spec)
+   before it's built. A progress meter shows which step the folder is on, with the estimated time and cost for the folder.
    - Double-click launcher; the page accepts commands only from itself.
    - Pick folder and preset, with test-song suggestions you can swap.
    - Test review with a player, showing results, duplicates, cost, projected size against free space, the

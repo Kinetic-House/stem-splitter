@@ -1,0 +1,299 @@
+"""Format proof (APP-PLAN step 1, ADR 0046/0055/0057): can the app write Live 12 .asd files and tags itself?
+
+Works on a COPY of a folder whose songs Live has already warped and saved (the 2026-12-10 warp-first test).
+The originals are never touched.
+
+    python tools/format_proof.py setup  SRC PROOF   # PROOF/live = copy with Live's .asd, PROOF/app = audio only, + edge cases
+    python tools/format_proof.py write  PROOF       # write our .asd into PROOF/app (Live's markers, our transients)
+    python tools/format_proof.py compare PROOF      # ours vs Live's: clip, warp, transients -> PROOF/report.json
+    python tools/format_proof.py tags   PROOF       # write test tags into PROOF/app (Live must be closed)
+    python tools/format_proof.py verify PROOF       # after opening PROOF/app in Live: hashes unchanged? tags in index?
+
+Needs the asdtool helper (tools/asdtool, built with `dotnet publish -c Release -r osx-arm64 --self-contained`)
+at $ASDTOOL or tools/asdtool/bin/asdtool.
+"""
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import numpy as np
+import soundfile as sf
+
+AUDIO = {".flac", ".wav"}
+ASDTOOL = os.environ.get("ASDTOOL") or str(Path(__file__).parent / "asdtool" / "bin" / "asdtool")
+
+# Pass marks, written before the proof runs (ADR 0057).
+PASS = {
+    "marker_ms": 2.0,            # our markers vs Live's saved markers, per marker
+    "transient_match_ms": 10.0,  # a Live transient counts as found if ours is within this
+    "transient_recall_drums": 0.90,
+    "transient_median_ms": 3.0,  # median |ours - Live's| over matched drum transients
+}
+
+
+def tool(*args):
+    out = subprocess.run([ASDTOOL, *map(str, args)], capture_output=True, text=True)
+    try:
+        res = json.loads(out.stdout)
+    except json.JSONDecodeError:
+        raise SystemExit(f"asdtool {args[0]} failed: {out.stdout}\n{out.stderr}")
+    if not res.get("ok"):
+        raise SystemExit(f"asdtool {args[0]} {args[1:]}: {res.get('error')}")
+    return res
+
+
+def sha(p):
+    return hashlib.sha256(Path(p).read_bytes()).hexdigest()
+
+
+def audio_files(folder):
+    return sorted(p for p in Path(folder).iterdir() if p.suffix.lower() in AUDIO and not p.name.startswith("._"))
+
+
+def stem_type(name):
+    n = name.lower()
+    return "drums" if "(drm)" in n or n.startswith("drums") else "full" if "(ful)" in n else "other"
+
+
+# ---------- onsets (our transients) ----------
+def transients(path, hop=256, n_fft=1024):
+    """Spectral-flux onsets, backtracked to the attack start. Returns [[frame, energy 0..1], ...]."""
+    y, sr = sf.read(path, dtype="float32", always_2d=True)
+    m = y.mean(axis=1)
+    if len(m) < n_fft:
+        return []
+    win = np.hanning(n_fft).astype(np.float32)
+    frames = np.lib.stride_tricks.sliding_window_view(m, n_fft)[::hop] * win
+    mag = np.log1p(100 * np.abs(np.fft.rfft(frames, axis=1)))
+    flux = np.maximum(mag[1:] - mag[:-1], 0).sum(axis=1)
+    flux = np.concatenate([[0], flux])
+    if flux.max() <= 0:
+        return []
+    flux /= flux.max()
+    # adaptive threshold: local mean + delta, local maximum within ±3 frames, at least 30 ms apart
+    k = 8
+    pad = np.pad(flux, k, mode="edge")
+    local_mean = np.convolve(pad, np.ones(2 * k + 1) / (2 * k + 1), mode="valid")
+    local_max = np.maximum.reduce([np.roll(flux, s) for s in range(-3, 4)])
+    peaks = np.where((flux >= local_max) & (flux > local_mean + 0.07))[0]
+    out, last = [], -10**9
+    min_gap = int(0.03 * sr / hop)
+    w = max(1, int(0.001 * sr))  # 1 ms energy envelope
+    energy = np.sqrt(np.convolve(m.astype(np.float64) ** 2, np.ones(w) / w, mode="same"))
+    for p in peaks:
+        if p - last < min_gap:
+            continue
+        last = p
+        # backtrack: last point before the rise, i.e. where the short-time energy last sits below
+        # 10% of the way from the window's floor to its peak (window: 25 ms before to 10 ms after the flux frame)
+        c = p * hop + n_fft // 2
+        lo, hi = max(0, c - int(0.025 * sr)), min(len(energy), c + int(0.01 * sr))
+        seg = energy[lo:hi]
+        if len(seg):
+            pk = int(np.argmax(seg))
+            th = seg.min() + 0.1 * (seg[pk] - seg.min())
+            below = np.where(seg[:pk + 1] < th)[0]
+            start = lo + (int(below[-1]) if len(below) else 0)
+        else:
+            start = c
+        start = int(min(max(start, 0), len(m) - 1))
+        out.append([start, round(float(flux[p]), 4)])
+    out.sort()
+    return out
+
+
+# ---------- setup ----------
+def setup(src, proof):
+    src, proof = Path(src), Path(proof)
+    live, app = proof / "live", proof / "app"
+    if proof.exists():
+        raise SystemExit(f"{proof} already exists; pick a new folder (nothing is overwritten)")
+    live.mkdir(parents=True)
+    app.mkdir()
+    n = 0
+    for p in audio_files(src):
+        asd = p.with_name(p.name + ".asd")
+        if not asd.exists():
+            continue
+        shutil.copy2(p, live / p.name)
+        shutil.copy2(asd, live / asd.name)
+        shutil.copy2(p, app / p.name)
+        n += 1
+    # edge cases, made from the first full track (or first file)
+    fulls = [p for p in audio_files(live) if stem_type(p.name) == "full"] or audio_files(live)
+    base = fulls[0]
+    y, sr = sf.read(base, always_2d=True)
+    edge = {
+        "Edge Accénted #1 & Co (ful).flac": (y, sr),
+        "Edge Mono (ful).flac": (y.mean(axis=1, keepdims=True), sr),
+    }
+    if sr != 48000:
+        idx = np.linspace(0, len(y) - 1, int(len(y) * 48000 / sr))
+        edge["Edge 48k (ful).flac"] = (np.stack([np.interp(idx, np.arange(len(y)), y[:, c]) for c in range(y.shape[1])], 1), 48000)
+    if len(y) / sr < 380:
+        reps = int(np.ceil(400 * sr / len(y)))
+        edge["Edge Long 6m40 (ful).flac"] = (np.tile(y, (reps, 1))[: 400 * sr], sr)
+    for name, (data, rate) in edge.items():
+        sf.write(app / name, data, rate, subtype="PCM_24")
+    meta = {"source": str(src), "base_for_edges": base.name, "edges": list(edge), "low_confidence": "Edge Mono (ful).flac"}
+    (proof / "proof.json").write_text(json.dumps(meta, indent=2))
+    print(f"copied {n} Live-warped files; made {len(edge)} edge-case files in {app}")
+
+
+# ---------- write ----------
+def write(proof):
+    proof = Path(proof)
+    meta = json.loads((proof / "proof.json").read_text())
+    live, app = proof / "live", proof / "app"
+    ledger, results = {}, {}
+    template = next(iter(sorted(live.glob("*.asd"))), None)
+    for p in audio_files(app):
+        golden_src = live / p.name
+        if golden_src.exists():
+            g = tool("read", golden_src.with_name(golden_src.name + ".asd"))
+            markers, mode = g["markers"], g["warp"]["Mode"]
+            end = g["clip"]["LoopEnd"] if not g["clip"]["LoopOn"] else g["clip"]["OutMarker"]
+            start = g["clip"]["LoopStart"] + (g["clip"]["SampleOffset"] if g["clip"]["LoopOn"] else 0)
+        else:  # edge case: borrow the base song's markers (same audio timing), or 2 markers for "low confidence"
+            base = live / meta["base_for_edges"]
+            g = tool("read", base.with_name(base.name + ".asd"))
+            markers, mode, start = g["markers"], g["warp"]["Mode"], 0.0
+            info = sf.info(p)
+            if p.name == meta["low_confidence"]:
+                bpm = 60 * (markers[-1][0] - markers[0][0]) / (markers[-1][1] - markers[0][1])
+                markers = [markers[0], [markers[0][0] + 0.03125, markers[0][1] + 0.03125 * 60 / bpm]]
+            elif info.duration > 380:  # long edge: tile markers along the repeated audio
+                bpm = 60 * (markers[-1][0] - markers[0][0]) / (markers[-1][1] - markers[0][1])
+                markers = [markers[0], [markers[0][0] + bpm * (info.duration - 1 - markers[0][1]) / 60, info.duration - 1]]
+            end = markers[-1][0]
+        res = write_one(p, markers, mode, start, end, template)
+        ledger[p.name + ".asd"] = res["sha256"]
+        results[p.name] = {"mode": mode, "markers": len(markers), "transients": res["n_transients"]}
+        print(f"wrote {p.name}.asd  {mode:10s} {len(markers):3d} markers {res['n_transients']:5d} transients")
+    (proof / "ledger.json").write_text(json.dumps(ledger, indent=2))
+    (proof / "written.json").write_text(json.dumps(results, indent=2))
+
+
+def write_one(audio, markers, mode, start, end, template=None, read_only=False):
+    y, sr = sf.read(audio, dtype="float32", always_2d=True)
+    tr = transients(audio)
+    with tempfile.TemporaryDirectory() as td:
+        raw = Path(td) / "a.f32"
+        raw.write_bytes(np.ascontiguousarray(y).tobytes())
+        job = {"out": str(audio) + ".asd", "raw": str(raw), "channels": y.shape[1], "file_size": Path(audio).stat().st_size,
+               "transients": tr, "markers": markers, "mode": mode, "clip_start_beat": start, "clip_end_beat": end,
+               "template": str(template) if template else "", "read_only": read_only}
+        jp = Path(td) / "job.json"
+        jp.write_text(json.dumps(job))
+        res = tool("write", jp)
+    res["n_transients"] = len(tr)
+    return res
+
+
+# ---------- re-trim test (ADR 0046: stem .asd follows the full song's grid after any trim) ----------
+def retrim(proof, cut_s=0.5):
+    """Cut cut_s more off the start of one stem copy and rewrite its .asd with markers shifted by the cut."""
+    proof = Path(proof)
+    app = proof / "app"
+    stems = [p for p in audio_files(app) if stem_type(p.name) != "full" and not p.name.startswith(("Edge", "Retrim"))]
+    if not stems:
+        raise SystemExit("no stem to re-trim")
+    s = stems[0]
+    g = tool("read", s.with_name(s.name + ".asd"))
+    y, sr = sf.read(s, always_2d=True)
+    for i, cut in enumerate([cut_s, cut_s * 2], 1):  # trim, then re-trim further
+        out = app / f"Retrim{i} {s.name}"
+        sf.write(out, y[int(cut * sr):], sr, subtype="PCM_24")
+        mk = [[b, round(t - cut, 6)] for b, t in g["markers"] if t - cut >= 0]
+        if len(mk) < 2:
+            raise SystemExit("too few markers left after the cut")
+        clip_end = g["clip"]["LoopEnd"]
+        res = write_one(out, mk, g["warp"]["Mode"], 0.0, clip_end)
+        lp = proof / "ledger.json"
+        ledger = json.loads(lp.read_text()) if lp.exists() else {}
+        ledger[out.name + ".asd"] = res["sha256"]
+        lp.write_text(json.dumps(ledger, indent=2))
+        print(f"{out.name}: cut {cut:.2f}s, {len(mk)} markers shifted")
+
+
+# ---------- compare ----------
+def compare(proof):
+    proof = Path(proof)
+    live, app = proof / "live", proof / "app"
+    report, ok = {}, True
+    for p in audio_files(live):
+        a = tool("read", app / (p.name + ".asd"))
+        g = tool("read", live / (p.name + ".asd"))
+        dm = max(abs(x[1] - y[1]) * 1000 for x, y in zip(a["markers"], g["markers"]))
+        sr = sf.info(p).samplerate
+        lt = [t[0] for t in g["transients"]]
+        ot = np.array([t[0] for t in a["transients"]] or [10**12])
+        d = [abs(ot[np.argmin(abs(ot - x))] - x) / sr * 1000 for x in lt]
+        found = [x for x in d if x <= PASS["transient_match_ms"]]
+        r = {
+            "type": stem_type(p.name),
+            "markers_live": len(g["markers"]), "markers_ours": len(a["markers"]), "marker_max_ms": round(dm, 3),
+            "mode_live": g["warp"]["Mode"], "mode_ours": a["warp"]["Mode"],
+            "transients_live": len(lt), "transients_ours": len(a["transients"]),
+            "transient_recall": round(len(found) / len(lt), 3) if lt else None,
+            "transient_median_ms": round(float(np.median(found)), 2) if found else None,
+            "clip_live": g["clip"], "clip_ours": a["clip"],
+            "head_table_live": g["head_table"][:3], "has_tempo_estimate_live": g["has_tempo_estimate"],
+        }
+        r["pass"] = (dm <= PASS["marker_ms"] and r["mode_live"] == r["mode_ours"] and
+                     (r["type"] != "drums" or (r["transient_recall"] or 0) >= PASS["transient_recall_drums"]
+                      and (r["transient_median_ms"] or 99) <= PASS["transient_median_ms"]))
+        ok &= r["pass"]
+        report[p.name] = r
+        print(f"{'PASS' if r['pass'] else 'FAIL'} {r['type']:5s} markers Δ{dm:6.2f} ms  transients {len(a['transients']):4d}/{len(lt):4d} "
+              f"recall {r['transient_recall']}  median {r['transient_median_ms']} ms  {p.name}")
+    (proof / "report.json").write_text(json.dumps({"pass_marks": PASS, "all_pass": ok, "files": report}, indent=2))
+    print("ALL PASS" if ok else "SOME FAIL", "->", proof / "report.json")
+
+
+# ---------- tags ----------
+def tags(proof):
+    proof = Path(proof)
+    app = proof / "app"
+    if subprocess.run(["pgrep", "-x", "Live"], capture_output=True).returncode == 0:
+        raise SystemExit("Live is running; close it before writing tags (ADR 0055)")
+    known = set(tool("known")["keywords"])
+    assigns, new = [], set()
+    for p in audio_files(app):
+        kw = ["Key|A♯", "Key|Minor", "Format Proof|Test"]
+        if stem_type(p.name) == "drums":
+            kw.append("Drums|Breakbeat")
+        new |= {k for k in kw if k not in known}
+        assigns.append({"file": p.name, "keywords": kw})
+    with tempfile.TemporaryDirectory() as td:
+        jp = Path(td) / "tags.json"
+        jp.write_text(json.dumps({"folder": str(app), "assignments": assigns}, ensure_ascii=False))
+        res = tool("tags", jp)
+    print(f"tagged {res['files_tagged']} files; new tags this creates: {sorted(new) or 'none'}")
+
+
+# ---------- verify (after Live has opened PROOF/app) ----------
+def verify(proof):
+    proof = Path(proof)
+    ledger = json.loads((proof / "ledger.json").read_text())
+    changed = [n for n, h in ledger.items() if not (proof / "app" / n).exists() or sha(proof / "app" / n) != h]
+    print(f"{len(ledger) - len(changed)}/{len(ledger)} .asd files unchanged after Live")
+    for n in changed:
+        print("  CHANGED by Live:", n)
+    idx = tool("index", proof / "app")["entries"]
+    print(f"Live's index holds tags for {len(idx)} files in {proof / 'app'}")
+    (proof / "verify.json").write_text(json.dumps({"changed": changed, "index_entries": idx}, indent=2, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    cmd, *rest = sys.argv[1:] or ["help"]
+    fn = {"setup": setup, "write": write, "retrim": retrim, "compare": compare, "tags": tags, "verify": verify}.get(cmd)
+    if not fn:
+        print(__doc__)
+        sys.exit(2)
+    fn(*rest)
