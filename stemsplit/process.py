@@ -72,7 +72,10 @@ def process_track(
     recipes: dict | None = None,
     fade_ms: float = DEFAULT_FADE_MS,
     keep_silent: bool = False,
+    trim: bool = True,
 ) -> TrackResult:
+    """``trim=False`` (warp-first order, ADR 0035/0036): stems keep the full track's length so its warp
+    markers fit them; silence is cut later on the Mac, after warping. Silent stems are still flagged."""
     sr = separator.ckpt.sample_rate
     mix = decode_audio(audio_bytes, sr, suffix)
     stems = separator.separate(mix, recipes)
@@ -80,6 +83,9 @@ def process_track(
     result = TrackResult(ext=fmt, sample_rate=sr)
     for label, audio in stems.items():
         t = trim_silence(audio, sr, threshold_db, fade_ms)
+        if t.audio is not None and not trim:
+            result.audio[label] = encode(audio, sr, fmt)
+            continue
         result.trims[label] = (t.start, t.end)
         if t.audio is None:
             result.silent.append(label)
