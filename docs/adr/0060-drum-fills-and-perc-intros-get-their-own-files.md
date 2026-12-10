@@ -10,7 +10,12 @@ into its own file instead of being lost or left ahead of the 1:
 - **(perc):** the drum stem opens with percussion and no kick drum (hats, shakers, congas). That intro becomes
   `... (perc)`, and the main `(drm)` stem starts on the first downbeat where the kick comes in.
 
-How the proof finds them (tools/format_proof.py `drumsplit`): first drum sound above -20 dBFS; kick onsets from the
+Update (Andy, same day): the main `(drm)` stem starts at **the drop, where the bass comes in on the 1** (the full
+track's low end jumps). Every drums-only bar before it is `(perc)`, kick or not; a busy bar leading into the drop, or
+a lead-in under about a bar, is `(fill)`. A song can have several pieces, e.g. James Brown "Take Some Leave Some":
+perc, then fill, then drm. Bar lines always come from the full track's grid.
+
+How the first proof found them (tools/format_proof.py `drumsplit`): first drum sound above -20 dBFS; kick onsets from the
 band below 120 Hz; main start = first downbeat at or after the first kick. Anything before it is a perc intro when it
 has no kick and lasts at least about a bar, otherwise a fill.
 
