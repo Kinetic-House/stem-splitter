@@ -22,7 +22,7 @@ New folders, all on the M1 against the 4TB (ADR 0038):
    **upload** the full tracks to a Modal Volume (ADR 0039).
 5. **Split** on a burst of GPUs; stems keep the source format and download next to their full track.
 6. **Stem warp + silence strip**: for each song whose full-track warp passed or was re-saved by Andy (ADR 0040),
-   cut each stem back to the bar line (ADR 0036), then Live saves the full track's markers, shifted by the cut.
+   each stem's 1.1.1 is the first full-track downbeat where it has sound; its audio is cut at the first sound (ADR 0036), then Live saves the full track's markers, shifted by the cut.
 7. **Rename** full tracks, stems and their `.asd` files to the current standard, after Andy approves (ADR 0041).
 
 Existing stems are left as they are and keep the per-stem rules of ADR 0033/0034. Re-splitting the library the new
