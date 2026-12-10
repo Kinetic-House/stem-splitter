@@ -205,7 +205,7 @@ def bar_patterns(y, sr, beats, downs):
     return bars, P, np.array(loud), np.array(steady)
 
 
-def find_groove(bars, P, loud, steady, sim_thr=0.85, run=8, loud_frac=0.5, max_spread=0.06):
+def find_groove(bars, P, loud, steady, sim_thr=0.7, run=16, loud_frac=0.3, max_spread=0.06):  # tuned on Andy's 6 drops
     """Drop = first bar that starts `run` bars in a row which (a) look like the song's typical groove (cosine
     similarity to the median bar of the song's second half >= sim_thr), (b) are at least loud_frac of the song's
     median loudness and (c) keep a steady beat (beat-gap spread <= max_spread). Returns (bar index, sims)."""
@@ -253,17 +253,27 @@ def grid(folder):
         clear = best >= 1.8 or best == 0.0  # 0.0 = no bass step at all: bass plays from bar 1 (no intro)
         gb, P, loudv, stv = bar_patterns(y, sr, beats, downs)
         gi, sims = find_groove(gb, P, loudv, stv)
+        # confidence: the groove must clearly differ from what comes before it; a groove "from bar 1" or a flat
+        # similarity curve (abstract tracks like Numberzzz) goes on the listen list for Andy to mark
+        if gi is None:
+            gverdict = "LISTEN LIST (no steady groove found)"
+        elif gi == 0:
+            gverdict = "LISTEN LIST (groove from bar 1: confirm, or mark where it really starts)"
+        else:
+            contrast = float(np.mean(sims[gi:gi + 16]) - np.mean(sims[max(0, gi - 8):gi]))
+            gverdict = "clear" if contrast >= 0.15 else f"LISTEN LIST (weak change {contrast:.2f})"
         mism = mik and not (0.98 <= tempo / mik <= 1.02 or 0.98 <= tempo / (2 * mik) <= 1.02 or 0.98 <= 2 * tempo / mik <= 1.02)
         row = {"song": p.name, "tempo_beat_this": round(tempo, 2), "mik_tempo": mik and round(mik, 2), "grid_note": note,
                "first_downbeat": round(float(bars[0]), 3), "drop": round(float(bars[drop]), 3), "drop_bar": drop + 1,
                "bass_step": round(best, 2), "drop_verdict": ("no intro, bass from bar 1" if best == 0.0 else "clear") if clear else "LISTEN LIST",
                "tempo_verdict": "LISTEN LIST (Beat This vs MIK > 2%)" if mism else "ok",
                "bass_by_bar": [round(v, 2) for v in lv[:16]],
-               "groove_drop": None if gi is None else round(gb[gi], 3), "groove_bar": None if gi is None else gi + 1}
+               "groove_drop": None if gi is None else round(gb[gi], 3), "groove_bar": None if gi is None else gi + 1,
+               "groove_verdict": gverdict}
         out.append(row)
         print(f"{p.name}: tempo {tempo:.2f} (MIK {mik}), {note}; first downbeat {bars[0]:.2f}s; drop bar {drop + 1} at "
               f"{bars[drop]:.2f}s, bass step {best:.2f} -> {row['drop_verdict']}; tempo {row['tempo_verdict']}")
-        print(f"    steady-groove drop: {'none' if gi is None else f'bar {gi + 1} at {gb[gi]:.2f}s'}")
+        print(f"    steady-groove drop: {'none' if gi is None else f'bar {gi + 1} at {gb[gi]:.2f}s'} -> {gverdict}")
     (undo_dir(folder) / "grid.json").write_text(json.dumps(out, indent=1))
 
 
