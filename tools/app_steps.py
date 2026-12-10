@@ -328,6 +328,38 @@ def bass_entry(y, sr, beats, t_drop, max_bars=4, ratio_db=-6.0):
     return float(beats[kd + 4 * moved]), moved, prof
 
 
+def onset_envelope(y, sr, hop=256, n=1024):
+    """Spectral-flux onset envelope of the full mix (numpy only). Returns (env, seconds per frame)."""
+    mono = y.mean(axis=1).astype(np.float32)
+    frames = np.lib.stride_tricks.sliding_window_view(mono, n)[::hop] * np.hanning(n).astype(np.float32)
+    env = np.empty(len(frames), np.float32)
+    prev = None
+    for i in range(0, len(frames), 4096):  # in chunks to keep memory down
+        m = np.log1p(100 * np.abs(np.fft.rfft(frames[i:i + 4096], axis=1)))
+        d = np.diff(m, axis=0, prepend=m[:1] if prev is None else prev[None])
+        env[i:i + len(m)] = np.maximum(d, 0).sum(axis=1)
+        prev = m[-1]
+    return env, hop / sr
+
+
+def onset_snap(y, sr, markers, win=0.05, min_rise=1.5):
+    """Move each marker to the strongest onset within +-win s, if that onset clearly stands out (peak at least
+    min_rise x the window's median). Returns (markers, {beat: shift_s})."""
+    env, dt = onset_envelope(y, sr)
+    out, shifts = [], {}
+    for b, t in markers:
+        i0, i1 = max(0, int((t - win) / dt)), min(len(env), int((t + win) / dt) + 1)
+        seg = env[i0:i1]
+        if len(seg) > 2 and seg.max() >= min_rise * (np.median(seg) + 1e-9):
+            # n/2 offset: frame i covers samples i*hop .. i*hop+n, its centre is the onset time
+            nt = round((i0 + int(np.argmax(seg))) * dt + 512 / sr, 4)
+            if abs(nt - t) > 0.002:
+                shifts[b] = round(nt - t, 4)
+                t = nt
+        out.append([b, t])
+    return out, shifts
+
+
 def warp_full(folder, drops_json=None, only=None):
     """Step 4: the full song's warp map (.asd next to the song): 1.1.1 on the drop, a marker on every bar of the
     intro (negative beats) and every 8 bars after, ComplexPro. Drops Andy marked (listen list) win over the finder.
@@ -366,15 +398,17 @@ def warp_full(folder, drops_json=None, only=None):
                 checks.append(f"grid moved {frac:+.2f} beat to Andy's mark")
         else:
             t_drop = float(downs[int(np.argmin(abs(downs - t_drop)))])  # snap to the nearest downbeat of the grid
-        # One-bar-early check (Andy 22:14: Lonesome Road, I Need You Now had 1.1.1 a bar before the drop): the 1
-        # moves forward a bar while that bar's bass is well under the bass of the 8 bars after it.
+        # (bass_entry is kept but OFF: Andy 22:27, the 1 is the compositional bar start, not where the bass enters.)
         y, sr = sf.read(p, always_2d=True)
-        t_drop, moved, prof = bass_entry(y, sr, beats, t_drop)
-        if moved:
-            checks.append(f"moved {moved} bar(s) later to where the bass comes in")
-        print(f"  bass per bar from the 1 (dB): {prof}")
         mk = fp.full_song_markers(beats, downs, t_drop, every=32)
-        fp.write_one(p, mk, "ComplexPro", mk[0][0], mk[-1][0])
+        # Faint-drum genres (Andy 22:27, You Send Me "a little early"): every marker snaps to the strongest
+        # full-mix onset within 50 ms, so the 1 sits on the attack you hear, not on Beat This's 20 ms frame grid.
+        mk, shifts = onset_snap(y, sr, mk)
+        if shifts:
+            checks.append(f"1.1.1 snapped {shifts.get(0.0, 0) * 1000:+.0f} ms to the onset; {len(shifts)} markers snapped")
+        # Clip start on 1.1.1 (Andy 22:27 + warp-start-point rule): a drag from the browser starts on the 1; the
+        # audio before it stays in the file and the warp markers before it are kept.
+        fp.write_one(p, mk, "ComplexPro", 0.0, mk[-1][0])
         ledger[p.name] = _sha(asd)
         ledger_f.write_text(json.dumps(ledger, indent=1))
         back = fp.tool("read", asd)
