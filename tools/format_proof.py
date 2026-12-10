@@ -643,7 +643,7 @@ def tags(proof):
     known = set(tool("known")["keywords"])
     assigns, new = [], set()
     for p in audio_files(app):
-        kw = ["Key|A♯", "Key|Minor", "Format Proof|Test"]
+        kw = ["Key|A#m", "Format Proof|Test"]  # ADR 0062: one key tag, as in the names
         if stem_type(p.name) == "drums":
             kw.append("Drums|Breakbeat")
         new |= {k for k in kw if k not in known}
