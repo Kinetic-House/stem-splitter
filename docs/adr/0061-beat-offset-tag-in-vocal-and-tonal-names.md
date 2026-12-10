@@ -12,4 +12,6 @@ downbeat, in beats and signed, just before the type tag:
 The first sound snaps to the nearest 8th note (any beat or the "and" between), counted back from the drop.
 So in Ableton the offset tells Andy where to drop the clip without opening it.
 
-Open: order with clash tags (proposed `Song Alt 2 +1 (vox)`).
+Clash tags (Andy, same day): "Alt 2", "Alt 3" become **"V2", "V3"** in new names, and the beat number goes after
+it: `Song V2 +1 (vox)`. Open: whether the first copy is plain or V1. Renaming the existing library's Alt tags waits
+for Andy.
