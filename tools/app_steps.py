@@ -342,12 +342,15 @@ def onset_envelope(y, sr, hop=256, n=1024):
     return env, hop / sr
 
 
-def onset_snap(y, sr, markers, win=0.03, min_rise=1.5):
+def onset_snap(y, sr, markers, win=0.03, min_rise=1.5, fixed=()):
     """Move each marker to the strongest onset within +-win s, if that onset clearly stands out (peak at least
     min_rise x the window's median). Returns (markers, {beat: shift_s})."""
     env, dt = onset_envelope(y, sr)
     out, shifts = [], {}
     for b, t in markers:
+        if b in fixed:
+            out.append([b, t])
+            continue
         i0, i1 = max(0, int((t - win) / dt)), min(len(env), int((t + win) / dt) + 1)
         seg = env[i0:i1]
         if len(seg) > 2 and seg.max() >= min_rise * (np.median(seg) + 1e-9):
@@ -403,7 +406,7 @@ def warp_full(folder, drops_json=None, only=None):
         mk = fp.full_song_markers(beats, downs, t_drop, every=32)
         # Faint-drum genres (Andy 22:27, You Send Me "a little early"): every marker snaps to the strongest
         # full-mix onset within 30 ms, so the 1 sits on the attack you hear, not on Beat This's 20 ms frame grid.
-        mk, shifts = onset_snap(y, sr, mk)
+        mk, shifts = onset_snap(y, sr, mk, fixed=(0.0,) if key is not None else ())  # Andy's 1 isn't moved
         if shifts:
             checks.append(f"1.1.1 snapped {shifts.get(0.0, 0) * 1000:+.0f} ms to the onset; {len(shifts)} markers snapped")
         # Clip start on 1.1.1 (Andy 22:27 + warp-start-point rule): a drag from the browser starts on the 1; the
