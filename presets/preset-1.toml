@@ -35,6 +35,9 @@ onset_snap_s = 0.030         # markers snap to full-mix onsets; never the 1 Andy
 keep_hand_saved = true       # .asd hash ledger tells ours from Andy's
 
 [stems]                      # steps 6-7, ADR 0059-0061
+# Clip start (preview + drag) = the full song's beat nearest each stem's first sound over this level; the stem
+# keeps its full length and the full song's warp, audio before the start stays in the file (Andy 22:42/22:44).
+start_db = { drm = -20.0, fill = -20.0, perc = -20.0, vox = -40.0, ton = -40.0 }
 vox_ton_first_marker = "first_sound"   # -40 dB held 250 ms, 1 s of sound within 3 s
 bleed_db = 20.0
 split_drm_fill_perc = true
