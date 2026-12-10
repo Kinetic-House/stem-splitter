@@ -3,6 +3,8 @@
   python tools/app_steps.py trim FOLDER [--db -40]     step 2: strip silence in place (ADR 0064), Undo data kept
   python tools/app_steps.py undo-trim FOLDER           put the cut silence back, byte-exact audio
   python tools/app_steps.py strip-tags FOLDER          remove ALL tags and pictures (audio frames untouched)
+  python tools/app_steps.py grid FOLDER                step 3: tempo (Beat This), grid and drop per full song; read-only,
+                                                       writes grid.json to the state folder
 """
 import json
 import struct
@@ -169,6 +171,49 @@ def undo_trim(folder):
         print(f"restored {p.name}")
 
 
+# ---------- step 3: grid, tempo and drop (read-only) ----------
+def grid(folder):
+    sys.path.insert(0, str(Path(__file__).parent))
+    import format_proof as fp
+    folder = Path(folder)
+    out = []
+    for p in sorted(folder.glob("*.flac")):
+        if p.name.startswith("._"):
+            continue
+        beats, downs, note = fp.song_beats(p)
+        y, sr = sf.read(p, always_2d=True)
+        spb = float(np.median(np.diff(beats)))
+        tempo = 60.0 / spb
+        mik = fp.mik_grid_bpm(p)
+        low = fp._lowpass(y, sr, 150)
+        def rms(a, b):
+            seg = low[max(int(a * sr), 0):max(int(b * sr), 0)]
+            return float(np.sqrt(np.mean(seg ** 2))) if len(seg) else 0.0
+        bars = list(downs)
+        ends = bars[1:] + [bars[-1] + 4 * spb]
+        lv = [rms(a, b) for a, b in zip(bars, ends)]
+        med = float(np.median(lv)) or 1.0
+        lv = [v / med for v in lv]
+        drop, best = 0, 0.0
+        for i in range(1, min(len(lv), 33)):  # first 32 bars
+            pre = float(np.mean(lv[:i])); post = float(np.mean(lv[i:i + 4]))
+            sc = post / max(pre, 0.02)
+            if sc >= 1.35 and post >= 0.5 and sc > best:
+                best, drop = sc, i
+        clear = best >= 1.8 or best == 0.0
+        mism = mik and not (0.98 <= tempo / mik <= 1.02 or 0.98 <= tempo / (2 * mik) <= 1.02 or 0.98 <= 2 * tempo / mik <= 1.02)
+        row = {"song": p.name, "tempo_beat_this": round(tempo, 2), "mik_tempo": mik and round(mik, 2), "grid_note": note,
+               "first_downbeat": round(float(bars[0]), 3), "drop": round(float(bars[drop]), 3), "drop_bar": drop + 1,
+               "bass_step": round(best, 2), "drop_verdict": "clear" if clear else "LISTEN LIST",
+               "tempo_verdict": "LISTEN LIST (Beat This vs MIK > 2%)" if mism else "ok",
+               "bass_by_bar": [round(v, 2) for v in lv[:16]]}
+        out.append(row)
+        print(f"{p.name}: tempo {tempo:.2f} (MIK {mik}), {note}; first downbeat {bars[0]:.2f}s; drop bar {drop + 1} at "
+              f"{bars[drop]:.2f}s, bass step {best:.2f} -> {row['drop_verdict']}; tempo {row['tempo_verdict']}")
+        print("    bass by bar:", row["bass_by_bar"])
+    (undo_dir(folder) / "grid.json").write_text(json.dumps(out, indent=1))
+
+
 if __name__ == "__main__":
     cmd, *rest = sys.argv[1:] or ["help"]
     if cmd == "trim":
@@ -176,6 +221,8 @@ if __name__ == "__main__":
         if "--db" in rest:
             db = float(rest[rest.index("--db") + 1]); rest = rest[:rest.index("--db")]
         trim(rest[0], db)
+    elif cmd == "grid":
+        grid(rest[0])
     elif cmd == "strip-tags":
         strip_tags(rest[0])
     elif cmd == "undo-trim":
