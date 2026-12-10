@@ -19,7 +19,12 @@ them as written, as far as it was tried.
 
 ## Decision
 
-- The app writes every `.asd` (full tracks and stems) itself, with transients from our own onset detection.
+- The app writes every `.asd` (full tracks and stems) itself, with transients from our own onset detection. AbleKit
+  is a library inside the app (or its writer is ported); no Live save is involved.
+- The full song's `.asd` is the grid reference for all its stems. A stem's warp is the full song's markers shifted by
+  however much audio was trimmed from the stem's start (ADR 0036). Whenever a stem is trimmed or re-trimmed later, the
+  app reads the full song's `.asd` again and rewrites the stem's `.asd` with the new shift, so the stem stays on the
+  full song's grid.
 - For now Live opens only the test-run songs, as a check that the files load, play on the grid and keep their markers
   (Beats mode on drums included).
 - Goal: drop that check and never need Ableton.

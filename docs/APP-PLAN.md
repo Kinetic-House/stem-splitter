@@ -3,8 +3,9 @@
 Design: ADR 0043 to 0050 (2026-12-10). Steps run in this order; each ends with something Andy can try.
 
 1. **Prove app-written `.asd` files (ADR 0046).** On 5 songs (full track + stems, drums in Beats mode), write `.asd`
-   files with AbleKit from our planned warps and onset-detected transients, with no Live save. Andy opens them in
-   Live 12: do they load, sit on the grid, keep their markers, and stay unchanged after Live closes? If not, fall back
+   files with AbleKit from our planned warps and onset-detected transients, with no Live save. Include a stem that is
+   trimmed, then re-trimmed, with its `.asd` rewritten from the full song's markers shifted by the cut. Andy opens them
+   in Live 12: do they load, sit on the full song's grid, keep their markers, and stay unchanged after Live closes? If not, fall back
    to Live saving (16" as optional second worker) and revisit.
 2. **Engine.** One resumable per-folder job (state file next to the folder) that chains the existing steps: health
    check, true-duplicate detection by audio (ADR 0050), downbeats, full-track warp plan, `.asd` write, upload + Modal
