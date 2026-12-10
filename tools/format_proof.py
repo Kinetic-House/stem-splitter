@@ -15,6 +15,7 @@ at $ASDTOOL or tools/asdtool/bin/asdtool.
 """
 import hashlib
 import json
+import re
 import os
 import shutil
 import subprocess
@@ -346,8 +347,43 @@ def _env(y, sr, ms=5):
     return m, sr / n
 
 
-def stem_offset(full, stem, sr):
-    """Seconds into the full mix where the (trimmed) stem file starts, by envelope cross-correlation."""
+def flac_tags(path):
+    """Vorbis comments of a FLAC file as a dict (lower-case keys); {} for other files. Pure Python, no mutagen."""
+    path = Path(path)
+    if path.suffix.lower() != ".flac":
+        return {}
+    out = {}
+    with open(path, "rb") as f:
+        if f.read(4) != b"fLaC":
+            return {}
+        last = False
+        while not last:
+            h = f.read(4)
+            if len(h) < 4:
+                break
+            last, kind, n = bool(h[0] & 0x80), h[0] & 0x7F, int.from_bytes(h[1:4], "big")
+            data = f.read(n)
+            if kind == 4:
+                vl = int.from_bytes(data[:4], "little")
+                i = 4 + vl
+                cnt = int.from_bytes(data[i:i + 4], "little"); i += 4
+                for _ in range(cnt):
+                    ln = int.from_bytes(data[i:i + 4], "little"); i += 4
+                    k, _, v = data[i:i + ln].decode("utf-8", "replace").partition("=")
+                    out[k.lower()] = v
+                    i += ln
+                break
+    return out
+
+
+def stem_offset(full, stem, sr, path=None):
+    """Seconds into the full mix where the (trimmed) stem file starts. Uses the splitter's trim tag
+    (STEMSPLIT_TRIM_SAMPLES = "start,end" samples cut) when the stem has one; cross-correlation guessed wrong on
+    3 of 12 test stems. Falls back to envelope cross-correlation."""
+    if path is not None:
+        t = flac_tags(path).get("stemsplit_trim_samples", "")
+        if re.fullmatch(r"\d+,\d+", t.strip()):
+            return int(t.split(",")[0]) / sr
     fe, fps = _env(full, sr)
     se, _ = _env(stem[: int(sr * 60)], sr)
     se = se - se.mean()
@@ -365,7 +401,7 @@ def plan_anchor(full_path, drum_path, tonal_path=None, threshold_db=-20.0):
     yf, sr = sf.read(full_path, always_2d=True)
     yd, _ = sf.read(drum_path, always_2d=True)
     yd = yd / (np.abs(yd).max() or 1.0)  # threshold relative to the stem's own peak
-    off = stem_offset(yf, yd, sr)
+    off = stem_offset(yf, yd, sr, drum_path)
     thr = 10 ** (threshold_db / 20)
 
     def loud(y, t, o):  # peak in the 100 ms after time t (full-mix time), for a stem starting at o
@@ -395,7 +431,7 @@ def plan_anchor(full_path, drum_path, tonal_path=None, threshold_db=-20.0):
         if tonal_path:
             yt, _ = sf.read(tonal_path, always_2d=True)
             yt = yt / (np.abs(yt).max() or 1.0)
-            to = stem_offset(yf, yt, sr)
+            to = stem_offset(yf, yt, sr, tonal_path)
             rhythmic = np.mean([loud(yt, t, to) >= thr for t in intro]) >= 0.5
         if steady and rhythmic:
             first = int(np.argmin(abs(beats - downs[0])))
@@ -437,7 +473,7 @@ def regrid(proof, song_substring):
             off = 0.0
         else:
             yp, _ = sf.read(p, always_2d=True)
-            off = stem_offset(yf, yp, sr)
+            off = stem_offset(yf, yp, sr, p)
         mk = [[b, round(t - off, 4)] for b, t in markers if t - off >= 0]
         cut = [m for m in markers if m[1] - off < 0]
         if cut and mk:  # marker at the stem's first sample, on the cut segment's tempo
@@ -496,8 +532,7 @@ def drumsplit(proof, src="live"):
     """ADR 0060 test. For each full song + (drm) stem in PROOF/<src> (plus (ton) if present), find the main drop and
     cut what comes before it into pieces: an upbeat lead-in before the first downbeat -> (fill); whole bars before
     the drop -> (perc); a busy last intro bar right before the drop -> its own (fill). The drop is the first downbeat
-    with the biggest jump in bass (<150 Hz of the tonal stem, else the full track; Andy: the drop has more
-    bass). Bar lines come from the full track's grid; the drum stem only says what plays in each bar.
+    with the biggest jump in the full track's bass (<150 Hz; Andy: the drop has more bass). Bar lines come from the full track's grid; the drum stem only says what plays in each bar.
     Writes cut copies + a per-bar table into PROOF/drumsplit/<src>; originals untouched."""
     proof = Path(proof)
     live, out = proof / src, proof / "drumsplit" / src
@@ -516,7 +551,7 @@ def drumsplit(proof, src="live"):
         beats, downs = np.asarray(beats, float), np.asarray(downs, float)
         yf, sr = sf.read(full, always_2d=True)
         yd, _ = sf.read(drum, always_2d=True)
-        off = stem_offset(yf, yd, sr)
+        off = stem_offset(yf, yd, sr, drum)
         ydn = yd / (np.abs(yd).max() or 1.0)
         loud_idx = np.where(np.abs(yd).max(axis=1) >= 10 ** (-20 / 20))[0]
         if not len(loud_idx):
@@ -525,21 +560,22 @@ def drumsplit(proof, src="live"):
         onsets = np.array([off + f / sr for f, _ in transients(drum, delta=0.005, gap_ms=20.0, k=4)])
         spb = float(np.median(np.diff(beats)))
         bars = [d for d in downs if d >= t_first - 0.06]
-        # bass energy per bar from the FULL track (Andy: the drop has more bass), relative to the song's median bar
-        # bass from the TONAL stem when there is one (the full track's low end also holds the kick)
-        if ton:
-            yt, _ = sf.read(ton, always_2d=True)
-            toff = stem_offset(yf, yt, sr)
-            lowf = np.concatenate([np.zeros(max(int(toff * sr), 0)), _lowpass(yt, sr, 150)])
-        else:
-            lowf = _lowpass(yf, sr, 150)
+        # bass per bar, relative to the song's median bar: from the FULL track (used for the drop; run 2 on Andy's
+        # 6 songs matched best) and from the tonal stem (reported only: some songs have no bass under an intro groove)
+        def bar_levels(x):
+            vals = [rms(x, d, e) for d, e in zip(bars, ends)]
+            m = float(np.median([rms(x, a, b) for a, b in zip(downs[:-1], downs[1:])])) or 1.0
+            return [round(v / m, 2) for v in vals]
         def rms(x, a, b):
             seg = x[max(int(a * sr), 0):max(int(b * sr), 0)]
             return float(np.sqrt(np.mean(seg ** 2))) if len(seg) else 0.0
         ends = bars[1:] + [bars[-1] + 4 * spb] if bars else []
-        low = [rms(lowf, d, e) for d, e in zip(bars, ends)]
-        song_bars = [rms(lowf, a, b) for a, b in zip(downs[:-1], downs[1:])]
-        med = float(np.median(song_bars)) if song_bars else 1.0
+        low = bar_levels(_lowpass(yf, sr, 150))
+        tlow = None
+        if ton:
+            yt, _ = sf.read(ton, always_2d=True)
+            toff = stem_offset(yf, yt, sr, ton)
+            tlow = bar_levels(np.concatenate([np.zeros(max(int(toff * sr), 0)), _lowpass(yt, sr, 150)]))
         # kicks: drum onsets whose <100 Hz peak is near the level of the song's real kicks (calibrated on the loud half)
         lowd = np.abs(_lowpass(yd, sr, 100))
         lp = np.array([lowd[max(int((t - off) * sr), 0):max(int((t - off) * sr), 0) + int(0.05 * sr)].max(initial=0) for t in onsets])
@@ -549,7 +585,7 @@ def drumsplit(proof, src="live"):
         for i, (d, e) in enumerate(zip(bars, ends)):
             sel = (onsets >= d - 0.03) & (onsets < e - 0.03)
             rows.append({"bar": i + 1, "t": round(float(d), 3), "kicks": int((sel & is_kick).sum()), "hits": int(sel.sum()),
-                         "bass": round(low[i] / (med or 1.0), 2)})
+                         "bass": low[i], "ton_bass": None if tlow is None else tlow[i]})
         # drop: the biggest step up in bass within the first 16 bars (next 4 bars vs all bars before), if it is a real
         # jump (>= 1.35x) into a normal bass level (>= 50% of the song's median); otherwise the bass is there from bar 1
         main = rows[0] if rows else None
@@ -588,7 +624,7 @@ def drumsplit(proof, src="live"):
         print(f"{drum.name}: first sound {t_first:.2f}s, drop {t_main:.2f}s ({row['pre_beats']} beats before)")
         for k, a, b, nb in row["pieces"]:
             print(f"    {k}: {a:.2f}-{b:.2f}s ({nb} beats)")
-        print("    bars (kicks/hits/bass vs song median):", " ".join(f"{r['bar']}:{r['kicks']}k/{r['hits']}h/{r['bass']}" for r in rows[:12]))
+        print("    bars (kicks/hits/full bass/tonal bass vs song median):", " ".join(f"{r['bar']}:{r['kicks']}k/{r['hits']}h/{r['bass']}/{r['ton_bass']}" for r in rows[:12]))
         seen = {}
         for k, a, b in pieces:
             seen[k] = seen.get(k, 0) + 1
