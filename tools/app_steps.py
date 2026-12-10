@@ -342,7 +342,7 @@ def onset_envelope(y, sr, hop=256, n=1024):
     return env, hop / sr
 
 
-def onset_snap(y, sr, markers, win=0.05, min_rise=1.5):
+def onset_snap(y, sr, markers, win=0.03, min_rise=1.5):
     """Move each marker to the strongest onset within +-win s, if that onset clearly stands out (peak at least
     min_rise x the window's median). Returns (markers, {beat: shift_s})."""
     env, dt = onset_envelope(y, sr)
@@ -390,19 +390,19 @@ def warp_full(folder, drops_json=None, only=None):
             t_drop, why = (gb[gi], "steady-groove finder") if gi is not None else (float(downs[0]), "first downbeat")
         checks = []
         if key is not None:
-            # Off-beat check (Andy 22:14: Lucille, You Send Me grids sat on the upbeat). Andy's marked time is the
-            # beat; if Beat This's nearest beat is more than a quarter beat away, move the whole grid by that
-            # fraction of each local beat (keeps the drift), then the marked beat is 1.1.1, no downbeat snap.
-            beats, t_drop, frac = phase_to_mark(beats, t_drop)
-            if frac:
-                checks.append(f"grid moved {frac:+.2f} beat to Andy's mark")
+            # Andy's marks are by ear (+-0.2 s), so they pick WHICH beat is the 1; the beat itself stays Beat This's
+            # (moving the whole grid to the mark put it a quarter beat off the real beats, 22:30 run).
+            k = int(np.argmin(abs(np.asarray(beats) - t_drop)))
+            if abs(beats[k] - t_drop) > 0.02:
+                checks.append(f"1 on the Beat This beat {beats[k] - t_drop:+.2f} s from the mark")
+            t_drop = float(beats[k])
         else:
             t_drop = float(downs[int(np.argmin(abs(downs - t_drop)))])  # snap to the nearest downbeat of the grid
         # (bass_entry is kept but OFF: Andy 22:27, the 1 is the compositional bar start, not where the bass enters.)
         y, sr = sf.read(p, always_2d=True)
         mk = fp.full_song_markers(beats, downs, t_drop, every=32)
         # Faint-drum genres (Andy 22:27, You Send Me "a little early"): every marker snaps to the strongest
-        # full-mix onset within 50 ms, so the 1 sits on the attack you hear, not on Beat This's 20 ms frame grid.
+        # full-mix onset within 30 ms, so the 1 sits on the attack you hear, not on Beat This's 20 ms frame grid.
         mk, shifts = onset_snap(y, sr, mk)
         if shifts:
             checks.append(f"1.1.1 snapped {shifts.get(0.0, 0) * 1000:+.0f} ms to the onset; {len(shifts)} markers snapped")

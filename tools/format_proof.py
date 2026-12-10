@@ -723,7 +723,10 @@ def full_song_markers(beats, downs, t_drop, every=32, tol=0.03):
     last = [float(len(rb) - 1 - kd), round(float(rb[-1]), 4)]
     if pts[-1] != last:
         pts.append(last)
-    return [[b, t] for b, t in _dp(pts, tol)]
+    # 1.1.1 always keeps its own marker (otherwise Live interpolates the 1 and the clip start lands 10-20 ms off)
+    z = next(i for i, q in enumerate(pts) if q[0] == 0.0)
+    keep = (_dp(pts[:z + 1], tol)[:-1] if z else []) + _dp(pts[z:], tol)
+    return [[b, t] for b, t in keep]
 
 
 def derive_markers(full_mk, a, b, t0):
