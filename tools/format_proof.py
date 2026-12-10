@@ -401,7 +401,7 @@ def plan_anchor(full_path, drum_path, tonal_path=None, threshold_db=-20.0):
             first = int(np.argmin(abs(beats - downs[0])))
             return {"anchor": first, "beats": beats, "why": "intro grooves (steady + rhythmic)", "drum_offset": off}
         why += f"; intro loose (beat-gap spread {np.std(ibi) / np.mean(ibi):.1%})"
-    return {"anchor": entry, "beats": beats, "why": why, "drum_offset": off}
+    return {"anchor": entry, "beats": beats, "why": why, "drum_offset": off, "loose_intro": entry > 0}
 
 
 def regrid(proof, song_substring):
@@ -438,10 +438,27 @@ def regrid(proof, song_substring):
         if len(mk) < 2:
             print(f"  skip {p.name}: too few markers after offset {off:.2f}s")
             continue
+        start_beat = 0.0
+        if p != full and stem_type(p.name) != "drums" and plan.get("loose_intro"):
+            # ADR 0059: vox/ton in a loose-intro song. Marker 1 at the stem's first sound above -20 dBFS, on the beat
+            # nearest to it counted back from the drop at the first section's tempo; marker 2 on the drop's downbeat.
+            # Bars keep their place, so the first sound may sit on beat 2, 3 or 4 of bar 1.
+            yp, _ = sf.read(p, always_2d=True)
+            loud_idx = np.where(np.abs(yp).max(axis=1) >= 10 ** (-20 / 20))[0]
+            t_drop = markers[0][1]
+            if len(loud_idx):
+                t_fs = off + loud_idx[0] / sr
+                if t_fs < t_drop - 0.05:
+                    spb = (markers[1][1] - markers[0][1]) / (markers[1][0] - markers[0][0])
+                    back = max(1, int(round((t_drop - t_fs) / spb)))
+                    b1 = (4 - back % 4) % 4  # position of the first sound inside bar 1
+                    shift = b1 + back       # the drop's beat number in this stem
+                    mk = [[float(b1), round(t_fs - off, 4)]] + [[b + shift, round(t - off, 4)] for b, t in markers if t - off >= 0]
+                    start_beat = float(b1)
         mode = "Beats" if stem_type(p.name) == "drums" else "ComplexPro"
         det = {"delta": 0.005, "gap_ms": 20.0, "k": 4} if mode == "Beats" else None
-        write_one(dst, mk, mode, 0.0, mk[-1][0], detect=det)
-        print(f"  {p.name}: starts {off:.2f}s into the song, {len(mk)} markers, {mode}")
+        write_one(dst, mk, mode, start_beat, mk[-1][0], detect=det)
+        print(f"  {p.name}: starts {off:.2f}s into the song, {len(mk)} markers, {mode}, first marker {mk[0]}")
 
 
 # ---------- tags ----------
