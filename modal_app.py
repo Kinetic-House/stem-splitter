@@ -131,7 +131,7 @@ def main(
     tracks = tracks[: b.allowed]
     print(f"checking {len(tracks)} files can be decoded...")
     tracks, unreadable = batch.split_unreadable(tracks)
-    splitter = Splitter.with_options(max_containers=gpus) if gpus else Splitter()
+    splitter = Splitter.with_options(max_containers=gpus)() if gpus else Splitter()
     if warp_first:
         upload(tracks)
 
