@@ -566,7 +566,15 @@ def regrid(proof, song_substring):
             yp, _ = sf.read(p, always_2d=True)
             t_drop = markers[0][1]
             t_fs = first_sound(yp, yf, off, sr)  # -40 dB, sustained, not bleed (Andy)
-            if t_fs is not None:
+            if t_fs is not None and t_fs > t_drop + 0.05:
+                # first sound after the drop (e.g. singing starts at bar 9): clip starts on it too, markers from the
+                # full song's grid, bar position kept
+                end_t = off + len(yp) / sr
+                mk, b1 = derive_markers(markers, t_fs, end_t, off)
+                mk = [[round(float(b), 4), t] for b, t in mk]
+                start_beat = float(mk[0][0])
+                print(f"    first sound after the drop at {t_fs:.2f}s; name tag (ADR 0061): {offset_tag(b1) or '(none, starts on the 1)'}")
+            elif t_fs is not None:
                 if t_fs < t_drop - 0.05:
                     spb = (markers[1][1] - markers[0][1]) / (markers[1][0] - markers[0][0])
                     back = max(0.5, round(2 * (t_drop - t_fs) / spb) / 2)  # snapped to 8ths (Andy)
