@@ -1,6 +1,6 @@
 # Build plan: the stem pipeline as one app
 
-Design: ADR 0043 to 0055 (2026-12-10). Review: docs/PLAN-REVIEW.md. Steps run in this order, and each one ends with
+Design: ADR 0043 to 0056 (2026-12-10). Review: docs/PLAN-REVIEW.md. Steps run in this order, and each one ends with
 something Andy can try. Not touched by this work: the Motown warp run in progress on the M1.
 
 ## Step 1: format proof (ADR 0046, 0055)
@@ -16,6 +16,12 @@ packaged as an osx-arm64 helper on the Mac:
 - Hash every file, open and close them in Live, and check that nothing changed.
 
 If this fails, fall back to Live saving (with the 16" as an optional second worker) and revisit.
+
+## Step 2: model bake-off (ADR 0056)
+
+On the same songs, run BS-RoFormer SW alone against per-stem chains: a vocal specialist (Mel-RoFormer) first,
+a drum specialist on the remainder, tonal = what's left, plus SubRoformer. Andy compares them by ear. Cost per song
+is reported for each, and the winner becomes the default chain.
 
 ## Release 1
 

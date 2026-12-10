@@ -7,4 +7,4 @@ One file per decision, named `NNNN-short-title.md`. Each records context, the de
 0043 browser page on the M1 · 0044 test run first · 0045 unattended through rename · 0046 app writes .asd ·
 0047 warp fixer in the page · 0048 settings presets and rule versions · 0049 cost cap and Mac notifications ·
 0050 Stems subfolder, true duplicates, browser tags · 0051 run details · 0052 silent settings, break finder ·
-0053 one tempo range and feel · 0054 analysis tags · 0055 review changes adopted. Build plan: docs/APP-PLAN.md.
+0053 one tempo range and feel · 0054 analysis tags · 0055 review changes adopted · 0056 model per stem type. Build plan: docs/APP-PLAN.md.
