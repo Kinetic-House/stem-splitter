@@ -15,6 +15,11 @@ track's low end jumps). Every drums-only bar before it is `(perc)`, kick or not;
 a lead-in under about a bar, is `(fill)`. A song can have several pieces, e.g. James Brown "Take Some Leave Some":
 perc, then fill, then drm. Bar lines always come from the full track's grid.
 
+Warp (Andy, same day): every (fill) and (perc) file gets the full song's warp map, cut to its piece and shifted by
+the cut, in Beats mode with dense transients, so it plays on the same grid as the (drm) stem when dragged in. A
+piece that starts on an upbeat gets its first marker at its first sound, snapped to the nearest 8th, keeping its
+place in the bar (like ADR 0059), and its name carries the beat offset (ADR 0061), e.g. `... -1 (fill)`.
+
 How the first proof found them (tools/format_proof.py `drumsplit`): first drum sound above -20 dBFS; kick onsets from the
 band below 120 Hz; main start = first downbeat at or after the first kick. Anything before it is a perc intro when it
 has no kick and lasts at least about a bar, otherwise a fill.

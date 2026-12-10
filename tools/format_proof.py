@@ -528,6 +528,36 @@ def _kick_times(y, sr, thr_db=-20.0):
     return np.where(on)[0] * 0.005
 
 
+def piece_markers(beats, downs, a, b, t0, every=4):
+    """Warp markers for a piece cut from song time a to b, whose file starts at song time t0, on the FULL song's
+    grid (Andy: fills/intros use the same warp map as the full song). Beat numbers keep the bar position: a piece
+    starting on an upbeat gets its first marker at its first sound, snapped to the nearest 8th, on beat 2/3/4 (or an
+    'and') of bar 1. Returns (markers [[beat, sec in file]], bar position of the first marker)."""
+    spb = float(np.median(np.diff(beats)))
+    down_set = {round(float(d), 3) for d in downs}
+    is_down = np.array([round(float(t), 3) in down_set for t in beats])
+    k0 = int(np.searchsorted(beats, a - spb / 4))  # first grid beat at/after the piece start (within a 16th)
+    if k0 >= len(beats):
+        return [], 0.0
+    nxt = next((k for k in range(k0, len(beats)) if is_down[k]), k0)
+    pos0 = (4 - (nxt - k0) % 4) % 4  # bar position of beat k0 (0 = downbeat)
+    num = lambda k: float(pos0 + (k - k0))
+    keep = [k for k in range(k0, len(beats)) if beats[k] <= b + 0.02 and (is_down[k] or k == k0)]
+    keep = [k for i, k in enumerate(keep) if i == 0 or (is_down[k] and (num(k) - pos0) % (every if every > 4 else 4) == 0)
+            and (every <= 4 or round(num(k) - num(keep[0])) % every < 4)]
+    mk = [[num(k), round(float(beats[k]) - t0, 4)] for k in keep]
+    lead = (beats[k0] - a) / spb
+    if lead >= 0.25:  # first sound clearly before beat k0: its own first marker on the nearest 8th
+        back = max(0.5, round(lead * 2) / 2)
+        mk.insert(0, [num(k0) - back, round(a - t0, 4)])
+    shift = 4 * np.ceil(-mk[0][0] / 4) if mk and mk[0][0] < 0 else 0.0  # keep beat numbers >= 0, bars aligned
+    mk = [[m[0] + shift, m[1]] for m in mk]
+    end_t = min(b, float(beats[-1]))
+    if mk and end_t - t0 > mk[-1][1] + spb / 2:
+        mk.append([round(mk[-1][0] + (end_t - t0 - mk[-1][1]) / spb, 4), round(end_t - t0, 4)])
+    return mk, (mk[0][0] % 4 if mk else 0.0)
+
+
 def drumsplit(proof, src="live"):
     """ADR 0060 test. For each full song + (drm) stem in PROOF/<src> (plus (ton) if present), find the main drop and
     cut what comes before it into pieces: an upbeat lead-in before the first downbeat -> (fill); whole bars before
@@ -626,12 +656,24 @@ def drumsplit(proof, src="live"):
             print(f"    {k}: {a:.2f}-{b:.2f}s ({nb} beats)")
         print("    bars (kicks/hits/full bass/tonal bass vs song median):", " ".join(f"{r['bar']}:{r['kicks']}k/{r['hits']}h/{r['bass']}/{r['ton_bass']}" for r in rows[:12]))
         seen = {}
+        dense = {"delta": 0.005, "gap_ms": 20.0, "k": 4}
         for k, a, b in pieces:
             seen[k] = seen.get(k, 0) + 1
             tag = k if seen[k] == 1 else f"{k} {seen[k]}"
             ia, ib = max(int((a - off) * sr) - int(0.01 * sr), 0), int((b - off) * sr)
-            sf.write(out / drum.name.replace("(drm)", f"({tag})"), yd[ia:ib], sr, subtype="PCM_24")
-        sf.write(out / drum.name, yd[int((t_main - off) * sr):], sr, subtype="PCM_24")
+            mk, b1 = piece_markers(beats, downs, a, b, off + ia / sr, every=4)
+            name = drum.name.replace("(drm)", f"{offset_tag(b1) + ' ' if offset_tag(b1) else ''}({tag})")
+            dst = out / name
+            sf.write(dst, yd[ia:ib], sr, subtype="PCM_24")
+            if len(mk) >= 2:
+                write_one(dst, mk, "Beats", mk[0][0], mk[-1][0], detect=dense)
+            print(f"    wrote {name}: first marker {mk[0] if mk else None}, {len(mk)} markers")
+        im = int((t_main - off) * sr)
+        dst = out / drum.name
+        sf.write(dst, yd[im:], sr, subtype="PCM_24")
+        mk, _ = piece_markers(beats, downs, t_main, off + len(yd) / sr, off + im / sr, every=32)
+        if len(mk) >= 2:
+            write_one(dst, mk, "Beats", mk[0][0], mk[-1][0], detect=dense)
     (out / "drumsplit.json").write_text(json.dumps(report, indent=1))
 
 # ---------- tags ----------
