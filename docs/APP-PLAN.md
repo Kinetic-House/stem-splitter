@@ -1,6 +1,6 @@
 # Build plan: the stem pipeline as one app
 
-Design: ADR 0043 to 0062 (2026-12-10). Reviews: docs/PLAN-REVIEW.md and docs/PLAN-REVIEW-2.md, both adopted
+Design: ADR 0043 to 0063 (2026-12-10). Reviews: docs/PLAN-REVIEW.md and docs/PLAN-REVIEW-2.md, both adopted
 (ADR 0055, 0057). Input is FLAC or WAV only, and every stem is FLAC. Steps run in this order, and each one ends with
 something Andy can try. Not touched by this work: the Motown warp run in progress on the M1.
 
@@ -86,3 +86,5 @@ the Live check is dropped from the test run.
 
 Note (Andy, 2026-12-10): all Macs run Live 12.4.16 with auto-update off. When Andy moves to Live 13, re-run the format
 proof once before trusting app-written .asd files there.
+
+Release 2 also adds the watch folder (ADR 0063): songs dropped into a watched Places folder are queued automatically.
