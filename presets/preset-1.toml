@@ -33,6 +33,7 @@ beats = "regularised_from_drop"   # adaptive walk, Beat This beat taken within 1
 drift_tolerance_s = 0.030    # Douglas-Peucker on downbeats
 drift_marker_every_bars = 8  # at most one drift marker per 8 bars
 felt_half_time = "per song"  # e.g. swung blues (Lucille ~76): grid on every 2nd beat
+swung_kick_markers = "per song"  # heavily swung (Lucille): a marker on the kick every 4 beats, not the 8-bar rule
 onset_snap_s = 0.030         # markers snap to full-mix onsets; never the 1 Andy marked
 keep_hand_saved = true       # .asd hash ledger tells ours from Andy's
 

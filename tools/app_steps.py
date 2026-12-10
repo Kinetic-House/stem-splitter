@@ -365,7 +365,7 @@ def onset_snap(y, sr, markers, win=0.03, min_rise=1.5, fixed=()):
     return out, shifts
 
 
-def warp_full(folder, drops_json=None, only=None, half=None):
+def warp_full(folder, drops_json=None, only=None, half=None, kick_bars=None):
     """Step 4: the full song's warp map (.asd next to the song): 1.1.1 on the drop, a marker on every bar of the
     intro (negative beats) and every 8 bars after, ComplexPro. Drops Andy marked (listen list) win over the finder.
     Skips a song whose .asd Andy saved by hand in Live (ADR 0051)."""
@@ -412,9 +412,26 @@ def warp_full(folder, drops_json=None, only=None, half=None):
             beats = b[k1 % 2::2]
             checks.append("felt half time")
         mk = fp.full_song_markers(beats, downs, t_drop, every=32)
+        kick_mode = bool(kick_bars and any(h.strip().lower() in p.name.lower() for h in kick_bars.split(",")))
+        if kick_mode:
+            # Heavily swung songs (Andy 23:32, Lucille): a marker on the kick every 4 beats instead of the
+            # 8-bar drift rule; each bar's marker snaps to the nearest kick within 60 ms (the 1 Andy marked stays).
+            rb, kd = fp.regular_beats(beats, t_drop)
+            kicks = fp._kick_times(y, sr)
+            mk = []
+            for k in range(len(rb)):
+                if (k - kd) % 4 and k not in (0, len(rb) - 1):
+                    continue
+                t = float(rb[k])
+                if kicks.size and not (k == kd and key is not None):
+                    j = int(np.argmin(abs(kicks - t)))
+                    if abs(kicks[j] - t) <= 0.06:
+                        t = float(kicks[j])
+                mk.append([float(k - kd), round(t, 4)])
+            checks.append(f"kick marker every 4 beats ({len(mk)} markers)")
         # Faint-drum genres (Andy 22:27, You Send Me "a little early"): every marker snaps to the strongest
         # full-mix onset within 30 ms, so the 1 sits on the attack you hear, not on Beat This's 20 ms frame grid.
-        mk, shifts = onset_snap(y, sr, mk, fixed=(0.0,) if key is not None else ())  # Andy's 1 isn't moved
+        mk, shifts = (mk, {}) if kick_mode else onset_snap(y, sr, mk, fixed=(0.0,) if key is not None else ())  # Andy's 1 isn't moved
         if shifts:
             checks.append(f"1.1.1 snapped {shifts.get(0.0, 0) * 1000:+.0f} ms to the onset; {len(shifts)} markers snapped")
         # Clip start on 1.1.1 (Andy 22:27 + warp-start-point rule): a drag from the browser starts on the 1; the
@@ -558,8 +575,10 @@ if __name__ == "__main__":
         only = rest[rest.index("--only") + 1] if "--only" in rest else None
         pos = [r for i, r in enumerate(rest) if r != "--only" and (i == 0 or rest[i - 1] != "--only")]
         half = rest[rest.index("--half") + 1] if "--half" in rest else None
-        pos = [r for i, r in enumerate(rest) if r != "--half" and (i == 0 or rest[i - 1] != "--half")]
-        warp_full(pos[0], pos[1] if len(pos) > 1 else None, only, half)
+        kick = rest[rest.index("--kick-bars") + 1] if "--kick-bars" in rest else None
+        flags = ("--only", "--half", "--kick-bars")
+        pos = [r for i, r in enumerate(rest) if r not in flags and (i == 0 or rest[i - 1] not in flags)]
+        warp_full(pos[0], pos[1] if len(pos) > 1 else None, only, half, kick)
     elif cmd == "warp-stems":
         warp_stems(rest[0], rest[2] if len(rest) > 2 and rest[1] == "--only" else None)
     elif cmd == "tune-drop":
