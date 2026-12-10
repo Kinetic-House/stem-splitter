@@ -171,6 +171,55 @@ def undo_trim(folder):
         print(f"restored {p.name}")
 
 
+# ---------- drop = start of the steady groove the rest of the song follows (Andy, 21:40) ----------
+BANDS = ((20, 150), (150, 2000), (5000, 16000))  # bass/kick, body/snare, hats
+
+
+def bar_patterns(y, sr, beats, downs):
+    """One rhythm 'fingerprint' per bar: energy in 3 bands at each 16th note of the bar (3 x 16 values), plus the
+    bar's beat-gap steadiness. Returns (bars [t], patterns [n x 48], loud [n], steady [n])."""
+    mono = y.mean(axis=1)
+    spec_env = []
+    for lo, hi in BANDS:
+        sp = np.fft.rfft(mono)
+        f = np.fft.rfftfreq(len(mono), 1 / sr)
+        sp[(f < lo) | (f > hi)] = 0
+        spec_env.append(np.abs(np.fft.irfft(sp, len(mono))))
+    bars = [float(d) for d in downs]
+    pats, loud, steady = [], [], []
+    for i, d in enumerate(bars):
+        e = bars[i + 1] if i + 1 < len(bars) else d + 4 * float(np.median(np.diff(beats)))
+        edges = np.linspace(d, e, 17)
+        v = []
+        for env in spec_env:
+            for a, b in zip(edges[:-1], edges[1:]):
+                seg = env[int(a * sr):max(int(b * sr), int(a * sr) + 1)]
+                v.append(float(np.sqrt(np.mean(seg ** 2))) if len(seg) else 0.0)
+        pats.append(v)
+        loud.append(float(np.mean(v)))
+        bb = beats[(beats >= d - 0.02) & (beats < e - 0.02)]
+        gaps = np.diff(np.r_[bb, e]) if len(bb) else np.array([e - d])
+        steady.append(float(np.std(gaps) / (np.mean(gaps) or 1)))
+    P = np.array(pats)
+    P = P / (np.linalg.norm(P, axis=1, keepdims=True) + 1e-12)
+    return bars, P, np.array(loud), np.array(steady)
+
+
+def find_groove(bars, P, loud, steady, sim_thr=0.85, run=8, loud_frac=0.5, max_spread=0.06):
+    """Drop = first bar that starts `run` bars in a row which (a) look like the song's typical groove (cosine
+    similarity to the median bar of the song's second half >= sim_thr), (b) are at least loud_frac of the song's
+    median loudness and (c) keep a steady beat (beat-gap spread <= max_spread). Returns (bar index, sims)."""
+    n = len(bars)
+    ref = np.median(P[n // 2:], axis=0)
+    ref /= np.linalg.norm(ref) + 1e-12
+    sims = P @ ref
+    ok = (sims >= sim_thr) & (loud >= loud_frac * np.median(loud)) & (steady <= max_spread)
+    for i in range(n):
+        if ok[i:i + run].all() and len(ok[i:i + run]) == run:
+            return i, sims
+    return None, sims
+
+
 # ---------- step 3: grid, tempo and drop (read-only) ----------
 def grid(folder):
     sys.path.insert(0, str(Path(__file__).parent))
@@ -202,17 +251,56 @@ def grid(folder):
             if sc >= 1.35 and post >= 0.5 and sc > best:
                 best, drop = sc, i
         clear = best >= 1.8 or best == 0.0  # 0.0 = no bass step at all: bass plays from bar 1 (no intro)
+        gb, P, loudv, stv = bar_patterns(y, sr, beats, downs)
+        gi, sims = find_groove(gb, P, loudv, stv)
         mism = mik and not (0.98 <= tempo / mik <= 1.02 or 0.98 <= tempo / (2 * mik) <= 1.02 or 0.98 <= 2 * tempo / mik <= 1.02)
         row = {"song": p.name, "tempo_beat_this": round(tempo, 2), "mik_tempo": mik and round(mik, 2), "grid_note": note,
                "first_downbeat": round(float(bars[0]), 3), "drop": round(float(bars[drop]), 3), "drop_bar": drop + 1,
                "bass_step": round(best, 2), "drop_verdict": ("no intro, bass from bar 1" if best == 0.0 else "clear") if clear else "LISTEN LIST",
                "tempo_verdict": "LISTEN LIST (Beat This vs MIK > 2%)" if mism else "ok",
-               "bass_by_bar": [round(v, 2) for v in lv[:16]]}
+               "bass_by_bar": [round(v, 2) for v in lv[:16]],
+               "groove_drop": None if gi is None else round(gb[gi], 3), "groove_bar": None if gi is None else gi + 1}
         out.append(row)
         print(f"{p.name}: tempo {tempo:.2f} (MIK {mik}), {note}; first downbeat {bars[0]:.2f}s; drop bar {drop + 1} at "
               f"{bars[drop]:.2f}s, bass step {best:.2f} -> {row['drop_verdict']}; tempo {row['tempo_verdict']}")
-        print("    bass by bar:", row["bass_by_bar"])
+        print(f"    steady-groove drop: {'none' if gi is None else f'bar {gi + 1} at {gb[gi]:.2f}s'}")
     (undo_dir(folder) / "grid.json").write_text(json.dumps(out, indent=1))
+
+
+def tune_drop(folder, truth_json):
+    """Sweep the groove-finder settings against Andy's drops (song-name substring -> seconds in the file)."""
+    sys.path.insert(0, str(Path(__file__).parent))
+    import format_proof as fp
+    import itertools
+    truth = json.loads(Path(truth_json).read_text())
+    data = {}
+    for p in sorted(Path(folder).glob("*.flac")):
+        if p.name.startswith("._"):
+            continue
+        key = next((k for k in truth if k.lower() in p.name.lower()), None)
+        if key is None:
+            continue
+        beats, downs, _ = fp.song_beats(p)
+        y, sr = sf.read(p, always_2d=True)
+        data[key] = bar_patterns(y, sr, beats, downs)
+    res = []
+    for thr, run, lf, ms in itertools.product([0.6, 0.7, 0.75, 0.8, 0.85, 0.9], [4, 8, 16], [0.3, 0.5, 0.7], [0.04, 0.06, 0.1, 1.0]):
+        errs = {}
+        for k, (bars, P, loud, st) in data.items():
+            gi, _ = find_groove(bars, P, loud, st, thr, run, lf, ms)
+            t = bars[gi] if gi is not None else bars[0]
+            errs[k] = round(t - truth[k], 2)
+        score = sum(min(abs(e), 10) for e in errs.values())
+        res.append((score, thr, run, lf, ms, errs))
+    res.sort(key=lambda r: r[0])
+    for r in res[:8]:
+        print(f"err {r[0]:.1f}s  sim>={r[1]} run={r[2]} loud>={r[3]} spread<={r[4]}  {r[5]}")
+    # per-bar view for the best setting
+    _, thr, run, lf, ms, _ = res[0]
+    for k, (bars, P, loud, st) in data.items():
+        gi, sims = find_groove(bars, P, loud, st, thr, run, lf, ms)
+        print(k, "truth", truth[k], "found", None if gi is None else round(bars[gi], 2),
+              "sims:", [f"{b:.0f}s:{x:.2f}" for b, x in list(zip(bars, sims))[:40]])
 
 
 if __name__ == "__main__":
@@ -222,6 +310,8 @@ if __name__ == "__main__":
         if "--db" in rest:
             db = float(rest[rest.index("--db") + 1]); rest = rest[:rest.index("--db")]
         trim(rest[0], db)
+    elif cmd == "tune-drop":
+        tune_drop(rest[0], rest[1])
     elif cmd == "grid":
         grid(rest[0])
     elif cmd == "strip-tags":
