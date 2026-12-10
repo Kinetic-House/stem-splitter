@@ -83,3 +83,6 @@ winner becomes the default.
 
 A full Live-style warp editor, built only if the release 1 fixer proves too slow on a real listen list. After that,
 the Live check is dropped from the test run.
+
+Note (Andy, 2026-12-10): all Macs run Live 12.4.16 with auto-update off. When Andy moves to Live 13, re-run the format
+proof once before trusting app-written .asd files there.
