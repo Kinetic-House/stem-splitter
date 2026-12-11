@@ -181,7 +181,7 @@ class Component extends DCLogic {
       view: 'Layers', show: { ful: false, drm: true, ton: true, vox: true, fill: true }, p0: -5, span: 32, launchOpen: false, pipeOpen: false, feel: 'Feel: auto', kick: false,
       models: { ful: 'BS-RoFormer SW', drm: 'BS-RoFormer SW', fill: 'BS-RoFormer SW', ton: 'Leftover', vox: 'Leap Xe' },
       dbs: { ful: '-40', drm: '-20', fill: '-20', ton: '-40', vox: '-40' },
-      pv: { trim: '40 dB under groove', grid: 'Beat This', drift: '1 per 8 bars', tol: '30 ms', snap: '±30 ms', feel: 'Auto', kick: 'Off', loop: '8 bars', loopOn: 'Off', gain: '12 dB under folder', silent: 'Any check', fmt: 'FLAC 24-bit', name: '118_A#m Artist - Song (vox)', bgv: 'Off', bgvTag: '(bvx)' },
+      pv: { trim: '40 dB under groove', grid: 'Beat This', drift: '1 per 8 bars', tol: '30 ms', snap: '±30 ms', feel: 'Auto', kick: 'Off', loop: '8 bars', loopOn: 'Off', gain: '12 dB under folder', silent: 'Any check', fmt: 'FLAC 24-bit', name: '118_A#m Artist - Song (vox)', bgv: 'Off', bgvTag: '(bgv)' },
       launch: { mode: 'Trigger', q: 'Global', legato: false, vel: 0 },
       modes: { ful: 'Complex Pro', drm: 'Beats', fill: 'Beats', ton: 'Complex Pro', vox: 'Complex Pro' },
       lmodes: { ful: 'Trigger', drm: 'Trigger', fill: 'Gate', ton: 'Trigger', vox: 'Trigger' } };
@@ -367,7 +367,7 @@ class Component extends DCLogic {
             items: [['loop', 'Loop length from Drop', ['4 bars', '8 bars', '16 bars']], ['loopOn', 'Loop on by default', ['Off', 'On']], ['gain', 'Gain warning', ['6 dB under folder', '12 dB under folder', '18 dB under folder']]].map(item),
             stems: stemRows([['Start', 'dbs', ['-20', '-30', '-40']], ['Warp', 'modes', ['Beats', 'Tones', 'Texture', 'Re-Pitch', 'Complex', 'Complex Pro']], ['Launch', 'lmodes', ['Trigger', 'Gate', 'Toggle', 'Repeat']]]) },
           { n: '4', title: 'Name', ncols: 1, stems: [], note: 'Renamed last, .asd files move with the audio.',
-            items: [['name', 'File name pattern', ['118_A#m Artist - Song (vox)']], ['bgvTag', 'Backing vocal tag', ['(bvx)', '(bgv)', '(bck)']]].map(item) }];
+            items: [['name', 'File name pattern', ['118_A#m Artist - Song (vox)']], ['bgvTag', 'Backing vocal tag', ['(bgv)', '(bvx)', '(bck)']]].map(item) }];
       })(),
       feel: S.feel, setFeel: (e) => this.setState({ feel: e.target.value }), toggleKick: () => this.setState({ kick: !S.kick }),
       kickBg: S.kick ? '#ffa529' : '#444', kickText: S.kick ? 'on' : 'off',
