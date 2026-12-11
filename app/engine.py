@@ -100,7 +100,15 @@ def stems_dir(song: Path) -> Path:
     return song.parent / "Stems"
 
 
+def renamed() -> dict:
+    """Stems renamed at export: {full song path: {type: stem path}} (the app still finds them afterwards)."""
+    return _read(STATE / "renamed.json", {})
+
+
 def stem_path(song: Path, typ: str) -> Path | None:
+    r = renamed().get(str(song), {}).get(typ)
+    if r and Path(r).exists():
+        return Path(r)
     for d in (stems_dir(song), stems_dir(song) / "_Silent stems to check"):
         f = d / f"{song.stem} ({typ}).flac"
         if f.exists():
@@ -345,8 +353,9 @@ def clips(song: Path, answers: dict):
     aps.START_DB.update({k: float(v) for k, v in sd.items() if k in aps.START_DB})
     if "drm" in sd:
         aps.START_DB["fill"] = float(sd["drm"])
+    files = {f: (song, t) for t in TYPES if (f := stem_path(song, t)) and "_Silent" not in str(f.parent)}
     aps.warp_stems(song.parent, drm_from=answers.get("drm", "drop"), vt_from=answers.get("vt", "first"),
-                      pickup=answers.get("pick", "next"), bases={song.stem})
+                   pickup=answers.get("pick", "next"), files=files)
 
 
 def save_song(rel: str, edit: dict):
@@ -444,11 +453,13 @@ def _batch_folder(folder: Path, songs: list[Path], answers: dict):
             info = sf.info(str(s))
             if info.frames < info.samplerate * 5:
                 raise ValueError("shorter than 5 s")
+            if not key_of(s.stem):
+                raise ValueError("no Mixed In Key key in the name; scan it with Mixed In Key first")
             ok.append(s)
             tray_step(r, "check", "ok")
         except Exception as e:  # noqa: BLE001
-            tray_update(r, st="failed", flags=[f"can't read: {e}"])
-            _log(f"skip {s.name}: can't read ({e})")
+            tray_update(r, st="failed", flags=[str(e) if isinstance(e, ValueError) else f"can't read: {e}"])
+            _log(f"skip {s.name}: {e}")
     # 2 Grid
     for s in ok:
         JOB.update(step="Grid", song=s.name)
@@ -583,7 +594,7 @@ def _split(folder: Path, songs: list[Path]):
     link.mkdir(parents=True)
     for s in songs:
         (link / s.name).symlink_to(s)
-    cmd = [MODAL, "run", str(REPO / "modal_app.py"), "--folder", str(link), "--warp-first", "--fmt", "flac"]
+    cmd = [MODAL, "run", str(REPO / "modal_app.py"), "--folder", str(link), "--warp-first", "--fmt", "flac", "--cap", "100000"]
     _log("split: " + " ".join(cmd[1:]))
     env = dict(os.environ, PYTHONUNBUFFERED="1")
     p = subprocess.Popen(cmd, cwd=str(REPO), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
@@ -754,6 +765,11 @@ def _run_export(rels, answers):
                 moved.append([str(asd_a), str(asd_b)])
             done += moved
             _write(undo, done)
+            with LOCK:
+                rn = renamed()
+                if e["tag"] != "ful":
+                    rn.setdefault(str(rel_to_path(e["song"])), {})[e["tag"]] = str(b)
+                _write(STATE / "renamed.json", rn)
         _log(f"renamed {len([d for d in done if not d[0].endswith('.asd')])} files (undo: {undo.name})")
         if answers.get("live") == "yes":
             JOB.update(step="Live tags", song="")
@@ -805,6 +821,14 @@ def undo_last_export():
             Path(b).rename(a)
             back += 1
     files[-1].rename(files[-1].with_suffix(".undone"))
+    with LOCK:
+        rn = renamed()
+        olds = {b: a for a, b in moves}
+        for song, tags in list(rn.items()):
+            for t, p in list(tags.items()):
+                if p in olds:
+                    del tags[t]
+        _write(STATE / "renamed.json", rn)
     for x in tray():
         if x.get("exported"):
             tray_update(x["rel"], exported=False)

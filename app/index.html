@@ -224,8 +224,8 @@ function renderTray() {
     <button class="tb" id="exportbtn" ${run || !nDone ? 'disabled' : ''} title="Rename and tag the finished songs">Export batch</button>
     <button class="tb primary" id="startbtn" ${run || !waiting ? 'disabled' : ''}>Start extracting${waiting ? ' (' + waiting + ')' : ''}</button></div>
     <div style="display:grid;grid-template-columns:minmax(0,1fr) repeat(5,40px);padding:0 10px 4px;font-size:9px;color:#8f8f8f;text-transform:uppercase;letter-spacing:.05em"><span>Song</span><span>Grid</span><span>Split</span><span>Drop</span><span>Clips</span><span>Name</span></div>
-    <div style="flex:1 1 auto;overflow:auto">${rows.map((x) => `<button class="trow ${S.song === x.rel ? 'cur' : ''}" data-rel="${esc(x.rel)}" title="${esc(unsure(x) ? 'Unsure: ' + x.flags.join('; ') : x.st)}">
-      <span class="nm">${esc(x.name)} ${unsure(x) ? `<span class="flag">⚑ ${esc(x.flags[0])}${x.flags.length > 1 ? ' +' + (x.flags.length - 1) : ''}</span>` : ''}</span>
+    <div style="flex:1 1 auto;overflow:auto">${rows.map((x) => `<button class="trow ${S.song === x.rel ? 'cur' : ''}" data-rel="${esc(x.rel)}" title="${esc(unsure(x) ? 'Unsure: ' + x.flags.join('; ') : x.st === 'failed' ? (x.flags || []).join('; ') : x.st)}">
+      <span class="nm">${esc(x.name)} ${unsure(x) ? `<span class="flag">⚑ ${esc(x.flags[0])}${x.flags.length > 1 ? ' +' + (x.flags.length - 1) : ''}</span>` : ''}${x.st === 'failed' ? `<span class="flag" style="color:#ff9b9b">✕ ${esc((x.flags || [])[0] || 'failed')}</span>` : ''}</span>
       ${stepCell(x, 'grid')}${stepCell(x, 'split')}${stepCell(x, 'drop')}${stepCell(x, 'clips')}${stepCell(x, 'name')}</button>`).join('')}
     <div style="padding:10px;color:#777;font-size:11px;text-align:center">Drop songs or folders here</div></div>`;
   renderJob();
@@ -270,7 +270,6 @@ const QS = {
   ],
   export: [
     ['live', 'Write Live browser tags?', 'Live must be closed: tags go on after the rename, because Live keys them by file name. Tags: Key (e.g. Key|A#m) and stem type.', [['yes', 'Yes'], ['no', 'No']]],
-    ['full', 'Rename the full songs too?', 'Stems are always renamed, with their .asd.', [['no', 'No, stems only'], ['yes', 'Yes, full songs get (ful)']]],
     ['flagged', 'Songs still flagged ⚑ unsure?', '', [['hold', 'Hold them back'], ['export', 'Export them anyway']]],
   ],
 };
@@ -283,7 +282,7 @@ function renderAsk() {
   $('#dialog').innerHTML = `<div class="cap">${A.mode === 'start' ? 'Before extracting' : 'Before exporting'} · ${n} songs · ${Math.min(A.i + 1, Q.length + 1)} of ${Q.length + 1}</div>
     <div class="prog"><div style="width:${Math.round((A.i + 1) / (Q.length + 1) * 100)}%"></div></div>
     <div class="q">${esc(last ? (A.mode === 'start' ? 'Ready to run' : 'Ready to export') : cur[1])}</div>
-    <div class="help">${esc(last ? (A.mode === 'start' ? 'The whole batch runs without stopping, using suggested Drops. Afterwards open any song to change its Drop, Intro, warp or stem starts.' : 'Renames the files with their .asd, then writes tags. Nothing changes the warp. Undo export puts the names back.') : cur[2])}</div>
+    <div class="help">${esc(last ? (A.mode === 'start' ? 'The whole batch runs without stopping, using suggested Drops. Afterwards open any song to change its Drop, Intro, warp or stem starts.' : 'Renames the stems with their .asd (full songs keep their names), then writes tags. Nothing changes the warp. Undo export puts the names back.') : cur[2])}</div>
     <div>${last ? Q.map((q, k) => `<button class="opt" data-goto="${k}">${esc(q[1].replace('?', ''))}: <b>${esc(q[3].find((o) => o[0] === val(q))[1])}</b></button>`).join('')
       : cur[3].map(([v, l]) => `<button class="opt ${val(cur) === v ? 'on' : ''}" data-v="${v}">${esc(l)}</button>`).join('')}</div>
     <div style="display:flex;gap:8px;margin-top:14px;align-items:center"><button class="tb" data-a="cancel">Cancel</button><div style="flex:1"></div>

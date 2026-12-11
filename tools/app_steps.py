@@ -496,7 +496,7 @@ def stem_first_sound(stem, full, thr_db, min_s=None, bleed_db=20.0):
     return None
 
 
-def warp_stems(folder, only=None, drm_from="drop", vt_from="first", pickup="next", bases=None):
+def warp_stems(folder, only=None, drm_from="drop", vt_from="first", pickup="next", bases=None, files=None):
     """Steps 6/7 (Andy 22:42): every stem in FOLDER/Stems is the WHOLE song split, so it takes the full song's
     saved .asd markers unchanged. Its clip start (preview + drag) is the half beat nearest its first sound over the
     stem type's level (drums -20 dB, vox/ton -40 dB), never after the first sound by more than 60 ms. Drums are
@@ -508,16 +508,23 @@ def warp_stems(folder, only=None, drm_from="drop", vt_from="first", pickup="next
     mf = undo_dir(folder) / "marks.json"  # Drop/Intro marks from the review page
     marks = json.loads(mf.read_text()) if mf.exists() else {}
     log = []
-    for stem in sorted((folder / "Stems").glob("*.flac")):
+    # files: {stem path: (full song path, type)} from the app, for stems already renamed at export
+    items = list(files.items()) if files else [(s, None) for s in sorted((folder / "Stems").glob("*.flac"))]
+    for stem, given in items:
+        stem = Path(stem)
         if stem.name.startswith("._") or (only and only.lower() not in stem.name.lower()):
             continue
-        base, _, tag = stem.stem.rpartition(" (")
-        typ = tag.rstrip(")")
-        if bases is not None and base not in bases:  # the app passes exact song names
-            continue
-        full = folder / (base + ".flac")
-        if not full.exists() and (folder / (base + ".wav")).exists():
-            full = folder / (base + ".wav")
+        if given:
+            full, typ = Path(given[0]), given[1]
+            base = full.stem
+        else:
+            base, _, tag = stem.stem.rpartition(" (")
+            typ = tag.rstrip(")")
+            if bases is not None and base not in bases:  # the app passes exact song names
+                continue
+            full = folder / (base + ".flac")
+            if not full.exists() and (folder / (base + ".wav")).exists():
+                full = folder / (base + ".wav")
         fasd = full.with_name(full.name + ".asd")
         if typ not in START_DB or not fasd.exists():
             print(f"skip {stem.name}: {'unknown type' if typ not in START_DB else 'no full-song warp'}")
