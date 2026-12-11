@@ -795,8 +795,9 @@ function onClipHover(e) {
 function onClipPointer(e) {
   const pl = e.target.closest('[data-plus]');
   if (pl && e.button === 0) { e.preventDefault(); const t = pl.dataset.t, b = Math.round(S.cursor * 1000) / 1000;
-    if (pl.dataset.plus === 'start') { if (b >= clipEnd(t)) return toast(`The Start must be before ${t}'s End.`); S.edit.starts = Object.assign({}, M().starts || {}, { [t]: b }); }
-    else { if (b <= clipStart(t)) return toast(`The End must be after ${t}'s Start.`); S.edit.ends = Object.assign({}, M().ends || {}, { [t]: b }); }
+    // a Start past the End pushes the End one bar later; an End before the Start pulls the Start one bar earlier (Andy 2026-12-11: no error)
+    if (pl.dataset.plus === 'start') { if (b >= clipEnd(t)) S.edit.ends = Object.assign({}, M().ends || {}, { [t]: b + 4 }); S.edit.starts = Object.assign({}, M().starts || {}, { [t]: b }); }
+    else { if (b <= clipStart(t)) S.edit.starts = Object.assign({}, M().starts || {}, { [t]: b - 4 }); S.edit.ends = Object.assign({}, M().ends || {}, { [t]: b }); }
     S.sel = pl.dataset.plus; S.cmPlus = null; S.dirty = true; pickClip(t); renderStemCol(); draw(); updateHdr(); return; }
   const el = e.target.closest('.cm');
   if (!el) { const row = e.target.closest('.cmrow'); if (row && e.button === 0) pickClip(row.dataset.row); return; } // clicking anywhere in a stem's row picks it
