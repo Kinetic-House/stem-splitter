@@ -48,6 +48,7 @@ def main():
     ap.add_argument("--out")
     ap.add_argument("--song", help="part of the song's name to pick (default: first with all three stems)")
     ap.add_argument("--read")
+    ap.add_argument("--audit", help="read-only: check every song in this folder that the app has gridded")
     a = ap.parse_args()
     sys.path.insert(0, str(HERE))
     if a.read:
@@ -55,6 +56,8 @@ def main():
         g = fp.tool("read", Path(a.read))
         print(json.dumps({"markers": g["markers"], "warp": g["warp"], "clip": g["clip"]}, indent=1))
         return
+    if a.audit:
+        return audit(Path(a.audit).expanduser())
     src, out = Path(a.src).expanduser(), Path(a.out).expanduser()
     if out.exists():
         shutil.rmtree(out)
@@ -183,6 +186,48 @@ def main():
     n_ok = sum(ok for _, ok in RESULTS)
     print(f"\n{n_ok}/{len(RESULTS)} passed. Files for Live: {live}")
     sys.exit(0 if n_ok == len(RESULTS) else 1)
+
+
+def audit(folder: Path):
+    """Read-only check of a folder the app has processed: per song, the grid, stem maps, Starts and loop."""
+    sys.path.insert(0, str(HERE.parent / "app"))
+    import engine as E
+    fp = E._fp()
+    marks = E.load_marks(folder)
+    rows = []
+    for song in sorted(p for p in folder.glob("*.flac") if not p.name.startswith("._")) + sorted(p for p in folder.glob("*.wav") if not p.name.startswith("._")):
+        asd = song.with_name(song.name + ".asd")
+        if not asd.exists():
+            rows.append((song.name, "no warp yet")); continue
+        g = fp.tool("read", asd); mk = g["markers"]; c = g["clip"]; m = marks.get(song.stem, {})
+        probs = []
+        z = [x for x in mk if x[0] == 0]
+        if not z:
+            probs.append("no marker on 1.1.1")
+        elif m.get("drop") is not None and abs(z[0][1] - float(m["drop"])) > 0.06:
+            probs.append(f"1.1.1 {z[0][1]:.2f}s but Drop mark {float(m['drop']):.2f}s")
+        bpm = 60 * (mk[-1][0] - mk[0][0]) / ((mk[-1][1] - mk[0][1]) or 1)
+        starts = {"ful": clip_start(c)}
+        for t in ("drm", "ton", "vox", "fill"):
+            p = E.stem_path(song, t)
+            if not p or "_Silent" in str(p.parent):
+                continue
+            sa = p.with_name(p.name + ".asd")
+            if not sa.exists():
+                probs.append(f"({t}) has no .asd"); continue
+            s = fp.tool("read", sa)
+            if t != "fill" and s["markers"] != mk:
+                probs.append(f"({t}) warp differs from the song")
+            starts[t] = clip_start(s["clip"])
+            if t in ("drm", "ton", "vox") and (m.get("starts") or {}).get(t) is None and abs(starts[t] / 4 - round(starts[t] / 4)) > 1e-6:
+                probs.append(f"({t}) Start {starts[t]:+g} not on a bar")
+        st = " ".join(f"{k}{v:+g}" for k, v in starts.items())
+        rows.append((song.name, f"{bpm:6.2f} BPM, {len(mk)} markers, 1.1.1 at {z[0][1]:.2f}s, starts {st}, loop {'on' if c['LoopOn'] else 'off'}"
+                     + (f", flags: {'; '.join(m.get('flags', []))}" if m.get("flags") else "") + ("  <-- " + "; ".join(probs) if probs else "")))
+    for n, r in rows:
+        print(f"{n}\n    {r}")
+    bad = sum("<--" in r for _, r in rows)
+    print(f"\n{len(rows)} songs, {bad} with problems")
 
 
 if __name__ == "__main__":
