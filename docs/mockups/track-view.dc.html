@@ -77,9 +77,9 @@ select,input{font:inherit}
 <div style="flex: 1 1 260px; min-width: 0; overflow: auto; border-right: 1px solid #111">
 <div class="cap" style="padding: 6px 10px">{{ folderName }} · {{ fileCount }} files · drag into the tray</div>
 <sc-for list="{{ files }}" as="f" hint-placeholder-count="8">
-<div draggable="true" onDragStart="{{ f.drag }}" style="display: flex; align-items: center; gap: 8px; padding: 3px 10px; min-height: 28px; border-top: 1px solid #262626; cursor: grab">
+<div draggable="true" onDragStart="{{ f.drag }}" style="display: flex; align-items: center; gap: 8px; padding: 3px 10px; min-height: 28px; border-top: 1px solid #262626; cursor: grab; background: {{ f.bg }}">
 <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#9a9a9a" stroke-width="2"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
-<span style="flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: #e0e0e0">{{ f.name }}</span>
+<button onClick="{{ f.open }}" title="Show the full song" style="flex: 1 1 auto; min-width: 0; border: 0; background: transparent; text-align: left; padding: 0; min-height: 26px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: {{ f.fg }}">{{ f.name }}</button>
 <span style="font-size: 10px; color: {{ f.tagC }}">{{ f.tag }}</span>
 <button onClick="{{ f.add }}" aria-label="Add {{ f.name }} to the prep tray" disabled="{{ f.inTray }}" style="border: 0; background: #444; color: #eee; min-width: 26px; min-height: 22px; border-radius: 2px">{{ f.btn }}</button>
 </div>
@@ -206,7 +206,7 @@ class Component extends DCLogic {
     super(p);
     this.state = { song: 1, tempo: { 0: 99.2, 1: 104.2, 2: 112.0, 3: 96.5, 4: 118.0, 5: 101.0 }, drums: '1.1.1', intro: -4, fillA: 7.25, fillB: 8,
       warp: [{ id: 'W1', d: 12, o: 12.06 }, { id: 'W2', d: 20, o: 20.1 }], nextW: 3, loop: false, playing: false, pos: 0, sel: 'Drop', done: { 0: true },
-      view: 'Layers', show: { ful: false, drm: true, ton: true, vox: true, fill: true }, p0: -5, span: 32, launchOpen: false, pipeOpen: false, folder: 'Test 3', added: [], running: false, dragOver: false, feel: 'Feel: auto', kick: false,
+      view: 'Layers', show: { ful: false, drm: true, ton: true, vox: true, fill: true }, p0: -5, span: 32, launchOpen: false, pipeOpen: false, folder: 'Test 3', preview: null, added: [], running: false, dragOver: false, feel: 'Feel: auto', kick: false,
       models: { ful: 'BS-RoFormer SW', drm: 'BS-RoFormer SW', fill: 'BS-RoFormer SW', ton: 'Leftover', vox: 'Leap Xe' },
       dbs: { ful: '-40', drm: '-20', fill: '-20', ton: '-40', vox: '-40' },
       pv: { trim: '40 dB under groove', grid: 'Beat This', drift: '1 per 8 bars', tol: '30 ms', snap: '±30 ms', feel: 'Auto', kick: 'Off', loop: '8 bars', loopOn: 'Off', gain: '12 dB under folder', silent: 'Any check', fmt: 'FLAC 24-bit', name: '118_A#m Artist - Song (vox)', bgv: 'Off', bgvTag: '(bgv)' },
@@ -335,7 +335,7 @@ class Component extends DCLogic {
       { tag: 'ton', start: tonStart, color: '#9cc7a4', level: '-11.2 dB', amp: (b) => b < S.intro ? 0.01 : 0.45 },
       { tag: 'vox', start: 0, color: '#b7a8e0', level: '-27.5 dB', warn: '⚠ −14', warnTip: '14 dB under the median vox in this folder', amp: (b) => b < -0.25 ? 0.01 : 0.2 + 0.25 * Math.abs(Math.sin(b * 0.8)) },
       { tag: 'fill', start: S.fillA, color: '#7fb2ff', level: '-12.0 dB', amp: (b) => inFill(b) ? 0.85 : 0.01 }];
-    const full = S.view === 'Full';
+    const full = S.view === 'Full' || !!S.preview;
     const heads = defs.filter((d) => full ? d.tag === 'ful' : d.tag !== 'ful').map((d) => {
       const on = full || S.show[d.tag];
       return { tag: d.tag, color: d.color, level: d.level, warn: d.warn || '', warnTip: d.warnTip || '', start: d.tag === 'ful' ? '' : fmt(d.start),
@@ -391,15 +391,16 @@ class Component extends DCLogic {
           folders: tree.map(([n, d]) => ({ name: n, pad: (8 + d * 14) + 'px', bg: S.folder === n ? '#3d3d3d' : 'transparent', icon: S.folder === n ? '#ffa529' : '#7a9cc6', chev: (FS[n] || []).length ? '›' : '', pick: () => this.setState({ folder: n }) })),
           folderName: S.folder, fileCount: files.length,
           files: files.map((n) => ({ name: n, inTray: inTray(n), btn: inTray(n) ? '✓' : '+', tag: ready.includes(n) ? 'stems ready' : inTray(n) ? 'in tray' : '', tagC: ready.includes(n) ? '#8fd18f' : '#a3a3a3',
-            add: () => addOne(n), drag: (e) => { e.dataTransfer.setData('text/plain', n); e.dataTransfer.effectAllowed = 'copy'; } })),
+            add: () => addOne(n), bg: S.preview === n ? '#3a3a3a' : 'transparent', fg: S.preview === n ? '#ffb84d' : '#e0e0e0',
+            open: () => { const k = ready.indexOf(n); this.setState(k >= 0 ? { song: k, preview: null, sel: 'Drop' } : { preview: n, sel: 'Drop', p0: -5, span: 32 }); }, drag: (e) => { e.dataTransfer.setData('text/plain', n); e.dataTransfer.effectAllowed = 'copy'; } })),
           trayOver: (e) => { e.preventDefault(); if (!S.dragOver) this.setState({ dragOver: true }); },
           trayLeave: () => this.setState({ dragOver: false }),
           trayDrop: (e) => { e.preventDefault(); const n = e.dataTransfer.getData('text/plain'); this.setState({ dragOver: false }); if (n) addOne(n); },
           trayBg: S.dragOver ? '#30343c' : 'transparent', trayOutline: S.dragOver ? '2px dashed #7fb2ff' : '0',
           trayCount: (ready.length + S.added.length) + ' songs', noneWaiting: waiting === 0, waitText: waiting ? ' (' + waiting + ')' : '', startBg: waiting ? '#ffa529' : '#555',
           startExtract: () => this.setState({ added: this.state.added.map((x, k) => x.st === 'waiting' ? { ...x, st: k === 0 || !this.state.added.some((y) => y.st === 'running') && k === this.state.added.findIndex((y) => y.st === 'waiting') ? 'running' : 'queued' } : x) }),
-          tray: list.map((s, i) => ({ name: s[0], locked: false, bg: i === S.song ? '#3a3a3a' : 'transparent', edge: i === S.song ? '#ffa529' : 'transparent', fg: '#e6e6e6',
-            warn: i === 1 ? '⚠ vox' : '', pick: () => this.setState({ song: i, sel: 'Drop' }),
+          tray: list.map((s, i) => ({ name: s[0], locked: false, bg: i === S.song && !S.preview ? '#3a3a3a' : 'transparent', edge: i === S.song && !S.preview ? '#ffa529' : 'transparent', fg: '#e6e6e6',
+            warn: i === 1 ? '⚠ vox' : '', pick: () => this.setState({ song: i, sel: 'Drop', preview: null }),
             steps: [['✓', '#8fd18f'], ['✓', '#8fd18f'], S.done[i] ? ['✓', '#8fd18f'] : ['review', '#ffa529'], S.done[i] ? ['✓', '#8fd18f'] : ['–', '#6f6f6f'], ['–', '#6f6f6f']].map(([t, c]) => ({ t, c })) }))
             .concat(S.added.map((x) => ({ name: x.name, locked: true, bg: 'transparent', edge: 'transparent', fg: '#9a9a9a', warn: '', pick: null, steps: stepRow(x.st).map(([t, c]) => ({ t, c })) })))
         };
@@ -408,7 +409,7 @@ class Component extends DCLogic {
       songs: list.map((s, i) => ({ name: s[0], drop: s[1], key: s[2], bpm: S.tempo[i].toFixed(1), status: S.done[i] ? 'Confirmed' : 'Suggested',
         dot: S.done[i] ? '#5fb85f' : '#ffa529', bg: i === S.song ? '#353535' : 'transparent', edge: i === S.song ? '#ffa529' : 'transparent',
         warn: i === 1 ? '⚠ vox low' : '', warnC: '#ffb84d', pick: () => this.setState({ song: i, sel: 'Drop' }) })),
-      song: { name: list[S.song][0] },
+      song: { name: S.preview ? S.preview + ' · full song, not split yet' : list[S.song][0] },
       tempoText: t.toFixed(2),
       setTempo: (e) => { const v = parseFloat(e.target.value); if (v > 0) this.setState({ tempo: { ...S.tempo, [S.song]: v } }); },
       halve: () => this.setState({ tempo: { ...S.tempo, [S.song]: t / 2 } }),
