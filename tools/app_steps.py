@@ -668,6 +668,81 @@ def tune_drop2(truth_json):
         print(f"hits {r[0]}/{len(data)} err {-r[1]:.1f}s sim>={r[2]} run={r[3]} loud>={r[4]} spread<={r[5]} top_q={r[6]}  {r[7]}")
 
 
+def stem_bar_levels(stem_path, bars, band=None):
+    """Per-bar RMS of a stem (optionally band-limited), relative to the stem's own groove level (median of its
+    louder half of bars)."""
+    y, sr = sf.read(stem_path, always_2d=True)
+    m = y.mean(axis=1)
+    if band:
+        m = _band(m, sr, *band)
+    lv = []
+    for a, b in zip(bars[:-1], bars[1:]):
+        seg = m[int(a * sr):int(b * sr)]
+        lv.append(float(np.sqrt(np.mean(seg ** 2))) if len(seg) else 0.0)
+    lv = np.array(lv)
+    ref = float(np.median(lv[lv >= np.median(lv)])) or 1e-9
+    return lv / ref
+
+
+def find_drop3(drm, ton, bars, d_frac=0.5, b_frac=0.4, run=4, need_bass=True):
+    """Drop from the STEMS (Andy's definition: where the drums, with the bass, come in and stay): the first bar that
+    starts `run` bars in a row where the drum stem is >= d_frac of its groove level and (need_bass) the tonal stem's
+    low end (<150 Hz) is >= b_frac of its groove level. Returns bar index or None."""
+    ok = drm >= d_frac
+    if need_bass:
+        ok &= ton >= b_frac
+    for i in range(len(ok) - run + 1):
+        if ok[i:i + run].all():
+            return i
+    return None
+
+
+def tune_drop3(truth_json):
+    """Sweep find_drop3 against Andy's 1s, using the stems already split in FOLDER/Stems. Bars = Beat This's
+    downbeat phase (right on 12/17 of Andy's songs; v2's phase guess was worse)."""
+    import itertools
+    import pickle
+    truth = json.loads(Path(truth_json).read_text())
+    data = {}
+    for folder, marks in truth.items():
+        if folder.startswith("_"):
+            continue
+        cache = pickle.loads((undo_dir(folder) / "beats-cache.pkl").read_bytes())
+        for p in sorted(Path(folder).glob("*.flac")):
+            key = next((k for k in marks if k.lower() in p.name.lower()), None)
+            if p.name.startswith("._") or key is None or p.name not in cache:
+                continue
+            beats, downs = (np.asarray(x, float) for x in cache[p.name])
+            ph = int(np.argmin(abs(beats - downs[len(downs) // 2]))) % 4
+            bars = beats[ph::4]
+            st = Path(folder) / "Stems"
+            drm, ton = st / (p.stem + " (drm).flac"), st / (p.stem + " (ton).flac")
+            if not drm.exists() or not ton.exists():
+                print(f"{key}: stems missing"); continue
+            d = stem_bar_levels(drm, bars)
+            dl = stem_bar_levels(drm, bars, (20, 150))
+            t = stem_bar_levels(ton, bars, (20, 150))
+            spb = float(np.median(np.diff(beats)))
+            data[key] = (marks[key], spb, bars, d, dl, t)
+            print(f"{key}: truth {marks[key]}  drm {np.round(d[:24], 2).tolist()}  bass {np.round(t[:24], 2).tolist()}")
+    res = []
+    for df, bf, run, nb, kick in itertools.product([0.2, 0.3, 0.4, 0.5, 0.6], [0.2, 0.3, 0.4, 0.5, 0.6],
+                                                   [1, 2, 4, 8], [True, False], [False, True]):
+        hits, errs = 0, {}
+        for k, (tr, spb, bars, d, dl, t) in data.items():
+            dd = np.maximum(d, dl) if kick else d
+            i = find_drop3(dd, t, bars, df, bf, run, nb)
+            tb = bars[i] if i is not None else bars[0]
+            # Andy's 1 is on the grid; count a hit within half a beat, and also note whole-bar errors
+            errs[k] = round(float(tb - tr), 2)
+            hits += abs(tb - tr) <= 0.5 * spb
+        res.append((hits, -sum(min(abs(e), 30) for e in errs.values()), df, bf, run, nb, kick, errs))
+    res.sort(key=lambda r: (r[0], r[1]), reverse=True)
+    for r in res[:8]:
+        print(f"hits {r[0]}/{len(data)} err {-r[1]:.1f}s drm>={r[2]} bass>={r[3]} run={r[4]} need_bass={r[5]} "
+              f"kick={r[6]}  {r[7]}")
+
+
 def tune_drop(folder, truth_json):
     """Sweep the groove-finder settings against Andy's drops (song-name substring -> seconds in the file)."""
     sys.path.insert(0, str(Path(__file__).parent))
@@ -723,6 +798,8 @@ if __name__ == "__main__":
         warp_full(pos[0], pos[1] if len(pos) > 1 else None, only, half, kick)
     elif cmd == "warp-stems":
         warp_stems(rest[0], rest[2] if len(rest) > 2 and rest[1] == "--only" else None)
+    elif cmd == "tune-drop3":
+        tune_drop3(rest[0])
     elif cmd == "tune-drop2":
         tune_drop2(rest[0])
     elif cmd == "tune-drop":
