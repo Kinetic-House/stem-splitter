@@ -1019,7 +1019,7 @@ def _drop_and_clips(s, r, marks, answers):
             flags += _drop_flags(s, b, d, t, how, flat)
         else:
             _log(f"keep existing warp: {s.name}")
-        if "MISMATCH" in note or "folded" in note or "filled" in note:
+        if "MISMATCH" in note or "TEMPO OFF" in note or "folded" in note or "filled" in note:
             flags.append("tempo: " + note.split(" (")[0].lower())
         tray_step(r, "drop", "ok")
         JOB.update(step="Clips", song=s.name)

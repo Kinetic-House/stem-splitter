@@ -463,7 +463,7 @@ def warp_full(folder, drops_json=None, only=None, half=None, kick_bars=None):
         ledger[p.name] = _sha(asd)
         ledger_f.write_text(json.dumps(ledger, indent=1))
         back = fp.tool("read", asd)
-        tempo = 60.0 / float(np.polyfit(np.arange(len(beats)), beats, 1)[0])
+        tempo = fp.fit_tempo(beats)
         print(f"{p.name}: 1.1.1 at {t_drop:.2f}s ({why}{'; ' + '; '.join(checks) if checks else ''}); "
               f"{len(back['markers'])} markers, first {back['markers'][0]}; tempo {tempo:.2f}; {note}")
         log[p.name] = {"song": p.name, "drop": t_drop, "why": why, "checks": checks, "markers": len(back["markers"]), "tempo": round(tempo, 2)}

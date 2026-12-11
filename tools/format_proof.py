@@ -416,6 +416,32 @@ def mik_grid_bpm(path):
         return None
 
 
+def fit_tempo(beats, y=None, sr=None, snap=0.02):
+    """The song's tempo from a straight-line fit of beat number against beat time (2026-12-11). Beat This's beats
+    sit on its 50 fps frames, so the median gap only comes in 20 ms steps (115.38, 111.11, 107.14...), up to ~2%
+    off. With the audio, each beat first moves to the strongest onset within +-20 ms. Beats Beat This dropped or
+    added keep their count (gaps are rounded to whole beats), and beats far off the line are left out of a second
+    fit. MIK's BPM is never averaged in: it only picks half/double and flags disagreements."""
+    b = np.asarray(beats, float)
+    if len(b) < 4:
+        return 60.0 / float(np.median(np.diff(b))) if len(b) > 1 else 0.0
+    if y is not None and sr:
+        from app_steps import onset_snap
+        mk, _ = onset_snap(y, sr, [[float(i), float(t)] for i, t in enumerate(b)], win=snap)
+        b = np.array([t for _, t in mk])
+    med = float(np.median(np.diff(b)))
+    b = b[np.r_[True, np.diff(b) >= 0.5 * med]]  # an added in-between beat is left out, not counted
+    idx = np.r_[0.0, np.cumsum(np.maximum(1.0, np.round(np.diff(b) / med)))]
+    keep = np.ones(len(b), bool)
+    for _ in range(2):
+        slope, icpt = np.polyfit(idx[keep], b[keep], 1)
+        res = np.abs(b - (slope * idx + icpt))
+        keep = res <= max(0.04, 3 * float(np.median(res)))
+        if keep.sum() < 4:
+            break
+    return 60.0 / float(slope)
+
+
 def song_beats(full_path):
     """Beat This beats + downbeats for the full song. ADR 0065: the TEMPO is Beat This's (decimal, from its beats);
     MIK's BPM in the name only picks the octave, because Beat This sometimes tracks 8th notes (Otis "Shake" 163 vs
@@ -427,7 +453,11 @@ def song_beats(full_path):
     bpm = name_bpm(full_path)
     if bpm is None or len(beats) < 8:
         return beats, downs, "no name BPM"
-    found = 60.0 / float(np.median(np.diff(beats)))
+    try:
+        y, sr = sf.read(str(full_path), always_2d=True)
+    except Exception:  # noqa: BLE001
+        y, sr = None, None
+    found = fit_tempo(beats, y, sr)
     r = found / bpm
     if 1.8 <= r <= 2.2:  # 8th notes: keep every other beat, on the downbeats' phase; every other downbeat is the bar
         # greedy walk from the first downbeat: next beat = the 8th-note beat nearest to one quarter later (Beat This
@@ -452,10 +482,12 @@ def song_beats(full_path):
         kept = set(np.round(beats, 3))
         dd = [d for d in downs if round(float(d), 3) in kept]
         downs = np.asarray(dd[::2] if len(dd) > len(beats) / 6 else dd)
-        return beats, downs, f"folded double time ({found:.1f} -> {found / 2:.1f}, name {bpm:g})"
+        return beats, downs, f"folded double time ({found:.1f} -> {fit_tempo(beats, y, sr):.2f}, name {bpm:g})"
     if 0.45 <= r <= 0.55:  # half time: add the midpoints
         mids = (beats[:-1] + beats[1:]) / 2
-        return np.sort(np.r_[beats, mids]), downs, f"filled half time ({found:.1f} -> {found * 2:.1f}, name {bpm:g})"
+        return np.sort(np.r_[beats, mids]), downs, f"filled half time ({found:.1f} -> {found * 2:.2f}, name {bpm:g})"
+    if not 0.98 <= r <= 1.02 and 0.9 <= r <= 1.1:  # ADR 0065: >2% off the name's BPM goes on the listen list
+        return beats, downs, f"TEMPO OFF {abs(r - 1) * 100:.1f}%: Beat This {found:.2f} vs name {bpm:g} (listen list)"
     if not 0.9 <= r <= 1.1:
         return beats, downs, f"TEMPO MISMATCH: Beat This {found:.1f} vs name {bpm:g} (listen list)"
     return beats, downs, f"tempo ok ({found:.2f}, name {bpm:g})"

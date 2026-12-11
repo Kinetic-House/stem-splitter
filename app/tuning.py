@@ -367,8 +367,9 @@ def traits(F, prm=None) -> dict:
     out["vox_db"] = round(20 * np.log10(max(1e-9, r.get("vox", 0.0)) / ful), 1)
     ib = np.diff(beats)
     if len(ib) > 16:  # tempo drift: spread of the 8-bar tempos
-        w = [60 / float(np.median(ib[i:i + 32])) for i in range(0, len(ib) - 32, 16)] or [60 / float(np.median(ib))]
-        out["bpm"] = round(60 / float(np.median(ib)), 1)
+        fit = E._fp().fit_tempo  # line fits, not median gaps (those come in Beat This's 20 ms steps)
+        w = [fit(beats[i:i + 33]) for i in range(0, len(ib) - 32, 16)] or [fit(beats)]
+        out["bpm"] = round(fit(beats), 2)
         out["drift_pct"] = round(100 * (max(w) - min(w)) / float(np.median(w)), 1)
     bf = F.get("beatfold")
     if isinstance(bf, dict):
