@@ -427,6 +427,8 @@ def fit_tempo(beats, y=None, sr=None, snap=0.02):
         return 60.0 / float(np.median(np.diff(b))) if len(b) > 1 else 0.0
     if y is not None and sr:
         from app_steps import onset_snap
+        y = np.asarray(y)
+        y = y[:, None] if y.ndim == 1 else y
         mk, _ = onset_snap(y, sr, [[float(i), float(t)] for i, t in enumerate(b)], win=snap)
         b = np.array([t for _, t in mk])
     med = float(np.median(np.diff(b)))
