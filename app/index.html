@@ -63,7 +63,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .pop{position:absolute;z-index:20;background:#2e2e2e;border:1px solid #4a4a4a;border-radius:4px;box-shadow:0 8px 20px rgba(0,0,0,.5);padding:8px;display:grid;gap:6px;min-width:220px}
 .pop label{display:grid;grid-template-columns:80px minmax(0,1fr);align-items:center;gap:6px;font-size:11px;color:#a3a3a3}
 #clipm{height:16px;position:relative;background:#1c1c1c;border-bottom:1px solid #111;overflow:hidden}
-.cm{position:absolute;top:1px;height:14px;font-size:9px;line-height:14px;color:#8f8f8f;cursor:ew-resize;white-space:nowrap;display:flex;align-items:center;gap:3px}
+.cm{position:absolute;top:1px;height:14px;font-size:9px;line-height:14px;color:#8f8f8f;cursor:ew-resize;white-space:nowrap;display:flex;align-items:center;gap:3px;background:#1c1c1c;padding-right:4px}
 .cm i{display:block;width:0;height:0;border-top:6px solid transparent;border-bottom:6px solid transparent;border-left:10px solid #d9c84a}
 .cm.end{transform:translateX(-100%);flex-direction:row-reverse}
 .cm.end i{border-left:0;border-right:10px solid #d9c84a}
@@ -765,6 +765,9 @@ function labelMarker(k, kind) {
 function set111(k) {
   const d = S.warp[k][0]; if (!d) return;
   S.warp = S.warp.map((m) => [Math.round((m[0] - d) * 1000) / 1000, m[1]]); S.edit.markers = true; S.edit.drop = S.warp[k][1]; S.dirty = true;
+  // Starts, Ends and the loop keep their audio position (as in Live): only their beat numbers change
+  const mm = M(), sh = (o) => Object.fromEntries(Object.entries(o || {}).map(([t, b]) => [t, b - d]));
+  if (mm.starts) S.edit.starts = sh(mm.starts); if (mm.ends) S.edit.ends = sh(mm.ends); if (mm.loop) S.edit.loop = [mm.loop[0] - d, mm.loop[1] - d];
   S.p0 -= d; S.sel = 'w' + k; buildTrack(); draw(); toast('1.1.1 set here. Save song to write it.');
 }
 // Warp From Here (Straight) / Warp N BPM From Here: one tempo from this marker to the end
@@ -884,8 +887,8 @@ function draw() {
   ru.innerHTML = html;
   const lr = loopRange(), on = loopOn();
   $('#loopbar').innerHTML = lr ? `<div class="brace" style="left:${beatToX(lr[0], W)}px;width:${Math.max(4, beatToX(lr[1], W) - beatToX(lr[0], W))}px;background:${on ? '#f2e33a' : '#6a6a6a'}" title="Loop ${on ? 'on' : 'off'} · bars ${fmtBeat(lr[0])} to ${fmtBeat(lr[1])}"></div><svg width="9" height="10" style="position:absolute;top:1px;left:${beatToX(lr[0], W)}px;pointer-events:none"><path d="M.5 .5L8 5 .5 9.5z" fill="none" stroke="#ddd"/></svg>` : '';
-  $('#clipm').innerHTML = startGroups().map((gp) => `<div class="cm ${gp.tags.includes(S.clip) && S.sel === 'start' ? 'sel' : ''}" data-id="start" data-tags="${gp.tags.join(',')}" title="Start of ${gp.tags.join(', ')} · drag to move · right-click to pick which stems start here · Cmd-click resets" style="left:${beatToX(gp.at, W)}px"><i></i>${gp.tags.join(' ')}</div>`).join('')
-    + `<div class="cm end ${S.sel === 'end' ? 'sel' : ''}" data-id="end" title="End of ${S.clip} · drag · Cmd-click resets" style="left:${beatToX(clipEnd(S.clip), W)}px"><i></i>${S.clip}</div>`;
+  $('#clipm').innerHTML = startGroups().map((gp) => `<div class="cm ${gp.tags.includes(S.clip) && S.sel === 'start' ? 'sel' : ''}" data-id="start" data-tags="${gp.tags.join(',')}" title="Start of ${gp.tags.join(', ')} · drag to move · right-click to pick which stems start here · Cmd-click resets" style="left:${beatToX(gp.at, W)}px;z-index:${gp.tags.includes(S.clip) ? 2 : 1}"><i></i>Start · ${gp.tags.join(' ')}</div>`).join('')
+    + `<div class="cm end ${S.sel === 'end' ? 'sel' : ''}" data-id="end" title="End of ${S.clip} · drag · Cmd-click resets" style="left:${beatToX(clipEnd(S.clip), W)}px"><i></i>End · ${S.clip}</div>`;
   if ($('#flags')) $('#flags').innerHTML = ml.map((mk) => `<div class="flagm ${S.sel === mk.id ? 'sel' : ''}" data-id="${mk.id}" title="${mk.label} · drag (snaps to beats)" style="left:${beatToX(mk.at, W)}px;background:${mk.c}">${mk.label}</div>`).join('') + (introBeat() == null ? '<span style="position:absolute;right:6px;top:3px;font-size:10px;color:#777">click here to add an Intro</span>' : '');
   updateHdr();
 }
