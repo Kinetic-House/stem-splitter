@@ -670,9 +670,17 @@ function loopSelection() { // Cmd+L: loop the selection; again (same section, lo
   else S.edit.loop_on = !on;
   S.dirty = true; draw(); updateHdr(); toast(loopOn() ? `Loop on: ${fmtBeat(loopRange()[0])} to ${fmtBeat(loopRange()[1])}` : 'Loop off');
 }
-function onWaveDbl(e) {
-  if (!S.warp) return toast('Warp markers can be added once the song has a warp (after the batch).');
-  const b = xToBeat(e.clientX), t = secAt(b);
+async function onWaveDbl(e) {
+  if (!S.warp) { // no warp yet (the batch hasn't reached this song): build the grid the batch would, then add the marker
+    const t0 = secAt(xToBeat(e.clientX)); toast('Building this song\'s grid from the Drop first…', 8000);
+    S.edit.drop = dropTime(); S.edit.regrid = true; S.dirty = true; await saveSong(true);
+    if (!S.warp) return toast('Couldn\'t build a grid for this song.');
+    return addWarpAt(beatAt(t0));
+  }
+  addWarpAt(xToBeat(e.clientX));
+}
+function addWarpAt(b) {
+  const t = secAt(b);
   if (S.warp.some((m) => Math.abs(m[0] - b) < 0.05)) return;
   S.warp = S.warp.concat([[Math.round(b * 1000) / 1000, t]]).sort((a, c) => a[0] - c[0]); S.edit.markers = true; S.dirty = true;
   S.sel = 'w' + S.warp.findIndex((m) => Math.abs(m[0] - b) < 0.002); draw(); updateHdr();
