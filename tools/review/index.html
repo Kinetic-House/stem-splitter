@@ -195,6 +195,9 @@ function draw() {
     const mark = (t, v, w) => { if (t == null || t < a || t > b) return; x.fillStyle = col(v); x.fillRect(X(t) - w / 2, 0, w, Hh); };
     mark(introT, "--intro", 2); mark(drop, "--drop", 3); mark(audio.currentTime, "--play", 1);
   }
+  const kd = nearestBeat(drop), g = S.beats.slice(kd, kd + 17), gaps = g.slice(1).map((t, i) => t - g[i]).sort((p, q) => p - q);
+  const bpm = gaps.length ? 60 / gaps[Math.floor(gaps.length / 2)] : S.tempo;
+  $("#meta").textContent = `${S.key ? S.key + " · " : ""}${bpm.toFixed(1)} BPM at the Drop · ${fmt(S.duration)}`;
   $("#dropT").textContent = `${fmt(drop)}  (bar 1)`;
   $("#introT").textContent = intro === "none" ? "none" : `${intro} at ${fmt(introT)}`;
   document.querySelectorAll("#introSeg button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.intro === intro));
