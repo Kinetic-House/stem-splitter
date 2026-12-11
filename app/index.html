@@ -65,7 +65,9 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #tbody{flex:1 1 auto;display:flex;min-height:0}
 #wavewrap{flex:1 1 auto;position:relative;min-width:0;display:flex;flex-direction:column}
 #chglist{display:none;position:absolute;right:0;top:30px;z-index:50;background:#2b2b2b;border:1px solid #555;border-radius:4px;padding:8px 10px;min-width:240px;font-size:12px;color:#ddd;white-space:nowrap;box-shadow:0 4px 14px #0008}
-#savewrap:hover #chglist{display:block}#chglist div{padding:2px 0}#chglist b{display:block;margin-bottom:4px;color:#fff}
+#chglist.open{display:block}#chglist div{padding:2px 0}#chglist b{display:block;margin-bottom:4px;color:#fff}
+#savewrap{display:inline-flex;visibility:hidden}#savewrap.on{visibility:visible}#savewrap #savebtn{border-radius:4px 0 0 4px}#savewrap #savemenu{border-radius:0 4px 4px 0;margin-left:1px;padding:0 5px}
+#chglist #revertbtn{margin-top:8px;width:100%}
 /* transport in Live 12's style: plain white glyphs on the grey bar, Play lights green while playing */
 .transport{display:inline-flex;gap:2px;background:#474747;padding:3px;border-radius:3px}
 .tp{width:30px;height:24px;padding:0;display:inline-flex;align-items:center;justify-content:center;background:#343434;color:#f4f4f4;border:0;border-radius:2px;cursor:pointer}
@@ -415,6 +417,7 @@ function renderTuner() {
     return `<td class="${v.ok ? 'ok' : 'no'} ${ch}" title="App ${fmtT(v.app)} · you ${fmtT(v.andy)}">${v.ok ? '✓' : '✗'} <span style="color:#999">${fmtT(v.app)}${v.ok ? '' : ' (you ' + fmtT(v.andy) + ')'}</span></td>`; }).join('')}</tr>`).join('');
   $('#tuner').innerHTML = `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
       <b style="font-size:14px">Beat finder</b>
+      <button class="tb ${S.song && (t.teach || []).includes(S.song) ? 'on' : ''}" id="teachbtn" ${S.song ? '' : 'disabled'} title="${S.song ? 'Teach the beat finder from the open song: place its Drop, Intro, Starts and Fill by hand and save' : 'Open a song first'}">Teach from open song</button>
       <span style="color:${sc.of && sc.right === sc.of ? '#8fd18f' : '#ffd27a'}">${sc.of ? `Right on ${sc.right} of ${sc.of} of your marks` : 'No teaching songs yet: open a song, press Teach, place its markers and Save'} · ${(t.teach || []).length} teaching song${(t.teach || []).length === 1 ? '' : 's'}</span>
       ${S.tuneHold ? `<span title="Each teaching song left out in turn: the numbers are fitted on the others and tested on it" style="color:${S.tuneHold.right === S.tuneHold.of ? '#8fd18f' : '#ff9b9b'}">Hold-out test: ${S.tuneHold.right} of ${S.tuneHold.of} right on songs it wasn't fitted on</span>` : ''}
       <button class="tb" id="spotbtn" ${S.tuneGroup ? '' : 'disabled title="Pick a group first"'} title="Play 10 random songs of this group from their Drop with the click; tap ✓ or ✗">Spot-check 10</button>
@@ -600,10 +603,8 @@ function buildTrack() {
     <span style="flex:1"></span>
     ${m.fill && !(i.mark || {}).fill_ok && !S.dirty ? `<button class="tb primary" id="fillokbtn" title="Cut the (fill) file: the drum stem from the Fill's start to one bar after the downbeat it lands on. Play from the Fill first to check it.">✂ Approve fill</button>` : ''}
     <span class="grp">
-      <button class="tb ${(S.tune && S.tune.teach || []).includes(S.song) ? 'on' : ''}" id="teachbtn" title="Teach the beat finder from this song: place its Drop, Intro, Starts and Fill by hand and save">Teach</button>
-      <button class="tb" id="fillbtn" title="${m.fill ? 'Remove the Fill and its (fill) file' : 'Add a Fill box one bar before the Drop; drag it and its edges'}">${m.fill ? '− Fill' : '+ Fill'}</button>
       <span style="position:relative"><button class="tb" id="launchbtn" aria-expanded="false">Launch ▾</button><div class="pop" id="launchpop" style="display:none;top:30px;right:0"></div></span>
-      <span id="savewrap" style="display:none;position:relative;margin-left:6px"><button class="tb" id="revertbtn" title="Throw away the unsaved changes">Revert</button> <button class="tb go" id="savebtn">Save</button><div id="chglist"></div></span>
+      <span id="savewrap" style="position:relative;margin-left:6px"><button class="tb go" id="savebtn">Save</button><button class="tb go" id="savemenu" aria-expanded="false" title="What changed, and Revert">▾</button><div id="chglist"></div></span>
     </span>
     ${i.beats_error ? `<span style="color:#ff9b9b">Beats: ${esc(i.beats_error)}</span>` : ''}
     </div>
@@ -744,12 +745,7 @@ async function onSongbar(e) {
   if (b.id === 'fillokbtn') { try { const r = await api('/api/fill/approve', { rel: S.song }); toast(r.cut ? 'Fill cut: (fill) file written (Gate, quantize None, velocity 100%).' : 'Nothing cut: the song needs its warp and drum stem first.'); await openSong(S.song, true); refreshTray(); } catch (x) { toast(x.message); } return; }
   if (b.id === 'keybtn') { S.keyOpen = !S.keyOpen; buildTrack(); draw(); return; }
   if (b.id === 'launchbtn') { const p = $('#launchpop'); const open = p.style.display === 'none'; p.style.display = open ? 'grid' : 'none'; b.setAttribute('aria-expanded', open); return; }
-  if (b.id === 'teachbtn') { const on = !(S.tune && (S.tune.teach || []).includes(S.song)); S.tune = await api('/api/tuning/teach', { rel: S.song, on }); b.classList.toggle('on', on); S.guesses = null; buildTrack(); draw();
-    toast(on ? 'Teaching song: place its Drop, Intro, Starts and Fill by hand, then Save. The Beat finder scores its numbers against it.' : 'No longer a teaching song.', 6000); if ($('#tuner').style.display === 'block') openTuner(); return; }
-  if (b.id === 'fillbtn') {
-    if (M().fill) { S.edit.fill = null; S.sel = 'drop'; } else { S.edit.fill = [secAt(-4), secAt(0)]; S.sel = 'fill'; }
-    S.dirty = true; buildTrack(); draw(); toast(S.edit.fill ? 'Fill added: drag the box and its edges, Save song, then Approve fill cut.' : 'Fill removed: Save song to delete its (fill) file.'); return;
-  }
+  if (b.id === 'savemenu') { const c = $('#chglist'), o = !c.classList.contains('open'); c.classList.toggle('open', o); b.setAttribute('aria-expanded', o); return; }
   if (b.id === 'zfit') { if (S.zoomDragged) { S.zoomDragged = false; return; } S.zoomStack = (S.zoomStack || []).concat([[S.p0, S.span]]);
     if (S.selRange) zoomTo(S.selRange[0], S.selRange[1] - S.selRange[0]); else { const a = beatAt(0), z = beatAt(S.full.dur); zoomTo(a, z - a); } }
   if (b.id === 'halfbtn') { S.edit.half = true; S.edit.regrid = true; S.dirty = true; toast('Half time: Save song to re-grid.'); updateHdr(); }
@@ -997,6 +993,9 @@ function onWaveMenu(e) {
     mnu.onclick = (ev) => { const b = ev.target.closest('button'); if (!b) return; mnu.style.display = 'none'; items[+b.dataset.i][1](); };
     return;
   }
+  { const b = xToBeat(e.clientX), t = secAt(b), f = M().fill, sr = S.selRange; // Andy 2026-12-11: a Fill is made from a selection's right-click menu
+    if (f && t >= f[0] && t <= f[1]) items.push(['Remove Fill', () => { S.edit.fill = null; S.sel = 'drop'; S.dirty = true; buildTrack(); draw(); toast('Fill removed: Save to delete its (fill) file.'); }], null);
+    else if (sr && b >= sr[0] && b <= sr[1]) items.push(['Make Fill from Selection', () => { S.edit.fill = [secAt(sr[0]), secAt(sr[1])]; S.sel = 'fill'; S.selRange = null; S.dirty = true; buildTrack(); draw(); toast('Fill made: Save, then Approve fill to cut its (fill) file.'); }], null); }
   if (k < 0 && S.warp) { const b = xToBeat(e.clientX), t = secAt(b);
     const mk = () => { addWarpAt(b); return S.warp.findIndex((m) => Math.abs(m[1] - t) < 0.002); };
     items.push(['Add Warp Marker at Playhead  ⌘I', () => warpAtPlayhead(false)], ['Set 1.1.1 Here', () => { const i = mk(); if (i >= 0) set111(i); }], ['Warp From Here', () => { const i = mk(); if (i >= 0) warpFromHere(i); }], null); }
@@ -1014,6 +1013,7 @@ function onWaveMenu(e) {
   mnu.onclick = (ev) => { const b = ev.target.closest('button'); if (!b) return; mnu.style.display = 'none'; items[+b.dataset.i][1](); };
 }
 addEventListener('pointerdown', (e) => { const m = $('#ctx'); if (m && m.style.display === 'block' && !e.target.closest('#ctx')) m.style.display = 'none'; });
+addEventListener('pointerdown', (e) => { const c = $('#chglist'); if (c && c.classList.contains('open') && !e.target.closest('#savewrap')) { c.classList.remove('open'); const b = $('#savemenu'); if (b) b.setAttribute('aria-expanded', false); } });
 // Set 1.1.1 Here: renumber the grid so this marker is the 1 (markers keep their audio; nothing re-detected)
 // labels sit on warp markers: the 1.1.1 is the marker at beat 0; the Intro/Pickup is the marker at its time
 function markLabel(k) {
@@ -1125,8 +1125,8 @@ function updateHdr() {
     st.textContent = barsBeats(S.span); st.style.color = ''; st.title = 'In view';
   }
   const ch = S.dirty ? changeList() : [];
-  if ($('#savewrap')) $('#savewrap').style.display = ch.length ? 'inline-block' : 'none';
-  if (ch.length && $('#savebtn')) { $('#savebtn').textContent = `Save · ${ch.length} change${ch.length > 1 ? 's' : ''}`; $('#chglist').innerHTML = '<b>Not saved yet</b>' + ch.map((c) => `<div>• ${esc(c)}</div>`).join(''); }
+  if ($('#savewrap')) { $('#savewrap').classList.toggle('on', !!ch.length); if (!ch.length) $('#chglist').classList.remove('open'); }
+  if (ch.length && $('#savebtn')) { $('#savebtn').textContent = `Save · ${ch.length}`; $('#savebtn').title = 'Save: ' + ch.join(', '); $('#chglist').innerHTML = '<b>Not saved yet</b>' + ch.map((c) => `<div>• ${esc(c)}</div>`).join('') + '<button class="tb" id="revertbtn" title="Throw away the unsaved changes">Revert</button>'; }
   $('#hdrinfo').textContent = S.info && (S.info.flags || []).length ? '' : '';
 }
 function draw() {
@@ -1334,6 +1334,8 @@ function changeList() {
   return out;
 }
 function confirmSave() { const ch = changeList(); if (S.song && ch.length && confirm('Save these changes to the song and all its stems?\n\n' + ch.map((c) => '• ' + c).join('\n'))) saveSong(); }
+addEventListener('click', async (ev) => { const b = ev.target.closest('#teachbtn'); if (!b || !S.song) return; const on = !(S.tune && (S.tune.teach || []).includes(S.song)); S.tune = await api('/api/tuning/teach', { rel: S.song, on }); b.classList.toggle('on', on); S.guesses = null; buildTrack(); draw();
+    toast(on ? 'Teaching song: place its Drop, Intro, Starts and Fill by hand, then Save. The Beat finder scores its numbers against it.' : 'No longer a teaching song.', 6000); if ($('#tuner').style.display === 'block') openTuner(); });
 addEventListener('click', (ev) => { if (ev.target.closest('#revertbtn')) revertSong(); });
 function revertSong() { if (S.song && confirm('Throw away the unsaved changes to this song?')) { S.dirty = false; openSong(S.song, true); } };
 addEventListener('click', (ev) => { if (ev.target.closest('#savebtn')) confirmSave(); });
