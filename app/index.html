@@ -686,7 +686,7 @@ const QUANT = ['Global', 'None', '8 Bars', '4 Bars', '2 Bars', '1 Bar', '1/2', '
 const M = () => Object.assign({}, S.info.mark || {}, S.edit);
 function launchOf(tag) { return (M().launch || {})[tag] || ((S.settings.launch || {})[tag]) || (tag === 'fill' ? 'Gate' : 'Trigger'); }
 function launchSel(tag) { return `<label class="lr">Launch<select class="sel" data-launch="${tag}">${LAUNCH.map((v) => `<option ${launchOf(tag) === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`; }
-function loopRange() { const m = M(); if (m.loop) return m.loop; const n = +(S.settings.loopBars || 8); return n ? [0, 4 * n] : null; }
+function loopRange() { return S.info ? [clipStart(S.clip), clipEnd(S.clip)] : null; } // the loop is the selected stem's Start..End (Andy 2026-12-11)
 function loopOn() { const m = M(); return 'loop_on' in m ? !!m.loop_on : S.settings.loopOn === 'On'; }
 function renderLaunchPop() {
   const m = M(), q = m.quant_all || S.settings.quant || 'Global', v = m.velocity ?? S.settings.velocity ?? 0;
@@ -713,8 +713,9 @@ function onLoopPointer(e) {
     if (Math.abs(m.clientX - x0) > 3) moved = true; if (!moved) return;
     let nl = [...start];
     if (mode === 'a') nl[0] = Math.min(b, start[1] - 1); else if (mode === 'b') nl[1] = Math.max(b, start[0] + 1);
-    else if (mode === 'move') nl = [start[0] + d, start[1] + d]; else nl = [Math.min(b, Math.round(xToBeat(x0, bar))), Math.max(b, Math.round(xToBeat(x0, bar)) + 1)];
-    S.edit.loop = nl; S.dirty = true; draw(); updateHdr();
+    else if (mode === 'move') nl = [start[0] + d, start[1] + d]; else return;
+    S.edit.starts = Object.assign({}, M().starts || {}, { [S.clip]: nl[0] }); S.edit.ends = Object.assign({}, M().ends || {}, { [S.clip]: nl[1] }); // the brace is the stem's Start/End
+    S.dirty = true; renderStemCol(); draw(); updateHdr();
   };
   const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); if (!moved && mode !== 'new') { S.edit.loop_on = !loopOn(); S.dirty = true; draw(); updateHdr(); } };
   addEventListener('pointermove', mv); addEventListener('pointerup', up);
@@ -922,7 +923,7 @@ function onWavePointer(e) {
   if (S.playing && y > r.height / 2) { S.cursor = snapGrid(S.cursor); play(); }
   const x0 = e.clientX, b0 = snapGrid(xToBeat(e.clientX)); cv.setPointerCapture(e.pointerId);
   const mv = (m) => { if (Math.abs(m.clientX - x0) < 4) return; const b1 = snapGrid(xToBeat(m.clientX)); S.selRange = b1 === b0 ? null : [Math.min(b0, b1), Math.max(b0, b1)]; if (S.selRange) S.cursor = S.selRange[0]; draw(); updateHdr(); };
-  const up = () => { cv.removeEventListener('pointermove', mv); cv.removeEventListener('pointerup', up); };
+  const up = () => { cv.removeEventListener('pointermove', mv); cv.removeEventListener('pointerup', up); if (S.playing && S.selRange) play(null, secAt(S.selRange[0])); }; // dragging a selection loops it right away
   cv.addEventListener('pointermove', mv); cv.addEventListener('pointerup', up);
 }
 // Live: a warp marker moves along the timeline and its audio comes with it (beat changes, time stays)
@@ -1055,7 +1056,7 @@ function arrowKey(e) {
     const both = e.altKey, d = dir * g; if (both) { const so = Object.assign({}, M().starts || {}), eo = Object.assign({}, M().ends || {}); so[S.clip] = clipStart(S.clip) + d; eo[S.clip] = clipEnd(S.clip) + d; S.edit.starts = so; S.edit.ends = eo; }
     else { o[S.clip] = (S.sel === 'start' ? clipStart(S.clip) : clipEnd(S.clip)) + d; S.edit[key] = o; }
     S.dirty = true; renderStemCol(); draw(); updateHdr(); return true; }
-  if (S.sel === 'loop') { const lr = [...(loopRange() || [0, 32])], len = lr[1] - lr[0];
+  if (S.sel === 'loop' && false) { const lr = [...(loopRange() || [0, 32])], len = lr[1] - lr[0];
     if (e.metaKey || e.ctrlKey) { if (horiz) lr[1] = Math.max(lr[0] + g, lr[1] + dir * g); else lr[1] = lr[0] + Math.max(g, dir > 0 ? len * 2 : len / 2); }
     else if (horiz) { lr[0] += dir * g; lr[1] += dir * g; } else { lr[0] += dir * len; lr[1] += dir * len; }
     S.edit.loop = lr; S.dirty = true; draw(); updateHdr(); return true; }
@@ -1063,8 +1064,7 @@ function arrowKey(e) {
 }
 function loopSelection() { // Cmd+L: loop the selection; again (same section, loop on) turns the loop off
   const lr = loopRange(), on = loopOn(), sr = S.selRange;
-  if (sr && !(on && lr && lr[0] === sr[0] && lr[1] === sr[1])) { S.edit.loop = [sr[0], sr[1]]; S.edit.loop_on = true; }
-  else S.edit.loop_on = !on;
+  S.edit.loop_on = !on; void lr; void sr;
   S.dirty = true; draw(); updateHdr(); toast(loopOn() ? `Loop on: ${fmtBeat(loopRange()[0])} to ${fmtBeat(loopRange()[1])}` : 'Loop off');
 }
 async function onWaveDbl(e) {
@@ -1226,7 +1226,9 @@ function play(tag, at) {
   actx.resume(); src = actx.createBufferSource(); src.buffer = a.ab; src.connect(actx.destination);
   const t0 = Math.max(0, at != null ? at : secAt(selBeat())); const m = Object.assign({}, S.info.mark || {}, S.edit);
   // a Fill always loops; otherwise the loop brace loops when it is on (as Live plays a looped clip)
-  const lr = loopRange(), L = S.sel === 'fill' && m.fill ? [m.fill[0], m.fill[1]] : loopOn() && lr && t0 < secAt(lr[1]) ? [secAt(lr[0]), secAt(lr[1])] : null;
+  // a drag selection always loops playback; otherwise the loop (the selected stem's Start..End) loops when it is on
+  const lr = loopRange(), sr = S.selRange && S.selRange[1] > S.selRange[0] ? S.selRange : null;
+  const L = S.sel === 'fill' && m.fill ? [m.fill[0], m.fill[1]] : sr ? [secAt(sr[0]), secAt(sr[1])] : loopOn() && lr && t0 < secAt(lr[1]) ? [secAt(lr[0]), secAt(lr[1])] : null;
   if (L) { src.loop = true; src.loopStart = L[0]; src.loopEnd = L[1]; }
   src.start(0, t0); const c0 = actx.currentTime; S.playing = true; $('#playbtn').classList.add('on');
   const tick = () => { if (!S.playing) return; let t = t0 + actx.currentTime - c0; if (L && t >= L[1]) t = L[0] + ((t - L[0]) % (L[1] - L[0])); S.playBeat = beatAt(t);
