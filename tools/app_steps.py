@@ -506,8 +506,15 @@ def warp_stems(folder, only=None):
         # pickup (first sound in the last beat of a bar) starts on the next 1. Audio before stays in the file.
         drums = typ in ("drm", "fill", "perc")
         if t0 is None:
-            print(f"{stem.name}: no sound over {START_DB[typ]} dB, start on the 1")
-            start = 0.0
+            # nothing but bleed (Green Onions vox, Andy 00:24): set aside for a listen, never deleted
+            dest = folder / "Stems" / "_Silent stems to check"
+            dest.mkdir(exist_ok=True)
+            stem.rename(dest / stem.name)
+            if sasd.exists():
+                sasd.rename(dest / sasd.name)
+            print(f"{stem.name}: no sound over {START_DB[typ]} dB -> _Silent stems to check")
+            log.append({"stem": stem.name, "silent": True})
+            continue
         else:
             b0 = float(np.interp(t0, ts, bs)) + 0.06 / max(1e-3, float(np.median(np.diff(ts) / np.diff(bs))))
             bar = float(np.floor(b0 / 4) * 4)
