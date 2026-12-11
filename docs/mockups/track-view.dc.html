@@ -512,11 +512,11 @@ class Component extends DCLogic {
             const b = bpm.startsWith('Whole') ? '118' : bpm.startsWith('2') ? '117.86' : '118';
             const a = art.startsWith('Plain') ? 'Dangelo' : "D'Angelo";
             const one = (tag, extra) => { const head = order.startsWith('BPM') ? b + '_' + key + ' ' : order.startsWith('Key') ? key + '_' + b + ' ' : '';
-              const tail = order.startsWith('Artist') ? ' - ' + key : '';
+              const tail = order === 'Artist - Song - BPM_Key (tag)' ? ' - ' + b + '_' + key : order === 'Artist - Song - Key_BPM (tag)' ? ' - ' + key + '_' + b : order.startsWith('Artist') ? ' - ' + key : '';
               return head + a + ' - Brown Sugar' + tail + extra + ' (' + tag + ')'; };
             const ex = [one('drm', ''), one('vox', off.startsWith('On') ? ' +1' : ''), one('ton', ''), one('ton', ' ' + (clash === 'V2' ? 'V2' : clash === 'Alt 2' ? 'Alt 2' : '(2)'))].join('\n');
             return { n: '4', title: 'Name', ncols: 1, stems: [], hasEx: true, ex,
-              items: [['nOrder', 'Order', ['BPM_Key Artist - Song (tag)', 'Key_BPM Artist - Song (tag)', 'Artist - Song - Key (tag)']],
+              items: [['nOrder', 'Order', ['BPM_Key Artist - Song (tag)', 'Key_BPM Artist - Song (tag)', 'Artist - Song - BPM_Key (tag)', 'Artist - Song - Key_BPM (tag)', 'Artist - Song - Key (tag)']],
                 ['nKey', 'Key style', ['A#m', 'A#min', 'Bbm', 'Camelot (3A)']], ['nBpm', 'BPM', ['Whole (118)', '2 decimals (117.86)']],
                 ['nOff', 'Beat offset', ['On (+1)', 'Off']], ['nClash', 'Duplicates', ['V2', 'Alt 2', '(2)']],
                 ['nArt', 'Artist names', ['Plain (no apostrophes/accents)', 'Keep as tagged']], ['nWhen', 'Rename', ['Last, after review', 'Off']]].map(item) }; })()];
