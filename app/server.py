@@ -163,6 +163,8 @@ class H(BaseHTTPRequestHandler):
                 self._json(TU.apply(body["params"], body.get("rels"), body.get("folder"), body.get("group"), body.get("name")))
             elif u.path == "/api/tuning/guesses":
                 self._json({"guesses": TU.guesses(E.rel_to_path(body["rel"]))})
+            elif u.path == "/api/fill/approve":
+                self._json(E.approve_fills(body.get("rels") or [body["rel"]]))
             elif u.path == "/api/song/key":
                 import keys
                 self._json(keys.pick(body["rel"], body["key"]))

@@ -502,6 +502,8 @@ def save_song(rel: str, edit: dict):
     if "drop" in edit:
         fields["drop"] = edit["drop"]
     fields["confirmed"] = True
+    if "fill" in fields and fields["fill"] != load_marks(song.parent).get(song.stem, {}).get("fill"):
+        fields["fill_ok"] = False  # a moved Fill box needs Andy's approval again before it is cut
     mark = save_mark(song, **fields)
     import tuning
     if str(song) in (settings().get("teach") or []):  # a teaching song: refresh what the app heard on it
@@ -572,23 +574,13 @@ def pin_intro(song: Path, beat: float, t: float):
     return True
 
 
-def cut_fill(song: Path, fill):
-    """(fill) clip (Andy 2026-12-11 21:13): the SAME drum stem audio as the song, not a cut piece. "Song (fill).flac"
-    is a hard link to the (drm) file (a copy where the drive can't link), so it carries its own .asd: the full song's
-    warp map with the clip Start on the Fill's start and the End 4 beats after the downbeat the fill lands on.
-    Launch Gate, quantize None, velocity 100% by default. Originals are never edited."""
+def fill_span(song: Path, fill):
+    """The fill clip's Start and End in beats (Andy 2026-12-11 21:13): Start on the Fill box's start (16ths), End 4
+    beats after the downbeat the fill lands on (normally the Drop), so it plays into the 1 and one bar past it."""
     import numpy as np
-    old = stem_path(song, "fill")
-    if not fill:
-        if old:  # Andy removed the Fill: take the app-made file away
-            for f in (old, old.with_name(old.name + ".asd")):
-                if f.exists():
-                    f.unlink()
-        return None
-    drm = stem_path(song, "drm")
     g = read_asd(song)
-    if not drm or not g or "markers" not in g:
-        return None  # not split yet: the Fill is kept in the marks and made when the batch has made the drum stem
+    if not g or "markers" not in g:
+        return None
     mk = g["markers"]
     bs = np.array([m[0] for m in mk], float); ts = np.array([m[1] for m in mk], float)
 
@@ -598,30 +590,77 @@ def cut_fill(song: Path, fill):
         if t >= ts[-1]:
             return bs[-1] + (t - ts[-1]) * (bs[-1] - bs[-2]) / (ts[-1] - ts[-2])
         return float(np.interp(t, ts, bs))
-    start = round(beat_at(float(fill[0])) * 4) / 4  # the Fill box snaps to 16ths
-    down = round(beat_at(float(fill[1])) / 4) * 4  # the downbeat the fill lands on (normally the Drop, 1.1.1)
+
+    def time_at(b):
+        if b <= bs[0]:
+            return ts[0] + (b - bs[0]) * (ts[1] - ts[0]) / (bs[1] - bs[0])
+        if b >= bs[-1]:
+            return ts[-1] + (b - bs[-1]) * (ts[-1] - ts[-2]) / (bs[-1] - bs[-2])
+        return float(np.interp(b, bs, ts))
+    start = round(beat_at(float(fill[0])) * 4) / 4
+    down = round(beat_at(float(fill[1])) / 4) * 4
     if down <= start:
         down = (int(start // 4) + 1) * 4
     end = down + 4.0
+    return start, end, time_at(start), time_at(end), mk
+
+
+def cut_fill(song: Path, fill, approved: bool = False):
+    """(fill) file (Andy 2026-12-11 21:17: a short cut file, but only after he approves the cut). The drum stem from
+    the clip Start to its End (fill_span), with its own .asd (the full song's warp map cut to the piece, so it sits on
+    the same grid). Launch Gate, quantize None, velocity 100% by default. Until Andy approves, the Fill only waits
+    in the marks ("fill to approve"); moving the Fill box afterwards needs a new approval."""
+    import soundfile as sf
+    old = stem_path(song, "fill")
+    rel = path_to_rel(song)
+    if not fill:
+        if old:  # Andy removed the Fill: take the app-made file away
+            for f in (old, old.with_name(old.name + ".asd")):
+                if f.exists():
+                    f.unlink()
+        save_mark(song, fill_ok=False)
+        tray_update(rel, fill_pending=False)
+        return None
+    m = load_marks(song.parent).get(song.stem, {})
+    drm = stem_path(song, "drm")
+    sp = fill_span(song, fill)
+    if not drm or not sp:
+        return None  # not split yet: the Fill is kept in the marks
+    if not (approved or m.get("fill_ok")):
+        tray_update(rel, fill_pending=True)
+        return None
+    start, end, a, b, mk_full = sp
+    info = sf.info(str(drm))
+    y, sr = sf.read(str(drm), start=max(0, int(a * info.samplerate)), stop=int(b * info.samplerate), always_2d=True)
     dest = stems_dir(song) / f"{base_name(song)} (fill).flac"
     if old and old != dest and old.exists():
         old.unlink()
-    if dest.exists() and not (dest.stat().st_ino == drm.stat().st_ino or dest.stat().st_size == drm.stat().st_size):
-        dest.unlink()  # an older cut-out fill file: replaced by the whole drum stem
-    if not dest.exists():
-        dest.parent.mkdir(exist_ok=True)
-        try:
-            os.link(drm, dest)
-        except OSError:
-            shutil.copy2(drm, dest)
+    dest.parent.mkdir(exist_ok=True)
+    sf.write(str(dest), y, sr, subtype="PCM_24", format="FLAC")
     asd = dest.with_name(dest.name + ".asd")
     if asd.exists():
         asd.unlink()
-    _fp().write_one(dest, [list(m) for m in mk], "Beats", start, end, detect={"delta": 0.005, "gap_ms": 20.0, "k": 4},
-                    clip={**clip_settings(song.parent, song.stem, "fill"), "loop_start_beat": start, "loop_end_beat": end})
+    mk, pos = _fp().derive_markers(mk_full, a, b, a)
+    if len(mk) < 2:
+        raise ValueError("the Fill is too short")
+    _fp().write_one(dest, mk, "Beats", mk[0][0], mk[-1][0], detect={"delta": 0.005, "gap_ms": 20.0, "k": 4},
+                    clip={**clip_settings(song.parent, song.stem, "fill"), "loop_start_beat": mk[0][0], "loop_end_beat": mk[-1][0]})
     _ledger_mark(song, "Stems/" + dest.name, asd)
-    save_mark(song, fill_pos=start, fill_clip=[start, end])
+    save_mark(song, fill_pos=pos, fill_ok=True, fill_cut=[round(a, 4), round(b, 4)])
+    tray_update(rel, fill_pending=False)
     return dest
+
+
+def approve_fills(rels):
+    """Andy approves the proposed fill cuts (one song or a list)."""
+    n = 0
+    for r in rels:
+        s = rel_to_path(r)
+        f = load_marks(s.parent).get(s.stem, {}).get("fill")
+        if f and cut_fill(s, f, approved=True):
+            n += 1
+    _log(f"Cut {n} approved fill file{'s' if n != 1 else ''}")
+    return {"cut": n}
 
 
 def tray_flags_clear(rel):

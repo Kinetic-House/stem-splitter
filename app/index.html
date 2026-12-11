@@ -248,24 +248,27 @@ function renderTray() {
   const nUnsure = S.tray.filter(unsure).length, nDone = S.tray.filter((x) => x.st === 'done' && !x.exported).length;
   const run = S.job.running;
   const nDamaged = S.tray.filter((x) => x.st === 'failed' && (x.flags || []).some((f) => /damaged|can't decode|can't read/.test(f))).length;
-  const rows = S.tray.filter((x) => !S.unsureOnly || unsure(x));
+  const nFill = S.tray.filter((x) => x.fill_pending).length;
+  const rows = S.tray.filter((x) => (!S.unsureOnly || unsure(x)) && (!S.fillOnly || x.fill_pending));
   tray.innerHTML = `<div style="display:flex;align-items:center;gap:6px;padding:6px 10px;flex-wrap:wrap">
     <span class="cap" style="flex:1 1 auto">Prep tray · ${S.tray.length} songs${((S.watch || {}).folders || []).length ? ` · watching ${S.watch.folders.length} folder${S.watch.folders.length > 1 ? 's' : ''}` : ''}${((S.watch || {}).waiting_key || []).length ? ` · <span style="color:#ffb84d" title="${esc(S.watch.waiting_key.join('\n'))}">${S.watch.waiting_key.length} waiting for a Mixed In Key key</span>` : ''}</span>
     <button class="tb ${S.unsureOnly ? 'on' : ''}" id="unsurebtn" aria-pressed="${S.unsureOnly}" title="Songs the batch was unsure about" style="${S.unsureOnly ? '' : 'color:#ffb84d'}">⚑ Unsure ${nUnsure}</button>
     ${nDamaged ? `<a class="tb" href="/api/damaged.csv" download style="color:#ff9b9b;text-decoration:none;display:inline-flex;align-items:center" title="Damaged files the app refused: replace them, then add them again">Damaged list (${nDamaged})</a>` : ''}
+    ${nFill || S.fillOnly ? `<button class="tb ${S.fillOnly ? 'on' : ''}" id="fillsbtn" aria-pressed="${!!S.fillOnly}" title="Songs with a fill waiting for your OK before its (fill) file is cut" style="${S.fillOnly ? '' : 'color:#7fb2ff'}">✂ Fills to approve ${nFill}</button>` : ''}
     <button class="tb" id="clearbtn" title="Remove finished or waiting songs from the tray" ${run ? 'disabled' : ''}>Clear</button>
     <button class="tb" id="keycheckbtn" ${run || !S.tray.some((x) => x.st === 'done') ? 'disabled' : ''} title="Check the keys of the finished songs with Keysh (second opinion to Mixed In Key). Songs it is unsure about get ⚑ and a multiple-choice pick in the song view.">Check keys</button>
     <button class="tb" id="exportbtn" ${run || !nDone ? 'disabled' : ''} title="Rename and tag the finished songs">Export batch</button>
     <button class="tb primary" id="startbtn" ${run || !waiting ? 'disabled' : ''}>Start extracting${waiting ? ' (' + waiting + ')' : ''}</button></div>
     <div style="display:grid;grid-template-columns:minmax(0,1fr) repeat(5,40px);padding:0 10px 4px;font-size:9px;color:#8f8f8f;text-transform:uppercase;letter-spacing:.05em"><span>Song</span><span>Grid</span><span>Split</span><span>Drop</span><span>Clips</span><span>Name</span></div>
     <div style="flex:1 1 auto;overflow:auto">${rows.map((x) => `<button class="trow ${S.song === x.rel ? 'cur' : ''}" data-rel="${esc(x.rel)}" title="${esc(unsure(x) ? 'Unsure: ' + x.flags.join('; ') : x.st === 'failed' ? (x.flags || []).join('; ') : x.st)}">
-      <span class="nm">${esc(x.name)} ${unsure(x) ? `<span class="flag">⚑ ${esc(x.flags[0])}${x.flags.length > 1 ? ' +' + (x.flags.length - 1) : ''}</span>` : ''}${x.st === 'failed' ? `<span class="flag" style="color:#ff9b9b">✕ ${esc((x.flags || [])[0] || 'failed')}</span>` : ''}</span>
+      <span class="nm">${esc(x.name)} ${x.fill_pending ? '<span class="flag" style="color:#7fb2ff">✂ fill to approve</span>' : ''}${unsure(x) ? `<span class="flag">⚑ ${esc(x.flags[0])}${x.flags.length > 1 ? ' +' + (x.flags.length - 1) : ''}</span>` : ''}${x.st === 'failed' ? `<span class="flag" style="color:#ff9b9b">✕ ${esc((x.flags || [])[0] || 'failed')}</span>` : ''}</span>
       ${stepCell(x, 'grid')}${stepCell(x, 'split')}${stepCell(x, 'drop')}${stepCell(x, 'clips')}${stepCell(x, 'name')}</button>`).join('')}
     <div style="padding:10px;color:#777;font-size:11px;text-align:center">Drop songs or folders here</div></div>`;
   renderJob();
 }
 tray.addEventListener('click', async (e) => {
   const id = e.target.closest('button')?.id;
+  if (id === 'fillsbtn') { S.fillOnly = !S.fillOnly; return renderTray(); }
   if (id === 'unsurebtn') { S.unsureOnly = !S.unsureOnly; return renderTray(); }
   if (id === 'startbtn') return ask('start');
   if (id === 'exportbtn') return ask('export');
@@ -571,6 +574,7 @@ function buildTrack() {
     <div style="display:flex;gap:2px">${['Full', 'Layers', 'Lanes'].map((v) => `<button class="tb ${S.view === v ? 'on' : ''}" data-view="${v}">${v}</button>`).join('')}</div>
     <div style="display:flex;gap:2px;align-items:center"><button class="tb" id="zout" aria-label="Zoom out">−</button><button class="tb" id="zin" aria-label="Zoom in">+</button><button class="tb" id="zfit" title="Whole song">↔</button><span id="spantxt" style="color:#a3a3a3;min-width:60px"></span></div>
     <button class="tb ${(S.tune && S.tune.teach || []).includes(S.song) ? 'on' : ''}" id="teachbtn" title="Teach the beat finder from this song: place its Drop, Intro, Starts and Fill by hand and save">Teach</button>
+    ${m.fill && !(i.mark || {}).fill_ok && !S.dirty ? `<button class="tb primary" id="fillokbtn" title="Cut the (fill) file: the drum stem from the Fill's start to one bar after the downbeat it lands on. Play from the Fill first to check it.">✂ Approve fill cut</button>` : ''}
     <button class="tb" id="fillbtn" title="${m.fill ? 'Remove the Fill and its (fill) file' : 'Add a Fill box one bar before the Drop; drag it and its edges'}">${m.fill ? 'Remove Fill' : '+ Fill'}</button>
     <span style="position:relative"><button class="tb" id="launchbtn" aria-expanded="false">Launch ▾</button><div class="pop" id="launchpop" style="display:none;top:30px;left:0"></div></span>
     <span id="seltxt" style="color:#ffd27a"></span>
@@ -701,13 +705,14 @@ $('#track').addEventListener('click', async (e) => {
 $('#track').addEventListener('click', (e) => { const b = e.target.closest('[data-guess]'); if (b && S.guesses) useGuess(S.guesses[+b.dataset.guess]); });
 async function onSongbar(e) {
   const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'fillokbtn') { try { const r = await api('/api/fill/approve', { rel: S.song }); toast(r.cut ? 'Fill cut: (fill) file written (Gate, quantize None, velocity 100%).' : 'Nothing cut: the song needs its warp and drum stem first.'); await openSong(S.song, true); refreshTray(); } catch (x) { toast(x.message); } return; }
   if (b.id === 'keybtn') { S.keyOpen = !S.keyOpen; buildTrack(); draw(); return; }
   if (b.id === 'launchbtn') { const p = $('#launchpop'); const open = p.style.display === 'none'; p.style.display = open ? 'grid' : 'none'; b.setAttribute('aria-expanded', open); return; }
   if (b.id === 'teachbtn') { const on = !(S.tune && (S.tune.teach || []).includes(S.song)); S.tune = await api('/api/tuning/teach', { rel: S.song, on }); b.classList.toggle('on', on); S.guesses = null; buildTrack(); draw();
     toast(on ? 'Teaching song: place its Drop, Intro, Starts and Fill by hand, then Save. The Beat finder scores its numbers against it.' : 'No longer a teaching song.', 6000); if ($('#tuner').style.display === 'block') openTuner(); return; }
   if (b.id === 'fillbtn') {
     if (M().fill) { S.edit.fill = null; S.sel = 'drop'; } else { S.edit.fill = [secAt(-4), secAt(0)]; S.sel = 'fill'; }
-    S.dirty = true; buildTrack(); draw(); toast(S.edit.fill ? 'Fill added: drag the box and its edges, then Save song to cut the (fill) file.' : 'Fill removed: Save song to delete its (fill) file.'); return;
+    S.dirty = true; buildTrack(); draw(); toast(S.edit.fill ? 'Fill added: drag the box and its edges, Save song, then Approve fill cut.' : 'Fill removed: Save song to delete its (fill) file.'); return;
   }
   if (b.dataset.view) { S.view = b.dataset.view; buildTrack(); draw(); return; }
   if (b.id === 'zin') zoomTo(S.p0 + S.span / 4, S.span / 2);
