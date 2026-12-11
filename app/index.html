@@ -97,6 +97,8 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
   <span id="hdrinfo" style="color:#a3a3a3"></span>
   <div style="flex:1 1 20px"></div>
   <button class="tb" id="playbtn" title="Space: play or stop from the selected marker" style="min-width:44px;min-height:30px;font-weight:600">▶</button>
+  <button class="tb" id="clickbtn" aria-pressed="false" title="Metronome (K): clicks on every beat of the grid, accent on each bar's 1" style="min-height:30px">● Click</button>
+  <input type="range" id="clickvol" min="0" max="100" value="60" aria-label="Metronome volume" title="Metronome volume" style="width:60px">
   <button class="tb go" id="savebtn" title="Save this song's marks and warp, and give the stems the new copy" style="min-height:30px">Save song</button>
   <button class="tb go" id="nextbtn" title="Confirm this song and open the next flagged one" style="min-height:30px">Confirm &amp; next</button>
   <button class="tb" id="cog" aria-label="Pipeline settings" title="Pipeline settings" style="min-height:30px;min-width:36px">⚙</button>
@@ -676,8 +678,51 @@ function play(tag) {
   src.start(0, t0); const c0 = actx.currentTime; S.playing = true; $('#playbtn').textContent = '■'; $('#playbtn').classList.add('on');
   const tick = () => { if (!S.playing) return; let t = t0 + actx.currentTime - c0; if (src.loop) t = m.fill[0] + ((t - m.fill[0]) % (m.fill[1] - m.fill[0])); S.playBeat = beatAt(t); draw(); rafId = requestAnimationFrame(tick); };
   src.onended = () => { if (S.playing) stop(); }; tick();
+  startClicks(t0, c0, src.loop ? [m.fill[0], m.fill[1]] : null);
 }
-function stop() { if (src) { try { src.stop(); } catch (x) {} src = null; } S.playing = false; S.solo = null; cancelAnimationFrame(rafId); const p = $('#playbtn'); p.textContent = '▶'; p.classList.remove('on'); }
+// ---------- metronome: clicks on the warp grid's beats, in time with the original audio ----------
+let clickTimer = 0, clickNodes = [];
+S.click = localStorage.getItem('stemapp.click') === '1';
+S.clickVol = +(localStorage.getItem('stemapp.clickVol') || 60);
+function showClick() { const b = $('#clickbtn'); b.classList.toggle('on', S.click); b.setAttribute('aria-pressed', String(S.click)); $('#clickvol').value = S.clickVol; }
+function clickAt(when, accent) {
+  const o = actx.createOscillator(), g = actx.createGain(), v = (S.clickVol / 100) * (accent ? 0.9 : 0.55);
+  o.frequency.value = accent ? 1600 : 1000; o.connect(g); g.connect(actx.destination);
+  g.gain.setValueAtTime(0, when); g.gain.linearRampToValueAtTime(v, when + 0.001); g.gain.exponentialRampToValueAtTime(0.0001, when + 0.04);
+  o.start(when); o.stop(when + 0.05); clickNodes.push(o); o.onended = () => { clickNodes = clickNodes.filter((x) => x !== o); };
+}
+// song seconds [s, e) played starting at context time `at`
+function clicksIn(s, e, at) {
+  let b = Math.ceil(beatAt(s) - 1e-6);
+  for (let t = secAt(b); t < e; b++, t = secAt(b)) if (t >= s) clickAt(at + (t - s), ((b % 4) + 4) % 4 === 0);
+}
+function startClicks(t0, c0, loop) {
+  stopClicks(); let done = 0; // seconds of playback already scheduled
+  const step = () => {
+    if (!S.playing) return stopClicks();
+    const until = actx.currentTime - c0 + 0.2;
+    if (!S.click) { done = Math.max(done, until); return; }
+    const from = Math.max(done, actx.currentTime - c0); if (until <= from) return;
+    if (!loop) clicksIn(t0 + from, t0 + until, c0 + from);
+    else { // first pass t0..loopEnd, then whole loops
+      const L = loop[1] - loop[0], first = Math.max(0, loop[1] - t0);
+      for (let a = from; a < until - 1e-9;) {
+        let ss, se, ae;
+        if (a < first) { ss = t0 + a; ae = Math.min(until, first); }
+        else { const k = Math.floor((a - first) / L), off = (a - first) - k * L; ss = loop[0] + off; ae = Math.min(until, first + (k + 1) * L); }
+        se = ss + (ae - a); clicksIn(ss, se, c0 + a); a = ae;
+      }
+    }
+    done = until;
+  };
+  step(); clickTimer = setInterval(step, 50);
+}
+function stopClicks() { clearInterval(clickTimer); clickTimer = 0; clickNodes.forEach((o) => { try { o.stop(); } catch (x) {} }); clickNodes = []; }
+function toggleClick() { S.click = !S.click; localStorage.setItem('stemapp.click', S.click ? '1' : '0'); showClick(); }
+$('#clickbtn').onclick = toggleClick;
+$('#clickvol').oninput = (e) => { S.clickVol = +e.target.value; localStorage.setItem('stemapp.clickVol', String(S.clickVol)); };
+showClick();
+function stop() { stopClicks(); if (src) { try { src.stop(); } catch (x) {} src = null; } S.playing = false; S.solo = null; cancelAnimationFrame(rafId); const p = $('#playbtn'); p.textContent = '▶'; p.classList.remove('on'); }
 $('#playbtn').onclick = () => (S.playing ? stop() : play());
 // ---------- save / confirm ----------
 async function saveSong(silent) {
@@ -701,6 +746,7 @@ $('#nextbtn').onclick = async () => {
 addEventListener('keydown', (e) => {
   if (e.target.matches('input,select,textarea') || $('#overlay').style.display === 'flex') { if (e.key === 'Escape') $('#overlay').style.display = 'none'; return; }
   if (e.code === 'Space') { e.preventDefault(); S.playing ? stop() : play(); }
+  else if (e.key === 'k' || e.key === 'K') toggleClick();
   else if ((e.key === 'Delete' || e.key === 'Backspace') && S.sel === 'fill' && M().fill) { S.edit.fill = null; S.dirty = true; S.sel = 'drop'; buildTrack(); draw(); }
   else if ((e.key === 'Delete' || e.key === 'Backspace') && S.sel.startsWith('w')) {
     const k = +S.sel.slice(1); if (S.warp.length <= 2 || S.warp[k][0] === 0) return toast('The 1.1.1 marker and the last two markers stay.');
