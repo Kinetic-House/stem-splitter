@@ -11,8 +11,7 @@ Pressing Start extracting on the prep tray opens a short set of questions, one a
 3. A pickup just before the 1: start on the next 1, or on the pickup's bar. The audio stays in the file either way.
 4. Felt tempo: auto per song, half, normal or double.
 5. Drum fills into their own (fill) files: yes or no.
-6. A backing vocal (bgv) stem: no or yes.
-7. Loop brace from the Drop: 8, 4 or 16 bars, or none.
+6. Loop brace from the Drop: 8, 4 or 16 bars, or none.
 
 A summary screen lists the answers; tapping one goes back to it. The answers default to the folder's preset.
 
@@ -30,3 +29,7 @@ Flags are raised when:
 - the tempo at the Drop is more than 3% off the whole-song tempo, or sits near a ÷2/×2 fold;
 - a stem is silent, or more than 12 dB under the folder;
 - the song needed more than 1 drift marker per 8 bars.
+
+## No backing vocal stems (Andy, 03:51)
+
+The app makes no backing vocal (bgv) stems: stems are drm, vox and ton (plus fill). The bgv question, the Split option and the karaoke model are removed.

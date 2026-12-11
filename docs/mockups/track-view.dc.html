@@ -167,7 +167,7 @@ select,input{font:inherit}
 <span title="{{ h.warnTip }}" style="font-size: 10px; color: #ffb84d">{{ h.warn }}</span>
 </div>
 <div style="font-size: 10px; color: #a3a3a3">starts {{ h.start }}</div>
-<label class="lr">Model<select class="sel" value="{{ h.model }}" onChange="{{ h.onModel }}"><option>BS-RoFormer SW</option><option>Leap Xe</option><option>Karaoke (lead)</option><option>Leftover</option></select></label>
+<label class="lr">Model<select class="sel" value="{{ h.model }}" onChange="{{ h.onModel }}"><option>BS-RoFormer SW</option><option>Leap Xe</option><option>Leftover</option></select></label>
 <label class="lr">Start<select class="sel" value="{{ h.db }}" onChange="{{ h.onDb }}"><option value="-20">−20 dB</option><option value="-30">−30 dB</option><option value="-40">−40 dB</option></select></label>
 <label class="lr">Launch<select class="sel" value="{{ h.launch }}" onChange="{{ h.onLaunch }}"><option>Trigger</option><option>Gate</option><option>Toggle</option><option>Repeat</option></select></label>
 <sc-if value="{{ h.isDrm }}" hint-placeholder-val="{{ false }}">
@@ -440,7 +440,6 @@ class Component extends DCLogic {
               ['pick', 'A pickup just before the 1?', 'The pickup audio always stays in the file.', ['Start on the next 1', 'Start on the pickup\'s bar']],
               ['feel', 'Felt tempo for these songs?', 'Sets halving/doubling of the grid tempo.', ['Auto per song', 'Half time', 'Normal', 'Double time']],
               ['fill', 'Cut drum fills into their own (fill) files?', 'You mark fills in the track view.', ['Yes', 'No']],
-              ['bgv', 'Make a backing vocal (bgv) stem?', 'Uses the karaoke model on top of the vocal split.', ['No', 'Yes']],
               ['loop', 'Loop brace from the Drop?', 'Written to every clip; loop stays off until you turn it on in Live.', ['8 bars', '4 bars', '16 bars', 'None']]];
             const i = S.askStep || 0, last = i >= Q.length, cur = Q[Math.min(i, Q.length - 1)], ans = S.ans;
             const val = (k, o) => ans[k] || o[0];
@@ -483,18 +482,18 @@ class Component extends DCLogic {
           { n: '1', title: 'Grid', ncols: 1, stems: [], note: 'Beats, the 1 and drift markers. Felt tempo and kick markers are per song, in the bar above.',
             items: [['grid', 'Beat finder', ['Beat This', 'MIK tempo only']], ['drift', 'Drift markers', ['1 per 4 bars', '1 per 8 bars', '1 per 16 bars', 'None']], ['tol', 'Drift tolerance', ['15 ms', '30 ms', '50 ms']], ['snap', 'Snap markers to hits', ['Off', '±15 ms', '±30 ms']]].map(item) },
           { n: '2', title: 'Split', ncols: 1, note: 'Folder defaults per stem; change one song in its stem row.',
-            items: [['bgv', 'Backing vocal stem', ['Off', 'On (karaoke model)']], ['silent', 'Silent stem check', ['Any check', 'All checks', 'Off']], ['fmt', 'Format', ['FLAC 24-bit', 'FLAC 16-bit', 'WAV 24-bit']]].map(item),
-            stems: stemRows([['Model', 'models', ['BS-RoFormer SW', 'Leap Xe', 'Karaoke (lead)', 'Leftover']]]) },
+            items: [['silent', 'Silent stem check', ['Any check', 'All checks', 'Off']], ['fmt', 'Format', ['FLAC 24-bit', 'FLAC 16-bit', 'WAV 24-bit']]].map(item),
+            stems: stemRows([['Model', 'models', ['BS-RoFormer SW', 'Leap Xe', 'Leftover']]]) },
           { n: '3', title: 'Clips', ncols: 2, note: 'Stems are never warped on their own: they always carry the full song\'s warp. Per stem: start dB and launch.',
             items: [['loop', 'Loop length from Drop', ['4 bars', '8 bars', '16 bars']], ['loopOn', 'Loop on by default', ['Off', 'On']], ['gain', 'Gain warning', ['6 dB under folder', '12 dB under folder', '18 dB under folder']]].map(item),
             stems: stemRows([['Start', 'dbs', ['-20', '-30', '-40']], ['Launch', 'lmodes', ['Trigger', 'Gate', 'Toggle', 'Repeat']]]) },
           { n: '4', title: 'Name', ncols: 1, stems: [], note: 'Renamed last, .asd files move with the audio.',
-            items: [['name', 'File name pattern', ['118_A#m Artist - Song (vox)']], ['bgvTag', 'Backing vocal tag', ['(bgv)', '(bvx)', '(bck)']]].map(item) }];
+            items: [['name', 'File name pattern', ['118_A#m Artist - Song (vox)']]].map(item) }];
       })(),
       feel: S.feel, setFeel: (e) => this.setState({ feel: e.target.value }), toggleKick: () => this.setState({ kick: !S.kick }),
       kickBg: S.kick ? '#ffa529' : '#444', kickText: S.kick ? 'on' : 'off',
       mcols: defs.filter((d) => d.tag !== 'ful').map((d) => ({ tag: d.tag, color: d.color })),
-      mrows: [['Model', 'models', ['BS-RoFormer SW', 'Leap Xe', 'Karaoke (lead)', 'Leftover']], ['Start dB', 'dbs', ['-20', '-30', '-40']],
+      mrows: [['Model', 'models', ['BS-RoFormer SW', 'Leap Xe', 'Leftover']], ['Start dB', 'dbs', ['-20', '-30', '-40']],
         ['Launch', 'lmodes', ['Trigger', 'Gate', 'Toggle', 'Repeat']]]
         .map(([label, key, opts]) => ({ label, opts, cells: ['drm', 'ton', 'vox', 'fill'].map((tg) => ({ value: S[key][tg], aria: label + ' for ' + tg, set: (e) => this.setState({ [key]: { ...S[key], [tg]: e.target.value } }) })) })), markers, warps, segs, ruler, grid,
       drums: S.drums, setDrums: (e) => this.setState({ drums: e.target.value }),
