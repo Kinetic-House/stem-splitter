@@ -812,7 +812,7 @@ def tune_drop4(truth_json):
             st = Path(folder) / "Stems"
             parts = []
             for tag, band in (("drm", None), ("drm", (20, 150)), ("ton", (20, 150)), ("ton", (150, 8000)), ("vox", None)):
-                f = st / f"{p.stem} ({tag}).flac"
+                f = st / f"{p.stem.removesuffix(" (ful)")} ({tag}).flac"
                 parts.append(np.clip(stem_bar_levels(f, bars, band), 0, 1) if f.exists() else np.zeros(len(bars) - 1))
             y, sr = sf.read(p, always_2d=True)
             env, dt = onset_envelope(y, sr)

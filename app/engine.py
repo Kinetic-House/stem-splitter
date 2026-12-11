@@ -131,12 +131,20 @@ def renamed() -> dict:
     return _read(STATE / "renamed.json", {})
 
 
+FUL = " (ful)"
+
+
+def base_name(song: Path) -> str:
+    """The song's name without the " (ful)" a finished full song gets (Andy 2026-12-11): stems keep this name."""
+    return song.stem[: -len(FUL)] if song.stem.endswith(FUL) else song.stem
+
+
 def stem_path(song: Path, typ: str) -> Path | None:
     r = renamed().get(str(song), {}).get(typ)
     if r and Path(r).exists():
         return Path(r)
     for d in (stems_dir(song), song.parent, stems_dir(song) / "_Silent stems to check", song.parent / "_Silent stems to check"):
-        f = d / f"{song.stem} ({typ}).flac"
+        f = d / f"{base_name(song)} ({typ}).flac"
         if f.exists():
             return f
     return None
@@ -577,7 +585,7 @@ def cut_fill(song: Path, fill):
     a, b = float(fill[0]), float(fill[1])
     info = sf.info(str(drm))
     y, sr = sf.read(str(drm), start=max(0, int(a * info.samplerate)), stop=int(b * info.samplerate), always_2d=True)
-    dest = old or (stems_dir(song) / f"{song.stem} (fill).flac")
+    dest = old or (stems_dir(song) / f"{base_name(song)} (fill).flac")
     dest.parent.mkdir(exist_ok=True)
     sf.write(str(dest), y, sr, subtype="PCM_24", format="FLAC")
     mk, pos = _fp().derive_markers(g["markers"], a, b, a)
@@ -1019,6 +1027,75 @@ def export_plan(rels, answers):
     return plan
 
 
+def rename_full(song: Path, undo: Path) -> Path | None:
+    """Andy 2026-12-11: once a song's stems are exported, the full song ends in " (ful)". Its .asd moves with it, and
+    everything the app keeps under the old name (marks, beat cache, ledger, tray, links to renamed stems, teaching
+    and group lists) follows, so the song stays linked to its stems. Logged for undo."""
+    if song.stem.endswith(FUL) or not song.exists():
+        return None
+    new = song.with_name(song.stem + FUL + song.suffix)
+    if new.exists():
+        _log(f"skip (name taken): {new.name}")
+        return None
+    with LOCK:
+        aps = _aps(); ud = aps.undo_dir(song.parent)
+        song.rename(new)
+        moved = [[str(song), str(new)]]
+        a, b = song.with_name(song.name + ".asd"), new.with_name(new.name + ".asd")
+        if a.exists():
+            a.rename(b); moved.append([str(a), str(b)])
+        log = _read(undo, []); log += moved; _write(undo, log)
+        m = load_marks(song.parent)
+        if song.stem in m:
+            m[new.stem] = m.pop(song.stem); _write(marks_file(song.parent), m)
+        cf, nf = ud / "beats-cache.pkl", ud / "grid-notes.json"
+        if cf.exists():
+            c = pickle.loads(cf.read_bytes())
+            if song.name in c:
+                c[new.name] = c.pop(song.name); cf.write_bytes(pickle.dumps(c))
+        n = _read(nf, {})
+        if song.name in n:
+            n[new.name] = n.pop(song.name); _write(nf, n)
+        lf, led = aps._asd_ledger(song.parent)
+        if song.name in led:
+            led[new.name] = led.pop(song.name); lf.write_text(json.dumps(led, indent=1))
+        rn = renamed()
+        if str(song) in rn:
+            rn[str(new)] = rn.pop(str(song)); _write(STATE / "renamed.json", rn)
+        old_rel, new_rel = path_to_rel(song), path_to_rel(new)
+        t = tray()
+        for x in t:
+            if x["rel"] == old_rel:
+                x["rel"], x["name"] = new_rel, new.name
+        _write(STATE / "tray.json", t)
+        st = settings()
+        if str(song) in (st.get("teach") or []):
+            save_settings({"teach": [str(new) if p == str(song) else p for p in st["teach"]]})
+        g = _read(STATE / "groups.json", {})
+        for v in g.values():
+            if old_rel in v.get("songs", {}):
+                v["songs"][new_rel] = v["songs"].pop(old_rel)
+            for gg in (v.get("groups") or {}).values():
+                gg["recommend"] = [new_rel if r == old_rel else r for r in gg.get("recommend", [])]
+        _write(STATE / "groups.json", g)
+    return new
+
+
+def rename_done_fulls(rels=None):
+    """Add " (ful)" to finished songs (default: every done song in the tray). Returns the count and the undo log."""
+    undo = STATE / "exports" / f"ful-rename-{time.strftime('%Y%m%d-%H%M%S')}.json"
+    rels = rels or [x["rel"] for x in tray() if x["st"] == "done"]
+    n = 0
+    for r in rels:
+        try:
+            if rename_full(rel_to_path(r), undo):
+                n += 1
+        except Exception as e:  # noqa: BLE001
+            _log(f"(ful) rename skipped {r}: {e}")
+    _log(f"(ful) added to {n} full songs (undo: {undo.name})")
+    return {"renamed": n, "undo": str(undo)}
+
+
 def live_running():
     return subprocess.run(["pgrep", "-x", "Live"], capture_output=True).returncode == 0
 
@@ -1066,9 +1143,12 @@ def _run_export(rels, answers):
         if answers.get("live") == "yes":
             JOB.update(step="Live tags", song="")
             _tags(plan, answers)
+        ful_undo = undo.with_name(undo.stem + "-ful.json")
         for r in rels:
             tray_update(r, exported=True)
             tray_step(r, "name", "ok")
+            if answers.get("full") != "yes":  # Andy 2026-12-11: after its stems export, the full song ends in (ful)
+                rename_full(rel_to_path(r), ful_undo)
             JOB["done"] += 1
         _log("Export finished.")
     except Exception as e:  # noqa: BLE001
