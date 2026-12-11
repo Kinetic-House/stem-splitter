@@ -114,11 +114,11 @@ select,input{font:inherit}
 
 
 <div style="display: flex">
-<div style="flex: 0 0 150px; border-right: 1px solid #111; display: flex; flex-direction: column">
+<div style="order: 2; flex: 0 0 150px; border-left: 1px solid #111; display: flex; flex-direction: column">
 <div style="height: 64px; border-bottom: 1px solid #111; display: flex; align-items: flex-end; padding: 0 8px 6px" class="cap">Stems</div>
 <div style="height: {{ bodyH }}; display: flex; flex-direction: column">
 <sc-for list="{{ heads }}" as="h" hint-placeholder-count="4">
-<div style="flex: 1 1 0; min-height: 0; overflow: hidden; padding: 4px 6px; border-bottom: 1px solid #1a1a1a; border-left: 3px solid {{ h.color }}; display: flex; flex-direction: column; gap: 2px; background: {{ h.bg }}; opacity: {{ h.op }}">
+<div style="flex: 1 1 0; min-height: 0; overflow: hidden; padding: 4px 6px; border-bottom: 1px solid #1a1a1a; border-right: 3px solid {{ h.color }}; display: flex; flex-direction: column; gap: 2px; background: {{ h.bg }}; opacity: {{ h.op }}">
 <div style="display: flex; align-items: baseline; gap: 4px">
 <button onClick="{{ h.toggle }}" aria-pressed="{{ h.onText }}" title="Show or hide" style="border: 0; background: transparent; color: {{ h.color }}; font-weight: 600; padding: 0; min-height: 18px">({{ h.tag }})</button>
 <span style="font-size: 10px; color: #bdbdbd">{{ h.level }}</span>
