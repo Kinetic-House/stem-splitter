@@ -39,6 +39,11 @@ Architecture decisions live in `docs/adr/`.
 
 ### Warping
 
+- **Drop** (Andy 2026-12-11): 1.1.1 of the full song: the first downbeat where the groove is set, with drums and bass playing together. Every other marker is counted back from it in whole bars. Found by the app and confirmed or moved by Andy in the review page.
+- **Intro**: The first downbeat of the intro, on the Drop's grid. An abstract intro with no groove uses its first sound.
+- **Pickup**: An intro (or a stem) whose first sound is on the "and" or in a bar's last beat. Its clip starts on the next 1; the pickup stays in the file before it.
+- **Fill**: A drum fill before the Drop. Lined up on the Drop's grid; the only drum part cut to its own `(fill)` file.
+- **Review page**: `tools/review/server.py`: one song at a time, suggested Drop, nudge by beat/bar or click, set Intro (none/downbeat/pickup), play from the Drop with a click, confirm; Apply rewrites the warps from the marks.
 - **Downbeat**: Beat 1 of a bar.
 - **First downbeat**: The first downbeat of the song's main groove. A fill or pickup before it does not count.
 - **1.1.1**: Bar 1, beat 1 in Ableton. For existing stems (ADR 0033/0034) each stem has its own. For new folders, stems follow the full track's grid (see Stem 1.1.1 below).

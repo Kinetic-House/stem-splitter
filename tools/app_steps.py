@@ -504,6 +504,8 @@ def warp_stems(folder, only=None):
     import format_proof as fp
     folder = Path(folder)
     ledger_f, ledger = _asd_ledger(folder)
+    mf = undo_dir(folder) / "marks.json"  # Drop/Intro marks from the review page
+    marks = json.loads(mf.read_text()) if mf.exists() else {}
     log = []
     for stem in sorted((folder / "Stems").glob("*.flac")):
         if stem.name.startswith("._") or (only and only.lower() not in stem.name.lower()):
@@ -519,6 +521,7 @@ def warp_stems(folder, only=None):
         if sasd.exists() and fp.live_saved(sasd) and ledger.get("Stems/" + stem.name) != _sha(sasd):
             print(f"keep hand-saved warp: {stem.name}")
             continue
+        mark = marks.get(base)
         g = fp.tool("read", fasd)
         mk = g["markers"]
         bs, ts = np.array([m[0] for m in mk], float), np.array([m[1] for m in mk], float)
@@ -543,6 +546,13 @@ def warp_stems(folder, only=None):
             start = bar + 4 if b0 - bar >= 3 else bar
             if drums:
                 start = 0.0  # drums always start on the song's 1, the main groove (Andy 23:22; quiet drums at 00:24)
+            elif mark:  # Andy's Intro from the review page wins for tonal/vocal stems
+                kind, it = mark.get("intro") or "none", mark.get("intro_time")
+                if kind == "none" or it is None:
+                    start = max(start, 0.0)
+                elif start < 0:  # nothing of the stem starts before the Intro (earlier sound is bleed)
+                    ib = float(np.interp(it, ts, bs))
+                    start = max(start, round(ib) if kind == "downbeat" else float(np.ceil((ib - 0.01) / 4) * 4))
             start = max(start, float(np.ceil(bs[0] / 4) * 4) if bs[0] % 4 else float(bs[0]))
         fp.write_one(stem, mk, "Beats" if drums else "ComplexPro", start, float(bs[-1]),
                      detect={"delta": 0.005, "gap_ms": 20.0, "k": 4} if drums else None)
