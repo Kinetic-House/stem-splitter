@@ -57,13 +57,13 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #songbar .nm{font-weight:600;color:#eee;max-width:30vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #tbody{flex:1 1 auto;display:flex;min-height:0}
 #wavewrap{flex:1 1 auto;position:relative;min-width:0;display:flex;flex-direction:column}
-#ruler{height:20px;position:relative;background:#232323;border-bottom:1px solid #111;overflow:hidden;cursor:pointer}
-#loopbar{height:12px;position:relative;background:#202020;border-bottom:1px solid #111;overflow:hidden;cursor:pointer}
+#ruler{height:20px;position:relative;background:#6e6e6e;color:#dfdfdf;border-bottom:1px solid #111;overflow:hidden;cursor:pointer}
+#loopbar{height:12px;position:relative;background:#585858;border-bottom:1px solid #111;overflow:hidden;cursor:pointer}
 .brace{position:absolute;top:2px;height:8px;border-radius:2px;cursor:grab}
 .pop{position:absolute;z-index:20;background:#2e2e2e;border:1px solid #4a4a4a;border-radius:4px;box-shadow:0 8px 20px rgba(0,0,0,.5);padding:8px;display:grid;gap:6px;min-width:220px}
 .pop label{display:grid;grid-template-columns:80px minmax(0,1fr);align-items:center;gap:6px;font-size:11px;color:#a3a3a3}
-#clipm{height:16px;position:relative;background:#1c1c1c;border-bottom:1px solid #111;overflow:hidden}
-.cm{position:absolute;top:1px;height:14px;font-size:9px;line-height:14px;color:#8f8f8f;cursor:ew-resize;white-space:nowrap;display:flex;align-items:center;gap:3px;background:#1c1c1c;padding-right:4px}
+#clipm{height:16px;position:relative;background:#585858;border-bottom:1px solid #111;overflow:hidden}
+.cm{position:absolute;top:1px;height:14px;font-size:9px;line-height:14px;color:#8f8f8f;cursor:ew-resize;white-space:nowrap;display:flex;align-items:center;gap:3px;background:#585858;padding-right:4px;color:#e6e6e6}
 .cm i{display:block;width:0;height:0;border-top:6px solid transparent;border-bottom:6px solid transparent;border-left:10px solid #d9c84a}
 .cm.end{transform:translateX(-100%);flex-direction:row-reverse}
 .cm.end i{border-left:0;border-right:10px solid #d9c84a}
@@ -148,7 +148,7 @@ const api = async (path, body) => {
 let toastT = 0;
 function toast(msg, ms = 4000) { const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => (t.style.display = 'none'), ms); }
 
-const COLORS = { ful: '#c9c9c9', drm: '#d9b38c', ton: '#9cc7a4', vox: '#b7a8e0', fill: '#7fb2ff' };
+const COLORS = { ful: '#161616', drm: '#d9b38c', ton: '#9cc7a4', vox: '#b7a8e0', fill: '#7fb2ff' };
 const S = {
   tree: [], folder: localStorage.getItem('folder') || '', files: [], picked: [], anchor: null,
   tray: [], job: {}, unsureOnly: false, settings: {}, settingsOpen: false,
@@ -386,7 +386,9 @@ async function decode(rel) {
   for (let c = 0; c < ch; c++) data.push(ab.getChannelData(c));
   const B = 256, nb = Math.ceil(n / B), mn = new Float32Array(nb), mx = new Float32Array(nb);
   for (let i = 0; i < nb; i++) { let lo = 1, hi = -1; const a = i * B, z = Math.min(n, a + B); for (let c = 0; c < ch; c++) { const d = data[c]; for (let j = a; j < z; j++) { const v = d[j]; if (v < lo) lo = v; if (v > hi) hi = v; } } mn[i] = lo; mx[i] = hi; }
-  const r = { ab, sr: ab.sampleRate, n, data, B, mn, mx, dur: ab.duration };
+  const mnc = [], mxc = [];
+  if (ch > 1) for (let c = 0; c < 2; c++) { const a0 = new Float32Array(nb), a1 = new Float32Array(nb), d = data[c]; for (let i = 0; i < nb; i++) { let lo = 1, hi = -1; const s0 = i * B, z = Math.min(n, s0 + B); for (let j = s0; j < z; j++) { const v = d[j]; if (v < lo) lo = v; if (v > hi) hi = v; } a0[i] = lo; a1[i] = hi; } mnc.push(a0); mxc.push(a1); }
+  const r = { ab, sr: ab.sampleRate, n, data, B, mn, mx, mnc: ch > 1 ? mnc : null, mxc: ch > 1 ? mxc : null, dur: ab.duration };
   audioCache[rel] = r; return r;
 }
 async function openSong(rel, keepView) {
@@ -456,7 +458,16 @@ function buildTrack() {
   cv.addEventListener('pointerleave', () => { if (S.ghost) { S.ghost = null; draw(); } });
   cv.addEventListener('contextmenu', onWaveMenu);
   cv.addEventListener('wheel', onWheel, { passive: false });
-  $('#ruler').addEventListener('pointerdown', (e) => { const b = xToBeat(e.clientX, $('#ruler')); S.sel = 'ruler'; S.cursor = Math.round(b * 4) / 4; draw(); });
+  $('#ruler').addEventListener('pointerdown', (e) => {
+    const ru = $('#ruler'), r0 = ru.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY, p0 = S.p0, sp0 = S.span, f = (x0 - r0.left) / r0.width, anchor = p0 + f * sp0; let moved = false;
+    ru.setPointerCapture(e.pointerId);
+    const mv = (m) => { const dx = m.clientX - x0, dy = m.clientY - y0; if (!moved && Math.hypot(dx, dy) < 3) return; moved = true;
+      const sp = Math.max(0.125, Math.min(4000, sp0 * Math.exp(-dy * 0.01))); // drag down = zoom in, as Live
+      zoomTo(anchor - f * sp - dx / r0.width * sp, sp); };
+    const up = (m) => { ru.removeEventListener('pointermove', mv); ru.removeEventListener('pointerup', up);
+      if (!moved) { S.sel = 'ruler'; S.cursor = snapGrid(xToBeat(m.clientX, ru)); if (S.playing) play(); draw(); updateHdr(); } };
+    ru.addEventListener('pointermove', mv); ru.addEventListener('pointerup', up);
+  });
   $('#clipm').addEventListener('dblclick', onClipDbl);
   $('#clipm').addEventListener('contextmenu', onClipMenu);
   $('#loopbar').addEventListener('pointerdown', onLoopPointer);
@@ -527,7 +538,7 @@ function onLoopPointer(e) {
   const start = [...(lr || [0, 32])]; const x0 = e.clientX;
   const xa = beatToX(start[0], W) + r.left, xb = beatToX(start[1], W) + r.left;
   const mode = !lr ? 'new' : Math.abs(e.clientX - xa) < 7 ? 'a' : Math.abs(e.clientX - xb) < 7 ? 'b' : (e.clientX > xa && e.clientX < xb) ? 'move' : 'new';
-  let moved = false; e.preventDefault();
+  let moved = false; e.preventDefault(); S.sel = 'loop';
   const mv = (m) => {
     const d = Math.round((m.clientX - x0) / W * S.span); const b = Math.round(xToBeat(m.clientX, bar));
     if (Math.abs(m.clientX - x0) > 3) moved = true; if (!moved) return;
@@ -701,6 +712,7 @@ function onWavePointer(e) {
   // click: play point; click-drag: select a section (snaps to the grid), as in Live. Cmd+L loops it.
   if (e.button !== 0) return;
   S.sel = 'cursor'; S.cursor = xToBeat(e.clientX); S.selRange = null; draw(); updateHdr();
+  if (S.playing && y > r.height / 2) { S.cursor = snapGrid(S.cursor); play(); }
   const x0 = e.clientX, b0 = snapGrid(xToBeat(e.clientX)); cv.setPointerCapture(e.pointerId);
   const mv = (m) => { if (Math.abs(m.clientX - x0) < 4) return; const b1 = snapGrid(xToBeat(m.clientX)); S.selRange = b1 === b0 ? null : [Math.min(b0, b1), Math.max(b0, b1)]; if (S.selRange) S.cursor = S.selRange[0]; draw(); updateHdr(); };
   const up = () => { cv.removeEventListener('pointermove', mv); cv.removeEventListener('pointerup', up); };
@@ -710,7 +722,14 @@ function onWavePointer(e) {
 function dragWarp(e, k) {
   const cv = $('#cv'); S.sel = 'w' + k; e.preventDefault(); cv.setPointerCapture(e.pointerId);
   const base = S.warp.map((m) => [m[0], m[1]]), lo = k > 0 ? base[k - 1][0] + 0.05 : -1e9, hi = k < base.length - 1 ? base[k + 1][0] - 0.05 : 1e9;
-  const mv = (m) => { const b = Math.max(lo, Math.min(hi, m.shiftKey ? xToBeat(m.clientX) : snapGrid(xToBeat(m.clientX)))); const nw = base.map((q) => [q[0], q[1]]); nw[k][0] = Math.round(b * 1000) / 1000; S.warp = nw; S.edit.markers = true; S.dirty = true; draw(); updateHdr(); };
+  if (e.shiftKey) { // Live: Shift-drag moves the waveform under the marker (its beat stays)
+    const t0 = base[k][1], x0 = e.clientX, w = cv.getBoundingClientRect().width, spp = (secAt(S.p0 + S.span) - secAt(S.p0)) / w;
+    const tlo = k > 0 ? base[k - 1][1] + 0.01 : 0, thi = k < base.length - 1 ? base[k + 1][1] - 0.01 : S.full.dur;
+    const mv2 = (m) => { const nw = base.map((q) => [q[0], q[1]]); nw[k][1] = Math.max(tlo, Math.min(thi, t0 - (m.clientX - x0) * spp)); S.warp = nw; S.edit.markers = true; S.dirty = true; draw(); updateHdr(); };
+    const up2 = () => { cv.removeEventListener('pointermove', mv2); cv.removeEventListener('pointerup', up2); };
+    cv.addEventListener('pointermove', mv2); cv.addEventListener('pointerup', up2); draw(); return;
+  }
+  const mv = (m) => { const b = Math.max(lo, Math.min(hi, m.altKey ? xToBeat(m.clientX) : snapGrid(xToBeat(m.clientX)))); const nw = base.map((q) => [q[0], q[1]]); nw[k][0] = Math.round(b * 1000) / 1000; S.warp = nw; S.edit.markers = true; S.dirty = true; draw(); updateHdr(); };
   const up = () => { cv.removeEventListener('pointermove', mv); cv.removeEventListener('pointerup', up); };
   cv.addEventListener('pointermove', mv); cv.addEventListener('pointerup', up); draw(); updateHdr();
 }
@@ -735,6 +754,7 @@ function onWaveMenu(e) {
   const tp = tempoNow().toFixed(2), items = [];
   if (k >= 0) { S.sel = 'w' + k; draw();
     const lab = markLabel(k), dot = (v) => (lab === v ? '● ' : '○ ');
+    items.push(['Warp From Here', () => warpFromHere(k)]);
     items.push([dot('drop') + '1.1.1 (Drop)', () => set111(k)], [dot('intro') + 'Intro', () => labelMarker(k, 'downbeat')], [dot('pickup') + 'Pickup', () => labelMarker(k, 'pickup')]);
     if (lab === 'intro' || lab === 'pickup') items.push(['○ No label', () => { S.edit.intro = 'none'; S.edit.intro_time = null; S.dirty = true; draw(); }]);
     items.push(null);
@@ -742,6 +762,9 @@ function onWaveMenu(e) {
     if (S.warp[k][0] !== 0) items.push(['Delete Warp Marker', () => removeMarker('w' + k)]);
     items.push(null);
   }
+  if (k < 0 && S.warp) { const b = xToBeat(e.clientX), t = secAt(b);
+    const mk = () => { addWarpAt(b); return S.warp.findIndex((m) => Math.abs(m[1] - t) < 0.002); };
+    items.push(['Set 1.1.1 Here', () => { const i = mk(); if (i >= 0) set111(i); }], ['Warp From Here', () => { const i = mk(); if (i >= 0) warpFromHere(i); }], null); }
   items.push([(S.snap === false ? '' : '✓ ') + 'Snap to Grid  ⌘4', () => { S.snap = S.snap === false; toast('Snap ' + (S.snap ? 'on' : 'off')); }]);
   items.push(['Adaptive Grid' + (S.gridFixed ? '' : '  ✓'), () => { S.gridFixed = null; draw(); }]);
   for (const g of GRIDS) items.push([(S.gridFixed === g ? '✓ ' : '') + 'Fixed Grid ' + gridName(g), () => { S.gridFixed = g; draw(); }]);
@@ -767,15 +790,40 @@ function set111(k) {
   S.warp = S.warp.map((m) => [Math.round((m[0] - d) * 1000) / 1000, m[1]]); S.edit.markers = true; S.edit.drop = S.warp[k][1]; S.dirty = true;
   // Starts, Ends and the loop keep their audio position (as in Live): only their beat numbers change
   const mm = M(), sh = (o) => Object.fromEntries(Object.entries(o || {}).map(([t, b]) => [t, b - d]));
-  if (mm.starts) S.edit.starts = sh(mm.starts); if (mm.ends) S.edit.ends = sh(mm.ends); if (mm.loop) S.edit.loop = [mm.loop[0] - d, mm.loop[1] - d];
+  if (mm.starts) { S.edit.starts = sh(mm.starts); delete S.edit.starts.ful; } // Live moves the Start to the new 1.1.1 if (mm.ends) S.edit.ends = sh(mm.ends); if (mm.loop) S.edit.loop = [mm.loop[0] - d, mm.loop[1] - d];
   S.p0 -= d; S.sel = 'w' + k; buildTrack(); draw(); toast('1.1.1 set here. Save song to write it.');
 }
 // Warp From Here (Straight) / Warp N BPM From Here: one tempo from this marker to the end
+// Warp From Here: re-warp right of this marker from the detected beats, one marker per bar (as Live's auto-warp)
+function warpFromHere(k) {
+  const w = S.warp, b0 = w[k][0], t0 = w[k][1], bs = (S.info.beats || []).filter((t) => t > t0 + 0.05);
+  if (bs.length < 4) return toast('Not enough detected beats after this marker.');
+  const add = []; let n = 0; for (const t of bs) { n++; const b = b0 + n; if (((b % 4) + 4) % 4 === 0) add.push([b, t]); }
+  const lastT = bs[bs.length - 1]; if (!add.length || add[add.length - 1][1] < lastT - 0.01) add.push([b0 + n, lastT]);
+  S.warp = w.slice(0, k + 1).concat(add); S.edit.markers = true; S.dirty = true; draw(); updateHdr(); toast(`Warped from here: ${add.length} markers`);
+}
 function warpStraight(k, bpm) {
   const w = S.warp, last = w[w.length - 1]; if (k >= w.length - 1) return;
   const spb = bpm ? 60 / bpm : (last[1] - w[k][1]) / (last[0] - w[k][0]);
   const endT = last[1], endB = Math.round((w[k][0] + (endT - w[k][1]) / spb) * 1000) / 1000;
   S.warp = w.slice(0, k + 1).concat([[endB, endT]]); S.edit.markers = true; S.dirty = true; draw(); updateHdr();
+}
+// Live's arrow keys: a warp marker or Start/End moves by the grid; the loop brace nudges by the grid,
+// up/down shifts it by its own length, Cmd+left/right resizes it, Cmd+up/down doubles/halves it
+function arrowKey(e) {
+  const g = gridNow(), dir = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : -1, horiz = e.key === 'ArrowLeft' || e.key === 'ArrowRight';
+  if (S.sel.startsWith('w') && horiz) { const k = +S.sel.slice(1), w = S.warp; if (w[k][0] === 0) return false;
+    const nb = w[k][0] + dir * g; if ((k > 0 && nb <= w[k - 1][0]) || (k < w.length - 1 && nb >= w[k + 1][0])) return true;
+    S.warp = w.map((m, i) => (i === k ? [nb, m[1]] : m)); S.edit.markers = true; S.dirty = true; draw(); updateHdr(); return true; }
+  if ((S.sel === 'start' || S.sel === 'end') && horiz) { const key = S.sel === 'start' ? 'starts' : 'ends', o = Object.assign({}, M()[key] || {});
+    const both = e.altKey, d = dir * g; if (both) { const so = Object.assign({}, M().starts || {}), eo = Object.assign({}, M().ends || {}); so[S.clip] = clipStart(S.clip) + d; eo[S.clip] = clipEnd(S.clip) + d; S.edit.starts = so; S.edit.ends = eo; }
+    else { o[S.clip] = (S.sel === 'start' ? clipStart(S.clip) : clipEnd(S.clip)) + d; S.edit[key] = o; }
+    S.dirty = true; renderStemCol(); draw(); updateHdr(); return true; }
+  if (S.sel === 'loop') { const lr = [...(loopRange() || [0, 32])], len = lr[1] - lr[0];
+    if (e.metaKey || e.ctrlKey) { if (horiz) lr[1] = Math.max(lr[0] + g, lr[1] + dir * g); else lr[1] = lr[0] + Math.max(g, dir > 0 ? len * 2 : len / 2); }
+    else if (horiz) { lr[0] += dir * g; lr[1] += dir * g; } else { lr[0] += dir * len; lr[1] += dir * len; }
+    S.edit.loop = lr; S.dirty = true; draw(); updateHdr(); return true; }
+  return false;
 }
 function loopSelection() { // Cmd+L: loop the selection; again (same section, loop on) turns the loop off
   const lr = loopRange(), on = loopOn(), sr = S.selRange;
@@ -793,6 +841,9 @@ async function onWaveDbl(e) {
     if (!S.warp) return toast('Couldn\'t build a grid for this song.');
     return addWarpAt(beatAt(t0));
   }
+  const r = $('#cv').getBoundingClientRect();
+  if (S.ghost) return addWarpAt(beatAt(S.ghost.t));
+  if (e.clientY - r.top > r.height / 2) return; // Live: double-click in the upper half adds a marker
   addWarpAt(xToBeat(e.clientX));
 }
 function addWarpAt(b) {
@@ -820,12 +871,14 @@ function draw() {
   const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
   if (cv.width !== W * dpr || cv.height !== H * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
   const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
-  g.fillStyle = '#1f1f1f'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#4e4e4e'; g.fillRect(0, 0, W, H);
+  if (S.info) { const cs = clipStart(S.clip), ce = clipEnd(S.clip); // Live: alternating bar shades inside Start..End
+    for (let b = Math.floor(Math.max(S.p0, cs) / 4) * 4; b < Math.min(S.p0 + S.span, ce); b += 4) { const a = beatToX(Math.max(b, cs), W), z = beatToX(Math.min(b + 4, ce), W); g.fillStyle = (Math.floor(b / 4) % 2 === 0) ? '#767676' : '#6b6b6b'; g.fillRect(a, 0, z - a, H); } }
   const pts = mapPts();
   // grid
   const bpp = S.span / W, step = bpp > 0.5 ? 16 : bpp > 0.1 ? 4 : bpp > 0.02 ? 1 : 0.25;
   for (let b = Math.ceil(S.p0 / step) * step; b < S.p0 + S.span; b += step) {
-    const x = Math.round(beatToX(b, W)) + .5; g.strokeStyle = b === 0 ? '#ffa529' : b % 16 === 0 ? '#555' : b % 4 === 0 ? '#3c3c3c' : '#2c2c2c'; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke();
+    const x = Math.round(beatToX(b, W)) + .5; g.strokeStyle = b % 4 === 0 ? 'rgba(0,0,0,.28)' : 'rgba(0,0,0,.12)'; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke();
   }
   // waves
   const lanes = S.view === 'Lanes' ? (S.hidden.ful ? [] : [['ful', S.full]]).concat(S.info.stems.filter((s) => S.stemAudio[s.tag] && !S.hidden[s.tag]).map((s) => [s.tag, S.stemAudio[s.tag]])) : null;
@@ -841,9 +894,14 @@ function draw() {
     }
     g.globalAlpha = 1;
   };
+  function drawStereo(a, color) { // Live: left channel in the top half, right in the bottom
+    if (a.data.length < 2) return drawWave(a, color, 25, H - 25, 1);
+    const one = (ch) => Object.assign({}, a, { data: [a.data[ch]], mn: a.mnc ? a.mnc[ch] : a.mn, mx: a.mxc ? a.mxc[ch] : a.mx });
+    const h = (H - 25) / 2; drawWave(one(0), color, 25, h, 1); drawWave(one(1), color, 25 + h, h, 1);
+  }
   if (lanes && lanes.length) { const lh = H / lanes.length; lanes.forEach(([t, a], k) => { drawWave(a, COLORS[t], k * lh, lh, .9); g.fillStyle = '#111'; g.fillRect(0, (k + 1) * lh - 1, W, 1); }); }
   else if (lanes) {}
-  else if (S.view === 'Full') { if (!S.hidden.ful) drawWave(S.full, COLORS.ful, 0, H, .9); }
+  else if (S.view === 'Full') { if (!S.hidden.ful) drawStereo(S.full, COLORS.ful); }
   else { if (!S.hidden.ful) drawWave(S.full, '#6a6a6a', 0, H, .55); for (const s of S.info.stems) if (S.stemAudio[s.tag] && !s.silent && !S.hidden[s.tag]) drawWave(S.stemAudio[s.tag], COLORS[s.tag], 0, H, .55); }
   // stem clip starts
   if (S.view !== 'Full') for (const s of S.info.stems) if (s.tag !== 'fill') { const x = beatToX(clipStart(s.tag), W); if (x >= 0 && x <= W) { g.fillStyle = COLORS[s.tag]; g.fillRect(x - 1, 0, 2, 10); } }
@@ -862,8 +920,8 @@ function draw() {
       g.fillStyle = on ? 'rgba(255,255,255,.85)' : 'rgba(245,161,66,.35)'; g.fillRect(Math.round(x), 24, 1, H - 24); });
   }
   { // warp strip + transient ticks (drawn over the top of the waves)
-    g.fillStyle = '#2b2b2b'; g.fillRect(0, 0, W, 24); g.fillStyle = '#111'; g.fillRect(0, 24, W, 1);
-    g.fillStyle = '#9a9a9a'; for (const t of S.info.beats || []) { const x = beatToX(beatAt(t), W); if (x >= 0 && x <= W) g.fillRect(Math.round(x) - 1, 20, 3, 2); }
+    g.fillStyle = '#484848'; g.fillRect(0, 0, W, 24); g.fillStyle = '#2e2e2e'; g.fillRect(0, 24, W, 1);
+    g.fillStyle = '#a8a8a8'; for (const t of S.info.beats || []) { const x = beatToX(beatAt(t), W); if (x >= 0 && x <= W) g.fillRect(Math.round(x) - 1, 20, 3, 2); }
     (S.warp || []).forEach((mk, k) => { const x = beatToX(mk[0], W); if (x < -8 || x > W + 8) return; const on = S.sel === 'w' + k;
       g.fillStyle = '#f5a142'; g.strokeStyle = on ? '#fff' : '#1a1a1a'; g.lineWidth = on ? 1.5 : 1;
       g.beginPath(); g.roundRect(x - 6, 3, 12, 13, 2); g.fill(); g.stroke(); g.lineWidth = 1;
@@ -873,17 +931,17 @@ function draw() {
     if (S.ghost) { const x = beatToX(beatAt(S.ghost.t), W); g.fillStyle = 'rgba(80,210,230,.8)'; g.fillRect(Math.round(x), 25, 1, H - 25); g.strokeStyle = '#bbb'; g.beginPath(); g.roundRect(x - 6, 3, 12, 13, 2); g.stroke();
       g.fillStyle = '#ddd'; g.beginPath(); g.moveTo(x - 9, 9.5); g.lineTo(x - 13, 6.5); g.lineTo(x - 13, 12.5); g.fill(); g.beginPath(); g.moveTo(x + 9, 9.5); g.lineTo(x + 13, 6.5); g.lineTo(x + 13, 12.5); g.fill(); }
   }
-  if (S.selRange) { const a = beatToX(S.selRange[0], W), b = beatToX(S.selRange[1], W); g.fillStyle = 'rgba(110,190,220,.32)'; g.fillRect(a, 25, b - a, H - 25); }
+  if (S.selRange) { const a = beatToX(S.selRange[0], W), b = beatToX(S.selRange[1], W); g.fillStyle = 'rgba(120,175,200,.55)'; g.fillRect(a, 25, b - a, H - 25); }
   // the selected clip's Start/End: audio outside them is dimmed, as in Live
-  { const a = beatToX(clipStart(S.clip), W), b = beatToX(clipEnd(S.clip), W); g.fillStyle = 'rgba(0,0,0,.45)'; if (a > 0) g.fillRect(0, 0, a, H); if (b < W) g.fillRect(b, 0, W - b, H); g.fillStyle = '#d9d9d9'; g.fillRect(a - 1, 0, 1, H); g.fillRect(b, 0, 1, H); }
+  { const a = beatToX(clipStart(S.clip), W), b = beatToX(clipEnd(S.clip), W); g.fillStyle = 'rgba(0,0,0,.18)'; if (a > 0) g.fillRect(0, 0, a, H); if (b < W) g.fillRect(b, 0, W - b, H); g.fillStyle = '#d9d9d9'; g.fillRect(a - 1, 0, 1, H); g.fillRect(b, 0, 1, H); }
   // play-point markers
   const ml = markerList();
   for (const mk of ml) { const x = beatToX(mk.at, W); g.fillStyle = mk.c; g.fillRect(x - 1, 0, 2, H); }
   if (S.cursor != null) { const x = beatToX(S.cursor, W); g.fillStyle = '#ffffff88'; g.fillRect(x, 0, 1, H); }
-  if (S.playing && S.playBeat != null) { const x = beatToX(S.playBeat, W); g.fillStyle = '#fff'; g.fillRect(x - 1, 0, 2, H); }
+  if (S.playing && S.playBeat != null) { const x = beatToX(S.playBeat, W); g.fillStyle = '#4fc8d6'; g.fillRect(x - 1, 0, 2, H); }
   // ruler + flags
   const ru = $('#ruler'); const lstep = bpp > 0.5 ? 64 : bpp > 0.15 ? 16 : bpp > 0.03 ? 4 : 1; let html = '';
-  for (let b = Math.ceil(S.p0 / lstep) * lstep; b < S.p0 + S.span; b += lstep) html += `<span style="position:absolute;top:3px;left:${beatToX(b, W)}px;padding-left:3px;border-left:1px solid #555;font-size:10px;color:#a3a3a3;white-space:nowrap">${rulerLabel(b, lstep)}</span>`;
+  for (let b = Math.ceil(S.p0 / lstep) * lstep; b < S.p0 + S.span; b += lstep) html += `<span style="position:absolute;top:3px;left:${beatToX(b, W)}px;padding-left:3px;border-left:1px solid #9a9a9a;font-size:10px;color:#dfdfdf;white-space:nowrap">${rulerLabel(b, lstep)}</span>`;
   ru.innerHTML = html;
   const lr = loopRange(), on = loopOn();
   $('#loopbar').innerHTML = lr ? `<div class="brace" style="left:${beatToX(lr[0], W)}px;width:${Math.max(4, beatToX(lr[1], W) - beatToX(lr[0], W))}px;background:${on ? '#f2e33a' : '#6a6a6a'}" title="Loop ${on ? 'on' : 'off'} · bars ${fmtBeat(lr[0])} to ${fmtBeat(lr[1])}"></div><svg width="9" height="10" style="position:absolute;top:1px;left:${beatToX(lr[0], W)}px;pointer-events:none"><path d="M.5 .5L8 5 .5 9.5z" fill="none" stroke="#ddd"/></svg>` : '';
@@ -981,6 +1039,10 @@ $('#nextbtn').onclick = async () => {
 addEventListener('keydown', (e) => {
   if (e.target.matches('input,select,textarea') || $('#overlay').style.display === 'flex') { if (e.key === 'Escape') $('#overlay').style.display = 'none'; return; }
   if ((e.metaKey || e.ctrlKey) && ['1', '2', '4'].includes(e.key) && S.info) { e.preventDefault(); if (e.key === '1') setGrid(1); else if (e.key === '2') setGrid(-1); else { S.snap = S.snap === false; toast('Snap ' + (S.snap ? 'on' : 'off')); } return; }
+  if (S.info && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key) && arrowKey(e)) { e.preventDefault(); return; }
+  if ((e.metaKey || e.ctrlKey) && (e.key === 'i' || e.key === 'I') && S.warp && S.cursor != null) { e.preventDefault(); addWarpAt(S.cursor); return; }
+  if (!e.metaKey && !e.ctrlKey && (e.key === 'z' || e.key === 'Z') && S.selRange) { S.zoomStack = (S.zoomStack || []).concat([[S.p0, S.span]]); zoomTo(S.selRange[0], S.selRange[1] - S.selRange[0]); return; }
+  if (!e.metaKey && !e.ctrlKey && (e.key === 'x' || e.key === 'X') && (S.zoomStack || []).length) { const [p, sp] = S.zoomStack.pop(); zoomTo(p, sp); return; }
   if ((e.metaKey || e.ctrlKey) && (e.key === 'l' || e.key === 'L')) { e.preventDefault(); if (S.info) loopSelection(); return; }
   if (e.code === 'Space') { e.preventDefault(); S.playing ? stop() : play(); }
   else if (e.key === 'k' || e.key === 'K') toggleClick();
