@@ -109,7 +109,7 @@ def stem_path(song: Path, typ: str) -> Path | None:
     r = renamed().get(str(song), {}).get(typ)
     if r and Path(r).exists():
         return Path(r)
-    for d in (stems_dir(song), stems_dir(song) / "_Silent stems to check"):
+    for d in (stems_dir(song), song.parent, stems_dir(song) / "_Silent stems to check", song.parent / "_Silent stems to check"):
         f = d / f"{song.stem} ({typ}).flac"
         if f.exists():
             return f
@@ -396,9 +396,16 @@ JOB = {"running": False, "log": [], "step": "", "song": "", "done": 0, "total": 
 
 
 def _log(msg):
+    line = time.strftime("%H:%M:%S ") + msg
     with LOCK:
-        JOB["log"].append(time.strftime("%H:%M:%S ") + msg)
+        JOB["log"].append(line)
         JOB["log"] = JOB["log"][-400:]
+        try:  # kept on disk too, so a restart doesn't lose it
+            STATE.mkdir(parents=True, exist_ok=True)
+            with open(STATE / "run-log.txt", "a") as f:
+                f.write(time.strftime("%Y-%m-%d ") + line + "\n")
+        except OSError:
+            pass
 
 
 def job():
@@ -434,9 +441,9 @@ def _run_batch(rels, answers):
         JOB["error"] = f"{type(e).__name__}: {e}"
         _log("STOPPED: " + JOB["error"])
         _log(traceback.format_exc()[-1500:])
-        for r in rels:
+        for r in rels:  # songs not reached go back to waiting, so Start picks them up again
             if next((x for x in tray() if x["rel"] == r and x["st"] in ("queued", "running")), None):
-                tray_update(r, st="failed")
+                tray_update(r, st="waiting")
     finally:
         JOB["running"] = False
 
@@ -462,10 +469,16 @@ def _batch_folder(folder: Path, songs: list[Path], answers: dict):
             tray_update(r, st="failed", flags=[str(e) if isinstance(e, ValueError) else f"can't read: {e}"])
             _log(f"skip {s.name}: {e}")
     # 2 Grid
-    for s in ok:
+    for s in list(ok):
         JOB.update(step="Grid", song=s.name)
-        beats_for(s)
-        tray_step(path_to_rel(s), "grid", "ok")
+        try:
+            beats_for(s)
+            tray_step(path_to_rel(s), "grid", "ok")
+        except Exception as e:  # noqa: BLE001  one bad file never stops the batch
+            ok.remove(s)
+            tray_update(path_to_rel(s), st="failed", flags=[f"can't decode the audio (damaged file?): {str(e)[:120]}"])
+            tray_step(path_to_rel(s), "grid", "failed")
+            _log(f"skip {s.name}: grid failed ({e})")
     # 3 Split (only songs with no stems yet)
     need = [s for s in ok if not song_status(s)]
     if need:
@@ -478,8 +491,20 @@ def _batch_folder(folder: Path, songs: list[Path], answers: dict):
     for s in ok:
         r = path_to_rel(s)
         if not song_status(s):
-            tray_update(r, st="failed", flags=["split failed"])
+            tray_update(r, st="failed", flags=[SPLIT_BUSY.get(str(folder)) or "split failed (see Log)"])
             continue
+        try:
+            _drop_and_clips(s, r, marks, answers)
+        except Exception as e:  # noqa: BLE001
+            tray_update(r, st="failed", flags=[f"warp failed: {str(e)[:120]}"])
+            _log(f"{s.name}: warp failed ({e})")
+
+
+SPLIT_BUSY = {}
+
+
+def _drop_and_clips(s, r, marks, answers):
+    if True:
         JOB.update(step="Drop + warp", song=s.name)
         asd = s.with_name(s.name + ".asd")
         flags = []
@@ -586,7 +611,17 @@ def gain_flags(s: Path):
     return out
 
 
+def _other_split_running(folder: Path) -> bool:
+    out = subprocess.run(["pgrep", "-af", "modal_app.py"], capture_output=True, text=True).stdout
+    return any(str(folder) in line and str(STATE) not in line for line in out.splitlines())
+
+
 def _split(folder: Path, songs: list[Path]):
+    if _other_split_running(folder):
+        SPLIT_BUSY[str(folder)] = "another split is already running on this folder; Start again when it finishes"
+        _log(f"split skipped: another modal run is working on {folder}")
+        return
+    SPLIT_BUSY.pop(str(folder), None)
     """Modal split (warp-first: whole song, untrimmed, FLAC) of just these songs, through a folder of links on the
     internal disk. Stems land in FOLDER/Stems as 'Song (drm).flac'."""
     link = STATE / "split" / (folder.name + "-" + str(abs(hash(str(folder))))[:8])
