@@ -17,3 +17,4 @@ Status: accepted (Andy, 2026-12-11, design grilling in progress)
   warp is written and copied unchanged to all its stems; only each stem's clip start differs (01:47).
 - Warp markers can be dragged in this view now, like in Live; every stem follows the edit (01:47). This brings part
   of the release-2 warp editor (ADR 0045) into release 1.
+- Editing uses Live's gestures: double-click adds a warp marker, drag stretches between neighbours, Delete removes, Cmd-Z undoes (01:48).
