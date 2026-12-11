@@ -1185,8 +1185,11 @@ function draw() {
     g.fillStyle = '#a8a8a8'; for (const t of S.info.beats || []) { const x = beatToX(beatAt(t), W); if (x >= 0 && x <= W) g.fillRect(Math.round(x) - 1, 20, 3, 2); }
     (S.warp || []).forEach((mk, k) => { const x = beatToX(mk[0], W); if (x < -8 || x > W + 8) return; const on = S.sel === 'w' + k;
       g.fillStyle = LABC[markLabel(k)] || '#f5a142'; g.strokeStyle = on ? (markLabel(k) === 'drop' ? '#f5a142' : '#fff') : '#1a1a1a'; g.lineWidth = on ? 1.5 : 1;
-      g.beginPath(); g.roundRect(x - 6, 3, 12, 13, 2); g.fill(); g.stroke(); g.lineWidth = 1;
-      if (on) { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(x - 4, 17); g.lineTo(x + 4, 17); g.lineTo(x, 22); g.closePath(); g.fill(); } });
+      const lab = markLabel(k); g.beginPath();
+      if (lab) { const X = Math.round(x) + .5; g.moveTo(X - 6, 3); g.lineTo(X + 6, 3); g.lineTo(X + 6, 15); g.lineTo(X, 24); g.lineTo(X - 6, 15); g.closePath(); } // labelled: a flag pointing down into its line
+      else g.roundRect(x - 6, 3, 12, 13, 2);
+      g.fill(); g.stroke(); g.lineWidth = 1;
+      if (on && !lab) { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(x - 4, 17); g.lineTo(x + 4, 17); g.lineTo(x, 22); g.closePath(); g.fill(); } });
     // labels are shown by tab colour only (Andy 2026-12-11): 1.1.1 black, Intro white, Pickup grey; the name shows on hover
     if (S.ghost) { const x = beatToX(beatAt(S.ghost.t), W); g.fillStyle = 'rgba(80,210,230,.8)'; g.fillRect(Math.round(x), 25, 1, H - 25); g.strokeStyle = '#bbb'; g.beginPath(); g.roundRect(x - 6, 3, 12, 13, 2); g.stroke();
       g.fillStyle = '#ddd'; g.beginPath(); g.moveTo(x - 9, 9.5); g.lineTo(x - 13, 6.5); g.lineTo(x - 13, 12.5); g.fill(); g.beginPath(); g.moveTo(x + 9, 9.5); g.lineTo(x + 13, 6.5); g.lineTo(x + 13, 12.5); g.fill(); }
