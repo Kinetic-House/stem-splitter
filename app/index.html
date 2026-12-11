@@ -262,6 +262,7 @@ function renderJob() {
   $('#jobline').innerHTML = j.running ? `<span style="color:#ffd27a">${esc(j.kind === 'export' ? 'Exporting' : 'Extracting')} · ${esc(j.step)} · ${esc(j.song)}</span><div class="bar"><div style="width:${pct}%"></div></div><span>${j.done}/${j.total}</span><div style="flex:1"></div><button class="tb" id="logbtn">Log</button>`
     : j.error ? `<span style="color:#ff9b9b">Stopped: ${esc(j.error)}</span><div style="flex:1"></div><button class="tb" id="logbtn">Log</button>`
     : (j.log || []).length ? `<span>${esc((j.log || []).slice(-1)[0])}</span><div style="flex:1"></div><button class="tb" id="logbtn">Log</button><button class="tb" id="undobtn" title="Put the last export's names back">Undo export</button>` : '<span>Drag songs or folders into the tray, then Start extracting.</span>';
+  if (j.learn && j.learn.of) $('#jobline').insertAdjacentHTML('afterbegin', `<span title="Every Drop you place by hand re-tunes the Drop finder" style="color:#9fd39f">Learned from ${j.learn.of} of your Drops · now right on ${j.learn.right}</span>`);
   $('#log').textContent = (j.log || []).join('\n');
 }
 $('#jobline').addEventListener('click', async (e) => {

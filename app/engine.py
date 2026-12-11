@@ -280,27 +280,106 @@ def beats_for(song: Path):
     return np.asarray(b, float), np.asarray(d, float), notes.get(song.name, "")
 
 
-def suggest_drop(song: Path, beats, downs):
-    """Density finder (Dec 11 sweep, best of the tested finders): parts near their groove level, drums on,
-    >= 0.7 x the song's median density in 3 of 4 bars. Returns (time, how, flat)."""
+DROP_DEFAULT = {"dens": 0.7, "drm": 0.2, "kick": 0.3, "bass": 0.3, "other": 0.3}
+
+
+def drop_params():
+    """The Drop finder's thresholds: defaults, re-tuned from the Drops Andy marks by hand (drop-tuning.json)."""
+    p = dict(DROP_DEFAULT)
+    p.update(_read(STATE / "drop-tuning.json", {}).get("params", {}))
+    return p
+
+
+def _drop_parts(song: Path, beats, downs):
+    """Per-bar levels of the parts the Drop rule listens to, each relative to its own groove level:
+    drums, kick (drm < 150 Hz), bass (ton < 150 Hz), other instruments (ton 150 Hz-8 kHz), vocals."""
     import numpy as np
     aps = _aps()
     ph = int(np.argmin(abs(beats - downs[len(downs) // 2]))) % 4 if len(downs) else 0
     bars = beats[ph::4]
-    if not stem_path(song, "drm") or len(bars) < 6:
-        return float(downs[0] if len(downs) else beats[0]), "first downbeat (no stems yet)", False
     parts = []
     for tag, band in (("drm", None), ("drm", (20, 150)), ("ton", (20, 150)), ("ton", (150, 8000)), ("vox", None)):
         f = stem_path(song, tag)
         parts.append(np.clip(aps.stem_bar_levels(f, bars, band), 0, 1) if f else np.zeros(len(bars) - 1))
-    P = np.vstack(parts)
-    # Andy 2026-12-11 (Superstition 11.5 s): the Drop is where the kick, the bass and the other instruments are all
-    # in. Vocals don't count; a drum intro without kick (handclaps) doesn't either.
+    return bars, np.vstack(parts)
+
+
+def _pick_drop(bars, P, prm):
+    """Andy 2026-12-11 (Superstition 11.2 s): the Drop is the first bar where the kick, the bass and the other
+    instruments are all in (3 of 4 bars). Vocals don't count; a drum intro without kick (handclaps) doesn't either."""
+    import numpy as np
     dens = P[:4].sum(axis=0)
-    ok = (dens >= 0.7 * np.median(dens)) & (P[0] >= 0.2) & (P[1] >= 0.3) & (P[2] >= 0.3) & (P[3] >= 0.3)
+    ok = (dens >= prm["dens"] * np.median(dens)) & (P[0] >= prm["drm"]) & (P[1] >= prm["kick"]) & (P[2] >= prm["bass"]) & (P[3] >= prm["other"])
     i = next((i for i in range(len(ok) - 3) if ok[i] and ok[i:i + 4].sum() >= 3), 0)
     flat = float(np.std(dens[: max(8, len(dens) // 3)])) < 0.15 * max(1e-6, float(np.median(dens)))
-    return float(bars[i]), "density finder", bool(flat and i <= 1)
+    return i, bool(flat and i <= 1)
+
+
+def suggest_drop(song: Path, beats, downs):
+    """Density finder on the stems, with thresholds learned from Andy's marks. Returns (time, how, flat)."""
+    if not stem_path(song, "drm") or len(beats) < 24:
+        return float(downs[0] if len(downs) else beats[0]), "first downbeat (no stems yet)", False
+    bars, P = _drop_parts(song, beats, downs)
+    i, flat = _pick_drop(bars, P, drop_params())
+    return float(bars[i]), "density finder", flat
+
+
+# ---------- learning from Andy's Drops ----------
+LESSONS = STATE / "drop-lessons.jsonl"
+
+
+def learn_drop(song: Path, andy_t: float, suggested):
+    """Keep what the finder heard on a song Andy marked by hand, then re-tune the thresholds so they match as many
+    of his marks as possible (ties keep the current values). Runs in the background after a Save."""
+    import numpy as np
+    try:
+        b, d, _ = beats_for(song)
+        bars, P = _drop_parts(song, b, d)
+        rec = {"song": str(song), "andy": round(float(andy_t), 3), "suggested": suggested, "t": time.time(),
+               "bars": [round(float(x), 3) for x in bars], "P": np.round(P, 3).tolist()}
+        with LOCK:
+            old = [json.loads(l) for l in LESSONS.read_text().splitlines() if l.strip()] if LESSONS.exists() else []
+            old = [o for o in old if o["song"] != rec["song"]] + [rec]
+            LESSONS.write_text("".join(json.dumps(o) + "\n" for o in old))
+        retune(old)
+    except Exception as e:  # noqa: BLE001
+        _log(f"learn: {song.name} skipped ({e})")
+
+
+def _hits(lessons, prm):
+    import numpy as np
+    n = 0
+    for o in lessons:
+        bars = np.array(o["bars"]); P = np.array(o["P"])
+        i, _ = _pick_drop(bars, P, prm)
+        bar_s = float(np.median(np.diff(bars))) if len(bars) > 1 else 2.0
+        n += abs(float(bars[i]) - o["andy"]) < 0.3 * bar_s
+    return n
+
+
+def retune(lessons=None):
+    import itertools
+    if lessons is None:
+        lessons = [json.loads(l) for l in LESSONS.read_text().splitlines() if l.strip()] if LESSONS.exists() else []
+    if not lessons:
+        return None
+    cur = drop_params(); best, best_n = cur, _hits(lessons, cur)
+    grid = {"dens": [0.5, 0.6, 0.7, 0.8], "drm": [0.1, 0.2, 0.3], "kick": [0.1, 0.2, 0.3, 0.4, 0.5],
+            "bass": [0.1, 0.2, 0.3, 0.4, 0.5], "other": [0.1, 0.2, 0.3, 0.4, 0.5]}
+    keys = list(grid)
+    for vals in itertools.product(*(grid[k] for k in keys)):
+        prm = dict(zip(keys, vals)); n = _hits(lessons, prm)
+        if n > best_n:
+            best, best_n = prm, n
+    _write(STATE / "drop-tuning.json", {"params": best, "right": best_n, "of": len(lessons), "before": _hits(lessons, cur), "at": time.time()})
+    _log(f"learn: Drop finder now right on {best_n}/{len(lessons)} of Andy's marks ({best})")
+    JOB["learn"] = {"right": best_n, "of": len(lessons)}
+    return best, best_n, len(lessons)
+
+
+def learn_status():
+    t = _read(STATE / "drop-tuning.json", {})
+    return {"right": t.get("right"), "of": t.get("of"), "params": drop_params()}
 
 
 # ---------- song view ----------
@@ -395,10 +474,14 @@ def save_song(rel: str, edit: dict):
     asd = song.with_name(song.name + ".asd")
     fields = {k: edit[k] for k in ("intro", "intro_time", "intro_beat", "starts", "ends", "drums_from", "vt_from", "pickup", "start_db", "fill",
                                    "loop", "loop_on", "launch", "quant", "quant_all", "velocity") if k in edit}
+    before = load_marks(song.parent).get(song.stem, {})
     if "drop" in edit:
         fields["drop"] = edit["drop"]
     fields["confirmed"] = True
     mark = save_mark(song, **fields)
+    if "drop" in edit and edit["drop"] is not None:  # a Drop Andy placed by hand teaches the finder
+        sug = before.get("drop") if not before.get("confirmed") else None
+        threading.Thread(target=learn_drop, args=(song, float(edit["drop"]), sug), daemon=True).start()
     if asd.exists() and (edit.get("markers") or edit.get("regrid") or "drop" in edit or "half" in edit):
         backup = _aps().undo_dir(song.parent) / "asd-history"  # every warp edit keeps the old map
         backup.mkdir(exist_ok=True)
@@ -503,6 +586,7 @@ def tray_flags_clear(rel):
 
 # ---------- the batch ----------
 JOB = {"running": False, "log": [], "step": "", "song": "", "done": 0, "total": 0, "error": None, "kind": ""}
+JOB["learn"] = {k: v for k, v in _read(STATE / "drop-tuning.json", {}).items() if k in ("right", "of")}
 
 
 def _log(msg):
