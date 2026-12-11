@@ -54,7 +54,13 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #log{display:none;max-height:180px;overflow:auto;white-space:pre-wrap;font:11px/1.4 ui-monospace,Menlo,monospace;color:#bbb;background:#161616;padding:6px 10px;margin:0}
 #track{flex:1 1 auto;display:flex;flex-direction:column;min-height:200px}
 #songbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid #111}
-#songbar .nm{font-weight:600;color:#eee;max-width:30vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#songbar .nm{font-weight:600;color:#eee;max-width:30vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:4px}
+#songbar .grp{display:inline-flex;align-items:center;gap:6px}
+#songbar .mut{color:#8f8f8f;font-variant-numeric:tabular-nums}
+#songbar .tb.q{min-height:24px;padding:0 6px;background:transparent;border:1px solid #3a3a3a;color:#bdbdbd;display:inline-flex;align-items:center}
+#songbar .seg{display:inline-flex}#songbar .seg .tb{border-radius:0}#songbar .seg .tb:first-child{border-radius:4px 0 0 4px}#songbar .seg .tb:last-child{border-radius:0 4px 4px 0;margin-left:-1px}
+#songbar .sep{width:1px;height:16px;background:#333;margin:0 2px}
+#songbar .chip{font-size:11px;color:#ffb84d;background:rgba(255,165,41,.12);border:1px solid rgba(255,165,41,.35);border-radius:10px;padding:1px 8px;white-space:nowrap;max-width:28vw;overflow:hidden;text-overflow:ellipsis}
 #tbody{flex:1 1 auto;display:flex;min-height:0}
 #wavewrap{flex:1 1 auto;position:relative;min-width:0;display:flex;flex-direction:column}
 #ruler{height:20px;position:relative;background:#6e6e6e;color:#dfdfdf;border-bottom:1px solid #111;overflow:hidden;cursor:pointer}
@@ -560,25 +566,31 @@ const barNo = (b) => { const n = Math.floor(b / 4); return n >= 0 ? n + 1 : n; }
 const fmtBeat = (b) => { const bar = barNo(b), beat = Math.floor(((b % 4) + 4) % 4) + 1, s16 = Math.floor((((b % 1) + 1) % 1) * 4) + 1; return `${bar}.${beat}.${s16}`; };
 function buildTrack() {
   const i = S.info, m = M();
-  const flagsTxt = (i.flags || []).length ? `<span class="flag" title="${esc(i.flags.join('; '))}">⚑ ${esc(i.flags.join(' · '))}</span>` : '';
   const teach = (S.tune && S.tune.teach || []).includes(S.song);
   const mk = i.mark || {}, kc = mk.key_check, keyAsk = kc && ((kc.unsure && !mk.key_by_andy) || S.keyOpen);
   const keybar = keyAsk ? `<div id="keybar" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 10px;border-bottom:1px solid #111;background:#22282c;font-size:12px"><b style="color:#7fd1ff">${kc.unsure && !mk.key_by_andy ? '⚑ Which key?' : 'Key'}</b><span style="color:#aaa" title="${esc(kc.why)}">${esc(kc.why)}. Listen (Space plays) and pick the key of most of the song; happy/uplifting = major, moody/sad = minor.</span>
     ${(kc.options || []).map((o) => `<button class="tb ${i.key === o.key ? 'on' : ''}" data-key="${esc(o.key)}" title="${esc(o.label)}"><b>${esc(o.key)}</b> <span style="color:#999">${esc(o.label)}</span></button>`).join('')}
     <span style="color:#777">Keysh ${(+kc.conf).toFixed(2)} sure · ${Math.round(kc.share * 100)}% of the song · feels ${kc.major_p >= 0.5 ? 'major' : 'minor'} ${(+kc.major_p).toFixed(2)}</span></div>` : '';
   $('#track').innerHTML = `${keybar}${teach ? '<div id="guessbar" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 10px;border-bottom:1px solid #111;background:#2c2a22;font-size:12px"><b style="color:#ffd27a">Teaching song</b><span style="color:#aaa">Pick a best guess, then adjust and Save:</span><span id="guesses" style="color:#888">working out 3 guesses…</span></div>' : ''}<div id="songbar">
-    <span class="nm" title="${esc(i.name)}">${esc(i.name)}</span>
-    ${i.key ? `<button class="tb ${S.keyOpen ? 'on' : ''}" id="keybtn" title="${kc ? 'Key used in names and tags. Click to see the key check and change it' : 'Key from Mixed In Key (no key check yet)'}" ${kc ? '' : 'disabled'}>${esc(i.key)}${mk.key_by_andy ? ' ✓' : ''}</button>` : ''}
-    <span style="color:#a3a3a3" id="tempotxt"></span>
-    <button class="tb" id="halfbtn" title="Re-grid at half the tempo">÷2</button><button class="tb" id="dblbtn" title="Re-grid at the normal tempo">×2</button>
-    <div style="display:flex;gap:2px;align-items:center" title="⌘-drag up/down zooms, left/right scrolls"><button class="tb" id="zfit" aria-label="Zoom to the whole song" title="Whole song (⌘A selects it all, Z zooms to a selection, X zooms back)" style="display:inline-flex;align-items:center;justify-content:center;padding:0 7px"><svg aria-hidden="true" width="18" height="14" viewBox="0 0 18 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1 4V1h3M17 4V1h-3M1 10v3h3M17 10v3h-3"/><path d="M5 7h1M7.5 4.5v5M10.5 3v8M13 7h0"/></svg></button><span id="spantxt" style="color:#a3a3a3;min-width:60px"></span></div>
-    <button class="tb ${(S.tune && S.tune.teach || []).includes(S.song) ? 'on' : ''}" id="teachbtn" title="Teach the beat finder from this song: place its Drop, Intro, Starts and Fill by hand and save">Teach</button>
-    ${m.fill && !(i.mark || {}).fill_ok && !S.dirty ? `<button class="tb primary" id="fillokbtn" title="Cut the (fill) file: the drum stem from the Fill's start to one bar after the downbeat it lands on. Play from the Fill first to check it.">✂ Approve fill cut</button>` : ''}
-    <button class="tb" id="fillbtn" title="${m.fill ? 'Remove the Fill and its (fill) file' : 'Add a Fill box one bar before the Drop; drag it and its edges'}">${m.fill ? 'Remove Fill' : '+ Fill'}</button>
-    <span style="position:relative"><button class="tb" id="launchbtn" aria-expanded="false">Launch ▾</button><div class="pop" id="launchpop" style="display:none;top:30px;left:0"></div></span>
-    <span id="seltxt" style="color:#ffd27a"></span>
-    ${flagsTxt}
-    <span style="color:#8f8f8f">${i.warp ? '' : i.suggested ? 'Not split yet · Drop suggested by ' + esc(i.suggested.how) : 'Not split yet'}</span>
+    <span class="nm" title="${esc(i.name)}">${esc(songTitle(i.name))}</span>
+    <span class="grp">
+      ${i.key ? `<button class="tb q ${S.keyOpen ? 'on' : ''}" id="keybtn" title="${kc ? 'Key used in names and tags. Click to see the key check and change it' : 'Key from Mixed In Key (no key check yet)'}" ${kc ? '' : 'disabled'}>${esc(i.key)}${mk.key_by_andy ? ' ✓' : ''}</button>` : ''}
+      <span id="tempotxt" class="mut"></span>
+      <span class="seg"><button class="tb q" id="halfbtn" title="Re-grid at half the tempo" aria-label="Half tempo">÷2</button><button class="tb q" id="dblbtn" title="Re-grid at the normal tempo" aria-label="Double tempo">×2</button></span>
+      <span class="sep"></span>
+      <button class="tb q" id="zfit" aria-label="Zoom to the whole song" title="Whole song (⌘-drag zooms, ⌘A selects all, Z zooms to a selection, X back)"><svg aria-hidden="true" width="16" height="12" viewBox="0 0 18 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1 4V1h3M17 4V1h-3M1 10v3h3M17 10v3h-3"/><path d="M5 7h1M7.5 4.5v5M10.5 3v8M13 7h0"/></svg></button>
+      <span id="spantxt" class="mut"></span>
+    </span>
+    <span id="seltxt" class="mut" style="font-size:11px"></span>
+    ${(i.flags || []).length ? `<span class="chip" title="${esc(i.flags.join('; '))}">⚑ ${esc(i.flags[0])}${i.flags.length > 1 ? ' +' + (i.flags.length - 1) : ''}</span>` : ''}
+    ${i.warp ? '' : `<span class="mut">${i.suggested ? 'Not split yet · Drop suggested' : 'Not split yet'}</span>`}
+    <span style="flex:1"></span>
+    ${m.fill && !(i.mark || {}).fill_ok && !S.dirty ? `<button class="tb primary" id="fillokbtn" title="Cut the (fill) file: the drum stem from the Fill's start to one bar after the downbeat it lands on. Play from the Fill first to check it.">✂ Approve fill</button>` : ''}
+    <span class="grp">
+      <button class="tb ${(S.tune && S.tune.teach || []).includes(S.song) ? 'on' : ''}" id="teachbtn" title="Teach the beat finder from this song: place its Drop, Intro, Starts and Fill by hand and save">Teach</button>
+      <button class="tb" id="fillbtn" title="${m.fill ? 'Remove the Fill and its (fill) file' : 'Add a Fill box one bar before the Drop; drag it and its edges'}">${m.fill ? '− Fill' : '+ Fill'}</button>
+      <span style="position:relative"><button class="tb" id="launchbtn" aria-expanded="false">Launch ▾</button><div class="pop" id="launchpop" style="display:none;top:30px;right:0"></div></span>
+    </span>
     ${i.beats_error ? `<span style="color:#ff9b9b">Beats: ${esc(i.beats_error)}</span>` : ''}
     </div>
     <div id="tbody"><div id="stemcol"></div><div id="wavewrap"><div id="ruler" title="Click to set the play point"></div><div id="loopbar" title="Loop brace: click to turn the loop on or off, drag to move, drag an end to resize"></div><div id="clipm" title="The selected clip's Start and End markers, as in Live. Click a stem on the right to pick the clip; drag to move (whole beats)."></div><canvas id="cv" tabindex="0" aria-label="Waveform. Double-click adds a warp marker; drag a yellow dot to warp; Delete removes it."></canvas></div></div>`;
@@ -1010,11 +1022,14 @@ function rulerLabel(b, st) {
   if (st >= 4 || (beat === 1 && s16 === 1)) return String(bar);
   return s16 === 1 ? `${bar}.${beat}` : `${bar}.${beat}.${s16}`;
 }
+function songTitle(n) {
+  return n.replace(/\.(flac|wav)$/i, '').replace(/ \(ful\)$/, '').replace(/ - [A-G][#b]?m?$/, '').replace(/^[A-G][#b]?m? - (\d+(\.\d+)? - )?/, '').replace(/^\d+(\.\d+)?_[A-G][#b]?m? /, '');
+}
 function updateHdr() {
   const sb = $('#seltxt'); if (!sb) return;
-  const sel = S.sel.startsWith('w') ? 'Warp marker ' + fmtBeat(S.warp[+S.sel.slice(1)][0]) : S.sel === 'cursor' || S.sel === 'ruler' ? 'Play from ' + fmtBeat(S.cursor) : (markerList().concat(clipMarks()).find((m) => m.id === S.sel) || {}).label || '';
+  const sel = S.sel.startsWith('w') ? 'Warp marker ' + fmtBeat(S.warp[+S.sel.slice(1)][0]) : S.sel === 'cursor' || S.sel === 'ruler' ? 'Play from ' + fmtBeat(S.cursor) : '';  // a selected marker is already labelled on the waveform
   sb.textContent = S.selRange && S.sel === 'cursor' ? `Selection ${fmtBeat(S.selRange[0])} to ${fmtBeat(S.selRange[1])} (${S.selRange[1] - S.selRange[0]} beats, ${(secAt(S.selRange[1]) - secAt(S.selRange[0])).toFixed(3)} s) · ⌘L loops it` : sel;
-  $('#tempotxt').textContent = tempoNow().toFixed(2) + ' BPM' + (S.edit.half ? ' → half on save' : S.edit.half === false ? ' → normal on save' : '');
+  $('#tempotxt').textContent = tempoNow().toFixed(2) + ' BPM' + (S.edit.half ? ' → ½ on save' : S.edit.half === false ? ' → ×1 on save' : '');
   $('#spantxt').textContent = S.span >= 2 ? Math.round(S.span / 4 * 10) / 10 + ' bars' : Math.round(S.span * 4) + ' 16ths';
   $('#savebtn').textContent = S.dirty ? 'Save song •' : 'Save song';
   $('#hdrinfo').textContent = S.info && (S.info.flags || []).length ? '' : '';
