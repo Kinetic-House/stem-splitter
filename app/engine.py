@@ -368,6 +368,10 @@ def save_song(rel: str, edit: dict):
         fields["drop"] = edit["drop"]
     fields["confirmed"] = True
     mark = save_mark(song, **fields)
+    if asd.exists() and (edit.get("markers") or edit.get("regrid") or "drop" in edit or "half" in edit):
+        backup = _aps().undo_dir(song.parent) / "asd-history"  # every warp edit keeps the old map
+        backup.mkdir(exist_ok=True)
+        shutil.copy2(asd, backup / f"{song.name}.{int(time.time())}.asd")
     if edit.get("markers"):
         mk = sorted([[float(b), float(t)] for b, t in edit["markers"]])
         if len(mk) < 2:
@@ -376,9 +380,6 @@ def save_song(rel: str, edit: dict):
         _ledger_mark(song, song.name, asd)
     elif edit.get("regrid") or "drop" in edit or "half" in edit:
         if asd.exists():
-            backup = _aps().undo_dir(song.parent) / "asd-history"
-            backup.mkdir(exist_ok=True)
-            shutil.copy2(asd, backup / f"{song.name}.{int(time.time())}.asd")
             asd.unlink()  # Andy asked for a new grid: drop the old map (a copy is kept in the history folder)
         write_full_warp(song, mark.get("drop"), bool(edit.get("half")))
     clips(song, _read(STATE / "last-answers.json", DEFAULT_ANSWERS))
