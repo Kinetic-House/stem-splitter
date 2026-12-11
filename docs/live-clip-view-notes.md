@@ -74,3 +74,21 @@ All applied in the app (commit 644c0b8).
 - Right-click on a marker or on empty waveform gives the same menu: Insert Transient(s), Delete, Zoom To Fit (Z), Zoom Out Clip Completely (X), Quantize, Deactivate Loop, Set 1.1.1 Here, Warp From Here (+ Start at BPM / Straight / BPM From Here / 64-Bar Loop), Snap to Grid, Adaptive/Fixed grid. Screenshot on the M1: docs/live-notes/menu-empty-waveform.png.
 - Not checked (Live's audio engine is off on the M1, so nothing plays): follow during edits, whether lower-half click jumps are quantised, cursor shapes, Cmd-drag multi-select, and whether Set 1.1.1 moves other clips' Start.
 - App check: 4 Motown songs (_App check Motown 2026-12-11) loaded in Live 13 matched the app exactly (markers, 1.1.1, Start/End, loop brace bars 1–9 off, Trigger, stems aligned).
+
+## Live 12 reference (Live 12 Suite on the M1, 2026-12-11)
+Andy (21:47 UTC): Live 12 is now the reference for the app's look and feel, not Live 13. Studied in a fresh untitled set with copies of Superstition (song + drm) in Music Stems/_Live12 study copies 2026-12-11; nothing saved. Findings and 17 screenshots on the M1 in ~/Documents/Stem Extractor/live12-reference/.
+
+What Live 12 does:
+- Clip View: left panel with the Clip box (Start/End/Position/Length in bars.beats.16ths, each with Set; Loop; Signature; Groove; Scale), the Launch box and the Audio box (Warp, mode, BPM with ÷2 ×2, Gain, Pitch, Reverse, Fade/RAM/HiQ). Editor header shows the grid in use ("1/1", "1/16") at the top right.
+- Every other bar is shaded. A time selection is a light steel-blue fill.
+- Rows from the top: ruler (negative bars before 1.1.1), loop brace / Start-End row, then the warp marker lane. Markers are orange-yellow squares with a thin line; the selected one becomes a pointed tab. Transients are small ticks in the lane.
+- Hover in the marker lane shows a grey pseudo-marker on the nearest transient (none in the waveform body). Double-click in the lane adds a marker. Dragging a marker moves it with its audio and snaps to the grid. Dragging in the waveform body makes a grid-snapped selection. Cmd+Z undoes step by step. Cmd+A selects the whole clip.
+- Right-click on a marker: Delete, Delete Transient(s), Zoom To Fit Z, Zoom Back X, Fit Content To View Width W, Fit Height H, Quantize ⌘U, Quantize Settings, Extract Groove, Activate Loop ⌘L, Slice/Convert to MIDI, sample items, Set 1.1.1 Here, Warp From Here (+ Start at N BPM / Straight / N BPM From Here / as 128-Bar Loop), Snap to Grid ⌘4, Adaptive Grid Widest/Wide/Medium/Narrow (default)/Narrowest, Fixed Grid 8 Bars to 1/32, Narrow ⌘1, Widen ⌘2, Triplet ⌘3.
+- Not tested: Launch box (wouldn't expand at that window height), Shift/Cmd-drag of markers, loop brace drag, ruler drag-zoom.
+
+Applied to the app (this commit):
+- Warp markers are added only in the marker lane (double-click, or grab the pseudo-marker); a double-click in the waveform body no longer adds one. Fixed: a double-click on the pseudo-marker used to add and then delete the marker.
+- Grid: Adaptive Widest..Narrowest (default Narrow) and Fixed 8 Bars..1/32, Triplet ⌘3, Cmd+1/2 change the density (adaptive) or size (fixed). The grid lines drawn are the grid that snaps, and the grid in use shows at the top right of the ruler.
+- Menu: Zoom To Fit Z, Zoom Back X, Fit Content To View Width W (also the W key), Quantize ⌘U (markers in the selection, or all, move onto the grid keeping their audio; 1.1.1 stays).
+- Already matched before: separate marker lane with transient ticks, pseudo-marker, pointed selected tab, alternate bar shading, steel-blue selection, negative bars in the ruler, bar.beat labels when zoomed in.
+- Left as is: ÷2/×2 re-grid on Save (the app rebuilds the grid from Beat This, Live only rescales); no Delete Transient(s) (our ticks are Beat This beats, not editable transients); no Clip box with Set buttons.
