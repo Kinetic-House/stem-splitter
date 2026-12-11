@@ -1,6 +1,6 @@
 # 0067 Track view: a close copy of Live's Clip View, with Drop, Intro and Fill markers
 
-Status: accepted (Andy, 2026-12-11, design grilling in progress)
+Status: accepted (Andy, 2026-12-11 01:39-02:02); awaiting his OK on the summary before building
 
 ## Decisions so far
 - The app's track view looks as close as possible to Ableton Live's Clip View (grey waveform, bar ruler, yellow
@@ -26,3 +26,4 @@ Status: accepted (Andy, 2026-12-11, design grilling in progress)
 - Launch settings: Live's defaults (Trigger, Global quantization, Legato off), except (fill) clips use Gate (Andy 20:01 CT).
 - Live's ÷2 and ×2 buttons per song re-grid at half/double speed; the felt tempo in the name follows (02:01).
 - Gain warning: a stem more than 12 dB under the median of its type in the folder is flagged in the view and on the listen list; clip gain is not changed (02:02).
+- Warp mode menu per stem type (drm/ton/vox) in the view, defaults Beats / Complex Pro / Complex Pro, saved per song (02:02).
