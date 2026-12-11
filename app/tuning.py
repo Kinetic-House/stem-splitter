@@ -471,3 +471,36 @@ def song_group(rel: str):
         if t:
             return f, t.get("group")
     return None, None
+
+
+def guesses(song: Path, n=3):
+    """Andy 2026-12-11: three best guesses for a teaching song, so he picks one and adjusts it instead of placing
+    every marker. The Drop candidates are the bars the Drop rule lands on across the whole range of its numbers,
+    most often first; each comes with the Intro, clip Starts and Fill the rules give for that Drop."""
+    F = features(song); prm = current(song)
+    if "drop" not in F:
+        raise ValueError("needs stems first")
+    bars = np.array(F["drop"]["bars"]); P = np.array(F["drop"]["P"])
+    votes = {}
+    keys = list(RANGES["drop"])
+    for vals in itertools.product(*(RANGES["drop"][k] for k in keys)):
+        i, _ = E._pick_drop(bars, P, dict(zip(keys, vals)))
+        votes[i] = votes.get(i, 0) + 1
+    i_now, _ = E._pick_drop(bars, P, prm["drop"])
+    order = sorted(votes, key=lambda i: (i != i_now, -votes[i]))[:n]
+    total = sum(votes.values())
+    out = []
+    for i in order:
+        dt = float(bars[i]); k = P[:, i]
+        parts = [nm for nm, v in zip(("drums", "kick", "bass", "other", "vocals"), k) if v >= 0.3]
+        g = {"drop": round(dt, 3), "why": ("current numbers · " if i == i_now else "") + f"{round(100 * votes[i] / total)}% of settings · in: {', '.join(parts) or 'little'}"}
+        it = predict_intro(F, prm, dt)
+        if it is not None:
+            g["intro"] = round(it, 3)
+        st = {t: predict_start(F, prm, t, dt) for t in ("drm", "ton", "vox")}
+        g["starts"] = {t: v for t, v in st.items() if v is not None}
+        fl = predict_fill(F, prm, dt)
+        if fl:
+            g["fill"] = fl
+        out.append(g)
+    return out

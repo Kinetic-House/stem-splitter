@@ -147,6 +147,8 @@ class H(BaseHTTPRequestHandler):
                 self._json(TU.state())
             elif u.path == "/api/tuning/apply":
                 self._json(TU.apply(body["params"], body.get("rels"), body.get("folder"), body.get("group"), body.get("name")))
+            elif u.path == "/api/tuning/guesses":
+                self._json({"guesses": TU.guesses(E.rel_to_path(body["rel"]))})
             elif u.path == "/api/tuning/group":
                 self._json(TU.start_grouping(body["folder"]))
             else:

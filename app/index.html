@@ -520,7 +520,8 @@ const fmtBeat = (b) => { const bar = barNo(b), beat = Math.floor(((b % 4) + 4) %
 function buildTrack() {
   const i = S.info, m = M();
   const flagsTxt = (i.flags || []).length ? `<span class="flag" title="${esc(i.flags.join('; '))}">⚑ ${esc(i.flags.join(' · '))}</span>` : '';
-  $('#track').innerHTML = `<div id="songbar">
+  const teach = (S.tune && S.tune.teach || []).includes(S.song);
+  $('#track').innerHTML = `${teach ? '<div id="guessbar" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 10px;border-bottom:1px solid #111;background:#2c2a22;font-size:12px"><b style="color:#ffd27a">Teaching song</b><span style="color:#aaa">Pick a best guess, then adjust and Save:</span><span id="guesses" style="color:#888">working out 3 guesses…</span></div>' : ''}<div id="songbar">
     <span class="nm" title="${esc(i.name)}">${esc(i.name)}</span>
     <span style="color:#a3a3a3" id="tempotxt"></span>
     <button class="tb" id="halfbtn" title="Re-grid at half the tempo">÷2</button><button class="tb" id="dblbtn" title="Re-grid at the normal tempo">×2</button>
@@ -560,6 +561,7 @@ function buildTrack() {
   $('#clipm').addEventListener('pointerdown', onClipPointer);
   renderLaunchPop();
   new ResizeObserver(() => draw()).observe($('#wavewrap'));
+  if (teach) loadGuesses();
 }
 function renderStemCol() {
   const i = S.info, m = Object.assign({}, i.mark || {}, S.edit);
@@ -636,10 +638,24 @@ function onLoopPointer(e) {
   const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); if (!moved && mode !== 'new') { S.edit.loop_on = !loopOn(); S.dirty = true; draw(); updateHdr(); } };
   addEventListener('pointermove', mv); addEventListener('pointerup', up);
 }
+async function loadGuesses() {
+  const el = $('#guesses'); if (!el) return;
+  try { if (S.guessSong !== S.song || !S.guesses) { const r = await api('/api/tuning/guesses', { rel: S.song }); S.guesses = r.guesses; S.guessSong = S.song; } const r = { guesses: S.guesses };
+    const ft = (x) => x == null ? '–' : (+x).toFixed(2) + 's', fb = (x) => (x >= 0 ? '+' : '') + x;
+    el.innerHTML = r.guesses.map((g, i) => `<button class="tb" data-guess="${i}" title="${esc(g.why)}" style="text-align:left;line-height:1.3;padding:3px 8px"><b>${'ABC'[i]}</b> Drop ${ft(g.drop)} · Intro ${ft(g.intro)}${Object.keys(g.starts || {}).length ? ' · Starts ' + Object.entries(g.starts).map(([t, b]) => `${t} ${fb(b)}`).join(' ') : ''} · Fill ${g.fill ? ft(g.fill[0]) : 'none'}<br><span style="color:#999">${esc(g.why)}</span></button>`).join('');
+  } catch (x) { el.textContent = 'No guesses: ' + x.message; }
+}
+async function useGuess(g) {
+  S.edit.drop = g.drop; S.edit.regrid = true;
+  if (g.intro != null) { S.edit.intro_time = g.intro; S.edit.intro = 'downbeat'; } else { S.edit.intro = 'none'; S.edit.intro_time = null; }
+  S.edit.starts = Object.assign({}, g.starts || {}); S.edit.fill = g.fill || null; S.dirty = true;
+  await saveSong(true); toast('Guess placed. Adjust anything that is off, then Save song.', 5000);
+}
+$('#track').addEventListener('click', (e) => { const b = e.target.closest('[data-guess]'); if (b && S.guesses) useGuess(S.guesses[+b.dataset.guess]); });
 async function onSongbar(e) {
   const b = e.target.closest('button'); if (!b) return;
   if (b.id === 'launchbtn') { const p = $('#launchpop'); const open = p.style.display === 'none'; p.style.display = open ? 'grid' : 'none'; b.setAttribute('aria-expanded', open); return; }
-  if (b.id === 'teachbtn') { const on = !(S.tune && (S.tune.teach || []).includes(S.song)); S.tune = await api('/api/tuning/teach', { rel: S.song, on }); b.classList.toggle('on', on);
+  if (b.id === 'teachbtn') { const on = !(S.tune && (S.tune.teach || []).includes(S.song)); S.tune = await api('/api/tuning/teach', { rel: S.song, on }); b.classList.toggle('on', on); S.guesses = null; buildTrack(); draw();
     toast(on ? 'Teaching song: place its Drop, Intro, Starts and Fill by hand, then Save. The Beat finder scores its numbers against it.' : 'No longer a teaching song.', 6000); if ($('#tuner').style.display === 'block') openTuner(); return; }
   if (b.id === 'fillbtn') {
     if (M().fill) { S.edit.fill = null; S.sel = 'drop'; } else { S.edit.fill = [secAt(-4), secAt(0)]; S.sel = 'fill'; }
