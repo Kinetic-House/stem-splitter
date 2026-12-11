@@ -344,7 +344,7 @@ def apply(params: dict, rels=None, folder=None, group=None, name=None):
 
 # ---------- grouping a folder by how its songs behave (Andy 2026-12-11) ----------
 GROUPS = E.STATE / "groups.json"
-OPENINGS = {"cold": "Cold start", "drums": "Drum intro", "groove": "Grooving intro", "quiet": "Quiet intro", "nodrums": "No drums"}
+OPENINGS = {"pickup": "Pickup start", "cold": "Cold start", "drums": "Drum intro", "groove": "Grooving intro", "quiet": "Quiet intro", "nodrums": "No drums"}
 
 
 def traits(F, prm=None) -> dict:
@@ -366,8 +366,15 @@ def traits(F, prm=None) -> dict:
         out["swing"] = round(float(sw / (sw + st + 1e-12)), 3)
     dt = predict_drop(F, prm)
     out["drop"] = dt
+    # first sound of any part, in beats from the Drop: a song that opens with a pickup has it within the bar before
+    firsts = [v.get(str(int(prm["start"].get(t, -40)))) for t, v in (F.get("first") or {}).items()]
+    firsts = [x for x in firsts if x is not None]
+    fb = _beat_of(beats, dt, min(firsts)) if firsts and dt is not None else None
+    out["first_beat"] = round(fb, 2) if fb is not None else None
     if out["drums_db"] < -18:
         out["opening"] = "nodrums"
+    elif fb is not None and -4 < fb <= -0.5:
+        out["opening"] = "pickup"
     elif dt is None or dt - beats[0] < _bar_s(beats) * 1.5:
         out["opening"] = "cold"
     else:
