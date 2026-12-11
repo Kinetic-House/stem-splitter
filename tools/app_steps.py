@@ -122,7 +122,22 @@ def strip_tags(folder):
 
 
 # ---------- step 2: trim ----------
-def trim(folder, db=-40.0, margin_ms=5):
+def body_level_db(yf, sr):
+    """The song's own loudness (Andy 00:52): median 50 ms RMS over the frames where kick/bass (<150 Hz) are in
+    their loudest half, i.e. where the groove plays. dBFS."""
+    mono = yf.mean(axis=1)
+    hop = int(0.05 * sr)
+    n = len(mono) // hop
+    rms = np.sqrt(np.mean(mono[:n * hop].reshape(n, hop) ** 2, axis=1) + 1e-12)
+    low = _band(mono, sr, 20, 150)
+    lrms = np.sqrt(np.mean(low[:n * hop].reshape(n, hop) ** 2, axis=1) + 1e-12)
+    groove = lrms >= np.median(lrms)
+    return 20 * np.log10(float(np.median(rms[groove]))), rms
+
+
+def trim(folder, db=-40.0, margin_ms=5, relative=None):
+    """relative=40: cut start/end quieter than 40 dB below the song's own groove loudness, on 50 ms RMS frames
+    (Andy 00:53; the fixed -40 dBFS sample-peak rule stopped at hiss, e.g. Say It Loud). Otherwise the fixed rule."""
     folder = Path(folder)
     undo = undo_dir(folder)
     thr = 10 ** (float(db) / 20)
@@ -135,7 +150,14 @@ def trim(folder, db=-40.0, margin_ms=5):
         info = sf.info(p)
         y, sr = sf.read(p, always_2d=True, dtype="int32" if info.subtype == "PCM_24" else "int16")
         full_scale = 2 ** 31 if info.subtype == "PCM_24" else 2 ** 15
-        loud = np.where(np.abs(y.astype(np.int64)).max(axis=1) >= thr * full_scale)[0]
+        if relative is not None:
+            body, rms = body_level_db(y.astype(np.float64) / full_scale, sr)
+            hop = int(0.05 * sr)
+            fr = np.where(rms >= 10 ** ((body - float(relative)) / 20))[0]
+            loud = np.r_[fr[:1] * hop, fr[-1:] * hop + hop - 1] if len(fr) else np.array([], int)
+            print(f"  {p.name}: groove level {body:.1f} dBFS, cut below {body - float(relative):.1f}")
+        else:
+            loud = np.where(np.abs(y.astype(np.int64)).max(axis=1) >= thr * full_scale)[0]
         if not len(loud):
             print(f"skip (silent): {p.name}")
             continue
@@ -685,10 +707,12 @@ def tune_drop(folder, truth_json):
 if __name__ == "__main__":
     cmd, *rest = sys.argv[1:] or ["help"]
     if cmd == "trim":
-        db = -40.0
+        db, rel = -40.0, None
+        if "--relative" in rest:
+            rel = float(rest[rest.index("--relative") + 1]); rest = rest[:rest.index("--relative")]
         if "--db" in rest:
             db = float(rest[rest.index("--db") + 1]); rest = rest[:rest.index("--db")]
-        trim(rest[0], db)
+        trim(rest[0], db, relative=rel)
     elif cmd == "warp-full":
         only = rest[rest.index("--only") + 1] if "--only" in rest else None
         pos = [r for i, r in enumerate(rest) if r != "--only" and (i == 0 or rest[i - 1] != "--only")]

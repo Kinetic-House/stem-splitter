@@ -4,7 +4,8 @@ name = "Preset 1"
 commit = "bf479cc"
 
 [trim]                       # step 2, ADR 0064: full songs trimmed in place once, Undo kept on internal disk
-full_db = -40.0
+full_db = -40.0              # (old fixed rule, sample peak)
+full_relative_db = 40.0      # Andy 00:53: cut what's 40 dB under the song's own groove loudness (50 ms RMS)
 vox_ton_db = -40.0
 drm_fill_perc_db = -20.0
 
