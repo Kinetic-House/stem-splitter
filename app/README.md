@@ -77,3 +77,8 @@ These settings are written to every .asd. The asdtool helper must be rebuilt for
 - Warped playback at a set tempo. Playback is the original audio, with the grid drawn from the warp.
 - Vocal type, era and other classifier tags.
 - Renaming the full songs.
+
+## Key check (Keysh)
+
+The app's Python needs Keysh: `../warp/.venv/bin/pip install keysh` (model weights CC BY-NC-SA, private use).
+Without it the key check is skipped and MIK's key is used. See app/keys.py for the rules.

@@ -411,7 +411,8 @@ def read_asd(audio: Path):
 
 def song_info(rel: str, compute_beats: bool = True):
     song = rel_to_path(rel)
-    out = {"rel": rel, "name": song.name, "key": key_of(song.stem), "stems": [], "flags": [], "mark": load_marks(song.parent).get(song.stem, {})}
+    mk0 = load_marks(song.parent).get(song.stem, {})
+    out = {"rel": rel, "name": song.name, "key": mk0.get("key") or key_of(base_name(song)), "stems": [], "flags": [], "mark": load_marks(song.parent).get(song.stem, {})}
     full = read_asd(song)
     out["warp"] = full
     if compute_beats:
@@ -1042,6 +1043,12 @@ def _drop_and_clips(s, r, marks, answers):
         if mk.get("fill"):
             cut_fill(s, mk["fill"])
         flags += _stem_flags(s)
+        try:  # key check (Andy 2026-12-11): Keysh as a second opinion to MIK, majority of the song
+            import keys
+            JOB.update(step="Key check", song=s.name)
+            flags += keys.flag(keys.check(s))
+        except Exception as e:  # noqa: BLE001
+            _log(f"{s.name}: key check skipped ({e})")
         tray_step(r, "clips", "ok")
         tray_update(r, st="done", flags=flags, reviewed=False)
         JOB["done"] += 1
@@ -1332,6 +1339,7 @@ def export_plan(rels, answers):
     for r in rels:
         song = rel_to_path(r)
         key, artist, title = _parse_full(song.stem)
+        key = load_marks(song.parent).get(song.stem, {}).get("key") or key  # Andy's pick / the key check's decision
         bpm = _bpm(song)
         items = [(stem_path(song, t), t) for t in TYPES]
         if answers.get("full") == "yes":

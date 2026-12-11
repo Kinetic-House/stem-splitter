@@ -254,6 +254,7 @@ function renderTray() {
     <button class="tb ${S.unsureOnly ? 'on' : ''}" id="unsurebtn" aria-pressed="${S.unsureOnly}" title="Songs the batch was unsure about" style="${S.unsureOnly ? '' : 'color:#ffb84d'}">⚑ Unsure ${nUnsure}</button>
     ${nDamaged ? `<a class="tb" href="/api/damaged.csv" download style="color:#ff9b9b;text-decoration:none;display:inline-flex;align-items:center" title="Damaged files the app refused: replace them, then add them again">Damaged list (${nDamaged})</a>` : ''}
     <button class="tb" id="clearbtn" title="Remove finished or waiting songs from the tray" ${run ? 'disabled' : ''}>Clear</button>
+    <button class="tb" id="keycheckbtn" ${run || !S.tray.some((x) => x.st === 'done') ? 'disabled' : ''} title="Check the keys of the finished songs with Keysh (second opinion to Mixed In Key). Songs it is unsure about get ⚑ and a multiple-choice pick in the song view.">Check keys</button>
     <button class="tb" id="exportbtn" ${run || !nDone ? 'disabled' : ''} title="Rename and tag the finished songs">Export batch</button>
     <button class="tb primary" id="startbtn" ${run || !waiting ? 'disabled' : ''}>Start extracting${waiting ? ' (' + waiting + ')' : ''}</button></div>
     <div style="display:grid;grid-template-columns:minmax(0,1fr) repeat(5,40px);padding:0 10px 4px;font-size:9px;color:#8f8f8f;text-transform:uppercase;letter-spacing:.05em"><span>Song</span><span>Grid</span><span>Split</span><span>Drop</span><span>Clips</span><span>Name</span></div>
@@ -268,6 +269,7 @@ tray.addEventListener('click', async (e) => {
   if (id === 'unsurebtn') { S.unsureOnly = !S.unsureOnly; return renderTray(); }
   if (id === 'startbtn') return ask('start');
   if (id === 'exportbtn') return ask('export');
+  if (id === 'keycheckbtn') { if (!confirm('Check the keys of the finished songs in the tray? About 5 s a song; names don\'t change until Export.')) return; try { const r = await api('/api/keycheck', {}); toast(`Checking ${r.songs} keys. Unsure ones get ⚑.`, 5000); refreshTray(); } catch (x) { toast(x.message); } return; }
   if (id === 'clearbtn') { const r = await api('/api/tray/remove', { rels: S.tray.filter((x) => x.st !== 'running').map((x) => x.rel) }); S.tray = r.tray; renderTray(); renderFiles(); return; }
   const row = e.target.closest('.trow'); if (row) openSong(row.dataset.rel);
 });
@@ -277,7 +279,7 @@ function renderJob() {
   const teach = j.running && j.step === 'Teach' && j.teach;
   const batt = j.running && j.battery ? '<span style="color:#ff9b9b" title="The run stops if the battery dies; it picks up again when the app restarts">On battery: plug in the Mac</span>' : '';
   $('#jobline').innerHTML = teach ? `<span style="color:#7fd1ff">Waiting for you to teach: ${Object.entries(j.teach.groups).map(([g, v]) => esc(g) + ' (' + v.count + ')').join(', ')}. Open Beat finder, pick the group, mark its 5 songs, Fit, then Apply to the group.</span>${batt}<div style="flex:1"></div><button class="tb" id="teachopen">Beat finder</button><button class="tb" id="teachgo" title="Run these groups' Drops with the current numbers">Continue without teaching</button><button class="tb" id="logbtn">Log</button>`
-    : j.running ? `<span style="color:#ffd27a">${esc(j.kind === 'export' ? 'Exporting' : j.kind === 'group' ? 'Grouping' : 'Extracting')} · ${esc(j.step)} · ${esc(j.song)}</span>${batt}<div class="bar"><div style="width:${pct}%"></div></div><span>${j.done}/${j.total}</span><div style="flex:1"></div><button class="tb" id="logbtn">Log</button>`
+    : j.running ? `<span style="color:#ffd27a">${esc(j.kind === 'export' ? 'Exporting' : j.kind === 'group' ? 'Grouping' : j.kind === 'keys' ? 'Checking keys' : 'Extracting')} · ${esc(j.step)} · ${esc(j.song)}</span>${batt}<div class="bar"><div style="width:${pct}%"></div></div><span>${j.done}/${j.total}</span><div style="flex:1"></div><button class="tb" id="logbtn">Log</button>`
     : j.error ? `<span style="color:#ff9b9b">Stopped: ${esc(j.error)}</span><div style="flex:1"></div><button class="tb" id="logbtn">Log</button>`
     : (j.log || []).length ? `<span>${esc((j.log || []).slice(-1)[0])}</span><div style="flex:1"></div><button class="tb" id="logbtn">Log</button><button class="tb" id="undobtn" title="Put the last export's names back">Undo export</button>` : '<span>Drag songs or folders into the tray, then Start extracting.</span>';
   $('#log').textContent = (j.log || []).join('\n');
@@ -514,7 +516,7 @@ async function decode(rel) {
 }
 async function openSong(rel, keepView) {
   stop();
-  S.song = rel; S.selRange = null; S.edit = {}; S.dispPts = null; S.clip = 'ful'; S.dirty = false; S.undo = []; S.redo = []; renderFiles(); renderTray();
+  S.song = rel; S.keyOpen = false; S.selRange = null; S.edit = {}; S.dispPts = null; S.clip = 'ful'; S.dirty = false; S.undo = []; S.redo = []; renderFiles(); renderTray();
   $('#track').innerHTML = '<div class="empty">Loading the song…</div>';
   try {
     const [info, full] = await Promise.all([api('/api/song?rel=' + encodeURIComponent(rel)), decode(rel)]);
@@ -557,8 +559,13 @@ function buildTrack() {
   const i = S.info, m = M();
   const flagsTxt = (i.flags || []).length ? `<span class="flag" title="${esc(i.flags.join('; '))}">⚑ ${esc(i.flags.join(' · '))}</span>` : '';
   const teach = (S.tune && S.tune.teach || []).includes(S.song);
-  $('#track').innerHTML = `${teach ? '<div id="guessbar" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 10px;border-bottom:1px solid #111;background:#2c2a22;font-size:12px"><b style="color:#ffd27a">Teaching song</b><span style="color:#aaa">Pick a best guess, then adjust and Save:</span><span id="guesses" style="color:#888">working out 3 guesses…</span></div>' : ''}<div id="songbar">
+  const mk = i.mark || {}, kc = mk.key_check, keyAsk = kc && ((kc.unsure && !mk.key_by_andy) || S.keyOpen);
+  const keybar = keyAsk ? `<div id="keybar" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 10px;border-bottom:1px solid #111;background:#22282c;font-size:12px"><b style="color:#7fd1ff">${kc.unsure && !mk.key_by_andy ? '⚑ Which key?' : 'Key'}</b><span style="color:#aaa" title="${esc(kc.why)}">${esc(kc.why)}. Listen (Space plays) and pick the key of most of the song; happy/uplifting = major, moody/sad = minor.</span>
+    ${(kc.options || []).map((o) => `<button class="tb ${i.key === o.key ? 'on' : ''}" data-key="${esc(o.key)}" title="${esc(o.label)}"><b>${esc(o.key)}</b> <span style="color:#999">${esc(o.label)}</span></button>`).join('')}
+    <span style="color:#777">Keysh ${(+kc.conf).toFixed(2)} sure · ${Math.round(kc.share * 100)}% of the song · feels ${kc.major_p >= 0.5 ? 'major' : 'minor'} ${(+kc.major_p).toFixed(2)}</span></div>` : '';
+  $('#track').innerHTML = `${keybar}${teach ? '<div id="guessbar" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 10px;border-bottom:1px solid #111;background:#2c2a22;font-size:12px"><b style="color:#ffd27a">Teaching song</b><span style="color:#aaa">Pick a best guess, then adjust and Save:</span><span id="guesses" style="color:#888">working out 3 guesses…</span></div>' : ''}<div id="songbar">
     <span class="nm" title="${esc(i.name)}">${esc(i.name)}</span>
+    ${i.key ? `<button class="tb ${S.keyOpen ? 'on' : ''}" id="keybtn" title="${kc ? 'Key used in names and tags. Click to see the key check and change it' : 'Key from Mixed In Key (no key check yet)'}" ${kc ? '' : 'disabled'}>${esc(i.key)}${mk.key_by_andy ? ' ✓' : ''}</button>` : ''}
     <span style="color:#a3a3a3" id="tempotxt"></span>
     <button class="tb" id="halfbtn" title="Re-grid at half the tempo">÷2</button><button class="tb" id="dblbtn" title="Re-grid at the normal tempo">×2</button>
     <div style="display:flex;gap:2px">${['Full', 'Layers', 'Lanes'].map((v) => `<button class="tb ${S.view === v ? 'on' : ''}" data-view="${v}">${v}</button>`).join('')}</div>
@@ -687,9 +694,14 @@ async function useGuess(g) {
   S.edit.starts = Object.assign({}, g.starts || {}); S.edit.fill = g.fill || null; S.dirty = true;
   await saveSong(true); toast('Guess placed. Adjust anything that is off, then Save song.', 5000);
 }
+$('#track').addEventListener('click', async (e) => {
+  const k = e.target.closest('[data-key]');
+  if (k) { try { const m = await api('/api/song/key', { rel: S.song, key: k.dataset.key }); S.info.mark = m; S.info.key = m.key; S.info.flags = (S.info.flags || []).filter((f) => !f.startsWith('key:')); S.keyOpen = false; buildTrack(); draw(); refreshTray(); toast(`Key set to ${m.key}: used for names and tags at Export.`); } catch (x) { toast(x.message); } }
+});
 $('#track').addEventListener('click', (e) => { const b = e.target.closest('[data-guess]'); if (b && S.guesses) useGuess(S.guesses[+b.dataset.guess]); });
 async function onSongbar(e) {
   const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'keybtn') { S.keyOpen = !S.keyOpen; buildTrack(); draw(); return; }
   if (b.id === 'launchbtn') { const p = $('#launchpop'); const open = p.style.display === 'none'; p.style.display = open ? 'grid' : 'none'; b.setAttribute('aria-expanded', open); return; }
   if (b.id === 'teachbtn') { const on = !(S.tune && (S.tune.teach || []).includes(S.song)); S.tune = await api('/api/tuning/teach', { rel: S.song, on }); b.classList.toggle('on', on); S.guesses = null; buildTrack(); draw();
     toast(on ? 'Teaching song: place its Drop, Intro, Starts and Fill by hand, then Save. The Beat finder scores its numbers against it.' : 'No longer a teaching song.', 6000); if ($('#tuner').style.display === 'block') openTuner(); return; }

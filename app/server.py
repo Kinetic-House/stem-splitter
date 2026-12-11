@@ -163,6 +163,12 @@ class H(BaseHTTPRequestHandler):
                 self._json(TU.apply(body["params"], body.get("rels"), body.get("folder"), body.get("group"), body.get("name")))
             elif u.path == "/api/tuning/guesses":
                 self._json({"guesses": TU.guesses(E.rel_to_path(body["rel"]))})
+            elif u.path == "/api/song/key":
+                import keys
+                self._json(keys.pick(body["rel"], body["key"]))
+            elif u.path == "/api/keycheck":
+                import keys
+                self._json(keys.start(body.get("rels")))
             elif u.path == "/api/watch":
                 self._json(E.set_watch(body["rel"], bool(body.get("on"))))
             elif u.path == "/api/batch/continue":
