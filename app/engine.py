@@ -478,7 +478,7 @@ def cut_fill(song: Path, fill):
     drm = stem_path(song, "drm")
     g = read_asd(song)
     if not drm or not g or "markers" not in g:
-        raise ValueError("the Fill needs the drum stem and the full song's warp first (run the batch)")
+        return None  # not split yet: the Fill is kept in the marks and cut when the batch has made the drum stem
     a, b = float(fill[0]), float(fill[1])
     info = sf.info(str(drm))
     y, sr = sf.read(str(drm), start=max(0, int(a * info.samplerate)), stop=int(b * info.samplerate), always_2d=True)
@@ -634,6 +634,8 @@ def _drop_and_clips(s, r, marks, answers):
         tray_step(r, "drop", "ok")
         JOB.update(step="Clips", song=s.name)
         clips(s, answers)
+        if (marks.get(s.stem) or {}).get("fill"):
+            cut_fill(s, marks[s.stem]["fill"])
         flags += _stem_flags(s)
         tray_step(r, "clips", "ok")
         tray_update(r, st="done", flags=flags, reviewed=False)
