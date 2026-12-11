@@ -554,6 +554,9 @@ function clipStart(tag) { const o = (M().starts || {})[tag]; if (o != null) retu
 function clipEnd(tag) { const e = M().ends || {}; return e[tag] ?? e.ful ?? lastBeat(); }
 function onClipPointer(e) {
   const el = e.target.closest('.cm'); if (!el) return;
+  if (e.metaKey || e.ctrlKey) { // back to the rule's own place
+    const k = el.dataset.id === 'start' ? 'starts' : 'ends', o = Object.assign({}, M()[k] || {}); delete o[S.clip]; S.edit[k] = o; S.dirty = true; renderStemCol(); draw(); return;
+  }
   const id = el.dataset.id, tag = S.clip; S.sel = id; e.preventDefault();
   const mv = (m) => {
     const b = snapBeat(xToBeat(m.clientX, $('#clipm')));
@@ -564,10 +567,33 @@ function onClipPointer(e) {
   const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); renderStemCol(); };
   addEventListener('pointermove', mv); addEventListener('pointerup', up); draw(); updateHdr();
 }
+// Cmd-click (or Delete): remove a marker. The 1.1.1 stays: drag it, or double-click an Intro to make it the 1.1.1.
+function removeMarker(id) {
+  if (id === 'drop') return toast('The 1.1.1 stays. Drag it, or double-click an Intro or Pickup to make that the 1.1.1.');
+  if (id === 'intro') { S.edit.intro = 'none'; S.edit.intro_time = null; }
+  else if (id === 'fill') S.edit.fill = null;
+  else if (id.startsWith('w')) {
+    const k = +id.slice(1); if (S.warp.length <= 2 || S.warp[k][0] === 0) return toast('The 1.1.1 marker and the last two markers stay.');
+    S.warp = S.warp.filter((_, i) => i !== k); S.edit.markers = true;
+  }
+  S.sel = 'drop'; S.dirty = true; buildTrack(); draw();
+}
+// Double-click a flag: Pickup -> Intro -> 1.1.1. The marker stays put; only its role changes.
+function cycleFlag(id) {
+  if (id === 'drop') return toast('Double-click an Intro or Pickup to make it the 1.1.1.');
+  if (id !== 'intro') return;
+  const m = M();
+  if (m.intro === 'pickup') S.edit.intro = 'downbeat';
+  else { // Intro -> 1.1.1: the Drop moves here and the grid re-anchors on Save
+    if (!S.dispPts) S.dispPts = mapPts().map((q) => [q[0], q[1]]);
+    S.edit.drop = nearHit(m.intro_time); S.edit.regrid = true; S.edit.intro = 'none'; S.edit.intro_time = null; S.sel = 'drop';
+  }
+  S.dirty = true; draw(); updateHdr();
+}
 function introBeat() { const m = Object.assign({}, S.info.mark || {}, S.edit); if (m.intro_time == null || m.intro === 'none') return null; return beatAt(m.intro_time); }
 function markerList() {
   const out = [{ id: 'drop', label: 'Drop', at: S.warp && !S.dispPts ? 0 : beatAt(dropTime()), c: '#ffa529' }];
-  const ib = introBeat(); if (ib != null) out.push({ id: 'intro', label: Math.abs(ib - Math.round(ib / 4) * 4) < 0.01 ? 'Intro' : 'Pickup', at: ib, c: '#e8d25a' });
+  const ib = introBeat(); if (ib != null) out.push({ id: 'intro', label: M().intro === 'pickup' ? 'Pickup' : 'Intro', at: ib, c: '#e8d25a' });
   const fl = (Object.assign({}, S.info.mark || {}, S.edit)).fill; if (fl) out.push({ id: 'fill', label: 'Fill', at: beatAt(fl[0]), c: '#7fb2ff' });
   return out;
 }
@@ -580,6 +606,10 @@ function onFlagPointer(e) {
     S.edit.intro_time = nearHit(secAt(b)); S.edit.intro = ((b % 4) + 4) % 4 === 0 ? 'downbeat' : 'pickup'; S.sel = 'intro'; S.dirty = true; draw(); updateHdr(); return;
   }
   const id = fl.dataset.id; S.sel = id; e.preventDefault();
+  if (e.metaKey || e.ctrlKey) return removeMarker(id);
+  const now = performance.now(); // the row redraws on every press, so double-clicks are timed here
+  if (S.lastFlag && S.lastFlag.id === id && now - S.lastFlag.t < 400) { S.lastFlag = null; return cycleFlag(id); }
+  S.lastFlag = { id, t: now };
   if (id === 'drop' && !S.dispPts) S.dispPts = mapPts().map((q) => [q[0], q[1]]);
   const mv = (m) => {
     const b = snapBeat(xToBeat(m.clientX, $('#flags')));
@@ -612,6 +642,7 @@ function onWavePointer(e) {
   }
   if (S.warp) {
     const k = S.warp.findIndex((m) => Math.abs(beatToX(m[0], w) - x) < 7 && Math.abs(y - r.height / 2) < 14);
+    if (k >= 0 && (e.metaKey || e.ctrlKey)) { e.preventDefault(); return removeMarker('w' + k); }
     if (k >= 0) { // drag a warp marker in time (Live: the beat stays, its audio position moves)
       S.sel = 'w' + k; e.preventDefault(); cv.setPointerCapture(e.pointerId);
       const t0 = S.warp[k][1], x0 = e.clientX, secPerPx = (secAt(S.p0 + S.span) - secAt(S.p0)) / w;
@@ -788,7 +819,7 @@ addEventListener('keydown', (e) => {
   if (e.target.matches('input,select,textarea') || $('#overlay').style.display === 'flex') { if (e.key === 'Escape') $('#overlay').style.display = 'none'; return; }
   if (e.code === 'Space') { e.preventDefault(); S.playing ? stop() : play(); }
   else if (e.key === 'k' || e.key === 'K') toggleClick();
-  else if ((e.key === 'Delete' || e.key === 'Backspace') && S.sel === 'fill' && M().fill) { S.edit.fill = null; S.dirty = true; S.sel = 'drop'; buildTrack(); draw(); }
+  else if ((e.key === 'Delete' || e.key === 'Backspace') && (S.sel === 'fill' || S.sel === 'intro')) removeMarker(S.sel);
   else if ((e.key === 'Delete' || e.key === 'Backspace') && S.sel.startsWith('w')) {
     const k = +S.sel.slice(1); if (S.warp.length <= 2 || S.warp[k][0] === 0) return toast('The 1.1.1 marker and the last two markers stay.');
     S.warp = S.warp.filter((_, i) => i !== k); S.edit.markers = true; S.dirty = true; S.sel = 'drop'; draw();
