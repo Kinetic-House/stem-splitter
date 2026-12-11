@@ -457,6 +457,7 @@ def write_full_warp(song: Path, drop_t: float | None, half: bool):
     """Full-song .asd from Beat This + the Drop. Called by the batch only when no .asd exists yet (ADR 0069)."""
     aps = _aps()
     aps.CLIP_FOR = lambda typ, base: clip_settings(song.parent, song.stem, typ)
+    aps.MARKER_EVERY = {"Every bar": 4, "Every 2 bars": 8, "Every 8 bars": 32}.get(settings().get("markerEvery", "Drift only"), 0)
     dj = None
     if drop_t is not None:
         dj = aps.undo_dir(song.parent) / f"drop-{abs(hash(song.name))}.json"

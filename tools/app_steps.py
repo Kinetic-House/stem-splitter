@@ -387,6 +387,41 @@ def onset_snap(y, sr, markers, win=0.03, min_rise=1.5, fixed=()):
     return out, shifts
 
 
+def regular_markers(y, sr, beats, t_drop, every, drift_mk, fixed_one=False, win=0.02, min_rise=2.0):
+    """Andy 2026-12-11: a warp marker on the 1 every `every` beats (8 = 2 bars), each on the downbeat's transient
+    (strongest onset within +-20 ms). A bar line with no clear hit there (break, quiet bit: the peak isn't at least
+    2x the local median of the onset curve) gets no marker, so one bad beat can't pull the grid. The drift
+    markers (>30 ms off the line) and the first/last beats are kept. Returns (markers, number skipped)."""
+    rb, kd = fp_mod().regular_beats(beats, t_drop)
+    env, dt = onset_envelope(y, sr)
+    keep, skipped = {}, 0
+    for k in range(len(rb)):
+        if (k - kd) % every:
+            continue
+        b, t = float(k - kd), float(rb[k])
+        if b == 0.0 and fixed_one:
+            keep[b] = t
+            continue
+        i0, i1 = max(0, int((t - win) / dt)), min(len(env), int((t + win) / dt) + 1)
+        lo, hi = max(0, int((t - 0.25) / dt)), min(len(env), int((t + 0.25) / dt))
+        seg = env[i0:i1]
+        if len(seg) > 2 and seg.max() >= min_rise * (np.median(env[lo:hi]) + 1e-9):
+            keep[b] = (i0 + int(np.argmax(seg))) * dt + 512 / sr
+        elif b == 0.0:
+            keep[b] = t  # the 1 always keeps its marker
+        else:
+            skipped += 1
+    for b, t in drift_mk:
+        keep.setdefault(float(b), float(t))
+    return [[b, round(keep[b], 4)] for b in sorted(keep)], skipped
+
+
+def fp_mod():
+    sys.path.insert(0, str(Path(__file__).parent))
+    import format_proof as fp
+    return fp
+
+
 def warp_full(folder, drops_json=None, only=None, half=None, kick_bars=None):
     """Step 4: the full song's warp map (.asd next to the song): 1.1.1 on the drop, a marker on every bar of the
     intro (negative beats) and every 8 bars after, ComplexPro. Drops Andy marked (listen list) win over the finder.
@@ -435,6 +470,9 @@ def warp_full(folder, drops_json=None, only=None, half=None, kick_bars=None):
             beats = b[k1 % 2::2]
             checks.append("felt half time")
         mk = fp.full_song_markers(beats, downs, t_drop, every=32)
+        if MARKER_EVERY and not (half is True):
+            mk, skipped = regular_markers(y, sr, beats, t_drop, int(MARKER_EVERY), mk, fixed_one=key is not None)
+            checks.append(f"marker every {int(MARKER_EVERY) // 4} bars ({len(mk)} markers{', ' + str(skipped) + ' skipped: no clear hit' if skipped else ''})")
         kick_mode = bool(kick_bars and any(h.strip().lower() in p.name.lower() for h in kick_bars.split(",")))
         if kick_mode:
             # Heavily swung songs (Andy 23:32, Lucille): a marker on the kick every 4 beats instead of the
@@ -470,6 +508,7 @@ def warp_full(folder, drops_json=None, only=None, half=None, kick_bars=None):
         log_f.write_text(json.dumps(list(log.values()), indent=1))
 
 
+MARKER_EVERY = 0  # app hook (Grid setting): 0 = drift markers only (8-bar max); N = a marker on the 1 every N beats
 CLIP_FOR = None  # app hook: fn(stem type, song stem) -> clip settings for the .asd (loop brace, launch)
 PICKUP_BEATS = 3.0  # a first sound this many beats or more into a bar is a pickup: the clip starts on the next 1 (tunable)
 START_DB = {"drm": -20.0, "fill": -20.0, "perc": -20.0, "vox": -40.0, "ton": -40.0}  # Preset 1 [stems].start_db
