@@ -658,7 +658,12 @@ def _drop_flags(s, beats, downs, t, how, flat):
         gi, _ = aps.find_groove(gb, P, lv, st)
         if gi is not None:
             bar_s = 4 * float(np.median(np.diff(beats)))
-            if abs(float(gb[gi]) - t) > bar_s * 1.1:
+            g = float(gb[gi])
+            # Andy 2026-12-11: an intro that already grooves (groove finder earlier than the band entry) becomes the
+            # Intro marker and is not a problem; only a groove point AFTER the Drop is a real disagreement.
+            if g < t - bar_s * 1.1:
+                _auto_intro(s, beats, t, g)
+            elif g > t + bar_s * 1.1:
                 flags.append("finders disagree on the Drop")
     except Exception:
         pass
@@ -678,6 +683,26 @@ def _drop_flags(s, beats, downs, t, how, flat):
             if abs(local / whole - 1) > 0.03:
                 flags.append(f"tempo at Drop {local:.1f} vs {whole:.1f}")
     return flags
+
+
+def _auto_intro(s, beats, drop_t, groove_t):
+    """Mark the grooving intro as the song's Intro (a pinned warp marker), unless one is set already."""
+    import numpy as np
+    m = load_marks(s.parent).get(s.stem, {})
+    if m.get("intro") not in (None, "none") or m.get("intro_time") is not None:
+        return
+    bt = np.asarray(beats, float)
+    ig, it = int(np.argmin(abs(bt - groove_t))), int(np.argmin(abs(bt - drop_t)))
+    ib = ig - it
+    if ib >= 0:
+        return
+    t = float(bt[ig])
+    save_mark(s, intro="downbeat" if ib % 4 == 0 else "pickup", intro_time=round(t, 4), intro_beat=ib, intro_how="groove finder")
+    try:
+        pin_intro(s, float(ib), t)
+    except Exception as e:  # noqa: BLE001
+        _log(f"{s.name}: intro pin skipped ({e})")
+    _log(f"{s.name}: Intro at {t:.2f}s ({ib} beats), grooving intro before the Drop")
 
 
 def _stem_flags(s):
