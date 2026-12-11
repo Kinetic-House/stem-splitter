@@ -61,7 +61,7 @@ class H(BaseHTTPRequestHandler):
             elif u.path == "/api/songs-under":
                 self._json({"rels": E.songs_under(q.get("rel", ""))})
             elif u.path == "/api/tray":
-                self._json({"tray": E.tray(), "job": E.job()})
+                self._json({"tray": E.tray(), "job": E.job(), "watch": E.watch_state()})
             elif u.path == "/api/song":
                 self._json(E.song_info(q["rel"]))
             elif u.path == "/api/settings":
@@ -163,6 +163,8 @@ class H(BaseHTTPRequestHandler):
                 self._json(TU.apply(body["params"], body.get("rels"), body.get("folder"), body.get("group"), body.get("name")))
             elif u.path == "/api/tuning/guesses":
                 self._json({"guesses": TU.guesses(E.rel_to_path(body["rel"]))})
+            elif u.path == "/api/watch":
+                self._json(E.set_watch(body["rel"], bool(body.get("on"))))
             elif u.path == "/api/batch/continue":
                 self._json(E.teach_continue())
             elif u.path == "/api/rename-ful":
@@ -179,4 +181,5 @@ if __name__ == "__main__":
     print(f"Stem app on http://localhost:{PORT}  (library: {E.ROOT})")
     srv = ThreadingHTTPServer(("127.0.0.1", PORT), H)
     E.recover()  # songs left mid-run go back to waiting; an unfinished run starts again by itself
+    E.start_watch()  # watched folders: new songs join the tray and start by themselves
     srv.serve_forever()

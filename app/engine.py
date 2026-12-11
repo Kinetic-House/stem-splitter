@@ -664,6 +664,89 @@ def _battery_watch():
         time.sleep(60)
 
 
+WATCH = {"waiting_key": [], "at": 0}
+WATCH_EVERY = 60
+
+
+def watching() -> list:
+    return settings().get("watch") or []
+
+
+def set_watch(rel: str, on: bool):
+    """ADR 0063 (Andy 2026-12-11): songs dropped into a watched folder (subfolders too) are added to the tray and
+    the batch starts by itself when the app is idle. Songs already in the folder when watching starts are left
+    alone (drag them in if wanted); songs Andy removes from the tray are never added back."""
+    with LOCK:
+        w = [x for x in watching() if x != rel]
+        if on:
+            w.append(rel)
+            seen = set(_read(STATE / "watch-seen.json", []))
+            seen.update(songs_under(rel))
+            _write(STATE / "watch-seen.json", sorted(seen))
+        save_settings({"watch": w})
+    return watch_state()
+
+
+def watch_state():
+    return {"folders": watching(), "waiting_key": WATCH["waiting_key"], "at": WATCH["at"]}
+
+
+def watch_scan(sizes: dict):
+    """One look at the watched folders. A new song is added once its size holds still for a scan (still copying
+    otherwise) and its name has the Mixed In Key key; until then it waits, listed as waiting for a key."""
+    folders = watching()
+    if not folders:
+        WATCH["waiting_key"] = []
+        return []
+    seen = set(_read(STATE / "watch-seen.json", []))
+    have = {x["rel"] for x in tray()}
+    add, nokey = [], []
+    for w in folders:
+        if not rel_to_path(w).is_dir():
+            continue
+        for r in songs_under(w):
+            if r in seen or r in have:
+                continue
+            p = rel_to_path(r)
+            try:
+                sz = p.stat().st_size
+            except OSError:
+                continue
+            if sizes.get(r) != sz:
+                sizes[r] = sz
+                continue
+            if not key_of(base_name(p)):
+                nokey.append(r)
+                continue
+            add.append(r)
+    WATCH.update(waiting_key=nokey, at=time.time())
+    if add:
+        tray_add(add)
+        with LOCK:
+            seen.update(add)
+            _write(STATE / "watch-seen.json", sorted(seen))
+        _log(f"Watch: {len(add)} new song{'s' if len(add) > 1 else ''} added to the tray")
+        if settings().get("watchStart", "On") != "Off" and not JOB["running"]:
+            try:
+                start_batch(_read(STATE / "last-answers.json", DEFAULT_ANSWERS))
+                _log(f"Watch: started extracting {len(add)} new songs")
+            except RuntimeError as e:
+                _log(f"Watch: {e}")
+    return add
+
+
+def start_watch():
+    def loop():
+        sizes: dict = {}
+        while True:
+            try:
+                watch_scan(sizes)
+            except Exception as e:  # noqa: BLE001
+                _log(f"Watch: scan failed ({e})")
+            time.sleep(WATCH_EVERY)
+    threading.Thread(target=loop, daemon=True).start()
+
+
 def recover():
     """Fix 1: on server start, songs a crash or sleep left 'running'/'queued' go back to waiting, and a run that
     didn't finish starts again by itself (same answers) once the drive is back. Setting autoResume = Off stops that."""

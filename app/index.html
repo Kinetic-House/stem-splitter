@@ -178,7 +178,9 @@ function renderTree() {
   $('#tree').innerHTML = S.tree.map((f) => `<button class="frow ${f.rel === S.folder ? 'cur' : ''}" draggable="true" data-rel="${esc(f.rel)}" title="Drag into the prep tray to add every song in it" style="padding-left:${8 + f.depth * 14}px">${FOLDER_SVG(f.rel === S.folder ? '#ffa529' : '#7a9cc6')}<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(f.name)}</span></button>`).join('');
   const parts = S.folder ? S.folder.split('/') : [];
   const crumbs = [['Volumes', null], [S.rootName.split('/').slice(-2, -1)[0] || '', null], [S.rootName.split('/').pop(), '']].concat(parts.map((p, i) => [p, parts.slice(0, i + 1).join('/')]));
-  $('#crumbs').innerHTML = crumbs.map(([n, rel], i) => `<button ${rel === null ? 'disabled' : `data-rel="${esc(rel)}"`}>${esc(n)}</button>${i < crumbs.length - 1 ? '<span style="color:#666">›</span>' : ''}`).join('');
+  const W = (S.watch || {}).folders || [], on = W.includes(S.folder);
+  $('#crumbs').innerHTML = crumbs.map(([n, rel], i) => `<button ${rel === null ? 'disabled' : `data-rel="${esc(rel)}"`}>${esc(n)}</button>${i < crumbs.length - 1 ? '<span style="color:#666">›</span>' : ''}`).join('')
+    + (S.folder ? `<span style="flex:1"></span><button class="tb ${on ? 'on' : ''}" id="watchbtn" aria-pressed="${on}" title="${on ? 'Stop watching this folder' : 'Watch this folder: songs dropped into it later (subfolders too) join the tray and start extracting by themselves. Songs already here are left alone.'}" style="color:${on ? '#7fd1ff' : '#a3a3a3'}">${on ? '◉ Watching' : '○ Watch folder'}</button>` : '');
 }
 async function openFolder(rel) {
   S.folder = rel; localStorage.setItem('folder', rel); S.picked = []; S.anchor = null;
@@ -198,7 +200,9 @@ function renderFiles() {
   }).join('') : '<div class="empty">No FLAC or WAV songs in this folder.</div>');
 }
 $('#tree').addEventListener('click', (e) => { const b = e.target.closest('[data-rel]'); if (b) openFolder(b.dataset.rel); });
-$('#crumbs').addEventListener('click', (e) => { const b = e.target.closest('[data-rel]'); if (b) openFolder(b.dataset.rel); });
+$('#crumbs').addEventListener('click', async (e) => {
+  if (e.target.id === 'watchbtn') { const on = !((S.watch || {}).folders || []).includes(S.folder); S.watch = await api('/api/watch', { rel: S.folder, on }); S.watchKey = null; renderTree(); toast(on ? `Watching ${S.folder}: new songs join the tray and start by themselves.` : `Stopped watching ${S.folder}.`); return; }
+}); $('#crumbs').addEventListener('click', (e) => { const b = e.target.closest('[data-rel]'); if (b) openFolder(b.dataset.rel); });
 $('#tree').addEventListener('dragstart', (e) => { const b = e.target.closest('[data-rel]'); if (b) e.dataTransfer.setData('text/plain', JSON.stringify({ folder: b.dataset.rel })); });
 $('#files').addEventListener('dragstart', (e) => {
   const r = e.target.closest('.file'); if (!r) return;
@@ -246,7 +250,7 @@ function renderTray() {
   const nDamaged = S.tray.filter((x) => x.st === 'failed' && (x.flags || []).some((f) => /damaged|can't decode|can't read/.test(f))).length;
   const rows = S.tray.filter((x) => !S.unsureOnly || unsure(x));
   tray.innerHTML = `<div style="display:flex;align-items:center;gap:6px;padding:6px 10px;flex-wrap:wrap">
-    <span class="cap" style="flex:1 1 auto">Prep tray · ${S.tray.length} songs</span>
+    <span class="cap" style="flex:1 1 auto">Prep tray · ${S.tray.length} songs${((S.watch || {}).folders || []).length ? ` · watching ${S.watch.folders.length} folder${S.watch.folders.length > 1 ? 's' : ''}` : ''}${((S.watch || {}).waiting_key || []).length ? ` · <span style="color:#ffb84d" title="${esc(S.watch.waiting_key.join('\n'))}">${S.watch.waiting_key.length} waiting for a Mixed In Key key</span>` : ''}</span>
     <button class="tb ${S.unsureOnly ? 'on' : ''}" id="unsurebtn" aria-pressed="${S.unsureOnly}" title="Songs the batch was unsure about" style="${S.unsureOnly ? '' : 'color:#ffb84d'}">⚑ Unsure ${nUnsure}</button>
     ${nDamaged ? `<a class="tb" href="/api/damaged.csv" download style="color:#ff9b9b;text-decoration:none;display:inline-flex;align-items:center" title="Damaged files the app refused: replace them, then add them again">Damaged list (${nDamaged})</a>` : ''}
     <button class="tb" id="clearbtn" title="Remove finished or waiting songs from the tray" ${run ? 'disabled' : ''}>Clear</button>
@@ -287,7 +291,7 @@ $('#jobline').addEventListener('click', async (e) => {
 let wasRunning = false;
 async function refreshTray() {
   try {
-    const r = await api('/api/tray'); S.tray = r.tray; S.job = r.job; renderTray();
+    const r = await api('/api/tray'); S.tray = r.tray; S.job = r.job; const wk = JSON.stringify(r.watch); if (wk !== S.watchKey) { S.watchKey = wk; S.watch = r.watch; renderTree(); } renderTray();
     if (wasRunning && !r.job.running) { openFolder(S.folder); if (S.song) openSong(S.song, true); }
     wasRunning = r.job.running;
   } catch (x) { /* server restarting */ }
@@ -455,7 +459,9 @@ $('#tunebtn').onclick = () => ($('#tuner').style.display === 'block' ? ($('#tune
 function renderSettings() {
   const s = S.settings, sel = (k, opts, v) => `<select class="sel" data-k="${k}">${opts.map((o) => `<option ${String(o) === String(v) ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
   $('#settings').innerHTML = `<div class="grid">
-    <div class="card"><h3><span>1</span> Grid</h3><p>Beat This finds the beats; Mixed In Key's BPM picks the octave. The Drop is suggested by the density finder and checked against the groove finder. Felt tempo is asked before each batch.</p></div>
+    <div class="card"><h3><span>1</span> Grid</h3><p>Beat This finds the beats; Mixed In Key's BPM picks the octave. The Drop is suggested by the density finder and checked against the groove finder. Felt tempo is asked before each batch.</p>
+      <label>Watched folders start${sel('watchStart', ['On', 'Off'], s.watchStart || 'On')}</label><p>On: new songs in a watched folder start extracting by themselves when the app is idle. Off: they only join the tray.</p>
+      <label>Pick up after a restart${sel('autoResume', ['On', 'Off'], s.autoResume || 'On')}</label></div>
     <div class="card"><h3><span>2</span> Split</h3><p>BS-RoFormer SW on Modal: drm, vox, ton. Whole song, untrimmed, FLAC. No backing vocal stems.</p></div>
     <div class="card"><h3><span>3</span> Clips</h3><p>Stems always carry the full song's warp. Start level per stem type (first sound over it):</p>
       ${['drm', 'ton', 'vox'].map((t) => `<label><b style="color:${COLORS[t]}">(${t})</b>${sel('startDb.' + t, [-20, -30, -40], (s.startDb || {})[t])}</label>`).join('')}
