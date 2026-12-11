@@ -156,12 +156,12 @@ def main():
     print("\nC. Set 1.1.1 Here on the beat-4 marker")
     k4 = 4.0
     m3 = sorted([list(m) for m in m2] + ([[k4, t_of(k4, m2)]] if not any(m[0] == k4 for m in m2) else []))
-    t_start_vox, t_loop = t_of(4.0, m3), (t_of(8, m3), t_of(16, m3))
+    t_start_vox = t_of(4.0, m3)
     m3 = [[round(m[0] - k4, 3), m[1]] for m in m3]
     mark = E.load_marks(lib)[song.stem]
     sh = lambda o: {k: v - k4 for k, v in (o or {}).items()}
     E.save_song(rel, {"markers": m3, "drop": t_of(0, m3), "starts": sh(mark.get("starts")), "ends": sh(mark.get("ends")),
-                      "loop": [8 - k4, 16 - k4]})
+                      })
     g3 = read(song)
     m3r = g3["markers"]
     z3 = [m for m in m3r if m[0] == 0]
@@ -169,7 +169,9 @@ def main():
     sv3 = read(stems["vox"])["clip"]
     check("(vox) Start still on the same audio", abs(t_of(clip_start(sv3), m3r) - t_start_vox) < 0.002, f"{t_of(clip_start(sv3), m3r):.3f}s vs {t_start_vox:.3f}s")
     c3 = g3["clip"]
-    check("loop brace still on the same audio", abs(t_of(c3["LoopStart"], m3r) - t_loop[0]) < 0.002 and abs(t_of(c3["LoopEnd"], m3r) - t_loop[1]) < 0.002)
+    st3, en3 = clip_start(c3), clip_end(c3)  # the loop is the clip's own Start..End (Andy 2026-12-11)
+    lo3 = (c3["LoopStart"], c3["LoopEnd"]) if c3["LoopOn"] else (c3.get("HiddenLoopStart"), c3.get("HiddenLoopEnd"))
+    check("loop = the full song's Start..End after the re-anchor", abs(lo3[0] - st3) < 1e-6 and abs(lo3[1] - en3) < 1e-6, f"loop {lo3}, start {st3}, end {en3}")
 
     # ---- files for a look in Live ----
     live = out / "Live check"
