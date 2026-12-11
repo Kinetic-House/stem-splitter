@@ -93,7 +93,7 @@ def main():
     print("A. automatic grid + clips (batch)")
     b, d, note = E.beats_for(song)
     sug = E.suggest_drop(song, b, d)
-    drop = float(sug["t"]) if sug else float(d[0])
+    drop = float(sug[0]) if sug and sug[0] is not None else float(d[0])
     E.save_mark(song, drop=drop)
     E.write_full_warp(song, drop, False)
     E.clips(song, E.DEFAULT_ANSWERS)
