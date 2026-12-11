@@ -9,10 +9,10 @@ from pathlib import Path
 AUDIO_EXT = {".flac", ".wav", ".aif", ".aiff", ".mp3", ".m4a"}
 # (row label, [(file stem, button label), ...])
 ROWS = [
-    ("Vocals", [("A (vox)", "A  current"), ("B (vox)", "B  Leap Xe")]),
-    ("Tonal", [("A (ton)", "A  current"), ("B (ton)", "B  residual")]),
+    ("Vocals", [("Original (vox)", "Original"), ("A (vox)", "A  current"), ("B (vox)", "B  Leap Xe")]),
+    ("Tonal", [("Original (ton)", "Original"), ("A (ton)", "A  current"), ("B (ton)", "B  residual")]),
     ("Lead / backing", [("B (lead)", "Lead"), ("B (backing)", "Backing")]),
-    ("Drums (unchanged)", [("A (drm)", "SW")]),
+    ("Drums", [("Original (drm)", "Original"), ("A (drm)", "SW")]),
 ]
 
 PAGE = """<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Stem bake-off</title>
@@ -28,7 +28,7 @@ button.on{background:#0071e3;color:#fff;border-color:#0071e3}
 .hint{color:#666;font-size:13px}
 </style></head><body>
 <h1>Stem bake-off</h1>
-<p class="hint">A = current SW model. B = new (Leap Xe vocals; tonal = mix minus Leap vocals minus SW drums).
+<p class="hint">Original = the app's normal split (trimmed, named). A = same SW model, untrimmed. B = new (Leap Xe vocals; tonal = mix minus Leap vocals minus SW drums).
 Click any button to hear that stem from the same spot. Keys: space play/pause, 1-9 pick a button in order, ← → skip 5 s.</p>
 <select id="song"></select>
 <div id="bar"><button id="play">Play</button><input id="pos" type="range" min="0" max="1000" value="0"><span id="t">0:00</span></div>
@@ -69,7 +69,7 @@ load(0);
 def songs(folder: Path):
     originals = {p.stem: p for p in folder.parent.iterdir() if p.suffix.lower() in AUDIO_EXT}
     out = []
-    for d in sorted(p for p in folder.iterdir() if p.is_dir()):
+    for d in sorted(p for p in folder.iterdir() if p.is_dir() and not p.name.startswith("_")):
         files = {f.stem: urllib.parse.quote(f"{d.name}/{f.name}") for f in d.glob("*.flac")}
         if not files:
             continue
