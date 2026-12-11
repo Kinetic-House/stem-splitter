@@ -41,6 +41,7 @@ select,input{font:inherit}
 <sc-for list="{{ st.items }}" as="q" hint-placeholder-count="3">
 <label class="lr" style="grid-template-columns: 96px minmax(0, 1fr)">{{ q.label }}<select class="sel" value="{{ q.value }}" onChange="{{ q.set }}"><sc-for list="{{ q.opts }}" as="o" hint-placeholder-count="3"><option value="{{ o }}">{{ o }}</option></sc-for></select></label>
 </sc-for>
+<sc-if value="{{ st.hasEx }}" hint-placeholder-val="{{ false }}"><div style="font-family: ui-monospace, Menlo, monospace; font-size: 11px; color: #ffd27a; background: #222; border-radius: 3px; padding: 6px; line-height: 1.6; white-space: pre-wrap">{{ st.ex }}</div></sc-if>
 <sc-for list="{{ st.stems }}" as="c" hint-placeholder-count="0">
 <div style="display: grid; grid-template-columns: 34px repeat({{ st.ncols }}, minmax(0, 1fr)); gap: 3px; align-items: center">
 <strong style="color: {{ c.color }}; font-size: 10px">({{ c.tag }})</strong>
@@ -84,8 +85,8 @@ select,input{font:inherit}
 <div style="display: flex; align-items: center; gap: 4px; padding: 6px 10px; border-bottom: 1px solid #111; font-size: 11px; flex-wrap: wrap">
 <sc-for list="{{ crumbs }}" as="c" hint-placeholder-count="3"><button onClick="{{ c.pick }}" style="border: 0; background: transparent; color: {{ c.fg }}; padding: 2px 4px; min-height: 24px">{{ c.name }}</button><span style="color: #666">{{ c.sep }}</span></sc-for>
 </div>
-<div style="display: flex; flex-wrap: wrap; height: 230px">
-<div style="flex: 0 0 200px; overflow: auto; border-right: 1px solid #111; padding: 4px 0">
+<div style="display: flex; height: {{ libH }}">
+<div style="flex: 0 0 {{ treeW }}; overflow: auto; padding: 4px 0">
 <sc-for list="{{ folders }}" as="f" hint-placeholder-count="8">
 <button draggable="true" onDragStart="{{ f.drag }}" title="{{ f.tip }}" onClick="{{ f.pick }}" style="display: flex; align-items: center; gap: 6px; width: 100%; cursor: grab; border: 0; text-align: left; padding: 4px 8px 4px {{ f.pad }}; min-height: 26px; background: {{ f.bg }}; color: #e0e0e0; font-size: 12px">
 <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="{{ f.icon }}" stroke="none"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
@@ -93,7 +94,8 @@ select,input{font:inherit}
 </button>
 </sc-for>
 </div>
-<div style="flex: 1 1 260px; min-width: 0; overflow: auto; border-right: 1px solid #111">
+<div role="separator" aria-orientation="vertical" title="Drag to resize" onPointerDown="{{ resizeTree }}" style="flex: 0 0 6px; cursor: col-resize; background: #1a1a1a; border-left: 1px solid #333"></div>
+<div style="flex: 0 0 {{ filesW }}; min-width: 0; overflow: auto">
 <div class="cap" style="padding: 6px 10px">{{ fileCap }}</div>
 <sc-for list="{{ files }}" as="f" hint-placeholder-count="8">
 <div draggable="true" onDragStart="{{ f.drag }}" style="display: flex; align-items: center; gap: 8px; padding: 3px 10px; min-height: 28px; border-top: 1px solid #262626; cursor: grab; background: {{ f.bg }}">
@@ -104,7 +106,8 @@ select,input{font:inherit}
 </div>
 </sc-for>
 </div>
-<div onDragOver="{{ trayOver }}" onDragLeave="{{ trayLeave }}" onDrop="{{ trayDrop }}" style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; background: {{ trayBg }}; outline: {{ trayOutline }}; outline-offset: -3px">
+<div role="separator" aria-orientation="vertical" title="Drag to resize" onPointerDown="{{ resizeFiles }}" style="flex: 0 0 6px; cursor: col-resize; background: #1a1a1a; border-left: 1px solid #333"></div>
+<div onDragOver="{{ trayOver }}" onDragLeave="{{ trayLeave }}" onDrop="{{ trayDrop }}" style="flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; background: {{ trayBg }}; outline: {{ trayOutline }}; outline-offset: -3px">
 <div style="display: flex; align-items: center; gap: 8px; padding: 6px 10px">
 <span class="cap" style="flex: 1 1 auto">Prep tray · {{ trayCount }}</span>
 <button class="tb" onClick="{{ toggleUnsure }}" aria-pressed="{{ unsureOnText }}" title="Songs the batch was unsure about" style="background: {{ unsureBg }}; color: {{ unsureFg }}">⚑ Unsure {{ unsureCount }}</button>
@@ -123,6 +126,7 @@ select,input{font:inherit}
 </div>
 </div>
 </section>
+<div role="separator" aria-orientation="horizontal" title="Drag to resize the library and the waveform" onPointerDown="{{ resizeLib }}" style="height: 8px; margin: -4px 0; cursor: row-resize; display: flex; align-items: center; justify-content: center"><div style="width: 40px; height: 3px; border-radius: 2px; background: #555"></div></div>
 <section aria-label="Track" style="background: #2b2b2b; border: 1px solid #111; border-radius: 3px; display: flex; flex-direction: column">
 
 <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid #111">
@@ -225,7 +229,7 @@ class Component extends DCLogic {
     super(p);
     this.state = { song: 1, tempo: { 0: 99.2, 1: 104.2, 2: 112.0, 3: 96.5, 4: 118.0, 5: 101.0 }, drums: '1.1.1', intro: -4, fillA: 7.25, fillB: 8,
       warp: [{ id: 'W1', d: 12, o: 12.06 }, { id: 'W2', d: 20, o: 20.1 }], nextW: 3, loop: false, playing: false, pos: 0, sel: 'Drop', done: { 0: true },
-      view: 'Layers', show: { ful: false, drm: true, ton: true, vox: true, fill: true }, p0: -5, span: 32, launchOpen: false, pipeOpen: false, folder: 'Test 3', preview: null, added: [], picked: [], anchor: null, askStep: null, ans: {}, unsureOnly: false, running: false, dragOver: false, feel: 'Feel: auto', kick: false,
+      view: 'Layers', show: { ful: false, drm: true, ton: true, vox: true, fill: true }, p0: -5, span: 32, launchOpen: false, pipeOpen: false, folder: 'Test 3', preview: null, added: [], picked: [], anchor: null, askStep: null, ans: {}, unsureOnly: false, treeW: 200, filesW: 300, libH: 230, running: false, dragOver: false, feel: 'Feel: auto', kick: false,
       models: { ful: 'BS-RoFormer SW', drm: 'BS-RoFormer SW', fill: 'BS-RoFormer SW', ton: 'Leftover', vox: 'Leap Xe' },
       dbs: { ful: '-40', drm: '-20', fill: '-20', ton: '-40', vox: '-40' },
       pv: { trim: '40 dB under groove', grid: 'Beat This', drift: '1 per 8 bars', tol: '30 ms', snap: '±30 ms', feel: 'Auto', kick: 'Off', loop: '8 bars', loopOn: 'Off', gain: '12 dB under folder', silent: 'Any check', fmt: 'FLAC 24-bit', name: '118_A#m Artist - Song (vox)', bgv: 'Off', bgvTag: '(bgv)' },
@@ -243,6 +247,8 @@ class Component extends DCLogic {
     this.endDrag = up;
     window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
   }
+  resize(e, key, axis, min, max) { e.preventDefault(); const x0 = axis === 'x' ? e.clientX : e.clientY, v0 = this.state[key];
+    this.track((m) => { const d = (axis === 'x' ? m.clientX : m.clientY) - x0; this.setState({ [key]: Math.max(min, Math.min(max, v0 + d)) }); }); }
   drag(e, sel, apply, free) {
     if (e.metaKey || e.ctrlKey) return;
     e.preventDefault(); e.stopPropagation();
@@ -432,6 +438,8 @@ class Component extends DCLogic {
           trayBg: S.dragOver ? '#30343c' : 'transparent', trayOutline: S.dragOver ? '2px dashed #7fb2ff' : '0',
           trayCount: (ready.length + S.added.length) + ' songs', noneWaiting: waiting === 0, waitText: waiting ? ' (' + waiting + ')' : '', startBg: waiting ? '#ffa529' : '#555',
           startExtract: () => this.setState({ askStep: 0, pipeOpen: false }),
+          libH: S.libH + 'px', treeW: S.treeW + 'px', filesW: S.filesW + 'px',
+          resizeTree: (e) => this.resize(e, 'treeW', 'x', 120, 420), resizeFiles: (e) => this.resize(e, 'filesW', 'x', 160, 700), resizeLib: (e) => this.resize(e, 'libH', 'y', 120, 600),
           askOpen: S.askStep !== null,
           ask: (() => {
             const Q = [
@@ -487,8 +495,20 @@ class Component extends DCLogic {
           { n: '3', title: 'Clips', ncols: 2, note: 'Stems are never warped on their own: they always carry the full song\'s warp. Per stem: start dB and launch.',
             items: [['loop', 'Loop length from Drop', ['4 bars', '8 bars', '16 bars']], ['loopOn', 'Loop on by default', ['Off', 'On']], ['gain', 'Gain warning', ['6 dB under folder', '12 dB under folder', '18 dB under folder']]].map(item),
             stems: stemRows([['Start', 'dbs', ['-20', '-30', '-40']], ['Launch', 'lmodes', ['Trigger', 'Gate', 'Toggle', 'Repeat']]]) },
-          { n: '4', title: 'Name', ncols: 1, stems: [], note: 'Renamed last, .asd files move with the audio.',
-            items: [['name', 'File name pattern', ['118_A#m Artist - Song (vox)']]].map(item) }];
+          (() => { const v = (k, d) => S.pv[k] || d;
+            const order = v('nOrder', 'BPM_Key Artist - Song (tag)'), ks = v('nKey', 'A#m'), bpm = v('nBpm', 'Whole (118)'), clash = v('nClash', 'V2'), off = v('nOff', 'On (+1)'), art = v('nArt', 'Plain (no apostrophes/accents)');
+            const key = ks === 'A#m' ? 'A#m' : ks === 'A#min' ? 'A#min' : ks === 'Bbm' ? 'Bbm' : '3A';
+            const b = bpm.startsWith('Whole') ? '118' : bpm.startsWith('2') ? '117.86' : '118';
+            const a = art.startsWith('Plain') ? 'Dangelo' : "D'Angelo";
+            const one = (tag, extra) => { const head = order.startsWith('BPM') ? b + '_' + key + ' ' : order.startsWith('Key') ? key + '_' + b + ' ' : '';
+              const tail = order.startsWith('Artist') ? ' - ' + key : '';
+              return head + a + ' - Brown Sugar' + tail + extra + ' (' + tag + ')'; };
+            const ex = [one('drm', ''), one('vox', off.startsWith('On') ? ' +1' : ''), one('ton', ''), one('ton', ' ' + (clash === 'V2' ? 'V2' : clash === 'Alt 2' ? 'Alt 2' : '(2)'))].join('\n');
+            return { n: '4', title: 'Name', ncols: 1, stems: [], hasEx: true, ex,
+              items: [['nOrder', 'Order', ['BPM_Key Artist - Song (tag)', 'Key_BPM Artist - Song (tag)', 'Artist - Song - Key (tag)']],
+                ['nKey', 'Key style', ['A#m', 'A#min', 'Bbm', 'Camelot (3A)']], ['nBpm', 'BPM', ['Whole (118)', '2 decimals (117.86)']],
+                ['nOff', 'Beat offset', ['On (+1)', 'Off']], ['nClash', 'Duplicates', ['V2', 'Alt 2', '(2)']],
+                ['nArt', 'Artist names', ['Plain (no apostrophes/accents)', 'Keep as tagged']], ['nWhen', 'Rename', ['Last, after review', 'Off']]].map(item) }; })()];
       })(),
       feel: S.feel, setFeel: (e) => this.setState({ feel: e.target.value }), toggleKick: () => this.setState({ kick: !S.kick }),
       kickBg: S.kick ? '#ffa529' : '#444', kickText: S.kick ? 'on' : 'off',
