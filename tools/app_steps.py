@@ -520,7 +520,7 @@ def warp_stems(folder, only=None):
             bar = float(np.floor(b0 / 4) * 4)
             start = bar + 4 if b0 - bar >= 3 else bar
             if drums:
-                start = max(start, 0.0)
+                start = 0.0  # drums always start on the song's 1, the main groove (Andy 23:22; quiet drums at 00:24)
             start = max(start, float(np.ceil(bs[0] / 4) * 4) if bs[0] % 4 else float(bs[0]))
         fp.write_one(stem, mk, "Beats" if drums else "ComplexPro", start, float(bs[-1]),
                      detect={"delta": 0.005, "gap_ms": 20.0, "k": 4} if drums else None)
