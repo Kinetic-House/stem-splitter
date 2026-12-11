@@ -19,3 +19,4 @@ Status: accepted (Andy, 2026-12-11, design grilling in progress)
   of the release-2 warp editor (ADR 0045) into release 1.
 - Editing uses Live's gestures: double-click adds a warp marker, drag stretches between neighbours, Delete removes, Cmd-Z undoes (01:48).
 - Playback is warped to a fixed tempo in the view, like Live with warp on, with the metronome (01:49). Needs a time-stretch engine in the page (e.g. a WASM stretcher); quality below Live's Complex Pro is accepted.
+- Playback tempo: the song's own tempo at the Drop, in an editable tempo box like Live's transport (01:50).
