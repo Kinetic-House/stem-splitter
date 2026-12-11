@@ -59,7 +59,7 @@ select,input{font:inherit}
 <sc-if value="{{ askOpen }}" hint-placeholder-val="{{ false }}">
 <div style="position: absolute; inset: 0; z-index: 40; background: rgba(0,0,0,.55); display: flex; align-items: flex-start; justify-content: center; padding-top: 70px">
 <div role="dialog" aria-label="Before extracting" style="width: min(520px, 92vw); background: #2a2a2a; border: 1px solid #4a4a4a; border-radius: 6px; box-shadow: 0 16px 40px rgba(0,0,0,.6); padding: 16px 18px">
-<div class="cap">Before extracting · {{ ask.count }} songs · question {{ ask.n }} of {{ ask.total }}</div>
+<div class="cap">{{ ask.title }} · {{ ask.count }} songs · question {{ ask.n }} of {{ ask.total }}</div>
 <div style="height: 3px; background: #3a3a3a; margin: 8px 0 14px; border-radius: 2px"><div style="height: 3px; width: {{ ask.pct }}; background: #ffa529; border-radius: 2px"></div></div>
 <div style="font-size: 16px; color: #fff; font-weight: 600; margin-bottom: 4px">{{ ask.q }}</div>
 <div style="font-size: 12px; color: #a3a3a3; margin-bottom: 12px">{{ ask.help }}</div>
@@ -110,6 +110,7 @@ select,input{font:inherit}
 <div onDragOver="{{ trayOver }}" onDragLeave="{{ trayLeave }}" onDrop="{{ trayDrop }}" style="flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; background: {{ trayBg }}; outline: {{ trayOutline }}; outline-offset: -3px">
 <div style="display: flex; align-items: center; gap: 8px; padding: 6px 10px">
 <span class="cap" style="flex: 1 1 auto">Prep tray · {{ trayCount }}</span>
+<button class="tb" onClick="{{ startExport }}" title="Rename and tag the reviewed songs">Export batch</button>
 <button class="tb" onClick="{{ toggleUnsure }}" aria-pressed="{{ unsureOnText }}" title="Songs the batch was unsure about" style="background: {{ unsureBg }}; color: {{ unsureFg }}">⚑ Unsure {{ unsureCount }}</button>
 <button onClick="{{ startExtract }}" disabled="{{ noneWaiting }}" style="border: 0; background: {{ startBg }}; color: #1b1b1b; min-height: 28px; padding: 0 12px; border-radius: 3px; font-weight: 600">Start extracting{{ waitText }}</button>
 </div>
@@ -229,7 +230,7 @@ class Component extends DCLogic {
     super(p);
     this.state = { song: 1, tempo: { 0: 99.2, 1: 104.2, 2: 112.0, 3: 96.5, 4: 118.0, 5: 101.0 }, drums: '1.1.1', intro: -4, fillA: 7.25, fillB: 8,
       warp: [{ id: 'W1', d: 12, o: 12.06 }, { id: 'W2', d: 20, o: 20.1 }], nextW: 3, loop: false, playing: false, pos: 0, sel: 'Drop', done: { 0: true },
-      view: 'Layers', show: { ful: false, drm: true, ton: true, vox: true, fill: true }, p0: -5, span: 32, launchOpen: false, pipeOpen: false, folder: 'Test 3', preview: null, added: [], picked: [], anchor: null, askStep: null, ans: {}, unsureOnly: false, treeW: 200, filesW: 300, libH: 230, running: false, dragOver: false, feel: 'Feel: auto', kick: false,
+      view: 'Layers', show: { ful: false, drm: true, ton: true, vox: true, fill: true }, p0: -5, span: 32, launchOpen: false, pipeOpen: false, folder: 'Test 3', preview: null, added: [], picked: [], anchor: null, askStep: null, askMode: 'start', exported: false, ans: {}, unsureOnly: false, treeW: 200, filesW: 300, libH: 230, running: false, dragOver: false, feel: 'Feel: auto', kick: false,
       models: { ful: 'BS-RoFormer SW', drm: 'BS-RoFormer SW', fill: 'BS-RoFormer SW', ton: 'Leftover', vox: 'Leap Xe' },
       dbs: { ful: '-40', drm: '-20', fill: '-20', ton: '-40', vox: '-40' },
       pv: { trim: '40 dB under groove', grid: 'Beat This', drift: '1 per 8 bars', tol: '30 ms', snap: '±30 ms', feel: 'Auto', kick: 'Off', loop: '8 bars', loopOn: 'Off', gain: '12 dB under folder', silent: 'Any check', fmt: 'FLAC 24-bit', name: '118_A#m Artist - Song (vox)', bgv: 'Off', bgvTag: '(bgv)' },
@@ -437,36 +438,46 @@ class Component extends DCLogic {
           trayDrop: (e) => { e.preventDefault(); const raw = e.dataTransfer.getData('text/plain'); this.setState({ dragOver: false }); if (!raw) return; let ns; try { ns = JSON.parse(raw); } catch (x) { ns = [raw]; } addMany(Array.isArray(ns) ? ns : [raw]); },
           trayBg: S.dragOver ? '#30343c' : 'transparent', trayOutline: S.dragOver ? '2px dashed #7fb2ff' : '0',
           trayCount: (ready.length + S.added.length) + ' songs', noneWaiting: waiting === 0, waitText: waiting ? ' (' + waiting + ')' : '', startBg: waiting ? '#ffa529' : '#555',
-          startExtract: () => this.setState({ askStep: 0, pipeOpen: false }),
+          startExtract: () => this.setState({ askStep: 0, askMode: 'start', pipeOpen: false }),
+          startExport: () => this.setState({ askStep: 0, askMode: 'export', pipeOpen: false }),
           libH: S.libH + 'px', treeW: S.treeW + 'px', filesW: S.filesW + 'px',
           resizeTree: (e) => this.resize(e, 'treeW', 'x', 120, 420), resizeFiles: (e) => this.resize(e, 'filesW', 'x', 160, 700), resizeLib: (e) => this.resize(e, 'libH', 'y', 120, 600),
           askOpen: S.askStep !== null,
           ask: (() => {
-            const Q = [
+            const EXP = S.askMode === 'export';
+            const QS = [
               ['drm', 'Where should drum clips start?', 'The drum file keeps everything; this only sets the clip start.', ['On the Drop (1.1.1)', 'On the Intro', 'On the first drum hit\'s downbeat']],
               ['vt', 'Where should vocal and tonal clips start?', 'Clips always start on a bar\'s 1.', ['First downbeat of their first sound', 'On the Drop (1.1.1)', 'On the Intro']],
               ['pick', 'A pickup just before the 1?', 'The pickup audio always stays in the file.', ['Start on the next 1', 'Start on the pickup\'s bar']],
               ['feel', 'Felt tempo for these songs?', 'Sets halving/doubling of the grid tempo.', ['Auto per song', 'Half time', 'Normal', 'Double time']],
               ['fill', 'Cut drum fills into their own (fill) files?', 'You mark fills in the track view.', ['Yes', 'No']],
               ['loop', 'Loop brace from the Drop?', 'Written to every clip; loop stays off until you turn it on in Live.', ['8 bars', '4 bars', '16 bars', 'None']]];
+            const QE = [
+              ['tLive', 'Write Live browser tags?', 'Live must be closed while tags are written. Tags are keyed by file name, so they go on after the rename.', ['Yes', 'No']],
+              ['tSet', 'Which tags?', 'Key is one tag, like Key|A#m.', ['Key, stem type, feel, instrument, vocal type, era', 'Key and stem type only', 'Everything, plus tone, width, swing, loopable']],
+              ['tVoc', 'Vocal type on vox stems?', 'Only Male, Female, Group or Rap.', ['On', 'Off']],
+              ['tUnsure', 'When the app isn\'t sure of a tag?', '', ['Use one shared Other tag', 'Leave it off']],
+              ['tFile', 'Write file tags (FLAC) too?', 'Artist, title, key and BPM inside the file.', ['Yes, keep Mixed In Key\'s', 'Yes, replace with the app\'s', 'No']],
+              ['tFlagged', 'Songs still flagged ⚑ unsure?', '', ['Export them anyway', 'Hold them back']]];
+            const Q = EXP ? QE : QS;
             const i = S.askStep || 0, last = i >= Q.length, cur = Q[Math.min(i, Q.length - 1)], ans = S.ans;
             const val = (k, o) => ans[k] || o[0];
-            const waitingN = S.added.filter((x) => x.st === 'waiting').length;
-            return { count: waitingN, n: Math.min(i + 1, Q.length + 1), total: Q.length + 1, pct: Math.round((i + 1) / (Q.length + 1) * 100) + '%',
-              q: last ? 'Ready to run' : cur[1],
-              help: last ? 'The whole folder runs without stopping, using suggested Drops. Afterwards open any song here to change its Drop, Intro, warp or stem starts.' : cur[2],
+            const waitingN = EXP ? list.length : S.added.filter((x) => x.st === 'waiting').length;
+            return { title: EXP ? 'Before exporting' : 'Before extracting', count: waitingN, n: Math.min(i + 1, Q.length + 1), total: Q.length + 1, pct: Math.round((i + 1) / (Q.length + 1) * 100) + '%',
+              q: last ? (EXP ? 'Ready to export' : 'Ready to run') : cur[1],
+              help: last && EXP ? 'Renames the files (with their .asd), then writes the tags. Nothing changes the warp.' : last ? 'The whole folder runs without stopping, using suggested Drops. Afterwards open any song here to change its Drop, Intro, warp or stem starts.' : cur[2],
               opts: last ? Q.map((x) => ({ label: x[1].replace('?', '') + ':  ' + val(x[0], x[3]), bd: '#3a3a3a', bg: 'transparent', pick: () => this.setState({ askStep: Q.indexOf(x) }) }))
                 : cur[3].map((o) => { const on = val(cur[0], cur[3]) === o; return { label: o, bd: on ? '#ffa529' : '#4a4a4a', bg: on ? '#3d3426' : '#333', pick: () => this.setState({ ans: { ...ans, [cur[0]]: o } }) }; }),
-              first: i === 0, nextLabel: last ? 'Start extracting' : 'Next',
+              first: i === 0, nextLabel: last ? (EXP ? 'Close Live and export' : 'Start extracting') : 'Next',
               back: () => this.setState({ askStep: Math.max(0, i - 1) }), cancel: () => this.setState({ askStep: null }),
-              next: () => last ? this.renderVals().runExtract() : this.setState({ askStep: i + 1 }) };
+              next: () => last ? (EXP ? this.setState({ askStep: null, exported: true }) : this.renderVals().runExtract()) : this.setState({ askStep: i + 1 }) };
           })(),
           runExtract: () => this.setState({ askStep: null, added: this.state.added.map((x, k) => x.st === 'waiting' ? { ...x, st: k === 0 || !this.state.added.some((y) => y.st === 'running') && k === this.state.added.findIndex((y) => y.st === 'waiting') ? 'running' : 'queued' } : x) }),
           unsureCount: list.filter((x, i) => FLAGS[i] && !S.done[i]).length, unsureOnText: S.unsureOnly ? 'true' : 'false',
           unsureBg: S.unsureOnly ? '#ffa529' : '#444', unsureFg: S.unsureOnly ? '#1b1b1b' : '#ffb84d', toggleUnsure: () => this.setState({ unsureOnly: !S.unsureOnly }),
           tray: list.map((s, i) => ({ i, name: s[0], locked: false, bg: i === S.song && !S.preview ? '#3a3a3a' : 'transparent', edge: i === S.song && !S.preview ? '#ffa529' : 'transparent', fg: '#e6e6e6',
             warn: FLAGS[i] && !S.done[i] ? '⚑ ' + FLAGS[i][0] : '', why: FLAGS[i] && !S.done[i] ? 'Unsure: ' + FLAGS[i][1] : 'Processed', pick: () => this.setState({ song: i, sel: 'Drop', preview: null }),
-            steps: [['✓', '#8fd18f'], ['✓', '#8fd18f'], FLAGS[i] && !S.done[i] ? ['check', '#ffa529'] : ['✓', '#8fd18f'], ['✓', '#8fd18f'], ['✓', '#8fd18f']].map(([t, c]) => ({ t, c })) }))
+            steps: [['✓', '#8fd18f'], ['✓', '#8fd18f'], FLAGS[i] && !S.done[i] ? ['check', '#ffa529'] : ['✓', '#8fd18f'], ['✓', '#8fd18f'], S.exported ? ['✓', '#8fd18f'] : ['–', '#6f6f6f']].map(([t, c]) => ({ t, c })) }))
             .filter((r) => !S.unsureOnly || (FLAGS[r.i] && !S.done[r.i]))
             .concat(S.added.map((x) => ({ name: x.name, locked: true, bg: 'transparent', edge: 'transparent', fg: '#9a9a9a', warn: '', pick: null, steps: stepRow(x.st).map(([t, c]) => ({ t, c })) })))
         };

@@ -33,3 +33,15 @@ Flags are raised when:
 ## No backing vocal stems (Andy, 03:51)
 
 The app makes no backing vocal (bgv) stems: stems are drm, vox and ton (plus fill). The bgv question, the Split option and the karaoke model are removed.
+
+## Export asks tagging questions (Andy, 03:54)
+
+Rename and tags are an Export batch step at the end, after review. It asks its own questions first, one at a time:
+1. Write Live browser tags?
+2. Which tags?
+3. Vocal type on vox stems?
+4. What to do when the app is unsure of a tag (one shared Other tag, or none)?
+5. Write FLAC file tags too (keep Mixed In Key's, or replace them)?
+6. Export or hold back songs still flagged as unsure?
+
+Then the step renames the files with their .asd, and writes tags with Live closed. Tags go on after the rename, because Live keys them by file name. Export never touches the warp.
