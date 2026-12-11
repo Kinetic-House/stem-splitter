@@ -12,3 +12,6 @@ Status: accepted (Andy, 2026-12-11, design grilling in progress)
 - **Fill**: Andy drags a Fill marker to where a fill starts; the app cuts from there to the next downbeat, or to a
   chosen number of beats after the mark, into its own `(fill)` file (01:43-01:44). Supersedes 23:26 "no perc" only
   in that fills are now marked by hand.
+- The track view shows the full song only, no stem lanes (01:45).
+- Order: trim -> grid -> split -> suggest Drop from the stems -> Andy confirms Drop/Intro/Fill -> the full song's
+  warp is written and copied unchanged to all its stems; only each stem's clip start differs (01:47).
