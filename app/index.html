@@ -74,8 +74,9 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #clickpop input{accent-color:#ff9c39}#clickpop label{display:flex;flex-direction:column;gap:6px}#clickpop.open{display:block}
 #gridtxt{position:absolute;right:4px;top:3px;font-size:10px;color:#eee;background:#5a5a5a;padding:0 4px;border-radius:2px}
 #ruler{height:20px;position:relative;background:#6e6e6e;color:#dfdfdf;border-bottom:1px solid #111;overflow:hidden;cursor:pointer}
-#loopbar{height:12px;position:relative;background:#585858;border-bottom:1px solid #111;overflow:hidden;cursor:pointer}
-.brace{position:absolute;top:2px;height:8px;border-radius:2px;cursor:grab}
+#loopbar{height:16px;position:relative;background:#585858;border-bottom:1px solid #111;overflow:hidden;cursor:pointer}
+.brace{position:absolute;top:1px;height:13px;box-sizing:border-box;border:1px solid #1e1e1e;cursor:grab}
+.brace svg{position:absolute;top:1px;pointer-events:none}
 .pop{position:absolute;z-index:20;background:#2e2e2e;border:1px solid #4a4a4a;border-radius:4px;box-shadow:0 8px 20px rgba(0,0,0,.5);padding:8px;display:grid;gap:6px;min-width:220px}
 .pop label{display:grid;grid-template-columns:80px minmax(0,1fr);align-items:center;gap:6px;font-size:11px;color:#a3a3a3}
 #clipm{position:relative;background:#585858;border-bottom:1px solid #111;overflow:hidden}
@@ -1192,6 +1193,7 @@ function draw() {
   if (S.selRange) { const a = beatToX(S.selRange[0], W), b = beatToX(S.selRange[1], W); g.fillStyle = 'rgba(120,175,200,.55)'; g.fillRect(a, 25, b - a, H - 25); }
   // the selected clip's Start/End: audio outside them is dimmed, as in Live
   { const a = beatToX(clipStart(S.clip), W), b = beatToX(clipEnd(S.clip), W); g.fillStyle = 'rgba(0,0,0,.18)'; if (a > 0) g.fillRect(0, 0, a, H); if (b < W) g.fillRect(b, 0, W - b, H); g.fillStyle = '#d9d9d9'; g.fillRect(Math.round(a), 0, 1, H); g.fillRect(Math.round(b) - 1, 0, 1, H); } // lines sit inside Start/End, on the flags' straight edges
+  if (S.info && loopOn() && loopRange()) { const [l0, l1] = loopRange(); const xa = Math.round(beatToX(l0, W)), xz = Math.round(beatToX(l1, W)); g.fillStyle = 'rgba(0,0,0,.15)'; if (xa > 0) g.fillRect(0, 25, xa, H - 25); if (xz < W) g.fillRect(xz, 25, W - xz, H - 25); g.fillStyle = '#1e1e1e'; g.fillRect(Math.round(beatToX(l0, W)), 25, 1, H - 25); g.fillRect(Math.round(beatToX(l1, W)) - 1, 25, 1, H - 25); } // Live: the loop's edges run down through the waveform
   // play-point markers
   const ml = markerList();
   for (const mk of ml) { const x = Math.round(beatToX(mk.at, W)); g.fillStyle = mk.c; g.fillRect(x, 0, 2, H); } // from the point to the right, like the Start flags
@@ -1202,7 +1204,9 @@ function draw() {
   for (let b = Math.ceil(S.p0 / lstep) * lstep; b < S.p0 + S.span; b += lstep) html += `<span style="position:absolute;top:3px;left:${beatToX(b, W)}px;padding-left:3px;border-left:1px solid #9a9a9a;font-size:10px;color:#dfdfdf;white-space:nowrap">${rulerLabel(b, lstep)}</span>`;
   ru.innerHTML = html + `<span id="gridtxt" title="Grid in use (right-click the waveform to change it; Cmd+1/2/3/4)">${gridLabel()}</span>`;
   const lr = loopRange(), on = loopOn();
-  $('#loopbar').innerHTML = lr ? `<div class="brace" style="left:${beatToX(lr[0], W)}px;width:${Math.max(4, beatToX(lr[1], W) - beatToX(lr[0], W))}px;background:${on ? '#f2e33a' : '#6a6a6a'}" title="Loop ${on ? 'on' : 'off'} · bars ${fmtBeat(lr[0])} to ${fmtBeat(lr[1])}"></div><svg width="9" height="10" style="position:absolute;top:1px;left:${beatToX(lr[0], W)}px;pointer-events:none"><path d="M.5 .5L8 5 .5 9.5z" fill="none" stroke="#ddd"/></svg>` : '';
+  { // Live 12's loop brace: an orange bar with a ▷ notch at its start and a ◁ notch at its end (grey when the loop is off)
+    const la = Math.round(beatToX(lr ? lr[0] : 0, W)), lz = Math.round(beatToX(lr ? lr[1] : 0, W)), notch = (end) => `<svg width="8" height="11" viewBox="0 0 8 11" style="${end ? 'right:0' : 'left:0'}"><path d="${end ? 'M7.5 .5v10L.5 5.5z' : 'M.5 .5v10l7-5z'}" fill="#e6e6e6" stroke="#1e1e1e"/></svg>`;
+    $('#loopbar').innerHTML = lr ? `<div class="brace" style="left:${la}px;width:${Math.max(16, lz - la)}px;background:${on ? '#e9a23b' : '#7a7a7a'}" title="Loop ${on ? 'on' : 'off'} · bars ${fmtBeat(lr[0])} to ${fmtBeat(lr[1])}">${notch(false)}${notch(true)}</div>` : ''; }
   const flag = (t, end) => { const c = TAGC[t] || '#d9d9d9'; return `<svg width="10" height="12" viewBox="0 0 10 12"><path d="${end ? 'M9.25 .75v10.5L.75 6z' : 'M.75 .75v10.5L9.25 6z'}" fill="${t === S.clip ? c : 'none'}" stroke="${t === S.clip ? '#000' : c}" stroke-width="1.5"/></svg>`; };
   $('#clipm').innerHTML = clipTags().map((t) => `<div class="cmrow ${t === S.clip ? 'on' : ''}" data-row="${t}" title="${t}: click to show and play this stem"><div class="cmspan" style="left:${Math.round(beatToX(clipStart(t), W))}px;width:${Math.max(0, Math.round(beatToX(clipEnd(t), W)) - Math.round(beatToX(clipStart(t), W)))}px;background:${(TAGC[t] || '#888') + (t === S.clip ? '55' : '22')}"></div><div class="cm ${t === S.clip && S.sel === 'start' ? 'sel' : ''}" data-id="start" data-tags="${t}" title="Start of ${t} · click to show and play ${t} · drag to move · Cmd-click resets" style="left:${Math.round(beatToX(clipStart(t), W))}px">${flag(t, false)}</div><div class="cm end ${t === S.clip && S.sel === 'end' ? 'sel' : ''}" data-id="end" data-tags="${t}" title="End of ${t} · click to show and play ${t} · drag to move · Cmd-click resets" style="left:${Math.round(beatToX(clipEnd(t), W))}px">${flag(t, true)}</div></div>`).join('');
   if ($('#flags')) $('#flags').innerHTML = ml.map((mk) => `<div class="flagm ${S.sel === mk.id ? 'sel' : ''}" data-id="${mk.id}" title="${mk.label} · drag (snaps to beats)" style="left:${beatToX(mk.at, W)}px;background:${mk.c}">${mk.label}</div>`).join('') + (introBeat() == null ? '<span style="position:absolute;right:6px;top:3px;font-size:10px;color:#777">click here to add an Intro</span>' : '');
