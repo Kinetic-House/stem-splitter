@@ -636,7 +636,7 @@ function buildTrack() {
       const sp = Math.max(0.125, Math.min(4000, sp0 * Math.exp(-dy * 0.01))); // drag down = zoom in, as Live
       zoomTo(anchor - f * sp - dx / r0.width * sp, sp); };
     const up = (m) => { ru.removeEventListener('pointermove', mv); ru.removeEventListener('pointerup', up);
-      if (!moved) { S.sel = 'ruler'; S.cursor = snapGrid(xToBeat(m.clientX, ru)); if (S.playing) play(); draw(); updateHdr(); } };
+      if (!moved) { S.sel = 'ruler'; S.cursor = m.metaKey || m.ctrlKey ? xToBeat(m.clientX, ru) : snapGrid(xToBeat(m.clientX, ru)); if (S.playing) play(); draw(); updateHdr(); } };
     ru.addEventListener('pointermove', mv); ru.addEventListener('pointerup', up);
   });
   $('#clipm').addEventListener('dblclick', onClipDbl);
@@ -924,10 +924,12 @@ function onWavePointer(e) {
   }
   // click: play point; click-drag: select a section (snaps to the grid), as in Live. Cmd+L loops it.
   if (e.button !== 0) return;
-  S.sel = 'cursor'; S.cursor = xToBeat(e.clientX); S.selRange = null; draw(); updateHdr();
-  if (S.playing && y > r.height / 2) { S.cursor = snapGrid(S.cursor); play(); }
-  const x0 = e.clientX, b0 = snapGrid(xToBeat(e.clientX)); cv.setPointerCapture(e.pointerId);
-  const mv = (m) => { if (Math.abs(m.clientX - x0) < 4) return; const b1 = snapGrid(xToBeat(m.clientX)); S.selRange = b1 === b0 ? null : [Math.min(b0, b1), Math.max(b0, b1)]; if (S.selRange) S.cursor = S.selRange[0]; draw(); updateHdr(); };
+  // Andy 2026-12-11: the play point snaps to the grid in use; hold Cmd to place it freely
+  const sn = (b) => (e.metaKey || e.ctrlKey ? b : snapGrid(b));
+  S.sel = 'cursor'; S.cursor = sn(xToBeat(e.clientX)); S.selRange = null; draw(); updateHdr();
+  if (S.playing && y > r.height / 2) play();
+  const x0 = e.clientX, b0 = sn(xToBeat(e.clientX)); cv.setPointerCapture(e.pointerId);
+  const mv = (m) => { if (Math.abs(m.clientX - x0) < 4) return; const b1 = sn(xToBeat(m.clientX)); S.selRange = b1 === b0 ? null : [Math.min(b0, b1), Math.max(b0, b1)]; if (S.selRange) S.cursor = S.selRange[0]; draw(); updateHdr(); };
   const up = () => { cv.removeEventListener('pointermove', mv); cv.removeEventListener('pointerup', up); if (S.playing && S.selRange) play(null, secAt(S.selRange[0])); }; // dragging a selection loops it right away
   cv.addEventListener('pointermove', mv); cv.addEventListener('pointerup', up);
 }
