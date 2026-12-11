@@ -195,7 +195,7 @@ def write(proof):
     (proof / "written.json").write_text(json.dumps(results, indent=2))
 
 
-def write_one(audio, markers, mode, start, end, template=None, read_only=False, detect=None, resolution=None):
+def write_one(audio, markers, mode, start, end, template=None, read_only=False, detect=None, resolution=None, clip=None):
     y, sr = sf.read(audio, dtype="float32", always_2d=True)
     tr = transients(audio, **(detect or {}))
     with tempfile.TemporaryDirectory() as td:
@@ -206,6 +206,7 @@ def write_one(audio, markers, mode, start, end, template=None, read_only=False, 
                "template": str(template) if template else "", "read_only": read_only}
         if resolution is not None:
             job["transient_resolution"] = resolution
+        job.update(clip or {})  # loop brace + launch settings (app, ADR 0067)
         jp = Path(td) / "job.json"
         jp.write_text(json.dumps(job))
         res = tool("write", jp)

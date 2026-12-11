@@ -459,7 +459,7 @@ def warp_full(folder, drops_json=None, only=None, half=None, kick_bars=None):
             checks.append(f"1.1.1 snapped {shifts.get(0.0, 0) * 1000:+.0f} ms to the onset; {len(shifts)} markers snapped")
         # Clip start on 1.1.1 (Andy 22:27 + warp-start-point rule): a drag from the browser starts on the 1; the
         # audio before it stays in the file and the warp markers before it are kept.
-        fp.write_one(p, mk, "ComplexPro", 0.0, mk[-1][0])
+        fp.write_one(p, mk, "ComplexPro", 0.0, mk[-1][0], clip=CLIP_FOR("ful", p.stem) if CLIP_FOR else None)
         ledger[p.name] = _sha(asd)
         ledger_f.write_text(json.dumps(ledger, indent=1))
         back = fp.tool("read", asd)
@@ -470,6 +470,7 @@ def warp_full(folder, drops_json=None, only=None, half=None, kick_bars=None):
         log_f.write_text(json.dumps(list(log.values()), indent=1))
 
 
+CLIP_FOR = None  # app hook: fn(stem type, song stem) -> clip settings for the .asd (loop brace, launch)
 START_DB = {"drm": -20.0, "fill": -20.0, "perc": -20.0, "vox": -40.0, "ton": -40.0}  # Preset 1 [stems].start_db
 
 
@@ -576,7 +577,7 @@ def warp_stems(folder, only=None, drm_from="drop", vt_from="first", pickup="next
                     ib2 = float(np.interp(it, ts, bs))
                     start = max(start, round(ib2) if kind == "downbeat" else float(np.ceil((ib2 - 0.01) / 4) * 4))
             start = max(start, float(np.ceil(bs[0] / 4) * 4) if bs[0] % 4 else float(bs[0]))
-        fp.write_one(stem, mk, "Beats" if drums else "ComplexPro", start, float(bs[-1]),
+        fp.write_one(stem, mk, "Beats" if drums else "ComplexPro", start, float(bs[-1]), clip=CLIP_FOR(typ, base) if CLIP_FOR else None,
                      detect={"delta": 0.005, "gap_ms": 20.0, "k": 4} if drums else None)
         ledger["Stems/" + stem.name] = _sha(sasd)
         ledger_f.write_text(json.dumps(ledger, indent=1))

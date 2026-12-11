@@ -48,11 +48,20 @@ App state (tray, settings, export undo logs) is kept in `~/Documents/Stem Extrac
 cache use the same per-folder state as the review page. Nothing is written into the music folders except the stems
 and their .asd files.
 
+Also in the track view:
+- **+ Fill** adds a Fill box one bar before the Drop. Drag the box or its edges (they snap to 16ths). Save song cuts
+  `Song (fill).flac` from the drum stem, starting on its first hit, with the full song's warp cut to the piece.
+  Fills launch in Gate mode.
+- **Loop brace:** the strip under the ruler, 8 bars from the Drop by default. Click it to turn the loop on or off,
+  drag it to move it, or drag an end to resize it.
+- **Launch ▾** sets the full song's mode, plus quantize and velocity for every clip of the song. Each stem's mode is
+  in the stem column. Folder defaults for all of these are under ⚙ Clips.
+
+These settings are written to every .asd. The asdtool helper must be rebuilt for them (`dotnet build -c Release` in
+tools/asdtool). Legato isn't written, because AbleKit doesn't expose it.
+
 ## Not built yet
 
-- Fill files.
-- The loop brace in the .asd.
-- Launch settings per stem.
 - Warped playback at a set tempo. Playback is the original audio, with the grid drawn from the warp.
 - Vocal type, era and other classifier tags.
 - Renaming the full songs.

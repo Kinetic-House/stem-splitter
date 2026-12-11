@@ -58,6 +58,10 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #tbody{flex:1 1 auto;display:flex;min-height:0}
 #wavewrap{flex:1 1 auto;position:relative;min-width:0;display:flex;flex-direction:column}
 #ruler{height:20px;position:relative;background:#232323;border-bottom:1px solid #111;overflow:hidden;cursor:pointer}
+#loopbar{height:12px;position:relative;background:#202020;border-bottom:1px solid #111;overflow:hidden;cursor:pointer}
+.brace{position:absolute;top:2px;height:8px;border-radius:2px;cursor:grab}
+.pop{position:absolute;z-index:20;background:#2e2e2e;border:1px solid #4a4a4a;border-radius:4px;box-shadow:0 8px 20px rgba(0,0,0,.5);padding:8px;display:grid;gap:6px;min-width:220px}
+.pop label{display:grid;grid-template-columns:80px minmax(0,1fr);align-items:center;gap:6px;font-size:11px;color:#a3a3a3}
 #flags{height:22px;position:relative;background:#262626;border-bottom:1px solid #111;overflow:hidden}
 #cv{flex:1 1 auto;width:100%;display:block;cursor:crosshair;min-height:120px}
 .flagm{position:absolute;top:2px;height:18px;padding:0 6px;border-radius:2px;font-size:10px;line-height:18px;color:#1b1b1b;cursor:ew-resize;white-space:nowrap;transform:translateX(-1px)}
@@ -327,14 +331,19 @@ function renderSettings() {
     <div class="card"><h3><span>2</span> Split</h3><p>BS-RoFormer SW on Modal: drm, vox, ton. Whole song, untrimmed, FLAC. No backing vocal stems.</p></div>
     <div class="card"><h3><span>3</span> Clips</h3><p>Stems always carry the full song's warp. Start level per stem type (first sound over it):</p>
       ${['drm', 'ton', 'vox'].map((t) => `<label><b style="color:${COLORS[t]}">(${t})</b>${sel('startDb.' + t, [-20, -30, -40], (s.startDb || {})[t])}</label>`).join('')}
-      <label>Gain warning${sel('gainWarnDb', [6, 12, 18], s.gainWarnDb)}</label><p>dB under the folder's median for that stem type.</p></div>
+      <label>Gain warning${sel('gainWarnDb', [6, 12, 18], s.gainWarnDb)}</label><p>dB under the folder's median for that stem type.</p>
+      <label>Loop from Drop${sel('loopBars', [4, 8, 16, 0], s.loopBars)}</label><p>Bars (0 = no brace).</p>
+      <label>Loop${sel('loopOn', ['Off', 'On'], s.loopOn)}</label>
+      ${['ful', 'drm', 'ton', 'vox', 'fill'].map((t) => `<label>Launch <b style="color:${COLORS[t]}">(${t})</b>${sel('launch.' + t, LAUNCH, (s.launch || {})[t])}</label>`).join('')}
+      <label>Quantize${sel('quant', QUANT, s.quant)}</label></div>
     <div class="card"><h3><span>4</span> Name</h3>${NAME_Q.map(([k, l, o]) => `<label>${l}${sel(k, o, s[k])}</label>`).join('')}<div class="ex">${esc(nameExample(s))}</div><p>Runs at Export, after review. .asd files move with the audio.</p></div>
   </div>`;
 }
 $('#settings').addEventListener('change', async (e) => {
   const k = e.target.dataset.k; if (!k) return;
   const v = /^-?\d+$/.test(e.target.value) ? +e.target.value : e.target.value;
-  if (k.startsWith('startDb.')) S.settings.startDb = { ...(S.settings.startDb || {}), [k.slice(8)]: v }; else S.settings[k] = v;
+  if (k.startsWith('launch.')) S.settings.launch = { ...(S.settings.launch || {}), [k.slice(7)]: v };
+  else if (k.startsWith('startDb.')) S.settings.startDb = { ...(S.settings.startDb || {}), [k.slice(8)]: v }; else S.settings[k] = v;
   S.settings = await api('/api/settings', S.settings); renderSettings();
 });
 $('#cog').onclick = () => { S.settingsOpen = !S.settingsOpen; $('#settings').style.display = S.settingsOpen ? 'block' : 'none'; $('#cog').classList.toggle('on', S.settingsOpen); };
@@ -406,7 +415,7 @@ const beatAt = (sec, pts = mapPts()) => interp(sec, pts, 1, 0);
 function tempoNow() { const p = mapPts(); return 60 * (p[p.length - 1][0] - p[0][0]) / ((p[p.length - 1][1] - p[0][1]) || 1); }
 const fmtBeat = (b) => { const bar = Math.floor(b / 4) + 1, beat = Math.floor(((b % 4) + 4) % 4) + 1, s16 = Math.floor((((b % 1) + 1) % 1) * 4) + 1; return `${bar}.${beat}.${s16}`; };
 function buildTrack() {
-  const i = S.info, m = i.mark || {};
+  const i = S.info, m = M();
   const flagsTxt = (i.flags || []).length ? `<span class="flag" title="${esc(i.flags.join('; '))}">⚑ ${esc(i.flags.join(' · '))}</span>` : '';
   $('#track').innerHTML = `<div id="songbar">
     <span class="nm" title="${esc(i.name)}">${esc(i.name)}</span>
@@ -414,12 +423,14 @@ function buildTrack() {
     <button class="tb" id="halfbtn" title="Re-grid at half the tempo">÷2</button><button class="tb" id="dblbtn" title="Re-grid at the normal tempo">×2</button>
     <div style="display:flex;gap:2px">${['Full', 'Layers', 'Lanes'].map((v) => `<button class="tb ${S.view === v ? 'on' : ''}" data-view="${v}">${v}</button>`).join('')}</div>
     <div style="display:flex;gap:2px;align-items:center"><button class="tb" id="zout" aria-label="Zoom out">−</button><button class="tb" id="zin" aria-label="Zoom in">+</button><button class="tb" id="zfit" title="Whole song">↔</button><span id="spantxt" style="color:#a3a3a3;min-width:60px"></span></div>
+    <button class="tb" id="fillbtn" title="${m.fill ? 'Remove the Fill and its (fill) file' : 'Add a Fill box one bar before the Drop; drag it and its edges'}">${m.fill ? 'Remove Fill' : '+ Fill'}</button>
+    <span style="position:relative"><button class="tb" id="launchbtn" aria-expanded="false">Launch ▾</button><div class="pop" id="launchpop" style="display:none;top:30px;left:0"></div></span>
     <span id="seltxt" style="color:#ffd27a"></span>
     ${flagsTxt}
     <span style="color:#8f8f8f">${i.warp ? '' : i.suggested ? 'Not split yet · Drop suggested by ' + esc(i.suggested.how) : 'Not split yet'}</span>
     ${i.beats_error ? `<span style="color:#ff9b9b">Beats: ${esc(i.beats_error)}</span>` : ''}
     </div>
-    <div id="tbody"><div id="stemcol"></div><div id="wavewrap"><div id="ruler" title="Click to set the play point"></div><div id="flags"></div><canvas id="cv" tabindex="0" aria-label="Waveform. Double-click adds a warp marker; drag a yellow dot to warp; Delete removes it."></canvas></div></div>`;
+    <div id="tbody"><div id="stemcol"></div><div id="wavewrap"><div id="ruler" title="Click to set the play point"></div><div id="loopbar" title="Loop brace: click to turn the loop on or off, drag to move, drag an end to resize"></div><div id="flags"></div><canvas id="cv" tabindex="0" aria-label="Waveform. Double-click adds a warp marker; drag a yellow dot to warp; Delete removes it."></canvas></div></div>`;
   $('#songbar').addEventListener('click', onSongbar);
   renderStemCol();
   const cv = $('#cv');
@@ -428,6 +439,8 @@ function buildTrack() {
   cv.addEventListener('wheel', onWheel, { passive: false });
   $('#ruler').addEventListener('pointerdown', (e) => { const b = xToBeat(e.clientX, $('#ruler')); S.sel = 'ruler'; S.cursor = Math.round(b * 4) / 4; draw(); });
   $('#flags').addEventListener('pointerdown', onFlagPointer);
+  $('#loopbar').addEventListener('pointerdown', onLoopPointer);
+  renderLaunchPop();
   new ResizeObserver(() => draw()).observe($('#wavewrap'));
 }
 function renderStemCol() {
@@ -440,7 +453,8 @@ function renderStemCol() {
       <div class="h"><b style="color:${COLORS[st.tag]}">(${st.tag})</b>${st.silent ? '<span class="flag" title="Moved to _Silent stems to check">silent</span>' : ''}
       ${(i.flags || []).some((f) => f.startsWith(st.tag + ' low')) ? '<span class="flag">⚠ low</span>' : ''}
       <div style="flex:1"></div><button class="tb solo" data-tag="${st.tag}" title="Play this ${st.tag === 'ful' ? 'song' : 'stem'} alone" style="min-height:20px;padding:0 6px">${S.solo === st.tag ? '■' : '▶'}</button></div>
-      ${st.tag === 'ful' ? `<div class="lr">Warp<span style="color:#ddd">${S.warp ? S.warp.length + ' markers' : 'none yet'}</span></div>` : `
+      ${launchSel(st.tag)}
+      ${st.tag === 'fill' ? `<div class="lr">Starts<span style="color:#ddd">${st.start_beat != null ? fmtBeat(st.start_beat) : '–'}</span></div>` : st.tag === 'ful' ? `<div class="lr">Warp<span style="color:#ddd">${S.warp ? S.warp.length + ' markers' : 'none yet'}</span></div>` : `
       <div class="lr">Starts<span style="color:#ddd">${st.start_beat != null ? fmtBeat(st.start_beat) : '–'}</span></div>
       <label class="lr">Start<select class="sel" data-db="${st.tag}">${[-20, -30, -40].map((v) => `<option value="${v}" ${+db === v ? 'selected' : ''}>${v} dB</option>`).join('')}</select></label>
       <label class="lr">From<select class="sel" data-from="${st.tag}">${(st.tag === 'drm' || st.tag === 'fill' ? [['drop', 'Drop (1.1.1)'], ['intro', 'Intro'], ['first', 'First hit']] : [['first', 'First sound'], ['drop', 'Drop (1.1.1)'], ['intro', 'Intro']]).map(([v, l]) => `<option value="${v}" ${(st.tag === 'drm' || st.tag === 'fill' ? (m.drums_from || 'drop') : (m.vt_from || 'first')) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`}
@@ -449,13 +463,57 @@ function renderStemCol() {
   $('#stemcol').onchange = (e) => {
     const t = e.target;
     if (t.dataset.db) { S.edit.start_db = Object.assign({}, (S.info.mark || {}).start_db || {}, S.edit.start_db || {}, { [t.dataset.db]: +t.value }); }
+    if (t.dataset.launch) { S.edit.launch = Object.assign({}, (S.info.mark || {}).launch || {}, S.edit.launch || {}, { [t.dataset.launch]: t.value }); }
     if (t.dataset.from) { if (t.dataset.from === 'drm' || t.dataset.from === 'fill') S.edit.drums_from = t.value; else S.edit.vt_from = t.value; }
     S.dirty = true; updateHdr();
   };
   $('#stemcol').onclick = (e) => { const b = e.target.closest('.solo'); if (b) { S.solo = S.solo === b.dataset.tag && S.playing ? null : b.dataset.tag; if (S.solo) play(S.solo); else stop(); renderStemCol(); } };
 }
+const LAUNCH = ['Trigger', 'Gate', 'Toggle', 'Repeat'];
+const QUANT = ['Global', 'None', '8 Bars', '4 Bars', '2 Bars', '1 Bar', '1/2', '1/2T', '1/4', '1/4T', '1/8', '1/8T', '1/16', '1/16T', '1/32'];
+const M = () => Object.assign({}, S.info.mark || {}, S.edit);
+function launchOf(tag) { return (M().launch || {})[tag] || ((S.settings.launch || {})[tag]) || (tag === 'fill' ? 'Gate' : 'Trigger'); }
+function launchSel(tag) { return `<label class="lr">Launch<select class="sel" data-launch="${tag}">${LAUNCH.map((v) => `<option ${launchOf(tag) === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`; }
+function loopRange() { const m = M(); if (m.loop) return m.loop; const n = +(S.settings.loopBars || 8); return n ? [0, 4 * n] : null; }
+function loopOn() { const m = M(); return 'loop_on' in m ? !!m.loop_on : S.settings.loopOn === 'On'; }
+function renderLaunchPop() {
+  const m = M(), q = m.quant_all || S.settings.quant || 'Global', v = m.velocity ?? S.settings.velocity ?? 0;
+  $('#launchpop').innerHTML = `<label>Mode<select class="sel" data-pl="mode">${LAUNCH.map((x) => `<option ${launchOf('ful') === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+    <label>Quantize<select class="sel" data-pl="quant">${QUANT.map((x) => `<option ${q === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+    <label>Velocity<select class="sel" data-pl="vel">${[0, 25, 50, 75, 100].map((x) => `<option value="${x}" ${+v === x ? 'selected' : ''}>${x}%</option>`).join('')}</select></label>
+    <p style="margin:0;font-size:10px;color:#8f8f8f">Mode here is the full song's; each stem has its own in the stem column. Quantize and velocity apply to every clip of this song.</p>`;
+  $('#launchpop').onchange = (e) => {
+    const k = e.target.dataset.pl;
+    if (k === 'mode') S.edit.launch = Object.assign({}, (S.info.mark || {}).launch || {}, S.edit.launch || {}, { ful: e.target.value });
+    if (k === 'quant') S.edit.quant_all = e.target.value;
+    if (k === 'vel') S.edit.velocity = +e.target.value;
+    S.dirty = true; updateHdr();
+  };
+}
+function onLoopPointer(e) {
+  const lr = loopRange(); const bar = $('#loopbar'); const r = bar.getBoundingClientRect(), W = r.width;
+  const start = [...(lr || [0, 32])]; const x0 = e.clientX;
+  const xa = beatToX(start[0], W) + r.left, xb = beatToX(start[1], W) + r.left;
+  const mode = !lr ? 'new' : Math.abs(e.clientX - xa) < 7 ? 'a' : Math.abs(e.clientX - xb) < 7 ? 'b' : (e.clientX > xa && e.clientX < xb) ? 'move' : 'new';
+  let moved = false; e.preventDefault();
+  const mv = (m) => {
+    const d = Math.round((m.clientX - x0) / W * S.span); const b = Math.round(xToBeat(m.clientX, bar));
+    if (Math.abs(m.clientX - x0) > 3) moved = true; if (!moved) return;
+    let nl = [...start];
+    if (mode === 'a') nl[0] = Math.min(b, start[1] - 1); else if (mode === 'b') nl[1] = Math.max(b, start[0] + 1);
+    else if (mode === 'move') nl = [start[0] + d, start[1] + d]; else nl = [Math.min(b, Math.round(xToBeat(x0, bar))), Math.max(b, Math.round(xToBeat(x0, bar)) + 1)];
+    S.edit.loop = nl; S.dirty = true; draw(); updateHdr();
+  };
+  const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); if (!moved && mode !== 'new') { S.edit.loop_on = !loopOn(); S.dirty = true; draw(); updateHdr(); } };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up);
+}
 function onSongbar(e) {
   const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'launchbtn') { const p = $('#launchpop'); const open = p.style.display === 'none'; p.style.display = open ? 'grid' : 'none'; b.setAttribute('aria-expanded', open); return; }
+  if (b.id === 'fillbtn') {
+    if (M().fill) { S.edit.fill = null; S.sel = 'drop'; } else { S.edit.fill = [secAt(-4), secAt(0)]; S.sel = 'fill'; }
+    S.dirty = true; buildTrack(); draw(); toast(S.edit.fill ? 'Fill added: drag the box and its edges, then Save song to cut the (fill) file.' : 'Fill removed: Save song to delete its (fill) file.'); return;
+  }
   if (b.dataset.view) { S.view = b.dataset.view; buildTrack(); draw(); return; }
   if (b.id === 'zin') zoomTo(S.p0 + S.span / 4, S.span / 2);
   if (b.id === 'zout') zoomTo(S.p0 - S.span / 2, S.span * 2);
@@ -501,6 +559,20 @@ function onFlagPointer(e) {
 }
 function onWavePointer(e) {
   const cv = $('#cv'), r = cv.getBoundingClientRect(), w = r.width, x = e.clientX - r.left, y = e.clientY - r.top;
+  const fl = M().fill;
+  if (fl) { // Fill box: drag an edge (snaps to beats) or the whole box
+    const xa = beatToX(beatAt(fl[0]), w), xb = beatToX(beatAt(fl[1]), w);
+    const edge = Math.abs(x - xa) < 6 ? 0 : Math.abs(x - xb) < 6 ? 1 : (x > xa && x < xb && !(S.warp && S.warp.some((m) => Math.abs(beatToX(m[0], w) - x) < 7 && Math.abs(y - r.height / 2) < 14))) ? 2 : -1;
+    if (edge >= 0) {
+      S.sel = 'fill'; e.preventDefault(); cv.setPointerCapture(e.pointerId);
+      const b0 = [beatAt(fl[0]), beatAt(fl[1])], start = Math.round(xToBeat(e.clientX));
+      const mv = (m) => { const b = Math.round(xToBeat(m.clientX) * 4) / 4; let nb = [...b0];
+        if (edge === 0) nb[0] = Math.min(b, b0[1] - 0.25); else if (edge === 1) nb[1] = Math.max(b, b0[0] + 0.25); else { const d = Math.round(xToBeat(m.clientX)) - start; nb = [b0[0] + d, b0[1] + d]; }
+        S.edit.fill = [secAt(nb[0]), secAt(nb[1])]; S.dirty = true; draw(); updateHdr(); };
+      const up = () => { cv.removeEventListener('pointermove', mv); cv.removeEventListener('pointerup', up); };
+      cv.addEventListener('pointermove', mv); cv.addEventListener('pointerup', up); draw(); updateHdr(); return;
+    }
+  }
   if (S.warp) {
     const k = S.warp.findIndex((m) => Math.abs(beatToX(m[0], w) - x) < 7 && Math.abs(y - r.height / 2) < 14);
     if (k >= 0) { // drag a warp marker in time (Live: the beat stays, its audio position moves)
@@ -583,6 +655,8 @@ function draw() {
   const ru = $('#ruler'); const lstep = bpp > 0.5 ? 64 : bpp > 0.15 ? 16 : bpp > 0.03 ? 4 : 1; let html = '';
   for (let b = Math.ceil(S.p0 / lstep) * lstep; b < S.p0 + S.span; b += lstep) html += `<span style="position:absolute;top:3px;left:${beatToX(b, W)}px;padding-left:3px;border-left:1px solid #555;font-size:10px;color:#a3a3a3;white-space:nowrap">${lstep >= 4 ? Math.floor(b / 4) + 1 : fmtBeat(b)}</span>`;
   ru.innerHTML = html;
+  const lr = loopRange(), on = loopOn();
+  $('#loopbar').innerHTML = lr ? `<div class="brace" style="left:${beatToX(lr[0], W)}px;width:${Math.max(4, beatToX(lr[1], W) - beatToX(lr[0], W))}px;background:${on ? '#ffa529' : '#6a6a6a'}" title="Loop ${on ? 'on' : 'off'} · bars ${fmtBeat(lr[0])} to ${fmtBeat(lr[1])}"></div>` : '';
   $('#flags').innerHTML = ml.map((mk) => `<div class="flagm ${S.sel === mk.id ? 'sel' : ''}" data-id="${mk.id}" title="${mk.label} · drag (snaps to beats)" style="left:${beatToX(mk.at, W)}px;background:${mk.c}">${mk.label}</div>`).join('') + (introBeat() == null ? '<span style="position:absolute;right:6px;top:3px;font-size:10px;color:#777">click here to add an Intro</span>' : '');
   updateHdr();
 }
@@ -627,6 +701,7 @@ $('#nextbtn').onclick = async () => {
 addEventListener('keydown', (e) => {
   if (e.target.matches('input,select,textarea') || $('#overlay').style.display === 'flex') { if (e.key === 'Escape') $('#overlay').style.display = 'none'; return; }
   if (e.code === 'Space') { e.preventDefault(); S.playing ? stop() : play(); }
+  else if ((e.key === 'Delete' || e.key === 'Backspace') && S.sel === 'fill' && M().fill) { S.edit.fill = null; S.dirty = true; S.sel = 'drop'; buildTrack(); draw(); }
   else if ((e.key === 'Delete' || e.key === 'Backspace') && S.sel.startsWith('w')) {
     const k = +S.sel.slice(1); if (S.warp.length <= 2 || S.warp[k][0] === 0) return toast('The 1.1.1 marker and the last two markers stay.');
     S.warp = S.warp.filter((_, i) => i !== k); S.edit.markers = true; S.dirty = true; S.sel = 'drop'; draw();

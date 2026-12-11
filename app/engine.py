@@ -38,7 +38,33 @@ DEFAULT_SETTINGS = {
     "nArt": "Plain (no apostrophes/accents)",
     "startDb": {"drm": -20, "fill": -20, "vox": -40, "ton": -40},
     "gainWarnDb": 12,
+    "loopBars": 8, "loopOn": "Off",
+    "launch": {"ful": "Trigger", "drm": "Trigger", "ton": "Trigger", "vox": "Trigger", "fill": "Gate"},
+    "quant": "Global", "velocity": 0,
 }
+LAUNCH_MODES = ["Trigger", "Gate", "Toggle", "Repeat"]
+QUANTS = ["Global", "None", "8 Bars", "4 Bars", "2 Bars", "1 Bar", "1/2", "1/2T", "1/4", "1/4T", "1/8", "1/8T", "1/16", "1/16T", "1/32"]
+
+
+def clip_settings(folder: Path, base: str, typ: str) -> dict:
+    """Loop brace + launch settings for one clip's .asd: the song's own choices from the track view, else the
+    folder defaults from Settings (loop 8 bars from the Drop, off; Live's default launch; fills Gate)."""
+    s = settings()
+    m = load_marks(folder).get(base, {})
+    out = {}
+    loop = m.get("loop")
+    if loop is None and s.get("loopBars"):
+        loop = [0.0, 4.0 * float(s["loopBars"])]
+    if loop:
+        out["loop_start_beat"], out["loop_end_beat"] = float(loop[0]), float(loop[1])
+    out["loop_on"] = bool(m["loop_on"]) if "loop_on" in m else s.get("loopOn") == "On"
+    mode = (m.get("launch") or {}).get(typ) or (s.get("launch") or {}).get(typ) or ("Gate" if typ == "fill" else "Trigger")
+    quant = (m.get("quant") or {}).get(typ) or m.get("quant_all") or s.get("quant") or "Global"
+    out["launch_mode"] = LAUNCH_MODES.index(mode) if mode in LAUNCH_MODES else 0
+    out["launch_quantization"] = QUANTS.index(quant) if quant in QUANTS else 0
+    vel = m.get("velocity", s.get("velocity", 0))
+    out["velocity"] = max(0.0, min(1.0, float(vel) / 100.0))
+    return out
 
 
 # ---------- small helpers ----------
@@ -336,6 +362,7 @@ def _ledger_mark(song: Path, rel_name: str, target: Path):
 def write_full_warp(song: Path, drop_t: float | None, half: bool):
     """Full-song .asd from Beat This + the Drop. Called by the batch only when no .asd exists yet (ADR 0069)."""
     aps = _aps()
+    aps.CLIP_FOR = lambda typ, base: clip_settings(song.parent, song.stem, typ)
     dj = None
     if drop_t is not None:
         dj = aps.undo_dir(song.parent) / f"drop-{abs(hash(song.name))}.json"
@@ -353,7 +380,8 @@ def clips(song: Path, answers: dict):
     aps.START_DB.update({k: float(v) for k, v in sd.items() if k in aps.START_DB})
     if "drm" in sd:
         aps.START_DB["fill"] = float(sd["drm"])
-    files = {f: (song, t) for t in TYPES if (f := stem_path(song, t)) and "_Silent" not in str(f.parent)}
+    files = {f: (song, t) for t in ("drm", "ton", "vox") if (f := stem_path(song, t)) and "_Silent" not in str(f.parent)}
+    aps.CLIP_FOR = lambda typ, base: clip_settings(song.parent, song.stem, typ)
     aps.warp_stems(song.parent, drm_from=answers.get("drm", "drop"), vt_from=answers.get("vt", "first"),
                    pickup=answers.get("pick", "next"), files=files)
 
@@ -363,7 +391,8 @@ def save_song(rel: str, edit: dict):
     the stems then get the new copy."""
     song = rel_to_path(rel)
     asd = song.with_name(song.name + ".asd")
-    fields = {k: edit[k] for k in ("intro", "intro_time", "drums_from", "vt_from", "pickup", "start_db", "fill") if k in edit}
+    fields = {k: edit[k] for k in ("intro", "intro_time", "drums_from", "vt_from", "pickup", "start_db", "fill",
+                                   "loop", "loop_on", "launch", "quant", "quant_all", "velocity") if k in edit}
     if "drop" in edit:
         fields["drop"] = edit["drop"]
     fields["confirmed"] = True
@@ -372,19 +401,58 @@ def save_song(rel: str, edit: dict):
         backup = _aps().undo_dir(song.parent) / "asd-history"  # every warp edit keeps the old map
         backup.mkdir(exist_ok=True)
         shutil.copy2(asd, backup / f"{song.name}.{int(time.time())}.asd")
-    if edit.get("markers"):
-        mk = sorted([[float(b), float(t)] for b, t in edit["markers"]])
+    clip_only = any(k in edit for k in ("loop", "loop_on", "launch", "quant", "quant_all", "velocity"))
+    if edit.get("markers") or (clip_only and asd.exists() and not (edit.get("regrid") or "drop" in edit or "half" in edit)):
+        if edit.get("markers"):
+            mk = sorted([[float(b), float(t)] for b, t in edit["markers"]])
+        else:  # same map, new loop brace / launch settings
+            mk = (read_asd(song) or {}).get("markers") or []
         if len(mk) < 2:
             raise ValueError("a warp needs at least two markers")
-        _fp().write_one(song, mk, "ComplexPro", 0.0, mk[-1][0])
+        _fp().write_one(song, mk, "ComplexPro", 0.0, mk[-1][0], clip=clip_settings(song.parent, song.stem, "ful"))
         _ledger_mark(song, song.name, asd)
     elif edit.get("regrid") or "drop" in edit or "half" in edit:
         if asd.exists():
             asd.unlink()  # Andy asked for a new grid: drop the old map (a copy is kept in the history folder)
         write_full_warp(song, mark.get("drop"), bool(edit.get("half")))
     clips(song, _read(STATE / "last-answers.json", DEFAULT_ANSWERS))
+    fill = mark.get("fill")
+    if fill or "fill" in edit or stem_path(song, "fill"):
+        cut_fill(song, fill)
     tray_flags_clear(rel)
     return song_info(rel, compute_beats=False)
+
+
+def cut_fill(song: Path, fill):
+    """(fill) file (Preset 1: only drum fills get their own files): the drum stem from the Fill box's start to its
+    end, starting on its first hit with no silence padding. Its .asd is the full song's warp map cut to the piece,
+    so it sits on the same grid when dragged in; launch Gate by default. A new file: originals are never edited."""
+    import soundfile as sf
+    old = stem_path(song, "fill")
+    if not fill:
+        if old:  # Andy removed the Fill: take the app-made file away
+            for f in (old, old.with_name(old.name + ".asd")):
+                if f.exists():
+                    f.unlink()
+        return None
+    drm = stem_path(song, "drm")
+    g = read_asd(song)
+    if not drm or not g or "markers" not in g:
+        raise ValueError("the Fill needs the drum stem and the full song's warp first (run the batch)")
+    a, b = float(fill[0]), float(fill[1])
+    info = sf.info(str(drm))
+    y, sr = sf.read(str(drm), start=max(0, int(a * info.samplerate)), stop=int(b * info.samplerate), always_2d=True)
+    dest = old or (stems_dir(song) / f"{song.stem} (fill).flac")
+    dest.parent.mkdir(exist_ok=True)
+    sf.write(str(dest), y, sr, subtype="PCM_24", format="FLAC")
+    mk, pos = _fp().derive_markers(g["markers"], a, b, a)
+    if len(mk) < 2:
+        raise ValueError("the Fill is too short")
+    _fp().write_one(dest, mk, "Beats", mk[0][0], mk[-1][0], detect={"delta": 0.005, "gap_ms": 20.0, "k": 4},
+                    clip={**clip_settings(song.parent, song.stem, "fill"), "loop_start_beat": mk[0][0], "loop_end_beat": mk[-1][0]})
+    _ledger_mark(song, "Stems/" + dest.name, dest.with_name(dest.name + ".asd"))
+    save_mark(song, fill_pos=pos)
+    return dest
 
 
 def tray_flags_clear(rel):
@@ -750,7 +818,11 @@ def export_plan(rels, answers):
         for f, tag in items:
             if not f or "_Silent" in str(f.parent):
                 continue
-            off = _offset(f, song) if tag in ("vox", "ton") else ""
+            if tag == "fill":
+                pos = load_marks(song.parent).get(song.stem, {}).get("fill_pos")
+                off = _fp().offset_tag(float(pos) % 4) if pos is not None else ""
+            else:
+                off = _offset(f, song) if tag in ("vox", "ton") else ""
             base = format_name(key, bpm, artist, title, tag, s, off)
             n, k = base, 1
             while (f.parent / (n + f.suffix)).exists() and (f.parent / (n + f.suffix)) != f or (f.parent / (n + f.suffix)) in taken:

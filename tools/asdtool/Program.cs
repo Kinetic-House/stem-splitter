@@ -50,6 +50,7 @@ int Read(string path)
         {
             a.Clip.LoopStart, a.Clip.LoopEnd, a.Clip.SampleOffset, a.Clip.HiddenLoopStart, a.Clip.HiddenLoopEnd,
             a.Clip.OutMarker, a.Clip.LoopOn, a.Clip.Sync, a.Clip.HiQ, a.Clip.Fade, a.Clip.SampleVolume,
+            a.Clip.LaunchMode, a.Clip.LaunchQuantization, a.Clip.VelocityAmount,
         }),
         ["warp"] = JsonSerializer.SerializeToNode(new
         {
@@ -74,7 +75,10 @@ int Read(string path)
 //        "transients": [[frame, energy], ...], "markers": [[beat, seconds], ...] (>= 2),
 //        "mode": "Beats" | "ComplexPro" | "Complex", "clip_start_beat": 0, "clip_end_beat": 512.0,
 //        "template": optional Live-saved .asd whose clip and warp settings are reused,
-//        "read_only": false, "transient_resolution": optional Beats "Preserve" index (Live default 6 = Transients) }
+//        "read_only": false, "transient_resolution": optional Beats "Preserve" index (Live default 6 = Transients),
+//        optional clip settings: "loop_start_beat"/"loop_end_beat" (the loop brace), "loop_on",
+//        "launch_mode" (0 Trigger, 1 Gate, 2 Toggle, 3 Repeat), "launch_quantization" (0 Global, 1 None, 2 8 Bars, 3 4 Bars,
+//        4 2 Bars, 5 1 Bar, 6 1/2, 7 1/2T, 8 1/4, 9 1/4T, 10 1/8, 11 1/8T, 12 1/16, 13 1/16T, 14 1/32), "velocity" (0-1) }
 int Write(string jobPath)
 {
     var job = JsonNode.Parse(File.ReadAllText(jobPath))!.AsObject();
@@ -109,16 +113,26 @@ int Write(string jobPath)
         MarkersGenerated = false,
         TransientResolution = (int?)job["transient_resolution"] ?? (template?.Warp ?? new Warp()).TransientResolution,
     };
-    var clip = (template?.Clip ?? new Clip()) with
+    // Loop brace (AbleKit Clip docs): with Loop off, LoopStart/LoopEnd are the start/end markers and the brace is
+    // remembered in HiddenLoopStart/End; with Loop on, LoopStart/LoopEnd are the brace and SampleOffset is the start
+    // marker's distance from the loop start.
+    var loopOn = (bool?)job["loop_on"] ?? false;
+    var ls = (double?)job["loop_start_beat"] ?? start;
+    var le = (double?)job["loop_end_beat"] ?? end;
+    var baseClip = template?.Clip ?? new Clip();
+    var clip = baseClip with
     {
-        LoopOn = false,
-        LoopStart = start,
-        LoopEnd = end,
-        SampleOffset = 0,
-        HiddenLoopStart = start,
-        HiddenLoopEnd = end,
+        LoopOn = loopOn,
+        LoopStart = loopOn ? ls : start,
+        LoopEnd = loopOn ? le : end,
+        SampleOffset = loopOn ? start - ls : 0,
+        HiddenLoopStart = loopOn ? start : ls,
+        HiddenLoopEnd = loopOn ? end : le,
         OutMarker = end,
         Sync = true,
+        LaunchMode = (int?)job["launch_mode"] ?? baseClip.LaunchMode,
+        LaunchQuantization = (int?)job["launch_quantization"] ?? baseClip.LaunchQuantization,
+        VelocityAmount = (float?)(double?)job["velocity"] ?? baseClip.VelocityAmount,
     };
 
     var file = new AnalysisFile { Audio = audio, Warp = warp, Clip = clip, IsDefaultClipSaved = true };
