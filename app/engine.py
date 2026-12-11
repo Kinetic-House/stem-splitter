@@ -696,7 +696,9 @@ def _auto_intro(s, beats, drop_t, groove_t):
     bt = np.asarray(beats, float)
     ig, it = int(np.argmin(abs(bt - groove_t))), int(np.argmin(abs(bt - drop_t)))
     ib = ig - it
-    if ib >= 0:
+    ib = int(round(ib / 4) * 4)  # the groove finder works in whole bars: an auto Intro lands on a bar's 1
+    ig = it + ib
+    if ib >= 0 or ig < 0:
         return
     t = float(bt[ig])
     save_mark(s, intro="downbeat" if ib % 4 == 0 else "pickup", intro_time=round(t, 4), intro_beat=ib, intro_how="groove finder")
