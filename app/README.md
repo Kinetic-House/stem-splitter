@@ -57,8 +57,7 @@ Also in the track view:
 - **Launch ▾** sets the full song's mode, plus quantize and velocity for every clip of the song. Each stem's mode is
   in the stem column. Folder defaults for all of these are under ⚙ Clips.
 
-These settings are written to every .asd. The asdtool helper must be rebuilt for them (`dotnet build -c Release` in
-tools/asdtool). Legato isn't written, because AbleKit doesn't expose it.
+These settings are written to every .asd. The asdtool helper must be rebuilt for them (see tools/asdtool/README.md). Legato isn't written, because AbleKit doesn't expose it.
 
 ## Not built yet
 
