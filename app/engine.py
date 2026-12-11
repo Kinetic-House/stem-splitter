@@ -226,7 +226,7 @@ def tray_add(rels):
             p = rel_to_path(r)
             if r in have or not p.is_file():
                 continue
-            done = bool(song_status(p)) and p.with_name(p.name + ".asd").exists()
+            done = bool(song_status(p)) and has_warp(p)
             t.append({"rel": r, "name": p.name, "st": "done" if done else "waiting", "steps": {}, "flags": []})
             have.add(r)
         _save_tray(t)
@@ -383,6 +383,12 @@ def learn_status():
 
 
 # ---------- song view ----------
+def has_warp(audio: Path) -> bool:
+    """An .asd counts as a warp only with 2+ markers; Live also writes analysis-only .asd files when it opens a song."""
+    g = read_asd(audio)
+    return bool(g) and "markers" in g and len(g["markers"] or []) >= 2
+
+
 def read_asd(audio: Path):
     asd = audio.with_name(audio.name + ".asd")
     if not asd.exists():
@@ -703,7 +709,11 @@ def _drop_and_clips(s, r, marks, answers):
         asd = s.with_name(s.name + ".asd")
         flags = []
         b, d, note = beats_for(s)
-        if not asd.exists():
+        if not has_warp(s):
+            if asd.exists():  # Live's own analysis file (no saved warp): keep a copy, then write ours
+                bk = _aps().undo_dir(s.parent) / "asd-history"; bk.mkdir(exist_ok=True)
+                shutil.copy2(asd, bk / f"{s.name}.{int(time.time())}.analysis.asd")
+                asd.unlink()
             m = marks.get(s.stem, {})
             if m.get("confirmed") and m.get("drop") is not None:
                 t, how, flat = float(m["drop"]), "marked by Andy", False
