@@ -505,7 +505,7 @@ function renderStemCol() {
   };
   $('#stemcol').onclick = (e) => {
     const row = e.target.closest('.stem');
-    if (row && !e.target.closest('select,button,label,.eye') && row.dataset.clip !== 'fill') { S.clip = row.dataset.clip; S.sel = 'start'; renderStemCol(); draw(); if (S.playing) play(); return; }
+    if (row && !e.target.closest('select,button,label,.eye') && row.dataset.clip !== 'fill') { S.clip = row.dataset.clip; S.sel = 'start'; if (S.hidden[S.clip]) { delete S.hidden[S.clip]; localStorage.setItem('stemapp.hidden', JSON.stringify(S.hidden)); buildTrack(); } renderStemCol(); draw(); if (S.playing) play(); return; }
     const ey = e.target.closest('.eye'); if (ey) { const t = ey.dataset.eye; S.hidden[t] = !S.hidden[t]; localStorage.setItem('stemapp.hidden', JSON.stringify(S.hidden)); renderStemCol(); draw(); return; }
   };
 }
@@ -901,7 +901,7 @@ function draw() {
   }
   if (lanes && lanes.length) { const lh = H / lanes.length; lanes.forEach(([t, a], k) => { drawWave(a, COLORS[t], k * lh, lh, t === S.clip ? .95 : .35); g.fillStyle = '#111'; g.fillRect(0, (k + 1) * lh - 1, W, 1); }); }
   else if (lanes) {}
-  else if (S.view === 'Full') { if (!S.hidden.ful) drawStereo(S.full, COLORS.ful); }
+  else if (S.view === 'Full') { const a = S.clip !== 'ful' && S.stemAudio[S.clip] || S.full; drawStereo(a, a === S.full ? COLORS.ful : COLORS[S.clip]); } // Full shows the stem selected on the right
   else { // Layers: the selected stem is drawn last and strongest, the rest faint behind it
     const layer = (t, a, c) => [t, a, c];
     const L = [layer('ful', S.full, S.clip === 'ful' ? COLORS.ful : '#5a5a5a')].concat(S.info.stems.filter((s) => S.stemAudio[s.tag] && !s.silent).map((s) => layer(s.tag, S.stemAudio[s.tag], COLORS[s.tag])));
