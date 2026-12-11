@@ -121,14 +121,15 @@ def _beatfold(drm: Path, beats) -> list:
     m = np.abs(y.mean(axis=1)); hop = int(sr * 0.005)
     env = np.sqrt(np.convolve(m[: len(m) // hop * hop].reshape(-1, hop).mean(axis=1) ** 2, np.ones(2) / 2, "same"))
     flux = np.maximum(0, np.diff(env, prepend=env[0]))
-    fold = np.zeros(24)
+    fold = np.zeros(24); per = []
     for a, b2 in zip(beats[:-1], beats[1:]):
         i0, i1 = int(a / 0.005), int(b2 / 0.005)
         if i1 - i0 < 24 or i1 >= len(flux):
-            continue
+            per.append(0.0); continue
         seg = flux[i0:i1]
         fold += np.array([seg[int(k * len(seg) / 24):int((k + 1) * len(seg) / 24)].sum() for k in range(24)])
-    return np.round(fold / (fold.sum() + 1e-12), 4).tolist()
+        per.append(float(seg[:max(1, len(seg) // 6)].sum()))  # hit strength on each counted beat
+    return {"fold": np.round(fold / (fold.sum() + 1e-12), 4).tolist(), "per_beat": np.round(np.array(per) / (max(per) or 1), 4).tolist()}
 
 
 def _rms(y) -> float:
@@ -367,9 +368,17 @@ def traits(F, prm=None) -> dict:
         out["bpm"] = round(60 / float(np.median(ib)), 1)
         out["drift_pct"] = round(100 * (max(w) - min(w)) / float(np.median(w)), 1)
     bf = F.get("beatfold")
-    if bf:  # swing: drum onsets on the swung off-beat (2/3 of the beat) vs the straight one (1/2)
-        bf = np.array(bf); sw, st = bf[15:18].sum(), bf[11:14].sum()
-        out["swing"] = round(float(sw / (sw + st + 1e-12)), 3)
+    if isinstance(bf, dict):
+        fold, pb = np.array(bf["fold"]), np.array(bf["per_beat"])
+        # swing: hits on the beat's thirds (shuffle / triplets) against its half (straight 8ths)
+        thirds, half = fold[7:10].sum() + fold[15:18].sum(), fold[11:14].sum()
+        out["swing"] = round(float(thirds / (2 * half + 1e-12)), 3) if thirds + half >= 0.08 else 0.0  # no off-beat hits: no swing to measure
+        # Beat This sometimes counts the triplet pulse itself (B.B. King Lucille at 150 = 3 x 50): then the hit
+        # pattern repeats every 3 counted beats rather than every 2 or 4
+        if len(pb) > 48 and float(np.std(pb)) > 0.05:
+            x = pb - pb.mean()
+            ac = {l: float(np.dot(x[:-l], x[l:]) / (np.dot(x, x) + 1e-12)) for l in (2, 3, 4, 6)}
+            out["triplet_pulse"] = bool(ac[3] > 0.15 and ac[3] > ac[2] + 0.05 and ac[6] > ac[4])
     dt = predict_drop(F, prm)
     out["drop"] = dt
     # first sound of any part, in beats from the Drop: a song that opens with a pickup has it within the bar before
@@ -377,7 +386,7 @@ def traits(F, prm=None) -> dict:
     firsts = [x for x in firsts if x is not None]
     fb = _beat_of(beats, dt, min(firsts)) if firsts and dt is not None else None
     out["first_beat"] = round(fb, 2) if fb is not None else None
-    if out["drums_db"] < -18:
+    if out["drums_db"] < -22:
         out["opening"] = "nodrums"
     elif fb is not None and -4 < fb <= -0.5:
         out["opening"] = "pickup"
@@ -388,13 +397,19 @@ def traits(F, prm=None) -> dict:
         P = np.array(F["drop"]["P"]); bars = np.array(F["drop"]["bars"])
         k = int(np.searchsorted(bars, dt))
         kick_before = float(np.median(P[1, :k])) if k > 0 else 0.0
-        out["opening"] = "groove" if it is not None else "drums" if kick_before >= 0.3 else "quiet"
-    out["swung"] = bool(out.get("swing", 0) >= 0.6)
-    out["live"] = bool(out.get("drift_pct", 0) >= 4.0)
+        f0 = int(np.searchsorted(bars, beats[0] if fb is None else float(np.interp(fb, np.arange(len(beats)) - int(np.argmin(abs(beats - dt))), beats))))
+        seg = P[:, f0:k] if k > f0 else P[:, :k]
+        drums_only = seg.shape[1] > 0 and float(np.median(seg[1])) >= 0.3 and float(np.median(seg[2])) < 0.3 and float(np.median(seg[3])) < 0.3
+        out["opening"] = "drums" if drums_only else "groove" if it is not None else "drums" if kick_before >= 0.3 else "quiet"
+    out["swung"] = bool(out.get("swing", 0) >= 1.0 or out.get("triplet_pulse"))
+    out["live"] = bool(out.get("drift_pct", 0) >= 5.0)
+    out["unsure"] = bool(out.get("drift_pct", 0) > 20.0)  # Beat This lost the beat: always check by hand
     return out
 
 
 def group_name(t) -> str:
+    if t.get("unsure"):
+        return "Beat not sure (check by hand)"
     g = OPENINGS[t["opening"]]
     if t["opening"] != "nodrums":
         g += " · swung" if t["swung"] else ""
