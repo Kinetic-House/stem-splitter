@@ -579,7 +579,7 @@ function buildTrack() {
       <span id="tempotxt" class="mut"></span>
       <span class="seg"><button class="tb q" id="halfbtn" title="Re-grid at half the tempo" aria-label="Half tempo">÷2</button><button class="tb q" id="dblbtn" title="Re-grid at the normal tempo" aria-label="Double tempo">×2</button></span>
       <span class="sep"></span>
-      <button class="tb q" id="zfit" aria-label="Zoom to the whole song" title="Whole song (⌘-drag zooms, ⌘A selects all, Z zooms to a selection, X back)"><svg aria-hidden="true" width="16" height="12" viewBox="0 0 18 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1 4V1h3M17 4V1h-3M1 10v3h3M17 10v3h-3"/><path d="M5 7h1M7.5 4.5v5M10.5 3v8M13 7h0"/></svg></button>
+      <button class="tb q" id="zfit" aria-label="Zoom" title="Click: zoom to the selection (whole song if none). Click and drag up/down: zoom in/out around the playhead. ⌘A selects all, X zooms back." style="cursor:ns-resize;touch-action:none"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="6.5" cy="6.5" r="4.8"/><path d="M10.2 10.2L15 15"/></svg></button>
       <span id="spantxt" class="mut"></span>
     </span>
     <span id="seltxt" class="mut" style="font-size:11px"></span>
@@ -596,6 +596,15 @@ function buildTrack() {
     </div>
     <div id="tbody"><div id="stemcol"></div><div id="wavewrap"><div id="ruler" title="Click to set the play point"></div><div id="loopbar" title="Loop brace: click to turn the loop on or off, drag to move, drag an end to resize"></div><div id="clipm" title="The selected clip's Start and End markers, as in Live. Click a stem on the right to pick the clip; drag to move (whole beats)."></div><canvas id="cv" tabindex="0" aria-label="Waveform. Double-click adds a warp marker; drag a yellow dot to warp; Delete removes it."></canvas></div></div>`;
   $('#songbar').addEventListener('click', onSongbar);
+  $('#zfit').addEventListener('pointerdown', (e) => { // Andy: click and drag the magnifier zooms around the playhead (up = in)
+    const b = e.currentTarget, y0 = e.clientY, sp0 = S.span, at = S.playing && S.playBeat != null ? S.playBeat : (S.cursor ?? S.p0 + S.span / 2);
+    const frac = Math.min(1, Math.max(0, (at - S.p0) / S.span)); let moved = false;
+    b.setPointerCapture(e.pointerId);
+    const mv = (m) => { const dy = m.clientY - y0; if (!moved && Math.abs(dy) < 3) return; if (!moved) S.zoomStack = (S.zoomStack || []).concat([[S.p0, sp0]]); moved = true;
+      const sp = Math.max(0.125, Math.min(4000, sp0 * Math.exp(dy / 80))); zoomTo(at - frac * sp, sp); updateHdr(); };
+    const up = () => { b.removeEventListener('pointermove', mv); b.removeEventListener('pointerup', up); S.zoomDragged = moved; };
+    b.addEventListener('pointermove', mv); b.addEventListener('pointerup', up);
+  });
   renderStemCol();
   const cv = $('#cv');
   cv.addEventListener('pointerdown', onWavePointer);
@@ -726,7 +735,8 @@ async function onSongbar(e) {
     if (M().fill) { S.edit.fill = null; S.sel = 'drop'; } else { S.edit.fill = [secAt(-4), secAt(0)]; S.sel = 'fill'; }
     S.dirty = true; buildTrack(); draw(); toast(S.edit.fill ? 'Fill added: drag the box and its edges, Save song, then Approve fill cut.' : 'Fill removed: Save song to delete its (fill) file.'); return;
   }
-  if (b.id === 'zfit') { const p = mapPts(); const a = beatAt(0), z = beatAt(S.full.dur); zoomTo(a, z - a); }
+  if (b.id === 'zfit') { if (S.zoomDragged) { S.zoomDragged = false; return; } S.zoomStack = (S.zoomStack || []).concat([[S.p0, S.span]]);
+    if (S.selRange) zoomTo(S.selRange[0], S.selRange[1] - S.selRange[0]); else { const a = beatAt(0), z = beatAt(S.full.dur); zoomTo(a, z - a); } }
   if (b.id === 'halfbtn') { S.edit.half = true; S.edit.regrid = true; S.dirty = true; toast('Half time: Save song to re-grid.'); updateHdr(); }
   if (b.id === 'dblbtn') { S.edit.half = false; S.edit.regrid = true; S.dirty = true; toast('Normal tempo: Save song to re-grid.'); updateHdr(); }
 }
