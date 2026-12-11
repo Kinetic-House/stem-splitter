@@ -48,6 +48,7 @@ def main():
     ap.add_argument("--out")
     ap.add_argument("--song", help="part of the song's name to pick (default: first with all three stems)")
     ap.add_argument("--read")
+    ap.add_argument("--limit", type=int, default=0, help="with --audit: stop after N songs")
     ap.add_argument("--audit", help="read-only: check every song in this folder that the app has gridded")
     a = ap.parse_args()
     sys.path.insert(0, str(HERE))
@@ -57,7 +58,7 @@ def main():
         print(json.dumps({"markers": g["markers"], "warp": g["warp"], "clip": g["clip"]}, indent=1))
         return
     if a.audit:
-        return audit(Path(a.audit).expanduser())
+        return audit(Path(a.audit).expanduser(), a.limit)
     src, out = Path(a.src).expanduser(), Path(a.out).expanduser()
     if out.exists():
         shutil.rmtree(out)
@@ -188,7 +189,7 @@ def main():
     sys.exit(0 if n_ok == len(RESULTS) else 1)
 
 
-def audit(folder: Path):
+def audit(folder: Path, limit: int = 0):
     """Read-only check of a folder the app has processed: per song, the grid, stem maps, Starts and loop."""
     sys.path.insert(0, str(HERE.parent / "app"))
     import engine as E
@@ -196,10 +197,14 @@ def audit(folder: Path):
     marks = E.load_marks(folder)
     rows = []
     for song in sorted(p for p in folder.glob("*.flac") if not p.name.startswith("._")) + sorted(p for p in folder.glob("*.wav") if not p.name.startswith("._")):
+        if limit and len(rows) >= limit:
+            break
         asd = song.with_name(song.name + ".asd")
         if not asd.exists():
             rows.append((song.name, "no warp yet")); continue
         g = fp.tool("read", asd); mk = g["markers"]; c = g["clip"]; m = marks.get(song.stem, {})
+        if len(mk) < 2:
+            rows.append((song.name, f"warped by hand, {len(mk)} markers (not the app's)  <-- skipped")); continue
         probs = []
         z = [x for x in mk if x[0] == 0]
         if not z:
@@ -222,7 +227,7 @@ def audit(folder: Path):
             if t in ("drm", "ton", "vox") and (m.get("starts") or {}).get(t) is None and abs(starts[t] / 4 - round(starts[t] / 4)) > 1e-6:
                 probs.append(f"({t}) Start {starts[t]:+g} not on a bar")
         st = " ".join(f"{k}{v:+g}" for k, v in starts.items())
-        rows.append((song.name, f"{bpm:6.2f} BPM, {len(mk)} markers, 1.1.1 at {z[0][1]:.2f}s, starts {st}, loop {'on' if c['LoopOn'] else 'off'}"
+        rows.append((song.name, f"{bpm:6.2f} BPM, {len(mk)} markers, 1.1.1 at {(f"{z[0][1]:.2f}s" if z else "none")}, starts {st}, loop {'on' if c['LoopOn'] else 'off'}"
                      + (f", flags: {'; '.join(m.get('flags', []))}" if m.get("flags") else "") + ("  <-- " + "; ".join(probs) if probs else "")))
     for n, r in rows:
         print(f"{n}\n    {r}")
