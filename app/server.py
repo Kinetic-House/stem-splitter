@@ -134,10 +134,10 @@ class H(BaseHTTPRequestHandler):
             elif u.path == "/api/settings":
                 self._json(E.save_settings(body))
             elif u.path == "/api/tuning/score":
-                self._json(TU.score(body.get("params")))
+                self._json(TU.score(body.get("params"), group=body.get("group")))
             elif u.path == "/api/tuning/fit":
-                p = TU.fit(body.get("rule"), body.get("params"))
-                self._json(TU.score(p))
+                p = TU.fit(body.get("rule"), body.get("params"), body.get("group"))
+                self._json(TU.score(p, group=body.get("group")))
             elif u.path == "/api/tuning/use":
                 self._json({"params": TU.use(body["params"])})
             elif u.path == "/api/tuning/preset":
@@ -146,7 +146,9 @@ class H(BaseHTTPRequestHandler):
                 TU.set_teaching(E.rel_to_path(body["rel"]), bool(body.get("on")))
                 self._json(TU.state())
             elif u.path == "/api/tuning/apply":
-                self._json(TU.apply(body["params"], body.get("rels"), body.get("folder")))
+                self._json(TU.apply(body["params"], body.get("rels"), body.get("folder"), body.get("group"), body.get("name")))
+            elif u.path == "/api/tuning/group":
+                self._json(TU.start_grouping(body["folder"]))
             else:
                 self.send_error(404)
         except Exception as e:  # noqa: BLE001

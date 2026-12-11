@@ -283,10 +283,10 @@ def beats_for(song: Path):
 DROP_DEFAULT = {"dens": 0.7, "drm": 0.2, "kick": 0.3, "bass": 0.3, "other": 0.3}
 
 
-def drop_params():
-    """The Drop finder's thresholds: defaults, re-tuned from the Drops Andy marks by hand (drop-tuning.json)."""
+def drop_params(song: Path | None = None):
+    """The Drop finder's thresholds (tunable in the Beat finder, per group)."""
     import tuning
-    return tuning.current()["drop"]
+    return tuning.current(song)["drop"]
 
 
 def _drop_parts(song: Path, beats, downs):
@@ -319,7 +319,7 @@ def suggest_drop(song: Path, beats, downs):
     if not stem_path(song, "drm") or len(beats) < 24:
         return float(downs[0] if len(downs) else beats[0]), "first downbeat (no stems yet)", False
     bars, P = _drop_parts(song, beats, downs)
-    i, flat = _pick_drop(bars, P, drop_params())
+    i, flat = _pick_drop(bars, P, drop_params(song))
     return float(bars[i]), "density finder", flat
 
 
@@ -469,7 +469,10 @@ def clips(song: Path, answers: dict):
     files = {f: (song, t) for t in ("drm", "ton", "vox") if (f := stem_path(song, t)) and "_Silent" not in str(f.parent)}
     aps.CLIP_FOR = lambda typ, base: clip_settings(song.parent, song.stem, typ)
     import tuning
-    aps.PICKUP_BEATS = float(tuning.current()["start"]["pickup"])
+    tp = tuning.current(song)
+    aps.PICKUP_BEATS = float(tp["start"]["pickup"])
+    if (settings().get("group_tuning") or {}):  # a group setting also sets that group's start levels
+        aps.START_DB.update({k: float(tp["start"][k]) for k in ("drm", "ton", "vox")}); aps.START_DB["fill"] = aps.START_DB["drm"]
     aps.warp_stems(song.parent, drm_from=answers.get("drm", "drop"), vt_from=answers.get("vt", "first"),
                    pickup=answers.get("pick", "next"), files=files)
 
@@ -738,7 +741,7 @@ def _drop_and_clips(s, r, marks, answers):
                 drm = stem_path(s, "drm")
                 if drm and mk.get("drop") is not None:
                     _, dd, _ = beats_for(s)
-                    fl = tuning.predict_fill({"fill": tuning._drum16(drm, dd), "downs": list(dd)}, tuning.current(), float(mk["drop"]))
+                    fl = tuning.predict_fill({"fill": tuning._drum16(drm, dd), "downs": list(dd)}, tuning.current(s), float(mk["drop"]))
                     if fl:
                         mk = save_mark(s, fill=fl, fill_how="fill finder")
                         _log(f"{s.name}: fill found {fl[0]:.2f}-{fl[1]:.2f}s")
@@ -766,7 +769,7 @@ def _drop_flags(s, beats, downs, t, how, flat):
         y, sr = sf.read(s, always_2d=True)
         gb, P, lv, st = aps.bar_patterns(y, sr, beats, downs)
         import tuning
-        q = tuning.current()["intro"]
+        q = tuning.current(s)["intro"]
         gi, _ = aps.find_groove(gb, P, lv, st, sim_thr=q["sim"], run=int(q["run"]), loud_frac=q["loud"], max_spread=q["spread"])
         if gi is not None:
             bar_s = 4 * float(np.median(np.diff(beats)))
