@@ -1,0 +1,141 @@
+"""Stem app: one local page for the whole pipeline (ADR 0067-0070).
+
+  cd ~/Documents/Stem\\ Extractor/one-app
+  ~/Documents/Stem\\ Extractor/warp/.venv/bin/python app/server.py
+  then open http://localhost:8770
+
+Environment: STEMAPP_ROOT (library, default /Volumes/Andy 4TB/Music Stems), STEMAPP_STATE (app state on the internal
+disk), STEMAPP_MODAL (modal binary used for the split), STEMAPP_PORT (default 8770).
+Only answers on 127.0.0.1, and every POST must carry the page's own X-Stem-App header, so other web pages can't
+drive it."""
+import json
+import os
+import re
+import sys
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import engine as E  # noqa: E402
+
+PORT = int(os.environ.get("STEMAPP_PORT", "8770"))
+HERE = Path(__file__).resolve().parent
+
+
+class H(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *a):
+        pass
+
+    def _json(self, obj, code=200):
+        b = json.dumps(obj).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(b)))
+        self.end_headers()
+        self.wfile.write(b)
+
+    def _err(self, e, code=400):
+        self._json({"error": f"{e}" if isinstance(e, (ValueError, RuntimeError)) else f"{type(e).__name__}: {e}"}, code)
+
+    def do_GET(self):
+        u = urlparse(self.path)
+        q = {k: v[0] for k, v in parse_qs(u.query).items()}
+        try:
+            if u.path in ("/", "/index.html"):
+                b = (HERE / "index.html").read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Length", str(len(b)))
+                self.end_headers()
+                self.wfile.write(b)
+            elif u.path == "/api/tree":
+                self._json(E.tree())
+            elif u.path == "/api/ls":
+                self._json(E.ls(q.get("rel", "")))
+            elif u.path == "/api/songs-under":
+                self._json({"rels": E.songs_under(q.get("rel", ""))})
+            elif u.path == "/api/tray":
+                self._json({"tray": E.tray(), "job": E.job()})
+            elif u.path == "/api/song":
+                self._json(E.song_info(q["rel"]))
+            elif u.path == "/api/settings":
+                self._json(E.settings())
+            elif u.path == "/api/export-preview":
+                rels = [x["rel"] for x in E.tray() if x["st"] == "done"][:3]
+                self._json({"plan": E.export_plan(rels, {"full": q.get("full", "no")})[:12]})
+            elif u.path == "/audio":
+                self._audio(E.rel_to_path(q["rel"]))
+            else:
+                self.send_error(404)
+        except Exception as e:  # noqa: BLE001
+            self._err(e, 500)
+
+    def _audio(self, p: Path):
+        size = p.stat().st_size
+        rng = self.headers.get("Range")
+        a, b = 0, size - 1
+        if rng:
+            m = re.match(r"bytes=(\d*)-(\d*)", rng)
+            if m:
+                a = int(m[1]) if m[1] else 0
+                b = int(m[2]) if m[2] else size - 1
+        b = min(b, size - 1)
+        self.send_response(206 if rng else 200)
+        self.send_header("Content-Type", "audio/flac" if p.suffix.lower() == ".flac" else "audio/wav")
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(b - a + 1))
+        if rng:
+            self.send_header("Content-Range", f"bytes {a}-{b}/{size}")
+        self.end_headers()
+        with open(p, "rb") as f:
+            f.seek(a)
+            left = b - a + 1
+            while left > 0:
+                chunk = f.read(min(1 << 16, left))
+                if not chunk:
+                    break
+                try:
+                    self.wfile.write(chunk)
+                except (BrokenPipeError, ConnectionResetError):
+                    return
+                left -= len(chunk)
+
+    def do_POST(self):
+        if self.headers.get("X-Stem-App") != "1":
+            return self.send_error(403)
+        u = urlparse(self.path)
+        try:
+            body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+        except json.JSONDecodeError:
+            return self._err(ValueError("bad request"))
+        try:
+            if u.path == "/api/tray/add":
+                self._json({"tray": E.tray_add(body.get("rels", []))})
+            elif u.path == "/api/tray/remove":
+                self._json({"tray": E.tray_remove(body.get("rels", []))})
+            elif u.path == "/api/batch":
+                E.start_batch(body.get("answers", {}))
+                self._json({"ok": True})
+            elif u.path == "/api/export":
+                E.start_export(body.get("answers", {}))
+                self._json({"ok": True})
+            elif u.path == "/api/undo-export":
+                self._json({"restored": E.undo_last_export()})
+            elif u.path == "/api/song/save":
+                self._json(E.save_song(body["rel"], body.get("edit", {})))
+            elif u.path == "/api/settings":
+                self._json(E.save_settings(body))
+            else:
+                self.send_error(404)
+        except Exception as e:  # noqa: BLE001
+            self._err(e, 400 if isinstance(e, (ValueError, RuntimeError)) else 500)
+
+
+if __name__ == "__main__":
+    print(f"Stem app on http://localhost:{PORT}  (library: {E.ROOT})")
+    ThreadingHTTPServer(("127.0.0.1", PORT), H).serve_forever()

@@ -398,9 +398,10 @@ def warp_full(folder, drops_json=None, only=None, half=None, kick_bars=None):
     ledger_f, ledger = _asd_ledger(folder)
     log_f = undo_dir(folder) / "warp-full.json"
     log = {e["song"]: e for e in (json.loads(log_f.read_text()) if log_f.exists() else [])}
-    only = [o.strip().lower() for o in only.split(",")] if only else None
-    for p in sorted(folder.glob("*.flac")):
-        if p.name.startswith("._") or (only and not any(o in p.name.lower() for o in only)):
+    exact = set(only) if isinstance(only, (list, tuple, set)) else None  # the app passes exact file names
+    only = [o.strip().lower() for o in only.split(",")] if isinstance(only, str) and only else None
+    for p in sorted([*folder.glob("*.flac"), *folder.glob("*.wav")]):
+        if p.name.startswith("._") or (only and not any(o in p.name.lower() for o in only)) or (exact is not None and p.name not in exact):
             continue
         asd = p.with_name(p.name + ".asd")
         if asd.exists() and fp.live_saved(asd) and ledger.get(p.name) != _sha(asd):
@@ -427,7 +428,7 @@ def warp_full(folder, drops_json=None, only=None, half=None, kick_bars=None):
             t_drop = float(downs[int(np.argmin(abs(downs - t_drop)))])  # snap to the nearest downbeat of the grid
         # (bass_entry is kept but OFF: Andy 22:27, the 1 is the compositional bar start, not where the bass enters.)
         y, sr = sf.read(p, always_2d=True)
-        if half and any(h.strip().lower() in p.name.lower() for h in half.split(",")):
+        if half is True or (isinstance(half, str) and half and any(h.strip().lower() in p.name.lower() for h in half.split(","))):
             # felt half time (Andy 23:22: Lucille is a swung blues that feels ~76): keep every 2nd beat, on the 1
             b = np.asarray(beats, float)
             k1 = int(np.argmin(abs(b - t_drop)))
@@ -495,7 +496,7 @@ def stem_first_sound(stem, full, thr_db, min_s=None, bleed_db=20.0):
     return None
 
 
-def warp_stems(folder, only=None):
+def warp_stems(folder, only=None, drm_from="drop", vt_from="first", pickup="next", bases=None):
     """Steps 6/7 (Andy 22:42): every stem in FOLDER/Stems is the WHOLE song split, so it takes the full song's
     saved .asd markers unchanged. Its clip start (preview + drag) is the half beat nearest its first sound over the
     stem type's level (drums -20 dB, vox/ton -40 dB), never after the first sound by more than 60 ms. Drums are
@@ -512,7 +513,11 @@ def warp_stems(folder, only=None):
             continue
         base, _, tag = stem.stem.rpartition(" (")
         typ = tag.rstrip(")")
+        if bases is not None and base not in bases:  # the app passes exact song names
+            continue
         full = folder / (base + ".flac")
+        if not full.exists() and (folder / (base + ".wav")).exists():
+            full = folder / (base + ".wav")
         fasd = full.with_name(full.name + ".asd")
         if typ not in START_DB or not fasd.exists():
             print(f"skip {stem.name}: {'unknown type' if typ not in START_DB else 'no full-song warp'}")
@@ -525,7 +530,8 @@ def warp_stems(folder, only=None):
         g = fp.tool("read", fasd)
         mk = g["markers"]
         bs, ts = np.array([m[0] for m in mk], float), np.array([m[1] for m in mk], float)
-        t0 = stem_first_sound(stem, full, START_DB[typ])
+        thr = float(((mark or {}).get("start_db") or {}).get(typ, START_DB[typ]))
+        t0 = stem_first_sound(stem, full, thr)
         # Clip start (Andy 23:22): always on a bar's 1. Drums: the 1 of the main groove (the song's 1.1.1), or the
         # first bar after it if the drums only come in later. Vox/ton: the 1 of the bar holding the first sound; a
         # pickup (first sound in the last beat of a bar) starts on the next 1. Audio before stays in the file.
@@ -537,22 +543,31 @@ def warp_stems(folder, only=None):
             stem.rename(dest / stem.name)
             if sasd.exists():
                 sasd.rename(dest / sasd.name)
-            print(f"{stem.name}: no sound over {START_DB[typ]} dB -> _Silent stems to check")
+            print(f"{stem.name}: no sound over {thr:g} dB -> _Silent stems to check")
             log.append({"stem": stem.name, "silent": True})
             continue
         else:
             b0 = float(np.interp(t0, ts, bs)) + 0.06 / max(1e-3, float(np.median(np.diff(ts) / np.diff(bs))))
             bar = float(np.floor(b0 / 4) * 4)
-            start = bar + 4 if b0 - bar >= 3 else bar
-            if drums:
-                start = 0.0  # drums always start on the song's 1, the main groove (Andy 23:22; quiet drums at 00:24)
-            elif mark:  # Andy's Intro from the review page wins for tonal/vocal stems
-                kind, it = mark.get("intro") or "none", mark.get("intro_time")
+            start = bar + 4 if (b0 - bar >= 3 and (mark or {}).get("pickup", pickup) == "next") else bar
+            m = mark or {}
+            it = m.get("intro_time")
+            ib = float(np.floor(float(np.interp(it, ts, bs)) / 4) * 4) if it is not None and m.get("intro") not in (None, "none") else None
+            # Where clips start (ADR 0070): the batch answers, or the song's own setting from the app.
+            # drums: "drop" (default, the main groove's 1), "intro" (the Intro's bar) or "first" (first hit's bar).
+            # vox/ton: "first" (default, bar of the first sound), "drop" or "intro".
+            how = m.get("drums_from", drm_from) if drums else m.get("vt_from", vt_from)
+            if how == "drop":
+                start = 0.0
+            elif how == "intro":
+                start = ib if ib is not None else (0.0 if drums else max(start, 0.0))
+            elif not drums and mark:  # "first" with a reviewed song: Andy's Intro wins (review page rule)
+                kind = mark.get("intro") or "none"
                 if kind == "none" or it is None:
                     start = max(start, 0.0)
                 elif start < 0:  # nothing of the stem starts before the Intro (earlier sound is bleed)
-                    ib = float(np.interp(it, ts, bs))
-                    start = max(start, round(ib) if kind == "downbeat" else float(np.ceil((ib - 0.01) / 4) * 4))
+                    ib2 = float(np.interp(it, ts, bs))
+                    start = max(start, round(ib2) if kind == "downbeat" else float(np.ceil((ib2 - 0.01) / 4) * 4))
             start = max(start, float(np.ceil(bs[0] / 4) * 4) if bs[0] % 4 else float(bs[0]))
         fp.write_one(stem, mk, "Beats" if drums else "ComplexPro", start, float(bs[-1]),
                      detect={"delta": 0.005, "gap_ms": 20.0, "k": 4} if drums else None)
@@ -564,7 +579,10 @@ def warp_stems(folder, only=None):
         print(f"{stem.name}: first sound {ts0}, clip start beat {start:+g} ({float(np.interp(start, bs, ts)):.2f}s); "
               f"{len(mk)} markers {'= full song' if same else 'DIFFER from full song'}")
         log.append({"stem": stem.name, "first_sound": t0, "start_beat": start, "markers_match": same})
-    (undo_dir(folder) / "warp-stems.json").write_text(json.dumps(log, indent=1))
+    lf = undo_dir(folder) / "warp-stems.json"  # merged, so a one-song run keeps the other songs' entries
+    old = {e["stem"]: e for e in (json.loads(lf.read_text()) if lf.exists() else [])}
+    old.update({e["stem"]: e for e in log})
+    lf.write_text(json.dumps(list(old.values()), indent=1))
 
 
 def _band(mono, sr, lo, hi):

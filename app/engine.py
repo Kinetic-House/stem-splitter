@@ -1,0 +1,811 @@
+"""The stem app's engine (ADR 0067-0070): library, prep tray, the batch run, per-song edits and export.
+
+Rules it keeps:
+- The full song's warp map is only ever written when it doesn't exist yet, or when Andy edits the song (ADR 0069).
+- Stems are never warped on their own: their .asd is a straight copy of the full song's markers (ADR 0069).
+- A batch asks its questions first, then runs without stopping; songs it was unsure about are flagged (ADR 0070).
+- Originals are never edited. App state lives on the internal disk, never in the music folder.
+"""
+from __future__ import annotations
+
+import json
+import os
+import pickle
+import re
+import shutil
+import subprocess
+import sys
+import threading
+import time
+import traceback
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO / "tools"))
+sys.path.insert(0, str(REPO))
+
+ROOT = Path(os.environ.get("STEMAPP_ROOT", "/Volumes/Andy 4TB/Music Stems"))
+STATE = Path(os.environ.get("STEMAPP_STATE", Path.home() / "Documents" / "Stem Extractor" / "state" / "app"))
+MODAL = os.environ.get("STEMAPP_MODAL", str(Path.home() / "Documents" / "Stem Extractor" / "app" / ".venv" / "bin" / "modal"))
+AUDIO = {".flac", ".wav"}
+STEM_TAG = re.compile(r" \((drm|vox|ton|ful|fill|perc|bgv)\)$")
+TYPES = ("drm", "ton", "vox", "fill")
+LOCK = threading.RLock()
+
+DEFAULT_ANSWERS = {"drm": "drop", "vt": "first", "pick": "next", "feel": "auto"}
+DEFAULT_SETTINGS = {
+    "nOrder": "BPM_Key Artist - Song (tag)", "nKey": "A#m", "nBpm": "Whole (118)", "nOff": "On (+1)", "nClash": "V2",
+    "nArt": "Plain (no apostrophes/accents)",
+    "startDb": {"drm": -20, "fill": -20, "vox": -40, "ton": -40},
+    "gainWarnDb": 12,
+}
+
+
+# ---------- small helpers ----------
+def _aps():
+    import app_steps
+    return app_steps
+
+
+def _fp():
+    import format_proof
+    return format_proof
+
+
+def rel_to_path(rel: str) -> Path:
+    p = (ROOT / rel).resolve()
+    if p != ROOT.resolve() and ROOT.resolve() not in p.parents:
+        raise ValueError("outside the library")
+    return p
+
+
+def path_to_rel(p: Path) -> str:
+    return p.resolve().relative_to(ROOT.resolve()).as_posix()
+
+
+def _read(f: Path, default):
+    try:
+        return json.loads(f.read_text())
+    except Exception:
+        return default
+
+
+def _write(f: Path, obj):
+    f.parent.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_suffix(f.suffix + ".tmp")
+    tmp.write_text(json.dumps(obj, indent=1))
+    tmp.replace(f)
+
+
+def settings():
+    s = dict(DEFAULT_SETTINGS)
+    s.update(_read(STATE / "settings.json", {}))
+    return s
+
+
+def save_settings(new: dict):
+    s = settings()
+    s.update(new or {})
+    _write(STATE / "settings.json", s)
+    return s
+
+
+def is_full_song(p: Path) -> bool:
+    if p.suffix.lower() not in AUDIO or p.name.startswith("."):
+        return False
+    return not STEM_TAG.search(p.stem) or p.stem.endswith(" (ful)")
+
+
+def stems_dir(song: Path) -> Path:
+    return song.parent / "Stems"
+
+
+def stem_path(song: Path, typ: str) -> Path | None:
+    for d in (stems_dir(song), stems_dir(song) / "_Silent stems to check"):
+        f = d / f"{song.stem} ({typ}).flac"
+        if f.exists():
+            return f
+    return None
+
+
+def marks_file(folder: Path) -> Path:
+    return _aps().undo_dir(folder) / "marks.json"
+
+
+def load_marks(folder: Path) -> dict:
+    return _read(marks_file(folder), {})
+
+
+def save_mark(song: Path, **kw):
+    with LOCK:
+        m = load_marks(song.parent)
+        e = m.get(song.stem, {})
+        e.update({k: v for k, v in kw.items()})
+        m[song.stem] = e
+        _write(marks_file(song.parent), m)
+        return e
+
+
+# ---------- library ----------
+def tree(max_depth: int = 3):
+    out = []
+
+    def walk(d: Path, depth: int):
+        try:
+            kids = sorted([k for k in d.iterdir() if k.is_dir() and not k.name.startswith(("_", ".")) and k.name != "Stems"],
+                          key=lambda k: k.name.lower())
+        except OSError:
+            return
+        for k in kids:
+            out.append({"rel": path_to_rel(k), "name": k.name, "depth": depth})
+            if depth + 1 < max_depth:
+                walk(k, depth + 1)
+
+    if ROOT.is_dir():
+        out.insert(0, {"rel": "", "name": ROOT.name, "depth": 0})
+        walk(ROOT, 1)
+    return {"root": str(ROOT), "folders": out, "online": ROOT.is_dir()}
+
+
+def song_status(p: Path) -> str:
+    if stem_path(p, "drm") or stem_path(p, "vox") or stem_path(p, "ton"):
+        return "stems ready"
+    return ""
+
+
+def ls(rel: str):
+    d = rel_to_path(rel)
+    files = []
+    if d.is_dir():
+        for p in sorted(d.iterdir(), key=lambda q: q.name.lower()):
+            if p.is_file() and is_full_song(p):
+                files.append({"rel": path_to_rel(p), "name": p.name, "status": song_status(p)})
+    return {"rel": rel, "name": d.name, "files": files}
+
+
+def songs_under(rel: str):
+    d = rel_to_path(rel)
+    out = []
+    for dp, dns, fns in os.walk(d):
+        dns[:] = sorted(n for n in dns if not n.startswith(("_", ".")) and n != "Stems")
+        for n in sorted(fns):
+            p = Path(dp) / n
+            if is_full_song(p):
+                out.append(path_to_rel(p))
+    return out
+
+
+# ---------- prep tray ----------
+def tray():
+    return _read(STATE / "tray.json", [])
+
+
+def _save_tray(t):
+    _write(STATE / "tray.json", t)
+
+
+def tray_add(rels):
+    with LOCK:
+        t = tray()
+        have = {x["rel"] for x in t}
+        for r in rels:
+            p = rel_to_path(r)
+            if r in have or not p.is_file():
+                continue
+            done = bool(song_status(p)) and p.with_name(p.name + ".asd").exists()
+            t.append({"rel": r, "name": p.name, "st": "done" if done else "waiting", "steps": {}, "flags": []})
+            have.add(r)
+        _save_tray(t)
+        return t
+
+
+def tray_remove(rels):
+    with LOCK:
+        t = [x for x in tray() if x["rel"] not in set(rels) or x["st"] == "running"]
+        _save_tray(t)
+        return t
+
+
+def tray_update(rel, **kw):
+    with LOCK:
+        t = tray()
+        for x in t:
+            if x["rel"] == rel:
+                x.update(kw)
+        _save_tray(t)
+
+
+def tray_step(rel, step, val):
+    with LOCK:
+        t = tray()
+        for x in t:
+            if x["rel"] == rel:
+                x.setdefault("steps", {})[step] = val
+        _save_tray(t)
+
+
+# ---------- beats ----------
+def beats_for(song: Path):
+    """Beat This beats + downbeats (cached per folder, same cache as the review page) and the tempo note."""
+    import numpy as np
+    st = _aps().undo_dir(song.parent)
+    cf, nf = st / "beats-cache.pkl", st / "grid-notes.json"
+    with LOCK:
+        cache = pickle.loads(cf.read_bytes()) if cf.exists() else {}
+        notes = _read(nf, {})
+    if song.name not in cache:
+        b, d, note = _fp().song_beats(song)
+        with LOCK:
+            cache = pickle.loads(cf.read_bytes()) if cf.exists() else {}
+            cache[song.name] = (b, d)
+            cf.write_bytes(pickle.dumps(cache))
+            notes = _read(nf, {})
+            notes[song.name] = note
+            _write(nf, notes)
+    b, d = cache[song.name]
+    return np.asarray(b, float), np.asarray(d, float), notes.get(song.name, "")
+
+
+def suggest_drop(song: Path, beats, downs):
+    """Density finder (Dec 11 sweep, best of the tested finders): parts near their groove level, drums on,
+    >= 0.7 x the song's median density in 3 of 4 bars. Returns (time, how, flat)."""
+    import numpy as np
+    aps = _aps()
+    ph = int(np.argmin(abs(beats - downs[len(downs) // 2]))) % 4 if len(downs) else 0
+    bars = beats[ph::4]
+    if not stem_path(song, "drm") or len(bars) < 6:
+        return float(downs[0] if len(downs) else beats[0]), "first downbeat (no stems yet)", False
+    parts = []
+    for tag, band in (("drm", None), ("drm", (20, 150)), ("ton", (20, 150)), ("ton", (150, 8000)), ("vox", None)):
+        f = stem_path(song, tag)
+        parts.append(np.clip(aps.stem_bar_levels(f, bars, band), 0, 1) if f else np.zeros(len(bars) - 1))
+    P = np.vstack(parts)
+    dens = P.sum(axis=0)
+    ok = (dens >= 0.7 * np.median(dens)) & (P[0] >= 0.2)
+    i = next((i for i in range(len(ok) - 3) if ok[i] and ok[i:i + 4].sum() >= 3), 0)
+    flat = float(np.std(dens[: max(8, len(dens) // 3)])) < 0.15 * max(1e-6, float(np.median(dens)))
+    return float(bars[i]), "density finder", bool(flat and i <= 1)
+
+
+# ---------- song view ----------
+def read_asd(audio: Path):
+    asd = audio.with_name(audio.name + ".asd")
+    if not asd.exists():
+        return None
+    try:
+        g = _fp().tool("read", asd)
+    except BaseException as e:  # noqa: BLE001  (tool raises SystemExit on a bad file)
+        return {"error": str(e)}
+    return {"markers": g["markers"], "mode": g["warp"]["Mode"], "start": g["clip"]["LoopStart"],
+            "end": g["clip"]["LoopEnd"], "loop_on": g["clip"]["LoopOn"], "saved": g["default_clip_saved"]}
+
+
+def song_info(rel: str, compute_beats: bool = True):
+    song = rel_to_path(rel)
+    out = {"rel": rel, "name": song.name, "key": key_of(song.stem), "stems": [], "flags": [], "mark": load_marks(song.parent).get(song.stem, {})}
+    full = read_asd(song)
+    out["warp"] = full
+    if compute_beats:
+        try:
+            b, d, note = beats_for(song)
+            out["beats"] = [round(float(x), 4) for x in b]
+            out["downs"] = [round(float(x), 4) for x in d]
+            out["tempo_note"] = note
+            if full is None or "markers" not in (full or {}):
+                t, how, flat = suggest_drop(song, b, d)
+                out["suggested"] = {"t": round(t, 4), "how": how}
+        except Exception as e:  # shown in the page
+            out["beats_error"] = f"{type(e).__name__}: {e}"
+    log = {e["stem"]: e for e in _read(_aps().undo_dir(song.parent) / "warp-stems.json", [])}
+    for typ in TYPES:
+        f = stem_path(song, typ)
+        if not f:
+            continue
+        e = log.get(f.name, {})
+        a = read_asd(f)
+        out["stems"].append({"tag": typ, "rel": path_to_rel(f), "silent": "_Silent" in str(f.parent),
+                             "start_beat": (a or {}).get("start"), "first_sound": e.get("first_sound"),
+                             "match": e.get("markers_match")})
+    for x in tray():
+        if x["rel"] == rel:
+            out["flags"] = x.get("flags", [])
+    return out
+
+
+def key_of(stem: str):
+    m = re.match(r"^([A-G][#b]?m?) - ", stem) or re.search(r" - ([A-G][#b]?m?)$", stem) or re.match(r"^\d+(?:\.\d+)?_([A-G][#b]?m?) ", stem)
+    return m[1] if m else ""
+
+
+# ---------- write the warp (only when missing, or when Andy edits) ----------
+def _ledger_mark(song: Path, rel_name: str, target: Path):
+    aps = _aps()
+    lf, led = aps._asd_ledger(song.parent)
+    led[rel_name] = aps._sha(target)
+    lf.write_text(json.dumps(led, indent=1))
+
+
+def write_full_warp(song: Path, drop_t: float | None, half: bool):
+    """Full-song .asd from Beat This + the Drop. Called by the batch only when no .asd exists yet (ADR 0069)."""
+    aps = _aps()
+    dj = None
+    if drop_t is not None:
+        dj = aps.undo_dir(song.parent) / f"drop-{abs(hash(song.name))}.json"
+        dj.write_text(json.dumps({song.stem: drop_t}))
+    try:
+        aps.warp_full(song.parent, dj, only=[song.name], half=bool(half))
+    finally:
+        if dj and dj.exists():
+            dj.unlink()
+
+
+def clips(song: Path, answers: dict):
+    aps = _aps()
+    sd = settings().get("startDb") or {}
+    aps.START_DB.update({k: float(v) for k, v in sd.items() if k in aps.START_DB})
+    if "drm" in sd:
+        aps.START_DB["fill"] = float(sd["drm"])
+    aps.warp_stems(song.parent, drm_from=answers.get("drm", "drop"), vt_from=answers.get("vt", "first"),
+                      pickup=answers.get("pick", "next"), bases={song.stem})
+
+
+def save_song(rel: str, edit: dict):
+    """Andy's edits from the track view. The only path that rewrites an existing full-song warp (ADR 0069);
+    the stems then get the new copy."""
+    song = rel_to_path(rel)
+    asd = song.with_name(song.name + ".asd")
+    fields = {k: edit[k] for k in ("intro", "intro_time", "drums_from", "vt_from", "pickup", "start_db", "fill") if k in edit}
+    if "drop" in edit:
+        fields["drop"] = edit["drop"]
+    fields["confirmed"] = True
+    mark = save_mark(song, **fields)
+    if edit.get("markers"):
+        mk = sorted([[float(b), float(t)] for b, t in edit["markers"]])
+        if len(mk) < 2:
+            raise ValueError("a warp needs at least two markers")
+        _fp().write_one(song, mk, "ComplexPro", 0.0, mk[-1][0])
+        _ledger_mark(song, song.name, asd)
+    elif edit.get("regrid") or "drop" in edit or "half" in edit:
+        if asd.exists():
+            backup = _aps().undo_dir(song.parent) / "asd-history"
+            backup.mkdir(exist_ok=True)
+            shutil.copy2(asd, backup / f"{song.name}.{int(time.time())}.asd")
+            asd.unlink()  # Andy asked for a new grid: drop the old map (a copy is kept in the history folder)
+        write_full_warp(song, mark.get("drop"), bool(edit.get("half")))
+    clips(song, _read(STATE / "last-answers.json", DEFAULT_ANSWERS))
+    tray_flags_clear(rel)
+    return song_info(rel, compute_beats=False)
+
+
+def tray_flags_clear(rel):
+    tray_update(rel, flags=[], reviewed=True)
+
+
+# ---------- the batch ----------
+JOB = {"running": False, "log": [], "step": "", "song": "", "done": 0, "total": 0, "error": None, "kind": ""}
+
+
+def _log(msg):
+    with LOCK:
+        JOB["log"].append(time.strftime("%H:%M:%S ") + msg)
+        JOB["log"] = JOB["log"][-400:]
+
+
+def job():
+    with LOCK:
+        return dict(JOB, log=JOB["log"][-80:])
+
+
+def start_batch(answers: dict):
+    with LOCK:
+        if JOB["running"]:
+            raise RuntimeError("a run is already going")
+        todo = [x["rel"] for x in tray() if x["st"] in ("waiting", "queued", "failed")]
+        if not todo:
+            raise RuntimeError("nothing waiting in the tray")
+        a = dict(DEFAULT_ANSWERS)
+        a.update(answers or {})
+        _write(STATE / "last-answers.json", a)
+        for r in todo:
+            tray_update(r, st="queued")
+        JOB.update(running=True, log=[], step="", song="", done=0, total=len(todo), error=None, kind="batch")
+    threading.Thread(target=_run_batch, args=(todo, a), daemon=True).start()
+
+
+def _run_batch(rels, answers):
+    try:
+        by_folder = {}
+        for r in rels:
+            by_folder.setdefault(rel_to_path(r).parent, []).append(rel_to_path(r))
+        for folder, songs in by_folder.items():
+            _batch_folder(folder, songs, answers)
+        _log("Batch finished.")
+    except Exception as e:  # noqa: BLE001
+        JOB["error"] = f"{type(e).__name__}: {e}"
+        _log("STOPPED: " + JOB["error"])
+        _log(traceback.format_exc()[-1500:])
+        for r in rels:
+            if next((x for x in tray() if x["rel"] == r and x["st"] in ("queued", "running")), None):
+                tray_update(r, st="failed")
+    finally:
+        JOB["running"] = False
+
+
+def _batch_folder(folder: Path, songs: list[Path], answers: dict):
+    import soundfile as sf
+    _log(f"{folder.name}: {len(songs)} songs")
+    # 1 Check
+    ok = []
+    for s in songs:
+        JOB.update(step="Check", song=s.name)
+        r = path_to_rel(s)
+        tray_update(r, st="running")
+        try:
+            info = sf.info(str(s))
+            if info.frames < info.samplerate * 5:
+                raise ValueError("shorter than 5 s")
+            ok.append(s)
+            tray_step(r, "check", "ok")
+        except Exception as e:  # noqa: BLE001
+            tray_update(r, st="failed", flags=[f"can't read: {e}"])
+            _log(f"skip {s.name}: can't read ({e})")
+    # 2 Grid
+    for s in ok:
+        JOB.update(step="Grid", song=s.name)
+        beats_for(s)
+        tray_step(path_to_rel(s), "grid", "ok")
+    # 3 Split (only songs with no stems yet)
+    need = [s for s in ok if not song_status(s)]
+    if need:
+        JOB.update(step="Split", song=f"{len(need)} songs on Modal")
+        _split(folder, need)
+    for s in ok:
+        tray_step(path_to_rel(s), "split", "ok" if song_status(s) else "failed")
+    # 4 Drop + full-song warp (never rebuilt if it exists, ADR 0069) 5 Clips
+    marks = load_marks(folder)
+    for s in ok:
+        r = path_to_rel(s)
+        if not song_status(s):
+            tray_update(r, st="failed", flags=["split failed"])
+            continue
+        JOB.update(step="Drop + warp", song=s.name)
+        asd = s.with_name(s.name + ".asd")
+        flags = []
+        b, d, note = beats_for(s)
+        if not asd.exists():
+            m = marks.get(s.stem, {})
+            if m.get("confirmed") and m.get("drop") is not None:
+                t, how, flat = float(m["drop"]), "marked by Andy", False
+            else:
+                t, how, flat = suggest_drop(s, b, d)
+                save_mark(s, drop=round(t, 4), drop_how=how, confirmed=False)
+            half = answers.get("feel") == "half"
+            write_full_warp(s, t, half)
+            flags += _drop_flags(s, b, d, t, how, flat)
+        else:
+            _log(f"keep existing warp: {s.name}")
+        if "MISMATCH" in note or "folded" in note or "filled" in note:
+            flags.append("tempo: " + note.split(" (")[0].lower())
+        tray_step(r, "drop", "ok")
+        JOB.update(step="Clips", song=s.name)
+        clips(s, answers)
+        flags += _stem_flags(s)
+        tray_step(r, "clips", "ok")
+        tray_update(r, st="done", flags=flags, reviewed=False)
+        JOB["done"] += 1
+        _log(f"{s.name}: done{' (unsure: ' + '; '.join(flags) + ')' if flags else ''}")
+
+
+def _drop_flags(s, beats, downs, t, how, flat):
+    import numpy as np
+    import soundfile as sf
+    aps = _aps()
+    flags = []
+    if flat:
+        flags.append("no clear Drop")
+    if how.startswith("first downbeat"):
+        flags.append("Drop is a guess")
+    try:
+        y, sr = sf.read(s, always_2d=True)
+        gb, P, lv, st = aps.bar_patterns(y, sr, beats, downs)
+        gi, _ = aps.find_groove(gb, P, lv, st)
+        if gi is not None:
+            bar_s = 4 * float(np.median(np.diff(beats)))
+            if abs(float(gb[gi]) - t) > bar_s * 1.1:
+                flags.append("finders disagree on the Drop")
+    except Exception:
+        pass
+    g = read_asd(s)
+    if g and "markers" in g:
+        mk = g["markers"]
+        bars = (mk[-1][0] - mk[0][0]) / 4
+        if len(mk) > bars / 8 + 3:
+            flags.append("lots of drift markers")
+        # tempo at the Drop vs the whole song
+        import numpy as np
+        bs = np.array([m[0] for m in mk]); ts = np.array([m[1] for m in mk])
+        k = int(np.searchsorted(bs, 0.0))
+        if 0 < k < len(bs) - 1 and len(bs) > 3:
+            local = 60 * (bs[k + 1] - bs[k]) / max(1e-6, ts[k + 1] - ts[k])
+            whole = 60 * (bs[-1] - bs[0]) / max(1e-6, ts[-1] - ts[0])
+            if abs(local / whole - 1) > 0.03:
+                flags.append(f"tempo at Drop {local:.1f} vs {whole:.1f}")
+    return flags
+
+
+def _stem_flags(s):
+    flags = []
+    for typ in ("drm", "vox", "ton"):
+        f = stem_path(s, typ)
+        if f and "_Silent" in str(f.parent):
+            flags.append(f"silent {typ}")
+    flags += gain_flags(s)
+    return flags
+
+
+def stem_level_db(f: Path) -> float:
+    import numpy as np
+    import soundfile as sf
+    acc, n = 0.0, 0
+    for blk in sf.blocks(str(f), blocksize=1 << 18, always_2d=True):
+        acc += float((blk.astype("float64") ** 2).sum()); n += blk.size
+    return 10 * np.log10(acc / max(1, n) + 1e-12)
+
+
+def gain_flags(s: Path):
+    """Gain warning: a stem more than N dB under the folder's median for its type (Preset 1)."""
+    import numpy as np
+    thr = float(settings().get("gainWarnDb", 12))
+    cache_f = _aps().undo_dir(s.parent) / "levels.json"
+    with LOCK:
+        lv = _read(cache_f, {})
+    out = []
+    for typ in ("drm", "vox", "ton"):
+        f = stem_path(s, typ)
+        if not f or "_Silent" in str(f.parent):
+            continue
+        if f.name not in lv:
+            lv[f.name] = stem_level_db(f)
+        same = [v for k, v in lv.items() if k.endswith(f"({typ}).flac")]
+        if len(same) >= 4 and lv[f.name] < float(np.median(same)) - thr:
+            out.append(f"{typ} low")
+    with LOCK:
+        _write(cache_f, lv)
+    return out
+
+
+def _split(folder: Path, songs: list[Path]):
+    """Modal split (warp-first: whole song, untrimmed, FLAC) of just these songs, through a folder of links on the
+    internal disk. Stems land in FOLDER/Stems as 'Song (drm).flac'."""
+    link = STATE / "split" / (folder.name + "-" + str(abs(hash(str(folder))))[:8])
+    if link.exists():
+        shutil.rmtree(link)
+    link.mkdir(parents=True)
+    for s in songs:
+        (link / s.name).symlink_to(s)
+    cmd = [MODAL, "run", str(REPO / "modal_app.py"), "--folder", str(link), "--warp-first", "--fmt", "flac"]
+    _log("split: " + " ".join(cmd[1:]))
+    env = dict(os.environ, PYTHONUNBUFFERED="1")
+    p = subprocess.Popen(cmd, cwd=str(REPO), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
+    for line in p.stdout:
+        line = line.rstrip()
+        if line:
+            _log("  " + line[:300])
+    p.wait()
+    dest = stems_dir(songs[0])
+    dest.mkdir(exist_ok=True)
+    moved = 0
+    for f in link.rglob("*"):
+        if f.is_file() and not f.is_symlink() and f.suffix.lower() in (".flac", ".wav") and STEM_TAG.search(f.stem):
+            sub = dest / "_Silent stems to check" if "_Silent" in str(f.parent) else dest
+            sub.mkdir(exist_ok=True)
+            if not (sub / f.name).exists():
+                shutil.move(str(f), sub / f.name)
+                moved += 1
+    _log(f"split: {moved} stem files moved to {dest}")
+    if p.returncode != 0:
+        _log(f"split: modal exited with {p.returncode}")
+
+
+# ---------- export: rename + tags ----------
+def _parse_full(stem: str):
+    s = re.sub(r" \(ful\)$", "", stem)
+    m = re.match(r"^([A-G][#b]?m?) - (?:(\d+(?:\.\d+)?) - )?(.*)$", s)
+    if m:
+        key, rest = m[1], m[3]
+    else:
+        m = re.match(r"^(.*) - ([A-G][#b]?m?)$", s)
+        key, rest = (m[2], m[1]) if m else ("", s)
+    m = re.match(r"^\d+(?:\.\d+)?_([A-G][#b]?m?) (.*)$", rest)
+    if m:
+        key, rest = key or m[1], m[2]
+    artist, _, title = rest.partition(" - ")
+    if not title:
+        artist, title = "", rest
+    return key, artist.strip(), title.strip()
+
+
+def _bpm(song: Path):
+    g = read_asd(song)
+    if g and "markers" in g and len(g["markers"]) >= 2:
+        mk = g["markers"]
+        return 60 * (mk[-1][0] - mk[0][0]) / max(1e-6, mk[-1][1] - mk[0][1])
+    return None
+
+
+def format_name(key, bpm, artist, title, tag, s=None, offset="", clash=""):
+    from stemsplit import naming
+    s = s or settings()
+    ks = s.get("nKey", "A#m")
+    if key:
+        if ks == "A#min":
+            key = naming.normalise_key(key, "long")
+        elif ks == "Bbm":
+            flats = {"A#": "Bb", "C#": "Db", "D#": "Eb", "F#": "Gb", "G#": "Ab"}
+            root = key[:2] if len(key) > 1 and key[1] == "#" else key[:1]
+            key = flats.get(root, root) + key[len(root):]
+        elif ks.startswith("Camelot"):
+            key = camelot(key)
+        else:
+            key = naming.normalise_key(key, "short")
+    b = "" if bpm is None else (f"{bpm:.2f}" if s.get("nBpm", "").startswith("2") else str(int(round(bpm))))
+    if s.get("nArt", "").startswith("Plain"):
+        artist = naming.plain_part(artist, artist=True) if artist else ""
+        title = naming.plain_part(title) if title else title
+    kb = {"BPM_Key": f"{b or 'x'}_{key or 'x'}", "Key_BPM": f"{key or 'x'}_{b or 'x'}"}
+    order = s.get("nOrder", "BPM_Key Artist - Song (tag)")
+    body = f"{artist} - {title}" if artist else title
+    extra = "".join(" " + x for x in (clash, offset if s.get("nOff", "").startswith("On") else "") if x)
+    if order.startswith("BPM_Key"):
+        return f"{kb['BPM_Key']} {body}{extra} ({tag})"
+    if order.startswith("Key_BPM"):
+        return f"{kb['Key_BPM']} {body}{extra} ({tag})"
+    if order == "Artist - Song - BPM_Key (tag)":
+        return f"{body} - {kb['BPM_Key']}{extra} ({tag})"
+    if order == "Artist - Song - Key_BPM (tag)":
+        return f"{body} - {kb['Key_BPM']}{extra} ({tag})"
+    return f"{body}{' - ' + key if key else ''}{extra} ({tag})"
+
+
+CAMELOT = {"Abm": "1A", "G#m": "1A", "B": "1B", "Ebm": "2A", "D#m": "2A", "F#": "2B", "Gb": "2B", "Bbm": "3A", "A#m": "3A",
+           "Db": "3B", "C#": "3B", "Fm": "4A", "Ab": "4B", "G#": "4B", "Cm": "5A", "Eb": "5B", "D#": "5B", "Gm": "6A",
+           "Bb": "6B", "A#": "6B", "Dm": "7A", "F": "7B", "Am": "8A", "C": "8B", "Em": "9A", "G": "9B", "Bm": "10A",
+           "D": "10B", "F#m": "11A", "Gbm": "11A", "A": "11B", "C#m": "12A", "Dbm": "12A", "E": "12B"}
+
+
+def camelot(key):
+    return CAMELOT.get(key, key)
+
+
+def _offset(stem_f: Path, song: Path):
+    """Signed beat offset of a vox/ton stem's first sound from the nearest downbeat (ADR 0061)."""
+    import numpy as np
+    e = {x["stem"]: x for x in _read(_aps().undo_dir(song.parent) / "warp-stems.json", [])}.get(stem_f.name)
+    g = read_asd(song)
+    if not e or e.get("first_sound") is None or not g or "markers" not in g:
+        return ""
+    bs = np.array([m[0] for m in g["markers"]]); ts = np.array([m[1] for m in g["markers"]])
+    b1 = float(np.interp(e["first_sound"], ts, bs)) % 4
+    b1 = round(b1 * 2) / 2 % 4
+    return _fp().offset_tag(b1)
+
+
+def export_plan(rels, answers):
+    s = settings()
+    plan, taken = [], set()
+    for r in rels:
+        song = rel_to_path(r)
+        key, artist, title = _parse_full(song.stem)
+        bpm = _bpm(song)
+        items = [(stem_path(song, t), t) for t in TYPES]
+        if answers.get("full") == "yes":
+            items.append((song, "ful"))
+        for f, tag in items:
+            if not f or "_Silent" in str(f.parent):
+                continue
+            off = _offset(f, song) if tag in ("vox", "ton") else ""
+            base = format_name(key, bpm, artist, title, tag, s, off)
+            n, k = base, 1
+            while (f.parent / (n + f.suffix)).exists() and (f.parent / (n + f.suffix)) != f or (f.parent / (n + f.suffix)) in taken:
+                k += 1
+                n = format_name(key, bpm, artist, title, tag, s, off, clash={"V2": f"V{k}", "Alt 2": f"Alt {k}"}.get(s.get("nClash", "V2"), f"({k})"))
+            new = f.parent / (n + f.suffix)
+            taken.add(new)
+            if new != f:
+                plan.append({"from": str(f), "to": str(new), "song": r, "tag": tag, "key": key})
+    return plan
+
+
+def live_running():
+    return subprocess.run(["pgrep", "-x", "Live"], capture_output=True).returncode == 0
+
+
+def start_export(answers: dict, rels: list | None = None):
+    with LOCK:
+        if JOB["running"]:
+            raise RuntimeError("a run is already going")
+        t = tray()
+        rels = rels or [x["rel"] for x in t if x["st"] == "done" and not x.get("exported")
+                        and not (answers.get("flagged") == "hold" and x.get("flags") and not x.get("reviewed"))]
+        if not rels:
+            raise RuntimeError("no finished songs to export")
+        if answers.get("live") == "yes" and live_running():
+            raise RuntimeError("Close Ableton Live first: tags can only be written with Live closed")
+        JOB.update(running=True, log=[], step="Rename", song="", done=0, total=len(rels), error=None, kind="export")
+    threading.Thread(target=_run_export, args=(rels, answers), daemon=True).start()
+
+
+def _run_export(rels, answers):
+    try:
+        plan = export_plan(rels, answers)
+        undo = STATE / "exports" / f"export-{time.strftime('%Y%m%d-%H%M%S')}.json"
+        done = []
+        for e in plan:
+            a, b = Path(e["from"]), Path(e["to"])
+            JOB.update(step="Rename", song=b.name)
+            if b.exists():
+                _log(f"skip (name taken): {b.name}")
+                continue
+            a.rename(b)
+            moved = [[str(a), str(b)]]
+            asd_a, asd_b = a.with_name(a.name + ".asd"), b.with_name(b.name + ".asd")
+            if asd_a.exists():
+                asd_a.rename(asd_b)
+                moved.append([str(asd_a), str(asd_b)])
+            done += moved
+            _write(undo, done)
+        _log(f"renamed {len([d for d in done if not d[0].endswith('.asd')])} files (undo: {undo.name})")
+        if answers.get("live") == "yes":
+            JOB.update(step="Live tags", song="")
+            _tags(plan, answers)
+        for r in rels:
+            tray_update(r, exported=True)
+            tray_step(r, "name", "ok")
+            JOB["done"] += 1
+        _log("Export finished.")
+    except Exception as e:  # noqa: BLE001
+        JOB["error"] = f"{type(e).__name__}: {e}"
+        _log("STOPPED: " + JOB["error"])
+    finally:
+        JOB["running"] = False
+
+
+TYPE_TAG = {"drm": "Drums", "vox": "Vocals", "ton": "Tonal", "fill": "Drum Fill", "ful": "Full Song"}
+
+
+def _tags(plan, answers):
+    """Live browser tags (ADR 0062: one key tag like Key|A#m), written after the rename with Live closed."""
+    import tempfile
+    if live_running():
+        raise RuntimeError("Live was opened during the export; tags not written. Close Live and export again.")
+    by_folder = {}
+    for e in plan:
+        to = Path(e["to"])
+        kw = []
+        if e["key"]:
+            kw.append(f"Key|{e['key']}")
+        kw.append(f"Stem|{TYPE_TAG.get(e['tag'], e['tag'])}")
+        by_folder.setdefault(str(to.parent), []).append({"file": to.name, "keywords": kw})
+    for folder, assigns in by_folder.items():
+        with tempfile.TemporaryDirectory() as td:
+            jp = Path(td) / "tags.json"
+            jp.write_text(json.dumps({"folder": folder, "assignments": assigns}, ensure_ascii=False))
+            res = _fp().tool("tags", jp)
+        _log(f"tagged {res.get('files_tagged')} files in {Path(folder).name}")
+
+
+def undo_last_export():
+    files = sorted((STATE / "exports").glob("export-*.json"))
+    if not files:
+        raise RuntimeError("nothing to undo")
+    moves = _read(files[-1], [])
+    back = 0
+    for a, b in reversed(moves):
+        if Path(b).exists() and not Path(a).exists():
+            Path(b).rename(a)
+            back += 1
+    files[-1].rename(files[-1].with_suffix(".undone"))
+    for x in tray():
+        if x.get("exported"):
+            tray_update(x["rel"], exported=False)
+    return back
