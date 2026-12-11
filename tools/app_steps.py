@@ -471,6 +471,7 @@ def warp_full(folder, drops_json=None, only=None, half=None, kick_bars=None):
 
 
 CLIP_FOR = None  # app hook: fn(stem type, song stem) -> clip settings for the .asd (loop brace, launch)
+PICKUP_BEATS = 3.0  # a first sound this many beats or more into a bar is a pickup: the clip starts on the next 1 (tunable)
 START_DB = {"drm": -20.0, "fill": -20.0, "perc": -20.0, "vox": -40.0, "ton": -40.0}  # Preset 1 [stems].start_db
 
 
@@ -557,7 +558,7 @@ def warp_stems(folder, only=None, drm_from="drop", vt_from="first", pickup="next
         else:
             b0 = float(np.interp(t0, ts, bs)) + 0.06 / max(1e-3, float(np.median(np.diff(ts) / np.diff(bs))))
             bar = float(np.floor(b0 / 4) * 4)
-            start = bar + 4 if (b0 - bar >= 3 and (mark or {}).get("pickup", pickup) == "next") else bar
+            start = bar + 4 if (b0 - bar >= PICKUP_BEATS and (mark or {}).get("pickup", pickup) == "next") else bar
             m = mark or {}
             it = m.get("intro_time")
             ib = float(np.floor(float(np.interp(it, ts, bs)) / 4) * 4) if it is not None and m.get("intro") not in (None, "none") else None

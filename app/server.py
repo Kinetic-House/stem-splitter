@@ -18,6 +18,7 @@ from urllib.parse import parse_qs, urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import engine as E  # noqa: E402
+import tuning as TU  # noqa: E402
 
 PORT = int(os.environ.get("STEMAPP_PORT", "8770"))
 HERE = Path(__file__).resolve().parent
@@ -65,6 +66,8 @@ class H(BaseHTTPRequestHandler):
                 self._json(E.song_info(q["rel"]))
             elif u.path == "/api/settings":
                 self._json(E.settings())
+            elif u.path == "/api/tuning":
+                self._json(TU.state())
             elif u.path == "/api/export-preview":
                 rels = [x["rel"] for x in E.tray() if x["st"] == "done"][:3]
                 self._json({"plan": E.export_plan(rels, {"full": q.get("full", "no")})[:12]})
@@ -130,6 +133,20 @@ class H(BaseHTTPRequestHandler):
                 self._json(E.save_song(body["rel"], body.get("edit", {})))
             elif u.path == "/api/settings":
                 self._json(E.save_settings(body))
+            elif u.path == "/api/tuning/score":
+                self._json(TU.score(body.get("params")))
+            elif u.path == "/api/tuning/fit":
+                p = TU.fit(body.get("rule"), body.get("params"))
+                self._json(TU.score(p))
+            elif u.path == "/api/tuning/use":
+                self._json({"params": TU.use(body["params"])})
+            elif u.path == "/api/tuning/preset":
+                self._json({"presets": TU.save_preset(body["name"], body["params"])})
+            elif u.path == "/api/tuning/teach":
+                TU.set_teaching(E.rel_to_path(body["rel"]), bool(body.get("on")))
+                self._json(TU.state())
+            elif u.path == "/api/tuning/apply":
+                self._json(TU.apply(body["params"], body.get("rels"), body.get("folder")))
             else:
                 self.send_error(404)
         except Exception as e:  # noqa: BLE001

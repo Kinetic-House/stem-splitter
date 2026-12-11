@@ -92,6 +92,13 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .prog{height:3px;background:#3a3a3a;border-radius:2px;margin-top:8px}
 .prog div{height:3px;background:#ffa529;border-radius:2px}
 #settings{position:absolute;left:0;right:0;top:44px;z-index:30;max-height:72vh;overflow:auto;background:rgba(38,38,38,.98);border-bottom:1px solid #000;box-shadow:0 12px 28px rgba(0,0,0,.55);display:none}
+#tuner{position:absolute;left:0;right:0;top:44px;z-index:31;max-height:80vh;overflow:auto;background:rgba(38,38,38,.98);border-bottom:1px solid #000;box-shadow:0 12px 28px rgba(0,0,0,.55);display:none;padding:10px 12px}
+#tuner .tgrid{display:grid;grid-template-columns:repeat(4,minmax(200px,1fr));gap:8px;min-width:840px;align-items:start}
+#tuner .card label{display:grid;grid-template-columns:96px 1fr 44px;gap:6px;align-items:center;font-size:12px;margin:4px 0}
+#tuner .card label span.v{text-align:right;font-variant-numeric:tabular-nums;color:#ffd27a}
+#tuner table{border-collapse:collapse;font-size:12px;margin-top:10px;width:100%}
+#tuner td,#tuner th{padding:3px 6px;border-bottom:1px solid #333;text-align:left;white-space:nowrap}
+#tuner .ok{color:#8fd18f}#tuner .no{color:#ff8f8f}#tuner .up{background:rgba(80,160,80,.18)}#tuner .down{background:rgba(200,70,70,.2)}
 #settings .grid{display:grid;grid-template-columns:repeat(4,minmax(200px,1fr));gap:8px;padding:10px;min-width:840px;align-items:start}
 .card{background:#2e2e2e;border-radius:3px;padding:8px;display:flex;flex-direction:column;gap:6px}
 .card h3{margin:0;font-size:12px;color:#eee}.card h3 span{color:#ffa529}
@@ -112,9 +119,11 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
   <input type="range" id="clickvol" min="0" max="100" value="60" aria-label="Metronome volume" title="Metronome volume" style="width:60px">
   <button class="tb go" id="savebtn" title="Save this song's marks and warp, and give the stems the new copy" style="min-height:30px">Save song</button>
   <button class="tb go" id="nextbtn" title="Confirm this song and open the next flagged one" style="min-height:30px">Confirm &amp; next</button>
+  <button class="tb" id="tunebtn" title="Beat finder: the numbers that place the Drop, Intro, Starts, Pickups and Fills" style="min-height:30px">Beat finder</button>
   <button class="tb" id="cog" aria-label="Pipeline settings" title="Pipeline settings" style="min-height:30px;min-width:36px">⚙</button>
 </header>
 <div id="settings"></div>
+<div id="tuner"></div>
 <main>
   <section id="lib" class="pane" aria-label="Library">
     <div id="crumbs"></div>
@@ -262,7 +271,6 @@ function renderJob() {
   $('#jobline').innerHTML = j.running ? `<span style="color:#ffd27a">${esc(j.kind === 'export' ? 'Exporting' : 'Extracting')} · ${esc(j.step)} · ${esc(j.song)}</span><div class="bar"><div style="width:${pct}%"></div></div><span>${j.done}/${j.total}</span><div style="flex:1"></div><button class="tb" id="logbtn">Log</button>`
     : j.error ? `<span style="color:#ff9b9b">Stopped: ${esc(j.error)}</span><div style="flex:1"></div><button class="tb" id="logbtn">Log</button>`
     : (j.log || []).length ? `<span>${esc((j.log || []).slice(-1)[0])}</span><div style="flex:1"></div><button class="tb" id="logbtn">Log</button><button class="tb" id="undobtn" title="Put the last export's names back">Undo export</button>` : '<span>Drag songs or folders into the tray, then Start extracting.</span>';
-  if (j.learn && j.learn.of) $('#jobline').insertAdjacentHTML('afterbegin', `<span title="Every Drop you place by hand re-tunes the Drop finder" style="color:#9fd39f">Learned from ${j.learn.of} of your Drops · now right on ${j.learn.right}</span>`);
   $('#log').textContent = (j.log || []).join('\n');
 }
 $('#jobline').addEventListener('click', async (e) => {
@@ -339,6 +347,70 @@ function nameExample(s) {
   const clash = s.nClash === '(2)' ? ' (2)' : ' ' + s.nClash;
   return [one('drm', ''), one('vox', (s.nOff || '').startsWith('On') ? ' +1' : ''), one('ton', ''), one('ton', clash)].join('\n');
 }
+// ---------- Beat finder: tunable numbers, scored live against the songs Andy teaches it with ----------
+const TUNE_LABELS = { drop: ['Drop (1.1.1)', { kick: 'Kick in', bass: 'Bass in', other: 'Other instruments', drm: 'Drums overall', dens: 'Everything (× usual)' }],
+  intro: ['Intro', { sim: 'Like the groove', run: 'Bars in a row', loud: 'Loudness', spread: 'Tempo wobble' }],
+  start: ['Clip Starts + Pickup', { drm: 'Drums level dB', ton: 'Tonal level dB', vox: 'Vocal level dB', pickup: 'Pickup from beat' }],
+  fill: ['Drum fill', { on: 'Find fills', ratio: 'Fill strength' }] };
+const RULE_NAME = { drop: 'Drop', intro: 'Intro', start_drm: 'drm Start', start_ton: 'ton Start', start_vox: 'vox Start', fill: 'Fill' };
+async function openTuner() {
+  S.tune = await api('/api/tuning'); S.tuneP = JSON.parse(JSON.stringify(S.tune.params)); S.tunePrev = null;
+  $('#tuner').style.display = 'block'; $('#tunebtn').classList.add('on'); await tuneScore();
+}
+let tuneT = 0;
+function tuneLater() { clearTimeout(tuneT); tuneT = setTimeout(tuneScore, 150); }
+async function tuneScore() { const r = await api('/api/tuning/score', { params: S.tuneP }); S.tunePrev = S.tuneScore; S.tuneScore = r; renderTuner(); }
+const fmtT = (v) => v == null ? 'none' : Array.isArray(v) ? v.map((x) => (+x).toFixed(2)).join('–') + 's' : (+v).toFixed(2);
+function renderTuner() {
+  const t = S.tune, p = S.tuneP, sc = S.tuneScore || { songs: [], right: 0, of: 0 }, prev = {};
+  (S.tunePrev ? S.tunePrev.songs : []).forEach((r) => Object.entries(r.rules || {}).forEach(([k, v]) => { prev[r.song + k] = v.ok; }));
+  const slider = (fam, k) => { const rg = t.ranges[fam][k] || [0, 1], lo = Math.min(...rg), hi = Math.max(...rg), st = fam === 'intro' && k === 'run' ? 1 : fam === 'start' && k !== 'pickup' ? 1 : (hi - lo) / 40;
+    if (fam === 'fill' && k === 'on') return `<label>${TUNE_LABELS[fam][1][k]}<input type="checkbox" data-f="${fam}" data-k="${k}" ${p[fam][k] ? 'checked' : ''}><span></span></label>`;
+    return `<label title="${esc(fam + '.' + k)}">${TUNE_LABELS[fam][1][k]}<input type="range" min="${lo}" max="${hi}" step="${st}" value="${p[fam][k]}" data-f="${fam}" data-k="${k}"><span class="v">${+(+p[fam][k]).toFixed(2)}</span></label>`; };
+  const presetOpts = Object.keys(t.presets || {}).map((n) => `<option>${esc(n)}</option>`).join('');
+  const cols = Object.keys(TUNE_LABELS).map((fam) => `<div class="card"><h3>${TUNE_LABELS[fam][0]}</h3>${Object.keys(TUNE_LABELS[fam][1]).filter((k) => k in p[fam]).map((k) => slider(fam, k)).join('')}
+    <div style="display:flex;gap:6px;margin-top:6px"><button class="tb" data-fit="${fam}" title="Find the numbers that match your marks best">Fit to my marks</button><button class="tb" data-reset="${fam}">Default</button></div></div>`).join('');
+  const rules = Object.keys(RULE_NAME);
+  const rows = sc.songs.map((r) => `<tr><td title="${esc(r.song)}">${esc(r.song.replace(/\.(flac|wav)$/i, ''))}</td>${r.error ? `<td colspan="${rules.length}" class="no">${esc(r.error)}</td>` : rules.map((k) => { const v = (r.rules || {})[k]; if (!v) return '<td style="color:#666">·</td>';
+    const ch = prev[r.song + k] === undefined || prev[r.song + k] === v.ok ? '' : v.ok ? 'up' : 'down';
+    return `<td class="${v.ok ? 'ok' : 'no'} ${ch}" title="App ${fmtT(v.app)} · you ${fmtT(v.andy)}">${v.ok ? '✓' : '✗'} <span style="color:#999">${fmtT(v.app)}${v.ok ? '' : ' (you ' + fmtT(v.andy) + ')'}</span></td>`; }).join('')}</tr>`).join('');
+  $('#tuner').innerHTML = `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
+      <b style="font-size:14px">Beat finder</b>
+      <span style="color:${sc.of && sc.right === sc.of ? '#8fd18f' : '#ffd27a'}">${sc.of ? `Right on ${sc.right} of ${sc.of} of your marks` : 'No teaching songs yet: open a song, press Teach, place its markers and Save'} · ${(t.teach || []).length} teaching song${(t.teach || []).length === 1 ? '' : 's'}</span>
+      <div style="flex:1"></div>
+      <select class="sel" id="tunepreset"><option value="">Setting…</option>${presetOpts}</select>
+      <button class="tb" id="tunesave">Save as…</button>
+      <button class="tb go" id="tuneapply">Apply…</button>
+      <button class="tb" id="tuneclose" aria-label="Close">✕</button></div>
+    <div class="tgrid">${cols}</div>
+    <table><tr><th>Teaching song</th>${rules.map((k) => `<th>${RULE_NAME[k]}</th>`).join('')}</tr>${rows || '<tr><td colspan="7" style="color:#888">Mark 3 to 5 songs that sound alike: open each, press Teach, place the Drop (1.1.1), the Intro, Starts and Fill as they should be, and Save.</td></tr>'}</table>`;
+}
+$('#tuner').addEventListener('input', (e) => { const el = e.target; if (!el.dataset.f) return; S.tuneP[el.dataset.f][el.dataset.k] = el.type === 'checkbox' ? (el.checked ? 1 : 0) : +el.value; const v = el.parentElement.querySelector('.v'); if (v) v.textContent = +(+el.value).toFixed(2); tuneLater(); });
+$('#tuner').addEventListener('change', (e) => { if (e.target.id === 'tunepreset' && e.target.value) { S.tuneP = JSON.parse(JSON.stringify(S.tune.presets[e.target.value])); tuneScore(); } });
+$('#tuner').addEventListener('click', async (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'tuneclose') { $('#tuner').style.display = 'none'; $('#tunebtn').classList.remove('on'); return; }
+  if (b.dataset.fit) { b.textContent = 'Fitting…'; const r = await api('/api/tuning/fit', { rule: b.dataset.fit, params: S.tuneP }); S.tuneP = r.params; S.tunePrev = S.tuneScore; S.tuneScore = r; renderTuner(); return; }
+  if (b.dataset.reset) { S.tuneP[b.dataset.reset] = JSON.parse(JSON.stringify(S.tune.defaults[b.dataset.reset])); tuneScore(); return; }
+  if (b.id === 'tunesave') { const n = prompt('Name this setting (e.g. Motown):'); if (!n) return; const r = await api('/api/tuning/preset', { name: n, params: S.tuneP }); S.tune.presets = r.presets; renderTuner(); toast(`Saved "${n}"`); return; }
+  if (b.id === 'tuneapply') { tuneApplyMenu(b); return; }
+  if (b.dataset.apply) {
+    const mode = b.dataset.apply, folder = S.song ? S.song.split('/').slice(0, -1).join('/') : null;
+    const rels = mode === 'picked' ? (S.picked.length ? S.picked : S.song ? [S.song] : []) : null;
+    if (mode === 'later') { await api('/api/tuning/use', { params: S.tuneP }); toast('These numbers are used from the next batch on.'); }
+    else { if (!confirm(`Re-run the finders with these numbers on ${mode === 'folder' ? 'every song in ' + folder : rels.length + ' song(s)'}? Songs you confirmed by hand are left alone; old warps are kept in the history.`)) return;
+      const r = await api('/api/tuning/apply', { params: S.tuneP, rels, folder: mode === 'folder' ? folder : null }); toast(`${r.requeued} song(s) re-running${r.kept_confirmed ? `, ${r.kept_confirmed} confirmed left alone` : ''}${r.started ? '' : ' (they start when the current run ends)'}.`, 6000); refreshTray(); }
+    $('#tunemenu') && $('#tunemenu').remove(); }
+});
+function tuneApplyMenu(b) {
+  if ($('#tunemenu')) return $('#tunemenu').remove();
+  const n = S.picked.length > 1 ? S.picked.length : S.song ? 1 : 0, folder = S.song ? S.song.split('/').slice(-2, -1)[0] : null;
+  b.insertAdjacentHTML('afterend', `<div class="pop" id="tunemenu" style="right:12px;top:44px">
+    <button class="tb" data-apply="picked" ${n ? '' : 'disabled'}>The ${n > 1 ? n + ' songs picked in the library' : 'open song'}</button>
+    <button class="tb" data-apply="folder" ${folder ? '' : 'disabled'}>Every song in ${esc(folder || 'the folder')}</button>
+    <button class="tb" data-apply="later">Save for the next batches only</button></div>`);
+}
+$('#tunebtn').onclick = () => ($('#tuner').style.display === 'block' ? ($('#tuner').style.display = 'none', $('#tunebtn').classList.remove('on')) : openTuner());
 function renderSettings() {
   const s = S.settings, sel = (k, opts, v) => `<select class="sel" data-k="${k}">${opts.map((o) => `<option ${String(o) === String(v) ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
   $('#settings').innerHTML = `<div class="grid">
@@ -442,6 +514,7 @@ function buildTrack() {
     <button class="tb" id="halfbtn" title="Re-grid at half the tempo">÷2</button><button class="tb" id="dblbtn" title="Re-grid at the normal tempo">×2</button>
     <div style="display:flex;gap:2px">${['Full', 'Layers', 'Lanes'].map((v) => `<button class="tb ${S.view === v ? 'on' : ''}" data-view="${v}">${v}</button>`).join('')}</div>
     <div style="display:flex;gap:2px;align-items:center"><button class="tb" id="zout" aria-label="Zoom out">−</button><button class="tb" id="zin" aria-label="Zoom in">+</button><button class="tb" id="zfit" title="Whole song">↔</button><span id="spantxt" style="color:#a3a3a3;min-width:60px"></span></div>
+    <button class="tb ${(S.tune && S.tune.teach || []).includes(S.song) ? 'on' : ''}" id="teachbtn" title="Teach the beat finder from this song: place its Drop, Intro, Starts and Fill by hand and save">Teach</button>
     <button class="tb" id="fillbtn" title="${m.fill ? 'Remove the Fill and its (fill) file' : 'Add a Fill box one bar before the Drop; drag it and its edges'}">${m.fill ? 'Remove Fill' : '+ Fill'}</button>
     <span style="position:relative"><button class="tb" id="launchbtn" aria-expanded="false">Launch ▾</button><div class="pop" id="launchpop" style="display:none;top:30px;left:0"></div></span>
     <span id="seltxt" style="color:#ffd27a"></span>
@@ -551,9 +624,11 @@ function onLoopPointer(e) {
   const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); if (!moved && mode !== 'new') { S.edit.loop_on = !loopOn(); S.dirty = true; draw(); updateHdr(); } };
   addEventListener('pointermove', mv); addEventListener('pointerup', up);
 }
-function onSongbar(e) {
+async function onSongbar(e) {
   const b = e.target.closest('button'); if (!b) return;
   if (b.id === 'launchbtn') { const p = $('#launchpop'); const open = p.style.display === 'none'; p.style.display = open ? 'grid' : 'none'; b.setAttribute('aria-expanded', open); return; }
+  if (b.id === 'teachbtn') { const on = !(S.tune && (S.tune.teach || []).includes(S.song)); S.tune = await api('/api/tuning/teach', { rel: S.song, on }); b.classList.toggle('on', on);
+    toast(on ? 'Teaching song: place its Drop, Intro, Starts and Fill by hand, then Save. The Beat finder scores its numbers against it.' : 'No longer a teaching song.', 6000); if ($('#tuner').style.display === 'block') openTuner(); return; }
   if (b.id === 'fillbtn') {
     if (M().fill) { S.edit.fill = null; S.sel = 'drop'; } else { S.edit.fill = [secAt(-4), secAt(0)]; S.sel = 'fill'; }
     S.dirty = true; buildTrack(); draw(); toast(S.edit.fill ? 'Fill added: drag the box and its edges, then Save song to cut the (fill) file.' : 'Fill removed: Save song to delete its (fill) file.'); return;
@@ -1081,6 +1156,7 @@ addEventListener('beforeunload', (e) => { if (S.dirty) { e.preventDefault(); e.r
 (async function init() {
   applySizes();
   try { S.settings = await api('/api/settings'); renderSettings(); } catch (x) {}
+  try { S.tune = await api('/api/tuning'); } catch (x) {}
   await refreshTray();
   try { await loadTree(); } catch (x) { $('#tree').innerHTML = `<div class="empty">${esc(x.message)}</div>`; }
   $('#track').innerHTML = '<div class="empty">Click a song in the library or the tray to see its waveform.</div>';

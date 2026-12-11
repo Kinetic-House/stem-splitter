@@ -1,0 +1,296 @@
+"""Tunable beat finder (Andy 2026-12-11): every rule that places a marker runs on numbers Andy can see and set.
+He teaches it by placing the markers himself on 3-5 songs (Drop, Intro, clip Starts/Pickup, drum Fill); the app
+keeps what it heard on those songs (features), scores any set of numbers against his marks live, fits the numbers
+that reproduce them, and saves them as a named setting he can apply to other songs."""
+from __future__ import annotations
+
+import hashlib
+import itertools
+import json
+import time
+from pathlib import Path
+
+import numpy as np
+
+import engine as E
+
+# ---------- the numbers ----------
+DEFAULTS = {
+    "drop": {"dens": 0.7, "drm": 0.2, "kick": 0.3, "bass": 0.3, "other": 0.3},
+    "intro": {"sim": 0.7, "run": 16, "loud": 0.3, "spread": 0.06},
+    "start": {"drm": -20.0, "ton": -40.0, "vox": -40.0, "pickup": 3.0},
+    "fill": {"on": 1, "ratio": 0.8},
+}
+RANGES = {  # slider ranges and fit grids
+    "drop": {"dens": [0.4, 0.5, 0.6, 0.7, 0.8, 0.9], "drm": [0.1, 0.2, 0.3, 0.4], "kick": [0.1, 0.2, 0.3, 0.4, 0.5, 0.6],
+             "bass": [0.1, 0.2, 0.3, 0.4, 0.5, 0.6], "other": [0.1, 0.2, 0.3, 0.4, 0.5, 0.6]},
+    "intro": {"sim": [0.5, 0.6, 0.7, 0.8, 0.9], "run": [4, 8, 12, 16], "loud": [0.1, 0.2, 0.3, 0.5], "spread": [0.04, 0.06, 0.1]},
+    "start": {"drm": [-15.0, -20.0, -25.0, -30.0], "ton": [-30.0, -35.0, -40.0, -45.0, -50.0], "vox": [-30.0, -35.0, -40.0, -45.0, -50.0],
+              "pickup": [2.0, 2.5, 3.0, 3.5]},
+    "fill": {"ratio": [0.4, 0.5, 0.6, 0.8, 1.0, 1.2, 1.5, 2.0]},
+}
+LEVELS = [-15.0, -20.0, -25.0, -30.0, -35.0, -40.0, -45.0, -50.0]
+TEACH = E.STATE / "teach"
+
+
+def current() -> dict:
+    """The numbers the batch uses now: defaults, then the saved tuning in Settings."""
+    p = json.loads(json.dumps(DEFAULTS))
+    for k, v in (E.settings().get("tuning") or {}).items():
+        if k in p:
+            p[k].update(v)
+    return p
+
+
+def presets() -> dict:
+    return E.settings().get("tunings") or {}
+
+
+def save_preset(name: str, params: dict):
+    t = presets()
+    t[name] = params
+    E.save_settings({"tunings": t})
+    return t
+
+
+def use(params: dict):
+    """Make these the numbers the batch uses (and keep the start levels in the app's start_db setting)."""
+    E.save_settings({"tuning": params, "startDb": {k: params["start"][k] for k in ("drm", "ton", "vox")}})
+    return current()
+
+
+# ---------- what the app hears on a teaching song ----------
+def _key(song: Path) -> str:
+    return hashlib.sha1(str(song).encode()).hexdigest()[:16]
+
+
+def features(song: Path, refresh=False) -> dict:
+    """Everything the rules look at, kept so scoring new numbers is instant."""
+    f = TEACH / (_key(song) + ".json")
+    if f.exists() and not refresh:
+        return json.loads(f.read_text())
+    import soundfile as sf
+    aps = E._aps()
+    b, d, _ = E.beats_for(song)
+    b = np.asarray(b, float); d = np.asarray(d, float)
+    out = {"song": str(song), "beats": np.round(b, 4).tolist(), "downs": np.round(d, 4).tolist(), "at": time.time()}
+    if E.stem_path(song, "drm"):
+        bars, P = E._drop_parts(song, b, d)
+        out["drop"] = {"bars": np.round(bars, 4).tolist(), "P": np.round(P, 3).tolist()}
+    y, sr = sf.read(song, always_2d=True)
+    gb, GP, lv, st = aps.bar_patterns(y, sr, b, d)
+    out["intro"] = {"bars": np.round(np.asarray(gb), 4).tolist(), "P": np.round(GP, 4).tolist(),
+                    "loud": np.round(lv, 6).tolist(), "steady": np.round(st, 4).tolist()}
+    first = {}
+    for t in ("drm", "ton", "vox"):
+        p = E.stem_path(song, t)
+        if p and "_Silent" not in str(p.parent):
+            first[t] = {str(int(l)): aps.stem_first_sound(p, song, l) for l in LEVELS}
+    out["first"] = first
+    drm = E.stem_path(song, "drm")
+    if drm:
+        out["fill"] = _drum16(drm, d)
+    TEACH.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(out))
+    return out
+
+
+def _drum16(drm: Path, downs) -> list:
+    """Drum stem energy at each 16th of each bar (n bars x 16), the fill finder's input."""
+    import soundfile as sf
+    y, sr = sf.read(drm, always_2d=True)
+    m = y.mean(axis=1)
+    rows = []
+    for a, b in zip(downs[:-1], downs[1:]):
+        e = np.linspace(a, b, 17)
+        rows.append([float(np.sqrt(np.mean(m[int(x * sr):max(int(z * sr), int(x * sr) + 1)] ** 2))) for x, z in zip(e[:-1], e[1:])])
+    return np.round(np.array(rows), 6).tolist()
+
+
+def truth(song: Path) -> dict:
+    """Andy's own marks on the song (only what he set by hand counts)."""
+    m = E.load_marks(song.parent).get(song.stem, {})
+    if not m.get("confirmed"):
+        return {}
+    t = {}
+    if m.get("drop") is not None:
+        t["drop"] = float(m["drop"])
+    if m.get("intro") not in (None, "none") and m.get("intro_time") is not None:
+        t["intro"] = float(m["intro_time"])
+    for k, v in (m.get("starts") or {}).items():
+        if k in ("drm", "ton", "vox") and v is not None:
+            t.setdefault("starts", {})[k] = float(v)
+    if m.get("fill"):
+        t["fill"] = [float(x) for x in m["fill"]]
+    return t
+
+
+# ---------- the rules, run on stored features ----------
+def _bar_s(beats):
+    return 4 * float(np.median(np.diff(beats))) if len(beats) > 1 else 2.0
+
+
+def predict_drop(F, prm):
+    if "drop" not in F:
+        return None
+    bars = np.array(F["drop"]["bars"]); P = np.array(F["drop"]["P"])
+    i, _ = E._pick_drop(bars, P, prm["drop"])
+    return float(bars[i])
+
+
+def predict_intro(F, prm, drop_t):
+    if drop_t is None:
+        return None
+    aps = E._aps()
+    I = F["intro"]; q = prm["intro"]
+    gi, _ = aps.find_groove(np.array(I["bars"]), np.array(I["P"]), np.array(I["loud"]), np.array(I["steady"]),
+                            sim_thr=q["sim"], run=int(q["run"]), loud_frac=q["loud"], max_spread=q["spread"])
+    if gi is None:
+        return None
+    g = float(I["bars"][gi]); beats = np.array(F["beats"])
+    if g >= drop_t - _bar_s(beats) * 1.1:
+        return None
+    ig, it = int(np.argmin(abs(beats - g))), int(np.argmin(abs(beats - drop_t)))
+    ib = int(round((ig - it) / 4) * 4)
+    return float(beats[it + ib]) if it + ib >= 0 and ib < 0 else None
+
+
+def _beat_of(beats, drop_t, t):
+    """Beat number of time t on a straight-ish grid counted from the Drop (the song's 1.1.1)."""
+    i0 = int(np.argmin(abs(beats - drop_t)))
+    return float(np.interp(t, beats, np.arange(len(beats)) - i0))
+
+
+def predict_start(F, prm, tag, drop_t):
+    """Bar of the stem's first sound over its level; a first sound in the bar's last beat(s) starts on the next 1."""
+    fs = (F.get("first") or {}).get(tag)
+    if not fs or drop_t is None:
+        return None
+    lv = prm["start"][tag]
+    t0 = fs.get(str(int(min(LEVELS, key=lambda l: abs(l - lv)))))
+    if t0 is None:
+        return None
+    b0 = _beat_of(np.array(F["beats"]), drop_t, t0)
+    bar = float(np.floor(b0 / 4) * 4)
+    return bar + 4 if b0 - bar >= prm["start"]["pickup"] else bar
+
+
+def predict_fill(F, prm, drop_t):
+    """Fill finder: the drum energy in the last beats before the Drop, against the song's usual bar at those 16ths.
+    The longest span (4, 2 or 1 beat) that departs from the groove by more than `ratio` is the fill, to the Drop."""
+    if not prm["fill"].get("on") or drop_t is None or not F.get("fill"):
+        return None
+    R = np.array(F["fill"]); downs = np.array(F["downs"])
+    k = int(np.argmin(abs(downs - drop_t)))
+    if k < 1 or k - 1 >= len(R):
+        return None
+    ref = np.median(R[len(R) // 3:], axis=0) + 1e-9
+    row = R[k - 1]
+    for beats_n in (4, 2, 1):
+        s = 16 - 4 * beats_n
+        dev = float(np.mean(np.abs(row[s:] - ref[s:])) / np.mean(ref[s:]))
+        if dev >= prm["fill"]["ratio"]:
+            bar0, bar1 = float(downs[k - 1]), float(downs[k])
+            return [round(bar0 + (bar1 - bar0) * s / 16, 3), round(bar1, 3)]
+    return None
+
+
+# ---------- scoring against Andy's marks ----------
+def score(params=None, songs=None):
+    """Per teaching song and rule: right / wrong / not marked, for these numbers."""
+    prm = params or current()
+    rows = []
+    for song in songs or teaching_songs():
+        song = Path(song)
+        try:
+            F = features(song)
+        except Exception as e:  # noqa: BLE001
+            rows.append({"song": song.name, "error": str(e)[:120]}); continue
+        T = truth(song); beats = np.array(F["beats"]); bs = _bar_s(beats)
+        r = {"song": song.name, "rel": E.path_to_rel(song) if hasattr(E, "path_to_rel") else str(song), "rules": {}}
+        dt = predict_drop(F, prm)
+        if "drop" in T:
+            r["rules"]["drop"] = {"ok": dt is not None and abs(dt - T["drop"]) < 0.3 * bs, "app": dt, "andy": T["drop"]}
+        drop_ref = T.get("drop", dt)
+        it = predict_intro(F, prm, drop_ref)
+        if "drop" in T:  # an unmarked Intro on a marked song means "no Intro"
+            want = T.get("intro")
+            ok = (it is None and want is None) or (it is not None and want is not None and abs(it - want) < 0.3 * bs)
+            r["rules"]["intro"] = {"ok": ok, "app": it, "andy": want}
+        for tag, want in (T.get("starts") or {}).items():
+            st = predict_start(F, prm, tag, drop_ref)
+            r["rules"]["start_" + tag] = {"ok": st is not None and abs(st - want) < 0.5, "app": st, "andy": want}
+        if "drop" in T:
+            fl = predict_fill(F, prm, drop_ref); want = T.get("fill")
+            ok = (fl is None and want is None) or (fl is not None and want is not None and abs(fl[0] - want[0]) < 0.3 * bs / 4 + 0.15)
+            r["rules"]["fill"] = {"ok": ok, "app": fl, "andy": want}
+        rows.append(r)
+    right = sum(v["ok"] for r in rows for v in r.get("rules", {}).values())
+    total = sum(len(r.get("rules", {})) for r in rows)
+    return {"right": right, "of": total, "songs": rows, "params": prm}
+
+
+def fit(rule: str | None = None, base=None):
+    """The numbers closest to the current ones that get the most of Andy's marks right, rule by rule."""
+    prm = json.loads(json.dumps(base or current()))
+    songs = teaching_songs()
+    for fam in ([rule] if rule else ["drop", "intro", "start", "fill"]):
+        keys = list(RANGES[fam])
+        best, best_n, best_d = dict(prm[fam]), -1, 1e9
+        for vals in itertools.product(*(RANGES[fam][k] for k in keys)):
+            cand = json.loads(json.dumps(prm)); cand[fam].update(dict(zip(keys, vals)))
+            s = score(cand, songs)
+            n = sum(v["ok"] for r in s["songs"] for k2, v in r.get("rules", {}).items() if k2.split("_")[0] == fam)
+            dist = sum(abs(cand[fam][k] - prm[fam][k]) / (max(RANGES[fam][k]) - min(RANGES[fam][k]) or 1) for k in keys)
+            if n > best_n or (n == best_n and dist < best_d):
+                best, best_n, best_d = dict(cand[fam]), n, dist
+        prm[fam] = best
+    return prm
+
+
+# ---------- teaching songs ----------
+def teaching_songs():
+    return [Path(p) for p in (E.settings().get("teach") or []) if Path(p).exists()]
+
+
+def set_teaching(song: Path, on: bool):
+    t = [p for p in (E.settings().get("teach") or []) if p != str(song)]
+    if on:
+        t.append(str(song))
+        features(song, refresh=True)
+    E.save_settings({"teach": t})
+    return t
+
+
+def state():
+    return {"params": current(), "defaults": DEFAULTS, "ranges": RANGES, "presets": presets(),
+            "teach": [E.path_to_rel(p) for p in teaching_songs()]}
+
+
+def apply(params: dict, rels=None, folder=None):
+    """Use these numbers, and re-run the finders on the chosen songs (or a whole folder). Songs Andy confirmed by
+    hand are never touched; for the rest the old warp is kept in the folder's history, then the batch re-grids them."""
+    import shutil
+    use(params)
+    if folder:
+        rels = [x["rel"] for x in E.tray() if x["rel"].startswith(folder.rstrip("/") + "/")]
+    todo, kept = [], []
+    for r in rels or []:
+        song = E.rel_to_path(r)
+        m = E.load_marks(song.parent).get(song.stem, {})
+        if m.get("confirmed"):
+            kept.append(r); continue
+        asd = song.with_name(song.name + ".asd")
+        if asd.exists():
+            bk = E._aps().undo_dir(song.parent) / "asd-history"; bk.mkdir(exist_ok=True)
+            shutil.copy2(asd, bk / f"{song.name}.{int(time.time())}.asd")
+            asd.unlink()
+        E.save_mark(song, drop=None, intro=None, intro_time=None, intro_beat=None,
+                    **({"fill": None} if m.get("fill_how") == "fill finder" else {}))
+        E.tray_update(r, st="waiting", flags=[], reviewed=False)
+        todo.append(r)
+    started = False
+    if todo and not E.JOB["running"]:
+        E.start_batch(E._read(E.STATE / "last-answers.json", {}))
+        started = True
+    return {"requeued": len(todo), "kept_confirmed": len(kept), "started": started}

@@ -285,9 +285,8 @@ DROP_DEFAULT = {"dens": 0.7, "drm": 0.2, "kick": 0.3, "bass": 0.3, "other": 0.3}
 
 def drop_params():
     """The Drop finder's thresholds: defaults, re-tuned from the Drops Andy marks by hand (drop-tuning.json)."""
-    p = dict(DROP_DEFAULT)
-    p.update(_read(STATE / "drop-tuning.json", {}).get("params", {}))
-    return p
+    import tuning
+    return tuning.current()["drop"]
 
 
 def _drop_parts(song: Path, beats, downs):
@@ -469,6 +468,8 @@ def clips(song: Path, answers: dict):
         aps.START_DB["fill"] = float(sd["drm"])
     files = {f: (song, t) for t in ("drm", "ton", "vox") if (f := stem_path(song, t)) and "_Silent" not in str(f.parent)}
     aps.CLIP_FOR = lambda typ, base: clip_settings(song.parent, song.stem, typ)
+    import tuning
+    aps.PICKUP_BEATS = float(tuning.current()["start"]["pickup"])
     aps.warp_stems(song.parent, drm_from=answers.get("drm", "drop"), vt_from=answers.get("vt", "first"),
                    pickup=answers.get("pick", "next"), files=files)
 
@@ -485,9 +486,9 @@ def save_song(rel: str, edit: dict):
         fields["drop"] = edit["drop"]
     fields["confirmed"] = True
     mark = save_mark(song, **fields)
-    if "drop" in edit and edit["drop"] is not None:  # a Drop Andy placed by hand teaches the finder
-        sug = before.get("drop") if not before.get("confirmed") else None
-        threading.Thread(target=learn_drop, args=(song, float(edit["drop"]), sug), daemon=True).start()
+    import tuning
+    if str(song) in (settings().get("teach") or []):  # a teaching song: refresh what the app heard on it
+        threading.Thread(target=tuning.features, args=(song, True), daemon=True).start()
     if asd.exists() and (edit.get("markers") or edit.get("regrid") or "drop" in edit or "half" in edit):
         backup = _aps().undo_dir(song.parent) / "asd-history"  # every warp edit keeps the old map
         backup.mkdir(exist_ok=True)
@@ -730,8 +731,21 @@ def _drop_and_clips(s, r, marks, answers):
         tray_step(r, "drop", "ok")
         JOB.update(step="Clips", song=s.name)
         clips(s, answers)
-        if (marks.get(s.stem) or {}).get("fill"):
-            cut_fill(s, marks[s.stem]["fill"])
+        mk = load_marks(s.parent).get(s.stem) or {}
+        if not mk.get("fill") and not mk.get("confirmed"):  # fill finder (tunable): a fill in the bar before the Drop
+            try:
+                import tuning
+                drm = stem_path(s, "drm")
+                if drm and mk.get("drop") is not None:
+                    _, dd, _ = beats_for(s)
+                    fl = tuning.predict_fill({"fill": tuning._drum16(drm, dd), "downs": list(dd)}, tuning.current(), float(mk["drop"]))
+                    if fl:
+                        mk = save_mark(s, fill=fl, fill_how="fill finder")
+                        _log(f"{s.name}: fill found {fl[0]:.2f}-{fl[1]:.2f}s")
+            except Exception as e:  # noqa: BLE001
+                _log(f"{s.name}: fill finder skipped ({e})")
+        if mk.get("fill"):
+            cut_fill(s, mk["fill"])
         flags += _stem_flags(s)
         tray_step(r, "clips", "ok")
         tray_update(r, st="done", flags=flags, reviewed=False)
@@ -751,7 +765,9 @@ def _drop_flags(s, beats, downs, t, how, flat):
     try:
         y, sr = sf.read(s, always_2d=True)
         gb, P, lv, st = aps.bar_patterns(y, sr, beats, downs)
-        gi, _ = aps.find_groove(gb, P, lv, st)
+        import tuning
+        q = tuning.current()["intro"]
+        gi, _ = aps.find_groove(gb, P, lv, st, sim_thr=q["sim"], run=int(q["run"]), loud_frac=q["loud"], max_spread=q["spread"])
         if gi is not None:
             bar_s = 4 * float(np.median(np.diff(beats)))
             g = float(gb[gi])
