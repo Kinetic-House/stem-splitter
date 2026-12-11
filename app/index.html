@@ -1009,7 +1009,7 @@ function onWaveMenu(e) {
   }
   { const b = xToBeat(e.clientX), t = secAt(b), f = M().fill, sr = S.selRange; // Andy 2026-12-11: a Fill is made from a selection's right-click menu
     if (f && t >= f[0] && t <= f[1]) items.push(['Remove Fill', () => { S.edit.fill = null; S.sel = 'drop'; S.dirty = true; buildTrack(); draw(); toast('Fill removed: Save to delete its (fill) file.'); }], null);
-    else if (sr && b >= sr[0] && b <= sr[1]) items.push(['Make Fill from Selection', () => { S.edit.fill = [secAt(sr[0]), secAt(sr[1])]; S.sel = 'fill'; S.selRange = null; S.dirty = true; buildTrack(); draw(); toast('Fill made: Save, then Approve fill to cut its (fill) file.'); }], null); }
+    else if (sr && b >= sr[0] && b <= sr[1]) items.push(['Make Fill from Selection', () => { S.edit.fill = [secAt(sr[0]), secAt(sr[1])]; S.sel = 'fill'; S.selRange = null; S.dirty = true; buildTrack(); draw(); toast('Fill made: Save, then Approve fill to cut its (fill) file.'); }], ['Loop Selection  ⌘L', loopSelection], null); }
   if (k < 0 && S.warp) { const b = xToBeat(e.clientX), t = secAt(b);
     const mk = () => { addWarpAt(b); return S.warp.findIndex((m) => Math.abs(m[1] - t) < 0.002); };
     items.push(['Add Warp Marker at Playhead  ⌘I', () => warpAtPlayhead(false)], ['Set 1.1.1 Here', () => { const i = mk(); if (i >= 0) set111(i); }], ['Warp From Here', () => { const i = mk(); if (i >= 0) warpFromHere(i); }], null); }
@@ -1080,8 +1080,11 @@ function arrowKey(e) {
   return false;
 }
 function loopSelection() { // Cmd+L: loop the selection; again (same section, loop on) turns the loop off
-  const lr = loopRange(), on = loopOn(), sr = S.selRange;
-  S.edit.loop_on = !on; void lr; void sr;
+  const on = loopOn(), sr = S.selRange && S.selRange[1] > S.selRange[0] ? S.selRange : null, t = S.clip;
+  if (sr) { // Andy 2026-12-11: a selection becomes the selected stem's Start..End, loop on
+    S.edit.starts = Object.assign({}, M().starts || {}, { [t]: sr[0] }); S.edit.ends = Object.assign({}, M().ends || {}, { [t]: sr[1] });
+    S.edit.loop_on = true; S.selRange = null; S.cursor = sr[0]; renderStemCol();
+  } else S.edit.loop_on = !on;
   S.dirty = true; draw(); updateHdr(); toast(loopOn() ? `Loop on: ${fmtBeat(loopRange()[0])} to ${fmtBeat(loopRange()[1])}` : 'Loop off');
 }
 async function onWaveDbl(e) {
