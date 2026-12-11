@@ -148,7 +148,7 @@ const api = async (path, body) => {
 let toastT = 0;
 function toast(msg, ms = 4000) { const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => (t.style.display = 'none'), ms); }
 
-const COLORS = { ful: '#161616', drm: '#d9b38c', ton: '#9cc7a4', vox: '#b7a8e0', fill: '#7fb2ff' };
+const COLORS = { ful: '#161616', drm: '#e5484d', ton: '#f2c94c', vox: '#3d8bfd', fill: '#7fb2ff' };
 const S = {
   tree: [], folder: localStorage.getItem('folder') || '', files: [], picked: [], anchor: null,
   tray: [], job: {}, unsureOnly: false, settings: {}, settingsOpen: false,
@@ -482,7 +482,7 @@ function renderStemCol() {
     const show = st.tag === 'ful' ? S.view === 'Full' || S.view === 'Lanes' : S.view !== 'Full';
     const db = ((m.start_db || {})[st.tag] ?? (S.settings.startDb || {})[st.tag] ?? (st.tag === 'drm' ? -20 : -40));
     return `<div class="stem ${S.clip === st.tag ? 'on' : ''}" data-clip="${st.tag}" style="border-right-color:${COLORS[st.tag]};opacity:${show ? 1 : .55}">
-      <div class="h"><b style="color:${COLORS[st.tag]}">(${st.tag})</b>${st.silent ? '<span class="flag" title="Moved to _Silent stems to check">silent</span>' : ''}
+      <div class="h"><b style="color:${st.tag === 'ful' ? '#ddd' : COLORS[st.tag]}">(${st.tag})</b>${st.silent ? '<span class="flag" title="Moved to _Silent stems to check">silent</span>' : ''}
       ${(i.flags || []).some((f) => f.startsWith(st.tag + ' low')) ? '<span class="flag">⚠ low</span>' : ''}
       <div style="flex:1"></div><button class="tb eye" data-eye="${st.tag}" aria-pressed="${!S.hidden[st.tag]}" title="${S.hidden[st.tag] ? 'Show' : 'Hide'} this waveform" style="min-height:20px;padding:0 5px;opacity:${S.hidden[st.tag] ? .4 : 1}">${S.hidden[st.tag] ? EYE_OFF : EYE}</button></div>
       ${launchSel(st.tag)}
@@ -899,10 +899,14 @@ function draw() {
     const one = (ch) => Object.assign({}, a, { data: [a.data[ch]], mn: a.mnc ? a.mnc[ch] : a.mn, mx: a.mxc ? a.mxc[ch] : a.mx });
     const h = (H - 25) / 2; drawWave(one(0), color, 25, h, 1); drawWave(one(1), color, 25 + h, h, 1);
   }
-  if (lanes && lanes.length) { const lh = H / lanes.length; lanes.forEach(([t, a], k) => { drawWave(a, COLORS[t], k * lh, lh, .9); g.fillStyle = '#111'; g.fillRect(0, (k + 1) * lh - 1, W, 1); }); }
+  if (lanes && lanes.length) { const lh = H / lanes.length; lanes.forEach(([t, a], k) => { drawWave(a, COLORS[t], k * lh, lh, t === S.clip ? .95 : .35); g.fillStyle = '#111'; g.fillRect(0, (k + 1) * lh - 1, W, 1); }); }
   else if (lanes) {}
   else if (S.view === 'Full') { if (!S.hidden.ful) drawStereo(S.full, COLORS.ful); }
-  else { if (!S.hidden.ful) drawWave(S.full, '#6a6a6a', 0, H, .55); for (const s of S.info.stems) if (S.stemAudio[s.tag] && !s.silent && !S.hidden[s.tag]) drawWave(S.stemAudio[s.tag], COLORS[s.tag], 0, H, .55); }
+  else { // Layers: the selected stem is drawn last and strongest, the rest faint behind it
+    const layer = (t, a, c) => [t, a, c];
+    const L = [layer('ful', S.full, S.clip === 'ful' ? COLORS.ful : '#5a5a5a')].concat(S.info.stems.filter((s) => S.stemAudio[s.tag] && !s.silent).map((s) => layer(s.tag, S.stemAudio[s.tag], COLORS[s.tag])));
+    L.filter((l) => !S.hidden[l[0]] && l[0] !== S.clip).forEach(([t, a, c]) => drawWave(a, c, 0, H, .25));
+    L.filter((l) => !S.hidden[l[0]] && l[0] === S.clip).forEach(([t, a, c]) => drawWave(a, c, 0, H, .95)); }
   // stem clip starts
   if (S.view !== 'Full') for (const s of S.info.stems) if (s.tag !== 'fill') { const x = beatToX(clipStart(s.tag), W); if (x >= 0 && x <= W) { g.fillStyle = COLORS[s.tag]; g.fillRect(x - 1, 0, 2, 10); } }
   // fill box
