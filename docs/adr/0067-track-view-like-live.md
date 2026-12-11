@@ -8,7 +8,7 @@ Status: accepted (Andy, 2026-12-11, design grilling in progress)
 - 1.1.1 is the **Drop** (CONTEXT.md). The full song's clip starts there.
 - The **Intro** is a labelled warp marker ("Intro" / "Pickup"), a real warp marker in the .asd, so Live shows it
   too (01:42).
-- The drum stem's start is chosen per song: Intro or 1.1.1 (default pending). There is no "start on the Fill".
+- The drum stem's start is chosen per song: Intro or 1.1.1, default 1.1.1 (01:44). There is no "start on the Fill".
 - **Fill**: Andy drags a Fill marker to where a fill starts; the app cuts from there to the next downbeat, or to a
   chosen number of beats after the mark, into its own `(fill)` file (01:43-01:44). Supersedes 23:26 "no perc" only
   in that fills are now marked by hand.
