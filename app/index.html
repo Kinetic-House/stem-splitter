@@ -63,9 +63,11 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .pop{position:absolute;z-index:20;background:#2e2e2e;border:1px solid #4a4a4a;border-radius:4px;box-shadow:0 8px 20px rgba(0,0,0,.5);padding:8px;display:grid;gap:6px;min-width:220px}
 .pop label{display:grid;grid-template-columns:80px minmax(0,1fr);align-items:center;gap:6px;font-size:11px;color:#a3a3a3}
 #clipm{height:16px;position:relative;background:#1c1c1c;border-bottom:1px solid #111;overflow:hidden}
-.cm{position:absolute;top:1px;height:14px;padding:0 5px;font-size:10px;line-height:14px;color:#111;background:#d9d9d9;cursor:ew-resize;white-space:nowrap;border-radius:2px}
-.cm.end{transform:translateX(-100%)}
-.cm.sel{box-shadow:0 0 0 2px #fff}
+.cm{position:absolute;top:1px;height:14px;font-size:9px;line-height:14px;color:#8f8f8f;cursor:ew-resize;white-space:nowrap;display:flex;align-items:center;gap:3px}
+.cm i{display:block;width:0;height:0;border-top:6px solid transparent;border-bottom:6px solid transparent;border-left:10px solid #d9c84a}
+.cm.end{transform:translateX(-100%);flex-direction:row-reverse}
+.cm.end i{border-left:0;border-right:10px solid #d9c84a}
+.cm.sel i{border-left-color:#ffe36b;border-right-color:#ffe36b;filter:drop-shadow(0 0 2px #fff)}
 .stem.on{background:#2b2b2b}
 #flags{height:22px;position:relative;background:#262626;border-bottom:1px solid #111;overflow:hidden}
 #cv{flex:1 1 auto;width:100%;display:block;cursor:crosshair;min-height:120px}
@@ -633,7 +635,7 @@ function onWavePointer(e) {
   const fl = M().fill;
   if (fl) { // Fill box: drag an edge (snaps to beats) or the whole box
     const xa = beatToX(beatAt(fl[0]), w), xb = beatToX(beatAt(fl[1]), w);
-    const edge = Math.abs(x - xa) < 6 ? 0 : Math.abs(x - xb) < 6 ? 1 : (x > xa && x < xb && !(S.warp && S.warp.some((m) => Math.abs(beatToX(m[0], w) - x) < 7 && Math.abs(y - r.height / 2) < 14))) ? 2 : -1;
+    const edge = Math.abs(x - xa) < 6 ? 0 : Math.abs(x - xb) < 6 ? 1 : (x > xa && x < xb && !(S.warp && S.warp.some((m) => Math.abs(beatToX(m[0], w) - x) < 7 && (y < 24 || Math.abs(y - r.height / 2) < 14)))) ? 2 : -1;
     if (edge >= 0) {
       S.sel = 'fill'; e.preventDefault(); cv.setPointerCapture(e.pointerId);
       const b0 = [beatAt(fl[0]), beatAt(fl[1])], start = Math.round(xToBeat(e.clientX));
@@ -645,7 +647,7 @@ function onWavePointer(e) {
     }
   }
   if (S.warp) {
-    const k = S.warp.findIndex((m) => Math.abs(beatToX(m[0], w) - x) < 7 && Math.abs(y - r.height / 2) < 14);
+    const k = S.warp.findIndex((m) => Math.abs(beatToX(m[0], w) - x) < 7 && (y < 24 || Math.abs(y - r.height / 2) < 14));
     if (k >= 0 && (e.metaKey || e.ctrlKey)) { e.preventDefault(); return removeMarker('w' + k); }
     if (k >= 0) { // drag a warp marker in time (Live: the beat stays, its audio position moves)
       S.sel = 'w' + k; e.preventDefault(); cv.setPointerCapture(e.pointerId);
@@ -736,7 +738,17 @@ function draw() {
       const spb = (w[k + 1][1] - w[k][1]) / ((w[k + 1][0] - w[k][0]) || 1), r = avg / spb;
       if (Math.abs(r - 1) > 0.004) { const a = beatToX(w[k][0], W), b = beatToX(w[k + 1][0], W); g.fillStyle = r < 1 ? 'rgba(80,140,255,.10)' : 'rgba(255,150,60,.10)'; g.fillRect(a, H - 14, b - a, 14); if (b - a > 50) { g.fillStyle = r < 1 ? '#8fb6ff' : '#ffb27a'; g.font = '10px system-ui'; g.fillText((r > 1 ? '+' : '') + ((r - 1) * 100).toFixed(1) + '%', (a + b) / 2 - 16, H - 4); } }
     }
-    w.forEach((mk, k) => { const x = beatToX(mk[0], W); if (x < -8 || x > W + 8) return; g.strokeStyle = 'rgba(232,210,90,.45)'; g.setLineDash([2, 3]); g.beginPath(); g.moveTo(x + .5, 0); g.lineTo(x + .5, H); g.stroke(); g.setLineDash([]); g.fillStyle = S.sel === 'w' + k ? '#fff' : '#e8d25a'; g.beginPath(); g.arc(x, H / 2, S.sel === 'w' + k ? 6 : 4.5, 0, 7); g.fill(); });
+    // Live's look: orange tabs on their own strip, a line down through the wave when selected
+    w.forEach((mk, k) => { const x = beatToX(mk[0], W); if (x < -8 || x > W + 8) return; const on = S.sel === 'w' + k;
+      g.fillStyle = on ? 'rgba(255,255,255,.85)' : 'rgba(245,161,66,.35)'; g.fillRect(Math.round(x), 24, 1, H - 24); });
+  }
+  { // warp strip + transient ticks (drawn over the top of the waves)
+    g.fillStyle = '#2b2b2b'; g.fillRect(0, 0, W, 24); g.fillStyle = '#111'; g.fillRect(0, 24, W, 1);
+    g.fillStyle = '#9a9a9a'; for (const t of S.info.beats || []) { const x = beatToX(beatAt(t), W); if (x >= 0 && x <= W) g.fillRect(Math.round(x) - 1, 20, 3, 2); }
+    (S.warp || []).forEach((mk, k) => { const x = beatToX(mk[0], W); if (x < -8 || x > W + 8) return; const on = S.sel === 'w' + k;
+      g.fillStyle = '#f5a142'; g.strokeStyle = on ? '#fff' : '#1a1a1a'; g.lineWidth = on ? 1.5 : 1;
+      g.beginPath(); g.roundRect(x - 6, 3, 12, 13, 2); g.fill(); g.stroke(); g.lineWidth = 1;
+      if (on) { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(x - 4, 17); g.lineTo(x + 4, 17); g.lineTo(x, 22); g.closePath(); g.fill(); } });
   }
   if (S.selRange) { const a = beatToX(S.selRange[0], W), b = beatToX(S.selRange[1], W); g.fillStyle = 'rgba(120,200,255,.18)'; g.fillRect(a, 0, b - a, H); }
   // the selected clip's Start/End: audio outside them is dimmed, as in Live
@@ -751,8 +763,8 @@ function draw() {
   for (let b = Math.ceil(S.p0 / lstep) * lstep; b < S.p0 + S.span; b += lstep) html += `<span style="position:absolute;top:3px;left:${beatToX(b, W)}px;padding-left:3px;border-left:1px solid #555;font-size:10px;color:#a3a3a3;white-space:nowrap">${lstep >= 4 ? Math.floor(b / 4) + 1 : fmtBeat(b)}</span>`;
   ru.innerHTML = html;
   const lr = loopRange(), on = loopOn();
-  $('#loopbar').innerHTML = lr ? `<div class="brace" style="left:${beatToX(lr[0], W)}px;width:${Math.max(4, beatToX(lr[1], W) - beatToX(lr[0], W))}px;background:${on ? '#ffa529' : '#6a6a6a'}" title="Loop ${on ? 'on' : 'off'} · bars ${fmtBeat(lr[0])} to ${fmtBeat(lr[1])}"></div>` : '';
-  $('#clipm').innerHTML = clipMarks().map((c) => `<div class="cm ${c.id === 'end' ? 'end' : ''} ${S.sel === c.id ? 'sel' : ''}" data-id="${c.id}" style="left:${beatToX(c.at, W)}px">${c.label}</div>`).join('');
+  $('#loopbar').innerHTML = lr ? `<div class="brace" style="left:${beatToX(lr[0], W)}px;width:${Math.max(4, beatToX(lr[1], W) - beatToX(lr[0], W))}px;background:${on ? '#ffa529' : '#6a6a6a'}" title="Loop ${on ? 'on' : 'off'} · bars ${fmtBeat(lr[0])} to ${fmtBeat(lr[1])}"></div><svg width="9" height="10" style="position:absolute;top:1px;left:${beatToX(lr[0], W)}px;pointer-events:none"><path d="M.5 .5L8 5 .5 9.5z" fill="none" stroke="#ddd"/></svg>` : '';
+  $('#clipm').innerHTML = clipMarks().map((c) => `<div class="cm ${c.id === 'end' ? 'end' : ''} ${S.sel === c.id ? 'sel' : ''}" data-id="${c.id}" title="${c.label} · drag (whole beats) · Cmd-click resets" style="left:${beatToX(c.at, W)}px"><i></i>${S.clip}</div>`).join('');
   $('#flags').innerHTML = ml.map((mk) => `<div class="flagm ${S.sel === mk.id ? 'sel' : ''}" data-id="${mk.id}" title="${mk.label} · drag (snaps to beats)" style="left:${beatToX(mk.at, W)}px;background:${mk.c}">${mk.label}</div>`).join('') + (introBeat() == null ? '<span style="position:absolute;right:6px;top:3px;font-size:10px;color:#777">click here to add an Intro</span>' : '');
   updateHdr();
 }
