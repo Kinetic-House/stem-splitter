@@ -1158,7 +1158,7 @@ function draw() {
   else { // Layers: the selected stem is drawn last and strongest, the rest faint behind it
     const layer = (t, a, c) => [t, a, c];
     const L = [layer('ful', S.full, S.clip === 'ful' ? COLORS.ful : '#5a5a5a')].concat(S.info.stems.filter((s) => S.stemAudio[s.tag] && !s.silent).map((s) => layer(s.tag, S.stemAudio[s.tag], COLORS[s.tag])));
-    L.filter((l) => !S.hidden[l[0]] && l[0] !== S.clip).forEach(([t, a, c]) => drawWave(a, c, 0, H, .25));
+    L.filter((l) => !S.hidden[l[0]] && l[0] !== S.clip).forEach(([t, a, c]) => drawWave(a, '#8a8a8a', 0, H, .22)); // other stems: a faint grey shadow (Andy 2026-12-11)
     L.filter((l) => !S.hidden[l[0]] && l[0] === S.clip).forEach(([t, a, c]) => drawWave(a, c, 0, H, .95)); }
   // stem clip starts
   if (S.view !== 'Full') for (const s of S.info.stems) if (s.tag !== 'fill') { const x = beatToX(clipStart(s.tag), W); if (x >= 0 && x <= W) { g.fillStyle = COLORS[s.tag]; g.fillRect(x - 1, 0, 2, 10); } }
