@@ -577,7 +577,13 @@ def warp_stems(folder, only=None, drm_from="drop", vt_from="first", pickup="next
                     ib2 = float(np.interp(it, ts, bs))
                     start = max(start, round(ib2) if kind == "downbeat" else float(np.ceil((ib2 - 0.01) / 4) * 4))
             start = max(start, float(np.ceil(bs[0] / 4) * 4) if bs[0] % 4 else float(bs[0]))
-        fp.write_one(stem, mk, "Beats" if drums else "ComplexPro", start, float(bs[-1]), clip=CLIP_FOR(typ, base) if CLIP_FOR else None,
+        # Andy's own Start/End markers from the track view win over the rules above (Live's clip markers)
+        mm = mark or {}
+        if (mm.get("starts") or {}).get(typ) is not None:
+            start = float(mm["starts"][typ])
+        end = (mm.get("ends") or {}).get(typ, (mm.get("ends") or {}).get("ful"))
+        end = float(end) if end is not None else float(bs[-1])
+        fp.write_one(stem, mk, "Beats" if drums else "ComplexPro", start, max(end, start + 1), clip=CLIP_FOR(typ, base) if CLIP_FOR else None,
                      detect={"delta": 0.005, "gap_ms": 20.0, "k": 4} if drums else None)
         ledger["Stems/" + stem.name] = _sha(sasd)
         ledger_f.write_text(json.dumps(ledger, indent=1))

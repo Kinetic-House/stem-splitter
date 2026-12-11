@@ -391,7 +391,7 @@ def save_song(rel: str, edit: dict):
     the stems then get the new copy."""
     song = rel_to_path(rel)
     asd = song.with_name(song.name + ".asd")
-    fields = {k: edit[k] for k in ("intro", "intro_time", "intro_beat", "drums_from", "vt_from", "pickup", "start_db", "fill",
+    fields = {k: edit[k] for k in ("intro", "intro_time", "intro_beat", "starts", "ends", "drums_from", "vt_from", "pickup", "start_db", "fill",
                                    "loop", "loop_on", "launch", "quant", "quant_all", "velocity") if k in edit}
     if "drop" in edit:
         fields["drop"] = edit["drop"]
@@ -409,21 +409,42 @@ def save_song(rel: str, edit: dict):
             mk = (read_asd(song) or {}).get("markers") or []
         if len(mk) < 2:
             raise ValueError("a warp needs at least two markers")
-        _fp().write_one(song, mk, "ComplexPro", 0.0, mk[-1][0], clip=clip_settings(song.parent, song.stem, "ful"))
+        _fp().write_one(song, mk, "ComplexPro", *ful_range(song, mk), clip=clip_settings(song.parent, song.stem, "ful"))
         _ledger_mark(song, song.name, asd)
     elif edit.get("regrid") or "drop" in edit or "half" in edit:
         if asd.exists():
             asd.unlink()  # Andy asked for a new grid: drop the old map (a copy is kept in the history folder)
         write_full_warp(song, mark.get("drop"), bool(edit.get("half")))
+        if (mark.get("starts") or {}).get("ful") is not None or (mark.get("ends") or {}).get("ful") is not None:
+            full_range(song)
     if mark.get("intro") not in (None, "none") and mark.get("intro_time") is not None and mark.get("intro_beat") is not None \
             and ("intro_time" in edit or "intro_beat" in edit or edit.get("markers") or edit.get("regrid") or "drop" in edit or "half" in edit):
         pin_intro(song, float(mark["intro_beat"]), float(mark["intro_time"]))
+    if ("starts" in edit or "ends" in edit) and not (edit.get("markers") or edit.get("regrid") or "drop" in edit or "half" in edit):
+        full_range(song)  # Start/End moved on the full song: same map, new clip range
     clips(song, _read(STATE / "last-answers.json", DEFAULT_ANSWERS))
     fill = mark.get("fill")
     if fill or "fill" in edit or stem_path(song, "fill"):
         cut_fill(song, fill)
     tray_flags_clear(rel)
     return song_info(rel, compute_beats=False)
+
+
+def ful_range(song: Path, mk) -> tuple[float, float]:
+    """The full song's Start and End markers (beats): Andy's from the track view, else 1.1.1 to the last marker."""
+    m = load_marks(song.parent).get(song.stem, {})
+    st, en = (m.get("starts") or {}).get("ful"), (m.get("ends") or {}).get("ful")
+    a = float(st) if st is not None else 0.0
+    b = float(en) if en is not None else float(mk[-1][0])
+    return a, max(b, a + 1)
+
+
+def full_range(song: Path):
+    g = read_asd(song)
+    if g and len(g.get("markers") or []) >= 2:
+        mk = g["markers"]
+        _fp().write_one(song, mk, "ComplexPro", *ful_range(song, mk), clip=clip_settings(song.parent, song.stem, "ful"))
+        _ledger_mark(song, song.name, song.with_name(song.name + ".asd"))
 
 
 def pin_intro(song: Path, beat: float, t: float):
@@ -437,7 +458,7 @@ def pin_intro(song: Path, beat: float, t: float):
     i = mk.index([beat, t])
     if (i > 0 and mk[i - 1][1] >= t) or (i < len(mk) - 1 and mk[i + 1][1] <= t):
         raise ValueError("the Intro sits past a neighbouring warp marker; move it or that marker")
-    _fp().write_one(song, mk, "ComplexPro", 0.0, mk[-1][0], clip=clip_settings(song.parent, song.stem, "ful"))
+    _fp().write_one(song, mk, "ComplexPro", *ful_range(song, mk), clip=clip_settings(song.parent, song.stem, "ful"))
     _ledger_mark(song, song.name, song.with_name(song.name + ".asd"))
     return True
 

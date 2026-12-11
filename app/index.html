@@ -62,6 +62,11 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .brace{position:absolute;top:2px;height:8px;border-radius:2px;cursor:grab}
 .pop{position:absolute;z-index:20;background:#2e2e2e;border:1px solid #4a4a4a;border-radius:4px;box-shadow:0 8px 20px rgba(0,0,0,.5);padding:8px;display:grid;gap:6px;min-width:220px}
 .pop label{display:grid;grid-template-columns:80px minmax(0,1fr);align-items:center;gap:6px;font-size:11px;color:#a3a3a3}
+#clipm{height:16px;position:relative;background:#1c1c1c;border-bottom:1px solid #111;overflow:hidden}
+.cm{position:absolute;top:1px;height:14px;padding:0 5px;font-size:10px;line-height:14px;color:#111;background:#d9d9d9;cursor:ew-resize;white-space:nowrap;border-radius:2px}
+.cm.end{transform:translateX(-100%)}
+.cm.sel{box-shadow:0 0 0 2px #fff}
+.stem.on{background:#2b2b2b}
 #flags{height:22px;position:relative;background:#262626;border-bottom:1px solid #111;overflow:hidden}
 #cv{flex:1 1 auto;width:100%;display:block;cursor:crosshair;min-height:120px}
 .flagm{position:absolute;top:2px;height:18px;padding:0 6px;border-radius:2px;font-size:10px;line-height:18px;color:#1b1b1b;cursor:ew-resize;white-space:nowrap;transform:translateX(-1px)}
@@ -379,7 +384,7 @@ async function decode(rel) {
 }
 async function openSong(rel, keepView) {
   stop();
-  S.song = rel; S.edit = {}; S.dispPts = null; S.dirty = false; renderFiles(); renderTray();
+  S.song = rel; S.edit = {}; S.dispPts = null; S.clip = 'ful'; S.dirty = false; renderFiles(); renderTray();
   $('#track').innerHTML = '<div class="empty">Loading the song…</div>';
   try {
     const [info, full] = await Promise.all([api('/api/song?rel=' + encodeURIComponent(rel)), decode(rel)]);
@@ -433,7 +438,7 @@ function buildTrack() {
     <span style="color:#8f8f8f">${i.warp ? '' : i.suggested ? 'Not split yet · Drop suggested by ' + esc(i.suggested.how) : 'Not split yet'}</span>
     ${i.beats_error ? `<span style="color:#ff9b9b">Beats: ${esc(i.beats_error)}</span>` : ''}
     </div>
-    <div id="tbody"><div id="stemcol"></div><div id="wavewrap"><div id="ruler" title="Click to set the play point"></div><div id="loopbar" title="Loop brace: click to turn the loop on or off, drag to move, drag an end to resize"></div><div id="flags"></div><canvas id="cv" tabindex="0" aria-label="Waveform. Double-click adds a warp marker; drag a yellow dot to warp; Delete removes it."></canvas></div></div>`;
+    <div id="tbody"><div id="stemcol"></div><div id="wavewrap"><div id="ruler" title="Click to set the play point"></div><div id="loopbar" title="Loop brace: click to turn the loop on or off, drag to move, drag an end to resize"></div><div id="clipm" title="The selected clip's Start and End markers, as in Live. Click a stem on the right to pick the clip; drag to move (whole beats)."></div><div id="flags"></div><canvas id="cv" tabindex="0" aria-label="Waveform. Double-click adds a warp marker; drag a yellow dot to warp; Delete removes it."></canvas></div></div>`;
   $('#songbar').addEventListener('click', onSongbar);
   renderStemCol();
   const cv = $('#cv');
@@ -443,6 +448,7 @@ function buildTrack() {
   $('#ruler').addEventListener('pointerdown', (e) => { const b = xToBeat(e.clientX, $('#ruler')); S.sel = 'ruler'; S.cursor = Math.round(b * 4) / 4; draw(); });
   $('#flags').addEventListener('pointerdown', onFlagPointer);
   $('#loopbar').addEventListener('pointerdown', onLoopPointer);
+  $('#clipm').addEventListener('pointerdown', onClipPointer);
   renderLaunchPop();
   new ResizeObserver(() => draw()).observe($('#wavewrap'));
 }
@@ -452,13 +458,13 @@ function renderStemCol() {
   $('#stemcol').innerHTML = rows.map((st) => {
     const show = st.tag === 'ful' ? S.view === 'Full' || S.view === 'Lanes' : S.view !== 'Full';
     const db = ((m.start_db || {})[st.tag] ?? (S.settings.startDb || {})[st.tag] ?? (st.tag === 'drm' ? -20 : -40));
-    return `<div class="stem" style="border-right-color:${COLORS[st.tag]};opacity:${show ? 1 : .55}">
+    return `<div class="stem ${S.clip === st.tag ? 'on' : ''}" data-clip="${st.tag}" style="border-right-color:${COLORS[st.tag]};opacity:${show ? 1 : .55}">
       <div class="h"><b style="color:${COLORS[st.tag]}">(${st.tag})</b>${st.silent ? '<span class="flag" title="Moved to _Silent stems to check">silent</span>' : ''}
       ${(i.flags || []).some((f) => f.startsWith(st.tag + ' low')) ? '<span class="flag">⚠ low</span>' : ''}
       <div style="flex:1"></div><button class="tb solo" data-tag="${st.tag}" title="Play this ${st.tag === 'ful' ? 'song' : 'stem'} alone" style="min-height:20px;padding:0 6px">${S.solo === st.tag ? '■' : '▶'}</button></div>
       ${launchSel(st.tag)}
       ${st.tag === 'fill' ? `<div class="lr">Starts<span style="color:#ddd">${st.start_beat != null ? fmtBeat(st.start_beat) : '–'}</span></div>` : st.tag === 'ful' ? `<div class="lr">Warp<span style="color:#ddd">${S.warp ? S.warp.length + ' markers' : 'none yet'}</span></div>` : `
-      <div class="lr">Starts<span style="color:#ddd">${st.start_beat != null ? fmtBeat(st.start_beat) : '–'}</span></div>
+      <div class="lr">Starts<span style="color:#ddd">${fmtBeat(clipStart(st.tag))}${(M().starts || {})[st.tag] != null ? ' (moved)' : ''}</span></div>
       <label class="lr">Start<select class="sel" data-db="${st.tag}">${[-20, -30, -40].map((v) => `<option value="${v}" ${+db === v ? 'selected' : ''}>${v} dB</option>`).join('')}</select></label>
       <label class="lr">From<select class="sel" data-from="${st.tag}">${(st.tag === 'drm' || st.tag === 'fill' ? [['drop', 'Drop (1.1.1)'], ['intro', 'Intro'], ['first', 'First hit']] : [['first', 'First sound'], ['drop', 'Drop (1.1.1)'], ['intro', 'Intro']]).map(([v, l]) => `<option value="${v}" ${(st.tag === 'drm' || st.tag === 'fill' ? (m.drums_from || 'drop') : (m.vt_from || 'first')) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`}
     </div>`;
@@ -467,10 +473,17 @@ function renderStemCol() {
     const t = e.target;
     if (t.dataset.db) { S.edit.start_db = Object.assign({}, (S.info.mark || {}).start_db || {}, S.edit.start_db || {}, { [t.dataset.db]: +t.value }); }
     if (t.dataset.launch) { S.edit.launch = Object.assign({}, (S.info.mark || {}).launch || {}, S.edit.launch || {}, { [t.dataset.launch]: t.value }); }
-    if (t.dataset.from) { if (t.dataset.from === 'drm' || t.dataset.from === 'fill') S.edit.drums_from = t.value; else S.edit.vt_from = t.value; }
+    if (t.dataset.from) { // From places the Start marker again: drop any hand-moved Start for those stems
+      const tags = t.dataset.from === 'drm' || t.dataset.from === 'fill' ? ['drm'] : ['ton', 'vox'];
+      if (tags[0] === 'drm') S.edit.drums_from = t.value; else S.edit.vt_from = t.value;
+      const st = Object.assign({}, M().starts || {}); tags.forEach((k) => delete st[k]); S.edit.starts = st; draw(); renderStemCol();
+    }
     S.dirty = true; updateHdr();
   };
-  $('#stemcol').onclick = (e) => { const b = e.target.closest('.solo'); if (b) { S.solo = S.solo === b.dataset.tag && S.playing ? null : b.dataset.tag; if (S.solo) play(S.solo); else stop(); renderStemCol(); } };
+  $('#stemcol').onclick = (e) => {
+    const row = e.target.closest('.stem');
+    if (row && !e.target.closest('select,button,label') && row.dataset.clip !== 'fill') { S.clip = row.dataset.clip; S.sel = 'start'; renderStemCol(); draw(); return; }
+    const b = e.target.closest('.solo'); if (b) { S.solo = S.solo === b.dataset.tag && S.playing ? null : b.dataset.tag; if (S.solo) play(S.solo); else stop(); renderStemCol(); } };
 }
 const LAUNCH = ['Trigger', 'Gate', 'Toggle', 'Repeat'];
 const QUANT = ['Global', 'None', '8 Bars', '4 Bars', '2 Bars', '1 Bar', '1/2', '1/2T', '1/4', '1/4T', '1/8', '1/8T', '1/16', '1/16T', '1/32'];
@@ -535,12 +548,30 @@ const beatToX = (b, w) => (b - S.p0) / S.span * w;
 function snapBeat(b) { return Math.round(b); }
 // nearest Beat This beat to a time: a marker you drag lands on a real hit, not on the old grid line
 function nearHit(t) { const bs = S.info.beats || []; let k = 0; for (let i = 0; i < bs.length; i++) if (Math.abs(bs[i] - t) < Math.abs(bs[k] - t)) k = i; return bs.length ? bs[k] : t; }
+// Live's own clip markers: one Start and one End per clip (the full song and each stem share the warp map)
+function lastBeat() { return S.warp ? S.warp[S.warp.length - 1][0] : Math.floor(beatAt(S.full.dur)); }
+function clipStart(tag) { const o = (M().starts || {})[tag]; if (o != null) return o; if (tag === 'ful') return 0; const st = (S.info.stems || []).find((x) => x.tag === tag); return st && st.start_beat != null ? st.start_beat : 0; }
+function clipEnd(tag) { const e = M().ends || {}; return e[tag] ?? e.ful ?? lastBeat(); }
+function onClipPointer(e) {
+  const el = e.target.closest('.cm'); if (!el) return;
+  const id = el.dataset.id, tag = S.clip; S.sel = id; e.preventDefault();
+  const mv = (m) => {
+    const b = snapBeat(xToBeat(m.clientX, $('#clipm')));
+    if (id === 'start') S.edit.starts = Object.assign({}, M().starts || {}, { [tag]: Math.min(b, clipEnd(tag) - 1) });
+    else S.edit.ends = Object.assign({}, M().ends || {}, { [tag]: Math.max(b, clipStart(tag) + 1) });
+    S.dirty = true; draw(); updateHdr();
+  };
+  const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); renderStemCol(); };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up); draw(); updateHdr();
+}
 function introBeat() { const m = Object.assign({}, S.info.mark || {}, S.edit); if (m.intro_time == null || m.intro === 'none') return null; return beatAt(m.intro_time); }
 function markerList() {
   const out = [{ id: 'drop', label: 'Drop', at: S.warp && !S.dispPts ? 0 : beatAt(dropTime()), c: '#ffa529' }];
   const ib = introBeat(); if (ib != null) out.push({ id: 'intro', label: Math.abs(ib - Math.round(ib / 4) * 4) < 0.01 ? 'Intro' : 'Pickup', at: ib, c: '#e8d25a' });
   const fl = (Object.assign({}, S.info.mark || {}, S.edit)).fill; if (fl) out.push({ id: 'fill', label: 'Fill', at: beatAt(fl[0]), c: '#7fb2ff' });
   return out;
+}
+function clipMarks() { return [{ id: 'start', label: `▶ Start (${S.clip})`, at: clipStart(S.clip) }, { id: 'end', label: `End (${S.clip}) ◀`, at: clipEnd(S.clip) }];
 }
 function onFlagPointer(e) {
   const fl = e.target.closest('.flagm');
@@ -602,7 +633,7 @@ function onWaveDbl(e) {
 }
 function updateHdr() {
   const sb = $('#seltxt'); if (!sb) return;
-  const sel = S.sel.startsWith('w') ? 'Warp marker ' + fmtBeat(S.warp[+S.sel.slice(1)][0]) : S.sel === 'cursor' || S.sel === 'ruler' ? 'Play from ' + fmtBeat(S.cursor) : (markerList().find((m) => m.id === S.sel) || {}).label || '';
+  const sel = S.sel.startsWith('w') ? 'Warp marker ' + fmtBeat(S.warp[+S.sel.slice(1)][0]) : S.sel === 'cursor' || S.sel === 'ruler' ? 'Play from ' + fmtBeat(S.cursor) : (markerList().concat(clipMarks()).find((m) => m.id === S.sel) || {}).label || '';
   sb.textContent = sel;
   $('#tempotxt').textContent = tempoNow().toFixed(2) + ' BPM' + (S.edit.half ? ' → half on save' : S.edit.half === false ? ' → normal on save' : '');
   $('#spantxt').textContent = S.span >= 2 ? Math.round(S.span / 4 * 10) / 10 + ' bars' : Math.round(S.span * 4) + ' 16ths';
@@ -639,7 +670,7 @@ function draw() {
   else if (S.view === 'Full') drawWave(S.full, COLORS.ful, 0, H, .9);
   else { drawWave(S.full, '#6a6a6a', 0, H, .55); for (const s of S.info.stems) if (S.stemAudio[s.tag] && !s.silent) drawWave(S.stemAudio[s.tag], COLORS[s.tag], 0, H, .55); }
   // stem clip starts
-  if (S.view !== 'Full') for (const s of S.info.stems) if (s.start_beat != null) { const x = beatToX(s.start_beat, W); if (x >= 0 && x <= W) { g.fillStyle = COLORS[s.tag]; g.fillRect(x - 1, 0, 2, 10); } }
+  if (S.view !== 'Full') for (const s of S.info.stems) if (s.tag !== 'fill') { const x = beatToX(clipStart(s.tag), W); if (x >= 0 && x <= W) { g.fillStyle = COLORS[s.tag]; g.fillRect(x - 1, 0, 2, 10); } }
   // fill box
   const m = Object.assign({}, S.info.mark || {}, S.edit);
   if (m.fill) { const a = beatToX(beatAt(m.fill[0]), W), b = beatToX(beatAt(m.fill[1]), W); g.fillStyle = 'rgba(120,170,255,.14)'; g.fillRect(a, 0, b - a, H); g.strokeStyle = '#7fb2ff'; g.strokeRect(a + .5, .5, b - a - 1, H - 1); }
@@ -652,6 +683,8 @@ function draw() {
     }
     w.forEach((mk, k) => { const x = beatToX(mk[0], W); if (x < -8 || x > W + 8) return; g.strokeStyle = 'rgba(232,210,90,.45)'; g.setLineDash([2, 3]); g.beginPath(); g.moveTo(x + .5, 0); g.lineTo(x + .5, H); g.stroke(); g.setLineDash([]); g.fillStyle = S.sel === 'w' + k ? '#fff' : '#e8d25a'; g.beginPath(); g.arc(x, H / 2, S.sel === 'w' + k ? 6 : 4.5, 0, 7); g.fill(); });
   }
+  // the selected clip's Start/End: audio outside them is dimmed, as in Live
+  { const a = beatToX(clipStart(S.clip), W), b = beatToX(clipEnd(S.clip), W); g.fillStyle = 'rgba(0,0,0,.45)'; if (a > 0) g.fillRect(0, 0, a, H); if (b < W) g.fillRect(b, 0, W - b, H); g.fillStyle = '#d9d9d9'; g.fillRect(a - 1, 0, 1, H); g.fillRect(b, 0, 1, H); }
   // play-point markers
   const ml = markerList();
   for (const mk of ml) { const x = beatToX(mk.at, W); g.fillStyle = mk.c; g.fillRect(x - 1, 0, 2, H); }
@@ -663,6 +696,7 @@ function draw() {
   ru.innerHTML = html;
   const lr = loopRange(), on = loopOn();
   $('#loopbar').innerHTML = lr ? `<div class="brace" style="left:${beatToX(lr[0], W)}px;width:${Math.max(4, beatToX(lr[1], W) - beatToX(lr[0], W))}px;background:${on ? '#ffa529' : '#6a6a6a'}" title="Loop ${on ? 'on' : 'off'} · bars ${fmtBeat(lr[0])} to ${fmtBeat(lr[1])}"></div>` : '';
+  $('#clipm').innerHTML = clipMarks().map((c) => `<div class="cm ${c.id === 'end' ? 'end' : ''} ${S.sel === c.id ? 'sel' : ''}" data-id="${c.id}" style="left:${beatToX(c.at, W)}px">${c.label}</div>`).join('');
   $('#flags').innerHTML = ml.map((mk) => `<div class="flagm ${S.sel === mk.id ? 'sel' : ''}" data-id="${mk.id}" title="${mk.label} · drag (snaps to beats)" style="left:${beatToX(mk.at, W)}px;background:${mk.c}">${mk.label}</div>`).join('') + (introBeat() == null ? '<span style="position:absolute;right:6px;top:3px;font-size:10px;color:#777">click here to add an Intro</span>' : '');
   updateHdr();
 }
@@ -671,7 +705,7 @@ let src = null, rafId = 0;
 function selBeat() {
   if (S.sel.startsWith('w')) return S.warp[+S.sel.slice(1)][0];
   if (S.sel === 'cursor' || S.sel === 'ruler') return S.cursor;
-  const m = markerList().find((x) => x.id === S.sel); return m ? m.at : 0;
+  const m = markerList().concat(clipMarks()).find((x) => x.id === S.sel); return m ? m.at : 0;
 }
 function play(tag) {
   stop(); if (!S.full) return;
