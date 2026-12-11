@@ -987,15 +987,15 @@ function onWaveMenu(e) {
   e.preventDefault(); const cv = $('#cv'), r = cv.getBoundingClientRect(), x = e.clientX - r.left;
   const k = S.warp ? S.warp.findIndex((m) => Math.abs(beatToX(m[0], r.width) - x) < 7) : -1;
   const tp = tempoNow().toFixed(2), items = [];
-  if (k >= 0) { S.sel = 'w' + k; draw();
+  if (k >= 0) { S.sel = 'w' + k; draw(); // Andy 2026-12-11: right-clicking a warp marker only picks its label
     const lab = markLabel(k), dot = (v) => (lab === v ? '● ' : '○ ');
-    items.push(['Warp From Here', () => warpFromHere(k)]);
-    items.push([dot('drop') + '1.1.1 (Drop)', () => set111(k)], [dot('intro') + 'Intro', () => labelMarker(k, 'downbeat')], [dot('pickup') + 'Pickup', () => labelMarker(k, 'pickup')]);
-    if (lab === 'intro' || lab === 'pickup') items.push(['○ No label', () => { S.edit.intro = 'none'; S.edit.intro_time = null; S.dirty = true; draw(); }]);
-    items.push(null);
-    items.push( ['Warp From Here (Straight)', () => warpStraight(k, null)], [`Warp ${tp} BPM From Here`, () => warpStraight(k, +tp)]);
-    if (S.warp[k][0] !== 0) items.push(['Delete Warp Marker', () => removeMarker('w' + k)]);
-    items.push(null);
+    const none = () => { if (lab === 'drop') return toast('A song always has a 1.1.1. Make another marker the Drop first.'); if (lab) { S.edit.intro = 'none'; S.edit.intro_time = null; S.dirty = true; draw(); updateHdr(); } };
+    const sw = (c) => `<span style="display:inline-block;width:9px;height:9px;margin:0 6px 0 2px;background:${c};border:1px solid #000;vertical-align:-1px"></span>`;
+    items.push([dot(null) + sw('#f5a142') + 'None (regular warp marker)', none], [dot('drop') + sw(LABC.drop) + 'Drop (1.1.1)', () => set111(k)], [dot('intro') + sw(LABC.intro) + 'Intro', () => labelMarker(k, 'downbeat')], [dot('pickup') + sw(LABC.pickup) + 'Pickup', () => labelMarker(k, 'pickup')]);
+    const mnu = $('#ctx'); mnu.innerHTML = items.map((it, i) => `<button data-i="${i}">${it[0]}</button>`).join('');
+    mnu.style.display = 'block'; mnu.style.left = Math.min(e.clientX, innerWidth - 240) + 'px'; mnu.style.top = Math.min(e.clientY, innerHeight - mnu.offsetHeight - 8) + 'px';
+    mnu.onclick = (ev) => { const b = ev.target.closest('button'); if (!b) return; mnu.style.display = 'none'; items[+b.dataset.i][1](); };
+    return;
   }
   if (k < 0 && S.warp) { const b = xToBeat(e.clientX), t = secAt(b);
     const mk = () => { addWarpAt(b); return S.warp.findIndex((m) => Math.abs(m[1] - t) < 0.002); };
