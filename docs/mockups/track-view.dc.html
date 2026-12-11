@@ -23,7 +23,7 @@ select,input{font:inherit}
 .cap{font-size:10px;color:#a3a3a3;text-transform:uppercase;letter-spacing:.06em}
 </style>
 </helmet>
-<div ref="{{ setRoot }}" tabIndex="0" onKeyDown="{{ onKey }}" style="outline: none; min-height: 100vh; background: #1b1b1b; color: #d6d6d6; font-family: Inter, system-ui, sans-serif; font-size: 12px; display: flex; flex-direction: column">
+<div ref="{{ setRoot }}" tabIndex="0" onKeyDown="{{ onKey }}" style="position: relative; outline: none; min-height: 100vh; background: #1b1b1b; color: #d6d6d6; font-family: Inter, system-ui, sans-serif; font-size: 12px; display: flex; flex-direction: column">
 
 <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 14px; background: #2b2b2b; border-bottom: 1px solid #111">
 <h1 style="margin: 0; font-size: 13px; font-weight: 600; color: #eee">Test 2</h1>
@@ -34,7 +34,7 @@ select,input{font:inherit}
 <button onClick="{{ togglePipe }}" aria-label="Pipeline settings" aria-expanded="{{ pipeOpenText }}" title="Pipeline settings" style="border: 0; background: {{ pipeBg }}; color: #eee; min-width: 36px; min-height: 30px; border-radius: 3px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg></button>
 </header>
 <sc-if value="{{ pipeOpen }}" hint-placeholder-val="{{ false }}">
-<div style="overflow-x: auto; background: #262626; border-bottom: 1px solid #111"><div style="display: grid; grid-template-columns: repeat(4, minmax(200px, 1fr)); gap: 8px; padding: 10px; min-width: 840px; align-items: start">
+<div style="position: absolute; left: 0; right: 0; top: 47px; z-index: 30; max-height: 70vh; overflow: auto; background: rgba(38,38,38,.97); border-bottom: 1px solid #000; box-shadow: 0 12px 28px rgba(0,0,0,.55)"><div style="display: grid; grid-template-columns: repeat(4, minmax(200px, 1fr)); gap: 8px; padding: 10px; min-width: 840px; align-items: start">
 <sc-for list="{{ cards }}" as="st" hint-placeholder-count="4">
 <div style="background: #2e2e2e; border-radius: 3px; padding: 8px; display: flex; flex-direction: column; gap: 5px">
 <div style="font-size: 12px; font-weight: 600; color: #eee"><span style="color: #ffa529">{{ st.n }}</span> {{ st.title }}</div>
