@@ -743,7 +743,7 @@ function setGrid(step) { const i = GRIDS.indexOf(gridNow()); S.gridFixed = GRIDS
 function onWaveHover(e) {
   const cv = $('#cv'), r = cv.getBoundingClientRect(), y = e.clientY - r.top, x = e.clientX - r.left; let g = null;
   if (S.warp && e.buttons === 0 && y < r.height * 0.5 && !(S.warp.some((m) => Math.abs(beatToX(m[0], r.width) - x) < 7))) {
-    let best = 8; for (const t of S.info.beats || []) { const d = Math.abs(beatToX(beatAt(t), r.width) - x); if (d < best) { best = d; g = { t }; } }
+    let best = 11; for (const t of S.info.beats || []) { const d = Math.abs(beatToX(beatAt(t), r.width) - x); if (d < best) { best = d; g = { t }; } }
   }
   if ((g && g.t) !== (S.ghost && S.ghost.t)) { S.ghost = g; cv.style.cursor = g ? 'ew-resize' : ''; draw(); }
 }
