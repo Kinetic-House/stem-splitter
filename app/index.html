@@ -69,7 +69,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 /* transport in Live 12's style: plain white glyphs on the grey bar, Play lights green while playing */
 .transport{display:inline-flex;gap:2px;background:#474747;padding:3px;border-radius:3px}
 .tp{width:30px;height:24px;padding:0;display:inline-flex;align-items:center;justify-content:center;background:#343434;color:#f4f4f4;border:0;border-radius:2px;cursor:pointer}
-.tp:hover{background:#3d3d3d}.tsep{width:8px}.tp.on{color:#6fdc6f}#clickbtn.on{background:#ff9c39;color:#111}
+.tp:hover{background:#3d3d3d}.tsep{width:8px}.tp.on{color:#6fdc6f}#clickbtn.on,#loopbtn.on{background:#ff9c39;color:#111}
 #clickpop{display:none;position:absolute;top:32px;left:0;z-index:60;background:#2b2b2b;border:1px solid #555;border-radius:4px;padding:8px 10px;font-size:12px;color:#ddd;white-space:nowrap}
 #clickpop input{accent-color:#ff9c39}#clickpop label{display:flex;flex-direction:column;gap:6px}#clickpop.open{display:block}
 #gridtxt{position:absolute;right:4px;top:3px;font-size:10px;color:#eee;background:#5a5a5a;padding:0 4px;border-radius:2px}
@@ -132,7 +132,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
   <!-- Live 12 control bar order: metronome on the left, Play/Stop in the centre, app-only buttons on the right -->
   <span class="transport" style="position:relative;margin-left:14px"><button class="tp" id="clickbtn" aria-pressed="false" aria-label="Metronome" title="Metronome (K): clicks on every beat of the grid, accent on each bar's 1"><svg width="18" height="10" viewBox="0 0 18 10" aria-hidden="true"><circle cx="4.5" cy="5" r="3.5" fill="currentColor"/><circle cx="13.5" cy="5" r="3" fill="none" stroke="currentColor" stroke-width="1.3"/></svg></button><button class="tp" id="clickmenu" style="width:16px" aria-label="Metronome settings" aria-expanded="false" title="Metronome volume"><svg width="9" height="7" viewBox="0 0 8 6" aria-hidden="true"><path d="M0 0h8L4 5z" fill="currentColor"/></svg></button><div id="clickpop"><label>Metronome volume<input type="range" id="clickvol" min="0" max="100" value="60" aria-label="Metronome volume"></label></div></span>
   <div style="flex:1 1 20px"></div>
-  <span class="transport"><button class="tp" id="playbtn" title="Play from the selected marker (Space)" aria-label="Play"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5v11l9.5-5.5z" fill="currentColor"/></svg></button><button class="tp" id="stopbtn" title="Stop (Space)" aria-label="Stop"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="2.5" y="2.5" width="9" height="9" fill="currentColor"/></svg></button></span>
+  <span class="transport"><button class="tp" id="playbtn" title="Play from the selected marker (Space)" aria-label="Play"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5v11l9.5-5.5z" fill="currentColor"/></svg></button><button class="tp" id="stopbtn" title="Stop (Space)" aria-label="Stop"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="2.5" y="2.5" width="9" height="9" fill="currentColor"/></svg></button><span class="tsep"></span><button class="tp" id="loopbtn" aria-pressed="false" aria-label="Loop" title="Loop on/off (same as clicking the loop brace, or ⌘L)"><svg width="16" height="14" viewBox="0 0 16 14" aria-hidden="true"><path d="M3.5 9.5A4.5 4.5 0 0 1 8 2.5h3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 0l3.5 2.5L10 5z" fill="currentColor"/><path d="M12.5 4.5A4.5 4.5 0 0 1 8 11.5H5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6 9l-3.5 2.5L6 14z" fill="currentColor"/></svg></button></span>
   <div style="flex:1 1 20px"></div>
   <button class="tb go" id="nextbtn" title="Confirm this song and open the next flagged one" style="min-height:30px">Confirm &amp; next</button>
   <button class="tb" id="tunebtn" title="Beat finder: the numbers that place the Drop, Intro, Starts, Pickups and Fills" style="min-height:30px">Beat finder</button>
@@ -1199,6 +1199,7 @@ function draw() {
     + `<div class="cm end ${S.sel === 'end' ? 'sel' : ''}" data-id="end" title="End of ${S.clip} · drag · Cmd-click resets" style="left:${beatToX(clipEnd(S.clip), W)}px"><i></i>End · ${S.clip}</div>`;
   if ($('#flags')) $('#flags').innerHTML = ml.map((mk) => `<div class="flagm ${S.sel === mk.id ? 'sel' : ''}" data-id="${mk.id}" title="${mk.label} · drag (snaps to beats)" style="left:${beatToX(mk.at, W)}px;background:${mk.c}">${mk.label}</div>`).join('') + (introBeat() == null ? '<span style="position:absolute;right:6px;top:3px;font-size:10px;color:#777">click here to add an Intro</span>' : '');
   updateHdr();
+  const lb = $('#loopbtn'); if (lb) { const on = !!(S.info && loopOn()); lb.classList.toggle('on', on); lb.setAttribute('aria-pressed', String(on)); }
 }
 // ---------- playback (original audio; the grid follows the warp map) ----------
 let src = null, rafId = 0;
@@ -1268,6 +1269,7 @@ showClick();
 function stop() { stopClicks(); if (src) { try { src.stop(); } catch (x) {} src = null; } S.playing = false; S.solo = null; cancelAnimationFrame(rafId); $('#playbtn').classList.remove('on'); }
 $('#playbtn').onclick = () => play(); // Live: Play restarts from the play point; Stop stops
 $('#stopbtn').onclick = () => stop();
+$('#loopbtn').onclick = () => { if (!S.info) return toast('Open a song first.'); if (!loopRange()) return toast('This song has no loop brace.'); S.edit.loop_on = !loopOn(); S.dirty = true; draw(); updateHdr(); };
 // ---------- save / confirm ----------
 async function saveSong(silent) {
   if (!S.song) return;
