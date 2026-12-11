@@ -55,7 +55,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #track{flex:1 1 auto;display:flex;flex-direction:column;min-height:200px}
 #songbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid #111}
 #songbar .nm{font-weight:600;color:#eee;flex:0 0 260px;width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:4px}
-#songbar #tempotxt{min-width:78px}#songbar #spantxt{min-width:112px}
+#songbar #tempotxt{min-width:78px}#songbar #spantxt{width:72px;display:inline-block;white-space:nowrap}
 #songbar .grp{display:inline-flex;align-items:center;gap:6px}
 #songbar .mut{color:#8f8f8f;font-variant-numeric:tabular-nums}
 #songbar .tb.q{min-height:24px;padding:0 6px;background:transparent;border:1px solid #3a3a3a;color:#bdbdbd;display:inline-flex;align-items:center}
@@ -1023,6 +1023,10 @@ function rulerLabel(b, st) {
   if (st >= 4 || (beat === 1 && s16 === 1)) return String(bar);
   return s16 === 1 ? `${bar}.${beat}` : `${bar}.${beat}.${s16}`;
 }
+function barsBeats(n) { // Andy: bars.beats, e.g. 10 beats = "2.2 bars", 64 beats = "16 bars"
+  const b = Math.max(0, Math.round(n)), br = Math.floor(b / 4), bt = b % 4;
+  return `${br}${bt ? '.' + bt : ''} bars`;
+}
 function songTitle(n) {
   return n.replace(/\.(flac|wav)$/i, '').replace(/ \(ful\)$/, '').replace(/ - [A-G][#b]?m?$/, '').replace(/^[A-G][#b]?m? - (\d+(\.\d+)? - )?/, '').replace(/^\d+(\.\d+)?_[A-G][#b]?m? /, '');
 }
@@ -1036,11 +1040,10 @@ function updateHdr() {
   const st = $('#spantxt');
   if (has) {
     const n = Math.round((S.selRange[1] - S.selRange[0]) * 100) / 100;
-    const br = Math.floor(n / 4), bt = Math.round((n - br * 4) * 100) / 100;
-    st.textContent = [br ? `${br} bar${br === 1 ? '' : 's'}` : '', bt ? `${bt} beat${bt === 1 ? '' : 's'}` : ''].filter(Boolean).join(' ') + ' selected'; st.style.color = '#9fd0e6';
+    st.textContent = barsBeats(n); st.style.color = '#9fd0e6';
     st.title = `${fmtBeat(S.selRange[0])} to ${fmtBeat(S.selRange[1])}, ${(secAt(S.selRange[1]) - secAt(S.selRange[0])).toFixed(3)} s · Z zooms to it, ⌘L loops it`;
   } else {
-    st.textContent = S.span >= 2 ? Math.round(S.span / 4 * 10) / 10 + ' bars' : Math.round(S.span * 4) + ' 16ths'; st.style.color = ''; st.title = 'In view';
+    st.textContent = barsBeats(S.span); st.style.color = ''; st.title = 'In view';
   }
   $('#savebtn').textContent = S.dirty ? 'Save song •' : 'Save song';
   $('#hdrinfo').textContent = S.info && (S.info.flags || []).length ? '' : '';
