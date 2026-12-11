@@ -294,8 +294,10 @@ def suggest_drop(song: Path, beats, downs):
         f = stem_path(song, tag)
         parts.append(np.clip(aps.stem_bar_levels(f, bars, band), 0, 1) if f else np.zeros(len(bars) - 1))
     P = np.vstack(parts)
-    dens = P.sum(axis=0)
-    ok = (dens >= 0.7 * np.median(dens)) & (P[0] >= 0.2)
+    # Andy 2026-12-11 (Superstition 11.5 s): the Drop is where the kick, the bass and the other instruments are all
+    # in. Vocals don't count; a drum intro without kick (handclaps) doesn't either.
+    dens = P[:4].sum(axis=0)
+    ok = (dens >= 0.7 * np.median(dens)) & (P[0] >= 0.2) & (P[1] >= 0.3) & (P[2] >= 0.3) & (P[3] >= 0.3)
     i = next((i for i in range(len(ok) - 3) if ok[i] and ok[i:i + 4].sum() >= 3), 0)
     flat = float(np.std(dens[: max(8, len(dens) // 3)])) < 0.15 * max(1e-6, float(np.median(dens)))
     return float(bars[i]), "density finder", bool(flat and i <= 1)
