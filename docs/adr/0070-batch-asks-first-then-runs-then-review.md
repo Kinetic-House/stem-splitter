@@ -19,3 +19,14 @@ A summary screen lists the answers; tapping one goes back to it. The answers def
 The whole batch then runs without stopping, using the suggested Drops. After it finishes, Andy opens any song in the track view and changes its Drop, Intro, full-song warp or stem starts. A change rewrites only that song.
 
 This replaces ADR 0068's mid-run "Andy confirms Drops" stop. The clips are written with the suggested Drop and rewritten if Andy changes it.
+
+## Unsure flags (Andy, 03:47)
+
+After the batch, the app flags every song it was unsure about. The prep tray shows ⚑ and the reason, and an "Unsure" filter lists only those songs. Confirm & next jumps to the next flagged song. A flag clears when Andy confirms the song.
+
+Flags are raised when:
+- density is flat, so there is no clear Drop;
+- the density finder and the beat finder's bar 1 disagree by more than a bar;
+- the tempo at the Drop is more than 3% off the whole-song tempo, or sits near a ÷2/×2 fold;
+- a stem is silent, or more than 12 dB under the folder;
+- the song needed more than 1 drift marker per 8 bars.

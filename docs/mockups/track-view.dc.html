@@ -107,12 +107,13 @@ select,input{font:inherit}
 <div onDragOver="{{ trayOver }}" onDragLeave="{{ trayLeave }}" onDrop="{{ trayDrop }}" style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; background: {{ trayBg }}; outline: {{ trayOutline }}; outline-offset: -3px">
 <div style="display: flex; align-items: center; gap: 8px; padding: 6px 10px">
 <span class="cap" style="flex: 1 1 auto">Prep tray · {{ trayCount }}</span>
+<button class="tb" onClick="{{ toggleUnsure }}" aria-pressed="{{ unsureOnText }}" title="Songs the batch was unsure about" style="background: {{ unsureBg }}; color: {{ unsureFg }}">⚑ Unsure {{ unsureCount }}</button>
 <button onClick="{{ startExtract }}" disabled="{{ noneWaiting }}" style="border: 0; background: {{ startBg }}; color: #1b1b1b; min-height: 28px; padding: 0 12px; border-radius: 3px; font-weight: 600">Start extracting{{ waitText }}</button>
 </div>
 <div style="display: grid; grid-template-columns: minmax(0, 1fr) repeat(5, 40px); padding: 0 10px 4px; font-size: 9px; color: #8f8f8f; text-transform: uppercase; letter-spacing: .05em"><span>Song</span><span>Grid</span><span>Split</span><span>Drop</span><span>Clips</span><span>Name</span></div>
 <div style="flex: 1 1 auto; overflow: auto">
 <sc-for list="{{ tray }}" as="t" hint-placeholder-count="6">
-<button onClick="{{ t.pick }}" disabled="{{ t.locked }}" style="display: grid; grid-template-columns: minmax(0, 1fr) repeat(5, 40px); width: 100%; align-items: center; border: 0; border-top: 1px solid #262626; border-left: 3px solid {{ t.edge }}; background: {{ t.bg }}; color: {{ t.fg }}; text-align: left; padding: 0 7px; min-height: 30px; font-size: 12px">
+<button onClick="{{ t.pick }}" disabled="{{ t.locked }}" title="{{ t.why }}" style="display: grid; grid-template-columns: minmax(0, 1fr) repeat(5, 40px); width: 100%; align-items: center; border: 0; border-top: 1px solid #262626; border-left: 3px solid {{ t.edge }}; background: {{ t.bg }}; color: {{ t.fg }}; text-align: left; padding: 0 7px; min-height: 30px; font-size: 12px">
 <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{ t.name }} <span style="color: #ffb84d; font-size: 10px">{{ t.warn }}</span></span>
 <sc-for list="{{ t.steps }}" as="k" hint-placeholder-count="5"><span style="font-size: 10px; color: {{ k.c }}">{{ k.t }}</span></sc-for>
 </button>
@@ -224,7 +225,7 @@ class Component extends DCLogic {
     super(p);
     this.state = { song: 1, tempo: { 0: 99.2, 1: 104.2, 2: 112.0, 3: 96.5, 4: 118.0, 5: 101.0 }, drums: '1.1.1', intro: -4, fillA: 7.25, fillB: 8,
       warp: [{ id: 'W1', d: 12, o: 12.06 }, { id: 'W2', d: 20, o: 20.1 }], nextW: 3, loop: false, playing: false, pos: 0, sel: 'Drop', done: { 0: true },
-      view: 'Layers', show: { ful: false, drm: true, ton: true, vox: true, fill: true }, p0: -5, span: 32, launchOpen: false, pipeOpen: false, folder: 'Test 3', preview: null, added: [], picked: [], anchor: null, askStep: null, ans: {}, running: false, dragOver: false, feel: 'Feel: auto', kick: false,
+      view: 'Layers', show: { ful: false, drm: true, ton: true, vox: true, fill: true }, p0: -5, span: 32, launchOpen: false, pipeOpen: false, folder: 'Test 3', preview: null, added: [], picked: [], anchor: null, askStep: null, ans: {}, unsureOnly: false, running: false, dragOver: false, feel: 'Feel: auto', kick: false,
       models: { ful: 'BS-RoFormer SW', drm: 'BS-RoFormer SW', fill: 'BS-RoFormer SW', ton: 'Leftover', vox: 'Leap Xe' },
       dbs: { ful: '-40', drm: '-20', fill: '-20', ton: '-40', vox: '-40' },
       pv: { trim: '40 dB under groove', grid: 'Beat This', drift: '1 per 8 bars', tol: '30 ms', snap: '±30 ms', feel: 'Auto', kick: 'Off', loop: '8 bars', loopOn: 'Off', gain: '12 dB under folder', silent: 'Any check', fmt: 'FLAC 24-bit', name: '118_A#m Artist - Song (vox)', bgv: 'Off', bgvTag: '(bgv)' },
@@ -286,6 +287,8 @@ class Component extends DCLogic {
   }
   renderVals() {
     const S = this.state;
+    const FLAGS = { 1: ['tempo', 'tempo at the Drop is 122.8, the whole song reads 105 (over 3% off)'], 2: ['half/double?', 'tempo sits near a ÷2/×2 fold (164 vs 150)'],
+      3: ['no clear Drop', 'flat density, no clear groove start; Drop is a guess'], 4: ['vox low', 'vocal stem is 12 dB under the folder'], 5: ['no clear Drop', 'beat finder and density finder disagree by more than a bar'] };
     const list = [['My Prerogative', '4.08 s', 'C#m'], ['My Girl', '9.72 s', 'C'], ['Walking u Home', '12.72 s', 'Am'], ['Erykah Badu', '11.92 s', 'Fm'], ['Chic Cheer', '44.10 s', 'Em'], ['Lights On', '107.20 s', 'Gm']];
     const p0 = S.p0, span = S.span;
     const pct = (b) => (((b - p0) / span) * 100).toFixed(2) + '%';
@@ -452,9 +455,12 @@ class Component extends DCLogic {
               next: () => last ? this.renderVals().runExtract() : this.setState({ askStep: i + 1 }) };
           })(),
           runExtract: () => this.setState({ askStep: null, added: this.state.added.map((x, k) => x.st === 'waiting' ? { ...x, st: k === 0 || !this.state.added.some((y) => y.st === 'running') && k === this.state.added.findIndex((y) => y.st === 'waiting') ? 'running' : 'queued' } : x) }),
-          tray: list.map((s, i) => ({ name: s[0], locked: false, bg: i === S.song && !S.preview ? '#3a3a3a' : 'transparent', edge: i === S.song && !S.preview ? '#ffa529' : 'transparent', fg: '#e6e6e6',
-            warn: i === 1 ? '⚠ vox' : '', pick: () => this.setState({ song: i, sel: 'Drop', preview: null }),
-            steps: [['✓', '#8fd18f'], ['✓', '#8fd18f'], S.done[i] ? ['✓', '#8fd18f'] : ['review', '#ffa529'], S.done[i] ? ['✓', '#8fd18f'] : ['–', '#6f6f6f'], ['–', '#6f6f6f']].map(([t, c]) => ({ t, c })) }))
+          unsureCount: list.filter((x, i) => FLAGS[i] && !S.done[i]).length, unsureOnText: S.unsureOnly ? 'true' : 'false',
+          unsureBg: S.unsureOnly ? '#ffa529' : '#444', unsureFg: S.unsureOnly ? '#1b1b1b' : '#ffb84d', toggleUnsure: () => this.setState({ unsureOnly: !S.unsureOnly }),
+          tray: list.map((s, i) => ({ i, name: s[0], locked: false, bg: i === S.song && !S.preview ? '#3a3a3a' : 'transparent', edge: i === S.song && !S.preview ? '#ffa529' : 'transparent', fg: '#e6e6e6',
+            warn: FLAGS[i] && !S.done[i] ? '⚑ ' + FLAGS[i][0] : '', why: FLAGS[i] && !S.done[i] ? 'Unsure: ' + FLAGS[i][1] : 'Processed', pick: () => this.setState({ song: i, sel: 'Drop', preview: null }),
+            steps: [['✓', '#8fd18f'], ['✓', '#8fd18f'], FLAGS[i] && !S.done[i] ? ['check', '#ffa529'] : ['✓', '#8fd18f'], ['✓', '#8fd18f'], ['✓', '#8fd18f']].map(([t, c]) => ({ t, c })) }))
+            .filter((r) => !S.unsureOnly || (FLAGS[r.i] && !S.done[r.i]))
             .concat(S.added.map((x) => ({ name: x.name, locked: true, bg: 'transparent', edge: 'transparent', fg: '#9a9a9a', warn: '', pick: null, steps: stepRow(x.st).map(([t, c]) => ({ t, c })) })))
         };
       })(),
@@ -508,7 +514,7 @@ class Component extends DCLogic {
       fillEndDrag: (e) => this.drag(e, 'Fill', (b) => this.setState({ fillB: Math.max(b, S.fillA + 0.25) })),
       togglePlay: () => this.play(),
       playLabel: S.playing ? '■' : '▶', playBg: S.playing ? '#ffa529' : '#d6d6d6', headLeft: pct(head),
-      confirm: () => this.setState({ done: { ...S.done, [S.song]: true }, song: Math.min(S.song + 1, list.length - 1), sel: 'Drop' })
+      confirm: () => { const d = { ...S.done, [S.song]: true }; const nx = list.findIndex((x, i) => FLAGS[i] && !d[i]); this.setState({ done: d, song: nx >= 0 ? nx : Math.min(S.song + 1, list.length - 1), sel: 'Drop', preview: null }); }
     };
     return out;
   }
