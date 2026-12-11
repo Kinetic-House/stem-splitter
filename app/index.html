@@ -78,7 +78,11 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .brace{position:absolute;top:2px;height:8px;border-radius:2px;cursor:grab}
 .pop{position:absolute;z-index:20;background:#2e2e2e;border:1px solid #4a4a4a;border-radius:4px;box-shadow:0 8px 20px rgba(0,0,0,.5);padding:8px;display:grid;gap:6px;min-width:220px}
 .pop label{display:grid;grid-template-columns:80px minmax(0,1fr);align-items:center;gap:6px;font-size:11px;color:#a3a3a3}
-#clipm{height:16px;position:relative;background:#585858;border-bottom:1px solid #111;overflow:hidden}
+#clipm{position:relative;background:#585858;border-bottom:1px solid #111;overflow:hidden}
+/* one Start/End row per clip (Live's outline flags); the selected clip's row is lit and its flags brightest */
+.cmrow{position:relative;height:14px;border-bottom:1px solid #4c4c4c}.cmrow.on{background:#666}
+.cmrow .cm svg{display:block}.cmrow .cm{position:absolute;top:0;height:14px;background:none;padding:0 2px;cursor:ew-resize;opacity:.55}.cmrow.on .cm{opacity:1}
+.cmrow .cm.end{transform:translateX(-100%)}.cmrow .cm.sel svg{filter:drop-shadow(0 0 2px #fff)}
 .cm{position:absolute;top:1px;height:14px;font-size:9px;line-height:14px;color:#8f8f8f;cursor:ew-resize;white-space:nowrap;display:flex;align-items:center;gap:3px;background:#585858;padding-right:4px;color:#e6e6e6}
 .cm i{display:block;width:0;height:0;border-top:6px solid transparent;border-bottom:6px solid transparent;border-left:10px solid #d9c84a}
 .cm.end{transform:translateX(-100%);flex-direction:row-reverse}
@@ -603,7 +607,7 @@ function buildTrack() {
     </span>
     ${i.beats_error ? `<span style="color:#ff9b9b">Beats: ${esc(i.beats_error)}</span>` : ''}
     </div>
-    <div id="tbody"><div id="stemcol"></div><div id="wavewrap"><div id="ruler" title="Click to set the play point"></div><div id="loopbar" title="Loop brace: click to turn the loop on or off, drag to move, drag an end to resize"></div><div id="clipm" title="The selected clip's Start and End markers, as in Live. Click a stem on the right to pick the clip; drag to move (whole beats)."></div><canvas id="cv" tabindex="0" aria-label="Waveform. Double-click in the marker lane at the top adds a warp marker; drag an orange tab to warp; Delete removes it."></canvas></div></div>`;
+    <div id="tbody"><div id="stemcol"></div><div id="wavewrap"><div id="ruler" title="Click to set the play point"></div><div id="loopbar" title="Loop brace: click to turn the loop on or off, drag to move, drag an end to resize"></div><div id="clipm" title="Each clip's Start ▷ and End ◁, one row per stem. Click a flag to show and play that stem; drag to move (whole beats)."></div><canvas id="cv" tabindex="0" aria-label="Waveform. Double-click in the marker lane at the top adds a warp marker; drag an orange tab to warp; Delete removes it."></canvas></div></div>`;
   $('#trslot').append(TR_A, TR_B); // the transport sits in the waveform header (Andy, 2026-12-11)
   $('#songbar').addEventListener('click', onSongbar);
   $('#zfit').addEventListener('pointerdown', (e) => { // Andy: click and drag the magnifier zooms around the playhead (up = in)
@@ -768,6 +772,7 @@ function clipEnd(tag) { const e = M().ends || {}; return e[tag] ?? e.ful ?? last
 // double-click the empty start bar: the selected clip starts there
 function onClipDbl(e) {
   if (e.target.closest('.cm')) return;
+  const row = e.target.closest('.cmrow'); if (row) S.clip = row.dataset.row; // double-click a stem's row: that stem starts there
   const b = snapGrid(xToBeat(e.clientX, $('#clipm'))); S.edit.starts = Object.assign({}, M().starts || {}, { [S.clip]: Math.min(b, clipEnd(S.clip) - 1) });
   S.sel = 'start'; S.dirty = true; renderStemCol(); draw(); updateHdr();
 }
@@ -789,8 +794,8 @@ function onClipPointer(e) {
     const k = el.dataset.id === 'start' ? 'starts' : 'ends', o = Object.assign({}, M()[k] || {}); (el.dataset.tags ? el.dataset.tags.split(',') : [S.clip]).forEach((t) => delete o[t]); S.edit[k] = o; S.dirty = true; renderStemCol(); draw(); return;
   }
   if (e.button !== 0) return;
-  const id = el.dataset.id, tag = S.clip, tags = id === 'start' ? el.dataset.tags.split(',') : [tag]; S.sel = id; e.preventDefault();
-  if (id === 'start' && !tags.includes(S.clip)) { S.clip = tags[0]; renderStemCol(); }
+  const id = el.dataset.id, tag = el.dataset.tags || S.clip, tags = [tag]; S.sel = id; e.preventDefault();
+  if (S.clip !== tag) { S.clip = tag; if (S.hidden[tag]) { delete S.hidden[tag]; localStorage.setItem('stemapp.hidden', JSON.stringify(S.hidden)); } renderStemCol(); if (S.playing) play(null, secAt(S.playBeat)); } // clicking a stem's flag shows and plays that stem
   const mv = (m) => {
     const b = snapGrid(xToBeat(m.clientX, $('#clipm')));
     if (id === 'start') { const o = Object.assign({}, M().starts || {}); tags.forEach((t) => { o[t] = Math.min(b, clipEnd(t) - 1); }); S.edit.starts = o; }
@@ -1195,8 +1200,8 @@ function draw() {
   ru.innerHTML = html + `<span id="gridtxt" title="Grid in use (right-click the waveform to change it; Cmd+1/2/3/4)">${gridLabel()}</span>`;
   const lr = loopRange(), on = loopOn();
   $('#loopbar').innerHTML = lr ? `<div class="brace" style="left:${beatToX(lr[0], W)}px;width:${Math.max(4, beatToX(lr[1], W) - beatToX(lr[0], W))}px;background:${on ? '#f2e33a' : '#6a6a6a'}" title="Loop ${on ? 'on' : 'off'} · bars ${fmtBeat(lr[0])} to ${fmtBeat(lr[1])}"></div><svg width="9" height="10" style="position:absolute;top:1px;left:${beatToX(lr[0], W)}px;pointer-events:none"><path d="M.5 .5L8 5 .5 9.5z" fill="none" stroke="#ddd"/></svg>` : '';
-  $('#clipm').innerHTML = startGroups().map((gp) => `<div class="cm ${gp.tags.includes(S.clip) && S.sel === 'start' ? 'sel' : ''}" data-id="start" data-tags="${gp.tags.join(',')}" title="Start of ${gp.tags.join(', ')} · drag to move · right-click to pick which stems start here · Cmd-click resets" style="left:${beatToX(gp.at, W)}px;z-index:${gp.tags.includes(S.clip) ? 2 : 1}"><i></i>Start · ${gp.tags.join(' ')}</div>`).join('')
-    + `<div class="cm end ${S.sel === 'end' ? 'sel' : ''}" data-id="end" title="End of ${S.clip} · drag · Cmd-click resets" style="left:${beatToX(clipEnd(S.clip), W)}px"><i></i>End · ${S.clip}</div>`;
+  const flag = (t, end) => { const c = t === 'ful' ? '#e6e6e6' : COLORS[t] || '#d9d9d9'; return `<svg width="10" height="12" viewBox="0 0 10 12"><path d="${end ? 'M9.25 .75v10.5L.75 6z' : 'M.75 .75v10.5L9.25 6z'}" fill="${t === S.clip ? c + '55' : 'none'}" stroke="${c}" stroke-width="1.5"/></svg>`; };
+  $('#clipm').innerHTML = clipTags().map((t) => `<div class="cmrow ${t === S.clip ? 'on' : ''}" data-row="${t}"><div class="cm ${t === S.clip && S.sel === 'start' ? 'sel' : ''}" data-id="start" data-tags="${t}" title="Start of ${t} · click to show and play ${t} · drag to move · Cmd-click resets" style="left:${beatToX(clipStart(t), W)}px">${flag(t, false)}</div><div class="cm end ${t === S.clip && S.sel === 'end' ? 'sel' : ''}" data-id="end" data-tags="${t}" title="End of ${t} · click to show and play ${t} · drag to move · Cmd-click resets" style="left:${beatToX(clipEnd(t), W)}px">${flag(t, true)}</div></div>`).join('');
   if ($('#flags')) $('#flags').innerHTML = ml.map((mk) => `<div class="flagm ${S.sel === mk.id ? 'sel' : ''}" data-id="${mk.id}" title="${mk.label} · drag (snaps to beats)" style="left:${beatToX(mk.at, W)}px;background:${mk.c}">${mk.label}</div>`).join('') + (introBeat() == null ? '<span style="position:absolute;right:6px;top:3px;font-size:10px;color:#777">click here to add an Intro</span>' : '');
   updateHdr();
   const lb = $('#loopbtn'); if (lb) { const on = !!(S.info && loopOn()); lb.classList.toggle('on', on); lb.setAttribute('aria-pressed', String(on)); }
