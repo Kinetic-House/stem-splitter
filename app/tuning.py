@@ -367,7 +367,7 @@ def traits(F, prm=None) -> dict:
     dt = predict_drop(F, prm)
     out["drop"] = dt
     # first sound of any part, in beats from the Drop: a song that opens with a pickup has it within the bar before
-    firsts = [v.get(str(int(prm["start"].get(t, -40)))) for t, v in (F.get("first") or {}).items()]
+    firsts = [v.get(str(int(min(LEVELS, key=lambda l: abs(l - prm["start"].get(t, -40)))))) for t, v in (F.get("first") or {}).items()]
     firsts = [x for x in firsts if x is not None]
     fb = _beat_of(beats, dt, min(firsts)) if firsts and dt is not None else None
     out["first_beat"] = round(fb, 2) if fb is not None else None
