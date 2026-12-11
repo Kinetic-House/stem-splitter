@@ -535,6 +535,117 @@ def warp_stems(folder, only=None):
     (undo_dir(folder) / "warp-stems.json").write_text(json.dumps(log, indent=1))
 
 
+def _band(mono, sr, lo, hi):
+    sp = np.fft.rfft(mono)
+    f = np.fft.rfftfreq(len(mono), 1 / sr)
+    sp[(f < lo) | (f > hi)] = 0
+    return np.fft.irfft(sp, len(mono))
+
+
+def bar_phase(y, sr, beats):
+    """Which beat of 4 is the 1, from the whole song (Andy 00:44: Bobby Brown's 1 landed on a fill's 4th beat).
+    Per beat: kick strength (<120 Hz rise around the beat) + bass-note change (<300 Hz spectrum before vs after).
+    The 1 is the phase where these land most, over all bars. Returns (phase 0-3, scores)."""
+    mono = y.mean(axis=1)
+    kick = np.abs(_band(mono, sr, 20, 120))
+    bass = _band(mono, sr, 30, 300)
+    beats = np.asarray(beats, float)
+    w = int(0.04 * sr)
+    k_s, b_s = [], []
+    for i, t in enumerate(beats):
+        c = int(t * sr)
+        pre = kick[max(0, c - 3 * w):max(1, c - w)]
+        k_s.append(float(kick[c:c + 2 * w].max() / (pre.mean() + 1e-9)) if c + 2 * w < len(kick) and len(pre) else 0.0)
+        if 0 < i < len(beats) - 1:
+            h = int(0.5 * (beats[i + 1] - beats[i]) * sr)
+            a, b = bass[max(0, c - h):c], bass[c:c + h]
+            if len(a) > 64 and len(b) > 64:
+                n = min(len(a), len(b), 8192)
+                A, B = np.abs(np.fft.rfft(a[-n:])), np.abs(np.fft.rfft(b[:n]))
+                b_s.append(float(1 - (A @ B) / (np.linalg.norm(A) * np.linalg.norm(B) + 1e-12)))
+                continue
+        b_s.append(0.0)
+    k_s, b_s = np.array(k_s), np.array(b_s)
+    k_s, b_s = k_s / (np.median(k_s) + 1e-9), b_s / (np.median(b_s) + 1e-9)
+    sc = [float(np.mean(k_s[p::4]) + np.mean(b_s[p::4])) for p in range(4)]
+    return int(np.argmax(sc)), sc
+
+
+def find_drop2(y, sr, beats, phase=None, sim_thr=0.8, run=4, loud_frac=0.6, max_spread=0.1, top_q=0.6):
+    """The 1 where the song really comes in (Andy 00:44: v1 caught intros, fills, reverse swells).
+    1) bar lines from bar_phase; 2) the MAIN GROOVE = median rhythm fingerprint of the song's loud bars (loudness
+    >= the top_q quantile, so choruses/verses with drums and bass, not intros); 3) the drop is the first bar that
+    starts `run` bars that each match the main groove (cosine >= sim_thr), are >= loud_frac of the main groove's
+    loudness, and keep a steady beat (no fill bars). Returns (t_drop, info)."""
+    beats = np.asarray(beats, float)
+    if phase is None:
+        phase, _ = bar_phase(y, sr, beats)
+    downs = beats[phase::4]
+    bars, P, loud, st = bar_patterns(y, sr, beats, downs)
+    main = loud >= np.quantile(loud, top_q)
+    ref = np.median(P[main], axis=0)
+    ref /= np.linalg.norm(ref) + 1e-12
+    sims = P @ ref
+    lref = float(np.median(loud[main]))
+    ok = (sims >= sim_thr) & (loud >= loud_frac * lref) & (st <= max_spread)
+    for i in range(len(bars) - run + 1):
+        if ok[i:i + run].all():
+            return float(bars[i]), {"bar": i, "phase": phase, "sims": sims}
+    return float(bars[0]), {"bar": None, "phase": phase, "sims": sims}
+
+
+def tune_drop2(truth_json):
+    """Sweep find_drop2 against Andy's confirmed 1s in several folders. Beat This beats are cached per song."""
+    sys.path.insert(0, str(Path(__file__).parent))
+    import format_proof as fp
+    import itertools
+    import pickle
+    truth = json.loads(Path(truth_json).read_text())
+    data = {}
+    for folder, marks in truth.items():
+        if folder.startswith("_"):
+            continue
+        cache_f = undo_dir(folder) / "beats-cache.pkl"
+        cache = pickle.loads(cache_f.read_bytes()) if cache_f.exists() else {}
+        for p in sorted(Path(folder).glob("*.flac")):
+            key = next((k for k in marks if k.lower() in p.name.lower()), None)
+            if p.name.startswith("._") or key is None:
+                continue
+            if p.name not in cache:
+                cache[p.name] = fp.song_beats(p)[:2]
+                cache_f.write_bytes(pickle.dumps(cache))
+            beats, downs = cache[p.name]
+            y, sr = sf.read(p, always_2d=True)
+            ph, sc = bar_phase(y, sr, beats)
+            spb = float(np.median(np.diff(beats)))
+            # what phase is Andy's 1? (nearest beat index mod 4)
+            tph = int(np.argmin(abs(np.asarray(beats) - marks[key]))) % 4
+            bt_ph = int(np.argmin(abs(np.asarray(beats) - downs[len(downs) // 2]))) % 4 if len(downs) else -1
+            print(f"{key}: phase found {ph} (scores {[round(x, 2) for x in sc]}), Andy's {tph}, Beat This {bt_ph}")
+            downs4 = {q: np.asarray(beats)[q::4] for q in range(4)}
+            pats = {q: bar_patterns(y, sr, beats, downs4[q]) for q in {ph, tph}}
+            data[key] = (marks[key], spb, ph, tph, pats)
+    res = []
+    for thr, run, lf, ms, tq in itertools.product([0.7, 0.75, 0.8, 0.85, 0.9], [2, 4, 8], [0.4, 0.5, 0.6, 0.7],
+                                                  [0.06, 0.1, 1.0], [0.5, 0.6, 0.75]):
+        hits, errs = 0, {}
+        for k, (t, spb, ph, tph, pats) in data.items():
+            bars, P, loud, st = pats[ph]
+            main = loud >= np.quantile(loud, tq)
+            ref = np.median(P[main], axis=0); ref /= np.linalg.norm(ref) + 1e-12
+            sims = P @ ref
+            ok = (sims >= thr) & (loud >= lf * float(np.median(loud[main]))) & (st <= ms)
+            i = next((i for i in range(len(bars) - run + 1) if ok[i:i + run].all()), 0)
+            e = bars[i] - t
+            errs[k] = round(e, 2)
+            hits += abs(e) <= 0.3 * spb
+        res.append((hits, -sum(min(abs(e), 30) for e in errs.values()), thr, run, lf, ms, tq, errs))
+    res.sort(key=lambda r: (r[0], r[1]), reverse=True)
+    print(f"phase right on {sum(d[2] == d[3] for d in data.values())}/{len(data)} songs")
+    for r in res[:6]:
+        print(f"hits {r[0]}/{len(data)} err {-r[1]:.1f}s sim>={r[2]} run={r[3]} loud>={r[4]} spread<={r[5]} top_q={r[6]}  {r[7]}")
+
+
 def tune_drop(folder, truth_json):
     """Sweep the groove-finder settings against Andy's drops (song-name substring -> seconds in the file)."""
     sys.path.insert(0, str(Path(__file__).parent))
@@ -588,6 +699,8 @@ if __name__ == "__main__":
         warp_full(pos[0], pos[1] if len(pos) > 1 else None, only, half, kick)
     elif cmd == "warp-stems":
         warp_stems(rest[0], rest[2] if len(rest) > 2 and rest[1] == "--only" else None)
+    elif cmd == "tune-drop2":
+        tune_drop2(rest[0])
     elif cmd == "tune-drop":
         tune_drop(rest[0], rest[1])
     elif cmd == "grid":
