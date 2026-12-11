@@ -1,0 +1,14 @@
+# 0067 Track view: a close copy of Live's Clip View, with Drop, Intro and Fill markers
+
+Status: accepted (Andy, 2026-12-11, design grilling in progress)
+
+## Decisions so far
+- The app's track view looks as close as possible to Ableton Live's Clip View (grey waveform, bar ruler, yellow
+  warp-marker flags, Live's fonts), so it feels like Live itself (01:39).
+- 1.1.1 is the **Drop** (CONTEXT.md). The full song's clip starts there.
+- The **Intro** is a labelled warp marker ("Intro" / "Pickup"), a real warp marker in the .asd, so Live shows it
+  too (01:42).
+- The drum stem's start is chosen per song: Intro or 1.1.1 (default pending). There is no "start on the Fill".
+- **Fill**: Andy drags a Fill marker to where a fill starts; the app cuts from there to the next downbeat, or to a
+  chosen number of beats after the mark, into its own `(fill)` file (01:43-01:44). Supersedes 23:26 "no perc" only
+  in that fills are now marked by hand.
