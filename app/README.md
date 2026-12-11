@@ -51,6 +51,8 @@ and their .asd files.
 Also in the track view:
 - **● Click** (or K) turns the metronome on. It clicks on every beat of the warp grid, with a higher click on each
   bar's 1, in time with the song (it follows warp edits and ÷2/×2, and loops with a Fill). The slider sets its volume.
+- The **Intro** flag is also a warp marker (as in Live): on Save its hit is pinned to its whole beat before the Drop,
+  so a looser intro sits on the grid. The stems get it like every other marker.
 - **+ Fill** adds a Fill box one bar before the Drop. Drag the box or its edges (they snap to 16ths). Save song cuts
   `Song (fill).flac` from the drum stem, starting on its first hit, with the full song's warp cut to the piece.
   Fills launch in Gate mode.

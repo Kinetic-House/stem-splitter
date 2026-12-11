@@ -391,7 +391,7 @@ def save_song(rel: str, edit: dict):
     the stems then get the new copy."""
     song = rel_to_path(rel)
     asd = song.with_name(song.name + ".asd")
-    fields = {k: edit[k] for k in ("intro", "intro_time", "drums_from", "vt_from", "pickup", "start_db", "fill",
+    fields = {k: edit[k] for k in ("intro", "intro_time", "intro_beat", "drums_from", "vt_from", "pickup", "start_db", "fill",
                                    "loop", "loop_on", "launch", "quant", "quant_all", "velocity") if k in edit}
     if "drop" in edit:
         fields["drop"] = edit["drop"]
@@ -415,12 +415,31 @@ def save_song(rel: str, edit: dict):
         if asd.exists():
             asd.unlink()  # Andy asked for a new grid: drop the old map (a copy is kept in the history folder)
         write_full_warp(song, mark.get("drop"), bool(edit.get("half")))
+    if mark.get("intro") not in (None, "none") and mark.get("intro_time") is not None and mark.get("intro_beat") is not None \
+            and ("intro_time" in edit or "intro_beat" in edit or edit.get("markers") or edit.get("regrid") or "drop" in edit or "half" in edit):
+        pin_intro(song, float(mark["intro_beat"]), float(mark["intro_time"]))
     clips(song, _read(STATE / "last-answers.json", DEFAULT_ANSWERS))
     fill = mark.get("fill")
     if fill or "fill" in edit or stem_path(song, "fill"):
         cut_fill(song, fill)
     tray_flags_clear(rel)
     return song_info(rel, compute_beats=False)
+
+
+def pin_intro(song: Path, beat: float, t: float):
+    """The Intro is a warp marker in the full song's map (as in Live): its hit is pinned to its whole beat before the
+    Drop, so the intro sits on the grid even when it was played looser than the groove. Kept through re-grids."""
+    g = read_asd(song)
+    if not g or len(g.get("markers") or []) < 2 or beat >= 0:
+        return False
+    mk = [[float(b), float(s)] for b, s in g["markers"] if abs(float(b) - beat) > 0.5 or float(b) == 0.0]
+    mk = sorted(mk + [[beat, t]])
+    i = mk.index([beat, t])
+    if (i > 0 and mk[i - 1][1] >= t) or (i < len(mk) - 1 and mk[i + 1][1] <= t):
+        raise ValueError("the Intro sits past a neighbouring warp marker; move it or that marker")
+    _fp().write_one(song, mk, "ComplexPro", 0.0, mk[-1][0], clip=clip_settings(song.parent, song.stem, "ful"))
+    _ledger_mark(song, song.name, song.with_name(song.name + ".asd"))
+    return True
 
 
 def cut_fill(song: Path, fill):
