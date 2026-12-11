@@ -745,6 +745,71 @@ def tune_drop3(truth_json):
               f"kick={r[6]}  {r[7]}")
 
 
+def tune_drop4(truth_json):
+    """Andy 01:16: 'how it's doing it now plus what's more dense'. Per bar, DENSITY = how many parts play near their
+    own groove level (drums, drum low end, bass, tonal, vocal; each clipped 0..1) + the full mix's onset rate
+    (hits per bar vs the song's median). Two drop rules are swept:
+      A) first bar where density >= q x the song's median and stays (k of n bars), drums on (>= d);
+      B) the biggest density step (mean of next 4 bars minus mean of previous 4) in the first `head` of the song."""
+    import itertools
+    import pickle
+    truth = json.loads(Path(truth_json).read_text())
+    data = {}
+    for folder, marks in truth.items():
+        if folder.startswith("_"):
+            continue
+        cache = pickle.loads((undo_dir(folder) / "beats-cache.pkl").read_bytes())
+        for p in sorted(Path(folder).glob("*.flac")):
+            key = next((k for k in marks if k.lower() in p.name.lower()), None)
+            if p.name.startswith("._") or key is None or p.name not in cache:
+                continue
+            beats, downs = (np.asarray(x, float) for x in cache[p.name])
+            ph = int(np.argmin(abs(beats - downs[len(downs) // 2]))) % 4
+            bars = beats[ph::4]
+            st = Path(folder) / "Stems"
+            parts = []
+            for tag, band in (("drm", None), ("drm", (20, 150)), ("ton", (20, 150)), ("ton", (150, 8000)), ("vox", None)):
+                f = st / f"{p.stem} ({tag}).flac"
+                parts.append(np.clip(stem_bar_levels(f, bars, band), 0, 1) if f.exists() else np.zeros(len(bars) - 1))
+            y, sr = sf.read(p, always_2d=True)
+            env, dt = onset_envelope(y, sr)
+            thr = np.median(env) * 3
+            pk = np.flatnonzero((env[1:-1] > env[:-2]) & (env[1:-1] >= env[2:]) & (env[1:-1] > thr)) + 1
+            on = np.array([((pk * dt >= a) & (pk * dt < b)).sum() for a, b in zip(bars[:-1], bars[1:])], float)
+            on = np.clip(on / (np.median(on) or 1), 0, 1.5)
+            P = np.vstack(parts)
+            spb = float(np.median(np.diff(beats)))
+            data[key] = (marks[key], spb, bars, P, on)
+    res = []
+    for w_on, d, q, (k, n) in itertools.product([0.0, 0.5, 1.0], [0.0, 0.2, 0.3], [0.6, 0.7, 0.8, 0.9],
+                                                [(1, 1), (3, 4), (6, 8), (14, 16)]):
+        hits, errs = 0, {}
+        for key, (tr, spb, bars, P, on) in data.items():
+            dens = P.sum(axis=0) + w_on * on
+            ok = (dens >= q * np.median(dens)) & (P[0] >= d)
+            i = next((i for i in range(len(ok) - n + 1) if ok[i] and ok[i:i + n].sum() >= k), 0)
+            errs[key] = round(float(bars[i] - tr), 2)
+            hits += abs(bars[i] - tr) <= 0.5 * spb
+        res.append((hits, -sum(min(abs(e), 30) for e in errs.values()), f"A on*{w_on} drm>={d} q={q} {k}/{n}", errs))
+    for w_on, head, win in itertools.product([0.0, 0.5, 1.0], [0.25, 0.4, 0.6], [2, 4, 8]):
+        hits, errs = 0, {}
+        for key, (tr, spb, bars, P, on) in data.items():
+            dens = P.sum(axis=0) + w_on * on
+            m = max(win + 1, int(len(dens) * head))
+            step = [np.mean(dens[i:i + win]) - np.mean(dens[max(0, i - win):i]) if i else -9 for i in range(m)]
+            i = int(np.argmax(step))
+            errs[key] = round(float(bars[i] - tr), 2)
+            hits += abs(bars[i] - tr) <= 0.5 * spb
+        res.append((hits, -sum(min(abs(e), 30) for e in errs.values()), f"B on*{w_on} head={head} win={win}", errs))
+    res.sort(key=lambda r: (r[0], r[1]), reverse=True)
+    for r in res[:8]:
+        print(f"hits {r[0]}/{len(data)} err {-r[1]:.1f}s {r[2]}  {r[3]}")
+    # per-song density view for the best rule
+    for key, (tr, spb, bars, P, on) in data.items():
+        dens = P.sum(axis=0) + on
+        print(f"{key}: truth {tr}  density/bar {np.round(dens[:24], 1).tolist()}")
+
+
 def tune_drop(folder, truth_json):
     """Sweep the groove-finder settings against Andy's drops (song-name substring -> seconds in the file)."""
     sys.path.insert(0, str(Path(__file__).parent))
@@ -800,6 +865,8 @@ if __name__ == "__main__":
         warp_full(pos[0], pos[1] if len(pos) > 1 else None, only, half, kick)
     elif cmd == "warp-stems":
         warp_stems(rest[0], rest[2] if len(rest) > 2 and rest[1] == "--only" else None)
+    elif cmd == "tune-drop4":
+        tune_drop4(rest[0])
     elif cmd == "tune-drop3":
         tune_drop3(rest[0])
     elif cmd == "tune-drop2":
