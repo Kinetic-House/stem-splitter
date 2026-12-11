@@ -24,3 +24,4 @@ Status: accepted (Andy, 2026-12-11, design grilling in progress)
 - Saved in each .asd too (01:57): loop brackets, gain, launch settings, warp mode (AbleKit's Clip holds loop, gain, transpose/detune, HiQ, Fade, colour and launch settings). Loop brace default: 8 bars from the Drop, bars 1-9 (01:59). Gain: a folder-level warning when a stem is far quieter than the same type's stems in the folder (not written into the file).
 - Loop on/off, and the other clip settings, are app settings (Andy 20:00 CT: "whatever is set in the app"); loop default off with the brace ready.
 - Launch settings: Live's defaults (Trigger, Global quantization, Legato off), except (fill) clips use Gate (Andy 20:01 CT).
+- Live's ÷2 and ×2 buttons per song re-grid at half/double speed; the felt tempo in the name follows (02:01).
