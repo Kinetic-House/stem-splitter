@@ -243,10 +243,12 @@ function renderTray() {
   const waiting = S.tray.filter((x) => ['waiting', 'failed'].includes(x.st)).length;
   const nUnsure = S.tray.filter(unsure).length, nDone = S.tray.filter((x) => x.st === 'done' && !x.exported).length;
   const run = S.job.running;
+  const nDamaged = S.tray.filter((x) => x.st === 'failed' && (x.flags || []).some((f) => /damaged|can't decode|can't read/.test(f))).length;
   const rows = S.tray.filter((x) => !S.unsureOnly || unsure(x));
   tray.innerHTML = `<div style="display:flex;align-items:center;gap:6px;padding:6px 10px;flex-wrap:wrap">
     <span class="cap" style="flex:1 1 auto">Prep tray · ${S.tray.length} songs</span>
     <button class="tb ${S.unsureOnly ? 'on' : ''}" id="unsurebtn" aria-pressed="${S.unsureOnly}" title="Songs the batch was unsure about" style="${S.unsureOnly ? '' : 'color:#ffb84d'}">⚑ Unsure ${nUnsure}</button>
+    ${nDamaged ? `<a class="tb" href="/api/damaged.csv" download style="color:#ff9b9b;text-decoration:none;display:inline-flex;align-items:center" title="Damaged files the app refused: replace them, then add them again">Damaged list (${nDamaged})</a>` : ''}
     <button class="tb" id="clearbtn" title="Remove finished or waiting songs from the tray" ${run ? 'disabled' : ''}>Clear</button>
     <button class="tb" id="exportbtn" ${run || !nDone ? 'disabled' : ''} title="Rename and tag the finished songs">Export batch</button>
     <button class="tb primary" id="startbtn" ${run || !waiting ? 'disabled' : ''}>Start extracting${waiting ? ' (' + waiting + ')' : ''}</button></div>
@@ -268,13 +270,18 @@ tray.addEventListener('click', async (e) => {
 function renderJob() {
   const j = S.job || {};
   const pct = j.total ? Math.round(100 * j.done / j.total) : 0;
-  $('#jobline').innerHTML = j.running ? `<span style="color:#ffd27a">${esc(j.kind === 'export' ? 'Exporting' : j.kind === 'group' ? 'Grouping' : 'Extracting')} · ${esc(j.step)} · ${esc(j.song)}</span><div class="bar"><div style="width:${pct}%"></div></div><span>${j.done}/${j.total}</span><div style="flex:1"></div><button class="tb" id="logbtn">Log</button>`
+  const teach = j.running && j.step === 'Teach' && j.teach;
+  const batt = j.running && j.battery ? '<span style="color:#ff9b9b" title="The run stops if the battery dies; it picks up again when the app restarts">On battery: plug in the Mac</span>' : '';
+  $('#jobline').innerHTML = teach ? `<span style="color:#7fd1ff">Waiting for you to teach: ${Object.entries(j.teach.groups).map(([g, v]) => esc(g) + ' (' + v.count + ')').join(', ')}. Open Beat finder, pick the group, mark its 5 songs, Fit, then Apply to the group.</span>${batt}<div style="flex:1"></div><button class="tb" id="teachopen">Beat finder</button><button class="tb" id="teachgo" title="Run these groups' Drops with the current numbers">Continue without teaching</button><button class="tb" id="logbtn">Log</button>`
+    : j.running ? `<span style="color:#ffd27a">${esc(j.kind === 'export' ? 'Exporting' : j.kind === 'group' ? 'Grouping' : 'Extracting')} · ${esc(j.step)} · ${esc(j.song)}</span>${batt}<div class="bar"><div style="width:${pct}%"></div></div><span>${j.done}/${j.total}</span><div style="flex:1"></div><button class="tb" id="logbtn">Log</button>`
     : j.error ? `<span style="color:#ff9b9b">Stopped: ${esc(j.error)}</span><div style="flex:1"></div><button class="tb" id="logbtn">Log</button>`
     : (j.log || []).length ? `<span>${esc((j.log || []).slice(-1)[0])}</span><div style="flex:1"></div><button class="tb" id="logbtn">Log</button><button class="tb" id="undobtn" title="Put the last export's names back">Undo export</button>` : '<span>Drag songs or folders into the tray, then Start extracting.</span>';
   $('#log').textContent = (j.log || []).join('\n');
 }
 $('#jobline').addEventListener('click', async (e) => {
   if (e.target.id === 'logbtn') { const l = $('#log'); l.style.display = l.style.display === 'block' ? 'none' : 'block'; l.scrollTop = 1e9; }
+  if (e.target.id === 'teachopen') { const t = (S.job || {}).teach; if (t) S.tuneGroup = t.folder + '|' + Object.keys(t.groups)[0]; return openTuner(); }
+  if (e.target.id === 'teachgo') { if (confirm('Run the Drops for the groups not taught yet with the current numbers?')) { await api('/api/batch/continue', {}); refreshTray(); } return; }
   if (e.target.id === 'undobtn') { try { const r = await api('/api/undo-export', {}); toast(`Put back ${r.restored} names.`); refreshTray(); } catch (x) { toast(x.message); } }
 });
 let wasRunning = false;
@@ -294,6 +301,7 @@ const QS = {
     ['vt', 'Where should vocal and tonal clips start?', 'Clips always start on a bar\'s 1.', [['first', 'The bar of their first sound'], ['drop', 'On the Drop (1.1.1)'], ['intro', 'On the Intro (when you mark one)']]],
     ['pick', 'A pickup just before the 1?', 'The pickup audio always stays in the file.', [['next', 'Start on the next 1'], ['bar', 'Start on the pickup\'s bar']]],
     ['feel', 'Felt tempo for these songs?', 'Auto halves or doubles by the Mixed In Key BPM in the name.', [['auto', 'Auto per song'], ['half', 'Half time (every second beat)']]],
+    ['teach', 'Teach the beat finder before the Drops?', 'After the split the folder is sorted into groups. Each big group (20+ songs) waits for you to mark its 5 songs, Fit and Apply; everything else keeps going.', [['auto', 'Yes, on folders not taught yet'], ['on', 'Yes, always'], ['off', 'No, use the current numbers']]],
   ],
   export: [
     ['live', 'Write Live browser tags?', 'Live must be closed: tags go on after the rename, because Live keys them by file name. Tags: Key (e.g. Key|A#m) and stem type.', [['yes', 'Yes'], ['no', 'No']]],
@@ -309,7 +317,7 @@ function renderAsk() {
   $('#dialog').innerHTML = `<div class="cap">${A.mode === 'start' ? 'Before extracting' : 'Before exporting'} · ${n} songs · ${Math.min(A.i + 1, Q.length + 1)} of ${Q.length + 1}</div>
     <div class="prog"><div style="width:${Math.round((A.i + 1) / (Q.length + 1) * 100)}%"></div></div>
     <div class="q">${esc(last ? (A.mode === 'start' ? 'Ready to run' : 'Ready to export') : cur[1])}</div>
-    <div class="help">${esc(last ? (A.mode === 'start' ? 'The whole batch runs without stopping, using suggested Drops. Afterwards open any song to change its Drop, Intro, warp or stem starts.' : 'Renames the stems with their .asd (full songs keep their names), then writes tags. Nothing changes the warp. Undo export puts the names back.') : cur[2])}</div>
+    <div class="help">${esc(last ? (A.mode === 'start' ? 'The batch runs unattended with suggested Drops, except for groups waiting to be taught. Afterwards open any song to change its Drop, Intro, warp or stem starts.' : 'Renames the stems with their .asd, adds (ful) to the end of each full song\'s name, then writes tags. Nothing changes the warp. Undo export puts the names back.') : cur[2])}</div>
     <div>${last ? Q.map((q, k) => `<button class="opt" data-goto="${k}">${esc(q[1].replace('?', ''))}: <b>${esc(q[3].find((o) => o[0] === val(q))[1])}</b></button>`).join('')
       : cur[3].map(([v, l]) => `<button class="opt ${val(cur) === v ? 'on' : ''}" data-v="${v}">${esc(l)}</button>`).join('')}</div>
     <div style="display:flex;gap:8px;margin-top:14px;align-items:center"><button class="tb" data-a="cancel">Cancel</button><div style="flex:1"></div>

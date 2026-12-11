@@ -68,6 +68,14 @@ class H(BaseHTTPRequestHandler):
                 self._json(E.settings())
             elif u.path == "/api/tuning":
                 self._json(TU.state())
+            elif u.path == "/api/damaged.csv":
+                b = E.damaged_csv().encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/csv; charset=utf-8")
+                self.send_header("Content-Disposition", 'attachment; filename="damaged songs.csv"')
+                self.send_header("Content-Length", str(len(b)))
+                self.end_headers()
+                self.wfile.write(b)
             elif u.path == "/api/export-preview":
                 rels = [x["rel"] for x in E.tray() if x["st"] == "done"][:3]
                 self._json({"plan": E.export_plan(rels, {"full": q.get("full", "no")})[:12]})
@@ -155,6 +163,8 @@ class H(BaseHTTPRequestHandler):
                 self._json(TU.apply(body["params"], body.get("rels"), body.get("folder"), body.get("group"), body.get("name")))
             elif u.path == "/api/tuning/guesses":
                 self._json({"guesses": TU.guesses(E.rel_to_path(body["rel"]))})
+            elif u.path == "/api/batch/continue":
+                self._json(E.teach_continue())
             elif u.path == "/api/rename-ful":
                 self._json(E.rename_done_fulls(body.get("rels")))
             elif u.path == "/api/tuning/group":
@@ -167,4 +177,6 @@ class H(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     print(f"Stem app on http://localhost:{PORT}  (library: {E.ROOT})")
-    ThreadingHTTPServer(("127.0.0.1", PORT), H).serve_forever()
+    srv = ThreadingHTTPServer(("127.0.0.1", PORT), H)
+    E.recover()  # songs left mid-run go back to waiting; an unfinished run starts again by itself
+    srv.serve_forever()

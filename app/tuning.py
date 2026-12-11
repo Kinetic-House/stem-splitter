@@ -328,7 +328,10 @@ def apply(params: dict, rels=None, folder=None, group=None, name=None):
     if folder:
         rels = [x["rel"] for x in E.tray() if x["rel"].startswith(folder.rstrip("/") + "/")]
     todo, kept = [], []
+    busy = {x["rel"] for x in E.tray() if x["st"] in ("running", "queued")}
     for r in rels or []:
+        if r in busy:  # in the running batch, still waiting for its Drop: it picks these numbers up by itself
+            continue
         song = E.rel_to_path(r)
         m = E.load_marks(song.parent).get(song.stem, {})
         if m.get("confirmed"):
@@ -434,19 +437,24 @@ def recommend(members: dict, n=5):
     return [rels[i] for i in pick]
 
 
-def group_folder(folder_rel: str):
+def group_folder(folder_rel: str, in_batch: bool = False):
     """Background job: measure every song in the folder (stems needed) and sort them into groups."""
     songs = [s for s in E.songs_under(folder_rel)] if hasattr(E, "songs_under") else []
     rels = [x if isinstance(x, str) else x.get("rel") for x in songs]
     data = E._read(GROUPS, {})
     res = data.get(folder_rel, {"songs": {}})
-    E.JOB.update(running=True, log=[], step="Grouping", song="", done=0, total=len(rels), error=None, kind="group")
+    if not in_batch:  # inside a batch the batch owns the job line and its running flag
+        E.JOB.update(running=True, log=[], step="Grouping", song="", done=0, total=len(rels), error=None, kind="group")
+    n = 0
     try:
         for r in rels:
             song = E.rel_to_path(r)
             E.JOB.update(song=song.name)
+            n += 1
+            if in_batch:
+                E.JOB.update(song=f"{n}/{len(rels)} {song.name}")
             if r in res["songs"] and "error" not in res["songs"][r]:
-                E.JOB["done"] += 1; continue
+                E.JOB["done"] += 0 if in_batch else 1; continue
             try:
                 if not E.stem_path(song, "drm"):
                     raise ValueError("no stems yet")
@@ -455,8 +463,8 @@ def group_folder(folder_rel: str):
             except Exception as e:  # noqa: BLE001
                 t = {"error": str(e)[:100], "group": "Not measured"}
             res["songs"][r] = t
-            E.JOB["done"] += 1
-            if E.JOB["done"] % 20 == 0:
+            E.JOB["done"] += 0 if in_batch else 1
+            if n % 20 == 0:
                 data[folder_rel] = res; E._write(GROUPS, data)
         groups = {}
         for r, t in res["songs"].items():
@@ -466,9 +474,13 @@ def group_folder(folder_rel: str):
         data[folder_rel] = res; E._write(GROUPS, data)
         E._log(f"Grouped {len(rels)} songs into {len(groups)} groups")
     except Exception as e:  # noqa: BLE001
-        E.JOB["error"] = str(e)
+        if in_batch:
+            E._log(f"grouping failed ({e}); the batch goes on with the current numbers")
+        else:
+            E.JOB["error"] = str(e)
     finally:
-        E.JOB["running"] = False
+        if not in_batch:
+            E.JOB["running"] = False
 
 
 def start_grouping(folder_rel: str):

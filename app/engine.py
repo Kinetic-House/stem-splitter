@@ -625,6 +625,74 @@ def job():
         return dict(JOB, log=JOB["log"][-80:])
 
 
+RESUME = STATE / "job-resume.json"
+_AWAKE = {"p": None}
+TEACH_MIN = 20  # groups smaller than this run on the folder's numbers without waiting to be taught
+SPLIT_CHUNK = 20  # songs per Modal run, so splitting starts as soon as the first songs pass Check
+WATCHDOG_S = 6 * 60  # no new stem and no Modal output for this long -> restart the split (old runner's rule)
+
+
+def _keep_awake(on: bool):
+    """Fix 1 (Andy 2026-12-11, pipeline map): the Mac stays awake while a run goes. caffeinate also ends with this
+    server, so a crash never leaves the Mac awake forever."""
+    p = _AWAKE["p"]
+    if on and (p is None or p.poll() is not None) and shutil.which("caffeinate"):
+        try:
+            _AWAKE["p"] = subprocess.Popen(["caffeinate", "-dims", "-w", str(os.getpid())])
+        except OSError:
+            pass
+    if not on and p is not None and p.poll() is None:
+        p.terminate()
+        _AWAKE["p"] = None
+
+
+def on_battery() -> bool:
+    try:
+        return "Battery Power" in subprocess.run(["pmset", "-g", "batt"], capture_output=True, text=True, timeout=5).stdout
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def _battery_watch():
+    warned = False
+    while JOB["running"]:
+        b = on_battery()
+        JOB["battery"] = b
+        if b and not warned:
+            _log("WARNING: the Mac is on battery. Plug it in: the run stops if the battery dies (it picks up again on restart).")
+        warned = b
+        time.sleep(60)
+
+
+def recover():
+    """Fix 1: on server start, songs a crash or sleep left 'running'/'queued' go back to waiting, and a run that
+    didn't finish starts again by itself (same answers) once the drive is back. Setting autoResume = Off stops that."""
+    with LOCK:
+        t = tray()
+        stuck = [x for x in t if x["st"] in ("running", "queued")]
+        for x in stuck:
+            x["st"] = "waiting"
+        if stuck:
+            _save_tray(t)
+    if not RESUME.exists() or settings().get("autoResume") == "Off":
+        return
+    a = _read(RESUME, {}).get("answers") or {}
+
+    def later():
+        for _ in range(60):  # wait up to 10 min for the 4TB to mount after a reboot
+            if ROOT.exists():
+                break
+            time.sleep(10)
+        try:
+            start_batch(a)
+            _log(f"Picked up the run that stopped ({len(stuck)} songs were mid-run).")
+        except RuntimeError as e:
+            _log(f"auto-resume: {e}")
+            if "nothing waiting" in str(e):
+                RESUME.unlink(missing_ok=True)
+    threading.Thread(target=later, daemon=True).start()
+
+
 def start_batch(answers: dict):
     with LOCK:
         if JOB["running"]:
@@ -635,10 +703,14 @@ def start_batch(answers: dict):
         a = dict(DEFAULT_ANSWERS)
         a.update(answers or {})
         _write(STATE / "last-answers.json", a)
+        _write(RESUME, {"answers": a, "at": time.time()})
         for r in todo:
             tray_update(r, st="queued")
-        JOB.update(running=True, log=[], step="", song="", done=0, total=len(todo), error=None, kind="batch")
+        JOB.update(running=True, log=[], step="", song="", done=0, total=len(todo), error=None, kind="batch",
+                   teach=None, teach_go=False, battery=on_battery())
+    _keep_awake(True)
     threading.Thread(target=_run_batch, args=(todo, a), daemon=True).start()
+    threading.Thread(target=_battery_watch, daemon=True).start()
 
 
 def _run_batch(rels, answers):
@@ -649,67 +721,194 @@ def _run_batch(rels, answers):
         for folder, songs in by_folder.items():
             _batch_folder(folder, songs, answers)
         _log("Batch finished.")
+        RESUME.unlink(missing_ok=True)
     except Exception as e:  # noqa: BLE001
         JOB["error"] = f"{type(e).__name__}: {e}"
         _log("STOPPED: " + JOB["error"])
         _log(traceback.format_exc()[-1500:])
+        RESUME.unlink(missing_ok=True)  # a real error is not resumed by itself; Start again after looking at it
+    finally:
         for r in rels:  # songs not reached go back to waiting, so Start picks them up again
             if next((x for x in tray() if x["rel"] == r and x["st"] in ("queued", "running")), None):
                 tray_update(r, st="waiting")
-    finally:
         JOB["running"] = False
+        JOB["teach"] = None
+        _keep_awake(False)
+
+
+def decode_check(s: Path):
+    """Fix 3: decode the WHOLE file in Check, so a damaged file is refused before anything is spent on it. Andy's
+    rule: refuse it, never read past a decoder error (even though Modal/ffmpeg would split it)."""
+    import soundfile as sf
+    info = sf.info(str(s))
+    if info.frames < info.samplerate * 5:
+        raise ValueError("shorter than 5 s")
+    if not key_of(base_name(s)):
+        raise ValueError("no Mixed In Key key in the name; scan it with Mixed In Key first")
+    n = 0
+    try:
+        with sf.SoundFile(str(s)) as f:
+            for blk in f.blocks(blocksize=1 << 18, dtype="float32", always_2d=True):
+                n += len(blk)
+    except Exception as e:  # noqa: BLE001
+        raise ValueError(f"damaged: can't decode at {n / info.samplerate:.1f}s of {info.duration:.1f}s ({str(e)[:80]})") from e
+    if n < info.frames - info.samplerate:  # the file says it's longer than what decodes
+        raise ValueError(f"damaged: decodes {n / info.samplerate:.1f}s of {info.duration:.1f}s")
+
+
+def damaged_csv() -> str:
+    """The songs Check (or Grid) refused as damaged, for replacing them."""
+    import csv
+    import io
+    out = io.StringIO()
+    w = csv.writer(out)
+    w.writerow(["file", "folder", "problem"])
+    for x in tray():
+        if x["st"] == "failed" and any("damaged" in f or "can't decode" in f or "can't read" in f for f in x.get("flags") or []):
+            p = rel_to_path(x["rel"])
+            w.writerow([p.name, str(p.parent), "; ".join(x["flags"])])
+    return out.getvalue()
+
+
+def teach_continue():
+    """Andy's 'Continue without teaching' while the batch waits on the Teach step."""
+    JOB["teach_go"] = True
+    _log("Teach: continuing with the current numbers for the groups not taught yet.")
+    return job()
+
+
+def _needs_teach(folder: Path, answers: dict) -> bool:
+    """Teach first is a batch question: auto = only folders with no group settings yet."""
+    want = answers.get("teach", "auto")
+    if want == "off":
+        return False
+    frel = path_to_rel(folder)
+    return want == "on" or not any(k.startswith(frel + "|") for k in (settings().get("group_tuning") or {}))
+
+
+def _teach_gate(folder: Path, answers: dict):
+    """Fix 4: on a folder that has no tuned settings yet, group it once its stems are in, then hold the Drop and
+    Clips of each big group until Andy teaches that group (5 songs, Fit, Apply for the group) or presses Continue.
+    Small groups and groups already tuned go ahead straight away. Returns a function: is this song free to go?"""
+    import tuning
+    frel = path_to_rel(folder)
+    JOB.update(step="Group", song=f"sorting {folder.name} by how its songs behave")
+    tuning.group_folder(frel, in_batch=True)
+    g = tuning.groups(frel)
+    big = {name: v for name, v in (g.get("groups") or {}).items() if v["count"] >= TEACH_MIN and name != "Not measured"}
+    of = {r: t.get("group") for r, t in (g.get("songs") or {}).items()}
+    if not big:
+        return lambda s: True
+    JOB["teach"] = {"folder": frel, "groups": {k: {"count": v["count"], "recommend": v["recommend"]} for k, v in big.items()}}
+    _log("Teach: these groups wait for you before their Drops and clips: " + ", ".join(f"{k} ({v['count']})" for k, v in big.items())
+         + ". Open each group's 5 songs (Beat finder > group), mark them, Fit, then Apply to the group. Or press Continue.")
+
+    def free(s: Path) -> bool:
+        grp = of.get(path_to_rel(s))
+        if JOB.get("teach_go") or grp not in big:
+            return True
+        if f"{frel}|{grp}" in (settings().get("group_tuning") or {}):
+            return True
+        return False
+    return free
 
 
 def _batch_folder(folder: Path, songs: list[Path], answers: dict):
-    import soundfile as sf
+    """Fix 2: songs stream through the steps. Check (full decode, 3 at a time) feeds Modal in chunks as songs pass,
+    so uploading starts at once; Grid runs while Modal works; each song's Drop and Clips run as soon as its grid
+    and stems are ready (after the Teach step on untuned folders, fix 4)."""
+    import queue
+    from concurrent.futures import ThreadPoolExecutor, as_completed
     _log(f"{folder.name}: {len(songs)} songs")
-    # 1 Check
-    ok = []
+    split_q: queue.Queue = queue.Queue()
+    split_done: set[str] = set()
+    splitting = {"on": True}
+
+    def split_worker():
+        while True:
+            chunk = split_q.get()
+            if chunk is None:
+                splitting["on"] = False
+                return
+            try:
+                _split(folder, chunk)
+            except Exception as e:  # noqa: BLE001
+                _log(f"split failed: {e}")
+            for s in chunk:
+                split_done.add(str(s))
+                tray_step(path_to_rel(s), "split", "ok" if song_status(s) else "failed")
+
+    threading.Thread(target=split_worker, daemon=True).start()
+    ok, buf = [], []
+    JOB.update(step="Check", song=f"decoding {len(songs)} songs")
     for s in songs:
-        JOB.update(step="Check", song=s.name)
-        r = path_to_rel(s)
-        tray_update(r, st="running")
-        try:
-            info = sf.info(str(s))
-            if info.frames < info.samplerate * 5:
-                raise ValueError("shorter than 5 s")
-            if not key_of(s.stem):
-                raise ValueError("no Mixed In Key key in the name; scan it with Mixed In Key first")
-            ok.append(s)
+        tray_update(path_to_rel(s), st="running")
+    with ThreadPoolExecutor(3) as ex:
+        futs = {ex.submit(decode_check, s): s for s in songs}
+        for fu in as_completed(futs):
+            s = futs[fu]
+            r = path_to_rel(s)
+            JOB.update(song=s.name)
+            e = fu.exception()
+            if e:
+                msg = str(e) if isinstance(e, ValueError) else f"can't read: {e}"
+                tray_update(r, st="failed", flags=[msg])
+                tray_step(r, "check", "failed")
+                _log(f"skip {s.name}: {msg}")
+                continue
             tray_step(r, "check", "ok")
-        except Exception as e:  # noqa: BLE001
-            tray_update(r, st="failed", flags=[str(e) if isinstance(e, ValueError) else f"can't read: {e}"])
-            _log(f"skip {s.name}: {e}")
-    # 2 Grid
-    for s in list(ok):
-        JOB.update(step="Grid", song=s.name)
-        try:
-            beats_for(s)
-            tray_step(path_to_rel(s), "grid", "ok")
-        except Exception as e:  # noqa: BLE001  one bad file never stops the batch
-            ok.remove(s)
-            tray_update(path_to_rel(s), st="failed", flags=[f"can't decode the audio (damaged file?): {str(e)[:120]}"])
-            tray_step(path_to_rel(s), "grid", "failed")
-            _log(f"skip {s.name}: grid failed ({e})")
-    # 3 Split (only songs with no stems yet)
-    need = [s for s in ok if not song_status(s)]
-    if need:
-        JOB.update(step="Split", song=f"{len(need)} songs on Modal")
-        _split(folder, need)
-    for s in ok:
-        tray_step(path_to_rel(s), "split", "ok" if song_status(s) else "failed")
-    # 4 Drop + full-song warp (never rebuilt if it exists, ADR 0069) 5 Clips
-    marks = load_marks(folder)
-    for s in ok:
-        r = path_to_rel(s)
-        if not song_status(s):
-            tray_update(r, st="failed", flags=[SPLIT_BUSY.get(str(folder)) or "split failed (see Log)"])
+            ok.append(s)
+            if song_status(s):
+                split_done.add(str(s))
+                tray_step(r, "split", "ok")
+            else:
+                buf.append(s)
+                if len(buf) >= SPLIT_CHUNK:
+                    split_q.put(buf)
+                    buf = []
+    if buf:
+        split_q.put(buf)
+    split_q.put(None)
+    ok.sort(key=lambda p: p.name.lower())
+    gridded = set()
+    free = None if _needs_teach(folder, answers) else (lambda s: True)
+    pending = list(ok)
+    while pending:
+        if free is None and not splitting["on"] and all(str(s) in gridded for s in pending):
+            free = _teach_gate(folder, answers)
+        go = [s for s in pending if str(s) in gridded and str(s) in split_done and free and free(s)]
+        if go:
+            s = go[0]
+            pending.remove(s)
+            r = path_to_rel(s)
+            if not song_status(s):
+                tray_update(r, st="failed", flags=[SPLIT_BUSY.get(str(folder)) or "split failed (see Log)"])
+                continue
+            try:
+                _drop_and_clips(s, r, load_marks(folder), answers)
+            except Exception as e:  # noqa: BLE001
+                tray_update(r, st="failed", flags=[f"warp failed: {str(e)[:120]}"])
+                _log(f"{s.name}: warp failed ({e})")
             continue
-        try:
-            _drop_and_clips(s, r, marks, answers)
-        except Exception as e:  # noqa: BLE001
-            tray_update(r, st="failed", flags=[f"warp failed: {str(e)[:120]}"])
-            _log(f"{s.name}: warp failed ({e})")
+        todo_grid = [s for s in pending if str(s) not in gridded]
+        if todo_grid:
+            s = todo_grid[0]
+            JOB.update(step="Grid", song=s.name)
+            try:
+                beats_for(s)
+                tray_step(path_to_rel(s), "grid", "ok")
+                gridded.add(str(s))
+            except Exception as e:  # noqa: BLE001  one bad file never stops the batch
+                pending.remove(s)
+                tray_update(path_to_rel(s), st="failed", flags=[f"can't decode the audio (damaged file?): {str(e)[:120]}"])
+                tray_step(path_to_rel(s), "grid", "failed")
+                _log(f"skip {s.name}: grid failed ({e})")
+            continue
+        if JOB.get("teach") and free:
+            JOB.update(step="Teach", song="waiting for you to teach " + ", ".join(JOB["teach"]["groups"]))
+        else:
+            JOB.update(step="Split", song="waiting for stems from Modal")
+        time.sleep(3)
 
 
 SPLIT_BUSY = {}
@@ -876,42 +1075,87 @@ def _other_split_running(folder: Path) -> bool:
     return any(str(folder) in line and str(STATE) not in line for line in out.splitlines())
 
 
-def _split(folder: Path, songs: list[Path]):
+def _split(folder: Path, songs: list[Path], tries: int = 3):
+    """Modal split (warp-first: whole song, untrimmed, FLAC) of just these songs, through a folder of links on the
+    internal disk. Stems land in FOLDER/Stems as 'Song (drm).flac' (the song's name without " (ful)").
+    Watchdog (fix 1): if Modal prints nothing and no new stem lands for 6 minutes, it is stopped and started again
+    on the songs still missing stems (up to 3 tries). Modal hangs about once per long run."""
     if _other_split_running(folder):
         SPLIT_BUSY[str(folder)] = "another split is already running on this folder; Start again when it finishes"
         _log(f"split skipped: another modal run is working on {folder}")
         return
     SPLIT_BUSY.pop(str(folder), None)
-    """Modal split (warp-first: whole song, untrimmed, FLAC) of just these songs, through a folder of links on the
-    internal disk. Stems land in FOLDER/Stems as 'Song (drm).flac'."""
     link = STATE / "split" / (folder.name + "-" + str(abs(hash(str(folder))))[:8])
-    if link.exists():
-        shutil.rmtree(link)
-    link.mkdir(parents=True)
-    for s in songs:
-        (link / s.name).symlink_to(s)
-    cmd = [MODAL, "run", str(REPO / "modal_app.py"), "--folder", str(link), "--warp-first", "--fmt", "flac", "--cap", "100000"]
-    _log("split: " + " ".join(cmd[1:]))
-    env = dict(os.environ, PYTHONUNBUFFERED="1")
-    p = subprocess.Popen(cmd, cwd=str(REPO), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
-    for line in p.stdout:
-        line = line.rstrip()
-        if line:
-            _log("  " + line[:300])
-    p.wait()
     dest = stems_dir(songs[0])
-    dest.mkdir(exist_ok=True)
+    for attempt in range(1, tries + 1):
+        todo = [s for s in songs if not song_status(s)]
+        if not todo:
+            return
+        if link.exists():
+            shutil.rmtree(link)
+        link.mkdir(parents=True)
+        for s in todo:
+            (link / (base_name(s) + s.suffix)).symlink_to(s)
+        cmd = [MODAL, "run", str(REPO / "modal_app.py"), "--folder", str(link), "--warp-first", "--fmt", "flac", "--cap", "100000"]
+        _log(f"split ({len(todo)} songs{', try ' + str(attempt) if attempt > 1 else ''}): " + " ".join(cmd[1:]))
+        env = dict(os.environ, PYTHONUNBUFFERED="1")
+        p = subprocess.Popen(cmd, cwd=str(REPO), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
+        last = {"t": time.time()}
+
+        def reader():
+            for line in p.stdout:
+                line = line.rstrip()
+                if line:
+                    last["t"] = time.time()
+                    _log("  " + line[:300])
+        threading.Thread(target=reader, daemon=True).start()
+        hung, done_n = False, 0
+        while p.poll() is None:
+            time.sleep(15)
+            n = len(_split_state(link))  # songs Modal has finished (stems stay put until the run ends: it re-checks them)
+            if n > done_n:
+                done_n = n
+                last["t"] = time.time()
+            if time.time() - last["t"] > WATCHDOG_S:
+                _log(f"split: nothing from Modal for {WATCHDOG_S // 60} min; restarting it")
+                p.terminate()
+                try:
+                    p.wait(30)
+                except subprocess.TimeoutExpired:
+                    p.kill()
+                hung = True
+                break
+        seen = _move_stems(link, dest)
+        _log(f"split: {seen} stem files moved to {dest}")
+        if p.returncode not in (0, None) and not hung:
+            _log(f"split: modal exited with {p.returncode}")
+        if not hung:
+            return
+    _log("split: gave up after 3 tries; the songs without stems are marked failed")
+
+
+def _split_state(link: Path) -> dict:
+    try:
+        return json.loads((link / ".stemsplit-state.json").read_text()).get("done", {})
+    except (OSError, ValueError):
+        return {}
+
+
+def _move_stems(link: Path, dest: Path) -> int:
+    """Move the stems of songs Modal finished (its state file lists them) into Stems/. A stopped run can leave a
+    half-written file; those songs are not in the state file, so they are split again on the next try."""
     moved = 0
-    for f in link.rglob("*"):
-        if f.is_file() and not f.is_symlink() and f.suffix.lower() in (".flac", ".wav") and STEM_TAG.search(f.stem):
-            sub = dest / "_Silent stems to check" if "_Silent" in str(f.parent) else dest
-            sub.mkdir(exist_ok=True)
+    for entry in _split_state(link).values():
+        for rel in entry.get("files", []):
+            f = link / rel
+            if not f.is_file() or not STEM_TAG.search(f.stem):
+                continue
+            sub = dest / "_Silent stems to check" if "_Silent" in rel else dest
+            sub.mkdir(parents=True, exist_ok=True)
             if not (sub / f.name).exists():
                 shutil.move(str(f), sub / f.name)
                 moved += 1
-    _log(f"split: {moved} stem files moved to {dest}")
-    if p.returncode != 0:
-        _log(f"split: modal exited with {p.returncode}")
+    return moved
 
 
 # ---------- export: rename + tags ----------
