@@ -60,10 +60,13 @@ def clip_settings(folder: Path, base: str, typ: str) -> dict:
         out["loop_start_beat"], out["loop_end_beat"] = float(loop[0]), float(loop[1])
     out["loop_on"] = bool(m["loop_on"]) if "loop_on" in m else s.get("loopOn") == "On"
     mode = (m.get("launch") or {}).get(typ) or (s.get("launch") or {}).get(typ) or ("Gate" if typ == "fill" else "Trigger")
-    quant = (m.get("quant") or {}).get(typ) or m.get("quant_all") or s.get("quant") or "Global"
+    if typ == "fill":  # Andy 2026-12-11: fills launch Gate, quantize None, velocity 100% unless he sets them
+        quant = (m.get("quant") or {}).get("fill") or s.get("fillQuant") or "None"
+    else:
+        quant = (m.get("quant") or {}).get(typ) or m.get("quant_all") or s.get("quant") or "Global"
     out["launch_mode"] = LAUNCH_MODES.index(mode) if mode in LAUNCH_MODES else 0
     out["launch_quantization"] = QUANTS.index(quant) if quant in QUANTS else 0
-    vel = m.get("velocity", s.get("velocity", 0))
+    vel = m.get("fill_velocity", s.get("fillVelocity", 100)) if typ == "fill" else m.get("velocity", s.get("velocity", 0))
     out["velocity"] = max(0.0, min(1.0, float(vel) / 100.0))
     return out
 
@@ -570,10 +573,11 @@ def pin_intro(song: Path, beat: float, t: float):
 
 
 def cut_fill(song: Path, fill):
-    """(fill) file (Preset 1: only drum fills get their own files): the drum stem from the Fill box's start to its
-    end, starting on its first hit with no silence padding. Its .asd is the full song's warp map cut to the piece,
-    so it sits on the same grid when dragged in; launch Gate by default. A new file: originals are never edited."""
-    import soundfile as sf
+    """(fill) clip (Andy 2026-12-11 21:13): the SAME drum stem audio as the song, not a cut piece. "Song (fill).flac"
+    is a hard link to the (drm) file (a copy where the drive can't link), so it carries its own .asd: the full song's
+    warp map with the clip Start on the Fill's start and the End 4 beats after the downbeat the fill lands on.
+    Launch Gate, quantize None, velocity 100% by default. Originals are never edited."""
+    import numpy as np
     old = stem_path(song, "fill")
     if not fill:
         if old:  # Andy removed the Fill: take the app-made file away
@@ -584,20 +588,39 @@ def cut_fill(song: Path, fill):
     drm = stem_path(song, "drm")
     g = read_asd(song)
     if not drm or not g or "markers" not in g:
-        return None  # not split yet: the Fill is kept in the marks and cut when the batch has made the drum stem
-    a, b = float(fill[0]), float(fill[1])
-    info = sf.info(str(drm))
-    y, sr = sf.read(str(drm), start=max(0, int(a * info.samplerate)), stop=int(b * info.samplerate), always_2d=True)
-    dest = old or (stems_dir(song) / f"{base_name(song)} (fill).flac")
-    dest.parent.mkdir(exist_ok=True)
-    sf.write(str(dest), y, sr, subtype="PCM_24", format="FLAC")
-    mk, pos = _fp().derive_markers(g["markers"], a, b, a)
-    if len(mk) < 2:
-        raise ValueError("the Fill is too short")
-    _fp().write_one(dest, mk, "Beats", mk[0][0], mk[-1][0], detect={"delta": 0.005, "gap_ms": 20.0, "k": 4},
-                    clip={**clip_settings(song.parent, song.stem, "fill"), "loop_start_beat": mk[0][0], "loop_end_beat": mk[-1][0]})
-    _ledger_mark(song, "Stems/" + dest.name, dest.with_name(dest.name + ".asd"))
-    save_mark(song, fill_pos=pos)
+        return None  # not split yet: the Fill is kept in the marks and made when the batch has made the drum stem
+    mk = g["markers"]
+    bs = np.array([m[0] for m in mk], float); ts = np.array([m[1] for m in mk], float)
+
+    def beat_at(t):
+        if t <= ts[0]:
+            return bs[0] + (t - ts[0]) * (bs[1] - bs[0]) / (ts[1] - ts[0])
+        if t >= ts[-1]:
+            return bs[-1] + (t - ts[-1]) * (bs[-1] - bs[-2]) / (ts[-1] - ts[-2])
+        return float(np.interp(t, ts, bs))
+    start = round(beat_at(float(fill[0])) * 4) / 4  # the Fill box snaps to 16ths
+    down = round(beat_at(float(fill[1])) / 4) * 4  # the downbeat the fill lands on (normally the Drop, 1.1.1)
+    if down <= start:
+        down = (int(start // 4) + 1) * 4
+    end = down + 4.0
+    dest = stems_dir(song) / f"{base_name(song)} (fill).flac"
+    if old and old != dest and old.exists():
+        old.unlink()
+    if dest.exists() and not (dest.stat().st_ino == drm.stat().st_ino or dest.stat().st_size == drm.stat().st_size):
+        dest.unlink()  # an older cut-out fill file: replaced by the whole drum stem
+    if not dest.exists():
+        dest.parent.mkdir(exist_ok=True)
+        try:
+            os.link(drm, dest)
+        except OSError:
+            shutil.copy2(drm, dest)
+    asd = dest.with_name(dest.name + ".asd")
+    if asd.exists():
+        asd.unlink()
+    _fp().write_one(dest, [list(m) for m in mk], "Beats", start, end, detect={"delta": 0.005, "gap_ms": 20.0, "k": 4},
+                    clip={**clip_settings(song.parent, song.stem, "fill"), "loop_start_beat": start, "loop_end_beat": end})
+    _ledger_mark(song, "Stems/" + dest.name, asd)
+    save_mark(song, fill_pos=start, fill_clip=[start, end])
     return dest
 
 
