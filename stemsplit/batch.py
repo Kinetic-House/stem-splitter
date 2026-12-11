@@ -46,7 +46,8 @@ def same_folder(folder: Path, out_dir: Path) -> bool:
     return folder.resolve() == out_dir.resolve()
 
 
-_MIK_KEY_ONLY = re.compile(r"^[A-G][#b♯♭]?m? - ")
+# "Key - Artist - Song" (MIK) or "Artist - Song - Key" (Andy's Motown names, 2026-12-10).
+_MIK_KEY_ONLY = re.compile(r"^[A-G][#b♯♭]?m? - |\s-\s[A-G][#b♯♭]?m?$")
 
 
 def full_songs(folder: Path, require_bpm: bool = True) -> list[Path]:
@@ -62,7 +63,7 @@ def full_songs(folder: Path, require_bpm: bool = True) -> list[Path]:
             continue
         # Warp-first (one-app test, 2026-12-10): MIK now names files "Key - Artist - Song" with no BPM; the tempo
         # comes from Beat This, so a key alone is enough there.
-        if parse_source(p) is None and (require_bpm or not _MIK_KEY_ONLY.match(p.name)):
+        if parse_source(p) is None and (require_bpm or not _MIK_KEY_ONLY.search(p.stem)):
             continue
         found.append(p)
     return found
