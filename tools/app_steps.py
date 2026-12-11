@@ -684,15 +684,16 @@ def stem_bar_levels(stem_path, bars, band=None):
     return lv / ref
 
 
-def find_drop3(drm, ton, bars, d_frac=0.5, b_frac=0.4, run=4, need_bass=True):
+def find_drop3(drm, ton, bars, d_frac=0.5, b_frac=0.4, run=4, need_bass=True, of=None):
     """Drop from the STEMS (Andy's definition: where the drums, with the bass, come in and stay): the first bar that
     starts `run` bars in a row where the drum stem is >= d_frac of its groove level and (need_bass) the tonal stem's
     low end (<150 Hz) is >= b_frac of its groove level. Returns bar index or None."""
     ok = drm >= d_frac
     if need_bass:
         ok &= ton >= b_frac
-    for i in range(len(ok) - run + 1):
-        if ok[i:i + run].all():
+    of = of or run  # "on in >= run of the next `of` bars" (a short drum dropout doesn't break it)
+    for i in range(len(ok) - of + 1):
+        if ok[i] and ok[i:i + of].sum() >= run:
             return i
     return None
 
@@ -726,17 +727,18 @@ def tune_drop3(truth_json):
             data[key] = (marks[key], spb, bars, d, dl, t)
             print(f"{key}: truth {marks[key]}  drm {np.round(d[:24], 2).tolist()}  bass {np.round(t[:24], 2).tolist()}")
     res = []
-    for df, bf, run, nb, kick in itertools.product([0.2, 0.3, 0.4, 0.5, 0.6], [0.2, 0.3, 0.4, 0.5, 0.6],
-                                                   [1, 2, 4, 8], [True, False], [False, True]):
+    for df, bf, (run, of), nb, kick in itertools.product([0.2, 0.25, 0.3, 0.4, 0.5], [0.2, 0.3, 0.4],
+                                                         [(1, 1), (3, 4), (6, 8), (7, 8), (12, 16), (14, 16)],
+                                                         [True, False], [False, True]):
         hits, errs = 0, {}
         for k, (tr, spb, bars, d, dl, t) in data.items():
             dd = np.maximum(d, dl) if kick else d
-            i = find_drop3(dd, t, bars, df, bf, run, nb)
+            i = find_drop3(dd, t, bars, df, bf, run, nb, of)
             tb = bars[i] if i is not None else bars[0]
             # Andy's 1 is on the grid; count a hit within half a beat, and also note whole-bar errors
             errs[k] = round(float(tb - tr), 2)
             hits += abs(tb - tr) <= 0.5 * spb
-        res.append((hits, -sum(min(abs(e), 30) for e in errs.values()), df, bf, run, nb, kick, errs))
+        res.append((hits, -sum(min(abs(e), 30) for e in errs.values()), df, bf, f"{run}/{of}", nb, kick, errs))
     res.sort(key=lambda r: (r[0], r[1]), reverse=True)
     for r in res[:8]:
         print(f"hits {r[0]}/{len(data)} err {-r[1]:.1f}s drm>={r[2]} bass>={r[3]} run={r[4]} need_bass={r[5]} "
