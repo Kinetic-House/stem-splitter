@@ -55,7 +55,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #track{flex:1 1 auto;display:flex;flex-direction:column;min-height:200px}
 #songbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid #111}
 #songbar .nm{font-weight:600;color:#eee;flex:0 0 260px;width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:4px}
-#songbar #tempotxt{min-width:78px}#songbar #spantxt{min-width:52px}
+#songbar #tempotxt{min-width:78px}#songbar #spantxt{min-width:112px}
 #songbar .grp{display:inline-flex;align-items:center;gap:6px}
 #songbar .mut{color:#8f8f8f;font-variant-numeric:tabular-nums}
 #songbar .tb.q{min-height:24px;padding:0 6px;background:transparent;border:1px solid #3a3a3a;color:#bdbdbd;display:inline-flex;align-items:center}
@@ -1029,9 +1029,19 @@ function songTitle(n) {
 function updateHdr() {
   const sb = $('#seltxt'); if (!sb) return;
   const sel = S.sel.startsWith('w') ? 'Warp marker ' + fmtBeat(S.warp[+S.sel.slice(1)][0]) : S.sel === 'cursor' || S.sel === 'ruler' ? 'Play from ' + fmtBeat(S.cursor) : '';  // a selected marker is already labelled on the waveform
-  sb.textContent = S.selRange && S.sel === 'cursor' ? `Selection ${fmtBeat(S.selRange[0])} to ${fmtBeat(S.selRange[1])} (${S.selRange[1] - S.selRange[0]} beats, ${(secAt(S.selRange[1]) - secAt(S.selRange[0])).toFixed(3)} s) · ⌘L loops it` : sel;
+  const has = S.selRange && S.sel === 'cursor';
+  sb.textContent = has ? '' : sel;
   $('#tempotxt').textContent = tempoNow().toFixed(2) + ' BPM' + (S.edit.half ? ' → ½ on save' : S.edit.half === false ? ' → ×1 on save' : '');
-  $('#spantxt').textContent = S.span >= 2 ? Math.round(S.span / 4 * 10) / 10 + ' bars' : Math.round(S.span * 4) + ' 16ths';
+  // one readout (Andy 2026-12-11): the selection's length in beats when there is one, else how much is in view
+  const st = $('#spantxt');
+  if (has) {
+    const n = Math.round((S.selRange[1] - S.selRange[0]) * 100) / 100;
+    const br = Math.floor(n / 4), bt = Math.round((n - br * 4) * 100) / 100;
+    st.textContent = [br ? `${br} bar${br === 1 ? '' : 's'}` : '', bt ? `${bt} beat${bt === 1 ? '' : 's'}` : ''].filter(Boolean).join(' ') + ' selected'; st.style.color = '#9fd0e6';
+    st.title = `${fmtBeat(S.selRange[0])} to ${fmtBeat(S.selRange[1])}, ${(secAt(S.selRange[1]) - secAt(S.selRange[0])).toFixed(3)} s · Z zooms to it, ⌘L loops it`;
+  } else {
+    st.textContent = S.span >= 2 ? Math.round(S.span / 4 * 10) / 10 + ' bars' : Math.round(S.span * 4) + ' 16ths'; st.style.color = ''; st.title = 'In view';
+  }
   $('#savebtn').textContent = S.dirty ? 'Save song •' : 'Save song';
   $('#hdrinfo').textContent = S.info && (S.info.flags || []).length ? '' : '';
 }
