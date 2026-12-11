@@ -80,7 +80,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .pop label{display:grid;grid-template-columns:80px minmax(0,1fr);align-items:center;gap:6px;font-size:11px;color:#a3a3a3}
 #clipm{position:relative;background:#585858;border-bottom:1px solid #111;overflow:hidden}
 /* one Start/End row per clip (Live's outline flags); the selected clip's row is lit and its flags brightest */
-.cmrow{position:relative;height:14px;border-bottom:1px solid #4c4c4c}.cmrow.on{background:#666}
+.cmrow{position:relative;height:14px;border-bottom:1px solid #4c4c4c;cursor:pointer}.cmspan{position:absolute;top:2px;bottom:2px}
 .cmrow .cm svg{display:block}.cmrow .cm{position:absolute;top:0;height:14px;background:none;padding:0 2px;cursor:ew-resize;opacity:.55}.cmrow.on .cm{opacity:1}
 .cmrow .cm.end{transform:translateX(-100%)}.cmrow .cm.sel svg{filter:drop-shadow(0 0 2px #fff)}
 .cm{position:absolute;top:1px;height:14px;font-size:9px;line-height:14px;color:#8f8f8f;cursor:ew-resize;white-space:nowrap;display:flex;align-items:center;gap:3px;background:#585858;padding-right:4px;color:#e6e6e6}
@@ -789,14 +789,19 @@ function onClipMenu(e) {
   mnu.onclick = (ev) => { const bt = ev.target.closest('button'); if (!bt) return; const t = bt.dataset.t, o = Object.assign({}, M().starts || {});
     if (clipStart(t) === b) delete o[t]; else o[t] = b; S.edit.starts = o; S.dirty = true; renderStemCol(); draw(); render(); };
 }
+function pickClip(tag) { // show and play this stem (as clicking it on the right)
+  if (S.clip === tag) return; S.clip = tag; if (S.hidden[tag]) { delete S.hidden[tag]; localStorage.setItem('stemapp.hidden', JSON.stringify(S.hidden)); }
+  renderStemCol(); draw(); if (S.playing) play(null, secAt(S.playBeat));
+}
 function onClipPointer(e) {
-  const el = e.target.closest('.cm'); if (!el) return;
+  const el = e.target.closest('.cm');
+  if (!el) { const row = e.target.closest('.cmrow'); if (row && e.button === 0) pickClip(row.dataset.row); return; } // clicking anywhere in a stem's row picks it
   if (e.metaKey || e.ctrlKey) { // back to the rule's own place
     const k = el.dataset.id === 'start' ? 'starts' : 'ends', o = Object.assign({}, M()[k] || {}); (el.dataset.tags ? el.dataset.tags.split(',') : [S.clip]).forEach((t) => delete o[t]); S.edit[k] = o; S.dirty = true; renderStemCol(); draw(); return;
   }
   if (e.button !== 0) return;
   const id = el.dataset.id, tag = el.dataset.tags || S.clip, tags = [tag]; S.sel = id; e.preventDefault();
-  if (S.clip !== tag) { S.clip = tag; if (S.hidden[tag]) { delete S.hidden[tag]; localStorage.setItem('stemapp.hidden', JSON.stringify(S.hidden)); } renderStemCol(); if (S.playing) play(null, secAt(S.playBeat)); } // clicking a stem's flag shows and plays that stem
+  pickClip(tag); // clicking a stem's flag shows and plays that stem
   const mv = (m) => {
     const b = snapGrid(xToBeat(m.clientX, $('#clipm')));
     if (id === 'start') { const o = Object.assign({}, M().starts || {}); tags.forEach((t) => { o[t] = Math.min(b, clipEnd(t) - 1); }); S.edit.starts = o; }
@@ -1201,8 +1206,8 @@ function draw() {
   ru.innerHTML = html + `<span id="gridtxt" title="Grid in use (right-click the waveform to change it; Cmd+1/2/3/4)">${gridLabel()}</span>`;
   const lr = loopRange(), on = loopOn();
   $('#loopbar').innerHTML = lr ? `<div class="brace" style="left:${beatToX(lr[0], W)}px;width:${Math.max(4, beatToX(lr[1], W) - beatToX(lr[0], W))}px;background:${on ? '#f2e33a' : '#6a6a6a'}" title="Loop ${on ? 'on' : 'off'} · bars ${fmtBeat(lr[0])} to ${fmtBeat(lr[1])}"></div><svg width="9" height="10" style="position:absolute;top:1px;left:${beatToX(lr[0], W)}px;pointer-events:none"><path d="M.5 .5L8 5 .5 9.5z" fill="none" stroke="#ddd"/></svg>` : '';
-  const flag = (t, end) => { const c = TAGC[t] || '#d9d9d9'; return `<svg width="10" height="12" viewBox="0 0 10 12"><path d="${end ? 'M9.25 .75v10.5L.75 6z' : 'M.75 .75v10.5L9.25 6z'}" fill="${t === S.clip ? c + '55' : 'none'}" stroke="${c}" stroke-width="1.5"/></svg>`; };
-  $('#clipm').innerHTML = clipTags().map((t) => `<div class="cmrow ${t === S.clip ? 'on' : ''}" data-row="${t}"><div class="cm ${t === S.clip && S.sel === 'start' ? 'sel' : ''}" data-id="start" data-tags="${t}" title="Start of ${t} · click to show and play ${t} · drag to move · Cmd-click resets" style="left:${beatToX(clipStart(t), W)}px">${flag(t, false)}</div><div class="cm end ${t === S.clip && S.sel === 'end' ? 'sel' : ''}" data-id="end" data-tags="${t}" title="End of ${t} · click to show and play ${t} · drag to move · Cmd-click resets" style="left:${beatToX(clipEnd(t), W)}px">${flag(t, true)}</div></div>`).join('');
+  const flag = (t, end) => { const c = TAGC[t] || '#d9d9d9'; return `<svg width="10" height="12" viewBox="0 0 10 12"><path d="${end ? 'M9.25 .75v10.5L.75 6z' : 'M.75 .75v10.5L9.25 6z'}" fill="${t === S.clip ? c : 'none'}" stroke="${c}" stroke-width="1.5"/></svg>`; };
+  $('#clipm').innerHTML = clipTags().map((t) => `<div class="cmrow ${t === S.clip ? 'on' : ''}" data-row="${t}" title="${t}: click to show and play this stem"><div class="cmspan" style="left:${beatToX(clipStart(t), W)}px;width:${Math.max(0, beatToX(clipEnd(t), W) - beatToX(clipStart(t), W))}px;background:${(TAGC[t] || '#888') + (t === S.clip ? '55' : '22')}"></div><div class="cm ${t === S.clip && S.sel === 'start' ? 'sel' : ''}" data-id="start" data-tags="${t}" title="Start of ${t} · click to show and play ${t} · drag to move · Cmd-click resets" style="left:${beatToX(clipStart(t), W)}px">${flag(t, false)}</div><div class="cm end ${t === S.clip && S.sel === 'end' ? 'sel' : ''}" data-id="end" data-tags="${t}" title="End of ${t} · click to show and play ${t} · drag to move · Cmd-click resets" style="left:${beatToX(clipEnd(t), W)}px">${flag(t, true)}</div></div>`).join('');
   if ($('#flags')) $('#flags').innerHTML = ml.map((mk) => `<div class="flagm ${S.sel === mk.id ? 'sel' : ''}" data-id="${mk.id}" title="${mk.label} · drag (snaps to beats)" style="left:${beatToX(mk.at, W)}px;background:${mk.c}">${mk.label}</div>`).join('') + (introBeat() == null ? '<span style="position:absolute;right:6px;top:3px;font-size:10px;color:#777">click here to add an Intro</span>' : '');
   updateHdr();
   const lb = $('#loopbtn'); if (lb) { const on = !!(S.info && loopOn()); lb.classList.toggle('on', on); lb.setAttribute('aria-pressed', String(on)); }
