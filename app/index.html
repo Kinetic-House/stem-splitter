@@ -460,7 +460,7 @@ function renderSettings() {
   const s = S.settings, sel = (k, opts, v) => `<select class="sel" data-k="${k}">${opts.map((o) => `<option ${String(o) === String(v) ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
   $('#settings').innerHTML = `<div class="grid">
     <div class="card"><h3><span>1</span> Grid</h3><p>Beat This finds the beats; Mixed In Key's BPM picks the octave. The Drop is suggested by the density finder and checked against the groove finder. Felt tempo is asked before each batch.</p>
-      <label>Warp markers${sel('markerEvery', ['Drift only', 'Every 2 bars', 'Every bar', 'Every 8 bars'], s.markerEvery || 'Drift only')}</label><p>On the 1, on its hit (±20 ms); bar lines with no clear hit are skipped. Drift markers stay. New grids only.</p>
+      <label>Warp markers${sel('markerEvery', ['Drift only', 'Every 2 bars', 'Every bar', 'Every 8 bars'], s.markerEvery || 'Every 2 bars')}</label><p>On the 1, on its hit (±20 ms); bar lines with no clear hit are skipped. Drift markers stay. New grids only.</p>
       <label>Watched folders start${sel('watchStart', ['On', 'Off'], s.watchStart || 'On')}</label><p>On: new songs in a watched folder start extracting by themselves when the app is idle. Off: they only join the tray.</p>
       <label>Pick up after a restart${sel('autoResume', ['On', 'Off'], s.autoResume || 'On')}</label></div>
     <div class="card"><h3><span>2</span> Split</h3><p>BS-RoFormer SW on Modal: drm, vox, ton. Whole song, untrimmed, FLAC. No backing vocal stems.</p></div>
