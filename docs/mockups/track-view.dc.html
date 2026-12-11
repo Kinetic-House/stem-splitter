@@ -55,6 +55,25 @@ select,input{font:inherit}
 </div>
 </div></div>
 </sc-if>
+<sc-if value="{{ askOpen }}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; z-index: 40; background: rgba(0,0,0,.55); display: flex; align-items: flex-start; justify-content: center; padding-top: 70px">
+<div role="dialog" aria-label="Before extracting" style="width: min(520px, 92vw); background: #2a2a2a; border: 1px solid #4a4a4a; border-radius: 6px; box-shadow: 0 16px 40px rgba(0,0,0,.6); padding: 16px 18px">
+<div class="cap">Before extracting · {{ ask.count }} songs · question {{ ask.n }} of {{ ask.total }}</div>
+<div style="height: 3px; background: #3a3a3a; margin: 8px 0 14px; border-radius: 2px"><div style="height: 3px; width: {{ ask.pct }}; background: #ffa529; border-radius: 2px"></div></div>
+<div style="font-size: 16px; color: #fff; font-weight: 600; margin-bottom: 4px">{{ ask.q }}</div>
+<div style="font-size: 12px; color: #a3a3a3; margin-bottom: 12px">{{ ask.help }}</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<sc-for list="{{ ask.opts }}" as="o" hint-placeholder-count="3"><button onClick="{{ o.pick }}" style="text-align: left; border: 1px solid {{ o.bd }}; background: {{ o.bg }}; color: #eee; border-radius: 4px; padding: 8px 10px; min-height: 36px; font-size: 13px">{{ o.label }}</button></sc-for>
+</div>
+<div style="display: flex; gap: 8px; margin-top: 16px; align-items: center">
+<button class="tb" onClick="{{ ask.cancel }}">Cancel</button>
+<div style="flex: 1 1 auto"></div>
+<button class="tb" onClick="{{ ask.back }}" disabled="{{ ask.first }}">Back</button>
+<button onClick="{{ ask.next }}" style="border: 0; background: #ffa529; color: #1b1b1b; min-height: 30px; padding: 0 14px; border-radius: 3px; font-weight: 600">{{ ask.nextLabel }}</button>
+</div>
+</div>
+</div>
+</sc-if>
 
 <div style="display: flex; flex-wrap: wrap; flex: 1 1 auto">
 
@@ -149,7 +168,6 @@ select,input{font:inherit}
 <div style="font-size: 10px; color: #a3a3a3">starts {{ h.start }}</div>
 <label class="lr">Model<select class="sel" value="{{ h.model }}" onChange="{{ h.onModel }}"><option>BS-RoFormer SW</option><option>Leap Xe</option><option>Karaoke (lead)</option><option>Leftover</option></select></label>
 <label class="lr">Start<select class="sel" value="{{ h.db }}" onChange="{{ h.onDb }}"><option value="-20">−20 dB</option><option value="-30">−30 dB</option><option value="-40">−40 dB</option></select></label>
-<label class="lr">Warp<select class="sel" value="{{ h.mode }}" onChange="{{ h.onMode }}"><option>Beats</option><option>Tones</option><option>Texture</option><option>Re-Pitch</option><option>Complex</option><option>Complex Pro</option></select></label>
 <label class="lr">Launch<select class="sel" value="{{ h.launch }}" onChange="{{ h.onLaunch }}"><option>Trigger</option><option>Gate</option><option>Toggle</option><option>Repeat</option></select></label>
 <sc-if value="{{ h.isDrm }}" hint-placeholder-val="{{ false }}">
 <label class="lr">From<select class="sel" value="{{ drums }}" onChange="{{ setDrums }}"><option value="1.1.1">1.1.1 (Drop)</option><option value="Intro">Intro</option></select></label>
@@ -206,7 +224,7 @@ class Component extends DCLogic {
     super(p);
     this.state = { song: 1, tempo: { 0: 99.2, 1: 104.2, 2: 112.0, 3: 96.5, 4: 118.0, 5: 101.0 }, drums: '1.1.1', intro: -4, fillA: 7.25, fillB: 8,
       warp: [{ id: 'W1', d: 12, o: 12.06 }, { id: 'W2', d: 20, o: 20.1 }], nextW: 3, loop: false, playing: false, pos: 0, sel: 'Drop', done: { 0: true },
-      view: 'Layers', show: { ful: false, drm: true, ton: true, vox: true, fill: true }, p0: -5, span: 32, launchOpen: false, pipeOpen: false, folder: 'Test 3', preview: null, added: [], picked: [], anchor: null, running: false, dragOver: false, feel: 'Feel: auto', kick: false,
+      view: 'Layers', show: { ful: false, drm: true, ton: true, vox: true, fill: true }, p0: -5, span: 32, launchOpen: false, pipeOpen: false, folder: 'Test 3', preview: null, added: [], picked: [], anchor: null, askStep: null, ans: {}, running: false, dragOver: false, feel: 'Feel: auto', kick: false,
       models: { ful: 'BS-RoFormer SW', drm: 'BS-RoFormer SW', fill: 'BS-RoFormer SW', ton: 'Leftover', vox: 'Leap Xe' },
       dbs: { ful: '-40', drm: '-20', fill: '-20', ton: '-40', vox: '-40' },
       pv: { trim: '40 dB under groove', grid: 'Beat This', drift: '1 per 8 bars', tol: '30 ms', snap: '±30 ms', feel: 'Auto', kick: 'Off', loop: '8 bars', loopOn: 'Off', gain: '12 dB under folder', silent: 'Any check', fmt: 'FLAC 24-bit', name: '118_A#m Artist - Song (vox)', bgv: 'Off', bgvTag: '(bgv)' },
@@ -410,7 +428,30 @@ class Component extends DCLogic {
           trayDrop: (e) => { e.preventDefault(); const raw = e.dataTransfer.getData('text/plain'); this.setState({ dragOver: false }); if (!raw) return; let ns; try { ns = JSON.parse(raw); } catch (x) { ns = [raw]; } addMany(Array.isArray(ns) ? ns : [raw]); },
           trayBg: S.dragOver ? '#30343c' : 'transparent', trayOutline: S.dragOver ? '2px dashed #7fb2ff' : '0',
           trayCount: (ready.length + S.added.length) + ' songs', noneWaiting: waiting === 0, waitText: waiting ? ' (' + waiting + ')' : '', startBg: waiting ? '#ffa529' : '#555',
-          startExtract: () => this.setState({ added: this.state.added.map((x, k) => x.st === 'waiting' ? { ...x, st: k === 0 || !this.state.added.some((y) => y.st === 'running') && k === this.state.added.findIndex((y) => y.st === 'waiting') ? 'running' : 'queued' } : x) }),
+          startExtract: () => this.setState({ askStep: 0, pipeOpen: false }),
+          askOpen: S.askStep !== null,
+          ask: (() => {
+            const Q = [
+              ['drm', 'Where should drum clips start?', 'The drum file keeps everything; this only sets the clip start.', ['On the Drop (1.1.1)', 'On the Intro', 'On the first drum hit\'s downbeat']],
+              ['vt', 'Where should vocal and tonal clips start?', 'Clips always start on a bar\'s 1.', ['First downbeat of their first sound', 'On the Drop (1.1.1)', 'On the Intro']],
+              ['pick', 'A pickup just before the 1?', 'The pickup audio always stays in the file.', ['Start on the next 1', 'Start on the pickup\'s bar']],
+              ['feel', 'Felt tempo for these songs?', 'Sets halving/doubling of the grid tempo.', ['Auto per song', 'Half time', 'Normal', 'Double time']],
+              ['fill', 'Cut drum fills into their own (fill) files?', 'You mark fills in the track view.', ['Yes', 'No']],
+              ['bgv', 'Make a backing vocal (bgv) stem?', 'Uses the karaoke model on top of the vocal split.', ['No', 'Yes']],
+              ['loop', 'Loop brace from the Drop?', 'Written to every clip; loop stays off until you turn it on in Live.', ['8 bars', '4 bars', '16 bars', 'None']]];
+            const i = S.askStep || 0, last = i >= Q.length, cur = Q[Math.min(i, Q.length - 1)], ans = S.ans;
+            const val = (k, o) => ans[k] || o[0];
+            const waitingN = S.added.filter((x) => x.st === 'waiting').length;
+            return { count: waitingN, n: Math.min(i + 1, Q.length + 1), total: Q.length + 1, pct: Math.round((i + 1) / (Q.length + 1) * 100) + '%',
+              q: last ? 'Ready to run' : cur[1],
+              help: last ? 'The whole folder runs without stopping, using suggested Drops. Afterwards open any song here to change its Drop, Intro, warp or stem starts.' : cur[2],
+              opts: last ? Q.map((x) => ({ label: x[1].replace('?', '') + ':  ' + val(x[0], x[3]), bd: '#3a3a3a', bg: 'transparent', pick: () => this.setState({ askStep: Q.indexOf(x) }) }))
+                : cur[3].map((o) => { const on = val(cur[0], cur[3]) === o; return { label: o, bd: on ? '#ffa529' : '#4a4a4a', bg: on ? '#3d3426' : '#333', pick: () => this.setState({ ans: { ...ans, [cur[0]]: o } }) }; }),
+              first: i === 0, nextLabel: last ? 'Start extracting' : 'Next',
+              back: () => this.setState({ askStep: Math.max(0, i - 1) }), cancel: () => this.setState({ askStep: null }),
+              next: () => last ? this.renderVals().runExtract() : this.setState({ askStep: i + 1 }) };
+          })(),
+          runExtract: () => this.setState({ askStep: null, added: this.state.added.map((x, k) => x.st === 'waiting' ? { ...x, st: k === 0 || !this.state.added.some((y) => y.st === 'running') && k === this.state.added.findIndex((y) => y.st === 'waiting') ? 'running' : 'queued' } : x) }),
           tray: list.map((s, i) => ({ name: s[0], locked: false, bg: i === S.song && !S.preview ? '#3a3a3a' : 'transparent', edge: i === S.song && !S.preview ? '#ffa529' : 'transparent', fg: '#e6e6e6',
             warn: i === 1 ? '⚠ vox' : '', pick: () => this.setState({ song: i, sel: 'Drop', preview: null }),
             steps: [['✓', '#8fd18f'], ['✓', '#8fd18f'], S.done[i] ? ['✓', '#8fd18f'] : ['review', '#ffa529'], S.done[i] ? ['✓', '#8fd18f'] : ['–', '#6f6f6f'], ['–', '#6f6f6f']].map(([t, c]) => ({ t, c })) }))
@@ -438,9 +479,9 @@ class Component extends DCLogic {
           { n: '2', title: 'Split', ncols: 1, note: 'Folder defaults per stem; change one song in its stem row.',
             items: [['bgv', 'Backing vocal stem', ['Off', 'On (karaoke model)']], ['silent', 'Silent stem check', ['Any check', 'All checks', 'Off']], ['fmt', 'Format', ['FLAC 24-bit', 'FLAC 16-bit', 'WAV 24-bit']]].map(item),
             stems: stemRows([['Model', 'models', ['BS-RoFormer SW', 'Leap Xe', 'Karaoke (lead)', 'Leftover']]]) },
-          { n: '3', title: 'Clips', ncols: 3, note: 'Folder defaults per stem (start dB · warp · launch); change one song in its stem row.',
+          { n: '3', title: 'Clips', ncols: 2, note: 'Stems are never warped on their own: they always carry the full song\'s warp. Per stem: start dB and launch.',
             items: [['loop', 'Loop length from Drop', ['4 bars', '8 bars', '16 bars']], ['loopOn', 'Loop on by default', ['Off', 'On']], ['gain', 'Gain warning', ['6 dB under folder', '12 dB under folder', '18 dB under folder']]].map(item),
-            stems: stemRows([['Start', 'dbs', ['-20', '-30', '-40']], ['Warp', 'modes', ['Beats', 'Tones', 'Texture', 'Re-Pitch', 'Complex', 'Complex Pro']], ['Launch', 'lmodes', ['Trigger', 'Gate', 'Toggle', 'Repeat']]]) },
+            stems: stemRows([['Start', 'dbs', ['-20', '-30', '-40']], ['Launch', 'lmodes', ['Trigger', 'Gate', 'Toggle', 'Repeat']]]) },
           { n: '4', title: 'Name', ncols: 1, stems: [], note: 'Renamed last, .asd files move with the audio.',
             items: [['name', 'File name pattern', ['118_A#m Artist - Song (vox)']], ['bgvTag', 'Backing vocal tag', ['(bgv)', '(bvx)', '(bck)']]].map(item) }];
       })(),
@@ -448,7 +489,7 @@ class Component extends DCLogic {
       kickBg: S.kick ? '#ffa529' : '#444', kickText: S.kick ? 'on' : 'off',
       mcols: defs.filter((d) => d.tag !== 'ful').map((d) => ({ tag: d.tag, color: d.color })),
       mrows: [['Model', 'models', ['BS-RoFormer SW', 'Leap Xe', 'Karaoke (lead)', 'Leftover']], ['Start dB', 'dbs', ['-20', '-30', '-40']],
-        ['Warp', 'modes', ['Beats', 'Tones', 'Texture', 'Re-Pitch', 'Complex', 'Complex Pro']], ['Launch', 'lmodes', ['Trigger', 'Gate', 'Toggle', 'Repeat']]]
+        ['Launch', 'lmodes', ['Trigger', 'Gate', 'Toggle', 'Repeat']]]
         .map(([label, key, opts]) => ({ label, opts, cells: ['drm', 'ton', 'vox', 'fill'].map((tg) => ({ value: S[key][tg], aria: label + ' for ' + tg, set: (e) => this.setState({ [key]: { ...S[key], [tg]: e.target.value } }) })) })), markers, warps, segs, ruler, grid,
       drums: S.drums, setDrums: (e) => this.setState({ drums: e.target.value }),
       launchOpen: S.launchOpen, launchOpenText: S.launchOpen ? 'true' : 'false', launchBg: S.launchOpen ? '#5a5a5a' : '#444',

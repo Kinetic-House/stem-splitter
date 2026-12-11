@@ -1,0 +1,21 @@
+# 0070 A batch asks its questions first, runs unattended, then each song can be adjusted
+
+Date: 2026-12-11 · Decided by: Andy
+
+## Decision
+
+Pressing Start extracting on the prep tray opens a short set of questions, one at a time, before anything runs:
+
+1. Where drum clips start: the Drop (1.1.1), the Intro, or the first drum hit's downbeat.
+2. Where vocal and tonal clips start: the first downbeat of their first sound, the Drop, or the Intro.
+3. A pickup just before the 1: start on the next 1, or on the pickup's bar. The audio stays in the file either way.
+4. Felt tempo: auto per song, half, normal or double.
+5. Drum fills into their own (fill) files: yes or no.
+6. A backing vocal (bgv) stem: no or yes.
+7. Loop brace from the Drop: 8, 4 or 16 bars, or none.
+
+A summary screen lists the answers; tapping one goes back to it. The answers default to the folder's preset.
+
+The whole batch then runs without stopping, using the suggested Drops. After it finishes, Andy opens any song in the track view and changes its Drop, Intro, full-song warp or stem starts. A change rewrites only that song.
+
+This replaces ADR 0068's mid-run "Andy confirms Drops" stop. The clips are written with the suggested Drop and rewritten if Andy changes it.
