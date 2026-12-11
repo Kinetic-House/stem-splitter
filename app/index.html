@@ -1198,7 +1198,7 @@ function draw() {
   if (S.info && loopOn() && loopRange()) { const [l0, l1] = loopRange(); const xa = Math.round(beatToX(l0, W)), xz = Math.round(beatToX(l1, W)); g.fillStyle = 'rgba(0,0,0,.15)'; if (xa > 0) g.fillRect(0, 25, xa, H - 25); if (xz < W) g.fillRect(xz, 25, W - xz, H - 25); g.fillStyle = '#1e1e1e'; g.fillRect(Math.round(beatToX(l0, W)), 25, 1, H - 25); g.fillRect(Math.round(beatToX(l1, W)) - 1, 25, 1, H - 25); } // Live: the loop's edges run down through the waveform
   // play-point markers
   const ml = markerList();
-  for (const mk of ml) { const x = Math.round(beatToX(mk.at, W)); g.fillStyle = mk.c; g.fillRect(x, 0, 2, H); } // from the point to the right, like the Start flags
+  // labelled warp markers keep the same thin line as every other warp marker (Andy 2026-12-11); only the tab colour differs
   if (S.cursor != null) { const x = beatToX(S.cursor, W); g.fillStyle = '#ffffff88'; g.fillRect(x, 0, 1, H); }
   if (S.playing && S.playBeat != null) { const x = beatToX(S.playBeat, W); g.fillStyle = '#4fc8d6'; g.fillRect(x - 1, 0, 2, H); }
   // ruler + flags
