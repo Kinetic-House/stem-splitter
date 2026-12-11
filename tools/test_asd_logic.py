@@ -68,6 +68,8 @@ def main():
     # ---- pick a song with all three stems and copy it (originals are never touched) ----
     pick = None
     for f in sorted(src.glob("*.flac")):
+        if f.name.startswith("._"):  # macOS AppleDouble files on external drives
+            continue
         if a.song and a.song.lower() not in f.name.lower():
             continue
         st = {t: E.stem_path(f, t) for t in ("drm", "ton", "vox")}

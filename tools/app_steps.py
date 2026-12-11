@@ -569,10 +569,10 @@ def warp_stems(folder, only=None, drm_from="drop", vt_from="first", pickup="next
                 start = 0.0
             elif how == "intro":
                 start = ib if ib is not None else (0.0 if drums else max(start, 0.0))
-            elif not drums and mark:  # "first" with a reviewed song: Andy's Intro wins (review page rule)
+            elif not drums and mark:  # "first": the bar of the first sound; with an Intro marked, sound before it is bleed
                 kind = mark.get("intro") or "none"
                 if kind == "none" or it is None:
-                    start = max(start, 0.0)
+                    pass  # no Intro: the first sound decides (an unconfirmed batch mark must not pull it to 1.1.1)
                 elif start < 0:  # nothing of the stem starts before the Intro (earlier sound is bleed)
                     ib2 = float(np.interp(it, ts, bs))
                     start = max(start, round(ib2) if kind == "downbeat" else float(np.ceil((ib2 - 0.01) / 4) * 4))
