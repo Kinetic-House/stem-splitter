@@ -999,7 +999,7 @@ function onWaveMenu(e) {
   }
   if (k < 0 && S.warp) { const b = xToBeat(e.clientX), t = secAt(b);
     const mk = () => { addWarpAt(b); return S.warp.findIndex((m) => Math.abs(m[1] - t) < 0.002); };
-    items.push(['Set 1.1.1 Here', () => { const i = mk(); if (i >= 0) set111(i); }], ['Warp From Here', () => { const i = mk(); if (i >= 0) warpFromHere(i); }], null); }
+    items.push(['Add Warp Marker at Playhead  ⌘I', () => warpAtPlayhead(false)], ['Set 1.1.1 Here', () => { const i = mk(); if (i >= 0) set111(i); }], ['Warp From Here', () => { const i = mk(); if (i >= 0) warpFromHere(i); }], null); }
   items.push(['Zoom To Fit  Z', () => { if (!S.selRange) return toast('Select a range first (drag in the waveform).'); S.zoomStack = (S.zoomStack || []).concat([[S.p0, S.span]]); zoomTo(S.selRange[0], S.selRange[1] - S.selRange[0]); }],
     ['Zoom Back  X', () => { if ((S.zoomStack || []).length) { const [p, sp] = S.zoomStack.pop(); zoomTo(p, sp); } }],
     ['Fit Content To View Width  W', zoomWhole], null,
@@ -1084,6 +1084,12 @@ async function onWaveDbl(e) {
   if (S.ghost) return addWarpAt(beatAt(S.ghost.t));
   if (e.clientY - r.top >= 24) return; // Live 12: markers are added in the marker lane only; the waveform body selects
   addWarpAt(snapGrid(xToBeat(e.clientX)));
+}
+// Insert Warp Marker (Cmd+I, as Live): at the playhead while playing, else at the play point; snaps to the nearest detected hit unless Alt
+function warpAtPlayhead(raw) {
+  const b0 = S.playing && S.playBeat != null ? S.playBeat : S.cursor; if (b0 == null) return toast('Click in the waveform to set the play point first.');
+  let b = b0; if (!raw) { const t0 = secAt(b0); let best = 0.08, bt = null; for (const t of S.info.beats || []) { const d = Math.abs(t - t0); if (d < best) { best = d; bt = t; } } if (bt != null) b = beatAt(bt); }
+  addWarpAt(b);
 }
 function addWarpAt(b) {
   const t = secAt(b);
@@ -1183,6 +1189,9 @@ function draw() {
   { // warp strip + transient ticks (drawn over the top of the waves)
     g.fillStyle = '#484848'; g.fillRect(0, 0, W, 24); g.fillStyle = '#2e2e2e'; g.fillRect(0, 24, W, 1);
     g.fillStyle = '#a8a8a8'; for (const t of S.info.beats || []) { const x = beatToX(beatAt(t), W); if (x >= 0 && x <= W) g.fillRect(Math.round(x) - 1, 20, 3, 2); }
+    // play point and playhead go under the tabs and never above a tab's top edge (Andy 2026-12-11)
+    if (S.cursor != null) { const x = Math.round(beatToX(S.cursor, W)); g.fillStyle = '#ffffff88'; g.fillRect(x, 6, 1, H - 6); }
+    if (S.playing && S.playBeat != null) { const x = Math.round(beatToX(S.playBeat, W)); g.fillStyle = '#4fc8d6'; g.fillRect(x - 1, 6, 2, H - 6); }
     (S.warp || []).forEach((mk, k) => { const x = beatToX(mk[0], W); if (x < -8 || x > W + 8) return; const on = S.sel === 'w' + k;
       g.fillStyle = LABC[markLabel(k)] || '#f5a142'; g.strokeStyle = on ? (markLabel(k) === 'drop' ? '#f5a142' : '#fff') : '#1a1a1a'; g.lineWidth = on ? 1.5 : 1;
       const lab = markLabel(k); g.beginPath();
@@ -1197,13 +1206,11 @@ function draw() {
   if (S.drag111) { const x = beatToX(beatAt(S.drag111.t), W); g.fillStyle = '#f5a142'; g.fillRect(Math.round(x), 0, 1, H); g.beginPath(); g.roundRect(x - 6, 3, 12, 13, 2); g.fill(); g.fillStyle = '#f5c98a'; g.font = '10px system-ui'; g.fillText('1.1.1', x + 9, 13); }
   if (S.selRange) { const a = beatToX(S.selRange[0], W), b = beatToX(S.selRange[1], W); g.fillStyle = 'rgba(120,175,200,.55)'; g.fillRect(a, 25, b - a, H - 25); }
   // the selected clip's Start/End: audio outside them is dimmed, as in Live
-  { const a = beatToX(clipStart(S.clip), W), b = beatToX(clipEnd(S.clip), W); g.fillStyle = 'rgba(0,0,0,.18)'; if (a > 0) g.fillRect(0, 0, a, H); if (b < W) g.fillRect(b, 0, W - b, H); g.fillStyle = '#d9d9d9'; g.fillRect(Math.round(a), 0, 1, H); g.fillRect(Math.round(b) - 1, 0, 1, H); } // lines sit inside Start/End, on the flags' straight edges
+  { const a = beatToX(clipStart(S.clip), W), b = beatToX(clipEnd(S.clip), W); g.fillStyle = 'rgba(0,0,0,.18)'; if (a > 0) g.fillRect(0, 0, a, H); if (b < W) g.fillRect(b, 0, W - b, H); g.fillStyle = '#d9d9d9'; g.fillRect(Math.round(a), 25, 1, H - 25); g.fillRect(Math.round(b) - 1, 25, 1, H - 25); } // lines sit inside Start/End, on the flags' straight edges
   if (S.info && loopOn() && loopRange()) { const [l0, l1] = loopRange(); const xa = Math.round(beatToX(l0, W)), xz = Math.round(beatToX(l1, W)); g.fillStyle = 'rgba(0,0,0,.15)'; if (xa > 0) g.fillRect(0, 25, xa, H - 25); if (xz < W) g.fillRect(xz, 25, W - xz, H - 25); g.fillStyle = '#1e1e1e'; g.fillRect(Math.round(beatToX(l0, W)), 25, 1, H - 25); g.fillRect(Math.round(beatToX(l1, W)) - 1, 25, 1, H - 25); } // Live: the loop's edges run down through the waveform
   // play-point markers
   const ml = markerList();
   // labelled warp markers keep the same thin line as every other warp marker (Andy 2026-12-11); only the tab colour differs
-  if (S.cursor != null) { const x = beatToX(S.cursor, W); g.fillStyle = '#ffffff88'; g.fillRect(x, 0, 1, H); }
-  if (S.playing && S.playBeat != null) { const x = beatToX(S.playBeat, W); g.fillStyle = '#4fc8d6'; g.fillRect(x - 1, 0, 2, H); }
   // ruler + flags
   const ru = $('#ruler'); const lstep = bpp > 0.5 ? 64 : bpp > 0.15 ? 16 : bpp > 0.03 ? 4 : 1; let html = '';
   for (let b = Math.ceil(S.p0 / lstep) * lstep; b < S.p0 + S.span; b += lstep) html += `<span style="position:absolute;top:3px;left:${beatToX(b, W)}px;padding-left:3px;border-left:1px solid #9a9a9a;font-size:10px;color:#dfdfdf;white-space:nowrap">${rulerLabel(b, lstep)}</span>`;
@@ -1361,7 +1368,7 @@ addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && (e.key === 'u' || e.key === 'U') && S.warp) { e.preventDefault(); quantizeMarkers(); return; }
   if (!e.metaKey && !e.ctrlKey && (e.key === 'w' || e.key === 'W') && S.full) { zoomWhole(); return; }
   if (S.info && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key) && arrowKey(e)) { e.preventDefault(); return; }
-  if ((e.metaKey || e.ctrlKey) && (e.key === 'i' || e.key === 'I') && S.warp && S.cursor != null) { e.preventDefault(); addWarpAt(S.cursor); return; }
+  if ((e.metaKey || e.ctrlKey) && (e.key === 'i' || e.key === 'I') && S.warp) { e.preventDefault(); warpAtPlayhead(e.altKey); return; }
   if ((e.metaKey || e.ctrlKey) && (e.key === 'a' || e.key === 'A') && S.info && S.full) { e.preventDefault(); S.sel = 'cursor'; S.selRange = [beatAt(0), beatAt(S.full.dur)]; S.cursor = S.selRange[0]; draw(); updateHdr(); return; }
   if (!e.metaKey && !e.ctrlKey && (e.key === 'z' || e.key === 'Z') && S.selRange) { S.zoomStack = (S.zoomStack || []).concat([[S.p0, S.span]]); zoomTo(S.selRange[0], S.selRange[1] - S.selRange[0]); return; }
   if (!e.metaKey && !e.ctrlKey && (e.key === 'x' || e.key === 'X') && (S.zoomStack || []).length) { const [p, sp] = S.zoomStack.pop(); zoomTo(p, sp); return; }
