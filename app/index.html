@@ -379,7 +379,7 @@ async function decode(rel) {
 }
 async function openSong(rel, keepView) {
   stop();
-  S.song = rel; S.edit = {}; S.dirty = false; renderFiles(); renderTray();
+  S.song = rel; S.edit = {}; S.dispPts = null; S.dirty = false; renderFiles(); renderTray();
   $('#track').innerHTML = '<div class="empty">Loading the song…</div>';
   try {
     const [info, full] = await Promise.all([api('/api/song?rel=' + encodeURIComponent(rel)), decode(rel)]);
@@ -395,6 +395,7 @@ async function openSong(rel, keepView) {
 }
 // beat <-> seconds: the full song's warp map when there is one, otherwise Beat This counted from the Drop
 function mapPts() {
+  if (S.dispPts) return S.dispPts; // a moved Drop keeps the view still until Save rebuilds the grid
   if (S.warp && S.warp.length >= 2) return S.warp;
   const b = (S.info && S.info.beats) || [];
   if (b.length < 2) return [[0, 0], [4, 2]];
@@ -534,7 +535,7 @@ const beatToX = (b, w) => (b - S.p0) / S.span * w;
 function snapBeat(b) { return Math.round(b); }
 function introBeat() { const m = Object.assign({}, S.info.mark || {}, S.edit); if (m.intro_time == null || m.intro === 'none') return null; return beatAt(m.intro_time); }
 function markerList() {
-  const out = [{ id: 'drop', label: 'Drop', at: S.warp ? 0 : beatAt(dropTime()), c: '#ffa529' }];
+  const out = [{ id: 'drop', label: 'Drop', at: S.warp && !S.dispPts ? 0 : beatAt(dropTime()), c: '#ffa529' }];
   const ib = introBeat(); if (ib != null) out.push({ id: 'intro', label: Math.abs(ib - Math.round(ib / 4) * 4) < 0.01 ? 'Intro' : 'Pickup', at: ib, c: '#e8d25a' });
   const fl = (Object.assign({}, S.info.mark || {}, S.edit)).fill; if (fl) out.push({ id: 'fill', label: 'Fill', at: beatAt(fl[0]), c: '#7fb2ff' });
   return out;
@@ -546,6 +547,7 @@ function onFlagPointer(e) {
     S.edit.intro_time = secAt(b); S.edit.intro = b % 4 === 0 ? 'downbeat' : 'pickup'; S.sel = 'intro'; S.dirty = true; draw(); updateHdr(); return;
   }
   const id = fl.dataset.id; S.sel = id; e.preventDefault();
+  if (id === 'drop' && !S.dispPts) S.dispPts = mapPts().map((q) => [q[0], q[1]]);
   const mv = (m) => {
     const b = snapBeat(xToBeat(m.clientX, $('#flags')));
     if (id === 'drop') {
@@ -728,10 +730,11 @@ $('#playbtn').onclick = () => (S.playing ? stop() : play());
 async function saveSong(silent) {
   if (!S.song) return;
   const edit = Object.assign({}, S.edit);
+  const shift = S.dispPts && edit.drop !== undefined ? Math.round(beatAt(edit.drop)) : 0; // keep the same audio on screen after the re-grid
   if (edit.markers) edit.markers = S.warp;
   if (edit.regrid && edit.markers) delete edit.markers; // a new Drop or tempo rebuilds the grid
   $('#savebtn').disabled = true;
-  try { await api('/api/song/save', { rel: S.song, edit }); if (!silent) toast('Saved. The stems have the new copy of the warp.'); S.dirty = false; await openSong(S.song, true); refreshTray(); }
+  try { await api('/api/song/save', { rel: S.song, edit }); if (!silent) toast('Saved. The stems have the new copy of the warp.'); S.dirty = false; await openSong(S.song, true); if (shift) { S.p0 -= shift; draw(); } refreshTray(); }
   catch (x) { toast('Not saved: ' + x.message, 8000); }
   finally { $('#savebtn').disabled = false; }
 }
