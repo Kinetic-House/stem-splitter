@@ -20,3 +20,4 @@ Status: accepted (Andy, 2026-12-11, design grilling in progress)
 - Editing uses Live's gestures: double-click adds a warp marker, drag stretches between neighbours, Delete removes, Cmd-Z undoes (01:48).
 - Playback is warped to a fixed tempo in the view, like Live with warp on, with the metronome (01:49). Needs a time-stretch engine in the page (e.g. a WASM stretcher); quality below Live's Complex Pro is accepted.
 - Playback tempo: the song's own tempo at the Drop, in an editable tempo box like Live's transport (01:50).
+- Functional, not creative (01:51): a warp marker Andy moves becomes a fixed anchor, and the app re-fits the rest of the song to it: beats are re-walked from his anchors (taking Beat This's beats and onsets near the new positions), and drift markers are recomputed between anchors. A marker moved a whole beat shifts the bar count after it consistently.
