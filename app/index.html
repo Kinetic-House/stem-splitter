@@ -380,6 +380,8 @@ function renderTuner() {
   $('#tuner').innerHTML = `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
       <b style="font-size:14px">Beat finder</b>
       <span style="color:${sc.of && sc.right === sc.of ? '#8fd18f' : '#ffd27a'}">${sc.of ? `Right on ${sc.right} of ${sc.of} of your marks` : 'No teaching songs yet: open a song, press Teach, place its markers and Save'} · ${(t.teach || []).length} teaching song${(t.teach || []).length === 1 ? '' : 's'}</span>
+      ${S.tuneHold ? `<span title="Each teaching song left out in turn: the numbers are fitted on the others and tested on it" style="color:${S.tuneHold.right === S.tuneHold.of ? '#8fd18f' : '#ff9b9b'}">Hold-out test: ${S.tuneHold.right} of ${S.tuneHold.of} right on songs it wasn't fitted on</span>` : ''}
+      <button class="tb" id="spotbtn" ${S.tuneGroup ? '' : 'disabled title="Pick a group first"'} title="Play 10 random songs of this group from their Drop with the click; tap ✓ or ✗">Spot-check 10</button>
       <div style="flex:1"></div>
       <select class="sel" id="tunegroup" title="Teach and tune one group of songs at a time"><option value="">All teaching songs</option>${gopts.map(([v, l]) => `<option value="${esc(v)}" ${S.tuneGroup === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
       <button class="tb" id="groupbtn" title="Sort the folder of the open song (or the library folder) into groups by how the songs behave">Group this folder</button>
@@ -396,11 +398,13 @@ $('#tuner').addEventListener('change', (e) => { if (e.target.id === 'tunegroup')
 $('#tuner').addEventListener('click', async (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.id === 'tuneclose') { $('#tuner').style.display = 'none'; $('#tunebtn').classList.remove('on'); return; }
-  if (b.dataset.fit) { b.textContent = 'Fitting…'; const r = await api('/api/tuning/fit', { rule: b.dataset.fit, params: S.tuneP, group: S.tuneGroup || null }); S.tuneP = r.params; S.tunePrev = S.tuneScore; S.tuneScore = r; renderTuner(); return; }
+  if (b.dataset.fit) { b.textContent = 'Fitting…'; const r = await api('/api/tuning/fit', { rule: b.dataset.fit, params: S.tuneP, group: S.tuneGroup || null }); S.tuneP = r.params; S.tunePrev = S.tuneScore; S.tuneScore = r; S.tuneHold = r.holdout; renderTuner(); return; }
   if (b.dataset.reset) { S.tuneP[b.dataset.reset] = JSON.parse(JSON.stringify(S.tune.defaults[b.dataset.reset])); tuneScore(); return; }
   if (b.id === 'tunesave') { const n = prompt('Name this setting (e.g. Motown):'); if (!n) return; const r = await api('/api/tuning/preset', { name: n, params: S.tuneP }); S.tune.presets = r.presets; renderTuner(); toast(`Saved "${n}"`); return; }
   if (b.id === 'tuneapply') { tuneApplyMenu(b); return; }
   if (b.dataset.open) { openSong(b.dataset.open); return; }
+  if (b.id === 'spotbtn') { const r = await api('/api/tuning/spot', { group: S.tuneGroup, n: 10 }); if (!r.rels.length) return toast('No finished, unconfirmed songs in this group yet.');
+    S.spot = { rels: r.rels, i: 0, group: S.tuneGroup, ok: 0, bad: 0 }; $('#tuner').style.display = 'none'; $('#tunebtn').classList.remove('on'); spotNext(); return; }
   if (b.id === 'groupbtn') { const f = S.song ? S.song.split('/').slice(0, -1).join('/') : S.folder; if (!f) return toast('Open a song or a folder first.');
     try { await api('/api/tuning/group', { folder: f }); toast(`Grouping ${f}: measuring each song (about 10 s a song). Progress is in the bar at the bottom.`, 6000); } catch (x) { toast(x.message, 6000); } return; }
   if (b.dataset.apply) {
@@ -413,6 +417,23 @@ $('#tuner').addEventListener('click', async (e) => {
       const r = await api('/api/tuning/apply', { params: S.tuneP, rels, folder: mode === 'folder' ? folder : null }); toast(`${r.requeued} song(s) re-running${r.kept_confirmed ? `, ${r.kept_confirmed} confirmed left alone` : ''}${r.started ? '' : ' (they start when the current run ends)'}.`, 6000); refreshTray(); }
     $('#tunemenu') && $('#tunemenu').remove(); }
 });
+// spot-check: each song plays from its Drop with the click on; ✓ right, ✗ wrong (it becomes a teaching song)
+async function spotNext() {
+  const sp = S.spot; if (!sp) return;
+  if (sp.i >= sp.rels.length) { S.spot = null; spotBar(); toast(`Spot-check done: ${sp.ok} right, ${sp.bad} wrong${sp.bad ? ' (now teaching songs: mark them and Fit again)' : ''}.`, 8000); S.spot = null; spotBar(); return; }
+  await openSong(sp.rels[sp.i]); S.sel = 'drop'; if (!S.click) toggleClick(); spotBar(); play();
+}
+function spotBar() {
+  let el = $('#spotbar'); if (!S.spot) { if (el) el.remove(); return; }
+  if (!el) { document.body.insertAdjacentHTML('beforeend', '<div id="spotbar" style="position:fixed;top:52px;left:50%;transform:translateX(-50%);z-index:40;background:#2e2e2e;border:1px solid #666;border-radius:6px;padding:8px 12px;display:flex;gap:8px;align-items:center;box-shadow:0 8px 24px rgba(0,0,0,.6)"></div>'); el = $('#spotbar'); }
+  const sp = S.spot;
+  el.innerHTML = `<b>Spot-check ${sp.i + 1}/${sp.rels.length}</b><span style="color:#aaa;max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(sp.rels[sp.i].split('/').pop())}</span><span style="color:#aaa">Is the 1 on the Drop?</span>
+    <button class="tb go" data-spot="1">✓ Right</button><button class="tb" data-spot="0" style="background:#7a3434">✗ Wrong</button><button class="tb" data-spot="skip">Skip</button><button class="tb" data-spot="stop">Stop</button><span style="color:#888">${sp.ok} ✓ · ${sp.bad} ✗</span>`;
+  el.onclick = async (e) => { const b = e.target.closest('[data-spot]'); if (!b) return; const v = b.dataset.spot; stop();
+    if (v === 'stop') { S.spot = null; spotBar(); return; }
+    if (v !== 'skip') { S.tune = await api('/api/tuning/spotlog', { rel: sp.rels[sp.i], ok: v === '1', group: sp.group }); if (v === '1') sp.ok++; else sp.bad++; }
+    sp.i++; spotNext(); };
+}
 function tuneApplyMenu(b) {
   if ($('#tunemenu')) return $('#tunemenu').remove();
   const n = S.picked.length > 1 ? S.picked.length : S.song ? 1 : 0, folder = S.song ? S.song.split('/').slice(-2, -1)[0] : null;

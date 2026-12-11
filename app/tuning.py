@@ -71,11 +71,17 @@ def _key(song: Path) -> str:
     return hashlib.sha1(str(song).encode()).hexdigest()[:16]
 
 
+_FCACHE = {}
+
+
 def features(song: Path, refresh=False) -> dict:
     """Everything the rules look at, kept so scoring new numbers is instant."""
     f = TEACH / (_key(song) + ".json")
     if f.exists() and not refresh:
-        return json.loads(f.read_text())
+        if str(f) not in _FCACHE:
+            _FCACHE[str(f)] = json.loads(f.read_text())
+        return _FCACHE[str(f)]
+    _FCACHE.pop(str(f), None)
     import soundfile as sf
     aps = E._aps()
     b, d, _ = E.beats_for(song)
@@ -264,10 +270,10 @@ def score(params=None, songs=None, group=None):
     return {"right": right, "of": total, "songs": rows, "params": prm}
 
 
-def fit(rule: str | None = None, base=None, group=None):
+def fit(rule: str | None = None, base=None, group=None, songs=None):
     """The numbers closest to the current ones that get the most of Andy's marks right, rule by rule."""
     prm = json.loads(json.dumps(base or current()))
-    songs = teaching_songs(group)
+    songs = songs if songs is not None else teaching_songs(group)
     for fam in ([rule] if rule else ["drop", "intro", "start", "fill"]):
         keys = list(RANGES[fam])
         best, best_n, best_d = dict(prm[fam]), -1, 1e9
@@ -504,3 +510,47 @@ def guesses(song: Path, n=3):
             g["fill"] = fl
         out.append(g)
     return out
+
+
+def holdout(rule: str | None = None, base=None, group=None):
+    """Does the fit hold on songs it was not fitted on? Each teaching song in turn is left out, the numbers are
+    fitted on the others, and the left-out song is scored. Right / of over all of them."""
+    songs = teaching_songs(group)
+    if len(songs) < 3:
+        return None
+    right = of = 0; per = []
+    for i, s in enumerate(songs):
+        rest = songs[:i] + songs[i + 1:]
+        prm = fit(rule, base, songs=rest)
+        r = score(prm, [s])["songs"][0].get("rules", {})
+        rr = {k: v for k, v in r.items() if not rule or k.split("_")[0] == rule}
+        right += sum(v["ok"] for v in rr.values()); of += len(rr)
+        per.append({"song": s.name, "right": sum(v["ok"] for v in rr.values()), "of": len(rr)})
+    return {"right": right, "of": of, "songs": per}
+
+
+def spot_songs(group: str, n=10):
+    """Up to n random finished songs of the group that Andy has neither taught nor confirmed, for a quick listen."""
+    import random
+    f, g = group.split("|", 1)
+    taught = {E.path_to_rel(p) for p in teaching_songs()}
+    done = {x["rel"] for x in E.tray() if x.get("st") == "done"}
+    rels = []
+    for r, t in (groups(f).get("songs") or {}).items():
+        if t.get("group") != g or r in taught or (done and r not in done):
+            continue
+        song = E.rel_to_path(r)
+        if E.load_marks(song.parent).get(song.stem, {}).get("confirmed"):
+            continue
+        rels.append(r)
+    random.shuffle(rels)
+    return rels[:n]
+
+
+def spot_log(rel: str, ok: bool, group: str | None):
+    data = E._read(E.STATE / "spot-checks.json", [])
+    data.append({"rel": rel, "ok": bool(ok), "group": group, "at": time.time()})
+    E._write(E.STATE / "spot-checks.json", data)
+    if not ok:  # a wrong one becomes a teaching song
+        set_teaching(E.rel_to_path(rel), True)
+    return state()

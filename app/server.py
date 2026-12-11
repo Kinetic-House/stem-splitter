@@ -137,7 +137,13 @@ class H(BaseHTTPRequestHandler):
                 self._json(TU.score(body.get("params"), group=body.get("group")))
             elif u.path == "/api/tuning/fit":
                 p = TU.fit(body.get("rule"), body.get("params"), body.get("group"))
-                self._json(TU.score(p, group=body.get("group")))
+                out = TU.score(p, group=body.get("group"))
+                out["holdout"] = TU.holdout(body.get("rule"), body.get("params"), body.get("group"))
+                self._json(out)
+            elif u.path == "/api/tuning/spot":
+                self._json({"rels": TU.spot_songs(body["group"], int(body.get("n", 10)))})
+            elif u.path == "/api/tuning/spotlog":
+                self._json(TU.spot_log(body["rel"], body.get("ok"), body.get("group")))
             elif u.path == "/api/tuning/use":
                 self._json({"params": TU.use(body["params"])})
             elif u.path == "/api/tuning/preset":
