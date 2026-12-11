@@ -64,6 +64,8 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #songbar .chip{font-size:11px;color:#ffb84d;background:rgba(255,165,41,.12);border:1px solid rgba(255,165,41,.35);border-radius:10px;padding:1px 8px;white-space:nowrap;max-width:28vw;overflow:hidden;text-overflow:ellipsis}
 #tbody{flex:1 1 auto;display:flex;min-height:0}
 #wavewrap{flex:1 1 auto;position:relative;min-width:0;display:flex;flex-direction:column}
+#chglist{display:none;position:absolute;right:0;top:30px;z-index:50;background:#2b2b2b;border:1px solid #555;border-radius:4px;padding:8px 10px;min-width:240px;font-size:12px;color:#ddd;white-space:nowrap;box-shadow:0 4px 14px #0008}
+#savewrap:hover #chglist{display:block}#chglist div{padding:2px 0}#chglist b{display:block;margin-bottom:4px;color:#fff}
 #gridtxt{position:absolute;right:4px;top:3px;font-size:10px;color:#eee;background:#5a5a5a;padding:0 4px;border-radius:2px}
 #ruler{height:20px;position:relative;background:#6e6e6e;color:#dfdfdf;border-bottom:1px solid #111;overflow:hidden;cursor:pointer}
 #loopbar{height:12px;position:relative;background:#585858;border-bottom:1px solid #111;overflow:hidden;cursor:pointer}
@@ -125,7 +127,6 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
   <button class="tb" id="playbtn" title="Space: play or stop from the selected marker" style="min-width:44px;min-height:30px;font-weight:600">▶</button>
   <button class="tb" id="clickbtn" aria-pressed="false" title="Metronome (K): clicks on every beat of the grid, accent on each bar's 1" style="min-height:30px">● Click</button>
   <input type="range" id="clickvol" min="0" max="100" value="60" aria-label="Metronome volume" title="Metronome volume" style="width:60px">
-  <button class="tb go" id="savebtn" title="Save this song's marks and warp, and give the stems the new copy" style="min-height:30px">Save song</button>
   <button class="tb go" id="nextbtn" title="Confirm this song and open the next flagged one" style="min-height:30px">Confirm &amp; next</button>
   <button class="tb" id="tunebtn" title="Beat finder: the numbers that place the Drop, Intro, Starts, Pickups and Fills" style="min-height:30px">Beat finder</button>
   <button class="tb" id="cog" aria-label="Pipeline settings" title="Pipeline settings" style="min-height:30px;min-width:36px">⚙</button>
@@ -592,6 +593,7 @@ function buildTrack() {
       <button class="tb ${(S.tune && S.tune.teach || []).includes(S.song) ? 'on' : ''}" id="teachbtn" title="Teach the beat finder from this song: place its Drop, Intro, Starts and Fill by hand and save">Teach</button>
       <button class="tb" id="fillbtn" title="${m.fill ? 'Remove the Fill and its (fill) file' : 'Add a Fill box one bar before the Drop; drag it and its edges'}">${m.fill ? '− Fill' : '+ Fill'}</button>
       <span style="position:relative"><button class="tb" id="launchbtn" aria-expanded="false">Launch ▾</button><div class="pop" id="launchpop" style="display:none;top:30px;right:0"></div></span>
+      <span id="savewrap" style="display:none;position:relative;margin-left:6px"><button class="tb" id="revertbtn" title="Throw away the unsaved changes">Revert</button> <button class="tb go" id="savebtn">Save</button><div id="chglist"></div></span>
     </span>
     ${i.beats_error ? `<span style="color:#ff9b9b">Beats: ${esc(i.beats_error)}</span>` : ''}
     </div>
@@ -1097,7 +1099,9 @@ function updateHdr() {
   } else {
     st.textContent = barsBeats(S.span); st.style.color = ''; st.title = 'In view';
   }
-  $('#savebtn').textContent = S.dirty ? 'Save song •' : 'Save song';
+  const ch = S.dirty ? changeList() : [];
+  if ($('#savewrap')) $('#savewrap').style.display = ch.length ? 'inline-block' : 'none';
+  if (ch.length && $('#savebtn')) { $('#savebtn').textContent = `Save · ${ch.length} change${ch.length > 1 ? 's' : ''}`; $('#chglist').innerHTML = '<b>Not saved yet</b>' + ch.map((c) => `<div>• ${esc(c)}</div>`).join(''); }
   $('#hdrinfo').textContent = S.info && (S.info.flags || []).length ? '' : '';
 }
 function draw() {
@@ -1262,13 +1266,37 @@ async function saveSong(silent) {
   const shift = S.dispPts && edit.drop !== undefined ? Math.round(beatAt(edit.drop)) : 0; // keep the same audio on screen after the re-grid
   if (edit.markers) edit.markers = S.warp;
   if (edit.regrid && edit.markers) delete edit.markers; // a new Drop or tempo rebuilds the grid
-  $('#savebtn').disabled = true;
+  if ($('#savebtn')) $('#savebtn').disabled = true;
   try { await api('/api/song/save', { rel: S.song, edit }); if (!silent) toast('Saved. The stems have the new copy of the warp.'); S.dirty = false; await openSong(S.song, true); if (shift) { S.p0 -= shift; draw(); } refreshTray(); }
   catch (x) { toast('Not saved: ' + x.message, 8000); }
-  finally { $('#savebtn').disabled = false; }
+  finally { if ($('#savebtn')) $('#savebtn').disabled = false; }
 }
-function confirmSave() { if (S.song && confirm('Save this song? Its warp, markers and clip settings are written to the song and all its stems.')) saveSong(); }
-$('#savebtn').onclick = confirmSave;
+// what the unsaved edits change, in plain words (shown on hover over Save and in the Save confirm)
+function changeList() {
+  const e = S.edit, o = (S.info && S.info.mark) || {}, out = [], sec = (t) => (t == null ? '–' : (+t).toFixed(2) + ' s');
+  if (e.drop !== undefined && Math.abs((e.drop || 0) - (o.drop || 0)) > 0.005) out.push(`1.1.1 moved ${sec(o.drop)} → ${sec(e.drop)}`);
+  if (e.markers && S.info) { const a = (S.info.warp && S.info.warp.markers) || [], b = S.warp || [], key = (m) => m[1].toFixed(3);
+    const at = new Set(a.map(key)), bt = new Set(b.map(key)), add = b.filter((m) => !at.has(key(m))).length, del = a.filter((m) => !bt.has(key(m))).length;
+    const ab = new Map(a.map((m) => [key(m), m[0]])), mv = b.filter((m) => ab.has(key(m)) && Math.abs(ab.get(key(m)) - m[0]) > 0.0005).length;
+    const n = (k, w) => `${k} warp marker${k > 1 ? 's' : ''} ${w}`;
+    if (add) out.push(n(add, 'added')); if (del) out.push(n(del, 'removed')); if (mv && !(e.drop !== undefined)) out.push(n(mv, 'moved')); }
+  if (e.intro !== undefined || e.intro_time !== undefined) out.push(e.intro === 'none' ? 'Intro/Pickup label removed' : `${e.intro === 'pickup' ? 'Pickup' : 'Intro'} at ${e.intro_time != null && S.warp ? 'bar ' + fmtBeat(beatAt(e.intro_time)) : sec(e.intro_time)}`);
+  if (e.half === true) out.push('Tempo ÷2 (re-grid on save)'); else if (e.half === false) out.push('Tempo ×2 (re-grid on save)');
+  else if (e.regrid) out.push('Grid rebuilt on save');
+  const clipMoves = (k, w) => { if (!e[k]) return; const was = o[k] || {}; const t = Object.keys(e[k]).filter((x) => was[x] !== e[k][x]); if (t.length) out.push(`${w}: ${t.join(', ')}`); };
+  clipMoves('starts', 'Clip Start moved'); clipMoves('ends', 'Clip End moved');
+  if (e.loop) out.push(`Loop brace ${fmtBeat(e.loop[0])} to ${fmtBeat(e.loop[1])}`);
+  if (e.loop_on !== undefined && e.loop_on !== !!o.loop_on) out.push('Loop ' + (e.loop_on ? 'on' : 'off'));
+  if (e.fill !== undefined) out.push(e.fill ? `Fill box ${sec(e.fill[0])} to ${sec(e.fill[1])}` : 'Fill removed');
+  if (e.launch) out.push('Launch settings'); if (e.velocity !== undefined) out.push('Velocity');
+  if (e.start_db) out.push('Stem start level'); if (e.drums_from || e.vt_from) out.push('Stem start rule (From)'); if (e.quant_all) out.push('Launch quantize for all');
+  if (!out.length && S.dirty) out.push('Other edits');
+  return out;
+}
+function confirmSave() { const ch = changeList(); if (S.song && ch.length && confirm('Save these changes to the song and all its stems?\n\n' + ch.map((c) => '• ' + c).join('\n'))) saveSong(); }
+addEventListener('click', (ev) => { if (ev.target.closest('#revertbtn')) revertSong(); });
+function revertSong() { if (S.song && confirm('Throw away the unsaved changes to this song?')) { S.dirty = false; openSong(S.song, true); } };
+addEventListener('click', (ev) => { if (ev.target.closest('#savebtn')) confirmSave(); });
 $('#nextbtn').onclick = async () => {
   if (!S.song) return;
   await saveSong(true);
