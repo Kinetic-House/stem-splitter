@@ -876,7 +876,19 @@ function onWavePointer(e) {
       if (!S.warp.some((m) => Math.abs(m[0] - nb) < 0.01)) { S.warp = S.warp.concat([[nb, S.ghost.t]]).sort((a, c) => a[0] - c[0]); S.edit.markers = true; S.dirty = true; }
       S.ghost = null; S.madeAt = Date.now(); return dragWarp(e, S.warp.findIndex((m) => Math.abs(m[0] - nb) < 0.01));
     }
-    if (k >= 0) { // the 1.1.1 marker: its beat stays 0, its audio position moves
+    if (k >= 0 && !e.shiftKey) { // Live: the 1.1.1 moves over the still waveform (snapping to a hit); on release that hit becomes the 1.1.1
+      S.sel = 'w' + k; e.preventDefault(); cv.setPointerCapture(e.pointerId); const x0 = e.clientX; S.drag111 = null;
+      const hitNear = (cx) => { const px = cx - r.left; let best = 12, t = null;
+        for (const h of (S.info.beats || []).concat(S.warp.map((q) => q[1]))) { const d = Math.abs(beatToX(beatAt(h), w) - px); if (d < best) { best = d; t = h; } }
+        return t != null ? t : secAt(snapGrid(xToBeat(cx))); };
+      const mv = (m) => { if (Math.abs(m.clientX - x0) < 3 && !S.drag111) return; S.drag111 = { t: hitNear(m.clientX) }; draw(); };
+      const up = () => { cv.removeEventListener('pointermove', mv); cv.removeEventListener('pointerup', up); const d = S.drag111; S.drag111 = null;
+        if (!d || Math.abs(d.t - S.warp[k][1]) < 0.005) return draw();
+        let i = S.warp.findIndex((q) => Math.abs(q[1] - d.t) < 0.005); if (i < 0) { addWarpAt(beatAt(d.t)); i = S.warp.findIndex((q) => Math.abs(q[1] - d.t) < 0.005); }
+        if (i >= 0) set111(i); };
+      cv.addEventListener('pointermove', mv); cv.addEventListener('pointerup', up); draw(); return;
+    }
+    if (k >= 0) { // Shift-drag the 1.1.1: its beat stays 0, the audio slides under it (Live's Shift-drag)
       S.sel = 'w' + k; e.preventDefault(); cv.setPointerCapture(e.pointerId);
       const t0 = S.warp[k][1], x0 = e.clientX, secPerPx = (secAt(S.p0 + S.span) - secAt(S.p0)) / w;
       const lo = k > 0 ? S.warp[k - 1][1] + 0.01 : 0, hi = k < S.warp.length - 1 ? S.warp[k + 1][1] - 0.01 : S.full.dur;
@@ -1157,6 +1169,7 @@ function draw() {
     if (S.ghost) { const x = beatToX(beatAt(S.ghost.t), W); g.fillStyle = 'rgba(80,210,230,.8)'; g.fillRect(Math.round(x), 25, 1, H - 25); g.strokeStyle = '#bbb'; g.beginPath(); g.roundRect(x - 6, 3, 12, 13, 2); g.stroke();
       g.fillStyle = '#ddd'; g.beginPath(); g.moveTo(x - 9, 9.5); g.lineTo(x - 13, 6.5); g.lineTo(x - 13, 12.5); g.fill(); g.beginPath(); g.moveTo(x + 9, 9.5); g.lineTo(x + 13, 6.5); g.lineTo(x + 13, 12.5); g.fill(); }
   }
+  if (S.drag111) { const x = beatToX(beatAt(S.drag111.t), W); g.fillStyle = '#f5a142'; g.fillRect(Math.round(x), 0, 1, H); g.beginPath(); g.roundRect(x - 6, 3, 12, 13, 2); g.fill(); g.fillStyle = '#f5c98a'; g.font = '10px system-ui'; g.fillText('1.1.1', x + 9, 13); }
   if (S.selRange) { const a = beatToX(S.selRange[0], W), b = beatToX(S.selRange[1], W); g.fillStyle = 'rgba(120,175,200,.55)'; g.fillRect(a, 25, b - a, H - 25); }
   // the selected clip's Start/End: audio outside them is dimmed, as in Live
   { const a = beatToX(clipStart(S.clip), W), b = beatToX(clipEnd(S.clip), W); g.fillStyle = 'rgba(0,0,0,.18)'; if (a > 0) g.fillRect(0, 0, a, H); if (b < W) g.fillRect(b, 0, W - b, H); g.fillStyle = '#d9d9d9'; g.fillRect(a - 1, 0, 1, H); g.fillRect(b, 0, 1, H); }
