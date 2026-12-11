@@ -1042,7 +1042,7 @@ function songTitle(n) {
 }
 function updateHdr() {
   const sb = $('#seltxt'); if (!sb) return;
-  const sel = S.sel.startsWith('w') ? 'Warp marker ' + fmtBeat(S.warp[+S.sel.slice(1)][0]) : S.sel === 'cursor' || S.sel === 'ruler' ? 'Play from ' + fmtBeat(S.cursor) : '';  // a selected marker is already labelled on the waveform
+  const sel = S.sel.startsWith('w') ? 'Warp marker ' + fmtBeat(S.warp[+S.sel.slice(1)][0]) : '';  // a selected marker is already labelled on the waveform
   const has = S.selRange && S.sel === 'cursor';
   sb.textContent = has ? '' : sel;
   $('#tempotxt').textContent = tempoNow().toFixed(2) + ' BPM' + (S.edit.half ? ' → ½ on save' : S.edit.half === false ? ' → ×1 on save' : '');
