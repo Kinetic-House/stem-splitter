@@ -15,3 +15,5 @@ Status: accepted (Andy, 2026-12-11, design grilling in progress)
 - The track view shows the full song only, no stem lanes (01:45).
 - Order: trim -> grid -> split -> suggest Drop from the stems -> Andy confirms Drop/Intro/Fill -> the full song's
   warp is written and copied unchanged to all its stems; only each stem's clip start differs (01:47).
+- Warp markers can be dragged in this view now, like in Live; every stem follows the edit (01:47). This brings part
+  of the release-2 warp editor (ADR 0045) into release 1.
