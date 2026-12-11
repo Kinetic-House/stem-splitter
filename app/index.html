@@ -384,7 +384,7 @@ async function decode(rel) {
 }
 async function openSong(rel, keepView) {
   stop();
-  S.song = rel; S.edit = {}; S.dispPts = null; S.clip = 'ful'; S.dirty = false; renderFiles(); renderTray();
+  S.song = rel; S.selRange = null; S.edit = {}; S.dispPts = null; S.clip = 'ful'; S.dirty = false; renderFiles(); renderTray();
   $('#track').innerHTML = '<div class="empty">Loading the song…</div>';
   try {
     const [info, full] = await Promise.all([api('/api/song?rel=' + encodeURIComponent(rel)), decode(rel)]);
@@ -657,7 +657,18 @@ function onWavePointer(e) {
       cv.addEventListener('pointermove', mv); cv.addEventListener('pointerup', up); draw(); return;
     }
   }
-  S.sel = 'cursor'; S.cursor = xToBeat(e.clientX); draw(); updateHdr();
+  // click: play point; click-drag: select a section (whole beats), as in Live. Cmd+L loops it.
+  S.sel = 'cursor'; S.cursor = xToBeat(e.clientX); S.selRange = null; draw(); updateHdr();
+  const x0 = e.clientX, b0 = Math.round(xToBeat(e.clientX)); cv.setPointerCapture(e.pointerId);
+  const mv = (m) => { if (Math.abs(m.clientX - x0) < 4) return; const b1 = Math.round(xToBeat(m.clientX)); S.selRange = b1 === b0 ? null : [Math.min(b0, b1), Math.max(b0, b1)]; if (S.selRange) S.cursor = S.selRange[0]; draw(); updateHdr(); };
+  const up = () => { cv.removeEventListener('pointermove', mv); cv.removeEventListener('pointerup', up); };
+  cv.addEventListener('pointermove', mv); cv.addEventListener('pointerup', up);
+}
+function loopSelection() { // Cmd+L: loop the selection; again (same section, loop on) turns the loop off
+  const lr = loopRange(), on = loopOn(), sr = S.selRange;
+  if (sr && !(on && lr && lr[0] === sr[0] && lr[1] === sr[1])) { S.edit.loop = [sr[0], sr[1]]; S.edit.loop_on = true; }
+  else S.edit.loop_on = !on;
+  S.dirty = true; draw(); updateHdr(); toast(loopOn() ? `Loop on: ${fmtBeat(loopRange()[0])} to ${fmtBeat(loopRange()[1])}` : 'Loop off');
 }
 function onWaveDbl(e) {
   if (!S.warp) return toast('Warp markers can be added once the song has a warp (after the batch).');
@@ -719,6 +730,7 @@ function draw() {
     }
     w.forEach((mk, k) => { const x = beatToX(mk[0], W); if (x < -8 || x > W + 8) return; g.strokeStyle = 'rgba(232,210,90,.45)'; g.setLineDash([2, 3]); g.beginPath(); g.moveTo(x + .5, 0); g.lineTo(x + .5, H); g.stroke(); g.setLineDash([]); g.fillStyle = S.sel === 'w' + k ? '#fff' : '#e8d25a'; g.beginPath(); g.arc(x, H / 2, S.sel === 'w' + k ? 6 : 4.5, 0, 7); g.fill(); });
   }
+  if (S.selRange) { const a = beatToX(S.selRange[0], W), b = beatToX(S.selRange[1], W); g.fillStyle = 'rgba(120,200,255,.18)'; g.fillRect(a, 0, b - a, H); }
   // the selected clip's Start/End: audio outside them is dimmed, as in Live
   { const a = beatToX(clipStart(S.clip), W), b = beatToX(clipEnd(S.clip), W); g.fillStyle = 'rgba(0,0,0,.45)'; if (a > 0) g.fillRect(0, 0, a, H); if (b < W) g.fillRect(b, 0, W - b, H); g.fillStyle = '#d9d9d9'; g.fillRect(a - 1, 0, 1, H); g.fillRect(b, 0, 1, H); }
   // play-point markers
@@ -748,11 +760,13 @@ function play(tag) {
   const a = tag && tag !== 'ful' ? S.stemAudio[tag] : S.full; if (!a) return toast('That stem is still loading.');
   actx.resume(); src = actx.createBufferSource(); src.buffer = a.ab; src.connect(actx.destination);
   const b0 = selBeat(), t0 = Math.max(0, secAt(b0)); const m = Object.assign({}, S.info.mark || {}, S.edit);
-  if (S.sel === 'fill' && m.fill) { src.loop = true; src.loopStart = m.fill[0]; src.loopEnd = m.fill[1]; }
+  // a Fill always loops; otherwise the loop brace loops when it is on (as Live plays a looped clip)
+  const lr = loopRange(), L = S.sel === 'fill' && m.fill ? [m.fill[0], m.fill[1]] : loopOn() && lr && t0 < secAt(lr[1]) ? [secAt(lr[0]), secAt(lr[1])] : null;
+  if (L) { src.loop = true; src.loopStart = L[0]; src.loopEnd = L[1]; }
   src.start(0, t0); const c0 = actx.currentTime; S.playing = true; $('#playbtn').textContent = '■'; $('#playbtn').classList.add('on');
-  const tick = () => { if (!S.playing) return; let t = t0 + actx.currentTime - c0; if (src.loop) t = m.fill[0] + ((t - m.fill[0]) % (m.fill[1] - m.fill[0])); S.playBeat = beatAt(t); draw(); rafId = requestAnimationFrame(tick); };
+  const tick = () => { if (!S.playing) return; let t = t0 + actx.currentTime - c0; if (L && t >= L[1]) t = L[0] + ((t - L[0]) % (L[1] - L[0])); S.playBeat = beatAt(t); draw(); rafId = requestAnimationFrame(tick); };
   src.onended = () => { if (S.playing) stop(); }; tick();
-  startClicks(t0, c0, src.loop ? [m.fill[0], m.fill[1]] : null);
+  startClicks(t0, c0, L);
 }
 // ---------- metronome: clicks on the warp grid's beats, in time with the original audio ----------
 let clickTimer = 0, clickNodes = [];
@@ -822,6 +836,7 @@ $('#nextbtn').onclick = async () => {
 };
 addEventListener('keydown', (e) => {
   if (e.target.matches('input,select,textarea') || $('#overlay').style.display === 'flex') { if (e.key === 'Escape') $('#overlay').style.display = 'none'; return; }
+  if ((e.metaKey || e.ctrlKey) && (e.key === 'l' || e.key === 'L')) { e.preventDefault(); if (S.info) loopSelection(); return; }
   if (e.code === 'Space') { e.preventDefault(); S.playing ? stop() : play(); }
   else if (e.key === 'k' || e.key === 'K') toggleClick();
   else if ((e.key === 'Delete' || e.key === 'Backspace') && (S.sel === 'fill' || S.sel === 'intro')) removeMarker(S.sel);

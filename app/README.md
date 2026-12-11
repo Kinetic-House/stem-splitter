@@ -51,6 +51,8 @@ and their .asd files.
 Also in the track view:
 - **● Click** (or K) turns the metronome on. It clicks on every beat of the warp grid, with a higher click on each
   bar's 1, in time with the song (it follows warp edits and ÷2/×2, and loops with a Fill). The slider sets its volume.
+- **Click-drag** in the waveform selects a section (whole beats); **⌘L** loops it (loop brace + loop on), ⌘L again turns
+  the loop off. With the loop on, playback loops the brace, as Live does.
 - **Cmd-click** removes a marker (warp dot, Intro/Pickup, Fill; on Start/End it puts them back where the rules place them).
   **Double-click** an Intro/Pickup flag to cycle Pickup → Intro → 1.1.1 (the Drop moves there; the grid re-anchors on Save).
 - **Start and End markers** (the row under the loop brace) are Live's own clip markers. Click a stem on the right
