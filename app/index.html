@@ -393,7 +393,7 @@ async function decode(rel) {
 }
 async function openSong(rel, keepView) {
   stop();
-  S.song = rel; S.selRange = null; S.edit = {}; S.dispPts = null; S.clip = 'ful'; S.dirty = false; renderFiles(); renderTray();
+  S.song = rel; S.selRange = null; S.edit = {}; S.dispPts = null; S.clip = 'ful'; S.dirty = false; S.undo = []; S.redo = []; renderFiles(); renderTray();
   $('#track').innerHTML = '<div class="empty">Loading the song…</div>';
   try {
     const [info, full] = await Promise.all([api('/api/song?rel=' + encodeURIComponent(rel)), decode(rel)]);
@@ -484,7 +484,7 @@ function renderStemCol() {
     return `<div class="stem ${S.clip === st.tag ? 'on' : ''}" data-clip="${st.tag}" style="border-right-color:${COLORS[st.tag]};opacity:${show ? 1 : .55}">
       <div class="h"><b style="color:${COLORS[st.tag]}">(${st.tag})</b>${st.silent ? '<span class="flag" title="Moved to _Silent stems to check">silent</span>' : ''}
       ${(i.flags || []).some((f) => f.startsWith(st.tag + ' low')) ? '<span class="flag">⚠ low</span>' : ''}
-      <div style="flex:1"></div><button class="tb eye" data-eye="${st.tag}" aria-pressed="${!S.hidden[st.tag]}" title="${S.hidden[st.tag] ? 'Show' : 'Hide'} this waveform" style="min-height:20px;padding:0 5px;opacity:${S.hidden[st.tag] ? .4 : 1}">${S.hidden[st.tag] ? EYE_OFF : EYE}</button><button class="tb solo" data-tag="${st.tag}" title="Play this ${st.tag === 'ful' ? 'song' : 'stem'} alone" style="min-height:20px;padding:0 6px">${S.solo === st.tag ? '■' : '▶'}</button></div>
+      <div style="flex:1"></div><button class="tb eye" data-eye="${st.tag}" aria-pressed="${!S.hidden[st.tag]}" title="${S.hidden[st.tag] ? 'Show' : 'Hide'} this waveform" style="min-height:20px;padding:0 5px;opacity:${S.hidden[st.tag] ? .4 : 1}">${S.hidden[st.tag] ? EYE_OFF : EYE}</button></div>
       ${launchSel(st.tag)}
       ${st.tag === 'fill' ? `<div class="lr">Starts<span style="color:#ddd">${st.start_beat != null ? fmtBeat(st.start_beat) : '–'}</span></div>` : st.tag === 'ful' ? `<div class="lr">Warp<span style="color:#ddd">${S.warp ? S.warp.length + ' markers' : 'none yet'}</span></div>` : `
       <div class="lr">Starts<span style="color:#ddd">${fmtBeat(clipStart(st.tag))}${(M().starts || {})[st.tag] != null ? ' (moved)' : ''}</span></div>
@@ -505,9 +505,9 @@ function renderStemCol() {
   };
   $('#stemcol').onclick = (e) => {
     const row = e.target.closest('.stem');
-    if (row && !e.target.closest('select,button,label,.eye') && row.dataset.clip !== 'fill') { S.clip = row.dataset.clip; S.sel = 'start'; renderStemCol(); draw(); return; }
+    if (row && !e.target.closest('select,button,label,.eye') && row.dataset.clip !== 'fill') { S.clip = row.dataset.clip; S.sel = 'start'; renderStemCol(); draw(); if (S.playing) play(); return; }
     const ey = e.target.closest('.eye'); if (ey) { const t = ey.dataset.eye; S.hidden[t] = !S.hidden[t]; localStorage.setItem('stemapp.hidden', JSON.stringify(S.hidden)); renderStemCol(); draw(); return; }
-    const b = e.target.closest('.solo'); if (b) { S.solo = S.solo === b.dataset.tag && S.playing ? null : b.dataset.tag; if (S.solo) play(S.solo); else stop(); renderStemCol(); } };
+  };
 }
 const EYE = '<svg width="14" height="10" viewBox="0 0 14 10" aria-hidden="true"><path d="M1 5c1.6-2.7 3.6-4 6-4s4.4 1.3 6 4c-1.6 2.7-3.6 4-6 4S2.6 7.7 1 5z" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="7" cy="5" r="1.8" fill="currentColor"/></svg>';
 const EYE_OFF = '<svg width="14" height="10" viewBox="0 0 14 10" aria-hidden="true"><path d="M1 5c1.6-2.7 3.6-4 6-4s4.4 1.3 6 4c-1.6 2.7-3.6 4-6 4S2.6 7.7 1 5z" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M2 9L12 1" stroke="currentColor" stroke-width="1.3"/></svg>';
@@ -958,7 +958,7 @@ function selBeat() {
   const m = markerList().concat(clipMarks()).find((x) => x.id === S.sel); return m ? m.at : 0;
 }
 function play(tag) {
-  stop(); if (!S.full) return;
+  stop(); if (!S.full) return; tag = tag || S.clip; // the stem selected on the right is the one that plays
   const a = tag && tag !== 'ful' ? S.stemAudio[tag] : S.full; if (!a) return toast('That stem is still loading.');
   actx.resume(); src = actx.createBufferSource(); src.buffer = a.ab; src.connect(actx.destination);
   const b0 = selBeat(), t0 = Math.max(0, secAt(b0)); const m = Object.assign({}, S.info.mark || {}, S.edit);
@@ -1028,7 +1028,8 @@ async function saveSong(silent) {
   catch (x) { toast('Not saved: ' + x.message, 8000); }
   finally { $('#savebtn').disabled = false; }
 }
-$('#savebtn').onclick = () => saveSong();
+function confirmSave() { if (S.song && confirm('Save this song? Its warp, markers and clip settings are written to the song and all its stems.')) saveSong(); }
+$('#savebtn').onclick = confirmSave;
 $('#nextbtn').onclick = async () => {
   if (!S.song) return;
   await saveSong(true);
@@ -1036,6 +1037,24 @@ $('#nextbtn').onclick = async () => {
   const nx = t.find((x, k) => k > i && unsure(x)) || t.find((x) => unsure(x) && x.rel !== S.song) || t[i + 1];
   if (nx) openSong(nx.rel); else toast('That was the last song.');
 };
+// ---------- undo / redo: every edit (a drag, a key, a menu pick) is one step; ⌘Z undo, ⇧⌘Z redo ----------
+const snapNow = () => JSON.stringify([S.edit, S.warp, S.dirty]);
+let undoPre = null;
+function undoBegin() { if (S.info) undoPre = snapNow(); }
+function undoEnd() { setTimeout(() => { if (undoPre == null || !S.info) return; const now = snapNow(); if (now !== undoPre) { S.undo.push(undoPre); if (S.undo.length > 200) S.undo.shift(); S.redo = []; } undoPre = null; }, 0); }
+function undoStep(back) {
+  const from = back ? S.undo : S.redo, to = back ? S.redo : S.undo; if (!from.length) return toast(back ? 'Nothing to undo' : 'Nothing to redo');
+  to.push(snapNow()); const [ed, w, d] = JSON.parse(from.pop()); S.edit = ed; S.warp = w; S.dirty = d;
+  S.dispPts = null; renderStemCol(); buildTrack(); draw(); updateHdr(); toast(back ? 'Undo' : 'Redo');
+}
+S.undo = []; S.redo = [];
+addEventListener('pointerdown', undoBegin, true); addEventListener('pointerup', undoEnd, true);
+addEventListener('change', (e) => { if (S.info && e.target.closest('#stemcol,#songbar')) { S.undo.push(snapNow()); S.redo = []; } }, true); // menus: capture runs before their handler, so this is the state before
+addEventListener('keydown', (e) => {
+  if ((e.metaKey || e.ctrlKey) && (e.key === 'z' || e.key === 'Z') && S.info && !e.target.matches('input,textarea')) { e.preventDefault(); undoStep(!e.shiftKey); return; }
+  if (!e.metaKey && !e.ctrlKey) undoBegin();
+}, true);
+addEventListener('keyup', undoEnd, true);
 addEventListener('keydown', (e) => {
   if (e.target.matches('input,select,textarea') || $('#overlay').style.display === 'flex') { if (e.key === 'Escape') $('#overlay').style.display = 'none'; return; }
   if ((e.metaKey || e.ctrlKey) && ['1', '2', '4'].includes(e.key) && S.info) { e.preventDefault(); if (e.key === '1') setGrid(1); else if (e.key === '2') setGrid(-1); else { S.snap = S.snap === false; toast('Snap ' + (S.snap ? 'on' : 'off')); } return; }
@@ -1050,7 +1069,7 @@ addEventListener('keydown', (e) => {
   else if ((e.key === 'Delete' || e.key === 'Backspace') && S.sel.startsWith('w')) {
     const k = +S.sel.slice(1); if (S.warp.length <= 2 || S.warp[k][0] === 0) return toast('The 1.1.1 marker and the last two markers stay.');
     S.warp = S.warp.filter((_, i) => i !== k); S.edit.markers = true; S.dirty = true; S.sel = 'drop'; draw();
-  } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) saveSong();
+  } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) confirmSave();
 });
 addEventListener('beforeunload', (e) => { if (S.dirty) { e.preventDefault(); e.returnValue = ''; } });
 
