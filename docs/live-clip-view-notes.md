@@ -66,3 +66,11 @@ All applied in the app (commit 644c0b8).
 6. Cmd-drag multi-select of markers.
 7. Whether Set 1.1.1 moves the Start of other clips.
 8. Whether lower-half click jumps are quantised to global quantisation.
+
+## Hands-on results (Live 13b29, 2026-12-11)
+- Pseudo-marker: hovering the marker lane shows a grey pseudo-marker latched to the nearest transient tick; it stays on that tick while the pointer is within ~10–12 px of it, and shows nothing further away. Hover over the waveform body shows no pseudo-marker. App: now the same (strip only, 11 px).
+- Ruler zoom: dragging down 100 px on the ruler zoomed from ~32 bars to ~8.5 bars across the same width (~4x).
+- Transient density: at ~70 px per bar the transient lane shows 1–4 ticks per beat, much denser than our one-tick-per-beat Beat This grid.
+- Right-click on a marker or on empty waveform gives the same menu: Insert Transient(s), Delete, Zoom To Fit (Z), Zoom Out Clip Completely (X), Quantize, Deactivate Loop, Set 1.1.1 Here, Warp From Here (+ Start at BPM / Straight / BPM From Here / 64-Bar Loop), Snap to Grid, Adaptive/Fixed grid. Screenshot on the M1: docs/live-notes/menu-empty-waveform.png.
+- Not checked (Live's audio engine is off on the M1, so nothing plays): follow during edits, whether lower-half click jumps are quantised, cursor shapes, Cmd-drag multi-select, and whether Set 1.1.1 moves other clips' Start.
+- App check: 4 Motown songs (_App check Motown 2026-12-11) loaded in Live 13 matched the app exactly (markers, 1.1.1, Start/End, loop brace bars 1–9 off, Trigger, stems aligned).

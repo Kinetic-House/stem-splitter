@@ -739,10 +739,10 @@ function gridNow() { if (S.gridFixed) return S.gridFixed; const bpp = S.span / M
 function snapGrid(b) { if (S.snap === false) return b; const g = gridNow(); return Math.round(b / g) * g; }
 const gridName = (g) => ({ 4: '1 Bar', 2: '1/2', 1: '1/4', 0.5: '1/8', 0.25: '1/16', 0.125: '1/32' })[g];
 function setGrid(step) { const i = GRIDS.indexOf(gridNow()); S.gridFixed = GRIDS[Math.max(0, Math.min(GRIDS.length - 1, (i < 0 ? 2 : i) + step))]; toast('Grid ' + gridName(S.gridFixed)); draw(); }
-// hover marker: over the waveform's upper half, the nearest transient within a few pixels shows a ghost marker
+// hover marker: over the warp marker strip (as in Live), the nearest transient within a few pixels shows a ghost marker
 function onWaveHover(e) {
   const cv = $('#cv'), r = cv.getBoundingClientRect(), y = e.clientY - r.top, x = e.clientX - r.left; let g = null;
-  if (S.warp && e.buttons === 0 && y < r.height * 0.5 && !(S.warp.some((m) => Math.abs(beatToX(m[0], r.width) - x) < 7))) {
+  if (S.warp && e.buttons === 0 && y < 24 && !(S.warp.some((m) => Math.abs(beatToX(m[0], r.width) - x) < 7))) {
     let best = 11; for (const t of S.info.beats || []) { const d = Math.abs(beatToX(beatAt(t), r.width) - x); if (d < best) { best = d; g = { t }; } }
   }
   if ((g && g.t) !== (S.ghost && S.ghost.t)) { S.ghost = g; cv.style.cursor = g ? 'ew-resize' : ''; draw(); }
