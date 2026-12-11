@@ -109,7 +109,7 @@ def main():
     c = g["clip"]
     check("full song: loop off, Start on 1.1.1", (not c["LoopOn"]) and abs(clip_start(c)) < 1e-6, f"start {clip_start(c)}")
     check("full song: End on the last marker", abs(clip_end(c) - mk[-1][0]) < 1e-6, f"end {clip_end(c)} vs {mk[-1][0]}")
-    check("full song: loop brace remembered (8 bars from the Drop)", abs(c.get("HiddenLoopStart", -1)) < 1e-6 and abs(c.get("HiddenLoopEnd", -1) - 32) < 1e-6,
+    check("full song: loop = its Start..End (Andy 2026-12-11)", abs(c.get("HiddenLoopStart", -1)) < 1e-6 and abs(c.get("HiddenLoopEnd", -1) - mk[-1][0]) < 1e-6,
           f"hidden {c.get('HiddenLoopStart')}..{c.get('HiddenLoopEnd')}")
     for t, p in stems.items():
         s = read(p)
@@ -140,9 +140,8 @@ def main():
     if intro_beat is not None:
         check(f"Intro pinned as a warp marker at beat {intro_beat:+g}", any(abs(m[0] - intro_beat) < 1e-6 and abs(m[1] - it) < 0.002 for m in m2))
     c2 = g2["clip"]
-    check("full song: loop on, brace 8..16", c2["LoopOn"] and abs(c2["LoopStart"] - 8) < 1e-6 and abs(c2["LoopEnd"] - 16) < 1e-6, f"{c2['LoopStart']}..{c2['LoopEnd']}")
-    check("full song: Start -4 (before the loop: SampleOffset -12)", abs(clip_start(c2) + 4) < 1e-6, f"start {clip_start(c2)}, offset {c2.get('SampleOffset')}")
-    check("full song: End 64 kept while looping", abs(c2.get("HiddenLoopEnd", 0) - 64) < 1e-6, f"hidden end {c2.get('HiddenLoopEnd')}")
+    check("full song: loop on = Start..End -4..64", c2["LoopOn"] and abs(c2["LoopStart"] + 4) < 1e-6 and abs(c2["LoopEnd"] - 64) < 1e-6, f"{c2['LoopStart']}..{c2['LoopEnd']}")
+    check("full song: Start -4", abs(clip_start(c2) + 4) < 1e-6, f"start {clip_start(c2)}, offset {c2.get('SampleOffset')}")
     check("full song: quantize 1 Bar", c2.get("LaunchQuantization") == E.QUANTS.index("1 Bar"), str(c2.get("LaunchQuantization")))
     for t, p in stems.items():
         s = read(p)

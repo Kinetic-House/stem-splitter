@@ -48,16 +48,12 @@ QUANTS = ["Global", "None", "8 Bars", "4 Bars", "2 Bars", "1 Bar", "1/2", "1/2T"
 
 
 def clip_settings(folder: Path, base: str, typ: str) -> dict:
-    """Loop brace + launch settings for one clip's .asd: the song's own choices from the track view, else the
-    folder defaults from Settings (loop 8 bars from the Drop, off; Live's default launch; fills Gate)."""
+    """Loop on/off + launch settings for one clip's .asd: the song's own choices from the track view, else the
+    folder defaults from Settings (loop off; Live's default launch; fills Gate). The loop is the clip's Start..End."""
     s = settings()
     m = load_marks(folder).get(base, {})
     out = {}
-    loop = m.get("loop")
-    if loop is None and s.get("loopBars"):
-        loop = [0.0, 4.0 * float(s["loopBars"])]
-    if loop:
-        out["loop_start_beat"], out["loop_end_beat"] = float(loop[0]), float(loop[1])
+    # Andy 2026-12-11: a clip's loop is its own Start..End (asdtool's default when no brace is given), on or off
     out["loop_on"] = bool(m["loop_on"]) if "loop_on" in m else s.get("loopOn") == "On"
     mode = (m.get("launch") or {}).get(typ) or (s.get("launch") or {}).get(typ) or ("Gate" if typ == "fill" else "Trigger")
     if typ == "fill":  # Andy 2026-12-11: fills launch Gate, quantize None, velocity 100% unless he sets them

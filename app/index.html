@@ -490,7 +490,7 @@ function renderSettings() {
     <div class="card"><h3><span>3</span> Clips</h3><p>Stems always carry the full song's warp. Start level per stem type (first sound over it):</p>
       ${['drm', 'ton', 'vox'].map((t) => `<label><b style="color:${TAGC[t]}">(${t})</b>${sel('startDb.' + t, [-20, -30, -40], (s.startDb || {})[t])}</label>`).join('')}
       <label>Gain warning${sel('gainWarnDb', [6, 12, 18], s.gainWarnDb)}</label><p>dB under the folder's median for that stem type.</p>
-      <label>Loop from Drop${sel('loopBars', [4, 8, 16, 0], s.loopBars)}</label><p>Bars (0 = no brace).</p>
+
       <label>Loop${sel('loopOn', ['Off', 'On'], s.loopOn)}</label>
       ${['ful', 'drm', 'ton', 'vox', 'fill'].map((t) => `<label>Launch <b style="color:${(TAGC[t] || COLORS[t])}">(${t})</b>${sel('launch.' + t, LAUNCH, (s.launch || {})[t])}</label>`).join('')}
       <label>Quantize${sel('quant', QUANT, s.quant)}</label></div>
