@@ -967,7 +967,10 @@ function onWaveHover(e) {
   }
   if (S.warp && e.buttons === 0) { const k = y < 24 ? S.warp.findIndex((m) => Math.abs(beatToX(m[0], r.width) - x) < 7) : -1, lb = k >= 0 ? markLabel(k) : null;
     cv.title = lb ? { drop: '1.1.1 (Drop)', intro: 'Intro', pickup: 'Pickup' }[lb] + ' · warp marker ' + fmtBeat(S.warp[k][0]) : ''; }
-  if ((g && g.t) !== (S.ghost && S.ghost.t)) { S.ghost = g; cv.style.cursor = g ? 'ew-resize' : ''; draw(); }
+  // Andy 2026-12-11: with the transport stopped, hovering the marker strip over the play point shows a + that adds a warp marker exactly there
+  if (S.warp && e.buttons === 0 && y < 24 && !S.playing && S.cursor != null && Math.abs(beatToX(S.cursor, r.width) - x) < 7
+    && !S.warp.some((m) => Math.abs(m[0] - S.cursor) < 0.05)) g = { t: secAt(S.cursor), plus: true };
+  if ((g && g.t) !== (S.ghost && S.ghost.t) || !!(g && g.plus) !== !!(S.ghost && S.ghost.plus)) { S.ghost = g; cv.style.cursor = g ? (g.plus ? 'copy' : 'ew-resize') : ''; if (g && g.plus) cv.title = 'Add a warp marker at the play point'; draw(); }
 }
 // right-click a warp marker (or the waveform): Live's warp menu
 function onWaveMenu(e) {
@@ -1191,7 +1194,9 @@ function draw() {
       g.fill(); g.stroke(); g.lineWidth = 1;
       if (on && !lab) { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(x - 4, 17); g.lineTo(x + 4, 17); g.lineTo(x, 22); g.closePath(); g.fill(); } });
     // labels are shown by tab colour only (Andy 2026-12-11): 1.1.1 black, Intro white, Pickup grey; the name shows on hover
-    if (S.ghost) { const x = beatToX(beatAt(S.ghost.t), W); g.fillStyle = 'rgba(80,210,230,.8)'; g.fillRect(Math.round(x), 25, 1, H - 25); g.strokeStyle = '#bbb'; g.beginPath(); g.roundRect(x - 6, 3, 12, 13, 2); g.stroke();
+    if (S.ghost && S.ghost.plus) { const x = Math.round(beatToX(beatAt(S.ghost.t), W)) + .5; g.fillStyle = '#3a3a3a'; g.strokeStyle = '#ddd'; g.beginPath(); g.roundRect(x - 7, 3, 14, 14, 2); g.fill(); g.stroke();
+      g.fillStyle = '#fff'; g.fillRect(x - 4.5, 9.5, 9, 1.5); g.fillRect(x - .75, 5.5, 1.5, 9); }
+    else if (S.ghost) { const x = beatToX(beatAt(S.ghost.t), W); g.fillStyle = 'rgba(80,210,230,.8)'; g.fillRect(Math.round(x), 25, 1, H - 25); g.strokeStyle = '#bbb'; g.beginPath(); g.roundRect(x - 6, 3, 12, 13, 2); g.stroke();
       g.fillStyle = '#ddd'; g.beginPath(); g.moveTo(x - 9, 9.5); g.lineTo(x - 13, 6.5); g.lineTo(x - 13, 12.5); g.fill(); g.beginPath(); g.moveTo(x + 9, 9.5); g.lineTo(x + 13, 6.5); g.lineTo(x + 13, 12.5); g.fill(); }
   }
   if (S.drag111) { const x = beatToX(beatAt(S.drag111.t), W); g.fillStyle = '#f5a142'; g.fillRect(Math.round(x), 0, 1, H); g.beginPath(); g.roundRect(x - 6, 3, 12, 13, 2); g.fill(); g.fillStyle = '#f5c98a'; g.font = '10px system-ui'; g.fillText('1.1.1', x + 9, 13); }
