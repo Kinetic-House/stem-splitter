@@ -11,6 +11,7 @@
                                                        (Andy's marked drops override the finder)
 """
 import json
+import os
 import struct
 import sys
 from pathlib import Path
@@ -20,7 +21,7 @@ import soundfile as sf
 
 # Undo data lives on the internal disk, not in the music folder (files other than audio get removed from Andy's
 # folders, e.g. by Mixed In Key; ADR 0055 puts app state on the internal disk).
-STATE = Path.home() / "Documents" / "Stem Extractor" / "state" / "undo"
+STATE = Path(os.environ["STEMAPP_UNDO"]) if os.environ.get("STEMAPP_UNDO") else Path.home() / "Documents" / "Stem Extractor" / "state" / "undo"  # tests set STEMAPP_UNDO so they never touch the real undo data
 
 
 def undo_dir(folder):

@@ -66,6 +66,7 @@ def main():
     (lib / "Stems").mkdir(parents=True)
     os.environ["STEMAPP_ROOT"] = str(out / "lib")
     os.environ["STEMAPP_STATE"] = str(out / "state")
+    os.environ["STEMAPP_UNDO"] = str(out / "undo")  # marks/beat cache stay inside the test folder
     sys.path.insert(0, str(HERE.parent / "app"))
     import engine as E
 
