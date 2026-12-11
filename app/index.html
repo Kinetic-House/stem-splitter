@@ -603,7 +603,6 @@ function buildTrack() {
     <span style="flex:1"></span>
     ${m.fill && !(i.mark || {}).fill_ok && !S.dirty ? `<button class="tb primary" id="fillokbtn" title="Cut the (fill) file: the drum stem from the Fill's start to one bar after the downbeat it lands on. Play from the Fill first to check it.">✂ Approve fill</button>` : ''}
     <span class="grp">
-      <span style="position:relative"><button class="tb" id="launchbtn" aria-expanded="false">Launch ▾</button><div class="pop" id="launchpop" style="display:none;top:30px;right:0"></div></span>
       <span id="savewrap" style="position:relative;margin-left:6px"><button class="tb go" id="savebtn">Save</button><button class="tb go" id="savemenu" aria-expanded="false" title="What changed, and Revert">▾</button><div id="chglist"></div></span>
     </span>
     ${i.beats_error ? `<span style="color:#ff9b9b">Beats: ${esc(i.beats_error)}</span>` : ''}
@@ -642,7 +641,6 @@ function buildTrack() {
   $('#clipm').addEventListener('contextmenu', onClipMenu);
   $('#loopbar').addEventListener('pointerdown', onLoopPointer);
   $('#clipm').addEventListener('pointerdown', onClipPointer);
-  renderLaunchPop();
   new ResizeObserver(() => draw()).observe($('#wavewrap'));
   if (teach) loadGuesses();
 }
@@ -656,7 +654,7 @@ function renderStemCol() {
       <div class="h"><b style="color:${TAGC[st.tag] || COLORS[st.tag]}">(${st.tag})</b>${st.silent ? '<span class="flag" title="Moved to _Silent stems to check">silent</span>' : ''}
       ${(i.flags || []).some((f) => f.startsWith(st.tag + ' low')) ? '<span class="flag">⚠ low</span>' : ''}
       <div style="flex:1"></div><button class="tb eye" data-eye="${st.tag}" aria-pressed="${!S.hidden[st.tag]}" title="${S.hidden[st.tag] ? 'Show' : 'Hide'} this waveform" style="min-height:20px;padding:0 5px;opacity:${S.hidden[st.tag] ? .4 : 1}">${S.hidden[st.tag] ? EYE_OFF : EYE}</button></div>
-      ${launchSel(st.tag)}
+      ${launchSel(st.tag)}${st.tag === 'ful' ? songLaunchRows() : ''}
       ${st.tag === 'fill' ? `<div class="lr">Starts<span style="color:#ddd">${st.start_beat != null ? fmtBeat(st.start_beat) : '–'}</span></div>` : st.tag === 'ful' ? `<div class="lr">Warp<span style="color:#ddd">${S.warp ? S.warp.length + ' markers' : 'none yet'}</span></div>` : `
       <div class="lr">Starts<span style="color:#ddd">${fmtBeat(clipStart(st.tag))}${(M().starts || {})[st.tag] != null ? ' (moved)' : ''}</span></div>
       <label class="lr">Start<select class="sel" data-db="${st.tag}">${[-20, -30, -40].map((v) => `<option value="${v}" ${+db === v ? 'selected' : ''}>${v} dB</option>`).join('')}</select></label>
@@ -666,6 +664,8 @@ function renderStemCol() {
   $('#stemcol').onchange = (e) => {
     const t = e.target;
     if (t.dataset.db) { S.edit.start_db = Object.assign({}, (S.info.mark || {}).start_db || {}, S.edit.start_db || {}, { [t.dataset.db]: +t.value }); }
+    if (t.dataset.pl === 'quant') S.edit.quant_all = t.value;
+    if (t.dataset.pl === 'vel') S.edit.velocity = +t.value;
     if (t.dataset.launch) { S.edit.launch = Object.assign({}, (S.info.mark || {}).launch || {}, S.edit.launch || {}, { [t.dataset.launch]: t.value }); }
     if (t.dataset.from) { // From places the Start marker again: drop any hand-moved Start for those stems
       const tags = t.dataset.from === 'drm' || t.dataset.from === 'fill' ? ['drm'] : ['ton', 'vox'];
@@ -690,19 +690,11 @@ function launchOf(tag) { return (M().launch || {})[tag] || ((S.settings.launch |
 function launchSel(tag) { return `<label class="lr">Launch<select class="sel" data-launch="${tag}">${LAUNCH.map((v) => `<option ${launchOf(tag) === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`; }
 function loopRange() { return S.info ? [clipStart(S.clip), clipEnd(S.clip)] : null; } // the loop is the selected stem's Start..End (Andy 2026-12-11)
 function loopOn() { const m = M(); return 'loop_on' in m ? !!m.loop_on : S.settings.loopOn === 'On'; }
-function renderLaunchPop() {
+// the full song's row also holds the song-wide launch Quantize and Velocity (Andy 2026-12-11: out of the header)
+function songLaunchRows() {
   const m = M(), q = m.quant_all || S.settings.quant || 'Global', v = m.velocity ?? S.settings.velocity ?? 0;
-  $('#launchpop').innerHTML = `<label>Mode<select class="sel" data-pl="mode">${LAUNCH.map((x) => `<option ${launchOf('ful') === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
-    <label>Quantize<select class="sel" data-pl="quant">${QUANT.map((x) => `<option ${q === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
-    <label>Velocity<select class="sel" data-pl="vel">${[0, 25, 50, 75, 100].map((x) => `<option value="${x}" ${+v === x ? 'selected' : ''}>${x}%</option>`).join('')}</select></label>
-    <p style="margin:0;font-size:10px;color:#8f8f8f">Mode here is the full song's; each stem has its own in the stem column. Quantize and velocity apply to every clip of this song.</p>`;
-  $('#launchpop').onchange = (e) => {
-    const k = e.target.dataset.pl;
-    if (k === 'mode') S.edit.launch = Object.assign({}, (S.info.mark || {}).launch || {}, S.edit.launch || {}, { ful: e.target.value });
-    if (k === 'quant') S.edit.quant_all = e.target.value;
-    if (k === 'vel') S.edit.velocity = +e.target.value;
-    S.dirty = true; updateHdr();
-  };
+  return `<label class="lr" title="Launch quantize for every clip of this song">Quantize<select class="sel" data-pl="quant">${QUANT.map((x) => `<option ${q === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+      <label class="lr" title="Velocity for every clip of this song">Velocity<select class="sel" data-pl="vel">${[0, 25, 50, 75, 100].map((x) => `<option value="${x}" ${+v === x ? 'selected' : ''}>${x}%</option>`).join('')}</select></label>`;
 }
 function onLoopPointer(e) {
   const lr = loopRange(); const bar = $('#loopbar'); const r = bar.getBoundingClientRect(), W = r.width;
@@ -744,7 +736,6 @@ async function onSongbar(e) {
   const b = e.target.closest('button'); if (!b) return;
   if (b.id === 'fillokbtn') { try { const r = await api('/api/fill/approve', { rel: S.song }); toast(r.cut ? 'Fill cut: (fill) file written (Gate, quantize None, velocity 100%).' : 'Nothing cut: the song needs its warp and drum stem first.'); await openSong(S.song, true); refreshTray(); } catch (x) { toast(x.message); } return; }
   if (b.id === 'keybtn') { S.keyOpen = !S.keyOpen; buildTrack(); draw(); return; }
-  if (b.id === 'launchbtn') { const p = $('#launchpop'); const open = p.style.display === 'none'; p.style.display = open ? 'grid' : 'none'; b.setAttribute('aria-expanded', open); return; }
   if (b.id === 'savemenu') { const c = $('#chglist'), o = !c.classList.contains('open'); c.classList.toggle('open', o); b.setAttribute('aria-expanded', o); return; }
   if (b.id === 'zfit') { if (S.zoomDragged) { S.zoomDragged = false; return; } S.zoomStack = (S.zoomStack || []).concat([[S.p0, S.span]]);
     if (S.selRange) zoomTo(S.selRange[0], S.selRange[1] - S.selRange[0]); else { const a = beatAt(0), z = beatAt(S.full.dur); zoomTo(a, z - a); } }
