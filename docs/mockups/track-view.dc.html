@@ -68,18 +68,18 @@ select,input{font:inherit}
 <div style="display: flex; flex-wrap: wrap; height: 230px">
 <div style="flex: 0 0 200px; overflow: auto; border-right: 1px solid #111; padding: 4px 0">
 <sc-for list="{{ folders }}" as="f" hint-placeholder-count="8">
-<button onClick="{{ f.pick }}" style="display: flex; align-items: center; gap: 6px; width: 100%; border: 0; text-align: left; padding: 4px 8px 4px {{ f.pad }}; min-height: 26px; background: {{ f.bg }}; color: #e0e0e0; font-size: 12px">
+<button draggable="true" onDragStart="{{ f.drag }}" title="{{ f.tip }}" onClick="{{ f.pick }}" style="display: flex; align-items: center; gap: 6px; width: 100%; cursor: grab; border: 0; text-align: left; padding: 4px 8px 4px {{ f.pad }}; min-height: 26px; background: {{ f.bg }}; color: #e0e0e0; font-size: 12px">
 <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="{{ f.icon }}" stroke="none"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
 <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 auto">{{ f.name }}</span><span style="color: #777">{{ f.chev }}</span>
 </button>
 </sc-for>
 </div>
 <div style="flex: 1 1 260px; min-width: 0; overflow: auto; border-right: 1px solid #111">
-<div class="cap" style="padding: 6px 10px">{{ folderName }} · {{ fileCount }} files · drag into the tray</div>
+<div class="cap" style="padding: 6px 10px">{{ fileCap }}</div>
 <sc-for list="{{ files }}" as="f" hint-placeholder-count="8">
 <div draggable="true" onDragStart="{{ f.drag }}" style="display: flex; align-items: center; gap: 8px; padding: 3px 10px; min-height: 28px; border-top: 1px solid #262626; cursor: grab; background: {{ f.bg }}">
 <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#9a9a9a" stroke-width="2"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
-<button onClick="{{ f.open }}" title="Show the full song" style="flex: 1 1 auto; min-width: 0; border: 0; background: transparent; text-align: left; padding: 0; min-height: 26px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: {{ f.fg }}">{{ f.name }}</button>
+<button onClick="{{ f.open }}" title="Click to show · Shift-click or ⌘-click to pick several" style="flex: 1 1 auto; min-width: 0; border: 0; background: transparent; text-align: left; padding: 0; min-height: 26px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: {{ f.fg }}">{{ f.name }}</button>
 <span style="font-size: 10px; color: {{ f.tagC }}">{{ f.tag }}</span>
 <button onClick="{{ f.add }}" aria-label="Add {{ f.name }} to the prep tray" disabled="{{ f.inTray }}" style="border: 0; background: #444; color: #eee; min-width: 26px; min-height: 22px; border-radius: 2px">{{ f.btn }}</button>
 </div>
@@ -206,7 +206,7 @@ class Component extends DCLogic {
     super(p);
     this.state = { song: 1, tempo: { 0: 99.2, 1: 104.2, 2: 112.0, 3: 96.5, 4: 118.0, 5: 101.0 }, drums: '1.1.1', intro: -4, fillA: 7.25, fillB: 8,
       warp: [{ id: 'W1', d: 12, o: 12.06 }, { id: 'W2', d: 20, o: 20.1 }], nextW: 3, loop: false, playing: false, pos: 0, sel: 'Drop', done: { 0: true },
-      view: 'Layers', show: { ful: false, drm: true, ton: true, vox: true, fill: true }, p0: -5, span: 32, launchOpen: false, pipeOpen: false, folder: 'Test 3', preview: null, added: [], running: false, dragOver: false, feel: 'Feel: auto', kick: false,
+      view: 'Layers', show: { ful: false, drm: true, ton: true, vox: true, fill: true }, p0: -5, span: 32, launchOpen: false, pipeOpen: false, folder: 'Test 3', preview: null, added: [], picked: [], anchor: null, running: false, dragOver: false, feel: 'Feel: auto', kick: false,
       models: { ful: 'BS-RoFormer SW', drm: 'BS-RoFormer SW', fill: 'BS-RoFormer SW', ton: 'Leftover', vox: 'Leap Xe' },
       dbs: { ful: '-40', drm: '-20', fill: '-20', ton: '-40', vox: '-40' },
       pv: { trim: '40 dB under groove', grid: 'Beat This', drift: '1 per 8 bars', tol: '30 ms', snap: '±30 ms', feel: 'Auto', kick: 'Off', loop: '8 bars', loopOn: 'Off', gain: '12 dB under folder', silent: 'Any check', fmt: 'FLAC 24-bit', name: '118_A#m Artist - Song (vox)', bgv: 'Off', bgvTag: '(bgv)' },
@@ -381,21 +381,33 @@ class Component extends DCLogic {
         const crumbsArr = ['Volumes'].concat(pathOf(S.folder));
         const ready = list.map((x) => x[0]);
         const inTray = (n) => ready.includes(n) || S.added.some((x) => x.name === n);
-        const addOne = (n) => !inTray(n) && this.setState({ added: this.state.added.concat([{ name: n, st: 'waiting' }]) });
+        const addMany = (ns) => { const cur = this.state.added, have = (n) => ready.includes(n) || cur.some((x) => x.name === n);
+          const nw = ns.filter((n, k) => !have(n) && ns.indexOf(n) === k).map((n) => ({ name: n, st: 'waiting' })); if (nw.length) this.setState({ added: cur.concat(nw) }); };
+        const addOne = (n) => addMany([n]);
+        const under = (n) => { const k = tree.findIndex((t) => t[0] === n), d = tree[k][1], out = [n];
+          for (let j = k + 1; j < tree.length && tree[j][1] > d; j++) out.push(tree[j][0]); return out; };
+        const songsIn = (n) => under(n).reduce((a, f) => a.concat(FS[f] || []), []);
+        const setDrag = (e, ns) => { e.dataTransfer.setData('text/plain', JSON.stringify(ns)); e.dataTransfer.effectAllowed = 'copy'; };
         const files = FS[S.folder] || [];
         const waiting = S.added.filter((x) => x.st === 'waiting').length;
         const stepRow = (st) => st === 'running' ? [['●', '#7fb2ff'], ['–', '#6f6f6f'], ['–', '#6f6f6f'], ['–', '#6f6f6f'], ['–', '#6f6f6f']]
           : [[st === 'queued' ? 'queued' : 'wait', '#a3a3a3'], ['–', '#6f6f6f'], ['–', '#6f6f6f'], ['–', '#6f6f6f'], ['–', '#6f6f6f']];
         return {
           crumbs: crumbsArr.map((n, k) => ({ name: n, sep: k < crumbsArr.length - 1 ? '›' : '', fg: k === crumbsArr.length - 1 ? '#fff' : '#a3a3a3', pick: () => FS[n] !== undefined && this.setState({ folder: n }) })),
-          folders: tree.map(([n, d]) => ({ name: n, pad: (8 + d * 14) + 'px', bg: S.folder === n ? '#3d3d3d' : 'transparent', icon: S.folder === n ? '#ffa529' : '#7a9cc6', chev: (FS[n] || []).length ? '›' : '', pick: () => this.setState({ folder: n }) })),
-          folderName: S.folder, fileCount: files.length,
+          folders: tree.map(([n, d]) => ({ name: n, pad: (8 + d * 14) + 'px', bg: S.folder === n ? '#3d3d3d' : 'transparent', icon: S.folder === n ? '#ffa529' : '#7a9cc6', chev: (FS[n] || []).length ? '›' : '', pick: () => this.setState({ folder: n, picked: [], anchor: null }),
+            tip: 'Drag into the prep tray to add all ' + songsIn(n).length + ' songs', drag: (e) => setDrag(e, songsIn(n)) })),
+          fileCap: S.picked.length > 1 ? S.picked.length + ' selected · drag any of them into the tray' : S.folder + ' · ' + files.length + ' files · Shift-click to pick several',
           files: files.map((n) => ({ name: n, inTray: inTray(n), btn: inTray(n) ? '✓' : '+', tag: ready.includes(n) ? 'stems ready' : inTray(n) ? 'in tray' : '', tagC: ready.includes(n) ? '#8fd18f' : '#a3a3a3',
-            add: () => addOne(n), bg: S.preview === n ? '#3a3a3a' : 'transparent', fg: S.preview === n ? '#ffb84d' : '#e0e0e0',
-            open: () => { const k = ready.indexOf(n); this.setState(k >= 0 ? { song: k, preview: null, sel: 'Drop' } : { preview: n, sel: 'Drop', p0: -5, span: 32 }); }, drag: (e) => { e.dataTransfer.setData('text/plain', n); e.dataTransfer.effectAllowed = 'copy'; } })),
+            add: () => addMany(S.picked.includes(n) && S.picked.length > 1 ? S.picked : [n]),
+            bg: S.picked.includes(n) && S.picked.length > 1 ? '#2b4466' : S.preview === n ? '#3a3a3a' : 'transparent', fg: S.preview === n ? '#ffb84d' : '#e0e0e0',
+            open: (e) => {
+              if (e && e.shiftKey && S.anchor !== null && files.includes(S.anchor)) { const a = files.indexOf(S.anchor), b = files.indexOf(n); this.setState({ picked: files.slice(Math.min(a, b), Math.max(a, b) + 1) }); return; }
+              if (e && (e.metaKey || e.ctrlKey)) { this.setState({ picked: S.picked.includes(n) ? S.picked.filter((x) => x !== n) : S.picked.concat([n]), anchor: n }); return; }
+              const k = ready.indexOf(n); this.setState(Object.assign({ picked: [n], anchor: n }, k >= 0 ? { song: k, preview: null, sel: 'Drop' } : { preview: n, sel: 'Drop', p0: -5, span: 32 })); },
+            drag: (e) => setDrag(e, S.picked.includes(n) ? S.picked : [n]) })),
           trayOver: (e) => { e.preventDefault(); if (!S.dragOver) this.setState({ dragOver: true }); },
           trayLeave: () => this.setState({ dragOver: false }),
-          trayDrop: (e) => { e.preventDefault(); const n = e.dataTransfer.getData('text/plain'); this.setState({ dragOver: false }); if (n) addOne(n); },
+          trayDrop: (e) => { e.preventDefault(); const raw = e.dataTransfer.getData('text/plain'); this.setState({ dragOver: false }); if (!raw) return; let ns; try { ns = JSON.parse(raw); } catch (x) { ns = [raw]; } addMany(Array.isArray(ns) ? ns : [raw]); },
           trayBg: S.dragOver ? '#30343c' : 'transparent', trayOutline: S.dragOver ? '2px dashed #7fb2ff' : '0',
           trayCount: (ready.length + S.added.length) + ' songs', noneWaiting: waiting === 0, waitText: waiting ? ' (' + waiting + ')' : '', startBg: waiting ? '#ffa529' : '#555',
           startExtract: () => this.setState({ added: this.state.added.map((x, k) => x.st === 'waiting' ? { ...x, st: k === 0 || !this.state.added.some((y) => y.st === 'running') && k === this.state.added.findIndex((y) => y.st === 'waiting') ? 'running' : 'queued' } : x) }),
