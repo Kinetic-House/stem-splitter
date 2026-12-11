@@ -571,8 +571,7 @@ function buildTrack() {
     ${i.key ? `<button class="tb ${S.keyOpen ? 'on' : ''}" id="keybtn" title="${kc ? 'Key used in names and tags. Click to see the key check and change it' : 'Key from Mixed In Key (no key check yet)'}" ${kc ? '' : 'disabled'}>${esc(i.key)}${mk.key_by_andy ? ' ✓' : ''}</button>` : ''}
     <span style="color:#a3a3a3" id="tempotxt"></span>
     <button class="tb" id="halfbtn" title="Re-grid at half the tempo">÷2</button><button class="tb" id="dblbtn" title="Re-grid at the normal tempo">×2</button>
-    <div style="display:flex;gap:2px">${['Full', 'Layers', 'Lanes'].map((v) => `<button class="tb ${S.view === v ? 'on' : ''}" data-view="${v}">${v}</button>`).join('')}</div>
-    <div style="display:flex;gap:2px;align-items:center"><button class="tb" id="zout" aria-label="Zoom out">−</button><button class="tb" id="zin" aria-label="Zoom in">+</button><button class="tb" id="zfit" title="Whole song">↔</button><span id="spantxt" style="color:#a3a3a3;min-width:60px"></span></div>
+    <div style="display:flex;gap:2px;align-items:center" title="⌘-drag up/down zooms, left/right scrolls"><button class="tb" id="zfit" title="Whole song">↔</button><span id="spantxt" style="color:#a3a3a3;min-width:60px"></span></div>
     <button class="tb ${(S.tune && S.tune.teach || []).includes(S.song) ? 'on' : ''}" id="teachbtn" title="Teach the beat finder from this song: place its Drop, Intro, Starts and Fill by hand and save">Teach</button>
     ${m.fill && !(i.mark || {}).fill_ok && !S.dirty ? `<button class="tb primary" id="fillokbtn" title="Cut the (fill) file: the drum stem from the Fill's start to one bar after the downbeat it lands on. Play from the Fill first to check it.">✂ Approve fill cut</button>` : ''}
     <button class="tb" id="fillbtn" title="${m.fill ? 'Remove the Fill and its (fill) file' : 'Add a Fill box one bar before the Drop; drag it and its edges'}">${m.fill ? 'Remove Fill' : '+ Fill'}</button>
@@ -714,9 +713,6 @@ async function onSongbar(e) {
     if (M().fill) { S.edit.fill = null; S.sel = 'drop'; } else { S.edit.fill = [secAt(-4), secAt(0)]; S.sel = 'fill'; }
     S.dirty = true; buildTrack(); draw(); toast(S.edit.fill ? 'Fill added: drag the box and its edges, Save song, then Approve fill cut.' : 'Fill removed: Save song to delete its (fill) file.'); return;
   }
-  if (b.dataset.view) { S.view = b.dataset.view; buildTrack(); draw(); return; }
-  if (b.id === 'zin') zoomTo(S.p0 + S.span / 4, S.span / 2);
-  if (b.id === 'zout') zoomTo(S.p0 - S.span / 2, S.span * 2);
   if (b.id === 'zfit') { const p = mapPts(); const a = beatAt(0), z = beatAt(S.full.dur); zoomTo(a, z - a); }
   if (b.id === 'halfbtn') { S.edit.half = true; S.edit.regrid = true; S.dirty = true; toast('Half time: Save song to re-grid.'); updateHdr(); }
   if (b.id === 'dblbtn') { S.edit.half = false; S.edit.regrid = true; S.dirty = true; toast('Normal tempo: Save song to re-grid.'); updateHdr(); }
