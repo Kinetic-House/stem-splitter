@@ -444,6 +444,9 @@ def fit_tempo(beats, y=None, sr=None, snap=0.02):
     return 60.0 / float(slope)
 
 
+FEEL = None  # app hook: fn(path, beats, downs, name_bpm) -> (beats, downs, note) or None
+
+
 def song_beats(full_path):
     """Beat This beats + downbeats for the full song. ADR 0065: the TEMPO is Beat This's (decimal, from its beats);
     MIK's BPM in the name only picks the octave, because Beat This sometimes tracks 8th notes (Otis "Shake" 163 vs
@@ -453,6 +456,13 @@ def song_beats(full_path):
     beats, downs = File2Beats(checkpoint_path="final0", device="mps", dbn=False)(str(full_path))
     beats, downs = np.asarray(beats, float), np.asarray(downs, float)
     bpm = name_bpm(full_path)
+    if FEEL is not None:  # the app's feel detection settles octave and 3:2 (ADR 0071); the name's BPM is only a hint
+        try:
+            out = FEEL(full_path, beats, downs, bpm)
+            if out:
+                return out
+        except Exception as e:  # noqa: BLE001
+            print(f"feel detection skipped for {Path(full_path).name}: {e}")
     if bpm is None or len(beats) < 8:
         return beats, downs, "no name BPM"
     try:

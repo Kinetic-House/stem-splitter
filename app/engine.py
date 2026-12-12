@@ -79,6 +79,9 @@ def _aps():
 
 def _fp():
     import format_proof
+    if format_proof.FEEL is None:  # ADR 0071: feel detection settles 70 vs 140 and 3:2, from the drum stem when there is one
+        import feel
+        format_proof.FEEL = lambda p, b, d, bpm: feel.decide(p, b, d, bpm, stem_path(Path(p), "drm"))
     return format_proof
 
 

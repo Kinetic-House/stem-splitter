@@ -1,0 +1,155 @@
+"""Feel detection for the song's tempo (Andy 2026-12-12, ADR 0071).
+
+The BPM is the felt drum tempo. Two confusions are settled here, from the drums (drum stem when it exists,
+else the full mix), instead of by the BPM in the file name:
+- octave (70 vs 140): the tempo whose bars put the snare on beats 2 and 4 (the backbeat) wins;
+- 3:2 (Beat This at about 2/3 or 3/2 of the name's BPM, swing/triplet confusion): the beat is tracked again
+  near the name's BPM, and the tempo whose beat and bar repeat more clearly in the drums wins.
+Only a song the feel still can't settle keeps a tempo flag."""
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+
+HOP, N = 256, 1024
+
+
+def band_env(y, sr, lo, hi):
+    """Spectral-flux onset envelope of one frequency band (numpy only). Returns (env, seconds per frame)."""
+    mono = (y.mean(axis=1) if y.ndim > 1 else y).astype(np.float32)
+    if len(mono) < N * 2:
+        return np.zeros(1, np.float32), HOP / sr
+    frames = np.lib.stride_tricks.sliding_window_view(mono, N)[::HOP]
+    win = np.hanning(N).astype(np.float32)
+    f = np.fft.rfftfreq(N, 1 / sr)
+    sel = (f >= lo) & (f < hi)
+    env = np.empty(len(frames), np.float32)
+    prev = None
+    for i in range(0, len(frames), 4096):
+        m = np.log1p(100 * np.abs(np.fft.rfft(frames[i:i + 4096] * win, axis=1)[:, sel]))
+        d = np.diff(m, axis=0, prepend=m[:1] if prev is None else prev[None])
+        env[i:i + len(m)] = np.maximum(d, 0).sum(axis=1)
+        prev = m[-1]
+    env -= np.median(env)
+    return np.maximum(env, 0), HOP / sr
+
+
+def _at(env, dt, times, win=0.03):
+    """Peak of env within +-win s of each time."""
+    w = max(1, int(win / dt))
+    out = []
+    for t in times:
+        i = int(t / dt)
+        seg = env[max(0, i - w):min(len(env), i + w + 1)]
+        out.append(float(seg.max()) if len(seg) else 0.0)
+    return np.asarray(out)
+
+
+def bar_phase(kick, dt, beats):
+    """Which beat (0-3) is the 1: the phase whose beats carry the most kick."""
+    k = _at(kick, dt, beats)
+    return int(np.argmax([k[p::4].mean() if len(k[p::4]) else 0 for p in range(4)]))
+
+
+def backbeat(kick, snare, dt, beats):
+    """Snare on beats 2 and 4 against beats 1 and 3 (higher = this tempo's bars carry a backbeat)."""
+    if len(beats) < 16:
+        return 0.0
+    p = bar_phase(kick, dt, beats)
+    s = _at(snare, dt, beats)
+    pos = (np.arange(len(beats)) - p) % 4
+    on, off = s[(pos == 1) | (pos == 3)], s[(pos == 0) | (pos == 2)]
+    return float(on.mean() / (off.mean() + 1e-6)) if len(on) and len(off) else 0.0
+
+
+def periodicity(env, dt, period):
+    """Normalised autocorrelation of the drums' onsets at one beat and one bar of this tempo."""
+    e = env - env.mean()
+    den = float((e * e).sum()) + 1e-9
+    out = 0.0
+    for mult in (1, 4):
+        lag = int(round(mult * period / dt))
+        if 0 < lag < len(e) // 2:
+            out += float((e[:-lag] * e[lag:]).sum()) / den
+    return out
+
+
+def track(env, dt, bpm, tight=100.0):
+    """Dynamic-programming beat tracker held near bpm (Ellis 2007). Returns beat times."""
+    p = 60.0 / bpm / dt
+    n = len(env)
+    score = env.astype(np.float64).copy()
+    back = np.full(n, -1)
+    lo, hi = int(round(p / 2)), int(round(2 * p))
+    offs = np.arange(lo, hi + 1)
+    pen = -tight * np.log(offs / p) ** 2
+    for t in range(hi, n):
+        cand = score[t - offs] + pen
+        j = int(np.argmax(cand))
+        score[t] += cand[j]
+        back[t] = t - offs[j]
+    t = int(np.argmax(score[-int(p) * 2:])) + n - int(p) * 2
+    out = []
+    while t >= 0:
+        out.append(t)
+        t = back[t]
+    return np.asarray(out[::-1], float) * dt
+
+
+def downs_for(kick, dt, beats):
+    p = bar_phase(kick, dt, beats)
+    return beats[p::4]
+
+
+def decide(full_path, beats, downs, bpm, drm_path=None):
+    """Returns (beats, downs, note) with the tempo settled by feel, or None to leave Beat This's grid as is.
+    The note says what was decided; only 'TEMPO MISMATCH' or 'TEMPO OFF' notes become flags."""
+    import soundfile as sf
+    import format_proof as fp
+    src = drm_path if drm_path and Path(drm_path).exists() else full_path
+    y, sr = sf.read(str(src), always_2d=True)
+    kick, dt = band_env(y, sr, 20, 120)
+    snare, _ = band_env(y, sr, 1500, 6000)
+    drums = kick + snare
+    beats, downs = np.asarray(beats, float), np.asarray(downs, float)
+    found = fp.fit_tempo(beats)
+    notes = []
+    # 3:2 (swing/triplet confusion): track again near the name's BPM, and keep the tempo whose beat and bar repeat
+    if bpm:
+        r = found / bpm
+        if any(abs(r / q - 1) <= 0.05 for q in (2 / 3, 3 / 2, 4 / 3, 3 / 4)):
+            a, b = periodicity(drums, dt, 60 / found), periodicity(drums, dt, 60 / bpm)
+            if b > a * 1.05:
+                beats = track(drums, dt, bpm) + N / 2 / sr  # frame centre = the onset
+                downs = downs_for(kick, dt, beats)
+                found = fp.fit_tempo(beats)
+                notes.append(f"re-tracked at the name's tempo ({found:.1f}; feel {b:.2f} vs {a:.2f})")
+            elif a > b * 1.05:
+                notes.append(f"kept Beat This {found:.1f} over the name's {bpm:g} (feel {a:.2f} vs {b:.2f})")
+            else:
+                return beats, downs, f"TEMPO MISMATCH: Beat This {found:.1f} vs name {bpm:g}, feel can't tell (listen list)"
+    # octave (70 vs 140): the tempo whose bars carry the backbeat
+    cands = [(found, beats)]
+    if len(beats) > 32:
+        k = _at(kick, dt, beats)
+        o = 0 if k[0::2].mean() >= k[1::2].mean() else 1
+        cands.append((found / 2, beats[o::2]))
+        cands.append((found * 2, np.sort(np.r_[beats, (beats[:-1] + beats[1:]) / 2])))
+    cands = [(t, b) for t, b in cands if 55 <= t <= 190]
+    sc = sorted(((backbeat(kick, snare, dt, b), t, b) for t, b in cands), key=lambda x: -x[0])
+    best = sc[0]
+    if len(sc) > 1 and best[0] - sc[1][0] < 0.1 and bpm:  # feel can't tell: the octave nearest the name
+        best = min(sc[:2], key=lambda x: abs(np.log(x[1] / bpm)))
+        notes.append(f"octave by name ({best[1]:.1f}, backbeat too close)")
+    elif best[2] is not beats:
+        notes.append(f"{'folded double' if best[1] < found else 'filled half'} time by feel ({found:.1f} -> {best[1]:.1f}, backbeat {best[0]:.2f})")
+    if best[2] is not beats:
+        beats = best[2]
+        downs = downs_for(kick, dt, beats)
+    tempo = fp.fit_tempo(beats)
+    if bpm and not any(abs(tempo / bpm / q - 1) <= 0.05 for q in (0.5, 1, 2, 2 / 3, 3 / 2, 4 / 3, 3 / 4)):
+        return beats, downs, f"TEMPO MISMATCH: {tempo:.1f} vs name {bpm:g} (listen list)"
+    if bpm and not notes and 0.9 <= tempo / bpm <= 1.1 and not 0.98 <= tempo / bpm <= 1.02:
+        return beats, downs, f"TEMPO OFF {abs(tempo / bpm - 1) * 100:.1f}%: Beat This {tempo:.2f} vs name {bpm:g} (listen list)"
+    return beats, downs, ("; ".join(notes) or f"tempo ok ({tempo:.2f}{', name ' + format(bpm, 'g') if bpm else ''})") + " [feel]"
