@@ -57,7 +57,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .lrow .bpm{font-variant-numeric:tabular-nums;color:#bdbdbd}
 .lrow .tags{font-size:10px;color:#9fb4c8}
 .lhead>span{overflow:visible}.colgrip{position:absolute;right:-4px;top:0;bottom:0;width:8px;cursor:col-resize;z-index:2}.colgrip:hover{background:#ffa52955}
-#qbar{height:34px;overflow:hidden;border-bottom:1px solid #111;box-sizing:border-box}#qbar>div{height:33px;flex-wrap:nowrap!important;white-space:nowrap;border-bottom:0!important}
+#jobline.ask{background:#2c2a22;color:#ddd;white-space:nowrap;overflow:hidden}#jobline.ask .grp{flex:0 0 auto}
 .pdot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:middle;background:#ffb84d}.pdot.hard{background:#ff5f5f}
 .lrow .why{font-size:12px;color:#ffb84d}.lrow .why.bad{color:#ff8b8b}.lrow .why.fill{color:#7fb2ff}
 .lrow input{margin:0;accent-color:#ffa529}
@@ -80,7 +80,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .ltab:hover{background:#333;color:#eee}.ltab.on{background:#4a4a4a;color:#fff}.ltab b{font-weight:600;color:#ddd;margin-left:3px;font-variant-numeric:tabular-nums}.ltab.warn b{color:#ffb84d}.ltab.bad b{color:#ff8b8b}.ltab.fill b{color:#7fb2ff}
 .st{font-size:10px;color:#6f6f6f}
 .st.ok{color:#8fd18f}.st.run{color:#7fb2ff}.st.chk{color:#ffa529}.st.bad{color:#ff7b7b}
-#footbar{display:flex;align-items:center;border-top:1px solid #222;padding-right:10px}#jobline{flex:1;min-width:0;padding:4px 10px;font-size:12px;color:#a3a3a3;display:flex;gap:8px;align-items:center}
+#footbar{display:flex;align-items:center;border-top:1px solid #222;padding-right:10px;height:36px;box-sizing:border-box;overflow:hidden}#jobline{align-self:stretch}#jobline{flex:1;min-width:0;padding:4px 10px;font-size:12px;color:#a3a3a3;display:flex;gap:8px;align-items:center}
 #jobline .bar{flex:0 0 120px;height:4px;background:#3a3a3a;border-radius:2px}
 #jobline .bar div{height:4px;background:#ffa529;border-radius:2px}
 #log{display:none;max-height:180px;overflow:auto;white-space:pre-wrap;font:11px/1.4 ui-monospace,Menlo,monospace;color:#bbb;background:#161616;padding:6px 10px;margin:0}
@@ -454,6 +454,13 @@ function renderJob() {
   const pct = j.total ? Math.round(100 * j.done / j.total) : 0;
   const teach = j.running && j.step === 'Teach' && j.teach;
   const batt = j.running && j.battery ? '<span style="color:#ff9b9b" title="The run stops if the battery dies; it picks up again when the app restarts">On battery: plug in the Mac</span>' : '';
+  const qh = !teach && S.song && $('#track') && $('#track').childElementCount ? qBarHtml() : '';
+  $('#jobline').classList.toggle('ask', !!qh);
+  if (qh) {  // one row: the open song's question on the left, the queue (or the running job) small on the right
+    const nAns = (S.lib || []).filter((d) => songState(trayOf(d.rel)) === 'answer').length;
+    $('#jobline').innerHTML = qh.replace('<span style="flex:1"></span>', '<span style="flex:1"></span>') + `<span class="mut" style="white-space:nowrap">${j.running ? `${esc(j.kind === 'sections' ? 'Cutting loops' : 'Extracting')} ${j.done}/${j.total}` : `${nAns} to answer`}</span>`;
+    $('#log').textContent = (j.log || []).join('\n'); return;
+  }
   $('#jobline').innerHTML = teach ? `<span style="color:#7fd1ff">Waiting for you to teach: ${Object.entries(j.teach.groups).map(([g, v]) => esc(g) + ' (' + v.count + ')').join(', ')}. Open Beat finder, pick the group, mark its 5 songs, Fit, then Apply to the group.</span>${batt}<div style="flex:1"></div><button class="tb" id="teachopen">Beat finder</button><button class="tb" id="teachgo" title="Run these groups' Drops with the current numbers">Continue without teaching</button><button class="tb" id="logbtn">Log</button>`
     : j.running ? `<span style="color:#ffd27a">${esc(j.kind === 'export' ? 'Exporting' : j.kind === 'group' ? 'Grouping' : j.kind === 'keys' ? 'Checking keys' : j.kind === 'sections' ? 'Cutting loops' : 'Extracting')} · ${esc(j.step)} · ${esc(j.song)}</span>${batt}<div class="bar"><div style="width:${pct}%"></div></div><span>${j.done}/${j.total}</span><div style="flex:1"></div><button class="tb" id="logbtn">Log</button>`
     : j.error ? `<span style="color:#ff9b9b">Stopped: ${esc(j.error)}</span><div style="flex:1"></div><button class="tb" id="logbtn">Log</button>`
@@ -503,7 +510,7 @@ function qNotes() { // "your answers kept the current settings": said once, no s
 async function loadQ(rel) {
   S.q = null; S.qNeither = 0;
   if (unsure(trayOf(rel))) { try { const q = await api('/api/question?rel=' + encodeURIComponent(rel) + '&prefix=' + encodeURIComponent(qPrefix())); if (S.song === rel && q && q.topic) S.q = q; } catch (x) {} }
-  const el = $('#qbar'); if (el) el.innerHTML = qBarHtml();
+  renderJob();
 }
 function qBarHtml() {
   const q = S.q; if (!q || q.rel !== S.song) return '';
@@ -529,7 +536,7 @@ function qBarHtml() {
   } else {
     body = (q.keys || []).map((k) => `<button class="tb qkey" data-qkey="${esc(k)}">${esc(k)}${q.happy ? (/m$/.test(k) ? ' · moody' : ' · happy') : ''}</button>`).join('') + '<span class="mut">Space plays the song</span>';
   }
-  return `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 10px;border-bottom:1px solid #111;background:#2c2a22;font-size:12px">${head}${body}${hint}</div>`;
+  return head + body + hint;
 }
 function qPlay(t, rate) {
   clearTimeout(S.qTimer); const was = S.click; S.clickRate = rate || 1; if (rate) S.click = true;
@@ -543,7 +550,7 @@ async function qAnswer(pick, value, q = S.q) {
   const x = trayOf(q.rel); if (x) x.asked = [...new Set([...(x.asked || []), q.topic])];
   if (r.learning) S.qLearning = r.learning;
   if (q.topic === 'meter' && pick === 'B' && S.song === q.rel) await openSong(q.rel, true);  // re-gridded at the felt beat, or re-found in 3
-  const el = $('#qbar'); if (el) el.innerHTML = qBarHtml(); S.trayKey = null; renderTray();
+  S.trayKey = null; renderTray(); renderJob();
 }
 async function qEnter() { // Enter: no pick yet = A (the app's guess); then the song's next question, or confirm + next song
   const q = S.q; if (!q) return;
@@ -579,7 +586,7 @@ document.addEventListener('click', async (e) => {
   const t = e.target;
   if (!S.q) return;
   const pl = t.closest('.qplay'); if (pl) { S.clickBar = +(pl.dataset.bar || 4); return qPlay(+pl.dataset.t, pl.dataset.rate ? +pl.dataset.rate : 0); }
-  if (t.closest('#qneither')) { S.qNeither++; if (S.q.opts.length > 2 && S.qNeither === 1) qPlay(S.q.opts[2]); $('#qbar').innerHTML = qBarHtml(); return; }
+  if (t.closest('#qneither')) { S.qNeither++; if (S.q.opts.length > 2 && S.qNeither === 1) qPlay(S.q.opts[2]); renderJob(); return; }
   if (t.closest('#qdrag')) { const q0 = S.q, m = M(), sec = S.edit.section || m.section; await qAnswer('drag', q0.topic === 'drop' ? dropTime() : Array.isArray(sec) ? sec[1] : sec, q0); return; }
   const kq = t.closest('.qkey'); if (kq) { const q0 = S.q; await api('/api/song/key', { rel: S.song, key: kq.dataset.qkey }); await qAnswer(kq.dataset.qkey, kq.dataset.qkey, q0); return openSong(S.song, true); }
   const pk = t.closest('.qpick'); if (!pk) return;
@@ -610,7 +617,7 @@ addEventListener('keydown', async (e) => {
     e.preventDefault(); const i = +k - 1;
     if (S.q.topic === 'key') { const b = document.querySelectorAll('.qkey')[i]; if (b) b.click(); return; }
     const b = document.querySelector(`.qpick[data-k="${'ABC'[i]}"]`);
-    if (!b && i === 2 && S.q.opts && S.q.opts.length > 2) { S.qNeither = 1; $('#qbar').innerHTML = qBarHtml(); return reviewPlay(S.q.opts[2]); }
+    if (!b && i === 2 && S.q.opts && S.q.opts.length > 2) { S.qNeither = 1; renderJob(); return reviewPlay(S.q.opts[2]); }
     if (b) b.click(); return;
   }
   const c = reviewChoices();
@@ -1031,7 +1038,7 @@ function buildTrack() {
   const keypop = keyAsk && !S.keyShut ? `<div id="keypop" role="dialog" aria-label="Which key?"><div class="kh"><b>Which key?</b><button class="kx" id="keyshut" aria-label="Close">✕</button></div>
     <div class="kopts">${(kc.options || []).map((o) => `<button class="kopt ${i.key === o.key ? 'on' : ''}" data-key="${esc(o.key)}" title="${esc(o.label)}"><b>${esc(o.key)}</b><small>${esc(short(o.label))}</small></button>`).join('')}</div>
     <div class="kf" title="${esc(kc.why)} · Keysh ${(+kc.conf).toFixed(2)} sure · ${Math.round(kc.share * 100)}% of the song · feels ${kc.major_p >= 0.5 ? 'major' : 'minor'} ${(+kc.major_p).toFixed(2)}">Space to listen · happy = major, sad = minor</div></div>` : '';
-  const keybar = `<div id="qbar">${qBarHtml()}</div>`;
+  const keybar = '';  // the song's question lives in the footer row (Andy 22:24: no empty strip, no jump)
   $('#track').innerHTML = `${keybar}${teach ? '<div id="guessbar" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 10px;border-bottom:1px solid #111;background:#2c2a22;font-size:12px"><b style="color:#ffd27a">Teaching song</b><span style="color:#aaa">Pick a best guess, then adjust and Save:</span><span id="guesses" style="color:#888">working out 3 guesses…</span></div>' : ''}<div id="songbar">
     <span class="nm" title="${esc(i.name)}">${esc(songTitle(i.name))}</span><span id="trslot" class="grp"></span>
     <span class="grp">
