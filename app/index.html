@@ -57,7 +57,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .lrow .bpm{font-variant-numeric:tabular-nums;color:#bdbdbd}
 .lrow .tags{font-size:10px;color:#9fb4c8}
 .lhead>span{overflow:visible}.colgrip{position:absolute;right:-4px;top:0;bottom:0;width:8px;cursor:col-resize;z-index:2}.colgrip:hover{background:#ffa52955}
-.lrow .why{font-size:11px;color:#ffb84d}.lrow .why.bad{color:#ff8b8b}.lrow .why.fill{color:#7fb2ff}
+.lrow .why{font-size:12px;color:#ffb84d}.lrow .why.bad{color:#ff8b8b}.lrow .why.fill{color:#7fb2ff}
 .lrow input{margin:0;accent-color:#ffa529}
 #keypop{position:absolute;top:calc(100% + 6px);left:0;z-index:40;background:#1d1d1d;border:1px solid #555;border-radius:6px;padding:8px 10px;box-shadow:0 10px 24px rgba(0,0,0,.6);width:max-content}
 #keypop .kh{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:6px;font-size:12px;color:#7fd1ff}#keypop .kx{background:none;border:0;color:#888;cursor:pointer;font-size:12px}
@@ -74,7 +74,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .ltab:hover{background:#333;color:#eee}.ltab.on{background:#4a4a4a;color:#fff}.ltab b{font-weight:600;color:#ddd;margin-left:3px;font-variant-numeric:tabular-nums}.ltab.warn b{color:#ffb84d}.ltab.bad b{color:#ff8b8b}.ltab.fill b{color:#7fb2ff}
 .st{font-size:10px;color:#6f6f6f}
 .st.ok{color:#8fd18f}.st.run{color:#7fb2ff}.st.chk{color:#ffa529}.st.bad{color:#ff7b7b}
-#footbar{display:flex;align-items:center;border-top:1px solid #222;padding-right:10px}#jobline{flex:1;min-width:0;padding:4px 10px;font-size:11px;color:#a3a3a3;display:flex;gap:8px;align-items:center}
+#footbar{display:flex;align-items:center;border-top:1px solid #222;padding-right:10px}#jobline{flex:1;min-width:0;padding:4px 10px;font-size:12px;color:#a3a3a3;display:flex;gap:8px;align-items:center}
 #jobline .bar{flex:0 0 120px;height:4px;background:#3a3a3a;border-radius:2px}
 #jobline .bar div{height:4px;background:#ffa529;border-radius:2px}
 #log{display:none;max-height:180px;overflow:auto;white-space:pre-wrap;font:11px/1.4 ui-monospace,Menlo,monospace;color:#bbb;background:#161616;padding:6px 10px;margin:0}
@@ -367,7 +367,7 @@ function shortFlags(f) { return (f || []).map((t) => t
   .replace(/^can't decode the audio.*/i, "damaged: can't decode audio").replace(/["']?\/(Volumes|Users)\/[^"']*["']?/g, '…')
   .replace(/^(.{70}).+/, '$1…')).join(' · '); }
 function whyText(x) { if (!x) return ''; if (isDamaged(x)) return "replace file: can't decode audio"; if (x.st === 'failed') return '✕ ' + (shortFlags(x.flags) || 'failed'); return [unsure(x) ? '⚑ ' + shortFlags(x.flags) : '', x.auto ? 'auto' : '', x.teachq ? '🧠 in teach tray' : ''].filter(Boolean).join(' '); }
-function textW(t) { if (!t) return 0; const c = textW.c || (textW.c = document.createElement('canvas').getContext('2d')); c.font = '11px ' + getComputedStyle(document.body).fontFamily; return Math.ceil(c.measureText(t).width); }
+function textW(t) { if (!t) return 0; const c = textW.c || (textW.c = document.createElement('canvas').getContext('2d')); c.font = '12px ' + getComputedStyle(document.body).fontFamily; return Math.ceil(c.measureText(t).width); }
 function colW() { return Object.assign({ artist: 150, title: 230, key: 44, bpm: 54, tags: 110 }, S.colW || (S.colW = JSON.parse(localStorage.getItem('colW') || '{}'))); }
 tray.addEventListener('pointerdown', (e) => {
   const g = e.target.closest('.colgrip'); if (!g) return; e.preventDefault(); e.stopPropagation();
@@ -426,7 +426,7 @@ function idleLine() { // UI review 2026-12-12: say what needs doing next instead
   const st = lib.map((d) => songState(trayOf(d.rel))), n = (k) => st.filter((x) => x === k).length;
   const rest = [[n('ready'), 'ready'], [n('waiting'), 'waiting'], [n('failed'), 'failed'], [n('damaged'), n('damaged') === 1 ? 'file to replace' : 'files to replace']].filter(([v]) => v).map(([v, l]) => v + ' ' + l).join(' · ');
   const flagged = lib.filter((d, i) => st[i] === 'unsure'), nx = flagged.find((d) => d.rel !== S.song);
-  const left = flagged.length ? `<span style="color:#ffb84d">⚑ ${flagged.length} song${flagged.length === 1 ? '' : 's'} to check</span>${nx ? `<span style="color:#666">·</span><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">next: ${esc(nx.artist ? nx.artist + ' – ' + nx.title : nx.title)}</span><button class="tb" id="openflag" data-rel="${esc(nx.rel)}" style="min-height:20px;font-size:11px">Open ›</button>` : ''}`
+  const left = flagged.length ? `<span style="color:#ffb84d">⚑ ${flagged.length} song${flagged.length === 1 ? '' : 's'} to check</span>${nx ? `<span style="color:#666">·</span><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">next: ${esc(nx.artist ? nx.artist + ' – ' + nx.title : nx.title)}</span><button class="tb" id="openflag" data-rel="${esc(nx.rel)}" style="min-height:20px;font-size:12px">Open ›</button>` : ''}`
     : n('waiting') ? '<span>Start extracting runs the waiting songs (or tick songs to run just those).</span>' : '<span>Nothing to check in this folder.</span>';
   return `${left}<div style="flex:1"></div><span style="color:#777;white-space:nowrap">${rest}</span>`;
 }
