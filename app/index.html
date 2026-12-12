@@ -215,7 +215,7 @@ let toastT = 0;
 function toast(msg, ms = 4000) { const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => (t.style.display = 'none'), ms); }
 
 const LABC = { drop: '#111111', intro: '#f0f0f0', pickup: '#9a9a9a', section: '#b48cff' }; // warp marker label colours (Andy 2026-12-11)
-const COLORS = { ful: '#161616', drm: '#ff2b2b', ton: '#ffd500', vox: '#22e05a', fill: '#7fb2ff' }; // vox green (Andy 2026-12-11)
+const COLORS = { ful: '#0a0a0a', drm: '#ff2b2b', ton: '#ffd500', vox: '#22e05a', fill: '#7fb2ff' }; // vox green (Andy 2026-12-11)
 const TXTC = { ful: '#6aa6ff', drm: '#ff8080' }; // text tints of the stem colours, 4.5:1 on the dark greys (Impeccable check 2026-12-12)
 const TAGC = { ful: '#2f86ff', drm: '#ff2b2b', ton: '#ffd500', vox: '#22e05a' }; // saturated so they read against the greys (Andy 2026-12-11) // stem colours for flags and labels: ful blue, drm red, ton yellow, vox green
 const S = {
@@ -1443,7 +1443,7 @@ function draw() {
   const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
   g.fillStyle = '#4e4e4e'; g.fillRect(0, 0, W, H);
   if (S.info) { // alternating bar shades across the whole view; Start..End doesn't change the background (only a loop darkens outside it)
-    for (let b = Math.floor(S.p0 / 4) * 4; b < S.p0 + S.span; b += 4) { const a = beatToX(b, W), z = beatToX(b + 4, W); g.fillStyle = (Math.floor(b / 4) % 2 === 0) ? '#767676' : '#6b6b6b'; g.fillRect(a, 0, z - a, H); } }
+    for (let b = Math.floor(S.p0 / 4) * 4; b < S.p0 + S.span; b += 4) { const a = beatToX(b, W), z = beatToX(b + 4, W); g.fillStyle = (Math.floor(b / 4) % 2 === 0) ? '#828282' : '#777777'; g.fillRect(a, 0, z - a, H); } } // a touch lighter than Live's so the wave stands out (Andy 2026-12-12)
   const pts = mapPts();
   // grid
   const bpp = S.span / W, step = Math.max(gridNow(), bpp * 3); // the lines drawn are the grid that snaps (Live)
@@ -1475,8 +1475,8 @@ function draw() {
   else { // Layers: the selected stem is drawn last and strongest, the rest faint behind it
     const layer = (t, a, c) => [t, a, c];
     const L = [layer('ful', S.full, S.clip === 'ful' ? COLORS.ful : '#5a5a5a')].concat(S.info.stems.filter((s) => S.stemAudio[s.tag] && !s.silent).map((s) => layer(s.tag, S.stemAudio[s.tag], COLORS[s.tag])));
-    L.filter((l) => !S.hidden[l[0]] && l[0] !== S.clip).forEach(([t, a, c]) => drawWave(a, '#8a8a8a', 0, H, .22)); // other stems: a faint grey shadow (Andy 2026-12-11)
-    L.filter((l) => !S.hidden[l[0]] && l[0] === S.clip).forEach(([t, a, c]) => drawWave(a, c, 0, H, .95)); }
+    L.filter((l) => !S.hidden[l[0]] && l[0] !== S.clip).forEach(([t, a, c]) => drawWave(a, '#8a8a8a', 0, H, .13)); // other stems: a faint grey shadow (fainter 2026-12-12 so the picked wave stands out) (Andy 2026-12-11)
+    L.filter((l) => !S.hidden[l[0]] && l[0] === S.clip).forEach(([t, a, c]) => drawWave(a, c, 0, H, 1)); }
   // stem clip starts
   if (S.view !== 'Full') for (const s of S.info.stems) if (s.tag !== 'fill') { const x = Math.round(beatToX(clipStart(s.tag), W)); if (x >= 0 && x <= W) { g.fillStyle = COLORS[s.tag]; g.fillRect(x, 0, 2, 10); } }
   // fill box
