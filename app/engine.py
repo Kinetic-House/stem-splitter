@@ -551,7 +551,7 @@ def _pick_drop(bars, P, prm):
     return i, bool(flat and i <= 1)
 
 
-DROP_CHORD_PHASE = True  # Andy 2026-12-12 06:45: use where the chords change to tell which beat is the 1
+DROP_CHORD_PHASE = False  # Andy 2026-12-12 06:45 idea; OFF: on the 10 test songs it moved 2 right Drops (blues chords change ahead of the 1)
 DROP_GROOVE = True      # Andy 2026-12-12 06:26: the Drop = the first downbeat where kick, bass and other all come in
                         # and establish the groove that lasts more than 8 bars (a build-up or a fill bar doesn't count)
 
@@ -1981,7 +1981,7 @@ def vocal_drop(s, beats, downs, lead_beats=2.0):
     held = _held_share(f, dn, k, k + 24) if VOX_TALK_CHECK else None
     if held is not None and _talking(lv, held, k):  # spoken intro (Barry White): wait for the first sung bars
         k = next((j for j in range(k + 1, len(lv) - 1) if lv[j] >= 0.4 and lv[j + 1] >= 0.4
-                  and np.nanmean(held[j:j + 2]) >= 0.20), None)
+                  and np.nanmean(np.append(held[j:j + 2], 0.0)[:2]) >= 0.20), None)
         if k is None:
             return None
     # where the line starts: its first sound from the bar before on (a lead-in), else the bar itself
