@@ -551,7 +551,7 @@ def _pick_drop(bars, P, prm):
     return i, bool(flat and i <= 1)
 
 
-DROP_CHORD_PHASE = True  # Andy 2026-12-12 06:45/06:53: chords as a tie-breaker only (alone they moved 2 right Drops: blues chords change ahead of the 1)
+DROP_CHORD_PHASE = False  # Andy 2026-12-12 06:45/06:53 idea; off: alone it moved 2 right Drops, as a tie-breaker it fixed none and broke Sho' You Right
 DROP_GROOVE = True      # Andy 2026-12-12 06:26: the Drop = the first downbeat where kick, bass and other all come in
                         # and establish the groove that lasts more than 8 bars (a build-up or a fill bar doesn't count)
 
@@ -591,8 +591,11 @@ def _groove_drop(beats, downs, L, phase=None):
     for k in sorted(c for c in cands if 0 <= c and c + 32 <= n):
         if K[k] < 0.4 or D[k] < 0.3:
             continue
+        if bpb == 4 and max(B[k], B[k + 1]) < 0.25:  # the bass lands with it (not a drum lead-in on the bar before)
+            continue
         ch = [slice(k + 4 * j, k + 4 * j + 4) for j in range(8)]
-        pres = [K[c].max() >= 0.5 and B[c].max() >= 0.4 and O[c].max() >= 0.2 and D[c].mean() >= 0.2 for c in ch]
+        # the bass really playing (its 4-beat mean), not a hit every other bar under a percussion intro (Car Wash)
+        pres = [K[c].max() >= 0.5 and B[c].mean() >= 0.25 and O[c].max() >= 0.2 and D[c].mean() >= 0.2 for c in ch]
         if not pres[0] or sum(pres) < 7:
             continue
         first, later = float(kit[ch[0]].mean()), float(np.median([kit[c].mean() for c in ch[1:]]))
@@ -600,8 +603,9 @@ def _groove_drop(beats, downs, L, phase=None):
             continue
         if float(np.median([S[c].mean() for c in ch[1:]])) >= 1.5 * max(float(S[ch[0]].mean()), 1e-6):
             continue  # the backbeat isn't there yet: still building up
-        d0 = D[ch[0]]
-        if d0.max() >= 1.2 and d0.max() >= 1.35 * float(np.median(d0)):
+        d0 = D[ch[0]]  # a fill: a hit much louder than the groove's own accents in the bars after (Woke Up's accents aren't)
+        if d0.max() >= 1.2 and d0.max() >= 1.35 * float(np.median(d0)) \
+                and d0.max() >= 1.2 * float(np.median([D[c].max() for c in ch[1:]])):
             continue
         return k
     return None
