@@ -18,6 +18,10 @@ start() {
     git clone -q "$(git -C "$MAIN" remote get-url origin)" "$DEV"
     git -C "$DEV" checkout -q "$(git -C "$MAIN" rev-parse --abbrev-ref HEAD)"
   fi
+  # git-ignored build outputs (asdtool and AbleKit) come from the main install
+  for d in tools/asdtool/bin vendor/AbleKit/src/AbleKit/bin; do
+    [ -d "$DEV/$d" ] || { [ -d "$MAIN/$d" ] && mkdir -p "$DEV/$(dirname "$d")" && cp -R "$MAIN/$d" "$DEV/$d"; } || true
+  done
   [ -x "$PY" ] || { echo "python not found: $PY"; exit 1; }
   stop
   cd "$DEV" && nohup "$PY" app/server.py >>"$LOG" 2>&1 & echo $! >"$PIDF"
