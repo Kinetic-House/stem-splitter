@@ -209,7 +209,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const api = async (path, body) => {
-  if (body !== undefined && !/^\/api\/(song\/save|questions\/answer|cut\/predict|sections|song\/key)/.test(path)) for (const k in preInfo) delete preInfo[k]; // a fix or setting may change other songs
+  if (body !== undefined && !/^\/api\/(song\/save|questions\/answer|cut\/predict|sections|song\/key)/.test(path)) { for (const k in preInfo) delete preInfo[k]; for (const k in prePred) delete prePred[k]; } // a fix or setting may change other songs
   const r = await fetch(path, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Stem-App': '1' }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({ error: 'bad reply (' + r.status + ')' }));
   if (!r.ok || j.error) throw new Error(j.error || r.statusText);
@@ -979,6 +979,7 @@ let actx = null;
 const audioCache = {};
 // only the open song (and the one loaded ahead) stay unpacked: each file is ~100 MB once decoded, and keeping every
 // opened song made each next open slower (Andy 23:15)
+var prePred = {}; // rel -> the next song's fill/loop guesses
 var preInfo = {}; // rel -> the next song's quick details, fetched while Andy works on the current one
 // When a song with a question opens, quietly load the next song that needs an answer once this one is unpacked (Andy 23:18)
 async function preloadNext(cur) {
@@ -991,6 +992,7 @@ async function preloadNext(cur) {
     const info = preInfo[nx] || (preInfo[nx] = await api('/api/song?fast=1&rel=' + encodeURIComponent(nx)));
     const files = [nx, ...info.stems.map((st) => st.rel)];
     for (const r of files) { if (S.song !== cur) return; audioKeep.add(r); await decode(r); }
+    if (S.song === cur && !prePred[nx]) prePred[nx] = await api('/api/cut/predict', { rel: nx });
   } catch (x) { delete preInfo[nx]; }
 }
 const audioKeep = new Set();
@@ -2213,7 +2215,7 @@ function rgGet(t) { return rgMark(t) || (rgCleared(t) ? null : rgPred(t)); }
 function rgWho(t) { const m = M(); if (!rgMark(t)) return rgCleared(t) ? 'removed' : rgPred(t) ? 'guess' : (S.pred && S.pred.rel === S.song ? 'none' : 'wait');
   if (t === 'fill') return 'fill' in S.edit || m.fill_how !== 'fill finder' ? 'you' : 'app'; return (S.edit.secA !== undefined || S.edit.secB !== undefined || m.sec_by_andy) ? 'you' : 'app'; }
 async function loadPred() { if (!S.song || S.predBusy === S.song || (S.pred && S.pred.rel === S.song)) return; const rel = S.song; S.predBusy = rel;
-  try { const r = await api('/api/cut/predict', { rel }); S.pred = Object.assign(r, { rel }); } catch (x) { S.pred = { rel, why: [String(x.message || x)] }; }
+  try { const r = prePred[rel] || await api('/api/cut/predict', { rel }); delete prePred[rel]; S.pred = Object.assign(r, { rel }); } catch (x) { S.pred = { rel, why: [String(x.message || x)] }; }
   S.predBusy = null; if (S.song === rel) draw(); }
 function rgSet(t, v) { if (t === 'fill') S.edit.fill = v ? [secAt(v[0]), secAt(v[1])] : null; else S.edit[t === 'tonA' ? 'secA' : 'secB'] = v ? [v[0], v[1]] : null; S.dirty = true; }
 function rgRows(W) {
