@@ -377,9 +377,10 @@ function placeLoopsBtn() { // centred over the fill / tonA / tonB chips (Andy 20
   const pv = tray.querySelector('.lhead>.pvh .pvin'); if (!pv) return;
   const p = pv.getBoundingClientRect(), a = row ? row.querySelector('.pchip.fill').getBoundingClientRect() : { left: p.left + p.width * 0.6 }, b = row ? row.querySelector('.pchip.tonB').getBoundingClientRect() : { right: p.right };
   btn.style.left = ((a.left + b.right) / 2 - bar.left - btn.offsetWidth / 2) + 'px';
-  const g = tray.querySelector('#actgrp'), rh = tray.querySelector('#reasonhd'); // Settings / Start / ⋯ end above the Reason column (Andy 2026-12-12), never under the scissor
+  const g = tray.querySelector('#actgrp'), rh = tray.querySelector('#reasonhd'); // Settings / Start / ⋯ centred above the Reason column (Andy 2026-12-12), never under the scissor
   if (g && rh) { g.style.marginRight = '0px'; const gr = g.getBoundingClientRect().right, sl = btn.getBoundingClientRect().left;
-    g.style.marginRight = Math.max(0, gr - rh.getBoundingClientRect().right, gr - sl + 10) + 'px'; } }
+    const r = rh.getBoundingClientRect(), gw = g.getBoundingClientRect().width; // centred over Reason
+    g.style.marginRight = Math.max(0, gr - (r.left + r.width / 2 + gw / 2), gr - sl + 10) + 'px'; } }
 async function makeLoops() { const tk = [...(S.ticked || [])]; if (!confirm(`Find (tonA)/(tonB) loops for ${tk.length ? tk.length + ' ticked' : 'the finished'} songs? Confirmed songs get their files now; the rest get boxes you can preview, and are cut when you confirm them.`)) return;
   try { const r = await api('/api/sections', tk.length ? { rels: tk } : {}); toast(`Finding loops for ${r.songs} songs.`, 4000); refreshTray(); } catch (x) { toast(x.message); } }
 function moreTools(b) {
