@@ -122,7 +122,7 @@ def find(full_audio, sr, markers, bars: int = 8):
 
     long = [x for x in st if x[1] - x[0] >= bars]  # shorter sections give way to the next-best (Andy)
     if len(long) < 2:
-        return {"sure": False, "why": "no two sections of %d+ bars" % bars}
+        return {"sure": False, "gap": 0.0, "why": "calm and busy parts too alike (one groove all through)"}
     A = min(long, key=lambda x: x[2])
     B = max(long, key=lambda x: x[2])
     gap = (B[2] - A[2]) / sd

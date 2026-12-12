@@ -308,7 +308,7 @@ def library(rel: str):
         d.pop("bpm_name", None)
         mk = marks_of(p.parent).get(p.stem) or {}
         inst = ["Instrumental"] if mk.get("instrumental") else []
-        out.append({"rel": r, "name": p.name, **d, "bpm": bpm, "tags": gsong.get(r, []) + inst, "fill": bool(mk.get("fill"))})
+        out.append({"rel": r, "name": p.name, **d, "bpm": bpm, "tags": gsong.get(r, []) + inst, "fill": bool(mk.get("fill")), "secA": bool(mk.get("secA")), "secB": bool(mk.get("secB"))})
     return {"rel": rel, "songs": out}
 
 
@@ -834,7 +834,7 @@ def cut_sections(song: Path, moved: bool = False, find_only: bool = False) -> li
                     if f.exists():
                         f.unlink()
             save_mark(song, secA=None, secB=None, sec_gap=r.get("gap"))
-            return [f"tonA/tonB: {r.get('why') or 'no clear sections'}"]
+            return [f"tonA/tonB: {r['why']}"] if r.get("gap") is not None else []  # flag only too-alike parts, not short songs
         spans = {"secA": [r["a"][0], r["a"][0] + 4 * bars], "secB": [r["b"][0], r["b"][0] + 4 * bars]}
         save_mark(song, **spans, sec_gap=r["gap"])
         flag = []
