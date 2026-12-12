@@ -66,7 +66,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #keypop .kopts{display:flex;gap:6px}#keypop .kopt{display:flex;flex-direction:column;align-items:center;min-width:52px;padding:4px 8px;border:1px solid #444;border-radius:4px;background:#2a2a2a;color:#eee;cursor:pointer}
 #keypop .kopt b{font-size:14px}#keypop .kopt small{font-size:10px;color:#999}#keypop .kopt:hover{border-color:#999}#keypop .kopt.on{background:#ffa529;border-color:#ffa529;color:#111}#keypop .kopt.on small{color:#3a2a00}
 #keypop .kf{margin-top:6px;font-size:10px;color:#777}
-.pvc{display:flex;gap:6px;align-items:center}#lib,#track{outline:1px solid transparent;outline-offset:-1px}.pactive{outline-color:#ffa529!important}canvas.mini{flex:1 1 auto;min-width:120px;height:22px;display:block;cursor:pointer;background:#1c1c1c;border-radius:2px}.pvlv{display:inline-flex;gap:10px;align-items:center;font-size:11px;color:#9a9a9a;margin-right:4px}.pvlv label{display:inline-flex;gap:5px;align-items:center}.pvlv input{width:70px;accent-color:#8a8a8a}.pchip{font:600 10px/16px inherit;padding:0 5px;border:1px solid #444;border-radius:3px;background:transparent;cursor:pointer}
+.pvc{display:flex;gap:6px;align-items:center}#lib,#track{position:relative}.pactive::after{content:'';position:absolute;inset:0;border:1px solid #bdbdbd;border-radius:inherit;pointer-events:none;z-index:60}canvas.mini{flex:1 1 auto;min-width:120px;height:22px;display:block;cursor:pointer;background:#1c1c1c;border-radius:2px}.pvlv{display:inline-flex;gap:10px;align-items:center;font-size:11px;color:#9a9a9a;margin-right:4px}.pvlv label{display:inline-flex;gap:5px;align-items:center}.pvlv input{width:70px;accent-color:#8a8a8a}.pchip{font:600 10px/16px inherit;padding:0 5px;border:1px solid #444;border-radius:3px;background:transparent;cursor:pointer}
 .pchip.ful{color:#6aa6ff}.pchip.fill{color:#7fb2ff}.pchip.drm{color:#ff8080}.pchip.ton{color:#ffd500}.pchip.tonA,.pchip.tonB{color:#ffe98a;border-style:dashed}.pvin{width:258px;display:flex;gap:3px;align-items:center;position:relative}#tbar>#loopsbtn{position:absolute;top:50%;transform:translateY(-50%);padding:2px 5px;min-width:0;line-height:0;background:transparent;border-color:transparent;color:#c8c8c8}#tbar>#loopsbtn:hover:not(:disabled){border-color:#666;color:#fff}.lrow>.pvc,.lhead>.pvh{position:sticky;right:0;z-index:1;background:#2b2b2b;align-self:stretch;display:flex;align-items:center;justify-content:flex-end;padding-left:6px;box-shadow:-10px 0 8px -8px rgba(0,0,0,.7)}.lhead>.pvh{background:#262626;z-index:2}.lrow:hover>.pvc{background:#2f2f2f}.lrow.cur>.pvc{background:#3a3a3a}.lrow.pvrow>.pvc{background:#343a40}.pvsep{width:1px;align-self:stretch;margin:2px 4px;background:#555}.pchip.vox{color:#22e05a}.pchip:hover{border-color:#888}
 .lrow:not(.cur):not(:hover):not(:focus-within):not(.pvrow)>.pvc .pchip,.lrow:not(.cur):not(:hover):not(:focus-within):not(.pvrow)>.pvc .pvsep{visibility:hidden}.lrow:not(.lhead):not(.cur):not(:hover):not(:focus-within):not(.pvrow)>.pvc .pvin::before{content:'';position:absolute;left:4px;top:50%;margin-top:-5px;border-left:8px solid #777;border-top:5px solid transparent;border-bottom:5px solid transparent}.lrow:not(.cur):not(:hover):not(:focus-within):not(.pvrow)>.pvc{box-shadow:none}
 .pchip:focus{outline:none}.pchip.on{background:#ffa529;border-color:#ffa529;color:#111}.pchip.none{opacity:.25;cursor:default}.lrow.pvrow{background:#343a40}
@@ -2198,12 +2198,17 @@ async function autoGrid() {
 const isLocked = () => !!(S.info && S.info.mark && S.info.mark.locked);
 function showLock() { const b = $('#lockbtn'); if (b) { const on = isLocked(); b.textContent = on ? '🔒' : '🔓'; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.title = on ? 'Locked: nothing can change this song. Click or L to unlock' : 'Lock this song so nothing can change it (L)'; }
   const w = $('#wavewrap'); if (w) w.classList.toggle('locked', isLocked()); }
+function lockShow(rel, on) {  // the padlocks change at once; no list redraw (Andy 23:57: it was slow)
+  const d = (S.lib || []).find((x) => x.rel === rel); if (d) d.locked = on;
+  if (rel === S.song && S.info) { S.info.mark = S.info.mark || {}; S.info.mark.locked = on; }
+  if (rowInfo[rel] && rowInfo[rel].mark) rowInfo[rel].mark.locked = on;
+  const b = tray.querySelector(`.lkbtn[data-lock="${CSS.escape(rel)}"]`); if (b) { b.classList.toggle('on', on); b.textContent = on ? '🔒' : '🔓'; b.title = on ? 'Locked: nothing can change it. Click (or L) to unlock' : 'Lock this song (L)'; }
+  showLock();
+}
 async function toggleLock(rel) {
   if (!rel) return; const d = (S.lib || []).find((x) => x.rel === rel), cur = rel === S.song ? isLocked() : !!(d && d.locked);
-  try { await api('/api/song/lock', { rel, on: !cur }); } catch (x) { return toast(x.message); }
-  if (d) d.locked = !cur; if (rel === S.song && S.info) { S.info.mark = S.info.mark || {}; S.info.mark.locked = !cur; }
-  if (rowInfo[rel] && rowInfo[rel].mark) rowInfo[rel].mark.locked = !cur;
-  S.trayKey = null; renderTray(); showLock(); toast(!cur ? 'Locked: nothing can change this song now' : 'Unlocked', 2500);
+  lockShow(rel, !cur); toast(!cur ? 'Locked: nothing can change this song now' : 'Unlocked', 2000);
+  try { await api('/api/song/lock', { rel, on: !cur }); } catch (x) { lockShow(rel, cur); return toast(x.message); }
 }
 addEventListener('click', (e) => { if (e.target.closest('#lockbtn')) toggleLock(S.song); });
 addEventListener('keydown', (e) => { if ((e.key !== 'l' && e.key !== 'L') || e.metaKey || e.ctrlKey || e.altKey || e.target.matches('input,select,textarea')) return;
