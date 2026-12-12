@@ -563,7 +563,7 @@ async function fixWait() {
 function fixBox(tk, then) {
   const y = S.qs.types[tk], x = y.result || {}, ch = x.changes || [], unit = (v) => v == null ? '–' : typeof v === 'number' && x.topic !== 'tempo' ? v.toFixed(2) + ' s' : v + (x.topic === 'tempo' ? ' BPM' : '');
   const step = ch.length > 10 ? ch.length / 10 : 1, picks = new Set(Array.from({ length: Math.min(10, ch.length) }, (_, i) => Math.floor(i * step)));
-  const helps = x.topic === 'drop' || x.topic === 'section' ? `<div>Your ${x.n} answers: right now <b>${x.now}</b> → with this <b>${x.new}</b>.</div>` : '';
+  const helps = x.topic === 'drop' || x.topic === 'section' || x.topic === 'fill' ? `<div>Your ${x.n} ${x.topic === 'fill' ? 'fill regions' : 'answers'}: right now <b>${x.now}</b> → with this <b>${x.new}</b>.</div>` : '';
   const rows = ch.map((c, i) => `<div class="fxrow" style="display:flex;gap:8px;align-items:center;padding:2px 0;${picks.has(i) ? '' : 'opacity:.7'}"><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(qName(c.rel))}</span><span class="mut">${unit(c.old)} → ${unit(c.new)}</span>${picks.has(i) && typeof c.old === 'number' && x.topic !== 'tempo' ? `<button class="tb fxp" data-rel="${esc(c.rel)}" data-t="${c.old}" title="Hear the old spot">1</button><button class="tb fxp" data-rel="${esc(c.rel)}" data-t="${c.new}" title="Hear the new spot">2</button>` : picks.has(i) ? `<button class="tb fxp" data-rel="${esc(c.rel)}" title="Hear the song">▶</button>` : ''}</div>`).join('');
   const o = $('#overlay'), dg = $('#dialog'); o.style.display = 'flex'; dg.style.width = 'min(640px,92vw)';
   dg.innerHTML = `<div aria-label="What the app learned">
@@ -1038,13 +1038,12 @@ function buildTrack() {
     <div class="kf" title="${esc(kc.why)} · Keysh ${(+kc.conf).toFixed(2)} sure · ${Math.round(kc.share * 100)}% of the song · feels ${kc.major_p >= 0.5 ? 'major' : 'minor'} ${(+kc.major_p).toFixed(2)}">Space to listen · happy = major, sad = minor</div></div>` : '';
   const keybar = '';  // the song's question lives in the footer row (Andy 22:24: no empty strip, no jump)
   $('#track').innerHTML = `${keybar}${teach ? '<div id="guessbar" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 10px;border-bottom:1px solid #111;background:#2c2a22;font-size:12px"><b style="color:#ffd27a">Teaching song</b><span style="color:#aaa">Pick a best guess, then adjust and Save:</span><span id="guesses" style="color:#888">working out 3 guesses…</span></div>' : ''}<div id="songbar">
-    <span class="nm" title="${esc(i.name)}">${esc(songTitle(i.name))}</span>
+    <span class="nm" title="${esc(i.name)}">${esc(songTitle(i.name))}</span><span id="trslot" class="grp"></span>
     <span class="grp">
+      ${i.key ? `<span style="position:relative;display:inline-flex">${keypop}<button class="tb q ${keyAsk && !S.keyShut ? 'on' : ''}" id="keybtn" title="${kc ? 'Key used in names and tags. Click to see the key check and change it' : 'Key from Mixed In Key (no key check yet)'}" ${kc ? '' : 'disabled'}>${esc(i.key)}${mk.key_by_andy ? ' ✓' : ''}</button></span>` : ''}
       <span id="tempotxt" class="mut"></span>
       <span class="seg"><button class="tb q" id="halfbtn" title="Re-grid at half the tempo" aria-label="Half tempo">÷2</button><button class="tb q" id="dblbtn" title="Re-grid at the normal tempo" aria-label="Double tempo">×2</button></span>
-      ${i.key ? `<span style="position:relative;display:inline-flex">${keypop}<button class="tb q ${keyAsk && !S.keyShut ? 'on' : ''}" id="keybtn" title="${kc ? 'Key used in names and tags. Click to see the key check and change it' : 'Key from Mixed In Key (no key check yet)'}" ${kc ? '' : 'disabled'}>${esc(i.key)}${mk.key_by_andy ? ' ✓' : ''}</button></span>` : ''}
-    </span><span id="trslot" class="grp"></span>
-    <span class="grp">
+      <span class="sep"></span>
       <button class="tb q" id="zfit" aria-label="Zoom" title="Click: zoom to the selection (whole song if none). Click and drag up/down: zoom in/out around the playhead. ⌘A selects all, X zooms back." style="cursor:ns-resize;touch-action:none"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="6.5" cy="6.5" r="4.8"/><path d="M10.2 10.2L15 15"/></svg></button>
       <span id="spantxt" class="mut"></span>
     </span>
