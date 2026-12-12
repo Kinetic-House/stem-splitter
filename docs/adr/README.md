@@ -1,3 +1,14 @@
 # Architecture Decision Records
 
 One file per decision, named `NNNN-short-title.md`. Each records context, the decision, and its consequences.
+
+## One app (2026-12-10)
+
+0043 browser page on the M1 · 0044 test run first · 0045 unattended through rename · 0046 app writes .asd ·
+0047 warp fixer in the page · 0048 settings presets and rule versions · 0049 cost cap and Mac notifications ·
+0050 Stems subfolder, true duplicates, browser tags · 0051 run details · 0052 silent settings, break finder ·
+0053 one tempo range and feel · 0054 analysis tags · 0055 review changes adopted · 0056 model per stem type · 0057 second review adopted, FLAC/WAV in, FLAC out · 0058 anchor the grid where the drums enter · 0059 vocal and tonal stems in loose-intro songs · 0060 drum fills and perc intros get their own files · 0061 beat-offset tag in vox/ton names · 0062 one key tag (A#m) · 0063 watch folder linked to Live's Places · 0064 trim full songs in place before the grid · 0065 Beat This for tempo, MIK for key · 0066 the drop is where the steady groove starts. Build plan: docs/APP-PLAN.md.
+- [0067](0067-track-view-like-live.md) Track view: close copy of Live's Clip View; Drop, Intro, Fill markers
+- [0068](0068-four-step-pipeline-trim-off.md) Four-step pipeline (Grid, Split, Clips, Name); Trim off by default
+- [0069](0069-full-song-warp-map-is-never-changed.md) The full song's warp map is never changed by the pipeline
+- [0070](0070-batch-asks-first-then-runs-then-review.md) A batch asks its questions first, runs unattended, then each song can be adjusted

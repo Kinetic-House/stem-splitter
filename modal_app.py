@@ -115,7 +115,7 @@ def main(
     threshold_db, fade_ms, recipes = settings.trim.threshold_db, settings.trim.fade_ms, settings.stems.recipes
     # Warp-first stems sit beside their full track, untrimmed, under its MIK name (ADR 0035, 0041).
     out_dir = src if warp_first else (Path(out).expanduser() if out else src / "Stems")
-    tracks = batch.pending_tracks(src, out_dir, limit or None)
+    tracks = batch.pending_tracks(src, out_dir, limit or None, require_bpm=not warp_first)
     if not tracks:
         print("nothing to do")
         return
@@ -174,7 +174,7 @@ def main(
         for f in summary["failed"]:
             name, _, why = f.partition(": ")
             failed[name] = why
-        remaining = [t for t in batch.pending_tracks(src, out_dir) if t.name in allowed and t.name not in failed and t not in unreadable]
+        remaining = [t for t in batch.pending_tracks(src, out_dir, require_bpm=not warp_first) if t.name in allowed and t.name not in failed and t not in unreadable]
         if len(remaining) == len(tracks):
             break  # no progress
         tracks = remaining

@@ -1,0 +1,252 @@
+"""Stem app: one local page for the whole pipeline (ADR 0067-0070).
+
+  cd ~/Documents/Stem\\ Extractor/one-app
+  ~/Documents/Stem\\ Extractor/warp/.venv/bin/python app/server.py
+  then open http://localhost:8770
+
+Environment: STEMAPP_ROOT (library, default /Volumes/Andy 4TB/Music Stems), STEMAPP_STATE (app state on the internal
+disk), STEMAPP_MODAL (modal binary used for the split), STEMAPP_PORT (default 8770).
+Only answers on 127.0.0.1, and every POST must carry the page's own X-Stem-App header, so other web pages can't
+drive it."""
+import json
+import os
+import re
+import sys
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import engine as E  # noqa: E402
+import tuning as TU  # noqa: E402
+
+PORT = int(os.environ.get("STEMAPP_PORT", "8770"))
+HERE = Path(__file__).resolve().parent
+
+
+class H(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *a):
+        pass
+
+    def _json(self, obj, code=200):
+        b = json.dumps(obj).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(b)))
+        self.end_headers()
+        self.wfile.write(b)
+
+    def _err(self, e, code=400):
+        self._json({"error": f"{e}" if isinstance(e, (ValueError, RuntimeError)) else f"{type(e).__name__}: {e}"}, code)
+
+    def do_GET(self):
+        u = urlparse(self.path)
+        q = {k: v[0] for k, v in parse_qs(u.query).items()}
+        try:
+            if u.path in ("/", "/index.html"):
+                b = (HERE / "index.html").read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Length", str(len(b)))
+                self.end_headers()
+                self.wfile.write(b)
+            elif u.path == "/api/tree":
+                self._json(E.tree())
+            elif u.path == "/api/ls":
+                self._json(E.ls(q.get("rel", "")))
+            elif u.path == "/api/library":
+                self._json(E.library(q.get("rel", "")))
+            elif u.path == "/api/songs-under":
+                self._json({"rels": E.songs_under(q.get("rel", ""))})
+            elif u.path == "/api/tray":
+                self._json({"tray": E.tray(), "job": E.job(), "watch": E.watch_state()})
+            elif u.path == "/api/song":
+                self._json(E.song_info(q["rel"], compute_beats=q.get("fast") != "1"))
+            elif u.path == "/api/settings":
+                self._json(E.settings())
+            elif u.path == "/api/tuning":
+                self._json(TU.state())
+            elif u.path == "/api/round":
+                import bakeoff
+                self._json({**{k: v for k, v in bakeoff.STATE.items()}, "answers": len(E.answer_key()),
+                            "tomark": E.to_mark(q.get("rel", ""))})
+            elif u.path == "/api/damaged.csv":
+                b = E.damaged_csv().encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/csv; charset=utf-8")
+                self.send_header("Content-Disposition", 'attachment; filename="damaged songs.csv"')
+                self.send_header("Content-Length", str(len(b)))
+                self.end_headers()
+                self.wfile.write(b)
+            elif u.path == "/api/export-preview":
+                rels = [x["rel"] for x in E.tray() if x["st"] == "done"][:3]
+                self._json({"plan": E.export_plan(rels, {"full": q.get("full", "no")})[:12]})
+            elif u.path == "/audio":
+                self._audio(E.rel_to_path(q["rel"]))
+            else:
+                self.send_error(404)
+        except Exception as e:  # noqa: BLE001
+            self._err(e, 500)
+
+    def _audio(self, p: Path):
+        size = p.stat().st_size
+        rng = self.headers.get("Range")
+        a, b = 0, size - 1
+        if rng:
+            m = re.match(r"bytes=(\d*)-(\d*)", rng)
+            if m:
+                a = int(m[1]) if m[1] else 0
+                b = int(m[2]) if m[2] else size - 1
+        b = min(b, size - 1)
+        self.send_response(206 if rng else 200)
+        self.send_header("Content-Type", "audio/flac" if p.suffix.lower() == ".flac" else "audio/wav")
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(b - a + 1))
+        if rng:
+            self.send_header("Content-Range", f"bytes {a}-{b}/{size}")
+        self.end_headers()
+        with open(p, "rb") as f:
+            f.seek(a)
+            left = b - a + 1
+            while left > 0:
+                chunk = f.read(min(1 << 16, left))
+                if not chunk:
+                    break
+                try:
+                    self.wfile.write(chunk)
+                except (BrokenPipeError, ConnectionResetError):
+                    return
+                left -= len(chunk)
+
+    def do_POST(self):
+        if self.headers.get("X-Stem-App") != "1":
+            return self.send_error(403)
+        u = urlparse(self.path)
+        try:
+            body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+        except json.JSONDecodeError:
+            return self._err(ValueError("bad request"))
+        try:
+            if u.path == "/api/tray/add":
+                self._json({"tray": E.tray_add(body.get("rels", []))})
+            elif u.path == "/api/tray/remove":
+                self._json({"tray": E.tray_remove(body.get("rels", []))})
+            elif u.path == "/api/batch":
+                E.start_batch(body.get("answers", {}), body.get("rels"))
+                self._json({"ok": True})
+            elif u.path == "/api/export":
+                E.start_export(body.get("answers", {}))
+                self._json({"ok": True})
+            elif u.path == "/api/undo-export":
+                self._json({"restored": E.undo_last_export()})
+            elif u.path == "/api/song/grid-undo":
+                self._json(E.grid_undo(body["rel"]))
+            elif u.path == "/api/song/save":
+                self._json(E.save_song(body["rel"], body.get("edit", {})))
+            elif u.path == "/api/settings":
+                self._json(E.save_settings(body))
+            elif u.path == "/api/tuning/score":
+                self._json(TU.score(body.get("params"), group=body.get("group")))
+            elif u.path == "/api/tuning/fit":
+                p = TU.fit(body.get("rule"), body.get("params"), body.get("group"))
+                out = TU.score(p, group=body.get("group"))
+                out["holdout"] = TU.holdout(body.get("rule"), body.get("params"), body.get("group"))
+                self._json(out)
+            elif u.path == "/api/tuning/spot":
+                self._json({"rels": TU.spot_songs(body["group"], int(body.get("n", 10)))})
+            elif u.path == "/api/tuning/spotlog":
+                self._json(TU.spot_log(body["rel"], body.get("ok"), body.get("group")))
+            elif u.path == "/api/tuning/use":
+                self._json({"params": TU.use(body["params"])})
+            elif u.path == "/api/tuning/preset":
+                self._json({"presets": TU.save_preset(body["name"], body["params"])})
+            elif u.path == "/api/tuning/teach":
+                TU.set_teaching(E.rel_to_path(body["rel"]), bool(body.get("on")))
+                self._json(TU.state())
+            elif u.path == "/api/tuning/apply":
+                self._json(TU.apply(body["params"], body.get("rels"), body.get("folder"), body.get("group"), body.get("name")))
+            elif u.path == "/api/preset":
+                self._json(TU.preset_get(body.get("folder"), body.get("name")))
+            elif u.path == "/api/preset/save":
+                self._json(TU.preset_save(body.get("name") or "", body["params"], body.get("folder")))
+            elif u.path == "/api/preset/saveas":
+                self._json(TU.preset_save_as(body.get("new") or "", body.get("params") or {}, body.get("folder")))
+            elif u.path == "/api/preset/use":
+                self._json(TU.preset_use(body.get("name") or "", body["folder"]))
+            elif u.path == "/api/preset/delete":
+                self._json(TU.preset_delete(body.get("name") or "", body.get("folder")))
+            elif u.path == "/api/preset/refit":
+                self._json(TU.preset_refit(body.get("name") or "", body.get("folder")))
+            elif u.path == "/api/preset/rerun":
+                self._json(TU.preset_rerun(body.get("name") or "", body.get("folder") or ""))
+            elif u.path == "/api/batch/preview":
+                self._json(E.batch_preview(body.get("rels") or []))
+            elif u.path == "/api/presets":
+                self._json(TU.preset_choices(body.get("rels") or []))
+            elif u.path == "/api/teach":
+                self._json(TU.teach(E.rel_to_path(body["rel"])))
+            elif u.path == "/api/cut/predict":
+                self._json(E.cut_predict(body["rel"]))
+            elif u.path == "/api/confirm-easy":
+                self._json(E.confirm_easy(body.get("rels", [])))
+            elif u.path == "/api/round/start":
+                import bakeoff
+                self._json(bakeoff.run_round())
+            elif u.path == "/api/round/use":
+                import bakeoff
+                self._json(bakeoff.use_tuning(body.get("prefix") or None))
+            elif u.path == "/api/replace-saved":
+                import bakeoff
+                self._json(bakeoff.replace_unconfirmed(body.get("prefix") or None, only_off=True))
+            elif u.path == "/api/round/dismiss":
+                import bakeoff
+                bakeoff.STATE["result"] = None
+                self._json({"ok": True})
+            elif u.path == "/api/answers/import-tests":
+                self._json(E.import_test_answers())
+            elif u.path == "/api/judge-piles":
+                self._json(E.judge_piles(body.get("rels") or None, prefix=body.get("prefix") or None))
+            elif u.path == "/api/teachq":
+                self._json(TU.teachq(body["rel"], body.get("on", True)))
+            elif u.path == "/api/teachq/learn":
+                self._json(TU.learn_all(body.get("rels")))
+            elif u.path == "/api/refix/pending":
+                self._json(TU.refix_pending(body["rel"]))
+            elif u.path == "/api/refix/undo":
+                self._json(TU.refix_undo(int(body["id"])))
+            elif u.path == "/api/tuning/guesses":
+                self._json({"guesses": TU.guesses(E.rel_to_path(body["rel"]))})
+            elif u.path == "/api/fill/approve":
+                self._json(E.approve_fills(body.get("rels") or [body["rel"]]))
+            elif u.path == "/api/song/key":
+                import keys
+                self._json(keys.pick(body["rel"], body["key"]))
+            elif u.path == "/api/sections":
+                self._json(E.sections_start(body.get("rels")))
+            elif u.path == "/api/keycheck":
+                import keys
+                self._json(keys.start(body.get("rels")))
+            elif u.path == "/api/watch":
+                self._json(E.set_watch(body["rel"], bool(body.get("on"))))
+            elif u.path == "/api/batch/continue":
+                self._json(E.teach_continue())
+            elif u.path == "/api/rename-ful":
+                self._json(E.rename_done_fulls(body.get("rels")))
+            elif u.path == "/api/tuning/group":
+                self._json(TU.start_grouping(body["folder"]))
+            else:
+                self.send_error(404)
+        except Exception as e:  # noqa: BLE001
+            self._err(e, 400 if isinstance(e, (ValueError, RuntimeError)) else 500)
+
+
+if __name__ == "__main__":
+    print(f"Stem app on http://localhost:{PORT}  (library: {E.ROOT})")
+    srv = ThreadingHTTPServer(("127.0.0.1", PORT), H)
+    E.recover()  # songs left mid-run go back to waiting; an unfinished run starts again by itself
+    E.start_watch()  # watched folders: new songs join the tray and start by themselves
+    srv.serve_forever()

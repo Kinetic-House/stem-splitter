@@ -1,0 +1,554 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Track view mockup</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#1b1b1b}
+a{color:#ffb84d}a:hover{color:#ffd08a}
+button{font:inherit;cursor:pointer}
+select,input{font:inherit}
+.seg{border:0;padding:3px 8px;font-size:11px;min-height:26px}
+.tb{border:0;background:#444;color:#eee;min-height:26px;min-width:28px;padding:0 8px;border-radius:2px}
+.sel{background:#1e1e1e;color:#eee;border:1px solid #4a4a4a;border-radius:2px;font-size:11px;height:22px;padding:0 2px;min-width:0}
+.lr{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;gap:4px;font-size:10px;color:#a3a3a3}
+.sel{height:18px}
+.cap{font-size:10px;color:#a3a3a3;text-transform:uppercase;letter-spacing:.06em}
+</style>
+</helmet>
+<div ref="{{ setRoot }}" tabIndex="0" onKeyDown="{{ onKey }}" style="position: relative; outline: none; min-height: 100vh; background: #1b1b1b; color: #d6d6d6; font-family: Inter, system-ui, sans-serif; font-size: 12px; display: flex; flex-direction: column">
+
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 14px; background: #2b2b2b; border-bottom: 1px solid #111">
+<h1 style="margin: 0; font-size: 13px; font-weight: 600; color: #eee">Test 2</h1>
+<span style="color: #a3a3a3">{{ doneCount }} of {{ songCount }} confirmed</span>
+<div style="flex: 1 1 20px"></div>
+<button onClick="{{ togglePlay }}" title="Space" aria-label="Play or stop from the selection" style="border: 0; background: {{ playBg }}; color: #1b1b1b; min-width: 44px; min-height: 30px; border-radius: 3px; font-weight: 600">{{ playLabel }}</button>
+<button onClick="{{ confirm }}" title="Enter" style="border: 0; background: #5fb85f; color: #102010; min-height: 30px; padding: 0 12px; border-radius: 3px; font-weight: 600">Confirm &amp; next</button>
+<button onClick="{{ togglePipe }}" aria-label="Pipeline settings" aria-expanded="{{ pipeOpenText }}" title="Pipeline settings" style="border: 0; background: {{ pipeBg }}; color: #eee; min-width: 36px; min-height: 30px; border-radius: 3px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg></button>
+</header>
+<sc-if value="{{ pipeOpen }}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; left: 0; right: 0; top: 47px; z-index: 30; max-height: 70vh; overflow: auto; background: rgba(38,38,38,.97); border-bottom: 1px solid #000; box-shadow: 0 12px 28px rgba(0,0,0,.55)"><div style="display: grid; grid-template-columns: repeat(4, minmax(200px, 1fr)); gap: 8px; padding: 10px; min-width: 840px; align-items: start">
+<sc-for list="{{ cards }}" as="st" hint-placeholder-count="4">
+<div style="background: #2e2e2e; border-radius: 3px; padding: 8px; display: flex; flex-direction: column; gap: 5px">
+<div style="font-size: 12px; font-weight: 600; color: #eee"><span style="color: #ffa529">{{ st.n }}</span> {{ st.title }}</div>
+<sc-for list="{{ st.items }}" as="q" hint-placeholder-count="3">
+<label class="lr" style="grid-template-columns: 96px minmax(0, 1fr)">{{ q.label }}<select class="sel" value="{{ q.value }}" onChange="{{ q.set }}"><sc-for list="{{ q.opts }}" as="o" hint-placeholder-count="3"><option value="{{ o }}">{{ o }}</option></sc-for></select></label>
+</sc-for>
+<sc-if value="{{ st.hasEx }}" hint-placeholder-val="{{ false }}"><div style="font-family: ui-monospace, Menlo, monospace; font-size: 11px; color: #ffd27a; background: #222; border-radius: 3px; padding: 6px; line-height: 1.6; white-space: pre-wrap">{{ st.ex }}</div></sc-if>
+<sc-for list="{{ st.stems }}" as="c" hint-placeholder-count="0">
+<div style="display: grid; grid-template-columns: 34px repeat({{ st.ncols }}, minmax(0, 1fr)); gap: 3px; align-items: center">
+<strong style="color: {{ c.color }}; font-size: 10px">({{ c.tag }})</strong>
+<sc-for list="{{ c.cells }}" as="q" hint-placeholder-count="1"><select class="sel" title="{{ q.label }}" aria-label="{{ q.aria }}" value="{{ q.value }}" onChange="{{ q.set }}"><sc-for list="{{ q.opts }}" as="o" hint-placeholder-count="3"><option value="{{ o }}">{{ o }}</option></sc-for></select></sc-for>
+</div>
+</sc-for>
+</div>
+</sc-for>
+<div style="grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+<span style="color: #a3a3a3">Preset</span><select class="sel" style="height: 24px"><option>Preset 1</option><option>Soul / Motown</option><option>Jungle</option></select>
+<button class="tb">Save preset</button><span style="color: #8f8f8f; font-size: 11px">Health check runs first · Trim off</span>
+</div>
+</div></div>
+</sc-if>
+<sc-if value="{{ askOpen }}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; z-index: 40; background: rgba(0,0,0,.55); display: flex; align-items: flex-start; justify-content: center; padding-top: 70px">
+<div role="dialog" aria-label="Before extracting" style="width: min(520px, 92vw); background: #2a2a2a; border: 1px solid #4a4a4a; border-radius: 6px; box-shadow: 0 16px 40px rgba(0,0,0,.6); padding: 16px 18px">
+<div class="cap">{{ ask.title }} · {{ ask.count }} songs · question {{ ask.n }} of {{ ask.total }}</div>
+<div style="height: 3px; background: #3a3a3a; margin: 8px 0 14px; border-radius: 2px"><div style="height: 3px; width: {{ ask.pct }}; background: #ffa529; border-radius: 2px"></div></div>
+<div style="font-size: 16px; color: #fff; font-weight: 600; margin-bottom: 4px">{{ ask.q }}</div>
+<div style="font-size: 12px; color: #a3a3a3; margin-bottom: 12px">{{ ask.help }}</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<sc-for list="{{ ask.opts }}" as="o" hint-placeholder-count="3"><button onClick="{{ o.pick }}" style="text-align: left; border: 1px solid {{ o.bd }}; background: {{ o.bg }}; color: #eee; border-radius: 4px; padding: 8px 10px; min-height: 36px; font-size: 13px">{{ o.label }}</button></sc-for>
+</div>
+<div style="display: flex; gap: 8px; margin-top: 16px; align-items: center">
+<button class="tb" onClick="{{ ask.cancel }}">Cancel</button>
+<div style="flex: 1 1 auto"></div>
+<button class="tb" onClick="{{ ask.back }}" disabled="{{ ask.first }}">Back</button>
+<button onClick="{{ ask.next }}" style="border: 0; background: #ffa529; color: #1b1b1b; min-height: 30px; padding: 0 14px; border-radius: 3px; font-weight: 600">{{ ask.nextLabel }}</button>
+</div>
+</div>
+</div>
+</sc-if>
+
+<div style="display: flex; flex-wrap: wrap; flex: 1 1 auto">
+
+
+
+<main style="flex: 999 1 600px; min-width: 0; padding: 10px; display: flex; flex-direction: column; gap: 8px">
+<section aria-label="Library" style="background: #2b2b2b; border: 1px solid #111; border-radius: 3px; display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; gap: 4px; padding: 6px 10px; border-bottom: 1px solid #111; font-size: 11px; flex-wrap: wrap">
+<sc-for list="{{ crumbs }}" as="c" hint-placeholder-count="3"><button onClick="{{ c.pick }}" style="border: 0; background: transparent; color: {{ c.fg }}; padding: 2px 4px; min-height: 24px">{{ c.name }}</button><span style="color: #666">{{ c.sep }}</span></sc-for>
+</div>
+<div style="display: flex; height: {{ libH }}">
+<div style="flex: 0 0 {{ treeW }}; overflow: auto; padding: 4px 0">
+<sc-for list="{{ folders }}" as="f" hint-placeholder-count="8">
+<button draggable="true" onDragStart="{{ f.drag }}" title="{{ f.tip }}" onClick="{{ f.pick }}" style="display: flex; align-items: center; gap: 6px; width: 100%; cursor: grab; border: 0; text-align: left; padding: 4px 8px 4px {{ f.pad }}; min-height: 26px; background: {{ f.bg }}; color: #e0e0e0; font-size: 12px">
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="{{ f.icon }}" stroke="none"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+<span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 auto">{{ f.name }}</span><span style="color: #777">{{ f.chev }}</span>
+</button>
+</sc-for>
+</div>
+<div role="separator" aria-orientation="vertical" title="Drag to resize" onPointerDown="{{ resizeTree }}" style="flex: 0 0 6px; cursor: col-resize; background: #1a1a1a; border-left: 1px solid #333"></div>
+<div style="flex: 0 0 {{ filesW }}; min-width: 0; overflow: auto">
+<div class="cap" style="padding: 6px 10px">{{ fileCap }}</div>
+<sc-for list="{{ files }}" as="f" hint-placeholder-count="8">
+<div draggable="true" onDragStart="{{ f.drag }}" style="display: flex; align-items: center; gap: 8px; padding: 3px 10px; min-height: 28px; border-top: 1px solid #262626; cursor: grab; background: {{ f.bg }}">
+<svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#9a9a9a" stroke-width="2"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
+<button onClick="{{ f.open }}" title="Click to show · Shift-click or ⌘-click to pick several" style="flex: 1 1 auto; min-width: 0; border: 0; background: transparent; text-align: left; padding: 0; min-height: 26px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: {{ f.fg }}">{{ f.name }}</button>
+<span style="font-size: 10px; color: {{ f.tagC }}">{{ f.tag }}</span>
+<button onClick="{{ f.add }}" aria-label="Add {{ f.name }} to the prep tray" disabled="{{ f.inTray }}" style="border: 0; background: #444; color: #eee; min-width: 26px; min-height: 22px; border-radius: 2px">{{ f.btn }}</button>
+</div>
+</sc-for>
+</div>
+<div role="separator" aria-orientation="vertical" title="Drag to resize" onPointerDown="{{ resizeFiles }}" style="flex: 0 0 6px; cursor: col-resize; background: #1a1a1a; border-left: 1px solid #333"></div>
+<div onDragOver="{{ trayOver }}" onDragLeave="{{ trayLeave }}" onDrop="{{ trayDrop }}" style="flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; background: {{ trayBg }}; outline: {{ trayOutline }}; outline-offset: -3px">
+<div style="display: flex; align-items: center; gap: 8px; padding: 6px 10px">
+<span class="cap" style="flex: 1 1 auto">Prep tray · {{ trayCount }}</span>
+<button class="tb" onClick="{{ startExport }}" title="Rename and tag the reviewed songs">Export batch</button>
+<button class="tb" onClick="{{ toggleUnsure }}" aria-pressed="{{ unsureOnText }}" title="Songs the batch was unsure about" style="background: {{ unsureBg }}; color: {{ unsureFg }}">⚑ Unsure {{ unsureCount }}</button>
+<button onClick="{{ startExtract }}" disabled="{{ noneWaiting }}" style="border: 0; background: {{ startBg }}; color: #1b1b1b; min-height: 28px; padding: 0 12px; border-radius: 3px; font-weight: 600">Start extracting{{ waitText }}</button>
+</div>
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) repeat(5, 40px); padding: 0 10px 4px; font-size: 9px; color: #8f8f8f; text-transform: uppercase; letter-spacing: .05em"><span>Song</span><span>Grid</span><span>Split</span><span>Drop</span><span>Clips</span><span>Name</span></div>
+<div style="flex: 1 1 auto; overflow: auto">
+<sc-for list="{{ tray }}" as="t" hint-placeholder-count="6">
+<button onClick="{{ t.pick }}" disabled="{{ t.locked }}" title="{{ t.why }}" style="display: grid; grid-template-columns: minmax(0, 1fr) repeat(5, 40px); width: 100%; align-items: center; border: 0; border-top: 1px solid #262626; border-left: 3px solid {{ t.edge }}; background: {{ t.bg }}; color: {{ t.fg }}; text-align: left; padding: 0 7px; min-height: 30px; font-size: 12px">
+<span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{ t.name }} <span style="color: #ffb84d; font-size: 10px">{{ t.warn }}</span></span>
+<sc-for list="{{ t.steps }}" as="k" hint-placeholder-count="5"><span style="font-size: 10px; color: {{ k.c }}">{{ k.t }}</span></sc-for>
+</button>
+</sc-for>
+<div style="padding: 10px; color: #777; font-size: 11px; text-align: center">Drop songs or folders here</div>
+</div>
+</div>
+</div>
+</section>
+<div role="separator" aria-orientation="horizontal" title="Drag to resize the library and the waveform" onPointerDown="{{ resizeLib }}" style="height: 8px; margin: -4px 0; cursor: row-resize; display: flex; align-items: center; justify-content: center"><div style="width: 40px; height: 3px; border-radius: 2px; background: #555"></div></div>
+<section aria-label="Track" style="background: #2b2b2b; border: 1px solid #111; border-radius: 3px; display: flex; flex-direction: column">
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid #111">
+<span style="width: 10px; height: 10px; background: #ffa529; border-radius: 2px"></span>
+<strong style="font-size: 13px; color: #f0f0f0">{{ song.name }}</strong>
+<input aria-label="Tempo in BPM" value="{{ tempoText }}" onChange="{{ setTempo }}" style="width: 58px; background: #1e1e1e; color: #ffb84d; border: 1px solid #555; border-radius: 2px; padding: 3px 6px">
+<button class="tb" onClick="{{ halve }}">÷2</button><button class="tb" onClick="{{ double }}">×2</button>
+<select class="sel" style="height: 26px" aria-label="Felt tempo" title="Felt tempo for this song" value="{{ feel }}" onChange="{{ setFeel }}"><option>Feel: auto</option><option>Feel: half time</option><option>Feel: normal</option><option>Feel: double time</option></select>
+<button class="tb" onClick="{{ toggleKick }}" title="Warp marker on the kick of every bar (swung songs)" style="background: {{ kickBg }}">Kick markers {{ kickText }}</button>
+<span style="width: 1px; height: 20px; background: #444"></span>
+<div style="display: flex; gap: 2px"><sc-for list="{{ viewOpts }}" as="o" hint-placeholder-count="3"><button class="seg" onClick="{{ o.pick }}" style="{{ o.st }}">{{ o.label }}</button></sc-for></div>
+<span style="width: 1px; height: 20px; background: #444"></span>
+<button class="tb" onClick="{{ zoomOut }}" aria-label="Zoom out">−</button><button class="tb" onClick="{{ zoomIn }}" aria-label="Zoom in">+</button>
+<button class="tb" onClick="{{ zoomSel }}" title="Zoom to selection">◎</button><button class="tb" onClick="{{ zoomFit }}" title="Whole song">↔</button>
+<span style="color: #a3a3a3">{{ spanText }}</span>
+<div style="flex: 1 1 10px"></div>
+<span style="color: #a3a3a3">{{ selText }}</span>
+<button class="tb" onClick="{{ toggleLaunch }}" aria-expanded="{{ launchOpenText }}" style="background: {{ launchBg }}">Launch ▾</button>
+</div>
+
+<sc-if value="{{ launchOpen }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; gap: 14px; align-items: center; padding: 8px 10px; background: #333; border-bottom: 1px solid #111">
+<span class="cap">Launch · full song</span>
+<label style="display: flex; gap: 6px; align-items: center">Mode <select class="sel" value="{{ launch.mode }}" onChange="{{ setLaunchMode }}"><option>Trigger</option><option>Gate</option><option>Toggle</option><option>Repeat</option></select></label>
+<label style="display: flex; gap: 6px; align-items: center">Quantize <select class="sel" value="{{ launch.q }}" onChange="{{ setLaunchQ }}"><option>Global</option><option>None</option><option>8 Bars</option><option>4 Bars</option><option>2 Bars</option><option>1 Bar</option><option>1/4</option><option>1/8</option><option>1/16</option></select></label>
+<label style="display: flex; gap: 6px; align-items: center"><input type="checkbox" checked="{{ launch.legato }}" onChange="{{ setLegato }}"> Legato</label>
+<label style="display: flex; gap: 6px; align-items: center">Velocity <input value="{{ launch.vel }}" onChange="{{ setVel }}" style="width: 44px; background: #1e1e1e; color: #eee; border: 1px solid #4a4a4a; border-radius: 2px; padding: 2px 4px">%</label>
+<span style="color: #a3a3a3">Stems set their own mode in their row. Defaults come from Settings.</span>
+</div>
+</sc-if>
+
+
+<div style="display: flex">
+<div style="order: 2; flex: 0 0 150px; border-left: 1px solid #111; display: flex; flex-direction: column">
+<div style="height: 64px; border-bottom: 1px solid #111; display: flex; align-items: flex-end; padding: 0 8px 6px" class="cap">Stems</div>
+<div style="height: {{ bodyH }}; display: flex; flex-direction: column">
+<sc-for list="{{ heads }}" as="h" hint-placeholder-count="4">
+<div style="flex: 1 1 0; min-height: 0; overflow: hidden; padding: 4px 6px; border-bottom: 1px solid #1a1a1a; border-right: 3px solid {{ h.color }}; display: flex; flex-direction: column; gap: 2px; background: {{ h.bg }}; opacity: {{ h.op }}">
+<div style="display: flex; align-items: baseline; gap: 4px">
+<button onClick="{{ h.toggle }}" aria-pressed="{{ h.onText }}" title="Show or hide" style="border: 0; background: transparent; color: {{ h.color }}; font-weight: 600; padding: 0; min-height: 18px">({{ h.tag }})</button>
+<span style="font-size: 10px; color: #bdbdbd">{{ h.level }}</span>
+<span title="{{ h.warnTip }}" style="font-size: 10px; color: #ffb84d">{{ h.warn }}</span>
+</div>
+<div style="font-size: 10px; color: #a3a3a3">starts {{ h.start }}</div>
+<label class="lr">Model<select class="sel" value="{{ h.model }}" onChange="{{ h.onModel }}"><option>BS-RoFormer SW</option><option>Leap Xe</option><option>Leftover</option></select></label>
+<label class="lr">Start<select class="sel" value="{{ h.db }}" onChange="{{ h.onDb }}"><option value="-20">−20 dB</option><option value="-30">−30 dB</option><option value="-40">−40 dB</option></select></label>
+<label class="lr">Launch<select class="sel" value="{{ h.launch }}" onChange="{{ h.onLaunch }}"><option>Trigger</option><option>Gate</option><option>Toggle</option><option>Repeat</option></select></label>
+<sc-if value="{{ h.isDrm }}" hint-placeholder-val="{{ false }}">
+<label class="lr">From<select class="sel" value="{{ drums }}" onChange="{{ setDrums }}"><option value="1.1.1">1.1.1 (Drop)</option><option value="Intro">Intro</option></select></label>
+</sc-if>
+</div>
+</sc-for>
+</div>
+</div>
+
+<div ref="{{ setWave }}" onPointerDown="{{ zoomDown }}" onWheel="{{ onWheel }}" style="flex: 1 1 auto; min-width: 0; position: relative; overflow: hidden; background: #1e1e1e; user-select: none; touch-action: none">
+<div aria-hidden="true" style="position: relative; height: 20px; background: #262626; border-bottom: 1px solid #111">
+<sc-for list="{{ ruler }}" as="r" hint-placeholder-count="8"><span style="position: absolute; top: 3px; left: {{ r.left }}; padding-left: 3px; border-left: 1px solid #555; font-size: 10px; color: #a3a3a3; white-space: nowrap">{{ r.label }}</span></sc-for>
+</div>
+<div style="position: relative; height: 18px; background: #262626">
+<button onClick="{{ toggleLoop }}" title="Loop on/off" aria-label="Loop {{ loopText }}" style="position: absolute; top: 2px; height: 14px; left: {{ loopLeft }}; width: {{ loopWidth }}; border: 0; padding: 0; background: {{ loopBrace }}; border-radius: 2px; color: #1b1b1b; font-size: 9px; font-weight: 600">LOOP {{ loopText }}</button>
+</div>
+<div style="position: relative; height: 26px; background: #262626; border-bottom: 1px solid #111">
+<sc-for list="{{ markers }}" as="m" hint-placeholder-count="3">
+<button onPointerDown="{{ m.down }}" title="{{ m.tip }}" aria-label="{{ m.aria }}" style="position: absolute; top: 2px; left: {{ m.left }}; border: 0; padding: 2px 6px; min-height: 20px; border-radius: 0 3px 3px 0; font-size: 10px; font-weight: 600; white-space: nowrap; {{ m.st }}">{{ m.label }}</button>
+</sc-for>
+</div>
+<div onDoubleClick="{{ addWarp }}" style="position: relative; height: {{ bodyH }}; overflow: hidden; cursor: crosshair">
+<sc-for list="{{ grid }}" as="g" hint-placeholder-count="32"><div aria-hidden="true" style="position: absolute; top: 0; bottom: 0; width: 1px; left: {{ g.left }}; background: {{ g.c }}"></div></sc-for>
+<div aria-hidden="true" style="position: absolute; top: 0; bottom: 0; left: {{ loopLeft }}; width: {{ loopWidth }}; background: {{ loopShade }}"></div>
+<sc-for list="{{ segs }}" as="g" hint-placeholder-count="3"><div aria-hidden="true" style="position: absolute; top: 0; bottom: 0; left: {{ g.left }}; width: {{ g.width }}; background: {{ g.bg }}"><span style="position: absolute; bottom: 4px; left: 50%; transform: translateX(-50%); font-size: 10px; color: {{ g.fg }}; white-space: nowrap">{{ g.label }}</span></div></sc-for>
+<sc-for list="{{ layers }}" as="l" hint-placeholder-count="4"><div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: {{ l.top }}; height: {{ l.height }}; border-top: {{ l.border }}">
+<svg viewBox="0 0 1000 100" preserveAspectRatio="none" style="position: absolute; inset: 0; width: 100%; height: 100%; opacity: {{ l.op }}"><path d="{{ l.wave }}" fill="{{ l.fill }}" stroke="{{ l.stroke }}" stroke-width="1.2" vector-effect="non-scaling-stroke"></path></svg>
+<div style="position: absolute; top: 0; bottom: 0; left: 0; width: {{ l.dim }}; background: {{ l.dimBg }}"></div>
+<div style="position: absolute; top: 0; height: {{ l.tickH }}; width: 2px; left: {{ l.dim }}; background: {{ l.tick }}"></div>
+</div></sc-for>
+<div onPointerDown="{{ fillMove }}" title="Fill · drag to move, drag the right edge for length" style="position: absolute; top: 0; bottom: 0; left: {{ fillLeft }}; width: {{ fillWidth }}; background: {{ fillBg }}; border: 1px solid #7fb2ff; box-sizing: border-box; cursor: grab">
+<div onPointerDown="{{ fillStartDrag }}" style="position: absolute; left: -6px; top: 0; bottom: 0; width: 12px; cursor: ew-resize"></div>
+<div onPointerDown="{{ fillEndDrag }}" style="position: absolute; right: -6px; top: 0; bottom: 0; width: 12px; cursor: ew-resize; background: rgba(127,178,255,.35)"></div>
+<span style="position: absolute; top: 4px; left: 4px; font-size: 10px; color: #cfe0ff; white-space: nowrap">{{ fillLen }}</span>
+</div>
+<sc-for list="{{ warps }}" as="w" hint-placeholder-count="3"><div aria-hidden="true" style="position: absolute; top: 0; bottom: 0; width: 0; left: {{ w.left }}; border-left: 1px dotted {{ w.line }}"></div></sc-for>
+<sc-for list="{{ markers }}" as="m" hint-placeholder-count="3"><div aria-hidden="true" style="position: absolute; top: 0; bottom: 0; width: 2px; left: {{ m.left }}; background: {{ m.line }}"></div></sc-for>
+<div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgba(226,195,60,.3)"></div>
+<div aria-hidden="true" style="position: absolute; top: 0; bottom: 0; width: 2px; left: {{ headLeft }}; background: #fff; box-shadow: 0 0 4px #fff"></div>
+<sc-for list="{{ warps }}" as="w" hint-placeholder-count="3">
+<button onPointerDown="{{ w.down }}" onDoubleClick="{{ w.stop }}" title="{{ w.tip }}" aria-label="{{ w.aria }}" style="position: absolute; top: 50%; left: {{ w.left }}; transform: translate(-11px, -11px); width: 22px; height: 22px; border: 0; padding: 0; background: transparent; cursor: ew-resize"><span style="display: block; margin: 4px; width: 14px; height: 14px; border-radius: 7px; background: {{ w.fill }}; box-shadow: 0 0 0 2px {{ w.stroke }}"></span></button>
+</sc-for>
+</div>
+</div>
+</div>
+</section>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { song: 1, tempo: { 0: 99.2, 1: 104.2, 2: 112.0, 3: 96.5, 4: 118.0, 5: 101.0 }, drums: '1.1.1', intro: -4, fillA: 7.25, fillB: 8,
+      warp: [{ id: 'W1', d: 12, o: 12.06 }, { id: 'W2', d: 20, o: 20.1 }], nextW: 3, loop: false, playing: false, pos: 0, sel: 'Drop', done: { 0: true },
+      view: 'Layers', show: { ful: false, drm: true, ton: true, vox: true, fill: true }, p0: -5, span: 32, launchOpen: false, pipeOpen: false, folder: 'Test 3', preview: null, added: [], picked: [], anchor: null, askStep: null, askMode: 'start', exported: false, ans: {}, unsureOnly: false, treeW: 200, filesW: 300, libH: 230, running: false, dragOver: false, feel: 'Feel: auto', kick: false,
+      models: { ful: 'BS-RoFormer SW', drm: 'BS-RoFormer SW', fill: 'BS-RoFormer SW', ton: 'Leftover', vox: 'Leap Xe' },
+      dbs: { ful: '-40', drm: '-20', fill: '-20', ton: '-40', vox: '-40' },
+      pv: { trim: '40 dB under groove', grid: 'Beat This', drift: '1 per 8 bars', tol: '30 ms', snap: '±30 ms', feel: 'Auto', kick: 'Off', loop: '8 bars', loopOn: 'Off', gain: '12 dB under folder', silent: 'Any check', fmt: 'FLAC 24-bit', name: '118_A#m Artist - Song (vox)', bgv: 'Off', bgvTag: '(bgv)' },
+      launch: { mode: 'Trigger', q: 'Global', legato: false, vel: 0 },
+      modes: { ful: 'Complex Pro', drm: 'Beats', fill: 'Beats', ton: 'Complex Pro', vox: 'Complex Pro' },
+      lmodes: { ful: 'Trigger', drm: 'Trigger', fill: 'Gate', ton: 'Trigger', vox: 'Trigger' } };
+    this.setWave = (el) => { this.waveEl = el; };
+    this.setRoot = (el) => { this.rootEl = el; };
+  }
+  componentDidMount() { this.rootEl && this.rootEl.focus({ preventScroll: true }); }
+  componentWillUnmount() { clearInterval(this.timer); this.endDrag && this.endDrag(); }
+  toBar(x, beat) { const S = this.state, r = this.waveEl.getBoundingClientRect(), b = S.p0 + ((x - r.left) / r.width) * S.span; return beat ? Math.round(b * 4) / 4 : b; }
+  track(move) {
+    const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); this.endDrag = null; };
+    this.endDrag = up;
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
+  }
+  resize(e, key, axis, min, max) { e.preventDefault(); const x0 = axis === 'x' ? e.clientX : e.clientY, v0 = this.state[key];
+    this.track((m) => { const d = (axis === 'x' ? m.clientX : m.clientY) - x0; this.setState({ [key]: Math.max(min, Math.min(max, v0 + d)) }); }); }
+  drag(e, sel, apply, free) {
+    if (e.metaKey || e.ctrlKey) return;
+    e.preventDefault(); e.stopPropagation();
+    this.rootEl && this.rootEl.focus({ preventScroll: true });
+    this.setState({ sel });
+    if (!apply || !this.waveEl) return;
+    const start = this.toBar(e.clientX, !free);
+    this.track((ev) => apply(this.toBar(ev.clientX, !free), start));
+  }
+  zoomTo(p0, span) { span = Math.min(64, Math.max(0.125, span)); this.setState({ span, p0: Math.min(40 - span, Math.max(-8, p0)) }); }
+  zoom(e) {
+    if (!(e.metaKey || e.ctrlKey) || !this.waveEl) return;
+    e.preventDefault();
+    const r = this.waveEl.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY;
+    const { p0, span } = this.state, f = (x0 - r.left) / r.width, anchor = p0 + f * span;
+    this.track((ev) => {
+      const sp = Math.min(64, Math.max(0.125, span * Math.exp((ev.clientY - y0) * 0.01)));
+      this.zoomTo(anchor - f * sp - ((ev.clientX - x0) / r.width) * sp, sp);
+    });
+  }
+  selAt() { const S = this.state; return S.sel === 'Intro' ? S.intro : S.sel === 'Fill' ? S.fillA : (S.warp.find((w) => w.id === S.sel) || { d: 0 }).d; }
+  audioAt(b) {
+    const a = [{ d: 0, o: 0 }].concat(this.state.warp).sort((x, y) => x.d - y.d);
+    if (b <= a[0].d) return a[0].o + (b - a[0].d);
+    for (let k = 1; k < a.length; k++) if (b <= a[k].d) return a[k - 1].o + (b - a[k - 1].d) * (a[k].o - a[k - 1].o) / (a[k].d - a[k - 1].d);
+    const l = a[a.length - 1]; return l.o + (b - l.d);
+  }
+  play() {
+    const S = this.state;
+    if (S.playing) { clearInterval(this.timer); this.setState({ playing: false }); return; }
+    const fromFill = S.sel === 'Fill';
+    let pos = this.selAt();
+    this.setState({ playing: true, pos });
+    this.timer = setInterval(() => {
+      const T = this.state;
+      pos += 0.05 * T.tempo[T.song] / 240;
+      if (fromFill && pos >= T.fillB) pos = T.fillA;
+      else if (!fromFill && T.loop && pos >= 8 && pos < 8.2) pos = 0;
+      if (pos > 40) pos = -8;
+      this.setState({ pos });
+    }, 50);
+  }
+  renderVals() {
+    const S = this.state;
+    const FLAGS = { 1: ['tempo', 'tempo at the Drop is 122.8, the whole song reads 105 (over 3% off)'], 2: ['half/double?', 'tempo sits near a ÷2/×2 fold (164 vs 150)'],
+      3: ['no clear Drop', 'flat density, no clear groove start; Drop is a guess'], 4: ['vox low', 'vocal stem is 12 dB under the folder'], 5: ['no clear Drop', 'beat finder and density finder disagree by more than a bar'] };
+    const list = [['My Prerogative', '4.08 s', 'C#m'], ['My Girl', '9.72 s', 'C'], ['Walking u Home', '12.72 s', 'Am'], ['Erykah Badu', '11.92 s', 'Fm'], ['Chic Cheer', '44.10 s', 'Em'], ['Lights On', '107.20 s', 'Gm']];
+    const p0 = S.p0, span = S.span;
+    const pct = (b) => (((b - p0) / span) * 100).toFixed(2) + '%';
+    const fmt = (p) => { const q = Math.round(p * 4), bar = Math.floor(q / 4); return (bar + 1) + '.' + (q - bar * 4 + 1) + '.1'; };
+    const onDown = Math.abs(S.intro - Math.round(S.intro)) < 1e-6;
+    const mk = [
+      { id: 'Intro', at: S.intro, label: onDown ? 'Intro' : 'Pickup', c: '#e8d25a', tip: 'Play point · drag (beats)', apply: (b) => this.setState({ intro: Math.min(b, -0.25) }) },
+      { id: 'Drop', at: 0, label: '1.1.1 Drop', c: '#ffa529', tip: 'Play point · bars count from here' },
+      { id: 'Fill', at: S.fillA, label: 'Fill', c: '#7fb2ff', tip: 'Play point · drag (beats)', apply: (b, st) => { const d = S.fillB - S.fillA, a = S.fillA + (b - st); this.setState({ fillA: a, fillB: a + d }); } }];
+    const markers = mk.map((m) => {
+      const on = S.sel === m.id;
+      return { left: pct(m.at), label: m.label, aria: m.id + ' at ' + fmt(m.at), tip: m.tip, line: on ? '#fff' : m.c,
+        st: 'background:' + m.c + ';color:#141414;cursor:' + (m.apply ? 'grab' : 'pointer') + ';' + (on ? 'outline:2px solid #fff;' : ''),
+        down: (e) => this.drag(e, m.id, m.apply) };
+    });
+    const warps = [{ id: 'Drop', d: 0, fixed: true }].concat(S.warp).map((w) => {
+      const on = S.sel === w.id;
+      return { left: pct(w.d), fill: on ? '#fff3b0' : '#e2c33c', stroke: on ? '#fff' : '#5c4f12', line: on ? '#fff' : 'rgba(226,195,60,.5)',
+        aria: 'Warp marker at ' + fmt(w.d), stop: (e) => e.stopPropagation(), tip: w.fixed ? 'Warp marker on the Drop' : 'Warp marker · drag freely · Delete removes',
+        down: (e) => this.drag(e, w.id, w.fixed ? null : (b, st) => {
+          const others = S.warp.filter((x) => x.id !== w.id).map((x) => x.d).concat([0]);
+          const lo = Math.max(...others.filter((x) => x < w.d).concat([-8])) + 0.01, hi = Math.min(...others.filter((x) => x > w.d).concat([40])) - 0.01;
+          const nd = Math.min(hi, Math.max(lo, w.d + (b - st)));
+          this.setState({ warp: this.state.warp.map((x) => x.id === w.id ? { ...x, d: nd } : x) });
+        }, true) };
+    });
+    const anc = [{ d: 0, o: 0 }].concat(S.warp).sort((x, y) => x.d - y.d), segs = [];
+    for (let k = 1; k < anc.length; k++) {
+      const r = (anc[k].d - anc[k - 1].d) / (anc[k].o - anc[k - 1].o), pc = (r - 1) * 100, mag = Math.min(0.3, Math.abs(pc) * 0.12);
+      segs.push({ left: pct(anc[k - 1].d), width: (((anc[k].d - anc[k - 1].d) / span) * 100).toFixed(2) + '%',
+        bg: Math.abs(pc) < 0.05 ? 'transparent' : (pc > 0 ? 'rgba(90,150,255,' : 'rgba(255,150,60,') + mag.toFixed(2) + ')',
+        label: Math.abs(pc) < 0.05 ? '' : (pc > 0 ? '−' : '+') + Math.abs(pc).toFixed(1) + '%', fg: pc > 0 ? '#bcd3ff' : '#ffd0a6' });
+    }
+    const step = span <= 0.5 ? 0.0625 : span <= 2 ? 0.25 : span <= 8 ? 1 : span <= 16 ? 2 : span <= 40 ? 4 : 8;
+    const lbl = (b) => { const q = Math.round(b * 16), bar = Math.floor(q / 16), r = q - bar * 16; return step < 1 ? (bar + 1) + '.' + (Math.floor(r / 4) + 1) + (step < 0.25 ? '.' + (r % 4 + 1) : '') : String(bar + 1); };
+    const ruler = [], grid = [];
+    for (let b = Math.ceil(p0 / step - 1e-9) * step; b < p0 + span; b += step) ruler.push({ left: pct(b), label: lbl(b) });
+    const g = span <= 3 ? 0.0625 : span <= 12 ? 0.25 : 1;
+    for (let b = Math.ceil(p0 / g) * g; b < p0 + span; b += g) grid.push({ left: pct(b), c: (b * 4) % 1 !== 0 ? '#232323' : b % 1 !== 0 ? '#2a2a2a' : b % 4 === 0 ? '#3a3a3a' : '#2e2e2e' });
+    const detail = span <= 1.5;
+    const path = (amp, seed) => {
+      const N = detail ? 1400 : 700, top = [], bot = [], line = [];
+      for (let i = 0; i <= N; i++) {
+        const b = p0 + (i / N) * span, au = this.audioAt(b), fr = (((au * 4) % 1) + 1) % 1, k = Math.round(au * 64);
+        const env = amp(b), hit = Math.exp(-fr * (detail ? 14 : 5));
+        const x = (i / N * 1000).toFixed(1);
+        if (detail) {
+          const t = au * 4;
+          const osc = Math.sin(2 * Math.PI * t * (6 + seed)) * (0.55 + 0.45 * hit) + 0.5 * hit * Math.sin(2 * Math.PI * t * (41 + 3 * seed)) * Math.exp(-fr * 30);
+          line.push(x + ',' + (50 - env * 46 * osc).toFixed(1));
+        } else {
+          const a = env * (0.55 + 0.45 * hit) * (0.85 + 0.15 * Math.sin(k * 1.7 + seed) * Math.cos(k * 0.37));
+          top.push(x + ',' + (50 - a * 48).toFixed(1)); bot.push(x + ',' + (50 + a * 48).toFixed(1));
+        }
+      }
+      return detail ? 'M' + line.join(' L') : 'M' + top.join(' L') + ' L' + bot.reverse().join(' L') + ' Z';
+    };
+    const inFill = (b) => b >= S.fillA && b < S.fillB;
+    const tonStart = onDown ? S.intro : Math.ceil(S.intro);
+    const drmStart = S.drums === 'Intro' ? S.intro : 0;
+    const vis = (b) => Math.min(100, Math.max(0, ((b - p0) / span) * 100)).toFixed(2) + '%';
+    const defs = [
+      { tag: 'ful', start: 0, color: '#c9c9c9', level: '-7.9 dB', amp: (b) => b < -4.3 ? 0.02 : b < 0 ? 0.22 + 0.06 * Math.sin(b * 9) : inFill(b) ? 0.85 : 0.62 },
+      { tag: 'drm', start: drmStart, color: '#d9b38c', level: '-9.8 dB', amp: (b) => b < -4 ? 0.01 : b < 0 ? 0.12 : inFill(b) ? 0.9 : 0.7 },
+      { tag: 'ton', start: tonStart, color: '#9cc7a4', level: '-11.2 dB', amp: (b) => b < S.intro ? 0.01 : 0.45 },
+      { tag: 'vox', start: 0, color: '#b7a8e0', level: '-27.5 dB', warn: '⚠ −14', warnTip: '14 dB under the median vox in this folder', amp: (b) => b < -0.25 ? 0.01 : 0.2 + 0.25 * Math.abs(Math.sin(b * 0.8)) },
+      { tag: 'fill', start: S.fillA, color: '#7fb2ff', level: '-12.0 dB', amp: (b) => inFill(b) ? 0.85 : 0.01 }];
+    const full = S.view === 'Full' || !!S.preview;
+    const heads = defs.filter((d) => full ? d.tag === 'ful' : d.tag !== 'ful').map((d) => {
+      const on = full || S.show[d.tag];
+      return { tag: d.tag, color: d.color, level: d.level, warn: d.warn || '', warnTip: d.warnTip || '', start: d.tag === 'ful' ? '' : fmt(d.start),
+        op: on ? 1 : 0.45, onText: on ? 'true' : 'false', bg: on ? '#2f2f2f' : '#262626', isDrm: d.tag === 'drm',
+        toggle: () => !full && this.setState({ show: { ...S.show, [d.tag]: !S.show[d.tag] } }),
+        summary: S.models[d.tag] + ' · ' + S.dbs[d.tag] + ' dB · ' + S.modes[d.tag] + ' · ' + S.lmodes[d.tag],
+        model: S.models[d.tag], onModel: (e) => this.setState({ models: { ...S.models, [d.tag]: e.target.value } }),
+        db: S.dbs[d.tag], onDb: (e) => this.setState({ dbs: { ...S.dbs, [d.tag]: e.target.value } }),
+        mode: S.modes[d.tag], onMode: (e) => this.setState({ modes: { ...S.modes, [d.tag]: e.target.value } }),
+        launch: S.lmodes[d.tag], onLaunch: (e) => this.setState({ lmodes: { ...S.lmodes, [d.tag]: e.target.value } }) };
+    });
+    const shown = full ? defs.slice(0, 1) : defs.filter((d) => d.tag !== 'ful' && S.show[d.tag]);
+    const lanes = S.view === 'Lanes', nL = Math.max(1, shown.length);
+    const layers = shown.map((d, k) => ({ wave: path(d.amp, k), fill: detail ? 'none' : d.color, stroke: detail ? d.color : 'none',
+      op: lanes || full ? 1 : 0.7, top: lanes ? (k * 100 / nL).toFixed(2) + '%' : '0%', height: lanes ? (100 / nL).toFixed(2) + '%' : '100%',
+      border: lanes && k ? '1px solid #111' : '0', dim: vis(d.start), dimBg: lanes && !full ? 'rgba(20,20,20,.6)' : 'transparent',
+      tick: full ? 'transparent' : d.color, tickH: lanes ? '100%' : '14px' }));
+    const head = S.playing ? S.pos : this.selAt();
+    const beats = Math.round((S.fillB - S.fillA) * 4);
+    const selWarp = S.warp.some((w) => w.id === S.sel);
+    const t = S.tempo[S.song];
+    const out = {
+      songCount: list.length, doneCount: Object.keys(S.done).length, setRoot: this.setRoot, setWave: this.setWave,
+      onKey: (e) => { const tg = e.target.tagName; if (tg === 'INPUT' || tg === 'SELECT') return;
+        if (e.key === ' ' || e.code === 'Space') { e.preventDefault(); this.play(); }
+        if ((e.key === 'Delete' || e.key === 'Backspace') && selWarp) { e.preventDefault(); this.setState({ warp: S.warp.filter((w) => w.id !== S.sel), sel: 'Drop' }); } },
+      addWarp: (e) => { if (!this.waveEl) return; const b = this.toBar(e.clientX, false); if (Math.abs(b) < 0.02 || S.warp.some((w) => Math.abs(w.d - b) < 0.02)) return;
+        const id = 'W' + S.nextW; this.setState({ warp: S.warp.concat([{ id, d: b, o: this.audioAt(b) }]), nextW: S.nextW + 1, sel: id }); },
+      zoomDown: (e) => this.zoom(e),
+      onWheel: (e) => { if (!this.waveEl) return; const r = this.waveEl.getBoundingClientRect(), f = (e.clientX - r.left) / r.width;
+        if (e.ctrlKey || e.metaKey) { const sp = Math.min(64, Math.max(0.125, span * Math.exp(e.deltaY * 0.01))); this.zoomTo(p0 + f * span - f * sp, sp); }
+        else if (Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.shiftKey) this.zoomTo(p0 + ((e.deltaX || e.deltaY) / r.width) * span, span); },
+      zoomIn: () => this.zoomTo(p0 + span / 4, span / 2), zoomOut: () => this.zoomTo(p0 - span / 2, span * 2),
+      zoomFit: () => this.zoomTo(-5, 32), zoomSel: () => this.zoomTo(this.selAt() - 0.25, 0.5),
+      spanText: span >= 2 ? Math.round(span) + ' bars' : span >= 0.25 ? Math.round(span * 4) + ' beats' : Math.round(span * 16) + ' 16ths',
+      ...(() => {
+        const FS = { 'Music Stems': [], 'Electronic': [], 'Hip Hop': [], 'Motown': [], 'Full Mixes': ['Marvin Gaye - Whats Going On', 'Stevie Wonder - Superstition', 'Supremes - Baby Love', 'Four Tops - Reach Out', 'Smokey Robinson - Tracks of My Tears'],
+          'R&B': [], 'Test': ['Lucille', 'Lonesome Road', 'You Send Me', 'Nobody', 'Jumpin'], 'Test 2': list.map((x) => x[0]).concat(['Green Onions', 'Q - Bass', 'Barry White - Intro']),
+          'Test 3': ["Stevie Wonder - Isn't She Lovely", 'Curtis Mayfield - Mr. Welfare Man', 'Erykah Badu - Kiss Me On My Neck', 'The Man With No Name - Stars', 'Barry White - Your Love So Good'] };
+        const tree = [['Music Stems', 0], ['Electronic', 1], ['Hip Hop', 1], ['Motown', 1], ['Full Mixes', 2], ['R&B', 1], ['Test', 1], ['Test 2', 1], ['Test 3', 1]];
+        const parents = { 'Full Mixes': ['Music Stems', 'Motown'] };
+        const pathOf = (f) => f === 'Music Stems' ? ['Andy 4TB', 'Music Stems'] : ['Andy 4TB', 'Music Stems'].concat(parents[f] ? parents[f].slice(1) : [], [f]);
+        const crumbsArr = ['Volumes'].concat(pathOf(S.folder));
+        const ready = list.map((x) => x[0]);
+        const inTray = (n) => ready.includes(n) || S.added.some((x) => x.name === n);
+        const addMany = (ns) => { const cur = this.state.added, have = (n) => ready.includes(n) || cur.some((x) => x.name === n);
+          const nw = ns.filter((n, k) => !have(n) && ns.indexOf(n) === k).map((n) => ({ name: n, st: 'waiting' })); if (nw.length) this.setState({ added: cur.concat(nw) }); };
+        const addOne = (n) => addMany([n]);
+        const under = (n) => { const k = tree.findIndex((t) => t[0] === n), d = tree[k][1], out = [n];
+          for (let j = k + 1; j < tree.length && tree[j][1] > d; j++) out.push(tree[j][0]); return out; };
+        const songsIn = (n) => under(n).reduce((a, f) => a.concat(FS[f] || []), []);
+        const setDrag = (e, ns) => { e.dataTransfer.setData('text/plain', JSON.stringify(ns)); e.dataTransfer.effectAllowed = 'copy'; };
+        const files = FS[S.folder] || [];
+        const waiting = S.added.filter((x) => x.st === 'waiting').length;
+        const stepRow = (st) => st === 'running' ? [['●', '#7fb2ff'], ['–', '#6f6f6f'], ['–', '#6f6f6f'], ['–', '#6f6f6f'], ['–', '#6f6f6f']]
+          : [[st === 'queued' ? 'queued' : 'wait', '#a3a3a3'], ['–', '#6f6f6f'], ['–', '#6f6f6f'], ['–', '#6f6f6f'], ['–', '#6f6f6f']];
+        return {
+          crumbs: crumbsArr.map((n, k) => ({ name: n, sep: k < crumbsArr.length - 1 ? '›' : '', fg: k === crumbsArr.length - 1 ? '#fff' : '#a3a3a3', pick: () => FS[n] !== undefined && this.setState({ folder: n }) })),
+          folders: tree.map(([n, d]) => ({ name: n, pad: (8 + d * 14) + 'px', bg: S.folder === n ? '#3d3d3d' : 'transparent', icon: S.folder === n ? '#ffa529' : '#7a9cc6', chev: (FS[n] || []).length ? '›' : '', pick: () => this.setState({ folder: n, picked: [], anchor: null }),
+            tip: 'Drag into the prep tray to add all ' + songsIn(n).length + ' songs', drag: (e) => setDrag(e, songsIn(n)) })),
+          fileCap: S.picked.length > 1 ? S.picked.length + ' selected · drag any of them into the tray' : S.folder + ' · ' + files.length + ' files · Shift-click to pick several',
+          files: files.map((n) => ({ name: n, inTray: inTray(n), btn: inTray(n) ? '✓' : '+', tag: ready.includes(n) ? 'stems ready' : inTray(n) ? 'in tray' : '', tagC: ready.includes(n) ? '#8fd18f' : '#a3a3a3',
+            add: () => addMany(S.picked.includes(n) && S.picked.length > 1 ? S.picked : [n]),
+            bg: S.picked.includes(n) && S.picked.length > 1 ? '#2b4466' : S.preview === n ? '#3a3a3a' : 'transparent', fg: S.preview === n ? '#ffb84d' : '#e0e0e0',
+            open: (e) => {
+              if (e && e.shiftKey && S.anchor !== null && files.includes(S.anchor)) { const a = files.indexOf(S.anchor), b = files.indexOf(n); this.setState({ picked: files.slice(Math.min(a, b), Math.max(a, b) + 1) }); return; }
+              if (e && (e.metaKey || e.ctrlKey)) { this.setState({ picked: S.picked.includes(n) ? S.picked.filter((x) => x !== n) : S.picked.concat([n]), anchor: n }); return; }
+              const k = ready.indexOf(n); this.setState(Object.assign({ picked: [n], anchor: n }, k >= 0 ? { song: k, preview: null, sel: 'Drop' } : { preview: n, sel: 'Drop', p0: -5, span: 32 })); },
+            drag: (e) => setDrag(e, S.picked.includes(n) ? S.picked : [n]) })),
+          trayOver: (e) => { e.preventDefault(); if (!S.dragOver) this.setState({ dragOver: true }); },
+          trayLeave: () => this.setState({ dragOver: false }),
+          trayDrop: (e) => { e.preventDefault(); const raw = e.dataTransfer.getData('text/plain'); this.setState({ dragOver: false }); if (!raw) return; let ns; try { ns = JSON.parse(raw); } catch (x) { ns = [raw]; } addMany(Array.isArray(ns) ? ns : [raw]); },
+          trayBg: S.dragOver ? '#30343c' : 'transparent', trayOutline: S.dragOver ? '2px dashed #7fb2ff' : '0',
+          trayCount: (ready.length + S.added.length) + ' songs', noneWaiting: waiting === 0, waitText: waiting ? ' (' + waiting + ')' : '', startBg: waiting ? '#ffa529' : '#555',
+          startExtract: () => this.setState({ askStep: 0, askMode: 'start', pipeOpen: false }),
+          startExport: () => this.setState({ askStep: 0, askMode: 'export', pipeOpen: false }),
+          libH: S.libH + 'px', treeW: S.treeW + 'px', filesW: S.filesW + 'px',
+          resizeTree: (e) => this.resize(e, 'treeW', 'x', 120, 420), resizeFiles: (e) => this.resize(e, 'filesW', 'x', 160, 700), resizeLib: (e) => this.resize(e, 'libH', 'y', 120, 600),
+          askOpen: S.askStep !== null,
+          ask: (() => {
+            const EXP = S.askMode === 'export';
+            const QS = [
+              ['drm', 'Where should drum clips start?', 'The drum file keeps everything; this only sets the clip start.', ['On the Drop (1.1.1)', 'On the Intro', 'On the first drum hit\'s downbeat']],
+              ['vt', 'Where should vocal and tonal clips start?', 'Clips always start on a bar\'s 1.', ['First downbeat of their first sound', 'On the Drop (1.1.1)', 'On the Intro']],
+              ['pick', 'A pickup just before the 1?', 'The pickup audio always stays in the file.', ['Start on the next 1', 'Start on the pickup\'s bar']],
+              ['feel', 'Felt tempo for these songs?', 'Sets halving/doubling of the grid tempo.', ['Auto per song', 'Half time', 'Normal', 'Double time']],
+              ['fill', 'Cut drum fills into their own (fill) files?', 'You mark fills in the track view.', ['Yes', 'No']],
+              ['loop', 'Loop brace from the Drop?', 'Written to every clip; loop stays off until you turn it on in Live.', ['8 bars', '4 bars', '16 bars', 'None']]];
+            const QE = [
+              ['tLive', 'Write Live browser tags?', 'Live must be closed while tags are written. Tags are keyed by file name, so they go on after the rename.', ['Yes', 'No']],
+              ['tSet', 'Which tags?', 'Key is one tag, like Key|A#m.', ['Key, stem type, feel, instrument, vocal type, era', 'Key and stem type only', 'Everything, plus tone, width, swing, loopable']],
+              ['tVoc', 'Vocal type on vox stems?', 'Only Male, Female, Group or Rap.', ['On', 'Off']],
+              ['tUnsure', 'When the app isn\'t sure of a tag?', '', ['Use one shared Other tag', 'Leave it off']],
+              ['tFile', 'Write file tags (FLAC) too?', 'Artist, title, key and BPM inside the file.', ['Yes, keep Mixed In Key\'s', 'Yes, replace with the app\'s', 'No']],
+              ['tFlagged', 'Songs still flagged ⚑ unsure?', '', ['Export them anyway', 'Hold them back']]];
+            const Q = EXP ? QE : QS;
+            const i = S.askStep || 0, last = i >= Q.length, cur = Q[Math.min(i, Q.length - 1)], ans = S.ans;
+            const val = (k, o) => ans[k] || o[0];
+            const waitingN = EXP ? list.length : S.added.filter((x) => x.st === 'waiting').length;
+            return { title: EXP ? 'Before exporting' : 'Before extracting', count: waitingN, n: Math.min(i + 1, Q.length + 1), total: Q.length + 1, pct: Math.round((i + 1) / (Q.length + 1) * 100) + '%',
+              q: last ? (EXP ? 'Ready to export' : 'Ready to run') : cur[1],
+              help: last && EXP ? 'Renames the files (with their .asd), then writes the tags. Nothing changes the warp.' : last ? 'The whole folder runs without stopping, using suggested Drops. Afterwards open any song here to change its Drop, Intro, warp or stem starts.' : cur[2],
+              opts: last ? Q.map((x) => ({ label: x[1].replace('?', '') + ':  ' + val(x[0], x[3]), bd: '#3a3a3a', bg: 'transparent', pick: () => this.setState({ askStep: Q.indexOf(x) }) }))
+                : cur[3].map((o) => { const on = val(cur[0], cur[3]) === o; return { label: o, bd: on ? '#ffa529' : '#4a4a4a', bg: on ? '#3d3426' : '#333', pick: () => this.setState({ ans: { ...ans, [cur[0]]: o } }) }; }),
+              first: i === 0, nextLabel: last ? (EXP ? 'Close Live and export' : 'Start extracting') : 'Next',
+              back: () => this.setState({ askStep: Math.max(0, i - 1) }), cancel: () => this.setState({ askStep: null }),
+              next: () => last ? (EXP ? this.setState({ askStep: null, exported: true }) : this.renderVals().runExtract()) : this.setState({ askStep: i + 1 }) };
+          })(),
+          runExtract: () => this.setState({ askStep: null, added: this.state.added.map((x, k) => x.st === 'waiting' ? { ...x, st: k === 0 || !this.state.added.some((y) => y.st === 'running') && k === this.state.added.findIndex((y) => y.st === 'waiting') ? 'running' : 'queued' } : x) }),
+          unsureCount: list.filter((x, i) => FLAGS[i] && !S.done[i]).length, unsureOnText: S.unsureOnly ? 'true' : 'false',
+          unsureBg: S.unsureOnly ? '#ffa529' : '#444', unsureFg: S.unsureOnly ? '#1b1b1b' : '#ffb84d', toggleUnsure: () => this.setState({ unsureOnly: !S.unsureOnly }),
+          tray: list.map((s, i) => ({ i, name: s[0], locked: false, bg: i === S.song && !S.preview ? '#3a3a3a' : 'transparent', edge: i === S.song && !S.preview ? '#ffa529' : 'transparent', fg: '#e6e6e6',
+            warn: FLAGS[i] && !S.done[i] ? '⚑ ' + FLAGS[i][0] : '', why: FLAGS[i] && !S.done[i] ? 'Unsure: ' + FLAGS[i][1] : 'Processed', pick: () => this.setState({ song: i, sel: 'Drop', preview: null }),
+            steps: [['✓', '#8fd18f'], ['✓', '#8fd18f'], FLAGS[i] && !S.done[i] ? ['check', '#ffa529'] : ['✓', '#8fd18f'], ['✓', '#8fd18f'], S.exported ? ['✓', '#8fd18f'] : ['–', '#6f6f6f']].map(([t, c]) => ({ t, c })) }))
+            .filter((r) => !S.unsureOnly || (FLAGS[r.i] && !S.done[r.i]))
+            .concat(S.added.map((x) => ({ name: x.name, locked: true, bg: 'transparent', edge: 'transparent', fg: '#9a9a9a', warn: '', pick: null, steps: stepRow(x.st).map(([t, c]) => ({ t, c })) })))
+        };
+      })(),
+      pipeOpen: S.pipeOpen, pipeOpenText: S.pipeOpen ? 'true' : 'false', pipeBg: S.pipeOpen ? '#5a5a5a' : '#444', togglePipe: () => this.setState({ pipeOpen: !S.pipeOpen }),
+      songs: list.map((s, i) => ({ name: s[0], drop: s[1], key: s[2], bpm: S.tempo[i].toFixed(1), status: S.done[i] ? 'Confirmed' : 'Suggested',
+        dot: S.done[i] ? '#5fb85f' : '#ffa529', bg: i === S.song ? '#353535' : 'transparent', edge: i === S.song ? '#ffa529' : 'transparent',
+        warn: i === 1 ? '⚠ vox low' : '', warnC: '#ffb84d', pick: () => this.setState({ song: i, sel: 'Drop' }) })),
+      song: { name: S.preview ? S.preview + ' · full song, not split yet' : list[S.song][0] },
+      tempoText: t.toFixed(2),
+      setTempo: (e) => { const v = parseFloat(e.target.value); if (v > 0) this.setState({ tempo: { ...S.tempo, [S.song]: v } }); },
+      halve: () => this.setState({ tempo: { ...S.tempo, [S.song]: t / 2 } }),
+      double: () => this.setState({ tempo: { ...S.tempo, [S.song]: t * 2 } }),
+      viewOpts: ['Full', 'Layers', 'Lanes'].map((l) => ({ label: l, pick: () => this.setState({ view: l }), st: S.view === l ? 'background:#ffa529;color:#1b1b1b' : 'background:#444;color:#e0e0e0' })),
+      heads, layers, bodyH: (full ? 360 : Math.max(360, (lanes ? shown.length : 4) * 150)) + 'px',
+      pipeOpen: S.pipeOpen, pipeOpenText: S.pipeOpen ? 'true' : 'false', pipeBg: S.pipeOpen ? '#5a5a5a' : '#444', togglePipe: () => this.setState({ pipeOpen: !S.pipeOpen, launchOpen: false }),
+      cards: (() => {
+        const item = ([k, label, opts]) => ({ label, opts, value: S.pv[k], set: (e) => this.setState({ pv: { ...S.pv, [k]: e.target.value } }) });
+        const stemRows = (cols) => defs.filter((d) => d.tag !== 'ful').map((d) => ({ tag: d.tag, color: d.color, cells: cols.map(([label, key, opts]) => ({ label, opts, value: S[key][d.tag], aria: label + ' for ' + d.tag, set: (e) => this.setState({ [key]: { ...S[key], [d.tag]: e.target.value } }) })) }));
+        return [
+          { n: '1', title: 'Grid', ncols: 1, stems: [], note: 'Beats, the 1 and drift markers. Felt tempo and kick markers are per song, in the bar above.',
+            items: [['grid', 'Beat finder', ['Beat This', 'MIK tempo only']], ['drift', 'Drift markers', ['1 per 4 bars', '1 per 8 bars', '1 per 16 bars', 'None']], ['tol', 'Drift tolerance', ['15 ms', '30 ms', '50 ms']], ['snap', 'Snap markers to hits', ['Off', '±15 ms', '±30 ms']]].map(item) },
+          { n: '2', title: 'Split', ncols: 1, note: 'Folder defaults per stem; change one song in its stem row.',
+            items: [['silent', 'Silent stem check', ['Any check', 'All checks', 'Off']], ['fmt', 'Format', ['FLAC 24-bit', 'FLAC 16-bit', 'WAV 24-bit']]].map(item),
+            stems: stemRows([['Model', 'models', ['BS-RoFormer SW', 'Leap Xe', 'Leftover']]]) },
+          { n: '3', title: 'Clips', ncols: 2, note: 'Stems are never warped on their own: they always carry the full song\'s warp. Per stem: start dB and launch.',
+            items: [['loop', 'Loop length from Drop', ['4 bars', '8 bars', '16 bars']], ['loopOn', 'Loop on by default', ['Off', 'On']], ['gain', 'Gain warning', ['6 dB under folder', '12 dB under folder', '18 dB under folder']]].map(item),
+            stems: stemRows([['Start', 'dbs', ['-20', '-30', '-40']], ['Launch', 'lmodes', ['Trigger', 'Gate', 'Toggle', 'Repeat']]]) },
+          (() => { const v = (k, d) => S.pv[k] || d;
+            const order = v('nOrder', 'BPM_Key Artist - Song (tag)'), ks = v('nKey', 'A#m'), bpm = v('nBpm', 'Whole (118)'), clash = v('nClash', 'V2'), off = v('nOff', 'On (+1)'), art = v('nArt', 'Plain (no apostrophes/accents)');
+            const key = ks === 'A#m' ? 'A#m' : ks === 'A#min' ? 'A#min' : ks === 'Bbm' ? 'Bbm' : '3A';
+            const b = bpm.startsWith('Whole') ? '118' : bpm.startsWith('2') ? '117.86' : '118';
+            const a = art.startsWith('Plain') ? 'Dangelo' : "D'Angelo";
+            const one = (tag, extra) => { const head = order.startsWith('BPM') ? b + '_' + key + ' ' : order.startsWith('Key') ? key + '_' + b + ' ' : '';
+              const tail = order === 'Artist - Song - BPM_Key (tag)' ? ' - ' + b + '_' + key : order === 'Artist - Song - Key_BPM (tag)' ? ' - ' + key + '_' + b : order.startsWith('Artist') ? ' - ' + key : '';
+              return head + a + ' - Brown Sugar' + tail + extra + ' (' + tag + ')'; };
+            const ex = [one('drm', ''), one('vox', off.startsWith('On') ? ' +1' : ''), one('ton', ''), one('ton', ' ' + (clash === 'V2' ? 'V2' : clash === 'Alt 2' ? 'Alt 2' : '(2)'))].join('\n');
+            return { n: '4', title: 'Name', ncols: 1, stems: [], hasEx: true, ex,
+              items: [['nOrder', 'Order', ['BPM_Key Artist - Song (tag)', 'Key_BPM Artist - Song (tag)', 'Artist - Song - BPM_Key (tag)', 'Artist - Song - Key_BPM (tag)', 'Artist - Song - Key (tag)']],
+                ['nKey', 'Key style', ['A#m', 'A#min', 'Bbm', 'Camelot (3A)']], ['nBpm', 'BPM', ['Whole (118)', '2 decimals (117.86)']],
+                ['nOff', 'Beat offset', ['On (+1)', 'Off']], ['nClash', 'Duplicates', ['V2', 'Alt 2', '(2)']],
+                ['nArt', 'Artist names', ['Plain (no apostrophes/accents)', 'Keep as tagged']], ['nWhen', 'Rename', ['Last, after review', 'Off']]].map(item) }; })()];
+      })(),
+      feel: S.feel, setFeel: (e) => this.setState({ feel: e.target.value }), toggleKick: () => this.setState({ kick: !S.kick }),
+      kickBg: S.kick ? '#ffa529' : '#444', kickText: S.kick ? 'on' : 'off',
+      mcols: defs.filter((d) => d.tag !== 'ful').map((d) => ({ tag: d.tag, color: d.color })),
+      mrows: [['Model', 'models', ['BS-RoFormer SW', 'Leap Xe', 'Leftover']], ['Start dB', 'dbs', ['-20', '-30', '-40']],
+        ['Launch', 'lmodes', ['Trigger', 'Gate', 'Toggle', 'Repeat']]]
+        .map(([label, key, opts]) => ({ label, opts, cells: ['drm', 'ton', 'vox', 'fill'].map((tg) => ({ value: S[key][tg], aria: label + ' for ' + tg, set: (e) => this.setState({ [key]: { ...S[key], [tg]: e.target.value } }) })) })), markers, warps, segs, ruler, grid,
+      drums: S.drums, setDrums: (e) => this.setState({ drums: e.target.value }),
+      launchOpen: S.launchOpen, launchOpenText: S.launchOpen ? 'true' : 'false', launchBg: S.launchOpen ? '#5a5a5a' : '#444',
+      toggleLaunch: () => this.setState({ launchOpen: !S.launchOpen, pipeOpen: false }), launch: S.launch,
+      setLaunchMode: (e) => this.setState({ launch: { ...S.launch, mode: e.target.value } }),
+      setLaunchQ: (e) => this.setState({ launch: { ...S.launch, q: e.target.value } }),
+      setLegato: (e) => this.setState({ launch: { ...S.launch, legato: e.target.checked } }),
+      setVel: (e) => this.setState({ launch: { ...S.launch, vel: e.target.value } }),
+      selText: (S.sel === 'Intro' ? (onDown ? 'Intro' : 'Pickup') : S.sel === 'Drop' ? 'Drop' : S.sel === 'Fill' ? 'Fill' : 'Warp') + ' · ' + (selWarp ? this.selAt().toFixed(3) : fmt(this.selAt())),
+      loopLeft: pct(0), loopWidth: ((8 / span) * 100).toFixed(2) + '%', toggleLoop: () => this.setState({ loop: !S.loop }),
+      loopBrace: S.loop ? '#ffa529' : '#5a5a5a', loopShade: S.loop ? 'rgba(255,165,41,.08)' : 'transparent', loopText: S.loop ? 'ON' : 'OFF',
+      fillLeft: pct(S.fillA), fillWidth: (((S.fillB - S.fillA) / span) * 100).toFixed(2) + '%', fillLen: 'Fill · ' + beats + (beats === 1 ? ' beat' : ' beats'),
+      fillBg: S.sel === 'Fill' ? 'rgba(120,170,255,.22)' : 'rgba(120,170,255,.12)',
+      fillMove: (e) => this.drag(e, 'Fill', (b, st) => { const d = S.fillB - S.fillA, a = S.fillA + (b - st); this.setState({ fillA: a, fillB: a + d }); }),
+      fillStartDrag: (e) => this.drag(e, 'Fill', (b) => this.setState({ fillA: Math.min(b, S.fillB - 0.25) })),
+      fillEndDrag: (e) => this.drag(e, 'Fill', (b) => this.setState({ fillB: Math.max(b, S.fillA + 0.25) })),
+      togglePlay: () => this.play(),
+      playLabel: S.playing ? '■' : '▶', playBg: S.playing ? '#ffa529' : '#d6d6d6', headLeft: pct(head),
+      confirm: () => { const d = { ...S.done, [S.song]: true }; const nx = list.findIndex((x, i) => FLAGS[i] && !d[i]); this.setState({ done: d, song: nx >= 0 ? nx : Math.min(S.song + 1, list.length - 1), sel: 'Drop', preview: null }); }
+    };
+    return out;
+  }
+}
+</script>
+</body>
+</html>

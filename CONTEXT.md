@@ -39,9 +39,16 @@ Architecture decisions live in `docs/adr/`.
 
 ### Warping
 
+- **Drop** (Andy 2026-12-11): 1.1.1 of the full song: the first downbeat where the groove is set, with drums and bass playing together. Every other marker is counted back from it in whole bars. Found by the app and confirmed or moved by Andy in the review page.
+- **Intro**: The first downbeat of the intro, on the Drop's grid, saved as a labelled warp marker ("Intro" or "Pickup"). An abstract intro with no groove uses its first sound.
+- **Pickup**: An intro (or a stem) whose first sound is on the "and" or in a bar's last beat. Its clip starts on the next 1; the pickup stays in the file before it.
+- **Fill**: A drum fill before the Drop. Andy marks where it starts; it's cut from there to the next downbeat (or a chosen number of beats) into its own `(fill)` file, on the Drop's grid (ADR 0067).
+- **tonA / tonB**: 8-bar loop files cut from the tonal stem at the song's lower-energy (A, often a verse) and higher-energy (B, often a chorus) sections, found from the full song's busyness at its biggest energy shift (ADR 0073).
+- **Drum start**: Where the drum stem's clip starts, chosen per song: the Intro or 1.1.1 (ADR 0067).
+- **Review page**: `tools/review/server.py`: one song at a time, suggested Drop, nudge by beat/bar or click, set Intro (none/downbeat/pickup), play from the Drop with a click, confirm; Apply rewrites the warps from the marks.
 - **Downbeat**: Beat 1 of a bar.
 - **First downbeat**: The first downbeat of the song's main groove. A fill or pickup before it does not count.
-- **1.1.1**: Bar 1, beat 1 in Ableton. Each stem has its own: placed on the first downbeat inside that stem, so every stem launches on bar 1. Any fill or pickup before it plays ahead of bar 1. Stems of one song do not share a bar count.
+- **1.1.1**: Bar 1, beat 1 in Ableton. For existing stems (ADR 0033/0034) each stem has its own. For new folders, stems follow the full track's grid (see Stem 1.1.1 below).
 - **Trusted / shaky stem**: Trusted when the detected tempo fits the filename BPM (allowing half, double or dotted time) and the drums need a marker on at most half the bars; otherwise shaky (ADR 0033).
 - **Drift marker**: A warp marker on a bar downbeat, added only where a trusted stem's beats would sit more than 30 ms off the grid (ADR 0033).
 - **Section marker**: A warp marker on the downbeat that starts a song section (verse, chorus, bridge, outro). Used only for shaky stems (ADR 0033).
@@ -52,11 +59,15 @@ Architecture decisions live in `docs/adr/`.
 - **Working copy**: The folders copied to the 2TB for the 16" to warp. Only their `.asd` files come back (ADR 0032).
 - **Warp-first order**: For new folders: MIK scan, health check, duplicates, downbeats, full-track warp (with upload in parallel), split, stem warp + silence strip, rename (ADR 0042).
 - **Full-track warp**: The warp saved on a song's full track in Live. The only warp that is found or fixed by hand; every stem copies it from the saved `.asd` (ADR 0035, 0040).
-- **Listen list**: Songs whose full-track warp is doubtful (Beat This disagrees with MIK's tempo by over 2%, or shaky). Their stems wait until Andy saves the full track in Live (ADR 0037, 0040).
+- **Listen list**: Songs whose full-track warp is doubtful (Beat This disagrees with MIK's tempo by over 2%, or shaky). In the app they get 1.1.1 on the first beat, their stems follow, and Andy fixes them in the page (ADR 0045, 0047; replaces the wait in ADR 0040).
 - **Stem 1.1.1 (warp-first)**: The first full-track downbeat at or after the stem's first sound above -20 dBFS. A pickup before it stays in the file but before 1.1.1; the audio is cut at the first sound (ADR 0036).
 - **MIK decimal tempo**: Mixed In Key's unrounded tempo, used as the full track's Seg. BPM after halftime folding (ADR 0037).
 - **Modal Volume**: Cloud storage the full tracks are uploaded to before a burst of GPUs splits them (ADR 0039).
 - **Warp log**: The record on the 4TB of every file whose warp came back, with the name, BPM and trim it was warped at. A file needs warping when it has no entry or any of the three has changed (ADR 0032).
+- **Lesson**: A song whose Drop Andy saved or confirmed in review. Moved and confirmed Drops both count; the finder's numbers are fitted to all lessons (ADR 0071).
+- **Re-fix**: After a lesson, the app re-finds Drops on unconfirmed songs with a very similar error and shows "N songs re-fixed" with undo (ADR 0071).
+- **Preset**: A folder's whole recipe: Beat finder numbers plus Grid, Stems and Clips settings (not names). Each folder has its own copy; another folder can start from it (ADR 0071, 0072).
+- **Replace list**: Damaged files set aside by the health check before a batch. They aren't flags (ADR 0071).
 
 ## Scope
 
@@ -65,11 +76,11 @@ Architecture decisions live in `docs/adr/`.
 - New folders follow the warp-first order (ADR 0042); existing stems keep the per-stem warp rules (ADR 0033, 0034).
 - Main job: batch processing a library already scanned by Mixed In Key, through Rename, Stem split and Silence strip (ADR 0004, 0015).
 - Cloud GPU: Modal, L4 by default (ADR 0005, 0018).
-- Stem format: MP3 320 kbps, 44.1 kHz by default; FLAC optional (ADR 0018, replaces ADR 0009).
-- Files named `<type> <key> - <BPM> <Artist> - <Song>`, e.g. `tonal Amin - 113 Sade - Mr Wrong.mp3`; types `full`, `vocals`, `tonal`, `drums`; BPM folded into 70-180, first artist only, no other numbers, clashes get `(Alt)` (ADR 0023, 0025).
+- Stem format: FLAC or WAV songs in, FLAC stems out; MP3 and other lossy files are flagged, not processed (ADR 0057).
+- File names follow ADR 0029 and later naming decisions (tag at the end: `(drm)`, `(vox)`, `(ton)`, `(ful)`). In the app, the BPM is the felt drum tempo within one 60-180 range, with the feel as a Live tag (ADR 0053).
 - Library laid out as `Music Stems/<Genre>/<Subgenre>/`, full songs and stems mixed, no artist or stem-type folders (ADR 0026).
 - Separation model: BS-RoFormer (lucidrains implementation) pinned at 0.4.1, with the 6-stem BS-RoFormer SW checkpoint; tonal = bass + other + guitar + piano (ADR 0007, 0014).
-- One app: deployed to a cloud GPU for real use, run on the Mac for testing (ADR 0003).
+- One app (ADR 0043-0055, replaces ADR 0003 and 0008): a local browser page on the M1 that Andy drives; GPU work on Modal. The app writes `.asd` files itself; Live only checks the test run (ADR 0046).
 
 ## Open questions
 

@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Drop review</title>
+<style>
+  :root {
+    --bg: #121315; --panel: #1b1d20; --line: #2a2d31; --text: #e8e6e1; --muted: #8b8f96;
+    --drop: #ff8a3d; --intro: #5ec2b7; --bar: #4a4f57; --beat: #26292d; --wave: #6f7680; --play: #f2f2f2;
+    --ok: #7bc47f; --font: -apple-system, "SF Pro Text", system-ui, sans-serif; --mono: "SF Mono", ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 var(--font); display: grid;
+         grid-template-columns: 280px 1fr; height: 100vh; }
+  aside { border-right: 1px solid var(--line); overflow-y: auto; }
+  aside h1 { font-size: 13px; font-weight: 600; margin: 0; padding: 14px 16px 6px; color: var(--muted); }
+  aside .folder { padding: 0 16px 12px; font-size: 12px; color: var(--muted); word-break: break-all; }
+  aside button { all: unset; display: flex; gap: 10px; align-items: center; width: 100%; padding: 7px 16px;
+                 cursor: pointer; font-size: 13px; }
+  aside button:hover { background: var(--panel); }
+  aside button[aria-current="true"] { background: var(--panel); box-shadow: inset 3px 0 var(--drop); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--muted); flex: none; }
+  .dot.ok { background: var(--ok); border-color: var(--ok); }
+  main { display: flex; flex-direction: column; min-width: 0; }
+  header { display: flex; align-items: baseline; gap: 16px; padding: 16px 24px 8px; }
+  header h2 { margin: 0; font-size: 20px; font-weight: 600; }
+  header .meta { color: var(--muted); font-family: var(--mono); font-size: 12px; }
+  header .spacer { flex: 1; }
+  .status { font-size: 12px; color: var(--muted); }
+  .status.ok { color: var(--ok); }
+  #apply { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 6px;
+           padding: 7px 14px; font: inherit; cursor: pointer; }
+  #apply:disabled { opacity: .4; cursor: default; }
+  canvas { display: block; width: 100%; }
+  #overview { height: 44px; cursor: pointer; }
+  #zoom { height: 260px; cursor: crosshair; }
+  .wave { padding: 0 24px; }
+  .readout { display: flex; gap: 28px; padding: 12px 24px; font-family: var(--mono); font-size: 13px; }
+  .readout b { font-family: var(--font); font-weight: 600; margin-right: 6px; }
+  .readout .drop b { color: var(--drop); } .readout .intro b { color: var(--intro); }
+  .controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; padding: 4px 24px 16px; }
+  .controls button, .seg button { background: var(--panel); color: var(--text); border: 1px solid var(--line);
+       border-radius: 6px; padding: 7px 12px; font: inherit; cursor: pointer; }
+  .controls button:hover, .seg button:hover { border-color: var(--muted); }
+  .controls .primary { background: var(--drop); color: #1a0f05; border-color: var(--drop); font-weight: 600; }
+  .seg { display: inline-flex; }
+  .seg button { border-radius: 0; margin-left: -1px; }
+  .seg button:first-child { border-radius: 6px 0 0 6px; } .seg button:last-child { border-radius: 0 6px 6px 0; }
+  .seg button[aria-pressed="true"] { background: var(--intro); color: #08201d; border-color: var(--intro); }
+  .label { color: var(--muted); font-size: 12px; margin-left: 8px; }
+  kbd { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-left: 6px; }
+  .help { padding: 0 24px 16px; color: var(--muted); font-size: 12px; }
+  #log { margin: 0 24px 24px; padding: 10px; background: var(--panel); border-radius: 6px; font: 12px var(--mono);
+         white-space: pre-wrap; max-height: 200px; overflow: auto; display: none; }
+  .error { color: #ff6b6b; padding: 24px; }
+</style>
+</head>
+<body>
+<aside>
+  <h1>Songs</h1>
+  <div class="folder" id="folder"></div>
+  <nav id="list"></nav>
+</aside>
+<main>
+  <header>
+    <h2 id="title">Loading…</h2>
+    <span class="meta" id="meta"></span>
+    <span class="spacer"></span>
+    <span class="status" id="count"></span>
+    <button id="apply" disabled>Apply to warps</button>
+  </header>
+  <div class="wave"><canvas id="overview"></canvas><canvas id="zoom"></canvas></div>
+  <div class="readout">
+    <span class="drop"><b>Drop</b><span id="dropT">–</span></span>
+    <span class="intro"><b>Intro</b><span id="introT">–</span></span>
+    <span id="how" class="status"></span>
+  </div>
+  <div class="controls">
+    <button id="play">Play from Drop<kbd>Space</kbd></button>
+    <button data-nudge="-4">− bar<kbd>⇧←</kbd></button>
+    <button data-nudge="-1">− beat<kbd>←</kbd></button>
+    <button data-nudge="1">+ beat<kbd>→</kbd></button>
+    <button data-nudge="4">+ bar<kbd>⇧→</kbd></button>
+    <span class="label">Intro</span>
+    <span class="seg" id="introSeg">
+      <button data-intro="none">None</button><button data-intro="downbeat">Downbeat</button><button data-intro="pickup">Pickup</button>
+    </span>
+    <button class="primary" id="confirm">Confirm &amp; next<kbd>↵</kbd></button>
+  </div>
+  <div class="help">Click the waveform to put the Drop on that beat. Alt-click to put the Intro there. The bar lines
+    are counted back from the Drop. Play has a click on every beat, louder on the 1.</div>
+  <pre id="log"></pre>
+</main>
+<audio id="audio" preload="auto"></audio>
+<script>
+const $ = (s) => document.querySelector(s);
+const audio = $("#audio");
+let list = [], cur = -1, S = null, drop = 0, intro = "none", introT = null, view = [0, 30];
+let actx = null, lastT = 0;
+
+async function api(path, body) {
+  const r = await fetch(path, body ? {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)} : {});
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+const fmt = (t) => t == null ? "–" : `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, "0")}`;
+const nearestBeat = (t) => S.beats.reduce((b, x, i) => Math.abs(x - t) < Math.abs(S.beats[b] - t) ? i : b, 0);
+
+function gridHalf() {  // half-beat positions with their bar position relative to the Drop
+  const kd = nearestBeat(drop), out = [];
+  S.beats.forEach((t, k) => {
+    out.push({t, beat: k - kd, bar: ((k - kd) % 4 + 4) % 4 === 0});
+    if (k + 1 < S.beats.length) out.push({t: (t + S.beats[k + 1]) / 2, beat: k - kd + 0.5, bar: false, half: true});
+  });
+  return out;
+}
+
+async function loadList() {
+  const j = await api("/api/songs");
+  $("#folder").textContent = j.folder;
+  list = j.songs;
+  renderList();
+  const first = list.findIndex((s) => !s.mark);
+  open(first < 0 ? 0 : first);
+}
+function renderList() {
+  $("#list").innerHTML = "";
+  list.forEach((s, i) => {
+    const b = document.createElement("button");
+    b.setAttribute("aria-current", i === cur);
+    b.innerHTML = `<span class="dot ${s.mark ? "ok" : ""}"></span><span></span>`;
+    b.lastChild.textContent = s.name.replace(/\.flac$/, "");
+    b.onclick = () => open(i);
+    $("#list").appendChild(b);
+  });
+  const n = list.filter((s) => s.mark).length;
+  $("#count").textContent = `${n} of ${list.length} confirmed`;
+  $("#count").className = "status" + (n === list.length && n ? " ok" : "");
+  $("#apply").disabled = n === 0;
+  $("#apply").textContent = n ? `Apply ${n} to warps` : "Apply to warps";
+}
+
+async function open(i) {
+  cur = i; renderList(); audio.pause();
+  const s = list[i];
+  $("#title").textContent = s.name.replace(/\.flac$/, "");
+  $("#meta").textContent = "analysing…"; $("#how").textContent = "";
+  try { S = await api("/api/song?name=" + encodeURIComponent(s.name)); }
+  catch (e) { $("#meta").textContent = ""; $("#how").textContent = "Couldn't analyse this song: " + e.message; return; }
+  $("#meta").textContent = `${S.key ? S.key + " · " : ""}${S.tempo} BPM · ${fmt(S.duration)}`;
+  const m = S.mark;
+  drop = m ? m.drop : S.suggested;
+  intro = m ? (m.intro || "none") : "none"; introT = m ? m.intro_time : null;
+  if (!m) autoIntro();
+  $("#how").textContent = m ? "confirmed" : `suggested by the ${S.how}`;
+  $("#how").className = "status" + (m ? " ok" : "");
+  audio.src = "/audio?name=" + encodeURIComponent(s.name);
+  centre(); draw();
+}
+function autoIntro() {  // first sound before the Drop: on a bar line = Downbeat, in a bar's last beat = Pickup
+  const fs = S.first_sound;
+  if (fs == null || fs >= drop - 0.1) { intro = "none"; introT = null; return; }
+  const g = gridHalf().filter((x) => x.t <= drop);
+  const p = g.reduce((a, x) => Math.abs(x.t - fs) < Math.abs(a.t - fs) ? x : a, g[0]);
+  const inBar = ((p.beat % 4) + 4) % 4;
+  if (inBar >= 3) { intro = "pickup"; introT = p.t; }
+  else { intro = "downbeat"; const bar = g.filter((x) => x.bar && x.t <= p.t + 0.06).pop() || p; introT = bar.t; }
+}
+function centre() { const w = Math.min(30, S.duration); view = [Math.max(0, drop - w * 0.6), 0]; view[1] = Math.min(S.duration, view[0] + w); }
+
+function draw() {
+  if (!S) return;
+  for (const [id, a, b] of [["#overview", 0, S.duration], ["#zoom", view[0], view[1]]]) {
+    const c = $(id), dpr = devicePixelRatio || 1, W = c.clientWidth, Hh = c.clientHeight;
+    c.width = W * dpr; c.height = Hh * dpr;
+    const x = c.getContext("2d"); x.scale(dpr, dpr);
+    const X = (t) => (t - a) / (b - a) * W, css = getComputedStyle(document.body);
+    const col = (v) => css.getPropertyValue(v).trim();
+    x.fillStyle = col("--panel"); x.fillRect(0, 0, W, Hh);
+    if (id === "#zoom") for (const g of gridHalf()) {
+      if (g.t < a || g.t > b || g.half) continue;
+      x.fillStyle = g.bar ? col("--bar") : col("--beat"); x.fillRect(X(g.t), 0, 1, Hh);
+      if (g.bar) { x.fillStyle = col("--muted"); x.font = "10px ui-monospace"; x.fillText(String(g.beat / 4 + 1), X(g.t) + 3, 11); }
+    }
+    x.fillStyle = col("--wave");
+    for (let px = 0; px < W; px++) {
+      const t0 = a + (b - a) * px / W, t1 = a + (b - a) * (px + 1) / W;
+      let mx = 0;
+      for (let i = Math.floor(t0 * S.pps); i <= Math.ceil(t1 * S.pps) && i < S.peaks.length; i++) mx = Math.max(mx, S.peaks[i] || 0);
+      const h = mx / 255 * (Hh * 0.45);
+      x.fillRect(px, Hh / 2 - h, 1, h * 2 || 1);
+    }
+    if (id === "#overview") { x.strokeStyle = col("--muted"); x.strokeRect(X(view[0]), 0.5, X(view[1]) - X(view[0]), Hh - 1); }
+    const mark = (t, v, w) => { if (t == null || t < a || t > b) return; x.fillStyle = col(v); x.fillRect(X(t) - w / 2, 0, w, Hh); };
+    mark(introT, "--intro", 2); mark(drop, "--drop", 3); mark(audio.currentTime, "--play", 1);
+  }
+  const kd = nearestBeat(drop), g = S.beats.slice(kd, kd + 17), gaps = g.slice(1).map((t, i) => t - g[i]).sort((p, q) => p - q);
+  const bpm = gaps.length ? 60 / gaps[Math.floor(gaps.length / 2)] : S.tempo;
+  $("#meta").textContent = `${S.key ? S.key + " · " : ""}${bpm.toFixed(1)} BPM at the Drop · ${fmt(S.duration)}`;
+  $("#dropT").textContent = `${fmt(drop)}  (bar 1)`;
+  $("#introT").textContent = intro === "none" ? "none" : `${intro} at ${fmt(introT)}`;
+  document.querySelectorAll("#introSeg button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.intro === intro));
+}
+
+function setDropAt(t) { drop = S.beats[nearestBeat(t)]; if (intro !== "none") autoIntroKeepType(); draw(); }
+function autoIntroKeepType() { const keep = intro; autoIntro(); if (intro !== "none") intro = keep === "none" ? intro : keep; }
+function setIntroAt(t, type) {
+  const g = gridHalf().filter((x) => x.t < drop);
+  if (!g.length) return;
+  const pool = type === "downbeat" ? g.filter((x) => x.bar) : g;
+  const p = pool.reduce((a, x) => Math.abs(x.t - t) < Math.abs(a.t - t) ? x : a, pool[0]);
+  intro = type; introT = p.t; draw();
+}
+function nudge(n) { const k = nearestBeat(drop) + n; if (k >= 0 && k < S.beats.length) { drop = S.beats[k]; centre(); draw(); } }
+
+$("#zoom").addEventListener("click", (e) => {
+  const r = e.target.getBoundingClientRect(), t = view[0] + (e.clientX - r.left) / r.width * (view[1] - view[0]);
+  if (e.altKey) setIntroAt(t, intro === "pickup" ? "pickup" : "downbeat"); else setDropAt(t);
+});
+$("#overview").addEventListener("click", (e) => {
+  const r = e.target.getBoundingClientRect(), t = (e.clientX - r.left) / r.width * S.duration, w = view[1] - view[0];
+  view = [Math.max(0, t - w / 2), Math.min(S.duration, t + w / 2)]; draw();
+});
+document.querySelectorAll("[data-nudge]").forEach((b) => b.onclick = () => nudge(+b.dataset.nudge));
+document.querySelectorAll("#introSeg button").forEach((b) => b.onclick = () => {
+  const ty = b.dataset.intro;
+  if (ty === "none") { intro = "none"; introT = null; draw(); return; }
+  const base = introT ?? S.first_sound ?? Math.max(0, drop - 8);
+  setIntroAt(base, ty);
+});
+
+function click(accent) {
+  actx = actx || new AudioContext();
+  const o = actx.createOscillator(), g = actx.createGain();
+  o.frequency.value = accent ? 1500 : 1000; g.gain.setValueAtTime(accent ? 0.5 : 0.25, actx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + 0.05);
+  o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime + 0.06);
+}
+function play(from) {
+  if (!audio.paused) { audio.pause(); return; }
+  audio.currentTime = Math.max(0, from); lastT = audio.currentTime; audio.play();
+}
+$("#play").onclick = () => play(drop - 4 * (S.beats[1] - S.beats[0]) * 2);  // two bars of run-up into the Drop
+function tick() {
+  if (S && !audio.paused) {
+    const t = audio.currentTime, kd = nearestBeat(drop);
+    S.beats.forEach((b, k) => { if (b > lastT && b <= t) click(((k - kd) % 4 + 4) % 4 === 0); });
+    lastT = t;
+    if (t > view[1] - 1) { const w = view[1] - view[0]; view = [t - 1, Math.min(S.duration, t - 1 + w)]; }
+    draw();
+  }
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+$("#confirm").onclick = async () => {
+  audio.pause();
+  try {
+    await api("/api/mark", {name: list[cur].name, drop, intro, intro_time: introT});
+    list[cur].mark = {drop};
+    const nxt = list.findIndex((s, i) => i > cur && !s.mark);
+    renderList();
+    open(nxt >= 0 ? nxt : Math.min(cur + 1, list.length - 1));
+  } catch (e) { $("#how").textContent = "Not saved: " + e.message; $("#how").className = "status"; }
+};
+$("#apply").onclick = async () => {
+  const n = list.filter((s) => s.mark).length;
+  $("#apply").disabled = true; $("#apply").textContent = `Applying ${n}…`;
+  $("#log").style.display = "block"; $("#log").textContent = "Rewriting warps. Restart Live before checking them.\n";
+  try { const j = await api("/api/apply", {}); $("#log").textContent += j.log + `\nDone: ${j.applied} songs. Restart Live to hear them.`; }
+  catch (e) { $("#log").textContent += "\nStopped: " + e.message; }
+  renderList();
+};
+document.addEventListener("keydown", (e) => {
+  if (!S || e.target.tagName === "INPUT") return;
+  if (e.key === " ") { e.preventDefault(); $("#play").click(); }
+  else if (e.key === "ArrowLeft") { e.preventDefault(); nudge(e.shiftKey ? -4 : -1); }
+  else if (e.key === "ArrowRight") { e.preventDefault(); nudge(e.shiftKey ? 4 : 1); }
+  else if (e.key === "Enter") { e.preventDefault(); $("#confirm").click(); }
+});
+addEventListener("resize", draw);
+loadList().catch((e) => { document.querySelector("main").innerHTML = `<p class="error">Couldn't load the songs: ${e.message}</p>`; });
+</script>
+</body>
+</html>
