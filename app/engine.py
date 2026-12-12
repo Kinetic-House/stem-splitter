@@ -1795,14 +1795,12 @@ def _drop_and_clips(s, r, marks, answers):
             else:
                 t, how, flat = suggest_drop(s, b, d)
                 band_bar1 = False
-                sec = None
-                if flat:
-                    # Andy 2026-12-12 06:00 (replaces 05:30): the band grooving from the start (after any short pickup)
-                    # IS the Drop, and where the singing lands is the Section marker. No "no clear Drop" flag.
-                    vt = vocal_drop(s, b, d)
-                    flat = False
-                    if vt is not None and vt > t + 1.0:
-                        sec = vt
+                flat = False  # Andy 2026-12-12 06:00: the band grooving from the start IS the Drop; no "no clear Drop" flag
+                try:  # Andy 2026-12-12 07:47: the Section = the first 1 after the Drop where the singing comes in OR the band's part changes
+                    sec = find_section(s, b, d, t)
+                except Exception as e:  # noqa: BLE001
+                    sec = None
+                    _log(f"{s.name}: section finder skipped ({e})")
                 save_mark(s, drop=round(t, 4), drop_how=how, confirmed=False)
             try:  # Andy 2026-12-12 05:38: a sparse intro that throws the beat finder is gridded straight back from the Drop
                 sb = straight_before_drop(b, t)
@@ -2002,6 +2000,43 @@ def vocal_drop(s, beats, downs, lead_beats=2.0):
     if float(np.interp(t0, bt, idx)) - float(np.interp(dn[j], bt, idx)) >= lead_beats and j + 1 < len(dn):
         j += 1
     return float(dn[j])
+
+
+def find_section(s, beats, downs, drop_t, max_bars=40):
+    """Andy 2026-12-12 07:47: the Section marker goes on the first 1 after the Drop (bar 5 or later) where the singing
+    comes in (vocal_drop: real sung lines, not talk) OR the band's part changes: a stem 6 dB up/down, or different
+    chords (Essentia), comparing the 4 bars from that 1 with the 4 bars before. Returns a time or None."""
+    import numpy as np
+    bt = np.asarray(beats, float)
+    i0 = int(np.argmin(abs(bt - drop_t)))
+    bars = [bt[i0 + 4 * j] for j in range(max_bars + 1) if i0 + 4 * j < len(bt)]
+    cand = []
+    vt = vocal_drop(s, beats, downs)
+    if vt is not None and vt > drop_t + 1.0:
+        cand.append(float(vt))
+    if len(bars) >= 9:
+        bt_ = np.asarray(bars)
+        fn = _stem_levels_fn(s)
+        L = 20 * np.log10(np.clip(np.asarray(fn(bt_), float), 1e-3, None)) if fn else None
+        C = None
+        cf = _chords_fn(s)
+        if cf is not None:
+            try:
+                C = np.asarray(cf(bt_), float)
+            except Exception:  # noqa: BLE001
+                C = None
+        n = len(bars) - 1
+        for j in range(4, n - 3):  # bar j+1 (1-based); the earliest is bar 5
+            parts = float(np.max(np.abs(L[:, j - 4:j].mean(axis=1) - L[:, j:j + 4].mean(axis=1)))) / 6 if L is not None else 0.0
+            chord = 0.0
+            if C is not None:
+                ca, cb = C[j - 4:j].sum(axis=0), C[j:j + 4].sum(axis=0)
+                if ca.sum() and cb.sum():
+                    chord = (1 - float(np.minimum(ca, cb).sum()) / 4) / 0.5
+            if max(parts, chord) >= 1.0:
+                cand.append(float(bars[j]))
+                break
+    return min(cand) if cand else None
 
 
 def _auto_section(s, beats, drop_t, sec_t):
