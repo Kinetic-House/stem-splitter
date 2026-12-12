@@ -1540,7 +1540,10 @@ def judge_piles(rels=None, par=None, prefix=None):
             if sec is None:
                 sec = pre.get("sec")  # older songs never got a Section; judge by whether today's finder hears one
         DROP_SEEN[str(p)] = seen
-        pile = drop_pile(p, np.asarray(b, float), float(m["drop"]), how, x.get("flags") or [], sec)
+        # Drop flags from the older finders ("no clear Drop", "finders disagree on the Drop") are replaced by today's
+        # finders' verdict above; tempo, key and stem flags still count
+        old = [f for f in (x.get("flags") or []) if "drop" not in f.lower()]
+        pile = drop_pile(p, np.asarray(b, float), float(m["drop"]), how, old, sec)
         tray_update(x["rel"], **pile)
         JOB["done"] += 1
 
