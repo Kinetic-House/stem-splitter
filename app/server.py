@@ -167,6 +167,12 @@ class H(BaseHTTPRequestHandler):
                 self._json(TU.preset_get(body.get("folder"), body.get("name")))
             elif u.path == "/api/preset/save":
                 self._json(TU.preset_save(body.get("name") or "", body["params"], body.get("folder")))
+            elif u.path == "/api/preset/saveas":
+                self._json(TU.preset_save_as(body.get("new") or "", body.get("params") or {}, body.get("folder")))
+            elif u.path == "/api/preset/use":
+                self._json(TU.preset_use(body.get("name") or "", body["folder"]))
+            elif u.path == "/api/preset/delete":
+                self._json(TU.preset_delete(body.get("name") or "", body.get("folder")))
             elif u.path == "/api/preset/refit":
                 self._json(TU.preset_refit(body.get("name") or "", body.get("folder")))
             elif u.path == "/api/preset/rerun":

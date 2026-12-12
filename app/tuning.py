@@ -638,7 +638,8 @@ def preset_choices(rels: list[str]):
         sc = 0.7 * s1 + 0.3 * s2
         if sc > best_s:
             best, best_s = n, sc
-    return {"options": [["default", "Default numbers"]] + [[n, n[8:]] for n in names], "suggested": best}
+    named = [n for n in presets() if not n.startswith("Folder: ")]
+    return {"options": [["default", "Default numbers"]] + [[n, n] for n in named] + [[n, n[8:]] for n in names], "suggested": best}
 
 
 def _drop_flag(flags):
@@ -820,6 +821,36 @@ def preset_save(name: str, params: dict, folder_rel: str | None = None) -> dict:
         p = {k: v for k, v in params.items() if k != "settings"}
         E.save_settings({"tuning": p, **{k: v for k, v in (params.get("settings") or {}).items() if k in E.PRESET_KEYS}})
     return preset_get(folder_rel, name=name or "")
+
+
+def preset_save_as(new: str, params: dict, folder_rel: str | None = None) -> dict:
+    """Andy 2026-12-12: keep the panel's settings as a named preset (e.g. "Motown soul") anyone can start from."""
+    new = (new or "").strip()
+    if not new or new.startswith("Folder: ") or new.lower().startswith("default"):
+        raise ValueError("pick another name")
+    p = json.loads(json.dumps(params))
+    save_preset(new, p)
+    return preset_get(folder_rel, name=new)
+
+
+def preset_use(name: str, folder_rel: str) -> dict:
+    """Use a saved preset for the open folder: the folder's own copy is replaced by a copy of it (it keeps learning
+    separately; the saved preset doesn't change). Songs already done keep their Drops until re-run."""
+    src = json.loads(json.dumps(presets()[name])) if name else preset_get(None, name="")["params"]
+    own = folder_preset_name(folder_rel)
+    save_preset(own, src)
+    ft = E.settings().get("folder_tuning") or {}
+    ft[folder_rel] = own
+    E.save_settings({"folder_tuning": ft})
+    return preset_get(folder_rel, name=own)
+
+
+def preset_delete(name: str, folder_rel: str | None = None) -> dict:
+    if not name or name.startswith("Folder: "):
+        raise ValueError("only presets you saved by name can be deleted")
+    t = presets(); t.pop(name, None)
+    E.save_settings({"tunings": t})
+    return preset_get(folder_rel)
 
 
 def preset_refit(name: str, folder_rel: str | None = None) -> dict:
