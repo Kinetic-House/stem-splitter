@@ -588,8 +588,8 @@ def warp_stems(folder, only=None, drm_from="drop", vt_from="first", pickup="next
         drums = typ in ("drm", "fill", "perc")
         if t0 is None:
             # nothing but bleed (Green Onions vox, Andy 00:24): set aside for a listen, never deleted
-            dest = folder / "Stems" / "_Silent stems to check"
-            dest.mkdir(exist_ok=True)
+            dest = stem.parent / "_Silent stems to check"  # beside the stem (Motown keeps stems next to the songs)
+            dest.mkdir(parents=True, exist_ok=True)
             stem.rename(dest / stem.name)
             if sasd.exists():
                 sasd.rename(dest / sasd.name)
