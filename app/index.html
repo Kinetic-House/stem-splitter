@@ -692,7 +692,7 @@ const M = () => Object.assign({}, S.info.mark || {}, S.edit);
 function launchOf(tag) { return (M().launch || {})[tag] || ((S.settings.launch || {})[tag]) || (tag === 'fill' ? 'Gate' : 'Trigger'); }
 function launchSel(tag) { return `<label class="lr">Launch<select class="sel" data-launch="${tag}">${LAUNCH.map((v) => `<option ${launchOf(tag) === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`; }
 function loopRange() { return S.info ? [clipStart(S.clip), clipEnd(S.clip)] : null; } // the loop is the selected stem's Start..End (Andy 2026-12-11)
-function loopOn() { const m = M(); return 'loop_on' in m ? !!m.loop_on : S.settings.loopOn === 'On'; }
+function loopOn() { const m = M(); return 'loop_on' in m ? !!m.loop_on : (S.settings.loopOn || 'On') === 'On'; } // on by default (Andy 2026-12-12)
 // the full song's row also holds the song-wide launch Quantize and Velocity (Andy 2026-12-11: out of the header)
 function songLaunchRows() {
   const m = M(), q = m.quant_all || S.settings.quant || 'Global', v = m.velocity ?? S.settings.velocity ?? 0;

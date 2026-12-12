@@ -39,7 +39,7 @@ DEFAULT_SETTINGS = {
     "startDb": {"drm": -20, "fill": -20, "vox": -40, "ton": -40},
     "gainWarnDb": 12,
     "markerEvery": "Every 2 bars",  # Andy 2026-12-11: a warp marker on the 1 every 8 beats
-    "loopBars": 8, "loopOn": "Off",
+    "loopBars": 8, "loopOn": "On",
     "launch": {"ful": "Trigger", "drm": "Trigger", "ton": "Trigger", "vox": "Trigger", "fill": "Gate"},
     "quant": "Global", "velocity": 0,
 }
@@ -49,12 +49,13 @@ QUANTS = ["Global", "None", "8 Bars", "4 Bars", "2 Bars", "1 Bar", "1/2", "1/2T"
 
 def clip_settings(folder: Path, base: str, typ: str) -> dict:
     """Loop on/off + launch settings for one clip's .asd: the song's own choices from the track view, else the
-    folder defaults from Settings (loop off; Live's default launch; fills Gate). The loop is the clip's Start..End."""
+    folder defaults from Settings (loop on, fills off; Live's default launch; fills Gate). The loop is the clip's Start..End."""
     s = settings()
     m = load_marks(folder).get(base, {})
     out = {}
     # Andy 2026-12-11: a clip's loop is its own Start..End (asdtool's default when no brace is given), on or off
-    out["loop_on"] = bool(m["loop_on"]) if "loop_on" in m else s.get("loopOn") == "On"
+    # Andy 2026-12-12: loop ON by default for the full song and its stems; (fill) one-shots stay off
+    out["loop_on"] = bool(m["loop_on"]) if "loop_on" in m else (typ != "fill" and s.get("loopOn", "On") == "On")
     mode = (m.get("launch") or {}).get(typ) or (s.get("launch") or {}).get(typ) or ("Gate" if typ == "fill" else "Trigger")
     if typ == "fill":  # Andy 2026-12-11: fills launch Gate, quantize None, velocity 100% unless he sets them
         quant = (m.get("quant") or {}).get("fill") or s.get("fillQuant") or "None"

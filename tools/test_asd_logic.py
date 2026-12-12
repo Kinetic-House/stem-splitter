@@ -108,7 +108,7 @@ def main():
     check("full song has a warp with a marker on 1.1.1", len(mk) >= 2 and z, f"{len(mk)} markers")
     check("1.1.1 sits on the Drop (within 60 ms)", z and abs(z[0][1] - drop) < 0.06, f"drop {drop:.3f}s, 1.1.1 {z[0][1]:.3f}s" if z else "")
     c = g["clip"]
-    check("full song: loop off, Start on 1.1.1", (not c["LoopOn"]) and abs(clip_start(c)) < 1e-6, f"start {clip_start(c)}")
+    check("full song: loop on by default, Start on 1.1.1", c["LoopOn"] and abs(clip_start(c)) < 1e-6, f"start {clip_start(c)}")
     check("full song: End on the last marker", abs(clip_end(c) - mk[-1][0]) < 1e-6, f"end {clip_end(c)} vs {mk[-1][0]}")
     check("full song: loop = its Start..End (Andy 2026-12-11)", abs(c.get("HiddenLoopStart", -1)) < 1e-6 and abs(c.get("HiddenLoopEnd", -1) - mk[-1][0]) < 1e-6,
           f"hidden {c.get('HiddenLoopStart')}..{c.get('HiddenLoopEnd')}")
