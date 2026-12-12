@@ -35,7 +35,7 @@ LOCK = threading.RLock()
 DEFAULT_ANSWERS = {"drm": "drop", "vt": "first", "pick": "next", "feel": "auto"}
 DEFAULT_SETTINGS = {
     "nOrder": "BPM_Key Artist - Song (tag)", "nKey": "A#m", "nBpm": "Whole (118)", "nOff": "On (+1)", "nClash": "V2",
-    "nArt": "Plain (no apostrophes/accents)",
+    "nArt": "Plain (no apostrophes/accents)", "keepDone": "On",
     "startDb": {"drm": -20, "fill": -20, "vox": -40, "ton": -40},
     "gainWarnDb": 12,
     "markerEvery": "Every 2 bars",  # Andy 2026-12-11: a warp marker on the 1 every 8 beats
@@ -592,11 +592,11 @@ def batch_preview(rels: list) -> dict:
             stems += 1
         if has_warp(p):
             warped += 1
-            if st and x.get("st") not in ("waiting", "queued", "failed"):
+            if st and x.get("st") not in ("waiting", "queued", "failed") and settings().get("keepDone", "On") != "Off":
                 done += 1  # stems and a warp already: Start leaves it alone (tray_add counts it as done)
     split = n - stems - damaged
     return {"songs": n, "stems": stems, "warped": warped, "damaged": damaged, "split": split, "cost": round(split * 0.016, 2),
-            "done": done, "run": n - damaged - done}
+            "done": done, "run": n - damaged - done, "redo": warped if settings().get("keepDone", "On") == "Off" else 0}
 
 
 def clips(song: Path, answers: dict):
@@ -967,6 +967,8 @@ def recover():
 
 def start_batch(answers: dict, only=None):
     """only: the songs to run (Andy 2026-12-12: Start runs the open folder's waiting songs, or the ticked ones)."""
+    if only and settings().get("keepDone", "On") == "Off" and not JOB["running"]:
+        redo_done(only)  # Andy 2026-12-12: setting to re-run songs that are already done
     if only:
         tray_add(only)
     with LOCK:
@@ -991,6 +993,28 @@ def start_batch(answers: dict, only=None):
     _keep_awake(True)
     threading.Thread(target=_run_batch, args=(todo, a), daemon=True).start()
     threading.Thread(target=_battery_watch, daemon=True).start()
+
+
+def redo_done(rels):
+    """'Keep finished songs: Off': picked songs that already have stems and a warp run again from Grid. The full
+    song's .asd is backed up to asd-history first (the stems' .asd are rewritten from it), and its Drop/Intro marks
+    are cleared so the finders place them again."""
+    import shutil
+    tr = {x["rel"]: x for x in tray()}
+    for r in rels:
+        p = rel_to_path(r)
+        x = tr.get(r) or {}
+        if x.get("st") in ("waiting", "queued", "failed", "running") or not (song_status(p) and has_warp(p)):
+            continue
+        asd = p.with_name(p.name + ".asd")
+        if asd.exists():
+            hist = _aps().undo_dir(p.parent) / "asd-history"; hist.mkdir(exist_ok=True)
+            shutil.copy2(asd, hist / f"{p.name}.{int(time.time())}.redo.asd")
+            asd.unlink()
+        save_mark(p, drop=None, intro=None, intro_time=None, intro_beat=None, confirmed=False)
+        if r in tr:
+            tray_update(r, st="waiting", steps={}, flags=[], reviewed=False, auto=None)
+        _log(f"Re-running {p.name} (old warp kept in asd-history)")
 
 
 def _run_batch(rels, answers):

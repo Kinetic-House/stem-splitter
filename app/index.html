@@ -294,7 +294,7 @@ function songState(x) { // which filter tab a song belongs to
   if (unsure(x)) return 'unsure';
   return 'ready';
 }
-const startable = (r) => { const x = trayOf(r); return !x || ['waiting', 'failed'].includes(x.st) && !isDamaged(x); };
+const startable = (r) => { const x = trayOf(r); return !x || (['waiting', 'failed'].includes(x.st) || (x.st === 'done' && (S.settings || {}).keepDone === 'Off')) && !isDamaged(x); };
 function startRels() { const lib = (S.lib || []).map((d) => d.rel); const t = lib.filter((r) => (S.ticked || new Set()).has(r)); return (t.length ? t : lib).filter(startable); }
 function stepCell(x, k) {
   const c = (cls, txt, tip) => `<span class="sc ${cls}" title="${tip}">${txt}</span>`, name = { grid: 'Grid', split: 'Split', drop: 'Drop', clips: 'Clips', name: 'Name' }[k];
@@ -455,9 +455,10 @@ function renderAsk() {
     <div class="q">${esc(last ? (A.mode === 'start' ? 'Ready to run' : 'Ready to export') : cur[1])}</div>
     <div class="help">${esc(last ? (A.mode === 'start' ? 'The batch runs unattended with suggested Drops. In review, press Teach on a song to teach this folder\'s numbers from it; you\'re asked before similar songs are re-fixed (Undo on the job line).' : 'Renames the stems with their .asd, adds (ful) to the end of each full song\'s name, then writes tags. Nothing changes the warp. Undo export puts the names back.') : cur[2])}</div>
     ${last && A.mode === 'start' && S.preview ? (() => { const v = S.preview; return `<div class="help" style="line-height:1.7;color:#ddd">${v.songs} songs<br>
-      ${v.stems ? `✓ ${v.stems} already have stems: reused (no Modal cost)<br>` : ''}${v.warped ? `✓ ${v.warped} already warped: your warps are kept<br>` : ''}
+      ${v.stems ? `✓ ${v.stems} already have stems: reused (no Modal cost)<br>` : ''}${v.warped && !v.redo ? `✓ ${v.warped} already warped: your warps are kept<br>` : ''}
       ${v.damaged ? `<span style="color:#ff9b9b">✕ ${v.damaged} broken files: skipped (Replace these files)</span><br>` : ''}
       ${v.done ? `<span style="color:#ffd27a">${v.done} already done (stems and a warp): left as they are. To redo one, open it and change it, or use Re-run in Settings.</span><br>` : ''}
+      ${v.redo ? `<span style="color:#ffd27a">↻ ${v.redo} already warped: run again (Keep finished songs is Off; old warps are backed up)</span><br>` : ''}
       ${v.run === 0 ? '<b style="color:#ff9b9b">Nothing to run: every picked song is already done.</b><br>' : ''}
       ${v.split ? `${v.split} to split on Modal: about $${v.cost.toFixed(2)}<br>` : 'Nothing to split: no Modal cost<br>'}
       <span class="mut">Every file is fully decoded first; broken ones are set aside under Replace these files.</span></div>`; })() : ''}
@@ -660,7 +661,8 @@ function renderSettings() {
       <label>Quantize${psel('settings.quant', QUANT, ps.quant || 'Global')}</label></div>
     <div class="card wide"><h3><span>5</span> App-wide <span class="mut" style="font-size:11px;font-weight:400">same for every folder</span></h3><h4>Names</h4><p>Runs at Export, after review. .asd files move with the audio.</p>${NAME_Q.map(([k, l, o]) => `<label>${l}${sel(k, o, s[k])}</label>`).join('')}<div class="ex">${esc(nameExample(s))}</div>      <h4>Folders</h4>
       <label>Watched folders start${sel('watchStart', ['On', 'Off'], s.watchStart || 'On')}</label>
-      <label>Pick up after a restart${sel('autoResume', ['On', 'Off'], s.autoResume || 'On')}</label></div>
+      <label>Pick up after a restart${sel('autoResume', ['On', 'Off'], s.autoResume || 'On')}</label>
+      <label>Keep finished songs${sel('keepDone', ['On', 'Off'], s.keepDone || 'On')}</label><p>On: Start skips songs that already have stems and a warp. Off: Start runs them again from the grid; the old warp is backed up first and your Drop on them is cleared.</p></div>
   </div>`;
   // help lines become an ⓘ on their setting (hover to read), so the panel shows only the settings (Andy 2026-12-12)
   $('#settings').querySelectorAll('.card p:not(.keep)').forEach((p) => {
@@ -690,7 +692,7 @@ $('#settings').addEventListener('change', async (e) => {
   if (el.dataset.p) { const v = el.type === 'checkbox' ? (el.checked ? 1 : 0) : /^-?\d+(\.\d+)?$/.test(el.value) ? +el.value : el.value; setPre(el.dataset.p, v); presetLater(); return; }
   const k = el.dataset.k; if (!k) return;
   const v = /^-?\d+$/.test(el.value) ? +el.value : el.value;
-  S.settings[k] = v; S.settings = await api('/api/settings', S.settings); renderSettings();
+  S.settings[k] = v; S.settings = await api('/api/settings', S.settings); renderSettings(); S.trayKey = null; renderTray();
 });
 $('#settings').addEventListener('click', async (e) => {
   if (e.target.closest('#presaveas')) { const n = prompt('Name this preset (e.g. Motown soul):', ''); if (!n || !n.trim()) return;
