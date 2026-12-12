@@ -136,19 +136,19 @@ def decide(full_path, beats, downs, bpm, drm_path=None):
         o = 0 if k[0::2].mean() >= k[1::2].mean() else 1
         cands.append((found / 2, beats[o::2]))
         cands.append((found * 2, np.sort(np.r_[beats, (beats[:-1] + beats[1:]) / 2])))
-    cands = [(t, b) for t, b in cands if 55 <= t <= 190]
+    cands = [(t, b) for t, b in cands if 60 <= t <= 180] or cands[:1]  # Andy's felt range: 60-180 for every song
     sc = sorted(((backbeat(kick, snare, dt, b), t, b) for t, b in cands), key=lambda x: -x[0])
     best = sc[0]
     if len(sc) > 1 and best[0] - sc[1][0] < 0.1 and bpm:  # feel can't tell: the octave nearest the name
         best = min(sc[:2], key=lambda x: abs(np.log(x[1] / bpm)))
         notes.append(f"octave by name ({best[1]:.1f}, backbeat too close)")
     elif best[2] is not beats:
-        notes.append(f"{'folded double' if best[1] < found else 'filled half'} time by feel ({found:.1f} -> {best[1]:.1f}, backbeat {best[0]:.2f})")
+        notes.append(f"{'folded double' if best[1] < found else 'filled half'} time by feel ({found:.1f} -> {fp.fit_tempo(best[2]):.1f}, backbeat {best[0]:.2f})")
     if best[2] is not beats:
         beats = best[2]
         downs = downs_for(kick, dt, beats)
     tempo = fp.fit_tempo(beats)
-    if bpm and not any(abs(tempo / bpm / q - 1) <= 0.05 for q in (0.5, 1, 2, 2 / 3, 3 / 2, 4 / 3, 3 / 4)):
+    if bpm and not (any(abs(tempo / bpm / q - 1) <= 0.1 for q in (0.5, 1, 2)) or any(abs(tempo / bpm / q - 1) <= 0.05 for q in (2 / 3, 3 / 2, 4 / 3, 3 / 4))):
         return beats, downs, f"TEMPO MISMATCH: {tempo:.1f} vs name {bpm:g} (listen list)"
     if bpm and not notes and 0.9 <= tempo / bpm <= 1.1 and not 0.98 <= tempo / bpm <= 1.02:
         return beats, downs, f"TEMPO OFF {abs(tempo / bpm - 1) * 100:.1f}%: Beat This {tempo:.2f} vs name {bpm:g} (listen list)"
