@@ -624,7 +624,7 @@ def use(prefix: str, tk: str) -> dict:
 def _resection(rel: str) -> bool:
     s = E.rel_to_path(rel)
     m = _mark(s)
-    if m.get("confirmed") or m.get("drop") is None:
+    if m.get("confirmed") or m.get("locked") or m.get("drop") is None:
         return False
     b, d = _beats(s)
     sec = E.find_section(s, b, d, float(m["drop"]))
@@ -642,7 +642,7 @@ def _retempo(rel: str) -> bool:
     import shutil
     s = E.rel_to_path(rel)
     m = _mark(s)
-    if m.get("confirmed") or m.get("drop") is None:
+    if m.get("confirmed") or m.get("locked") or m.get("drop") is None:
         return False
     b, _ = _beats(s)
     half = 60.0 / float(np.median(np.diff(b))) >= 100
@@ -668,7 +668,7 @@ def _remeter(rel: str) -> bool:
     import shutil
     s = E.rel_to_path(rel)
     m = _mark(s)
-    if m.get("confirmed") or m.get("drop") is None:
+    if m.get("confirmed") or m.get("locked") or m.get("drop") is None:
         return False
     b, d, note = E.beats_for(s)
     if 60.0 / float(np.median(np.diff(b))) < 120:
@@ -827,7 +827,7 @@ def _learn_fill(prefix: str):
                     continue
                 s = E.rel_to_path(x["rel"])
                 m = _mark(s)
-                if m.get("confirmed") or m.get("drop") is None:
+                if m.get("confirmed") or m.get("locked") or m.get("drop") is None:
                     continue
                 try:
                     b, d = _beats(s)
@@ -873,7 +873,7 @@ def _use_fill(prefix: str, t: dict) -> dict:
     for c in res.get("changes") or []:
         s = E.rel_to_path(c["rel"])
         m = _mark(s)
-        if m.get("confirmed"):
+        if m.get("confirmed") or m.get("locked"):
             continue
         mine = [f for f in (m.get("fills") or []) if f.get("by") == "andy"]
         E.save_mark(s, fills=FL.merge([dict(f, by="app") for f in c.get("fills") or []], mine) + [f for f in mine if f.get("removed")])

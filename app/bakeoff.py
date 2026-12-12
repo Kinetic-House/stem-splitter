@@ -230,7 +230,7 @@ def redecide(rel: str) -> bool:
     import shutil
     s = E.rel_to_path(rel)
     m = E.load_marks(s.parent).get(s.stem, {})
-    if m.get("confirmed") or not s.is_file():
+    if m.get("confirmed") or m.get("locked") or not s.is_file():
         return False
     x = song_data(rel)
     if not x:

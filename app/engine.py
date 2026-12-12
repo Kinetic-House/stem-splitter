@@ -313,7 +313,7 @@ def library(rel: str):
         d.pop("bpm_name", None)
         mk = marks_of(p.parent).get(p.stem) or {}
         inst = ["Instrumental"] if mk.get("instrumental") else []
-        out.append({"rel": r, "name": p.name, **d, "bpm": bpm, "tags": gsong.get(r, []) + inst, "fill": bool(mk.get("fill")), "secA": bool(mk.get("secA")), "secB": bool(mk.get("secB"))})
+        out.append({"rel": r, "name": p.name, **d, "bpm": bpm, "tags": gsong.get(r, []) + inst, "fill": bool(mk.get("fill")), "secA": bool(mk.get("secA")), "secB": bool(mk.get("secB")), "locked": bool(mk.get("locked"))})
     return {"rel": rel, "songs": out}
 
 
@@ -1019,7 +1019,7 @@ def _save_fill_guesses(song: Path, found):
     if found is None:
         return
     m = load_marks(song.parent).get(song.stem, {})
-    if m.get("confirmed"):
+    if m.get("confirmed") or m.get("locked"):
         return
     mine = [f for f in (m.get("fills") or []) if f.get("by") == "andy"]
     import fills as FL
@@ -1242,6 +1242,13 @@ def song_info(rel: str, compute_beats: bool = True):
         if x["rel"] == rel:
             out["flags"] = x.get("flags", [])
     return out
+
+
+def set_lock(rel: str, on: bool) -> dict:
+    """Lock or unlock a song (Andy 23:51): locked = no app fixes and no edits until unlocked."""
+    song = rel_to_path(rel)
+    save_mark(song, locked=bool(on))
+    return {"rel": rel, "locked": bool(on)}
 
 
 _ASD_MEMO: dict = {}
@@ -1477,12 +1484,15 @@ def _save_song(rel: str, edit: dict):
     fields = {k: edit[k] for k in ("intro", "intro_time", "intro_beat", "starts", "ends", "drums_from", "vt_from", "pickup", "start_db", "fill",
                                    "loop", "loop_on", "launch", "quant", "quant_all", "velocity", "secA", "secB", "section", "fills") if k in edit}
     before = load_marks(song.parent).get(song.stem, {})
+    if before.get("locked"):  # Andy 23:51: a locked song can't change at all until he unlocks it
+        raise ValueError("This song is locked. Unlock it first (padlock or L).")
     if edit.get("snapshot"):
         grid_snapshot(song)
     if "drop" in edit:
         fields["drop"] = edit["drop"]
     if not edit.get("grid_only"):  # Andy 05:25: the instant grid rebuild after a Drop/Section move doesn't confirm
         fields["confirmed"] = True
+        fields["locked"] = True  # Andy 23:52: Confirm also locks
     mark = save_mark(song, **fields)
     import tuning
     if str(song) in (settings().get("teach") or []):  # a teaching song: refresh what the app heard on it
@@ -2130,7 +2140,7 @@ def judge_piles(rels=None, par=None, prefix=None, force=False):
             continue
         p = rel_to_path(x["rel"])
         m = load_marks(p.parent).get(p.stem, {})
-        if m.get("confirmed") or m.get("drop") is None or not p.is_file():
+        if m.get("confirmed") or m.get("locked") or m.get("drop") is None or not p.is_file():
             continue
         todo.append((x, p, m))
     if not todo:

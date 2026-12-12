@@ -49,7 +49,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .flag{color:#ffb84d;font-size:10px}
 /* one song list (Andy 2026-12-12): Artist | Title | Key | BPM | Tags | 5 steps | Reason */
 .lrow{display:grid;grid-template-columns:var(--cols);align-items:center;width:100%;border:0;border-top:1px solid #262626;border-left:3px solid transparent;background:transparent;color:#e6e6e6;text-align:left;padding:0 8px 0 5px;min-height:26px;font-size:12px;cursor:pointer;column-gap:6px;min-width:var(--minw,0)}
-.lrow:hover{background:#2f2f2f}.lrow.lsel{outline:1px solid #ffa529;outline-offset:-1px}.ldbtn{min-height:20px;padding:0 8px;font-size:11px}.lrow.cur{background:#3a3a3a;border-left-color:#ffa529}
+.lrow:hover{background:#2f2f2f}.lrow.lsel{outline:1px solid #ffa529;outline-offset:-1px}.ldbtn{min-height:20px;padding:0 8px;font-size:11px;cursor:pointer;transition:background .08s}.ldbtn:hover{background:#ffa529;color:#111}.ldbtn:active{background:#d98a1a;transform:translateY(1px)}.lkcell{display:flex;gap:4px;align-items:center}.lkbtn{border:0;background:none;color:#ffa529;cursor:pointer;padding:0 2px;font-size:12px;opacity:0}.lrow:hover .lkbtn{opacity:.45}.lkbtn.on{opacity:1!important}#lockbtn.on{background:#ffa529;color:#111}#wavewrap.locked canvas{filter:saturate(.25) brightness(.9)}.lrow.cur{background:#3a3a3a;border-left-color:#ffa529}
 .lrow>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lhead{cursor:default;min-height:22px;font-size:11px;color:#8f8f8f;text-transform:uppercase;letter-spacing:.04em;border-top:0;position:sticky;top:0;background:#262626;z-index:1}.lhead:hover{background:#262626}
 .lhead [data-sort]{cursor:pointer}.lhead [data-sort]:hover{color:#ddd}
@@ -370,15 +370,15 @@ function renderTray() {
     <div class="lbody" style="flex:1 1 auto;overflow:auto;--cols:${cols};--minw:${colMin(cw)}px">
     <div class="lrow lhead"><span><input type="checkbox" id="tickall" ${allOn ? 'checked' : ''} aria-label="Tick all shown"></span><span class="pvh"><span class="pvin"><span title="Click a waveform to hear from that bar with the click. With the library framed: Space plays every marker, the pad keys (Q W E R / A S D F / Z X C V) play one, ↑ ↓ other song, 1 / 2 back / ahead 30 s, Esc stops.">Preview</span></span></span><span>Load</span>${hd('artist', 'Artist')}${hd('title', 'Title')}${hd('key', 'Key')}${hd('bpm', 'BPM')}<span style="position:relative">Tags<i class="colgrip" data-col="tags" title="Drag to resize"></i></span><span title="Grid · Split · Drop · Clips · Name">Steps</span><span id="reasonhd" data-sort="pile" title="The song's first open question. Click to sort: very unsure first">Question${S.lsort && S.lsort[0] === 'pile' ? (S.lsort[1] > 0 ? ' ▲' : ' ▼') : ''}</span></div>
     ${S.libLoading ? '<div class="empty">Loading…</div>' : !S.folder ? '<div class="empty">Pick a folder on the left.</div>' : !rows.length ? '<div class="empty">No songs here.</div>' : rows.map((d) => { const x = trayOf(d.rel);
-      return `<div class="lrow ${S.song === d.rel ? 'cur' : ''} ${S.libRel === d.rel ? 'lsel' : ''} ${S.pv && S.pv.rel === d.rel ? 'pvrow' : ''}" data-rel="${esc(d.rel)}" title="${esc(d.name)}"><span><input type="checkbox" data-tick="${esc(d.rel)}" ${tick.has(d.rel) ? 'checked' : ''} aria-label="Tick ${esc(d.title)}"></span><span class="pvc"><canvas class="mini" data-mini="${esc(d.rel)}" title="Click to hear from this bar · Space: hear every marker · pad keys: that marker"></canvas></span><span><button class="tb ldbtn" title="Load this song into the waveform view (Enter)">Load</button></span><span title="${esc(d.artist)}">${esc(d.artist)}</span><span title="${esc(d.title)}">${esc(d.title)}</span><span>${d.key ? `<span class="key">${esc(d.key)}</span>` : ''}</span><span class="bpm">${d.bpm ? (+d.bpm).toFixed(1) : ''}</span><span class="tags" title="${esc((d.tags || []).join(', '))}">${esc((d.tags || []).join(' · '))}</span>${stepBar(x)}<span title="${esc(x ? (x.flags || []).join('\n') : '')}">${why(x)}</span></div>`; }).join('')}</div>`;
+      return `<div class="lrow ${S.song === d.rel ? 'cur' : ''} ${S.libRel === d.rel ? 'lsel' : ''} ${S.pv && S.pv.rel === d.rel ? 'pvrow' : ''}" data-rel="${esc(d.rel)}" title="${esc(d.name)}"><span><input type="checkbox" data-tick="${esc(d.rel)}" ${tick.has(d.rel) ? 'checked' : ''} aria-label="Tick ${esc(d.title)}"></span><span class="pvc"><canvas class="mini" data-mini="${esc(d.rel)}" title="Click to hear from this bar · Space: hear every marker · pad keys: that marker"></canvas></span><span class="lkcell"><button class="tb ldbtn" title="Load this song into the waveform view (Enter)">Load</button><button class="lkbtn ${d.locked ? 'on' : ''}" data-lock="${esc(d.rel)}" title="${d.locked ? 'Locked: nothing can change it. Click (or L) to unlock' : 'Lock this song (L)'}" aria-label="Lock">${d.locked ? '🔒' : '🔓'}</button></span><span title="${esc(d.artist)}">${esc(d.artist)}</span><span title="${esc(d.title)}">${esc(d.title)}</span><span>${d.key ? `<span class="key">${esc(d.key)}</span>` : ''}</span><span class="bpm">${d.bpm ? (+d.bpm).toFixed(1) : ''}</span><span class="tags" title="${esc((d.tags || []).join(', '))}">${esc((d.tags || []).join(' · '))}</span>${stepBar(x)}<span title="${esc(x ? (x.flags || []).join('\n') : '')}">${why(x)}</span></div>`; }).join('')}</div>`;
   const nb = tray.querySelector('.lbody'); if (nb) nb.scrollTop = top;
   const cs = tray.querySelector('#cogslot'); if (cs) cs.replaceWith(COG);
   placeLoopsBtn();
   drawMinis(); scanRows();
   renderJob();
 }
-function colMin(c) { return 26 + Math.min(90, c.artist) + Math.min(140, c.title) + c.key + c.bpm + 300 + 58 + Math.min(40, c.tags) + 74 + S.reasonW + 12 * 6 + 16; }
-function colsFor(c) { return `26px minmax(300px,1fr) 58px minmax(${Math.min(90, c.artist)}px,${c.artist}px) minmax(${Math.min(140, c.title)}px,${c.title}px) ${c.key}px ${c.bpm}px minmax(${Math.min(40, c.tags)}px,${c.tags}px) 74px ${S.reasonW}px`; }
+function colMin(c) { return 26 + Math.min(90, c.artist) + Math.min(140, c.title) + c.key + c.bpm + 300 + 82 + Math.min(40, c.tags) + 74 + S.reasonW + 12 * 6 + 16; }
+function colsFor(c) { return `26px minmax(300px,1fr) 82px minmax(${Math.min(90, c.artist)}px,${c.artist}px) minmax(${Math.min(140, c.title)}px,${c.title}px) ${c.key}px ${c.bpm}px minmax(${Math.min(40, c.tags)}px,${c.tags}px) 74px ${S.reasonW}px`; }
 // Short wording for the one-line Reason column; the full text is on hover
 function shortFlags(f) { return (f || []).map((t) => t
   .replace(/^tempo: tempo mismatch: beat this ([\d.]+) vs name ([\d.]+).*/i, (m, a, b) => `BPM ${(+a).toFixed(1)}, name ${(+b).toFixed(1)}`)
@@ -450,6 +450,7 @@ tray.addEventListener('click', async (e) => {
   if (id === 'startbtn') { S.startList = startRels(); return ask('start'); }
   if (id === 'moretools') return moreTools(b);
   if (id === 'damagedcsv') { location.href = '/api/damaged.csv'; return; }
+  if (b && b.dataset.lock) return toggleLock(b.dataset.lock);
   if (id === 'loopsbtn') return makeLoops();
   if (id === 'qfixopen' && S.qs && S.qs.fix) return fixBox(S.qs.fix);
   if (b && b.classList.contains('ldbtn')) { const row = b.closest('.lrow[data-rel]'); if (row) openSong(row.dataset.rel); return; }  // Andy 23:41: a click only selects; Load or Enter opens
@@ -1050,7 +1051,7 @@ async function openSong(rel, keepView) {
     S.warp = info.warp && info.warp.markers ? info.warp.markers.map((m) => [m[0], m[1]]) : null;
     S.sel = 'drop';
     if (!keepView) { S.p0 = -8; S.span = 40; }
-    buildTrack(); draw(); loadQ(rel).then(() => reviewStart(rel));
+    buildTrack(); draw(); showLock(); loadQ(rel).then(() => reviewStart(rel));
     Promise.allSettled(info.stems.map((st) => decode(st.rel).then((a) => { if (S.song === rel) { S.stemAudio[st.tag] = a; draw(); } }))).then(() => preloadNext(rel));
     api('/api/song?rel=' + encodeURIComponent(rel)).then((i2) => { if (S.song !== rel || S.info !== info) return;
       for (const k of ['beats', 'downs', 'suggested', 'tempo_note', 'beats_error']) if (i2[k] !== undefined) info[k] = i2[k];
@@ -1107,7 +1108,7 @@ function buildTrack() {
     <span class="sbside right">${i.warp ? '' : `<span class="mut">${i.suggested ? 'No grid saved yet · Drop suggested' : 'No grid saved yet'}</span>`}
     <span id="qslot">${qBarHtml()}</span>
     <span class="grp">
-      <span id="savewrap" style="position:relative;margin-left:6px"><button class="tb go" id="savebtn">Save</button><button class="tb go" id="savemenu" aria-expanded="false" title="What changed, and Revert">▾</button><div id="chglist"></div></span><button class="tb" id="nextbtn" title="Confirm &amp; next: confirm this song (only this song) and open the next one to answer (Enter)">Confirm ›</button>
+      <button class="tb" id="lockbtn" title="Lock this song (L)" aria-pressed="false">🔓</button><span id="savewrap" style="position:relative;margin-left:6px"><button class="tb go" id="savebtn">Save</button><button class="tb go" id="savemenu" aria-expanded="false" title="What changed, and Revert">▾</button><div id="chglist"></div></span><button class="tb" id="nextbtn" title="Confirm &amp; next: confirm this song (only this song) and open the next one to answer (Enter)">Confirm ›</button>
     </span>
     ${i.beats_error ? `<span style="color:#ff9b9b">Beats: ${esc(i.beats_error)}</span>` : ''}</span>
     </div>
@@ -2174,8 +2175,27 @@ async function autoGrid() {
   if (!(S.edit.drop !== undefined || (S.edit.section && S.edit.section.length) || movedSection())) return;
   S.autoBusy = true; try { await saveSong(true, true); } finally { S.autoBusy = false; }
 }
+// ---------- lock (Andy 23:51-23:52): a locked song can't change at all (no app fixes, no edits) until unlocked; Confirm locks it
+const isLocked = () => !!(S.info && S.info.mark && S.info.mark.locked);
+function showLock() { const b = $('#lockbtn'); if (b) { const on = isLocked(); b.textContent = on ? '🔒' : '🔓'; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.title = on ? 'Locked: nothing can change this song. Click or L to unlock' : 'Lock this song so nothing can change it (L)'; }
+  const w = $('#wavewrap'); if (w) w.classList.toggle('locked', isLocked()); }
+async function toggleLock(rel) {
+  if (!rel) return; const d = (S.lib || []).find((x) => x.rel === rel), cur = rel === S.song ? isLocked() : !!(d && d.locked);
+  try { await api('/api/song/lock', { rel, on: !cur }); } catch (x) { return toast(x.message); }
+  if (d) d.locked = !cur; if (rel === S.song && S.info) { S.info.mark = S.info.mark || {}; S.info.mark.locked = !cur; }
+  if (rowInfo[rel] && rowInfo[rel].mark) rowInfo[rel].mark.locked = !cur;
+  S.trayKey = null; renderTray(); showLock(); toast(!cur ? 'Locked: nothing can change this song now' : 'Unlocked', 2500);
+}
+addEventListener('click', (e) => { if (e.target.closest('#lockbtn')) toggleLock(S.song); });
+addEventListener('keydown', (e) => { if ((e.key !== 'l' && e.key !== 'L') || e.metaKey || e.ctrlKey || e.altKey || e.target.matches('input,select,textarea')) return;
+  e.preventDefault(); e.stopImmediatePropagation(); toggleLock(S.libActive ? libRel() : S.song); }, true);
+// an edit on a locked song snaps back (the server refuses it anyway)
+let lockSnap = false;
+const lockCheck = () => setTimeout(() => { if (isLocked() && S.dirty && !lockSnap) { lockSnap = true; toast('This song is locked. Unlock it (padlock or L) to change it.', 3000); S.dirty = false; openSong(S.song, true).finally(() => { lockSnap = false; }); } }, 30);
+addEventListener('pointerup', lockCheck, true); addEventListener('keyup', lockCheck, true);
 async function saveSong(silent, auto) {
   if (!S.song) return;
+  if (isLocked()) { if (!silent && !auto) toast('This song is locked. Unlock it first.', 3000); return; }
   const edit = Object.assign({}, S.edit);
   if (auto) { edit.grid_only = true; edit.snapshot = true; }
   // the Intro is a warp marker too: pin its hit to its whole beat before the Drop (counted on the screen's grid)
@@ -2190,7 +2210,7 @@ async function saveSong(silent, auto) {
   { const sc = (S.info.mark || {}).section; if (!edit.anchor && edit.drop !== undefined && sc && edit.section !== null) { const kb = Math.round((beatAt(sc[1]) - beatAt(edit.drop)) / 4) * 4; if (kb >= 4) edit.anchor = edit.section = [kb, sc[1]]; } }
   if (edit.regrid && edit.markers) delete edit.markers; // a new Drop or tempo rebuilds the grid
   if ($('#savebtn')) $('#savebtn').disabled = true;
-  try { const sv = await api('/api/song/save', { rel: S.song, edit }); const z = auto ? ' ⌘Z undoes it.' : ''; if (auto) S.gridUndo = S.song;
+  try { const sv = await api('/api/song/save', { rel: S.song, edit }); const z = auto ? ' ⌘Z undoes it.' : ''; if (auto) S.gridUndo = S.song; if (!auto && S.info) { S.info.mark = S.info.mark || {}; S.info.mark.locked = true; const d0 = (S.lib || []).find((x) => x.rel === S.song); if (d0) d0.locked = true; S.trayKey = null; setTimeout(showLock, 0); }
     if (sv && sv.refit) toast((edit.anchor ? 'Grid rebuilt from your Drop and Section: ' : 'Your Intro and Drop didn\'t fit the old grid, so it was rebuilt from them: ') + sv.refit.replace(/ \[marks\]$/, '') + z, 7000); else if (auto) toast((edit.anchor ? 'Grid rebuilt from your Drop and Section.' : 'Grid rebuilt from your Drop.') + z, 5000); else if (!silent) toast('Saved. The stems have the new copy of the warp.'); S.dirty = false; await openSong(S.song, true); if (shift) { S.p0 -= shift; draw(); } refreshTray(); }
   catch (x) { toast('Not saved: ' + x.message, 8000); }
   finally { if ($('#savebtn')) $('#savebtn').disabled = false; }

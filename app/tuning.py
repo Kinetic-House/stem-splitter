@@ -358,7 +358,7 @@ def apply(params: dict, rels=None, folder=None, group=None, name=None):
             continue
         song = E.rel_to_path(r)
         m = E.load_marks(song.parent).get(song.stem, {})
-        if m.get("confirmed"):
+        if m.get("confirmed") or m.get("locked"):
             kept.append(r); continue
         asd = song.with_name(song.name + ".asd")
         if asd.exists():
@@ -714,7 +714,7 @@ def find_similar(song: Path, flags_before, limit=25):
             continue
         c = E.rel_to_path(r)
         m = E.load_marks(c.parent).get(c.stem) or {}
-        if m.get("confirmed") or m.get("drop") is None:
+        if m.get("confirmed") or m.get("locked") or m.get("drop") is None:
             continue
         try:
             F = features(c)
