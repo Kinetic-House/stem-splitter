@@ -1484,6 +1484,12 @@ function draw() {
     // play point and playhead go under the tabs and never above a tab's top edge (Andy 2026-12-11)
     if (S.cursor != null) { const x = Math.round(beatToX(S.cursor, W)); g.fillStyle = '#ffffff88'; g.fillRect(x, 6, 1, H - 6); }
     if (S.playing && S.playBeat != null) { const x = Math.round(beatToX(S.playBeat, W)); g.fillStyle = '#4fc8d6'; g.fillRect(x - 1, 6, 2, H - 6); }
+    { // Andy 2026-12-12 07:03: a bar.beat.sixteenth readout on the playhead (the play point when stopped), as in Live
+      const pb = S.playing && S.playBeat != null ? S.playBeat : S.cursor;
+      if (pb != null && S.warp) { const x = Math.round(beatToX(pb, W)), txt = fmtBeat(pb); g.font = '10px ui-monospace, Menlo, monospace';
+        const tw = g.measureText(txt).width + 8, lx = x + 4 + tw > W ? x - 4 - tw : x + 4;
+        g.fillStyle = 'rgba(20,20,20,.85)'; g.beginPath(); g.roundRect(lx, 27, tw, 14, 3); g.fill();
+        g.fillStyle = S.playing ? '#4fc8d6' : '#e6e6e6'; g.fillText(txt, lx + 4, 37); } }
     (S.warp || []).forEach((mk, k) => { const x = beatToX(mk[0], W); if (x < -8 || x > W + 8) return; const on = S.sel === 'w' + k;
       g.fillStyle = LABC[markLabel(k)] || '#f5a142'; g.strokeStyle = on ? (markLabel(k) === 'drop' ? '#f5a142' : '#fff') : '#1a1a1a'; g.lineWidth = on ? 1.5 : 1;
       const lab = markLabel(k); g.beginPath();
