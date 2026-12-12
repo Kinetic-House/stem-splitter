@@ -591,6 +591,8 @@ def _groove_drop(beats, downs, L, phase=None):
     nb = (n // 4) * 4
     smax = [float(S[i:i + 4].max()) for i in range(0, nb, 4)]
     song_bb = float(np.median(smax)) if smax else 0.0  # the song's usual backbeat (snare per bar)
+    bmean = [float(B[i:i + 4].mean()) for i in range(0, nb, 4)]
+    song_bass = float(np.median(bmean)) if bmean else 0.0  # the song's usual bass level
 
     def bass_on(i):
         return max(B[i], B[i + 1]) >= 0.25
@@ -599,7 +601,7 @@ def _groove_drop(beats, downs, L, phase=None):
             continue
         # the bass lands with it; if it doesn't and the hit half a bar later is the real start (kick, drums and bass),
         # this one is a drum lead-in (Sho' You Right). A sparse groove whose bass comes late in the bar counts (Dr. Feelgood)
-        if B[k] < 0.25 and B[k + 1] >= 0.4 and K[k + 1] >= 0.4:
+        if B[k] < 0.15 and B[k + 1] >= 0.8 and K[k + 1] >= 0.4:
             continue  # the bass lands on the next beat: this kick is a pickup hit (Woke Up)
         if bpb == 4 and not bass_on(k) and k + 34 <= n and K[k + 2] >= 0.4 and D[k + 2] >= 0.3 and bass_on(k + 2):
             continue
@@ -613,7 +615,10 @@ def _groove_drop(beats, downs, L, phase=None):
             continue
         if float(np.median([S[c].mean() for c in ch[1:]])) >= 1.5 * max(float(S[ch[0]].mean()), 1e-6):
             continue  # the backbeat isn't there yet: still building up
-        b0 = float(B[ch[0]].mean())  # the bass is only dabbing: it really comes in later (Car Wash)
+        # the bass is only dabbing (a hit every bar or two) next to how it plays in the rest of the song (Car Wash)
+        if song_bass >= 0.5 and float(np.mean([B[c].mean() for c in ch])) < 0.45 * song_bass:
+            continue
+        b0 = float(B[ch[0]].mean())  # the bass is only dabbing: it really comes in later
         if b0 < 0.5 and float(np.median([B[c].mean() for c in ch[1:]])) >= 2.5 * max(b0, 1e-6):
             continue
         # the song has a backbeat but it isn't in these first bars yet: kick-and-bass intro (It's Ecstasy)
