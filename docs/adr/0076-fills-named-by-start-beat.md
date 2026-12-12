@@ -1,7 +1,7 @@
 # 0076: Drum pickups are also Fills, and fills are named by the beat they start on
 
 Date: 2026-12-12
-Status: accepted (Andy's answers, 21:26-22:16 UTC); not built
+Status: accepted (Andy's answers, 21:26-22:17 UTC); not built
 
 ## Context
 
@@ -83,15 +83,14 @@ name said nothing about how the fill sits in the bar.
     stops, says in plain words what it learned, lists the songs it would fix, and he
     taps Fix them or Keep old.
 20. **The Teach tray tab is removed**, with its "Learn from all" button.
+21. **A region Andy marks by hand replaces the app's guess of the same type** (one of
+    each type per song, item 4). Region colours stay as today: Fill in the alternate
+    drum red, tonA and tonB in the alternate tonal yellows. (Andy's "yes", 22:17 UTC.)
 
 ## Read by this thread, not asked
 
 - "Cleanest" is measured from the saved listening: lowest vocal + tonal + bass level
   during the fill, relative to the drum level.
-- A region Andy marks by hand replaces the app's guess of the same type (one of each
-  type per song, item 4).
-- Region colours stay as today: Fill in the alternate drum red, tonA and tonB in the
-  alternate tonal yellows.
 - Everything else about fills is unchanged: only what the drum stem itself plays
   counts, clip settings (Gate, quantize None, end 4 beats after the downbeat) stay.
 
