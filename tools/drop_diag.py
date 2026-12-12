@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "app"))
 import engine as E  # noqa: E402
 
 folder, part, truth = Path(sys.argv[1]), sys.argv[2].lower(), float(sys.argv[3])
-s = next(p for p in sorted(folder.iterdir()) if part in p.name.lower() and p.stem.endswith("(ful)"))
+s = next(p for p in sorted(folder.iterdir()) if part in p.name.lower() and p.stem.endswith("(ful)") and not p.name.startswith("._"))
 b, d, _ = E.beats_for(s)
 b = np.asarray(b, float)
 L = E._beat_levels(s, b)
