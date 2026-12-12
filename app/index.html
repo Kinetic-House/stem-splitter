@@ -457,13 +457,15 @@ function renderAsk() {
     ${last && A.mode === 'start' && S.preview ? (() => { const v = S.preview; return `<div class="help" style="line-height:1.7;color:#ddd">${v.songs} songs<br>
       ${v.stems ? `✓ ${v.stems} already have stems: reused (no Modal cost)<br>` : ''}${v.warped ? `✓ ${v.warped} already warped: your warps are kept<br>` : ''}
       ${v.damaged ? `<span style="color:#ff9b9b">✕ ${v.damaged} broken files: skipped (Replace these files)</span><br>` : ''}
+      ${v.done ? `<span style="color:#ffd27a">${v.done} already done (stems and a warp): left as they are. To redo one, open it and change it, or use Re-run in Settings.</span><br>` : ''}
+      ${v.run === 0 ? '<b style="color:#ff9b9b">Nothing to run: every picked song is already done.</b><br>' : ''}
       ${v.split ? `${v.split} to split on Modal: about $${v.cost.toFixed(2)}<br>` : 'Nothing to split: no Modal cost<br>'}
       <span class="mut">Every file is fully decoded first; broken ones are set aside under Replace these files.</span></div>`; })() : ''}
     <div>${last ? Q.map((q, k) => `<button class="opt" data-goto="${k}">${esc(q[1].replace('?', ''))}: <b>${esc(q[3].find((o) => o[0] === val(q))[1])}</b></button>`).join('')
       : cur[3].map(([v, l]) => `<button class="opt ${val(cur) === v ? 'on' : ''}" data-v="${v}">${esc(l)}</button>`).join('')}</div>
     <div style="display:flex;gap:8px;margin-top:14px;align-items:center"><button class="tb" data-a="cancel">Cancel</button><div style="flex:1"></div>
     <button class="tb" data-a="back" ${A.i === 0 ? 'disabled' : ''}>Back</button>
-    <button class="tb primary" data-a="next" style="min-height:30px;padding:0 14px">${last ? (A.mode === 'start' ? 'Start extracting' : 'Export') : 'Next'}</button></div>`;
+    <button class="tb primary" data-a="next" style="min-height:30px;padding:0 14px" ${last && A.mode === 'start' && S.preview && S.preview.run === 0 ? 'disabled' : ''}>${last ? (A.mode === 'start' ? 'Start extracting' : 'Export') : 'Next'}</button></div>`;
   $('#dialog').querySelector('[data-a="next"]').focus();
 }
 $('#dialog').addEventListener('click', async (e) => {

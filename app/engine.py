@@ -576,7 +576,7 @@ def folder_answers(folder: Path, base: dict | None = None) -> dict:
 
 def batch_preview(rels: list) -> dict:
     """What the app finds before a batch (Andy 2026-12-12: one summary screen, safe choices, no extra questions)."""
-    n = stems = warped = damaged = 0
+    n = stems = warped = damaged = done = 0
     tr = {x["rel"]: x for x in tray()}
     for r in rels:
         p = rel_to_path(r)
@@ -587,12 +587,16 @@ def batch_preview(rels: list) -> dict:
         if x.get("st") == "failed" and any("decode" in f or "damaged" in f for f in x.get("flags") or []):
             damaged += 1
             continue
-        if song_status(p):
+        st = song_status(p)
+        if st:
             stems += 1
         if has_warp(p):
             warped += 1
+            if st and x.get("st") not in ("waiting", "queued", "failed"):
+                done += 1  # stems and a warp already: Start leaves it alone (tray_add counts it as done)
     split = n - stems - damaged
-    return {"songs": n, "stems": stems, "warped": warped, "damaged": damaged, "split": split, "cost": round(split * 0.016, 2)}
+    return {"songs": n, "stems": stems, "warped": warped, "damaged": damaged, "split": split, "cost": round(split * 0.016, 2),
+            "done": done, "run": n - damaged - done}
 
 
 def clips(song: Path, answers: dict):
