@@ -27,7 +27,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #crumbs{display:flex;align-items:center;gap:2px;padding:6px 10px;border-bottom:1px solid #111;font-size:11px;flex-wrap:wrap}
 #crumbs button{border:0;background:transparent;color:#a3a3a3;padding:2px 4px;min-height:24px}
 #crumbs button:last-of-type{color:#fff}
-#panes{display:flex;min-height:0}
+#panes{display:flex;min-height:0;position:relative}#treebtn{display:none;flex:0 0 28px;min-width:28px;border-radius:0;padding:0;background:#2a2a2a;align-items:flex-start;padding-top:8px}.narrow #treebtn{display:flex;justify-content:center}.narrow #tree{display:none}.narrow #tree.open{display:block;position:absolute;left:28px;top:0;bottom:0;width:240px;z-index:30;background:#262626;box-shadow:6px 0 18px rgba(0,0,0,.5)}.narrow #panes>.vsplit[data-k=treeW]{display:none}.lbody.h-tags .lrow>:nth-child(8),.lbody.h-steps .lrow>:nth-child(9),.lbody.h-bpm .lrow>:nth-child(7),.lbody.h-key .lrow>:nth-child(6){display:none}
 .vsplit{flex:0 0 6px;cursor:col-resize;background:#1a1a1a;border-left:1px solid #333}
 .hsplit{height:10px;cursor:row-resize;display:flex;align-items:center;justify-content:center}
 .hsplit div{width:40px;height:3px;border-radius:2px;background:#555}
@@ -188,7 +188,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
   <section id="lib" class="pane" aria-label="Library">
     <div id="crumbs"></div>
     <div id="panes" style="height:230px">
-      <div id="tree" style="flex:0 0 200px;padding:4px 0"></div>
+      <button id="treebtn" class="tb" title="Folders" aria-label="Show folders">📁</button><div id="tree" style="flex:0 0 200px;padding:4px 0"></div>
       <div class="vsplit" data-k="treeW" role="separator" aria-orientation="vertical" title="Drag to resize"></div>
       <div id="files" style="display:none"></div>
       <div class="vsplit" data-k="filesW" role="separator" aria-orientation="vertical" style="display:none"></div>
@@ -373,12 +373,23 @@ function renderTray() {
       return `<div class="lrow ${S.song === d.rel ? 'cur' : ''} ${S.libRel === d.rel ? 'lsel' : ''} ${S.pv && S.pv.rel === d.rel ? 'pvrow' : ''}" data-rel="${esc(d.rel)}" title="${esc(d.name)}"><span><input type="checkbox" data-tick="${esc(d.rel)}" ${tick.has(d.rel) ? 'checked' : ''} aria-label="Tick ${esc(d.title)}"></span><span class="pvc"><canvas class="mini" data-mini="${esc(d.rel)}" title="Click to hear from this bar · Space: hear every marker · pad keys: that marker"></canvas></span><span class="lkcell"><button class="tb ldbtn" title="Load this song into the waveform view (Enter)">Load</button><button class="lkbtn ${d.locked ? 'on' : ''}" data-lock="${esc(d.rel)}" title="${d.locked ? 'Locked: nothing can change it. Click (or L) to unlock' : 'Lock this song (L)'}" aria-label="Lock">${d.locked ? '🔒' : '🔓'}</button></span><span title="${esc(d.artist)}">${esc(d.artist)}</span><span title="${esc(d.title)}">${esc(d.title)}</span><span>${d.key ? `<span class="key">${esc(d.key)}</span>` : ''}</span><span class="bpm">${d.bpm ? (+d.bpm).toFixed(1) : ''}</span><span class="tags" title="${esc((d.tags || []).join(', '))}">${esc((d.tags || []).join(' · '))}</span>${stepBar(x)}<span title="${esc(x ? (x.flags || []).join('\n') : '')}">${why(x)}</span></div>`; }).join('')}</div>`;
   const nb = tray.querySelector('.lbody'); if (nb) nb.scrollTop = top;
   const cs = tray.querySelector('#cogslot'); if (cs) cs.replaceWith(COG);
-  placeLoopsBtn();
+  placeLoopsBtn(); fitCols();
   drawMinis(); scanRows();
   renderJob();
 }
 function colMin(c) { return 26 + Math.min(90, c.artist) + Math.min(140, c.title) + c.key + c.bpm + 300 + 82 + Math.min(40, c.tags) + 74 + S.reasonW + 12 * 6 + 16; }
-function colsFor(c) { return `26px minmax(300px,1fr) 82px minmax(${Math.min(90, c.artist)}px,${c.artist}px) minmax(${Math.min(140, c.title)}px,${c.title}px) ${c.key}px ${c.bpm}px minmax(${Math.min(40, c.tags)}px,${c.tags}px) 74px ${S.reasonW}px`; }
+// Andy 23:55: the preview strip takes the spare width and shrinks first (to 180 px); then Tags, Steps, BPM, Key hide in that order
+const HIDE_ORDER = ['tags', 'steps', 'bpm', 'key'];
+function colHidden() { return S.colHide || []; }
+function fitCols() {
+  const body = tray.querySelector('.lbody'); if (!body) return; const c = colW(), W = body.clientWidth;
+  const need = (h) => 26 + 180 + 82 + Math.min(90, c.artist) + Math.min(140, c.title) + (h.includes('key') ? 0 : c.key) + (h.includes('bpm') ? 0 : c.bpm) + (h.includes('tags') ? 0 : Math.min(40, c.tags)) + (h.includes('steps') ? 0 : 74) + S.reasonW + 12 * 9 + 16;
+  let h = []; for (const k of HIDE_ORDER) { if (need(h) <= W) break; h = h.concat(k); }
+  if (JSON.stringify(h) !== JSON.stringify(colHidden())) S.colHide = h;
+  for (const k of HIDE_ORDER) body.classList.toggle('h-' + k, h.includes(k));
+  body.style.setProperty('--cols', colsFor(c)); body.style.setProperty('--minw', need(h) + 'px');
+}
+function colsFor(c) { const h = colHidden(); return ['26px', 'minmax(180px,1fr)', '82px', `minmax(${Math.min(90, c.artist)}px,${c.artist}px)`, `minmax(${Math.min(140, c.title)}px,${c.title}px)`, h.includes('key') ? '' : c.key + 'px', h.includes('bpm') ? '' : c.bpm + 'px', h.includes('tags') ? '' : `minmax(${Math.min(40, c.tags)}px,${c.tags}px)`, h.includes('steps') ? '' : '74px', S.reasonW + 'px'].filter(Boolean).join(' '); }
 // Short wording for the one-line Reason column; the full text is on hover
 function shortFlags(f) { return (f || []).map((t) => t
   .replace(/^tempo: tempo mismatch: beat this ([\d.]+) vs name ([\d.]+).*/i, (m, a, b) => `BPM ${(+a).toFixed(1)}, name ${(+b).toFixed(1)}`)
@@ -978,15 +989,23 @@ COG.onclick = async () => { S.settingsOpen = !S.settingsOpen; if (S.settingsOpen
 
 // ---------- resizable panes ----------
 const sizes = Object.assign({ treeW: 200, filesW: 320, libH: 230 }, JSON.parse(localStorage.getItem('sizes') || '{}'));
-function applySizes() { $('#tree').style.flexBasis = sizes.treeW + 'px'; $('#panes').style.height = sizes.libH + 'px'; }
+// Andy 23:56: the library and the waveform keep the same share of the window as it's resized
+function applySizes() { $('#tree').style.flexBasis = sizes.treeW + 'px'; if (sizes.libFrac) sizes.libH = Math.max(110, Math.round(sizes.libFrac * innerHeight)); $('#panes').style.height = sizes.libH + 'px'; }
 function dragSize(e, k, axis, min, max) {
   e.preventDefault(); const x0 = axis === 'x' ? e.clientX : e.clientY, v0 = sizes[k];
-  const mv = (m) => { sizes[k] = Math.max(min, Math.min(max, v0 + ((axis === 'x' ? m.clientX : m.clientY) - x0))); applySizes(); draw(); };
-  const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); localStorage.setItem('sizes', JSON.stringify(sizes)); };
+  const mv = (m) => { sizes[k] = Math.max(min, Math.min(max, v0 + ((axis === 'x' ? m.clientX : m.clientY) - x0))); if (k === 'libH') sizes.libFrac = sizes.libH / innerHeight; applySizes(); draw(); };
+  const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); if (k === 'libH') sizes.libFrac = sizes.libH / innerHeight; localStorage.setItem('sizes', JSON.stringify(sizes)); };
   addEventListener('pointermove', mv); addEventListener('pointerup', up);
 }
 document.querySelectorAll('.vsplit').forEach((d) => d.addEventListener('pointerdown', (e) => dragSize(e, d.dataset.k, 'x', d.dataset.k === 'treeW' ? 120 : 160, 800)));
-$('#hsplit').addEventListener('pointerdown', (e) => dragSize(e, 'libH', 'y', 110, 700));
+$('#hsplit').addEventListener('pointerdown', (e) => dragSize(e, 'libH', 'y', 110, 2000));
+if (!sizes.libFrac) sizes.libFrac = sizes.libH / innerHeight;
+setTimeout(fitWindow, 0);
+// Andy 23:55: below ~1100 px the folder list folds into a thin bar; its button slides it out, picking a folder folds it back
+function fitWindow() { document.body.classList.toggle('narrow', innerWidth < 1100); if (innerWidth >= 1100) $('#tree').classList.remove('open'); applySizes(); fitCols(); }
+addEventListener('resize', () => { clearTimeout(fitWindow.t); fitWindow.t = setTimeout(() => { fitWindow(); draw(); drawMinis(); }, 60); });
+addEventListener('click', (e) => { if (e.target.closest('#treebtn')) { $('#tree').classList.toggle('open'); return; }
+  if (document.body.classList.contains('narrow') && $('#tree').classList.contains('open') && (e.target.closest('#tree [data-rel]') || !e.target.closest('#tree'))) $('#tree').classList.remove('open'); });
 
 // ---------- track view ----------
 let actx = null;
@@ -2333,7 +2352,7 @@ addEventListener('beforeunload', (e) => { if (S.dirty) { e.preventDefault(); e.r
   try { S.tune = await api('/api/tuning'); } catch (x) {}
   await refreshTray();
   try { await loadTree(); } catch (x) { $('#tree').innerHTML = `<div class="empty">${esc(x.message)}</div>`; }
-  $('#track').innerHTML = '<div class="empty">Click a song in the library or the tray to see its waveform.</div>';
+  $('#track').innerHTML = '<div class="empty">Select a song in the library and press Load (or Enter) to see its waveform.</div>';
 })();
 addEventListener('resize', () => placeLoopsBtn());
 
