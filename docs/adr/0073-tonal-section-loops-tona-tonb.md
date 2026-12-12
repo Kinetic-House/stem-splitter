@@ -34,3 +34,8 @@ bars, and Save re-cuts that file (kept as Andy's from then on).
 
 Andy scrolls Live's browser to find parts. One long tonal file previews only from its start; short loops of
 each part preview and drop in like samples, as fills already do (ADR 0067, fill cut files).
+
+## Update 2026-12-12 03:17 UTC: cut only on a confirmed grid
+
+Fills and tonA/tonB depend on the grid, so (Andy) their files are cut only once the song is confirmed (Save or
+Confirm). The batch only places the A/B boxes (and flags too-alike parts); an approved Fill waits the same way.

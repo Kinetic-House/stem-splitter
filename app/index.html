@@ -373,7 +373,7 @@ tray.addEventListener('pointerdown', (e) => {
 });
 function moreTools(b) {
   const done = S.tray.some((x) => x.st === 'done'), nDone = S.tray.filter((x) => x.st === 'done' && !x.exported).length, run = S.job.running;
-  const items = [['Make tonA/tonB loops', !run && done, async () => { const tk = [...(S.ticked || [])]; if (!confirm(`Cut (tonA)/(tonB) loops for ${tk.length ? tk.length + ' ticked' : 'the finished'} songs? New files only; nothing else changes.`)) return; try { const r = await api('/api/sections', tk.length ? { rels: tk } : {}); toast(`Cutting loops for ${r.songs} songs.`, 4000); refreshTray(); } catch (x) { toast(x.message); } }],
+  const items = [['Make tonA/tonB loops', !run && done, async () => { const tk = [...(S.ticked || [])]; if (!confirm(`Find (tonA)/(tonB) loops for ${tk.length ? tk.length + ' ticked' : 'the finished'} songs? Confirmed songs get their files now; the rest get boxes and are cut when you confirm them.`)) return; try { const r = await api('/api/sections', tk.length ? { rels: tk } : {}); toast(`Cutting loops for ${r.songs} songs.`, 4000); refreshTray(); } catch (x) { toast(x.message); } }],
     ['Check keys', !run && done, async () => { if (!confirm('Check the keys of the finished songs? About 5 s a song; names don\'t change until Export.')) return; try { const r = await api('/api/keycheck', {}); toast(`Checking ${r.songs} keys. Unsure ones get ⚑.`, 5000); refreshTray(); } catch (x) { toast(x.message); } }],
     ['Export batch…', !run && nDone, () => ask('export')],
     ['Clear the list of finished runs', !run, async () => { const rels = S.tray.filter((x) => x.st === 'done' && !unsure(x) && !x.auto).map((x) => x.rel);
@@ -949,7 +949,7 @@ $('#track').addEventListener('click', async (e) => {
 $('#track').addEventListener('click', (e) => { const b = e.target.closest('[data-guess]'); if (b && S.guesses) useGuess(S.guesses[+b.dataset.guess]); });
 async function onSongbar(e) {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.id === 'fillokbtn') { try { const r = await api('/api/fill/approve', { rel: S.song }); toast(r.cut ? 'Fill cut: (fill) file written (Gate, quantize None, velocity 100%).' : 'Nothing cut: the song needs its warp and drum stem first.'); await openSong(S.song, true); refreshTray(); } catch (x) { toast(x.message); } return; }
+  if (b.id === 'fillokbtn') { try { const r = await api('/api/fill/approve', { rel: S.song }); toast(r.cut ? 'Fill cut: (fill) file written (Gate, quantize None, velocity 100%).' : r.waiting ? 'Fill approved: it\'s cut when you Confirm the song\'s grid.' : 'Nothing cut: the song needs its warp and drum stem first.'); await openSong(S.song, true); refreshTray(); } catch (x) { toast(x.message); } return; }
   if (b.id === 'keybtn') { const open = !!$('#keypop'); S.keyOpen = !open; S.keyShut = open; buildTrack(); draw(); return; }
   if (b.id === 'keyshut') { S.keyOpen = false; S.keyShut = true; buildTrack(); draw(); return; }
   if (b.id === 'savemenu') { const c = $('#chglist'), o = !c.classList.contains('open'); c.classList.toggle('open', o); b.setAttribute('aria-expanded', o); return; }

@@ -677,7 +677,7 @@ def save_song(rel: str, edit: dict):
     if fill or "fill" in edit or stem_path(song, "fill"):
         cut_fill(song, fill)
     warp_changed = bool(edit.get("markers") or edit.get("regrid") or "drop" in edit or "half" in edit)
-    if "secA" in edit or "secB" in edit or (warp_changed and (stem_path(song, "tonA") or stem_path(song, "tonB"))):
+    if "secA" in edit or "secB" in edit or warp_changed or not (stem_path(song, "tonA") or stem_path(song, "tonB")):
         cut_sections(song, moved="secA" in edit or "secB" in edit)  # a moved box re-cuts; a new warp re-cuts too
     flags_before = next((x.get("flags") or [] for x in tray() if x["rel"] == rel), [])
     tray_flags_clear(rel)
@@ -774,6 +774,11 @@ def cut_fill(song: Path, fill, approved: bool = False):
     if not (approved or m.get("fill_ok")):
         tray_update(rel, fill_pending=True)
         return None
+    if not m.get("confirmed"):  # Andy 2026-12-12 03:17: only cut on a confirmed grid
+        if approved:
+            save_mark(song, fill_ok=True)
+        tray_update(rel, fill_pending=False)
+        return None
     start, end, a, b, mk_full = sp
     info = sf.info(str(drm))
     y, sr = sf.read(str(drm), start=max(0, int(a * info.samplerate)), stop=int(b * info.samplerate), always_2d=True)
@@ -799,7 +804,7 @@ def cut_fill(song: Path, fill, approved: bool = False):
 SEC_TAGS = {"secA": "tonA", "secB": "tonB"}
 
 
-def cut_sections(song: Path, moved: bool = False) -> list:
+def cut_sections(song: Path, moved: bool = False, find_only: bool = False) -> list:
     """(tonA)/(tonB) loop files (ADR 0073, Andy 2026-12-12): N bars (setting sectionBars, default 8) of the tonal stem
     from the song's calmer and busiest sections, found from the full song (sections.find) on its warp map. Each
     file gets the full song's map cut to the piece and the (ton) clip settings, looping its N bars. Boxes Andy moved
@@ -833,6 +838,8 @@ def cut_sections(song: Path, moved: bool = False) -> list:
         spans = {"secA": [r["a"][0], r["a"][0] + 4 * bars], "secB": [r["b"][0], r["b"][0] + 4 * bars]}
         save_mark(song, **spans, sec_gap=r["gap"])
         flag = []
+    if find_only or not load_marks(song.parent).get(song.stem, {}).get("confirmed"):
+        return flag  # Andy 2026-12-12 03:17: files are cut only once the song's grid is confirmed (Save/Confirm)
     import numpy as np
     bs = np.array([x[0] for x in mk_full], float); ts = np.array([x[1] for x in mk_full], float)
 
@@ -897,15 +904,17 @@ def sections_start(rels=None):
 
 
 def approve_fills(rels):
-    """Andy approves the proposed fill cuts (one song or a list)."""
-    n = 0
+    """Andy approves the proposed fill cuts (one song or a list). Unconfirmed songs are cut when he confirms them."""
+    n = w = 0
     for r in rels:
         s = rel_to_path(r)
         f = load_marks(s.parent).get(s.stem, {}).get("fill")
         if f and cut_fill(s, f, approved=True):
             n += 1
-    _log(f"Cut {n} approved fill file{'s' if n != 1 else ''}")
-    return {"cut": n}
+        elif f and not load_marks(s.parent).get(s.stem, {}).get("confirmed"):
+            w += 1
+    _log(f"Cut {n} approved fill file{'s' if n != 1 else ''}" + (f"; {w} wait for Confirm" if w else ""))
+    return {"cut": n, "waiting": w}
 
 
 def tray_flags_clear(rel):
@@ -1382,7 +1391,7 @@ def _drop_and_clips(s, r, marks, answers):
             cut_fill(s, mk["fill"])
         try:
             JOB.update(step="Sections", song=s.name)
-            flags += cut_sections(s)
+            flags += cut_sections(s, find_only=not load_marks(s.parent).get(s.stem, {}).get("confirmed"))
         except Exception as e:  # noqa: BLE001
             _log(f"{s.name}: tonA/tonB skipped ({e})")
         flags += _stem_flags(s)
