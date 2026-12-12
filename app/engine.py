@@ -43,6 +43,8 @@ DEFAULT_SETTINGS = {
     # straight line) and the only grid flag: the markers miss the drum hits by more than offDrumsMs
     "driftMs": 30, "offDrumsMs": 20,
     "loopBars": 8, "loopOn": "On",
+    # Andy 2026-12-12 (ADR 0073): (tonA)/(tonB) section loops from the tonal stem, this many bars long
+    "sections": "On", "sectionBars": 8,
     "launch": {"ful": "Trigger", "drm": "Trigger", "ton": "Trigger", "vox": "Trigger", "fill": "Gate"},
     "quant": "Global", "velocity": 0,
     # Andy 2026-12-12: where clips start, the pickup and the felt tempo are part of a folder's preset, not batch questions
@@ -112,7 +114,7 @@ def _write(f: Path, obj):
     tmp.replace(f)
 
 
-PRESET_KEYS = ("answers", "markerEvery", "driftMs", "offDrumsMs", "gainWarnDb", "loopOn", "launch", "quant", "velocity", "fillQuant", "fillVelocity")
+PRESET_KEYS = ("answers", "markerEvery", "driftMs", "offDrumsMs", "gainWarnDb", "loopOn", "launch", "quant", "velocity", "fillQuant", "fillVelocity", "sections", "sectionBars")
 
 
 def settings(folder: Path | None = None):
@@ -543,6 +545,8 @@ def song_info(rel: str, compute_beats: bool = True):
         out["stems"].append({"tag": typ, "rel": path_to_rel(f), "silent": "_Silent" in str(f.parent),
                              "start_beat": (a or {}).get("start"), "markers": (a or {}).get("markers"), "first_sound": e.get("first_sound"),
                              "match": e.get("markers_match")})
+    mk = out["mark"]
+    out["sections"] = {tag: {"rel": path_to_rel(f), "span": mk.get(k)} for k, tag in SEC_TAGS.items() if (f := stem_path(song, tag))}
     for x in tray():
         if x["rel"] == rel:
             out["flags"] = x.get("flags", [])
@@ -632,7 +636,7 @@ def save_song(rel: str, edit: dict):
     song = rel_to_path(rel)
     asd = song.with_name(song.name + ".asd")
     fields = {k: edit[k] for k in ("intro", "intro_time", "intro_beat", "starts", "ends", "drums_from", "vt_from", "pickup", "start_db", "fill",
-                                   "loop", "loop_on", "launch", "quant", "quant_all", "velocity") if k in edit}
+                                   "loop", "loop_on", "launch", "quant", "quant_all", "velocity", "secA", "secB") if k in edit}
     before = load_marks(song.parent).get(song.stem, {})
     if "drop" in edit:
         fields["drop"] = edit["drop"]
@@ -672,6 +676,9 @@ def save_song(rel: str, edit: dict):
     fill = mark.get("fill")
     if fill or "fill" in edit or stem_path(song, "fill"):
         cut_fill(song, fill)
+    warp_changed = bool(edit.get("markers") or edit.get("regrid") or "drop" in edit or "half" in edit)
+    if "secA" in edit or "secB" in edit or (warp_changed and (stem_path(song, "tonA") or stem_path(song, "tonB"))):
+        cut_sections(song, moved="secA" in edit or "secB" in edit)  # a moved box re-cuts; a new warp re-cuts too
     flags_before = next((x.get("flags") or [] for x in tray() if x["rel"] == rel), [])
     tray_flags_clear(rel)
     # Andy 2026-12-12: Save and Confirm change only this song; the Teach button makes it a lesson (tuning.teach)
@@ -787,6 +794,76 @@ def cut_fill(song: Path, fill, approved: bool = False):
     save_mark(song, fill_pos=pos, fill_ok=True, fill_cut=[round(a, 4), round(b, 4)])
     tray_update(rel, fill_pending=False)
     return dest
+
+
+SEC_TAGS = {"secA": "tonA", "secB": "tonB"}
+
+
+def cut_sections(song: Path, moved: bool = False) -> list:
+    """(tonA)/(tonB) loop files (ADR 0073, Andy 2026-12-12): N bars (setting sectionBars, default 8) of the tonal stem
+    from the song's calmer and busiest sections, found from the full song (sections.find) on its warp map. Each
+    file gets the full song's map cut to the piece and the (ton) clip settings, looping its N bars. Boxes Andy moved
+    (marks secA/secB, in beats from the 1.1.1, sec_by_andy) are kept. Too-alike parts: no cut, one flag."""
+    import soundfile as sf
+    import sections
+    s = settings(song.parent)
+    ton = stem_path(song, "ton")
+    g = read_asd(song)
+    if s.get("sections", "On") != "On" or not ton or not g or len(g.get("markers") or []) < 2:
+        return []
+    bars = max(1, int(s.get("sectionBars", 8) or 8))
+    m = load_marks(song.parent).get(song.stem, {})
+    mk_full = g["markers"]
+    if moved or m.get("sec_by_andy"):
+        spans = {k: m.get(k) for k in SEC_TAGS}
+        if moved:
+            save_mark(song, sec_by_andy=True)
+        flag = []
+    else:
+        y, sr = sf.read(str(song), always_2d=True)
+        r = sections.find(y, sr, mk_full, bars)
+        if not r.get("sure"):
+            for k, tag in SEC_TAGS.items():  # an earlier cut would now disagree with the flag: take it away
+                old = stem_path(song, tag)
+                for f in ([old, old.with_name(old.name + ".asd")] if old else []):
+                    if f.exists():
+                        f.unlink()
+            save_mark(song, secA=None, secB=None, sec_gap=r.get("gap"))
+            return [f"tonA/tonB: {r.get('why') or 'no clear sections'}"]
+        spans = {"secA": [r["a"][0], r["a"][0] + 4 * bars], "secB": [r["b"][0], r["b"][0] + 4 * bars]}
+        save_mark(song, **spans, sec_gap=r["gap"])
+        flag = []
+    import numpy as np
+    bs = np.array([x[0] for x in mk_full], float); ts = np.array([x[1] for x in mk_full], float)
+
+    def time_at(b):
+        if b <= bs[0]:
+            return ts[0] + (b - bs[0]) * (ts[1] - ts[0]) / (bs[1] - bs[0])
+        if b >= bs[-1]:
+            return ts[-1] + (b - bs[-1]) * (ts[-1] - ts[-2]) / (bs[-1] - bs[-2])
+        return float(np.interp(b, bs, ts))
+    info = sf.info(str(ton))
+    for k, tag in SEC_TAGS.items():
+        sp = spans.get(k)
+        if not sp:
+            continue
+        b0 = float(sp[0]); b1 = b0 + 4 * bars  # always whole bars, so it loops
+        a, b = time_at(b0), time_at(b1)
+        if a < 0 or b > info.duration + 0.05:
+            continue
+        y, sr = sf.read(str(ton), start=int(a * info.samplerate), stop=int(b * info.samplerate), always_2d=True)
+        dest = stems_dir(song) / f"{base_name(song)} ({tag}).flac"
+        dest.parent.mkdir(exist_ok=True)
+        sf.write(str(dest), y, sr, subtype="PCM_24", format="FLAC")
+        asd = dest.with_name(dest.name + ".asd")
+        if asd.exists():
+            asd.unlink()
+        mk, _ = _fp().derive_markers(mk_full, a, b, a)
+        clip = {**clip_settings(song.parent, song.stem, "ton"), "loop_on": True,
+                "loop_start_beat": mk[0][0], "loop_end_beat": mk[-1][0]}
+        _fp().write_one(dest, mk, "ComplexPro", mk[0][0], mk[-1][0], clip=clip)
+        _ledger_mark(song, "Stems/" + dest.name, asd)
+    return flag
 
 
 def approve_fills(rels):
@@ -1273,6 +1350,11 @@ def _drop_and_clips(s, r, marks, answers):
                 _log(f"{s.name}: fill finder skipped ({e})")
         if mk.get("fill"):
             cut_fill(s, mk["fill"])
+        try:
+            JOB.update(step="Sections", song=s.name)
+            flags += cut_sections(s)
+        except Exception as e:  # noqa: BLE001
+            _log(f"{s.name}: tonA/tonB skipped ({e})")
         flags += _stem_flags(s)
         try:  # key check (Andy 2026-12-11): Keysh as a second opinion to MIK, majority of the song
             import keys
@@ -1588,7 +1670,7 @@ def export_plan(rels, answers):
         key, artist, title = _parse_full(song.stem)
         key = load_marks(song.parent).get(song.stem, {}).get("key") or key  # Andy's pick / the key check's decision
         bpm = _bpm(song)
-        items = [(stem_path(song, t), t) for t in TYPES]
+        items = [(stem_path(song, t), t) for t in TYPES + ("tonA", "tonB")]
         if answers.get("full") == "yes":
             items.append((song, "ful"))
         for f, tag in items:
@@ -1598,7 +1680,7 @@ def export_plan(rels, answers):
                 pos = load_marks(song.parent).get(song.stem, {}).get("fill_pos")
                 off = _fp().offset_tag(float(pos) % 4) if pos is not None else ""
             else:
-                off = _offset(f, song) if tag in ("vox", "ton") else ""
+                off = _offset(f, song) if tag in ("vox", "ton") else ""  # (tonA)/(tonB) start on their own 1
             base = format_name(key, bpm, artist, title, tag, s, off)
             n, k = base, 1
             while (f.parent / (n + f.suffix)).exists() and (f.parent / (n + f.suffix)) != f or (f.parent / (n + f.suffix)) in taken:

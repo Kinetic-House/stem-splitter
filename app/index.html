@@ -663,7 +663,10 @@ function renderSettings() {
       <p>On the next 1, the lead-in sits just before the clip. On the pickup's bar, you hear the lead-in when you launch it. Anything that starts earlier in the bar counts as a real intro bar.</p>
       <label>Loop${psel('settings.loopOn', ['Off', 'On'], ps.loopOn || 'On')}</label>
       ${['ful', 'drm', 'ton', 'vox', 'fill'].map((t) => `<label><span>Launch <b style="color:${(TAGC[t] || COLORS[t])}">(${t})</b></span>${psel('settings.launch.' + t, LAUNCH, (ps.launch || {})[t] || (t === 'fill' ? 'Gate' : 'Trigger'))}</label>`).join('')}
-      <label>Quantize${psel('settings.quant', QUANT, ps.quant || 'Global')}</label></div>
+      <label>Quantize${psel('settings.quant', QUANT, ps.quant || 'Global')}</label>
+      <h4>Section loops</h4>
+      <label><span>Make <b style="color:${TAGC.ton || COLORS.ton}">(tonA)</b> <b style="color:${TAGC.ton || COLORS.ton}">(tonB)</b></span>${psel('settings.sections', ['Off', 'On'], ps.sections || 'On')}</label><p>Two loops of the tonal stem: A from the calmer part (often a verse), B from the busiest part (often a chorus or solo). Cut where the new part has fully taken over. Same clip settings as (ton), loop on.</p>
+      <label>Loop length${psel('settings.sectionBars', ['4', '8', '16'], String(ps.sectionBars || 8))} <span class="mut">bars</span></label></div>
     <div class="card wide"><h3><span>5</span> App-wide <span class="mut" style="font-size:11px;font-weight:400">same for every folder</span></h3><h4>Names</h4><p>Runs at Export, after review. .asd files move with the audio.</p>${NAME_Q.map(([k, l, o]) => `<label>${l}${sel(k, o, s[k])}</label>`).join('')}<div class="ex">${esc(nameExample(s))}</div>      <h4>Folders</h4>
       <label>Watched folders start${sel('watchStart', ['On', 'Off'], s.watchStart || 'On')}</label>
       <label>Pick up after a restart${sel('autoResume', ['On', 'Off'], s.autoResume || 'On')}</label>
@@ -896,6 +899,7 @@ S.hidden = JSON.parse(localStorage.getItem('stemapp.hidden') || '{}');
 const LAUNCH = ['Trigger', 'Gate', 'Toggle', 'Repeat'];
 const QUANT = ['Global', 'None', '8 Bars', '4 Bars', '2 Bars', '1 Bar', '1/2', '1/2T', '1/4', '1/4T', '1/8', '1/8T', '1/16', '1/16T', '1/32'];
 const M = () => Object.assign({}, S.info.mark || {}, S.edit);
+const SEC_BOX = [['secA', 'tonA'], ['secB', 'tonB']];
 function launchOf(tag) { return (M().launch || {})[tag] || ((S.settings.launch || {})[tag]) || (tag === 'fill' ? 'Gate' : 'Trigger'); }
 function launchSel(tag) { return `<label class="lr">Launch<select class="sel" data-launch="${tag}">${LAUNCH.map((v) => `<option ${launchOf(tag) === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`; }
 function loopRange() { return S.info ? [clipStart(S.clip), clipEnd(S.clip)] : null; } // the loop is the selected stem's Start..End (Andy 2026-12-11)
@@ -1099,6 +1103,11 @@ function onFlagPointer(e) {
 }
 function onWavePointer(e) {
   const cv = $('#cv'), r = cv.getBoundingClientRect(), w = r.width, x = e.clientX - r.left, y = e.clientY - r.top;
+  { const mm = M(); const hit = SEC_BOX.find(([k]) => mm[k] && y > r.height - 16 && x >= beatToX(+mm[k][0], w) && x <= beatToX(+mm[k][0], w) + 38);
+    if (hit) { const k = hit[0], b0 = mm[k].map(Number), start = xToBeat(e.clientX); e.preventDefault(); cv.setPointerCapture(e.pointerId);
+      const mv = (ev) => { const d = Math.round((xToBeat(ev.clientX) - start) / 4) * 4; S.edit[k] = [Math.max(0, b0[0] + d), Math.max(0, b0[0] + d) + (b0[1] - b0[0])]; S.dirty = true; draw(); updateHdr(); };
+      const up = () => { cv.removeEventListener('pointermove', mv); cv.removeEventListener('pointerup', up); };
+      cv.addEventListener('pointermove', mv); cv.addEventListener('pointerup', up); return; } }
   const fl = M().fill;
   if (fl) { // Fill box: drag an edge (snaps to beats) or the whole box
     const xa = beatToX(beatAt(fl[0]), w), xb = beatToX(beatAt(fl[1]), w);
@@ -1415,6 +1424,10 @@ function draw() {
   // fill box
   const m = Object.assign({}, S.info.mark || {}, S.edit);
   if (m.fill) { const a = beatToX(beatAt(m.fill[0]), W), b = beatToX(beatAt(m.fill[1]), W); g.fillStyle = 'rgba(120,170,255,.14)'; g.fillRect(a, 0, b - a, H); g.strokeStyle = '#7fb2ff'; g.strokeRect(a + .5, .5, b - a - 1, H - 1); }
+  // (tonA)/(tonB) section boxes (ADR 0073): drag the tab at the bottom to move a box by whole bars; Save re-cuts it
+  for (const [k, lab] of SEC_BOX) if (m[k]) { const a = beatToX(+m[k][0], W), b = beatToX(+m[k][1], W); if (b < 0 || a > W) continue;
+    g.fillStyle = 'rgba(255,213,0,.06)'; g.fillRect(a, 0, b - a, H); g.strokeStyle = 'rgba(255,213,0,.55)'; g.setLineDash([4, 3]); g.strokeRect(a + .5, .5, b - a - 1, H - 1); g.setLineDash([]);
+    g.fillStyle = '#ffd500'; g.fillRect(a, H - 14, 38, 14); g.fillStyle = '#111'; g.font = '600 10px system-ui'; g.fillText(lab, a + 4, H - 4); }
   // warp markers (yellow dots on the centre line) + stretch shading
   if (S.warp) {
     const w = S.warp, avg = (w[w.length - 1][1] - w[0][1]) / ((w[w.length - 1][0] - w[0][0]) || 1);
@@ -1646,6 +1659,7 @@ function changeList() {
   if (e.loop) out.push(`Loop brace ${fmtBeat(e.loop[0])} to ${fmtBeat(e.loop[1])}`);
   if (e.loop_on !== undefined && e.loop_on !== !!o.loop_on) out.push('Loop ' + (e.loop_on ? 'on' : 'off'));
   if (e.fill !== undefined) out.push(e.fill ? `Fill box ${sec(e.fill[0])} to ${sec(e.fill[1])}` : 'Fill removed');
+  for (const [k, lab] of SEC_BOX) if (e[k]) out.push(`(${lab}) moved to bar ${fmtBeat(e[k][0])}`);
   if (e.launch) out.push('Launch settings'); if (e.velocity !== undefined) out.push('Velocity');
   if (e.start_db) out.push('Stem start level'); if (e.drums_from || e.vt_from) out.push('Stem start rule (From)'); if (e.quant_all) out.push('Launch quantize for all');
   if (!out.length && S.dirty) out.push('Other edits');

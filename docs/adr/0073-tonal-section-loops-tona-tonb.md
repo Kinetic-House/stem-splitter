@@ -23,7 +23,12 @@ How the sections are found:
   Moving a box in the app re-cuts the file.
 
 Clip settings: the same as `(ton)` (warp from the full song's map, launch mode, quantize, velocity), loop on
-over the 8 bars. Drums and vocals get no A/B cuts.
+over the cut. Drums and vocals get no A/B cuts.
+
+Length (Andy 03:07): a setting under Clips › Section loops (4 / 8 / 16 bars, default 8), plus On/Off. Cuts are
+whole bars measured on the full song's warp map (not the raw downbeat list), so they loop cleanly. In the track
+view the two boxes show as dashed yellow regions with a tonA / tonB tab; dragging a tab moves the box by whole
+bars, and Save re-cuts that file (kept as Andy's from then on).
 
 ## Why
 
