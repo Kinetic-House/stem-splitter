@@ -996,10 +996,9 @@ def start_batch(answers: dict, only=None):
 
 
 def redo_done(rels):
-    """'Keep finished songs: Off': picked songs that already have stems and a warp run again from Grid. The full
-    song's .asd is backed up to asd-history first (the stems' .asd are rewritten from it), and its Drop/Intro marks
-    are cleared so the finders place them again."""
-    import shutil
+    """'Keep finished songs: Off': picked songs that already have stems and a warp run again from Grid. Andy
+    2026-12-12: the old warp is simply removed (no backup); the stems' .asd are rewritten from the new one. Its
+    Drop/Intro marks are cleared so the finders place them again."""
     tr = {x["rel"]: x for x in tray()}
     for r in rels:
         p = rel_to_path(r)
@@ -1008,13 +1007,11 @@ def redo_done(rels):
             continue
         asd = p.with_name(p.name + ".asd")
         if asd.exists():
-            hist = _aps().undo_dir(p.parent) / "asd-history"; hist.mkdir(exist_ok=True)
-            shutil.copy2(asd, hist / f"{p.name}.{int(time.time())}.redo.asd")
             asd.unlink()
         save_mark(p, drop=None, intro=None, intro_time=None, intro_beat=None, confirmed=False)
         if r in tr:
             tray_update(r, st="waiting", steps={}, flags=[], reviewed=False, auto=None)
-        _log(f"Re-running {p.name} (old warp kept in asd-history)")
+        _log(f"Re-running {p.name} (old warp removed)")
 
 
 def _run_batch(rels, answers):
