@@ -477,13 +477,15 @@ function nameExample(s) {
   return [one('drm', ''), one('vox', (s.nOff || '').startsWith('On') ? ' +1' : ''), one('ton', ''), one('ton', clash)].join('\n');
 }
 // ---------- Beat finder: tunable numbers, scored live against the songs Andy teaches it with ----------
-const TUNE_LABELS = { drop: ['Drop (1.1.1)', { kick: 'Kick needs', bass: 'Bass needs', other: 'Other instruments need', drm: 'Drums overall need', dens: 'Whole bar fullness' }],
-  intro: ['Intro', { sim: 'Sounds like the groove', run: 'Bars in a row', loud: 'Loudness', spread: 'Tempo wobble allowed' }],
+const TUNE_LABELS = { drop: ['The Drop (1.1.1)', { kick: 'Kick', bass: 'Bass', other: 'Keys, guitars, horns', drm: 'Whole kit', dens: 'Whole band' }],
+  intro: ['Groove intro', { sim: 'Sounds like the groove', run: 'Lasts at least', loud: 'Loud enough', spread: 'Tempo steady within' }],
   start: ['Clip Starts + Pickup', { drm: 'Drums level dB', ton: 'Tonal level dB', vox: 'Vocal level dB', pickup: 'Pickup from beat' }],
-  fill: ['Drum fill', { on: 'Look for a drum fill', ratio: 'Busier than a normal bar by' }] };
-const TUNE_HINTS = { drop: 'The first bar where kick, bass and the other instruments are all in (vocals don\'t count). Each number is how strong that part must be compared with the main groove: 0 silent, 1 full. Higher = Drop later, lower = earlier.',
-  intro: 'An earlier part that already grooves gets an Intro marker. Higher numbers = stricter, so fewer Intros.',
-  fill: 'A drum fill in the bar before the Drop gets its own (fill) clip.' };
+  fill: ['Drum fill', { on: 'Find drum fills', ratio: 'Fill is busier than a normal bar by' }] };
+const TUNE_HINTS = { drop: 'Where the whole band kicks in, not the vocals. Each part must be at least this loud compared with the main groove. If Drops land too early (on a build or a fill), turn these up; if they land too late, turn them down.',
+  intro: 'An intro that already grooves before the Drop (a drum break, a bass riff) gets an Intro marker. Turn these up for fewer Intros.',
+  fill: 'A fill in the bar before the Drop gets its own (fill) clip.' };
+// how a Beat finder number reads to a musician: % of the groove, bars, or ± tempo
+const tuneFmt = (fam, k, v) => k === 'run' ? `${Math.round(v)} bars` : k === 'spread' ? `±${Math.round(v * 100)}%` : `${Math.round(v * 100)}%`;
 const RULE_NAME = { drop: 'Drop', intro: 'Intro', start_drm: 'drm Start', start_ton: 'ton Start', start_vox: 'vox Start', fill: 'Fill' };
 async function openTuner() {
   S.tune = await api('/api/tuning'); S.tuneP = JSON.parse(JSON.stringify(S.tune.params)); S.tunePrev = null;
@@ -591,9 +593,9 @@ function renderSettings() {
   const num = (k, v, lo, hi) => `<input class="sel" type="number" min="${lo}" max="${hi}" step="1" data-p="${k}" value="${v}" style="width:58px">`;
   const slider = (fam, k) => { const rg = (P.ranges[fam] || {})[k] || [0, 1], lo = Math.min(...rg), hi = Math.max(...rg), st = fam === 'intro' && k === 'run' ? 1 : fam === 'start' && k !== 'pickup' ? 1 : (hi - lo) / 40;
     if (fam === 'fill' && k === 'on') return `<label>${TUNE_LABELS[fam][1][k]}<input type="checkbox" data-p="${fam}.${k}" ${pr[fam][k] ? 'checked' : ''}></label>`;
-    return `<label title="${esc(fam + '.' + k)}">${TUNE_LABELS[fam][1][k]}<span style="display:flex;gap:4px;align-items:center"><input type="range" min="${lo}" max="${hi}" step="${st}" value="${pr[fam][k]}" data-p="${fam}.${k}" style="flex:1;min-width:0"><span class="v" style="width:30px;text-align:right">${+(+pr[fam][k]).toFixed(2)}</span></span></label>`; };
+    return `<label title="${esc(fam + '.' + k)}">${TUNE_LABELS[fam][1][k]}<span style="display:flex;gap:4px;align-items:center"><input type="range" min="${lo}" max="${hi}" step="${st}" value="${pr[fam][k]}" data-p="${fam}.${k}" style="flex:1;min-width:0"><span class="v" data-fmt="${fam}.${k}" style="width:44px;text-align:right">${tuneFmt(fam, k, +pr[fam][k])}</span></span></label>`; };
   const fam = (f, keys) => `<h4 style="margin:8px 0 2px;font-size:11px;color:#aaa;text-transform:uppercase">${TUNE_LABELS[f][0]}</h4>${TUNE_HINTS[f] ? `<p>${esc(TUNE_HINTS[f])}</p>` : ''}${keys.map((k) => slider(f, k)).join('')}`;
-  const PICK = [[2, 'beat 3'], [2.5, 'beat 3½'], [3, 'beat 4'], [3.5, 'the last ½ beat']];
+  const PICK = [[2, 'beat 3+'], [2.5, 'the & of 3+'], [3, 'beat 4+'], [3.5, 'the & of 4']];
   const lessons = sc.songs.map((r) => { const v = Object.values(r.rules || {}); const ok = v.filter((x) => x.ok).length;
     return `<div style="display:flex;gap:6px;font-size:11px;padding:1px 0"><button class="ltab" data-open="${esc(r.rel)}" style="flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(r.song)}">${esc(r.song.replace(/\.(flac|wav)$/i, ''))}</button><span style="color:${ok === v.length ? '#8fd18f' : '#ffd27a'}">${ok}/${v.length}</span></div>`; }).join('');
   $('#settings').innerHTML = `<div style="display:flex;gap:8px;align-items:center;padding:8px 10px 0;flex-wrap:wrap">
@@ -610,25 +612,25 @@ function renderSettings() {
       <button class="tb" id="prefit" ${sc.songs.length ? '' : 'disabled'} title="Find the numbers that get the most lessons right">Re-fit to lessons</button>
       <details style="margin-top:8px"${S.fineOpen ? ' open' : ''} id="finetune"><summary style="cursor:pointer;color:#aaa;font-size:12px">Fine-tune (Teach sets these)</summary>
       ${fam('drop', Object.keys(TUNE_LABELS.drop[1]))}${fam('intro', Object.keys(TUNE_LABELS.intro[1]))}${fam('fill', ['on', 'ratio'])}</details></div>
-    <div class="card"><h3><span>2</span> Grid</h3><p>Beat This finds the beats; feel (the backbeat) settles 70 vs 140 and swing mix-ups.</p>
-      <label>Warp markers${psel('settings.markerEvery', ['Drift only', 'Every 2 bars', 'Every bar', 'Every 8 bars'], ps.markerEvery || 'Every 2 bars')}</label><p>On the 1, on its hit; bar lines with no clear hit are skipped.</p>
-      <label>Drift tolerance<span>${num('settings.driftMs', ps.driftMs ?? 30, 5, 100)} ms</span></label><p>A bar's 1 gets a drift marker when the band is further than this off the straight grid.</p>
-      <label>Flag if off the drums by<span>${num('settings.offDrumsMs', ps.offDrumsMs ?? 20, 5, 100)} ms</span></label><p>The only grid flag: the markers miss the drum hits by more than this.</p>
+    <div class="card"><h3><span>2</span> Grid</h3><p>Finds the beats and the tempo. Listens for the backbeat (snare on 2 and 4) to decide 70 vs 140 BPM and swing mix-ups.</p>
+      <label>Warp markers${psel('settings.markerEvery', ['Drift only', 'Every 2 bars', 'Every bar', 'Every 8 bars'], ps.markerEvery || 'Every 2 bars')}</label><p>Pinned to the kick on the 1. Bars with no clear hit are skipped.</p>
+      <label>Let the band drift up to<span>${num('settings.driftMs', ps.driftMs ?? 30, 5, 100)} ms</span></label><p>Then that bar's 1 gets its own warp marker. For live drummers who push and pull.</p>
+      <label>Flag the song if the grid misses the drums by<span>${num('settings.offDrumsMs', ps.offDrumsMs ?? 20, 5, 100)} ms</span></label><p>So you only check songs that would sound flammed against a click.</p>
       <h4 style="margin:10px 0 2px;font-size:11px;color:#aaa;text-transform:uppercase">App-wide</h4>
       <label>Watched folders start${sel('watchStart', ['On', 'Off'], s.watchStart || 'On')}</label>
       <label>Pick up after a restart${sel('autoResume', ['On', 'Off'], s.autoResume || 'On')}</label></div>
-    <div class="card"><h3><span>3</span> Stems</h3><p>BS-RoFormer SW on Modal: drm, vox, ton, whole song, FLAC. Stems carry the full song's warp. A clip starts at the bar of its first sound over:</p>
+    <div class="card"><h3><span>3</span> Stems</h3><p>Drums, vocals and tonal (everything else), as FLAC. Every stem uses the full song's warp, so they stay locked together. Each stem's clip starts on the first bar where it gets louder than:</p>
       ${['drm', 'ton', 'vox'].map((t) => `<label><b style="color:${TAGC[t]}">(${t})</b><span>${num('start.' + t, pr.start[t], -60, -5)} dB</span></label>`).join('')}
-      <label>Gain warning${psel('settings.gainWarnDb', [6, 12, 18], ps.gainWarnDb ?? 12)}</label><p>dB under the folder's median for that stem type.</p></div>
+      <label>Warn if a stem is quieter than usual by${psel('settings.gainWarnDb', [6, 12, 18], ps.gainWarnDb ?? 12)}</label><p>dB, compared with the same stem in other songs in this folder. Catches near-empty stems.</p></div>
     <div class="card"><h3><span>4</span> Clips</h3>
-      ${[['drm', 'Drum clips start', [['drop', 'On the Drop (1.1.1)'], ['intro', 'On the Intro'], ['first', 'First drum hit\'s bar']]],
-         ['vt', 'Vocal/tonal start', [['first', 'Their first sound\'s bar'], ['drop', 'On the Drop (1.1.1)'], ['intro', 'On the Intro']]],
-         ['feel', 'Felt tempo', [['auto', 'Auto by feel'], ['half', 'Half time']]]].map(([k, l, o]) => `<label>${l}<select class="sel" data-p="settings.answers.${k}">${o.map(([v, t]) => `<option value="${v}" ${((ps.answers || {})[k] || o[0][0]) === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`).join('')}
+      ${[['drm', 'Drum clips start', [['drop', 'On the Drop (1.1.1)'], ['intro', 'On the Intro'], ['first', 'First hit\'s bar']]],
+         ['vt', 'Vocal and tonal clips start', [['first', 'Their first note\'s bar'], ['drop', 'On the Drop (1.1.1)'], ['intro', 'On the Intro']]],
+         ['feel', 'Felt tempo', [['auto', 'As it feels'], ['half', 'Always half time']]]].map(([k, l, o]) => `<label>${l}<select class="sel" data-p="settings.answers.${k}">${o.map(([v, t]) => `<option value="${v}" ${((ps.answers || {})[k] || o[0][0]) === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`).join('')}
       <h4 style="margin:10px 0 2px;font-size:11px;color:#aaa;text-transform:uppercase">Pickup</h4>
-      <p>A stem whose first sound comes just before a 1 (a lead-in note or shout).</p>
-      <label>Counts as a pickup from<select class="sel" data-p="start.pickup">${PICK.map(([v, t]) => `<option value="${v}" ${+pr.start.pickup === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      <p>A lead-in before the 1: a drum pickup, a "Yeah!", a horn stab.</p>
+      <label>It's a pickup if it starts on<select class="sel" data-p="start.pickup">${PICK.map(([v, t]) => `<option value="${v}" ${+pr.start.pickup === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       <label>Clip starts<select class="sel" data-p="settings.answers.pick">${[['next', 'on the next 1'], ['bar', 'on the pickup\'s bar']].map(([v, t]) => `<option value="${v}" ${((ps.answers || {}).pick || 'next') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
-      <p>Starting earlier than the pickup counts as a real intro bar.</p>
+      <p>On the next 1, the lead-in sits just before the clip. On the pickup's bar, you hear the lead-in when you launch it. Anything that starts earlier in the bar counts as a real intro bar.</p>
       <label>Loop${psel('settings.loopOn', ['Off', 'On'], ps.loopOn || 'On')}</label>
       ${['ful', 'drm', 'ton', 'vox', 'fill'].map((t) => `<label><span>Launch <b style="color:${(TAGC[t] || COLORS[t])}">(${t})</b></span>${psel('settings.launch.' + t, LAUNCH, (ps.launch || {})[t] || (t === 'fill' ? 'Gate' : 'Trigger'))}</label>`).join('')}
       <label>Quantize${psel('settings.quant', QUANT, ps.quant || 'Global')}</label></div>
@@ -636,7 +638,7 @@ function renderSettings() {
   </div>`;
 }
 function setPre(path, v) { const ks = path.split('.'); let o = S.pre.params; ks.slice(0, -1).forEach((k) => { o = o[k] || (o[k] = {}); }); o[ks[ks.length - 1]] = v; }
-$('#settings').addEventListener('input', (e) => { const el = e.target; if (!el.dataset.p || el.type !== 'range') return; setPre(el.dataset.p, +el.value); const v = el.parentElement.querySelector('.v'); if (v) v.textContent = +(+el.value).toFixed(2); presetLater(); });
+$('#settings').addEventListener('input', (e) => { const el = e.target; if (!el.dataset.p || el.type !== 'range') return; setPre(el.dataset.p, +el.value); const v = el.parentElement.querySelector('.v'); if (v) v.textContent = v.dataset.fmt ? tuneFmt(...v.dataset.fmt.split('.'), +el.value) : +(+el.value).toFixed(2); presetLater(); });
 $('#settings').addEventListener('toggle', (e) => { if (e.target.id === 'finetune') S.fineOpen = e.target.open; }, true);
 $('#settings').addEventListener('change', async (e) => {
   const el = e.target;
