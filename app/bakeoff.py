@@ -207,11 +207,20 @@ def _spread(todo: list, n: int) -> list:
         k = (x.get("opening") or "?", (x.get("pile_why") or ["?"])[0].split(" (")[0][:40])
         groups.setdefault(k, []).append(x)
     order = sorted(groups, key=lambda k: -len(groups[k]))
-    out = []
+    out, artists = [], {}
+
+    def artist(x):
+        st = Path(x["rel"]).stem
+        return st.split(" - ")[0].strip().lower()
     while len(out) < n and any(groups[k] for k in order):
         for k in order:
             if groups[k] and len(out) < n:
-                out.append(groups[k].pop(len(groups[k]) // 2))
+                # within a kind, the artist used least so far (Andy 20:2x: 24 of 50 were Barry White)
+                g = groups[k]
+                i = min(range(len(g)), key=lambda j: (artists.get(artist(g[j]), 0), abs(j - len(g) // 2)))
+                x = g.pop(i)
+                artists[artist(x)] = artists.get(artist(x), 0) + 1
+                out.append(x)
     return out
 
 
