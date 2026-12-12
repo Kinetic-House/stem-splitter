@@ -81,8 +81,9 @@ The step in bold does not exist today. A mistake there carries into all four mar
    Easy. (Andy, 20:55)
 
 8. **Drop and Intro rules** (Andy, 20:56, project chat):
-   - The Drop can be a band groove (with or without the singer), or a chord progression where the singer
-     starts singing.
+   - The Drop is a band groove (with or without the singer).
+   - A chord progression where the singer starts singing, with no drums, is an Intro when a full band comes
+     in later. It is the Drop only in a song where the full band never comes in. (Andy, 21:13)
    - An Intro is drums and vocal only, harmonic content only with no singer, or drums only.
    - A song that starts on a pickup straight into drums, bass and tonal has no Intro: the Drop is the 1 after
      the pickup.
@@ -90,8 +91,6 @@ The step in bold does not exist today. A mistake there carries into all four mar
      1 on the closest bar line after the pickup.
    - Intro grid: laid straight back from the Drop only if the intro has a sense of tempo or repetition. If it
      is abstract, the Intro marker goes where the first sound comes in, the tonal stem's first sound first.
-   This thread read his first line as what the Drop can be and sent that reading back to him; he has not
-   corrected it.
 
 9. **Time-stamped lyrics as a check on the singer.** The first line's time from LRCLIB (free, no key, matched
    by artist, title and length within about a second) is a yes/no check on the vocal finder: agreeing within a
