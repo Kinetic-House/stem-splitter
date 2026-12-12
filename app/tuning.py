@@ -25,8 +25,7 @@ RANGES = {  # slider ranges and fit grids
     "drop": {"dens": [0.4, 0.5, 0.6, 0.7, 0.8, 0.9], "drm": [0.1, 0.2, 0.3, 0.4], "kick": [0.1, 0.2, 0.3, 0.4, 0.5, 0.6],
              "bass": [0.1, 0.2, 0.3, 0.4, 0.5, 0.6], "other": [0.1, 0.2, 0.3, 0.4, 0.5, 0.6]},
     "intro": {"sim": [0.5, 0.6, 0.7, 0.8, 0.9], "run": [4, 8, 12, 16], "loud": [0.1, 0.2, 0.3, 0.5], "spread": [0.04, 0.06, 0.1]},
-    "start": {"drm": [-15.0, -20.0, -25.0, -30.0], "ton": [-30.0, -35.0, -40.0, -45.0, -50.0], "vox": [-30.0, -35.0, -40.0, -45.0, -50.0],
-              "pickup": [2.0, 2.5, 3.0, 3.5]},
+    "start": {"drm": [-15.0, -20.0, -25.0, -30.0], "ton": [-30.0, -35.0, -40.0, -45.0, -50.0], "vox": [-30.0, -35.0, -40.0, -45.0, -50.0]},
     "fill": {"ratio": [0.3, 0.4, 0.5, 0.6, 0.8, 1.0, 1.2, 1.5, 2.0], "longest": [1, 2, 4], "shortest": [1, 2, 4]},
 }
 LEVELS = [-15.0, -20.0, -25.0, -30.0, -35.0, -40.0, -45.0, -50.0]
@@ -221,7 +220,7 @@ def predict_start(F, prm, tag, drop_t):
         return None
     b0 = _beat_of(np.array(F["beats"]), drop_t, t0)
     bar = float(np.floor(b0 / 4) * 4)
-    return bar + 4 if b0 - bar >= prm["start"]["pickup"] else bar
+    return bar + 4 if b0 - bar >= 2.5 else bar  # pickups from the & of 3 on (Andy 05:20: no setting)
 
 
 def predict_fill(F, prm, drop_t):

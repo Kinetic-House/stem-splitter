@@ -678,7 +678,7 @@ def clips(song: Path, answers: dict):
     aps.CLIP_FOR = lambda typ, base: clip_settings(song.parent, song.stem, typ)
     import tuning
     tp = tuning.current(song)
-    aps.PICKUP_BEATS = float(tp["start"]["pickup"])
+    aps.PICKUP_BEATS = PICKUP_FROM  # Andy 2026-12-12 05:20: the app picks the pickup itself (no setting)
     # ADR 0072: start levels live once, in the preset's Beat finder numbers
     aps.START_DB.update({k: float(tp["start"][k]) for k in ("drm", "ton", "vox")}); aps.START_DB["fill"] = aps.START_DB["drm"]
     aps.warp_stems(song.parent, drm_from=answers.get("drm", "drop"), vt_from=answers.get("vt", "first"),
@@ -1544,6 +1544,10 @@ def _drop_flags(s, beats, downs, t, how, flat):
                 flags.append("finders disagree on the Drop")
     except Exception:
         pass
+    try:
+        _auto_pickup(s, beats, t)
+    except Exception as e:  # noqa: BLE001
+        _log(f"{s.name}: pickup finder skipped ({e})")
     # Andy 2026-12-12 (ADR 0071): drift and a tempo change at the Drop aren't flags: the warp markers follow the band
     # (1.1.1 always has its own marker on the hit). The grid is flagged only when its markers miss the drum hits.
     off = grid_off_drums_ms(s)
@@ -1599,6 +1603,56 @@ def _auto_intro(s, beats, drop_t, groove_t):
     except Exception as e:  # noqa: BLE001
         _log(f"{s.name}: intro pin skipped ({e})")
     _log(f"{s.name}: Intro at {t:.2f}s ({ib} beats), grooving intro before the Drop")
+
+
+PICKUP_FROM = 2.5  # a first sound from the & of 3 on is a pickup (Andy 2026-12-12 05:20)
+
+
+def _auto_pickup(s, beats, drop_t):
+    """Andy 2026-12-12 05:17-05:21: a pickup can sit on an upbeat; the app picks where (the & of 3, beat 4 or the & of
+    4) and he drags it when it's wrong. Only the bar before the Drop is heard, so a loose, off-grid intro earlier on
+    doesn't count: a part that is quiet in that bar and comes in from the & of 3 on is a pickup. The earliest such
+    entry (drums, tonal or vocal) becomes the Pickup marker, snapped to the nearest half beat. Skipped when the song
+    already has an Intro/Pickup."""
+    import numpy as np
+    m = load_marks(s.parent).get(s.stem, {})
+    if m.get("intro") not in (None, "none") or m.get("intro_time") is not None:
+        return
+    aps = _aps()
+    bt = np.asarray(beats, float)
+    i0 = int(np.argmin(abs(bt - drop_t)))
+    idx = np.arange(len(bt)) - i0
+    if i0 < 4:
+        return
+    tb = lambda b: float(np.interp(b, idx, bt))  # noqa: E731
+    beat_s = tb(0) - tb(-1)
+    bar0, lo, hi = tb(-4), tb(-(4 - PICKUP_FROM)) - 0.25 * beat_s, tb(-0.25)
+    ent = []
+    for typ in ("drm", "ton", "vox"):
+        f = stem_path(s, typ)
+        if not f or "_Silent" in str(f.parent):
+            continue
+        pk = aps._peak50(f)
+        thr = 10 ** (aps.START_DB.get(typ, -40.0) / 20)
+        on = pk >= thr
+        a, z = int(bar0 / 0.05), int(hi / 0.05)
+        for k in range(max(a, int(lo / 0.05)), min(z + 1, len(on))):
+            if on[k]:
+                if not on[a:k].any() and on[k:k + 10].sum() >= 2:  # quiet in the bar until here, then really in
+                    ent.append(k * 0.05 + 0.03)  # 50 ms frames: the hit sits just after the frame start
+                break
+    if not ent:
+        return
+    b = float(np.interp(min(ent), bt, idx))
+    hb = min(-0.5, max(-(4 - PICKUP_FROM), round(b * 2) / 2))
+    t = tb(hb)
+    save_mark(s, intro="pickup", intro_time=round(t, 4), intro_beat=hb, intro_how="pickup finder")
+    try:
+        pin_intro(s, hb, t)
+    except Exception as e:  # noqa: BLE001
+        _log(f"{s.name}: pickup pin skipped ({e})")
+    where = {-1.5: "the & of 3", -1.0: "beat 4", -0.5: "the & of 4"}.get(hb, f"{hb} beats")
+    _log(f"{s.name}: Pickup on {where} before the Drop")
 
 
 def _intro_full_kit(s, bt, ig, it, frac=0.5):

@@ -681,7 +681,7 @@ function renderSettings() {
          ['feel', 'Felt tempo', [['auto', 'As it feels'], ['half', 'Always half time']]]].map(([k, l, o]) => `<label>${l}<select class="sel" data-p="settings.answers.${k}">${o.map(([v, t]) => `<option value="${v}" ${((ps.answers || {})[k] || o[0][0]) === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`).join('')}
       <h4>Pickup</h4>
       <p>A lead-in before the 1: a drum pickup, a "Yeah!", a horn stab.</p>
-      <label>It's a pickup if it starts on<select class="sel" data-p="start.pickup">${PICK.map(([v, t]) => `<option value="${v}" ${+pr.start.pickup === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      <p>The app finds it: a first sound on the &amp; of 3, beat 4 or the &amp; of 4 gets a Pickup marker there. Drag it if it's wrong.</p>
       <label>Clip starts<select class="sel" data-p="settings.answers.pick">${[['next', 'on the next 1'], ['bar', 'on the pickup\'s bar']].map(([v, t]) => `<option value="${v}" ${((ps.answers || {}).pick || 'next') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       <p>On the next 1, the lead-in sits just before the clip. On the pickup's bar, you hear the lead-in when you launch it. Anything that starts earlier in the bar counts as a real intro bar.</p>
       <label>Loop${psel('settings.loopOn', ['Off', 'On'], ps.loopOn || 'On')}</label>
