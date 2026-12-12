@@ -61,7 +61,11 @@ def _fft():
 
 def _listen(f: Path, bands) -> dict:
     """Decode the stem once; band energy every 10 ms (as running sums) and 50 ms peaks."""
-    y, sr = sf.read(str(f), dtype="float32", always_2d=True)
+    try:  # inside a worker's listening, the decode the other checks share
+        import engine
+        y, sr = engine.read_audio(f)
+    except ImportError:
+        y, sr = sf.read(str(f), dtype="float32", always_2d=True)
     pk = np.abs(y).max(axis=1)
     hop = int(PEAK_HOP * sr)
     n = len(pk) // hop

@@ -411,7 +411,73 @@ def _cached_beats(song: Path):
     return b, d, _read(nf, {}).get(song.name, "")
 
 
+_AUDIO = {"on": False, "f": None, "data": None}
+
+
+def read_audio(f):
+    """Decode an audio file as float32 (half the memory of float64, so 4 songs at once fit). Inside a worker's
+    listening the last file is kept, so the steps that read the same song (pre-checks, hearing, key) decode it once
+    (speed review, Andy 2026-12-12 19:36)."""
+    import soundfile as sf
+    f = str(f)
+    if _AUDIO["on"] and _AUDIO["f"] == f:
+        return _AUDIO["data"]
+    y, sr = sf.read(f, dtype="float32", always_2d=True)
+    if _AUDIO["on"]:
+        _AUDIO.update(f=f, data=(y, sr))
+    return y, sr
+
+
+def _pre_checks(s: Path, b, d, t, need_intro: bool) -> dict:
+    """The parent's per-song checks that only listen (no writing), done in the worker: the groove-intro finder,
+    the drum stem's onset envelope (grid-off-the-drums check) and the stem levels (gain check)."""
+    import numpy as np
+    out = {}
+    aps = _aps()
+    if need_intro:
+        try:
+            b2, d2 = np.asarray(b, float), np.asarray(d, float)
+            sb = straight_before_drop(b2, t)
+            if sb is not None:
+                b2, d2 = sb
+            y, sr = read_audio(s)
+            gb, P, lv, st = aps.bar_patterns(y, sr, b2, d2)
+            import tuning
+            q = tuning.current(s)["intro"]
+            gi, _ = aps.find_groove(gb, P, lv, st, sim_thr=q["sim"], run=int(q["run"]), loud_frac=q["loud"], max_spread=q["spread"])
+            out["intro_g"] = {"t": float(t), "g": None if gi is None else float(gb[gi])}
+        except Exception as e:  # noqa: BLE001
+            out["intro_err"] = str(e)
+    drm = stem_path(s, "drm")
+    if drm and "_Silent" not in str(drm.parent):
+        try:
+            y, sr = read_audio(drm)
+            env, dt = aps.onset_envelope(y, sr)
+            out["drm_env"] = (env, float(dt), float(512 / sr))
+        except Exception:  # noqa: BLE001
+            pass
+    lv = {}
+    for typ in ("drm", "vox", "ton"):
+        f = stem_path(s, typ)
+        if f and "_Silent" not in str(f.parent):
+            try:
+                y, _ = read_audio(f)
+                lv[f.name] = float(10 * np.log10(float(np.square(y, dtype=np.float64).mean()) + 1e-12))
+            except Exception:  # noqa: BLE001
+                pass
+    out["levels"] = lv
+    return out
+
+
 def _analyze_song(sp: str, need_drop: bool, keys_too: bool = True) -> dict:
+    _AUDIO["on"] = True
+    try:
+        return _analyze_song_(sp, need_drop, keys_too)
+    finally:
+        _AUDIO.update(on=False, f=None, data=None)
+
+
+def _analyze_song_(sp: str, need_drop: bool, keys_too: bool = True) -> dict:
     """Andy 2026-12-12 11:08: the heavy listening for one song, run in a worker process so 3-4 songs go at once.
     Writes nothing: the parent stores the beats, marks and warps from what this returns."""
     import numpy as np
@@ -448,6 +514,10 @@ def _analyze_song(sp: str, need_drop: bool, keys_too: bool = True) -> dict:
         out["ks"] = keys.analyze(s)
     except Exception:  # noqa: BLE001  no Keysh, or it failed: the parent runs the key check itself
         pass
+    try:
+        out["pre"] = _pre_checks(s, b, d, out.get("voted"), need_drop and out.get("voted") is not None)
+    except Exception as e:  # noqa: BLE001
+        out["pre_err"] = str(e)
     return out
 
 
@@ -2476,7 +2546,7 @@ def _drop_and_clips(s, r, marks, answers, pre=None):
                 _intro_bar1(s, b, d, t)
             if not (m.get("confirmed") and m.get("drop") is not None) and sec is not None:
                 _auto_section(s, b, t, sec)
-            flags += _drop_flags(s, b, d, t, how, flat)
+            flags += _drop_flags(s, b, d, t, how, flat, pre.get("pre"))
             pile_in = (t, how, sec, bool(m.get("confirmed") and m.get("drop") is not None))
         else:
             _log(f"keep existing warp: {s.name}")
@@ -2491,7 +2561,7 @@ def _drop_and_clips(s, r, marks, answers, pre=None):
         # correct grid), so the batch doesn't guess them. A song confirmed earlier still gets its files here.
         if mk.get("confirmed"):
             find_after_confirm(s)
-        flags += _stem_flags(s)
+        flags += _stem_flags(s, (pre.get("pre") or {}).get("levels"))
         try:  # key check (Andy 2026-12-11): Keysh as a second opinion to MIK, majority of the song
             import keys
             JOB.update(step="Key check", song=s.name)
@@ -2513,24 +2583,29 @@ def _drop_and_clips(s, r, marks, answers, pre=None):
         _log(f"{s.name}: done{' (unsure: ' + '; '.join(flags) + ')' if flags else ''}")
 
 
-def _drop_flags(s, beats, downs, t, how, flat):
+def _drop_flags(s, beats, downs, t, how, flat, pc=None):
+    """pc: what the worker already heard (_pre_checks); used when it heard the same Drop."""
     import numpy as np
-    import soundfile as sf
     aps = _aps()
+    pc = pc or {}
     flags = []
     if flat:
         flags.append("no clear Drop")
     if how.startswith("first downbeat"):
         flags.append("Drop is a guess")
     try:
-        y, sr = sf.read(s, always_2d=True)
-        gb, P, lv, st = aps.bar_patterns(y, sr, beats, downs)
-        import tuning
-        q = tuning.current(s)["intro"]
-        gi, _ = aps.find_groove(gb, P, lv, st, sim_thr=q["sim"], run=int(q["run"]), loud_frac=q["loud"], max_spread=q["spread"])
-        if gi is not None:
+        ig = pc.get("intro_g")
+        if ig is not None and abs(ig["t"] - float(t)) < 1e-6:
+            g = ig["g"]
+        else:
+            y, sr = read_audio(s)
+            gb, P, lv, st = aps.bar_patterns(y, sr, beats, downs)
+            import tuning
+            q = tuning.current(s)["intro"]
+            gi, _ = aps.find_groove(gb, P, lv, st, sim_thr=q["sim"], run=int(q["run"]), loud_frac=q["loud"], max_spread=q["spread"])
+            g = None if gi is None else float(gb[gi])
+        if g is not None:
             bar_s = 4 * float(np.median(np.diff(beats)))
-            g = float(gb[gi])
             # Andy 2026-12-11: an intro that already grooves (groove finder earlier than the band entry) becomes the
             # Intro marker and is not a problem; only a groove point AFTER the Drop is a real disagreement.
             if g < t - bar_s * 1.1:
@@ -2545,7 +2620,7 @@ def _drop_flags(s, beats, downs, t, how, flat):
         _log(f"{s.name}: pickup finder skipped ({e})")
     # Andy 2026-12-12 (ADR 0071): drift and a tempo change at the Drop aren't flags: the warp markers follow the band
     # (1.1.1 always has its own marker on the hit). The grid is flagged only when its markers miss the drum hits.
-    off = grid_off_drums_ms(s)
+    off = grid_off_drums_ms(s, pc.get("drm_env"))
     lim = float(settings(s.parent).get("offDrumsMs", 20))
     if off is not None and off > lim:
         try:
@@ -2558,7 +2633,7 @@ def _drop_flags(s, beats, downs, t, how, flat):
     return flags
 
 
-def grid_off_drums_ms(s):
+def grid_off_drums_ms(s, pre_env=None):
     """Median distance (ms) from the full song's warp markers (from the Drop on) to the nearest clear drum hit
     within 80 ms, from the drum stem. None when there's no drum stem or too few markers with a hit near them."""
     import numpy as np
@@ -2566,9 +2641,12 @@ def grid_off_drums_ms(s):
     g, drm = read_asd(s), stem_path(s, "drm")
     if not g or "markers" not in g or not drm or "_Silent" in str(drm.parent):
         return None
-    y, sr = sf.read(str(drm), always_2d=True)
-    env, dt = _aps().onset_envelope(y, sr)
-    lead = 512 / sr
+    if pre_env is not None:  # heard in the worker
+        env, dt, lead = pre_env
+    else:
+        y, sr = read_audio(drm)
+        env, dt = _aps().onset_envelope(y, sr)
+        lead = 512 / sr
     offs = []
     for b, t in g["markers"]:
         if b < 0:
@@ -2967,7 +3045,7 @@ def _intro_full_kit(s, bt, ig, it, frac=0.5):
     return ""
 
 
-def _stem_flags(s):
+def _stem_flags(s, levels=None):
     flags = []
     for typ in ("drm", "vox", "ton"):
         f = stem_path(s, typ)
@@ -2976,7 +3054,7 @@ def _stem_flags(s):
                 save_mark(s, instrumental=True)
             else:
                 flags.append(f"silent {typ}")
-    flags += gain_flags(s)
+    flags += gain_flags(s, levels)
     flags += stem_length_flags(s)
     return flags
 
@@ -3013,7 +3091,7 @@ def stem_level_db(f: Path) -> float:
     return 10 * np.log10(acc / max(1, n) + 1e-12)
 
 
-def gain_flags(s: Path):
+def gain_flags(s: Path, levels=None):
     """Gain warning: a stem more than N dB under the folder's median for its type (Preset 1)."""
     import numpy as np
     # Andy 2026-12-12 05:41: flag only when it's really noticeable: 20 dB under the folder's usual level at least
@@ -3027,7 +3105,7 @@ def gain_flags(s: Path):
         if not f or "_Silent" in str(f.parent):
             continue
         if f.name not in lv:
-            lv[f.name] = stem_level_db(f)
+            lv[f.name] = (levels or {}).get(f.name) if (levels or {}).get(f.name) is not None else stem_level_db(f)
         same = [v for k, v in lv.items() if k.endswith(f"({typ}).flac")]
         if len(same) >= 4 and lv[f.name] < float(np.median(same)) - thr:
             out.append(f"{typ} low")

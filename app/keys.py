@@ -77,7 +77,7 @@ def analyze(song: Path) -> dict:
     from keysh import model as km
     k = _model()
     whole = k.analyze(str(song), tuning=False)
-    y, sr = sf.read(str(song), dtype="float32", always_2d=True)
+    y, sr = E.read_audio(song)  # the same decode the worker's other checks use
     mono = y[:, :2].mean(1)
     loud = np.flatnonzero(np.abs(mono) > 10 ** (-60 / 20))
     if len(loud):
