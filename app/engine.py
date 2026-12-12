@@ -1965,7 +1965,7 @@ def _talking(lv, held, k):
     return len(sel) >= 2 and sum(1 for h in sel if h < 0.12) >= 0.5 * len(sel)  # one held word doesn't make it singing
 
 
-def vocal_drop(s, beats, downs, lead_beats=2.0):
+def vocal_drop(s, beats, downs, lead_beats=2.0, after=None):
     """The 1 the first SUNG vocal line lands on (Andy 2026-12-12 05:30-06:03). Only real singing counts, not ad-libs,
     shouts, sound effects or chatter: the vocal stem has to stay up (>= 0.4 of its groove level) for two bars running.
     A line that starts on beat 3 or later of the bar before lands on the next 1. None when nobody sings."""
@@ -1976,7 +1976,10 @@ def vocal_drop(s, beats, downs, lead_beats=2.0):
     aps = _aps()
     dn = np.asarray(downs, float)
     lv = np.clip(aps.stem_bar_levels(f, dn), 0, 2)  # per bar
-    k = next((k for k in range(len(lv) - 1) if lv[k] >= 0.4 and lv[k + 1] >= 0.4), None)
+    k0 = 0 if after is None else int(np.searchsorted(dn, after - 0.05))
+    # after the Drop: a NEW entry (the bar before it quiet), not a line that was already going
+    k = next((k for k in range(k0, len(lv) - 1) if lv[k] >= 0.4 and lv[k + 1] >= 0.4
+              and (after is None or k == 0 or lv[k - 1] < 0.25)), None)
     if k is None:
         return None
     held = _held_share(f, dn, k, k + 24) if VOX_TALK_CHECK else None
@@ -2002,37 +2005,44 @@ def vocal_drop(s, beats, downs, lead_beats=2.0):
     return float(dn[j])
 
 
+SECTION_BAND = "stems"   # Andy 2026-12-12 07:47: band change = drum/tonal stem level change ("stems"), plus a NEW
+                        # chord pattern not heard in the 12 bars before ("stems+chords"), or vocal only ("off")
+
+
 def find_section(s, beats, downs, drop_t, max_bars=40):
     """Andy 2026-12-12 07:47: the Section marker goes on the first 1 after the Drop (bar 5 or later) where the singing
-    comes in (vocal_drop: real sung lines, not talk) OR the band's part changes: a stem 6 dB up/down, or different
-    chords (Essentia), comparing the 4 bars from that 1 with the 4 bars before. Returns a time or None."""
+    comes in (a new sung line after the Drop, not talk) OR the band's part changes: the drum or tonal stem 6 dB up/down
+    over 4 bars (the vocal has its own rule), or (stems+chords) a 4-bar chord pattern not heard in the 12 bars before
+    (an ordinary progression like a blues going to the IV repeats, so it doesn't count). Returns a time or None."""
     import numpy as np
     bt = np.asarray(beats, float)
     i0 = int(np.argmin(abs(bt - drop_t)))
-    bars = [bt[i0 + 4 * j] for j in range(max_bars + 1) if i0 + 4 * j < len(bt)]
+    bars = [float(bt[i0 + 4 * j]) for j in range(max_bars + 1) if i0 + 4 * j < len(bt)]
     cand = []
-    vt = vocal_drop(s, beats, downs)
-    if vt is not None and vt > drop_t + 1.0:
-        cand.append(float(vt))
-    if len(bars) >= 9:
+    if len(bars) >= 6:
+        vt = vocal_drop(s, beats, bars, after=bars[4] if len(bars) > 4 else drop_t)  # on the Drop's own bar lines, bar 5 on
+        if vt is not None and vt > drop_t + 1.0:
+            cand.append(float(vt))
+    if len(bars) >= 9 and SECTION_BAND != "off":
         bt_ = np.asarray(bars)
-        fn = _stem_levels_fn(s)
-        L = 20 * np.log10(np.clip(np.asarray(fn(bt_), float), 1e-3, None)) if fn else None
+        fs = [f for t in ("drm", "ton") if (f := stem_path(s, t)) and "_Silent" not in str(f.parent)]
+        L = 20 * np.log10(np.clip(np.vstack([_aps().stem_bar_levels(f, bt_) for f in fs]), 1e-3, None)) if fs else None
         C = None
-        cf = _chords_fn(s)
-        if cf is not None:
+        if SECTION_BAND == "stems+chords":
+            cf = _chords_fn(s)
             try:
-                C = np.asarray(cf(bt_), float)
+                C = np.asarray(cf(bt_), float) if cf else None
             except Exception:  # noqa: BLE001
                 C = None
         n = len(bars) - 1
         for j in range(4, n - 3):  # bar j+1 (1-based); the earliest is bar 5
             parts = float(np.max(np.abs(L[:, j - 4:j].mean(axis=1) - L[:, j:j + 4].mean(axis=1)))) / 6 if L is not None else 0.0
             chord = 0.0
-            if C is not None:
-                ca, cb = C[j - 4:j].sum(axis=0), C[j:j + 4].sum(axis=0)
-                if ca.sum() and cb.sum():
-                    chord = (1 - float(np.minimum(ca, cb).sum()) / 4) / 0.5
+            if C is not None and j >= 8:
+                cb = C[j:j + 4]
+                if cb.sum():  # new pattern: differs from every 4-bar window in the 12 bars before
+                    best = max((float(np.minimum(C[i:i + 4].sum(axis=0), cb.sum(axis=0)).sum()) for i in range(max(0, j - 12), j - 3)), default=0.0)
+                    chord = (4 - best) / 4 / 0.5  # 1.0 = half of the new 4 bars' chords not in any earlier 4 bars
             if max(parts, chord) >= 1.0:
                 cand.append(float(bars[j]))
                 break
