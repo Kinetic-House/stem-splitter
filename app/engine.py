@@ -724,7 +724,7 @@ def drop_pile(song: Path, beats, t: float, how: str, flags: list, section) -> di
     bar = 4 * float(np.median(np.diff(b))) if len(b) > 2 else 2.0
     seen = DROP_SEEN.pop(str(song), {})
     choices = [round(float(t), 3)]
-    for x in (seen.get("density"), seen.get("vocal")):
+    for x in (seen.get("new"), seen.get("density"), seen.get("vocal")):
         if x is not None and all(abs(x - c) > bar * 0.75 for c in choices):
             choices.append(round(float(x), 3))
     level, why = 0, []
@@ -735,6 +735,8 @@ def drop_pile(song: Path, beats, t: float, how: str, flags: list, section) -> di
         why.append(text)
     if how != "groove finder":
         worse(2, "Drop: no steady groove found")
+    elif seen.get("new") is not None and abs(seen["new"] - t) > bar * 0.75:
+        worse(1, "Drop: today's finder picks another spot")
     elif len(choices) > 1 and abs(choices[1] - t) > bar * 0.75 and seen.get("density") is not None \
             and abs(seen["density"] - t) > bar * 0.75:
         worse(1, "Drop: finders disagree")
@@ -1487,6 +1489,85 @@ def confirm_easy(rels):
         _log(f"Confirmed {n} Easy song{'s' if n != 1 else ''}")
     threading.Thread(target=run, daemon=True).start()
     return {"n": len(rels)}
+
+
+def _judge_listen(sp: str) -> dict:
+    """Worker: what today's finders hear on a song that's already done (beats from the cache, nothing written)."""
+    out = _analyze_song(sp, True)
+    out.pop("ks", None)
+    return out
+
+
+def judge_piles(rels=None, par=None):
+    """Andy 2026-12-12 11:30: put songs finished before the piles existed into Easy / Check / Hard without
+    touching their warps, Drops or Sections. Today's finders listen again; where they'd pick another Drop
+    it becomes a choice to tap. Runs in the background, `parallel` songs at once."""
+    if JOB["running"]:
+        return {"error": "a job is running"}
+    todo = []
+    for x in tray():
+        if x.get("st") != "done" or x.get("reviewed") or x.get("pile"):
+            continue
+        if rels and x["rel"] not in rels:
+            continue
+        p = rel_to_path(x["rel"])
+        m = load_marks(p.parent).get(p.stem, {})
+        if m.get("confirmed") or m.get("drop") is None or not p.is_file():
+            continue
+        todo.append((x, p, m))
+    if not todo:
+        return {"n": 0}
+    par = par or max(1, min(6, int(settings().get("parallel", 3))))
+    JOB.update(running=True, kind="judge", step="Sorting into piles", song="", done=0, total=len(todo), error=None)
+
+    def finish(x, p, m, pre):
+        import numpy as np
+        b = pre["b"] if pre else beats_for(p)[0]
+        sec = m.get("section")
+        sec = sec[1] if isinstance(sec, list) else sec
+        seen = {}
+        if pre:
+            seen = dict(pre.get("seen") or {})
+            seen["vocal"] = pre.get("vocal")
+            if pre.get("how") == "groove finder":
+                seen["new"] = float(pre["t"])
+        DROP_SEEN[str(p)] = seen
+        how = m.get("drop_how") or (pre or {}).get("how") or "groove finder"
+        pile = drop_pile(p, np.asarray(b, float), float(m["drop"]), how, x.get("flags") or [], sec)
+        tray_update(x["rel"], **pile)
+        JOB["done"] += 1
+
+    def run():
+        import multiprocessing as mp
+        from concurrent.futures import ProcessPoolExecutor, as_completed
+        n = {"easy": 0, "check": 0, "hard": 0}
+        try:
+            with ProcessPoolExecutor(par, mp_context=mp.get_context("spawn"), initializer=_worker_init,
+                                     initargs=(str(ROOT), str(STATE))) as ex:
+                futs = {ex.submit(_judge_listen, str(p)): (x, p, m) for x, p, m in todo}
+                for fu in as_completed(futs):
+                    x, p, m = futs[fu]
+                    JOB.update(song=p.stem)
+                    try:
+                        pre = fu.result()
+                    except Exception as e:  # noqa: BLE001
+                        _log(f"{p.name}: sort listened badly ({str(e)[:100]}); judged from its flags")
+                        pre = None
+                    try:
+                        finish(x, p, m, pre)
+                    except Exception as e:  # noqa: BLE001
+                        _log(f"{p.name}: not sorted ({e})")
+            for x in tray():
+                if x.get("pile") and any(x["rel"] == t[0]["rel"] for t in todo):
+                    n[x["pile"]] += 1
+            _log(f"Sorted {sum(n.values())} earlier songs: {n['easy']} Easy, {n['check']} Check, {n['hard']} Hard")
+        except Exception as e:  # noqa: BLE001
+            JOB["error"] = str(e)
+            _log(f"sorting stopped: {e}")
+        finally:
+            JOB.update(running=False, step="", song="")
+    threading.Thread(target=run, daemon=True).start()
+    return {"n": len(todo)}
 
 
 def tray_flags_clear(rel):
