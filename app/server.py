@@ -65,7 +65,7 @@ class H(BaseHTTPRequestHandler):
             elif u.path == "/api/tray":
                 self._json({"tray": E.tray(), "job": E.job(), "watch": E.watch_state()})
             elif u.path == "/api/song":
-                self._json(E.song_info(q["rel"]))
+                self._json(E.song_info(q["rel"], compute_beats=q.get("fast") != "1"))
             elif u.path == "/api/settings":
                 self._json(E.settings())
             elif u.path == "/api/tuning":
