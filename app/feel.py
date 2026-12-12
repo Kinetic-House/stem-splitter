@@ -102,6 +102,22 @@ def downs_for(kick, dt, beats):
     return beats[p::4]
 
 
+def level_jump(beats, win=12):
+    """(time, gap before, gap after) when the tracker switches beat level mid-song (e.g. a slow 12/8 blues
+    tracked at the triplet rate, then at the dotted quarter), else None."""
+    g = np.diff(np.asarray(beats, float))
+    if len(g) < 3 * win:
+        return None
+    med = np.array([np.median(g[i:i + win]) for i in range(0, len(g) - win + 1)])
+    lo, hi = med.min(), med.max()
+    if hi / lo < 1.4:
+        return None
+    th = np.sqrt(lo * hi)
+    k = int(np.argmax((med > th) != (med[0] > th)))  # first window on the other level
+    j = k + int(np.argmax((g[k:k + win] > th) != (med[0] > th)))  # first gap on the other level
+    return float(beats[j]), float(med[0]), float(med[min(j + 1, len(med) - 1)])
+
+
 def decide(full_path, beats, downs, bpm, drm_path=None):
     """Returns (beats, downs, note) with the tempo settled by feel, or None to leave Beat This's grid as is.
     The note says what was decided; only 'TEMPO MISMATCH' or 'TEMPO OFF' notes become flags."""
@@ -148,6 +164,9 @@ def decide(full_path, beats, downs, bpm, drm_path=None):
         beats = best[2]
         downs = downs_for(kick, dt, beats)
     tempo = fp.fit_tempo(beats)
+    jump = level_jump(beats)
+    if jump:
+        return beats, downs, f"TEMPO JUMP: the beat changes from {jump[1]:.2f} s to {jump[2]:.2f} s apart at {jump[0]:.0f} s (12/8 or half-time section?) (listen list)"
     if bpm and not (any(abs(tempo / bpm / q - 1) <= 0.1 for q in (0.5, 1, 2)) or any(abs(tempo / bpm / q - 1) <= 0.05 for q in (2 / 3, 3 / 2, 4 / 3, 3 / 4))):
         return beats, downs, f"TEMPO MISMATCH: {tempo:.1f} vs name {bpm:g} (listen list)"
     if bpm and not notes and 0.9 <= tempo / bpm <= 1.1 and not 0.98 <= tempo / bpm <= 1.02:
