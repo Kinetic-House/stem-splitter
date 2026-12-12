@@ -2005,7 +2005,7 @@ def vocal_drop(s, beats, downs, lead_beats=2.0, after=None):
     return float(dn[j])
 
 
-SECTION_BAND = "stems"   # Andy 2026-12-12 07:47: band change = drum/tonal stem level change ("stems"), plus a NEW
+SECTION_BAND = "stems+chords"   # Andy 2026-12-12 07:47: band change = drum/tonal stem level change ("stems"), plus a NEW
                         # chord pattern not heard in the 12 bars before ("stems+chords"), or vocal only ("off")
 
 
