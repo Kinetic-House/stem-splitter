@@ -158,6 +158,59 @@ def one_level(beats):
     return out
 
 
+def fit_marks(full_path, beats, t_intro, t_drop, is_bar=True, drm_path=None):
+    """Andy 2026-12-12: his Intro (a 1) and Drop (the 1.1.1) are two points known to sit on the grid. If the tracked
+    grid doesn't fit them (not a whole number of beats apart, or for an Intro not a whole number of bars), track the
+    beats again at the tempo that does fit, preferring the one whose drums repeat best, inside 60-180.
+    Returns (beats, downs, note) or None when the grid already fits."""
+    import soundfile as sf
+    b = np.asarray(beats, float)
+    if len(b) < 8 or t_drop is None or t_intro is None or not t_drop > t_intro:
+        return None
+    idx = np.arange(len(b), dtype=float)
+    n = float(np.interp(t_drop, b, idx) - np.interp(t_intro, b, idx))
+    unit = 4.0 if is_bar else 1.0
+    if abs(n / unit - round(n / unit)) * unit <= 0.25 and round(n / unit) >= 1:
+        return None  # the marks fit the grid
+    span = t_drop - t_intro
+    k = max(1, round(n / unit)) * unit  # the nearest whole number of beats (bars for an Intro): the smallest change
+    P = span / k
+    while 60 / P < 60:
+        P /= 2
+    while 60 / P > 180:
+        P *= 2
+    src = drm_path if drm_path and Path(drm_path).exists() else full_path
+    y, sr = sf.read(str(src), always_2d=True)
+    kick, dt = band_env(y, sr, 20, 120)
+    snare, _ = band_env(y, sr, 1500, 6000)
+    env = kick + snare
+    dur = len(y) / sr
+
+    def walk(t0, step, stop):
+        """From a mark, beat by beat, each beat snapped to the strongest hit within 8% of a beat; the local beat
+        length follows the band slowly (live tempo)."""
+        out, t, p = [], t0, P
+        while (step > 0 and t + p < stop) or (step < 0 and t - p > stop):
+            g = t + step * p
+            w = max(1, int(0.08 * p / dt))
+            c = int(round(g / dt))
+            lo, hi = max(0, c - w), min(len(env), c + w + 1)
+            if hi > lo and env[lo:hi].max() > 0:
+                g = (lo + int(np.argmax(env[lo:hi]))) * dt + N / 2 / sr
+            p = 0.9 * p + 0.1 * abs(g - t)
+            t = g
+            out.append(t)
+        return out
+    between = list(t_intro + P * np.arange(1, int(round(span / P))))  # straight between the two marks
+    after = walk(t_drop, +1, dur - 0.05)
+    before = walk(t_intro, -1, 0.0)
+    nb = np.array(sorted(before) + [t_intro] + between + [t_drop] + after)
+    j = int(np.argmin(np.abs(nb - t_drop)))
+    down = nb[(np.arange(len(nb)) - j) % 4 == 0]
+    import format_proof as fp
+    return nb, down, f"re-tracked from your Intro and Drop ({fp.fit_tempo(nb):.1f}; old grid didn't fit them) [marks]"
+
+
 def decide(full_path, beats, downs, bpm, drm_path=None):
     """Returns (beats, downs, note) with the tempo settled by feel, or None to leave Beat This's grid as is.
     The note says what was decided; only 'TEMPO MISMATCH' or 'TEMPO OFF' notes become flags."""

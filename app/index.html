@@ -1659,7 +1659,7 @@ async function saveSong(silent) {
   if (edit.markers) edit.markers = S.warp;
   if (edit.regrid && edit.markers) delete edit.markers; // a new Drop or tempo rebuilds the grid
   if ($('#savebtn')) $('#savebtn').disabled = true;
-  try { await api('/api/song/save', { rel: S.song, edit }); if (!silent) toast('Saved. The stems have the new copy of the warp.'); S.dirty = false; await openSong(S.song, true); if (shift) { S.p0 -= shift; draw(); } refreshTray(); }
+  try { const sv = await api('/api/song/save', { rel: S.song, edit }); if (sv && sv.refit) toast('Your Intro and Drop didn\'t fit the old grid, so it was rebuilt from them: ' + sv.refit.replace(/ \[marks\]$/, ''), 7000); else if (!silent) toast('Saved. The stems have the new copy of the warp.'); S.dirty = false; await openSong(S.song, true); if (shift) { S.p0 -= shift; draw(); } refreshTray(); }
   catch (x) { toast('Not saved: ' + x.message, 8000); }
   finally { if ($('#savebtn')) $('#savebtn').disabled = false; }
 }

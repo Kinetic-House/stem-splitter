@@ -383,6 +383,34 @@ def beats_for(song: Path):
     return np.asarray(b, float), np.asarray(d, float), notes.get(song.name, "")
 
 
+def store_beats(song: Path, b, d, note: str):
+    st = _aps().undo_dir(song.parent)
+    cf, nf = st / "beats-cache.pkl", st / "grid-notes.json"
+    with LOCK:
+        cache = pickle.loads(cf.read_bytes()) if cf.exists() else {}
+        cache[song.name] = (b, d)
+        cf.write_bytes(pickle.dumps(cache))
+        notes = _read(nf, {})
+        notes[song.name] = note
+        _write(nf, notes)
+
+
+def refit_from_marks(song: Path, mark: dict):
+    """Andy 2026-12-12 03:44: when his Intro/Pickup and Drop don't fit the grid, re-track it from them."""
+    import feel
+    if mark.get("drop") is None or mark.get("intro") in (None, "none") or mark.get("intro_time") is None:
+        return None
+    b, d, _ = beats_for(song)
+    out = feel.fit_marks(song, b, float(mark["intro_time"]), float(mark["drop"]), is_bar=mark.get("intro") != "pickup",
+                         drm_path=stem_path(song, "drm"))
+    if not out:
+        return None
+    nb, nd, note = out
+    store_beats(song, nb, nd, note)
+    _log(f"{song.name}: {note}")
+    return note
+
+
 def forget_beats(song: Path):
     """Drop a song's cached beats so the next Grid step tracks it again."""
     st = _aps().undo_dir(song.parent)
@@ -577,9 +605,13 @@ def write_full_warp(song: Path, drop_t: float | None, half: bool):
     if drop_t is not None:
         dj = aps.undo_dir(song.parent) / f"drop-{abs(hash(song.name))}.json"
         dj.write_text(json.dumps({song.stem: drop_t}))
+    fp = _fp()
+    orig = fp.song_beats
+    fp.song_beats = lambda p: beats_for(Path(p)) if Path(p) == song else orig(p)  # the cached grid (incl. one re-tracked from Andy's marks)
     try:
         aps.warp_full(song.parent, dj, only=[song.name], half=bool(half))
     finally:
+        fp.song_beats = orig
         if dj and dj.exists():
             dj.unlink()
 
@@ -651,6 +683,17 @@ def save_song(rel: str, edit: dict):
         backup = _aps().undo_dir(song.parent) / "asd-history"  # every warp edit keeps the old map
         backup.mkdir(exist_ok=True)
         shutil.copy2(asd, backup / f"{song.name}.{int(time.time())}.asd")
+    refit = None
+    if any(k in edit for k in ("drop", "intro", "intro_time", "intro_beat")) and not edit.get("markers"):
+        try:
+            refit = refit_from_marks(song, mark)
+        except Exception as e:  # noqa: BLE001
+            _log(f"{song.name}: re-track from marks skipped ({e})")
+        if refit:
+            edit = {**edit, "regrid": True}
+            if asd.exists():  # the old map is kept, as for every warp edit
+                (_aps().undo_dir(song.parent) / "asd-history").mkdir(exist_ok=True)
+                shutil.copy2(asd, _aps().undo_dir(song.parent) / "asd-history" / f"{song.name}.{int(time.time())}.asd")
     clip_only = any(k in edit for k in ("loop", "loop_on", "launch", "quant", "quant_all", "velocity"))
     if edit.get("markers") or (clip_only and asd.exists() and not (edit.get("regrid") or "drop" in edit or "half" in edit)):
         if edit.get("markers"):
@@ -683,7 +726,10 @@ def save_song(rel: str, edit: dict):
     tray_flags_clear(rel)
     # Andy 2026-12-12: Save and Confirm change only this song; the Teach button makes it a lesson (tuning.teach)
     tray_update(rel, auto=None, **({"fix_flags": flags_before} if flags_before else {}))
-    return song_info(rel, compute_beats=False)
+    out = song_info(rel, compute_beats=False)
+    if refit:
+        out["refit"] = refit
+    return out
 
 
 def ful_range(song: Path, mk) -> tuple[float, float]:
