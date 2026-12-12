@@ -59,8 +59,8 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .lhead>span{overflow:visible}.colgrip{position:absolute;right:-4px;top:0;bottom:0;width:8px;cursor:col-resize;z-index:2}.colgrip:hover{background:#ffa52955}
 .lrow .why{font-size:11px;color:#ffb84d}.lrow .why.bad{color:#ff8b8b}.lrow .why.fill{color:#7fb2ff}
 .lrow input{margin:0;accent-color:#ffa529}
-.pvc{display:flex;gap:3px}.pchip{font:600 10px/16px inherit;padding:0 5px;border:1px solid #444;border-radius:3px;background:transparent;cursor:pointer}
-.pchip.ful{color:#2f86ff}.pchip.drm{color:#ff2b2b}.pchip.ton{color:#ffd500}.pchip.vox{color:#22e05a}.pchip:hover{border-color:#888}
+.pvc{display:flex;gap:3px}.pvlv{display:inline-flex;gap:10px;align-items:center;font-size:11px;color:#9a9a9a;margin-right:4px}.pvlv label{display:inline-flex;gap:5px;align-items:center}.pvlv input{width:70px;accent-color:#ffa529}.pchip{font:600 10px/16px inherit;padding:0 5px;border:1px solid #444;border-radius:3px;background:transparent;cursor:pointer}
+.pchip.ful{color:#2f86ff}.pchip.fill{color:#7fb2ff}.pchip.drm{color:#ff2b2b}.pchip.ton{color:#ffd500}.pchip.vox{color:#22e05a}.pchip:hover{border-color:#888}
 .pchip:focus{outline:none}.pchip.on{background:#ffa529;border-color:#ffa529;color:#111}.pchip.none{opacity:.25;cursor:default}.lrow.pvrow{background:#343a40}
 .sc{font-size:12px;text-align:center;color:#555}.sc.ok{color:#5fd16f}.sc.chk{color:#ffa529;font-size:10px;font-weight:600}.sc.bad{color:#ff6b6b}.sc.run{color:#7fb2ff}
 .ltabs{display:flex;gap:2px;align-items:center}.ltab{border:0;background:transparent;color:#a3a3a3;padding:3px 9px;border-radius:12px;font-size:12px;min-height:24px;cursor:pointer}
@@ -334,6 +334,7 @@ function renderTray() {
     <div class="ltabs" role="group" aria-label="Show">${tab('all', 'All')}${tab('waiting', 'Waiting')}${tab('unsure', '⚑ Unsure', 'warn')}${tab('ready', 'Ready')}${tab('failed', 'Failed', 'bad')}${tab('damaged', 'Replace these files', 'bad')}${tab('fills', '✂ Fills to approve', 'fill')}${tab('auto', 'Re-fixed', 'fill')}</div>
     <div style="flex:1"></div>
     ${nTicked ? `<span class="mut" style="font-size:11px">${nTicked} ticked · <button class="ltab" id="untick" style="padding:0 4px">clear</button></span>` : ''}
+    <span class="pvlv" title="Preview levels (song-list preview only)"><label>Preview<input type="range" min="0" max="100" value="${S.pvVol}" data-lv="pvVol" aria-label="Preview level"></label><label>Click<input type="range" min="0" max="100" value="${S.pvClick}" data-lv="pvClick" aria-label="Metronome level"></label></span>
     <span id="cogslot"></span>
     <button class="tb primary" id="startbtn" ${run || !nStart ? 'disabled' : ''} title="${nTicked ? 'Runs the ticked songs that are waiting' : 'Runs every waiting song in this folder (subfolders too)'}">Start extracting${nStart ? ' (' + nStart + ')' : ''}</button>
     <button class="tb" id="moretools" aria-label="More" title="Check keys, Export batch, Clear, Damaged list" style="min-width:30px">⋯</button></div>
@@ -345,8 +346,8 @@ function renderTray() {
   const cs = tray.querySelector('#cogslot'); if (cs) cs.replaceWith(COG);
   renderJob();
 }
-function colMin(c) { return 26 + Math.min(90, c.artist) + Math.min(140, c.title) + c.key + c.bpm + 136 + Math.min(40, c.tags) + 5 * 42 + S.reasonW + 12 * 6 + 16; }
-function colsFor(c) { return `26px minmax(${Math.min(90, c.artist)}px,${c.artist}px) minmax(${Math.min(140, c.title)}px,${c.title}px) ${c.key}px ${c.bpm}px 136px minmax(${Math.min(40, c.tags)}px,${c.tags}px) repeat(5,42px) minmax(${S.reasonW}px,1fr)`; }
+function colMin(c) { return 26 + Math.min(90, c.artist) + Math.min(140, c.title) + c.key + c.bpm + 172 + Math.min(40, c.tags) + 5 * 42 + S.reasonW + 12 * 6 + 16; }
+function colsFor(c) { return `26px minmax(${Math.min(90, c.artist)}px,${c.artist}px) minmax(${Math.min(140, c.title)}px,${c.title}px) ${c.key}px ${c.bpm}px 172px minmax(${Math.min(40, c.tags)}px,${c.tags}px) repeat(5,42px) minmax(${S.reasonW}px,1fr)`; }
 // Short wording for the one-line Reason column; the full text is on hover
 function shortFlags(f) { return (f || []).map((t) => t
   .replace(/^tempo: tempo mismatch: beat this ([\d.]+) vs name ([\d.]+).*/i, (m, a, b) => `BPM ${(+a).toFixed(1)}, name ${(+b).toFixed(1)}`)
@@ -378,6 +379,8 @@ function moreTools(b) {
   const r = b.getBoundingClientRect(); m.style.display = 'block'; m.style.left = Math.min(r.left, innerWidth - 240) + 'px'; m.style.top = (r.bottom + 4) + 'px';
   m.onclick = (ev) => { const x = ev.target.closest('button'); if (!x || x.disabled) return; m.style.display = 'none'; items[+x.dataset.i][2](); };
 }
+tray.addEventListener('input', (e) => { const k = e.target.dataset.lv; if (!k) return; S[k] = +e.target.value; localStorage.setItem('stemapp.' + k, S[k]);
+  if (k === 'pvVol' && S.pv && S.pv.a.volume > 0) S.pv.a.volume = pvLevel(); });
 tray.addEventListener('change', (e) => {
   const t = e.target; if (t.dataset.tick) { t.checked ? S.ticked.add(t.dataset.tick) : S.ticked.delete(t.dataset.tick); S.trayKey = null; renderTray(); }
   if (t.id === 'tickall') { tray.querySelectorAll('[data-tick]').forEach((c) => (t.checked ? S.ticked.add(c.dataset.tick) : S.ticked.delete(c.dataset.tick))); S.trayKey = null; renderTray(); }
@@ -1479,14 +1482,17 @@ function play(tag, at) {
   startClicks(t0, c0, L);
 }
 // ---------- song-list preview (Andy 2026-12-12): stems like Live's browser, with the metronome on the song's grid ----------
-const PV_TAGS = ['ful', 'drm', 'ton', 'vox'];
+const PV_TAGS = ['ful', 'drm', 'ton', 'vox', 'fill'];
+S.pvVol = +(localStorage.getItem('stemapp.pvVol') || 80); S.pvClick = +(localStorage.getItem('stemapp.pvClick') || 70);
+const pvLevel = () => S.pvVol / 100;
 const pvInfo = {};
 async function pvLoad(rel) {
   if (pvInfo[rel]) return pvInfo[rel];
   const i = await api('/api/song?fast=1&rel=' + encodeURIComponent(rel));
   const w = i.warp || {}, m = (w.markers || []).map((x) => [+x[0], +x[1]]).sort((a, b) => a[0] - b[0]);
   const src = { ful: { rel, start: w.start } };
-  (i.stems || []).forEach((st) => { if (PV_TAGS.includes(st.tag)) src[st.tag] = { rel: st.rel, start: st.start_beat, m: (st.markers || []).map((x) => [+x[0], +x[1]]).sort((a, b) => a[0] - b[0]) }; });
+  (i.stems || []).forEach((st) => { if (['drm', 'ton', 'vox'].includes(st.tag)) src[st.tag] = { rel: st.rel, start: st.start_beat, m: (st.markers || []).map((x) => [+x[0], +x[1]]).sort((a, b) => a[0] - b[0]) }; });
+  const fl = (i.mark || {}).fill; if (fl && src.drm) src.fill = { rel: src.drm.rel, m: src.drm.m, fill: fl.map(Number) };  // the Fill box on the drum stem
   return (pvInfo[rel] = { m, src });
 }
 // beat <-> seconds on the full song's warp markers (straight lines between them, extended past the ends)
@@ -1497,34 +1503,45 @@ function pvBeat(m, t) { if (m.length < 2) return null; let k = m.findIndex((x) =
 const pvGrid = (I, tag) => { const m = (I.src[tag] || {}).m; return m && m.length >= 2 ? m : I.m; };  // that clip's own warp grid
 function pvStartSec(I, tag) { const st = tag === 'ful' ? 0 : (I.src[tag] || {}).start; const t = pvSec(pvGrid(I, tag), st != null ? +st : 0); return Math.max(0, t || 0); }
 async function pvPlay(rel, tag, at) {
+  actx = actx || new AudioContext(); if (actx.state !== 'running') actx.resume();
   if (S.playing) stop();
   let I; try { I = await pvLoad(rel); } catch (x) { return toast('Can\'t preview: ' + (x.message || x)); }
+  if (tag === 'fill' && !I.src.fill) { pvMark(); return toast('No fill marked on this song'); }
   if (!I.src[tag]) { const t2 = PV_TAGS.find((t) => I.src[t]); if (!t2) return toast('Nothing to preview yet'); tag = t2; }
   const a = (S.pv && S.pv.a) || new Audio(); a.preload = 'auto'; a.onended = () => pvClicks(false);
   const url = '/audio?rel=' + encodeURIComponent(I.src[tag].rel);
-  const t = at != null ? at : pvStartSec(I, tag);
+  let t = at != null ? at : pvStartSec(I, tag);
+  // Fill (Andy 2026-12-12): the metronome starts on the 1 of the fill's bar, the fill comes in where it starts and
+  // plays until one bar after the downbeat it lands on
+  clearTimeout(pvFillT); a.volume = pvLevel(); let fillEnd = null;
+  if (tag === 'fill') { const G = pvGrid(I, tag), [fs, fe] = I.src.fill.fill, bf = pvBeat(G, fs);
+    if (bf != null) { const b1 = Math.floor(bf / 4 + 1e-6) * 4; t = pvSec(G, b1); fillEnd = pvSec(G, Math.ceil(pvBeat(G, fe) / 4 - 1e-6) * 4 + 4);
+      if (fs - t > 0.01) { a.volume = 0; a.addEventListener('playing', () => { pvFillT = setTimeout(() => { a.volume = pvLevel(); }, Math.max(0, (fs - a.currentTime) * 1000)); }, { once: true }); } }
+    else t = fs; }
   if (a.dataset.url !== url) { a.src = url; a.dataset.url = url; }
-  S.pv = { rel, tag, a, I }; actx = actx || new AudioContext(); if (actx.state === 'suspended') actx.resume();
+  S.pv = { rel, tag, a, I, end: fillEnd };
   const go = () => { try { a.currentTime = Math.min(t, (a.duration || t + 1) - 0.05); } catch (x) {} a.play().catch(() => {}); pvClicks(true); };
   if (a.readyState >= 1) go(); else a.addEventListener('loadedmetadata', go, { once: true });
   pvMark(); pvRow(rel);
 }
-function pvStop() { if (S.pv) { S.pv.a.pause(); pvClicks(false); } S.pv = null; pvMark(); }
+function pvStop() { clearTimeout(pvFillT); if (S.pv) { S.pv.a.pause(); pvClicks(false); } S.pv = null; pvMark(); }
 function pvMark() { tray.querySelectorAll('.pchip.on').forEach((c) => c.classList.remove('on')); tray.querySelectorAll('.lrow.pvrow').forEach((r) => r.classList.remove('pvrow'));
   if (!S.pv) return; const row = tray.querySelector(`.lrow[data-rel="${CSS.escape(S.pv.rel)}"]`); if (!row) return; row.classList.add('pvrow');
   const c = row.querySelector(`[data-pv="${S.pv.tag}"]`); if (c) c.classList.add('on');
   row.querySelectorAll('[data-pv]').forEach((c) => c.classList.toggle('none', !S.pv.I.src[c.dataset.pv])); }
 function pvRow(rel) { const row = tray.querySelector(`.lrow[data-rel="${CSS.escape(rel)}"]`); if (row) row.scrollIntoView({ block: 'nearest' }); }
-let pvT = 0, pvDone = 0;
+let pvT = 0, pvDone = 0, pvFillT = 0, pvLastB = -1e9;
 function pvClicks(on) { clearInterval(pvT); clickNodes.forEach((o) => { try { o.stop(); } catch (x) {} }); clickNodes = []; if (!on || !S.pv) return;
-  pvDone = S.pv.a.currentTime;
-  pvT = setInterval(() => { const P = S.pv; if (!P || P.a.paused || pvGrid(P.I, P.tag).length < 2) return; const now = P.a.currentTime, until = now + 0.25;
-    if (pvDone < now - 0.5 || pvDone > until + 0.5) pvDone = now;  // jumped
+  pvDone = S.pv.a.currentTime; pvLastB = -1e9;
+  const step = () => { const P = S.pv; if (!P || P.a.paused || pvGrid(P.I, P.tag).length < 2) return; const now = P.a.currentTime, until = now + 0.25;
+    if (P.end && now >= P.end) { P.a.pause(); pvClicks(false); return; }
+    if (pvDone < now - 0.5 || pvDone > until + 0.5) { pvDone = now; pvLastB = -1e9; }  // jumped
     const G = pvGrid(P.I, P.tag);
-    let b = Math.ceil(pvBeat(G, Math.max(pvDone, now)) - 1e-6);
-    for (let t = pvSec(G, b); t < until; b++, t = pvSec(G, b)) if (t >= now - 0.01) clickAt(actx.currentTime + (t - now), ((b % 4) + 4) % 4 === 0);
-    pvDone = until; }, 60); }
-function pvJump(d) { const a = S.pv.a; a.currentTime = Math.max(0, Math.min((a.duration || 0) - 0.1, a.currentTime + d)); if (a.paused) a.play().catch(() => {}); pvClicks(true); }
+    let b = Math.max(pvLastB + 1, Math.ceil(pvBeat(G, Math.max(pvDone, now) - 0.06) - 1e-6));
+    for (let t = pvSec(G, b); t < (P.end ? Math.min(until, P.end) : until); b++, t = pvSec(G, b)) if (t >= now - 0.06) { clickAt(actx.currentTime + Math.max(0, t - now), ((b % 4) + 4) % 4 === 0, S.pvClick); pvLastB = b; }
+    pvDone = until; };
+  pvT = setInterval(step, 60); S.pv.a.addEventListener('playing', step, { once: true }); }
+function pvJump(d) { if (S.pv.tag === 'fill') return pvPlay(S.pv.rel, 'fill'); const a = S.pv.a; a.currentTime = Math.max(0, Math.min((a.duration || 0) - 0.1, a.currentTime + d)); if (a.paused) a.play().catch(() => {}); pvClicks(true); }
 function pvRows() { return [...tray.querySelectorAll('.lrow[data-rel]')].map((r) => r.dataset.rel); }
 addEventListener('keydown', (e) => {
   if (!S.pv || e.metaKey || e.ctrlKey || e.altKey || e.target.matches('input,select,textarea')) return;
@@ -1542,8 +1559,8 @@ let clickTimer = 0, clickNodes = [];
 S.click = localStorage.getItem('stemapp.click') === '1';
 S.clickVol = +(localStorage.getItem('stemapp.clickVol') || 60);
 function showClick() { const b = $('#clickbtn'); b.classList.toggle('on', S.click); b.setAttribute('aria-pressed', String(S.click)); $('#clickvol').value = S.clickVol; }
-function clickAt(when, accent) {
-  const o = actx.createOscillator(), g = actx.createGain(), v = (S.clickVol / 100) * (accent ? 0.9 : 0.55);
+function clickAt(when, accent, vol) {
+  const o = actx.createOscillator(), g = actx.createGain(), v = ((vol ?? S.clickVol) / 100) * (accent ? 0.9 : 0.55);
   o.frequency.value = accent ? 1600 : 1000; o.connect(g); g.connect(actx.destination);
   g.gain.setValueAtTime(0, when); g.gain.linearRampToValueAtTime(v, when + 0.001); g.gain.exponentialRampToValueAtTime(0.0001, when + 0.04);
   o.start(when); o.stop(when + 0.05); clickNodes.push(o); o.onended = () => { clickNodes = clickNodes.filter((x) => x !== o); };
