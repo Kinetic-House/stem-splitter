@@ -128,7 +128,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #ctx{position:fixed;display:none;z-index:50;min-width:220px;background:#2e2e2e;border:1px solid #111;box-shadow:0 6px 20px rgba(0,0,0,.5);padding:4px 0}
 #ctx button{display:block;width:100%;text-align:left;background:none;border:0;color:#ddd;font:12px system-ui;padding:4px 14px;cursor:pointer}
 #ctx button:hover{background:#3d5a80;color:#fff}
-#ctx hr{border:0;border-top:1px solid #444;margin:4px 0}
+#ctx hr{border:0;border-top:1px solid #444;margin:4px 0}#ctx .ctxh{font:600 10px system-ui;letter-spacing:.06em;text-transform:uppercase;color:#888;padding:6px 14px 2px}
 #flags{height:22px;position:relative;background:#262626;border-bottom:1px solid #111;overflow:hidden}
 #cv{flex:1 1 auto;width:100%;display:block;cursor:default;min-height:80px}
 .flagm{position:absolute;top:2px;height:18px;padding:0 6px;border-radius:2px;font-size:10px;line-height:18px;color:#1b1b1b;cursor:ew-resize;white-space:nowrap;transform:translateX(-1px)}
@@ -362,6 +362,7 @@ function renderTray() {
     <div style="flex:1"></div>
     ${F === 'easy' && S.easyScore ? `<span class="mut" style="font-size:11px" title="Songs you marked yourself that the app had put in Easy: right = its Drop was on your beat">${S.easyScore.of ? `Easy was right on ${S.easyScore.right} of ${S.easyScore.of} songs you marked` : 'No songs you marked are in Easy yet'}</span>` : ''}
     ${F === 'easy' && rows.length && !run ? `<button class="tb" id="confirmeasy" title="Confirms every Easy song in this list at once (their fill and tonA/tonB loops get cut). Skim or preview a few first.">Confirm all Easy (${rows.length})</button>` : ''}
+    ${F === 'problems' && cnt.damaged ? `<button class="tb" id="damagedcsv" title="A list of the damaged files to find fresh copies of">Download damaged list (${cnt.damaged})</button>` : ''}
     ${nTicked ? `<span class="mut" style="font-size:11px">${nTicked} ticked · <button class="ltab" id="untick" style="padding:0 4px">clear</button></span>` : ''}
     <span id="actgrp" style="display:flex;gap:8px;align-items:center"><span id="cogslot"></span>
     <button class="tb ${run || !nStart ? '' : 'primary'}" id="startbtn" ${run || !nStart ? 'disabled' : ''} title="${nTicked ? 'Runs the ticked songs that are waiting' : 'Runs every waiting song in this folder (subfolders too)'}">Start extracting${nStart ? ' (' + nStart + ')' : ''}</button>
@@ -423,7 +424,12 @@ function moreTools(b) {
       if (!confirm(`Clear ${rels.length} finished song${rels.length === 1 ? '' : 's'} with no flags from the run list?\n\nFlagged, waiting and re-fixed songs stay. Audio, stems and warps are not touched.`)) return;
       const r = await api('/api/tray/remove', { rels }); S.tray = r.tray; S.trayKey = null; renderTray(); }],
     ['Download damaged list', true, () => { location.href = '/api/damaged.csv'; }]];
-  const m = $('#ctx'); m.innerHTML = items.map((it, i) => `<button data-i="${i}" ${it[1] ? '' : 'disabled style="opacity:.4"'}>${it[0]}</button>`).join('');
+  // Andy 23:49: two plain groups, only what can run now; the damaged list lives in the Problems tab
+  const nFin = S.tray.filter((x) => x.st === 'done').length, nClear = S.tray.filter((x) => x.st === 'done' && !unsure(x) && !x.auto).length, pl = (n) => `${n} song${n === 1 ? '' : 's'}`;
+  const named = { [`Update ${nOld} to today's Drop`]: `Update ${pl(nOld)} to today's Drop`, 'Find tonA/tonB loops': `Find tonA/tonB loops (${pl(nFin)})`, 'Check keys': `Check keys (${pl(nFin)})`,
+    'Sort earlier songs into piles': 'Sort earlier songs into piles', 'Export batch…': `Export batch… (${pl(nDone)})`, 'Clear the list of finished runs': `Clear done songs from the list (${pl(nClear)})` };
+  const groups = [['Fix songs', [0, 1, 2, 3]], ['Finish', [4, 5]]];
+  const m = $('#ctx'); m.innerHTML = groups.map(([g, ix]) => { const ok = ix.filter((i) => items[i][1] && !(i === 5 && !nClear)); return ok.length ? `<div class="ctxh">${g}</div>` + ok.map((i) => `<button data-i="${i}">${esc(named[items[i][0]] || items[i][0])}</button>`).join('') : ''; }).join('') || '<div class="ctxh">Nothing to do right now</div>';
   const r = b.getBoundingClientRect(); m.style.display = 'block'; m.style.left = Math.min(r.left, innerWidth - 240) + 'px'; m.style.top = (r.bottom + 4) + 'px';
   m.onclick = (ev) => { const x = ev.target.closest('button'); if (!x || x.disabled) return; m.style.display = 'none'; items[+x.dataset.i][2](); };
 }
@@ -443,6 +449,7 @@ tray.addEventListener('click', async (e) => {
   if (id === 'untick') { S.ticked.clear(); S.trayKey = null; return renderTray(); }
   if (id === 'startbtn') { S.startList = startRels(); return ask('start'); }
   if (id === 'moretools') return moreTools(b);
+  if (id === 'damagedcsv') { location.href = '/api/damaged.csv'; return; }
   if (id === 'loopsbtn') return makeLoops();
   if (id === 'qfixopen' && S.qs && S.qs.fix) return fixBox(S.qs.fix);
   if (b && b.classList.contains('ldbtn')) { const row = b.closest('.lrow[data-rel]'); if (row) openSong(row.dataset.rel); return; }  // Andy 23:41: a click only selects; Load or Enter opens
