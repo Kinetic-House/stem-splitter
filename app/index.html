@@ -310,8 +310,8 @@ function renderTray() {
   const key = JSON.stringify([S.folder, F, S.lsort, rows.map((d) => d.rel), rows.map((d) => trayOf(d.rel)), [...tick], S.song, run, S.libLoading]);
   if (key === S.trayKey) return renderJob(); S.trayKey = key;
   const sc = tray.querySelector('.lbody'), top = sc ? sc.scrollTop : 0;
-  const why = (x) => { if (!x) return ''; if (x.st === 'failed') return `<span class="why bad">✕ ${esc((x.flags || []).join(' · ') || 'failed')}</span>`;
-    const parts = []; if (unsure(x)) parts.push(`<span class="why">⚑ ${esc(x.flags.join(' · '))}</span>`); if (x.fill_pending) parts.push('<span class="why fill">✂ fill to approve</span>'); return parts.join(' '); };
+  const why = (x) => { if (!x) return ''; if (x.st === 'failed') return `<span class="why bad">✕ ${esc(shortFlags(x.flags) || 'failed')}</span>`;
+    const parts = []; if (unsure(x)) parts.push(`<span class="why">⚑ ${esc(shortFlags(x.flags))}</span>`); if (x.fill_pending) parts.push('<span class="why fill">✂ fill to approve</span>'); return parts.join(' '); };
   const hd = (k, l) => `<span data-sort="${k}" style="position:relative">${l}${S.lsort && S.lsort[0] === k ? (S.lsort[1] > 0 ? ' ▲' : ' ▼') : ''}<i class="colgrip" data-col="${k}" title="Drag to resize"></i></span>`;
   const allOn = rows.length && rows.every((d) => tick.has(d.rel));
   // Andy 2026-12-12: one line per song. Columns resize by dragging a header edge (saved); Reason is always as wide as its
@@ -332,9 +332,15 @@ function renderTray() {
   const nb = tray.querySelector('.lbody'); if (nb) nb.scrollTop = top;
   renderJob();
 }
-function colMin(c) { return 26 + Math.min(50, c.artist) + Math.min(70, c.title) + c.key + c.bpm + Math.min(40, c.tags) + 5 * 42 + S.reasonW + 11 * 6 + 16; }
-function colsFor(c) { return `26px minmax(${Math.min(50, c.artist)}px,${c.artist}px) minmax(${Math.min(70, c.title)}px,${c.title}px) ${c.key}px ${c.bpm}px minmax(${Math.min(40, c.tags)}px,${c.tags}px) repeat(5,42px) minmax(${S.reasonW}px,1fr)`; }
-function whyText(x) { if (!x) return ''; if (x.st === 'failed') return '✕ ' + ((x.flags || []).join(' · ') || 'failed'); return [unsure(x) ? '⚑ ' + x.flags.join(' · ') : '', x.fill_pending ? '✂ fill to approve' : ''].filter(Boolean).join(' '); }
+function colMin(c) { return 26 + Math.min(90, c.artist) + Math.min(140, c.title) + c.key + c.bpm + Math.min(40, c.tags) + 5 * 42 + S.reasonW + 11 * 6 + 16; }
+function colsFor(c) { return `26px minmax(${Math.min(90, c.artist)}px,${c.artist}px) minmax(${Math.min(140, c.title)}px,${c.title}px) ${c.key}px ${c.bpm}px minmax(${Math.min(40, c.tags)}px,${c.tags}px) repeat(5,42px) minmax(${S.reasonW}px,1fr)`; }
+// Short wording for the one-line Reason column; the full text is on hover
+function shortFlags(f) { return (f || []).map((t) => t
+  .replace(/^tempo: tempo mismatch: beat this ([\d.]+) vs name ([\d.]+).*/i, (m, a, b) => `BPM ${(+a).toFixed(1)}, name ${(+b).toFixed(1)}`)
+  .replace(/^tempo: /i, '').replace(/^finders disagree on the Drop$/i, 'Drop unsure').replace(/^Drop is a guess$/i, 'Drop guessed')
+  .replace(/^tempo at Drop ([\d.]+) vs ([\d.]+)$/i, 'Drop tempo $1/$2').replace(/^lots of drift markers$/i, 'drifts')
+  .replace(/^key: MIK (\S+) vs Keysh (\S+).*/i, 'key $1 or $2?')).join(' · '); }
+function whyText(x) { if (!x) return ''; if (x.st === 'failed') return '✕ ' + (shortFlags(x.flags) || 'failed'); return [unsure(x) ? '⚑ ' + shortFlags(x.flags) : '', x.fill_pending ? '✂ fill to approve' : ''].filter(Boolean).join(' '); }
 function textW(t) { if (!t) return 0; const c = textW.c || (textW.c = document.createElement('canvas').getContext('2d')); c.font = '11px ' + getComputedStyle(document.body).fontFamily; return Math.ceil(c.measureText(t).width); }
 function colW() { return Object.assign({ artist: 150, title: 230, key: 44, bpm: 54, tags: 110 }, S.colW || (S.colW = JSON.parse(localStorage.getItem('colW') || '{}'))); }
 tray.addEventListener('pointerdown', (e) => {
