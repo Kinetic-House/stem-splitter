@@ -526,7 +526,7 @@ def song_info(rel: str, compute_beats: bool = True):
         e = log.get(f.name, {})
         a = read_asd(f)
         out["stems"].append({"tag": typ, "rel": path_to_rel(f), "silent": "_Silent" in str(f.parent),
-                             "start_beat": (a or {}).get("start"), "first_sound": e.get("first_sound"),
+                             "start_beat": (a or {}).get("start"), "markers": (a or {}).get("markers"), "first_sound": e.get("first_sound"),
                              "match": e.get("markers_match")})
     for x in tray():
         if x["rel"] == rel:
