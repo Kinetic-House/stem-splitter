@@ -167,5 +167,5 @@ def find(full_audio, sr, markers, bars: int = 8):
     out = {"a": (ka * 4.0, (ka + bars) * 4.0), "b": (kb * 4.0, (kb + bars) * 4.0), "gap": round(gap, 2), "repeat": round(float(R[min(ka, len(R) - 1)]), 2),
            "sure": bool(gap >= 1.0 and A is not B), "why": ""}
     if not out["sure"]:
-        out["why"] = "calm and busy parts too alike (%.1f)" % gap
+        out["why"] = "calm and busy parts too alike (busy part only %.1fx a normal swing above the calm one; needs 1.0)" % gap
     return out
