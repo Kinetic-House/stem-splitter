@@ -362,7 +362,10 @@ function moreTools(b) {
   const done = S.tray.some((x) => x.st === 'done'), nDone = S.tray.filter((x) => x.st === 'done' && !x.exported).length, run = S.job.running;
   const items = [['Check keys', !run && done, async () => { if (!confirm('Check the keys of the finished songs? About 5 s a song; names don\'t change until Export.')) return; try { const r = await api('/api/keycheck', {}); toast(`Checking ${r.songs} keys. Unsure ones get ⚑.`, 5000); refreshTray(); } catch (x) { toast(x.message); } }],
     ['Export batch…', !run && nDone, () => ask('export')],
-    ['Clear the list of finished runs', !run, async () => { const r = await api('/api/tray/remove', { rels: S.tray.filter((x) => x.st !== 'running').map((x) => x.rel) }); S.tray = r.tray; S.trayKey = null; renderTray(); }],
+    ['Clear the list of finished runs', !run, async () => { const rels = S.tray.filter((x) => x.st === 'done' && !unsure(x) && !x.auto).map((x) => x.rel);
+      if (!rels.length) return toast('No finished, unflagged songs to clear.');
+      if (!confirm(`Clear ${rels.length} finished song${rels.length === 1 ? '' : 's'} with no flags from the run list?\n\nFlagged, waiting and re-fixed songs stay. Audio, stems and warps are not touched.`)) return;
+      const r = await api('/api/tray/remove', { rels }); S.tray = r.tray; S.trayKey = null; renderTray(); }],
     ['Download damaged list', true, () => { location.href = '/api/damaged.csv'; }]];
   const m = $('#ctx'); m.innerHTML = items.map((it, i) => `<button data-i="${i}" ${it[1] ? '' : 'disabled style="opacity:.4"'}>${it[0]}</button>`).join('');
   const r = b.getBoundingClientRect(); m.style.display = 'block'; m.style.left = Math.min(r.left, innerWidth - 240) + 'px'; m.style.top = (r.bottom + 4) + 'px';
