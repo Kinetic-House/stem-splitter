@@ -37,7 +37,7 @@ DEFAULT_SETTINGS = {
     "nOrder": "BPM_Key Artist - Song (tag)", "nKey": "A#m", "nBpm": "Whole (118)", "nOff": "On (+1)", "nClash": "V2",
     "nArt": "Plain (no apostrophes/accents)", "keepDone": "On",
     "startDb": {"drm": -20, "fill": -20, "vox": -40, "ton": -40},
-    "gainWarnDb": 12,
+    "gainWarnDb": 20,
     "markerEvery": "Every 2 bars",  # Andy 2026-12-11: a warp marker on the 1 every 8 beats
     # Andy 2026-12-12 (ADR 0071): drift tolerance (a bar's 1 gets a marker when the band is further than this off the
     # straight line) and the only grid flag: the markers miss the drum hits by more than offDrumsMs
@@ -1798,7 +1798,7 @@ def _stem_flags(s):
                 save_mark(s, instrumental=True)
             else:
                 flags.append(f"silent {typ}")
-    # Andy 2026-12-12 05:40: no quiet-stem check (gain_flags) any more
+    flags += gain_flags(s)
     flags += stem_length_flags(s)
     return flags
 
@@ -1838,7 +1838,8 @@ def stem_level_db(f: Path) -> float:
 def gain_flags(s: Path):
     """Gain warning: a stem more than N dB under the folder's median for its type (Preset 1)."""
     import numpy as np
-    thr = float(settings(s.parent).get("gainWarnDb", 12))
+    # Andy 2026-12-12 05:41: flag only when it's really noticeable: 20 dB under the folder's usual level at least
+    thr = max(20.0, float(settings(s.parent).get("gainWarnDb", 20)))
     cache_f = _aps().undo_dir(s.parent) / "levels.json"
     with LOCK:
         lv = _read(cache_f, {})

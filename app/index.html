@@ -674,7 +674,7 @@ function renderSettings() {
 </div>
     <div class="card"><h3><span>3</span> Stems</h3><p>Drums, vocals and tonal (everything else), as FLAC. Every stem uses the full song's warp, so they stay locked together. Each stem's clip starts on the first bar where it gets louder than:</p>
       ${['drm', 'ton', 'vox'].map((t) => `<label><b style="color:${TAGC[t]}">(${t})</b><span>${num('start.' + t, pr.start[t], -60, -5)} dB</span></label>`).join('')}
-      <label>Warn if a stem is quieter than usual by${psel('settings.gainWarnDb', [6, 12, 18], ps.gainWarnDb ?? 12)}</label><p>dB, compared with the same stem in other songs in this folder. Catches near-empty stems.</p></div></div>
+      <label>Warn if a stem is quieter than usual by${psel('settings.gainWarnDb', [20, 24, 30], Math.max(20, ps.gainWarnDb ?? 20))}</label><p>dB, compared with the same stem in other songs in this folder. Only flags a stem that's really noticeably quiet (near empty).</p></div></div>
     <div class="card"><h3><span>4</span> Clips</h3>
       ${[['drm', 'Drum clips start', [['drop', 'On the Drop (1.1.1)'], ['intro', 'On the Intro'], ['first', 'First hit\'s bar']]],
          ['vt', 'Vocal and tonal clips start', [['first', 'Their first note\'s bar'], ['drop', 'On the Drop (1.1.1)'], ['intro', 'On the Intro']]],
