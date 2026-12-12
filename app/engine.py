@@ -791,7 +791,9 @@ def drop_pile(song: Path, beats, t: float, how: str, flags: list, section) -> di
     if seen.get("new") is not None and voters["groove"] is None:
         voters["groove"] = seen["new"]  # an older song: today's groove pick
     got = {k: float(v) for k, v in voters.items() if v is not None}
-    agree = sum(1 for k, v in got.items() if _same(v, t, tol) or (k == "vocal" and _later_one(v, t, b, tol)))
+    # the band-entry finder works bar by bar and then nudges to a beat, so a beat away still counts as agreeing
+    agree = sum(1 for k, v in got.items() if _same(v, t, tol) or (k == "density" and _same(v, t, 1.1 * beat))
+                or (k == "vocal" and _later_one(v, t, b, tol)))
     choices = [round(float(t), 3)]
     for k, v in got.items():
         if k == "vocal" and _later_one(v, t, b, tol):
