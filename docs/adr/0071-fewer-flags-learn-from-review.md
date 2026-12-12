@@ -42,3 +42,11 @@ Drop tempo, 1 drift), 12 on stems, and 67 damaged files. Of the 37 mismatches, n
 Expected flags on a Motown-like folder drop from about 350 to the Drop cases left after a few fixes, plus
 real tempo disagreements and stem warnings. A wrong lesson can move other songs' Drops, which is why each
 automatic re-fix shows what changed and can be undone. Confirmed songs are never touched.
+
+## Update 2026-12-12 01:27 UTC (Andy): Teach is its own button
+
+Replaces points 2 and 3 above. Save and Confirm change only that song; they no longer teach or re-fix anything.
+Teaching happens only when Andy taps **Teach** in the waveform header (shown on a saved song with a Drop). The song
+becomes a lesson (and counts as confirmed), and the folder's numbers are re-fitted. The app then counts the
+unconfirmed songs with the same Drop problem whose Drop the new numbers would move, and asks "Fix N similar?"
+Yes re-fixes them (Undo on the job line); No keeps the lesson and changes no other song.

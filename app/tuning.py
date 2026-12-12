@@ -645,30 +645,40 @@ def _drop_flag(flags):
     return next((f for f in flags or [] if f in DROP_FLAGS), None)
 
 
-def learn_from(song: Path, flags_before: list):
-    """After a Save or Confirm: the song is a lesson; the folder's numbers are re-fitted to all its lessons, and
-    unconfirmed songs with the same Drop problem (and group) whose Drop the new numbers would move are re-fixed."""
-    try:
-        if not E.stem_path(song, "drm"):
-            return
-        set_teaching(song, True)
-        frel = folder_of(song)
-        name = start_from(frel, None)
-        lessons = [p for p in teaching_songs() if p.parent == song.parent and truth(p).get("drop") is not None]
-        old = current(song)
-        new = fit("drop", old, songs=lessons)
-        prm = presets()[name]; prm["drop"] = new["drop"]
-        save_preset(name, prm)
-        E._log(f"Learned from {song.name} ({len(lessons)} lesson{'s' if len(lessons) != 1 else ''} in this folder)")
-        refix_similar(song, flags_before, old)
-    except Exception as e:  # noqa: BLE001
-        E._log(f"learn: {song.name} skipped ({e})")
+PENDING = {}  # rel -> similar songs found when it was taught, waiting for Andy's Yes
 
 
-def refix_similar(song: Path, flags_before, old_prm, limit=25):
-    if E.JOB["running"]:
-        E._log("Re-fix of similar songs waits: a batch is running")
-        return
+def teach(song: Path) -> dict:
+    """Andy taps Teach (2026-12-12): the song becomes a lesson and the folder's numbers are re-fitted to its lessons.
+    Nothing else changes yet: the similar unconfirmed songs the new numbers would move are only counted, and are
+    re-fixed when he answers Yes (refix_pending)."""
+    if not E.stem_path(song, "drm"):
+        return {"ok": False, "error": "This song has no drum stem yet, so there's nothing to learn from."}
+    rel = E.path_to_rel(song)
+    x = next((t for t in E.tray() if t["rel"] == rel), {})
+    flags_before = x.get("fix_flags") or x.get("flags") or []
+    if not (E.load_marks(song.parent).get(song.stem) or {}).get("confirmed"):
+        E.save_mark(song, confirmed=True)  # tapping Teach on a suggested Drop says it's right
+    set_teaching(song, True)
+    frel = folder_of(song)
+    name = start_from(frel, None)
+    lessons = [p for p in teaching_songs() if p.parent == song.parent and truth(p).get("drop") is not None]
+    old = current(song)
+    new = fit("drop", old, songs=lessons)
+    prm = presets()[name]; prm["drop"] = new["drop"]
+    save_preset(name, prm)
+    E._log(f"Learned from {song.name} ({len(lessons)} lesson{'s' if len(lessons) != 1 else ''} in this folder)")
+    picked = find_similar(song, flags_before)
+    if picked:
+        PENDING[rel] = picked
+    else:
+        PENDING.pop(rel, None)
+    return {"ok": True, "lessons": len(lessons), "similar": len(picked), "busy": bool(E.JOB["running"])}
+
+
+def find_similar(song: Path, flags_before, limit=25):
+    """Unconfirmed done songs in the same folder with the same Drop problem (and group) whose Drop the folder's
+    current numbers would move by a third of a bar or more, compared with what they were run with."""
     frel, rel = folder_of(song), E.path_to_rel(song)
     kind = _drop_flag(flags_before)
     _, grp = song_group(rel)
@@ -685,20 +695,34 @@ def refix_similar(song: Path, flags_before, old_prm, limit=25):
         if grp and song_group(r)[1] not in (None, grp):
             continue
         c = E.rel_to_path(r)
-        if (E.load_marks(c.parent).get(c.stem) or {}).get("confirmed"):
+        m = E.load_marks(c.parent).get(c.stem) or {}
+        if m.get("confirmed") or m.get("drop") is None:
             continue
         try:
             F = features(c)
         except Exception:  # noqa: BLE001
             continue
-        a, b = predict_drop(F, old_prm), predict_drop(F, new_prm)
-        if a is None or b is None or abs(a - b) < 0.3 * _bar_s(np.array(F["beats"])):
+        b = predict_drop(F, new_prm)
+        if b is None or abs(b - float(m["drop"])) < 0.3 * _bar_s(np.array(F["beats"])):
             continue
         picked.append(r)
         if len(picked) >= limit:
             break
+    return picked
+
+
+def refix_pending(rel: str) -> dict:
+    picked = PENDING.pop(rel, None)
     if not picked:
-        return
+        return {"n": 0}
+    if E.JOB["running"]:
+        PENDING[rel] = picked
+        return {"n": 0, "busy": True}
+    refix_run(E.rel_to_path(rel), picked)
+    return {"n": len(picked)}
+
+
+def refix_run(song: Path, picked):
     import shutil
     entry = {"id": int(time.time() * 1000), "t": time.time(), "lesson": song.name, "songs": []}
     for r in picked:

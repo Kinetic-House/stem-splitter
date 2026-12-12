@@ -81,7 +81,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #wavewrap{flex:1 1 auto;position:relative;min-width:0;display:flex;flex-direction:column}
 #chglist{display:none;position:absolute;right:0;top:30px;z-index:50;background:#2b2b2b;border:1px solid #555;border-radius:4px;padding:8px 10px;min-width:240px;font-size:12px;color:#ddd;white-space:nowrap;box-shadow:0 4px 14px #0008}
 #chglist.open{display:block}#chglist div{padding:2px 0}#chglist b{display:block;margin-bottom:4px;color:#fff}
-#savewrap{display:inline-flex;visibility:hidden}#savewrap.on{visibility:visible}#nextbtn{display:none;margin-left:4px}#nextbtn.on{display:inline-block}#savewrap #savebtn{border-radius:4px 0 0 4px}#savewrap #savemenu{border-radius:0 4px 4px 0;margin-left:1px;padding:0 5px}
+#savewrap{display:inline-flex;visibility:hidden}#savewrap.on{visibility:visible}#nextbtn{display:none;margin-left:4px}#nextbtn.on{display:inline-block}#teachnow{display:none;margin-left:4px}#teachnow.on{display:inline-block}#teachask{font-size:12px;margin-left:6px;white-space:nowrap}#teachask button{margin-left:4px}#savewrap #savebtn{border-radius:4px 0 0 4px}#savewrap #savemenu{border-radius:0 4px 4px 0;margin-left:1px;padding:0 5px}
 #chglist #revertbtn{margin-top:8px;width:100%}
 /* transport in Live 12's style: plain white glyphs on the grey bar, Play lights green while playing */
 .transport{display:inline-flex;gap:2px;background:none;padding:0;border-radius:3px}
@@ -433,7 +433,7 @@ function renderAsk() {
   $('#dialog').innerHTML = `<div class="cap">${A.mode === 'start' ? 'Before extracting' : 'Before exporting'} · ${n} songs · ${Math.min(A.i + 1, Q.length + 1)} of ${Q.length + 1}</div>
     <div class="prog"><div style="width:${Math.round((A.i + 1) / (Q.length + 1) * 100)}%"></div></div>
     <div class="q">${esc(last ? (A.mode === 'start' ? 'Ready to run' : 'Ready to export') : cur[1])}</div>
-    <div class="help">${esc(last ? (A.mode === 'start' ? 'The batch runs unattended with suggested Drops. In review, every Drop you save or confirm teaches this folder\'s numbers, and similar songs are re-fixed for you (Undo on the job line).' : 'Renames the stems with their .asd, adds (ful) to the end of each full song\'s name, then writes tags. Nothing changes the warp. Undo export puts the names back.') : cur[2])}</div>
+    <div class="help">${esc(last ? (A.mode === 'start' ? 'The batch runs unattended with suggested Drops. In review, press Teach on a song to teach this folder\'s numbers from it; you\'re asked before similar songs are re-fixed (Undo on the job line).' : 'Renames the stems with their .asd, adds (ful) to the end of each full song\'s name, then writes tags. Nothing changes the warp. Undo export puts the names back.') : cur[2])}</div>
     ${last && A.mode === 'start' && S.preview ? (() => { const v = S.preview; return `<div class="help" style="line-height:1.7;color:#ddd">${v.songs} songs<br>
       ${v.stems ? `✓ ${v.stems} already have stems: reused (no Modal cost)<br>` : ''}${v.warped ? `✓ ${v.warped} already warped: your warps are kept<br>` : ''}
       ${v.damaged ? `<span style="color:#ff9b9b">✕ ${v.damaged} broken files: skipped (Replace these files)</span><br>` : ''}
@@ -719,7 +719,7 @@ const barNo = (b) => { const n = Math.floor(b / 4); return n >= 0 ? n + 1 : n; }
 const fmtBeat = (b) => { const bar = barNo(b), beat = Math.floor(((b % 4) + 4) % 4) + 1, s16 = Math.floor((((b % 1) + 1) % 1) * 4) + 1; return `${bar}.${beat}.${s16}`; };
 function buildTrack() {
   const i = S.info, m = M();
-  const teach = (S.tune && S.tune.teach || []).includes(S.song);
+  const teach = false;  // the old teaching-song guess bar is gone: Teach is a button after Save (Andy 2026-12-12)
   const mk = i.mark || {}, kc = mk.key_check, keyAsk = kc && ((kc.unsure && !mk.key_by_andy) || S.keyOpen);
   const keybar = keyAsk ? `<div id="keybar" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 10px;border-bottom:1px solid #111;background:#22282c;font-size:12px"><b style="color:#7fd1ff">${kc.unsure && !mk.key_by_andy ? '⚑ Which key?' : 'Key'}</b><span style="color:#aaa" title="${esc(kc.why)}">${esc(kc.why)}. Listen (Space plays) and pick the key of most of the song; happy/uplifting = major, moody/sad = minor.</span>
     ${(kc.options || []).map((o) => `<button class="tb ${i.key === o.key ? 'on' : ''}" data-key="${esc(o.key)}" title="${esc(o.label)}"><b>${esc(o.key)}</b> <span style="color:#999">${esc(o.label)}</span></button>`).join('')}
@@ -740,7 +740,7 @@ function buildTrack() {
     <span style="flex:1"></span>
     ${m.fill && !(i.mark || {}).fill_ok && !S.dirty ? `<button class="tb primary" id="fillokbtn" title="Cut the (fill) file: the drum stem from the Fill's start to one bar after the downbeat it lands on. Play from the Fill first to check it.">✂ Approve fill</button>` : ''}
     <span class="grp">
-      <span id="savewrap" style="position:relative;margin-left:6px"><button class="tb go" id="savebtn">Save</button><button class="tb go" id="savemenu" aria-expanded="false" title="What changed, and Revert">▾</button><div id="chglist"></div></span><button class="tb" id="nextbtn" title="Confirm &amp; next: confirm this song (it teaches the beat finder) and open the next flagged one">Confirm ›</button>
+      <span id="savewrap" style="position:relative;margin-left:6px"><button class="tb go" id="savebtn">Save</button><button class="tb go" id="savemenu" aria-expanded="false" title="What changed, and Revert">▾</button><div id="chglist"></div></span><button class="tb" id="nextbtn" title="Confirm &amp; next: confirm this song (only this song) and open the next flagged one">Confirm ›</button><button class="tb" id="teachnow" title="Teach the beat finder from this song's saved Drop. You'll be asked before any other song changes.">${i.lesson ? 'Taught ✓' : 'Teach'}</button><span id="teachask"></span>
     </span>
     ${i.beats_error ? `<span style="color:#ff9b9b">Beats: ${esc(i.beats_error)}</span>` : ''}
     </div>
@@ -1291,6 +1291,7 @@ function updateHdr() {
   }
   const ch = S.dirty ? changeList() : [];
   if ($('#nextbtn')) { const x = trayOf(S.song); $('#nextbtn').classList.toggle('on', !!(x && (unsure(x) || x.auto))); }
+  if ($('#teachnow')) $('#teachnow').classList.toggle('on', !!(S.info && S.info.warp && (S.info.mark || {}).drop != null && !ch.length));
   if ($('#savewrap')) { $('#savewrap').classList.toggle('on', !!ch.length); if (!ch.length) $('#chglist').classList.remove('open'); }
   if (ch.length && $('#savebtn')) { $('#savebtn').textContent = `Save · ${ch.length}`; $('#savebtn').title = 'Save: ' + ch.join(', '); $('#chglist').innerHTML = '<b>Not saved yet</b>' + ch.map((c) => `<div>• ${esc(c)}</div>`).join('') + '<button class="tb" id="revertbtn" title="Throw away the unsaved changes">Revert</button>'; }
   $('#hdrinfo').textContent = S.info && (S.info.flags || []).length ? '' : '';
@@ -1520,6 +1521,29 @@ document.addEventListener('click', async (e) => {
   pool.forEach((x) => { size[kind(x)] = (size[kind(x)] || 0) + 1; });
   const nx = pool.slice().sort((a, b) => size[kind(b)] - size[kind(a)])[0] || t[i + 1];
   if (nx) openSong(nx.rel); else toast('That was the last song.');
+});
+// Teach (Andy 2026-12-12): only this button teaches; it then asks before re-fixing similar songs
+document.addEventListener('click', async (e) => {
+  const ask = $('#teachask');
+  if (e.target.closest('#teachnow') && S.song) {
+    const rel = S.song, b = $('#teachnow'); b.disabled = true; b.textContent = 'Teaching…';
+    let r; try { r = await api('/api/teach', { rel }); } catch (x) { r = { ok: false, error: String(x) }; }
+    if (S.song !== rel) return;
+    b.disabled = false;
+    if (!r.ok) { b.textContent = S.info.lesson ? 'Taught ✓' : 'Teach'; return toast(r.error || 'Teach failed', 6000); }
+    S.info.lesson = true; b.textContent = 'Taught ✓';
+    const n = r.lessons + ' lesson' + (r.lessons === 1 ? '' : 's') + ' in this folder';
+    if (!r.similar) { ask.innerHTML = ''; return toast('Taught (' + n + '). No other songs would change.', 6000); }
+    ask.dataset.rel = rel;
+    ask.innerHTML = `<span style="color:#ffd27a" title="Re-find the Drop on ${r.similar} unconfirmed song${r.similar === 1 ? '' : 's'} in this folder with the same problem, using the new numbers (Undo on the job line)">Fix ${r.similar} similar?</span><button class="tb go" data-refix="1">Yes</button><button class="tb" data-refix="0" title="Keep the lesson; no other song changes">No</button>`;
+    return;
+  }
+  const yn = e.target.closest('[data-refix]'); if (!yn || !ask) return;
+  const rel = ask.dataset.rel; ask.innerHTML = '';
+  if (yn.dataset.refix !== '1') return toast('Only this song was taught. No other songs changed.');
+  const r = await api('/api/refix/pending', { rel });
+  toast(r.busy ? 'A run is going: try Teach again when it ends.' : r.n ? `Re-fixing ${r.n} song${r.n === 1 ? '' : 's'}. Undo is on the job line.` : 'Nothing to re-fix.', 6000);
+  refreshTray && refreshTray();
 });
 // ---------- undo / redo: every edit (a drag, a key, a menu pick) is one step; ⌘Z undo, ⇧⌘Z redo ----------
 const snapNow = () => JSON.stringify([S.edit, S.warp, S.dirty]);

@@ -503,7 +503,8 @@ def read_asd(audio: Path):
 def song_info(rel: str, compute_beats: bool = True):
     song = rel_to_path(rel)
     mk0 = load_marks(song.parent).get(song.stem, {})
-    out = {"rel": rel, "name": song.name, "key": mk0.get("key") or key_of(base_name(song)), "stems": [], "flags": [], "mark": load_marks(song.parent).get(song.stem, {})}
+    out = {"rel": rel, "name": song.name, "key": mk0.get("key") or key_of(base_name(song)), "stems": [], "flags": [], "mark": load_marks(song.parent).get(song.stem, {}),
+           "lesson": str(song) in (settings().get("teach") or [])}
     full = read_asd(song)
     out["warp"] = full
     if compute_beats:
@@ -654,9 +655,8 @@ def save_song(rel: str, edit: dict):
         cut_fill(song, fill)
     flags_before = next((x.get("flags") or [] for x in tray() if x["rel"] == rel), [])
     tray_flags_clear(rel)
-    tray_update(rel, auto=None)
-    # ADR 0071: every Save or Confirm is a lesson; similar unconfirmed songs are re-fixed in the background
-    threading.Thread(target=tuning.learn_from, args=(song, flags_before), daemon=True).start()
+    # Andy 2026-12-12: Save and Confirm change only this song; the Teach button makes it a lesson (tuning.teach)
+    tray_update(rel, auto=None, **({"fix_flags": flags_before} if flags_before else {}))
     return song_info(rel, compute_beats=False)
 
 

@@ -175,6 +175,10 @@ class H(BaseHTTPRequestHandler):
                 self._json(E.batch_preview(body.get("rels") or []))
             elif u.path == "/api/presets":
                 self._json(TU.preset_choices(body.get("rels") or []))
+            elif u.path == "/api/teach":
+                self._json(TU.teach(E.rel_to_path(body["rel"])))
+            elif u.path == "/api/refix/pending":
+                self._json(TU.refix_pending(body["rel"]))
             elif u.path == "/api/refix/undo":
                 self._json(TU.refix_undo(int(body["id"])))
             elif u.path == "/api/tuning/guesses":
