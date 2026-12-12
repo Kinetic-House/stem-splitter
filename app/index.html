@@ -808,7 +808,6 @@ function buildTrack() {
       <span id="spantxt" class="mut"></span>
     </span>
     <span id="seltxt" class="mut" style="font-size:11px"></span>
-    ${(i.flags || []).length ? `<span class="chip" style="cursor:help;padding:1px 6px" title="${esc(i.flags.join('\n'))}" aria-label="${esc('Unsure: ' + i.flags.join('; '))}">⚑</span>` : ''}
     ${i.warp ? '' : `<span class="mut">${i.suggested ? 'Not split yet · Drop suggested' : 'Not split yet'}</span>`}
     <span style="flex:1"></span>
     ${m.fill && !(i.mark || {}).fill_ok && !S.dirty ? `<button class="tb primary" id="fillokbtn" title="Cut the (fill) file: the drum stem from the Fill's start to one bar after the downbeat it lands on. Play from the Fill first to check it.">✂ Approve fill</button>` : ''}
