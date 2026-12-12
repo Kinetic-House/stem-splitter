@@ -26,8 +26,8 @@ for s in songs:
     first = aps.stem_first_sound(drm, s, -20.0) if drm else None
     truth = next((v for k, v in TRUTH.items() if k.lower() in s.name.lower()), "?")
     out = []
-    for ph, st, bu in itertools.product((False, True), repeat=3):
-        E.DROP_PHASE_FIX, E.DROP_STEADY, E.DROP_BUILD = ph, st, bu
+    for rf, st, bu in ((False, False, False), (True, False, False), (True, False, True), (True, True, True)):
+        E.DROP_PHASE_FIX, E.DROP_REFINE, E.DROP_STEADY, E.DROP_BUILD = False, rf, st, bu
         t, how, flat = E.suggest_drop(s, b, d)
-        out.append(f"{'P' if ph else '-'}{'S' if st else '-'}{'B' if bu else '-'}={t:6.2f}")
+        out.append(f"{'R' if rf else '-'}{'S' if st else '-'}{'B' if bu else '-'}={t:6.2f}")
     print(f"{s.name[:44]:44s} truth={truth} drm1st={first} | " + " ".join(out))

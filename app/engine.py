@@ -473,9 +473,36 @@ def _drop_parts(song: Path, beats, downs):
     return bars, np.vstack(parts)
 
 
-DROP_PHASE_FIX = True   # Andy 2026-12-12 05:58 (Love and Happiness, Crosscut Saw...): bars counted from the wrong beat
+DROP_PHASE_FIX = False   # Andy 2026-12-12 05:58 (Love and Happiness, Crosscut Saw...): bars counted from the wrong beat
 DROP_STEADY = True      # a steady groove with every part in, however sparse (Dr. Feelgood), is the Drop
 DROP_BUILD = True       # a build-up: the Drop is where the full kit lands, not where the build starts (Can't Get Enough)
+
+
+DROP_REFINE = True      # Andy 2026-12-12 05:58: the Drop is the beat where the kit and bass come in and stay (any beat)
+
+
+def _refine_drop(song, beats, t, reach=4):
+    """The bar finder can count bars from the wrong beat (Crosscut Saw, Love and Happiness: 2 beats off). Within
+    `reach` beats either side of its bar, the Drop is the EARLIEST beat from which the kick and the bass both play
+    on 3 of the next 4 beats at >= half their groove level, with a kick hit on that beat itself. A pickup before it
+    (bass on the up, a drum lead-in) doesn't count, since the kick and bass aren't both in and staying yet."""
+    import numpy as np
+    aps = _aps()
+    drm, ton = stem_path(song, "drm"), stem_path(song, "ton")
+    if not drm or not ton:
+        return t
+    b = np.asarray(beats, float)
+    i0 = int(np.argmin(abs(b - t)))
+    lo, hi = max(0, i0 - reach), min(len(b) - 6, i0 + reach)
+    if hi <= lo:
+        return t
+    kick = np.clip(aps.stem_bar_levels(drm, b, (20, 150)), 0, 2)  # per beat
+    bass = np.clip(aps.stem_bar_levels(ton, b, (20, 150)), 0, 2)
+    for k in range(lo, hi + 1):
+        if kick[k] >= 0.5 and (kick[k:k + 4] >= 0.5).sum() >= 3 and (bass[k:k + 4] >= 0.5).sum() >= 3 \
+                and (k == 0 or kick[k] >= 1.3 * kick[k - 1] or bass[k] >= 1.3 * bass[k - 1]):
+            return float(b[k])
+    return t
 
 
 def _entry_phase(song, beats, ph0):
@@ -530,7 +557,10 @@ def suggest_drop(song: Path, beats, downs):
         return float(downs[0] if len(downs) else beats[0]), "first downbeat (no stems yet)", False
     bars, P = _drop_parts(song, beats, downs)
     i, flat = _pick_drop(bars, P, drop_params(song))
-    return float(bars[i]), "density finder", flat
+    t = float(bars[i])
+    if DROP_REFINE:
+        t = _refine_drop(song, beats, t)
+    return t, "density finder", flat
 
 
 # ---------- learning from Andy's Drops ----------
