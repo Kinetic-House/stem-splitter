@@ -774,7 +774,16 @@ def groove_for(song: Path, beats, t, L=None) -> dict | None:
     return {**groove_params(), **g} if g else None
 
 
-def _groove_drop(beats, downs, L, phase=None, every=False, g=None):
+def bar_len(song) -> int:
+    """Beats in a bar for the finders (ADR 0075 step 3): 3 when Andy said the song is in 3 (a waltz), else 4. A slow
+    12/8 he answered is re-gridded at the felt beat, so it counts in 4."""
+    try:
+        return 3 if load_marks(Path(song).parent).get(Path(song).stem, {}).get("meter") == "3" else 4
+    except Exception:  # noqa: BLE001
+        return 4
+
+
+def _groove_drop(beats, downs, L, phase=None, every=False, g=None, n=4):
     """The first downbeat (the beat finder's bar phase, or 2 beats off it: it often counts half a bar wrong) where:
     - a kick lands on the 1 and the drums play;
     - kick, bass and other instruments are all heard in each of the next 8 bars (7 of 8 allowed to dip);
@@ -785,35 +794,36 @@ def _groove_drop(beats, downs, L, phase=None, every=False, g=None):
     import numpy as np
     g = g or groove_params()
     b = np.asarray(beats, float)
+    N = n
     n = len(b) - 1
     di = sorted({int(np.argmin(abs(b - x))) for x in downs})
     bpb = int(round(float(np.median(np.diff(di))))) if len(di) > 2 else 4
     cands = set(di)
-    if bpb == 4:
+    if bpb == 4 and N == 4:
         cands |= {i + 2 for i in di} | {i - 2 for i in di if i >= 2}
         if phase is not None:  # the chords say which beat is the 1
-            cands = {c for c in range(0, len(b)) if c % 4 == phase}
+            cands = {c for c in range(0, len(b)) if c % N == phase}
     K, S, D, B, O = L["kick"], L["snare"], L["drm"], L["bass"], L["other"]
     kit = (K + S + D) / 3
-    nb = (n // 4) * 4
-    smax = [float(S[i:i + 4].max()) for i in range(0, nb, 4)]
+    nb = (n // N) * N
+    smax = [float(S[i:i + N].max()) for i in range(0, nb, N)]
     song_bb = float(np.median(smax)) if smax else 0.0  # the song's usual backbeat (snare per bar)
-    bmean = [float(B[i:i + 4].mean()) for i in range(0, nb, 4)]
+    bmean = [float(B[i:i + N].mean()) for i in range(0, nb, N)]
     song_bass = float(np.median(bmean)) if bmean else 0.0  # the song's usual bass level
 
     def bass_on(i):
         return max(B[i], B[i + 1]) >= 0.25
     found = []
-    for k in sorted(c for c in cands if 0 <= c and c + 32 <= n):
+    for k in sorted(c for c in cands if 0 <= c and c + 8 * N <= n):
         if K[k] < g["kick_on"] or D[k] < g["drums_on"]:
             continue
         # the bass lands with it; if it doesn't and the hit half a bar later is the real start (kick, drums and bass),
         # this one is a drum lead-in (Sho' You Right). A sparse groove whose bass comes late in the bar counts (Dr. Feelgood)
         if B[k] < 0.15 and B[k + 1] >= 0.8 and K[k + 1] >= 0.4:
             continue  # the bass lands on the next beat: this kick is a pickup hit (Woke Up)
-        if bpb == 4 and not bass_on(k) and k + 34 <= n and K[k + 2] >= 0.4 and D[k + 2] >= 0.3 and bass_on(k + 2):
+        if bpb == 4 and N == 4 and not bass_on(k) and k + 34 <= n and K[k + 2] >= 0.4 and D[k + 2] >= 0.3 and bass_on(k + 2):
             continue
-        ch = [slice(k + 4 * j, k + 4 * j + 4) for j in range(8)]
+        ch = [slice(k + N * j, k + N * j + N) for j in range(8)]
         # the bass really playing (its 4-beat mean), not a hit every other bar under a percussion intro (Car Wash)
         pres = [K[c].max() >= g["p_kick"] and B[c].max() >= g["p_bass"] and O[c].max() >= g["p_other"] and D[c].mean() >= g["p_drums"] for c in ch]
         if not pres[0] or sum(pres) < g["bars_in"]:
@@ -857,10 +867,13 @@ def suggest_drop(song: Path, beats, downs):
         # Andy 2026-12-12 06:53: chords are one more voice; they only get a say when the bar finder disagrees with itself
         L = _beat_levels(song, beats)
         cp = _chord_phase(song, beats) if len(dph) > 1 else None
-        k = _groove_drop(beats, downs, L, cp)
+        bl = bar_len(song)
+        if bl != 4:
+            cp = None  # the chord phase counts in 4
+        k = _groove_drop(beats, downs, L, cp, n=bl)
         g = groove_for(song, beats, beats[k] if k is not None else dens, L)  # ADR 0074: this song type's own numbers
         if g:
-            k = _groove_drop(beats, downs, L, cp, g=g)
+            k = _groove_drop(beats, downs, L, cp, g=g, n=bl)
         if k is not None:
             DROP_SEEN[str(song)]["groove"] = float(beats[k])
             return float(beats[k]), "groove finder", flat
@@ -874,7 +887,7 @@ def _same(a, b, tol):
     return a is not None and b is not None and abs(float(a) - float(b)) <= tol
 
 
-def _later_one(x, t, beats, tol) -> bool:
+def _later_one(x, t, beats, tol, n=4) -> bool:
     """x lands on a 1 a whole number of bars (1 or more) after t, counting beats on the song's grid
     (Andy 2026-12-12 19:05: the singer coming in bars after the band's Drop agrees with it; that's the Section)."""
     import numpy as np
@@ -882,7 +895,7 @@ def _later_one(x, t, beats, tol) -> bool:
         return False
     b = np.asarray(beats, float)
     ix, it = int(np.argmin(abs(b - x))), int(np.argmin(abs(b - t)))
-    return abs(float(b[ix]) - x) <= tol and (ix - it) >= 4 and (ix - it) % 4 == 0
+    return abs(float(b[ix]) - x) <= tol and (ix - it) >= n and (ix - it) % n == 0
 
 
 def vote_drop(t: float, seen: dict, beats) -> float:
@@ -905,7 +918,7 @@ def vote_drop(t: float, seen: dict, beats) -> float:
 OLD_DROP_FLAGS = ("finders disagree on the drop", "no clear drop")  # replaced by the vote
 
 
-def count_health(beats, downs, note: str = "") -> dict:
+def count_health(beats, downs, note: str = "", n: int = 4) -> dict:
     """ADR 0075 item 7: is the song's count healthy? Beat This counts it in 4, puts the 1 on the same beat for 85%+
     of bars, 95%+ of beat gaps are within 12% of the median, and the tempo note is "tempo ok". Cheap (beat cache)."""
     import numpy as np
@@ -925,9 +938,9 @@ def count_health(beats, downs, note: str = "") -> dict:
     if bpb > 0:
         ph = np.bincount(di % bpb, minlength=bpb)
         out["one_share"] = round(float(ph.max() / max(1, ph.sum())), 3)
-    if bpb != 4:
+    if bpb != n:
         out["why"] = f"Count: Beat This hears {bpb} beats a bar"
-    elif out["one_share"] < 0.85:
+    elif out["one_share"] < 0.85 and n == 4:
         out["why"] = "Count: the 1 wanders"
     elif out["steady"] < 0.95:
         out["why"] = "Count: the beat is unsteady"
@@ -1008,6 +1021,7 @@ def drop_pile(song: Path, beats, t: float, how: str, flags: list, section) -> di
     seen = DROP_SEEN.pop(str(song), {})
     clues = SECTION_SEEN.pop(str(song), {})
     level, why = 0, []
+    bl = bar_len(song)
 
     def worse(lv, text):
         nonlocal level
@@ -1019,16 +1033,16 @@ def drop_pile(song: Path, beats, t: float, how: str, flags: list, section) -> di
     got = {k: float(v) for k, v in voters.items() if v is not None}
     # the band-entry finder works bar by bar and then nudges to a beat, so a beat away still counts as agreeing
     agree = sum(1 for k, v in got.items() if _same(v, t, tol) or (k == "density" and _same(v, t, 1.1 * beat))
-                or (k == "vocal" and _later_one(v, t, b, tol)))
+                or (k == "vocal" and _later_one(v, t, b, tol, bl)))
     choices = [round(float(t), 3)]
     for k, v in got.items():
-        if k == "vocal" and _later_one(v, t, b, tol):
+        if k == "vocal" and _later_one(v, t, b, tol, bl):
             continue  # the singer's entry agrees: it's the Section, not a Drop choice
         if all(abs(v - c) > tol for c in choices):
             choices.append(round(v, 3))
     try:
         cb = _cached_beats(song)
-        health = count_health(b, cb[1] if cb else None, cb[2] if cb else "")
+        health = count_health(b, cb[1] if cb else None, cb[2] if cb else "", bar_len(song))
     except Exception:  # noqa: BLE001
         health = {"healthy": False, "why": "Count: not read"}
     groove_t = voters.get("groove")
@@ -1047,7 +1061,7 @@ def drop_pile(song: Path, beats, t: float, how: str, flags: list, section) -> di
         if cnt.get("bpm", 0) >= 120:  # tracked at the triplet: ask before anything else (Andy 20:57)
             worse(1, "Count: in 4 or slow 12/8?")
         else:
-            worse(1, "Count: the drums repeat in threes")
+            worse(1, "Count: in 4 or in 3?")  # a slower song in threes: maybe a waltz
     if how.startswith("first downbeat"):
         worse(2, "Drop is a guess (no stems)")
     elif health["healthy"] and groove_t is not None and _same(float(groove_t), t, tol):
@@ -1071,7 +1085,7 @@ def drop_pile(song: Path, beats, t: float, how: str, flags: list, section) -> di
             if all(abs(v - c) > tol for c in sec_choices):
                 sec_choices.append(round(v, 3))
         # a clue landing whole bars after the Section agrees with it (the next change in the song)
-        if len(sg) >= 2 and sum(1 for v in sg if _same(v, section, tol) or _later_one(v, section, b, tol)) < 2:
+        if len(sg) >= 2 and sum(1 for v in sg if _same(v, section, tol) or _later_one(v, section, b, tol, bl)) < 2:
             worse(1, "Section: clues disagree")
     for f in flags or []:
         fl = f.lower()
@@ -1221,7 +1235,7 @@ def write_full_warp(song: Path, drop_t: float | None, half: bool):
     aps = _aps()
     aps.CLIP_FOR = lambda typ, base: clip_settings(song.parent, song.stem, typ)
     st = settings(song.parent)
-    aps.MARKER_EVERY = {"Every bar": 4, "Every 2 bars": 8, "Every 8 bars": 32}.get(st.get("markerEvery", "Every 2 bars"), 0)
+    aps.MARKER_EVERY = {"Every bar": 1, "Every 2 bars": 2, "Every 8 bars": 8}.get(st.get("markerEvery", "Every 2 bars"), 0) * bar_len(song)
     aps.DRIFT_TOL = float(st.get("driftMs", 30)) / 1000
     dj = None
     if drop_t is not None:
@@ -2965,7 +2979,8 @@ def section_clues(s, beats, downs, drop_t, max_bars=40):
     import numpy as np
     bt = np.asarray(beats, float)
     i0 = int(np.argmin(abs(bt - drop_t)))
-    bars = [float(bt[i0 + 4 * j]) for j in range(max_bars + 1) if i0 + 4 * j < len(bt)]
+    N = bar_len(s)
+    bars = [float(bt[i0 + N * j]) for j in range(max_bars + 1) if i0 + N * j < len(bt)]
     out = {"singer": None, "band": None, "chords": None}
     if len(bars) >= 6:
         vt = vocal_drop(s, beats, bars, after=bars[4] if len(bars) > 4 else drop_t)  # on the Drop's own bar lines, bar 5 on
@@ -3006,10 +3021,11 @@ def _auto_section(s, beats, drop_t, sec_t):
     import numpy as np
     bt = np.asarray(beats, float)
     kb = int(np.argmin(abs(bt - sec_t))) - int(np.argmin(abs(bt - drop_t)))
-    kb = int(round(kb / 4) * 4)
-    if kb >= 4:
+    N = bar_len(s)
+    kb = int(round(kb / N) * N)
+    if kb >= N:
         save_mark(s, section=[float(kb), round(float(sec_t), 4)])
-        _log(f"{s.name}: Section at the first vocal line ({kb // 4} bars after the Drop)")
+        _log(f"{s.name}: Section at the first vocal line ({kb // N} bars after the Drop)")
 
 
 def _intro_bar1(s, beats, downs, drop_t):
@@ -3020,7 +3036,7 @@ def _intro_bar1(s, beats, downs, drop_t):
     if not len(dn) or dn[0] >= drop_t - 0.05:
         return
     ib = int(np.argmin(abs(bt - dn[0]))) - int(np.argmin(abs(bt - drop_t)))
-    ib = int(round(ib / 4) * 4)
+    ib = int(round(ib / bar_len(s)) * bar_len(s))
     if ib >= 0:
         return
     t = float(dn[0])
@@ -3099,7 +3115,7 @@ def _auto_intro(s, beats, drop_t, groove_t):
     bt = np.asarray(beats, float)
     ig, it = int(np.argmin(abs(bt - groove_t))), int(np.argmin(abs(bt - drop_t)))
     ib = ig - it
-    ib = int(round(ib / 4) * 4)  # the groove finder works in whole bars: an auto Intro lands on a bar's 1
+    ib = int(round(ib / bar_len(s)) * bar_len(s))  # the groove finder works in whole bars: an auto Intro lands on a bar's 1
     ig = it + ib
     if ib >= 0 or ig < 0:
         return

@@ -45,13 +45,13 @@ def song_data(rel: str) -> dict | None:
         v = E.vocal_drop(s, b, d)
     except Exception:  # noqa: BLE001
         v = None
-    return {"rel": rel, "b": b, "d": d, "L": E._beat_levels(s, b), "density": seen.get("density"),
+    return {"rel": rel, "b": b, "d": d, "L": E._beat_levels(s, b), "density": seen.get("density"), "n": E.bar_len(s),
             "vocal": None if v is None else float(v)}
 
 
 def decide(x: dict, g: dict) -> float:
     """The Drop this tuning would place: groove finder with numbers g, then the three-way vote."""
-    k = E._groove_drop(x["b"], x["d"], x["L"], None, g=g)
+    k = E._groove_drop(x["b"], x["d"], x["L"], None, g=g, n=x.get("n", 4))
     groove = float(x["b"][k]) if k is not None else None
     seen = {"groove": groove, "density": x["density"], "vocal": x["vocal"]}
     t0 = groove if groove is not None else x["density"]
@@ -241,7 +241,7 @@ def redecide(rel: str) -> bool:
         t = decide(x, g)
     b, d = x["b"], x["d"]
     old = m.get("drop")
-    k = E._groove_drop(b, d, x["L"], None, g=g)
+    k = E._groove_drop(b, d, x["L"], None, g=g, n=x.get("n", 4))
     E.DROP_SEEN[str(s)] = {"groove": None if k is None else float(b[k]), "density": x["density"], "vocal": x["vocal"]}
     try:
         sec = E.find_section(s, b, d, t)

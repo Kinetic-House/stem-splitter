@@ -522,7 +522,8 @@ function qBarHtml() {
       : `<button class="tb" id="qneither" title="${q.opts.length > 2 && !S.qNeither ? 'Neither: hear a third guess' : 'Neither: drag the marker yourself'}">Neither</button>`;
   } else if (q.topic === 'meter') {
     body = `<span class="grp"><button class="tb q qplay" data-t="${q.opts[0]}" data-rate="1" title="Click on every beat, bars of 4">▶ A</button><button class="tb qpick" data-k="A">Pick A: in 4</button></span>
-      <span class="grp"><button class="tb q qplay" data-t="${q.opts[0]}" data-rate="${1 / 3}" title="Click on every 3rd beat: the slow 12/8 pulse">▶ B</button><button class="tb qpick" data-k="B">Pick B: slow 12/8</button></span>`;
+      ${q.waltz ? `<span class="grp"><button class="tb q qplay" data-t="${q.opts[0]}" data-rate="1" data-bar="3" title="Click on every beat, bars of 3">▶ B</button><button class="tb qpick" data-k="B">Pick B: in 3</button></span>`
+        : `<span class="grp"><button class="tb q qplay" data-t="${q.opts[0]}" data-rate="${1 / 3}" title="Click on every 3rd beat: the slow 12/8 pulse">▶ B</button><button class="tb qpick" data-k="B">Pick B: slow 12/8</button></span>`}`;
   } else if (q.topic === 'tempo') {
     const alt = q.alt === 'half' ? q.bpm / 2 : q.bpm * 2, ra = q.alt === 'half' ? 0.5 : 2;
     body = `<span class="grp"><button class="tb q qplay" data-t="${q.opts[0]}" data-rate="1">▶ A</button><button class="tb qpick" data-k="A">Pick A: ${q.bpm.toFixed(0)}</button></span>
@@ -535,13 +536,13 @@ function qBarHtml() {
 function qPlay(t, rate) {
   clearTimeout(S.qTimer); const was = S.click; S.clickRate = rate || 1; if (rate) S.click = true;
   play('ful', t); const dur = Math.max(1, secAt(beatAt(t) + 16) - t);
-  S.qTimer = setTimeout(() => { stop(); S.clickRate = 1; S.click = was; }, dur * 1000);
+  S.qTimer = setTimeout(() => { stop(); S.clickRate = 1; S.clickBar = 4; S.click = was; }, dur * 1000);
 }
 async function qAnswer(pick, value, q = S.q) {
   const r = await api('/api/questions/answer', { rel: q.rel, pick, value, prefix: qPrefix() });
   if (r.error) return toast(r.error, 5000);
   q.answered = { pick }; (S.qAns || (S.qAns = {}))[q.rel + '|' + q.topic] = q.answered; if (S.q && S.q.rel === q.rel) S.q.answered = q.answered; const el = $('#qbar'); if (el) el.innerHTML = qBarHtml(); await refreshQs(); S.trayKey = null; renderTray();
-  if (q.topic === 'meter' && pick === 'B' && S.song === q.rel) await openSong(q.rel, true);  // re-gridded at the felt beat
+  if (q.topic === 'meter' && pick === 'B' && S.song === q.rel) await openSong(q.rel, true);  // re-gridded at the felt beat, or re-found in 3
   if (r.next === q.rel) { toast(`Now this song's ${q.topic === 'tempo' || q.topic === 'meter' ? 'Drop' : 'next'} question.`, 3000); return loadQ(q.rel); }
   toast(r.type_done ? `That was the last question of this type. The app is learning from your answers; the result shows in ❓ Questions.` : `Answer kept (the song isn't confirmed). Next question › when you're ready.`, 5000);
 }
@@ -553,7 +554,7 @@ document.addEventListener('click', async (e) => {
   const kp = t.closest('#qkeep'); if (kp) { await api('/api/questions/keep', { prefix: qPrefix(), key: kp.dataset.tk }); S.trayKey = null; return refreshTray(); }
   const mo = t.closest('#qmore'); if (mo) { const r = await api('/api/questions/more', { prefix: qPrefix(), key: mo.dataset.tk }); if (r.error) toast(r.error); S.trayKey = null; return refreshTray(); }
   if (!S.q) return;
-  const pl = t.closest('.qplay'); if (pl) return qPlay(+pl.dataset.t, pl.dataset.rate ? +pl.dataset.rate : 0);
+  const pl = t.closest('.qplay'); if (pl) { S.clickBar = +(pl.dataset.bar || 4); return qPlay(+pl.dataset.t, pl.dataset.rate ? +pl.dataset.rate : 0); }
   if (t.closest('#qnext')) { const nx = ((S.qs && S.qs.ask) || []).find((r) => r !== S.song); return nx ? openSong(nx) : toast('No more questions right now.'); }
   if (t.closest('#qneither')) { S.qNeither++; if (S.q.opts.length > 2 && S.qNeither === 1) qPlay(S.q.opts[2]); $('#qbar').innerHTML = qBarHtml(); return; }
   if (t.closest('#qdrag')) { const q0 = S.q, m = M(), sec = S.edit.section || m.section; await qAnswer('drag', q0.topic === 'drop' ? dropTime() : Array.isArray(sec) ? sec[1] : sec, q0); return; }
@@ -1852,7 +1853,7 @@ function clickAt(when, accent, vol) {
 function clicksIn(s, e, at) {
   const st = 1 / (S.clickRate || 1); // the tempo question clicks at half (every 2 beats) or double time
   let b = Math.ceil(beatAt(s) / st - 1e-6) * st;
-  for (let t = secAt(b); t < e; b += st, t = secAt(b)) if (t >= s) clickAt(at + (t - s), Math.abs(b / (4 * st) - Math.round(b / (4 * st))) < 1e-6);
+  for (let t = secAt(b); t < e; b += st, t = secAt(b)) if (t >= s) clickAt(at + (t - s), Math.abs(b / ((S.clickBar || 4) * st) - Math.round(b / ((S.clickBar || 4) * st))) < 1e-6);
 }
 function startClicks(t0, c0, loop) {
   stopClicks(); let done = 0; // seconds of playback already scheduled

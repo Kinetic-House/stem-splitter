@@ -36,7 +36,7 @@ def topics_of(x: dict) -> list:
     got = set()
     for w in (x.get("pile_why") or []) + (x.get("flags") or []):
         w = w.lower()
-        if "12/8" in w:
+        if "12/8" in w or "in 4 or in 3" in w:
             got.add("meter")
         elif w.startswith("key"):
             got.add("key")
@@ -273,7 +273,7 @@ def question(rel: str, prefix: str | None = None) -> dict | None:
         opts = [round(float(v), 3) for v in (x.get("choices") or [])] or [round(float(m.get("drop") or b[0]), 3)]
         if len(opts) < 3:  # the groove finder's other candidates, then a bar either side
             try:
-                ks = E._groove_drop(b, d, E._beat_levels(s, b), None, every=True) or []
+                ks = E._groove_drop(b, d, E._beat_levels(s, b), None, every=True, n=E.bar_len(s)) or []
             except Exception:  # noqa: BLE001
                 ks = []
             _other(opts, 0.5 * beat, *[b[k] for k in ks][:4])
@@ -291,8 +291,10 @@ def question(rel: str, prefix: str | None = None) -> dict | None:
         out.update(q="Where does the Section start? (the singer comes in or the band changes)", opts=opts[:3])
     elif topic == "meter":
         bpm = 60.0 / beat
-        out.update(q=f"In 4 at {bpm:.0f} BPM, or a slow 12/8 at {bpm / 3:.0f}? (listen with the click)",
-                   bpm=round(bpm, 2), felt=round(bpm / 3, 2), opts=[round(float(m.get("drop") or b[0]), 3)] * 2)
+        waltz = bpm < 120  # tracked at the real beat: bars of 3, not a 12/8
+        out.update(q=f"In 4, or in 3 like a waltz? (listen with the click)" if waltz else
+                   f"In 4 at {bpm:.0f} BPM, or a slow 12/8 at {bpm / 3:.0f}? (listen with the click)",
+                   bpm=round(bpm, 2), felt=round(bpm / 3, 2), waltz=waltz, opts=[round(float(m.get("drop") or b[0]), 3)] * 2)
     elif topic == "tempo":
         bpm = 60.0 / beat
         alt = "half" if bpm >= 100 else "double"
@@ -340,8 +342,16 @@ def answer(rel: str, pick: str, value=None, prefix: str | None = None) -> dict:
             t["status"] = "learning" if topic != "key" else "done"
         _save(q)
     if topic == "meter":  # kept on the song so it's never asked again; 12/8 re-grids it at the felt beat now
-        E.save_mark(E.rel_to_path(rel), meter="12/8" if pick == "B" else "4")
-        if pick == "B":
+        if pick == "B" and _slow(rel):  # in 3: the finders count bars of 3 and look again
+            E.save_mark(E.rel_to_path(rel), meter="3")
+            try:
+                import bakeoff as B
+                B.redecide(rel)
+            except Exception as e:  # noqa: BLE001
+                E._log(f"{Path(rel).name}: not re-found in 3 ({e})")
+        else:
+            E.save_mark(E.rel_to_path(rel), meter="12/8" if pick == "B" else "4")
+        if pick == "B" and not _slow(rel):
             try:
                 _remeter(rel)
             except Exception as e:  # noqa: BLE001
@@ -587,6 +597,11 @@ def _retempo(rel: str) -> bool:
     return True
 
 
+def _slow(rel: str) -> bool:
+    b, _ = _beats(E.rel_to_path(rel))
+    return 60.0 / float(np.median(np.diff(b))) < 120
+
+
 def _remeter(rel: str) -> bool:
     """A slow 12/8 (Andy's answer, or Use it on his answers): one steady grid at the felt beat, the Drop on the
     nearest felt 1, old warp kept in asd-history."""
@@ -596,8 +611,11 @@ def _remeter(rel: str) -> bool:
     if m.get("confirmed") or m.get("drop") is None:
         return False
     b, d, note = E.beats_for(s)
-    if 60.0 / float(np.median(np.diff(b))) < 100:
-        return False  # already at a felt beat
+    if 60.0 / float(np.median(np.diff(b))) < 120:
+        E.save_mark(s, meter="3")  # a slower song in threes: count it in 3 (the type's answers said so)
+        import bakeoff as B
+        B.redecide(rel)
+        return True
     fb, fd, drop = E.felt_grid(s, b, d, float(m["drop"]))
     asd = s.with_name(s.name + ".asd")
     if asd.exists():
