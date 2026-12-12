@@ -551,6 +551,57 @@ def _pick_drop(bars, P, prm):
     return i, bool(flat and i <= 1)
 
 
+DROP_GROOVE = True      # Andy 2026-12-12 06:26: the Drop = the first downbeat where kick, bass and other all come in
+                        # and establish the groove that lasts more than 8 bars (a build-up or a fill bar doesn't count)
+
+
+def _beat_levels(song, beats):
+    """Per-beat levels (beat i -> i+1), each relative to its stem's groove level: kick, snare, drums, bass, other."""
+    import numpy as np
+    aps = _aps()
+    out = {}
+    for key, tag, band in (("kick", "drm", (20, 150)), ("snare", "drm", (1500, 6000)), ("drm", "drm", None),
+                           ("bass", "ton", (20, 150)), ("other", "ton", (150, 8000))):
+        f = stem_path(song, tag)
+        out[key] = np.clip(aps.stem_bar_levels(f, beats, band), 0, 2) if f else np.zeros(len(beats) - 1)
+    return out
+
+
+def _groove_drop(beats, downs, L):
+    """The first downbeat (the beat finder's bar phase, or 2 beats off it: it often counts half a bar wrong) where:
+    - a kick lands on the 1 and the drums play;
+    - kick, bass and other instruments are all heard in each of the next 8 bars (7 of 8 allowed to dip);
+    - the groove is already established: the kit (kick, snare, drums) doesn't step up 30%+ later in those 8 bars
+      (a build-up isn't the Drop);
+    - its first bar isn't a fill (one beat 35%+ louder than the bar's middle, at least 1.2): the 1 after it is.
+    Returns the beat index, or None."""
+    import numpy as np
+    b = np.asarray(beats, float)
+    n = len(b) - 1
+    di = sorted({int(np.argmin(abs(b - x))) for x in downs})
+    bpb = int(round(float(np.median(np.diff(di))))) if len(di) > 2 else 4
+    cands = set(di)
+    if bpb == 4:
+        cands |= {i + 2 for i in di} | {i - 2 for i in di if i >= 2}
+    K, S, D, B, O = L["kick"], L["snare"], L["drm"], L["bass"], L["other"]
+    kit = (K + S + D) / 3
+    for k in sorted(c for c in cands if 0 <= c and c + 32 <= n):
+        if K[k] < 0.4 or D[k] < 0.3:
+            continue
+        ch = [slice(k + 4 * j, k + 4 * j + 4) for j in range(8)]
+        pres = [K[c].max() >= 0.5 and B[c].max() >= 0.4 and O[c].max() >= 0.3 and D[c].mean() >= 0.2 for c in ch]
+        if not pres[0] or sum(pres) < 7:
+            continue
+        first, later = float(kit[ch[0]].mean()), float(np.median([kit[c].mean() for c in ch[1:]]))
+        if later >= 1.3 * max(first, 1e-6):
+            continue
+        d0 = D[ch[0]]
+        if d0.max() >= 1.2 and d0.max() >= 1.35 * float(np.median(d0)):
+            continue
+        return k
+    return None
+
+
 def suggest_drop(song: Path, beats, downs):
     """Density finder on the stems, with thresholds learned from Andy's marks. Returns (time, how, flat)."""
     if not stem_path(song, "drm") or len(beats) < 24:
@@ -558,6 +609,10 @@ def suggest_drop(song: Path, beats, downs):
     bars, P = _drop_parts(song, beats, downs)
     i, flat = _pick_drop(bars, P, drop_params(song))
     t = float(bars[i])
+    if DROP_GROOVE:
+        k = _groove_drop(beats, downs, _beat_levels(song, beats))
+        if k is not None:
+            return float(beats[k]), "groove finder", flat
     if DROP_REFINE:
         t = _refine_drop(song, beats, t)
     return t, "density finder", flat
