@@ -1420,15 +1420,18 @@ function onWavePointer(e) {
   const cv = $('#cv'), r = cv.getBoundingClientRect(), w = r.width, x = e.clientX - r.left, y = e.clientY - r.top;
   { const f = e.button === 0 && y >= 24 && y <= 46 && qFlags().find(([, t]) => x >= beatToX(beatAt(t), w) - 2 && x <= beatToX(beatAt(t), w) + 18);
     if (f) { e.preventDefault(); const b = document.querySelector(`#qslot .qpick[data-k="${f[0]}"]`); if (b) b.click(); return; } } // a flag plays and picks, like its button
-  const rh = regionAt(x, w), nearWarp = S.warp && S.warp.some((m) => Math.abs(beatToX(m[0], w) - x) < 7 && (y < 24 || Math.abs(y - r.height / 2) < 14));
-  if (rh && e.button === 0 && !nearWarp && (rh[1] < 2 || y > r.height - 16)) { // an edge, or the name tab (moves it)
+  const rh = y > r.height - 18 ? regionAt(x, w) : null, nearWarp = S.warp && S.warp.some((m) => Math.abs(beatToX(m[0], w) - x) < 7 && (y < 24 || Math.abs(y - r.height / 2) < 14));
+  if (rh && e.button === 0 && !nearWarp) { // an edge, or the name tab (moves it)
     const [g, edge] = rh, loop = g.id[0] !== 'f', bl = barLen(), start = xToBeat(e.clientX); let id = g.id;
     const sn = (b) => loop ? Math.round(b / bl) * bl : (e.metaKey || e.ctrlKey ? b : snapGrid(b)), minLen = loop ? bl : 0.25;
     S.sel = 'rg'; S.selRegion = id; e.preventDefault(); cv.setPointerCapture(e.pointerId);
     const mv = (m) => { const b = xToBeat(m.clientX); let n = [g.b0, g.b1];
       if (edge === 0) n[0] = Math.min(sn(b), g.b1 - minLen); else if (edge === 1) n[1] = Math.max(sn(b), g.b0 + minLen); else { const d = loop ? Math.round((b - start) / bl) * bl : snapGrid(b - start); n = [g.b0 + d, g.b1 + d]; }
+      if (Math.abs(m.clientX - e.clientX) < 3 && !moved) return; moved = true;
       id = setRegion(id, n[0], n[1]); S.selRegion = id; draw(); updateHdr(); };
-    const up = () => { cv.removeEventListener('pointermove', mv); cv.removeEventListener('pointerup', up); };
+    let moved = false;
+    const up = () => { cv.removeEventListener('pointermove', mv); cv.removeEventListener('pointerup', up);
+      if (!moved) { S.selRange = [g.b0, g.b1]; S.cursor = g.b0; draw(); updateHdr(); play(null, secAt(g.b0)); } }; // a click on its tab plays just it, cycling
     cv.addEventListener('pointermove', mv); cv.addEventListener('pointerup', up); draw(); updateHdr(); return;
   }
   if (S.warp) {
@@ -1747,7 +1750,7 @@ function draw() {
   // fill box
   const m = Object.assign({}, S.info.mark || {}, S.edit);
   for (const rg of regions()) { const a = beatToX(rg.b0, W), b = beatToX(rg.b1, W); if (b < 0 || a > W) continue; const on = S.selRegion === rg.id;
-    g.globalAlpha = on ? .32 : .2; g.fillStyle = rg.c; g.fillRect(a, 0, b - a, H); g.globalAlpha = 1;
+    g.globalAlpha = on ? .26 : .1; g.fillStyle = rg.c; g.fillRect(a, 0, b - a, H); g.globalAlpha = 1;
     g.strokeStyle = rg.c; g.lineWidth = on ? 2 : 1; if (rg.guess) g.setLineDash([5, 3]); g.strokeRect(a + .5, .5, b - a - 1, H - 1); g.setLineDash([]); g.lineWidth = 1;
     g.font = '600 10px system-ui'; const tw = g.measureText(rg.label).width + 8; g.fillStyle = rg.c; g.fillRect(a, H - 14, tw, 14); g.fillStyle = '#111'; g.fillText(rg.label, a + 4, H - 4); }
   // the open question's guesses as lettered flags on the wave (Andy 22:43): A, B (and C after Neither)
