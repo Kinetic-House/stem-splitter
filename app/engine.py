@@ -70,7 +70,10 @@ def clip_settings(folder: Path, base: str, typ: str) -> dict:
         quant = (m.get("quant") or {}).get(typ) or m.get("quant_all") or s.get("quant") or "Global"
     out["launch_mode"] = LAUNCH_MODES.index(mode) if mode in LAUNCH_MODES else 0
     out["launch_quantization"] = QUANTS.index(quant) if quant in QUANTS else 0
-    vel = m.get("fill_velocity", s.get("fillVelocity", 100)) if typ == "fill" else m.get("velocity", s.get("velocity", 0))
+    if typ == "fill":  # a blank setting (null) falls back to the default instead of failing the cut
+        vel = next((v for v in (m.get("fill_velocity"), s.get("fillVelocity")) if v not in (None, "")), 100)
+    else:
+        vel = next((v for v in (m.get("velocity"), s.get("velocity")) if v not in (None, "")), 0)
     out["velocity"] = max(0.0, min(1.0, float(vel) / 100.0))
     return out
 
@@ -673,8 +676,6 @@ def save_song(rel: str, edit: dict):
     if "drop" in edit:
         fields["drop"] = edit["drop"]
     fields["confirmed"] = True
-    if "fill" in fields and fields["fill"] != load_marks(song.parent).get(song.stem, {}).get("fill"):
-        fields["fill_ok"] = False  # a moved Fill box needs Andy's approval again before it is cut
     mark = save_mark(song, **fields)
     import tuning
     if str(song) in (settings().get("teach") or []):  # a teaching song: refresh what the app heard on it
@@ -797,10 +798,10 @@ def fill_span(song: Path, fill):
 
 
 def cut_fill(song: Path, fill, approved: bool = False):
-    """(fill) file (Andy 2026-12-11 21:17: a short cut file, but only after he approves the cut). The drum stem from
-    the clip Start to its End (fill_span), with its own .asd (the full song's warp map cut to the piece, so it sits on
-    the same grid). Launch Gate, quantize None, velocity 100% by default. Until Andy approves, the Fill only waits
-    in the marks ("fill to approve"); moving the Fill box afterwards needs a new approval."""
+    """(fill) file (Andy 2026-12-11 21:17: a short cut file). The drum stem from the clip Start to its End (fill_span),
+    with its own .asd (the full song's warp map cut to the piece, so it sits on the same grid). Launch Gate, quantize
+    None, velocity 100% by default. Since Andy 2026-12-12 03:49 there's no separate approval: like tonA/tonB it is cut
+    when the song is confirmed (Save/Confirm); until then the Fill box only waits in the marks. A moved box re-cuts on Save."""
     import soundfile as sf
     old = stem_path(song, "fill")
     rel = path_to_rel(song)
@@ -817,12 +818,7 @@ def cut_fill(song: Path, fill, approved: bool = False):
     sp = fill_span(song, fill)
     if not drm or not sp:
         return None  # not split yet: the Fill is kept in the marks
-    if not (approved or m.get("fill_ok")):
-        tray_update(rel, fill_pending=True)
-        return None
-    if not m.get("confirmed"):  # Andy 2026-12-12 03:17: only cut on a confirmed grid
-        if approved:
-            save_mark(song, fill_ok=True)
+    if not m.get("confirmed"):  # Andy 2026-12-12 03:17/03:49: cut only on a confirmed grid, like tonA/tonB (no Approve step)
         tray_update(rel, fill_pending=False)
         return None
     start, end, a, b, mk_full = sp

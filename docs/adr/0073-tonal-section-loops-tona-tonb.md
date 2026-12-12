@@ -38,4 +38,8 @@ each part preview and drop in like samples, as fills already do (ADR 0067, fill 
 ## Update 2026-12-12 03:17 UTC: cut only on a confirmed grid
 
 Fills and tonA/tonB depend on the grid, so (Andy) their files are cut only once the song is confirmed (Save or
-Confirm). The batch only places the A/B boxes (and flags too-alike parts); an approved Fill waits the same way.
+Confirm). The batch only places the A/B boxes (and flags too-alike parts); a Fill waits the same way.
+
+Update 2026-12-12 03:49 (Andy): the Fill has no separate Approve step any more. Like tonA/tonB, the
+(fill) file is cut when the song is confirmed (Save/Confirm); a moved Fill box re-cuts on the next Save. The
+"Approve fill" button and the "Fills to approve" tab are gone.
