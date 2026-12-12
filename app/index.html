@@ -136,7 +136,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #tuner table{border-collapse:collapse;font-size:12px;margin-top:10px;width:100%}
 #tuner td,#tuner th{padding:3px 6px;border-bottom:1px solid #333;text-align:left;white-space:nowrap}
 #tuner .ok{color:#8fd18f}#tuner .no{color:#ff8f8f}#tuner .up{background:rgba(80,160,80,.18)}#tuner .down{background:rgba(200,70,70,.2)}
-#settings .grid{display:grid;grid-template-columns:repeat(4,minmax(200px,1fr));gap:8px;padding:10px;min-width:840px;align-items:start}
+#settings .grid{display:grid;grid-template-columns:repeat(5,minmax(190px,1fr));gap:8px;padding:10px;min-width:980px;align-items:start}
 .card{background:#2e2e2e;border-radius:3px;padding:8px;display:flex;flex-direction:column;gap:6px}
 .card h3{margin:0;font-size:12px;color:#eee}.card h3 span{color:#ffa529}
 .card label{display:grid;grid-template-columns:100px minmax(0,1fr);align-items:center;gap:6px;font-size:11px;color:#a3a3a3}
@@ -154,7 +154,6 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
   <div id="trhold" style="display:none"><span class="transport" id="trA" style="position:relative"><button class="tp" id="clickbtn" aria-pressed="false" aria-label="Metronome" title="Metronome (K): clicks on every beat of the grid, accent on each bar's 1"><svg width="18" height="10" viewBox="0 0 18 10" aria-hidden="true"><circle cx="4.5" cy="5" r="3.5" fill="currentColor"/><circle cx="13.5" cy="5" r="3" fill="none" stroke="currentColor" stroke-width="1.3"/></svg></button><button class="tp" id="clickmenu" style="width:16px" aria-label="Metronome settings" aria-expanded="false" title="Metronome volume"><svg width="9" height="7" viewBox="0 0 8 6" aria-hidden="true"><path d="M0 0h8L4 5z" fill="currentColor"/></svg></button><div id="clickpop"><label>Metronome volume<input type="range" id="clickvol" min="0" max="100" value="60" aria-label="Metronome volume"></label></div></span>
   <span class="transport" id="trB"><button class="tp" id="playbtn" title="Play from the selected marker (Space)" aria-label="Play"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5v11l9.5-5.5z" fill="currentColor"/></svg></button><button class="tp" id="stopbtn" title="Stop (Space)" aria-label="Stop"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="2.5" y="2.5" width="9" height="9" fill="currentColor"/></svg></button><span class="tsep"></span><button class="tp" id="loopbtn" aria-pressed="false" aria-label="Loop" title="Loop on/off (same as clicking the loop brace, or ⌘L)"><svg width="16" height="14" viewBox="0 0 16 14" aria-hidden="true"><path d="M3.5 9.5A4.5 4.5 0 0 1 8 2.5h3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 0l3.5 2.5L10 5z" fill="currentColor"/><path d="M12.5 4.5A4.5 4.5 0 0 1 8 11.5H5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6 9l-3.5 2.5L6 14z" fill="currentColor"/></svg></button></span></div>
   <div style="flex:1 1 20px"></div>
-  <button class="tb" id="tunebtn" title="Beat finder: the numbers that place the Drop, Intro, Starts, Pickups and Fills" style="min-height:30px">Beat finder</button>
   <button class="tb" id="cog" aria-label="Pipeline settings" title="Pipeline settings" style="min-height:30px;min-width:36px">⚙</button>
 </header>
 <div id="settings"></div>
@@ -483,7 +482,7 @@ const TUNE_LABELS = { drop: ['Drop (1.1.1)', { kick: 'Kick in', bass: 'Bass in',
 const RULE_NAME = { drop: 'Drop', intro: 'Intro', start_drm: 'drm Start', start_ton: 'ton Start', start_vox: 'vox Start', fill: 'Fill' };
 async function openTuner() {
   S.tune = await api('/api/tuning'); S.tuneP = JSON.parse(JSON.stringify(S.tune.params)); S.tunePrev = null;
-  $('#tuner').style.display = 'block'; $('#tunebtn').classList.add('on'); await tuneScore();
+  $('#tuner').style.display = 'block'; await tuneScore();
 }
 let tuneT = 0;
 function tuneLater() { clearTimeout(tuneT); tuneT = setTimeout(tuneScore, 150); }
@@ -526,14 +525,14 @@ $('#tuner').addEventListener('change', (e) => { if (e.target.id === 'tunegroup')
   if (e.target.id === 'tunepreset' && e.target.value) { S.tuneP = JSON.parse(JSON.stringify(S.tune.presets[e.target.value])); tuneScore(); } });
 $('#tuner').addEventListener('click', async (e) => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.id === 'tuneclose') { $('#tuner').style.display = 'none'; $('#tunebtn').classList.remove('on'); return; }
+  if (b.id === 'tuneclose') { $('#tuner').style.display = 'none'; return; }
   if (b.dataset.fit) { b.textContent = 'Fitting…'; const r = await api('/api/tuning/fit', { rule: b.dataset.fit, params: S.tuneP, group: S.tuneGroup || null }); S.tuneP = r.params; S.tunePrev = S.tuneScore; S.tuneScore = r; S.tuneHold = r.holdout; renderTuner(); return; }
   if (b.dataset.reset) { S.tuneP[b.dataset.reset] = JSON.parse(JSON.stringify(S.tune.defaults[b.dataset.reset])); tuneScore(); return; }
   if (b.id === 'tunesave') { const n = prompt('Name this setting (e.g. Motown):'); if (!n) return; const r = await api('/api/tuning/preset', { name: n, params: S.tuneP }); S.tune.presets = r.presets; renderTuner(); toast(`Saved "${n}"`); return; }
   if (b.id === 'tuneapply') { tuneApplyMenu(b); return; }
   if (b.dataset.open) { openSong(b.dataset.open); return; }
   if (b.id === 'spotbtn') { const r = await api('/api/tuning/spot', { group: S.tuneGroup, n: 10 }); if (!r.rels.length) return toast('No finished, unconfirmed songs in this group yet.');
-    S.spot = { rels: r.rels, i: 0, group: S.tuneGroup, ok: 0, bad: 0 }; $('#tuner').style.display = 'none'; $('#tunebtn').classList.remove('on'); spotNext(); return; }
+    S.spot = { rels: r.rels, i: 0, group: S.tuneGroup, ok: 0, bad: 0 }; $('#tuner').style.display = 'none'; spotNext(); return; }
   if (b.id === 'groupbtn') { const f = S.song ? S.song.split('/').slice(0, -1).join('/') : S.folder; if (!f) return toast('Open a song or a folder first.');
     try { await api('/api/tuning/group', { folder: f }); toast(`Grouping ${f}: measuring each song (about 10 s a song). Progress is in the bar at the bottom.`, 6000); } catch (x) { toast(x.message, 6000); } return; }
   if (b.dataset.apply) {
@@ -572,35 +571,75 @@ function tuneApplyMenu(b) {
     <button class="tb" data-apply="folder" ${folder ? '' : 'disabled'}>Every song in ${esc(folder || 'the folder')}</button>
     <button class="tb" data-apply="later">Save for the next batches only</button></div>`);
 }
-$('#tunebtn').onclick = () => ($('#tuner').style.display === 'block' ? ($('#tuner').style.display = 'none', $('#tunebtn').classList.remove('on')) : openTuner());
+// ---------- one settings panel (ADR 0072): the shown preset's Beat finder numbers + Grid, Stems, Clips; Names app-wide ----------
+const curFolder = () => (S.song ? S.song.split('/').slice(0, -1).join('/') : S.folder) || '';
+async function openPanel(name) {
+  S.pre = await api('/api/preset', name === undefined ? { folder: curFolder() } : { name }); renderSettings();
+}
+let preT = 0;
+function presetLater() { clearTimeout(preT); preT = setTimeout(async () => { const n = S.pre.name; const r = await api('/api/preset/save', { name: n, params: S.pre.params }); if (S.pre && S.pre.name === n) { S.pre.score = r.score; S.pre.rerun = r.rerun; renderSettings(); } }, 400); }
 function renderSettings() {
-  const s = S.settings, sel = (k, opts, v) => `<select class="sel" data-k="${k}">${opts.map((o) => `<option ${String(o) === String(v) ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
-  $('#settings').innerHTML = `<div class="grid">
-    <div class="card"><h3><span>1</span> Grid</h3><p>Beat This finds the beats; Mixed In Key's BPM picks the octave. The Drop is suggested by the density finder and checked against the groove finder. Felt tempo is asked before each batch.</p>
-      <label>Warp markers${sel('markerEvery', ['Drift only', 'Every 2 bars', 'Every bar', 'Every 8 bars'], s.markerEvery || 'Every 2 bars')}</label><p>On the 1, on its hit (±20 ms); bar lines with no clear hit are skipped. Drift markers stay. New grids only.</p>
-      <label>Drift tolerance <input class="sel" type="number" min="5" max="100" step="1" data-k="driftMs" value="${s.driftMs ?? 30}" style="width:54px"> ms</label><p>A bar's 1 gets a drift marker when the band is further than this off the straight grid.</p>
-      <label>Flag if off the drums by <input class="sel" type="number" min="5" max="100" step="1" data-k="offDrumsMs" value="${s.offDrumsMs ?? 20}" style="width:54px"> ms</label><p>The only grid flag: the markers miss the drum hits by more than this (median).</p>
-      <label>Watched folders start${sel('watchStart', ['On', 'Off'], s.watchStart || 'On')}</label><p>On: new songs in a watched folder start extracting by themselves when the app is idle. Off: they only join the tray.</p>
+  const s = S.settings, P = S.pre; if (!P) return;
+  const pr = P.params, ps = pr.settings || (pr.settings = {}), sc = P.score || { right: 0, of: 0, songs: [] };
+  const sel = (k, opts, v) => `<select class="sel" data-k="${k}">${opts.map((o) => `<option ${String(o) === String(v) ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+  const psel = (k, opts, v) => `<select class="sel" data-p="${k}">${opts.map((o) => `<option ${String(o) === String(v) ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+  const num = (k, v, lo, hi) => `<input class="sel" type="number" min="${lo}" max="${hi}" step="1" data-p="${k}" value="${v}" style="width:58px">`;
+  const slider = (fam, k) => { const rg = (P.ranges[fam] || {})[k] || [0, 1], lo = Math.min(...rg), hi = Math.max(...rg), st = fam === 'intro' && k === 'run' ? 1 : fam === 'start' && k !== 'pickup' ? 1 : (hi - lo) / 40;
+    if (fam === 'fill' && k === 'on') return `<label>${TUNE_LABELS[fam][1][k]}<input type="checkbox" data-p="${fam}.${k}" ${pr[fam][k] ? 'checked' : ''}></label>`;
+    return `<label title="${esc(fam + '.' + k)}">${TUNE_LABELS[fam][1][k]}<span style="display:flex;gap:4px;align-items:center"><input type="range" min="${lo}" max="${hi}" step="${st}" value="${pr[fam][k]}" data-p="${fam}.${k}" style="flex:1;min-width:0"><span class="v" style="width:30px;text-align:right">${+(+pr[fam][k]).toFixed(2)}</span></span></label>`; };
+  const fam = (f, keys) => `<h4 style="margin:8px 0 2px;font-size:11px;color:#aaa;text-transform:uppercase">${TUNE_LABELS[f][0]}</h4>${keys.map((k) => slider(f, k)).join('')}`;
+  const lessons = sc.songs.map((r) => { const v = Object.values(r.rules || {}); const ok = v.filter((x) => x.ok).length;
+    return `<div style="display:flex;gap:6px;font-size:11px;padding:1px 0"><button class="ltab" data-open="${esc(r.rel)}" style="flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(r.song)}">${esc(r.song.replace(/\.(flac|wav)$/i, ''))}</button><span style="color:${ok === v.length ? '#8fd18f' : '#ffd27a'}">${ok}/${v.length}</span></div>`; }).join('');
+  $('#settings').innerHTML = `<div style="display:flex;gap:8px;align-items:center;padding:8px 10px 0;flex-wrap:wrap">
+      <b style="font-size:14px">Settings</b><span style="color:#999">Preset</span>
+      <select class="sel" id="presetpick">${P.options.map(([v, l]) => `<option value="${esc(v)}" ${v === P.name ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
+      <span class="mut" style="font-size:11px">${P.name ? 'Used by ' + (P.folders.length ? P.folders.map(esc).join(', ') : 'no folder yet') : 'Used by folders without their own preset'}</span>
+      <div style="flex:1"></div>
+      ${P.rerun ? `<button class="tb go" id="prerun" title="Re-run the Drop, warp and clips of the unconfirmed songs that use this preset. Songs you confirmed are never touched; old warps go to the history.">Re-run ${P.rerun} unconfirmed song${P.rerun === 1 ? '' : 's'} with these settings</button>` : ''}
+      <button class="tb" id="setclose" aria-label="Close">✕</button></div>
+    <div class="grid">
+    <div class="card"><h3><span>1</span> Beat finder</h3><p>Where the Drop, Intro and Fill land. Every Drop you save or confirm in review is a lesson for this preset.</p>
+      ${fam('drop', Object.keys(TUNE_LABELS.drop[1]))}${fam('intro', Object.keys(TUNE_LABELS.intro[1]))}${fam('fill', ['on', 'ratio'])}
+      <h4 style="margin:10px 0 2px;font-size:11px;color:#aaa;text-transform:uppercase">Lessons · ${sc.of ? `right on ${sc.right} of ${sc.of}` : 'none yet'}</h4>
+      ${lessons || '<p>Save or confirm Drops in review and they show here.</p>'}
+      <button class="tb" id="prefit" ${sc.songs.length ? '' : 'disabled'} title="Find the numbers that get the most lessons right">Re-fit to lessons</button></div>
+    <div class="card"><h3><span>2</span> Grid</h3><p>Beat This finds the beats; feel (the backbeat) settles 70 vs 140 and swing mix-ups.</p>
+      <label>Warp markers${psel('settings.markerEvery', ['Drift only', 'Every 2 bars', 'Every bar', 'Every 8 bars'], ps.markerEvery || 'Every 2 bars')}</label><p>On the 1, on its hit; bar lines with no clear hit are skipped.</p>
+      <label>Drift tolerance<span>${num('settings.driftMs', ps.driftMs ?? 30, 5, 100)} ms</span></label><p>A bar's 1 gets a drift marker when the band is further than this off the straight grid.</p>
+      <label>Flag if off the drums by<span>${num('settings.offDrumsMs', ps.offDrumsMs ?? 20, 5, 100)} ms</span></label><p>The only grid flag: the markers miss the drum hits by more than this.</p>
+      <h4 style="margin:10px 0 2px;font-size:11px;color:#aaa;text-transform:uppercase">App-wide</h4>
+      <label>Watched folders start${sel('watchStart', ['On', 'Off'], s.watchStart || 'On')}</label>
       <label>Pick up after a restart${sel('autoResume', ['On', 'Off'], s.autoResume || 'On')}</label></div>
-    <div class="card"><h3><span>2</span> Split</h3><p>BS-RoFormer SW on Modal: drm, vox, ton. Whole song, untrimmed, FLAC. No backing vocal stems.</p></div>
-    <div class="card"><h3><span>3</span> Clips</h3><p>Stems always carry the full song's warp. Start level per stem type (first sound over it):</p>
-      ${['drm', 'ton', 'vox'].map((t) => `<label><b style="color:${TAGC[t]}">(${t})</b>${sel('startDb.' + t, [-20, -30, -40], (s.startDb || {})[t])}</label>`).join('')}
-      <label>Gain warning${sel('gainWarnDb', [6, 12, 18], s.gainWarnDb)}</label><p>dB under the folder's median for that stem type.</p>
-
-      <label>Loop${sel('loopOn', ['Off', 'On'], s.loopOn)}</label>
-      ${['ful', 'drm', 'ton', 'vox', 'fill'].map((t) => `<label>Launch <b style="color:${(TAGC[t] || COLORS[t])}">(${t})</b>${sel('launch.' + t, LAUNCH, (s.launch || {})[t])}</label>`).join('')}
-      <label>Quantize${sel('quant', QUANT, s.quant)}</label></div>
-    <div class="card"><h3><span>4</span> Name</h3>${NAME_Q.map(([k, l, o]) => `<label>${l}${sel(k, o, s[k])}</label>`).join('')}<div class="ex">${esc(nameExample(s))}</div><p>Runs at Export, after review. .asd files move with the audio.</p></div>
+    <div class="card"><h3><span>3</span> Stems</h3><p>BS-RoFormer SW on Modal: drm, vox, ton, whole song, FLAC. Stems carry the full song's warp. A clip starts at the bar of its first sound over:</p>
+      ${['drm', 'ton', 'vox'].map((t) => `<label><b style="color:${TAGC[t]}">(${t})</b><span>${num('start.' + t, pr.start[t], -60, -5)} dB</span></label>`).join('')}
+      ${slider('start', 'pickup')}
+      <label>Gain warning${psel('settings.gainWarnDb', [6, 12, 18], ps.gainWarnDb ?? 12)}</label><p>dB under the folder's median for that stem type.</p></div>
+    <div class="card"><h3><span>4</span> Clips</h3>
+      <label>Loop${psel('settings.loopOn', ['Off', 'On'], ps.loopOn || 'On')}</label>
+      ${['ful', 'drm', 'ton', 'vox', 'fill'].map((t) => `<label><span>Launch <b style="color:${(TAGC[t] || COLORS[t])}">(${t})</b></span>${psel('settings.launch.' + t, LAUNCH, (ps.launch || {})[t] || (t === 'fill' ? 'Gate' : 'Trigger'))}</label>`).join('')}
+      <label>Quantize${psel('settings.quant', QUANT, ps.quant || 'Global')}</label></div>
+    <div class="card"><h3><span>5</span> Names <span class="mut" style="font-size:11px;font-weight:400">app-wide</span></h3>${NAME_Q.map(([k, l, o]) => `<label>${l}${sel(k, o, s[k])}</label>`).join('')}<div class="ex">${esc(nameExample(s))}</div><p>Runs at Export, after review. .asd files move with the audio.</p></div>
   </div>`;
 }
+function setPre(path, v) { const ks = path.split('.'); let o = S.pre.params; ks.slice(0, -1).forEach((k) => { o = o[k] || (o[k] = {}); }); o[ks[ks.length - 1]] = v; }
+$('#settings').addEventListener('input', (e) => { const el = e.target; if (!el.dataset.p || el.type !== 'range') return; setPre(el.dataset.p, +el.value); const v = el.parentElement.querySelector('.v'); if (v) v.textContent = +(+el.value).toFixed(2); presetLater(); });
 $('#settings').addEventListener('change', async (e) => {
-  const k = e.target.dataset.k; if (!k) return;
-  const v = /^-?\d+$/.test(e.target.value) ? +e.target.value : e.target.value;
-  if (k.startsWith('launch.')) S.settings.launch = { ...(S.settings.launch || {}), [k.slice(7)]: v };
-  else if (k.startsWith('startDb.')) S.settings.startDb = { ...(S.settings.startDb || {}), [k.slice(8)]: v }; else S.settings[k] = v;
-  S.settings = await api('/api/settings', S.settings); renderSettings();
+  const el = e.target;
+  if (el.id === 'presetpick') return openPanel(el.value);
+  if (el.dataset.p) { const v = el.type === 'checkbox' ? (el.checked ? 1 : 0) : /^-?\d+(\.\d+)?$/.test(el.value) ? +el.value : el.value; setPre(el.dataset.p, v); presetLater(); return; }
+  const k = el.dataset.k; if (!k) return;
+  const v = /^-?\d+$/.test(el.value) ? +el.value : el.value;
+  S.settings[k] = v; S.settings = await api('/api/settings', S.settings); renderSettings();
 });
-$('#cog').onclick = () => { S.settingsOpen = !S.settingsOpen; $('#settings').style.display = S.settingsOpen ? 'block' : 'none'; $('#cog').classList.toggle('on', S.settingsOpen); };
+$('#settings').addEventListener('click', async (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'setclose') return $('#cog').click();
+  if (b.dataset.open) return openSong(b.dataset.open);
+  if (b.id === 'prefit') { b.textContent = 'Fitting…'; try { S.pre = await api('/api/preset/refit', { name: S.pre.name }); renderSettings(); toast(`Fitted: right on ${S.pre.score.right} of ${S.pre.score.of}.`); } catch (x) { toast(x.message); renderSettings(); } return; }
+  if (b.id === 'prerun') { if (!confirm(`Re-run ${S.pre.rerun} unconfirmed song(s) with these settings? Songs you confirmed are left alone; old warps are kept in the history.`)) return;
+    try { const r = await api('/api/preset/rerun', { name: S.pre.name }); toast(`${r.rerun} song(s) re-running.`); refreshTray(); openPanel(S.pre.name); } catch (x) { toast(x.message); } }
+});
+$('#cog').onclick = async () => { S.settingsOpen = !S.settingsOpen; if (S.settingsOpen) await openPanel(); $('#settings').style.display = S.settingsOpen ? 'block' : 'none'; $('#cog').classList.toggle('on', S.settingsOpen); };
 
 // ---------- resizable panes ----------
 const sizes = Object.assign({ treeW: 200, filesW: 320, libH: 230 }, JSON.parse(localStorage.getItem('sizes') || '{}'));
