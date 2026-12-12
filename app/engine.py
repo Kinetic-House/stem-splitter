@@ -28,7 +28,7 @@ ROOT = Path(os.environ.get("STEMAPP_ROOT", "/Volumes/Andy 4TB/Music Stems"))
 STATE = Path(os.environ.get("STEMAPP_STATE", Path.home() / "Documents" / "Stem Extractor" / "state" / "app"))
 MODAL = os.environ.get("STEMAPP_MODAL", str(Path.home() / "Documents" / "Stem Extractor" / "app" / ".venv" / "bin" / "modal"))
 AUDIO = {".flac", ".wav"}
-STEM_TAG = re.compile(r" \((drm|vox|ton|ful|fill|perc|bgv)\)$")
+STEM_TAG = re.compile(r" \((drm|vox|ton|tonA|tonB|ful|fill|perc|bgv)\)$")
 TYPES = ("drm", "ton", "vox", "fill")
 LOCK = threading.RLock()
 
@@ -245,7 +245,7 @@ _LIB_BPM = {}
 def parse_song_name(stem: str):
     """Artist, title and key from the file names the library uses: 'Artist - Title - Key (ful)' (Motown),
     'Key - BPM - Artist - Song' (Mixed In Key) and '118_A#m Artist - Song (ful)' (exports)."""
-    s = re.sub(r"\s*\((ful|drm|vox|ton|fill)\)$", "", stem).strip()
+    s = re.sub(r"\s*\((ful|drm|vox|ton|tonA|tonB|fill)\)$", "", stem).strip()
     m = re.match(r"^([A-G][#b]?m?) - (\d+(?:\.\d+)?) - (.+?) - (.+)$", s)
     if m:
         return {"artist": m[3], "title": m[4], "key": m[1], "bpm_name": float(m[2])}
