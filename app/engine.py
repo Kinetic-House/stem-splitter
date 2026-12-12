@@ -304,8 +304,9 @@ def library(rel: str):
         d = parse_song_name(p.stem)
         bpm = bpms[p.parent].get(p.name) or d.pop("bpm_name", None)
         d.pop("bpm_name", None)
-        inst = ["Instrumental"] if (marks_of(p.parent).get(p.stem) or {}).get("instrumental") else []
-        out.append({"rel": r, "name": p.name, **d, "bpm": bpm, "tags": gsong.get(r, []) + inst})
+        mk = marks_of(p.parent).get(p.stem) or {}
+        inst = ["Instrumental"] if mk.get("instrumental") else []
+        out.append({"rel": r, "name": p.name, **d, "bpm": bpm, "tags": gsong.get(r, []) + inst, "fill": bool(mk.get("fill"))})
     return {"rel": rel, "songs": out}
 
 
