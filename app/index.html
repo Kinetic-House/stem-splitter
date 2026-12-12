@@ -1488,7 +1488,9 @@ async function pvLoad(rel) {
 // beat <-> seconds on the full song's warp markers (straight lines between them, extended past the ends)
 function pvSec(m, b) { if (m.length < 2) return null; let k = m.findIndex((x) => x[0] > b); k = k < 0 ? m.length - 1 : Math.max(1, k); const [b0, t0] = m[k - 1], [b1, t1] = m[k]; return t0 + (b - b0) * (t1 - t0) / (b1 - b0); }
 function pvBeat(m, t) { if (m.length < 2) return null; let k = m.findIndex((x) => x[1] > t); k = k < 0 ? m.length - 1 : Math.max(1, k); const [b0, t0] = m[k - 1], [b1, t1] = m[k]; return b0 + (t - t0) * (b1 - b0) / (t1 - t0); }
-function pvStartSec(I, tag) { const st = (I.src[tag] || {}).start; const t = st != null ? pvSec(I.m, +st) : pvSec(I.m, 0); return Math.max(0, t || 0); }
+// Andy 2026-12-12: the full song starts at the Drop (1.1.1), each stem at its own clip Start, so one listen tells
+// whether the 1 and the Starts are right; switching stems mid-preview keeps the position. No grid yet = from 0:00.
+function pvStartSec(I, tag) { const st = tag === 'ful' ? 0 : (I.src[tag] || {}).start; const t = pvSec(I.m, st != null ? +st : 0); return Math.max(0, t || 0); }
 async function pvPlay(rel, tag, at) {
   if (S.playing) stop();
   let I; try { I = await pvLoad(rel); } catch (x) { return toast('Can\'t preview: ' + (x.message || x)); }
