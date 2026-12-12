@@ -310,7 +310,7 @@ function renderTray() {
   const key = JSON.stringify([S.folder, F, S.lsort, rows.map((d) => d.rel), rows.map((d) => trayOf(d.rel)), [...tick], S.song, run, S.libLoading]);
   if (key === S.trayKey) return renderJob(); S.trayKey = key;
   const sc = tray.querySelector('.lbody'), top = sc ? sc.scrollTop : 0;
-  const why = (x) => { if (!x) return ''; if (x.st === 'failed') return `<span class="why bad">✕ ${esc(shortFlags(x.flags) || 'failed')}</span>`;
+  const why = (x) => { if (!x) return ''; if (isDamaged(x)) return '<span class="why bad">replace file: can\'t decode audio</span>'; if (x.st === 'failed') return `<span class="why bad">✕ ${esc(shortFlags(x.flags) || 'failed')}</span>`;
     const parts = []; if (unsure(x)) parts.push(`<span class="why">⚑ ${esc(shortFlags(x.flags))}</span>`); if (x.fill_pending) parts.push('<span class="why fill">✂ fill to approve</span>'); return parts.join(' '); };
   const hd = (k, l) => `<span data-sort="${k}" style="position:relative">${l}${S.lsort && S.lsort[0] === k ? (S.lsort[1] > 0 ? ' ▲' : ' ▼') : ''}<i class="colgrip" data-col="${k}" title="Drag to resize"></i></span>`;
   const allOn = rows.length && rows.every((d) => tick.has(d.rel));
@@ -320,7 +320,7 @@ function renderTray() {
   S.reasonW = Math.max(70, ...rows.map((d) => textW(whyText(trayOf(d.rel))) + 14));
   const cols = colsFor(cw);
   tray.innerHTML = `<div style="display:flex;align-items:center;gap:8px;padding:6px 10px;flex-wrap:wrap">
-    <div class="ltabs" role="group" aria-label="Show">${tab('all', 'All')}${tab('waiting', 'Waiting')}${tab('unsure', '⚑ Unsure', 'warn')}${tab('ready', 'Ready')}${tab('failed', 'Failed', 'bad')}${tab('damaged', 'Damaged', 'bad')}${tab('fills', '✂ Fills to approve', 'fill')}</div>
+    <div class="ltabs" role="group" aria-label="Show">${tab('all', 'All')}${tab('waiting', 'Waiting')}${tab('unsure', '⚑ Unsure', 'warn')}${tab('ready', 'Ready')}${tab('failed', 'Failed', 'bad')}${tab('damaged', 'Replace these files', 'bad')}${tab('fills', '✂ Fills to approve', 'fill')}</div>
     <div style="flex:1"></div>
     ${nTicked ? `<span class="mut" style="font-size:11px">${nTicked} ticked · <button class="ltab" id="untick" style="padding:0 4px">clear</button></span>` : ''}
     <button class="tb primary" id="startbtn" ${run || !nStart ? 'disabled' : ''} title="${nTicked ? 'Runs the ticked songs that are waiting' : 'Runs every waiting song in this folder (subfolders too)'}">Start extracting${nStart ? ' (' + nStart + ')' : ''}</button>
@@ -342,7 +342,7 @@ function shortFlags(f) { return (f || []).map((t) => t
   .replace(/^key: MIK (\S+) vs Keysh (\S+).*/i, 'key $1 or $2?')
   .replace(/^can't decode the audio.*/i, "damaged: can't decode audio").replace(/["']?\/(Volumes|Users)\/[^"']*["']?/g, '…')
   .replace(/^(.{70}).+/, '$1…')).join(' · '); }
-function whyText(x) { if (!x) return ''; if (x.st === 'failed') return '✕ ' + (shortFlags(x.flags) || 'failed'); return [unsure(x) ? '⚑ ' + shortFlags(x.flags) : '', x.fill_pending ? '✂ fill to approve' : ''].filter(Boolean).join(' '); }
+function whyText(x) { if (!x) return ''; if (isDamaged(x)) return "replace file: can't decode audio"; if (x.st === 'failed') return '✕ ' + (shortFlags(x.flags) || 'failed'); return [unsure(x) ? '⚑ ' + shortFlags(x.flags) : '', x.fill_pending ? '✂ fill to approve' : ''].filter(Boolean).join(' '); }
 function textW(t) { if (!t) return 0; const c = textW.c || (textW.c = document.createElement('canvas').getContext('2d')); c.font = '11px ' + getComputedStyle(document.body).fontFamily; return Math.ceil(c.measureText(t).width); }
 function colW() { return Object.assign({ artist: 150, title: 230, key: 44, bpm: 54, tags: 110 }, S.colW || (S.colW = JSON.parse(localStorage.getItem('colW') || '{}'))); }
 tray.addEventListener('pointerdown', (e) => {
@@ -568,6 +568,8 @@ function renderSettings() {
   $('#settings').innerHTML = `<div class="grid">
     <div class="card"><h3><span>1</span> Grid</h3><p>Beat This finds the beats; Mixed In Key's BPM picks the octave. The Drop is suggested by the density finder and checked against the groove finder. Felt tempo is asked before each batch.</p>
       <label>Warp markers${sel('markerEvery', ['Drift only', 'Every 2 bars', 'Every bar', 'Every 8 bars'], s.markerEvery || 'Every 2 bars')}</label><p>On the 1, on its hit (±20 ms); bar lines with no clear hit are skipped. Drift markers stay. New grids only.</p>
+      <label>Drift tolerance <input class="sel" type="number" min="5" max="100" step="1" data-k="driftMs" value="${s.driftMs ?? 30}" style="width:54px"> ms</label><p>A bar's 1 gets a drift marker when the band is further than this off the straight grid.</p>
+      <label>Flag if off the drums by <input class="sel" type="number" min="5" max="100" step="1" data-k="offDrumsMs" value="${s.offDrumsMs ?? 20}" style="width:54px"> ms</label><p>The only grid flag: the markers miss the drum hits by more than this (median).</p>
       <label>Watched folders start${sel('watchStart', ['On', 'Off'], s.watchStart || 'On')}</label><p>On: new songs in a watched folder start extracting by themselves when the app is idle. Off: they only join the tray.</p>
       <label>Pick up after a restart${sel('autoResume', ['On', 'Off'], s.autoResume || 'On')}</label></div>
     <div class="card"><h3><span>2</span> Split</h3><p>BS-RoFormer SW on Modal: drm, vox, ton. Whole song, untrimmed, FLAC. No backing vocal stems.</p></div>

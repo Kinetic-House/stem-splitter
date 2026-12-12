@@ -470,7 +470,7 @@ def warp_full(folder, drops_json=None, only=None, half=None, kick_bars=None):
             k1 = int(np.argmin(abs(b - t_drop)))
             beats = b[k1 % 2::2]
             checks.append("felt half time")
-        mk = fp.full_song_markers(beats, downs, t_drop, every=32)
+        mk = fp.full_song_markers(beats, downs, t_drop, every=32, tol=DRIFT_TOL)
         if MARKER_EVERY and not (half is True):
             mk, skipped = regular_markers(y, sr, beats, t_drop, int(MARKER_EVERY), mk, fixed_one=key is not None)
             checks.append(f"marker every {int(MARKER_EVERY) // 4} bars ({len(mk)} markers{', ' + str(skipped) + ' skipped: no clear hit' if skipped else ''})")
@@ -509,6 +509,7 @@ def warp_full(folder, drops_json=None, only=None, half=None, kick_bars=None):
         log_f.write_text(json.dumps(list(log.values()), indent=1))
 
 
+DRIFT_TOL = 0.03  # app hook (Grid setting driftMs): a bar's 1 gets a drift marker when the band is this far off the line
 MARKER_EVERY = 0  # app hook (Grid setting): 0 = drift markers only (8-bar max); N = a marker on the 1 every N beats
 CLIP_FOR = None  # app hook: fn(stem type, song stem) -> clip settings for the .asd (loop brace, launch)
 PICKUP_BEATS = 3.0  # a first sound this many beats or more into a bar is a pickup: the clip starts on the next 1 (tunable)

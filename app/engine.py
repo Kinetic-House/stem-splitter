@@ -39,6 +39,9 @@ DEFAULT_SETTINGS = {
     "startDb": {"drm": -20, "fill": -20, "vox": -40, "ton": -40},
     "gainWarnDb": 12,
     "markerEvery": "Every 2 bars",  # Andy 2026-12-11: a warp marker on the 1 every 8 beats
+    # Andy 2026-12-12 (ADR 0071): drift tolerance (a bar's 1 gets a marker when the band is further than this off the
+    # straight line) and the only grid flag: the markers miss the drum hits by more than offDrumsMs
+    "driftMs": 30, "offDrumsMs": 20,
     "loopBars": 8, "loopOn": "On",
     "launch": {"ful": "Trigger", "drm": "Trigger", "ton": "Trigger", "vox": "Trigger", "fill": "Gate"},
     "quant": "Global", "velocity": 0,
@@ -275,7 +278,8 @@ def library(rel: str):
         for r, t in (v.get("songs") or {}).items():
             if t.get("group") and t.get("group") != "Not measured":
                 gsong[r] = [x.strip() for x in t["group"].split(" · ") if x.strip()]
-    bpms = {}
+    bpms, mcache = {}, {}
+    marks_of = lambda f: mcache.setdefault(f, load_marks(f))
     out = []
     for r in rels:
         p = rel_to_path(r)
@@ -284,7 +288,8 @@ def library(rel: str):
         d = parse_song_name(p.stem)
         bpm = bpms[p.parent].get(p.name) or d.pop("bpm_name", None)
         d.pop("bpm_name", None)
-        out.append({"rel": r, "name": p.name, **d, "bpm": bpm, "tags": gsong.get(r, [])})
+        inst = ["Instrumental"] if (marks_of(p.parent).get(p.stem) or {}).get("instrumental") else []
+        out.append({"rel": r, "name": p.name, **d, "bpm": bpm, "tags": gsong.get(r, []) + inst})
     return {"rel": rel, "songs": out}
 
 
@@ -530,6 +535,7 @@ def write_full_warp(song: Path, drop_t: float | None, half: bool):
     aps = _aps()
     aps.CLIP_FOR = lambda typ, base: clip_settings(song.parent, song.stem, typ)
     aps.MARKER_EVERY = {"Every bar": 4, "Every 2 bars": 8, "Every 8 bars": 32}.get(settings().get("markerEvery", "Every 2 bars"), 0)
+    aps.DRIFT_TOL = float(settings().get("driftMs", 30)) / 1000
     dj = None
     if drop_t is not None:
         dj = aps.undo_dir(song.parent) / f"drop-{abs(hash(song.name))}.json"
@@ -1154,7 +1160,7 @@ def _drop_and_clips(s, r, marks, answers):
             flags += _drop_flags(s, b, d, t, how, flat)
         else:
             _log(f"keep existing warp: {s.name}")
-        if "MISMATCH" in note or "TEMPO OFF" in note or "folded" in note or "filled" in note:
+        if "MISMATCH" in note or "TEMPO OFF" in note:  # folds aren't flags (ADR 0071): feel decides 70 vs 140
             flags.append("tempo: " + note.split(" (")[0].lower())
         tray_step(r, "drop", "ok")
         JOB.update(step="Clips", song=s.name)
@@ -1213,22 +1219,35 @@ def _drop_flags(s, beats, downs, t, how, flat):
                 flags.append("finders disagree on the Drop")
     except Exception:
         pass
-    g = read_asd(s)
-    if g and "markers" in g:
-        mk = g["markers"]
-        bars = (mk[-1][0] - mk[0][0]) / 4
-        if len(mk) > bars / 8 + 3:
-            flags.append("lots of drift markers")
-        # tempo at the Drop vs the whole song
-        import numpy as np
-        bs = np.array([m[0] for m in mk]); ts = np.array([m[1] for m in mk])
-        k = int(np.searchsorted(bs, 0.0))
-        if 0 < k < len(bs) - 1 and len(bs) > 3:
-            local = 60 * (bs[k + 1] - bs[k]) / max(1e-6, ts[k + 1] - ts[k])
-            whole = 60 * (bs[-1] - bs[0]) / max(1e-6, ts[-1] - ts[0])
-            if abs(local / whole - 1) > 0.03:
-                flags.append(f"tempo at Drop {local:.1f} vs {whole:.1f}")
+    # Andy 2026-12-12 (ADR 0071): drift and a tempo change at the Drop aren't flags: the warp markers follow the band
+    # (1.1.1 always has its own marker on the hit). The grid is flagged only when its markers miss the drum hits.
+    off = grid_off_drums_ms(s)
+    if off is not None and off > float(settings().get("offDrumsMs", 20)):
+        flags.append(f"grid off the drums by {off:.0f} ms")
     return flags
+
+
+def grid_off_drums_ms(s):
+    """Median distance (ms) from the full song's warp markers (from the Drop on) to the nearest clear drum hit
+    within 80 ms, from the drum stem. None when there's no drum stem or too few markers with a hit near them."""
+    import numpy as np
+    import soundfile as sf
+    g, drm = read_asd(s), stem_path(s, "drm")
+    if not g or "markers" not in g or not drm or "_Silent" in str(drm.parent):
+        return None
+    y, sr = sf.read(str(drm), always_2d=True)
+    env, dt = _aps().onset_envelope(y, sr)
+    lead = 512 / sr
+    offs = []
+    for b, t in g["markers"]:
+        if b < 0:
+            continue
+        i0, i1 = max(0, int((t - 0.08) / dt)), min(len(env), int((t + 0.08) / dt) + 1)
+        lo, hi = max(0, int((t - 0.4) / dt)), min(len(env), int((t + 0.4) / dt))
+        seg = env[i0:i1]
+        if len(seg) > 2 and seg.max() >= 2.0 * (np.median(env[lo:hi]) + 1e-9):
+            offs.append(abs((i0 + int(np.argmax(seg))) * dt + lead - t))
+    return float(np.median(offs) * 1000) if len(offs) >= 4 else None
 
 
 def _auto_intro(s, beats, drop_t, groove_t):
@@ -1258,7 +1277,10 @@ def _stem_flags(s):
     for typ in ("drm", "vox", "ton"):
         f = stem_path(s, typ)
         if f and "_Silent" in str(f.parent):
-            flags.append(f"silent {typ}")
+            if typ == "vox":  # Andy 2026-12-12: a silent vox means an instrumental: tag it, no flag
+                save_mark(s, instrumental=True)
+            else:
+                flags.append(f"silent {typ}")
     flags += gain_flags(s)
     return flags
 
