@@ -168,7 +168,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
   <span id="hdrinfo" style="color:#a3a3a3"></span>
   <!-- transport (Live 12 order: metronome, Play, Stop, Loop) lives in the waveform header; it is moved there when a song opens -->
   <div id="trhold" style="display:none"><span class="transport" id="trA" style="position:relative"><button class="tp" id="clickbtn" aria-pressed="false" aria-label="Metronome" title="Metronome (K): clicks on every beat of the grid, accent on each bar's 1"><svg width="18" height="10" viewBox="0 0 18 10" aria-hidden="true"><circle cx="4.5" cy="5" r="3.5" fill="currentColor"/><circle cx="13.5" cy="5" r="3" fill="none" stroke="currentColor" stroke-width="1.3"/></svg></button><button class="tp" id="clickmenu" style="width:16px" aria-label="Metronome settings" aria-expanded="false" title="Metronome volume"><svg width="9" height="7" viewBox="0 0 8 6" aria-hidden="true"><path d="M0 0h8L4 5z" fill="currentColor"/></svg></button><div id="clickpop"><label>Metronome volume<input type="range" id="clickvol" min="0" max="100" value="60" aria-label="Metronome volume"></label></div></span>
-  <span class="transport" id="trB"><button class="tp" id="playbtn" title="Play from the selected marker (Space)" aria-label="Play"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5v11l9.5-5.5z" fill="currentColor"/></svg></button><button class="tp" id="stopbtn" title="Stop (Space)" aria-label="Stop"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="2.5" y="2.5" width="9" height="9" fill="currentColor"/></svg></button><span class="tsep"></span><button class="tp" id="loopbtn" aria-pressed="false" aria-label="Loop" title="Loop on/off (same as clicking the loop brace, or ⌘L)"><svg width="16" height="14" viewBox="0 0 16 14" aria-hidden="true"><path d="M3.5 9.5A4.5 4.5 0 0 1 8 2.5h3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 0l3.5 2.5L10 5z" fill="currentColor"/><path d="M12.5 4.5A4.5 4.5 0 0 1 8 11.5H5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6 9l-3.5 2.5L6 14z" fill="currentColor"/></svg></button></span></div>
+  <span class="transport" id="trB"><button class="tp" id="playbtn" title="Play from the selected marker (Space)" aria-label="Play"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5v11l9.5-5.5z" fill="currentColor"/></svg></button><button class="tp" id="stopbtn" title="Stop (Space)" aria-label="Stop"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="2.5" y="2.5" width="9" height="9" fill="currentColor"/></svg></button></span></div>
   <div style="flex:1 1 20px"></div>
 </header>
 <button class="tb" id="cog" aria-label="Settings" title="Settings: beat finder, grid, stems, clips, names and presets"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="2.4"/><path d="M8 1.2v2M8 12.8v2M1.2 8h2M12.8 8h2M3.2 3.2l1.4 1.4M11.4 11.4l1.4 1.4M3.2 12.8l1.4-1.4M11.4 4.6l1.4-1.4" stroke-linecap="round"/><circle cx="8" cy="8" r="5" /></svg><span>Settings</span></button>
@@ -1348,12 +1348,13 @@ function arrowKey(e) {
   return false;
 }
 function loopSelection() { // Cmd+L: loop the selection; again (same section, loop on) turns the loop off
+  S.undo.push(snapNow()); S.redo = []; // Andy 2026-12-12 06:17: ⌘Z undoes an accidental ⌘L
   const on = loopOn(), sr = S.selRange && S.selRange[1] > S.selRange[0] ? S.selRange : null, t = S.clip;
   if (sr) { // Andy 2026-12-11: a selection becomes the selected stem's Start..End, loop on
     S.edit.starts = Object.assign({}, M().starts || {}, { [t]: sr[0] }); S.edit.ends = Object.assign({}, M().ends || {}, { [t]: sr[1] });
     S.edit.loop_on = true; S.selRange = null; S.cursor = sr[0]; renderStemCol();
   } else S.edit.loop_on = !on;
-  S.dirty = true; draw(); updateHdr(); toast(loopOn() ? `Loop on: ${fmtBeat(loopRange()[0])} to ${fmtBeat(loopRange()[1])}` : 'Loop off');
+  S.dirty = true; draw(); updateHdr(); toast((loopOn() ? `${S.clip} Start..End set to ${fmtBeat(loopRange()[0])} to ${fmtBeat(loopRange()[1])}, loop on in Live` : 'Clip loop off in Live') + ' · ⌘Z undoes it');
 }
 async function onWaveDbl(e) {
   if (S.warp) { const r = $('#cv').getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
@@ -1500,7 +1501,8 @@ function draw() {
   if (S.selRange) { const a = beatToX(S.selRange[0], W), b = beatToX(S.selRange[1], W); g.fillStyle = 'rgba(120,175,200,.55)'; g.fillRect(a, 25, b - a, H - 25); }
   // the selected clip's Start/End lines; only a loop that is on darkens the waveform outside them (Andy 2026-12-11)
   { const a = beatToX(clipStart(S.clip), W), b = beatToX(clipEnd(S.clip), W); g.fillStyle = '#d9d9d9'; g.fillRect(Math.round(a), 25, 1, H - 25); g.fillRect(Math.round(b) - 1, 25, 1, H - 25); } // lines sit inside Start/End, on the flags' straight edges
-  if (S.info && loopOn() && loopRange()) { const [l0, l1] = loopRange(); const xa = Math.round(beatToX(l0, W)), xz = Math.round(beatToX(l1, W)); g.fillStyle = 'rgba(0,0,0,.33)'; if (xa > 0) g.fillRect(0, 25, xa, H - 25); if (xz < W) g.fillRect(xz, 25, W - xz, H - 25); g.fillStyle = '#1e1e1e'; g.fillRect(Math.round(beatToX(l0, W)), 25, 1, H - 25); g.fillRect(Math.round(beatToX(l1, W)) - 1, 25, 1, H - 25); } // Live: the loop's edges run down through the waveform
+  if (false) { // Andy 2026-12-12 06:17: no loop region on the waveform; playback loops only over a highlighted region
+    const [l0, l1] = loopRange(); const xa = Math.round(beatToX(l0, W)), xz = Math.round(beatToX(l1, W)); g.fillStyle = 'rgba(0,0,0,.33)'; if (xa > 0) g.fillRect(0, 25, xa, H - 25); if (xz < W) g.fillRect(xz, 25, W - xz, H - 25); g.fillStyle = '#1e1e1e'; g.fillRect(Math.round(beatToX(l0, W)), 25, 1, H - 25); g.fillRect(Math.round(beatToX(l1, W)) - 1, 25, 1, H - 25); } // Live: the loop's edges run down through the waveform
   // play-point markers
   const ml = markerList();
   // labelled warp markers keep the same thin line as every other warp marker (Andy 2026-12-11); only the tab colour differs
@@ -1675,7 +1677,7 @@ function stop() { stopClicks(); if (src) { try { src.stop(); } catch (x) {} src 
 const TR_A = $('#trA'), TR_B = $('#trB');
 $('#playbtn').onclick = () => play(); // Live: Play restarts from the play point; Stop stops
 $('#stopbtn').onclick = () => stop();
-$('#loopbtn').onclick = () => { if (!S.info) return toast('Open a song first.'); if (!loopRange()) return toast('This song has no loop brace.'); S.edit.loop_on = !loopOn(); S.dirty = true; draw(); updateHdr(); };
+if ($('#loopbtn')) $('#loopbtn').onclick = () => { if (!S.info) return toast('Open a song first.'); if (!loopRange()) return toast('This song has no loop brace.'); S.edit.loop_on = !loopOn(); S.dirty = true; draw(); updateHdr(); };
 // ---------- save / confirm ----------
 // the one warp marker dragged onto a later 1 since the last save (Andy 05:09): it becomes the Section
 function movedSection() {
