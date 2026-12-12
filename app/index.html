@@ -66,7 +66,9 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #keypop .kf{margin-top:6px;font-size:10px;color:#777}
 .pvc{display:flex;gap:3px}.pvlv{display:inline-flex;gap:10px;align-items:center;font-size:11px;color:#9a9a9a;margin-right:4px}.pvlv label{display:inline-flex;gap:5px;align-items:center}.pvlv input{width:70px;accent-color:#ffa529}.pchip{font:600 10px/16px inherit;padding:0 5px;border:1px solid #444;border-radius:3px;background:transparent;cursor:pointer}
 .pchip.ful{color:#2f86ff}.pchip.fill{color:#7fb2ff}.pchip.drm{color:#ff2b2b}.pchip.ton{color:#ffd500}.pchip.tonA,.pchip.tonB{color:#ffe98a;border-style:dashed}.pvin{width:258px;display:flex;gap:3px;align-items:center;position:relative}#tbar>#loopsbtn{position:absolute;top:50%;transform:translateY(-50%);padding:2px 5px;min-width:0;line-height:0;background:transparent;border-color:transparent;color:#c8c8c8}#tbar>#loopsbtn:hover:not(:disabled){border-color:#666;color:#fff}.lrow>.pvc,.lhead>.pvh{position:sticky;right:0;z-index:1;background:#2b2b2b;align-self:stretch;display:flex;align-items:center;justify-content:flex-end;padding-left:6px;box-shadow:-10px 0 8px -8px rgba(0,0,0,.7)}.lhead>.pvh{background:#262626;z-index:2}.lrow:hover>.pvc{background:#2f2f2f}.lrow.cur>.pvc{background:#3a3a3a}.lrow.pvrow>.pvc{background:#343a40}.pvsep{width:1px;align-self:stretch;margin:2px 4px;background:#555}.pchip.vox{color:#22e05a}.pchip:hover{border-color:#888}
+.lrow:not(.cur):not(:hover):not(:focus-within):not(.pvrow)>.pvc .pchip,.lrow:not(.cur):not(:hover):not(:focus-within):not(.pvrow)>.pvc .pvsep{visibility:hidden}.lrow:not(.lhead):not(.cur):not(:hover):not(:focus-within):not(.pvrow)>.pvc .pvin::before{content:'';position:absolute;left:4px;top:50%;margin-top:-5px;border-left:8px solid #777;border-top:5px solid transparent;border-bottom:5px solid transparent}.lrow:not(.cur):not(:hover):not(:focus-within):not(.pvrow)>.pvc{box-shadow:none}
 .pchip:focus{outline:none}.pchip.on{background:#ffa529;border-color:#ffa529;color:#111}.pchip.none{opacity:.25;cursor:default}.lrow.pvrow{background:#343a40}
+.steps{display:inline-flex;gap:2px;align-items:center}.steps i{width:10px;height:5px;border-radius:1px;background:#3d3d3d}.steps i.ok{background:#5fb85f}.steps i.bad{background:#ff6b6b}.steps i.run{background:#7fb2ff}.steps i.chk{background:#ffa529}
 .sc{font-size:12px;text-align:center;color:#555}.sc.ok{color:#5fd16f}.sc.chk{color:#ffa529;font-size:10px;font-weight:600}.sc.bad{color:#ff6b6b}.sc.run{color:#7fb2ff}
 .ltabs{display:flex;gap:2px;align-items:center}.ltab{border:0;background:transparent;color:#a3a3a3;padding:3px 9px;border-radius:12px;font-size:12px;min-height:24px;cursor:pointer}
 .ltab:hover{background:#333;color:#eee}.ltab.on{background:#4a4a4a;color:#fff}.ltab b{font-weight:600;color:#ddd;margin-left:3px;font-variant-numeric:tabular-nums}.ltab.warn b{color:#ffb84d}.ltab.bad b{color:#ff8b8b}.ltab.fill b{color:#7fb2ff}
@@ -90,7 +92,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #wavewrap{flex:1 1 auto;position:relative;min-width:0;display:flex;flex-direction:column}
 #chglist{display:none;position:absolute;right:0;top:30px;z-index:50;background:#2b2b2b;border:1px solid #555;border-radius:4px;padding:8px 10px;min-width:240px;font-size:12px;color:#ddd;white-space:nowrap;box-shadow:0 4px 14px #0008}
 #chglist.open{display:block}#chglist div{padding:2px 0}#chglist b{display:block;margin-bottom:4px;color:#fff}
-#savewrap{display:inline-flex;visibility:hidden}#savewrap.on{visibility:visible}#nextbtn{display:none;margin-left:4px}#nextbtn.on{display:inline-block}#teachnow{display:none;margin-left:4px}#teachnow.on{display:inline-block}#teachask{font-size:12px;margin-left:6px;white-space:nowrap}#teachask button{margin-left:4px}#savewrap #savebtn{border-radius:4px 0 0 4px}#savewrap #savemenu{border-radius:0 4px 4px 0;margin-left:1px;padding:0 5px}
+#savewrap{display:inline-flex;visibility:hidden}#savewrap.on{visibility:visible}#nextbtn{display:none;margin-left:4px}#nextbtn.on{display:inline-block;background:transparent;color:#ffa529;box-shadow:inset 0 0 0 1px #ffa529}#nextbtn.on:hover{background:rgba(255,165,41,.14)}#teachnow{display:none;margin-left:4px}#teachnow.on{display:inline-block}#teachask{font-size:12px;margin-left:6px;white-space:nowrap}#teachask button{margin-left:4px}#savewrap #savebtn{border-radius:4px 0 0 4px}#savewrap #savemenu{border-radius:0 4px 4px 0;margin-left:1px;padding:0 5px}
 #chglist #revertbtn{margin-top:8px;width:100%}
 /* transport in Live 12's style: plain white glyphs on the grey bar, Play lights green while playing */
 .transport{display:inline-flex;gap:2px;background:none;padding:0;border-radius:3px}
@@ -107,7 +109,8 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .pop label{display:grid;grid-template-columns:80px minmax(0,1fr);align-items:center;gap:6px;font-size:11px;color:#a3a3a3}
 #clipm{flex:0 0 auto;position:relative;background:#585858;border-bottom:1px solid #111;overflow:hidden}
 /* one Start/End row per clip (Live's outline flags); the selected clip's row is lit and its flags brightest */
-.cmrow{position:relative;height:20px;border-bottom:1px solid #4c4c4c;cursor:pointer}.cmspan{position:absolute;top:1px;bottom:1px}
+/* UI review 2026-12-12: rows stay grey like Live; colour is only on the flags. The picked stem's Start..End is lighter. */
+.cmrow{position:relative;height:20px;border-bottom:1px solid #4c4c4c;cursor:pointer}.cmspan{position:absolute;top:1px;bottom:1px;background:rgba(255,255,255,.07)}.cmrow.on .cmspan{background:rgba(255,255,255,.17)}.cmrow:hover .cmspan{background:rgba(255,255,255,.11)}.cmrow.on:hover .cmspan{background:rgba(255,255,255,.2)}
 .cmrow .cm svg{display:block}.cmrow .cm{position:absolute;top:2px;height:16px;background:none;padding:0;cursor:ew-resize;opacity:.55}.cmrow.on .cm{opacity:1}
 .cmrow .cm.end{transform:translateX(-100%)}
 .cmrow.rg .cmspan{cursor:grab}
@@ -302,8 +305,9 @@ function songState(x) { // which filter tab a song belongs to
 }
 const startable = (r) => { const x = trayOf(r); return !x || (['waiting', 'failed'].includes(x.st) || (x.st === 'done' && (S.settings || {}).keepDone === 'Off')) && !isDamaged(x); };
 function startRels() { const lib = (S.lib || []).map((d) => d.rel); const t = lib.filter((r) => (S.ticked || new Set()).has(r)); return (t.length ? t : lib).filter(startable); }
-function stepCell(x, k) {
-  const c = (cls, txt, tip) => `<span class="sc ${cls}" title="${tip}">${txt}</span>`, name = { grid: 'Grid', split: 'Split', drop: 'Drop', clips: 'Clips', name: 'Name' }[k];
+function stepBar(x) { return `<span class="steps" role="img" aria-label="${['grid', 'split', 'drop', 'clips', 'name'].map((k) => stepCell(x, k, true)[2]).join(', ')}">${['grid', 'split', 'drop', 'clips', 'name'].map((k) => { const [cls, , tip] = stepCell(x, k, true); return `<i class="${cls}" title="${tip}"></i>`; }).join('')}</span>`; }  // UI review 2026-12-12: the 5 steps as one small bar
+function stepCell(x, k, raw) {
+  const c = (cls, txt, tip) => raw ? [cls, txt, tip] : `<span class="sc ${cls}" title="${tip}">${txt}</span>`, name = { grid: 'Grid', split: 'Split', drop: 'Drop', clips: 'Clips', name: 'Name' }[k];
   if (!x) return c('', '·', name + ': not started');
   const v = (x.steps || {})[k];
   if (k === 'drop' && x.st === 'done' && (x.flags || []).length && !x.reviewed) return c('chk', 'CHECK', 'Drop: needs your check');
@@ -344,16 +348,16 @@ function renderTray() {
     <button class="tb primary" id="startbtn" ${run || !nStart ? 'disabled' : ''} title="${nTicked ? 'Runs the ticked songs that are waiting' : 'Runs every waiting song in this folder (subfolders too)'}">Start extracting${nStart ? ' (' + nStart + ')' : ''}</button>
     <button class="tb" id="moretools" aria-label="More" title="Check keys, Export batch, Clear, Damaged list" style="min-width:30px">⋯</button></span></div>
     <div class="lbody" style="flex:1 1 auto;overflow:auto;--cols:${cols};--minw:${colMin(cw)}px">
-    <div class="lrow lhead"><span><input type="checkbox" id="tickall" ${allOn ? 'checked' : ''} aria-label="Tick all shown"></span>${hd('artist', 'Artist')}${hd('title', 'Title')}${hd('key', 'Key')}${hd('bpm', 'BPM')}<span style="position:relative">Tags<i class="colgrip" data-col="tags" title="Drag to resize"></i></span><span>Grid</span><span>Split</span><span>Drop</span><span>Clips</span><span>Name</span><span id="reasonhd">Reason</span><span class="pvh"><span class="pvin"><span title="Preview: click a stem. While it plays: ← → other stem, ↑ ↓ other song, 1 / 2 back / ahead 30 s, Space or Esc stops. The metronome plays on the song's grid.">Preview</span></span></span></div>
+    <div class="lrow lhead"><span><input type="checkbox" id="tickall" ${allOn ? 'checked' : ''} aria-label="Tick all shown"></span>${hd('artist', 'Artist')}${hd('title', 'Title')}${hd('key', 'Key')}${hd('bpm', 'BPM')}<span style="position:relative">Tags<i class="colgrip" data-col="tags" title="Drag to resize"></i></span><span title="Grid · Split · Drop · Clips · Name">Steps</span><span id="reasonhd">Reason</span><span class="pvh"><span class="pvin"><span title="Preview: click a stem. While it plays: ← → other stem, ↑ ↓ other song, 1 / 2 back / ahead 30 s, Space or Esc stops. The metronome plays on the song's grid.">Preview</span></span></span></div>
     ${S.libLoading ? '<div class="empty">Loading…</div>' : !S.folder ? '<div class="empty">Pick a folder on the left.</div>' : !rows.length ? '<div class="empty">No songs here.</div>' : rows.map((d) => { const x = trayOf(d.rel);
-      return `<div class="lrow ${S.song === d.rel ? 'cur' : ''} ${S.pv && S.pv.rel === d.rel ? 'pvrow' : ''}" data-rel="${esc(d.rel)}" title="${esc(d.name)}"><span><input type="checkbox" data-tick="${esc(d.rel)}" ${tick.has(d.rel) ? 'checked' : ''} aria-label="Tick ${esc(d.title)}"></span><span title="${esc(d.artist)}">${esc(d.artist)}</span><span title="${esc(d.title)}">${esc(d.title)}</span><span>${d.key ? `<span class="key">${esc(d.key)}</span>` : ''}</span><span class="bpm">${d.bpm ? (+d.bpm).toFixed(1) : ''}</span><span class="tags" title="${esc((d.tags || []).join(', '))}">${esc((d.tags || []).join(' · '))}</span>${stepCell(x, 'grid')}${stepCell(x, 'split')}${stepCell(x, 'drop')}${stepCell(x, 'clips')}${stepCell(x, 'name')}<span title="${esc(x ? (x.flags || []).join('\n') : '')}">${why(x)}</span><span class="pvc"><span class="pvin">${PV_TAGS.map((t) => (t === 'fill' ? '<i class="pvsep"></i>' : '') + (PV_EXTRA[t] && !d[PV_EXTRA[t][0]] ? `<button class="pchip ${t} none" disabled aria-label="${PV_EXTRA[t][1]}" title="${PV_EXTRA[t][1]}">${t}</button>` : `<button class="pchip ${t} ${S.pv && S.pv.rel === d.rel && S.pv.tag === t ? 'on' : ''}" data-pv="${t}" aria-label="Preview ${t}">${t}</button>`)).join('')}</span></span></div>`; }).join('')}</div>`;
+      return `<div class="lrow ${S.song === d.rel ? 'cur' : ''} ${S.pv && S.pv.rel === d.rel ? 'pvrow' : ''}" data-rel="${esc(d.rel)}" title="${esc(d.name)}"><span><input type="checkbox" data-tick="${esc(d.rel)}" ${tick.has(d.rel) ? 'checked' : ''} aria-label="Tick ${esc(d.title)}"></span><span title="${esc(d.artist)}">${esc(d.artist)}</span><span title="${esc(d.title)}">${esc(d.title)}</span><span>${d.key ? `<span class="key">${esc(d.key)}</span>` : ''}</span><span class="bpm">${d.bpm ? (+d.bpm).toFixed(1) : ''}</span><span class="tags" title="${esc((d.tags || []).join(', '))}">${esc((d.tags || []).join(' · '))}</span>${stepBar(x)}<span title="${esc(x ? (x.flags || []).join('\n') : '')}">${why(x)}</span><span class="pvc"><span class="pvin">${PV_TAGS.map((t) => (t === 'fill' ? '<i class="pvsep"></i>' : '') + (PV_EXTRA[t] && !d[PV_EXTRA[t][0]] ? `<button class="pchip ${t} none" disabled aria-label="${PV_EXTRA[t][1]}" title="${PV_EXTRA[t][1]}">${t}</button>` : `<button class="pchip ${t} ${S.pv && S.pv.rel === d.rel && S.pv.tag === t ? 'on' : ''}" data-pv="${t}" aria-label="Preview ${t}">${t}</button>`)).join('')}</span></span></div>`; }).join('')}</div>`;
   const nb = tray.querySelector('.lbody'); if (nb) nb.scrollTop = top;
   const cs = tray.querySelector('#cogslot'); if (cs) cs.replaceWith(COG);
   placeLoopsBtn();
   renderJob();
 }
-function colMin(c) { return 26 + Math.min(90, c.artist) + Math.min(140, c.title) + c.key + c.bpm + 268 + Math.min(40, c.tags) + 5 * 42 + S.reasonW + 12 * 6 + 16; }
-function colsFor(c) { return `26px minmax(${Math.min(90, c.artist)}px,${c.artist}px) minmax(${Math.min(140, c.title)}px,${c.title}px) ${c.key}px ${c.bpm}px minmax(${Math.min(40, c.tags)}px,${c.tags}px) repeat(5,42px) ${S.reasonW}px minmax(268px,1fr)`; }
+function colMin(c) { return 26 + Math.min(90, c.artist) + Math.min(140, c.title) + c.key + c.bpm + 268 + Math.min(40, c.tags) + 74 + S.reasonW + 12 * 6 + 16; }
+function colsFor(c) { return `26px minmax(${Math.min(90, c.artist)}px,${c.artist}px) minmax(${Math.min(140, c.title)}px,${c.title}px) ${c.key}px ${c.bpm}px minmax(${Math.min(40, c.tags)}px,${c.tags}px) 74px ${S.reasonW}px minmax(268px,1fr)`; }
 // Short wording for the one-line Reason column; the full text is on hover
 function shortFlags(f) { return (f || []).map((t) => t
   .replace(/^tempo: tempo mismatch: beat this ([\d.]+) vs name ([\d.]+).*/i, (m, a, b) => `BPM ${(+a).toFixed(1)}, name ${(+b).toFixed(1)}`)
@@ -417,6 +421,15 @@ tray.addEventListener('click', async (e) => {
   if (id === 'loopsbtn') return makeLoops();
   const row = e.target.closest('.lrow[data-rel]'); if (row) openSong(row.dataset.rel);
 });
+function idleLine() { // UI review 2026-12-12: say what needs doing next instead of a fixed hint
+  const lib = S.lib || []; if (!S.folder || !lib.length) return '<span>Pick a folder on the left, then Start extracting (or tick songs to run just those).</span>';
+  const st = lib.map((d) => songState(trayOf(d.rel))), n = (k) => st.filter((x) => x === k).length;
+  const rest = [[n('ready'), 'ready'], [n('waiting'), 'waiting'], [n('failed'), 'failed'], [n('damaged'), n('damaged') === 1 ? 'file to replace' : 'files to replace']].filter(([v]) => v).map(([v, l]) => v + ' ' + l).join(' · ');
+  const flagged = lib.filter((d, i) => st[i] === 'unsure'), nx = flagged.find((d) => d.rel !== S.song);
+  const left = flagged.length ? `<span style="color:#ffb84d">⚑ ${flagged.length} song${flagged.length === 1 ? '' : 's'} to check</span>${nx ? `<span style="color:#666">·</span><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">next: ${esc(nx.artist ? nx.artist + ' – ' + nx.title : nx.title)}</span><button class="tb" id="openflag" data-rel="${esc(nx.rel)}" style="min-height:20px;font-size:11px">Open ›</button>` : ''}`
+    : n('waiting') ? '<span>Start extracting runs the waiting songs (or tick songs to run just those).</span>' : '<span>Nothing to check in this folder.</span>';
+  return `${left}<div style="flex:1"></div><span style="color:#777;white-space:nowrap">${rest}</span>`;
+}
 function renderJob() {
   const j = S.job || {};
   const pct = j.total ? Math.round(100 * j.done / j.total) : 0;
@@ -426,10 +439,11 @@ function renderJob() {
     : j.running ? `<span style="color:#ffd27a">${esc(j.kind === 'export' ? 'Exporting' : j.kind === 'group' ? 'Grouping' : j.kind === 'keys' ? 'Checking keys' : j.kind === 'sections' ? 'Cutting loops' : 'Extracting')} · ${esc(j.step)} · ${esc(j.song)}</span>${batt}<div class="bar"><div style="width:${pct}%"></div></div><span>${j.done}/${j.total}</span><div style="flex:1"></div><button class="tb" id="logbtn">Log</button>`
     : j.error ? `<span style="color:#ff9b9b">Stopped: ${esc(j.error)}</span><div style="flex:1"></div><button class="tb" id="logbtn">Log</button>`
     : j.refix ? `<span style="color:#7fb2ff">Re-fixed ${j.refix.n} song${j.refix.n === 1 ? '' : 's'} like ${esc(j.refix.lesson)}.</span><button class="tb" id="refixshow">Show</button><button class="tb" id="refixundo" title="Put those songs back as they were">Undo</button><div style="flex:1"></div><button class="tb" id="logbtn">Log</button>`
-    : (j.log || []).length ? `<span>${esc((j.log || []).slice(-1)[0])}</span><div style="flex:1"></div><button class="tb" id="logbtn">Log</button><button class="tb" id="undobtn" title="Put the last export's names back">Undo export</button>` : '<span>Pick a folder on the left, then Start extracting (or tick songs to run just those).</span>';
+    : (j.log || []).length ? `<span>${esc((j.log || []).slice(-1)[0])}</span><div style="flex:1"></div><button class="tb" id="logbtn">Log</button><button class="tb" id="undobtn" title="Put the last export's names back">Undo export</button>` : idleLine();
   $('#log').textContent = (j.log || []).join('\n');
 }
 $('#jobline').addEventListener('click', async (e) => {
+  if (e.target.id === 'openflag') return openSong(e.target.dataset.rel);
   if (e.target.id === 'logbtn') { const l = $('#log'); l.style.display = l.style.display === 'block' ? 'none' : 'block'; l.scrollTop = 1e9; }
   if (e.target.id === 'teachopen') { const t = (S.job || {}).teach; if (t) S.tuneGroup = t.folder + '|' + Object.keys(t.groups)[0]; return openTuner(); }
   if (e.target.id === 'refixshow') { S.lfilter = 'auto'; S.trayKey = null; renderTray(); return; }
@@ -834,7 +848,7 @@ function buildTrack() {
       <span id="spantxt" class="mut"></span>
     </span>
     <span id="seltxt" class="mut" style="font-size:11px"></span>
-    ${i.warp ? '' : `<span class="mut">${i.suggested ? 'Not split yet · Drop suggested' : 'Not split yet'}</span>`}
+    ${i.warp ? '' : `<span class="mut">${i.suggested ? 'No grid saved yet · Drop suggested' : 'No grid saved yet'}</span>`}
     <span style="flex:1"></span>
     
     <span class="grp">
@@ -1524,7 +1538,7 @@ function draw() {
   const plus = (o) => { const t = o.t, c = TAGC[t] || '#ddd', x = Math.round(beatToX(o.b, W)), at = fmtBeat(o.b);
     return `<div class="cmplus" style="left:${x}px;color:${c}"><b data-plus="end" data-t="${t}" data-b="${o.b}" title="Set ${t}'s End at ${at}"><svg width="13" height="16" viewBox="0 0 10 12"><path d="M9.25 .75v10.5L.75 6z" fill="none" stroke="${c}" stroke-width="1.5"/></svg></b><b data-plus="start" data-t="${t}" data-b="${o.b}" title="Set ${t}'s Start at ${at}"><svg width="13" height="16" viewBox="0 0 10 12"><path d="M.75 .75v10.5L9.25 6z" fill="none" stroke="${c}" stroke-width="1.5"/></svg></b></div>`; };
   // Andy 2026-12-12 05:44: cut mode swaps the stem Start/End rows for Fill/tonA/tonB rows that look and work the same
-  const stemRows = S.teachMode && S.info && S.info.warp ? '' : clipTags().map((t) => `<div class="cmrow ${t === S.clip ? 'on' : ''}" data-row="${t}" style="background:${(TAGC[t] || '#888') + '1c'}" title="${t}: click to show and play this stem"><div class="cmspan" style="left:${Math.round(beatToX(clipStart(t), W))}px;width:${Math.max(0, Math.round(beatToX(clipEnd(t), W)) - Math.round(beatToX(clipStart(t), W)))}px;background:${(TAGC[t] || '#888') + (t === S.clip ? 'aa' : '66')}"></div><div class="cm ${t === S.clip && S.sel === 'start' ? 'picked' : ''}" data-id="start" data-tags="${t}" title="Start of ${t} · click to show and play ${t} · drag to move · Cmd-click resets" style="left:${Math.round(beatToX(clipStart(t), W))}px">${flag(t, false)}</div><div class="cm end ${t === S.clip && S.sel === 'end' ? 'picked' : ''}" data-id="end" data-tags="${t}" title="End of ${t} · click to show and play ${t} · drag to move · Cmd-click resets" style="left:${Math.round(beatToX(clipEnd(t), W))}px">${flag(t, true)}</div>${S.cmPlus && S.cmPlus.t === t ? plus(S.cmPlus) : ''}</div>`).join('');
+  const stemRows = S.teachMode && S.info && S.info.warp ? '' : clipTags().map((t) => `<div class="cmrow ${t === S.clip ? 'on' : ''}" data-row="${t}" title="${t}: click to show and play this stem"><div class="cmspan" style="left:${Math.round(beatToX(clipStart(t), W))}px;width:${Math.max(0, Math.round(beatToX(clipEnd(t), W)) - Math.round(beatToX(clipStart(t), W)))}px"></div><div class="cm ${t === S.clip && S.sel === 'start' ? 'picked' : ''}" data-id="start" data-tags="${t}" title="Start of ${t} · click to show and play ${t} · drag to move · Cmd-click resets" style="left:${Math.round(beatToX(clipStart(t), W))}px">${flag(t, false)}</div><div class="cm end ${t === S.clip && S.sel === 'end' ? 'picked' : ''}" data-id="end" data-tags="${t}" title="End of ${t} · click to show and play ${t} · drag to move · Cmd-click resets" style="left:${Math.round(beatToX(clipEnd(t), W))}px">${flag(t, true)}</div>${S.cmPlus && S.cmPlus.t === t ? plus(S.cmPlus) : ''}</div>`).join('');
   const rgs = rgRows(W), pad = rgs ? Math.max(0, clipTags().length - Object.keys(RG).length) : 0; // same height either way, so nothing jumps
   $('#clipm').innerHTML = ppl(W) + stemRows + rgs + '<div class="cmrow" style="cursor:default"></div>'.repeat(pad);
   if ($('#flags')) $('#flags').innerHTML = ml.map((mk) => `<div class="flagm ${S.sel === mk.id ? 'sel' : ''}" data-id="${mk.id}" title="${mk.label} · drag (snaps to beats)" style="left:${beatToX(mk.at, W)}px;background:${mk.c}">${mk.label}</div>`).join('') + (introBeat() == null ? '<span style="position:absolute;right:6px;top:3px;font-size:10px;color:#777">click here to add an Intro</span>' : '');
@@ -1864,7 +1878,7 @@ function rgRows(W) {
   return Object.entries(RG).map(([t, [lab, c]]) => { const v = rgGet(t), who = rgWho(t), g = who === 'guess', a = v && Math.round(beatToX(v[0], W)), b = v && Math.round(beatToX(v[1], W));
     const fl = (end) => `<svg width="13" height="16" viewBox="0 0 10 12"><path d="${end ? 'M9.25 .75v10.5L.75 6z' : 'M.75 .75v10.5L9.25 6z'}" fill="${g ? 'none' : c}" stroke="${g ? c : '#000'}" stroke-width="1.5"/></svg>`;
     const why = who === 'none' && S.pred && (S.pred.why || []).find((w) => w.toLowerCase().includes(t === 'fill' ? 'fill' : 'ton'));
-    return `<div class="cmrow rg" data-rg="${t}" style="background:${c}1c" title="${lab} · ${WHO[who]}: ${why ? esc(why) + ' · ' : ''}${v ? 'drag ▷ or ◁ to set it, drag the bar to move it, Cmd-click a flag to remove it' : 'click to place it here'}">${v ? `<div class="cmspan" style="left:${a}px;width:${Math.max(0, b - a)}px;background:${g ? 'transparent' : c + '66'};${g ? `outline:1px dashed ${c};outline-offset:-1px` : ''}"></div><div class="cm" data-rgf="0" style="left:${a}px;opacity:1" title="${lab} start ${fmtBeat(v[0])}">${fl(false)}</div><div class="cm end" data-rgf="1" style="left:${b}px;opacity:1" title="${lab} end ${fmtBeat(v[1])}">${fl(true)}</div>` : ''}</div>`; }).join('');
+    return `<div class="cmrow rg" data-rg="${t}" title="${lab} · ${WHO[who]}: ${why ? esc(why) + ' · ' : ''}${v ? 'drag ▷ or ◁ to set it, drag the bar to move it, Cmd-click a flag to remove it' : 'click to place it here'}">${v ? `<div class="cmspan" style="left:${a}px;width:${Math.max(0, b - a)}px;${g ? `background:transparent;outline:1px dashed ${c};outline-offset:-1px` : ''}"></div><div class="cm" data-rgf="0" style="left:${a}px;opacity:1" title="${lab} start ${fmtBeat(v[0])}">${fl(false)}</div><div class="cm end" data-rgf="1" style="left:${b}px;opacity:1" title="${lab} end ${fmtBeat(v[1])}">${fl(true)}</div>` : ''}</div>`; }).join('');
 }
 function onRgPointer(e, row) {
   if (e.button !== 0) return; e.preventDefault(); e.stopPropagation();
