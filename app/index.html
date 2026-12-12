@@ -807,6 +807,11 @@ function onClipPointer(e) {
     if (pl.dataset.plus === 'start') { if (b >= clipEnd(t)) S.edit.ends = Object.assign({}, M().ends || {}, { [t]: b + 4 }); S.edit.starts = Object.assign({}, M().starts || {}, { [t]: b }); }
     else { if (b <= clipStart(t)) S.edit.starts = Object.assign({}, M().starts || {}, { [t]: b - 4 }); S.edit.ends = Object.assign({}, M().ends || {}, { [t]: b }); }
     S.sel = pl.dataset.plus; S.cmPlus = null; S.dirty = true; pickClip(t); renderStemCol(); draw(); updateHdr(); return; }
+  { const row = e.target.closest('.cmrow'); // Andy 2026-12-12: Shift-drag in a stem's row moves its whole Start..End range
+    if (row && e.shiftKey && e.button === 0) { e.preventDefault(); const t = row.dataset.row, s0 = clipStart(t), e0 = clipEnd(t), b0 = xToBeat(e.clientX, $('#clipm')); pickClip(t); S.cmPlus = null;
+      const mv = (m) => { const d = snapGrid(xToBeat(m.clientX, $('#clipm')) - b0); S.edit.starts = Object.assign({}, M().starts || {}, { [t]: s0 + d }); S.edit.ends = Object.assign({}, M().ends || {}, { [t]: e0 + d }); S.dirty = true; draw(); updateHdr(); };
+      const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); $('#clipm').style.cursor = ''; renderStemCol(); };
+      $('#clipm').style.cursor = 'grabbing'; addEventListener('pointermove', mv); addEventListener('pointerup', up); return; } }
   const el = e.target.closest('.cm');
   if (!el) { const row = e.target.closest('.cmrow'); if (row && e.button === 0) pickClip(row.dataset.row); return; } // clicking anywhere in a stem's row picks it
   if (e.metaKey || e.ctrlKey) { // back to the rule's own place
