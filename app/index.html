@@ -1379,8 +1379,12 @@ function onFlagPointer(e) {
   const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); if (id === 'drop' && S.edit.drop !== undefined) autoGrid(); };
   addEventListener('pointermove', mv); addEventListener('pointerup', up); draw(); updateHdr();
 }
+function qFlags() { const q = S.q; if (!q || q.rel !== S.song || q.answered || !(q.topic === 'drop' || q.topic === 'section')) return [];
+  return q.opts.slice(0, Math.min(q.opts.length, S.qNeither ? 3 : 2)).map((t, k) => ['ABC'[k], +t]); }
 function onWavePointer(e) {
   const cv = $('#cv'), r = cv.getBoundingClientRect(), w = r.width, x = e.clientX - r.left, y = e.clientY - r.top;
+  { const f = e.button === 0 && y >= 24 && y <= 46 && qFlags().find(([, t]) => x >= beatToX(beatAt(t), w) - 2 && x <= beatToX(beatAt(t), w) + 18);
+    if (f) { e.preventDefault(); const b = document.querySelector(`#qslot .qpick[data-k="${f[0]}"]`); if (b) b.click(); return; } } // a flag plays and picks, like its button
   const rh = regionAt(x, w), nearWarp = S.warp && S.warp.some((m) => Math.abs(beatToX(m[0], w) - x) < 7 && (y < 24 || Math.abs(y - r.height / 2) < 14));
   if (rh && e.button === 0 && !nearWarp && (rh[1] < 2 || y > r.height - 16)) { // an edge, or the name tab (moves it)
     const [g, edge] = rh, loop = g.id[0] !== 'f', bl = barLen(), start = xToBeat(e.clientX); let id = g.id;
@@ -1711,6 +1715,11 @@ function draw() {
     g.globalAlpha = on ? .32 : .2; g.fillStyle = rg.c; g.fillRect(a, 0, b - a, H); g.globalAlpha = 1;
     g.strokeStyle = rg.c; g.lineWidth = on ? 2 : 1; if (rg.guess) g.setLineDash([5, 3]); g.strokeRect(a + .5, .5, b - a - 1, H - 1); g.setLineDash([]); g.lineWidth = 1;
     g.font = '600 10px system-ui'; const tw = g.measureText(rg.label).width + 8; g.fillStyle = rg.c; g.fillRect(a, H - 14, tw, 14); g.fillStyle = '#111'; g.fillText(rg.label, a + 4, H - 4); }
+  // the open question's guesses as lettered flags on the wave (Andy 22:43): A, B (and C after Neither)
+  for (const [k, t] of qFlags()) { const x = Math.round(beatToX(beatAt(t), W)) + .5; if (x < -10 || x > W + 10) continue;
+    g.strokeStyle = '#ffd27a'; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); g.setLineDash([]);
+    g.fillStyle = '#ffd27a'; g.beginPath(); g.moveTo(x, 26); g.lineTo(x + 16, 26); g.lineTo(x + 16, 40); g.lineTo(x, 44); g.closePath(); g.fill();
+    g.fillStyle = '#111'; g.font = '700 11px system-ui'; g.fillText(k, x + 4, 38); }
   // warp markers (yellow dots on the centre line) + stretch shading
   if (S.warp) {
     const w = S.warp, avg = (w[w.length - 1][1] - w[0][1]) / ((w[w.length - 1][0] - w[0][0]) || 1);

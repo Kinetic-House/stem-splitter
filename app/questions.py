@@ -85,6 +85,8 @@ def type_key(op: str, topic: str) -> str:
 
 
 def type_label(tk: str) -> str:
+    if tk == "regions:fill":
+        return "Fills"
     op, topic = tk.split(":")
     return f"{E.OPENINGS.get(op, op)} songs · {TOPIC_NAME[topic]}"
 
@@ -180,11 +182,17 @@ def state(prefix: str) -> dict:
                              x.get("pile") != "hard", x["rel"]))
     plan = _load().get(prefix) or {}
     types = {}
-    for tk in set(size) | set(plan):
+    for tk in (set(size) | set(plan)) - {REGION_TK}:
         t = plan.get(tk) or {}
         types[tk] = {"label": type_label(tk), "size": size.get(tk, 0), "answered": len(t.get("answers") or {}),
                      "next_at": t.get("next_at", PER_ROUND), "status": t.get("status", "asking"),
                      "result": t.get("result"), "note": t.get("note")}
+    for p, v in _load().items():  # fill regions are counted per folder (ADR 0076 item 19)
+        r = v.get(REGION_TK)
+        if r and p.startswith(prefix) and (REGION_TK not in types or r.get("status") == "result"):
+            types[REGION_TK] = {"label": "Fills", "size": 0, "answered": r.get("regions", 0),
+                                "next_at": r.get("next_at", PER_ROUND), "status": r.get("status", "asking"),
+                                "result": r.get("result"), "note": r.get("note")}
     fix = next((tk for tk, y in types.items() if y["status"] == "result"), None)
     return {"order": [x["rel"] for x in rows], "tk": tks, "open": {x["rel"]: open_topics(x) for x in rows},
             "types": types, "fix": fix, "busy": dict(BUSY), "topic_order": list(order)}
@@ -547,9 +555,19 @@ def use(prefix: str, tk: str) -> dict:
     import bakeoff as B
     if E.JOB["running"]:
         return {"error": "a job is running"}
+    if tk == REGION_TK:
+        prefix = _region_owner(prefix)
     t = (_load().get(prefix) or {}).get(tk)
     if not t or not t.get("result"):
         return {"error": "nothing learned yet"}
+    if tk == REGION_TK:
+        out = _use_fill(prefix, t)
+        with QLOCK:
+            q = _load()
+            q[prefix][tk].update(status="asking", result=None, used=time.strftime("%Y-%m-%d %H:%M"),
+                                 next_at=q[prefix][tk].get("regions", 0) + PER_ROUND)
+            _save(q)
+        return out
     op, topic = tk.split(":")
     res = t["result"]
     if topic == "drop":
@@ -672,11 +690,19 @@ def _remeter(rel: str) -> bool:
     return True
 
 
+def _region_owner(prefix: str) -> str:
+    """The folder whose fill regions have a result waiting (the list may be showing all folders)."""
+    q = _load()
+    return next((p for p, v in q.items() if p.startswith(prefix) and (v.get(REGION_TK) or {}).get("status") == "result"), prefix)
+
+
 def keep(prefix: str, tk: str) -> dict:
+    if tk == REGION_TK:
+        prefix = _region_owner(prefix)
     with QLOCK:
         q = _load()
         t = q[prefix][tk]
-        t.update(status="asking", result=None, next_at=len(t["answers"]) + PER_ROUND)
+        t.update(status="asking", result=None, next_at=(t.get("regions", 0) if tk == REGION_TK else len(t["answers"])) + PER_ROUND)
         _save(q)
     return {"ok": True}
 
@@ -687,3 +713,169 @@ def reset(prefix: str) -> dict:
         q.pop(prefix, None)
         _save(q)
     return {"ok": True}
+
+
+# ---------- Fill / tonA / tonB regions (ADR 0076 item 19) ----------
+# Andy never gets asked about these. Each region he drags, marks or deletes counts; every 5 the app works out
+# whether other fill-finder numbers would have found his fills, and if they would, stops him with the same
+# Fix them / Keep old box. tonA/tonB edits are counted too but there is no finder number to learn yet.
+REGION_TK = "regions:fill"
+
+
+def _region_prefix(rel: str) -> str:
+    return rel.rsplit("/", 1)[0] + "/" if "/" in rel else ""
+
+
+def count_regions(rel: str, before: dict, edit: dict):
+    """Called from Save/Confirm with the song's marks before the edit. Counts the regions Andy changed."""
+    import fills as FL
+    prefix = _region_prefix(rel)
+    n = 0
+    if "fills" in edit:
+        old = {str(f["kind"]): f for f in (before.get("fills") or []) if not f.get("removed")}
+        for f in edit.get("fills") or []:
+            if f.get("by") != "andy":
+                continue
+            o = old.get(str(f["kind"]))
+            if f.get("removed") or o is None or abs(float(o["t"][0]) - float(f["t"][0])) > 0.03 \
+                    or abs(float(o["t"][1]) - float(f["t"][1])) > 0.03:
+                n += 1
+    for k in ("secA", "secB"):
+        if k in edit and edit[k] != before.get(k):
+            n += 1
+    if not n:
+        return
+    with QLOCK:
+        q = _load()
+        t = q.setdefault(prefix, {}).setdefault(REGION_TK, {"rels": [], "answers": {}, "status": "asking",
+                                                            "next_at": PER_ROUND, "result": None, "regions": 0})
+        t["regions"] = t.get("regions", 0) + n
+        t["answers"][rel] = {"pick": "region", "at": time.strftime("%Y-%m-%d %H:%M")}
+        if rel not in t["rels"]:
+            t["rels"].append(rel)
+        due = t.get("status", "asking") == "asking" and t["regions"] >= t["next_at"] and "fills" in edit
+        if due:
+            t["status"] = "learning"
+        _save(q)
+    if due:
+        threading.Thread(target=_learn_fill, args=(prefix,), daemon=True).start()
+    del FL
+
+
+def _fill_score(rels: list, prm: dict) -> int:
+    """How many of Andy's own fill regions the finder gets with these numbers (same type, start within a 16th),
+    minus the ones it finds that he deleted."""
+    import fills as FL
+    import tuning
+    ok = 0
+    for r in rels:
+        s = E.rel_to_path(r)
+        m = _mark(s)
+        mine = [f for f in (m.get("fills") or []) if f.get("by") == "andy"]
+        if not mine or m.get("drop") is None:
+            continue
+        b, d = _beats(s)
+        p = tuning.current(s)
+        p["fill"] = {**p["fill"], **prm}
+        got = {str(f["kind"]): f for f in FL.find(s, b, d, float(m["drop"]), prm=p["fill"],
+                                                    pickup_t=m.get("intro_time") if m.get("intro") == "pickup" else None)}
+        six = 60.0 / max(1e-6, float(np.median(np.diff(b)))) / 4
+        for f in mine:
+            g = got.get(str(f["kind"]))
+            if f.get("removed"):
+                ok += 0 if g is not None else 1
+            elif g is not None and abs(float(g["t"][0]) - float(f["t"][0])) <= six:
+                ok += 1
+    return ok
+
+
+def _learn_fill(prefix: str):
+    import itertools
+    import fills as FL
+    import tuning
+    BUSY.update(running=True, step="Learning from your fill regions", done=0, total=0, error=None)
+    res = {"error": "nothing"}
+    try:
+        t = (_load().get(prefix) or {}).get(REGION_TK) or {}
+        rels = list(t.get("rels") or [])
+        cur = tuning.current(E.rel_to_path(rels[0]))["fill"] if rels else tuning.DEFAULTS["fill"]
+        keys = list(tuning.RANGES["fill"])
+        now = _fill_score(rels, {k: cur[k] for k in keys})
+        best, best_s, best_d = None, now, 0.0
+        rng = {k: (max(tuning.RANGES["fill"][k]) - min(tuning.RANGES["fill"][k])) or 1 for k in keys}
+        for vals in itertools.product(*(tuning.RANGES["fill"][k] for k in keys)):
+            cand = dict(zip(keys, vals))
+            if cand["shortest"] > cand["longest"]:
+                continue
+            sc = _fill_score(rels, cand)
+            dist = sum(abs(cand[k] - cur[k]) / rng[k] for k in keys)  # a tie goes to the numbers nearest today's
+            if sc > best_s or (best is not None and sc == best_s and dist < best_d):
+                best, best_s, best_d = cand, sc, dist
+        n = sum(1 for r in rels for f in (_mark(E.rel_to_path(r)).get("fills") or []) if f.get("by") == "andy")
+        res = {"topic": "fill", "n": n, "now": now, "new": best_s, "tuning": best, "was": {k: cur[k] for k in keys}}
+        if best:
+            words = []
+            if best["ratio"] != cur["ratio"]:
+                words.append("a softer roll already counts as a fill" if best["ratio"] < cur["ratio"] else "only a clearly busier bar counts as a fill")
+            if best["longest"] != cur["longest"] or best["shortest"] != cur["shortest"]:
+                lo_, hi_ = best["shortest"], best["longest"]
+                words.append(f"fills are {lo_} beat{'s' if lo_ > 1 else ''} long" if lo_ == hi_ else f"fills are {lo_} to {hi_} beats long")
+            res["said"] = f"From your {n} fill regions: " + (", and ".join(words) or "the fill finder gets new settings") + "."
+            ch = []
+            for x in E.tray():
+                if x.get("st") != "done" or x.get("reviewed") or not x["rel"].startswith(prefix) or x["rel"] in rels:
+                    continue
+                s = E.rel_to_path(x["rel"])
+                m = _mark(s)
+                if m.get("confirmed") or m.get("drop") is None:
+                    continue
+                try:
+                    b, d = _beats(s)
+                    p = {**tuning.current(s)["fill"], **best}
+                    new = FL.find(s, b, d, float(m["drop"]), prm=p)
+                except Exception:  # noqa: BLE001
+                    continue
+                old = [f for f in (m.get("fills") or []) if f.get("by") != "andy" and not f.get("removed")]
+                sig = lambda fs: sorted((str(f["kind"]), round(float(f["t"][0]), 1)) for f in fs)  # noqa: E731
+                if sig(new) != sig(old):
+                    o = old[0]["t"][0] if old else None
+                    w = new[0]["t"][0] if new else None
+                    ch.append({"rel": x["rel"], "old": o, "new": w, "fills": new})
+            res["changes"] = ch
+    except Exception as e:  # noqa: BLE001
+        res = {"error": str(e)}
+        BUSY["error"] = str(e)
+    finally:
+        BUSY.update(running=False, step="")
+    with QLOCK:
+        q = _load()
+        t = q[prefix][REGION_TK]
+        if res.get("tuning"):
+            t.update(result=res, status="result", note=None)
+        else:
+            t.update(result=None, status="asking", next_at=t.get("regions", 0) + PER_ROUND,
+                     note=f"Your {t.get('regions', 0)} fill and loop regions kept the current fill settings.")
+        _save(q)
+
+
+def _use_fill(prefix: str, t: dict) -> dict:
+    """Fix them for fills: keep the numbers (folder preset, else app-wide) and put the new guesses on the songs."""
+    import fills as FL
+    res = t["result"]
+    raw = E._read(E.STATE / "settings.json", {})
+    name = (raw.get("folder_tuning") or {}).get(_folder_rel(prefix))
+    if name and name in (raw.get("tunings") or {}):
+        raw["tunings"][name].setdefault("fill", {}).update(res["tuning"])
+    else:
+        raw.setdefault("tuning", {}).setdefault("fill", {}).update(res["tuning"])
+    E._write(E.STATE / "settings.json", raw)
+    n = 0
+    for c in res.get("changes") or []:
+        s = E.rel_to_path(c["rel"])
+        m = _mark(s)
+        if m.get("confirmed"):
+            continue
+        mine = [f for f in (m.get("fills") or []) if f.get("by") == "andy"]
+        E.save_mark(s, fills=FL.merge([dict(f, by="app") for f in c.get("fills") or []], mine) + [f for f in mine if f.get("removed")])
+        n += 1
+    return {"n": n}
