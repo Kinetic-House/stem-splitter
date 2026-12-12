@@ -43,6 +43,7 @@ Architecture decisions live in `docs/adr/`.
 - **Intro**: The first downbeat of the intro, on the Drop's grid, saved as a labelled warp marker ("Intro" or "Pickup"). An abstract intro with no groove uses its first sound.
 - **Pickup**: An intro (or a stem) whose first sound is on the "and" or in a bar's last beat. Its clip starts on the next 1; the pickup stays in the file before it.
 - **Fill**: A drum fill before the Drop. Andy marks where it starts; it's cut from there to the next downbeat (or a chosen number of beats) into its own `(fill)` file, on the Drop's grid (ADR 0067).
+- **tonA / tonB**: 8-bar loop files cut from the tonal stem at the song's lower-energy (A, often a verse) and higher-energy (B, often a chorus) sections, found from the full song's busyness at its biggest energy shift (ADR 0073).
 - **Drum start**: Where the drum stem's clip starts, chosen per song: the Intro or 1.1.1 (ADR 0067).
 - **Review page**: `tools/review/server.py`: one song at a time, suggested Drop, nudge by beat/bar or click, set Intro (none/downbeat/pickup), play from the Drop with a click, confirm; Apply rewrites the warps from the marks.
 - **Downbeat**: Beat 1 of a bar.
