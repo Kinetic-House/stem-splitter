@@ -222,7 +222,11 @@ class H(BaseHTTPRequestHandler):
                 self._json(bakeoff.use_tuning(body.get("prefix") or None))
             elif u.path == "/api/replace-saved":
                 import bakeoff
-                self._json(bakeoff.replace_unconfirmed(body.get("prefix") or None, only_off=True))
+                self._json(bakeoff.replace_unconfirmed(body.get("prefix") or None, only_off=True, rels=body.get("rels"),
+                                                       sample=int(body.get("sample") or 0)))
+            elif u.path == "/api/job/stop":  # stops a re-place job between songs
+                E.JOB["stop"] = True
+                self._json({"ok": True, "running": E.JOB["running"]})
             elif u.path == "/api/round/dismiss":
                 import bakeoff
                 bakeoff.STATE["result"] = None
