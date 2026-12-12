@@ -584,18 +584,30 @@ def _groove_drop(beats, downs, L, phase=None):
     cands = set(di)
     if bpb == 4:
         cands |= {i + 2 for i in di} | {i - 2 for i in di if i >= 2}
+        # only the song's own bar phase (or half a bar off it): a stray early downbeat mustn't add a pickup hit (Woke Up)
+        ph = int(np.bincount([i % 4 for i in di], minlength=4).argmax()) if len(di) > 2 else None
+        if ph is not None:
+            cands = {c for c in cands if c % 2 == ph % 2}
         if phase is not None:  # the chords say which beat is the 1
             cands = {c for c in range(0, len(b)) if c % 4 == phase}
     K, S, D, B, O = L["kick"], L["snare"], L["drm"], L["bass"], L["other"]
     kit = (K + S + D) / 3
+    nb = (n // 4) * 4
+    smax = [float(S[i:i + 4].max()) for i in range(0, nb, 4)]
+    song_bb = float(np.median(smax)) if smax else 0.0  # the song's usual backbeat (snare per bar)
+
+    def bass_on(i):
+        return max(B[i], B[i + 1]) >= 0.25
     for k in sorted(c for c in cands if 0 <= c and c + 32 <= n):
         if K[k] < 0.4 or D[k] < 0.3:
             continue
-        if bpb == 4 and max(B[k], B[k + 1]) < 0.25:  # the bass lands with it (not a drum lead-in on the bar before)
+        # the bass lands with it; if it doesn't and the hit half a bar later is the real start (kick, drums and bass),
+        # this one is a drum lead-in (Sho' You Right). A sparse groove whose bass comes late in the bar counts (Dr. Feelgood)
+        if bpb == 4 and not bass_on(k) and k + 34 <= n and K[k + 2] >= 0.4 and D[k + 2] >= 0.3 and bass_on(k + 2):
             continue
         ch = [slice(k + 4 * j, k + 4 * j + 4) for j in range(8)]
         # the bass really playing (its 4-beat mean), not a hit every other bar under a percussion intro (Car Wash)
-        pres = [K[c].max() >= 0.5 and B[c].mean() >= 0.25 and O[c].max() >= 0.2 and D[c].mean() >= 0.2 for c in ch]
+        pres = [K[c].max() >= 0.5 and B[c].max() >= 0.4 and O[c].max() >= 0.2 and D[c].mean() >= 0.2 for c in ch]
         if not pres[0] or sum(pres) < 7:
             continue
         first, later = float(kit[ch[0]].mean()), float(np.median([kit[c].mean() for c in ch[1:]]))
@@ -603,6 +615,12 @@ def _groove_drop(beats, downs, L, phase=None):
             continue
         if float(np.median([S[c].mean() for c in ch[1:]])) >= 1.5 * max(float(S[ch[0]].mean()), 1e-6):
             continue  # the backbeat isn't there yet: still building up
+        b0 = float(B[ch[0]].mean())  # the bass is only dabbing: it really comes in later (Car Wash)
+        if b0 < 0.5 and float(np.median([B[c].mean() for c in ch[1:]])) >= 2.5 * max(b0, 1e-6):
+            continue
+        # the song has a backbeat but it isn't in these first bars yet: kick-and-bass intro (It's Ecstasy)
+        if song_bb >= 0.6 and max(float(S[ch[0]].max()), float(S[ch[1]].max())) < 0.55 * song_bb:
+            continue
         d0 = D[ch[0]]  # a fill: a hit much louder than the groove's own accents in the bars after (Woke Up's accents aren't)
         if d0.max() >= 1.2 and d0.max() >= 1.35 * float(np.median(d0)) \
                 and d0.max() >= 1.2 * float(np.median([D[c].max() for c in ch[1:]])):
