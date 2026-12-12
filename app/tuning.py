@@ -668,7 +668,8 @@ def teach(song: Path) -> dict:
     lessons = [p for p in teaching_songs() if p.parent == song.parent and truth(p).get("drop") is not None]
     old = current(song)
     new = fit("drop", old, songs=lessons)
-    prm = presets()[name]; prm["drop"] = new["drop"]
+    new = fit("fill", new, songs=lessons)  # Andy 2026-12-12: the Fill row (or no Fill) on a lesson tunes the fill finder too
+    prm = presets()[name]; prm["drop"] = new["drop"]; prm["fill"] = new["fill"]
     save_preset(name, prm)
     E._log(f"Learned from {song.name} ({len(lessons)} lesson{'s' if len(lessons) != 1 else ''} in this folder)")
     picked = find_similar(song, flags_before)

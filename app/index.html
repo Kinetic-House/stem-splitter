@@ -110,6 +110,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .cmrow{position:relative;height:20px;border-bottom:1px solid #4c4c4c;cursor:pointer}.cmspan{position:absolute;top:1px;bottom:1px}
 .cmrow .cm svg{display:block}.cmrow .cm{position:absolute;top:2px;height:16px;background:none;padding:0;cursor:ew-resize;opacity:.55}.cmrow.on .cm{opacity:1}
 .cmrow .cm.end{transform:translateX(-100%)}
+.cmrow.rg{cursor:copy;border-top:1px dashed #3a3a3a}.cmrow.rg .cmspan{cursor:grab}.rglab{position:absolute;right:6px;top:3px;font-size:10px;font-weight:600;pointer-events:none;opacity:.85}
 .ppl{position:absolute;top:0;bottom:0;width:1px;background:#ffffff88;pointer-events:none}
 .cmplus{position:absolute;top:2px;height:16px;display:flex;transform:translateX(-50%);z-index:3;cursor:copy}.cmplus b{display:block;width:13px;height:16px;opacity:.6}.cmplus b:hover{opacity:1}.cmplus b:hover path{fill:currentColor;stroke:#000}.cmplus svg{display:block}
 .cm{position:absolute;top:1px;height:14px;font-size:9px;line-height:14px;color:#8f8f8f;cursor:ew-resize;white-space:nowrap;display:flex;align-items:center;gap:3px;background:#585858;padding-right:4px;color:#e6e6e6}
@@ -831,7 +832,7 @@ function buildTrack() {
     <span style="flex:1"></span>
     
     <span class="grp">
-      <span id="savewrap" style="position:relative;margin-left:6px"><button class="tb go" id="savebtn">Save</button><button class="tb go" id="savemenu" aria-expanded="false" title="What changed, and Revert">▾</button><div id="chglist"></div></span><button class="tb" id="nextbtn" title="Confirm &amp; next: confirm this song (only this song) and open the next flagged one">Confirm ›</button><button class="tb" id="teachnow" title="Teach the beat finder from this song's saved Drop. You'll be asked before any other song changes.">${i.lesson ? 'Taught ✓' : 'Teach'}</button><span id="teachask"></span>
+      <span id="savewrap" style="position:relative;margin-left:6px"><button class="tb go" id="savebtn">Save</button><button class="tb go" id="savemenu" aria-expanded="false" title="What changed, and Revert">▾</button><div id="chglist"></div></span><button class="tb" id="nextbtn" title="Confirm &amp; next: confirm this song (only this song) and open the next flagged one">Confirm ›</button><button class="tb ${S.teachMode ? 'on' : ''}" id="brainbtn" aria-label="Teach mode" aria-pressed="${S.teachMode}" title="Teach mode: shows Fill, tonA and tonB rows under the stems. Set them with ▷ ◁ like a clip's Start and End, Save, then Teach."><svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M7.4 2.3C6.3 1.6 4.8 2 4.4 3.2 3 3.2 2.2 4.6 2.8 5.8 1.7 6.5 1.7 8.2 2.8 8.9 2.3 10.2 3.2 11.6 4.6 11.6 5 12.9 6.4 13.6 7.4 12.9z"/><path d="M8.6 2.3C9.7 1.6 11.2 2 11.6 3.2 13 3.2 13.8 4.6 13.2 5.8 14.3 6.5 14.3 8.2 13.2 8.9 13.7 10.2 12.8 11.6 11.4 11.6 11 12.9 9.6 13.6 8.6 12.9z"/><path d="M4.6 6.2c.9 0 1.5.6 1.5 1.4M11.4 6.2c-.9 0-1.5.6-1.5 1.4M5 9.6c.7-.3 1.4 0 1.7.6M11 9.6c-.7-.3-1.4 0-1.7.6"/></svg></button><button class="tb" id="teachnow" title="Teach the beat finder from this song's saved Drop. You'll be asked before any other song changes.">${i.lesson ? 'Taught ✓' : 'Teach'}</button><span id="teachask"></span>
     </span>
     ${i.beats_error ? `<span style="color:#ff9b9b">Beats: ${esc(i.beats_error)}</span>` : ''}
     </div>
@@ -989,6 +990,7 @@ function clipStart(tag) { const o = (M().starts || {})[tag]; if (o != null) retu
 function clipEnd(tag) { const e = M().ends || {}; return e[tag] ?? e.ful ?? lastBeat(); }
 // double-click the empty start bar: the selected clip starts there
 function onClipDbl(e) {
+  if (e.target.closest('.rg')) return;
   if (e.target.closest('.cm')) return;
   const row = e.target.closest('.cmrow'); if (row) S.clip = row.dataset.row; // double-click a stem's row: that stem starts there
   const b = snapGrid(xToBeat(e.clientX, $('#clipm'))); S.edit.starts = Object.assign({}, M().starts || {}, { [S.clip]: Math.min(b, clipEnd(S.clip) - 1) });
@@ -996,6 +998,7 @@ function onClipDbl(e) {
 }
 // right-click the start bar (or a Start): tick which stems start there
 function onClipMenu(e) {
+  if (e.target.closest('.rg')) return e.preventDefault();
   e.preventDefault(); const el = e.target.closest('.cm[data-id=start]');
   const b = el ? clipStart(el.dataset.tags.split(',')[0]) : snapGrid(xToBeat(e.clientX, $('#clipm')));
   const mnu = $('#ctx');
@@ -1019,6 +1022,7 @@ function onClipHover(e) {
   const cm = $('#clipm'), r = cm.getBoundingClientRect(), row = e.target.closest('.cmrow'), x = e.clientX - r.left;
   const set = (v) => { const k = (o) => (o ? o.t + '|' + o.b : ''); if (k(v) !== k(S.cmPlus)) { S.cmPlus = v; draw(); } };
   clearTimeout(cmHoverT);
+  if (e.target.closest('.rg')) return set(null);
   if (!row || e.buttons !== 0 || (e.target.closest('.cm') && !e.target.closest('.cmplus'))) return set(null);
   if (e.target.closest('.cmplus')) return; // over a skeleton flag: keep it still so it can be clicked
   const t = row.dataset.row;
@@ -1028,6 +1032,7 @@ function onClipHover(e) {
   set(null); cmHoverT = setTimeout(() => set({ t, b }), 300);
 }
 function onClipPointer(e) {
+  { const rr = e.target.closest('.rg'); if (rr) return onRgPointer(e, rr); }
   const pl = e.target.closest('[data-plus]');
   if (pl && e.button === 0) { e.preventDefault(); const t = pl.dataset.t, b = Math.round(+pl.dataset.b * 1000) / 1000;
     // a Start past the End pushes the End one bar later; an End before the Start pulls the Start one bar earlier (Andy 2026-12-11: no error)
@@ -1492,7 +1497,7 @@ function draw() {
   const flag = (t, end) => { const c = TAGC[t] || '#d9d9d9'; return `<svg width="13" height="16" viewBox="0 0 10 12"><path d="${end ? 'M9.25 .75v10.5L.75 6z' : 'M.75 .75v10.5L9.25 6z'}" fill="${t === S.clip ? c : 'none'}" stroke="${t === S.clip ? '#000' : c}" stroke-width="1.5"/></svg>`; };
   const plus = (o) => { const t = o.t, c = TAGC[t] || '#ddd', x = Math.round(beatToX(o.b, W)), at = fmtBeat(o.b);
     return `<div class="cmplus" style="left:${x}px;color:${c}"><b data-plus="end" data-t="${t}" data-b="${o.b}" title="Set ${t}'s End at ${at}"><svg width="13" height="16" viewBox="0 0 10 12"><path d="M9.25 .75v10.5L.75 6z" fill="none" stroke="${c}" stroke-width="1.5"/></svg></b><b data-plus="start" data-t="${t}" data-b="${o.b}" title="Set ${t}'s Start at ${at}"><svg width="13" height="16" viewBox="0 0 10 12"><path d="M.75 .75v10.5L9.25 6z" fill="none" stroke="${c}" stroke-width="1.5"/></svg></b></div>`; };
-  $('#clipm').innerHTML = ppl(W) + clipTags().map((t) => `<div class="cmrow ${t === S.clip ? 'on' : ''}" data-row="${t}" style="background:${(TAGC[t] || '#888') + '1c'}" title="${t}: click to show and play this stem"><div class="cmspan" style="left:${Math.round(beatToX(clipStart(t), W))}px;width:${Math.max(0, Math.round(beatToX(clipEnd(t), W)) - Math.round(beatToX(clipStart(t), W)))}px;background:${(TAGC[t] || '#888') + (t === S.clip ? 'aa' : '66')}"></div><div class="cm ${t === S.clip && S.sel === 'start' ? 'picked' : ''}" data-id="start" data-tags="${t}" title="Start of ${t} · click to show and play ${t} · drag to move · Cmd-click resets" style="left:${Math.round(beatToX(clipStart(t), W))}px">${flag(t, false)}</div><div class="cm end ${t === S.clip && S.sel === 'end' ? 'picked' : ''}" data-id="end" data-tags="${t}" title="End of ${t} · click to show and play ${t} · drag to move · Cmd-click resets" style="left:${Math.round(beatToX(clipEnd(t), W))}px">${flag(t, true)}</div>${S.cmPlus && S.cmPlus.t === t ? plus(S.cmPlus) : ''}</div>`).join('');
+  $('#clipm').innerHTML = ppl(W) + clipTags().map((t) => `<div class="cmrow ${t === S.clip ? 'on' : ''}" data-row="${t}" style="background:${(TAGC[t] || '#888') + '1c'}" title="${t}: click to show and play this stem"><div class="cmspan" style="left:${Math.round(beatToX(clipStart(t), W))}px;width:${Math.max(0, Math.round(beatToX(clipEnd(t), W)) - Math.round(beatToX(clipStart(t), W)))}px;background:${(TAGC[t] || '#888') + (t === S.clip ? 'aa' : '66')}"></div><div class="cm ${t === S.clip && S.sel === 'start' ? 'picked' : ''}" data-id="start" data-tags="${t}" title="Start of ${t} · click to show and play ${t} · drag to move · Cmd-click resets" style="left:${Math.round(beatToX(clipStart(t), W))}px">${flag(t, false)}</div><div class="cm end ${t === S.clip && S.sel === 'end' ? 'picked' : ''}" data-id="end" data-tags="${t}" title="End of ${t} · click to show and play ${t} · drag to move · Cmd-click resets" style="left:${Math.round(beatToX(clipEnd(t), W))}px">${flag(t, true)}</div>${S.cmPlus && S.cmPlus.t === t ? plus(S.cmPlus) : ''}</div>`).join('') + rgRows(W);
   if ($('#flags')) $('#flags').innerHTML = ml.map((mk) => `<div class="flagm ${S.sel === mk.id ? 'sel' : ''}" data-id="${mk.id}" title="${mk.label} · drag (snaps to beats)" style="left:${beatToX(mk.at, W)}px;background:${mk.c}">${mk.label}</div>`).join('') + (introBeat() == null ? '<span style="position:absolute;right:6px;top:3px;font-size:10px;color:#777">click here to add an Intro</span>' : '');
   updateHdr();
   const lb = $('#loopbtn'); if (lb) { const on = !!(S.info && loopOn()); lb.classList.toggle('on', on); lb.setAttribute('aria-pressed', String(on)); }
@@ -1709,6 +1714,7 @@ document.addEventListener('click', async (e) => {
 document.addEventListener('click', async (e) => {
   const ask = $('#teachask');
   if (e.target.closest('#teachnow') && S.song) {
+    if (S.dirty) return toast('Save first, then Teach: it learns from the saved song.');
     const rel = S.song, b = $('#teachnow'); b.disabled = true; b.textContent = 'Teaching…';
     let r; try { r = await api('/api/teach', { rel }); } catch (x) { r = { ok: false, error: String(x) }; }
     if (S.song !== rel) return;
@@ -1776,6 +1782,38 @@ addEventListener('beforeunload', (e) => { if (S.dirty) { e.preventDefault(); e.r
   $('#track').innerHTML = '<div class="empty">Click a song in the library or the tray to see its waveform.</div>';
 })();
 addEventListener('resize', () => placeLoopsBtn());
+
+// Teach mode (Andy 2026-12-12 04:07): the brain in the waveform header shows Fill, tonA and tonB rows under the stem
+// rows, set with ▷ ◁ flags like a clip's Start/End. Fill is a shade of the drum red; tonA/tonB are shades of the tonal yellow.
+// Save keeps them (Fill and tonA/tonB are cut on the confirmed grid); Teach learns the fill finder from them.
+const RG = { fill: ['Fill', '#ff7aa2'], tonA: ['tonA', '#ffa400'], tonB: ['tonB', '#fff3a6'] };
+S.teachMode = localStorage.getItem('teachMode') === '1';
+function rgGet(t) { const m = M(); if (t === 'fill') return m.fill ? [beatAt(+m.fill[0]), beatAt(+m.fill[1])] : null; const v = m[t === 'tonA' ? 'secA' : 'secB']; return v ? [+v[0], +v[1]] : null; }
+function rgSet(t, v) { if (t === 'fill') S.edit.fill = v ? [secAt(v[0]), secAt(v[1])] : null; else S.edit[t === 'tonA' ? 'secA' : 'secB'] = v ? [v[0], v[1]] : null; S.dirty = true; }
+function rgRows(W) {
+  if (!S.teachMode || !S.info || !S.info.warp) return '';
+  return Object.entries(RG).map(([t, [lab, c]]) => { const v = rgGet(t), a = v && Math.round(beatToX(v[0], W)), b = v && Math.round(beatToX(v[1], W));
+    const fl = (end) => `<svg width="13" height="16" viewBox="0 0 10 12"><path d="${end ? 'M9.25 .75v10.5L.75 6z' : 'M.75 .75v10.5L9.25 6z'}" fill="${c}" stroke="#000" stroke-width="1.2"/></svg>`;
+    return `<div class="cmrow rg" data-rg="${t}" style="background:${c}1c" title="${lab}: ${v ? 'drag ▷ or ◁ to set it, drag the bar to move it, Cmd-click a flag to remove it' : 'click to place it here'}"><span class="rglab" style="color:${c}">${lab}</span>${v ? `<div class="cmspan" style="left:${a}px;width:${Math.max(0, b - a)}px;background:${c}66"></div><div class="cm" data-rgf="0" style="left:${a}px;opacity:1" title="${lab} start ${fmtBeat(v[0])}">${fl(false)}</div><div class="cm end" data-rgf="1" style="left:${b}px;opacity:1" title="${lab} end ${fmtBeat(v[1])}">${fl(true)}</div>` : ''}</div>`; }).join('');
+}
+function onRgPointer(e, row) {
+  if (e.button !== 0) return; e.preventDefault(); e.stopPropagation();
+  const t = row.dataset.rg, cm = $('#clipm'), v = rgGet(t), f = e.target.closest('[data-rgf]');
+  const bar = t !== 'fill', snap = (x) => bar ? Math.round(x / 4) * 4 : snapGrid(x), minLen = bar ? 4 : 0.25; // tonA/tonB: whole bars, so they loop
+  const done = () => { draw(); updateHdr(); };
+  if (!v) { const len = bar ? 4 * (+((S.settings || {}).sectionBars) || 8) : 1, b = bar ? Math.floor(xToBeat(e.clientX, cm) / 4) * 4 : snapGrid(xToBeat(e.clientX, cm)); rgSet(t, [b, b + len]); return done(); }
+  if (f && (e.metaKey || e.ctrlKey)) { rgSet(t, null); return done(); }
+  const b0 = xToBeat(e.clientX, cm);
+  const mv = (m) => { const b = xToBeat(m.clientX, cm);
+    if (f) { const n = v.slice(); if (f.dataset.rgf === '0') n[0] = Math.min(snap(b), n[1] - minLen); else n[1] = Math.max(snap(b), n[0] + minLen); rgSet(t, n); }
+    else { const d = bar ? Math.round((b - b0) / 4) * 4 : snapGrid(b - b0); rgSet(t, [v[0] + d, v[1] + d]); }
+    done(); };
+  const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up);
+}
+document.addEventListener('click', (e) => { const b = e.target.closest('#brainbtn'); if (!b) return;
+  S.teachMode = !S.teachMode; localStorage.setItem('teachMode', S.teachMode ? '1' : '0'); b.classList.toggle('on', S.teachMode); b.setAttribute('aria-pressed', String(S.teachMode)); draw();
+  if (S.teachMode) toast('Teach mode: set Fill, tonA and tonB with ▷ ◁ in their rows, Save, then Teach.', 5000); });
 </script>
 </body>
 </html>

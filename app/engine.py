@@ -895,8 +895,13 @@ def cut_sections(song: Path, moved: bool = False, find_only: bool = False) -> li
     for k, tag in SEC_TAGS.items():
         sp = spans.get(k)
         if not sp:
+            old = stem_path(song, tag)  # Andy removed the box in teach mode: take the old cut away
+            for f in ([old, old.with_name(old.name + ".asd")] if (old and moved) else []):
+                if f.exists():
+                    f.unlink()
             continue
-        b0 = float(sp[0]); b1 = b0 + 4 * bars  # always whole bars, so it loops
+        b0 = float(sp[0])  # always whole bars, so it loops; a box Andy stretched keeps its own length (teach mode)
+        b1 = b0 + (max(4.0, round((float(sp[1]) - b0) / 4) * 4) if len(sp) > 1 and sp[1] is not None else 4 * bars)
         a, b = time_at(b0), time_at(b1)
         if a < 0 or b > info.duration + 0.05:
             continue
