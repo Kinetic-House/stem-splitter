@@ -12,3 +12,4 @@ One file per decision, named `NNNN-short-title.md`. Each records context, the de
 - [0068](0068-four-step-pipeline-trim-off.md) Four-step pipeline (Grid, Split, Clips, Name); Trim off by default
 - [0069](0069-full-song-warp-map-is-never-changed.md) The full song's warp map is never changed by the pipeline
 - [0070](0070-batch-asks-first-then-runs-then-review.md) A batch asks its questions first, runs unattended, then each song can be adjusted
+- [0074](0074-app-asks-questions-per-song-type.md) After a batch, the app asks a few questions per song type (A/B listen) to tune itself
