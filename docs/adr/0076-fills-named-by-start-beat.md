@@ -1,7 +1,7 @@
 # 0076: Drum pickups are also Fills, and fills are named by the beat they start on
 
 Date: 2026-12-12
-Status: accepted (Andy's answers, 21:26-22:01 UTC); not built
+Status: accepted (Andy's answers, 21:26-22:16 UTC); not built
 
 ## Context
 
@@ -59,10 +59,39 @@ name said nothing about how the fill sits in the bar.
     Confirm" (2026-12-12 05:42 UTC) for the finding, not for the cutting.
 11. **Old plain `(fill)` files are left alone for now.**
 
+## How Fill, tonA and tonB are set in the app (Andy, 22:09-22:16 UTC)
+
+12. **Cut mode is removed** (the scissors button and its row swap). The app's Fill,
+    tonA and tonB guesses are always on screen when a song opens.
+13. **They are coloured highlighted regions on the waveform itself**, each with its
+    name at the bottom of the region. They stay on screen whichever stem's waveform
+    is showing (ful, drm, ton, vox).
+14. **Dragging a region works however the warp markers work**: the same drag and snap
+    behaviour, no separate rule.
+15. **Clicking a region plays just that region, cycling.** Fills repeat too; there is
+    no run-up bar.
+16. **Marking one the app missed**: select a stretch on any stem's waveform,
+    right-click, and pick Fill, tonA or tonB from the menu. The new region shows on
+    all stems.
+17. **Confirm cuts everything showing.** On Enter every Fill, tonA and tonB region on
+    the song is cut (after the re-check in item 10). To skip one, click it and press
+    Delete first.
+18. **The app never asks about fills or loops.** A doubtful fill or loop guess does
+    not put a song in To answer and does not keep it out of Easy; To answer stays
+    about the count, Drop, Section and key.
+19. **Learning works like the questions**: after every 5 regions Andy drags, the app
+    stops, says in plain words what it learned, lists the songs it would fix, and he
+    taps Fix them or Keep old.
+20. **The Teach tray tab is removed**, with its "Learn from all" button.
+
 ## Read by this thread, not asked
 
 - "Cleanest" is measured from the saved listening: lowest vocal + tonal + bass level
   during the fill, relative to the drum level.
+- A region Andy marks by hand replaces the app's guess of the same type (one of each
+  type per song, item 4).
+- Region colours stay as today: Fill in the alternate drum red, tonA and tonB in the
+  alternate tonal yellows.
 - Everything else about fills is unchanged: only what the drum stem itself plays
   counts, clip settings (Gate, quantize None, end 4 beats after the downbeat) stay.
 
@@ -79,4 +108,7 @@ name said nothing about how the fill sits in the bar.
 - The fill finder groups candidates by start beat, scores each for cleanness, and
   keeps one per type.
 - Naming waits for Andy's pick (item 3). Existing `(fill)` files are left alone.
+- Items 12, 19 and 20 replace the cut mode / Teach tray route (2026-12-12 04:07-04:47
+  UTC). Item 18 replaces "too alike = flagged" for tonA/tonB as a reason to hold a
+  song back; such a song just gets tonA only or no loop regions.
 - CONTEXT.md's Fill entry is updated with this ADR.
