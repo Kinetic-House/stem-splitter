@@ -339,7 +339,9 @@ function shortFlags(f) { return (f || []).map((t) => t
   .replace(/^tempo: tempo mismatch: beat this ([\d.]+) vs name ([\d.]+).*/i, (m, a, b) => `BPM ${(+a).toFixed(1)}, name ${(+b).toFixed(1)}`)
   .replace(/^tempo: /i, '').replace(/^finders disagree on the Drop$/i, 'Drop unsure').replace(/^Drop is a guess$/i, 'Drop guessed')
   .replace(/^tempo at Drop ([\d.]+) vs ([\d.]+)$/i, 'Drop tempo $1/$2').replace(/^lots of drift markers$/i, 'drifts')
-  .replace(/^key: MIK (\S+) vs Keysh (\S+).*/i, 'key $1 or $2?')).join(' · '); }
+  .replace(/^key: MIK (\S+) vs Keysh (\S+).*/i, 'key $1 or $2?')
+  .replace(/^can't decode the audio.*/i, "damaged: can't decode audio").replace(/["']?\/(Volumes|Users)\/[^"']*["']?/g, '…')
+  .replace(/^(.{70}).+/, '$1…')).join(' · '); }
 function whyText(x) { if (!x) return ''; if (x.st === 'failed') return '✕ ' + (shortFlags(x.flags) || 'failed'); return [unsure(x) ? '⚑ ' + shortFlags(x.flags) : '', x.fill_pending ? '✂ fill to approve' : ''].filter(Boolean).join(' '); }
 function textW(t) { if (!t) return 0; const c = textW.c || (textW.c = document.createElement('canvas').getContext('2d')); c.font = '11px ' + getComputedStyle(document.body).fontFamily; return Math.ceil(c.measureText(t).width); }
 function colW() { return Object.assign({ artist: 150, title: 230, key: 44, bpm: 54, tags: 110 }, S.colW || (S.colW = JSON.parse(localStorage.getItem('colW') || '{}'))); }
