@@ -26,8 +26,9 @@ for s in songs:
     first = aps.stem_first_sound(drm, s, -20.0) if drm else None
     truth = next((v for k, v in TRUTH.items() if k.lower() in s.name.lower()), "?")
     out = []
-    for gr, rf, st, bu in ((False, True, True, True), (True, True, True, True)):
-        E.DROP_GROOVE, E.DROP_PHASE_FIX, E.DROP_REFINE, E.DROP_STEADY, E.DROP_BUILD = gr, False, rf, st, bu
+    for cp in (False, True):
+        E.DROP_CHORD_PHASE = cp
         t, how, flat = E.suggest_drop(s, b, d)
-        out.append(f"{'G' if gr else 'old'}={t:6.2f}")
+        out.append(f"{'G+chords' if cp else 'G'}={t:6.2f}")
+    out.append(f"chord-phase={E._chord_phase(s, b)} downs-phase={[int(abs(b - x).argmin()) % 4 for x in d[:3]]}")
     print(f"{s.name[:44]:44s} truth={truth} drm1st={first} | " + " ".join(out))

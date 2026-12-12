@@ -551,6 +551,7 @@ def _pick_drop(bars, P, prm):
     return i, bool(flat and i <= 1)
 
 
+DROP_CHORD_PHASE = True  # Andy 2026-12-12 06:45: use where the chords change to tell which beat is the 1
 DROP_GROOVE = True      # Andy 2026-12-12 06:26: the Drop = the first downbeat where kick, bass and other all come in
                         # and establish the groove that lasts more than 8 bars (a build-up or a fill bar doesn't count)
 
@@ -567,7 +568,7 @@ def _beat_levels(song, beats):
     return out
 
 
-def _groove_drop(beats, downs, L):
+def _groove_drop(beats, downs, L, phase=None):
     """The first downbeat (the beat finder's bar phase, or 2 beats off it: it often counts half a bar wrong) where:
     - a kick lands on the 1 and the drums play;
     - kick, bass and other instruments are all heard in each of the next 8 bars (7 of 8 allowed to dip);
@@ -583,6 +584,8 @@ def _groove_drop(beats, downs, L):
     cands = set(di)
     if bpb == 4:
         cands |= {i + 2 for i in di} | {i - 2 for i in di if i >= 2}
+        if phase is not None:  # the chords say which beat is the 1
+            cands = {c for c in range(0, len(b)) if c % 4 == phase}
     K, S, D, B, O = L["kick"], L["snare"], L["drm"], L["bass"], L["other"]
     kit = (K + S + D) / 3
     for k in sorted(c for c in cands if 0 <= c and c + 32 <= n):
@@ -612,7 +615,7 @@ def suggest_drop(song: Path, beats, downs):
     i, flat = _pick_drop(bars, P, drop_params(song))
     t = float(bars[i])
     if DROP_GROOVE:
-        k = _groove_drop(beats, downs, _beat_levels(song, beats))
+        k = _groove_drop(beats, downs, _beat_levels(song, beats), _chord_phase(song, beats))
         if k is not None:
             return float(beats[k]), "groove finder", flat
     if DROP_REFINE:
@@ -1114,6 +1117,55 @@ def _stem_levels_fn(song: Path):
     return lambda bar_t: np.vstack([_aps().stem_bar_levels(f, np.asarray(bar_t, float)) for f in fs])
 
 
+_CHORD_CACHE: dict = {}
+
+
+def _chord_frames(ton):
+    """Essentia chord labels every 2048 samples (~46 ms) of a tonal stem, and their times. Cached per file."""
+    import numpy as np
+    import essentia.standard as es
+    key = (str(ton), Path(ton).stat().st_mtime)
+    if key in _CHORD_CACHE:
+        return _CHORD_CACHE[key]
+    y = es.MonoLoader(filename=str(ton), sampleRate=44100)()
+    win, spec = es.Windowing(type="blackmanharris62"), es.Spectrum()
+    peaks, hpcp = es.SpectralPeaks(minFrequency=40, maxFrequency=5000, maxPeaks=60, orderBy="magnitude"), es.HPCP(size=12)
+    H = []
+    for fr in es.FrameGenerator(y, frameSize=8192, hopSize=2048, startFromZero=True):
+        f, m = peaks(spec(win(fr)))
+        H.append(hpcp(f, m))
+    ch, _ = es.ChordsDetection(hopSize=2048, sampleRate=44100, windowSize=1)(np.array(H, dtype=np.float32))
+    t = np.arange(len(ch)) * 2048 / 44100 + 4096 / 44100
+    _CHORD_CACHE.clear()
+    _CHORD_CACHE[key] = (list(ch), t)
+    return _CHORD_CACHE[key]
+
+
+def _chord_phase(song: Path, beats):
+    """Andy 2026-12-12 06:45: chords change on the 1. Which beat of 4 the song's chord changes land on (a change =
+    the beat's chord differs from the beat before and holds on the next beat), when one phase clearly beats the one
+    2 beats away (the beat finder's usual half-bar mistake). None without Essentia, a tonal stem or a clear answer."""
+    import numpy as np
+    ton = stem_path(song, "ton")
+    if not ton or not DROP_CHORD_PHASE:
+        return None
+    try:
+        ch, t = _chord_frames(ton)
+    except Exception:  # noqa: BLE001
+        return None
+    b = np.asarray(beats, float)
+    lab = []
+    for i in range(len(b) - 1):
+        sel = [c for c, x in zip(ch, t) if b[i] <= x < b[i + 1]]
+        lab.append(max(set(sel), key=sel.count) if sel else None)
+    votes = np.zeros(4)
+    for i in range(1, len(lab) - 1):
+        if lab[i] and lab[i - 1] and lab[i] != lab[i - 1] and lab[i + 1] == lab[i]:
+            votes[i % 4] += 1
+    p = int(np.argmax(votes))
+    return p if votes[p] >= 8 and votes[p] >= 1.4 * votes[(p + 2) % 4] else None
+
+
 def _chords_fn(song: Path):
     """Essentia's chord reader on the tonal stem (Andy 2026-12-12 06:37): returns bar_t -> (n, 24) one-hot of each
     bar's majority chord (root * 2 + minor). None when Essentia isn't installed or there's no tonal stem."""
@@ -1127,17 +1179,9 @@ def _chords_fn(song: Path):
     import numpy as np
 
     def fn(bar_t):
-        y = es.MonoLoader(filename=str(ton), sampleRate=44100)()
-        fc, win, spec = es.FrameCutter(frameSize=8192, hopSize=2048), es.Windowing(type="blackmanharris62"), es.Spectrum()
-        peaks, hpcp = es.SpectralPeaks(minFrequency=40, maxFrequency=5000, maxPeaks=60, orderBy="magnitude"), es.HPCP(size=12)
-        H = []
-        for fr in es.FrameGenerator(y, frameSize=8192, hopSize=2048, startFromZero=True):
-            f, m = peaks(spec(win(fr)))
-            H.append(hpcp(f, m))
-        ch, _ = es.ChordsDetection(hopSize=2048, sampleRate=44100, windowSize=2)(np.array(H, dtype=np.float32))
+        ch, t = _chord_frames(ton)
         names = ["A", "A#", "B", "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#"]
         alias = {"Bb": "A#", "Db": "C#", "Eb": "D#", "Gb": "F#", "Ab": "G#"}
-        t = np.arange(len(ch)) * 2048 / 44100 + 4096 / 44100
         bt = np.asarray(bar_t, float)
         out = np.zeros((len(bt) - 1, 24))
         for j in range(len(bt) - 1):
