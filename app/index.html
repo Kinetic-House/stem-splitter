@@ -1539,7 +1539,7 @@ function play(tag, at) {
   // a Fill always loops; otherwise the loop brace loops when it is on (as Live plays a looped clip)
   // a drag selection always loops playback; otherwise the loop (the selected stem's Start..End) loops when it is on
   const lr = loopRange(), sr = S.selRange && S.selRange[1] > S.selRange[0] ? S.selRange : null;
-  const L = S.sel === 'fill' && m.fill ? [m.fill[0], m.fill[1]] : sr ? [secAt(sr[0]), secAt(sr[1])] : loopOn() && lr && t0 < secAt(lr[1]) ? [secAt(lr[0]), secAt(lr[1])] : null;
+  const L = S.sel === 'fill' && m.fill ? [m.fill[0], m.fill[1]] : sr ? [secAt(sr[0]), secAt(sr[1])] : null; // Andy 2026-12-12 06:10: playback loops only over a highlighted region (the loop button sets the clip's loop in Live)
   if (L) { src.loop = true; src.loopStart = L[0]; src.loopEnd = L[1]; }
   src.start(0, t0); const c0 = actx.currentTime; S.playing = true; $('#playbtn').classList.add('on');
   const tick = () => { if (!S.playing) return; let t = t0 + actx.currentTime - c0; if (L && t >= L[1]) t = L[0] + ((t - L[0]) % (L[1] - L[0])); S.playBeat = beatAt(t);
