@@ -207,8 +207,8 @@ class H(BaseHTTPRequestHandler):
                 if act == "build":
                     self._json(QU.build(pre))
                 elif act == "answer":
-                    self._json(QU.answer(body["rel"], body["pick"], body.get("value"), body.get("prefix")))
-                elif act in ("use", "keep", "more"):
+                    self._json(QU.answer(body["rel"], body["pick"], body.get("value"), body.get("prefix"), body.get("topic")))
+                elif act in ("use", "keep"):
                     self._json(getattr(QU, act)(pre, body["key"]))
                 elif act == "reset":
                     self._json(QU.reset(pre))
