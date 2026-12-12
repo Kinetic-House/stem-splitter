@@ -133,6 +133,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #cv{flex:1 1 auto;width:100%;display:block;cursor:default;min-height:80px}
 .flagm{position:absolute;top:2px;height:18px;padding:0 6px;border-radius:2px;font-size:10px;line-height:18px;color:#1b1b1b;cursor:ew-resize;white-space:nowrap;transform:translateX(-1px)}
 .flagm.sel{box-shadow:0 0 0 2px #fff}
+#pads{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;padding:6px;border-bottom:1px solid #111}.pad{height:34px;border:1px solid #000;border-radius:3px;padding:1px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;cursor:pointer;overflow:hidden;font:inherit}.pad b{font-size:10px;font-weight:600;letter-spacing:-.2px}.pad small{font-size:9px;opacity:.75}.pad.off{background:#303030;color:#666;cursor:default;border-color:#222}.pad.hit{outline:2px solid #fff;outline-offset:-2px}.pad:not(.off):active{filter:brightness(1.3)}
 #stemcol{flex:0 0 166px;order:2;border-left:1px solid #111;overflow:auto;background:#262626}
 .stem{padding:7px 8px;border-bottom:1px solid #111;border-right:3px solid #555}
 .stem .h{display:flex;align-items:center;gap:6px}
@@ -1045,7 +1046,7 @@ function buildTrack() {
       <span id="tempotxt" class="mut"></span>
       <span class="seg"><button class="tb q" id="halfbtn" title="Re-grid at half the tempo" aria-label="Half tempo">÷2</button><button class="tb q" id="dblbtn" title="Re-grid at the normal tempo" aria-label="Double tempo">×2</button></span>
       <span class="sep"></span>
-      <button class="tb q" id="zfit" aria-label="Zoom" title="Click: zoom to the selection (whole song if none). Click and drag up/down: zoom in/out around the playhead. ⌘A selects all, X zooms back." style="cursor:ns-resize;touch-action:none"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="6.5" cy="6.5" r="4.8"/><path d="M10.2 10.2L15 15"/></svg></button>
+      <button class="tb q" id="zfit" aria-label="Zoom" title="Click: zoom to the selection (whole song if none). Click and drag up/down: zoom in/out around the playhead. ⌘A selects all, - zooms back." style="cursor:ns-resize;touch-action:none"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="6.5" cy="6.5" r="4.8"/><path d="M10.2 10.2L15 15"/></svg></button>
       <span id="spantxt" class="mut"></span>
     </span>
     <span id="seltxt" class="mut" style="font-size:11px"></span>
@@ -1097,7 +1098,7 @@ function buildTrack() {
 function renderStemCol() {
   const i = S.info, m = Object.assign({}, i.mark || {}, S.edit);
   const rows = [{ tag: 'ful', rel: i.rel }].concat(i.stems);
-  $('#stemcol').innerHTML = rows.map((st) => {
+  $('#stemcol').innerHTML = '<div id="pads" role="group" aria-label="Marker pads"></div>' + rows.map((st) => {
     const show = st.tag === 'ful' ? S.view === 'Full' || S.view === 'Lanes' : S.view !== 'Full';
     const db = ((m.start_db || {})[st.tag] ?? (S.settings.startDb || {})[st.tag] ?? (st.tag === 'drm' ? -20 : -40));
     return `<div class="stem ${S.clip === st.tag ? 'on' : ''}" data-clip="${st.tag}" style="border-right-color:${TAGC[st.tag] || COLORS[st.tag]};opacity:${show ? 1 : .55}">
@@ -1343,6 +1344,33 @@ function cycleFlag(id) {
   }
   S.dirty = true; draw(); updateHdr();
 }
+// Marker pads (Andy 22:43-22:51): a fixed 3x4 grid at the top of the right-hand column, one pad per marker, same
+// spot on every song, keys laid out like the grid. A tap jumps the waveform there and plays; Fill/tonA/tonB play just
+// that part, cycling. Each pad shows its name and bar in its waveform colour; missing ones are greyed.
+const PADS = [['intro', 'Intro'], ['pickup', 'Pickup'], ['drop', 'Drop'], ['section', 'Section'], ['secA', 'tonA'], ['secB', 'tonB'], ['f1', 'fill1'], ['f2', 'fill2'], ['f3', 'fill3'], ['f4', 'fill4'], ['foff', 'fill16'], [null, '']];
+const PAD_KEYS = ['q', 'w', 'e', 'r', 'a', 's', 'd', 'f', 'z', 'x', 'c', 'v'];
+function padTarget(id) {
+  if (!id || !S.info) return null; const m = M();
+  if (id === 'drop') return { b0: S.warp && !S.dispPts ? 0 : beatAt(dropTime()), c: LABC.drop };
+  if (id === 'intro' || id === 'pickup') { const ib = introBeat(); return ib != null && (m.intro === 'pickup') === (id === 'pickup') ? { b0: ib, c: LABC[id] } : null; }
+  if (id === 'section') return m.section ? { b0: +m.section[0], c: LABC.section } : null;
+  const r = regions().find((g) => g.id === id); return r ? { b0: r.b0, b1: r.b1, c: r.c, region: true } : null;
+}
+function padHit(id) {
+  const t = padTarget(id); if (!t) return;
+  S.pad = id; zoomTo(t.b0 - S.span * 0.2, S.span);
+  if (t.region) { S.sel = 'rg'; S.selRegion = id; S.selRange = [t.b0, t.b1]; } else { S.sel = 'cursor'; S.selRegion = null; S.selRange = null; }
+  S.cursor = t.b0; draw(); updateHdr(); play(null, secAt(t.b0));
+}
+function padsHtml() {
+  const bar = (b) => { const bl = barLen(); return 'bar ' + (Math.floor(b / bl) + (b >= 0 ? 1 : 0)); };
+  return PADS.map(([id, lab], k) => { const t = padTarget(id), key = PAD_KEYS[k].toUpperCase();
+    if (!id) return '<div class="pad off" aria-hidden="true"></div>';
+    const dark = t && /^#1/i.test(t.c) ? '#fff' : '#111';
+    return `<button class="pad ${t ? '' : 'off'} ${S.pad === id ? 'hit' : ''}" data-pad="${id}" ${t ? '' : 'disabled'} title="${lab}${t ? ' · ' + bar(t.b0) + ' (' + fmtBeat(t.b0) + ')' : ' · not in this song'} · key ${key}" style="${t ? `background:${t.c};color:${dark}` : ''}"><b>${lab}</b></button>`; }).join('');
+}
+function renderPads() { const el = $('#pads'); if (!el) return; const h = padsHtml(); if (el._h !== h) { el.innerHTML = h; el._h = h; } }
+document.addEventListener('click', (e) => { const b = e.target.closest('.pad[data-pad]'); if (b && !b.disabled) padHit(b.dataset.pad); });
 function introBeat() { const m = Object.assign({}, S.info.mark || {}, S.edit); if (m.intro_time == null || m.intro === 'none') return null; return beatAt(m.intro_time); }
 function markerList() {
   const out = [{ id: 'drop', label: 'Drop', at: S.warp && !S.dispPts ? 0 : beatAt(dropTime()), c: LABC.drop }];
@@ -1523,9 +1551,9 @@ function onWaveMenu(e) {
   if (k < 0 && S.warp) { const b = xToBeat(e.clientX), t = secAt(b);
     const mk = () => { addWarpAt(b); return S.warp.findIndex((m) => Math.abs(m[1] - t) < 0.002); };
     items.push(['Add Warp Marker at Playhead  ⌘I', () => warpAtPlayhead(false)], ['Set 1.1.1 Here', () => { const i = mk(); if (i >= 0) set111(i); }], ['Warp From Here', () => { const i = mk(); if (i >= 0) warpFromHere(i); }], null); }
-  items.push(['Zoom To Fit  Z', () => { if (!S.selRange) return toast('Select a range first (drag in the waveform).'); S.zoomStack = (S.zoomStack || []).concat([[S.p0, S.span]]); zoomTo(S.selRange[0], S.selRange[1] - S.selRange[0]); }],
-    ['Zoom Back  X', () => { if ((S.zoomStack || []).length) { const [p, sp] = S.zoomStack.pop(); zoomTo(p, sp); } }],
-    ['Fit Content To View Width  W', zoomWhole], null,
+  items.push(['Zoom To Fit  =', () => { if (!S.selRange) return toast('Select a range first (drag in the waveform).'); S.zoomStack = (S.zoomStack || []).concat([[S.p0, S.span]]); zoomTo(S.selRange[0], S.selRange[1] - S.selRange[0]); }],
+    ['Zoom Back  -', () => { if ((S.zoomStack || []).length) { const [p, sp] = S.zoomStack.pop(); zoomTo(p, sp); } }],
+    ['Fit Content To View Width  0', zoomWhole], null,
     ['Quantize  ⌘U', quantizeMarkers], null);
   items.push([(S.snap === false ? '' : '✓ ') + 'Snap to Grid  ⌘4', () => { S.snap = S.snap === false; toast('Snap ' + (S.snap ? 'on' : 'off')); draw(); }]);
   const dn = S.gridDensity == null ? 3 : S.gridDensity;
@@ -1655,7 +1683,7 @@ function updateHdr() {
   if (has) {
     const n = Math.round((S.selRange[1] - S.selRange[0]) * 100) / 100;
     st.textContent = barsBeats(n); st.style.color = '#9fd0e6';
-    st.title = `${fmtBeat(S.selRange[0])} to ${fmtBeat(S.selRange[1])}, ${(secAt(S.selRange[1]) - secAt(S.selRange[0])).toFixed(3)} s · Z zooms to it, ⌘L loops it`;
+    st.title = `${fmtBeat(S.selRange[0])} to ${fmtBeat(S.selRange[1])}, ${(secAt(S.selRange[1]) - secAt(S.selRange[0])).toFixed(3)} s · = zooms to it, ⌘L loops it`;
   } else {
     st.textContent = barsBeats(S.span); st.style.color = ''; st.title = 'In view';
   }
@@ -1667,7 +1695,7 @@ function updateHdr() {
   $('#hdrinfo').textContent = S.info && (S.info.flags || []).length ? '' : '';
 }
 function draw() {
-  const cv = $('#cv'); if (!cv || !S.full) return;
+  const cv = $('#cv'); if (!cv || !S.full) return; renderPads();
   const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
   if (cv.width !== W * dpr || cv.height !== H * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
   const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
@@ -2078,12 +2106,13 @@ addEventListener('keydown', (e) => {
   if (e.target.matches('input,select,textarea') || $('#overlay').style.display === 'flex') { if (e.key === 'Escape') $('#overlay').style.display = 'none'; return; }
   if ((e.metaKey || e.ctrlKey) && ['1', '2', '3', '4'].includes(e.key) && S.info) { e.preventDefault(); if (e.key === '1') setGrid(1); else if (e.key === '2') setGrid(-1); else if (e.key === '3') { S.triplet = !S.triplet; toast('Triplet grid ' + (S.triplet ? 'on' : 'off')); draw(); } else { S.snap = S.snap === false; toast('Snap ' + (S.snap ? 'on' : 'off')); draw(); } return; }
   if ((e.metaKey || e.ctrlKey) && (e.key === 'u' || e.key === 'U') && S.warp) { e.preventDefault(); quantizeMarkers(); return; }
-  if (!e.metaKey && !e.ctrlKey && (e.key === 'w' || e.key === 'W') && S.full) { zoomWhole(); return; }
+  if (!e.metaKey && !e.ctrlKey && e.key === '0' && S.full) { zoomWhole(); return; }
+  if (!e.metaKey && !e.ctrlKey && !e.altKey && !e.target.matches('input,textarea,select') && S.full && PAD_KEYS.includes(e.key.toLowerCase())) { e.preventDefault(); padHit(PADS[PAD_KEYS.indexOf(e.key.toLowerCase())][0]); return; }
   if (S.info && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key) && arrowKey(e)) { e.preventDefault(); return; }
   if ((e.metaKey || e.ctrlKey) && (e.key === 'i' || e.key === 'I') && S.warp) { e.preventDefault(); warpAtPlayhead(e.altKey); return; }
   if ((e.metaKey || e.ctrlKey) && (e.key === 'a' || e.key === 'A') && S.info && S.full) { e.preventDefault(); S.sel = 'cursor'; S.selRange = [beatAt(0), beatAt(S.full.dur)]; S.cursor = S.selRange[0]; draw(); updateHdr(); return; }
-  if (!e.metaKey && !e.ctrlKey && (e.key === 'z' || e.key === 'Z') && S.selRange) { S.zoomStack = (S.zoomStack || []).concat([[S.p0, S.span]]); zoomTo(S.selRange[0], S.selRange[1] - S.selRange[0]); return; }
-  if (!e.metaKey && !e.ctrlKey && (e.key === 'x' || e.key === 'X') && (S.zoomStack || []).length) { const [p, sp] = S.zoomStack.pop(); zoomTo(p, sp); return; }
+  if (!e.metaKey && !e.ctrlKey && (e.key === '=' || e.key === '+') && S.selRange) { S.zoomStack = (S.zoomStack || []).concat([[S.p0, S.span]]); zoomTo(S.selRange[0], S.selRange[1] - S.selRange[0]); return; }
+  if (!e.metaKey && !e.ctrlKey && (e.key === '-' || e.key === '_') && (S.zoomStack || []).length) { const [p, sp] = S.zoomStack.pop(); zoomTo(p, sp); return; }
   if ((e.metaKey || e.ctrlKey) && (e.key === 'l' || e.key === 'L')) { e.preventDefault(); if (S.info) loopSelection(); return; }
   if (e.code === 'Space') { e.preventDefault(); S.playing ? stop() : play(); }
   else if (e.key === 'k' || e.key === 'K') toggleClick();
