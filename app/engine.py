@@ -551,7 +551,7 @@ def _pick_drop(bars, P, prm):
     return i, bool(flat and i <= 1)
 
 
-DROP_CHORD_PHASE = False  # Andy 2026-12-12 06:45 idea; OFF: on the 10 test songs it moved 2 right Drops (blues chords change ahead of the 1)
+DROP_CHORD_PHASE = True  # Andy 2026-12-12 06:45/06:53: chords as a tie-breaker only (alone they moved 2 right Drops: blues chords change ahead of the 1)
 DROP_GROOVE = True      # Andy 2026-12-12 06:26: the Drop = the first downbeat where kick, bass and other all come in
                         # and establish the groove that lasts more than 8 bars (a build-up or a fill bar doesn't count)
 
@@ -615,7 +615,10 @@ def suggest_drop(song: Path, beats, downs):
     i, flat = _pick_drop(bars, P, drop_params(song))
     t = float(bars[i])
     if DROP_GROOVE:
-        k = _groove_drop(beats, downs, _beat_levels(song, beats), _chord_phase(song, beats))
+        import numpy as np
+        dph = {int(np.argmin(abs(np.asarray(beats) - x))) % 4 for x in list(downs)[:3]}
+        # Andy 2026-12-12 06:53: chords are one more voice; they only get a say when the bar finder disagrees with itself
+        k = _groove_drop(beats, downs, _beat_levels(song, beats), _chord_phase(song, beats) if len(dph) > 1 else None)
         if k is not None:
             return float(beats[k]), "groove finder", flat
     if DROP_REFINE:
