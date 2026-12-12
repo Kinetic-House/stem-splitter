@@ -194,6 +194,8 @@ class H(BaseHTTPRequestHandler):
             elif u.path == "/api/song/key":
                 import keys
                 self._json(keys.pick(body["rel"], body["key"]))
+            elif u.path == "/api/sections":
+                self._json(E.sections_start(body.get("rels")))
             elif u.path == "/api/keycheck":
                 import keys
                 self._json(keys.start(body.get("rels")))

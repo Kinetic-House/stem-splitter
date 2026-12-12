@@ -866,6 +866,37 @@ def cut_sections(song: Path, moved: bool = False) -> list:
     return flag
 
 
+def sections_start(rels=None):
+    """'Make tonA/tonB loops' for songs already done (ADR 0073). Background job like the key check."""
+    if JOB["running"]:
+        raise RuntimeError("a run is already going")
+    rels = rels or [x["rel"] for x in tray() if x["st"] == "done"]
+
+    def run():
+        JOB.update(running=True, log=[], step="Section loops", song="", done=0, total=len(rels), error=None, kind="sections")
+        n_cut = n_flag = 0
+        try:
+            for r in rels:
+                s = rel_to_path(r)
+                JOB.update(song=s.name)
+                try:
+                    fl = cut_sections(s)
+                    x = next((t for t in tray() if t["rel"] == r), None)
+                    if x is not None:
+                        keep = [f for f in x.get("flags", []) if not f.startswith("tonA/tonB")]
+                        tray_update(r, flags=keep + fl, **({"reviewed": False} if fl else {}))
+                    n_flag += bool(fl)
+                    n_cut += bool(stem_path(s, "tonA"))
+                except Exception as e:  # noqa: BLE001
+                    _log(f"Section loops skipped {s.name}: {e}")
+                JOB["done"] += 1
+            _log(f"Section loops: {n_cut} songs cut, {n_flag} flagged (parts too alike)")
+        finally:
+            JOB["running"] = False
+    threading.Thread(target=run, daemon=True).start()
+    return {"songs": len(rels)}
+
+
 def approve_fills(rels):
     """Andy approves the proposed fill cuts (one song or a list)."""
     n = 0
