@@ -81,7 +81,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #wavewrap{flex:1 1 auto;position:relative;min-width:0;display:flex;flex-direction:column}
 #chglist{display:none;position:absolute;right:0;top:30px;z-index:50;background:#2b2b2b;border:1px solid #555;border-radius:4px;padding:8px 10px;min-width:240px;font-size:12px;color:#ddd;white-space:nowrap;box-shadow:0 4px 14px #0008}
 #chglist.open{display:block}#chglist div{padding:2px 0}#chglist b{display:block;margin-bottom:4px;color:#fff}
-#savewrap{display:inline-flex;visibility:hidden}#savewrap.on{visibility:visible}#savewrap #savebtn{border-radius:4px 0 0 4px}#savewrap #savemenu{border-radius:0 4px 4px 0;margin-left:1px;padding:0 5px}
+#savewrap{display:inline-flex;visibility:hidden}#savewrap.on{visibility:visible}#nextbtn{display:none;margin-left:4px}#nextbtn.on{display:inline-block}#savewrap #savebtn{border-radius:4px 0 0 4px}#savewrap #savemenu{border-radius:0 4px 4px 0;margin-left:1px;padding:0 5px}
 #chglist #revertbtn{margin-top:8px;width:100%}
 /* transport in Live 12's style: plain white glyphs on the grey bar, Play lights green while playing */
 .transport{display:inline-flex;gap:2px;background:none;padding:0;border-radius:3px}
@@ -154,7 +154,6 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
   <div id="trhold" style="display:none"><span class="transport" id="trA" style="position:relative"><button class="tp" id="clickbtn" aria-pressed="false" aria-label="Metronome" title="Metronome (K): clicks on every beat of the grid, accent on each bar's 1"><svg width="18" height="10" viewBox="0 0 18 10" aria-hidden="true"><circle cx="4.5" cy="5" r="3.5" fill="currentColor"/><circle cx="13.5" cy="5" r="3" fill="none" stroke="currentColor" stroke-width="1.3"/></svg></button><button class="tp" id="clickmenu" style="width:16px" aria-label="Metronome settings" aria-expanded="false" title="Metronome volume"><svg width="9" height="7" viewBox="0 0 8 6" aria-hidden="true"><path d="M0 0h8L4 5z" fill="currentColor"/></svg></button><div id="clickpop"><label>Metronome volume<input type="range" id="clickvol" min="0" max="100" value="60" aria-label="Metronome volume"></label></div></span>
   <span class="transport" id="trB"><button class="tp" id="playbtn" title="Play from the selected marker (Space)" aria-label="Play"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5v11l9.5-5.5z" fill="currentColor"/></svg></button><button class="tp" id="stopbtn" title="Stop (Space)" aria-label="Stop"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="2.5" y="2.5" width="9" height="9" fill="currentColor"/></svg></button><span class="tsep"></span><button class="tp" id="loopbtn" aria-pressed="false" aria-label="Loop" title="Loop on/off (same as clicking the loop brace, or ⌘L)"><svg width="16" height="14" viewBox="0 0 16 14" aria-hidden="true"><path d="M3.5 9.5A4.5 4.5 0 0 1 8 2.5h3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 0l3.5 2.5L10 5z" fill="currentColor"/><path d="M12.5 4.5A4.5 4.5 0 0 1 8 11.5H5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6 9l-3.5 2.5L6 14z" fill="currentColor"/></svg></button></span></div>
   <div style="flex:1 1 20px"></div>
-  <button class="tb go" id="nextbtn" title="Confirm this song and open the next flagged one" style="min-height:30px">Confirm &amp; next</button>
   <button class="tb" id="tunebtn" title="Beat finder: the numbers that place the Drop, Intro, Starts, Pickups and Fills" style="min-height:30px">Beat finder</button>
   <button class="tb" id="cog" aria-label="Pipeline settings" title="Pipeline settings" style="min-height:30px;min-width:36px">⚙</button>
 </header>
@@ -694,7 +693,7 @@ function buildTrack() {
     <span style="flex:1"></span>
     ${m.fill && !(i.mark || {}).fill_ok && !S.dirty ? `<button class="tb primary" id="fillokbtn" title="Cut the (fill) file: the drum stem from the Fill's start to one bar after the downbeat it lands on. Play from the Fill first to check it.">✂ Approve fill</button>` : ''}
     <span class="grp">
-      <span id="savewrap" style="position:relative;margin-left:6px"><button class="tb go" id="savebtn">Save</button><button class="tb go" id="savemenu" aria-expanded="false" title="What changed, and Revert">▾</button><div id="chglist"></div></span>
+      <span id="savewrap" style="position:relative;margin-left:6px"><button class="tb go" id="savebtn">Save</button><button class="tb go" id="savemenu" aria-expanded="false" title="What changed, and Revert">▾</button><div id="chglist"></div></span><button class="tb" id="nextbtn" title="Confirm &amp; next: confirm this song (it teaches the beat finder) and open the next flagged one">Confirm ›</button>
     </span>
     ${i.beats_error ? `<span style="color:#ff9b9b">Beats: ${esc(i.beats_error)}</span>` : ''}
     </div>
@@ -1244,6 +1243,7 @@ function updateHdr() {
     st.textContent = barsBeats(S.span); st.style.color = ''; st.title = 'In view';
   }
   const ch = S.dirty ? changeList() : [];
+  if ($('#nextbtn')) { const x = trayOf(S.song); $('#nextbtn').classList.toggle('on', !!(x && (unsure(x) || x.auto))); }
   if ($('#savewrap')) { $('#savewrap').classList.toggle('on', !!ch.length); if (!ch.length) $('#chglist').classList.remove('open'); }
   if (ch.length && $('#savebtn')) { $('#savebtn').textContent = `Save · ${ch.length}`; $('#savebtn').title = 'Save: ' + ch.join(', '); $('#chglist').innerHTML = '<b>Not saved yet</b>' + ch.map((c) => `<div>• ${esc(c)}</div>`).join('') + '<button class="tb" id="revertbtn" title="Throw away the unsaved changes">Revert</button>'; }
   $('#hdrinfo').textContent = S.info && (S.info.flags || []).length ? '' : '';
@@ -1462,8 +1462,8 @@ addEventListener('click', async (ev) => { const b = ev.target.closest('#teachbtn
 addEventListener('click', (ev) => { if (ev.target.closest('#revertbtn')) revertSong(); });
 function revertSong() { if (S.song && confirm('Throw away the unsaved changes to this song?')) { S.dirty = false; openSong(S.song, true); } };
 addEventListener('click', (ev) => { if (ev.target.closest('#savebtn')) confirmSave(); });
-$('#nextbtn').onclick = async () => {
-  if (!S.song) return;
+document.addEventListener('click', async (e) => {
+  if (!e.target.closest('#nextbtn') || !S.song) return;
   await saveSong(true);
   // ADR 0071: the flagged song with the most look-alikes (same group and Drop problem) first, so each fix re-fixes the most
   const t = S.tray, i = t.findIndex((x) => x.rel === S.song), dir = (r) => r.slice(0, r.lastIndexOf('/'));
@@ -1473,7 +1473,7 @@ $('#nextbtn').onclick = async () => {
   pool.forEach((x) => { size[kind(x)] = (size[kind(x)] || 0) + 1; });
   const nx = pool.slice().sort((a, b) => size[kind(b)] - size[kind(a)])[0] || t[i + 1];
   if (nx) openSong(nx.rel); else toast('That was the last song.');
-};
+});
 // ---------- undo / redo: every edit (a drag, a key, a menu pick) is one step; ⌘Z undo, ⇧⌘Z redo ----------
 const snapNow = () => JSON.stringify([S.edit, S.warp, S.dirty]);
 let undoPre = null;
