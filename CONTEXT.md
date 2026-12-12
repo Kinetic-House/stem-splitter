@@ -65,6 +65,7 @@ Architecture decisions live in `docs/adr/`.
 - **Warp log**: The record on the 4TB of every file whose warp came back, with the name, BPM and trim it was warped at. A file needs warping when it has no entry or any of the three has changed (ADR 0032).
 - **Lesson**: A song whose Drop Andy saved or confirmed in review. Moved and confirmed Drops both count; the finder's numbers are fitted to all lessons (ADR 0071).
 - **Re-fix**: After a lesson, the app re-finds Drops on unconfirmed songs with a very similar error and shows "N songs re-fixed" with undo (ADR 0071).
+- **Preset**: A folder's whole recipe: Beat finder numbers plus Grid, Stems and Clips settings (not names). Each folder has its own copy; another folder can start from it (ADR 0071, 0072).
 - **Replace list**: Damaged files set aside by the health check before a batch. They aren't flags (ADR 0071).
 
 ## Scope
