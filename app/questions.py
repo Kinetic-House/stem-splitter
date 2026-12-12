@@ -285,7 +285,9 @@ def answer(rel: str, pick: str, value=None, prefix: str | None = None, topic: st
         q = _load()
         t = q.setdefault(prefix, {}).setdefault(tk, {"rels": [], "answers": {}, "status": "asking",
                                                      "next_at": PER_ROUND, "round": 1, "result": None})
-        t.setdefault("next_at", PER_ROUND)
+        if "next_at" not in t:  # a type from the old Questions tab: count on from its answers so far
+            t["next_at"] = (len(t["answers"]) // PER_ROUND + 1) * PER_ROUND
+            t["status"] = "asking" if t.get("status") not in ("learning", "result") else t["status"]
         t["answers"][rel] = {"pick": pick, "value": value, "at": time.strftime("%Y-%m-%d %H:%M")}
         if rel not in t["rels"]:
             t["rels"].append(rel)
