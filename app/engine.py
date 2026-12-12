@@ -1254,11 +1254,13 @@ def _asd_quick(f: Path):
         st = asd.stat()
     except OSError:
         return None
-    k = (str(asd), st.st_size, int(st.st_mtime))
+    if not _ASD_MEMO.get("_loaded"):  # kept on disk too, so a restart doesn't re-read every .asd
+        _ASD_MEMO.update(_read(STATE / "asd-memo.json", {}))
+        _ASD_MEMO["_loaded"] = True
+    k = f"{asd}|{st.st_size}|{int(st.st_mtime)}"
     if k not in _ASD_MEMO:
-        if len(_ASD_MEMO) > 4000:
-            _ASD_MEMO.clear()
         _ASD_MEMO[k] = read_asd(f)
+        _ASD_MEMO["_dirty"] = True
     return _ASD_MEMO[k]
 
 
@@ -1291,6 +1293,13 @@ def scan_rows(rels: list) -> dict:
             out[rel] = {"error": str(e)}
     if todo:
         OL.queue(todo)
+    if _ASD_MEMO.pop("_dirty", None):
+        try:
+            f = STATE / "asd-memo.json"
+            f.with_suffix(".tmp").write_text(json.dumps({k: v for k, v in list(_ASD_MEMO.items()) if not k.startswith("_") and v and "error" not in v}))
+            f.with_suffix(".tmp").replace(f)
+        except Exception:  # noqa: BLE001
+            pass
     return {"rows": out, "pending": len(todo)}
 
 

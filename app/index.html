@@ -2006,7 +2006,7 @@ let scanBusy = false, scanAgain = 0;
 async function scanRows() {
   if (scanBusy || !S.folder) return; const rels = [...tray.querySelectorAll('.lrow[data-rel]')].map((r) => r.dataset.rel).filter((r) => !rowInfo[r] || rowInfo[r].stale || !rowInfo[r].pk);
   if (!rels.length) return; scanBusy = true;
-  try { for (let i = 0; i < rels.length; i += 200) { const r = await api('/api/scan-rows', { rels: rels.slice(i, i + 200) }); Object.assign(rowInfo, r.rows); for (const k of Object.keys(r.rows)) delete pvInfo[k];
+  try { for (let i = 0; i < rels.length; i += 25) { const r = await api('/api/scan-rows', { rels: rels.slice(i, i + 25) }); Object.assign(rowInfo, r.rows); for (const k of Object.keys(r.rows)) delete pvInfo[k];
       drawMinis(); if (r.pending) { clearTimeout(scanAgain); scanAgain = setTimeout(scanRows, 2500); } } } catch (x) {} scanBusy = false;
 }
 const miniBar = (R) => ((R.mark || {}).meter === '3' ? 3 : 4);
