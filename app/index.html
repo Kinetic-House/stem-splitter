@@ -49,7 +49,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .flag{color:#ffb84d;font-size:10px}
 /* one song list (Andy 2026-12-12): Artist | Title | Key | BPM | Tags | 5 steps | Reason */
 .lrow{display:grid;grid-template-columns:var(--cols);align-items:center;width:100%;border:0;border-top:1px solid #262626;border-left:3px solid transparent;background:transparent;color:#e6e6e6;text-align:left;padding:0 8px 0 5px;min-height:26px;font-size:12px;cursor:pointer;column-gap:6px;min-width:var(--minw,0)}
-.lrow:hover{background:#2f2f2f}.lrow.cur{background:#3a3a3a;border-left-color:#ffa529}
+.lrow:hover{background:#2f2f2f}.lrow.lsel{outline:1px solid #ffa529;outline-offset:-1px}.lrow.cur{background:#3a3a3a;border-left-color:#ffa529}
 .lrow>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lhead{cursor:default;min-height:22px;font-size:11px;color:#8f8f8f;text-transform:uppercase;letter-spacing:.04em;border-top:0;position:sticky;top:0;background:#262626;z-index:1}.lhead:hover{background:#262626}
 .lhead [data-sort]{cursor:pointer}.lhead [data-sort]:hover{color:#ddd}
@@ -369,7 +369,7 @@ function renderTray() {
     <div class="lbody" style="flex:1 1 auto;overflow:auto;--cols:${cols};--minw:${colMin(cw)}px">
     <div class="lrow lhead"><span><input type="checkbox" id="tickall" ${allOn ? 'checked' : ''} aria-label="Tick all shown"></span>${hd('artist', 'Artist')}${hd('title', 'Title')}${hd('key', 'Key')}${hd('bpm', 'BPM')}<span style="position:relative">Tags<i class="colgrip" data-col="tags" title="Drag to resize"></i></span><span title="Grid · Split · Drop · Clips · Name">Steps</span><span id="reasonhd" data-sort="pile" title="The song's first open question. Click to sort: very unsure first">Question${S.lsort && S.lsort[0] === 'pile' ? (S.lsort[1] > 0 ? ' ▲' : ' ▼') : ''}</span><span class="pvh"><span class="pvin"><span title="Click a waveform to hear from that bar with the click. With the library framed: Space plays every marker, the pad keys (Q W E R / A S D F / Z X C V) play one, ↑ ↓ other song, 1 / 2 back / ahead 30 s, Esc stops.">Preview</span></span></span></div>
     ${S.libLoading ? '<div class="empty">Loading…</div>' : !S.folder ? '<div class="empty">Pick a folder on the left.</div>' : !rows.length ? '<div class="empty">No songs here.</div>' : rows.map((d) => { const x = trayOf(d.rel);
-      return `<div class="lrow ${S.song === d.rel ? 'cur' : ''} ${S.pv && S.pv.rel === d.rel ? 'pvrow' : ''}" data-rel="${esc(d.rel)}" title="${esc(d.name)}"><span><input type="checkbox" data-tick="${esc(d.rel)}" ${tick.has(d.rel) ? 'checked' : ''} aria-label="Tick ${esc(d.title)}"></span><span title="${esc(d.artist)}">${esc(d.artist)}</span><span title="${esc(d.title)}">${esc(d.title)}</span><span>${d.key ? `<span class="key">${esc(d.key)}</span>` : ''}</span><span class="bpm">${d.bpm ? (+d.bpm).toFixed(1) : ''}</span><span class="tags" title="${esc((d.tags || []).join(', '))}">${esc((d.tags || []).join(' · '))}</span>${stepBar(x)}<span title="${esc(x ? (x.flags || []).join('\n') : '')}">${why(x)}</span><span class="pvc"><canvas class="mini" data-mini="${esc(d.rel)}" title="Click to hear from this bar · Space: hear every marker · pad keys: that marker"></canvas></span></div>`; }).join('')}</div>`;
+      return `<div class="lrow ${S.song === d.rel ? 'cur' : ''} ${S.libRel === d.rel ? 'lsel' : ''} ${S.pv && S.pv.rel === d.rel ? 'pvrow' : ''}" data-rel="${esc(d.rel)}" title="${esc(d.name)}"><span><input type="checkbox" data-tick="${esc(d.rel)}" ${tick.has(d.rel) ? 'checked' : ''} aria-label="Tick ${esc(d.title)}"></span><span title="${esc(d.artist)}">${esc(d.artist)}</span><span title="${esc(d.title)}">${esc(d.title)}</span><span>${d.key ? `<span class="key">${esc(d.key)}</span>` : ''}</span><span class="bpm">${d.bpm ? (+d.bpm).toFixed(1) : ''}</span><span class="tags" title="${esc((d.tags || []).join(', '))}">${esc((d.tags || []).join(' · '))}</span>${stepBar(x)}<span title="${esc(x ? (x.flags || []).join('\n') : '')}">${why(x)}</span><span class="pvc"><canvas class="mini" data-mini="${esc(d.rel)}" title="Click to hear from this bar · Space: hear every marker · pad keys: that marker"></canvas></span></div>`; }).join('')}</div>`;
   const nb = tray.querySelector('.lbody'); if (nb) nb.scrollTop = top;
   const cs = tray.querySelector('#cogslot'); if (cs) cs.replaceWith(COG);
   placeLoopsBtn();
@@ -1992,7 +1992,7 @@ addEventListener('keydown', (e) => {
   const P = S.pv, k = e.key; let used = true;
   if (k === '1') pvJump(-30); else if (k === '2') pvJump(30);
   else if (k === 'ArrowLeft' || k === 'ArrowRight') { const have = PV_TAGS.filter((t) => P.I.src[t]); const i = have.indexOf(P.tag); const nt = have[(i + (k === 'ArrowRight' ? 1 : -1) + have.length) % have.length]; pvPlay(P.rel, nt); }  // Andy: a new stem restarts at its own clip Start
-  else if (k === 'ArrowUp' || k === 'ArrowDown') { const r = pvRows(), i = r.indexOf(P.rel), n = r[i + (k === 'ArrowDown' ? 1 : -1)]; if (n) { if (P.tour) pvTour(n); else pvPlay(n, P.tag); } }
+  else if (k === 'ArrowUp' || k === 'ArrowDown') { const r = pvRows(), i = r.indexOf(P.rel), n = r[i + (k === 'ArrowDown' ? 1 : -1)]; if (n) { setLibSel(n); if (P.tour) pvTour(n); else pvPlay(n, P.tag); } }
   else if (k === ' ' || k === 'Escape') pvStop();
   else used = false;
   if (used) { e.preventDefault(); e.stopImmediatePropagation(); }
@@ -2048,7 +2048,9 @@ function drawMinis() { tray.querySelectorAll('canvas.mini').forEach(drawMini); }
 (function miniTick() { if (S.pv && S.pv.a && !S.pv.a.paused) { const c = tray.querySelector(`canvas.mini[data-mini="${CSS.escape(S.pv.rel)}"]`); if (c) drawMini(c); } requestAnimationFrame(miniTick); })();
 tray.addEventListener('scroll', () => {}, true);
 addEventListener('resize', () => drawMinis());
-tray.addEventListener('mouseover', (e) => { const r = e.target.closest('.lrow[data-rel]'); if (r) S.libHover = r.dataset.rel; });
+// the selected library song gets its own orange frame; with the library framed, the keys go to it (Andy 23:38)
+function setLibSel(rel) { S.libRel = rel; tray.querySelectorAll('.lrow.lsel').forEach((r) => r.classList.remove('lsel')); const r = rel && tray.querySelector(`.lrow[data-rel="${CSS.escape(rel)}"]`); if (r) { r.classList.add('lsel'); r.scrollIntoView({ block: 'nearest' }); } }
+tray.addEventListener('click', (e) => { const r = e.target.closest('.lrow[data-rel]'); if (r && !e.target.closest('input')) setLibSel(r.dataset.rel); }, true);
 // the panel you clicked last gets a thin frame, like Live; keys go to it (Andy 23:31-23:32)
 const PANELS = '#lib,#track';  // Andy 23:37: one frame round the whole top (library) or bottom (song view)
 function setPanel(el) { document.querySelectorAll('.pactive').forEach((x) => x !== el && x.classList.remove('pactive')); if (el) el.classList.add('pactive'); S.libActive = !!(el && el.id === 'lib'); }
@@ -2063,7 +2065,7 @@ addEventListener('pointerdown', (e) => { const el = e.target.closest(PANELS); if
 tray.addEventListener('click', (e) => {
   const cv = e.target.closest('canvas.mini'); if (!cv) return; e.stopImmediatePropagation(); const rel = cv.dataset.mini, R = rowInfo[rel]; if (!R || !cv._range) return;
   const [t0, t1] = cv._range, r = cv.getBoundingClientRect(), t = t0 + ((e.clientX - r.left) / r.width) * (t1 - t0), m = miniM(R), bar = miniBar(R);
-  S.libRel = rel; pvPlay(rel, 'ful', m.length >= 2 ? pvSec(m, Math.floor(pvBeat(m, t) / bar + 1e-6) * bar) : t);
+  setLibSel(rel); pvPlay(rel, 'ful', m.length >= 2 ? pvSec(m, Math.floor(pvBeat(m, t) / bar + 1e-6) * bar) : t);
 }, true);
 // the tour: Intro, Pickup, Drop, Section, fills and loops in song order, about 2 bars each with the click
 async function pvTour(rel) {
@@ -2076,18 +2078,20 @@ async function pvTour(rel) {
     return { label: lab, t0: id === 'pickup' ? BS(a, -1) : a, t1: BS(a, 2) };
   }).filter((x) => x.t1 > x.t0);
   if (!stops.length) return toast('No markers on this song yet');
-  S.libRel = rel; await pvPlay(rel, 'ful', Math.max(0, stops[0].t0)); if (S.pv) { S.pv.tour = { stops, i: 0 }; S.pv.loop = null; S.pv.end = null; } toast(stops[0].label, 1500);
+  setLibSel(rel); await pvPlay(rel, 'ful', Math.max(0, stops[0].t0)); if (S.pv) { S.pv.tour = { stops, i: 0 }; S.pv.loop = null; S.pv.end = null; } toast(stops[0].label, 1500);
 }
 function pvPad(rel, id) {
   const R = rowInfo[rel]; if (!R) return; const x = miniMarks(R).find((y) => y[0] === id); if (!x) return toast(`No ${PADS.find((p) => p[0] === id)[1]} on this song`);
-  S.libRel = rel; const [, , , a, b] = x;
+  setLibSel(rel); const [, , , a, b] = x;
   pvPlay(rel, 'ful', a).then(() => { if (S.pv && b != null) S.pv.loop = [a, b]; });
 }
-const libRel = () => (S.pv && S.pv.rel) || S.libRel || S.libHover;
+const libRel = () => S.libRel || (S.pv && S.pv.rel) || S.song;
 addEventListener('keydown', (e) => {
   if (!S.libActive || e.metaKey || e.ctrlKey || e.altKey || e.target.matches('input,select,textarea')) return;
   const rel = libRel(); if (!rel) return;
   if (e.key === ' ') { e.preventDefault(); e.stopImmediatePropagation(); if (S.pv && !S.pv.a.paused) pvStop(); else pvTour(rel); return; }
+  if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !(S.pv && !S.pv.a.paused)) { const r = [...tray.querySelectorAll('.lrow[data-rel]')].map((x) => x.dataset.rel), i = r.indexOf(rel), n = r[i < 0 ? 0 : i + (e.key === 'ArrowDown' ? 1 : -1)]; e.preventDefault(); e.stopImmediatePropagation(); if (n) setLibSel(n); return; }
+  if (e.key === 'Enter' && !(S.pv && !S.pv.a.paused)) { e.preventDefault(); e.stopImmediatePropagation(); openSong(rel); return; }
   if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && S.pv && S.pv.tour) { const r = pvRows(), i = r.indexOf(S.pv.rel), n = r[i + (e.key === 'ArrowDown' ? 1 : -1)]; e.preventDefault(); e.stopImmediatePropagation(); if (n) { pvRow(n); pvTour(n); } return; }
   const i = PAD_KEYS.indexOf(e.key.toLowerCase()); if (i < 0 || !PADS[i][0]) return;
   e.preventDefault(); e.stopImmediatePropagation(); pvPad(rel, PADS[i][0]);
