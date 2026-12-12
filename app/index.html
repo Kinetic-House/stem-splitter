@@ -209,6 +209,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const api = async (path, body) => {
+  if (body !== undefined && !/^\/api\/(song\/save|questions\/answer|cut\/predict|sections|song\/key)/.test(path)) for (const k in preInfo) delete preInfo[k]; // a fix or setting may change other songs
   const r = await fetch(path, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Stem-App': '1' }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({ error: 'bad reply (' + r.status + ')' }));
   if (!r.ok || j.error) throw new Error(j.error || r.statusText);
@@ -978,6 +979,20 @@ let actx = null;
 const audioCache = {};
 // only the open song (and the one loaded ahead) stay unpacked: each file is ~100 MB once decoded, and keeping every
 // opened song made each next open slower (Andy 23:15)
+var preInfo = {}; // rel -> the next song's quick details, fetched while Andy works on the current one
+// When a song with a question opens, quietly load the next song that needs an answer once this one is unpacked (Andy 23:18)
+async function preloadNext(cur) {
+  if (S.song !== cur || !unsure(trayOf(cur))) return;
+  if (!S.qs) await refreshQs().catch(() => {});
+  const order = (S.qs && S.qs.order) || [], i = order.indexOf(cur);
+  const nx = order.slice(i + 1).concat(order.slice(0, Math.max(0, i))).find((r) => r !== cur && unsure(trayOf(r)));
+  if (!nx || S.song !== cur) return;
+  try {
+    const info = preInfo[nx] || (preInfo[nx] = await api('/api/song?fast=1&rel=' + encodeURIComponent(nx)));
+    const files = [nx, ...info.stems.map((st) => st.rel)];
+    for (const r of files) { if (S.song !== cur) return; audioKeep.add(r); await decode(r); }
+  } catch (x) { delete preInfo[nx]; }
+}
 const audioKeep = new Set();
 function pruneAudio(keep) {
   audioKeep.clear(); for (const r of keep) audioKeep.add(r);
@@ -1011,7 +1026,8 @@ async function openSong(rel, keepView) {
     // the quick song details first (no beat finding), so the waveform shows as soon as it's decoded; the beats
     // (and a suggested Drop on a song the batch hasn't reached, ~5 s) follow and redraw (Andy 2026-12-12 02:40)
     audioKeep.add(rel);
-    const [info, full] = await Promise.all([api('/api/song?fast=1&rel=' + encodeURIComponent(rel)), decode(rel)]);
+    const pre = preInfo[rel]; delete preInfo[rel];
+    const [info, full] = await Promise.all([pre ? Promise.resolve(pre) : api('/api/song?fast=1&rel=' + encodeURIComponent(rel)), decode(rel)]);
     if (S.song !== rel) return;
     S.info = info; S.full = full; S.stemAudio = {};
     pruneAudio([rel, ...info.stems.map((st) => st.rel)]);
@@ -1019,7 +1035,7 @@ async function openSong(rel, keepView) {
     S.sel = 'drop';
     if (!keepView) { S.p0 = -8; S.span = 40; }
     buildTrack(); draw(); loadQ(rel).then(() => reviewStart(rel));
-    for (const st of info.stems) decode(st.rel).then((a) => { if (S.song === rel) { S.stemAudio[st.tag] = a; draw(); } }).catch(() => {});
+    Promise.allSettled(info.stems.map((st) => decode(st.rel).then((a) => { if (S.song === rel) { S.stemAudio[st.tag] = a; draw(); } }))).then(() => preloadNext(rel));
     api('/api/song?rel=' + encodeURIComponent(rel)).then((i2) => { if (S.song !== rel || S.info !== info) return;
       for (const k of ['beats', 'downs', 'suggested', 'tempo_note', 'beats_error']) if (i2[k] !== undefined) info[k] = i2[k];
       if (pvInfo[rel] && i2.beats) pvFromBeats(pvInfo[rel], i2); draw(); }).catch(() => {});
