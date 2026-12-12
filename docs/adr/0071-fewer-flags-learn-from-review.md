@@ -27,6 +27,16 @@ Drop tempo, 1 drift), 12 on stems, and 67 damaged files. Of the 37 mismatches, n
 7. **Review shows the most look-alikes first.** Confirm & next starts with the flagged song that has the most
    similar unconfirmed songs, so each fix re-fixes the biggest cluster.
 
+8. **Presets per folder.** Every folder's learned numbers are a preset any folder can start from. The batch asks
+   "Start from", pre-selecting the closest folder by song behaviour. A folder that starts from another's preset
+   gets its own copy; its fixes don't change the original.
+9. **Re-fixed songs clear their flag** when the new Drop is clear, keeping a small "auto" mark that review can visit.
+10. **Drift isn't a flag.** The warp markers already follow drift. Tempo moving at the Drop gets an automatic warp
+    marker on the Drop's hit. A song is flagged only when its markers miss the drum hits. Both thresholds are
+    Grid settings in ms: drift tolerance (default 30 ms) and "flag if off the drums by" (default 20 ms).
+11. **A silent vox means Instrumental.** The stem goes to _Silent stems to check as before, the song is tagged
+    Instrumental, and it isn't flagged.
+
 ## Consequences
 
 Expected flags on a Motown-like folder drop from about 350 to the Drop cases left after a few fixes, plus
