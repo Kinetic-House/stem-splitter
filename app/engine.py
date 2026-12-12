@@ -218,6 +218,76 @@ def songs_under(rel: str):
     return out
 
 
+_LIB_BPM = {}
+
+
+def parse_song_name(stem: str):
+    """Artist, title and key from the file names the library uses: 'Artist - Title - Key (ful)' (Motown),
+    'Key - BPM - Artist - Song' (Mixed In Key) and '118_A#m Artist - Song (ful)' (exports)."""
+    s = re.sub(r"\s*\((ful|drm|vox|ton|fill)\)$", "", stem).strip()
+    m = re.match(r"^([A-G][#b]?m?) - (\d+(?:\.\d+)?) - (.+?) - (.+)$", s)
+    if m:
+        return {"artist": m[3], "title": m[4], "key": m[1], "bpm_name": float(m[2])}
+    m = re.match(r"^(\d+(?:\.\d+)?)_([A-G][#b]?m?|x) (.+?) - (.+)$", s)
+    if m:
+        return {"artist": m[3], "title": m[4], "key": "" if m[2] == "x" else m[2], "bpm_name": float(m[1])}
+    m = re.match(r"^x_x (.+?) - (.+)$", s)
+    if m:
+        return {"artist": m[1], "title": m[2], "key": ""}
+    m = re.match(r"^(.+?) - (.+) - ([A-G][#b]?m?)$", s)
+    if m:
+        return {"artist": m[1], "title": m[2], "key": m[3]}
+    a, _, t = s.partition(" - ")
+    return {"artist": a if t else "", "title": t or s, "key": key_of(stem)}
+
+
+def _folder_bpms(folder: Path):
+    """Tempo per song from the folder's Beat This cache (straight-line fit), cached until the cache changes."""
+    cf = _aps().undo_dir(folder) / "beats-cache.pkl"
+    if not cf.exists():
+        return {}
+    mt = cf.stat().st_mtime
+    hit = _LIB_BPM.get(str(folder))
+    if hit and hit[0] == mt:
+        return hit[1]
+    out = {}
+    try:
+        cache = pickle.loads(cf.read_bytes())
+        fit = _fp().fit_tempo
+        for name, (b, _d) in cache.items():
+            try:
+                out[name] = round(float(fit(b)), 2)
+            except Exception:  # noqa: BLE001
+                pass
+    except Exception:  # noqa: BLE001
+        return {}
+    _LIB_BPM[str(folder)] = (mt, out)
+    return out
+
+
+def library(rel: str):
+    """Andy 2026-12-12: one song list per folder (subfolders included) with artist, title, key, BPM and tags."""
+    import tuning
+    rels = songs_under(rel)
+    gdata = _read(tuning.GROUPS, {})
+    gsong = {}
+    for v in gdata.values():
+        for r, t in (v.get("songs") or {}).items():
+            if t.get("group") and t.get("group") != "Not measured":
+                gsong[r] = [x.strip() for x in t["group"].split(" · ") if x.strip()]
+    bpms = {}
+    out = []
+    for r in rels:
+        p = rel_to_path(r)
+        if p.parent not in bpms:
+            bpms[p.parent] = _folder_bpms(p.parent)
+        d = parse_song_name(p.stem)
+        bpm = bpms[p.parent].get(p.name) or d.pop("bpm_name", None)
+        d.pop("bpm_name", None)
+        out.append({"rel": r, "name": p.name, **d, "bpm": bpm, "tags": gsong.get(r, [])})
+    return {"rel": rel, "songs": out}
+
+
 # ---------- prep tray ----------
 def tray():
     return _read(STATE / "tray.json", [])
@@ -838,11 +908,14 @@ def recover():
     threading.Thread(target=later, daemon=True).start()
 
 
-def start_batch(answers: dict):
+def start_batch(answers: dict, only=None):
+    """only: the songs to run (Andy 2026-12-12: Start runs the open folder's waiting songs, or the ticked ones)."""
+    if only:
+        tray_add(only)
     with LOCK:
         if JOB["running"]:
             raise RuntimeError("a run is already going")
-        todo = [x["rel"] for x in tray() if x["st"] in ("waiting", "queued", "failed")]
+        todo = [x["rel"] for x in tray() if x["st"] in ("waiting", "queued", "failed") and (not only or x["rel"] in set(only))]
         if not todo:
             raise RuntimeError("nothing waiting in the tray")
         a = dict(DEFAULT_ANSWERS)

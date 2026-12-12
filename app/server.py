@@ -58,6 +58,8 @@ class H(BaseHTTPRequestHandler):
                 self._json(E.tree())
             elif u.path == "/api/ls":
                 self._json(E.ls(q.get("rel", "")))
+            elif u.path == "/api/library":
+                self._json(E.library(q.get("rel", "")))
             elif u.path == "/api/songs-under":
                 self._json({"rels": E.songs_under(q.get("rel", ""))})
             elif u.path == "/api/tray":
@@ -130,7 +132,7 @@ class H(BaseHTTPRequestHandler):
             elif u.path == "/api/tray/remove":
                 self._json({"tray": E.tray_remove(body.get("rels", []))})
             elif u.path == "/api/batch":
-                E.start_batch(body.get("answers", {}))
+                E.start_batch(body.get("answers", {}), body.get("rels"))
                 self._json({"ok": True})
             elif u.path == "/api/export":
                 E.start_export(body.get("answers", {}))

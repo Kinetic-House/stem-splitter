@@ -46,6 +46,20 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .trow.cur{background:#3a3a3a;border-left-color:#ffa529}
 .trow .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .flag{color:#ffb84d;font-size:10px}
+/* one song list (Andy 2026-12-12): Artist | Title | Key | BPM | Tags | 5 steps | Reason */
+.lrow{display:grid;grid-template-columns:26px minmax(0,1.1fr) minmax(0,1.5fr) 44px 54px minmax(0,.9fr) repeat(5,42px) minmax(0,1.6fr);align-items:center;width:100%;border:0;border-top:1px solid #262626;border-left:3px solid transparent;background:transparent;color:#e6e6e6;text-align:left;padding:0 8px 0 5px;min-height:26px;font-size:12px;cursor:pointer;column-gap:6px}
+.lrow:hover{background:#2f2f2f}.lrow.cur{background:#3a3a3a;border-left-color:#ffa529}
+.lrow>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lhead{cursor:default;min-height:22px;font-size:10px;color:#8f8f8f;text-transform:uppercase;letter-spacing:.04em;border-top:0;position:sticky;top:0;background:#262626;z-index:1}.lhead:hover{background:#262626}
+.lhead [data-sort]{cursor:pointer}.lhead [data-sort]:hover{color:#ddd}
+.lrow .key{font-size:11px;color:#ddd;background:#3a3a3a;border-radius:3px;padding:0 5px;justify-self:start}
+.lrow .bpm{font-variant-numeric:tabular-nums;color:#bdbdbd}
+.lrow .tags{font-size:10px;color:#9fb4c8}
+.lrow .why{font-size:11px;color:#ffb84d}.lrow .why.bad{color:#ff8b8b}.lrow .why.fill{color:#7fb2ff}
+.lrow input{margin:0;accent-color:#ffa529}
+.sc{font-size:12px;text-align:center;color:#555}.sc.ok{color:#5fd16f}.sc.chk{color:#ffa529;font-size:10px;font-weight:600}.sc.bad{color:#ff6b6b}.sc.run{color:#7fb2ff}
+.ltabs{display:flex;gap:2px;align-items:center}.ltab{border:0;background:transparent;color:#a3a3a3;padding:3px 9px;border-radius:12px;font-size:12px;min-height:24px;cursor:pointer}
+.ltab:hover{background:#333;color:#eee}.ltab.on{background:#4a4a4a;color:#fff}.ltab b{font-weight:600;color:#ddd;margin-left:3px;font-variant-numeric:tabular-nums}.ltab.warn b{color:#ffb84d}.ltab.bad b{color:#ff8b8b}.ltab.fill b{color:#7fb2ff}
 .st{font-size:10px;color:#6f6f6f}
 .st.ok{color:#8fd18f}.st.run{color:#7fb2ff}.st.chk{color:#ffa529}.st.bad{color:#ff7b7b}
 #jobline{padding:4px 10px;font-size:11px;color:#a3a3a3;border-top:1px solid #222;display:flex;gap:8px;align-items:center}
@@ -151,8 +165,8 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
     <div id="panes" style="height:230px">
       <div id="tree" style="flex:0 0 200px;padding:4px 0"></div>
       <div class="vsplit" data-k="treeW" role="separator" aria-orientation="vertical" title="Drag to resize"></div>
-      <div id="files" style="flex:0 0 320px"></div>
-      <div class="vsplit" data-k="filesW" role="separator" aria-orientation="vertical" title="Drag to resize"></div>
+      <div id="files" style="display:none"></div>
+      <div class="vsplit" data-k="filesW" role="separator" aria-orientation="vertical" style="display:none"></div>
       <div id="tray"></div>
     </div>
     <div id="jobline"></div>
@@ -198,7 +212,7 @@ async function loadTree() {
 }
 const FOLDER_SVG = (c) => `<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="${c}"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>`;
 function renderTree() {
-  $('#tree').innerHTML = S.tree.map((f) => `<button class="frow ${f.rel === S.folder ? 'cur' : ''}" draggable="true" data-rel="${esc(f.rel)}" title="Drag into the prep tray to add every song in it" style="padding-left:${8 + f.depth * 14}px">${FOLDER_SVG(f.rel === S.folder ? '#ffa529' : '#7a9cc6')}<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(f.name)}</span></button>`).join('');
+  $('#tree').innerHTML = S.tree.map((f) => `<button class="frow ${f.rel === S.folder ? 'cur' : ''}" draggable="true" data-rel="${esc(f.rel)}" title="Show this folder's songs (subfolders included)" style="padding-left:${8 + f.depth * 14}px">${FOLDER_SVG(f.rel === S.folder ? '#ffa529' : '#7a9cc6')}<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(f.name)}</span></button>`).join('');
   const parts = S.folder ? S.folder.split('/') : [];
   const crumbs = [['Volumes', null], [S.rootName.split('/').slice(-2, -1)[0] || '', null], [S.rootName.split('/').pop(), '']].concat(parts.map((p, i) => [p, parts.slice(0, i + 1).join('/')]));
   const W = (S.watch || {}).folders || [], on = W.includes(S.folder);
@@ -208,8 +222,11 @@ function renderTree() {
 async function openFolder(rel) {
   S.folder = rel; localStorage.setItem('folder', rel); S.picked = []; S.anchor = null;
   renderTree();
+  S.lib = []; S.ticked = new Set(); S.libLoading = !!rel; S.trayKey = null; renderTray();
   const r = await api('/api/ls?rel=' + encodeURIComponent(rel));
   S.files = r.files; renderFiles();
+  if (rel) { try { const L = await api('/api/library?rel=' + encodeURIComponent(rel)); if (S.folder === rel) S.lib = L.songs; } catch (x) { toast(x.message); } }
+  S.libLoading = false; S.trayKey = null; renderTray();
 }
 function inTray(rel) { return S.tray.some((x) => x.rel === rel); }
 function renderFiles() {
@@ -255,49 +272,83 @@ async function trayAdd(rels) {
   if (!rels.length) return toast('No songs in that folder.');
   const r = await api('/api/tray/add', { rels }); S.tray = r.tray; renderTray(); renderFiles(); toast(`${rels.length} song${rels.length > 1 ? 's' : ''} in the tray`);
 }
-function stepCell(x, k) {
-  const v = (x.steps || {})[k];
-  if (x.st === 'failed' && !v) return '<span class="st bad">–</span>';
-  if (k === 'drop' && x.st === 'done' && (x.flags || []).length && !x.reviewed) return '<span class="st chk">check</span>';
-  if (k === 'name') return x.exported ? '<span class="st ok">✓</span>' : '<span class="st">–</span>';
-  if (v === 'ok') return '<span class="st ok">✓</span>';
-  if (v === 'failed') return '<span class="st bad">✕</span>';
-  if (x.st === 'running') return '<span class="st run">●</span>';
-  return `<span class="st">${x.st === 'queued' && k === 'check' ? 'queued' : x.st === 'waiting' && k === 'check' ? 'wait' : '–'}</span>`;
+function trayOf(rel) { return S.trayMap ? S.trayMap[rel] : S.tray.find((x) => x.rel === rel); }
+const isDamaged = (x) => x && x.st === 'failed' && (x.flags || []).some((f) => /damaged|can't decode|can't read/.test(f));
+function songState(x) { // which filter tab a song belongs to
+  if (!x || ['waiting', 'queued'].includes(x.st)) return 'waiting';
+  if (x.st === 'running') return 'running';
+  if (isDamaged(x)) return 'damaged';
+  if (x.st === 'failed') return 'failed';
+  if (unsure(x)) return 'unsure';
+  return 'ready';
 }
-const unsure = (x) => x.st === 'done' && (x.flags || []).length && !x.reviewed;
+const startable = (r) => { const x = trayOf(r); return !x || ['waiting', 'failed'].includes(x.st) && !isDamaged(x); };
+function startRels() { const lib = (S.lib || []).map((d) => d.rel); const t = lib.filter((r) => (S.ticked || new Set()).has(r)); return (t.length ? t : lib).filter(startable); }
+function stepCell(x, k) {
+  const c = (cls, txt, tip) => `<span class="sc ${cls}" title="${tip}">${txt}</span>`, name = { grid: 'Grid', split: 'Split', drop: 'Drop', clips: 'Clips', name: 'Name' }[k];
+  if (!x) return c('', '·', name + ': not started');
+  const v = (x.steps || {})[k];
+  if (k === 'drop' && x.st === 'done' && (x.flags || []).length && !x.reviewed) return c('chk', 'CHECK', 'Drop: needs your check');
+  if (k === 'name') return x.exported ? c('ok', '✓', 'Exported') : c('', '·', 'Not exported yet');
+  if (v === 'ok') return c('ok', '✓', name + ': done');
+  if (v === 'failed' || (x.st === 'failed' && !v && k === 'grid')) return c('bad', '✕', name + ': failed');
+  if (x.st === 'running') return c('run', '●', name + ': running');
+  return c('', '·', name + ': not yet');
+}
+const unsure = (x) => x && x.st === 'done' && (x.flags || []).length && !x.reviewed;
 function renderTray() {
-  const waiting = S.tray.filter((x) => ['waiting', 'failed'].includes(x.st)).length;
-  const nUnsure = S.tray.filter(unsure).length, nDone = S.tray.filter((x) => x.st === 'done' && !x.exported).length;
-  const run = S.job.running;
-  const nDamaged = S.tray.filter((x) => x.st === 'failed' && (x.flags || []).some((f) => /damaged|can't decode|can't read/.test(f))).length;
-  const nFill = S.tray.filter((x) => x.fill_pending).length;
-  const rows = S.tray.filter((x) => (!S.unsureOnly || unsure(x)) && (!S.fillOnly || x.fill_pending));
-  tray.innerHTML = `<div style="display:flex;align-items:center;gap:6px;padding:6px 10px;flex-wrap:wrap">
-    <span class="cap" style="flex:1 1 auto">Prep tray · ${S.tray.length} songs${((S.watch || {}).folders || []).length ? ` · watching ${S.watch.folders.length} folder${S.watch.folders.length > 1 ? 's' : ''}` : ''}${((S.watch || {}).waiting_key || []).length ? ` · <span style="color:#ffb84d" title="${esc(S.watch.waiting_key.join('\n'))}">${S.watch.waiting_key.length} waiting for a Mixed In Key key</span>` : ''}</span>
-    <button class="tb ${S.unsureOnly ? 'on' : ''}" id="unsurebtn" aria-pressed="${S.unsureOnly}" title="Songs the batch was unsure about" style="${S.unsureOnly ? '' : 'color:#ffb84d'}">⚑ Unsure ${nUnsure}</button>
-    ${nDamaged ? `<a class="tb" href="/api/damaged.csv" download style="color:#ff9b9b;text-decoration:none;display:inline-flex;align-items:center" title="Damaged files the app refused: replace them, then add them again">Damaged list (${nDamaged})</a>` : ''}
-    ${nFill || S.fillOnly ? `<button class="tb ${S.fillOnly ? 'on' : ''}" id="fillsbtn" aria-pressed="${!!S.fillOnly}" title="Songs with a fill waiting for your OK before its (fill) file is cut" style="${S.fillOnly ? '' : 'color:#7fb2ff'}">✂ Fills to approve ${nFill}</button>` : ''}
-    <button class="tb" id="clearbtn" title="Remove finished or waiting songs from the tray" ${run ? 'disabled' : ''}>Clear</button>
-    <button class="tb" id="keycheckbtn" ${run || !S.tray.some((x) => x.st === 'done') ? 'disabled' : ''} title="Check the keys of the finished songs with Keysh (second opinion to Mixed In Key). Songs it is unsure about get ⚑ and a multiple-choice pick in the song view.">Check keys</button>
-    <button class="tb" id="exportbtn" ${run || !nDone ? 'disabled' : ''} title="Rename and tag the finished songs">Export batch</button>
-    <button class="tb primary" id="startbtn" ${run || !waiting ? 'disabled' : ''}>Start extracting${waiting ? ' (' + waiting + ')' : ''}</button></div>
-    <div style="display:grid;grid-template-columns:minmax(0,1fr) repeat(5,40px);padding:0 10px 4px;font-size:9px;color:#8f8f8f;text-transform:uppercase;letter-spacing:.05em"><span>Song</span><span>Grid</span><span>Split</span><span>Drop</span><span>Clips</span><span>Name</span></div>
-    <div style="flex:1 1 auto;overflow:auto">${rows.map((x) => `<button class="trow ${S.song === x.rel ? 'cur' : ''}" data-rel="${esc(x.rel)}" title="${esc(unsure(x) ? 'Unsure: ' + x.flags.join('; ') : x.st === 'failed' ? (x.flags || []).join('; ') : x.st)}">
-      <span class="nm">${esc(x.name)} ${x.fill_pending ? '<span class="flag" style="color:#7fb2ff">✂ fill to approve</span>' : ''}${unsure(x) ? `<span class="flag">⚑ ${esc(x.flags[0])}${x.flags.length > 1 ? ' +' + (x.flags.length - 1) : ''}</span>` : ''}${x.st === 'failed' ? `<span class="flag" style="color:#ff9b9b">✕ ${esc((x.flags || [])[0] || 'failed')}</span>` : ''}</span>
-      ${stepCell(x, 'grid')}${stepCell(x, 'split')}${stepCell(x, 'drop')}${stepCell(x, 'clips')}${stepCell(x, 'name')}</button>`).join('')}
-    <div style="padding:10px;color:#777;font-size:11px;text-align:center">Drop songs or folders here</div></div>`;
+  S.trayMap = Object.fromEntries(S.tray.map((x) => [x.rel, x]));
+  const lib = S.lib || [], run = S.job.running, tick = S.ticked || (S.ticked = new Set());
+  const cnt = { all: lib.length, waiting: 0, unsure: 0, ready: 0, failed: 0, damaged: 0, running: 0, fills: 0 };
+  lib.forEach((d) => { const x = trayOf(d.rel); cnt[songState(x)]++; if (x && x.fill_pending) cnt.fills++; });
+  const F = S.lfilter || 'all';
+  let rows = lib.filter((d) => { const x = trayOf(d.rel), st = songState(x); return F === 'all' || (F === 'fills' ? x && x.fill_pending : F === 'waiting' ? st === 'waiting' || st === 'running' : st === F); });
+  if (S.lsort) { const [k, dir] = S.lsort; rows = rows.slice().sort((a, b) => { const va = a[k] ?? '', vb = b[k] ?? ''; return (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) * dir; }); }
+  const nStart = startRels().length, nTicked = lib.filter((d) => tick.has(d.rel)).length;
+  const tab = (k, label, cls = '') => (k === 'all' || cnt[k] || F === k) ? `<button class="ltab ${cls} ${F === k ? 'on' : ''}" data-f="${k}" aria-pressed="${F === k}">${label}<b>${cnt[k]}</b></button>` : '';
+  const key = JSON.stringify([S.folder, F, S.lsort, rows.map((d) => d.rel), rows.map((d) => trayOf(d.rel)), [...tick], S.song, run, S.libLoading]);
+  if (key === S.trayKey) return renderJob(); S.trayKey = key;
+  const sc = tray.querySelector('.lbody'), top = sc ? sc.scrollTop : 0;
+  const why = (x) => { if (!x) return ''; if (x.st === 'failed') return `<span class="why bad">✕ ${esc((x.flags || []).join(' · ') || 'failed')}</span>`;
+    const parts = []; if (unsure(x)) parts.push(`<span class="why">⚑ ${esc(x.flags.join(' · '))}</span>`); if (x.fill_pending) parts.push('<span class="why fill">✂ fill to approve</span>'); return parts.join(' '); };
+  const hd = (k, l) => `<span data-sort="${k}">${l}${S.lsort && S.lsort[0] === k ? (S.lsort[1] > 0 ? ' ▲' : ' ▼') : ''}</span>`;
+  const allOn = rows.length && rows.every((d) => tick.has(d.rel));
+  tray.innerHTML = `<div style="display:flex;align-items:center;gap:8px;padding:6px 10px;flex-wrap:wrap">
+    <div class="ltabs" role="group" aria-label="Show">${tab('all', 'All')}${tab('waiting', 'Waiting')}${tab('unsure', '⚑ Unsure', 'warn')}${tab('ready', 'Ready')}${tab('failed', 'Failed', 'bad')}${tab('damaged', 'Damaged', 'bad')}${tab('fills', '✂ Fills to approve', 'fill')}</div>
+    <div style="flex:1"></div>
+    ${nTicked ? `<span class="mut" style="font-size:11px">${nTicked} ticked · <button class="ltab" id="untick" style="padding:0 4px">clear</button></span>` : ''}
+    <button class="tb primary" id="startbtn" ${run || !nStart ? 'disabled' : ''} title="${nTicked ? 'Runs the ticked songs that are waiting' : 'Runs every waiting song in this folder (subfolders too)'}">Start extracting${nStart ? ' (' + nStart + ')' : ''}</button>
+    <button class="tb" id="moretools" aria-label="More" title="Check keys, Export batch, Clear, Damaged list" style="min-width:30px">⋯</button></div>
+    <div class="lbody" style="flex:1 1 auto;overflow:auto">
+    <div class="lrow lhead"><span><input type="checkbox" id="tickall" ${allOn ? 'checked' : ''} aria-label="Tick all shown"></span>${hd('artist', 'Artist')}${hd('title', 'Title')}${hd('key', 'Key')}${hd('bpm', 'BPM')}<span>Tags</span><span>Grid</span><span>Split</span><span>Drop</span><span>Clips</span><span>Name</span><span>Reason</span></div>
+    ${S.libLoading ? '<div class="empty">Loading…</div>' : !S.folder ? '<div class="empty">Pick a folder on the left.</div>' : !rows.length ? '<div class="empty">No songs here.</div>' : rows.map((d) => { const x = trayOf(d.rel);
+      return `<div class="lrow ${S.song === d.rel ? 'cur' : ''}" data-rel="${esc(d.rel)}" title="${esc(d.name)}"><span><input type="checkbox" data-tick="${esc(d.rel)}" ${tick.has(d.rel) ? 'checked' : ''} aria-label="Tick ${esc(d.title)}"></span><span>${esc(d.artist)}</span><span>${esc(d.title)}</span><span>${d.key ? `<span class="key">${esc(d.key)}</span>` : ''}</span><span class="bpm">${d.bpm ? (+d.bpm).toFixed(1) : ''}</span><span class="tags" title="${esc((d.tags || []).join(', '))}">${esc((d.tags || []).join(' · '))}</span>${stepCell(x, 'grid')}${stepCell(x, 'split')}${stepCell(x, 'drop')}${stepCell(x, 'clips')}${stepCell(x, 'name')}<span>${why(x)}</span></div>`; }).join('')}</div>`;
+  const nb = tray.querySelector('.lbody'); if (nb) nb.scrollTop = top;
   renderJob();
 }
+function moreTools(b) {
+  const done = S.tray.some((x) => x.st === 'done'), nDone = S.tray.filter((x) => x.st === 'done' && !x.exported).length, run = S.job.running;
+  const items = [['Check keys', !run && done, async () => { if (!confirm('Check the keys of the finished songs? About 5 s a song; names don\'t change until Export.')) return; try { const r = await api('/api/keycheck', {}); toast(`Checking ${r.songs} keys. Unsure ones get ⚑.`, 5000); refreshTray(); } catch (x) { toast(x.message); } }],
+    ['Export batch…', !run && nDone, () => ask('export')],
+    ['Clear the list of finished runs', !run, async () => { const r = await api('/api/tray/remove', { rels: S.tray.filter((x) => x.st !== 'running').map((x) => x.rel) }); S.tray = r.tray; S.trayKey = null; renderTray(); }],
+    ['Download damaged list', true, () => { location.href = '/api/damaged.csv'; }]];
+  const m = $('#ctx'); m.innerHTML = items.map((it, i) => `<button data-i="${i}" ${it[1] ? '' : 'disabled style="opacity:.4"'}>${it[0]}</button>`).join('');
+  const r = b.getBoundingClientRect(); m.style.display = 'block'; m.style.left = Math.min(r.left, innerWidth - 240) + 'px'; m.style.top = (r.bottom + 4) + 'px';
+  m.onclick = (ev) => { const x = ev.target.closest('button'); if (!x || x.disabled) return; m.style.display = 'none'; items[+x.dataset.i][2](); };
+}
+tray.addEventListener('change', (e) => {
+  const t = e.target; if (t.dataset.tick) { t.checked ? S.ticked.add(t.dataset.tick) : S.ticked.delete(t.dataset.tick); S.trayKey = null; renderTray(); }
+  if (t.id === 'tickall') { tray.querySelectorAll('[data-tick]').forEach((c) => (t.checked ? S.ticked.add(c.dataset.tick) : S.ticked.delete(c.dataset.tick))); S.trayKey = null; renderTray(); }
+});
 tray.addEventListener('click', async (e) => {
-  const id = e.target.closest('button')?.id;
-  if (id === 'fillsbtn') { S.fillOnly = !S.fillOnly; return renderTray(); }
-  if (id === 'unsurebtn') { S.unsureOnly = !S.unsureOnly; return renderTray(); }
-  if (id === 'startbtn') return ask('start');
-  if (id === 'exportbtn') return ask('export');
-  if (id === 'keycheckbtn') { if (!confirm('Check the keys of the finished songs in the tray? About 5 s a song; names don\'t change until Export.')) return; try { const r = await api('/api/keycheck', {}); toast(`Checking ${r.songs} keys. Unsure ones get ⚑.`, 5000); refreshTray(); } catch (x) { toast(x.message); } return; }
-  if (id === 'clearbtn') { const r = await api('/api/tray/remove', { rels: S.tray.filter((x) => x.st !== 'running').map((x) => x.rel) }); S.tray = r.tray; renderTray(); renderFiles(); return; }
-  const row = e.target.closest('.trow'); if (row) openSong(row.dataset.rel);
+  if (e.target.closest('input')) return;
+  const b = e.target.closest('button'), id = b && b.id;
+  if (b && b.dataset.f) { S.lfilter = b.dataset.f; S.trayKey = null; return renderTray(); }
+  const so = e.target.closest('[data-sort]'); if (so) { const k = so.dataset.sort; S.lsort = S.lsort && S.lsort[0] === k ? (S.lsort[1] > 0 ? [k, -1] : null) : [k, 1]; S.trayKey = null; return renderTray(); }
+  if (id === 'untick') { S.ticked.clear(); S.trayKey = null; return renderTray(); }
+  if (id === 'startbtn') { S.startList = startRels(); return ask('start'); }
+  if (id === 'moretools') return moreTools(b);
+  const row = e.target.closest('.lrow[data-rel]'); if (row) openSong(row.dataset.rel);
 });
 function renderJob() {
   const j = S.job || {};
@@ -307,7 +358,7 @@ function renderJob() {
   $('#jobline').innerHTML = teach ? `<span style="color:#7fd1ff">Waiting for you to teach: ${Object.entries(j.teach.groups).map(([g, v]) => esc(g) + ' (' + v.count + ')').join(', ')}. Open Beat finder, pick the group, mark its 5 songs, Fit, then Apply to the group.</span>${batt}<div style="flex:1"></div><button class="tb" id="teachopen">Beat finder</button><button class="tb" id="teachgo" title="Run these groups' Drops with the current numbers">Continue without teaching</button><button class="tb" id="logbtn">Log</button>`
     : j.running ? `<span style="color:#ffd27a">${esc(j.kind === 'export' ? 'Exporting' : j.kind === 'group' ? 'Grouping' : j.kind === 'keys' ? 'Checking keys' : 'Extracting')} · ${esc(j.step)} · ${esc(j.song)}</span>${batt}<div class="bar"><div style="width:${pct}%"></div></div><span>${j.done}/${j.total}</span><div style="flex:1"></div><button class="tb" id="logbtn">Log</button>`
     : j.error ? `<span style="color:#ff9b9b">Stopped: ${esc(j.error)}</span><div style="flex:1"></div><button class="tb" id="logbtn">Log</button>`
-    : (j.log || []).length ? `<span>${esc((j.log || []).slice(-1)[0])}</span><div style="flex:1"></div><button class="tb" id="logbtn">Log</button><button class="tb" id="undobtn" title="Put the last export's names back">Undo export</button>` : '<span>Drag songs or folders into the tray, then Start extracting.</span>';
+    : (j.log || []).length ? `<span>${esc((j.log || []).slice(-1)[0])}</span><div style="flex:1"></div><button class="tb" id="logbtn">Log</button><button class="tb" id="undobtn" title="Put the last export's names back">Undo export</button>` : '<span>Pick a folder on the left, then Start extracting (or tick songs to run just those).</span>';
   $('#log').textContent = (j.log || []).join('\n');
 }
 $('#jobline').addEventListener('click', async (e) => {
@@ -344,7 +395,7 @@ let A = { mode: 'start', i: 0, ans: {} };
 function ask(mode) { A = { mode, i: 0, ans: JSON.parse(localStorage.getItem('ans-' + mode) || '{}') }; $('#overlay').style.display = 'flex'; renderAsk(); }
 function renderAsk() {
   const Q = QS[A.mode], last = A.i >= Q.length, val = (q) => A.ans[q[0]] || q[3][0][0];
-  const n = A.mode === 'start' ? S.tray.filter((x) => ['waiting', 'failed'].includes(x.st)).length : S.tray.filter((x) => x.st === 'done' && !x.exported).length;
+  const n = A.mode === 'start' ? (S.startList || []).length : S.tray.filter((x) => x.st === 'done' && !x.exported).length;
   const cur = Q[Math.min(A.i, Q.length - 1)];
   $('#dialog').innerHTML = `<div class="cap">${A.mode === 'start' ? 'Before extracting' : 'Before exporting'} · ${n} songs · ${Math.min(A.i + 1, Q.length + 1)} of ${Q.length + 1}</div>
     <div class="prog"><div style="width:${Math.round((A.i + 1) / (Q.length + 1) * 100)}%"></div></div>
@@ -367,7 +418,7 @@ $('#dialog').addEventListener('click', async (e) => {
   if (b.dataset.a === 'next') {
     if (A.i < Q.length) { A.ans[Q[A.i][0]] = A.ans[Q[A.i][0]] || Q[A.i][3][0][0]; A.i++; return renderAsk(); }
     localStorage.setItem('ans-' + A.mode, JSON.stringify(A.ans));
-    try { await api(A.mode === 'start' ? '/api/batch' : '/api/export', { answers: A.ans }); $('#overlay').style.display = 'none'; refreshTray(); }
+    try { await api(A.mode === 'start' ? '/api/batch' : '/api/export', A.mode === 'start' ? { answers: A.ans, rels: S.startList } : { answers: A.ans }); $('#overlay').style.display = 'none'; refreshTray(); }
     catch (x) { toast(x.message, 7000); }
   }
 });
@@ -514,7 +565,7 @@ $('#cog').onclick = () => { S.settingsOpen = !S.settingsOpen; $('#settings').sty
 
 // ---------- resizable panes ----------
 const sizes = Object.assign({ treeW: 200, filesW: 320, libH: 230 }, JSON.parse(localStorage.getItem('sizes') || '{}'));
-function applySizes() { $('#tree').style.flexBasis = sizes.treeW + 'px'; $('#files').style.flexBasis = sizes.filesW + 'px'; $('#panes').style.height = sizes.libH + 'px'; }
+function applySizes() { $('#tree').style.flexBasis = sizes.treeW + 'px'; $('#panes').style.height = sizes.libH + 'px'; }
 function dragSize(e, k, axis, min, max) {
   e.preventDefault(); const x0 = axis === 'x' ? e.clientX : e.clientY, v0 = sizes[k];
   const mv = (m) => { sizes[k] = Math.max(min, Math.min(max, v0 + ((axis === 'x' ? m.clientX : m.clientY) - x0))); applySizes(); draw(); };
