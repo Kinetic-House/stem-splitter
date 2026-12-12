@@ -748,12 +748,11 @@ def save_song(rel: str, edit: dict):
     if ("starts" in edit or "ends" in edit) and not (edit.get("markers") or edit.get("regrid") or "drop" in edit or "half" in edit):
         full_range(song)  # Start/End moved on the full song: same map, new clip range
     clips(song, folder_answers(song.parent))
-    fill = mark.get("fill")
-    if fill or "fill" in edit or stem_path(song, "fill"):
-        cut_fill(song, fill)
-    warp_changed = bool(edit.get("markers") or edit.get("regrid") or "drop" in edit or "half" in edit)
-    if "secA" in edit or "secB" in edit or warp_changed or not (stem_path(song, "tonA") or stem_path(song, "tonB")):
-        cut_sections(song, moved="secA" in edit or "secB" in edit)  # a moved box re-cuts; a new warp re-cuts too
+    if not edit.get("grid_only"):  # Andy 05:42: fill and tonA/tonB come after the grid is confirmed, never before
+        if "fill" in edit:
+            save_mark(song, fill_checked=True)  # Andy set or removed the fill himself: the finder leaves it alone
+        warp_changed = bool(edit.get("markers") or edit.get("regrid") or "drop" in edit or "half" in edit)
+        find_after_confirm(song, moved="secA" in edit or "secB" in edit, recut=warp_changed or "fill" in edit)
     flags_before = next((x.get("flags") or [] for x in tray() if x["rel"] == rel), [])
     tray_flags_clear(rel)
     # Andy 2026-12-12: Save and Confirm change only this song; the Teach button makes it a lesson (tuning.teach)
@@ -963,15 +962,56 @@ def cut_predict(rel: str) -> dict:
         try:
             bars = max(1, int(settings(song.parent).get("sectionBars", 8) or 8))
             y, sr = sf.read(str(song), always_2d=True)
-            r = sections.find(y, sr, g["markers"], bars)
+            r = sections.find(y, sr, g["markers"], bars, stem_levels=_stem_levels_fn(song))
             if r.get("sure"):
                 out["secA"] = [r["a"][0], r["a"][0] + 4 * bars]
-                out["secB"] = [r["b"][0], r["b"][0] + 4 * bars]
+                out["secB"] = [r["b"][0], r["b"][0] + 4 * bars] if r.get("b") else None
+                if r.get("how"):
+                    out["why"].append("tonA/tonB: " + r["why"])
             else:
                 out["why"].append("tonA/tonB: " + str(r.get("why")))
         except Exception as e:  # noqa: BLE001
             out["why"].append(f"section finder: {e}")
     return out
+
+
+def _stem_levels_fn(song: Path):
+    """Per-bar levels of the drum, tonal and vocal stems (each against its own groove level), for the section
+    finder's fallback when the energy is the same all through (Andy 2026-12-12 05:33)."""
+    fs = [f for t in ("drm", "ton", "vox") if (f := stem_path(song, t)) and "_Silent" not in str(f.parent)]
+    if not fs:
+        return None
+    import numpy as np
+    return lambda bar_t: np.vstack([_aps().stem_bar_levels(f, np.asarray(bar_t, float)) for f in fs])
+
+
+def find_after_confirm(song: Path, moved: bool = False, recut: bool = True) -> list:
+    """Andy 2026-12-12 05:42: once the grid is confirmed, find the fill (unless he set or removed one) and the
+    tonA/tonB boxes on that grid, then cut their files. Returns flags."""
+    m = load_marks(song.parent).get(song.stem, {})
+    if not m.get("confirmed"):
+        return []
+    if not m.get("fill") and not m.get("fill_checked"):
+        try:
+            import tuning
+            drm = stem_path(song, "drm")
+            if drm and m.get("drop") is not None:
+                _, dd, _ = beats_for(song)
+                fl = tuning.predict_fill({"fill": tuning._drum16(drm, dd), "downs": list(dd)}, tuning.current(song), float(m["drop"]))
+                m = save_mark(song, fill_checked=True, **({"fill": fl, "fill_how": "fill finder"} if fl else {}))
+                if fl:
+                    _log(f"{song.name}: fill found {fl[0]:.2f}-{fl[1]:.2f}s")
+        except Exception as e:  # noqa: BLE001
+            _log(f"{song.name}: fill finder skipped ({e})")
+    if m.get("fill") or stem_path(song, "fill"):
+        cut_fill(song, m.get("fill"))
+    flags = []
+    if moved or recut or not (stem_path(song, "tonA") or stem_path(song, "tonB")):
+        try:
+            flags = cut_sections(song, moved=moved)
+        except Exception as e:  # noqa: BLE001
+            _log(f"{song.name}: tonA/tonB skipped ({e})")
+    return flags
 
 
 def cut_sections(song: Path, moved: bool = False, find_only: bool = False) -> list:
@@ -996,7 +1036,7 @@ def cut_sections(song: Path, moved: bool = False, find_only: bool = False) -> li
         flag = []
     else:
         y, sr = sf.read(str(song), always_2d=True)
-        r = sections.find(y, sr, mk_full, bars)
+        r = sections.find(y, sr, mk_full, bars, stem_levels=_stem_levels_fn(song))
         if not r.get("sure"):
             for k, tag in SEC_TAGS.items():  # an earlier cut would now disagree with the flag: take it away
                 old = stem_path(song, tag)
@@ -1005,7 +1045,7 @@ def cut_sections(song: Path, moved: bool = False, find_only: bool = False) -> li
                         f.unlink()
             save_mark(song, secA=None, secB=None, sec_gap=r.get("gap"))
             return [f"tonA/tonB: {r['why']}"] if r.get("gap") is not None else []  # flag only too-alike parts, not short songs
-        spans = {"secA": [r["a"][0], r["a"][0] + 4 * bars], "secB": [r["b"][0], r["b"][0] + 4 * bars]}
+        spans = {"secA": [r["a"][0], r["a"][0] + 4 * bars], "secB": [r["b"][0], r["b"][0] + 4 * bars] if r.get("b") else None}
         save_mark(song, **spans, sec_gap=r["gap"])
         flag = []
     if find_only or not load_marks(song.parent).get(song.stem, {}).get("confirmed"):
@@ -1024,7 +1064,7 @@ def cut_sections(song: Path, moved: bool = False, find_only: bool = False) -> li
         sp = spans.get(k)
         if not sp:
             old = stem_path(song, tag)  # Andy removed the box in teach mode: take the old cut away
-            for f in ([old, old.with_name(old.name + ".asd")] if (old and moved) else []):
+            for f in ([old, old.with_name(old.name + ".asd")] if old else []):
                 if f.exists():
                     f.unlink()
             continue
@@ -1534,13 +1574,34 @@ def _drop_and_clips(s, r, marks, answers):
                 shutil.copy2(asd, bk / f"{s.name}.{int(time.time())}.analysis.asd")
                 asd.unlink()
             m = marks.get(s.stem, {})
+            band_bar1 = False
             if m.get("confirmed") and m.get("drop") is not None:
                 t, how, flat = float(m["drop"]), "marked by Andy", False
             else:
                 t, how, flat = suggest_drop(s, b, d)
+                band_bar1 = False
+                if flat:  # Andy 2026-12-12 05:30: the whole band plays from bar 1 -> the Drop is where the singing lands
+                    vt = vocal_drop(s, b, d)
+                    if vt is not None:
+                        t, how, flat, band_bar1 = vt, "first vocal line", False, True
                 save_mark(s, drop=round(t, 4), drop_how=how, confirmed=False)
+            try:  # Andy 2026-12-12 05:38: a sparse intro that throws the beat finder is gridded straight back from the Drop
+                sb = straight_before_drop(b, t)
+                if sb is not None:
+                    b, d = sb
+                    import feel
+                    if "TEMPO JUMP" in note and feel.level_jump(b) is None:
+                        note = "tempo ok (intro gridded straight back from the Drop)"
+                    else:
+                        note = note + "; intro gridded straight back from the Drop"
+                    store_beats(s, b, d, note)
+                    _log(f"{s.name}: intro gridded straight back from the Drop (the beat finder wandered there)")
+            except Exception as e:  # noqa: BLE001
+                _log(f"{s.name}: straight intro skipped ({e})")
             half = answers.get("feel") == "half"
             write_full_warp(s, t, half)
+            if not (m.get("confirmed") and m.get("drop") is not None) and band_bar1:
+                _intro_bar1(s, b, d, t)
             flags += _drop_flags(s, b, d, t, how, flat)
         else:
             _log(f"keep existing warp: {s.name}")
@@ -1550,25 +1611,10 @@ def _drop_and_clips(s, r, marks, answers):
         JOB.update(step="Clips", song=s.name)
         clips(s, answers)
         mk = load_marks(s.parent).get(s.stem) or {}
-        if not mk.get("fill") and not mk.get("confirmed"):  # fill finder (tunable): a fill into the Drop, or the strongest later one
-            try:
-                import tuning
-                drm = stem_path(s, "drm")
-                if drm and mk.get("drop") is not None:
-                    _, dd, _ = beats_for(s)
-                    fl = tuning.predict_fill({"fill": tuning._drum16(drm, dd), "downs": list(dd)}, tuning.current(s), float(mk["drop"]))
-                    if fl:
-                        mk = save_mark(s, fill=fl, fill_how="fill finder")
-                        _log(f"{s.name}: fill found {fl[0]:.2f}-{fl[1]:.2f}s")
-            except Exception as e:  # noqa: BLE001
-                _log(f"{s.name}: fill finder skipped ({e})")
-        if mk.get("fill"):
-            cut_fill(s, mk["fill"])
-        try:
-            JOB.update(step="Sections", song=s.name)
-            flags += cut_sections(s, find_only=not load_marks(s.parent).get(s.stem, {}).get("confirmed"))
-        except Exception as e:  # noqa: BLE001
-            _log(f"{s.name}: tonA/tonB skipped ({e})")
+        # Andy 2026-12-12 05:42: the fill and tonA/tonB are found only AFTER the grid is confirmed (they rely on a
+        # correct grid), so the batch doesn't guess them. A song confirmed earlier still gets its files here.
+        if mk.get("confirmed"):
+            find_after_confirm(s)
         flags += _stem_flags(s)
         try:  # key check (Andy 2026-12-11): Keysh as a second opinion to MIK, majority of the song
             import keys
@@ -1648,6 +1694,71 @@ def grid_off_drums_ms(s):
         if len(seg) > 2 and seg.max() >= 2.0 * (np.median(env[lo:hi]) + 1e-9):
             offs.append(abs((i0 + int(np.argmax(seg))) * dt + lead - t))
     return float(np.median(offs) * 1000) if len(offs) >= 4 else None
+
+
+def vocal_drop(s, beats, downs, lead_beats=2.0):
+    """Andy 2026-12-12 05:30-05:31: when the whole band plays from bar 1, the Drop is the 1 the first vocal line lands
+    on. A line that starts on beat 3 or later (a lead-in, 'a beat or two before the 1') lands on the next 1; one that
+    starts on beat 1 or 2 lands on its own bar's 1. None for an instrumental (no vocal stem with sound)."""
+    import numpy as np
+    f = stem_path(s, "vox")
+    if not f or "_Silent" in str(f.parent) or len(downs) < 2:
+        return None
+    aps = _aps()
+    t0 = aps.stem_first_sound(f, s, aps.START_DB.get("vox", -40.0))
+    if t0 is None:
+        return None
+    bt, dn = np.asarray(beats, float), np.asarray(downs, float)
+    idx = np.arange(len(bt))
+    b0 = float(np.interp(t0 + 0.03, bt, idx))
+    k = int(np.searchsorted(dn, t0 + 0.03, side="right")) - 1  # the bar the singing starts in
+    if k < 0:
+        return float(dn[0])
+    bar_b = float(np.interp(dn[k], bt, idx))
+    if b0 - bar_b >= lead_beats and k + 1 < len(dn):
+        k += 1
+    return float(dn[k])
+
+
+def _intro_bar1(s, beats, downs, drop_t):
+    """The band from bar 1 before the singing is the Intro (Andy 05:31), even with the full kit: an Intro marker on
+    the first 1, pinned in the warp."""
+    import numpy as np
+    bt, dn = np.asarray(beats, float), np.asarray(downs, float)
+    if not len(dn) or dn[0] >= drop_t - 0.05:
+        return
+    ib = int(np.argmin(abs(bt - dn[0]))) - int(np.argmin(abs(bt - drop_t)))
+    ib = int(round(ib / 4) * 4)
+    if ib >= 0:
+        return
+    t = float(dn[0])
+    save_mark(s, intro="downbeat", intro_time=round(t, 4), intro_beat=ib, intro_how="band from bar 1")
+    try:
+        pin_intro(s, float(ib), t)
+    except Exception as e:  # noqa: BLE001
+        _log(f"{s.name}: intro pin skipped ({e})")
+    _log(f"{s.name}: band from bar 1 -> Intro at {t:.2f}s, Drop on the first vocal line")
+
+
+def straight_before_drop(beats, drop_t, tol=0.2):
+    """When the beats before the Drop wander (a gap more than tol off the groove's beat, e.g. Love and Happiness at
+    11 s), the intro gets a straight grid at the groove's tempo counted back from the Drop. Returns (beats, downs) or
+    None when the intro already sits on a steady beat."""
+    import numpy as np
+    b = np.asarray(beats, float)
+    i0 = int(np.argmin(abs(b - drop_t)))
+    if i0 < 2 or len(b) - i0 < 9:
+        return None
+    P = float(np.median(np.diff(b[i0:i0 + 17])))
+    g = np.diff(b[:i0 + 1])
+    if not len(g) or float(np.max(np.abs(g / P - 1))) <= tol:
+        return None
+    n = int((b[i0] - max(0.0, b[0] - P)) / P)
+    n = min(n, int(b[i0] / P))
+    pre = b[i0] - P * np.arange(n, 0, -1)
+    nb = np.r_[pre[pre >= 0], b[i0:]]
+    k = int(np.argmin(abs(nb - drop_t)))
+    return nb, nb[k % 4::4]
 
 
 def nudge_grid_to_drums(s, min_ms=8.0):

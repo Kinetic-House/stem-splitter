@@ -366,7 +366,7 @@ def apply(params: dict, rels=None, folder=None, group=None, name=None):
             shutil.copy2(asd, bk / f"{song.name}.{int(time.time())}.asd")
             asd.unlink()
         E.save_mark(song, drop=None, intro=None, intro_time=None, intro_beat=None,
-                    **({"fill": None} if m.get("fill_how") == "fill finder" else {}))
+                    **({"fill": None, "fill_checked": None} if m.get("fill_how") == "fill finder" else {}))
         E.tray_update(r, st="waiting", flags=[], reviewed=False)
         todo.append(r)
     started = False
@@ -784,7 +784,7 @@ def refix_run(song: Path, picked):
         x = next((t for t in E.tray() if t["rel"] == r), {})
         entry["songs"].append({"rel": r, "asd": str(bak) if bak else None, "flags": x.get("flags") or [],
                                "mark": {k: m.get(k) for k in ("drop", "drop_how", "intro", "intro_time", "intro_beat", "intro_how", "fill", "fill_how")}})
-        E.save_mark(c, drop=None, intro=None, intro_time=None, intro_beat=None, **({"fill": None} if m.get("fill_how") == "fill finder" else {}))
+        E.save_mark(c, drop=None, intro=None, intro_time=None, intro_beat=None, **({"fill": None, "fill_checked": None} if m.get("fill_how") == "fill finder" else {}))
         E.tray_update(r, st="waiting", flags=[], reviewed=False, auto=song.name)
     log = E._read(REFIX_LOG, [])[-50:] + [entry]
     E._write(REFIX_LOG, log)
@@ -944,7 +944,7 @@ def preset_rerun(name: str, folder_rel: str) -> dict:
             shutil.copy2(asd, hist / f"{c.name}.{int(time.time())}.asd")
             asd.unlink()
         m = E.load_marks(c.parent).get(c.stem) or {}
-        E.save_mark(c, drop=None, intro=None, intro_time=None, intro_beat=None, **({"fill": None} if m.get("fill_how") == "fill finder" else {}))
+        E.save_mark(c, drop=None, intro=None, intro_time=None, intro_beat=None, **({"fill": None, "fill_checked": None} if m.get("fill_how") == "fill finder" else {}))
         E.tray_update(r, st="waiting", flags=[], reviewed=False, auto=None)
     if rels:
         E.start_batch(E._read(E.STATE / "last-answers.json", {}), rels)
