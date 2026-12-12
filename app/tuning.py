@@ -225,25 +225,38 @@ def predict_start(F, prm, tag, drop_t):
 
 
 def predict_fill(F, prm, drop_t):
-    """Fill finder: the drum energy in the last beats before the Drop, against the song's usual bar at those 16ths.
-    The longest span (4, 2 or 1 beat, kept between `shortest` and `longest`) that departs from the groove by more than
-    `ratio` is the fill, to the Drop."""
+    """Fill finder: drum energy at each 16th of a bar, against the song's usual bar at those 16ths.
+    A fill is the last 1, 2 or 4 beats of a bar (kept between `shortest` and `longest`) that depart from the groove by
+    more than `ratio` while the start of that bar still sounds normal (so a busier chorus isn't a fill). Andy
+    2026-12-12 04:42: a fill can be before the Drop OR later in the song; the bar before the Drop wins when it has one,
+    otherwise the strongest fill anywhere after it."""
     if not prm["fill"].get("on") or drop_t is None or not F.get("fill"):
         return None
     R = np.array(F["fill"]); downs = np.array(F["downs"])
-    k = int(np.argmin(abs(downs - drop_t)))
-    if k < 1 or k - 1 >= len(R):
-        return None
+    k_drop = int(np.argmin(abs(downs - drop_t)))
     ref = np.median(R[len(R) // 3:], axis=0) + 1e-9
-    row = R[k - 1]
     lo, hi = int(prm["fill"].get("shortest", 1)), int(prm["fill"].get("longest", 4))  # Andy 2026-12-12: fill length is tunable
-    for beats_n in [n for n in (4, 2, 1) if lo <= n <= hi]:
-        s = 16 - 4 * beats_n
-        dev = float(np.mean(np.abs(row[s:] - ref[s:])) / np.mean(ref[s:]))
-        if dev >= prm["fill"]["ratio"]:
-            bar0, bar1 = float(downs[k - 1]), float(downs[k])
-            return [round(bar0 + (bar1 - bar0) * s / 16, 3), round(bar1, 3)]
-    return None
+    ratio = prm["fill"]["ratio"]
+
+    def at(k, strict=True):  # the fill ending on downbeat k (bar k-1's tail), or None
+        if k < 1 or k - 1 >= len(R) or k >= len(downs):
+            return None
+        row = R[k - 1]
+        for beats_n in [n for n in (4, 2, 1) if lo <= n <= hi]:
+            s = 16 - 4 * beats_n
+            dev = float(np.mean(np.abs(row[s:] - ref[s:])) / np.mean(ref[s:]))
+            prev = R[k - 2] if k >= 2 else ref  # a whole-bar fill: the bar before it must sound normal
+            head = float(np.mean(np.abs(row[:s] - ref[:s])) / np.mean(ref[:s])) if s else float(np.mean(np.abs(prev - ref)) / np.mean(ref))
+            nxt = float(np.mean(np.abs(R[k][s:] - ref[s:])) / np.mean(ref[s:])) if k < len(R) else 0.0  # the groove comes back after it
+            if dev >= ratio and (not strict or (head < dev / 2 and nxt < dev / 2)):
+                bar0, bar1 = float(downs[k - 1]), float(downs[k])
+                return dev, [round(bar0 + (bar1 - bar0) * s / 16, 3), round(bar1, 3)]
+        return None
+    first = at(k_drop, strict=False)  # before the Drop the bar's start may be an intro, not the groove
+    if first:
+        return first[1]
+    later = [x for x in (at(k) for k in range(k_drop + 1, len(downs) - 4)) if x]  # not in the last bars (outro)
+    return max(later)[1] if later else None
 
 
 # ---------- scoring against Andy's marks ----------

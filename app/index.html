@@ -526,7 +526,7 @@ const TUNE_LABELS = { drop: ['The Drop (1.1.1)', { kick: 'Kick', bass: 'Bass', o
   fill: ['Drum fill', { on: 'Find drum fills', ratio: 'Fill is busier than a normal bar by', shortest: 'Fill is at least', longest: 'Fill is at most' }] };
 const TUNE_HINTS = { drop: 'Where the whole band kicks in, not the vocals. Each part must be at least this loud compared with the main groove. If Drops land too early (on a build or a fill), turn these up; if they land too late, turn them down.',
   intro: 'An intro that already grooves before the Drop (a drum break, a bass riff) gets an Intro marker. Turn these up for fewer Intros.',
-  fill: 'A fill in the bar before the Drop gets its own (fill) clip. Getting fills where there are none? Turn "busier by" up. Missing real fills? Turn it down. Teach sets these from the Fill boxes on your lessons (a lesson with no Fill box teaches "no fill here").' };
+  fill: 'A drum fill gets its own (fill) clip: the one leading into the Drop, or else the strongest one later in the song. Getting fills where there are none? Turn "busier by" up. Missing real fills? Turn it down. Teach sets these from the Fill boxes on your lessons (a lesson with no Fill box teaches "no fill here").' };
 // how a Beat finder number reads to a musician: % of the groove, bars, or ± tempo
 const tuneFmt = (fam, k, v) => fam === 'fill' && (k === 'shortest' || k === 'longest') ? `${v} beat${v == 1 ? '' : 's'}` : k === 'run' ? `${Math.round(v)} bars` : k === 'spread' ? `±${Math.round(v * 100)}%` : `${Math.round(v * 100)}%`;
 const RULE_NAME = { drop: 'Drop', intro: 'Intro', start_drm: 'drm Start', start_ton: 'ton Start', start_vox: 'vox Start', fill: 'Fill' };

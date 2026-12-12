@@ -551,7 +551,7 @@ def read_asd(audio: Path):
 def song_info(rel: str, compute_beats: bool = True):
     song = rel_to_path(rel)
     mk0 = load_marks(song.parent).get(song.stem, {})
-    out = {"rel": rel, "name": song.name, "key": mk0.get("key") or key_of(base_name(song)), "stems": [], "flags": [], "mark": load_marks(song.parent).get(song.stem, {}),
+    out = {"rel": rel, "name": song.name, "key": (mk0.get("key") if mk0.get("key_by_andy") else None) or key_of(base_name(song)) or mk0.get("key"), "stems": [], "flags": [], "mark": load_marks(song.parent).get(song.stem, {}),
            "lesson": str(song) in (settings().get("teach") or [])}
     full = read_asd(song)
     out["warp"] = full
@@ -861,7 +861,7 @@ def cut_predict(rel: str) -> dict:
             _, dd, _ = beats_for(song)
             out["fill"] = tuning.predict_fill({"fill": tuning._drum16(drm, dd), "downs": list(dd)}, tuning.current(song), float(m["drop"]))
             if not out["fill"]:
-                out["why"].append("no fill: the bar before the Drop isn't busy enough")
+                out["why"].append("no fill: no bar ends busier than the groove (before the Drop or later)")
         except Exception as e:  # noqa: BLE001
             out["why"].append(f"fill finder: {e}")
     else:
@@ -1458,7 +1458,7 @@ def _drop_and_clips(s, r, marks, answers):
         JOB.update(step="Clips", song=s.name)
         clips(s, answers)
         mk = load_marks(s.parent).get(s.stem) or {}
-        if not mk.get("fill") and not mk.get("confirmed"):  # fill finder (tunable): a fill in the bar before the Drop
+        if not mk.get("fill") and not mk.get("confirmed"):  # fill finder (tunable): a fill into the Drop, or the strongest later one
             try:
                 import tuning
                 drm = stem_path(s, "drm")
@@ -1790,7 +1790,8 @@ def export_plan(rels, answers):
     for r in rels:
         song = rel_to_path(r)
         key, artist, title = _parse_full(song.stem)
-        key = load_marks(song.parent).get(song.stem, {}).get("key") or key  # Andy's pick / the key check's decision
+        _m = load_marks(song.parent).get(song.stem, {})  # Andy's pick wins; else Mixed In Key (the priority, Andy 2026-12-12)
+        key = (_m.get("key") if _m.get("key_by_andy") else None) or key or _m.get("key")
         bpm = _bpm(song)
         items = [(stem_path(song, t), t) for t in TYPES + ("tonA", "tonB")]
         if answers.get("full") == "yes":
