@@ -1703,6 +1703,29 @@ def approve_fills(rels):
     return {"cut": n, "waiting": w}
 
 
+def easy_score(prefix: str = "") -> dict:
+    """Andy 2026-12-12 19:31-19:38 (speed review): how often Easy was right, against the songs he marked himself:
+    an Easy song counts as right when the app's Drop (its first choice) is within a third of a beat of his answer."""
+    import numpy as np
+    ans = answer_key()
+    n = m = 0
+    for x in tray():
+        a = ans.get(x["rel"])
+        if x.get("pile") != "easy" or not a or a.get("drop") is None or not x.get("choices") \
+                or (prefix and not x["rel"].startswith(prefix)):
+            continue
+        tol = 0.15
+        try:
+            c = _cached_beats(rel_to_path(x["rel"]))
+            if c is not None and len(c[0]) > 2:
+                tol = min(0.15, 0.33 * float(np.median(np.diff(c[0]))))
+        except Exception:  # noqa: BLE001
+            pass
+        m += 1
+        n += abs(float(x["choices"][0]) - float(a["drop"])) <= tol
+    return {"right": n, "of": m}
+
+
 def confirm_easy(rels):
     """Andy 2026-12-12 08:27: one button confirms every Easy song he has skimmed (fills and tonA/tonB get cut)."""
     def run():

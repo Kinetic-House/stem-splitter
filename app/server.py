@@ -70,6 +70,8 @@ class H(BaseHTTPRequestHandler):
                 self._json(E.settings())
             elif u.path == "/api/tuning":
                 self._json(TU.state())
+            elif u.path == "/api/easy-score":
+                self._json(E.easy_score(q.get("prefix", "")))
             elif u.path == "/api/round":
                 import bakeoff
                 self._json({**{k: v for k, v in bakeoff.STATE.items()}, "answers": len(E.answer_key()),
