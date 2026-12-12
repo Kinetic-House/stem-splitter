@@ -584,10 +584,6 @@ def _groove_drop(beats, downs, L, phase=None):
     cands = set(di)
     if bpb == 4:
         cands |= {i + 2 for i in di} | {i - 2 for i in di if i >= 2}
-        # only the song's own bar phase (or half a bar off it): a stray early downbeat mustn't add a pickup hit (Woke Up)
-        ph = int(np.bincount([i % 4 for i in di], minlength=4).argmax()) if len(di) > 2 else None
-        if ph is not None:
-            cands = {c for c in cands if c % 2 == ph % 2}
         if phase is not None:  # the chords say which beat is the 1
             cands = {c for c in range(0, len(b)) if c % 4 == phase}
     K, S, D, B, O = L["kick"], L["snare"], L["drm"], L["bass"], L["other"]
@@ -603,6 +599,8 @@ def _groove_drop(beats, downs, L, phase=None):
             continue
         # the bass lands with it; if it doesn't and the hit half a bar later is the real start (kick, drums and bass),
         # this one is a drum lead-in (Sho' You Right). A sparse groove whose bass comes late in the bar counts (Dr. Feelgood)
+        if B[k] < 0.25 and B[k + 1] >= 0.4 and K[k + 1] >= 0.4:
+            continue  # the bass lands on the next beat: this kick is a pickup hit (Woke Up)
         if bpb == 4 and not bass_on(k) and k + 34 <= n and K[k + 2] >= 0.4 and D[k + 2] >= 0.3 and bass_on(k + 2):
             continue
         ch = [slice(k + 4 * j, k + 4 * j + 4) for j in range(8)]
@@ -619,7 +617,7 @@ def _groove_drop(beats, downs, L, phase=None):
         if b0 < 0.5 and float(np.median([B[c].mean() for c in ch[1:]])) >= 2.5 * max(b0, 1e-6):
             continue
         # the song has a backbeat but it isn't in these first bars yet: kick-and-bass intro (It's Ecstasy)
-        if song_bb >= 0.6 and max(float(S[ch[0]].max()), float(S[ch[1]].max())) < 0.55 * song_bb:
+        if song_bb >= 0.6 and max(float(S[ch[0]].max()), float(S[ch[1]].max())) < 0.45 * song_bb:
             continue
         d0 = D[ch[0]]  # a fill: a hit much louder than the groove's own accents in the bars after (Woke Up's accents aren't)
         if d0.max() >= 1.2 and d0.max() >= 1.35 * float(np.median(d0)) \
