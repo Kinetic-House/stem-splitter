@@ -19,7 +19,7 @@ DEFAULTS = {
     "drop": {"dens": 0.7, "drm": 0.2, "kick": 0.3, "bass": 0.3, "other": 0.3},
     "intro": {"sim": 0.7, "run": 16, "loud": 0.3, "spread": 0.06},
     "start": {"drm": -20.0, "ton": -40.0, "vox": -40.0, "pickup": 3.0},
-    "fill": {"on": 1, "ratio": 0.8},
+    "fill": {"on": 1, "ratio": 0.8, "longest": 4, "shortest": 1},
 }
 RANGES = {  # slider ranges and fit grids
     "drop": {"dens": [0.4, 0.5, 0.6, 0.7, 0.8, 0.9], "drm": [0.1, 0.2, 0.3, 0.4], "kick": [0.1, 0.2, 0.3, 0.4, 0.5, 0.6],
@@ -27,7 +27,7 @@ RANGES = {  # slider ranges and fit grids
     "intro": {"sim": [0.5, 0.6, 0.7, 0.8, 0.9], "run": [4, 8, 12, 16], "loud": [0.1, 0.2, 0.3, 0.5], "spread": [0.04, 0.06, 0.1]},
     "start": {"drm": [-15.0, -20.0, -25.0, -30.0], "ton": [-30.0, -35.0, -40.0, -45.0, -50.0], "vox": [-30.0, -35.0, -40.0, -45.0, -50.0],
               "pickup": [2.0, 2.5, 3.0, 3.5]},
-    "fill": {"ratio": [0.4, 0.5, 0.6, 0.8, 1.0, 1.2, 1.5, 2.0]},
+    "fill": {"ratio": [0.3, 0.4, 0.5, 0.6, 0.8, 1.0, 1.2, 1.5, 2.0], "longest": [1, 2, 4], "shortest": [1, 2, 4]},
 }
 LEVELS = [-15.0, -20.0, -25.0, -30.0, -35.0, -40.0, -45.0, -50.0]
 TEACH = E.STATE / "teach"
@@ -226,7 +226,8 @@ def predict_start(F, prm, tag, drop_t):
 
 def predict_fill(F, prm, drop_t):
     """Fill finder: the drum energy in the last beats before the Drop, against the song's usual bar at those 16ths.
-    The longest span (4, 2 or 1 beat) that departs from the groove by more than `ratio` is the fill, to the Drop."""
+    The longest span (4, 2 or 1 beat, kept between `shortest` and `longest`) that departs from the groove by more than
+    `ratio` is the fill, to the Drop."""
     if not prm["fill"].get("on") or drop_t is None or not F.get("fill"):
         return None
     R = np.array(F["fill"]); downs = np.array(F["downs"])
@@ -235,7 +236,8 @@ def predict_fill(F, prm, drop_t):
         return None
     ref = np.median(R[len(R) // 3:], axis=0) + 1e-9
     row = R[k - 1]
-    for beats_n in (4, 2, 1):
+    lo, hi = int(prm["fill"].get("shortest", 1)), int(prm["fill"].get("longest", 4))  # Andy 2026-12-12: fill length is tunable
+    for beats_n in [n for n in (4, 2, 1) if lo <= n <= hi]:
         s = 16 - 4 * beats_n
         dev = float(np.mean(np.abs(row[s:] - ref[s:])) / np.mean(ref[s:]))
         if dev >= prm["fill"]["ratio"]:

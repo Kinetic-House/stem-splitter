@@ -522,12 +522,12 @@ function nameExample(s) {
 const TUNE_LABELS = { drop: ['The Drop (1.1.1)', { kick: 'Kick', bass: 'Bass', other: 'Keys, guitars, horns', drm: 'Whole kit', dens: 'Whole band' }],
   intro: ['Groove intro', { sim: 'Sounds like the groove', run: 'Lasts at least', loud: 'Loud enough', spread: 'Tempo steady within' }],
   start: ['Clip Starts + Pickup', { drm: 'Drums level dB', ton: 'Tonal level dB', vox: 'Vocal level dB', pickup: 'Pickup from beat' }],
-  fill: ['Drum fill', { on: 'Find drum fills', ratio: 'Fill is busier than a normal bar by' }] };
+  fill: ['Drum fill', { on: 'Find drum fills', ratio: 'Fill is busier than a normal bar by', shortest: 'Fill is at least', longest: 'Fill is at most' }] };
 const TUNE_HINTS = { drop: 'Where the whole band kicks in, not the vocals. Each part must be at least this loud compared with the main groove. If Drops land too early (on a build or a fill), turn these up; if they land too late, turn them down.',
   intro: 'An intro that already grooves before the Drop (a drum break, a bass riff) gets an Intro marker. Turn these up for fewer Intros.',
-  fill: 'A fill in the bar before the Drop gets its own (fill) clip.' };
+  fill: 'A fill in the bar before the Drop gets its own (fill) clip. Getting fills where there are none? Turn "busier by" up. Missing real fills? Turn it down. Teach sets these from the Fill boxes on your lessons (a lesson with no Fill box teaches "no fill here").' };
 // how a Beat finder number reads to a musician: % of the groove, bars, or ± tempo
-const tuneFmt = (fam, k, v) => k === 'run' ? `${Math.round(v)} bars` : k === 'spread' ? `±${Math.round(v * 100)}%` : `${Math.round(v * 100)}%`;
+const tuneFmt = (fam, k, v) => fam === 'fill' && (k === 'shortest' || k === 'longest') ? `${v} beat${v == 1 ? '' : 's'}` : k === 'run' ? `${Math.round(v)} bars` : k === 'spread' ? `±${Math.round(v * 100)}%` : `${Math.round(v * 100)}%`;
 const RULE_NAME = { drop: 'Drop', intro: 'Intro', start_drm: 'drm Start', start_ton: 'ton Start', start_vox: 'vox Start', fill: 'Fill' };
 async function openTuner() {
   S.tune = await api('/api/tuning'); S.tuneP = JSON.parse(JSON.stringify(S.tune.params)); S.tunePrev = null;
@@ -635,6 +635,7 @@ function renderSettings() {
   const num = (k, v, lo, hi) => `<input class="sel" type="number" min="${lo}" max="${hi}" step="1" data-p="${k}" value="${v}" style="width:58px">`;
   const slider = (fam, k) => { const rg = (P.ranges[fam] || {})[k] || [0, 1], lo = Math.min(...rg), hi = Math.max(...rg), st = fam === 'intro' && k === 'run' ? 1 : fam === 'start' && k !== 'pickup' ? 1 : (hi - lo) / 40;
     if (fam === 'fill' && k === 'on') return `<label>${TUNE_LABELS[fam][1][k]}<input type="checkbox" data-p="${fam}.${k}" ${pr[fam][k] ? 'checked' : ''}></label>`;
+    if (fam === 'fill' && (k === 'shortest' || k === 'longest')) return `<label>${TUNE_LABELS[fam][1][k]}<select class="sel" data-p="${fam}.${k}">${[1, 2, 4].map((n) => `<option value="${n}" ${+(pr[fam][k] ?? (k === 'longest' ? 4 : 1)) === n ? 'selected' : ''}>${tuneFmt('fill', k, n)}</option>`).join('')}</select></label>`;
     return `<label title="${esc(fam + '.' + k)}">${TUNE_LABELS[fam][1][k]}<span style="display:flex;gap:4px;align-items:center"><input type="range" min="${lo}" max="${hi}" step="${st}" value="${pr[fam][k]}" data-p="${fam}.${k}" style="flex:1;min-width:0"><span class="v" data-fmt="${fam}.${k}" style="width:44px;text-align:right">${tuneFmt(fam, k, +pr[fam][k])}</span></span></label>`; };
   const fam = (f, keys) => `<h4>${TUNE_LABELS[f][0]}</h4>${TUNE_HINTS[f] ? `<p>${esc(TUNE_HINTS[f])}</p>` : ''}${keys.map((k) => slider(f, k)).join('')}`;
   const PICK = [[2, 'beat 3+'], [2.5, 'the & of 3+'], [3, 'beat 4+'], [3.5, 'the & of 4']];
@@ -657,7 +658,8 @@ function renderSettings() {
       ${lessons || '<p class="keep">Open a song, check its Drop, and tap Teach. It shows here.</p>'}
       <button class="tb" id="prefit" ${sc.songs.length ? '' : 'disabled'} title="Find the numbers that get the most lessons right">Re-fit to lessons</button>
       <details style="margin-top:8px"${S.fineOpen ? ' open' : ''} id="finetune"><summary style="cursor:pointer;color:#aaa;font-size:12px">Fine-tune (Teach sets these)</summary>
-      ${fam('drop', Object.keys(TUNE_LABELS.drop[1]))}${fam('intro', Object.keys(TUNE_LABELS.intro[1]))}${fam('fill', ['on', 'ratio'])}</details></div>
+      ${fam('drop', Object.keys(TUNE_LABELS.drop[1]))}${fam('intro', Object.keys(TUNE_LABELS.intro[1]))}</details>
+      ${fam('fill', ['on', 'ratio', 'shortest', 'longest'])}${(() => { const f = sc.songs.map((r) => (r.rules || {}).fill).filter(Boolean); return f.length ? `<div class="mut" style="font-size:11px;margin-top:4px">Fills right on ${f.filter((x) => x.ok).length} of ${f.length} lessons</div>` : ''; })()}</div>
     <div class="col"><div class="card"><h3><span>2</span> Grid</h3><p>Finds the beats and the tempo. Listens for the backbeat (snare on 2 and 4) to decide 70 vs 140 BPM and swing mix-ups.</p>
       <label>Warp markers${psel('settings.markerEvery', ['Drift only', 'Every 2 bars', 'Every bar', 'Every 8 bars'], ps.markerEvery || 'Every 2 bars')}</label><p>Pinned to the kick on the 1. Bars with no clear hit are skipped.</p>
       <label>Let the band drift up to<span>${num('settings.driftMs', ps.driftMs ?? 30, 5, 100)} ms</span></label><p>Then that bar's 1 gets its own warp marker. For live drummers who push and pull.</p>
