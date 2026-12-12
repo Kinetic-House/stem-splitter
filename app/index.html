@@ -1143,7 +1143,8 @@ const FILL_NAMES = { 1: 'fill1', 2: 'fill2', 3: 'fill3', 4: 'fill4', off: 'fill1
 const fillTag = (k) => (S.info && S.info.fill_names || FILL_NAMES)[k] || 'fill';
 const fillKind = (b0) => { const bl = barLen(), j = ((Math.round((b0 - Math.floor(b0 / bl) * bl) * 4) % (bl * 4)) + bl * 4) % (bl * 4); return j % 4 === 0 ? String(j / 4 + 1) : 'off'; };
 function barLen() { return (S.info && S.info.mark && S.info.mark.meter === '3') ? 3 : 4; }
-function fillsNow() { const m = M(); if (m.fills) return m.fills; const p = S.pred && S.pred.rel === S.song ? S.pred.fills : null; return (p || []).map((f) => Object.assign({}, f, { by: 'app' })); }
+const fillsNew = () => !!(S.info && S.info.fill_names);  // a server without ADR 0076 keeps the one Fill box
+function fillsNow() { const m = M(); if (!fillsNew()) return m.fill ? [{ kind: fillKind(beatAt(+m.fill[0])), t: m.fill, by: m.fill_how === 'fill finder' && !('fill' in S.edit) ? 'app' : 'andy' }] : []; if (m.fills) return m.fills; const p = S.pred && S.pred.rel === S.song ? S.pred.fills : null; return (p || []).map((f) => Object.assign({}, f, { by: 'app' })); }
 function regions() {
   const m = M(), out = [], p = S.pred && S.pred.rel === S.song ? S.pred : {};
   for (const f of fillsNow()) if (!f.removed) out.push({ id: 'f' + f.kind, kind: f.kind, b0: beatAt(+f.t[0]), b1: beatAt(+f.t[1]), c: '#ff7aa2', label: fillTag(f.kind), guess: f.by !== 'andy' });
@@ -1152,6 +1153,7 @@ function regions() {
   return out;
 }
 function setFill(oldKind, b0, b1) { // a region Andy set: his replaces the app's of the same type (item 21)
+  if (!fillsNew()) { S.edit.fill = b0 == null ? null : [+secAt(b0).toFixed(4), +secAt(b1).toFixed(4)]; S.dirty = true; return b0 == null ? oldKind : fillKind(b0); }
   const kind = b0 == null ? oldKind : fillKind(b0), was = fillsNow().find((f) => String(f.kind) === String(oldKind) && !f.removed);
   let fs = fillsNow().filter((f) => String(f.kind) !== String(oldKind) && String(f.kind) !== String(kind));
   if (was && (b0 == null || String(kind) !== String(oldKind))) fs.push({ kind: oldKind, t: was.t, by: 'andy', removed: true });
