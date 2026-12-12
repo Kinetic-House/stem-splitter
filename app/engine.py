@@ -1870,6 +1870,56 @@ def grid_off_drums_ms(s):
     return float(np.median(offs) * 1000) if len(offs) >= 4 else None
 
 
+VOX_TALK_CHECK = True   # Andy 2026-12-12: a spoken intro over the band isn't the vocal coming in (Essentia pitch)
+
+
+def _held_share(f, dn, k0, k1):
+    """Per bar (dn = bar starts), the share of the bar the vocal stem spends in held notes (>= 150 ms within
+    +-50 cents): singing holds notes, talking doesn't. Only bars k0..k1 are measured (pitch tracking is slow);
+    others are NaN. None when Essentia isn't installed."""
+    try:
+        import essentia.standard as es
+    except Exception:  # noqa: BLE001
+        return None
+    import numpy as np
+    sr, hop = 44100, 128
+    k1 = min(k1, len(dn) - 1)
+    out = np.full(len(dn) - 1, np.nan)
+    if k1 <= k0:
+        return out
+    y = es.MonoLoader(filename=str(f), sampleRate=sr)()
+    a, b = int(dn[k0] * sr), int(dn[k1] * sr)
+    seg = es.EqualLoudness()(y[a:b])
+    pitch, _ = es.PitchMelodia(frameSize=2048, hopSize=hop, sampleRate=sr)(seg)
+    pitch = np.asarray(pitch, float)
+    t = a / sr + np.arange(len(pitch)) * hop / sr
+    held = np.zeros(len(pitch), bool)
+    i, need = 0, int(0.15 * sr / hop)
+    while i < len(pitch):
+        if pitch[i] <= 0:
+            i += 1
+            continue
+        j, ref = i, pitch[i]
+        while j < len(pitch) and pitch[j] > 0 and abs(1200 * np.log2(pitch[j] / ref)) <= 50:
+            ref = 0.9 * ref + 0.1 * pitch[j]
+            j += 1
+        if j - i >= need:
+            held[i:j] = True
+        i = max(j, i + 1)
+    for k in range(k0, k1):
+        m = (t >= dn[k]) & (t < dn[k + 1])
+        out[k] = float(held[m].mean()) if m.any() else np.nan
+    return out
+
+
+def _talking(lv, held, k):
+    """The vocal that comes in at bar k is talk, not singing: over its first 4 bars where the stem is up, it holds
+    notes less than 12% of the time (Can't Get Enough's spoken intro: ~8%; sung lines: 19-28%)."""
+    import numpy as np
+    sel = [held[j] for j in range(k, min(k + 4, len(held))) if lv[j] >= 0.3 and not np.isnan(held[j])]
+    return len(sel) >= 2 and float(np.mean(sel)) < 0.12
+
+
 def vocal_drop(s, beats, downs, lead_beats=2.0):
     """The 1 the first SUNG vocal line lands on (Andy 2026-12-12 05:30-06:03). Only real singing counts, not ad-libs,
     shouts, sound effects or chatter: the vocal stem has to stay up (>= 0.4 of its groove level) for two bars running.
@@ -1884,6 +1934,12 @@ def vocal_drop(s, beats, downs, lead_beats=2.0):
     k = next((k for k in range(len(lv) - 1) if lv[k] >= 0.4 and lv[k + 1] >= 0.4), None)
     if k is None:
         return None
+    held = _held_share(f, dn, k, k + 24) if VOX_TALK_CHECK else None
+    if held is not None and _talking(lv, held, k):  # spoken intro (Barry White): wait for the first sung bars
+        k = next((j for j in range(k + 1, len(lv) - 1) if lv[j] >= 0.4 and lv[j + 1] >= 0.4
+                  and np.nanmean(held[j:j + 2]) >= 0.20), None)
+        if k is None:
+            return None
     # where the line starts: its first sound from the bar before on (a lead-in), else the bar itself
     pk = aps._peak50(f)
     thr = 10 ** (aps.START_DB.get("vox", -40.0) / 20)
