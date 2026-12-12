@@ -51,7 +51,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .lrow{display:grid;grid-template-columns:var(--cols);align-items:center;width:100%;border:0;border-top:1px solid #262626;border-left:3px solid transparent;background:transparent;color:#e6e6e6;text-align:left;padding:0 8px 0 5px;min-height:26px;font-size:12px;cursor:pointer;column-gap:6px;min-width:var(--minw,0)}
 .lrow:hover{background:#2f2f2f}.lrow.cur{background:#3a3a3a;border-left-color:#ffa529}
 .lrow>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lhead{cursor:default;min-height:22px;font-size:10px;color:#8f8f8f;text-transform:uppercase;letter-spacing:.04em;border-top:0;position:sticky;top:0;background:#262626;z-index:1}.lhead:hover{background:#262626}
+.lhead{cursor:default;min-height:22px;font-size:11px;color:#8f8f8f;text-transform:uppercase;letter-spacing:.04em;border-top:0;position:sticky;top:0;background:#262626;z-index:1}.lhead:hover{background:#262626}
 .lhead [data-sort]{cursor:pointer}.lhead [data-sort]:hover{color:#ddd}
 .lrow .key{font-size:11px;color:#ddd;background:#3a3a3a;border-radius:3px;padding:0 5px;justify-self:start}
 .lrow .bpm{font-variant-numeric:tabular-nums;color:#bdbdbd}
@@ -65,7 +65,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #keypop .kopt b{font-size:14px}#keypop .kopt small{font-size:10px;color:#999}#keypop .kopt:hover{border-color:#999}#keypop .kopt.on{background:#ffa529;border-color:#ffa529;color:#111}#keypop .kopt.on small{color:#3a2a00}
 #keypop .kf{margin-top:6px;font-size:10px;color:#777}
 .pvc{display:flex;gap:3px}.pvlv{display:inline-flex;gap:10px;align-items:center;font-size:11px;color:#9a9a9a;margin-right:4px}.pvlv label{display:inline-flex;gap:5px;align-items:center}.pvlv input{width:70px;accent-color:#ffa529}.pchip{font:600 10px/16px inherit;padding:0 5px;border:1px solid #444;border-radius:3px;background:transparent;cursor:pointer}
-.pchip.ful{color:#2f86ff}.pchip.fill{color:#7fb2ff}.pchip.drm{color:#ff2b2b}.pchip.ton{color:#ffd500}.pchip.tonA,.pchip.tonB{color:#ffe98a;border-style:dashed}.pvin{width:258px;display:flex;gap:3px;align-items:center;position:relative}#tbar>#loopsbtn{position:absolute;top:50%;transform:translateY(-50%);padding:2px 5px;min-width:0;line-height:0;background:transparent;border-color:transparent;color:#c8c8c8}#tbar>#loopsbtn:hover:not(:disabled){border-color:#666;color:#fff}.lrow>.pvc,.lhead>.pvh{position:sticky;right:0;z-index:1;background:#2b2b2b;align-self:stretch;display:flex;align-items:center;justify-content:flex-end;padding-left:6px;box-shadow:-10px 0 8px -8px rgba(0,0,0,.7)}.lhead>.pvh{background:#262626;z-index:2}.lrow:hover>.pvc{background:#2f2f2f}.lrow.cur>.pvc{background:#3a3a3a}.lrow.pvrow>.pvc{background:#343a40}.pvsep{width:1px;align-self:stretch;margin:2px 4px;background:#555}.pchip.vox{color:#22e05a}.pchip:hover{border-color:#888}
+.pchip.ful{color:#6aa6ff}.pchip.fill{color:#7fb2ff}.pchip.drm{color:#ff8080}.pchip.ton{color:#ffd500}.pchip.tonA,.pchip.tonB{color:#ffe98a;border-style:dashed}.pvin{width:258px;display:flex;gap:3px;align-items:center;position:relative}#tbar>#loopsbtn{position:absolute;top:50%;transform:translateY(-50%);padding:2px 5px;min-width:0;line-height:0;background:transparent;border-color:transparent;color:#c8c8c8}#tbar>#loopsbtn:hover:not(:disabled){border-color:#666;color:#fff}.lrow>.pvc,.lhead>.pvh{position:sticky;right:0;z-index:1;background:#2b2b2b;align-self:stretch;display:flex;align-items:center;justify-content:flex-end;padding-left:6px;box-shadow:-10px 0 8px -8px rgba(0,0,0,.7)}.lhead>.pvh{background:#262626;z-index:2}.lrow:hover>.pvc{background:#2f2f2f}.lrow.cur>.pvc{background:#3a3a3a}.lrow.pvrow>.pvc{background:#343a40}.pvsep{width:1px;align-self:stretch;margin:2px 4px;background:#555}.pchip.vox{color:#22e05a}.pchip:hover{border-color:#888}
 .lrow:not(.cur):not(:hover):not(:focus-within):not(.pvrow)>.pvc .pchip,.lrow:not(.cur):not(:hover):not(:focus-within):not(.pvrow)>.pvc .pvsep{visibility:hidden}.lrow:not(.lhead):not(.cur):not(:hover):not(:focus-within):not(.pvrow)>.pvc .pvin::before{content:'';position:absolute;left:4px;top:50%;margin-top:-5px;border-left:8px solid #777;border-top:5px solid transparent;border-bottom:5px solid transparent}.lrow:not(.cur):not(:hover):not(:focus-within):not(.pvrow)>.pvc{box-shadow:none}
 .pchip:focus{outline:none}.pchip.on{background:#ffa529;border-color:#ffa529;color:#111}.pchip.none{opacity:.25;cursor:default}.lrow.pvrow{background:#343a40}
 .steps{display:inline-flex;gap:2px;align-items:center}.steps i{width:10px;height:5px;border-radius:1px;background:#3d3d3d}.steps i.ok{background:#5fb85f}.steps i.bad{background:#ff6b6b}.steps i.run{background:#7fb2ff}.steps i.chk{background:#ffa529}
@@ -83,7 +83,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #songbar .nm{font-weight:600;color:#eee;flex:0 1 260px;width:260px;min-width:70px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:4px}
 #songbar #tempotxt{min-width:78px}#songbar #spantxt{width:72px;display:inline-block;white-space:nowrap}
 #songbar .grp{display:inline-flex;align-items:center;gap:6px}
-#songbar .mut{color:#8f8f8f;font-variant-numeric:tabular-nums}
+#songbar .mut{color:#9a9a9a;font-variant-numeric:tabular-nums}
 #songbar .tb.q{min-height:24px;padding:0 6px;background:transparent;border:1px solid #3a3a3a;color:#bdbdbd;display:inline-flex;align-items:center}
 #songbar .seg{display:inline-flex}#songbar .seg .tb{border-radius:0}#songbar .seg .tb:first-child{border-radius:4px 0 0 4px}#songbar .seg .tb:last-child{border-radius:0 4px 4px 0;margin-left:-1px}
 #songbar .sep{width:1px;height:16px;background:#333;margin:0 2px}
@@ -100,8 +100,8 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .tp:hover{background:#5a5a5a}.tsep{width:8px}.tp.on{color:#6fdc6f}#clickbtn.on,#loopbtn.on{background:#ff9c39;color:#111}
 #clickpop{display:none;position:absolute;top:32px;left:0;z-index:60;background:#2b2b2b;border:1px solid #555;border-radius:4px;padding:8px 10px;font-size:12px;color:#ddd;white-space:nowrap}
 #clickpop input{accent-color:#ff9c39}#clickpop label{display:flex;flex-direction:column;gap:6px}#clickpop.open{display:block}
-#gridtxt{position:absolute;right:4px;top:3px;font-size:10px;color:#eee;background:#5a5a5a;padding:0 4px;border-radius:2px}
-#ruler{height:20px;position:relative;background:#6e6e6e;color:#dfdfdf;border-bottom:1px solid #111;overflow:hidden;cursor:pointer}
+#gridtxt{position:absolute;right:4px;top:2px;font-size:11px;color:#eee;background:#5a5a5a;padding:0 4px;border-radius:2px}
+#ruler{height:20px;position:relative;background:#6e6e6e;color:#fff;border-bottom:1px solid #111;overflow:hidden;cursor:pointer}
 #loopbar{height:16px;position:relative;background:#585858;border-bottom:1px solid #111;overflow:hidden;cursor:pointer}
 .brace{position:absolute;top:1px;height:13px;box-sizing:border-box;border:1px solid #1e1e1e;cursor:grab}
 .brace svg{position:absolute;top:1px;pointer-events:none}
@@ -127,11 +127,11 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #cv{flex:1 1 auto;width:100%;display:block;cursor:default;min-height:80px}
 .flagm{position:absolute;top:2px;height:18px;padding:0 6px;border-radius:2px;font-size:10px;line-height:18px;color:#1b1b1b;cursor:ew-resize;white-space:nowrap;transform:translateX(-1px)}
 .flagm.sel{box-shadow:0 0 0 2px #fff}
-#stemcol{flex:0 0 156px;order:2;border-left:1px solid #111;overflow:auto;background:#262626}
+#stemcol{flex:0 0 166px;order:2;border-left:1px solid #111;overflow:auto;background:#262626}
 .stem{padding:7px 8px;border-bottom:1px solid #111;border-right:3px solid #555}
 .stem .h{display:flex;align-items:center;gap:6px}
 .stem .h b{font-size:11px}
-.lr{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;gap:4px;font-size:10px;color:#a3a3a3;margin-top:3px}
+.lr{display:grid;grid-template-columns:50px minmax(0,1fr);align-items:center;gap:4px;font-size:11px;color:#a3a3a3;margin-top:3px}
 .empty{padding:28px;text-align:center;color:#8a8a8a}
 #overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:flex-start;justify-content:center;padding-top:70px;z-index:40}
 .dialog{width:min(540px,92vw);background:#2a2a2a;border:1px solid #4a4a4a;border-radius:6px;box-shadow:0 16px 40px rgba(0,0,0,.6);padding:16px 18px}
@@ -212,6 +212,7 @@ function toast(msg, ms = 4000) { const t = $('#toast'); t.textContent = msg; t.s
 
 const LABC = { drop: '#111111', intro: '#f0f0f0', pickup: '#9a9a9a', section: '#b48cff' }; // warp marker label colours (Andy 2026-12-11)
 const COLORS = { ful: '#161616', drm: '#ff2b2b', ton: '#ffd500', vox: '#22e05a', fill: '#7fb2ff' }; // vox green (Andy 2026-12-11)
+const TXTC = { ful: '#6aa6ff', drm: '#ff8080' }; // text tints of the stem colours, 4.5:1 on the dark greys (Impeccable check 2026-12-12)
 const TAGC = { ful: '#2f86ff', drm: '#ff2b2b', ton: '#ffd500', vox: '#22e05a' }; // saturated so they read against the greys (Andy 2026-12-11) // stem colours for flags and labels: ful blue, drm red, ton yellow, vox green
 const S = {
   tree: [], folder: localStorage.getItem('folder') || '', files: [], picked: [], anchor: null,
@@ -687,7 +688,7 @@ function renderSettings() {
       <label>Flag the song if the grid misses the drums by<span>${num('settings.offDrumsMs', ps.offDrumsMs ?? 20, 5, 100)} ms</span></label><p>So you only check songs that would sound flammed against a click.</p>
 </div>
     <div class="card"><h3><span>3</span> Stems</h3><p>Drums, vocals and tonal (everything else), as FLAC. Every stem uses the full song's warp, so they stay locked together. Each stem's clip starts on the first bar where it gets louder than:</p>
-      ${['drm', 'ton', 'vox'].map((t) => `<label><b style="color:${TAGC[t]}">(${t})</b><span>${num('start.' + t, pr.start[t], -60, -5)} dB</span></label>`).join('')}
+      ${['drm', 'ton', 'vox'].map((t) => `<label><b style="color:${TXTC[t] || TAGC[t]}">(${t})</b><span>${num('start.' + t, pr.start[t], -60, -5)} dB</span></label>`).join('')}
       <label>Warn if a stem is quieter than usual by${psel('settings.gainWarnDb', [20, 24, 30], Math.max(20, ps.gainWarnDb ?? 20))}</label><p>dB, compared with the same stem in other songs in this folder. Only flags a stem that's really noticeably quiet (near empty).</p></div></div>
     <div class="card"><h3><span>4</span> Clips</h3>
       ${[['drm', 'Drum clips start', [['drop', 'On the Drop (1.1.1)'], ['intro', 'On the Intro'], ['first', 'First hit\'s bar']]],
@@ -699,7 +700,7 @@ function renderSettings() {
       <label>Clip starts<select class="sel" data-p="settings.answers.pick">${[['next', 'on the next 1'], ['bar', 'on the pickup\'s bar']].map(([v, t]) => `<option value="${v}" ${((ps.answers || {}).pick || 'next') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       <p>On the next 1, the lead-in sits just before the clip. On the pickup's bar, you hear the lead-in when you launch it. Anything that starts earlier in the bar counts as a real intro bar.</p>
       <label>Loop${psel('settings.loopOn', ['Off', 'On'], ps.loopOn || 'On')}</label>
-      ${['ful', 'drm', 'ton', 'vox', 'fill'].map((t) => `<label><span>Launch <b style="color:${(TAGC[t] || COLORS[t])}">(${t})</b></span>${psel('settings.launch.' + t, LAUNCH, (ps.launch || {})[t] || (t === 'fill' ? 'Gate' : 'Trigger'))}</label>`).join('')}
+      ${['ful', 'drm', 'ton', 'vox', 'fill'].map((t) => `<label><span>Launch <b style="color:${(TXTC[t] || TAGC[t] || COLORS[t])}">(${t})</b></span>${psel('settings.launch.' + t, LAUNCH, (ps.launch || {})[t] || (t === 'fill' ? 'Gate' : 'Trigger'))}</label>`).join('')}
       <label>Quantize${psel('settings.quant', QUANT, ps.quant || 'Global')}</label>
       <h4>Section loops</h4>
       <label><span>Make <b style="color:${TAGC.ton || COLORS.ton}">(tonA)</b> <b style="color:${TAGC.ton || COLORS.ton}">(tonB)</b></span>${psel('settings.sections', ['Off', 'On'], ps.sections || 'On')}</label><p>Two loops of the tonal stem: A from the calmer part (often a verse), B from the busiest part (often a chorus or solo). Cut where the new part has fully taken over. Same clip settings as (ton), loop on.</p>
@@ -901,7 +902,7 @@ function renderStemCol() {
     const show = st.tag === 'ful' ? S.view === 'Full' || S.view === 'Lanes' : S.view !== 'Full';
     const db = ((m.start_db || {})[st.tag] ?? (S.settings.startDb || {})[st.tag] ?? (st.tag === 'drm' ? -20 : -40));
     return `<div class="stem ${S.clip === st.tag ? 'on' : ''}" data-clip="${st.tag}" style="border-right-color:${TAGC[st.tag] || COLORS[st.tag]};opacity:${show ? 1 : .55}">
-      <div class="h"><b style="color:${TAGC[st.tag] || COLORS[st.tag]}">(${st.tag})</b>${st.silent ? '<span class="flag" title="Moved to _Silent stems to check">silent</span>' : ''}
+      <div class="h"><b style="color:${TXTC[st.tag] || TAGC[st.tag] || COLORS[st.tag]}">(${st.tag})</b>${st.silent ? '<span class="flag" title="Moved to _Silent stems to check">silent</span>' : ''}
       ${(i.flags || []).some((f) => f.startsWith(st.tag + ' low')) ? '<span class="flag">⚠ low</span>' : ''}
       <div style="flex:1"></div><button class="tb eye" data-eye="${st.tag}" aria-pressed="${!S.hidden[st.tag]}" title="${S.hidden[st.tag] ? 'Show' : 'Hide'} this waveform" style="min-height:20px;padding:0 5px;opacity:${S.hidden[st.tag] ? .4 : 1}">${S.hidden[st.tag] ? EYE_OFF : EYE}</button></div>
       ${launchSel(st.tag)}${st.tag === 'ful' ? songLaunchRows() : ''}
@@ -1528,7 +1529,7 @@ function draw() {
   // labelled warp markers keep the same thin line as every other warp marker (Andy 2026-12-11); only the tab colour differs
   // ruler + flags
   const ru = $('#ruler'); const lstep = bpp > 0.5 ? 64 : bpp > 0.15 ? 16 : bpp > 0.03 ? 4 : 1; let html = '';
-  for (let b = Math.ceil(S.p0 / lstep) * lstep; b < S.p0 + S.span; b += lstep) html += `<span style="position:absolute;top:3px;left:${beatToX(b, W)}px;padding-left:3px;border-left:1px solid #9a9a9a;font-size:10px;color:#dfdfdf;white-space:nowrap">${rulerLabel(b, lstep)}</span>`;
+  for (let b = Math.ceil(S.p0 / lstep) * lstep; b < S.p0 + S.span; b += lstep) html += `<span style="position:absolute;top:3px;left:${beatToX(b, W)}px;padding-left:3px;border-left:1px solid #9a9a9a;font-size:11px;line-height:14px;color:#fff;white-space:nowrap">${rulerLabel(b, lstep)}</span>`;
   ru.innerHTML = html + `<span id="gridtxt" title="Grid in use (right-click the waveform to change it; Cmd+1/2/3/4)">${gridLabel()}</span>`;
   const lr = loopRange(), on = loopOn();
   { // Live 12's loop brace: an orange bar with a ▷ notch at its start and a ◁ notch at its end (grey when the loop is off)
