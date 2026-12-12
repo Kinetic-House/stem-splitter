@@ -1957,11 +1957,11 @@ def _held_share(f, dn, k0, k1):
 
 
 def _talking(lv, held, k):
-    """The vocal that comes in at bar k is talk, not singing: over its first 4 bars where the stem is up, it holds
-    notes less than 12% of the time (Can't Get Enough's spoken intro: ~8%; sung lines: 19-28%)."""
+    """The vocal that comes in at bar k is talk, not singing: in at least half of its first 4 bars where the stem is
+    up, it holds notes less than 12% of the bar (Can't Get Enough's spoken intro: 3 of 4; Every Day: 1 of 4)."""
     import numpy as np
     sel = [held[j] for j in range(k, min(k + 4, len(held))) if lv[j] >= 0.3 and not np.isnan(held[j])]
-    return len(sel) >= 2 and float(np.mean(sel)) < 0.12
+    return len(sel) >= 2 and sum(1 for h in sel if h < 0.12) >= 0.5 * len(sel)  # one held word doesn't make it singing
 
 
 def vocal_drop(s, beats, downs, lead_beats=2.0):
@@ -1981,7 +1981,7 @@ def vocal_drop(s, beats, downs, lead_beats=2.0):
     held = _held_share(f, dn, k, k + 24) if VOX_TALK_CHECK else None
     if held is not None and _talking(lv, held, k):  # spoken intro (Barry White): wait for the first sung bars
         k = next((j for j in range(k + 1, len(lv) - 1) if lv[j] >= 0.4 and lv[j + 1] >= 0.4
-                  and np.nanmean(np.append(held[j:j + 2], 0.0)[:2]) >= 0.20), None)
+                  and sum(1 for i in range(j, min(j + 3, len(held))) if lv[i] >= 0.3 and held[i] >= 0.20) >= 2), None)
         if k is None:
             return None
     # where the line starts: its first sound from the bar before on (a lead-in), else the bar itself
