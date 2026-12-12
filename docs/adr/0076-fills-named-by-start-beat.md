@@ -1,7 +1,7 @@
 # 0076: Drum pickups are also Fills, and fills are named by the beat they start on
 
 Date: 2026-12-12
-Status: accepted (Andy's answers, 21:26-21:42 UTC); not built
+Status: accepted (Andy's answers, 21:26-22:01 UTC); not built
 
 ## Context
 
@@ -17,16 +17,16 @@ name said nothing about how the fill sits in the bar.
    A single hit (a lone kick before the band lands) stays a Pickup only.
 2. **Short ones still get a clip.** There is no minimum length: two quick snare hits on
    the and of 4 get their own fill clip.
-3. **Fills are named by the beat they start on**, everywhere in the song, not only
-   before the Drop. Plain `(fill)` is no longer written.
-   - `(fill1)` starts on the 1 (a whole-bar fill)
-   - `(fill2)` starts on the 2
-   - `(fill3)` starts on the 3
-   - `(fill4)` starts on the 4
-   - `(fill16)` is a half-beat fill (starts on the and of 4)
+3. **Fills are named by where they start in the bar**, everywhere in the song, not
+   only before the Drop. Fills that start right on a beat get a numbered name; any
+   fill that starts off the beat (an "and" or a 16th, e.g. the and of 3 or the and
+   of 4) is the off-beat type, whatever its length.
 
-   Written without a slash because a Mac file name can't hold one. Example:
-   `100_Am Artist - Song (fill4)`.
+   **The exact spelling of the names is OPEN** (Andy is still choosing, 2026-12-12
+   21:55 UTC). His working answer was `(fill1)` `(fill2)` `(fill3)` `(fill4)` for the
+   beat it starts on and `(fill16)` for off-beat starts, written without a slash
+   because a Mac file name can't hold one. Do not build the naming until this is
+   settled.
 4. **At most one fill of each type per song.** A song can have a `(fill4)` and a
    `(fill16)`, but never two `(fill4)` files.
 5. **When a song has several fills of one type, keep the cleanest one**: the one where
@@ -45,33 +45,38 @@ name said nothing about how the fill sits in the bar.
    each type). Other fills the app hears get no warp marker; they can still vote
    (item 6).
 
+8. **The Pickup marker stays.** A drum pickup that is also cut as a fill keeps its
+   Pickup marker on the song; the clip-start rule for a Pickup is unchanged.
+9. **tonA and tonB loops pin the grid at both ends.** The full song's warp map gets a
+   marker on the 1 where each loop starts and on the 1 where it ends, so the loop
+   cycles tight.
+10. **Found in the batch as guesses, re-checked after Confirm.** The batch looks for
+    fills and tonA/tonB from the saved listening, mainly so fills can vote for the
+    Drop (item 6); spotting busier drums does not need a correct grid. After Andy
+    confirms a song, the app re-checks them against his final grid, and only then
+    names, pins and cuts them, because the start beat, the name, the pin and the loop
+    start all depend on the grid being right. This replaces "found only after
+    Confirm" (2026-12-12 05:42 UTC) for the finding, not for the cutting.
+11. **Old plain `(fill)` files are left alone for now.**
+
 ## Read by this thread, not asked
 
-- A fill that starts on an "and" other than the and of 4 takes the beat it sits in
-  (and of 3 = `(fill3)`). Andy tapped this for the and of 3 under the earlier,
-  length-based naming; the same rounding is carried over.
-- The Pickup marker stays on the song next to the Fill ("also mark the pickup as a
-  fill"). The clip-start rule for a Pickup in the bar's last beat is unchanged.
 - "Cleanest" is measured from the saved listening: lowest vocal + tonal + bass level
   during the fill, relative to the drum level.
 - Everything else about fills is unchanged: only what the drum stem itself plays
-  counts, fills are cut on Confirm, clip settings (Gate, quantize None, end 4 beats
-  after the downbeat) stay.
+  counts, clip settings (Gate, quantize None, end 4 beats after the downbeat) stay.
 
 ## Consequences
 
-- Item 6 means fill candidates are looked for during the marker pass (from the saved
-  listening), not only after Confirm. Cutting fill files still waits for Confirm.
 - Item 7 adds warp markers that are not on a bar's 1, which the 2026-12-09 warping
   rule ("markers only on bar downbeats") did not allow; fill hits are now the
-  exception. It stays inside the 2026-12-11 warp rule: only the full song's warp is
-  edited and stems inherit it. If the marker is added when a song is confirmed, the
-  song's .asd files are rewritten once at that moment.
+  exception, and so are the two ends of tonA/tonB loops. It stays inside the 2026-12-11 warp rule: only the full song's warp is
+  edited and stems inherit it. The markers are added when a song is confirmed (item
+  10), so the song's .asd files are rewritten once at that moment.
 
 - The pickup finder hands multi-hit drum pickups to the fill finder; the fill finder
   drops its shortest-fill floor for these.
 - The fill finder groups candidates by start beat, scores each for cleanness, and
   keeps one per type.
-- Naming writes `(fillN)` / `(fill16)`. Existing `(fill)` files are left alone unless
-  Andy asks for a rename.
+- Naming waits for Andy's pick (item 3). Existing `(fill)` files are left alone.
 - CONTEXT.md's Fill entry is updated with this ADR.
