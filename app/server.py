@@ -234,7 +234,8 @@ class H(BaseHTTPRequestHandler):
             elif u.path == "/api/answers/import-tests":
                 self._json(E.import_test_answers())
             elif u.path == "/api/judge-piles":
-                self._json(E.judge_piles(body.get("rels") or None, prefix=body.get("prefix") or None))
+                self._json(E.judge_piles(body.get("rels") or None, prefix=body.get("prefix") or None,
+                                                  force=bool(body.get("force"))))
             elif u.path == "/api/teachq":
                 self._json(TU.teachq(body["rel"], body.get("on", True)))
             elif u.path == "/api/teachq/learn":
