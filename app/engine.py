@@ -53,7 +53,7 @@ QUANTS = ["Global", "None", "8 Bars", "4 Bars", "2 Bars", "1 Bar", "1/2", "1/2T"
 def clip_settings(folder: Path, base: str, typ: str) -> dict:
     """Loop on/off + launch settings for one clip's .asd: the song's own choices from the track view, else the
     folder defaults from Settings (loop on, fills off; Live's default launch; fills Gate). The loop is the clip's Start..End."""
-    s = settings()
+    s = settings(folder)
     m = load_marks(folder).get(base, {})
     out = {}
     # Andy 2026-12-11: a clip's loop is its own Start..End (asdtool's default when no brace is given), on or off
@@ -110,9 +110,20 @@ def _write(f: Path, obj):
     tmp.replace(f)
 
 
-def settings():
+PRESET_KEYS = ("markerEvery", "driftMs", "offDrumsMs", "gainWarnDb", "loopOn", "launch", "quant", "velocity", "fillQuant", "fillVelocity")
+
+
+def settings(folder: Path | None = None):
+    """App settings. With a folder: overlaid with that folder's preset (ADR 0072: a preset is the whole recipe,
+    Beat finder numbers plus Grid, Stems and Clips settings; names stay app-wide)."""
     s = dict(DEFAULT_SETTINGS)
     s.update(_read(STATE / "settings.json", {}))
+    if folder is not None:
+        try:
+            name = (s.get("folder_tuning") or {}).get(path_to_rel(Path(folder)))
+        except ValueError:
+            name = None
+        s.update(((s.get("tunings") or {}).get(name) or {}).get("settings") or {})
     return s
 
 
@@ -537,8 +548,9 @@ def write_full_warp(song: Path, drop_t: float | None, half: bool):
     """Full-song .asd from Beat This + the Drop. Called by the batch only when no .asd exists yet (ADR 0069)."""
     aps = _aps()
     aps.CLIP_FOR = lambda typ, base: clip_settings(song.parent, song.stem, typ)
-    aps.MARKER_EVERY = {"Every bar": 4, "Every 2 bars": 8, "Every 8 bars": 32}.get(settings().get("markerEvery", "Every 2 bars"), 0)
-    aps.DRIFT_TOL = float(settings().get("driftMs", 30)) / 1000
+    st = settings(song.parent)
+    aps.MARKER_EVERY = {"Every bar": 4, "Every 2 bars": 8, "Every 8 bars": 32}.get(st.get("markerEvery", "Every 2 bars"), 0)
+    aps.DRIFT_TOL = float(st.get("driftMs", 30)) / 1000
     dj = None
     if drop_t is not None:
         dj = aps.undo_dir(song.parent) / f"drop-{abs(hash(song.name))}.json"
@@ -552,17 +564,13 @@ def write_full_warp(song: Path, drop_t: float | None, half: bool):
 
 def clips(song: Path, answers: dict):
     aps = _aps()
-    sd = settings().get("startDb") or {}
-    aps.START_DB.update({k: float(v) for k, v in sd.items() if k in aps.START_DB})
-    if "drm" in sd:
-        aps.START_DB["fill"] = float(sd["drm"])
     files = {f: (song, t) for t in ("drm", "ton", "vox") if (f := stem_path(song, t)) and "_Silent" not in str(f.parent)}
     aps.CLIP_FOR = lambda typ, base: clip_settings(song.parent, song.stem, typ)
     import tuning
     tp = tuning.current(song)
     aps.PICKUP_BEATS = float(tp["start"]["pickup"])
-    if (settings().get("group_tuning") or {}):  # a group setting also sets that group's start levels
-        aps.START_DB.update({k: float(tp["start"][k]) for k in ("drm", "ton", "vox")}); aps.START_DB["fill"] = aps.START_DB["drm"]
+    # ADR 0072: start levels live once, in the preset's Beat finder numbers
+    aps.START_DB.update({k: float(tp["start"][k]) for k in ("drm", "ton", "vox")}); aps.START_DB["fill"] = aps.START_DB["drm"]
     aps.warp_stems(song.parent, drm_from=answers.get("drm", "drop"), vt_from=answers.get("vt", "first"),
                    pickup=answers.get("pick", "next"), files=files)
 
@@ -1234,7 +1242,7 @@ def _drop_flags(s, beats, downs, t, how, flat):
     # Andy 2026-12-12 (ADR 0071): drift and a tempo change at the Drop aren't flags: the warp markers follow the band
     # (1.1.1 always has its own marker on the hit). The grid is flagged only when its markers miss the drum hits.
     off = grid_off_drums_ms(s)
-    if off is not None and off > float(settings().get("offDrumsMs", 20)):
+    if off is not None and off > float(settings(s.parent).get("offDrumsMs", 20)):
         flags.append(f"grid off the drums by {off:.0f} ms")
     return flags
 
@@ -1309,7 +1317,7 @@ def stem_level_db(f: Path) -> float:
 def gain_flags(s: Path):
     """Gain warning: a stem more than N dB under the folder's median for its type (Preset 1)."""
     import numpy as np
-    thr = float(settings().get("gainWarnDb", 12))
+    thr = float(settings(s.parent).get("gainWarnDb", 12))
     cache_f = _aps().undo_dir(s.parent) / "levels.json"
     with LOCK:
         lv = _read(cache_f, {})

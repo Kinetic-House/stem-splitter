@@ -163,6 +163,14 @@ class H(BaseHTTPRequestHandler):
                 self._json(TU.state())
             elif u.path == "/api/tuning/apply":
                 self._json(TU.apply(body["params"], body.get("rels"), body.get("folder"), body.get("group"), body.get("name")))
+            elif u.path == "/api/preset":
+                self._json(TU.preset_get(body.get("folder"), body.get("name")))
+            elif u.path == "/api/preset/save":
+                self._json(TU.preset_save(body.get("name") or "", body["params"]))
+            elif u.path == "/api/preset/refit":
+                self._json(TU.preset_refit(body.get("name") or ""))
+            elif u.path == "/api/preset/rerun":
+                self._json(TU.preset_rerun(body.get("name") or ""))
             elif u.path == "/api/presets":
                 self._json(TU.preset_choices(body.get("rels") or []))
             elif u.path == "/api/refix/undo":

@@ -608,7 +608,7 @@ def start_from(folder_rel: str, preset: str | None):
     ft = E.settings().get("folder_tuning") or {}
     if ft.get(folder_rel) == name and name in presets():
         return name  # the folder already has its own numbers: keep learning on them
-    src = DEFAULTS if not preset or preset == "default" else presets().get(preset, DEFAULTS)
+    src = default_preset() if not preset or preset == "default" else presets().get(preset) or default_preset()
     save_preset(name, json.loads(json.dumps(src)))
     ft[folder_rel] = name
     E.save_settings({"folder_tuning": ft})
@@ -744,3 +744,102 @@ def refix_undo(rid: int):
     if (E.JOB.get("refix") or {}).get("id") == rid:
         E.JOB["refix"] = None
     return {"undone": len(entry["songs"])}
+
+
+# ---------- one settings panel (Andy 2026-12-12, ADR 0072) ----------
+def default_preset() -> dict:
+    """The untaught recipe: app-wide Beat finder numbers plus the app-wide Grid/Stems/Clips settings."""
+    p = current()
+    st = E.settings()
+    p["settings"] = {k: st[k] for k in E.PRESET_KEYS if k in st}
+    return p
+
+
+def preset_folders(name: str | None) -> list:
+    ft = E.settings().get("folder_tuning") or {}
+    return [f for f, n in ft.items() if n == name]
+
+
+def preset_lessons(name: str | None) -> list:
+    """Songs Andy saved or confirmed in the folders that use this preset."""
+    folders = set(preset_folders(name)) if name else None
+    out = []
+    for p in teaching_songs():
+        f = folder_of(p)
+        if (folders is None and f not in (E.settings().get("folder_tuning") or {})) or (folders is not None and f in folders):
+            if truth(p):
+                out.append(p)
+    return out
+
+
+def preset_get(folder_rel: str | None = None, name: str | None = None) -> dict:
+    """What the panel shows: the open folder's preset (or the one picked), its lessons and how many it gets right."""
+    if name is None and folder_rel is not None:
+        name = (E.settings().get("folder_tuning") or {}).get(folder_rel)
+    name = name if name in presets() else None
+    params = json.loads(json.dumps(presets()[name])) if name else default_preset()
+    params.setdefault("settings", {})
+    for k in E.PRESET_KEYS:  # a preset made before ADR 0072 gets the app-wide values for what it doesn't hold
+        params["settings"].setdefault(k, E.settings().get(k))
+    lessons = preset_lessons(name)
+    sc = score(params, lessons) if lessons else {"right": 0, "of": 0, "songs": []}
+    return {"name": name or "", "params": params, "defaults": DEFAULTS, "ranges": RANGES, "score": sc,
+            "options": [["", "Default (app-wide)"]] + [[n, n[8:] if n.startswith("Folder: ") else n] for n in presets()],
+            "folders": preset_folders(name) if name else [], "rerun": len(rerun_rels(name))}
+
+
+def preset_save(name: str, params: dict) -> dict:
+    if name:
+        save_preset(name, params)
+    else:  # Default: the app-wide numbers and settings
+        p = {k: v for k, v in params.items() if k != "settings"}
+        E.save_settings({"tuning": p, **{k: v for k, v in (params.get("settings") or {}).items() if k in E.PRESET_KEYS}})
+    return preset_get(name=name or None)
+
+
+def preset_refit(name: str) -> dict:
+    """Fit the Beat finder numbers to every lesson of this preset."""
+    cur = preset_get(name=name or None)
+    lessons = preset_lessons(name or None)
+    if not lessons:
+        raise ValueError("no lessons yet: save or confirm a few songs in review first")
+    new = fit(None, cur["params"], songs=lessons)
+    new["settings"] = cur["params"]["settings"]
+    return preset_save(name, new)
+
+
+def rerun_rels(name: str | None) -> list:
+    """Finished, unconfirmed songs in the folders that use this preset."""
+    folders = set(preset_folders(name)) if name else None
+    ft = E.settings().get("folder_tuning") or {}
+    out = []
+    for x in E.tray():
+        if x.get("st") != "done" or x.get("reviewed"):
+            continue
+        f = x["rel"].rsplit("/", 1)[0] if "/" in x["rel"] else ""
+        if (folders is not None and f in folders) or (folders is None and f not in ft):
+            c = E.rel_to_path(x["rel"])
+            if not (E.load_marks(c.parent).get(c.stem) or {}).get("confirmed"):
+                out.append(x["rel"])
+    return out
+
+
+def preset_rerun(name: str) -> dict:
+    """Re-run the unconfirmed songs with this preset (old warps kept in the history; confirmed songs untouched)."""
+    import shutil
+    if E.JOB["running"]:
+        raise RuntimeError("wait for the current run to finish")
+    rels = rerun_rels(name or None)
+    for r in rels:
+        c = E.rel_to_path(r)
+        asd = c.with_name(c.name + ".asd")
+        if asd.exists():
+            hist = E._aps().undo_dir(c.parent) / "asd-history"; hist.mkdir(exist_ok=True)
+            shutil.copy2(asd, hist / f"{c.name}.{int(time.time())}.asd")
+            asd.unlink()
+        m = E.load_marks(c.parent).get(c.stem) or {}
+        E.save_mark(c, drop=None, intro=None, intro_time=None, intro_beat=None, **({"fill": None} if m.get("fill_how") == "fill finder" else {}))
+        E.tray_update(r, st="waiting", flags=[], reviewed=False, auto=None)
+    if rels:
+        E.start_batch(E._read(E.STATE / "last-answers.json", {}), rels)
+    return {"rerun": len(rels)}

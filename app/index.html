@@ -217,7 +217,8 @@ function renderTree() {
   const crumbs = [['Volumes', null], [S.rootName.split('/').slice(-2, -1)[0] || '', null], [S.rootName.split('/').pop(), '']].concat(parts.map((p, i) => [p, parts.slice(0, i + 1).join('/')]));
   const W = (S.watch || {}).folders || [], on = W.includes(S.folder);
   $('#crumbs').innerHTML = crumbs.map(([n, rel], i) => `<button ${rel === null ? 'disabled' : `data-rel="${esc(rel)}"`}>${esc(n)}</button>${i < crumbs.length - 1 ? '<span style="color:#666">›</span>' : ''}`).join('')
-    + (S.folder ? `<span style="flex:1"></span><button class="tb ${on ? 'on' : ''}" id="watchbtn" aria-pressed="${on}" title="${on ? 'Stop watching this folder' : 'Watch this folder: songs dropped into it later (subfolders too) join the tray and start extracting by themselves. Songs already here are left alone.'}" style="color:${on ? '#7fd1ff' : '#a3a3a3'}">${on ? '◉ Watching' : '○ Watch folder'}</button>` : '');
+    + `<span style="flex:1"></span><button class="tb" id="rescanbtn" title="Rescan the drive: find new or renamed folders and songs">↻ Rescan</button>`
+    + (S.folder ? `<button class="tb ${on ? 'on' : ''}" id="watchbtn" aria-pressed="${on}" title="${on ? 'Stop watching this folder' : 'Watch this folder: songs dropped into it later (subfolders too) join the tray and start extracting by themselves. Songs already here are left alone.'}" style="color:${on ? '#7fd1ff' : '#a3a3a3'}">${on ? '◉ Watching' : '○ Watch folder'}</button>` : '');
 }
 async function openFolder(rel) {
   S.folder = rel; localStorage.setItem('folder', rel); S.picked = []; S.anchor = null;
@@ -241,6 +242,7 @@ function renderFiles() {
 }
 $('#tree').addEventListener('click', (e) => { const b = e.target.closest('[data-rel]'); if (b) openFolder(b.dataset.rel); });
 $('#crumbs').addEventListener('click', async (e) => {
+  if (e.target.id === 'rescanbtn') { e.target.textContent = '↻ Scanning…'; const keep = S.folder; await loadTree(); toast(keep && keep !== S.folder ? 'Rescanned. The open folder is gone or was renamed.' : 'Rescanned the drive.'); return; }
   if (e.target.id === 'watchbtn') { const on = !((S.watch || {}).folders || []).includes(S.folder); S.watch = await api('/api/watch', { rel: S.folder, on }); S.watchKey = null; renderTree(); toast(on ? `Watching ${S.folder}: new songs join the tray and start by themselves.` : `Stopped watching ${S.folder}.`); return; }
 }); $('#crumbs').addEventListener('click', (e) => { const b = e.target.closest('[data-rel]'); if (b) openFolder(b.dataset.rel); });
 $('#tree').addEventListener('dragstart', (e) => { const b = e.target.closest('[data-rel]'); if (b) e.dataTransfer.setData('text/plain', JSON.stringify({ folder: b.dataset.rel })); });
