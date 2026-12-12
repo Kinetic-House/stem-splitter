@@ -190,7 +190,7 @@ class H(BaseHTTPRequestHandler):
             elif u.path == "/api/confirm-easy":
                 self._json(E.confirm_easy(body.get("rels", [])))
             elif u.path == "/api/judge-piles":
-                self._json(E.judge_piles(body.get("rels") or None))
+                self._json(E.judge_piles(body.get("rels") or None, prefix=body.get("prefix") or None))
             elif u.path == "/api/teachq":
                 self._json(TU.teachq(body["rel"], body.get("on", True)))
             elif u.path == "/api/teachq/learn":

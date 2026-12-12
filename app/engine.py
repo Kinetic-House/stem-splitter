@@ -1498,7 +1498,7 @@ def _judge_listen(sp: str) -> dict:
     return out
 
 
-def judge_piles(rels=None, par=None):
+def judge_piles(rels=None, par=None, prefix=None):
     """Andy 2026-12-12 11:30: put songs finished before the piles existed into Easy / Check / Hard without
     touching their warps, Drops or Sections. Today's finders listen again; where they'd pick another Drop
     it becomes a choice to tap. Runs in the background, `parallel` songs at once."""
@@ -1509,6 +1509,8 @@ def judge_piles(rels=None, par=None):
         if x.get("st") != "done" or x.get("reviewed") or x.get("pile"):
             continue
         if rels and x["rel"] not in rels:
+            continue
+        if prefix and not x["rel"].startswith(prefix):
             continue
         p = rel_to_path(x["rel"])
         m = load_marks(p.parent).get(p.stem, {})
@@ -1526,13 +1528,18 @@ def judge_piles(rels=None, par=None):
         sec = m.get("section")
         sec = sec[1] if isinstance(sec, list) else sec
         seen = {}
+        # songs from before the piles were found by older finders, so judge them by what TODAY's finders hear:
+        # no groove today -> Hard; today's groove pick elsewhere -> Check with it as choice B
+        how = "groove finder"
         if pre:
             seen = dict(pre.get("seen") or {})
             seen["vocal"] = pre.get("vocal")
-            if pre.get("how") == "groove finder":
+            how = pre.get("how") or how
+            if how == "groove finder":
                 seen["new"] = float(pre["t"])
+            if sec is None:
+                sec = pre.get("sec")  # older songs never got a Section; judge by whether today's finder hears one
         DROP_SEEN[str(p)] = seen
-        how = m.get("drop_how") or (pre or {}).get("how") or "groove finder"
         pile = drop_pile(p, np.asarray(b, float), float(m["drop"]), how, x.get("flags") or [], sec)
         tray_update(x["rel"], **pile)
         JOB["done"] += 1
