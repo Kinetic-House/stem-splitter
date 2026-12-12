@@ -852,8 +852,7 @@ def cut_sections(song: Path, moved: bool = False) -> list:
         if a < 0 or b > info.duration + 0.05:
             continue
         y, sr = sf.read(str(ton), start=int(a * info.samplerate), stop=int(b * info.samplerate), always_2d=True)
-        dest = stems_dir(song) / f"{base_name(song)} ({tag}).flac"
-        dest.parent.mkdir(exist_ok=True)
+        dest = ton.parent / f"{base_name(song)} ({tag}).flac"  # next to the (ton) it's cut from
         sf.write(str(dest), y, sr, subtype="PCM_24", format="FLAC")
         asd = dest.with_name(dest.name + ".asd")
         if asd.exists():
@@ -862,7 +861,7 @@ def cut_sections(song: Path, moved: bool = False) -> list:
         clip = {**clip_settings(song.parent, song.stem, "ton"), "loop_on": True,
                 "loop_start_beat": mk[0][0], "loop_end_beat": mk[-1][0]}
         _fp().write_one(dest, mk, "ComplexPro", mk[0][0], mk[-1][0], clip=clip)
-        _ledger_mark(song, "Stems/" + dest.name, asd)
+        _ledger_mark(song, str(dest.relative_to(song.parent)), asd)
     return flag
 
 
