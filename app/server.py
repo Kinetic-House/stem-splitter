@@ -183,6 +183,10 @@ class H(BaseHTTPRequestHandler):
                 self._json(TU.preset_choices(body.get("rels") or []))
             elif u.path == "/api/teach":
                 self._json(TU.teach(E.rel_to_path(body["rel"])))
+            elif u.path == "/api/teachq":
+                self._json(TU.teachq(body["rel"], body.get("on", True)))
+            elif u.path == "/api/teachq/learn":
+                self._json(TU.learn_all(body.get("rels")))
             elif u.path == "/api/refix/pending":
                 self._json(TU.refix_pending(body["rel"]))
             elif u.path == "/api/refix/undo":

@@ -715,6 +715,34 @@ def find_similar(song: Path, flags_before, limit=25):
     return picked
 
 
+def teachq(rel: str, on: bool) -> dict:
+    """Teach tray (Andy 2026-12-12 04:14): a song whose Fill/tonA/tonB are set is sent to the tray; Learn all teaches from
+    every song there at once."""
+    if not any(x["rel"] == rel for x in E.tray()):
+        raise ValueError("Run this song through the app first (it isn't in the list yet).")
+    E.tray_update(rel, teachq=bool(on))
+    return {"n": sum(1 for x in E.tray() if x.get("teachq"))}
+
+
+def learn_all(rels=None) -> dict:
+    """Teach from every song in the teach tray (or the given ones), one after another, so the last fit sees all of them.
+    The similar songs the new numbers would move are pooled under the first song (Yes/No asked once)."""
+    rels = rels or [x["rel"] for x in E.tray() if x.get("teachq")]
+    done, errs, pool = [], [], []
+    for r in rels:
+        out = teach(E.rel_to_path(r))
+        if out.get("ok"):
+            done.append(r); pool += PENDING.pop(r, [])
+            E.tray_update(r, teachq=False)
+        else:
+            errs.append(f"{r.rsplit('/', 1)[-1]}: {out.get('error')}")
+    pool = [r for r in dict.fromkeys(pool) if r not in done]
+    if done and pool:
+        PENDING[done[0]] = pool
+    return {"ok": bool(done), "taught": len(done), "errors": errs, "similar": len(pool), "rel": done[0] if done else None,
+            "busy": bool(E.JOB["running"])}
+
+
 def refix_pending(rel: str) -> dict:
     picked = PENDING.pop(rel, None)
     if not picked:
