@@ -501,9 +501,9 @@ function qNotes() { // "your answers kept the current settings": said once, no s
   const T = (S.qs && S.qs.types) || {}; S.qSeen = S.qSeen || {};
   for (const [k, y] of Object.entries(T)) if (y.note && S.qSeen[k] !== y.note) { S.qSeen[k] = y.note; toast(y.note, 5000); }
 }
-async function loadQ(rel) {
-  S.q = null; S.qNeither = 0;
-  if (unsure(trayOf(rel))) { try { const q = await api('/api/question?rel=' + encodeURIComponent(rel) + '&prefix=' + encodeURIComponent(qPrefix())); if (S.song === rel && q && q.topic) S.q = q; } catch (x) {} }
+async function loadQ(rel) { S.qHeard = null;
+  S.q = null; S.qNeither = 0; const seq = S.qSeq = (S.qSeq || 0) + 1;
+  if (unsure(trayOf(rel))) { try { const q = await api('/api/question?rel=' + encodeURIComponent(rel) + '&prefix=' + encodeURIComponent(qPrefix())); if (S.song === rel && q && q.topic && seq === S.qSeq) S.q = q; } catch (x) {} }
   qSlot();
 }
 function qSlot() { const el = $('#qslot'); if (el) el.innerHTML = qBarHtml(); }
@@ -516,22 +516,22 @@ function qBarHtml() {
   const last = !q.left, hint = `<span class="mut" title="${q.answered ? '' : '1 2 3 pick · '}Enter: ${last ? 'confirm this song and open the next' : `next question (${q.left} more)`}">${q.left ? `+${q.left}` : ''}</span>`;
   let body = '';
   // one button per choice: it plays that choice (with the click) and picks it, like the 1 2 3 keys
-  const btn = (k, t, label, extra, tip) => `<button class="tb qpick" data-k="${k}" data-t="${t}" ${extra || ''} title="${tip} (key ${L.indexOf(k) + 1})">▶ ${label}</button>`;
+  const btn = (k, t, label, extra, tip) => `<button class="tb qpick ${S.qHeard === k ? 'on' : ''}" data-k="${k}" data-t="${t}" ${extra || ''} title="${tip}. Click or ${L.indexOf(k) + 1} to hear it, ⌘-click or ⌘${L.indexOf(k) + 1} to pick it">${label}</button>`;
   if (q.answered) body = `<span style="color:#8fd18f">${esc(q.answered.pick === 'drag' ? 'Your own spot' : q.answered.pick)} ✓</span>`;
   else if (q.topic === 'drop' || q.topic === 'section') {
     const n = Math.min(q.opts.length, S.qNeither ? 3 : 2), nm = q.topic === 'drop' ? 'Drop' : 'Section';
-    body = q.opts.slice(0, n).map((t, k) => btn(L[k], t, L[k], '', `Hear 4 bars from ${L[k]} (${(+t).toFixed(2)} s) and pick it as the ${nm}`)).join('');
+    body = q.opts.slice(0, n).map((t, k) => btn(L[k], t, L[k], '', `${L[k]}: 4 bars from ${(+t).toFixed(2)} s as the ${nm}`)).join('');
     body += S.qNeither && (S.qNeither > 1 || q.opts.length < 3)
       ? `<span class="mut">Drag the ${nm} marker, then</span><button class="tb go" id="qdrag">That's it</button>`
-      : `<button class="tb" id="qneither" title="${q.opts.length > 2 && !S.qNeither ? 'Neither: hear a third guess' : 'Neither: drag the marker yourself'}">Neither</button>`;
+      : `<button class="tb" id="qneither" title="${q.opts.length > 2 && !S.qNeither ? 'Neither (3): hear a third guess' : 'Neither (3): drag the marker yourself'}">Neither</button>`;
   } else if (q.topic === 'meter') {
-    body = btn('A', q.opts[0], 'in 4', 'data-rate="1"', 'Hear it with a click on every beat, bars of 4, and pick it')
-      + (q.waltz ? btn('B', q.opts[0], 'in 3', 'data-rate="1" data-bar="3"', 'Hear it with bars of 3 and pick it')
-        : btn('B', q.opts[0], '12/8', `data-rate="${1 / 3}"`, 'Hear it with a click on every 3rd beat (the slow 12/8 pulse) and pick it'));
+    body = btn('A', q.opts[0], 'A', 'data-rate="1"', 'A: in 4, click on every beat')
+      + (q.waltz ? btn('B', q.opts[0], 'B', 'data-rate="1" data-bar="3"', 'B: in 3, bars of 3')
+        : btn('B', q.opts[0], 'B', `data-rate="${1 / 3}"`, 'B: slow 12/8, click on every 3rd beat'));
   } else if (q.topic === 'tempo') {
     const alt = q.alt === 'half' ? q.bpm / 2 : q.bpm * 2, ra = q.alt === 'half' ? 0.5 : 2;
-    body = btn('A', q.opts[0], q.bpm.toFixed(0), 'data-rate="1"', `Hear it at ${q.bpm.toFixed(0)} with the click and pick it`)
-      + btn('B', q.opts[0], alt.toFixed(0), `data-rate="${ra}"`, `Hear it at ${alt.toFixed(0)} with the click and pick it`);
+    body = btn('A', q.opts[0], 'A', 'data-rate="1"', `A: ${q.bpm.toFixed(0)} BPM`)
+      + btn('B', q.opts[0], 'B', `data-rate="${ra}"`, `B: ${alt.toFixed(0)} BPM`);
   } else {
     body = (q.keys || []).map((k) => `<button class="tb qkey" data-qkey="${esc(k)}">${esc(k)}${q.happy ? (/m$/.test(k) ? ' · moody' : ' · happy') : ''}</button>`).join('') + '<span class="mut">Space plays the song</span>';
   }
@@ -545,7 +545,7 @@ function qPlay(t, rate) {
 async function qAnswer(pick, value, q = S.q) {
   const r = await api('/api/questions/answer', { rel: q.rel, pick, value, prefix: qPrefix(), topic: q.topic });
   if (r.error) return toast(r.error, 5000);
-  q.answered = { pick }; q.left = (r.left || []).length; if (S.q && S.q.rel === q.rel) Object.assign(S.q, { answered: q.answered, left: q.left });
+  q.answered = { pick }; q.left = (r.left || []).length; if (S.song === q.rel) { S.qSeq = (S.qSeq || 0) + 1; S.q = q; } // a reload still on its way would show the old question again
   const x = trayOf(q.rel); if (x) x.asked = [...new Set([...(x.asked || []), q.topic])];
   if (r.learning) S.qLearning = r.learning;
   if (q.topic === 'meter' && pick === 'B' && S.song === q.rel) await openSong(q.rel, true);  // re-gridded at the felt beat, or re-found in 3
@@ -589,7 +589,9 @@ document.addEventListener('click', async (e) => {
   if (t.closest('#qdrag')) { const q0 = S.q, m = M(), sec = S.edit.section || m.section; await qAnswer('drag', q0.topic === 'drop' ? dropTime() : Array.isArray(sec) ? sec[1] : sec, q0); return; }
   const kq = t.closest('.qkey'); if (kq) { const q0 = S.q; await api('/api/song/key', { rel: S.song, key: kq.dataset.qkey }); await qAnswer(kq.dataset.qkey, kq.dataset.qkey, q0); return openSong(S.song, true); }
   const pk = t.closest('.qpick'); if (!pk) return;
-  stop(); clearTimeout(S.qTimer); const k = pk.dataset.k, v = +pk.dataset.t, q0 = S.q;
+  if (!e.metaKey && !e.ctrlKey && !pk._pick) { S.qHeard = pk.dataset.k; qSlot(); // Andy 23:01: a tap only plays it; Cmd picks
+    if (S.q.topic === 'drop' || S.q.topic === 'section') return reviewPlay(+pk.dataset.t); S.clickBar = +(pk.dataset.bar || 4); return qPlay(+pk.dataset.t, +(pk.dataset.rate || 1)); }
+  pk._pick = false; stop(); clearTimeout(S.qTimer); const k = pk.dataset.k, v = +pk.dataset.t, q0 = S.q;
   if (q0.topic === 'drop') { if (k !== 'A' || Math.abs(v - dropTime()) > 0.02) { S.edit.drop = v; S.edit.regrid = true; S.dirty = true; S.cursor = null; await autoGrid(); S.cursor = 0; S.sel = 'drop'; draw(); updateHdr(); } }
   else if (q0.topic === 'section') { const d = dropTime(), kb = Math.round((beatAt(v) - beatAt(d)) / 4) * 4; if (kb < 4) return toast('That spot is less than a bar after the Drop.');
     S.edit.section = [kb, v]; S.dirty = true; draw(); updateHdr(); await autoGrid(); }
@@ -608,6 +610,11 @@ function reviewStart(rel) {
   if (S.q && !S.q.answered && S.q.opts && S.q.topic !== 'tempo' && S.q.topic !== 'meter') return reviewPlay(S.q.opts[0]);
   const c = reviewChoices(); if (c.length && !S.q) reviewPlay(dropTime());
 }
+addEventListener('keydown', (e) => {
+  if (!(e.metaKey || e.ctrlKey) || !S.q || S.q.rel !== S.song || S.q.answered || !['1', '2', '3'].includes(e.key) || e.target.matches('input,select,textarea')) return;
+  const b = document.querySelector(`#qslot .qpick[data-k="${'ABC'[+e.key - 1]}"]`); if (!b) return;
+  e.preventDefault(); e.stopImmediatePropagation(); b._pick = true; b.click();
+}, true);
 addEventListener('keydown', async (e) => {
   if (!S.info || S.pv || e.metaKey || e.ctrlKey || e.altKey || e.target.matches('input,select,textarea') || $('#overlay').style.display === 'flex') return;
   const k = e.key;
@@ -617,7 +624,7 @@ addEventListener('keydown', async (e) => {
     e.preventDefault(); const i = +k - 1;
     if (S.q.topic === 'key') { const b = document.querySelectorAll('.qkey')[i]; if (b) b.click(); return; }
     const b = document.querySelector(`.qpick[data-k="${'ABC'[i]}"]`);
-    if (!b && i === 2 && S.q.opts && S.q.opts.length > 2) { S.qNeither = 1; qSlot(); return reviewPlay(S.q.opts[2]); }
+    if (!b && i === 2) { const n = $('#qneither'); if (n) n.click(); return; } // 3 = Neither
     if (b) b.click(); return;
   }
   const c = reviewChoices();
@@ -2104,7 +2111,7 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', undoEnd, true);
 addEventListener('keydown', (e) => {
   if (e.target.matches('input,select,textarea') || $('#overlay').style.display === 'flex') { if (e.key === 'Escape') $('#overlay').style.display = 'none'; return; }
-  if ((e.metaKey || e.ctrlKey) && ['1', '2', '3', '4'].includes(e.key) && S.info) { e.preventDefault(); if (e.key === '1') setGrid(1); else if (e.key === '2') setGrid(-1); else if (e.key === '3') { S.triplet = !S.triplet; toast('Triplet grid ' + (S.triplet ? 'on' : 'off')); draw(); } else { S.snap = S.snap === false; toast('Snap ' + (S.snap ? 'on' : 'off')); draw(); } return; }
+  if ((e.metaKey || e.ctrlKey) && ['3', '4'].includes(e.key) && S.info) { e.preventDefault(); if (e.key === '3') { S.triplet = !S.triplet; toast('Triplet grid ' + (S.triplet ? 'on' : 'off')); draw(); } else { S.snap = S.snap === false; toast('Snap ' + (S.snap ? 'on' : 'off')); draw(); } return; }
   if ((e.metaKey || e.ctrlKey) && (e.key === 'u' || e.key === 'U') && S.warp) { e.preventDefault(); quantizeMarkers(); return; }
   if (!e.metaKey && !e.ctrlKey && e.key === '0' && S.full) { zoomWhole(); return; }
   if (!e.metaKey && !e.ctrlKey && !e.altKey && !e.target.matches('input,textarea,select') && S.full && PAD_KEYS.includes(e.key.toLowerCase())) { e.preventDefault(); padHit(PADS[PAD_KEYS.indexOf(e.key.toLowerCase())][0]); return; }
