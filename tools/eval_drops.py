@@ -13,7 +13,8 @@ TRUTH = {"Love and Happiness": 35.16, "Crosscut Saw": 0.74, "Nothing Is Everlast
          "That's the Way I Like It": 1.16, "Can't Get Enough": 39.37, "Dr. Feelgood": None,
          "Every Day I Have the Blues": 1.64, "Sweet Little Angel": None}
 folder = Path(sys.argv[1])
-songs = sorted(p for p in folder.iterdir() if p.suffix.lower() in (".flac", ".wav") and "(" not in p.stem)
+songs = sorted(p for p in folder.iterdir() if p.suffix.lower() in (".flac", ".wav") and not p.name.startswith("._")
+               and not any(p.stem.endswith(f"({t})") for t in ("drm", "ton", "vox", "fill", "tonA", "tonB", "perc")))
 rows = []
 for s in songs:
     try:
