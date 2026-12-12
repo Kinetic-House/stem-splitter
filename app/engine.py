@@ -905,6 +905,39 @@ def vote_drop(t: float, seen: dict, beats) -> float:
 OLD_DROP_FLAGS = ("finders disagree on the drop", "no clear drop")  # replaced by the vote
 
 
+def count_health(beats, downs, note: str = "") -> dict:
+    """ADR 0075 item 7: is the song's count healthy? Beat This counts it in 4, puts the 1 on the same beat for 85%+
+    of bars, 95%+ of beat gaps are within 12% of the median, and the tempo note is "tempo ok". Cheap (beat cache)."""
+    import numpy as np
+    b = np.asarray(beats, float)
+    d = np.asarray(downs if downs is not None else [], float)
+    out = {"bpb": 4, "one_share": 0.0, "steady": 0.0, "tempo_ok": str(note or "").startswith("tempo ok"),
+           "healthy": False, "why": ""}
+    if len(b) < 16 or len(d) < 4:
+        out["why"] = "Count: too few beats"
+        return out
+    gaps = np.diff(b)
+    med = float(np.median(gaps))
+    out["steady"] = round(float(np.mean(np.abs(gaps - med) <= 0.12 * med)), 3)
+    di = np.unique([int(np.argmin(np.abs(b - x))) for x in d])
+    bpb = int(round(float(np.median(np.diff(di))))) if len(di) > 2 else 4
+    out["bpb"] = bpb
+    if bpb > 0:
+        ph = np.bincount(di % bpb, minlength=bpb)
+        out["one_share"] = round(float(ph.max() / max(1, ph.sum())), 3)
+    if bpb != 4:
+        out["why"] = f"Count: Beat This hears {bpb} beats a bar"
+    elif out["one_share"] < 0.85:
+        out["why"] = "Count: the 1 wanders"
+    elif out["steady"] < 0.95:
+        out["why"] = "Count: the beat is unsteady"
+    elif not out["tempo_ok"]:
+        out["why"] = "Count: the grid needed fixing"
+    else:
+        out["healthy"] = True
+    return out
+
+
 def drop_pile(song: Path, beats, t: float, how: str, flags: list, section) -> dict:
     """Andy 2026-12-12 08:23-08:28: after the batch each song goes in Easy / Check / Hard by its shakiest call
     (Drop, Section, tempo, key, stems); the reason names it. Andy 18:49-18:52: the Drop's three finders (groove,
@@ -936,10 +969,19 @@ def drop_pile(song: Path, beats, t: float, how: str, flags: list, section) -> di
             continue  # the singer's entry agrees: it's the Section, not a Drop choice
         if all(abs(v - c) > tol for c in choices):
             choices.append(round(v, 3))
+    try:
+        cb = _cached_beats(song)
+        health = count_health(b, cb[1] if cb else None, cb[2] if cb else "")
+    except Exception:  # noqa: BLE001
+        health = {"healthy": False, "why": "Count: not read"}
+    groove_t = voters.get("groove")
     if how.startswith("first downbeat"):
         worse(2, "Drop is a guess (no stems)")
+    elif health["healthy"] and groove_t is not None and _same(float(groove_t), t, tol):
+        pass  # ADR 0075 item 7 (Andy 20:55): a healthy count with the groove finder on this Drop is Easy
     elif len(got) >= 2 and agree == len(got):
-        pass  # every finder hears it on this beat
+        if not health["healthy"]:
+            worse(1, health["why"])  # agreement alone can't make an unhealthy count Easy
     elif agree >= 2:
         worse(1, f"Drop: {agree} of {len(got)} finders agree")
     elif len(got) >= 2:
@@ -971,7 +1013,7 @@ def drop_pile(song: Path, beats, t: float, how: str, flags: list, section) -> di
     except Exception:  # noqa: BLE001
         opening = None
     return {"pile": ["easy", "check", "hard"][level], "pile_why": why, "choices": choices[:3],
-            "sec_choices": sec_choices[:3], "opening": opening}
+            "sec_choices": sec_choices[:3], "opening": opening, "count_health": health}
 
 
 # ---------- learning from Andy's Drops ----------

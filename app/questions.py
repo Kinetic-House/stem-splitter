@@ -42,8 +42,8 @@ def topics_of(x: dict) -> list:
             got.add("tempo")
         elif w.startswith("section"):
             got.add("section")
-        elif "drop" in w:
-            got.add("drop")
+        elif "drop" in w or w.startswith("count"):
+            got.add("drop")  # a shaky count is checked through its Drop (ADR 0075)
     return [t for t in TOPICS if t in got]
 
 
