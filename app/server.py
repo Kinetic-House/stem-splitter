@@ -70,6 +70,10 @@ class H(BaseHTTPRequestHandler):
                 self._json(E.settings())
             elif u.path == "/api/tuning":
                 self._json(TU.state())
+            elif u.path == "/api/round":
+                import bakeoff
+                self._json({**{k: v for k, v in bakeoff.STATE.items()}, "answers": len(E.answer_key()),
+                            "tomark": E.to_mark(q.get("rel", ""))})
             elif u.path == "/api/damaged.csv":
                 b = E.damaged_csv().encode()
                 self.send_response(200)
@@ -189,6 +193,18 @@ class H(BaseHTTPRequestHandler):
                 self._json(E.cut_predict(body["rel"]))
             elif u.path == "/api/confirm-easy":
                 self._json(E.confirm_easy(body.get("rels", [])))
+            elif u.path == "/api/round/start":
+                import bakeoff
+                self._json(bakeoff.run_round())
+            elif u.path == "/api/round/use":
+                import bakeoff
+                self._json(bakeoff.use_tuning(body.get("prefix") or None))
+            elif u.path == "/api/round/dismiss":
+                import bakeoff
+                bakeoff.STATE["result"] = None
+                self._json({"ok": True})
+            elif u.path == "/api/answers/import-tests":
+                self._json(E.import_test_answers())
             elif u.path == "/api/judge-piles":
                 self._json(E.judge_piles(body.get("rels") or None, prefix=body.get("prefix") or None))
             elif u.path == "/api/teachq":
