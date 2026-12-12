@@ -197,6 +197,8 @@ class H(BaseHTTPRequestHandler):
                 self._json(TU.preset_choices(body.get("rels") or []))
             elif u.path == "/api/teach":
                 self._json(TU.teach(E.rel_to_path(body["rel"])))
+            elif u.path == "/api/scan-rows":
+                self._json(E.scan_rows(body.get("rels", [])))
             elif u.path == "/api/cut/predict":
                 self._json(E.cut_predict(body["rel"]))
             elif u.path == "/api/confirm-easy":

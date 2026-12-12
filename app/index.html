@@ -66,7 +66,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #keypop .kopts{display:flex;gap:6px}#keypop .kopt{display:flex;flex-direction:column;align-items:center;min-width:52px;padding:4px 8px;border:1px solid #444;border-radius:4px;background:#2a2a2a;color:#eee;cursor:pointer}
 #keypop .kopt b{font-size:14px}#keypop .kopt small{font-size:10px;color:#999}#keypop .kopt:hover{border-color:#999}#keypop .kopt.on{background:#ffa529;border-color:#ffa529;color:#111}#keypop .kopt.on small{color:#3a2a00}
 #keypop .kf{margin-top:6px;font-size:10px;color:#777}
-.pvc{display:flex;gap:3px}.pvlv{display:inline-flex;gap:10px;align-items:center;font-size:11px;color:#9a9a9a;margin-right:4px}.pvlv label{display:inline-flex;gap:5px;align-items:center}.pvlv input{width:70px;accent-color:#8a8a8a}.pchip{font:600 10px/16px inherit;padding:0 5px;border:1px solid #444;border-radius:3px;background:transparent;cursor:pointer}
+.pvc{display:flex;gap:6px;align-items:center}canvas.mini{flex:1 1 auto;min-width:120px;height:22px;display:block;cursor:pointer;background:#1c1c1c;border-radius:2px}.pvlv{display:inline-flex;gap:10px;align-items:center;font-size:11px;color:#9a9a9a;margin-right:4px}.pvlv label{display:inline-flex;gap:5px;align-items:center}.pvlv input{width:70px;accent-color:#8a8a8a}.pchip{font:600 10px/16px inherit;padding:0 5px;border:1px solid #444;border-radius:3px;background:transparent;cursor:pointer}
 .pchip.ful{color:#6aa6ff}.pchip.fill{color:#7fb2ff}.pchip.drm{color:#ff8080}.pchip.ton{color:#ffd500}.pchip.tonA,.pchip.tonB{color:#ffe98a;border-style:dashed}.pvin{width:258px;display:flex;gap:3px;align-items:center;position:relative}#tbar>#loopsbtn{position:absolute;top:50%;transform:translateY(-50%);padding:2px 5px;min-width:0;line-height:0;background:transparent;border-color:transparent;color:#c8c8c8}#tbar>#loopsbtn:hover:not(:disabled){border-color:#666;color:#fff}.lrow>.pvc,.lhead>.pvh{position:sticky;right:0;z-index:1;background:#2b2b2b;align-self:stretch;display:flex;align-items:center;justify-content:flex-end;padding-left:6px;box-shadow:-10px 0 8px -8px rgba(0,0,0,.7)}.lhead>.pvh{background:#262626;z-index:2}.lrow:hover>.pvc{background:#2f2f2f}.lrow.cur>.pvc{background:#3a3a3a}.lrow.pvrow>.pvc{background:#343a40}.pvsep{width:1px;align-self:stretch;margin:2px 4px;background:#555}.pchip.vox{color:#22e05a}.pchip:hover{border-color:#888}
 .lrow:not(.cur):not(:hover):not(:focus-within):not(.pvrow)>.pvc .pchip,.lrow:not(.cur):not(:hover):not(:focus-within):not(.pvrow)>.pvc .pvsep{visibility:hidden}.lrow:not(.lhead):not(.cur):not(:hover):not(:focus-within):not(.pvrow)>.pvc .pvin::before{content:'';position:absolute;left:4px;top:50%;margin-top:-5px;border-left:8px solid #777;border-top:5px solid transparent;border-bottom:5px solid transparent}.lrow:not(.cur):not(:hover):not(:focus-within):not(.pvrow)>.pvc{box-shadow:none}
 .pchip:focus{outline:none}.pchip.on{background:#ffa529;border-color:#ffa529;color:#111}.pchip.none{opacity:.25;cursor:default}.lrow.pvrow{background:#343a40}
@@ -209,7 +209,8 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const api = async (path, body) => {
-  if (body !== undefined && !/^\/api\/(song\/save|questions\/answer|cut\/predict|sections|song\/key)/.test(path)) { for (const k in preInfo) delete preInfo[k]; for (const k in prePred) delete prePred[k]; } // a fix or setting may change other songs
+  if (body !== undefined && body && body.rel && /^\/api\/song\/save/.test(path)) { if (rowInfo[body.rel]) rowInfo[body.rel].stale = true; delete pvInfo[body.rel]; }
+  if (body !== undefined && !/^\/api\/(scan-rows|song\/save|questions\/answer|cut\/predict|sections|song\/key)/.test(path)) { for (const k in preInfo) delete preInfo[k]; for (const k in prePred) delete prePred[k]; for (const k in rowInfo) rowInfo[k].stale = true; for (const k in pvInfo) delete pvInfo[k]; } // a fix or setting may change other songs
   const r = await fetch(path, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Stem-App': '1' }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({ error: 'bad reply (' + r.status + ')' }));
   if (!r.ok || j.error) throw new Error(j.error || r.statusText);
@@ -368,14 +369,15 @@ function renderTray() {
     <div class="lbody" style="flex:1 1 auto;overflow:auto;--cols:${cols};--minw:${colMin(cw)}px">
     <div class="lrow lhead"><span><input type="checkbox" id="tickall" ${allOn ? 'checked' : ''} aria-label="Tick all shown"></span>${hd('artist', 'Artist')}${hd('title', 'Title')}${hd('key', 'Key')}${hd('bpm', 'BPM')}<span style="position:relative">Tags<i class="colgrip" data-col="tags" title="Drag to resize"></i></span><span title="Grid · Split · Drop · Clips · Name">Steps</span><span id="reasonhd" data-sort="pile" title="The song's first open question. Click to sort: very unsure first">Question${S.lsort && S.lsort[0] === 'pile' ? (S.lsort[1] > 0 ? ' ▲' : ' ▼') : ''}</span><span class="pvh"><span class="pvin"><span title="Preview: click a stem. While it plays: ← → other stem, ↑ ↓ other song, 1 / 2 back / ahead 30 s, Space or Esc stops. The metronome plays on the song's grid.">Preview</span></span></span></div>
     ${S.libLoading ? '<div class="empty">Loading…</div>' : !S.folder ? '<div class="empty">Pick a folder on the left.</div>' : !rows.length ? '<div class="empty">No songs here.</div>' : rows.map((d) => { const x = trayOf(d.rel);
-      return `<div class="lrow ${S.song === d.rel ? 'cur' : ''} ${S.pv && S.pv.rel === d.rel ? 'pvrow' : ''}" data-rel="${esc(d.rel)}" title="${esc(d.name)}"><span><input type="checkbox" data-tick="${esc(d.rel)}" ${tick.has(d.rel) ? 'checked' : ''} aria-label="Tick ${esc(d.title)}"></span><span title="${esc(d.artist)}">${esc(d.artist)}</span><span title="${esc(d.title)}">${esc(d.title)}</span><span>${d.key ? `<span class="key">${esc(d.key)}</span>` : ''}</span><span class="bpm">${d.bpm ? (+d.bpm).toFixed(1) : ''}</span><span class="tags" title="${esc((d.tags || []).join(', '))}">${esc((d.tags || []).join(' · '))}</span>${stepBar(x)}<span title="${esc(x ? (x.flags || []).join('\n') : '')}">${why(x)}</span><span class="pvc"><span class="pvin">${PV_TAGS.map((t) => (t === 'fill' ? '<i class="pvsep"></i>' : '') + (!(x && x.st === 'done') ? `<button class="pchip ${t} none" disabled aria-label="Not scanned yet" title="Not scanned yet">${t}</button>` : PV_EXTRA[t] && !d[PV_EXTRA[t][0]] ? `<button class="pchip ${t} none" disabled aria-label="${PV_EXTRA[t][1]}" title="${PV_EXTRA[t][1]}">${t}</button>` : `<button class="pchip ${t} ${S.pv && S.pv.rel === d.rel && S.pv.tag === t ? 'on' : ''}" data-pv="${t}" aria-label="Preview ${t}">${t}</button>`)).join('')}</span></span></div>`; }).join('')}</div>`;
+      return `<div class="lrow ${S.song === d.rel ? 'cur' : ''} ${S.pv && S.pv.rel === d.rel ? 'pvrow' : ''}" data-rel="${esc(d.rel)}" title="${esc(d.name)}"><span><input type="checkbox" data-tick="${esc(d.rel)}" ${tick.has(d.rel) ? 'checked' : ''} aria-label="Tick ${esc(d.title)}"></span><span title="${esc(d.artist)}">${esc(d.artist)}</span><span title="${esc(d.title)}">${esc(d.title)}</span><span>${d.key ? `<span class="key">${esc(d.key)}</span>` : ''}</span><span class="bpm">${d.bpm ? (+d.bpm).toFixed(1) : ''}</span><span class="tags" title="${esc((d.tags || []).join(', '))}">${esc((d.tags || []).join(' · '))}</span>${stepBar(x)}<span title="${esc(x ? (x.flags || []).join('\n') : '')}">${why(x)}</span><span class="pvc"><span class="pvin">${PV_TAGS.map((t) => (t === 'fill' ? '<i class="pvsep"></i>' : '') + (!(x && x.st === 'done') ? `<button class="pchip ${t} none" disabled aria-label="Not scanned yet" title="Not scanned yet">${t}</button>` : PV_EXTRA[t] && !d[PV_EXTRA[t][0]] ? `<button class="pchip ${t} none" disabled aria-label="${PV_EXTRA[t][1]}" title="${PV_EXTRA[t][1]}">${t}</button>` : `<button class="pchip ${t} ${S.pv && S.pv.rel === d.rel && S.pv.tag === t ? 'on' : ''}" data-pv="${t}" aria-label="Preview ${t}">${t}</button>`)).join('')}</span><canvas class="mini" data-mini="${esc(d.rel)}" title="Click to hear from this bar · Space: hear every marker · pad keys: that marker"></canvas></span></div>`; }).join('')}</div>`;
   const nb = tray.querySelector('.lbody'); if (nb) nb.scrollTop = top;
   const cs = tray.querySelector('#cogslot'); if (cs) cs.replaceWith(COG);
   placeLoopsBtn();
+  drawMinis(); scanRows();
   renderJob();
 }
-function colMin(c) { return 26 + Math.min(90, c.artist) + Math.min(140, c.title) + c.key + c.bpm + 268 + Math.min(40, c.tags) + 74 + S.reasonW + 12 * 6 + 16; }
-function colsFor(c) { return `26px minmax(${Math.min(90, c.artist)}px,${c.artist}px) minmax(${Math.min(140, c.title)}px,${c.title}px) ${c.key}px ${c.bpm}px minmax(${Math.min(40, c.tags)}px,${c.tags}px) 74px ${S.reasonW}px minmax(268px,1fr)`; }
+function colMin(c) { return 26 + Math.min(90, c.artist) + Math.min(140, c.title) + c.key + c.bpm + 468 + Math.min(40, c.tags) + 74 + S.reasonW + 12 * 6 + 16; }
+function colsFor(c) { return `26px minmax(${Math.min(90, c.artist)}px,${c.artist}px) minmax(${Math.min(140, c.title)}px,${c.title}px) ${c.key}px ${c.bpm}px minmax(${Math.min(40, c.tags)}px,${c.tags}px) 74px ${S.reasonW}px minmax(468px,1fr)`; }
 // Short wording for the one-line Reason column; the full text is on hover
 function shortFlags(f) { return (f || []).map((t) => t
   .replace(/^tempo: tempo mismatch: beat this ([\d.]+) vs name ([\d.]+).*/i, (m, a, b) => `BPM ${(+a).toFixed(1)}, name ${(+b).toFixed(1)}`)
@@ -979,6 +981,7 @@ let actx = null;
 const audioCache = {};
 // only the open song (and the one loaded ahead) stay unpacked: each file is ~100 MB once decoded, and keeping every
 // opened song made each next open slower (Andy 23:15)
+var rowInfo = {}; // rel -> the library strip's outline + warp + markers (Andy 23:26)
 var prePred = {}; // rel -> the next song's fill/loop guesses
 var preInfo = {}; // rel -> the next song's quick details, fetched while Andy works on the current one
 // When a song with a question opens, quietly load the next song that needs an answer once this one is unpacked (Andy 23:18)
@@ -1913,13 +1916,14 @@ const pvLevel = () => S.pvVol / 100;
 const pvInfo = {};
 async function pvLoad(rel) {
   if (pvInfo[rel]) return pvInfo[rel];
-  const i = await api('/api/song?fast=1&rel=' + encodeURIComponent(rel));
+  const R = rowInfo[rel], i = R && !R.error ? { warp: { markers: R.warp, start: R.start }, mark: R.mark, stems: Object.entries(R.stems || {}).map(([tag, v]) => ({ tag, rel: v.rel, start_beat: v.start, markers: v.markers })) }
+    : await api('/api/song?fast=1&rel=' + encodeURIComponent(rel));
   const w = i.warp || {}, m = (w.markers || []).map((x) => [+x[0], +x[1]]).sort((a, b) => a[0] - b[0]);
   const src = { ful: { rel, start: w.start } };
   (i.stems || []).forEach((st) => { if (['drm', 'ton', 'vox'].includes(st.tag)) src[st.tag] = { rel: st.rel, start: st.start_beat, m: (st.markers || []).map((x) => [+x[0], +x[1]]).sort((a, b) => a[0] - b[0]) }; });
   const fl = (i.mark || {}).fill; if (fl && src.drm) src.fill = { rel: src.drm.rel, m: src.drm.m, fill: fl.map(Number) };  // the Fill box on the drum stem
   for (const [tg, k] of [['tonA', 'secA'], ['tonB', 'secB']]) { const sp = (i.mark || {})[k]; if (sp && src.ton) src[tg] = { rel: src.ton.rel, m: src.ton.m, loop: sp.map(Number) }; }  // the A/B boxes on the tonal stem, looped
-  const I = (pvInfo[rel] = { m, src });
+  const I = (pvInfo[rel] = { m, src, mark: i.mark || {} });
   // no grid yet (the batch hasn't reached this song): find the beats in the background and click on them once found
   if (m.length < 2) api('/api/song?rel=' + encodeURIComponent(rel)).then((i2) => pvFromBeats(I, i2)).catch(() => {});
   return I;
@@ -1973,6 +1977,7 @@ function pvClicks(on) { clearInterval(pvT); clickNodes.forEach((o) => { try { o.
   pvDone = S.pv.a.currentTime; pvLastB = -1e9;
   const step = () => { const P = S.pv; if (!P || P.a.paused || pvGrid(P.I, P.tag).length < 2) return; const now = P.a.currentTime, until = now + 0.25;
     if (P.end && now >= P.end) { P.a.pause(); pvClicks(false); return; }
+    if (P.tour && now >= P.tour.stops[P.tour.i].t1) { if (++P.tour.i >= P.tour.stops.length) { pvStop(); return; } const st = P.tour.stops[P.tour.i]; P.a.currentTime = st.t0; pvDone = st.t0; pvLastB = -1e9; toast(st.label, 1500); return; }
     if (P.loop && now >= P.loop[1] - 0.005) { P.a.currentTime = P.loop[0] + (now - P.loop[1]); pvDone = P.a.currentTime; pvLastB = -1e9; return; }
     if (pvDone < now - 0.5 || pvDone > until + 0.5) { pvDone = now; pvLastB = -1e9; }  // jumped
     const G = pvGrid(P.I, P.tag);
@@ -1987,10 +1992,96 @@ addEventListener('keydown', (e) => {
   const P = S.pv, k = e.key; let used = true;
   if (k === '1') pvJump(-30); else if (k === '2') pvJump(30);
   else if (k === 'ArrowLeft' || k === 'ArrowRight') { const have = PV_TAGS.filter((t) => P.I.src[t]); const i = have.indexOf(P.tag); const nt = have[(i + (k === 'ArrowRight' ? 1 : -1) + have.length) % have.length]; pvPlay(P.rel, nt); }  // Andy: a new stem restarts at its own clip Start
-  else if (k === 'ArrowUp' || k === 'ArrowDown') { const r = pvRows(), i = r.indexOf(P.rel), n = r[i + (k === 'ArrowDown' ? 1 : -1)]; if (n) pvPlay(n, P.tag); }
+  else if (k === 'ArrowUp' || k === 'ArrowDown') { const r = pvRows(), i = r.indexOf(P.rel), n = r[i + (k === 'ArrowDown' ? 1 : -1)]; if (n) { if (P.tour) pvTour(n); else pvPlay(n, P.tag); } }
   else if (k === ' ' || k === 'Escape') pvStop();
   else used = false;
   if (used) { e.preventDefault(); e.stopImmediatePropagation(); }
+}, true);
+
+
+// ---------- library strips (Andy 2026-12-12 23:26-23:28): every row shows a thin waveform from the start to the end of
+// its last tonA/tonB loop (or 8 bars past the Section), with its markers, so a wrong Drop or grid shows by eye.
+// Click a strip to hear from that bar with the click; Space plays a tour of every marker; the pad keys play that marker.
+let scanBusy = false, scanAgain = 0;
+async function scanRows() {
+  if (scanBusy || !S.folder) return; const rels = [...tray.querySelectorAll('.lrow[data-rel]')].map((r) => r.dataset.rel).filter((r) => !rowInfo[r] || rowInfo[r].stale || !rowInfo[r].pk);
+  if (!rels.length) return; scanBusy = true;
+  try { for (let i = 0; i < rels.length; i += 200) { const r = await api('/api/scan-rows', { rels: rels.slice(i, i + 200) }); Object.assign(rowInfo, r.rows); for (const k of Object.keys(r.rows)) delete pvInfo[k];
+      drawMinis(); if (r.pending) { clearTimeout(scanAgain); scanAgain = setTimeout(scanRows, 2500); } } } catch (x) {} scanBusy = false;
+}
+const miniBar = (R) => ((R.mark || {}).meter === '3' ? 3 : 4);
+const miniM = (R) => (R.warp || []).map((x) => [+x[0], +x[1]]).sort((a, b) => a[0] - b[0]);
+function miniPk(R) { if (R._pk || !R.pk) return R._pk; const b = atob(R.pk), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return (R._pk = a); }
+// the strip's own markers, in seconds: [id, label, colour, t, t1?]
+function miniMarks(R) {
+  const m = miniM(R), mk = R.mark || {}, out = [], sec = (b) => pvSec(m, +b);
+  if (m.length >= 2) out.push(['drop', 'Drop', LABC.drop, sec(0)]);
+  if (mk.intro_time != null && mk.intro && mk.intro !== 'none') out.push([mk.intro === 'pickup' ? 'pickup' : 'intro', mk.intro === 'pickup' ? 'Pickup' : 'Intro', LABC[mk.intro === 'pickup' ? 'pickup' : 'intro'], +mk.intro_time]);
+  if (mk.section && m.length >= 2) out.push(['section', 'Section', LABC.section, sec(mk.section[0])]);
+  const fl = mk.fills || (mk.fill ? [{ t: mk.fill, kind: m.length >= 2 ? String(((Math.floor(pvBeat(m, +mk.fill[0]) + 1e-6) % miniBar(R)) + miniBar(R)) % miniBar(R) + 1) : '4' }] : []);
+  for (const f of fl) if (f && f.t && !f.removed) out.push(['f' + f.kind, fillTag(f.kind), '#ff7aa2', +f.t[0], +f.t[1]]);
+  if (m.length >= 2) for (const [k, lab, c] of [['secA', 'tonA', '#ffa400'], ['secB', 'tonB', '#ffe36a']]) if (mk[k]) out.push([k, lab, c, sec(mk[k][0]), sec(mk[k][1])]);
+  return out.filter((x) => x[3] != null && isFinite(x[3]));
+}
+function miniRange(R) {
+  const pk = miniPk(R), hop = R.hop || 0.1, dur = R.dur || (pk ? pk.length * hop : 0), m = miniM(R), bar = miniBar(R);
+  let t0 = 0; if (pk) { let mx = 0; for (const v of pk) mx = Math.max(mx, v); const i = pk.findIndex((v) => v > mx * 0.12); t0 = Math.max(0, i * hop - 0.5); }
+  const mk = R.mark || {}, ends = []; for (const k of ['secA', 'secB']) if (mk[k] && m.length >= 2) ends.push(pvSec(m, +mk[k][1] + bar));
+  let t1 = ends.length ? Math.max(...ends) : m.length >= 2 ? pvSec(m, mk.section ? +mk.section[0] + 8 * bar : 16 * bar) : Math.min(dur, t0 + 45);
+  const ms = miniMarks(R); if (ms.length) t0 = Math.min(t0, Math.max(0, Math.min(...ms.map((x) => x[3])) - 1));
+  t1 = Math.min(dur || t1, Math.max(t1, t0 + 8)); return [t0, t1];
+}
+function drawMini(cv) {
+  const rel = cv.dataset.mini, R = rowInfo[rel], dpr = devicePixelRatio || 1, W = Math.round(cv.clientWidth * dpr), H = Math.round(cv.clientHeight * dpr);
+  if (!W || !H) return; if (cv.width !== W) cv.width = W; if (cv.height !== H) cv.height = H;
+  const g = cv.getContext('2d'); g.clearRect(0, 0, W, H); if (!R || R.error) return;
+  const pk = miniPk(R); if (!pk && !(R.warp || []).length) { g.fillStyle = '#555'; g.font = `${10 * dpr}px sans-serif`; g.fillText('…', 4, H * 0.7); return; }
+  const [t0, t1] = miniRange(R), X = (t) => ((t - t0) / (t1 - t0)) * W, hop = R.hop || 0.1, m = miniM(R), bar = miniBar(R), mid = H / 2 + 2 * dpr;
+  cv._range = [t0, t1];
+  for (const [id, , c, a, b] of miniMarks(R)) if (b != null) { g.fillStyle = c + '40'; g.fillRect(X(a), 0, Math.max(1, X(b) - X(a)), H); }
+  if (m.length >= 2) { const b0 = Math.ceil(pvBeat(m, t0) / bar) * bar, b1 = pvBeat(m, t1); if ((X(pvSec(m, b0 + bar)) - X(pvSec(m, b0))) > 3 * dpr) { g.fillStyle = '#ffffff1c'; for (let b = b0; b <= b1; b += bar) g.fillRect(Math.round(X(pvSec(m, b))), 0, 1, H); } }
+  if (pk) { g.fillStyle = '#6a8fbf'; const amp = (H / 2 - 3 * dpr); for (let x = 0; x < W; x++) { const a = Math.floor((t0 + (x / W) * (t1 - t0)) / hop), z = Math.max(a + 1, Math.floor((t0 + ((x + 1) / W) * (t1 - t0)) / hop)); let v = 0; for (let i = a; i < z && i < pk.length; i++) v = Math.max(v, pk[i]); const h = (v / 255) * amp; g.fillRect(x, mid - h, 1, Math.max(1, 2 * h)); } }
+  for (const [id, , c, a, b] of miniMarks(R)) { if (b != null) continue; const x = Math.round(X(a)); g.fillStyle = c; g.fillRect(x - dpr, 0, 2 * dpr, H); g.fillRect(x - dpr, 0, 6 * dpr, 4 * dpr); g.strokeStyle = '#cfcfcf'; g.lineWidth = 1; g.strokeRect(x - dpr + 0.5, 0.5, 6 * dpr, 4 * dpr); }
+  if (S.pv && S.pv.rel === rel && S.pv.a) { const x = X(S.pv.a.currentTime); if (x >= 0 && x <= W) { g.fillStyle = '#ffa529'; g.fillRect(Math.round(x), 0, 2 * dpr, H); } }
+}
+function drawMinis() { tray.querySelectorAll('canvas.mini').forEach(drawMini); }
+(function miniTick() { if (S.pv && S.pv.a && !S.pv.a.paused) { const c = tray.querySelector(`canvas.mini[data-mini="${CSS.escape(S.pv.rel)}"]`); if (c) drawMini(c); } requestAnimationFrame(miniTick); })();
+tray.addEventListener('scroll', () => {}, true);
+addEventListener('resize', () => drawMinis());
+tray.addEventListener('mouseover', (e) => { const r = e.target.closest('.lrow[data-rel]'); if (r) S.libHover = r.dataset.rel; });
+addEventListener('pointerdown', (e) => { S.libActive = !!e.target.closest('#tray'); }, true);
+// a click on a strip: hear the full song from the bar before that point, with the click
+tray.addEventListener('click', (e) => {
+  const cv = e.target.closest('canvas.mini'); if (!cv) return; e.stopImmediatePropagation(); const rel = cv.dataset.mini, R = rowInfo[rel]; if (!R || !cv._range) return;
+  const [t0, t1] = cv._range, r = cv.getBoundingClientRect(), t = t0 + ((e.clientX - r.left) / r.width) * (t1 - t0), m = miniM(R), bar = miniBar(R);
+  S.libRel = rel; pvPlay(rel, 'ful', m.length >= 2 ? pvSec(m, Math.floor(pvBeat(m, t) / bar + 1e-6) * bar) : t);
+}, true);
+// the tour: Intro, Pickup, Drop, Section, fills and loops in song order, about 2 bars each with the click
+async function pvTour(rel) {
+  const R = rowInfo[rel]; if (!R || R.error) return toast('This song isn\'t scanned yet');
+  const m = miniM(R), bar = miniBar(R), BS = (t, n) => (m.length >= 2 ? pvSec(m, pvBeat(m, t) + n * bar) : t + n * 2);
+  const stops = miniMarks(R).sort((a, b) => a[3] - b[3]).map(([id, lab, , a, b]) => {
+    if (id === 'drop' || id === 'section') return { label: lab, t0: BS(a, -1), t1: BS(a, 2) };
+    if (id[0] === 'f') { const fb = m.length >= 2 ? Math.floor(pvBeat(m, a) / bar + 1e-6) * bar : null; return { label: lab, t0: fb != null ? pvSec(m, fb) : a, t1: fb != null ? pvSec(m, Math.ceil(pvBeat(m, b) / bar - 1e-6) * bar + bar) : b + 1 }; }
+    if (b != null) return { label: lab, t0: a, t1: Math.min(b, BS(a, 2)) };
+    return { label: lab, t0: id === 'pickup' ? BS(a, -1) : a, t1: BS(a, 2) };
+  }).filter((x) => x.t1 > x.t0);
+  if (!stops.length) return toast('No markers on this song yet');
+  S.libRel = rel; await pvPlay(rel, 'ful', Math.max(0, stops[0].t0)); if (S.pv) { S.pv.tour = { stops, i: 0 }; S.pv.loop = null; S.pv.end = null; } toast(stops[0].label, 1500);
+}
+function pvPad(rel, id) {
+  const R = rowInfo[rel]; if (!R) return; const x = miniMarks(R).find((y) => y[0] === id); if (!x) return toast(`No ${PADS.find((p) => p[0] === id)[1]} on this song`);
+  S.libRel = rel; const [, , , a, b] = x;
+  pvPlay(rel, 'ful', a).then(() => { if (S.pv && b != null) S.pv.loop = [a, b]; });
+}
+const libRel = () => (S.pv && S.pv.rel) || S.libRel || S.libHover;
+addEventListener('keydown', (e) => {
+  if (!S.libActive || e.metaKey || e.ctrlKey || e.altKey || e.target.matches('input,select,textarea')) return;
+  const rel = libRel(); if (!rel) return;
+  if (e.key === ' ') { e.preventDefault(); e.stopImmediatePropagation(); if (S.pv && !S.pv.a.paused) pvStop(); else pvTour(rel); return; }
+  if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && S.pv && S.pv.tour) { const r = pvRows(), i = r.indexOf(S.pv.rel), n = r[i + (e.key === 'ArrowDown' ? 1 : -1)]; e.preventDefault(); e.stopImmediatePropagation(); if (n) { pvRow(n); pvTour(n); } return; }
+  const i = PAD_KEYS.indexOf(e.key.toLowerCase()); if (i < 0 || !PADS[i][0]) return;
+  e.preventDefault(); e.stopImmediatePropagation(); pvPad(rel, PADS[i][0]);
 }, true);
 
 // ---------- metronome: clicks on the warp grid's beats, in time with the original audio ----------

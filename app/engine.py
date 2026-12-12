@@ -1244,6 +1244,56 @@ def song_info(rel: str, compute_beats: bool = True):
     return out
 
 
+_ASD_MEMO: dict = {}
+
+
+def _asd_quick(f: Path):
+    """read_asd, remembered until the .asd changes (the library strips ask for many songs at once)."""
+    asd = f.with_name(f.name + ".asd")
+    try:
+        st = asd.stat()
+    except OSError:
+        return None
+    k = (str(asd), st.st_size, int(st.st_mtime))
+    if k not in _ASD_MEMO:
+        if len(_ASD_MEMO) > 4000:
+            _ASD_MEMO.clear()
+        _ASD_MEMO[k] = read_asd(f)
+    return _ASD_MEMO[k]
+
+
+def scan_rows(rels: list) -> dict:
+    """What each library row's strip needs, for many songs in one go (Andy 2026-12-12 23:26): the waveform outline,
+    the full song's warp, the stems' starts and the markers. Outlines not made yet are queued and come back null."""
+    import outline as OL
+    out, todo, marks = {}, [], {}
+    for rel in rels[:400]:
+        try:
+            song = rel_to_path(rel)
+            if not song.exists():
+                continue
+            if song.parent not in marks:
+                marks[song.parent] = load_marks(song.parent)
+            mk = marks[song.parent].get(song.stem, {})
+            w = _asd_quick(song) or {}
+            stems = {}
+            for typ in ("drm", "ton", "vox"):
+                f = stem_path(song, typ)
+                if f:
+                    a = _asd_quick(f) or {}
+                    stems[typ] = {"rel": path_to_rel(f), "start": a.get("start"), "markers": a.get("markers")}
+            o = OL.cached(song)
+            if o is None:
+                todo.append(song)
+            out[rel] = {"dur": o and o["dur"], "hop": o and o["hop"], "pk": o and o["pk"], "warp": w.get("markers"), "start": w.get("start"),
+                        "stems": stems, "mark": {k: mk.get(k) for k in ("intro", "intro_time", "section", "fills", "fill", "secA", "secB", "meter", "confirmed") if k in mk}}
+        except Exception as e:  # noqa: BLE001
+            out[rel] = {"error": str(e)}
+    if todo:
+        OL.queue(todo)
+    return {"rows": out, "pending": len(todo)}
+
+
 def key_of(stem: str):
     m = re.match(r"^([A-G][#b]?m?) - ", stem) or re.search(r" - ([A-G][#b]?m?)$", stem) or re.match(r"^\d+(?:\.\d+)?_([A-G][#b]?m?) ", stem)
     return m[1] if m else ""
