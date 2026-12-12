@@ -1,7 +1,7 @@
 # 0076: Drum pickups are also Fills, and fills are named by the beat they start on
 
 Date: 2026-12-12
-Status: accepted (Andy's answers, 21:26-21:41 UTC); not built
+Status: accepted (Andy's answers, 21:26-21:42 UTC); not built
 
 ## Context
 
@@ -41,6 +41,9 @@ name said nothing about how the fill sits in the bar.
    the fill starts off the beat (a `(fill16)`). The app does this by adding a warp
    marker at that hit on the FULL SONG's warp map, so the waveform shows it and every
    stem inherits it. Fill clips are never warped on their own.
+   Only the fills that are extracted as clips get this marker (the one kept fill of
+   each type). Other fills the app hears get no warp marker; they can still vote
+   (item 6).
 
 ## Read by this thread, not asked
 
