@@ -57,7 +57,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .lrow .bpm{font-variant-numeric:tabular-nums;color:#bdbdbd}
 .lrow .tags{font-size:10px;color:#9fb4c8}
 .lhead>span{overflow:visible}.colgrip{position:absolute;right:-4px;top:0;bottom:0;width:8px;cursor:col-resize;z-index:2}.colgrip:hover{background:#ffa52955}
-#jobline.ask{background:#2c2a22;color:#ddd;white-space:nowrap;overflow:hidden}#jobline.ask .grp{flex:0 0 auto}
+#songbar{height:49px;box-sizing:border-box}.sbside{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:8px}.sbside.right{justify-content:flex-end}.sbside .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#qslot{min-width:0;display:flex}#songbar #nextbtn,#songbar .tb{white-space:nowrap}#qslot>.qask{display:flex;gap:6px;align-items:center;white-space:nowrap;overflow:hidden;background:#3a3424;border:1px solid #6b5a2e;border-radius:6px;padding:2px 4px 2px 8px;font-size:12px;color:#eee;min-width:0}#qslot .grp{flex:0 0 auto}
 .pdot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:middle;background:#ffb84d}.pdot.hard{background:#ff5f5f}
 .lrow .why{font-size:12px;color:#ffb84d}.lrow .why.bad{color:#ff8b8b}.lrow .why.fill{color:#7fb2ff}
 .lrow input{margin:0;accent-color:#ffa529}
@@ -454,13 +454,6 @@ function renderJob() {
   const pct = j.total ? Math.round(100 * j.done / j.total) : 0;
   const teach = j.running && j.step === 'Teach' && j.teach;
   const batt = j.running && j.battery ? '<span style="color:#ff9b9b" title="The run stops if the battery dies; it picks up again when the app restarts">On battery: plug in the Mac</span>' : '';
-  const qh = !teach && S.song && $('#track') && $('#track').childElementCount ? qBarHtml() : '';
-  $('#jobline').classList.toggle('ask', !!qh);
-  if (qh) {  // one row: the open song's question on the left, the queue (or the running job) small on the right
-    const nAns = (S.lib || []).filter((d) => songState(trayOf(d.rel)) === 'answer').length;
-    $('#jobline').innerHTML = qh.replace('<span style="flex:1"></span>', '<span style="flex:1"></span>') + `<span class="mut" style="white-space:nowrap">${j.running ? `${esc(j.kind === 'sections' ? 'Cutting loops' : 'Extracting')} ${j.done}/${j.total}` : `${nAns} to answer`}</span>`;
-    $('#log').textContent = (j.log || []).join('\n'); return;
-  }
   $('#jobline').innerHTML = teach ? `<span style="color:#7fd1ff">Waiting for you to teach: ${Object.entries(j.teach.groups).map(([g, v]) => esc(g) + ' (' + v.count + ')').join(', ')}. Open Beat finder, pick the group, mark its 5 songs, Fit, then Apply to the group.</span>${batt}<div style="flex:1"></div><button class="tb" id="teachopen">Beat finder</button><button class="tb" id="teachgo" title="Run these groups' Drops with the current numbers">Continue without teaching</button><button class="tb" id="logbtn">Log</button>`
     : j.running ? `<span style="color:#ffd27a">${esc(j.kind === 'export' ? 'Exporting' : j.kind === 'group' ? 'Grouping' : j.kind === 'keys' ? 'Checking keys' : j.kind === 'sections' ? 'Cutting loops' : 'Extracting')} · ${esc(j.step)} · ${esc(j.song)}</span>${batt}<div class="bar"><div style="width:${pct}%"></div></div><span>${j.done}/${j.total}</span><div style="flex:1"></div><button class="tb" id="logbtn">Log</button>`
     : j.error ? `<span style="color:#ff9b9b">Stopped: ${esc(j.error)}</span><div style="flex:1"></div><button class="tb" id="logbtn">Log</button>`
@@ -510,33 +503,37 @@ function qNotes() { // "your answers kept the current settings": said once, no s
 async function loadQ(rel) {
   S.q = null; S.qNeither = 0;
   if (unsure(trayOf(rel))) { try { const q = await api('/api/question?rel=' + encodeURIComponent(rel) + '&prefix=' + encodeURIComponent(qPrefix())); if (S.song === rel && q && q.topic) S.q = q; } catch (x) {} }
-  renderJob();
+  qSlot();
 }
+function qSlot() { const el = $('#qslot'); if (el) el.innerHTML = qBarHtml(); }
 function qBarHtml() {
   const q = S.q; if (!q || q.rel !== S.song) return '';
   const L = 'ABC', dot = `<span class="pdot ${q.pile === 'hard' ? 'hard' : 'check'}" title="${q.pile === 'hard' ? 'The app was very unsure' : 'The app was a little unsure'}"></span>`;
-  const head = `${dot}<b>${esc(q.q)}</b><span class="mut" title="Every ${q.next_at} answers of this song type, the app shows what it learned">${esc(q.label)} · ${q.answered_in_type}/${q.next_at}</span>`;
-  const last = !q.left, hint = `<span style="flex:1"></span><span class="mut">${q.answered ? '' : '1 2 3 pick · '}Enter: ${last ? 'confirm this song and open the next' : `next question (${q.left} more)`}</span>`;
+  const short = q.topic === 'drop' ? 'Which is the Drop?' : q.topic === 'section' ? 'Which is the Section?' : q.topic === 'tempo' ? `${Math.round(q.bpm)} or ${Math.round(q.alt === 'half' ? q.bpm / 2 : q.bpm * 2)} BPM?` : q.topic === 'meter' ? (q.waltz ? 'In 4 or in 3?' : 'In 4 or 12/8?') : 'Which key?';
+  const head = `${dot}<b title="${esc(q.q)} · ${esc(q.label)} · ${q.answered_in_type} of ${q.next_at} answered (every ${q.next_at}, the app shows what it learned)">${esc(short)}</b>`;
+  const last = !q.left, hint = `<span class="mut" title="${q.answered ? '' : '1 2 3 pick · '}Enter: ${last ? 'confirm this song and open the next' : `next question (${q.left} more)`}">${q.left ? `+${q.left}` : ''}</span>`;
   let body = '';
+  // one button per choice: it plays that choice (with the click) and picks it, like the 1 2 3 keys
+  const btn = (k, t, label, extra, tip) => `<button class="tb qpick" data-k="${k}" data-t="${t}" ${extra || ''} title="${tip} (key ${L.indexOf(k) + 1})">▶ ${label}</button>`;
   if (q.answered) body = `<span style="color:#8fd18f">${esc(q.answered.pick === 'drag' ? 'Your own spot' : q.answered.pick)} ✓</span>`;
   else if (q.topic === 'drop' || q.topic === 'section') {
-    const n = Math.min(q.opts.length, S.qNeither ? 3 : 2);
-    body = q.opts.slice(0, n).map((t, k) => `<span class="grp"><button class="tb q qplay" data-t="${t}" title="Hear 4 bars from ${L[k]} (${(+t).toFixed(2)} s)">▶ ${L[k]}</button><button class="tb qpick" data-k="${L[k]}" data-t="${t}" title="${L[k]} is the ${q.topic === 'drop' ? 'Drop' : 'Section'} (key ${k + 1})">Pick ${L[k]}</button></span>`).join('');
+    const n = Math.min(q.opts.length, S.qNeither ? 3 : 2), nm = q.topic === 'drop' ? 'Drop' : 'Section';
+    body = q.opts.slice(0, n).map((t, k) => btn(L[k], t, L[k], '', `Hear 4 bars from ${L[k]} (${(+t).toFixed(2)} s) and pick it as the ${nm}`)).join('');
     body += S.qNeither && (S.qNeither > 1 || q.opts.length < 3)
-      ? `<span class="mut">Drag the ${q.topic === 'drop' ? 'Drop' : 'Section'} marker to the right 1, then</span><button class="tb go" id="qdrag">That's it</button>`
+      ? `<span class="mut">Drag the ${nm} marker, then</span><button class="tb go" id="qdrag">That's it</button>`
       : `<button class="tb" id="qneither" title="${q.opts.length > 2 && !S.qNeither ? 'Neither: hear a third guess' : 'Neither: drag the marker yourself'}">Neither</button>`;
   } else if (q.topic === 'meter') {
-    body = `<span class="grp"><button class="tb q qplay" data-t="${q.opts[0]}" data-rate="1" title="Click on every beat, bars of 4">▶ A</button><button class="tb qpick" data-k="A">Pick A: in 4</button></span>
-      ${q.waltz ? `<span class="grp"><button class="tb q qplay" data-t="${q.opts[0]}" data-rate="1" data-bar="3" title="Click on every beat, bars of 3">▶ B</button><button class="tb qpick" data-k="B">Pick B: in 3</button></span>`
-        : `<span class="grp"><button class="tb q qplay" data-t="${q.opts[0]}" data-rate="${1 / 3}" title="Click on every 3rd beat: the slow 12/8 pulse">▶ B</button><button class="tb qpick" data-k="B">Pick B: slow 12/8</button></span>`}`;
+    body = btn('A', q.opts[0], 'in 4', 'data-rate="1"', 'Hear it with a click on every beat, bars of 4, and pick it')
+      + (q.waltz ? btn('B', q.opts[0], 'in 3', 'data-rate="1" data-bar="3"', 'Hear it with bars of 3 and pick it')
+        : btn('B', q.opts[0], '12/8', `data-rate="${1 / 3}"`, 'Hear it with a click on every 3rd beat (the slow 12/8 pulse) and pick it'));
   } else if (q.topic === 'tempo') {
     const alt = q.alt === 'half' ? q.bpm / 2 : q.bpm * 2, ra = q.alt === 'half' ? 0.5 : 2;
-    body = `<span class="grp"><button class="tb q qplay" data-t="${q.opts[0]}" data-rate="1">▶ A</button><button class="tb qpick" data-k="A">Pick A: ${q.bpm.toFixed(0)}</button></span>
-      <span class="grp"><button class="tb q qplay" data-t="${q.opts[0]}" data-rate="${ra}">▶ B</button><button class="tb qpick" data-k="B">Pick B: ${alt.toFixed(0)}</button></span>`;
+    body = btn('A', q.opts[0], q.bpm.toFixed(0), 'data-rate="1"', `Hear it at ${q.bpm.toFixed(0)} with the click and pick it`)
+      + btn('B', q.opts[0], alt.toFixed(0), `data-rate="${ra}"`, `Hear it at ${alt.toFixed(0)} with the click and pick it`);
   } else {
     body = (q.keys || []).map((k) => `<button class="tb qkey" data-qkey="${esc(k)}">${esc(k)}${q.happy ? (/m$/.test(k) ? ' · moody' : ' · happy') : ''}</button>`).join('') + '<span class="mut">Space plays the song</span>';
   }
-  return head + body + hint;
+  return `<div class="qask">${head}${body}${hint}</div>`;
 }
 function qPlay(t, rate) {
   clearTimeout(S.qTimer); const was = S.click; S.clickRate = rate || 1; if (rate) S.click = true;
@@ -550,7 +547,7 @@ async function qAnswer(pick, value, q = S.q) {
   const x = trayOf(q.rel); if (x) x.asked = [...new Set([...(x.asked || []), q.topic])];
   if (r.learning) S.qLearning = r.learning;
   if (q.topic === 'meter' && pick === 'B' && S.song === q.rel) await openSong(q.rel, true);  // re-gridded at the felt beat, or re-found in 3
-  S.trayKey = null; renderTray(); renderJob();
+  qSlot(); S.trayKey = null; renderTray();
 }
 async function qEnter() { // Enter: no pick yet = A (the app's guess); then the song's next question, or confirm + next song
   const q = S.q; if (!q) return;
@@ -586,7 +583,7 @@ document.addEventListener('click', async (e) => {
   const t = e.target;
   if (!S.q) return;
   const pl = t.closest('.qplay'); if (pl) { S.clickBar = +(pl.dataset.bar || 4); return qPlay(+pl.dataset.t, pl.dataset.rate ? +pl.dataset.rate : 0); }
-  if (t.closest('#qneither')) { S.qNeither++; if (S.q.opts.length > 2 && S.qNeither === 1) qPlay(S.q.opts[2]); renderJob(); return; }
+  if (t.closest('#qneither')) { S.qNeither++; if (S.q.opts.length > 2 && S.qNeither === 1) qPlay(S.q.opts[2]); qSlot(); return; }
   if (t.closest('#qdrag')) { const q0 = S.q, m = M(), sec = S.edit.section || m.section; await qAnswer('drag', q0.topic === 'drop' ? dropTime() : Array.isArray(sec) ? sec[1] : sec, q0); return; }
   const kq = t.closest('.qkey'); if (kq) { const q0 = S.q; await api('/api/song/key', { rel: S.song, key: kq.dataset.qkey }); await qAnswer(kq.dataset.qkey, kq.dataset.qkey, q0); return openSong(S.song, true); }
   const pk = t.closest('.qpick'); if (!pk) return;
@@ -597,6 +594,7 @@ document.addEventListener('click', async (e) => {
   else if (q0.topic === 'tempo' && k === 'B') { S.edit.half = q0.alt === 'half'; S.edit.regrid = true; S.dirty = true; await saveSong(true, true); }  // re-grid only: answering never confirms
   await qAnswer(k, q0.topic === 'tempo' || q0.topic === 'meter' ? k : v, q0);
   if (q0.topic === 'drop' || q0.topic === 'section') reviewPlay(v);
+  else if (pk.dataset.rate) { S.clickBar = +(pk.dataset.bar || 4); qPlay(v, +pk.dataset.rate); }
 });
 
 // Keypress answering (speed review + ADR 0077): an unsure song opens already playing, with the click, from 1 bar before
@@ -617,7 +615,7 @@ addEventListener('keydown', async (e) => {
     e.preventDefault(); const i = +k - 1;
     if (S.q.topic === 'key') { const b = document.querySelectorAll('.qkey')[i]; if (b) b.click(); return; }
     const b = document.querySelector(`.qpick[data-k="${'ABC'[i]}"]`);
-    if (!b && i === 2 && S.q.opts && S.q.opts.length > 2) { S.qNeither = 1; renderJob(); return reviewPlay(S.q.opts[2]); }
+    if (!b && i === 2 && S.q.opts && S.q.opts.length > 2) { S.qNeither = 1; qSlot(); return reviewPlay(S.q.opts[2]); }
     if (b) b.click(); return;
   }
   const c = reviewChoices();
@@ -1040,7 +1038,7 @@ function buildTrack() {
     <div class="kf" title="${esc(kc.why)} · Keysh ${(+kc.conf).toFixed(2)} sure · ${Math.round(kc.share * 100)}% of the song · feels ${kc.major_p >= 0.5 ? 'major' : 'minor'} ${(+kc.major_p).toFixed(2)}">Space to listen · happy = major, sad = minor</div></div>` : '';
   const keybar = '';  // the song's question lives in the footer row (Andy 22:24: no empty strip, no jump)
   $('#track').innerHTML = `${keybar}${teach ? '<div id="guessbar" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 10px;border-bottom:1px solid #111;background:#2c2a22;font-size:12px"><b style="color:#ffd27a">Teaching song</b><span style="color:#aaa">Pick a best guess, then adjust and Save:</span><span id="guesses" style="color:#888">working out 3 guesses…</span></div>' : ''}<div id="songbar">
-    <span class="nm" title="${esc(i.name)}">${esc(songTitle(i.name))}</span><span id="trslot" class="grp"></span>
+    <span class="sbside"><span class="nm" title="${esc(i.name)}">${esc(songTitle(i.name))}</span></span><span id="trslot" class="grp"></span>
     <span class="grp">
       ${i.key ? `<span style="position:relative;display:inline-flex">${keypop}<button class="tb q ${keyAsk && !S.keyShut ? 'on' : ''}" id="keybtn" title="${kc ? 'Key used in names and tags. Click to see the key check and change it' : 'Key from Mixed In Key (no key check yet)'}" ${kc ? '' : 'disabled'}>${esc(i.key)}${mk.key_by_andy ? ' ✓' : ''}</button></span>` : ''}
       <span id="tempotxt" class="mut"></span>
@@ -1050,13 +1048,12 @@ function buildTrack() {
       <span id="spantxt" class="mut"></span>
     </span>
     <span id="seltxt" class="mut" style="font-size:11px"></span>
-    ${i.warp ? '' : `<span class="mut">${i.suggested ? 'No grid saved yet · Drop suggested' : 'No grid saved yet'}</span>`}
-    <span style="flex:1"></span>
-    
+    <span class="sbside right">${i.warp ? '' : `<span class="mut">${i.suggested ? 'No grid saved yet · Drop suggested' : 'No grid saved yet'}</span>`}
+    <span id="qslot">${qBarHtml()}</span>
     <span class="grp">
       <span id="savewrap" style="position:relative;margin-left:6px"><button class="tb go" id="savebtn">Save</button><button class="tb go" id="savemenu" aria-expanded="false" title="What changed, and Revert">▾</button><div id="chglist"></div></span><button class="tb" id="nextbtn" title="Confirm &amp; next: confirm this song (only this song) and open the next one to answer (Enter)">Confirm ›</button>${true ? `<button class="tb ${(trayOf(S.song) || {}).teachq ? 'on' : ''}" id="toteachq" style="display:${S.teachMode ? '' : 'none'}" title="Send this song to the teach tray (library tab 🧠 Teach tray). Learn from all of them there at once.">${(trayOf(S.song) || {}).teachq ? 'In tray ✓' : '→ Tray'}</button>` : ''}<button class="tb ${S.teachMode ? 'on' : ''}" id="brainbtn" aria-label="Cut mode" aria-pressed="${S.teachMode}" title="Cut mode: shows the Fill, tonA and tonB rows with what the app predicted. Keep or move them with ▷ ◁, Save, then send the song to the teach tray and press Learn there.">${SCISSORS}</button>
     </span>
-    ${i.beats_error ? `<span style="color:#ff9b9b">Beats: ${esc(i.beats_error)}</span>` : ''}
+    ${i.beats_error ? `<span style="color:#ff9b9b">Beats: ${esc(i.beats_error)}</span>` : ''}</span>
     </div>
     <div id="tbody"><div id="stemcol"></div><div id="wavewrap"><div id="ruler" title="Click to set the play point"></div><div id="clipm" title="Each clip's Start ▷ and End ◁, one row per stem. Click a flag to show and play that stem; drag to move (whole beats)."></div><canvas id="cv" tabindex="0" aria-label="Waveform. Double-click in the marker lane at the top adds a warp marker; drag an orange tab to warp; Delete removes it."></canvas></div></div>`;
   $('#trslot').append(TR_A, TR_B); // the transport sits in the waveform header (Andy, 2026-12-11)
@@ -1139,6 +1136,31 @@ const LAUNCH = ['Trigger', 'Gate', 'Toggle', 'Repeat'];
 const QUANT = ['Global', 'None', '8 Bars', '4 Bars', '2 Bars', '1 Bar', '1/2', '1/2T', '1/4', '1/4T', '1/8', '1/8T', '1/16', '1/16T', '1/32'];
 const M = () => Object.assign({}, S.info.mark || {}, S.edit);
 const SEC_BOX = [['secA', 'tonA'], ['secB', 'tonB']];
+// ADR 0076: Fill, tonA and tonB are highlighted regions on the waveform itself, the same on every stem. The app's
+// guesses are dashed; drag an edge (snaps like a warp marker), drag the name tab to move it, click to hear it looped,
+// Delete removes it, right-click a selection to mark one. Every region showing is cut on Confirm.
+const FILL_NAMES = { 1: 'fill1', 2: 'fill2', 3: 'fill3', 4: 'fill4', off: 'fill16' };
+const fillTag = (k) => (S.info && S.info.fill_names || FILL_NAMES)[k] || 'fill';
+const fillKind = (b0) => { const bl = barLen(), j = ((Math.round((b0 - Math.floor(b0 / bl) * bl) * 4) % (bl * 4)) + bl * 4) % (bl * 4); return j % 4 === 0 ? String(j / 4 + 1) : 'off'; };
+function barLen() { return (S.info && S.info.mark && S.info.mark.meter === '3') ? 3 : 4; }
+function fillsNow() { const m = M(); if (m.fills) return m.fills; const p = S.pred && S.pred.rel === S.song ? S.pred.fills : null; return (p || []).map((f) => Object.assign({}, f, { by: 'app' })); }
+function regions() {
+  const m = M(), out = [], p = S.pred && S.pred.rel === S.song ? S.pred : {};
+  for (const f of fillsNow()) if (!f.removed) out.push({ id: 'f' + f.kind, kind: f.kind, b0: beatAt(+f.t[0]), b1: beatAt(+f.t[1]), c: '#ff7aa2', label: fillTag(f.kind), guess: f.by !== 'andy' });
+  for (const [k, lab] of SEC_BOX) { const v = m[k] !== undefined ? m[k] : p[k], mine = S.edit[k] !== undefined || m.sec_by_andy;
+    if (v) out.push({ id: k, b0: +v[0], b1: +v[1], c: k === 'secA' ? '#ffa400' : '#ffe36a', label: lab, guess: !mine && m[k] == null }); }
+  return out;
+}
+function setFill(oldKind, b0, b1) { // a region Andy set: his replaces the app's of the same type (item 21)
+  const kind = b0 == null ? oldKind : fillKind(b0), was = fillsNow().find((f) => String(f.kind) === String(oldKind) && !f.removed);
+  let fs = fillsNow().filter((f) => String(f.kind) !== String(oldKind) && String(f.kind) !== String(kind));
+  if (was && (b0 == null || String(kind) !== String(oldKind))) fs.push({ kind: oldKind, t: was.t, by: 'andy', removed: true });
+  if (b0 != null) fs.push({ kind, t: [+secAt(b0).toFixed(4), +secAt(b1).toFixed(4)], by: 'andy' });
+  S.edit.fills = fs.sort((a, c) => a.t[0] - c.t[0]); S.dirty = true; return kind;
+}
+function setRegion(id, b0, b1) { if (id[0] === 'f') return 'f' + setFill(id.slice(1), b0, b1); S.edit[id] = b0 == null ? null : [b0, b1]; S.dirty = true; return id; }
+function regionAt(x, w) { const rs = regions(); for (const g of rs) { const a = beatToX(g.b0, w), b = beatToX(g.b1, w); if (Math.abs(x - a) < 6) return [g, 0]; if (Math.abs(x - b) < 6) return [g, 1]; }
+  for (const g of rs) { const a = beatToX(g.b0, w), b = beatToX(g.b1, w); if (x > a && x < b) return [g, 2]; } return null; }
 function launchOf(tag) { return (M().launch || {})[tag] || ((S.settings.launch || {})[tag]) || (tag === 'fill' ? 'Gate' : 'Trigger'); }
 function launchSel(tag) { return `<label class="lr">Launch<select class="sel" data-launch="${tag}">${LAUNCH.map((v) => `<option ${launchOf(tag) === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`; }
 function loopRange() { return S.info ? [clipStart(S.clip), clipEnd(S.clip)] : null; } // the loop is the selected stem's Start..End (Andy 2026-12-11)
@@ -1355,24 +1377,16 @@ function onFlagPointer(e) {
 }
 function onWavePointer(e) {
   const cv = $('#cv'), r = cv.getBoundingClientRect(), w = r.width, x = e.clientX - r.left, y = e.clientY - r.top;
-  { const mm = M(); const hit = SEC_BOX.find(([k]) => mm[k] && y > r.height - 16 && x >= beatToX(+mm[k][0], w) && x <= beatToX(+mm[k][0], w) + 38);
-    if (hit) { const k = hit[0], b0 = mm[k].map(Number), start = xToBeat(e.clientX); e.preventDefault(); cv.setPointerCapture(e.pointerId);
-      const mv = (ev) => { const d = Math.round((xToBeat(ev.clientX) - start) / 4) * 4; S.edit[k] = [Math.max(0, b0[0] + d), Math.max(0, b0[0] + d) + (b0[1] - b0[0])]; S.dirty = true; draw(); updateHdr(); };
-      const up = () => { cv.removeEventListener('pointermove', mv); cv.removeEventListener('pointerup', up); };
-      cv.addEventListener('pointermove', mv); cv.addEventListener('pointerup', up); return; } }
-  const fl = M().fill;
-  if (fl) { // Fill box: drag an edge (snaps to beats) or the whole box
-    const xa = beatToX(beatAt(fl[0]), w), xb = beatToX(beatAt(fl[1]), w);
-    const edge = Math.abs(x - xa) < 6 ? 0 : Math.abs(x - xb) < 6 ? 1 : (x > xa && x < xb && !(S.warp && S.warp.some((m) => Math.abs(beatToX(m[0], w) - x) < 7 && (y < 24 || Math.abs(y - r.height / 2) < 14)))) ? 2 : -1;
-    if (edge >= 0) {
-      S.sel = 'fill'; e.preventDefault(); cv.setPointerCapture(e.pointerId);
-      const b0 = [beatAt(fl[0]), beatAt(fl[1])], start = Math.round(xToBeat(e.clientX));
-      const mv = (m) => { const b = Math.round(xToBeat(m.clientX) * 4) / 4; let nb = [...b0];
-        if (edge === 0) nb[0] = Math.min(b, b0[1] - 0.25); else if (edge === 1) nb[1] = Math.max(b, b0[0] + 0.25); else { const d = Math.round(xToBeat(m.clientX)) - start; nb = [b0[0] + d, b0[1] + d]; }
-        S.edit.fill = [secAt(nb[0]), secAt(nb[1])]; S.dirty = true; draw(); updateHdr(); };
-      const up = () => { cv.removeEventListener('pointermove', mv); cv.removeEventListener('pointerup', up); };
-      cv.addEventListener('pointermove', mv); cv.addEventListener('pointerup', up); draw(); updateHdr(); return;
-    }
+  const rh = regionAt(x, w), nearWarp = S.warp && S.warp.some((m) => Math.abs(beatToX(m[0], w) - x) < 7 && (y < 24 || Math.abs(y - r.height / 2) < 14));
+  if (rh && e.button === 0 && !nearWarp && (rh[1] < 2 || y > r.height - 16)) { // an edge, or the name tab (moves it)
+    const [g, edge] = rh, loop = g.id[0] !== 'f', bl = barLen(), start = xToBeat(e.clientX); let id = g.id;
+    const sn = (b) => loop ? Math.round(b / bl) * bl : (e.metaKey || e.ctrlKey ? b : snapGrid(b)), minLen = loop ? bl : 0.25;
+    S.sel = 'rg'; S.selRegion = id; e.preventDefault(); cv.setPointerCapture(e.pointerId);
+    const mv = (m) => { const b = xToBeat(m.clientX); let n = [g.b0, g.b1];
+      if (edge === 0) n[0] = Math.min(sn(b), g.b1 - minLen); else if (edge === 1) n[1] = Math.max(sn(b), g.b0 + minLen); else { const d = loop ? Math.round((b - start) / bl) * bl : snapGrid(b - start); n = [g.b0 + d, g.b1 + d]; }
+      id = setRegion(id, n[0], n[1]); S.selRegion = id; draw(); updateHdr(); };
+    const up = () => { cv.removeEventListener('pointermove', mv); cv.removeEventListener('pointerup', up); };
+    cv.addEventListener('pointermove', mv); cv.addEventListener('pointerup', up); draw(); updateHdr(); return;
   }
   if (S.warp) {
     const k = S.warp.findIndex((m) => Math.abs(beatToX(m[0], w) - x) < 7 && (y < 24 || Math.abs(y - r.height / 2) < 14));
@@ -1413,7 +1427,10 @@ function onWavePointer(e) {
   if (S.playing && y > r.height / 2) play();
   const x0 = e.clientX, b0 = sn(xToBeat(e.clientX)); cv.setPointerCapture(e.pointerId);
   const mv = (m) => { if (Math.abs(m.clientX - x0) < 4) return; const b1 = sn(xToBeat(m.clientX)); S.selRange = b1 === b0 ? null : [Math.min(b0, b1), Math.max(b0, b1)]; if (S.selRange) S.cursor = S.selRange[0]; draw(); updateHdr(); };
-  const up = () => { cv.removeEventListener('pointermove', mv); cv.removeEventListener('pointerup', up); if (S.playing && S.selRange) play(null, secAt(S.selRange[0])); }; // dragging a selection loops it right away
+  const up = (u) => { cv.removeEventListener('pointermove', mv); cv.removeEventListener('pointerup', up);
+    if (!S.selRange && Math.abs(u.clientX - x0) < 4 && rh && rh[1] === 2 && !nearWarp) { // a click on a region plays just it, cycling (item 17)
+      S.sel = 'rg'; S.selRegion = rh[0].id; S.selRange = [rh[0].b0, rh[0].b1]; S.cursor = rh[0].b0; draw(); updateHdr(); return play(null, secAt(rh[0].b0)); }
+    S.selRegion = null; if (S.playing && S.selRange) play(null, secAt(S.selRange[0])); }; // dragging a selection loops it right away
   cv.addEventListener('pointermove', mv); cv.addEventListener('pointerup', up);
 }
 // Live: a warp marker moves along the timeline and its audio comes with it (beat changes, time stays)
@@ -1489,9 +1506,12 @@ function onWaveMenu(e) {
     mnu.onclick = (ev) => { const b = ev.target.closest('button'); if (!b) return; mnu.style.display = 'none'; items[+b.dataset.i][1](); };
     return;
   }
-  { const b = xToBeat(e.clientX), t = secAt(b), f = M().fill, sr = S.selRange; // Andy 2026-12-11: a Fill is made from a selection's right-click menu
-    if (f && t >= f[0] && t <= f[1]) items.push(['Remove Fill', () => { S.edit.fill = null; S.sel = 'drop'; S.dirty = true; buildTrack(); draw(); toast('Fill removed: Save to delete its (fill) file.'); }], null);
-    else if (sr && b >= sr[0] && b <= sr[1]) items.push(['Make Fill from Selection', () => { S.edit.fill = [secAt(sr[0]), secAt(sr[1])]; S.sel = 'fill'; S.selRange = null; S.dirty = true; buildTrack(); draw(); toast('Fill made: Save, then Approve fill to cut its (fill) file.'); }], ['Loop Selection  ⌘L', loopSelection], null); }
+  { const b = xToBeat(e.clientX), sr = S.selRange, rh = regionAt(x, r.width), bl = barLen(); // ADR 0076 item 20: mark a region from a selection on any stem
+    const mark = (id) => () => { let a0 = sr[0], a1 = sr[1]; if (id !== 'fill') { a0 = Math.round(a0 / bl) * bl; a1 = Math.max(a0 + bl, Math.round(a1 / bl) * bl); }
+      const nid = id === 'fill' ? setRegion('f' + fillKind(a0), a0, a1) : setRegion(id, a0, a1); S.sel = 'rg'; S.selRegion = nid; S.selRange = null; draw(); updateHdr();
+      toast(id === 'fill' ? `Marked as (${fillTag(fillKind(a0))}). It's cut when you Confirm.` : `Marked as ${id === 'secA' ? 'tonA' : 'tonB'}. It's cut when you Confirm.`); };
+    if (sr && b >= sr[0] && b <= sr[1]) items.push(['Mark as Fill', mark('fill')], ['Mark as tonA', mark('secA')], ['Mark as tonB', mark('secB')], ['Loop Selection  ⌘L', loopSelection], null);
+    else if (rh && rh[1] === 2) items.push([`Remove ${rh[0].label}`, () => { setRegion(rh[0].id, null); S.selRegion = null; draw(); updateHdr(); }], null); }
   if (k < 0 && S.warp) { const b = xToBeat(e.clientX), t = secAt(b);
     const mk = () => { addWarpAt(b); return S.warp.findIndex((m) => Math.abs(m[1] - t) < 0.002); };
     items.push(['Add Warp Marker at Playhead  ⌘I', () => warpAtPlayhead(false)], ['Set 1.1.1 Here', () => { const i = mk(); if (i >= 0) set111(i); }], ['Warp From Here', () => { const i = mk(); if (i >= 0) warpFromHere(i); }], null); }
@@ -1683,11 +1703,10 @@ function draw() {
   if (S.view !== 'Full') for (const s of S.info.stems) if (s.tag !== 'fill') { const x = Math.round(beatToX(clipStart(s.tag), W)); if (x >= 0 && x <= W) { g.fillStyle = COLORS[s.tag]; g.fillRect(x, 0, 2, 10); } }
   // fill box
   const m = Object.assign({}, S.info.mark || {}, S.edit);
-  if (m.fill && S.teachMode) { const a = beatToX(beatAt(m.fill[0]), W), b = beatToX(beatAt(m.fill[1]), W); g.fillStyle = 'rgba(120,170,255,.14)'; g.fillRect(a, 0, b - a, H); g.strokeStyle = '#7fb2ff'; g.strokeRect(a + .5, .5, b - a - 1, H - 1); }
-  // (tonA)/(tonB) section boxes (ADR 0073): drag the tab at the bottom to move a box by whole bars; Save re-cuts it
-  for (const [k, lab] of SEC_BOX) if (m[k]) { const a = beatToX(+m[k][0], W), b = beatToX(+m[k][1], W); if (b < 0 || a > W) continue;
-    g.fillStyle = 'rgba(255,213,0,.06)'; g.fillRect(a, 0, b - a, H); g.strokeStyle = 'rgba(255,213,0,.55)'; g.setLineDash([4, 3]); g.strokeRect(a + .5, .5, b - a - 1, H - 1); g.setLineDash([]);
-    g.fillStyle = '#ffd500'; g.fillRect(a, H - 14, 38, 14); g.fillStyle = '#111'; g.font = '600 10px system-ui'; g.fillText(lab, a + 4, H - 4); }
+  for (const rg of regions()) { const a = beatToX(rg.b0, W), b = beatToX(rg.b1, W); if (b < 0 || a > W) continue; const on = S.selRegion === rg.id;
+    g.globalAlpha = on ? .32 : .2; g.fillStyle = rg.c; g.fillRect(a, 0, b - a, H); g.globalAlpha = 1;
+    g.strokeStyle = rg.c; g.lineWidth = on ? 2 : 1; if (rg.guess) g.setLineDash([5, 3]); g.strokeRect(a + .5, .5, b - a - 1, H - 1); g.setLineDash([]); g.lineWidth = 1;
+    g.font = '600 10px system-ui'; const tw = g.measureText(rg.label).width + 8; g.fillStyle = rg.c; g.fillRect(a, H - 14, tw, 14); g.fillStyle = '#111'; g.fillText(rg.label, a + 4, H - 4); }
   // warp markers (yellow dots on the centre line) + stretch shading
   if (S.warp) {
     const w = S.warp, avg = (w[w.length - 1][1] - w[0][1]) / ((w[w.length - 1][0] - w[0][0]) || 1);
@@ -2055,6 +2074,7 @@ addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && (e.key === 'l' || e.key === 'L')) { e.preventDefault(); if (S.info) loopSelection(); return; }
   if (e.code === 'Space') { e.preventDefault(); S.playing ? stop() : play(); }
   else if (e.key === 'k' || e.key === 'K') toggleClick();
+  else if ((e.key === 'Delete' || e.key === 'Backspace') && S.sel === 'rg' && S.selRegion) { setRegion(S.selRegion, null); S.selRegion = null; S.selRange = null; S.sel = 'cursor'; draw(); updateHdr(); }
   else if ((e.key === 'Delete' || e.key === 'Backspace') && (S.sel === 'fill' || S.sel === 'intro')) removeMarker(S.sel);
   else if ((e.key === 'Delete' || e.key === 'Backspace') && S.sel.startsWith('w')) {
     const k = +S.sel.slice(1); if (S.warp.length <= 2 || S.warp[k][0] === 0) return toast('The 1.1.1 marker and the last two markers stay.');
