@@ -938,6 +938,63 @@ def count_health(beats, downs, note: str = "") -> dict:
     return out
 
 
+def _ac(x, lag: int) -> float:
+    import numpy as np
+    x = np.asarray(x, float)
+    if not 0 < lag < len(x) // 2:
+        return 0.0
+    x = x - x.mean()
+    den = float((x * x).sum()) + 1e-9
+    return float((x[:-lag] * x[lag:]).sum()) / den
+
+
+def bar_count(song: Path, beats, downs=None) -> dict:
+    """ADR 0075 item 2: does the drum part repeat in threes (every 3 and 6 beats: a slow 12/8 tracked at the triplet)
+    or in fours (every 2 and 4)? From the saved hearing (cheap). Swing (hits on the thirds of a beat) is a label only:
+    a shuffle stays in 4. Prototype: tools/marker_lab/count.py (threes on 6 marked 12/8 songs, fours on all 14 in 4)."""
+    import numpy as np
+    b = np.asarray(beats, float)
+    out = {"count": None, "three": 0.0, "four": 0.0, "swing": 0.0, "bpm": 0.0}
+    drm = stem_path(song, "drm")
+    if drm is None or "_Silent" in str(drm.parent) or len(b) < 24:
+        return out
+    T = float(np.median(np.diff(b)))
+    out["bpm"] = round(60 / T, 1)
+    L = _beat_levels(song, b)
+    three = float(np.mean([_ac(L[k], 3) + _ac(L[k], 6) for k in ("snare", "kick", "drm")]))
+    four = float(np.mean([_ac(L[k], 2) + _ac(L[k], 4) for k in ("snare", "kick", "drm")]))
+    try:
+        e = _hear().env(drm)
+        e = e / (e.max() + 1e-9)
+        lag = lambda m: int(round(m * T / 0.01))  # noqa: E731
+        swing = max(_ac(e, lag(1 / 3)), _ac(e, lag(2 / 3))) - _ac(e, lag(1 / 2))
+    except Exception:  # noqa: BLE001
+        swing = 0.0
+    out.update(three=round(three, 3), four=round(four, 3), swing=round(swing, 3))
+    out["count"] = "threes" if three > four + 0.1 else ("fours" if four > three + 0.1 else "unclear")
+    return out
+
+
+def felt_grid(song: Path, beats, downs, drop_t: float):
+    """A song Andy says is a slow 12/8: the felt beat is every 3rd tracked beat (Andy 2026-12-12 02:37: one steady
+    grid at the felt beat, triplets on Live's 1/4T). Which of the 3 is the beat: Beat This's 1s when it counted in 3,
+    else where the kick and bass land most. Bars of 4 felt beats, counted from the Drop. Returns (beats, downs, drop)."""
+    import numpy as np
+    b = np.asarray(beats, float)
+    d = np.asarray(downs, float)
+    di = np.unique([int(np.argmin(np.abs(b - x))) for x in d]) if len(d) else np.array([], int)
+    bpb = int(round(float(np.median(np.diff(di))))) if len(di) > 2 else 4
+    if bpb == 3:
+        ph = int(np.bincount(di % 3, minlength=3).argmax())
+    else:
+        L = _beat_levels(song, b)
+        w = np.asarray(L["kick"], float) + np.asarray(L["bass"], float)
+        ph = int(np.argmax([w[p::3].mean() if len(w[p::3]) else 0 for p in range(3)]))
+    f = b[ph::3]
+    j = int(np.argmin(np.abs(f - drop_t)))
+    return f, f[j % 4::4], float(f[j])
+
+
 def drop_pile(song: Path, beats, t: float, how: str, flags: list, section) -> dict:
     """Andy 2026-12-12 08:23-08:28: after the batch each song goes in Easy / Check / Hard by its shakiest call
     (Drop, Section, tempo, key, stems); the reason names it. Andy 18:49-18:52: the Drop's three finders (groove,
@@ -975,6 +1032,22 @@ def drop_pile(song: Path, beats, t: float, how: str, flags: list, section) -> di
     except Exception:  # noqa: BLE001
         health = {"healthy": False, "why": "Count: not read"}
     groove_t = voters.get("groove")
+    try:
+        cnt = bar_count(song, b)
+    except Exception:  # noqa: BLE001
+        cnt = {"count": None}
+    try:
+        said = load_marks(song.parent).get(song.stem, {}).get("meter")  # Andy already answered "in 4 or 12/8?"
+    except Exception:  # noqa: BLE001
+        said = None
+    if said:
+        cnt = dict(cnt, count="fours", said=said)
+    if cnt.get("count") == "threes":
+        health = dict(health, healthy=False)
+        if cnt.get("bpm", 0) >= 120:  # tracked at the triplet: ask before anything else (Andy 20:57)
+            worse(1, "Count: in 4 or slow 12/8?")
+        else:
+            worse(1, "Count: the drums repeat in threes")
     if how.startswith("first downbeat"):
         worse(2, "Drop is a guess (no stems)")
     elif health["healthy"] and groove_t is not None and _same(float(groove_t), t, tol):
@@ -1013,7 +1086,8 @@ def drop_pile(song: Path, beats, t: float, how: str, flags: list, section) -> di
     except Exception:  # noqa: BLE001
         opening = None
     return {"pile": ["easy", "check", "hard"][level], "pile_why": why, "choices": choices[:3],
-            "sec_choices": sec_choices[:3], "opening": opening, "count_health": health}
+            "sec_choices": sec_choices[:3], "opening": opening, "count_health": health,
+            "bar_count": cnt}
 
 
 # ---------- learning from Andy's Drops ----------

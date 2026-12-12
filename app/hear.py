@@ -154,6 +154,13 @@ def levels(f, bars, band=None):
     return lv / ref
 
 
+def env(f, band=None):
+    """The stem's level every 10 ms (for how the beat is split: swing, triplets)."""
+    d = _load(Path(f), band)
+    c, edges = d[_bkey(band)], d["edges"]
+    return np.sqrt(np.maximum(np.diff(c), 0) / np.maximum(np.diff(edges), 1))
+
+
 def peak50(f):
     """The stem's peak in each 50 ms frame (for where a part starts)."""
     return _load(Path(f))["peak"].astype(float)

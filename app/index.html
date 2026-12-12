@@ -478,13 +478,14 @@ function qResult(y) {
   let txt;
   if (x.topic === 'drop') txt = `Your ${x.n} answer${x.n === 1 ? '' : 's'}: right now <b>${x.now}</b> → with what it learned <b>${x.new}</b>. ${x.moved} of ${x.of} songs of this type would get a new Drop.`;
   else if (x.topic === 'section') txt = `Trust ${esc(x.clue_name)}: your ${x.n} answers right <b>${x.now}</b> → <b>${x.new}</b>. Unconfirmed songs of this type get their Section re-checked.`;
+  else if (x.topic === 'meter') txt = x.feel === 'alt' ? `${x.new} of ${x.n} answers said slow 12/8: the other songs of this type that the app hears in threes get a 12/8 grid.` : `Your answers kept them in 4 (${x.now} of ${x.n}): nothing to change.`;
   else txt = x.feel === 'alt' ? `${x.new} of ${x.n} answers picked the other speed: unsure songs of this type get re-gridded at it.` : `Your answers kept the tempo as it is (${x.now} of ${x.n}): nothing to change.`;
-  const same = x.topic === 'tempo' ? x.feel !== 'alt' : x.new <= x.now;
-  if (same) return `<div style="font-size:12px;border:1px solid #444;border-radius:6px;padding:6px 8px;max-width:640px"><b>${esc(y.label)}</b> · ${x.topic === 'tempo' ? txt : `No better numbers found from your ${x.n} answer${x.n === 1 ? '' : 's'} (${x.now} right either way). Your answers are kept on those songs.`}
+  const same = x.topic === 'tempo' || x.topic === 'meter' ? x.feel !== 'alt' : x.new <= x.now;
+  if (same) return `<div style="font-size:12px;border:1px solid #444;border-radius:6px;padding:6px 8px;max-width:640px"><b>${esc(y.label)}</b> · ${x.topic === 'tempo' || x.topic === 'meter' ? txt : `No better numbers found from your ${x.n} answer${x.n === 1 ? '' : 's'} (${x.now} right either way). Your answers are kept on those songs.`}
     <button class="tb" id="qkeep" data-tk="${esc(y.key)}">OK</button></div>`;
   const worse = (x.worse || []).length ? `<div style="margin-top:4px"><b>Got worse:</b> ${x.worse.map((w) => `<button class="ltab rsong" data-rel="${esc(w.rel)}">${esc(qName(w.rel))}</button>`).join(' ')}</div>` : '';
   return `<div style="font-size:12px;border:1px solid #444;border-radius:6px;padding:6px 8px;max-width:640px"><b>${esc(y.label)}</b> · ${txt}
-    <button class="tb go" id="quse" data-tk="${esc(y.key)}" ${run ? 'disabled' : ''} title="Keep this for the folder. Only unconfirmed songs of this type change (old warps kept). Confirmed songs never change.">Use it</button>
+    <button class="tb go" id="quse" data-tk="${esc(y.key)}" ${run ? 'disabled' : ''} title="Keep this for the folder. Only unconfirmed songs of this type change (old warps kept). Confirmed songs never change.">${x.topic === 'meter' ? 'Fix them' : 'Use it'}</button>
     <button class="tb" id="qkeep" data-tk="${esc(y.key)}">Keep old</button>${worse}</div>`;
 }
 function qListBar() {
@@ -519,6 +520,9 @@ function qBarHtml() {
     body += S.qNeither && (S.qNeither > 1 || q.opts.length < 3)
       ? `<span class="mut">Drag the ${q.topic === 'drop' ? 'Drop' : 'Section'} marker to the right 1, then</span><button class="tb go" id="qdrag">That's it</button>`
       : `<button class="tb" id="qneither" title="${q.opts.length > 2 && !S.qNeither ? 'Neither: hear a third guess' : 'Neither: drag the marker yourself'}">Neither</button>`;
+  } else if (q.topic === 'meter') {
+    body = `<span class="grp"><button class="tb q qplay" data-t="${q.opts[0]}" data-rate="1" title="Click on every beat, bars of 4">▶ A</button><button class="tb qpick" data-k="A">Pick A: in 4</button></span>
+      <span class="grp"><button class="tb q qplay" data-t="${q.opts[0]}" data-rate="${1 / 3}" title="Click on every 3rd beat: the slow 12/8 pulse">▶ B</button><button class="tb qpick" data-k="B">Pick B: slow 12/8</button></span>`;
   } else if (q.topic === 'tempo') {
     const alt = q.alt === 'half' ? q.bpm / 2 : q.bpm * 2, ra = q.alt === 'half' ? 0.5 : 2;
     body = `<span class="grp"><button class="tb q qplay" data-t="${q.opts[0]}" data-rate="1">▶ A</button><button class="tb qpick" data-k="A">Pick A: ${q.bpm.toFixed(0)}</button></span>
@@ -537,7 +541,8 @@ async function qAnswer(pick, value, q = S.q) {
   const r = await api('/api/questions/answer', { rel: q.rel, pick, value, prefix: qPrefix() });
   if (r.error) return toast(r.error, 5000);
   q.answered = { pick }; (S.qAns || (S.qAns = {}))[q.rel + '|' + q.topic] = q.answered; if (S.q && S.q.rel === q.rel) S.q.answered = q.answered; const el = $('#qbar'); if (el) el.innerHTML = qBarHtml(); await refreshQs(); S.trayKey = null; renderTray();
-  if (r.next === q.rel) { toast(`Now this song's ${q.topic === 'tempo' ? 'Drop' : 'next'} question.`, 3000); return loadQ(q.rel); }
+  if (q.topic === 'meter' && pick === 'B' && S.song === q.rel) await openSong(q.rel, true);  // re-gridded at the felt beat
+  if (r.next === q.rel) { toast(`Now this song's ${q.topic === 'tempo' || q.topic === 'meter' ? 'Drop' : 'next'} question.`, 3000); return loadQ(q.rel); }
   toast(r.type_done ? `That was the last question of this type. The app is learning from your answers; the result shows in ❓ Questions.` : `Answer kept (the song isn't confirmed). Next question › when you're ready.`, 5000);
 }
 document.addEventListener('click', async (e) => {
@@ -559,7 +564,7 @@ document.addEventListener('click', async (e) => {
   else if (q0.topic === 'section') { const d = dropTime(), kb = Math.round((beatAt(v) - beatAt(d)) / 4) * 4; if (kb < 4) return toast('That spot is less than a bar after the Drop.');
     S.edit.section = [kb, v]; S.dirty = true; draw(); updateHdr(); await autoGrid(); }
   else if (q0.topic === 'tempo' && k === 'B') { S.edit.half = q0.alt === 'half'; S.edit.regrid = true; S.dirty = true; await saveSong(true, true); }  // re-grid only: answering never confirms
-  await qAnswer(k, q0.topic === 'tempo' ? k : v, q0);
+  await qAnswer(k, q0.topic === 'tempo' || q0.topic === 'meter' ? k : v, q0);
 });
 
 // Keypress review (Andy 2026-12-12 19:31-19:38, speed review): a Check or Hard song opens already playing, with the
@@ -569,7 +574,7 @@ function reviewChoices() { const x = trayOf(S.song); return unsure(x) ? ((x.choi
 function reviewPlay(t) { stop(); clearTimeout(S.qTimer); if (!S.click) { S.click = true; S.clickAuto = true; showClick(); } play('ful', Math.max(0, secAt(beatAt(t) - 4))); }
 function reviewStart(rel) {
   if (S.song !== rel || !S.full || S.playing) return;
-  if (S.q && !S.q.answered && S.q.opts && S.q.topic !== 'tempo') return reviewPlay(S.q.opts[0]);
+  if (S.q && !S.q.answered && S.q.opts && S.q.topic !== 'tempo' && S.q.topic !== 'meter') return reviewPlay(S.q.opts[0]);
   const c = reviewChoices(); if (c.length && !S.q) reviewPlay(dropTime());
 }
 addEventListener('keydown', async (e) => {

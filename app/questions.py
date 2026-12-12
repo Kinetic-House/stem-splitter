@@ -20,9 +20,9 @@ import numpy as np
 import engine as E
 
 QFILE = E.STATE / "questions.json"
-TOPICS = ("tempo", "drop", "section", "key")  # Andy 19:3x (speed review): "70 or 140?" before the Drop question
-TOPIC_NAME = {"drop": "Drop", "section": "Section", "tempo": "Tempo feel", "key": "Key"}
-LEARN_KEY = {"drop": "drop", "section": "section", "tempo": "feel", "key": "key"}
+TOPICS = ("meter", "tempo", "drop", "section", "key")  # ADR 0075: "in 4 or slow 12/8?" before anything else  # Andy 19:3x (speed review): "70 or 140?" before the Drop question
+TOPIC_NAME = {"meter": "In 4 or 12/8", "drop": "Drop", "section": "Section", "tempo": "Tempo feel", "key": "Key"}
+LEARN_KEY = {"meter": "meter", "drop": "drop", "section": "section", "tempo": "feel", "key": "key"}
 PER_ROUND = 5
 AGREE_STOP = 3  # Andy 19:3x: a type stops once 3 answers in a row agree
 MORE_AT = 10  # after Use it, one more round of 5 when 10+ songs of the type are still unsure
@@ -36,7 +36,9 @@ def topics_of(x: dict) -> list:
     got = set()
     for w in (x.get("pile_why") or []) + (x.get("flags") or []):
         w = w.lower()
-        if w.startswith("key"):
+        if "12/8" in w:
+            got.add("meter")
+        elif w.startswith("key"):
             got.add("key")
         elif "tempo" in w or "70 or 140" in w or "half" in w and "double" in w:
             got.add("tempo")
@@ -287,6 +289,10 @@ def question(rel: str, prefix: str | None = None) -> dict | None:
         i0 = int(np.argmin(abs(b - dr)))
         _other(opts, 0.5 * beat, *(b[i] for i in (i0 + 32, i0 + 16, i0 + 64) if i < len(b)))
         out.update(q="Where does the Section start? (the singer comes in or the band changes)", opts=opts[:3])
+    elif topic == "meter":
+        bpm = 60.0 / beat
+        out.update(q=f"In 4 at {bpm:.0f} BPM, or a slow 12/8 at {bpm / 3:.0f}? (listen with the click)",
+                   bpm=round(bpm, 2), felt=round(bpm / 3, 2), opts=[round(float(m.get("drop") or b[0]), 3)] * 2)
     elif topic == "tempo":
         bpm = 60.0 / beat
         alt = "half" if bpm >= 100 else "double"
@@ -314,7 +320,7 @@ def answer(rel: str, pick: str, value=None, prefix: str | None = None) -> dict:
         t["answers"][rel] = {"pick": pick, "value": value, "at": time.strftime("%Y-%m-%d %H:%M")}
         x = next((y for y in E.tray() if y["rel"] == rel), {})
         E.tray_update(rel, asked=sorted(set(x.get("asked") or []) | {topic}))
-        if topic == "tempo" and "drop" in topics_of(x):  # then its Drop question, in its type's 5 (Andy 19:3x)
+        if topic in ("tempo", "meter") and "drop" in topics_of(x):  # then its Drop question, in its type's 5 (Andy 19:3x)
             dk = type_key(tk.split(":")[0], "drop")
             d = q[prefix].get(dk)
             if d is None:
@@ -333,6 +339,13 @@ def answer(rel: str, pick: str, value=None, prefix: str | None = None) -> dict:
         if done:
             t["status"] = "learning" if topic != "key" else "done"
         _save(q)
+    if topic == "meter":  # kept on the song so it's never asked again; 12/8 re-grids it at the felt beat now
+        E.save_mark(E.rel_to_path(rel), meter="12/8" if pick == "B" else "4")
+        if pick == "B":
+            try:
+                _remeter(rel)
+            except Exception as e:  # noqa: BLE001
+                E._log(f"{Path(rel).name}: 12/8 grid not made ({e})")
     if topic in ("drop", "section"):
         try:
             E.record_answer(rel, source="question")
@@ -351,7 +364,8 @@ def learn(prefix: str, tk: str):
     def go():
         BUSY.update(running=True, step=f"Learning {type_label(tk)}", done=0, total=0, error=None)
         try:
-            res = {"drop": _learn_drop, "section": _learn_section, "tempo": _learn_tempo}[tk.split(":")[1]](prefix, tk)
+            res = {"drop": _learn_drop, "section": _learn_section, "tempo": _learn_tempo,
+                   "meter": _learn_meter}[tk.split(":")[1]](prefix, tk)
         except Exception as e:  # noqa: BLE001
             BUSY["error"] = str(e)
             E._log(f"questions: learning {tk} stopped ({e})")
@@ -469,6 +483,13 @@ def _learn_tempo(prefix: str, tk: str) -> dict:
             "moved": None, "of": len(_type_rels(prefix, tk.split(":")[0]))}
 
 
+def _learn_meter(prefix: str, tk: str) -> dict:
+    """Most of his answers said 12/8: the type's other threes songs get offered the same (Fix them / Keep old)."""
+    res = _learn_tempo(prefix, tk)
+    res["topic"] = "meter"
+    return res
+
+
 # ---------- Use it / Keep old / 5 more ----------
 def use(prefix: str, tk: str) -> dict:
     """Andy tapped Use it: keep what the type learned in the folder preset, then re-place markers on that type's
@@ -485,15 +506,15 @@ def use(prefix: str, tk: str) -> dict:
         save_learned(prefix, op, topic, res["tuning"])
     elif topic == "section":
         save_learned(prefix, op, topic, None if res["clue"] == "earliest" else res["clue"])
-    elif topic == "tempo":
+    elif topic in ("tempo", "meter"):
         save_learned(prefix, op, topic, res["feel"])
     todo = [r for r in _type_rels(prefix, op) if r not in t["answers"]]
     if topic == "drop":  # only the songs whose Drop the learned numbers move
         todo = [r for r in res.get("moved_rels") or [] if r not in t["answers"]]
     elif res.get("new", 0) <= res.get("now", 0):
         todo = []  # nothing better learned: the type is just marked as asked
-    if topic == "tempo":  # only the songs unsure about their tempo
-        todo = [r for r in todo if "tempo" in topics_of(next(y for y in E.tray() if y["rel"] == r))]
+    if topic in ("tempo", "meter"):  # only the songs unsure about it
+        todo = [r for r in todo if topic in topics_of(next(y for y in E.tray() if y["rel"] == r))]
     E.JOB.update(running=True, kind="retune", step=f"Using what {type_label(tk)} learned", song="", done=0,
                  total=len(todo), error=None)
 
@@ -509,6 +530,8 @@ def use(prefix: str, tk: str) -> dict:
                         moved += bool(_resection(r))
                     elif topic == "tempo" and res["feel"] == "alt":
                         moved += bool(_retempo(r))
+                    elif topic == "meter" and res["feel"] == "alt":
+                        moved += bool(_remeter(r))
                 except Exception as e:  # noqa: BLE001
                     E._log(f"{Path(r).name}: not changed ({e})")
                 E.JOB["done"] += 1
@@ -561,6 +584,31 @@ def _retempo(rel: str) -> bool:
     E.write_full_warp(s, float(m["drop"]), half)
     x = next((y for y in E.tray() if y["rel"] == rel), {})
     E.tray_update(rel, flags=[f for f in x.get("flags") or [] if "tempo" not in f.lower()])
+    return True
+
+
+def _remeter(rel: str) -> bool:
+    """A slow 12/8 (Andy's answer, or Use it on his answers): one steady grid at the felt beat, the Drop on the
+    nearest felt 1, old warp kept in asd-history."""
+    import shutil
+    s = E.rel_to_path(rel)
+    m = _mark(s)
+    if m.get("confirmed") or m.get("drop") is None:
+        return False
+    b, d, note = E.beats_for(s)
+    if 60.0 / float(np.median(np.diff(b))) < 100:
+        return False  # already at a felt beat
+    fb, fd, drop = E.felt_grid(s, b, d, float(m["drop"]))
+    asd = s.with_name(s.name + ".asd")
+    if asd.exists():
+        bk = E._aps().undo_dir(s.parent) / "asd-history"
+        bk.mkdir(exist_ok=True)
+        shutil.copy2(asd, bk / f"{s.name}.{int(time.time())}.asd")
+    E.store_beats(s, fb, fd, f"tempo ok (slow 12/8, felt beat {60 / float(np.median(np.diff(fb))):.2f}; was {note})")
+    E.save_mark(s, drop=round(drop, 3), meter="12/8")
+    E.write_full_warp(s, drop, False)
+    x = next((y for y in E.tray() if y["rel"] == rel), {})
+    E.tray_update(rel, pile_why=[w for w in x.get("pile_why") or [] if "12/8" not in w])
     return True
 
 
