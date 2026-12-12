@@ -36,6 +36,7 @@ DEFAULT_ANSWERS = {"drm": "drop", "vt": "first", "pick": "next", "feel": "auto"}
 DEFAULT_SETTINGS = {
     "nOrder": "BPM_Key Artist - Song (tag)", "nKey": "A#m", "nBpm": "Whole (118)", "nOff": "On (+1)", "nClash": "V2",
     "nArt": "Plain (no apostrophes/accents)", "keepDone": "On",
+    "parallel": 3,  # Andy 2026-12-12 11:08: songs listened to at once (worker processes); 1 = one at a time
     "startDb": {"drm": -20, "fill": -20, "vox": -40, "ton": -40},
     "gainWarnDb": 20,
     "markerEvery": "Every 2 bars",  # Andy 2026-12-11: a warp marker on the 1 every 8 beats
@@ -378,12 +379,70 @@ def beats_for(song: Path):
         with LOCK:
             cache = pickle.loads(cf.read_bytes()) if cf.exists() else {}
             cache[song.name] = (b, d)
-            cf.write_bytes(pickle.dumps(cache))
+            _write_bytes(cf, pickle.dumps(cache))
             notes = _read(nf, {})
             notes[song.name] = note
             _write(nf, notes)
     b, d = cache[song.name]
     return np.asarray(b, float), np.asarray(d, float), notes.get(song.name, "")
+
+
+def _write_bytes(f: Path, data: bytes):
+    tmp = f.with_suffix(f.suffix + ".tmp")
+    tmp.write_bytes(data)
+    tmp.replace(f)
+
+
+def _cached_beats(song: Path):
+    """Read-only look in the beat cache (for worker processes; never writes). Returns (b, d, note) or None."""
+    st = _aps().undo_dir(song.parent)
+    cf, nf = st / "beats-cache.pkl", st / "grid-notes.json"
+    for _ in range(3):
+        try:
+            cache = pickle.loads(cf.read_bytes()) if cf.exists() else {}
+            break
+        except Exception:  # noqa: BLE001  mid-replace: try again
+            time.sleep(0.2)
+    else:
+        cache = {}
+    if song.name not in cache:
+        return None
+    b, d = cache[song.name]
+    return b, d, _read(nf, {}).get(song.name, "")
+
+
+def _analyze_song(sp: str, need_drop: bool) -> dict:
+    """Andy 2026-12-12 11:08: the heavy listening for one song, run in a worker process so 3-4 songs go at once.
+    Writes nothing: the parent stores the beats, marks and warps from what this returns."""
+    import numpy as np
+    s = Path(sp)
+    out = {}
+    got = _cached_beats(s)
+    if got is None:
+        b, d, note = _fp().song_beats(s)
+        out["new_beats"] = True
+    else:
+        b, d, note = got
+    b, d = np.asarray(b, float), np.asarray(d, float)
+    out.update(b=b.tolist(), d=d.tolist(), note=note)
+    if need_drop:
+        t, how, flat = suggest_drop(s, b, d)
+        out.update(t=t, how=how, flat=flat, seen=DROP_SEEN.pop(str(s), {}))
+        try:
+            out["sec"] = find_section(s, b, d, t)
+        except Exception as e:  # noqa: BLE001
+            out["sec"], out["sec_err"] = None, str(e)
+        try:
+            v = vocal_drop(s, b, d)
+            out["vocal"] = None if v is None else float(v)
+        except Exception:  # noqa: BLE001
+            out["vocal"] = None
+    try:
+        import keys
+        out["ks"] = keys.analyze(s)
+    except Exception:  # noqa: BLE001  no Keysh, or it failed: the parent runs the key check itself
+        pass
+    return out
 
 
 def store_beats(song: Path, b, d, note: str):
@@ -392,7 +451,7 @@ def store_beats(song: Path, b, d, note: str):
     with LOCK:
         cache = pickle.loads(cf.read_bytes()) if cf.exists() else {}
         cache[song.name] = (b, d)
-        cf.write_bytes(pickle.dumps(cache))
+        _write_bytes(cf, pickle.dumps(cache))
         notes = _read(nf, {})
         notes[song.name] = note
         _write(nf, notes)
@@ -1819,6 +1878,12 @@ def _batch_folder(folder: Path, songs: list[Path], answers: dict):
     gridded = set()
     free = None if _needs_teach(folder, answers) else (lambda s: True)
     pending = list(ok)
+    try:
+        par = max(1, min(6, int(settings(folder).get("parallel", 3))))
+    except Exception:  # noqa: BLE001
+        par = 1
+    if par > 1 and free is not None and pending:
+        pending = _parallel_listen(folder, pending, answers, par, split_done)
     while pending:
         if free is None and not splitting["on"] and all(str(s) in gridded for s in pending):
             free = _teach_gate(folder, answers)
@@ -1860,11 +1925,102 @@ def _batch_folder(folder: Path, songs: list[Path], answers: dict):
 SPLIT_BUSY = {}
 
 
-def _drop_and_clips(s, r, marks, answers):
+def _parallel_listen(folder: Path, pending: list, answers: dict, par: int, split_done: set) -> list:
+    """Andy 2026-12-12 11:08: listen to `par` songs at once. Worker processes find the beats, Drop, Section,
+    vocal entry and key; this process writes everything (marks, warps, tray) one song at a time, so no two
+    songs ever write the same file together. A song whose worker fails is done the old way, one at a time.
+    Returns the songs left for the one-at-a-time loop (none, unless the workers broke)."""
+    import multiprocessing as mp
+    from concurrent.futures import ProcessPoolExecutor, wait, FIRST_COMPLETED
+    from concurrent.futures.process import BrokenProcessPool
+    pending = list(pending)
+    left: list = []
+    inflight: dict = {}
+    names: dict = {}
+    try:
+        ex = ProcessPoolExecutor(par, mp_context=mp.get_context("spawn"), initializer=_worker_init,
+                                 initargs=(str(ROOT), str(STATE)))
+    except Exception as e:  # noqa: BLE001
+        _log(f"{folder.name}: can't start {par} listeners ({e}); one song at a time")
+        return pending
+    _log(f"{folder.name}: listening to {par} songs at once")
+    broken = False
+    try:
+        while pending or inflight:
+            while not broken and len(inflight) < par + 1:
+                ready = [s for s in pending if str(s) in split_done]
+                if not ready:
+                    break
+                s = ready[0]
+                pending.remove(s)
+                r = path_to_rel(s)
+                if not song_status(s):
+                    tray_update(r, st="failed", flags=[SPLIT_BUSY.get(str(folder)) or "split failed (see Log)"])
+                    continue
+                need = not has_warp(s) and not (load_marks(folder).get(s.stem, {}).get("confirmed"))
+                try:
+                    inflight[ex.submit(_analyze_song, str(s), need)] = s
+                    names[str(s)] = s.stem
+                except (BrokenProcessPool, RuntimeError) as e:
+                    _log(f"listeners stopped ({e}); the rest go one at a time")
+                    broken = True
+                    pending.insert(0, s)
+            if not inflight:
+                if broken or not pending:
+                    break
+                JOB.update(step="Split", song="waiting for stems from Modal")
+                time.sleep(3)
+                continue
+            JOB.update(step="Listening", song=f"{len(inflight)} at once: " + ", ".join(names[str(x)] for x in inflight.values()))
+            done, _ = wait(list(inflight), timeout=3, return_when=FIRST_COMPLETED)
+            for fu in done:
+                s = inflight.pop(fu)
+                r = path_to_rel(s)
+                try:
+                    pre = fu.result()
+                except BrokenProcessPool as e:
+                    broken = True
+                    _log(f"{s.name}: listener crashed ({e}); doing it here")
+                    pre = None
+                except Exception as e:  # noqa: BLE001  e.g. a damaged file: the one-at-a-time path reports it
+                    _log(f"{s.name}: listener failed ({str(e)[:120]}); doing it here")
+                    pre = None
+                try:
+                    if pre is None:
+                        beats_for(s)
+                    tray_step(r, "grid", "ok")
+                except Exception as e:  # noqa: BLE001
+                    tray_update(r, st="failed", flags=[f"can't decode the audio (damaged file?): {str(e)[:120]}"])
+                    tray_step(r, "grid", "failed")
+                    _log(f"skip {s.name}: grid failed ({e})")
+                    continue
+                try:
+                    _drop_and_clips(s, r, load_marks(folder), answers, pre=pre)
+                except Exception as e:  # noqa: BLE001
+                    tray_update(r, st="failed", flags=[f"warp failed: {str(e)[:120]}"])
+                    _log(f"{s.name}: warp failed ({e})")
+        left = pending + list(inflight.values())
+    finally:
+        ex.shutdown(wait=False, cancel_futures=True)
+    return left
+
+
+def _worker_init(root: str, state: str):
+    """Worker processes see the same library and state folders as the server."""
+    global ROOT, STATE
+    ROOT, STATE = Path(root), Path(state)
+
+
+def _drop_and_clips(s, r, marks, answers, pre=None):
+    """pre: what _analyze_song heard on this song in a worker process (None = listen here)."""
+    import numpy as np
+    pre = pre or {}
     if True:
         JOB.update(step="Drop + warp", song=s.name)
         asd = s.with_name(s.name + ".asd")
         flags = []
+        if pre.get("new_beats"):
+            store_beats(s, np.asarray(pre["b"], float), np.asarray(pre["d"], float), pre["note"])
         b, d, note = beats_for(s)
         if not has_warp(s):
             if asd.exists():  # Live's own analysis file (no saved warp): keep a copy, then write ours
@@ -1876,14 +2032,23 @@ def _drop_and_clips(s, r, marks, answers):
             if m.get("confirmed") and m.get("drop") is not None:
                 t, how, flat = float(m["drop"]), "marked by Andy", False
             else:
-                t, how, flat = suggest_drop(s, b, d)
+                if "t" in pre:  # heard in a worker process
+                    t, how, flat = float(pre["t"]), pre["how"], pre["flat"]
+                    DROP_SEEN[str(s)] = dict(pre.get("seen") or {})
+                else:
+                    t, how, flat = suggest_drop(s, b, d)
                 band_bar1 = False
                 flat = False  # Andy 2026-12-12 06:00: the band grooving from the start IS the Drop; no "no clear Drop" flag
-                try:  # Andy 2026-12-12 07:47: the Section = the first 1 after the Drop where the singing comes in OR the band's part changes
-                    sec = find_section(s, b, d, t)
-                except Exception as e:  # noqa: BLE001
-                    sec = None
-                    _log(f"{s.name}: section finder skipped ({e})")
+                if "t" in pre:
+                    sec = pre.get("sec")
+                    if pre.get("sec_err"):
+                        _log(f"{s.name}: section finder skipped ({pre['sec_err']})")
+                else:
+                    try:  # Andy 2026-12-12 07:47: the Section = the first 1 after the Drop where the singing comes in OR the band's part changes
+                        sec = find_section(s, b, d, t)
+                    except Exception as e:  # noqa: BLE001
+                        sec = None
+                        _log(f"{s.name}: section finder skipped ({e})")
                 save_mark(s, drop=round(t, 4), drop_how=how, confirmed=False)
             try:  # Andy 2026-12-12 05:38: a sparse intro that throws the beat finder is gridded straight back from the Drop
                 sb = straight_before_drop(b, t)
@@ -1923,7 +2088,7 @@ def _drop_and_clips(s, r, marks, answers):
         try:  # key check (Andy 2026-12-11): Keysh as a second opinion to MIK, majority of the song
             import keys
             JOB.update(step="Key check", song=s.name)
-            flags += keys.flag(keys.check(s))
+            flags += keys.flag(keys.check(s, pre.get("ks")))
         except Exception as e:  # noqa: BLE001
             _log(f"{s.name}: key check skipped ({e})")
         tray_step(r, "clips", "ok")
@@ -1931,7 +2096,7 @@ def _drop_and_clips(s, r, marks, answers):
         try:
             if pile_in and not pile_in[3]:
                 try:  # a third choice: where the singing comes in
-                    v = vocal_drop(s, b, d)
+                    v = pre["vocal"] if "vocal" in pre else vocal_drop(s, b, d)
                     if v is not None:
                         DROP_SEEN.setdefault(str(s), {})["vocal"] = float(v)
                 except Exception:  # noqa: BLE001

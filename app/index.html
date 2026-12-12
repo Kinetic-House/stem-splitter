@@ -716,6 +716,7 @@ function renderSettings() {
     <div class="card wide"><h3><span>5</span> App-wide <span class="mut" style="font-size:11px;font-weight:400">same for every folder</span></h3><h4>Names</h4><p>Runs at Export, after review. .asd files move with the audio.</p>${NAME_Q.map(([k, l, o]) => `<label>${l}${sel(k, o, s[k])}</label>`).join('')}<div class="ex">${esc(nameExample(s))}</div>      <h4>Folders</h4>
       <label>Watched folders start${sel('watchStart', ['On', 'Off'], s.watchStart || 'On')}</label>
       <label>Pick up after a restart${sel('autoResume', ['On', 'Off'], s.autoResume || 'On')}</label>
+      <label>Songs at once${sel('parallel', ['1', '2', '3', '4'], String(s.parallel || 3))}</label><p>How many songs the batch listens to side by side (beats, Drop, Section, key). More is faster but uses more memory; with Live and Chrome open, 3 is the safe pick. 1 = one at a time.</p>
       <label>Keep finished songs${sel('keepDone', ['On', 'Off'], s.keepDone || 'On')}</label><p>On: Start skips songs that already have stems and a warp. Off: Start runs them again from the grid. Their old warp is deleted (no backup) and their Drop is cleared.</p></div>
   </div>`;
   // help lines become an ⓘ on their setting (hover to read), so the panel shows only the settings (Andy 2026-12-12)

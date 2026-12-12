@@ -124,12 +124,14 @@ def decide(mik: str, ks: dict) -> dict:
     return out
 
 
-def check(song: Path) -> dict | None:
-    """Run the key check for one song, store it in its mark, and return the result (None if Keysh isn't there)."""
-    try:
-        ks = analyze(song)
-    except ImportError:
-        return None
+def check(song: Path, ks: dict | None = None) -> dict | None:
+    """Run the key check for one song, store it in its mark, and return the result (None if Keysh isn't there).
+    ks: Keysh's answer already worked out in a worker process."""
+    if ks is None:
+        try:
+            ks = analyze(song)
+        except ImportError:
+            return None
     mik = E.key_of(E.base_name(song))
     d = decide(mik, ks)
     m = E.load_marks(song.parent).get(song.stem, {})
