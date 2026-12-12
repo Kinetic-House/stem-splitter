@@ -109,6 +109,10 @@ The step in bold does not exist today. A mistake there carries into all four mar
     wandering 1) and about 12 where the app thinks there is an Intro or Pickup. Today there are only 5 marked
     Pickups and 7 marked Intros, too few to score those finders. (Andy, 20:59)
 
+12. **Do Right Woman's Drop is 9.0 s.** The lone kick at 8.5 s is a pickup; the Drop is the 1 where the kick and
+    bass land together (8.98 s). The answer key's 8.5 is corrected, and the general rule follows item 8: a lone
+    kick before the band lands is a pickup, not the Drop. (Andy, 21:10)
+
 ## Build order suggested to the app thread
 
 1. Count health per song (cheap, from the beat cache) and the pile rule in item 7, scored with the Easy score.
@@ -123,8 +127,6 @@ The step in bold does not exist today. A mistake there carries into all four mar
 
 ## Open
 
-- Do Right Woman: Andy marked the Drop at 8.5 s, where only the kick plays; the bass lands at 9.0 s. Asked on
-  a card whether 8.5 or 9.0 is right; unanswered. Leave the song out of Drop scoring until he says.
 - Our Theme, Part I: his Section (102.6 s) is before his Drop (142.6 s). Not asked yet.
 - The lab reads the Motown copies of the marked songs (their saved listening), so its baseline is 11 of 19
   where the app thread measured 13 of 19 on the test-folder copies.
