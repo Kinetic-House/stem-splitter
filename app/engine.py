@@ -381,6 +381,20 @@ def beats_for(song: Path):
     return np.asarray(b, float), np.asarray(d, float), notes.get(song.name, "")
 
 
+def forget_beats(song: Path):
+    """Drop a song's cached beats so the next Grid step tracks it again."""
+    st = _aps().undo_dir(song.parent)
+    cf, nf = st / "beats-cache.pkl", st / "grid-notes.json"
+    with LOCK:
+        if cf.exists():
+            cache = pickle.loads(cf.read_bytes())
+            if cache.pop(song.name, None) is not None:
+                cf.write_bytes(pickle.dumps(cache))
+        notes = _read(nf, {})
+        if notes.pop(song.name, None) is not None:
+            _write(nf, notes)
+
+
 DROP_DEFAULT = {"dens": 0.7, "drm": 0.2, "kick": 0.3, "bass": 0.3, "other": 0.3}
 
 
@@ -1009,6 +1023,7 @@ def redo_done(rels):
         if asd.exists():
             asd.unlink()
         save_mark(p, drop=None, intro=None, intro_time=None, intro_beat=None, confirmed=False)
+        forget_beats(p)  # the grid is tracked again with the current rules
         if r in tr:
             tray_update(r, st="waiting", steps={}, flags=[], reviewed=False, auto=None)
         _log(f"Re-running {p.name} (old warp removed)")
