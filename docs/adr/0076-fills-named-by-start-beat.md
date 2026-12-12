@@ -1,7 +1,7 @@
 # 0076: Drum pickups are also Fills, and fills are named by the beat they start on
 
 Date: 2026-12-12
-Status: accepted (Andy's answers, 21:26-21:36 UTC); not built
+Status: accepted (Andy's answers, 21:26-21:41 UTC); not built
 
 ## Context
 
@@ -32,6 +32,16 @@ name said nothing about how the fill sits in the bar.
 5. **When a song has several fills of one type, keep the cleanest one**: the one where
    the fewest other instruments are playing.
 
+6. **A clear fill is a vote for the 1.** A fill almost always leads into a new 1, so
+   the 1 a clear drum fill lands on is one more vote for where the Drop or the Section
+   goes, next to the existing voters (ADR 0075 items 4 and 8). It is a vote, not a
+   rule.
+7. **A fill's first hit is lined up with the grid by warping the full song.** When the
+   app finds a fill, its first hit goes on the closest beat, or the closest 16th when
+   the fill starts off the beat (a `(fill16)`). The app does this by adding a warp
+   marker at that hit on the FULL SONG's warp map, so the waveform shows it and every
+   stem inherits it. Fill clips are never warped on their own.
+
 ## Read by this thread, not asked
 
 - A fill that starts on an "and" other than the and of 4 takes the beat it sits in
@@ -46,6 +56,14 @@ name said nothing about how the fill sits in the bar.
   after the downbeat) stay.
 
 ## Consequences
+
+- Item 6 means fill candidates are looked for during the marker pass (from the saved
+  listening), not only after Confirm. Cutting fill files still waits for Confirm.
+- Item 7 adds warp markers that are not on a bar's 1, which the 2026-12-09 warping
+  rule ("markers only on bar downbeats") did not allow; fill hits are now the
+  exception. It stays inside the 2026-12-11 warp rule: only the full song's warp is
+  edited and stems inherit it. If the marker is added when a song is confirmed, the
+  song's .asd files are rewritten once at that moment.
 
 - The pickup finder hands multi-hit drum pickups to the fill finder; the fill finder
   drops its shortest-fill floor for these.
