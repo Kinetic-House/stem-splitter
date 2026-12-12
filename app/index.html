@@ -345,7 +345,7 @@ function renderTray() {
   if (key === S.trayKey) return renderJob(); S.trayKey = key;
   const sc = tray.querySelector('.lbody'), top = sc ? sc.scrollTop : 0;
   const why = (x) => { if (!x) return ''; if (isDamaged(x)) return '<span class="why bad">replace file: can\'t decode audio</span>'; if (x.st === 'failed') return `<span class="why bad">✕ ${esc(shortFlags(x.flags) || 'failed')}</span>`;
-    const parts = []; { const pl = pileOf(x); if (pl === 'hard' || pl === 'check') parts.push(`<span class="why"><span class="pdot ${pl}" title="${pl === 'hard' ? 'The app was very unsure' : 'The app was a little unsure'}"></span>${esc(qText(x))}</span>`); } if (x.auto) parts.push(`<span class="why fill" title="Re-fixed after you fixed ${esc(x.auto)}">auto</span>`); if (x.teachq) parts.push('<span class="why fill">🧠 in teach tray</span>'); return parts.join(' '); };
+    const parts = []; { const pl = pileOf(x); if (pl === 'hard' || pl === 'check') parts.push(`<span class="why"><span class="pdot ${pl}" title="${pl === 'hard' ? 'The app was very unsure' : 'The app was a little unsure'}"></span>${esc(qText(x))}</span>`); } if (x.auto) parts.push(`<span class="why fill" title="Re-fixed after you fixed ${esc(x.auto)}">auto</span>`); return parts.join(' '); };
   const hd = (k, l) => `<span data-sort="${k}" style="position:relative">${l}${S.lsort && S.lsort[0] === k ? (S.lsort[1] > 0 ? ' ▲' : ' ▼') : ''}<i class="colgrip" data-col="${k}" title="Drag to resize"></i></span>`;
   const allOn = rows.length && rows.every((d) => tick.has(d.rel));
   // Andy 2026-12-12: one line per song. Columns resize by dragging a header edge (saved); Reason is always as wide as its
@@ -354,7 +354,7 @@ function renderTray() {
   S.reasonW = Math.max(70, ...rows.map((d) => textW(whyText(trayOf(d.rel))) + 14));
   const cols = colsFor(cw);
   tray.innerHTML = `<div id="tbar" style="display:flex;align-items:center;gap:10px;padding:9px 12px;flex-wrap:wrap;position:relative"><button class="tb ico" id="loopsbtn" ${run || !S.tray.some((x) => x.st === 'done') ? 'disabled' : ''} aria-label="Find tonA/tonB loops" title="Find the (tonA) calm and (tonB) busy loops of the tonal stem for the finished songs (or just the ticked ones). Files are cut once a song is confirmed.">${SCISSORS}</button>
-    <div class="ltabs" role="group" aria-label="Show">${tab('all', 'All')}${tab('waiting', 'Waiting')}${tab('answer', 'To answer', 'warn')}${tab('easy', 'Easy')}${tab('ready', 'Confirmed')}${tab('failed', 'Failed', 'bad')}${tab('damaged', 'Replace these files', 'bad')}${tab('auto', 'Re-fixed', 'fill')}${tab('teachq', '🧠 Teach tray', 'fill')}</div>${S.qs && S.qs.busy && S.qs.busy.running ? `<span class="mut" style="font-size:12px">${esc(S.qs.busy.step || 'Working')}${S.qs.busy.total ? ` (${S.qs.busy.done}/${S.qs.busy.total})` : ''}…</span>` : ''}${F === 'answer' && S.qs && S.qs.fix ? `<button class="tb go" id="qfixopen" title="What the app learned from your answers">See what it learned</button>` : ''}${F === 'teachq' && cnt.teachq ? `<button class="tb go" id="learnall" title="Teach the beat finder from every song in the teach tray at once: their Drop, Intro, Fill (or no Fill). You're asked before any other song changes.">Learn from all ${cnt.teachq}</button>` : ''}
+    <div class="ltabs" role="group" aria-label="Show">${tab('all', 'All')}${tab('waiting', 'Waiting')}${tab('answer', 'To answer', 'warn')}${tab('easy', 'Easy')}${tab('ready', 'Confirmed')}${tab('failed', 'Failed', 'bad')}${tab('damaged', 'Replace these files', 'bad')}${tab('auto', 'Re-fixed', 'fill')}</div>${S.qs && S.qs.busy && S.qs.busy.running ? `<span class="mut" style="font-size:12px">${esc(S.qs.busy.step || 'Working')}${S.qs.busy.total ? ` (${S.qs.busy.done}/${S.qs.busy.total})` : ''}…</span>` : ''}${F === 'answer' && S.qs && S.qs.fix ? `<button class="tb go" id="qfixopen" title="What the app learned from your answers">See what it learned</button>` : ''}
     <div style="flex:1"></div>
     ${(() => { const n = rows.filter((d) => { const x = trayOf(d.rel); return x && x.saved_off && !x.reviewed; }).length; return n && !run && ['answer', 'all'].includes(F) ? `<button class="tb" id="replacesaved" title="These songs' saved warp was made by an older Drop finder and sits on another beat than today's finders pick. Updates their Drop, Section and warp to today's pick (old warps kept). Confirmed songs never change.">Update ${n} to today's Drop</button>` : ''; })()}
     ${F === 'easy' && S.easyScore ? `<span class="mut" style="font-size:11px" title="Songs you marked yourself that the app had put in Easy: right = its Drop was on your beat">${S.easyScore.of ? `Easy was right on ${S.easyScore.right} of ${S.easyScore.of} songs you marked` : 'No songs you marked are in Easy yet'}</span>` : ''}
@@ -382,7 +382,7 @@ function shortFlags(f) { return (f || []).map((t) => t
   .replace(/^key: MIK (\S+) vs Keysh (\S+).*/i, 'key $1 or $2?')
   .replace(/^can't decode the audio.*/i, "damaged: can't decode audio").replace(/["']?\/(Volumes|Users)\/[^"']*["']?/g, '…')
   .replace(/^(.{70}).+/, '$1…')).join(' · '); }
-function whyText(x) { if (!x) return ''; if (isDamaged(x)) return "replace file: can't decode audio"; if (x.st === 'failed') return '✕ ' + (shortFlags(x.flags) || 'failed'); return [unsure(x) ? '● ' + qText(x) : '', x.auto ? 'auto' : '', x.teachq ? '🧠 in teach tray' : ''].filter(Boolean).join(' '); }
+function whyText(x) { if (!x) return ''; if (isDamaged(x)) return "replace file: can't decode audio"; if (x.st === 'failed') return '✕ ' + (shortFlags(x.flags) || 'failed'); return [unsure(x) ? '● ' + qText(x) : '', x.auto ? 'auto' : ''].filter(Boolean).join(' '); }
 function textW(t) { if (!t) return 0; const c = textW.c || (textW.c = document.createElement('canvas').getContext('2d')); c.font = '12px ' + getComputedStyle(document.body).fontFamily; return Math.ceil(c.measureText(t).width); }
 function colW() { return Object.assign({ artist: 150, title: 230, key: 44, bpm: 54, tags: 110 }, S.colW || (S.colW = JSON.parse(localStorage.getItem('colW') || '{}'))); }
 tray.addEventListener('pointerdown', (e) => {
@@ -1038,12 +1038,13 @@ function buildTrack() {
     <div class="kf" title="${esc(kc.why)} · Keysh ${(+kc.conf).toFixed(2)} sure · ${Math.round(kc.share * 100)}% of the song · feels ${kc.major_p >= 0.5 ? 'major' : 'minor'} ${(+kc.major_p).toFixed(2)}">Space to listen · happy = major, sad = minor</div></div>` : '';
   const keybar = '';  // the song's question lives in the footer row (Andy 22:24: no empty strip, no jump)
   $('#track').innerHTML = `${keybar}${teach ? '<div id="guessbar" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 10px;border-bottom:1px solid #111;background:#2c2a22;font-size:12px"><b style="color:#ffd27a">Teaching song</b><span style="color:#aaa">Pick a best guess, then adjust and Save:</span><span id="guesses" style="color:#888">working out 3 guesses…</span></div>' : ''}<div id="songbar">
-    <span class="sbside"><span class="nm" title="${esc(i.name)}">${esc(songTitle(i.name))}</span></span><span id="trslot" class="grp"></span>
+    <span class="nm" title="${esc(i.name)}">${esc(songTitle(i.name))}</span>
     <span class="grp">
-      ${i.key ? `<span style="position:relative;display:inline-flex">${keypop}<button class="tb q ${keyAsk && !S.keyShut ? 'on' : ''}" id="keybtn" title="${kc ? 'Key used in names and tags. Click to see the key check and change it' : 'Key from Mixed In Key (no key check yet)'}" ${kc ? '' : 'disabled'}>${esc(i.key)}${mk.key_by_andy ? ' ✓' : ''}</button></span>` : ''}
       <span id="tempotxt" class="mut"></span>
       <span class="seg"><button class="tb q" id="halfbtn" title="Re-grid at half the tempo" aria-label="Half tempo">÷2</button><button class="tb q" id="dblbtn" title="Re-grid at the normal tempo" aria-label="Double tempo">×2</button></span>
-      <span class="sep"></span>
+      ${i.key ? `<span style="position:relative;display:inline-flex">${keypop}<button class="tb q ${keyAsk && !S.keyShut ? 'on' : ''}" id="keybtn" title="${kc ? 'Key used in names and tags. Click to see the key check and change it' : 'Key from Mixed In Key (no key check yet)'}" ${kc ? '' : 'disabled'}>${esc(i.key)}${mk.key_by_andy ? ' ✓' : ''}</button></span>` : ''}
+    </span><span id="trslot" class="grp"></span>
+    <span class="grp">
       <button class="tb q" id="zfit" aria-label="Zoom" title="Click: zoom to the selection (whole song if none). Click and drag up/down: zoom in/out around the playhead. ⌘A selects all, X zooms back." style="cursor:ns-resize;touch-action:none"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="6.5" cy="6.5" r="4.8"/><path d="M10.2 10.2L15 15"/></svg></button>
       <span id="spantxt" class="mut"></span>
     </span>
@@ -1051,7 +1052,7 @@ function buildTrack() {
     <span class="sbside right">${i.warp ? '' : `<span class="mut">${i.suggested ? 'No grid saved yet · Drop suggested' : 'No grid saved yet'}</span>`}
     <span id="qslot">${qBarHtml()}</span>
     <span class="grp">
-      <span id="savewrap" style="position:relative;margin-left:6px"><button class="tb go" id="savebtn">Save</button><button class="tb go" id="savemenu" aria-expanded="false" title="What changed, and Revert">▾</button><div id="chglist"></div></span><button class="tb" id="nextbtn" title="Confirm &amp; next: confirm this song (only this song) and open the next one to answer (Enter)">Confirm ›</button>${true ? `<button class="tb ${(trayOf(S.song) || {}).teachq ? 'on' : ''}" id="toteachq" style="display:${S.teachMode ? '' : 'none'}" title="Send this song to the teach tray (library tab 🧠 Teach tray). Learn from all of them there at once.">${(trayOf(S.song) || {}).teachq ? 'In tray ✓' : '→ Tray'}</button>` : ''}<button class="tb ${S.teachMode ? 'on' : ''}" id="brainbtn" aria-label="Cut mode" aria-pressed="${S.teachMode}" title="Cut mode: shows the Fill, tonA and tonB rows with what the app predicted. Keep or move them with ▷ ◁, Save, then send the song to the teach tray and press Learn there.">${SCISSORS}</button>
+      <span id="savewrap" style="position:relative;margin-left:6px"><button class="tb go" id="savebtn">Save</button><button class="tb go" id="savemenu" aria-expanded="false" title="What changed, and Revert">▾</button><div id="chglist"></div></span><button class="tb" id="nextbtn" title="Confirm &amp; next: confirm this song (only this song) and open the next one to answer (Enter)">Confirm ›</button>
     </span>
     ${i.beats_error ? `<span style="color:#ff9b9b">Beats: ${esc(i.beats_error)}</span>` : ''}</span>
     </div>
@@ -1146,6 +1147,7 @@ function barLen() { return (S.info && S.info.mark && S.info.mark.meter === '3') 
 const fillsNew = () => !!(S.info && S.info.fill_names);  // a server without ADR 0076 keeps the one Fill box
 function fillsNow() { const m = M(); if (!fillsNew()) return m.fill ? [{ kind: fillKind(beatAt(+m.fill[0])), t: m.fill, by: m.fill_how === 'fill finder' && !('fill' in S.edit) ? 'app' : 'andy' }] : []; if (m.fills) return m.fills; const p = S.pred && S.pred.rel === S.song ? S.pred.fills : null; return (p || []).map((f) => Object.assign({}, f, { by: 'app' })); }
 function regions() {
+  if (S.info && S.info.warp) loadPred();
   const m = M(), out = [], p = S.pred && S.pred.rel === S.song ? S.pred : {};
   for (const f of fillsNow()) if (!f.removed) out.push({ id: 'f' + f.kind, kind: f.kind, b0: beatAt(+f.t[0]), b1: beatAt(+f.t[1]), c: '#ff7aa2', label: fillTag(f.kind), guess: f.by !== 'andy' });
   for (const [k, lab] of SEC_BOX) { const v = m[k] !== undefined ? m[k] : p[k], mine = S.edit[k] !== undefined || m.sec_by_andy;
@@ -2099,7 +2101,7 @@ addEventListener('resize', () => placeLoopsBtn());
 // rows, set with ▷ ◁ flags like a clip's Start/End. Fill is a shade of the drum red; tonA/tonB are shades of the tonal yellow.
 // Save keeps them (Fill and tonA/tonB are cut on the confirmed grid); Teach learns the fill finder from them.
 const RG = { fill: ['Fill', '#ff7aa2'], tonA: ['tonA', '#ffa400'], tonB: ['tonB', '#fff3a6'] };
-S.teachMode = localStorage.getItem('teachMode') === '1';
+S.teachMode = false;  // ADR 0076 item 12: cut mode is gone; Fill/tonA/tonB are always regions on the waveform
 function rgMark(t) { const m = M(); if (t === 'fill') return m.fill ? [beatAt(+m.fill[0]), beatAt(+m.fill[1])] : null; const v = m[t === 'tonA' ? 'secA' : 'secB']; return v ? [+v[0], +v[1]] : null; }
 // what the app predicted for this song (cut mode): shown dashed until Andy keeps or moves it
 function rgPred(t) { const p = S.pred && S.pred.rel === S.song ? S.pred : null; if (!p) return null; const v = p[t === 'fill' ? 'fill' : t === 'tonA' ? 'secA' : 'secB']; return v ? (t === 'fill' ? [beatAt(+v[0]), beatAt(+v[1])] : [+v[0], +v[1]]) : null; }
@@ -2109,7 +2111,7 @@ function rgWho(t) { const m = M(); if (!rgMark(t)) return rgCleared(t) ? 'remove
   if (t === 'fill') return 'fill' in S.edit || m.fill_how !== 'fill finder' ? 'you' : 'app'; return (S.edit.secA !== undefined || S.edit.secB !== undefined || m.sec_by_andy) ? 'you' : 'app'; }
 async function loadPred() { if (!S.song || S.predBusy === S.song || (S.pred && S.pred.rel === S.song)) return; const rel = S.song; S.predBusy = rel;
   try { const r = await api('/api/cut/predict', { rel }); S.pred = Object.assign(r, { rel }); } catch (x) { S.pred = { rel, why: [String(x.message || x)] }; }
-  S.predBusy = null; if (S.song === rel && S.teachMode) draw(); }
+  S.predBusy = null; if (S.song === rel) draw(); }
 function rgSet(t, v) { if (t === 'fill') S.edit.fill = v ? [secAt(v[0]), secAt(v[1])] : null; else S.edit[t === 'tonA' ? 'secA' : 'secB'] = v ? [v[0], v[1]] : null; S.dirty = true; }
 function rgRows(W) {
   if (!S.teachMode || !S.info || !S.info.warp) return '';
