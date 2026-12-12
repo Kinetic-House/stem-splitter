@@ -1615,8 +1615,15 @@ def _drop_flags(s, beats, downs, t, how, flat):
     # Andy 2026-12-12 (ADR 0071): drift and a tempo change at the Drop aren't flags: the warp markers follow the band
     # (1.1.1 always has its own marker on the hit). The grid is flagged only when its markers miss the drum hits.
     off = grid_off_drums_ms(s)
-    if off is not None and off > float(settings(s.parent).get("offDrumsMs", 20)):
-        flags.append(f"grid off the drums by {off:.0f} ms")
+    lim = float(settings(s.parent).get("offDrumsMs", 20))
+    if off is not None and off > lim:
+        try:
+            nudge_grid_to_drums(s)
+            off = grid_off_drums_ms(s)
+        except Exception as e:  # noqa: BLE001
+            _log(f"{s.name}: nudge skipped ({e})")
+        if off is not None and off > lim:  # still off after the nudge: a real grid problem
+            flags.append(f"grid off the drums by {off:.0f} ms")
     return flags
 
 
@@ -1641,6 +1648,43 @@ def grid_off_drums_ms(s):
         if len(seg) > 2 and seg.max() >= 2.0 * (np.median(env[lo:hi]) + 1e-9):
             offs.append(abs((i0 + int(np.argmax(seg))) * dt + lead - t))
     return float(np.median(offs) * 1000) if len(offs) >= 4 else None
+
+
+def nudge_grid_to_drums(s, min_ms=8.0):
+    """Andy 2026-12-12 05:39: when the grid sits a little off the drums, the app moves each warp marker (from the Drop
+    on) onto the clear drum hit within 80 ms itself, with no flag. Markers with no clear hit near them stay. Returns
+    how many markers moved."""
+    import numpy as np
+    import soundfile as sf
+    g, drm = read_asd(s), stem_path(s, "drm")
+    if not g or len(g.get("markers") or []) < 2 or not drm or "_Silent" in str(drm.parent):
+        return 0
+    y, sr = sf.read(str(drm), always_2d=True)
+    env, dt = _aps().onset_envelope(y, sr)
+    lead = 512 / sr
+    mk = [[float(b), float(t)] for b, t in g["markers"]]
+    n = 0
+    for i, (b, t) in enumerate(mk):
+        if b < 0:
+            continue
+        i0, i1 = max(0, int((t - 0.08) / dt)), min(len(env), int((t + 0.08) / dt) + 1)
+        lo, hi = max(0, int((t - 0.4) / dt)), min(len(env), int((t + 0.4) / dt))
+        seg = env[i0:i1]
+        if len(seg) > 2 and seg.max() >= 2.0 * (np.median(env[lo:hi]) + 1e-9):
+            h = (i0 + int(np.argmax(seg))) * dt + lead
+            prev = mk[i - 1][1] if i > 0 else -1e9
+            nxt = mk[i + 1][1] if i < len(mk) - 1 else 1e9
+            if abs(h - t) * 1000 >= min_ms and prev + 0.05 < h < nxt - 0.05:
+                mk[i][1] = round(h, 4)
+                n += 1
+    if n:
+        _fp().write_one(s, mk, "ComplexPro", *ful_range(s, mk), clip=clip_settings(s.parent, s.stem, "ful"))
+        _ledger_mark(s, s.name, s.with_name(s.name + ".asd"))
+        d0 = next((t for b, t in mk if b == 0), None)
+        if d0 is not None and load_marks(s.parent).get(s.stem, {}).get("drop") is not None:
+            save_mark(s, drop=d0)
+        _log(f"{s.name}: {n} warp markers nudged onto the drum hits")
+    return n
 
 
 def _auto_intro(s, beats, drop_t, groove_t):
@@ -1754,7 +1798,7 @@ def _stem_flags(s):
                 save_mark(s, instrumental=True)
             else:
                 flags.append(f"silent {typ}")
-    flags += gain_flags(s)
+    # Andy 2026-12-12 05:40: no quiet-stem check (gain_flags) any more
     flags += stem_length_flags(s)
     return flags
 

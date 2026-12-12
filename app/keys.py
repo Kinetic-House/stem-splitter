@@ -3,11 +3,10 @@
 - The key is the one that covers MOST of the song: Keysh's network runs on 30 s windows across the whole song and
   the key with the most windows wins, so a key change or a bridge doesn't decide it.
 - Mixed In Key is the PRIORITY (Andy 2026-12-12 04:42): its key is always used unless Andy picks another. Keysh only
-  raises a ⚑ for him to check. Relative keys (Dm vs F): flagged only when the feel clearly says the other one
-  (happy/uplifting = major, moody/sad = minor). Feel here = how much of the song Keysh hears as major (its major probability, averaged over the
-  windows); 0.35-0.65 is too close to call and gets flagged.
-- Any other disagreement, or Keysh below 0.5 sure, is flagged ⚑ and Andy picks from multiple-choice options in the
-  song view. His pick is the key used for names and tags; MIK's name key stays otherwise.
+  raises a ⚑ for him to check, and only for a real clash (Andy 2026-12-12 05:32): relative keys (Dm vs F) and fifths
+  (Am vs Em) mix fine, so MIK's key is kept with no flag. Unrelated keys (Am vs F#m) and same-root major/minor
+  (A vs Am) are flagged ⚑ and Andy picks from multiple-choice options in the song view. His pick is the key used for
+  names and tags; MIK's name key stays otherwise.
 """
 from __future__ import annotations
 
@@ -118,17 +117,10 @@ def decide(mik: str, ks: dict) -> dict:
         out["why"] = "MIK and Keysh agree"
     elif not mik:  # no key in the name: Keysh's is the only one, and Andy checks it
         out.update(key=ks["key"], unsure=True, why=f"no Mixed In Key key; Keysh says {ks['key']}")
-    elif rel == "relative":  # Andy 2026-12-12 04:42: MIK is the priority; feel only flags a clear contradiction
-        feel = ks["major_p"]
-        mik_major = parse(mik)[1] == "maj"
-        if (mik_major and feel <= FEEL_MIN) or (not mik_major and feel >= FEEL_MAJ):
-            out.update(unsure=True, why=f"MIK {mik}, but it feels {'minor/moody' if mik_major else 'major/uplifting'} ({feel:.2f}); {ks['key']}?")
-        else:
-            out["why"] = f"relative keys; MIK's {mik} kept"
-    else:
+    elif rel in ("relative", "fifth"):  # Andy 2026-12-12 05:32: relative keys and fifths mix fine: MIK kept, no flag
+        out["why"] = f"{rel} keys (Keysh {ks['key']}); MIK's {mik} kept"
+    else:  # only real clashes (unrelated keys, major vs minor on the same root) need Andy's ear
         out.update(unsure=True, why=f"MIK {mik} vs Keysh {ks['key']} ({rel}); MIK's kept until you pick")
-    if ks["conf"] < CONF_MIN and not out["unsure"]:
-        out.update(unsure=True, why=out["why"] + f"; Keysh only {ks['conf']:.2f} sure")
     return out
 
 
