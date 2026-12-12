@@ -128,7 +128,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .opt.on{border-color:#ffa529;background:#3d3426}
 .prog{height:3px;background:#3a3a3a;border-radius:2px;margin-top:8px}
 .prog div{height:3px;background:#ffa529;border-radius:2px}
-#settings{position:absolute;left:0;right:0;top:44px;z-index:30;max-height:72vh;overflow:auto;background:rgba(38,38,38,.98);border-bottom:1px solid #000;box-shadow:0 12px 28px rgba(0,0,0,.55);display:none}
+#settings .tipi{color:#7a7a7a;font-size:11px;margin:0 6px 0 4px;cursor:help}#settings .tipi:hover{color:#ffd27a}#tipbox{position:fixed;z-index:99;max-width:280px;padding:8px 10px;background:#111;color:#ddd;border:1px solid #444;border-radius:5px;font-size:12px;line-height:1.45;white-space:pre-line;pointer-events:none;display:none;box-shadow:0 6px 18px rgba(0,0,0,.5)}#settings{position:absolute;left:0;right:0;top:44px;z-index:30;max-height:72vh;overflow:auto;background:rgba(38,38,38,.98);border-bottom:1px solid #000;box-shadow:0 12px 28px rgba(0,0,0,.55);display:none}
 #tuner{position:absolute;left:0;right:0;top:44px;z-index:31;max-height:80vh;overflow:auto;background:rgba(38,38,38,.98);border-bottom:1px solid #000;box-shadow:0 12px 28px rgba(0,0,0,.55);display:none;padding:10px 12px}
 #tuner .tgrid{display:grid;grid-template-columns:repeat(4,minmax(200px,1fr));gap:8px;min-width:840px;align-items:start}
 #tuner .card label{display:grid;grid-template-columns:96px 1fr 44px;gap:6px;align-items:center;font-size:12px;margin:4px 0}
@@ -608,7 +608,7 @@ function renderSettings() {
     <div class="grid">
     <div class="card"><h3><span>1</span> Beat finder</h3><p>Finds where the Drop, Intro and Fill land. Songs you tap Teach on are its lessons, and it sets its own numbers from them.</p>
       <h4 style="margin:10px 0 2px;font-size:11px;color:#aaa;text-transform:uppercase">Lessons · ${sc.of ? `right on ${sc.right} of ${sc.of}` : 'none yet'}</h4>
-      ${lessons || '<p>Open a song, check its Drop, and tap Teach. It shows here.</p>'}
+      ${lessons || '<p class="keep">Open a song, check its Drop, and tap Teach. It shows here.</p>'}
       <button class="tb" id="prefit" ${sc.songs.length ? '' : 'disabled'} title="Find the numbers that get the most lessons right">Re-fit to lessons</button>
       <details style="margin-top:8px"${S.fineOpen ? ' open' : ''} id="finetune"><summary style="cursor:pointer;color:#aaa;font-size:12px">Fine-tune (Teach sets these)</summary>
       ${fam('drop', Object.keys(TUNE_LABELS.drop[1]))}${fam('intro', Object.keys(TUNE_LABELS.intro[1]))}${fam('fill', ['on', 'ratio'])}</details></div>
@@ -634,12 +634,30 @@ function renderSettings() {
       <label>Loop${psel('settings.loopOn', ['Off', 'On'], ps.loopOn || 'On')}</label>
       ${['ful', 'drm', 'ton', 'vox', 'fill'].map((t) => `<label><span>Launch <b style="color:${(TAGC[t] || COLORS[t])}">(${t})</b></span>${psel('settings.launch.' + t, LAUNCH, (ps.launch || {})[t] || (t === 'fill' ? 'Gate' : 'Trigger'))}</label>`).join('')}
       <label>Quantize${psel('settings.quant', QUANT, ps.quant || 'Global')}</label></div>
-    <div class="card"><h3><span>5</span> Names <span class="mut" style="font-size:11px;font-weight:400">app-wide</span></h3>${NAME_Q.map(([k, l, o]) => `<label>${l}${sel(k, o, s[k])}</label>`).join('')}<div class="ex">${esc(nameExample(s))}</div><p>Runs at Export, after review. .asd files move with the audio.</p></div>
+    <div class="card"><h3><span>5</span> Names <span class="mut" style="font-size:11px;font-weight:400">app-wide</span></h3><p>Runs at Export, after review. .asd files move with the audio.</p>${NAME_Q.map(([k, l, o]) => `<label>${l}${sel(k, o, s[k])}</label>`).join('')}<div class="ex">${esc(nameExample(s))}</div></div>
   </div>`;
+  // help lines become an ⓘ on their setting (hover to read), so the panel shows only the settings (Andy 2026-12-12)
+  $('#settings').querySelectorAll('.card p:not(.keep)').forEach((p) => {
+    let t = p.previousElementSibling; while (t && !/^(LABEL|H3|H4)$/.test(t.tagName)) t = t.previousElementSibling;
+    if (!t) return;
+    let i = t.querySelector('.tipi');
+    if (!i) { i = document.createElement('span'); i.className = 'tipi'; i.textContent = 'ⓘ'; i.dataset.tip = '';
+      if (t.tagName === 'LABEL') {  // keep the label's text and its ⓘ together as the label's first flex item
+        const w = document.createElement('span'), first = t.firstChild;
+        if (first && first.nodeType === 3) { t.insertBefore(w, first); w.appendChild(first); } else if (first && first.tagName === 'SPAN' && !first.querySelector('input,select')) { t.insertBefore(w, first); w.appendChild(first); } else t.insertBefore(w, first);
+        w.appendChild(i);
+      } else t.appendChild(i); }
+    i.dataset.tip = (i.dataset.tip ? i.dataset.tip + '\n\n' : '') + p.textContent.trim();
+    p.remove();
+  });
 }
 function setPre(path, v) { const ks = path.split('.'); let o = S.pre.params; ks.slice(0, -1).forEach((k) => { o = o[k] || (o[k] = {}); }); o[ks[ks.length - 1]] = v; }
 $('#settings').addEventListener('input', (e) => { const el = e.target; if (!el.dataset.p || el.type !== 'range') return; setPre(el.dataset.p, +el.value); const v = el.parentElement.querySelector('.v'); if (v) v.textContent = v.dataset.fmt ? tuneFmt(...v.dataset.fmt.split('.'), +el.value) : +(+el.value).toFixed(2); presetLater(); });
 $('#settings').addEventListener('toggle', (e) => { if (e.target.id === 'finetune') S.fineOpen = e.target.open; }, true);
+document.body.insertAdjacentHTML('beforeend', '<div id="tipbox"></div>');
+document.addEventListener('mouseover', (e) => { const i = e.target.closest && e.target.closest('.tipi'), b = $('#tipbox'); if (!i) { b.style.display = 'none'; return; }
+  b.textContent = i.dataset.tip; b.style.display = 'block'; const r = i.getBoundingClientRect(), w = b.offsetWidth, h = b.offsetHeight;
+  b.style.left = Math.max(6, Math.min(innerWidth - w - 6, r.left - 10)) + 'px'; b.style.top = (r.bottom + 6 + h > innerHeight ? r.top - h - 6 : r.bottom + 6) + 'px'; });
 $('#settings').addEventListener('change', async (e) => {
   const el = e.target;
   if (el.id === 'presetpick') return openPanel(el.value);
