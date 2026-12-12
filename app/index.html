@@ -77,8 +77,8 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #jobline .bar div{height:4px;background:#ffa529;border-radius:2px}
 #log{display:none;max-height:180px;overflow:auto;white-space:pre-wrap;font:11px/1.4 ui-monospace,Menlo,monospace;color:#bbb;background:#161616;padding:6px 10px;margin:0}
 #track{flex:1 1 auto;display:flex;flex-direction:column;min-height:200px}
-#songbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid #111}
-#songbar .nm{font-weight:600;color:#eee;flex:0 0 260px;width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:4px}
+#songbar{display:flex;flex-wrap:nowrap;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid #111}
+#songbar .nm{font-weight:600;color:#eee;flex:0 1 260px;width:260px;min-width:70px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:4px}
 #songbar #tempotxt{min-width:78px}#songbar #spantxt{width:72px;display:inline-block;white-space:nowrap}
 #songbar .grp{display:inline-flex;align-items:center;gap:6px}
 #songbar .mut{color:#8f8f8f;font-variant-numeric:tabular-nums}
