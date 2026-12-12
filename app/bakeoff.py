@@ -163,7 +163,16 @@ def use_tuning(prefix: str | None = None):
     st["grooveTuning"] = {k: float(v) for k, v in res["tuning"].items()}
     st["grooveTuningBefore"] = old
     E._write(E.STATE / "settings.json", st)
-    todo = [x for x in E.tray() if x.get("st") == "done" and (not prefix or x["rel"].startswith(prefix))]
+    return replace_unconfirmed(prefix)
+
+
+def replace_unconfirmed(prefix: str | None = None, only_off: bool = False):
+    """Give unconfirmed songs today's Drop, Section and warp (only_off: just those whose saved warp's Drop is
+    off today's pick). Old .asd files go to asd-history; confirmed songs are never touched."""
+    if E.JOB["running"]:
+        return {"error": "a job is running"}
+    todo = [x for x in E.tray() if x.get("st") == "done" and not x.get("reviewed")
+            and (not prefix or x["rel"].startswith(prefix)) and (not only_off or x.get("saved_off"))]
     E.JOB.update(running=True, kind="retune", step="Re-placing markers", song="", done=0, total=len(todo), error=None)
 
     def go():
@@ -176,7 +185,7 @@ def use_tuning(prefix: str | None = None):
                 except Exception as e:  # noqa: BLE001
                     E._log(f"{Path(x['rel']).name}: not re-placed ({e})")
                 E.JOB["done"] += 1
-            E._log(f"New tuning in use: {moved} unconfirmed song{'s' if moved != 1 else ''} got a new Drop and warp "
+            E._log(f"{moved} unconfirmed song{'s' if moved != 1 else ''} got today's Drop and a new warp "
                    f"(old warps kept in asd-history)")
         finally:
             E.JOB.update(running=False, step="", song="")
@@ -207,7 +216,7 @@ def redecide(rel: str) -> bool:
     flags = [f for f in (next((y for y in E.tray() if y["rel"] == rel), {}).get("flags") or [])
              if "drop" not in f.lower()]
     pile = E.drop_pile(s, b, t, "finders' vote", flags, sec)
-    E.tray_update(rel, **pile)
+    E.tray_update(rel, saved_off=0.0, **pile)
     if old is not None and abs(float(old) - t) <= _tol(b):
         return False
     asd = s.with_name(s.name + ".asd")

@@ -199,6 +199,9 @@ class H(BaseHTTPRequestHandler):
             elif u.path == "/api/round/use":
                 import bakeoff
                 self._json(bakeoff.use_tuning(body.get("prefix") or None))
+            elif u.path == "/api/replace-saved":
+                import bakeoff
+                self._json(bakeoff.replace_unconfirmed(body.get("prefix") or None, only_off=True))
             elif u.path == "/api/round/dismiss":
                 import bakeoff
                 bakeoff.STATE["result"] = None

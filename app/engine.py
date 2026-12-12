@@ -1717,7 +1717,25 @@ def judge_piles(rels=None, par=None, prefix=None):
         # Drop flags from the older finders ("no clear Drop", "finders disagree on the Drop") are replaced by today's
         # finders' verdict above; tempo, key and stem flags still count
         old = [f for f in (x.get("flags") or []) if "drop" not in f.lower()]
-        pile = drop_pile(p, np.asarray(b, float), float(m["drop"]), how, old, sec)
+        # Andy 2026-12-12 13:20: judge with TODAY's finders only. The vote's pick is choice A; the saved warp's Drop
+        # (from an older finder) is not a vote. When it sits elsewhere it's shown as a choice and noted.
+        saved = float(m["drop"])
+        t = float(pre.get("voted", pre.get("t", saved))) if pre else saved
+        if pre and pre.get("sec") is not None and m.get("section") is None:
+            sec = pre["sec"]
+        pile = drop_pile(p, np.asarray(b, float), t, how if how != "groove finder" else "groove finder", old, sec)
+        bb = np.asarray(b, float)
+        beat = float(np.median(np.diff(bb))) if len(bb) > 2 else 0.5
+        if abs(saved - t) > 0.5 * beat:
+            if all(abs(saved - c) > 0.5 * beat for c in pile["choices"]):
+                pile["choices"] = (pile["choices"][:2] + [round(saved, 3)])[:3]
+            nb = max(1, round(abs(saved - t) / beat))
+            pile["pile_why"] = list(pile["pile_why"]) + [f"saved warp's Drop is {nb} beat{'s' if nb != 1 else ''} from today's pick"]
+            pile["saved_off"] = round(saved - t, 3)
+            if pile["pile"] == "easy":
+                pile["pile"] = "check"
+        else:
+            pile["saved_off"] = 0.0
         tray_update(x["rel"], **pile)
         JOB["done"] += 1
 
