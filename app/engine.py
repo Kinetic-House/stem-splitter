@@ -528,7 +528,7 @@ def _drop_parts(song: Path, beats, downs):
     parts = []
     for tag, band in (("drm", None), ("drm", (20, 150)), ("ton", (20, 150)), ("ton", (150, 8000)), ("vox", None)):
         f = stem_path(song, tag)
-        parts.append(np.clip(aps.stem_bar_levels(f, bars, band), 0, 1) if f else np.zeros(len(bars) - 1))
+        parts.append(np.clip(_hear().levels(f, bars, band), 0, 1) if f else np.zeros(len(bars) - 1))
     return bars, np.vstack(parts)
 
 
@@ -555,8 +555,8 @@ def _refine_drop(song, beats, t, reach=4):
     lo, hi = max(0, i0 - reach), min(len(b) - 6, i0 + reach)
     if hi <= lo:
         return t
-    kick = np.clip(aps.stem_bar_levels(drm, b, (20, 150)), 0, 2)  # per beat
-    bass = np.clip(aps.stem_bar_levels(ton, b, (20, 150)), 0, 2)
+    kick = np.clip(_hear().levels(drm, b, (20, 150)), 0, 2)  # per beat
+    bass = np.clip(_hear().levels(ton, b, (20, 150)), 0, 2)
     for k in range(lo, hi + 1):
         if kick[k] >= 0.5 and (kick[k:k + 4] >= 0.5).sum() >= 3 and (bass[k:k + 4] >= 0.5).sum() >= 3 \
                 and (k == 0 or kick[k] >= 1.3 * kick[k - 1] or bass[k] >= 1.3 * bass[k - 1]):
@@ -574,7 +574,7 @@ def _entry_phase(song, beats, ph0):
         f = stem_path(song, tag)
         if not f:
             continue
-        lv = np.clip(aps.stem_bar_levels(f, beats, band), 0, 2)  # per beat
+        lv = np.clip(_hear().levels(f, beats, band), 0, 2)  # per beat
         d = np.maximum(np.diff(lv), 0)  # rise into beat k+1
         for k, v in enumerate(d):
             rise[(k + 1) % 4] += v
@@ -623,7 +623,7 @@ def _beat_levels(song, beats):
     for key, tag, band in (("kick", "drm", (20, 150)), ("snare", "drm", (1500, 6000)), ("drm", "drm", None),
                            ("bass", "ton", (20, 150)), ("other", "ton", (150, 8000))):
         f = stem_path(song, tag)
-        out[key] = np.clip(aps.stem_bar_levels(f, beats, band), 0, 2) if f else np.zeros(len(beats) - 1)
+        out[key] = np.clip(_hear().levels(f, beats, band), 0, 2) if f else np.zeros(len(beats) - 1)
     return out
 
 
@@ -1246,7 +1246,7 @@ def _stem_levels_fn(song: Path):
     if not fs:
         return None
     import numpy as np
-    return lambda bar_t: np.vstack([_aps().stem_bar_levels(f, np.asarray(bar_t, float)) for f in fs])
+    return lambda bar_t: np.vstack([_hear().levels(f, np.asarray(bar_t, float)) for f in fs])
 
 
 _CHORD_CACHE: dict = {}
@@ -1259,6 +1259,11 @@ def _chord_frames(ton):
     key = (str(ton), Path(ton).stat().st_mtime)
     if key in _CHORD_CACHE:
         return _CHORD_CACHE[key]
+    seen = _saved(ton, "chords")
+    if seen is not None and "ch" in seen:
+        _CHORD_CACHE.clear()
+        _CHORD_CACHE[key] = ([str(c) for c in seen["ch"]], np.asarray(seen["t"], float))
+        return _CHORD_CACHE[key]
     y = es.MonoLoader(filename=str(ton), sampleRate=44100)()
     win, spec = es.Windowing(type="blackmanharris62"), es.Spectrum()
     peaks, hpcp = es.SpectralPeaks(minFrequency=40, maxFrequency=5000, maxPeaks=60, orderBy="magnitude"), es.HPCP(size=12)
@@ -1268,6 +1273,7 @@ def _chord_frames(ton):
         H.append(hpcp(f, m))
     ch, _ = es.ChordsDetection(hopSize=2048, sampleRate=44100, windowSize=1)(np.array(H, dtype=np.float32))
     t = np.arange(len(ch)) * 2048 / 44100 + 4096 / 44100
+    _save_heard(ton, "chords", {"ch": np.array([str(c) for c in ch]), "t": t})
     _CHORD_CACHE.clear()
     _CHORD_CACHE[key] = (list(ch), t)
     return _CHORD_CACHE[key]
@@ -2310,6 +2316,38 @@ def grid_off_drums_ms(s):
 VOX_TALK_CHECK = True   # Andy 2026-12-12: a spoken intro over the band isn't the vocal coming in (Essentia pitch)
 
 
+def _hear():
+    import hear
+    return hear
+
+
+def _saved(f, kind: str):
+    """A saved listening result for this audio file (chords, held notes), or None when the file changed."""
+    import numpy as np
+    cf = _hear()._cache_file(Path(f)).with_suffix(f".{kind}.npz")
+    try:
+        st = Path(f).stat()
+        with np.load(cf, allow_pickle=False) as z:
+            d = {k: z[k] for k in z.files}
+        if (int(d.pop("size")), int(d.pop("mtime"))) == (st.st_size, int(st.st_mtime)):
+            return d
+    except Exception:  # noqa: BLE001
+        pass
+    return None
+
+
+def _save_heard(f, kind: str, d: dict):
+    import numpy as np
+    cf = _hear()._cache_file(Path(f)).with_suffix(f".{kind}.npz")
+    st = Path(f).stat()
+    tmp = cf.with_name(cf.stem + f".{os.getpid()}.tmp.npz")
+    try:
+        np.savez(tmp, size=np.int64(st.st_size), mtime=np.int64(int(st.st_mtime)), **d)
+        tmp.replace(cf)
+    except Exception:  # noqa: BLE001
+        tmp.unlink(missing_ok=True)
+
+
 def _held_share(f, dn, k0, k1):
     """Per bar (dn = bar starts), the share of the bar the vocal stem spends in held notes (>= 150 ms within
     +-50 cents): singing holds notes, talking doesn't. Only bars k0..k1 are measured (pitch tracking is slow);
@@ -2324,11 +2362,18 @@ def _held_share(f, dn, k0, k1):
     out = np.full(len(dn) - 1, np.nan)
     if k1 <= k0:
         return out
-    y = es.MonoLoader(filename=str(f), sampleRate=sr)()
     a, b = int(dn[k0] * sr), int(dn[k1] * sr)
-    seg = es.EqualLoudness()(y[a:b])
-    pitch, _ = es.PitchMelodia(frameSize=2048, hopSize=hop, sampleRate=sr)(seg)
-    pitch = np.asarray(pitch, float)
+    seen = _saved(f, "pitch") or {}
+    pk = f"p{a}_{b}"
+    if pk in seen:  # heard before (same bars): no pitch tracking again
+        pitch = np.asarray(seen[pk], float)
+    else:
+        y = es.MonoLoader(filename=str(f), sampleRate=sr)()
+        seg = es.EqualLoudness()(y[a:b])
+        pitch, _ = es.PitchMelodia(frameSize=2048, hopSize=hop, sampleRate=sr)(seg)
+        pitch = np.asarray(pitch, float)
+        seen[pk] = pitch.astype(np.float32)
+        _save_heard(f, "pitch", dict(list(seen.items())[-6:]))
     t = a / sr + np.arange(len(pitch)) * hop / sr
     held = np.zeros(len(pitch), bool)
     i, need = 0, int(0.15 * sr / hop)
@@ -2367,7 +2412,7 @@ def vocal_drop(s, beats, downs, lead_beats=2.0, after=None):
         return None
     aps = _aps()
     dn = np.asarray(downs, float)
-    lv = np.clip(aps.stem_bar_levels(f, dn), 0, 2)  # per bar
+    lv = np.clip(_hear().levels(f, dn), 0, 2)  # per bar
     k0 = 0 if after is None else int(np.searchsorted(dn, after - 0.05))
     # after the Drop: a NEW entry (the bar before it quiet), not a line that was already going
     k = next((k for k in range(k0, len(lv) - 1) if lv[k] >= 0.4 and lv[k + 1] >= 0.4
@@ -2381,7 +2426,7 @@ def vocal_drop(s, beats, downs, lead_beats=2.0, after=None):
         # no clearly held singing later either: a gliding singer (Al Green), not talk; keep the first entry
         k = k2 if k2 is not None else k
     # where the line starts: its first sound from the bar before on (a lead-in), else the bar itself
-    pk = aps._peak50(f)
+    pk = _hear().peak50(f)
     thr = 10 ** (aps.START_DB.get("vox", -40.0) / 20)
     a0 = dn[k - 1] if k > 0 else dn[k]
     i0 = int(a0 / 0.05)
@@ -2418,7 +2463,7 @@ def find_section(s, beats, downs, drop_t, max_bars=40):
     if len(bars) >= 9 and SECTION_BAND != "off":
         bt_ = np.asarray(bars)
         fs = [f for t in ("drm", "ton") if (f := stem_path(s, t)) and "_Silent" not in str(f.parent)]
-        L = 20 * np.log10(np.clip(np.vstack([_aps().stem_bar_levels(f, bt_) for f in fs]), 1e-3, None)) if fs else None
+        L = 20 * np.log10(np.clip(np.vstack([_hear().levels(f, bt_) for f in fs]), 1e-3, None)) if fs else None
         C = None
         if SECTION_BAND == "stems+chords":
             cf = _chords_fn(s)
@@ -2583,7 +2628,7 @@ def _auto_pickup(s, beats, drop_t):
         f = stem_path(s, typ)
         if not f or "_Silent" in str(f.parent):
             continue
-        pk = aps._peak50(f)
+        pk = _hear().peak50(f)
         thr = 10 ** (aps.START_DB.get(typ, -40.0) / 20)
         on = pk >= thr
         a, z = int(max(0.0, bar0) / 0.05), int(hi / 0.05)
@@ -2623,9 +2668,9 @@ def _intro_full_kit(s, bt, ig, it, frac=0.5):
     look = list(range(max(0, j0), max(0, jd - 1)))  # intro bars, minus the bar before the Drop
     if not look or len(bars) < 3:
         return ""
-    drm = aps.stem_bar_levels(f, bars)
-    kick = aps.stem_bar_levels(f, bars, (20, 150))
-    snr = aps.stem_bar_levels(f, bars, (1500, 6000))
+    drm = _hear().levels(f, bars)
+    kick = _hear().levels(f, bars, (20, 150))
+    snr = _hear().levels(f, bars, (1500, 6000))
     full = [(drm[j] >= frac) and (kick[j] >= 0.4) and (snr[j] >= 0.4) for j in look if j < len(drm)]
     n = int(sum(full))
     if full and n >= max(1, len(full) / 2):

@@ -444,6 +444,18 @@ def fit_tempo(beats, y=None, sr=None, snap=0.02):
     return 60.0 / float(slope)
 
 
+_BT = None
+
+
+def _beat_this():
+    """Beat This, loaded once per process (it used to load the model again for every song)."""
+    global _BT
+    if _BT is None:
+        from beat_this.inference import File2Beats
+        _BT = File2Beats(checkpoint_path="final0", device="mps", dbn=False)
+    return _BT
+
+
 FEEL = None  # app hook: fn(path, beats, downs, name_bpm) -> (beats, downs, note) or None
 
 
@@ -452,8 +464,7 @@ def song_beats(full_path):
     MIK's BPM in the name only picks the octave, because Beat This sometimes tracks 8th notes (Otis "Shake" 163 vs
     81, Sam Cooke 179 vs 88). Anything else off by more than 2% goes on the listen list.
     Returns (beats, downs, note)."""
-    from beat_this.inference import File2Beats
-    beats, downs = File2Beats(checkpoint_path="final0", device="mps", dbn=False)(str(full_path))
+    beats, downs = _beat_this()(str(full_path))
     beats, downs = np.asarray(beats, float), np.asarray(downs, float)
     bpm = name_bpm(full_path)
     if FEEL is not None:  # the app's feel detection settles octave and 3:2 (ADR 0071); the name's BPM is only a hint
