@@ -1579,7 +1579,31 @@ def _stem_flags(s):
             else:
                 flags.append(f"silent {typ}")
     flags += gain_flags(s)
+    flags += stem_length_flags(s)
     return flags
+
+
+def stem_length_flags(s):
+    """Stems made elsewhere (Andy 2026-12-12: songs uploaded already stemmed) must be the full song's length, or the
+    grid copied from the full song won't line up (ADR 0069). Old library stems were trimmed at the start."""
+    import soundfile as sf
+    try:
+        full = sf.info(str(s)).duration
+    except Exception:  # noqa: BLE001
+        return []
+    out = []
+    for typ in ("drm", "ton", "vox"):
+        f = stem_path(s, typ)
+        if not f:
+            continue
+        try:
+            d = sf.info(str(f)).duration - full
+        except Exception:  # noqa: BLE001
+            out.append(f"{typ} stem can't be read")
+            continue
+        if abs(d) > 0.05:
+            out.append(f"{typ} stem is {abs(d):.2f} s {'shorter' if d < 0 else 'longer'} than the song (trimmed?): its grid won't line up")
+    return out
 
 
 def stem_level_db(f: Path) -> float:
