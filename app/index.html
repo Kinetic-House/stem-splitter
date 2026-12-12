@@ -1489,7 +1489,7 @@ async function pvLoad(rel) {
 function pvSec(m, b) { if (m.length < 2) return null; let k = m.findIndex((x) => x[0] > b); k = k < 0 ? m.length - 1 : Math.max(1, k); const [b0, t0] = m[k - 1], [b1, t1] = m[k]; return t0 + (b - b0) * (t1 - t0) / (b1 - b0); }
 function pvBeat(m, t) { if (m.length < 2) return null; let k = m.findIndex((x) => x[1] > t); k = k < 0 ? m.length - 1 : Math.max(1, k); const [b0, t0] = m[k - 1], [b1, t1] = m[k]; return b0 + (t - t0) * (b1 - b0) / (t1 - t0); }
 // Andy 2026-12-12: the full song starts at the Drop (1.1.1), each stem at its own clip Start, so one listen tells
-// whether the 1 and the Starts are right; switching stems mid-preview keeps the position. No grid yet = from 0:00.
+// whether the 1 and the Starts are right; switching stems restarts at that stem's Start. No grid yet = from 0:00.
 function pvStartSec(I, tag) { const st = tag === 'ful' ? 0 : (I.src[tag] || {}).start; const t = pvSec(I.m, st != null ? +st : 0); return Math.max(0, t || 0); }
 async function pvPlay(rel, tag, at) {
   if (S.playing) stop();
@@ -1524,7 +1524,7 @@ addEventListener('keydown', (e) => {
   if (!S.pv || e.metaKey || e.ctrlKey || e.altKey || e.target.matches('input,select,textarea')) return;
   const P = S.pv, k = e.key; let used = true;
   if (k === '1') pvJump(-30); else if (k === '2') pvJump(30);
-  else if (k === 'ArrowLeft' || k === 'ArrowRight') { const have = PV_TAGS.filter((t) => P.I.src[t]); const i = have.indexOf(P.tag); const nt = have[(i + (k === 'ArrowRight' ? 1 : -1) + have.length) % have.length]; pvPlay(P.rel, nt, P.a.currentTime); }
+  else if (k === 'ArrowLeft' || k === 'ArrowRight') { const have = PV_TAGS.filter((t) => P.I.src[t]); const i = have.indexOf(P.tag); const nt = have[(i + (k === 'ArrowRight' ? 1 : -1) + have.length) % have.length]; pvPlay(P.rel, nt); }  // Andy: a new stem restarts at its own clip Start
   else if (k === 'ArrowUp' || k === 'ArrowDown') { const r = pvRows(), i = r.indexOf(P.rel), n = r[i + (k === 'ArrowDown' ? 1 : -1)]; if (n) pvPlay(n, P.tag); }
   else if (k === ' ' || k === 'Escape') pvStop();
   else used = false;
