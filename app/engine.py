@@ -1745,27 +1745,34 @@ def grid_off_drums_ms(s):
 
 
 def vocal_drop(s, beats, downs, lead_beats=2.0):
-    """Andy 2026-12-12 05:30-05:31: when the whole band plays from bar 1, the Drop is the 1 the first vocal line lands
-    on. A line that starts on beat 3 or later (a lead-in, 'a beat or two before the 1') lands on the next 1; one that
-    starts on beat 1 or 2 lands on its own bar's 1. None for an instrumental (no vocal stem with sound)."""
+    """The 1 the first SUNG vocal line lands on (Andy 2026-12-12 05:30-06:03). Only real singing counts, not ad-libs,
+    shouts, sound effects or chatter: the vocal stem has to stay up (>= 0.4 of its groove level) for two bars running.
+    A line that starts on beat 3 or later of the bar before lands on the next 1. None when nobody sings."""
     import numpy as np
     f = stem_path(s, "vox")
-    if not f or "_Silent" in str(f.parent) or len(downs) < 2:
+    if not f or "_Silent" in str(f.parent) or len(downs) < 3:
         return None
     aps = _aps()
-    t0 = aps.stem_first_sound(f, s, aps.START_DB.get("vox", -40.0))
-    if t0 is None:
+    dn = np.asarray(downs, float)
+    lv = np.clip(aps.stem_bar_levels(f, dn), 0, 2)  # per bar
+    k = next((k for k in range(len(lv) - 1) if lv[k] >= 0.4 and lv[k + 1] >= 0.4), None)
+    if k is None:
         return None
-    bt, dn = np.asarray(beats, float), np.asarray(downs, float)
+    # where the line starts: its first sound from the bar before on (a lead-in), else the bar itself
+    pk = aps._peak50(f)
+    thr = 10 ** (aps.START_DB.get("vox", -40.0) / 20)
+    a0 = dn[k - 1] if k > 0 else dn[k]
+    i0 = int(a0 / 0.05)
+    on = np.flatnonzero(pk[i0:int(dn[k + 1] / 0.05)] >= thr)
+    t0 = (i0 + int(on[0])) * 0.05 + 0.03 if len(on) else float(dn[k])
+    bt = np.asarray(beats, float)
     idx = np.arange(len(bt))
-    b0 = float(np.interp(t0 + 0.03, bt, idx))
-    k = int(np.searchsorted(dn, t0 + 0.03, side="right")) - 1  # the bar the singing starts in
-    if k < 0:
+    j = int(np.searchsorted(dn, t0, side="right")) - 1
+    if j < 0:
         return float(dn[0])
-    bar_b = float(np.interp(dn[k], bt, idx))
-    if b0 - bar_b >= lead_beats and k + 1 < len(dn):
-        k += 1
-    return float(dn[k])
+    if float(np.interp(t0, bt, idx)) - float(np.interp(dn[j], bt, idx)) >= lead_beats and j + 1 < len(dn):
+        j += 1
+    return float(dn[j])
 
 
 def _auto_section(s, beats, drop_t, sec_t):
