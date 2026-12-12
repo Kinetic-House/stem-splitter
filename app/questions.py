@@ -1,4 +1,5 @@
-"""The app asks Andy questions per song type (ADR 0074, Andy 2026-12-12 19:08-19:20).
+"""The app asks Andy questions per song type (ADR 0074, reshaped by ADR 0077: one To answer list, every unsure song
+asks its own questions, a fix box at every 5 answers of a type). Original notes (ADR 0074, Andy 19:08-19:20):
 
 After a batch, every unsure (Check / Hard) song gets a type: how it opens (cold start, pickup start, drum intro,
 grooving intro, quiet intro, no drums) and the first thing it's unsure about, in this order: Drop, Section, tempo
@@ -24,8 +25,6 @@ TOPICS = ("meter", "tempo", "drop", "section", "key")  # ADR 0075: "in 4 or slow
 TOPIC_NAME = {"meter": "In 4 or 12/8", "drop": "Drop", "section": "Section", "tempo": "Tempo feel", "key": "Key"}
 LEARN_KEY = {"meter": "meter", "drop": "drop", "section": "section", "tempo": "feel", "key": "key"}
 PER_ROUND = 5
-AGREE_STOP = 3  # Andy 19:3x: a type stops once 3 answers in a row agree
-MORE_AT = 10  # after Use it, one more round of 5 when 10+ songs of the type are still unsure
 BUSY = {"running": False, "step": "", "done": 0, "total": 0, "error": None}
 QLOCK = threading.RLock()
 
@@ -125,10 +124,10 @@ def save_learned(prefix: str, op: str, topic: str, val):
 
 
 def build(prefix: str) -> dict:
-    """Group the folder's unsure songs into types and pick 5 per type (background: works out openings)."""
+    """Work out how each unsure song opens (its type), in the background."""
     if BUSY["running"]:
         return {"error": "busy"}
-    pool = [x for x in E.tray() if _unsure(x, prefix)]
+    pool = [x for x in E.tray() if _unsure(x, prefix) and not x.get("opening")]
     BUSY.update(running=True, step="Sorting unsure songs into types", done=0, total=len(pool), error=None)
 
     def go():
@@ -139,7 +138,6 @@ def build(prefix: str) -> dict:
                 except Exception as e:  # noqa: BLE001
                     E._log(f"{Path(x['rel']).name}: type not found ({e})")
                 BUSY["done"] += 1
-            _plan(prefix)
         except Exception as e:  # noqa: BLE001
             BUSY["error"] = str(e)
         finally:
@@ -148,63 +146,15 @@ def build(prefix: str) -> dict:
     return {"n": len(pool)}
 
 
-def _members(prefix: str, tk: str, asked: set) -> list:
-    """Unsure songs of this type (not yet asked)."""
-    op, topic = tk.split(":")
-    out = []
-    for x in E.tray():
-        if not _unsure(x, prefix) or x["rel"] in asked or x.get("opening") != op:
-            continue
-        t = [t for t in topics_of(x) if t not in (x.get("asked") or [])]
-        if t and t[0] == topic:
-            out.append(x)
-    return out
+def open_topics(x: dict) -> list:
+    """The song's questions still open, in asking order (ADR 0077: count, tempo, Drop, Section, key)."""
+    return [t for t in topics_of(x) if t not in (x.get("asked") or [])]
 
 
-def _pick(members: list, n: int) -> list:
-    """The most typical songs of the type: from its commonest reasons first, taking turns between reasons."""
-    groups: dict = {}
-    for x in sorted(members, key=lambda x: x["rel"]):
-        groups.setdefault((x.get("pile_why") or ["?"])[0].split(" (")[0], []).append(x["rel"])
-    order = sorted(groups, key=lambda k: -len(groups[k]))
-    out = []
-    while len(out) < n and any(groups[k] for k in order):
-        for k in order:
-            if groups[k] and len(out) < n:
-                # the middle of the list (by name) rather than the first: spreads over artists
-                out.append(groups[k].pop(len(groups[k]) // 2))
-    return out
-
-
-def _plan(prefix: str):
-    with QLOCK:
-        q = _load()
-        plan = q.get(prefix) or {}
-        lr = learned(prefix)
-        asked = {r for t in plan.values() for r in t.get("rels", [])}
-        learn_later = []
-        keys = set()
-        for x in E.tray():
-            if _unsure(x, prefix) and x.get("opening"):
-                t = [t for t in topics_of(x) if t not in (x.get("asked") or [])]
-                if t:
-                    keys.add(type_key(x["opening"], t[0]))
-        for tk in keys:
-            op, topic = tk.split(":")
-            if tk in plan or LEARN_KEY[topic] in (lr.get(op) or {}):
-                continue  # already asked, or a type this folder's preset has learned
-            mem = _members(prefix, tk, asked)
-            pre = _marked(op) if topic in ("drop", "section") else 0  # songs he already marked count (Andy 19:3x)
-            rels = _pick(mem, max(0, PER_ROUND - pre))
-            if rels or pre >= PER_ROUND:
-                plan[tk] = {"rels": rels, "answers": {}, "round": 1, "status": "asking" if rels else "learning",
-                            "size": len(mem), "pre": min(pre, PER_ROUND)}
-                if not rels:
-                    learn_later.append(tk)
-        q[prefix] = plan
-        _save(q)
-    for tk in learn_later:
-        learn(prefix, tk)
+def _tk(x: dict, topic=None):
+    ts = open_topics(x)
+    topic = topic or (ts[0] if ts else None)
+    return type_key(x.get("opening") or "other", topic) if topic else None
 
 
 def _marked(op: str) -> int:
@@ -214,37 +164,34 @@ def _marked(op: str) -> int:
 
 
 def state(prefix: str) -> dict:
-    """What the library shows: each type with its 5 songs, answers, and result."""
+    """ADR 0077: the To answer list. Every unsure song with its first open question and its type; sorted by type,
+    biggest type first, then the shakiest (old Hard) first. A type whose answers taught something better waits in
+    "fix" for Andy's Fix them / Keep old."""
+    rows = [x for x in E.tray() if _unsure(x, prefix)]
+    if any(not x.get("opening") for x in rows) and not BUSY["running"]:
+        build(prefix)  # work out the missing openings in the background; the list re-sorts when they're in
+    tks = {x["rel"]: _tk(x) for x in rows}
+    size: dict = {}
+    for tk in tks.values():
+        if tk:
+            size[tk] = size.get(tk, 0) + 1
+    order = {k: i for i, k in enumerate(TOPICS)}
+    rows.sort(key=lambda x: (tks[x["rel"]] is None, -size.get(tks[x["rel"]], 0), tks[x["rel"]] or "",
+                             x.get("pile") != "hard", x["rel"]))
     plan = _load().get(prefix) or {}
-    types = []
-    for tk, t in plan.items():
-        left = [r for r in t["rels"] if r not in t["answers"]]
-        still = len(_members(prefix, tk, set())) if t["status"] == "used" else 0
-        types.append({"key": tk, "label": type_label(tk), "rels": t["rels"], "left": left, "answered": len(t["answers"]),
-                      "size": t.get("size", len(t["rels"])), "pre": t.get("pre", 0),
-                      "round": t.get("round", 1), "status": t["status"], "result": t.get("result"),
-                      "more": t["status"] == "used" and t.get("round", 1) < 2 and still >= MORE_AT, "still": still})
-    order = {k: i for i, k in enumerate(TOPICS)}  # biggest type first (Andy 19:3x), then tempo, Drop, Section, key
-    types.sort(key=lambda y: (y["status"] not in ("asking", "result"), -y["size"], order[y["key"].split(":")[1]]))
-    return {"types": types, "busy": dict(BUSY), "planned": prefix in _load(),
-            "ask": [r for y in types if y["status"] == "asking" for r in y["left"]]}
+    types = {}
+    for tk in set(size) | set(plan):
+        t = plan.get(tk) or {}
+        types[tk] = {"label": type_label(tk), "size": size.get(tk, 0), "answered": len(t.get("answers") or {}),
+                     "next_at": t.get("next_at", PER_ROUND), "status": t.get("status", "asking"),
+                     "result": t.get("result"), "note": t.get("note")}
+    fix = next((tk for tk, y in types.items() if y["status"] == "result"), None)
+    return {"order": [x["rel"] for x in rows], "tk": tks, "open": {x["rel"]: open_topics(x) for x in rows},
+            "types": types, "fix": fix, "busy": dict(BUSY), "topic_order": list(order)}
 
 
-def _type_of(prefix: str, rel: str, plan=None):
-    """The song's type: the one still waiting for its answer (a tempo-unsure song is asked tempo, then its Drop)."""
-    plan = plan if plan is not None else (_load().get(prefix) or {})
-    hits = [(tk, t) for tk, t in plan.items() if rel in t["rels"]]
-    hits.sort(key=lambda h: (rel in h[1]["answers"], TOPICS.index(h[0].split(":")[1])))
-    return hits[0] if hits else (None, None)
-
-
-def _prefix_of(rel: str, prefix: str | None = None) -> str | None:
-    """The plan the song is asked in: the open folder's when given, else the most specific one holding it."""
-    q = _load()
-    if prefix is not None and any(rel in t["rels"] for t in (q.get(prefix) or {}).values()):
-        return prefix
-    hits = [p for p, plan in q.items() if any(rel in t["rels"] for t in plan.values())]
-    return max(hits, key=len) if hits else None
+def _prefix_of(rel: str, prefix: str | None = None) -> str:
+    return prefix if prefix is not None else ""
 
 
 # ---------- one question ----------
@@ -256,18 +203,27 @@ def _other(xs: list, tol: float, *cands):
 
 
 def question(rel: str, prefix: str | None = None) -> dict | None:
+    """The song's first open question (ADR 0077: any unsure song, not only 5 picked per type)."""
     prefix = _prefix_of(rel, prefix)
-    if prefix is None:
+    x = next((y for y in E.tray() if y["rel"] == rel), None)
+    if not x or not _unsure(x, ""):
         return None
-    tk, t = _type_of(prefix, rel)
-    op, topic = tk.split(":")
+    ts = open_topics(x)
+    if not ts:
+        return None
+    if not x.get("opening"):
+        opening_of(x)
+        x = next((y for y in E.tray() if y["rel"] == rel), x)
+    topic = ts[0]
+    tk = _tk(x, topic)
+    t = (_load().get(prefix) or {}).get(tk) or {}
     s = E.rel_to_path(rel)
     m = _mark(s)
-    x = next((y for y in E.tray() if y["rel"] == rel), {})
     b, d = _beats(s)
     beat = float(np.median(np.diff(b)))
-    out = {"rel": rel, "type": tk, "label": type_label(tk), "topic": topic, "n": t["rels"].index(rel) + 1,
-           "of": len(t["rels"]), "answered": t["answers"].get(rel), "drop": m.get("drop"),
+    out = {"rel": rel, "type": tk, "label": type_label(tk), "topic": topic, "left": len(ts) - 1,
+           "answered_in_type": len(t.get("answers") or {}), "next_at": t.get("next_at", PER_ROUND),
+           "answered": None, "drop": m.get("drop"), "pile": x.get("pile"),
            "why": "; ".join(x.get("pile_why") or [])}
     if topic == "drop":
         opts = [round(float(v), 3) for v in (x.get("choices") or [])] or [round(float(m.get("drop") or b[0]), 3)]
@@ -309,37 +265,36 @@ def question(rel: str, prefix: str | None = None) -> dict | None:
     return out
 
 
-def answer(rel: str, pick: str, value=None, prefix: str | None = None) -> dict:
-    """Andy answered (A / B / C / drag for a marker, A / B for tempo, the key for key). The marker itself was already
-    moved by the song view (same as tapping a choice); this keeps the answer and moves the questions on."""
+def answer(rel: str, pick: str, value=None, prefix: str | None = None, topic: str | None = None) -> dict:
+    """Andy answered the song's open question (A / B / C / drag for a marker, A / B for tempo and count, the key for
+    key). The marker itself was already moved by the song view; this keeps the answer, counts it for the song's type
+    (ADR 0077: every answer counts), and at every 5th answer of a type works out what it learned."""
     prefix = _prefix_of(rel, prefix)
-    if prefix is None:
-        return {"error": "not a question song"}
+    x = next((y for y in E.tray() if y["rel"] == rel), None)
+    if not x:
+        return {"error": "not in the list"}
+    ts = open_topics(x)
+    topic = topic or (ts[0] if ts else None)
+    if topic is None:
+        return {"ok": True, "left": [], "learning": None}
+    if not x.get("opening"):
+        opening_of(x)
+        x = next((y for y in E.tray() if y["rel"] == rel), x)
+    tk = _tk(x, topic)
     with QLOCK:
         q = _load()
-        tk, t = _type_of(prefix, rel, q[prefix])
-        topic = tk.split(":")[1]
+        t = q.setdefault(prefix, {}).setdefault(tk, {"rels": [], "answers": {}, "status": "asking",
+                                                     "next_at": PER_ROUND, "round": 1, "result": None})
+        if "next_at" not in t:  # a type from the old Questions tab: count on from its answers so far
+            t["next_at"] = (len(t["answers"]) // PER_ROUND + 1) * PER_ROUND
+            t["status"] = "asking" if t.get("status") not in ("learning", "result") else t["status"]
         t["answers"][rel] = {"pick": pick, "value": value, "at": time.strftime("%Y-%m-%d %H:%M")}
-        x = next((y for y in E.tray() if y["rel"] == rel), {})
+        if rel not in t["rels"]:
+            t["rels"].append(rel)
         E.tray_update(rel, asked=sorted(set(x.get("asked") or []) | {topic}))
-        if topic in ("tempo", "meter") and "drop" in topics_of(x):  # then its Drop question, in its type's 5 (Andy 19:3x)
-            dk = type_key(tk.split(":")[0], "drop")
-            d = q[prefix].get(dk)
-            if d is None:
-                q[prefix][dk] = {"rels": [rel], "answers": {}, "round": 1, "status": "asking", "size": 1, "pre": 0}
-            elif d["status"] == "asking" and rel not in d["rels"]:
-                waiting = [r for r in d["rels"] if r not in d["answers"]]
-                if len(d["rels"]) >= PER_ROUND - d.get("pre", 0) and waiting:
-                    d["rels"].remove(waiting[-1])
-                d["rels"].append(rel)
-        picks = [a["pick"] for a in t["answers"].values()]
-        agree = len(picks) >= AGREE_STOP and len(set(picks[-AGREE_STOP:])) == 1 and picks[-1] != "drag"
-        done = len(t["answers"]) >= len(t["rels"]) or agree
-        if agree and len(t["answers"]) < len(t["rels"]):
-            t["rels"] = [r for r in t["rels"] if r in t["answers"]]  # the rest aren't needed
-            t["stopped_early"] = True
-        if done:
-            t["status"] = "learning" if topic != "key" else "done"
+        due = topic != "key" and t.get("status", "asking") == "asking" and len(t["answers"]) >= t["next_at"]
+        if due:
+            t["status"] = "learning"
         _save(q)
     if topic == "meter":  # kept on the song so it's never asked again; 12/8 re-grids it at the felt beat now
         if pick == "B" and _slow(rel):  # in 3: the finders count bars of 3 and look again
@@ -351,22 +306,20 @@ def answer(rel: str, pick: str, value=None, prefix: str | None = None) -> dict:
                 E._log(f"{Path(rel).name}: not re-found in 3 ({e})")
         else:
             E.save_mark(E.rel_to_path(rel), meter="12/8" if pick == "B" else "4")
-        if pick == "B" and not _slow(rel):
-            try:
-                _remeter(rel)
-            except Exception as e:  # noqa: BLE001
-                E._log(f"{Path(rel).name}: 12/8 grid not made ({e})")
+            if pick == "B":
+                try:
+                    _remeter(rel)
+                except Exception as e:  # noqa: BLE001
+                    E._log(f"{Path(rel).name}: 12/8 grid not made ({e})")
     if topic in ("drop", "section"):
         try:
             E.record_answer(rel, source="question")
         except Exception as e:  # noqa: BLE001
             E._log(f"{Path(rel).name}: answer not kept ({e})")
-    if done and topic != "key":
+    if due:
         learn(prefix, tk)
-    nxt = state(prefix)["ask"]
-    if rel in nxt:  # the same song's next question first
-        nxt = [rel] + [r for r in nxt if r != rel]
-    return {"ok": True, "type_done": done, "next": nxt[0] if nxt else None}
+    x = next((y for y in E.tray() if y["rel"] == rel), x)
+    return {"ok": True, "left": open_topics(x), "learning": tk if due else None}
 
 
 # ---------- learning from a type's answers ----------
@@ -382,11 +335,94 @@ def learn(prefix: str, tk: str):
             res = {"error": str(e)}
         finally:
             BUSY.update(running=False, step="")
+        better = "error" not in res and (res.get("feel") == "alt" if res.get("topic") in ("tempo", "meter")
+                                         else res.get("new", 0) > res.get("now", 0))
+        if better:
+            res["said"] = _said(tk, res)
+            res["changes"] = _changes(prefix, tk, res)
         with QLOCK:
             q = _load()
-            q[prefix][tk].update(result=res, status="result")
+            t = q[prefix][tk]
+            if better:
+                t.update(result=res, status="result", note=None)
+            else:  # nothing better: he isn't stopped (ADR 0077 point 6); the next 5 answers try again
+                t.update(result=None, status="asking", next_at=len(t["answers"]) + PER_ROUND,
+                         note=f"Your {len(t['answers'])} answers kept the current settings for {type_label(tk)}.")
             _save(q)
     threading.Thread(target=go, daemon=True).start()
+
+
+DROP_WORDS = {  # (when the number goes down, when it goes up), in plain words
+    "kick_on": ("a softer kick on the 1 is enough", "the kick on the 1 must be louder"),
+    "drums_on": ("lighter drums on the 1 are enough", "the drums on the 1 must be louder"),
+    "p_kick": ("less kick per bar is enough", "every bar needs more kick"),
+    "p_bass": ("less bass per bar is enough", "every bar needs more bass"),
+    "p_other": ("fewer other instruments are enough", "every bar needs more of the other instruments"),
+    "p_drums": ("lighter drums per bar are enough", "every bar needs more drums"),
+    "bars_in": ("fewer of the next 8 bars need the full band", "more of the next 8 bars need the full band"),
+    "kit_up": ("the drums may build up less after it", "the drums may still build up after it"),
+    "snare_up": ("the snare may build up less after it", "the snare may still build up after it"),
+    "dab": ("a bass that only dabs is enough", "the bass must really play"),
+    "bass_late": ("the bass must come in sooner", "the bass may come in later"),
+    "backbeat": ("a lighter backbeat is enough", "the backbeat must be stronger"),
+    "fill": ("a softer hit already counts as a fill", "only a louder hit counts as a fill")}
+
+
+def _said(tk: str, res: dict) -> str:
+    """What the app learned, in plain words (ADR 0077 point 5)."""
+    op, topic = tk.split(":")
+    kind = E.OPENINGS.get(op, op).lower()
+    n = res.get("n", 0)
+    if topic == "drop":
+        cur = {**E.groove_params(), **(res.get("was") or {})}
+        new = res.get("tuning") or {}
+        ch = sorted(((abs(float(new[k]) - float(cur.get(k, new[k]))) / max(abs(float(cur.get(k, 1)) or 1), 1e-6), k)
+                     for k in new if k in DROP_WORDS and abs(float(new[k]) - float(cur.get(k, new[k]))) > 1e-6), reverse=True)
+        bits = [DROP_WORDS[k][float(new[k]) > float(cur[k])] for _, k in ch[:2]]
+        return (f"From your {n} answers, for {kind} songs: " + ", and ".join(bits) + "."
+                if bits else f"From your {n} answers, the Drop finder for {kind} songs gets new settings.")
+    if topic == "section":
+        return f"You put the Section {res.get('clue_name')} most often, so {kind} songs now trust that."
+    if topic == "tempo":
+        return f"You heard {res.get('new')} of {n} {kind} songs at the other speed, so the unsure ones get re-gridded at it."
+    if topic == "meter":
+        return f"You heard {res.get('new')} of {n} {kind} songs in 12/8 or 3, so the other ones the app hears in threes get the same."
+    return ""
+
+
+def _changes(prefix: str, tk: str, res: dict) -> list:
+    """Every song Fix them would change: {rel, old, new} (times for Drop/Section, BPM for tempo and count)."""
+    op, topic = tk.split(":")
+    done = set((((_load().get(prefix) or {}).get(tk) or {}).get("answers") or {}))
+    out = []
+    if topic == "drop":
+        return [c for c in res.get("move_list") or [] if c["rel"] not in done]
+    for x in E.tray():
+        if not _unsure(x, prefix) or x.get("opening") != op or x["rel"] in done or topic not in open_topics(x):
+            continue
+        try:
+            s = E.rel_to_path(x["rel"])
+            b, d = _beats(s)
+            bpm = 60.0 / float(np.median(np.diff(b)))
+            if topic == "tempo":
+                out.append({"rel": x["rel"], "old": round(bpm), "new": round(bpm / 2 if bpm >= 100 else bpm * 2), "unit": "BPM"})
+            elif topic == "meter":
+                out.append({"rel": x["rel"], "old": "in 4", "new": "in 3" if bpm < 120 else f"12/8 at {bpm / 3:.0f}"})
+            elif topic == "section":
+                m = _mark(s)
+                if m.get("drop") is None:
+                    continue
+                cl = E.section_clues(s, b, d, float(m["drop"]))
+                E.SECTION_SEEN.pop(str(s), None)
+                c = [v for v in cl.values() if v is not None]
+                nw = cl.get(res.get("clue")) if res.get("clue") != "earliest" else (min(c) if c else None)
+                old = m.get("section")
+                old = old[1] if isinstance(old, list) else old
+                if nw is not None and (old is None or abs(float(nw) - float(old)) > 0.2):
+                    out.append({"rel": x["rel"], "old": None if old is None else round(float(old), 2), "new": round(float(nw), 2)})
+        except Exception:  # noqa: BLE001
+            continue
+    return out
 
 
 def _type_rels(prefix: str, op: str) -> list:
@@ -432,17 +468,21 @@ def _learn_drop(prefix: str, tk: str) -> dict:
     # how many of the type's unconfirmed songs would get another Drop
     todo = _type_rels(prefix, op)
     BUSY.update(step="Checking the other songs of this type", done=0, total=len(todo))
-    moved = []
+    moved, move_list = [], []
     for r in todo:
         try:
             xd = B.song_data(r)
-            if xd and abs(B.decide(xd, cur) - B.decide(xd, best)) > B._tol(xd["b"]):
-                moved.append(r)
+            if xd:
+                t0, t1 = B.decide(xd, cur), B.decide(xd, best)
+                if abs(t0 - t1) > B._tol(xd["b"]):
+                    moved.append(r)
+                    move_list.append({"rel": r, "old": round(float(t0), 2), "new": round(float(t1), 2)})
         except Exception:  # noqa: BLE001
             pass
         BUSY["done"] += 1
     return {"topic": "drop", "n": len(data), "now": r0, "new": r1, "worse": worse, "moved": len(moved),
-            "of": len(todo), "moved_rels": moved, "tuning": {k: float(v) for k, v in best.items()}}
+            "of": len(todo), "moved_rels": moved, "move_list": move_list, "was": {k: float(v) for k, v in cur.items()},
+            "tuning": {k: float(v) for k, v in best.items()}}
 
 
 def _learn_section(prefix: str, tk: str) -> dict:
@@ -524,7 +564,7 @@ def use(prefix: str, tk: str) -> dict:
     elif res.get("new", 0) <= res.get("now", 0):
         todo = []  # nothing better learned: the type is just marked as asked
     if topic in ("tempo", "meter"):  # only the songs unsure about it
-        todo = [r for r in todo if topic in topics_of(next(y for y in E.tray() if y["rel"] == r))]
+        todo = [r for r in todo if topic in open_topics(next(y for y in E.tray() if y["rel"] == r))]
     E.JOB.update(running=True, kind="retune", step=f"Using what {type_label(tk)} learned", song="", done=0,
                  total=len(todo), error=None)
 
@@ -555,7 +595,9 @@ def use(prefix: str, tk: str) -> dict:
                 E._log(f"re-sort after Use it skipped ({e})")
     with QLOCK:
         q = _load()
-        q[prefix][tk]["status"] = "used"
+        t = q[prefix][tk]  # ADR 0077 point 6: every 5 more answers try again (no round cap)
+        t.update(status="asking", result=None, used=time.strftime("%Y-%m-%d %H:%M"),
+                 next_at=len(t["answers"]) + PER_ROUND)
         _save(q)
     threading.Thread(target=go, daemon=True).start()
     return {"n": len(todo)}
@@ -633,23 +675,10 @@ def _remeter(rel: str) -> bool:
 def keep(prefix: str, tk: str) -> dict:
     with QLOCK:
         q = _load()
-        q[prefix][tk]["status"] = "kept"
+        t = q[prefix][tk]
+        t.update(status="asking", result=None, next_at=len(t["answers"]) + PER_ROUND)
         _save(q)
     return {"ok": True}
-
-
-def more(prefix: str, tk: str) -> dict:
-    """One more round of 5 for a type that still has 10+ unsure songs after Use it (then it stops)."""
-    with QLOCK:
-        q = _load()
-        t = q[prefix][tk]
-        asked = {r for v in q[prefix].values() for r in v["rels"]}
-        rels = _pick(_members(prefix, tk, asked), PER_ROUND)
-        if not rels:
-            return {"error": "no more songs of this type"}
-        t.update(rels=t["rels"] + rels, round=t.get("round", 1) + 1, status="asking", result=None)
-        _save(q)
-    return {"n": len(rels)}
 
 
 def reset(prefix: str) -> dict:

@@ -14,4 +14,5 @@ One file per decision, named `NNNN-short-title.md`. Each records context, the de
 - [0070](0070-batch-asks-first-then-runs-then-review.md) A batch asks its questions first, runs unattended, then each song can be adjusted
 - [0074](0074-app-asks-questions-per-song-type.md) After a batch, the app asks a few questions per song type (A/B listen) to tune itself
 - [0075](0075-count-first-then-markers.md) Get the count right first (bar count, the 1, count health for the piles); the markers hang off it
+- [0076](0076-fills-named-by-start-beat.md) A drum pickup with more than one hit is also a Fill; fills are named by the beat they start on, one of each type per song, cleanest kept; a fill votes for the 1 and its first hit is pinned to the grid on the full song
 - [0077](0077-one-to-answer-list.md) One "To answer" list replaces Hard, Check and Questions; every unsure song asks its own question, a fix box every 5 answers per type
