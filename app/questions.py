@@ -20,10 +20,11 @@ import numpy as np
 import engine as E
 
 QFILE = E.STATE / "questions.json"
-TOPICS = ("drop", "section", "tempo", "key")
+TOPICS = ("tempo", "drop", "section", "key")  # Andy 19:3x (speed review): "70 or 140?" before the Drop question
 TOPIC_NAME = {"drop": "Drop", "section": "Section", "tempo": "Tempo feel", "key": "Key"}
 LEARN_KEY = {"drop": "drop", "section": "section", "tempo": "feel", "key": "key"}
 PER_ROUND = 5
+AGREE_STOP = 3  # Andy 19:3x: a type stops once 3 answers in a row agree
 MORE_AT = 10  # after Use it, one more round of 5 when 10+ songs of the type are still unsure
 BUSY = {"running": False, "step": "", "done": 0, "total": 0, "error": None}
 QLOCK = threading.RLock()
@@ -179,6 +180,7 @@ def _plan(prefix: str):
         plan = q.get(prefix) or {}
         lr = learned(prefix)
         asked = {r for t in plan.values() for r in t.get("rels", [])}
+        learn_later = []
         keys = set()
         for x in E.tray():
             if _unsure(x, prefix) and x.get("opening"):
@@ -189,11 +191,24 @@ def _plan(prefix: str):
             op, topic = tk.split(":")
             if tk in plan or LEARN_KEY[topic] in (lr.get(op) or {}):
                 continue  # already asked, or a type this folder's preset has learned
-            rels = _pick(_members(prefix, tk, asked), PER_ROUND)
-            if rels:
-                plan[tk] = {"rels": rels, "answers": {}, "round": 1, "status": "asking"}
+            mem = _members(prefix, tk, asked)
+            pre = _marked(op) if topic in ("drop", "section") else 0  # songs he already marked count (Andy 19:3x)
+            rels = _pick(mem, max(0, PER_ROUND - pre))
+            if rels or pre >= PER_ROUND:
+                plan[tk] = {"rels": rels, "answers": {}, "round": 1, "status": "asking" if rels else "learning",
+                            "size": len(mem), "pre": min(pre, PER_ROUND)}
+                if not rels:
+                    learn_later.append(tk)
         q[prefix] = plan
         _save(q)
+    for tk in learn_later:
+        learn(prefix, tk)
+
+
+def _marked(op: str) -> int:
+    """Songs of this opening already in the answer key (he marked them himself)."""
+    by = {x["rel"]: x.get("opening") for x in E.tray()}
+    return sum(1 for r, a in E.answer_key().items() if a.get("drop") is not None and by.get(r) == op)
 
 
 def state(prefix: str) -> dict:
@@ -204,26 +219,30 @@ def state(prefix: str) -> dict:
         left = [r for r in t["rels"] if r not in t["answers"]]
         still = len(_members(prefix, tk, set())) if t["status"] == "used" else 0
         types.append({"key": tk, "label": type_label(tk), "rels": t["rels"], "left": left, "answered": len(t["answers"]),
+                      "size": t.get("size", len(t["rels"])), "pre": t.get("pre", 0),
                       "round": t.get("round", 1), "status": t["status"], "result": t.get("result"),
                       "more": t["status"] == "used" and t.get("round", 1) < 2 and still >= MORE_AT, "still": still})
-    order = {k: i for i, k in enumerate(TOPICS)}
-    types.sort(key=lambda y: (y["status"] not in ("asking", "result"), order[y["key"].split(":")[1]], -len(y["left"])))
+    order = {k: i for i, k in enumerate(TOPICS)}  # biggest type first (Andy 19:3x), then tempo, Drop, Section, key
+    types.sort(key=lambda y: (y["status"] not in ("asking", "result"), -y["size"], order[y["key"].split(":")[1]]))
     return {"types": types, "busy": dict(BUSY), "planned": prefix in _load(),
             "ask": [r for y in types if y["status"] == "asking" for r in y["left"]]}
 
 
-def _type_of(prefix: str, rel: str):
-    for tk, t in (_load().get(prefix) or {}).items():
-        if rel in t["rels"]:
-            return tk, t
-    return None, None
+def _type_of(prefix: str, rel: str, plan=None):
+    """The song's type: the one still waiting for its answer (a tempo-unsure song is asked tempo, then its Drop)."""
+    plan = plan if plan is not None else (_load().get(prefix) or {})
+    hits = [(tk, t) for tk, t in plan.items() if rel in t["rels"]]
+    hits.sort(key=lambda h: (rel in h[1]["answers"], TOPICS.index(h[0].split(":")[1])))
+    return hits[0] if hits else (None, None)
 
 
-def _prefix_of(rel: str) -> str | None:
-    for p, plan in _load().items():
-        if any(rel in t["rels"] for t in plan.values()):
-            return p
-    return None
+def _prefix_of(rel: str, prefix: str | None = None) -> str | None:
+    """The plan the song is asked in: the open folder's when given, else the most specific one holding it."""
+    q = _load()
+    if prefix is not None and any(rel in t["rels"] for t in (q.get(prefix) or {}).values()):
+        return prefix
+    hits = [p for p, plan in q.items() if any(rel in t["rels"] for t in plan.values())]
+    return max(hits, key=len) if hits else None
 
 
 # ---------- one question ----------
@@ -234,8 +253,8 @@ def _other(xs: list, tol: float, *cands):
     return xs
 
 
-def question(rel: str) -> dict | None:
-    prefix = _prefix_of(rel)
+def question(rel: str, prefix: str | None = None) -> dict | None:
+    prefix = _prefix_of(rel, prefix)
     if prefix is None:
         return None
     tk, t = _type_of(prefix, rel)
@@ -282,21 +301,35 @@ def question(rel: str) -> dict | None:
     return out
 
 
-def answer(rel: str, pick: str, value=None) -> dict:
+def answer(rel: str, pick: str, value=None, prefix: str | None = None) -> dict:
     """Andy answered (A / B / C / drag for a marker, A / B for tempo, the key for key). The marker itself was already
     moved by the song view (same as tapping a choice); this keeps the answer and moves the questions on."""
-    prefix = _prefix_of(rel)
+    prefix = _prefix_of(rel, prefix)
     if prefix is None:
         return {"error": "not a question song"}
     with QLOCK:
         q = _load()
-        tk, _ = next(((k, v) for k, v in q[prefix].items() if rel in v["rels"]), (None, None))
-        t = q[prefix][tk]
+        tk, t = _type_of(prefix, rel, q[prefix])
         topic = tk.split(":")[1]
         t["answers"][rel] = {"pick": pick, "value": value, "at": time.strftime("%Y-%m-%d %H:%M")}
         x = next((y for y in E.tray() if y["rel"] == rel), {})
         E.tray_update(rel, asked=sorted(set(x.get("asked") or []) | {topic}))
-        done = len(t["answers"]) >= len(t["rels"])
+        if topic == "tempo" and "drop" in topics_of(x):  # then its Drop question, in its type's 5 (Andy 19:3x)
+            dk = type_key(tk.split(":")[0], "drop")
+            d = q[prefix].get(dk)
+            if d is None:
+                q[prefix][dk] = {"rels": [rel], "answers": {}, "round": 1, "status": "asking", "size": 1, "pre": 0}
+            elif d["status"] == "asking" and rel not in d["rels"]:
+                waiting = [r for r in d["rels"] if r not in d["answers"]]
+                if len(d["rels"]) >= PER_ROUND - d.get("pre", 0) and waiting:
+                    d["rels"].remove(waiting[-1])
+                d["rels"].append(rel)
+        picks = [a["pick"] for a in t["answers"].values()]
+        agree = len(picks) >= AGREE_STOP and len(set(picks[-AGREE_STOP:])) == 1 and picks[-1] != "drag"
+        done = len(t["answers"]) >= len(t["rels"]) or agree
+        if agree and len(t["answers"]) < len(t["rels"]):
+            t["rels"] = [r for r in t["rels"] if r in t["answers"]]  # the rest aren't needed
+            t["stopped_early"] = True
         if done:
             t["status"] = "learning" if topic != "key" else "done"
         _save(q)
@@ -308,6 +341,8 @@ def answer(rel: str, pick: str, value=None) -> dict:
     if done and topic != "key":
         learn(prefix, tk)
     nxt = state(prefix)["ask"]
+    if rel in nxt:  # the same song's next question first
+        nxt = [rel] + [r for r in nxt if r != rel]
     return {"ok": True, "type_done": done, "next": nxt[0] if nxt else None}
 
 
@@ -390,14 +425,18 @@ def _learn_section(prefix: str, tk: str) -> dict:
     op = tk.split(":")[0]
     hits = {"singer": 0, "band": 0, "chords": 0, "earliest": 0}
     n = 0
-    answers = _all_answers(prefix, tk)
+    answers = dict(_all_answers(prefix, tk))
+    by = {x["rel"]: x.get("opening") for x in E.tray()}
+    for r, a in E.answer_key().items():  # his own marked Sections on songs of this opening count too
+        if r not in answers and a.get("section") is not None and by.get(r) == op:
+            answers[r] = {"pick": "marked", "value": a["section"]}
     BUSY.update(step="Checking the Section clues", total=len(answers))
     for r in answers:
         s = E.rel_to_path(r)
         m = _mark(s)
         sec = m.get("section")
         sec = sec[1] if isinstance(sec, list) else sec
-        if answers[r].get("value") not in (None, "A", "B"):
+        if answers[r].get("value") not in (None, "A", "B", "C"):
             sec = float(answers[r]["value"])  # where he put it
         if m.get("drop") is None or sec is None:
             continue
@@ -476,6 +515,11 @@ def use(prefix: str, tk: str) -> dict:
             E._log(f"{type_label(tk)}: {moved} unconfirmed song{'s' if moved != 1 else ''} changed (old warps kept)")
         finally:
             E.JOB.update(running=False, step="", song="")
+        if topic != "drop" and todo:  # re-sort them into piles from the saved listening (the Drop's redecide already does)
+            try:
+                E.judge_piles(rels=set(todo), force=True)
+            except Exception as e:  # noqa: BLE001
+                E._log(f"re-sort after Use it skipped ({e})")
     with QLOCK:
         q = _load()
         q[prefix][tk]["status"] = "used"

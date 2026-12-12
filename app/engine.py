@@ -411,7 +411,7 @@ def _cached_beats(song: Path):
     return b, d, _read(nf, {}).get(song.name, "")
 
 
-def _analyze_song(sp: str, need_drop: bool) -> dict:
+def _analyze_song(sp: str, need_drop: bool, keys_too: bool = True) -> dict:
     """Andy 2026-12-12 11:08: the heavy listening for one song, run in a worker process so 3-4 songs go at once.
     Writes nothing: the parent stores the beats, marks and warps from what this returns."""
     import numpy as np
@@ -441,6 +441,8 @@ def _analyze_song(sp: str, need_drop: bool) -> dict:
             out["sec_clues"] = SECTION_SEEN.pop(str(s), {})
         except Exception as e:  # noqa: BLE001
             out["sec"], out["sec_err"] = None, str(e)
+    if not keys_too:  # re-sorting into piles: the key check isn't used (speed review, Andy 19:3x)
+        return out
     try:
         import keys
         out["ks"] = keys.analyze(s)
@@ -1743,12 +1745,11 @@ def confirm_easy(rels):
 
 def _judge_listen(sp: str) -> dict:
     """Worker: what today's finders hear on a song that's already done (beats from the cache, nothing written)."""
-    out = _analyze_song(sp, True)
-    out.pop("ks", None)
+    out = _analyze_song(sp, True, keys_too=False)
     return out
 
 
-def judge_piles(rels=None, par=None, prefix=None):
+def judge_piles(rels=None, par=None, prefix=None, force=False):
     """Andy 2026-12-12 11:30: put songs finished before the piles existed into Easy / Check / Hard without
     touching their warps, Drops or Sections. Today's finders listen again; where they'd pick another Drop
     it becomes a choice to tap. Runs in the background, `parallel` songs at once."""
@@ -1756,7 +1757,7 @@ def judge_piles(rels=None, par=None, prefix=None):
         return {"error": "a job is running"}
     todo = []
     for x in tray():
-        if x.get("st") != "done" or x.get("reviewed") or x.get("pile"):
+        if x.get("st") != "done" or x.get("reviewed") or (x.get("pile") and not force):
             continue
         if rels and x["rel"] not in rels:
             continue

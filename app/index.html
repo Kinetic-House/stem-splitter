@@ -494,7 +494,7 @@ function qListBar() {
   if (!Q.planned) return `<button class="tb go" id="qbuild" ${S.job.running ? 'disabled' : ''} title="Sorts this folder's Hard and Check songs into types (how they open + what's unsure) and picks 5 songs per type to ask you about.">Ask me questions</button>${err}`;
   const chips = Q.types.map((y) => {
     if (y.status === 'result') return qResult(y);
-    const st = y.status === 'asking' ? `${y.answered}/${y.rels.length}` : y.status === 'learning' ? 'learning…' : y.status === 'used' ? (y.more ? `used · ${y.still} still unsure` : 'used ✓') : y.status === 'kept' ? 'kept old' : 'done ✓';
+    const st = y.status === 'asking' ? `${y.answered}/${y.rels.length}${y.pre ? ` +${y.pre} marked` : ''} <span class="mut">(${y.size} songs)</span>` : y.status === 'learning' ? 'learning…' : y.status === 'used' ? (y.more ? `used · ${y.still} still unsure` : 'used ✓') : y.status === 'kept' ? 'kept old' : 'done ✓';
     const go = y.status === 'asking' && y.left.length ? ` data-rel="${esc(y.left[0])}"` : '';
     const more = y.more ? ` <button class="ltab" id="qmore" data-tk="${esc(y.key)}" title="${y.still} songs of this type are still unsure: answer 5 more">5 more</button>` : '';
     return `<span class="ltab ${go ? 'rsong' : ''}"${go} title="${go ? 'Answer the next question of this type' : ''}" style="${go ? 'cursor:pointer' : 'opacity:.75'}">${esc(y.label)} <b>${st}</b></span>${more}`;
@@ -504,7 +504,7 @@ function qListBar() {
 async function loadQ(rel) {
   S.q = null; S.qNeither = 0;
   const inQ = S.qs && S.qs.types.some((y) => y.rels.includes(rel));
-  if (inQ) { try { const q = await api('/api/question?rel=' + encodeURIComponent(rel)); if (S.song === rel && q && q.topic) { S.q = q; if (!q.answered && (S.qAns || {})[rel]) q.answered = S.qAns[rel]; } } catch (x) {} }
+  if (inQ) { try { const q = await api('/api/question?rel=' + encodeURIComponent(rel) + '&prefix=' + encodeURIComponent(qPrefix())); if (S.song === rel && q && q.topic) { S.q = q; if (!q.answered && (S.qAns || {})[rel + '|' + q.topic]) q.answered = S.qAns[rel + '|' + q.topic]; } } catch (x) {} }
   const el = $('#qbar'); if (el) el.innerHTML = qBarHtml();
 }
 function qBarHtml() {
@@ -534,9 +534,10 @@ function qPlay(t, rate) {
   S.qTimer = setTimeout(() => { stop(); S.clickRate = 1; S.click = was; }, dur * 1000);
 }
 async function qAnswer(pick, value, q = S.q) {
-  const r = await api('/api/questions/answer', { rel: q.rel, pick, value });
+  const r = await api('/api/questions/answer', { rel: q.rel, pick, value, prefix: qPrefix() });
   if (r.error) return toast(r.error, 5000);
-  q.answered = { pick }; (S.qAns || (S.qAns = {}))[q.rel] = q.answered; if (S.q && S.q.rel === q.rel) S.q.answered = q.answered; const el = $('#qbar'); if (el) el.innerHTML = qBarHtml(); await refreshQs(); S.trayKey = null; renderTray();
+  q.answered = { pick }; (S.qAns || (S.qAns = {}))[q.rel + '|' + q.topic] = q.answered; if (S.q && S.q.rel === q.rel) S.q.answered = q.answered; const el = $('#qbar'); if (el) el.innerHTML = qBarHtml(); await refreshQs(); S.trayKey = null; renderTray();
+  if (r.next === q.rel) { toast(`Now this song's ${q.topic === 'tempo' ? 'Drop' : 'next'} question.`, 3000); return loadQ(q.rel); }
   toast(r.type_done ? `That was the last question of this type. The app is learning from your answers; the result shows in ❓ Questions.` : `Answer kept (the song isn't confirmed). Next question › when you're ready.`, 5000);
 }
 document.addEventListener('click', async (e) => {

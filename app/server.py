@@ -81,7 +81,7 @@ class H(BaseHTTPRequestHandler):
                 self._json(QU.state(q.get("prefix", "")))
             elif u.path == "/api/question":
                 import questions as QU
-                self._json(QU.question(q["rel"]) or {})
+                self._json(QU.question(q["rel"], q.get("prefix")) or {})
             elif u.path == "/api/damaged.csv":
                 b = E.damaged_csv().encode()
                 self.send_response(200)
@@ -207,7 +207,7 @@ class H(BaseHTTPRequestHandler):
                 if act == "build":
                     self._json(QU.build(pre))
                 elif act == "answer":
-                    self._json(QU.answer(body["rel"], body["pick"], body.get("value")))
+                    self._json(QU.answer(body["rel"], body["pick"], body.get("value"), body.get("prefix")))
                 elif act in ("use", "keep", "more"):
                     self._json(getattr(QU, act)(pre, body["key"]))
                 elif act == "reset":
