@@ -1374,10 +1374,34 @@ function padsHtml() {
   return PADS.map(([id, lab], k) => { const t = padTarget(id), key = PAD_KEYS[k].toUpperCase();
     if (!id) return '<div class="pad off" aria-hidden="true"></div>';
     const dark = t && /^#1/i.test(t.c) ? '#fff' : '#111';
-    return `<button class="pad ${t ? '' : 'off'} ${S.pad === id ? 'hit' : ''}" data-pad="${id}" ${t ? '' : 'disabled'} title="${lab}${t ? ' · ' + bar(t.b0) + ' (' + fmtBeat(t.b0) + ')' : ' · not in this song'} · key ${key}" style="${t ? `background:${t.c};color:${dark}` : ''}"><b>${lab}</b></button>`; }).join('');
+    return `<button class="pad ${t ? '' : 'off'} ${S.pad === id ? 'hit' : ''}" data-pad="${id}" ${t ? '' : 'aria-disabled="true"'} title="${lab}${t ? ' · ' + bar(t.b0) + ' (' + fmtBeat(t.b0) + ')' : ' · not in this song'} · ${key} jumps there, ⌘⌥${key} sets it at the play point (or from the selection)" style="${t ? `background:${t.c};color:${dark}` : ''}"><b>${lab}</b></button>`; }).join('');
 }
+// ⌘⌥ + a pad key sets that marker at the play point, or that loop/fill from the selection (Andy 23:12)
+function padSet(id) {
+  if (!id || !S.warp) return; const lab = PADS.find((p) => p[0] === id)[1], bl = barLen(), sr = S.selRange && S.selRange[1] > S.selRange[0] ? S.selRange : null;
+  const at = S.playing && S.playBeat != null ? S.playBeat : (S.cursor ?? S.p0 + S.span / 2);
+  if (['intro', 'pickup', 'drop', 'section'].includes(id)) {
+    let b = id === 'pickup' ? Math.round(at * 4) / 4 : Math.round(at); if (id === 'section') b = Math.round(b / bl) * bl;
+    let k = S.warp.findIndex((m) => Math.abs(m[0] - b) < 0.05); if (k < 0) { addWarpAt(b); k = S.warp.findIndex((m) => Math.abs(m[0] - b) < 0.05); } if (k < 0) return;
+    if (id === 'drop') { set111(k); autoGrid(); } else if (id === 'section') labelSection(k); else labelMarker(k, id === 'pickup' ? 'pickup' : 'downbeat');
+    return toast(`${lab} set at ${fmtBeat(id === 'drop' ? 0 : b)}`);
+  }
+  let a0, a1;
+  if (sr) { a0 = sr[0]; a1 = sr[1]; }
+  else if (id[0] === 'f') { const bar = Math.floor(at / bl) * bl, kind = id.slice(1); a0 = kind === 'off' ? (Math.abs(at * 2 - Math.round(at * 2)) < 1e-6 && at % 1 ? at : Math.floor(at) + 0.5) : bar + (+kind - 1); a1 = bar + bl; }
+  else { a0 = Math.floor(at / bl) * bl; a1 = a0 + bl * (+((S.settings || {}).sectionBars) || 8); }
+  if (id[0] !== 'f') { a0 = Math.round(a0 / bl) * bl; a1 = Math.max(a0 + bl, Math.round(a1 / bl) * bl); }
+  const nid = id[0] === 'f' ? setRegion('f' + fillKind(a0), a0, a1) : setRegion(id, a0, a1);
+  S.sel = 'rg'; S.selRegion = nid; S.selRange = null; draw(); updateHdr();
+  toast(`${id[0] === 'f' ? fillTag(fillKind(a0)) : lab} set from ${fmtBeat(a0)} to ${fmtBeat(a1)}`);
+}
+addEventListener('keydown', (e) => {
+  if (!(e.metaKey || e.ctrlKey) || !e.altKey || !S.full || e.target.matches?.('input,select,textarea')) return;
+  const i = PAD_KEYS.indexOf((e.code || '').replace('Key', '').toLowerCase()); if (i < 0 || !PADS[i][0]) return;
+  e.preventDefault(); e.stopImmediatePropagation(); padSet(PADS[i][0]);
+}, true);
 function renderPads() { const el = $('#pads'); if (!el) return; const h = padsHtml(); if (el._h !== h) { el.innerHTML = h; el._h = h; } }
-document.addEventListener('click', (e) => { const b = e.target.closest('.pad[data-pad]'); if (b && !b.disabled) padHit(b.dataset.pad); });
+document.addEventListener('click', (e) => { const b = e.target.closest('.pad[data-pad]'); if (!b) return; if (e.metaKey && e.altKey) padSet(b.dataset.pad); else padHit(b.dataset.pad); });
 function introBeat() { const m = Object.assign({}, S.info.mark || {}, S.edit); if (m.intro_time == null || m.intro === 'none') return null; return beatAt(m.intro_time); }
 function markerList() {
   const out = [{ id: 'drop', label: 'Drop', at: S.warp && !S.dispPts ? 0 : beatAt(dropTime()), c: LABC.drop }];
