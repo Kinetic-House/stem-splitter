@@ -463,12 +463,37 @@ def _drop_parts(song: Path, beats, downs):
     import numpy as np
     aps = _aps()
     ph = int(np.argmin(abs(beats - downs[len(downs) // 2]))) % 4 if len(downs) else 0
+    if DROP_PHASE_FIX:
+        ph = _entry_phase(song, beats, ph)
     bars = beats[ph::4]
     parts = []
     for tag, band in (("drm", None), ("drm", (20, 150)), ("ton", (20, 150)), ("ton", (150, 8000)), ("vox", None)):
         f = stem_path(song, tag)
         parts.append(np.clip(aps.stem_bar_levels(f, bars, band), 0, 1) if f else np.zeros(len(bars) - 1))
     return bars, np.vstack(parts)
+
+
+DROP_PHASE_FIX = True   # Andy 2026-12-12 05:58 (Love and Happiness, Crosscut Saw...): bars counted from the wrong beat
+DROP_STEADY = True      # a steady groove with every part in, however sparse (Dr. Feelgood), is the Drop
+DROP_BUILD = True       # a build-up: the Drop is where the full kit lands, not where the build starts (Can't Get Enough)
+
+
+def _entry_phase(song, beats, ph0):
+    """Which beat is the 1: parts come in and sections change on the 1, so the right phase is where the stems' level
+    steps up the most (summed rises of drums, kick, bass and other from one beat to the next). Ties keep ph0."""
+    import numpy as np
+    aps = _aps()
+    rise = np.zeros(4)
+    for tag, band in (("drm", None), ("drm", (20, 150)), ("ton", (20, 150)), ("ton", (150, 8000))):
+        f = stem_path(song, tag)
+        if not f:
+            continue
+        lv = np.clip(aps.stem_bar_levels(f, beats, band), 0, 2)  # per beat
+        d = np.maximum(np.diff(lv), 0)  # rise into beat k+1
+        for k, v in enumerate(d):
+            rise[(k + 1) % 4] += v
+    best = int(np.argmax(rise))
+    return best if rise[best] > 1.15 * rise[ph0] else ph0
 
 
 def _pick_drop(bars, P, prm):
@@ -478,6 +503,23 @@ def _pick_drop(bars, P, prm):
     dens = P[:4].sum(axis=0)
     ok = (dens >= prm["dens"] * np.median(dens)) & (P[0] >= prm["drm"]) & (P[1] >= prm["kick"]) & (P[2] >= prm["bass"]) & (P[3] >= prm["other"])
     i = next((i for i in range(len(ok) - 3) if ok[i] and ok[i:i + 4].sum() >= 3), 0)
+    if DROP_STEADY:  # every part in from early on and steady for 8 bars, however sparse: that groove is the Drop
+        pres = (P[0] >= 0.2) & (P[1] >= 0.25) & (P[2] >= 0.25) & (P[3] >= 0.25)
+        for k in range(0, i):
+            w = slice(k, k + 8)
+            if k + 8 <= len(dens) and pres[w].sum() >= 7 and float(np.std(dens[w])) < 0.25 * float(np.mean(dens[w])) \
+                    and float(np.mean(dens[w])) >= 0.35 * float(np.median(dens)):
+                i = k
+                break
+    if DROP_BUILD:  # a build-up: move on to where the full kit lands (the biggest drum step within 6 bars)
+        best, bj = 0.0, None
+        for j in range(i + 1, min(i + 7, len(dens))):
+            step = float(P[0, j] - P[0, j - 1]) + float(P[1, j] - P[1, j - 1])
+            if P[0, j] >= 0.9 and P[1, j] >= 0.9 and step >= 0.5 and step > best \
+                    and float(np.mean(dens[j:j + 4])) >= float(np.max(dens[i:j])):
+                best, bj = step, j
+        if bj is not None and float(np.mean(dens[i:bj])) < 0.85 * float(np.mean(dens[bj:bj + 4])):
+            i = bj
     flat = float(np.std(dens[: max(8, len(dens) // 3)])) < 0.15 * max(1e-6, float(np.median(dens)))
     return i, bool(flat and i <= 1)
 
@@ -1574,16 +1616,20 @@ def _drop_and_clips(s, r, marks, answers):
                 shutil.copy2(asd, bk / f"{s.name}.{int(time.time())}.analysis.asd")
                 asd.unlink()
             m = marks.get(s.stem, {})
-            band_bar1 = False
+            band_bar1, sec = False, None
             if m.get("confirmed") and m.get("drop") is not None:
                 t, how, flat = float(m["drop"]), "marked by Andy", False
             else:
                 t, how, flat = suggest_drop(s, b, d)
                 band_bar1 = False
-                if flat:  # Andy 2026-12-12 05:30: the whole band plays from bar 1 -> the Drop is where the singing lands
+                sec = None
+                if flat:
+                    # Andy 2026-12-12 06:00 (replaces 05:30): the band grooving from the start (after any short pickup)
+                    # IS the Drop, and where the singing lands is the Section marker. No "no clear Drop" flag.
                     vt = vocal_drop(s, b, d)
-                    if vt is not None:
-                        t, how, flat, band_bar1 = vt, "first vocal line", False, True
+                    flat = False
+                    if vt is not None and vt > t + 1.0:
+                        sec = vt
                 save_mark(s, drop=round(t, 4), drop_how=how, confirmed=False)
             try:  # Andy 2026-12-12 05:38: a sparse intro that throws the beat finder is gridded straight back from the Drop
                 sb = straight_before_drop(b, t)
@@ -1602,6 +1648,8 @@ def _drop_and_clips(s, r, marks, answers):
             write_full_warp(s, t, half)
             if not (m.get("confirmed") and m.get("drop") is not None) and band_bar1:
                 _intro_bar1(s, b, d, t)
+            if not (m.get("confirmed") and m.get("drop") is not None) and sec is not None:
+                _auto_section(s, b, t, sec)
             flags += _drop_flags(s, b, d, t, how, flat)
         else:
             _log(f"keep existing warp: {s.name}")
@@ -1718,6 +1766,17 @@ def vocal_drop(s, beats, downs, lead_beats=2.0):
     if b0 - bar_b >= lead_beats and k + 1 < len(dn):
         k += 1
     return float(dn[k])
+
+
+def _auto_section(s, beats, drop_t, sec_t):
+    """Andy 2026-12-12 06:00: where the singing lands (a whole number of bars after the Drop) is the Section marker."""
+    import numpy as np
+    bt = np.asarray(beats, float)
+    kb = int(np.argmin(abs(bt - sec_t))) - int(np.argmin(abs(bt - drop_t)))
+    kb = int(round(kb / 4) * 4)
+    if kb >= 4:
+        save_mark(s, section=[float(kb), round(float(sec_t), 4)])
+        _log(f"{s.name}: Section at the first vocal line ({kb // 4} bars after the Drop)")
 
 
 def _intro_bar1(s, beats, downs, drop_t):
@@ -1841,10 +1900,10 @@ def _auto_pickup(s, beats, drop_t):
     bt = np.asarray(beats, float)
     i0 = int(np.argmin(abs(bt - drop_t)))
     idx = np.arange(len(bt)) - i0
-    if i0 < 4:
-        return
-    tb = lambda b: float(np.interp(b, idx, bt))  # noqa: E731
-    beat_s = tb(0) - tb(-1)
+    P = float(np.median(np.diff(bt[i0:i0 + 9]))) if len(bt) > i0 + 2 else 0.5
+    # the bar before the Drop, extrapolated at the groove's beat when the song starts less than a bar before it
+    tb = lambda b: float(np.interp(b, idx, bt)) if i0 + b >= 0 else float(bt[i0] + b * P)  # noqa: E731
+    beat_s = P
     bar0, lo, hi = tb(-4), tb(-(4 - PICKUP_FROM)) - 0.25 * beat_s, tb(-0.25)
     ent = []
     for typ in ("drm", "ton", "vox"):
@@ -1854,7 +1913,7 @@ def _auto_pickup(s, beats, drop_t):
         pk = aps._peak50(f)
         thr = 10 ** (aps.START_DB.get(typ, -40.0) / 20)
         on = pk >= thr
-        a, z = int(bar0 / 0.05), int(hi / 0.05)
+        a, z = int(max(0.0, bar0) / 0.05), int(hi / 0.05)
         for k in range(max(a, int(lo / 0.05)), min(z + 1, len(on))):
             if on[k]:
                 if not on[a:k].any() and on[k:k + 10].sum() >= 2:  # quiet in the bar until here, then really in
@@ -1862,7 +1921,8 @@ def _auto_pickup(s, beats, drop_t):
                 break
     if not ent:
         return
-    b = float(np.interp(min(ent), bt, idx))
+    te = min(ent)
+    b = float(np.interp(te, bt, idx)) if te >= bt[0] else float((te - bt[i0]) / P)
     hb = min(-0.5, max(-(4 - PICKUP_FROM), round(b * 2) / 2))
     t = tb(hb)
     save_mark(s, intro="pickup", intro_time=round(t, 4), intro_beat=hb, intro_how="pickup finder")
