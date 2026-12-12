@@ -118,7 +118,7 @@ def _write(f: Path, obj):
     tmp.replace(f)
 
 
-PRESET_KEYS = ("answers", "markerEvery", "driftMs", "offDrumsMs", "gainWarnDb", "loopOn", "launch", "quant", "velocity", "fillQuant", "fillVelocity", "sections", "sectionBars")
+PRESET_KEYS = ("typeLearned", "answers", "markerEvery", "driftMs", "offDrumsMs", "gainWarnDb", "loopOn", "launch", "quant", "velocity", "fillQuant", "fillVelocity", "sections", "sectionBars")
 
 
 def settings(folder: Path | None = None):
@@ -643,6 +643,51 @@ def groove_params(song=None) -> dict:
     return g
 
 
+# ---------- song types (ADR 0074): how a song opens ----------
+OPENINGS = {"cold": "Cold start", "pickup": "Pickup start", "drums": "Drum intro", "groove": "Grooving intro",
+            "quiet": "Quiet intro", "nodrums": "No drums"}
+
+
+def song_opening(song: Path, beats, drop_t, L=None) -> str:
+    """How the song gets to its Drop, from the saved hearing (cheap): no drums (the drum stem is silent), cold start
+    (under a beat before the Drop), pickup start (under 2 bars), drum intro (drums without the band), grooving intro
+    (drums and band), quiet intro (no drums before the Drop)."""
+    import numpy as np
+    f = stem_path(song, "drm")
+    if not f or "_Silent" in str(f.parent):
+        return "nodrums"
+    b = np.asarray(beats, float)
+    k = int(np.argmin(abs(b - float(drop_t))))
+    if k <= 1:
+        return "cold"
+    if k < 8:
+        return "pickup"
+    L = L if L is not None else _beat_levels(song, b)
+    drums = float(np.mean(np.asarray(L["drm"][:k]) >= 0.5))
+    band = float(np.mean((np.asarray(L["bass"][:k]) >= 0.4) | (np.asarray(L["other"][:k]) >= 0.4)))
+    if drums >= 0.5:
+        return "groove" if band >= 0.5 else "drums"
+    return "quiet"
+
+
+def learned_for(song: Path) -> dict:
+    """What Andy's answers taught for each song type in this song's folder preset: {opening: {drop, section, feel}}."""
+    return settings(song.parent).get("typeLearned") or {}
+
+
+def groove_for(song: Path, beats, t, L=None) -> dict | None:
+    """The groove finder's numbers Andy's Drop answers taught for this song's type, or None (use the usual ones)."""
+    lr = learned_for(song)
+    if not lr or t is None:
+        return None
+    try:
+        op = song_opening(song, beats, t, L)
+    except Exception:  # noqa: BLE001
+        return None
+    g = (lr.get(op) or {}).get("drop")
+    return {**groove_params(), **g} if g else None
+
+
 def _groove_drop(beats, downs, L, phase=None, every=False, g=None):
     """The first downbeat (the beat finder's bar phase, or 2 beats off it: it often counts half a bar wrong) where:
     - a kick lands on the 1 and the drums play;
@@ -724,7 +769,12 @@ def suggest_drop(song: Path, beats, downs):
         import numpy as np
         dph = {int(np.argmin(abs(np.asarray(beats) - x))) % 4 for x in list(downs)[:3]}
         # Andy 2026-12-12 06:53: chords are one more voice; they only get a say when the bar finder disagrees with itself
-        k = _groove_drop(beats, downs, _beat_levels(song, beats), _chord_phase(song, beats) if len(dph) > 1 else None)
+        L = _beat_levels(song, beats)
+        cp = _chord_phase(song, beats) if len(dph) > 1 else None
+        k = _groove_drop(beats, downs, L, cp)
+        g = groove_for(song, beats, beats[k] if k is not None else dens, L)  # ADR 0074: this song type's own numbers
+        if g:
+            k = _groove_drop(beats, downs, L, cp, g=g)
         if k is not None:
             DROP_SEEN[str(song)]["groove"] = float(beats[k])
             return float(beats[k]), "groove finder", flat
@@ -830,8 +880,12 @@ def drop_pile(song: Path, beats, t: float, how: str, flags: list, section) -> di
             worse(2, f)
         else:
             worse(1, f)
+    try:
+        opening = song_opening(song, b, t)
+    except Exception:  # noqa: BLE001
+        opening = None
     return {"pile": ["easy", "check", "hard"][level], "pile_why": why, "choices": choices[:3],
-            "sec_choices": sec_choices[:3]}
+            "sec_choices": sec_choices[:3], "opening": opening}
 
 
 # ---------- learning from Andy's Drops ----------
@@ -2638,7 +2692,14 @@ SECTION_BAND = "stems+chords"   # Andy 2026-12-12 07:47: band change = drum/tona
 
 def find_section(s, beats, downs, drop_t, max_bars=40):
     """The Section: the earliest of its three clues (see section_clues)."""
-    c = [v for v in section_clues(s, beats, downs, drop_t, max_bars).values() if v is not None]
+    cl = section_clues(s, beats, downs, drop_t, max_bars)
+    c = [v for v in cl.values() if v is not None]
+    try:  # ADR 0074: Andy's Section answers taught which clue to trust for this song type
+        pref = (learned_for(s).get(song_opening(s, beats, drop_t)) or {}).get("section")
+    except Exception:  # noqa: BLE001
+        pref = None
+    if pref and cl.get(pref) is not None:
+        return cl[pref]
     return min(c) if c else None
 
 

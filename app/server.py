@@ -74,6 +74,12 @@ class H(BaseHTTPRequestHandler):
                 import bakeoff
                 self._json({**{k: v for k, v in bakeoff.STATE.items()}, "answers": len(E.answer_key()),
                             "tomark": E.to_mark(q.get("rel", ""))})
+            elif u.path == "/api/questions":
+                import questions as QU
+                self._json(QU.state(q.get("prefix", "")))
+            elif u.path == "/api/question":
+                import questions as QU
+                self._json(QU.question(q["rel"]) or {})
             elif u.path == "/api/damaged.csv":
                 b = E.damaged_csv().encode()
                 self.send_response(200)
@@ -193,6 +199,19 @@ class H(BaseHTTPRequestHandler):
                 self._json(E.cut_predict(body["rel"]))
             elif u.path == "/api/confirm-easy":
                 self._json(E.confirm_easy(body.get("rels", [])))
+            elif u.path.startswith("/api/questions/"):
+                import questions as QU
+                act, pre = u.path.rsplit("/", 1)[1], body.get("prefix", "")
+                if act == "build":
+                    self._json(QU.build(pre))
+                elif act == "answer":
+                    self._json(QU.answer(body["rel"], body["pick"], body.get("value")))
+                elif act in ("use", "keep", "more"):
+                    self._json(getattr(QU, act)(pre, body["key"]))
+                elif act == "reset":
+                    self._json(QU.reset(pre))
+                else:
+                    self._json({"error": "unknown"})
             elif u.path == "/api/round/start":
                 import bakeoff
                 self._json(bakeoff.run_round())

@@ -205,9 +205,12 @@ def redecide(rel: str) -> bool:
     if not x:
         return False
     t = decide(x, E.groove_params())
+    g = E.groove_for(s, x["b"], t, x["L"])  # ADR 0074: this song type's own numbers, once Andy's answers taught them
+    if g:
+        t = decide(x, g)
     b, d = x["b"], x["d"]
     old = m.get("drop")
-    k = E._groove_drop(b, d, x["L"], None)
+    k = E._groove_drop(b, d, x["L"], None, g=g)
     E.DROP_SEEN[str(s)] = {"groove": None if k is None else float(b[k]), "density": x["density"], "vocal": x["vocal"]}
     try:
         sec = E.find_section(s, b, d, t)
