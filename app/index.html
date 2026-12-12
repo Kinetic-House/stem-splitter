@@ -136,11 +136,17 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #tuner table{border-collapse:collapse;font-size:12px;margin-top:10px;width:100%}
 #tuner td,#tuner th{padding:3px 6px;border-bottom:1px solid #333;text-align:left;white-space:nowrap}
 #tuner .ok{color:#8fd18f}#tuner .no{color:#ff8f8f}#tuner .up{background:rgba(80,160,80,.18)}#tuner .down{background:rgba(200,70,70,.2)}
-#settings .grid{display:grid;grid-template-columns:repeat(5,minmax(190px,1fr));gap:8px;padding:10px;min-width:980px;align-items:start}
-.card{background:#2e2e2e;border-radius:3px;padding:8px;display:flex;flex-direction:column;gap:6px}
-.card h3{margin:0;font-size:12px;color:#eee}.card h3 span{color:#ffa529}
-.card label{display:grid;grid-template-columns:100px minmax(0,1fr);align-items:center;gap:6px;font-size:11px;color:#a3a3a3}
+#settings .grid{display:grid;grid-template-columns:repeat(3,minmax(290px,1fr)) minmax(300px,1.1fr);gap:12px;padding:12px 14px 16px;min-width:1220px;align-items:start}
+#settings .col{display:flex;flex-direction:column;gap:12px}#settings .scope{grid-column:1/4;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#777;border-bottom:1px solid #3a3a3a;padding-bottom:4px;margin-bottom:-4px}#settings .scope+.scope{grid-column:4/5}
+.card{background:#2e2e2e;border-radius:4px;padding:12px 14px 14px;display:flex;flex-direction:column;gap:8px}
+.card h3{margin:0 0 2px;font-size:14px;font-weight:600;color:#f0f0f0}.card h3 span{color:#ffa529;margin-right:4px}
+.card h4{margin:10px 0 0;padding-top:10px;border-top:1px solid #3a3a3a;font-size:10px;letter-spacing:.06em;color:#9a9a9a;text-transform:uppercase;font-weight:600}
+.card h3+h4,.card h3+p+h4{border-top:0;padding-top:0;margin-top:2px}
+.card label{display:grid;grid-template-columns:minmax(0,1fr) 140px;align-items:center;gap:10px;font-size:12px;color:#c8c8c8;line-height:1.3}
+.card label>select,.card label>span>select,.card label select.sel{width:100%;min-width:0}
+.card label input[type=number]{width:64px!important}
 .card p{margin:0;color:#8f8f8f;font-size:11px}
+.card.wide label{grid-template-columns:minmax(0,1fr) 150px}
 .ex{font:11px/1.6 ui-monospace,Menlo,monospace;color:#ffd27a;background:#222;border-radius:3px;padding:6px;white-space:pre-wrap}
 #toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#333;border:1px solid #555;color:#eee;padding:8px 14px;border-radius:4px;display:none;z-index:50;max-width:80vw}
 </style>
@@ -594,7 +600,7 @@ function renderSettings() {
   const slider = (fam, k) => { const rg = (P.ranges[fam] || {})[k] || [0, 1], lo = Math.min(...rg), hi = Math.max(...rg), st = fam === 'intro' && k === 'run' ? 1 : fam === 'start' && k !== 'pickup' ? 1 : (hi - lo) / 40;
     if (fam === 'fill' && k === 'on') return `<label>${TUNE_LABELS[fam][1][k]}<input type="checkbox" data-p="${fam}.${k}" ${pr[fam][k] ? 'checked' : ''}></label>`;
     return `<label title="${esc(fam + '.' + k)}">${TUNE_LABELS[fam][1][k]}<span style="display:flex;gap:4px;align-items:center"><input type="range" min="${lo}" max="${hi}" step="${st}" value="${pr[fam][k]}" data-p="${fam}.${k}" style="flex:1;min-width:0"><span class="v" data-fmt="${fam}.${k}" style="width:44px;text-align:right">${tuneFmt(fam, k, +pr[fam][k])}</span></span></label>`; };
-  const fam = (f, keys) => `<h4 style="margin:8px 0 2px;font-size:11px;color:#aaa;text-transform:uppercase">${TUNE_LABELS[f][0]}</h4>${TUNE_HINTS[f] ? `<p>${esc(TUNE_HINTS[f])}</p>` : ''}${keys.map((k) => slider(f, k)).join('')}`;
+  const fam = (f, keys) => `<h4>${TUNE_LABELS[f][0]}</h4>${TUNE_HINTS[f] ? `<p>${esc(TUNE_HINTS[f])}</p>` : ''}${keys.map((k) => slider(f, k)).join('')}`;
   const PICK = [[2, 'beat 3+'], [2.5, 'the & of 3+'], [3, 'beat 4+'], [3.5, 'the & of 4']];
   const lessons = sc.songs.map((r) => { const v = Object.values(r.rules || {}); const ok = v.filter((x) => x.ok).length;
     return `<div style="display:flex;gap:6px;font-size:11px;padding:1px 0"><button class="ltab" data-open="${esc(r.rel)}" style="flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(r.song)}">${esc(r.song.replace(/\.(flac|wav)$/i, ''))}</button><span style="color:${ok === v.length ? '#8fd18f' : '#ffd27a'}">${ok}/${v.length}</span></div>`; }).join('');
@@ -609,27 +615,26 @@ function renderSettings() {
       ${P.rerun ? `<button class="tb go" id="prerun" title="Re-run the Drop, warp and clips of the open folder's unconfirmed songs with this preset (other folders are never touched). Songs you confirmed are never touched; old warps go to the history.">Re-run ${P.rerun} unconfirmed song${P.rerun === 1 ? '' : 's'} in ${esc((P.folder || '').split('/').pop())}</button>` : ''}
       <button class="tb" id="setclose" aria-label="Close">✕</button></div>
     <div class="grid">
+    <div class="scope">This folder's preset</div><div class="scope">App-wide</div>
     <div class="card"><h3><span>1</span> Beat finder</h3><p>Finds where the Drop, Intro and Fill land. Songs you tap Teach on are its lessons, and it sets its own numbers from them.</p>
-      <h4 style="margin:10px 0 2px;font-size:11px;color:#aaa;text-transform:uppercase">Lessons · ${sc.of ? `right on ${sc.right} of ${sc.of}` : 'none yet'}</h4>
+      <h4>Lessons · ${sc.of ? `right on ${sc.right} of ${sc.of}` : 'none yet'}</h4>
       ${lessons || '<p class="keep">Open a song, check its Drop, and tap Teach. It shows here.</p>'}
       <button class="tb" id="prefit" ${sc.songs.length ? '' : 'disabled'} title="Find the numbers that get the most lessons right">Re-fit to lessons</button>
       <details style="margin-top:8px"${S.fineOpen ? ' open' : ''} id="finetune"><summary style="cursor:pointer;color:#aaa;font-size:12px">Fine-tune (Teach sets these)</summary>
       ${fam('drop', Object.keys(TUNE_LABELS.drop[1]))}${fam('intro', Object.keys(TUNE_LABELS.intro[1]))}${fam('fill', ['on', 'ratio'])}</details></div>
-    <div class="card"><h3><span>2</span> Grid</h3><p>Finds the beats and the tempo. Listens for the backbeat (snare on 2 and 4) to decide 70 vs 140 BPM and swing mix-ups.</p>
+    <div class="col"><div class="card"><h3><span>2</span> Grid</h3><p>Finds the beats and the tempo. Listens for the backbeat (snare on 2 and 4) to decide 70 vs 140 BPM and swing mix-ups.</p>
       <label>Warp markers${psel('settings.markerEvery', ['Drift only', 'Every 2 bars', 'Every bar', 'Every 8 bars'], ps.markerEvery || 'Every 2 bars')}</label><p>Pinned to the kick on the 1. Bars with no clear hit are skipped.</p>
       <label>Let the band drift up to<span>${num('settings.driftMs', ps.driftMs ?? 30, 5, 100)} ms</span></label><p>Then that bar's 1 gets its own warp marker. For live drummers who push and pull.</p>
       <label>Flag the song if the grid misses the drums by<span>${num('settings.offDrumsMs', ps.offDrumsMs ?? 20, 5, 100)} ms</span></label><p>So you only check songs that would sound flammed against a click.</p>
-      <h4 style="margin:10px 0 2px;font-size:11px;color:#aaa;text-transform:uppercase">App-wide</h4>
-      <label>Watched folders start${sel('watchStart', ['On', 'Off'], s.watchStart || 'On')}</label>
-      <label>Pick up after a restart${sel('autoResume', ['On', 'Off'], s.autoResume || 'On')}</label></div>
+</div>
     <div class="card"><h3><span>3</span> Stems</h3><p>Drums, vocals and tonal (everything else), as FLAC. Every stem uses the full song's warp, so they stay locked together. Each stem's clip starts on the first bar where it gets louder than:</p>
       ${['drm', 'ton', 'vox'].map((t) => `<label><b style="color:${TAGC[t]}">(${t})</b><span>${num('start.' + t, pr.start[t], -60, -5)} dB</span></label>`).join('')}
-      <label>Warn if a stem is quieter than usual by${psel('settings.gainWarnDb', [6, 12, 18], ps.gainWarnDb ?? 12)}</label><p>dB, compared with the same stem in other songs in this folder. Catches near-empty stems.</p></div>
+      <label>Warn if a stem is quieter than usual by${psel('settings.gainWarnDb', [6, 12, 18], ps.gainWarnDb ?? 12)}</label><p>dB, compared with the same stem in other songs in this folder. Catches near-empty stems.</p></div></div>
     <div class="card"><h3><span>4</span> Clips</h3>
       ${[['drm', 'Drum clips start', [['drop', 'On the Drop (1.1.1)'], ['intro', 'On the Intro'], ['first', 'First hit\'s bar']]],
          ['vt', 'Vocal and tonal clips start', [['first', 'Their first note\'s bar'], ['drop', 'On the Drop (1.1.1)'], ['intro', 'On the Intro']]],
          ['feel', 'Felt tempo', [['auto', 'As it feels'], ['half', 'Always half time']]]].map(([k, l, o]) => `<label>${l}<select class="sel" data-p="settings.answers.${k}">${o.map(([v, t]) => `<option value="${v}" ${((ps.answers || {})[k] || o[0][0]) === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`).join('')}
-      <h4 style="margin:10px 0 2px;font-size:11px;color:#aaa;text-transform:uppercase">Pickup</h4>
+      <h4>Pickup</h4>
       <p>A lead-in before the 1: a drum pickup, a "Yeah!", a horn stab.</p>
       <label>It's a pickup if it starts on<select class="sel" data-p="start.pickup">${PICK.map(([v, t]) => `<option value="${v}" ${+pr.start.pickup === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       <label>Clip starts<select class="sel" data-p="settings.answers.pick">${[['next', 'on the next 1'], ['bar', 'on the pickup\'s bar']].map(([v, t]) => `<option value="${v}" ${((ps.answers || {}).pick || 'next') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
@@ -637,7 +642,9 @@ function renderSettings() {
       <label>Loop${psel('settings.loopOn', ['Off', 'On'], ps.loopOn || 'On')}</label>
       ${['ful', 'drm', 'ton', 'vox', 'fill'].map((t) => `<label><span>Launch <b style="color:${(TAGC[t] || COLORS[t])}">(${t})</b></span>${psel('settings.launch.' + t, LAUNCH, (ps.launch || {})[t] || (t === 'fill' ? 'Gate' : 'Trigger'))}</label>`).join('')}
       <label>Quantize${psel('settings.quant', QUANT, ps.quant || 'Global')}</label></div>
-    <div class="card"><h3><span>5</span> Names <span class="mut" style="font-size:11px;font-weight:400">app-wide</span></h3><p>Runs at Export, after review. .asd files move with the audio.</p>${NAME_Q.map(([k, l, o]) => `<label>${l}${sel(k, o, s[k])}</label>`).join('')}<div class="ex">${esc(nameExample(s))}</div></div>
+    <div class="card wide"><h3><span>5</span> App-wide <span class="mut" style="font-size:11px;font-weight:400">same for every folder</span></h3><h4>Names</h4><p>Runs at Export, after review. .asd files move with the audio.</p>${NAME_Q.map(([k, l, o]) => `<label>${l}${sel(k, o, s[k])}</label>`).join('')}<div class="ex">${esc(nameExample(s))}</div>      <h4>Folders</h4>
+      <label>Watched folders start${sel('watchStart', ['On', 'Off'], s.watchStart || 'On')}</label>
+      <label>Pick up after a restart${sel('autoResume', ['On', 'Off'], s.autoResume || 'On')}</label></div>
   </div>`;
   // help lines become an ⓘ on their setting (hover to read), so the panel shows only the settings (Andy 2026-12-12)
   $('#settings').querySelectorAll('.card p:not(.keep)').forEach((p) => {
