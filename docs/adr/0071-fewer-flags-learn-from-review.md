@@ -1,0 +1,32 @@
+# 0071: Fewer flags: run on defaults, learn from review, re-fix similar songs
+
+Date: 2026-12-12. Decided by Andy (decision cards in the app thread).
+
+## Context
+
+The Motown batch ran with no teaching: 2 lessons in total and no groups. It flagged 174 songs on the Drop
+(no clear Drop 123, finders disagree 51), 97 on tempo (38 folds, 37 mismatches with the name's BPM, 21
+Drop tempo, 1 drift), 12 on stems, and 67 damaged files. Of the 37 mismatches, none is x2 or /2;
+28 are about 2/3 or 3/2 of the name's BPM (swing/triplet confusion).
+
+## Decision
+
+1. **Run on defaults, then teach from review.** Nothing pauses before a batch to wait for teaching.
+   The songs Andy fixes while reviewing the flags are the lessons. Folders whose stems already exist skip
+   Split, as now. This replaces the "teach first" pause (batch question `teach`) as the default.
+2. **Confirming an unmoved Drop also teaches the finder** (a "finder was right" lesson), not only a moved Drop.
+3. **Similar songs are re-fixed automatically.** After each Save or Confirm, the app re-finds Drops in
+   the background on *unconfirmed* songs with a very similar error (same flag, same group or close bar-density
+   profile). The app then shows "N songs re-fixed" so Andy can look at or undo them. No re-split.
+4. **Tempo folds aren't flagged.** Half/double is settled by feel detection (70 vs 140); a fold whose grid
+   sits on the drums passes quietly.
+5. **A 2/3 or 3/2 mismatch is re-tracked near the name's BPM**, and feel detection (swing vs straight)
+   picks the tempo. It's flagged only if the feel still can't tell.
+6. **Damaged files aren't flags.** The health check sets them aside before the batch in their own
+   "Replace these files" list (with the download list). They stay refused until replaced.
+
+## Consequences
+
+Expected flags on a Motown-like folder drop from about 350 to the Drop cases left after a few fixes, plus
+real tempo disagreements and stem warnings. A wrong lesson can move other songs' Drops, which is why each
+automatic re-fix shows what changed and can be undone. Confirmed songs are never touched.
