@@ -846,6 +846,42 @@ def cut_fill(song: Path, fill, approved: bool = False):
 SEC_TAGS = {"secA": "tonA", "secB": "tonB"}
 
 
+def cut_predict(rel: str) -> dict:
+    """Cut mode (Andy 2026-12-12 04:27): what the app itself would pick for this song's Fill and tonA/tonB right now,
+    with the current numbers. Nothing is saved; the page shows these as dashed guesses until Andy keeps or moves them."""
+    import soundfile as sf
+    import sections
+    import tuning
+    song = rel_to_path(rel)
+    m = load_marks(song.parent).get(song.stem, {})
+    out = {"fill": None, "secA": None, "secB": None, "why": []}
+    drm = stem_path(song, "drm")
+    if drm and m.get("drop") is not None:
+        try:
+            _, dd, _ = beats_for(song)
+            out["fill"] = tuning.predict_fill({"fill": tuning._drum16(drm, dd), "downs": list(dd)}, tuning.current(song), float(m["drop"]))
+            if not out["fill"]:
+                out["why"].append("no fill: the bar before the Drop isn't busy enough")
+        except Exception as e:  # noqa: BLE001
+            out["why"].append(f"fill finder: {e}")
+    else:
+        out["why"].append("fill finder needs the drum stem and a Drop")
+    g = read_asd(song)
+    if stem_path(song, "ton") and g and len(g.get("markers") or []) >= 2:
+        try:
+            bars = max(1, int(settings(song.parent).get("sectionBars", 8) or 8))
+            y, sr = sf.read(str(song), always_2d=True)
+            r = sections.find(y, sr, g["markers"], bars)
+            if r.get("sure"):
+                out["secA"] = [r["a"][0], r["a"][0] + 4 * bars]
+                out["secB"] = [r["b"][0], r["b"][0] + 4 * bars]
+            else:
+                out["why"].append("tonA/tonB: " + str(r.get("why")))
+        except Exception as e:  # noqa: BLE001
+            out["why"].append(f"section finder: {e}")
+    return out
+
+
 def cut_sections(song: Path, moved: bool = False, find_only: bool = False) -> list:
     """(tonA)/(tonB) loop files (ADR 0073, Andy 2026-12-12): N bars (setting sectionBars, default 8) of the tonal stem
     from the song's calmer and busiest sections, found from the full song (sections.find) on its warp map. Each

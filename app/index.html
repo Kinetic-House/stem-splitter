@@ -832,7 +832,7 @@ function buildTrack() {
     <span style="flex:1"></span>
     
     <span class="grp">
-      <span id="savewrap" style="position:relative;margin-left:6px"><button class="tb go" id="savebtn">Save</button><button class="tb go" id="savemenu" aria-expanded="false" title="What changed, and Revert">▾</button><div id="chglist"></div></span><button class="tb" id="nextbtn" title="Confirm &amp; next: confirm this song (only this song) and open the next flagged one">Confirm ›</button><button class="tb ${S.teachMode ? 'on' : ''}" id="brainbtn" aria-label="Teach mode" aria-pressed="${S.teachMode}" title="Teach mode: shows Fill, tonA and tonB rows under the stems. Set them with ▷ ◁ like a clip's Start and End, Save, then Teach."><svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M7.4 2.3C6.3 1.6 4.8 2 4.4 3.2 3 3.2 2.2 4.6 2.8 5.8 1.7 6.5 1.7 8.2 2.8 8.9 2.3 10.2 3.2 11.6 4.6 11.6 5 12.9 6.4 13.6 7.4 12.9z"/><path d="M8.6 2.3C9.7 1.6 11.2 2 11.6 3.2 13 3.2 13.8 4.6 13.2 5.8 14.3 6.5 14.3 8.2 13.2 8.9 13.7 10.2 12.8 11.6 11.4 11.6 11 12.9 9.6 13.6 8.6 12.9z"/><path d="M4.6 6.2c.9 0 1.5.6 1.5 1.4M11.4 6.2c-.9 0-1.5.6-1.5 1.4M5 9.6c.7-.3 1.4 0 1.7.6M11 9.6c-.7-.3-1.4 0-1.7.6"/></svg></button>${S.teachMode ? `<button class="tb ${(trayOf(S.song) || {}).teachq ? 'on' : ''}" id="toteachq" title="Send this song to the teach tray (library tab 🧠 Teach tray). Learn from all of them there at once.">${(trayOf(S.song) || {}).teachq ? 'In tray ✓' : '→ Teach tray'}</button>` : ''}<button class="tb" id="teachnow" title="Teach the beat finder from this song's saved Drop. You'll be asked before any other song changes.">${i.lesson ? 'Taught ✓' : 'Teach'}</button><span id="teachask"></span>
+      <span id="savewrap" style="position:relative;margin-left:6px"><button class="tb go" id="savebtn">Save</button><button class="tb go" id="savemenu" aria-expanded="false" title="What changed, and Revert">▾</button><div id="chglist"></div></span><button class="tb" id="nextbtn" title="Confirm &amp; next: confirm this song (only this song) and open the next flagged one">Confirm ›</button><button class="tb ${S.teachMode ? 'on' : ''}" id="brainbtn" aria-label="Cut mode" aria-pressed="${S.teachMode}" title="Cut mode: shows the Fill, tonA and tonB rows with what the app predicted. Keep or move them with ▷ ◁, Save, then Teach or send to the teach tray.">${SCISSORS}</button>${S.teachMode ? `<button class="tb ${(trayOf(S.song) || {}).teachq ? 'on' : ''}" id="toteachq" title="Send this song to the teach tray (library tab 🧠 Teach tray). Learn from all of them there at once.">${(trayOf(S.song) || {}).teachq ? 'In tray ✓' : '→ Teach tray'}</button>` : ''}<button class="tb" id="teachnow" title="Teach the beat finder from this song's saved Drop. You'll be asked before any other song changes.">${i.lesson ? 'Taught ✓' : 'Teach'}</button><span id="teachask"></span>
     </span>
     ${i.beats_error ? `<span style="color:#ff9b9b">Beats: ${esc(i.beats_error)}</span>` : ''}
     </div>
@@ -1443,7 +1443,7 @@ function draw() {
   if (S.view !== 'Full') for (const s of S.info.stems) if (s.tag !== 'fill') { const x = Math.round(beatToX(clipStart(s.tag), W)); if (x >= 0 && x <= W) { g.fillStyle = COLORS[s.tag]; g.fillRect(x, 0, 2, 10); } }
   // fill box
   const m = Object.assign({}, S.info.mark || {}, S.edit);
-  if (m.fill) { const a = beatToX(beatAt(m.fill[0]), W), b = beatToX(beatAt(m.fill[1]), W); g.fillStyle = 'rgba(120,170,255,.14)'; g.fillRect(a, 0, b - a, H); g.strokeStyle = '#7fb2ff'; g.strokeRect(a + .5, .5, b - a - 1, H - 1); }
+  if (m.fill && S.teachMode) { const a = beatToX(beatAt(m.fill[0]), W), b = beatToX(beatAt(m.fill[1]), W); g.fillStyle = 'rgba(120,170,255,.14)'; g.fillRect(a, 0, b - a, H); g.strokeStyle = '#7fb2ff'; g.strokeRect(a + .5, .5, b - a - 1, H - 1); }
   // (tonA)/(tonB) section boxes (ADR 0073): drag the tab at the bottom to move a box by whole bars; Save re-cuts it
   for (const [k, lab] of SEC_BOX) if (m[k]) { const a = beatToX(+m[k][0], W), b = beatToX(+m[k][1], W); if (b < 0 || a > W) continue;
     g.fillStyle = 'rgba(255,213,0,.06)'; g.fillRect(a, 0, b - a, H); g.strokeStyle = 'rgba(255,213,0,.55)'; g.setLineDash([4, 3]); g.strokeRect(a + .5, .5, b - a - 1, H - 1); g.setLineDash([]);
@@ -1783,18 +1783,30 @@ addEventListener('beforeunload', (e) => { if (S.dirty) { e.preventDefault(); e.r
 })();
 addEventListener('resize', () => placeLoopsBtn());
 
-// Teach mode (Andy 2026-12-12 04:07): the brain in the waveform header shows Fill, tonA and tonB rows under the stem
+// Cut mode (Andy 2026-12-12 04:07, renamed 04:27; scissors, was a brain): the button in the waveform header shows Fill, tonA and tonB rows under the stem
 // rows, set with ▷ ◁ flags like a clip's Start/End. Fill is a shade of the drum red; tonA/tonB are shades of the tonal yellow.
 // Save keeps them (Fill and tonA/tonB are cut on the confirmed grid); Teach learns the fill finder from them.
 const RG = { fill: ['Fill', '#ff7aa2'], tonA: ['tonA', '#ffa400'], tonB: ['tonB', '#fff3a6'] };
 S.teachMode = localStorage.getItem('teachMode') === '1';
-function rgGet(t) { const m = M(); if (t === 'fill') return m.fill ? [beatAt(+m.fill[0]), beatAt(+m.fill[1])] : null; const v = m[t === 'tonA' ? 'secA' : 'secB']; return v ? [+v[0], +v[1]] : null; }
+function rgMark(t) { const m = M(); if (t === 'fill') return m.fill ? [beatAt(+m.fill[0]), beatAt(+m.fill[1])] : null; const v = m[t === 'tonA' ? 'secA' : 'secB']; return v ? [+v[0], +v[1]] : null; }
+// what the app predicted for this song (cut mode): shown dashed until Andy keeps or moves it
+function rgPred(t) { const p = S.pred && S.pred.rel === S.song ? S.pred : null; if (!p) return null; const v = p[t === 'fill' ? 'fill' : t === 'tonA' ? 'secA' : 'secB']; return v ? (t === 'fill' ? [beatAt(+v[0]), beatAt(+v[1])] : [+v[0], +v[1]]) : null; }
+const rgCleared = (t) => t === 'fill' ? 'fill' in S.edit && !S.edit.fill : S.edit[t === 'tonA' ? 'secA' : 'secB'] === null; // Andy removed it: don't show the guess again
+function rgGet(t) { return rgMark(t) || (rgCleared(t) ? null : rgPred(t)); }
+function rgWho(t) { const m = M(); if (!rgMark(t)) return rgCleared(t) ? 'removed' : rgPred(t) ? 'guess' : (S.pred && S.pred.rel === S.song ? 'none' : 'wait');
+  if (t === 'fill') return 'fill' in S.edit || m.fill_how !== 'fill finder' ? 'you' : 'app'; return (S.edit.secA !== undefined || S.edit.secB !== undefined || m.sec_by_andy) ? 'you' : 'app'; }
+async function loadPred() { if (!S.song || S.predBusy === S.song || (S.pred && S.pred.rel === S.song)) return; const rel = S.song; S.predBusy = rel;
+  try { const r = await api('/api/cut/predict', { rel }); S.pred = Object.assign(r, { rel }); } catch (x) { S.pred = { rel, why: [String(x.message || x)] }; }
+  S.predBusy = null; if (S.song === rel && S.teachMode) draw(); }
 function rgSet(t, v) { if (t === 'fill') S.edit.fill = v ? [secAt(v[0]), secAt(v[1])] : null; else S.edit[t === 'tonA' ? 'secA' : 'secB'] = v ? [v[0], v[1]] : null; S.dirty = true; }
 function rgRows(W) {
   if (!S.teachMode || !S.info || !S.info.warp) return '';
-  return Object.entries(RG).map(([t, [lab, c]]) => { const v = rgGet(t), a = v && Math.round(beatToX(v[0], W)), b = v && Math.round(beatToX(v[1], W));
-    const fl = (end) => `<svg width="13" height="16" viewBox="0 0 10 12"><path d="${end ? 'M9.25 .75v10.5L.75 6z' : 'M.75 .75v10.5L9.25 6z'}" fill="${c}" stroke="#000" stroke-width="1.2"/></svg>`;
-    return `<div class="cmrow rg" data-rg="${t}" style="background:${c}1c" title="${lab}: ${v ? 'drag ▷ or ◁ to set it, drag the bar to move it, Cmd-click a flag to remove it' : 'click to place it here'}"><span class="rglab" style="color:${c}">${lab}</span>${v ? `<div class="cmspan" style="left:${a}px;width:${Math.max(0, b - a)}px;background:${c}66"></div><div class="cm" data-rgf="0" style="left:${a}px;opacity:1" title="${lab} start ${fmtBeat(v[0])}">${fl(false)}</div><div class="cm end" data-rgf="1" style="left:${b}px;opacity:1" title="${lab} end ${fmtBeat(v[1])}">${fl(true)}</div>` : ''}</div>`; }).join('');
+  loadPred();
+  const WHO = { you: 'yours', app: "app's pick", guess: "app's guess · click to keep", none: 'app found none', wait: 'predicting…', removed: 'removed (Save to keep it off)' };
+  return Object.entries(RG).map(([t, [lab, c]]) => { const v = rgGet(t), who = rgWho(t), g = who === 'guess', a = v && Math.round(beatToX(v[0], W)), b = v && Math.round(beatToX(v[1], W));
+    const fl = (end) => `<svg width="13" height="16" viewBox="0 0 10 12"><path d="${end ? 'M9.25 .75v10.5L.75 6z' : 'M.75 .75v10.5L9.25 6z'}" fill="${g ? 'none' : c}" stroke="${g ? c : '#000'}" stroke-width="1.2"/></svg>`;
+    const why = who === 'none' && S.pred && (S.pred.why || []).find((w) => w.toLowerCase().includes(t === 'fill' ? 'fill' : 'ton'));
+    return `<div class="cmrow rg" data-rg="${t}" style="background:${c}1c" title="${lab}: ${why ? esc(why) + ' · ' : ''}${v ? 'drag ▷ or ◁ to set it, drag the bar to move it, Cmd-click a flag to remove it' : 'click to place it here'}"><span class="rglab" style="color:${c}">${lab} · ${WHO[who]}</span>${v ? `<div class="cmspan" style="left:${a}px;width:${Math.max(0, b - a)}px;background:${g ? 'transparent' : c + '66'};${g ? `outline:1px dashed ${c};outline-offset:-1px` : ''}"></div><div class="cm" data-rgf="0" style="left:${a}px;opacity:1" title="${lab} start ${fmtBeat(v[0])}">${fl(false)}</div><div class="cm end" data-rgf="1" style="left:${b}px;opacity:1" title="${lab} end ${fmtBeat(v[1])}">${fl(true)}</div>` : ''}</div>`; }).join('');
 }
 function onRgPointer(e, row) {
   if (e.button !== 0) return; e.preventDefault(); e.stopPropagation();
@@ -1803,6 +1815,7 @@ function onRgPointer(e, row) {
   const done = () => { draw(); updateHdr(); };
   if (!v) { const len = bar ? 4 * (+((S.settings || {}).sectionBars) || 8) : 1, b = bar ? Math.floor(xToBeat(e.clientX, cm) / 4) * 4 : snapGrid(xToBeat(e.clientX, cm)); rgSet(t, [b, b + len]); return done(); }
   if (f && (e.metaKey || e.ctrlKey)) { rgSet(t, null); return done(); }
+  if (rgWho(t) === 'guess') { rgSet(t, v.slice()); done(); } // clicking the app's guess keeps it
   const b0 = xToBeat(e.clientX, cm);
   const mv = (m) => { const b = xToBeat(m.clientX, cm);
     if (f) { const n = v.slice(); if (f.dataset.rgf === '0') n[0] = Math.min(snap(b), n[1] - minLen); else n[1] = Math.max(snap(b), n[0] + minLen); rgSet(t, n); }
@@ -1813,7 +1826,7 @@ function onRgPointer(e, row) {
 }
 document.addEventListener('click', (e) => { const b = e.target.closest('#brainbtn'); if (!b) return;
   S.teachMode = !S.teachMode; localStorage.setItem('teachMode', S.teachMode ? '1' : '0'); b.classList.toggle('on', S.teachMode); b.setAttribute('aria-pressed', String(S.teachMode)); draw(); const tq = $('#toteachq'); if (tq && !S.teachMode) tq.remove(); else if (!tq && S.teachMode && S.song) $('#teachnow').insertAdjacentHTML('beforebegin', `<button class="tb ${(trayOf(S.song) || {}).teachq ? 'on' : ''}" id="toteachq" title="Send this song to the teach tray (library tab 🧠 Teach tray). Learn from all of them there at once.">${(trayOf(S.song) || {}).teachq ? 'In tray ✓' : '→ Teach tray'}</button>`);
-  if (S.teachMode) toast('Teach mode: set Fill, tonA and tonB with ▷ ◁ in their rows, Save, then Teach.', 5000); });
+  if (S.teachMode) toast('Cut mode: the dashed boxes are what the app predicted. Click to keep, drag ▷ ◁ to fix, Save, then Teach.', 6000); });
 
 // Teach tray (Andy 2026-12-12 04:14): set Fill/tonA/tonB in teach mode, Save, send the song to the tray; learn from all at once there
 document.addEventListener('click', async (e) => {
