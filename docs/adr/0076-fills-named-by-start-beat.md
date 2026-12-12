@@ -70,8 +70,8 @@ name said nothing about how the fill sits in the bar.
 
 - Item 7 adds warp markers that are not on a bar's 1, which the 2026-12-09 warping
   rule ("markers only on bar downbeats") did not allow; fill hits are now the
-  exception, and so are the two ends of tonA/tonB loops. It stays inside the 2026-12-11 warp rule: only the full song's warp is
-  edited and stems inherit it. The markers are added when a song is confirmed (item
+  exception (tonA/tonB pins sit on a bar's 1, so they are not). It stays inside the
+  2026-12-11 warp rule: only the full song's warp is edited and stems inherit it. The markers are added when a song is confirmed (item
   10), so the song's .asd files are rewritten once at that moment.
 
 - The pickup finder hands multi-hit drum pickups to the fill finder; the fill finder
