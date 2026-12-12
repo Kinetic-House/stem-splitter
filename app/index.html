@@ -339,11 +339,11 @@ function renderTray() {
     <div class="ltabs" role="group" aria-label="Show">${tab('all', 'All')}${tab('waiting', 'Waiting')}${tab('unsure', '⚑ Unsure', 'warn')}${tab('ready', 'Ready')}${tab('failed', 'Failed', 'bad')}${tab('damaged', 'Replace these files', 'bad')}${tab('fills', '✂ Fills to approve', 'fill')}${tab('auto', 'Re-fixed', 'fill')}</div>
     <div style="flex:1"></div>
     ${nTicked ? `<span class="mut" style="font-size:11px">${nTicked} ticked · <button class="ltab" id="untick" style="padding:0 4px">clear</button></span>` : ''}
-    <span id="cogslot"></span>
+    <span id="actgrp" style="display:flex;gap:8px;align-items:center"><span id="cogslot"></span>
     <button class="tb primary" id="startbtn" ${run || !nStart ? 'disabled' : ''} title="${nTicked ? 'Runs the ticked songs that are waiting' : 'Runs every waiting song in this folder (subfolders too)'}">Start extracting${nStart ? ' (' + nStart + ')' : ''}</button>
-    <button class="tb" id="moretools" aria-label="More" title="Check keys, Export batch, Clear, Damaged list" style="min-width:30px">⋯</button></div>
+    <button class="tb" id="moretools" aria-label="More" title="Check keys, Export batch, Clear, Damaged list" style="min-width:30px">⋯</button></span></div>
     <div class="lbody" style="flex:1 1 auto;overflow:auto;--cols:${cols};--minw:${colMin(cw)}px">
-    <div class="lrow lhead"><span><input type="checkbox" id="tickall" ${allOn ? 'checked' : ''} aria-label="Tick all shown"></span>${hd('artist', 'Artist')}${hd('title', 'Title')}${hd('key', 'Key')}${hd('bpm', 'BPM')}<span style="position:relative">Tags<i class="colgrip" data-col="tags" title="Drag to resize"></i></span><span>Grid</span><span>Split</span><span>Drop</span><span>Clips</span><span>Name</span><span>Reason</span><span class="pvh"><span class="pvin"><span title="Preview: click a stem. While it plays: ← → other stem, ↑ ↓ other song, 1 / 2 back / ahead 30 s, Space or Esc stops. The metronome plays on the song's grid.">Preview</span><button class="tb ico" id="loopsbtn" ${run || !S.tray.some((x) => x.st === 'done') ? 'disabled' : ''} aria-label="Find tonA/tonB loops" title="Find the (tonA) calm and (tonB) busy loops of the tonal stem for the finished songs (or just the ticked ones). Files are cut once a song is confirmed.">${SCISSORS}</button></span></span></div>
+    <div class="lrow lhead"><span><input type="checkbox" id="tickall" ${allOn ? 'checked' : ''} aria-label="Tick all shown"></span>${hd('artist', 'Artist')}${hd('title', 'Title')}${hd('key', 'Key')}${hd('bpm', 'BPM')}<span style="position:relative">Tags<i class="colgrip" data-col="tags" title="Drag to resize"></i></span><span>Grid</span><span>Split</span><span>Drop</span><span>Clips</span><span>Name</span><span id="reasonhd">Reason</span><span class="pvh"><span class="pvin"><span title="Preview: click a stem. While it plays: ← → other stem, ↑ ↓ other song, 1 / 2 back / ahead 30 s, Space or Esc stops. The metronome plays on the song's grid.">Preview</span><button class="tb ico" id="loopsbtn" ${run || !S.tray.some((x) => x.st === 'done') ? 'disabled' : ''} aria-label="Find tonA/tonB loops" title="Find the (tonA) calm and (tonB) busy loops of the tonal stem for the finished songs (or just the ticked ones). Files are cut once a song is confirmed.">${SCISSORS}</button></span></span></div>
     ${S.libLoading ? '<div class="empty">Loading…</div>' : !S.folder ? '<div class="empty">Pick a folder on the left.</div>' : !rows.length ? '<div class="empty">No songs here.</div>' : rows.map((d) => { const x = trayOf(d.rel);
       return `<div class="lrow ${S.song === d.rel ? 'cur' : ''} ${S.pv && S.pv.rel === d.rel ? 'pvrow' : ''}" data-rel="${esc(d.rel)}" title="${esc(d.name)}"><span><input type="checkbox" data-tick="${esc(d.rel)}" ${tick.has(d.rel) ? 'checked' : ''} aria-label="Tick ${esc(d.title)}"></span><span title="${esc(d.artist)}">${esc(d.artist)}</span><span title="${esc(d.title)}">${esc(d.title)}</span><span>${d.key ? `<span class="key">${esc(d.key)}</span>` : ''}</span><span class="bpm">${d.bpm ? (+d.bpm).toFixed(1) : ''}</span><span class="tags" title="${esc((d.tags || []).join(', '))}">${esc((d.tags || []).join(' · '))}</span>${stepCell(x, 'grid')}${stepCell(x, 'split')}${stepCell(x, 'drop')}${stepCell(x, 'clips')}${stepCell(x, 'name')}<span title="${esc(x ? [...(x.flags || []), x.fill_pending ? 'fill to approve' : ''].filter(Boolean).join('\n') : '')}">${why(x)}</span><span class="pvc"><span class="pvin">${PV_TAGS.map((t) => (t === 'fill' ? '<i class="pvsep"></i>' : '') + (PV_EXTRA[t] && !d[PV_EXTRA[t][0]] ? `<button class="pchip ${t} none" disabled aria-label="${PV_EXTRA[t][1]}" title="${PV_EXTRA[t][1]}">${t}</button>` : `<button class="pchip ${t} ${S.pv && S.pv.rel === d.rel && S.pv.tag === t ? 'on' : ''}" data-pv="${t}" aria-label="Preview ${t}">${t}</button>`)).join('')}</span></span></div>`; }).join('')}</div>`;
   const nb = tray.querySelector('.lbody'); if (nb) nb.scrollTop = top;
@@ -372,6 +372,8 @@ tray.addEventListener('pointerdown', (e) => {
   addEventListener('pointermove', mv); addEventListener('pointerup', up);
 });
 function placeLoopsBtn() { // centred over the fill / tonA / tonB chips (Andy 2026-12-12)
+  { const g = tray.querySelector('#actgrp'), rh = tray.querySelector('#reasonhd'); // Settings / Start / ⋯ end above the Reason column (Andy 2026-12-12)
+    if (g && rh) { g.style.marginRight = '0px'; const gap = g.getBoundingClientRect().right - rh.getBoundingClientRect().right; g.style.marginRight = Math.max(0, gap) + 'px'; } }
   const btn = tray.querySelector('#loopsbtn'), row = tray.querySelector('.lrow:not(.lhead) .pvc'); if (!btn) return;
   const cell = btn.parentElement.getBoundingClientRect();
   if (!row) { btn.style.left = (cell.width * 0.72 - 12) + 'px'; return; }
@@ -1769,6 +1771,7 @@ addEventListener('beforeunload', (e) => { if (S.dirty) { e.preventDefault(); e.r
   try { await loadTree(); } catch (x) { $('#tree').innerHTML = `<div class="empty">${esc(x.message)}</div>`; }
   $('#track').innerHTML = '<div class="empty">Click a song in the library or the tray to see its waveform.</div>';
 })();
+addEventListener('resize', () => placeLoopsBtn());
 </script>
 </body>
 </html>
