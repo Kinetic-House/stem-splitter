@@ -420,6 +420,7 @@ def refit_from_anchor(song: Path, drop_t: float, anchor):
     outside them. Works with or without an Intro."""
     import feel
     kb, ta = float(anchor[0]), float(anchor[1])
+    kb = round(kb / 4) * 4  # Andy 05:12: it sits on a section change, a whole number of bars from the Drop
     if kb == 0 or ta == drop_t:
         return None
     b, d, _ = beats_for(song)
