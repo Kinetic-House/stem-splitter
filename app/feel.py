@@ -118,6 +118,46 @@ def level_jump(beats, win=12):
     return float(beats[j]), float(med[0]), float(med[min(j + 1, len(med) - 1)])
 
 
+def one_level(beats):
+    """Beats at ONE level through the song when the tracker switched level (see level_jump): the fast
+    stretches are thinned to every r-th beat, phase-matched to the slow stretch next to them, then the
+    whole grid is doubled until it's in Andy's 60-180 range. None if the ratio isn't 2 or 3."""
+    b = np.asarray(beats, float)
+    g = np.diff(b)
+    win = 12
+    med = np.array([np.median(g[i:i + win]) for i in range(0, len(g) - win + 1)])
+    lo, hi = med.min(), med.max()
+    r = hi / lo
+    if not any(abs(r / q - 1) < 0.12 for q in (2, 3)):
+        return None
+    r, th = int(round(r)), np.sqrt(lo * hi)
+    slow = np.r_[g > th, False] | np.r_[False, g > th]  # beats touching a slow gap
+    P = float(np.median(g[g > th]))
+    S = b[slow]
+    out = list(S)
+    fast = ~slow
+    idx = np.flatnonzero(fast)
+    if len(idx):
+        runs = np.split(idx, np.flatnonzero(np.diff(idx) > 1) + 1)
+        for run in runs:
+            seg = b[run]
+            near = S[np.argmin(np.abs(S - seg.mean()))]  # nearest slow beat anchors the phase
+            def err(p):
+                c = seg[p::r]
+                return np.abs(((c - near) / P + 0.5) % 1 - 0.5).mean() if len(c) else 9
+            p = min(range(r), key=err)
+            out += list(seg[p::r])
+    out = np.unique(np.round(np.sort(out), 4))
+    keep = np.r_[True, np.diff(out) > 0.5 * P]
+    out = out[keep]
+    while 60 / np.median(np.diff(out)) < 60:
+        out = np.sort(np.r_[out, (out[:-1] + out[1:]) / 2])
+    step = float(np.median(np.diff(out[:8])))  # carry the grid back to where tracking began
+    while out[0] - step >= b[0] - 0.1 * step:
+        out = np.r_[out[0] - step, out]
+    return out
+
+
 def decide(full_path, beats, downs, bpm, drm_path=None):
     """Returns (beats, downs, note) with the tempo settled by feel, or None to leave Beat This's grid as is.
     The note says what was decided; only 'TEMPO MISMATCH' or 'TEMPO OFF' notes become flags."""
@@ -165,8 +205,14 @@ def decide(full_path, beats, downs, bpm, drm_path=None):
         downs = downs_for(kick, dt, beats)
     tempo = fp.fit_tempo(beats)
     jump = level_jump(beats)
-    if jump:
-        return beats, downs, f"TEMPO JUMP: the beat changes from {jump[1]:.2f} s to {jump[2]:.2f} s apart at {jump[0]:.0f} s (12/8 or half-time section?) (listen list)"
+    if jump:  # Andy 2026-12-12: one beat level through the song; slow 12/8 blues end up at ~72 (triplets on Live's 1/4T)
+        one = one_level(beats)
+        if one is None:
+            return beats, downs, f"TEMPO JUMP: the beat changes from {jump[1]:.2f} s to {jump[2]:.2f} s apart at {jump[0]:.0f} s (listen list)"
+        beats = one
+        downs = downs_for(kick, dt, beats)
+        tempo = fp.fit_tempo(beats)
+        notes.append(f"one beat level through the song (tracker jumped at {jump[0]:.0f} s; now {tempo:.1f})")
     if bpm and not (any(abs(tempo / bpm / q - 1) <= 0.1 for q in (0.5, 1, 2)) or any(abs(tempo / bpm / q - 1) <= 0.05 for q in (2 / 3, 3 / 2, 4 / 3, 3 / 4))):
         return beats, downs, f"TEMPO MISMATCH: {tempo:.1f} vs name {bpm:g} (listen list)"
     if bpm and not notes and 0.9 <= tempo / bpm <= 1.1 and not 0.98 <= tempo / bpm <= 1.02:
