@@ -244,7 +244,9 @@ def predict_fill(F, prm, drop_t):
         row = R[k - 1]
         for beats_n in [n for n in (4, 2, 1) if lo <= n <= hi]:
             s = 16 - 4 * beats_n
-            dev = float(np.mean(np.abs(row[s:] - ref[s:])) / np.mean(ref[s:]))
+            if np.mean(row[s:]) < 0.5 * np.mean(ref[s:]):  # Andy 2026-12-12 04:45: real drums must be playing it, not a gap or bleed
+                continue
+            dev = float(np.mean(np.maximum(row[s:] - ref[s:], 0)) / np.mean(ref[s:]))  # busier than the groove, not quieter
             prev = R[k - 2] if k >= 2 else ref  # a whole-bar fill: the bar before it must sound normal
             head = float(np.mean(np.abs(row[:s] - ref[:s])) / np.mean(ref[:s])) if s else float(np.mean(np.abs(prev - ref)) / np.mean(ref))
             nxt = float(np.mean(np.abs(R[k][s:] - ref[s:])) / np.mean(ref[s:])) if k < len(R) else 0.0  # the groove comes back after it
