@@ -784,7 +784,7 @@ def pin_intro(song: Path, beat: float, t: float):
     g = read_asd(song)
     if not g or len(g.get("markers") or []) < 2 or beat >= 0:
         return False
-    mk = [[float(b), float(s)] for b, s in g["markers"] if abs(float(b) - beat) > 0.5 or float(b) == 0.0]
+    mk = [[float(b), float(s)] for b, s in g["markers"] if abs(float(b) - beat) > 0.25 or float(b) == 0.0]  # a Pickup can sit on an & (half beat)
     mk = sorted(mk + [[beat, t]])
     i = mk.index([beat, t])
     if (i > 0 and mk[i - 1][1] >= t) or (i < len(mk) - 1 and mk[i + 1][1] <= t):

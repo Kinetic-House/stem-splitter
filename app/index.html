@@ -988,6 +988,11 @@ function onWheel(e) {
 const xToBeat = (x, el = $('#cv')) => { const r = el.getBoundingClientRect(); return S.p0 + (x - r.left) / r.width * S.span; };
 const beatToX = (b, w) => (b - S.p0) / S.span * w;
 function snapBeat(b) { return Math.round(b); }
+// Andy 2026-12-12 05:17: a Pickup can sit on an upbeat (the "&"), so Intro/Pickup flags snap to half beats.
+// On a whole beat it lands on the nearest hit; on an & it sits on the grid's & (Beat This only gives quarter notes).
+function snapHalf(b) { return Math.round(b * 2) / 2; }
+function introAt(b) { return Number.isInteger(b) ? nearHit(secAt(b)) : secAt(b); }
+function introKind(b) { return ((b % 4) + 4) % 4 === 0 ? 'downbeat' : 'pickup'; }
 // nearest Beat This beat to a time: a marker you drag lands on a real hit, not on the old grid line
 function nearHit(t) { const bs = S.info.beats || []; let k = 0; for (let i = 0; i < bs.length; i++) if (Math.abs(bs[i] - t) < Math.abs(bs[k] - t)) k = i; return bs.length ? bs[k] : t; }
 // Live's own clip markers: one Start and one End per clip (the full song and each stem share the warp map)
@@ -1105,8 +1110,8 @@ function clipMarks() { return [{ id: 'start', label: `Start (${S.clip})`, at: cl
 function onFlagPointer(e) {
   const fl = e.target.closest('.flagm');
   if (!fl) { // click on empty flag row: add an Intro there (beat snapped)
-    const b = snapBeat(xToBeat(e.clientX, $('#flags')));
-    S.edit.intro_time = nearHit(secAt(b)); S.edit.intro = ((b % 4) + 4) % 4 === 0 ? 'downbeat' : 'pickup'; S.sel = 'intro'; S.dirty = true; draw(); updateHdr(); return;
+    const b = snapHalf(xToBeat(e.clientX, $('#flags')));
+    S.edit.intro_time = introAt(b); S.edit.intro = introKind(b); S.sel = 'intro'; S.dirty = true; draw(); updateHdr(); return;
   }
   const id = fl.dataset.id; S.sel = id; e.preventDefault();
   if (e.metaKey || e.ctrlKey) return removeMarker(id);
@@ -1120,7 +1125,7 @@ function onFlagPointer(e) {
       // the Drop picks WHICH beat is the 1 (Beat This beats); the grid is rebuilt on Save
       const beats = S.info.beats || []; const t = secAt(b); let k = 0; for (let i = 0; i < beats.length; i++) if (Math.abs(beats[i] - t) < Math.abs(beats[k] - t)) k = i;
       if (beats.length) { S.edit.drop = beats[k]; S.edit.regrid = true; }
-    } else if (id === 'intro') { S.edit.intro_time = nearHit(secAt(b)); S.edit.intro = ((b % 4) + 4) % 4 === 0 ? 'downbeat' : 'pickup'; }
+    } else if (id === 'intro') { const h = snapHalf(xToBeat(m.clientX, $('#flags'))); S.edit.intro_time = introAt(h); S.edit.intro = introKind(h); }
     else if (id === 'fill') { const f = (Object.assign({}, S.info.mark || {}, S.edit)).fill; const len = f[1] - f[0]; const a = secAt(b); S.edit.fill = [a, a + len]; }
     S.dirty = true; draw(); updateHdr();
   };
@@ -1666,7 +1671,7 @@ async function saveSong(silent) {
   if (!S.song) return;
   const edit = Object.assign({}, S.edit);
   // the Intro is a warp marker too: pin its hit to its whole beat before the Drop (counted on the screen's grid)
-  const mi = M(); if (mi.intro && mi.intro !== 'none' && mi.intro_time != null) edit.intro_beat = Math.round(beatAt(mi.intro_time) - beatAt(dropTime()));
+  const mi = M(); if (mi.intro && mi.intro !== 'none' && mi.intro_time != null) edit.intro_beat = Math.round(2 * (beatAt(mi.intro_time) - beatAt(dropTime()))) / 2;
   const shift = S.dispPts && edit.drop !== undefined ? Math.round(beatAt(edit.drop)) : 0; // keep the same audio on screen after the re-grid
   if (edit.markers) edit.markers = S.warp;
   // Andy 2026-12-12 05:09: Drop + one warp marker dragged onto a later 1 → the app rebuilds the grid from those two
