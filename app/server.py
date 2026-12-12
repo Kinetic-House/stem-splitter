@@ -166,11 +166,11 @@ class H(BaseHTTPRequestHandler):
             elif u.path == "/api/preset":
                 self._json(TU.preset_get(body.get("folder"), body.get("name")))
             elif u.path == "/api/preset/save":
-                self._json(TU.preset_save(body.get("name") or "", body["params"]))
+                self._json(TU.preset_save(body.get("name") or "", body["params"], body.get("folder")))
             elif u.path == "/api/preset/refit":
-                self._json(TU.preset_refit(body.get("name") or ""))
+                self._json(TU.preset_refit(body.get("name") or "", body.get("folder")))
             elif u.path == "/api/preset/rerun":
-                self._json(TU.preset_rerun(body.get("name") or ""))
+                self._json(TU.preset_rerun(body.get("name") or "", body.get("folder") or ""))
             elif u.path == "/api/batch/preview":
                 self._json(E.batch_preview(body.get("rels") or []))
             elif u.path == "/api/presets":

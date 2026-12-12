@@ -438,7 +438,7 @@ function renderAsk() {
       ${v.stems ? `✓ ${v.stems} already have stems: reused (no Modal cost)<br>` : ''}${v.warped ? `✓ ${v.warped} already warped: your warps are kept<br>` : ''}
       ${v.damaged ? `<span style="color:#ff9b9b">✕ ${v.damaged} broken files: skipped (Replace these files)</span><br>` : ''}
       ${v.split ? `${v.split} to split on Modal: about $${v.cost.toFixed(2)}<br>` : 'Nothing to split: no Modal cost<br>'}
-      <span class="mut">Every file is fully checked first; any broken one is set aside.</span></div>`; })() : ''}
+      <span class="mut">Every file is fully decoded first; broken ones are set aside under Replace these files.</span></div>`; })() : ''}
     <div>${last ? Q.map((q, k) => `<button class="opt" data-goto="${k}">${esc(q[1].replace('?', ''))}: <b>${esc(q[3].find((o) => o[0] === val(q))[1])}</b></button>`).join('')
       : cur[3].map(([v, l]) => `<button class="opt ${val(cur) === v ? 'on' : ''}" data-v="${v}">${esc(l)}</button>`).join('')}</div>
     <div style="display:flex;gap:8px;margin-top:14px;align-items:center"><button class="tb" data-a="cancel">Cancel</button><div style="flex:1"></div>
@@ -576,10 +576,10 @@ function tuneApplyMenu(b) {
 // ---------- one settings panel (ADR 0072): the shown preset's Beat finder numbers + Grid, Stems, Clips; Names app-wide ----------
 const curFolder = () => (S.song ? S.song.split('/').slice(0, -1).join('/') : S.folder) || '';
 async function openPanel(name) {
-  S.pre = await api('/api/preset', name === undefined ? { folder: curFolder() } : { name }); renderSettings();
+  S.pre = await api('/api/preset', name === undefined ? { folder: curFolder() } : { name, folder: curFolder() }); renderSettings();
 }
 let preT = 0;
-function presetLater() { clearTimeout(preT); preT = setTimeout(async () => { const n = S.pre.name; const r = await api('/api/preset/save', { name: n, params: S.pre.params }); if (S.pre && S.pre.name === n) { S.pre.score = r.score; S.pre.rerun = r.rerun; renderSettings(); } }, 400); }
+function presetLater() { clearTimeout(preT); preT = setTimeout(async () => { const n = S.pre.name; const r = await api('/api/preset/save', { name: n, params: S.pre.params, folder: curFolder() }); if (S.pre && S.pre.name === n) { S.pre.score = r.score; S.pre.rerun = r.rerun; renderSettings(); } }, 400); }
 function renderSettings() {
   const s = S.settings, P = S.pre; if (!P) return;
   const pr = P.params, ps = pr.settings || (pr.settings = {}), sc = P.score || { right: 0, of: 0, songs: [] };
@@ -597,7 +597,7 @@ function renderSettings() {
       <select class="sel" id="presetpick">${P.options.map(([v, l]) => `<option value="${esc(v)}" ${v === P.name ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
       <span class="mut" style="font-size:11px">${P.name ? 'Used by ' + (P.folders.length ? P.folders.map(esc).join(', ') : 'no folder yet') : 'Used by folders without their own preset'}</span>
       <div style="flex:1"></div>
-      ${P.rerun ? `<button class="tb go" id="prerun" title="Re-run the Drop, warp and clips of the unconfirmed songs that use this preset. Songs you confirmed are never touched; old warps go to the history.">Re-run ${P.rerun} unconfirmed song${P.rerun === 1 ? '' : 's'} with these settings</button>` : ''}
+      ${P.rerun ? `<button class="tb go" id="prerun" title="Re-run the Drop, warp and clips of the open folder's unconfirmed songs with this preset (other folders are never touched). Songs you confirmed are never touched; old warps go to the history.">Re-run ${P.rerun} unconfirmed song${P.rerun === 1 ? '' : 's'} in ${esc((P.folder || '').split('/').pop())}</button>` : ''}
       <button class="tb" id="setclose" aria-label="Close">✕</button></div>
     <div class="grid">
     <div class="card"><h3><span>1</span> Beat finder</h3><p>Where the Drop, Intro and Fill land. Every Drop you save or confirm in review is a lesson for this preset.</p>
@@ -641,9 +641,9 @@ $('#settings').addEventListener('click', async (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.id === 'setclose') return $('#cog').click();
   if (b.dataset.open) return openSong(b.dataset.open);
-  if (b.id === 'prefit') { b.textContent = 'Fitting…'; try { S.pre = await api('/api/preset/refit', { name: S.pre.name }); renderSettings(); toast(`Fitted: right on ${S.pre.score.right} of ${S.pre.score.of}.`); } catch (x) { toast(x.message); renderSettings(); } return; }
+  if (b.id === 'prefit') { b.textContent = 'Fitting…'; try { S.pre = await api('/api/preset/refit', { name: S.pre.name, folder: curFolder() }); renderSettings(); toast(`Fitted: right on ${S.pre.score.right} of ${S.pre.score.of}.`); } catch (x) { toast(x.message); renderSettings(); } return; }
   if (b.id === 'prerun') { if (!confirm(`Re-run ${S.pre.rerun} unconfirmed song(s) with these settings? Songs you confirmed are left alone; old warps are kept in the history.`)) return;
-    try { const r = await api('/api/preset/rerun', { name: S.pre.name }); toast(`${r.rerun} song(s) re-running.`); refreshTray(); openPanel(S.pre.name); } catch (x) { toast(x.message); } }
+    try { const r = await api('/api/preset/rerun', { name: S.pre.name, folder: curFolder() }); toast(`${r.rerun} song(s) re-running.`); refreshTray(); openPanel(S.pre.name); } catch (x) { toast(x.message); } }
 });
 $('#cog').onclick = async () => { S.settingsOpen = !S.settingsOpen; if (S.settingsOpen) await openPanel(); $('#settings').style.display = S.settingsOpen ? 'block' : 'none'; $('#cog').classList.toggle('on', S.settingsOpen); };
 
