@@ -1669,9 +1669,14 @@ async function saveSong(silent) {
   const mi = M(); if (mi.intro && mi.intro !== 'none' && mi.intro_time != null) edit.intro_beat = Math.round(beatAt(mi.intro_time) - beatAt(dropTime()));
   const shift = S.dispPts && edit.drop !== undefined ? Math.round(beatAt(edit.drop)) : 0; // keep the same audio on screen after the re-grid
   if (edit.markers) edit.markers = S.warp;
+  // Andy 2026-12-12 05:09: Drop + one warp marker dragged onto a later 1 → the app rebuilds the grid from those two
+  if (edit.markers && S.info.warp && S.info.warp.markers) { const old = new Map(S.info.warp.markers.map((m) => [m[0], m[1]]));
+    const moved = S.warp.filter((m) => m[0] !== 0 && Number.isInteger(m[0]) && (!old.has(m[0]) || Math.abs(old.get(m[0]) - m[1]) > 0.002));
+    const added = S.warp.length - S.info.warp.markers.length, removed = S.info.warp.markers.some((m) => !S.warp.some((q) => q[0] === m[0]));
+    if (moved.length === 1 && added <= 1 && !removed) edit.anchor = moved[0]; }
   if (edit.regrid && edit.markers) delete edit.markers; // a new Drop or tempo rebuilds the grid
   if ($('#savebtn')) $('#savebtn').disabled = true;
-  try { const sv = await api('/api/song/save', { rel: S.song, edit }); if (sv && sv.refit) toast('Your Intro and Drop didn\'t fit the old grid, so it was rebuilt from them: ' + sv.refit.replace(/ \[marks\]$/, ''), 7000); else if (!silent) toast('Saved. The stems have the new copy of the warp.'); S.dirty = false; await openSong(S.song, true); if (shift) { S.p0 -= shift; draw(); } refreshTray(); }
+  try { const sv = await api('/api/song/save', { rel: S.song, edit }); if (sv && sv.refit) toast((edit.anchor ? 'Grid rebuilt from your Drop and the marker you placed: ' : 'Your Intro and Drop didn\'t fit the old grid, so it was rebuilt from them: ') + sv.refit.replace(/ \[marks\]$/, ''), 7000); else if (!silent) toast('Saved. The stems have the new copy of the warp.'); S.dirty = false; await openSong(S.song, true); if (shift) { S.p0 -= shift; draw(); } refreshTray(); }
   catch (x) { toast('Not saved: ' + x.message, 8000); }
   finally { if ($('#savebtn')) $('#savebtn').disabled = false; }
 }

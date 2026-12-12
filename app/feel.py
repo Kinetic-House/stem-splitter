@@ -158,27 +158,35 @@ def one_level(beats):
     return out
 
 
-def fit_marks(full_path, beats, t_intro, t_drop, is_bar=True, drm_path=None):
+def fit_marks(full_path, beats, t_intro, t_drop, is_bar=True, drm_path=None, k_beats=None, down_at=None):
     """Andy 2026-12-12: his Intro (a 1) and Drop (the 1.1.1) are two points known to sit on the grid. If the tracked
     grid doesn't fit them (not a whole number of beats apart, or for an Intro not a whole number of bars), track the
     beats again at the tempo that does fit, preferring the one whose drums repeat best, inside 60-180.
-    Returns (beats, downs, note) or None when the grid already fits."""
+    Returns (beats, downs, note) or None when the grid already fits.
+    Andy 2026-12-12 05:09: also the Drop plus one warp marker he dragged onto a later 1. Then k_beats is that marker's
+    own beat count from the Drop (he says which beat it is), t_intro/t_drop are the earlier/later point and down_at is
+    the Drop, where the bars are counted from."""
     import soundfile as sf
     b = np.asarray(beats, float)
     if len(b) < 8 or t_drop is None or t_intro is None or not t_drop > t_intro:
         return None
     idx = np.arange(len(b), dtype=float)
     n = float(np.interp(t_drop, b, idx) - np.interp(t_intro, b, idx))
-    unit = 4.0 if is_bar else 1.0
-    if abs(n / unit - round(n / unit)) * unit <= 0.25 and round(n / unit) >= 1:
-        return None  # the marks fit the grid
     span = t_drop - t_intro
-    k = max(1, round(n / unit)) * unit  # the nearest whole number of beats (bars for an Intro): the smallest change
-    P = span / k
-    while 60 / P < 60:
-        P /= 2
-    while 60 / P > 180:
-        P *= 2
+    if k_beats:
+        if abs(n - k_beats) <= 0.05:
+            return None  # the grid already puts his marker on that beat
+        P = span / float(k_beats)
+    else:
+        unit = 4.0 if is_bar else 1.0
+        if abs(n / unit - round(n / unit)) * unit <= 0.25 and round(n / unit) >= 1:
+            return None  # the marks fit the grid
+        k = max(1, round(n / unit)) * unit  # the nearest whole number of beats (bars for an Intro): the smallest change
+        P = span / k
+        while 60 / P < 60:
+            P /= 2
+        while 60 / P > 180:
+            P *= 2
     src = drm_path if drm_path and Path(drm_path).exists() else full_path
     y, sr = sf.read(str(src), always_2d=True)
     kick, dt = band_env(y, sr, 20, 120)
@@ -205,10 +213,11 @@ def fit_marks(full_path, beats, t_intro, t_drop, is_bar=True, drm_path=None):
     after = walk(t_drop, +1, dur - 0.05)
     before = walk(t_intro, -1, 0.0)
     nb = np.array(sorted(before) + [t_intro] + between + [t_drop] + after)
-    j = int(np.argmin(np.abs(nb - t_drop)))
+    j = int(np.argmin(np.abs(nb - (t_drop if down_at is None else down_at))))
     down = nb[(np.arange(len(nb)) - j) % 4 == 0]
     import format_proof as fp
-    return nb, down, f"re-tracked from your Intro and Drop ({fp.fit_tempo(nb):.1f}; old grid didn't fit them) [marks]"
+    what = "your Drop and warp marker" if k_beats else "your Intro and Drop"
+    return nb, down, f"re-tracked from {what} ({fp.fit_tempo(nb):.1f}; old grid didn't fit them) [marks]"
 
 
 def decide(full_path, beats, downs, bpm, drm_path=None):

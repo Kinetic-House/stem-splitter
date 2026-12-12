@@ -414,6 +414,25 @@ def refit_from_marks(song: Path, mark: dict):
     return note
 
 
+def refit_from_anchor(song: Path, drop_t: float, anchor):
+    """Andy 2026-12-12 05:09: the fix flow is the Drop plus one warp marker dragged onto a later 1 (any bar after the
+    Drop; further apart = steadier tempo). The grid is rebuilt from those two: straight between, following the band
+    outside them. Works with or without an Intro."""
+    import feel
+    kb, ta = float(anchor[0]), float(anchor[1])
+    if kb == 0 or ta == drop_t:
+        return None
+    b, d, _ = beats_for(song)
+    t0, t1 = (drop_t, ta) if ta > drop_t else (ta, drop_t)
+    out = feel.fit_marks(song, b, t0, t1, drm_path=stem_path(song, "drm"), k_beats=abs(kb), down_at=drop_t)
+    if not out:
+        return None
+    nb, nd, note = out
+    store_beats(song, nb, nd, note)
+    _log(f"{song.name}: {note}")
+    return note
+
+
 def forget_beats(song: Path):
     """Drop a song's cached beats so the next Grid step tracks it again."""
     st = _aps().undo_dir(song.parent)
@@ -695,6 +714,14 @@ def save_song(rel: str, edit: dict):
             if asd.exists():  # the old map is kept, as for every warp edit
                 (_aps().undo_dir(song.parent) / "asd-history").mkdir(exist_ok=True)
                 shutil.copy2(asd, _aps().undo_dir(song.parent) / "asd-history" / f"{song.name}.{int(time.time())}.asd")
+    if edit.get("anchor") and mark.get("drop") is not None:  # Drop + one marker on a later 1 (Andy 05:09)
+        try:
+            refit = refit_from_anchor(song, float(mark["drop"]), edit["anchor"]) or refit
+        except Exception as e:  # noqa: BLE001
+            _log(f"{song.name}: re-track from your marker skipped ({e})")
+        if refit:
+            edit = {k: v for k, v in edit.items() if k != "markers"}
+            edit["regrid"] = True
     clip_only = any(k in edit for k in ("loop", "loop_on", "launch", "quant", "quant_all", "velocity"))
     if edit.get("markers") or (clip_only and asd.exists() and not (edit.get("regrid") or "drop" in edit or "half" in edit)):
         if edit.get("markers"):
