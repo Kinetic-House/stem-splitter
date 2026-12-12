@@ -1588,6 +1588,10 @@ def _auto_intro(s, beats, drop_t, groove_t):
     ig = it + ib
     if ib >= 0 or ig < 0:
         return
+    kit = _intro_full_kit(s, bt, ig, it)
+    if kit:
+        _log(f"{s.name}: no Intro ({kit})")
+        return
     t = float(bt[ig])
     save_mark(s, intro="downbeat" if ib % 4 == 0 else "pickup", intro_time=round(t, 4), intro_beat=ib, intro_how="groove finder")
     try:
@@ -1595,6 +1599,32 @@ def _auto_intro(s, beats, drop_t, groove_t):
     except Exception as e:  # noqa: BLE001
         _log(f"{s.name}: intro pin skipped ({e})")
     _log(f"{s.name}: Intro at {t:.2f}s ({ib} beats), grooving intro before the Drop")
+
+
+def _intro_full_kit(s, bt, ig, it, frac=0.5):
+    """Andy 2026-12-12 05:15: an Intro is a steady groove or chord progression (the groove finder already found a
+    pattern that repeats) WITHOUT the full drum kit; a fill doesn't count. Full kit on a bar = the drum stem at >= half
+    its groove level with both kick (< 150 Hz) and snare/claps (1.5-6 kHz) at >= 0.4 of theirs. The last bar before
+    the Drop is left out (that's where fills sit). Returns why there's no Intro, or "" when the Intro stands."""
+    import numpy as np
+    f = stem_path(s, "drm")
+    if not f:
+        return ""
+    aps = _aps()
+    ph = it % 4
+    bars = bt[ph::4]
+    j0, jd = (ig - ph) // 4, (it - ph) // 4
+    look = list(range(max(0, j0), max(0, jd - 1)))  # intro bars, minus the bar before the Drop
+    if not look or len(bars) < 3:
+        return ""
+    drm = aps.stem_bar_levels(f, bars)
+    kick = aps.stem_bar_levels(f, bars, (20, 150))
+    snr = aps.stem_bar_levels(f, bars, (1500, 6000))
+    full = [(drm[j] >= frac) and (kick[j] >= 0.4) and (snr[j] >= 0.4) for j in look if j < len(drm)]
+    n = int(sum(full))
+    if full and n >= max(1, len(full) / 2):
+        return f"the full drum kit plays on {n} of {len(full)} bars before the Drop"
+    return ""
 
 
 def _stem_flags(s):
