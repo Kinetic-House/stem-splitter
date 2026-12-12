@@ -691,7 +691,7 @@ def save_song(rel: str, edit: dict):
     song = rel_to_path(rel)
     asd = song.with_name(song.name + ".asd")
     fields = {k: edit[k] for k in ("intro", "intro_time", "intro_beat", "starts", "ends", "drums_from", "vt_from", "pickup", "start_db", "fill",
-                                   "loop", "loop_on", "launch", "quant", "quant_all", "velocity", "secA", "secB") if k in edit}
+                                   "loop", "loop_on", "launch", "quant", "quant_all", "velocity", "secA", "secB", "section") if k in edit}
     before = load_marks(song.parent).get(song.stem, {})
     if "drop" in edit:
         fields["drop"] = edit["drop"]

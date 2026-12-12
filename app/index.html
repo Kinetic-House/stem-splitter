@@ -207,7 +207,7 @@ const api = async (path, body) => {
 let toastT = 0;
 function toast(msg, ms = 4000) { const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => (t.style.display = 'none'), ms); }
 
-const LABC = { drop: '#111111', intro: '#f0f0f0', pickup: '#9a9a9a' }; // warp marker label colours (Andy 2026-12-11)
+const LABC = { drop: '#111111', intro: '#f0f0f0', pickup: '#9a9a9a', section: '#b48cff' }; // warp marker label colours (Andy 2026-12-11)
 const COLORS = { ful: '#161616', drm: '#ff2b2b', ton: '#ffd500', vox: '#22e05a', fill: '#7fb2ff' }; // vox green (Andy 2026-12-11)
 const TAGC = { ful: '#2f86ff', drm: '#ff2b2b', ton: '#ffd500', vox: '#22e05a' }; // saturated so they read against the greys (Andy 2026-12-11) // stem colours for flags and labels: ful blue, drm red, ton yellow, vox green
 const S = {
@@ -1247,7 +1247,7 @@ function onWaveHover(e) {
     let best = 11; for (const t of S.info.beats || []) { const d = Math.abs(beatToX(beatAt(t), r.width) - x); if (d < best) { best = d; g = { t }; } }
   }
   if (S.warp && e.buttons === 0) { const k = y < 24 ? S.warp.findIndex((m) => Math.abs(beatToX(m[0], r.width) - x) < 7) : -1, lb = k >= 0 ? markLabel(k) : null;
-    cv.title = lb ? { drop: '1.1.1 (Drop)', intro: 'Intro', pickup: 'Pickup' }[lb] + ' · warp marker ' + fmtBeat(S.warp[k][0]) : ''; }
+    cv.title = lb ? { drop: '1.1.1 (Drop)', intro: 'Intro', pickup: 'Pickup', section: 'Section' }[lb] + ' · warp marker ' + fmtBeat(S.warp[k][0]) : ''; }
   // Andy 2026-12-11: with the transport stopped, hovering the marker strip over the play point shows a + that adds a warp marker exactly there
   if (S.warp && e.buttons === 0 && y < 24 && !S.playing && S.cursor != null && Math.abs(beatToX(S.cursor, r.width) - x) < 7
     && !S.warp.some((m) => Math.abs(m[0] - S.cursor) < 0.05)) g = { t: secAt(S.cursor), plus: true };
@@ -1260,9 +1260,9 @@ function onWaveMenu(e) {
   const tp = tempoNow().toFixed(2), items = [];
   if (k >= 0) { S.sel = 'w' + k; draw(); // Andy 2026-12-11: right-clicking a warp marker only picks its label
     const lab = markLabel(k), dot = (v) => (lab === v ? '● ' : '○ ');
-    const none = () => { if (lab === 'drop') return toast('A song always has a 1.1.1. Make another marker the Drop first.'); if (lab) { S.edit.intro = 'none'; S.edit.intro_time = null; S.dirty = true; draw(); updateHdr(); } };
+    const none = () => { if (lab === 'drop') return toast('A song always has a 1.1.1. Make another marker the Drop first.'); if (lab === 'section') { S.edit.section = null; S.dirty = true; draw(); updateHdr(); return; } if (lab) { S.edit.intro = 'none'; S.edit.intro_time = null; S.dirty = true; draw(); updateHdr(); } };
     const sw = (c) => `<span style="display:inline-block;width:9px;height:9px;margin:0 6px 0 2px;background:${c};border:1px solid #000;vertical-align:-1px"></span>`;
-    items.push([dot(null) + sw('#f5a142') + 'None (regular warp marker)', none], [dot('drop') + sw(LABC.drop) + 'Drop (1.1.1)', () => set111(k)], [dot('intro') + sw(LABC.intro) + 'Intro', () => labelMarker(k, 'downbeat')], [dot('pickup') + sw(LABC.pickup) + 'Pickup', () => labelMarker(k, 'pickup')]);
+    items.push([dot(null) + sw('#f5a142') + 'None (regular warp marker)', none], [dot('drop') + sw(LABC.drop) + 'Drop (1.1.1)', () => set111(k)], [dot('intro') + sw(LABC.intro) + 'Intro', () => labelMarker(k, 'downbeat')], [dot('pickup') + sw(LABC.pickup) + 'Pickup', () => labelMarker(k, 'pickup')], [dot('section') + sw(LABC.section) + 'Section', () => labelSection(k)]);
     const mnu = $('#ctx'); mnu.innerHTML = items.map((it, i) => `<button data-i="${i}">${it[0]}</button>`).join('');
     mnu.style.display = 'block'; mnu.style.left = Math.min(e.clientX, innerWidth - 240) + 'px'; mnu.style.top = Math.min(e.clientY, innerHeight - mnu.offsetHeight - 8) + 'px';
     mnu.onclick = (ev) => { const b = ev.target.closest('button'); if (!b) return; mnu.style.display = 'none'; items[+b.dataset.i][1](); };
@@ -1294,7 +1294,14 @@ addEventListener('pointerdown', (e) => { const c = $('#chglist'); if (c && c.cla
 function markLabel(k) {
   const w = S.warp[k]; if (w[0] === 0) return 'drop';
   const m = M(); if (m.intro && m.intro !== 'none' && m.intro_time != null && Math.abs(m.intro_time - w[1]) < 0.02) return m.intro === 'pickup' ? 'pickup' : 'intro';
+  if (m.section && (Math.abs(m.section[1] - w[1]) < 0.02 || m.section[0] === w[0])) return 'section';
   return null;
+}
+// Andy 2026-12-12 05:18: the Section is the marker on a later 1 (often the next section change) that, with the Drop,
+// sets the grid. Labelling one (or dragging one warp marker) rebuilds the grid from the Drop and the Section on Save.
+function labelSection(k) {
+  const b = S.warp[k][0]; if (b < 4 || b % 4) return toast('A Section sits on the 1 of a bar after the Drop.');
+  S.edit.section = [b, S.warp[k][1]]; S.dirty = true; S.sel = 'w' + k; draw(); updateHdr();
 }
 function labelMarker(k, kind) {
   if (S.warp[k][0] === 0) return toast('This is the 1.1.1. Label another marker as the 1.1.1 first.');
@@ -1678,10 +1685,12 @@ async function saveSong(silent) {
   if (edit.markers && S.info.warp && S.info.warp.markers) { const old = new Map(S.info.warp.markers.map((m) => [m[0], m[1]]));
     const moved = S.warp.filter((m) => Math.abs(m[0]) >= 2 && (!old.has(m[0]) || Math.abs(old.get(m[0]) - m[1]) > 0.002));
     const added = S.warp.length - S.info.warp.markers.length, removed = S.info.warp.markers.some((m) => !S.warp.some((q) => q[0] === m[0]));
-    if (moved.length === 1 && added <= 1 && !removed) edit.anchor = moved[0]; }
+    if (moved.length === 1 && added <= 1 && !removed && moved[0][0] >= 4 && moved[0][0] % 4 === 0) { edit.anchor = moved[0]; edit.section = moved[0]; } }
+  // a Section label (kept on the song) also anchors the grid: its marker's current beat and hit
+  if (!edit.anchor && edit.section && S.warp) { const w = S.warp.find((m) => m[0] === edit.section[0]); if (w) edit.anchor = edit.section = [w[0], w[1]]; }
   if (edit.regrid && edit.markers) delete edit.markers; // a new Drop or tempo rebuilds the grid
   if ($('#savebtn')) $('#savebtn').disabled = true;
-  try { const sv = await api('/api/song/save', { rel: S.song, edit }); if (sv && sv.refit) toast((edit.anchor ? 'Grid rebuilt from your Drop and the marker you placed: ' : 'Your Intro and Drop didn\'t fit the old grid, so it was rebuilt from them: ') + sv.refit.replace(/ \[marks\]$/, ''), 7000); else if (!silent) toast('Saved. The stems have the new copy of the warp.'); S.dirty = false; await openSong(S.song, true); if (shift) { S.p0 -= shift; draw(); } refreshTray(); }
+  try { const sv = await api('/api/song/save', { rel: S.song, edit }); if (sv && sv.refit) toast((edit.anchor ? 'Grid rebuilt from your Drop and Section: ' : 'Your Intro and Drop didn\'t fit the old grid, so it was rebuilt from them: ') + sv.refit.replace(/ \[marks\]$/, ''), 7000); else if (!silent) toast('Saved. The stems have the new copy of the warp.'); S.dirty = false; await openSong(S.song, true); if (shift) { S.p0 -= shift; draw(); } refreshTray(); }
   catch (x) { toast('Not saved: ' + x.message, 8000); }
   finally { if ($('#savebtn')) $('#savebtn').disabled = false; }
 }
@@ -1694,6 +1703,7 @@ function changeList() {
     const ab = new Map(a.map((m) => [key(m), m[0]])), mv = b.filter((m) => ab.has(key(m)) && Math.abs(ab.get(key(m)) - m[0]) > 0.0005).length;
     const n = (k, w) => `${k} warp marker${k > 1 ? 's' : ''} ${w}`;
     if (add) out.push(n(add, 'added')); if (del) out.push(n(del, 'removed')); if (mv && !(e.drop !== undefined)) out.push(n(mv, 'moved')); }
+  if (e.section !== undefined) out.push(e.section ? `Section at bar ${fmtBeat(e.section[0])}` : 'Section label removed');
   if (e.intro !== undefined || e.intro_time !== undefined) out.push(e.intro === 'none' ? 'Intro/Pickup label removed' : `${e.intro === 'pickup' ? 'Pickup' : 'Intro'} at ${e.intro_time != null && S.warp ? 'bar ' + fmtBeat(beatAt(e.intro_time)) : sec(e.intro_time)}`);
   if (e.half === true) out.push('Tempo ÷2 (re-grid on save)'); else if (e.half === false) out.push('Tempo ×2 (re-grid on save)');
   else if (e.regrid) out.push('Grid rebuilt on save');
