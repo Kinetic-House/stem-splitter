@@ -483,6 +483,13 @@ def _analyze_song_(sp: str, need_drop: bool, keys_too: bool = True) -> dict:
     import numpy as np
     s = Path(sp)
     out = {}
+    sw = out["secs"] = {}  # stopwatch per step (speed review, Andy 19:36)
+    lap = [time.time()]
+
+    def tick(k):
+        now = time.time()
+        sw[k] = round(sw.get(k, 0.0) + now - lap[0], 2)
+        lap[0] = now
     got = _cached_beats(s)
     if got is None:
         b, d, note = _fp().song_beats(s)
@@ -491,14 +498,17 @@ def _analyze_song_(sp: str, need_drop: bool, keys_too: bool = True) -> dict:
         b, d, note = got
     b, d = np.asarray(b, float), np.asarray(d, float)
     out.update(b=b.tolist(), d=d.tolist(), note=note)
+    tick("beats")
     if need_drop:
         t, how, flat = suggest_drop(s, b, d)
         out.update(t=t, how=how, flat=flat, seen=DROP_SEEN.pop(str(s), {}))
+        tick("drop")
         try:
             v = vocal_drop(s, b, d)
             out["vocal"] = None if v is None else float(v)
         except Exception:  # noqa: BLE001
             out["vocal"] = None
+        tick("singer")
         seen = dict(out["seen"])
         seen["vocal"] = out["vocal"]
         out["voted"] = vote_drop(t, seen, b)  # the three finders' vote (Andy 18:49)
@@ -507,6 +517,7 @@ def _analyze_song_(sp: str, need_drop: bool, keys_too: bool = True) -> dict:
             out["sec_clues"] = SECTION_SEEN.pop(str(s), {})
         except Exception as e:  # noqa: BLE001
             out["sec"], out["sec_err"] = None, str(e)
+        tick("section")
     if not keys_too:  # re-sorting into piles: the key check isn't used (speed review, Andy 19:3x)
         return out
     try:
@@ -514,10 +525,12 @@ def _analyze_song_(sp: str, need_drop: bool, keys_too: bool = True) -> dict:
         out["ks"] = keys.analyze(s)
     except Exception:  # noqa: BLE001  no Keysh, or it failed: the parent runs the key check itself
         pass
+    tick("key")
     try:
         out["pre"] = _pre_checks(s, b, d, out.get("voted"), need_drop and out.get("voted") is not None)
     except Exception as e:  # noqa: BLE001
         out["pre_err"] = str(e)
+    tick("checks")
     return out
 
 
@@ -2482,6 +2495,7 @@ def _drop_and_clips(s, r, marks, answers, pre=None):
     """pre: what _analyze_song heard on this song in a worker process (None = listen here)."""
     import numpy as np
     pre = pre or {}
+    t0 = time.time()
     if True:
         JOB.update(step="Drop + warp", song=s.name)
         asd = s.with_name(s.name + ".asd")
@@ -2554,8 +2568,10 @@ def _drop_and_clips(s, r, marks, answers, pre=None):
         if "MISMATCH" in note or "TEMPO OFF" in note or "TEMPO JUMP" in note:  # folds aren't flags (ADR 0071): feel decides 70 vs 140
             flags.append("tempo: " + note.split(" (")[0].lower())
         tray_step(r, "drop", "ok")
+        t1 = time.time()
         JOB.update(step="Clips", song=s.name)
         clips(s, answers)
+        t2 = time.time()
         mk = load_marks(s.parent).get(s.stem) or {}
         # Andy 2026-12-12 05:42: the fill and tonA/tonB are found only AFTER the grid is confirmed (they rely on a
         # correct grid), so the batch doesn't guess them. A song confirmed earlier still gets its files here.
@@ -2580,6 +2596,9 @@ def _drop_and_clips(s, r, marks, answers, pre=None):
             _log(f"{s.name}: pile skipped ({e})")
         tray_update(r, st="done", flags=flags, reviewed=False, **pile)
         JOB["done"] += 1
+        heard = " · ".join(f"{k} {v:.1f}" for k, v in (pre.get("secs") or {}).items())
+        _log(f"stopwatch {s.name}: " + (f"listening {heard} · " if heard else "")
+             + f"warp+flags {t1 - t0:.1f} · clips {t2 - t1:.1f} · checks+pile {time.time() - t2:.1f} s")
         _log(f"{s.name}: done{' (unsure: ' + '; '.join(flags) + ')' if flags else ''}")
 
 
