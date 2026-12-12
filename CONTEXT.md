@@ -63,6 +63,9 @@ Architecture decisions live in `docs/adr/`.
 - **MIK decimal tempo**: Mixed In Key's unrounded tempo, used as the full track's Seg. BPM after halftime folding (ADR 0037).
 - **Modal Volume**: Cloud storage the full tracks are uploaded to before a burst of GPUs splits them (ADR 0039).
 - **Warp log**: The record on the 4TB of every file whose warp came back, with the name, BPM and trim it was warped at. A file needs warping when it has no entry or any of the three has changed (ADR 0032).
+- **Lesson**: A song whose Drop Andy saved or confirmed in review. Moved and confirmed Drops both count; the finder's numbers are fitted to all lessons (ADR 0071).
+- **Re-fix**: After a lesson, the app re-finds Drops on unconfirmed songs with a very similar error and shows "N songs re-fixed" with undo (ADR 0071).
+- **Replace list**: Damaged files set aside by the health check before a batch. They aren't flags (ADR 0071).
 
 ## Scope
 
