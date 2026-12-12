@@ -36,7 +36,7 @@ DEFAULT_ANSWERS = {"drm": "drop", "vt": "first", "pick": "next", "feel": "auto"}
 DEFAULT_SETTINGS = {
     "nOrder": "BPM_Key Artist - Song (tag)", "nKey": "A#m", "nBpm": "Whole (118)", "nOff": "On (+1)", "nClash": "V2",
     "nArt": "Plain (no apostrophes/accents)", "keepDone": "On",
-    "parallel": 3,  # Andy 2026-12-12 11:08: songs listened to at once (worker processes); 1 = one at a time
+    "parallel": 2,  # Andy 2026-12-12 11:08 (2 after the 3-at-once sort swapped on the 16 GB Mac): songs listened to at once (worker processes); 1 = one at a time
     "startDb": {"drm": -20, "fill": -20, "vox": -40, "ton": -40},
     "gainWarnDb": 20,
     "markerEvery": "Every 2 bars",  # Andy 2026-12-11: a warp marker on the 1 every 8 beats
@@ -1517,7 +1517,7 @@ def judge_piles(rels=None, par=None):
         todo.append((x, p, m))
     if not todo:
         return {"n": 0}
-    par = par or max(1, min(6, int(settings().get("parallel", 3))))
+    par = par or max(1, min(6, int(settings().get("parallel", 2))))
     JOB.update(running=True, kind="judge", step="Sorting into piles", song="", done=0, total=len(todo), error=None)
 
     def finish(x, p, m, pre):
@@ -1538,25 +1538,28 @@ def judge_piles(rels=None, par=None):
         JOB["done"] += 1
 
     def run():
-        import multiprocessing as mp
-        from concurrent.futures import ProcessPoolExecutor, as_completed
+        from concurrent.futures import wait, FIRST_COMPLETED
         n = {"easy": 0, "check": 0, "hard": 0}
         try:
-            with ProcessPoolExecutor(par, mp_context=mp.get_context("spawn"), initializer=_worker_init,
-                                     initargs=(str(ROOT), str(STATE))) as ex:
-                futs = {ex.submit(_judge_listen, str(p)): (x, p, m) for x, p, m in todo}
-                for fu in as_completed(futs):
-                    x, p, m = futs[fu]
-                    JOB.update(song=p.stem)
-                    try:
-                        pre = fu.result()
-                    except Exception as e:  # noqa: BLE001
-                        _log(f"{p.name}: sort listened badly ({str(e)[:100]}); judged from its flags")
-                        pre = None
-                    try:
-                        finish(x, p, m, pre)
-                    except Exception as e:  # noqa: BLE001
-                        _log(f"{p.name}: not sorted ({e})")
+            with _pool(par) as ex:
+                queue_, futs = list(todo), {}
+                while queue_ or futs:
+                    while queue_ and len(futs) < par and _room_for(len(futs)):
+                        x, p, m = queue_.pop(0)
+                        futs[ex.submit(_judge_listen, str(p))] = (x, p, m)
+                    done, _ = wait(list(futs), timeout=5, return_when=FIRST_COMPLETED)
+                    for fu in done:
+                        x, p, m = futs.pop(fu)
+                        JOB.update(song=p.stem)
+                        try:
+                            pre = fu.result()
+                        except Exception as e:  # noqa: BLE001
+                            _log(f"{p.name}: sort listened badly ({str(e)[:100]}); judged from its flags")
+                            pre = None
+                        try:
+                            finish(x, p, m, pre)
+                        except Exception as e:  # noqa: BLE001
+                            _log(f"{p.name}: not sorted ({e})")
             for x in tray():
                 if x.get("pile") and any(x["rel"] == t[0]["rel"] for t in todo):
                     n[x["pile"]] += 1
@@ -1960,7 +1963,7 @@ def _batch_folder(folder: Path, songs: list[Path], answers: dict):
     free = None if _needs_teach(folder, answers) else (lambda s: True)
     pending = list(ok)
     try:
-        par = max(1, min(6, int(settings(folder).get("parallel", 3))))
+        par = max(1, min(6, int(settings(folder).get("parallel", 2))))
     except Exception:  # noqa: BLE001
         par = 1
     if par > 1 and free is not None and pending:
@@ -2019,8 +2022,7 @@ def _parallel_listen(folder: Path, pending: list, answers: dict, par: int, split
     inflight: dict = {}
     names: dict = {}
     try:
-        ex = ProcessPoolExecutor(par, mp_context=mp.get_context("spawn"), initializer=_worker_init,
-                                 initargs=(str(ROOT), str(STATE)))
+        ex = _pool(par)
     except Exception as e:  # noqa: BLE001
         _log(f"{folder.name}: can't start {par} listeners ({e}); one song at a time")
         return pending
@@ -2028,7 +2030,7 @@ def _parallel_listen(folder: Path, pending: list, answers: dict, par: int, split
     broken = False
     try:
         while pending or inflight:
-            while not broken and len(inflight) < par + 1:
+            while not broken and len(inflight) < par and _room_for(len(inflight)):
                 ready = [s for s in pending if str(s) in split_done]
                 if not ready:
                     break
@@ -2084,6 +2086,40 @@ def _parallel_listen(folder: Path, pending: list, answers: dict, par: int, split
     finally:
         ex.shutdown(wait=False, cancel_futures=True)
     return left
+
+
+def _pool(par: int):
+    """Worker processes for listening. Each worker is replaced after a few songs so memory (Beat This, audio)
+    is handed back instead of piling up."""
+    import multiprocessing as mp
+    from concurrent.futures import ProcessPoolExecutor
+    kw = dict(mp_context=mp.get_context("spawn"), initializer=_worker_init, initargs=(str(ROOT), str(STATE)))
+    try:
+        return ProcessPoolExecutor(par, max_tasks_per_child=6, **kw)
+    except TypeError:  # Python < 3.11
+        return ProcessPoolExecutor(par, **kw)
+
+
+def _mem_free_gb() -> float | None:
+    """Free + inactive memory in GB on the Mac (None where vm_stat isn't there)."""
+    try:
+        out = subprocess.run(["vm_stat"], capture_output=True, text=True, timeout=5).stdout
+        size = int(re.search(r"page size of (\d+)", out).group(1))
+        pages = sum(int(re.search(rf"{k}:\s+(\d+)", out).group(1)) for k in ("Pages free", "Pages inactive", "Pages speculative"))
+        return pages * size / 1e9
+    except Exception:  # noqa: BLE001
+        return None
+
+
+MEM_PER_SONG_GB = 1.5
+
+
+def _room_for(inflight: int) -> bool:
+    """Start another song only while the Mac has room for it; one is always allowed."""
+    if inflight == 0:
+        return True
+    free = _mem_free_gb()
+    return free is None or free >= MEM_PER_SONG_GB
 
 
 def _worker_init(root: str, state: str):
