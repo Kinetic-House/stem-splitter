@@ -47,7 +47,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .trow .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .flag{color:#ffb84d;font-size:10px}
 /* one song list (Andy 2026-12-12): Artist | Title | Key | BPM | Tags | 5 steps | Reason */
-.lrow{display:grid;grid-template-columns:var(--cols);align-items:center;width:100%;border:0;border-top:1px solid #262626;border-left:3px solid transparent;background:transparent;color:#e6e6e6;text-align:left;padding:0 8px 0 5px;min-height:26px;font-size:12px;cursor:pointer;column-gap:6px}
+.lrow{display:grid;grid-template-columns:var(--cols);align-items:center;width:100%;border:0;border-top:1px solid #262626;border-left:3px solid transparent;background:transparent;color:#e6e6e6;text-align:left;padding:0 8px 0 5px;min-height:26px;font-size:12px;cursor:pointer;column-gap:6px;min-width:var(--minw,0)}
 .lrow:hover{background:#2f2f2f}.lrow.cur{background:#3a3a3a;border-left-color:#ffa529}
 .lrow>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lhead{cursor:default;min-height:22px;font-size:10px;color:#8f8f8f;text-transform:uppercase;letter-spacing:.04em;border-top:0;position:sticky;top:0;background:#262626;z-index:1}.lhead:hover{background:#262626}
@@ -55,6 +55,8 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .lrow .key{font-size:11px;color:#ddd;background:#3a3a3a;border-radius:3px;padding:0 5px;justify-self:start}
 .lrow .bpm{font-variant-numeric:tabular-nums;color:#bdbdbd}
 .lrow .tags{font-size:10px;color:#9fb4c8}
+.lrow>span:last-child{white-space:normal;overflow:visible;padding:3px 0}.lhead>span:last-child{padding:0}
+.lhead>span{overflow:visible}.colgrip{position:absolute;right:-4px;top:0;bottom:0;width:8px;cursor:col-resize;z-index:2}.colgrip:hover{background:#ffa52955}
 .lrow .why{font-size:11px;color:#ffb84d}.lrow .why.bad{color:#ff8b8b}.lrow .why.fill{color:#7fb2ff}
 .lrow input{margin:0;accent-color:#ffa529}
 .sc{font-size:12px;text-align:center;color:#555}.sc.ok{color:#5fd16f}.sc.chk{color:#ffa529;font-size:10px;font-weight:600}.sc.bad{color:#ff6b6b}.sc.run{color:#7fb2ff}
@@ -311,24 +313,34 @@ function renderTray() {
   const sc = tray.querySelector('.lbody'), top = sc ? sc.scrollTop : 0;
   const why = (x) => { if (!x) return ''; if (x.st === 'failed') return `<span class="why bad">✕ ${esc((x.flags || []).join(' · ') || 'failed')}</span>`;
     const parts = []; if (unsure(x)) parts.push(`<span class="why">⚑ ${esc(x.flags.join(' · '))}</span>`); if (x.fill_pending) parts.push('<span class="why fill">✂ fill to approve</span>'); return parts.join(' '); };
-  const hd = (k, l) => `<span data-sort="${k}">${l}${S.lsort && S.lsort[0] === k ? (S.lsort[1] > 0 ? ' ▲' : ' ▼') : ''}</span>`;
+  const hd = (k, l) => `<span data-sort="${k}" style="position:relative">${l}${S.lsort && S.lsort[0] === k ? (S.lsort[1] > 0 ? ' ▲' : ' ▼') : ''}<i class="colgrip" data-col="${k}" title="Drag to resize"></i></span>`;
   const allOn = rows.length && rows.every((d) => tick.has(d.rel));
   // Title gets the room; Tags and Reason only take space when some row has them
-  const hasTags = rows.some((d) => (d.tags || []).length), hasWhy = rows.some((d) => why(trayOf(d.rel)));
-  const cols = `26px minmax(0,1fr) minmax(0,2fr) 44px 54px ${hasTags ? 'minmax(0,.8fr)' : '40px'} repeat(5,42px) ${hasWhy ? 'minmax(0,1.4fr)' : '56px'}`;
+  // Andy 2026-12-12: columns resize by dragging a header edge (saved); Reason takes the rest and wraps so it always shows in full
+  const cw = colW();
+  const cols = `26px ${cw.artist}px ${cw.title}px ${cw.key}px ${cw.bpm}px ${cw.tags}px repeat(5,42px) minmax(160px,1fr)`;
   tray.innerHTML = `<div style="display:flex;align-items:center;gap:8px;padding:6px 10px;flex-wrap:wrap">
     <div class="ltabs" role="group" aria-label="Show">${tab('all', 'All')}${tab('waiting', 'Waiting')}${tab('unsure', '⚑ Unsure', 'warn')}${tab('ready', 'Ready')}${tab('failed', 'Failed', 'bad')}${tab('damaged', 'Damaged', 'bad')}${tab('fills', '✂ Fills to approve', 'fill')}</div>
     <div style="flex:1"></div>
     ${nTicked ? `<span class="mut" style="font-size:11px">${nTicked} ticked · <button class="ltab" id="untick" style="padding:0 4px">clear</button></span>` : ''}
     <button class="tb primary" id="startbtn" ${run || !nStart ? 'disabled' : ''} title="${nTicked ? 'Runs the ticked songs that are waiting' : 'Runs every waiting song in this folder (subfolders too)'}">Start extracting${nStart ? ' (' + nStart + ')' : ''}</button>
     <button class="tb" id="moretools" aria-label="More" title="Check keys, Export batch, Clear, Damaged list" style="min-width:30px">⋯</button></div>
-    <div class="lbody" style="flex:1 1 auto;overflow:auto;--cols:${cols}">
-    <div class="lrow lhead"><span><input type="checkbox" id="tickall" ${allOn ? 'checked' : ''} aria-label="Tick all shown"></span>${hd('artist', 'Artist')}${hd('title', 'Title')}${hd('key', 'Key')}${hd('bpm', 'BPM')}<span>Tags</span><span>Grid</span><span>Split</span><span>Drop</span><span>Clips</span><span>Name</span><span>Reason</span></div>
+    <div class="lbody" style="flex:1 1 auto;overflow:auto;--cols:${cols};--minw:${colMin(cw)}px">
+    <div class="lrow lhead"><span><input type="checkbox" id="tickall" ${allOn ? 'checked' : ''} aria-label="Tick all shown"></span>${hd('artist', 'Artist')}${hd('title', 'Title')}${hd('key', 'Key')}${hd('bpm', 'BPM')}<span style="position:relative">Tags<i class="colgrip" data-col="tags" title="Drag to resize"></i></span><span>Grid</span><span>Split</span><span>Drop</span><span>Clips</span><span>Name</span><span>Reason</span></div>
     ${S.libLoading ? '<div class="empty">Loading…</div>' : !S.folder ? '<div class="empty">Pick a folder on the left.</div>' : !rows.length ? '<div class="empty">No songs here.</div>' : rows.map((d) => { const x = trayOf(d.rel);
       return `<div class="lrow ${S.song === d.rel ? 'cur' : ''}" data-rel="${esc(d.rel)}" title="${esc(d.name)}"><span><input type="checkbox" data-tick="${esc(d.rel)}" ${tick.has(d.rel) ? 'checked' : ''} aria-label="Tick ${esc(d.title)}"></span><span>${esc(d.artist)}</span><span title="${esc(d.title)}">${esc(d.title)}</span><span>${d.key ? `<span class="key">${esc(d.key)}</span>` : ''}</span><span class="bpm">${d.bpm ? (+d.bpm).toFixed(1) : ''}</span><span class="tags" title="${esc((d.tags || []).join(', '))}">${esc((d.tags || []).join(' · '))}</span>${stepCell(x, 'grid')}${stepCell(x, 'split')}${stepCell(x, 'drop')}${stepCell(x, 'clips')}${stepCell(x, 'name')}<span title="${esc(x ? [...(x.flags || []), x.fill_pending ? 'fill to approve' : ''].filter(Boolean).join('\n') : '')}">${why(x)}</span></div>`; }).join('')}</div>`;
   const nb = tray.querySelector('.lbody'); if (nb) nb.scrollTop = top;
   renderJob();
 }
+function colMin(c) { return 26 + c.artist + c.title + c.key + c.bpm + c.tags + 5 * 42 + 160 + 11 * 6 + 16; }
+function colW() { return Object.assign({ artist: 150, title: 230, key: 44, bpm: 54, tags: 110 }, S.colW || (S.colW = JSON.parse(localStorage.getItem('colW') || '{}'))); }
+tray.addEventListener('pointerdown', (e) => {
+  const g = e.target.closest('.colgrip'); if (!g) return; e.preventDefault(); e.stopPropagation();
+  const k = g.dataset.col, x0 = e.clientX, w0 = colW()[k], body = tray.querySelector('.lbody');
+  const mv = (m) => { S.colW[k] = Math.max(30, Math.min(800, w0 + m.clientX - x0)); const c = colW(); body.style.setProperty('--cols', `26px ${c.artist}px ${c.title}px ${c.key}px ${c.bpm}px ${c.tags}px repeat(5,42px) minmax(160px,1fr)`); body.style.setProperty('--minw', colMin(c) + 'px'); };
+  const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); localStorage.setItem('colW', JSON.stringify(S.colW)); S.trayKey = null; S.gripUp = Date.now(); };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up);
+});
 function moreTools(b) {
   const done = S.tray.some((x) => x.st === 'done'), nDone = S.tray.filter((x) => x.st === 'done' && !x.exported).length, run = S.job.running;
   const items = [['Check keys', !run && done, async () => { if (!confirm('Check the keys of the finished songs? About 5 s a song; names don\'t change until Export.')) return; try { const r = await api('/api/keycheck', {}); toast(`Checking ${r.songs} keys. Unsure ones get ⚑.`, 5000); refreshTray(); } catch (x) { toast(x.message); } }],
@@ -347,6 +359,7 @@ tray.addEventListener('click', async (e) => {
   if (e.target.closest('input')) return;
   const b = e.target.closest('button'), id = b && b.id;
   if (b && b.dataset.f) { S.lfilter = b.dataset.f; S.trayKey = null; return renderTray(); }
+  if (e.target.closest('.colgrip') || Date.now() - (S.gripUp || 0) < 300) return;
   const so = e.target.closest('[data-sort]'); if (so) { const k = so.dataset.sort; S.lsort = S.lsort && S.lsort[0] === k ? (S.lsort[1] > 0 ? [k, -1] : null) : [k, 1]; S.trayKey = null; return renderTray(); }
   if (id === 'untick') { S.ticked.clear(); S.trayKey = null; return renderTray(); }
   if (id === 'startbtn') { S.startList = startRels(); return ask('start'); }
