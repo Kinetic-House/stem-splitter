@@ -976,8 +976,21 @@ $('#hsplit').addEventListener('pointerdown', (e) => dragSize(e, 'libH', 'y', 110
 // ---------- track view ----------
 let actx = null;
 const audioCache = {};
-async function decode(rel) {
-  if (audioCache[rel]) return audioCache[rel];
+// only the open song (and the one loaded ahead) stay unpacked: each file is ~100 MB once decoded, and keeping every
+// opened song made each next open slower (Andy 23:15)
+const audioKeep = new Set();
+function pruneAudio(keep) {
+  audioKeep.clear(); for (const r of keep) audioKeep.add(r);
+  for (const r of Object.keys(audioCache)) if (!audioKeep.has(r)) delete audioCache[r];
+  for (const r of Object.keys(decodeBusy)) if (!audioKeep.has(r)) delete decodeBusy[r];
+}
+const decodeBusy = {};
+function decode(rel) {
+  if (audioCache[rel]) return Promise.resolve(audioCache[rel]);
+  if (!decodeBusy[rel]) decodeBusy[rel] = decode1(rel).finally(() => { delete decodeBusy[rel]; });
+  return decodeBusy[rel];
+}
+async function decode1(rel) {
   actx = actx || new AudioContext();
   const buf = await (await fetch('/audio?rel=' + encodeURIComponent(rel))).arrayBuffer();
   const ab = await actx.decodeAudioData(buf);
@@ -988,7 +1001,7 @@ async function decode(rel) {
   const mnc = [], mxc = [];
   if (ch > 1) for (let c = 0; c < 2; c++) { const a0 = new Float32Array(nb), a1 = new Float32Array(nb), d = data[c]; for (let i = 0; i < nb; i++) { let lo = 1, hi = -1; const s0 = i * B, z = Math.min(n, s0 + B); for (let j = s0; j < z; j++) { const v = d[j]; if (v < lo) lo = v; if (v > hi) hi = v; } a0[i] = lo; a1[i] = hi; } mnc.push(a0); mxc.push(a1); }
   const r = { ab, sr: ab.sampleRate, n, data, B, mn, mx, mnc: ch > 1 ? mnc : null, mxc: ch > 1 ? mxc : null, dur: ab.duration };
-  audioCache[rel] = r; return r;
+  if (!audioKeep.size || audioKeep.has(rel)) audioCache[rel] = r; return r;
 }
 async function openSong(rel, keepView) {
   stop();
@@ -997,9 +1010,11 @@ async function openSong(rel, keepView) {
   try {
     // the quick song details first (no beat finding), so the waveform shows as soon as it's decoded; the beats
     // (and a suggested Drop on a song the batch hasn't reached, ~5 s) follow and redraw (Andy 2026-12-12 02:40)
+    audioKeep.add(rel);
     const [info, full] = await Promise.all([api('/api/song?fast=1&rel=' + encodeURIComponent(rel)), decode(rel)]);
     if (S.song !== rel) return;
     S.info = info; S.full = full; S.stemAudio = {};
+    pruneAudio([rel, ...info.stems.map((st) => st.rel)]);
     S.warp = info.warp && info.warp.markers ? info.warp.markers.map((m) => [m[0], m[1]]) : null;
     S.sel = 'drop';
     if (!keepView) { S.p0 = -8; S.span = 40; }
