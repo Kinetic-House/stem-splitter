@@ -509,8 +509,9 @@ function qSlot() { const el = $('#qslot'); if (el) el.innerHTML = qBarHtml(); }
 function qBarHtml() {
   const q = S.q; if (!q || q.rel !== S.song) return '';
   const L = 'ABC', dot = `<span class="pdot ${q.pile === 'hard' ? 'hard' : 'check'}" title="${q.pile === 'hard' ? 'The app was very unsure' : 'The app was a little unsure'}"></span>`;
-  const short = q.topic === 'drop' ? 'Which is the Drop?' : q.topic === 'section' ? 'Which is the Section?' : q.topic === 'tempo' ? `${Math.round(q.bpm)} or ${Math.round(q.alt === 'half' ? q.bpm / 2 : q.bpm * 2)} BPM?` : q.topic === 'meter' ? (q.waltz ? 'In 4 or in 3?' : 'In 4 or 12/8?') : 'Which key?';
-  const head = `${dot}<b title="${esc(q.q)} · ${esc(q.label)} · ${q.answered_in_type} of ${q.next_at} answered (every ${q.next_at}, the app shows what it learned)">${esc(short)}</b>`;
+  const short = q.topic === 'drop' ? 'Drop?' : q.topic === 'section' ? 'Section?' : q.topic === 'tempo' ? 'Tempo?' : q.topic === 'meter' ? 'Count?' : 'Key?';
+  const tip = `${q.q}\n${q.label} · ${q.answered_in_type} of ${q.next_at} answered (every ${q.next_at}, the app shows what it learned)\n${q.pile === 'hard' ? 'The app was very unsure' : 'The app was a little unsure'}\nKeys 1 2 3 hear and pick · Enter: ${q.left ? `next question (${q.left} more)` : 'confirm and open the next song'}`;
+  const head = `${dot}<b title="${esc(tip)}" style="cursor:help">${esc(short)}</b>`;
   const last = !q.left, hint = `<span class="mut" title="${q.answered ? '' : '1 2 3 pick · '}Enter: ${last ? 'confirm this song and open the next' : `next question (${q.left} more)`}">${q.left ? `+${q.left}` : ''}</span>`;
   let body = '';
   // one button per choice: it plays that choice (with the click) and picks it, like the 1 2 3 keys
