@@ -112,6 +112,10 @@ The step in bold does not exist today. A mistake there carries into all four mar
     bass land together (8.98 s). The answer key's 8.5 is corrected, and the general rule follows item 8: a lone
     kick before the band lands is a pickup, not the Drop. (Andy, 21:10)
 
+13. **Our Theme, Part I** is Drop 35.95 s, Section 83.32 s (1:23.32). The earlier answer-key entry (Drop
+    142.554 s, Section 102.567 s) is replaced. The lab's felt-beat groove finder and the vocal finder had both
+    said 35.94 s for this song. (Andy, 21:18)
+
 ## Build order suggested to the app thread
 
 1. Count health per song (cheap, from the beat cache) and the pile rule in item 7, scored with the Easy score.
@@ -126,7 +130,6 @@ The step in bold does not exist today. A mistake there carries into all four mar
 
 ## Open
 
-- Our Theme, Part I: his Section (102.6 s) is before his Drop (142.6 s). Not asked yet.
 - The lab reads the Motown copies of the marked songs (their saved listening), so its baseline is 11 of 19
   where the app thread measured 13 of 19 on the test-folder copies.
 - The full-mix Intro finder could not be run in the lab (no audio decoding there), so Intro and Pickup changes
