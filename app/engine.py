@@ -1983,10 +1983,10 @@ def vocal_drop(s, beats, downs, lead_beats=2.0):
         return None
     held = _held_share(f, dn, k, k + 24) if VOX_TALK_CHECK else None
     if held is not None and _talking(lv, held, k):  # spoken intro (Barry White): wait for the first sung bars
-        k = next((j for j in range(k + 1, len(lv) - 1) if lv[j] >= 0.4 and lv[j + 1] >= 0.4
-                  and sum(1 for i in range(j, min(j + 3, len(held))) if lv[i] >= 0.3 and held[i] >= 0.20) >= 2), None)
-        if k is None:
-            return None
+        k2 = next((j for j in range(k + 1, len(lv) - 1) if lv[j] >= 0.4 and lv[j + 1] >= 0.4
+                   and sum(1 for i in range(j, min(j + 3, len(held))) if lv[i] >= 0.3 and held[i] >= 0.20) >= 2), None)
+        # no clearly held singing later either: a gliding singer (Al Green), not talk; keep the first entry
+        k = k2 if k2 is not None else k
     # where the line starts: its first sound from the bar before on (a lead-in), else the bar itself
     pk = aps._peak50(f)
     thr = 10 ** (aps.START_DB.get("vox", -40.0) / 20)
