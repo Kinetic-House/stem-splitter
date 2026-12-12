@@ -410,11 +410,7 @@ setInterval(refreshTray, 2000);
 // ---------- questions before a batch / an export (ADR 0070) ----------
 const QS = {
   start: [
-    ['drm', 'Where should drum clips start?', 'The drum file keeps everything; this only sets where the clip starts.', [['drop', 'On the Drop (1.1.1)'], ['intro', 'On the Intro (when you mark one)'], ['first', 'On the bar of the first drum hit']]],
-    ['vt', 'Where should vocal and tonal clips start?', 'Clips always start on a bar\'s 1.', [['first', 'The bar of their first sound'], ['drop', 'On the Drop (1.1.1)'], ['intro', 'On the Intro (when you mark one)']]],
-    ['pick', 'A pickup just before the 1?', 'The pickup audio always stays in the file.', [['next', 'Start on the next 1'], ['bar', 'Start on the pickup\'s bar']]],
-    ['feel', 'Felt tempo for these songs?', 'Auto settles 70 vs 140 by the backbeat (snare on 2 and 4), and swing/triplet mix-ups by tracking again near the name\'s BPM.', [['auto', 'Auto per song (by feel)'], ['half', 'Half time (every second beat)']]],
-    ['from', 'Start the beat finder from which preset?', 'Each folder gets its own copy, and your fixes in review teach that copy. The closest folder is pre-selected.', [['default', 'Default numbers']]],
+    ['from', 'Start from which preset?', 'A preset is the whole recipe: where clips start, the pickup, felt tempo, grid and Beat finder numbers. This folder gets its own copy, and your fixes in review teach it. The closest folder is pre-selected.', [['default', 'Default']]],
   ],
   export: [
     ['live', 'Write Live browser tags?', 'Live must be closed: tags go on after the rename, because Live keys them by file name. Tags: Key (e.g. Key|A#m) and stem type.', [['yes', 'Yes'], ['no', 'No']]],
@@ -426,6 +422,7 @@ async function ask(mode) {
   A = { mode, i: 0, ans: JSON.parse(localStorage.getItem('ans-' + mode) || '{}') };
   if (mode === 'start') {  // ADR 0071: the "Start from" choices are every folder's preset, the closest pre-selected
     try { const r = await api('/api/presets', { rels: S.startList || [] }); const q = QS.start.find((x) => x[0] === 'from'); q[3] = r.options; A.ans.from = r.suggested; } catch (x) { /* keep defaults */ }
+    try { S.preview = await api('/api/batch/preview', { rels: S.startList || [] }); } catch (x) { S.preview = null; }
   }
   $('#overlay').style.display = 'flex'; renderAsk();
 }
@@ -437,6 +434,11 @@ function renderAsk() {
     <div class="prog"><div style="width:${Math.round((A.i + 1) / (Q.length + 1) * 100)}%"></div></div>
     <div class="q">${esc(last ? (A.mode === 'start' ? 'Ready to run' : 'Ready to export') : cur[1])}</div>
     <div class="help">${esc(last ? (A.mode === 'start' ? 'The batch runs unattended with suggested Drops. In review, every Drop you save or confirm teaches this folder\'s numbers, and similar songs are re-fixed for you (Undo on the job line).' : 'Renames the stems with their .asd, adds (ful) to the end of each full song\'s name, then writes tags. Nothing changes the warp. Undo export puts the names back.') : cur[2])}</div>
+    ${last && A.mode === 'start' && S.preview ? (() => { const v = S.preview; return `<div class="help" style="line-height:1.7;color:#ddd">${v.songs} songs<br>
+      ${v.stems ? `✓ ${v.stems} already have stems: reused (no Modal cost)<br>` : ''}${v.warped ? `✓ ${v.warped} already warped: your warps are kept<br>` : ''}
+      ${v.damaged ? `<span style="color:#ff9b9b">✕ ${v.damaged} broken files: skipped (Replace these files)</span><br>` : ''}
+      ${v.split ? `${v.split} to split on Modal: about $${v.cost.toFixed(2)}<br>` : 'Nothing to split: no Modal cost<br>'}
+      <span class="mut">Every file is fully checked first; any broken one is set aside.</span></div>`; })() : ''}
     <div>${last ? Q.map((q, k) => `<button class="opt" data-goto="${k}">${esc(q[1].replace('?', ''))}: <b>${esc(q[3].find((o) => o[0] === val(q))[1])}</b></button>`).join('')
       : cur[3].map(([v, l]) => `<button class="opt ${val(cur) === v ? 'on' : ''}" data-v="${v}">${esc(l)}</button>`).join('')}</div>
     <div style="display:flex;gap:8px;margin-top:14px;align-items:center"><button class="tb" data-a="cancel">Cancel</button><div style="flex:1"></div>
@@ -615,6 +617,10 @@ function renderSettings() {
       ${slider('start', 'pickup')}
       <label>Gain warning${psel('settings.gainWarnDb', [6, 12, 18], ps.gainWarnDb ?? 12)}</label><p>dB under the folder's median for that stem type.</p></div>
     <div class="card"><h3><span>4</span> Clips</h3>
+      ${[['drm', 'Drum clips start', [['drop', 'On the Drop (1.1.1)'], ['intro', 'On the Intro'], ['first', 'First drum hit\'s bar']]],
+         ['vt', 'Vocal/tonal start', [['first', 'Their first sound\'s bar'], ['drop', 'On the Drop (1.1.1)'], ['intro', 'On the Intro']]],
+         ['pick', 'Pickup before a 1', [['next', 'Start on the next 1'], ['bar', 'Start on the pickup\'s bar']]],
+         ['feel', 'Felt tempo', [['auto', 'Auto by feel'], ['half', 'Half time']]]].map(([k, l, o]) => `<label>${l}<select class="sel" data-p="settings.answers.${k}">${o.map(([v, t]) => `<option value="${v}" ${((ps.answers || {})[k] || o[0][0]) === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`).join('')}
       <label>Loop${psel('settings.loopOn', ['Off', 'On'], ps.loopOn || 'On')}</label>
       ${['ful', 'drm', 'ton', 'vox', 'fill'].map((t) => `<label><span>Launch <b style="color:${(TAGC[t] || COLORS[t])}">(${t})</b></span>${psel('settings.launch.' + t, LAUNCH, (ps.launch || {})[t] || (t === 'fill' ? 'Gate' : 'Trigger'))}</label>`).join('')}
       <label>Quantize${psel('settings.quant', QUANT, ps.quant || 'Global')}</label></div>

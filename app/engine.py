@@ -45,6 +45,8 @@ DEFAULT_SETTINGS = {
     "loopBars": 8, "loopOn": "On",
     "launch": {"ful": "Trigger", "drm": "Trigger", "ton": "Trigger", "vox": "Trigger", "fill": "Gate"},
     "quant": "Global", "velocity": 0,
+    # Andy 2026-12-12: where clips start, the pickup and the felt tempo are part of a folder's preset, not batch questions
+    "answers": {"drm": "drop", "vt": "first", "pick": "next", "feel": "auto"},
 }
 LAUNCH_MODES = ["Trigger", "Gate", "Toggle", "Repeat"]
 QUANTS = ["Global", "None", "8 Bars", "4 Bars", "2 Bars", "1 Bar", "1/2", "1/2T", "1/4", "1/4T", "1/8", "1/8T", "1/16", "1/16T", "1/32"]
@@ -110,7 +112,7 @@ def _write(f: Path, obj):
     tmp.replace(f)
 
 
-PRESET_KEYS = ("markerEvery", "driftMs", "offDrumsMs", "gainWarnDb", "loopOn", "launch", "quant", "velocity", "fillQuant", "fillVelocity")
+PRESET_KEYS = ("answers", "markerEvery", "driftMs", "offDrumsMs", "gainWarnDb", "loopOn", "launch", "quant", "velocity", "fillQuant", "fillVelocity")
 
 
 def settings(folder: Path | None = None):
@@ -562,6 +564,35 @@ def write_full_warp(song: Path, drop_t: float | None, half: bool):
             dj.unlink()
 
 
+def folder_answers(folder: Path, base: dict | None = None) -> dict:
+    """The batch answers for a folder: its preset's clip starts, pickup and felt tempo (ADR 0072)."""
+    a = dict(DEFAULT_ANSWERS)
+    a.update(base or {})
+    a.update(settings(folder).get("answers") or {})
+    return a
+
+
+def batch_preview(rels: list) -> dict:
+    """What the app finds before a batch (Andy 2026-12-12: one summary screen, safe choices, no extra questions)."""
+    n = stems = warped = damaged = 0
+    tr = {x["rel"]: x for x in tray()}
+    for r in rels:
+        p = rel_to_path(r)
+        if not p.exists():
+            continue
+        n += 1
+        x = tr.get(r) or {}
+        if x.get("st") == "failed" and any("decode" in f or "damaged" in f for f in x.get("flags") or []):
+            damaged += 1
+            continue
+        if song_status(p):
+            stems += 1
+        if has_warp(p):
+            warped += 1
+    split = n - stems - damaged
+    return {"songs": n, "stems": stems, "warped": warped, "damaged": damaged, "split": split, "cost": round(split * 0.016, 2)}
+
+
 def clips(song: Path, answers: dict):
     aps = _aps()
     files = {f: (song, t) for t in ("drm", "ton", "vox") if (f := stem_path(song, t)) and "_Silent" not in str(f.parent)}
@@ -617,7 +648,7 @@ def save_song(rel: str, edit: dict):
         pin_intro(song, float(mark["intro_beat"]), float(mark["intro_time"]))
     if ("starts" in edit or "ends" in edit) and not (edit.get("markers") or edit.get("regrid") or "drop" in edit or "half" in edit):
         full_range(song)  # Start/End moved on the full song: same map, new clip range
-    clips(song, _read(STATE / "last-answers.json", DEFAULT_ANSWERS))
+    clips(song, folder_answers(song.parent))
     fill = mark.get("fill")
     if fill or "fill" in edit or stem_path(song, "fill"):
         cut_fill(song, fill)
@@ -1061,6 +1092,7 @@ def _batch_folder(folder: Path, songs: list[Path], answers: dict):
     """Fix 2: songs stream through the steps. Check (full decode, 3 at a time) feeds Modal in chunks as songs pass,
     so uploading starts at once; Grid runs while Modal works; each song's Drop and Clips run as soon as its grid
     and stems are ready (after the Teach step on untuned folders, fix 4)."""
+    answers = folder_answers(folder, answers)
     import queue
     from concurrent.futures import ThreadPoolExecutor, as_completed
     _log(f"{folder.name}: {len(songs)} songs")

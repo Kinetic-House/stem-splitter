@@ -738,7 +738,7 @@ def refix_undo(rid: int):
         if s["asd"] and Path(s["asd"]).exists():
             shutil.copy2(s["asd"], asd)
         E.save_mark(c, **s["mark"])
-        E.clips(c, E._read(E.STATE / "last-answers.json", E.DEFAULT_ANSWERS))
+        E.clips(c, E.folder_answers(c.parent))
         E.tray_update(s["rel"], st="done", flags=s["flags"], auto=None, reviewed=False)
     E._write(REFIX_LOG, [e for e in log if e["id"] != rid])
     if (E.JOB.get("refix") or {}).get("id") == rid:

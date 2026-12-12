@@ -21,3 +21,7 @@ Start levels were in both. ADR 0071 made each folder learn its own preset from r
    flow, hold-out and spot-check are removed.
 5. **Changing a setting never re-runs songs by itself.** The panel offers "Re-run N unconfirmed songs with these
    settings". Confirmed songs are never touched.
+6. **A batch is: pick a preset, glance at the findings, Go** (Andy 01:20-01:21). Where drum and vocal/tonal clips
+   start, the pickup and the felt tempo are preset settings (Clips section), not batch questions. Before Go,
+   one summary shows what the app found: songs with stems (reused), already warped (kept), broken files
+   (skipped, Replace these files) and the Modal estimate for the rest.

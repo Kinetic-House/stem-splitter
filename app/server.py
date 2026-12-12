@@ -171,6 +171,8 @@ class H(BaseHTTPRequestHandler):
                 self._json(TU.preset_refit(body.get("name") or ""))
             elif u.path == "/api/preset/rerun":
                 self._json(TU.preset_rerun(body.get("name") or ""))
+            elif u.path == "/api/batch/preview":
+                self._json(E.batch_preview(body.get("rels") or []))
             elif u.path == "/api/presets":
                 self._json(TU.preset_choices(body.get("rels") or []))
             elif u.path == "/api/refix/undo":
