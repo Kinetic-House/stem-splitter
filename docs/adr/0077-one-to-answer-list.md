@@ -1,4 +1,4 @@
-# 0076 One "To answer" list: every unsure song asks its own question
+# 0077 One "To answer" list: every unsure song asks its own question
 
 Date: 2026-12-12 · Decided by: Andy (20:20-20:25 UTC, grilling on cards; "write it up and build it" 22:03 UTC)
 
