@@ -571,8 +571,8 @@ def _groove_drop(beats, downs, L):
     """The first downbeat (the beat finder's bar phase, or 2 beats off it: it often counts half a bar wrong) where:
     - a kick lands on the 1 and the drums play;
     - kick, bass and other instruments are all heard in each of the next 8 bars (7 of 8 allowed to dip);
-    - the groove is already established: the kit (kick, snare, drums) doesn't step up 30%+ later in those 8 bars
-      (a build-up isn't the Drop);
+    - the groove is already established: the kit (kick, snare, drums) doesn't step up 30%+, nor the snare 50%+,
+      later in those 8 bars (a build-up isn't the Drop); a sparse groove counts (Dr. Feelgood);
     - its first bar isn't a fill (one beat 35%+ louder than the bar's middle, at least 1.2): the 1 after it is.
     Returns the beat index, or None."""
     import numpy as np
@@ -589,12 +589,14 @@ def _groove_drop(beats, downs, L):
         if K[k] < 0.4 or D[k] < 0.3:
             continue
         ch = [slice(k + 4 * j, k + 4 * j + 4) for j in range(8)]
-        pres = [K[c].max() >= 0.5 and B[c].max() >= 0.4 and O[c].max() >= 0.3 and D[c].mean() >= 0.2 for c in ch]
+        pres = [K[c].max() >= 0.5 and B[c].max() >= 0.4 and O[c].max() >= 0.2 and D[c].mean() >= 0.2 for c in ch]
         if not pres[0] or sum(pres) < 7:
             continue
         first, later = float(kit[ch[0]].mean()), float(np.median([kit[c].mean() for c in ch[1:]]))
         if later >= 1.3 * max(first, 1e-6):
             continue
+        if float(np.median([S[c].mean() for c in ch[1:]])) >= 1.5 * max(float(S[ch[0]].mean()), 1e-6):
+            continue  # the backbeat isn't there yet: still building up
         d0 = D[ch[0]]
         if d0.max() >= 1.2 and d0.max() >= 1.35 * float(np.median(d0)):
             continue
