@@ -796,7 +796,9 @@ async function openSong(rel, keepView) {
   S.song = rel; S.keyOpen = false; S.keyShut = false; S.selRange = null; S.edit = {}; S.dispPts = null; S.clip = 'ful'; S.dirty = false; S.undo = []; S.redo = []; renderFiles(); renderTray();
   $('#track').innerHTML = '<div class="empty">Loading the song…</div>';
   try {
-    const [info, full] = await Promise.all([api('/api/song?rel=' + encodeURIComponent(rel)), decode(rel)]);
+    // the quick song details first (no beat finding), so the waveform shows as soon as it's decoded; the beats
+    // (and a suggested Drop on a song the batch hasn't reached, ~5 s) follow and redraw (Andy 2026-12-12 02:40)
+    const [info, full] = await Promise.all([api('/api/song?fast=1&rel=' + encodeURIComponent(rel)), decode(rel)]);
     if (S.song !== rel) return;
     S.info = info; S.full = full; S.stemAudio = {};
     S.warp = info.warp && info.warp.markers ? info.warp.markers.map((m) => [m[0], m[1]]) : null;
@@ -804,6 +806,9 @@ async function openSong(rel, keepView) {
     if (!keepView) { S.p0 = -8; S.span = 40; }
     buildTrack(); draw();
     for (const st of info.stems) decode(st.rel).then((a) => { if (S.song === rel) { S.stemAudio[st.tag] = a; draw(); } }).catch(() => {});
+    api('/api/song?rel=' + encodeURIComponent(rel)).then((i2) => { if (S.song !== rel || S.info !== info) return;
+      for (const k of ['beats', 'downs', 'suggested', 'tempo_note', 'beats_error']) if (i2[k] !== undefined) info[k] = i2[k];
+      if (pvInfo[rel] && i2.beats) pvFromBeats(pvInfo[rel], i2); draw(); }).catch(() => {});
   } catch (x) { $('#track').innerHTML = `<div class="empty">Couldn't open this song: ${esc(x.message)}</div>`; }
   $('#title').textContent = (S.info && S.info.name) || 'Stem app';
 }
@@ -1595,7 +1600,17 @@ async function pvLoad(rel) {
   (i.stems || []).forEach((st) => { if (['drm', 'ton', 'vox'].includes(st.tag)) src[st.tag] = { rel: st.rel, start: st.start_beat, m: (st.markers || []).map((x) => [+x[0], +x[1]]).sort((a, b) => a[0] - b[0]) }; });
   const fl = (i.mark || {}).fill; if (fl && src.drm) src.fill = { rel: src.drm.rel, m: src.drm.m, fill: fl.map(Number) };  // the Fill box on the drum stem
   for (const [tg, k] of [['tonA', 'secA'], ['tonB', 'secB']]) { const sp = (i.mark || {})[k]; if (sp && src.ton) src[tg] = { rel: src.ton.rel, m: src.ton.m, loop: sp.map(Number) }; }  // the A/B boxes on the tonal stem, looped
-  return (pvInfo[rel] = { m, src });
+  const I = (pvInfo[rel] = { m, src });
+  // no grid yet (the batch hasn't reached this song): find the beats in the background and click on them once found
+  if (m.length < 2) api('/api/song?rel=' + encodeURIComponent(rel)).then((i2) => pvFromBeats(I, i2)).catch(() => {});
+  return I;
+}
+// a grid from Beat This beats, counted from the suggested Drop (or the first downbeat) as the 1
+function pvFromBeats(I, i2) {
+  if (I.m.length >= 2 || !(i2.beats || []).length) return;
+  const b = i2.beats, d = (i2.suggested || {}).t ?? (i2.downs || [])[0] ?? b[0];
+  let k = 0; for (let i = 0; i < b.length; i++) if (Math.abs(b[i] - d) < Math.abs(b[k] - d)) k = i;
+  I.m = b.map((t, i) => [i - k, +t]);
 }
 // beat <-> seconds on the full song's warp markers (straight lines between them, extended past the ends)
 function pvSec(m, b) { if (m.length < 2) return null; let k = m.findIndex((x) => x[0] > b); k = k < 0 ? m.length - 1 : Math.max(1, k); const [b0, t0] = m[k - 1], [b1, t1] = m[k]; return t0 + (b - b0) * (t1 - t0) / (b1 - b0); }
