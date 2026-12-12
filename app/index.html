@@ -55,7 +55,6 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .lrow .key{font-size:11px;color:#ddd;background:#3a3a3a;border-radius:3px;padding:0 5px;justify-self:start}
 .lrow .bpm{font-variant-numeric:tabular-nums;color:#bdbdbd}
 .lrow .tags{font-size:10px;color:#9fb4c8}
-.lrow>span:last-child{white-space:normal;overflow:visible;padding:3px 0}.lhead>span:last-child{padding:0}
 .lhead>span{overflow:visible}.colgrip{position:absolute;right:-4px;top:0;bottom:0;width:8px;cursor:col-resize;z-index:2}.colgrip:hover{background:#ffa52955}
 .lrow .why{font-size:11px;color:#ffb84d}.lrow .why.bad{color:#ff8b8b}.lrow .why.fill{color:#7fb2ff}
 .lrow input{margin:0;accent-color:#ffa529}
@@ -315,10 +314,11 @@ function renderTray() {
     const parts = []; if (unsure(x)) parts.push(`<span class="why">⚑ ${esc(x.flags.join(' · '))}</span>`); if (x.fill_pending) parts.push('<span class="why fill">✂ fill to approve</span>'); return parts.join(' '); };
   const hd = (k, l) => `<span data-sort="${k}" style="position:relative">${l}${S.lsort && S.lsort[0] === k ? (S.lsort[1] > 0 ? ' ▲' : ' ▼') : ''}<i class="colgrip" data-col="${k}" title="Drag to resize"></i></span>`;
   const allOn = rows.length && rows.every((d) => tick.has(d.rel));
-  // Title gets the room; Tags and Reason only take space when some row has them
-  // Andy 2026-12-12: columns resize by dragging a header edge (saved); Reason takes the rest and wraps so it always shows in full
+  // Andy 2026-12-12: one line per song. Columns resize by dragging a header edge (saved); Reason is always as wide as its
+  // longest text in this list, and Artist/Title shrink (with …) when space runs short.
   const cw = colW();
-  const cols = `26px ${cw.artist}px ${cw.title}px ${cw.key}px ${cw.bpm}px ${cw.tags}px repeat(5,42px) minmax(160px,1fr)`;
+  S.reasonW = Math.max(70, ...rows.map((d) => textW(whyText(trayOf(d.rel))) + 14));
+  const cols = colsFor(cw);
   tray.innerHTML = `<div style="display:flex;align-items:center;gap:8px;padding:6px 10px;flex-wrap:wrap">
     <div class="ltabs" role="group" aria-label="Show">${tab('all', 'All')}${tab('waiting', 'Waiting')}${tab('unsure', '⚑ Unsure', 'warn')}${tab('ready', 'Ready')}${tab('failed', 'Failed', 'bad')}${tab('damaged', 'Damaged', 'bad')}${tab('fills', '✂ Fills to approve', 'fill')}</div>
     <div style="flex:1"></div>
@@ -328,16 +328,19 @@ function renderTray() {
     <div class="lbody" style="flex:1 1 auto;overflow:auto;--cols:${cols};--minw:${colMin(cw)}px">
     <div class="lrow lhead"><span><input type="checkbox" id="tickall" ${allOn ? 'checked' : ''} aria-label="Tick all shown"></span>${hd('artist', 'Artist')}${hd('title', 'Title')}${hd('key', 'Key')}${hd('bpm', 'BPM')}<span style="position:relative">Tags<i class="colgrip" data-col="tags" title="Drag to resize"></i></span><span>Grid</span><span>Split</span><span>Drop</span><span>Clips</span><span>Name</span><span>Reason</span></div>
     ${S.libLoading ? '<div class="empty">Loading…</div>' : !S.folder ? '<div class="empty">Pick a folder on the left.</div>' : !rows.length ? '<div class="empty">No songs here.</div>' : rows.map((d) => { const x = trayOf(d.rel);
-      return `<div class="lrow ${S.song === d.rel ? 'cur' : ''}" data-rel="${esc(d.rel)}" title="${esc(d.name)}"><span><input type="checkbox" data-tick="${esc(d.rel)}" ${tick.has(d.rel) ? 'checked' : ''} aria-label="Tick ${esc(d.title)}"></span><span>${esc(d.artist)}</span><span title="${esc(d.title)}">${esc(d.title)}</span><span>${d.key ? `<span class="key">${esc(d.key)}</span>` : ''}</span><span class="bpm">${d.bpm ? (+d.bpm).toFixed(1) : ''}</span><span class="tags" title="${esc((d.tags || []).join(', '))}">${esc((d.tags || []).join(' · '))}</span>${stepCell(x, 'grid')}${stepCell(x, 'split')}${stepCell(x, 'drop')}${stepCell(x, 'clips')}${stepCell(x, 'name')}<span title="${esc(x ? [...(x.flags || []), x.fill_pending ? 'fill to approve' : ''].filter(Boolean).join('\n') : '')}">${why(x)}</span></div>`; }).join('')}</div>`;
+      return `<div class="lrow ${S.song === d.rel ? 'cur' : ''}" data-rel="${esc(d.rel)}" title="${esc(d.name)}"><span><input type="checkbox" data-tick="${esc(d.rel)}" ${tick.has(d.rel) ? 'checked' : ''} aria-label="Tick ${esc(d.title)}"></span><span title="${esc(d.artist)}">${esc(d.artist)}</span><span title="${esc(d.title)}">${esc(d.title)}</span><span>${d.key ? `<span class="key">${esc(d.key)}</span>` : ''}</span><span class="bpm">${d.bpm ? (+d.bpm).toFixed(1) : ''}</span><span class="tags" title="${esc((d.tags || []).join(', '))}">${esc((d.tags || []).join(' · '))}</span>${stepCell(x, 'grid')}${stepCell(x, 'split')}${stepCell(x, 'drop')}${stepCell(x, 'clips')}${stepCell(x, 'name')}<span title="${esc(x ? [...(x.flags || []), x.fill_pending ? 'fill to approve' : ''].filter(Boolean).join('\n') : '')}">${why(x)}</span></div>`; }).join('')}</div>`;
   const nb = tray.querySelector('.lbody'); if (nb) nb.scrollTop = top;
   renderJob();
 }
-function colMin(c) { return 26 + c.artist + c.title + c.key + c.bpm + c.tags + 5 * 42 + 160 + 11 * 6 + 16; }
+function colMin(c) { return 26 + Math.min(50, c.artist) + Math.min(70, c.title) + c.key + c.bpm + Math.min(40, c.tags) + 5 * 42 + S.reasonW + 11 * 6 + 16; }
+function colsFor(c) { return `26px minmax(${Math.min(50, c.artist)}px,${c.artist}px) minmax(${Math.min(70, c.title)}px,${c.title}px) ${c.key}px ${c.bpm}px minmax(${Math.min(40, c.tags)}px,${c.tags}px) repeat(5,42px) minmax(${S.reasonW}px,1fr)`; }
+function whyText(x) { if (!x) return ''; if (x.st === 'failed') return '✕ ' + ((x.flags || []).join(' · ') || 'failed'); return [unsure(x) ? '⚑ ' + x.flags.join(' · ') : '', x.fill_pending ? '✂ fill to approve' : ''].filter(Boolean).join(' '); }
+function textW(t) { if (!t) return 0; const c = textW.c || (textW.c = document.createElement('canvas').getContext('2d')); c.font = '11px ' + getComputedStyle(document.body).fontFamily; return Math.ceil(c.measureText(t).width); }
 function colW() { return Object.assign({ artist: 150, title: 230, key: 44, bpm: 54, tags: 110 }, S.colW || (S.colW = JSON.parse(localStorage.getItem('colW') || '{}'))); }
 tray.addEventListener('pointerdown', (e) => {
   const g = e.target.closest('.colgrip'); if (!g) return; e.preventDefault(); e.stopPropagation();
   const k = g.dataset.col, x0 = e.clientX, w0 = colW()[k], body = tray.querySelector('.lbody');
-  const mv = (m) => { S.colW[k] = Math.max(30, Math.min(800, w0 + m.clientX - x0)); const c = colW(); body.style.setProperty('--cols', `26px ${c.artist}px ${c.title}px ${c.key}px ${c.bpm}px ${c.tags}px repeat(5,42px) minmax(160px,1fr)`); body.style.setProperty('--minw', colMin(c) + 'px'); };
+  const mv = (m) => { S.colW[k] = Math.max(30, Math.min(800, w0 + m.clientX - x0)); const c = colW(); body.style.setProperty('--cols', colsFor(c)); body.style.setProperty('--minw', colMin(c) + 'px'); };
   const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); localStorage.setItem('colW', JSON.stringify(S.colW)); S.trayKey = null; S.gripUp = Date.now(); };
   addEventListener('pointermove', mv); addEventListener('pointerup', up);
 });
