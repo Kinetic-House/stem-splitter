@@ -33,12 +33,20 @@ LEVELS = [-15.0, -20.0, -25.0, -30.0, -35.0, -40.0, -45.0, -50.0]
 TEACH = E.STATE / "teach"
 
 
+def folder_of(song: Path) -> str:
+    r = E.path_to_rel(song)
+    return r.rsplit("/", 1)[0] if "/" in r else ""
+
+
 def current(song: Path | None = None) -> dict:
-    """The numbers the batch uses: defaults, then the saved tuning in Settings, then the setting of the song's
-    group if Andy applied one to that group."""
+    """The numbers the batch uses: defaults, then the saved tuning in Settings, then the folder's own preset
+    (ADR 0071), then the setting of the song's group if Andy applied one to that group."""
     p = json.loads(json.dumps(DEFAULTS))
     src = E.settings().get("tuning") or {}
     if song is not None:
+        fname = (E.settings().get("folder_tuning") or {}).get(folder_of(song))
+        if fname and fname in presets():
+            src = presets()[fname]
         f, g = song_group(E.path_to_rel(song))
         name = (E.settings().get("group_tuning") or {}).get(f"{f}|{g}") if g else None
         if name and name in presets():
@@ -582,3 +590,157 @@ def spot_log(rel: str, ok: bool, group: str | None):
     if not ok:  # a wrong one becomes a teaching song
         set_teaching(E.rel_to_path(rel), True)
     return state()
+
+
+# ---------- learning from review (Andy 2026-12-12, ADR 0071) ----------
+DROP_FLAGS = ("no clear Drop", "Drop is a guess", "finders disagree on the Drop")
+REFIX_LOG = E.STATE / "refix-log.json"
+
+
+def folder_preset_name(folder_rel: str) -> str:
+    return f"Folder: {folder_rel or 'Music Stems'}"
+
+
+def start_from(folder_rel: str, preset: str | None):
+    """Batch question "Start from": the folder gets its OWN COPY of the chosen preset (Andy: copies learn
+    separately, the original stays as its folder taught it). 'default' = the untaught numbers."""
+    name = folder_preset_name(folder_rel)
+    ft = E.settings().get("folder_tuning") or {}
+    if ft.get(folder_rel) == name and name in presets():
+        return name  # the folder already has its own numbers: keep learning on them
+    src = DEFAULTS if not preset or preset == "default" else presets().get(preset, DEFAULTS)
+    save_preset(name, json.loads(json.dumps(src)))
+    ft[folder_rel] = name
+    E.save_settings({"folder_tuning": ft})
+    return name
+
+
+def preset_choices(rels: list[str]):
+    """The "Start from" options: defaults plus every folder's preset, and the closest folder pre-selected. Close =
+    shared artists and a similar spread of BPMs in the names (all that is known before a batch has run)."""
+    names = [n for n in presets() if n.startswith("Folder: ")]
+    want = [E.parse_song_name(E.rel_to_path(r).stem) for r in rels]
+    arts = {(d.get("artist") or "").lower() for d in want if d.get("artist")}
+    bpms = [d.get("bpm_name") for d in want if d.get("bpm_name")]
+    best, best_s = "default", 0.15
+    for n in names:
+        folder = next((f for f, v in (E.settings().get("folder_tuning") or {}).items() if v == n), None)
+        if folder is None:
+            continue
+        try:
+            other = [E.parse_song_name(E.rel_to_path(r).stem) for r in E.songs_under(folder)[:400]]
+        except Exception:  # noqa: BLE001
+            continue
+        oa = {(d.get("artist") or "").lower() for d in other if d.get("artist")}
+        ob = [d.get("bpm_name") for d in other if d.get("bpm_name")]
+        s1 = len(arts & oa) / max(1, len(arts))
+        s2 = 1 - min(1, abs(float(np.median(bpms)) - float(np.median(ob))) / 40) if bpms and ob else 0
+        sc = 0.7 * s1 + 0.3 * s2
+        if sc > best_s:
+            best, best_s = n, sc
+    return {"options": [["default", "Default numbers"]] + [[n, n[8:]] for n in names], "suggested": best}
+
+
+def _drop_flag(flags):
+    return next((f for f in flags or [] if f in DROP_FLAGS), None)
+
+
+def learn_from(song: Path, flags_before: list):
+    """After a Save or Confirm: the song is a lesson; the folder's numbers are re-fitted to all its lessons, and
+    unconfirmed songs with the same Drop problem (and group) whose Drop the new numbers would move are re-fixed."""
+    try:
+        if not E.stem_path(song, "drm"):
+            return
+        set_teaching(song, True)
+        frel = folder_of(song)
+        name = start_from(frel, None)
+        lessons = [p for p in teaching_songs() if p.parent == song.parent and truth(p).get("drop") is not None]
+        old = current(song)
+        new = fit("drop", old, songs=lessons)
+        prm = presets()[name]; prm["drop"] = new["drop"]
+        save_preset(name, prm)
+        E._log(f"Learned from {song.name} ({len(lessons)} lesson{'s' if len(lessons) != 1 else ''} in this folder)")
+        refix_similar(song, flags_before, old)
+    except Exception as e:  # noqa: BLE001
+        E._log(f"learn: {song.name} skipped ({e})")
+
+
+def refix_similar(song: Path, flags_before, old_prm, limit=25):
+    if E.JOB["running"]:
+        E._log("Re-fix of similar songs waits: a batch is running")
+        return
+    frel, rel = folder_of(song), E.path_to_rel(song)
+    kind = _drop_flag(flags_before)
+    _, grp = song_group(rel)
+    new_prm = current(song)
+    picked = []
+    for x in E.tray():
+        r = x["rel"]
+        if r == rel or x.get("st") != "done" or x.get("reviewed") or not r.startswith(frel + "/") or "/" in r[len(frel) + 1:]:
+            continue
+        if kind and _drop_flag(x.get("flags")) != kind:
+            continue
+        if not kind and not _drop_flag(x.get("flags")):
+            continue
+        if grp and song_group(r)[1] not in (None, grp):
+            continue
+        c = E.rel_to_path(r)
+        if (E.load_marks(c.parent).get(c.stem) or {}).get("confirmed"):
+            continue
+        try:
+            F = features(c)
+        except Exception:  # noqa: BLE001
+            continue
+        a, b = predict_drop(F, old_prm), predict_drop(F, new_prm)
+        if a is None or b is None or abs(a - b) < 0.3 * _bar_s(np.array(F["beats"])):
+            continue
+        picked.append(r)
+        if len(picked) >= limit:
+            break
+    if not picked:
+        return
+    import shutil
+    entry = {"id": int(time.time() * 1000), "t": time.time(), "lesson": song.name, "songs": []}
+    for r in picked:
+        c = E.rel_to_path(r)
+        asd = c.with_name(c.name + ".asd")
+        bak = None
+        if asd.exists():
+            hist = E._aps().undo_dir(c.parent) / "asd-history"; hist.mkdir(exist_ok=True)
+            bak = hist / f"{c.name}.{int(time.time())}.refix.asd"
+            shutil.copy2(asd, bak)
+            asd.unlink()
+        m = E.load_marks(c.parent).get(c.stem) or {}
+        x = next((t for t in E.tray() if t["rel"] == r), {})
+        entry["songs"].append({"rel": r, "asd": str(bak) if bak else None, "flags": x.get("flags") or [],
+                               "mark": {k: m.get(k) for k in ("drop", "drop_how", "intro", "intro_time", "intro_beat", "intro_how", "fill", "fill_how")}})
+        E.save_mark(c, drop=None, intro=None, intro_time=None, intro_beat=None, **({"fill": None} if m.get("fill_how") == "fill finder" else {}))
+        E.tray_update(r, st="waiting", flags=[], reviewed=False, auto=song.name)
+    log = E._read(REFIX_LOG, [])[-50:] + [entry]
+    E._write(REFIX_LOG, log)
+    E.JOB["refix"] = {"id": entry["id"], "n": len(picked), "lesson": song.name}
+    E._log(f"Re-fixing {len(picked)} song{'s' if len(picked) != 1 else ''} like {song.name}")
+    E.start_batch(E._read(E.STATE / "last-answers.json", {}), picked)
+
+
+def refix_undo(rid: int):
+    """Put the songs of one re-fix back as they were: old warp, marks and flags; their stems get the old copy."""
+    import shutil
+    log = E._read(REFIX_LOG, [])
+    entry = next((e for e in log if e["id"] == rid), None)
+    if not entry:
+        raise ValueError("that re-fix is no longer in the log")
+    if E.JOB["running"]:
+        raise RuntimeError("wait for the run to finish")
+    for s in entry["songs"]:
+        c = E.rel_to_path(s["rel"])
+        asd = c.with_name(c.name + ".asd")
+        if s["asd"] and Path(s["asd"]).exists():
+            shutil.copy2(s["asd"], asd)
+        E.save_mark(c, **s["mark"])
+        E.clips(c, E._read(E.STATE / "last-answers.json", E.DEFAULT_ANSWERS))
+        E.tray_update(s["rel"], st="done", flags=s["flags"], auto=None, reviewed=False)
+    E._write(REFIX_LOG, [e for e in log if e["id"] != rid])
+    if (E.JOB.get("refix") or {}).get("id") == rid:
+        E.JOB["refix"] = None
+    return {"undone": len(entry["songs"])}

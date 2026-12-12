@@ -613,7 +613,11 @@ def save_song(rel: str, edit: dict):
     fill = mark.get("fill")
     if fill or "fill" in edit or stem_path(song, "fill"):
         cut_fill(song, fill)
+    flags_before = next((x.get("flags") or [] for x in tray() if x["rel"] == rel), [])
     tray_flags_clear(rel)
+    tray_update(rel, auto=None)
+    # ADR 0071: every Save or Confirm is a lesson; similar unconfirmed songs are re-fixed in the background
+    threading.Thread(target=tuning.learn_from, args=(song, flags_before), daemon=True).start()
     return song_info(rel, compute_beats=False)
 
 
@@ -930,6 +934,11 @@ def start_batch(answers: dict, only=None):
         a = dict(DEFAULT_ANSWERS)
         a.update(answers or {})
         _write(STATE / "last-answers.json", a)
+    if a.get("from"):  # ADR 0071: each folder in the run starts from its own copy of the chosen preset
+        import tuning
+        for fr in sorted({r.rsplit("/", 1)[0] for r in todo if "/" in r}):
+            tuning.start_from(fr, a["from"])
+    with LOCK:
         _write(RESUME, {"answers": a, "at": time.time()})
         for r in todo:
             tray_update(r, st="queued")
@@ -1006,7 +1015,7 @@ def teach_continue():
 
 def _needs_teach(folder: Path, answers: dict) -> bool:
     """Teach first is a batch question: auto = only folders with no group settings yet."""
-    want = answers.get("teach", "auto")
+    want = answers.get("teach", "off")  # ADR 0071: run on defaults, learn from review (teach first is opt-in)
     if want == "off":
         return False
     frel = path_to_rel(folder)
