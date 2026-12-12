@@ -738,6 +738,17 @@ def _same(a, b, tol):
     return a is not None and b is not None and abs(float(a) - float(b)) <= tol
 
 
+def _later_one(x, t, beats, tol) -> bool:
+    """x lands on a 1 a whole number of bars (1 or more) after t, counting beats on the song's grid
+    (Andy 2026-12-12 19:05: the singer coming in bars after the band's Drop agrees with it; that's the Section)."""
+    import numpy as np
+    if x is None or t is None or x < t + tol:
+        return False
+    b = np.asarray(beats, float)
+    ix, it = int(np.argmin(abs(b - x))), int(np.argmin(abs(b - t)))
+    return abs(float(b[ix]) - x) <= tol and (ix - it) >= 4 and (ix - it) % 4 == 0
+
+
 def vote_drop(t: float, seen: dict, beats) -> float:
     """Andy 2026-12-12 18:49-18:51: three finders vote on the Drop (groove, band entry = density, singer entry).
     Where two or more land on the same beat (within half a beat) that spot is the Drop (the groove finder's own
@@ -780,9 +791,11 @@ def drop_pile(song: Path, beats, t: float, how: str, flags: list, section) -> di
     if seen.get("new") is not None and voters["groove"] is None:
         voters["groove"] = seen["new"]  # an older song: today's groove pick
     got = {k: float(v) for k, v in voters.items() if v is not None}
-    agree = sum(1 for v in got.values() if _same(v, t, tol))
+    agree = sum(1 for k, v in got.items() if _same(v, t, tol) or (k == "vocal" and _later_one(v, t, b, tol)))
     choices = [round(float(t), 3)]
-    for v in got.values():
+    for k, v in got.items():
+        if k == "vocal" and _later_one(v, t, b, tol):
+            continue  # the singer's entry agrees: it's the Section, not a Drop choice
         if all(abs(v - c) > tol for c in choices):
             choices.append(round(v, 3))
     if how.startswith("first downbeat"):
@@ -804,7 +817,8 @@ def drop_pile(song: Path, beats, t: float, how: str, flags: list, section) -> di
         for v in sg:
             if all(abs(v - c) > tol for c in sec_choices):
                 sec_choices.append(round(v, 3))
-        if len(sg) >= 2 and sum(1 for v in sg if _same(v, section, tol)) < 2:
+        # a clue landing whole bars after the Section agrees with it (the next change in the song)
+        if len(sg) >= 2 and sum(1 for v in sg if _same(v, section, tol) or _later_one(v, section, b, tol)) < 2:
             worse(1, "Section: clues disagree")
     for f in flags or []:
         fl = f.lower()
