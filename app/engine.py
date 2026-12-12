@@ -568,7 +568,7 @@ def _beat_levels(song, beats):
     return out
 
 
-def _groove_drop(beats, downs, L, phase=None):
+def _groove_drop(beats, downs, L, phase=None, every=False):
     """The first downbeat (the beat finder's bar phase, or 2 beats off it: it often counts half a bar wrong) where:
     - a kick lands on the 1 and the drums play;
     - kick, bass and other instruments are all heard in each of the next 8 bars (7 of 8 allowed to dip);
@@ -596,6 +596,7 @@ def _groove_drop(beats, downs, L, phase=None):
 
     def bass_on(i):
         return max(B[i], B[i + 1]) >= 0.25
+    found = []
     for k in sorted(c for c in cands if 0 <= c and c + 32 <= n):
         if K[k] < 0.4 or D[k] < 0.3:
             continue
@@ -628,8 +629,10 @@ def _groove_drop(beats, downs, L, phase=None):
         if d0.max() >= 1.2 and d0.max() >= 1.35 * float(np.median(d0)) \
                 and d0.max() >= 1.2 * float(np.median([D[c].max() for c in ch[1:]])):
             continue
-        return k
-    return None
+        if not every:
+            return k
+        found.append(k)
+    return found if every else None
 
 
 def suggest_drop(song: Path, beats, downs):
@@ -639,6 +642,8 @@ def suggest_drop(song: Path, beats, downs):
     bars, P = _drop_parts(song, beats, downs)
     i, flat = _pick_drop(bars, P, drop_params(song))
     t = float(bars[i])
+    dens = _refine_drop(song, beats, t) if DROP_REFINE else t
+    DROP_SEEN[str(song)] = {"density": float(dens)}
     if DROP_GROOVE:
         import numpy as np
         dph = {int(np.argmin(abs(np.asarray(beats) - x))) % 4 for x in list(downs)[:3]}
@@ -646,9 +651,43 @@ def suggest_drop(song: Path, beats, downs):
         k = _groove_drop(beats, downs, _beat_levels(song, beats), _chord_phase(song, beats) if len(dph) > 1 else None)
         if k is not None:
             return float(beats[k]), "groove finder", flat
-    if DROP_REFINE:
-        t = _refine_drop(song, beats, t)
-    return t, "density finder", flat
+    return dens, "density finder", flat
+
+
+DROP_SEEN = {}  # song -> what the other Drop finders said (for the Easy / Check / Hard piles)
+
+
+def drop_pile(song: Path, beats, t: float, how: str, flags: list, section) -> dict:
+    """Andy 2026-12-12 08:23-08:28: after the batch each song goes in Easy / Check / Hard by its shakiest call
+    (Drop, Section, tempo, key, stems); the reason names it. Hard songs carry 2-3 Drop choices to tap."""
+    import numpy as np
+    b = np.asarray(beats, float)
+    bar = 4 * float(np.median(np.diff(b))) if len(b) > 2 else 2.0
+    seen = DROP_SEEN.pop(str(song), {})
+    choices = [round(float(t), 3)]
+    for x in (seen.get("density"), seen.get("vocal")):
+        if x is not None and all(abs(x - c) > bar * 0.75 for c in choices):
+            choices.append(round(float(x), 3))
+    level, why = 0, []
+
+    def worse(lv, text):
+        nonlocal level
+        level = max(level, lv)
+        why.append(text)
+    if how != "groove finder":
+        worse(2, "Drop: no steady groove found")
+    elif len(choices) > 1 and abs(choices[1] - t) > bar * 0.75 and seen.get("density") is not None \
+            and abs(seen["density"] - t) > bar * 0.75:
+        worse(1, "Drop: finders disagree")
+    if section is None:
+        worse(1, "Section not found")
+    for f in flags or []:
+        fl = f.lower()
+        if "drop" in fl or fl.startswith("tempo"):
+            worse(2, f)
+        else:
+            worse(1, f)
+    return {"pile": ["easy", "check", "hard"][level], "pile_why": why, "choices": choices[:3]}
 
 
 # ---------- learning from Andy's Drops ----------
@@ -913,8 +952,12 @@ def save_song(rel: str, edit: dict):
             save_mark(song, fill_checked=True)  # Andy set or removed the fill himself: the finder leaves it alone
         warp_changed = bool(edit.get("markers") or edit.get("regrid") or "drop" in edit or "half" in edit)
         find_after_confirm(song, moved="secA" in edit or "secB" in edit, recut=warp_changed or "fill" in edit)
-    flags_before = next((x.get("flags") or [] for x in tray() if x["rel"] == rel), [])
-    tray_flags_clear(rel)
+    ent = next((x for x in tray() if x["rel"] == rel), {})
+    flags_before = ent.get("flags") or []
+    if not edit.get("grid_only") and ent.get("pile") == "hard":
+        tray_update(rel, teachq=True)  # Andy 2026-12-12 08:28: a fixed Hard song goes to the Teach tray by itself
+    if not edit.get("grid_only"):  # an instant grid rebuild isn't a confirm: the song stays in its pile
+        tray_flags_clear(rel)
     # Andy 2026-12-12: Save and Confirm change only this song; the Teach button makes it a lesson (tuning.teach)
     tray_update(rel, auto=None, **({"fix_flags": flags_before} if flags_before else {}))
     out = song_info(rel, compute_beats=False)
@@ -1370,6 +1413,21 @@ def approve_fills(rels):
             w += 1
     _log(f"Cut {n} approved fill file{'s' if n != 1 else ''}" + (f"; {w} wait for Confirm" if w else ""))
     return {"cut": n, "waiting": w}
+
+
+def confirm_easy(rels):
+    """Andy 2026-12-12 08:27: one button confirms every Easy song he has skimmed (fills and tonA/tonB get cut)."""
+    def run():
+        n = 0
+        for r in rels:
+            try:
+                save_song(r, {})
+                n += 1
+            except Exception as e:  # noqa: BLE001
+                _log(f"Confirm all Easy: {Path(r).name} skipped ({e})")
+        _log(f"Confirmed {n} Easy song{'s' if n != 1 else ''}")
+    threading.Thread(target=run, daemon=True).start()
+    return {"n": len(rels)}
 
 
 def tray_flags_clear(rel):
@@ -1847,8 +1905,10 @@ def _drop_and_clips(s, r, marks, answers):
             if not (m.get("confirmed") and m.get("drop") is not None) and sec is not None:
                 _auto_section(s, b, t, sec)
             flags += _drop_flags(s, b, d, t, how, flat)
+            pile_in = (t, how, sec, bool(m.get("confirmed") and m.get("drop") is not None))
         else:
             _log(f"keep existing warp: {s.name}")
+            pile_in = None
         if "MISMATCH" in note or "TEMPO OFF" in note or "TEMPO JUMP" in note:  # folds aren't flags (ADR 0071): feel decides 70 vs 140
             flags.append("tempo: " + note.split(" (")[0].lower())
         tray_step(r, "drop", "ok")
@@ -1867,7 +1927,22 @@ def _drop_and_clips(s, r, marks, answers):
         except Exception as e:  # noqa: BLE001
             _log(f"{s.name}: key check skipped ({e})")
         tray_step(r, "clips", "ok")
-        tray_update(r, st="done", flags=flags, reviewed=False)
+        pile = {}
+        try:
+            if pile_in and not pile_in[3]:
+                try:  # a third choice: where the singing comes in
+                    v = vocal_drop(s, b, d)
+                    if v is not None:
+                        DROP_SEEN.setdefault(str(s), {})["vocal"] = float(v)
+                except Exception:  # noqa: BLE001
+                    pass
+                pile = drop_pile(s, b, pile_in[0], pile_in[1], flags, pile_in[2])
+            else:
+                pile = {"pile": "hard" if any("drop" in f.lower() or f.lower().startswith("tempo") for f in flags)
+                        else "check" if flags else "easy", "pile_why": list(flags), "choices": []}
+        except Exception as e:  # noqa: BLE001
+            _log(f"{s.name}: pile skipped ({e})")
+        tray_update(r, st="done", flags=flags, reviewed=False, **pile)
         JOB["done"] += 1
         _log(f"{s.name}: done{' (unsure: ' + '; '.join(flags) + ')' if flags else ''}")
 

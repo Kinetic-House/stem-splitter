@@ -305,7 +305,7 @@ function songState(x) { // which filter tab a song belongs to
   if (x.st === 'running') return 'running';
   if (isDamaged(x)) return 'damaged';
   if (x.st === 'failed') return 'failed';
-  if (unsure(x)) return 'unsure';
+  const pl = pileOf(x); if (pl) return pl;
   return 'ready';
 }
 const startable = (r) => { const x = trayOf(r); return !x || (['waiting', 'failed'].includes(x.st) || (x.st === 'done' && (S.settings || {}).keepDone === 'Off')) && !isDamaged(x); };
@@ -322,11 +322,14 @@ function stepCell(x, k, raw) {
   if (x.st === 'running') return c('run', '●', name + ': running');
   return c('', '·', name + ': not yet');
 }
-const unsure = (x) => x && x.st === 'done' && (x.flags || []).length && !x.reviewed;
+// Andy 2026-12-12 08:23-08:28: after the batch every song sits in Easy / Check / Hard (replaces ⚑ Unsure); saving moves it on
+const pileOf = (x) => x && x.st === 'done' && !x.reviewed ? (x.pile || ((x.flags || []).length ? 'check' : 'easy')) : null;
+const unsure = (x) => ['hard', 'check'].includes(pileOf(x));
+const pileWhy = (x) => (x.pile_why && x.pile_why.length ? x.pile_why : x.flags || []).join('; ');
 function renderTray() {
   S.trayMap = Object.fromEntries(S.tray.map((x) => [x.rel, x]));
   const lib = S.lib || [], run = S.job.running, tick = S.ticked || (S.ticked = new Set());
-  const cnt = { all: lib.length, waiting: 0, unsure: 0, ready: 0, failed: 0, damaged: 0, running: 0, auto: 0, teachq: 0 };
+  const cnt = { all: lib.length, waiting: 0, hard: 0, check: 0, easy: 0, ready: 0, failed: 0, damaged: 0, running: 0, auto: 0, teachq: 0 };
   lib.forEach((d) => { const x = trayOf(d.rel); cnt[songState(x)]++; if (x && x.auto) cnt.auto++; if (x && x.teachq) cnt.teachq++; });
   const F = S.lfilter || 'all';
   let rows = lib.filter((d) => { const x = trayOf(d.rel), st = songState(x); return F === 'all' || (F === 'auto' ? x && x.auto : F === 'teachq' ? x && x.teachq : F === 'waiting' ? st === 'waiting' || st === 'running' : st === F); });
@@ -337,7 +340,7 @@ function renderTray() {
   if (key === S.trayKey) return renderJob(); S.trayKey = key;
   const sc = tray.querySelector('.lbody'), top = sc ? sc.scrollTop : 0;
   const why = (x) => { if (!x) return ''; if (isDamaged(x)) return '<span class="why bad">replace file: can\'t decode audio</span>'; if (x.st === 'failed') return `<span class="why bad">✕ ${esc(shortFlags(x.flags) || 'failed')}</span>`;
-    const parts = []; if (unsure(x)) parts.push(`<span class="why">⚑ ${esc(shortFlags(x.flags))}</span>`); if (x.auto) parts.push(`<span class="why fill" title="Re-fixed after you fixed ${esc(x.auto)}">auto</span>`); if (x.teachq) parts.push('<span class="why fill">🧠 in teach tray</span>'); return parts.join(' '); };
+    const parts = []; { const pl = pileOf(x); if (pl === 'hard' || pl === 'check') parts.push(`<span class="why ${pl === 'hard' ? 'bad' : ''}">${pl === 'hard' ? 'Hard' : 'Check'}: ${esc(pileWhy(x))}</span>`); } if (x.auto) parts.push(`<span class="why fill" title="Re-fixed after you fixed ${esc(x.auto)}">auto</span>`); if (x.teachq) parts.push('<span class="why fill">🧠 in teach tray</span>'); return parts.join(' '); };
   const hd = (k, l) => `<span data-sort="${k}" style="position:relative">${l}${S.lsort && S.lsort[0] === k ? (S.lsort[1] > 0 ? ' ▲' : ' ▼') : ''}<i class="colgrip" data-col="${k}" title="Drag to resize"></i></span>`;
   const allOn = rows.length && rows.every((d) => tick.has(d.rel));
   // Andy 2026-12-12: one line per song. Columns resize by dragging a header edge (saved); Reason is always as wide as its
@@ -346,8 +349,9 @@ function renderTray() {
   S.reasonW = Math.max(70, ...rows.map((d) => textW(whyText(trayOf(d.rel))) + 14));
   const cols = colsFor(cw);
   tray.innerHTML = `<div id="tbar" style="display:flex;align-items:center;gap:10px;padding:9px 12px;flex-wrap:wrap;position:relative"><button class="tb ico" id="loopsbtn" ${run || !S.tray.some((x) => x.st === 'done') ? 'disabled' : ''} aria-label="Find tonA/tonB loops" title="Find the (tonA) calm and (tonB) busy loops of the tonal stem for the finished songs (or just the ticked ones). Files are cut once a song is confirmed.">${SCISSORS}</button>
-    <div class="ltabs" role="group" aria-label="Show">${tab('all', 'All')}${tab('waiting', 'Waiting')}${tab('unsure', '⚑ Unsure', 'warn')}${tab('ready', 'Ready')}${tab('failed', 'Failed', 'bad')}${tab('damaged', 'Replace these files', 'bad')}${tab('auto', 'Re-fixed', 'fill')}${tab('teachq', '🧠 Teach tray', 'fill')}</div>${F === 'teachq' && cnt.teachq ? `<button class="tb go" id="learnall" title="Teach the beat finder from every song in the teach tray at once: their Drop, Intro, Fill (or no Fill). You're asked before any other song changes.">Learn from all ${cnt.teachq}</button>` : ''}
+    <div class="ltabs" role="group" aria-label="Show">${tab('all', 'All')}${tab('waiting', 'Waiting')}${tab('hard', 'Hard', 'bad')}${tab('check', 'Check', 'warn')}${tab('easy', 'Easy')}${tab('ready', 'Confirmed')}${tab('failed', 'Failed', 'bad')}${tab('damaged', 'Replace these files', 'bad')}${tab('auto', 'Re-fixed', 'fill')}${tab('teachq', '🧠 Teach tray', 'fill')}</div>${F === 'teachq' && cnt.teachq ? `<button class="tb go" id="learnall" title="Teach the beat finder from every song in the teach tray at once: their Drop, Intro, Fill (or no Fill). You're asked before any other song changes.">Learn from all ${cnt.teachq}</button>` : ''}
     <div style="flex:1"></div>
+    ${F === 'easy' && rows.length && !run ? `<button class="tb" id="confirmeasy" title="Confirms every Easy song in this list at once (their fill and tonA/tonB loops get cut). Skim or preview a few first.">Confirm all Easy (${rows.length})</button>` : ''}
     ${nTicked ? `<span class="mut" style="font-size:11px">${nTicked} ticked · <button class="ltab" id="untick" style="padding:0 4px">clear</button></span>` : ''}
     <span id="actgrp" style="display:flex;gap:8px;align-items:center"><span id="cogslot"></span>
     <button class="tb primary" id="startbtn" ${run || !nStart ? 'disabled' : ''} title="${nTicked ? 'Runs the ticked songs that are waiting' : 'Runs every waiting song in this folder (subfolders too)'}">Start extracting${nStart ? ' (' + nStart + ')' : ''}</button>
@@ -371,7 +375,7 @@ function shortFlags(f) { return (f || []).map((t) => t
   .replace(/^key: MIK (\S+) vs Keysh (\S+).*/i, 'key $1 or $2?')
   .replace(/^can't decode the audio.*/i, "damaged: can't decode audio").replace(/["']?\/(Volumes|Users)\/[^"']*["']?/g, '…')
   .replace(/^(.{70}).+/, '$1…')).join(' · '); }
-function whyText(x) { if (!x) return ''; if (isDamaged(x)) return "replace file: can't decode audio"; if (x.st === 'failed') return '✕ ' + (shortFlags(x.flags) || 'failed'); return [unsure(x) ? '⚑ ' + shortFlags(x.flags) : '', x.auto ? 'auto' : '', x.teachq ? '🧠 in teach tray' : ''].filter(Boolean).join(' '); }
+function whyText(x) { if (!x) return ''; if (isDamaged(x)) return "replace file: can't decode audio"; if (x.st === 'failed') return '✕ ' + (shortFlags(x.flags) || 'failed'); return [unsure(x) ? (pileOf(x) === 'hard' ? 'Hard: ' : 'Check: ') + pileWhy(x) : '', x.auto ? 'auto' : '', x.teachq ? '🧠 in teach tray' : ''].filter(Boolean).join(' '); }
 function textW(t) { if (!t) return 0; const c = textW.c || (textW.c = document.createElement('canvas').getContext('2d')); c.font = '12px ' + getComputedStyle(document.body).fontFamily; return Math.ceil(c.measureText(t).width); }
 function colW() { return Object.assign({ artist: 150, title: 230, key: 44, bpm: 54, tags: 110 }, S.colW || (S.colW = JSON.parse(localStorage.getItem('colW') || '{}'))); }
 tray.addEventListener('pointerdown', (e) => {
@@ -430,7 +434,7 @@ function idleLine() { // UI review 2026-12-12: say what needs doing next instead
   const lib = S.lib || []; if (!S.folder || !lib.length) return '<span>Pick a folder on the left, then Start extracting (or tick songs to run just those).</span>';
   const st = lib.map((d) => songState(trayOf(d.rel))), n = (k) => st.filter((x) => x === k).length;
   const rest = [[n('ready'), 'ready'], [n('waiting'), 'waiting'], [n('failed'), 'failed'], [n('damaged'), n('damaged') === 1 ? 'file to replace' : 'files to replace']].filter(([v]) => v).map(([v, l]) => v + ' ' + l).join(' · ');
-  const flagged = lib.filter((d, i) => st[i] === 'unsure'), nx = flagged.find((d) => d.rel !== S.song);
+  const flagged = lib.filter((d, i) => st[i] === 'hard').concat(lib.filter((d, i) => st[i] === 'check')), nx = flagged.find((d) => d.rel !== S.song);
   const left = flagged.length ? `<span style="color:#ffb84d">⚑ ${flagged.length} song${flagged.length === 1 ? '' : 's'} to check</span>${nx ? `<span style="color:#666">·</span><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">next: ${esc(nx.artist ? nx.artist + ' – ' + nx.title : nx.title)}</span><button class="tb" id="openflag" data-rel="${esc(nx.rel)}" style="min-height:20px;font-size:12px">Open ›</button>` : ''}`
     : n('waiting') ? '<span>Start extracting runs the waiting songs (or tick songs to run just those).</span>' : '<span>Nothing to check in this folder.</span>';
   return `${left}<div style="flex:1"></div><span style="color:#777;white-space:nowrap">${rest}</span>`;
@@ -858,6 +862,7 @@ function buildTrack() {
       <span id="spantxt" class="mut"></span>
     </span>
     <span id="seltxt" class="mut" style="font-size:11px"></span>
+    ${(() => { const x = trayOf(S.song); const c = unsure(x) ? (x.choices || []) : []; return c.length > 1 ? `<span class="grp" title="The app's best guesses for the Drop. Tap one to move the Drop there (⌘Z undoes it).">Drop${c.map((t, k) => `<button class="tb q dch" data-t="${t}" title="${(+t).toFixed(2)} s">${'ABC'[k]}</button>`).join('')}</span>` : ''; })()}
     ${i.warp ? '' : `<span class="mut">${i.suggested ? 'No grid saved yet · Drop suggested' : 'No grid saved yet'}</span>`}
     <span style="flex:1"></span>
     
@@ -1797,7 +1802,8 @@ document.addEventListener('click', async (e) => {
   const t = S.tray, i = t.findIndex((x) => x.rel === S.song), dir = (r) => r.slice(0, r.lastIndexOf('/'));
   const libT = Object.fromEntries((S.lib || []).map((d) => [d.rel, (d.tags || []).join('·')]));
   const kind = (x) => dir(x.rel) + '|' + (libT[x.rel] || '') + '|' + ((x.flags || []).find((f) => /Drop/.test(f)) || (x.flags || [])[0] || '');
-  const pool = t.filter((x) => unsure(x) && x.rel !== S.song), size = {};
+  const hardOnly = t.some((x) => pileOf(x) === 'hard' && x.rel !== S.song);
+  const pool = t.filter((x) => unsure(x) && x.rel !== S.song && (!hardOnly || pileOf(x) === 'hard')), size = {};
   pool.forEach((x) => { size[kind(x)] = (size[kind(x)] || 0) + 1; });
   const nx = pool.slice().sort((a, b) => size[kind(b)] - size[kind(a)])[0] || t[i + 1];
   if (nx) openSong(nx.rel); else toast('That was the last song.');
@@ -1925,6 +1931,19 @@ document.addEventListener('click', (e) => { const b = e.target.closest('#brainbt
   S.teachMode = !S.teachMode; localStorage.setItem('teachMode', S.teachMode ? '1' : '0'); b.classList.toggle('on', S.teachMode); b.setAttribute('aria-pressed', String(S.teachMode)); draw(); const tq = $('#toteachq'); if (tq) tq.style.display = S.teachMode ? '' : 'none';
   if (S.teachMode) toast('Cut mode: the dashed boxes are what the app predicted. Click to keep, drag ▷ ◁ to fix, Save, then → Teach tray.', 6000); });
 
+// Easy / Check / Hard (Andy 2026-12-12 08:23-08:28): tap a Drop choice on a Hard song; one button confirms the Easy list
+document.addEventListener('click', async (e) => {
+  const c = e.target.closest('.dch');
+  if (c && S.song) { const t = +c.dataset.t; S.edit.drop = t; S.edit.regrid = true; S.dirty = true; S.cursor = null; await autoGrid();
+    S.cursor = 0; S.sel = 'drop'; draw(); updateHdr(); return toast(`Drop moved to choice ${c.textContent} (${t.toFixed(2)} s). Press Space to hear it, ⌘Z undoes it.`); }
+  const b = e.target.closest('#confirmeasy'); if (!b) return;
+  const rels = (S.lib || []).map((d) => d.rel).filter((r) => songState(trayOf(r)) === 'easy');
+  if (!rels.length) return;
+  if (!confirm(`Confirm all ${rels.length} Easy song${rels.length === 1 ? '' : 's'}? Their fill and tonA/tonB loops get cut.`)) return;
+  b.disabled = true; await api('/api/confirm-easy', { rels });
+  toast(`Confirming ${rels.length} Easy song${rels.length === 1 ? '' : 's'} in the background…`, 6000);
+  setTimeout(refreshTray, 4000);
+});
 // Teach tray (Andy 2026-12-12 04:14): set Fill/tonA/tonB in teach mode, Save, send the song to the tray; learn from all at once there
 document.addEventListener('click', async (e) => {
   const q = e.target.closest('#toteachq');
