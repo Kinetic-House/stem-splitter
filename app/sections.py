@@ -54,7 +54,7 @@ def _z(x):
     return (x - np.nanmean(x)) / (s if s > 1e-9 else 1.0)
 
 
-def find(full_audio, sr, markers, bars: int = 8, stem_levels=None):
+def find(full_audio, sr, markers, bars: int = 8, stem_levels=None, chords=None):
     """The two sections, from the full song's audio and warp map [[beat, sec], ...].
 
     Returns {"a": (start_beat, end_beat), "b": (...), "gap": std units, "sure": bool, "why": str}.
@@ -147,7 +147,7 @@ def find(full_audio, sr, markers, bars: int = 8, stem_levels=None):
 
     long = [x for x in st if x[1] - x[0] >= bars]  # shorter sections give way to the next-best (Andy)
     if len(long) < 2:
-        return _by_change(barv, n, bars, bar_t, stem_levels)
+        return _by_change(barv, n, bars, bar_t, stem_levels, chords)
     R = np.array([repeat(k) for k in range(n - bars + 1)])
     thr = float(np.median(R))  # at least as repetitive as the song's typical 8 bars
     B = max(long, key=lambda x: x[2])
@@ -165,16 +165,16 @@ def find(full_audio, sr, markers, bars: int = 8, stem_levels=None):
             A, ka = cand, max(ks, key=lambda k: R[k])
             break
     if A is None:
-        return _by_change(barv, n, bars, bar_t, stem_levels)
+        return _by_change(barv, n, bars, bar_t, stem_levels, chords)
     gap = (B[2] - A[2]) / sd
     out = {"a": (ka * 4.0, (ka + bars) * 4.0), "b": (kb * 4.0, (kb + bars) * 4.0), "gap": round(gap, 2), "repeat": round(float(R[min(ka, len(R) - 1)]), 2),
            "sure": bool(gap >= 1.0 and A is not B), "why": ""}
     if not out["sure"]:
-        return _by_change(barv, n, bars, bar_t, stem_levels)
+        return _by_change(barv, n, bars, bar_t, stem_levels, chords)
     return out
 
 
-def _by_change(barv, n, bars, bar_t, stem_levels):
+def _by_change(barv, n, bars, bar_t, stem_levels, chords=None):
     """Same energy all through: split where the chords (each bar's note content) or any stem's level change, every
     part at least `bars` long. tonA = the part with the fewest parts playing (the first heard on a tie), tonB = the
     part most different from it. No change anywhere: tonA only, 8 bars from the Drop."""
@@ -185,12 +185,22 @@ def _by_change(barv, n, bars, bar_t, stem_levels):
             L = 20 * np.log10(np.clip(L, 1e-3, None))  # dB under each stem's groove level
         except Exception:  # noqa: BLE001
             L = None
+    C = None
+    if chords is not None:  # Essentia's chord per bar: a change in which chords are played is a section change
+        try:
+            C = np.asarray(chords(bar_t[:n + 1]), float)[:n]
+        except Exception:  # noqa: BLE001
+            C = None
     w = 4
     nov = np.zeros(n)
     for k in range(w, n - w + 1):
         a, b = barv[k - w:k].mean(axis=0), barv[k:k + w].mean(axis=0)
         chord = 1 - float(np.dot(a, b) / (np.linalg.norm(a) * np.linalg.norm(b) + 1e-9))
         parts = float(np.max(np.abs(L[:, k - w:k].mean(axis=1) - L[:, k:k + w].mean(axis=1)))) / 6 if L is not None else 0.0
+        if C is not None:
+            ca, cb = C[k - w:k].sum(axis=0), C[k:k + w].sum(axis=0)
+            if ca.sum() and cb.sum():  # share of bars whose chord the other side doesn't play; half the bars = clear
+                chord = max(chord, 0.15 * (1 - float(np.minimum(ca, cb).sum()) / w) / 0.5)
         nov[k] = max(chord / 0.15, parts)  # 1.0 = a clear change: chords 15% different, or a stem 6 dB up/down
     cuts = [0]
     for k in np.argsort(-nov):

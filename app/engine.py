@@ -1091,7 +1091,7 @@ def cut_predict(rel: str) -> dict:
         try:
             bars = max(1, int(settings(song.parent).get("sectionBars", 8) or 8))
             y, sr = sf.read(str(song), always_2d=True)
-            r = sections.find(y, sr, g["markers"], bars, stem_levels=_stem_levels_fn(song))
+            r = sections.find(y, sr, g["markers"], bars, stem_levels=_stem_levels_fn(song), chords=_chords_fn(song))
             if r.get("sure"):
                 out["secA"] = [r["a"][0], r["a"][0] + 4 * bars]
                 out["secB"] = [r["b"][0], r["b"][0] + 4 * bars] if r.get("b") else None
@@ -1112,6 +1112,45 @@ def _stem_levels_fn(song: Path):
         return None
     import numpy as np
     return lambda bar_t: np.vstack([_aps().stem_bar_levels(f, np.asarray(bar_t, float)) for f in fs])
+
+
+def _chords_fn(song: Path):
+    """Essentia's chord reader on the tonal stem (Andy 2026-12-12 06:37): returns bar_t -> (n, 24) one-hot of each
+    bar's majority chord (root * 2 + minor). None when Essentia isn't installed or there's no tonal stem."""
+    ton = stem_path(song, "ton")
+    if not ton:
+        return None
+    try:
+        import essentia.standard as es
+    except Exception:  # noqa: BLE001
+        return None
+    import numpy as np
+
+    def fn(bar_t):
+        y = es.MonoLoader(filename=str(ton), sampleRate=44100)()
+        fc, win, spec = es.FrameCutter(frameSize=8192, hopSize=2048), es.Windowing(type="blackmanharris62"), es.Spectrum()
+        peaks, hpcp = es.SpectralPeaks(minFrequency=40, maxFrequency=5000, maxPeaks=60, orderBy="magnitude"), es.HPCP(size=12)
+        H = []
+        for fr in es.FrameGenerator(y, frameSize=8192, hopSize=2048, startFromZero=True):
+            f, m = peaks(spec(win(fr)))
+            H.append(hpcp(f, m))
+        ch, _ = es.ChordsDetection(hopSize=2048, sampleRate=44100, windowSize=2)(np.array(H, dtype=np.float32))
+        names = ["A", "A#", "B", "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#"]
+        alias = {"Bb": "A#", "Db": "C#", "Eb": "D#", "Gb": "F#", "Ab": "G#"}
+        t = np.arange(len(ch)) * 2048 / 44100 + 4096 / 44100
+        bt = np.asarray(bar_t, float)
+        out = np.zeros((len(bt) - 1, 24))
+        for j in range(len(bt) - 1):
+            sel = [c for c, x in zip(ch, t) if bt[j] <= x < bt[j + 1]]
+            if not sel:
+                continue
+            c = max(set(sel), key=sel.count)
+            minor = c.endswith("m")
+            root = alias.get(c.rstrip("m"), c.rstrip("m"))
+            if root in names:
+                out[j, names.index(root) * 2 + minor] = 1
+        return out
+    return fn
 
 
 def find_after_confirm(song: Path, moved: bool = False, recut: bool = True) -> list:
@@ -1165,7 +1204,7 @@ def cut_sections(song: Path, moved: bool = False, find_only: bool = False) -> li
         flag = []
     else:
         y, sr = sf.read(str(song), always_2d=True)
-        r = sections.find(y, sr, mk_full, bars, stem_levels=_stem_levels_fn(song))
+        r = sections.find(y, sr, mk_full, bars, stem_levels=_stem_levels_fn(song), chords=_chords_fn(song))
         if not r.get("sure"):
             for k, tag in SEC_TAGS.items():  # an earlier cut would now disagree with the flag: take it away
                 old = stem_path(song, tag)
