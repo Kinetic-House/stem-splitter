@@ -59,6 +59,11 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .lhead>span{overflow:visible}.colgrip{position:absolute;right:-4px;top:0;bottom:0;width:8px;cursor:col-resize;z-index:2}.colgrip:hover{background:#ffa52955}
 .lrow .why{font-size:11px;color:#ffb84d}.lrow .why.bad{color:#ff8b8b}.lrow .why.fill{color:#7fb2ff}
 .lrow input{margin:0;accent-color:#ffa529}
+#keypop{position:absolute;top:calc(100% + 6px);left:0;z-index:40;background:#1d1d1d;border:1px solid #555;border-radius:6px;padding:8px 10px;box-shadow:0 10px 24px rgba(0,0,0,.6);width:max-content}
+#keypop .kh{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:6px;font-size:12px;color:#7fd1ff}#keypop .kx{background:none;border:0;color:#888;cursor:pointer;font-size:12px}
+#keypop .kopts{display:flex;gap:6px}#keypop .kopt{display:flex;flex-direction:column;align-items:center;min-width:52px;padding:4px 8px;border:1px solid #444;border-radius:4px;background:#2a2a2a;color:#eee;cursor:pointer}
+#keypop .kopt b{font-size:14px}#keypop .kopt small{font-size:10px;color:#999}#keypop .kopt:hover{border-color:#999}#keypop .kopt.on{background:#ffa529;border-color:#ffa529;color:#111}#keypop .kopt.on small{color:#3a2a00}
+#keypop .kf{margin-top:6px;font-size:10px;color:#777}
 .pvc{display:flex;gap:3px}.pvlv{display:inline-flex;gap:10px;align-items:center;font-size:11px;color:#9a9a9a;margin-right:4px}.pvlv label{display:inline-flex;gap:5px;align-items:center}.pvlv input{width:70px;accent-color:#ffa529}.pchip{font:600 10px/16px inherit;padding:0 5px;border:1px solid #444;border-radius:3px;background:transparent;cursor:pointer}
 .pchip.ful{color:#2f86ff}.pchip.fill{color:#7fb2ff}.pchip.drm{color:#ff2b2b}.pchip.ton{color:#ffd500}.pchip.vox{color:#22e05a}.pchip:hover{border-color:#888}
 .pchip:focus{outline:none}.pchip.on{background:#ffa529;border-color:#ffa529;color:#111}.pchip.none{opacity:.25;cursor:default}.lrow.pvrow{background:#343a40}
@@ -743,7 +748,7 @@ async function decode(rel) {
 }
 async function openSong(rel, keepView) {
   stop();
-  S.song = rel; S.keyOpen = false; S.selRange = null; S.edit = {}; S.dispPts = null; S.clip = 'ful'; S.dirty = false; S.undo = []; S.redo = []; renderFiles(); renderTray();
+  S.song = rel; S.keyOpen = false; S.keyShut = false; S.selRange = null; S.edit = {}; S.dispPts = null; S.clip = 'ful'; S.dirty = false; S.undo = []; S.redo = []; renderFiles(); renderTray();
   $('#track').innerHTML = '<div class="empty">Loading the song…</div>';
   try {
     const [info, full] = await Promise.all([api('/api/song?rel=' + encodeURIComponent(rel)), decode(rel)]);
@@ -786,13 +791,16 @@ function buildTrack() {
   const i = S.info, m = M();
   const teach = false;  // the old teaching-song guess bar is gone: Teach is a button after Save (Andy 2026-12-12)
   const mk = i.mark || {}, kc = mk.key_check, keyAsk = kc && ((kc.unsure && !mk.key_by_andy) || S.keyOpen);
-  const keybar = keyAsk ? `<div id="keybar" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 10px;border-bottom:1px solid #111;background:#22282c;font-size:12px"><b style="color:#7fd1ff">${kc.unsure && !mk.key_by_andy ? '⚑ Which key?' : 'Key'}</b><span style="color:#aaa" title="${esc(kc.why)}">${esc(kc.why)}. Listen (Space plays) and pick the key of most of the song; happy/uplifting = major, moody/sad = minor.</span>
-    ${(kc.options || []).map((o) => `<button class="tb ${i.key === o.key ? 'on' : ''}" data-key="${esc(o.key)}" title="${esc(o.label)}"><b>${esc(o.key)}</b> <span style="color:#999">${esc(o.label)}</span></button>`).join('')}
-    <span style="color:#777">Keysh ${(+kc.conf).toFixed(2)} sure · ${Math.round(kc.share * 100)}% of the song · feels ${kc.major_p >= 0.5 ? 'major' : 'minor'} ${(+kc.major_p).toFixed(2)}</span></div>` : '';
+  // Andy 2026-12-12: a small pop-up on the key button with just the choices (opens by itself when the key is unsure)
+  const short = (l) => /^Mixed/i.test(l) ? 'MIK' : /runner/i.test(l) ? 'Keysh 2nd' : /^Keysh/i.test(l) ? 'Keysh' : /relative/i.test(l) ? 'relative' : l;
+  const keypop = keyAsk && !S.keyShut ? `<div id="keypop" role="dialog" aria-label="Which key?"><div class="kh"><b>Which key?</b><button class="kx" id="keyshut" aria-label="Close">✕</button></div>
+    <div class="kopts">${(kc.options || []).map((o) => `<button class="kopt ${i.key === o.key ? 'on' : ''}" data-key="${esc(o.key)}" title="${esc(o.label)}"><b>${esc(o.key)}</b><small>${esc(short(o.label))}</small></button>`).join('')}</div>
+    <div class="kf" title="${esc(kc.why)} · Keysh ${(+kc.conf).toFixed(2)} sure · ${Math.round(kc.share * 100)}% of the song · feels ${kc.major_p >= 0.5 ? 'major' : 'minor'} ${(+kc.major_p).toFixed(2)}">Space to listen · happy = major, sad = minor</div></div>` : '';
+  const keybar = '';
   $('#track').innerHTML = `${keybar}${teach ? '<div id="guessbar" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 10px;border-bottom:1px solid #111;background:#2c2a22;font-size:12px"><b style="color:#ffd27a">Teaching song</b><span style="color:#aaa">Pick a best guess, then adjust and Save:</span><span id="guesses" style="color:#888">working out 3 guesses…</span></div>' : ''}<div id="songbar">
     <span class="nm" title="${esc(i.name)}">${esc(songTitle(i.name))}</span><span id="trslot" class="grp"></span>
     <span class="grp">
-      ${i.key ? `<button class="tb q ${S.keyOpen ? 'on' : ''}" id="keybtn" title="${kc ? 'Key used in names and tags. Click to see the key check and change it' : 'Key from Mixed In Key (no key check yet)'}" ${kc ? '' : 'disabled'}>${esc(i.key)}${mk.key_by_andy ? ' ✓' : ''}</button>` : ''}
+      ${i.key ? `<span style="position:relative;display:inline-flex">${keypop}<button class="tb q ${keyAsk && !S.keyShut ? 'on' : ''}" id="keybtn" title="${kc ? 'Key used in names and tags. Click to see the key check and change it' : 'Key from Mixed In Key (no key check yet)'}" ${kc ? '' : 'disabled'}>${esc(i.key)}${mk.key_by_andy ? ' ✓' : ''}</button></span>` : ''}
       <span id="tempotxt" class="mut"></span>
       <span class="seg"><button class="tb q" id="halfbtn" title="Re-grid at half the tempo" aria-label="Half tempo">÷2</button><button class="tb q" id="dblbtn" title="Re-grid at the normal tempo" aria-label="Double tempo">×2</button></span>
       <span class="sep"></span>
@@ -932,13 +940,14 @@ async function useGuess(g) {
 }
 $('#track').addEventListener('click', async (e) => {
   const k = e.target.closest('[data-key]');
-  if (k) { try { const m = await api('/api/song/key', { rel: S.song, key: k.dataset.key }); S.info.mark = m; S.info.key = m.key; S.info.flags = (S.info.flags || []).filter((f) => !f.startsWith('key:')); S.keyOpen = false; buildTrack(); draw(); refreshTray(); toast(`Key set to ${m.key}: used for names and tags at Export.`); } catch (x) { toast(x.message); } }
+  if (k) { try { const m = await api('/api/song/key', { rel: S.song, key: k.dataset.key }); S.info.mark = m; S.info.key = m.key; S.info.flags = (S.info.flags || []).filter((f) => !f.startsWith('key:')); S.keyOpen = false; S.keyShut = true; buildTrack(); draw(); refreshTray(); toast(`Key set to ${m.key}: used for names and tags at Export.`); } catch (x) { toast(x.message); } }
 });
 $('#track').addEventListener('click', (e) => { const b = e.target.closest('[data-guess]'); if (b && S.guesses) useGuess(S.guesses[+b.dataset.guess]); });
 async function onSongbar(e) {
   const b = e.target.closest('button'); if (!b) return;
   if (b.id === 'fillokbtn') { try { const r = await api('/api/fill/approve', { rel: S.song }); toast(r.cut ? 'Fill cut: (fill) file written (Gate, quantize None, velocity 100%).' : 'Nothing cut: the song needs its warp and drum stem first.'); await openSong(S.song, true); refreshTray(); } catch (x) { toast(x.message); } return; }
-  if (b.id === 'keybtn') { S.keyOpen = !S.keyOpen; buildTrack(); draw(); return; }
+  if (b.id === 'keybtn') { const open = !!$('#keypop'); S.keyOpen = !open; S.keyShut = open; buildTrack(); draw(); return; }
+  if (b.id === 'keyshut') { S.keyOpen = false; S.keyShut = true; buildTrack(); draw(); return; }
   if (b.id === 'savemenu') { const c = $('#chglist'), o = !c.classList.contains('open'); c.classList.toggle('open', o); b.setAttribute('aria-expanded', o); return; }
   if (b.id === 'zfit') { if (S.zoomDragged) { S.zoomDragged = false; return; } S.zoomStack = (S.zoomStack || []).concat([[S.p0, S.span]]);
     if (S.selRange) zoomTo(S.selRange[0], S.selRange[1] - S.selRange[0]); else { const a = beatAt(0), z = beatAt(S.full.dur); zoomTo(a, z - a); } }
