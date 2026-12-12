@@ -693,9 +693,12 @@ def save_song(rel: str, edit: dict):
     fields = {k: edit[k] for k in ("intro", "intro_time", "intro_beat", "starts", "ends", "drums_from", "vt_from", "pickup", "start_db", "fill",
                                    "loop", "loop_on", "launch", "quant", "quant_all", "velocity", "secA", "secB", "section") if k in edit}
     before = load_marks(song.parent).get(song.stem, {})
+    if edit.get("snapshot"):
+        grid_snapshot(song)
     if "drop" in edit:
         fields["drop"] = edit["drop"]
-    fields["confirmed"] = True
+    if not edit.get("grid_only"):  # Andy 05:25: the instant grid rebuild after a Drop/Section move doesn't confirm
+        fields["confirmed"] = True
     mark = save_mark(song, **fields)
     import tuning
     if str(song) in (settings().get("teach") or []):  # a teaching song: refresh what the app heard on it
@@ -758,6 +761,67 @@ def save_song(rel: str, edit: dict):
     out = song_info(rel, compute_beats=False)
     if refit:
         out["refit"] = refit
+    return out
+
+
+def _undo_file(song: Path) -> Path:
+    d = _aps().undo_dir(song.parent) / "grid-undo"
+    d.mkdir(exist_ok=True)
+    return d / (song.name + ".pkl")
+
+
+def grid_snapshot(song: Path):
+    """Before an instant grid rebuild (Andy 2026-12-12 05:25), keep what Cmd+Z puts back: the full song's .asd, its
+    marks, and its tracked beats."""
+    asd = song.with_name(song.name + ".asd")
+    st = _aps().undo_dir(song.parent)
+    cf, nf = st / "beats-cache.pkl", st / "grid-notes.json"
+    cache = pickle.loads(cf.read_bytes()) if cf.exists() else {}
+    snap = {"asd": asd.read_bytes() if asd.exists() else None, "mark": load_marks(song.parent).get(song.stem),
+            "beats": cache.get(song.name), "note": _read(nf, {}).get(song.name), "t": time.time()}
+    f = _undo_file(song)
+    old = pickle.loads(f.read_bytes()) if f.exists() else []
+    f.write_bytes(pickle.dumps((old + [snap])[-10:]))
+
+
+def grid_undo(rel: str):
+    """Cmd+Z after an instant grid rebuild: the song's grid, marks and beats go back one step; stems get that copy."""
+    song = rel_to_path(rel)
+    f = _undo_file(song)
+    old = pickle.loads(f.read_bytes()) if f.exists() else []
+    if not old:
+        raise ValueError("nothing to undo")
+    snap = old.pop()
+    f.write_bytes(pickle.dumps(old))
+    asd = song.with_name(song.name + ".asd")
+    if snap["asd"] is None:
+        asd.unlink(missing_ok=True)
+    else:
+        asd.write_bytes(snap["asd"])
+    st = _aps().undo_dir(song.parent)
+    cf, nf = st / "beats-cache.pkl", st / "grid-notes.json"
+    with LOCK:
+        m = load_marks(song.parent)
+        if snap["mark"] is None:
+            m.pop(song.stem, None)
+        else:
+            m[song.stem] = snap["mark"]
+        _write(marks_file(song.parent), m)
+        cache = pickle.loads(cf.read_bytes()) if cf.exists() else {}
+        if snap["beats"] is None:
+            cache.pop(song.name, None)
+        else:
+            cache[song.name] = snap["beats"]
+        cf.write_bytes(pickle.dumps(cache))
+        notes = _read(nf, {})
+        if snap["note"] is None:
+            notes.pop(song.name, None)
+        else:
+            notes[song.name] = snap["note"]
+        _write(nf, notes)
+    clips(song, folder_answers(song.parent))
+    out = song_info(rel, compute_beats=False)
+    out["undo_left"] = len(old)
     return out
 
 

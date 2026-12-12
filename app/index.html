@@ -1129,7 +1129,7 @@ function onFlagPointer(e) {
     else if (id === 'fill') { const f = (Object.assign({}, S.info.mark || {}, S.edit)).fill; const len = f[1] - f[0]; const a = secAt(b); S.edit.fill = [a, a + len]; }
     S.dirty = true; draw(); updateHdr();
   };
-  const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); };
+  const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); if (id === 'drop' && S.edit.drop !== undefined) autoGrid(); };
   addEventListener('pointermove', mv); addEventListener('pointerup', up); draw(); updateHdr();
 }
 function onWavePointer(e) {
@@ -1171,7 +1171,7 @@ function onWavePointer(e) {
       const up = () => { cv.removeEventListener('pointermove', mv); cv.removeEventListener('pointerup', up); const d = S.drag111; S.drag111 = null;
         if (!d || Math.abs(d.t - S.warp[k][1]) < 0.005) return draw();
         let i = S.warp.findIndex((q) => Math.abs(q[1] - d.t) < 0.005); if (i < 0) { addWarpAt(beatAt(d.t)); i = S.warp.findIndex((q) => Math.abs(q[1] - d.t) < 0.005); }
-        if (i >= 0) set111(i); };
+        if (i >= 0) { set111(i); autoGrid(); } };
       cv.addEventListener('pointermove', mv); cv.addEventListener('pointerup', up); draw(); return;
     }
     if (k >= 0) { // Shift-drag the 1.1.1: its beat stays 0, the audio slides under it (Live's Shift-drag)
@@ -1203,11 +1203,11 @@ function dragWarp(e, k) {
     const t0 = base[k][1], x0 = e.clientX, w = cv.getBoundingClientRect().width, spp = (secAt(S.p0 + S.span) - secAt(S.p0)) / w;
     const tlo = k > 0 ? base[k - 1][1] + 0.01 : 0, thi = k < base.length - 1 ? base[k + 1][1] - 0.01 : S.full.dur;
     const mv2 = (m) => { const nw = base.map((q) => [q[0], q[1]]); nw[k][1] = Math.max(tlo, Math.min(thi, t0 - (m.clientX - x0) * spp)); S.warp = nw; S.edit.markers = true; S.dirty = true; draw(); updateHdr(); };
-    const up2 = () => { cv.removeEventListener('pointermove', mv2); cv.removeEventListener('pointerup', up2); };
+    const up2 = () => { cv.removeEventListener('pointermove', mv2); cv.removeEventListener('pointerup', up2); autoGrid(); };
     cv.addEventListener('pointermove', mv2); cv.addEventListener('pointerup', up2); draw(); return;
   }
   const mv = (m) => { const b = Math.max(lo, Math.min(hi, m.altKey ? xToBeat(m.clientX) : snapGrid(xToBeat(m.clientX)))); const nw = base.map((q) => [q[0], q[1]]); nw[k][0] = Math.round(b * 1000) / 1000; S.warp = nw; S.edit.markers = true; S.dirty = true; draw(); updateHdr(); };
-  const up = () => { cv.removeEventListener('pointermove', mv); cv.removeEventListener('pointerup', up); };
+  const up = () => { cv.removeEventListener('pointermove', mv); cv.removeEventListener('pointerup', up); autoGrid(); };
   cv.addEventListener('pointermove', mv); cv.addEventListener('pointerup', up); draw(); updateHdr();
 }
 // grid: adaptive to the zoom unless fixed; Cmd+1 narrower, Cmd+2 wider, Cmd+4 snap on/off
@@ -1262,7 +1262,7 @@ function onWaveMenu(e) {
     const lab = markLabel(k), dot = (v) => (lab === v ? '● ' : '○ ');
     const none = () => { if (lab === 'drop') return toast('A song always has a 1.1.1. Make another marker the Drop first.'); if (lab === 'section') { S.edit.section = null; S.dirty = true; draw(); updateHdr(); return; } if (lab) { S.edit.intro = 'none'; S.edit.intro_time = null; S.dirty = true; draw(); updateHdr(); } };
     const sw = (c) => `<span style="display:inline-block;width:9px;height:9px;margin:0 6px 0 2px;background:${c};border:1px solid #000;vertical-align:-1px"></span>`;
-    items.push([dot(null) + sw('#f5a142') + 'None (regular warp marker)', none], [dot('drop') + sw(LABC.drop) + 'Drop (1.1.1)', () => set111(k)], [dot('intro') + sw(LABC.intro) + 'Intro', () => labelMarker(k, 'downbeat')], [dot('pickup') + sw(LABC.pickup) + 'Pickup', () => labelMarker(k, 'pickup')], [dot('section') + sw(LABC.section) + 'Section', () => labelSection(k)]);
+    items.push([dot(null) + sw('#f5a142') + 'None (regular warp marker)', none], [dot('drop') + sw(LABC.drop) + 'Drop (1.1.1)', () => { set111(k); autoGrid(); }], [dot('intro') + sw(LABC.intro) + 'Intro', () => labelMarker(k, 'downbeat')], [dot('pickup') + sw(LABC.pickup) + 'Pickup', () => labelMarker(k, 'pickup')], [dot('section') + sw(LABC.section) + 'Section', () => labelSection(k)]);
     const mnu = $('#ctx'); mnu.innerHTML = items.map((it, i) => `<button data-i="${i}">${it[0]}</button>`).join('');
     mnu.style.display = 'block'; mnu.style.left = Math.min(e.clientX, innerWidth - 240) + 'px'; mnu.style.top = Math.min(e.clientY, innerHeight - mnu.offsetHeight - 8) + 'px';
     mnu.onclick = (ev) => { const b = ev.target.closest('button'); if (!b) return; mnu.style.display = 'none'; items[+b.dataset.i][1](); };
@@ -1301,7 +1301,7 @@ function markLabel(k) {
 // sets the grid. Labelling one (or dragging one warp marker) rebuilds the grid from the Drop and the Section on Save.
 function labelSection(k) {
   const b = S.warp[k][0]; if (b < 4 || b % 4) return toast('A Section sits on the 1 of a bar after the Drop.');
-  S.edit.section = [b, S.warp[k][1]]; S.dirty = true; S.sel = 'w' + k; draw(); updateHdr();
+  S.edit.section = [b, S.warp[k][1]]; S.dirty = true; S.sel = 'w' + k; draw(); updateHdr(); autoGrid();
 }
 function labelMarker(k, kind) {
   if (S.warp[k][0] === 0) return toast('This is the 1.1.1. Label another marker as the 1.1.1 first.');
@@ -1313,7 +1313,7 @@ function set111(k) {
   // Starts, Ends and the loop keep their audio position (as in Live): only their beat numbers change
   const mm = M(), sh = (o) => Object.fromEntries(Object.entries(o || {}).map(([t, b]) => [t, b - d]));
   if (mm.starts) { S.edit.starts = sh(mm.starts); delete S.edit.starts.ful; } // Live moves the Start to the new 1.1.1 if (mm.ends) S.edit.ends = sh(mm.ends); if (mm.loop) S.edit.loop = [mm.loop[0] - d, mm.loop[1] - d];
-  S.p0 -= d; S.sel = 'w' + k; buildTrack(); draw(); toast('1.1.1 set here. Save song to write it.');
+  S.p0 -= d; S.sel = 'w' + k; buildTrack(); draw(); 
 }
 // Warp From Here (Straight) / Warp N BPM From Here: one tempo from this marker to the end
 // Warp From Here: re-warp right of this marker from the detected beats, one marker per bar (as Live's auto-warp)
@@ -1674,23 +1674,39 @@ $('#playbtn').onclick = () => play(); // Live: Play restarts from the play point
 $('#stopbtn').onclick = () => stop();
 $('#loopbtn').onclick = () => { if (!S.info) return toast('Open a song first.'); if (!loopRange()) return toast('This song has no loop brace.'); S.edit.loop_on = !loopOn(); S.dirty = true; draw(); updateHdr(); };
 // ---------- save / confirm ----------
-async function saveSong(silent) {
+// the one warp marker dragged onto a later 1 since the last save (Andy 05:09): it becomes the Section
+function movedSection() {
+  if (!S.edit.markers || !S.info || !S.info.warp || !S.info.warp.markers || !S.warp) return null;
+  const old = new Map(S.info.warp.markers.map((m) => [m[0], m[1]]));
+  const moved = S.warp.filter((m) => Math.abs(m[0]) >= 2 && (!old.has(m[0]) || Math.abs(old.get(m[0]) - m[1]) > 0.002));
+  const added = S.warp.length - S.info.warp.markers.length, removed = S.info.warp.markers.some((m) => !S.warp.some((q) => q[0] === m[0]));
+  return moved.length === 1 && added <= 1 && !removed && moved[0][0] >= 4 && moved[0][0] % 4 === 0 ? moved[0] : null;
+}
+// Andy 2026-12-12 05:25: the grid rebuilds the moment the Drop or the Section is set, no Save needed (⌘Z undoes it).
+// It doesn't confirm the song; Save/Confirm still do that.
+async function autoGrid() {
+  if (!S.song || S.autoBusy) return;
+  if (!(S.edit.drop !== undefined || (S.edit.section && S.edit.section.length) || movedSection())) return;
+  S.autoBusy = true; try { await saveSong(true, true); } finally { S.autoBusy = false; }
+}
+async function saveSong(silent, auto) {
   if (!S.song) return;
   const edit = Object.assign({}, S.edit);
+  if (auto) { edit.grid_only = true; edit.snapshot = true; }
   // the Intro is a warp marker too: pin its hit to its whole beat before the Drop (counted on the screen's grid)
   const mi = M(); if (mi.intro && mi.intro !== 'none' && mi.intro_time != null) edit.intro_beat = Math.round(2 * (beatAt(mi.intro_time) - beatAt(dropTime()))) / 2;
   const shift = S.dispPts && edit.drop !== undefined ? Math.round(beatAt(edit.drop)) : 0; // keep the same audio on screen after the re-grid
   if (edit.markers) edit.markers = S.warp;
   // Andy 2026-12-12 05:09: Drop + one warp marker dragged onto a later 1 → the app rebuilds the grid from those two
-  if (edit.markers && S.info.warp && S.info.warp.markers) { const old = new Map(S.info.warp.markers.map((m) => [m[0], m[1]]));
-    const moved = S.warp.filter((m) => Math.abs(m[0]) >= 2 && (!old.has(m[0]) || Math.abs(old.get(m[0]) - m[1]) > 0.002));
-    const added = S.warp.length - S.info.warp.markers.length, removed = S.info.warp.markers.some((m) => !S.warp.some((q) => q[0] === m[0]));
-    if (moved.length === 1 && added <= 1 && !removed && moved[0][0] >= 4 && moved[0][0] % 4 === 0) { edit.anchor = moved[0]; edit.section = moved[0]; } }
+  { const ms = movedSection(); if (ms) { edit.anchor = ms; edit.section = ms; } }
   // a Section label (kept on the song) also anchors the grid: its marker's current beat and hit
   if (!edit.anchor && edit.section && S.warp) { const w = S.warp.find((m) => m[0] === edit.section[0]); if (w) edit.anchor = edit.section = [w[0], w[1]]; }
+  // a new Drop with a Section already on the song: rebuild from both (the Section keeps its hit; its bar is counted from the new Drop)
+  { const sc = (S.info.mark || {}).section; if (!edit.anchor && edit.drop !== undefined && sc && edit.section !== null) { const kb = Math.round((beatAt(sc[1]) - beatAt(edit.drop)) / 4) * 4; if (kb >= 4) edit.anchor = edit.section = [kb, sc[1]]; } }
   if (edit.regrid && edit.markers) delete edit.markers; // a new Drop or tempo rebuilds the grid
   if ($('#savebtn')) $('#savebtn').disabled = true;
-  try { const sv = await api('/api/song/save', { rel: S.song, edit }); if (sv && sv.refit) toast((edit.anchor ? 'Grid rebuilt from your Drop and Section: ' : 'Your Intro and Drop didn\'t fit the old grid, so it was rebuilt from them: ') + sv.refit.replace(/ \[marks\]$/, ''), 7000); else if (!silent) toast('Saved. The stems have the new copy of the warp.'); S.dirty = false; await openSong(S.song, true); if (shift) { S.p0 -= shift; draw(); } refreshTray(); }
+  try { const sv = await api('/api/song/save', { rel: S.song, edit }); const z = auto ? ' ⌘Z undoes it.' : ''; if (auto) S.gridUndo = S.song;
+    if (sv && sv.refit) toast((edit.anchor ? 'Grid rebuilt from your Drop and Section: ' : 'Your Intro and Drop didn\'t fit the old grid, so it was rebuilt from them: ') + sv.refit.replace(/ \[marks\]$/, '') + z, 7000); else if (auto) toast((edit.anchor ? 'Grid rebuilt from your Drop and Section.' : 'Grid rebuilt from your Drop.') + z, 5000); else if (!silent) toast('Saved. The stems have the new copy of the warp.'); S.dirty = false; await openSong(S.song, true); if (shift) { S.p0 -= shift; draw(); } refreshTray(); }
   catch (x) { toast('Not saved: ' + x.message, 8000); }
   finally { if ($('#savebtn')) $('#savebtn').disabled = false; }
 }
@@ -1765,7 +1781,12 @@ const snapNow = () => JSON.stringify([S.edit, S.warp, S.dirty]);
 let undoPre = null;
 function undoBegin() { if (S.info) undoPre = snapNow(); }
 function undoEnd() { setTimeout(() => { if (undoPre == null || !S.info) return; const now = snapNow(); if (now !== undoPre) { S.undo.push(undoPre); if (S.undo.length > 200) S.undo.shift(); S.redo = []; } undoPre = null; }, 0); }
+async function gridUndo() {
+  try { const r = await api('/api/song/grid-undo', { rel: S.song }); if (!r.undo_left) S.gridUndo = null; S.edit = {}; S.dirty = false; await openSong(S.song, true); toast('Grid put back.'); refreshTray(); }
+  catch (x) { S.gridUndo = null; toast('Nothing to undo: ' + x.message); }
+}
 function undoStep(back) {
+  if (back && !S.dirty && !S.undo.length && S.gridUndo && S.gridUndo === S.song) return gridUndo();
   const from = back ? S.undo : S.redo, to = back ? S.redo : S.undo; if (!from.length) return toast(back ? 'Nothing to undo' : 'Nothing to redo');
   to.push(snapNow()); const [ed, w, d] = JSON.parse(from.pop()); S.edit = ed; S.warp = w; S.dirty = d;
   S.dispPts = null; renderStemCol(); buildTrack(); draw(); updateHdr(); toast(back ? 'Undo' : 'Redo');

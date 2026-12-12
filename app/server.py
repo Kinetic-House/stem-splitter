@@ -139,6 +139,8 @@ class H(BaseHTTPRequestHandler):
                 self._json({"ok": True})
             elif u.path == "/api/undo-export":
                 self._json({"restored": E.undo_last_export()})
+            elif u.path == "/api/song/grid-undo":
+                self._json(E.grid_undo(body["rel"]))
             elif u.path == "/api/song/save":
                 self._json(E.save_song(body["rel"], body.get("edit", {})))
             elif u.path == "/api/settings":
