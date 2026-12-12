@@ -65,14 +65,14 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #keypop .kopt b{font-size:14px}#keypop .kopt small{font-size:10px;color:#999}#keypop .kopt:hover{border-color:#999}#keypop .kopt.on{background:#ffa529;border-color:#ffa529;color:#111}#keypop .kopt.on small{color:#3a2a00}
 #keypop .kf{margin-top:6px;font-size:10px;color:#777}
 .pvc{display:flex;gap:3px}.pvlv{display:inline-flex;gap:10px;align-items:center;font-size:11px;color:#9a9a9a;margin-right:4px}.pvlv label{display:inline-flex;gap:5px;align-items:center}.pvlv input{width:70px;accent-color:#ffa529}.pchip{font:600 10px/16px inherit;padding:0 5px;border:1px solid #444;border-radius:3px;background:transparent;cursor:pointer}
-.pchip.ful{color:#2f86ff}.pchip.fill{color:#7fb2ff}.pchip.drm{color:#ff2b2b}.pchip.ton{color:#ffd500}.pchip.tonA,.pchip.tonB{color:#ffe98a;border-style:dashed}.pvsep{width:1px;align-self:stretch;margin:2px 4px;background:#555}.pchip.vox{color:#22e05a}.pchip:hover{border-color:#888}
+.pchip.ful{color:#2f86ff}.pchip.fill{color:#7fb2ff}.pchip.drm{color:#ff2b2b}.pchip.ton{color:#ffd500}.pchip.tonA,.pchip.tonB{color:#ffe98a;border-style:dashed}.pvh #loopsbtn{position:absolute;top:50%;transform:translateY(-50%);padding:2px 5px;min-width:0;line-height:0;background:transparent;border-color:transparent;color:#c8c8c8}.pvh #loopsbtn:hover:not(:disabled){border-color:#666;color:#fff}.pvsep{width:1px;align-self:stretch;margin:2px 4px;background:#555}.pchip.vox{color:#22e05a}.pchip:hover{border-color:#888}
 .pchip:focus{outline:none}.pchip.on{background:#ffa529;border-color:#ffa529;color:#111}.pchip.none{opacity:.25;cursor:default}.lrow.pvrow{background:#343a40}
 .sc{font-size:12px;text-align:center;color:#555}.sc.ok{color:#5fd16f}.sc.chk{color:#ffa529;font-size:10px;font-weight:600}.sc.bad{color:#ff6b6b}.sc.run{color:#7fb2ff}
 .ltabs{display:flex;gap:2px;align-items:center}.ltab{border:0;background:transparent;color:#a3a3a3;padding:3px 9px;border-radius:12px;font-size:12px;min-height:24px;cursor:pointer}
 .ltab:hover{background:#333;color:#eee}.ltab.on{background:#4a4a4a;color:#fff}.ltab b{font-weight:600;color:#ddd;margin-left:3px;font-variant-numeric:tabular-nums}.ltab.warn b{color:#ffb84d}.ltab.bad b{color:#ff8b8b}.ltab.fill b{color:#7fb2ff}
 .st{font-size:10px;color:#6f6f6f}
 .st.ok{color:#8fd18f}.st.run{color:#7fb2ff}.st.chk{color:#ffa529}.st.bad{color:#ff7b7b}
-#jobline{padding:4px 10px;font-size:11px;color:#a3a3a3;border-top:1px solid #222;display:flex;gap:8px;align-items:center}
+#footbar{display:flex;align-items:center;border-top:1px solid #222;padding-right:10px}#jobline{flex:1;min-width:0;padding:4px 10px;font-size:11px;color:#a3a3a3;display:flex;gap:8px;align-items:center}
 #jobline .bar{flex:0 0 120px;height:4px;background:#3a3a3a;border-radius:2px}
 #jobline .bar div{height:4px;background:#ffa529;border-radius:2px}
 #log{display:none;max-height:180px;overflow:auto;white-space:pre-wrap;font:11px/1.4 ui-monospace,Menlo,monospace;color:#bbb;background:#161616;padding:6px 10px;margin:0}
@@ -183,7 +183,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
       <div class="vsplit" data-k="filesW" role="separator" aria-orientation="vertical" style="display:none"></div>
       <div id="tray"></div>
     </div>
-    <div id="jobline"></div>
+    <div id="footbar"><div id="jobline"></div><span class="pvlv" title="Preview levels (song-list preview only)"><label>Preview<input type="range" min="0" max="100" data-lv="pvVol" aria-label="Preview level"></label><label>Click<input type="range" min="0" max="100" data-lv="pvClick" aria-label="Metronome level"></label></span></div>
     <pre id="log"></pre>
   </section>
   <div class="hsplit" id="hsplit" role="separator" aria-orientation="horizontal" title="Drag to resize the library and the waveform"><div></div></div>
@@ -339,17 +339,16 @@ function renderTray() {
     <div class="ltabs" role="group" aria-label="Show">${tab('all', 'All')}${tab('waiting', 'Waiting')}${tab('unsure', '⚑ Unsure', 'warn')}${tab('ready', 'Ready')}${tab('failed', 'Failed', 'bad')}${tab('damaged', 'Replace these files', 'bad')}${tab('fills', '✂ Fills to approve', 'fill')}${tab('auto', 'Re-fixed', 'fill')}</div>
     <div style="flex:1"></div>
     ${nTicked ? `<span class="mut" style="font-size:11px">${nTicked} ticked · <button class="ltab" id="untick" style="padding:0 4px">clear</button></span>` : ''}
-    <span class="pvlv" title="Preview levels (song-list preview only)"><label>Preview<input type="range" min="0" max="100" value="${S.pvVol}" data-lv="pvVol" aria-label="Preview level"></label><label>Click<input type="range" min="0" max="100" value="${S.pvClick}" data-lv="pvClick" aria-label="Metronome level"></label></span>
-    <button class="tb" id="loopsbtn" ${run || !S.tray.some((x) => x.st === 'done') ? 'disabled' : ''} title="Find the (tonA) calm and (tonB) busy 8-bar loops of the tonal stem for the finished songs (or just the ticked ones). Files are cut once a song is confirmed.">✂ tonA/tonB</button>
     <span id="cogslot"></span>
     <button class="tb primary" id="startbtn" ${run || !nStart ? 'disabled' : ''} title="${nTicked ? 'Runs the ticked songs that are waiting' : 'Runs every waiting song in this folder (subfolders too)'}">Start extracting${nStart ? ' (' + nStart + ')' : ''}</button>
     <button class="tb" id="moretools" aria-label="More" title="Check keys, Export batch, Clear, Damaged list" style="min-width:30px">⋯</button></div>
     <div class="lbody" style="flex:1 1 auto;overflow:auto;--cols:${cols};--minw:${colMin(cw)}px">
-    <div class="lrow lhead"><span><input type="checkbox" id="tickall" ${allOn ? 'checked' : ''} aria-label="Tick all shown"></span>${hd('artist', 'Artist')}${hd('title', 'Title')}${hd('key', 'Key')}${hd('bpm', 'BPM')}<span title="Preview: click a stem. While it plays: ← → other stem, ↑ ↓ other song, 1 / 2 back / ahead 30 s, Space or Esc stops. The metronome plays on the song's grid.">Preview</span><span style="position:relative">Tags<i class="colgrip" data-col="tags" title="Drag to resize"></i></span><span>Grid</span><span>Split</span><span>Drop</span><span>Clips</span><span>Name</span><span>Reason</span></div>
+    <div class="lrow lhead"><span><input type="checkbox" id="tickall" ${allOn ? 'checked' : ''} aria-label="Tick all shown"></span>${hd('artist', 'Artist')}${hd('title', 'Title')}${hd('key', 'Key')}${hd('bpm', 'BPM')}<span class="pvh" style="position:relative"><span title="Preview: click a stem. While it plays: ← → other stem, ↑ ↓ other song, 1 / 2 back / ahead 30 s, Space or Esc stops. The metronome plays on the song's grid.">Preview</span><button class="tb ico" id="loopsbtn" ${run || !S.tray.some((x) => x.st === 'done') ? 'disabled' : ''} aria-label="Find tonA/tonB loops" title="Find the (tonA) calm and (tonB) busy loops of the tonal stem for the finished songs (or just the ticked ones). Files are cut once a song is confirmed.">${SCISSORS}</button></span><span style="position:relative">Tags<i class="colgrip" data-col="tags" title="Drag to resize"></i></span><span>Grid</span><span>Split</span><span>Drop</span><span>Clips</span><span>Name</span><span>Reason</span></div>
     ${S.libLoading ? '<div class="empty">Loading…</div>' : !S.folder ? '<div class="empty">Pick a folder on the left.</div>' : !rows.length ? '<div class="empty">No songs here.</div>' : rows.map((d) => { const x = trayOf(d.rel);
       return `<div class="lrow ${S.song === d.rel ? 'cur' : ''} ${S.pv && S.pv.rel === d.rel ? 'pvrow' : ''}" data-rel="${esc(d.rel)}" title="${esc(d.name)}"><span><input type="checkbox" data-tick="${esc(d.rel)}" ${tick.has(d.rel) ? 'checked' : ''} aria-label="Tick ${esc(d.title)}"></span><span title="${esc(d.artist)}">${esc(d.artist)}</span><span title="${esc(d.title)}">${esc(d.title)}</span><span>${d.key ? `<span class="key">${esc(d.key)}</span>` : ''}</span><span class="bpm">${d.bpm ? (+d.bpm).toFixed(1) : ''}</span><span class="pvc">${PV_TAGS.map((t) => (t === 'fill' ? '<i class="pvsep"></i>' : '') + (PV_EXTRA[t] && !d[PV_EXTRA[t][0]] ? `<button class="pchip ${t} none" disabled aria-label="${PV_EXTRA[t][1]}" title="${PV_EXTRA[t][1]}">${t}</button>` : `<button class="pchip ${t} ${S.pv && S.pv.rel === d.rel && S.pv.tag === t ? 'on' : ''}" data-pv="${t}" aria-label="Preview ${t}">${t}</button>`)).join('')}</span><span class="tags" title="${esc((d.tags || []).join(', '))}">${esc((d.tags || []).join(' · '))}</span>${stepCell(x, 'grid')}${stepCell(x, 'split')}${stepCell(x, 'drop')}${stepCell(x, 'clips')}${stepCell(x, 'name')}<span title="${esc(x ? [...(x.flags || []), x.fill_pending ? 'fill to approve' : ''].filter(Boolean).join('\n') : '')}">${why(x)}</span></div>`; }).join('')}</div>`;
   const nb = tray.querySelector('.lbody'); if (nb) nb.scrollTop = top;
   const cs = tray.querySelector('#cogslot'); if (cs) cs.replaceWith(COG);
+  placeLoopsBtn();
   renderJob();
 }
 function colMin(c) { return 26 + Math.min(90, c.artist) + Math.min(140, c.title) + c.key + c.bpm + 268 + Math.min(40, c.tags) + 5 * 42 + S.reasonW + 12 * 6 + 16; }
@@ -372,6 +371,12 @@ tray.addEventListener('pointerdown', (e) => {
   const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); localStorage.setItem('colW', JSON.stringify(S.colW)); S.trayKey = null; S.gripUp = Date.now(); };
   addEventListener('pointermove', mv); addEventListener('pointerup', up);
 });
+function placeLoopsBtn() { // centred over the fill / tonA / tonB chips (Andy 2026-12-12)
+  const btn = tray.querySelector('#loopsbtn'), row = tray.querySelector('.lrow:not(.lhead) .pvc'); if (!btn) return;
+  const cell = btn.parentElement.getBoundingClientRect();
+  if (!row) { btn.style.left = (cell.width * 0.72 - 12) + 'px'; return; }
+  const a = row.querySelector('.pchip.fill').getBoundingClientRect(), b = row.querySelector('.pchip.tonB').getBoundingClientRect();
+  btn.style.left = ((a.left + b.right) / 2 - cell.left - btn.offsetWidth / 2) + 'px'; }
 async function makeLoops() { const tk = [...(S.ticked || [])]; if (!confirm(`Find (tonA)/(tonB) loops for ${tk.length ? tk.length + ' ticked' : 'the finished'} songs? Confirmed songs get their files now; the rest get boxes you can preview, and are cut when you confirm them.`)) return;
   try { const r = await api('/api/sections', tk.length ? { rels: tk } : {}); toast(`Finding loops for ${r.songs} songs.`, 4000); refreshTray(); } catch (x) { toast(x.message); } }
 function moreTools(b) {
@@ -387,7 +392,7 @@ function moreTools(b) {
   const r = b.getBoundingClientRect(); m.style.display = 'block'; m.style.left = Math.min(r.left, innerWidth - 240) + 'px'; m.style.top = (r.bottom + 4) + 'px';
   m.onclick = (ev) => { const x = ev.target.closest('button'); if (!x || x.disabled) return; m.style.display = 'none'; items[+x.dataset.i][2](); };
 }
-tray.addEventListener('input', (e) => { const k = e.target.dataset.lv; if (!k) return; S[k] = +e.target.value; localStorage.setItem('stemapp.' + k, S[k]);
+document.addEventListener('input', (e) => { const k = e.target.dataset.lv; if (!k) return; S[k] = +e.target.value; localStorage.setItem('stemapp.' + k, S[k]);
   if (k === 'pvVol' && S.pv && S.pv.a.volume > 0) S.pv.a.volume = pvLevel(); });
 tray.addEventListener('change', (e) => {
   const t = e.target; if (t.dataset.tick) { t.checked ? S.ticked.add(t.dataset.tick) : S.ticked.delete(t.dataset.tick); S.trayKey = null; renderTray(); }
@@ -1511,9 +1516,11 @@ function play(tag, at) {
   startClicks(t0, c0, L);
 }
 // ---------- song-list preview (Andy 2026-12-12): stems like Live's browser, with the metronome on the song's grid ----------
+const SCISSORS = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="4" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><path d="M5.6 10.4 12.5 2M10.4 10.4 3.5 2"/></svg>';
 const PV_TAGS = ['ful', 'drm', 'ton', 'vox', 'fill', 'tonA', 'tonB'];
 const PV_EXTRA = { fill: ['fill', 'No fill marked'], tonA: ['secA', 'No tonA loop found yet'], tonB: ['secB', 'No tonB loop found yet'] };
 S.pvVol = +(localStorage.getItem('stemapp.pvVol') || 80); S.pvClick = +(localStorage.getItem('stemapp.pvClick') || 70);
+document.querySelectorAll('#footbar [data-lv]').forEach((x) => { x.value = S[x.dataset.lv]; });
 const pvLevel = () => S.pvVol / 100;
 const pvInfo = {};
 async function pvLoad(rel) {
