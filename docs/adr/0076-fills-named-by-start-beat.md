@@ -22,11 +22,15 @@ name said nothing about how the fill sits in the bar.
    fill that starts off the beat (an "and" or a 16th, e.g. the and of 3 or the and
    of 4) is the off-beat type, whatever its length.
 
-   **The exact spelling of the names is OPEN** (Andy is still choosing, 2026-12-12
-   21:55 UTC). His working answer was `(fill1)` `(fill2)` `(fill3)` `(fill4)` for the
-   beat it starts on and `(fill16)` for off-beat starts, written without a slash
-   because a Mac file name can't hold one. Do not build the naming until this is
-   settled.
+   **Names (Andy's pick, 2026-12-12 22:26 UTC):**
+   - `(fill1)` starts on the 1 (a whole-bar fill)
+   - `(fill2)` starts on the 2
+   - `(fill3)` starts on the 3
+   - `(fill4)` starts on the 4
+   - `(fill16)` starts off the beat (the and of 3, the and of 4, a 16th)
+
+   Written without a slash because a Mac file name can't hold one. Example:
+   `100_Am Artist - Song (fill4)`.
 4. **At most one fill of each type per song.** A song can have a `(fill4)` and a
    `(fill16)`, but never two `(fill4)` files.
 5. **When a song has several fills of one type, keep the cleanest one**: the one where
@@ -106,7 +110,7 @@ name said nothing about how the fill sits in the bar.
   drops its shortest-fill floor for these.
 - The fill finder groups candidates by start beat, scores each for cleanness, and
   keeps one per type.
-- Naming waits for Andy's pick (item 3). Existing `(fill)` files are left alone.
+- Naming writes `(fill1)`-`(fill4)` and `(fill16)`. Existing `(fill)` files are left alone.
 - Items 12, 19 and 20 replace the cut mode / Teach tray route (2026-12-12 04:07-04:47
   UTC). Item 18 replaces "too alike = flagged" for tonA/tonB as a reason to hold a
   song back; such a song just gets tonA only or no loop regions.
