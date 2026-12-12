@@ -1205,11 +1205,12 @@ def import_test_answers() -> dict:
         a = answer_key()
         for x in tray():
             rel = x["rel"]
-            if not rel.startswith("App test"):
+            folder = next((p for p in rel.split("/")[:-1] if p.startswith("App test")), None)  # also under _App reference songs/
+            if folder is None:
                 continue
             name = Path(rel).name
             tr = dict(t20.get(name, {}))
-            if "drop" not in tr and "v2" in rel.split("/")[0]:
+            if "drop" not in tr and "v2" in folder:
                 d = next((v for k, v in TEST_DROPS.items() if k.lower() in name.lower()), None)
                 if d is not None:
                     tr["drop"] = d
