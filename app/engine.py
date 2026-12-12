@@ -36,6 +36,7 @@ DEFAULT_ANSWERS = {"drm": "drop", "vt": "first", "pick": "next", "feel": "auto"}
 DEFAULT_SETTINGS = {
     "nOrder": "BPM_Key Artist - Song (tag)", "nKey": "A#m", "nBpm": "Whole (118)", "nOff": "On (+1)", "nClash": "V2",
     "nArt": "Plain (no apostrophes/accents)", "keepDone": "On",
+    "streamSplit": False,  # speed review (Andy 19:36): one long Modal run, each song split as it lands; off until tested on a few songs
     "parallel": 2,  # Andy 2026-12-12 11:08 (2 after the 3-at-once sort swapped on the 16 GB Mac): songs listened to at once (worker processes); 1 = one at a time
     "startDb": {"drm": -20, "fill": -20, "vox": -40, "ton": -40},
     "gainWarnDb": 20,
@@ -2276,7 +2277,16 @@ def _batch_folder(folder: Path, songs: list[Path], answers: dict):
     split_done: set[str] = set()
     splitting = {"on": True}
 
+    stream = settings(folder).get("streamSplit") in (True, "On")
+
     def split_worker():
+        if stream:
+            try:
+                _split_stream(folder, split_q, split_done)
+            except Exception as e:  # noqa: BLE001
+                _log(f"split failed: {e}")
+            splitting["on"] = False
+            return
         while True:
             chunk = split_q.get()
             if chunk is None:
@@ -2313,6 +2323,8 @@ def _batch_folder(folder: Path, songs: list[Path], answers: dict):
             if song_status(s):
                 split_done.add(str(s))
                 tray_step(r, "split", "ok")
+            elif stream:
+                split_q.put([s])  # each song goes up as soon as it passes Check
             else:
                 buf.append(s)
                 if len(buf) >= SPLIT_CHUNK:
@@ -3195,6 +3207,88 @@ def _split(folder: Path, songs: list[Path], tries: int = 3):
         if not hung:
             return
     _log("split: gave up after 3 tries; the songs without stems are marked failed")
+
+
+def _split_stream(folder: Path, feed, split_done: set):
+    """Speed review (Andy 2026-12-12 19:36): ONE Modal run for the whole batch. Songs are linked in as they pass
+    Check (the run uploads and starts each at once), and each song's stems move into Stems/ the moment they're back,
+    so its listening starts while the rest split. Songs the run didn't finish get the usual chunked split after."""
+    if _other_split_running(folder):
+        SPLIT_BUSY[str(folder)] = "another split is already running on this folder; Start again when it finishes"
+        _log(f"split skipped: another modal run is working on {folder}")
+        while feed.get() is not None:
+            pass
+        return
+    SPLIT_BUSY.pop(str(folder), None)
+    link = STATE / "split" / (folder.name + "-" + str(abs(hash(str(folder))))[:8])
+    if link.exists():
+        shutil.rmtree(link)
+    link.mkdir(parents=True)
+    cmd = [MODAL, "run", str(REPO / "modal_app.py"), "--folder", str(link), "--warp-first", "--fmt", "flac",
+           "--cap", "100000", "--stream", "--checked"]
+    _log("split (streaming): " + " ".join(cmd[1:]))
+    p = subprocess.Popen(cmd, cwd=str(REPO), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                         env=dict(os.environ, PYTHONUNBUFFERED="1"))
+    last = {"t": time.time()}
+    songs: list = []
+    fed = {"end": False}
+
+    def reader():
+        for line in p.stdout:
+            line = line.rstrip()
+            if line:
+                last["t"] = time.time()
+                _log("  " + line[:300])
+
+    def feeder():
+        while True:
+            chunk = feed.get()
+            if chunk is None:
+                (link / ".end").touch()
+                fed["end"] = True
+                return
+            for s in chunk:
+                songs.append(s)
+                (link / (base_name(s) + s.suffix)).symlink_to(s)
+                last["t"] = time.time()
+    threading.Thread(target=reader, daemon=True).start()
+    threading.Thread(target=feeder, daemon=True).start()
+    dest = None
+
+    def land():
+        nonlocal dest
+        if songs and dest is None:
+            dest = stems_dir(songs[0])
+        if dest is not None and _move_stems(link, dest):
+            last["t"] = time.time()
+        for s in songs:
+            if str(s) not in split_done and song_status(s):
+                split_done.add(str(s))
+                tray_step(path_to_rel(s), "split", "ok")
+    while p.poll() is None:
+        time.sleep(3)
+        land()
+        waiting = [s for s in songs if str(s) not in split_done]
+        if waiting and time.time() - last["t"] > WATCHDOG_S:
+            _log(f"split: nothing from Modal for {WATCHDOG_S // 60} min; stopping the streaming run")
+            p.terminate()
+            try:
+                p.wait(30)
+            except subprocess.TimeoutExpired:
+                p.kill()
+            break
+    land()
+    while not fed["end"]:  # the app may still be checking songs: wait for the last ones
+        time.sleep(2)
+    land()
+    rest = [s for s in songs if not song_status(s)]
+    if rest:
+        _log(f"split: {len(rest)} song(s) not back from the streaming run; splitting them the usual way")
+        _split(folder, rest)
+    for s in songs:
+        if str(s) not in split_done:
+            split_done.add(str(s))
+            tray_step(path_to_rel(s), "split", "ok" if song_status(s) else "failed")
 
 
 def _split_state(link: Path) -> dict:
