@@ -24,6 +24,8 @@ Drop tempo, 1 drift), 12 on stems, and 67 damaged files. Of the 37 mismatches, n
    picks the tempo. It's flagged only if the feel still can't tell.
 6. **Damaged files aren't flags.** The health check sets them aside before the batch in their own
    "Replace these files" list (with the download list). They stay refused until replaced.
+7. **Review shows the most look-alikes first.** Confirm & next starts with the flagged song that has the most
+   similar unconfirmed songs, so each fix re-fixes the biggest cluster.
 
 ## Consequences
 
