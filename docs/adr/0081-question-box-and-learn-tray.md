@@ -68,3 +68,21 @@ The song view's top row ended with one amber pill and two more controls:
 - Remove from the box: `.qlearn`, `.pdot`, `#qneither`, `#qdrag`, the `+N` hint. Move `#lockbtn` before the song
   name. Footer: drop its Open button.
 - The tray's teach/listen stages depend on the app thread's teach-first build; this ADR only fixes their look.
+
+## Amendment, 03:09-03:14 UTC: make the tray readable
+
+Andy, looking at the live tray: "this doesn't feel user friendly". Replaces items 11, 13 and 14's look
+(mockup `app-mockups/learn-tray-steps-2026-12-13.png`, copy in `docs/adr/img/`).
+
+15. **Top: one big number, details under.** Big `12 to answer`, then small grey `of 20 songs · 7 easy · 1 file to replace`.
+    The separate status line and the second "12 songs to answer" heading go. (03:12)
+16. **Up next**: a tiny grey "Up next" label, then the song title alone on its own line (cut with … if long), the
+    whole line clickable, no underline. (03:12)
+17. **Learning line in plain words, no dots**: `Teaching Drops on cold-start songs` then `1 of 5 answered`. The
+    "At 5 answers it shows…" sentence goes. (03:13)
+18. **Step by step** (03:12, OK 03:14): the tray is a numbered checklist of the folder:
+    1 Listen to the folder · 2 Mark the teaching songs · 3 Set all · 4 Answer the unsure songs ·
+    5 Check what it learned, then Fix them. Done steps show ✓ in grey; future steps are grey with their number;
+    only the current step is open (orange number, faint amber background) and holds its details (Up next,
+    the learning line, the "so far you picked…" songs, or the stage's own content from item 13).
+    Folders that skipped the teach stages (older folders) show steps 1-3 as ✓.
