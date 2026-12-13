@@ -104,7 +104,7 @@ def features(song: Path, refresh=False) -> dict:
     first = {}
     for t in ("drm", "ton", "vox"):
         p = E.stem_path(song, t)
-        if p and "_Silent" not in str(p.parent):
+        if p and "Silent stems" not in str(p.parent):
             first[t] = {str(int(l)): aps.stem_first_sound(p, song, l) for l in LEVELS}
     out["first"] = first
     drm = E.stem_path(song, "drm")

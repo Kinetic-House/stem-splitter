@@ -46,7 +46,7 @@ def _clean(song: Path, t0: float, t1: float) -> float:
     other = 0.0
     for tag in ("ton", "vox"):
         f = E.stem_path(song, tag)
-        if f and "_Silent" not in str(f.parent):
+        if f and "Silent stems" not in str(f.parent):
             other += float(E._hear().levels(f, [t0, t1])[0])
     f = E.stem_path(song, "drm")
     drm = float(E._hear().levels(f, [t0, t1])[0]) if f else 1.0
@@ -62,7 +62,7 @@ def find(song: Path, beats, downs, drop_t, prm=None, pickup_t=None) -> list:
     if not prm.get("on", 1) or drop_t is None:
         return []
     drm = E.stem_path(song, "drm")
-    if not drm or "_Silent" in str(drm.parent):
+    if not drm or "Silent stems" in str(drm.parent):
         return []
     d = np.asarray(downs, float)
     R = drum16(drm, d)

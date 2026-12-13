@@ -648,7 +648,7 @@ def _pre_checks(s: Path, b, d, t, need_intro: bool) -> dict:
         except Exception as e:  # noqa: BLE001
             out["intro_err"] = str(e)
     drm = stem_path(s, "drm")
-    if drm and "_Silent" not in str(drm.parent):
+    if drm and "Silent stems" not in str(drm.parent):
         try:
             y, sr = read_audio(drm)
             env, dt = aps.onset_envelope(y, sr)
@@ -658,7 +658,7 @@ def _pre_checks(s: Path, b, d, t, need_intro: bool) -> dict:
     lv = {}
     for typ in ("drm", "vox", "ton"):
         f = stem_path(s, typ)
-        if f and "_Silent" not in str(f.parent):
+        if f and "Silent stems" not in str(f.parent):
             try:
                 y, _ = read_audio(f)
                 lv[f.name] = float(10 * np.log10(float(np.square(y, dtype=np.float64).mean()) + 1e-12))
@@ -1000,7 +1000,7 @@ def song_opening(song: Path, beats, drop_t=None, L=None) -> str:
     except Exception:  # noqa: BLE001
         pass
     f = stem_path(song, "drm")
-    if not f or "_Silent" in str(f.parent):
+    if not f or "Silent stems" in str(f.parent):
         return "nodrums"
     b = np.asarray(beats, float)
     L = L if L is not None else _beat_levels(song, b)
@@ -1239,7 +1239,7 @@ def bar_count(song: Path, beats, downs=None) -> dict:
     b = np.asarray(beats, float)
     out = {"count": None, "three": 0.0, "four": 0.0, "swing": 0.0, "bpm": 0.0}
     drm = stem_path(song, "drm")
-    if drm is None or "_Silent" in str(drm.parent) or len(b) < 24:
+    if drm is None or "Silent stems" in str(drm.parent) or len(b) < 24:
         return out
     T = float(np.median(np.diff(b)))
     out["bpm"] = round(60 / T, 1)
@@ -1448,7 +1448,7 @@ def drop_pile(song: Path, beats, t: float, how: str, flags: list, section) -> di
         opening = None
     try:  # Andy 05:43: a short interlude or a track with no steady beat is set aside with no questions
         span = float(b[-1] - b[0]) if len(b) > 1 else 0.0
-        no_drums = stem_path(song, "drm") is None or "_Silent" in str(stem_path(song, "drm").parent)
+        no_drums = stem_path(song, "drm") is None or "Silent stems" in str(stem_path(song, "drm").parent)
         if span < NOBEAT["min_s"] or (no_drums and float(health.get("steady") or 0) < NOBEAT["steady"]):
             return {"pile": "nobeat", "pile_why": [f"No beat: {'only ' + format(span, '.0f') + ' s long' if span < NOBEAT['min_s'] else 'no drums and no steady beat'} (interlude?)"],
                     "choices": choices[:3], "sec_choices": [], "opening": None, "count_health": health, "bar_count": cnt, "restart": None}
@@ -1505,7 +1505,7 @@ def song_info(rel: str, compute_beats: bool = True):
             continue
         e = log.get(f.name, {})
         a = read_asd(f)
-        out["stems"].append({"tag": typ, "rel": path_to_rel(f), "silent": "_Silent" in str(f.parent) or app_home() / "Silent stems" in f.parents,
+        out["stems"].append({"tag": typ, "rel": path_to_rel(f), "silent": "Silent stems" in str(f.parent) or app_home() / "Silent stems" in f.parents,
                              "start_beat": (a or {}).get("start"), "markers": (a or {}).get("markers"), "first_sound": e.get("first_sound"),
                              "match": e.get("markers_match")})
     mk = out["mark"]
@@ -1776,7 +1776,7 @@ def batch_preview(rels: list) -> dict:
 
 def clips(song: Path, answers: dict):
     aps = _aps()
-    files = {f: (song, t) for t in ("drm", "ton", "vox") if (f := stem_path(song, t)) and "_Silent" not in str(f.parent)}
+    files = {f: (song, t) for t in ("drm", "ton", "vox") if (f := stem_path(song, t)) and "Silent stems" not in str(f.parent)}
     import tuning
     tp = tuning.current(song)
     # ADR 0072: start levels live once, in the preset's Beat finder numbers. Passed per call, not through module
@@ -2145,7 +2145,7 @@ def _pred_child(rel: str) -> dict:
 def _stem_levels_fn(song: Path):
     """Per-bar levels of the drum, tonal and vocal stems (each against its own groove level), for the section
     finder's fallback when the energy is the same all through (Andy 2026-12-12 05:33)."""
-    fs = [f for t in ("drm", "ton", "vox") if (f := stem_path(song, t)) and "_Silent" not in str(f.parent)]
+    fs = [f for t in ("drm", "ton", "vox") if (f := stem_path(song, t)) and "Silent stems" not in str(f.parent)]
     if not fs:
         return None
     import numpy as np
@@ -3430,7 +3430,7 @@ def grid_off_drums_ms(s, pre_env=None):
     import numpy as np
     import soundfile as sf
     g, drm = read_asd(s), stem_path(s, "drm")
-    if not g or "markers" not in g or not drm or "_Silent" in str(drm.parent):
+    if not g or "markers" not in g or not drm or "Silent stems" in str(drm.parent):
         return None
     if pre_env is not None:  # heard in the worker
         env, dt, lead = pre_env
@@ -3545,7 +3545,7 @@ def vocal_drop(s, beats, downs, lead_beats=2.0, after=None):
     A line that starts on beat 3 or later of the bar before lands on the next 1. None when nobody sings."""
     import numpy as np
     f = stem_path(s, "vox")
-    if not f or "_Silent" in str(f.parent) or len(downs) < 3:
+    if not f or "Silent stems" in str(f.parent) or len(downs) < 3:
         return None
     aps = _aps()
     dn = np.asarray(downs, float)
@@ -3617,7 +3617,7 @@ def section_clues(s, beats, downs, drop_t, max_bars=40):
             out["singer"] = float(vt)
     if len(bars) >= 9 and SECTION_BAND != "off":
         bt_ = np.asarray(bars)
-        fs = [f for t in ("drm", "ton") if (f := stem_path(s, t)) and "_Silent" not in str(f.parent)]
+        fs = [f for t in ("drm", "ton") if (f := stem_path(s, t)) and "Silent stems" not in str(f.parent)]
         L = 20 * np.log10(np.clip(np.vstack([_hear().levels(f, bt_) for f in fs]), 1e-3, None)) if fs else None
         C = None
         if SECTION_BAND == "stems+chords":
@@ -3685,7 +3685,7 @@ def nudge_grid_to_drums(s, min_ms=8.0):
     import numpy as np
     import soundfile as sf
     g, drm = read_asd(s), stem_path(s, "drm")
-    if not g or len(g.get("markers") or []) < 2 or not drm or "_Silent" in str(drm.parent):
+    if not g or len(g.get("markers") or []) < 2 or not drm or "Silent stems" in str(drm.parent):
         return 0
     y, sr = sf.read(str(drm), always_2d=True)
     env, dt = _aps().onset_envelope(y, sr)
@@ -3727,7 +3727,7 @@ def _parts_on(s, beats):
     out = np.zeros((len(bt), 4), bool)
     for c, (typ, band, key) in enumerate((("drm", (20, 150), "kick"), ("ton", (20, 150), "bass"), ("ton", (150, 8000), "other"), ("vox", None, "vox"))):
         f = stem_path(s, typ)
-        if not f or "_Silent" in str(f.parent):
+        if not f or "Silent stems" in str(f.parent):
             continue
         lv = _hear().levels(f, edges, band)
         out[:len(lv), c] = np.asarray(lv) >= LONE[key]
@@ -3809,7 +3809,7 @@ def _first_sound(s, before=None):
     ts = []
     for typ in ("drm", "ton", "vox"):
         f = stem_path(s, typ)
-        if not f or "_Silent" in str(f.parent):
+        if not f or "Silent stems" in str(f.parent):
             continue
         on = _hear().peak50(f) >= 10 ** (aps.START_DB.get(typ, -40.0) / 20)
         for k in range(len(on) if before is None else min(len(on), int(before / 0.05) + 1)):
@@ -3853,7 +3853,7 @@ def _intro_spot(s, beats, drop_t, downs=None):
     starts = []
     for typ in ("drm", "ton"):  # instruments only: the vocal stem alone never starts an Intro
         f = stem_path(s, typ)
-        if not f or "_Silent" in str(f.parent):
+        if not f or "Silent stems" in str(f.parent):
             continue
         on = _hear().peak50(f) >= 10 ** (aps.START_DB.get(typ, -40.0) / 20)
         k, z = 0, min(len(on), int(drop_t / 0.05) + 1)
@@ -3932,7 +3932,7 @@ def _auto_pickup(s, beats, drop_t):
     ent = []
     for typ in ("drm", "ton", "vox"):
         f = stem_path(s, typ)
-        if not f or "_Silent" in str(f.parent):
+        if not f or "Silent stems" in str(f.parent):
             continue
         pk = _hear().peak50(f)
         thr = 10 ** (aps.START_DB.get(typ, -40.0) / 20)
@@ -3964,7 +3964,7 @@ def _stem_flags(s, levels=None):
     flags = []
     for typ in ("drm", "vox", "ton"):
         f = stem_path(s, typ)
-        if f and "_Silent" in str(f.parent):
+        if f and "Silent stems" in str(f.parent):
             if typ == "vox":  # Andy 2026-12-12: a silent vox means an instrumental: tag it, no flag
                 save_mark(s, instrumental=True)
             else:
@@ -4017,7 +4017,7 @@ def gain_flags(s: Path, levels=None):
     out = []
     for typ in ("drm", "vox", "ton"):
         f = stem_path(s, typ)
-        if not f or "_Silent" in str(f.parent):
+        if not f or "Silent stems" in str(f.parent):
             continue
         if f.name not in lv:
             lv[f.name] = (levels or {}).get(f.name) if (levels or {}).get(f.name) is not None else stem_level_db(f)
@@ -4295,7 +4295,7 @@ def export_plan(rels, answers):
         if answers.get("full") == "yes":
             items.append((song, "ful"))
         for f, tag in items:
-            if not f or "_Silent" in str(f.parent):
+            if not f or "Silent stems" in str(f.parent):
                 continue
             if tag == "fill":
                 pos = load_marks(song.parent).get(song.stem, {}).get("fill_pos")
