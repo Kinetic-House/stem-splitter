@@ -573,7 +573,7 @@ const KIND_WORDS = { full: 'songs where the band plays from the start', drums: '
 function lessonWhat(tk) { const tp = String(tk).split(':')[1]; return TOPIC_WHAT[tp] || tp; }
 function lessonKind(tk) { const op = String(tk).split(':')[0], y = S.qs && S.qs.types && S.qs.types[tk]; return KIND_WORDS[op] || (y ? String(y.label).split(' · ')[0].toLowerCase() : op + ' songs'); }
 function lessonList(T, curTk) { // ADR 0082 item 9: every lesson in the folder, done ones ticked
-  const ks = Object.keys(T || {}).filter((k) => k !== 'regions:fill' && !/:key$/.test(k) && ((T[k].size || 0) + (T[k].answered || 0)) > 0);
+  const ks = Object.keys(T || {}).filter((k) => !/^regions:/.test(k) && !/:key$/.test(k) && ((T[k].size || 0) + (T[k].answered || 0)) > 0);
   if (ks.length < 2) return ''; const per = 5, done = (y) => !(y.size || 0) && (y.answered || 0) > 0;
   ks.sort((a, b) => (done(T[a]) - done(T[b])) || ((T[b].size || 0) - (T[a].size || 0)));
   const left = ks.filter((k) => !done(T[k])).length, tp = (k) => ({ drop: 'Drop', section: 'Section', tempo: 'Tempo', feel: 'Tempo', count: 'Count', meter: 'Count', restart: '1 moved' }[k.split(':')[1]] || k.split(':')[1]);
@@ -824,7 +824,7 @@ function fixBox(tk, then) {
   S.fixMap = Object.fromEntries((x.changes || []).map((c) => [c.rel, c])); if (S.lfilter !== 'fix') { S.lfilterPrev = S.lfilter; S.lfilter = 'fix'; } S.trayKey = null;
   const ch = (x.changes || []).slice().sort((a, b) => grp(a) - grp(b) || Math.abs(a.bars || 0) - Math.abs(b.bars || 0));
   const step = ch.length > 10 ? ch.length / 10 : 1, picks = new Set(Array.from({ length: Math.min(10, ch.length) }, (_, i) => Math.floor(i * step)));
-  const helps = timed || x.topic === 'fill' ? `<div style="margin-top:4px">Matches your ${x.topic === 'fill' ? 'regions' : 'answers'}: <b>${x.now}</b> of ${x.n} now → <b>${x.new}</b> of ${x.n}</div>` : '';
+  const helps = timed || x.topic === 'fill' || x.topic === 'loop' ? `<div style="margin-top:4px">Matches your ${x.topic === 'fill' || x.topic === 'loop' ? 'regions' : 'answers'}: <b>${x.now}</b> of ${x.n} now → <b>${x.new}</b> of ${x.n}</div>` : '';
   let last = -1; const rows = ch.map((c, i) => { const g = grp(c), hd = g !== last && GN[g] ? `<div class="mut" style="margin:8px 0 2px;font-size:11px;text-transform:uppercase;letter-spacing:.04em">${GN[g]} · ${ch.filter((d) => grp(d) === g).length}</div>` : ''; last = g;
     const tip = typeof c.old === 'number' ? `${unit(c.old)} → ${unit(c.new)}` : '';
     return hd + `<div class="fxrow" style="display:flex;flex-wrap:wrap;gap:2px 6px;align-items:center;padding:3px 0;border-top:1px solid #2e2e2e;${picks.has(i) ? '' : 'opacity:.7'}"><a href="#" class="fxopen" data-rel="${esc(c.rel)}" title="Open it in the waveform (green flag = where Fix them puts it)" style="flex:1 0 100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:inherit;text-decoration:none">${esc(qName(c.rel))}</a><span class="mut" style="flex:1" title="${tip}">${esc(mv(c))}</span>${picks.has(i) && typeof c.old === 'number' && x.topic !== 'tempo' ? `<button class="tb fxp" data-rel="${esc(c.rel)}" data-t="${c.old}" title="Hear it where it is now (${unit(c.old)})">▶ Now</button><button class="tb fxp go" data-rel="${esc(c.rel)}" data-t="${c.new}" title="Hear where it would go (${unit(c.new)})">▶ Fixed</button>` : picks.has(i) ? `<button class="tb fxp" data-rel="${esc(c.rel)}" title="Hear the song">▶</button>` : ''}</div>`; }).join('');

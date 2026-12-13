@@ -94,6 +94,8 @@ def type_key(op: str, topic: str) -> str:
 def type_label(tk: str) -> str:
     if tk == "regions:fill":
         return "Fills"
+    if tk == "regions:loop":
+        return "Loops"
     op, topic = tk.split(":")
     return f"{E.OPENINGS_ALL.get(op, op)} songs · {TOPIC_NAME[topic]}"
 
@@ -188,18 +190,19 @@ def state(prefix: str) -> dict:
                              x.get("pile") != "hard", x["rel"]))
     plan = _load().get(prefix) or {}
     types = {}
-    for tk in (set(size) | set(plan)) - {REGION_TK}:
+    for tk in (set(size) | set(plan)) - {REGION_TK, LOOP_TK}:
         t = plan.get(tk) or {}
         types[tk] = {"label": type_label(tk), "size": size.get(tk, 0), "answered": len(t.get("answers") or {}),
                      "next_at": t.get("next_at", PER_ROUND), "status": t.get("status", "asking"),
                      "result": t.get("result"), "note": t.get("note"), "used": t.get("used"),
                      "picks": [[r, (a or {}).get("pick")] for r, a in (t.get("answers") or {}).items()]}  # ADR 0081: "so far you picked"
-    for p, v in _load().items():  # fill regions are counted per folder (ADR 0076 item 19)
-        r = v.get(REGION_TK)
-        if r and p.startswith(prefix) and (REGION_TK not in types or r.get("status") == "result"):
-            types[REGION_TK] = {"label": "Fills", "size": 0, "answered": r.get("regions", 0),
-                                "next_at": r.get("next_at", PER_ROUND), "status": r.get("status", "asking"),
-                                "result": r.get("result"), "note": r.get("note")}
+    for p, v in _load().items():  # fill and loop regions are counted per folder (ADR 0076 item 19)
+        for rtk in (REGION_TK, LOOP_TK):
+            r = v.get(rtk)
+            if r and p.startswith(prefix) and (rtk not in types or r.get("status") == "result"):
+                types[rtk] = {"label": type_label(rtk), "size": 0, "answered": r.get("regions", 0),
+                              "next_at": r.get("next_at", PER_ROUND), "status": r.get("status", "asking"),
+                              "result": r.get("result"), "note": r.get("note")}
     fix = next((tk for tk, y in types.items() if y["status"] == "result"), None)
     return {"order": [x["rel"] for x in rows], "tk": tks, "open": {x["rel"]: open_topics(x) for x in rows},
             "types": types, "fix": fix, "busy": dict(BUSY), "topic_order": list(order)}
@@ -656,13 +659,13 @@ def use(prefix: str, tk: str) -> dict:
     import bakeoff as B
     if E.JOB["running"]:
         return {"error": "a job is running"}
-    if tk == REGION_TK:
-        prefix = _region_owner(prefix)
+    if tk in (REGION_TK, LOOP_TK):
+        prefix = _region_owner(prefix, tk)
     t = (_load().get(prefix) or {}).get(tk)
     if not t or not t.get("result"):
         return {"error": "nothing learned yet"}
-    if tk == REGION_TK:
-        out = _use_fill(prefix, t)
+    if tk in (REGION_TK, LOOP_TK):
+        out = _use_fill(prefix, t) if tk == REGION_TK else _use_loop(prefix, t)
         with QLOCK:
             q = _load()
             q[prefix][tk].update(status="asking", result=None, used=time.strftime("%Y-%m-%d %H:%M"),
@@ -792,19 +795,19 @@ def _remeter(rel: str, how: str) -> bool:
     return True
 
 
-def _region_owner(prefix: str) -> str:
-    """The folder whose fill regions have a result waiting (the list may be showing all folders)."""
+def _region_owner(prefix: str, tk: str = None) -> str:
+    """The folder whose fill (or loop) regions have a result waiting (the list may be showing all folders)."""
     q = _load()
-    return next((p for p, v in q.items() if p.startswith(prefix) and (v.get(REGION_TK) or {}).get("status") == "result"), prefix)
+    return next((p for p, v in q.items() if p.startswith(prefix) and (v.get(tk or REGION_TK) or {}).get("status") == "result"), prefix)
 
 
 def keep(prefix: str, tk: str) -> dict:
-    if tk == REGION_TK:
-        prefix = _region_owner(prefix)
+    if tk in (REGION_TK, LOOP_TK):
+        prefix = _region_owner(prefix, tk)
     with QLOCK:
         q = _load()
         t = q[prefix][tk]
-        t.update(status="asking", result=None, next_at=(t.get("regions", 0) if tk == REGION_TK else len(t["answers"])) + PER_ROUND)
+        t.update(status="asking", result=None, next_at=(t.get("regions", 0) if tk in (REGION_TK, LOOP_TK) else len(t["answers"])) + PER_ROUND)
         _save(q)
     return {"ok": True}
 
@@ -814,6 +817,7 @@ def keep(prefix: str, tk: str) -> dict:
 # whether other fill-finder numbers would have found his fills, and if they would, stops him with the same
 # Fix them / Keep old box. tonA/tonB edits are counted too but there is no finder number to learn yet.
 REGION_TK = "regions:fill"
+LOOP_TK = "regions:loop"  # Andy 2026-12-13 08:59: loop1/loop2 regions teach the loop finder (loops.py), every 5 like fills
 
 
 def _region_prefix(rel: str) -> str:
@@ -834,9 +838,9 @@ def count_regions(rel: str, before: dict, edit: dict):
             if f.get("removed") or o is None or abs(float(o["t"][0]) - float(f["t"][0])) > 0.03 \
                     or abs(float(o["t"][1]) - float(f["t"][1])) > 0.03:
                 n += 1
-    for k in ("secA", "secB"):
-        if k in edit and edit[k] != before.get(k):
-            n += 1
+    nl = sum(1 for k in ("secA", "secB") if k in edit and edit[k] != before.get(k))
+    if nl:
+        _count_loops(rel, prefix, nl, before)
     if not n:
         return
     with QLOCK:
@@ -854,6 +858,161 @@ def count_regions(rel: str, before: dict, edit: dict):
     if due:
         threading.Thread(target=_learn_fill, args=(prefix,), daemon=True).start()
     del FL
+
+
+def _count_loops(rel: str, prefix: str, n: int, before: dict):
+    s = E.rel_to_path(rel)
+    if not _mark(s).get("sec_app"):  # the app's own guess before he first moved it: what the old finder scored
+        app = {k: before.get(k) for k in ("secA", "secB")} if before.get("secA") and not before.get("sec_by_andy") else None
+        if app is None:
+            try:
+                v, _ = E.pred_for(s, before)
+                app = {k: (v or {}).get(k) for k in ("secA", "secB")} if v else None
+            except Exception:  # noqa: BLE001
+                app = None
+        if app:
+            E.save_mark(s, sec_app=app)
+    with QLOCK:
+        q = _load()
+        t = q.setdefault(prefix, {}).setdefault(LOOP_TK, {"rels": [], "answers": {}, "status": "asking",
+                                                          "next_at": PER_ROUND, "result": None, "regions": 0})
+        t["regions"] = t.get("regions", 0) + n
+        t["answers"][rel] = {"pick": "region", "at": time.strftime("%Y-%m-%d %H:%M")}
+        if rel not in t["rels"]:
+            t["rels"].append(rel)
+        due = t.get("status", "asking") == "asking" and t["regions"] >= t["next_at"]
+        if due:
+            t["status"] = "learning"
+        _save(q)
+    if due:
+        threading.Thread(target=_learn_loop, args=(prefix,), daemon=True).start()
+
+
+def _loop_truths(prefix: str) -> list:
+    """Songs in the folder whose loops Andy set or kept: moved by him, or on a song he confirmed."""
+    out = []
+    for r in E.songs_under(prefix.rstrip("/")):
+        s = E.rel_to_path(r)
+        m = _mark(s)
+        if m.get("secA") and (m.get("sec_by_andy") or m.get("locked") or m.get("confirmed")):
+            out.append(r)
+    return out
+
+
+def _learn_loop(prefix: str):
+    """Every 5 loop regions: would other clue weights have found his loops? (loops.fit, same bar = right)"""
+    import loops as LP
+    BUSY.update(running=True, step="Learning from your loop regions", done=0, total=0, error=None)
+    res = {}
+    try:
+        rels = _loop_truths(prefix)
+        items, olds = [], {}
+        BUSY["total"] = len(rels)
+        for i, r in enumerate(rels):
+            BUSY["done"] = i
+            s = E.rel_to_path(r)
+            m = _mark(s)
+            bars = max(1, int(E.settings(s.parent).get("sectionBars", 8) or 8))
+            try:
+                F = LP.features(s, None, bars)
+            except Exception:  # noqa: BLE001
+                F = None
+            if not F:
+                continue
+            ta = int(round(float(m["secA"][0]) / 4))
+            tb = int(round(float(m["secB"][0]) / 4)) if m.get("secB") else None
+            items.append((F, ta, tb))
+            olds[r] = m.get("sec_app") or {k: m.get(k) for k in ("secA", "secB")}  # never moved: he kept the app's guess
+        if len(items) < 3:
+            raise ValueError(f"only {len(items)} songs with loops and stems to learn from")
+        cur = LP.current(E.rel_to_path(rels[0]))
+        n = sum((ta is not None) + (tb is not None) for _, ta, tb in items)
+        if cur.get("on"):
+            now = LP.score(items, cur)
+        else:  # the old finder's picks on these songs, when the app kept them; else count it as missing them
+            now = 0
+            for (F, ta, tb), r in zip(items, [r for r in rels]):
+                p = olds.get(r) or {}
+                for k, tv in (("secA", ta), ("secB", tb)):
+                    if tv is not None and p.get(k) and int(round(float(p[k][0]) / 4)) == tv:
+                        now += 1
+        best, new = LP.fit(items, cur)
+        res = {"topic": "loop", "n": n, "now": now, "new": new, "tuning": best, "was": cur}
+        if new > now:
+            words = []
+            a, b = best["a"], best["b"]
+            if a["vocal"] < 0:
+                words.append("loop1 leaves out the lead vocal")
+            elif a["vocal"] > 0:
+                words.append("loop1 keeps the vocal in")
+            if b["vocal"] < 0:
+                words.append("loop2 leaves out the lead vocal")
+            if a["change"] + b["change"] >= 2 or a["pattern"] + b["pattern"] >= 1.5:
+                words.append("loops start where a stem or the drum pattern changes")
+            if a["chords"] + b["chords"] >= 1.5:
+                words.append("a new chord loop starts a loop")
+            if a["repeat"] >= 1:
+                words.append("loop1 must repeat somewhere else")
+            if a["phrase"] + b["phrase"] >= 1:
+                words.append("loops start on a 4-bar phrase")
+            res["said"] = f"From your {len(items)} songs with loops: " + ("; ".join(words) or "the loop finder gets new weights") + "."
+            ch = []
+            for x in E.tray():
+                if x.get("st") != "done" or not x["rel"].startswith(prefix) or x["rel"] in rels:
+                    continue
+                s = E.rel_to_path(x["rel"])
+                m = _mark(s)
+                if m.get("confirmed") or m.get("locked") or m.get("sec_by_andy") or not m.get("secA"):
+                    continue
+                try:
+                    bars = max(1, int(E.settings(s.parent).get("sectionBars", 8) or 8))
+                    ka, kb = LP.pick(LP.features(s, None, bars), best)
+                except Exception:  # noqa: BLE001
+                    continue
+                if ka is None:
+                    continue
+                oa = int(round(float(m["secA"][0]) / 4))
+                ob = int(round(float(m["secB"][0]) / 4)) if m.get("secB") else None
+                if (ka, kb) != (oa, ob):
+                    ch.append({"rel": x["rel"], "old": f"loop1 bar {oa + 1}" + (f", loop2 bar {ob + 1}" if ob is not None else ""),
+                               "new": f"loop1 bar {ka + 1}" + (f", loop2 bar {kb + 1}" if kb is not None else ""),
+                               "secA": [ka * 4.0, (ka + bars) * 4.0], "secB": [kb * 4.0, (kb + bars) * 4.0] if kb is not None else None})
+            res["changes"] = ch
+    except Exception as e:  # noqa: BLE001
+        res = {"error": str(e)}
+        BUSY["error"] = str(e)
+    finally:
+        BUSY.update(running=False, step="")
+    with QLOCK:
+        q = _load()
+        t = q[prefix][LOOP_TK]
+        if res.get("tuning") and res.get("new", 0) > res.get("now", 0):
+            t.update(result=res, status="result", note=None)
+        else:
+            t.update(result=None, status="asking", next_at=t.get("regions", 0) + PER_ROUND,
+                     note=f"Your {t.get('regions', 0)} loop regions kept the current loop finder" + (f" ({res['error']})" if res.get("error") else "") + ".")
+        _save(q)
+
+
+def _use_loop(prefix: str, t: dict) -> dict:
+    """Use it for loops: keep the weights (folder preset, else app-wide) and move the unconfirmed songs' loop guesses."""
+    res = t["result"]
+    raw = E._read(E.STATE / "settings.json", {})
+    name = (raw.get("folder_tuning") or {}).get(_folder_rel(prefix))
+    if name and name in (raw.get("tunings") or {}):
+        raw["tunings"][name]["loop"] = res["tuning"]
+    else:
+        raw.setdefault("tuning", {})["loop"] = res["tuning"]
+    E._write(E.STATE / "settings.json", raw)
+    n = 0
+    for c in res.get("changes") or []:
+        s = E.rel_to_path(c["rel"])
+        m = _mark(s)
+        if m.get("confirmed") or m.get("locked") or m.get("sec_by_andy"):
+            continue
+        E.save_mark(s, secA=c["secA"], secB=c["secB"])
+        n += 1
+    return {"n": n}
 
 
 def _fill_score(rels: list, prm: dict) -> int:

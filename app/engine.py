@@ -178,7 +178,12 @@ def settings(folder: Path | None = None):
             name = (s.get("folder_tuning") or {}).get(path_to_rel(Path(folder)))
         except ValueError:
             name = None
-        s.update(((s.get("tunings") or {}).get(name) or {}).get("settings") or {})
+        ps = ((s.get("tunings") or {}).get(name) or {}).get("settings") or {}
+        base_tl = s.get("typeLearned") or {}
+        s.update(ps)
+        if "typeLearned" in ps:  # app-wide lessons fill in the types the folder's own preset hasn't learned (09:01)
+            pt = ps.get("typeLearned") or {}
+            s["typeLearned"] = {op: {**(base_tl.get(op) or {}), **(pt.get(op) or {})} for op in set(base_tl) | set(pt)}
     return s
 
 
@@ -2118,8 +2123,7 @@ def cut_predict(rel: str, store: bool = True) -> dict:
     if stem_path(song, "ton") and g and len(g.get("markers") or []) >= 2:
         try:
             bars = max(1, int(settings(song.parent).get("sectionBars", 8) or 8))
-            y, sr = sf.read(str(song), always_2d=True)
-            r = sections.find(y, sr, g["markers"], bars, stem_levels=_stem_levels_fn(song), chords=_chords_fn(song))
+            r = find_loops(song, g["markers"], bars)
             if r.get("sure"):
                 out["secA"] = [r["a"][0], r["a"][0] + 4 * bars]
                 out["secB"] = [r["b"][0], r["b"][0] + 4 * bars] if r.get("b") else None
@@ -2320,6 +2324,23 @@ def cut_fills(song: Path, fills: list) -> list:
     return out
 
 
+def find_loops(song: Path, markers, bars: int) -> dict:
+    """loop1/loop2 starts: the learned finder (loops.py) once Andy has used a loop lesson, else the old one."""
+    import loops
+    w = loops.current(song)
+    if w.get("on"):
+        try:
+            r = loops.find(song, markers, bars, w)
+            if r.get("sure"):
+                return r
+        except Exception as e:  # noqa: BLE001
+            _log(f"{song.name}: learned loop finder skipped ({e})")
+    import soundfile as sf
+    import sections
+    y, sr = sf.read(str(song), always_2d=True)
+    return sections.find(y, sr, markers, bars, stem_levels=_stem_levels_fn(song), chords=_chords_fn(song))
+
+
 def cut_sections(song: Path, moved: bool = False, find_only: bool = False, keep_spans: bool = False) -> list:
     """(tonA)/(tonB) loop files (ADR 0073, Andy 2026-12-12): N bars (setting sectionBars, default 8) of the tonal stem
     from the song's calmer and busiest sections, found from the full song (sections.find) on its warp map. Each
@@ -2341,8 +2362,7 @@ def cut_sections(song: Path, moved: bool = False, find_only: bool = False, keep_
             save_mark(song, sec_by_andy=True)
         flag = []
     else:
-        y, sr = sf.read(str(song), always_2d=True)
-        r = sections.find(y, sr, mk_full, bars, stem_levels=_stem_levels_fn(song), chords=_chords_fn(song))
+        r = find_loops(song, mk_full, bars)
         if not r.get("sure"):
             for k, tag in SEC_TAGS.items():  # an earlier cut would now disagree with the flag: take it away
                 old = stem_path(song, tag)

@@ -53,6 +53,8 @@ def current(song: Path | None = None) -> dict:
     for k, v in src.items():
         if k in p:
             p[k].update(v)
+    if isinstance(src.get("loop"), dict):  # the learned loop finder's weights (loops.py), only once he used a lesson
+        p["loop"] = src["loop"]
     return p
 
 
