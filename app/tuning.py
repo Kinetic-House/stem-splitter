@@ -531,39 +531,6 @@ def song_group(rel: str):
     return None, None
 
 
-def guesses(song: Path, n=3):
-    """Andy 2026-12-11: three best guesses for a teaching song, so he picks one and adjusts it instead of placing
-    every marker. The Drop candidates are the bars the Drop rule lands on across the whole range of its numbers,
-    most often first; each comes with the Intro, clip Starts and Fill the rules give for that Drop."""
-    F = features(song); prm = current(song)
-    if "drop" not in F:
-        raise ValueError("needs stems first")
-    bars = np.array(F["drop"]["bars"]); P = np.array(F["drop"]["P"])
-    votes = {}
-    keys = list(RANGES["drop"])
-    for vals in itertools.product(*(RANGES["drop"][k] for k in keys)):
-        i, _ = E._pick_drop(bars, P, dict(zip(keys, vals)))
-        votes[i] = votes.get(i, 0) + 1
-    i_now, _ = E._pick_drop(bars, P, prm["drop"])
-    order = sorted(votes, key=lambda i: (i != i_now, -votes[i]))[:n]
-    total = sum(votes.values())
-    out = []
-    for i in order:
-        dt = float(bars[i]); k = P[:, i]
-        parts = [nm for nm, v in zip(("drums", "kick", "bass", "other", "vocals"), k) if v >= 0.3]
-        g = {"drop": round(dt, 3), "why": ("current numbers · " if i == i_now else "") + f"{round(100 * votes[i] / total)}% of settings · in: {', '.join(parts) or 'little'}"}
-        it = predict_intro(F, prm, dt)
-        if it is not None:
-            g["intro"] = round(it, 3)
-        st = {t: predict_start(F, prm, t, dt) for t in ("drm", "ton", "vox")}
-        g["starts"] = {t: v for t, v in st.items() if v is not None}
-        fl = predict_fill(F, prm, dt)
-        if fl:
-            g["fill"] = fl
-        out.append(g)
-    return out
-
-
 def holdout(rule: str | None = None, base=None, group=None):
     """Does the fit hold on songs it was not fitted on? Each teaching song in turn is left out, the numbers are
     fitted on the others, and the left-out song is scored. Right / of over all of them."""
@@ -609,7 +576,6 @@ def spot_log(rel: str, ok: bool, group: str | None):
 
 
 # ---------- learning from review (Andy 2026-12-12, ADR 0071) ----------
-DROP_FLAGS = ("no clear Drop", "Drop is a guess", "finders disagree on the Drop")
 REFIX_LOG = E.STATE / "refix-log.json"
 
 
@@ -656,141 +622,6 @@ def preset_choices(rels: list[str]):
             best, best_s = n, sc
     named = [n for n in presets() if not n.startswith("Folder: ")]
     return {"options": [["default", "Default numbers"]] + [[n, n] for n in named] + [[n, n[8:]] for n in names], "suggested": best}
-
-
-def _drop_flag(flags):
-    return next((f for f in flags or [] if f in DROP_FLAGS), None)
-
-
-PENDING = {}  # rel -> similar songs found when it was taught, waiting for Andy's Yes
-
-
-def teach(song: Path) -> dict:
-    """Andy taps Teach (2026-12-12): the song becomes a lesson and the folder's numbers are re-fitted to its lessons.
-    Nothing else changes yet: the similar unconfirmed songs the new numbers would move are only counted, and are
-    re-fixed when he answers Yes (refix_pending)."""
-    if not E.stem_path(song, "drm"):
-        return {"ok": False, "error": "This song has no drum stem yet, so there's nothing to learn from."}
-    rel = E.path_to_rel(song)
-    x = next((t for t in E.tray() if t["rel"] == rel), {})
-    flags_before = x.get("fix_flags") or x.get("flags") or []
-    if not (E.load_marks(song.parent).get(song.stem) or {}).get("confirmed"):
-        E.save_mark(song, confirmed=True)  # tapping Teach on a suggested Drop says it's right
-    set_teaching(song, True)
-    frel = folder_of(song)
-    name = start_from(frel, None)
-    lessons = [p for p in teaching_songs() if p.parent == song.parent and truth(p).get("drop") is not None]
-    old = current(song)
-    new = fit("drop", old, songs=lessons)
-    new = fit("fill", new, songs=lessons)  # Andy 2026-12-12: the Fill row (or no Fill) on a lesson tunes the fill finder too
-    prm = presets()[name]; prm["drop"] = new["drop"]; prm["fill"] = new["fill"]
-    save_preset(name, prm)
-    E._log(f"Learned from {song.name} ({len(lessons)} lesson{'s' if len(lessons) != 1 else ''} in this folder)")
-    picked = find_similar(song, flags_before)
-    if picked:
-        PENDING[rel] = picked
-    else:
-        PENDING.pop(rel, None)
-    return {"ok": True, "lessons": len(lessons), "similar": len(picked), "busy": bool(E.JOB["running"])}
-
-
-def find_similar(song: Path, flags_before, limit=25):
-    """Unconfirmed done songs in the same folder with the same Drop problem (and group) whose Drop the folder's
-    current numbers would move by a third of a bar or more, compared with what they were run with."""
-    frel, rel = folder_of(song), E.path_to_rel(song)
-    kind = _drop_flag(flags_before)
-    _, grp = song_group(rel)
-    new_prm = current(song)
-    picked = []
-    for x in E.tray():
-        r = x["rel"]
-        if r == rel or x.get("st") != "done" or x.get("reviewed") or not r.startswith(frel + "/") or "/" in r[len(frel) + 1:]:
-            continue
-        if kind and _drop_flag(x.get("flags")) != kind:
-            continue
-        if not kind and not _drop_flag(x.get("flags")):
-            continue
-        if grp and song_group(r)[1] not in (None, grp):
-            continue
-        c = E.rel_to_path(r)
-        m = E.load_marks(c.parent).get(c.stem) or {}
-        if m.get("confirmed") or m.get("locked") or m.get("drop") is None:
-            continue
-        try:
-            F = features(c)
-        except Exception:  # noqa: BLE001
-            continue
-        b = predict_drop(F, new_prm)
-        if b is None or abs(b - float(m["drop"])) < 0.3 * _bar_s(np.array(F["beats"])):
-            continue
-        picked.append(r)
-        if len(picked) >= limit:
-            break
-    return picked
-
-
-def teachq(rel: str, on: bool) -> dict:
-    """Teach tray (Andy 2026-12-12 04:14): a song whose Fill/tonA/tonB are set is sent to the tray; Learn all teaches from
-    every song there at once."""
-    if not any(x["rel"] == rel for x in E.tray()):
-        raise ValueError("Run this song through the app first (it isn't in the list yet).")
-    E.tray_update(rel, teachq=bool(on))
-    return {"n": sum(1 for x in E.tray() if x.get("teachq"))}
-
-
-def learn_all(rels=None) -> dict:
-    """Teach from every song in the teach tray (or the given ones), one after another, so the last fit sees all of them.
-    The similar songs the new numbers would move are pooled under the first song (Yes/No asked once)."""
-    rels = rels or [x["rel"] for x in E.tray() if x.get("teachq")]
-    done, errs, pool = [], [], []
-    for r in rels:
-        out = teach(E.rel_to_path(r))
-        if out.get("ok"):
-            done.append(r); pool += PENDING.pop(r, [])
-            E.tray_update(r, teachq=False)
-        else:
-            errs.append(f"{r.rsplit('/', 1)[-1]}: {out.get('error')}")
-    pool = [r for r in dict.fromkeys(pool) if r not in done]
-    if done and pool:
-        PENDING[done[0]] = pool
-    return {"ok": bool(done), "taught": len(done), "errors": errs, "similar": len(pool), "rel": done[0] if done else None,
-            "busy": bool(E.JOB["running"])}
-
-
-def refix_pending(rel: str) -> dict:
-    picked = PENDING.pop(rel, None)
-    if not picked:
-        return {"n": 0}
-    if E.JOB["running"]:
-        PENDING[rel] = picked
-        return {"n": 0, "busy": True}
-    refix_run(E.rel_to_path(rel), picked)
-    return {"n": len(picked)}
-
-
-def refix_run(song: Path, picked):
-    import shutil
-    entry = {"id": int(time.time() * 1000), "t": time.time(), "lesson": song.name, "songs": []}
-    for r in picked:
-        c = E.rel_to_path(r)
-        asd = c.with_name(c.name + ".asd")
-        bak = None
-        if asd.exists():
-            hist = E._aps().undo_dir(c.parent) / "asd-history"; hist.mkdir(exist_ok=True)
-            bak = hist / f"{c.name}.{int(time.time())}.refix.asd"
-            shutil.copy2(asd, bak)
-            asd.unlink()
-        m = E.load_marks(c.parent).get(c.stem) or {}
-        x = next((t for t in E.tray() if t["rel"] == r), {})
-        entry["songs"].append({"rel": r, "asd": str(bak) if bak else None, "flags": x.get("flags") or [],
-                               "mark": {k: m.get(k) for k in ("drop", "drop_how", "intro", "intro_time", "intro_beat", "intro_how", "fill", "fill_how")}})
-        E.save_mark(c, drop=None, intro=None, intro_time=None, intro_beat=None, **({"fill": None, "fill_checked": None} if m.get("fill_how") == "fill finder" else {}))
-        E.tray_update(r, st="waiting", flags=[], reviewed=False, auto=song.name)
-    log = E._read(REFIX_LOG, [])[-50:] + [entry]
-    E._write(REFIX_LOG, log)
-    E.JOB["refix"] = {"id": entry["id"], "n": len(picked), "lesson": song.name}
-    E._log(f"Re-fixing {len(picked)} song{'s' if len(picked) != 1 else ''} like {song.name}")
-    E.start_batch(E._read(E.STATE / "last-answers.json", {}), picked)
 
 
 def refix_undo(rid: int):

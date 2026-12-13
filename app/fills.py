@@ -17,7 +17,6 @@ import engine as E
 
 # The ONE place the file names are spelled (item 3 is still open with Andy). kind -> stem tag in "(tag)".
 FILL_NAMES = {"1": "fill1", "2": "fill2", "3": "fill3", "4": "fill4", "off": "fill16"}
-KINDS = tuple(FILL_NAMES)
 
 
 def fill_tag(kind: str) -> str:
@@ -136,21 +135,6 @@ def merge(found: list, mine: list) -> list:
         else:
             out[str(f["kind"])] = f
     return sorted(out.values(), key=lambda f: f["t"][0])
-
-
-def song_fills(song: Path) -> list:
-    """The song's fills as they stand: Andy's (by "andy") over the app's guesses; an old single Fill box counts."""
-    m = E.load_marks(song.parent).get(song.stem, {})
-    if m.get("fills") is not None:
-        return [f for f in m["fills"] if not f.get("removed")]
-    if m.get("fill"):
-        b, d, _ = E.beats_for(song)
-        t0, t1 = float(m["fill"][0]), float(m["fill"][1])
-        i = int(np.argmin(abs(np.asarray(d) - t1)))
-        a = float(d[i - 1]) if i > 0 else t0
-        j = int(np.clip(round((t0 - a) / max(t1 - a, 1e-6) * 16), 0, 15))
-        return [{"t": [t0, t1], "kind": kind_of(j), "by": "andy" if m.get("fill_how") != "fill finder" else "app"}]
-    return []
 
 
 # ---------- pins on the full song's warp (items 7, 9) ----------

@@ -72,10 +72,6 @@ class H(BaseHTTPRequestHandler):
                 self._json(TU.state())
             elif u.path == "/api/easy-score":
                 self._json(E.easy_score(q.get("prefix", "")))
-            elif u.path == "/api/round":
-                import bakeoff
-                self._json({**{k: v for k, v in bakeoff.STATE.items()}, "answers": len(E.answer_key()),
-                            "tomark": E.to_mark(q.get("rel", ""))})
             elif u.path == "/api/questions":
                 import questions as QU
                 self._json(QU.state(q.get("prefix", "")))
@@ -90,9 +86,6 @@ class H(BaseHTTPRequestHandler):
                 self.send_header("Content-Length", str(len(b)))
                 self.end_headers()
                 self.wfile.write(b)
-            elif u.path == "/api/export-preview":
-                rels = [x["rel"] for x in E.tray() if x["st"] == "done"][:3]
-                self._json({"plan": E.export_plan(rels, {"full": q.get("full", "no")})[:12]})
             elif u.path == "/audio":
                 self._audio(E.rel_to_path(q["rel"]))
             else:
@@ -195,8 +188,6 @@ class H(BaseHTTPRequestHandler):
                 self._json(E.batch_preview(body.get("rels") or []))
             elif u.path == "/api/presets":
                 self._json(TU.preset_choices(body.get("rels") or []))
-            elif u.path == "/api/teach":
-                self._json(TU.teach(E.rel_to_path(body["rel"])))
             elif u.path == "/api/song/lock":
                 self._json(E.set_lock(body["rel"], body.get("on", True)))
             elif u.path == "/api/scan-rows":
@@ -208,50 +199,21 @@ class H(BaseHTTPRequestHandler):
             elif u.path.startswith("/api/questions/"):
                 import questions as QU
                 act, pre = u.path.rsplit("/", 1)[1], body.get("prefix", "")
-                if act == "build":
-                    self._json(QU.build(pre))
-                elif act == "answer":
+                if act == "answer":
                     self._json(QU.answer(body["rel"], body["pick"], body.get("value"), body.get("prefix"), body.get("topic")))
                 elif act in ("use", "keep"):
                     self._json(getattr(QU, act)(pre, body["key"]))
-                elif act == "reset":
-                    self._json(QU.reset(pre))
                 else:
                     self._json({"error": "unknown"})
-            elif u.path == "/api/round/start":
-                import bakeoff
-                self._json(bakeoff.run_round())
-            elif u.path == "/api/round/use":
-                import bakeoff
-                self._json(bakeoff.use_tuning(body.get("prefix") or None))
             elif u.path == "/api/replace-saved":
                 import bakeoff
                 self._json(bakeoff.replace_unconfirmed(body.get("prefix") or None, only_off=True, rels=body.get("rels"),
                                                        sample=int(body.get("sample") or 0)))
-            elif u.path == "/api/job/stop":  # stops a re-place job between songs
-                E.JOB["stop"] = True
-                self._json({"ok": True, "running": E.JOB["running"]})
-            elif u.path == "/api/round/dismiss":
-                import bakeoff
-                bakeoff.STATE["result"] = None
-                self._json({"ok": True})
-            elif u.path == "/api/answers/import-tests":
-                self._json(E.import_test_answers())
             elif u.path == "/api/judge-piles":
                 self._json(E.judge_piles(body.get("rels") or None, prefix=body.get("prefix") or None,
                                                   force=bool(body.get("force"))))
-            elif u.path == "/api/teachq":
-                self._json(TU.teachq(body["rel"], body.get("on", True)))
-            elif u.path == "/api/teachq/learn":
-                self._json(TU.learn_all(body.get("rels")))
-            elif u.path == "/api/refix/pending":
-                self._json(TU.refix_pending(body["rel"]))
             elif u.path == "/api/refix/undo":
                 self._json(TU.refix_undo(int(body["id"])))
-            elif u.path == "/api/tuning/guesses":
-                self._json({"guesses": TU.guesses(E.rel_to_path(body["rel"]))})
-            elif u.path == "/api/fill/approve":
-                self._json(E.approve_fills(body.get("rels") or [body["rel"]]))
             elif u.path == "/api/song/key":
                 import keys
                 self._json(keys.pick(body["rel"], body["key"]))
@@ -264,8 +226,6 @@ class H(BaseHTTPRequestHandler):
                 self._json(E.set_watch(body["rel"], bool(body.get("on"))))
             elif u.path == "/api/batch/continue":
                 self._json(E.teach_continue())
-            elif u.path == "/api/rename-ful":
-                self._json(E.rename_done_fulls(body.get("rels")))
             elif u.path == "/api/tuning/group":
                 self._json(TU.start_grouping(body["folder"]))
             else:

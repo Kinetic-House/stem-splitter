@@ -43,9 +43,6 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .tag.ok{color:#8fd18f}
 #tray{display:flex;flex-direction:column;flex:1 1 200px}
 #tray.over{background:#30343c;outline:2px dashed #7fb2ff;outline-offset:-3px}
-.trow{display:grid;grid-template-columns:minmax(0,1fr) repeat(5,40px);width:100%;align-items:center;border:0;border-top:1px solid #262626;border-left:3px solid transparent;background:transparent;color:#e6e6e6;text-align:left;padding:0 7px;min-height:30px;font-size:12px}
-.trow.cur{background:#3a3a3a;border-left-color:#ffa529}
-.trow .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .flag{color:#ffb84d;font-size:10px}
 /* one song list (Andy 2026-12-12): Artist | Title | Key | BPM | Tags | 5 steps | Reason */
 .lrow{display:grid;grid-template-columns:var(--cols);align-items:center;width:100%;border:0;border-top:1px solid #262626;border-left:3px solid transparent;background:transparent;color:#e6e6e6;text-align:left;padding:0 8px 0 5px;min-height:26px;font-size:12px;cursor:pointer;column-gap:6px;min-width:var(--minw,0)}
@@ -66,10 +63,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #keypop .kopts{display:flex;gap:6px}#keypop .kopt{display:flex;flex-direction:column;align-items:center;min-width:52px;padding:4px 8px;border:1px solid #444;border-radius:4px;background:#2a2a2a;color:#eee;cursor:pointer}
 #keypop .kopt b{font-size:14px}#keypop .kopt small{font-size:10px;color:#999}#keypop .kopt:hover{border-color:#999}#keypop .kopt.on{background:#ffa529;border-color:#ffa529;color:#111}#keypop .kopt.on small{color:#3a2a00}
 #keypop .kf{margin-top:6px;font-size:10px;color:#777}
-.pvc{display:flex;gap:6px;align-items:center}#lib,#track{position:relative}#track.loading>*{opacity:.45;pointer-events:none;transition:opacity .12s ease-out .08s}.pactive::after{content:'';position:absolute;inset:0;border:1px solid #8a8a8a;border-radius:inherit;pointer-events:none;z-index:25}canvas.mini{flex:1 1 auto;min-width:120px;height:32px;display:block;cursor:pointer;background:#1c1c1c;border-radius:2px}.pvlv{display:inline-flex;gap:10px;align-items:center;font-size:11px;color:#9a9a9a;margin-right:4px}.pvlv label{display:inline-flex;gap:5px;align-items:center}.pvlv input{width:70px;accent-color:#8a8a8a}.pchip{font:600 10px/16px inherit;padding:0 5px;border:1px solid #444;border-radius:3px;background:transparent;cursor:pointer}
-.pchip.ful{color:#6aa6ff}.pchip.fill{color:#7fb2ff}.pchip.drm{color:#ff8080}.pchip.ton{color:#ffd500}.pchip.tonA,.pchip.tonB{color:#ffe98a;border-style:dashed}.pvin{width:258px;display:flex;gap:3px;align-items:center;position:relative}#tbar>#loopsbtn{position:absolute;top:50%;transform:translateY(-50%);padding:2px 5px;min-width:0;line-height:0;background:transparent;border-color:transparent;color:#c8c8c8}#tbar>#loopsbtn:hover:not(:disabled){border-color:#666;color:#fff}.lrow>.pvc,.lhead>.pvh{position:sticky;right:0;z-index:1;background:#2b2b2b;align-self:stretch;display:flex;align-items:center;justify-content:flex-end;padding-left:6px;box-shadow:-10px 0 8px -8px rgba(0,0,0,.7)}.lhead>.pvh{background:#262626;z-index:2}.lrow:hover>.pvc{background:#2f2f2f}.lrow.cur>.pvc{background:#3a3a3a}.lrow.pvrow>.pvc{background:#343a40}.pvsep{width:1px;align-self:stretch;margin:2px 4px;background:#555}.pchip.vox{color:#22e05a}.pchip:hover{border-color:#888}
-.lrow:not(.cur):not(:hover):not(:focus-within):not(.pvrow)>.pvc .pchip,.lrow:not(.cur):not(:hover):not(:focus-within):not(.pvrow)>.pvc .pvsep{visibility:hidden}.lrow:not(.lhead):not(.cur):not(:hover):not(:focus-within):not(.pvrow)>.pvc .pvin::before{content:'';position:absolute;left:4px;top:50%;margin-top:-5px;border-left:8px solid #777;border-top:5px solid transparent;border-bottom:5px solid transparent}.lrow:not(.cur):not(:hover):not(:focus-within):not(.pvrow)>.pvc{box-shadow:none}
-.pchip:focus{outline:none}.pchip.on{background:#ffa529;border-color:#ffa529;color:#111}.pchip.none{opacity:.25;cursor:default}.lrow.pvrow{background:#343a40}
+.pvc{display:flex;gap:6px;align-items:center}#lib,#track{position:relative}#track.loading>*{opacity:.45;pointer-events:none;transition:opacity .12s ease-out .08s}.pactive::after{content:'';position:absolute;inset:0;border:1px solid #8a8a8a;border-radius:inherit;pointer-events:none;z-index:25}canvas.mini{flex:1 1 auto;min-width:120px;height:32px;display:block;cursor:pointer;background:#1c1c1c;border-radius:2px}.pvlv{display:inline-flex;gap:10px;align-items:center;font-size:11px;color:#9a9a9a;margin-right:4px}.pvlv label{display:inline-flex;gap:5px;align-items:center}.pvlv input{width:70px;accent-color:#8a8a8a}.pvin{width:258px;display:flex;gap:3px;align-items:center;position:relative}#tbar>#loopsbtn{position:absolute;top:50%;transform:translateY(-50%);padding:2px 5px;min-width:0;line-height:0;background:transparent;border-color:transparent;color:#c8c8c8}#tbar>#loopsbtn:hover:not(:disabled){border-color:#666;color:#fff}.lrow>.pvc,.lhead>.pvh{position:sticky;right:0;z-index:1;background:#2b2b2b;align-self:stretch;display:flex;align-items:center;justify-content:flex-end;padding-left:6px;box-shadow:-10px 0 8px -8px rgba(0,0,0,.7)}.lhead>.pvh{background:#262626;z-index:2}.lrow:hover>.pvc{background:#2f2f2f}.lrow.cur>.pvc{background:#3a3a3a}.lrow.pvrow>.pvc{background:#343a40}.lrow:not(.lhead):not(.cur):not(:hover):not(:focus-within):not(.pvrow)>.pvc .pvin::before{content:'';position:absolute;left:4px;top:50%;margin-top:-5px;border-left:8px solid #777;border-top:5px solid transparent;border-bottom:5px solid transparent}.lrow:not(.cur):not(:hover):not(:focus-within):not(.pvrow)>.pvc{box-shadow:none}.lrow.pvrow{background:#343a40}
 .steps{display:inline-flex;gap:2px;align-items:center}.steps i{width:10px;height:5px;border-radius:1px;background:#3d3d3d}.steps i.ok{background:#5fb85f}.steps i.bad{background:#ff6b6b}.steps i.run{background:#7fb2ff}.steps i.chk{background:#ffa529}
 .sc{font-size:12px;text-align:center;color:#555;align-self:center;justify-self:center}.lhead>.sh{text-align:center;justify-self:center;letter-spacing:0}.sc.ok{color:#5fd16f}.sc.chk{color:#ffa529;font-size:10px;font-weight:600}.sc.bad{color:#ff6b6b}.sc.run{color:#7fb2ff}
 .ltabs{display:flex;gap:2px;align-items:center}/* Andy 2026-12-12: the song-list toolbar is the first thing to notice: a lighter band, bigger tabs and buttons */
@@ -93,24 +87,20 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #songbar .tb.q{min-height:24px;padding:0 6px;background:transparent;border:1px solid #3a3a3a;color:#bdbdbd;display:inline-flex;align-items:center}
 #songbar .seg{display:inline-flex}#songbar .seg .tb{border-radius:0}#songbar .seg .tb:first-child{border-radius:4px 0 0 4px}#songbar .seg .tb:last-child{border-radius:0 4px 4px 0;margin-left:-1px}
 #songbar .sep{width:1px;height:16px;background:#333;margin:0 2px}
-#songbar .chip{font-size:11px;color:#ffb84d;background:rgba(255,165,41,.12);border:1px solid rgba(255,165,41,.35);border-radius:10px;padding:1px 8px;white-space:nowrap;max-width:28vw;overflow:hidden;text-overflow:ellipsis}
 #tbody{flex:1 1 auto;display:flex;min-height:0}
 #wavewrap{flex:1 1 auto;order:1;position:relative;min-width:0;display:flex;flex-direction:column}
 #chglist{display:none;position:absolute;right:0;top:30px;z-index:50;background:#2b2b2b;border:1px solid #555;border-radius:4px;padding:8px 10px;min-width:240px;font-size:12px;color:#ddd;white-space:nowrap;box-shadow:0 4px 14px #0008}
 #chglist.open{display:block}#chglist div{padding:2px 0}#chglist b{display:block;margin-bottom:4px;color:#fff}
-#savewrap{display:inline-flex;visibility:hidden}#savewrap.on{visibility:visible}#nextbtn{display:none;margin-left:4px}#nextbtn.on{display:inline-block;background:transparent;color:#ffa529;box-shadow:inset 0 0 0 1px #ffa529}#nextbtn.on:hover{background:rgba(255,165,41,.14)}#teachnow{display:none;margin-left:4px}#teachnow.on{display:inline-block}#teachask{font-size:12px;margin-left:6px;white-space:nowrap}#teachask button{margin-left:4px}#savewrap #savebtn{border-radius:4px 0 0 4px}#savewrap #savemenu{border-radius:0 4px 4px 0;margin-left:1px;padding:0 5px}
+#savewrap{display:inline-flex;visibility:hidden}#savewrap.on{visibility:visible}#nextbtn{display:none;margin-left:4px}#nextbtn.on{display:inline-block;background:transparent;color:#ffa529;box-shadow:inset 0 0 0 1px #ffa529}#nextbtn.on:hover{background:rgba(255,165,41,.14)}#savewrap #savebtn{border-radius:4px 0 0 4px}#savewrap #savemenu{border-radius:0 4px 4px 0;margin-left:1px;padding:0 5px}
 #chglist #revertbtn{margin-top:8px;width:100%}
 /* transport in Live 12's style: plain white glyphs on the grey bar, Play lights green while playing */
 .transport{display:inline-flex;gap:2px;background:none;padding:0;border-radius:3px}
 .tp{width:30px;height:24px;padding:0;display:inline-flex;align-items:center;justify-content:center;background:#4d4d4d;color:#f4f4f4;border:0;border-radius:2px;cursor:pointer}
-.tp:hover{background:#5a5a5a}.tsep{width:8px}.tp.on{color:#6fdc6f}#clickbtn.on,#loopbtn.on{background:#ff9c39;color:#111}
+.tp:hover{background:#5a5a5a}.tp.on{color:#6fdc6f}#clickbtn.on{background:#ff9c39;color:#111}
 #clickpop{display:none;position:absolute;top:32px;left:0;z-index:60;background:#2b2b2b;border:1px solid #555;border-radius:4px;padding:8px 10px;font-size:12px;color:#ddd;white-space:nowrap}
 #clickpop input{accent-color:#ff9c39}#clickpop label{display:flex;flex-direction:column;gap:6px}#clickpop.open{display:block}
 #gridtxt{position:absolute;right:4px;top:2px;font-size:11px;color:#eee;background:#5a5a5a;padding:0 4px;border-radius:2px}
 #ruler{height:20px;position:relative;background:#6e6e6e;color:#fff;border-bottom:1px solid #111;overflow:hidden;cursor:pointer}
-#loopbar{height:16px;position:relative;background:#585858;border-bottom:1px solid #111;overflow:hidden;cursor:pointer}
-.brace{position:absolute;top:1px;height:13px;box-sizing:border-box;border:1px solid #1e1e1e;cursor:grab}
-.brace svg{position:absolute;top:1px;pointer-events:none}
 .pop{position:absolute;z-index:20;background:#2e2e2e;border:1px solid #4a4a4a;border-radius:4px;box-shadow:0 8px 20px rgba(0,0,0,.5);padding:8px;display:grid;gap:6px;min-width:220px}
 .pop label{display:grid;grid-template-columns:80px minmax(0,1fr);align-items:center;gap:6px;font-size:11px;color:#a3a3a3}
 #clipm{flex:0 0 auto;position:relative;background:#585858;border-bottom:1px solid #111;overflow:hidden}
@@ -119,7 +109,6 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .cmrow{position:relative;height:20px;border-bottom:1px solid #4c4c4c;cursor:pointer}.cmspan{position:absolute;top:1px;bottom:1px;background:rgba(255,255,255,.07)}.cmrow.on .cmspan{background:rgba(255,255,255,.17)}.cmrow:hover .cmspan{background:rgba(255,255,255,.11)}.cmrow.on:hover .cmspan{background:rgba(255,255,255,.2)}
 .cmrow .cm svg{display:block}.cmrow .cm{position:absolute;top:2px;height:16px;background:none;padding:0;cursor:ew-resize;opacity:.55}.cmrow.on .cm{opacity:1}
 .cmrow .cm.end{transform:translateX(-100%)}
-.cmrow.rg .cmspan{cursor:grab}
 .ppl{position:absolute;top:0;bottom:0;width:1px;background:#ffffff88;pointer-events:none}
 .cmplus{position:absolute;top:2px;height:16px;display:flex;transform:translateX(-50%);z-index:3;cursor:copy}.cmplus b{display:block;width:13px;height:16px;opacity:.6}.cmplus b:hover{opacity:1}.cmplus b:hover path{fill:currentColor;stroke:#000}.cmplus svg{display:block}
 .cm{position:absolute;top:1px;height:14px;font-size:9px;line-height:14px;color:#8f8f8f;cursor:ew-resize;white-space:nowrap;display:flex;align-items:center;gap:3px;background:#585858;padding-right:4px;color:#e6e6e6}
@@ -129,10 +118,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #ctx button{display:block;width:100%;text-align:left;background:none;border:0;color:#ddd;font:12px system-ui;padding:4px 14px;cursor:pointer}
 #ctx button:hover{background:#3d5a80;color:#fff}
 #ctx hr{border:0;border-top:1px solid #444;margin:4px 0}#ctx .ctxh{font:600 10px system-ui;letter-spacing:.06em;text-transform:uppercase;color:#888;padding:6px 14px 2px}
-#flags{height:22px;position:relative;background:#262626;border-bottom:1px solid #111;overflow:hidden}
 #cv{flex:1 1 auto;width:100%;display:block;cursor:default;min-height:80px}
-.flagm{position:absolute;top:2px;height:18px;padding:0 6px;border-radius:2px;font-size:10px;line-height:18px;color:#1b1b1b;cursor:ew-resize;white-space:nowrap;transform:translateX(-1px)}
-.flagm.sel{box-shadow:0 0 0 2px #fff}
 #pads{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;padding:6px;border-bottom:1px solid #111}.pad{height:34px;border:1px solid #000;border-radius:3px;padding:1px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;cursor:pointer;overflow:hidden;font:inherit}.pad b{font-size:10px;font-weight:600;letter-spacing:-.2px}.pad small{font-size:9px;opacity:.75}.pad.off{background:#303030;color:#666;cursor:default;border-color:#222}.pad.hit{outline:2px solid #fff;outline-offset:-2px}.pad:not(.off):active{filter:brightness(1.3)}
 #stemcol{flex:0 0 186px;order:0;border-right:1px solid #111;overflow:auto;background:#262626}
 .stem{padding:7px 8px;border-bottom:1px solid #111;border-right:3px solid #555}
@@ -337,12 +323,12 @@ const pileWhy = (x) => (x.pile_why && x.pile_why.length ? x.pile_why : x.flags |
 function renderTray() {
   S.trayMap = Object.fromEntries(S.tray.map((x) => [x.rel, x]));
   const lib = S.lib || [], run = S.job.running, tick = S.ticked || (S.ticked = new Set());
-  const cnt = { all: lib.length, waiting: 0, answer: 0, easy: 0, ready: 0, failed: 0, damaged: 0, running: 0, auto: 0, teachq: 0 };
+  const cnt = { all: lib.length, waiting: 0, answer: 0, easy: 0, ready: 0, failed: 0, damaged: 0, running: 0, auto: 0 };
   cnt.problems = 0; lib.forEach((d) => { const x = trayOf(d.rel); const ss = songState(x); cnt[ss]++; if (ss === 'failed' || ss === 'damaged') cnt.problems++; if (x && x.auto) cnt.auto++; if (x && x.teachq) cnt.teachq++; });
   if (['hard', 'check', 'questions'].includes(S.lfilter)) S.lfilter = 'answer';
   if (['failed', 'damaged'].includes(S.lfilter)) S.lfilter = 'problems';  // Andy 23:46: one Problems tab
   const F = S.lfilter || 'all';
-  let rows = lib.filter((d) => { const x = trayOf(d.rel), st = songState(x); return F === 'all' || (F === 'auto' ? x && x.auto : F === 'teachq' ? x && x.teachq : F === 'waiting' ? st === 'waiting' || st === 'running' : F === 'problems' ? st === 'failed' || st === 'damaged' : st === F); });
+  let rows = lib.filter((d) => { const x = trayOf(d.rel), st = songState(x); return F === 'all' || (F === 'auto' ? x && x.auto : F === 'waiting' ? st === 'waiting' || st === 'running' : F === 'problems' ? st === 'failed' || st === 'damaged' : st === F); });
   if (F === 'answer' && !S.lsort && S.qs && S.qs.order) { const ix = Object.fromEntries(S.qs.order.map((r, i) => [r, i])); rows = rows.slice().sort((a, b) => (ix[a.rel] ?? 1e9) - (ix[b.rel] ?? 1e9)); }  // biggest song type first
   const pileRank = (d) => { const x = trayOf(d.rel), p = pileOf(x); return p === 'hard' ? 0 : p === 'check' ? 1 : p === 'easy' ? 2 : x && x.reviewed ? 3 : 4; };  // Andy 2026-12-12 11:19: sort by pile
   if (S.lsort) { const [k, dir] = S.lsort; rows = rows.slice().sort((a, b) => { const va = k === 'pile' ? pileRank(a) : a[k] ?? '', vb = k === 'pile' ? pileRank(b) : b[k] ?? ''; return (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) * dir; }); }
@@ -616,7 +602,6 @@ function fixBox(tk, then) {
 document.addEventListener('click', async (e) => {
   const t = e.target;
   if (!S.q) return;
-  const pl = t.closest('.qplay'); if (pl) { S.clickBar = +(pl.dataset.bar || 4); return qPlay(+pl.dataset.t, pl.dataset.rate ? +pl.dataset.rate : 0); }
   if (t.closest('#qneither')) { S.qNeither++; if (S.q.opts.length > 2 && S.qNeither === 1) qPlay(S.q.opts[2]); qSlot(); return; }
   if (t.closest('#qdrag')) { const q0 = S.q, m = M(), sec = S.edit.section || m.section; await qAnswer('drag', q0.topic === 'drop' ? dropTime() : Array.isArray(sec) ? sec[1] : sec, q0); return; }
   const kq = t.closest('.qkey'); if (kq) { const q0 = S.q; await api('/api/song/key', { rel: S.song, key: kq.dataset.qkey }); await qAnswer(kq.dataset.qkey, kq.dataset.qkey, q0); return openSong(S.song, true); }
@@ -668,23 +653,6 @@ addEventListener('keydown', async (e) => {
   }
 }, true);
 let wasRunning = false;
-// Tuning rounds (Andy 2026-12-12 18:49-18:53): mark the 25 songs in 🎯 To mark, then Find better tuning; you see
-// what got better and worse and tap Use it (unconfirmed songs get the new Drop and warp) or Keep old.
-function tomarkSet() { return new Set((S.round && S.round.tomark) || []); }
-function roundBar() {
-  const R = S.round || {}, run = S.job.running;
-  if (R.running) return `<span class="mut" style="font-size:12px">Tuning round: ${esc(R.step || '')}${R.total ? ` (${R.done}/${R.total})` : ''}…</span>`;
-  if (R.result) { const x = R.result, pct = (a) => x.n ? Math.round(100 * a / x.n) + '%' : '-';
-    const held = x.held && x.held[1] ? ` · on songs it didn't tune on ${x.held[0]}/${x.held[1]}` : '';
-    const list = (arr, lab) => arr.length ? `<div style="margin-top:4px"><b>${lab}</b> ${arr.map((y) => `<button class="ltab rsong" data-rel="${esc(y.rel)}" title="Yours ${(+y.yours).toFixed(2)} s · now ${(+y.now).toFixed(2)} s · new ${(+y.new).toFixed(2)} s">${esc(y.name.replace(/ - [A-G][#b]?m? \(ful\)$/, ''))}</button>`).join(' ')}</div>` : '';
-    return `<div class="rres" style="font-size:12px;border:1px solid #444;border-radius:6px;padding:6px 8px;max-width:620px">
-      Drops right: <b>${x.now}/${x.n}</b> (${pct(x.now)}) → <b>${x.new}/${x.n}</b> (${pct(x.new)})${held} · ${x.worse.length} got worse
-      <button class="tb go" id="rounduse" ${run ? 'disabled' : ''} title="Keep the new tuning. Every unconfirmed song in this folder gets the new Drop, Section and warp (old warps kept). Confirmed songs never change.">Use it</button>
-      <button class="tb" id="roundkeep">Keep old</button>${list(x.better, 'Better:')}${list(x.worse, 'Worse:')}</div>`; }
-  const n = R.answers || 0;
-  return `<button class="tb go" id="roundstart" ${run || n < 5 ? 'disabled' : ''} title="Try many tunings against the songs you've marked (${n} so far) and show what gets better and worse. Nothing changes until you tap Use it.">Find better tuning (${n} answers)</button>${R.error ? `<span class="why bad">${esc(R.error)}</span>` : ''}`;
-}
-async function refreshRound() { try { S.round = await api('/api/round?rel=' + encodeURIComponent(S.folder || '')); } catch (x) { /* older server */ } }
 async function refreshTray() {
   try {
     await refreshQs();
@@ -893,7 +861,6 @@ function renderSettings() {
     if (fam === 'fill' && (k === 'shortest' || k === 'longest')) return `<label>${TUNE_LABELS[fam][1][k]}<select class="sel" data-p="${fam}.${k}">${[1, 2, 4].map((n) => `<option value="${n}" ${+(pr[fam][k] ?? (k === 'longest' ? 4 : 1)) === n ? 'selected' : ''}>${tuneFmt('fill', k, n)}</option>`).join('')}</select></label>`;
     return `<label title="${esc(fam + '.' + k)}">${TUNE_LABELS[fam][1][k]}<span style="display:flex;gap:4px;align-items:center"><input type="range" min="${lo}" max="${hi}" step="${st}" value="${pr[fam][k]}" data-p="${fam}.${k}" style="flex:1;min-width:0"><span class="v" data-fmt="${fam}.${k}" style="width:44px;text-align:right">${tuneFmt(fam, k, +pr[fam][k])}</span></span></label>`; };
   const fam = (f, keys) => `<h4>${TUNE_LABELS[f][0]}</h4>${TUNE_HINTS[f] ? `<p>${esc(TUNE_HINTS[f])}</p>` : ''}${keys.map((k) => slider(f, k)).join('')}`;
-  const PICK = [[2, 'beat 3+'], [2.5, 'the & of 3+'], [3, 'beat 4+'], [3.5, 'the & of 4']];
   const lessons = sc.songs.map((r) => { const v = Object.values(r.rules || {}); const ok = v.filter((x) => x.ok).length;
     return `<div style="display:flex;gap:6px;font-size:11px;padding:1px 0"><button class="ltab" data-open="${esc(r.rel)}" style="flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(r.song)}">${esc(r.song.replace(/\.(flac|wav)$/i, ''))}</button><span style="color:${ok === v.length ? '#8fd18f' : '#ffd27a'}">${ok}/${v.length}</span></div>`; }).join('');
   $('#settings').innerHTML = `<div style="display:flex;gap:8px;align-items:center;padding:8px 10px 0;flex-wrap:wrap">
@@ -1113,7 +1080,6 @@ const fmtBeat = (b) => { const bar = barNo(b), beat = Math.floor(((b % 4) + 4) %
 function buildTrack() {
   $('#track').classList.remove('loading');
   const i = S.info, m = M();
-  const teach = false;  // the old teaching-song guess bar is gone: Teach is a button after Save (Andy 2026-12-12)
   const mk = i.mark || {}, kc = mk.key_check, keyAsk = kc && ((kc.unsure && !mk.key_by_andy) || S.keyOpen);
   // Andy 2026-12-12: a small pop-up on the key button with just the choices (opens by itself when the key is unsure)
   const short = (l) => /^Mixed/i.test(l) ? 'MIK' : /runner/i.test(l) ? 'Keysh 2nd' : /^Keysh/i.test(l) ? 'Keysh' : /relative/i.test(l) ? 'relative' : l;
@@ -1121,7 +1087,7 @@ function buildTrack() {
     <div class="kopts">${(kc.options || []).map((o) => `<button class="kopt ${i.key === o.key ? 'on' : ''}" data-key="${esc(o.key)}" title="${esc(o.label)}"><b>${esc(o.key)}</b><small>${esc(short(o.label))}</small></button>`).join('')}</div>
     <div class="kf" title="${esc(kc.why)} · Keysh ${(+kc.conf).toFixed(2)} sure · ${Math.round(kc.share * 100)}% of the song · feels ${kc.major_p >= 0.5 ? 'major' : 'minor'} ${(+kc.major_p).toFixed(2)}">Space to listen · happy = major, sad = minor</div></div>` : '';
   const keybar = '';  // the song's question lives in the footer row (Andy 22:24: no empty strip, no jump)
-  $('#track').innerHTML = `${keybar}${teach ? '<div id="guessbar" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 10px;border-bottom:1px solid #111;background:#2c2a22;font-size:12px"><b style="color:#ffd27a">Teaching song</b><span style="color:#aaa">Pick a best guess, then adjust and Save:</span><span id="guesses" style="color:#888">working out 3 guesses…</span></div>' : ''}<div id="songbar">
+  $('#track').innerHTML = `${keybar}<div id="songbar">
     <span class="nm" title="${esc(i.name)}">${esc(songTitle(i.name))}</span><span id="trslot" class="grp"></span>
     <span class="grp">
       ${i.key ? `<span style="position:relative;display:inline-flex">${keypop}<button class="tb q ${keyAsk && !S.keyShut ? 'on' : ''}" id="keybtn" title="${kc ? 'Key used in names and tags. Click to see the key check and change it' : 'Key from Mixed In Key (no key check yet)'}" ${kc ? '' : 'disabled'}>${esc(i.key)}${mk.key_by_andy ? ' ✓' : ''}</button></span>` : ''}
@@ -1175,7 +1141,6 @@ function buildTrack() {
   $('#clipm').addEventListener('pointermove', onClipHover);
   $('#clipm').addEventListener('pointerleave', () => { clearTimeout(cmHoverT); if (S.cmPlus) { S.cmPlus = null; draw(); } });
   new ResizeObserver(() => draw()).observe($('#wavewrap'));
-  if (teach) loadGuesses();
 }
 function renderStemCol() {
   const i = S.info, m = Object.assign({}, i.mark || {}, S.edit);
@@ -1209,13 +1174,10 @@ function renderStemCol() {
   };
   $('#stemcol').onclick = (e) => {
     const row = e.target.closest('.stem');
-    if (row && !e.target.closest('select,button,label,.eye') && row.dataset.clip !== 'fill') { S.clip = row.dataset.clip; S.sel = 'start'; if (S.hidden[S.clip]) { delete S.hidden[S.clip]; localStorage.setItem('stemapp.hidden', JSON.stringify(S.hidden)); buildTrack(); } renderStemCol(); draw(); if (S.playing) play(null, secAt(S.playBeat)); return; } // switching stems keeps playing from the same spot
-    const ey = e.target.closest('.eye'); if (ey) { const t = ey.dataset.eye; S.hidden[t] = !S.hidden[t]; localStorage.setItem('stemapp.hidden', JSON.stringify(S.hidden)); renderStemCol(); draw(); return; }
+    if (row && !e.target.closest('select,button,label') && row.dataset.clip !== 'fill') { S.clip = row.dataset.clip; S.sel = 'start'; renderStemCol(); draw(); if (S.playing) play(null, secAt(S.playBeat)); return; } // switching stems keeps playing from the same spot
   };
 }
-const EYE = '<svg width="14" height="10" viewBox="0 0 14 10" aria-hidden="true"><path d="M1 5c1.6-2.7 3.6-4 6-4s4.4 1.3 6 4c-1.6 2.7-3.6 4-6 4S2.6 7.7 1 5z" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="7" cy="5" r="1.8" fill="currentColor"/></svg>';
-const EYE_OFF = '<svg width="14" height="10" viewBox="0 0 14 10" aria-hidden="true"><path d="M1 5c1.6-2.7 3.6-4 6-4s4.4 1.3 6 4c-1.6 2.7-3.6 4-6 4S2.6 7.7 1 5z" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M2 9L12 1" stroke="currentColor" stroke-width="1.3"/></svg>';
-S.hidden = {}; localStorage.removeItem('stemapp.hidden'); // Andy 2026-12-12: the eye (hide this waveform) button is gone, so nothing stays hidden
+localStorage.removeItem('stemapp.hidden'); // the old eye (hide this waveform) button is gone (Andy 2026-12-12): clear what it saved
 const LAUNCH = ['Trigger', 'Gate', 'Toggle', 'Repeat'];
 const QUANT = ['Global', 'None', '8 Bars', '4 Bars', '2 Bars', '1 Bar', '1/2', '1/2T', '1/4', '1/4T', '1/8', '1/8T', '1/16', '1/16T', '1/32'];
 const M = () => Object.assign({}, S.info.mark || {}, S.edit);
@@ -1258,42 +1220,10 @@ function songLaunchRows() {
   return `<label class="lr" title="Launch quantize for every clip of this song">Quantize<select class="sel" data-pl="quant">${QUANT.map((x) => `<option ${q === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
       <label class="lr" title="Velocity for every clip of this song">Velocity<select class="sel" data-pl="vel">${[0, 25, 50, 75, 100].map((x) => `<option value="${x}" ${+v === x ? 'selected' : ''}>${x}%</option>`).join('')}</select></label>`;
 }
-function onLoopPointer(e) {
-  const lr = loopRange(); const bar = $('#loopbar'); const r = bar.getBoundingClientRect(), W = r.width;
-  const start = [...(lr || [0, 32])]; const x0 = e.clientX;
-  const xa = beatToX(start[0], W) + r.left, xb = beatToX(start[1], W) + r.left;
-  const mode = !lr ? 'new' : Math.abs(e.clientX - xa) < 7 ? 'a' : Math.abs(e.clientX - xb) < 7 ? 'b' : (e.clientX > xa && e.clientX < xb) ? 'move' : 'new';
-  let moved = false; e.preventDefault(); S.sel = 'loop';
-  const mv = (m) => {
-    const d = Math.round((m.clientX - x0) / W * S.span); const b = Math.round(xToBeat(m.clientX, bar));
-    if (Math.abs(m.clientX - x0) > 3) moved = true; if (!moved) return;
-    let nl = [...start];
-    if (mode === 'a') nl[0] = Math.min(b, start[1] - 1); else if (mode === 'b') nl[1] = Math.max(b, start[0] + 1);
-    else if (mode === 'move') nl = [start[0] + d, start[1] + d]; else return;
-    S.edit.starts = Object.assign({}, M().starts || {}, { [S.clip]: nl[0] }); S.edit.ends = Object.assign({}, M().ends || {}, { [S.clip]: nl[1] }); // the brace is the stem's Start/End
-    S.dirty = true; renderStemCol(); draw(); updateHdr();
-  };
-  const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); if (!moved && mode !== 'new') { S.edit.loop_on = !loopOn(); S.dirty = true; draw(); updateHdr(); } };
-  addEventListener('pointermove', mv); addEventListener('pointerup', up);
-}
-async function loadGuesses() {
-  const el = $('#guesses'); if (!el) return;
-  try { if (S.guessSong !== S.song || !S.guesses) { const r = await api('/api/tuning/guesses', { rel: S.song }); S.guesses = r.guesses; S.guessSong = S.song; } const r = { guesses: S.guesses };
-    const ft = (x) => x == null ? '–' : (+x).toFixed(2) + 's', fb = (x) => (x >= 0 ? '+' : '') + x;
-    el.innerHTML = r.guesses.map((g, i) => `<button class="tb" data-guess="${i}" title="${esc(g.why)}" style="text-align:left;line-height:1.3;padding:3px 8px"><b>${'ABC'[i]}</b> Drop ${ft(g.drop)} · Intro ${ft(g.intro)}${Object.keys(g.starts || {}).length ? ' · Starts ' + Object.entries(g.starts).map(([t, b]) => `${t} ${fb(b)}`).join(' ') : ''} · Fill ${g.fill ? ft(g.fill[0]) : 'none'}<br><span style="color:#999">${esc(g.why)}</span></button>`).join('');
-  } catch (x) { el.textContent = 'No guesses: ' + x.message; }
-}
-async function useGuess(g) {
-  S.edit.drop = g.drop; S.edit.regrid = true;
-  if (g.intro != null) { S.edit.intro_time = g.intro; S.edit.intro = 'downbeat'; } else { S.edit.intro = 'none'; S.edit.intro_time = null; }
-  S.edit.starts = Object.assign({}, g.starts || {}); S.edit.fill = g.fill || null; S.dirty = true;
-  await saveSong(true); toast('Guess placed. Adjust anything that is off, then Save song.', 5000);
-}
 $('#track').addEventListener('click', async (e) => {
   const k = e.target.closest('[data-key]');
   if (k) { try { const m = await api('/api/song/key', { rel: S.song, key: k.dataset.key }); S.info.mark = m; S.info.key = m.key; S.info.flags = (S.info.flags || []).filter((f) => !f.startsWith('key:')); S.keyOpen = false; S.keyShut = true; buildTrack(); draw(); refreshTray(); toast(`Key set to ${m.key}: used for names and tags at Export.`); } catch (x) { toast(x.message); } }
 });
-$('#track').addEventListener('click', (e) => { const b = e.target.closest('[data-guess]'); if (b && S.guesses) useGuess(S.guesses[+b.dataset.guess]); });
 async function onSongbar(e) {
   const b = e.target.closest('button'); if (!b) return;
   if (b.id === 'keybtn') { const open = !!$('#keypop'); S.keyOpen = !open; S.keyShut = open; buildTrack(); draw(); return; }
@@ -1312,21 +1242,12 @@ function onWheel(e) {
 }
 const xToBeat = (x, el = $('#cv')) => { const r = el.getBoundingClientRect(); return S.p0 + (x - r.left) / r.width * S.span; };
 const beatToX = (b, w) => (b - S.p0) / S.span * w;
-function snapBeat(b) { return Math.round(b); }
-// Andy 2026-12-12 05:17: a Pickup can sit on an upbeat (the "&"), so Intro/Pickup flags snap to half beats.
-// On a whole beat it lands on the nearest hit; on an & it sits on the grid's & (Beat This only gives quarter notes).
-function snapHalf(b) { return Math.round(b * 2) / 2; }
-function introAt(b) { return Number.isInteger(b) ? nearHit(secAt(b)) : secAt(b); }
-function introKind(b) { return ((b % 4) + 4) % 4 === 0 ? 'downbeat' : 'pickup'; }
-// nearest Beat This beat to a time: a marker you drag lands on a real hit, not on the old grid line
-function nearHit(t) { const bs = S.info.beats || []; let k = 0; for (let i = 0; i < bs.length; i++) if (Math.abs(bs[i] - t) < Math.abs(bs[k] - t)) k = i; return bs.length ? bs[k] : t; }
 // Live's own clip markers: one Start and one End per clip (the full song and each stem share the warp map)
 function lastBeat() { return S.warp ? S.warp[S.warp.length - 1][0] : Math.floor(beatAt(S.full.dur)); }
 function clipStart(tag) { const o = (M().starts || {})[tag]; if (o != null) return o; if (tag === 'ful') return 0; const st = (S.info.stems || []).find((x) => x.tag === tag); return st && st.start_beat != null ? st.start_beat : 0; }
 function clipEnd(tag) { const e = M().ends || {}; return e[tag] ?? e.ful ?? lastBeat(); }
 // double-click the empty start bar: the selected clip starts there
 function onClipDbl(e) {
-  if (e.target.closest('.rg')) return;
   if (e.target.closest('.cm')) return;
   const row = e.target.closest('.cmrow'); if (row) S.clip = row.dataset.row; // double-click a stem's row: that stem starts there
   const b = snapGrid(xToBeat(e.clientX, $('#clipm'))); S.edit.starts = Object.assign({}, M().starts || {}, { [S.clip]: Math.min(b, clipEnd(S.clip) - 1) });
@@ -1334,7 +1255,6 @@ function onClipDbl(e) {
 }
 // right-click the start bar (or a Start): tick which stems start there
 function onClipMenu(e) {
-  if (e.target.closest('.rg')) return e.preventDefault();
   e.preventDefault(); const el = e.target.closest('.cm[data-id=start]');
   const b = el ? clipStart(el.dataset.tags.split(',')[0]) : snapGrid(xToBeat(e.clientX, $('#clipm')));
   const mnu = $('#ctx');
@@ -1346,7 +1266,7 @@ function onClipMenu(e) {
     if (clipStart(t) === b) delete o[t]; else o[t] = b; S.edit.starts = o; S.dirty = true; renderStemCol(); draw(); render(); };
 }
 function pickClip(tag) { // show and play this stem (as clicking it on the right)
-  if (S.clip === tag) return; S.clip = tag; if (S.hidden[tag]) { delete S.hidden[tag]; localStorage.setItem('stemapp.hidden', JSON.stringify(S.hidden)); }
+  if (S.clip === tag) return; S.clip = tag;
   renderStemCol(); draw(); if (S.playing) play(null, secAt(S.playBeat));
 }
 // the play point line runs through the strips above the waveform (Andy 2026-12-11)
@@ -1358,7 +1278,6 @@ function onClipHover(e) {
   const cm = $('#clipm'), r = cm.getBoundingClientRect(), row = e.target.closest('.cmrow'), x = e.clientX - r.left;
   const set = (v) => { const k = (o) => (o ? o.t + '|' + o.b : ''); if (k(v) !== k(S.cmPlus)) { S.cmPlus = v; draw(); } };
   clearTimeout(cmHoverT);
-  if (e.target.closest('.rg')) return set(null);
   if (!row || e.buttons !== 0 || (e.target.closest('.cm') && !e.target.closest('.cmplus'))) return set(null);
   if (e.target.closest('.cmplus')) return; // over a skeleton flag: keep it still so it can be clicked
   const t = row.dataset.row;
@@ -1373,7 +1292,6 @@ addEventListener('keydown', (e) => { if ((e.key === 'Meta' || e.key === 'Control
 addEventListener('keyup', (e) => { if ((e.key === 'Meta' || e.key === 'Control') && S.cmPlus) { S.cmPlus = null; draw(); } });
 addEventListener('blur', () => { if (S.cmPlus) { S.cmPlus = null; draw(); } });
 function onClipPointer(e) {
-  { const rr = e.target.closest('.rg'); if (rr) return onRgPointer(e, rr); }
   const pl = e.target.closest('[data-plus]');
   if (pl && e.button === 0) { e.preventDefault(); const t = pl.dataset.t, b = Math.round(+pl.dataset.b * 1000) / 1000;
     // a Start past the End pushes the End one bar later; an End before the Start pulls the Start one bar earlier (Andy 2026-12-11: no error)
@@ -1413,18 +1331,6 @@ function removeMarker(id) {
     S.warp = S.warp.filter((_, i) => i !== k); S.edit.markers = true;
   }
   S.sel = 'drop'; S.dirty = true; buildTrack(); draw();
-}
-// Double-click a flag: Pickup -> Intro -> 1.1.1. The marker stays put; only its role changes.
-function cycleFlag(id) {
-  if (id === 'drop') return toast('Double-click an Intro or Pickup to make it the 1.1.1.');
-  if (id !== 'intro') return;
-  const m = M();
-  if (m.intro === 'pickup') S.edit.intro = 'downbeat';
-  else { // Intro -> 1.1.1: the Drop moves here and the grid re-anchors on Save
-    if (!S.dispPts) S.dispPts = mapPts().map((q) => [q[0], q[1]]);
-    S.edit.drop = nearHit(m.intro_time); S.edit.regrid = true; S.edit.intro = 'none'; S.edit.intro_time = null; S.sel = 'drop';
-  }
-  S.dirty = true; draw(); updateHdr();
 }
 // Marker pads (Andy 22:43-22:51): a fixed 3x4 grid at the top of the right-hand column, one pad per marker, same
 // spot on every song, keys laid out like the grid. A tap jumps the waveform there and plays; Fill/tonA/tonB play just
@@ -1485,33 +1391,7 @@ function markerList() {
   return out;
 }
 function clipTags() { return ['ful'].concat((S.info.stems || []).filter((s) => s.tag !== 'fill' && !s.silent).map((s) => s.tag)); }
-function startGroups() { const g = {}; for (const t of clipTags()) { const b = clipStart(t); (g[b] = g[b] || []).push(t); } return Object.entries(g).map(([b, tags]) => ({ at: +b, tags })); }
 function clipMarks() { return [{ id: 'start', label: `Start (${S.clip})`, at: clipStart(S.clip) }, { id: 'end', label: `End (${S.clip})`, at: clipEnd(S.clip) }];
-}
-function onFlagPointer(e) {
-  const fl = e.target.closest('.flagm');
-  if (!fl) { // click on empty flag row: add an Intro there (beat snapped)
-    const b = snapHalf(xToBeat(e.clientX, $('#flags')));
-    S.edit.intro_time = introAt(b); S.edit.intro = introKind(b); S.sel = 'intro'; S.dirty = true; draw(); updateHdr(); return;
-  }
-  const id = fl.dataset.id; S.sel = id; e.preventDefault();
-  if (e.metaKey || e.ctrlKey) return removeMarker(id);
-  const now = performance.now(); // the row redraws on every press, so double-clicks are timed here
-  if (S.lastFlag && S.lastFlag.id === id && now - S.lastFlag.t < 400) { S.lastFlag = null; return cycleFlag(id); }
-  S.lastFlag = { id, t: now };
-  if (id === 'drop' && !S.dispPts) S.dispPts = mapPts().map((q) => [q[0], q[1]]);
-  const mv = (m) => {
-    const b = snapBeat(xToBeat(m.clientX, $('#flags')));
-    if (id === 'drop') {
-      // the Drop picks WHICH beat is the 1 (Beat This beats); the grid is rebuilt on Save
-      const beats = S.info.beats || []; const t = secAt(b); let k = 0; for (let i = 0; i < beats.length; i++) if (Math.abs(beats[i] - t) < Math.abs(beats[k] - t)) k = i;
-      if (beats.length) { S.edit.drop = beats[k]; S.edit.regrid = true; }
-    } else if (id === 'intro') { const h = snapHalf(xToBeat(m.clientX, $('#flags'))); S.edit.intro_time = introAt(h); S.edit.intro = introKind(h); }
-    else if (id === 'fill') { const f = (Object.assign({}, S.info.mark || {}, S.edit)).fill; const len = f[1] - f[0]; const a = secAt(b); S.edit.fill = [a, a + len]; }
-    S.dirty = true; draw(); updateHdr();
-  };
-  const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); if (id === 'drop' && S.edit.drop !== undefined) autoGrid(); };
-  addEventListener('pointermove', mv); addEventListener('pointerup', up); draw(); updateHdr();
 }
 function qFlags() { const q = S.q; if (!q || q.rel !== S.song || q.answered || !(q.topic === 'drop' || q.topic === 'section')) return [];
   return q.opts.slice(0, Math.min(q.opts.length, S.qNeither ? 3 : 2)).map((t, k) => ['ABC'[k], +t]); }
@@ -1710,12 +1590,6 @@ function warpFromHere(k) {
   const lastT = bs[bs.length - 1]; if (!add.length || add[add.length - 1][1] < lastT - 0.01) add.push([b0 + n, lastT]);
   S.warp = w.slice(0, k + 1).concat(add); S.edit.markers = true; S.dirty = true; draw(); updateHdr(); toast(`Warped from here: ${add.length} markers`);
 }
-function warpStraight(k, bpm) {
-  const w = S.warp, last = w[w.length - 1]; if (k >= w.length - 1) return;
-  const spb = bpm ? 60 / bpm : (last[1] - w[k][1]) / (last[0] - w[k][0]);
-  const endT = last[1], endB = Math.round((w[k][0] + (endT - w[k][1]) / spb) * 1000) / 1000;
-  S.warp = w.slice(0, k + 1).concat([[endB, endT]]); S.edit.markers = true; S.dirty = true; draw(); updateHdr();
-}
 // Live's arrow keys: a warp marker or Start/End moves by the grid; the loop brace nudges by the grid,
 // up/down shifts it by its own length, Cmd+left/right resizes it, Cmd+up/down doubles/halves it
 function arrowKey(e) {
@@ -1798,7 +1672,6 @@ function updateHdr() {
   }
   const ch = S.dirty ? changeList() : [];
   if ($('#nextbtn')) { const x = trayOf(S.song); $('#nextbtn').classList.toggle('on', !!(x && (unsure(x) || x.auto))); }
-  if ($('#teachnow')) $('#teachnow').classList.toggle('on', !!(S.info && S.info.warp && (S.info.mark || {}).drop != null && !ch.length));
   if ($('#savewrap')) { $('#savewrap').classList.toggle('on', !!ch.length); if (!ch.length) $('#chglist').classList.remove('open'); }
   if (ch.length && $('#savebtn')) { $('#savebtn').textContent = `Save · ${ch.length}`; $('#savebtn').title = 'Save: ' + ch.join(', '); $('#chglist').innerHTML = '<b>Not saved yet</b>' + ch.map((c) => `<div>• ${esc(c)}</div>`).join('') + '<button class="tb" id="revertbtn" title="Throw away the unsaved changes">Revert</button>'; }
   $('#hdrinfo').textContent = S.info && (S.info.flags || []).length ? '' : '';
@@ -1818,7 +1691,7 @@ function draw() {
     const x = Math.round(beatToX(b, W)) + .5, bar = Math.abs(b / 4 - Math.round(b / 4)) < 1e-6; g.strokeStyle = bar ? 'rgba(0,0,0,.28)' : 'rgba(0,0,0,.12)'; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke();
   }
   // waves
-  const lanes = S.view === 'Lanes' ? (S.hidden.ful ? [] : [['ful', S.full]]).concat(S.info.stems.filter((s) => S.stemAudio[s.tag] && !S.hidden[s.tag]).map((s) => [s.tag, S.stemAudio[s.tag]])) : null;
+  const lanes = S.view === 'Lanes' ? [['ful', S.full]].concat(S.info.stems.filter((s) => S.stemAudio[s.tag]).map((s) => [s.tag, S.stemAudio[s.tag]])) : null;
   const drawWave = (a, color, y0, h, alpha) => {
     g.globalAlpha = alpha; g.fillStyle = color; g.strokeStyle = color;
     const detail = (secAt(S.p0 + S.span) - secAt(S.p0)) * a.sr / W < 24;
@@ -1842,8 +1715,8 @@ function draw() {
   else { // Layers: the selected stem is drawn last and strongest, the rest faint behind it
     const layer = (t, a, c) => [t, a, c];
     const L = [layer('ful', S.full, S.clip === 'ful' ? COLORS.ful : '#5a5a5a')].concat(S.info.stems.filter((s) => S.stemAudio[s.tag] && !s.silent).map((s) => layer(s.tag, S.stemAudio[s.tag], COLORS[s.tag])));
-    L.filter((l) => !S.hidden[l[0]] && l[0] !== S.clip).forEach(([t, a, c]) => drawWave(a, '#8a8a8a', 0, H, .13)); // other stems: a faint grey shadow (fainter 2026-12-12 so the picked wave stands out) (Andy 2026-12-11)
-    L.filter((l) => !S.hidden[l[0]] && l[0] === S.clip).forEach(([t, a, c]) => drawWave(a, c, 0, H, 1)); }
+    L.filter((l) => l[0] !== S.clip).forEach(([t, a, c]) => drawWave(a, '#8a8a8a', 0, H, .13)); // other stems: a faint grey shadow (fainter 2026-12-12 so the picked wave stands out) (Andy 2026-12-11)
+    L.filter((l) => l[0] === S.clip).forEach(([t, a, c]) => drawWave(a, c, 0, H, 1)); }
   // stem clip starts
   if (S.view !== 'Full') for (const s of S.info.stems) if (s.tag !== 'fill') { const x = Math.round(beatToX(clipStart(s.tag), W)); if (x >= 0 && x <= W) { g.fillStyle = COLORS[s.tag]; g.fillRect(x, 0, 2, 10); } }
   // fill box
@@ -1897,29 +1770,16 @@ function draw() {
   if (S.selRange) { const a = beatToX(S.selRange[0], W), b = beatToX(S.selRange[1], W); g.fillStyle = 'rgba(120,175,200,.55)'; g.fillRect(a, 25, b - a, H - 25); }
   // the selected clip's Start/End lines; only a loop that is on darkens the waveform outside them (Andy 2026-12-11)
   { const a = beatToX(clipStart(S.clip), W), b = beatToX(clipEnd(S.clip), W); g.fillStyle = '#d9d9d9'; g.fillRect(Math.round(a), 25, 1, H - 25); g.fillRect(Math.round(b) - 1, 25, 1, H - 25); } // lines sit inside Start/End, on the flags' straight edges
-  if (false) { // Andy 2026-12-12 06:17: no loop region on the waveform; playback loops only over a highlighted region
-    const [l0, l1] = loopRange(); const xa = Math.round(beatToX(l0, W)), xz = Math.round(beatToX(l1, W)); g.fillStyle = 'rgba(0,0,0,.33)'; if (xa > 0) g.fillRect(0, 25, xa, H - 25); if (xz < W) g.fillRect(xz, 25, W - xz, H - 25); g.fillStyle = '#1e1e1e'; g.fillRect(Math.round(beatToX(l0, W)), 25, 1, H - 25); g.fillRect(Math.round(beatToX(l1, W)) - 1, 25, 1, H - 25); } // Live: the loop's edges run down through the waveform
-  // play-point markers
-  const ml = markerList();
-  // labelled warp markers keep the same thin line as every other warp marker (Andy 2026-12-11); only the tab colour differs
-  // ruler + flags
+  // ruler
   const ru = $('#ruler'); const lstep = bpp > 0.5 ? 64 : bpp > 0.15 ? 16 : bpp > 0.03 ? 4 : 1; let html = '';
   for (let b = Math.ceil(S.p0 / lstep) * lstep; b < S.p0 + S.span; b += lstep) html += `<span style="position:absolute;top:3px;left:${beatToX(b, W)}px;padding-left:3px;border-left:1px solid #9a9a9a;font-size:11px;line-height:14px;color:#fff;white-space:nowrap">${rulerLabel(b, lstep)}</span>`;
   ru.innerHTML = html + `<span id="gridtxt" title="Grid in use (right-click the waveform to change it; Cmd+1/2/3/4)">${gridLabel()}</span>`;
-  const lr = loopRange(), on = loopOn();
-  { // Live 12's loop brace: an orange bar with a ▷ notch at its start and a ◁ notch at its end (grey when the loop is off)
-    const la = Math.round(beatToX(lr ? lr[0] : 0, W)), lz = Math.round(beatToX(lr ? lr[1] : 0, W)), notch = (end) => `<svg width="8" height="11" viewBox="0 0 8 11" style="${end ? 'right:0' : 'left:0'}"><path d="${end ? 'M7.5 .5v10L.5 5.5z' : 'M.5 .5v10l7-5z'}" fill="#e6e6e6" stroke="#1e1e1e"/></svg>`;
-    if ($('#loopbar')) $('#loopbar').innerHTML = ppl(W) + (lr ? `<div class="brace" style="left:${la}px;width:${Math.max(16, lz - la)}px;background:${on ? '#e9a23b' : '#7a7a7a'}" title="Loop ${on ? 'on' : 'off'} · bars ${fmtBeat(lr[0])} to ${fmtBeat(lr[1])}">${notch(false)}${notch(true)}</div>` : ''); }
   const flag = (t, end) => { const c = TAGC[t] || '#d9d9d9'; return `<svg width="13" height="16" viewBox="0 0 10 12"><path d="${end ? 'M9.25 .75v10.5L.75 6z' : 'M.75 .75v10.5L9.25 6z'}" fill="${t === S.clip ? c : 'none'}" stroke="${t === S.clip ? '#000' : c}" stroke-width="1.5"/></svg>`; };
   const plus = (o) => { const t = o.t, c = TAGC[t] || '#ddd', x = Math.round(beatToX(o.b, W)), at = fmtBeat(o.b);
     return `<div class="cmplus" style="left:${x}px;color:${c}"><b data-plus="end" data-t="${t}" data-b="${o.b}" title="Set ${t}'s End at ${at}"><svg width="13" height="16" viewBox="0 0 10 12"><path d="M9.25 .75v10.5L.75 6z" fill="none" stroke="${c}" stroke-width="1.5"/></svg></b><b data-plus="start" data-t="${t}" data-b="${o.b}" title="Set ${t}'s Start at ${at}"><svg width="13" height="16" viewBox="0 0 10 12"><path d="M.75 .75v10.5L9.25 6z" fill="none" stroke="${c}" stroke-width="1.5"/></svg></b></div>`; };
-  // Andy 2026-12-12 05:44: cut mode swaps the stem Start/End rows for Fill/tonA/tonB rows that look and work the same
-  const stemRows = S.teachMode && S.info && S.info.warp ? '' : clipTags().map((t) => `<div class="cmrow ${t === S.clip ? 'on' : ''}" data-row="${t}" style="background-color:${(TAGC[t] || '#888') + (t === S.clip ? '42' : '2a')}" title="${t}: click to show and play this stem"><div class="cmspan" style="left:${Math.round(beatToX(clipStart(t), W))}px;width:${Math.max(0, Math.round(beatToX(clipEnd(t), W)) - Math.round(beatToX(clipStart(t), W)))}px"></div><div class="cm ${t === S.clip && S.sel === 'start' ? 'picked' : ''}" data-id="start" data-tags="${t}" title="Start of ${t} · click to show and play ${t} · drag to move · Cmd-click resets" style="left:${Math.round(beatToX(clipStart(t), W))}px">${flag(t, false)}</div><div class="cm end ${t === S.clip && S.sel === 'end' ? 'picked' : ''}" data-id="end" data-tags="${t}" title="End of ${t} · click to show and play ${t} · drag to move · Cmd-click resets" style="left:${Math.round(beatToX(clipEnd(t), W))}px">${flag(t, true)}</div>${S.cmPlus && S.cmPlus.t === t ? plus(S.cmPlus) : ''}</div>`).join('');
-  const rgs = rgRows(W), pad = rgs ? Math.max(0, clipTags().length - Object.keys(RG).length) : 0; // same height either way, so nothing jumps
-  $('#clipm').innerHTML = ppl(W) + stemRows + rgs + '<div class="cmrow" style="cursor:default"></div>'.repeat(pad);
-  if ($('#flags')) $('#flags').innerHTML = ml.map((mk) => `<div class="flagm ${S.sel === mk.id ? 'sel' : ''}" data-id="${mk.id}" title="${mk.label} · drag (snaps to beats)" style="left:${beatToX(mk.at, W)}px;background:${mk.c}">${mk.label}</div>`).join('') + (introBeat() == null ? '<span style="position:absolute;right:6px;top:3px;font-size:10px;color:#777">click here to add an Intro</span>' : '');
+  const stemRows = clipTags().map((t) => `<div class="cmrow ${t === S.clip ? 'on' : ''}" data-row="${t}" style="background-color:${(TAGC[t] || '#888') + (t === S.clip ? '42' : '2a')}" title="${t}: click to show and play this stem"><div class="cmspan" style="left:${Math.round(beatToX(clipStart(t), W))}px;width:${Math.max(0, Math.round(beatToX(clipEnd(t), W)) - Math.round(beatToX(clipStart(t), W)))}px"></div><div class="cm ${t === S.clip && S.sel === 'start' ? 'picked' : ''}" data-id="start" data-tags="${t}" title="Start of ${t} · click to show and play ${t} · drag to move · Cmd-click resets" style="left:${Math.round(beatToX(clipStart(t), W))}px">${flag(t, false)}</div><div class="cm end ${t === S.clip && S.sel === 'end' ? 'picked' : ''}" data-id="end" data-tags="${t}" title="End of ${t} · click to show and play ${t} · drag to move · Cmd-click resets" style="left:${Math.round(beatToX(clipEnd(t), W))}px">${flag(t, true)}</div>${S.cmPlus && S.cmPlus.t === t ? plus(S.cmPlus) : ''}</div>`).join('');
+  $('#clipm').innerHTML = ppl(W) + stemRows;
   updateHdr();
-  const lb = $('#loopbtn'); if (lb) { const on = !!(S.info && loopOn()); lb.classList.toggle('on', on); lb.setAttribute('aria-pressed', String(on)); }
 }
 // ---------- playback (original audio; the grid follows the warp map) ----------
 let src = null, rafId = 0;
@@ -1946,9 +1806,7 @@ function play(tag, at) {
   startClicks(t0, c0, L);
 }
 // ---------- song-list preview (Andy 2026-12-12): stems like Live's browser, with the metronome on the song's grid ----------
-const SCISSORS = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="4" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><path d="M5.6 10.4 12.5 2M10.4 10.4 3.5 2"/></svg>';
 const PV_TAGS = ['ful', 'drm', 'ton', 'vox', 'fill', 'tonA', 'tonB'];
-const PV_EXTRA = { fill: ['fill', 'No fill marked'], tonA: ['secA', 'No tonA loop found yet'], tonB: ['secB', 'No tonB loop found yet'] };
 S.pvVol = +(localStorage.getItem('stemapp.pvVol') || 80); S.pvClick = +(localStorage.getItem('stemapp.pvClick') || 70);
 document.querySelectorAll('#footbar [data-lv]').forEach((x) => { x.value = S[x.dataset.lv]; });
 const pvLevel = () => S.pvVol / 100;
@@ -2006,7 +1864,7 @@ async function pvPlay(rel, tag, at) {
   pvMark(); pvRow(rel);
 }
 function pvStop() { clearTimeout(pvFillT); if (S.pv) { S.pv.a.pause(); pvClicks(false); } S.pv = null; pvMark(); }
-function pvMark() { tray.querySelectorAll('.pchip.on').forEach((c) => c.classList.remove('on')); tray.querySelectorAll('.lrow.pvrow').forEach((r) => r.classList.remove('pvrow'));
+function pvMark() { tray.querySelectorAll('.lrow.pvrow').forEach((r) => r.classList.remove('pvrow'));
   if (!S.pv) return; const row = tray.querySelector(`.lrow[data-rel="${CSS.escape(S.pv.rel)}"]`); if (!row) return; row.classList.add('pvrow');
   const c = row.querySelector(`[data-pv="${S.pv.tag}"]`); if (c) c.classList.add('on');
   row.querySelectorAll('[data-pv]').forEach((c) => c.classList.toggle('none', !S.pv.I.src[c.dataset.pv])); }
@@ -2188,7 +2046,6 @@ function stop() { stopClicks(); if (src) { try { src.stop(); } catch (x) {} src 
 const TR_A = $('#trA'), TR_B = $('#trB');
 $('#playbtn').onclick = () => play(); // Live: Play restarts from the play point; Stop stops
 $('#stopbtn').onclick = () => stop();
-if ($('#loopbtn')) $('#loopbtn').onclick = () => { if (!S.info) return toast('Open a song first.'); if (!loopRange()) return toast('This song has no loop brace.'); S.edit.loop_on = !loopOn(); S.dirty = true; draw(); updateHdr(); };
 // ---------- save / confirm ----------
 // the one warp marker dragged onto a later 1 since the last save (Andy 05:09): it becomes the Section
 function movedSection() {
@@ -2292,30 +2149,6 @@ document.addEventListener('click', async (e) => {
   const fx = await fixWait(); if (fx) return fixBox(fx, go);
   go();
 });
-// Teach (Andy 2026-12-12): only this button teaches; it then asks before re-fixing similar songs
-document.addEventListener('click', async (e) => {
-  const ask = $('#teachask');
-  if (e.target.closest('#teachnow') && S.song) {
-    if (S.dirty) return toast('Save first, then Teach: it learns from the saved song.');
-    const rel = S.song, b = $('#teachnow'); b.disabled = true; b.textContent = 'Teaching…';
-    let r; try { r = await api('/api/teach', { rel }); } catch (x) { r = { ok: false, error: String(x) }; }
-    if (S.song !== rel) return;
-    b.disabled = false;
-    if (!r.ok) { b.textContent = S.info.lesson ? 'Taught ✓' : 'Teach'; return toast(r.error || 'Teach failed', 6000); }
-    S.info.lesson = true; b.textContent = 'Taught ✓';
-    const n = r.lessons + ' lesson' + (r.lessons === 1 ? '' : 's') + ' in this folder';
-    if (!r.similar) { ask.innerHTML = ''; return toast('Taught (' + n + '). No other songs would change.', 6000); }
-    ask.dataset.rel = rel;
-    ask.innerHTML = `<span style="color:#ffd27a" title="Re-find the Drop on ${r.similar} unconfirmed song${r.similar === 1 ? '' : 's'} in this folder with the same problem, using the new numbers (Undo on the job line)">Fix ${r.similar} similar?</span><button class="tb go" data-refix="1">Yes</button><button class="tb" data-refix="0" title="Keep the lesson; no other song changes">No</button>`;
-    return;
-  }
-  const yn = e.target.closest('[data-refix]'); if (!yn || !ask) return;
-  const rel = ask.dataset.rel; ask.innerHTML = '';
-  if (yn.dataset.refix !== '1') return toast('Only this song was taught. No other songs changed.');
-  const r = await api('/api/refix/pending', { rel });
-  toast(r.busy ? 'A run is going: try Teach again when it ends.' : r.n ? `Re-fixing ${r.n} song${r.n === 1 ? '' : 's'}. Undo is on the job line.` : 'Nothing to re-fix.', 6000);
-  refreshTray && refreshTray();
-});
 // ---------- undo / redo: every edit (a drag, a key, a menu pick) is one step; ⌘Z undo, ⇧⌘Z redo ----------
 const snapNow = () => JSON.stringify([S.edit, S.warp, S.dirty]);
 let undoPre = null;
@@ -2375,68 +2208,13 @@ addEventListener('beforeunload', (e) => { if (S.dirty) { e.preventDefault(); e.r
 })();
 addEventListener('resize', () => placeLoopsBtn());
 
-// Cut mode (Andy 2026-12-12 04:07, renamed 04:27; scissors, was a brain): the button in the waveform header shows Fill, tonA and tonB rows under the stem
-// rows, set with ▷ ◁ flags like a clip's Start/End. Fill is a shade of the drum red; tonA/tonB are shades of the tonal yellow.
-// Save keeps them (Fill and tonA/tonB are cut on the confirmed grid); Teach learns the fill finder from them.
-const RG = { fill: ['Fill', '#ff7aa2'], tonA: ['tonA', '#ffa400'], tonB: ['tonB', '#fff3a6'] };
-S.teachMode = false;  // ADR 0076 item 12: cut mode is gone; Fill/tonA/tonB are always regions on the waveform
-function rgMark(t) { const m = M(); if (t === 'fill') return m.fill ? [beatAt(+m.fill[0]), beatAt(+m.fill[1])] : null; const v = m[t === 'tonA' ? 'secA' : 'secB']; return v ? [+v[0], +v[1]] : null; }
-// what the app predicted for this song (cut mode): shown dashed until Andy keeps or moves it
-function rgPred(t) { const p = S.pred && S.pred.rel === S.song ? S.pred : null; if (!p) return null; const v = p[t === 'fill' ? 'fill' : t === 'tonA' ? 'secA' : 'secB']; return v ? (t === 'fill' ? [beatAt(+v[0]), beatAt(+v[1])] : [+v[0], +v[1]]) : null; }
-const rgCleared = (t) => t === 'fill' ? 'fill' in S.edit && !S.edit.fill : S.edit[t === 'tonA' ? 'secA' : 'secB'] === null; // Andy removed it: don't show the guess again
-function rgGet(t) { return rgMark(t) || (rgCleared(t) ? null : rgPred(t)); }
-function rgWho(t) { const m = M(); if (!rgMark(t)) return rgCleared(t) ? 'removed' : rgPred(t) ? 'guess' : (S.pred && S.pred.rel === S.song ? 'none' : 'wait');
-  if (t === 'fill') return 'fill' in S.edit || m.fill_how !== 'fill finder' ? 'you' : 'app'; return (S.edit.secA !== undefined || S.edit.secB !== undefined || m.sec_by_andy) ? 'you' : 'app'; }
+// the app's Fill/tonA/tonB guesses for the open song (the waveform regions show them until Andy keeps or moves them)
 async function loadPred() { if (!S.song || S.predBusy === S.song || (S.pred && S.pred.rel === S.song)) return; const rel = S.song; S.predBusy = rel;
   try { const r = prePred[rel] || await api('/api/cut/predict', { rel }); delete prePred[rel]; S.pred = Object.assign(r, { rel }); } catch (x) { S.pred = { rel, why: [String(x.message || x)] }; }
   S.predBusy = null; if (S.song === rel) draw(); }
-function rgSet(t, v) { if (t === 'fill') S.edit.fill = v ? [secAt(v[0]), secAt(v[1])] : null; else S.edit[t === 'tonA' ? 'secA' : 'secB'] = v ? [v[0], v[1]] : null; S.dirty = true; }
-function rgRows(W) {
-  if (!S.teachMode || !S.info || !S.info.warp) return '';
-  loadPred();
-  const WHO = { you: 'yours', app: "app's pick", guess: "app's guess · click to keep", none: 'app found none', wait: 'predicting…', removed: 'removed (Save to keep it off)' };
-  return Object.entries(RG).map(([t, [lab, c]]) => { const v = rgGet(t), who = rgWho(t), g = who === 'guess', a = v && Math.round(beatToX(v[0], W)), b = v && Math.round(beatToX(v[1], W));
-    const fl = (end) => `<svg width="13" height="16" viewBox="0 0 10 12"><path d="${end ? 'M9.25 .75v10.5L.75 6z' : 'M.75 .75v10.5L9.25 6z'}" fill="${g ? 'none' : c}" stroke="${g ? c : '#000'}" stroke-width="1.5"/></svg>`;
-    const why = who === 'none' && S.pred && (S.pred.why || []).find((w) => w.toLowerCase().includes(t === 'fill' ? 'fill' : 'ton'));
-    return `<div class="cmrow rg" data-rg="${t}" style="background-color:${c}2a" title="${lab} · ${WHO[who]}: ${why ? esc(why) + ' · ' : ''}${v ? 'drag ▷ or ◁ to set it, drag the bar to move it, Cmd-click a flag to remove it' : 'click to place it here'}">${v ? `<div class="cmspan" style="left:${a}px;width:${Math.max(0, b - a)}px;${g ? `background:transparent;outline:1px dashed ${c};outline-offset:-1px` : ''}"></div><div class="cm" data-rgf="0" style="left:${a}px;opacity:1" title="${lab} start ${fmtBeat(v[0])}">${fl(false)}</div><div class="cm end" data-rgf="1" style="left:${b}px;opacity:1" title="${lab} end ${fmtBeat(v[1])}">${fl(true)}</div>` : ''}</div>`; }).join('');
-}
-function onRgPointer(e, row) {
-  if (e.button !== 0) return; e.preventDefault(); e.stopPropagation();
-  const t = row.dataset.rg, cm = $('#clipm'), v = rgGet(t), f = e.target.closest('[data-rgf]');
-  const bar = t !== 'fill', snap = (x) => bar ? Math.round(x / 4) * 4 : snapGrid(x), minLen = bar ? 4 : 0.25; // tonA/tonB: whole bars, so they loop
-  const done = () => { draw(); updateHdr(); };
-  if (!v) { const len = bar ? 4 * (+((S.settings || {}).sectionBars) || 8) : 1, b = bar ? Math.floor(xToBeat(e.clientX, cm) / 4) * 4 : snapGrid(xToBeat(e.clientX, cm)); rgSet(t, [b, b + len]); return done(); }
-  if (f && (e.metaKey || e.ctrlKey)) { rgSet(t, null); return done(); }
-  if (rgWho(t) === 'guess') { rgSet(t, v.slice()); done(); } // clicking the app's guess keeps it
-  const b0 = xToBeat(e.clientX, cm);
-  const mv = (m) => { const b = xToBeat(m.clientX, cm);
-    if (f) { const n = v.slice(); if (f.dataset.rgf === '0') n[0] = Math.min(snap(b), n[1] - minLen); else n[1] = Math.max(snap(b), n[0] + minLen); rgSet(t, n); }
-    else { const d = bar ? Math.round((b - b0) / 4) * 4 : snapGrid(b - b0); rgSet(t, [v[0] + d, v[1] + d]); }
-    done(); };
-  const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); };
-  addEventListener('pointermove', mv); addEventListener('pointerup', up);
-}
-document.addEventListener('click', (e) => { const b = e.target.closest('#brainbtn'); if (!b) return;
-  S.teachMode = !S.teachMode; localStorage.setItem('teachMode', S.teachMode ? '1' : '0'); b.classList.toggle('on', S.teachMode); b.setAttribute('aria-pressed', String(S.teachMode)); draw(); const tq = $('#toteachq'); if (tq) tq.style.display = S.teachMode ? '' : 'none';
-  if (S.teachMode) toast('Cut mode: the dashed boxes are what the app predicted. Click to keep, drag ▷ ◁ to fix, Save, then → Teach tray.', 6000); });
 
-// Easy / Check / Hard (Andy 2026-12-12 08:23-08:28): tap a Drop choice on a Hard song; one button confirms the Easy list
+// Confirm every Easy song in the list at once
 document.addEventListener('click', async (e) => {
-  const sc = e.target.closest('.sch');
-  if (sc && S.song) { const t = +sc.dataset.t, d = S.edit.drop !== undefined ? S.edit.drop : (S.info.mark || {}).drop; if (d == null) return;
-    const kb = Math.round((beatAt(t) - beatAt(d)) / 4) * 4; if (kb < 4) return toast('That spot is less than a bar after the Drop.');
-    S.edit.section = [kb, t]; S.dirty = true; draw(); updateHdr(); await autoGrid(); return toast(`Section moved to choice ${sc.textContent} (bar ${kb / 4 + 1}). ⌘Z undoes it.`); }
-  const c = e.target.closest('.dch');
-  if (c && S.song) { const t = +c.dataset.t; S.edit.drop = t; S.edit.regrid = true; S.dirty = true; S.cursor = null; await autoGrid();
-    S.cursor = 0; S.sel = 'drop'; draw(); updateHdr(); return toast(`Drop moved to choice ${c.textContent} (${t.toFixed(2)} s). Press Space to hear it, ⌘Z undoes it.`); }
-  const rs = e.target.closest('.rsong'); if (rs) return openSong(rs.dataset.rel);
-  if (e.target.closest('#roundstart')) { const r = await api('/api/round/start', {}); if (r.error) toast(r.error, 5000); else toast(`Tuning round started on ${r.n} marked songs. Nothing changes until you tap Use it.`, 5000); S.trayKey = null; return refreshTray(); }
-  if (e.target.closest('#replacesaved')) return replaceSaved();
-  if (false) { if (!confirm("Update these songs to today's Drop? Their Drop, Section and warp move to what today's finders pick; old warps are kept. Confirmed songs never change.")) return;
-    const r = await api('/api/replace-saved', S.folder ? { prefix: S.folder.replace(/\/?$/, '/') } : {}); if (r.error) return toast(r.error, 5000); toast(`Updating ${r.n} songs…`, 5000); S.trayKey = null; return refreshTray(); }
-  if (e.target.closest('#roundkeep')) { await api('/api/round/dismiss', {}); S.trayKey = null; return refreshTray(); }
-  if (e.target.closest('#rounduse')) { if (!confirm('Use the new tuning? Every unconfirmed song in this folder gets the new Drop, Section and warp (old warps are kept). Confirmed songs never change.')) return;
-    const r = await api('/api/round/use', S.folder ? { prefix: S.folder.replace(/\/?$/, '/') } : {}); if (r.error) return toast(r.error, 5000); toast(`Re-placing markers on ${r.n} songs…`, 5000); S.trayKey = null; return refreshTray(); }
   const b = e.target.closest('#confirmeasy'); if (!b) return;
   const rels = (S.lib || []).map((d) => d.rel).filter((r) => songState(trayOf(r)) === 'easy');
   if (!rels.length) return;
@@ -2444,24 +2222,6 @@ document.addEventListener('click', async (e) => {
   b.disabled = true; await api('/api/confirm-easy', { rels });
   toast(`Confirming ${rels.length} Easy song${rels.length === 1 ? '' : 's'} in the background…`, 6000);
   setTimeout(refreshTray, 4000);
-});
-// Teach tray (Andy 2026-12-12 04:14): set Fill/tonA/tonB in teach mode, Save, send the song to the tray; learn from all at once there
-document.addEventListener('click', async (e) => {
-  const q = e.target.closest('#toteachq');
-  if (q && S.song) { if (S.dirty) return toast('Save first, then send it to the teach tray.');
-    const on = !(trayOf(S.song) || {}).teachq; const r = await api('/api/teachq', { rel: S.song, on });
-    q.classList.toggle('on', on); q.textContent = on ? 'In tray ✓' : '→ Tray'; await refreshTray();
-    return toast(on ? `In the teach tray (${r.n}). Open the 🧠 Teach tray tab to learn from all of them.` : 'Taken out of the teach tray.'); }
-  const l = e.target.closest('#learnall'); if (!l) return;
-  l.disabled = true; l.textContent = 'Learning…';
-  let r; try { r = await api('/api/teachq/learn', {}); } catch (x) { r = { ok: false, errors: [String(x.message || x)] }; }
-  await refreshTray();
-  if (!r.ok) return toast('Nothing learned. ' + (r.errors || []).join(' · '), 8000);
-  const msg = `Learned from ${r.taught} song${r.taught === 1 ? '' : 's'}.` + ((r.errors || []).length ? ' Skipped: ' + r.errors.join(' · ') : '');
-  if (!r.similar) return toast(msg + ' No other songs would change.', 7000);
-  if (!confirm(`${msg}\n\nFix ${r.similar} similar unconfirmed song${r.similar === 1 ? '' : 's'} with the new numbers? (Undo on the job line)`)) return toast(msg + ' No other songs changed.', 6000);
-  const f = await api('/api/refix/pending', { rel: r.rel });
-  toast(f.busy ? 'A run is going: they\'ll wait.' : `Re-fixing ${f.n} song${f.n === 1 ? '' : 's'}. Undo is on the job line.`, 6000); refreshTray();
 });
 </script>
 </body>
