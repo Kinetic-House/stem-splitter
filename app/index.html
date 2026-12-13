@@ -532,6 +532,27 @@ function noteTargets() { const m = M(), t = [['song', 'Song']]; t.push(['drop', 
   if (introBeat() != null) t.push(['intro', 'Intro']); if (pickupBeat() != null) t.push(['pickup', 'Pickup']); if (m.section) t.push(['section', 'Section']);
   for (const g of regions()) t.push([g.id, ({ secA: 'loop1', secB: 'loop2' })[g.id] || (g.id[0] === 'f' ? 'Fill ' + g.id.slice(1) : g.id)]);
   const n = m.notes || {}; for (const k of Object.keys(n)) if (!t.some((x) => x[0] === k)) t.push([k, k]); return t; }
+// Andy 08:33-08:36: notes live in each marker's right-click menu as one-tap tags + a text box (they only record, for training)
+const MARKER_TAGS = ['Odd bar (extra or missing beats)', 'Time signature change', 'Drum fill', 'Tempo change', 'Break / stop', 'Key change', 'New section', 'Pickup / lead-in'];
+const FILL_TAGS = ['Snare roll', 'Tom fill', 'Full-kit fill', 'Break / stop', 'Pickup into the Drop', 'Cymbal swell'];
+const LOOP_TAGS = ['Verse', 'Chorus', 'Instrumental', 'Bridge', 'Breakdown', 'Has vocals bleeding'];
+const SONG_TAGS = ['Live recording', 'Tempo drifts', 'No real Drop', 'Interlude / skit', 'Odd time signature', 'Fades in or out'];
+function warpNoteKey(k) { const lab = markLabel(k); return lab || ('w:' + (Math.round(S.warp[k][0] * 100) / 100)); }  // a plain marker is kept by its beat, which stays put when it's dragged
+function noteOf(key) { const m = M(), t = ((m.note_tags || {})[key]) || [], n = ((m.notes || {})[key]) || ''; return { tags: t, text: n }; }
+function noteHint(key) { const o = noteOf(key); return [o.tags.join(', '), o.text].filter(Boolean).join(' · '); }
+function notePanel(key, title, tags, cx, cy) {
+  const mk = S.info.mark || (S.info.mark = {}), rel = S.song, cur = noteOf(key), on = new Set(cur.tags), m = $('#ctx');
+  m.innerHTML = `<div class="ctxh">${esc(title)}</div>` + tags.map((t) => `<button data-tag="${esc(t)}">${on.has(t) ? '☑' : '☐'} ${esc(t)}</button>`).join('') +
+    `<div style="padding:4px 8px"><input data-ntext style="width:260px;background:#1e1e1e;color:#eee;border:1px solid #555;border-radius:3px;padding:3px 5px" value="${esc(cur.text)}" placeholder="anything else (optional)"></div><button data-nsave="1">Save note</button>`;
+  m.style.display = 'block'; m.style.left = Math.min(cx, innerWidth - 300) + 'px'; m.style.top = Math.max(4, Math.min(cy, innerHeight - m.offsetHeight - 8)) + 'px';
+  const inp = m.querySelector('[data-ntext]');
+  const save = async () => { m.style.display = 'none'; m.onclick = null;
+    try { const res = await api('/api/song/notes', { rel, notes: { [key]: inp.value }, tags: { [key]: [...on] } }); if (S.song === rel) { mk.notes = res.notes; mk.note_tags = res.tags; draw(); } toast(on.size || inp.value.trim() ? 'Note saved' : 'Note removed'); } catch (y) { toast(y.message); } };
+  inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') save(); if (e.key === 'Escape') m.style.display = 'none'; });
+  m.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; e.stopPropagation();
+    if (b.dataset.tag) { const t = b.dataset.tag; if (on.has(t)) on.delete(t); else on.add(t); b.textContent = (on.has(t) ? '☑ ' : '☐ ') + t; return; }
+    if (b.dataset.nsave) save(); };
+  inp.focus(); }
 function pickNotes(b) { const mk = S.info.mark || (S.info.mark = {}), n = mk.notes || {}, m = $('#ctx'), rel = S.song;
   const inp = 'style="width:280px;background:#1e1e1e;color:#eee;border:1px solid #555;border-radius:3px;padding:3px 5px"';
   m.innerHTML = '<div class="ctxh">Notes</div>' + noteTargets().map(([k, l]) => `<label style="display:flex;gap:8px;align-items:center;padding:3px 8px"><span style="width:64px;color:#aaa">${esc(l)}</span><input data-nk="${esc(k)}" ${inp} value="${esc(n[k] || '')}" placeholder="${k === 'song' ? 'anything about the song' : 'about this marker'}"></label>`).join('') + '<button data-nsave="1">Save notes</button>';
@@ -1337,7 +1358,7 @@ function buildTrack() {
     <div class="kf" title="${esc(kc.why)} · Keysh ${(+kc.conf).toFixed(2)} sure · ${Math.round(kc.share * 100)}% of the song · feels ${kc.major_p >= 0.5 ? 'major' : 'minor'} ${(+kc.major_p).toFixed(2)}">Space to listen · happy = major, sad = minor</div></div>` : '';
   const keybar = '';  // the song's question lives in the footer row (Andy 22:24: no empty strip, no jump)
   $('#track').innerHTML = `${keybar}<div id="songbar">
-    <span class="sbside left"><button class="tb" id="lockbtn" title="Lock this song (L)" aria-pressed="false">${lockSvg(false)}</button><span class="nm" title="${esc(i.name)}">${esc(songTitle(i.name))}</span>${typeBtn(i.rel)}${feelBtn(i.rel)}${introKindBtn()}${notesBtn()}<span id="trslot" class="grp"></span>
+    <span class="sbside left"><button class="tb" id="lockbtn" title="Lock this song (L)" aria-pressed="false">${lockSvg(false)}</button><span class="nm" title="${esc(i.name)}">${esc(songTitle(i.name))}</span>${typeBtn(i.rel)}${feelBtn(i.rel)}${introKindBtn()}<span id="trslot" class="grp"></span>
     <span class="grp">
       ${i.key ? `<span style="position:relative;display:inline-flex">${keypop}<button class="tb q ${keyAsk && !S.keyShut ? 'on' : ''}" id="keybtn" title="${kc ? 'Key used in names and tags. Click to see the key check and change it' : 'Key from Mixed In Key (no key check yet)'}" ${kc ? '' : 'disabled'}>${esc(i.key)}${mk.key_by_andy ? ' ✓' : ''}</button></span>` : ''}
       <span id="tempotxt" class="mut"></span>
@@ -1801,9 +1822,10 @@ function onWaveHover(e) {
     let best = 11; for (const t of S.info.beats || []) { const d = Math.abs(beatToX(beatAt(t), r.width) - x); if (d < best) { best = d; g = { t }; } }
   }
   if (e.buttons === 0) { const k = S.warp && y < 24 ? S.warp.findIndex((m) => Math.abs(beatToX(m[0], r.width) - x) < 7) : -1, rh = y > r.height - 18 ? regionAt(x, r.width) : null, hr = rh ? rh[0].id + ':' + rh[1] : null;
-    if (k !== S.hoverWarp || hr !== S.hoverRg) { S.hoverWarp = k; S.hoverRg = hr; draw(); } } // ADR 0079: what would move lights up (no special cursors)
+    if (k !== S.hoverWarp || hr !== S.hoverRg) { S.hoverWarp = k; S.hoverRg = hr; draw(); }
+    S.hoverNote = k >= 0 ? noteHint(warpNoteKey(k)) : rh ? noteHint(rh[0].id) : ''; } // ADR 0079: what would move lights up (no special cursors)
   if (S.warp && e.buttons === 0) { const k = y < 24 ? S.warp.findIndex((m) => Math.abs(beatToX(m[0], r.width) - x) < 7) : -1, lb = k >= 0 ? markLabel(k) : null;
-    cv.title = lb ? { drop: '1.1.1 (Drop)', intro: 'Intro', pickup: 'Pickup', section: 'Section' }[lb] + ' · warp marker ' + fmtBeat(S.warp[k][0]) : ''; }
+    cv.title = [lb ? { drop: '1.1.1 (Drop)', intro: 'Intro', pickup: 'Pickup', section: 'Section' }[lb] + ' · warp marker ' + fmtBeat(S.warp[k][0]) : '', S.hoverNote ? '✎ ' + S.hoverNote : ''].filter(Boolean).join('\n'); }  // Andy 08:36: hover shows the marker's note
   // Andy 2026-12-11: with the transport stopped, hovering the marker strip over the play point shows a + that adds a warp marker exactly there
   if (S.warp && e.buttons === 0 && y < 24 && !S.playing && S.cursor != null && Math.abs(beatToX(S.cursor, r.width) - x) < 7
     && !S.warp.some((m) => Math.abs(m[0] - S.cursor) < 0.05)) g = { t: secAt(S.cursor), plus: true };
@@ -1818,7 +1840,7 @@ function onWaveMenu(e) {
     const lab = markLabel(k), dot = (v) => (lab === v ? '● ' : '○ ');
     const none = () => { if (lab === 'drop') return toast('A song always has a 1.1.1. Make another marker the Drop first.'); if (lab === 'section') { S.edit.section = null; S.dirty = true; draw(); updateHdr(); return; } if (lab === 'pickup') { S.edit.pickup_time = null; S.dirty = true; draw(); updateHdr(); } else if (lab) { S.edit.intro = 'none'; S.edit.intro_time = null; S.dirty = true; draw(); updateHdr(); } };
     const sw = (c) => `<span style="display:inline-block;width:9px;height:9px;margin:0 6px 0 2px;background:${c};border:1px solid #000;vertical-align:-1px"></span>`;
-    items.push([dot(null) + sw('#f5a142') + 'None (regular warp marker)', none], [dot('drop') + sw(LABC.drop) + 'Drop (1.1.1)', () => { set111(k); autoGrid(); }], [dot('intro') + sw(LABC.intro) + 'Intro', () => labelMarker(k, 'downbeat')], [dot('pickup') + sw(LABC.pickup) + 'Pickup', () => labelMarker(k, 'pickup')], [dot('section') + sw(LABC.section) + 'Section', () => labelSection(k)], ['✎ Note…', () => { const nb = $('#notesbtn'); if (nb) setTimeout(() => pickNotes(nb), 0); }]);
+    items.push([dot(null) + sw('#f5a142') + 'None (regular warp marker)', none], [dot('drop') + sw(LABC.drop) + 'Drop (1.1.1)', () => { set111(k); autoGrid(); }], [dot('intro') + sw(LABC.intro) + 'Intro', () => labelMarker(k, 'downbeat')], [dot('pickup') + sw(LABC.pickup) + 'Pickup', () => labelMarker(k, 'pickup')], [dot('section') + sw(LABC.section) + 'Section', () => labelSection(k)], [(noteHint(warpNoteKey(k)) ? '✎ Edit note…' : '✎ Note…'), () => { const key = warpNoteKey(k), lab = markLabel(k); setTimeout(() => notePanel(key, 'Note on ' + (lab ? ({ drop: 'the Drop', intro: 'the Intro', pickup: 'the Pickup', section: 'the Section' })[lab] : 'this warp marker'), MARKER_TAGS, e.clientX, e.clientY), 0); }]);
     const mnu = $('#ctx'); mnu.innerHTML = items.map((it, i) => `<button data-i="${i}">${it[0]}</button>`).join('');
     mnu.style.display = 'block'; mnu.style.left = Math.min(e.clientX, innerWidth - 240) + 'px'; mnu.style.top = Math.min(e.clientY, innerHeight - mnu.offsetHeight - 8) + 'px';
     mnu.onclick = (ev) => { const b = ev.target.closest('button'); if (!b) return; mnu.style.display = 'none'; items[+b.dataset.i][1](); };
@@ -1827,9 +1849,10 @@ function onWaveMenu(e) {
   { const b = xToBeat(e.clientX), sr = S.selRange, rh = regionAt(x, r.width), bl = barLen(); // ADR 0076 item 20: mark a region from a selection on any stem
     const mark = (id) => () => { let a0 = sr[0], a1 = sr[1]; if (id !== 'fill') { a0 = Math.round(a0 / bl) * bl; a1 = Math.max(a0 + bl, Math.round(a1 / bl) * bl); }
       const nid = id === 'fill' ? setRegion('f' + fillKind(a0), a0, a1) : setRegion(id, a0, a1); S.sel = 'rg'; S.selRegion = nid; S.selRange = null; draw(); updateHdr();
-      toast(id === 'fill' ? `Marked as (${fillTag(fillKind(a0))}). It's cut when you Confirm.` : `Marked as ${id === 'secA' ? 'loop1' : 'loop2'}. It's cut when you Confirm.`); };
+      toast((id === 'fill' ? `Marked as (${fillTag(fillKind(a0))}). It's cut when you Confirm.` : `Marked as ${id === 'secA' ? 'loop1' : 'loop2'}. It's cut when you Confirm.`) + ' Right-click its bar to add a note.', 5000); };
     if (sr && b >= sr[0] && b <= sr[1]) items.push(['Mark as Fill', mark('fill')], ['Mark as loop1', mark('secA')], ['Mark as loop2', mark('secB')], ['Loop Selection  ⌘L', loopSelection], null);
-    else if (rh && rh[1] === 2) items.push([`Remove ${rh[0].label}`, () => { setRegion(rh[0].id, null); S.selRegion = null; draw(); updateHdr(); }], null); }
+    else if (rh && rh[1] === 2) items.push([`Remove ${rh[0].label}`, () => { setRegion(rh[0].id, null); S.selRegion = null; draw(); updateHdr(); }], [noteHint(rh[0].id) ? '✎ Edit note…' : '✎ Note…', () => setTimeout(() => notePanel(rh[0].id, 'Note on ' + rh[0].label, rh[0].id[0] === 'f' ? FILL_TAGS : LOOP_TAGS, e.clientX, e.clientY), 0)], null); }
+  if (k < 0) items.push([noteHint('song') ? '✎ Edit song note…' : '✎ Song note…', () => setTimeout(() => notePanel('song', 'Note on the whole song', SONG_TAGS, e.clientX, e.clientY), 0)], null);  // Andy 08:35
   if (k < 0 && S.warp) { const b = xToBeat(e.clientX), t = secAt(b);
     const mk = () => { addWarpAt(b); return S.warp.findIndex((m) => Math.abs(m[1] - t) < 0.002); };
     items.push(['Add Warp Marker at Playhead  ⌘I', () => warpAtPlayhead(false)], ['Set 1.1.1 Here', () => { const i = mk(); if (i >= 0) set111(i); }], ['Warp From Here', () => { const i = mk(); if (i >= 0) warpFromHere(i); }], null); }
@@ -2081,7 +2104,8 @@ function draw() {
       if (lab) { const X = Math.round(x) + .5; g.moveTo(X - 6, 3); g.lineTo(X + 6, 3); g.lineTo(X + 6, 15); g.lineTo(X, 24); g.lineTo(X - 6, 15); g.closePath(); } // labelled: a flag pointing down into its line
       else g.roundRect(x - 6, 3, 12, 13, 2);
       g.fill(); g.stroke(); g.lineWidth = 1;
-      if (on && !lab) { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(x - 4, 17); g.lineTo(x + 4, 17); g.lineTo(x, 22); g.closePath(); g.fill(); } });
+      if (on && !lab) { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(x - 4, 17); g.lineTo(x + 4, 17); g.lineTo(x, 22); g.closePath(); g.fill(); }
+      if (noteHint(warpNoteKey(k))) { g.fillStyle = '#4fc8d6'; g.strokeStyle = '#111'; g.beginPath(); g.arc(x + 6, 4, 3, 0, 7); g.fill(); g.stroke(); } });  // Andy 08:36: a noted marker gets a dot; hover shows the note
     // labels are shown by tab colour only (Andy 2026-12-11): 1.1.1 black, Intro white, Pickup grey; the name shows on hover
     if (S.ghost && S.ghost.plus) { const x = Math.round(beatToX(beatAt(S.ghost.t), W)) + .5; g.fillStyle = '#3a3a3a'; g.strokeStyle = '#ddd'; g.beginPath(); g.roundRect(x - 7, 3, 14, 14, 2); g.fill(); g.stroke();
       g.fillStyle = '#fff'; g.fillRect(x - 4.5, 9.5, 9, 1.5); g.fillRect(x - .75, 5.5, 1.5, 9); }

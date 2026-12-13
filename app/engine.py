@@ -1769,7 +1769,7 @@ def record_answer(rel: str, source="touched"):
         a[rel] = {"drop": float(m["drop"]), "section": (sec[1] if isinstance(sec, list) else sec),
                   "intro": m.get("intro"), "intro_time": m.get("intro_time"), "source": source,
                   "pickup": m.get("pickup_time"),  # ADR 0082 item 4; own slot since ADR 0083
-                  "intro_kind": m.get("intro_kind"), "intro_note": m.get("intro_note"), "notes": m.get("notes"),
+                  "intro_kind": m.get("intro_kind"), "intro_note": m.get("intro_note"), "notes": m.get("notes"), "note_tags": m.get("note_tags"),
                   "type": m.get("type"), "bpm": bpm,
                   "at": time.strftime("%Y-%m-%d %H:%M")}
         _write(ANSWERS, a)

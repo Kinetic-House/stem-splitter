@@ -16,7 +16,7 @@ import engine as E  # noqa: E402
 import questions as Q  # noqa: E402
 
 OUT = E.STATE / "test-reports"
-FIELDS = ("drop", "section", "intro", "intro_time", "intro_kind", "intro_note", "notes", "pickup_time", "pickup", "meter", "restarts", "confirmed", "locked")
+FIELDS = ("drop", "section", "intro", "intro_time", "intro_kind", "intro_note", "notes", "note_tags", "pickup_time", "pickup", "meter", "restarts", "confirmed", "locked")
 
 
 def _slug(prefix):

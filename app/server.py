@@ -270,8 +270,15 @@ class H(BaseHTTPRequestHandler):
                         cur[str(k)[:20]] = v
                     else:
                         cur.pop(str(k)[:20], None)
-                E.save_mark(s_, notes=cur or None)
-                self._json({"ok": True, "notes": cur})
+                tg = dict((E.load_marks(s_.parent).get(s_.stem) or {}).get("note_tags") or {})
+                for k, v in (body.get("tags") or {}).items():  # Andy 08:33: one-tap tags per marker (they only record)
+                    v = [str(x)[:40] for x in (v or [])][:12]
+                    if v:
+                        tg[str(k)[:20]] = v
+                    else:
+                        tg.pop(str(k)[:20], None)
+                E.save_mark(s_, notes=cur or None, note_tags=tg or None)
+                self._json({"ok": True, "notes": cur, "tags": tg})
             elif u.path == "/api/song/intro":  # Andy 06:37: he notes what kind of intro a song has (and a free note)
                 s_ = E.rel_to_path(body["rel"]); k_ = body.get("kind")
                 if k_ is not None and k_ not in E.INTRO_KINDS:
