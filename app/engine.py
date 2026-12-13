@@ -2567,8 +2567,9 @@ def start_batch(answers: dict, only=None):
         _write(RESUME, {"answers": a, "at": time.time()})
         for r in todo:
             tray_update(r, st="queued")
+        fos = sorted({r.rsplit("/", 1)[0] for r in todo if "/" in r})
         JOB.update(running=True, log=[], step="", song="", done=0, total=len(todo), error=None, kind="batch", stop=False,
-                   teach=None, teach_go=False, battery=on_battery())
+                   teach=None, teach_go=False, battery=on_battery(), folder=fos[0] if len(fos) == 1 else "")
     _keep_awake(True)
     threading.Thread(target=_run_batch, args=(todo, a), daemon=True).start()
     threading.Thread(target=_battery_watch, daemon=True).start()

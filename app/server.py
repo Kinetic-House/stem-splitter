@@ -139,7 +139,10 @@ class H(BaseHTTPRequestHandler):
             elif u.path == "/api/tray/remove":
                 self._json({"tray": E.tray_remove(body.get("rels", []))})
             elif u.path == "/api/batch":
-                E.start_batch(body.get("answers", {}), body.get("rels"))
+                fo, rels = (body.get("folder") or "").strip("/"), body.get("rels") or []
+                if not fo or not rels or any(not r.startswith(fo + "/") for r in rels):  # Andy 05:23: only the folder open in the library runs
+                    raise ValueError("Open the folder in the library first; Start only runs the open folder's songs")
+                E.start_batch(body.get("answers", {}), rels)
                 self._json({"ok": True})
             elif u.path == "/api/job/stop":
                 self._json(E.stop_job())

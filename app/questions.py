@@ -183,7 +183,7 @@ def state(prefix: str) -> dict:
         t = plan.get(tk) or {}
         types[tk] = {"label": type_label(tk), "size": size.get(tk, 0), "answered": len(t.get("answers") or {}),
                      "next_at": t.get("next_at", PER_ROUND), "status": t.get("status", "asking"),
-                     "result": t.get("result"), "note": t.get("note"),
+                     "result": t.get("result"), "note": t.get("note"), "used": t.get("used"),
                      "picks": [[r, (a or {}).get("pick")] for r, a in (t.get("answers") or {}).items()]}  # ADR 0081: "so far you picked"
     for p, v in _load().items():  # fill regions are counted per folder (ADR 0076 item 19)
         r = v.get(REGION_TK)
@@ -304,7 +304,7 @@ def answer(rel: str, pick: str, value=None, prefix: str | None = None, topic: st
         if rel not in t["rels"]:
             t["rels"].append(rel)
         E.tray_update(rel, asked=sorted(set(x.get("asked") or []) | {topic}))
-        due = topic != "key" and t.get("status", "asking") == "asking" and len(t["answers"]) >= t["next_at"]
+        due = topic not in ("key", "section") and t.get("status", "asking") == "asking" and len(t["answers"]) >= t["next_at"]
         if due:
             t["status"] = "learning"
         _save(q)
