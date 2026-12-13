@@ -3714,11 +3714,14 @@ def _intro_spot(s, beats, drop_t, downs=None):
     if t0 is None or drop_t - t0 < INTRO["min_bars"] * bar - 0.5 * P:
         return None
     onsets = []
-    for typ in ("drm", "ton"):
+    # Andy 06:54: a pad alone or an a cappella voice doesn't keep time; the drums or the BASS do (Not My Responsibility:
+    # pad first, his Intro where the bass joins; Natural: a cappella, then filtered drums). So: drums + the tonal
+    # stem's low band only.
+    for typ, band in (("drm", None), ("ton", (20, 250))):
         f = stem_path(s, typ)
         if not f or "_Silent" in str(f.parent):
             continue
-        e = _hear().env(f)
+        e = _hear().env(f, band)
         o = np.maximum(np.diff(np.log(e + 1e-4)), 0.0)
         onsets.append(np.r_[0.0, o])
     if not onsets:
