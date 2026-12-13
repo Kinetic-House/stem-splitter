@@ -277,6 +277,8 @@ def decide(full_path, beats, downs, bpm, drm_path=None):
         notes.append(f"one beat level through the song (tracker jumped at {jump[0]:.0f} s; now {tempo:.1f})")
     if bpm and not (any(abs(tempo / bpm / q - 1) <= 0.1 for q in (0.5, 1, 2)) or any(abs(tempo / bpm / q - 1) <= 0.05 for q in (2 / 3, 3 / 2, 4 / 3, 3 / 4))):
         return beats, downs, f"TEMPO MISMATCH: {tempo:.1f} vs name {bpm:g} (listen list)"
+    if bpm and any(abs(tempo / bpm / q - 1) <= 0.1 for q in (0.5, 2)):  # Andy 05:28: half-time beats (slow kick/snare, fast hats) -> ask, never Easy
+        return beats, downs, f"TEMPO MISMATCH (half or double): {tempo:.1f} vs name {bpm:g} (listen list)"
     if bpm and not notes and 0.9 <= tempo / bpm <= 1.1 and not 0.98 <= tempo / bpm <= 1.02:
         return beats, downs, f"TEMPO OFF {abs(tempo / bpm - 1) * 100:.1f}%: Beat This {tempo:.2f} vs name {bpm:g} (listen list)"
     return beats, downs, ("; ".join(notes) or f"tempo ok ({tempo:.2f}{', name ' + format(bpm, 'g') if bpm else ''})") + " [feel]"
