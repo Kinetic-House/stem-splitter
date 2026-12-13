@@ -621,8 +621,11 @@ async function qPlaceGuess() { // ADR 0081 item 6: a Section question opens with
   const v = +q.opts[0], d = dropTime(), kb = Math.round((beatAt(v) - beatAt(d)) / barLen()) * barLen(); if (!(kb >= barLen())) return;
   S.edit.section = S.qGuessSec = [kb, v]; draw(); updateHdr(); } // the guess itself isn't a change to save; Confirm keeps it
 function qMarkT(q) { if (q.topic === 'drop') return dropTime(); const sec = (S.edit && S.edit.section) || M().section || (S.info && S.info.mark && S.info.mark.section); return secTime(sec); }
+const isCheckSong = (rel) => !!(S.checks || []).find((c) => c.rel === rel && c.status === 'todo');  // ADR 0082 item 13
 function qBarHtml() {
-  const q = S.q; if (!q || q.rel !== S.song) return '';
+  const q = S.q;
+  if ((!q || q.rel !== S.song) && isCheckSong(S.song)) return `<span class="qask" title="A check song: the app is sure of it, so it tests the default for its type. Play it with the click; Confirm if its markers are right, or drag the wrong one first. Enter: confirm"><b>Check:</b><span class="mut">markers right? drag the wrong one, then Confirm</span></span>`;
+  if (!q || q.rel !== S.song) return '';
   const short = q.topic === 'drop' ? 'Drop?' : q.topic === 'section' ? 'Section?' : q.topic === 'tempo' ? 'Tempo?' : q.topic === 'meter' ? 'Feel?' : q.topic === 'restart' ? '1 moved?' : 'Key?';
   const tip = `${q.q}\nKeys 1 2${q.topic === 'drop' || q.topic === 'section' ? ' hear the marker and the other guess' : ' 3 hear, ⌘1 ⌘2 pick'} · Enter: ${q.left ? `next question (${q.left} more)` : 'confirm and open the next song'}`;
   if (q.answered) return `<span class="qask done"><b>${esc(q.answered.what || short.replace('?', ''))}</b><span>${esc(q.answered.say || q.answered.pick)} ✓</span></span>`;
@@ -1316,7 +1319,7 @@ function buildTrack() {
       <span id="spantxt" class="mut"></span>
     </span>
     <span id="seltxt" class="mut" style="font-size:11px"></span></span>
-    <span id="qstrip" class="${S.q && S.q.rel === i.rel ? (S.q.answered ? 'done' : 'ask') : ''}"><span id="qslot">${qBarHtml()}</span><button class="tb" id="nextbtn" title="Confirm &amp; next: confirm this song (only this song) and open the next one to answer (Enter)">Confirm ›</button></span>
+    <span id="qstrip" class="${S.q && S.q.rel === i.rel ? (S.q.answered ? 'done' : 'ask') : isCheckSong(i.rel) ? 'ask' : ''}"><span id="qslot">${qBarHtml()}</span><button class="tb" id="nextbtn" title="Confirm &amp; next: confirm this song (only this song) and open the next one to answer (Enter)">Confirm ›</button></span>
     <span class="sbside right">${i.warp ? '' : `<span class="mut">${i.suggested ? 'No grid saved yet · Drop suggested' : 'No grid saved yet'}</span>`}
     <span class="grp">
       <span id="savewrap" style="position:relative;margin-left:6px"><button class="tb go" id="savebtn">Save</button><button class="tb go" id="savemenu" aria-expanded="false" title="What changed, and Revert">▾</button><div id="chglist"></div></span></span>
@@ -1950,7 +1953,7 @@ function updateHdr() {
     st.textContent = barsBeats(S.span); st.style.color = ''; st.title = 'In view';
   }
   const ch = S.dirty ? changeList() : [];
-  const cx = trayOf(S.song), confirmOn = !!(cx && (unsure(cx) || cx.auto));  // ADR 0082 item 1: Confirm › on an unanswered song, Save on a confirmed one, never both
+  const cx = trayOf(S.song), confirmOn = !!(cx && (unsure(cx) || cx.auto || isCheckSong(S.song)));  // ADR 0082 item 1: Confirm › on an unanswered song, Save on a confirmed one, never both
   if ($('#nextbtn')) $('#nextbtn').classList.toggle('on', confirmOn);
   if ($('#savewrap')) { $('#savewrap').classList.toggle('on', !!ch.length && !confirmOn); $('#savewrap').style.display = confirmOn ? 'none' : ''; if (!ch.length) $('#chglist').classList.remove('open'); }
   if (ch.length && $('#savebtn')) { $('#savebtn').textContent = `Save · ${ch.length}`; $('#savebtn').title = 'Save: ' + ch.join(', '); $('#chglist').innerHTML = '<b>Not saved yet</b>' + ch.map((c) => `<div>• ${esc(c)}</div>`).join('') + '<button class="tb" id="revertbtn" title="Throw away the unsaved changes">Revert</button>'; }
