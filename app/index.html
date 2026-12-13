@@ -677,7 +677,7 @@ function learnTray() {
     const cur = wait || run ? 1 : fixReady ? 5 : todo ? 4 : finish ? 6 : 0;
     let det = '';
     if (cur === 1) {
-      if (run) det = `<div class="trnote">${heard} of ${lib.length} songs done${S.job.song ? `<div class="trsub" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(S.job.step || '')} ${esc(qName(S.job.song))}</div>` : ''}</div>`;
+      if (run) det = `<div class="trnote">${n('ready') + n('easy') + n('answer')} of ${lib.length - bad} songs done${S.job.song ? `<div class="trsub" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(S.job.step || '')} ${esc(qName(S.job.song))}</div>` : ''}</div>`;
       else if (A.inTray && A.mode === 'start') det = '<div id="trask"></div>';
       else { const ns = startRels().length; det = `<div class="trsub">${ns} song${ns === 1 ? '' : 's'} waiting${S.ticked && S.ticked.size ? ' (ticked)' : ''}</div><button class="tb primary" id="trstart" ${ns ? '' : 'disabled'}>Listen to the folder</button>`; } }
     if (cur === 4) { const ix = Object.fromEntries(((S.qs && S.qs.order) || []).map((r, i) => [r, i])), list = lib.filter((d, i) => st[i] === 'answer').sort((x, y) => (ix[x.rel] ?? 1e9) - (ix[y.rel] ?? 1e9));
