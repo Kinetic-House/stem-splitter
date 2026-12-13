@@ -1341,7 +1341,7 @@ def scan_rows(rels: list) -> dict:
     """What each library row's strip needs, for many songs in one go (Andy 2026-12-12 23:26): the waveform outline,
     the full song's warp, the stems' starts and the markers. Outlines not made yet are queued and come back null."""
     import outline as OL
-    out, todo, marks = {}, [], {}
+    out, todo, marks, pred_todo = {}, [], {}, []
     for rel in rels[:400]:
         try:
             song = rel_to_path(rel)
@@ -1360,12 +1360,18 @@ def scan_rows(rels: list) -> dict:
             o = OL.cached(song)
             if o is None:
                 todo.append(song)
+            pv, need = pred_for(song, mk)
+            if need:
+                pred_todo.append(rel)
             out[rel] = {"dur": o and o["dur"], "hop": o and o["hop"], "pk": o and o["pk"], "warp": w.get("markers"), "start": w.get("start"),
+                        "pred": pv, "pred_pending": need,
                         "stems": stems, "mark": {k: mk.get(k) for k in ("drop", "intro", "intro_time", "section", "fills", "fill", "secA", "secB", "meter", "restarts", "confirmed", "locked") if k in mk}}
         except Exception as e:  # noqa: BLE001
             out[rel] = {"error": str(e)}
     if todo:
         OL.queue(todo)
+    if pred_todo:
+        pred_queue(pred_todo)
     if _ASD_MEMO.pop("_dirty", None):
         try:
             f = STATE / "asd-memo.json"
@@ -1373,7 +1379,78 @@ def scan_rows(rels: list) -> dict:
             f.with_suffix(".tmp").replace(f)
         except Exception:  # noqa: BLE001
             pass
-    return {"rows": out, "pending": len(todo)}
+    return {"rows": out, "pending": len(todo) + len(pred_todo)}
+
+
+# ---------- the app's Fill / tonA / tonB guesses for the library strips (Andy 02:16: dashed, like the song view) ----------
+PRED_FILE = STATE / "pred-cache.json"
+_PRED: dict = {"mem": None, "q": [], "busy": set(), "t": None, "dirty": 0}
+_PLOCK = threading.Lock()
+
+
+def _pred_key(song: Path, mk: dict) -> str:
+    try:
+        a = int(song.with_name(song.name + ".asd").stat().st_mtime)
+    except OSError:
+        a = 0
+    return json.dumps([mk.get("drop"), mk.get("intro_time"), a])
+
+
+def pred_for(song: Path, mk: dict):
+    """(guesses, still to work out). Nothing to guess when the song has no Drop or already keeps its own fills and loops."""
+    if mk.get("drop") is None or (mk.get("fills") is not None and mk.get("secA") is not None and mk.get("secB") is not None):
+        return None, False
+    with _PLOCK:
+        if _PRED["mem"] is None:
+            _PRED["mem"] = _read(PRED_FILE, {})
+        c = _PRED["mem"].get(path_to_rel(song))
+    if c and c.get("key") == _pred_key(song, mk):
+        return c.get("v"), False
+    return None, True
+
+
+def pred_store(rel: str, v: dict):
+    song = rel_to_path(rel)
+    mk = load_marks(song.parent).get(song.stem, {})
+    with _PLOCK:
+        if _PRED["mem"] is None:
+            _PRED["mem"] = _read(PRED_FILE, {})
+        _PRED["mem"][rel] = {"key": _pred_key(song, mk), "v": {k: v.get(k) for k in ("fills", "secA", "secB")}}
+        _PRED["dirty"] += 1
+        if _PRED["dirty"] >= 10 or not _PRED["q"]:
+            _write(PRED_FILE, _PRED["mem"])
+            _PRED["dirty"] = 0
+
+
+def pred_queue(rels):
+    with _PLOCK:
+        for r in rels:
+            if r not in _PRED["busy"]:
+                _PRED["busy"].add(r)
+                _PRED["q"].append(r)
+        if _PRED["t"] is None and _PRED["q"]:
+            _PRED["t"] = threading.Thread(target=_pred_worker, daemon=True)
+            _PRED["t"].start()
+
+
+def _pred_worker():
+    while True:
+        while JOB["running"]:  # a batch or a fix comes first; guesses wait
+            time.sleep(3)
+        with _PLOCK:
+            if not _PRED["q"]:
+                _PRED["t"] = None
+                if _PRED["dirty"]:
+                    _write(PRED_FILE, _PRED["mem"])
+                    _PRED["dirty"] = 0
+                return
+            rel = _PRED["q"].pop(0)
+        try:
+            cut_predict(rel)  # stores its result
+        except Exception as e:  # noqa: BLE001
+            pred_store(rel, {"fills": [], "secA": None, "secB": None, "error": str(e)[:80]})
+        with _PLOCK:
+            _PRED["busy"].discard(rel)
 
 
 def key_of(stem: str):
@@ -1758,6 +1835,10 @@ def cut_predict(rel: str) -> dict:
                 out["why"].append("tonA/tonB: " + str(r.get("why")))
         except Exception as e:  # noqa: BLE001
             out["why"].append(f"section finder: {e}")
+    try:
+        pred_store(rel, out)
+    except Exception:  # noqa: BLE001
+        pass
     return out
 
 
