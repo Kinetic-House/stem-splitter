@@ -1194,7 +1194,7 @@ const fmtBeat = (b) => { const bar = barNo(b), beat = Math.floor(bpos(b) + 1e-9)
 function buildTrack() {
   $('#track').classList.remove('loading');
   const i = S.info, m = M();
-  const mk = i.mark || {}, kc = mk.key_check, keyAsk = kc && ((kc.unsure && !mk.key_by_andy) || S.keyOpen);
+  const mk = i.mark || {}, kc = mk.key_check, keyAsk = kc && S.keyOpen; // ADR 0081: an unsure key is asked in the question strip like every other question; the pop-up only opens from the key button
   // Andy 2026-12-12: a small pop-up on the key button with just the choices (opens by itself when the key is unsure)
   const short = (l) => /^Mixed/i.test(l) ? 'MIK' : /runner/i.test(l) ? 'Keysh 2nd' : /^Keysh/i.test(l) ? 'Keysh' : /relative/i.test(l) ? 'relative' : l;
   const keypop = keyAsk && !S.keyShut ? `<div id="keypop" role="dialog" aria-label="Which key?"><div class="kh"><b>Which key?</b><button class="kx" id="keyshut" aria-label="Close">✕</button></div>
