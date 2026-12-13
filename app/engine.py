@@ -84,6 +84,7 @@ def clip_settings(folder: Path, base: str, typ: str) -> dict:
 # ---------- small helpers ----------
 def _aps():
     import app_steps
+    app_steps.SILENT_DIR = silent_dir
     return app_steps
 
 
@@ -95,7 +96,29 @@ def _fp():
     return format_proof
 
 
+# Andy 2026-12-13: "Music Stems" holds only music. Everything else the app keeps on the drive lives in a "Stem App"
+# folder beside it: Reference songs (still shown in the library), Silent stems and Damaged (sorted like the library),
+# Removed songs, Logs and the retired warp tool's files.
+REF = "@Reference songs"  # library path prefix for the reference songs, which live outside Music Stems
+SILENT = "@Silent stems"  # and for silent stems (so the player can still open them)
+
+
+def app_home() -> Path:
+    return Path(os.environ["STEMAPP_HOME"]) if os.environ.get("STEMAPP_HOME") else ROOT.parent / "Stem App"
+
+
+def extra_roots() -> dict:
+    return {REF: app_home() / "Reference songs", SILENT: app_home() / "Silent stems"}
+
+
 def rel_to_path(rel: str) -> Path:
+    for pre, base in extra_roots().items():
+        if rel == pre or rel.startswith(pre + "/"):
+            b = base.resolve()
+            p = (b / rel[len(pre) + 1:]).resolve()
+            if p != b and b not in p.parents:
+                raise ValueError("outside the library")
+            return p
     p = (ROOT / rel).resolve()
     if p != ROOT.resolve() and ROOT.resolve() not in p.parents:
         raise ValueError("outside the library")
@@ -103,7 +126,29 @@ def rel_to_path(rel: str) -> Path:
 
 
 def path_to_rel(p: Path) -> str:
-    return p.resolve().relative_to(ROOT.resolve()).as_posix()
+    p = p.resolve()
+    for pre, base in extra_roots().items():
+        b = base.resolve()
+        if p == b:
+            return pre
+        if b in p.parents:
+            return pre + "/" + p.relative_to(b).as_posix()
+    return p.relative_to(ROOT.resolve()).as_posix()
+
+
+def silent_dir(folder: Path) -> Path:
+    """Where a song folder's silent (bleed-only) stems go: Stem App/Silent stems/<the folder's library path>."""
+    try:
+        rel = path_to_rel(Path(folder))
+    except ValueError:
+        return Path(folder) / "_Silent stems to check"  # outside the library (tests, one-off folders): old place
+    return app_home() / "Silent stems" / rel.lstrip("@")
+
+
+def _stem_dirs(song: Path) -> tuple:
+    """Every folder a song's stems can be in. The old "_Silent stems to check" folders are still looked in."""
+    return (stems_dir(song), song.parent, silent_dir(song.parent), stems_dir(song) / "_Silent stems to check",
+            song.parent / "_Silent stems to check")
 
 
 def _read(f: Path, default):
@@ -171,7 +216,7 @@ def stem_path(song: Path, typ: str) -> Path | None:
     r = renamed().get(str(song), {}).get(typ)
     if r and Path(r).exists():
         return Path(r)
-    for d in (stems_dir(song), song.parent, stems_dir(song) / "_Silent stems to check", song.parent / "_Silent stems to check"):
+    for d in _stem_dirs(song):
         f = d / f"{base_name(song)} ({typ}).flac"
         if f.exists():
             return f
@@ -232,6 +277,10 @@ def tree(max_depth: int = 3):
     if ROOT.is_dir():
         out.insert(0, {"rel": "", "name": ROOT.name, "depth": 0})
         walk(ROOT, 1)
+    for pre, base in extra_roots().items():  # Stem App/Reference songs, listed after the library
+        if pre == REF and base.is_dir():
+            out.append({"rel": pre, "name": base.name, "depth": 0})
+            walk(base, 1)
     return {"root": str(ROOT), "folders": out, "online": ROOT.is_dir()}
 
 
@@ -1456,7 +1505,7 @@ def song_info(rel: str, compute_beats: bool = True):
             continue
         e = log.get(f.name, {})
         a = read_asd(f)
-        out["stems"].append({"tag": typ, "rel": path_to_rel(f), "silent": "_Silent" in str(f.parent),
+        out["stems"].append({"tag": typ, "rel": path_to_rel(f), "silent": "_Silent" in str(f.parent) or app_home() / "Silent stems" in f.parents,
                              "start_beat": (a or {}).get("start"), "markers": (a or {}).get("markers"), "first_sound": e.get("first_sound"),
                              "match": e.get("markers_match")})
     mk = out["mark"]
@@ -4142,7 +4191,7 @@ def _move_stems(link: Path, dest: Path) -> int:
             f = link / rel
             if not f.is_file() or not STEM_TAG.search(f.stem):
                 continue
-            sub = dest / "_Silent stems to check" if "_Silent" in rel else dest
+            sub = silent_dir(dest.parent) if "_Silent" in rel else dest
             sub.mkdir(parents=True, exist_ok=True)
             if not (sub / f.name).exists():
                 shutil.move(str(f), sub / f.name)
@@ -4279,7 +4328,7 @@ def _song_files(song: Path) -> list:
     import glob
     out = [song, song.with_name(song.name + ".asd")]
     base = glob.escape(base_name(song))
-    for d in (stems_dir(song), song.parent, stems_dir(song) / "_Silent stems to check", song.parent / "_Silent stems to check"):
+    for d in _stem_dirs(song):
         for f in sorted(d.glob(f"{base} (*).*")) if d.exists() else []:
             if f != song and f.suffix.lower() in (".flac", ".wav", ".asd") and re.fullmatch(r"\(([A-Za-z0-9]+)\)", f.stem[len(base_name(song)) + 1:].split(".")[0]):
                 out.append(f)
@@ -4289,11 +4338,11 @@ def _song_files(song: Path) -> list:
 
 def remove_songs(rels: list) -> dict:
     """Andy 07:12: remove a song and its stems from the library, after he confirms. Nothing is erased: the files move to
-    "<library> removed/<same folders>", and the song's marks and run-list row are kept in a log for Undo."""
+    "Stem App/Removed songs/<same folders>", and the song's marks and run-list row are kept in a log for Undo."""
     if JOB.get("running") and any(x.get("st") == "running" and x["rel"] in set(rels) for x in tray()):
         raise ValueError("A song you picked is being worked on right now. Stop the run first.")
     stamp = time.strftime("%Y%m%d-%H%M%S")
-    dest_root = ROOT.parent / f"{ROOT.name} removed"
+    dest_root = app_home() / "Removed songs"
     log = {"stamp": stamp, "songs": []}
     t = {x["rel"]: x for x in tray()}
     for rel in rels:
@@ -4304,7 +4353,7 @@ def remove_songs(rels: list) -> dict:
         for f in _song_files(song):
             if not f.exists():  # a ._ sidecar that moved with its file (exFAT 4TB)
                 continue
-            to = dest_root / f.relative_to(ROOT)
+            to = dest_root / path_to_rel(f.parent).lstrip("@") / f.name
             to.parent.mkdir(parents=True, exist_ok=True)
             if to.exists():
                 to = to.with_name(f"{to.stem} {stamp}{to.suffix}")

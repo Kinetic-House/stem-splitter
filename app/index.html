@@ -488,7 +488,7 @@ async function removeSongs() {  // Andy 07:12: song + its stems out of the libra
   const tk = [...(S.ticked || [])], rels = tk.length ? tk : S.libRel ? [S.libRel] : S.song ? [S.song] : [];
   if (!rels.length) return toast('Select a song (or tick several) first.');
   const names = rels.map((r) => qName(r)), list = names.slice(0, 8).map((n) => '• ' + n).join('\n') + (names.length > 8 ? `\n…and ${names.length - 8} more` : '');
-  if (!confirm(`Remove ${rels.length} song${rels.length === 1 ? '' : 's'} and ${rels.length === 1 ? 'its' : 'their'} stems from the library?\n\n${list}\n\nThe files move to "Music Stems removed" on the drive (not erased) and you can undo it.`)) return;
+  if (!confirm(`Remove ${rels.length} song${rels.length === 1 ? '' : 's'} and ${rels.length === 1 ? 'its' : 'their'} stems from the library?\n\n${list}\n\nThe files move to "Stem App/Removed songs" on the drive (not erased) and you can undo it.`)) return;
   try { const r = await api('/api/songs/remove', { rels });
     if (S.song && rels.includes(S.song)) S.song = null; S.ticked = new Set(); S.trayKey = null;
     const t = $('#toast'); t.innerHTML = `Removed ${r.songs} song${r.songs === 1 ? '' : 's'} (${r.files} files). <button class="tb" id="rmundo">Undo</button>`; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => (t.style.display = 'none'), 12000);
@@ -1420,7 +1420,7 @@ function renderStemCol() {
     const show = st.tag === 'ful' ? S.view === 'Full' || S.view === 'Lanes' : S.view !== 'Full';
     const db = ((m.start_db || {})[st.tag] ?? (S.settings.startDb || {})[st.tag] ?? (st.tag === 'drm' ? -20 : -40));
     return `<div class="stem ${S.clip === st.tag ? 'on' : ''}" data-clip="${st.tag}" style="border-right-color:${TAGC[st.tag] || COLORS[st.tag]};opacity:${show ? 1 : .55}">
-      <div class="h"><b style="color:${TXTC[st.tag] || TAGC[st.tag] || COLORS[st.tag]}">(${st.tag})</b>${st.silent ? '<span class="flag" title="Moved to _Silent stems to check">silent</span>' : ''}
+      <div class="h"><b style="color:${TXTC[st.tag] || TAGC[st.tag] || COLORS[st.tag]}">(${st.tag})</b>${st.silent ? '<span class="flag" title="Moved to Stem App/Silent stems">silent</span>' : ''}
       ${(i.flags || []).some((f) => f.startsWith(st.tag + ' low')) ? '<span class="flag">⚠ low</span>' : ''}
       <div style="flex:1"></div></div>
       ${launchSel(st.tag)}${st.tag === 'ful' ? songLaunchRows() : ''}

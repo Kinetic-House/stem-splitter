@@ -24,6 +24,9 @@ import soundfile as sf
 STATE = Path(os.environ["STEMAPP_UNDO"]) if os.environ.get("STEMAPP_UNDO") else Path.home() / "Documents" / "Stem Extractor" / "state" / "undo"  # tests set STEMAPP_UNDO so they never touch the real undo data
 
 
+SILENT_DIR = None  # set by the app: where a song folder's silent stems go (Stem App/Silent stems/...)
+
+
 def undo_dir(folder):
     import hashlib
     folder = Path(folder).resolve()
@@ -609,12 +612,12 @@ def warp_stems(folder, only=None, drm_from="drop", vt_from="first", pickup="next
         drums = typ in ("drm", "fill", "perc")
         if t0 is None:
             # nothing but bleed (Green Onions vox, Andy 00:24): set aside for a listen, never deleted
-            dest = stem.parent / "_Silent stems to check"  # beside the stem (Motown keeps stems next to the songs)
+            dest = SILENT_DIR(full.parent) if SILENT_DIR else stem.parent / "_Silent stems to check"  # the app: Stem App/Silent stems
             dest.mkdir(parents=True, exist_ok=True)
             stem.rename(dest / stem.name)
             if sasd.exists():
                 sasd.rename(dest / sasd.name)
-            print(f"{stem.name}: no sound over {thr:g} dB -> _Silent stems to check")
+            print(f"{stem.name}: no sound over {thr:g} dB -> {dest}")
             log.append({"stem": stem.name, "silent": True})
             continue
         else:
