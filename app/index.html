@@ -43,7 +43,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .tag.ok{color:#8fd18f}
 #tray{display:flex;flex-direction:column;flex:1 1 200px}
 #fixtray{flex:0 0 340px;overflow:auto;border-left:1px solid #3a3a3a;background:#262626;padding:10px 12px;font-size:12px;line-height:1.45}
-.trstat{color:#bbb;padding-bottom:8px;border-bottom:1px solid #333}.trstat a,#fixtray .trsong{color:inherit;text-decoration:underline;text-decoration-color:#666;text-underline-offset:2px}#fixtray .trsong:hover{text-decoration-color:#ffa529}.trsec{padding:8px 0;border-bottom:1px solid #2e2e2e}.trdots i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#555;margin-right:3px}.trdots i.on{background:#ffa529}#fixtray h3{font-size:13px;margin:0 0 6px;display:flex;gap:8px;align-items:flex-start}#fixtray h3 span{flex:1}
+.trbig{color:#ffa529;font-size:14px}.trbig b{font-size:26px;font-weight:700;margin-right:2px}.trsub{color:#8a8a8a;font-size:12px}.trsub a{color:inherit}#fixtray .trsong{color:#ddd;text-decoration:none}#fixtray .trsong:hover{color:#fff;text-decoration:underline}#fixtray .trnext{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}.trpick{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.trsteps{margin:12px -12px 0}.trstep{display:flex;gap:10px;align-items:flex-start;padding:7px 12px;color:#777;font-size:13px}.trstep>div{min-width:0;flex:1}.trstep.done{color:#888}.trstep .trn{flex:0 0 18px;height:18px;border-radius:50%;border:1px solid #555;display:inline-flex;align-items:center;justify-content:center;font-size:11px}.trstep.done .trn{border:0;background:#333;color:#7fbf7f}.trstep.cur{background:#2f2a1f;border-left:3px solid #ffa529;padding-left:9px;color:#eee}.trstep.cur .trn{background:#ffa529;border:0;color:#111;font-weight:700}.trlab{margin-top:6px;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:#888}.trnote{color:#ddd}#fixtray h3{font-size:13px;margin:0 0 6px;display:flex;gap:8px;align-items:flex-start}#fixtray h3 span{flex:1}
 #tray.over{background:#30343c;outline:2px dashed #7fb2ff;outline-offset:-3px}
 .flag{color:#ffb84d;font-size:10px}
 /* one song list (Andy 2026-12-12): Artist | Title | Key | BPM | Tags | 5 steps | Reason */
@@ -630,28 +630,31 @@ function learnTray() {
   const o = $('#fixtray'); if (!o || S.fixOpen) return;
   const lib = S.lib || [], st = lib.map((d) => songState(trayOf(d.rel))), n = (k) => st.filter((x) => x === k).length;
   const sn = (rel) => { const d = lib.find((y) => y.rel === rel); return d && d.artist ? `${d.artist} – ${d.title}` : qName(rel); };
-  const link = (rel, txt) => `<a href="#" class="trsong" data-rel="${esc(rel)}" title="Open it in the waveform">${esc(txt || sn(rel))}</a>`;
+  const link = (rel, cls) => `<a href="#" class="trsong ${cls || ''}" data-rel="${esc(rel)}" title="${esc(sn(rel))}: open it in the waveform">${esc(sn(rel))}</a>`;
   let h = '';
   if (!S.folder) h = '<div class="mut">Pick a folder on the left.</div>';
+  else if (!lib.length) h = '<div class="mut">No songs in this folder.</div>';
   else {
-    const bad = n('failed') + n('damaged'), parts = [`${lib.length.toLocaleString()} song${lib.length === 1 ? '' : 's'}`];
-    if (n('ready')) parts.push(`${n('ready')} confirmed`); if (n('answer')) parts.push(`<span style="color:#ffb84d">${n('answer')} to answer</span>`);
-    if (n('easy')) parts.push(`${n('easy')} easy`); if (n('waiting') + n('running')) parts.push(`${n('waiting') + n('running')} waiting`);
-    if (bad) parts.push(`<a href="#" id="trprob" title="Show them (Problems tab)">${bad} to replace</a>`);
-    h += `<div class="trstat">${parts.join(' · ')}</div>`;
-    const ix = Object.fromEntries(((S.qs && S.qs.order) || []).map((r, i) => [r, i])), todo = lib.filter((d, i) => st[i] === 'answer').sort((a, b) => (ix[a.rel] ?? 1e9) - (ix[b.rel] ?? 1e9));
-    const nx = todo.find((d) => d.rel !== S.song) || todo[0];
-    if (todo.length) {
-      h += `<div class="trsec"><div style="color:#ffb84d;font-size:13px">${todo.length} song${todo.length === 1 ? '' : 's'} to answer</div>${nx ? `<div>Next: ${link(nx.rel)}</div>` : ''}</div>`;
-      const T = (S.qs && S.qs.types) || {}, cur = S.q && S.q.rel === S.song ? S.qs && S.qs.tk && S.qs.tk[S.song] : S.qs && S.qs.tk && nx && S.qs.tk[nx.rel], y = cur && T[cur];
-      if (y && !/:key$/.test(cur)) { const per = 5, got = Math.max(0, Math.min(per, (y.answered || 0) - ((y.next_at || per) - per))), lab = String(y.label || '').replace(/ songs? · /, ' · ');
-        h += `<div class="trsec"><div>Learning <b>${esc(lab)}</b></div><div><span class="trdots">${'<i class="on"></i>'.repeat(got)}${'<i></i>'.repeat(per - got)}</span> <span class="mut">${per - got} more answer${per - got === 1 ? '' : 's'}</span></div>`;
-        const pk = (y.picks || []).slice(-got); if (got && pk.length) { const kept = pk.filter(([, p]) => p === 'A').length, top = /:tempo$/.test(cur) ? 'the first tempo' : /:meter$/.test(cur) ? 'in 4' : "the app's guess";
-          h += `<div class="mut" style="margin-top:4px">So far you kept ${top} ${kept} of ${pk.length}${kept < pk.length ? `, chose your own ${pk.length - kept}` : ''}:</div>` + pk.map(([r, p]) => `<div>${link(r)} <span class="mut">${p === 'A' ? 'kept' : p === 'drag' ? 'moved' : esc(p)}</span></div>`).join(''); }
-        h += '<div class="mut" style="margin-top:4px">At 5 answers it shows what it learned and which songs it would fix.</div></div>'; }
-      if (S.fixHidden && T[S.fixHidden] && T[S.fixHidden].status === 'result') h += '<div class="trsec"><a href="#" id="trseefix">See what it learned</a></div>';
-    } else if (n('waiting')) h += '<div class="trsec mut">Start extracting runs the waiting songs (or tick songs to run just those).</div>';
-    else if (lib.length) h += '<div class="trsec mut">Nothing to answer in this folder.</div>';
+    const bad = n('failed') + n('damaged'), todo = n('answer'), wait = n('waiting') + n('running');
+    const sub = [`of ${lib.length.toLocaleString()} song${lib.length === 1 ? '' : 's'}`]; if (n('ready')) sub.push(`${n('ready')} confirmed`); if (n('easy')) sub.push(`${n('easy')} easy`);
+    if (bad) sub.push(`<a href="#" id="trprob" title="Show them (Problems tab)">${bad} file${bad === 1 ? '' : 's'} to replace</a>`);
+    h += `<div class="trbig"><b>${todo}</b> to answer</div><div class="trsub">${sub.join(' · ')}</div>`;
+    const T = (S.qs && S.qs.types) || {}, fixReady = S.fixHidden && T[S.fixHidden] && T[S.fixHidden].status === 'result';
+    const cur = wait ? 1 : fixReady ? 5 : todo ? 4 : 0;
+    let det = '';
+    if (cur === 1) det = `<div class="trnote">${lib.length - wait} of ${lib.length} songs done</div>`;
+    if (cur === 4) { const ix = Object.fromEntries(((S.qs && S.qs.order) || []).map((r, i) => [r, i])), list = lib.filter((d, i) => st[i] === 'answer').sort((x, y) => (ix[x.rel] ?? 1e9) - (ix[y.rel] ?? 1e9));
+      const nx = list.find((d) => d.rel !== S.song) || list[0]; if (nx) det += `<div class="trlab">Up next</div>${link(nx.rel, 'trnext')}`;
+      const tk = S.q && S.q.rel === S.song ? S.qs && S.qs.tk && S.qs.tk[S.song] : S.qs && S.qs.tk && nx && S.qs.tk[nx.rel], y = tk && T[tk];
+      if (y && !/:key$/.test(tk)) { const per = 5, got = Math.max(0, Math.min(per, (y.answered || 0) - ((y.next_at || per) - per)));
+        const [op, tp] = String(y.label || '').split(' · '), what = { Drop: 'Drops', Section: 'Sections', 'Tempo feel': 'the tempo', Tempo: 'the tempo', Count: 'the count', '1 moved': 'where the 1 moves' }[tp] || (tp || '').toLowerCase();
+        const kind = String(op || '').replace(/ songs?$/i, '').toLowerCase().replace(/ /g, '-');
+        det += `<div class="trnote" style="margin-top:8px">Teaching ${esc(what)} on ${esc(kind)} songs</div><div class="trsub">${got} of ${per} answered</div>`;
+        const pk = (y.picks || []).slice(-got); if (got && pk.length) det += pk.map(([r, p]) => `<div class="trpick">${link(r)} <span class="mut">${p === 'A' ? 'kept' : p === 'drag' ? 'moved' : esc(p)}</span></div>`).join(''); } }
+    if (cur === 5) det = '<a href="#" id="trseefix">See what it learned</a>';
+    const steps = ['Listen to the folder', 'Mark the teaching songs', 'Set all', 'Answer the unsure songs', 'Check what it learned, then Fix them'];
+    h += '<div class="trsteps">' + steps.map((t, i) => { const k = i + 1, done = cur === 0 ? k <= 4 : k < cur || (cur === 5 && k === 4) || (k === 2 || k === 3) && cur > 1;
+      return k === cur ? `<div class="trstep cur"><span class="trn">${k}</span><div><div>${t}</div>${det}</div></div>` : `<div class="trstep ${done ? 'done' : ''}"><span class="trn">${done ? '✓' : k}</span><div>${t}</div></div>`; }).join('') + '</div>';
   }
   if (h === S.learnKey) return; S.learnKey = h; o.innerHTML = h;
   o.onclick = async (e) => { const a = e.target.closest('.trsong'); if (a) { e.preventDefault(); if (S.pv) pvStop(); setLibSel(a.dataset.rel); return openSong(a.dataset.rel); }
