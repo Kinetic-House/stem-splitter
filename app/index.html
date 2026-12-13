@@ -247,7 +247,7 @@ let toastT = 0;
 function toast(msg, ms = 4000) { const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => (t.style.display = 'none'), ms); }
 
 const LABC = { drop: '#111111', intro: '#f0f0f0', pickup: '#9a9a9a', section: '#f5a142' }; // warp marker label colours (Andy 2026-12-11)
-// song parts (Andy 2026-12-13 18:23-18:58): every part start gets a named tab; the part after 1.1.1 is the Section
+// song parts (Andy 2026-12-13 18:23-18:58): every part start gets a named tab; the part after The One is the Section
 const PART_NAMES = ['Intro', 'Verse', 'Pre-chorus', 'Chorus', 'Post-chorus', 'Bridge', 'Instrumental', 'Breakdown', 'Build-up', 'Outro', 'Groove A', 'Groove B', 'Groove C'];
 const PARTC = { Intro: '#c9c9c9', Verse: '#3fb6b0', 'Pre-chorus': '#9b8cff', Chorus: '#e040c8', 'Post-chorus': '#f08ce0', Bridge: '#ff8a3d', Instrumental: '#3fd0ff', Breakdown: '#a0703c', 'Build-up': '#b8e04a', Outro: '#7a7a8a', 'Groove A': '#2e9c7a', 'Groove B': '#5ad49a', 'Groove C': '#1f6f8f' };  // Push 2 design (Andy 2026-12-13 22:40): same colours on the pads and the parts band
 function partMenuItems(at) { // a part's menu: its name, move/remove its start, or start a new part on the nearest 1
@@ -268,7 +268,7 @@ function showCtx(items, e) { while (items.length && !items[items.length - 1]) it
 function partsNow() { const p = (S.edit && S.edit.parts) || (S.info && S.info.mark && S.info.mark.parts) || []; return p.slice().sort((a, b) => a.b - b.b); }
 function partLabels(ps) { const n = {}; return ps.map((p) => { n[p.name] = (n[p.name] || 0) + 1; return ['Intro', 'Outro'].includes(p.name) ? p.name : `${p.name} ${n[p.name]}`; }); }
 function setParts(ps) { ps = ps.slice().sort((a, b) => a.b - b.b); S.edit.parts = ps; S.dirty = true;
-  const nx = ps.find((p) => p.b > 0); if (nx && S.warp) { const cur = M().section; if (!cur || Math.abs(+cur[0] - nx.b) > 0.01) S.edit.section = [nx.b, secAt(nx.b)]; }  // the part after 1.1.1 pins the grid (old Section)
+  const nx = ps.find((p) => p.b > 0); if (nx && S.warp) { const cur = M().section; if (!cur || Math.abs(+cur[0] - nx.b) > 0.01) S.edit.section = [nx.b, secAt(nx.b)]; }  // the part after The One pins the grid (old Section)
   draw(); updateHdr(); }
 const COLORS = { ful: '#0a0a0a', drm: '#ff2b2b', ton: '#ffd500', vox: '#22e05a', fill: '#7fb2ff' }; // vox green (Andy 2026-12-11)
 const TXTC = { ful: '#6aa6ff', drm: '#ff8080' }; // text tints of the stem colours, 4.5:1 on the dark greys (Impeccable check 2026-12-12)
@@ -383,10 +383,10 @@ function songState(x) { // which filter tab a song belongs to
 const startable = (r) => { const x = trayOf(r); return !x || (['waiting', 'failed'].includes(x.st) || (x.st === 'done' && (S.settings || {}).keepDone === 'Off')) && !isDamaged(x); };
 function startRels() { const lib = (S.lib || []).map((d) => d.rel); const t = libShown().map((d) => d.rel).filter((r) => (S.ticked || new Set()).has(r)); /* ticks count only on shown songs (ADR 0080) */ return (t.length ? t : lib).filter(startable); }
 function stepCell(x, k, raw) {
-  const c = (cls, txt, tip) => raw ? [cls, txt, tip] : `<span class="sc ${cls}" title="${tip}">${txt}</span>`, name = { grid: 'Grid', split: 'Split', drop: '1.1.1', clips: 'Clips', name: 'Name' }[k];
+  const c = (cls, txt, tip) => raw ? [cls, txt, tip] : `<span class="sc ${cls}" title="${tip}">${txt}</span>`, name = { grid: 'Grid', split: 'Split', drop: 'The One', clips: 'Clips', name: 'Name' }[k];
   if (!x) return c('', '·', name + ': not started');
   const v = (x.steps || {})[k];
-  if (k === 'drop' && x.st === 'done' && !x.reviewed && openTopics(x).some((t) => t === 'drop' || t === 'section')) return c('chk', 'CHECK', '1.1.1 or next part: needs your answer'); // only when the question is about it
+  if (k === 'drop' && x.st === 'done' && !x.reviewed && openTopics(x).some((t) => t === 'drop' || t === 'section')) return c('chk', 'CHECK', 'The One or next part: needs your answer'); // only when the question is about it
   if (k === 'name') return x.exported ? c('ok', '✓', 'Exported') : c('', '·', 'Not exported yet');
   if (v === 'ok') return c('ok', '✓', name + ': done');
   if (v === 'failed' || (x.st === 'failed' && !v && k === 'grid')) return c('bad', '✕', name + ': failed');
@@ -396,7 +396,8 @@ function stepCell(x, k, raw) {
 // Andy 2026-12-12 08:23-08:28: after the batch every song sits in Easy / Check / Hard (replaces ⚑ Unsure); saving moves it on
 const pileOf = (x) => x && x.st === 'done' && !x.reviewed ? (x.pile || ((x.flags || []).length ? 'check' : 'easy')) : null;
 const unsure = (x) => ['hard', 'check'].includes(pileOf(x));
-const pileWhy = (x) => (x.pile_why && x.pile_why.length ? x.pile_why : x.flags || []).join('; ');
+const oneTxt = (t) => String(t || '').replace(/\b[Tt]he (Drop|1\.1\.1)\b/g, 'The One').replace(/(?<![\d.])1\.1\.1(?![\d.])/g, 'The One').replace(/no clear The One/g, 'no clear One');  // old flags said Drop / 1.1.1 (Andy 22:59: "The One")
+const pileWhy = (x) => oneTxt((x.pile_why && x.pile_why.length ? x.pile_why : x.flags || []).join('; '));
 function renderTray() {
   S.trayMap = Object.fromEntries(S.tray.map((x) => [x.rel, x]));
   const lib = libShown(), run = S.job.running, tick = S.ticked || (S.ticked = new Set());
@@ -430,16 +431,16 @@ function renderTray() {
   tray.innerHTML = `<div id="tbar" style="display:flex;align-items:center;gap:10px;padding:9px 12px;flex-wrap:nowrap;position:relative">
     <span id="lsslot"></span><div class="ltabs" role="group" aria-label="Show">${tab('all', 'All')}${tab('waiting', 'Waiting')}${tab('answer', 'To answer', 'warn')}${tab('easy', 'Easy')}${tab('ready', 'Confirmed')}${tab('problems', 'Problems', 'bad')}${tab('fills', 'Fills to check', 'fill')}${tab('loops', 'Loops to check', 'fill')}${tab('auto', 'Re-fixed', 'fill')}${S.fixMap ? tab('fix', 'Would fix', 'fill') : ''}</div>${S.qs && S.qs.busy && S.qs.busy.running ? `<span class="mut" style="font-size:12px">${esc(S.qs.busy.step || 'Working')}${S.qs.busy.total ? ` (${S.qs.busy.done}/${S.qs.busy.total})` : ''}…</span>` : ''}${F === 'answer' && S.qs && S.qs.fix ? `<button class="tb go" id="qfixopen" title="What the app learned from your answers">See what it learned</button>` : ''}
     <div style="flex:1"></div>
-    ${F === 'easy' && S.easyScore ? `<span class="mut tbhint" style="font-size:11px" title="Songs you marked yourself that the app had put in Easy: right = its 1.1.1 was on your beat">${S.easyScore.of ? `Easy was right on ${S.easyScore.right} of ${S.easyScore.of} songs you marked` : 'No songs you marked are in Easy yet'}</span>` : ''}
+    ${F === 'easy' && S.easyScore ? `<span class="mut tbhint" style="font-size:11px" title="Songs you marked yourself that the app had put in Easy: right = its One was on your beat">${S.easyScore.of ? `Easy was right on ${S.easyScore.right} of ${S.easyScore.of} songs you marked` : 'No songs you marked are in Easy yet'}</span>` : ''}
     ${F === 'easy' && rows.length && !run ? `<button class="tb" id="confirmeasy" title="Confirms every Easy song in this list at once. Skim or preview a few first. Their fills and loops then wait in Fills to check / Loops to check.">Confirm all Easy (${rows.length})</button>` : ''}
     ${(F === 'fills' || F === 'loops') && rows.length ? `<span class="mut tbhint" style="font-size:11px" title="Keep, drag or delete the app's ${F === 'fills' ? 'fills' : 'loops'}, then Confirm: it counts as checked and opens the next one.">Keep, drag or delete, then Confirm</span>` : ''}
     ${F === 'problems' && cnt.damaged ? `<button class="tb" id="damagedcsv" title="A list of the damaged files to find fresh copies of">Download damaged list (${cnt.damaged})</button>` : ''}
     ${nTicked ? `<span class="mut" style="font-size:11px">${nTicked} ticked · <button class="ltab" id="untick" style="padding:0 4px">clear</button></span>` : ''}
     <button class="tb" id="rmsongs" title="Remove the ticked songs (or the selected one) and their stems from the library. Asks first; files move to a removed folder and can be put back" aria-label="Remove songs">🗑</button>
     <span id="actgrp" style="display:none"><button class="tb" id="startbtn" ${run || !nStart ? 'disabled' : ''} title="${nTicked ? 'Runs the ticked songs that are waiting' : 'Runs every waiting song in this folder (subfolders too)'}">Start extracting${nStart ? ' (' + nStart + ')' : ''}</button>
-    <button class="tb" id="moretools" aria-label="More" title="Update to today's 1.1.1, Find loops, Check keys, Export batch, Clear, Damaged list" style="min-width:30px">⋯</button></span></div>
+    <button class="tb" id="moretools" aria-label="More" title="Update to today's One, Find loops, Check keys, Export batch, Clear, Damaged list" style="min-width:30px">⋯</button></span></div>
     <div class="lbody" style="flex:1 1 auto;overflow:auto;--cols:${cols};--minw:${colMin(cw)}px">
-    <div class="lrow lhead"><span><input type="checkbox" id="tickall" ${allOn ? 'checked' : ''} aria-label="Tick all shown"></span><span class="pvh"><span class="pvin"><span title="Click a waveform to hear from that bar with the click. With the library framed: Space plays every marker, the pad keys (Q W E R / A S D F / Z X C V) play one, ↑ ↓ other song, 1 / 2 back / ahead 30 s, Esc stops.">Preview</span></span></span><span>Load</span>${hd('artist', 'Artist')}${hd('title', 'Title')}${hd('key', 'Key')}${hd('bpm', 'BPM')}${hd('start', 'Start')}${hd('feel', 'Feel')}<span class="sh" title="Beats and bars found">Grid</span><span class="sh" title="Stems made">Split</span><span class="sh" title="1.1.1 found (CHECK = needs your answer)">1.1.1</span><span class="sh" title="Warps and clips written">Clips</span><span class="sh" title="Exported with final names">Name</span><span id="reasonhd" data-sort="pile" title="The song's first open question. Click to sort: very unsure first">Question${S.lsort && S.lsort[0] === 'pile' ? (S.lsort[1] > 0 ? ' ▲' : ' ▼') : ''}</span><span style="position:relative">Tags<i class="colgrip" data-col="tags" title="Drag to resize"></i></span></div>
+    <div class="lrow lhead"><span><input type="checkbox" id="tickall" ${allOn ? 'checked' : ''} aria-label="Tick all shown"></span><span class="pvh"><span class="pvin"><span title="Click a waveform to hear from that bar with the click. With the library framed: Space plays every marker, the pad keys (Q W E R / A S D F / Z X C V) play one, ↑ ↓ other song, 1 / 2 back / ahead 30 s, Esc stops.">Preview</span></span></span><span>Load</span>${hd('artist', 'Artist')}${hd('title', 'Title')}${hd('key', 'Key')}${hd('bpm', 'BPM')}${hd('start', 'Start')}${hd('feel', 'Feel')}<span class="sh" title="Beats and bars found">Grid</span><span class="sh" title="Stems made">Split</span><span class="sh" title="The One found (CHECK = needs your answer)">The One</span><span class="sh" title="Warps and clips written">Clips</span><span class="sh" title="Exported with final names">Name</span><span id="reasonhd" data-sort="pile" title="The song's first open question. Click to sort: very unsure first">Question${S.lsort && S.lsort[0] === 'pile' ? (S.lsort[1] > 0 ? ' ▲' : ' ▼') : ''}</span><span style="position:relative">Tags<i class="colgrip" data-col="tags" title="Drag to resize"></i></span></div>
     ${S.libLoading ? '<div class="empty">Loading…</div>' : !S.folder ? '<div class="empty">Pick a folder on the left.</div>' : !rows.length ? (S.lq && S.lq.trim() ? `<div class="empty">No songs match "${esc(S.lq.trim())}" in this folder <button class="tb" id="lsclear">Clear</button></div>` : '<div class="empty">No songs here.</div>') : rows.map((d) => { const x = trayOf(d.rel);
       return `<div class="lrow ${S.song === d.rel ? 'cur' : ''} ${S.libRel === d.rel ? 'lsel' : ''} ${S.pv && S.pv.rel === d.rel ? 'pvrow' : ''}" data-rel="${esc(d.rel)}" title="${esc(d.name)}"><span><input type="checkbox" data-tick="${esc(d.rel)}" ${tick.has(d.rel) ? 'checked' : ''} aria-label="Tick ${esc(d.title)}"></span><span class="pvc"><canvas class="mini" data-mini="${esc(d.rel)}" title="Click to hear from this bar · Space: hear every marker · pad keys: that marker"></canvas></span><span class="lkcell"><button class="tb ldbtn" title="Load this song into the waveform view (Enter)">Load</button><button class="lkbtn ${d.locked ? 'on' : ''}" data-lock="${esc(d.rel)}" title="${d.locked ? 'Locked: nothing can change it. Click (or L) to unlock' : 'Lock this song (L)'}" aria-label="Lock">${lockSvg(d.locked)}</button></span><span title="${esc(d.artist)}">${esc(d.artist)}</span><span title="${esc(d.title)}">${esc(d.title)}</span><span>${d.key ? `<span class="key">${esc(d.key)}</span>` : ''}</span><span class="bpm">${d.bpm ? (+d.bpm).toFixed(1) : ''}</span><span class="mut" title="How the song starts">${esc(START_TYPES[x && x.opening] || '')}</span><span class="mut" title="The feel the grid is set up for">${esc(FEELS[x && x.feel] || '')}</span>${STEPS.map((k) => stepCell(x, k)).join('')}<span title="${esc(x ? (x.flags || []).join('\n') : '')}">${why(x)}</span><span class="tags" title="${esc((d.tags || []).join(', '))}">${esc((d.tags || []).join(' · '))}</span></div>`; }).join('')}</div>`;
   tray.querySelectorAll('canvas.mini').forEach((c) => { const o = oldMini[c.dataset.mini]; if (o) { c.replaceWith(o); delete oldMini[c.dataset.mini]; } });
@@ -467,10 +468,10 @@ function fitCols() {
 }
 function colsFor(c) { const h = colHidden(); return ['26px', 'minmax(180px,1fr)', '82px', `minmax(${Math.min(90, c.artist)}px,${c.artist}px)`, `minmax(${Math.min(140, c.title)}px,${c.title}px)`, h.includes('key') ? '' : c.key + 'px', h.includes('bpm') ? '' : c.bpm + 'px', h.includes('start') ? '' : c.start + 'px', h.includes('feel') ? '' : c.feel + 'px', h.includes('steps') ? '' : STEP_COLS.join(' '), S.reasonW + 'px', h.includes('tags') ? '' : `minmax(${Math.min(40, c.tags)}px,${c.tags}px)`].filter(Boolean).join(' '); }
 // Short wording for the one-line Reason column; the full text is on hover
-function shortFlags(f) { return (f || []).map((t) => t
+function shortFlags(f) { return (f || []).map((t) => oneTxt(t)
   .replace(/^tempo: tempo mismatch: beat this ([\d.]+) vs name ([\d.]+).*/i, (m, a, b) => `BPM ${(+a).toFixed(1)}, name ${(+b).toFixed(1)}`)
-  .replace(/^tempo: /i, '').replace(/^finders disagree on the (Drop|1\.1\.1)$/i, '1.1.1 unsure').replace(/^(Drop|1\.1\.1) is a guess$/i, '1.1.1 guessed').replace(/^Drop\b/, '1.1.1')
-  .replace(/^tempo at (?:Drop|1\.1\.1) ([\d.]+) vs ([\d.]+)$/i, '1.1.1 tempo $1/$2').replace(/^lots of drift markers$/i, 'drifts')
+  .replace(/^tempo: /i, '').replace(/^finders disagree on the (Drop|1\.1\.1)$/i, 'The One unsure').replace(/^(Drop|1\.1\.1) is a guess$/i, 'The One guessed').replace(/^Drop\b/, 'The One')
+  .replace(/^tempo at (?:Drop|1\.1\.1) ([\d.]+) vs ([\d.]+)$/i, 'The One tempo $1/$2').replace(/^lots of drift markers$/i, 'drifts')
   .replace(/^key: MIK (\S+) vs Keysh (\S+).*/i, 'key $1 or $2?')
   .replace(/^can't decode the audio.*/i, "damaged: can't decode audio").replace(/["']?\/(Volumes|Users)\/[^"']*["']?/g, '…')
   .replace(/^(.{70}).+/, '$1…')).join(' · '); }
@@ -498,13 +499,13 @@ function placeLoopsBtn() { // the preview moved to the left (Andy 23:43): the lo
     const gb = g.getBoundingClientRect(); btn.style.top = (gb.top + gb.height / 2 - bar.top) + 'px'; } }  // same line as Start, even when the toolbar wraps
 async function makeLoops() { const tk = [...(S.ticked || [])]; if (!confirm(`Find loop1/loop2 for ${tk.length ? tk.length + ' ticked' : 'the finished'} songs? Each song gets loop boxes; confirmed songs go in Loops to check, and Cut fills and loops makes the files once they're checked.`)) return;
   try { const r = await api('/api/sections', tk.length ? { rels: tk } : {}); toast(`Finding loops for ${r.songs} songs.`, 4000); refreshTray(); } catch (x) { toast(x.message); } }
-async function replaceSaved() { if (!confirm("Update these songs to today's 1.1.1? Their 1.1.1, parts and warp move to what today's finders pick; old warps are kept. Confirmed songs never change.")) return;
+async function replaceSaved() { if (!confirm("Update these songs to today's One? Their One, parts and warp move to what today's finders pick; old warps are kept. Confirmed songs never change.")) return;
   const r = await api('/api/replace-saved', S.folder ? { prefix: S.folder.replace(/\/?$/, '/') } : {}); if (r.error) return toast(r.error, 5000); toast(`Updating ${r.n} songs…`, 5000); S.trayKey = null; return refreshTray(); }
 function moreTools(b) {
   const done = S.tray.some((x) => x.st === 'done'), nDone = S.tray.filter((x) => x.st === 'done' && !x.exported).length, run = S.job.running;
   const nOld = S.tray.filter((x) => x.saved_off && !x.reviewed && (!S.folder || x.rel.startsWith(S.folder.replace(/\/?$/, '/')))).length;
-  const items = [[`Update ${nOld} to today's 1.1.1`, !run && nOld, replaceSaved], ['Find loop1/loop2', !run && done, makeLoops], ['Check keys', !run && done, async () => { if (!confirm('Check the keys of the finished songs? About 5 s a song; names don\'t change until Export.')) return; try { const r = await api('/api/keycheck', {}); toast(`Checking ${r.songs} keys. Unsure ones get ⚑.`, 5000); refreshTray(); } catch (x) { toast(x.message); } }],
-    ['Sort earlier songs into piles', !run && S.tray.some((x) => x.st === 'done' && !x.reviewed && !x.pile), async () => { const n = S.tray.filter((x) => x.st === 'done' && !x.reviewed && !x.pile && (!S.folder || x.rel.startsWith(S.folder.replace(/\/?$/, '/')))).length; if (!confirm(`Sort ${n} songs finished before the piles into Easy / Check / Hard? Their warps and markers don't change; where today's finder hears another 1.1.1, it becomes a choice to tap.`)) return; try { const r = await api('/api/judge-piles', S.folder ? { prefix: S.folder.replace(/\/?$/, '/') } : {}); toast(`Sorting ${r.n} songs.`, 4000); refreshTray(); } catch (x) { toast(x.message); } }],
+  const items = [[`Update ${nOld} to today's One`, !run && nOld, replaceSaved], ['Find loop1/loop2', !run && done, makeLoops], ['Check keys', !run && done, async () => { if (!confirm('Check the keys of the finished songs? About 5 s a song; names don\'t change until Export.')) return; try { const r = await api('/api/keycheck', {}); toast(`Checking ${r.songs} keys. Unsure ones get ⚑.`, 5000); refreshTray(); } catch (x) { toast(x.message); } }],
+    ['Sort earlier songs into piles', !run && S.tray.some((x) => x.st === 'done' && !x.reviewed && !x.pile), async () => { const n = S.tray.filter((x) => x.st === 'done' && !x.reviewed && !x.pile && (!S.folder || x.rel.startsWith(S.folder.replace(/\/?$/, '/')))).length; if (!confirm(`Sort ${n} songs finished before the piles into Easy / Check / Hard? Their warps and markers don't change; where today's finder hears another One, it becomes a choice to tap.`)) return; try { const r = await api('/api/judge-piles', S.folder ? { prefix: S.folder.replace(/\/?$/, '/') } : {}); toast(`Sorting ${r.n} songs.`, 4000); refreshTray(); } catch (x) { toast(x.message); } }],
     ['Rename the files…', !run && exportRels().length, () => ask('export')],
     ['Clear the list of finished runs', !run, async () => { const rels = S.tray.filter((x) => x.st === 'done' && !unsure(x) && !x.auto).map((x) => x.rel);
       if (!rels.length) return toast('No finished, unflagged songs to clear.');
@@ -513,7 +514,7 @@ function moreTools(b) {
     ['Download damaged list', true, () => { location.href = '/api/damaged.csv'; }]];
   // Andy 23:49: two plain groups, only what can run now; the damaged list lives in the Problems tab
   const nFin = S.tray.filter((x) => x.st === 'done').length, nClear = S.tray.filter((x) => x.st === 'done' && !unsure(x) && !x.auto).length, pl = (n) => `${n} song${n === 1 ? '' : 's'}`;
-  const named = { [`Update ${nOld} to today's 1.1.1`]: `Update ${pl(nOld)} to today's 1.1.1`, 'Find loop1/loop2': `Find loop1/loop2 (${pl(nFin)})`, 'Check keys': `Check keys (${pl(nFin)})`,
+  const named = { [`Update ${nOld} to today's One`]: `Update ${pl(nOld)} to today's One`, 'Find loop1/loop2': `Find loop1/loop2 (${pl(nFin)})`, 'Check keys': `Check keys (${pl(nFin)})`,
     'Sort earlier songs into piles': 'Sort earlier songs into piles', 'Rename the files…': `Rename the files… (${pl(exportRels().length)})`, 'Clear the list of finished runs': `Clear done songs from the list (${pl(nClear)})` };
   const groups = [['Fix songs', [0, 1, 2, 3]], ['Finish', [4, 5]]];
   const m = $('#ctx'); m.innerHTML = groups.map(([g, ix]) => { const ok = ix.filter((i) => items[i][1] && !(i === 5 && !nClear)); return ok.length ? `<div class="ctxh">${g}</div>` + ok.map((i) => `<button data-i="${i}">${esc(named[items[i][0]] || items[i][0])}</button>`).join('') : ''; }).join('') || '<div class="ctxh">Nothing to do right now</div>';
@@ -587,7 +588,7 @@ async function pickIntroKind(b) { const mk = S.info.mark || (S.info.mark = {}), 
 // Andy 07:14: a note on the song, or on any marker it has (kept with his answers, so the finders can learn from them)
 function notesBtn() { if (!S.info) return ''; const n = (S.info.mark || {}).notes || {}, k = Object.keys(n).length;
   return `<button class="tb q" id="notesbtn" title="${k ? esc(Object.entries(n).map(([a, v]) => a + ': ' + v).join('\n')) : 'Add a note about the song or any marker'}">✎ Notes${k ? ' (' + k + ')' : ''}</button>`; }
-function noteTargets() { const m = M(), t = [['song', 'Song']]; t.push(['drop', '1.1.1']);
+function noteTargets() { const m = M(), t = [['song', 'Song']]; t.push(['drop', 'The One']);
   if (introBeat() != null) t.push(['intro', 'Intro']); if (pickupBeat() != null) t.push(['pickup', 'Pickup']);
   for (const g of regions()) t.push([g.id, ({ secA: 'loop1', secB: 'loop2' })[g.id] || (g.id[0] === 'f' ? 'Fill ' + g.id.slice(1) : g.id)]);
   const n = m.notes || {}; for (const k of Object.keys(n)) if (!t.some((x) => x[0] === k)) t.push([k, k]); return t; }
@@ -628,7 +629,7 @@ async function pickType(b) { const x = trayOf(S.song), cur = x && x.opening, m =
   const r = b.getBoundingClientRect(); m.style.left = r.left + 'px'; m.style.top = r.bottom + 4 + 'px'; m.style.display = 'block';
   m.onclick = async (e) => { const t = e.target.closest('[data-ty]'); if (!t) return; m.style.display = 'none'; m.onclick = null;
     try { await api('/api/song/type', { rel: S.song, type: t.dataset.ty }); b.textContent = START_TYPES[t.dataset.ty]; if (x) x.opening = t.dataset.ty; toast(`Start type: ${START_TYPES[t.dataset.ty]}. Its markers teach that lesson.`); refreshQs().then(() => { S.learnKey = null; learnTray(); }); } catch (y) { toast(y.message); } }; }
-const TOPIC_WHAT = { drop: 'where the 1.1.1 is', section: 'where the next part starts', tempo: 'the tempo', feel: 'the tempo', count: 'the count', meter: 'the count', restart: 'where the 1 moves', key: 'the key' };
+const TOPIC_WHAT = { drop: 'where The One is', section: 'where the next part starts', tempo: 'the tempo', feel: 'the tempo', count: 'the count', meter: 'the count', restart: 'where the 1 moves', key: 'the key' };
 const KIND_WORDS = { full: 'songs where the band plays from the start', drums: 'songs that start with drums', band: 'songs that start with the band, no drums', quiet: 'songs with a quiet intro', nodrums: 'songs with no drums' };
 function lessonWhat(tk) { const tp = String(tk).split(':')[1]; return TOPIC_WHAT[tp] || tp; }
 function lessonKind(tk) { const op = String(tk).split(':')[0], y = S.qs && S.qs.types && S.qs.types[tk]; return KIND_WORDS[op] || (y ? String(y.label).split(' · ')[0].toLowerCase() : op + ' songs'); }
@@ -636,13 +637,13 @@ function lessonList(T, curTk) { // ADR 0082 item 9: every lesson in the folder, 
   const ks = Object.keys(T || {}).filter((k) => !/^regions:/.test(k) && !/:key$/.test(k) && ((T[k].size || 0) + (T[k].answered || 0)) > 0);
   if (ks.length < 2) return ''; const per = 5, done = (y) => !(y.size || 0) && (y.answered || 0) > 0;
   ks.sort((a, b) => (done(T[a]) - done(T[b])) || ((T[b].size || 0) - (T[a].size || 0)));
-  const left = ks.filter((k) => !done(T[k])).length, tp = (k) => ({ drop: '1.1.1', section: 'Next part', intro: 'Intro', pickup: 'Pickup', tempo: 'Tempo', feel: 'Tempo', count: 'Count', meter: 'Count', restart: '1 moved' }[k.split(':')[1]] || k.split(':')[1]);
+  const left = ks.filter((k) => !done(T[k])).length, tp = (k) => ({ drop: 'The One', section: 'Next part', intro: 'Intro', pickup: 'Pickup', tempo: 'Tempo', feel: 'Tempo', count: 'Count', meter: 'Count', restart: '1 moved' }[k.split(':')[1]] || k.split(':')[1]);
   const ty = (k) => START_TYPES[k.split(':')[0]] || String(T[k].label).split(' · ')[0].replace(/ songs?$/i, '');
   return `<div class="trlab">${left} lesson${left === 1 ? '' : 's'} left</div>` + ks.map((k) => { const y = T[k], got = Math.max(0, Math.min(per, (y.answered || 0) - ((y.next_at || per) - per)));
     return `<div class="trpick" style="${k === curTk ? 'color:#eee' : 'color:#888'}">${done(y) ? '✓' : k === curTk ? '▸' : '&nbsp;&nbsp;'} ${esc(tp(k))} · ${esc(ty(k).toLowerCase())}${done(y) ? '' : ` <span class="mut">${got} of ${per}</span>`}</div>`; }).join(''); }
-function songTeaches() { // ADR 0082 item 10: 1.1.1 and fills teach now; Section, Pickup and Intro are kept for later
+function songTeaches() { // ADR 0082 item 10: The One and fills teach now; Section, Pickup and Intro are kept for later
   const m = (S.info && S.infoRel === S.song) ? M() : null; if (!m) return '';
-  const now = ['1.1.1'].concat(m.fill || (m.fills && m.fills.length) ? ['Fill'] : []), later = [];
+  const now = ['The One'].concat(m.fill || (m.fills && m.fills.length) ? ['Fill'] : []), later = [];
    if (m.intro && m.intro !== 'none' && m.intro !== 'pickup' && m.intro_time != null) later.push('Intro'); if (m.pickup_time != null) later.push('Pickup');
   return `<div class="trsub" style="margin-top:6px">This song teaches: <b style="color:#ddd">${now.join(', ')}</b>${later.length ? ` · Saved for later: ${later.join(', ')}` : ''}</div>`; }
 function libSize() { const lib = S.lib || [], b = S.libBytes; if (!S.folder || !lib.length) return '';
@@ -667,7 +668,7 @@ function renderJob() {
   const pct = j.total ? Math.round(100 * j.done / j.total) : 0;
   const teach = j.running && j.step === 'Teach' && j.teach;
   const batt = j.running && j.battery ? '<span style="color:#ff9b9b" title="The run stops if the battery dies; it picks up again when the app restarts">On battery: plug in the Mac</span>' : '';
-  $('#jobline').innerHTML = teach ? `<span style="color:#7fd1ff">Waiting for you to teach: ${Object.entries(j.teach.groups).map(([g, v]) => esc(g) + ' (' + v.count + ')').join(', ')}. Open Beat finder, pick the group, mark its 5 songs, Fit, then Apply to the group.</span>${batt}<div style="flex:1"></div><button class="tb" id="teachopen">Beat finder</button><button class="tb" id="teachgo" title="Run these groups' 1.1.1s with the current numbers">Continue without teaching</button><button class="tb" id="logbtn">Log</button>`
+  $('#jobline').innerHTML = teach ? `<span style="color:#7fd1ff">Waiting for you to teach: ${Object.entries(j.teach.groups).map(([g, v]) => esc(g) + ' (' + v.count + ')').join(', ')}. Open Beat finder, pick the group, mark its 5 songs, Fit, then Apply to the group.</span>${batt}<div style="flex:1"></div><button class="tb" id="teachopen">Beat finder</button><button class="tb" id="teachgo" title="Run these groups' Ones with the current numbers">Continue without teaching</button><button class="tb" id="logbtn">Log</button>`
     : j.running ? `<span class="jtxt" style="color:#ffd27a" title="${esc(j.step + ' · ' + j.song)}">${esc(j.kind === 'export' ? 'Exporting' : j.kind === 'group' ? 'Grouping' : j.kind === 'keys' ? 'Checking keys' : j.kind === 'sections' ? 'Cutting loops' : /split|modal|upload/i.test(j.step || '') ? 'Extracting' : 'Analyzing')}${j.folder ? ' ' + esc(j.folder.split('/').pop()) : ''} · ${esc(j.step)} · ${esc(j.song)}</span>${j.folder && j.folder !== (S.folder || '').replace(/\/$/, '') ? `<button class="tb" id="jobopen" data-fo="${esc(j.folder)}" title="Open the folder this run is working on">Open folder</button>` : ''}${batt}<div class="bar"><div style="width:${pct}%"></div></div><span class="jcnt">${j.done}/${j.total}</span>${j.kind === 'export' ? '' : j.step === 'Stopping' ? '<span class="mut">Stopping…</span>' : '<button class="tb" id="jobstop" title="Stop now. Songs not finished go back to Waiting (nothing is left half written); Start picks them up." aria-label="Stop">✕</button>'}<div style="flex:1"></div><button class="tb" id="logbtn">Log</button>`
     : j.error ? `<span style="color:#ff9b9b">Stopped: ${esc(j.error)}</span><div style="flex:1"></div><button class="tb" id="logbtn">Log</button>`
     : j.refix ? `<span style="color:#7fb2ff">Re-fixed ${j.refix.n} song${j.refix.n === 1 ? '' : 's'} like ${esc(j.refix.lesson)}.</span><button class="tb" id="refixshow">Show</button><button class="tb" id="refixundo" title="Put those songs back as they were">Undo</button><div style="flex:1"></div><button class="tb" id="logbtn">Log</button>`
@@ -682,7 +683,7 @@ $('#jobline').addEventListener('click', async (e) => {
   if (e.target.id === 'refixshow') { S.lfilter = 'auto'; S.trayKey = null; renderTray(); return; }
   if (e.target.id === 'refixundo') { try { const r = await api('/api/refix/undo', { id: S.job.refix.id }); toast(`Put back ${r.undone} songs.`); refreshTray(); } catch (x) { toast(x.message); } return; }
   if (e.target.id === 'jobopen') { openFolder(e.target.dataset.fo); return; }
-  if (e.target.id === 'teachgo') { if (confirm('Run the 1.1.1s for the groups not taught yet with the current numbers?')) { await api('/api/batch/continue', {}); refreshTray(); } return; }
+  if (e.target.id === 'teachgo') { if (confirm('Run the Ones for the groups not taught yet with the current numbers?')) { await api('/api/batch/continue', {}); refreshTray(); } return; }
   if (e.target.id === 'undobtn') { try { const r = await api('/api/undo-export', {}); toast(`Put back ${r.restored} names.`); refreshTray(); } catch (x) { toast(x.message); } }
 });
 
@@ -701,7 +702,7 @@ function openTopics(x) { // same reading as the server's topics_of, minus what h
   for (let w of (x.pile_why || []).concat(x.flags || [])) { w = w.toLowerCase();
     if (w.includes('12/8') || w.includes('in 4 or in 3')) got.add('meter'); else if (w.startsWith('1 moved')) got.add('restart'); else if (w.startsWith('key')) got.add('key');
     else if (w.includes('tempo') || w.includes('70 or 140') || (w.includes('half') && w.includes('double'))) got.add('tempo');
-    else if (w.startsWith('section')) got.add('section'); else if (w.includes('drop') || w.includes('1.1.1') || w.startsWith('count')) got.add('drop'); }
+    else if (w.startsWith('section')) got.add('section'); else if (w.includes('drop') || w.includes('1.1.1') || w.includes('the one') || w.startsWith('count')) got.add('drop'); }
   return TOPICS_JS.filter((t) => got.has(t) && !(x.asked || []).includes(t));
 }
 function qText(x) { // the Question column: the song's first open question in plain words, "+N" for the rest
@@ -709,7 +710,7 @@ function qText(x) { // the Question column: the song's first open question in pl
   const t = ts[0], d = (S.lib || []).find((y) => y.rel === x.rel) || {}, bpm = +d.bpm || 0;  // ADR 0081: the same words as the song view's strip
   const txt = t === 'meter' ? 'Feel: straight, shuffle, 12/8 or 3?' : t === 'restart' ? '1 moved?'
     : t === 'tempo' ? (bpm ? `Tempo: ${Math.round(bpm)} or ${Math.round(bpm >= 100 ? bpm / 2 : bpm * 2)}?` : 'Tempo?')
-    : t === 'drop' ? '1.1.1?' : t === 'section' ? 'Next part?' : t === 'intro' ? 'Intro?' : t === 'pickup' ? 'Pickup?' : 'Key?';
+    : t === 'drop' ? 'The One?' : t === 'section' ? 'Next part?' : t === 'intro' ? 'Intro?' : t === 'pickup' ? 'Pickup?' : 'Key?';
   return (ts.length > 1 ? `1 of ${ts.length} · ` : '') + txt;
 }
 function qNotes() { // "your answers kept the current settings": said once, no stop
@@ -738,12 +739,12 @@ function qBarHtml() {
   const q = S.q;
   if ((!q || q.rel !== S.song) && isCheckSong(S.song)) return `<span class="qask" title="A check song: the app is sure of it, so it tests the default for its type. Play it with the click; Confirm if its markers are right, or drag the wrong one first. Enter: confirm"><b>Check:</b><span class="mut">markers right? drag the wrong one, then Confirm</span></span>`;
   if (!q || q.rel !== S.song) return '';
-  const short = q.topic === 'drop' ? '1.1.1?' : q.topic === 'section' ? 'Next part?' : q.topic === 'intro' ? 'Intro?' : q.topic === 'pickup' ? 'Pickup?' : q.topic === 'tempo' ? 'Tempo?' : q.topic === 'meter' ? 'Feel?' : q.topic === 'restart' ? '1 moved?' : 'Key?';
+  const short = q.topic === 'drop' ? 'The One?' : q.topic === 'section' ? 'Next part?' : q.topic === 'intro' ? 'Intro?' : q.topic === 'pickup' ? 'Pickup?' : q.topic === 'tempo' ? 'Tempo?' : q.topic === 'meter' ? 'Feel?' : q.topic === 'restart' ? '1 moved?' : 'Key?';
   const tip = `${q.q}\nKeys 1 2${q.topic === 'drop' || q.topic === 'section' ? ' hear the marker and the other guess' : ' 3 hear, ⌘1 ⌘2 pick'} · Enter: ${q.left ? `next question (${q.left} more)` : 'confirm and open the next song'}`;
   if (q.answered) return `<span class="qask done"><b>${esc(q.answered.what || short.replace('?', ''))}</b><span>${esc(q.answered.say || q.answered.pick)} ✓</span></span>`;
   const L = 'ABCD', btn = (k, t, label, extra, tip) => `<button class="tb qpick ${S.qHeard === k ? 'on' : ''}" data-k="${k}" data-t="${t}" ${extra || ''} title="${tip}. Click or ${L.indexOf(k) + 1} to hear it, ⌘-click or ⌘${L.indexOf(k) + 1} to pick it">${label}</button>`;
   let body = '';
-  if (q.topic === 'drop' || q.topic === 'section') body = `<span class="mut">drag the ${q.topic === 'drop' ? '1.1.1' : 'next part start'} if it's wrong</span>`;
+  if (q.topic === 'drop' || q.topic === 'section') body = `<span class="mut">drag the ${q.topic === 'drop' ? 'The One' : 'next part start'} if it's wrong</span>`;
   else if (q.topic === 'intro' || q.topic === 'pickup') body = `<span class="mut">${esc(q.q)}</span>`;
   else if (q.topic === 'meter') {
     body = btn('A', q.opts[0], 'Straight', 'data-rate="1"', `Straight 4 at ${q.bpm.toFixed(0)} BPM, bars of 4`)
@@ -768,7 +769,7 @@ async function qAnswer(pick, value, q = S.q, say) {
   const r = await api('/api/questions/answer', { rel: q.rel, pick, value, prefix: qPrefix(), topic: q.topic });
   if (r.error) return toast(r.error, 5000);
   if (!q.answered && q.topic !== 'key') q.answered_in_type = (q.answered_in_type || 0) + 1; // the dots fill at once
-  q.answered = { pick, say: say || qSay(q, pick), what: { drop: '1.1.1', section: 'Next part', intro: 'Intro', pickup: 'Pickup', tempo: 'Tempo', meter: 'Feel', restart: '1 moved', key: 'Key' }[q.topic] }; q.left = (r.left || []).length; if (S.song === q.rel) { S.qSeq = (S.qSeq || 0) + 1; S.q = q; } // a reload still on its way would show the old question again
+  q.answered = { pick, say: say || qSay(q, pick), what: { drop: 'The One', section: 'Next part', intro: 'Intro', pickup: 'Pickup', tempo: 'Tempo', meter: 'Feel', restart: '1 moved', key: 'Key' }[q.topic] }; q.left = (r.left || []).length; if (S.song === q.rel) { S.qSeq = (S.qSeq || 0) + 1; S.q = q; } // a reload still on its way would show the old question again
   const x = trayOf(q.rel); if (x) x.asked = [...new Set([...(x.asked || []), q.topic])];
   if (r.learning) S.qLearning = r.learning;
   if (((q.topic === 'meter' && pick !== 'A') || q.topic === 'restart') && S.song === q.rel) await openSong(q.rel, true);  // re-gridded at the felt beat, or re-found in 3
@@ -795,7 +796,7 @@ async function fixWait() {
   S.qLearning = null; return S.qs && S.qs.fix;
 }
 // what Fix them would do to one song, in bars (Andy 01:55)
-function fixMove(c) { const what = c.topic === 'section' ? 'Next part' : '1.1.1', u = (v) => (typeof v === 'number' ? v.toFixed(2) + ' s' : v);
+function fixMove(c) { const what = c.topic === 'section' ? 'Next part' : 'The One', u = (v) => (typeof v === 'number' ? v.toFixed(2) + ' s' : v);
   if (c.old == null) return `${what} added`; if (c.bars == null) return `${u(c.old)} → ${u(c.new)}${c.unit ? ' ' + c.unit : ''}`;
   const b = Math.abs(c.bars), n = b < 1 ? 'less than a bar' : `${Math.round(b)} bar${Math.round(b) === 1 ? '' : 's'}`; return `${what} ${n} ${c.bars > 0 ? 'later' : 'earlier'}`; }
 // ADR 0081: the learn tray is always open. Folder status on top; then what to answer next, the type being learned and
@@ -805,7 +806,7 @@ function checkKeys() { if (!confirm('Check the keys of the finished songs? About
 async function cutRegions() { const pf = S.folder ? S.folder.replace(/\/?$/, '/') : ''; if (!confirm('Cut the fill and loop files of every confirmed song here whose fills and loops are checked?')) return;
   try { const r = await api('/api/cut-regions', { prefix: pf }); toast(`Cutting fills and loops for ${r.songs} songs.`, 4000); refreshTray(); } catch (x) { toast(x.message); } }
 // UI audit item 6 (Andy 20:44-20:47): the Tuning tab, every finder's score per kind of song, with Ask 5 more / Reset learnings
-const TUNE_ROWS = [['drop', '1.1.1'], ['parts', 'Parts (starts and names)'], ['section', 'Next part after 1.1.1'], ['intro', 'Intro'], ['pickup', 'Pickup'], ['fills', 'Fills']];
+const TUNE_ROWS = [['drop', 'The One'], ['parts', 'Parts (starts and names)'], ['section', 'Next part after The One'], ['intro', 'Intro'], ['pickup', 'Pickup'], ['fills', 'Fills']];
 const kindName = (k) => { const [o, f] = k.split('|'); return `${START_TYPES[o] || (o === 'other' ? 'Other start' : o)} · ${FEELS[f] || f}`; };
 async function loadTuning() { try { S.tuning = await api('/api/tuning/overview?prefix=' + encodeURIComponent(qPrefix())); } catch (x) { S.tuning = { error: x.message }; } S.learnKey = null; learnTray(); }
 function tuneState(right, of, quiet, need, last) { return quiet ? ['Quiet', 'q'] : of >= last ? ['Asking', 'a'] : ['Learning', 'l']; }
@@ -841,7 +842,7 @@ function learnTray() {
   const sn = (rel) => { const d = lib.find((y) => y.rel === rel); return d && d.artist ? `${d.artist} – ${d.title}` : qName(rel); };
   const link = (rel, cls) => `<a href="#" class="trsong ${cls || ''}" data-rel="${esc(rel)}" title="${esc(sn(rel))}: open it in the waveform">${esc(sn(rel))}</a>`;
   const tv = S.trView === 'tuning';
-  let h = `<div class="trtop"><span class="trtitle trtabs"><button class="trtab ${tv ? '' : 'on'}" data-trv="analyze">Analyze</button><button class="trtab ${tv ? 'on' : ''}" data-trv="tuning">Tuning</button></span><button class="tb" id="trcog" title="Settings">⚙ Settings</button><button class="tb" id="trmore" title="More: Update to today's 1.1.1, Sort into piles, Clear, Damaged list" aria-label="More">⋯</button></div>`;
+  let h = `<div class="trtop"><span class="trtitle trtabs"><button class="trtab ${tv ? '' : 'on'}" data-trv="analyze">Analyze</button><button class="trtab ${tv ? 'on' : ''}" data-trv="tuning">Tuning</button></span><button class="tb" id="trcog" title="Settings">⚙ Settings</button><button class="tb" id="trmore" title="More: Update to today's One, Sort into piles, Clear, Damaged list" aria-label="More">⋯</button></div>`;
   if (!S.folder) h += '<div class="mut">Pick a folder on the left.</div>';
   else if (tv) h += '<div class="tuning">' + tuningHtml() + '</div>';
   else if (!lib.length) h += '<div class="mut">No songs in this folder.</div>';
@@ -864,7 +865,7 @@ function learnTray() {
     if (cur === 4) {  // ADR 0082 item 17: the songs to answer, each with its question, ticked when answered
       const ix = Object.fromEntries(((S.qs && S.qs.order) || []).map((r, i) => [r, i])), list = lib.filter((d, i) => st[i] === 'answer').sort((x, y) => (ix[x.rel] ?? 1e9) - (ix[y.rel] ?? 1e9));
       const nowRel = (list.find((d) => d.rel === S.song) || list[0] || {}).rel;
-      const QS = { drop: '1.1.1?', section: 'Next part?', intro: 'Intro?', pickup: 'Pickup?', tempo: 'Tempo?', meter: 'Feel?', restart: '1 moved?', key: 'Key?' };
+      const QS = { drop: 'The One?', section: 'Next part?', intro: 'Intro?', pickup: 'Pickup?', tempo: 'Tempo?', meter: 'Feel?', restart: '1 moved?', key: 'Key?' };
       const qOf = (rel) => QS[openTopics(trayOf(rel))[0]] || '';
       const answered = (S.answeredHere || []).filter((r) => r.startsWith(S.folder.replace(/\/?$/, '/')) && !list.some((d) => d.rel === r));
       const ttl = (rel) => { const d = lib.find((y) => y.rel === rel); return d && d.title ? d.title : sn(rel); };
@@ -918,7 +919,7 @@ function learnTray() {
 function fixClose() { const o = $('#fixtray'); o.onclick = null; S.fixOpen = null; S.learnKey = null; S.fixMap = null; if (S.lfilter === 'fix') S.lfilter = S.lfilterPrev || 'answer'; S.trayKey = null; renderTray(); learnTray(); fitCols(); drawMinis(); if (S.full) draw(); }
 function fixBox(tk, then) {
   const y = S.qs.types[tk], x = y.result || {}, unit = (v) => v == null ? '–' : typeof v === 'number' && x.topic !== 'tempo' ? v.toFixed(2) + ' s' : v + (x.topic === 'tempo' ? ' BPM' : '');
-  const what = x.topic === 'section' ? 'Next part' : '1.1.1', timed = x.topic === 'drop' || x.topic === 'section';
+  const what = x.topic === 'section' ? 'Next part' : 'The One', timed = x.topic === 'drop' || x.topic === 'section';
   // Andy 01:55: say it musically. Each move in the song's own bars, grouped by how far it goes.
   const mv = fixMove;
   const grp = (c) => !timed || c.bars == null ? 0 : Math.abs(c.bars) <= 1 ? 1 : Math.abs(c.bars) <= 8 ? 2 : 3;
@@ -962,7 +963,7 @@ document.addEventListener('click', async (e) => {
     if (S.q.topic === 'drop' || S.q.topic === 'section') return reviewPlay(+pk.dataset.t); S.clickBar = +(pk.dataset.bar || 4); return qPlay(+pk.dataset.t, +(pk.dataset.rate || 1)); }
   pk._pick = false; stop(); clearTimeout(S.qTimer); const k = pk.dataset.k, v = +pk.dataset.t, q0 = S.q;
   if (q0.topic === 'drop') { if (k !== 'A' || Math.abs(v - dropTime()) > 0.02) { S.edit.drop = v; S.edit.regrid = true; S.dirty = true; S.cursor = null; await autoGrid(); S.cursor = 0; S.sel = 'drop'; draw(); updateHdr(); } }
-  else if (q0.topic === 'section') { const d = dropTime(), kb = Math.round((beatAt(v) - beatAt(d)) / barLen()) * barLen(); if (kb < barLen()) return toast('That spot is less than a bar after the 1.1.1.');
+  else if (q0.topic === 'section') { const d = dropTime(), kb = Math.round((beatAt(v) - beatAt(d)) / barLen()) * barLen(); if (kb < barLen()) return toast('That spot is less than a bar after The One.');
     S.edit.section = [kb, v]; S.dirty = true; draw(); updateHdr(); await autoGrid(); }
   else if (q0.topic === 'tempo' && k === 'B') { S.edit.half = q0.alt === 'half'; S.edit.regrid = true; S.dirty = true; await saveSong(true, true); }  // re-grid only: answering never confirms
   await qAnswer(k, q0.topic === 'tempo' || q0.topic === 'meter' ? k : q0.topic === 'restart' ? q0.restart : v, q0);
@@ -1001,7 +1002,7 @@ addEventListener('keydown', async (e) => {
   if (['1', '2', '3'].includes(k) && c.length) {
     e.preventDefault(); const t = c[+k - 1]; if (t == null) return toast(`There's no guess ${'ABC'[+k - 1]} on this song.`);
     if (Math.abs(t - dropTime()) > 0.02) { S.edit.drop = t; S.edit.regrid = true; S.dirty = true; S.cursor = null; await autoGrid(); S.cursor = 0; S.sel = 'drop'; draw(); updateHdr(); }
-    reviewPlay(t); toast(`1.1.1 on guess ${'ABC'[+k - 1]}. Enter confirms and opens the next song.`, 2500);
+    reviewPlay(t); toast(`The One on guess ${'ABC'[+k - 1]}. Enter confirms and opens the next song.`, 2500);
   }
 }, true);
 let wasRunning = false, trayBusy = false;
@@ -1054,7 +1055,7 @@ function renderAsk() {
   box.innerHTML = `<div class="cap">${A.mode === 'start' ? 'Before listening' : 'Rename the files'} · ${n} songs · ${Math.min(A.i + 1, Q.length + 1)} of ${Q.length + 1}</div>
     <div class="prog"><div style="width:${Math.round((A.i + 1) / (Q.length + 1) * 100)}%"></div></div>
     <div class="q">${esc(last ? (A.mode === 'start' ? 'Ready to run' : 'Rename the files?') : cur[1])}</div>
-    <div class="help">${esc(last ? (A.mode === 'start' ? 'The batch runs unattended with suggested 1.1.1s. Afterwards the To answer list asks you about the unsure ones; every 5 answers of a song type offer to fix the rest like that (Fix them / Keep old).' : 'Renames the stems with their .asd, adds (ful) to the end of each full song\'s name, then writes tags. Nothing changes the warp. Undo rename puts every name back.') : cur[2])}</div>
+    <div class="help">${esc(last ? (A.mode === 'start' ? 'The batch runs unattended with suggested Ones. Afterwards the To answer list asks you about the unsure ones; every 5 answers of a song type offer to fix the rest like that (Fix them / Keep old).' : 'Renames the stems with their .asd, adds (ful) to the end of each full song\'s name, then writes tags. Nothing changes the warp. Undo rename puts every name back.') : cur[2])}</div>
     ${last && A.mode === 'export' ? `<div class="help" style="line-height:1.6;color:#ddd">${(S.renPrev || []).map((e) => `${esc(e.from)}<br><span class="mut">→</span> <b>${esc(e.to)}</b>`).join('<br>') || '<span class="mut">Working out the new names…</span>'}</div>` : ''}
     ${last && A.mode === 'start' && S.preview ? (() => { const v = S.preview; return `<div class="help" style="line-height:1.7;color:#ddd">${v.songs} songs<br>
       ${v.stems ? `✓ ${v.stems} already have stems: reused (no Modal cost)<br>` : ''}${v.warped && !v.redo ? `✓ ${v.warped} already warped: your warps are kept<br>` : ''}
@@ -1103,16 +1104,16 @@ function nameExample(s) {
   return [one('drm', ''), one('vox', (s.nOff || '').startsWith('On') ? ' +1' : ''), one('ton', ''), one('ton', clash)].join('\n');
 }
 // ---------- Beat finder: tunable numbers, scored live against the songs Andy teaches it with ----------
-const TUNE_LABELS = { drop: ['The 1.1.1', { kick: 'Kick', bass: 'Bass', other: 'Keys, guitars, horns', drm: 'Whole kit', dens: 'Whole band' }],
+const TUNE_LABELS = { drop: ['The One', { kick: 'Kick', bass: 'Bass', other: 'Keys, guitars, horns', drm: 'Whole kit', dens: 'Whole band' }],
   intro: ['Groove intro', { sim: 'Sounds like the groove', run: 'Lasts at least', loud: 'Loud enough', spread: 'Tempo steady within' }],
   start: ['Clip Starts + Pickup', { drm: 'Drums level dB', ton: 'Tonal level dB', vox: 'Vocal level dB', pickup: 'Pickup from beat' }],
   fill: ['Drum fill', { on: 'Find drum fills', ratio: 'Fill is busier than a normal bar by', shortest: 'Fill is at least', longest: 'Fill is at most' }] };
-const TUNE_HINTS = { drop: 'Where the whole band kicks in, not the vocals. Each part must be at least this loud compared with the main groove. If 1.1.1s land too early (on a build or a fill), turn these up; if they land too late, turn them down.',
-  intro: 'An intro that already grooves before the 1.1.1 (a drum break, a bass riff) gets an Intro marker. Turn these up for fewer Intros.',
-  fill: 'A drum fill gets its own (fill) clip: the one leading into the 1.1.1, or else the strongest one later in the song. Getting fills where there are none? Turn "busier by" up. Missing real fills? Turn it down. Teach sets these from the Fill boxes on your lessons (a lesson with no Fill box teaches "no fill here").' };
+const TUNE_HINTS = { drop: 'Where the whole band kicks in, not the vocals. Each part must be at least this loud compared with the main groove. If Ones land too early (on a build or a fill), turn these up; if they land too late, turn them down.',
+  intro: 'An intro that already grooves before The One (a drum break, a bass riff) gets an Intro marker. Turn these up for fewer Intros.',
+  fill: 'A drum fill gets its own (fill) clip: the one leading into The One, or else the strongest one later in the song. Getting fills where there are none? Turn "busier by" up. Missing real fills? Turn it down. Teach sets these from the Fill boxes on your lessons (a lesson with no Fill box teaches "no fill here").' };
 // how a Beat finder number reads to a musician: % of the groove, bars, or ± tempo
 const tuneFmt = (fam, k, v) => fam === 'fill' && (k === 'shortest' || k === 'longest') ? `${v} beat${v == 1 ? '' : 's'}` : k === 'run' ? `${Math.round(v)} bars` : k === 'spread' ? `±${Math.round(v * 100)}%` : `${Math.round(v * 100)}%`;
-const RULE_NAME = { drop: '1.1.1', intro: 'Intro', start_drm: 'drm Start', start_ton: 'ton Start', start_vox: 'vox Start', fill: 'Fill' };
+const RULE_NAME = { drop: 'The One', intro: 'Intro', start_drm: 'drm Start', start_ton: 'ton Start', start_vox: 'vox Start', fill: 'Fill' };
 async function openTuner() {
   S.tune = await api('/api/tuning'); S.tuneP = JSON.parse(JSON.stringify(S.tune.params)); S.tunePrev = null;
   $('#tuner').style.display = 'block'; await tuneScore();
@@ -1139,10 +1140,10 @@ function renderTuner() {
     return `<td class="${v.ok ? 'ok' : 'no'} ${ch}" title="App ${fmtT(v.app)} · you ${fmtT(v.andy)}">${v.ok ? '✓' : '✗'} <span style="color:#999">${fmtT(v.app)}${v.ok ? '' : ' (you ' + fmtT(v.andy) + ')'}</span></td>`; }).join('')}</tr>`).join('');
   $('#tuner').innerHTML = `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
       <b style="font-size:14px">Beat finder</b>
-      <button class="tb ${S.song && (t.teach || []).includes(S.song) ? 'on' : ''}" id="teachbtn" ${S.song ? '' : 'disabled'} title="${S.song ? 'Teach the beat finder from the open song: place its 1.1.1, Intro, Starts and Fill by hand and save' : 'Open a song first'}">Teach from open song</button>
+      <button class="tb ${S.song && (t.teach || []).includes(S.song) ? 'on' : ''}" id="teachbtn" ${S.song ? '' : 'disabled'} title="${S.song ? 'Teach the beat finder from the open song: place The One, Intro, Starts and Fill by hand and save' : 'Open a song first'}">Teach from open song</button>
       <span style="color:${sc.of && sc.right === sc.of ? '#8fd18f' : '#ffd27a'}">${sc.of ? `Right on ${sc.right} of ${sc.of} of your marks` : 'No teaching songs yet: open a song, press Teach, place its markers and Save'} · ${(t.teach || []).length} teaching song${(t.teach || []).length === 1 ? '' : 's'}</span>
       ${S.tuneHold ? `<span title="Each teaching song left out in turn: the numbers are fitted on the others and tested on it" style="color:${S.tuneHold.right === S.tuneHold.of ? '#8fd18f' : '#ff9b9b'}">Hold-out test: ${S.tuneHold.right} of ${S.tuneHold.of} right on songs it wasn't fitted on</span>` : ''}
-      <button class="tb" id="spotbtn" ${S.tuneGroup ? '' : 'disabled title="Pick a group first"'} title="Play 10 random songs of this group from their 1.1.1 with the click; tap ✓ or ✗">Spot-check 10</button>
+      <button class="tb" id="spotbtn" ${S.tuneGroup ? '' : 'disabled title="Pick a group first"'} title="Play 10 random songs of this group from The One with the click; tap ✓ or ✗">Spot-check 10</button>
       <div style="flex:1"></div>
       <select class="sel" id="tunegroup" title="Teach and tune one group of songs at a time"><option value="">All teaching songs</option>${gopts.map(([v, l]) => `<option value="${esc(v)}" ${S.tuneGroup === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
       <button class="tb" id="groupbtn" title="Sort the folder of the open song (or the library folder) into groups by how the songs behave">Group this folder</button>
@@ -1151,7 +1152,7 @@ function renderTuner() {
       <button class="tb go" id="tuneapply">Apply…</button>
       <button class="tb" id="tuneclose" aria-label="Close">✕</button></div>
     ${recs}<div class="tgrid">${cols}</div>
-    <table><tr><th>Teaching song</th>${rules.map((k) => `<th>${RULE_NAME[k]}</th>`).join('')}</tr>${rows || '<tr><td colspan="7" style="color:#888">Mark 3 to 5 songs that sound alike: open each, press Teach, place the 1.1.1, the Intro, Starts and Fill as they should be, and Save.</td></tr>'}</table>`;
+    <table><tr><th>Teaching song</th>${rules.map((k) => `<th>${RULE_NAME[k]}</th>`).join('')}</tr>${rows || '<tr><td colspan="7" style="color:#888">Mark 3 to 5 songs that sound alike: open each, press Teach, place The One, the Intro, Starts and Fill as they should be, and Save.</td></tr>'}</table>`;
 }
 $('#tuner').addEventListener('input', (e) => { const el = e.target; if (!el.dataset.f) return; S.tuneP[el.dataset.f][el.dataset.k] = el.type === 'checkbox' ? (el.checked ? 1 : 0) : +el.value; const v = el.parentElement.querySelector('.v'); if (v) v.textContent = +(+el.value).toFixed(2); tuneLater(); });
 $('#tuner').addEventListener('change', (e) => { if (e.target.id === 'tunegroup') { S.tuneGroup = e.target.value; const name = (S.tune.group_tuning || {})[S.tuneGroup]; if (name && S.tune.presets[name]) S.tuneP = JSON.parse(JSON.stringify(S.tune.presets[name])); tuneScore(); return; }
@@ -1188,7 +1189,7 @@ function spotBar() {
   let el = $('#spotbar'); if (!S.spot) { if (el) el.remove(); return; }
   if (!el) { document.body.insertAdjacentHTML('beforeend', '<div id="spotbar" style="position:fixed;top:52px;left:50%;transform:translateX(-50%);z-index:40;background:#2e2e2e;border:1px solid #666;border-radius:6px;padding:8px 12px;display:flex;gap:8px;align-items:center;box-shadow:0 8px 24px rgba(0,0,0,.6)"></div>'); el = $('#spotbar'); }
   const sp = S.spot;
-  el.innerHTML = `<b>Spot-check ${sp.i + 1}/${sp.rels.length}</b><span style="color:#aaa;max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(sp.rels[sp.i].split('/').pop())}</span><span style="color:#aaa">Is the 1 on the 1.1.1?</span>
+  el.innerHTML = `<b>Spot-check ${sp.i + 1}/${sp.rels.length}</b><span style="color:#aaa;max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(sp.rels[sp.i].split('/').pop())}</span><span style="color:#aaa">Is the 1 on The One?</span>
     <button class="tb go" data-spot="1">✓ Right</button><button class="tb" data-spot="0" style="background:#7a3434">✗ Wrong</button><button class="tb" data-spot="skip">Skip</button><button class="tb" data-spot="stop">Stop</button><span style="color:#888">${sp.ok} ✓ · ${sp.bad} ✗</span>`;
   el.onclick = async (e) => { const b = e.target.closest('[data-spot]'); if (!b) return; const v = b.dataset.spot; stop();
     if (v === 'stop') { S.spot = null; spotBar(); return; }
@@ -1233,13 +1234,13 @@ function renderSettings() {
       <select class="sel" id="presetpick">${P.options.map(([v, l]) => `<option value="${esc(v)}" ${v === P.name ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
       <button class="tb" id="presaveas" title="Keep these settings as a named preset, e.g. Motown soul. Any folder can start from it or use it.">Save as…</button>
       ${P.name && !P.name.startsWith('Folder: ') ? '<button class="tb" id="predel" title="Delete this saved preset. Folders using a copy of it keep their copy.">Delete</button>' : ''}
-      ${P.folder != null && P.name !== 'Folder: ' + (P.folder || 'Music Stems') ? `<button class="tb go" id="preuse" title="Give ${esc((P.folder || 'Music Stems').split('/').pop())} a copy of this preset. Its songs keep their 1.1.1s until you re-run them.">Use for ${esc((P.folder || 'Music Stems').split('/').pop())}</button>` : ''}
+      ${P.folder != null && P.name !== 'Folder: ' + (P.folder || 'Music Stems') ? `<button class="tb go" id="preuse" title="Give ${esc((P.folder || 'Music Stems').split('/').pop())} a copy of this preset. Its songs keep their Ones until you re-run them.">Use for ${esc((P.folder || 'Music Stems').split('/').pop())}</button>` : ''}
       <span class="mut" style="font-size:11px">${P.name && !P.name.startsWith('Folder: ') ? 'Saved preset: a folder can start from it or use a copy' : P.name ? 'Used by ' + (P.folders.length ? P.folders.map(esc).join(', ') : 'no folder yet') : 'Used by folders without their own preset'}</span>
       <div style="flex:1"></div>
-      ${P.rerun ? `<button class="tb go" id="prerun" title="Re-run the 1.1.1, warp and clips of the open folder's unconfirmed songs with this preset (other folders are never touched). Songs you confirmed are never touched; old warps go to the history.">Re-run ${P.rerun} unconfirmed song${P.rerun === 1 ? '' : 's'} in ${esc((P.folder || '').split('/').pop())}</button>` : ''}
+      ${P.rerun ? `<button class="tb go" id="prerun" title="Re-run The One, warp and clips of the open folder's unconfirmed songs with this preset (other folders are never touched). Songs you confirmed are never touched; old warps go to the history.">Re-run ${P.rerun} unconfirmed song${P.rerun === 1 ? '' : 's'} in ${esc((P.folder || '').split('/').pop())}</button>` : ''}
       <button class="tb" id="setclose" aria-label="Close">✕</button></div>
     <div class="prefs"><nav class="pnav" aria-label="Preferences sections">${PREF_SECS.map(([k, l], i) => (k === 'names' ? '<div class="pscope">App-wide</div>' : i === 0 ? '<div class="pscope">This folder</div>' : '') + `<button class="pnb ${prefSec() === k ? 'on' : ''}" data-psec="${k}">${l}</button>`).join('')}</nav><div class="pbody">
-    <div class="card" data-sec="beat"><h3>Beat finder</h3><p>Finds where the 1.1.1, Intro and Fill land. It sets its own numbers from your answers (the Tuning tab in the Analyze tray shows how sure each one is).</p>
+    <div class="card" data-sec="beat"><h3>Beat finder</h3><p>Finds where The One, Intro and Fill land. It sets its own numbers from your answers (the Tuning tab in the Analyze tray shows how sure each one is).</p>
       <h4>Lessons · ${sc.of ? `right on ${sc.right} of ${sc.of}` : 'none yet'}</h4>
       ${lessons || '<p class="keep">None yet: they come from the songs you confirm.</p>'}
       <button class="tb" id="prefit" ${sc.songs.length ? '' : 'disabled'} title="Find the numbers that get the most lessons right">Re-fit to lessons</button>
@@ -1255,8 +1256,8 @@ function renderSettings() {
       ${['drm', 'ton', 'vox'].map((t) => `<label><b style="color:${TXTC[t] || TAGC[t]}">(${t})</b><span>${num('start.' + t, pr.start[t], -60, -5)} dB</span></label>`).join('')}
       <label>Warn if a stem is quieter than usual by${psel('settings.gainWarnDb', [20, 24, 30], Math.max(20, ps.gainWarnDb ?? 20))}</label><p>dB, compared with the same stem in other songs in this folder. Only flags a stem that's really noticeably quiet (near empty).</p></div>
     <div class="card" data-sec="clips"><h3>Clips</h3>
-      ${[['drm', 'Drum clips start', [['drop', 'On the 1.1.1'], ['intro', 'On the Intro'], ['first', 'First hit\'s bar']]],
-         ['vt', 'Vocal and tonal clips start', [['first', 'Their first note\'s bar'], ['drop', 'On the 1.1.1'], ['intro', 'On the Intro']]],
+      ${[['drm', 'Drum clips start', [['drop', 'On The One'], ['intro', 'On the Intro'], ['first', 'First hit\'s bar']]],
+         ['vt', 'Vocal and tonal clips start', [['first', 'Their first note\'s bar'], ['drop', 'On The One'], ['intro', 'On the Intro']]],
          ...[['drm', 'Drums'], ['ton', 'Tonal'], ['vox', 'Vocals']].map(([t, nm]) => [`from_${t}`, `${nm} start at a part (overrides the above)`, [['', 'No, use the rule above']].concat(['Intro', 'Verse 1', 'Pre-chorus 1', 'Chorus 1', 'Verse 2', 'Chorus 2', 'Bridge 1', 'Instrumental 1'].map((x) => [`part:${x}`, x]))]),
          ['feel', 'Felt tempo', [['auto', 'As it feels'], ['half', 'Always half time']]]].map(([k, l, o]) => `<label>${l}<select class="sel" data-p="settings.answers.${k}">${o.map(([v, t]) => `<option value="${v}" ${((ps.answers || {})[k] || o[0][0]) === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`).join('')}
       <label>Loop${psel('settings.loopOn', ['Off', 'On'], ps.loopOn || 'On')}</label>
@@ -1278,9 +1279,9 @@ function renderSettings() {
       <label>Watched folders start${sel('watchStart', ['On', 'Off'], s.watchStart || 'On')}</label>
       <label>Pick up after a restart${sel('autoResume', ['On', 'Off'], s.autoResume || 'On')}</label>
       <label>Scroll speed${sel('scrollSpeed', ['Slow', 'Medium', 'Fast'], s.scrollSpeed || 'Slow')}</label><p>How far a swipe on the mouse or trackpad slides the waveform. Slow is about a third of the old speed (Magic Mouse).</p>
-      <label>Songs at once${sel('parallel', ['1', '2', '3', '4'], String(s.parallel || 2))}</label><p>How many songs the batch listens to side by side (beats, 1.1.1, parts, key). More is faster but each needs about 1.5 GB; the app waits when the Mac runs short of memory. On the 16 GB Mac with Live open, 2 is the safe pick. 1 = one at a time.</p>
+      <label>Songs at once${sel('parallel', ['1', '2', '3', '4'], String(s.parallel || 2))}</label><p>How many songs the batch listens to side by side (beats, The One, parts, key). More is faster but each needs about 1.5 GB; the app waits when the Mac runs short of memory. On the 16 GB Mac with Live open, 2 is the safe pick. 1 = one at a time.</p>
       <label>Split as songs land${sel('streamSplit', ['On', 'Off'], s.streamSplit === true || s.streamSplit === 'On' ? 'On' : 'Off')}</label><p>On: one cloud run for the whole batch. Each song is uploaded and split as soon as it passes Check (WAVs go up packed as FLAC, same sound), and its listening starts as soon as its stems are back. Off: songs go up in groups of 20.</p>
-      <label>Keep finished songs${sel('keepDone', ['On', 'Off'], s.keepDone || 'On')}</label><p>On: Start skips songs that already have stems and a warp. Off: Start runs them again from the grid. Their old warp is deleted (no backup) and their 1.1.1 is cleared.</p></div>
+      <label>Keep finished songs${sel('keepDone', ['On', 'Off'], s.keepDone || 'On')}</label><p>On: Start skips songs that already have stems and a warp. Off: Start runs them again from the grid. Their old warp is deleted (no backup) and their The One is cleared.</p></div>
   </div>`;
   // help lines become an ⓘ on their setting (hover to read), so the panel shows only the settings (Andy 2026-12-12)
   $('#settings').querySelectorAll('.card p:not(.keep)').forEach((p) => {
@@ -1320,7 +1321,7 @@ $('#settings').addEventListener('click', async (e) => {
   if (e.target.closest('#predel')) { const n = S.pre.name; if (!confirm(`Delete the preset "${n}"? Folders using a copy of it keep their copy.`)) return;
     S.pre = await api('/api/preset/delete', { name: n, folder: curFolder() }); renderSettings(); toast(`Deleted "${n}".`); return; }
   if (e.target.closest('#preuse')) { const f = curFolder(), n = S.pre.name, fn = (f || 'Music Stems').split('/').pop();
-    if (!confirm(`Use "${n ? n.replace(/^Folder: /, '') : 'Default'}" for ${fn}?\n\n${fn} gets its own copy (it replaces ${fn}'s current settings and numbers). Songs already done keep their 1.1.1s until you re-run them.`)) return;
+    if (!confirm(`Use "${n ? n.replace(/^Folder: /, '') : 'Default'}" for ${fn}?\n\n${fn} gets its own copy (it replaces ${fn}'s current settings and numbers). Songs already done keep their Ones until you re-run them.`)) return;
     S.pre = await api('/api/preset/use', { name: n, folder: f }); renderSettings(); toast(`${fn} now uses a copy of "${n ? n.replace(/^Folder: /, '') : 'Default'}".`); return; }
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.psec) { S.prefSec = b.dataset.psec; localStorage.setItem('prefSec', S.prefSec); return showPrefSec(); }
@@ -1428,7 +1429,7 @@ async function openSong(rel, keepView) {
 }
 // beat <-> seconds: the full song's warp map when there is one, otherwise Beat This counted from the Drop
 function mapPts() {
-  if (S.dispPts) return S.dispPts; // a moved 1.1.1 keeps the view still until Save rebuilds the grid
+  if (S.dispPts) return S.dispPts; // a moved The One keeps the view still until Save rebuilds the grid
   if (S.warp && S.warp.length >= 2) return S.warp;
   const b = (S.info && S.info.beats) || [];
   if (b.length < 2) return [[0, 0], [4, 2]];
@@ -1485,7 +1486,7 @@ function buildTrack() {
     </span>
     <span id="seltxt" class="mut" style="font-size:11px"></span></span>
     <span id="qzone"><span id="qstrip" class="${S.q && S.q.rel === i.rel ? (S.q.answered ? 'done' : 'ask') : isCheckSong(i.rel) ? 'ask' : ''}"><span id="qslot">${qBarHtml()}</span><button class="tb" id="nextbtn" title="Confirm &amp; next: confirm this song (only this song) and open the next one to answer (Enter)">Confirm ›</button></span></span>
-    <span class="sbside right">${i.warp ? '' : `<span class="mut">${i.suggested ? 'No grid saved yet · 1.1.1 suggested' : 'No grid saved yet'}</span>`}
+    <span class="sbside right">${i.warp ? '' : `<span class="mut">${i.suggested ? 'No grid saved yet · The One suggested' : 'No grid saved yet'}</span>`}
     <span class="grp">
       <span id="savewrap" style="position:relative;margin-left:6px"><button class="tb go" id="savebtn">Save</button><button class="tb go" id="savemenu" aria-expanded="false" title="What changed, and Revert">▾</button><div id="chglist"></div></span></span>
     ${i.beats_error ? `<span style="color:#ff9b9b">Beats: ${esc(i.beats_error)}</span>` : ''}</span>
@@ -1545,7 +1546,7 @@ function renderStemCol() {
       ${st.tag === 'fill' ? `<div class="lr">Starts<span style="color:#ddd">${st.start_beat != null ? fmtBeat(st.start_beat) : '–'}</span></div>` : st.tag === 'ful' ? `<div class="lr">Warp<span style="color:#ddd">${S.warp ? S.warp.length + ' markers' : 'none yet'}</span></div>` : `
       <div class="lr">Starts<span style="color:#ddd">${fmtBeat(clipStart(st.tag))}${(M().starts || {})[st.tag] != null ? ' (moved)' : ''}</span></div>
       <label class="lr">Start<select class="sel" data-db="${st.tag}">${[-20, -30, -40].map((v) => `<option value="${v}" ${+db === v ? 'selected' : ''}>${v} dB</option>`).join('')}</select></label>
-      <label class="lr">From<select class="sel" data-from="${st.tag}">${(st.tag === 'drm' || st.tag === 'fill' ? [['drop', '1.1.1'], ['intro', 'Intro'], ['first', 'First hit']] : [['first', 'First sound'], ['drop', '1.1.1'], ['intro', 'Intro']]).map(([v, l]) => `<option value="${v}" ${!(m.from || {})[st.tag] && (st.tag === 'drm' || st.tag === 'fill' ? (m.drums_from || 'drop') : (m.vt_from || 'first')) === v ? 'selected' : ''}>${l}</option>`).join('')}${partLabels(partsNow()).map((lb) => `<option value="part:${esc(lb)}" ${(m.from || {})[st.tag] === 'part:' + lb ? 'selected' : ''}>${esc(lb)}</option>`).join('')}</select></label>`}
+      <label class="lr">From<select class="sel" data-from="${st.tag}">${(st.tag === 'drm' || st.tag === 'fill' ? [['drop', 'The One'], ['intro', 'Intro'], ['first', 'First hit']] : [['first', 'First sound'], ['drop', 'The One'], ['intro', 'Intro']]).map(([v, l]) => `<option value="${v}" ${!(m.from || {})[st.tag] && (st.tag === 'drm' || st.tag === 'fill' ? (m.drums_from || 'drop') : (m.vt_from || 'first')) === v ? 'selected' : ''}>${l}</option>`).join('')}${partLabels(partsNow()).map((lb) => `<option value="part:${esc(lb)}" ${(m.from || {})[st.tag] === 'part:' + lb ? 'selected' : ''}>${esc(lb)}</option>`).join('')}</select></label>`}
     </div>`;
   }).join('');
   $('#stemcol').onchange = (e) => {
@@ -1749,14 +1750,14 @@ function onClipPointer(e) {
   const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); renderStemCol(); };
   addEventListener('pointermove', mv); addEventListener('pointerup', up); draw(); updateHdr();
 }
-// Cmd-click (or Delete): remove a marker. The 1.1.1 stays: drag it, or double-click an Intro to make it the 1.1.1.
+// Cmd-click (or Delete): remove a marker. The One stays: drag it, or double-click an Intro to make it The One.
 function removeMarker(id) {
-  if (id === 'drop') return toast('The 1.1.1 stays. Drag it, or double-click an Intro or Pickup to make that the 1.1.1.');
+  if (id === 'drop') return toast('The One stays. Drag it, or double-click an Intro or Pickup to make that The One.');
   if (id === 'intro') { S.edit.intro = 'none'; S.edit.intro_time = null; }
   else if (id === 'pickup') S.edit.pickup_time = null;
   else if (id === 'fill') S.edit.fill = null;
   else if (id.startsWith('w')) {
-    const k = +id.slice(1); if (S.warp.length <= 2 || S.warp[k][0] === 0) return toast('The 1.1.1 marker and the last two markers stay.');
+    const k = +id.slice(1); if (S.warp.length <= 2 || S.warp[k][0] === 0) return toast('The One marker and the last two markers stay.');
     const ml = markLabel(k); if (ml === 'intro') { S.edit.intro = 'none'; S.edit.intro_time = null; } else if (ml === 'pickup') S.edit.pickup_time = null;
     S.warp = S.warp.filter((_, i) => i !== k); S.edit.markers = true;
   }
@@ -1765,7 +1766,7 @@ function removeMarker(id) {
 // Marker pads (Andy 22:43-22:51): a fixed 3x4 grid at the top of the right-hand column, one pad per marker, same
 // spot on every song, keys laid out like the grid. A tap jumps the waveform there and plays; Fill/tonA/tonB play just
 // that part, cycling. Each pad shows its name and bar in its waveform colour; missing ones are greyed.
-const PADS = [['intro', 'Intro'], ['pickup', 'Pickup'], ['drop', '1.1.1'], ['nextpart', 'Next part'], ['secA', 'loop1'], ['secB', 'loop2'], ['f1', 'fill1'], ['f2', 'fill2'], ['f3', 'fill3'], ['f4', 'fill4'], ['foff', 'fill16'], [null, '']];
+const PADS = [['intro', 'Intro'], ['pickup', 'Pickup'], ['drop', 'The One'], ['nextpart', 'Next part'], ['secA', 'loop1'], ['secB', 'loop2'], ['f1', 'fill1'], ['f2', 'fill2'], ['f3', 'fill3'], ['f4', 'fill4'], ['foff', 'fill16'], [null, '']];
 const PAD_KEYS = ['q', 'w', 'e', 'r', 'a', 's', 'd', 'f', 'z', 'x', 'c', 'v'];
 function padTarget(id) {
   if (!id || !S.info) return null; const m = M();
@@ -1820,7 +1821,7 @@ document.addEventListener('click', (e) => { const b = e.target.closest('.pad[dat
 function introBeat() { const m = Object.assign({}, S.info.mark || {}, S.edit); if (m.intro_time == null || m.intro === 'none' || m.intro === 'pickup') return null; return beatAt(m.intro_time); }
 function pickupBeat() { const m = Object.assign({}, S.info.mark || {}, S.edit); return m.pickup_time == null ? null : beatAt(m.pickup_time); }
 function markerList() {
-  const out = [{ id: 'drop', label: '1.1.1', at: S.warp && !S.dispPts ? 0 : beatAt(dropTime()), c: LABC.drop }];
+  const out = [{ id: 'drop', label: 'The One', at: S.warp && !S.dispPts ? 0 : beatAt(dropTime()), c: LABC.drop }];
   const ib = introBeat(); if (ib != null) out.push({ id: 'intro', label: 'Intro', at: ib, c: LABC.intro });
   const pb = pickupBeat(); if (pb != null) out.push({ id: 'pickup', label: 'Pickup', at: pb, c: LABC.pickup });
   const fl = (Object.assign({}, S.info.mark || {}, S.edit)).fill; if (fl) out.push({ id: 'fill', label: 'Fill', at: beatAt(fl[0]), c: '#7fb2ff' });
@@ -1866,7 +1867,7 @@ function onWavePointer(e) {
       if (!S.warp.some((m) => Math.abs(m[0] - nb) < 0.01)) { S.warp = S.warp.concat([[nb, S.ghost.t]]).sort((a, c) => a[0] - c[0]); S.edit.markers = true; S.dirty = true; }
       S.ghost = null; S.madeAt = Date.now(); return dragWarp(e, S.warp.findIndex((m) => Math.abs(m[0] - nb) < 0.01));
     }
-    if (k >= 0 && !e.shiftKey) { // Live: the 1.1.1 moves over the still waveform (snapping to a hit); on release that hit becomes the 1.1.1
+    if (k >= 0 && !e.shiftKey) { // Live: The One moves over the still waveform (snapping to a hit); on release that hit becomes The One
       S.sel = 'w' + k; e.preventDefault(); cv.setPointerCapture(e.pointerId); const x0 = e.clientX; S.drag111 = null;
       // Andy 03:21: fine control. A hit within 6 px wins, else the grid at this zoom (finer when zoomed in); ⌥ = no snap
       const hitNear = (cx, free) => { if (free) return Math.round(secAt(xToBeat(cx)) * 1000) / 1000; const px = cx - r.left; let best = 6, t = null;
@@ -1877,7 +1878,7 @@ function onWavePointer(e) {
         if (!d || Math.abs(d.t - S.warp[k][1]) < 0.002) return draw(); move111(d.t); };
       cv.addEventListener('pointermove', mv); cv.addEventListener('pointerup', up); draw(); return;
     }
-    if (k >= 0) { // Shift-drag the 1.1.1: its beat stays 0, the audio slides under it (Live's Shift-drag)
+    if (k >= 0) { // Shift-drag The One: its beat stays 0, the audio slides under it (Live's Shift-drag)
       S.sel = 'w' + k; e.preventDefault(); cv.setPointerCapture(e.pointerId);
       const t0 = S.warp[k][1], x0 = e.clientX, secPerPx = (secAt(S.p0 + S.span) - secAt(S.p0)) / w;
       const lo = k > 0 ? S.warp[k - 1][1] + 0.01 : 0, hi = k < S.warp.length - 1 ? S.warp[k + 1][1] - 0.01 : S.full.dur;
@@ -1957,7 +1958,7 @@ function onWaveHover(e) {
     if (k !== S.hoverWarp || hr !== S.hoverRg) { S.hoverWarp = k; S.hoverRg = hr; draw(); }
     S.hoverNote = k >= 0 ? noteHint(warpNoteKey(k)) : rh ? noteHint(rh[0].id) : ''; } // ADR 0079: what would move lights up (no special cursors)
   if (S.warp && e.buttons === 0) { const k = y < 24 ? S.warp.findIndex((m) => Math.abs(beatToX(m[0], r.width) - x) < 7) : -1, lb = k >= 0 ? markLabel(k) : null;
-    cv.title = [lb ? { drop: '1.1.1', intro: 'Intro', pickup: 'Pickup', section: 'Next part' }[lb] + ' · warp marker ' + fmtBeat(S.warp[k][0]) : '', S.hoverNote ? '✎ ' + S.hoverNote : ''].filter(Boolean).join('\n'); }  // Andy 08:36: hover shows the marker's note
+    cv.title = [lb ? { drop: 'The One', intro: 'Intro', pickup: 'Pickup', section: 'Next part' }[lb] + ' · warp marker ' + fmtBeat(S.warp[k][0]) : '', S.hoverNote ? '✎ ' + S.hoverNote : ''].filter(Boolean).join('\n'); }  // Andy 08:36: hover shows the marker's note
   // Andy 2026-12-11: with the transport stopped, hovering the marker strip over the play point shows a + that adds a warp marker exactly there
   if (S.warp && e.buttons === 0 && y < 24 && !S.playing && S.cursor != null && Math.abs(beatToX(S.cursor, r.width) - x) < 7
     && !S.warp.some((m) => Math.abs(m[0] - S.cursor) < 0.05)) g = { t: secAt(S.cursor), plus: true };
@@ -1970,11 +1971,11 @@ function onWaveMenu(e) {
   const tp = tempoNow().toFixed(2), items = [];
   if (k >= 0) { S.sel = 'w' + k; draw(); // Andy 2026-12-11: right-clicking a warp marker only picks its label
     const lab = markLabel(k), dot = (v) => (lab === v ? '● ' : '○ ');
-    const none = () => { if (lab === 'drop') return toast('A song always has a 1.1.1. Make another marker the 1.1.1 first.'); if (lab === 'section') { S.edit.section = null; S.dirty = true; draw(); updateHdr(); return; } if (lab === 'pickup') { S.edit.pickup_time = null; S.dirty = true; draw(); updateHdr(); } else if (lab) { S.edit.intro = 'none'; S.edit.intro_time = null; S.dirty = true; draw(); updateHdr(); } };
+    const none = () => { if (lab === 'drop') return toast('A song always has The One. Make another marker The One first.'); if (lab === 'section') { S.edit.section = null; S.dirty = true; draw(); updateHdr(); return; } if (lab === 'pickup') { S.edit.pickup_time = null; S.dirty = true; draw(); updateHdr(); } else if (lab) { S.edit.intro = 'none'; S.edit.intro_time = null; S.dirty = true; draw(); updateHdr(); } };
     const sw = (c) => `<span style="display:inline-block;width:9px;height:9px;margin:0 6px 0 2px;background:${c};border:1px solid #000;vertical-align:-1px"></span>`;
-    items.push([dot(null) + sw('#f5a142') + 'None (regular warp marker)', none], [dot('drop') + sw(LABC.drop) + '1.1.1', () => { set111(k); autoGrid(); }], [dot('intro') + sw(LABC.intro) + 'Intro', () => labelMarker(k, 'downbeat')], [dot('pickup') + sw(LABC.pickup) + 'Pickup', () => labelMarker(k, 'pickup')], [(noteHint(warpNoteKey(k)) ? '✎ Edit note…' : '✎ Note…'), () => { const key = warpNoteKey(k), lab = markLabel(k); setTimeout(() => notePanel(key, 'Note on ' + (lab ? ({ drop: 'the 1.1.1', intro: 'the Intro', pickup: 'the Pickup', section: 'the next part start' })[lab] : 'this warp marker'), MARKER_TAGS, e.clientX, e.clientY), 0); }]);
+    items.push([dot(null) + sw('#f5a142') + 'None (regular warp marker)', none], [dot('drop') + sw(LABC.drop) + 'The One', () => { set111(k); autoGrid(); }], [dot('intro') + sw(LABC.intro) + 'Intro', () => labelMarker(k, 'downbeat')], [dot('pickup') + sw(LABC.pickup) + 'Pickup', () => labelMarker(k, 'pickup')], [(noteHint(warpNoteKey(k)) ? '✎ Edit note…' : '✎ Note…'), () => { const key = warpNoteKey(k), lab = markLabel(k); setTimeout(() => notePanel(key, 'Note on ' + (lab ? ({ drop: 'The One', intro: 'the Intro', pickup: 'the Pickup', section: 'the next part start' })[lab] : 'this warp marker'), MARKER_TAGS, e.clientX, e.clientY), 0); }]);
     items.pop();  // Andy 08:41: right-click opens the note box straight away (typing ready, Enter saves); the label picks sit above it
-    { const key = warpNoteKey(k); notePanel(key, 'Note on ' + (lab ? ({ drop: 'the 1.1.1', intro: 'the Intro', pickup: 'the Pickup', section: 'the next part start' })[lab] : 'this warp marker'), MARKER_TAGS, e.clientX, e.clientY, items); }
+    { const key = warpNoteKey(k); notePanel(key, 'Note on ' + (lab ? ({ drop: 'The One', intro: 'the Intro', pickup: 'the Pickup', section: 'the next part start' })[lab] : 'this warp marker'), MARKER_TAGS, e.clientX, e.clientY, items); }
     return;
   }
   { const b = xToBeat(e.clientX), sr = S.selRange, rh = regionAt(x, r.width), bl = barLen(); // ADR 0076 item 20: mark a region from a selection on any stem
@@ -1987,7 +1988,7 @@ function onWaveMenu(e) {
   if (k < 0) items.push([noteHint('song') ? '✎ Edit song note…' : '✎ Song note…', () => setTimeout(() => notePanel('song', 'Note on the whole song', SONG_TAGS, e.clientX, e.clientY), 0)], null);  // Andy 08:35
   if (k < 0 && S.warp) { const b = xToBeat(e.clientX), t = secAt(b);
     const mk = () => { addWarpAt(b); return S.warp.findIndex((m) => Math.abs(m[1] - t) < 0.002); };
-    items.push(['Add Warp Marker at Playhead  ⌘I', () => warpAtPlayhead(false)], ['Set 1.1.1 Here', () => { const i = mk(); if (i >= 0) set111(i); }], ['Warp From Here', () => { const i = mk(); if (i >= 0) warpFromHere(i); }], null); }
+    items.push(['Add Warp Marker at Playhead  ⌘I', () => warpAtPlayhead(false)], ['Set The One Here', () => { const i = mk(); if (i >= 0) set111(i); }], ['Warp From Here', () => { const i = mk(); if (i >= 0) warpFromHere(i); }], null); }
   items.push(['Zoom To Fit  =', () => { if (!S.selRange) return toast('Select a range first (drag in the waveform).'); S.zoomStack = (S.zoomStack || []).concat([[S.p0, S.span]]); zoomTo(S.selRange[0], S.selRange[1] - S.selRange[0]); }],
     ['Zoom Back  -', () => { if ((S.zoomStack || []).length) { const [p, sp] = S.zoomStack.pop(); zoomTo(p, sp); } }],
     ['Fit Content To View Width  0', zoomWhole], null,
@@ -1998,8 +1999,8 @@ function onWaveMenu(e) {
 }
 addEventListener('pointerdown', (e) => { const m = $('#ctx'); if (m && m.style.display === 'block' && !e.target.closest('#ctx')) m.style.display = 'none'; });
 addEventListener('pointerdown', (e) => { const c = $('#chglist'); if (c && c.classList.contains('open') && !e.target.closest('#savewrap')) { c.classList.remove('open'); const b = $('#savemenu'); if (b) b.setAttribute('aria-expanded', false); } });
-// Set 1.1.1 Here: renumber the grid so this marker is the 1 (markers keep their audio; nothing re-detected)
-// labels sit on warp markers: the 1.1.1 is the marker at beat 0; the Intro/Pickup is the marker at its time
+// Set The One Here: renumber the grid so this marker is the 1 (markers keep their audio; nothing re-detected)
+// labels sit on warp markers: The One is the marker at beat 0; the Intro/Pickup is the marker at its time
 function markLabel(k) {
   const w = S.warp[k]; if (w[0] === 0) return 'drop';
   const m = M(); if (m.intro && m.intro !== 'none' && m.intro !== 'pickup' && m.intro_time != null && Math.abs(m.intro_time - w[1]) < 0.02) return 'intro';
@@ -2012,20 +2013,20 @@ function markLabel(k) {
 function labelSection(k) {
   // Andy 2026-12-13: a marker he put on bar 9 by ear sits a little off the counted 1; take the nearest 1 (within half a beat)
   const b0 = S.warp[k][0], p = bpos(b0), b = Math.round((p <= barLen() / 2 ? b0 - p : b0 + barLen() - p) * 1000) / 1000;
-  if (b < barLen() || Math.abs(b - b0) > 0.5) return toast(`A Section sits on the 1 of a bar after the 1.1.1. This marker is at ${fmtBeat(b0)}, between bars: drag it onto a 1 (the grid snaps), then label it.`, 5000);
+  if (b < barLen() || Math.abs(b - b0) > 0.5) return toast(`A Section sits on the 1 of a bar after The One. This marker is at ${fmtBeat(b0)}, between bars: drag it onto a 1 (the grid snaps), then label it.`, 5000);
   if (b !== b0) { S.warp[k][0] = b; S.edit.markers = true; }
   S.edit.section = [b, S.warp[k][1]]; S.dirty = true; S.sel = 'w' + k; draw(); updateHdr(); autoGrid();
 }
 function labelMarker(k, kind) {
-  if (S.warp[k][0] === 0) return toast('This is the 1.1.1. Label another marker as the 1.1.1 first.');
+  if (S.warp[k][0] === 0) return toast('This is The One. Label another marker as The One first.');
   const was = markLabel(k), t = S.warp[k][1];  // ADR 0083: the Intro and the Pickup each have their own slot
   if (kind === 'pickup') { if (was === 'intro') { S.edit.intro = 'none'; S.edit.intro_time = null; } S.edit.pickup_time = t; }
   else { if (was === 'pickup') S.edit.pickup_time = null; S.edit.intro_time = t; S.edit.intro = 'downbeat'; }
   S.dirty = true; S.sel = 'w' + k; draw(); updateHdr();
 }
-function move111(t) { // the 1.1.1 to time t: that spot becomes a warp marker and the new 1.1.1
+function move111(t) { // The One to time t: that spot becomes a warp marker and the new One
   let i = S.warp.findIndex((q) => Math.abs(q[1] - t) < 0.002);
-  if (i < 0 && Math.abs(beatAt(t)) < 0.5) { const k = S.warp.findIndex((q) => q[0] === 0), lo = k > 0 ? S.warp[k - 1][1] : 0, hi = k < S.warp.length - 1 ? S.warp[k + 1][1] : S.full.dur; // a small nudge: the 1.1.1 itself moves
+  if (i < 0 && Math.abs(beatAt(t)) < 0.5) { const k = S.warp.findIndex((q) => q[0] === 0), lo = k > 0 ? S.warp[k - 1][1] : 0, hi = k < S.warp.length - 1 ? S.warp[k + 1][1] : S.full.dur; // a small nudge: The One itself moves
     if (k >= 0 && t > lo + 0.01 && t < hi - 0.01) { S.warp = S.warp.map((m, j) => (j === k ? [0, Math.round(t * 1000) / 1000] : m)); S.edit.markers = true; S.edit.drop = S.warp[k][1]; S.edit.regrid = true; S.dirty = true; S.sel = 'w' + k; autoGrid(); draw(); updateHdr(); } return; }
   if (i < 0) { addWarpAt(beatAt(t)); i = S.warp.findIndex((q) => Math.abs(q[1] - t) < 0.002); }
   if (i >= 0) { set111(i); S.sel = 'w' + i; autoGrid(); draw(); updateHdr(); } }
@@ -2036,7 +2037,7 @@ function set111(k) {
   S.warp = S.warp.map((m, i) => [i === k ? 0 : Math.round((m[0] - d) * 1000) / 1000, m[1]]); S.edit.markers = true; S.edit.drop = S.warp[k][1]; S.dirty = true;
   // Starts, Ends and the loop keep their audio position (as in Live): only their beat numbers change
   const mm = M(), sh = (o) => Object.fromEntries(Object.entries(o || {}).map(([t, b]) => [t, b - d]));
-  if (mm.starts) { S.edit.starts = sh(mm.starts); delete S.edit.starts.ful; } // Live moves the Start to the new 1.1.1 if (mm.ends) S.edit.ends = sh(mm.ends); if (mm.loop) S.edit.loop = [mm.loop[0] - d, mm.loop[1] - d];
+  if (mm.starts) { S.edit.starts = sh(mm.starts); delete S.edit.starts.ful; } // Live moves the Start to the new One if (mm.ends) S.edit.ends = sh(mm.ends); if (mm.loop) S.edit.loop = [mm.loop[0] - d, mm.loop[1] - d];
   S.p0 -= d; S.sel = 'w' + k; buildTrack(); draw(); 
 }
 // Warp From Here (Straight) / Warp N BPM From Here: one tempo from this marker to the end
@@ -2052,7 +2053,7 @@ function warpFromHere(k) {
 // up/down shifts it by its own length, Cmd+left/right resizes it, Cmd+up/down doubles/halves it
 function arrowKey(e) {
   const g = gridNow(), dir = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : -1, horiz = e.key === 'ArrowLeft' || e.key === 'ArrowRight';
-  if (S.sel.startsWith('w') && horiz && S.warp[+S.sel.slice(1)] && S.warp[+S.sel.slice(1)][0] === 0) { // Andy 03:21: nudge the 1.1.1: ← → by the grid, ⌥ ← → by 10 ms
+  if (S.sel.startsWith('w') && horiz && S.warp[+S.sel.slice(1)] && S.warp[+S.sel.slice(1)][0] === 0) { // Andy 03:21: nudge The One: ← → by the grid, ⌥ ← → by 10 ms
     const t0 = S.warp[+S.sel.slice(1)][1], t = e.altKey ? Math.round((t0 + dir * 0.01) * 1000) / 1000 : secAt(snapGrid(dir * g)); if (t > 0 && t < S.full.dur) move111(t); return true; }
   if (S.sel.startsWith('w') && horiz) { const k = +S.sel.slice(1), w = S.warp; if (w[k][0] === 0) return false;
     const nb = w[k][0] + dir * g; if ((k > 0 && nb <= w[k - 1][0]) || (k < w.length - 1 && nb >= w[k + 1][0])) return true;
@@ -2081,7 +2082,7 @@ async function onWaveDbl(e) {
     const k = S.warp.findIndex((m) => Math.abs(beatToX(m[0], r.width) - x) < 7 && y < 24);
     if (k >= 0) { if (Date.now() - (S.madeAt || 0) < 600) return; return removeMarker('w' + k); } } // a double-click on the pseudo-marker keeps the marker its first click made
   if (!S.warp) { // no warp yet (the batch hasn't reached this song): build the grid the batch would, then add the marker
-    const t0 = secAt(xToBeat(e.clientX)); toast('Building this song\'s grid from the 1.1.1 first…', 8000);
+    const t0 = secAt(xToBeat(e.clientX)); toast('Building this song\'s grid from The One first…', 8000);
     S.edit.drop = dropTime(); S.edit.regrid = true; S.dirty = true; await saveSong(true);
     if (!S.warp) return toast('Couldn\'t build a grid for this song.');
     return addWarpAt(beatAt(t0));
@@ -2226,7 +2227,7 @@ function draw() {
         g.fillStyle = 'rgba(20,20,20,.85)'; g.beginPath(); g.roundRect(lx, 27, tw, 14, 3); g.fill();
         g.fillStyle = S.playing ? '#4fc8d6' : '#e6e6e6'; g.fillText(txt, lx + 4, 37); } }
     (S.warp || []).forEach((mk, k) => { const dr = S.drag111 && S.sel === 'w' + k; const x = dr ? beatToX(beatAt(S.drag111.t), W) : beatToX(mk[0], W); if (x < -8 || x > W + 8) return; const on = S.sel === 'w' + k;
-      if (dr) { g.fillStyle = '#111'; g.fillRect(Math.round(x), 24, 1, H - 24); } // ADR 0082 item 2: the 1.1.1 flag itself moves while dragged
+      if (dr) { g.fillStyle = '#111'; g.fillRect(Math.round(x), 24, 1, H - 24); } // ADR 0082 item 2: The One flag itself moves while dragged
       const hv = S.hoverWarp === k || S.dragWarpK === k; g.fillStyle = LABC[markLabel(k)] || (hv ? '#ffc27a' : '#f5a142'); g.strokeStyle = on || hv ? (markLabel(k) === 'drop' && !hv ? '#f5a142' : '#fff') : '#1a1a1a'; g.lineWidth = on || hv ? 1.5 : 1;
       const lab = markLabel(k); g.beginPath();
       if (lab) { const X = Math.round(x) + .5; g.moveTo(X - 6, 3); g.lineTo(X + 6, 3); g.lineTo(X + 6, 15); g.lineTo(X, 24); g.lineTo(X - 6, 15); g.closePath(); } // labelled: a flag pointing down into its line
@@ -2234,7 +2235,7 @@ function draw() {
       g.fill(); g.stroke(); g.lineWidth = 1;
       if (on && !lab) { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(x - 4, 17); g.lineTo(x + 4, 17); g.lineTo(x, 22); g.closePath(); g.fill(); }
       if (noteHint(warpNoteKey(k))) { g.fillStyle = '#4fc8d6'; g.strokeStyle = '#111'; g.beginPath(); g.arc(x + 6, 4, 3, 0, 7); g.fill(); g.stroke(); } });  // Andy 08:36: a noted marker gets a dot; hover shows the note
-    // labels are shown by tab colour only (Andy 2026-12-11): 1.1.1 black, Intro white, Pickup grey; the name shows on hover
+    // labels are shown by tab colour only (Andy 2026-12-11): The One black, Intro white, Pickup grey; the name shows on hover
     if (S.ghost && S.ghost.plus) { const x = Math.round(beatToX(beatAt(S.ghost.t), W)) + .5; g.fillStyle = '#3a3a3a'; g.strokeStyle = '#ddd'; g.beginPath(); g.roundRect(x - 7, 3, 14, 14, 2); g.fill(); g.stroke();
       g.fillStyle = '#fff'; g.fillRect(x - 4.5, 9.5, 9, 1.5); g.fillRect(x - .75, 5.5, 1.5, 9); }
     else if (S.ghost) { const x = beatToX(beatAt(S.ghost.t), W); g.fillStyle = 'rgba(80,210,230,.8)'; g.fillRect(Math.round(x), 25, 1, H - 25); g.strokeStyle = '#bbb'; g.beginPath(); g.roundRect(x - 6, 3, 12, 13, 2); g.stroke();
@@ -2315,7 +2316,7 @@ function pvFromBeats(I, i2) {
 // beat <-> seconds on the full song's warp markers (straight lines between them, extended past the ends)
 function pvSec(m, b) { if (m.length < 2) return null; let k = m.findIndex((x) => x[0] > b); k = k < 0 ? m.length - 1 : Math.max(1, k); const [b0, t0] = m[k - 1], [b1, t1] = m[k]; return t0 + (b - b0) * (t1 - t0) / (b1 - b0); }
 function pvBeat(m, t) { if (m.length < 2) return null; let k = m.findIndex((x) => x[1] > t); k = k < 0 ? m.length - 1 : Math.max(1, k); const [b0, t0] = m[k - 1], [b1, t1] = m[k]; return b0 + (t - t0) * (b1 - b0) / (t1 - t0); }
-// Andy 2026-12-12: the full song starts at the Drop (1.1.1), each stem at its own clip Start, so one listen tells
+// Andy 2026-12-12: the full song starts at the Drop (The One), each stem at its own clip Start, so one listen tells
 // whether the 1 and the Starts are right; switching stems restarts at that stem's Start. No grid yet = from 0:00.
 const pvGrid = (I, tag) => { const m = (I.src[tag] || {}).m; return m && m.length >= 2 ? m : I.m; };  // that clip's own warp grid
 function pvStartSec(I, tag) { const st = tag === 'ful' ? 0 : (I.src[tag] || {}).start; const t = pvSec(pvGrid(I, tag), st != null ? +st : 0); return Math.max(0, t || 0); }
@@ -2393,7 +2394,7 @@ function miniPk(R) { if (R._pk || !R.pk) return R._pk; const b = atob(R.pk), a =
 const secTime = (v) => (Array.isArray(v) ? (v[1] != null ? +v[1] : null) : v != null ? +v : null);
 function miniMarks(R) {
   const m = miniM(R), mk = R.mark || {}, out = [], sec = (b) => pvSec(m, +b);
-  if (m.length >= 2) out.push(['drop', '1.1.1', LABC.drop, sec(0)]); else if (mk.drop != null) out.push(['drop', '1.1.1', LABC.drop, +mk.drop]); // no grid yet: the suggested 1.1.1, as the song view shows
+  if (m.length >= 2) out.push(['drop', 'The One', LABC.drop, sec(0)]); else if (mk.drop != null) out.push(['drop', 'The One', LABC.drop, +mk.drop]); // no grid yet: the suggested The One, as the song view shows
   if (mk.intro_time != null && mk.intro && mk.intro !== 'none' && mk.intro !== 'pickup') out.push(['intro', 'Intro', LABC.intro, +mk.intro_time]);
   if (mk.pickup_time != null) out.push(['pickup', 'Pickup', LABC.pickup, +mk.pickup_time]);
   // (Section dropped from view: the parts band shows where the next part starts) // at its time (beats move when a grid is rebuilt)
@@ -2585,7 +2586,7 @@ addEventListener('pointerup', lockCheck, true); addEventListener('keyup', lockCh
 async function saveSong(silent, auto, noReload) {  // returns true when saved (noReload: Confirm opens the next song, so don't reload this one)
   if (!S.song) return false;
   if (isLocked()) { if (!silent && !auto) toast('This song is locked. Unlock it first.', 3000); return false; }
-  if (!auto) { S.answeredHere = (S.answeredHere || []).filter((r) => r !== S.song).concat([S.song]); const t0 = openTopics(trayOf(S.song))[0]; if (t0) (S.answeredQ = S.answeredQ || {})[S.song] = { drop: '1.1.1', section: 'Section', intro: 'Intro', pickup: 'Pickup', tempo: 'Tempo', meter: 'Feel', restart: '1 moved', key: 'Key' }[t0] || ''; }  // ticked in the Analyze tray's answer list
+  if (!auto) { S.answeredHere = (S.answeredHere || []).filter((r) => r !== S.song).concat([S.song]); const t0 = openTopics(trayOf(S.song))[0]; if (t0) (S.answeredQ = S.answeredQ || {})[S.song] = { drop: 'The One', section: 'Section', intro: 'Intro', pickup: 'Pickup', tempo: 'Tempo', meter: 'Feel', restart: '1 moved', key: 'Key' }[t0] || ''; }  // ticked in the Analyze tray's answer list
   const edit = Object.assign({}, S.edit);
   if (auto) { edit.grid_only = true; edit.snapshot = true; }
   // the Intro is a warp marker too: pin its hit to its whole beat before the Drop (counted on the screen's grid)
@@ -2599,19 +2600,19 @@ async function saveSong(silent, auto, noReload) {  // returns true when saved (n
   if (!edit.anchor && edit.section && S.warp) { const w = S.warp.find((m) => m[0] === edit.section[0]); if (w) edit.anchor = edit.section = [w[0], w[1]]; }
   // a new Drop with a Section already on the song: rebuild from both (the Section keeps its hit; its bar is counted from the new Drop)
   { const sc = (S.info.mark || {}).section; if (!edit.anchor && edit.drop !== undefined && sc && edit.section !== null) { const kb = Math.round((beatAt(sc[1]) - beatAt(edit.drop)) / barLen()) * barLen(); if (kb >= barLen()) edit.anchor = edit.section = [kb, sc[1]]; } }
-  if (edit.regrid && edit.markers) delete edit.markers; // a new 1.1.1 or tempo rebuilds the grid
+  if (edit.regrid && edit.markers) delete edit.markers; // a new One or tempo rebuilds the grid
   if ($('#savebtn')) $('#savebtn').disabled = true;
   const rel = S.song;
   try { const sv = await api('/api/song/save', { rel, edit }); const z = auto ? ' ⌘Z undoes it.' : ''; if (noReload) { const d0 = (S.lib || []).find((x) => x.rel === rel); if (d0) d0.locked = true; if (S.song === rel && S.info) { S.info.mark = S.info.mark || {}; S.info.mark.locked = true; S.dirty = false; } return true; }  // Confirm saves in the background: the next song may already be open
     if (auto) S.gridUndo = S.song; if (!auto && S.info) { S.info.mark = S.info.mark || {}; S.info.mark.locked = true; const d0 = (S.lib || []).find((x) => x.rel === S.song); if (d0) d0.locked = true; S.trayKey = null; setTimeout(showLock, 0); }
-    if (sv && sv.refit) toast((edit.anchor ? 'Grid rebuilt from your 1.1.1 and the next part: ' : 'Your Intro and 1.1.1 didn\'t fit the old grid, so it was rebuilt from them: ') + sv.refit.replace(/ \[marks\]$/, '') + z, 7000); else if (auto) toast((edit.anchor ? 'Grid rebuilt from your 1.1.1 and Section.' : 'Grid rebuilt from your 1.1.1.') + z, 5000); else if (!silent) toast('Saved. The stems have the new copy of the warp.'); S.dirty = false; if (noReload) return true; await openSong(S.song, true); if (shift) { S.p0 -= shift; draw(); } refreshTray(); return true; }
+    if (sv && sv.refit) toast((edit.anchor ? 'Grid rebuilt from your One and the next part: ' : 'Your Intro and The One didn\'t fit the old grid, so it was rebuilt from them: ') + sv.refit.replace(/ \[marks\]$/, '') + z, 7000); else if (auto) toast((edit.anchor ? 'Grid rebuilt from your One and Section.' : 'Grid rebuilt from your 1.1.1.') + z, 5000); else if (!silent) toast('Saved. The stems have the new copy of the warp.'); S.dirty = false; if (noReload) return true; await openSong(S.song, true); if (shift) { S.p0 -= shift; draw(); } refreshTray(); return true; }
   catch (x) { toast('Not saved: ' + x.message, 8000); if ($('#savebtn')) $('#savebtn').disabled = false; return false; }
   finally { if ($('#savebtn')) $('#savebtn').disabled = false; }
 }
 // what the unsaved edits change, in plain words (shown on hover over Save and in the Save confirm)
 function changeList() {
   const e = S.edit, o = (S.info && S.info.mark) || {}, out = [], sec = (t) => (t == null ? '–' : (+t).toFixed(2) + ' s');
-  if (e.drop !== undefined && Math.abs((e.drop || 0) - (o.drop || 0)) > 0.005) out.push(`1.1.1 moved ${sec(o.drop)} → ${sec(e.drop)}`);
+  if (e.drop !== undefined && Math.abs((e.drop || 0) - (o.drop || 0)) > 0.005) out.push(`The One moved ${sec(o.drop)} → ${sec(e.drop)}`);
   if (e.markers && S.info) { const a = (S.info.warp && S.info.warp.markers) || [], b = S.warp || [], key = (m) => m[1].toFixed(3);
     const at = new Set(a.map(key)), bt = new Set(b.map(key)), add = b.filter((m) => !at.has(key(m))).length, del = a.filter((m) => !bt.has(key(m))).length;
     const ab = new Map(a.map((m) => [key(m), m[0]])), mv = b.filter((m) => ab.has(key(m)) && Math.abs(ab.get(key(m)) - m[0]) > 0.0005).length;
@@ -2636,7 +2637,7 @@ function changeList() {
 }
 function confirmSave() { const ch = changeList(); if (S.song && ch.length && confirm('Save these changes to the song and all its stems?\n\n' + ch.map((c) => '• ' + c).join('\n'))) saveSong(); }
 addEventListener('click', async (ev) => { const b = ev.target.closest('#teachbtn'); if (!b || !S.song) return; const on = !(S.tune && (S.tune.teach || []).includes(S.song)); S.tune = await api('/api/tuning/teach', { rel: S.song, on }); b.classList.toggle('on', on); S.guesses = null; buildTrack(); draw();
-    toast(on ? 'Teaching song: place its 1.1.1, Intro, Starts and Fill by hand, then Save. The Beat finder scores its numbers against it.' : 'No longer a teaching song.', 6000); if ($('#tuner').style.display === 'block') openTuner(); });
+    toast(on ? 'Teaching song: place The One, Intro, Starts and Fill by hand, then Save. The Beat finder scores its numbers against it.' : 'No longer a teaching song.', 6000); if ($('#tuner').style.display === 'block') openTuner(); });
 addEventListener('click', (ev) => { if (ev.target.closest('#revertbtn')) revertSong(); });
 function revertSong() { if (S.song && confirm('Throw away the unsaved changes to this song?')) { S.dirty = false; openSong(S.song, true); } };
 addEventListener('click', (ev) => { if (ev.target.closest('#savebtn')) confirmSave(); });
@@ -2707,7 +2708,7 @@ addEventListener('keydown', (e) => {
   else if ((e.key === 'Delete' || e.key === 'Backspace') && S.sel === 'rg' && S.selRegion) { setRegion(S.selRegion, null); S.selRegion = null; S.selRange = null; S.sel = 'cursor'; draw(); updateHdr(); }
   else if ((e.key === 'Delete' || e.key === 'Backspace') && (S.sel === 'fill' || S.sel === 'intro' || S.sel === 'pickup')) removeMarker(S.sel);
   else if ((e.key === 'Delete' || e.key === 'Backspace') && S.sel.startsWith('w')) {
-    const k = +S.sel.slice(1); if (S.warp.length <= 2 || S.warp[k][0] === 0) return toast('The 1.1.1 marker and the last two markers stay.');
+    const k = +S.sel.slice(1); if (S.warp.length <= 2 || S.warp[k][0] === 0) return toast('The One marker and the last two markers stay.');
     S.warp = S.warp.filter((_, i) => i !== k); S.edit.markers = true; S.dirty = true; S.sel = 'drop'; draw();
   } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) confirmSave();
 });
@@ -2791,8 +2792,8 @@ const PUSH = (() => {
     if (r === 3) { if (c === 0) { P.page = (P.page + 1) % Math.max(1, Math.ceil(ps.length / 7)); return renderPads(); }
       const x = pp[c - 1];
       if (!x) { const b = nearest1(at()); if (ps.some((p) => Math.abs(p.b - b) < 0.01)) return toast(`A part already starts at ${fmtBeat(b)}.`); undoMark(); const prev = ps.filter((p) => p.b < b).pop(); setParts(ps.concat([{ b, name: (prev || {}).name || 'Verse', by: 'andy' }])); return toast(`New part at ${fmtBeat(b)}`); }
-      if (del) { if (Math.abs(x.p.b) < 0.01) return toast("The 1.1.1's part stays (move the 1.1.1 instead)."); undoMark(); setParts(ps.filter((_, j) => j !== x.i)); return toast(`Removed the start of ${labs[x.i]}`); }
-      if (rec) { const b = nearest1(at()); if (Math.abs(x.p.b) < 0.01) return toast("The 1.1.1's part moves with the 1.1.1."); undoMark(); setParts(ps.map((p, j) => (j === x.i ? { ...p, b, by: 'andy' } : p))); return toast(`${labs[x.i]} now starts at ${fmtBeat(b)}`); }
+      if (del) { if (Math.abs(x.p.b) < 0.01) return toast("The One's part stays (move The One instead)."); undoMark(); setParts(ps.filter((_, j) => j !== x.i)); return toast(`Removed the start of ${labs[x.i]}`); }
+      if (rec) { const b = nearest1(at()); if (Math.abs(x.p.b) < 0.01) return toast("The One's part moves with The One."); undoMark(); setParts(ps.map((p, j) => (j === x.i ? { ...p, b, by: 'andy' } : p))); return toast(`${labs[x.i]} now starts at ${fmtBeat(b)}`); }
       P.partHeld = x.i; P.renamed = false; S.selPart = x.i;
       if (sel) { S.sel = 'cursor'; S.cursor = x.p.b; draw(); updateHdr(); } else { P.gate = mods.mouse ? null : x.i; playFrom(x.p.b); } return; }
     const stem = ROWS[r - 4];
@@ -2841,7 +2842,7 @@ const PUSH = (() => {
     116: (on) => on && quantizeMarkers(),
     117: (on) => { if (!on) return; const x = selected(); if (!x || x.kind !== 'region' || x.id[0] !== 'L') return toast('Pick a loop first.'); undoMark(); const i = +x.id.slice(1), ls = loopsNow().slice(); ls[i] = { ...ls[i], bars: (+ls[i].bars || 8) * 2 }; setLoops(ls); redraw(); toast(`Loop is ${ls[i].bars} bars`); },
     111: (on) => { if (!on) return; const l = $('#lib'); if (l) l.style.display = l.style.display === 'none' ? '' : 'none'; },
-    // the row under the screen: 1.1.1, Pickup, -, -, answer 1, 2, 3, Neither
+    // the row under the screen: The One, Pickup, -, -, answer 1, 2, 3, Neither
     20: (on) => { if (!on || !S.warp) return; if (P.held.rec) { undoMark(); const b = at(); let k = S.warp.findIndex((m) => Math.abs(m[0] - b) < 0.05); if (k < 0) { addWarpAt(b); k = S.warp.findIndex((m) => Math.abs(m[0] - b) < 0.05); } if (k >= 0) { set111(k); autoGrid(); } return; } playFrom(0); },
     21: (on) => { if (!on) return; if (P.held.rec) { undoMark(); return padSet('pickup'); } const pb = pickupBeat(); if (pb == null) return toast('No Pickup on this song: Record + Pickup sets one at the playhead.'); playFrom(pb); },
     24: (on) => on && answer(0), 25: (on) => on && answer(1), 26: (on) => on && answer(2), 27: (on) => on && answer(3),
@@ -2849,7 +2850,7 @@ const PUSH = (() => {
     102: (on) => on && $('#halfbtn') && $('#halfbtn').click(), 103: (on) => on && $('#dblbtn') && $('#dblbtn').click(),
     104: (on) => on && feelStep(-1), 105: (on) => on && feelStep(1), 106: (on) => on && S.song && toggleLock(S.song),
     107: (on) => { if (!on || !S.warp) return; if (P.held.rec) { undoMark(); return warpAtPlayhead(false); } const k = nearestWarp(); if (k < 0) return;
-      if (P.held.del) { if (S.warp.length <= 2 || S.warp[k][0] === 0) return toast('The 1.1.1 marker and the last two markers stay.'); undoMark(); S.warp = S.warp.filter((_, i) => i !== k); S.edit.markers = true; S.dirty = true; S.sel = 'cursor'; draw(); return; }
+      if (P.held.del) { if (S.warp.length <= 2 || S.warp[k][0] === 0) return toast('The One marker and the last two markers stay.'); undoMark(); S.warp = S.warp.filter((_, i) => i !== k); S.edit.markers = true; S.dirty = true; S.sel = 'cursor'; draw(); return; }
       S.sel = 'w' + k; draw(); updateHdr(); },
     108: (on) => on && revertSong(),
   };
