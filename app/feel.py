@@ -158,7 +158,7 @@ def one_level(beats):
     return out
 
 
-def fit_marks(full_path, beats, t_intro, t_drop, is_bar=True, drm_path=None, k_beats=None, down_at=None):
+def fit_marks(full_path, beats, t_intro, t_drop, is_bar=True, drm_path=None, k_beats=None, down_at=None, whole_beats=False):
     """Andy 2026-12-12: his Intro (a 1) and Drop (the 1.1.1) are two points known to sit on the grid. If the tracked
     grid doesn't fit them (not a whole number of beats apart, or for an Intro not a whole number of bars), track the
     beats again at the tempo that does fit, preferring the one whose drums repeat best, inside 60-180.
@@ -178,7 +178,7 @@ def fit_marks(full_path, beats, t_intro, t_drop, is_bar=True, drm_path=None, k_b
             return None  # the grid already puts his marker on that beat
         P = span / float(k_beats)
     else:
-        unit = 4.0 if is_bar else 0.5  # Andy 2026-12-12 05:17: a Pickup can be on an upbeat (half beats)
+        unit = 1.0 if whole_beats else 4.0 if is_bar else 0.5  # a Pickup can be on an upbeat (half beats); ADR 0083: an Intro on any whole beat
         if abs(n / unit - round(n / unit)) * unit <= min(0.25, unit / 4) and round(n / unit) >= 1:
             return None  # the marks fit the grid
         k = max(1, round(n / unit)) * unit  # the nearest whole number of beats (bars for an Intro): the smallest change

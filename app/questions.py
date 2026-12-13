@@ -837,7 +837,7 @@ def _fill_score(rels: list, prm: dict) -> int:
         p = tuning.current(s)
         p["fill"] = {**p["fill"], **prm}
         got = {str(f["kind"]): f for f in FL.find(s, b, d, float(m["drop"]), prm=p["fill"],
-                                                    pickup_t=m.get("intro_time") if m.get("intro") == "pickup" else None)}
+                                                    pickup_t=m.get("pickup_time"))}
         six = 60.0 / max(1e-6, float(np.median(np.diff(b)))) / 4
         for f in mine:
             g = got.get(str(f["kind"]))

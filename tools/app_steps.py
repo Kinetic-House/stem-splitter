@@ -623,7 +623,10 @@ def warp_stems(folder, only=None, drm_from="drop", vt_from="first", pickup="next
             start = bar + 4 if (b0 - bar >= pickup_beats and (mark or {}).get("pickup", pickup) == "next") else bar
             m = mark or {}
             it = m.get("intro_time")
-            ib = float(np.floor(float(np.interp(it, ts, bs)) / 4) * 4) if it is not None and m.get("intro") not in (None, "none") else None
+            if m.get("intro") == "pickup":  # ADR 0083: an old-shape mark kept the Pickup in the Intro's slot
+                it = None
+            # ADR 0083 rule 5: the Intro sits on its real first hit (any whole beat), not rounded to a bar
+            ib = float(round(float(np.interp(it, ts, bs)))) if it is not None and m.get("intro") not in (None, "none") else None
             # Where clips start (ADR 0070): the batch answers, or the song's own setting from the app.
             # drums: "drop" (default, the main groove's 1), "intro" (the Intro's bar) or "first" (first hit's bar).
             # vox/ton: "first" (default, bar of the first sound), "drop" or "intro".
@@ -633,7 +636,7 @@ def warp_stems(folder, only=None, drm_from="drop", vt_from="first", pickup="next
             elif how == "intro":
                 start = ib if ib is not None else (0.0 if drums else max(start, 0.0))
             elif not drums and mark:  # "first": the bar of the first sound; with an Intro marked, sound before it is bleed
-                kind = mark.get("intro") or "none"
+                kind = "none" if it is None else (mark.get("intro") or "none")
                 if kind == "none" or it is None:
                     pass  # no Intro: the first sound decides (an unconfirmed batch mark must not pull it to 1.1.1)
                 elif start < 0:  # nothing of the stem starts before the Intro (earlier sound is bleed)

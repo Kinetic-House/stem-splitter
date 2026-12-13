@@ -186,8 +186,22 @@ def marks_file(folder: Path) -> Path:
     return _aps().undo_dir(folder) / "marks.json"
 
 
+def norm_mark(e: dict) -> dict:
+    """ADR 0083: the Intro and the Pickup have their own slots. Old marks kept a Pickup in the Intro's slot
+    (intro == "pickup"); read them as pickup_time / pickup_beat / pickup_how."""
+    if isinstance(e, dict) and e.get("intro") == "pickup":
+        if e.get("pickup_time") is None:
+            e["pickup_time"], e["pickup_beat"], e["pickup_how"] = e.get("intro_time"), e.get("intro_beat"), e.get("intro_how")
+        e["intro"], e["intro_time"], e["intro_beat"] = "none", None, None
+        e.pop("intro_how", None)
+    return e
+
+
 def load_marks(folder: Path) -> dict:
-    return _read(marks_file(folder), {})
+    m = _read(marks_file(folder), {})
+    for e in m.values():
+        norm_mark(e)
+    return m
 
 
 def save_mark(song: Path, **kw):
@@ -726,10 +740,13 @@ def store_beats(song: Path, b, d, note: str):
 def refit_from_marks(song: Path, mark: dict):
     """Andy 2026-12-12 03:44: when his Intro/Pickup and Drop don't fit the grid, re-track it from them."""
     import feel
-    if mark.get("drop") is None or mark.get("intro") in (None, "none") or mark.get("intro_time") is None:
+    has_intro = mark.get("intro") not in (None, "none") and mark.get("intro_time") is not None
+    t0 = mark.get("intro_time") if has_intro else mark.get("pickup_time")
+    if mark.get("drop") is None or t0 is None:
         return None
     b, d, _ = beats_for(song)
-    out = feel.fit_marks(song, b, float(mark["intro_time"]), float(mark["drop"]), is_bar=mark.get("intro") != "pickup",
+    # ADR 0083 rule 5: an Intro sits on its real first hit, a whole number of BEATS (not bars) before the Drop
+    out = feel.fit_marks(song, b, float(t0), float(mark["drop"]), is_bar=False, whole_beats=has_intro,
                          drm_path=stem_path(song, "drm"))
     if not out:
         return None
@@ -1299,6 +1316,11 @@ def drop_pile(song: Path, beats, t: float, how: str, flags: list, section) -> di
     for k, v in got.items():
         if k == "vocal" and _later_one(v, t, b, tol, bl):
             continue  # the singer's entry agrees: it's the Section, not a Drop choice
+        try:  # the same one-part pickup rule on every choice (Andy 06:22)
+            lp = lone_pickup(song, b, v)
+            v = lp[0] if lp else v
+        except Exception:  # noqa: BLE001
+            pass
         if all(abs(v - c) > tol for c in choices):
             choices.append(round(v, 3))
     try:
@@ -1500,7 +1522,7 @@ def scan_rows(rels: list) -> dict:
                 pred_todo.append(rel)
             out[rel] = {"dur": o and o["dur"], "hop": o and o["hop"], "pk": o and o["pk"], "warp": w.get("markers"), "start": w.get("start"),
                         "pred": pv, "pred_pending": need,
-                        "stems": stems, "mark": {k: mk.get(k) for k in ("drop", "intro", "intro_time", "section", "fills", "fill", "secA", "secB", "meter", "restarts", "confirmed", "locked") if k in mk}}
+                        "stems": stems, "mark": {k: mk.get(k) for k in ("drop", "intro", "intro_time", "pickup_time", "section", "fills", "fill", "secA", "secB", "meter", "restarts", "confirmed", "locked") if k in mk}}
         except Exception as e:  # noqa: BLE001
             out[rel] = {"error": str(e)}
     if todo:
@@ -1730,7 +1752,7 @@ def record_answer(rel: str, source="touched"):
         a = answer_key()
         a[rel] = {"drop": float(m["drop"]), "section": (sec[1] if isinstance(sec, list) else sec),
                   "intro": m.get("intro"), "intro_time": m.get("intro_time"), "source": source,
-                  "pickup": m.get("intro_time") if m.get("intro") == "pickup" else None,  # ADR 0082 item 4
+                  "pickup": m.get("pickup_time"),  # ADR 0082 item 4; own slot since ADR 0083
                   "type": m.get("type"),
                   "at": time.strftime("%Y-%m-%d %H:%M")}
         _write(ANSWERS, a)
@@ -1758,8 +1780,12 @@ def _save_song(rel: str, edit: dict):
     the stems then get the new copy."""
     song = rel_to_path(rel)
     asd = song.with_name(song.name + ".asd")
-    fields = {k: edit[k] for k in ("intro", "intro_time", "intro_beat", "starts", "ends", "drums_from", "vt_from", "pickup", "start_db", "fill",
+    fields = {k: edit[k] for k in ("intro", "intro_time", "intro_beat", "pickup_time", "pickup_beat", "starts", "ends", "drums_from", "vt_from", "pickup", "start_db", "fill",
                                    "loop", "loop_on", "launch", "quant", "quant_all", "velocity", "secA", "secB", "section", "fills") if k in edit}
+    if "pickup_time" in edit and edit["pickup_time"] is None:
+        fields["pickup_beat"] = None
+    if "intro" in edit and edit["intro"] in (None, "none"):
+        fields.update(intro_time=None, intro_beat=None)
     before = load_marks(song.parent).get(song.stem, {})
     if before.get("locked"):  # Andy 23:51: a locked song can't change at all until he unlocks it
         raise ValueError("This song is locked. Unlock it first (padlock or L).")
@@ -1779,7 +1805,7 @@ def _save_song(rel: str, edit: dict):
         backup.mkdir(exist_ok=True)
         shutil.copy2(asd, backup / f"{song.name}.{int(time.time())}.asd")
     refit = None
-    if any(k in edit for k in ("drop", "intro", "intro_time", "intro_beat")) and not edit.get("markers"):
+    if any(k in edit for k in ("drop", "intro", "intro_time", "intro_beat", "pickup_time", "pickup_beat")) and not edit.get("markers"):
         try:
             refit = refit_from_marks(song, mark)
         except Exception as e:  # noqa: BLE001
@@ -1813,9 +1839,8 @@ def _save_song(rel: str, edit: dict):
         write_full_warp(song, mark.get("drop"), bool(edit.get("half")), why="marked by Andy")
         if (mark.get("starts") or {}).get("ful") is not None or (mark.get("ends") or {}).get("ful") is not None:
             full_range(song)
-    if mark.get("intro") not in (None, "none") and mark.get("intro_time") is not None and mark.get("intro_beat") is not None \
-            and ("intro_time" in edit or "intro_beat" in edit or edit.get("markers") or edit.get("regrid") or "drop" in edit or "half" in edit):
-        pin_intro(song, float(mark["intro_beat"]), float(mark["intro_time"]))
+    if any(k in edit for k in ("intro_time", "intro_beat", "pickup_time", "pickup_beat", "markers", "regrid", "drop", "half")):
+        pin_marks(song, mark)
     if ("starts" in edit or "ends" in edit) and not (edit.get("markers") or edit.get("regrid") or "drop" in edit or "half" in edit):
         full_range(song)  # Start/End moved on the full song: same map, new clip range
     clips(song, folder_answers(song.parent))
@@ -1936,6 +1961,17 @@ def pin_intro(song: Path, beat: float, t: float):
     return True
 
 
+def pin_marks(song: Path, mark: dict):
+    """ADR 0083: the Intro and the Pickup are both pinned warp markers (Pickup before Intro before Drop)."""
+    for t, b in ((mark.get("intro_time"), mark.get("intro_beat")) if mark.get("intro") not in (None, "none") else (None, None),
+                 (mark.get("pickup_time"), mark.get("pickup_beat"))):
+        if t is not None and b is not None:
+            try:
+                pin_intro(song, float(b), float(t))
+            except Exception as e:  # noqa: BLE001
+                _log(f"{song.name}: pin skipped ({e})")
+
+
 def fill_span(song: Path, fill):
     """The fill clip's Start and End in beats (Andy 2026-12-11 21:13): Start on the Fill box's start (16ths), End 4
     beats after the downbeat the fill lands on (normally the Drop), so it plays into the 1 and one bar past it."""
@@ -1984,7 +2020,7 @@ def cut_predict(rel: str, store: bool = True) -> dict:
         try:
             import fills as FL
             b0, d0, _ = beats_for(song)
-            out["fills"] = FL.find(song, b0, d0, float(m["drop"]), pickup_t=m.get("intro_time") if m.get("intro") == "pickup" else None)
+            out["fills"] = FL.find(song, b0, d0, float(m["drop"]), pickup_t=m.get("pickup_time"))
         except Exception as e:  # noqa: BLE001
             out["why"].append(f"fills: {e}")
     drm = stem_path(song, "drm")
@@ -2140,7 +2176,7 @@ def find_after_confirm(song: Path, moved: bool = False, recut: bool = True) -> l
     try:
         if m.get("drop") is not None and stem_path(song, "drm"):
             b, d, _ = beats_for(song)
-            found = FL.find(song, b, d, float(m["drop"]), pickup_t=m.get("intro_time") if m.get("intro") == "pickup" else None)
+            found = FL.find(song, b, d, float(m["drop"]), pickup_t=m.get("pickup_time"))
     except Exception as e:  # noqa: BLE001
         _log(f"{song.name}: fill finder skipped ({e})")
     mine = [f for f in (m.get("fills") or []) if f.get("by") == "andy"]
@@ -2706,7 +2742,7 @@ def redo_done(rels):
         asd = p.with_name(p.name + ".asd")
         if asd.exists():
             asd.unlink()
-        save_mark(p, drop=None, intro=None, intro_time=None, intro_beat=None, confirmed=False)
+        save_mark(p, drop=None, intro=None, intro_time=None, intro_beat=None, pickup_time=None, pickup_beat=None, confirmed=False)
         forget_beats(p)  # the grid is tracked again with the current rules
         if r in tr:
             tray_update(r, st="waiting", steps={}, flags=[], reviewed=False, auto=None)
@@ -3146,6 +3182,14 @@ def _drop_and_clips(s, r, marks, answers, pre=None, writer=None):
                     t = vote_drop(t, DROP_SEEN[str(s)], b)
                 if how == "groove finder" and not _same(t, DROP_SEEN.get(str(s), {}).get("groove"), 0.05):
                     how = "finders' vote"
+                try:  # Andy 06:22: one part alone leading in is a Pickup; the Drop is where the band lands
+                    lp = lone_pickup(s, b, t)
+                    if lp:
+                        _log(f"{s.name}: one part leads in at {t:.2f}s -> Pickup; Drop moved to {lp[0]:.2f}s where the band lands")
+                        save_mark(s, pickup_time=round(t, 4), pickup_beat=float(-lp[1]), pickup_how="one part leads in")
+                        t = lp[0]
+                except Exception as e:  # noqa: BLE001
+                    _log(f"{s.name}: one-part pickup check skipped ({e})")
                 band_bar1 = False
                 flat = False  # Andy 2026-12-12 06:00: the band grooving from the start IS the Drop; no "no clear Drop" flag
                 if "t" in pre:
@@ -3176,8 +3220,6 @@ def _drop_and_clips(s, r, marks, answers, pre=None, writer=None):
                 _log(f"{s.name}: straight intro skipped ({e})")
             half = answers.get("feel") == "half"
             write_full_warp(s, t, half)
-            if not (m.get("confirmed") and m.get("drop") is not None) and band_bar1:
-                _intro_bar1(s, b, d, t)
             if not (m.get("confirmed") and m.get("drop") is not None) and sec is not None:
                 _auto_section(s, b, t, sec)
             flags += _drop_flags(s, b, d, t, how, flat, pre.get("pre"))
@@ -3259,12 +3301,23 @@ def _drop_flags(s, beats, downs, t, how, flat, pc=None):
             bar_s = 4 * float(np.median(np.diff(beats)))
             # Andy 2026-12-11: an intro that already grooves (groove finder earlier than the band entry) becomes the
             # Intro marker and is not a problem; only a groove point AFTER the Drop is a real disagreement.
-            if g < t - bar_s * 1.1:
-                _auto_intro(s, beats, t, g)
-            elif g > t + bar_s * 1.1:
+            if g > t + bar_s * 1.1:  # an earlier groove is an intro: the Intro finder below places it (ADR 0083)
                 flags.append("finders disagree on the Drop")
     except Exception:
         pass
+    try:
+        _auto_intro(s, beats, t, downs)
+    except Exception as e:  # noqa: BLE001
+        _log(f"{s.name}: intro finder skipped ({e})")
+    mk = load_marks(s.parent).get(s.stem, {})
+    if mk.get("pickup_how") == "one part leads in" and mk.get("pickup_time") is not None:
+        if mk.get("intro") not in (None, "none") and mk.get("intro_time") is not None:
+            save_mark(s, pickup_time=None, pickup_beat=None, pickup_how=None)  # inside an intro: that part IS the intro
+        else:
+            try:
+                pin_intro(s, float(mk["pickup_beat"]), float(mk["pickup_time"]))
+            except Exception as e:  # noqa: BLE001
+                _log(f"{s.name}: pickup pin skipped ({e})")
     try:
         _auto_pickup(s, beats, t)
     except Exception as e:  # noqa: BLE001
@@ -3517,26 +3570,6 @@ def _auto_section(s, beats, drop_t, sec_t):
         _log(f"{s.name}: Section at the first vocal line ({kb // N} bars after the Drop)")
 
 
-def _intro_bar1(s, beats, downs, drop_t):
-    """The band from bar 1 before the singing is the Intro (Andy 05:31), even with the full kit: an Intro marker on
-    the first 1, pinned in the warp."""
-    import numpy as np
-    bt, dn = np.asarray(beats, float), np.asarray(downs, float)
-    if not len(dn) or dn[0] >= drop_t - 0.05:
-        return
-    ib = int(np.argmin(abs(bt - dn[0]))) - int(np.argmin(abs(bt - drop_t)))
-    ib = int(round(ib / bar_len(s)) * bar_len(s))
-    if ib >= 0:
-        return
-    t = float(dn[0])
-    save_mark(s, intro="downbeat", intro_time=round(t, 4), intro_beat=ib, intro_how="band from bar 1")
-    try:
-        pin_intro(s, float(ib), t)
-    except Exception as e:  # noqa: BLE001
-        _log(f"{s.name}: intro pin skipped ({e})")
-    _log(f"{s.name}: band from bar 1 -> Intro at {t:.2f}s, Drop on the first vocal line")
-
-
 def straight_before_drop(beats, drop_t, tol=0.2):
     """When the beats before the Drop wander (a gap more than tol off the groove's beat, e.g. Love and Happiness at
     11 s), the intro gets a straight grid at the groove's tempo counted back from the Drop. Returns (beats, downs) or
@@ -3595,30 +3628,150 @@ def nudge_grid_to_drums(s, min_ms=8.0):
     return n
 
 
-def _auto_intro(s, beats, drop_t, groove_t):
-    """Mark the grooving intro as the song's Intro (a pinned warp marker), unless one is set already."""
+LONE = {"kick": 0.4, "bass": 0.4, "other": 0.3, "vox": 0.4, "land": 3, "within": 3}  # marker-lab round 5: 34/41 vs 31/39
+
+
+def _parts_on(s, beats):
+    """Which parts play on each beat (kick, bass, other, vox), each against its stem's own groove level."""
     import numpy as np
+    bt = np.asarray(beats, float)
+    edges = np.r_[bt, bt[-1] + float(np.median(np.diff(bt)))]
+    out = np.zeros((len(bt), 4), bool)
+    for c, (typ, band, key) in enumerate((("drm", (20, 150), "kick"), ("ton", (20, 150), "bass"), ("ton", (150, 8000), "other"), ("vox", None, "vox"))):
+        f = stem_path(s, typ)
+        if not f or "_Silent" in str(f.parent):
+            continue
+        lv = _hear().levels(f, edges, band)
+        out[:len(lv), c] = np.asarray(lv) >= LONE[key]
+    return out
+
+
+def lone_pickup(s, beats, t):
+    """Andy 06:22: a pickup is usually ONE part alone (just the drums, the bass or the singer); the Drop is where the
+    band comes in. If only one part plays on the Drop's beat and 3+ parts are in within the next 1-3 beats, returns
+    (the beat where they land, beats moved); else None."""
+    import numpy as np
+    bt = np.asarray(beats, float)
+    i = int(np.argmin(abs(bt - t)))
+    if abs(bt[i] - t) > 0.1 or i + 1 >= len(bt):
+        return None
+    on = _parts_on(s, bt)
+    if int(on[i].sum()) != 1:
+        return None
+    for k in range(1, LONE["within"] + 1):
+        if i + k < len(bt) and int(on[i + k].sum()) >= LONE["land"]:
+            return float(bt[i + k]), k
+    return None
+
+
+INTRO = {"min_bars": 2, "keep": 6, "of": 8, "hit": 1.6, "steady": 0.15, "snap_s": 0.06}  # ADR 0083 finder numbers
+
+
+def _first_sound(s, before=None):
+    """The first moment any stem is over its start level (Preset 1 levels) and stays in (3 of the next 10 frames)."""
+    aps = _aps()
+    ts = []
+    for typ in ("drm", "ton", "vox"):
+        f = stem_path(s, typ)
+        if not f or "_Silent" in str(f.parent):
+            continue
+        on = _hear().peak50(f) >= 10 ** (aps.START_DB.get(typ, -40.0) / 20)
+        for k in range(len(on) if before is None else min(len(on), int(before / 0.05) + 1)):
+            if on[k] and on[k:k + 10].sum() >= 3:
+                ts.append(k * 0.05)
+                break
+    return min(ts) if ts else None
+
+
+def _intro_spot(s, beats, drop_t, downs=None):
+    """ADR 0083 (Andy 06:13-06:19): everything before the Drop is the intro.
+    - Something keeps time (a steady beat in the drums, or a tonal part hitting the beats: a riff, chord changes,
+      handclaps; a full-kit drum intro counts too): the Intro goes on that part's first 1, on its real hit, NOT
+      rounded to whole bars before the Drop (odd lengths keep their extra beats).
+    - Loose all the way (a swell, free time, talking): the Intro goes where the sound starts.
+    - Loose, then a beat: the beat's first 1 (the loose part stays before it as a lead-in).
+    - Under 2 bars before the Drop: no Intro (a fill or a Pickup).
+    Returns (time, beat from the Drop, how) or None."""
+    import numpy as np
+    bt = np.asarray(beats, float)
+    if len(bt) < 9:
+        return None
+    i0 = int(np.argmin(abs(bt - drop_t)))
+    P = float(np.median(np.diff(bt[i0:i0 + 9]))) if len(bt) > i0 + 2 else float(np.median(np.diff(bt)))
+    bar = 4 * P
+    t0 = _first_sound(s, before=drop_t)
+    if t0 is None or drop_t - t0 < INTRO["min_bars"] * bar - 0.5 * P:
+        return None
+    onsets = []
+    for typ in ("drm", "ton"):
+        f = stem_path(s, typ)
+        if not f or "_Silent" in str(f.parent):
+            continue
+        e = _hear().env(f)
+        o = np.maximum(np.diff(np.log(e + 1e-4)), 0.0)
+        onsets.append(np.r_[0.0, o])
+    if not onsets:
+        return None
+    dt = 0.01
+
+    def hit(t):
+        best, at = 0.0, None
+        for o in onsets:
+            c, w, ww = int(t / dt), int(INTRO["snap_s"] / dt), max(2, int(0.5 * P / dt))
+            seg = o[max(0, c - w):c + w + 1]
+            if not len(seg):
+                continue
+            ref = float(np.mean(o[max(0, c - ww):c + ww + 1])) + 1e-3
+            r = float(seg.max()) / ref
+            if r > best:
+                best, at = r, (max(0, c - w) + int(np.argmax(seg))) * dt
+        return best >= INTRO["hit"], at
+
+    js = [j for j in range(i0) if bt[j] >= t0 - 0.1]
+    hits = {j: hit(float(bt[j])) for j in js}
+    tk = None
+    for j in js:
+        win = [k for k in range(j, min(j + INTRO["of"], i0 + 1))]
+        if len(win) < INTRO["of"]:
+            break
+        gaps = np.diff(bt[win]) / P
+        nh = sum(1 for k in win if (hits.get(k) or (True,))[0])
+        if hits[j][0] and nh >= INTRO["keep"] and float(np.max(np.abs(gaps - 1))) <= INTRO["steady"]:
+            tk = j
+            break
+    if tk is not None and i0 - tk >= INTRO["min_bars"] * 4:
+        k = tk
+        if downs is not None and len(downs):  # the time-keeping part's first 1: the beat finder's own 1 within its first bar
+            dn = [j for j in range(tk, min(tk + 4, i0)) if np.min(np.abs(np.asarray(downs, float) - bt[j])) < 0.05 and hits.get(j, (False,))[0]]
+            k = dn[0] if dn else tk
+        h = hits.get(k, (False, None))[1]
+        t = float(h) if h is not None and abs(h - bt[k]) <= INTRO["snap_s"] else float(bt[k])
+        return t, float(k - i0), "keeps time"
+    loose_end = float(bt[tk]) if tk is not None else drop_t
+    if loose_end - t0 >= INTRO["min_bars"] * bar - 0.5 * P:
+        b = float(np.interp(t0, bt, np.arange(len(bt)) - i0)) if t0 >= bt[0] else float((t0 - bt[i0]) / P)
+        return float(t0), float(round(b)), "first sound"
+    return None
+
+
+def _auto_intro(s, beats, drop_t, downs=None):
+    """ADR 0083: place the Intro (a pinned warp marker) unless the song has one already."""
     m = load_marks(s.parent).get(s.stem, {})
     if m.get("intro") not in (None, "none") or m.get("intro_time") is not None:
         return
-    bt = np.asarray(beats, float)
-    ig, it = int(np.argmin(abs(bt - groove_t))), int(np.argmin(abs(bt - drop_t)))
-    ib = ig - it
-    ib = int(round(ib / bar_len(s)) * bar_len(s))  # the groove finder works in whole bars: an auto Intro lands on a bar's 1
-    ig = it + ib
-    if ib >= 0 or ig < 0:
+    spot = _intro_spot(s, beats, drop_t, downs)
+    if not spot:
         return
-    kit = _intro_full_kit(s, bt, ig, it)
-    if kit:
-        _log(f"{s.name}: no Intro ({kit})")
+    t, ib, how = spot
+    if ib >= 0:
         return
-    t = float(bt[ig])
-    save_mark(s, intro="downbeat" if ib % 4 == 0 else "pickup", intro_time=round(t, 4), intro_beat=ib, intro_how="groove finder")
-    try:
-        pin_intro(s, float(ib), t)
-    except Exception as e:  # noqa: BLE001
-        _log(f"{s.name}: intro pin skipped ({e})")
-    _log(f"{s.name}: Intro at {t:.2f}s ({ib} beats), grooving intro before the Drop")
+    save_mark(s, intro="downbeat", intro_time=round(t, 4), intro_beat=ib, intro_how=how)
+    if how != "first sound":  # a loose start isn't pulled onto the grid
+        try:
+            pin_intro(s, float(ib), t)
+        except Exception as e:  # noqa: BLE001
+            _log(f"{s.name}: intro pin skipped ({e})")
+    _log(f"{s.name}: Intro at {t:.2f}s ({ib:+g} beats), {how}")
 
 
 PICKUP_FROM = 2.5  # a first sound from the & of 3 on is a pickup (Andy 2026-12-12 05:20)
@@ -3629,13 +3782,18 @@ def _auto_pickup(s, beats, drop_t):
     4) and he drags it when it's wrong. Only the bar before the Drop is heard, so a loose, off-grid intro earlier on
     doesn't count: a part that is quiet in that bar and comes in from the & of 3 on is a pickup. The earliest such
     entry (drums, tonal or vocal) becomes the Pickup marker, snapped to the nearest half beat. Skipped when the song
-    already has an Intro/Pickup."""
+    already has a Pickup. ADR 0083: the Pickup leads into the Intro's 1 when there is one, else the Drop."""
     import numpy as np
     m = load_marks(s.parent).get(s.stem, {})
-    if m.get("intro") not in (None, "none") or m.get("intro_time") is not None:
+    if m.get("pickup_time") is not None:
         return
     aps = _aps()
     bt = np.asarray(beats, float)
+    off = 0.0
+    if m.get("intro") not in (None, "none") and m.get("intro_time") is not None and m.get("intro_beat") is not None:
+        if m.get("intro_how") == "first sound":
+            return  # nothing plays before a loose intro's first sound
+        off, drop_t = float(m["intro_beat"]), float(m["intro_time"])
     i0 = int(np.argmin(abs(bt - drop_t)))
     idx = np.arange(len(bt)) - i0
     P = float(np.median(np.diff(bt[i0:i0 + 9]))) if len(bt) > i0 + 2 else 0.5
@@ -3663,39 +3821,15 @@ def _auto_pickup(s, beats, drop_t):
     b = float(np.interp(te, bt, idx)) if te >= bt[0] else float((te - bt[i0]) / P)
     hb = min(-0.5, max(-(4 - PICKUP_FROM), round(b * 2) / 2))
     t = tb(hb)
-    save_mark(s, intro="pickup", intro_time=round(t, 4), intro_beat=hb, intro_how="pickup finder")
+    if t < 0.02 or te < 0.1:  # before the file starts, or just the song's own first sound
+        return
+    save_mark(s, pickup_time=round(t, 4), pickup_beat=hb + off, pickup_how="pickup finder")
     try:
-        pin_intro(s, hb, t)
+        pin_intro(s, hb + off, t)
     except Exception as e:  # noqa: BLE001
         _log(f"{s.name}: pickup pin skipped ({e})")
     where = {-1.5: "the & of 3", -1.0: "beat 4", -0.5: "the & of 4"}.get(hb, f"{hb} beats")
-    _log(f"{s.name}: Pickup on {where} before the Drop")
-
-
-def _intro_full_kit(s, bt, ig, it, frac=0.5):
-    """Andy 2026-12-12 05:15: an Intro is a steady groove or chord progression (the groove finder already found a
-    pattern that repeats) WITHOUT the full drum kit; a fill doesn't count. Full kit on a bar = the drum stem at >= half
-    its groove level with both kick (< 150 Hz) and snare/claps (1.5-6 kHz) at >= 0.4 of theirs. The last bar before
-    the Drop is left out (that's where fills sit). Returns why there's no Intro, or "" when the Intro stands."""
-    import numpy as np
-    f = stem_path(s, "drm")
-    if not f:
-        return ""
-    aps = _aps()
-    ph = it % 4
-    bars = bt[ph::4]
-    j0, jd = (ig - ph) // 4, (it - ph) // 4
-    look = list(range(max(0, j0), max(0, jd - 1)))  # intro bars, minus the bar before the Drop
-    if not look or len(bars) < 3:
-        return ""
-    drm = _hear().levels(f, bars)
-    kick = _hear().levels(f, bars, (20, 150))
-    snr = _hear().levels(f, bars, (1500, 6000))
-    full = [(drm[j] >= frac) and (kick[j] >= 0.4) and (snr[j] >= 0.4) for j in look if j < len(drm)]
-    n = int(sum(full))
-    if full and n >= max(1, len(full) / 2):
-        return f"the full drum kit plays on {n} of {len(full)} bars before the Drop"
-    return ""
+    _log(f"{s.name}: Pickup on {where} before the {'Intro' if off else 'Drop'}")
 
 
 def _stem_flags(s, levels=None):
