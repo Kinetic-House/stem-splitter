@@ -439,7 +439,7 @@ def fp_mod():
     return fp
 
 
-def warp_full(folder, drops_json=None, only=None, half=None, kick_bars=None):
+def warp_full(folder, drops_json=None, only=None, half=None, kick_bars=None, why_given="marked by Andy"):
     """Step 4: the full song's warp map (.asd next to the song): 1.1.1 on the drop, a marker on every bar of the
     intro (negative beats) and every 8 bars after, ComplexPro. Drops Andy marked (listen list) win over the finder.
     Skips a song whose .asd Andy saved by hand in Live (ADR 0051)."""
@@ -462,7 +462,7 @@ def warp_full(folder, drops_json=None, only=None, half=None, kick_bars=None):
         beats, downs, note = fp.song_beats(p)
         key = next((k for k in marked if k.lower() in p.name.lower()), None)
         if key is not None:
-            t_drop, why = float(marked[key]), "marked by Andy"
+            t_drop, why = float(marked[key]), why_given
         else:
             y, sr = sf.read(p, always_2d=True)
             gb, P, lv, st = bar_patterns(y, sr, beats, downs)

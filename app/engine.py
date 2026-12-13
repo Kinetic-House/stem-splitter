@@ -1504,7 +1504,7 @@ def _ledger_mark(song: Path, rel_name: str, target: Path):
     aps._ledger_put(song.parent, rel_name, aps._sha(target))
 
 
-def write_full_warp(song: Path, drop_t: float | None, half: bool):
+def write_full_warp(song: Path, drop_t: float | None, half: bool, why: str = "the app's Drop"):
     """Full-song .asd from Beat This + the Drop. Called by the batch only when no .asd exists yet (ADR 0069)."""
     aps = _aps()
     aps.CLIP_FOR = lambda typ, base: clip_settings(song.parent, song.stem, typ)
@@ -1519,7 +1519,7 @@ def write_full_warp(song: Path, drop_t: float | None, half: bool):
     orig = fp.song_beats
     fp.song_beats = lambda p: beats_for(Path(p)) if Path(p) == song else orig(p)  # the cached grid (incl. one re-tracked from Andy's marks)
     try:
-        aps.warp_full(song.parent, dj, only=[song.name], half=bool(half))
+        aps.warp_full(song.parent, dj, only=[song.name], half=bool(half), why_given=why)
     finally:
         fp.song_beats = orig
         if dj and dj.exists():
@@ -1673,7 +1673,7 @@ def _save_song(rel: str, edit: dict):
     elif edit.get("regrid") or "drop" in edit or "half" in edit:
         if asd.exists():
             asd.unlink()  # Andy asked for a new grid: drop the old map (a copy is kept in the history folder)
-        write_full_warp(song, mark.get("drop"), bool(edit.get("half")))
+        write_full_warp(song, mark.get("drop"), bool(edit.get("half")), why="marked by Andy")
         if (mark.get("starts") or {}).get("ful") is not None or (mark.get("ends") or {}).get("ful") is not None:
             full_range(song)
     if mark.get("intro") not in (None, "none") and mark.get("intro_time") is not None and mark.get("intro_beat") is not None \
