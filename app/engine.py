@@ -315,7 +315,31 @@ def library(rel: str):
         mk = marks_of(p.parent).get(p.stem) or {}
         inst = ["Instrumental"] if mk.get("instrumental") else []
         out.append({"rel": r, "name": p.name, **d, "bpm": bpm, "tags": gsong.get(r, []) + inst, "fill": bool(mk.get("fill")), "secA": bool(mk.get("secA")), "secB": bool(mk.get("secB")), "locked": bool(mk.get("locked"))})
-    return {"rel": rel, "songs": out}
+    return {"rel": rel, "songs": out, "bytes": folder_bytes(rel)}
+
+
+_FOLDER_BYTES: dict = {}
+
+
+def folder_bytes(rel: str):
+    """The folder's size on disk, everything in it (stems, .asd) included. Remembered for 5 minutes (Andy 02:16)."""
+    k = rel or ""
+    hit = _FOLDER_BYTES.get(k)
+    if hit and time.time() - hit[0] < 300:
+        return hit[1]
+    try:
+        root, n = rel_to_path(rel) if rel else ROOT, 0
+        for d, _, fs in os.walk(root):
+            for f in fs:
+                if not f.startswith("._"):
+                    try:
+                        n += os.stat(os.path.join(d, f)).st_size
+                    except OSError:
+                        pass
+    except Exception:  # noqa: BLE001
+        return None
+    _FOLDER_BYTES[k] = (time.time(), n)
+    return n
 
 
 # ---------- prep tray ----------
@@ -1337,7 +1361,7 @@ def scan_rows(rels: list) -> dict:
             if o is None:
                 todo.append(song)
             out[rel] = {"dur": o and o["dur"], "hop": o and o["hop"], "pk": o and o["pk"], "warp": w.get("markers"), "start": w.get("start"),
-                        "stems": stems, "mark": {k: mk.get(k) for k in ("intro", "intro_time", "section", "fills", "fill", "secA", "secB", "meter", "confirmed") if k in mk}}
+                        "stems": stems, "mark": {k: mk.get(k) for k in ("drop", "intro", "intro_time", "section", "fills", "fill", "secA", "secB", "meter", "restarts", "confirmed", "locked") if k in mk}}
         except Exception as e:  # noqa: BLE001
             out[rel] = {"error": str(e)}
     if todo:

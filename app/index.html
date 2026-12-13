@@ -76,7 +76,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .ltab:hover{background:#333;color:#eee}.ltab.on{background:#4a4a4a;color:#fff}.ltab b{font-weight:600;color:#ddd;margin-left:3px;font-variant-numeric:tabular-nums}.ltab.warn b{color:#ffb84d}.ltab.bad b{color:#ff8b8b}.ltab.fill b{color:#7fb2ff}
 .st{font-size:10px;color:#6f6f6f}
 .st.ok{color:#8fd18f}.st.run{color:#7fb2ff}.st.chk{color:#ffa529}.st.bad{color:#ff7b7b}
-#footbar .pvlv{order:-1}#footbar{display:flex;align-items:center;border-top:1px solid #222;padding-left:10px;height:36px;box-sizing:border-box;overflow:hidden}#jobline{align-self:stretch}#jobline{flex:1;min-width:0;padding:4px 10px;font-size:12px;color:#a3a3a3;display:flex;gap:8px;align-items:center}
+#footbar .pvlv{order:-1}#footbar{position:relative;display:flex;align-items:center;border-top:1px solid #222;padding-left:10px;height:36px;box-sizing:border-box;overflow:hidden}#jobline{align-self:stretch}#jobline{flex:1;min-width:0;padding:4px 10px;font-size:12px;color:#a3a3a3;display:flex;gap:8px;align-items:center}
 #jobline .bar{flex:0 0 120px;height:4px;background:#3a3a3a;border-radius:2px}
 #jobline .bar div{height:4px;background:#ffa529;border-radius:2px}
 #log{display:none;max-height:180px;overflow:auto;white-space:pre-wrap;font:11px/1.4 ui-monospace,Menlo,monospace;color:#bbb;background:#161616;padding:6px 10px;margin:0}
@@ -247,7 +247,7 @@ async function openFolder(rel) {
   S.lib = []; S.ticked = new Set(); S.libLoading = !!rel; S.trayKey = null; renderTray();
   const r = await api('/api/ls?rel=' + encodeURIComponent(rel));
   S.files = r.files; renderFiles();
-  if (rel) { try { const L = await api('/api/library?rel=' + encodeURIComponent(rel)); if (S.folder === rel) S.lib = L.songs; } catch (x) { toast(x.message); } }
+  if (rel) { try { const L = await api('/api/library?rel=' + encodeURIComponent(rel)); if (S.folder === rel) { S.lib = L.songs; S.libBytes = L.bytes; } } catch (x) { toast(x.message); } }
   S.libLoading = false; S.trayKey = null; renderTray();
 }
 function inTray(rel) { return S.tray.some((x) => x.rel === rel); }
@@ -493,7 +493,9 @@ function idleLine() { // UI review 2026-12-12: say what needs doing next instead
   const left = flagged.length ? `<span style="color:#ffb84d">${flagged.length} song${flagged.length === 1 ? '' : 's'} to answer</span>${nx ? `<span style="color:#666">·</span><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">next: ${esc(nx.artist ? nx.artist + ' – ' + nx.title : nx.title)}</span><button class="tb" id="openflag" data-rel="${esc(nx.rel)}" style="min-height:20px;font-size:12px">Open ›</button>` : ''}`
     : n('waiting') ? '<span>Start extracting runs the waiting songs (or tick songs to run just those).</span>' : '<span>Nothing to check in this folder.</span>';
   // Andy 02:13: the counts sit left (after the volume sliders), the overview in the middle with the folder's song count
-  return `<span style="color:#777;white-space:nowrap">${rest}</span><div style="flex:1"></div><span style="color:#bbb;white-space:nowrap">${lib.length} song${lib.length === 1 ? '' : 's'}</span><span style="color:#666">·</span>${left}<div style="flex:1"></div>`;
+  // Andy 02:16: middle = how many songs and how big the folder is; right = the counts, then what to answer next
+  const b = S.libBytes, size = b == null ? '' : b >= 1e12 ? (b / 1e12).toFixed(2) + ' TB' : b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : Math.max(1, Math.round(b / 1e6)) + ' MB';
+  return `<div style="flex:1"></div><span style="color:#bbb;white-space:nowrap;position:absolute;left:50%;transform:translateX(-50%);pointer-events:none">${lib.length.toLocaleString()} song${lib.length === 1 ? '' : 's'}${size ? ' · ' + size : ''}</span><span style="color:#777;white-space:nowrap">${rest}</span>${rest ? '<span style="color:#666">·</span>' : ''}${left}`;
 }
 function renderJob() {
   const j = S.job || {};
@@ -714,7 +716,8 @@ let wasRunning = false;
 async function refreshTray() {
   try {
     await refreshQs();
-    const r = await api('/api/tray'); S.tray = r.tray; S.job = r.job; const wk = JSON.stringify(r.watch); if (wk !== S.watchKey) { S.watchKey = wk; S.watch = r.watch; renderTree(); } renderTray();
+    const r = await api('/api/tray'); S.tray = r.tray; S.job = r.job;
+    for (const x of S.tray) { const R = rowInfo[x.rel]; if (!R) continue; const sg = JSON.stringify([x.st, x.pile, x.choices, x.sec_choices, x.auto, x.reviewed, x.asked, x.saved_off, x.steps]); if (R._sig && R._sig !== sg) R.stale = true; R._sig = sg; } // Andy 02:14: strips follow Fix them / batches / re-checks const wk = JSON.stringify(r.watch); if (wk !== S.watchKey) { S.watchKey = wk; S.watch = r.watch; renderTree(); } renderTray();
     if (wasRunning && !r.job.running) { openFolder(S.folder); if (S.song && !S.dirty) openSong(S.song, true); }
     // Andy 2026-12-12: a song is ready to open as soon as it finishes, without waiting for the whole batch
     else if (r.job.running) { const fin = new Set(r.tray.filter((x) => x.st === 'done' || x.st === 'failed').map((x) => x.rel)), prev = S.finSeen;
@@ -2043,11 +2046,13 @@ const miniBar = (R) => ((R.mark || {}).meter === '3' ? 3 : 4);
 const miniM = (R) => (R.warp || []).map((x) => [+x[0], +x[1]]).sort((a, b) => a[0] - b[0]);
 function miniPk(R) { if (R._pk || !R.pk) return R._pk; const b = atob(R.pk), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return (R._pk = a); }
 // the strip's own markers, in seconds: [id, label, colour, t, t1?]
+const secTime = (v) => (Array.isArray(v) ? (v[1] != null ? +v[1] : null) : v != null ? +v : null);
 function miniMarks(R) {
   const m = miniM(R), mk = R.mark || {}, out = [], sec = (b) => pvSec(m, +b);
-  if (m.length >= 2) out.push(['drop', 'Drop', LABC.drop, sec(0)]);
+  if (m.length >= 2) out.push(['drop', 'Drop', LABC.drop, sec(0)]); else if (mk.drop != null) out.push(['drop', 'Drop', LABC.drop, +mk.drop]); // no grid yet: the suggested Drop, as the song view shows
   if (mk.intro_time != null && mk.intro && mk.intro !== 'none') out.push([mk.intro === 'pickup' ? 'pickup' : 'intro', mk.intro === 'pickup' ? 'Pickup' : 'Intro', LABC[mk.intro === 'pickup' ? 'pickup' : 'intro'], +mk.intro_time]);
-  if (mk.section && m.length >= 2) out.push(['section', 'Section', LABC.section, sec(mk.section[0])]);
+  { const st = secTime(mk.section); if (st != null) out.push(['section', 'Section', LABC.section, st]); } // at its time (beats move when a grid is rebuilt)
+  if ((mk.restarts || []).length) out.push(['restart', 'Restart', '#ff6fb5', +mk.restarts[0]]);
   const fl = mk.fills || (mk.fill ? [{ t: mk.fill, kind: m.length >= 2 ? String(((Math.floor(pvBeat(m, +mk.fill[0]) + 1e-6) % miniBar(R)) + miniBar(R)) % miniBar(R) + 1) : '4' }] : []);
   for (const f of fl) if (f && f.t && !f.removed) out.push(['f' + f.kind, fillTag(f.kind), '#ff7aa2', +f.t[0], +f.t[1]]);
   if (m.length >= 2) for (const [k, lab, c] of [['secA', 'tonA', '#ffa400'], ['secB', 'tonB', '#ffe36a']]) if (mk[k]) out.push([k, lab, c, sec(mk[k][0]), sec(mk[k][1])]);
@@ -2057,7 +2062,7 @@ function miniRange(R) {
   const pk = miniPk(R), hop = R.hop || 0.1, dur = R.dur || (pk ? pk.length * hop : 0), m = miniM(R), bar = miniBar(R);
   let t0 = 0; if (pk) { let mx = 0; for (const v of pk) mx = Math.max(mx, v); const i = pk.findIndex((v) => v > mx * 0.12); t0 = Math.max(0, i * hop - 0.5); }
   const mk = R.mark || {}, ends = []; for (const k of ['secA', 'secB']) if (mk[k] && m.length >= 2) ends.push(pvSec(m, +mk[k][1] + bar));
-  let t1 = ends.length ? Math.max(...ends) : m.length >= 2 ? pvSec(m, mk.section ? +mk.section[0] + 8 * bar : 16 * bar) : Math.min(dur, t0 + 45);
+  let t1 = ends.length ? Math.max(...ends) : m.length >= 2 ? pvSec(m, secTime(mk.section) != null ? pvBeat(m, secTime(mk.section)) + 8 * bar : 16 * bar) : Math.min(dur, t0 + 45);
   const ms = miniMarks(R); if (ms.length) t0 = Math.min(t0, Math.max(0, Math.min(...ms.map((x) => x[3])) - 1));
   t1 = Math.min(dur || t1, Math.max(t1, t0 + 8)); return [t0, t1];
 }
