@@ -211,7 +211,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #lcorner #tree{flex:1 1 auto;min-height:0;overflow:auto}#lcorner.pads #tree{display:none}#lcorner:not(.pads) #pads{display:none}
 #lcorner.pads #pads{display:flex!important;flex-direction:column}#lcorner #pads{position:static;transform:none;visibility:visible;transition:none;box-shadow:none;border:0;width:auto;flex:1 1 auto;min-height:0;overflow:hidden;padding:4px 6px 6px;background:transparent}
 #lcorner #pads .pgrid{grid-template-columns:repeat(8,var(--pc,34px));grid-auto-rows:var(--pc,34px);gap:3px;justify-content:center}
-#lcorner #pads .pc{font:600 calc(var(--pc,34px) * .2)/1.1 system-ui;padding:0 2px;word-break:normal;overflow-wrap:normal;border-radius:4px}#lcorner #pads .pc.long{font-size:calc(var(--pc,34px) * .15)}
+#lcorner #pads .pc{font:600 max(7.5px, min(calc(var(--pc,34px) * .28), calc((var(--pc,34px) - 6px) / (var(--wl) * .66))))/1.1 system-ui;letter-spacing:-.01em;padding:0 2px;word-break:normal;overflow-wrap:normal;border-radius:4px}#lcorner #pads .pc.long{font-size:max(9px, calc(var(--pc,34px) * .2))}
 #lcorner #pads .pc.hit{background:#fff!important;color:#111!important;filter:none!important}
 #lcorner #pads .phd{margin-bottom:6px}
 .narrow #lcorner{flex:0 0 0px!important;overflow:visible}.narrow #lctabs,.narrow #lcorner #pads{display:none!important}.narrow #lcorner #tree.open{display:block}
@@ -1870,7 +1870,7 @@ addEventListener('keydown', (e) => {
 S.padsOpen = localStorage.getItem('corner') === 'pads';
 setTimeout(() => setPadsOpen(S.padsOpen), 0);
 function setPadsOpen(on) { S.padsOpen = !!on; localStorage.setItem('corner', on ? 'pads' : 'folders');
-  if (on && !sizes.padsSeen) { sizes.padsSeen = true; sizes.libH = Math.max(sizes.libH, Math.min(Math.round(innerHeight * 0.45), 380)); sizes.libFrac = sizes.libH / innerHeight; localStorage.setItem('sizes', JSON.stringify(sizes)); }
+  if (on && !sizes.padsSeen2) { sizes.padsSeen2 = true; sizes.padsW = Math.max(sizes.padsW || 0, 400); sizes.libH = Math.max(sizes.libH, Math.min(Math.round(innerHeight * 0.52), 520)); sizes.libFrac = sizes.libH / innerHeight; localStorage.setItem('sizes', JSON.stringify(sizes)); }
   document.querySelectorAll('#lctabs .lct').forEach((b) => { const me = (b.dataset.lc === 'pads') === S.padsOpen; b.classList.toggle('on', me); b.setAttribute('aria-selected', me); });
   $('#lcorner').classList.toggle('pads', S.padsOpen); applySizes(); renderPads(); if (S.full) draw(); }
 document.addEventListener('click', (e) => { const t = e.target.closest('#lctabs .lct'); if (t) setPadsOpen(t.dataset.lc === 'pads'); });
@@ -2840,7 +2840,7 @@ const PUSH = (() => {
   function html() {
     let h = `<div class="phd"><span class="mut">${esc(pushStatus())}</span><button class="tb" id="pushconn" title="Connect Ableton Push 2 over MIDI (Chrome). Press User on the Push to hand it to the app.">${P.out ? 'Reconnect' : 'Connect Push'}</button></div><div class="pgrid">`;
     for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) { const x = cell(r, c);
-      h += x ? `<button class="pc ${x.lit ? '' : 'dim'} ${x.ring ? 'ring' : ''} ${x.now ? 'now' : ''} ${P.down && P.down.has(r * 8 + c) ? 'hit' : ''} ${String(x.lab).split(/\s/).some((w) => w.length > 8) ? 'long' : ''}" data-pr="${r}" data-pcc="${c}" style="background:${x.col}" title="${esc(x.tip || x.lab)}">${esc(x.lab)}</button>` : '<span class="pc off"></span>'; }
+      h += x ? `<button class="pc ${x.lit ? '' : 'dim'} ${x.ring ? 'ring' : ''} ${x.now ? 'now' : ''} ${P.down && P.down.has(r * 8 + c) ? 'hit' : ''} " data-pr="${r}" data-pcc="${c}" style="background:${x.col};--wl:${Math.max(4, ...String(x.lab).split(/[\s-]/).map((w) => w.length))}" title="${esc(x.tip || x.lab)}">${esc(x.lab)}</button>` : '<span class="pc off"></span>'; }
     return h + '</div>';
   }
   // ----- pad taps -----
