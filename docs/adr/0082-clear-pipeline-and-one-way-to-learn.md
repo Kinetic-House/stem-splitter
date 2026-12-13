@@ -80,6 +80,12 @@ unclear about what it's doing and learning.
     every feel in the folder (one shuffle drum-intro song checks both). It plays with the click on. A wrong grid
     opens that feel's lesson; a wrong marker opens that start type's lesson. The step's result line names both,
     e.g. "✓ Check songs · 4 songs · Shuffle grid off → lesson".
+14. **Lessons carry over to new folders** (05:01). A new folder starts with everything learned so far; that
+    start type's or feel's check song tests the carried lesson, and if it's wrong the new folder gets its own.
+15. **Fixing a wrong label** (05:01, both): the song header shows `Drum intro · Shuffle`, and each word is
+    clickable to pick the right one from a short list (grid or markers redo on Confirm). When the app is unsure,
+    the question strip also asks, e.g. `Feel?  Straight  Shuffle  12/8`.
+16. **Library: two sortable columns, Start and Feel** (05:02).
 
 ## Consequences
 
