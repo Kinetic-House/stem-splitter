@@ -900,8 +900,9 @@ addEventListener('keydown', async (e) => {
     reviewPlay(t); toast(`Drop on guess ${'ABC'[+k - 1]}. Enter confirms and opens the next song.`, 2500);
   }
 }, true);
-let wasRunning = false;
+let wasRunning = false, trayBusy = false;
 async function refreshTray() {
+  if (trayBusy) return; trayBusy = true; // a slow answer never stacks up more requests behind it
   try {
     await refreshQs();
     const r = await api('/api/tray'); S.tray = r.tray; S.job = r.job;
@@ -914,7 +915,7 @@ async function refreshTray() {
         toast(`${fresh.length === 1 ? fresh[0].split('/').pop().replace(/\.(flac|wav)$/i, '') + ' is' : fresh.length + ' songs are'} ready to check. Open ${fresh.length === 1 ? 'it' : 'them'} from the list while the rest run.`, 4000); } }
       S.finSeen = fin; }
     wasRunning = r.job.running; if (!r.job.running) S.finSeen = null;
-  } catch (x) { /* server restarting */ }
+  } catch (x) { /* server restarting */ } finally { trayBusy = false; }
 }
 setInterval(refreshTray, 2000);
 

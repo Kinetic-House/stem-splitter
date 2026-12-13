@@ -511,17 +511,47 @@ def set_nobeat(rel: str) -> dict:
     return out
 
 
+_TRAY_VIEW: dict = {"key": None, "t": None}
+_FOLDER_OF: dict = {}  # folder rel -> (folder path, its marks file), found once (resolving paths on the 4TB is slow)
+
+
+def _tray_folder(frel: str):
+    hit = _FOLDER_OF.get(frel)
+    if hit is None:
+        d = rel_to_path(frel) if frel else ROOT
+        hit = _FOLDER_OF[frel] = (d, marks_file(d))
+    return hit
+
+
 def tray_view():
-    """The tray as the page sees it: each row also carries its feel."""
+    """The tray as the page sees it: each row also carries its feel. Worked out per folder, not per song, and kept
+    until the run list or a folder's marks change (Dec 13: 3,000 rows took 3.5 s, polled every 2 s)."""
+    try:
+        st = (STATE / "tray.json").stat()
+        tkey = (st.st_mtime_ns, st.st_size)
+    except OSError:
+        tkey = None
     t = tray()
+    folders = sorted({x["rel"].rpartition("/")[0] for x in t if x.get("st") == "done"})
+    mk = []
+    for fr in folders:
+        try:
+            mk.append(_tray_folder(fr)[1].stat().st_mtime_ns)
+        except (OSError, ValueError):
+            mk.append(None)
+    key = (tkey, tuple(folders), tuple(mk))
+    if _TRAY_VIEW["key"] == key and _TRAY_VIEW["t"] is not None:
+        return _TRAY_VIEW["t"]
     for x in t:
         if x.get("st") != "done":
             continue
         try:
-            p = rel_to_path(x["rel"])
-            x["feel"] = song_feel(x, _marks_cached(p.parent).get(p.stem))
+            fr, _, name = x["rel"].rpartition("/")
+            d, _ = _tray_folder(fr)
+            x["feel"] = song_feel(x, _marks_cached(d).get(Path(name).stem))
         except Exception:  # noqa: BLE001
             x["feel"] = None
+    _TRAY_VIEW.update(key=key, t=t)
     return t
 
 
