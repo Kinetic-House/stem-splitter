@@ -590,7 +590,14 @@ def start_from(folder_rel: str, preset: str | None):
     ft = E.settings().get("folder_tuning") or {}
     if ft.get(folder_rel) == name and name in presets():
         return name  # the folder already has its own numbers: keep learning on them
-    src = default_preset() if not preset or preset == "default" else presets().get(preset) or default_preset()
+    if preset == "all":  # Andy 03:34: a new folder starts from everything learned so far, in every folder
+        src = json.loads(json.dumps(default_preset()))
+        tl = src.setdefault("settings", {}).setdefault("typeLearned", {})
+        for n, p in sorted(presets().items()):
+            if n.startswith("Folder: "):
+                tl.update(((p.get("settings") or {}).get("typeLearned")) or {})
+    else:
+        src = default_preset() if not preset or preset == "default" else presets().get(preset) or default_preset()
     save_preset(name, json.loads(json.dumps(src)))
     ft[folder_rel] = name
     E.save_settings({"folder_tuning": ft})

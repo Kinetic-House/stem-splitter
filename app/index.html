@@ -20,11 +20,11 @@ button:disabled{cursor:default;opacity:.45}
 .pane{background:#2b2b2b;border:1px solid #111;border-radius:3px}
 #app{display:flex;flex-direction:column;height:100%}
 header{display:none}/* Andy 2026-12-12: no top bar; Settings sits next to Start extracting */
-#cog{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:0 10px;min-height:26px}#cog.on{background:#ffa529;color:#111}
+#cog{display:none!important}#cog.on{background:#ffa529;color:#111}
 h1{margin:0;font-size:13px;font-weight:600;color:#eee;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}
 main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-height:0}
 #lib{display:flex;flex-direction:column;flex:0 0 auto}
-#crumbs{display:flex;align-items:center;gap:2px;padding:6px 10px;border-bottom:1px solid #111;font-size:11px;flex-wrap:wrap}
+#libsize{position:absolute;left:50%;transform:translateX(-50%);color:#bbb;white-space:nowrap;pointer-events:none;font-size:12px}#crumbs{position:relative;display:flex;align-items:center;gap:2px;padding:6px 10px;border-bottom:1px solid #111;font-size:11px;flex-wrap:wrap}
 #crumbs button{border:0;background:transparent;color:#a3a3a3;padding:2px 4px;min-height:24px}
 #crumbs button:last-of-type{color:#fff}
 #panes{display:flex;min-height:0;position:relative}#treebtn{display:none;flex:0 0 28px;min-width:28px;border-radius:0;padding:0;background:#2a2a2a;align-items:flex-start;padding-top:8px}.narrow #treebtn{display:flex;justify-content:center}.narrow #tree{display:none}.narrow #tree.open{display:block;position:absolute;left:28px;top:0;bottom:0;width:240px;z-index:30;background:#262626;box-shadow:6px 0 18px rgba(0,0,0,.5)}.narrow #panes>.vsplit[data-k=treeW]{display:none}.lbody.h-tags .lrow>:nth-child(14),.lbody.h-steps .lrow>:nth-child(n+8):nth-child(-n+12),.lbody.h-bpm .lrow>:nth-child(7),.lbody.h-key .lrow>:nth-child(6){display:none}
@@ -42,8 +42,8 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .tag{font-size:10px;color:#a3a3a3;white-space:nowrap}
 .tag.ok{color:#8fd18f}
 #tray{display:flex;flex-direction:column;flex:1 1 200px}
-#fixtray{flex:0 0 340px;overflow:auto;border-left:1px solid #3a3a3a;background:#262626;padding:10px 12px;font-size:12px;line-height:1.45}
-.trbig{color:#ffa529;font-size:14px}.trbig b{font-size:26px;font-weight:700;margin-right:2px}.trsub{color:#8a8a8a;font-size:12px}.trsub a{color:inherit}#fixtray .trsong{color:#ddd;text-decoration:none}#fixtray .trsong:hover{color:#fff;text-decoration:underline}#fixtray .trnext{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}.trpick{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.trsteps{margin:12px -12px 0}.trstep{display:flex;gap:10px;align-items:flex-start;padding:7px 12px;color:#777;font-size:13px}.trstep>div{min-width:0;flex:1}.trstep.done{color:#888}.trstep .trn{flex:0 0 18px;height:18px;border-radius:50%;border:1px solid #555;display:inline-flex;align-items:center;justify-content:center;font-size:11px}.trstep.done .trn{border:0;background:#333;color:#7fbf7f}.trstep.cur{background:#2f2a1f;border-left:3px solid #ffa529;padding-left:9px;color:#eee}.trstep.cur .trn{background:#ffa529;border:0;color:#111;font-weight:700}.trlab{margin-top:6px;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:#888}.trnote{color:#ddd}#fixtray h3{font-size:13px;margin:0 0 6px;display:flex;gap:8px;align-items:flex-start}#fixtray h3 span{flex:1}
+#traycol{flex:0 0 340px;display:flex;flex-direction:column;min-height:0;border-left:1px solid #3a3a3a;background:#262626}#fixtray{flex:1 1 auto;min-height:0;overflow:auto;background:#262626;padding:10px 12px;font-size:12px;line-height:1.45}
+.trtop{display:flex;justify-content:flex-end;gap:6px;margin:-2px 0 6px}.trbtns{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.trstep.skip{color:#5a5a5a}#trask .cap{font-size:11px;color:#999}#trask .prog{display:none}#trask .q{font-weight:600;margin:4px 0}#trask .help{font-size:12px;color:#aaa;margin:4px 0}#trask .opt{display:block;width:100%;text-align:left;margin:3px 0}.trbig{color:#ffa529;font-size:14px}.trbig b{font-size:26px;font-weight:700;margin-right:2px}.trsub{color:#8a8a8a;font-size:12px}.trsub a{color:inherit}#fixtray .trsong{color:#ddd;text-decoration:none}#fixtray .trsong:hover{color:#fff;text-decoration:underline}#fixtray .trnext{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}.trpick{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.trsteps{margin:12px -12px 0}.trstep{display:flex;gap:10px;align-items:flex-start;padding:7px 12px;color:#777;font-size:13px}.trstep>div{min-width:0;flex:1}.trstep.done{color:#888}.trstep .trn{flex:0 0 18px;height:18px;border-radius:50%;border:1px solid #555;display:inline-flex;align-items:center;justify-content:center;font-size:11px}.trstep.done .trn{border:0;background:#333;color:#7fbf7f}.trstep.cur{background:#2f2a1f;border-left:3px solid #ffa529;padding-left:9px;color:#eee}.trstep.cur .trn{background:#ffa529;border:0;color:#111;font-weight:700}.trlab{margin-top:6px;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:#888}.trnote{color:#ddd}#fixtray h3{font-size:13px;margin:0 0 6px;display:flex;gap:8px;align-items:flex-start}#fixtray h3 span{flex:1}
 #tray.over{background:#30343c;outline:2px dashed #7fb2ff;outline-offset:-3px}
 .flag{color:#ffb84d;font-size:10px}
 /* one song list (Andy 2026-12-12): Artist | Title | Key | BPM | Tags | 5 steps | Reason */
@@ -76,7 +76,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .ltab:hover{background:#333;color:#eee}.ltab.on{background:#4a4a4a;color:#fff}.ltab b{font-weight:600;color:#ddd;margin-left:3px;font-variant-numeric:tabular-nums}.ltab.warn b{color:#ffb84d}.ltab.bad b{color:#ff8b8b}.ltab.fill b{color:#7fb2ff}
 .st{font-size:10px;color:#6f6f6f}
 .st.ok{color:#8fd18f}.st.run{color:#7fb2ff}.st.chk{color:#ffa529}.st.bad{color:#ff7b7b}
-#footbar .pvlv{order:-1}#footbar{position:relative;display:flex;align-items:center;border-top:1px solid #222;padding-left:10px;height:36px;box-sizing:border-box;overflow:hidden}#jobline{align-self:stretch}#jobline{flex:1;min-width:0;padding:4px 10px;font-size:12px;color:#a3a3a3;display:flex;gap:8px;align-items:center}
+#footbar .pvlv{order:-1}#footbar{flex:0 0 auto;margin-top:6px;position:relative;display:flex;align-items:center;padding-left:10px;height:36px;box-sizing:border-box;overflow:hidden}#jobline{align-self:stretch}#jobline{align-self:stretch;flex:1;min-width:0;padding:4px 10px;font-size:12px;color:#a3a3a3;display:flex;gap:8px;align-items:center}
 #jobline .bar{flex:0 0 120px;height:4px;background:#3a3a3a;border-radius:2px}
 #jobline .bar div{height:4px;background:#ffa529;border-radius:2px}
 #log{display:none;max-height:180px;overflow:auto;white-space:pre-wrap;font:11px/1.4 ui-monospace,Menlo,monospace;color:#bbb;background:#161616;padding:6px 10px;margin:0}
@@ -93,7 +93,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #wavewrap{flex:1 1 auto;order:1;position:relative;min-width:0;display:flex;flex-direction:column}
 #chglist{display:none;position:absolute;right:0;top:30px;z-index:50;background:#2b2b2b;border:1px solid #555;border-radius:4px;padding:8px 10px;min-width:240px;font-size:12px;color:#ddd;white-space:nowrap;box-shadow:0 4px 14px #0008}
 #chglist.open{display:block}#chglist div{padding:2px 0}#chglist b{display:block;margin-bottom:4px;color:#fff}
-#savewrap{display:inline-flex;visibility:hidden}#savewrap.on{visibility:visible}#nextbtn{display:none;margin-left:0}#qstrip{display:inline-flex;align-items:center;gap:0;border-radius:6px;border:1px solid transparent;padding:2px 3px;min-width:0}#qstrip.ask{background:#3a3424;border-color:#6b5a2e}#qstrip.done{background:#2c2c2c;border-color:#444}#qslot:not(:empty)+#nextbtn.on{margin-left:8px;position:relative}#qslot:not(:empty)+#nextbtn.on::before{content:'';position:absolute;left:-5px;top:3px;bottom:3px;width:1px;background:#6b5a2e}.qof{color:#a3a3a3}.qask.done{color:#bbb}.qask.done b{color:#ddd}#nextbtn.on{display:inline-block;background:transparent;color:#ffa529;box-shadow:inset 0 0 0 1px #ffa529}#nextbtn.on:hover{background:rgba(255,165,41,.14)}#savewrap #savebtn{border-radius:4px 0 0 4px}#savewrap #savemenu{border-radius:0 4px 4px 0;margin-left:1px;padding:0 5px}
+#savewrap{display:inline-flex;visibility:hidden}#savewrap.on{visibility:visible}#nextbtn{display:none;margin-left:0}#songbar>#qstrip{flex:0 0 auto;margin:0 8px}#qstrip{display:inline-flex;align-items:center;gap:0;border-radius:6px;border:1px solid transparent;padding:2px 3px;min-width:0}#qstrip.ask{background:#3a3424;border-color:#6b5a2e}#qstrip.done{background:#2c2c2c;border-color:#444}#qslot:not(:empty)+#nextbtn.on{margin-left:8px;position:relative}#qslot:not(:empty)+#nextbtn.on::before{content:'';position:absolute;left:-5px;top:3px;bottom:3px;width:1px;background:#6b5a2e}.qof{color:#a3a3a3}.qask.done{color:#bbb}.qask.done b{color:#ddd}#nextbtn.on{display:inline-block;background:transparent;color:#ffa529;box-shadow:inset 0 0 0 1px #ffa529}#nextbtn.on:hover{background:rgba(255,165,41,.14)}#savewrap #savebtn{border-radius:4px 0 0 4px}#savewrap #savemenu{border-radius:0 4px 4px 0;margin-left:1px;padding:0 5px}
 #chglist #revertbtn{margin-top:8px;width:100%}
 /* transport in Live 12's style: plain white glyphs on the grey bar, Play lights green while playing */
 .transport{display:inline-flex;gap:2px;background:none;padding:0;border-radius:3px}
@@ -183,13 +183,13 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
       <div class="vsplit" data-k="treeW" role="separator" aria-orientation="vertical" title="Drag to resize"></div>
       <div id="files" style="display:none"></div>
       <div class="vsplit" data-k="filesW" role="separator" aria-orientation="vertical" style="display:none"></div>
-      <div id="tray"></div><aside id="fixtray" aria-label="Learn tray"></aside>
+      <div id="tray"></div><div id="traycol"><aside id="fixtray" aria-label="Learn tray"></aside></div>
     </div>
-    <div id="footbar"><div id="jobline"></div><span class="pvlv" title="Preview levels (song-list preview only)"><label title="Preview level"><svg width="14" height="12" viewBox="0 0 14 12" aria-hidden="true"><path d="M1 4h3l4-3v10L4 8H1z" fill="currentColor"/><path d="M10 3.5a3.5 3.5 0 0 1 0 5M11.8 1.6a6 6 0 0 1 0 8.8" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg><input type="range" min="0" max="100" data-lv="pvVol" aria-label="Preview level"></label><label title="Metronome level"><svg width="18" height="10" viewBox="0 0 18 10" aria-hidden="true"><circle cx="4.5" cy="5" r="3.5" fill="currentColor"/><circle cx="13.5" cy="5" r="3" fill="none" stroke="currentColor" stroke-width="1.3"/></svg><input type="range" min="0" max="100" data-lv="pvClick" aria-label="Metronome level"></label></span></div>
     <pre id="log"></pre>
   </section>
   <div class="hsplit" id="hsplit" role="separator" aria-orientation="horizontal" title="Drag to resize the library and the waveform"><div></div></div>
   <section id="track" class="pane" aria-label="Track"></section>
+  <div id="footbar" class="pane"><div id="jobline"></div><span class="pvlv" title="Preview levels (song-list preview only)"><label title="Preview level"><svg width="14" height="12" viewBox="0 0 14 12" aria-hidden="true"><path d="M1 4h3l4-3v10L4 8H1z" fill="currentColor"/><path d="M10 3.5a3.5 3.5 0 0 1 0 5M11.8 1.6a6 6 0 0 1 0 8.8" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg><input type="range" min="0" max="100" data-lv="pvVol" aria-label="Preview level"></label><label title="Metronome level"><svg width="18" height="10" viewBox="0 0 18 10" aria-hidden="true"><circle cx="4.5" cy="5" r="3.5" fill="currentColor"/><circle cx="13.5" cy="5" r="3" fill="none" stroke="currentColor" stroke-width="1.3"/></svg><input type="range" min="0" max="100" data-lv="pvClick" aria-label="Metronome level"></label></span></div>
 </main>
 </div>
 <div id="overlay"><div class="dialog" role="dialog" aria-modal="true" id="dialog"></div></div>
@@ -238,7 +238,7 @@ function renderTree() {
   const crumbs = [['Volumes', null], [S.rootName.split('/').slice(-2, -1)[0] || '', null], [S.rootName.split('/').pop(), '']].concat(parts.map((p, i) => [p, parts.slice(0, i + 1).join('/')]));
   const W = (S.watch || {}).folders || [], on = W.includes(S.folder);
   $('#crumbs').innerHTML = crumbs.map(([n, rel], i) => `<button ${rel === null ? 'disabled' : `data-rel="${esc(rel)}"`}>${esc(n)}</button>${i < crumbs.length - 1 ? '<span style="color:#666">›</span>' : ''}`).join('')
-    + `<span style="flex:1"></span><button class="tb" id="rescanbtn" title="Rescan the drive: find new or renamed folders and songs">↻ Rescan</button>`
+    + `<span id="libsize">${libSize()}</span><span style="flex:1"></span><button class="tb" id="rescanbtn" title="Rescan the drive: find new or renamed folders and songs">↻ Rescan</button>`
     + (S.folder ? `<button class="tb ${on ? 'on' : ''}" id="watchbtn" aria-pressed="${on}" title="${on ? 'Stop watching this folder' : 'Watch this folder: songs dropped into it later (subfolders too) join the tray and start extracting by themselves. Songs already here are left alone.'}" style="color:${on ? '#7fd1ff' : '#a3a3a3'}">${on ? '◉ Watching' : '○ Watch folder'}</button>` : '');
 }
 async function openFolder(rel) {
@@ -329,7 +329,7 @@ function stepCell(x, k, raw) {
   const c = (cls, txt, tip) => raw ? [cls, txt, tip] : `<span class="sc ${cls}" title="${tip}">${txt}</span>`, name = { grid: 'Grid', split: 'Split', drop: 'Drop', clips: 'Clips', name: 'Name' }[k];
   if (!x) return c('', '·', name + ': not started');
   const v = (x.steps || {})[k];
-  if (k === 'drop' && x.st === 'done' && (x.flags || []).length && !x.reviewed) return c('chk', 'CHECK', 'Drop: needs your check');
+  if (k === 'drop' && x.st === 'done' && !x.reviewed && openTopics(x).some((t) => t === 'drop' || t === 'section')) return c('chk', 'CHECK', 'Drop or Section: needs your answer'); // only when the question is about it
   if (k === 'name') return x.exported ? c('ok', '✓', 'Exported') : c('', '·', 'Not exported yet');
   if (v === 'ok') return c('ok', '✓', name + ': done');
   if (v === 'failed' || (x.st === 'failed' && !v && k === 'grid')) return c('bad', '✕', name + ': failed');
@@ -359,7 +359,7 @@ function renderTray() {
   learnTray(); if (key === S.trayKey) return renderJob(); S.trayKey = key;
   const sc = tray.querySelector('.lbody'), top = sc ? sc.scrollTop : 0, oldMini = {};
   tray.querySelectorAll('canvas.mini').forEach((c) => { oldMini[c.dataset.mini] = c; });
-  const why = (x) => { if (!x) return ''; if (isDamaged(x)) return '<span class="why bad">replace file: can\'t decode audio</span>'; if (x.st === 'failed') return `<span class="why bad">✕ ${esc(shortFlags(x.flags) || 'failed')}</span>`;
+  const why = (x) => { if (!x) return ''; if (isDamaged(x)) return '<span class="why bad" title="Can\'t decode the audio: find a fresh copy (Problems tab)">damaged file</span>'; if (x.st === 'failed') return `<span class="why bad">✕ ${esc(shortFlags(x.flags) || 'failed')}</span>`;
     const parts = []; { const fx = S.fixMap && S.fixMap[x.rel]; if (fx) parts.push(`<span class="why" style="color:#7fd17f" title="What Fix them would do">→ ${esc(fixMove(fx))}</span>`); }
     { const pl = pileOf(x); if (pl === 'hard' || pl === 'check') parts.push(`<span class="why"><span class="pdot ${pl}" title="${pl === 'hard' ? 'The app was very unsure' : 'The app was a little unsure'}"></span>${esc(qText(x))}</span>`); } if (x.auto) parts.push(`<span class="why fill" title="Re-fixed after you fixed ${esc(x.auto)}">auto</span>`); return parts.join(' '); };
   const hd = (k, l) => `<span data-sort="${k}" style="position:relative">${l}${S.lsort && S.lsort[0] === k ? (S.lsort[1] > 0 ? ' ▲' : ' ▼') : ''}<i class="colgrip" data-col="${k}" title="Drag to resize"></i></span>`;
@@ -377,8 +377,7 @@ function renderTray() {
     ${F === 'easy' && rows.length && !run ? `<button class="tb" id="confirmeasy" title="Confirms every Easy song in this list at once (their fill and tonA/tonB loops get cut). Skim or preview a few first.">Confirm all Easy (${rows.length})</button>` : ''}
     ${F === 'problems' && cnt.damaged ? `<button class="tb" id="damagedcsv" title="A list of the damaged files to find fresh copies of">Download damaged list (${cnt.damaged})</button>` : ''}
     ${nTicked ? `<span class="mut" style="font-size:11px">${nTicked} ticked · <button class="ltab" id="untick" style="padding:0 4px">clear</button></span>` : ''}
-    <span id="actgrp" style="display:flex;gap:8px;align-items:center"><span id="cogslot"></span>
-    <button class="tb ${run || !nStart ? '' : 'primary'}" id="startbtn" ${run || !nStart ? 'disabled' : ''} title="${nTicked ? 'Runs the ticked songs that are waiting' : 'Runs every waiting song in this folder (subfolders too)'}">Start extracting${nStart ? ' (' + nStart + ')' : ''}</button>
+    <span id="actgrp" style="display:none"><button class="tb" id="startbtn" ${run || !nStart ? 'disabled' : ''} title="${nTicked ? 'Runs the ticked songs that are waiting' : 'Runs every waiting song in this folder (subfolders too)'}">Start extracting${nStart ? ' (' + nStart + ')' : ''}</button>
     <button class="tb" id="moretools" aria-label="More" title="Update to today's Drop, Find loops, Check keys, Export batch, Clear, Damaged list" style="min-width:30px">⋯</button></span></div>
     <div class="lbody" style="flex:1 1 auto;overflow:auto;--cols:${cols};--minw:${colMin(cw)}px">
     <div class="lrow lhead"><span><input type="checkbox" id="tickall" ${allOn ? 'checked' : ''} aria-label="Tick all shown"></span><span class="pvh"><span class="pvin"><span title="Click a waveform to hear from that bar with the click. With the library framed: Space plays every marker, the pad keys (Q W E R / A S D F / Z X C V) play one, ↑ ↓ other song, 1 / 2 back / ahead 30 s, Esc stops.">Preview</span></span></span><span>Load</span>${hd('artist', 'Artist')}${hd('title', 'Title')}${hd('key', 'Key')}${hd('bpm', 'BPM')}<span class="sh" title="Beats and bars found">Grid</span><span class="sh" title="Stems made">Split</span><span class="sh" title="Drop found (CHECK = needs your answer)">Drop</span><span class="sh" title="Warps and clips written">Clips</span><span class="sh" title="Exported with final names">Name</span><span id="reasonhd" data-sort="pile" title="The song's first open question. Click to sort: very unsure first">Question${S.lsort && S.lsort[0] === 'pile' ? (S.lsort[1] > 0 ? ' ▲' : ' ▼') : ''}</span><span style="position:relative">Tags<i class="colgrip" data-col="tags" title="Drag to resize"></i></span></div>
@@ -387,7 +386,7 @@ function renderTray() {
   tray.querySelectorAll('canvas.mini').forEach((c) => { const o = oldMini[c.dataset.mini]; if (o) { c.replaceWith(o); delete oldMini[c.dataset.mini]; } });
   for (const k in oldMini) miniIO.unobserve(oldMini[k]);
   const nb = tray.querySelector('.lbody'); if (nb) nb.scrollTop = top;
-  const cs = tray.querySelector('#cogslot'); if (cs) cs.replaceWith(COG);
+  /* Andy 03:37: Settings lives in the learn tray now */
   const ls = tray.querySelector('#lsslot'); if (ls) ls.replaceWith(SEARCH);
   if (lsFocus) { lsq.focus(); try { lsq.setSelectionRange(lsSel[0], lsSel[1]); } catch (x) {} } // typing survives the redraw
   const lc = tray.querySelector('#lsclear'); if (lc) lc.onclick = () => SEARCH.querySelector('#lsx').click();
@@ -484,7 +483,10 @@ tray.addEventListener('click', async (e) => {
   if (id === 'qfixopen' && S.qs && S.qs.fix) return fixBox(S.qs.fix);
   if (b && b.classList.contains('ldbtn')) { const row = b.closest('.lrow[data-rel]'); if (row) openSong(row.dataset.rel); return; }  // Andy 23:41: a click only selects; Load or Enter opens
 });
-function idleLine() { return ''; } // ADR 0081: the folder status and what to answer next live in the learn tray
+function libSize() { const lib = S.lib || [], b = S.libBytes; if (!S.folder || !lib.length) return '';
+  const size = b == null ? '' : b >= 1e12 ? (b / 1e12).toFixed(2) + ' TB' : b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : Math.max(1, Math.round(b / 1e6)) + ' MB';
+  return `${lib.length.toLocaleString()} song${lib.length === 1 ? '' : 's'}${size ? ' · ' + size : ''}`; } // Andy 03:44: library header, centre
+function idleLine() { const e = $('#libsize'); if (e) e.textContent = libSize(); return ''; } // ADR 0081: the folder status and what to answer next live in the learn tray
 function idleLineOld() {
   const lib = S.lib || []; if (!S.folder || !lib.length) return '<span>Pick a folder on the left, then Start extracting (or tick songs to run just those).</span>';
   const st = lib.map((d) => songState(trayOf(d.rel))), n = (k) => st.filter((x) => x === k).length;
@@ -540,11 +542,11 @@ function openTopics(x) { // same reading as the server's topics_of, minus what h
 }
 function qText(x) { // the Question column: the song's first open question in plain words, "+N" for the rest
   const ts = openTopics(x); if (!ts.length) return pileWhy(x);
-  const t = ts[0], d = (S.lib || []).find((y) => y.rel === x.rel) || {}, bpm = +d.bpm || 0, ab = () => 'A or B?';
-  const txt = t === 'meter' ? 'In 4, 12/8 or 3?' : t === 'restart' ? '1 moved?'
-    : t === 'tempo' ? (bpm ? `${Math.round(bpm)} or ${Math.round(bpm >= 100 ? bpm / 2 : bpm * 2)}?` : '70 or 140?')
-    : t === 'drop' ? 'Drop: ' + ab(x.choices) : t === 'section' ? 'Section: ' + ab(x.sec_choices) : 'Key: happy or moody?';
-  return txt + (ts.length > 1 ? ` +${ts.length - 1}` : '');
+  const t = ts[0], d = (S.lib || []).find((y) => y.rel === x.rel) || {}, bpm = +d.bpm || 0;  // ADR 0081: the same words as the song view's strip
+  const txt = t === 'meter' ? 'Count: 4, 12/8 or 3?' : t === 'restart' ? '1 moved?'
+    : t === 'tempo' ? (bpm ? `Tempo: ${Math.round(bpm)} or ${Math.round(bpm >= 100 ? bpm / 2 : bpm * 2)}?` : 'Tempo?')
+    : t === 'drop' ? 'Drop?' : t === 'section' ? 'Section?' : 'Key?';
+  return (ts.length > 1 ? `1 of ${ts.length} · ` : '') + txt;
 }
 function qNotes() { // "your answers kept the current settings": said once, no stop
   const T = (S.qs && S.qs.types) || {}; S.qSeen = S.qSeen || {};
@@ -626,38 +628,58 @@ function fixMove(c) { const what = c.topic === 'section' ? 'Section' : 'Drop', u
   const b = Math.abs(c.bars), n = b < 1 ? 'less than a bar' : `${Math.round(b)} bar${Math.round(b) === 1 ? '' : 's'}`; return `${what} ${n} ${c.bars > 0 ? 'later' : 'earlier'}`; }
 // ADR 0081: the learn tray is always open. Folder status on top; then what to answer next, the type being learned and
 // what it has noticed so far. At 5 answers of a type it becomes the Fix them box (fixBox). Song names open the song.
+function checkKeys() { if (!confirm('Check the keys of the finished songs? About 5 s a song; names don\'t change until Export.')) return;
+  api('/api/keycheck', {}).then((r) => { toast(`Checking ${r.songs} keys. Unsure ones get a Key question.`, 5000); refreshTray(); }).catch((x) => toast(x.message)); }
 function learnTray() {
   const o = $('#fixtray'); if (!o || S.fixOpen) return;
-  const lib = S.lib || [], st = lib.map((d) => songState(trayOf(d.rel))), n = (k) => st.filter((x) => x === k).length;
+  if (A.inTray && A.mode === 'start' && $('#trask')) return;  // the before-run questions are on screen: don't redraw under them
+  const lib = S.lib || [], st = lib.map((d) => songState(trayOf(d.rel))), n = (k) => st.filter((x) => x === k).length, run = S.job && S.job.running;
   const sn = (rel) => { const d = lib.find((y) => y.rel === rel); return d && d.artist ? `${d.artist} – ${d.title}` : qName(rel); };
   const link = (rel, cls) => `<a href="#" class="trsong ${cls || ''}" data-rel="${esc(rel)}" title="${esc(sn(rel))}: open it in the waveform">${esc(sn(rel))}</a>`;
-  let h = '';
-  if (!S.folder) h = '<div class="mut">Pick a folder on the left.</div>';
-  else if (!lib.length) h = '<div class="mut">No songs in this folder.</div>';
+  let h = `<div class="trtop"><button class="tb" id="trcog" title="Settings">⚙ Settings</button><button class="tb" id="trmore" title="More: Update to today's Drop, Sort into piles, Clear, Damaged list" aria-label="More">⋯</button></div>`;
+  if (!S.folder) h += '<div class="mut">Pick a folder on the left.</div>';
+  else if (!lib.length) h += '<div class="mut">No songs in this folder.</div>';
   else {
-    const bad = n('failed') + n('damaged'), todo = n('answer'), wait = n('waiting') + n('running');
+    const bad = n('failed') + n('damaged'), todo = n('answer'), wait = n('waiting') + n('running'), heard = lib.length - wait;
     const sub = [`of ${lib.length.toLocaleString()} song${lib.length === 1 ? '' : 's'}`]; if (n('ready')) sub.push(`${n('ready')} confirmed`); if (n('easy')) sub.push(`${n('easy')} easy`);
-    if (bad) sub.push(`<a href="#" id="trprob" title="Show them (Problems tab)">${bad} file${bad === 1 ? '' : 's'} to replace</a>`);
-    h += `<div class="trbig"><b>${todo}</b> to answer</div><div class="trsub">${sub.join(' · ')}</div>`;
+    if (bad) sub.push(`<a href="#" id="trprob" title="Show them (Problems tab)">${bad} damaged</a>`);
+    h += !heard ? `<div class="trbig"><b>${wait}</b> to listen to</div>` : `<div class="trbig"><b>${todo}</b> to answer</div><div class="trsub">${sub.join(' · ')}</div>`;
     const T = (S.qs && S.qs.types) || {}, fixReady = S.fixHidden && T[S.fixHidden] && T[S.fixHidden].status === 'result';
-    const cur = wait ? 1 : fixReady ? 5 : todo ? 4 : 0;
+    const finish = !wait && !todo && !run && (n('ready') + n('easy')) > 0;
+    const cur = wait || run ? 1 : fixReady ? 5 : todo ? 4 : finish ? 6 : 0;
     let det = '';
-    if (cur === 1) det = `<div class="trnote">${lib.length - wait} of ${lib.length} songs done</div>`;
+    if (cur === 1) {
+      if (run) det = `<div class="trnote">${heard} of ${lib.length} songs done${S.job.song ? `<div class="trsub" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(S.job.step || '')} ${esc(qName(S.job.song))}</div>` : ''}</div>`;
+      else if (A.inTray && A.mode === 'start') det = '<div id="trask"></div>';
+      else { const ns = startRels().length; det = `<div class="trsub">${ns} song${ns === 1 ? '' : 's'} waiting${S.ticked && S.ticked.size ? ' (ticked)' : ''}</div><button class="tb primary" id="trstart" ${ns ? '' : 'disabled'}>Listen to the folder</button>`; } }
     if (cur === 4) { const ix = Object.fromEntries(((S.qs && S.qs.order) || []).map((r, i) => [r, i])), list = lib.filter((d, i) => st[i] === 'answer').sort((x, y) => (ix[x.rel] ?? 1e9) - (ix[y.rel] ?? 1e9));
-      const nx = list.find((d) => d.rel !== S.song) || list[0]; if (nx) det += `<div class="trlab">Up next</div>${link(nx.rel, 'trnext')}`;
-      const tk = S.q && S.q.rel === S.song ? S.qs && S.qs.tk && S.qs.tk[S.song] : S.qs && S.qs.tk && nx && S.qs.tk[nx.rel], y = tk && T[tk];
+      const now = list.find((d) => d.rel === S.song), nx = now || list[0];  // the open song stays here until it's answered
+      if (nx) det += `<div class="trlab">${now ? 'Answering' : 'Up next'}</div>${link(nx.rel, 'trnext')}`;
+      const tk = S.qs && S.qs.tk && nx && S.qs.tk[nx.rel], y = tk && T[tk];
       if (y && !/:key$/.test(tk)) { const per = 5, got = Math.max(0, Math.min(per, (y.answered || 0) - ((y.next_at || per) - per)));
         const [op, tp] = String(y.label || '').split(' · '), what = { Drop: 'Drops', Section: 'Sections', 'Tempo feel': 'the tempo', Tempo: 'the tempo', Count: 'the count', '1 moved': 'where the 1 moves' }[tp] || (tp || '').toLowerCase();
         const kind = String(op || '').replace(/ songs?$/i, '').toLowerCase().replace(/ /g, '-');
         det += `<div class="trnote" style="margin-top:8px">Teaching ${esc(what)} on ${esc(kind)} songs</div><div class="trsub">${got} of ${per} answered</div>`;
         const pk = (y.picks || []).slice(-got); if (got && pk.length) det += pk.map(([r, p]) => `<div class="trpick">${link(r)} <span class="mut">${p === 'A' ? 'kept' : p === 'drag' ? 'moved' : esc(p)}</span></div>`).join(''); } }
     if (cur === 5) det = '<a href="#" id="trseefix">See what it learned</a>';
-    const steps = ['Listen to the folder', 'Mark the teaching songs', 'Set all', 'Answer the unsure songs', 'Check what it learned, then Fix them'];
-    h += '<div class="trsteps">' + steps.map((t, i) => { const k = i + 1, done = cur === 0 ? k <= 4 : k < cur || (cur === 5 && k === 4) || (k === 2 || k === 3) && cur > 1;
-      return k === cur ? `<div class="trstep cur"><span class="trn">${k}</span><div><div>${t}</div>${det}</div></div>` : `<div class="trstep ${done ? 'done' : ''}"><span class="trn">${done ? '✓' : k}</span><div>${t}</div></div>`; }).join('') + '</div>';
+    if (cur === 6) { const nDone = S.tray.filter((x) => x.st === 'done' && !x.exported && x.rel.startsWith(S.folder.replace(/\/?$/, '/'))).length;
+      det = `<div class="trbtns"><button class="tb" id="trloops">Find tonA/tonB loops</button><button class="tb" id="trkeys">Check keys</button><button class="tb primary" id="trexport" ${nDone ? '' : 'disabled'}>Export names (${nDone})</button></div>`; }
+    // teach-first (steps 2-3) isn't built yet: shown as not used, never ticked
+    const steps = ['Listen to the folder', 'Mark the teaching songs', 'Set all', 'Answer the unsure songs', 'Check what it learned, then Fix them', 'Finish the folder'];
+    h += '<div class="trsteps">' + steps.map((t, i) => { const k = i + 1, skip = k === 2 || k === 3, done = !skip && cur !== 1 && (cur === 0 ? true : k < cur && !(k === 5 && cur === 6 && false));
+      if (k === cur) return `<div class="trstep cur"><span class="trn">${k}</span><div><div>${t}</div>${det}</div></div>`;
+      return `<div class="trstep ${done ? 'done' : ''} ${skip ? 'skip' : ''}" ${skip ? 'title="Comes with the teach-first build"' : ''}><span class="trn">${done ? '✓' : skip ? '–' : k}</span><div>${t}</div></div>`; }).join('') + '</div>';
   }
   if (h === S.learnKey) return; S.learnKey = h; o.innerHTML = h;
-  o.onclick = async (e) => { const a = e.target.closest('.trsong'); if (a) { e.preventDefault(); if (S.pv) pvStop(); setLibSel(a.dataset.rel); return openSong(a.dataset.rel); }
+  if (A.inTray && A.mode === 'start' && $('#trask')) renderAsk();
+  o.onclick = async (e) => { if (e.target.closest('#trask')) return askClick(e);
+    const a = e.target.closest('.trsong'); if (a) { e.preventDefault(); if (S.pv) pvStop(); setLibSel(a.dataset.rel); return openSong(a.dataset.rel); }
+    if (e.target.closest('#trstart')) { S.startList = startRels(); return ask('start'); }
+    if (e.target.closest('#trcog')) return COG.click();
+    if (e.target.closest('#trmore')) return moreTools(e.target.closest('#trmore'));
+    if (e.target.closest('#trloops')) return makeLoops();
+    if (e.target.closest('#trkeys')) return checkKeys();
+    if (e.target.closest('#trexport')) return ask('export');
     if (e.target.closest('#trprob')) { e.preventDefault(); S.lfilter = 'problems'; S.trayKey = null; return renderTray(); }
     if (e.target.closest('#trseefix')) { e.preventDefault(); const k = S.fixHidden; S.fixHidden = null; return fixBox(k); } };
 }
@@ -770,7 +792,9 @@ setInterval(refreshTray, 2000);
 
 // ---------- questions before a batch / an export (ADR 0070) ----------
 const QS = {
-  start: [
+  start: [  // Andy 03:34: no preset question; a new folder starts from everything learned so far (answers.from = 'all')
+  ],
+  _old: [
     ['from', 'Start from which preset?', 'A preset is the whole recipe: where clips start, the pickup, felt tempo, grid and Beat finder numbers. This folder gets its own copy, and your fixes in review teach it. The closest folder is pre-selected.', [['default', 'Default']]],
   ],
   export: [
@@ -781,9 +805,10 @@ const QS = {
 let A = { mode: 'start', i: 0, ans: {} };
 async function ask(mode) {
   A = { mode, i: 0, ans: JSON.parse(localStorage.getItem('ans-' + mode) || '{}') };
-  if (mode === 'start') {  // ADR 0071: the "Start from" choices are every folder's preset, the closest pre-selected
-    try { const r = await api('/api/presets', { rels: S.startList || [] }); const q = QS.start.find((x) => x[0] === 'from'); q[3] = r.options; A.ans.from = r.suggested; } catch (x) { /* keep defaults */ }
+  if (mode === 'start') {  // Andy 03:35: asked inside the learn tray's step 1, not in a pop-up
+    A.ans.from = 'all'; A.inTray = true;
     try { S.preview = await api('/api/batch/preview', { rels: S.startList || [] }); } catch (x) { S.preview = null; }
+    S.learnKey = null; learnTray(); return renderAsk();
   }
   $('#overlay').style.display = 'flex'; renderAsk();
 }
@@ -791,7 +816,8 @@ function renderAsk() {
   const Q = QS[A.mode], last = A.i >= Q.length, val = (q) => A.ans[q[0]] || q[3][0][0];
   const n = A.mode === 'start' ? (S.startList || []).length : S.tray.filter((x) => x.st === 'done' && !x.exported).length;
   const cur = Q[Math.min(A.i, Q.length - 1)];
-  $('#dialog').innerHTML = `<div class="cap">${A.mode === 'start' ? 'Before extracting' : 'Before exporting'} · ${n} songs · ${Math.min(A.i + 1, Q.length + 1)} of ${Q.length + 1}</div>
+  const box = A.mode === 'start' && A.inTray ? $('#trask') : $('#dialog'); if (!box) return;
+  box.innerHTML = `<div class="cap">${A.mode === 'start' ? 'Before listening' : 'Before exporting'} · ${n} songs · ${Math.min(A.i + 1, Q.length + 1)} of ${Q.length + 1}</div>
     <div class="prog"><div style="width:${Math.round((A.i + 1) / (Q.length + 1) * 100)}%"></div></div>
     <div class="q">${esc(last ? (A.mode === 'start' ? 'Ready to run' : 'Ready to export') : cur[1])}</div>
     <div class="help">${esc(last ? (A.mode === 'start' ? 'The batch runs unattended with suggested Drops. Afterwards the To answer list asks you about the unsure ones; every 5 answers of a song type offer to fix the rest like that (Fix them / Keep old).' : 'Renames the stems with their .asd, adds (ful) to the end of each full song\'s name, then writes tags. Nothing changes the warp. Undo export puts the names back.') : cur[2])}</div>
@@ -801,29 +827,30 @@ function renderAsk() {
       ${v.done ? `<span style="color:#ffd27a">${v.done} already done (stems and a warp): left as they are. To redo one, open it and change it, or use Re-run in Settings.</span><br>` : ''}
       ${v.redo ? `<span style="color:#ffd27a">↻ ${v.redo} already warped: run again: their old warps are deleted (Keep finished songs is Off)</span><br>` : ''}
       ${v.run === 0 ? '<b style="color:#ff9b9b">Nothing to run: every picked song is already done.</b><br>' : ''}
-      ${v.split ? `${v.split} to split on Modal: about $${v.cost.toFixed(2)}<br>` : 'Nothing to split: no Modal cost<br>'}
+      ${v.split ? `${v.split} to split on Modal: about $${v.cost.toFixed(2)}<br>` : ''}
       <span class="mut">Every file is fully decoded first; broken ones are set aside under Replace these files.</span></div>`; })() : ''}
     <div>${last ? Q.map((q, k) => `<button class="opt" data-goto="${k}">${esc(q[1].replace('?', ''))}: <b>${esc(q[3].find((o) => o[0] === val(q))[1])}</b></button>`).join('')
       : cur[3].map(([v, l]) => `<button class="opt ${val(cur) === v ? 'on' : ''}" data-v="${v}">${esc(l)}</button>`).join('')}</div>
     <div style="display:flex;gap:8px;margin-top:14px;align-items:center"><button class="tb" data-a="cancel">Cancel</button><div style="flex:1"></div>
-    <button class="tb" data-a="back" ${A.i === 0 ? 'disabled' : ''}>Back</button>
-    <button class="tb primary" data-a="next" style="min-height:30px;padding:0 14px" ${last && A.mode === 'start' && S.preview && S.preview.run === 0 ? 'disabled' : ''}>${last ? (A.mode === 'start' ? 'Start extracting' : 'Export') : 'Next'}</button></div>`;
-  $('#dialog').querySelector('[data-a="next"]').focus();
+    <button class="tb" data-a="back" ${A.i === 0 ? 'hidden' : ''}>Back</button>
+    <button class="tb primary" data-a="next" style="min-height:30px;padding:0 14px" ${last && A.mode === 'start' && S.preview && S.preview.run === 0 ? 'disabled' : ''}>${last ? (A.mode === 'start' ? 'Listen to the folder' : 'Export') : 'Next'}</button></div>`;
+  box.querySelector('[data-a="next"]').focus();
 }
-$('#dialog').addEventListener('click', async (e) => {
+$('#dialog').addEventListener('click', (e) => askClick(e));
+async function askClick(e) {
   const b = e.target.closest('button'); if (!b) return;
   const Q = QS[A.mode];
   if (b.dataset.v) { A.ans[Q[A.i][0]] = b.dataset.v; A.i++; return renderAsk(); }
   if (b.dataset.goto) { A.i = +b.dataset.goto; return renderAsk(); }
-  if (b.dataset.a === 'cancel') { $('#overlay').style.display = 'none'; return; }
+  if (b.dataset.a === 'cancel') { $('#overlay').style.display = 'none'; if (A.inTray) { A.inTray = false; S.learnKey = null; learnTray(); } return; }
   if (b.dataset.a === 'back') { A.i = Math.max(0, A.i - 1); return renderAsk(); }
   if (b.dataset.a === 'next') {
     if (A.i < Q.length) { A.ans[Q[A.i][0]] = A.ans[Q[A.i][0]] || Q[A.i][3][0][0]; A.i++; return renderAsk(); }
     localStorage.setItem('ans-' + A.mode, JSON.stringify(A.ans));
-    try { await api(A.mode === 'start' ? '/api/batch' : '/api/export', A.mode === 'start' ? { answers: A.ans, rels: S.startList } : { answers: A.ans }); $('#overlay').style.display = 'none'; refreshTray(); }
+    try { await api(A.mode === 'start' ? '/api/batch' : '/api/export', A.mode === 'start' ? { answers: A.ans, rels: S.startList } : { answers: A.ans }); $('#overlay').style.display = 'none'; A.inTray = false; S.learnKey = null; refreshTray(); }
     catch (x) { toast(x.message, 7000); }
   }
-});
+}
 
 // ---------- settings (⚙) ----------
 const NAME_Q = [
@@ -1202,29 +1229,27 @@ function buildTrack() {
     <div class="kf" title="${esc(kc.why)} · Keysh ${(+kc.conf).toFixed(2)} sure · ${Math.round(kc.share * 100)}% of the song · feels ${kc.major_p >= 0.5 ? 'major' : 'minor'} ${(+kc.major_p).toFixed(2)}">Space to listen · happy = major, sad = minor</div></div>` : '';
   const keybar = '';  // the song's question lives in the footer row (Andy 22:24: no empty strip, no jump)
   $('#track').innerHTML = `${keybar}<div id="songbar">
-    <button class="tb" id="lockbtn" title="Lock this song (L)" aria-pressed="false">${lockSvg(false)}</button><span class="nm" title="${esc(i.name)}">${esc(songTitle(i.name))}</span><span id="trslot" class="grp"></span>
+    <span class="sbside left"><button class="tb" id="lockbtn" title="Lock this song (L)" aria-pressed="false">${lockSvg(false)}</button><span class="nm" title="${esc(i.name)}">${esc(songTitle(i.name))}</span><span id="trslot" class="grp"></span>
     <span class="grp">
       ${i.key ? `<span style="position:relative;display:inline-flex">${keypop}<button class="tb q ${keyAsk && !S.keyShut ? 'on' : ''}" id="keybtn" title="${kc ? 'Key used in names and tags. Click to see the key check and change it' : 'Key from Mixed In Key (no key check yet)'}" ${kc ? '' : 'disabled'}>${esc(i.key)}${mk.key_by_andy ? ' ✓' : ''}</button></span>` : ''}
       <span id="tempotxt" class="mut"></span>
       <span class="seg"><button class="tb q" id="halfbtn" title="Re-grid at half the tempo" aria-label="Half tempo">÷2</button><button class="tb q" id="dblbtn" title="Re-grid at the normal tempo" aria-label="Double tempo">×2</button></span>
       <span class="sep"></span>
-      <button class="tb q" id="zfit" aria-label="Zoom" title="Click: zoom to the selection (whole song if none). Click and drag up/down: zoom in/out around the playhead. ⌘A selects all, - zooms back." style="cursor:ns-resize;touch-action:none"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="6.5" cy="6.5" r="4.8"/><path d="M10.2 10.2L15 15"/></svg></button>
       <span id="spantxt" class="mut"></span>
-      <button class="tb q ${followOn() ? 'on' : ''}" id="followbtn" aria-label="Follow" aria-pressed="${followOn()}" title="Follow: when zoomed in, the view turns a page as the playhead reaches the edge. Scrolling pauses it until the next Play."><svg aria-hidden="true" width="16" height="14" viewBox="0 0 16 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M1.5 2.5h7v9h-7z"/><path d="M8.5 7h6M12 4.5L14.5 7 12 9.5"/></svg></button>
     </span>
-    <span id="seltxt" class="mut" style="font-size:11px"></span>
+    <span id="seltxt" class="mut" style="font-size:11px"></span></span>
+    <span id="qstrip" class="${S.q && S.q.rel === i.rel ? (S.q.answered ? 'done' : 'ask') : ''}"><span id="qslot">${qBarHtml()}</span><button class="tb" id="nextbtn" title="Confirm &amp; next: confirm this song (only this song) and open the next one to answer (Enter)">Confirm ›</button></span>
     <span class="sbside right">${i.warp ? '' : `<span class="mut">${i.suggested ? 'No grid saved yet · Drop suggested' : 'No grid saved yet'}</span>`}
     <span class="grp">
       <span id="savewrap" style="position:relative;margin-left:6px"><button class="tb go" id="savebtn">Save</button><button class="tb go" id="savemenu" aria-expanded="false" title="What changed, and Revert">▾</button><div id="chglist"></div></span></span>
-    <span id="qstrip" class="${S.q && S.q.rel === i.rel ? (S.q.answered ? 'done' : 'ask') : ''}"><span id="qslot">${qBarHtml()}</span><button class="tb" id="nextbtn" title="Confirm &amp; next: confirm this song (only this song) and open the next one to answer (Enter)">Confirm ›</button></span>
     ${i.beats_error ? `<span style="color:#ff9b9b">Beats: ${esc(i.beats_error)}</span>` : ''}</span>
     </div>
     <div id="tbody"><div id="stemcol"></div><div id="wavewrap"><div id="ruler" title="Click to set the play point"></div><div id="clipm" title="Each clip's Start ▷ and End ◁, one row per stem. Click a flag to show and play that stem; drag to move (whole beats)."></div><canvas id="cv" tabindex="0" aria-label="Waveform. Double-click in the marker lane at the top adds a warp marker; drag an orange tab to warp; Delete removes it."></canvas></div></div>`;
   $('#trslot').append(TR_A, TR_B); // the transport sits in the waveform header (Andy, 2026-12-11)
   $('#songbar').addEventListener('click', onSongbar);
-  $('#followbtn').addEventListener('click', async (e) => { const on = !followOn(), b = e.currentTarget; S.settings.follow = on ? 'On' : 'Off'; S.followPaused = false; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+  if ($('#followbtn')) $('#followbtn').addEventListener('click', async (e) => { const on = !followOn(), b = e.currentTarget; S.settings.follow = on ? 'On' : 'Off'; S.followPaused = false; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
     try { S.settings = await api('/api/settings', { follow: S.settings.follow }); } catch (x) {} });
-  $('#zfit').addEventListener('pointerdown', (e) => { // Andy: click and drag the magnifier zooms around the playhead (up = in)
+  if ($('#zfit')) $('#zfit').addEventListener('pointerdown', (e) => { // Andy: click and drag the magnifier zooms around the playhead (up = in)
     const b = e.currentTarget, y0 = e.clientY, sp0 = S.span, at = S.playing && S.playBeat != null ? S.playBeat : (S.cursor ?? S.p0 + S.span / 2);
     const frac = Math.min(1, Math.max(0, (at - S.p0) / S.span)); let moved = false;
     b.setPointerCapture(e.pointerId);
@@ -1350,7 +1375,7 @@ async function onSongbar(e) {
   if (b.id === 'halfbtn') { S.edit.half = true; S.edit.regrid = true; S.dirty = true; toast('Half time: Save song to re-grid.'); updateHdr(); }
   if (b.id === 'dblbtn') { S.edit.half = false; S.edit.regrid = true; S.dirty = true; toast('Normal tempo: Save song to re-grid.'); updateHdr(); }
 }
-function followOn() { return ((S.settings || {}).follow || 'On') === 'On'; } // Live 12's Follow, on by default, remembered app-wide (ADR 0079)
+function followOn() { return true; } // Andy 03:41: Follow is always on, no button // Live 12's Follow, on by default, remembered app-wide (ADR 0079)
 function zoomTo(p0, span) { S.span = Math.max(0.125, Math.min(4000, span)); S.p0 = p0; draw(); }
 // ADR 0079 (Andy, Magic Mouse): calm scrolling. Slower by default (App-wide > Scroll speed), tiny wobbles ignored,
 // and no scrolling while a button is down or for 400 ms after a click or drag, so the song never slides under a marker you're setting.
