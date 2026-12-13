@@ -2965,9 +2965,13 @@ const PUSH = (() => {
   function leds() { if (!P.out) return; const sent = P.sent || (P.sent = {});
     for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) { const x = cell(r, c), v = x && !x.off ? palIdx(x.col, !x.lit) : 0, n = note(r, c); if (sent['n' + n] !== v) { P.out.send([0x90, n, v]); sent['n' + n] = v; } }
     if (P.palDirty) { P.out.send([0xf0, 0x00, 0x21, 0x1d, 0x01, 0x01, 0x05, 0xf7]); P.palDirty = false; }
-    const btn = { 85: S.playing ? 127 : 20, 9: S.click ? 127 : 20, 86: P.held.rec ? 127 : 20, 118: P.held.del ? 127 : 20, 48: 60, 119: 20, 44: 20, 45: 20, 46: 20, 47: 20, 62: 20, 63: 20, 54: 20, 55: 20, 116: 20, 117: 20, 3: 20, 111: 20, 29: 20 };
+    const btn = { 85: S.playing ? 127 : 20, 9: S.click ? 127 : 20, 86: P.held.rec ? 127 : 20, 118: P.held.del ? 127 : 20, 48: 60, 119: 20, 44: 20, 45: 20, 46: 20, 47: 20, 62: 20, 63: 20, 54: 20, 55: 20, 116: 20, 117: 20, 3: 20, 111: 20, 29: 20, 49: P.held.shift ? 127 : 20, 110: P.held.dev ? 127 : 20 };
+    // Andy 23:40: every button the app uses lights up; the colour rows under/above the screen light by palette colour
+    const rgb = { 20: '#ffffff', 21: '#9a9a9a', 24: '#ffa529', 25: '#ffa529', 26: '#ffa529', 27: '#ffa529', 102: '#00b4ff', 103: '#00b4ff', 104: '#9000ff', 105: '#9000ff', 106: '#ffa529', 107: '#ffe000', 108: '#ff2b2b' };
+    for (const [cc, col] of Object.entries(rgb)) btn[cc] = palIdx(col, false);
+    if (P.palDirty) { P.out.send([0xf0, 0x00, 0x21, 0x1d, 0x01, 0x01, 0x05, 0xf7]); P.palDirty = false; }
     for (const [cc, v] of Object.entries(btn)) if (sent['c' + cc] !== v) { P.out.send([0xb0, +cc, v]); sent['c' + cc] = v; }
-    [[43, 1, false], [42, 1, true], [41, 0.5, false], [40, 0.5, true], [39, 0.25, false], [38, 0.25, true], [37, 0.125, false], [36, 0.125, true]].forEach(([cc, g, t]) => { const on = S.gridFixed === g && !!S.triplet === t, v = palIdx('#ffffff', !on); if (sent['c' + cc] !== v) { P.out.send([0xb0, cc, v]); sent['c' + cc] = v; } }); }
+    [[43, 1, false], [42, 1, true], [41, 0.5, false], [40, 0.5, true], [39, 0.25, false], [38, 0.25, true], [37, 0.125, false], [36, 0.125, true]].forEach(([cc, g, t]) => { const on = S.gridFixed === g && !!S.triplet === t, v = palIdx('#ffffff', !on); if (sent['c' + cc] !== v) { P.out.send([0xb0, cc, v]); sent['c' + cc] = v; } }); if (P.palDirty) { P.out.send([0xf0, 0x00, 0x21, 0x1d, 0x01, 0x01, 0x05, 0xf7]); P.palDirty = false; } }
   async function connect(ask) {
     if (!navigator.requestMIDIAccess) { if (ask) toast('This browser has no MIDI: open the app in Chrome to use the Push.', 6000); return; }
     try { const acc = await navigator.requestMIDIAccess({ sysex: true }); P.acc = acc;
