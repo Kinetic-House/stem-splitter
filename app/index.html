@@ -2915,7 +2915,8 @@ const PUSH = (() => {
     117: (on) => { if (!on) return; const x = selected(); if (!x || x.kind !== 'region' || x.id[0] !== 'L') return toast('Pick a loop first.'); undoMark(); const i = +x.id.slice(1), ls = loopsNow().slice(); ls[i] = { ...ls[i], bars: (+ls[i].bars || 8) * 2 }; setLoops(ls); redraw(); toast(`Loop is ${ls[i].bars} bars`); },
     111: (on) => { if (!on) return; const l = $('#lib'); if (l) l.style.display = l.style.display === 'none' ? '' : 'none'; },
     // the row under the screen: The One, Pickup, -, -, answer 1, 2, 3, Neither
-    20: (on) => { if (!on || !S.warp) return; if (P.held.rec) { undoMark(); const b = at(); let k = S.warp.findIndex((m) => Math.abs(m[0] - b) < 0.05); if (k < 0) { addWarpAt(b); k = S.warp.findIndex((m) => Math.abs(m[0] - b) < 0.05); } if (k >= 0) { set111(k); autoGrid(); } return; } playFrom(0); },
+    20: (on) => { if (!on || !S.warp) return; if (P.held.rec || P.held.shift) {  // Andy 23:40: Shift (or Record) + The One sets it at the playhead
+      undoMark(); const b = at(); let k = S.warp.findIndex((m) => Math.abs(m[0] - b) < 0.05); if (k < 0) { addWarpAt(b); k = S.warp.findIndex((m) => Math.abs(m[0] - b) < 0.05); } if (k >= 0) { set111(k); autoGrid(); } return; } playFrom(0); },
     21: (on) => { if (!on) return; if (P.held.rec) { undoMark(); return padSet('pickup'); } const pb = pickupBeat(); if (pb == null) return toast('No Pickup on this song: Record + Pickup sets one at the playhead.'); playFrom(pb); },
     24: (on) => on && answer(0), 25: (on) => on && answer(1), 26: (on) => on && answer(2), 27: (on) => on && answer(3),
     // the row above the screen: ÷2, ×2, Feel ◀, Feel ▶, Lock, WARP, Revert
