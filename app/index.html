@@ -367,7 +367,7 @@ function renderTray() {
   // Andy 2026-12-12: one line per song. Columns resize by dragging a header edge (saved); Reason is always as wide as its
   // longest text in this list, and Artist/Title shrink (with …) when space runs short.
   const cw = colW();
-  S.reasonW = Math.max(70, ...rows.map((d) => textW(whyText(trayOf(d.rel))) + 14));
+  S.reasonW = Math.min(170, Math.max(70, ...rows.map((d) => textW(whyText(trayOf(d.rel))) + 14))); /* Andy 02:10: capped (… + hover for longer), so the preview strip stays as wide as when searching */
   const cols = colsFor(cw);
   const lsq = SEARCH.querySelector('input'), lsFocus = document.activeElement === lsq, lsSel = [lsq.selectionStart, lsq.selectionEnd];
   tray.innerHTML = `<div id="tbar" style="display:flex;align-items:center;gap:10px;padding:9px 12px;flex-wrap:wrap;position:relative">
