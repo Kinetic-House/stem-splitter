@@ -446,7 +446,7 @@ function moreTools(b) {
   const nOld = S.tray.filter((x) => x.saved_off && !x.reviewed && (!S.folder || x.rel.startsWith(S.folder.replace(/\/?$/, '/')))).length;
   const items = [[`Update ${nOld} to today's Drop`, !run && nOld, replaceSaved], ['Find tonA/tonB loops', !run && done, makeLoops], ['Check keys', !run && done, async () => { if (!confirm('Check the keys of the finished songs? About 5 s a song; names don\'t change until Export.')) return; try { const r = await api('/api/keycheck', {}); toast(`Checking ${r.songs} keys. Unsure ones get ⚑.`, 5000); refreshTray(); } catch (x) { toast(x.message); } }],
     ['Sort earlier songs into piles', !run && S.tray.some((x) => x.st === 'done' && !x.reviewed && !x.pile), async () => { const n = S.tray.filter((x) => x.st === 'done' && !x.reviewed && !x.pile && (!S.folder || x.rel.startsWith(S.folder.replace(/\/?$/, '/')))).length; if (!confirm(`Sort ${n} songs finished before the piles into Easy / Check / Hard? Their warps and markers don't change; where today's finder hears another Drop, it becomes a choice to tap.`)) return; try { const r = await api('/api/judge-piles', S.folder ? { prefix: S.folder.replace(/\/?$/, '/') } : {}); toast(`Sorting ${r.n} songs.`, 4000); refreshTray(); } catch (x) { toast(x.message); } }],
-    ['Export batch…', !run && nDone, () => ask('export')],
+    ['Rename the files…', !run && exportRels().length, () => ask('export')],
     ['Clear the list of finished runs', !run, async () => { const rels = S.tray.filter((x) => x.st === 'done' && !unsure(x) && !x.auto).map((x) => x.rel);
       if (!rels.length) return toast('No finished, unflagged songs to clear.');
       if (!confirm(`Clear ${rels.length} finished song${rels.length === 1 ? '' : 's'} with no flags from the run list?\n\nFlagged, waiting and re-fixed songs stay. Audio, stems and warps are not touched.`)) return;
@@ -455,7 +455,7 @@ function moreTools(b) {
   // Andy 23:49: two plain groups, only what can run now; the damaged list lives in the Problems tab
   const nFin = S.tray.filter((x) => x.st === 'done').length, nClear = S.tray.filter((x) => x.st === 'done' && !unsure(x) && !x.auto).length, pl = (n) => `${n} song${n === 1 ? '' : 's'}`;
   const named = { [`Update ${nOld} to today's Drop`]: `Update ${pl(nOld)} to today's Drop`, 'Find tonA/tonB loops': `Find tonA/tonB loops (${pl(nFin)})`, 'Check keys': `Check keys (${pl(nFin)})`,
-    'Sort earlier songs into piles': 'Sort earlier songs into piles', 'Export batch…': `Export batch… (${pl(nDone)})`, 'Clear the list of finished runs': `Clear done songs from the list (${pl(nClear)})` };
+    'Sort earlier songs into piles': 'Sort earlier songs into piles', 'Rename the files…': `Rename the files… (${pl(exportRels().length)})`, 'Clear the list of finished runs': `Clear done songs from the list (${pl(nClear)})` };
   const groups = [['Fix songs', [0, 1, 2, 3]], ['Finish', [4, 5]]];
   const m = $('#ctx'); m.innerHTML = groups.map(([g, ix]) => { const ok = ix.filter((i) => items[i][1] && !(i === 5 && !nClear)); return ok.length ? `<div class="ctxh">${g}</div>` + ok.map((i) => `<button data-i="${i}">${esc(named[items[i][0]] || items[i][0])}</button>`).join('') : ''; }).join('') || '<div class="ctxh">Nothing to do right now</div>';
   const r = b.getBoundingClientRect(); m.style.display = 'block'; m.style.left = Math.min(r.left, innerWidth - 240) + 'px'; m.style.top = (r.bottom + 4) + 'px';
@@ -485,6 +485,14 @@ tray.addEventListener('click', async (e) => {
 });
 function exportRels() { // only the open folder's finished songs (a bare export renamed every done song on the drive)
   const pre = (S.folder || '').replace(/\/?$/, '/'); return S.tray.filter((x) => x.st === 'done' && !x.exported && (!S.folder || x.rel.startsWith(pre))).map((x) => x.rel); }
+const START_TYPES = { full: 'Band from the start', drums: 'Drum intro', band: 'Band intro', quiet: 'Quiet intro', nodrums: 'No drums' };
+function typeBtn(rel) { const x = trayOf(rel), t = x && x.opening; if (!t || !START_TYPES[t]) return '';
+  return `<span style="position:relative;display:inline-flex"><button class="tb q" id="typebtn" title="How the song starts (sets which lesson its markers teach). Click if it's wrong">${START_TYPES[t]}</button></span>`; }
+async function pickType(b) { const x = trayOf(S.song), cur = x && x.opening, m = $('#ctx');
+  m.innerHTML = '<div class="ctxh">How does it start?</div>' + Object.entries(START_TYPES).map(([k, l]) => `<button data-ty="${k}">${k === cur ? '✓ ' : ''}${esc(l)}</button>`).join('');
+  const r = b.getBoundingClientRect(); m.style.left = r.left + 'px'; m.style.top = r.bottom + 4 + 'px'; m.style.display = 'block';
+  m.onclick = async (e) => { const t = e.target.closest('[data-ty]'); if (!t) return; m.style.display = 'none'; m.onclick = null;
+    try { await api('/api/song/type', { rel: S.song, type: t.dataset.ty }); b.textContent = START_TYPES[t.dataset.ty]; if (x) x.opening = t.dataset.ty; toast(`Start type: ${START_TYPES[t.dataset.ty]}. Its markers teach that lesson.`); refreshQs().then(() => { S.learnKey = null; learnTray(); }); } catch (y) { toast(y.message); } }; }
 function libSize() { const lib = S.lib || [], b = S.libBytes; if (!S.folder || !lib.length) return '';
   const size = b == null ? '' : b >= 1e12 ? (b / 1e12).toFixed(2) + ' TB' : b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : Math.max(1, Math.round(b / 1e6)) + ' MB';
   return `${lib.length.toLocaleString()} song${lib.length === 1 ? '' : 's'}${size ? ' · ' + size : ''}`; } // Andy 03:44: library header, centre
@@ -511,7 +519,7 @@ function renderJob() {
     : j.running ? `<span style="color:#ffd27a">${esc(j.kind === 'export' ? 'Exporting' : j.kind === 'group' ? 'Grouping' : j.kind === 'keys' ? 'Checking keys' : j.kind === 'sections' ? 'Cutting loops' : 'Extracting')} · ${esc(j.step)} · ${esc(j.song)}</span>${batt}<div class="bar"><div style="width:${pct}%"></div></div><span>${j.done}/${j.total}</span>${j.kind === 'export' ? '' : j.step === 'Stopping' ? '<span class="mut">Stopping…</span>' : '<button class="tb" id="jobstop" title="Stop now. Songs not finished go back to Waiting (nothing is left half written); Start picks them up." aria-label="Stop">✕</button>'}<div style="flex:1"></div><button class="tb" id="logbtn">Log</button>`
     : j.error ? `<span style="color:#ff9b9b">Stopped: ${esc(j.error)}</span><div style="flex:1"></div><button class="tb" id="logbtn">Log</button>`
     : j.refix ? `<span style="color:#7fb2ff">Re-fixed ${j.refix.n} song${j.refix.n === 1 ? '' : 's'} like ${esc(j.refix.lesson)}.</span><button class="tb" id="refixshow">Show</button><button class="tb" id="refixundo" title="Put those songs back as they were">Undo</button><div style="flex:1"></div><button class="tb" id="logbtn">Log</button>`
-    : (j.log || []).length ? `<span>${esc((j.log || []).slice(-1)[0])}</span><div style="flex:1"></div><button class="tb" id="logbtn">Log</button><button class="tb" id="undobtn" title="Put the last export's names back">Undo export</button>` : idleLine();
+    : (j.log || []).length ? `<span>${esc((j.log || []).slice(-1)[0])}</span><div style="flex:1"></div><button class="tb" id="logbtn">Log</button>${/undone|nothing to undo/.test((j.log || []).slice(-1)[0] || '') ? '' : '<button class="tb" id="undobtn" title="Put the last rename back: stems, .asd and (ful) names">Undo rename</button>'}` : idleLine();
   $('#log').textContent = (j.log || []).join('\n');
 }
 $('#jobline').addEventListener('click', async (e) => {
@@ -665,7 +673,7 @@ function learnTray() {
         const pk = (y.picks || []).slice(-got); if (got && pk.length) det += pk.map(([r, p]) => `<div class="trpick">${link(r)} <span class="mut">${p === 'A' ? 'kept' : p === 'drag' ? 'moved' : esc(p)}</span></div>`).join(''); } }
     if (cur === 5) det = '<a href="#" id="trseefix">See what it learned</a>';
     if (cur === 6) { const nDone = S.tray.filter((x) => x.st === 'done' && !x.exported && x.rel.startsWith(S.folder.replace(/\/?$/, '/'))).length;
-      det = `<div class="trbtns"><button class="tb" id="trloops">Find tonA/tonB loops</button><button class="tb" id="trkeys">Check keys</button><button class="tb primary" id="trexport" ${nDone ? '' : 'disabled'}>Export names (${nDone})</button></div>`; }
+      det = `<div class="trbtns"><button class="tb" id="trloops">Find tonA/tonB loops</button><button class="tb" id="trkeys">Check keys</button></div>`; }
     // teach-first (steps 2-3) isn't built yet: shown as not used, never ticked
     const steps = ['Listen to the folder', 'Mark the teaching songs', 'Set all', 'Answer the unsure songs', 'Check what it learned, then Fix them', 'Finish the folder'];
     h += '<div class="trsteps">' + steps.map((t, i) => { const k = i + 1, skip = k === 2 || k === 3, done = !skip && cur !== 1 && (cur === 0 ? true : k < cur && !(k === 5 && cur === 6 && false));
@@ -812,17 +820,19 @@ async function ask(mode) {
     try { S.preview = await api('/api/batch/preview', { rels: S.startList || [] }); } catch (x) { S.preview = null; }
     S.learnKey = null; learnTray(); return renderAsk();
   }
+  if (mode === 'export') { S.renPrev = null; api('/api/export/preview', { rels: exportRels().slice(0, 12), answers: A.ans }).then((r) => { S.renPrev = r.examples; if ($('#overlay').style.display === 'flex') renderAsk(); }).catch(() => {}); }
   $('#overlay').style.display = 'flex'; renderAsk();
 }
 function renderAsk() {
   const Q = QS[A.mode], last = A.i >= Q.length, val = (q) => A.ans[q[0]] || q[3][0][0];
-  const n = A.mode === 'start' ? (S.startList || []).length : S.tray.filter((x) => x.st === 'done' && !x.exported).length;
+  const n = A.mode === 'start' ? (S.startList || []).length : exportRels().length;
   const cur = Q[Math.min(A.i, Q.length - 1)];
   const box = A.mode === 'start' && A.inTray ? $('#trask') : $('#dialog'); if (!box) return;
-  box.innerHTML = `<div class="cap">${A.mode === 'start' ? 'Before listening' : 'Before exporting'} · ${n} songs · ${Math.min(A.i + 1, Q.length + 1)} of ${Q.length + 1}</div>
+  box.innerHTML = `<div class="cap">${A.mode === 'start' ? 'Before listening' : 'Rename the files'} · ${n} songs · ${Math.min(A.i + 1, Q.length + 1)} of ${Q.length + 1}</div>
     <div class="prog"><div style="width:${Math.round((A.i + 1) / (Q.length + 1) * 100)}%"></div></div>
-    <div class="q">${esc(last ? (A.mode === 'start' ? 'Ready to run' : 'Ready to export') : cur[1])}</div>
-    <div class="help">${esc(last ? (A.mode === 'start' ? 'The batch runs unattended with suggested Drops. Afterwards the To answer list asks you about the unsure ones; every 5 answers of a song type offer to fix the rest like that (Fix them / Keep old).' : 'Renames the stems with their .asd, adds (ful) to the end of each full song\'s name, then writes tags. Nothing changes the warp. Undo export puts the names back.') : cur[2])}</div>
+    <div class="q">${esc(last ? (A.mode === 'start' ? 'Ready to run' : 'Rename the files?') : cur[1])}</div>
+    <div class="help">${esc(last ? (A.mode === 'start' ? 'The batch runs unattended with suggested Drops. Afterwards the To answer list asks you about the unsure ones; every 5 answers of a song type offer to fix the rest like that (Fix them / Keep old).' : 'Renames the stems with their .asd, adds (ful) to the end of each full song\'s name, then writes tags. Nothing changes the warp. Undo rename puts every name back.') : cur[2])}</div>
+    ${last && A.mode === 'export' ? `<div class="help" style="line-height:1.6;color:#ddd">${(S.renPrev || []).map((e) => `${esc(e.from)}<br><span class="mut">→</span> <b>${esc(e.to)}</b>`).join('<br>') || '<span class="mut">Working out the new names…</span>'}</div>` : ''}
     ${last && A.mode === 'start' && S.preview ? (() => { const v = S.preview; return `<div class="help" style="line-height:1.7;color:#ddd">${v.songs} songs<br>
       ${v.stems ? `✓ ${v.stems} already have stems: reused (no Modal cost)<br>` : ''}${v.warped && !v.redo ? `✓ ${v.warped} already warped: your warps are kept<br>` : ''}
       ${v.damaged ? `<span style="color:#ff9b9b">✕ ${v.damaged} broken files: skipped (Replace these files)</span><br>` : ''}
@@ -835,7 +845,7 @@ function renderAsk() {
       : cur[3].map(([v, l]) => `<button class="opt ${val(cur) === v ? 'on' : ''}" data-v="${v}">${esc(l)}</button>`).join('')}</div>
     <div style="display:flex;gap:8px;margin-top:14px;align-items:center"><button class="tb" data-a="cancel">Cancel</button><div style="flex:1"></div>
     <button class="tb" data-a="back" ${A.i === 0 ? 'hidden' : ''}>Back</button>
-    <button class="tb primary" data-a="next" style="min-height:30px;padding:0 14px" ${last && A.mode === 'start' && S.preview && S.preview.run === 0 ? 'disabled' : ''}>${last ? (A.mode === 'start' ? 'Listen to the folder' : 'Export') : 'Next'}</button></div>`;
+    <button class="tb primary" data-a="next" style="min-height:30px;padding:0 14px" ${last && A.mode === 'start' && S.preview && S.preview.run === 0 ? 'disabled' : ''}>${last ? (A.mode === 'start' ? 'Listen to the folder' : 'Rename') : 'Next'}</button></div>`;
   box.querySelector('[data-a="next"]').focus();
 }
 $('#dialog').addEventListener('click', (e) => askClick(e));
@@ -1231,7 +1241,7 @@ function buildTrack() {
     <div class="kf" title="${esc(kc.why)} · Keysh ${(+kc.conf).toFixed(2)} sure · ${Math.round(kc.share * 100)}% of the song · feels ${kc.major_p >= 0.5 ? 'major' : 'minor'} ${(+kc.major_p).toFixed(2)}">Space to listen · happy = major, sad = minor</div></div>` : '';
   const keybar = '';  // the song's question lives in the footer row (Andy 22:24: no empty strip, no jump)
   $('#track').innerHTML = `${keybar}<div id="songbar">
-    <span class="sbside left"><button class="tb" id="lockbtn" title="Lock this song (L)" aria-pressed="false">${lockSvg(false)}</button><span class="nm" title="${esc(i.name)}">${esc(songTitle(i.name))}</span><span id="trslot" class="grp"></span>
+    <span class="sbside left"><button class="tb" id="lockbtn" title="Lock this song (L)" aria-pressed="false">${lockSvg(false)}</button><span class="nm" title="${esc(i.name)}">${esc(songTitle(i.name))}</span>${typeBtn(i.rel)}<span id="trslot" class="grp"></span>
     <span class="grp">
       ${i.key ? `<span style="position:relative;display:inline-flex">${keypop}<button class="tb q ${keyAsk && !S.keyShut ? 'on' : ''}" id="keybtn" title="${kc ? 'Key used in names and tags. Click to see the key check and change it' : 'Key from Mixed In Key (no key check yet)'}" ${kc ? '' : 'disabled'}>${esc(i.key)}${mk.key_by_andy ? ' ✓' : ''}</button></span>` : ''}
       <span id="tempotxt" class="mut"></span>
@@ -1369,6 +1379,7 @@ $('#track').addEventListener('click', async (e) => {
 });
 async function onSongbar(e) {
   const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'typebtn') return pickType(b);
   if (b.id === 'keybtn') { const open = !!$('#keypop'); S.keyOpen = !open; S.keyShut = open; buildTrack(); draw(); return; }
   if (b.id === 'keyshut') { S.keyOpen = false; S.keyShut = true; buildTrack(); draw(); return; }
   if (b.id === 'savemenu') { const c = $('#chglist'), o = !c.classList.contains('open'); c.classList.toggle('open', o); b.setAttribute('aria-expanded', o); return; }
@@ -1864,8 +1875,9 @@ function updateHdr() {
     st.textContent = barsBeats(S.span); st.style.color = ''; st.title = 'In view';
   }
   const ch = S.dirty ? changeList() : [];
-  if ($('#nextbtn')) { const x = trayOf(S.song); $('#nextbtn').classList.toggle('on', !!(x && (unsure(x) || x.auto))); }
-  if ($('#savewrap')) { $('#savewrap').classList.toggle('on', !!ch.length); if (!ch.length) $('#chglist').classList.remove('open'); }
+  const cx = trayOf(S.song), confirmOn = !!(cx && (unsure(cx) || cx.auto));  // ADR 0082 item 1: Confirm › on an unanswered song, Save on a confirmed one, never both
+  if ($('#nextbtn')) $('#nextbtn').classList.toggle('on', confirmOn);
+  if ($('#savewrap')) { $('#savewrap').classList.toggle('on', !!ch.length && !confirmOn); $('#savewrap').style.display = confirmOn ? 'none' : ''; if (!ch.length) $('#chglist').classList.remove('open'); }
   if (ch.length && $('#savebtn')) { $('#savebtn').textContent = `Save · ${ch.length}`; $('#savebtn').title = 'Save: ' + ch.join(', '); $('#chglist').innerHTML = '<b>Not saved yet</b>' + ch.map((c) => `<div>• ${esc(c)}</div>`).join('') + '<button class="tb" id="revertbtn" title="Throw away the unsaved changes">Revert</button>'; }
   $('#hdrinfo').textContent = S.info && (S.info.flags || []).length ? '' : '';
 }
@@ -1956,7 +1968,8 @@ function draw() {
         const tw = g.measureText(txt).width + 8, lx = x + 4 + tw > W ? x - 4 - tw : x + 4;
         g.fillStyle = 'rgba(20,20,20,.85)'; g.beginPath(); g.roundRect(lx, 27, tw, 14, 3); g.fill();
         g.fillStyle = S.playing ? '#4fc8d6' : '#e6e6e6'; g.fillText(txt, lx + 4, 37); } }
-    (S.warp || []).forEach((mk, k) => { const x = beatToX(mk[0], W); if (x < -8 || x > W + 8) return; const on = S.sel === 'w' + k;
+    (S.warp || []).forEach((mk, k) => { const dr = S.drag111 && S.sel === 'w' + k; const x = dr ? beatToX(beatAt(S.drag111.t), W) : beatToX(mk[0], W); if (x < -8 || x > W + 8) return; const on = S.sel === 'w' + k;
+      if (dr) { g.fillStyle = '#111'; g.fillRect(Math.round(x), 24, 1, H - 24); } // ADR 0082 item 2: the Drop flag itself moves while dragged
       const hv = S.hoverWarp === k || S.dragWarpK === k; g.fillStyle = LABC[markLabel(k)] || (hv ? '#ffc27a' : '#f5a142'); g.strokeStyle = on || hv ? (markLabel(k) === 'drop' && !hv ? '#f5a142' : '#fff') : '#1a1a1a'; g.lineWidth = on || hv ? 1.5 : 1;
       const lab = markLabel(k); g.beginPath();
       if (lab) { const X = Math.round(x) + .5; g.moveTo(X - 6, 3); g.lineTo(X + 6, 3); g.lineTo(X + 6, 15); g.lineTo(X, 24); g.lineTo(X - 6, 15); g.closePath(); } // labelled: a flag pointing down into its line
@@ -1969,7 +1982,7 @@ function draw() {
     else if (S.ghost) { const x = beatToX(beatAt(S.ghost.t), W); g.fillStyle = 'rgba(80,210,230,.8)'; g.fillRect(Math.round(x), 25, 1, H - 25); g.strokeStyle = '#bbb'; g.beginPath(); g.roundRect(x - 6, 3, 12, 13, 2); g.stroke();
       g.fillStyle = '#ddd'; g.beginPath(); g.moveTo(x - 9, 9.5); g.lineTo(x - 13, 6.5); g.lineTo(x - 13, 12.5); g.fill(); g.beginPath(); g.moveTo(x + 9, 9.5); g.lineTo(x + 13, 6.5); g.lineTo(x + 13, 12.5); g.fill(); }
   }
-  if (S.drag111) { const x = beatToX(beatAt(S.drag111.t), W); g.fillStyle = '#f5a142'; g.fillRect(Math.round(x), 0, 1, H); g.beginPath(); g.roundRect(x - 6, 3, 12, 13, 2); g.fill(); g.fillStyle = '#f5c98a'; g.font = '10px system-ui'; g.fillText('1.1.1', x + 9, 13); }
+
   if (S.selRange) { const a = beatToX(S.selRange[0], W), b = beatToX(S.selRange[1], W); g.fillStyle = 'rgba(120,175,200,.55)'; g.fillRect(a, 25, b - a, H - 25); }
   // the selected clip's Start/End lines; only a loop that is on darkens the waveform outside them (Andy 2026-12-11)
   { const a = beatToX(clipStart(S.clip), W), b = beatToX(clipEnd(S.clip), W); g.fillStyle = '#d9d9d9'; g.fillRect(Math.round(a), 25, 1, H - 25); g.fillRect(Math.round(b) - 1, 25, 1, H - 25); } // lines sit inside Start/End, on the flags' straight edges

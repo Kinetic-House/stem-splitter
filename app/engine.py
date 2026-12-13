@@ -1617,6 +1617,8 @@ def record_answer(rel: str, source="touched"):
         a = answer_key()
         a[rel] = {"drop": float(m["drop"]), "section": (sec[1] if isinstance(sec, list) else sec),
                   "intro": m.get("intro"), "intro_time": m.get("intro_time"), "source": source,
+                  "pickup": m.get("intro_time") if m.get("intro") == "pickup" else None,  # ADR 0082 item 4
+                  "type": m.get("type"),
                   "at": time.strftime("%Y-%m-%d %H:%M")}
         _write(ANSWERS, a)
 
@@ -4117,6 +4119,12 @@ def undo_export(stamp: str) -> dict:
 
 
 def undo_last_export():
+    """The newest export, whole: its (ful) names and its stems (undo_export)."""
+    import re
+    st = sorted({m.group(1) for f in (STATE / "exports").glob("export-*.json")
+                 if (m := re.match(r"export-(\d{8}-\d{6})\.json$", f.name))})
+    if st:
+        return undo_export(st[-1])["files"]
     files = sorted((STATE / "exports").glob("export-*.json"))
     if not files:
         raise RuntimeError("nothing to undo")
