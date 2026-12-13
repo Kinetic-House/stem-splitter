@@ -2821,7 +2821,12 @@ const PUSH = (() => {
   const pageParts = () => { const ps = parts(); P.page = Math.max(0, Math.min(P.page, Math.max(0, Math.ceil(ps.length / 7) - 1))); return ps.slice(P.page * 7, P.page * 7 + 7).map((p, j) => ({ p, i: P.page * 7 + j })); };
   const partEnd = (i) => { const ps = parts(); return i + 1 < ps.length ? ps[i + 1].b : (S.full ? beatAt(S.full.dur) : ps[i].b + 32); };
   const loopOn = (stem, i) => { const p = parts()[i]; if (!p) return -1; const e = partEnd(i); return loopsNow().findIndex((l) => l.stem === stem && +l.b >= p.b - 0.01 && +l.b < e - 0.01); };
-  const fillOn = (i) => { const p = parts()[i]; if (!p) return null; return fillsNow().find((f) => !f.removed && Math.abs(beatAt(+f.t[1]) - p.b) < 1.01) || null; };
+  // Andy 17:57: a fill shows on the drm pad of the part it leads into (first part starting at or after its end), else the last part
+  const fillPart = (f) => { const ps = parts(), e = beatAt(+f.t[1]), k = ps.findIndex((p) => p.b >= e - 1.01); return k >= 0 ? k : ps.length - 1; };
+  const fillOn = (i) => (parts()[i] ? fillsNow().find((f) => !f.removed && fillPart(f) === i) || null : null);
+  // ...and the waveform's loop1/loop2 (secA/secB, Andy's or the app's guess) show on the ton pad of the part they start in
+  const secOn = (stem, i) => { if (stem !== 'ton' || !parts()[i]) return null; const a = parts()[i].b, e = partEnd(i), ps = parts();
+    return regions().find((g) => (g.id === 'secA' || g.id === 'secB') && (i === 0 && g.b0 < a ? true : g.b0 >= a - 0.01 && (g.b0 < e - 0.01 || i === ps.length - 1))) || null; };
   const undoMark = () => { if (S.info) { S.undo.push(snapNow()); S.redo = []; } };
   const redraw = () => { S.dirty = true; draw(); updateHdr(); renderStemCol(); };
   const playFrom = (b) => { S.sel = 'cursor'; S.cursor = b; play(null, secAt(b)); draw(); };
@@ -2839,6 +2844,8 @@ const PUSH = (() => {
     const li = loopOn(stem, x.i), fl = stem === 'drm' ? fillOn(x.i) : null, labs = partLabels(parts());
     if (li >= 0) return { lab: (fl ? 'loop+fill' : 'loop'), col: fl ? '#ff2b2b' : TAGC[stem], lit: true, tip: `${stem} loop on ${labs[x.i]}: tap = play it · Record + tap = move it here · Delete + tap = remove` };
     if (fl) return { lab: 'fill', col: '#f2a0a0', lit: true, tip: `Fill into ${labs[x.i]}: tap = play it · Delete + tap = remove` };
+    const sg = secOn(stem, x.i);
+    if (sg) return { lab: sg.label, col: sg.c, lit: !sg.guess, tip: `${sg.label}${sg.guess ? " (the app's guess)" : ''} on ${labs[x.i]}: tap = play it · Delete + tap = remove` };
     return { lab: '', col: '#2a2a2a', lit: true, off: true, tip: stem === 'drm' ? `Empty: tap = a drum loop on ${labs[x.i]} (or a fill into it when the playhead is in its last 2 bars before)` : `Empty: tap = a ${stem} loop on ${labs[x.i]}` };
   }
   function html() {
@@ -2871,6 +2878,10 @@ const PUSH = (() => {
     if (c === 0) { S.clip = stem; renderStemCol(); if (S.playing && S.playBeat != null) play(stem, secAt(S.playBeat)); draw(); return renderPads(); }  // Andy 23:31: a stem pad switches what you hear right away, also while a part pad is held
     const x = pp[c - 1]; if (!x) return;
     const li = loopOn(stem, x.i), fl = stem === 'drm' ? fillOn(x.i) : null, bl = barLen();
+    const sg = li < 0 && !fl ? secOn(stem, x.i) : null;
+    if (sg) { if (del) { undoMark(); setRegion(sg.id, null); redraw(); return toast(`Removed ${sg.label}`); }
+      if (rec) return toast(`Drag ${sg.label}'s edges on the waveform to move it.`);
+      S.sel = 'rg'; S.selRegion = sg.id; S.selRange = [sg.b0, sg.b1]; if (!sel) playFrom(sg.b0); else { S.cursor = sg.b0; draw(); } updateHdr(); return; }
     if (shiftDel && li < 0 && !fl) return;  // nothing there to delete
     if (li >= 0 || fl) {
       if (del) { undoMark(); if (li >= 0) { const ls = loopsNow().slice(); ls.splice(li, 1); setLoops(ls); } else { S.edit.fills = fillsNow().filter((f) => f !== fl); } redraw(); return toast('Removed'); }
