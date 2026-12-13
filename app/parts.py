@@ -179,6 +179,8 @@ def starts(song: Path, beats, drop_t: float, w: dict | None = None, section_t: f
         ks, R = _clues(B, j0, hi)
         s = R @ W
         s[ks - j0 < MIN_BARS] = -np.inf
+        odd = (ks - j0) % 2 == 1  # parts run in 2s and 4s: an odd length only where something clearly changes
+        s[odd & (R[:, 0] < 1.0)] = -np.inf
         real = (R[:, 0] >= 0.3) | (R[:, 4] >= 0.5) | (R[:, 5] >= 0.5) | (R[:, 6] > 0) | (R[:, 7] >= 0.5) | (R[:, 8] >= 0.5)
         s[~real] = -np.inf  # a part starts only where something changes
         near = ks - j0 <= WINDOW  # most parts are 16 bars or less: look there first, so a big change later can't skip one
@@ -284,8 +286,8 @@ def name(B: dict, st: list, intro_bar: int | None = None) -> list:
     if d - first >= 2:  # an Intro needs 2+ bars before the 1.1.1 (Andy 06:17); 1 bar is a fill or pickup
         parts.append({"bar": int(first), "end": int(d), "name": "Intro"})
     for i, ((a, b), nm) in enumerate(zip(segs, names)):
-        if parts and parts[-1]["name"] == nm and parts[-1]["end"] == a and parts[-1]["bar"] >= d and (
-                nm in ("Outro", "Instrumental", "Breakdown", "Build-up") or float(sig[i] @ _sig(B, parts[-1]["bar"], parts[-1]["end"])) >= ALIKE):
+        if parts and parts[-1]["name"] == nm and parts[-1]["end"] == a and parts[-1]["bar"] >= d and i > 1 and b - parts[-1]["bar"] <= 32 and (
+                nm == "Outro" or float(sig[i] @ _sig(B, parts[-1]["bar"], parts[-1]["end"])) >= ALIKE):  # never the part after 1.1.1 (it pins the grid)
             parts[-1]["end"] = int(b)  # the same part carrying on (e.g. one long verse, not 13)
             continue
         parts.append({"bar": int(a), "end": int(b), "name": nm})
