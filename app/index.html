@@ -487,12 +487,17 @@ function exportRels() { // only the open folder's finished songs (a bare export 
   const pre = (S.folder || '').replace(/\/?$/, '/'); return S.tray.filter((x) => x.st === 'done' && !x.exported && (!S.folder || x.rel.startsWith(pre))).map((x) => x.rel); }
 const FEELS = { straight: 'Straight 4', swung: 'Swung', slow128: 'Slow 12/8', in3: 'In 3', live: 'Live tempo', nobeat: 'No beat' };
 const START_TYPES = { full: 'Band from the start', drums: 'Drum intro', band: 'Band intro', quiet: 'Quiet intro', nodrums: 'No drums' };
+// ADR 0084: more starts and feels, pickable as labels now (finders follow one at a time after an offline test)
+const START_MORE = { leadin: 'Pickup / lead-in', countin: 'Count-in', acappella: 'A cappella intro', fadein: 'Fade-in / live crowd', djintro: 'DJ intro', build: 'Build and drop', spoken: 'Spoken / skit intro', freetime: 'Free-time intro' };
+const FEEL_MORE = { mpc: 'Loose swing (MPC)', breakbeat: 'Breakbeat', halftime: 'Half-time', twostep: '2-step', dtbreaks: 'Double-time breaks', four: 'Four on the floor', onedrop: 'One-drop', latin: 'Latin / clave', tempochange: 'Tempo change' };
+Object.assign(START_TYPES, START_MORE); Object.assign(FEELS, FEEL_MORE);
+const moreHead = '<div class="ctxh" style="border-top:1px solid #444;margin-top:4px;padding-top:6px">More (a label for now; it helps teach a finder)</div>';
 function typeBtn(rel) { const x = trayOf(rel), t = x && x.opening; if (!t || !START_TYPES[t]) return '';
   return `<span style="position:relative;display:inline-flex"><button class="tb q" id="typebtn" title="How the song starts (sets which lesson its markers teach). Click if it's wrong">${START_TYPES[t]}</button></span>`; }
 function feelBtn(rel) { const x = trayOf(rel), f = (x && x.feel) || (x && x.st === 'done' ? '' : null); if (f === null) return '';
   return `<span class="mut" style="margin:0 2px">·</span><button class="tb q" id="feelbtn" title="The feel the grid is set up for. Click if it's wrong (No beat: an interlude, everything starts at the first sound)">${FEELS[f] || 'Feel?'}</button>`; }
 async function pickFeel(b) { const x = trayOf(S.song), cur = x && x.feel, m = $('#ctx');
-  m.innerHTML = '<div class="ctxh">What\'s the feel?</div>' + Object.entries(FEELS).map(([k, l]) => `<button data-fe="${k}">${k === cur ? '✓ ' : ''}${esc(k === 'nobeat' ? 'No beat: start everything at the first sound' : l)}</button>`).join('');
+  m.innerHTML = '<div class="ctxh">What\'s the feel?</div>' + Object.entries(FEELS).map(([k, l]) => (k === Object.keys(FEEL_MORE)[0] ? moreHead : '') + `<button data-fe="${k}">${k === cur ? '✓ ' : ''}${esc(k === 'nobeat' ? 'No beat: start everything at the first sound' : l)}</button>`).join('');
   const r = b.getBoundingClientRect(); m.style.left = r.left + 'px'; m.style.top = r.bottom + 4 + 'px'; m.style.display = 'block';
   m.onclick = async (e) => { const t = e.target.closest('[data-fe]'); if (!t) return; m.style.display = 'none'; m.onclick = null;
     try { const r = await api('/api/song/feel', { rel: S.song, feel: t.dataset.fe }); b.textContent = FEELS[t.dataset.fe]; if (x) x.feel = t.dataset.fe; toast(t.dataset.fe === 'nobeat' ? `No beat: every clip starts at the first sound (${r.song && r.song.first_sound != null ? r.song.first_sound.toFixed(2) + ' s' : ''}). Confirmed, no questions.` : r.recount ? `Feel: ${FEELS[t.dataset.fe]}. Grid re-counted that way.` : `Feel: ${FEELS[t.dataset.fe]}.`); if (t.dataset.fe === 'nobeat') { refreshTray(); refreshQs(); } S.trayKey = null; if (r.recount) openSong(S.song); } catch (y) { toast(y.message); } }; }
@@ -510,7 +515,7 @@ async function pickIntroKind(b) { const mk = S.info.mark || (S.info.mark = {}), 
       if (S.song === rel) b.outerHTML = introKindBtn().replace(/^<span[^>]*>·<\/span>/, '');
       toast(body.kind ? `Intro: ${INTRO_KINDS[body.kind]}${mk.intro_note ? ' (note saved)' : ''}` : 'Note saved'); } catch (y) { toast(y.message); } }; }
 async function pickType(b) { const x = trayOf(S.song), cur = x && x.opening, m = $('#ctx');
-  m.innerHTML = '<div class="ctxh">How does it start?</div>' + Object.entries(START_TYPES).map(([k, l]) => `<button data-ty="${k}">${k === cur ? '✓ ' : ''}${esc(l)}</button>`).join('');
+  m.innerHTML = '<div class="ctxh">How does it start?</div>' + Object.entries(START_TYPES).map(([k, l]) => (k === Object.keys(START_MORE)[0] ? moreHead : '') + `<button data-ty="${k}">${k === cur ? '✓ ' : ''}${esc(l)}</button>`).join('');
   const r = b.getBoundingClientRect(); m.style.left = r.left + 'px'; m.style.top = r.bottom + 4 + 'px'; m.style.display = 'block';
   m.onclick = async (e) => { const t = e.target.closest('[data-ty]'); if (!t) return; m.style.display = 'none'; m.onclick = null;
     try { await api('/api/song/type', { rel: S.song, type: t.dataset.ty }); b.textContent = START_TYPES[t.dataset.ty]; if (x) x.opening = t.dataset.ty; toast(`Start type: ${START_TYPES[t.dataset.ty]}. Its markers teach that lesson.`); refreshQs().then(() => { S.learnKey = null; learnTray(); }); } catch (y) { toast(y.message); } }; }

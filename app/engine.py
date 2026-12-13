@@ -368,6 +368,11 @@ def tray():
 # ADR 0082 items 12-16: a second label beside the start type. Feel sets up the grid; the start type sets the markers.
 NOBEAT = {"min_s": 45.0, "steady": 0.5}  # beats spanning under 45 s, or no drum stem and an unsteady beat
 FEELS = {"straight": "Straight 4", "swung": "Swung", "slow128": "Slow 12/8", "in3": "In 3", "live": "Live tempo", "nobeat": "No beat"}
+# ADR 0084: more feels. Labels Andy can pick now; each gets its own finder/grid change only after an offline test.
+FEELS_MORE = {"mpc": "Loose swing (MPC)", "breakbeat": "Breakbeat", "halftime": "Half-time", "twostep": "2-step",
+              "dtbreaks": "Double-time breaks", "four": "Four on the floor", "onedrop": "One-drop", "latin": "Latin / clave",
+              "tempochange": "Tempo change"}
+FEELS.update(FEELS_MORE)
 FEEL_NUM = {"swing": 0.35, "steady": 0.75}  # feel-calibration.csv (990 Motown songs): swing p99 0.43, weak on known shuffles; steady p10 0.73
 _MARKS_CACHE: dict = {}
 
@@ -923,6 +928,10 @@ def groove_params(song=None) -> dict:
 OPENINGS = {"full": "Band from the start", "drums": "Drum intro", "band": "Band intro", "quiet": "Quiet intro",
             "nodrums": "No drums"}
 OLD_OPENINGS = {"cold": "Cold start", "pickup": "Pickup start", "groove": "Grooving intro"}  # types before 2026-12-13
+# ADR 0084: more starts (labels for now, same rule: a finder only after an offline test on Andy's marks)
+OPENINGS_MORE = {"leadin": "Pickup / lead-in", "countin": "Count-in", "acappella": "A cappella intro", "fadein": "Fade-in / live crowd",
+                 "djintro": "DJ intro", "build": "Build and drop", "spoken": "Spoken / skit intro", "freetime": "Free-time intro"}
+OPENINGS.update(OPENINGS_MORE)
 OPENINGS_ALL = {**OLD_OPENINGS, **OPENINGS}
 OLD_TYPE_OF = {}  # old lessons don't carry over: quiet->band sent Dr. Feelgood's Drop 16 s late (RC check 04:10)
 
