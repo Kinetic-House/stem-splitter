@@ -27,7 +27,7 @@ NAMES = ("Intro", "Verse", "Pre-chorus", "Chorus", "Post-chorus", "Bridge", "Ins
          "Outro", "Groove A", "Groove B", "Groove C")
 FEAT_DIR = E.STATE / "part-features"
 FEAT_VERSION = 1
-MIN_BARS, MAX_BARS, WINDOW = 2, 32, 16
+MIN_BARS, MAX_BARS, WINDOW = 4, 32, 16  # Dec 13 lab: 2-bar parts over-cut (88 of 440 parts were 1-3 bars)
 SUNG = 0.3   # vocal level (of its own groove level) that counts as singing in a bar
 ALIKE = 0.92  # two parts sound alike at this similarity (drum pattern + chords + level shape)
 
@@ -270,13 +270,23 @@ def name(B: dict, st: list, intro_bar: int | None = None) -> list:
                 names[i] = "Breakdown"
             else:
                 names[i] = "Instrumental"
+    # Outro only for the parts after the last chorus that run to the end, and only in the song's last third
+    if "Outro" in names:
+        k = n
+        while k > 0 and names[k - 1] == "Outro":
+            k -= 1
+        late = segs[k][0] >= d + 0.66 * (end - d) if k < n else False
+        for i in range(n):
+            if names[i] == "Outro" and (i < k or not late):
+                names[i] = "Verse" if share[i] >= 0.5 else ("Instrumental" if vocal_song else ("Groove B" if en[i] >= med else "Groove A"))
     parts = []
     first = intro_bar if intro_bar is not None else 0
-    if d > first:
+    if d - first >= 2:  # an Intro needs 2+ bars before the 1.1.1 (Andy 06:17); 1 bar is a fill or pickup
         parts.append({"bar": int(first), "end": int(d), "name": "Intro"})
-    for (a, b), nm in zip(segs, names):
-        if parts and parts[-1]["name"] == nm and nm not in ("Chorus", "Verse") and parts[-1]["end"] == a and nm in ("Outro",):
-            parts[-1]["end"] = int(b)  # one Outro
+    for i, ((a, b), nm) in enumerate(zip(segs, names)):
+        if parts and parts[-1]["name"] == nm and parts[-1]["end"] == a and parts[-1]["bar"] >= d and (
+                nm in ("Outro", "Instrumental", "Breakdown", "Build-up") or float(sig[i] @ _sig(B, parts[-1]["bar"], parts[-1]["end"])) >= ALIKE):
+            parts[-1]["end"] = int(b)  # the same part carrying on (e.g. one long verse, not 13)
             continue
         parts.append({"bar": int(a), "end": int(b), "name": nm})
     # a chorus that isn't 4, 8 or 16 bars: its spare bars (up to 4) after the nearest of those become a Post-chorus

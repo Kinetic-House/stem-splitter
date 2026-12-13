@@ -23,6 +23,8 @@ rows = []
 sec_hit = sec_n = 0
 name_ok, name_n, conf = 0, 0, Counter()
 ns_hit, ns_bar, ns_n = 0, 0, 0
+nt_n = nt_start = nt_bar = nt_name = 0
+nconf = Counter()
 lens, names = Counter(), Counter()
 for rel, a in sorted(E.answer_key().items()):
     if a.get("drop") is None:
@@ -71,6 +73,31 @@ for rel, a in sorted(E.answer_key().items()):
             ok = got_c in tg
             name_ok += ok
             conf[(tg[0], got_c)] += 1
+        # his free-text notes on markers that name a part ("pre chorus", "verse 2", "chorus starts")
+        import re as _re
+        for key, txt in (m.get("notes") or {}).items():
+            t_ = (txt or "").lower().replace("-", " ")
+            nm = next((NM for pat, NM in ((r"pre ?chorus", "Pre-chorus"), (r"post ?chorus", "Post-chorus"), (r"chorus|hook", "Chorus"),
+                                          (r"verse", "Verse"), (r"bridge", "Bridge"), (r"solo|instrumental", "Instrumental"),
+                                          (r"breakdown", "Breakdown"), (r"outro", "Outro"), (r"intro", "Intro")) if _re.search(pat, t_)), None)
+            if not nm:
+                continue
+            if key.startswith("w:"):
+                t = t_of(float(key[2:]))
+            elif key == "section" and sec is not None:
+                t = float(sec)
+            elif key == "drop":
+                t = drop
+            else:
+                continue
+            nt_n += 1
+            dd = min((abs(p["t"] - t) for p in P), default=99)
+            nt_start += dd <= 0.5 * beat
+            nt_bar += dd <= 4.2 * beat
+            p = part_at(t)
+            got = p["name"] if p else "none"
+            nt_name += got == nm
+            nconf[(nm, got)] += 1
         for key, tg in tags.items():
             if key.startswith("w:") and "New section" in (tg or []):
                 t = t_of(float(key[2:]))
@@ -84,6 +111,8 @@ for rel, a in sorted(E.answer_key().items()):
 res = {"songs": len(rows), "section_first_part": f"{sec_hit}/{sec_n}",
        "names_vs_loop_tags": f"{name_ok}/{name_n}", "name_confusion (his, app)": {f"{k[0]} -> {k[1]}": v for k, v in conf.most_common()},
        "new_section_tags_on_a_start": f"{ns_hit}/{ns_n} (within a bar {ns_bar})",
+       "named_notes": {"n": nt_n, "start_exact": nt_start, "start_within_bar": nt_bar, "name_right": nt_name,
+                       "confusion (his, app)": {f"{k[0]} -> {k[1]}": v for k, v in nconf.most_common()}},
        "part_lengths": dict(sorted(lens.items())), "names": dict(names.most_common())}
 print(json.dumps(res, indent=1))
 for r in rows[:8]:
