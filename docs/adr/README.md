@@ -19,3 +19,4 @@ One file per decision, named `NNNN-short-title.md`. Each records context, the de
 - [0078](0078-songs-in-3-and-a-moving-1.md) Songs in 3 and a 1 that moves: one count question with three answers, waltzes in 3 in the app and Live, triplet grid for 12/8, "1 moved?" asked with a Restart marker, steady tempo
 - [0079](0079-waveform-feel.md) The waveform's feel: plain pointer, calm Magic Mouse scrolling, warp markers only in the top strip, a click while playing jumps there, Follow, sections lit only when picked, % only near the marker, edge creep
 - [0080](0080-library-search.md) A search box in the library: far left of the top bar, open folder only, matches artist/title/key/tags, stays on your tab, ⌘F, kept across folders
+- [0081](0081-question-box-and-learn-tray.md) A cleaner question box (one strip with Confirm, amber only while waiting, "1 of 2", markers are the Drop/Section answer) and an always-open learn tray (listen, teach, Set all, to answer)
