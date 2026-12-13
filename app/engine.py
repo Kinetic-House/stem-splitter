@@ -3665,7 +3665,7 @@ def _parts_on(s, beats):
 
 
 VERSE1 = {"vox_on": 0.4, "vox_hits": 3, "part_on": 0.4, "steady": 0.75, "bars": 8, "pulse_rise": 1.3, "pulse_share": 0.5}
-VERSE1_IN = ("New R&B", "Hip Hop", "New RnB")  # folders where a soft verse 1 can be the Drop (Andy 07:43); "New RnB" = test copies
+VERSE1_IN = None  # every folder (Andy 07:45 card "Every folder"); a tuple of path words would limit it, e.g. ("New R&B", "Hip Hop")
 
 
 def _pulse_share(f, beats, k, n, band):
@@ -3684,10 +3684,10 @@ def _pulse_share(f, beats, k, n, band):
 
 def verse1_drop(song, beats, downs, t):
     """Andy 07:43: a soft verse 1 is the Drop when it holds a steady beat/chord pattern for 8+ bars; with no drums the
-    instrument must have a clear pulse. Only for New R&B / Hip Hop paths, and only when the pick t is 8+ bars after
+    instrument must have a clear pulse. Every folder (Andy 07:45), and only when the pick t is 8+ bars after
     verse 1's first 1. Returns the new Drop time or None. Lab: 37 -> 39 exact on 67 answered Drops, 0 broken."""
     import numpy as np
-    if not any(k in str(song) for k in VERSE1_IN):
+    if VERSE1_IN and not any(k in str(song) for k in VERSE1_IN):
         return None
     vp = stem_path(song, "vox")
     if not vp:
