@@ -49,6 +49,9 @@ def topics_of(x: dict) -> list:
             got.add("section")
         elif "drop" in w or w.startswith("count"):
             got.add("drop")  # a shaky count is checked through its Drop (ADR 0075)
+    bc = x.get("bar_count") or {}  # ADR 0082 item 15: a shuffle the app can't call gets "Feel?" (the count question)
+    if 0.2 <= float(bc.get("swing") or 0) < E.FEEL_NUM["swing"] and bc.get("count") == "fours":
+        got.add("meter")
     return [t for t in TOPICS if t in got]
 
 
@@ -177,7 +180,11 @@ def state(prefix: str) -> dict:
         if tk:
             size[tk] = size.get(tk, 0) + 1
     order = {k: i for i, k in enumerate(TOPICS)}
-    rows.sort(key=lambda x: (tks[x["rel"]] is None, -size.get(tks[x["rel"]], 0), tks[x["rel"]] or "",
+    try:  # ADR 0082 item 13: a start type whose check song was wrong is taught first
+        missed = {c["start"] for c in E.check_songs(prefix) if c["status"] == "moved"}
+    except Exception:  # noqa: BLE001
+        missed = set()
+    rows.sort(key=lambda x: (tks[x["rel"]] is None, x.get("opening") not in missed, -size.get(tks[x["rel"]], 0), tks[x["rel"]] or "",
                              x.get("pile") != "hard", x["rel"]))
     plan = _load().get(prefix) or {}
     types = {}
@@ -316,7 +323,7 @@ def answer(rel: str, pick: str, value=None, prefix: str | None = None, topic: st
     if topic == "meter":  # kept on the song so it's never asked again (ADR 0078: A in 4, B slow 12/8, C waltz in 3)
         how = METER_OF.get(pick, "4")
         if how == "4":
-            E.save_mark(E.rel_to_path(rel), meter="4")
+            E.save_mark(E.rel_to_path(rel), meter="4", feel="swung" if pick == "D" else "straight")
         else:
             try:
                 _remeter(rel, how)
@@ -592,7 +599,7 @@ def _rerestart(rel: str, how: str) -> bool:
 
 
 MOVED_TO_LEARN = 2  # ADR 0082 item 3
-METER_OF = {"A": "4", "B": "12/8", "C": "3"}
+METER_OF = {"A": "4", "B": "12/8", "C": "3", "D": "4"}  # D: in 4 with a shuffle (ADR 0082 item 15)
 METER_WORDS = {"4": "in 4", "12/8": "as a slow 12/8", "3": "as a waltz in 3"}
 
 

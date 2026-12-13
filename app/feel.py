@@ -257,6 +257,7 @@ def decide(full_path, beats, downs, bpm, drm_path=None):
     cands = [(t, b) for t, b in cands if 60 <= t <= 180] or cands[:1]  # Andy's felt range: 60-180 for every song
     sc = sorted(((backbeat(kick, snare, dt, b), t, b) for t, b in cands), key=lambda x: -x[0])
     best = sc[0]
+    oct_unsure = len(sc) > 1 and best[0] - sc[1][0] < 0.1 and not bpm and abs(np.log(sc[1][1] / best[1])) > 0.5  # 2x apart
     if len(sc) > 1 and best[0] - sc[1][0] < 0.1 and bpm:  # feel can't tell: the octave nearest the name
         best = min(sc[:2], key=lambda x: abs(np.log(x[1] / bpm)))
         notes.append(f"octave by name ({best[1]:.1f}, backbeat too close)")
@@ -277,6 +278,8 @@ def decide(full_path, beats, downs, bpm, drm_path=None):
         notes.append(f"one beat level through the song (tracker jumped at {jump[0]:.0f} s; now {tempo:.1f})")
     if bpm and not (any(abs(tempo / bpm / q - 1) <= 0.1 for q in (0.5, 1, 2)) or any(abs(tempo / bpm / q - 1) <= 0.05 for q in (2 / 3, 3 / 2, 4 / 3, 3 / 4))):
         return beats, downs, f"TEMPO MISMATCH: {tempo:.1f} vs name {bpm:g} (listen list)"
+    if oct_unsure:  # Andy 06:00: no BPM in the name and the kick/snare can't tell half from double time -> ask
+        return beats, downs, f"TEMPO MISMATCH (half or double): {tempo:.1f} or {sc[1][1]:.1f}, backbeat too close (listen list)"
     if bpm and any(abs(tempo / bpm / q - 1) <= 0.1 for q in (0.5, 2)):  # Andy 05:28: half-time beats (slow kick/snare, fast hats) -> ask, never Easy
         return beats, downs, f"TEMPO MISMATCH (half or double): {tempo:.1f} vs name {bpm:g} (listen list)"
     if bpm and not notes and 0.9 <= tempo / bpm <= 1.1 and not 0.98 <= tempo / bpm <= 1.02:

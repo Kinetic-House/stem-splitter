@@ -579,7 +579,7 @@ function openTopics(x) { // same reading as the server's topics_of, minus what h
 function qText(x) { // the Question column: the song's first open question in plain words, "+N" for the rest
   const ts = openTopics(x); if (!ts.length) return pileWhy(x);
   const t = ts[0], d = (S.lib || []).find((y) => y.rel === x.rel) || {}, bpm = +d.bpm || 0;  // ADR 0081: the same words as the song view's strip
-  const txt = t === 'meter' ? 'Count: 4, 12/8 or 3?' : t === 'restart' ? '1 moved?'
+  const txt = t === 'meter' ? 'Feel: straight, shuffle, 12/8 or 3?' : t === 'restart' ? '1 moved?'
     : t === 'tempo' ? (bpm ? `Tempo: ${Math.round(bpm)} or ${Math.round(bpm >= 100 ? bpm / 2 : bpm * 2)}?` : 'Tempo?')
     : t === 'drop' ? 'Drop?' : t === 'section' ? 'Section?' : 'Key?';
   return (ts.length > 1 ? `1 of ${ts.length} · ` : '') + txt;
@@ -605,14 +605,15 @@ async function qPlaceGuess() { // ADR 0081 item 6: a Section question opens with
 function qMarkT(q) { if (q.topic === 'drop') return dropTime(); const sec = (S.edit && S.edit.section) || M().section || (S.info && S.info.mark && S.info.mark.section); return secTime(sec); }
 function qBarHtml() {
   const q = S.q; if (!q || q.rel !== S.song) return '';
-  const short = q.topic === 'drop' ? 'Drop?' : q.topic === 'section' ? 'Section?' : q.topic === 'tempo' ? 'Tempo?' : q.topic === 'meter' ? 'Count?' : q.topic === 'restart' ? '1 moved?' : 'Key?';
+  const short = q.topic === 'drop' ? 'Drop?' : q.topic === 'section' ? 'Section?' : q.topic === 'tempo' ? 'Tempo?' : q.topic === 'meter' ? 'Feel?' : q.topic === 'restart' ? '1 moved?' : 'Key?';
   const tip = `${q.q}\nKeys 1 2${q.topic === 'drop' || q.topic === 'section' ? ' hear the marker and the other guess' : ' 3 hear, ⌘1 ⌘2 pick'} · Enter: ${q.left ? `next question (${q.left} more)` : 'confirm and open the next song'}`;
   if (q.answered) return `<span class="qask done"><b>${esc(q.answered.what || short.replace('?', ''))}</b><span>${esc(q.answered.say || q.answered.pick)} ✓</span></span>`;
-  const L = 'ABC', btn = (k, t, label, extra, tip) => `<button class="tb qpick ${S.qHeard === k ? 'on' : ''}" data-k="${k}" data-t="${t}" ${extra || ''} title="${tip}. Click or ${L.indexOf(k) + 1} to hear it, ⌘-click or ⌘${L.indexOf(k) + 1} to pick it">${label}</button>`;
+  const L = 'ABCD', btn = (k, t, label, extra, tip) => `<button class="tb qpick ${S.qHeard === k ? 'on' : ''}" data-k="${k}" data-t="${t}" ${extra || ''} title="${tip}. Click or ${L.indexOf(k) + 1} to hear it, ⌘-click or ⌘${L.indexOf(k) + 1} to pick it">${label}</button>`;
   let body = '';
   if (q.topic === 'drop' || q.topic === 'section') body = `<span class="mut">drag the ${q.topic === 'drop' ? 'Drop' : 'Section'} if it's wrong</span>`;
   else if (q.topic === 'meter') {
-    body = btn('A', q.opts[0], 'In 4', 'data-rate="1"', `In 4 at ${q.bpm.toFixed(0)} BPM, bars of 4`)
+    body = btn('A', q.opts[0], 'Straight', 'data-rate="1"', `Straight 4 at ${q.bpm.toFixed(0)} BPM, bars of 4`)
+      + btn('D', q.opts[0], 'Shuffle', 'data-rate="1"', `In 4 at ${q.bpm.toFixed(0)} BPM with a shuffle (same grid, labelled Swung)`)
       + btn('B', q.opts[0], '12/8', `data-rate="${1 / 3}"`, `Slow 12/8, the beat every 3rd click (${q.felt.toFixed(0)} BPM)`)
       + btn('C', q.opts[0], 'In 3', 'data-rate="1" data-bar="3"', `Waltz in 3 at ${q.bpm.toFixed(0)} BPM, bars of 3`);
   } else if (q.topic === 'restart') {
@@ -633,7 +634,7 @@ async function qAnswer(pick, value, q = S.q, say) {
   const r = await api('/api/questions/answer', { rel: q.rel, pick, value, prefix: qPrefix(), topic: q.topic });
   if (r.error) return toast(r.error, 5000);
   if (!q.answered && q.topic !== 'key') q.answered_in_type = (q.answered_in_type || 0) + 1; // the dots fill at once
-  q.answered = { pick, say: say || qSay(q, pick), what: { drop: 'Drop', section: 'Section', tempo: 'Tempo', meter: 'Count', restart: '1 moved', key: 'Key' }[q.topic] }; q.left = (r.left || []).length; if (S.song === q.rel) { S.qSeq = (S.qSeq || 0) + 1; S.q = q; } // a reload still on its way would show the old question again
+  q.answered = { pick, say: say || qSay(q, pick), what: { drop: 'Drop', section: 'Section', tempo: 'Tempo', meter: 'Feel', restart: '1 moved', key: 'Key' }[q.topic] }; q.left = (r.left || []).length; if (S.song === q.rel) { S.qSeq = (S.qSeq || 0) + 1; S.q = q; } // a reload still on its way would show the old question again
   const x = trayOf(q.rel); if (x) x.asked = [...new Set([...(x.asked || []), q.topic])];
   if (r.learning) S.qLearning = r.learning;
   if (((q.topic === 'meter' && pick !== 'A') || q.topic === 'restart') && S.song === q.rel) await openSong(q.rel, true);  // re-gridded at the felt beat, or re-found in 3
@@ -641,7 +642,7 @@ async function qAnswer(pick, value, q = S.q, say) {
 }
 function qSay(q, pick) {
   if (q.topic === 'tempo') return (pick === 'B' ? (q.alt === 'half' ? q.bpm / 2 : q.bpm * 2) : q.bpm).toFixed(0) + ' BPM';
-  if (q.topic === 'meter') return { A: 'in 4', B: 'slow 12/8', C: 'waltz in 3' }[pick] || pick;
+  if (q.topic === 'meter') return { A: 'straight 4', B: 'slow 12/8', C: 'waltz in 3', D: 'shuffle' }[pick] || pick;
   if (q.topic === 'restart') return pick === 'A' ? 'yes' : 'no'; return pick; }
 async function qEnter() { // Enter: no pick yet = A (the app's guess); then the song's next question, or confirm + next song
   const q = S.q; if (!q) return;
