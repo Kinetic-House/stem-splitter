@@ -320,7 +320,7 @@ function songState(x) { // which filter tab a song belongs to
   if (x.st === 'running') return 'running';
   if (isDamaged(x)) return 'damaged';
   if (x.st === 'failed') return 'failed';
-  const pl = pileOf(x); if (pl) return pl === 'easy' ? 'easy' : 'answer';  // ADR 0077: Hard + Check = To answer
+  const pl = pileOf(x); if (pl === 'nobeat') return 'nobeat'; if (pl) return pl === 'easy' ? 'easy' : 'answer';  // ADR 0077: Hard + Check = To answer
   return 'ready';
 }
 const startable = (r) => { const x = trayOf(r); return !x || (['waiting', 'failed'].includes(x.st) || (x.st === 'done' && (S.settings || {}).keepDone === 'Off')) && !isDamaged(x); };
@@ -343,13 +343,13 @@ const pileWhy = (x) => (x.pile_why && x.pile_why.length ? x.pile_why : x.flags |
 function renderTray() {
   S.trayMap = Object.fromEntries(S.tray.map((x) => [x.rel, x]));
   const lib = libShown(), run = S.job.running, tick = S.ticked || (S.ticked = new Set());
-  const cnt = { all: lib.length, waiting: 0, answer: 0, easy: 0, ready: 0, failed: 0, damaged: 0, running: 0, auto: 0 };
+  const cnt = { all: lib.length, waiting: 0, answer: 0, easy: 0, ready: 0, failed: 0, damaged: 0, nobeat: 0, running: 0, auto: 0 };
   cnt.fix = S.fixMap ? lib.filter((d) => S.fixMap[d.rel]).length : 0; if (!S.fixMap && S.lfilter === 'fix') S.lfilter = S.lfilterPrev || 'answer';
-  cnt.problems = 0; lib.forEach((d) => { const x = trayOf(d.rel); const ss = songState(x); cnt[ss]++; if (ss === 'failed' || ss === 'damaged') cnt.problems++; if (x && x.auto) cnt.auto++; if (x && x.teachq) cnt.teachq++; });
+  cnt.problems = 0; lib.forEach((d) => { const x = trayOf(d.rel); const ss = songState(x); cnt[ss]++; if (ss === 'failed' || ss === 'damaged' || ss === 'nobeat') cnt.problems++; if (x && x.auto) cnt.auto++; if (x && x.teachq) cnt.teachq++; });
   if (['hard', 'check', 'questions'].includes(S.lfilter)) S.lfilter = 'answer';
   if (['failed', 'damaged'].includes(S.lfilter)) S.lfilter = 'problems';  // Andy 23:46: one Problems tab
   const F = S.lfilter || 'all';
-  let rows = lib.filter((d) => { const x = trayOf(d.rel), st = songState(x); return F === 'all' || (F === 'fix' ? !!(S.fixMap && S.fixMap[d.rel]) : F === 'auto' ? x && x.auto : F === 'waiting' ? st === 'waiting' || st === 'running' : F === 'problems' ? st === 'failed' || st === 'damaged' : st === F); });
+  let rows = lib.filter((d) => { const x = trayOf(d.rel), st = songState(x); return F === 'all' || (F === 'fix' ? !!(S.fixMap && S.fixMap[d.rel]) : F === 'auto' ? x && x.auto : F === 'waiting' ? st === 'waiting' || st === 'running' : F === 'problems' ? st === 'failed' || st === 'damaged' || st === 'nobeat' : st === F); });
   if (F === 'answer' && !S.lsort && S.qs && S.qs.order) { const ix = Object.fromEntries(S.qs.order.map((r, i) => [r, i])); rows = rows.slice().sort((a, b) => (ix[a.rel] ?? 1e9) - (ix[b.rel] ?? 1e9)); }  // biggest song type first
   const pileRank = (d) => { const x = trayOf(d.rel), p = pileOf(x); return p === 'hard' ? 0 : p === 'check' ? 1 : p === 'easy' ? 2 : x && x.reviewed ? 3 : 4; };  // Andy 2026-12-12 11:19: sort by pile
   if (S.lsort) { const [k, dir] = S.lsort; rows = rows.slice().sort((a, b) => { const sv = (d) => k === 'pile' ? pileRank(d) : k === 'start' ? START_TYPES[(trayOf(d.rel) || {}).opening] || '~' : k === 'feel' ? FEELS[(trayOf(d.rel) || {}).feel] || '~' : d[k] ?? '', va = sv(a), vb = sv(b); return (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) * dir; }); }
@@ -359,7 +359,7 @@ function renderTray() {
   learnTray(); if (key === S.trayKey) return renderJob(); S.trayKey = key;
   const sc = tray.querySelector('.lbody'), top = sc ? sc.scrollTop : 0, oldMini = {};
   tray.querySelectorAll('canvas.mini').forEach((c) => { oldMini[c.dataset.mini] = c; });
-  const why = (x) => { if (!x) return ''; if (isDamaged(x)) return '<span class="why bad" title="Can\'t decode the audio: find a fresh copy (Problems tab)">damaged file</span>'; if (x.st === 'failed') return `<span class="why bad">✕ ${esc(shortFlags(x.flags) || 'failed')}</span>`;
+  const why = (x) => { if (!x) return ''; if (isDamaged(x)) return '<span class="why bad" title="Can\'t decode the audio: find a fresh copy (Problems tab)">damaged file</span>'; if (x.st === 'failed') return `<span class="why bad">✕ ${esc(shortFlags(x.flags) || 'failed')}</span>`; if (x.pile === 'nobeat' && !x.reviewed) return `<span class="why" title="${esc((x.pile_why || [])[0] || '')}">no beat: set aside</span>`;
     const parts = []; { const fx = S.fixMap && S.fixMap[x.rel]; if (fx) parts.push(`<span class="why" style="color:#7fd17f" title="What Fix them would do">→ ${esc(fixMove(fx))}</span>`); }
     { const pl = pileOf(x); if (pl === 'hard' || pl === 'check') parts.push(`<span class="why"><span class="pdot ${pl}" title="${pl === 'hard' ? 'The app was very unsure' : 'The app was a little unsure'}"></span>${esc(qText(x))}</span>`); } if (x.auto) parts.push(`<span class="why fill" title="Re-fixed after you fixed ${esc(x.auto)}">auto</span>`); return parts.join(' '); };
   const hd = (k, l) => `<span data-sort="${k}" style="position:relative">${l}${S.lsort && S.lsort[0] === k ? (S.lsort[1] > 0 ? ' ▲' : ' ▼') : ''}<i class="colgrip" data-col="${k}" title="Drag to resize"></i></span>`;
@@ -485,17 +485,17 @@ tray.addEventListener('click', async (e) => {
 });
 function exportRels() { // only the open folder's finished songs (a bare export renamed every done song on the drive)
   const pre = (S.folder || '').replace(/\/?$/, '/'); return S.tray.filter((x) => x.st === 'done' && !x.exported && (!S.folder || x.rel.startsWith(pre))).map((x) => x.rel); }
-const FEELS = { straight: 'Straight 4', swung: 'Swung', slow128: 'Slow 12/8', in3: 'In 3', live: 'Live tempo' };
+const FEELS = { straight: 'Straight 4', swung: 'Swung', slow128: 'Slow 12/8', in3: 'In 3', live: 'Live tempo', nobeat: 'No beat' };
 const START_TYPES = { full: 'Band from the start', drums: 'Drum intro', band: 'Band intro', quiet: 'Quiet intro', nodrums: 'No drums' };
 function typeBtn(rel) { const x = trayOf(rel), t = x && x.opening; if (!t || !START_TYPES[t]) return '';
   return `<span style="position:relative;display:inline-flex"><button class="tb q" id="typebtn" title="How the song starts (sets which lesson its markers teach). Click if it's wrong">${START_TYPES[t]}</button></span>`; }
-function feelBtn(rel) { const x = trayOf(rel), f = x && x.feel; if (!f || !FEELS[f]) return '';
-  return `<span class="mut" style="margin:0 2px">·</span><button class="tb q" id="feelbtn" title="The feel the grid is set up for. Click if it's wrong; the grid is redone on Confirm">${FEELS[f]}</button>`; }
+function feelBtn(rel) { const x = trayOf(rel), f = (x && x.feel) || (x && x.st === 'done' ? '' : null); if (f === null) return '';
+  return `<span class="mut" style="margin:0 2px">·</span><button class="tb q" id="feelbtn" title="The feel the grid is set up for. Click if it's wrong (No beat: an interlude, everything starts at the first sound)">${FEELS[f] || 'Feel?'}</button>`; }
 async function pickFeel(b) { const x = trayOf(S.song), cur = x && x.feel, m = $('#ctx');
-  m.innerHTML = '<div class="ctxh">What\'s the feel?</div>' + Object.entries(FEELS).map(([k, l]) => `<button data-fe="${k}">${k === cur ? '✓ ' : ''}${esc(l)}</button>`).join('');
+  m.innerHTML = '<div class="ctxh">What\'s the feel?</div>' + Object.entries(FEELS).map(([k, l]) => `<button data-fe="${k}">${k === cur ? '✓ ' : ''}${esc(k === 'nobeat' ? 'No beat: start everything at the first sound' : l)}</button>`).join('');
   const r = b.getBoundingClientRect(); m.style.left = r.left + 'px'; m.style.top = r.bottom + 4 + 'px'; m.style.display = 'block';
   m.onclick = async (e) => { const t = e.target.closest('[data-fe]'); if (!t) return; m.style.display = 'none'; m.onclick = null;
-    try { const r = await api('/api/song/feel', { rel: S.song, feel: t.dataset.fe }); b.textContent = FEELS[t.dataset.fe]; if (x) x.feel = t.dataset.fe; toast(r.recount ? `Feel: ${FEELS[t.dataset.fe]}. Grid re-counted that way.` : `Feel: ${FEELS[t.dataset.fe]}.`); S.trayKey = null; if (r.recount) openSong(S.song); } catch (y) { toast(y.message); } }; }
+    try { const r = await api('/api/song/feel', { rel: S.song, feel: t.dataset.fe }); b.textContent = FEELS[t.dataset.fe]; if (x) x.feel = t.dataset.fe; toast(t.dataset.fe === 'nobeat' ? `No beat: every clip starts at the first sound (${r.song && r.song.first_sound != null ? r.song.first_sound.toFixed(2) + ' s' : ''}). Confirmed, no questions.` : r.recount ? `Feel: ${FEELS[t.dataset.fe]}. Grid re-counted that way.` : `Feel: ${FEELS[t.dataset.fe]}.`); if (t.dataset.fe === 'nobeat') { refreshTray(); refreshQs(); } S.trayKey = null; if (r.recount) openSong(S.song); } catch (y) { toast(y.message); } }; }
 async function pickType(b) { const x = trayOf(S.song), cur = x && x.opening, m = $('#ctx');
   m.innerHTML = '<div class="ctxh">How does it start?</div>' + Object.entries(START_TYPES).map(([k, l]) => `<button data-ty="${k}">${k === cur ? '✓ ' : ''}${esc(l)}</button>`).join('');
   const r = b.getBoundingClientRect(); m.style.left = r.left + 'px'; m.style.top = r.bottom + 4 + 'px'; m.style.display = 'block';
@@ -678,7 +678,7 @@ function learnTray() {
   else {
     const bad = n('failed') + n('damaged'), todo = n('answer'), wait = n('waiting') + n('running'), heard = lib.length - wait;
     const sub = [`of ${lib.length.toLocaleString()} song${lib.length === 1 ? '' : 's'}`]; if (n('ready')) sub.push(`${n('ready')} confirmed`); if (n('easy')) sub.push(`${n('easy')} easy`);
-    if (bad) sub.push(`<a href="#" id="trprob" title="Show them (Problems tab)">${bad} damaged</a>`);
+    if (bad) sub.push(`<a href="#" id="trprob" title="Show them (Problems tab)">${bad} damaged</a>`); if (n('nobeat')) sub.push(`<a href="#" id="trprob" title="Short interludes or no steady beat: set aside, no questions (Problems tab)">${n('nobeat')} no beat</a>`);
     h += !heard ? `<div class="trbig"><b>${wait}</b> to listen to</div>` : `<div class="trbig"><b>${todo}</b> to answer</div><div class="trsub">${sub.join(' · ')}</div>`;
     const T = (S.qs && S.qs.types) || {}, fixReady = S.fixHidden && T[S.fixHidden] && T[S.fixHidden].status === 'result';
     const finish = !wait && !todo && !run && (n('ready') + n('easy')) > 0;
@@ -700,6 +700,8 @@ function learnTray() {
         // ADR 0082 item 8: what it's learning, the count and the payoff
         const more = Math.max(0, (y.size || 0) - (per - got));
         if (/:section$/.test(tk)) det += `<div class="trnote" style="margin-top:8px">Your Section answers on ${esc(lessonKind(tk))} are kept for a later lesson. For now only Drops and fills teach.</div>`;  // ADR 0082 item 4
+        else if ((y.picks || []).filter(([, p]) => p && p !== 'A').length < 2) { const pk = y.picks || [], mv = pk.filter(([, p]) => p && p !== 'A').length;  // ADR 0082 item 3: default first
+          det += `<div class="trnote" style="margin-top:8px">Checking the default for ${esc(lessonWhat(tk))} on ${esc(lessonKind(tk))}.</div><div class="trsub">${pk.length - mv} kept, ${mv} moved. A lesson opens if you move it on 2 songs.</div>`; }
         else det += `<div class="trnote" style="margin-top:8px">Learning ${esc(lessonWhat(tk))} on ${esc(lessonKind(tk))}.</div><div class="trsub"><b style="color:#ddd">${got} of ${per} answered.</b>${more ? ` At ${per} it can fix ${more} more song${more === 1 ? '' : 's'} like this.` : ''}</div>`;
         const pk = (y.picks || []).slice(-got); if (got && pk.length) det += pk.map(([r, p]) => `<div class="trpick">${link(r)} <span class="mut">${p === 'A' ? 'kept' : p === 'drag' ? 'moved' : esc(p)}</span></div>`).join(''); }
       if (S.song && now) det += songTeaches();  // item 10

@@ -243,6 +243,9 @@ class H(BaseHTTPRequestHandler):
                 s_ = E.rel_to_path(body["rel"]); f_ = body.get("feel") or None
                 if f_ is not None and f_ not in E.FEELS:
                     raise ValueError("unknown feel")
+                if f_ == "nobeat":
+                    self._json({"ok": True, "feels": E.FEELS, "recount": True, "song": E.set_nobeat(body["rel"])})
+                    return
                 mt = {"slow128": "12/8", "in3": "3"}.get(f_)
                 E.save_mark(s_, feel=f_)
                 recount = False

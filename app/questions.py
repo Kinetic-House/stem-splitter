@@ -33,6 +33,8 @@ QLOCK = threading.RLock()
 def topics_of(x: dict) -> list:
     """The song's unsure topics, in asking order (from its pile reasons and flags)."""
     got = set()
+    if x.get("pile") == "nobeat":  # set aside: nothing to ask (Andy 05:43, a 17 s interlude got 4 questions)
+        return []
     for w in (x.get("pile_why") or []) + (x.get("flags") or []):
         w = w.lower()
         if "12/8" in w or "in 4 or in 3" in w:
@@ -304,7 +306,10 @@ def answer(rel: str, pick: str, value=None, prefix: str | None = None, topic: st
         if rel not in t["rels"]:
             t["rels"].append(rel)
         E.tray_update(rel, asked=sorted(set(x.get("asked") or []) | {topic}))
-        due = topic not in ("key", "section") and t.get("status", "asking") == "asking" and len(t["answers"]) >= t["next_at"]
+        moved = sum(1 for a in t["answers"].values() if (a or {}).get("pick") not in (None, "A"))
+        # ADR 0082 item 3 (default first): a lesson only runs once he has moved the answer on 2 songs of the type
+        due = topic not in ("key", "section") and t.get("status", "asking") == "asking" and len(t["answers"]) >= t["next_at"] \
+            and moved >= MOVED_TO_LEARN
         if due:
             t["status"] = "learning"
         _save(q)
@@ -586,6 +591,7 @@ def _rerestart(rel: str, how: str) -> bool:
     return True
 
 
+MOVED_TO_LEARN = 2  # ADR 0082 item 3
 METER_OF = {"A": "4", "B": "12/8", "C": "3"}
 METER_WORDS = {"4": "in 4", "12/8": "as a slow 12/8", "3": "as a waltz in 3"}
 

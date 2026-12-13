@@ -348,7 +348,8 @@ def tray():
 
 
 # ADR 0082 items 12-16: a second label beside the start type. Feel sets up the grid; the start type sets the markers.
-FEELS = {"straight": "Straight 4", "swung": "Swung", "slow128": "Slow 12/8", "in3": "In 3", "live": "Live tempo"}
+NOBEAT = {"min_s": 45.0, "steady": 0.5}  # beats spanning under 45 s, or no drum stem and an unsteady beat
+FEELS = {"straight": "Straight 4", "swung": "Swung", "slow128": "Slow 12/8", "in3": "In 3", "live": "Live tempo", "nobeat": "No beat"}
 FEEL_NUM = {"swing": 0.35, "steady": 0.75}  # feel-calibration.csv (990 Motown songs): swing p99 0.43, weak on known shuffles; steady p10 0.73
 _MARKS_CACHE: dict = {}
 
@@ -370,6 +371,8 @@ def _marks_cached(folder: Path) -> dict:
 def song_feel(x: dict, m: dict | None = None) -> str | None:
     """Andy's own pick wins; then his count answer (12/8, 3); then what the drums do (threes, swing, how steady)."""
     m = m or {}
+    if x.get("pile") == "nobeat" and m.get("feel") in (None, "nobeat"):
+        return "nobeat"
     if m.get("feel") in FEELS:
         return m["feel"]
     if m.get("meter") == "12/8":
@@ -411,6 +414,22 @@ def check_songs(folder: str) -> list:
             app = (x.get("choices") or [None])[0]
             st = "moved" if d is not None and app is not None and abs(float(d) - float(app)) > 0.05 else "ok"
         out.append({"start": op, "feel": fe, "rel": x["rel"], "songs": len(xs), "status": st})
+    return out
+
+
+def set_nobeat(rel: str) -> dict:
+    """Andy 05:45: an interlude / no-beat track. Every clip starts where the first sound comes in (the Drop goes there),
+    no Section, no questions; the song is confirmed and kept in the No beat pile."""
+    import numpy as np
+    song = rel_to_path(rel)
+    e = np.asarray(_hear().env(song), float)
+    e = e / (e.max() + 1e-9)
+    hit = np.flatnonzero(e >= 10 ** (-30 / 20))  # first moment within 30 dB of the loudest part
+    t0 = round(float(hit[0]) * 0.01 if len(hit) else 0.0, 3)
+    save_mark(song, feel="nobeat")
+    out = save_song(rel, {"drop": t0, "intro": "none", "section": None, "fills": [], "drums_from": "drop", "vt_from": "drop"})
+    tray_update(rel, pile="nobeat", pile_why=[f"No beat: marked by Andy, starts at the first sound ({t0:.2f} s)"], reviewed=True)
+    out["first_sound"] = t0
     return out
 
 
@@ -1342,6 +1361,14 @@ def drop_pile(song: Path, beats, t: float, how: str, flags: list, section) -> di
         opening = song_opening(song, b, t)
     except Exception:  # noqa: BLE001
         opening = None
+    try:  # Andy 05:43: a short interlude or a track with no steady beat is set aside with no questions
+        span = float(b[-1] - b[0]) if len(b) > 1 else 0.0
+        no_drums = stem_path(song, "drm") is None or "_Silent" in str(stem_path(song, "drm").parent)
+        if span < NOBEAT["min_s"] or (no_drums and float(health.get("steady") or 0) < NOBEAT["steady"]):
+            return {"pile": "nobeat", "pile_why": [f"No beat: {'only ' + format(span, '.0f') + ' s long' if span < NOBEAT['min_s'] else 'no drums and no steady beat'} (interlude?)"],
+                    "choices": choices[:3], "sec_choices": [], "opening": None, "count_health": health, "bar_count": cnt, "restart": None}
+    except Exception:  # noqa: BLE001
+        pass
     return {"pile": ["easy", "check", "hard"][level], "pile_why": why, "choices": choices[:3],
             "sec_choices": sec_choices[:3], "opening": opening, "count_health": health,
             "bar_count": cnt, "restart": restart}
@@ -2421,7 +2448,7 @@ def judge_piles(rels=None, par=None, prefix=None, force=False):
                             _log(f"{p.name}: not sorted ({e})")
             for x in tray():
                 if x.get("pile") and any(x["rel"] == t[0]["rel"] for t in todo):
-                    n[x["pile"]] += 1
+                    n[x["pile"]] = n.get(x["pile"], 0) + 1
             _log(f"Sorted {sum(n.values())} earlier songs: {n['easy']} Easy, {n['check']} Check, {n['hard']} Hard")
         except Exception as e:  # noqa: BLE001
             JOB["error"] = str(e)
