@@ -347,6 +347,61 @@ def tray():
     return _read(STATE / "tray.json", [])
 
 
+# ADR 0082 items 12-16: a second label beside the start type. Feel sets up the grid; the start type sets the markers.
+FEELS = {"straight": "Straight 4", "swung": "Swung", "slow128": "Slow 12/8", "in3": "In 3", "live": "Live tempo"}
+FEEL_NUM = {"swing": 0.35, "steady": 0.75}  # feel-calibration.csv (990 Motown songs): swing p99 0.43, weak on known shuffles; steady p10 0.73
+_MARKS_CACHE: dict = {}
+
+
+def _marks_cached(folder: Path) -> dict:
+    f = marks_file(folder)
+    try:
+        k = f.stat().st_mtime
+    except OSError:
+        return {}
+    hit = _MARKS_CACHE.get(str(f))
+    if hit and hit[0] == k:
+        return hit[1]
+    m = load_marks(folder)
+    _MARKS_CACHE[str(f)] = (k, m)
+    return m
+
+
+def song_feel(x: dict, m: dict | None = None) -> str | None:
+    """Andy's own pick wins; then his count answer (12/8, 3); then what the drums do (threes, swing, how steady)."""
+    m = m or {}
+    if m.get("feel") in FEELS:
+        return m["feel"]
+    if m.get("meter") == "12/8":
+        return "slow128"
+    if m.get("meter") == "3":
+        return "in3"
+    bc, ch = x.get("bar_count") or {}, x.get("count_health") or {}
+    if not bc.get("bpm"):
+        return None  # not heard yet, or no drums to judge by
+    if bc.get("count") == "threes":
+        return "slow128"
+    if float(ch.get("steady") or 1.0) < FEEL_NUM["steady"]:
+        return "live"
+    if float(bc.get("swing") or 0.0) >= FEEL_NUM["swing"]:
+        return "swung"
+    return "straight"
+
+
+def tray_view():
+    """The tray as the page sees it: each row also carries its feel."""
+    t = tray()
+    for x in t:
+        if x.get("st") != "done":
+            continue
+        try:
+            p = rel_to_path(x["rel"])
+            x["feel"] = song_feel(x, _marks_cached(p.parent).get(p.stem))
+        except Exception:  # noqa: BLE001
+            x["feel"] = None
+    return t
+
+
 def _save_tray(t):
     _write(STATE / "tray.json", t)
 
