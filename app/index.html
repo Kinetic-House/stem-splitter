@@ -2851,7 +2851,7 @@ const PUSH = (() => {
   function press(r, c, mods = {}) {
     if (!S.info || !S.warp) return toast('Open a song first.');
     // Andy 23:37: Shift + tap a loop/fill pad (right of the stem pads) deletes it (Push Shift, or ⇧-click on screen)
-    const shiftDel = r >= 4 && c > 0 && (mods.shift ?? P.held.shift);
+    const shiftDel = r >= 3 && c > 0 && (mods.shift ?? P.held.shift);  // Andy 23:37: also the song's part pads (row 4)
     const rec = shiftDel ? false : mods.rec ?? P.held.rec, del = shiftDel || (mods.del ?? P.held.del), sel = mods.sel ?? P.held.sel; if (sel) P.selUsed = true;
     const ps = parts(), labs = partLabels(ps), pp = pageParts();
     if (r <= 1) { const nm = NAMES[r * 8 + c]; if (!nm) return; undoMark();
@@ -2861,6 +2861,7 @@ const PUSH = (() => {
     if (r === 2) return;
     if (r === 3) { if (c === 0) { P.page = (P.page + 1) % Math.max(1, Math.ceil(ps.length / 7)); return renderPads(); }
       const x = pp[c - 1];
+      if (!x && shiftDel) return;
       if (!x) { const b = nearest1(at()); if (ps.some((p) => Math.abs(p.b - b) < 0.01)) return toast(`A part already starts at ${fmtBeat(b)}.`); undoMark(); const prev = ps.filter((p) => p.b < b).pop(); setParts(ps.concat([{ b, name: (prev || {}).name || 'Verse', by: 'andy' }])); return toast(`New part at ${fmtBeat(b)}`); }
       if (del) { if (Math.abs(x.p.b) < 0.01) return toast("The One's part stays (move The One instead)."); undoMark(); setParts(ps.filter((_, j) => j !== x.i)); return toast(`Removed the start of ${labs[x.i]}`); }
       if (rec) { const b = nearest1(at()); if (Math.abs(x.p.b) < 0.01) return toast("The One's part moves with The One."); undoMark(); setParts(ps.map((p, j) => (j === x.i ? { ...p, b, by: 'andy' } : p))); return toast(`${labs[x.i]} now starts at ${fmtBeat(b)}`); }
