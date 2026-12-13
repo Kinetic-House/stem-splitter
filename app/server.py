@@ -148,6 +148,8 @@ class H(BaseHTTPRequestHandler):
                     raise ValueError("Export needs the songs to rename (the open folder's); nothing was renamed")
                 E.start_export(body.get("answers", {}), body.get("rels"))
                 self._json({"ok": True})
+            elif u.path == "/api/undo-export-stamp":
+                self._json(E.undo_export(body["stamp"]))
             elif u.path == "/api/undo-export":
                 self._json({"restored": E.undo_last_export()})
             elif u.path == "/api/song/grid-undo":

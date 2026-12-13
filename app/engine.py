@@ -3937,9 +3937,13 @@ def rename_full(song: Path, undo: Path) -> Path | None:
     and group lists) follows, so the song stays linked to its stems. Logged for undo."""
     if song.stem.endswith(FUL) or not song.exists():
         return None
-    new = song.with_name(song.stem + FUL + song.suffix)
-    if new.exists():
-        _log(f"skip (name taken): {new.name}")
+    return _move_song(song, song.with_name(song.stem + FUL + song.suffix), undo)
+
+
+def _move_song(song: Path, new: Path, undo: Path) -> Path | None:
+    """Rename a full song and move everything the app keeps under its name (rename_full, and its undo)."""
+    if new.exists() or not song.exists():
+        _log(f"skip (name taken or gone): {new.name}")
         return None
     with LOCK:
         aps = _aps(); ud = aps.undo_dir(song.parent)
@@ -4069,6 +4073,47 @@ def _tags(plan, answers):
             jp.write_text(json.dumps({"folder": folder, "assignments": assigns}, ensure_ascii=False))
             res = _fp().tool("tags", jp)
         _log(f"tagged {res.get('files_tagged')} files in {Path(folder).name}")
+
+
+def undo_export(stamp: str) -> dict:
+    """Undo one whole export (Andy 2026-12-13 04:33: a bare export renamed every finished song on the drive): the
+    full songs' (ful) names first, with everything the app keeps under them, then the stems and their .asd."""
+    d = STATE / "exports"
+    main, ful = d / f"export-{stamp}.json", d / f"export-{stamp}-ful.json"
+    if not main.exists():
+        raise RuntimeError(f"no export log {main.name}")
+    back_ful = 0
+    if ful.exists():
+        relog = d / f"export-{stamp}-ful.undo.json"
+        for a, b in reversed(_read(ful, [])):
+            if b.endswith(".asd"):
+                continue
+            if _move_song(Path(b), Path(a), relog):
+                back_ful += 1
+        ful.rename(ful.with_suffix(".undone"))
+    moves = _read(main, [])
+    back = 0
+    for a, b in reversed(moves):
+        if Path(b).exists() and not Path(a).exists():
+            Path(b).rename(a)
+            back += 1
+    main.rename(main.with_suffix(".undone"))
+    olds = {b for _, b in moves}
+    with LOCK:
+        rn = renamed()
+        for song, tags in list(rn.items()):
+            for t, p in list(tags.items()):
+                if p in olds:
+                    del tags[t]
+            if not tags:
+                del rn[song]
+        _write(STATE / "renamed.json", rn)
+        t = tray()
+        for x in t:
+            x["exported"] = False if x.get("exported") else x.get("exported", False)
+        _write(STATE / "tray.json", t)
+    _log(f"Export {stamp} undone: {back_ful} full songs and {back} stem/.asd files put back")
+    return {"full_songs": back_ful, "files": back}
 
 
 def undo_last_export():
