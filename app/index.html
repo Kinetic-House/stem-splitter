@@ -270,7 +270,8 @@ function toast(msg, ms = 4000) { const t = $('#toast'); t.textContent = msg; t.s
 const LABC = { drop: '#111111', intro: '#f0f0f0', pickup: '#9a9a9a', section: '#f5a142' }; // warp marker label colours (Andy 2026-12-11)
 // song parts (Andy 2026-12-13 18:23-18:58): every part start gets a named tab; the part after The One is the Section
 const PART_NAMES = ['Intro', 'Verse', 'Pre', 'Chorus', 'Post-chorus', 'Bridge', 'Instrumental', 'Breakdown', 'Build-up', 'Outro', 'Groove A', 'Groove B', 'Groove C'];
-const PARTC = { Intro: '#c9c9c9', Verse: '#3fb6b0', 'Pre': '#9b8cff', Chorus: '#e040c8', 'Post-chorus': '#f08ce0', Bridge: '#ff8a3d', Instrumental: '#3fd0ff', Breakdown: '#a0703c', 'Build-up': '#b8e04a', Outro: '#7a7a8a', 'Groove A': '#2e9c7a', 'Groove B': '#5ad49a', 'Groove C': '#1f6f8f' };  // Push 2 design (Andy 2026-12-13 22:40): same colours on the pads and the parts band
+const PARTC = { Intro: '#ffffff', Verse: '#00b4ff', 'Pre': '#9000ff', Chorus: '#ff0080', 'Post-chorus': '#ff70c0', Bridge: '#ff7000', Instrumental: '#0030ff', Breakdown: '#ffe000', 'Build-up': '#a0ff00', Outro: '#707070', 'Groove A': '#00ff60', 'Groove B': '#00ffd0', 'Groove C': '#ff2000' };  // Andy 23:35: full-strength hues spread round the wheel so each part reads clearly on the Push lights; the parts band uses the same
+const inkOn = (hex) => { const n = parseInt(String(hex || '#888').slice(1), 16), l = 0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255); return l < 110 ? '#fff' : '#111'; };
 function partMenuItems(at) { // a part's menu: its name, move/remove its start, or start a new part on the nearest 1
   const ps = partsNow(), labs = partLabels(ps), bl = barLen(), b1 = Math.round(at / bl) * bl, items = [];
   const i = ps.reduce((acc, p, j) => (p.b <= at + 1e-6 ? j : acc), -1);
@@ -2315,7 +2316,7 @@ function draw() {
   for (const b of gridSteps(S.p0, S.p0 + S.span, lstep)) html += `<span style="position:absolute;top:3px;left:${beatToX(b, W)}px;padding-left:3px;border-left:1px solid #9a9a9a;font-size:11px;line-height:14px;color:#fff;white-space:nowrap">${rulerLabel(b, lstep)}</span>`;
   { const pb = $('#partsband'); if (pb) { const ps = S.warp ? partsNow() : [], labs = partLabels(ps);  // UI audit item 3: parts under the bar numbers, like Live's locators
     pb.innerHTML = ps.map((p, i) => { const a = beatToX(p.b, W), z = i + 1 < ps.length ? beatToX(ps[i + 1].b, W) : W + 20; if (z < 0 || a > W) return '';
-      return `<span class="pt" data-pi="${i}" style="left:${Math.round(a)}px;width:${Math.max(2, Math.round(z - a))}px;background:${PARTC[p.name] || '#ccc'}" title="${esc(labs[i])} · ${fmtBeat(p.b)}">${esc(labs[i])}</span>`; }).join(''); } }
+      return `<span class="pt" data-pi="${i}" style="left:${Math.round(a)}px;width:${Math.max(2, Math.round(z - a))}px;background:${PARTC[p.name] || '#ccc'};color:${inkOn(PARTC[p.name])}" title="${esc(labs[i])} · ${fmtBeat(p.b)}">${esc(labs[i])}</span>`; }).join(''); } }
   ru.innerHTML = html + `<span id="gridtxt" title="Grid in use (Cmd+1 narrower, Cmd+2 wider, Cmd+3 triplet, Cmd+4 snap)">${gridLabel()}</span>`;
   const flag = (t, end) => { const c = TAGC[t] || '#d9d9d9'; return `<svg width="13" height="16" viewBox="0 0 10 12"><path d="${end ? 'M9.25 .75v10.5L.75 6z' : 'M.75 .75v10.5L9.25 6z'}" fill="${t === S.clip ? c : 'none'}" stroke="${t === S.clip ? '#000' : c}" stroke-width="1.5"/></svg>`; };
   const plus = (o) => { const t = o.t, c = TAGC[t] || '#ddd', x = Math.round(beatToX(o.b, W)), at = fmtBeat(o.b);
@@ -2843,7 +2844,7 @@ const PUSH = (() => {
   function html() {
     let h = `<div class="phd"><span class="mut">${esc(pushStatus())}</span><button class="tb" id="pushconn" title="Connect Ableton Push 2 over MIDI (Chrome). Press User on the Push to hand it to the app.">${P.out ? 'Reconnect' : 'Connect Push'}</button></div><div class="pgrid">`;
     for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) { const x = cell(r, c);
-      h += x ? `<button class="pc ${x.lit ? '' : 'dim'} ${x.ring ? 'ring' : ''} ${x.now ? 'now' : ''} ${P.down && P.down.has(r * 8 + c) ? 'hit' : ''} " data-pr="${r}" data-pcc="${c}" style="background:${x.col};--wl:${Math.max(4, ...String(x.lab).split(/[\s-]/).map((w) => w.length))}" title="${esc(x.tip || x.lab)}">${esc(x.lab)}</button>` : '<span class="pc off"></span>'; }
+      h += x ? `<button class="pc ${x.lit ? '' : 'dim'} ${x.ring ? 'ring' : ''} ${x.now ? 'now' : ''} ${P.down && P.down.has(r * 8 + c) ? 'hit' : ''} " data-pr="${r}" data-pcc="${c}" style="background:${x.col};color:${inkOn(x.col)};--wl:${Math.max(4, ...String(x.lab).split(/[\s-]/).map((w) => w.length))}" title="${esc(x.tip || x.lab)}">${esc(x.lab)}</button>` : '<span class="pc off"></span>'; }
     return h + '</div>';
   }
   // ----- pad taps -----
