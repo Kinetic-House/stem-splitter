@@ -4281,12 +4281,17 @@ def remove_songs(rels: list) -> dict:
             continue
         moved = []
         for f in _song_files(song):
+            if not f.exists():  # a ._ sidecar that moved with its file (exFAT 4TB)
+                continue
             to = dest_root / f.relative_to(ROOT)
             to.parent.mkdir(parents=True, exist_ok=True)
             if to.exists():
                 to = to.with_name(f"{to.stem} {stamp}{to.suffix}")
-            shutil.move(str(f), str(to))
-            moved.append([str(f), str(to)])
+            try:
+                shutil.move(str(f), str(to))
+                moved.append([str(f), str(to)])
+            except OSError as e:  # keep going so the log (and Undo) still covers what did move
+                _log(f"remove: couldn't move {f.name} ({e})")
         with LOCK:
             m = load_marks(song.parent)
             mark = m.pop(song.stem, None)
