@@ -3664,7 +3664,7 @@ def lone_pickup(s, beats, t):
     return None
 
 
-INTRO = {"min_bars": 2, "keep": 6, "of": 8, "hit": 1.6, "steady": 0.15, "snap_s": 0.06}  # ADR 0083 finder numbers
+INTRO = {"auto": False, "min_bars": 2, "keep": 6, "of": 8, "hit": 1.6, "steady": 0.15, "snap_s": 0.06}  # ADR 0083 finder numbers
 
 
 def _first_sound(s, before=None):
@@ -3755,7 +3755,10 @@ def _intro_spot(s, beats, drop_t, downs=None):
 
 
 def _auto_intro(s, beats, drop_t, downs=None):
-    """ADR 0083: place the Intro (a pinned warp marker) unless the song has one already."""
+    """ADR 0083: place the Intro (a pinned warp marker) unless the song has one already. OFF for now: the offline
+    gate (6e2efbd) put it within half a beat of Andy's Intro on 5 of 25 songs and added one to 15 of 30 he left without."""
+    if not INTRO["auto"]:
+        return
     m = load_marks(s.parent).get(s.stem, {})
     if m.get("intro") not in (None, "none") or m.get("intro_time") is not None:
         return
