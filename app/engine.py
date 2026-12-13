@@ -1753,6 +1753,7 @@ def record_answer(rel: str, source="touched"):
         a[rel] = {"drop": float(m["drop"]), "section": (sec[1] if isinstance(sec, list) else sec),
                   "intro": m.get("intro"), "intro_time": m.get("intro_time"), "source": source,
                   "pickup": m.get("pickup_time"),  # ADR 0082 item 4; own slot since ADR 0083
+                  "intro_kind": m.get("intro_kind"), "intro_note": m.get("intro_note"),
                   "type": m.get("type"),
                   "at": time.strftime("%Y-%m-%d %H:%M")}
         _write(ANSWERS, a)
@@ -3628,6 +3629,7 @@ def nudge_grid_to_drums(s, min_ms=8.0):
     return n
 
 
+INTRO_KINDS = {"musical": "Musical", "loose": "Loose (no beat)", "odd": "Odd timing", "pickup": "Just a pickup", "none": "No intro"}  # Andy's note per song (06:37)
 LONE = {"kick": 0.4, "bass": 0.4, "other": 0.3, "vox": 0.4, "land": 3, "within": 3}  # marker-lab round 5: 34/41 vs 31/39
 
 

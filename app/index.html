@@ -93,7 +93,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #wavewrap{flex:1 1 auto;order:1;position:relative;min-width:0;display:flex;flex-direction:column}
 #chglist{display:none;position:absolute;right:0;top:30px;z-index:50;background:#2b2b2b;border:1px solid #555;border-radius:4px;padding:8px 10px;min-width:240px;font-size:12px;color:#ddd;white-space:nowrap;box-shadow:0 4px 14px #0008}
 #chglist.open{display:block}#chglist div{padding:2px 0}#chglist b{display:block;margin-bottom:4px;color:#fff}
-#savewrap{display:inline-flex;visibility:hidden}#savewrap.on{visibility:visible}#nextbtn{display:none;margin-left:0}#songbar>#qstrip{flex:0 0 auto;margin:0 8px}#feelbtn,#typebtn,.sbside.left>span:has(#typebtn),#trslot{flex:0 0 auto}#songbar .sbside.left>.mut{flex:0 0 auto}#qstrip{display:inline-flex;align-items:center;gap:0;border-radius:6px;border:1px solid transparent;padding:2px 3px;min-width:0}#qstrip.ask{background:#3a3424;border-color:#6b5a2e}#qstrip.done{background:#2c2c2c;border-color:#444}#qslot:not(:empty)+#nextbtn.on{margin-left:8px;position:relative}#qslot:not(:empty)+#nextbtn.on::before{content:'';position:absolute;left:-5px;top:3px;bottom:3px;width:1px;background:#6b5a2e}.qof{color:#a3a3a3}.qask.done{color:#bbb}.qask.done b{color:#ddd}#nextbtn.on{display:inline-block;background:transparent;color:#ffa529;box-shadow:inset 0 0 0 1px #ffa529}#nextbtn.on:hover{background:rgba(255,165,41,.14)}#savewrap #savebtn{border-radius:4px 0 0 4px}#savewrap #savemenu{border-radius:0 4px 4px 0;margin-left:1px;padding:0 5px}
+#savewrap{display:inline-flex;visibility:hidden}#savewrap.on{visibility:visible}#nextbtn{display:none;margin-left:0}#songbar>#qstrip{flex:0 0 auto;margin:0 8px}#feelbtn,#typebtn,#introkbtn,.sbside.left>span:has(#typebtn),#trslot{flex:0 0 auto}#songbar .sbside.left>.mut{flex:0 0 auto}#qstrip{display:inline-flex;align-items:center;gap:0;border-radius:6px;border:1px solid transparent;padding:2px 3px;min-width:0}#qstrip.ask{background:#3a3424;border-color:#6b5a2e}#qstrip.done{background:#2c2c2c;border-color:#444}#qslot:not(:empty)+#nextbtn.on{margin-left:8px;position:relative}#qslot:not(:empty)+#nextbtn.on::before{content:'';position:absolute;left:-5px;top:3px;bottom:3px;width:1px;background:#6b5a2e}.qof{color:#a3a3a3}.qask.done{color:#bbb}.qask.done b{color:#ddd}#nextbtn.on{display:inline-block;background:transparent;color:#ffa529;box-shadow:inset 0 0 0 1px #ffa529}#nextbtn.on:hover{background:rgba(255,165,41,.14)}#savewrap #savebtn{border-radius:4px 0 0 4px}#savewrap #savemenu{border-radius:0 4px 4px 0;margin-left:1px;padding:0 5px}
 #chglist #revertbtn{margin-top:8px;width:100%}
 /* transport in Live 12's style: plain white glyphs on the grey bar, Play lights green while playing */
 .transport{display:inline-flex;gap:2px;background:none;padding:0;border-radius:3px}
@@ -496,6 +496,19 @@ async function pickFeel(b) { const x = trayOf(S.song), cur = x && x.feel, m = $(
   const r = b.getBoundingClientRect(); m.style.left = r.left + 'px'; m.style.top = r.bottom + 4 + 'px'; m.style.display = 'block';
   m.onclick = async (e) => { const t = e.target.closest('[data-fe]'); if (!t) return; m.style.display = 'none'; m.onclick = null;
     try { const r = await api('/api/song/feel', { rel: S.song, feel: t.dataset.fe }); b.textContent = FEELS[t.dataset.fe]; if (x) x.feel = t.dataset.fe; toast(t.dataset.fe === 'nobeat' ? `No beat: every clip starts at the first sound (${r.song && r.song.first_sound != null ? r.song.first_sound.toFixed(2) + ' s' : ''}). Confirmed, no questions.` : r.recount ? `Feel: ${FEELS[t.dataset.fe]}. Grid re-counted that way.` : `Feel: ${FEELS[t.dataset.fe]}.`); if (t.dataset.fe === 'nobeat') { refreshTray(); refreshQs(); } S.trayKey = null; if (r.recount) openSong(S.song); } catch (y) { toast(y.message); } }; }
+const INTRO_KINDS = { musical: 'Musical', loose: 'Loose (no beat)', odd: 'Odd timing', pickup: 'Just a pickup', none: 'No intro' };
+function introKindBtn() { if (!S.info || !S.info.mark) return ''; const m = S.info.mark, k = m.intro_kind;
+  return `<span class="mut" style="margin:0 2px">·</span><button class="tb q" id="introkbtn" title="What kind of intro this song has, with an optional note (it helps the Intro finder learn)${m.intro_note ? ': ' + esc(m.intro_note) : ''}">${k ? 'Intro: ' + INTRO_KINDS[k] : 'Intro?'}${m.intro_note ? ' ✎' : ''}</button>`; }
+async function pickIntroKind(b) { const mk = S.info.mark || (S.info.mark = {}), cur = mk.intro_kind, m = $('#ctx'), rel = S.song;
+  m.innerHTML = '<div class="ctxh">What kind of intro?</div>' + Object.entries(INTRO_KINDS).map(([k, l]) => `<button data-ik="${k}">${k === cur ? '✓ ' : ''}${esc(l)}</button>`).join('')
+    + `<div style="padding:6px 8px 4px"><input id="iknote" placeholder="Note (optional), e.g. sax riff, then drums at bar 5" value="${esc(mk.intro_note || '')}" style="width:260px;background:#1e1e1e;color:#eee;border:1px solid #555;border-radius:3px;padding:3px 5px"></div><button data-ik="__note">Save note</button>`;
+  const r = b.getBoundingClientRect(); m.style.left = r.left + 'px'; m.style.top = r.bottom + 4 + 'px'; m.style.display = 'block';
+  const inp = $('#iknote'); inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') m.querySelector('[data-ik="__note"]').click(); if (e.key === 'Escape') { m.style.display = 'none'; } });
+  m.onclick = async (e) => { const t = e.target.closest('[data-ik]'); if (!t) return; const note = inp.value; m.style.display = 'none'; m.onclick = null;
+    const body = { rel, note }; if (t.dataset.ik !== '__note') body.kind = t.dataset.ik;
+    try { await api('/api/song/intro', body); if (body.kind) mk.intro_kind = body.kind; mk.intro_note = note.trim() || null;
+      if (S.song === rel) b.outerHTML = introKindBtn().replace(/^<span[^>]*>·<\/span>/, '');
+      toast(body.kind ? `Intro: ${INTRO_KINDS[body.kind]}${mk.intro_note ? ' (note saved)' : ''}` : 'Note saved'); } catch (y) { toast(y.message); } }; }
 async function pickType(b) { const x = trayOf(S.song), cur = x && x.opening, m = $('#ctx');
   m.innerHTML = '<div class="ctxh">How does it start?</div>' + Object.entries(START_TYPES).map(([k, l]) => `<button data-ty="${k}">${k === cur ? '✓ ' : ''}${esc(l)}</button>`).join('');
   const r = b.getBoundingClientRect(); m.style.left = r.left + 'px'; m.style.top = r.bottom + 4 + 'px'; m.style.display = 'block';
@@ -1289,7 +1302,7 @@ function buildTrack() {
     <div class="kf" title="${esc(kc.why)} · Keysh ${(+kc.conf).toFixed(2)} sure · ${Math.round(kc.share * 100)}% of the song · feels ${kc.major_p >= 0.5 ? 'major' : 'minor'} ${(+kc.major_p).toFixed(2)}">Space to listen · happy = major, sad = minor</div></div>` : '';
   const keybar = '';  // the song's question lives in the footer row (Andy 22:24: no empty strip, no jump)
   $('#track').innerHTML = `${keybar}<div id="songbar">
-    <span class="sbside left"><button class="tb" id="lockbtn" title="Lock this song (L)" aria-pressed="false">${lockSvg(false)}</button><span class="nm" title="${esc(i.name)}">${esc(songTitle(i.name))}</span>${typeBtn(i.rel)}${feelBtn(i.rel)}<span id="trslot" class="grp"></span>
+    <span class="sbside left"><button class="tb" id="lockbtn" title="Lock this song (L)" aria-pressed="false">${lockSvg(false)}</button><span class="nm" title="${esc(i.name)}">${esc(songTitle(i.name))}</span>${typeBtn(i.rel)}${feelBtn(i.rel)}${introKindBtn()}<span id="trslot" class="grp"></span>
     <span class="grp">
       ${i.key ? `<span style="position:relative;display:inline-flex">${keypop}<button class="tb q ${keyAsk && !S.keyShut ? 'on' : ''}" id="keybtn" title="${kc ? 'Key used in names and tags. Click to see the key check and change it' : 'Key from Mixed In Key (no key check yet)'}" ${kc ? '' : 'disabled'}>${esc(i.key)}${mk.key_by_andy ? ' ✓' : ''}</button></span>` : ''}
       <span id="tempotxt" class="mut"></span>
@@ -1429,6 +1442,7 @@ async function onSongbar(e) {
   const b = e.target.closest('button'); if (!b) return;
   if (b.id === 'typebtn') return pickType(b);
   if (b.id === 'feelbtn') return pickFeel(b);
+  if (b.id === 'introkbtn') return pickIntroKind(b);
   if (b.id === 'keybtn') { const open = !!$('#keypop'); S.keyOpen = !open; S.keyShut = open; buildTrack(); draw(); return; }
   if (b.id === 'keyshut') { S.keyOpen = false; S.keyShut = true; buildTrack(); draw(); return; }
   if (b.id === 'savemenu') { const c = $('#chglist'), o = !c.classList.contains('open'); c.classList.toggle('open', o); b.setAttribute('aria-expanded', o); return; }

@@ -255,6 +255,15 @@ class H(BaseHTTPRequestHandler):
                 elif f_ in ("straight", "swung"):
                     E.save_mark(s_, meter="4")
                 self._json({"ok": True, "feels": E.FEELS, "recount": recount})
+            elif u.path == "/api/song/intro":  # Andy 06:37: he notes what kind of intro a song has (and a free note)
+                s_ = E.rel_to_path(body["rel"]); k_ = body.get("kind")
+                if k_ is not None and k_ not in E.INTRO_KINDS:
+                    raise ValueError("unknown intro type")
+                kw = {"intro_kind": k_} if "kind" in body else {}
+                if "note" in body:
+                    kw["intro_note"] = (body.get("note") or "").strip()[:300] or None
+                E.save_mark(s_, **kw)
+                self._json({"ok": True, "kinds": E.INTRO_KINDS})
             elif u.path == "/api/song/key":
                 import keys
                 self._json(keys.pick(body["rel"], body["key"]))
