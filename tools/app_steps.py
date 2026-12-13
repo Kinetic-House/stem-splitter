@@ -207,11 +207,13 @@ def bar_patterns(y, sr, beats, downs):
     bar's beat-gap steadiness. Returns (bars [t], patterns [n x 48], loud [n], steady [n])."""
     mono = y.mean(axis=1)
     spec_env = []
+    fft = _fft()
+    full = fft.rfft(np.asarray(mono, np.float64))  # once, not once per band (timing test 2026-12-13: a 192 kHz song took 226 s here)
+    f = np.fft.rfftfreq(len(mono), 1 / sr)
     for lo, hi in BANDS:
-        sp = np.fft.rfft(mono)
-        f = np.fft.rfftfreq(len(mono), 1 / sr)
+        sp = full.copy()
         sp[(f < lo) | (f > hi)] = 0
-        spec_env.append(np.abs(np.fft.irfft(sp, len(mono))))
+        spec_env.append(np.abs(fft.irfft(sp, len(mono))))
     bars = [float(d) for d in downs]
     pats, loud, steady = [], [], []
     for i, d in enumerate(bars):
@@ -663,11 +665,22 @@ def warp_stems(folder, only=None, drm_from="drop", vt_from="first", pickup="next
         os.replace(tmp, lf)
 
 
+def _fft():
+    """scipy's FFT when it's there: numpy's takes ~40 s on a long song whose length has big prime factors (a
+    291 s file at 192 kHz = 19 x 631 x 4663 samples), scipy's ~3.5 s. Same transform, same results."""
+    try:
+        import scipy.fft as sfft
+        return sfft
+    except Exception:  # noqa: BLE001
+        return np.fft
+
+
 def _band(mono, sr, lo, hi):
-    sp = np.fft.rfft(mono)
+    fft = _fft()
+    sp = fft.rfft(np.asarray(mono, np.float64))
     f = np.fft.rfftfreq(len(mono), 1 / sr)
     sp[(f < lo) | (f > hi)] = 0
-    return np.fft.irfft(sp, len(mono))
+    return fft.irfft(sp, len(mono))
 
 
 def bar_phase(y, sr, beats):
