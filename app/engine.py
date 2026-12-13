@@ -1032,7 +1032,7 @@ def bar_count(song: Path, beats, downs=None) -> dict:
     return out
 
 
-RESTART = {"before": 4, "after": 4, "agree": 0.08}  # bars the old/new 1 must hold; how much kick+bass must favour it
+RESTART = {"before": 4, "after": 4, "agree": 0.08, "steady": 0.15}  # bars the old/new 1 must hold; how much kick+bass must favour it
 
 
 def find_restart(song: Path, beats, downs, n: int = 4):
@@ -1068,6 +1068,9 @@ def find_restart(song: Path, beats, downs, n: int = 4):
             continue
         if not all(near(x, n) for x in g[k - A:k]) or not all(near(x, n) for x in g[k + 1:k + 1 + B]):
             continue
+        around = b[(b >= d[k - 1] - 0.1 * T) & (b <= d[k + 2] + 0.1 * T)]  # gate 2026-12-13: rubato ballads and split beats
+        if len(around) < 3 or np.any(np.abs(np.diff(around) / T - 1) > RESTART["steady"]):  # tripped it; the beats around a real
+            continue  # restart stay steady (all within 15% of the song's beat)
         t_new = float(d[k + 1])
         new1 = [at(t) for t in d[k + 1:k + 1 + B]]
         old1 = [at(d[k] + n * T * (j + 1)) for j in range(B)]  # where the old count's 1s would fall

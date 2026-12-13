@@ -154,6 +154,9 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .card p{margin:0;color:#8f8f8f;font-size:11px}
 .card.wide label{grid-template-columns:minmax(0,1fr) 150px}
 .ex{font:11px/1.6 ui-monospace,Menlo,monospace;color:#ffd27a;background:#222;border-radius:3px;padding:6px;white-space:pre-wrap}
+#lsearch{display:flex;align-items:center;gap:4px;flex:0 1 200px;min-width:120px;background:#1e1e1e;border:1px solid #3a3a3a;border-radius:3px;padding:0 4px 0 6px;color:#8a8a8a;height:24px}
+#lsearch:focus-within{border-color:#bdbdbd;color:#ddd}#lsearch input{flex:1;min-width:0;background:none;border:0;color:#e6e6e6;font:12px system-ui;outline:none;height:22px}
+#lsearch input::-webkit-search-cancel-button{display:none}#lsearch button{background:none;border:0;color:#9a9a9a;cursor:pointer;font-size:11px;padding:0 2px}#lsearch button:hover{color:#fff}
 #toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#333;border:1px solid #555;color:#eee;padding:8px 14px;border-radius:4px;display:none;z-index:50;max-width:80vw}
 </style>
 </head>
@@ -278,7 +281,24 @@ $('#files').addEventListener('click', (e) => {
 
 // ---------- prep tray ----------
 const tray = $('#tray');
-const COG = document.getElementById('cog');  // the Settings button lives in the song list's toolbar
+const COG = document.getElementById('cog');
+// ADR 0080: library search. One box, built once so typing survives the list's redraws; not saved across reloads.
+const fold = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const SEARCH = (() => { const w = document.createElement('span'); w.id = 'lsearch';
+  w.innerHTML = `<svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="6.5" cy="6.5" r="4.8"/><path d="M10.2 10.2L15 15"/></svg><input id="lsq" type="search" placeholder="Search…" aria-label="Search this folder (⌘F)" title="Artist, title, key or tag in this folder (⌘F). Esc clears." autocomplete="off" spellcheck="false"><button id="lsx" aria-label="Clear search" title="Clear (Esc)">✕</button>`;
+  const q = w.querySelector('input'), x = w.querySelector('button');
+  const upd = () => { S.lq = q.value; x.style.visibility = q.value ? 'visible' : 'hidden'; renderTray(); };
+  q.addEventListener('input', upd); x.addEventListener('click', () => { q.value = ''; upd(); q.focus(); });
+  q.addEventListener('keydown', (e) => { e.stopPropagation();
+    if (e.key === 'Escape') { e.preventDefault(); if (q.value) { q.value = ''; upd(); } else q.blur(); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); const r = tray.querySelector('.lrow[data-rel]'); q.blur(); if (r) { setPanel($('#lib')); setLibSel(r.dataset.rel); } }
+    else if (e.key === 'Enter') e.preventDefault(); });
+  x.style.visibility = 'hidden'; return w; })();
+addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && (e.key === 'f' || e.key === 'F')) { const q = SEARCH.querySelector('input'); if (!q.isConnected) return; e.preventDefault(); e.stopImmediatePropagation(); q.focus(); q.select(); } }, true);
+function libMatch(d, words) { // every word must match somewhere; a key-shaped word (Am, C#m, Bb) matches the Key exactly or a whole word
+  const hay = fold([d.artist, d.title, (d.tags || []).join(' ')].join(' ')), key = fold(d.key), toks = hay.split(/[^a-z0-9#]+/);
+  return words.every((w) => /^[a-g][#b]?m?$/.test(w) ? key === w || toks.includes(w) : hay.includes(w) || key === w); }
+function libShown() { const lib = S.lib || [], words = fold(S.lq).split(/\s+/).filter(Boolean); return words.length ? lib.filter((d) => libMatch(d, words)) : lib; }  // the Settings button lives in the song list's toolbar
 tray.addEventListener('dragover', (e) => { e.preventDefault(); tray.classList.add('over'); });
 tray.addEventListener('dragleave', () => tray.classList.remove('over'));
 tray.addEventListener('drop', async (e) => {
@@ -302,7 +322,7 @@ function songState(x) { // which filter tab a song belongs to
   return 'ready';
 }
 const startable = (r) => { const x = trayOf(r); return !x || (['waiting', 'failed'].includes(x.st) || (x.st === 'done' && (S.settings || {}).keepDone === 'Off')) && !isDamaged(x); };
-function startRels() { const lib = (S.lib || []).map((d) => d.rel); const t = lib.filter((r) => (S.ticked || new Set()).has(r)); return (t.length ? t : lib).filter(startable); }
+function startRels() { const lib = (S.lib || []).map((d) => d.rel); const t = libShown().map((d) => d.rel).filter((r) => (S.ticked || new Set()).has(r)); /* ticks count only on shown songs (ADR 0080) */ return (t.length ? t : lib).filter(startable); }
 function stepCell(x, k, raw) {
   const c = (cls, txt, tip) => raw ? [cls, txt, tip] : `<span class="sc ${cls}" title="${tip}">${txt}</span>`, name = { grid: 'Grid', split: 'Split', drop: 'Drop', clips: 'Clips', name: 'Name' }[k];
   if (!x) return c('', '·', name + ': not started');
@@ -320,7 +340,7 @@ const unsure = (x) => ['hard', 'check'].includes(pileOf(x));
 const pileWhy = (x) => (x.pile_why && x.pile_why.length ? x.pile_why : x.flags || []).join('; ');
 function renderTray() {
   S.trayMap = Object.fromEntries(S.tray.map((x) => [x.rel, x]));
-  const lib = S.lib || [], run = S.job.running, tick = S.ticked || (S.ticked = new Set());
+  const lib = libShown(), run = S.job.running, tick = S.ticked || (S.ticked = new Set());
   const cnt = { all: lib.length, waiting: 0, answer: 0, easy: 0, ready: 0, failed: 0, damaged: 0, running: 0, auto: 0 };
   cnt.problems = 0; lib.forEach((d) => { const x = trayOf(d.rel); const ss = songState(x); cnt[ss]++; if (ss === 'failed' || ss === 'damaged') cnt.problems++; if (x && x.auto) cnt.auto++; if (x && x.teachq) cnt.teachq++; });
   if (['hard', 'check', 'questions'].includes(S.lfilter)) S.lfilter = 'answer';
@@ -332,7 +352,7 @@ function renderTray() {
   if (S.lsort) { const [k, dir] = S.lsort; rows = rows.slice().sort((a, b) => { const va = k === 'pile' ? pileRank(a) : a[k] ?? '', vb = k === 'pile' ? pileRank(b) : b[k] ?? ''; return (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) * dir; }); }
   const nStart = startRels().length, nTicked = lib.filter((d) => tick.has(d.rel)).length;
   const tab = (k, label, cls = '') => (k === 'all' || cnt[k] || F === k || k === 'answer' || k === 'easy' || k === 'ready') ? `<button class="ltab ${cls} ${F === k ? 'on' : ''}" data-f="${k}" aria-pressed="${F === k}">${label}<b>${cnt[k]}</b></button>` : '';
-  const key = JSON.stringify([S.folder, F, S.lsort, S.qs && JSON.stringify([S.qs.busy, S.qs.order, S.easyScore]), rows.map((d) => d.rel), rows.map((d) => trayOf(d.rel)), [...tick], S.song, run, S.libLoading]);
+  const key = JSON.stringify([S.lq, S.folder, F, S.lsort, S.qs && JSON.stringify([S.qs.busy, S.qs.order, S.easyScore]), rows.map((d) => d.rel), rows.map((d) => trayOf(d.rel)), [...tick], S.song, run, S.libLoading]);
   if (key === S.trayKey) return renderJob(); S.trayKey = key;
   const sc = tray.querySelector('.lbody'), top = sc ? sc.scrollTop : 0, oldMini = {};
   tray.querySelectorAll('canvas.mini').forEach((c) => { oldMini[c.dataset.mini] = c; });
@@ -345,8 +365,9 @@ function renderTray() {
   const cw = colW();
   S.reasonW = Math.max(70, ...rows.map((d) => textW(whyText(trayOf(d.rel))) + 14));
   const cols = colsFor(cw);
+  const lsq = SEARCH.querySelector('input'), lsFocus = document.activeElement === lsq, lsSel = [lsq.selectionStart, lsq.selectionEnd];
   tray.innerHTML = `<div id="tbar" style="display:flex;align-items:center;gap:10px;padding:9px 12px;flex-wrap:wrap;position:relative">
-    <div class="ltabs" role="group" aria-label="Show">${tab('all', 'All')}${tab('waiting', 'Waiting')}${tab('answer', 'To answer', 'warn')}${tab('easy', 'Easy')}${tab('ready', 'Confirmed')}${tab('problems', 'Problems', 'bad')}${tab('auto', 'Re-fixed', 'fill')}</div>${S.qs && S.qs.busy && S.qs.busy.running ? `<span class="mut" style="font-size:12px">${esc(S.qs.busy.step || 'Working')}${S.qs.busy.total ? ` (${S.qs.busy.done}/${S.qs.busy.total})` : ''}…</span>` : ''}${F === 'answer' && S.qs && S.qs.fix ? `<button class="tb go" id="qfixopen" title="What the app learned from your answers">See what it learned</button>` : ''}
+    <span id="lsslot"></span><div class="ltabs" role="group" aria-label="Show">${tab('all', 'All')}${tab('waiting', 'Waiting')}${tab('answer', 'To answer', 'warn')}${tab('easy', 'Easy')}${tab('ready', 'Confirmed')}${tab('problems', 'Problems', 'bad')}${tab('auto', 'Re-fixed', 'fill')}</div>${S.qs && S.qs.busy && S.qs.busy.running ? `<span class="mut" style="font-size:12px">${esc(S.qs.busy.step || 'Working')}${S.qs.busy.total ? ` (${S.qs.busy.done}/${S.qs.busy.total})` : ''}…</span>` : ''}${F === 'answer' && S.qs && S.qs.fix ? `<button class="tb go" id="qfixopen" title="What the app learned from your answers">See what it learned</button>` : ''}
     <div style="flex:1"></div>
     ${F === 'easy' && S.easyScore ? `<span class="mut" style="font-size:11px" title="Songs you marked yourself that the app had put in Easy: right = its Drop was on your beat">${S.easyScore.of ? `Easy was right on ${S.easyScore.right} of ${S.easyScore.of} songs you marked` : 'No songs you marked are in Easy yet'}</span>` : ''}
     ${F === 'easy' && rows.length && !run ? `<button class="tb" id="confirmeasy" title="Confirms every Easy song in this list at once (their fill and tonA/tonB loops get cut). Skim or preview a few first.">Confirm all Easy (${rows.length})</button>` : ''}
@@ -357,12 +378,15 @@ function renderTray() {
     <button class="tb" id="moretools" aria-label="More" title="Update to today's Drop, Find loops, Check keys, Export batch, Clear, Damaged list" style="min-width:30px">⋯</button></span></div>
     <div class="lbody" style="flex:1 1 auto;overflow:auto;--cols:${cols};--minw:${colMin(cw)}px">
     <div class="lrow lhead"><span><input type="checkbox" id="tickall" ${allOn ? 'checked' : ''} aria-label="Tick all shown"></span><span class="pvh"><span class="pvin"><span title="Click a waveform to hear from that bar with the click. With the library framed: Space plays every marker, the pad keys (Q W E R / A S D F / Z X C V) play one, ↑ ↓ other song, 1 / 2 back / ahead 30 s, Esc stops.">Preview</span></span></span><span>Load</span>${hd('artist', 'Artist')}${hd('title', 'Title')}${hd('key', 'Key')}${hd('bpm', 'BPM')}<span class="sh" title="Beats and bars found">Grid</span><span class="sh" title="Stems made">Split</span><span class="sh" title="Drop found (CHECK = needs your answer)">Drop</span><span class="sh" title="Warps and clips written">Clips</span><span class="sh" title="Exported with final names">Name</span><span id="reasonhd" data-sort="pile" title="The song's first open question. Click to sort: very unsure first">Question${S.lsort && S.lsort[0] === 'pile' ? (S.lsort[1] > 0 ? ' ▲' : ' ▼') : ''}</span><span style="position:relative">Tags<i class="colgrip" data-col="tags" title="Drag to resize"></i></span></div>
-    ${S.libLoading ? '<div class="empty">Loading…</div>' : !S.folder ? '<div class="empty">Pick a folder on the left.</div>' : !rows.length ? '<div class="empty">No songs here.</div>' : rows.map((d) => { const x = trayOf(d.rel);
+    ${S.libLoading ? '<div class="empty">Loading…</div>' : !S.folder ? '<div class="empty">Pick a folder on the left.</div>' : !rows.length ? (S.lq && S.lq.trim() ? `<div class="empty">No songs match "${esc(S.lq.trim())}" in this folder <button class="tb" id="lsclear">Clear</button></div>` : '<div class="empty">No songs here.</div>') : rows.map((d) => { const x = trayOf(d.rel);
       return `<div class="lrow ${S.song === d.rel ? 'cur' : ''} ${S.libRel === d.rel ? 'lsel' : ''} ${S.pv && S.pv.rel === d.rel ? 'pvrow' : ''}" data-rel="${esc(d.rel)}" title="${esc(d.name)}"><span><input type="checkbox" data-tick="${esc(d.rel)}" ${tick.has(d.rel) ? 'checked' : ''} aria-label="Tick ${esc(d.title)}"></span><span class="pvc"><canvas class="mini" data-mini="${esc(d.rel)}" title="Click to hear from this bar · Space: hear every marker · pad keys: that marker"></canvas></span><span class="lkcell"><button class="tb ldbtn" title="Load this song into the waveform view (Enter)">Load</button><button class="lkbtn ${d.locked ? 'on' : ''}" data-lock="${esc(d.rel)}" title="${d.locked ? 'Locked: nothing can change it. Click (or L) to unlock' : 'Lock this song (L)'}" aria-label="Lock">${lockSvg(d.locked)}</button></span><span title="${esc(d.artist)}">${esc(d.artist)}</span><span title="${esc(d.title)}">${esc(d.title)}</span><span>${d.key ? `<span class="key">${esc(d.key)}</span>` : ''}</span><span class="bpm">${d.bpm ? (+d.bpm).toFixed(1) : ''}</span>${STEPS.map((k) => stepCell(x, k)).join('')}<span title="${esc(x ? (x.flags || []).join('\n') : '')}">${why(x)}</span><span class="tags" title="${esc((d.tags || []).join(', '))}">${esc((d.tags || []).join(' · '))}</span></div>`; }).join('')}</div>`;
   tray.querySelectorAll('canvas.mini').forEach((c) => { const o = oldMini[c.dataset.mini]; if (o) { c.replaceWith(o); delete oldMini[c.dataset.mini]; } });
   for (const k in oldMini) miniIO.unobserve(oldMini[k]);
   const nb = tray.querySelector('.lbody'); if (nb) nb.scrollTop = top;
   const cs = tray.querySelector('#cogslot'); if (cs) cs.replaceWith(COG);
+  const ls = tray.querySelector('#lsslot'); if (ls) ls.replaceWith(SEARCH);
+  if (lsFocus) { lsq.focus(); try { lsq.setSelectionRange(lsSel[0], lsSel[1]); } catch (x) {} } // typing survives the redraw
+  const lc = tray.querySelector('#lsclear'); if (lc) lc.onclick = () => SEARCH.querySelector('#lsx').click();
   placeLoopsBtn(); fitCols();
   drawMinis(); scanRows();
   renderJob();
@@ -1634,8 +1658,10 @@ function labelMarker(k, kind) {
   S.edit.intro_time = S.warp[k][1]; S.edit.intro = kind; S.dirty = true; S.sel = 'w' + k; draw(); updateHdr();
 }
 function set111(k) {
-  const d = S.warp[k][0]; if (!d) return;
-  S.warp = S.warp.map((m) => [Math.round((m[0] - d) * 1000) / 1000, m[1]]); S.edit.markers = true; S.edit.drop = S.warp[k][1]; S.dirty = true;
+  let d = S.warp[k][0]; if (!d) return;
+  // a new 1 within ~0.05 beat of the old grid's beat shifts everything by whole beats, so the old markers stay on whole beats (Dark and Lovely, 2026-12-13)
+  if (Math.abs(d - Math.round(d)) < 0.05) d = Math.round(d);
+  S.warp = S.warp.map((m, i) => [i === k ? 0 : Math.round((m[0] - d) * 1000) / 1000, m[1]]); S.edit.markers = true; S.edit.drop = S.warp[k][1]; S.dirty = true;
   // Starts, Ends and the loop keep their audio position (as in Live): only their beat numbers change
   const mm = M(), sh = (o) => Object.fromEntries(Object.entries(o || {}).map(([t, b]) => [t, b - d]));
   if (mm.starts) { S.edit.starts = sh(mm.starts); delete S.edit.starts.ful; } // Live moves the Start to the new 1.1.1 if (mm.ends) S.edit.ends = sh(mm.ends); if (mm.loop) S.edit.loop = [mm.loop[0] - d, mm.loop[1] - d];
@@ -2289,7 +2315,7 @@ async function loadPred() { if (!S.song || S.predBusy === S.song || (S.pred && S
 // Confirm every Easy song in the list at once
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('#confirmeasy'); if (!b) return;
-  const rels = (S.lib || []).map((d) => d.rel).filter((r) => songState(trayOf(r)) === 'easy');
+  const rels = libShown().map((d) => d.rel).filter((r) => songState(trayOf(r)) === 'easy'); // only the shown songs (ADR 0080)
   if (!rels.length) return;
   if (!confirm(`Confirm all ${rels.length} Easy song${rels.length === 1 ? '' : 's'}? Their fill and tonA/tonB loops get cut.`)) return;
   b.disabled = true; await api('/api/confirm-easy', { rels });
