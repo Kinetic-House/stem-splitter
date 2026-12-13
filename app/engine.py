@@ -28,7 +28,7 @@ ROOT = Path(os.environ.get("STEMAPP_ROOT", "/Volumes/Andy 4TB/Music Stems"))
 STATE = Path(os.environ.get("STEMAPP_STATE", Path.home() / "Documents" / "Stem Extractor" / "state" / "app"))
 MODAL = os.environ.get("STEMAPP_MODAL", str(Path.home() / "Documents" / "Stem Extractor" / "app" / ".venv" / "bin" / "modal"))
 AUDIO = {".flac", ".wav"}
-STEM_TAG = re.compile(r" \((drm|vox|ton|loop1|loop2|tonA|tonB|ful|fill|perc|bgv)\)$")
+STEM_TAG = re.compile(r" \((drm|vox|ton|loop1|loop2|tonA|tonB|ful|fill|perc|bgv)( [A-Za-z0-9 \-]+)?\)$")  # "(drm Chorus 1)" = a part loop (Push 2 design)
 TYPES = ("drm", "ton", "vox", "fill")
 LOCK = threading.RLock()
 
@@ -555,7 +555,7 @@ def tray_view():
                 import earn
                 x["fills_open"] = earn.asks(x, "fills", mm)
             x["cut_ready"] = bool(mm and mm.get("confirmed") and not (x["fills_open"] or x["loops_open"])
-                                  and (mm.get("fills") or mm.get("secA") or mm.get("secB")) and not mm.get("cut_at"))
+                                  and (mm.get("fills") or mm.get("secA") or mm.get("secB") or mm.get("loops")) and not mm.get("cut_at"))
         except Exception:  # noqa: BLE001
             x["feel"] = None
     _TRAY_VIEW.update(key=key, t=t)
@@ -1897,7 +1897,9 @@ def _save_song(rel: str, edit: dict):
     song = rel_to_path(rel)
     asd = song.with_name(song.name + ".asd")
     fields = {k: edit[k] for k in ("intro", "intro_time", "intro_beat", "pickup_time", "pickup_beat", "starts", "ends", "drums_from", "vt_from", "pickup", "start_db", "fill",
-                                   "loop", "loop_on", "launch", "quant", "quant_all", "velocity", "secA", "secB", "section", "fills", "parts", "from") if k in edit}
+                                   "loop", "loop_on", "launch", "quant", "quant_all", "velocity", "secA", "secB", "section", "fills", "parts", "from", "loops") if k in edit}
+    if "loops" in edit:
+        fields["cut_at"] = None  # new or moved part loops wait for the one-button cut again
     if "parts" in edit:
         fields["parts_by_andy"] = True
     elif "drop" in edit and not load_marks(song.parent).get(song.stem, {}).get("parts_by_andy"):
@@ -2397,7 +2399,71 @@ def cut_regions(song: Path) -> None:
         cut_sections(song, keep_spans=True)
     except Exception as e:  # noqa: BLE001
         _log(f"{song.name}: loop1/loop2 cut skipped ({e})")
+    try:
+        cut_part_loops(song)
+    except Exception as e:  # noqa: BLE001
+        _log(f"{song.name}: part loop cuts skipped ({e})")
     save_mark(song, cut_at=time.strftime("%Y-%m-%d %H:%M"))
+
+
+LOOP_STEMS = ("ful", "drm", "ton", "vox")
+
+
+def _safe_part(name: str) -> str:
+    return re.sub(r"[^A-Za-z0-9 \-]", "", str(name or "")).strip() or "Part"
+
+
+def cut_part_loops(song: Path) -> list:
+    """Push 2 design (Andy 2026-12-13 22:40): a loop per part per stem (marks.loops [{b, bars, stem, part}], beats
+    from the 1.1.1). Each is cut from ITS row's stem, e.g. "<name> (drm Chorus 1).flac", with the full song's warp
+    map cut to the piece and that stem's clip settings, looping its bars. Files of loops that were removed go."""
+    import soundfile as sf
+    import numpy as np
+    g = read_asd(song)
+    m = load_marks(song.parent).get(song.stem, {})
+    if not g or len(g.get("markers") or []) < 2 or not m.get("confirmed"):
+        return []
+    mk_full = g["markers"]
+    bs = np.array([x[0] for x in mk_full], float); ts = np.array([x[1] for x in mk_full], float)
+
+    def time_at(b):
+        if b <= bs[0]:
+            return ts[0] + (b - bs[0]) * (ts[1] - ts[0]) / (bs[1] - bs[0])
+        if b >= bs[-1]:
+            return ts[-1] + (b - bs[-1]) * (ts[-1] - ts[-2]) / (bs[-1] - bs[-2])
+        return float(np.interp(b, bs, ts))
+    made, keep = [], set()
+    for lp in m.get("loops") or []:
+        typ = lp.get("stem")
+        src = song if typ == "ful" else stem_path(song, typ)
+        if typ not in LOOP_STEMS or not src or lp.get("b") is None:
+            continue
+        b0 = float(lp["b"]); b1 = b0 + 4 * max(1, int(round(float(lp.get("bars") or 8))))
+        a, b = time_at(b0), time_at(b1)
+        info = sf.info(str(src))
+        if a < 0 or b > info.duration + 0.05:
+            continue
+        y, sr = sf.read(str(src), start=int(a * info.samplerate), stop=int(b * info.samplerate), always_2d=True)
+        out_dir = (stem_path(song, "ton") or stem_path(song, "drm") or src).parent  # beside the stems, never among the songs
+        dest = out_dir / f"{base_name(song)} ({typ} {_safe_part(lp.get('part'))}).flac"
+        keep.add(dest.name)
+        sf.write(str(dest), y, sr, subtype="PCM_24", format="FLAC")
+        asd = dest.with_name(dest.name + ".asd")
+        if asd.exists():
+            asd.unlink()
+        mk, _ = _fp().derive_markers(mk_full, a, b, a)
+        clip = {**clip_settings(song.parent, song.stem, typ), "loop_on": True, "loop_start_beat": mk[0][0], "loop_end_beat": mk[-1][0]}
+        _fp().write_one(dest, mk, "Beats" if typ == "drm" else "ComplexPro", mk[0][0], mk[-1][0], clip=clip)
+        _ledger_mark(song, str(dest.relative_to(song.parent)), asd)
+        made.append(dest.name)
+    for old in m.get("loops_cut") or []:  # loops Andy removed since the last cut: their files go
+        if old not in keep:
+            for d in {song.parent, *(p.parent for p in [stem_path(song, t) for t in ("drm", "ton", "vox")] if p)}:
+                for f in (d / old, d / (old + ".asd")):
+                    if f.exists():
+                        f.unlink()
+    save_mark(song, loops_cut=sorted(keep))
+    return made
 
 
 def regions_open(m: dict) -> tuple:

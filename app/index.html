@@ -189,6 +189,11 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #settings .pnav{background:#222;border-right:1px solid #111;padding:8px 0;overflow:auto}#settings .pscope{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#777;padding:10px 14px 4px}
 #settings .pnb{display:block;width:100%;text-align:left;background:none;border:0;color:#bbb;font:13px system-ui;padding:6px 14px;cursor:pointer}#settings .pnb:hover{background:#2e2e2e;color:#fff}#settings .pnb.on{background:#3d5a80;color:#fff}
 #settings .pbody{overflow:auto;padding:14px 18px}#settings .pbody>.card{display:none;max-width:560px;background:none;border:0;padding:0;box-shadow:none}#settings .pbody>.card.on{display:block}
+/* Push 2 design: the Pads pop-out mirrors the 8x8 grid */
+#wavewrap>#pads{width:auto;display:block;padding:6px}#pads .pgrid{display:grid;grid-template-columns:repeat(8,34px);grid-auto-rows:26px;gap:3px}
+#pads .pc{border:1px solid #000;border-radius:3px;font:600 8.5px/1.05 system-ui;color:#111;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden;cursor:pointer;padding:0 1px;background:#303030}
+#pads .pc.dim{filter:brightness(.45) saturate(.7)}#pads .pc.off{background:#2a2a2a;cursor:default}#pads .pc.ring{box-shadow:inset 0 0 0 2px #fff}#pads .pc.now{outline:2px solid #fff;outline-offset:-1px}#pads .pc:active{filter:brightness(1.3)}
+#pads .phd{display:flex;gap:6px;align-items:center;margin-bottom:5px;font:11px system-ui;color:#aaa}#pads .phd .tb{font-size:11px;padding:1px 8px}#pads .phd .mut{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 </head>
 <body>
@@ -244,7 +249,7 @@ function toast(msg, ms = 4000) { const t = $('#toast'); t.textContent = msg; t.s
 const LABC = { drop: '#111111', intro: '#f0f0f0', pickup: '#9a9a9a', section: '#f5a142' }; // warp marker label colours (Andy 2026-12-11)
 // song parts (Andy 2026-12-13 18:23-18:58): every part start gets a named tab; the part after 1.1.1 is the Section
 const PART_NAMES = ['Intro', 'Verse', 'Pre-chorus', 'Chorus', 'Post-chorus', 'Bridge', 'Instrumental', 'Breakdown', 'Build-up', 'Outro', 'Groove A', 'Groove B', 'Groove C'];
-const PARTC = { Intro: '#e8e8e8', Verse: '#6fa8dc', 'Pre-chorus': '#9fc5e8', Chorus: '#e06666', 'Post-chorus': '#ea9999', Bridge: '#b48cff', Instrumental: '#93c47d', Breakdown: '#76a5af', 'Build-up': '#ffd966', Outro: '#a0a0a0', 'Groove A': '#b6d7a8', 'Groove B': '#f6b26b', 'Groove C': '#c27ba0' };
+const PARTC = { Intro: '#c9c9c9', Verse: '#3fb6b0', 'Pre-chorus': '#9b8cff', Chorus: '#e040c8', 'Post-chorus': '#f08ce0', Bridge: '#ff8a3d', Instrumental: '#3fd0ff', Breakdown: '#a0703c', 'Build-up': '#b8e04a', Outro: '#7a7a8a', 'Groove A': '#2e9c7a', 'Groove B': '#5ad49a', 'Groove C': '#1f6f8f' };  // Push 2 design (Andy 2026-12-13 22:40): same colours on the pads and the parts band
 function partMenuItems(at) { // a part's menu: its name, move/remove its start, or start a new part on the nearest 1
   const ps = partsNow(), labs = partLabels(ps), bl = barLen(), b1 = Math.round(at / bl) * bl, items = [];
   const i = ps.reduce((acc, p, j) => (p.b <= at + 1e-6 ? j : acc), -1);
@@ -1585,6 +1590,7 @@ function regions() {
   for (const f of fillsNow()) if (!f.removed) out.push({ id: 'f' + f.kind, kind: f.kind, b0: beatAt(+f.t[0]), b1: beatAt(+f.t[1]), c: '#ff7aa2', label: fillTag(f.kind), guess: f.by !== 'andy' });
   for (const [k, lab] of SEC_BOX) { const v = m[k] !== undefined ? m[k] : p[k], mine = S.edit[k] !== undefined || m.sec_by_andy;
     if (v) out.push({ id: k, b0: +v[0], b1: +v[1], c: k === 'secA' ? '#ffa400' : '#ffe36a', label: lab, guess: !mine && m[k] == null }); }
+  loopsNow().forEach((l, i) => out.push({ id: 'L' + i, b0: +l.b, b1: +l.b + barLen() * (+l.bars || 8), c: TAGC[l.stem] || '#ccc', label: `${l.stem} ${l.part || 'loop'}` }));  // a loop per part per stem (Push 2 design)
   return out;
 }
 function setFill(oldKind, b0, b1) { // a region Andy set: his replaces the app's of the same type (item 21)
@@ -1595,7 +1601,11 @@ function setFill(oldKind, b0, b1) { // a region Andy set: his replaces the app's
   if (b0 != null) fs.push({ kind, t: [+secAt(b0).toFixed(4), +secAt(b1).toFixed(4)], by: 'andy' });
   S.edit.fills = fs.sort((a, c) => a.t[0] - c.t[0]); S.dirty = true; return kind;
 }
-function setRegion(id, b0, b1) { if (id[0] === 'f') return 'f' + setFill(id.slice(1), b0, b1); S.edit[id] = b0 == null ? null : [b0, b1]; S.dirty = true; return id; }
+function loopsNow() { return (S.edit && S.edit.loops) || (S.info && S.info.mark && S.info.mark.loops) || []; }
+function setLoops(ls) { S.edit.loops = ls; S.dirty = true; }
+function setRegion(id, b0, b1) { if (id[0] === 'f') return 'f' + setFill(id.slice(1), b0, b1);
+  if (id[0] === 'L') { const i = +id.slice(1), ls = loopsNow().slice(); if (!ls[i]) return id; if (b0 == null) { ls.splice(i, 1); setLoops(ls); return null; }
+    const bl = barLen(), a = Math.round(b0 / bl) * bl; ls[i] = { ...ls[i], b: a, bars: Math.max(1, Math.round((b1 - b0) / bl)) }; setLoops(ls); return id; } S.edit[id] = b0 == null ? null : [b0, b1]; S.dirty = true; return id; }
 function regionAt(x, w) { const rs = regions(); for (const g of rs) { const a = beatToX(g.b0, w), b = beatToX(g.b1, w); if (Math.abs(x - a) < 6) return [g, 0]; if (Math.abs(x - b) < 6) return [g, 1]; }
   for (const g of rs) { const a = beatToX(g.b0, w), b = beatToX(g.b1, w); if (x > a && x < b) return [g, 2]; } return null; }
 function launchOf(tag) { return (M().launch || {})[tag] || ((S.settings.launch || {})[tag]) || (tag === 'fill' ? 'Gate' : 'Trigger'); }
@@ -1805,7 +1815,7 @@ addEventListener('keydown', (e) => {
 }, true);
 function setPadsOpen(on) { S.padsOpen = on; const p = $('#pads'), b = $('#padsbtn'); if (p) p.classList.toggle('open', on); if (b) { b.classList.toggle('on', on); b.setAttribute('aria-expanded', on); } }
 document.addEventListener('click', (e) => { if (e.target.closest('#padsbtn')) setPadsOpen(!S.padsOpen); });
-function renderPads() { const el = $('#pads'); if (!el) return; el.classList.toggle('open', !!S.padsOpen); const h = padsHtml(); if (el._h !== h) { el.innerHTML = h; el._h = h; } }
+function renderPads() { const el = $('#pads'); if (!el) return; el.classList.toggle('open', !!S.padsOpen); const h = PUSH.html(); PUSH.leds(); if (el._h !== h) { el.innerHTML = h; el._h = h; } }
 document.addEventListener('click', (e) => { const b = e.target.closest('.pad[data-pad]'); if (!b) return; if (e.metaKey && e.altKey) padSet(b.dataset.pad); else padHit(b.dataset.pad); });
 function introBeat() { const m = Object.assign({}, S.info.mark || {}, S.edit); if (m.intro_time == null || m.intro === 'none' || m.intro === 'pickup') return null; return beatAt(m.intro_time); }
 function pickupBeat() { const m = Object.assign({}, S.info.mark || {}, S.edit); return m.pickup_time == null ? null : beatAt(m.pickup_time); }
@@ -2728,6 +2738,176 @@ document.addEventListener('click', async (e) => {
   toast(`Confirming ${rels.length} Easy song${rels.length === 1 ? '' : 's'} in the background…`, 6000);
   setTimeout(refreshTray, 4000);
 });
+
+// ---------- Push 2 control (Andy 2026-12-13 22:40, app-specs/midi-push2-spec.md) ----------
+// Web MIDI (Chrome) with Push 2 in User mode. Rows from the top: 1-2 part names, 3 spare, 4 this song's parts (7 a page),
+// 5-8 the ful/drm/ton/vox rows (col 1 picks the stem, cols 2-8 = that stem's loop on each part; drm also holds fills).
+// The ▦ Pads pop-out shows the same grid (click = tap, ⇧-click = Record + tap, ⌥-click = Delete + tap).
+const PUSH = (() => {
+  const ROWS = ['ful', 'drm', 'ton', 'vox'], NAMES = PART_NAMES, P = { out: null, in: null, held: {}, partHeld: null, page: 0, selUsed: false, touch6: false };
+  const note = (r, c) => 36 + (7 - r) * 8 + c;  // Push 2: bottom-left pad is note 36, top-right 99
+  const at = () => (S.playing && S.playBeat != null ? S.playBeat : S.cursor ?? 0);
+  const nearest1 = (b) => { const bl = barLen(); return Math.round(b / bl) * bl; };
+  const parts = () => (S.info && S.warp ? partsNow() : []);
+  const pageParts = () => { const ps = parts(); P.page = Math.max(0, Math.min(P.page, Math.max(0, Math.ceil(ps.length / 7) - 1))); return ps.slice(P.page * 7, P.page * 7 + 7).map((p, j) => ({ p, i: P.page * 7 + j })); };
+  const partEnd = (i) => { const ps = parts(); return i + 1 < ps.length ? ps[i + 1].b : (S.full ? beatAt(S.full.dur) : ps[i].b + 32); };
+  const loopOn = (stem, i) => { const p = parts()[i]; if (!p) return -1; const e = partEnd(i); return loopsNow().findIndex((l) => l.stem === stem && +l.b >= p.b - 0.01 && +l.b < e - 0.01); };
+  const fillOn = (i) => { const p = parts()[i]; if (!p) return null; return fillsNow().find((f) => !f.removed && Math.abs(beatAt(+f.t[1]) - p.b) < 1.01) || null; };
+  const undoMark = () => { if (S.info) { S.undo.push(snapNow()); S.redo = []; } };
+  const redraw = () => { S.dirty = true; draw(); updateHdr(); renderStemCol(); };
+  const playFrom = (b) => { S.sel = 'cursor'; S.cursor = b; play(null, secAt(b)); draw(); };
+  function cell(r, c) {  // what each pad shows: {lab, col, lit, ring, now, tip}
+    if (r <= 1) { const nm = NAMES[r * 8 + c]; return nm ? { lab: ({ 'Pre-chorus': 'Pre-ch', 'Post-chorus': 'Post-ch', Instrumental: 'Instr', Breakdown: 'Break', 'Build-up': 'Build' })[nm] || nm, col: PARTC[nm], lit: true, tip: `${nm}: tap = a ${nm} starts on the 1 nearest the playhead · hold a part + tap = rename it` } : null; }
+    if (r === 2) return null;
+    const pp = pageParts();
+    if (r === 3) { if (c === 0) return parts().length > 7 ? { lab: `${P.page + 1}/${Math.ceil(parts().length / 7)}`, col: '#888', lit: true, tip: '◀ ▶ page the parts (7 a page)' } : null;
+      const x = pp[c - 1]; if (!x) return { lab: '', col: '#444', lit: false, tip: 'Empty: tap = start a new part at the playhead' };
+      const labs = partLabels(parts()), on = S.playBeat != null && S.playing && S.playBeat >= x.p.b && S.playBeat < partEnd(x.i);
+      return { lab: labs[x.i], col: PARTC[x.p.name] || '#ccc', lit: true, ring: Math.abs(x.p.b) < 0.01, now: on, tip: `${labs[x.i]}: tap = play from it (while held) · Record + tap = move its start here · Delete + tap = remove its start` }; }
+    const stem = ROWS[r - 4];
+    if (c === 0) return { lab: stem.toUpperCase(), col: TAGC[stem], lit: S.clip === stem, tip: `${stem}: show this stem (FUL = all)` };
+    const x = pp[c - 1]; if (!x) return { lab: '', col: '#333', lit: false };
+    const li = loopOn(stem, x.i), fl = stem === 'drm' ? fillOn(x.i) : null, labs = partLabels(parts());
+    if (li >= 0) return { lab: (fl ? 'loop+fill' : 'loop'), col: fl ? '#ff2b2b' : TAGC[stem], lit: true, tip: `${stem} loop on ${labs[x.i]}: tap = play it · Record + tap = move it here · Delete + tap = remove` };
+    if (fl) return { lab: 'fill', col: '#f2a0a0', lit: true, tip: `Fill into ${labs[x.i]}: tap = play it · Delete + tap = remove` };
+    return { lab: '', col: TAGC[stem], lit: false, tip: stem === 'drm' ? `Empty: tap = a drum loop on ${labs[x.i]} (or a fill into it when the playhead is in its last 2 bars before)` : `Empty: tap = a ${stem} loop on ${labs[x.i]}` };
+  }
+  function html() {
+    let h = `<div class="phd"><span class="mut">${P.out ? 'Push 2 connected (User mode)' : 'Push 2 not connected'}</span><button class="tb" id="pushconn" title="Connect Ableton Push 2 over MIDI (Chrome). Press User on the Push to hand it to the app.">${P.out ? 'Reconnect' : 'Connect Push'}</button></div><div class="pgrid">`;
+    for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) { const x = cell(r, c);
+      h += x ? `<button class="pc ${x.lit ? '' : 'dim'} ${x.ring ? 'ring' : ''} ${x.now ? 'now' : ''}" data-pr="${r}" data-pcc="${c}" style="background:${x.col}" title="${esc(x.tip || x.lab)}">${esc(x.lab)}</button>` : '<span class="pc off"></span>'; }
+    return h + '</div>';
+  }
+  // ----- pad taps -----
+  function press(r, c, mods = {}) {
+    if (!S.info || !S.warp) return toast('Open a song first.');
+    const rec = mods.rec ?? P.held.rec, del = mods.del ?? P.held.del, sel = mods.sel ?? P.held.sel; if (sel) P.selUsed = true;
+    const ps = parts(), labs = partLabels(ps), pp = pageParts();
+    if (r <= 1) { const nm = NAMES[r * 8 + c]; if (!nm) return; undoMark();
+      if (P.partHeld != null && ps[P.partHeld]) { setParts(ps.map((p, j) => (j === P.partHeld ? { ...p, name: nm, by: 'andy' } : p))); P.renamed = true; return toast(`${labs[P.partHeld]} is now a ${nm}`); }
+      const b = nearest1(at()), k = ps.findIndex((p) => Math.abs(p.b - b) < 0.01);
+      setParts(k >= 0 ? ps.map((p, j) => (j === k ? { ...p, name: nm, by: 'andy' } : p)) : ps.concat([{ b, name: nm, by: 'andy' }])); return toast(`${nm} starts at ${fmtBeat(b)}`); }
+    if (r === 2) return;
+    if (r === 3) { if (c === 0) { P.page = (P.page + 1) % Math.max(1, Math.ceil(ps.length / 7)); return renderPads(); }
+      const x = pp[c - 1];
+      if (!x) { const b = nearest1(at()); if (ps.some((p) => Math.abs(p.b - b) < 0.01)) return toast(`A part already starts at ${fmtBeat(b)}.`); undoMark(); const prev = ps.filter((p) => p.b < b).pop(); setParts(ps.concat([{ b, name: (prev || {}).name || 'Verse', by: 'andy' }])); return toast(`New part at ${fmtBeat(b)}`); }
+      if (del) { if (Math.abs(x.p.b) < 0.01) return toast("The 1.1.1's part stays (move the 1.1.1 instead)."); undoMark(); setParts(ps.filter((_, j) => j !== x.i)); return toast(`Removed the start of ${labs[x.i]}`); }
+      if (rec) { const b = nearest1(at()); if (Math.abs(x.p.b) < 0.01) return toast("The 1.1.1's part moves with the 1.1.1."); undoMark(); setParts(ps.map((p, j) => (j === x.i ? { ...p, b, by: 'andy' } : p))); return toast(`${labs[x.i]} now starts at ${fmtBeat(b)}`); }
+      P.partHeld = x.i; P.renamed = false; S.selPart = x.i;
+      if (sel) { S.sel = 'cursor'; S.cursor = x.p.b; draw(); updateHdr(); } else { P.gate = mods.mouse ? null : x.i; playFrom(x.p.b); } return; }
+    const stem = ROWS[r - 4];
+    if (c === 0) { S.clip = stem; S.view = stem === 'ful' ? 'Full' : S.view === 'Full' ? 'Lanes' : S.view; renderStemCol(); draw(); return renderPads(); }
+    const x = pp[c - 1]; if (!x) return;
+    const li = loopOn(stem, x.i), fl = stem === 'drm' ? fillOn(x.i) : null, bl = barLen();
+    if (li >= 0 || fl) {
+      if (del) { undoMark(); if (li >= 0) { const ls = loopsNow().slice(); ls.splice(li, 1); setLoops(ls); } else { S.edit.fills = fillsNow().filter((f) => f !== fl); } redraw(); return toast('Removed'); }
+      if (rec && li >= 0) { undoMark(); const ls = loopsNow().slice(); ls[li] = { ...ls[li], b: Math.min(nearest1(at()), partEnd(x.i) - bl) }; setLoops(ls); redraw(); return toast(`Loop moved to ${fmtBeat(ls[li].b)}`); }
+      const a = li >= 0 ? +loopsNow()[li].b : beatAt(+fl.t[0]), z = li >= 0 ? a + bl * (+loopsNow()[li].bars || 8) : beatAt(+fl.t[1]);
+      S.sel = 'rg'; S.selRegion = li >= 0 ? 'L' + li : 'f' + fl.kind; S.selRange = [a, z]; if (!sel) playFrom(a); else { S.cursor = a; draw(); } updateHdr(); return; }
+    undoMark();
+    const h = at(), pb = x.p.b;
+    if (stem === 'drm' && h < pb && h >= pb - 2 * bl) { const a = Math.max(pb - 2 * bl, Math.floor(h * 2) / 2);  // a fill from the playhead to the part's 1
+      const kind = fillKind(a); S.edit.fills = fillsNow().filter((f) => !(Math.abs(beatAt(+f.t[1]) - pb) < 1.01 && f.by !== 'andy')).concat([{ kind, t: [+secAt(a).toFixed(4), +secAt(pb).toFixed(4)], by: 'andy' }]).sort((p, q) => p.t[0] - q.t[0]);
+      redraw(); return toast(`Fill into ${labs[x.i]} from ${fmtBeat(a)}`); }
+    const len = (partEnd(x.i) - pb) / bl, bars = len >= 8 ? 8 : len >= 4 ? 4 : Math.max(1, Math.round(len));
+    setLoops(loopsNow().concat([{ b: pb, bars, stem, part: labs[x.i], by: 'andy' }]).sort((p, q) => p.b - q.b || ROWS.indexOf(p.stem) - ROWS.indexOf(q.stem)));
+    redraw(); toast(`${stem} loop on ${labs[x.i]} (${bars} bar${bars === 1 ? '' : 's'})`);
+  }
+  function release(r, c) { if (r === 3 && P.gate != null && pageParts()[c - 1] && pageParts()[c - 1].i === P.gate) { P.gate = null; if (S.playing) stop(); } if (r === 3) P.partHeld = null; }
+  // ----- buttons (Push 2 CC numbers) -----
+  const songs = () => libShown().map((d) => d.rel);
+  const goSong = (rel) => { if (rel) { setLibSel(rel); openSong(rel); } };
+  function selected() { if (S.sel === 'rg' && S.selRegion) return { kind: 'region', id: S.selRegion }; if (S.selPart != null && parts()[S.selPart]) return { kind: 'part', i: S.selPart }; return null; }
+  function moveSel(d) { const x = selected(); if (!x) return toast('Pick a loop, fill or part first.'); undoMark();
+    if (x.kind === 'part') { const ps = parts(); if (Math.abs(ps[x.i].b) < 0.01) return; setParts(ps.map((p, j) => (j === x.i ? { ...p, b: p.b + d, by: 'andy' } : p))); return; }
+    const g = regions().find((y) => y.id === x.id); if (!g) return; const id = setRegion(x.id, g.b0 + d, g.b1 + d); S.selRegion = id; S.selRange = [g.b0 + d, g.b1 + d]; redraw(); }
+  const ACT = {
+    48: (on) => { if (on) { P.held.sel = true; P.selUsed = false; } else { P.held.sel = false; if (!P.selUsed && $('#nextbtn')) $('#nextbtn').click(); } },  // Select: tap = Confirm
+    85: (on) => { if (!on) return; if (S.playing) stop(); else { P.playFrom = S.cursor; play(); } },  // Play
+    29: (on) => { if (!on) return; stop(); if (P.playFrom != null) { S.cursor = P.playFrom; draw(); updateHdr(); } },  // Stop Clip = Stop (back to where Play was pressed)
+    86: (on) => { P.held.rec = on; }, 118: (on) => { P.held.del = on; }, 110: (on) => { P.held.dev = on; },
+    119: (on) => on && undoStep(true), 9: (on) => on && toggleClick(),
+    44: (on) => { if (!on) return; const ps = parts(), b = at(), p = ps.filter((q) => q.b < b - 0.01).pop(); if (p) { S.selPart = ps.indexOf(p); S.cursor = p.b; if (S.playing) play(null, secAt(p.b)); draw(); updateHdr(); } },
+    45: (on) => { if (!on) return; const ps = parts(), b = at(), p = ps.find((q) => q.b > b + 0.01); if (p) { S.selPart = ps.indexOf(p); S.cursor = p.b; if (S.playing) play(null, secAt(p.b)); draw(); updateHdr(); } },
+    46: (on) => { if (!on) return; const l = songs(), i = l.indexOf(S.song); goSong(l[Math.max(0, i - 1)]); },
+    47: (on) => { if (!on) return; const l = songs(), i = l.indexOf(S.song); goSong(l[Math.min(l.length - 1, i + 1)]); },
+    62: (on) => { if (on) { S.cursor = at() - barLen(); if (S.playing) play(null, secAt(S.cursor)); draw(); updateHdr(); } },
+    63: (on) => { if (on) { S.cursor = at() + barLen(); if (S.playing) play(null, secAt(S.cursor)); draw(); updateHdr(); } },
+    55: (on) => { if (!on) return; const o = ((S.qs && S.qs.order) || []), i = o.indexOf(S.song); goSong(o[i > 0 ? i - 1 : 0]); },
+    54: (on) => { if (!on) return; const o = ((S.qs && S.qs.order) || []), i = o.indexOf(S.song); goSong(o[i + 1] || o[0]); },
+    3: (on) => { if (!on) return; const t = performance.now(); P.taps = (P.taps || []).filter((x) => t - x < 3000).concat([t]); if (P.taps.length < 4) return;
+      const d = (P.taps[P.taps.length - 1] - P.taps[0]) / (P.taps.length - 1), bpm = 60000 / d, song = S.info && S.info.bpm; const r = song ? bpm / song : 1;
+      toast(`Tapped ${bpm.toFixed(1)} BPM${song ? ` · song ${(+song).toFixed(1)}${r > 1.6 ? ' · try ×2' : r < 0.65 ? ' · try ÷2' : ''}` : ''}`, 3000); },
+    116: (on) => on && quantizeMarkers(),
+    117: (on) => { if (!on) return; const x = selected(); if (!x || x.kind !== 'region' || x.id[0] !== 'L') return toast('Pick a loop first.'); undoMark(); const i = +x.id.slice(1), ls = loopsNow().slice(); ls[i] = { ...ls[i], bars: (+ls[i].bars || 8) * 2 }; setLoops(ls); redraw(); toast(`Loop is ${ls[i].bars} bars`); },
+    111: (on) => { if (!on) return; const l = $('#lib'); if (l) l.style.display = l.style.display === 'none' ? '' : 'none'; },
+    // the row under the screen: 1.1.1, Pickup, -, -, answer 1, 2, 3, Neither
+    20: (on) => { if (!on || !S.warp) return; if (P.held.rec) { undoMark(); const b = at(); let k = S.warp.findIndex((m) => Math.abs(m[0] - b) < 0.05); if (k < 0) { addWarpAt(b); k = S.warp.findIndex((m) => Math.abs(m[0] - b) < 0.05); } if (k >= 0) { set111(k); autoGrid(); } return; } playFrom(0); },
+    21: (on) => { if (!on) return; if (P.held.rec) { undoMark(); return padSet('pickup'); } const pb = pickupBeat(); if (pb == null) return toast('No Pickup on this song: Record + Pickup sets one at the playhead.'); playFrom(pb); },
+    24: (on) => on && answer(0), 25: (on) => on && answer(1), 26: (on) => on && answer(2), 27: (on) => on && answer(3),
+    // the row above the screen: ÷2, ×2, Feel ◀, Feel ▶, Lock, WARP, Revert
+    102: (on) => on && $('#halfbtn') && $('#halfbtn').click(), 103: (on) => on && $('#dblbtn') && $('#dblbtn').click(),
+    104: (on) => on && feelStep(-1), 105: (on) => on && feelStep(1), 106: (on) => on && S.song && toggleLock(S.song),
+    107: (on) => { if (!on || !S.warp) return; if (P.held.rec) { undoMark(); return warpAtPlayhead(false); } const k = nearestWarp(); if (k < 0) return;
+      if (P.held.del) { if (S.warp.length <= 2 || S.warp[k][0] === 0) return toast('The 1.1.1 marker and the last two markers stay.'); undoMark(); S.warp = S.warp.filter((_, i) => i !== k); S.edit.markers = true; S.dirty = true; S.sel = 'cursor'; draw(); return; }
+      S.sel = 'w' + k; draw(); updateHdr(); },
+    108: (on) => on && revertSong(),
+  };
+  [[43, 1, false], [42, 1, true], [41, 0.5, false], [40, 0.5, true], [39, 0.25, false], [38, 0.25, true], [37, 0.125, false], [36, 0.125, true]].forEach(([cc, g, t]) => { ACT[cc] = (on) => { if (!on) return; S.gridFixed = g; S.triplet = t; S.snap = true; toast('Grid ' + gridName(g) + (t ? 'T' : '')); draw(); }; });
+  function nearestWarp() { const t = secAt(at()); let k = -1, best = 1e9; (S.warp || []).forEach((m, i) => { const d = Math.abs(m[1] - t); if (d < best) { best = d; k = i; } }); return k; }
+  function answer(i) { const b = document.querySelectorAll('#qslot .qpick')[i]; if (!b) return toast(i === 3 ? 'No Neither on this question.' : `No answer ${i + 1} on this question.`); if (P.held.rec) b._pick = true; b.click(); }
+  async function feelStep(d) { if (!S.song) return; const ks = ['straight', 'swung', 'slow128', 'in3', 'live'], x = trayOf(S.song), i = ks.indexOf((x && x.feel) || 'straight'), f = ks[(i + d + ks.length) % ks.length];
+    try { await api('/api/song/feel', { rel: S.song, feel: f }); if (x) x.feel = f; const b = $('#feelbtn'); if (b) b.textContent = FEELS[f]; toast('Feel: ' + FEELS[f]); } catch (y) { toast(y.message); } }
+  // ----- knobs (relative: 1..63 right, 65..127 left) -----
+  let replayT = 0;
+  function knob(n, v) { const d = v < 64 ? v : v - 128, bl = barLen();
+    if (n === 0) return moveSel(d * bl);
+    if (n === 1) return moveSel(d);
+    if (n === 2) { const x = selected(); if (!x || x.id == null || x.id[0] !== 'L') return toast('Pick a loop first.'); const i = +x.id.slice(1), ls = loopsNow().slice(); undoMark(); ls[i] = { ...ls[i], bars: Math.max(1, (+ls[i].bars || 8) + Math.sign(d)) }; setLoops(ls); S.selRange = [+ls[i].b, +ls[i].b + bl * ls[i].bars]; redraw(); return; }
+    if (n === 3) { const x = selected(); const g = x && x.kind === 'region' ? regions().find((y) => y.id === x.id) : null; if (!g || x.id[0] !== 'f') return toast('Pick a fill first.'); undoMark(); const a = Math.min(g.b1 - 0.5, g.b0 - Math.sign(d) * 0.5); const id = setRegion(x.id, a, g.b1); S.selRegion = id; S.selRange = [a, g.b1]; redraw(); return; }
+    if (n === 4) { if (!S.warp) return; const k = Math.max(0, Math.min(S.warp.length - 1, (S.sel.startsWith('w') ? +S.sel.slice(1) : nearestWarp()) + Math.sign(d))); S.sel = 'w' + k; S.cursor = S.warp[k][0]; draw(); updateHdr(); return; }
+    if (n === 5) { if (!S.warp) return; let k = S.sel.startsWith('w') ? +S.sel.slice(1) : nearestWarp(); if (k < 0) return; S.sel = 'w' + k;
+      const step = Math.abs(d) > 3 ? 0.005 * Math.sign(d) : 0.001 * Math.sign(d), w = S.warp, t = w[k][1] + step;
+      if ((k > 0 && t <= w[k - 1][1]) || (k < w.length - 1 && t >= w[k + 1][1])) return; if (!P.k6) { undoMark(); P.k6 = setTimeout(() => (P.k6 = null), 800); }
+      S.warp = w.map((m, i) => (i === k ? [m[0], +t.toFixed(4)] : m)); S.edit.markers = true; S.dirty = true; draw(); updateHdr();
+      clearTimeout(replayT); replayT = setTimeout(() => { const b0 = Math.floor(w[k][0] / bl) * bl; play(null, secAt(b0)); }, 250); return; }
+  }
+  function master(v) { const d = v < 64 ? v : v - 128; if (!S.full) return; if (P.held.dev) { const c = S.p0 + S.span / 2, sp = S.span * Math.pow(0.9, d); zoomTo(c - sp / 2, sp); } else zoomTo(S.p0 + d * S.span / 40, S.span); }
+  // ----- MIDI in -----
+  function onMsg(ev) { const [st, a, b] = ev.data, k = st & 0xf0;
+    if ((k === 0x90 || k === 0x80) && a >= 36 && a <= 99) { const on = k === 0x90 && b > 0, i = a - 36, r = 7 - Math.floor(i / 8), c = i % 8; if (on) press(r, c); else release(r, c); renderPads(); return; }
+    if (k === 0x90 && a === 5 && b > 0) { const n = nearestWarp(); if (n >= 0) { S.sel = 'w' + n; draw(); } return; }  // touching knob 6 grabs the nearest warp marker
+    if (k === 0xb0) { if (a >= 71 && a <= 78) return knob(a - 71, b); if (a === 79) return master(b); const f = ACT[a]; if (f) { f(b > 0); renderPads(); } return; }
+    if (k === 0xe0 && S.full) { const v = ((b << 7) | a) / 16383; S.cursor = S.p0 + v * S.span; if (S.playing) play(null, secAt(S.cursor)); draw(); updateHdr(); }  // touch strip scrubs
+  }
+  // ----- lights: our colours go into Push 2's palette (sysex), pads then light by palette index -----
+  const pal = {}; let palN = 1;
+  function palIdx(hex, dim) { const key = hex + (dim ? 'd' : ''); if (pal[key]) return pal[key]; if (!P.out || palN > 120) return 0; const i = palN++;
+    const n = parseInt(hex.slice(1), 16), f = dim ? 0.18 : 1, rgb = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((x) => Math.round(x * f));
+    try { P.out.send([0xf0, 0x00, 0x21, 0x1d, 0x01, 0x01, 0x03, i, ...rgb.flatMap((x) => [x & 127, x >> 7]), 0, 0, 0xf7]); P.palDirty = true; } catch (x) { return 0; }
+    return (pal[key] = i); }
+  function leds() { if (!P.out) return; const sent = P.sent || (P.sent = {});
+    for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) { const x = cell(r, c), v = x ? palIdx(x.col, !x.lit) : 0, n = note(r, c); if (sent['n' + n] !== v) { P.out.send([0x90, n, v]); sent['n' + n] = v; } }
+    if (P.palDirty) { P.out.send([0xf0, 0x00, 0x21, 0x1d, 0x01, 0x01, 0x05, 0xf7]); P.palDirty = false; }
+    const btn = { 85: S.playing ? 127 : 20, 9: S.click ? 127 : 20, 86: P.held.rec ? 127 : 20, 118: P.held.del ? 127 : 20, 48: 60, 119: 20, 44: 20, 45: 20, 46: 20, 47: 20, 62: 20, 63: 20, 54: 20, 55: 20, 116: 20, 117: 20, 3: 20, 111: 20, 29: 20 };
+    for (const [cc, v] of Object.entries(btn)) if (sent['c' + cc] !== v) { P.out.send([0xb0, +cc, v]); sent['c' + cc] = v; }
+    [[43, 1, false], [42, 1, true], [41, 0.5, false], [40, 0.5, true], [39, 0.25, false], [38, 0.25, true], [37, 0.125, false], [36, 0.125, true]].forEach(([cc, g, t]) => { const on = S.gridFixed === g && !!S.triplet === t, v = palIdx('#ffffff', !on); if (sent['c' + cc] !== v) { P.out.send([0xb0, cc, v]); sent['c' + cc] = v; } }); }
+  async function connect(ask) {
+    if (!navigator.requestMIDIAccess) { if (ask) toast('This browser has no MIDI: open the app in Chrome to use the Push.', 6000); return; }
+    try { const acc = await navigator.requestMIDIAccess({ sysex: true }); P.acc = acc;
+      const pick = (m) => [...m.values()].find((p) => /push 2/i.test(p.name) && /user/i.test(p.name)) || [...m.values()].find((p) => /push 2/i.test(p.name) && !/live/i.test(p.name));
+      if (P.in) P.in.onmidimessage = null; P.in = pick(acc.inputs); P.out = pick(acc.outputs) || null; P.sent = {}; Object.keys(pal).forEach((k) => delete pal[k]); palN = 1;
+      if (P.in) P.in.onmidimessage = onMsg;
+      acc.onstatechange = () => { if (!P.reconT) P.reconT = setTimeout(() => { P.reconT = null; connect(false); }, 500); };
+      if (ask) toast(P.in ? 'Push 2 connected. Press User on the Push to hand it to the app.' : 'No Push 2 found: plug it in (USB) and try again.', 6000);
+      renderPads(); } catch (x) { if (ask) toast('MIDI not allowed: ' + x.message, 6000); } }
+  document.addEventListener('click', (e) => { if (e.target.closest('#pushconn')) return connect(true);
+    const b = e.target.closest('#pads .pc[data-pr]'); if (!b) return; const r = +b.dataset.pr, c = +b.dataset.pcc;
+    press(r, c, { mouse: true, rec: e.shiftKey, del: e.altKey, sel: e.metaKey }); P.partHeld = null; renderPads(); });
+  if (navigator.permissions && navigator.requestMIDIAccess) navigator.permissions.query({ name: 'midi', sysex: true }).then((p) => { if (p.state === 'granted') connect(false); }).catch(() => {});
+  setInterval(() => { if (P.out && S.playing) leds(); }, 250);  // the playing part blinks along
+  return { html, leds, press, release, connect, state: P };
+})();
 </script>
 </body>
 </html>
