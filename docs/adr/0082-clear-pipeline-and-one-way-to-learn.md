@@ -68,10 +68,24 @@ unclear about what it's doing and learning.
     tray's ⋯ menu as "Rename the files". When used, it first shows 3 example before → after names, e.g.
     `Superstition (drm) → 100_Ebm Stevie Wonder - Superstition (drm)`, then Rename and Undo (04:47).
 
+### Feel label (04:55-04:59)
+
+12. **Each song gets a second label, its feel**, beside its start type (04:58): Straight 4, Swung/shuffle,
+    Slow 12/8, In 3, Live tempo (drifting drummer). Shown as e.g. "Drum intro · Shuffle". The feel sets up the
+    grid; the start type sets the markers; each learns on its own (a feel lesson tunes the grid, a start-type
+    lesson tunes markers). Why: in the 04:28 offline test 10 of 14 Drop misses came from the grid (12/8 and blues
+    with no beat near the Drop, wrong 1), which marker lessons can't fix. Detect feel from what the app already
+    hears (ADR 0075/0078 count and 1-moved checks, swing, tempo drift).
+13. **The check songs cover both labels** (04:59): step 2 picks the fewest songs that cover every start type AND
+    every feel in the folder (one shuffle drum-intro song checks both). It plays with the click on. A wrong grid
+    opens that feel's lesson; a wrong marker opens that start type's lesson. The step's result line names both,
+    e.g. "✓ Check songs · 4 songs · Shuffle grid off → lesson".
+
 ## Consequences
 
 - Teach-first's "5 teaching songs per big type" is replaced by 1 check song per type on the default; the
   "Mark the teaching songs" step becomes "Check 1 song per type".
+- Grid accuracy (the grid-first work picked 04:28) gets a home in the same lesson flow via feel lessons.
 - Fewer lessons overall: types the default already gets right never ask for teaching (the 04:28 offline test
   found the default about as good as learned numbers on 33 songs).
 - The answer key grows a `pickup` field; Intro/Pickup/Section lessons stay off until their offline tests pass.
