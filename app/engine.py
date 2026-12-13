@@ -3192,6 +3192,13 @@ def _drop_and_clips(s, r, marks, answers, pre=None, writer=None):
                     t = vote_drop(t, DROP_SEEN[str(s)], b)
                 if how == "groove finder" and not _same(t, DROP_SEEN.get(str(s), {}).get("groove"), 0.05):
                     how = "finders' vote"
+                try:  # Andy 07:43: a soft verse 1 with a steady groove (or a pulsing instrument) is the Drop
+                    v1 = verse1_drop(s, b, d, t)
+                    if v1 is not None:
+                        _log(f"{s.name}: verse 1 holds steady from {v1:.2f}s -> Drop (pick was {t:.2f}s)")
+                        t, how = v1, "verse 1"
+                except Exception as e:  # noqa: BLE001
+                    _log(f"{s.name}: verse-1 check skipped ({e})")
                 try:  # Andy 06:22: one part alone leading in is a Pickup; the Drop is where the band lands
                     lp = lone_pickup(s, b, t)
                     if lp:
@@ -3655,6 +3662,54 @@ def _parts_on(s, beats):
         lv = _hear().levels(f, edges, band)
         out[:len(lv), c] = np.asarray(lv) >= LONE[key]
     return out
+
+
+VERSE1 = {"vox_on": 0.4, "vox_hits": 3, "part_on": 0.4, "steady": 0.75, "bars": 8, "pulse_rise": 1.3, "pulse_share": 0.5}
+VERSE1_IN = ("New R&B", "Hip Hop", "New RnB")  # folders where a soft verse 1 can be the Drop (Andy 07:43); "New RnB" = test copies
+
+
+def _pulse_share(f, beats, k, n, band):
+    """Share of beats k..k+n where the stem attacks on the beat (level jumps >= pulse_rise over the half-beat before),
+    i.e. strummed / pumping chords, not held chords or a pad (Andy 07:43)."""
+    e = _hear().env(f, band)  # 10 ms frames
+    hits = 0
+    for i in range(k, min(k + n, len(beats) - 1)):
+        f0 = int(round(beats[i] / 0.01)); half = max(2, int(round((beats[i + 1] - beats[i]) / 0.02)))
+        if f0 - half < 0 or f0 + 6 >= len(e):
+            continue
+        before = float(e[f0 - half:f0 - 1].mean()) or 1e-9
+        hits += float(e[f0 - 2:f0 + 6].max()) / before >= VERSE1["pulse_rise"]
+    return hits / max(1, min(n, len(beats) - 1 - k))
+
+
+def verse1_drop(song, beats, downs, t):
+    """Andy 07:43: a soft verse 1 is the Drop when it holds a steady beat/chord pattern for 8+ bars; with no drums the
+    instrument must have a clear pulse. Only for New R&B / Hip Hop paths, and only when the pick t is 8+ bars after
+    verse 1's first 1. Returns the new Drop time or None. Lab: 37 -> 39 exact on 67 answered Drops, 0 broken."""
+    import numpy as np
+    if not any(k in str(song) for k in VERSE1_IN):
+        return None
+    vp = stem_path(song, "vox")
+    if not vp:
+        return None
+    b = np.asarray(beats, float); n = len(b) - 1; V = VERSE1; N = 4 * V["bars"]
+    vox = np.clip(_hear().levels(vp, b), 0, 3) >= V["vox_on"]
+    vs = next((k for k in range(n - 4) if vox[k:k + 4].sum() >= V["vox_hits"]), None)  # first sustained sung line
+    if vs is None:
+        return None
+    D = sorted({int(np.argmin(abs(b - x))) for x in downs})
+    v1 = next((j for j in D if j >= vs - 1), None)  # the 1 it lands on (or the next 1)
+    kf = int(np.argmin(abs(b - t)))
+    if v1 is None or kf - v1 < N or v1 + N > n:
+        return None
+    L = _beat_levels(song, b)
+    if (L["kick"][v1:v1 + N] >= V["part_on"]).mean() >= V["steady"]:
+        return float(b[v1])  # steady drums under verse 1
+    for key, tag, band in (("bass", "ton", (20, 150)), ("other", "ton", (150, 8000))):
+        f = stem_path(song, tag)
+        if f and (L[key][v1:v1 + N] >= V["part_on"]).mean() >= V["steady"] and _pulse_share(f, b, v1, N, band) >= V["pulse_share"]:
+            return float(b[v1])  # no drums, but a pulsing instrument holds it
+    return None
 
 
 def lone_pickup(s, beats, t):
