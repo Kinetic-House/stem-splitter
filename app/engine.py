@@ -2163,7 +2163,7 @@ def cut_predict(rel: str, store: bool = True) -> dict:
         try:
             import fills as FL
             b0, d0, _ = beats_for(song)
-            out["fills"] = FL.find(song, b0, d0, float(m["drop"]), pickup_t=m.get("pickup_time"))
+            out["fills"] = FL.find(song, b0, d0, float(m["drop"]), pickup_t=m.get("pickup_time"), part_starts=part_times(song))
         except Exception as e:  # noqa: BLE001
             out["why"].append(f"fills: {e}")
     drm = stem_path(song, "drm")
@@ -2317,8 +2317,13 @@ def find_after_confirm(song: Path, moved: bool = False, recut: bool = True) -> l
     found = []
     try:
         if m.get("drop") is not None and stem_path(song, "drm"):
+            if m.get("parts") is None:
+                try:
+                    song_parts(path_to_rel(song))
+                except Exception as e:  # noqa: BLE001
+                    _log(f"{song.name}: parts not found ({e})")
             b, d, _ = beats_for(song)
-            found = FL.find(song, b, d, float(m["drop"]), pickup_t=m.get("pickup_time"))
+            found = FL.find(song, b, d, float(m["drop"]), pickup_t=m.get("pickup_time"), part_starts=part_times(song))
     except Exception as e:  # noqa: BLE001
         _log(f"{song.name}: fill finder skipped ({e})")
     mine = [f for f in (m.get("fills") or []) if f.get("by") == "andy"]
@@ -2339,6 +2344,18 @@ def find_after_confirm(song: Path, moved: bool = False, recut: bool = True) -> l
 # Andy 2026-12-13 18:19 (auto-markers.md): NO fill or loop files are cut on Confirm any more. Confirmed songs with the
 # app's fills or loops go in "Fills to check" / "Loops to check"; once they're checked ONE button cuts them all.
 CUT_ON_CONFIRM = False
+
+
+def part_times(song: Path) -> list | None:
+    """The song's part starts in seconds (from its parts and the full song's warp), or None when it has no parts."""
+    import numpy as np
+    ps = load_marks(song.parent).get(song.stem, {}).get("parts")
+    g = read_asd(song) or {}
+    mk = g.get("markers") or []
+    if not ps or len(mk) < 2:
+        return None
+    mb, ms = np.array([x[0] for x in mk], float), np.array([x[1] for x in mk], float)
+    return [float(np.interp(float(p["b"]), mb, ms)) for p in ps if float(p["b"]) > 0]
 
 
 def song_parts(rel: str, again: bool = False) -> dict:
@@ -2488,6 +2505,17 @@ def cut_fills(song: Path, fills: list) -> list:
 def find_loops(song: Path, markers, bars: int) -> dict:
     """loop1/loop2 starts: the learned finder (loops.py) once Andy has used a loop lesson, else the old one."""
     import loops
+    m = load_marks(song.parent).get(song.stem, {})
+    if m.get("parts") and m.get("drop") is not None:  # Andy 18:57: loops from two different parts
+        try:
+            import parts as PT
+            b, _, _ = beats_for(song)
+            ka, kb = PT.loops_from_parts(song, b, float(m["drop"]), m["parts"], bars)
+            if ka is not None:
+                return {"sure": True, "gap": 0.0, "a": (ka, ka + 4.0 * bars), "b": (kb, kb + 4.0 * bars) if kb is not None else None,
+                        "how": "parts", "why": "from two different parts"}
+        except Exception as e:  # noqa: BLE001
+            _log(f"{song.name}: loops from parts skipped ({e})")
     w = loops.current(song)
     if w.get("on"):
         try:

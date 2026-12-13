@@ -53,7 +53,7 @@ def _clean(song: Path, t0: float, t1: float) -> float:
     return round(other / max(drm, 0.05), 4)
 
 
-def find(song: Path, beats, downs, drop_t, prm=None, pickup_t=None) -> list:
+def find(song: Path, beats, downs, drop_t, prm=None, pickup_t=None, part_starts=None) -> list:
     """Every fill the drums play, one per type (the cleanest). Returns [{t: [start, landing 1], kind, dev, clean,
     pickup}] sorted by time. prm = the fill finder's numbers (tuning.current(song)["fill"])."""
     if prm is None:
@@ -109,6 +109,11 @@ def find(song: Path, beats, downs, drop_t, prm=None, pickup_t=None) -> list:
         hits = int(np.sum(row[j0:] >= 0.5 * np.max(ref)))
         if hits >= 2 and not any(abs(c["t"][1] - b) < 0.05 for c in cands):
             cands.append({"t": [round(float(pickup_t), 3), round(b, 3)], "kind": kind_of(j0), "dev": 0.0, "pickup": True})
+    if part_starts:  # Andy 18:55: fills mainly in the 2 bars just before each new part; elsewhere only if it really stands out
+        ps = np.asarray(sorted(part_starts), float)
+        bar = float(np.median(np.diff(d))) if len(d) > 1 else 2.0
+        cands = [c for c in cands if c.get("pickup") or c["dev"] >= 2 * ratio
+                 or np.any((ps - float(c["t"][1]) >= -0.1 * bar) & (ps - float(c["t"][1]) <= 1.1 * bar))]
     for c in cands:
         try:
             c["clean"] = _clean(song, *c["t"])
