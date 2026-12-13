@@ -1032,6 +1032,44 @@ def bar_count(song: Path, beats, downs=None) -> dict:
     return out
 
 
+RESTART = {"before": 4, "after": 4, "agree": 0.08}  # bars the old/new 1 must hold; how much kick+bass must favour it
+
+
+def find_restart(song: Path, beats, downs, n: int = 4):
+    """ADR 0078 item 4-5: where the 1 moves partway through (a beat added or dropped). Beat This's 1 sits on one beat
+    of n for 4+ bars, then jumps to another and stays there 4+ bars, AND the kick + bass (from the saved hearing)
+    land harder on the new 1 than on the old one after the jump (and the other way round before it). Returns the
+    time of the first new 1, or None. Never applied silently: it becomes the "1 moved?" question."""
+    import numpy as np
+    b = np.asarray(beats, float)
+    if downs is None or len(b) < 8 * n:
+        return None
+    d = np.asarray(downs, float)
+    idx = [int(np.argmin(abs(b - x))) for x in d]
+    ph = [i % n for i in idx]
+    try:
+        L = _beat_levels(song, b)
+        lv = np.asarray(L["kick"], float) + np.asarray(L["bass"], float)
+    except Exception:  # noqa: BLE001
+        return None
+
+    def strength(p, i0, i1):  # mean kick+bass on beats of phase p between beat i0 and i1
+        js = [j for j in range(max(0, i0), min(len(lv), i1)) if j % n == p]
+        return float(np.mean(lv[js])) if js else 0.0
+    A, B = RESTART["before"], RESTART["after"]
+    for k in range(A, len(ph) - B + 1):
+        p1, p2 = ph[k - 1], ph[k]
+        if p1 == p2 or any(x != p1 for x in ph[k - A:k]) or any(x != p2 for x in ph[k:k + B]):
+            continue
+        i = idx[k]
+        span = B * n
+        after = strength(p2, i, i + span) - strength(p1, i, i + span)
+        before = strength(p1, i - span, i) - strength(p2, i - span, i)
+        if after >= RESTART["agree"] and before >= 0:
+            return float(b[i])
+    return None
+
+
 def felt_grid(song: Path, beats, downs, drop_t: float):
     """A song Andy says is a slow 12/8: the felt beat is every 3rd tracked beat (Andy 2026-12-12 02:37: one steady
     grid at the felt beat, triplets on Live's 1/4T). Which of the 3 is the beat: Beat This's 1s when it counted in 3,
@@ -1122,6 +1160,15 @@ def drop_pile(song: Path, beats, t: float, how: str, flags: list, section) -> di
     if cnt.get("count") == "threes":
         health = dict(health, healthy=False)
         worse(1, "Count: in 4, slow 12/8 or waltz in 3?")  # ADR 0078 item 2: one question, three answers, any speed
+    restart = None
+    try:  # ADR 0078 item 5: "1 moved?" is asked, never silent; a song with a restart can't be Easy until answered
+        m0 = load_marks(song.parent).get(song.stem, {})
+        if "restarts" not in m0 and cnt.get("count") != "threes":
+            restart = find_restart(song, b, cb[1] if cb else None, bl)
+            if restart is not None:
+                worse(1, f"1 moved? (at {restart:.1f} s)")
+    except Exception:  # noqa: BLE001
+        restart = None
     if how.startswith("first downbeat"):
         worse(2, "Drop is a guess (no stems)")
     elif health["healthy"] and groove_t is not None and _same(float(groove_t), t, tol):
@@ -1161,7 +1208,7 @@ def drop_pile(song: Path, beats, t: float, how: str, flags: list, section) -> di
         opening = None
     return {"pile": ["easy", "check", "hard"][level], "pile_why": why, "choices": choices[:3],
             "sec_choices": sec_choices[:3], "opening": opening, "count_health": health,
-            "bar_count": cnt}
+            "bar_count": cnt, "restart": restart}
 
 
 # ---------- song view ----------
@@ -1226,6 +1273,15 @@ def set_lock(rel: str, on: bool) -> dict:
     song = rel_to_path(rel)
     save_mark(song, locked=bool(on))
     return {"rel": rel, "locked": bool(on)}
+
+
+def set_restart(rel: str, t) -> dict:
+    """ADR 0078 item 5: Andy dragged the pink Restart marker (or removed it with t None). Locked songs refuse."""
+    song = rel_to_path(rel)
+    if (load_marks(song.parent).get(song.stem) or {}).get("locked"):
+        raise ValueError("This song is locked. Unlock it first (padlock or L).")
+    save_mark(song, restarts=[] if t is None else [round(float(t), 4)])
+    return {"rel": rel, "restarts": [] if t is None else [round(float(t), 4)]}
 
 
 _ASD_MEMO: dict = {}

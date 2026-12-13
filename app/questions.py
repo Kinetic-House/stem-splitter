@@ -21,9 +21,9 @@ import numpy as np
 import engine as E
 
 QFILE = E.STATE / "questions.json"
-TOPICS = ("meter", "tempo", "drop", "section", "key")  # ADR 0075: "in 4 or slow 12/8?" before anything else  # Andy 19:3x (speed review): "70 or 140?" before the Drop question
-TOPIC_NAME = {"meter": "Count (4, 12/8 or 3)", "drop": "Drop", "section": "Section", "tempo": "Tempo feel", "key": "Key"}
-LEARN_KEY = {"meter": "meter", "drop": "drop", "section": "section", "tempo": "feel", "key": "key"}
+TOPICS = ("meter", "restart", "tempo", "drop", "section", "key")  # ADR 0078: "1 moved?" after the count, before the Drop  # ADR 0075: "in 4 or slow 12/8?" before anything else  # Andy 19:3x (speed review): "70 or 140?" before the Drop question
+TOPIC_NAME = {"meter": "Count (4, 12/8 or 3)", "restart": "1 moved?", "drop": "Drop", "section": "Section", "tempo": "Tempo feel", "key": "Key"}
+LEARN_KEY = {"meter": "meter", "restart": "restart", "drop": "drop", "section": "section", "tempo": "feel", "key": "key"}
 PER_ROUND = 5
 BUSY = {"running": False, "step": "", "done": 0, "total": 0, "error": None}
 QLOCK = threading.RLock()
@@ -37,6 +37,8 @@ def topics_of(x: dict) -> list:
         w = w.lower()
         if "12/8" in w or "in 4 or in 3" in w:
             got.add("meter")
+        elif w.startswith("1 moved"):
+            got.add("restart")
         elif w.startswith("key"):
             got.add("key")
         elif "tempo" in w or "70 or 140" in w or "half" in w and "double" in w:
@@ -251,6 +253,14 @@ def question(rel: str, prefix: str | None = None) -> dict | None:
         bpm = 60.0 / beat
         out.update(q=f"In 4 at {bpm:.0f} BPM, a slow 12/8 at {bpm / 3:.0f}, or a waltz in 3 at {bpm:.0f}? (listen with the click)",
                    bpm=round(bpm, 2), felt=round(bpm / 3, 2), opts=[round(float(m.get("drop") or b[0]), 3)] * 3)
+    elif topic == "restart":  # ADR 0078 item 5: hear the bar before and after, Yes keeps a Restart marker there
+        rt = x.get("restart")
+        if rt is None:
+            rt = next((float(w.split("at ")[1].split(" s")[0]) for w in x.get("pile_why") or [] if w.lower().startswith("1 moved") and "at " in w), None)
+        rt = float(rt if rt is not None else b[0])
+        i = int(np.argmin(abs(b - rt)))
+        out.update(q=f"Does the 1 move at {rt:.1f} s? (hear the bar before and after; Yes keeps a Restart marker there)",
+                   restart=round(rt, 3), opts=[round(float(b[max(0, i - 2 * E.bar_len(s))]), 3)] * 2)
     elif topic == "tempo":
         bpm = 60.0 / beat
         alt = "half" if bpm >= 100 else "double"
@@ -305,6 +315,9 @@ def answer(rel: str, pick: str, value=None, prefix: str | None = None, topic: st
                 _remeter(rel, how)
             except Exception as e:  # noqa: BLE001
                 E._log(f"{Path(rel).name}: not re-counted as {how} ({e})")
+    if topic == "restart":  # Yes: the count restarts on that 1 (draggable Restart marker); No: it runs straight through
+        rt = value if isinstance(value, (int, float)) else x.get("restart")
+        E.save_mark(E.rel_to_path(rel), restarts=[round(float(rt), 4)] if pick == "A" and rt is not None else [])
     if topic in ("drop", "section"):
         try:
             E.record_answer(rel, source="question")
@@ -322,14 +335,14 @@ def learn(prefix: str, tk: str):
         BUSY.update(running=True, step=f"Learning {type_label(tk)}", done=0, total=0, error=None)
         try:
             res = {"drop": _learn_drop, "section": _learn_section, "tempo": _learn_tempo,
-                   "meter": _learn_meter}[tk.split(":")[1]](prefix, tk)
+                   "meter": _learn_meter, "restart": _learn_restart}[tk.split(":")[1]](prefix, tk)
         except Exception as e:  # noqa: BLE001
             BUSY["error"] = str(e)
             E._log(f"questions: learning {tk} stopped ({e})")
             res = {"error": str(e)}
         finally:
             BUSY.update(running=False, step="")
-        better = "error" not in res and (res.get("feel") == "alt" if res.get("topic") in ("tempo", "meter")
+        better = "error" not in res and (res.get("feel") == "alt" if res.get("topic") in ("tempo", "meter", "restart")
                                          else res.get("new", 0) > res.get("now", 0))
         if better:
             res["said"] = _said(tk, res)
@@ -379,6 +392,9 @@ def _said(tk: str, res: dict) -> str:
         return f"You put the Section {res.get('clue_name')} most often, so {kind} songs now trust that."
     if topic == "tempo":
         return f"You heard {res.get('new')} of {n} {kind} songs at the other speed, so the unsure ones get re-gridded at it."
+    if topic == "restart":
+        return (f"You said {'Yes' if res.get('as') == 'yes' else 'No'} on {res.get('new')} of {n} {kind} songs, so the other "
+                f"ones where the app hears the 1 move get {'a Restart marker' if res.get('as') == 'yes' else 'counted straight through'}.")
     if topic == "meter":
         return (f"You heard {res.get('new')} of {n} {kind} songs {METER_WORDS.get(res.get('as'), 'in 4')}, so the other ones "
                 f"the app hears in threes get the same.")
@@ -401,6 +417,8 @@ def _changes(prefix: str, tk: str, res: dict) -> list:
             bpm = 60.0 / float(np.median(np.diff(b)))
             if topic == "tempo":
                 out.append({"rel": x["rel"], "old": round(bpm), "new": round(bpm / 2 if bpm >= 100 else bpm * 2), "unit": "BPM"})
+            elif topic == "restart":
+                out.append({"rel": x["rel"], "old": "1 moved?", "new": f"Restart at {float(x.get('restart') or 0):.1f} s" if res.get("as") == "yes" else "straight through"})
             elif topic == "meter":
                 out.append({"rel": x["rel"], "old": "in 4", "new": f"12/8 at {bpm / 3:.0f}" if res.get("as") == "12/8" else "waltz in 3"})
             elif topic == "section":
@@ -528,6 +546,29 @@ def _learn_tempo(prefix: str, tk: str) -> dict:
             "moved": None, "of": len(_type_rels(prefix, tk.split(":")[0]))}
 
 
+def _learn_restart(prefix: str, tk: str) -> dict:
+    """ADR 0078 item 5: what he said most to "1 moved?" for this song type. Fix them gives the type's other songs the
+    same answer (Yes keeps the app's Restart guess, No counts straight through), so he answers a handful."""
+    answers = _all_answers(prefix, tk)
+    yes = sum(1 for a in answers.values() if a["pick"] == "A")
+    no = len(answers) - yes
+    return {"topic": "restart", "n": len(answers), "now": 0, "new": max(yes, no), "as": "yes" if yes > no else "no",
+            "feel": "alt", "worse": [], "moved": None, "of": len(_type_rels(prefix, tk.split(":")[0]))}
+
+
+def _rerestart(rel: str, how: str) -> bool:
+    """Fix them for "1 moved?": the song gets the type's answer (unconfirmed, unlocked songs only)."""
+    s = E.rel_to_path(rel)
+    m = _mark(s)
+    if m.get("confirmed") or m.get("locked"):
+        return False
+    x = next((y for y in E.tray() if y["rel"] == rel), {})
+    rt = x.get("restart")
+    E.save_mark(s, restarts=[round(float(rt), 4)] if how == "yes" and rt is not None else [])
+    E.tray_update(rel, asked=sorted(set(x.get("asked") or []) | {"restart"}))
+    return True
+
+
 METER_OF = {"A": "4", "B": "12/8", "C": "3"}
 METER_WORDS = {"4": "in 4", "12/8": "as a slow 12/8", "3": "as a waltz in 3"}
 
@@ -571,14 +612,14 @@ def use(prefix: str, tk: str) -> dict:
         save_learned(prefix, op, topic, None if res["clue"] == "earliest" else res["clue"])
     elif topic == "tempo":
         save_learned(prefix, op, topic, res["feel"])
-    elif topic == "meter":
-        save_learned(prefix, op, topic, res.get("as", "4"))
+    elif topic in ("meter", "restart"):
+        save_learned(prefix, op, topic, res.get("as"))
     todo = [r for r in _type_rels(prefix, op) if r not in t["answers"]]
     if topic == "drop":  # only the songs whose Drop the learned numbers move
         todo = [r for r in res.get("moved_rels") or [] if r not in t["answers"]]
     elif res.get("new", 0) <= res.get("now", 0):
         todo = []  # nothing better learned: the type is just marked as asked
-    if topic in ("tempo", "meter"):  # only the songs unsure about it
+    if topic in ("tempo", "meter", "restart"):  # only the songs unsure about it
         todo = [r for r in todo if topic in open_topics(next(y for y in E.tray() if y["rel"] == r))]
     E.JOB.update(running=True, kind="retune", step=f"Using what {type_label(tk)} learned", song="", done=0,
                  total=len(todo), error=None)
@@ -597,6 +638,8 @@ def use(prefix: str, tk: str) -> dict:
                         moved += bool(_retempo(r))
                     elif topic == "meter" and res["feel"] == "alt":
                         moved += bool(_remeter(r, res.get("as", "12/8")))
+                    elif topic == "restart":
+                        moved += bool(_rerestart(r, res.get("as", "no")))
                 except Exception as e:  # noqa: BLE001
                     E._log(f"{Path(r).name}: not changed ({e})")
                 E.JOB["done"] += 1

@@ -496,11 +496,11 @@ $('#jobline').addEventListener('click', async (e) => {
 const qPrefix = () => (S.folder ? S.folder.replace(/\/?$/, '/') : '');
 async function refreshQs() { try { S.qs = await api('/api/questions?prefix=' + encodeURIComponent(qPrefix())); if ((S.lfilter || 'all') === 'easy') S.easyScore = await api('/api/easy-score?prefix=' + encodeURIComponent(qPrefix())); qNotes(); } catch (x) { /* older server */ } }
 const qName = (r) => r.split('/').pop().replace(/\.(flac|wav)$/i, '').replace(/ - [A-G][#b]?m?( \(ful\))?$/, '');
-const TOPICS_JS = ['meter', 'tempo', 'drop', 'section', 'key'];
+const TOPICS_JS = ['meter', 'restart', 'tempo', 'drop', 'section', 'key'];
 function openTopics(x) { // same reading as the server's topics_of, minus what he already answered
   const got = new Set();
   for (let w of (x.pile_why || []).concat(x.flags || [])) { w = w.toLowerCase();
-    if (w.includes('12/8') || w.includes('in 4 or in 3')) got.add('meter'); else if (w.startsWith('key')) got.add('key');
+    if (w.includes('12/8') || w.includes('in 4 or in 3')) got.add('meter'); else if (w.startsWith('1 moved')) got.add('restart'); else if (w.startsWith('key')) got.add('key');
     else if (w.includes('tempo') || w.includes('70 or 140') || (w.includes('half') && w.includes('double'))) got.add('tempo');
     else if (w.startsWith('section')) got.add('section'); else if (w.includes('drop') || w.startsWith('count')) got.add('drop'); }
   return TOPICS_JS.filter((t) => got.has(t) && !(x.asked || []).includes(t));
@@ -508,7 +508,7 @@ function openTopics(x) { // same reading as the server's topics_of, minus what h
 function qText(x) { // the Question column: the song's first open question in plain words, "+N" for the rest
   const ts = openTopics(x); if (!ts.length) return pileWhy(x);
   const t = ts[0], d = (S.lib || []).find((y) => y.rel === x.rel) || {}, bpm = +d.bpm || 0, ab = () => 'A or B?';
-  const txt = t === 'meter' ? 'In 4, 12/8 or 3?'
+  const txt = t === 'meter' ? 'In 4, 12/8 or 3?' : t === 'restart' ? '1 moved?'
     : t === 'tempo' ? (bpm ? `${Math.round(bpm)} or ${Math.round(bpm >= 100 ? bpm / 2 : bpm * 2)}?` : '70 or 140?')
     : t === 'drop' ? 'Drop: ' + ab(x.choices) : t === 'section' ? 'Section: ' + ab(x.sec_choices) : 'Key: happy or moody?';
   return txt + (ts.length > 1 ? ` +${ts.length - 1}` : '');
@@ -526,7 +526,7 @@ function qSlot() { const el = $('#qslot'); if (el) el.innerHTML = qBarHtml(); }
 function qBarHtml() {
   const q = S.q; if (!q || q.rel !== S.song) return '';
   const L = 'ABC', dot = `<span class="pdot ${q.pile === 'hard' ? 'hard' : 'check'}" title="${q.pile === 'hard' ? 'The app was very unsure' : 'The app was a little unsure'}"></span>`;
-  const short = q.topic === 'drop' ? 'Drop?' : q.topic === 'section' ? 'Section?' : q.topic === 'tempo' ? 'Tempo?' : q.topic === 'meter' ? 'Count?' : 'Key?';
+  const short = q.topic === 'drop' ? 'Drop?' : q.topic === 'section' ? 'Section?' : q.topic === 'tempo' ? 'Tempo?' : q.topic === 'meter' ? 'Count?' : q.topic === 'restart' ? '1 moved?' : 'Key?';
   const tip = `${q.q}\n${q.label} · ${q.answered_in_type} of ${q.next_at} answered (every ${q.next_at}, the app shows what it learned)\n${q.pile === 'hard' ? 'The app was very unsure' : 'The app was a little unsure'}\nKeys 1 2 3 hear and pick · Enter: ${q.left ? `next question (${q.left} more)` : 'confirm and open the next song'}`;
   const head = `${dot}<b title="${esc(tip)}" style="cursor:help">${esc(short)}</b>`;
   const last = !q.left, hint = `<span class="mut" title="${q.answered ? '' : '1 2 3 pick · '}Enter: ${last ? 'confirm this song and open the next' : `next question (${q.left} more)`}">${q.left ? `+${q.left}` : ''}</span>`;
@@ -544,6 +544,9 @@ function qBarHtml() {
     body = btn('A', q.opts[0], 'In 4', 'data-rate="1"', `A: in 4 at ${q.bpm.toFixed(0)} BPM, bars of 4`)  // ADR 0078 item 2: three answers
       + btn('B', q.opts[0], '12/8', `data-rate="${1 / 3}"`, `B: slow 12/8, the beat every 3rd click (${q.felt.toFixed(0)} BPM)`)
       + btn('C', q.opts[0], 'In 3', 'data-rate="1" data-bar="3"', `C: waltz in 3 at ${q.bpm.toFixed(0)} BPM, bars of 3`);
+  } else if (q.topic === 'restart') {  // ADR 0078 item 5: hear 2 bars before and after the new 1; Yes keeps the pink Restart marker
+    body = btn('A', q.opts[0], 'Yes', 'data-rate="1"', `Yes: the count starts again at ${(+q.restart).toFixed(1)} s (drag the pink R to fix it)`)
+      + btn('B', q.opts[0], 'No', 'data-rate="1"', 'No: the count runs straight through');
   } else if (q.topic === 'tempo') {
     const alt = q.alt === 'half' ? q.bpm / 2 : q.bpm * 2, ra = q.alt === 'half' ? 0.5 : 2;
     body = btn('A', q.opts[0], 'A', 'data-rate="1"', `A: ${q.bpm.toFixed(0)} BPM`)
@@ -564,7 +567,7 @@ async function qAnswer(pick, value, q = S.q) {
   q.answered = { pick }; q.left = (r.left || []).length; if (S.song === q.rel) { S.qSeq = (S.qSeq || 0) + 1; S.q = q; } // a reload still on its way would show the old question again
   const x = trayOf(q.rel); if (x) x.asked = [...new Set([...(x.asked || []), q.topic])];
   if (r.learning) S.qLearning = r.learning;
-  if (q.topic === 'meter' && pick !== 'A' && S.song === q.rel) await openSong(q.rel, true);  // re-gridded at the felt beat, or re-found in 3
+  if (((q.topic === 'meter' && pick !== 'A') || q.topic === 'restart') && S.song === q.rel) await openSong(q.rel, true);  // re-gridded at the felt beat, or re-found in 3
   qSlot(); S.trayKey = null; renderTray();
 }
 async function qEnter() { // Enter: no pick yet = A (the app's guess); then the song's next question, or confirm + next song
@@ -611,9 +614,9 @@ document.addEventListener('click', async (e) => {
   else if (q0.topic === 'section') { const d = dropTime(), kb = Math.round((beatAt(v) - beatAt(d)) / barLen()) * barLen(); if (kb < barLen()) return toast('That spot is less than a bar after the Drop.');
     S.edit.section = [kb, v]; S.dirty = true; draw(); updateHdr(); await autoGrid(); }
   else if (q0.topic === 'tempo' && k === 'B') { S.edit.half = q0.alt === 'half'; S.edit.regrid = true; S.dirty = true; await saveSong(true, true); }  // re-grid only: answering never confirms
-  await qAnswer(k, q0.topic === 'tempo' || q0.topic === 'meter' ? k : v, q0);
+  await qAnswer(k, q0.topic === 'tempo' || q0.topic === 'meter' ? k : q0.topic === 'restart' ? q0.restart : v, q0);
   if (q0.topic === 'drop' || q0.topic === 'section') reviewPlay(v);
-  else if (pk.dataset.rate && !(q0.topic === 'meter' && k !== 'A')) { S.clickBar = +(pk.dataset.bar || 4); qPlay(v, +pk.dataset.rate); }
+  else if (pk.dataset.rate && !(q0.topic === 'meter' && k !== 'A') && q0.topic !== 'restart') { S.clickBar = +(pk.dataset.bar || 4); qPlay(v, +pk.dataset.rate); }
 });
 
 // Keypress answering (speed review + ADR 0077): an unsure song opens already playing, with the click, from 1 bar before
@@ -1074,8 +1077,21 @@ function interp(x, pts, xi, yi) {
 const secAt = (beat, pts = mapPts()) => interp(beat, pts, 0, 1);
 const beatAt = (sec, pts = mapPts()) => interp(sec, pts, 1, 0);
 function tempoNow() { const p = mapPts(); return 60 * (p[p.length - 1][0] - p[0][0]) / ((p[p.length - 1][1] - p[0][1]) || 1); }
-const barNo = (b) => { const n = Math.floor(b / barLen()); return n >= 0 ? n + 1 : n; };
-const fmtBeat = (b) => { const bar = barNo(b), beat = Math.floor(((b % barLen()) + barLen()) % barLen()) + 1, s16 = Math.floor((((b % 1) + 1) % 1) * 4) + 1; return `${bar}.${beat}.${s16}`; };
+// ADR 0078 item 4: after a Restart (the 1 moved: a beat added or dropped) the count starts again on the new 1;
+// the tempo stays steady, so only bar numbers and where the 1s fall change
+const restartT = () => (S.rstDrag != null ? S.rstDrag : S.info && S.infoRel === S.song && ((S.info.mark || {}).restarts || [])[0]);
+function rstBeat() { const t = restartT(); return t == null || !S.warp ? null : Math.round(beatAt(t)); }
+function bpos(b) { const bl = barLen(), R = rstBeat(), o = R != null && b >= R - 1e-6 ? R : 0; return (((b - o) % bl) + bl) % bl; }
+function barIdx(b) { const bl = barLen(), R = rstBeat(); return R == null || b < R - 1e-6 ? Math.floor(b / bl) : Math.floor((R - 1e-6) / bl) + 1 + Math.floor((b - R + 1e-6) / bl); }
+function gridSteps(a, z, step) { // beats from a to z every step; after a Restart, counted from the new 1
+  const R = step >= 1 ? rstBeat() : null, out = [];
+  for (let n = Math.ceil(a / step); n * step < z && (R == null || n * step < R - 1e-6); n++) out.push(n * step);
+  if (R != null) for (let n = Math.max(0, Math.ceil((a - R) / step)); R + n * step < z; n++) out.push(R + n * step);
+  return out;
+}
+const onOne = (b) => { const p = bpos(b); return p < 1e-6 || barLen() - p < 1e-6; };
+const barNo = (b) => { const n = barIdx(b); return n >= 0 ? n + 1 : n; };
+const fmtBeat = (b) => { const bar = barNo(b), beat = Math.floor(bpos(b) + 1e-9) + 1, s16 = Math.floor((((b % 1) + 1) % 1) * 4) + 1; return `${bar}.${beat}.${s16}`; };
 function buildTrack() {
   $('#track').classList.remove('loading');
   const i = S.info, m = M();
@@ -1186,7 +1202,7 @@ const SEC_BOX = [['secA', 'tonA'], ['secB', 'tonB']];
 // Delete removes it, right-click a selection to mark one. Every region showing is cut on Confirm.
 const FILL_NAMES = { 1: 'fill1', 2: 'fill2', 3: 'fill3', 4: 'fill4', off: 'fill16' };
 const fillTag = (k) => (S.info && S.info.fill_names || FILL_NAMES)[k] || 'fill';
-const fillKind = (b0) => { const bl = barLen(), j = ((Math.round((b0 - Math.floor(b0 / bl) * bl) * 4) % (bl * 4)) + bl * 4) % (bl * 4); return j % 4 === 0 ? String(j / 4 + 1) : 'off'; };
+const fillKind = (b0) => { const bl = barLen(), j = ((Math.round(bpos(b0) * 4) % (bl * 4)) + bl * 4) % (bl * 4); return j % 4 === 0 ? String(j / 4 + 1) : 'off'; };
 function barLen() { return (S.info && S.info.mark && S.info.mark.meter === '3') ? 3 : 4; }
 const fillsNew = () => !!(S.info && S.info.fill_names);  // a server without ADR 0076 keeps the one Fill box
 function fillsNow() { const m = M(); if (!fillsNew()) return m.fill ? [{ kind: fillKind(beatAt(+m.fill[0])), t: m.fill, by: m.fill_how === 'fill finder' && !('fill' in S.edit) ? 'app' : 'andy' }] : []; if (m.fills) return m.fills; const p = S.pred && S.pred.rel === S.song ? S.pred.fills : null; return (p || []).map((f) => Object.assign({}, f, { by: 'app' })); }
@@ -1394,8 +1410,16 @@ function clipMarks() { return [{ id: 'start', label: `Start (${S.clip})`, at: cl
 }
 function qFlags() { const q = S.q; if (!q || q.rel !== S.song || q.answered || !(q.topic === 'drop' || q.topic === 'section')) return [];
   return q.opts.slice(0, Math.min(q.opts.length, S.qNeither ? 3 : 2)).map((t, k) => ['ABC'[k], +t]); }
+function restartDrag(e) { // drag the pink Restart marker along the beats (Live-style); saved when let go
+  if (isLocked()) return toast('This song is locked. Unlock it (padlock or L) to change it.', 3000);
+  const cv = $('#cv'), mv = (ev) => { const r = cv.getBoundingClientRect(); S.rstDrag = secAt(Math.round(xToBeat(ev.clientX))); draw(); };
+  const up = async () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); const t = S.rstDrag; if (t == null) return;
+    try { await api('/api/song/restart', { rel: S.song, t }); S.info.mark.restarts = [Math.round(t * 1e4) / 1e4]; } catch (x) { toast(x.message, 4000); } S.rstDrag = null; draw(); updateHdr(); };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up);
+}
 function onWavePointer(e) {
   const cv = $('#cv'), r = cv.getBoundingClientRect(), w = r.width, x = e.clientX - r.left, y = e.clientY - r.top;
+  { const rt = restartT(); if (e.button === 0 && rt != null && y >= 24 && y <= 46 && Math.abs(x - beatToX(Math.round(beatAt(rt)), w) - 8) <= 10) { e.preventDefault(); return restartDrag(e); } }
   { const f = e.button === 0 && y >= 24 && y <= 46 && qFlags().find(([, t]) => x >= beatToX(beatAt(t), w) - 2 && x <= beatToX(beatAt(t), w) + 18);
     if (f) { e.preventDefault(); const b = document.querySelector(`#qslot .qpick[data-k="${f[0]}"]`); if (b) b.click(); return; } } // a flag plays and picks, like its button
   const rh = y > r.height - 18 ? regionAt(x, w) : null, nearWarp = S.warp && S.warp.some((m) => Math.abs(beatToX(m[0], w) - x) < 7 && (y < 24 || Math.abs(y - r.height / 2) < 14));
@@ -1565,7 +1589,7 @@ function markLabel(k) {
 // Andy 2026-12-12 05:18: the Section is the marker on a later 1 (often the next section change) that, with the Drop,
 // sets the grid. Labelling one (or dragging one warp marker) rebuilds the grid from the Drop and the Section on Save.
 function labelSection(k) {
-  const b = S.warp[k][0]; if (b < barLen() || b % barLen()) return toast('A Section sits on the 1 of a bar after the Drop.');
+  const b = S.warp[k][0]; if (b < barLen() || !onOne(b)) return toast('A Section sits on the 1 of a bar after the Drop.');
   S.edit.section = [b, S.warp[k][1]]; S.dirty = true; S.sel = 'w' + k; draw(); updateHdr(); autoGrid();
 }
 function labelMarker(k, kind) {
@@ -1585,7 +1609,7 @@ function set111(k) {
 function warpFromHere(k) {
   const w = S.warp, b0 = w[k][0], t0 = w[k][1], bs = (S.info.beats || []).filter((t) => t > t0 + 0.05);
   if (bs.length < 4) return toast('Not enough detected beats after this marker.');
-  const add = []; let n = 0; for (const t of bs) { n++; const b = b0 + n; if (((b % barLen()) + barLen()) % barLen() === 0) add.push([b, t]); }
+  const add = []; let n = 0; for (const t of bs) { n++; const b = b0 + n; if (onOne(b)) add.push([b, t]); }
   const lastT = bs[bs.length - 1]; if (!add.length || add[add.length - 1][1] < lastT - 0.01) add.push([b0 + n, lastT]);
   S.warp = w.slice(0, k + 1).concat(add); S.edit.markers = true; S.dirty = true; draw(); updateHdr(); toast(`Warped from here: ${add.length} markers`);
 }
@@ -1643,7 +1667,7 @@ function addWarpAt(b) {
   S.sel = 'w' + S.warp.findIndex((m) => Math.abs(m[0] - b) < 0.002); draw(); updateHdr();
 }
 function rulerLabel(b, st) {
-  const bar = barNo(b), beat = Math.floor(((b % barLen()) + barLen()) % barLen()) + 1, s16 = Math.floor((((b % 1) + 1) % 1) * 4) + 1;
+  const bar = barNo(b), beat = Math.floor(bpos(b) + 1e-9) + 1, s16 = Math.floor((((b % 1) + 1) % 1) * 4) + 1;
   if (st >= barLen() || (beat === 1 && s16 === 1)) return String(bar);
   return s16 === 1 ? `${bar}.${beat}` : `${bar}.${beat}.${s16}`;
 }
@@ -1682,12 +1706,12 @@ function draw() {
   const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
   g.fillStyle = '#4e4e4e'; g.fillRect(0, 0, W, H);
   if (S.info) { // alternating bar shades across the whole view; Start..End doesn't change the background (only a loop darkens outside it)
-    const BL = barLen(); for (let b = Math.floor(S.p0 / BL) * BL; b < S.p0 + S.span; b += BL) { const a = beatToX(b, W), z = beatToX(b + BL, W); g.fillStyle = (Math.floor(b / BL) % 2 === 0) ? '#828282' : '#777777'; g.fillRect(a, 0, z - a, H); } } // a touch lighter than Live's so the wave stands out (Andy 2026-12-12)
+    for (let b = Math.floor(S.p0); b < S.p0 + S.span; b++) { const a = beatToX(b, W), z = beatToX(b + 1, W); g.fillStyle = (((barIdx(b) % 2) + 2) % 2 === 0) ? '#828282' : '#777777'; g.fillRect(a, 0, z - a + .5, H); }  /* per beat, so bars stay right after a Restart */ } // a touch lighter than Live's so the wave stands out (Andy 2026-12-12)
   const pts = mapPts();
   // grid
   const bpp = S.span / W, step = Math.max(gridNow(), bpp * 3); // the lines drawn are the grid that snaps (Live)
-  for (let n = Math.ceil(S.p0 / step); n * step < S.p0 + S.span; n++) { const b = n * step;
-    const x = Math.round(beatToX(b, W)) + .5, bar = Math.abs(b / barLen() - Math.round(b / barLen())) < 1e-6; g.strokeStyle = bar ? 'rgba(0,0,0,.28)' : 'rgba(0,0,0,.12)'; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke();
+  for (const b of gridSteps(S.p0, S.p0 + S.span, step)) {
+    const x = Math.round(beatToX(b, W)) + .5, bar = onOne(b); g.strokeStyle = bar ? 'rgba(0,0,0,.28)' : 'rgba(0,0,0,.12)'; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke();
   }
   // waves
   const lanes = S.view === 'Lanes' ? [['ful', S.full]].concat(S.info.stems.filter((s) => S.stemAudio[s.tag]).map((s) => [s.tag, S.stemAudio[s.tag]])) : null;
@@ -1724,6 +1748,11 @@ function draw() {
     g.globalAlpha = on ? .26 : .1; g.fillStyle = rg.c; g.fillRect(a, 0, b - a, H); g.globalAlpha = 1;
     g.strokeStyle = rg.c; g.lineWidth = on ? 2 : 1; if (rg.guess) g.setLineDash([5, 3]); g.strokeRect(a + .5, .5, b - a - 1, H - 1); g.setLineDash([]); g.lineWidth = 1;
     g.font = '600 10px system-ui'; const tw = g.measureText(rg.label).width + 8; g.fillStyle = rg.c; g.fillRect(a, H - 14, tw, 14); g.fillStyle = '#111'; g.fillText(rg.label, a + 4, H - 4); }
+  { const rt = restartT() ?? (S.q && S.q.rel === S.song && S.q.topic === 'restart' && !S.q.answered ? S.q.restart : null);  // ADR 0078: pink Restart marker
+    if (rt != null) { const x = Math.round(beatToX(Math.round(beatAt(rt)), W)) + .5, guess = restartT() == null; if (x > -10 && x < W + 10) {
+      g.strokeStyle = '#ff6fb5'; if (guess) g.setLineDash([3, 3]); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); g.setLineDash([]);
+      g.fillStyle = '#ff6fb5'; g.beginPath(); g.moveTo(x, 26); g.lineTo(x + 16, 26); g.lineTo(x + 16, 40); g.lineTo(x, 44); g.closePath(); g.fill();
+      g.fillStyle = '#111'; g.font = '700 11px system-ui'; g.fillText('R', x + 4, 38); } } }
   // the open question's guesses as lettered flags on the wave (Andy 22:43): A, B (and C after Neither)
   for (const [k, t] of qFlags()) { const x = Math.round(beatToX(beatAt(t), W)) + .5; if (x < -10 || x > W + 10) continue;
     g.strokeStyle = '#ffd27a'; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); g.setLineDash([]);
@@ -1771,7 +1800,7 @@ function draw() {
   { const a = beatToX(clipStart(S.clip), W), b = beatToX(clipEnd(S.clip), W); g.fillStyle = '#d9d9d9'; g.fillRect(Math.round(a), 25, 1, H - 25); g.fillRect(Math.round(b) - 1, 25, 1, H - 25); } // lines sit inside Start/End, on the flags' straight edges
   // ruler
   const ru = $('#ruler'); const lstep = bpp > 0.5 ? 64 : bpp > 0.15 ? 16 : bpp > 0.03 ? 4 : 1; let html = '';
-  for (let b = Math.ceil(S.p0 / lstep) * lstep; b < S.p0 + S.span; b += lstep) html += `<span style="position:absolute;top:3px;left:${beatToX(b, W)}px;padding-left:3px;border-left:1px solid #9a9a9a;font-size:11px;line-height:14px;color:#fff;white-space:nowrap">${rulerLabel(b, lstep)}</span>`;
+  for (const b of gridSteps(S.p0, S.p0 + S.span, lstep)) html += `<span style="position:absolute;top:3px;left:${beatToX(b, W)}px;padding-left:3px;border-left:1px solid #9a9a9a;font-size:11px;line-height:14px;color:#fff;white-space:nowrap">${rulerLabel(b, lstep)}</span>`;
   ru.innerHTML = html + `<span id="gridtxt" title="Grid in use (right-click the waveform to change it; Cmd+1/2/3/4)">${gridLabel()}</span>`;
   const flag = (t, end) => { const c = TAGC[t] || '#d9d9d9'; return `<svg width="13" height="16" viewBox="0 0 10 12"><path d="${end ? 'M9.25 .75v10.5L.75 6z' : 'M.75 .75v10.5L9.25 6z'}" fill="${t === S.clip ? c : 'none'}" stroke="${t === S.clip ? '#000' : c}" stroke-width="1.5"/></svg>`; };
   const plus = (o) => { const t = o.t, c = TAGC[t] || '#ddd', x = Math.round(beatToX(o.b, W)), at = fmtBeat(o.b);
@@ -2052,7 +2081,7 @@ function movedSection() {
   const old = new Map(S.info.warp.markers.map((m) => [m[0], m[1]]));
   const moved = S.warp.filter((m) => Math.abs(m[0]) >= 2 && (!old.has(m[0]) || Math.abs(old.get(m[0]) - m[1]) > 0.002));
   const added = S.warp.length - S.info.warp.markers.length, removed = S.info.warp.markers.some((m) => !S.warp.some((q) => q[0] === m[0]));
-  return moved.length === 1 && added <= 1 && !removed && moved[0][0] >= barLen() && moved[0][0] % barLen() === 0 ? moved[0] : null;
+  return moved.length === 1 && added <= 1 && !removed && moved[0][0] >= barLen() && onOne(moved[0][0]) ? moved[0] : null;
 }
 // Andy 2026-12-12 05:25: the grid rebuilds the moment the Drop or the Section is set, no Save needed (⌘Z undoes it).
 // It doesn't confirm the song; Save/Confirm still do that.
