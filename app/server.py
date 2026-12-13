@@ -220,6 +220,12 @@ class H(BaseHTTPRequestHandler):
                                                   force=bool(body.get("force"))))
             elif u.path == "/api/refix/undo":
                 self._json(TU.refix_undo(int(body["id"])))
+            elif u.path == "/api/song/type":  # Andy 04:00: he can change a song's type when it's wrong
+                s_ = E.rel_to_path(body["rel"]); t_ = body.get("type") or None
+                if t_ is not None and t_ not in E.OPENINGS:
+                    raise ValueError("unknown song type")
+                E.save_mark(s_, type=t_); E.tray_update(body["rel"], opening=None)
+                self._json({"ok": True, "types": E.OPENINGS})
             elif u.path == "/api/song/key":
                 import keys
                 self._json(keys.pick(body["rel"], body["key"]))

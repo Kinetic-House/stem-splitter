@@ -798,35 +798,57 @@ def groove_params(song=None) -> dict:
 
 
 # ---------- song types (ADR 0074): how a song opens ----------
-OPENINGS = {"cold": "Cold start", "pickup": "Pickup start", "drums": "Drum intro", "groove": "Grooving intro",
-            "quiet": "Quiet intro", "nodrums": "No drums"}
+OPENINGS = {"full": "Band from the start", "drums": "Drum intro", "band": "Band intro", "quiet": "Quiet intro",
+            "nodrums": "No drums"}
+OLD_OPENINGS = {"cold": "Cold start", "pickup": "Pickup start", "groove": "Grooving intro"}  # types before 2026-12-13
+OPENINGS_ALL = {**OLD_OPENINGS, **OPENINGS}
+OLD_TYPE_OF = {"full": ("cold", "pickup", "groove"), "band": ("quiet",)}  # where a new type's old lessons live
 
 
-def song_opening(song: Path, beats, drop_t, L=None) -> str:
-    """How the song gets to its Drop, from the saved hearing (cheap): no drums (the drum stem is silent), cold start
-    (under a beat before the Drop), pickup start (under 2 bars), drum intro (drums without the band), grooving intro
-    (drums and band), quiet intro (no drums before the Drop)."""
+def song_opening(song: Path, beats, drop_t=None, L=None) -> str:
+    """How the song opens, WITHOUT using the Drop (Andy 2026-12-13 04:00: types the app's own wrong Drops can't spoil;
+    26 of his 29 marked songs right, against 23 the old Drop-based way). Andy's own pick (marks 'type') wins.
+    - no drums: the drum stem is silent;
+    - band from the start: drums AND band (bass or other) hold 3 of 4 beats within a bar of the first sound;
+    - otherwise what plays from the first sound to that full-band entry: drums -> drum intro, band -> band intro,
+      neither -> quiet intro."""
     import numpy as np
+    try:
+        own = load_marks(Path(song).parent).get(Path(song).stem, {}).get("type")
+        if own in OPENINGS:
+            return own
+    except Exception:  # noqa: BLE001
+        pass
     f = stem_path(song, "drm")
     if not f or "_Silent" in str(f.parent):
         return "nodrums"
     b = np.asarray(beats, float)
-    k = int(np.argmin(abs(b - float(drop_t))))
-    if k <= 1:
-        return "cold"
-    if k < 8:
-        return "pickup"
     L = L if L is not None else _beat_levels(song, b)
-    drums = float(np.mean(np.asarray(L["drm"][:k]) >= 0.5))
-    band = float(np.mean((np.asarray(L["bass"][:k]) >= 0.4) | (np.asarray(L["other"][:k]) >= 0.4)))
-    if drums >= 0.5:
-        return "groove" if band >= 0.5 else "drums"
-    return "quiet"
+    dr = np.asarray(L["drm"]) >= 0.5
+    bd = (np.asarray(L["bass"]) >= 0.4) | (np.asarray(L["other"]) >= 0.4)
+    lv = np.maximum.reduce([np.asarray(L["drm"]), np.asarray(L["bass"]), np.asarray(L["other"])])
+    on = np.flatnonzero(lv >= 0.3)
+    if not len(on):
+        return "quiet"
+    i0, n = int(on[0]), len(dr)
+    entry = next((i for i in range(i0, n - 3) if dr[i:i + 4].sum() >= 3 and bd[i:i + 4].sum() >= 3), None)
+    if entry is not None and entry - i0 <= 4:
+        return "full"
+    sl = slice(i0, entry if entry is not None else min(n, i0 + 16))
+    if float(np.mean(dr[sl])) >= 0.5:
+        return "drums"
+    return "band" if float(np.mean(bd[sl])) >= 0.5 else "quiet"
 
 
 def learned_for(song: Path) -> dict:
     """What Andy's answers taught for each song type in this song's folder preset: {opening: {drop, section, feel}}."""
-    return settings(song.parent).get("typeLearned") or {}
+    lr = dict(settings(song.parent).get("typeLearned") or {})
+    for k, olds in OLD_TYPE_OF.items():  # lessons learned under the old type names still count
+        if k not in lr:
+            got = next((lr[o] for o in olds if o in lr), None)
+            if got:
+                lr[k] = got
+    return lr
 
 
 def groove_for(song: Path, beats, t, L=None) -> dict | None:

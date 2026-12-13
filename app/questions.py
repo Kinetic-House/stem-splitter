@@ -70,14 +70,14 @@ def _mark(song: Path) -> dict:
 
 def opening_of(x: dict) -> str | None:
     """The song's opening type (kept on the tray row once worked out)."""
-    if x.get("opening"):
+    if x.get("opening") in E.OPENINGS:  # a row typed the old (Drop-based) way gets typed again
         return x["opening"]
     s = E.rel_to_path(x["rel"])
     m = _mark(s)
     if m.get("drop") is None or not s.is_file():
         return None
     b, _ = _beats(s)
-    op = E.song_opening(s, b, float(m["drop"]))
+    op = E.song_opening(s, b)
     E.tray_update(x["rel"], opening=op)
     return op
 
@@ -90,7 +90,7 @@ def type_label(tk: str) -> str:
     if tk == "regions:fill":
         return "Fills"
     op, topic = tk.split(":")
-    return f"{E.OPENINGS.get(op, op)} songs · {TOPIC_NAME[topic]}"
+    return f"{E.OPENINGS_ALL.get(op, op)} songs · {TOPIC_NAME[topic]}"
 
 
 # ---------- the plan: which songs get asked ----------
@@ -131,7 +131,7 @@ def build(prefix: str) -> dict:
     """Work out how each unsure song opens (its type), in the background."""
     if BUSY["running"]:
         return {"error": "busy"}
-    pool = [x for x in E.tray() if _unsure(x, prefix) and not x.get("opening")]
+    pool = [x for x in E.tray() if _unsure(x, prefix) and x.get("opening") not in E.OPENINGS]
     BUSY.update(running=True, step="Sorting unsure songs into types", done=0, total=len(pool), error=None)
 
     def go():
@@ -158,7 +158,8 @@ def open_topics(x: dict) -> list:
 def _tk(x: dict, topic=None):
     ts = open_topics(x)
     topic = topic or (ts[0] if ts else None)
-    return type_key(x.get("opening") or "other", topic) if topic else None
+    op = x.get("opening")
+    return type_key(op if op in E.OPENINGS else "other", topic) if topic else None
 
 
 def state(prefix: str) -> dict:
@@ -166,7 +167,7 @@ def state(prefix: str) -> dict:
     biggest type first, then the shakiest (old Hard) first. A type whose answers taught something better waits in
     "fix" for Andy's Fix them / Keep old."""
     rows = [x for x in E.tray() if _unsure(x, prefix)]
-    if any(not x.get("opening") for x in rows) and not BUSY["running"]:
+    if any(x.get("opening") not in E.OPENINGS for x in rows) and not BUSY["running"]:
         build(prefix)  # work out the missing openings in the background; the list re-sorts when they're in
     tks = {x["rel"]: _tk(x) for x in rows}
     size: dict = {}
@@ -216,7 +217,7 @@ def question(rel: str, prefix: str | None = None) -> dict | None:
     ts = open_topics(x)
     if not ts:
         return None
-    if not x.get("opening"):
+    if x.get("opening") not in E.OPENINGS:
         opening_of(x)
         x = next((y for y in E.tray() if y["rel"] == rel), x)
     topic = ts[0]
@@ -288,7 +289,7 @@ def answer(rel: str, pick: str, value=None, prefix: str | None = None, topic: st
     topic = topic or (ts[0] if ts else None)
     if topic is None:
         return {"ok": True, "left": [], "learning": None}
-    if not x.get("opening"):
+    if x.get("opening") not in E.OPENINGS:
         opening_of(x)
         x = next((y for y in E.tray() if y["rel"] == rel), x)
     tk = _tk(x, topic)
@@ -379,7 +380,7 @@ DROP_WORDS = {  # (when the number goes down, when it goes up), in plain words
 def _said(tk: str, res: dict) -> str:
     """What the app learned, in plain words (ADR 0077 point 5)."""
     op, topic = tk.split(":")
-    kind = E.OPENINGS.get(op, op).lower()
+    kind = E.OPENINGS_ALL.get(op, op).lower()
     n = res.get("n", 0)
     if topic == "drop":
         cur = {**E.groove_params(), **(res.get("was") or {})}

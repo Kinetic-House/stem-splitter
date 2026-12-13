@@ -378,7 +378,7 @@ def apply(params: dict, rels=None, folder=None, group=None, name=None):
 
 # ---------- grouping a folder by how its songs behave (Andy 2026-12-11) ----------
 GROUPS = E.STATE / "groups.json"
-OPENINGS = {"pickup": "Pickup start", "cold": "Cold start", "drums": "Drum intro", "groove": "Grooving intro", "quiet": "Quiet intro", "nodrums": "No drums"}
+OPENINGS = {"pickup": "Pickup start", "cold": "Cold start", "drums": "Drum intro", "groove": "Grooving intro", "quiet": "Quiet intro", "nodrums": "No drums", "full": "Band from the start", "band": "Band intro"}
 
 
 def traits(F, prm=None) -> dict:
