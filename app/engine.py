@@ -802,7 +802,7 @@ OPENINGS = {"full": "Band from the start", "drums": "Drum intro", "band": "Band 
             "nodrums": "No drums"}
 OLD_OPENINGS = {"cold": "Cold start", "pickup": "Pickup start", "groove": "Grooving intro"}  # types before 2026-12-13
 OPENINGS_ALL = {**OLD_OPENINGS, **OPENINGS}
-OLD_TYPE_OF = {"full": ("cold", "pickup", "groove"), "band": ("quiet",)}  # where a new type's old lessons live
+OLD_TYPE_OF = {}  # old lessons don't carry over: quiet->band sent Dr. Feelgood's Drop 16 s late (RC check 04:10)
 
 
 def song_opening(song: Path, beats, drop_t=None, L=None) -> str:
