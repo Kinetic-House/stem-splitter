@@ -28,7 +28,7 @@ ROOT = Path(os.environ.get("STEMAPP_ROOT", "/Volumes/Andy 4TB/Music Stems"))
 STATE = Path(os.environ.get("STEMAPP_STATE", Path.home() / "Documents" / "Stem Extractor" / "state" / "app"))
 MODAL = os.environ.get("STEMAPP_MODAL", str(Path.home() / "Documents" / "Stem Extractor" / "app" / ".venv" / "bin" / "modal"))
 AUDIO = {".flac", ".wav"}
-STEM_TAG = re.compile(r" \((drm|vox|ton|tonA|tonB|ful|fill|perc|bgv)\)$")
+STEM_TAG = re.compile(r" \((drm|vox|ton|loop1|loop2|tonA|tonB|ful|fill|perc|bgv)\)$")
 TYPES = ("drm", "ton", "vox", "fill")
 LOCK = threading.RLock()
 
@@ -175,6 +175,10 @@ def stem_path(song: Path, typ: str) -> Path | None:
         f = d / f"{base_name(song)} ({typ}).flac"
         if f.exists():
             return f
+        if typ in OLD_LOOP_TAG:  # a loop file cut before the rename
+            f = d / f"{base_name(song)} ({OLD_LOOP_TAG[typ]}).flac"
+            if f.exists():
+                return f
     return None
 
 
@@ -251,7 +255,7 @@ _LIB_BPM = {}
 def parse_song_name(stem: str):
     """Artist, title and key from the file names the library uses: 'Artist - Title - Key (ful)' (Motown),
     'Key - BPM - Artist - Song' (Mixed In Key) and '118_A#m Artist - Song (ful)' (exports)."""
-    s = re.sub(r"\s*\((ful|drm|vox|ton|tonA|tonB|fill)\)$", "", stem).strip()
+    s = re.sub(r"\s*\((ful|drm|vox|ton|loop1|loop2|tonA|tonB|fill)\)$", "", stem).strip()
     m = re.match(r"^([A-G][#b]?m?) - (\d+(?:\.\d+)?) - (.+?) - (.+)$", s)
     if m:
         return {"artist": m[3], "title": m[4], "key": m[1], "bpm_name": float(m[2])}
@@ -1962,7 +1966,8 @@ def fill_span(song: Path, fill):
     return start, end, time_at(start), time_at(end), mk
 
 
-SEC_TAGS = {"secA": "tonA", "secB": "tonB"}
+SEC_TAGS = {"secA": "loop1", "secB": "loop2"}  # Andy 05:53: (tonA)/(tonB) renamed (loop1)/(loop2), files too
+OLD_LOOP_TAG = {"loop1": "tonA", "loop2": "tonB"}
 
 
 def cut_predict(rel: str, store: bool = True) -> dict:
@@ -2268,6 +2273,10 @@ def cut_sections(song: Path, moved: bool = False, find_only: bool = False, keep_
                 "loop_start_beat": mk[0][0], "loop_end_beat": mk[-1][0]}
         _fp().write_one(dest, mk, "ComplexPro", mk[0][0], mk[-1][0], clip=clip)
         _ledger_mark(song, str(dest.relative_to(song.parent)), asd)
+        oldf = ton.parent / f"{base_name(song)} ({OLD_LOOP_TAG[tag]}).flac"  # the same loop cut before the rename
+        for f in (oldf, oldf.with_name(oldf.name + ".asd")):
+            if f.exists():
+                f.unlink()
     return flag
 
 
@@ -2294,7 +2303,7 @@ def sections_start(rels=None):
                         keep = [f for f in x.get("flags", []) if not f.startswith(("tonA/tonB", "loop1/loop2"))]
                         tray_update(r, flags=keep + fl, **({"reviewed": False} if fl else {}))
                     n_flag += bool(fl)
-                    n_cut += bool(stem_path(s, "tonA"))
+                    n_cut += bool(stem_path(s, "loop1"))
                 except Exception as e:  # noqa: BLE001
                     _log(f"Section loops skipped {s.name}: {e}")
                 JOB["done"] += 1
@@ -4019,7 +4028,7 @@ def export_plan(rels, answers):
         _m = load_marks(song.parent).get(song.stem, {})  # Andy's pick wins; else Mixed In Key (the priority, Andy 2026-12-12)
         key = (_m.get("key") if _m.get("key_by_andy") else None) or key or _m.get("key")
         bpm = _bpm(song)
-        items = [(stem_path(song, t), t) for t in TYPES + ("tonA", "tonB")]
+        items = [(stem_path(song, t), t) for t in TYPES + ("loop1", "loop2")]
         if answers.get("full") == "yes":
             items.append((song, "ful"))
         for f, tag in items:
