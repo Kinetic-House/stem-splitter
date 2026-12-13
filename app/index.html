@@ -107,11 +107,11 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 /* one Start/End row per clip (Live's outline flags); the selected clip's row is lit and its flags brightest */
 /* rows stay grey like Live; each stem's Start..End bar is a subtle tint of its colour, stronger on the picked stem (Andy 2026-12-12) */
 .cmrow{position:relative;height:20px;border-bottom:1px solid #4c4c4c;cursor:pointer}.cmspan{position:absolute;top:1px;bottom:1px;background:rgba(255,255,255,.07)}.cmrow.on .cmspan{background:rgba(255,255,255,.17)}.cmrow:hover .cmspan{background:rgba(255,255,255,.11)}.cmrow.on:hover .cmspan{background:rgba(255,255,255,.2)}
-.cmrow .cm svg{display:block}.cmrow .cm{position:absolute;top:2px;height:16px;background:none;padding:0;cursor:ew-resize;opacity:.55}.cmrow.on .cm{opacity:1}
+.cmrow .cm svg{display:block}.cmrow .cm{position:absolute;top:2px;height:16px;background:none;padding:0;cursor:default;opacity:.55}.cmrow.on .cm{opacity:1}.cmrow .cm:hover{opacity:1;filter:drop-shadow(0 0 .6px #fff) drop-shadow(0 0 .6px #fff)}
 .cmrow .cm.end{transform:translateX(-100%)}
 .ppl{position:absolute;top:0;bottom:0;width:1px;background:#ffffff88;pointer-events:none}
-.cmplus{position:absolute;top:2px;height:16px;display:flex;transform:translateX(-50%);z-index:3;cursor:copy}.cmplus b{display:block;width:13px;height:16px;opacity:.6}.cmplus b:hover{opacity:1}.cmplus b:hover path{fill:currentColor;stroke:#000}.cmplus svg{display:block}
-.cm{position:absolute;top:1px;height:14px;font-size:9px;line-height:14px;color:#8f8f8f;cursor:ew-resize;white-space:nowrap;display:flex;align-items:center;gap:3px;background:#585858;padding-right:4px;color:#e6e6e6}
+.cmplus{position:absolute;top:2px;height:16px;display:flex;transform:translateX(-50%);z-index:3;cursor:default}.cmplus b{display:block;width:13px;height:16px;opacity:.6}.cmplus b:hover{opacity:1}.cmplus b:hover path{fill:currentColor;stroke:#000}.cmplus svg{display:block}
+.cm{position:absolute;top:1px;height:14px;font-size:9px;line-height:14px;color:#8f8f8f;cursor:default;white-space:nowrap;display:flex;align-items:center;gap:3px;background:#585858;padding-right:4px;color:#e6e6e6}
 .cm.end{transform:translateX(-100%);flex-direction:row-reverse}
 .stem.on{background:#2b2b2b}
 #ctx{position:fixed;display:none;z-index:50;min-width:220px;background:#2e2e2e;border:1px solid #111;box-shadow:0 6px 20px rgba(0,0,0,.5);padding:4px 0}
@@ -909,6 +909,7 @@ function renderSettings() {
     <div class="card wide"><h3><span>5</span> App-wide <span class="mut" style="font-size:11px;font-weight:400">same for every folder</span></h3><h4>Names</h4><p>Runs at Export, after review. .asd files move with the audio.</p>${NAME_Q.map(([k, l, o]) => `<label>${l}${sel(k, o, s[k])}</label>`).join('')}<div class="ex">${esc(nameExample(s))}</div>      <h4>Folders</h4>
       <label>Watched folders start${sel('watchStart', ['On', 'Off'], s.watchStart || 'On')}</label>
       <label>Pick up after a restart${sel('autoResume', ['On', 'Off'], s.autoResume || 'On')}</label>
+      <label>Scroll speed${sel('scrollSpeed', ['Slow', 'Medium', 'Fast'], s.scrollSpeed || 'Slow')}</label><p>How far a swipe on the mouse or trackpad slides the waveform. Slow is about a third of the old speed (Magic Mouse).</p>
       <label>Songs at once${sel('parallel', ['1', '2', '3', '4'], String(s.parallel || 2))}</label><p>How many songs the batch listens to side by side (beats, Drop, Section, key). More is faster but each needs about 1.5 GB; the app waits when the Mac runs short of memory. On the 16 GB Mac with Live open, 2 is the safe pick. 1 = one at a time.</p>
       <label>Split as songs land${sel('streamSplit', ['On', 'Off'], s.streamSplit === true || s.streamSplit === 'On' ? 'On' : 'Off')}</label><p>On: one cloud run for the whole batch. Each song is uploaded and split as soon as it passes Check (WAVs go up packed as FLAC, same sound), and its listening starts as soon as its stems are back. Off: songs go up in groups of 20.</p>
       <label>Keep finished songs${sel('keepDone', ['On', 'Off'], s.keepDone || 'On')}</label><p>On: Start skips songs that already have stems and a warp. Off: Start runs them again from the grid. Their old warp is deleted (no backup) and their Drop is cleared.</p></div>
@@ -1111,6 +1112,7 @@ function buildTrack() {
       <span class="sep"></span>
       <button class="tb q" id="zfit" aria-label="Zoom" title="Click: zoom to the selection (whole song if none). Click and drag up/down: zoom in/out around the playhead. ⌘A selects all, - zooms back." style="cursor:ns-resize;touch-action:none"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="6.5" cy="6.5" r="4.8"/><path d="M10.2 10.2L15 15"/></svg></button>
       <span id="spantxt" class="mut"></span>
+      <button class="tb q ${followOn() ? 'on' : ''}" id="followbtn" aria-label="Follow" aria-pressed="${followOn()}" title="Follow: when zoomed in, the view turns a page as the playhead reaches the edge. Scrolling pauses it until the next Play."><svg aria-hidden="true" width="16" height="14" viewBox="0 0 16 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M1.5 2.5h7v9h-7z"/><path d="M8.5 7h6M12 4.5L14.5 7 12 9.5"/></svg></button>
     </span>
     <span id="seltxt" class="mut" style="font-size:11px"></span>
     <span class="sbside right">${i.warp ? '' : `<span class="mut">${i.suggested ? 'No grid saved yet · Drop suggested' : 'No grid saved yet'}</span>`}
@@ -1123,6 +1125,8 @@ function buildTrack() {
     <div id="tbody"><div id="stemcol"></div><div id="wavewrap"><div id="ruler" title="Click to set the play point"></div><div id="clipm" title="Each clip's Start ▷ and End ◁, one row per stem. Click a flag to show and play that stem; drag to move (whole beats)."></div><canvas id="cv" tabindex="0" aria-label="Waveform. Double-click in the marker lane at the top adds a warp marker; drag an orange tab to warp; Delete removes it."></canvas></div></div>`;
   $('#trslot').append(TR_A, TR_B); // the transport sits in the waveform header (Andy, 2026-12-11)
   $('#songbar').addEventListener('click', onSongbar);
+  $('#followbtn').addEventListener('click', async (e) => { const on = !followOn(), b = e.currentTarget; S.settings.follow = on ? 'On' : 'Off'; S.followPaused = false; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+    try { S.settings = await api('/api/settings', { follow: S.settings.follow }); } catch (x) {} });
   $('#zfit').addEventListener('pointerdown', (e) => { // Andy: click and drag the magnifier zooms around the playhead (up = in)
     const b = e.currentTarget, y0 = e.clientY, sp0 = S.span, at = S.playing && S.playBeat != null ? S.playBeat : (S.cursor ?? S.p0 + S.span / 2);
     const frac = Math.min(1, Math.max(0, (at - S.p0) / S.span)); let moved = false;
@@ -1137,7 +1141,7 @@ function buildTrack() {
   cv.addEventListener('pointerdown', onWavePointer);
   cv.addEventListener('dblclick', onWaveDbl);
   cv.addEventListener('pointermove', onWaveHover);
-  cv.addEventListener('pointerleave', () => { if (S.ghost) { S.ghost = null; draw(); } });
+  cv.addEventListener('pointerleave', () => { if (S.ghost || S.hoverWarp >= 0 || S.hoverRg) { S.ghost = null; S.hoverWarp = -1; S.hoverRg = null; draw(); } });
   cv.addEventListener('contextmenu', onWaveMenu);
   cv.addEventListener('wheel', onWheel, { passive: false });
   $('#ruler').addEventListener('pointerdown', (e) => {
@@ -1145,7 +1149,7 @@ function buildTrack() {
     ru.setPointerCapture(e.pointerId);
     const mv = (m) => { const dx = m.clientX - x0, dy = m.clientY - y0; if (!moved && Math.hypot(dx, dy) < 3) return; moved = true;
       const sp = Math.max(0.125, Math.min(4000, sp0 * Math.exp(-dy * 0.01))); // drag down = zoom in, as Live
-      zoomTo(anchor - f * sp - dx / r0.width * sp, sp); };
+      S.followPaused = true; zoomTo(anchor - f * sp - dx / r0.width * sp, sp); };
     const up = (m) => { ru.removeEventListener('pointermove', mv); ru.removeEventListener('pointerup', up);
       if (!moved) { S.sel = 'ruler'; S.cursor = m.metaKey || m.ctrlKey ? xToBeat(m.clientX, ru) : snapGrid(xToBeat(m.clientX, ru)); if (S.playing) play(); draw(); updateHdr(); } };
     ru.addEventListener('pointermove', mv); ru.addEventListener('pointerup', up);
@@ -1249,12 +1253,39 @@ async function onSongbar(e) {
   if (b.id === 'halfbtn') { S.edit.half = true; S.edit.regrid = true; S.dirty = true; toast('Half time: Save song to re-grid.'); updateHdr(); }
   if (b.id === 'dblbtn') { S.edit.half = false; S.edit.regrid = true; S.dirty = true; toast('Normal tempo: Save song to re-grid.'); updateHdr(); }
 }
+function followOn() { return ((S.settings || {}).follow || 'On') === 'On'; } // Live 12's Follow, on by default, remembered app-wide (ADR 0079)
 function zoomTo(p0, span) { S.span = Math.max(0.125, Math.min(4000, span)); S.p0 = p0; draw(); }
+// ADR 0079 (Andy, Magic Mouse): calm scrolling. Slower by default (App-wide > Scroll speed), tiny wobbles ignored,
+// and no scrolling while a button is down or for 400 ms after a click or drag, so the song never slides under a marker you're setting.
+let ptrDown = false, wheelHold = 0, wheelT = 0, wheelAcc = 0, wheelGo = false;
+addEventListener('pointerdown', () => { ptrDown = true; }, true);
+for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, () => { ptrDown = false; wheelHold = performance.now() + 400; stopCreep(); }, true);
+const SCROLL_K = { Slow: 1 / 3, Medium: 0.6, Fast: 1 };
 function onWheel(e) {
-  e.preventDefault(); const r = $('#cv').getBoundingClientRect(), f = (e.clientX - r.left) / r.width;
-  if (e.ctrlKey || e.metaKey || e.altKey) { const sp = Math.max(0.125, Math.min(4000, S.span * Math.exp(e.deltaY * 0.01))); zoomTo(S.p0 + f * S.span - f * sp, sp); }
-  else zoomTo(S.p0 + ((Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) / r.width) * S.span, S.span);
+  e.preventDefault(); const r = $('#cv').getBoundingClientRect(), f = (e.clientX - r.left) / r.width, now = performance.now();
+  if (ptrDown || now < wheelHold) return;
+  const px = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? r.width : 1;
+  if (e.ctrlKey || e.metaKey || e.altKey) { const sp = Math.max(0.125, Math.min(4000, S.span * Math.exp(e.deltaY * px * 0.01))); return zoomTo(S.p0 + f * S.span - f * sp, sp); }
+  let d = (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * px;
+  if (now - wheelT > 120) { wheelAcc = 0; wheelGo = false; } wheelT = now;
+  if (!wheelGo) { wheelAcc += d; if (Math.abs(wheelAcc) < 4) return; wheelGo = true; d = wheelAcc; }
+  S.followPaused = true; // a manual scroll pauses Follow until the next Play (Live)
+  zoomTo(S.p0 + (d * (SCROLL_K[(S.settings || {}).scrollSpeed] || SCROLL_K.Slow) / r.width) * S.span, S.span);
 }
+// ADR 0079 item 8: while dragging, the view stays still until the pointer is pushed to within 12 px of an edge, then slides
+// (about a bar every 1/3 s, faster the further past the edge)
+let creep = null;
+function creepDrag(m, fn) {
+  if (creep && creep.inside) return; const cv = $('#cv'); if (!cv) return; const r = cv.getBoundingClientRect();
+  const dl = m.clientX - (r.left + 12), dr = m.clientX - (r.right - 12), dir = dl < 0 ? dl : dr > 0 ? dr : 0;
+  if (!dir) return stopCreep();
+  if (!creep) { creep = { last: performance.now() }; const step = (now) => { if (!creep) return; const dt = Math.min(0.1, (now - creep.last) / 1000); creep.last = now;
+      const v = barLen() * 3 * (1 + Math.min(4, Math.abs(creep.dir) / 30)); S.p0 += Math.sign(creep.dir) * v * dt;
+      creep.inside = true; try { creep.fn(creep.ev); } finally { if (creep) creep.inside = false; } draw(); if (creep) creep.raf = requestAnimationFrame(step); };
+    creep.raf = requestAnimationFrame(step); }
+  creep.ev = m; creep.fn = fn; creep.dir = dir;
+}
+function stopCreep() { if (creep) { cancelAnimationFrame(creep.raf); creep = null; } }
 const xToBeat = (x, el = $('#cv')) => { const r = el.getBoundingClientRect(); return S.p0 + (x - r.left) / r.width * S.span; };
 const beatToX = (b, w) => (b - S.p0) / S.span * w;
 // Live's own clip markers: one Start and one End per clip (the full song and each stem share the warp map)
@@ -1326,7 +1357,7 @@ function onClipPointer(e) {
   if (e.button !== 0) return;
   const id = el.dataset.id, tag = el.dataset.tags || S.clip, tags = [tag]; S.sel = id; e.preventDefault();
   pickClip(tag); // clicking a stem's flag shows and plays that stem
-  const mv = (m) => {
+  const mv = (m) => { creepDrag(m, mv);
     const b = snapGrid(xToBeat(m.clientX, $('#clipm')));
     if (id === 'start') { const o = Object.assign({}, M().starts || {}); tags.forEach((t) => { o[t] = Math.min(b, clipEnd(t) - 1); }); S.edit.starts = o; }
     else S.edit.ends = Object.assign({}, M().ends || {}, { [tag]: Math.max(b, clipStart(tag) + 1) });
@@ -1412,7 +1443,7 @@ function qFlags() { const q = S.q; if (!q || q.rel !== S.song || q.answered || !
   return q.opts.slice(0, Math.min(q.opts.length, S.qNeither ? 3 : 2)).map((t, k) => ['ABC'[k], +t]); }
 function restartDrag(e) { // drag the pink Restart marker along the beats (Live-style); saved when let go
   if (isLocked()) return toast('This song is locked. Unlock it (padlock or L) to change it.', 3000);
-  const cv = $('#cv'), mv = (ev) => { const r = cv.getBoundingClientRect(); S.rstDrag = secAt(Math.round(xToBeat(ev.clientX))); draw(); };
+  const cv = $('#cv'), mv = (ev) => { creepDrag(ev, mv); const r = cv.getBoundingClientRect(); S.rstDrag = secAt(Math.round(xToBeat(ev.clientX))); draw(); };
   const up = async () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); const t = S.rstDrag; if (t == null) return;
     try { await api('/api/song/restart', { rel: S.song, t }); S.info.mark.restarts = [Math.round(t * 1e4) / 1e4]; } catch (x) { toast(x.message, 4000); } S.rstDrag = null; draw(); updateHdr(); };
   addEventListener('pointermove', mv); addEventListener('pointerup', up);
@@ -1422,12 +1453,12 @@ function onWavePointer(e) {
   { const rt = restartT(); if (e.button === 0 && rt != null && y >= 24 && y <= 46 && Math.abs(x - beatToX(Math.round(beatAt(rt)), w) - 8) <= 10) { e.preventDefault(); return restartDrag(e); } }
   { const f = e.button === 0 && y >= 24 && y <= 46 && qFlags().find(([, t]) => x >= beatToX(beatAt(t), w) - 2 && x <= beatToX(beatAt(t), w) + 18);
     if (f) { e.preventDefault(); const b = document.querySelector(`#qslot .qpick[data-k="${f[0]}"]`); if (b) b.click(); return; } } // a flag plays and picks, like its button
-  const rh = y > r.height - 18 ? regionAt(x, w) : null, nearWarp = S.warp && S.warp.some((m) => Math.abs(beatToX(m[0], w) - x) < 7 && (y < 24 || Math.abs(y - r.height / 2) < 14));
+  const rh = y > r.height - 18 ? regionAt(x, w) : null, nearWarp = S.warp && S.warp.some((m) => Math.abs(beatToX(m[0], w) - x) < 7 && y < 24);
   if (rh && e.button === 0 && !nearWarp) { // an edge, or the name tab (moves it)
     const [g, edge] = rh, loop = g.id[0] !== 'f', bl = barLen(), start = xToBeat(e.clientX); let id = g.id;
     const sn = (b) => loop ? Math.round(b / bl) * bl : (e.metaKey || e.ctrlKey ? b : snapGrid(b)), minLen = loop ? bl : 0.25;
     S.sel = 'rg'; S.selRegion = id; e.preventDefault(); cv.setPointerCapture(e.pointerId);
-    const mv = (m) => { const b = xToBeat(m.clientX); let n = [g.b0, g.b1];
+    const mv = (m) => { if (moved) creepDrag(m, mv); const b = xToBeat(m.clientX); let n = [g.b0, g.b1];
       if (edge === 0) n[0] = Math.min(sn(b), g.b1 - minLen); else if (edge === 1) n[1] = Math.max(sn(b), g.b0 + minLen); else { const d = loop ? Math.round((b - start) / bl) * bl : snapGrid(b - start); n = [g.b0 + d, g.b1 + d]; }
       if (Math.abs(m.clientX - e.clientX) < 3 && !moved) return; moved = true;
       id = setRegion(id, n[0], n[1]); S.selRegion = id; draw(); updateHdr(); };
@@ -1437,7 +1468,7 @@ function onWavePointer(e) {
     cv.addEventListener('pointermove', mv); cv.addEventListener('pointerup', up); draw(); updateHdr(); return;
   }
   if (S.warp) {
-    const k = S.warp.findIndex((m) => Math.abs(beatToX(m[0], w) - x) < 7 && (y < 24 || Math.abs(y - r.height / 2) < 14));
+    const k = S.warp.findIndex((m) => Math.abs(beatToX(m[0], w) - x) < 7 && y < 24);
     if (k >= 0 && (e.metaKey || e.ctrlKey)) { e.preventDefault(); return removeMarker('w' + k); }
     if (k >= 0 && S.warp[k][0] !== 0) return dragWarp(e, k);
     if (k < 0 && S.ghost && e.button === 0) { // grab the hover marker: it becomes a warp marker and drags (Live)
@@ -1450,7 +1481,7 @@ function onWavePointer(e) {
       const hitNear = (cx) => { const px = cx - r.left; let best = 12, t = null;
         for (const h of (S.info.beats || []).concat(S.warp.map((q) => q[1]))) { const d = Math.abs(beatToX(beatAt(h), w) - px); if (d < best) { best = d; t = h; } }
         return t != null ? t : secAt(snapGrid(xToBeat(cx))); };
-      const mv = (m) => { if (Math.abs(m.clientX - x0) < 3 && !S.drag111) return; S.drag111 = { t: hitNear(m.clientX) }; draw(); };
+      const mv = (m) => { if (Math.abs(m.clientX - x0) < 3 && !S.drag111) return; creepDrag(m, mv); S.drag111 = { t: hitNear(m.clientX) }; draw(); };
       const up = () => { cv.removeEventListener('pointermove', mv); cv.removeEventListener('pointerup', up); const d = S.drag111; S.drag111 = null;
         if (!d || Math.abs(d.t - S.warp[k][1]) < 0.005) return draw();
         let i = S.warp.findIndex((q) => Math.abs(q[1] - d.t) < 0.005); if (i < 0) { addWarpAt(beatAt(d.t)); i = S.warp.findIndex((q) => Math.abs(q[1] - d.t) < 0.005); }
@@ -1472,9 +1503,9 @@ function onWavePointer(e) {
   // Andy 2026-12-11: the play point snaps to the grid in use; hold Cmd to place it freely
   const sn = (b) => (e.metaKey || e.ctrlKey ? b : snapGrid(b));
   S.sel = 'cursor'; S.cursor = sn(xToBeat(e.clientX)); S.selRange = null; draw(); updateHdr();
-  if (S.playing && y > r.height / 2) play();
+  if (S.playing) play();
   const x0 = e.clientX, b0 = sn(xToBeat(e.clientX)); cv.setPointerCapture(e.pointerId);
-  const mv = (m) => { if (Math.abs(m.clientX - x0) < 4) return; const b1 = sn(xToBeat(m.clientX)); S.selRange = b1 === b0 ? null : [Math.min(b0, b1), Math.max(b0, b1)]; if (S.selRange) S.cursor = S.selRange[0]; draw(); updateHdr(); };
+  const mv = (m) => { if (Math.abs(m.clientX - x0) < 4) return; creepDrag(m, mv); const b1 = sn(xToBeat(m.clientX)); S.selRange = b1 === b0 ? null : [Math.min(b0, b1), Math.max(b0, b1)]; if (S.selRange) S.cursor = S.selRange[0]; draw(); updateHdr(); };
   const up = (u) => { cv.removeEventListener('pointermove', mv); cv.removeEventListener('pointerup', up);
     if (!S.selRange && Math.abs(u.clientX - x0) < 4 && rh && rh[1] === 2 && !nearWarp) { // a click on a region plays just it, cycling (item 17)
       S.sel = 'rg'; S.selRegion = rh[0].id; S.selRange = [rh[0].b0, rh[0].b1]; S.cursor = rh[0].b0; draw(); updateHdr(); return play(null, secAt(rh[0].b0)); }
@@ -1492,8 +1523,9 @@ function dragWarp(e, k) {
     const up2 = () => { cv.removeEventListener('pointermove', mv2); cv.removeEventListener('pointerup', up2); autoGrid(); };
     cv.addEventListener('pointermove', mv2); cv.addEventListener('pointerup', up2); draw(); return;
   }
-  const mv = (m) => { const b = Math.max(lo, Math.min(hi, m.altKey ? xToBeat(m.clientX) : snapGrid(xToBeat(m.clientX)))); const nw = base.map((q) => [q[0], q[1]]); nw[k][0] = Math.round(b * 1000) / 1000; S.warp = nw; S.edit.markers = true; S.dirty = true; draw(); updateHdr(); };
-  const up = () => { cv.removeEventListener('pointermove', mv); cv.removeEventListener('pointerup', up); autoGrid(); };
+  S.dragWarpK = k;
+  const mv = (m) => { creepDrag(m, mv); const b = Math.max(lo, Math.min(hi, m.altKey ? xToBeat(m.clientX) : snapGrid(xToBeat(m.clientX)))); const nw = base.map((q) => [q[0], q[1]]); nw[k][0] = Math.round(b * 1000) / 1000; S.warp = nw; S.edit.markers = true; S.dirty = true; draw(); updateHdr(); };
+  const up = () => { cv.removeEventListener('pointermove', mv); cv.removeEventListener('pointerup', up); S.dragWarpK = null; autoGrid(); };
   cv.addEventListener('pointermove', mv); cv.addEventListener('pointerup', up); draw(); updateHdr();
 }
 // grid: adaptive to the zoom unless fixed; Cmd+1 narrower, Cmd+2 wider, Cmd+4 snap on/off
@@ -1532,12 +1564,14 @@ function onWaveHover(e) {
   if (S.warp && e.buttons === 0 && y < 24 && !(S.warp.some((m) => Math.abs(beatToX(m[0], r.width) - x) < 7))) {
     let best = 11; for (const t of S.info.beats || []) { const d = Math.abs(beatToX(beatAt(t), r.width) - x); if (d < best) { best = d; g = { t }; } }
   }
+  if (e.buttons === 0) { const k = S.warp && y < 24 ? S.warp.findIndex((m) => Math.abs(beatToX(m[0], r.width) - x) < 7) : -1, rh = y > r.height - 18 ? regionAt(x, r.width) : null, hr = rh ? rh[0].id + ':' + rh[1] : null;
+    if (k !== S.hoverWarp || hr !== S.hoverRg) { S.hoverWarp = k; S.hoverRg = hr; draw(); } } // ADR 0079: what would move lights up (no special cursors)
   if (S.warp && e.buttons === 0) { const k = y < 24 ? S.warp.findIndex((m) => Math.abs(beatToX(m[0], r.width) - x) < 7) : -1, lb = k >= 0 ? markLabel(k) : null;
     cv.title = lb ? { drop: '1.1.1 (Drop)', intro: 'Intro', pickup: 'Pickup', section: 'Section' }[lb] + ' · warp marker ' + fmtBeat(S.warp[k][0]) : ''; }
   // Andy 2026-12-11: with the transport stopped, hovering the marker strip over the play point shows a + that adds a warp marker exactly there
   if (S.warp && e.buttons === 0 && y < 24 && !S.playing && S.cursor != null && Math.abs(beatToX(S.cursor, r.width) - x) < 7
     && !S.warp.some((m) => Math.abs(m[0] - S.cursor) < 0.05)) g = { t: secAt(S.cursor), plus: true };
-  if ((g && g.t) !== (S.ghost && S.ghost.t) || !!(g && g.plus) !== !!(S.ghost && S.ghost.plus)) { S.ghost = g; cv.style.cursor = g ? (g.plus ? 'copy' : 'ew-resize') : ''; if (g && g.plus) cv.title = 'Add a warp marker at the play point'; draw(); }
+  if ((g && g.t) !== (S.ghost && S.ghost.t) || !!(g && g.plus) !== !!(S.ghost && S.ghost.plus)) { S.ghost = g; if (g && g.plus) cv.title = 'Add a warp marker at the play point'; draw(); }
 }
 // right-click a warp marker (or the waveform): Live's warp menu
 function onWaveMenu(e) {
@@ -1748,8 +1782,10 @@ function draw() {
   // fill box
   const m = Object.assign({}, S.info.mark || {}, S.edit);
   for (const rg of regions()) { const a = beatToX(rg.b0, W), b = beatToX(rg.b1, W); if (b < 0 || a > W) continue; const on = S.selRegion === rg.id;
-    g.globalAlpha = on ? .26 : .1; g.fillStyle = rg.c; g.fillRect(a, 0, b - a, H); g.globalAlpha = 1;
-    g.strokeStyle = rg.c; g.lineWidth = on ? 2 : 1; if (rg.guess) g.setLineDash([5, 3]); g.strokeRect(a + .5, .5, b - a - 1, H - 1); g.setLineDash([]); g.lineWidth = 1;
+    if (on) { g.globalAlpha = .26; g.fillStyle = rg.c; g.fillRect(a, 0, b - a, H); g.globalAlpha = 1; } // ADR 0079: tints only when picked
+    g.strokeStyle = rg.c; if (rg.guess) g.setLineDash([5, 3]); const hv = S.hoverRg || '';
+    for (const [x, ed] of [[a, 0], [b, 1]]) { const lit = on || hv === rg.id + ':' + ed; g.lineWidth = lit ? 2 : 1; g.beginPath(); g.moveTo(Math.round(x) + (ed ? -.5 : .5), 0); g.lineTo(Math.round(x) + (ed ? -.5 : .5), H); g.stroke(); }
+    g.setLineDash([]); g.lineWidth = 1;
     g.font = '600 10px system-ui'; const tw = g.measureText(rg.label).width + 8; g.fillStyle = rg.c; g.fillRect(a, H - 14, tw, 14); g.fillStyle = '#111'; g.fillText(rg.label, a + 4, H - 4); }
   { const rt = restartT() ?? (S.q && S.q.rel === S.song && S.q.topic === 'restart' && !S.q.answered ? S.q.restart : null);  // ADR 0078: pink Restart marker
     if (rt != null) { const x = Math.round(beatToX(Math.round(beatAt(rt)), W)) + .5, guess = restartT() == null; if (x > -10 && x < W + 10) {
@@ -1764,7 +1800,8 @@ function draw() {
   // warp markers (yellow dots on the centre line) + stretch shading
   if (S.warp) {
     const w = S.warp, avg = (w[w.length - 1][1] - w[0][1]) / ((w[w.length - 1][0] - w[0][0]) || 1);
-    for (let k = 0; k < w.length - 1; k++) {
+    const wk = S.dragWarpK ?? S.hoverWarp ?? -1;
+    for (let k = 0; k < w.length - 1; k++) { if (wk < 0 || (k !== wk && k !== wk - 1)) continue; // ADR 0079: only either side of the marker you're on
       const spb = (w[k + 1][1] - w[k][1]) / ((w[k + 1][0] - w[k][0]) || 1), r = avg / spb;
       if (Math.abs(r - 1) > 0.004) { const a = beatToX(w[k][0], W), b = beatToX(w[k + 1][0], W); g.fillStyle = r < 1 ? 'rgba(80,140,255,.10)' : 'rgba(255,150,60,.10)'; g.fillRect(a, H - 14, b - a, 14); if (b - a > 50) { g.fillStyle = r < 1 ? '#8fb6ff' : '#ffb27a'; g.font = '10px system-ui'; g.fillText((r > 1 ? '+' : '') + ((r - 1) * 100).toFixed(1) + '%', (a + b) / 2 - 16, H - 4); } }
     }
@@ -1785,7 +1822,7 @@ function draw() {
         g.fillStyle = 'rgba(20,20,20,.85)'; g.beginPath(); g.roundRect(lx, 27, tw, 14, 3); g.fill();
         g.fillStyle = S.playing ? '#4fc8d6' : '#e6e6e6'; g.fillText(txt, lx + 4, 37); } }
     (S.warp || []).forEach((mk, k) => { const x = beatToX(mk[0], W); if (x < -8 || x > W + 8) return; const on = S.sel === 'w' + k;
-      g.fillStyle = LABC[markLabel(k)] || '#f5a142'; g.strokeStyle = on ? (markLabel(k) === 'drop' ? '#f5a142' : '#fff') : '#1a1a1a'; g.lineWidth = on ? 1.5 : 1;
+      const hv = S.hoverWarp === k || S.dragWarpK === k; g.fillStyle = LABC[markLabel(k)] || (hv ? '#ffc27a' : '#f5a142'); g.strokeStyle = on || hv ? (markLabel(k) === 'drop' && !hv ? '#f5a142' : '#fff') : '#1a1a1a'; g.lineWidth = on || hv ? 1.5 : 1;
       const lab = markLabel(k); g.beginPath();
       if (lab) { const X = Math.round(x) + .5; g.moveTo(X - 6, 3); g.lineTo(X + 6, 3); g.lineTo(X + 6, 15); g.lineTo(X, 24); g.lineTo(X - 6, 15); g.closePath(); } // labelled: a flag pointing down into its line
       else g.roundRect(x - 6, 3, 12, 13, 2);
@@ -1831,7 +1868,10 @@ function play(tag, at) {
   const L = S.sel === 'fill' && m.fill ? [m.fill[0], m.fill[1]] : sr ? [secAt(sr[0]), secAt(sr[1])] : null; // Andy 2026-12-12 06:10: playback loops only over a highlighted region (the loop button sets the clip's loop in Live)
   if (L) { src.loop = true; src.loopStart = L[0]; src.loopEnd = L[1]; }
   src.start(0, t0); const c0 = actx.currentTime; S.playing = true; $('#playbtn').classList.add('on');
+  S.followPaused = false; // Play turns Follow back on after a manual scroll (Live)
   const tick = () => { if (!S.playing) return; let t = t0 + actx.currentTime - c0; if (L && t >= L[1]) t = L[0] + ((t - L[0]) % (L[1] - L[0])); S.playBeat = beatAt(t);
+    if (followOn() && !S.followPaused && !ptrDown && !creep) { const pb = S.playBeat; // ADR 0079 item 5: turn one page at the right edge, jump if off screen
+      if (pb >= S.p0 + S.span) S.p0 = pb < S.p0 + 2 * S.span ? S.p0 + S.span : pb; else if (pb < S.p0) S.p0 = pb; }
     draw(); rafId = requestAnimationFrame(tick); };
   const me = src; src.onended = () => { if (S.playing && src === me) stop(); }; tick(); // an old source ending must not stop the new one
   startClicks(t0, c0, L);
