@@ -1757,13 +1757,20 @@ def record_answer(rel: str, source="touched"):
     if m.get("drop") is None:
         return
     sec = m.get("section")
+    bpm = None
+    try:  # the tempo he left the grid at, so tempo answers can be scored too
+        import numpy as np
+        bb = np.asarray(beats_for(song)[0], float)
+        bpm = round(60 / float(np.median(np.diff(bb))), 2) if len(bb) > 2 else None
+    except Exception:  # noqa: BLE001
+        pass
     with LOCK:
         a = answer_key()
         a[rel] = {"drop": float(m["drop"]), "section": (sec[1] if isinstance(sec, list) else sec),
                   "intro": m.get("intro"), "intro_time": m.get("intro_time"), "source": source,
                   "pickup": m.get("pickup_time"),  # ADR 0082 item 4; own slot since ADR 0083
                   "intro_kind": m.get("intro_kind"), "intro_note": m.get("intro_note"), "notes": m.get("notes"),
-                  "type": m.get("type"),
+                  "type": m.get("type"), "bpm": bpm,
                   "at": time.strftime("%Y-%m-%d %H:%M")}
         _write(ANSWERS, a)
 
@@ -1813,6 +1820,9 @@ def _save_song(rel: str, edit: dict):
             v = fields.get(k, before.get(k))
             if v is not None:
                 fields[k] = float(v) * 2
+        sc = fields.get("section", before.get("section"))
+        if isinstance(sc, list) and len(sc) == 2:  # [beats from the Drop, seconds]: same time, twice the beats
+            fields["section"] = [float(sc[0]) * 2, sc[1]]
         edit["regrid"], edit["half"] = True, False
     if not edit.get("grid_only"):  # Andy 05:25: the instant grid rebuild after a Drop/Section move doesn't confirm
         fields["confirmed"] = True
