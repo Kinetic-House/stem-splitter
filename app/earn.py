@@ -136,3 +136,123 @@ def table(prefix: str = "") -> list:
         for marker, h in mk.items():
             out.append({"kind": kind, "marker": marker, "right": sum(h[-LAST:]), "of": len(h[-LAST:]), "quiet": quiet(kind, marker)})
     return out
+
+
+# ---------- the Tuning tab (UI audit 2026-12-13 items 6-8) ----------
+ASK_FILE = E.STATE / "earn-ask.json"
+UNDO_DIR = E.STATE / "undo" / "tuning-reset"
+
+
+def forced(rel: str) -> list:
+    """Markers Andy asked to train more on this song (Ask 5 more): asked even when the marker is quiet."""
+    return list((E._read(ASK_FILE, {}) or {}).get(rel) or [])
+
+
+def _kind_rows(prefix: str, kind: str) -> list:
+    out = []
+    for x in E.tray():
+        if x.get("st") != "done" or x.get("reviewed") or x.get("pile") == "nobeat" or (prefix and not x["rel"].startswith(prefix)):
+            continue
+        try:
+            if kind_of(x) == kind:
+                out.append(x)
+        except Exception:  # noqa: BLE001
+            pass
+    return out
+
+
+def ask_more(prefix: str, kind: str, marker: str, n: int = 5) -> dict:
+    """Ask 5 more: 5 unconfirmed songs of this kind go to the top of To answer and ask about this marker, quiet or not."""
+    with _LOCK:
+        d = E._read(ASK_FILE, {}) or {}
+        pool = [x for x in _kind_rows(prefix, kind) if marker not in (d.get(x["rel"]) or [])]
+        pool.sort(key=lambda x: ({"hard": 0, "check": 1}.get(x.get("pile"), 2), x["rel"]))  # the shakiest first
+        picked = [x["rel"] for x in pool[:n]]
+        for r in picked:
+            d.setdefault(r, []).append(marker)
+        E._write(ASK_FILE, d)
+    return {"songs": picked, "left": max(0, len(pool) - len(picked))}
+
+
+def unforce(rel: str):
+    with _LOCK:
+        d = E._read(ASK_FILE, {}) or {}
+        if d.pop(rel, None) is not None:
+            E._write(ASK_FILE, d)
+
+
+TOPIC_OF = {"drop": "drop", "section": "section", "intro": "intro", "pickup": "pickup"}
+
+
+def reset(prefix: str, kind: str, marker: str) -> dict:
+    """Reset learnings: this kind's score for the marker is cleared (so it asks again) and what its start type learned
+    for that marker goes back to the default tuning. Confirmed songs never change. Undo puts both back."""
+    import time
+    raw = E._read(E.STATE / "settings.json", {})
+    op = kind.split("|")[0]
+    with _LOCK:
+        d = _load()
+        old_hist = (d.get(kind) or {}).get(marker)
+        undo = {"kind": kind, "marker": marker, "hist": old_hist, "learned": []}
+        if old_hist is not None:
+            d[kind].pop(marker, None)
+            E._write(FILE, d)
+    key = {"drop": "drop", "section": "section", "intro": "intro", "pickup": "pickup"}.get(marker)
+    if key:
+        places = [("app", raw.get("typeLearned") or {})] + [("preset:" + nm, ((t.get("settings") or {}).get("typeLearned") or {})) for nm, t in (raw.get("tunings") or {}).items()]
+        name = (raw.get("folder_tuning") or {}).get(prefix.rstrip("/"))
+        for where, tl in places:
+            if where != "app" and where != "preset:" + str(name):
+                continue
+            if key in (tl.get(op) or {}):
+                undo["learned"].append([where, op, key, tl[op].pop(key)])
+        if undo["learned"]:
+            E._write(E.STATE / "settings.json", raw)
+    UNDO_DIR.mkdir(parents=True, exist_ok=True)
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    E._write(UNDO_DIR / f"{stamp}.json", undo)
+    return {"undo": stamp, "learned": len(undo["learned"]), "had": len(old_hist or [])}
+
+
+def reset_undo(stamp: str) -> dict:
+    f = UNDO_DIR / f"{stamp}.json"
+    u = E._read(f, None)
+    if not u:
+        return {"error": "nothing to undo"}
+    with _LOCK:
+        d = _load()
+        if u.get("hist") is not None:
+            d.setdefault(u["kind"], {})[u["marker"]] = u["hist"]
+            E._write(FILE, d)
+    if u.get("learned"):
+        raw = E._read(E.STATE / "settings.json", {})
+        for where, op, key, val in u["learned"]:
+            tl = raw.setdefault("typeLearned", {}) if where == "app" else raw["tunings"][where[7:]].setdefault("settings", {}).setdefault("typeLearned", {})
+            tl.setdefault(op, {})[key] = val
+        E._write(E.STATE / "settings.json", raw)
+    f.rename(f.with_suffix(".undone"))
+    return {"ok": True}
+
+
+def overview(prefix: str = "") -> dict:
+    """Every finder, per kind of song in this folder: right of its last answers, and whether it asks."""
+    d = _load()
+    kinds = {}
+    for x in E.tray():
+        if x.get("st") != "done" or x.get("pile") == "nobeat" or (prefix and not x["rel"].startswith(prefix)):
+            continue
+        try:
+            k = kind_of(x)
+        except Exception:  # noqa: BLE001
+            continue
+        kinds[k] = kinds.get(k, 0) + 1
+    asked = E._read(ASK_FILE, {}) or {}
+    rows = []
+    for k in sorted(set(kinds) | {k for k in d if not prefix}, key=lambda k: -kinds.get(k, 0)):
+        for mk in MARKERS:
+            h = ((d.get(k) or {}).get(mk) or [])[-LAST:]
+            op, fl = (k.split("|") + ["straight"])[:2]
+            fn = E.FEELS.get(fl, fl) if isinstance(E.FEELS, dict) else fl
+            rows.append({"label": f"{E.OPENINGS_ALL.get(op, 'Other start')} · {fn}", "kind": k, "marker": mk, "right": sum(h), "of": len(h), "quiet": quiet(k, mk), "songs": kinds.get(k, 0),
+                         "forced": sum(1 for r, v in asked.items() if mk in v and (not prefix or r.startswith(prefix)))})
+    return {"rows": rows, "last": LAST, "need": NEED}

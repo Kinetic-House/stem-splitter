@@ -64,6 +64,9 @@ class H(BaseHTTPRequestHandler):
                 self._json({"rels": E.songs_under(q.get("rel", ""))})
             elif u.path == "/api/tray":
                 self._json({"tray": E.tray_view(), "job": E.job(), "watch": E.watch_state()})
+            elif u.path == "/api/tuning":
+                import earn
+                self._json(earn.overview(q.get("prefix", "")))
             elif u.path == "/api/checksongs":
                 self._json({"check": E.check_songs(q.get("folder", ""))})
             elif u.path == "/api/song":
@@ -215,6 +218,15 @@ class H(BaseHTTPRequestHandler):
                 self._json(E.song_parts(body["rel"], bool(body.get("again"))))
             elif u.path == "/api/song/checked":
                 self._json(E.set_checked(body["rel"], body.get("what", "fills"), body.get("on", True)))
+            elif u.path == "/api/tuning/ask":
+                import earn
+                self._json(earn.ask_more(body.get("prefix", ""), body["kind"], body["marker"], int(body.get("n", 5))))
+            elif u.path == "/api/tuning/reset":
+                import earn
+                self._json(earn.reset(body.get("prefix", ""), body["kind"], body["marker"]))
+            elif u.path == "/api/tuning/undo":
+                import earn
+                self._json(earn.reset_undo(body["stamp"]))
             elif u.path == "/api/cut-regions":
                 self._json(E.cut_start(body.get("prefix", "")))
             elif u.path == "/api/song/restart":

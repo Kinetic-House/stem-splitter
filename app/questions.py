@@ -61,6 +61,7 @@ def topics_of(x: dict) -> list:
     for mk in ("drop", "section"):
         if mk in got and not earn.asks(x, mk):
             got.discard(mk)
+    got |= {("section" if mk == "parts" else mk) for mk in earn.forced(x["rel"]) if mk in TOPICS or mk == "parts"}  # Ask 5 more (Tuning tab): asks even when quiet
     bc = x.get("bar_count") or {}  # ADR 0082 item 15: a shuffle the app can't call gets "Feel?" (the count question)
     if 0.2 <= float(bc.get("swing") or 0) < E.FEEL_NUM["swing"] and bc.get("count") == "fours":
         got.add("meter")
@@ -70,7 +71,7 @@ def topics_of(x: dict) -> list:
 def _unsure(x: dict, prefix: str) -> bool:
     import earn
     return (x.get("st") == "done" and not x.get("reviewed")
-            and (x.get("pile") in ("hard", "check") or (x.get("pile") == "easy" and earn.spot(x["rel"])))  # spot checks (Andy 18:14)
+            and (x.get("pile") in ("hard", "check") or (x.get("pile") == "easy" and earn.spot(x["rel"])) or bool(earn.forced(x["rel"])))  # spot checks (Andy 18:14), Ask 5 more
             and (not prefix or x["rel"].startswith(prefix)))
 
 
@@ -200,7 +201,8 @@ def state(prefix: str) -> dict:
         missed = {c["start"] for c in E.check_songs(prefix) if c["status"] == "moved"}
     except Exception:  # noqa: BLE001
         missed = set()
-    rows.sort(key=lambda x: (tks[x["rel"]] is None, x.get("opening") not in missed, -size.get(tks[x["rel"]], 0), tks[x["rel"]] or "",
+    import earn
+    rows.sort(key=lambda x: (not earn.forced(x["rel"]), tks[x["rel"]] is None, x.get("opening") not in missed, -size.get(tks[x["rel"]], 0), tks[x["rel"]] or "",
                              x.get("pile") != "hard", x["rel"]))
     plan = _load().get(prefix) or {}
     types = {}
@@ -323,6 +325,7 @@ def answer_confirmed(rel: str, prefix: str | None = None, tempo_changed: bool = 
     try:  # every Confirm scores the app's markers for this kind of song (earn it by score)
         import earn
         earn.score_confirm(x, s, float(np.median(np.diff(b))) if len(b) > 2 else 0.5, x.get("choices"), x.get("sec_choices"))
+        earn.unforce(rel)  # an Ask 5 more song is answered
     except Exception as e:  # noqa: BLE001
         E._log(f"{s.name}: score not kept ({e})")
     g = m.get("app_guess") or {}

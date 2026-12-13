@@ -171,6 +171,17 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #wavewrap>#pads.open{transform:none;visibility:visible;transition:transform .16s ease-out}
 #padsbtn{display:block;width:calc(100% - 12px);margin:6px;height:24px;background:#333;border:1px solid #111;border-radius:3px;color:#ccc;font:600 11px system-ui;cursor:pointer;text-align:left;padding:0 8px}#padsbtn:hover{background:#3b3b3b}#padsbtn.on{background:#f5a142;color:#111}
 #stemcol .stem{padding:3px 8px 4px}#stemcol .lr{margin-top:1px;min-height:18px}#stemcol .sel{height:18px;font-size:10.5px}#stemcol .stem .h b{font-size:10.5px}#padsbtn{margin:4px 6px;height:20px}
+/* UI audit item 4: the library toolbar stays on one line; the bin sits at its end */
+#tbar>.ltabs{display:flex;flex-wrap:nowrap;overflow-x:auto;min-width:0;flex:0 1 auto;scrollbar-width:none}#tbar>.ltabs::-webkit-scrollbar{display:none}#tbar .ltab{white-space:nowrap;padding:4px 8px}#tbar>*{flex-shrink:0}#tbar>.ltabs,#tbar>.tbhint{flex-shrink:1}#tbar .tbhint{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#tbar>#lsearch{flex:0 1 200px;min-width:110px}#tbar>#lsearch input{width:100%}
+/* UI audit items 5-6: compact Analyze tray (done steps on one line, buttons pinned 2x2) and its Tuning tab */
+.trtabs{display:flex;gap:2px}.trtab{background:none;border:0;color:#888;font:inherit;letter-spacing:inherit;text-transform:inherit;padding:2px 6px;border-radius:3px;cursor:pointer}.trtab.on{color:#eee;background:#3a3a3a}.trtab:hover{color:#ddd}
+.trstep.one .trone{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.trstep.one>div{min-width:0}.trstep.done .trone{color:#8a8a8a}.trstep.done .trone .trsub{display:inline;color:#6f6f6f}
+.tropt{position:sticky;bottom:-10px;background:#262626;padding-bottom:10px;margin-bottom:-10px}.tropt .trbtns{display:grid!important;grid-template-columns:1fr 1fr;gap:6px}.tropt .trbtns .tb{width:100%;padding:6px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tropt .trlab{margin-top:8px}
+.turow{display:grid;grid-template-columns:12px minmax(0,1fr) 70px 64px;gap:6px;align-items:center;padding:5px 0;border-top:1px solid #333;cursor:pointer}.turow:hover{background:#2c2c2c}.tuarr{color:#888}.tulab{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#ddd}
+.tubar{display:block;height:6px;background:#3a3a3a;border-radius:3px;overflow:hidden}.tubar>i{display:block;height:100%}
+.tust{font-size:11px;text-align:right}.tust.q{color:#7fbf7f}.tust.a{color:#ffa529}.tust.l{color:#8fb4d8}
+.tukind{margin:0 0 6px 18px;padding:4px 0 6px;border-top:1px dashed #333}.tukl{display:grid;grid-template-columns:minmax(0,1fr) 60px 76px;gap:6px;align-items:center;font-size:11.5px;color:#bbb}.tukl>span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tukb{display:flex;gap:6px;margin-top:4px}.tukb .tb{font-size:11px;padding:2px 8px}
+#traycol{min-width:0;max-width:340px}#fixtray{min-width:0}.tuning{min-width:0}
 </style>
 </head>
 <body>
@@ -404,15 +415,15 @@ function renderTray() {
   S.reasonW = Math.min(170, Math.max(70, ...rows.map((d) => textW(whyText(trayOf(d.rel))) + 14))); /* Andy 02:10: capped (… + hover for longer), so the preview strip stays as wide as when searching */
   const cols = colsFor(cw);
   const lsq = SEARCH.querySelector('input'), lsFocus = document.activeElement === lsq, lsSel = [lsq.selectionStart, lsq.selectionEnd];
-  tray.innerHTML = `<div id="tbar" style="display:flex;align-items:center;gap:10px;padding:9px 12px;flex-wrap:wrap;position:relative">
-    <span id="lsslot"></span><div class="ltabs" role="group" aria-label="Show">${tab('all', 'All')}${tab('waiting', 'Waiting')}${tab('answer', 'To answer', 'warn')}${tab('easy', 'Easy')}${tab('ready', 'Confirmed')}${tab('problems', 'Problems', 'bad')}${tab('fills', 'Fills to check', 'fill')}${tab('loops', 'Loops to check', 'fill')}${tab('auto', 'Re-fixed', 'fill')}${S.fixMap ? tab('fix', 'Would fix', 'fill') : ''}</div><button class="tb" id="rmsongs" title="Remove the ticked songs (or the selected one) and their stems from the library. Asks first; files move to a removed folder and can be put back" aria-label="Remove songs">🗑</button>${S.qs && S.qs.busy && S.qs.busy.running ? `<span class="mut" style="font-size:12px">${esc(S.qs.busy.step || 'Working')}${S.qs.busy.total ? ` (${S.qs.busy.done}/${S.qs.busy.total})` : ''}…</span>` : ''}${F === 'answer' && S.qs && S.qs.fix ? `<button class="tb go" id="qfixopen" title="What the app learned from your answers">See what it learned</button>` : ''}
+  tray.innerHTML = `<div id="tbar" style="display:flex;align-items:center;gap:10px;padding:9px 12px;flex-wrap:nowrap;position:relative">
+    <span id="lsslot"></span><div class="ltabs" role="group" aria-label="Show">${tab('all', 'All')}${tab('waiting', 'Waiting')}${tab('answer', 'To answer', 'warn')}${tab('easy', 'Easy')}${tab('ready', 'Confirmed')}${tab('problems', 'Problems', 'bad')}${tab('fills', 'Fills to check', 'fill')}${tab('loops', 'Loops to check', 'fill')}${tab('auto', 'Re-fixed', 'fill')}${S.fixMap ? tab('fix', 'Would fix', 'fill') : ''}</div>${S.qs && S.qs.busy && S.qs.busy.running ? `<span class="mut" style="font-size:12px">${esc(S.qs.busy.step || 'Working')}${S.qs.busy.total ? ` (${S.qs.busy.done}/${S.qs.busy.total})` : ''}…</span>` : ''}${F === 'answer' && S.qs && S.qs.fix ? `<button class="tb go" id="qfixopen" title="What the app learned from your answers">See what it learned</button>` : ''}
     <div style="flex:1"></div>
-    ${F === 'easy' && S.easyScore ? `<span class="mut" style="font-size:11px" title="Songs you marked yourself that the app had put in Easy: right = its 1.1.1 was on your beat">${S.easyScore.of ? `Easy was right on ${S.easyScore.right} of ${S.easyScore.of} songs you marked` : 'No songs you marked are in Easy yet'}</span>` : ''}
+    ${F === 'easy' && S.easyScore ? `<span class="mut tbhint" style="font-size:11px" title="Songs you marked yourself that the app had put in Easy: right = its 1.1.1 was on your beat">${S.easyScore.of ? `Easy was right on ${S.easyScore.right} of ${S.easyScore.of} songs you marked` : 'No songs you marked are in Easy yet'}</span>` : ''}
     ${F === 'easy' && rows.length && !run ? `<button class="tb" id="confirmeasy" title="Confirms every Easy song in this list at once. Skim or preview a few first. Their fills and loops then wait in Fills to check / Loops to check.">Confirm all Easy (${rows.length})</button>` : ''}
-    ${(F === 'fills' || F === 'loops') && rows.length ? `<span class="mut" style="font-size:11px">Keep, drag or delete the app's ${F === 'fills' ? 'fills' : 'loops'}, then Confirm: it counts as checked and opens the next one.</span>` : ''}
-    ${cnt.cut && !run ? `<button class="tb" id="cutregions" title="Cut the fill and loop files of every confirmed song whose fills and loops are checked">Cut fills and loops (${cnt.cut})</button>` : ''}
+    ${(F === 'fills' || F === 'loops') && rows.length ? `<span class="mut tbhint" style="font-size:11px" title="Keep, drag or delete the app's ${F === 'fills' ? 'fills' : 'loops'}, then Confirm: it counts as checked and opens the next one.">Keep, drag or delete, then Confirm</span>` : ''}
     ${F === 'problems' && cnt.damaged ? `<button class="tb" id="damagedcsv" title="A list of the damaged files to find fresh copies of">Download damaged list (${cnt.damaged})</button>` : ''}
     ${nTicked ? `<span class="mut" style="font-size:11px">${nTicked} ticked · <button class="ltab" id="untick" style="padding:0 4px">clear</button></span>` : ''}
+    <button class="tb" id="rmsongs" title="Remove the ticked songs (or the selected one) and their stems from the library. Asks first; files move to a removed folder and can be put back" aria-label="Remove songs">🗑</button>
     <span id="actgrp" style="display:none"><button class="tb" id="startbtn" ${run || !nStart ? 'disabled' : ''} title="${nTicked ? 'Runs the ticked songs that are waiting' : 'Runs every waiting song in this folder (subfolders too)'}">Start extracting${nStart ? ' (' + nStart + ')' : ''}</button>
     <button class="tb" id="moretools" aria-label="More" title="Update to today's 1.1.1, Find loops, Check keys, Export batch, Clear, Damaged list" style="min-width:30px">⋯</button></span></div>
     <div class="lbody" style="flex:1 1 auto;overflow:auto;--cols:${cols};--minw:${colMin(cw)}px">
@@ -516,8 +527,6 @@ tray.addEventListener('click', async (e) => {
   if (id === 'damagedcsv') { location.href = '/api/damaged.csv'; return; }
   if (b && b.dataset.lock) return toggleLock(b.dataset.lock);
   if (id === 'loopsbtn') return makeLoops();
-  if (id === 'cutregions') { const pf = S.folder ? S.folder.replace(/\/?$/, '/') : ''; if (!confirm('Cut the fill and loop files of every confirmed song here whose fills and loops are checked?')) return;
-    try { const r = await api('/api/cut-regions', { prefix: pf }); toast(`Cutting fills and loops for ${r.songs} songs.`, 4000); refreshTray(); } catch (x) { toast(x.message); } return; }
   if (id === 'rmsongs') return removeSongs();
   if (id === 'qfixopen' && S.qs && S.qs.fix) return fixBox(S.qs.fix);
   if (b && b.classList.contains('ldbtn')) { const row = b.closest('.lrow[data-rel]'); if (row) openSong(row.dataset.rel); return; }  // Andy 23:41: a click only selects; Load or Enter opens
@@ -779,14 +788,48 @@ function fixMove(c) { const what = c.topic === 'section' ? 'Next part' : '1.1.1'
 // what it has noticed so far. At 5 answers of a type it becomes the Fix them box (fixBox). Song names open the song.
 function checkKeys() { if (!confirm('Check the keys of the finished songs? About 5 s a song; names don\'t change until Export.')) return;
   api('/api/keycheck', {}).then((r) => { toast(`Checking ${r.songs} keys. Unsure ones get a Key question.`, 5000); refreshTray(); }).catch((x) => toast(x.message)); }
+async function cutRegions() { const pf = S.folder ? S.folder.replace(/\/?$/, '/') : ''; if (!confirm('Cut the fill and loop files of every confirmed song here whose fills and loops are checked?')) return;
+  try { const r = await api('/api/cut-regions', { prefix: pf }); toast(`Cutting fills and loops for ${r.songs} songs.`, 4000); refreshTray(); } catch (x) { toast(x.message); } }
+// UI audit item 6 (Andy 20:44-20:47): the Tuning tab, every finder's score per kind of song, with Ask 5 more / Reset learnings
+const TUNE_ROWS = [['drop', '1.1.1'], ['parts', 'Parts (starts and names)'], ['section', 'Next part after 1.1.1'], ['intro', 'Intro'], ['pickup', 'Pickup'], ['fills', 'Fills']];
+const kindName = (k) => { const [o, f] = k.split('|'); return `${START_TYPES[o] || (o === 'other' ? 'Other start' : o)} · ${FEELS[f] || f}`; };
+async function loadTuning() { try { S.tuning = await api('/api/tuning?prefix=' + encodeURIComponent(qPrefix())); } catch (x) { S.tuning = { error: x.message }; } S.learnKey = null; learnTray(); }
+function tuneState(right, of, quiet, need, last) { return quiet ? ['Quiet', 'q'] : of >= last ? ['Asking', 'a'] : ['Learning', 'l']; }
+function tuningHtml() {
+  const T = S.tuning; if (!T) { loadTuning(); return '<div class="trsub">Loading…</div>'; } if (T.error) return `<div class="trsub">Couldn't load the scores: ${esc(T.error)}</div>`;
+  const bar = (r, o) => `<span class="tubar" title="${r} right of the last ${o} answers"><i style="width:${o ? Math.round(100 * r / o) : 0}%;background:${o >= T.last && r >= T.need ? '#5fb85f' : o >= T.last ? '#ffa529' : '#8fb4d8'}"></i></span>`;
+  let h = `<div class="trsub" style="margin-bottom:6px">How sure each finder is, per kind of song: right of your last ${T.last} answers. At ${T.need} of ${T.last} it goes Quiet and only spot checks ask.</div>`;
+  for (const [mk, lab] of TUNE_ROWS) { const rows = T.rows.filter((r) => r.marker === mk && (r.songs || r.of)), r = rows.reduce((a, x) => a + x.right, 0), o = rows.reduce((a, x) => a + x.of, 0);
+    const nq = rows.filter((x) => x.quiet).length, st = !rows.length ? ['No songs yet', 'l'] : nq === rows.length ? ['Quiet', 'q'] : rows.some((x) => x.of >= T.last && !x.quiet) ? ['Asking', 'a'] : ['Learning', 'l'], open = (S.tuneOpen || {})[mk];
+    h += `<div class="turow" data-tmk="${mk}"><span class="tuarr">${rows.length ? (open ? '▾' : '▸') : ''}</span><span class="tulab">${lab}</span>${bar(r, o)}<span class="tust ${st[1]}">${st[0]}${rows.length > 1 && nq && nq < rows.length ? ` ${nq}/${rows.length}` : ''}</span></div>`;
+    if (open) h += rows.map((x) => { const s2 = tuneState(x.right, x.of, x.quiet, T.need, T.last);
+      return `<div class="tukind"><div class="tukl"><span title="${x.songs} song${x.songs === 1 ? '' : 's'} of this kind here">${esc(x.label || kindName(x.kind))} <span class="mut">${x.songs}</span></span>${bar(x.right, x.of)}<span class="tust ${s2[1]}">${s2[0]} ${x.of ? x.right + '/' + x.of : ''}</span></div>`
+        + `<div class="tukb">${mk !== 'fills' ? `<button class="tb" data-tuask="${esc(x.kind)}|${mk}" ${x.songs ? '' : 'disabled'} title="Puts 5 songs of this kind at the top of To answer, asking about the ${esc(lab)} even if it's quiet">Ask 5 more${x.forced ? ` · ${x.forced} waiting` : ''}</button>` : ''}`
+        + `<button class="tb" data-tureset="${esc(x.kind)}|${mk}" ${x.of ? '' : 'disabled'} title="This kind's ${esc(lab)} goes back to the default tuning and its score clears, so it asks again. Confirmed songs never change. You can undo it.">Reset learnings</button></div></div>`; }).join(''); }
+  h += `<div class="trsub" style="margin-top:8px">Tempo/feel, loops and key ask whenever they're unsure; they have no score yet.</div>`;
+  return h;
+}
+async function tuneClick(e) {
+  const r = e.target.closest('.turow'); if (r) { S.tuneOpen = Object.assign({}, S.tuneOpen, { [r.dataset.tmk]: !(S.tuneOpen || {})[r.dataset.tmk] }); S.learnKey = null; return learnTray(); }
+  const a = e.target.closest('[data-tuask]'); if (a) { const [o, f, mk] = a.dataset.tuask.split('|');
+    try { const x = await api('/api/tuning/ask', { prefix: qPrefix(), kind: o + '|' + f, marker: mk }); toast(x.songs.length ? `${x.songs.length} song${x.songs.length === 1 ? '' : 's'} added to the top of To answer.` : 'No unconfirmed songs of this kind left to ask.', 5000); await refreshQs(); S.trayKey = null; renderTray(); loadTuning(); } catch (y) { toast(y.message); } return; }
+  const z = e.target.closest('[data-tureset]'); if (z) { const [o, f, mk] = z.dataset.tureset.split('|'), lab = (TUNE_ROWS.find((t) => t[0] === mk) || [])[1];
+    if (!confirm(`Reset what the app learned about the ${lab} on "${kindName(o + '|' + f)}" songs?\n\nIts score clears so it asks again, and its tuning goes back to the default. Confirmed songs never change. You can undo it.`)) return;
+    try { const x = await api('/api/tuning/reset', { prefix: qPrefix(), kind: o + '|' + f, marker: mk });
+      const t = $('#toast'); t.innerHTML = `Reset the ${esc(lab)} for ${esc(kindName(o + '|' + f))}. <button class="tb" id="tuundo">Undo</button>`; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => (t.style.display = 'none'), 12000);
+      $('#tuundo').onclick = async () => { try { await api('/api/tuning/undo', { stamp: x.undo }); toast('Put back.'); loadTuning(); refreshQs(); } catch (y) { toast(y.message); } };
+      loadTuning(); refreshQs(); } catch (y) { toast(y.message); } }
+}
 function learnTray() {
   const o = $('#fixtray'); if (!o || S.fixOpen) return;
   if (A.inTray && A.mode === 'start' && $('#trask')) return;  // the before-run questions are on screen: don't redraw under them
   const lib = S.lib || [], st = lib.map((d) => songState(trayOf(d.rel))), n = (k) => st.filter((x) => x === k).length, run = S.job && S.job.running;
   const sn = (rel) => { const d = lib.find((y) => y.rel === rel); return d && d.artist ? `${d.artist} – ${d.title}` : qName(rel); };
   const link = (rel, cls) => `<a href="#" class="trsong ${cls || ''}" data-rel="${esc(rel)}" title="${esc(sn(rel))}: open it in the waveform">${esc(sn(rel))}</a>`;
-  let h = `<div class="trtop"><span class="trtitle">Analyze</span><button class="tb" id="trcog" title="Settings">⚙ Settings</button><button class="tb" id="trmore" title="More: Update to today's 1.1.1, Sort into piles, Clear, Damaged list" aria-label="More">⋯</button></div>`;
+  const tv = S.trView === 'tuning';
+  let h = `<div class="trtop"><span class="trtitle trtabs"><button class="trtab ${tv ? '' : 'on'}" data-trv="analyze">Analyze</button><button class="trtab ${tv ? 'on' : ''}" data-trv="tuning">Tuning</button></span><button class="tb" id="trcog" title="Settings">⚙ Settings</button><button class="tb" id="trmore" title="More: Update to today's 1.1.1, Sort into piles, Clear, Damaged list" aria-label="More">⋯</button></div>`;
   if (!S.folder) h += '<div class="mut">Pick a folder on the left.</div>';
+  else if (tv) h += '<div class="tuning">' + tuningHtml() + '</div>';
   else if (!lib.length) h += '<div class="mut">No songs in this folder.</div>';
   else {
     const bad = n('failed') + n('damaged'), todo = n('answer'), wait = n('waiting') + n('running'), heard = lib.length - wait;
@@ -813,13 +856,13 @@ function learnTray() {
       const ttl = (rel) => { const d = lib.find((y) => y.rel === rel); return d && d.title ? d.title : sn(rel); };
       const row = (mark, rel, q, cls) => `<div class="trq ${cls}"><span class="trqm">${mark}</span><a href="#" class="trsong" data-rel="${esc(rel)}" title="${esc(sn(rel))}: open it in the waveform">${esc(ttl(rel))}</a><span class="trqq">${esc(q || '')}</span></div>`;
       const doneRows = answered.slice(-2).map((r) => row('✓', r, (S.answeredQ || {})[r], 'done')).join('');
-      const shown = list.slice(0, 6);
+      const shown = S.trAll ? list : list.slice(0, 3);  // UI audit item 5: 3 songs, show all on demand
       det = '<div class="trqs">' + doneRows + shown.map((d) => { const isNow = d.rel === nowRel, q = qOf(d.rel);
         let r = row(isNow ? '▸' : '', d.rel, q, isNow ? 'now' : '');
         if (isNow) { const tk = S.qs && S.qs.tk && S.qs.tk[d.rel];
           const line = !tk || /:key$/.test(tk) ? '' : /:section$/.test(tk) ? "Next part kept for a later lesson" : `Also teaches: ${lessonWhat(tk)} on ${lessonKind(tk)}`;
           if (line) r += `<div class="trqt">${esc(line)}</div>`; }
-        return r; }).join('') + (list.length > shown.length ? `<div class="trqt">+ ${list.length - shown.length} more</div>` : '') + '</div>'; }
+        return r; }).join('') + (list.length > 3 ? `<div class="trqt"><a href="#" id="trall">${S.trAll ? 'show fewer' : `show all ${list.length}`}</a></div>` : '') + '</div>'; }
     const steps = ['Listen to the folder', 'Check 1 song per type', 'Set all', 'Answer the unsure songs'];
     const nTypes = new Set(lib.map((d) => (trayOf(d.rel) || {}).opening).filter((o) => START_TYPES[o])).size;
     const res = { 1: `${heard} song${heard === 1 ? '' : 's'}${nTypes ? `, ${nTypes} song type${nTypes === 1 ? '' : 's'}` : ''}${bad ? ` · ${bad} damaged` : ''}`,  // item 7: one grey result line per finished step
@@ -828,12 +871,13 @@ function learnTray() {
       4: `${n('ready')} confirmed${n('easy') ? ` · ${n('easy')} easy` : ''}` };
     h += '<div class="trsteps">' + steps.map((t, i) => { const k = i + 1, skip = (k === 2 || k === 3) && !CK.length, done = !skip && cur !== 1 && (cur === 0 || k < cur);
       if (k === cur) return `<div class="trstep cur"><span class="trn">${k}</span><div><div>${t}</div>${det}</div></div>`;
-      return `<div class="trstep ${done ? 'done' : ''} ${skip ? 'skip' : ''}" ${skip ? 'title="No check songs: nothing in this folder is heard yet"' : ''}><span class="trn">${done ? '✓' : skip ? '–' : k}</span><div><div>${t}</div>${done && res[k] ? `<div class="trsub">${esc(res[k])}</div>` : ''}</div></div>`; }).join('') + '</div>';
+      return `<div class="trstep one ${done ? 'done' : ''} ${skip ? 'skip' : ''}" title="${skip ? 'No check songs: nothing in this folder is heard yet' : esc(t + (done && res[k] ? ': ' + res[k] : ''))}"><span class="trn">${done ? '✓' : skip ? '–' : k}</span><div class="trone">${t}${done && res[k] ? `<span class="trsub"> · ${esc(res[k])}</span>` : ''}</div></div>`; }).join('') + '</div>';
     if (!wait && !run && !ckTodo.length) {  // ADR 0082 items 18-20: optional, any time, from Set all on
       const ready = Object.keys(T).filter((k) => T[k].status === 'result'), used = (k) => localStorage.getItem(`used:${S.folder}:${k}`);
       h += `<div class="tropt"><div class="trlab">Any time, in any order</div><div class="trbtns">`
         + `<button class="tb ${ready.length ? 'amber' : ''}" id="trfix" title="${ready.length ? 'A lesson is ready: see what it would change' : 'Every lesson in this folder'}">${used('fix') && !ready.length ? '✓ ' : ''}Fix similar songs${ready.length ? ` · ${ready.length} ready` : ''}</button>`
-        + `<button class="tb" id="trloops">${used('loops') ? '✓ ' : ''}Find loops</button><button class="tb" id="trkeys">${used('keys') ? '✓ ' : ''}Check keys</button></div>`
+        + `<button class="tb" id="trloops">${used('loops') ? '✓ ' : ''}Find loops</button><button class="tb" id="trkeys">${used('keys') ? '✓ ' : ''}Check keys</button>`
+        + (() => { const nc = lib.filter((d) => (trayOf(d.rel) || {}).cut_ready).length; return `<button class="tb" id="trcut" ${nc ? '' : 'disabled'} title="${nc ? 'Cut the fill and loop files of every confirmed song here whose fills and loops are checked' : 'Nothing to cut yet: songs need their fills and loops checked first'}">Cut fills and loops${nc ? ` (${nc})` : ''}</button>`; })() + `</div>`
         + (S.showLessons ? lessonList(T, null) || '<div class="trsub">No lessons yet: they open when you move the same marker on 2 songs of a type.</div>' : '') + '</div>';
     }
   }
@@ -841,6 +885,10 @@ function learnTray() {
   if (h === S.learnKey) return; S.learnKey = h; o.innerHTML = h;
   if (A.inTray && A.mode === 'start' && $('#trask')) renderAsk();
   o.onclick = async (e) => { if (e.target.closest('#trask')) return askClick(e);
+    { const tb = e.target.closest('[data-trv]'); if (tb) { S.trView = tb.dataset.trv; if (S.trView === 'tuning') S.tuning = null; S.learnKey = null; return learnTray(); } }
+    if (e.target.closest('.tuning')) return tuneClick(e);
+    if (e.target.closest('#trall')) { e.preventDefault(); S.trAll = !S.trAll; S.learnKey = null; return learnTray(); }
+    if (e.target.closest('#trcut')) return cutRegions();
     const a = e.target.closest('.trsong'); if (a) { e.preventDefault(); if (S.pv) pvStop(); setLibSel(a.dataset.rel); return openSong(a.dataset.rel); }
     if (e.target.closest('#trstart')) { S.startList = startRels(); return ask('start'); }
     if (e.target.closest('#trcog')) return COG.click();
