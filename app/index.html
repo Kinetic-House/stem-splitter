@@ -371,7 +371,7 @@ function renderTray() {
   const cols = colsFor(cw);
   const lsq = SEARCH.querySelector('input'), lsFocus = document.activeElement === lsq, lsSel = [lsq.selectionStart, lsq.selectionEnd];
   tray.innerHTML = `<div id="tbar" style="display:flex;align-items:center;gap:10px;padding:9px 12px;flex-wrap:wrap;position:relative">
-    <span id="lsslot"></span><div class="ltabs" role="group" aria-label="Show">${tab('all', 'All')}${tab('waiting', 'Waiting')}${tab('answer', 'To answer', 'warn')}${tab('easy', 'Easy')}${tab('ready', 'Confirmed')}${tab('problems', 'Problems', 'bad')}${tab('auto', 'Re-fixed', 'fill')}${S.fixMap ? tab('fix', 'Would fix', 'fill') : ''}</div>${S.qs && S.qs.busy && S.qs.busy.running ? `<span class="mut" style="font-size:12px">${esc(S.qs.busy.step || 'Working')}${S.qs.busy.total ? ` (${S.qs.busy.done}/${S.qs.busy.total})` : ''}…</span>` : ''}${F === 'answer' && S.qs && S.qs.fix ? `<button class="tb go" id="qfixopen" title="What the app learned from your answers">See what it learned</button>` : ''}
+    <span id="lsslot"></span><div class="ltabs" role="group" aria-label="Show">${tab('all', 'All')}${tab('waiting', 'Waiting')}${tab('answer', 'To answer', 'warn')}${tab('easy', 'Easy')}${tab('ready', 'Confirmed')}${tab('problems', 'Problems', 'bad')}${tab('auto', 'Re-fixed', 'fill')}${S.fixMap ? tab('fix', 'Would fix', 'fill') : ''}</div><button class="tb" id="rmsongs" title="Remove the ticked songs (or the selected one) and their stems from the library. Asks first; files move to a removed folder and can be put back" aria-label="Remove songs">🗑</button>${S.qs && S.qs.busy && S.qs.busy.running ? `<span class="mut" style="font-size:12px">${esc(S.qs.busy.step || 'Working')}${S.qs.busy.total ? ` (${S.qs.busy.done}/${S.qs.busy.total})` : ''}…</span>` : ''}${F === 'answer' && S.qs && S.qs.fix ? `<button class="tb go" id="qfixopen" title="What the app learned from your answers">See what it learned</button>` : ''}
     <div style="flex:1"></div>
     ${F === 'easy' && S.easyScore ? `<span class="mut" style="font-size:11px" title="Songs you marked yourself that the app had put in Easy: right = its Drop was on your beat">${S.easyScore.of ? `Easy was right on ${S.easyScore.right} of ${S.easyScore.of} songs you marked` : 'No songs you marked are in Easy yet'}</span>` : ''}
     ${F === 'easy' && rows.length && !run ? `<button class="tb" id="confirmeasy" title="Confirms every Easy song in this list at once (their fill and loop1/loop2 get cut). Skim or preview a few first.">Confirm all Easy (${rows.length})</button>` : ''}
@@ -480,9 +480,20 @@ tray.addEventListener('click', async (e) => {
   if (id === 'damagedcsv') { location.href = '/api/damaged.csv'; return; }
   if (b && b.dataset.lock) return toggleLock(b.dataset.lock);
   if (id === 'loopsbtn') return makeLoops();
+  if (id === 'rmsongs') return removeSongs();
   if (id === 'qfixopen' && S.qs && S.qs.fix) return fixBox(S.qs.fix);
   if (b && b.classList.contains('ldbtn')) { const row = b.closest('.lrow[data-rel]'); if (row) openSong(row.dataset.rel); return; }  // Andy 23:41: a click only selects; Load or Enter opens
 });
+async function removeSongs() {  // Andy 07:12: song + its stems out of the library, after a confirm; Undo puts them back
+  const tk = [...(S.ticked || [])], rels = tk.length ? tk : S.libRel ? [S.libRel] : S.song ? [S.song] : [];
+  if (!rels.length) return toast('Select a song (or tick several) first.');
+  const names = rels.map((r) => qName(r)), list = names.slice(0, 8).map((n) => '• ' + n).join('\n') + (names.length > 8 ? `\n…and ${names.length - 8} more` : '');
+  if (!confirm(`Remove ${rels.length} song${rels.length === 1 ? '' : 's'} and ${rels.length === 1 ? 'its' : 'their'} stems from the library?\n\n${list}\n\nThe files move to "Music Stems removed" on the drive (not erased) and you can undo it.`)) return;
+  try { const r = await api('/api/songs/remove', { rels });
+    if (S.song && rels.includes(S.song)) S.song = null; S.ticked = new Set(); S.trayKey = null;
+    const t = $('#toast'); t.innerHTML = `Removed ${r.songs} song${r.songs === 1 ? '' : 's'} (${r.files} files). <button class="tb" id="rmundo">Undo</button>`; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => (t.style.display = 'none'), 12000);
+    $('#rmundo').onclick = async () => { try { const u = await api('/api/songs/remove/undo', { stamp: r.stamp }); toast(`Put back ${u.songs} song${u.songs === 1 ? '' : 's'}.`); await openFolder(S.folder); } catch (y) { toast(y.message); } };
+    await openFolder(S.folder); } catch (x) { toast(x.message, 6000); } }
 function exportRels() { // only the open folder's finished songs (a bare export renamed every done song on the drive)
   const pre = (S.folder || '').replace(/\/?$/, '/'); return S.tray.filter((x) => x.st === 'done' && !x.exported && (!S.folder || x.rel.startsWith(pre))).map((x) => x.rel); }
 const FEELS = { straight: 'Straight 4', swung: 'Swung', slow128: 'Slow 12/8', in3: 'In 3', live: 'Live tempo', nobeat: 'No beat' };

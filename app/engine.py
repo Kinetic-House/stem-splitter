@@ -4198,6 +4198,75 @@ def rename_full(song: Path, undo: Path) -> Path | None:
     return _move_song(song, song.with_name(song.stem + FUL + song.suffix), undo)
 
 
+def _song_files(song: Path) -> list:
+    """The full song and everything the app made from it: its .asd, its stems (any tag) with their .asd, ._ sidecars."""
+    import glob
+    out = [song, song.with_name(song.name + ".asd")]
+    base = glob.escape(base_name(song))
+    for d in (stems_dir(song), song.parent, stems_dir(song) / "_Silent stems to check", song.parent / "_Silent stems to check"):
+        for f in sorted(d.glob(f"{base} (*).*")) if d.exists() else []:
+            if f != song and f.suffix.lower() in (".flac", ".wav", ".asd") and re.fullmatch(r"\(([A-Za-z0-9]+)\)", f.stem[len(base_name(song)) + 1:].split(".")[0]):
+                out.append(f)
+    out = [f for f in dict.fromkeys(out) if f.exists()]
+    return out + [f.with_name("._" + f.name) for f in out if f.with_name("._" + f.name).exists()]
+
+
+def remove_songs(rels: list) -> dict:
+    """Andy 07:12: remove a song and its stems from the library, after he confirms. Nothing is erased: the files move to
+    "<library> removed/<same folders>", and the song's marks and run-list row are kept in a log for Undo."""
+    if JOB.get("running") and any(x.get("st") == "running" and x["rel"] in set(rels) for x in tray()):
+        raise ValueError("A song you picked is being worked on right now. Stop the run first.")
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    dest_root = ROOT.parent / f"{ROOT.name} removed"
+    log = {"stamp": stamp, "songs": []}
+    t = {x["rel"]: x for x in tray()}
+    for rel in rels:
+        song = rel_to_path(rel)
+        if not song.exists():
+            continue
+        moved = []
+        for f in _song_files(song):
+            to = dest_root / f.relative_to(ROOT)
+            to.parent.mkdir(parents=True, exist_ok=True)
+            if to.exists():
+                to = to.with_name(f"{to.stem} {stamp}{to.suffix}")
+            shutil.move(str(f), str(to))
+            moved.append([str(f), str(to)])
+        with LOCK:
+            m = load_marks(song.parent)
+            mark = m.pop(song.stem, None)
+            _write(marks_file(song.parent), m)
+        log["songs"].append({"rel": rel, "moved": moved, "mark": mark, "tray": t.get(rel)})
+    tray_remove([x["rel"] for x in log["songs"]])
+    d = STATE / "removed"; d.mkdir(exist_ok=True)
+    _write(d / f"removed-{stamp}.json", log)
+    _log(f"Removed {len(log['songs'])} song(s) and their stems to {dest_root} (undo: removed-{stamp}.json)")
+    return {"ok": True, "stamp": stamp, "songs": len(log["songs"]), "files": sum(len(x["moved"]) for x in log["songs"]), "to": str(dest_root)}
+
+
+def undo_remove(stamp: str) -> dict:
+    f = STATE / "removed" / f"removed-{stamp}.json"
+    log = _read(f, None)
+    if not log:
+        raise ValueError("Nothing to undo for that removal")
+    back = 0
+    for x in log["songs"]:
+        for a, b in reversed(x["moved"]):
+            if Path(b).exists() and not Path(a).exists():
+                Path(a).parent.mkdir(parents=True, exist_ok=True)
+                shutil.move(b, a); back += 1
+        song = rel_to_path(x["rel"])
+        if x.get("mark") is not None:
+            save_mark(song, **x["mark"])
+        if x.get("tray"):
+            with LOCK:
+                tt = tray()
+                if not any(y["rel"] == x["rel"] for y in tt):
+                    tt.append(x["tray"]); _save_tray(tt)
+    f.rename(f.with_name(f.name + ".undone"))
+    return {"ok": True, "files": back, "songs": len(log["songs"])}
+
+
 def _move_song(song: Path, new: Path, undo: Path) -> Path | None:
     """Rename a full song and move everything the app keeps under its name (rename_full, and its undo)."""
     if new.exists() or not song.exists():
