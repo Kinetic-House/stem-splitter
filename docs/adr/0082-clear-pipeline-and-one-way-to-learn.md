@@ -87,6 +87,24 @@ unclear about what it's doing and learning.
     the question strip also asks, e.g. `Feel?  Straight  Shuffle  12/8`.
 16. **Library: two sortable columns, Start and Feel** (05:02).
 
+### Amendment: one number, optional tools (Andy 06:02-06:07 UTC)
+
+Andy: "it says 3 to answer then 0 of 5... for what?" and everything after answering "should feel optional and
+equal". Mockup `app-mockups/analyze-tray-optional-2026-12-13.png` (copy in `docs/adr/img/`). Replaces items 6
+(steps 5-6), 8, 9 and 10 where they differ.
+
+17. **One number while answering** (06:03). Step 4 lists the songs to answer, each with its question
+    (`▸ One Sweet Day V2 · Tempo?`, `Car Wash · Drop?`), ticked ✓ as answered. Under the open song, one plain line:
+    "Your answer also teaches the tempo on drum-intro songs." No "of 5", no "kept/moved" counts, no separate
+    "This song teaches" line (markers saved for later can be named on the same line: "· Intro, Pickup saved for later").
+18. **Numbered steps end at "Answer the unsure songs"** (06:03). Below them, under a small "Any time, in any
+    order" label, equal optional buttons: **Fix similar songs · Find loops · Check keys**, each showing ✓ once used.
+    Rename stays in the ⋯ menu (item 11).
+19. **Lessons live behind Fix similar songs** (06:04). No lesson list while answering. The button turns amber,
+    "Fix similar songs · 1 ready", when a lesson is ready; clicking it shows the lessons and what each would fix
+    (the existing Fix box).
+20. **The optional row shows from Set all onward** (06:07), usable while songs are still left to answer.
+
 ## Consequences
 
 - Teach-first's "5 teaching songs per big type" is replaced by 1 check song per type on the default; the
