@@ -104,6 +104,11 @@ equal". Mockup `app-mockups/analyze-tray-optional-2026-12-13.png` (copy in `docs
     "Fix similar songs · 1 ready", when a lesson is ready; clicking it shows the lessons and what each would fix
     (the existing Fix box).
 20. **The optional row shows from Set all onward** (06:07), usable while songs are still left to answer.
+21. **Balanced layout** (06:09, mockup `app-mockups/analyze-tray-balanced-2026-12-13.png`): the song list is a
+    3-column grid: a narrow ✓/▸ column, song names all starting on the same line, questions right-aligned (a
+    ticked song shows its answered topic in grey). The teaching line is short ("Also teaches: tempo on drum-intro
+    songs"), one line, lined up under the song names. The "Any time" buttons sit at the very bottom of the panel,
+    full width, same size, stacked.
 
 ## Consequences
 
