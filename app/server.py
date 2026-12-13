@@ -211,6 +211,10 @@ class H(BaseHTTPRequestHandler):
                 self._json(TU.preset_choices(body.get("rels") or []))
             elif u.path == "/api/song/lock":
                 self._json(E.set_lock(body["rel"], body.get("on", True)))
+            elif u.path == "/api/song/checked":
+                self._json(E.set_checked(body["rel"], body.get("what", "fills"), body.get("on", True)))
+            elif u.path == "/api/cut-regions":
+                self._json(E.cut_start(body.get("prefix", "")))
             elif u.path == "/api/song/restart":
                 self._json(E.set_restart(body["rel"], body.get("t")))
             elif u.path == "/api/scan-rows":

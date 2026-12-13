@@ -345,11 +345,11 @@ function renderTray() {
   const lib = libShown(), run = S.job.running, tick = S.ticked || (S.ticked = new Set());
   const cnt = { all: lib.length, waiting: 0, answer: 0, easy: 0, ready: 0, failed: 0, damaged: 0, nobeat: 0, running: 0, auto: 0 };
   cnt.fix = S.fixMap ? lib.filter((d) => S.fixMap[d.rel]).length : 0; if (!S.fixMap && S.lfilter === 'fix') S.lfilter = S.lfilterPrev || 'answer';
-  cnt.problems = 0; lib.forEach((d) => { const x = trayOf(d.rel); const ss = songState(x); cnt[ss]++; if (ss === 'failed' || ss === 'damaged' || ss === 'nobeat') cnt.problems++; if (x && x.auto) cnt.auto++; if (x && x.teachq) cnt.teachq++; });
+  cnt.problems = 0; lib.forEach((d) => { const x = trayOf(d.rel); const ss = songState(x); cnt[ss]++; if (ss === 'failed' || ss === 'damaged' || ss === 'nobeat') cnt.problems++; if (x && x.auto) cnt.auto++; if (x && x.teachq) cnt.teachq++; if (x && x.fills_open) cnt.fills = (cnt.fills || 0) + 1; if (x && x.loops_open) cnt.loops = (cnt.loops || 0) + 1; if (x && x.cut_ready) cnt.cut = (cnt.cut || 0) + 1; });
   if (['hard', 'check', 'questions'].includes(S.lfilter)) S.lfilter = 'answer';
   if (['failed', 'damaged'].includes(S.lfilter)) S.lfilter = 'problems';  // Andy 23:46: one Problems tab
   const F = S.lfilter || 'all';
-  let rows = lib.filter((d) => { const x = trayOf(d.rel), st = songState(x); return F === 'all' || (F === 'fix' ? !!(S.fixMap && S.fixMap[d.rel]) : F === 'auto' ? x && x.auto : F === 'waiting' ? st === 'waiting' || st === 'running' : F === 'problems' ? st === 'failed' || st === 'damaged' || st === 'nobeat' : st === F); });
+  let rows = lib.filter((d) => { const x = trayOf(d.rel), st = songState(x); return F === 'all' || (F === 'fix' ? !!(S.fixMap && S.fixMap[d.rel]) : F === 'auto' ? x && x.auto : F === 'fills' ? x && x.fills_open : F === 'loops' ? x && x.loops_open : F === 'waiting' ? st === 'waiting' || st === 'running' : F === 'problems' ? st === 'failed' || st === 'damaged' || st === 'nobeat' : st === F); });
   if (F === 'answer' && !S.lsort && S.qs && S.qs.order) { const ix = Object.fromEntries(S.qs.order.map((r, i) => [r, i])); rows = rows.slice().sort((a, b) => (ix[a.rel] ?? 1e9) - (ix[b.rel] ?? 1e9)); }  // biggest song type first
   const pileRank = (d) => { const x = trayOf(d.rel), p = pileOf(x); return p === 'hard' ? 0 : p === 'check' ? 1 : p === 'easy' ? 2 : x && x.reviewed ? 3 : 4; };  // Andy 2026-12-12 11:19: sort by pile
   if (S.lsort) { const [k, dir] = S.lsort; rows = rows.slice().sort((a, b) => { const sv = (d) => k === 'pile' ? pileRank(d) : k === 'start' ? START_TYPES[(trayOf(d.rel) || {}).opening] || '~' : k === 'feel' ? FEELS[(trayOf(d.rel) || {}).feel] || '~' : d[k] ?? '', va = sv(a), vb = sv(b); return (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) * dir; }); }
@@ -371,10 +371,12 @@ function renderTray() {
   const cols = colsFor(cw);
   const lsq = SEARCH.querySelector('input'), lsFocus = document.activeElement === lsq, lsSel = [lsq.selectionStart, lsq.selectionEnd];
   tray.innerHTML = `<div id="tbar" style="display:flex;align-items:center;gap:10px;padding:9px 12px;flex-wrap:wrap;position:relative">
-    <span id="lsslot"></span><div class="ltabs" role="group" aria-label="Show">${tab('all', 'All')}${tab('waiting', 'Waiting')}${tab('answer', 'To answer', 'warn')}${tab('easy', 'Easy')}${tab('ready', 'Confirmed')}${tab('problems', 'Problems', 'bad')}${tab('auto', 'Re-fixed', 'fill')}${S.fixMap ? tab('fix', 'Would fix', 'fill') : ''}</div><button class="tb" id="rmsongs" title="Remove the ticked songs (or the selected one) and their stems from the library. Asks first; files move to a removed folder and can be put back" aria-label="Remove songs">🗑</button>${S.qs && S.qs.busy && S.qs.busy.running ? `<span class="mut" style="font-size:12px">${esc(S.qs.busy.step || 'Working')}${S.qs.busy.total ? ` (${S.qs.busy.done}/${S.qs.busy.total})` : ''}…</span>` : ''}${F === 'answer' && S.qs && S.qs.fix ? `<button class="tb go" id="qfixopen" title="What the app learned from your answers">See what it learned</button>` : ''}
+    <span id="lsslot"></span><div class="ltabs" role="group" aria-label="Show">${tab('all', 'All')}${tab('waiting', 'Waiting')}${tab('answer', 'To answer', 'warn')}${tab('easy', 'Easy')}${tab('ready', 'Confirmed')}${tab('problems', 'Problems', 'bad')}${tab('fills', 'Fills to check', 'fill')}${tab('loops', 'Loops to check', 'fill')}${tab('auto', 'Re-fixed', 'fill')}${S.fixMap ? tab('fix', 'Would fix', 'fill') : ''}</div><button class="tb" id="rmsongs" title="Remove the ticked songs (or the selected one) and their stems from the library. Asks first; files move to a removed folder and can be put back" aria-label="Remove songs">🗑</button>${S.qs && S.qs.busy && S.qs.busy.running ? `<span class="mut" style="font-size:12px">${esc(S.qs.busy.step || 'Working')}${S.qs.busy.total ? ` (${S.qs.busy.done}/${S.qs.busy.total})` : ''}…</span>` : ''}${F === 'answer' && S.qs && S.qs.fix ? `<button class="tb go" id="qfixopen" title="What the app learned from your answers">See what it learned</button>` : ''}
     <div style="flex:1"></div>
     ${F === 'easy' && S.easyScore ? `<span class="mut" style="font-size:11px" title="Songs you marked yourself that the app had put in Easy: right = its 1.1.1 was on your beat">${S.easyScore.of ? `Easy was right on ${S.easyScore.right} of ${S.easyScore.of} songs you marked` : 'No songs you marked are in Easy yet'}</span>` : ''}
-    ${F === 'easy' && rows.length && !run ? `<button class="tb" id="confirmeasy" title="Confirms every Easy song in this list at once (their fill and loop1/loop2 get cut). Skim or preview a few first.">Confirm all Easy (${rows.length})</button>` : ''}
+    ${F === 'easy' && rows.length && !run ? `<button class="tb" id="confirmeasy" title="Confirms every Easy song in this list at once. Skim or preview a few first. Their fills and loops then wait in Fills to check / Loops to check.">Confirm all Easy (${rows.length})</button>` : ''}
+    ${(F === 'fills' || F === 'loops') && rows.length ? `<span class="mut" style="font-size:11px">Keep, drag or delete the app's ${F === 'fills' ? 'fills' : 'loops'}, then Confirm: it counts as checked and opens the next one.</span>` : ''}
+    ${cnt.cut && !run ? `<button class="tb" id="cutregions" title="Cut the fill and loop files of every confirmed song whose fills and loops are checked">Cut fills and loops (${cnt.cut})</button>` : ''}
     ${F === 'problems' && cnt.damaged ? `<button class="tb" id="damagedcsv" title="A list of the damaged files to find fresh copies of">Download damaged list (${cnt.damaged})</button>` : ''}
     ${nTicked ? `<span class="mut" style="font-size:11px">${nTicked} ticked · <button class="ltab" id="untick" style="padding:0 4px">clear</button></span>` : ''}
     <span id="actgrp" style="display:none"><button class="tb" id="startbtn" ${run || !nStart ? 'disabled' : ''} title="${nTicked ? 'Runs the ticked songs that are waiting' : 'Runs every waiting song in this folder (subfolders too)'}">Start extracting${nStart ? ' (' + nStart + ')' : ''}</button>
@@ -437,7 +439,7 @@ function placeLoopsBtn() { // the preview moved to the left (Andy 23:43): the lo
     const r = rh.getBoundingClientRect(), gw = g.getBoundingClientRect().width; // centred over Reason
     g.style.marginRight = Math.max(0, gr - (r.left + r.width / 2 + gw / 2), gr - sl + 10) + 'px';
     const gb = g.getBoundingClientRect(); btn.style.top = (gb.top + gb.height / 2 - bar.top) + 'px'; } }  // same line as Start, even when the toolbar wraps
-async function makeLoops() { const tk = [...(S.ticked || [])]; if (!confirm(`Find loop1/loop2 for ${tk.length ? tk.length + ' ticked' : 'the finished'} songs? Confirmed songs get their files now; the rest get boxes you can preview, and are cut when you confirm them.`)) return;
+async function makeLoops() { const tk = [...(S.ticked || [])]; if (!confirm(`Find loop1/loop2 for ${tk.length ? tk.length + ' ticked' : 'the finished'} songs? Each song gets loop boxes; confirmed songs go in Loops to check, and Cut fills and loops makes the files once they're checked.`)) return;
   try { const r = await api('/api/sections', tk.length ? { rels: tk } : {}); toast(`Finding loops for ${r.songs} songs.`, 4000); refreshTray(); } catch (x) { toast(x.message); } }
 async function replaceSaved() { if (!confirm("Update these songs to today's 1.1.1? Their 1.1.1, Section and warp move to what today's finders pick; old warps are kept. Confirmed songs never change.")) return;
   const r = await api('/api/replace-saved', S.folder ? { prefix: S.folder.replace(/\/?$/, '/') } : {}); if (r.error) return toast(r.error, 5000); toast(`Updating ${r.n} songs…`, 5000); S.trayKey = null; return refreshTray(); }
@@ -480,6 +482,8 @@ tray.addEventListener('click', async (e) => {
   if (id === 'damagedcsv') { location.href = '/api/damaged.csv'; return; }
   if (b && b.dataset.lock) return toggleLock(b.dataset.lock);
   if (id === 'loopsbtn') return makeLoops();
+  if (id === 'cutregions') { const pf = S.folder ? S.folder.replace(/\/?$/, '/') : ''; if (!confirm('Cut the fill and loop files of every confirmed song here whose fills and loops are checked?')) return;
+    try { const r = await api('/api/cut-regions', { prefix: pf }); toast(`Cutting fills and loops for ${r.songs} songs.`, 4000); refreshTray(); } catch (x) { toast(x.message); } return; }
   if (id === 'rmsongs') return removeSongs();
   if (id === 'qfixopen' && S.qs && S.qs.fix) return fixBox(S.qs.fix);
   if (b && b.classList.contains('ldbtn')) { const row = b.closest('.lrow[data-rel]'); if (row) openSong(row.dataset.rel); return; }  // Andy 23:41: a click only selects; Load or Enter opens
@@ -2515,7 +2519,10 @@ document.addEventListener('click', async (e) => {
   S.learnKey = null; learnTray();  // the tray ticks this song now (saveSong marked it answered)
   let nx = null;  // a check song leads to the next check song; otherwise the next song in To answer (ADR 0077: biggest song type first)
   if (wasCheck) nx = ((S.checks || []).find((c) => c.status === 'todo' && c.rel !== cur) || {}).rel || null;
-  if (!nx) { const order = (S.qs && S.qs.order) || [], i = order.indexOf(cur); nx = order.slice(i + 1).concat(order.slice(0, Math.max(0, i))).find((r) => r !== cur && unsure(trayOf(r))) || null; }
+  const regList = ['fills', 'loops'].includes(S.lfilter) ? S.lfilter : null, regX = trayOf(cur);  // Andy 18:19: Confirm in Fills/Loops to check = checked
+  if (regList && regX && regX[regList + '_open']) { regX[regList + '_open'] = false; api('/api/song/checked', { rel: cur, what: regList }).then(() => refreshTray()).catch((x) => toast(x.message)); nx = (libShown().find((d) => d.rel !== cur && (trayOf(d.rel) || {})[regList + '_open']) || {}).rel || null; }
+  else if (regList) nx = null;
+  if (!nx && !regList) { const order = (S.qs && S.qs.order) || [], i = order.indexOf(cur); nx = order.slice(i + 1).concat(order.slice(0, Math.max(0, i))).find((r) => r !== cur && unsure(trayOf(r))) || null; }
   const head = locked ? 'Already confirmed (locked), nothing saved' : '✓ Confirmed';
   if (nx) { toast(`${head} · next: ${name(nx)}`, 4000); openSong(nx); } else toast(`${head}. That was the last song to answer.`, 5000);
   const ok = await save;

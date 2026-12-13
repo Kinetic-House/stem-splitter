@@ -548,7 +548,11 @@ def tray_view():
         try:
             fr, _, name = x["rel"].rpartition("/")
             d, _ = _tray_folder(fr)
-            x["feel"] = song_feel(x, _marks_cached(d).get(Path(name).stem))
+            mm = _marks_cached(d).get(Path(name).stem)
+            x["feel"] = song_feel(x, mm)
+            x["fills_open"], x["loops_open"] = regions_open(mm or {})
+            x["cut_ready"] = bool(mm and mm.get("confirmed") and not (x["fills_open"] or x["loops_open"])
+                                  and (mm.get("fills") or mm.get("secA") or mm.get("secB")) and not mm.get("cut_at"))
         except Exception:  # noqa: BLE001
             x["feel"] = None
     _TRAY_VIEW.update(key=key, t=t)
@@ -2305,6 +2309,20 @@ def find_after_confirm(song: Path, moved: bool = False, recut: bool = True) -> l
             clips(song, folder_answers(song.parent))  # the stems take the full song's new map
     except Exception as e:  # noqa: BLE001
         _log(f"{song.name}: fill/loop pins skipped ({e})")
+    if CUT_ON_CONFIRM:
+        cut_regions(song)
+    return flags
+
+
+# Andy 2026-12-13 18:19 (auto-markers.md): NO fill or loop files are cut on Confirm any more. Confirmed songs with the
+# app's fills or loops go in "Fills to check" / "Loops to check"; once they're checked ONE button cuts them all.
+CUT_ON_CONFIRM = False
+
+
+def cut_regions(song: Path) -> None:
+    """Cut the song's fill files and loop1/loop2 files from its kept regions (what Confirm used to do)."""
+    m = load_marks(song.parent).get(song.stem, {})
+    keep = [f for f in (m.get("fills") or []) if not f.get("removed")]
     try:
         cut_fills(song, keep)
     except Exception as e:  # noqa: BLE001
@@ -2313,7 +2331,60 @@ def find_after_confirm(song: Path, moved: bool = False, recut: bool = True) -> l
         cut_sections(song, keep_spans=True)
     except Exception as e:  # noqa: BLE001
         _log(f"{song.name}: loop1/loop2 cut skipped ({e})")
-    return flags
+    save_mark(song, cut_at=time.strftime("%Y-%m-%d %H:%M"))
+
+
+def regions_open(m: dict) -> tuple:
+    """(fills still to check, loops still to check) for a confirmed song."""
+    if not m or not m.get("confirmed"):
+        return False, False
+    fo = any(f.get("by") != "andy" and not f.get("removed") for f in (m.get("fills") or [])) and not m.get("fills_ok")
+    lo = bool(m.get("secA") or m.get("secB")) and not m.get("loops_ok") and not m.get("sec_by_andy")
+    return fo, lo
+
+
+def set_checked(rel: str, what: str, on: bool = True) -> dict:
+    """Andy checked a confirmed song's fills or loops ("Fills to check" / "Loops to check")."""
+    if what not in ("fills", "loops"):
+        raise ValueError("what must be fills or loops")
+    s = rel_to_path(rel)
+    save_mark(s, **{f"{what}_ok": bool(on)})
+    return {"ok": True}
+
+
+def cut_start(prefix: str = "") -> dict:
+    """The one button: cut fill and loop files for every confirmed song in the folder whose fills and loops are
+    checked (or it has none). Background job like the key check."""
+    if JOB["running"]:
+        raise RuntimeError("a run is already going")
+    rels = []
+    for x in tray():
+        if x.get("st") != "done" or (prefix and not x["rel"].startswith(prefix)):
+            continue
+        s = rel_to_path(x["rel"])
+        m = load_marks(s.parent).get(s.stem, {})
+        if m.get("confirmed") and not any(regions_open(m)) and (m.get("fills") or m.get("secA") or m.get("secB")):
+            rels.append(x["rel"])
+
+    def run():
+        JOB.update(running=True, log=[], step="Cutting fills and loops", song="", done=0, total=len(rels), error=None, kind="cut", stop=False)
+        try:
+            for r in rels:
+                if JOB.get("stop"):
+                    _log("Cutting stopped by you")
+                    break
+                s = rel_to_path(r)
+                JOB.update(song=s.name)
+                try:
+                    cut_regions(s)
+                except Exception as e:  # noqa: BLE001
+                    _log(f"{s.name}: not cut ({e})")
+                JOB["done"] += 1
+            _log(f"Cut fills and loops for {JOB['done']} songs")
+        finally:
+            JOB.update(running=False, stop=False)
+    threading.Thread(target=run, daemon=True).start()
+    return {"songs": len(rels)}
 
 
 def cut_fills(song: Path, fills: list) -> list:
@@ -2466,7 +2537,8 @@ def sections_start(rels=None):
                 s = rel_to_path(r)
                 JOB.update(song=s.name)
                 try:
-                    fl = cut_sections(s)
+                    fl = cut_sections(s, find_only=True)  # Andy 18:19: loops are checked in "Loops to check", then cut with one button
+                    save_mark(s, loops_ok=False)
                     x = next((t for t in tray() if t["rel"] == r), None)
                     if x is not None:
                         keep = [f for f in x.get("flags", []) if not f.startswith(("tonA/tonB", "loop1/loop2"))]
