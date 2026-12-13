@@ -14,7 +14,7 @@ button:disabled{cursor:default;opacity:.45}
 .tb{border:0;background:#444;color:#eee;min-height:26px;min-width:28px;padding:0 9px;border-radius:3px}
 .tb.on{background:#ffa529;color:#1b1b1b}
 .tb.primary{background:#ffa529;color:#1b1b1b;font-weight:600}
-.tb.go{background:#5fb85f;color:#102010;font-weight:600}
+.tb.go{background:#5fb85f;color:#102010;font-weight:600}.tb.amber{border:1px solid #ffa529;color:#ffa529;background:transparent}#fixtray:has(>.trwrap){display:flex;flex-direction:column}.trwrap{flex:1 0 auto;display:flex;flex-direction:column}.tropt{margin-top:auto;padding-top:10px}.tropt .trlab{border-top:1px solid #3a3a3a;padding-top:8px;margin-top:12px;text-transform:none;letter-spacing:0;font-size:12px}.tropt .trbtns{flex-direction:column;flex-wrap:nowrap}.tropt .trbtns .tb{width:100%;padding:6px 0}.trqs{margin-top:4px}.trq{display:grid;grid-template-columns:16px minmax(0,1fr) auto;gap:6px;align-items:baseline;padding:2px 0}.trq .trsong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.trqm{color:#ffa529}.trq.done .trqm{color:#7fbf7f}.trq.done .trsong,.trq.done .trqq{color:#777!important}.trqq{color:#ffa529;text-align:right}.trqt{margin-left:22px;color:#8a8a8a;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sel{background:#1e1e1e;color:#eee;border:1px solid #4a4a4a;border-radius:3px;font-size:11px;height:22px;padding:0 2px;min-width:0}
 .cap{font-size:10px;color:#a3a3a3;text-transform:uppercase;letter-spacing:.06em}
 .pane{background:#2b2b2b;border:1px solid #111;border-radius:3px}
@@ -681,11 +681,10 @@ function learnTray() {
     const sub = [`of ${lib.length.toLocaleString()} song${lib.length === 1 ? '' : 's'}`]; if (n('ready')) sub.push(`${n('ready')} confirmed`); if (n('easy')) sub.push(`${n('easy')} easy`);
     if (bad) sub.push(`<a href="#" id="trprob" title="Show them (Problems tab)">${bad} damaged</a>`); if (n('nobeat')) sub.push(`<a href="#" id="trprob" title="Short interludes or no steady beat: set aside, no questions (Problems tab)">${n('nobeat')} no beat</a>`);
     h += !heard ? `<div class="trbig"><b>${wait}</b> to listen to</div>` : `<div class="trbig"><b>${todo}</b> to answer</div><div class="trsub">${sub.join(' · ')}</div>`;
-    const T = (S.qs && S.qs.types) || {}, fixReady = S.fixHidden && T[S.fixHidden] && T[S.fixHidden].status === 'result';
-    const finish = !wait && !todo && !run && (n('ready') + n('easy')) > 0;
+    const T = (S.qs && S.qs.types) || {};
     const CK = (!wait && !run && S.checks) || [], ckTodo = CK.filter((c) => c.status === 'todo'), ckMiss = CK.filter((c) => c.status === 'moved');  // ADR 0082 item 13
     const ckName = (c) => `${START_TYPES[c.start] || c.start} · ${FEELS[c.feel] || c.feel}`;
-    const cur = wait || run ? 1 : ckTodo.length ? 2 : fixReady ? 5 : todo ? 4 : finish ? 6 : 0;
+    const cur = wait || run ? 1 : ckTodo.length ? 2 : todo ? 4 : 0;  // ADR 0082 item 18: the numbered steps end at Answer
     let det = '';
     if (cur === 1) {
       if (run) det = `<div class="trnote">${n('ready') + n('easy') + n('answer')} of ${lib.length - bad} songs done${S.job.song ? `<div class="trsub" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(S.job.step || '')} ${esc(qName(S.job.song))}</div>` : ''}</div>`;
@@ -693,34 +692,40 @@ function learnTray() {
       else { const ns = startRels().length; det = `<div class="trsub">${ns} song${ns === 1 ? '' : 's'} waiting${S.ticked && S.ticked.size ? ' (ticked)' : ''}</div><button class="tb primary" id="trstart" ${ns ? '' : 'disabled'}>Listen to the folder</button>`; } }
     if (cur === 2) { det = `<div class="trsub">Play each with the click. Confirm if its markers are right; drag the one that's wrong, then Confirm. A miss opens a lesson for that type.</div>`
       + CK.map((c) => `<div class="trpick" style="color:${c.status === 'todo' ? '#eee' : '#888'}">${c.status === 'ok' ? '✓' : c.status === 'moved' ? '✗' : c.rel === S.song ? '▸' : '&nbsp;&nbsp;'} ${link(c.rel)} <span class="mut">${esc(ckName(c))} · ${c.songs} song${c.songs === 1 ? '' : 's'}</span></div>`).join(''); }
-    if (cur === 4) { const ix = Object.fromEntries(((S.qs && S.qs.order) || []).map((r, i) => [r, i])), list = lib.filter((d, i) => st[i] === 'answer').sort((x, y) => (ix[x.rel] ?? 1e9) - (ix[y.rel] ?? 1e9));
-      const now = list.find((d) => d.rel === S.song), nx = now || list[0];  // the open song stays here until it's answered
-      if (nx) det += `<div class="trlab">${now ? 'Answering' : 'Up next'}</div>${link(nx.rel, 'trnext')}`;
-      const tk = S.qs && S.qs.tk && nx && S.qs.tk[nx.rel], y = tk && T[tk];
-      if (y && !/:key$/.test(tk)) { const per = 5, got = Math.max(0, Math.min(per, (y.answered || 0) - ((y.next_at || per) - per)));
-        // ADR 0082 item 8: what it's learning, the count and the payoff
-        const more = Math.max(0, (y.size || 0) - (per - got));
-        if (/:section$/.test(tk)) det += `<div class="trnote" style="margin-top:8px">Your Section answers on ${esc(lessonKind(tk))} are kept for a later lesson. For now only Drops and fills teach.</div>`;  // ADR 0082 item 4
-        else if ((y.picks || []).filter(([, p]) => p && p !== 'A').length < 2) { const pk = y.picks || [], mv = pk.filter(([, p]) => p && p !== 'A').length;  // ADR 0082 item 3: default first
-          det += `<div class="trnote" style="margin-top:8px">Checking the default for ${esc(lessonWhat(tk))} on ${esc(lessonKind(tk))}.</div><div class="trsub">${pk.length - mv} kept, ${mv} moved. A lesson opens if you move it on 2 songs.</div>`; }
-        else det += `<div class="trnote" style="margin-top:8px">Learning ${esc(lessonWhat(tk))} on ${esc(lessonKind(tk))}.</div><div class="trsub"><b style="color:#ddd">${got} of ${per} answered.</b>${more ? ` At ${per} it can fix ${more} more song${more === 1 ? '' : 's'} like this.` : ''}</div>`;
-        const pk = (y.picks || []).slice(-got); if (got && pk.length) det += pk.map(([r, p]) => `<div class="trpick">${link(r)} <span class="mut">${p === 'A' ? 'kept' : p === 'drag' ? 'moved' : esc(p)}</span></div>`).join(''); }
-      if (S.song && now) det += songTeaches();  // item 10
-      det += lessonList(T, tk); }  // item 9
-    if (cur === 5) det = '<a href="#" id="trseefix">See what it learned</a>';
-    if (cur === 6) { const nDone = S.tray.filter((x) => x.st === 'done' && !x.exported && x.rel.startsWith(S.folder.replace(/\/?$/, '/'))).length;
-      det = `<div class="trbtns"><button class="tb" id="trloops">Find loop1/loop2</button><button class="tb" id="trkeys">Check keys</button></div>`; }
-    const steps = ['Listen to the folder', 'Check 1 song per type', 'Set all', 'Answer the unsure songs', 'Fix similar songs', 'Finish the folder'];  // ADR 0082 item 6
+    if (cur === 4) {  // ADR 0082 item 17: the songs to answer, each with its question, ticked when answered
+      const ix = Object.fromEntries(((S.qs && S.qs.order) || []).map((r, i) => [r, i])), list = lib.filter((d, i) => st[i] === 'answer').sort((x, y) => (ix[x.rel] ?? 1e9) - (ix[y.rel] ?? 1e9));
+      const nowRel = (list.find((d) => d.rel === S.song) || list[0] || {}).rel;
+      const QS = { drop: 'Drop?', section: 'Section?', tempo: 'Tempo?', meter: 'Feel?', restart: '1 moved?', key: 'Key?' };
+      const qOf = (rel) => QS[openTopics(trayOf(rel))[0]] || '';
+      const answered = (S.answeredHere || []).filter((r) => r.startsWith(S.folder.replace(/\/?$/, '/')) && !list.some((d) => d.rel === r));
+      const ttl = (rel) => { const d = lib.find((y) => y.rel === rel); return d && d.title ? d.title : sn(rel); };
+      const row = (mark, rel, q, cls) => `<div class="trq ${cls}"><span class="trqm">${mark}</span><a href="#" class="trsong" data-rel="${esc(rel)}" title="${esc(sn(rel))}: open it in the waveform">${esc(ttl(rel))}</a><span class="trqq">${esc(q || '')}</span></div>`;
+      const doneRows = answered.slice(-2).map((r) => row('✓', r, (S.answeredQ || {})[r], 'done')).join('');
+      const shown = list.slice(0, 6);
+      det = '<div class="trqs">' + doneRows + shown.map((d) => { const isNow = d.rel === nowRel, q = qOf(d.rel);
+        let r = row(isNow ? '▸' : '', d.rel, q, isNow ? 'now' : '');
+        if (isNow) { const tk = S.qs && S.qs.tk && S.qs.tk[d.rel];
+          const line = !tk || /:key$/.test(tk) ? '' : /:section$/.test(tk) ? "Section kept for a later lesson" : `Also teaches: ${lessonWhat(tk)} on ${lessonKind(tk)}`;
+          if (line) r += `<div class="trqt">${esc(line)}</div>`; }
+        return r; }).join('') + (list.length > shown.length ? `<div class="trqt">+ ${list.length - shown.length} more</div>` : '') + '</div>'; }
+    const steps = ['Listen to the folder', 'Check 1 song per type', 'Set all', 'Answer the unsure songs'];
     const nTypes = new Set(lib.map((d) => (trayOf(d.rel) || {}).opening).filter((o) => START_TYPES[o])).size;
-    const fixedN = Object.values(T).filter((y) => y.used).length;
     const res = { 1: `${heard} song${heard === 1 ? '' : 's'}${nTypes ? `, ${nTypes} song type${nTypes === 1 ? '' : 's'}` : ''}${bad ? ` · ${bad} damaged` : ''}`,  // item 7: one grey result line per finished step
-      2: CK.length ? `${CK.length - ckMiss.length} right${ckMiss.length ? ', ' + ckMiss.map((c) => START_TYPES[c.start] || c.start).join(', ') + ' missed: lesson in To answer' : ''}` : '',
+      2: CK.length ? `${CK.length - ckMiss.length} right${ckMiss.length ? ' · ' + ckMiss.map((c) => START_TYPES[c.start] || c.start).join(', ') + ' moved' : ''}` : '',
       3: `markers set on ${n('ready') + n('easy') + n('answer')} songs`,
-      4: `${n('ready')} confirmed${n('easy') ? ` · ${n('easy')} easy` : ''}`, 5: fixedN ? `${fixedN} lesson${fixedN === 1 ? '' : 's'} used` : 'nothing to fix' };
-    h += '<div class="trsteps">' + steps.map((t, i) => { const k = i + 1, skip = (k === 2 || k === 3) && !CK.length, done = !skip && cur !== 1 && (cur === 0 ? true : k < cur && !(k === 5 && cur === 6 && false));
+      4: `${n('ready')} confirmed${n('easy') ? ` · ${n('easy')} easy` : ''}` };
+    h += '<div class="trsteps">' + steps.map((t, i) => { const k = i + 1, skip = (k === 2 || k === 3) && !CK.length, done = !skip && cur !== 1 && (cur === 0 || k < cur);
       if (k === cur) return `<div class="trstep cur"><span class="trn">${k}</span><div><div>${t}</div>${det}</div></div>`;
       return `<div class="trstep ${done ? 'done' : ''} ${skip ? 'skip' : ''}" ${skip ? 'title="No check songs: nothing in this folder is heard yet"' : ''}><span class="trn">${done ? '✓' : skip ? '–' : k}</span><div><div>${t}</div>${done && res[k] ? `<div class="trsub">${esc(res[k])}</div>` : ''}</div></div>`; }).join('') + '</div>';
+    if (!wait && !run && !ckTodo.length) {  // ADR 0082 items 18-20: optional, any time, from Set all on
+      const ready = Object.keys(T).filter((k) => T[k].status === 'result'), used = (k) => localStorage.getItem(`used:${S.folder}:${k}`);
+      h += `<div class="tropt"><div class="trlab">Any time, in any order</div><div class="trbtns">`
+        + `<button class="tb ${ready.length ? 'amber' : ''}" id="trfix" title="${ready.length ? 'A lesson is ready: see what it would change' : 'Every lesson in this folder'}">${used('fix') && !ready.length ? '✓ ' : ''}Fix similar songs${ready.length ? ` · ${ready.length} ready` : ''}</button>`
+        + `<button class="tb" id="trloops">${used('loops') ? '✓ ' : ''}Find loops</button><button class="tb" id="trkeys">${used('keys') ? '✓ ' : ''}Check keys</button></div>`
+        + (S.showLessons ? lessonList(T, null) || '<div class="trsub">No lessons yet: they open when you move the same marker on 2 songs of a type.</div>' : '') + '</div>';
+    }
   }
+  h = `<div class="trwrap">${h}</div>`;
   if (h === S.learnKey) return; S.learnKey = h; o.innerHTML = h;
   if (A.inTray && A.mode === 'start' && $('#trask')) renderAsk();
   o.onclick = async (e) => { if (e.target.closest('#trask')) return askClick(e);
@@ -728,8 +733,10 @@ function learnTray() {
     if (e.target.closest('#trstart')) { S.startList = startRels(); return ask('start'); }
     if (e.target.closest('#trcog')) return COG.click();
     if (e.target.closest('#trmore')) return moreTools(e.target.closest('#trmore'));
-    if (e.target.closest('#trloops')) return makeLoops();
-    if (e.target.closest('#trkeys')) return checkKeys();
+    if (e.target.closest('#trloops')) { localStorage.setItem(`used:${S.folder}:loops`, '1'); S.learnKey = null; return makeLoops(); }
+    if (e.target.closest('#trkeys')) { localStorage.setItem(`used:${S.folder}:keys`, '1'); S.learnKey = null; return checkKeys(); }
+    if (e.target.closest('#trfix')) { const T = (S.qs && S.qs.types) || {}, k = Object.keys(T).find((x) => T[x].status === 'result'); localStorage.setItem(`used:${S.folder}:fix`, '1'); S.learnKey = null;
+      if (k) { S.fixHidden = null; return fixBox(k); } S.showLessons = !S.showLessons; return learnTray(); }
     if (e.target.closest('#trexport')) return ask('export');
     if (e.target.closest('#trprob')) { e.preventDefault(); S.lfilter = 'problems'; S.trayKey = null; return renderTray(); }
     if (e.target.closest('#trseefix')) { e.preventDefault(); const k = S.fixHidden; S.fixHidden = null; return fixBox(k); } };
@@ -2365,6 +2372,7 @@ addEventListener('pointerup', lockCheck, true); addEventListener('keyup', lockCh
 async function saveSong(silent, auto) {
   if (!S.song) return;
   if (isLocked()) { if (!silent && !auto) toast('This song is locked. Unlock it first.', 3000); return; }
+  if (!auto) { S.answeredHere = (S.answeredHere || []).filter((r) => r !== S.song).concat([S.song]); const t0 = openTopics(trayOf(S.song))[0]; if (t0) (S.answeredQ = S.answeredQ || {})[S.song] = { drop: 'Drop', section: 'Section', tempo: 'Tempo', meter: 'Feel', restart: '1 moved', key: 'Key' }[t0] || ''; }  // ticked in the Analyze tray's answer list
   const edit = Object.assign({}, S.edit);
   if (auto) { edit.grid_only = true; edit.snapshot = true; }
   // the Intro is a warp marker too: pin its hit to its whole beat before the Drop (counted on the screen's grid)
@@ -2424,7 +2432,7 @@ document.addEventListener('click', async (e) => {
   const nx = order.slice(i + 1).concat(order.slice(0, Math.max(0, i))).find((r) => r !== cur && unsure(trayOf(r)));
   const go = () => (nx ? openSong(nx) : toast('That was the last song to answer.'));
   go(); // the fix tray slides in beside the library when the learning is done; answering carries on (Andy 01:57)
-  if (S.qLearning || Object.values((S.qs && S.qs.types) || {}).some((y) => y.status === 'learning' || y.status === 'result')) fixWait().then((fx) => { if (fx && S.fixOpen !== fx && S.fixHidden !== fx) fixBox(fx); });
+  if (S.qLearning || Object.values((S.qs && S.qs.types) || {}).some((y) => y.status === 'learning' || y.status === 'result')) fixWait().then(() => { S.learnKey = null; learnTray(); });  // ADR 0082 item 19: no pop-up while answering; Fix similar songs turns amber
 });
 // ---------- undo / redo: every edit (a drag, a key, a menu pick) is one step; ⌘Z undo, ⇧⌘Z redo ----------
 const snapNow = () => JSON.stringify([S.edit, S.warp, S.dirty]);

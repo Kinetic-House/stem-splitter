@@ -401,7 +401,8 @@ def check_songs(folder: str) -> list:
     song uses its first song to answer. status: todo / ok (confirmed, Drop where the app put it) / moved (a miss: that
     type's lesson opens through To answer)."""
     pre = folder.strip("/") + "/"
-    rows = [x for x in tray_view() if x["rel"].startswith(pre) and x.get("st") == "done" and x.get("opening")]
+    rows = [x for x in tray_view() if x["rel"].startswith(pre) and x.get("st") == "done" and x.get("opening")
+            and x.get("pile") != "nobeat" and (x.get("feel") or "") != "nobeat"]  # set aside: nothing to check
     groups: dict = {}
     for x in sorted(rows, key=lambda y: y["rel"]):
         groups.setdefault((x["opening"], x.get("feel") or "straight"), []).append(x)
