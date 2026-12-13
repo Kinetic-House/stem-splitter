@@ -64,7 +64,7 @@ class H(BaseHTTPRequestHandler):
                 self._json({"rels": E.songs_under(q.get("rel", ""))})
             elif u.path == "/api/tray":
                 self._json({"tray": E.tray_view(), "job": E.job(), "watch": E.watch_state()})
-            elif u.path == "/api/tuning":
+            elif u.path == "/api/tuning/overview":
                 import earn
                 self._json(earn.overview(q.get("prefix", "")))
             elif u.path == "/api/checksongs":
