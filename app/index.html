@@ -2427,9 +2427,9 @@ addEventListener('keydown', (e) => { if ((e.key !== 'l' && e.key !== 'L') || e.m
 let lockSnap = false;
 const lockCheck = () => setTimeout(() => { if (isLocked() && S.dirty && !lockSnap) { lockSnap = true; toast('This song is locked. Unlock it (padlock or L) to change it.', 3000); S.dirty = false; openSong(S.song, true).finally(() => { lockSnap = false; }); } }, 30);
 addEventListener('pointerup', lockCheck, true); addEventListener('keyup', lockCheck, true);
-async function saveSong(silent, auto) {
-  if (!S.song) return;
-  if (isLocked()) { if (!silent && !auto) toast('This song is locked. Unlock it first.', 3000); return; }
+async function saveSong(silent, auto, noReload) {  // returns true when saved (noReload: Confirm opens the next song, so don't reload this one)
+  if (!S.song) return false;
+  if (isLocked()) { if (!silent && !auto) toast('This song is locked. Unlock it first.', 3000); return false; }
   if (!auto) { S.answeredHere = (S.answeredHere || []).filter((r) => r !== S.song).concat([S.song]); const t0 = openTopics(trayOf(S.song))[0]; if (t0) (S.answeredQ = S.answeredQ || {})[S.song] = { drop: 'Drop', section: 'Section', tempo: 'Tempo', meter: 'Feel', restart: '1 moved', key: 'Key' }[t0] || ''; }  // ticked in the Analyze tray's answer list
   const edit = Object.assign({}, S.edit);
   if (auto) { edit.grid_only = true; edit.snapshot = true; }
@@ -2447,8 +2447,8 @@ async function saveSong(silent, auto) {
   if (edit.regrid && edit.markers) delete edit.markers; // a new Drop or tempo rebuilds the grid
   if ($('#savebtn')) $('#savebtn').disabled = true;
   try { const sv = await api('/api/song/save', { rel: S.song, edit }); const z = auto ? ' ⌘Z undoes it.' : ''; if (auto) S.gridUndo = S.song; if (!auto && S.info) { S.info.mark = S.info.mark || {}; S.info.mark.locked = true; const d0 = (S.lib || []).find((x) => x.rel === S.song); if (d0) d0.locked = true; S.trayKey = null; setTimeout(showLock, 0); }
-    if (sv && sv.refit) toast((edit.anchor ? 'Grid rebuilt from your Drop and Section: ' : 'Your Intro and Drop didn\'t fit the old grid, so it was rebuilt from them: ') + sv.refit.replace(/ \[marks\]$/, '') + z, 7000); else if (auto) toast((edit.anchor ? 'Grid rebuilt from your Drop and Section.' : 'Grid rebuilt from your Drop.') + z, 5000); else if (!silent) toast('Saved. The stems have the new copy of the warp.'); S.dirty = false; await openSong(S.song, true); if (shift) { S.p0 -= shift; draw(); } refreshTray(); }
-  catch (x) { toast('Not saved: ' + x.message, 8000); }
+    if (sv && sv.refit) toast((edit.anchor ? 'Grid rebuilt from your Drop and Section: ' : 'Your Intro and Drop didn\'t fit the old grid, so it was rebuilt from them: ') + sv.refit.replace(/ \[marks\]$/, '') + z, 7000); else if (auto) toast((edit.anchor ? 'Grid rebuilt from your Drop and Section.' : 'Grid rebuilt from your Drop.') + z, 5000); else if (!silent) toast('Saved. The stems have the new copy of the warp.'); S.dirty = false; if (noReload) return true; await openSong(S.song, true); if (shift) { S.p0 -= shift; draw(); } refreshTray(); return true; }
+  catch (x) { toast('Not saved: ' + x.message, 8000); if ($('#savebtn')) $('#savebtn').disabled = false; return false; }
   finally { if ($('#savebtn')) $('#savebtn').disabled = false; }
 }
 // what the unsaved edits change, in plain words (shown on hover over Save and in the Save confirm)
@@ -2483,15 +2483,19 @@ addEventListener('click', (ev) => { if (ev.target.closest('#revertbtn')) revertS
 function revertSong() { if (S.song && confirm('Throw away the unsaved changes to this song?')) { S.dirty = false; openSong(S.song, true); } };
 addEventListener('click', (ev) => { if (ev.target.closest('#savebtn')) confirmSave(); });
 document.addEventListener('click', async (e) => {
-  if (!e.target.closest('#nextbtn') || !S.song) return;
-  const cur = S.song;
-  await saveSong(true);
-  // ADR 0077: the next song in To answer (biggest song type first); a type that just learned something stops here first
-  await refreshQs();
-  const order = (S.qs && S.qs.order) || [], i = order.indexOf(cur);
-  const nx = order.slice(i + 1).concat(order.slice(0, Math.max(0, i))).find((r) => r !== cur && unsure(trayOf(r)));
-  const go = () => (nx ? openSong(nx) : toast('That was the last song to answer.'));
-  go(); // the fix tray slides in beside the library when the learning is done; answering carries on (Andy 01:57)
+  const btn = e.target.closest('#nextbtn'); if (!btn || !S.song || btn.disabled) return;
+  const cur = S.song, wasCheck = isCheckSong(cur), name = (rel) => { const d = (S.lib || []).find((y) => y.rel === rel); return d && d.artist ? `${d.artist} – ${d.title}` : qName(rel); };
+  // Andy 07:23: Confirm shows it's working (Saving… → ✓ Confirmed), ticks the tray, then opens the next song with a line saying so
+  let head = 'Confirmed';
+  if (isLocked()) head = 'Already confirmed (locked), nothing saved';
+  else { btn.disabled = true; btn.textContent = 'Saving…'; const ok = await saveSong(true, false, true); if (!ok) { btn.disabled = false; btn.textContent = 'Confirm ›'; return; } btn.textContent = '✓ Confirmed'; }
+  await refreshTray(); S.learnKey = null; learnTray();  // the tray ticks this song and its count drops
+  // a check song leads to the next check song; otherwise the next song in To answer (ADR 0077: biggest song type first)
+  let nx = null;
+  if (wasCheck) nx = ((S.checks || []).find((c) => c.status === 'todo' && c.rel !== cur) || {}).rel || null;
+  if (!nx) { const order = (S.qs && S.qs.order) || [], i = order.indexOf(cur); nx = order.slice(i + 1).concat(order.slice(0, Math.max(0, i))).find((r) => r !== cur && unsure(trayOf(r))) || null; }
+  if (nx) { toast(`${head} · next: ${name(nx)}`, 4000); await openSong(nx); }
+  else { toast(`${head}. That was the last song to answer.`, 5000); await openSong(cur, true); }
   if (S.qLearning || Object.values((S.qs && S.qs.types) || {}).some((y) => y.status === 'learning' || y.status === 'result')) fixWait().then(() => { S.learnKey = null; learnTray(); });  // ADR 0082 item 19: no pop-up while answering; Fix similar songs turns amber
 });
 // ---------- undo / redo: every edit (a drag, a key, a menu pick) is one step; ⌘Z undo, ⇧⌘Z redo ----------
