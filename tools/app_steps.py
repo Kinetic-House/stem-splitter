@@ -311,6 +311,20 @@ def _asd_ledger(folder):
     return f, (json.loads(f.read_text()) if f.exists() else {})
 
 
+import threading
+LEDGER_LOCK = threading.RLock()  # the batch writes stems' clips on writer threads while the main thread writes full-song warps
+
+
+def _ledger_put(folder, key, sha):
+    """Record one .asd hash: re-read under the lock so two writers never drop each other's entries."""
+    with LEDGER_LOCK:
+        f, led = _asd_ledger(folder)
+        led[key] = sha
+        tmp = f.with_name(f.name + f".{threading.get_ident()}.tmp")
+        tmp.write_text(json.dumps(led, indent=1))
+        os.replace(tmp, f)
+
+
 def _sha(path):
     import hashlib
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
@@ -500,7 +514,7 @@ def warp_full(folder, drops_json=None, only=None, half=None, kick_bars=None):
         # audio before it stays in the file and the warp markers before it are kept.
         fp.write_one(p, mk, "ComplexPro", 0.0, mk[-1][0], clip=CLIP_FOR("ful", p.stem) if CLIP_FOR else None)
         ledger[p.name] = _sha(asd)
-        ledger_f.write_text(json.dumps(ledger, indent=1))
+        _ledger_put(folder, p.name, ledger[p.name])
         back = fp.tool("read", asd)
         tempo = fp.fit_tempo(beats)
         print(f"{p.name}: 1.1.1 at {t_drop:.2f}s ({why}{'; ' + '; '.join(checks) if checks else ''}); "
@@ -539,7 +553,8 @@ def stem_first_sound(stem, full, thr_db, min_s=None, bleed_db=20.0):
     return None
 
 
-def warp_stems(folder, only=None, drm_from="drop", vt_from="first", pickup="next", bases=None, files=None):
+def warp_stems(folder, only=None, drm_from="drop", vt_from="first", pickup="next", bases=None, files=None,
+               clip_for=None, pickup_beats=None, start_db=None):
     """Steps 6/7 (Andy 22:42): every stem in FOLDER/Stems is the WHOLE song split, so it takes the full song's
     saved .asd markers unchanged. Its clip start (preview + drag) is the half beat nearest its first sound over the
     stem type's level (drums -20 dB, vox/ton -40 dB), never after the first sound by more than 60 ms. Drums are
@@ -547,6 +562,10 @@ def warp_stems(folder, only=None, drm_from="drop", vt_from="first", pickup="next
     sys.path.insert(0, str(Path(__file__).parent))
     import format_proof as fp
     folder = Path(folder)
+    # per-call settings (the batch writes several songs' clips at once on threads; module globals are the fallback)
+    clip_for = clip_for if clip_for is not None else CLIP_FOR
+    pickup_beats = float(pickup_beats if pickup_beats is not None else PICKUP_BEATS)
+    sdb = dict(start_db) if start_db is not None else START_DB
     ledger_f, ledger = _asd_ledger(folder)
     mf = undo_dir(folder) / "marks.json"  # Drop/Intro marks from the review page
     marks = json.loads(mf.read_text()) if mf.exists() else {}
@@ -569,8 +588,8 @@ def warp_stems(folder, only=None, drm_from="drop", vt_from="first", pickup="next
             if not full.exists() and (folder / (base + ".wav")).exists():
                 full = folder / (base + ".wav")
         fasd = full.with_name(full.name + ".asd")
-        if typ not in START_DB or not fasd.exists():
-            print(f"skip {stem.name}: {'unknown type' if typ not in START_DB else 'no full-song warp'}")
+        if typ not in sdb or not fasd.exists():
+            print(f"skip {stem.name}: {'unknown type' if typ not in sdb else 'no full-song warp'}")
             continue
         sasd = stem.with_name(stem.name + ".asd")
         if sasd.exists() and fp.live_saved(sasd) and ledger.get("Stems/" + stem.name) != _sha(sasd):
@@ -580,7 +599,7 @@ def warp_stems(folder, only=None, drm_from="drop", vt_from="first", pickup="next
         g = fp.tool("read", fasd)
         mk = g["markers"]
         bs, ts = np.array([m[0] for m in mk], float), np.array([m[1] for m in mk], float)
-        thr = float(((mark or {}).get("start_db") or {}).get(typ, START_DB[typ]))
+        thr = float(((mark or {}).get("start_db") or {}).get(typ, sdb[typ]))
         t0 = stem_first_sound(stem, full, thr)
         # Clip start (Andy 23:22): always on a bar's 1. Drums: the 1 of the main groove (the song's 1.1.1), or the
         # first bar after it if the drums only come in later. Vox/ton: the 1 of the bar holding the first sound; a
@@ -599,7 +618,7 @@ def warp_stems(folder, only=None, drm_from="drop", vt_from="first", pickup="next
         else:
             b0 = float(np.interp(t0, ts, bs)) + 0.06 / max(1e-3, float(np.median(np.diff(ts) / np.diff(bs))))
             bar = float(np.floor(b0 / 4) * 4)
-            start = bar + 4 if (b0 - bar >= PICKUP_BEATS and (mark or {}).get("pickup", pickup) == "next") else bar
+            start = bar + 4 if (b0 - bar >= pickup_beats and (mark or {}).get("pickup", pickup) == "next") else bar
             m = mark or {}
             it = m.get("intro_time")
             ib = float(np.floor(float(np.interp(it, ts, bs)) / 4) * 4) if it is not None and m.get("intro") not in (None, "none") else None
@@ -625,10 +644,10 @@ def warp_stems(folder, only=None, drm_from="drop", vt_from="first", pickup="next
             start = float(mm["starts"][typ])
         end = (mm.get("ends") or {}).get(typ, (mm.get("ends") or {}).get("ful"))
         end = float(end) if end is not None else float(bs[-1])
-        fp.write_one(stem, mk, "Beats" if drums else "ComplexPro", start, max(end, start + 1), clip=CLIP_FOR(typ, base) if CLIP_FOR else None,
+        fp.write_one(stem, mk, "Beats" if drums else "ComplexPro", start, max(end, start + 1), clip=clip_for(typ, base) if clip_for else None,
                      detect={"delta": 0.005, "gap_ms": 20.0, "k": 4} if drums else None)
         ledger["Stems/" + stem.name] = _sha(sasd)
-        ledger_f.write_text(json.dumps(ledger, indent=1))
+        _ledger_put(folder, "Stems/" + stem.name, ledger["Stems/" + stem.name])
         back = fp.tool("read", sasd)
         same = back["markers"] == mk
         ts0 = f"{t0:.2f}s" if t0 is not None else "none"
@@ -636,9 +655,12 @@ def warp_stems(folder, only=None, drm_from="drop", vt_from="first", pickup="next
               f"{len(mk)} markers {'= full song' if same else 'DIFFER from full song'}")
         log.append({"stem": stem.name, "first_sound": t0, "start_beat": start, "markers_match": same})
     lf = undo_dir(folder) / "warp-stems.json"  # merged, so a one-song run keeps the other songs' entries
-    old = {e["stem"]: e for e in (json.loads(lf.read_text()) if lf.exists() else [])}
-    old.update({e["stem"]: e for e in log})
-    lf.write_text(json.dumps(list(old.values()), indent=1))
+    with LEDGER_LOCK:
+        old = {e["stem"]: e for e in (json.loads(lf.read_text()) if lf.exists() else [])}
+        old.update({e["stem"]: e for e in log})
+        tmp = lf.with_name(lf.name + f".{threading.get_ident()}.tmp")
+        tmp.write_text(json.dumps(list(old.values()), indent=1))
+        os.replace(tmp, lf)
 
 
 def _band(mono, sr, lo, hi):
