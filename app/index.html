@@ -2915,8 +2915,11 @@ const PUSH = (() => {
     117: (on) => { if (!on) return; const x = selected(); if (!x || x.kind !== 'region' || x.id[0] !== 'L') return toast('Pick a loop first.'); undoMark(); const i = +x.id.slice(1), ls = loopsNow().slice(); ls[i] = { ...ls[i], bars: (+ls[i].bars || 8) * 2 }; setLoops(ls); redraw(); toast(`Loop is ${ls[i].bars} bars`); },
     111: (on) => { if (!on) return; const l = $('#lib'); if (l) l.style.display = l.style.display === 'none' ? '' : 'none'; },
     // the row under the screen: The One, Pickup, -, -, answer 1, 2, 3, Neither
-    20: (on) => { if (!on || !S.warp) return; if (P.held.rec || P.held.shift) {  // Andy 23:40: Shift (or Record) + The One sets it at the playhead
-      undoMark(); const b = at(); let k = S.warp.findIndex((m) => Math.abs(m[0] - b) < 0.05); if (k < 0) { addWarpAt(b); k = S.warp.findIndex((m) => Math.abs(m[0] - b) < 0.05); } if (k >= 0) { set111(k); autoGrid(); } return; } playFrom(0); },
+    // Andy 23:51: hold The One and turn knob 1/2 to move it by a bar/beat (knob 6 nudges its exact time); a plain tap still plays from it
+    20: (on) => { if (!S.warp) return; if (!on) { P.held.one = false; if (!P.oneUsed && !P.held.rec && !P.held.shift) playFrom(0); return; }
+      P.held.one = true; P.oneUsed = false; { const k0 = S.warp.findIndex((m) => Math.abs(m[0]) < 0.002); if (k0 >= 0) { S.sel = 'w' + k0; draw(); updateHdr(); } }
+      if (P.held.rec || P.held.shift) { P.oneUsed = true;  // Andy 23:40: Shift (or Record) + The One sets it at the playhead
+      undoMark(); const b = at(); let k = S.warp.findIndex((m) => Math.abs(m[0] - b) < 0.05); if (k < 0) { addWarpAt(b); k = S.warp.findIndex((m) => Math.abs(m[0] - b) < 0.05); } if (k >= 0) { set111(k); autoGrid(); } return; } },
     21: (on) => { if (!on) return; if (P.held.rec) { undoMark(); return padSet('pickup'); } const pb = pickupBeat(); if (pb == null) return toast('No Pickup on this song: Record + Pickup sets one at the playhead.'); playFrom(pb); },
     24: (on) => on && answer(0), 25: (on) => on && answer(1), 26: (on) => on && answer(2), 27: (on) => on && answer(3),
     // the row above the screen: ÷2, ×2, Feel ◀, Feel ▶, Lock, WARP, Revert
@@ -2935,6 +2938,10 @@ const PUSH = (() => {
   // ----- knobs (relative: 1..63 right, 65..127 left) -----
   let replayT = 0;
   function knob(n, v) { const d = v < 64 ? v : v - 128, bl = barLen();
+    if (P.held.one && (n === 0 || n === 1) && S.warp) { P.oneUsed = true; const b = Math.sign(d) * (n === 0 ? bl : 1); if (!P.oneT) undoMark(); clearTimeout(P.oneT);
+      addWarpAt(b); const k = S.warp.findIndex((m) => Math.abs(m[0] - b) < 0.05); if (k >= 0) set111(k); toast(`The One moved ${b > 0 ? 'later' : 'earlier'} by a ${n === 0 ? 'bar' : 'beat'}`, 1200);
+      P.oneT = setTimeout(() => { P.oneT = null; autoGrid(); }, 400); return; }
+    if (P.held.one && n === 5) P.oneUsed = true;
     if (n === 0) return moveSel(d * bl);
     if (n === 1) return moveSel(d);
     if (n === 2) { const x = selected(); if (!x || x.id == null || x.id[0] !== 'L') return toast('Pick a loop first.'); const i = +x.id.slice(1), ls = loopsNow().slice(); undoMark(); ls[i] = { ...ls[i], bars: Math.max(1, (+ls[i].bars || 8) + Math.sign(d)) }; setLoops(ls); S.selRange = [+ls[i].b, +ls[i].b + bl * ls[i].bars]; redraw(); return; }
