@@ -840,7 +840,7 @@ def count_regions(rel: str, before: dict, edit: dict):
                 n += 1
     nl = sum(1 for k in ("secA", "secB") if k in edit and edit[k] != before.get(k))
     if nl:
-        _count_loops(rel, prefix, nl, before)
+        _count_loops(rel, (rel.split("/", 1)[0] + "/") if "/" in rel else "", nl, before)  # loops are counted per top folder (taste, not genre)
     if not n:
         return
     with QLOCK:
