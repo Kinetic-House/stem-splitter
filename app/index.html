@@ -581,7 +581,7 @@ function lessonList(T, curTk) { // ADR 0082 item 9: every lesson in the folder, 
   const ks = Object.keys(T || {}).filter((k) => !/^regions:/.test(k) && !/:key$/.test(k) && ((T[k].size || 0) + (T[k].answered || 0)) > 0);
   if (ks.length < 2) return ''; const per = 5, done = (y) => !(y.size || 0) && (y.answered || 0) > 0;
   ks.sort((a, b) => (done(T[a]) - done(T[b])) || ((T[b].size || 0) - (T[a].size || 0)));
-  const left = ks.filter((k) => !done(T[k])).length, tp = (k) => ({ drop: '1.1.1', section: 'Section', tempo: 'Tempo', feel: 'Tempo', count: 'Count', meter: 'Count', restart: '1 moved' }[k.split(':')[1]] || k.split(':')[1]);
+  const left = ks.filter((k) => !done(T[k])).length, tp = (k) => ({ drop: '1.1.1', section: 'Section', intro: 'Intro', pickup: 'Pickup', tempo: 'Tempo', feel: 'Tempo', count: 'Count', meter: 'Count', restart: '1 moved' }[k.split(':')[1]] || k.split(':')[1]);
   const ty = (k) => START_TYPES[k.split(':')[0]] || String(T[k].label).split(' · ')[0].replace(/ songs?$/i, '');
   return `<div class="trlab">${left} lesson${left === 1 ? '' : 's'} left</div>` + ks.map((k) => { const y = T[k], got = Math.max(0, Math.min(per, (y.answered || 0) - ((y.next_at || per) - per)));
     return `<div class="trpick" style="${k === curTk ? 'color:#eee' : 'color:#888'}">${done(y) ? '✓' : k === curTk ? '▸' : '&nbsp;&nbsp;'} ${esc(tp(k))} · ${esc(ty(k).toLowerCase())}${done(y) ? '' : ` <span class="mut">${got} of ${per}</span>`}</div>`; }).join(''); }
@@ -639,13 +639,14 @@ $('#jobline').addEventListener('click', async (e) => {
 const qPrefix = () => (S.folder ? S.folder.replace(/\/?$/, '/') : '');
 async function refreshQs() { try { S.qs = await api('/api/questions?prefix=' + encodeURIComponent(qPrefix())); S.checks = S.folder ? (await api('/api/checksongs?folder=' + encodeURIComponent(S.folder))).check : []; if ((S.lfilter || 'all') === 'easy') S.easyScore = await api('/api/easy-score?prefix=' + encodeURIComponent(qPrefix())); qNotes(); } catch (x) { /* older server */ } }
 const qName = (r) => r.split('/').pop().replace(/\.(flac|wav)$/i, '').replace(/ - [A-G][#b]?m?( \(ful\))?$/, '');
-const TOPICS_JS = ['meter', 'restart', 'tempo', 'drop', 'section', 'key'];
+const TOPICS_JS = ['meter', 'restart', 'tempo', 'drop', 'section', 'intro', 'pickup', 'key'];
 function openTopics(x) { // same reading as the server's topics_of, minus what he already answered
+  const so = x && S.qs && S.qs.open && S.qs.open[x.rel]; if (so) return so.filter((t) => !(x.asked || []).includes(t));  // the server's list knows which markers earned it (Andy 18:14)
   const got = new Set();
   for (let w of (x.pile_why || []).concat(x.flags || [])) { w = w.toLowerCase();
     if (w.includes('12/8') || w.includes('in 4 or in 3')) got.add('meter'); else if (w.startsWith('1 moved')) got.add('restart'); else if (w.startsWith('key')) got.add('key');
     else if (w.includes('tempo') || w.includes('70 or 140') || (w.includes('half') && w.includes('double'))) got.add('tempo');
-    else if (w.startsWith('section')) got.add('section'); else if (w.includes('drop') || w.startsWith('count')) got.add('drop'); }
+    else if (w.startsWith('section')) got.add('section'); else if (w.includes('drop') || w.includes('1.1.1') || w.startsWith('count')) got.add('drop'); }
   return TOPICS_JS.filter((t) => got.has(t) && !(x.asked || []).includes(t));
 }
 function qText(x) { // the Question column: the song's first open question in plain words, "+N" for the rest
@@ -653,7 +654,7 @@ function qText(x) { // the Question column: the song's first open question in pl
   const t = ts[0], d = (S.lib || []).find((y) => y.rel === x.rel) || {}, bpm = +d.bpm || 0;  // ADR 0081: the same words as the song view's strip
   const txt = t === 'meter' ? 'Feel: straight, shuffle, 12/8 or 3?' : t === 'restart' ? '1 moved?'
     : t === 'tempo' ? (bpm ? `Tempo: ${Math.round(bpm)} or ${Math.round(bpm >= 100 ? bpm / 2 : bpm * 2)}?` : 'Tempo?')
-    : t === 'drop' ? '1.1.1?' : t === 'section' ? 'Section?' : 'Key?';
+    : t === 'drop' ? '1.1.1?' : t === 'section' ? 'Section?' : t === 'intro' ? 'Intro?' : t === 'pickup' ? 'Pickup?' : 'Key?';
   return (ts.length > 1 ? `1 of ${ts.length} · ` : '') + txt;
 }
 function qNotes() { // "your answers kept the current settings": said once, no stop
@@ -680,12 +681,13 @@ function qBarHtml() {
   const q = S.q;
   if ((!q || q.rel !== S.song) && isCheckSong(S.song)) return `<span class="qask" title="A check song: the app is sure of it, so it tests the default for its type. Play it with the click; Confirm if its markers are right, or drag the wrong one first. Enter: confirm"><b>Check:</b><span class="mut">markers right? drag the wrong one, then Confirm</span></span>`;
   if (!q || q.rel !== S.song) return '';
-  const short = q.topic === 'drop' ? '1.1.1?' : q.topic === 'section' ? 'Section?' : q.topic === 'tempo' ? 'Tempo?' : q.topic === 'meter' ? 'Feel?' : q.topic === 'restart' ? '1 moved?' : 'Key?';
+  const short = q.topic === 'drop' ? '1.1.1?' : q.topic === 'section' ? 'Section?' : q.topic === 'intro' ? 'Intro?' : q.topic === 'pickup' ? 'Pickup?' : q.topic === 'tempo' ? 'Tempo?' : q.topic === 'meter' ? 'Feel?' : q.topic === 'restart' ? '1 moved?' : 'Key?';
   const tip = `${q.q}\nKeys 1 2${q.topic === 'drop' || q.topic === 'section' ? ' hear the marker and the other guess' : ' 3 hear, ⌘1 ⌘2 pick'} · Enter: ${q.left ? `next question (${q.left} more)` : 'confirm and open the next song'}`;
   if (q.answered) return `<span class="qask done"><b>${esc(q.answered.what || short.replace('?', ''))}</b><span>${esc(q.answered.say || q.answered.pick)} ✓</span></span>`;
   const L = 'ABCD', btn = (k, t, label, extra, tip) => `<button class="tb qpick ${S.qHeard === k ? 'on' : ''}" data-k="${k}" data-t="${t}" ${extra || ''} title="${tip}. Click or ${L.indexOf(k) + 1} to hear it, ⌘-click or ⌘${L.indexOf(k) + 1} to pick it">${label}</button>`;
   let body = '';
   if (q.topic === 'drop' || q.topic === 'section') body = `<span class="mut">drag the ${q.topic === 'drop' ? '1.1.1' : 'Section'} if it's wrong</span>`;
+  else if (q.topic === 'intro' || q.topic === 'pickup') body = `<span class="mut">${esc(q.q)}</span>`;
   else if (q.topic === 'meter') {
     body = btn('A', q.opts[0], 'Straight', 'data-rate="1"', `Straight 4 at ${q.bpm.toFixed(0)} BPM, bars of 4`)
       + btn('D', q.opts[0], 'Shuffle', 'data-rate="1"', `In 4 at ${q.bpm.toFixed(0)} BPM with a shuffle (same grid, labelled Swung)`)
@@ -709,7 +711,7 @@ async function qAnswer(pick, value, q = S.q, say) {
   const r = await api('/api/questions/answer', { rel: q.rel, pick, value, prefix: qPrefix(), topic: q.topic });
   if (r.error) return toast(r.error, 5000);
   if (!q.answered && q.topic !== 'key') q.answered_in_type = (q.answered_in_type || 0) + 1; // the dots fill at once
-  q.answered = { pick, say: say || qSay(q, pick), what: { drop: '1.1.1', section: 'Section', tempo: 'Tempo', meter: 'Feel', restart: '1 moved', key: 'Key' }[q.topic] }; q.left = (r.left || []).length; if (S.song === q.rel) { S.qSeq = (S.qSeq || 0) + 1; S.q = q; } // a reload still on its way would show the old question again
+  q.answered = { pick, say: say || qSay(q, pick), what: { drop: '1.1.1', section: 'Section', intro: 'Intro', pickup: 'Pickup', tempo: 'Tempo', meter: 'Feel', restart: '1 moved', key: 'Key' }[q.topic] }; q.left = (r.left || []).length; if (S.song === q.rel) { S.qSeq = (S.qSeq || 0) + 1; S.q = q; } // a reload still on its way would show the old question again
   const x = trayOf(q.rel); if (x) x.asked = [...new Set([...(x.asked || []), q.topic])];
   if (r.learning) S.qLearning = r.learning;
   if (((q.topic === 'meter' && pick !== 'A') || q.topic === 'restart') && S.song === q.rel) await openSong(q.rel, true);  // re-gridded at the felt beat, or re-found in 3
@@ -725,6 +727,7 @@ async function qEnter() { // Enter: no pick yet = A (the app's guess); then the 
     const v = qMarkT(q), i = (q.opts || []).findIndex((t) => Math.abs(+t - v) < 0.05), d = (beatAt(v) - beatAt(+q.opts[0])) / barLen(), nb = Math.round(Math.abs(d));
     const say = Math.abs(d) < 0.25 ? 'kept' : `moved ${Math.abs(d) < 1 ? 'less than a bar' : nb + ' bar' + (nb === 1 ? '' : 's')} ${d > 0 ? 'later' : 'earlier'}`;
     await qAnswer(i >= 0 ? 'ABC'[i] : 'drag', v, q, say); }
+  else if (!q.answered && (q.topic === 'intro' || q.topic === 'pickup')) await qAnswer('A', null, q, 'checked');  // what's on the song is the answer; Confirm scores it
   else if (!q.answered) { const b = document.querySelector('.qpick[data-k="A"]'), k = document.querySelector('.qkey'); if (b) { b._pick = true; b.click(); await new Promise((r) => setTimeout(r, 400)); } else if (k) return toast('Pick the key first.'); }
   if (S.q && S.q.left) { await loadQ(q.rel); return reviewStart(q.rel); }
   $('#nextbtn') && $('#nextbtn').click();
@@ -770,7 +773,7 @@ function learnTray() {
     if (cur === 4) {  // ADR 0082 item 17: the songs to answer, each with its question, ticked when answered
       const ix = Object.fromEntries(((S.qs && S.qs.order) || []).map((r, i) => [r, i])), list = lib.filter((d, i) => st[i] === 'answer').sort((x, y) => (ix[x.rel] ?? 1e9) - (ix[y.rel] ?? 1e9));
       const nowRel = (list.find((d) => d.rel === S.song) || list[0] || {}).rel;
-      const QS = { drop: '1.1.1?', section: 'Section?', tempo: 'Tempo?', meter: 'Feel?', restart: '1 moved?', key: 'Key?' };
+      const QS = { drop: '1.1.1?', section: 'Section?', intro: 'Intro?', pickup: 'Pickup?', tempo: 'Tempo?', meter: 'Feel?', restart: '1 moved?', key: 'Key?' };
       const qOf = (rel) => QS[openTopics(trayOf(rel))[0]] || '';
       const answered = (S.answeredHere || []).filter((r) => r.startsWith(S.folder.replace(/\/?$/, '/')) && !list.some((d) => d.rel === r));
       const ttl = (rel) => { const d = lib.find((y) => y.rel === rel); return d && d.title ? d.title : sn(rel); };
@@ -2455,7 +2458,7 @@ addEventListener('pointerup', lockCheck, true); addEventListener('keyup', lockCh
 async function saveSong(silent, auto, noReload) {  // returns true when saved (noReload: Confirm opens the next song, so don't reload this one)
   if (!S.song) return false;
   if (isLocked()) { if (!silent && !auto) toast('This song is locked. Unlock it first.', 3000); return false; }
-  if (!auto) { S.answeredHere = (S.answeredHere || []).filter((r) => r !== S.song).concat([S.song]); const t0 = openTopics(trayOf(S.song))[0]; if (t0) (S.answeredQ = S.answeredQ || {})[S.song] = { drop: '1.1.1', section: 'Section', tempo: 'Tempo', meter: 'Feel', restart: '1 moved', key: 'Key' }[t0] || ''; }  // ticked in the Analyze tray's answer list
+  if (!auto) { S.answeredHere = (S.answeredHere || []).filter((r) => r !== S.song).concat([S.song]); const t0 = openTopics(trayOf(S.song))[0]; if (t0) (S.answeredQ = S.answeredQ || {})[S.song] = { drop: '1.1.1', section: 'Section', intro: 'Intro', pickup: 'Pickup', tempo: 'Tempo', meter: 'Feel', restart: '1 moved', key: 'Key' }[t0] || ''; }  // ticked in the Analyze tray's answer list
   const edit = Object.assign({}, S.edit);
   if (auto) { edit.grid_only = true; edit.snapshot = true; }
   // the Intro is a warp marker too: pin its hit to its whole beat before the Drop (counted on the screen's grid)

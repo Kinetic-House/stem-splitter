@@ -22,9 +22,9 @@ import numpy as np
 import engine as E
 
 QFILE = E.STATE / "questions.json"
-TOPICS = ("meter", "restart", "tempo", "drop", "section", "key")  # ADR 0078: "1 moved?" after the count, before the Drop  # ADR 0075: "in 4 or slow 12/8?" before anything else  # Andy 19:3x (speed review): "70 or 140?" before the Drop question
-TOPIC_NAME = {"meter": "Count (4, 12/8 or 3)", "restart": "1 moved?", "drop": "1.1.1", "section": "Section", "tempo": "Tempo feel", "key": "Key"}
-LEARN_KEY = {"meter": "meter", "restart": "restart", "drop": "drop", "section": "section", "tempo": "feel", "key": "key"}
+TOPICS = ("meter", "restart", "tempo", "drop", "section", "intro", "pickup", "key")  # ADR 0078: "1 moved?" after the count, before the Drop  # ADR 0075: "in 4 or slow 12/8?" before anything else  # Andy 19:3x (speed review): "70 or 140?" before the Drop question
+TOPIC_NAME = {"meter": "Count (4, 12/8 or 3)", "restart": "1 moved?", "drop": "1.1.1", "section": "Section", "intro": "Intro", "pickup": "Pickup", "tempo": "Tempo feel", "key": "Key"}
+LEARN_KEY = {"meter": "meter", "restart": "restart", "drop": "drop", "section": "section", "intro": "intro", "pickup": "pickup", "tempo": "feel", "key": "key"}
 PER_ROUND = 5
 BUSY = {"running": False, "step": "", "done": 0, "total": 0, "error": None}
 QLOCK = threading.RLock()
@@ -48,8 +48,19 @@ def topics_of(x: dict) -> list:
             got.add("tempo")
         elif w.startswith("section"):
             got.add("section")
-        elif "drop" in w or w.startswith("count"):
+        elif "drop" in w or "1.1.1" in w or w.startswith("count"):
             got.add("drop")  # a shaky count is checked through its Drop (ADR 0075)
+    import earn
+    # Andy 18:14-18:16 (earn it by score): a marker that has earned it for this kind of song (8 of its last 10 right)
+    # stops asking, except on spot checks (about 1 in 10 songs, sure ones too), which ask about every marker
+    if earn.spot(x["rel"]) and x.get("pile") == "easy":
+        got |= {"drop", "section"}
+    for mk in ("intro", "pickup"):
+        if earn.asks(x, mk) and (x.get("pile") in ("hard", "check") or earn.spot(x["rel"])):
+            got.add(mk)
+    for mk in ("drop", "section"):
+        if mk in got and not earn.asks(x, mk):
+            got.discard(mk)
     bc = x.get("bar_count") or {}  # ADR 0082 item 15: a shuffle the app can't call gets "Feel?" (the count question)
     if 0.2 <= float(bc.get("swing") or 0) < E.FEEL_NUM["swing"] and bc.get("count") == "fours":
         got.add("meter")
@@ -57,7 +68,9 @@ def topics_of(x: dict) -> list:
 
 
 def _unsure(x: dict, prefix: str) -> bool:
-    return (x.get("st") == "done" and not x.get("reviewed") and x.get("pile") in ("hard", "check")
+    import earn
+    return (x.get("st") == "done" and not x.get("reviewed")
+            and (x.get("pile") in ("hard", "check") or (x.get("pile") == "easy" and earn.spot(x["rel"])))  # spot checks (Andy 18:14)
             and (not prefix or x["rel"].startswith(prefix)))
 
 
@@ -264,6 +277,12 @@ def question(rel: str, prefix: str | None = None) -> dict | None:
         i0 = int(np.argmin(abs(b - dr)))
         _other(opts, 0.5 * beat, *(b[i] for i in (i0 + 32, i0 + 16, i0 + 64) if i < len(b)))
         out.update(q="Where does the Section start? (the singer comes in or the band changes)", opts=opts[:3])
+    elif topic in ("intro", "pickup"):  # Andy 18:16: "Intro? drag if wrong" (Confirm keeps what's on the song)
+        now = m.get("intro_time") if topic == "intro" and m.get("intro") not in (None, "none", "pickup") else m.get("pickup_time") if topic == "pickup" else None
+        what = "Intro" if topic == "intro" else "Pickup"
+        out.update(q=(f"{what} right? Drag it if it's wrong, delete it if there's none." if now is not None
+                      else f"No {what} placed. Add one if the song has one (right-click a marker)."),
+                   opts=[round(float(now if now is not None else (m.get("drop") or b[0])), 3)])
     elif topic == "meter":  # ADR 0078 item 2: one question, three answers, whatever the speed
         bpm = 60.0 / beat
         out.update(q=f"In 4 at {bpm:.0f} BPM, a slow 12/8 at {bpm / 3:.0f}, or a waltz in 3 at {bpm:.0f}? (listen with the click)",
@@ -301,8 +320,21 @@ def answer_confirmed(rel: str, prefix: str | None = None, tempo_changed: bool = 
     m = _mark(s)
     b, _ = _beats(s)
     tol = 0.5 * float(np.median(np.diff(b))) if len(b) > 2 else 0.25
+    try:  # every Confirm scores the app's markers for this kind of song (earn it by score)
+        import earn
+        earn.score_confirm(x, s, float(np.median(np.diff(b))) if len(b) > 2 else 0.5, x.get("choices"), x.get("sec_choices"))
+    except Exception as e:  # noqa: BLE001
+        E._log(f"{s.name}: score not kept ({e})")
+    g = m.get("app_guess") or {}
     done, learning = [], None
     for topic in open_topics(x):
+        if topic in ("intro", "pickup"):  # kept = A (within a quarter beat of the app's guess), else drag
+            now = m.get("intro_time") if topic == "intro" and m.get("intro") not in (None, "none", "pickup") else m.get("pickup_time") if topic == "pickup" else None
+            was = g.get(topic)
+            same = (now is None and was is None) or (now is not None and was is not None and abs(float(now) - float(was)) <= tol / 2)
+            r = answer(rel, "A" if same else "drag", None if now is None else float(now), prefix, topic)
+            done.append([topic, "A" if same else "drag"])
+            continue
         if topic == "drop":
             v, opts = m.get("drop"), x.get("choices") or []
         elif topic == "section":
@@ -354,7 +386,7 @@ def answer(rel: str, pick: str, value=None, prefix: str | None = None, topic: st
         E.tray_update(rel, asked=sorted(set(x.get("asked") or []) | {topic}))
         moved = sum(1 for a in t["answers"].values() if (a or {}).get("pick") not in (None, "A"))
         # ADR 0082 item 3 (default first): a lesson only runs once he has moved the answer on 2 songs of the type
-        due = topic != "key" and t.get("status", "asking") == "asking" and len(t["answers"]) >= t["next_at"] \
+        due = topic not in ("key", "intro", "pickup") and t.get("status", "asking") == "asking" and len(t["answers"]) >= t["next_at"] \
             and moved >= MOVED_TO_LEARN
         if due:
             t["status"] = "learning"

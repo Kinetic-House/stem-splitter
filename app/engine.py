@@ -551,6 +551,9 @@ def tray_view():
             mm = _marks_cached(d).get(Path(name).stem)
             x["feel"] = song_feel(x, mm)
             x["fills_open"], x["loops_open"] = regions_open(mm or {})
+            if x["fills_open"]:  # fills that have earned it for this kind of song don't ask (spot checks still do)
+                import earn
+                x["fills_open"] = earn.asks(x, "fills", mm)
             x["cut_ready"] = bool(mm and mm.get("confirmed") and not (x["fills_open"] or x["loops_open"])
                                   and (mm.get("fills") or mm.get("secA") or mm.get("secB")) and not mm.get("cut_at"))
         except Exception:  # noqa: BLE001
@@ -2349,6 +2352,15 @@ def set_checked(rel: str, what: str, on: bool = True) -> dict:
         raise ValueError("what must be fills or loops")
     s = rel_to_path(rel)
     save_mark(s, **{f"{what}_ok": bool(on)})
+    if what == "fills" and on:
+        try:
+            import earn
+            import numpy as np
+            x = next((y for y in tray() if y["rel"] == rel), {"rel": rel})
+            b, _, _ = beats_for(s)
+            earn.score_fills(x, s, float(np.median(np.diff(b))) if len(b) > 2 else 0.5)
+        except Exception as e:  # noqa: BLE001
+            _log(f"{s.name}: fill score not kept ({e})")
     return {"ok": True}
 
 
@@ -2358,12 +2370,12 @@ def cut_start(prefix: str = "") -> dict:
     if JOB["running"]:
         raise RuntimeError("a run is already going")
     rels = []
-    for x in tray():
+    for x in tray_view():
         if x.get("st") != "done" or (prefix and not x["rel"].startswith(prefix)):
             continue
         s = rel_to_path(x["rel"])
         m = load_marks(s.parent).get(s.stem, {})
-        if m.get("confirmed") and not any(regions_open(m)) and (m.get("fills") or m.get("secA") or m.get("secB")):
+        if m.get("confirmed") and not x.get("fills_open") and not x.get("loops_open") and (m.get("fills") or m.get("secA") or m.get("secB")):
             rels.append(x["rel"])
 
     def run():
@@ -2660,7 +2672,7 @@ def judge_piles(rels=None, par=None, prefix=None, force=False):
             if all(abs(saved - c) > 0.5 * beat for c in pile["choices"]):
                 pile["choices"] = (pile["choices"][:2] + [round(saved, 3)])[:3]
             nb = max(1, round(abs(saved - t) / beat))
-            pile["pile_why"] = list(pile["pile_why"]) + [f"saved warp's Drop is {nb} beat{'s' if nb != 1 else ''} from today's pick"]
+            pile["pile_why"] = list(pile["pile_why"]) + [f"saved warp's 1.1.1 is {nb} beat{'s' if nb != 1 else ''} from today's pick"]
             pile["saved_off"] = round(saved - t, 3)
             if pile["pile"] == "easy":
                 pile["pile"] = "check"
@@ -3481,10 +3493,15 @@ def _after_clips(s, r, answers, pre, flags, b, pile_in, note, t0, t1, took):
             if pile_in and not pile_in[3]:
                 pile = drop_pile(s, b, pile_in[0], pile_in[1], flags, pile_in[2])
             else:
-                pile = {"pile": "hard" if any("drop" in f.lower() or f.lower().startswith("tempo") for f in flags)
+                pile = {"pile": "hard" if any("drop" in f.lower() or "1.1.1" in f or f.lower().startswith("tempo") for f in flags)
                         else "check" if flags else "easy", "pile_why": list(flags), "choices": []}
         except Exception as e:  # noqa: BLE001
             _log(f"{s.name}: pile skipped ({e})")
+        try:  # the app's own markers, so his Confirm can score them (earn it by score, Andy 18:14)
+            import earn
+            earn.keep_guess(s)
+        except Exception as e:  # noqa: BLE001
+            _log(f"{s.name}: guesses not kept ({e})")
         tray_update(r, st="done", flags=flags, reviewed=False, **pile)
         JOB["done"] += 1
         heard = " · ".join(f"{k} {v:.1f}" for k, v in (pre.get("secs") or {}).items())
