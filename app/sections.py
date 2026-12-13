@@ -212,7 +212,7 @@ def _by_change(barv, n, bars, bar_t, stem_levels, chords=None):
     segs = [(a, b) for a, b in zip(cuts[:-1], cuts[1:]) if b - a >= bars]
     if len(segs) < 2:
         return {"sure": True, "gap": 0.0, "a": (0.0, bars * 4.0), "b": None, "how": "one groove",
-                "why": "nothing changes all through: tonA only"}
+                "why": "nothing changes all through: loop1 only"}
     level = [float(L[:, a:b].mean()) if L is not None else 0.0 for a, b in segs]
     ia = min(range(len(segs)), key=lambda i: (round(level[i], 0), i))  # fewest parts; the first heard on a tie
     va = barv[segs[ia][0]:segs[ia][1]].mean(axis=0)

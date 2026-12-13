@@ -374,7 +374,7 @@ function renderTray() {
     <span id="lsslot"></span><div class="ltabs" role="group" aria-label="Show">${tab('all', 'All')}${tab('waiting', 'Waiting')}${tab('answer', 'To answer', 'warn')}${tab('easy', 'Easy')}${tab('ready', 'Confirmed')}${tab('problems', 'Problems', 'bad')}${tab('auto', 'Re-fixed', 'fill')}${S.fixMap ? tab('fix', 'Would fix', 'fill') : ''}</div>${S.qs && S.qs.busy && S.qs.busy.running ? `<span class="mut" style="font-size:12px">${esc(S.qs.busy.step || 'Working')}${S.qs.busy.total ? ` (${S.qs.busy.done}/${S.qs.busy.total})` : ''}…</span>` : ''}${F === 'answer' && S.qs && S.qs.fix ? `<button class="tb go" id="qfixopen" title="What the app learned from your answers">See what it learned</button>` : ''}
     <div style="flex:1"></div>
     ${F === 'easy' && S.easyScore ? `<span class="mut" style="font-size:11px" title="Songs you marked yourself that the app had put in Easy: right = its Drop was on your beat">${S.easyScore.of ? `Easy was right on ${S.easyScore.right} of ${S.easyScore.of} songs you marked` : 'No songs you marked are in Easy yet'}</span>` : ''}
-    ${F === 'easy' && rows.length && !run ? `<button class="tb" id="confirmeasy" title="Confirms every Easy song in this list at once (their fill and tonA/tonB loops get cut). Skim or preview a few first.">Confirm all Easy (${rows.length})</button>` : ''}
+    ${F === 'easy' && rows.length && !run ? `<button class="tb" id="confirmeasy" title="Confirms every Easy song in this list at once (their fill and loop1/loop2 get cut). Skim or preview a few first.">Confirm all Easy (${rows.length})</button>` : ''}
     ${F === 'problems' && cnt.damaged ? `<button class="tb" id="damagedcsv" title="A list of the damaged files to find fresh copies of">Download damaged list (${cnt.damaged})</button>` : ''}
     ${nTicked ? `<span class="mut" style="font-size:11px">${nTicked} ticked · <button class="ltab" id="untick" style="padding:0 4px">clear</button></span>` : ''}
     <span id="actgrp" style="display:none"><button class="tb" id="startbtn" ${run || !nStart ? 'disabled' : ''} title="${nTicked ? 'Runs the ticked songs that are waiting' : 'Runs every waiting song in this folder (subfolders too)'}">Start extracting${nStart ? ' (' + nStart + ')' : ''}</button>
@@ -437,14 +437,14 @@ function placeLoopsBtn() { // the preview moved to the left (Andy 23:43): the lo
     const r = rh.getBoundingClientRect(), gw = g.getBoundingClientRect().width; // centred over Reason
     g.style.marginRight = Math.max(0, gr - (r.left + r.width / 2 + gw / 2), gr - sl + 10) + 'px';
     const gb = g.getBoundingClientRect(); btn.style.top = (gb.top + gb.height / 2 - bar.top) + 'px'; } }  // same line as Start, even when the toolbar wraps
-async function makeLoops() { const tk = [...(S.ticked || [])]; if (!confirm(`Find (tonA)/(tonB) loops for ${tk.length ? tk.length + ' ticked' : 'the finished'} songs? Confirmed songs get their files now; the rest get boxes you can preview, and are cut when you confirm them.`)) return;
+async function makeLoops() { const tk = [...(S.ticked || [])]; if (!confirm(`Find loop1/loop2 for ${tk.length ? tk.length + ' ticked' : 'the finished'} songs? Confirmed songs get their files now; the rest get boxes you can preview, and are cut when you confirm them.`)) return;
   try { const r = await api('/api/sections', tk.length ? { rels: tk } : {}); toast(`Finding loops for ${r.songs} songs.`, 4000); refreshTray(); } catch (x) { toast(x.message); } }
 async function replaceSaved() { if (!confirm("Update these songs to today's Drop? Their Drop, Section and warp move to what today's finders pick; old warps are kept. Confirmed songs never change.")) return;
   const r = await api('/api/replace-saved', S.folder ? { prefix: S.folder.replace(/\/?$/, '/') } : {}); if (r.error) return toast(r.error, 5000); toast(`Updating ${r.n} songs…`, 5000); S.trayKey = null; return refreshTray(); }
 function moreTools(b) {
   const done = S.tray.some((x) => x.st === 'done'), nDone = S.tray.filter((x) => x.st === 'done' && !x.exported).length, run = S.job.running;
   const nOld = S.tray.filter((x) => x.saved_off && !x.reviewed && (!S.folder || x.rel.startsWith(S.folder.replace(/\/?$/, '/')))).length;
-  const items = [[`Update ${nOld} to today's Drop`, !run && nOld, replaceSaved], ['Find tonA/tonB loops', !run && done, makeLoops], ['Check keys', !run && done, async () => { if (!confirm('Check the keys of the finished songs? About 5 s a song; names don\'t change until Export.')) return; try { const r = await api('/api/keycheck', {}); toast(`Checking ${r.songs} keys. Unsure ones get ⚑.`, 5000); refreshTray(); } catch (x) { toast(x.message); } }],
+  const items = [[`Update ${nOld} to today's Drop`, !run && nOld, replaceSaved], ['Find loop1/loop2', !run && done, makeLoops], ['Check keys', !run && done, async () => { if (!confirm('Check the keys of the finished songs? About 5 s a song; names don\'t change until Export.')) return; try { const r = await api('/api/keycheck', {}); toast(`Checking ${r.songs} keys. Unsure ones get ⚑.`, 5000); refreshTray(); } catch (x) { toast(x.message); } }],
     ['Sort earlier songs into piles', !run && S.tray.some((x) => x.st === 'done' && !x.reviewed && !x.pile), async () => { const n = S.tray.filter((x) => x.st === 'done' && !x.reviewed && !x.pile && (!S.folder || x.rel.startsWith(S.folder.replace(/\/?$/, '/')))).length; if (!confirm(`Sort ${n} songs finished before the piles into Easy / Check / Hard? Their warps and markers don't change; where today's finder hears another Drop, it becomes a choice to tap.`)) return; try { const r = await api('/api/judge-piles', S.folder ? { prefix: S.folder.replace(/\/?$/, '/') } : {}); toast(`Sorting ${r.n} songs.`, 4000); refreshTray(); } catch (x) { toast(x.message); } }],
     ['Rename the files…', !run && exportRels().length, () => ask('export')],
     ['Clear the list of finished runs', !run, async () => { const rels = S.tray.filter((x) => x.st === 'done' && !unsure(x) && !x.auto).map((x) => x.rel);
@@ -454,7 +454,7 @@ function moreTools(b) {
     ['Download damaged list', true, () => { location.href = '/api/damaged.csv'; }]];
   // Andy 23:49: two plain groups, only what can run now; the damaged list lives in the Problems tab
   const nFin = S.tray.filter((x) => x.st === 'done').length, nClear = S.tray.filter((x) => x.st === 'done' && !unsure(x) && !x.auto).length, pl = (n) => `${n} song${n === 1 ? '' : 's'}`;
-  const named = { [`Update ${nOld} to today's Drop`]: `Update ${pl(nOld)} to today's Drop`, 'Find tonA/tonB loops': `Find tonA/tonB loops (${pl(nFin)})`, 'Check keys': `Check keys (${pl(nFin)})`,
+  const named = { [`Update ${nOld} to today's Drop`]: `Update ${pl(nOld)} to today's Drop`, 'Find loop1/loop2': `Find loop1/loop2 (${pl(nFin)})`, 'Check keys': `Check keys (${pl(nFin)})`,
     'Sort earlier songs into piles': 'Sort earlier songs into piles', 'Rename the files…': `Rename the files… (${pl(exportRels().length)})`, 'Clear the list of finished runs': `Clear done songs from the list (${pl(nClear)})` };
   const groups = [['Fix songs', [0, 1, 2, 3]], ['Finish', [4, 5]]];
   const m = $('#ctx'); m.innerHTML = groups.map(([g, ix]) => { const ok = ix.filter((i) => items[i][1] && !(i === 5 && !nClear)); return ok.length ? `<div class="ctxh">${g}</div>` + ok.map((i) => `<button data-i="${i}">${esc(named[items[i][0]] || items[i][0])}</button>`).join('') : ''; }).join('') || '<div class="ctxh">Nothing to do right now</div>';
@@ -708,7 +708,7 @@ function learnTray() {
       det += lessonList(T, tk); }  // item 9
     if (cur === 5) det = '<a href="#" id="trseefix">See what it learned</a>';
     if (cur === 6) { const nDone = S.tray.filter((x) => x.st === 'done' && !x.exported && x.rel.startsWith(S.folder.replace(/\/?$/, '/'))).length;
-      det = `<div class="trbtns"><button class="tb" id="trloops">Find tonA/tonB loops</button><button class="tb" id="trkeys">Check keys</button></div>`; }
+      det = `<div class="trbtns"><button class="tb" id="trloops">Find loop1/loop2</button><button class="tb" id="trkeys">Check keys</button></div>`; }
     const steps = ['Listen to the folder', 'Check 1 song per type', 'Set all', 'Answer the unsure songs', 'Fix similar songs', 'Finish the folder'];  // ADR 0082 item 6
     const nTypes = new Set(lib.map((d) => (trayOf(d.rel) || {}).opening).filter((o) => START_TYPES[o])).size;
     const fixedN = Object.values(T).filter((y) => y.used).length;
@@ -1081,7 +1081,7 @@ function renderSettings() {
       ${['ful', 'drm', 'ton', 'vox', 'fill'].map((t) => `<label><span>Launch <b style="color:${(TXTC[t] || TAGC[t] || COLORS[t])}">(${t})</b></span>${psel('settings.launch.' + t, LAUNCH, (ps.launch || {})[t] || (t === 'fill' ? 'Gate' : 'Trigger'))}</label>`).join('')}
       <label>Quantize${psel('settings.quant', QUANT, ps.quant || 'Global')}</label>
       <h4>Section loops</h4>
-      <label><span>Make <b style="color:${TAGC.ton || COLORS.ton}">(tonA)</b> <b style="color:${TAGC.ton || COLORS.ton}">(tonB)</b></span>${psel('settings.sections', ['Off', 'On'], ps.sections || 'On')}</label><p>Two loops of the tonal stem: A from the calmer part (often a verse), B from the busiest part (often a chorus or solo). Cut where the new part has fully taken over. Same clip settings as (ton), loop on.</p>
+      <label><span>Make <b style="color:${TAGC.ton || COLORS.ton}">(loop1)</b> <b style="color:${TAGC.ton || COLORS.ton}">(loop2)</b></span>${psel('settings.sections', ['Off', 'On'], ps.sections || 'On')}</label><p>Two loops of the tonal stem: A from the calmer part (often a verse), B from the busiest part (often a chorus or solo). Cut where the new part has fully taken over. Same clip settings as (ton), loop on.</p>
       <label>Loop length${psel('settings.sectionBars', ['4', '8', '16'], String(ps.sectionBars || 8))} <span class="mut">bars</span></label></div>
     <div class="card wide"><h3><span>5</span> App-wide <span class="mut" style="font-size:11px;font-weight:400">same for every folder</span></h3><h4>Names</h4><p>Runs at Export, after review. .asd files move with the audio.</p>${NAME_Q.map(([k, l, o]) => `<label>${l}${sel(k, o, s[k])}</label>`).join('')}<div class="ex">${esc(nameExample(s))}</div>      <h4>Folders</h4>
       <label>Watched folders start${sel('watchStart', ['On', 'Off'], s.watchStart || 'On')}</label>
@@ -1374,7 +1374,7 @@ localStorage.removeItem('stemapp.hidden'); // the old eye (hide this waveform) b
 const LAUNCH = ['Trigger', 'Gate', 'Toggle', 'Repeat'];
 const QUANT = ['Global', 'None', '8 Bars', '4 Bars', '2 Bars', '1 Bar', '1/2', '1/2T', '1/4', '1/4T', '1/8', '1/8T', '1/16', '1/16T', '1/32'];
 const M = () => Object.assign({}, S.info.mark || {}, S.edit);
-const SEC_BOX = [['secA', 'tonA'], ['secB', 'tonB']];
+const SEC_BOX = [['secA', 'loop1'], ['secB', 'loop2']];
 // ADR 0076: Fill, tonA and tonB are highlighted regions on the waveform itself, the same on every stem. The app's
 // guesses are dashed; drag an edge (snaps like a warp marker), drag the name tab to move it, click to hear it looped,
 // Delete removes it, right-click a selection to mark one. Every region showing is cut on Confirm.
@@ -1557,7 +1557,7 @@ function removeMarker(id) {
 // Marker pads (Andy 22:43-22:51): a fixed 3x4 grid at the top of the right-hand column, one pad per marker, same
 // spot on every song, keys laid out like the grid. A tap jumps the waveform there and plays; Fill/tonA/tonB play just
 // that part, cycling. Each pad shows its name and bar in its waveform colour; missing ones are greyed.
-const PADS = [['intro', 'Intro'], ['pickup', 'Pickup'], ['drop', 'Drop'], ['section', 'Section'], ['secA', 'tonA'], ['secB', 'tonB'], ['f1', 'fill1'], ['f2', 'fill2'], ['f3', 'fill3'], ['f4', 'fill4'], ['foff', 'fill16'], [null, '']];
+const PADS = [['intro', 'Intro'], ['pickup', 'Pickup'], ['drop', 'Drop'], ['section', 'Section'], ['secA', 'loop1'], ['secB', 'loop2'], ['f1', 'fill1'], ['f2', 'fill2'], ['f3', 'fill3'], ['f4', 'fill4'], ['foff', 'fill16'], [null, '']];
 const PAD_KEYS = ['q', 'w', 'e', 'r', 'a', 's', 'd', 'f', 'z', 'x', 'c', 'v'];
 function padTarget(id) {
   if (!id || !S.info) return null; const m = M();
@@ -1766,8 +1766,8 @@ function onWaveMenu(e) {
   { const b = xToBeat(e.clientX), sr = S.selRange, rh = regionAt(x, r.width), bl = barLen(); // ADR 0076 item 20: mark a region from a selection on any stem
     const mark = (id) => () => { let a0 = sr[0], a1 = sr[1]; if (id !== 'fill') { a0 = Math.round(a0 / bl) * bl; a1 = Math.max(a0 + bl, Math.round(a1 / bl) * bl); }
       const nid = id === 'fill' ? setRegion('f' + fillKind(a0), a0, a1) : setRegion(id, a0, a1); S.sel = 'rg'; S.selRegion = nid; S.selRange = null; draw(); updateHdr();
-      toast(id === 'fill' ? `Marked as (${fillTag(fillKind(a0))}). It's cut when you Confirm.` : `Marked as ${id === 'secA' ? 'tonA' : 'tonB'}. It's cut when you Confirm.`); };
-    if (sr && b >= sr[0] && b <= sr[1]) items.push(['Mark as Fill', mark('fill')], ['Mark as tonA', mark('secA')], ['Mark as tonB', mark('secB')], ['Loop Selection  ⌘L', loopSelection], null);
+      toast(id === 'fill' ? `Marked as (${fillTag(fillKind(a0))}). It's cut when you Confirm.` : `Marked as ${id === 'secA' ? 'loop1' : 'loop2'}. It's cut when you Confirm.`); };
+    if (sr && b >= sr[0] && b <= sr[1]) items.push(['Mark as Fill', mark('fill')], ['Mark as loop1', mark('secA')], ['Mark as loop2', mark('secB')], ['Loop Selection  ⌘L', loopSelection], null);
     else if (rh && rh[1] === 2) items.push([`Remove ${rh[0].label}`, () => { setRegion(rh[0].id, null); S.selRegion = null; draw(); updateHdr(); }], null); }
   if (k < 0 && S.warp) { const b = xToBeat(e.clientX), t = secAt(b);
     const mk = () => { addWarpAt(b); return S.warp.findIndex((m) => Math.abs(m[1] - t) < 0.002); };
@@ -2179,10 +2179,10 @@ function miniMarks(R) {
   if ((mk.restarts || []).length) out.push(['restart', 'Restart', '#ff6fb5', +mk.restarts[0]]);
   const pd = R.pred || {}, guess = (x) => x.concat([true]); // the app's own guesses: drawn dashed, as in the song view
   if (!mk.fills && !mk.fill) for (const f of pd.fills || []) if (f && f.t && !f.removed) out.push(guess(['f' + f.kind, fillTag(f.kind), '#ff7aa2', +f.t[0], +f.t[1]]));
-  if (m.length >= 2) for (const [k, lab, c] of [['secA', 'tonA', '#ffa400'], ['secB', 'tonB', '#ffe36a']]) if (mk[k] == null && pd[k]) out.push(guess([k, lab, c, sec(pd[k][0]), sec(pd[k][1])]));
+  if (m.length >= 2) for (const [k, lab, c] of [['secA', 'loop1', '#ffa400'], ['secB', 'loop2', '#ffe36a']]) if (mk[k] == null && pd[k]) out.push(guess([k, lab, c, sec(pd[k][0]), sec(pd[k][1])]));
   const fl = mk.fills || (mk.fill ? [{ t: mk.fill, kind: m.length >= 2 ? String(((Math.floor(pvBeat(m, +mk.fill[0]) + 1e-6) % miniBar(R)) + miniBar(R)) % miniBar(R) + 1) : '4' }] : []);
   for (const f of fl) if (f && f.t && !f.removed) out.push(['f' + f.kind, fillTag(f.kind), '#ff7aa2', +f.t[0], +f.t[1]]);
-  if (m.length >= 2) for (const [k, lab, c] of [['secA', 'tonA', '#ffa400'], ['secB', 'tonB', '#ffe36a']]) if (mk[k]) out.push([k, lab, c, sec(mk[k][0]), sec(mk[k][1])]);
+  if (m.length >= 2) for (const [k, lab, c] of [['secA', 'loop1', '#ffa400'], ['secB', 'loop2', '#ffe36a']]) if (mk[k]) out.push([k, lab, c, sec(mk[k][0]), sec(mk[k][1])]);
   return out.filter((x) => x[3] != null && isFinite(x[3]));
 }
 function miniRange(R) {
@@ -2494,7 +2494,7 @@ document.addEventListener('click', async (e) => {
   const b = e.target.closest('#confirmeasy'); if (!b) return;
   const rels = libShown().map((d) => d.rel).filter((r) => songState(trayOf(r)) === 'easy'); // only the shown songs (ADR 0080)
   if (!rels.length) return;
-  if (!confirm(`Confirm all ${rels.length} Easy song${rels.length === 1 ? '' : 's'}? Their fill and tonA/tonB loops get cut.`)) return;
+  if (!confirm(`Confirm all ${rels.length} Easy song${rels.length === 1 ? '' : 's'}? Their fill and loop1/loop2 get cut.`)) return;
   b.disabled = true; await api('/api/confirm-easy', { rels });
   toast(`Confirming ${rels.length} Easy song${rels.length === 1 ? '' : 's'} in the background…`, 6000);
   setTimeout(refreshTray, 4000);

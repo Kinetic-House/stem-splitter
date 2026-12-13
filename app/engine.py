@@ -2002,9 +2002,9 @@ def cut_predict(rel: str, store: bool = True) -> dict:
                 out["secA"] = [r["a"][0], r["a"][0] + 4 * bars]
                 out["secB"] = [r["b"][0], r["b"][0] + 4 * bars] if r.get("b") else None
                 if r.get("how"):
-                    out["why"].append("tonA/tonB: " + r["why"])
+                    out["why"].append("loop1/loop2: " + r["why"])
             else:
-                out["why"].append("tonA/tonB: " + str(r.get("why")))
+                out["why"].append("loop1/loop2: " + str(r.get("why")))
         except Exception as e:  # noqa: BLE001
             out["why"].append(f"section finder: {e}")
     if store:
@@ -2128,7 +2128,7 @@ def find_after_confirm(song: Path, moved: bool = False, recut: bool = True) -> l
     try:  # the loops first: their ends are pins too
         flags = cut_sections(song, moved=moved, find_only=True)
     except Exception as e:  # noqa: BLE001
-        _log(f"{song.name}: tonA/tonB skipped ({e})")
+        _log(f"{song.name}: loop1/loop2 skipped ({e})")
     m = load_marks(song.parent).get(song.stem, {})
     found = []
     try:
@@ -2154,7 +2154,7 @@ def find_after_confirm(song: Path, moved: bool = False, recut: bool = True) -> l
     try:
         cut_sections(song, keep_spans=True)
     except Exception as e:  # noqa: BLE001
-        _log(f"{song.name}: tonA/tonB cut skipped ({e})")
+        _log(f"{song.name}: loop1/loop2 cut skipped ({e})")
     return flags
 
 
@@ -2228,7 +2228,7 @@ def cut_sections(song: Path, moved: bool = False, find_only: bool = False, keep_
                     if f.exists():
                         f.unlink()
             save_mark(song, secA=None, secB=None, sec_gap=r.get("gap"))
-            return [f"tonA/tonB: {r['why']}"] if r.get("gap") is not None else []  # flag only too-alike parts, not short songs
+            return [f"loop1/loop2: {r['why']}"] if r.get("gap") is not None else []  # flag only too-alike parts, not short songs
         spans = {"secA": [r["a"][0], r["a"][0] + 4 * bars], "secB": [r["b"][0], r["b"][0] + 4 * bars] if r.get("b") else None}
         save_mark(song, **spans, sec_gap=r["gap"])
         flag = []
@@ -2291,7 +2291,7 @@ def sections_start(rels=None):
                     fl = cut_sections(s)
                     x = next((t for t in tray() if t["rel"] == r), None)
                     if x is not None:
-                        keep = [f for f in x.get("flags", []) if not f.startswith("tonA/tonB")]
+                        keep = [f for f in x.get("flags", []) if not f.startswith(("tonA/tonB", "loop1/loop2"))]
                         tray_update(r, flags=keep + fl, **({"reviewed": False} if fl else {}))
                     n_flag += bool(fl)
                     n_cut += bool(stem_path(s, "tonA"))
