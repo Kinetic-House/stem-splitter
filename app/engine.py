@@ -3730,7 +3730,7 @@ def lone_pickup(s, beats, t):
     return None
 
 
-INTRO = {"auto": False, "min_bars": 2, "keep": 6, "of": 8, "hit": 1.6, "steady": 0.15, "snap_s": 0.06}  # ADR 0083 finder numbers
+INTRO = {"auto": True, "min_bars": 2, "keep": 6, "of": 8, "hit": 1.6, "steady": 0.15, "snap_s": 0.06}  # ADR 0083 finder numbers
 
 
 def _first_sound(s, before=None):
