@@ -2243,6 +2243,7 @@ function movedSection() {
 // Andy 2026-12-12 05:25: the grid rebuilds the moment the Drop or the Section is set, no Save needed (⌘Z undoes it).
 // It doesn't confirm the song; Save/Confirm still do that.
 async function autoGrid() {
+  return; // Andy 2026-12-13 03:19: no grid rebuild while editing; Confirm (or Save) rebuilds it from the markers
   if (!S.song || S.autoBusy) return;
   if (!(S.edit.drop !== undefined || (S.edit.section && S.edit.section.length) || movedSection())) return;
   S.autoBusy = true; try { await saveSong(true, true); } finally { S.autoBusy = false; }
