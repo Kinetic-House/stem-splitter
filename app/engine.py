@@ -743,6 +743,8 @@ def _analyze_song_(sp: str, need_drop: bool, keys_too: bool = True) -> dict:
     b, d = np.asarray(b, float), np.asarray(d, float)
     out.update(b=b.tolist(), d=d.tolist(), note=note)
     tick("beats")
+    if len(b) < 4:  # no beat found at all (voice, ambient, spoken): set aside by _drop_and_clips, nothing to find
+        return out
     if need_drop:
         t, how, flat = suggest_drop(s, b, d)
         out.update(t=t, how=how, flat=flat, seen=DROP_SEEN.pop(str(s), {}))
@@ -3258,6 +3260,12 @@ def _drop_and_clips(s, r, marks, answers, pre=None, writer=None):
         if pre.get("new_beats"):
             store_beats(s, np.asarray(pre["b"], float), np.asarray(pre["d"], float), pre["note"])
         b, d, note = beats_for(s)
+        if len(b) < 4:  # overnight scan 2026-12-13: 4 songs with no beat at all crashed here ("warp failed")
+            save_mark(s, feel="nobeat")
+            tray_update(r, st="done", flags=[], pile="nobeat", reviewed=True,
+                        pile_why=["No beat: the beat finder found no beat (voice, ambient or spoken track?). No warp written."])
+            _log(f"{s.name}: no beat found; set aside as No beat (no warp written)")
+            return None
         if not has_warp(s):
             if asd.exists():  # Live's own analysis file (no saved warp): keep a copy, then write ours
                 bk = _aps().undo_dir(s.parent) / "asd-history"; bk.mkdir(exist_ok=True)
