@@ -166,6 +166,11 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #songbar .nm{flex:0 1 auto;width:auto;max-width:24vw;min-width:90px}
 #qzone{flex:1 1 0;min-width:96px;display:flex;justify-content:center;overflow:hidden}#songbar #qzone>#qstrip{flex:0 1 auto;margin:0 6px;min-width:0;overflow:hidden}#qstrip>#qslot{flex:0 1 auto;min-width:0;overflow:hidden}#qslot>.qask{text-overflow:ellipsis}@media (max-width:1300px){#songbar #spantxt,#songbar .sbside.left>.grp>.sep{display:none}}#qstrip>#nextbtn{flex:0 0 auto}
 #partsband{height:16px;flex:0 0 auto;position:relative;background:#3a3a3a;border-bottom:1px solid #111;overflow:hidden;font:600 10px/16px system-ui;cursor:pointer}#partsband:empty{display:none}#partsband .pt{position:absolute;top:0;bottom:0;color:#111;padding-left:4px;white-space:nowrap;overflow:hidden;border-left:2px solid #111;box-sizing:border-box}#partsband .pt:hover{filter:brightness(1.12)}
+/* UI audit item 2: pads slide over the waveform's left edge, so all four stems' settings fit in the column */
+#wavewrap>#pads{position:absolute;left:0;top:0;z-index:20;width:186px;background:#262626;border:0;border-right:1px solid #111;border-bottom:1px solid #111;box-shadow:6px 6px 16px rgba(0,0,0,.45);transform:translateX(-102%);visibility:hidden;transition:transform .16s ease-out,visibility 0s .16s}
+#wavewrap>#pads.open{transform:none;visibility:visible;transition:transform .16s ease-out}
+#padsbtn{display:block;width:calc(100% - 12px);margin:6px;height:24px;background:#333;border:1px solid #111;border-radius:3px;color:#ccc;font:600 11px system-ui;cursor:pointer;text-align:left;padding:0 8px}#padsbtn:hover{background:#3b3b3b}#padsbtn.on{background:#f5a142;color:#111}
+#stemcol .stem{padding:3px 8px 4px}#stemcol .lr{margin-top:1px;min-height:18px}#stemcol .sel{height:18px;font-size:10.5px}#stemcol .stem .h b{font-size:10.5px}#padsbtn{margin:4px 6px;height:20px}
 </style>
 </head>
 <body>
@@ -1414,7 +1419,7 @@ function buildTrack() {
       <span id="savewrap" style="position:relative;margin-left:6px"><button class="tb go" id="savebtn">Save</button><button class="tb go" id="savemenu" aria-expanded="false" title="What changed, and Revert">▾</button><div id="chglist"></div></span></span>
     ${i.beats_error ? `<span style="color:#ff9b9b">Beats: ${esc(i.beats_error)}</span>` : ''}</span>
     </div>
-    <div id="tbody"><div id="stemcol"></div><div id="wavewrap"><div id="ruler" title="Click to set the play point"></div><div id="partsband" title="Song parts. Click a part: play from its start. Right-click: rename it, move or remove its start, or start a new part here."></div><div id="clipm" title="Each clip's Start ▷ and End ◁, one row per stem. Click a flag to show and play that stem; drag to move (whole beats)."></div><canvas id="cv" tabindex="0" aria-label="Waveform. Double-click in the marker lane at the top adds a warp marker; drag an orange tab to warp; Delete removes it."></canvas></div></div>`;
+    <div id="tbody"><div id="stemcol"></div><div id="wavewrap"><div id="pads" role="group" aria-label="Marker pads"></div><div id="ruler" title="Click to set the play point"></div><div id="partsband" title="Song parts. Click a part: play from its start. Right-click: rename it, move or remove its start, or start a new part here."></div><div id="clipm" title="Each clip's Start ▷ and End ◁, one row per stem. Click a flag to show and play that stem; drag to move (whole beats)."></div><canvas id="cv" tabindex="0" aria-label="Waveform. Double-click in the marker lane at the top adds a warp marker; drag an orange tab to warp; Delete removes it."></canvas></div></div>`;
   $('#trslot').append(TR_A, TR_B); // the transport sits in the waveform header (Andy, 2026-12-11)
   $('#songbar').addEventListener('click', onSongbar);
   if ($('#followbtn')) $('#followbtn').addEventListener('click', async (e) => { const on = !followOn(), b = e.currentTarget; S.settings.follow = on ? 'On' : 'Off'; S.followPaused = false; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
@@ -1458,7 +1463,7 @@ function buildTrack() {
 function renderStemCol() {
   const i = S.info, m = Object.assign({}, i.mark || {}, S.edit);
   const rows = [{ tag: 'ful', rel: i.rel }].concat(i.stems);
-  $('#stemcol').innerHTML = '<div id="pads" role="group" aria-label="Marker pads"></div>' + rows.map((st) => {
+  $('#stemcol').innerHTML = `<button id="padsbtn" class="${S.padsOpen ? 'on' : ''}" aria-expanded="${!!S.padsOpen}" title="Marker pads: jump to a marker, loop or fill. Their keys (Q W E R…) work with this closed. Esc closes.">▦ Pads</button>` + rows.map((st) => {
     const show = st.tag === 'ful' ? S.view === 'Full' || S.view === 'Lanes' : S.view !== 'Full';
     const db = ((m.start_db || {})[st.tag] ?? (S.settings.startDb || {})[st.tag] ?? (st.tag === 'drm' ? -20 : -40));
     return `<div class="stem ${S.clip === st.tag ? 'on' : ''}" data-clip="${st.tag}" style="border-right-color:${TAGC[st.tag] || COLORS[st.tag]};opacity:${show ? 1 : .55}">
@@ -1732,7 +1737,9 @@ addEventListener('keydown', (e) => {
   const i = PAD_KEYS.indexOf((e.code || '').replace('Key', '').toLowerCase()); if (i < 0 || !PADS[i][0]) return;
   e.preventDefault(); e.stopImmediatePropagation(); padSet(PADS[i][0]);
 }, true);
-function renderPads() { const el = $('#pads'); if (!el) return; const h = padsHtml(); if (el._h !== h) { el.innerHTML = h; el._h = h; } }
+function setPadsOpen(on) { S.padsOpen = on; const p = $('#pads'), b = $('#padsbtn'); if (p) p.classList.toggle('open', on); if (b) { b.classList.toggle('on', on); b.setAttribute('aria-expanded', on); } }
+document.addEventListener('click', (e) => { if (e.target.closest('#padsbtn')) setPadsOpen(!S.padsOpen); });
+function renderPads() { const el = $('#pads'); if (!el) return; el.classList.toggle('open', !!S.padsOpen); const h = padsHtml(); if (el._h !== h) { el.innerHTML = h; el._h = h; } }
 document.addEventListener('click', (e) => { const b = e.target.closest('.pad[data-pad]'); if (!b) return; if (e.metaKey && e.altKey) padSet(b.dataset.pad); else padHit(b.dataset.pad); });
 function introBeat() { const m = Object.assign({}, S.info.mark || {}, S.edit); if (m.intro_time == null || m.intro === 'none' || m.intro === 'pickup') return null; return beatAt(m.intro_time); }
 function pickupBeat() { const m = Object.assign({}, S.info.mark || {}, S.edit); return m.pickup_time == null ? null : beatAt(m.pickup_time); }
@@ -2605,6 +2612,7 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', undoEnd, true);
 addEventListener('keydown', (e) => {
   // audit 2026-12-13: Esc closes Settings and the Beat finder panel, like any other panel
+  if (e.key === 'Escape' && S.padsOpen && !e.target.matches('input,select,textarea')) { e.preventDefault(); setPadsOpen(false); return; }
   if (e.key === 'Escape' && $('#overlay').style.display !== 'flex') { if ($('#tuner').style.display === 'block') { e.preventDefault(); $('#tuner').style.display = 'none'; return; } if (S.settingsOpen) { e.preventDefault(); COG.click(); return; } }
   if ($('#track').classList.contains('loading') && !e.target.matches('input,select,textarea')) return;  // no edits to the old song while the next one loads
   if (e.target.matches('input,select,textarea') || $('#overlay').style.display === 'flex') { if (e.key === 'Escape') $('#overlay').style.display = 'none'; return; }
