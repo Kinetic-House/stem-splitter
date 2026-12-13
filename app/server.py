@@ -224,6 +224,8 @@ class H(BaseHTTPRequestHandler):
                 act, pre = u.path.rsplit("/", 1)[1], body.get("prefix", "")
                 if act == "answer":
                     self._json(QU.answer(body["rel"], body["pick"], body.get("value"), body.get("prefix"), body.get("topic")))
+                elif act == "confirm":  # Andy 08:25: Confirm counts as the answer to the song's open questions
+                    self._json(QU.answer_confirmed(body["rel"], body.get("prefix"), bool(body.get("tempo_changed"))))
                 elif act in ("use", "keep"):
                     self._json(getattr(QU, act)(pre, body["key"]))
                 else:

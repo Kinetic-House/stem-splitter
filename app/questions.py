@@ -286,6 +286,41 @@ def question(rel: str, prefix: str | None = None) -> dict | None:
     return out
 
 
+def answer_confirmed(rel: str, prefix: str | None = None, tempo_changed: bool = False) -> dict:
+    """Andy 08:25: pressing Confirm answers the song's open Drop / Section / Tempo questions with what is on the song
+    (kept = A, one of the app's other guesses = B/C, anywhere else = drag), so his answers reach the lessons. Count,
+    1-moved and key questions need a pick and are left open."""
+    x = next((y for y in E.tray() if y["rel"] == rel), None)
+    if not x:
+        return {"ok": True, "answered": [], "learning": None}
+    s = E.rel_to_path(rel)
+    m = _mark(s)
+    b, _ = _beats(s)
+    tol = 0.5 * float(np.median(np.diff(b))) if len(b) > 2 else 0.25
+    done, learning = [], None
+    for topic in open_topics(x):
+        if topic == "drop":
+            v, opts = m.get("drop"), x.get("choices") or []
+        elif topic == "section":
+            sec = m.get("section")
+            v, opts = (sec[1] if isinstance(sec, list) else sec), x.get("sec_choices") or []
+        elif topic == "tempo":
+            v, opts = None, []
+        else:
+            continue
+        if topic == "tempo":
+            pick = "B" if tempo_changed else "A"
+        elif v is None:
+            continue
+        else:
+            i = next((k for k, o in enumerate(opts[:3]) if abs(float(o) - float(v)) <= tol), None)
+            pick = "ABC"[i] if i is not None else ("A" if not opts else "drag")
+        r = answer(rel, pick, None if v is None else float(v), prefix, topic)
+        done.append([topic, pick])
+        learning = learning or r.get("learning")
+    return {"ok": True, "answered": done, "learning": learning}
+
+
 def answer(rel: str, pick: str, value=None, prefix: str | None = None, topic: str | None = None) -> dict:
     """Andy answered the song's open question (A / B / C / drag for a marker, A / B for tempo and count, the key for
     key). The marker itself was already moved by the song view; this keeps the answer, counts it for the song's type
