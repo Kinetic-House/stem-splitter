@@ -1860,12 +1860,7 @@ function onWaveMenu(e) {
   items.push(['Zoom To Fit  =', () => { if (!S.selRange) return toast('Select a range first (drag in the waveform).'); S.zoomStack = (S.zoomStack || []).concat([[S.p0, S.span]]); zoomTo(S.selRange[0], S.selRange[1] - S.selRange[0]); }],
     ['Zoom Back  -', () => { if ((S.zoomStack || []).length) { const [p, sp] = S.zoomStack.pop(); zoomTo(p, sp); } }],
     ['Fit Content To View Width  0', zoomWhole], null,
-    ['Quantize  ⌘U', quantizeMarkers], null);
-  items.push([(S.snap === false ? '' : '✓ ') + 'Snap to Grid  ⌘4', () => { S.snap = S.snap === false; toast('Snap ' + (S.snap ? 'on' : 'off')); draw(); }]);
-  const dn = S.gridDensity == null ? 3 : S.gridDensity;
-  DENSITY.forEach((d, i) => items.push([(!S.gridFixed && dn === i ? '✓ ' : '') + 'Adaptive Grid ' + d, () => { S.gridFixed = null; S.gridDensity = i; draw(); }]));
-  for (const g of GRIDS) items.push([(S.gridFixed === g ? '✓ ' : '') + 'Fixed Grid ' + gridName(g), () => { S.gridFixed = g; draw(); }]);
-  items.push(null, ['Narrow Grid  ⌘1', () => setGrid(1)], ['Widen Grid  ⌘2', () => setGrid(-1)], [(S.triplet ? '✓ ' : '') + 'Triplet Grid  ⌘3', () => { S.triplet = !S.triplet; draw(); }]);
+    ['Quantize  ⌘U', quantizeMarkers]);  // Andy 10:27: no grid settings in this menu (⌘1-⌘4 still work)
   const mnu = $('#ctx'); mnu.innerHTML = items.map((it, i) => it ? `<button data-i="${i}">${it[0]}</button>` : '<hr>').join('');
   mnu.style.display = 'block'; mnu.style.left = Math.min(e.clientX, innerWidth - 240) + 'px'; mnu.style.top = Math.min(e.clientY, innerHeight - mnu.offsetHeight - 8) + 'px';
   mnu.onclick = (ev) => { const b = ev.target.closest('button'); if (!b) return; mnu.style.display = 'none'; items[+b.dataset.i][1](); };
