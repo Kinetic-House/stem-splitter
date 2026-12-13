@@ -1447,18 +1447,18 @@ def drop_pile(song: Path, beats, t: float, how: str, flags: list, section) -> di
     except Exception:  # noqa: BLE001
         restart = None
     if how.startswith("first downbeat"):
-        worse(2, "Drop is a guess (no stems)")
+        worse(2, "1.1.1 is a guess (no stems)")
     elif health["healthy"] and groove_t is not None and _same(float(groove_t), t, tol):
         pass  # ADR 0075 item 7 (Andy 20:55): a healthy count with the groove finder on this Drop is Easy
     elif len(got) >= 2 and agree == len(got):
         if not health["healthy"]:
             worse(1, health["why"])  # agreement alone can't make an unhealthy count Easy
     elif agree >= 2:
-        worse(1, f"Drop: {agree} of {len(got)} finders agree")
+        worse(1, f"1.1.1: {agree} of {len(got)} finders agree")
     elif len(got) >= 2:
-        worse(2, "Drop: the finders all disagree")
+        worse(2, "1.1.1: the finders all disagree")
     else:
-        worse(1, "Drop: only one finder heard it")
+        worse(1, "1.1.1: only one finder heard it")
     sec_choices = []
     if section is None:
         worse(1, "Section not found")
@@ -2146,11 +2146,11 @@ def cut_predict(rel: str, store: bool = True) -> dict:
             _, dd, _ = beats_for(song)
             out["fill"] = tuning.predict_fill({"fill": tuning._drum16(drm, dd), "downs": list(dd)}, tuning.current(song), float(m["drop"]))
             if not out["fill"]:
-                out["why"].append("no fill: no bar ends busier than the groove (before the Drop or later)")
+                out["why"].append("no fill: no bar ends busier than the groove (before the 1.1.1 or later)")
         except Exception as e:  # noqa: BLE001
             out["why"].append(f"fill finder: {e}")
     else:
-        out["why"].append("fill finder needs the drum stem and a Drop")
+        out["why"].append("fill finder needs the drum stem and a 1.1.1")
     g = read_asd(song)
     if stem_path(song, "ton") and g and len(g.get("markers") or []) >= 2:
         try:
@@ -2572,9 +2572,9 @@ def judge_piles(rels=None, par=None, prefix=None, force=False):
                 sec = pre.get("sec")  # older songs never got a Section; judge by whether today's finder hears one
                 SECTION_SEEN[str(p)] = dict(pre.get("sec_clues") or {})
         DROP_SEEN[str(p)] = seen
-        # Drop flags from the older finders ("no clear Drop", "finders disagree on the Drop") are replaced by today's
+        # Drop flags from the older finders ("no clear 1.1.1", "finders disagree on the 1.1.1") are replaced by today's
         # finders' verdict above; tempo, key and stem flags still count
-        old = [f for f in (x.get("flags") or []) if "drop" not in f.lower()]
+        old = [f for f in (x.get("flags") or []) if "drop" not in f.lower() and "1.1.1" not in f]
         # Andy 2026-12-12 13:20: judge with TODAY's finders only. The vote's pick is choice A; the saved warp's Drop
         # (from an older finder) is not a vote. When it sits elsewhere it's shown as a choice and noted.
         saved = float(m["drop"])
@@ -2975,7 +2975,7 @@ def _teach_gate(folder: Path, answers: dict):
     if not big:
         return lambda s: True
     JOB["teach"] = {"folder": frel, "groups": {k: {"count": v["count"], "recommend": v["recommend"]} for k, v in big.items()}}
-    _log("Teach: these groups wait for you before their Drops and clips: " + ", ".join(f"{k} ({v['count']})" for k, v in big.items())
+    _log("Teach: these groups wait for you before their 1.1.1s and clips: " + ", ".join(f"{k} ({v['count']})" for k, v in big.items())
          + ". Open each group's 5 songs (Beat finder > group), mark them, Fit, then Apply to the group. Or press Continue.")
 
     def free(s: Path) -> bool:
@@ -3284,7 +3284,7 @@ def _drop_and_clips(s, r, marks, answers, pre=None, writer=None):
     pre = pre or {}
     t0 = time.time()
     if True:
-        JOB.update(step="Drop + warp", song=s.name)
+        JOB.update(step="1.1.1 + warp", song=s.name)
         asd = s.with_name(s.name + ".asd")
         flags = []
         if pre.get("new_beats"):
@@ -3336,7 +3336,7 @@ def _drop_and_clips(s, r, marks, answers, pre=None, writer=None):
                 except Exception as e:  # noqa: BLE001
                     _log(f"{s.name}: one-part pickup check skipped ({e})")
                 band_bar1 = False
-                flat = False  # Andy 2026-12-12 06:00: the band grooving from the start IS the Drop; no "no clear Drop" flag
+                flat = False  # Andy 2026-12-12 06:00: the band grooving from the start IS the Drop; no "no clear 1.1.1" flag
                 if "t" in pre:
                     sec = pre.get("sec")
                     SECTION_SEEN[str(s)] = dict(pre.get("sec_clues") or {})
@@ -3356,11 +3356,11 @@ def _drop_and_clips(s, r, marks, answers, pre=None, writer=None):
                     b, d = sb
                     import feel
                     if "TEMPO JUMP" in note and feel.level_jump(b) is None:
-                        note = "tempo ok (intro gridded straight back from the Drop)"
+                        note = "tempo ok (intro gridded straight back from the 1.1.1)"
                     else:
-                        note = note + "; intro gridded straight back from the Drop"
+                        note = note + "; intro gridded straight back from the 1.1.1"
                     store_beats(s, b, d, note)
-                    _log(f"{s.name}: intro gridded straight back from the Drop (the beat finder wandered there)")
+                    _log(f"{s.name}: intro gridded straight back from the 1.1.1 (the beat finder wandered there)")
             except Exception as e:  # noqa: BLE001
                 _log(f"{s.name}: straight intro skipped ({e})")
             half = answers.get("feel") == "half"
@@ -3428,9 +3428,9 @@ def _drop_flags(s, beats, downs, t, how, flat, pc=None):
     pc = pc or {}
     flags = []
     if flat:
-        flags.append("no clear Drop")
+        flags.append("no clear 1.1.1")
     if how.startswith("first downbeat"):
-        flags.append("Drop is a guess")
+        flags.append("1.1.1 is a guess")
     try:
         ig = pc.get("intro_g")
         if ig is not None and abs(ig["t"] - float(t)) < 1e-6:
@@ -3447,7 +3447,7 @@ def _drop_flags(s, beats, downs, t, how, flat, pc=None):
             # Andy 2026-12-11: an intro that already grooves (groove finder earlier than the band entry) becomes the
             # Intro marker and is not a problem; only a groove point AFTER the Drop is a real disagreement.
             if g > t + bar_s * 1.1:  # an earlier groove is an intro: the Intro finder below places it (ADR 0083)
-                flags.append("finders disagree on the Drop")
+                flags.append("finders disagree on the 1.1.1")
     except Exception:
         pass
     try:
@@ -4025,7 +4025,7 @@ def _auto_pickup(s, beats, drop_t):
     except Exception as e:  # noqa: BLE001
         _log(f"{s.name}: pickup pin skipped ({e})")
     where = {-1.5: "the & of 3", -1.0: "beat 4", -0.5: "the & of 4"}.get(hb, f"{hb} beats")
-    _log(f"{s.name}: Pickup on {where} before the {'Intro' if off else 'Drop'}")
+    _log(f"{s.name}: Pickup on {where} before the {'Intro' if off else '1.1.1'}")
 
 
 def _stem_flags(s, levels=None):

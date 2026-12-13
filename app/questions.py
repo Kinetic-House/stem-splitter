@@ -23,7 +23,7 @@ import engine as E
 
 QFILE = E.STATE / "questions.json"
 TOPICS = ("meter", "restart", "tempo", "drop", "section", "key")  # ADR 0078: "1 moved?" after the count, before the Drop  # ADR 0075: "in 4 or slow 12/8?" before anything else  # Andy 19:3x (speed review): "70 or 140?" before the Drop question
-TOPIC_NAME = {"meter": "Count (4, 12/8 or 3)", "restart": "1 moved?", "drop": "Drop", "section": "Section", "tempo": "Tempo feel", "key": "Key"}
+TOPIC_NAME = {"meter": "Count (4, 12/8 or 3)", "restart": "1 moved?", "drop": "1.1.1", "section": "Section", "tempo": "Tempo feel", "key": "Key"}
 LEARN_KEY = {"meter": "meter", "restart": "restart", "drop": "drop", "section": "section", "tempo": "feel", "key": "key"}
 PER_ROUND = 5
 BUSY = {"running": False, "step": "", "done": 0, "total": 0, "error": None}
@@ -254,7 +254,7 @@ def question(rel: str, prefix: str | None = None) -> dict | None:
             _other(opts, 0.5 * beat, *[b[k] for k in ks][:4])
             i0 = int(np.argmin(abs(b - opts[0])))
             _other(opts, 0.5 * beat, *(b[i] for i in (i0 + 4, i0 - 4) if 0 <= i < len(b)))
-        out.update(q="Which one is the Drop?", opts=opts[:3])
+        out.update(q="Which one is the 1.1.1?", opts=opts[:3])
     elif topic == "section":
         dr = float(m.get("drop") or 0)
         sec = m.get("section")
@@ -440,7 +440,7 @@ def _said(tk: str, res: dict) -> str:
                      for k in new if k in DROP_WORDS and abs(float(new[k]) - float(cur.get(k, new[k]))) > 1e-6), reverse=True)
         bits = [DROP_WORDS[k][float(new[k]) > float(cur[k])] for _, k in ch[:2]]
         return (f"From your {n} answers, for {kind} songs: " + ", and ".join(bits) + "."
-                if bits else f"From your {n} answers, the Drop finder for {kind} songs gets new settings.")
+                if bits else f"From your {n} answers, the 1.1.1 finder for {kind} songs gets new settings.")
     if topic == "section":
         return (f"From your {n} Sections, the Section finder gets {res.get('new')} on the right bar instead of {res.get('now')}."
                 if res.get("tuning") else f"You put the Section {res.get('clue_name')} most often, so {kind} songs now trust that.")

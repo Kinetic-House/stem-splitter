@@ -216,7 +216,7 @@ def fit_marks(full_path, beats, t_intro, t_drop, is_bar=True, drm_path=None, k_b
     j = int(np.argmin(np.abs(nb - (t_drop if down_at is None else down_at))))
     down = nb[(np.arange(len(nb)) - j) % 4 == 0]
     import format_proof as fp
-    what = "your Drop and warp marker" if k_beats else "your Intro and Drop"
+    what = "your 1.1.1 and warp marker" if k_beats else "your Intro and 1.1.1"
     return nb, down, f"re-tracked from {what} ({fp.fit_tempo(nb):.1f}; old grid didn't fit them) [marks]"
 
 
