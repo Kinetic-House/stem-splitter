@@ -65,6 +65,7 @@ class H(BaseHTTPRequestHandler):
             elif u.path == "/api/tray":
                 self._json({"tray": E.tray(), "job": E.job(), "watch": E.watch_state()})
             elif u.path == "/api/song":
+                E.page_busy()
                 self._json(E.song_info(q["rel"], compute_beats=q.get("fast") != "1"))
             elif u.path == "/api/settings":
                 self._json(E.settings())
@@ -87,6 +88,7 @@ class H(BaseHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(b)
             elif u.path == "/audio":
+                E.page_busy()
                 self._audio(E.rel_to_path(q["rel"]))
             else:
                 self.send_error(404)

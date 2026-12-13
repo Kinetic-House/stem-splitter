@@ -1433,24 +1433,64 @@ def pred_queue(rels):
             _PRED["t"].start()
 
 
+PAGE_BUSY = {"t": 0.0}  # the server stamps this when Andy opens or plays a song; guesses hold off for a moment
+
+
+def page_busy():
+    PAGE_BUSY["t"] = time.time()
+
+
+def _pred_pool():
+    """One low-priority worker process, so working out guesses never slows the page (its own Python, nice 10)."""
+    import multiprocessing as mp
+    from concurrent.futures import ProcessPoolExecutor
+    kw = dict(mp_context=mp.get_context("spawn"), initializer=_pred_init, initargs=(str(ROOT), str(STATE)))
+    try:
+        return ProcessPoolExecutor(1, max_tasks_per_child=40, **kw)
+    except TypeError:  # Python < 3.11
+        return ProcessPoolExecutor(1, **kw)
+
+
+def _pred_init(root: str, state: str):
+    _worker_init(root, state)
+    try:
+        os.nice(10)
+    except OSError:
+        pass
+
+
 def _pred_worker():
-    while True:
-        while JOB["running"]:  # a batch or a fix comes first; guesses wait
-            time.sleep(3)
-        with _PLOCK:
-            if not _PRED["q"]:
-                _PRED["t"] = None
-                if _PRED["dirty"]:
-                    _write(PRED_FILE, _PRED["mem"])
-                    _PRED["dirty"] = 0
-                return
-            rel = _PRED["q"].pop(0)
-        try:
-            cut_predict(rel)  # stores its result
-        except Exception as e:  # noqa: BLE001
-            pred_store(rel, {"fills": [], "secA": None, "secB": None, "error": str(e)[:80]})
-        with _PLOCK:
-            _PRED["busy"].discard(rel)
+    ex = None
+    try:
+        while True:
+            while JOB["running"] or time.time() - PAGE_BUSY["t"] < 2:  # a job, or Andy opening/playing a song, comes first
+                if JOB["running"] and ex is not None:  # hand the memory back while a batch runs
+                    ex.shutdown(wait=True)
+                    ex = None
+                time.sleep(1)
+            with _PLOCK:
+                if not _PRED["q"]:
+                    _PRED["t"] = None
+                    if _PRED["dirty"]:
+                        _write(PRED_FILE, _PRED["mem"])
+                        _PRED["dirty"] = 0
+                    return
+                rel = _PRED["q"].pop(0)
+            try:
+                if ex is None:
+                    ex = _pred_pool()
+                out = ex.submit(_pred_child, rel).result(timeout=300)
+                pred_store(rel, out)
+            except Exception as e:  # noqa: BLE001
+                if ex is not None:
+                    _stop_pool(ex)
+                    ex = None
+                pred_store(rel, {"fills": [], "secA": None, "secB": None, "error": str(e)[:80]})
+            with _PLOCK:
+                _PRED["busy"].discard(rel)
+    finally:
+        if ex is not None:
+            ex.shutdown(wait=False)
 
 
 def key_of(stem: str):
@@ -1793,7 +1833,7 @@ def fill_span(song: Path, fill):
 SEC_TAGS = {"secA": "tonA", "secB": "tonB"}
 
 
-def cut_predict(rel: str) -> dict:
+def cut_predict(rel: str, store: bool = True) -> dict:
     """Cut mode (Andy 2026-12-12 04:27): what the app itself would pick for this song's Fill and tonA/tonB right now,
     with the current numbers. Nothing is saved; the page shows these as dashed guesses until Andy keeps or moves them."""
     import soundfile as sf
@@ -1835,11 +1875,17 @@ def cut_predict(rel: str) -> dict:
                 out["why"].append("tonA/tonB: " + str(r.get("why")))
         except Exception as e:  # noqa: BLE001
             out["why"].append(f"section finder: {e}")
-    try:
-        pred_store(rel, out)
-    except Exception:  # noqa: BLE001
-        pass
+    if store:
+        try:
+            pred_store(rel, out)
+        except Exception:  # noqa: BLE001
+            pass
     return out
+
+
+def _pred_child(rel: str) -> dict:
+    """Runs in the guess worker process: works the guesses out, the server stores them."""
+    return cut_predict(rel, store=False)
 
 
 def _stem_levels_fn(song: Path):
