@@ -470,10 +470,50 @@ def _pre_checks(s: Path, b, d, t, need_intro: bool) -> dict:
     return out
 
 
+class _DecodeCache:
+    """Inside a listening worker, each whole-file soundfile.read of the song and its stems is decoded once and
+    handed out as a fresh copy afterwards (timing test 2026-12-13: each song was decoded ~9 times and each stem ~5,
+    about 15% of the time). Copies keep every caller's numbers exactly as before. Partial reads (start/stop) and
+    other arguments go straight to soundfile. Bounded, oldest out first."""
+    MAX_BYTES = 700e6
+
+    def __init__(self, sf):
+        self.sf, self.orig, self.keep, self.size = sf, sf.read, {}, 0
+
+    def read(self, file, *a, **kw):
+        dtype, always_2d = kw.get("dtype", "float64"), kw.get("always_2d", False)
+        if a or set(kw) - {"dtype", "always_2d"} or not isinstance(file, (str, Path)):
+            return self.orig(file, *a, **kw)
+        try:
+            st = os.stat(file)
+        except OSError:
+            return self.orig(file, *a, **kw)
+        k = (str(file), st.st_size, st.st_mtime, str(dtype), bool(always_2d))
+        hit = self.keep.get(k)
+        if hit is None:
+            y, sr = self.orig(file, dtype=dtype, always_2d=always_2d)
+            self.keep[k] = hit = (y, sr)
+            self.size += y.nbytes
+            while self.size > self.MAX_BYTES and len(self.keep) > 1:
+                old = self.keep.pop(next(iter(self.keep)))
+                self.size -= old[0].nbytes
+        return hit[0].copy(), hit[1]
+
+    def __enter__(self):
+        self.sf.read = self.read
+        return self
+
+    def __exit__(self, *exc):
+        self.sf.read = self.orig
+        self.keep.clear()
+
+
 def _analyze_song(sp: str, need_drop: bool, keys_too: bool = True) -> dict:
+    import soundfile
     _AUDIO["on"] = True
     try:
-        return _analyze_song_(sp, need_drop, keys_too)
+        with _DecodeCache(soundfile):
+            return _analyze_song_(sp, need_drop, keys_too)
     finally:
         _AUDIO.update(on=False, f=None, data=None)
 
@@ -1318,9 +1358,7 @@ def key_of(stem: str):
 # ---------- write the warp (only when missing, or when Andy edits) ----------
 def _ledger_mark(song: Path, rel_name: str, target: Path):
     aps = _aps()
-    lf, led = aps._asd_ledger(song.parent)
-    led[rel_name] = aps._sha(target)
-    lf.write_text(json.dumps(led, indent=1))
+    aps._ledger_put(song.parent, rel_name, aps._sha(target))
 
 
 def write_full_warp(song: Path, drop_t: float | None, half: bool):
@@ -1381,14 +1419,17 @@ def batch_preview(rels: list) -> dict:
 def clips(song: Path, answers: dict):
     aps = _aps()
     files = {f: (song, t) for t in ("drm", "ton", "vox") if (f := stem_path(song, t)) and "_Silent" not in str(f.parent)}
-    aps.CLIP_FOR = lambda typ, base: clip_settings(song.parent, song.stem, typ)
     import tuning
     tp = tuning.current(song)
-    aps.PICKUP_BEATS = PICKUP_FROM  # Andy 2026-12-12 05:20: the app picks the pickup itself (no setting)
-    # ADR 0072: start levels live once, in the preset's Beat finder numbers
-    aps.START_DB.update({k: float(tp["start"][k]) for k in ("drm", "ton", "vox")}); aps.START_DB["fill"] = aps.START_DB["drm"]
+    # ADR 0072: start levels live once, in the preset's Beat finder numbers. Passed per call, not through module
+    # globals, because the batch writes several songs' clips at once on writer threads (timing test 2026-12-13).
+    sdb = dict(aps.START_DB)
+    sdb.update({k: float(tp["start"][k]) for k in ("drm", "ton", "vox")}); sdb["fill"] = sdb["drm"]
     aps.warp_stems(song.parent, drm_from=answers.get("drm", "drop"), vt_from=answers.get("vt", "first"),
-                   pickup=answers.get("pick", "next"), files=files)
+                   pickup=answers.get("pick", "next"), files=files,
+                   clip_for=lambda typ, base: clip_settings(song.parent, song.stem, typ),
+                   pickup_beats=PICKUP_FROM,  # Andy 2026-12-12 05:20: the app picks the pickup itself (no setting)
+                   start_db=sdb)
 
 
 ANSWERS = STATE / "answer-key.json"
@@ -2685,7 +2726,24 @@ def _parallel_listen(folder: Path, pending: list, answers: dict, par: int, split
     import multiprocessing as mp
     from concurrent.futures import ProcessPoolExecutor, wait, FIRST_COMPLETED
     from concurrent.futures.process import BrokenProcessPool
+    from concurrent.futures import ThreadPoolExecutor
     pending = list(pending)
+    # Each song's stem clips are written on a writer thread while this thread goes on with the next song's warp
+    # (timing test 2026-12-13: writing one song at a time set the pace). Everything else stays on this thread.
+    writer = ThreadPoolExecutor(max(1, min(3, par - 1)), thread_name_prefix="clips")
+    writing: dict = {}
+
+    def finish_written(block=False):
+        if not writing:
+            return
+        done_w, _ = wait(list(writing), timeout=None if block else 0, return_when=FIRST_COMPLETED)
+        for fw in done_w:
+            ws, wr, fin = writing.pop(fw)
+            try:
+                fin(fw.result())
+            except Exception as e:  # noqa: BLE001
+                tray_update(wr, st="failed", flags=[f"warp failed: {str(e)[:120]}"])
+                _log(f"{ws.name}: warp failed ({e})")
     left: list = []
     inflight: dict = {}
     names: dict = {}
@@ -2697,7 +2755,8 @@ def _parallel_listen(folder: Path, pending: list, answers: dict, par: int, split
     _log(f"{folder.name}: listening to {par} songs at once")
     broken = False
     try:
-        while pending or inflight:
+        while pending or inflight or writing:
+            finish_written()
             while not broken and len(inflight) < par and _room_for(len(inflight)):
                 ready = [s for s in pending if str(s) in split_done]
                 if not ready:
@@ -2717,6 +2776,9 @@ def _parallel_listen(folder: Path, pending: list, answers: dict, par: int, split
                     broken = True
                     pending.insert(0, s)
             if not inflight:
+                if writing:
+                    finish_written(block=True)
+                    continue
                 if broken or not pending:
                     break
                 JOB.update(step="Split", song="waiting for stems from Modal")
@@ -2746,13 +2808,25 @@ def _parallel_listen(folder: Path, pending: list, answers: dict, par: int, split
                     _log(f"skip {s.name}: grid failed ({e})")
                     continue
                 try:
-                    _drop_and_clips(s, r, load_marks(folder), answers, pre=pre)
+                    while len(writing) >= writer._max_workers:  # never queue more clips than there are writers
+                        finish_written(block=True)
+                    got = _drop_and_clips(s, r, load_marks(folder), answers, pre=pre, writer=writer)
+                    if got:
+                        writing[got[0]] = (s, r, got[1])
                 except Exception as e:  # noqa: BLE001
                     tray_update(r, st="failed", flags=[f"warp failed: {str(e)[:120]}"])
                     _log(f"{s.name}: warp failed ({e})")
+        while writing:
+            finish_written(block=True)
         left = pending + list(inflight.values())
     finally:
         ex.shutdown(wait=False, cancel_futures=True)
+        while writing:  # a stop or crash above: let the started clips finish, so no song is left half written
+            try:
+                finish_written(block=True)
+            except Exception:  # noqa: BLE001
+                writing.clear()
+        writer.shutdown(wait=True)
     return left
 
 
@@ -2796,8 +2870,11 @@ def _worker_init(root: str, state: str):
     ROOT, STATE = Path(root), Path(state)
 
 
-def _drop_and_clips(s, r, marks, answers, pre=None):
-    """pre: what _analyze_song heard on this song in a worker process (None = listen here)."""
+def _drop_and_clips(s, r, marks, answers, pre=None, writer=None):
+    """pre: what _analyze_song heard on this song in a worker process (None = listen here).
+    writer: a thread pool. With it the stems' clips are written on a writer thread and this returns
+    (future, finish): call finish() on this thread once the future is done (timing test 2026-12-13: writing one
+    song at a time set the pace at 4 songs at once). Without it everything happens here, as before."""
     import numpy as np
     pre = pre or {}
     t0 = time.time()
@@ -2876,7 +2953,19 @@ def _drop_and_clips(s, r, marks, answers, pre=None):
         tray_step(r, "drop", "ok")
         t1 = time.time()
         JOB.update(step="Clips", song=s.name)
+        if writer is not None:
+            def timed():
+                a = time.time()
+                clips(s, answers)
+                return time.time() - a
+            return writer.submit(timed), lambda took: _after_clips(s, r, answers, pre, flags, b, pile_in, note, t0, t1, took)
         clips(s, answers)
+        _after_clips(s, r, answers, pre, flags, b, pile_in, note, t0, t1, time.time() - t1)
+
+
+def _after_clips(s, r, answers, pre, flags, b, pile_in, note, t0, t1, took):
+    """The rest of a song's batch work once its clips are written: stem and key checks, pile, tray."""
+    if True:
         t2 = time.time()
         mk = load_marks(s.parent).get(s.stem) or {}
         # Andy 2026-12-12 05:42: the fill and tonA/tonB are found only AFTER the grid is confirmed (they rely on a
@@ -2904,7 +2993,7 @@ def _drop_and_clips(s, r, marks, answers, pre=None):
         JOB["done"] += 1
         heard = " · ".join(f"{k} {v:.1f}" for k, v in (pre.get("secs") or {}).items())
         _log(f"stopwatch {s.name}: " + (f"listening {heard} · " if heard else "")
-             + f"warp+flags {t1 - t0:.1f} · clips {t2 - t1:.1f} · checks+pile {time.time() - t2:.1f} s")
+             + f"warp+flags {t1 - t0:.1f} · clips {took:.1f} · checks+pile {time.time() - t2:.1f} s")
         _log(f"{s.name}: done{' (unsure: ' + '; '.join(flags) + ')' if flags else ''}")
 
 
