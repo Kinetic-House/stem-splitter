@@ -182,6 +182,13 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .tust{font-size:11px;text-align:right}.tust.q{color:#7fbf7f}.tust.a{color:#ffa529}.tust.l{color:#8fb4d8}
 .tukind{margin:0 0 6px 18px;padding:4px 0 6px;border-top:1px dashed #333}.tukl{display:grid;grid-template-columns:minmax(0,1fr) 60px 76px;gap:6px;align-items:center;font-size:11.5px;color:#bbb}.tukl>span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tukb{display:flex;gap:6px;margin-top:4px}.tukb .tb{font-size:11px;padding:2px 8px}
 #traycol{min-width:0;max-width:340px}#fixtray{min-width:0}.tuning{min-width:0}
+/* UI audit item 8: Preferences window (centred, section tabs on the left, one section at a time, Esc closes) */
+#settings{position:fixed;left:50%;top:50%;right:auto;transform:translate(-50%,-50%);width:min(860px,94vw);height:min(620px,86vh);max-height:none;overflow:hidden;z-index:60;border:1px solid #111;border-radius:6px;box-shadow:0 0 0 100vmax rgba(0,0,0,.45),0 18px 48px rgba(0,0,0,.6);flex-direction:column}
+#settings>div:first-child{flex:0 0 auto;padding:10px 12px!important;border-bottom:1px solid #111}
+#settings .prefs{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:170px minmax(0,1fr)}
+#settings .pnav{background:#222;border-right:1px solid #111;padding:8px 0;overflow:auto}#settings .pscope{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#777;padding:10px 14px 4px}
+#settings .pnb{display:block;width:100%;text-align:left;background:none;border:0;color:#bbb;font:13px system-ui;padding:6px 14px;cursor:pointer}#settings .pnb:hover{background:#2e2e2e;color:#fff}#settings .pnb.on{background:#3d5a80;color:#fff}
+#settings .pbody{overflow:auto;padding:14px 18px}#settings .pbody>.card{display:none;max-width:560px;background:none;border:0;padding:0;box-shadow:none}#settings .pbody>.card.on{display:block}
 </style>
 </head>
 <body>
@@ -701,8 +708,10 @@ function qText(x) { // the Question column: the song's first open question in pl
   return (ts.length > 1 ? `1 of ${ts.length} · ` : '') + txt;
 }
 function qNotes() { // "your answers kept the current settings": said once, no stop
-  const T = (S.qs && S.qs.types) || {}; S.qSeen = S.qSeen || {};
-  for (const [k, y] of Object.entries(T)) if (y.note && S.qSeen[k] !== y.note) { S.qSeen[k] = y.note; toast(y.note, 5000); }
+  const T = (S.qs && S.qs.types) || {}, fresh = !S.qSeen;  // UI audit item 9: notes from before this page load don't toast again
+  if (fresh) { try { S.qSeen = JSON.parse(localStorage.getItem('qSeen') || '{}'); } catch (x) { S.qSeen = {}; } }
+  for (const [k, y] of Object.entries(T)) if (y.note && S.qSeen[k] !== y.note) { S.qSeen[k] = y.note; if (!fresh) toast(y.note, 5000); }
+  try { localStorage.setItem('qSeen', JSON.stringify(S.qSeen)); } catch (x) { /* full */ }
 }
 async function loadQ(rel) { S.qHeard = null;
   S.q = null; S.qNeither = 0; const seq = S.qSeq = (S.qSeq || 0) + 1;
@@ -1197,6 +1206,10 @@ async function openPanel(name) {
 }
 let preT = 0;
 function presetLater() { clearTimeout(preT); preT = setTimeout(async () => { const n = S.pre.name; const r = await api('/api/preset/save', { name: n, params: S.pre.params, folder: curFolder() }); if (S.pre && S.pre.name === n) { S.pre.score = r.score; S.pre.rerun = r.rerun; renderSettings(); } }, 400); }
+// UI audit item 8 (Andy 20:52): a Live-style Preferences window, one section at a time, tabs on the left
+const PREF_SECS = [['beat', 'Beat finder'], ['grid', 'Grid'], ['clips', 'Clips'], ['stems', 'Stems'], ['pickup', 'Pickup & loops'], ['names', 'Names'], ['folders', 'Folders']];
+const prefSec = () => S.prefSec || localStorage.getItem('prefSec') || 'beat';
+function showPrefSec() { const k = prefSec(); $('#settings').querySelectorAll('.pbody>.card').forEach((c) => c.classList.toggle('on', c.dataset.sec === k)); $('#settings').querySelectorAll('.pnb').forEach((b) => b.classList.toggle('on', b.dataset.psec === k)); }
 function renderSettings() {
   const s = S.settings, P = S.pre; if (!P) return;
   const pr = P.params, ps = pr.settings || (pr.settings = {}), sc = P.score || { right: 0, of: 0, songs: [] };
@@ -1211,7 +1224,7 @@ function renderSettings() {
   const lessons = sc.songs.map((r) => { const v = Object.values(r.rules || {}); const ok = v.filter((x) => x.ok).length;
     return `<div style="display:flex;gap:6px;font-size:11px;padding:1px 0"><button class="ltab" data-open="${esc(r.rel)}" style="flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(r.song)}">${esc(r.song.replace(/\.(flac|wav)$/i, ''))}</button><span style="color:${ok === v.length ? '#8fd18f' : '#ffd27a'}">${ok}/${v.length}</span></div>`; }).join('');
   $('#settings').innerHTML = `<div style="display:flex;gap:8px;align-items:center;padding:8px 10px 0;flex-wrap:wrap">
-      <b style="font-size:14px">Settings</b><span style="color:#999">Preset</span>
+      <b style="font-size:14px">Preferences</b><span style="color:#999">Preset</span>
       <select class="sel" id="presetpick">${P.options.map(([v, l]) => `<option value="${esc(v)}" ${v === P.name ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
       <button class="tb" id="presaveas" title="Keep these settings as a named preset, e.g. Motown soul. Any folder can start from it or use it.">Save as…</button>
       ${P.name && !P.name.startsWith('Folder: ') ? '<button class="tb" id="predel" title="Delete this saved preset. Folders using a copy of it keep their copy.">Delete</button>' : ''}
@@ -1220,40 +1233,43 @@ function renderSettings() {
       <div style="flex:1"></div>
       ${P.rerun ? `<button class="tb go" id="prerun" title="Re-run the 1.1.1, warp and clips of the open folder's unconfirmed songs with this preset (other folders are never touched). Songs you confirmed are never touched; old warps go to the history.">Re-run ${P.rerun} unconfirmed song${P.rerun === 1 ? '' : 's'} in ${esc((P.folder || '').split('/').pop())}</button>` : ''}
       <button class="tb" id="setclose" aria-label="Close">✕</button></div>
-    <div class="grid">
-    <div class="scope">This folder's preset</div><div class="scope">App-wide</div>
-    <div class="card"><h3><span>1</span> Beat finder</h3><p>Finds where the 1.1.1, Intro and Fill land. Songs you tap Teach on are its lessons, and it sets its own numbers from them.</p>
+    <div class="prefs"><nav class="pnav" aria-label="Preferences sections">${PREF_SECS.map(([k, l], i) => (k === 'names' ? '<div class="pscope">App-wide</div>' : i === 0 ? '<div class="pscope">This folder</div>' : '') + `<button class="pnb ${prefSec() === k ? 'on' : ''}" data-psec="${k}">${l}</button>`).join('')}</nav><div class="pbody">
+    <div class="card" data-sec="beat"><h3>Beat finder</h3><p>Finds where the 1.1.1, Intro and Fill land. It sets its own numbers from your answers (the Tuning tab in the Analyze tray shows how sure each one is).</p>
       <h4>Lessons · ${sc.of ? `right on ${sc.right} of ${sc.of}` : 'none yet'}</h4>
-      ${lessons || '<p class="keep">Open a song, check its 1.1.1, and tap Teach. It shows here.</p>'}
+      ${lessons || '<p class="keep">None yet: they come from the songs you confirm.</p>'}
       <button class="tb" id="prefit" ${sc.songs.length ? '' : 'disabled'} title="Find the numbers that get the most lessons right">Re-fit to lessons</button>
-      <details style="margin-top:8px"${S.fineOpen ? ' open' : ''} id="finetune"><summary style="cursor:pointer;color:#aaa;font-size:12px">Fine-tune (Teach sets these)</summary>
+      <details style="margin-top:8px"${S.fineOpen ? ' open' : ''} id="finetune"><summary style="cursor:pointer;color:#aaa;font-size:12px">Fine-tune (lessons set these)</summary>
       ${fam('drop', Object.keys(TUNE_LABELS.drop[1]))}${fam('intro', Object.keys(TUNE_LABELS.intro[1]))}</details>
       ${fam('fill', ['on', 'ratio', 'shortest', 'longest'])}${(() => { const f = sc.songs.map((r) => (r.rules || {}).fill).filter(Boolean); return f.length ? `<div class="mut" style="font-size:11px;margin-top:4px">Fills right on ${f.filter((x) => x.ok).length} of ${f.length} lessons</div>` : ''; })()}</div>
-    <div class="col"><div class="card"><h3><span>2</span> Grid</h3><p>Finds the beats and the tempo. Listens for the backbeat (snare on 2 and 4) to decide 70 vs 140 BPM and swing mix-ups.</p>
+    <div class="card" data-sec="grid"><h3>Grid</h3><p>Finds the beats and the tempo. Listens for the backbeat (snare on 2 and 4) to decide 70 vs 140 BPM and swing mix-ups.</p>
       <label>Warp markers${psel('settings.markerEvery', ['Drift only', 'Every 2 bars', 'Every bar', 'Every 8 bars'], ps.markerEvery || 'Every 2 bars')}</label><p>Pinned to the kick on the 1. Bars with no clear hit are skipped.</p>
       <label>Let the band drift up to<span>${num('settings.driftMs', ps.driftMs ?? 30, 5, 100)} ms</span></label><p>Then that bar's 1 gets its own warp marker. For live drummers who push and pull.</p>
       <label>Flag the song if the grid misses the drums by<span>${num('settings.offDrumsMs', ps.offDrumsMs ?? 20, 5, 100)} ms</span></label><p>So you only check songs that would sound flammed against a click.</p>
 </div>
-    <div class="card"><h3><span>3</span> Stems</h3><p>Drums, vocals and tonal (everything else), as FLAC. Every stem uses the full song's warp, so they stay locked together. Each stem's clip starts on the first bar where it gets louder than:</p>
+    <div class="card" data-sec="stems"><h3>Stems</h3><p>Drums, vocals and tonal (everything else), as FLAC. Every stem uses the full song's warp, so they stay locked together. Each stem's clip starts on the first bar where it gets louder than:</p>
       ${['drm', 'ton', 'vox'].map((t) => `<label><b style="color:${TXTC[t] || TAGC[t]}">(${t})</b><span>${num('start.' + t, pr.start[t], -60, -5)} dB</span></label>`).join('')}
-      <label>Warn if a stem is quieter than usual by${psel('settings.gainWarnDb', [20, 24, 30], Math.max(20, ps.gainWarnDb ?? 20))}</label><p>dB, compared with the same stem in other songs in this folder. Only flags a stem that's really noticeably quiet (near empty).</p></div></div>
-    <div class="card"><h3><span>4</span> Clips</h3>
+      <label>Warn if a stem is quieter than usual by${psel('settings.gainWarnDb', [20, 24, 30], Math.max(20, ps.gainWarnDb ?? 20))}</label><p>dB, compared with the same stem in other songs in this folder. Only flags a stem that's really noticeably quiet (near empty).</p></div>
+    <div class="card" data-sec="clips"><h3>Clips</h3>
       ${[['drm', 'Drum clips start', [['drop', 'On the 1.1.1'], ['intro', 'On the Intro'], ['first', 'First hit\'s bar']]],
          ['vt', 'Vocal and tonal clips start', [['first', 'Their first note\'s bar'], ['drop', 'On the 1.1.1'], ['intro', 'On the Intro']]],
          ...[['drm', 'Drums'], ['ton', 'Tonal'], ['vox', 'Vocals']].map(([t, nm]) => [`from_${t}`, `${nm} start at a part (overrides the above)`, [['', 'No, use the rule above']].concat(['Intro', 'Verse 1', 'Pre-chorus 1', 'Chorus 1', 'Verse 2', 'Chorus 2', 'Bridge 1', 'Instrumental 1'].map((x) => [`part:${x}`, x]))]),
          ['feel', 'Felt tempo', [['auto', 'As it feels'], ['half', 'Always half time']]]].map(([k, l, o]) => `<label>${l}<select class="sel" data-p="settings.answers.${k}">${o.map(([v, t]) => `<option value="${v}" ${((ps.answers || {})[k] || o[0][0]) === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`).join('')}
+      <label>Loop${psel('settings.loopOn', ['Off', 'On'], ps.loopOn || 'On')}</label>
+      ${['ful', 'drm', 'ton', 'vox', 'fill'].map((t) => `<label><span>Launch <b style="color:${(TXTC[t] || TAGC[t] || COLORS[t])}">(${t})</b></span>${psel('settings.launch.' + t, LAUNCH, (ps.launch || {})[t] || (t === 'fill' ? 'Gate' : 'Trigger'))}</label>`).join('')}
+      <label>Quantize${psel('settings.quant', QUANT, ps.quant || 'Global')}</label>
+    </div>
+    <div class="card" data-sec="pickup"><h3>Pickup &amp; loops</h3>
       <h4>Pickup</h4>
       <p>A lead-in before the 1: a drum pickup, a "Yeah!", a horn stab.</p>
       <p>The app finds it: a first sound on the &amp; of 3, beat 4 or the &amp; of 4 gets a Pickup marker there. Drag it if it's wrong.</p>
       <label>Clip starts<select class="sel" data-p="settings.answers.pick">${[['next', 'on the next 1'], ['bar', 'on the pickup\'s bar']].map(([v, t]) => `<option value="${v}" ${((ps.answers || {}).pick || 'next') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       <p>On the next 1, the lead-in sits just before the clip. On the pickup's bar, you hear the lead-in when you launch it. Anything that starts earlier in the bar counts as a real intro bar.</p>
-      <label>Loop${psel('settings.loopOn', ['Off', 'On'], ps.loopOn || 'On')}</label>
-      ${['ful', 'drm', 'ton', 'vox', 'fill'].map((t) => `<label><span>Launch <b style="color:${(TXTC[t] || TAGC[t] || COLORS[t])}">(${t})</b></span>${psel('settings.launch.' + t, LAUNCH, (ps.launch || {})[t] || (t === 'fill' ? 'Gate' : 'Trigger'))}</label>`).join('')}
-      <label>Quantize${psel('settings.quant', QUANT, ps.quant || 'Global')}</label>
       <h4>Loops</h4>
       <label><span>Make <b style="color:${TAGC.ton || COLORS.ton}">(loop1)</b> <b style="color:${TAGC.ton || COLORS.ton}">(loop2)</b></span>${psel('settings.sections', ['Off', 'On'], ps.sections || 'On')}</label><p>Two loops of the tonal stem: A from the calmer part (often a verse), B from the busiest part (often a chorus or solo). Cut where the new part has fully taken over. Same clip settings as (ton), loop on.</p>
-      <label>Loop length${psel('settings.sectionBars', ['4', '8', '16'], String(ps.sectionBars || 8))} <span class="mut">bars</span></label></div>
-    <div class="card wide"><h3><span>5</span> App-wide <span class="mut" style="font-size:11px;font-weight:400">same for every folder</span></h3><h4>Names</h4><p>Runs at Export, after review. .asd files move with the audio.</p>${NAME_Q.map(([k, l, o]) => `<label>${l}${sel(k, o, s[k])}</label>`).join('')}<div class="ex">${esc(nameExample(s))}</div>      <h4>Folders</h4>
+      <label>Loop length (bars)${psel('settings.sectionBars', ['4', '8', '16'], String(ps.sectionBars || 8))}</label></div>
+    <div class="card" data-sec="names"><h3>Names <span class="mut" style="font-size:11px;font-weight:400">same for every folder</span></h3><p>Runs at Export, after review. .asd files move with the audio.</p>${NAME_Q.map(([k, l, o]) => `<label>${l}${sel(k, o, s[k])}</label>`).join('')}<div class="ex">${esc(nameExample(s))}</div>      <h4>Folders</h4>
+    </div>
+    <div class="card" data-sec="folders"><h3>Folders <span class="mut" style="font-size:11px;font-weight:400">same for every folder</span></h3>
       <label>Watched folders start${sel('watchStart', ['On', 'Off'], s.watchStart || 'On')}</label>
       <label>Pick up after a restart${sel('autoResume', ['On', 'Off'], s.autoResume || 'On')}</label>
       <label>Scroll speed${sel('scrollSpeed', ['Slow', 'Medium', 'Fast'], s.scrollSpeed || 'Slow')}</label><p>How far a swipe on the mouse or trackpad slides the waveform. Slow is about a third of the old speed (Magic Mouse).</p>
@@ -1275,6 +1291,7 @@ function renderSettings() {
     i.dataset.tip = (i.dataset.tip ? i.dataset.tip + '\n\n' : '') + p.textContent.trim();
     p.remove();
   });
+  showPrefSec();
 }
 function setPre(path, v) { const ks = path.split('.'); let o = S.pre.params; ks.slice(0, -1).forEach((k) => { o = o[k] || (o[k] = {}); }); o[ks[ks.length - 1]] = v; }
 $('#settings').addEventListener('input', (e) => { const el = e.target; if (!el.dataset.p || el.type !== 'range') return; setPre(el.dataset.p, +el.value); const v = el.parentElement.querySelector('.v'); if (v) v.textContent = v.dataset.fmt ? tuneFmt(...v.dataset.fmt.split('.'), +el.value) : +(+el.value).toFixed(2); presetLater(); });
@@ -1301,13 +1318,14 @@ $('#settings').addEventListener('click', async (e) => {
     if (!confirm(`Use "${n ? n.replace(/^Folder: /, '') : 'Default'}" for ${fn}?\n\n${fn} gets its own copy (it replaces ${fn}'s current settings and numbers). Songs already done keep their 1.1.1s until you re-run them.`)) return;
     S.pre = await api('/api/preset/use', { name: n, folder: f }); renderSettings(); toast(`${fn} now uses a copy of "${n ? n.replace(/^Folder: /, '') : 'Default'}".`); return; }
   const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.psec) { S.prefSec = b.dataset.psec; localStorage.setItem('prefSec', S.prefSec); return showPrefSec(); }
   if (b.id === 'setclose') return COG.click();
   if (b.dataset.open) return openSong(b.dataset.open);
   if (b.id === 'prefit') { b.textContent = 'Fitting…'; try { S.pre = await api('/api/preset/refit', { name: S.pre.name, folder: curFolder() }); renderSettings(); toast(`Fitted: right on ${S.pre.score.right} of ${S.pre.score.of}.`); } catch (x) { toast(x.message); renderSettings(); } return; }
   if (b.id === 'prerun') { if (!confirm(`Re-run ${S.pre.rerun} unconfirmed song(s) with these settings? Songs you confirmed are left alone; old warps are kept in the history.`)) return;
     try { const r = await api('/api/preset/rerun', { name: S.pre.name, folder: curFolder() }); toast(`${r.rerun} song(s) re-running.`); refreshTray(); openPanel(S.pre.name); } catch (x) { toast(x.message); } }
 });
-COG.onclick = async () => { S.settingsOpen = !S.settingsOpen; if (S.settingsOpen) await openPanel(); $('#settings').style.display = S.settingsOpen ? 'block' : 'none'; COG.classList.toggle('on', S.settingsOpen); };
+COG.onclick = async () => { S.settingsOpen = !S.settingsOpen; if (S.settingsOpen) await openPanel(); $('#settings').style.display = S.settingsOpen ? 'flex' : 'none'; COG.classList.toggle('on', S.settingsOpen); };
 
 // ---------- resizable panes ----------
 const sizes = Object.assign({ treeW: 200, filesW: 320, libH: 230 }, JSON.parse(localStorage.getItem('sizes') || '{}'));
@@ -2660,7 +2678,7 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', undoEnd, true);
 addEventListener('keydown', (e) => {
   // audit 2026-12-13: Esc closes Settings and the Beat finder panel, like any other panel
-  if (e.key === 'Escape' && S.padsOpen && !e.target.matches('input,select,textarea')) { e.preventDefault(); setPadsOpen(false); return; }
+  if (e.key === 'Escape' && S.padsOpen && !(e.target.matches && e.target.matches('input,select,textarea'))) { e.preventDefault(); setPadsOpen(false); return; }
   if (e.key === 'Escape' && $('#overlay').style.display !== 'flex') { if ($('#tuner').style.display === 'block') { e.preventDefault(); $('#tuner').style.display = 'none'; return; } if (S.settingsOpen) { e.preventDefault(); COG.click(); return; } }
   if ($('#track').classList.contains('loading') && !e.target.matches('input,select,textarea')) return;  // no edits to the old song while the next one loads
   if (e.target.matches('input,select,textarea') || $('#overlay').style.display === 'flex') { if (e.key === 'Escape') $('#overlay').style.display = 'none'; return; }
