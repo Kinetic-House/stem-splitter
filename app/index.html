@@ -1589,7 +1589,10 @@ function markLabel(k) {
 // Andy 2026-12-12 05:18: the Section is the marker on a later 1 (often the next section change) that, with the Drop,
 // sets the grid. Labelling one (or dragging one warp marker) rebuilds the grid from the Drop and the Section on Save.
 function labelSection(k) {
-  const b = S.warp[k][0]; if (b < barLen() || !onOne(b)) return toast('A Section sits on the 1 of a bar after the Drop.');
+  // Andy 2026-12-13: a marker he put on bar 9 by ear sits a little off the counted 1; take the nearest 1 (within half a beat)
+  const b0 = S.warp[k][0], p = bpos(b0), b = Math.round((p <= barLen() / 2 ? b0 - p : b0 + barLen() - p) * 1000) / 1000;
+  if (b < barLen() || Math.abs(b - b0) > 0.5) return toast(`A Section sits on the 1 of a bar after the Drop. This marker is at ${fmtBeat(b0)}, between bars: drag it onto a 1 (the grid snaps), then label it.`, 5000);
+  if (b !== b0) { S.warp[k][0] = b; S.edit.markers = true; }
   S.edit.section = [b, S.warp[k][1]]; S.dirty = true; S.sel = 'w' + k; draw(); updateHdr(); autoGrid();
 }
 function labelMarker(k, kind) {
