@@ -37,8 +37,8 @@ The song view's top row ended with one amber pill and two more controls:
 
 ### Footer
 
-9. **The footer keeps only folder counts** (`1 file to replace`). The Open button goes; "N songs to answer ·
-   next: <song>" moves to the top of the learn tray. (02:49)
+9. **The footer line goes.** Its Open button is dropped (02:49); "N songs to answer · next: <song>" moves into the
+   learn tray (02:49), and so does "1 file to replace" (item 14, 02:57).
 
 ### The learn tray (always open, right of the library)
 
@@ -57,6 +57,9 @@ The song view's top row ended with one amber pill and two more controls:
        learned types with one check song.
     3. *Learned*: per type `Matches your marks 2 of 5 → 5 of 5`, then one `Set all 310 songs` button.
     4. *To answer*: as in 11.
+14. **The tray's top line always shows where the whole folder stands** (02:57), above whatever stage it is in:
+    `310 songs · 220 confirmed · 12 to answer · 1 to replace`. During Listening the counts that don't exist yet
+    are left out. "To replace" links to the Problems tab.
 
 ## Notes for the build
 
