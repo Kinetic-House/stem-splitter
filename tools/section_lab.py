@@ -15,6 +15,8 @@ import engine as E  # noqa: E402
 import questions as Q  # noqa: E402
 import section_learn as SL  # noqa: E402
 
+SL.DEFAULT["on"] = 0  # "today" = the clue finder, for the comparison
+
 rows, items = [], []
 for rel, a in sorted(E.answer_key().items()):
     if a.get("section") is None or a.get("drop") is None:

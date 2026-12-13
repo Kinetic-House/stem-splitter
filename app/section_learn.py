@@ -29,9 +29,10 @@ import engine as E
 
 CLUES = ("chg4", "chg2", "biggest", "up", "pattern", "chords", "singer", "vox_in", "vox_out", "p4", "p8", "early")
 MAX_BARS = 39
-# a start that behaves like today's "earliest change" (so an untrained folder behaves about the same)
-DEFAULT = {"on": 0, "w": {"chg4": 1.0, "chg2": 0.0, "biggest": 1.0, "up": 0.0, "pattern": 0.5, "chords": 0.5, "singer": 2.0,
-                          "vox_in": 0.5, "vox_out": 0.0, "p4": 0.5, "p8": 0.5, "early": 1.0}}
+# Andy's 29 answered Sections (Dec 13 lab, marker-lab/section/section-learn-2026-12-13.json): fitted on all of them;
+# left-one-out it got 14 exact / 17 within a bar vs today's finder 7 / 8, so it's on for new scans
+DEFAULT = {"on": 1, "w": {"chg4": 0.5, "chg2": 0.5, "biggest": -2.0, "up": 0.0, "pattern": 0.0, "chords": 0.5, "singer": 0.5,
+                          "vox_in": 0.5, "vox_out": -2.0, "p4": 1.0, "p8": 1.0, "early": 0.5}}
 VALUES = (-2.0, -1.0, -0.5, 0.0, 0.5, 1.0, 2.0, 4.0)
 FEAT_DIR = E.STATE / "section-features"
 FEAT_VERSION = 1
@@ -181,7 +182,7 @@ def current(song: Path) -> dict:
     import tuning
     w = json.loads(json.dumps(DEFAULT))
     got = tuning.current(song).get("section_w") or {}
-    w["on"] = int(got.get("on", 0))
+    w["on"] = int(got.get("on", w["on"]))
     w["w"].update(got.get("w") or {})
     return w
 

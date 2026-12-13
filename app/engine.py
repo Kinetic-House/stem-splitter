@@ -3642,7 +3642,17 @@ SECTION_BAND = "stems+chords"   # Andy 2026-12-12 07:47: band change = drum/tona
 
 
 def find_section(s, beats, downs, drop_t, max_bars=40):
-    """The Section: the earliest of its three clues (see section_clues)."""
+    """The Section: the learned finder (section_learn.py, Andy 2026-12-13: learns from where he puts it), else the
+    earliest of its three clues (see section_clues)."""
+    try:
+        import section_learn as SL
+        w = SL.current(s)
+        if w.get("on"):
+            t = SL.find(s, beats, drop_t, w["w"])
+            if t is not None:
+                return t
+    except Exception as e:  # noqa: BLE001
+        _log(f"{Path(s).name}: learned Section finder skipped ({e})")
     cl = section_clues(s, beats, downs, drop_t, max_bars)
     c = [v for v in cl.values() if v is not None]
     try:  # ADR 0074: Andy's Section answers taught which clue to trust for this song type

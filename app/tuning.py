@@ -55,6 +55,8 @@ def current(song: Path | None = None) -> dict:
             p[k].update(v)
     if isinstance(src.get("loop"), dict):  # the learned loop finder's weights (loops.py), only once he used a lesson
         p["loop"] = src["loop"]
+    if isinstance(src.get("section_w"), dict):  # the learned Section finder's weights (section_learn.py)
+        p["section_w"] = src["section_w"]
     return p
 
 

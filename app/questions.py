@@ -12,6 +12,7 @@ learned. Answering never confirms a song.
 """
 from __future__ import annotations
 
+import json
 import threading
 import time
 from pathlib import Path
@@ -353,7 +354,7 @@ def answer(rel: str, pick: str, value=None, prefix: str | None = None, topic: st
         E.tray_update(rel, asked=sorted(set(x.get("asked") or []) | {topic}))
         moved = sum(1 for a in t["answers"].values() if (a or {}).get("pick") not in (None, "A"))
         # ADR 0082 item 3 (default first): a lesson only runs once he has moved the answer on 2 songs of the type
-        due = topic not in ("key", "section") and t.get("status", "asking") == "asking" and len(t["answers"]) >= t["next_at"] \
+        due = topic != "key" and t.get("status", "asking") == "asking" and len(t["answers"]) >= t["next_at"] \
             and moved >= MOVED_TO_LEARN
         if due:
             t["status"] = "learning"
@@ -441,7 +442,8 @@ def _said(tk: str, res: dict) -> str:
         return (f"From your {n} answers, for {kind} songs: " + ", and ".join(bits) + "."
                 if bits else f"From your {n} answers, the Drop finder for {kind} songs gets new settings.")
     if topic == "section":
-        return f"You put the Section {res.get('clue_name')} most often, so {kind} songs now trust that."
+        return (f"From your {n} Sections, the Section finder gets {res.get('new')} on the right bar instead of {res.get('now')}."
+                if res.get("tuning") else f"You put the Section {res.get('clue_name')} most often, so {kind} songs now trust that.")
     if topic == "tempo":
         return f"You heard {res.get('new')} of {n} {kind} songs at the other speed, so the unsure ones get re-gridded at it."
     if topic == "restart":
@@ -492,10 +494,14 @@ def _changes_raw(prefix: str, tk: str, res: dict) -> list:
                 m = _mark(s)
                 if m.get("drop") is None:
                     continue
-                cl = E.section_clues(s, b, d, float(m["drop"]))
-                E.SECTION_SEEN.pop(str(s), None)
-                c = [v for v in cl.values() if v is not None]
-                nw = cl.get(res.get("clue")) if res.get("clue") != "earliest" else (min(c) if c else None)
+                if res.get("tuning"):
+                    import section_learn as SL
+                    nw = SL.find(s, b, float(m["drop"]), res["tuning"]["w"])
+                else:
+                    cl = E.section_clues(s, b, d, float(m["drop"]))
+                    E.SECTION_SEEN.pop(str(s), None)
+                    c = [v for v in cl.values() if v is not None]
+                    nw = cl.get(res.get("clue")) if res.get("clue") != "earliest" else (min(c) if c else None)
                 old = m.get("section")
                 old = old[1] if isinstance(old, list) else old
                 if nw is not None and (old is None or abs(float(nw) - float(old)) > 0.2):
@@ -565,43 +571,56 @@ def _learn_drop(prefix: str, tk: str) -> dict:
             "tuning": {k: float(v) for k, v in best.items()}}
 
 
-def _learn_section(prefix: str, tk: str) -> dict:
-    op = tk.split(":")[0]
-    hits = {"singer": 0, "band": 0, "chords": 0, "earliest": 0}
-    n = 0
-    answers = dict(_all_answers(prefix, tk))
-    by = {x["rel"]: x.get("opening") for x in E.tray()}
-    for r, a in E.answer_key().items():  # his own marked Sections on songs of this opening count too
-        if r not in answers and a.get("section") is not None and by.get(r) == op:
-            answers[r] = {"pick": "marked", "value": a["section"]}
-    BUSY.update(step="Checking the Section clues", total=len(answers))
-    for r in answers:
+def _section_items(prefix: str, tk: str) -> list:
+    """(rel, features, his bar) for every Section he has placed: all his answered songs app-wide (the clues mean the
+    same in every folder) plus this type's Section answers."""
+    import section_learn as SL
+    sec_of = {r: a["section"] for r, a in E.answer_key().items() if a.get("section") is not None and a.get("drop") is not None}
+    for r, a in _all_answers(prefix, tk).items():
+        if a.get("value") not in (None, "A", "B", "C"):
+            sec_of[r] = a["value"]
+        elif r not in sec_of:
+            sec = _mark(E.rel_to_path(r)).get("section")
+            if sec is not None:
+                sec_of[r] = sec[1] if isinstance(sec, list) else sec
+    BUSY.update(step="Reading your Sections", total=len(sec_of), done=0)
+    out = []
+    for r, sec in sec_of.items():
+        BUSY["done"] += 1
         s = E.rel_to_path(r)
         m = _mark(s)
-        sec = m.get("section")
-        sec = sec[1] if isinstance(sec, list) else sec
-        if answers[r].get("value") not in (None, "A", "B", "C"):
-            sec = float(answers[r]["value"])  # where he put it
-        if m.get("drop") is None or sec is None:
+        if m.get("drop") is None or not s.exists():
             continue
-        b, d = _beats(s)
-        tol = min(0.15, 0.33 * float(np.median(np.diff(b))))
-        cl = E.section_clues(s, b, d, float(m["drop"]))
-        E.SECTION_SEEN.pop(str(s), None)
-        vals = [v for v in cl.values() if v is not None]
-        n += 1
-        if vals and abs(min(vals) - sec) <= tol:
-            hits["earliest"] += 1
-        for k, v in cl.items():
-            if v is not None and abs(v - sec) <= tol:
-                hits[k] += 1
-        BUSY["done"] += 1
-    cur = (learned(prefix).get(op) or {}).get("section") or "earliest"
-    best = max(("singer", "band", "chords", "earliest"), key=lambda k: (hits[k], k == cur))
-    names = {"singer": "where the singer comes in", "band": "where the band changes", "chords": "where the chords change",
-             "earliest": "the first change of any kind"}
-    return {"topic": "section", "n": n, "now": hits[cur], "new": hits[best], "clue": best, "clue_name": names[best],
-            "worse": [], "moved": None, "of": len(_type_rels(prefix, op))}
+        try:
+            b, _ = _beats(s)
+            tol = min(0.15, 0.33 * float(np.median(np.diff(b))))
+            F = SL.features(s, b, float(m["drop"]))
+            k = SL.truth_k(F, float(sec), tol) if F else None
+        except Exception as e:  # noqa: BLE001
+            E._log(f"{s.name}: Section not read for learning ({e})")
+            continue
+        if k is not None:
+            out.append((r, F, k))
+    return out
+
+
+def _learn_section(prefix: str, tk: str) -> dict:
+    """Andy 2026-12-13 12:07: the Section learns from where he puts it, like the Drop. Refits the learned finder's clue
+    weights (section_learn.fit) on every Section he has placed; a result only when it gets 2+ more right than now."""
+    import section_learn as SL
+    op = tk.split(":")[0]
+    items = _section_items(prefix, tk)
+    try:
+        cur = SL.current(E.rel_to_path(_folder_rel(prefix) + "/x.flac"))
+    except Exception:  # noqa: BLE001
+        cur = json.loads(json.dumps(SL.DEFAULT))
+    now = SL.score([(F, k) for _, F, k in items], cur["w"])
+    BUSY.update(step="Fitting the Section finder to your answers")
+    best, new = SL.fit([(F, k) for _, F, k in items], cur)
+    if new < now + 2:
+        new = now
+    return {"topic": "section", "n": len(items), "now": now, "new": new, "tuning": best, "worse": [], "moved": None,
+            "of": len(_type_rels(prefix, op))}
 
 
 def _learn_tempo(prefix: str, tk: str) -> dict:
@@ -676,6 +695,8 @@ def use(prefix: str, tk: str) -> dict:
     res = t["result"]
     if topic == "drop":
         save_learned(prefix, op, topic, res["tuning"])
+    elif topic == "section" and res.get("tuning"):
+        _save_tuning_key(prefix, "section_w", res["tuning"])
     elif topic == "section":
         save_learned(prefix, op, topic, None if res["clue"] == "earliest" else res["clue"])
     elif topic == "tempo":
@@ -991,6 +1012,17 @@ def _learn_loop(prefix: str):
             t.update(result=None, status="asking", next_at=t.get("regions", 0) + PER_ROUND,
                      note=f"Your {t.get('regions', 0)} loop regions kept the current loop finder" + (f" ({res['error']})" if res.get("error") else "") + ".")
         _save(q)
+
+
+def _save_tuning_key(prefix: str, key: str, val):
+    """Keep learned finder weights in the folder's preset, else app-wide (settings "tuning")."""
+    raw = E._read(E.STATE / "settings.json", {})
+    name = (raw.get("folder_tuning") or {}).get(_folder_rel(prefix))
+    if name and name in (raw.get("tunings") or {}):
+        raw["tunings"][name][key] = val
+    else:
+        raw.setdefault("tuning", {})[key] = val
+    E._write(E.STATE / "settings.json", raw)
 
 
 def _use_loop(prefix: str, t: dict) -> dict:
