@@ -2238,7 +2238,8 @@ function draw() {
   if (lanes && lanes.length) { const lh = H / lanes.length; lanes.forEach(([t, a], k) => { drawWave(a, COLORS[t], k * lh, lh, t === S.clip ? .95 : .35); g.fillStyle = '#111'; g.fillRect(0, (k + 1) * lh - 1, W, 1); }); }
   else if (lanes) {}
   else if (S.view === 'Full') { const a = S.clip !== 'ful' && S.stemAudio[S.clip] || S.full; drawStereo(a, a === S.full ? COLORS.ful : COLORS[S.clip]); } // Full shows the stem selected on the right
-  else { // Layers: the selected stem is drawn last and strongest, the rest faint behind it
+  else if (S.view === 'Layers') { const a = S.clip !== 'ful' && S.stemAudio[S.clip] || S.full; drawStereo(a, a === S.full ? COLORS.ful : COLORS[S.clip]); }  // Andy 23:31: one stem's waveform at a time (the selected one); its flags and the other stems' flag rows stay
+  else { // (old) Layers: the selected stem is drawn last and strongest, the rest faint behind it
     const layer = (t, a, c) => [t, a, c];
     const L = [layer('ful', S.full, S.clip === 'ful' ? COLORS.ful : '#5a5a5a')].concat(S.info.stems.filter((s) => S.stemAudio[s.tag] && !s.silent).map((s) => layer(s.tag, S.stemAudio[s.tag], COLORS[s.tag])));
     L.filter((l) => l[0] !== S.clip).forEach(([t, a, c]) => drawWave(a, '#8a8a8a', 0, H, .13)); // other stems: a faint grey shadow (fainter 2026-12-12 so the picked wave stands out) (Andy 2026-12-11)
@@ -2863,7 +2864,7 @@ const PUSH = (() => {
       P.partHeld = x.i; P.renamed = false; S.selPart = x.i;
       if (sel) { S.sel = 'cursor'; S.cursor = x.p.b; draw(); updateHdr(); } else { P.gate = mods.mouse ? null : x.i; playFrom(x.p.b); } return; }
     const stem = ROWS[r - 4];
-    if (c === 0) { S.clip = stem; S.view = stem === 'ful' ? 'Full' : S.view === 'Full' ? 'Lanes' : S.view; renderStemCol(); draw(); return renderPads(); }
+    if (c === 0) { S.clip = stem; renderStemCol(); if (S.playing && S.playBeat != null) play(stem, secAt(S.playBeat)); draw(); return renderPads(); }  // Andy 23:31: a stem pad switches what you hear right away, also while a part pad is held
     const x = pp[c - 1]; if (!x) return;
     const li = loopOn(stem, x.i), fl = stem === 'drm' ? fillOn(x.i) : null, bl = barLen();
     if (li >= 0 || fl) {
