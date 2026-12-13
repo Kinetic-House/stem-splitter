@@ -1995,10 +1995,13 @@ def sections_start(rels=None):
     rels = rels or [x["rel"] for x in tray() if x["st"] == "done"]
 
     def run():
-        JOB.update(running=True, log=[], step="Section loops", song="", done=0, total=len(rels), error=None, kind="sections")
+        JOB.update(running=True, log=[], step="Section loops", song="", done=0, total=len(rels), error=None, kind="sections", stop=False)
         n_cut = n_flag = 0
         try:
             for r in rels:
+                if JOB.get("stop"):
+                    _log("Section loops stopped by you")
+                    break
                 s = rel_to_path(r)
                 JOB.update(song=s.name)
                 try:
@@ -2014,7 +2017,7 @@ def sections_start(rels=None):
                 JOB["done"] += 1
             _log(f"Section loops: {n_cut} songs cut, {n_flag} flagged (parts too alike)")
         finally:
-            JOB["running"] = False
+            JOB.update(running=False, stop=False)
     threading.Thread(target=run, daemon=True).start()
     return {"songs": len(rels)}
 
@@ -2085,7 +2088,7 @@ def judge_piles(rels=None, par=None, prefix=None, force=False):
     if not todo:
         return {"n": 0}
     par = par or max(1, min(6, int(settings().get("parallel", 2))))
-    JOB.update(running=True, kind="judge", step="Sorting into piles", song="", done=0, total=len(todo), error=None)
+    JOB.update(running=True, kind="judge", step="Sorting into piles", song="", done=0, total=len(todo), error=None, stop=False)
 
     def finish(x, p, m, pre):
         import numpy as np
@@ -2139,8 +2142,12 @@ def judge_piles(rels=None, par=None, prefix=None, force=False):
         try:
             with _pool(par) as ex:
                 queue_, futs = list(todo), {}
-                while queue_ or futs:
-                    while queue_ and len(futs) < par and _room_for(len(futs)):
+                while (queue_ and not JOB.get("stop")) or futs:
+                    if JOB.get("stop"):  # stop right away: songs not judged yet keep their old pile
+                        _stop_pool(ex)
+                        futs.clear()
+                        break
+                    while queue_ and not JOB.get("stop") and len(futs) < par and _room_for(len(futs)):
                         x, p, m = queue_.pop(0)
                         futs[ex.submit(_judge_listen, str(p))] = (x, p, m)
                     done, _ = wait(list(futs), timeout=5, return_when=FIRST_COMPLETED)
@@ -2164,7 +2171,7 @@ def judge_piles(rels=None, par=None, prefix=None, force=False):
             JOB["error"] = str(e)
             _log(f"sorting stopped: {e}")
         finally:
-            JOB.update(running=False, step="", song="")
+            JOB.update(running=False, step="", song="", stop=False)
     threading.Thread(target=run, daemon=True).start()
     return {"n": len(todo)}
 
@@ -2174,7 +2181,22 @@ def tray_flags_clear(rel):
 
 
 # ---------- the batch ----------
-JOB = {"running": False, "log": [], "step": "", "song": "", "done": 0, "total": 0, "error": None, "kind": ""}
+JOB = {"running": False, "log": [], "step": "", "song": "", "done": 0, "total": 0, "error": None, "kind": "", "stop": False}
+
+
+def stop_job():
+    """Andy 2026-12-13 02:07: the ✕ on a running job stops RIGHT AWAY. Listening in progress is thrown away (it has
+    written nothing yet) and those songs go back to Waiting; a file being written is finished first, so nothing is
+    left half written; Start picks the rest up. Export can't be
+    stopped halfway (a half-renamed batch is worse than waiting a minute)."""
+    if not JOB["running"]:
+        return {"ok": False, "why": "nothing running"}
+    JOB["step"] = "Stopping"
+    if JOB.get("kind") == "export":
+        return {"ok": False, "why": "an export finishes on its own (renaming halfway would mix old and new names)"}
+    JOB["stop"] = True
+    _log("Stopping: songs not finished go back to Waiting")
+    return {"ok": True}
 JOB["learn"] = {k: v for k, v in _read(STATE / "drop-tuning.json", {}).items() if k in ("right", "of")}
 
 
@@ -2370,7 +2392,7 @@ def start_batch(answers: dict, only=None):
         _write(RESUME, {"answers": a, "at": time.time()})
         for r in todo:
             tray_update(r, st="queued")
-        JOB.update(running=True, log=[], step="", song="", done=0, total=len(todo), error=None, kind="batch",
+        JOB.update(running=True, log=[], step="", song="", done=0, total=len(todo), error=None, kind="batch", stop=False,
                    teach=None, teach_go=False, battery=on_battery())
     _keep_awake(True)
     threading.Thread(target=_run_batch, args=(todo, a), daemon=True).start()
@@ -2403,8 +2425,14 @@ def _run_batch(rels, answers):
         for r in rels:
             by_folder.setdefault(rel_to_path(r).parent, []).append(rel_to_path(r))
         for folder, songs in by_folder.items():
+            if JOB.get("stop"):
+                break
             _batch_folder(folder, songs, answers)
-        _log("Batch finished.")
+        if JOB.get("stop"):
+            left = sum(1 for x in tray() if x["rel"] in set(rels) and x["st"] in ("queued", "running", "waiting"))
+            _log(f"Stopped. {left} song{'s' if left != 1 else ''} left waiting; Start picks them up.")
+        else:
+            _log("Batch finished.")
         RESUME.unlink(missing_ok=True)
     except Exception as e:  # noqa: BLE001
         JOB["error"] = f"{type(e).__name__}: {e}"
@@ -2417,6 +2445,7 @@ def _run_batch(rels, answers):
                 tray_update(r, st="waiting")
         JOB["running"] = False
         JOB["teach"] = None
+        JOB["stop"] = False
         _keep_awake(False)
 
 
@@ -2540,6 +2569,9 @@ def _batch_folder(folder: Path, songs: list[Path], answers: dict):
     with ThreadPoolExecutor(3) as ex:
         futs = {ex.submit(decode_check, s): s for s in songs}
         for fu in as_completed(futs):
+            if JOB.get("stop"):
+                ex.shutdown(wait=False, cancel_futures=True)
+                break
             s = futs[fu]
             r = path_to_rel(s)
             JOB.update(song=s.name)
@@ -2562,7 +2594,7 @@ def _batch_folder(folder: Path, songs: list[Path], answers: dict):
                 if len(buf) >= SPLIT_CHUNK:
                     split_q.put(buf)
                     buf = []
-    if buf:
+    if buf and not JOB.get("stop"):
         split_q.put(buf)
     split_q.put(None)
     ok.sort(key=lambda p: p.name.lower())
@@ -2575,7 +2607,7 @@ def _batch_folder(folder: Path, songs: list[Path], answers: dict):
         par = 1
     if par > 1 and free is not None and pending:
         pending = _parallel_listen(folder, pending, answers, par, split_done)
-    while pending:
+    while pending and not JOB.get("stop"):
         if free is None and not splitting["on"] and all(str(s) in gridded for s in pending):
             free = _teach_gate(folder, answers)
         go = [s for s in pending if str(s) in gridded and str(s) in split_done and free and free(s)]
@@ -2653,9 +2685,12 @@ def _parallel_listen(folder: Path, pending: list, answers: dict, par: int, split
     _log(f"{folder.name}: listening to {par} songs at once")
     broken = False
     try:
-        while pending or inflight or writing:
+        while (pending and not JOB.get("stop")) or inflight or writing:
+            if JOB.get("stop") and inflight:  # Andy 02:07: stop right away. Listening writes nothing, so drop it; those
+                _stop_pool(ex)                # songs go back to Waiting. Clips already being written finish (never half written).
+                inflight.clear()
             finish_written()
-            while not broken and len(inflight) < par and _room_for(len(inflight)):
+            while not broken and not JOB.get("stop") and len(inflight) < par and _room_for(len(inflight)):
                 ready = [s for s in pending if str(s) in split_done]
                 if not ready:
                     break
@@ -2677,7 +2712,7 @@ def _parallel_listen(folder: Path, pending: list, answers: dict, par: int, split
                 if writing:
                     finish_written(block=True)
                     continue
-                if broken or not pending:
+                if broken or not pending or JOB.get("stop"):
                     break
                 JOB.update(step="Split", song="waiting for stems from Modal")
                 time.sleep(3)
@@ -2726,6 +2761,16 @@ def _parallel_listen(folder: Path, pending: list, answers: dict, par: int, split
                 writing.clear()
         writer.shutdown(wait=True)
     return left
+
+
+def _stop_pool(ex):
+    """End the listening workers now (their results are thrown away)."""
+    try:
+        ex.shutdown(wait=False, cancel_futures=True)
+        for pr in list((getattr(ex, "_processes", None) or {}).values()):
+            pr.terminate()
+    except Exception as e:  # noqa: BLE001
+        _log(f"stopping listeners: {e}")
 
 
 def _pool(par: int):

@@ -139,6 +139,8 @@ class H(BaseHTTPRequestHandler):
             elif u.path == "/api/batch":
                 E.start_batch(body.get("answers", {}), body.get("rels"))
                 self._json({"ok": True})
+            elif u.path == "/api/job/stop":
+                self._json(E.stop_job())
             elif u.path == "/api/export":
                 E.start_export(body.get("answers", {}))
                 self._json({"ok": True})

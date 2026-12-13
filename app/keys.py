@@ -158,10 +158,13 @@ def pick(rel: str, key: str):
 
 def run_folder(rels):
     """Background job: key-check songs already done (e.g. the Motown run)."""
-    E.JOB.update(running=True, log=[], step="Key check", song="", done=0, total=len(rels), error=None, kind="keys")
+    E.JOB.update(running=True, log=[], step="Key check", song="", done=0, total=len(rels), error=None, kind="keys", stop=False)
     n_flag = 0
     try:
         for r in rels:
+            if E.JOB.get("stop"):
+                E._log("Key check stopped by you")
+                break
             s = E.rel_to_path(r)
             E.JOB.update(song=s.name)
             try:
@@ -179,7 +182,7 @@ def run_folder(rels):
             E.JOB["done"] += 1
         E._log(f"Key check: {E.JOB['done']} songs, {n_flag} flagged ⚑ for you to pick")
     finally:
-        E.JOB["running"] = False
+        E.JOB.update(running=False, stop=False)
 
 
 def start(rels=None):
