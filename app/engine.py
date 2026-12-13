@@ -1036,37 +1036,43 @@ RESTART = {"before": 4, "after": 4, "agree": 0.08}  # bars the old/new 1 must ho
 
 
 def find_restart(song: Path, beats, downs, n: int = 4):
-    """ADR 0078 item 4-5: where the 1 moves partway through (a beat added or dropped). Beat This's 1 sits on one beat
-    of n for 4+ bars, then jumps to another and stays there 4+ bars, AND the kick + bass (from the saved hearing)
-    land harder on the new 1 than on the old one after the jump (and the other way round before it). Returns the
-    time of the first new 1, or None. Never applied silently: it becomes the "1 moved?" question."""
+    """ADR 0078 items 4-5: where the 1 moves partway through (a beat added or dropped). Judged in TIME, not by beat
+    count (gate 2026-12-13: counting Beat This's beats flagged 135 Motown songs where the tracker had only gained or
+    missed a beat while the 1s stayed evenly spaced). A restart = 4+ bars whose 1s are n beats apart, then ONE bar
+    n-1 or n+1 beats long, then 4+ bars n beats apart again; AND the kick + bass land harder on the new 1s after it
+    than on where the old count's 1s would have fallen. Returns the time of the first new 1, or None. Never applied
+    silently: it becomes the "1 moved?" question."""
     import numpy as np
     b = np.asarray(beats, float)
     if downs is None or len(b) < 8 * n:
         return None
     d = np.asarray(downs, float)
-    idx = [int(np.argmin(abs(b - x))) for x in d]
-    ph = [i % n for i in idx]
+    if len(d) < 10:
+        return None
+    T = float(np.median(np.diff(b)))
+    g = np.diff(d) / T  # each bar's length in beats, from time
+    near = lambda x, k: abs(x - k) <= 0.25  # noqa: E731
     try:
         L = _beat_levels(song, b)
         lv = np.asarray(L["kick"], float) + np.asarray(L["bass"], float)
     except Exception:  # noqa: BLE001
         return None
 
-    def strength(p, i0, i1):  # mean kick+bass on beats of phase p between beat i0 and i1
-        js = [j for j in range(max(0, i0), min(len(lv), i1)) if j % n == p]
-        return float(np.mean(lv[js])) if js else 0.0
+    def at(t):  # kick+bass on the beat nearest time t
+        i = int(np.argmin(abs(b - t)))
+        return float(lv[i]) if i < len(lv) and abs(b[i] - t) <= 0.3 * T else 0.0
     A, B = RESTART["before"], RESTART["after"]
-    for k in range(A, len(ph) - B + 1):
-        p1, p2 = ph[k - 1], ph[k]
-        if p1 == p2 or any(x != p1 for x in ph[k - A:k]) or any(x != p2 for x in ph[k:k + B]):
+    for k in range(A, len(g) - B):
+        odd = g[k]
+        if not (near(odd, n - 1) or near(odd, n + 1)):
             continue
-        i = idx[k]
-        span = B * n
-        after = strength(p2, i, i + span) - strength(p1, i, i + span)
-        before = strength(p1, i - span, i) - strength(p2, i - span, i)
-        if after >= RESTART["agree"] and before >= 0:
-            return float(b[i])
+        if not all(near(x, n) for x in g[k - A:k]) or not all(near(x, n) for x in g[k + 1:k + 1 + B]):
+            continue
+        t_new = float(d[k + 1])
+        new1 = [at(t) for t in d[k + 1:k + 1 + B]]
+        old1 = [at(d[k] + n * T * (j + 1)) for j in range(B)]  # where the old count's 1s would fall
+        if float(np.mean(new1)) - float(np.mean(old1)) >= RESTART["agree"]:
+            return t_new
     return None
 
 
