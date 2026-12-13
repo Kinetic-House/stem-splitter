@@ -402,7 +402,22 @@ def _said(tk: str, res: dict) -> str:
 
 
 def _changes(prefix: str, tk: str, res: dict) -> list:
-    """Every song Fix them would change: {rel, old, new} (times for Drop/Section, BPM for tempo and count)."""
+    """Every song Fix them would change: {rel, old, new, bars} (times for Drop/Section, BPM for tempo and count).
+    bars = how far a Drop/Section moves, in the song's own bars (+ later, - earlier), so the box can say it musically."""
+    out = _changes_raw(prefix, tk, res)
+    for c in out:
+        if isinstance(c.get("old"), (int, float)) and isinstance(c.get("new"), (int, float)) and c.get("unit") != "BPM":
+            try:
+                s = E.rel_to_path(c["rel"])
+                b, _ = _beats(s)
+                n = 3 if _mark(s).get("meter") == "3" else 4
+                c["bars"] = round((float(c["new"]) - float(c["old"])) / (float(np.median(np.diff(b))) * n), 1)
+            except Exception:  # noqa: BLE001
+                pass
+    return out
+
+
+def _changes_raw(prefix: str, tk: str, res: dict) -> list:
     op, topic = tk.split(":")
     done = set((((_load().get(prefix) or {}).get(tk) or {}).get("answers") or {}))
     out = []

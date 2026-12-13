@@ -42,6 +42,8 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .tag{font-size:10px;color:#a3a3a3;white-space:nowrap}
 .tag.ok{color:#8fd18f}
 #tray{display:flex;flex-direction:column;flex:1 1 200px}
+#fixtray{flex:0 0 340px;overflow:auto;border-left:1px solid #3a3a3a;background:#262626;padding:10px 12px;font-size:12px;line-height:1.45}
+#fixtray h3{font-size:13px;margin:0 0 6px;display:flex;gap:8px;align-items:flex-start}#fixtray h3 span{flex:1}
 #tray.over{background:#30343c;outline:2px dashed #7fb2ff;outline-offset:-3px}
 .flag{color:#ffb84d;font-size:10px}
 /* one song list (Andy 2026-12-12): Artist | Title | Key | BPM | Tags | 5 steps | Reason */
@@ -181,7 +183,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
       <div class="vsplit" data-k="treeW" role="separator" aria-orientation="vertical" title="Drag to resize"></div>
       <div id="files" style="display:none"></div>
       <div class="vsplit" data-k="filesW" role="separator" aria-orientation="vertical" style="display:none"></div>
-      <div id="tray"></div>
+      <div id="tray"></div><aside id="fixtray" aria-label="What the app learned" style="display:none"></aside>
     </div>
     <div id="footbar"><div id="jobline"></div><span class="pvlv" title="Preview levels (song-list preview only)"><label title="Preview level"><svg width="14" height="12" viewBox="0 0 14 12" aria-hidden="true"><path d="M1 4h3l4-3v10L4 8H1z" fill="currentColor"/><path d="M10 3.5a3.5 3.5 0 0 1 0 5M11.8 1.6a6 6 0 0 1 0 8.8" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg><input type="range" min="0" max="100" data-lv="pvVol" aria-label="Preview level"></label><label title="Metronome level"><svg width="18" height="10" viewBox="0 0 18 10" aria-hidden="true"><circle cx="4.5" cy="5" r="3.5" fill="currentColor"/><circle cx="13.5" cy="5" r="3" fill="none" stroke="currentColor" stroke-width="1.3"/></svg><input type="range" min="0" max="100" data-lv="pvClick" aria-label="Metronome level"></label></span></div>
     <pre id="log"></pre>
@@ -553,6 +555,9 @@ function qBarHtml() {
   const short = q.topic === 'drop' ? 'Drop?' : q.topic === 'section' ? 'Section?' : q.topic === 'tempo' ? 'Tempo?' : q.topic === 'meter' ? 'Count?' : q.topic === 'restart' ? '1 moved?' : 'Key?';
   const tip = `${q.q}\n${q.label} · ${q.answered_in_type} of ${q.next_at} answered (every ${q.next_at}, the app shows what it learned)\n${q.pile === 'hard' ? 'The app was very unsure' : 'The app was a little unsure'}\nKeys 1 2 3 hear and pick · Enter: ${q.left ? `next question (${q.left} more)` : 'confirm and open the next song'}`;
   const head = `${dot}<b title="${esc(tip)}" style="cursor:help">${esc(short)}</b>`;
+  // Andy 01:56: show the learning building up while he answers: "Quiet intro ●●●○○", a fix box at the 5th
+  let learn = ''; if (q.topic !== 'key' && q.next_at) { const per = 5, got = Math.max(0, Math.min(per, (q.answered_in_type || 0) - (q.next_at - per))), nm = String(q.label || '').replace(/ songs?\b.*$/i, '').replace(/ · .*$/, '');
+    learn = `<span class="qlearn" title="Learning ${esc(q.label || '')}: ${got} of ${per} answers. At ${per}, the app shows what it learned and which songs it would fix." style="display:inline-flex;align-items:center;gap:4px;font-size:11px;color:#a3a3a3;margin-right:2px">${esc(nm)} <span aria-hidden="true" style="letter-spacing:1px">${'<span style="color:#ffa529">●</span>'.repeat(got)}${'<span style="color:#5a5a5a">●</span>'.repeat(per - got)}</span></span>`; }
   const last = !q.left, hint = `<span class="mut" title="${q.answered ? '' : '1 2 3 pick · '}Enter: ${last ? 'confirm this song and open the next' : `next question (${q.left} more)`}">${q.left ? `+${q.left}` : ''}</span>`;
   let body = '';
   // one button per choice: it plays that choice (with the click) and picks it, like the 1 2 3 keys
@@ -578,7 +583,7 @@ function qBarHtml() {
   } else {
     body = (q.keys || []).map((k) => `<button class="tb qkey" data-qkey="${esc(k)}">${esc(k)}${q.happy ? (/m$/.test(k) ? ' · moody' : ' · happy') : ''}</button>`).join('') + '<span class="mut">Space plays the song</span>';
   }
-  return `<div class="qask">${head}${body}${hint}</div>`;
+  return `<div class="qask">${learn}${head}${body}${hint}</div>`;
 }
 function qPlay(t, rate) {
   clearTimeout(S.qTimer); const was = S.click; S.clickRate = rate || 1; if (rate) S.click = true;
@@ -588,6 +593,7 @@ function qPlay(t, rate) {
 async function qAnswer(pick, value, q = S.q) {
   const r = await api('/api/questions/answer', { rel: q.rel, pick, value, prefix: qPrefix(), topic: q.topic });
   if (r.error) return toast(r.error, 5000);
+  if (!q.answered && q.topic !== 'key') q.answered_in_type = (q.answered_in_type || 0) + 1; // the dots fill at once
   q.answered = { pick }; q.left = (r.left || []).length; if (S.song === q.rel) { S.qSeq = (S.qSeq || 0) + 1; S.q = q; } // a reload still on its way would show the old question again
   const x = trayOf(q.rel); if (x) x.asked = [...new Set([...(x.asked || []), q.topic])];
   if (r.learning) S.qLearning = r.learning;
@@ -606,23 +612,34 @@ async function fixWait() {
   S.qLearning = null; return S.qs && S.qs.fix;
 }
 function fixBox(tk, then) {
-  const y = S.qs.types[tk], x = y.result || {}, ch = x.changes || [], unit = (v) => v == null ? '–' : typeof v === 'number' && x.topic !== 'tempo' ? v.toFixed(2) + ' s' : v + (x.topic === 'tempo' ? ' BPM' : '');
+  const y = S.qs.types[tk], x = y.result || {}, unit = (v) => v == null ? '–' : typeof v === 'number' && x.topic !== 'tempo' ? v.toFixed(2) + ' s' : v + (x.topic === 'tempo' ? ' BPM' : '');
+  const what = x.topic === 'section' ? 'Section' : 'Drop', timed = x.topic === 'drop' || x.topic === 'section';
+  // Andy 01:55: say it musically. Each move in the song's own bars, grouped by how far it goes.
+  const mv = (c) => { if (c.old == null) return `${what} added`; if (c.bars == null) return `${unit(c.old)} → ${unit(c.new)}`; const b = Math.abs(c.bars), n = b < 1 ? 'less than a bar' : `${Math.round(b)} bar${Math.round(b) === 1 ? '' : 's'}`; return `${what} ${n} ${c.bars > 0 ? 'later' : 'earlier'}`; };
+  const grp = (c) => !timed || c.bars == null ? 0 : Math.abs(c.bars) <= 1 ? 1 : Math.abs(c.bars) <= 8 ? 2 : 3;
+  const GN = ['', 'A small nudge (a bar or less)', 'Moves 2 to 8 bars', 'Moves more than 8 bars'];
+  const ch = (x.changes || []).slice().sort((a, b) => grp(a) - grp(b) || Math.abs(a.bars || 0) - Math.abs(b.bars || 0));
   const step = ch.length > 10 ? ch.length / 10 : 1, picks = new Set(Array.from({ length: Math.min(10, ch.length) }, (_, i) => Math.floor(i * step)));
-  const helps = x.topic === 'drop' || x.topic === 'section' || x.topic === 'fill' ? `<div>Your ${x.n} ${x.topic === 'fill' ? 'fill regions' : 'answers'}: right now <b>${x.now}</b> → with this <b>${x.new}</b>.</div>` : '';
-  const rows = ch.map((c, i) => `<div class="fxrow" style="display:flex;gap:8px;align-items:center;padding:2px 0;${picks.has(i) ? '' : 'opacity:.7'}"><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(qName(c.rel))}</span><span class="mut">${unit(c.old)} → ${unit(c.new)}</span>${picks.has(i) && typeof c.old === 'number' && x.topic !== 'tempo' ? `<button class="tb fxp" data-rel="${esc(c.rel)}" data-t="${c.old}" title="Hear the old spot">1</button><button class="tb fxp" data-rel="${esc(c.rel)}" data-t="${c.new}" title="Hear the new spot">2</button>` : picks.has(i) ? `<button class="tb fxp" data-rel="${esc(c.rel)}" title="Hear the song">▶</button>` : ''}</div>`).join('');
-  const o = $('#overlay'), dg = $('#dialog'); o.style.display = 'flex'; dg.style.width = 'min(640px,92vw)';
-  dg.innerHTML = `<div aria-label="What the app learned">
-    <h3 style="margin:0 0 6px">${esc(y.label)}</h3><div style="margin-bottom:6px">${esc(x.said || '')}</div>${helps}
-    <div style="margin:8px 0 4px"><b>${ch.length}</b> unconfirmed song${ch.length === 1 ? '' : 's'} would change. Hear the 10 marked ones first: 1 = old, 2 = new.</div>
-    <div style="max-height:46vh;overflow:auto;border:1px solid #333;border-radius:6px;padding:4px 8px;font-size:12px">${rows || '<span class="mut">No other songs of this type to change.</span>'}</div>
-    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="tb" id="fxkeep">Keep old</button><button class="tb go" id="fxuse" title="Only unconfirmed songs change; old warps are kept. Confirmed songs never change.">Fix them</button></div></div>`;
+  const helps = timed || x.topic === 'fill' ? `<div style="margin-top:4px">Of your ${x.n} ${x.topic === 'fill' ? 'fill regions' : 'answers'}, the app gets <b>${x.now}</b> right today and <b>${x.new}</b> with this change.</div>` : '';
+  let last = -1; const rows = ch.map((c, i) => { const g = grp(c), hd = g !== last && GN[g] ? `<div class="mut" style="margin:8px 0 2px;font-size:11px;text-transform:uppercase;letter-spacing:.04em">${GN[g]} · ${ch.filter((d) => grp(d) === g).length}</div>` : ''; last = g;
+    const tip = typeof c.old === 'number' ? `${unit(c.old)} → ${unit(c.new)}` : '';
+    return hd + `<div class="fxrow" style="display:flex;gap:8px;align-items:center;padding:2px 0;${picks.has(i) ? '' : 'opacity:.7'}"><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(qName(c.rel))}</span><span class="mut" title="${tip}">${esc(mv(c))}</span>${picks.has(i) && typeof c.old === 'number' && x.topic !== 'tempo' ? `<button class="tb fxp" data-rel="${esc(c.rel)}" data-t="${c.old}" title="Hear it where it is now (${unit(c.old)})">▶ Now</button><button class="tb fxp go" data-rel="${esc(c.rel)}" data-t="${c.new}" title="Hear where it would go (${unit(c.new)})">▶ Fixed</button>` : picks.has(i) ? `<button class="tb fxp" data-rel="${esc(c.rel)}" title="Hear the song">▶</button>` : ''}</div>`; }).join('');
+  // Andy 01:57: a tray at the right of the library, only while a fix is ready; it never stops the answering
+  const o = $('#fixtray'), dg = o; o.style.display = 'block'; S.fixOpen = tk;
+  dg.innerHTML = `<div>
+    <h3><span>${esc(y.label)}: the app learned from your ${x.n || 5} answers</span><button class="tb" id="fxhide" title="Hide (it comes back with See what it learned)" aria-label="Hide">✕</button></h3><div>${esc(x.said || '')}</div>${helps}
+    <div style="margin:10px 0 4px"><b>${ch.length}</b> song${ch.length === 1 ? '' : 's'} you haven't confirmed would change. Try the ones with buttons: <b>▶ Now</b> plays it where it is, <b>▶ Fixed</b> where it would go.</div>
+    <div style="border:1px solid #333;border-radius:6px;padding:4px 8px;font-size:12px">${rows || '<span class="mut">No other songs of this type to change.</span>'}</div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px;position:sticky;bottom:-10px;background:#262626;padding:8px 0"><button class="tb" id="fxkeep">Keep old</button><button class="tb go" id="fxuse" title="Only songs you haven't confirmed change; old warps are kept. Confirmed songs never change.">Fix them</button></div></div>`;
   o.onclick = async (e) => {
     const p = e.target.closest('.fxp'); if (p) return p.dataset.t != null ? pvPlay(p.dataset.rel, 'ful', Math.max(0, +p.dataset.t - 2)) : pvPlay(p.dataset.rel, 'ful');
+    if (e.target.closest('#fxhide')) { o.style.display = 'none'; S.fixOpen = null; S.fixHidden = tk; fitCols(); drawMinis(); return; }
     const use = e.target.closest('#fxuse'), keep = e.target.closest('#fxkeep'); if (!use && !keep) return;
     if (S.pv) pvStop();
     const r = await api('/api/questions/' + (use ? 'use' : 'keep'), { prefix: qPrefix(), key: tk }); if (r.error) toast(r.error, 5000); else if (use) toast(`Fixing ${r.n} songs…`, 4000);
-    o.style.display = 'none'; o.onclick = null; dg.style.width = ''; S.trayKey = null; await refreshTray(); if (then) then();
+    o.style.display = 'none'; o.onclick = null; S.fixOpen = null; S.trayKey = null; await refreshTray(); fitCols(); drawMinis(); if (then) then();
   };
+  fitCols(); drawMinis();
 }
 document.addEventListener('click', async (e) => {
   const t = e.target;
@@ -2245,8 +2262,8 @@ document.addEventListener('click', async (e) => {
   const order = (S.qs && S.qs.order) || [], i = order.indexOf(cur);
   const nx = order.slice(i + 1).concat(order.slice(0, Math.max(0, i))).find((r) => r !== cur && unsure(trayOf(r)));
   const go = () => (nx ? openSong(nx) : toast('That was the last song to answer.'));
-  const fx = await fixWait(); if (fx) return fixBox(fx, go);
-  go();
+  go(); // the fix tray slides in beside the library when the learning is done; answering carries on (Andy 01:57)
+  if (S.qLearning || Object.values((S.qs && S.qs.types) || {}).some((y) => y.status === 'learning' || y.status === 'result')) fixWait().then((fx) => { if (fx && S.fixOpen !== fx && S.fixHidden !== fx) fixBox(fx); });
 });
 // ---------- undo / redo: every edit (a drag, a key, a menu pick) is one step; ⌘Z undo, ⇧⌘Z redo ----------
 const snapNow = () => JSON.stringify([S.edit, S.warp, S.dirty]);
