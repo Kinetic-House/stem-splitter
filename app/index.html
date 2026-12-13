@@ -344,22 +344,24 @@ function renderTray() {
   S.trayMap = Object.fromEntries(S.tray.map((x) => [x.rel, x]));
   const lib = libShown(), run = S.job.running, tick = S.ticked || (S.ticked = new Set());
   const cnt = { all: lib.length, waiting: 0, answer: 0, easy: 0, ready: 0, failed: 0, damaged: 0, running: 0, auto: 0 };
+  cnt.fix = S.fixMap ? lib.filter((d) => S.fixMap[d.rel]).length : 0; if (!S.fixMap && S.lfilter === 'fix') S.lfilter = S.lfilterPrev || 'answer';
   cnt.problems = 0; lib.forEach((d) => { const x = trayOf(d.rel); const ss = songState(x); cnt[ss]++; if (ss === 'failed' || ss === 'damaged') cnt.problems++; if (x && x.auto) cnt.auto++; if (x && x.teachq) cnt.teachq++; });
   if (['hard', 'check', 'questions'].includes(S.lfilter)) S.lfilter = 'answer';
   if (['failed', 'damaged'].includes(S.lfilter)) S.lfilter = 'problems';  // Andy 23:46: one Problems tab
   const F = S.lfilter || 'all';
-  let rows = lib.filter((d) => { const x = trayOf(d.rel), st = songState(x); return F === 'all' || (F === 'auto' ? x && x.auto : F === 'waiting' ? st === 'waiting' || st === 'running' : F === 'problems' ? st === 'failed' || st === 'damaged' : st === F); });
+  let rows = lib.filter((d) => { const x = trayOf(d.rel), st = songState(x); return F === 'all' || (F === 'fix' ? !!(S.fixMap && S.fixMap[d.rel]) : F === 'auto' ? x && x.auto : F === 'waiting' ? st === 'waiting' || st === 'running' : F === 'problems' ? st === 'failed' || st === 'damaged' : st === F); });
   if (F === 'answer' && !S.lsort && S.qs && S.qs.order) { const ix = Object.fromEntries(S.qs.order.map((r, i) => [r, i])); rows = rows.slice().sort((a, b) => (ix[a.rel] ?? 1e9) - (ix[b.rel] ?? 1e9)); }  // biggest song type first
   const pileRank = (d) => { const x = trayOf(d.rel), p = pileOf(x); return p === 'hard' ? 0 : p === 'check' ? 1 : p === 'easy' ? 2 : x && x.reviewed ? 3 : 4; };  // Andy 2026-12-12 11:19: sort by pile
   if (S.lsort) { const [k, dir] = S.lsort; rows = rows.slice().sort((a, b) => { const va = k === 'pile' ? pileRank(a) : a[k] ?? '', vb = k === 'pile' ? pileRank(b) : b[k] ?? ''; return (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) * dir; }); }
   const nStart = startRels().length, nTicked = lib.filter((d) => tick.has(d.rel)).length;
   const tab = (k, label, cls = '') => (k === 'all' || cnt[k] || F === k || k === 'answer' || k === 'easy' || k === 'ready') ? `<button class="ltab ${cls} ${F === k ? 'on' : ''}" data-f="${k}" aria-pressed="${F === k}">${label}<b>${cnt[k]}</b></button>` : '';
-  const key = JSON.stringify([S.lq, S.folder, F, S.lsort, S.qs && JSON.stringify([S.qs.busy, S.qs.order, S.easyScore]), rows.map((d) => d.rel), rows.map((d) => trayOf(d.rel)), [...tick], S.song, run, S.libLoading]);
+  const key = JSON.stringify([S.fixOpen, S.lq, S.folder, F, S.lsort, S.qs && JSON.stringify([S.qs.busy, S.qs.order, S.easyScore]), rows.map((d) => d.rel), rows.map((d) => trayOf(d.rel)), [...tick], S.song, run, S.libLoading]);
   if (key === S.trayKey) return renderJob(); S.trayKey = key;
   const sc = tray.querySelector('.lbody'), top = sc ? sc.scrollTop : 0, oldMini = {};
   tray.querySelectorAll('canvas.mini').forEach((c) => { oldMini[c.dataset.mini] = c; });
   const why = (x) => { if (!x) return ''; if (isDamaged(x)) return '<span class="why bad">replace file: can\'t decode audio</span>'; if (x.st === 'failed') return `<span class="why bad">✕ ${esc(shortFlags(x.flags) || 'failed')}</span>`;
-    const parts = []; { const pl = pileOf(x); if (pl === 'hard' || pl === 'check') parts.push(`<span class="why"><span class="pdot ${pl}" title="${pl === 'hard' ? 'The app was very unsure' : 'The app was a little unsure'}"></span>${esc(qText(x))}</span>`); } if (x.auto) parts.push(`<span class="why fill" title="Re-fixed after you fixed ${esc(x.auto)}">auto</span>`); return parts.join(' '); };
+    const parts = []; { const fx = S.fixMap && S.fixMap[x.rel]; if (fx) parts.push(`<span class="why" style="color:#7fd17f" title="What Fix them would do">→ ${esc(fixMove(fx))}</span>`); }
+    { const pl = pileOf(x); if (pl === 'hard' || pl === 'check') parts.push(`<span class="why"><span class="pdot ${pl}" title="${pl === 'hard' ? 'The app was very unsure' : 'The app was a little unsure'}"></span>${esc(qText(x))}</span>`); } if (x.auto) parts.push(`<span class="why fill" title="Re-fixed after you fixed ${esc(x.auto)}">auto</span>`); return parts.join(' '); };
   const hd = (k, l) => `<span data-sort="${k}" style="position:relative">${l}${S.lsort && S.lsort[0] === k ? (S.lsort[1] > 0 ? ' ▲' : ' ▼') : ''}<i class="colgrip" data-col="${k}" title="Drag to resize"></i></span>`;
   const allOn = rows.length && rows.every((d) => tick.has(d.rel));
   // Andy 2026-12-12: one line per song. Columns resize by dragging a header edge (saved); Reason is always as wide as its
@@ -369,7 +371,7 @@ function renderTray() {
   const cols = colsFor(cw);
   const lsq = SEARCH.querySelector('input'), lsFocus = document.activeElement === lsq, lsSel = [lsq.selectionStart, lsq.selectionEnd];
   tray.innerHTML = `<div id="tbar" style="display:flex;align-items:center;gap:10px;padding:9px 12px;flex-wrap:wrap;position:relative">
-    <span id="lsslot"></span><div class="ltabs" role="group" aria-label="Show">${tab('all', 'All')}${tab('waiting', 'Waiting')}${tab('answer', 'To answer', 'warn')}${tab('easy', 'Easy')}${tab('ready', 'Confirmed')}${tab('problems', 'Problems', 'bad')}${tab('auto', 'Re-fixed', 'fill')}</div>${S.qs && S.qs.busy && S.qs.busy.running ? `<span class="mut" style="font-size:12px">${esc(S.qs.busy.step || 'Working')}${S.qs.busy.total ? ` (${S.qs.busy.done}/${S.qs.busy.total})` : ''}…</span>` : ''}${F === 'answer' && S.qs && S.qs.fix ? `<button class="tb go" id="qfixopen" title="What the app learned from your answers">See what it learned</button>` : ''}
+    <span id="lsslot"></span><div class="ltabs" role="group" aria-label="Show">${tab('all', 'All')}${tab('waiting', 'Waiting')}${tab('answer', 'To answer', 'warn')}${tab('easy', 'Easy')}${tab('ready', 'Confirmed')}${tab('problems', 'Problems', 'bad')}${tab('auto', 'Re-fixed', 'fill')}${S.fixMap ? tab('fix', 'Would fix', 'fill') : ''}</div>${S.qs && S.qs.busy && S.qs.busy.running ? `<span class="mut" style="font-size:12px">${esc(S.qs.busy.step || 'Working')}${S.qs.busy.total ? ` (${S.qs.busy.done}/${S.qs.busy.total})` : ''}…</span>` : ''}${F === 'answer' && S.qs && S.qs.fix ? `<button class="tb go" id="qfixopen" title="What the app learned from your answers">See what it learned</button>` : ''}
     <div style="flex:1"></div>
     ${F === 'easy' && S.easyScore ? `<span class="mut" style="font-size:11px" title="Songs you marked yourself that the app had put in Easy: right = its Drop was on your beat">${S.easyScore.of ? `Easy was right on ${S.easyScore.right} of ${S.easyScore.of} songs you marked` : 'No songs you marked are in Easy yet'}</span>` : ''}
     ${F === 'easy' && rows.length && !run ? `<button class="tb" id="confirmeasy" title="Confirms every Easy song in this list at once (their fill and tonA/tonB loops get cut). Skim or preview a few first.">Confirm all Easy (${rows.length})</button>` : ''}
@@ -611,19 +613,27 @@ async function fixWait() {
   for (let i = 0; i < 60; i++) { await refreshQs(); const T = (S.qs && S.qs.types) || {}; if (!Object.values(T).some((y) => y.status === 'learning')) break; if (i === 0) toast('Learning from your answers…', 3000); await new Promise((r) => setTimeout(r, 1000)); }
   S.qLearning = null; return S.qs && S.qs.fix;
 }
+// what Fix them would do to one song, in bars (Andy 01:55)
+function fixMove(c) { const what = c.topic === 'section' ? 'Section' : 'Drop', u = (v) => (typeof v === 'number' ? v.toFixed(2) + ' s' : v);
+  if (c.old == null) return `${what} added`; if (c.bars == null) return `${u(c.old)} → ${u(c.new)}${c.unit ? ' ' + c.unit : ''}`;
+  const b = Math.abs(c.bars), n = b < 1 ? 'less than a bar' : `${Math.round(b)} bar${Math.round(b) === 1 ? '' : 's'}`; return `${what} ${n} ${c.bars > 0 ? 'later' : 'earlier'}`; }
+function fixClose() { const o = $('#fixtray'); o.style.display = 'none'; o.onclick = null; S.fixOpen = null; S.fixMap = null; if (S.lfilter === 'fix') S.lfilter = S.lfilterPrev || 'answer'; S.trayKey = null; renderTray(); fitCols(); drawMinis(); if (S.full) draw(); }
 function fixBox(tk, then) {
   const y = S.qs.types[tk], x = y.result || {}, unit = (v) => v == null ? '–' : typeof v === 'number' && x.topic !== 'tempo' ? v.toFixed(2) + ' s' : v + (x.topic === 'tempo' ? ' BPM' : '');
   const what = x.topic === 'section' ? 'Section' : 'Drop', timed = x.topic === 'drop' || x.topic === 'section';
   // Andy 01:55: say it musically. Each move in the song's own bars, grouped by how far it goes.
-  const mv = (c) => { if (c.old == null) return `${what} added`; if (c.bars == null) return `${unit(c.old)} → ${unit(c.new)}`; const b = Math.abs(c.bars), n = b < 1 ? 'less than a bar' : `${Math.round(b)} bar${Math.round(b) === 1 ? '' : 's'}`; return `${what} ${n} ${c.bars > 0 ? 'later' : 'earlier'}`; };
+  const mv = fixMove;
   const grp = (c) => !timed || c.bars == null ? 0 : Math.abs(c.bars) <= 1 ? 1 : Math.abs(c.bars) <= 8 ? 2 : 3;
   const GN = ['', 'A small nudge (a bar or less)', 'Moves 2 to 8 bars', 'Moves more than 8 bars'];
+  (x.changes || []).forEach((c) => { c.topic = x.topic; });
+  // Andy 02:03: see it too: the library lists the songs it would change with a green Fixed mark on each strip, and a click opens one in the waveform
+  S.fixMap = Object.fromEntries((x.changes || []).map((c) => [c.rel, c])); if (S.lfilter !== 'fix') { S.lfilterPrev = S.lfilter; S.lfilter = 'fix'; } S.trayKey = null;
   const ch = (x.changes || []).slice().sort((a, b) => grp(a) - grp(b) || Math.abs(a.bars || 0) - Math.abs(b.bars || 0));
   const step = ch.length > 10 ? ch.length / 10 : 1, picks = new Set(Array.from({ length: Math.min(10, ch.length) }, (_, i) => Math.floor(i * step)));
   const helps = timed || x.topic === 'fill' ? `<div style="margin-top:4px">Matches your ${x.topic === 'fill' ? 'regions' : 'answers'}: <b>${x.now}</b> of ${x.n} now → <b>${x.new}</b> of ${x.n}</div>` : '';
   let last = -1; const rows = ch.map((c, i) => { const g = grp(c), hd = g !== last && GN[g] ? `<div class="mut" style="margin:8px 0 2px;font-size:11px;text-transform:uppercase;letter-spacing:.04em">${GN[g]} · ${ch.filter((d) => grp(d) === g).length}</div>` : ''; last = g;
     const tip = typeof c.old === 'number' ? `${unit(c.old)} → ${unit(c.new)}` : '';
-    return hd + `<div class="fxrow" style="display:flex;flex-wrap:wrap;gap:2px 6px;align-items:center;padding:3px 0;border-top:1px solid #2e2e2e;${picks.has(i) ? '' : 'opacity:.7'}"><span style="flex:1 0 100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(qName(c.rel))}</span><span class="mut" style="flex:1" title="${tip}">${esc(mv(c))}</span>${picks.has(i) && typeof c.old === 'number' && x.topic !== 'tempo' ? `<button class="tb fxp" data-rel="${esc(c.rel)}" data-t="${c.old}" title="Hear it where it is now (${unit(c.old)})">▶ Now</button><button class="tb fxp go" data-rel="${esc(c.rel)}" data-t="${c.new}" title="Hear where it would go (${unit(c.new)})">▶ Fixed</button>` : picks.has(i) ? `<button class="tb fxp" data-rel="${esc(c.rel)}" title="Hear the song">▶</button>` : ''}</div>`; }).join('');
+    return hd + `<div class="fxrow" style="display:flex;flex-wrap:wrap;gap:2px 6px;align-items:center;padding:3px 0;border-top:1px solid #2e2e2e;${picks.has(i) ? '' : 'opacity:.7'}"><a href="#" class="fxopen" data-rel="${esc(c.rel)}" title="Open it in the waveform (green flag = where Fix them puts it)" style="flex:1 0 100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:inherit;text-decoration:none">${esc(qName(c.rel))}</a><span class="mut" style="flex:1" title="${tip}">${esc(mv(c))}</span>${picks.has(i) && typeof c.old === 'number' && x.topic !== 'tempo' ? `<button class="tb fxp" data-rel="${esc(c.rel)}" data-t="${c.old}" title="Hear it where it is now (${unit(c.old)})">▶ Now</button><button class="tb fxp go" data-rel="${esc(c.rel)}" data-t="${c.new}" title="Hear where it would go (${unit(c.new)})">▶ Fixed</button>` : picks.has(i) ? `<button class="tb fxp" data-rel="${esc(c.rel)}" title="Hear the song">▶</button>` : ''}</div>`; }).join('');
   // Andy 01:57: a tray at the right of the library, only while a fix is ready; it never stops the answering
   const o = $('#fixtray'), dg = o; o.style.display = 'block'; S.fixOpen = tk;
   dg.innerHTML = `<div>
@@ -632,14 +642,18 @@ function fixBox(tk, then) {
     <div style="border:1px solid #333;border-radius:6px;padding:4px 8px;font-size:12px">${rows || '<span class="mut">No other songs of this type to change.</span>'}</div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px;position:sticky;bottom:-10px;background:#262626;padding:8px 0"><button class="tb" id="fxkeep">Keep old</button><button class="tb go" id="fxuse" title="Only songs you haven't confirmed change; old warps are kept. Confirmed songs never change.">Fix them</button></div></div>`;
   o.onclick = async (e) => {
-    const p = e.target.closest('.fxp'); if (p) return p.dataset.t != null ? pvPlay(p.dataset.rel, 'ful', Math.max(0, +p.dataset.t - 2)) : pvPlay(p.dataset.rel, 'ful');
-    if (e.target.closest('#fxhide')) { o.style.display = 'none'; S.fixOpen = null; S.fixHidden = tk; fitCols(); drawMinis(); return; }
+    const fo = e.target.closest('.fxopen'); if (fo) { e.preventDefault(); if (S.pv) pvStop(); setLibSel(fo.dataset.rel); await openSong(fo.dataset.rel);
+      const c = S.fixMap && S.fixMap[fo.dataset.rel]; if (c && S.song === c.rel && S.full && typeof c.new === 'number') { const bl = barLen(), a = beatAt(Math.min(c.old ?? c.new, c.new)), z = beatAt(Math.max(c.old ?? c.new, c.new)); S.followPaused = true; zoomTo(a - 2 * bl, z - a + 4 * bl); } // both spots on screen (Follow waits till the next Play)
+      return; }
+    const p = e.target.closest('.fxp'); if (p) { const at = p.dataset.t != null ? Math.max(0, +p.dataset.t - 2) : null;
+      if (S.song === p.dataset.rel && S.full && at != null) { if (S.pv) pvStop(); return play('ful', at); } return at != null ? pvPlay(p.dataset.rel, 'ful', at) : pvPlay(p.dataset.rel, 'ful'); } // the open song plays in the waveform
+    if (e.target.closest('#fxhide')) { S.fixHidden = tk; return fixClose(); }
     const use = e.target.closest('#fxuse'), keep = e.target.closest('#fxkeep'); if (!use && !keep) return;
     if (S.pv) pvStop();
-    const r = await api('/api/questions/' + (use ? 'use' : 'keep'), { prefix: qPrefix(), key: tk }); if (r.error) toast(r.error, 5000); else if (use) toast(`Fixing ${r.n} songs…`, 4000);
-    o.style.display = 'none'; o.onclick = null; S.fixOpen = null; S.trayKey = null; await refreshTray(); fitCols(); drawMinis(); if (then) then();
+    try { const r = await api('/api/questions/' + (use ? 'use' : 'keep'), { prefix: qPrefix(), key: tk }); if (r.error) toast(r.error, 5000); else if (use) toast(`Fixing ${r.n} songs…`, 4000); } catch (x) { toast(x.message || String(x), 5000); }
+    fixClose(); await refreshTray(); if (then) then();
   };
-  fitCols(); drawMinis();
+  renderTray(); fitCols(); drawMinis(); if (S.full) draw();
 }
 document.addEventListener('click', async (e) => {
   const t = e.target;
@@ -665,7 +679,7 @@ document.addEventListener('click', async (e) => {
 function reviewChoices() { const x = trayOf(S.song); return unsure(x) ? ((x.choices || []).length ? x.choices : [dropTime()]) : []; }
 function reviewPlay(t) { stop(); clearTimeout(S.qTimer); if (!S.click) { S.click = true; S.clickAuto = true; showClick(); } play('ful', Math.max(0, secAt(beatAt(t) - 4))); }
 function reviewStart(rel) {
-  if (S.song !== rel || !S.full || S.playing) return;
+  if (S.song !== rel || !S.full || S.playing || (S.fixMap && S.fixMap[rel])) return; // opened from the fix tray: stay on its two spots, ▶ Now / ▶ Fixed play them
   if (S.q && !S.q.answered && S.q.opts && S.q.topic !== 'tempo' && S.q.topic !== 'meter') return reviewPlay(S.q.opts[0]);
   const c = reviewChoices(); if (c.length && !S.q) reviewPlay(dropTime());
 }
@@ -1835,6 +1849,9 @@ function draw() {
       g.strokeStyle = '#ff6fb5'; if (guess) g.setLineDash([3, 3]); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); g.setLineDash([]);
       g.fillStyle = '#ff6fb5'; g.beginPath(); g.moveTo(x, 26); g.lineTo(x + 16, 26); g.lineTo(x + 16, 40); g.lineTo(x, 44); g.closePath(); g.fill();
       g.fillStyle = '#111'; g.font = '700 11px system-ui'; g.fillText('R', x + 4, 38); } } }
+  { const fx = S.fixMap && S.fixMap[S.song]; if (fx && typeof fx.new === 'number' && fx.unit !== 'BPM') { const x = Math.round(beatToX(beatAt(fx.new), W)) + .5; // Andy 02:03: where Fix them would put it
+    if (x > -10 && x < W + 10) { g.strokeStyle = '#4cd964'; g.setLineDash([4, 3]); g.lineWidth = 2; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); g.setLineDash([]); g.lineWidth = 1;
+      g.font = '700 11px system-ui'; const tw = g.measureText('Fixed').width + 10; g.fillStyle = '#4cd964'; g.beginPath(); g.moveTo(x, 26); g.lineTo(x + tw, 26); g.lineTo(x + tw, 40); g.lineTo(x, 44); g.closePath(); g.fill(); g.fillStyle = '#111'; g.fillText('Fixed', x + 5, 38); } } }
   // the open question's guesses as lettered flags on the wave (Andy 22:43): A, B (and C after Neither)
   for (const [k, t] of qFlags()) { const x = Math.round(beatToX(beatAt(t), W)) + .5; if (x < -10 || x > W + 10) continue;
     g.strokeStyle = '#ffd27a'; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); g.setLineDash([]);
@@ -2053,6 +2070,8 @@ function drawMini(cv) {
   if (m.length >= 2) { const b0 = Math.ceil(pvBeat(m, t0) / bar) * bar, b1 = pvBeat(m, t1); if ((X(pvSec(m, b0 + bar)) - X(pvSec(m, b0))) > 3 * dpr) { g.fillStyle = '#ffffff1c'; for (let b = b0; b <= b1; b += bar) g.fillRect(Math.round(X(pvSec(m, b))), 0, 1, H); } }
   if (pk) { g.fillStyle = '#8fb6ff'; const amp = (H / 2 - 1.5 * dpr); for (let x = 0; x < W; x++) { const a = Math.floor((t0 + (x / W) * (t1 - t0)) / hop), z = Math.max(a + 1, Math.floor((t0 + ((x + 1) / W) * (t1 - t0)) / hop)); let v = 0; for (let i = a; i < z && i < pk.length; i++) v = Math.max(v, pk[i]); const h = (v / 255) * amp; g.fillRect(x, mid - h, 1, Math.max(1, 2 * h)); } }
   for (const [id, , c, a, b] of miniMarks(R)) { if (b != null) continue; const x = Math.round(X(a)); g.fillStyle = c; g.fillRect(x - dpr, 0, 2 * dpr, H); g.fillRect(x - dpr, 0, 6 * dpr, 4 * dpr); g.strokeStyle = '#cfcfcf'; g.lineWidth = 1; g.strokeRect(x - dpr + 0.5, 0.5, 6 * dpr, 4 * dpr); }
+  { const fx = S.fixMap && S.fixMap[rel]; if (fx && typeof fx.new === 'number' && fx.unit !== 'BPM') { const x = Math.round(Math.min(W - 3 * dpr, Math.max(0, X(fx.new)))); // where Fix them puts it (off the strip: pinned to its edge)
+    g.fillStyle = '#4cd964'; for (let y = 0; y < H; y += 4 * dpr) g.fillRect(x - dpr, y, 2 * dpr, 2 * dpr); g.fillRect(x - dpr, H - 4 * dpr, 6 * dpr, 4 * dpr); } }
   if (S.pv && S.pv.rel === rel && S.pv.a) { const x = X(S.pv.a.currentTime); if (x >= 0 && x <= W) { g.fillStyle = '#ffa529'; g.fillRect(Math.round(x), 0, 2 * dpr, H); } }
 }
 // audit 2026-12-13: only the strips you can see are drawn (the rest when they scroll into view); 1,300 songs took ~3.5 s per redraw
