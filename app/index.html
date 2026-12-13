@@ -2774,7 +2774,7 @@ const PUSH = (() => {
     return { lab: '', col: TAGC[stem], lit: false, tip: stem === 'drm' ? `Empty: tap = a drum loop on ${labs[x.i]} (or a fill into it when the playhead is in its last 2 bars before)` : `Empty: tap = a ${stem} loop on ${labs[x.i]}` };
   }
   function html() {
-    let h = `<div class="phd"><span class="mut">${P.out ? 'Push 2 connected (User mode)' : 'Push 2 not connected'}</span><button class="tb" id="pushconn" title="Connect Ableton Push 2 over MIDI (Chrome). Press User on the Push to hand it to the app.">${P.out ? 'Reconnect' : 'Connect Push'}</button></div><div class="pgrid">`;
+    let h = `<div class="phd"><span class="mut">${esc(pushStatus())}</span><button class="tb" id="pushconn" title="Connect Ableton Push 2 over MIDI (Chrome). Press User on the Push to hand it to the app.">${P.out ? 'Reconnect' : 'Connect Push'}</button></div><div class="pgrid">`;
     for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) { const x = cell(r, c);
       h += x ? `<button class="pc ${x.lit ? '' : 'dim'} ${x.ring ? 'ring' : ''} ${x.now ? 'now' : ''}" data-pr="${r}" data-pcc="${c}" style="background:${x.col}" title="${esc(x.tip || x.lab)}">${esc(x.lab)}</button>` : '<span class="pc off"></span>'; }
     return h + '</div>';
@@ -2875,7 +2875,8 @@ const PUSH = (() => {
   }
   function master(v) { const d = v < 64 ? v : v - 128; if (!S.full) return; if (P.held.dev) { const c = S.p0 + S.span / 2, sp = S.span * Math.pow(0.9, d); zoomTo(c - sp / 2, sp); } else zoomTo(S.p0 + d * S.span / 40, S.span); }
   // ----- MIDI in -----
-  function onMsg(ev) { const [st, a, b] = ev.data, k = st & 0xf0;
+  function pushStatus() { return !P.out ? (P.in ? 'Push 2 found, no MIDI out' : (P.acc ? 'No Push 2 found' : 'Push 2 not connected')) : `Push 2 · ${P.out.name}${P.heard ? ' · heard ' + P.heard : ' · press a pad'}`; }
+  function onMsg(ev) { const [st, a, b] = ev.data, k = st & 0xf0; if (st !== 0xf0 && st !== 0xfe && st !== 0xf8) { P.heard = `${k === 0x90 ? 'note' : k === 0x80 ? 'note off' : k === 0xb0 ? 'button' : k === 0xa0 ? 'pressure' : k === 0xe0 ? 'strip' : 'msg'} ${a}`; const hd = document.querySelector('#pads .phd .mut'); if (hd) hd.textContent = pushStatus(); }
     if ((k === 0x90 || k === 0x80) && a >= 36 && a <= 99) { const on = k === 0x90 && b > 0, i = a - 36, r = 7 - Math.floor(i / 8), c = i % 8; if (on) press(r, c); else release(r, c); renderPads(); return; }
     if (k === 0x90 && a === 5 && b > 0) { const n = nearestWarp(); if (n >= 0) { S.sel = 'w' + n; draw(); } return; }  // touching knob 6 grabs the nearest warp marker
     if (k === 0xb0) { if (a >= 71 && a <= 78) return knob(a - 71, b); if (a === 79) return master(b); const f = ACT[a]; if (f) { f(b > 0); renderPads(); } return; }
@@ -2899,8 +2900,12 @@ const PUSH = (() => {
       const pick = (m) => [...m.values()].find((p) => /push 2/i.test(p.name) && /user/i.test(p.name)) || [...m.values()].find((p) => /push 2/i.test(p.name) && !/live/i.test(p.name));
       if (P.in) P.in.onmidimessage = null; P.in = pick(acc.inputs); P.out = pick(acc.outputs) || null; P.sent = {}; Object.keys(pal).forEach((k) => delete pal[k]); palN = 1;
       if (P.in) P.in.onmidimessage = onMsg;
+      // Andy 23:09: "Press User" didn't take. Put the Push in User mode ourselves (Push 2 sysex 0x0A, 1 = User),
+      // so its pads and buttons talk to the User port the app listens on, then light it up.
+      P.names = [...acc.inputs.values()].map((p) => p.name).filter((n) => /push/i.test(n));
+      if (P.out) { try { P.out.send([0xf0, 0x00, 0x21, 0x1d, 0x01, 0x01, 0x0a, 0x01, 0xf7]); } catch (x) { /* no sysex */ } setTimeout(() => { try { leds(); } catch (x) { /* ignore */ } }, 300); }
       acc.onstatechange = () => { if (!P.reconT) P.reconT = setTimeout(() => { P.reconT = null; connect(false); }, 500); };
-      if (ask) toast(P.in ? 'Push 2 connected. Press User on the Push to hand it to the app.' : 'No Push 2 found: plug it in (USB) and try again.', 6000);
+      if (ask) toast(P.in ? `Push 2 connected (${P.in.name}). Its pads should light now; press one.` : `No Push 2 found${P.names && P.names.length ? ' (saw: ' + P.names.join(', ') + ')' : ''}: plug it in (USB) and try again.`, 8000);
       renderPads(); } catch (x) { if (ask) toast('MIDI not allowed: ' + x.message, 6000); } }
   document.addEventListener('click', (e) => { if (e.target.closest('#pushconn')) return connect(true);
     const b = e.target.closest('#pads .pc[data-pr]'); if (!b) return; const r = +b.dataset.pr, c = +b.dataset.pcc;
