@@ -33,6 +33,9 @@ MAX_BARS = 39
 # left-one-out it got 14 exact / 17 within a bar vs today's finder 7 / 8, so it's on for new scans
 DEFAULT = {"on": 1, "w": {"chg4": 0.5, "chg2": 0.5, "biggest": -2.0, "up": 0.0, "pattern": 0.0, "chords": 0.5, "singer": 0.5,
                           "vox_in": 0.5, "vox_out": -2.0, "p4": 1.0, "p8": 1.0, "early": 0.5}}
+# the hand-set start the Dec 13 lab fitted from (for honest held-out checks: DEFAULT has already seen his songs)
+START = {"on": 1, "w": {"chg4": 1.0, "chg2": 0.0, "biggest": 1.0, "up": 0.0, "pattern": 0.5, "chords": 0.5, "singer": 2.0,
+                        "vox_in": 0.5, "vox_out": 0.0, "p4": 0.5, "p8": 0.5, "early": 1.0}}
 VALUES = (-2.0, -1.0, -0.5, 0.0, 0.5, 1.0, 2.0, 4.0)
 FEAT_DIR = E.STATE / "section-features"
 FEAT_VERSION = 1

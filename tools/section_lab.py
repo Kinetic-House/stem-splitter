@@ -45,7 +45,7 @@ for rel, a in sorted(E.answer_key().items()):
 n = len(rows)
 loo = 0
 for i, r in enumerate(rows):
-    w, _ = SL.fit([it for j, it in enumerate(items) if j != i])
+    w, _ = SL.fit([it for j, it in enumerate(items) if j != i], SL.START)  # not DEFAULT: it was fitted on these songs
     kp = SL.pick(items[i][0], w["w"])
     r["loo_k"] = kp
     r["loo_hit"] = kp is not None and kp == r["k"]
@@ -53,7 +53,7 @@ for i, r in enumerate(rows):
     loo += r["loo_hit"]
     print(f"{i + 1}/{n} {Path(r['rel']).name[:50]:50s} his k={r['k']} loo={kp} today={'hit' if r['today_hit'] else '-'}", flush=True)
 wall, sall = SL.fit(items)
-dflt = SL.score(items, SL.DEFAULT["w"])
+dflt = SL.score(items, SL.START["w"])
 res = {"songs": n, "on_a_bar": sum(1 for r in rows if r["k"] is not None),
        "today_exact": sum(r["today_hit"] for r in rows), "today_bar": sum(r["today_bar"] for r in rows),
        "default_exact": dflt, "loo_exact": loo, "loo_bar": sum(r["loo_bar"] for r in rows),
