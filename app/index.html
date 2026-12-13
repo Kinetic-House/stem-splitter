@@ -2965,13 +2965,29 @@ const PUSH = (() => {
   function leds() { if (!P.out) return; const sent = P.sent || (P.sent = {});
     for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) { const x = cell(r, c), v = x && !x.off ? palIdx(x.col, !x.lit) : 0, n = note(r, c); if (sent['n' + n] !== v) { P.out.send([0x90, n, v]); sent['n' + n] = v; } }
     if (P.palDirty) { P.out.send([0xf0, 0x00, 0x21, 0x1d, 0x01, 0x01, 0x05, 0xf7]); P.palDirty = false; }
-    const btn = { 85: S.playing ? 127 : 20, 9: S.click ? 127 : 20, 86: P.held.rec ? 127 : 20, 118: P.held.del ? 127 : 20, 48: 60, 119: 20, 44: 20, 45: 20, 46: 20, 47: 20, 62: 20, 63: 20, 54: 20, 55: 20, 116: 20, 117: 20, 3: 20, 111: 20, 29: 20, 49: P.held.shift ? 127 : 20, 110: P.held.dev ? 127 : 20 };
-    // Andy 23:40: every button the app uses lights up; the colour rows under/above the screen light by palette colour
-    const rgb = { 20: '#ffffff', 21: '#9a9a9a', 24: '#ffa529', 25: '#ffa529', 26: '#ffa529', 27: '#ffa529', 102: '#00b4ff', 103: '#00b4ff', 104: '#9000ff', 105: '#9000ff', 106: '#ffa529', 107: '#ffe000', 108: '#ff2b2b' };
-    for (const [cc, col] of Object.entries(rgb)) btn[cc] = palIdx(col, false);
+    // Andy 23:42-23:45 (grill): colour by job; states off = does nothing now, dim = ready, bright = on/held, blinking = needs you.
+    // White buttons: 0 off, 20 dim, 127 bright. Colour buttons (the rows by the screen, Play, Record, grid) use our palette.
+    const song = !!(S.info && S.warp), held = P.held, W_ = (on, use = true) => (!use ? 0 : on ? 127 : 20);
+    const qOpen = song && S.q && S.q.rel === S.song && !S.q.answered, canConfirm = song && !!document.querySelector('#nextbtn.on');
+    const C = (col, st) => ({ st, v: st === 'off' ? 0 : palIdx(col, st === 'dim') });
+    const btn = {
+      85: C(S.playing ? '#ffe000' : '#ffffff', song ? 'bright' : 'off'),  // Play: white when stopped, yellow while playing
+      86: C(held.rec ? '#ff2b2b' : '#ffffff', !song ? 'off' : held.rec ? 'bright' : 'dim'),  // Record: white, red while held
+      29: W_(false, song), 9: W_(!!S.click, song), 118: W_(held.del, song), 49: W_(held.shift), 110: W_(held.dev, song),
+      48: canConfirm ? { st: 'blink', v: 127 } : W_(false, song),  // Select = Confirm: blinks when there's something to confirm
+      119: W_(false, song && ((S.undo && S.undo.length) || S.dirty)),
+      44: W_(false, song), 45: W_(false, song), 46: 20, 47: 20, 62: W_(false, song), 63: W_(false, song), 54: 20, 55: 20,
+      116: W_(false, song), 117: W_(false, song), 3: W_(false, song), 111: 20,
+      20: C('#ffffff', song ? 'dim' : 'off'), 21: C('#ffffff', song ? 'dim' : 'off'),
+      102: C('#00b4ff', song ? 'dim' : 'off'), 103: C('#00b4ff', song ? 'dim' : 'off'), 104: C('#00b4ff', song ? 'dim' : 'off'), 105: C('#00b4ff', song ? 'dim' : 'off'),
+      106: C('#ffffff', !song ? 'off' : isLocked() ? 'bright' : 'dim'),  // Lock: bright = locked
+      107: C('#ffe000', song ? 'dim' : 'off'),  // WARP yellow (Andy 23:44)
+      108: C('#ff2b2b', song && S.dirty ? 'dim' : 'off') };  // Revert: lit only when there's something to revert
+    [24, 25, 26, 27].forEach((cc) => { btn[cc] = qOpen ? { st: 'blink', v: palIdx('#ffa529', false) } : C('#ffa529', 'off'); });  // answers blink while a question waits
     if (P.palDirty) { P.out.send([0xf0, 0x00, 0x21, 0x1d, 0x01, 0x01, 0x05, 0xf7]); P.palDirty = false; }
-    for (const [cc, v] of Object.entries(btn)) if (sent['c' + cc] !== v) { P.out.send([0xb0, +cc, v]); sent['c' + cc] = v; }
-    [[43, 1, false], [42, 1, true], [41, 0.5, false], [40, 0.5, true], [39, 0.25, false], [38, 0.25, true], [37, 0.125, false], [36, 0.125, true]].forEach(([cc, g, t]) => { const on = S.gridFixed === g && !!S.triplet === t, v = palIdx('#ffffff', !on); if (sent['c' + cc] !== v) { P.out.send([0xb0, cc, v]); sent['c' + cc] = v; } }); if (P.palDirty) { P.out.send([0xf0, 0x00, 0x21, 0x1d, 0x01, 0x01, 0x05, 0xf7]); P.palDirty = false; } }
+    for (const [cc, b] of Object.entries(btn)) { const x = typeof b === 'number' ? { st: 'set', v: b } : b, key = x.st + x.v; if (sent['c' + cc] === key) continue; sent['c' + cc] = key;
+      if (x.st === 'blink') { P.out.send([0xb0, +cc, 0]); P.out.send([0xbe, +cc, x.v]); } else P.out.send([0xb0, +cc, x.v]); }  // channel 14 = blink every quarter (Push 2 manual, LED animation)
+    [[43, 1, false], [42, 1, true], [41, 0.5, false], [40, 0.5, true], [39, 0.25, false], [38, 0.25, true], [37, 0.125, false], [36, 0.125, true]].forEach(([cc, g, t]) => { const on = S.gridFixed === g && !!S.triplet === t, v = palIdx('#00b4ff', !on); /* grid buttons: blue (timing) */ if (sent['c' + cc] !== v) { P.out.send([0xb0, cc, v]); sent['c' + cc] = v; } }); if (P.palDirty) { P.out.send([0xf0, 0x00, 0x21, 0x1d, 0x01, 0x01, 0x05, 0xf7]); P.palDirty = false; } }
   async function connect(ask) {
     if (!navigator.requestMIDIAccess) { if (ask) toast('This browser has no MIDI: open the app in Chrome to use the Push.', 6000); return; }
     try { const acc = await navigator.requestMIDIAccess({ sysex: true }); P.acc = acc;
