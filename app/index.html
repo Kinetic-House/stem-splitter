@@ -191,10 +191,9 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 <div id="toast" role="status"></div>
 <div id="ctx" role="menu"></div>
 <script>
+'use strict';
 // Andy 2026-12-13: Steps back as their own labelled columns (Grid Split Drop Clips Name, like before); Tags sit last, far right
 const STEPS = ['grid', 'split', 'drop', 'clips', 'name'], STEP_COLS = ['38px', '38px', '46px', '38px', '40px'], STEPS_W = 200;
-
-'use strict';
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const api = async (path, body) => {
@@ -312,7 +311,7 @@ function stepCell(x, k, raw) {
   if (k === 'name') return x.exported ? c('ok', '✓', 'Exported') : c('', '·', 'Not exported yet');
   if (v === 'ok') return c('ok', '✓', name + ': done');
   if (v === 'failed' || (x.st === 'failed' && !v && k === 'grid')) return c('bad', '✕', name + ': failed');
-  if (x.st === 'running') return c('run', '●', name + ': running');
+  if (x.st === 'running' && ['grid', 'split', 'drop', 'clips'].find((s) => (x.steps || {})[s] !== 'ok') === k) return c('run', '●', name + ': running now');  // only the step it's on now
   return c('', '·', name + ': not yet');
 }
 // Andy 2026-12-12 08:23-08:28: after the batch every song sits in Easy / Check / Hard (replaces ⚑ Unsure); saving moves it on
