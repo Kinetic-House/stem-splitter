@@ -1575,14 +1575,13 @@ function onWavePointer(e) {
     }
     if (k >= 0 && !e.shiftKey) { // Live: the 1.1.1 moves over the still waveform (snapping to a hit); on release that hit becomes the 1.1.1
       S.sel = 'w' + k; e.preventDefault(); cv.setPointerCapture(e.pointerId); const x0 = e.clientX; S.drag111 = null;
-      const hitNear = (cx) => { const px = cx - r.left; let best = 12, t = null;
+      // Andy 03:21: fine control. A hit within 6 px wins, else the grid at this zoom (finer when zoomed in); ⌥ = no snap
+      const hitNear = (cx, free) => { if (free) return Math.round(secAt(xToBeat(cx)) * 1000) / 1000; const px = cx - r.left; let best = 6, t = null;
         for (const h of (S.info.beats || []).concat(S.warp.map((q) => q[1]))) { const d = Math.abs(beatToX(beatAt(h), w) - px); if (d < best) { best = d; t = h; } }
         return t != null ? t : secAt(snapGrid(xToBeat(cx))); };
-      const mv = (m) => { if (Math.abs(m.clientX - x0) < 3 && !S.drag111) return; creepDrag(m, mv); S.drag111 = { t: hitNear(m.clientX) }; draw(); };
+      const mv = (m) => { if (Math.abs(m.clientX - x0) < 3 && !S.drag111) return; creepDrag(m, mv); S.drag111 = { t: hitNear(m.clientX, m.altKey) }; draw(); };
       const up = () => { cv.removeEventListener('pointermove', mv); cv.removeEventListener('pointerup', up); const d = S.drag111; S.drag111 = null;
-        if (!d || Math.abs(d.t - S.warp[k][1]) < 0.005) return draw();
-        let i = S.warp.findIndex((q) => Math.abs(q[1] - d.t) < 0.005); if (i < 0) { addWarpAt(beatAt(d.t)); i = S.warp.findIndex((q) => Math.abs(q[1] - d.t) < 0.005); }
-        if (i >= 0) { set111(i); autoGrid(); } };
+        if (!d || Math.abs(d.t - S.warp[k][1]) < 0.002) return draw(); move111(d.t); };
       cv.addEventListener('pointermove', mv); cv.addEventListener('pointerup', up); draw(); return;
     }
     if (k >= 0) { // Shift-drag the 1.1.1: its beat stays 0, the audio slides under it (Live's Shift-drag)
@@ -1730,6 +1729,12 @@ function labelMarker(k, kind) {
   if (S.warp[k][0] === 0) return toast('This is the 1.1.1. Label another marker as the 1.1.1 first.');
   S.edit.intro_time = S.warp[k][1]; S.edit.intro = kind; S.dirty = true; S.sel = 'w' + k; draw(); updateHdr();
 }
+function move111(t) { // the Drop (1.1.1) to time t: that spot becomes a warp marker and the new 1.1.1
+  let i = S.warp.findIndex((q) => Math.abs(q[1] - t) < 0.002);
+  if (i < 0 && Math.abs(beatAt(t)) < 0.5) { const k = S.warp.findIndex((q) => q[0] === 0), lo = k > 0 ? S.warp[k - 1][1] : 0, hi = k < S.warp.length - 1 ? S.warp[k + 1][1] : S.full.dur; // a small nudge: the 1.1.1 itself moves
+    if (k >= 0 && t > lo + 0.01 && t < hi - 0.01) { S.warp = S.warp.map((m, j) => (j === k ? [0, Math.round(t * 1000) / 1000] : m)); S.edit.markers = true; S.edit.drop = S.warp[k][1]; S.edit.regrid = true; S.dirty = true; S.sel = 'w' + k; autoGrid(); draw(); updateHdr(); } return; }
+  if (i < 0) { addWarpAt(beatAt(t)); i = S.warp.findIndex((q) => Math.abs(q[1] - t) < 0.002); }
+  if (i >= 0) { set111(i); S.sel = 'w' + i; autoGrid(); draw(); updateHdr(); } }
 function set111(k) {
   let d = S.warp[k][0]; if (!d) return;
   // a new 1 within ~0.05 beat of the old grid's beat shifts everything by whole beats, so the old markers stay on whole beats (Dark and Lovely, 2026-12-13)
@@ -1753,6 +1758,8 @@ function warpFromHere(k) {
 // up/down shifts it by its own length, Cmd+left/right resizes it, Cmd+up/down doubles/halves it
 function arrowKey(e) {
   const g = gridNow(), dir = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : -1, horiz = e.key === 'ArrowLeft' || e.key === 'ArrowRight';
+  if (S.sel.startsWith('w') && horiz && S.warp[+S.sel.slice(1)] && S.warp[+S.sel.slice(1)][0] === 0) { // Andy 03:21: nudge the Drop: ← → by the grid, ⌥ ← → by 10 ms
+    const t0 = S.warp[+S.sel.slice(1)][1], t = e.altKey ? Math.round((t0 + dir * 0.01) * 1000) / 1000 : secAt(snapGrid(dir * g)); if (t > 0 && t < S.full.dur) move111(t); return true; }
   if (S.sel.startsWith('w') && horiz) { const k = +S.sel.slice(1), w = S.warp; if (w[k][0] === 0) return false;
     const nb = w[k][0] + dir * g; if ((k > 0 && nb <= w[k - 1][0]) || (k < w.length - 1 && nb >= w[k + 1][0])) return true;
     S.warp = w.map((m, i) => (i === k ? [nb, m[1]] : m)); S.edit.markers = true; S.dirty = true; draw(); updateHdr(); return true; }
