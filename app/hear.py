@@ -166,11 +166,3 @@ def peak50(f):
     return _load(Path(f))["peak"].astype(float)
 
 
-def warm(paths):
-    """Listen to these stems now (the batch calls this in its helpers, so later questions are instant)."""
-    for p in paths:
-        if p:
-            try:
-                _load(Path(p))
-            except Exception:  # noqa: BLE001
-                pass

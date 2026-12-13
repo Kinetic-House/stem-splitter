@@ -159,12 +159,6 @@ def _tk(x: dict, topic=None):
     return type_key(x.get("opening") or "other", topic) if topic else None
 
 
-def _marked(op: str) -> int:
-    """Songs of this opening already in the answer key (he marked them himself)."""
-    by = {x["rel"]: x.get("opening") for x in E.tray()}
-    return sum(1 for r, a in E.answer_key().items() if a.get("drop") is not None and by.get(r) == op)
-
-
 def state(prefix: str) -> dict:
     """ADR 0077: the To answer list. Every unsure song with its first open question and its type; sorted by type,
     biggest type first, then the shakiest (old Hard) first. A type whose answers taught something better waits in
@@ -703,14 +697,6 @@ def keep(prefix: str, tk: str) -> dict:
         q = _load()
         t = q[prefix][tk]
         t.update(status="asking", result=None, next_at=(t.get("regions", 0) if tk == REGION_TK else len(t["answers"])) + PER_ROUND)
-        _save(q)
-    return {"ok": True}
-
-
-def reset(prefix: str) -> dict:
-    with QLOCK:
-        q = _load()
-        q.pop(prefix, None)
         _save(q)
     return {"ok": True}
 
