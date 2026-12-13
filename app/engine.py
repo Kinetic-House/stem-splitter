@@ -1891,7 +1891,20 @@ def _save_song(rel: str, edit: dict):
     song = rel_to_path(rel)
     asd = song.with_name(song.name + ".asd")
     fields = {k: edit[k] for k in ("intro", "intro_time", "intro_beat", "pickup_time", "pickup_beat", "starts", "ends", "drums_from", "vt_from", "pickup", "start_db", "fill",
-                                   "loop", "loop_on", "launch", "quant", "quant_all", "velocity", "secA", "secB", "section", "fills") if k in edit}
+                                   "loop", "loop_on", "launch", "quant", "quant_all", "velocity", "secA", "secB", "section", "fills", "parts") if k in edit}
+    if "parts" in edit:
+        fields["parts_by_andy"] = True
+    elif "drop" in edit and not load_marks(song.parent).get(song.stem, {}).get("parts_by_andy"):
+        fields["parts"] = None  # a new 1.1.1: the app's parts (counted from it) are guessed again
+    elif "section" in edit and isinstance(edit["section"], list):  # the Section is the start of the part after 1.1.1: that part follows it
+        bm = load_marks(song.parent).get(song.stem, {})
+        ps, old = bm.get("parts"), bm.get("section")
+        if ps and isinstance(old, list):
+            ps = [dict(p) for p in ps]
+            hit = next((p for p in ps if abs(float(p["b"]) - float(old[0])) < 0.5), None) or next((p for p in ps if float(p["b"]) > 0), None)
+            if hit:
+                hit["b"] = float(edit["section"][0])
+                fields["parts"] = sorted(ps, key=lambda p: p["b"])
     if "pickup_time" in edit and edit["pickup_time"] is None:
         fields["pickup_beat"] = None
     if "intro" in edit and edit["intro"] in (None, "none"):
@@ -2320,6 +2333,33 @@ def find_after_confirm(song: Path, moved: bool = False, recut: bool = True) -> l
 # Andy 2026-12-13 18:19 (auto-markers.md): NO fill or loop files are cut on Confirm any more. Confirmed songs with the
 # app's fills or loops go in "Fills to check" / "Loops to check"; once they're checked ONE button cuts them all.
 CUT_ON_CONFIRM = False
+
+
+def song_parts(rel: str, again: bool = False) -> dict:
+    """The song's parts (Andy 18:23-18:58): his own when he set them, else the app's guess (worked out once, kept in
+    marks "parts" as [{b: beats from the 1.1.1, name}], and kept as the app's guess for scoring)."""
+    s = rel_to_path(rel)
+    m = load_marks(s.parent).get(s.stem, {})
+    if m.get("parts") is not None and not again:
+        return {"parts": m["parts"], "by": "andy" if m.get("parts_by_andy") else "app"}
+    if m.get("drop") is None or not has_warp(s):
+        return {"parts": [], "by": None}
+    import parts as PT
+    b, _, _ = beats_for(s)
+    sec = m.get("section")
+    sec_t = sec[1] if isinstance(sec, list) else sec
+    it = m.get("intro_time") if m.get("intro") not in (None, "none", "pickup") else None
+    P = PT.find(s, b, float(m["drop"]), section_t=sec_t, intro_t=it)
+    N = bar_len(s)
+    out = [{"b": float(p["rel_bar"] * N), "name": p["name"]} for p in P]
+    if isinstance(sec, list):  # the part after 1.1.1 sits exactly on his Section
+        nxt = next((p for p in out if p["b"] > 0), None)
+        if nxt and abs(nxt["b"] - float(sec[0])) <= N:
+            nxt["b"] = float(sec[0])
+    g = dict(m.get("app_guess") or {})
+    g["parts"] = out
+    save_mark(s, parts=out, parts_by_andy=False, app_guess=g)
+    return {"parts": out, "by": "app"}
 
 
 def cut_regions(song: Path) -> None:

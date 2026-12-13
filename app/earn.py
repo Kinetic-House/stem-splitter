@@ -13,7 +13,7 @@ import threading
 
 import engine as E
 
-MARKERS = ("drop", "section", "intro", "pickup", "fills")
+MARKERS = ("drop", "section", "intro", "pickup", "fills", "parts")
 LAST, NEED = 10, 8
 FILE = E.STATE / "earn.json"
 _LOCK = threading.Lock()
@@ -102,6 +102,12 @@ def score_confirm(x: dict, song, beat: float, choices=None, sec_choices=None, ma
         record(kind, mk, r)
         out[mk] = r
         done.add(mk)
+    if "parts" not in done and g.get("parts") is not None and m.get("parts") is not None:  # part starts and names (Andy 18:36)
+        a_, b_ = g["parts"], m["parts"]
+        r = len(a_) == len(b_) and all(abs(float(p["b"]) - float(q["b"])) <= 0.25 and p["name"] == q["name"] for p, q in zip(a_, b_))
+        record(kind, "parts", r)
+        out["parts"] = r
+        done.add("parts")
     if out:
         E.save_mark(song, earn_scored=sorted(done))
     return out

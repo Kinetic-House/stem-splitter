@@ -213,6 +213,14 @@ let toastT = 0;
 function toast(msg, ms = 4000) { const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => (t.style.display = 'none'), ms); }
 
 const LABC = { drop: '#111111', intro: '#f0f0f0', pickup: '#9a9a9a', section: '#b48cff' }; // warp marker label colours (Andy 2026-12-11)
+// song parts (Andy 2026-12-13 18:23-18:58): every part start gets a named tab; the part after 1.1.1 is the Section
+const PART_NAMES = ['Intro', 'Verse', 'Pre-chorus', 'Chorus', 'Post-chorus', 'Bridge', 'Instrumental', 'Breakdown', 'Build-up', 'Outro', 'Groove A', 'Groove B', 'Groove C'];
+const PARTC = { Intro: '#e8e8e8', Verse: '#6fa8dc', 'Pre-chorus': '#9fc5e8', Chorus: '#e06666', 'Post-chorus': '#ea9999', Bridge: '#b48cff', Instrumental: '#93c47d', Breakdown: '#76a5af', 'Build-up': '#ffd966', Outro: '#a0a0a0', 'Groove A': '#b6d7a8', 'Groove B': '#f6b26b', 'Groove C': '#c27ba0' };
+function partsNow() { const p = (S.edit && S.edit.parts) || (S.info && S.info.mark && S.info.mark.parts) || []; return p.slice().sort((a, b) => a.b - b.b); }
+function partLabels(ps) { const n = {}; return ps.map((p) => { n[p.name] = (n[p.name] || 0) + 1; return ['Intro', 'Outro'].includes(p.name) ? p.name : `${p.name} ${n[p.name]}`; }); }
+function setParts(ps) { ps = ps.slice().sort((a, b) => a.b - b.b); S.edit.parts = ps; S.dirty = true;
+  const nx = ps.find((p) => p.b > 0); if (nx && S.warp) { const cur = M().section; if (!cur || Math.abs(+cur[0] - nx.b) > 0.01) S.edit.section = [nx.b, secAt(nx.b)]; }  // the part after 1.1.1 pins the grid (old Section)
+  draw(); updateHdr(); }
 const COLORS = { ful: '#0a0a0a', drm: '#ff2b2b', ton: '#ffd500', vox: '#22e05a', fill: '#7fb2ff' }; // vox green (Andy 2026-12-11)
 const TXTC = { ful: '#6aa6ff', drm: '#ff8080' }; // text tints of the stem colours, 4.5:1 on the dark greys (Impeccable check 2026-12-12)
 const TAGC = { ful: '#2f86ff', drm: '#ff2b2b', ton: '#ffd500', vox: '#22e05a' }; // saturated so they read against the greys (Andy 2026-12-11) // stem colours for flags and labels: ful blue, drm red, ton yellow, vox green
@@ -1312,6 +1320,7 @@ async function openSong(rel, keepView) {
     S.sel = 'drop';
     if (!keepView) { S.p0 = -8; S.span = 40; }
     buildTrack(); draw(); showLock(); loadQ(rel).then(() => reviewStart(rel));
+    if (S.warp) api('/api/song/parts', { rel }).then((r) => { if (S.song !== rel || S.info !== info) return; info.mark = Object.assign(info.mark || {}, { parts: r.parts }); draw(); }).catch(() => {});  // Andy 18:26: parts, names as a guess
     Promise.allSettled(info.stems.map((st) => decode(st.rel).then((a) => { if (S.song === rel) { S.stemAudio[st.tag] = a; draw(); } }))).then(() => preloadNext(rel));
     api('/api/song?rel=' + encodeURIComponent(rel)).then((i2) => { if (S.song !== rel || S.info !== info) return;
       for (const k of ['beats', 'downs', 'suggested', 'tempo_note', 'beats_error']) if (i2[k] !== undefined) info[k] = i2[k];
@@ -1861,6 +1870,16 @@ function onWaveMenu(e) {
       toast((id === 'fill' ? `Marked as (${fillTag(fillKind(a0))}). It's cut when you Confirm.` : `Marked as ${id === 'secA' ? 'loop1' : 'loop2'}. It's cut when you Confirm.`) + ' Right-click its bar to add a note.', 5000); };
     if (sr && b >= sr[0] && b <= sr[1]) items.push(['Mark as Fill', mark('fill')], ['Mark as loop1', mark('secA')], ['Mark as loop2', mark('secB')], ['Loop Selection  ⌘L', loopSelection], null);
     else if (rh && rh[1] === 2) return notePanel(rh[0].id, 'Note on ' + rh[0].label, rh[0].id[0] === 'f' ? FILL_TAGS : LOOP_TAGS.concat(LOOP_WHY), e.clientX, e.clientY, [[`Remove ${rh[0].label}`, () => { setRegion(rh[0].id, null); S.selRegion = null; draw(); updateHdr(); }]]); }  // Andy 08:41
+  if (k < 0 && S.warp && partsNow().length) { const ps = partsNow(), labs = partLabels(ps), bl = barLen(), b1 = Math.round(xToBeat(e.clientX) / bl) * bl;
+    const i = ps.reduce((acc, p, j) => (p.b <= xToBeat(e.clientX) + 1e-6 ? j : acc), -1);
+    if (i >= 0) { const sw = (c) => `<span style="display:inline-block;width:9px;height:9px;margin:0 6px 0 2px;background:${c};border:1px solid #000;vertical-align:-1px"></span>`;
+      items.push([`<b>${esc(labs[i])}</b> is a…`, () => {}]);
+      for (const nm of PART_NAMES) items.push([(ps[i].name === nm ? '● ' : '○ ') + sw(PARTC[nm]) + nm, () => setParts(ps.map((p, j) => (j === i ? { ...p, name: nm, by: 'andy' } : p)))]);
+      if (i > 0 && ps[i].b !== 0) items.push([`Remove the start of ${esc(labs[i])}`, () => setParts(ps.filter((_, j) => j !== i))]);
+      items.push(null); }
+    if (!ps.some((p) => Math.abs(p.b - b1) < 0.01)) items.push([`Start a new part here (${fmtBeat(b1)})`, () => setParts(ps.concat([{ b: b1, name: (ps[i] || {}).name || 'Verse', by: 'andy' }]))],
+      ...(i >= 0 && ps[i].b !== 0 ? [[`Move the start of ${esc(labs[i])} here (${fmtBeat(b1)})`, () => setParts(ps.map((p, j) => (j === i ? { ...p, b: b1, by: 'andy' } : p)))]] : []));
+    items.push(null); }
   if (k < 0) items.push([noteHint('song') ? '✎ Edit song note…' : '✎ Song note…', () => setTimeout(() => notePanel('song', 'Note on the whole song', SONG_TAGS, e.clientX, e.clientY), 0)], null);  // Andy 08:35
   if (k < 0 && S.warp) { const b = xToBeat(e.clientX), t = secAt(b);
     const mk = () => { addWarpAt(b); return S.warp.findIndex((m) => Math.abs(m[1] - t) < 0.002); };
@@ -2077,6 +2096,11 @@ function draw() {
   for (const [k, t] of qFlags()) { const x = Math.round(beatToX(beatAt(t), W)) + .5; if (x < -10 || x > W + 10) continue;
     g.globalAlpha = 0.45; g.strokeStyle = '#ffd27a'; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); g.setLineDash([]);
     g.fillStyle = '#ffd27a'; g.beginPath(); g.moveTo(x, 26); g.lineTo(x + 12, 26); g.lineTo(x + 12, 40); g.lineTo(x, 44); g.closePath(); g.fill(); g.globalAlpha = 1; }
+  { const ps = partsNow(); if (ps.length && S.warp) { const labs = partLabels(ps), y = H - 30; g.font = '600 10px system-ui';  // the parts band, above the region labels
+    ps.forEach((p, i) => { const a = beatToX(p.b, W), z = i + 1 < ps.length ? beatToX(ps[i + 1].b, W) : W + 10; if (z < 0 || a > W) return; const c = PARTC[p.name] || '#ccc';
+      g.globalAlpha = .55; g.fillStyle = c; g.fillRect(a, y, z - a, 13); g.globalAlpha = 1; g.fillStyle = c; g.fillRect(Math.round(a), 25, 1, H - 25 - 0);
+      g.fillStyle = '#111'; g.fillRect(Math.round(a), y, 2, 13); const t = labs[i] + (p.by === 'andy' || (S.info.mark || {}).parts_by_andy ? '' : '');
+      g.save(); g.beginPath(); g.rect(a + 3, y, Math.max(0, z - a - 4), 13); g.clip(); g.fillText(t, a + 5, y + 10); g.restore(); }); } }
   // warp markers (yellow dots on the centre line) + stretch shading
   if (S.warp) {
     const w = S.warp, avg = (w[w.length - 1][1] - w[0][1]) / ((w[w.length - 1][0] - w[0][0]) || 1);
@@ -2501,6 +2525,7 @@ function changeList() {
   if (e.loop_on !== undefined && e.loop_on !== !!o.loop_on) out.push('Loop ' + (e.loop_on ? 'on' : 'off'));
   if (e.fill !== undefined) out.push(e.fill ? `Fill box ${sec(e.fill[0])} to ${sec(e.fill[1])}` : 'Fill removed');
   for (const [k, lab] of SEC_BOX) if (e[k]) out.push(`(${lab}) moved to bar ${fmtBeat(e[k][0])}`);
+  if (e.parts) out.push('Parts changed');
   if (e.launch) out.push('Launch settings'); if (e.velocity !== undefined) out.push('Velocity');
   if (e.start_db) out.push('Stem start level'); if (e.drums_from || e.vt_from) out.push('Stem start rule (From)'); if (e.quant_all) out.push('Launch quantize for all');
   if (!out.length && S.dirty) out.push('Other edits');
