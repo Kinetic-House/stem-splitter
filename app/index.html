@@ -2850,7 +2850,9 @@ const PUSH = (() => {
   // ----- pad taps -----
   function press(r, c, mods = {}) {
     if (!S.info || !S.warp) return toast('Open a song first.');
-    const rec = mods.rec ?? P.held.rec, del = mods.del ?? P.held.del, sel = mods.sel ?? P.held.sel; if (sel) P.selUsed = true;
+    // Andy 23:37: Shift + tap a loop/fill pad (right of the stem pads) deletes it (Push Shift, or ⇧-click on screen)
+    const shiftDel = r >= 4 && c > 0 && (mods.shift ?? P.held.shift);
+    const rec = shiftDel ? false : mods.rec ?? P.held.rec, del = shiftDel || (mods.del ?? P.held.del), sel = mods.sel ?? P.held.sel; if (sel) P.selUsed = true;
     const ps = parts(), labs = partLabels(ps), pp = pageParts();
     if (r <= 1) { const nm = NAMES[r * 8 + c]; if (!nm) return; undoMark();
       if (P.partHeld != null && ps[P.partHeld]) { setParts(ps.map((p, j) => (j === P.partHeld ? { ...p, name: nm, by: 'andy' } : p))); P.renamed = true; return toast(`${labs[P.partHeld]} is now a ${nm}`); }
@@ -2868,6 +2870,7 @@ const PUSH = (() => {
     if (c === 0) { S.clip = stem; renderStemCol(); if (S.playing && S.playBeat != null) play(stem, secAt(S.playBeat)); draw(); return renderPads(); }  // Andy 23:31: a stem pad switches what you hear right away, also while a part pad is held
     const x = pp[c - 1]; if (!x) return;
     const li = loopOn(stem, x.i), fl = stem === 'drm' ? fillOn(x.i) : null, bl = barLen();
+    if (shiftDel && li < 0 && !fl) return;  // nothing there to delete
     if (li >= 0 || fl) {
       if (del) { undoMark(); if (li >= 0) { const ls = loopsNow().slice(); ls.splice(li, 1); setLoops(ls); } else { S.edit.fills = fillsNow().filter((f) => f !== fl); } redraw(); return toast('Removed'); }
       if (rec && li >= 0) { undoMark(); const ls = loopsNow().slice(); ls[li] = { ...ls[li], b: Math.min(nearest1(at()), partEnd(x.i) - bl) }; setLoops(ls); redraw(); return toast(`Loop moved to ${fmtBeat(ls[li].b)}`); }
@@ -2894,7 +2897,7 @@ const PUSH = (() => {
     48: (on) => { if (on) { P.held.sel = true; P.selUsed = false; } else { P.held.sel = false; if (!P.selUsed && $('#nextbtn')) $('#nextbtn').click(); } },  // Select: tap = Confirm
     85: (on) => { if (!on) return; if (S.playing) stop(); else { P.playFrom = S.cursor; play(); } },  // Play
     29: (on) => { if (!on) return; stop(); if (P.playFrom != null) { S.cursor = P.playFrom; draw(); updateHdr(); } },  // Stop Clip = Stop (back to where Play was pressed)
-    86: (on) => { P.held.rec = on; }, 118: (on) => { P.held.del = on; }, 110: (on) => { P.held.dev = on; },
+    86: (on) => { P.held.rec = on; }, 49: (on) => { P.held.shift = on; }, 118: (on) => { P.held.del = on; }, 110: (on) => { P.held.dev = on; },
     119: (on) => on && undoStep(true), 9: (on) => on && toggleClick(),
     44: (on) => { if (!on) return; const ps = parts(), b = at(), p = ps.filter((q) => q.b < b - 0.01).pop(); if (p) { S.selPart = ps.indexOf(p); S.cursor = p.b; if (S.playing) play(null, secAt(p.b)); draw(); updateHdr(); } },
     45: (on) => { if (!on) return; const ps = parts(), b = at(), p = ps.find((q) => q.b > b + 0.01); if (p) { S.selPart = ps.indexOf(p); S.cursor = p.b; if (S.playing) play(null, secAt(p.b)); draw(); updateHdr(); } },
@@ -2981,7 +2984,7 @@ const PUSH = (() => {
     const up = () => { removeEventListener('pointerup', up); padDown(+b.dataset.pr, +b.dataset.pcc, false); const n = document.querySelector(`#pads .pc[data-pr="${b.dataset.pr}"][data-pcc="${b.dataset.pcc}"]`); if (n) n.classList.remove('hit'); }; addEventListener('pointerup', up); });
   document.addEventListener('click', (e) => { if (e.target.closest('#pushconn')) return connect(true);
     const b = e.target.closest('#pads .pc[data-pr]'); if (!b) return; const r = +b.dataset.pr, c = +b.dataset.pcc;
-    press(r, c, { mouse: true, rec: e.shiftKey, del: e.altKey, sel: e.metaKey }); P.partHeld = null; renderPads(); });
+    press(r, c, { mouse: true, shift: e.shiftKey, rec: e.shiftKey, del: e.altKey, sel: e.metaKey }); P.partHeld = null; renderPads(); });
   if (navigator.permissions && navigator.requestMIDIAccess) navigator.permissions.query({ name: 'midi', sysex: true }).then((p) => { if (p.state === 'granted') connect(false); }).catch(() => {});
   setInterval(() => { if (P.out && S.playing) leds(); }, 250);  // the playing part blinks along
   return { html, leds, press, release, connect, state: P };
