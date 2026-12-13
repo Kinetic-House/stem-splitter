@@ -906,7 +906,7 @@ def _learn_loop(prefix: str):
     res = {}
     try:
         rels = _loop_truths(prefix)
-        items, olds = [], {}
+        items, olds, kept = [], {}, []
         BUSY["total"] = len(rels)
         for i, r in enumerate(rels):
             BUSY["done"] = i
@@ -919,23 +919,22 @@ def _learn_loop(prefix: str):
                 F = None
             if not F:
                 continue
-            ta = int(round(float(m["secA"][0]) / 4))
-            tb = int(round(float(m["secB"][0]) / 4)) if m.get("secB") else None
-            items.append((F, ta, tb))
+            good = {int(round(float(m[k][0]) / 4)) for k in ("secA", "secB") if m.get(k)}  # in no order (Andy 11:02)
+            items.append((F, good))
+            kept.append(r)
             olds[r] = m.get("sec_app") or {k: m.get(k) for k in ("secA", "secB")}  # never moved: he kept the app's guess
         if len(items) < 3:
             raise ValueError(f"only {len(items)} songs with loops and stems to learn from")
         cur = LP.current(E.rel_to_path(rels[0]))
-        n = sum((ta is not None) + (tb is not None) for _, ta, tb in items)
+        n = sum(len(g) for _, g in items)
         if cur.get("on"):
             now = LP.score(items, cur)
         else:  # the old finder's picks on these songs, when the app kept them; else count it as missing them
             now = 0
-            for (F, ta, tb), r in zip(items, [r for r in rels]):
+            for (F, good), r in zip(items, kept):
                 p = olds.get(r) or {}
-                for k, tv in (("secA", ta), ("secB", tb)):
-                    if tv is not None and p.get(k) and int(round(float(p[k][0]) / 4)) == tv:
-                        now += 1
+                ka, kb = (int(round(float(p[k][0]) / 4)) if p.get(k) else None for k in ("secA", "secB"))
+                now += sum(LP._hits(ka, kb, good))
         best, new = LP.fit(items, cur)
         res = {"topic": "loop", "n": n, "now": now, "new": new, "tuning": best, "was": cur}
         if new > now:

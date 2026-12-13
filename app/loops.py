@@ -193,12 +193,20 @@ def current(song: Path) -> dict:
     return w
 
 
+def _hits(ka, kb, good: set) -> tuple:
+    """Andy 11:02: his loop1/loop2 are just loops he likes, in no order. A pick counts when it starts on the same
+    bar as either of his (each of his counted once)."""
+    ha = int(ka is not None and ka in good)
+    hb = int(kb is not None and kb in good and not (ha and kb == ka))
+    return ha, hb
+
+
 def score(items: list, wt: dict) -> int:
-    """Andy's loop starts the weights get exactly (same bar), loop1 and loop2 counted apart."""
+    """How many of Andy's loop starts the weights get exactly (same bar), in any order."""
     hit = 0
-    for F, ta, tb in items:
-        ka, kb = pick(F, wt)
-        hit += int(ta is not None and ka == ta) + int(tb is not None and kb == tb)
+    for F, good in items:
+        ha, hb = _hits(*pick(F, wt), good)
+        hit += ha + hb
     return hit
 
 
@@ -210,8 +218,7 @@ def fit(items: list, start: dict) -> tuple:
         best_s, best_w = -1, best[side]
         for vals in itertools.product(*(GRID[side][k] for k in keys)):
             cand = {**best, side: dict(zip(keys, vals))}
-            s = sum(int((ta if side == "a" else tb) is not None and pick(F, cand)[0 if side == "a" else 1] == (ta if side == "a" else tb))
-                    for F, ta, tb in items)
+            s = sum(_hits(*pick(F, cand), good)[0 if side == "a" else 1] for F, good in items)
             if s > best_s or (s == best_s and sum(abs(v - best[side].get(k, 0)) for k, v in zip(keys, vals)) <
                               sum(abs(best_w.get(k, 0) - best[side].get(k, 0)) for k in keys)):
                 best_s, best_w = s, dict(zip(keys, vals))
