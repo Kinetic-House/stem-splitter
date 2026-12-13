@@ -3694,14 +3694,29 @@ def _first_sound(s, before=None):
     return min(ts) if ts else None
 
 
+def _noisy(f, t, secs=1.0, thr=0.35):
+    """A noisy, non-musical sound (crowd, crackle, hiss, a wash of noise): high spectral flatness in the first second."""
+    import numpy as np
+    import soundfile as sf
+    try:
+        sr = sf.info(str(f)).samplerate
+        y, _ = sf.read(str(f), start=int(t * sr), frames=int(secs * sr), always_2d=True)
+    except Exception:  # noqa: BLE001
+        return False
+    y = y.mean(axis=1)
+    if len(y) < 2048:
+        return False
+    fr = np.lib.stride_tricks.sliding_window_view(y, 2048)[::1024] * np.hanning(2048)
+    P = np.abs(np.fft.rfft(fr, axis=1)) ** 2 + 1e-12
+    flat = np.exp(np.mean(np.log(P), axis=1)) / np.mean(P, axis=1)
+    loud = P.sum(axis=1) > 0.1 * P.sum(axis=1).max()
+    return bool(loud.any() and float(np.median(flat[loud])) >= thr)
+
+
 def _intro_spot(s, beats, drop_t, downs=None):
-    """ADR 0083 (Andy 06:13-06:19): everything before the Drop is the intro.
-    - Something keeps time (a steady beat in the drums, or a tonal part hitting the beats: a riff, chord changes,
-      handclaps; a full-kit drum intro counts too): the Intro goes on that part's first 1, on its real hit, NOT
-      rounded to whole bars before the Drop (odd lengths keep their extra beats).
-    - Loose all the way (a swell, free time, talking): the Intro goes where the sound starts.
-    - Loose, then a beat: the beat's first 1 (the loose part stays before it as a lead-in).
-    - Under 2 bars before the Drop: no Intro (a fill or a Pickup).
+    """ADR 0083 as Andy refined it (06:54-06:55): the Intro goes where the first INSTRUMENT comes in, any instrument
+    (a pad counts); a voice alone (a cappella) or noisy, non-musical sound (crowd, crackle, noise) doesn't. On its
+    real first hit, snapped to a beat when one is near (not rounded to whole bars). 2+ bars before the Drop, else none.
     Returns (time, beat from the Drop, how) or None."""
     import numpy as np
     bt = np.asarray(beats, float)
@@ -3709,63 +3724,34 @@ def _intro_spot(s, beats, drop_t, downs=None):
         return None
     i0 = int(np.argmin(abs(bt - drop_t)))
     P = float(np.median(np.diff(bt[i0:i0 + 9]))) if len(bt) > i0 + 2 else float(np.median(np.diff(bt)))
-    bar = 4 * P
-    t0 = _first_sound(s, before=drop_t)
-    if t0 is None or drop_t - t0 < INTRO["min_bars"] * bar - 0.5 * P:
-        return None
-    onsets = []
-    # Andy 06:54: a pad alone or an a cappella voice doesn't keep time; the drums or the BASS do (Not My Responsibility:
-    # pad first, his Intro where the bass joins; Natural: a cappella, then filtered drums). So: drums + the tonal
-    # stem's low band only.
-    for typ, band in (("drm", None), ("ton", (20, 250))):
+    aps = _aps()
+    starts = []
+    for typ in ("drm", "ton"):  # instruments only: the vocal stem alone never starts an Intro
         f = stem_path(s, typ)
         if not f or "_Silent" in str(f.parent):
             continue
-        e = _hear().env(f, band)
-        o = np.maximum(np.diff(np.log(e + 1e-4)), 0.0)
-        onsets.append(np.r_[0.0, o])
-    if not onsets:
-        return None
-    dt = 0.01
-
-    def hit(t):
-        best, at = 0.0, None
-        for o in onsets:
-            c, w, ww = int(t / dt), int(INTRO["snap_s"] / dt), max(2, int(0.5 * P / dt))
-            seg = o[max(0, c - w):c + w + 1]
-            if not len(seg):
+        on = _hear().peak50(f) >= 10 ** (aps.START_DB.get(typ, -40.0) / 20)
+        k, z = 0, min(len(on), int(drop_t / 0.05) + 1)
+        while k < z:
+            if on[k] and on[k:k + 10].sum() >= 3:
+                if not _noisy(f, k * 0.05):
+                    starts.append(k * 0.05 + 0.03)  # 50 ms frames: the hit sits just after the frame start
+                    break
+                k += 20  # noise: look again a second later
+                while k < z and on[k]:
+                    k += 1
                 continue
-            ref = float(np.mean(o[max(0, c - ww):c + ww + 1])) + 1e-3
-            r = float(seg.max()) / ref
-            if r > best:
-                best, at = r, (max(0, c - w) + int(np.argmax(seg))) * dt
-        return best >= INTRO["hit"], at
-
-    js = [j for j in range(i0) if bt[j] >= t0 - 0.1]
-    hits = {j: hit(float(bt[j])) for j in js}
-    tk = None
-    for j in js:
-        win = [k for k in range(j, min(j + INTRO["of"], i0 + 1))]
-        if len(win) < INTRO["of"]:
-            break
-        gaps = np.diff(bt[win]) / P
-        nh = sum(1 for k in win if (hits.get(k) or (True,))[0])
-        if hits[j][0] and nh >= INTRO["keep"] and float(np.max(np.abs(gaps - 1))) <= INTRO["steady"]:
-            tk = j
-            break
-    if tk is not None and i0 - tk >= INTRO["min_bars"] * 4:
-        k = tk
-        if downs is not None and len(downs):  # the time-keeping part's first 1: the beat finder's own 1 within its first bar
-            dn = [j for j in range(tk, min(tk + 4, i0)) if np.min(np.abs(np.asarray(downs, float) - bt[j])) < 0.05 and hits.get(j, (False,))[0]]
-            k = dn[0] if dn else tk
-        h = hits.get(k, (False, None))[1]
-        t = float(h) if h is not None and abs(h - bt[k]) <= INTRO["snap_s"] else float(bt[k])
-        return t, float(k - i0), "keeps time"
-    loose_end = float(bt[tk]) if tk is not None else drop_t
-    if loose_end - t0 >= INTRO["min_bars"] * bar - 0.5 * P:
-        b = float(np.interp(t0, bt, np.arange(len(bt)) - i0)) if t0 >= bt[0] else float((t0 - bt[i0]) / P)
-        return float(t0), float(round(b)), "first sound"
-    return None
+            k += 1
+    if not starts:
+        return None
+    t0 = min(starts)
+    if drop_t - t0 < INTRO["min_bars"] * 4 * P - 0.5 * P:
+        return None
+    j = int(np.argmin(abs(bt - t0)))
+    if abs(bt[j] - t0) <= 0.12 and j < i0:  # on a beat: its real hit, counted in whole beats from the Drop
+        return float(bt[j]), float(j - i0), "first instrument"  # the beat finder sits on the hit (50 ms frames are coarser)
+    b = float(np.interp(t0, bt, np.arange(len(bt)) - i0)) if t0 >= bt[0] else float((t0 - bt[i0]) / P)
+    return float(t0), float(round(b)), "first sound"
 
 
 def _auto_intro(s, beats, drop_t, downs=None):
