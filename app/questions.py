@@ -182,7 +182,8 @@ def state(prefix: str) -> dict:
         t = plan.get(tk) or {}
         types[tk] = {"label": type_label(tk), "size": size.get(tk, 0), "answered": len(t.get("answers") or {}),
                      "next_at": t.get("next_at", PER_ROUND), "status": t.get("status", "asking"),
-                     "result": t.get("result"), "note": t.get("note")}
+                     "result": t.get("result"), "note": t.get("note"),
+                     "picks": [[r, (a or {}).get("pick")] for r, a in (t.get("answers") or {}).items()]}  # ADR 0081: "so far you picked"
     for p, v in _load().items():  # fill regions are counted per folder (ADR 0076 item 19)
         r = v.get(REGION_TK)
         if r and p.startswith(prefix) and (REGION_TK not in types or r.get("status") == "result"):

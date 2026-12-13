@@ -43,7 +43,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .tag.ok{color:#8fd18f}
 #tray{display:flex;flex-direction:column;flex:1 1 200px}
 #fixtray{flex:0 0 340px;overflow:auto;border-left:1px solid #3a3a3a;background:#262626;padding:10px 12px;font-size:12px;line-height:1.45}
-#fixtray h3{font-size:13px;margin:0 0 6px;display:flex;gap:8px;align-items:flex-start}#fixtray h3 span{flex:1}
+.trstat{color:#bbb;padding-bottom:8px;border-bottom:1px solid #333}.trstat a,#fixtray .trsong{color:inherit;text-decoration:underline;text-decoration-color:#666;text-underline-offset:2px}#fixtray .trsong:hover{text-decoration-color:#ffa529}.trsec{padding:8px 0;border-bottom:1px solid #2e2e2e}.trdots i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#555;margin-right:3px}.trdots i.on{background:#ffa529}#fixtray h3{font-size:13px;margin:0 0 6px;display:flex;gap:8px;align-items:flex-start}#fixtray h3 span{flex:1}
 #tray.over{background:#30343c;outline:2px dashed #7fb2ff;outline-offset:-3px}
 .flag{color:#ffb84d;font-size:10px}
 /* one song list (Andy 2026-12-12): Artist | Title | Key | BPM | Tags | 5 steps | Reason */
@@ -56,7 +56,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .lrow .bpm{font-variant-numeric:tabular-nums;color:#bdbdbd}
 .lrow .tags{font-size:10px;color:#9fb4c8}
 .lhead>span{overflow:visible}.colgrip{position:absolute;right:-4px;top:0;bottom:0;width:8px;cursor:col-resize;z-index:2}.colgrip:hover{background:#ffa52955}
-#songbar{height:49px;box-sizing:border-box}.sbside{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:8px}.sbside.right{justify-content:flex-end}.sbside .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#qslot{min-width:0;display:flex;flex:0 0 auto}.sbside.right>.mut{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sbside.right>.grp{flex:0 0 auto}.sbside.right{min-width:max-content}@media (max-width:1200px){.sbside.right>.mut{display:none}}#songbar #nextbtn,#songbar .tb{white-space:nowrap}#qslot>.qask{display:flex;gap:6px;align-items:center;white-space:nowrap;overflow:hidden;background:#3a3424;border:1px solid #6b5a2e;border-radius:6px;padding:2px 4px 2px 8px;font-size:12px;color:#eee;min-width:0}#qslot .grp{flex:0 0 auto}
+#songbar{height:49px;box-sizing:border-box}.sbside{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:8px}.sbside.right{justify-content:flex-end}.sbside .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#qslot{min-width:0;display:flex;flex:0 0 auto}.sbside.right>.mut{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sbside.right>.grp{flex:0 0 auto}.sbside.right{min-width:max-content}@media (max-width:1200px){.sbside.right>.mut{display:none}}#songbar #nextbtn,#songbar .tb{white-space:nowrap}#qslot>.qask{display:flex;gap:6px;align-items:center;white-space:nowrap;overflow:hidden;padding:0 2px 0 5px;font-size:12px;color:#eee;min-width:0}#qslot .grp{flex:0 0 auto}
 .pdot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:middle;background:#ffb84d}.pdot.hard{background:#ff5f5f}
 .lrow .why{font-size:12px;color:#ffb84d}.lrow .why.bad{color:#ff8b8b}.lrow .why.fill{color:#7fb2ff}
 .lrow input{margin:0;accent-color:#ffa529}
@@ -93,7 +93,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #wavewrap{flex:1 1 auto;order:1;position:relative;min-width:0;display:flex;flex-direction:column}
 #chglist{display:none;position:absolute;right:0;top:30px;z-index:50;background:#2b2b2b;border:1px solid #555;border-radius:4px;padding:8px 10px;min-width:240px;font-size:12px;color:#ddd;white-space:nowrap;box-shadow:0 4px 14px #0008}
 #chglist.open{display:block}#chglist div{padding:2px 0}#chglist b{display:block;margin-bottom:4px;color:#fff}
-#savewrap{display:inline-flex;visibility:hidden}#savewrap.on{visibility:visible}#nextbtn{display:none;margin-left:4px}#nextbtn.on{display:inline-block;background:transparent;color:#ffa529;box-shadow:inset 0 0 0 1px #ffa529}#nextbtn.on:hover{background:rgba(255,165,41,.14)}#savewrap #savebtn{border-radius:4px 0 0 4px}#savewrap #savemenu{border-radius:0 4px 4px 0;margin-left:1px;padding:0 5px}
+#savewrap{display:inline-flex;visibility:hidden}#savewrap.on{visibility:visible}#nextbtn{display:none;margin-left:0}#qstrip{display:inline-flex;align-items:center;gap:0;border-radius:6px;border:1px solid transparent;padding:2px 3px;min-width:0}#qstrip.ask{background:#3a3424;border-color:#6b5a2e}#qstrip.done{background:#2c2c2c;border-color:#444}#qslot:not(:empty)+#nextbtn.on{margin-left:8px;position:relative}#qslot:not(:empty)+#nextbtn.on::before{content:'';position:absolute;left:-5px;top:3px;bottom:3px;width:1px;background:#6b5a2e}.qof{color:#a3a3a3}.qask.done{color:#bbb}.qask.done b{color:#ddd}#nextbtn.on{display:inline-block;background:transparent;color:#ffa529;box-shadow:inset 0 0 0 1px #ffa529}#nextbtn.on:hover{background:rgba(255,165,41,.14)}#savewrap #savebtn{border-radius:4px 0 0 4px}#savewrap #savemenu{border-radius:0 4px 4px 0;margin-left:1px;padding:0 5px}
 #chglist #revertbtn{margin-top:8px;width:100%}
 /* transport in Live 12's style: plain white glyphs on the grey bar, Play lights green while playing */
 .transport{display:inline-flex;gap:2px;background:none;padding:0;border-radius:3px}
@@ -183,7 +183,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
       <div class="vsplit" data-k="treeW" role="separator" aria-orientation="vertical" title="Drag to resize"></div>
       <div id="files" style="display:none"></div>
       <div class="vsplit" data-k="filesW" role="separator" aria-orientation="vertical" style="display:none"></div>
-      <div id="tray"></div><aside id="fixtray" aria-label="What the app learned" style="display:none"></aside>
+      <div id="tray"></div><aside id="fixtray" aria-label="Learn tray"></aside>
     </div>
     <div id="footbar"><div id="jobline"></div><span class="pvlv" title="Preview levels (song-list preview only)"><label title="Preview level"><svg width="14" height="12" viewBox="0 0 14 12" aria-hidden="true"><path d="M1 4h3l4-3v10L4 8H1z" fill="currentColor"/><path d="M10 3.5a3.5 3.5 0 0 1 0 5M11.8 1.6a6 6 0 0 1 0 8.8" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg><input type="range" min="0" max="100" data-lv="pvVol" aria-label="Preview level"></label><label title="Metronome level"><svg width="18" height="10" viewBox="0 0 18 10" aria-hidden="true"><circle cx="4.5" cy="5" r="3.5" fill="currentColor"/><circle cx="13.5" cy="5" r="3" fill="none" stroke="currentColor" stroke-width="1.3"/></svg><input type="range" min="0" max="100" data-lv="pvClick" aria-label="Metronome level"></label></span></div>
     <pre id="log"></pre>
@@ -356,7 +356,7 @@ function renderTray() {
   const nStart = startRels().length, nTicked = lib.filter((d) => tick.has(d.rel)).length;
   const tab = (k, label, cls = '') => (k === 'all' || cnt[k] || F === k || k === 'answer' || k === 'easy' || k === 'ready') ? `<button class="ltab ${cls} ${F === k ? 'on' : ''}" data-f="${k}" aria-pressed="${F === k}">${label}<b>${cnt[k]}</b></button>` : '';
   const key = JSON.stringify([S.fixOpen, S.lq, S.folder, F, S.lsort, S.qs && JSON.stringify([S.qs.busy, S.qs.order, S.easyScore]), rows.map((d) => d.rel), rows.map((d) => trayOf(d.rel)), [...tick], S.song, run, S.libLoading]);
-  if (key === S.trayKey) return renderJob(); S.trayKey = key;
+  learnTray(); if (key === S.trayKey) return renderJob(); S.trayKey = key;
   const sc = tray.querySelector('.lbody'), top = sc ? sc.scrollTop : 0, oldMini = {};
   tray.querySelectorAll('canvas.mini').forEach((c) => { oldMini[c.dataset.mini] = c; });
   const why = (x) => { if (!x) return ''; if (isDamaged(x)) return '<span class="why bad">replace file: can\'t decode audio</span>'; if (x.st === 'failed') return `<span class="why bad">✕ ${esc(shortFlags(x.flags) || 'failed')}</span>`;
@@ -484,7 +484,8 @@ tray.addEventListener('click', async (e) => {
   if (id === 'qfixopen' && S.qs && S.qs.fix) return fixBox(S.qs.fix);
   if (b && b.classList.contains('ldbtn')) { const row = b.closest('.lrow[data-rel]'); if (row) openSong(row.dataset.rel); return; }  // Andy 23:41: a click only selects; Load or Enter opens
 });
-function idleLine() { // UI review 2026-12-12: say what needs doing next instead of a fixed hint
+function idleLine() { return ''; } // ADR 0081: the folder status and what to answer next live in the learn tray
+function idleLineOld() {
   const lib = S.lib || []; if (!S.folder || !lib.length) return '<span>Pick a folder on the left, then Start extracting (or tick songs to run just those).</span>';
   const st = lib.map((d) => songState(trayOf(d.rel))), n = (k) => st.filter((x) => x === k).length;
   const rest = [[n('ready'), 'ready'], [n('waiting'), 'waiting'], [n('failed'), 'failed'], [n('damaged'), n('damaged') === 1 ? 'file to replace' : 'files to replace']].filter(([v]) => v).map(([v, l]) => v + ' ' + l).join(' · ');
@@ -552,63 +553,65 @@ function qNotes() { // "your answers kept the current settings": said once, no s
 async function loadQ(rel) { S.qHeard = null;
   S.q = null; S.qNeither = 0; const seq = S.qSeq = (S.qSeq || 0) + 1;
   if (unsure(trayOf(rel))) { try { const q = await api('/api/question?rel=' + encodeURIComponent(rel) + '&prefix=' + encodeURIComponent(qPrefix())); if (S.song === rel && q && q.topic && seq === S.qSeq) S.q = q; } catch (x) {} }
-  qSlot();
+  await qPlaceGuess(); qSlot();
 }
-function qSlot() { const el = $('#qslot'); if (el) el.innerHTML = qBarHtml(); }
+function qSlot() { const el = $('#qslot'); if (!el) return; el.innerHTML = qBarHtml(); const st = $('#qstrip'); if (st) { st.classList.toggle('ask', !!(S.q && S.q.rel === S.song && !S.q.answered)); st.classList.toggle('done', !!(S.q && S.q.rel === S.song && S.q.answered)); } }
+// ADR 0081: one strip with Confirm. "1 of 2", the question, answers that say what they are; Drop/Section have no
+// buttons (the marker is the answer, the other guess a faint flag). Amber while a question waits, grey once answered.
+function qPos(q) { const x = trayOf(q.rel), done = ((x && x.asked) || []).filter((t) => t !== q.topic && ['drop', 'section', 'tempo', 'meter', 'restart', 'key'].includes(t)).length, tot = done + 1 + (q.left || 0);
+  return tot > 1 ? `<span class="qof">${done + 1} of ${tot}</span>` : ''; }
+async function qPlaceGuess() { // ADR 0081 item 6: a Section question opens with the marker on the app's best guess
+  const q = S.q; if (!q || q.answered || q.topic !== 'section' || !S.full || q.rel !== S.song || qMarkT(q) != null || !(q.opts || []).length) return;
+  const v = +q.opts[0], d = dropTime(), kb = Math.round((beatAt(v) - beatAt(d)) / barLen()) * barLen(); if (!(kb >= barLen())) return;
+  S.edit.section = S.qGuessSec = [kb, v]; draw(); updateHdr(); } // the guess itself isn't a change to save; Confirm keeps it
+function qMarkT(q) { if (q.topic === 'drop') return dropTime(); const sec = (S.edit && S.edit.section) || M().section || (S.info && S.info.mark && S.info.mark.section); return secTime(sec); }
 function qBarHtml() {
   const q = S.q; if (!q || q.rel !== S.song) return '';
-  const L = 'ABC', dot = `<span class="pdot ${q.pile === 'hard' ? 'hard' : 'check'}" title="${q.pile === 'hard' ? 'The app was very unsure' : 'The app was a little unsure'}"></span>`;
   const short = q.topic === 'drop' ? 'Drop?' : q.topic === 'section' ? 'Section?' : q.topic === 'tempo' ? 'Tempo?' : q.topic === 'meter' ? 'Count?' : q.topic === 'restart' ? '1 moved?' : 'Key?';
-  const tip = `${q.q}\n${q.label} · ${q.answered_in_type} of ${q.next_at} answered (every ${q.next_at}, the app shows what it learned)\n${q.pile === 'hard' ? 'The app was very unsure' : 'The app was a little unsure'}\nKeys 1 2 3 hear and pick · Enter: ${q.left ? `next question (${q.left} more)` : 'confirm and open the next song'}`;
-  const head = `${dot}<b title="${esc(tip)}" style="cursor:help">${esc(short)}</b>`;
-  // Andy 01:56: show the learning building up while he answers: "Quiet intro ●●●○○", a fix box at the 5th
-  let learn = ''; if (q.topic !== 'key' && q.next_at) { const per = 5, got = Math.max(0, Math.min(per, (q.answered_in_type || 0) - (q.next_at - per))), nm = String(q.label || '').replace(/ songs?\b.*$/i, '').replace(/ · .*$/, '');
-    learn = `<span class="qlearn" title="Learning ${esc(q.label || '')}: ${got} of ${per} answers. At ${per}, the app shows what it learned and which songs it would fix." style="display:inline-flex;align-items:center;gap:4px;font-size:11px;color:#a3a3a3;margin-right:2px">${esc(nm)} <span aria-hidden="true" style="letter-spacing:1px">${'<span style="color:#ffa529">●</span>'.repeat(got)}${'<span style="color:#5a5a5a">●</span>'.repeat(per - got)}</span></span>`; }
-  const last = !q.left, hint = `<span class="mut" title="${q.answered ? '' : '1 2 3 pick · '}Enter: ${last ? 'confirm this song and open the next' : `next question (${q.left} more)`}">${q.left ? `+${q.left}` : ''}</span>`;
+  const tip = `${q.q}\nKeys 1 2${q.topic === 'drop' || q.topic === 'section' ? ' hear the marker and the other guess' : ' 3 hear, ⌘1 ⌘2 pick'} · Enter: ${q.left ? `next question (${q.left} more)` : 'confirm and open the next song'}`;
+  if (q.answered) return `<span class="qask done"><b>${esc(q.answered.what || short.replace('?', ''))}</b><span>${esc(q.answered.say || q.answered.pick)} ✓</span></span>`;
+  const L = 'ABC', btn = (k, t, label, extra, tip) => `<button class="tb qpick ${S.qHeard === k ? 'on' : ''}" data-k="${k}" data-t="${t}" ${extra || ''} title="${tip}. Click or ${L.indexOf(k) + 1} to hear it, ⌘-click or ⌘${L.indexOf(k) + 1} to pick it">${label}</button>`;
   let body = '';
-  // one button per choice: it plays that choice (with the click) and picks it, like the 1 2 3 keys
-  const btn = (k, t, label, extra, tip) => `<button class="tb qpick ${S.qHeard === k ? 'on' : ''}" data-k="${k}" data-t="${t}" ${extra || ''} title="${tip}. Click or ${L.indexOf(k) + 1} to hear it, ⌘-click or ⌘${L.indexOf(k) + 1} to pick it">${label}</button>`;
-  if (q.answered) body = `<span style="color:#8fd18f">${esc(q.answered.pick === 'drag' ? 'Your own spot' : q.answered.pick)} ✓</span>`;
-  else if (q.topic === 'drop' || q.topic === 'section') {
-    const n = Math.min(q.opts.length, S.qNeither ? 3 : 2), nm = q.topic === 'drop' ? 'Drop' : 'Section';
-    body = q.opts.slice(0, n).map((t, k) => btn(L[k], t, L[k], '', `${L[k]}: 4 bars from ${(+t).toFixed(2)} s as the ${nm}`)).join('');
-    body += S.qNeither && (S.qNeither > 1 || q.opts.length < 3)
-      ? `<span class="mut">Drag the ${nm} marker, then</span><button class="tb go" id="qdrag">That's it</button>`
-      : `<button class="tb" id="qneither" title="${q.opts.length > 2 && !S.qNeither ? 'Neither (3): hear a third guess' : 'Neither (3): drag the marker yourself'}">Neither</button>`;
-  } else if (q.topic === 'meter') {
-    body = btn('A', q.opts[0], 'In 4', 'data-rate="1"', `A: in 4 at ${q.bpm.toFixed(0)} BPM, bars of 4`)  // ADR 0078 item 2: three answers
-      + btn('B', q.opts[0], '12/8', `data-rate="${1 / 3}"`, `B: slow 12/8, the beat every 3rd click (${q.felt.toFixed(0)} BPM)`)
-      + btn('C', q.opts[0], 'In 3', 'data-rate="1" data-bar="3"', `C: waltz in 3 at ${q.bpm.toFixed(0)} BPM, bars of 3`);
-  } else if (q.topic === 'restart') {  // ADR 0078 item 5: hear 2 bars before and after the new 1; Yes keeps the pink Restart marker
+  if (q.topic === 'drop' || q.topic === 'section') body = `<span class="mut">drag the ${q.topic === 'drop' ? 'Drop' : 'Section'} if it's wrong</span>`;
+  else if (q.topic === 'meter') {
+    body = btn('A', q.opts[0], 'In 4', 'data-rate="1"', `In 4 at ${q.bpm.toFixed(0)} BPM, bars of 4`)
+      + btn('B', q.opts[0], '12/8', `data-rate="${1 / 3}"`, `Slow 12/8, the beat every 3rd click (${q.felt.toFixed(0)} BPM)`)
+      + btn('C', q.opts[0], 'In 3', 'data-rate="1" data-bar="3"', `Waltz in 3 at ${q.bpm.toFixed(0)} BPM, bars of 3`);
+  } else if (q.topic === 'restart') {
     body = btn('A', q.opts[0], 'Yes', 'data-rate="1"', `Yes: the count starts again at ${(+q.restart).toFixed(1)} s (drag the pink R to fix it)`)
       + btn('B', q.opts[0], 'No', 'data-rate="1"', 'No: the count runs straight through');
   } else if (q.topic === 'tempo') {
     const alt = q.alt === 'half' ? q.bpm / 2 : q.bpm * 2, ra = q.alt === 'half' ? 0.5 : 2;
-    body = btn('A', q.opts[0], 'A', 'data-rate="1"', `A: ${q.bpm.toFixed(0)} BPM`)
-      + btn('B', q.opts[0], 'B', `data-rate="${ra}"`, `B: ${alt.toFixed(0)} BPM`);
-  } else {
-    body = (q.keys || []).map((k) => `<button class="tb qkey" data-qkey="${esc(k)}">${esc(k)}${q.happy ? (/m$/.test(k) ? ' · moody' : ' · happy') : ''}</button>`).join('') + '<span class="mut">Space plays the song</span>';
-  }
-  return `<div class="qask">${learn}${head}${body}${hint}</div>`;
+    body = btn('A', q.opts[0], q.bpm.toFixed(0), 'data-rate="1"', `${q.bpm.toFixed(0)} BPM`) + btn('B', q.opts[0], alt.toFixed(0), `data-rate="${ra}"`, `${alt.toFixed(0)} BPM`);
+  } else body = (q.keys || []).map((k) => `<button class="tb qkey" data-qkey="${esc(k)}" title="${q.happy ? (/m$/.test(k) ? 'moody (minor)' : 'happy (major)') : esc(k)}">${esc(k)}</button>`).join('');
+  return `<span class="qask">${qPos(q)}<b title="${esc(tip)}" style="cursor:help">${esc(short)}</b>${body}</span>`;
 }
 function qPlay(t, rate) {
   clearTimeout(S.qTimer); const was = S.click; S.clickRate = rate || 1; if (rate) S.click = true;
   play('ful', t); const dur = Math.max(1, secAt(beatAt(t) + 16) - t);
   S.qTimer = setTimeout(() => { stop(); S.clickRate = 1; S.clickBar = 0; S.click = was; }, dur * 1000);
 }
-async function qAnswer(pick, value, q = S.q) {
+async function qAnswer(pick, value, q = S.q, say) {
   const r = await api('/api/questions/answer', { rel: q.rel, pick, value, prefix: qPrefix(), topic: q.topic });
   if (r.error) return toast(r.error, 5000);
   if (!q.answered && q.topic !== 'key') q.answered_in_type = (q.answered_in_type || 0) + 1; // the dots fill at once
-  q.answered = { pick }; q.left = (r.left || []).length; if (S.song === q.rel) { S.qSeq = (S.qSeq || 0) + 1; S.q = q; } // a reload still on its way would show the old question again
+  q.answered = { pick, say: say || qSay(q, pick), what: { drop: 'Drop', section: 'Section', tempo: 'Tempo', meter: 'Count', restart: '1 moved', key: 'Key' }[q.topic] }; q.left = (r.left || []).length; if (S.song === q.rel) { S.qSeq = (S.qSeq || 0) + 1; S.q = q; } // a reload still on its way would show the old question again
   const x = trayOf(q.rel); if (x) x.asked = [...new Set([...(x.asked || []), q.topic])];
   if (r.learning) S.qLearning = r.learning;
   if (((q.topic === 'meter' && pick !== 'A') || q.topic === 'restart') && S.song === q.rel) await openSong(q.rel, true);  // re-gridded at the felt beat, or re-found in 3
   qSlot(); S.trayKey = null; renderTray();
 }
+function qSay(q, pick) {
+  if (q.topic === 'tempo') return (pick === 'B' ? (q.alt === 'half' ? q.bpm / 2 : q.bpm * 2) : q.bpm).toFixed(0) + ' BPM';
+  if (q.topic === 'meter') return { A: 'in 4', B: 'slow 12/8', C: 'waltz in 3' }[pick] || pick;
+  if (q.topic === 'restart') return pick === 'A' ? 'yes' : 'no'; return pick; }
 async function qEnter() { // Enter: no pick yet = A (the app's guess); then the song's next question, or confirm + next song
   const q = S.q; if (!q) return;
-  if (!q.answered) { const b = document.querySelector('.qpick[data-k="A"]'), k = document.querySelector('.qkey'); if (b) { b.click(); await new Promise((r) => setTimeout(r, 400)); } else if (k) return toast('Pick the key first.'); }
+  if (!q.answered && (q.topic === 'drop' || q.topic === 'section')) { // ADR 0081 item 6: whatever is on the song is the answer
+    const v = qMarkT(q), i = (q.opts || []).findIndex((t) => Math.abs(+t - v) < 0.05), d = (beatAt(v) - beatAt(+q.opts[0])) / barLen(), nb = Math.round(Math.abs(d));
+    const say = Math.abs(d) < 0.25 ? 'kept' : `moved ${Math.abs(d) < 1 ? 'less than a bar' : nb + ' bar' + (nb === 1 ? '' : 's')} ${d > 0 ? 'later' : 'earlier'}`;
+    await qAnswer(i >= 0 ? 'ABC'[i] : 'drag', v, q, say); }
+  else if (!q.answered) { const b = document.querySelector('.qpick[data-k="A"]'), k = document.querySelector('.qkey'); if (b) { b._pick = true; b.click(); await new Promise((r) => setTimeout(r, 400)); } else if (k) return toast('Pick the key first.'); }
   if (S.q && S.q.left) { await loadQ(q.rel); return reviewStart(q.rel); }
   $('#nextbtn') && $('#nextbtn').click();
 }
@@ -621,7 +624,41 @@ async function fixWait() {
 function fixMove(c) { const what = c.topic === 'section' ? 'Section' : 'Drop', u = (v) => (typeof v === 'number' ? v.toFixed(2) + ' s' : v);
   if (c.old == null) return `${what} added`; if (c.bars == null) return `${u(c.old)} → ${u(c.new)}${c.unit ? ' ' + c.unit : ''}`;
   const b = Math.abs(c.bars), n = b < 1 ? 'less than a bar' : `${Math.round(b)} bar${Math.round(b) === 1 ? '' : 's'}`; return `${what} ${n} ${c.bars > 0 ? 'later' : 'earlier'}`; }
-function fixClose() { const o = $('#fixtray'); o.style.display = 'none'; o.onclick = null; S.fixOpen = null; S.fixMap = null; if (S.lfilter === 'fix') S.lfilter = S.lfilterPrev || 'answer'; S.trayKey = null; renderTray(); fitCols(); drawMinis(); if (S.full) draw(); }
+// ADR 0081: the learn tray is always open. Folder status on top; then what to answer next, the type being learned and
+// what it has noticed so far. At 5 answers of a type it becomes the Fix them box (fixBox). Song names open the song.
+function learnTray() {
+  const o = $('#fixtray'); if (!o || S.fixOpen) return;
+  const lib = S.lib || [], st = lib.map((d) => songState(trayOf(d.rel))), n = (k) => st.filter((x) => x === k).length;
+  const sn = (rel) => { const d = lib.find((y) => y.rel === rel); return d && d.artist ? `${d.artist} – ${d.title}` : qName(rel); };
+  const link = (rel, txt) => `<a href="#" class="trsong" data-rel="${esc(rel)}" title="Open it in the waveform">${esc(txt || sn(rel))}</a>`;
+  let h = '';
+  if (!S.folder) h = '<div class="mut">Pick a folder on the left.</div>';
+  else {
+    const bad = n('failed') + n('damaged'), parts = [`${lib.length.toLocaleString()} song${lib.length === 1 ? '' : 's'}`];
+    if (n('ready')) parts.push(`${n('ready')} confirmed`); if (n('answer')) parts.push(`<span style="color:#ffb84d">${n('answer')} to answer</span>`);
+    if (n('easy')) parts.push(`${n('easy')} easy`); if (n('waiting') + n('running')) parts.push(`${n('waiting') + n('running')} waiting`);
+    if (bad) parts.push(`<a href="#" id="trprob" title="Show them (Problems tab)">${bad} to replace</a>`);
+    h += `<div class="trstat">${parts.join(' · ')}</div>`;
+    const ix = Object.fromEntries(((S.qs && S.qs.order) || []).map((r, i) => [r, i])), todo = lib.filter((d, i) => st[i] === 'answer').sort((a, b) => (ix[a.rel] ?? 1e9) - (ix[b.rel] ?? 1e9));
+    const nx = todo.find((d) => d.rel !== S.song) || todo[0];
+    if (todo.length) {
+      h += `<div class="trsec"><div style="color:#ffb84d;font-size:13px">${todo.length} song${todo.length === 1 ? '' : 's'} to answer</div>${nx ? `<div>Next: ${link(nx.rel)}</div>` : ''}</div>`;
+      const T = (S.qs && S.qs.types) || {}, cur = S.q && S.q.rel === S.song ? S.qs && S.qs.tk && S.qs.tk[S.song] : S.qs && S.qs.tk && nx && S.qs.tk[nx.rel], y = cur && T[cur];
+      if (y && !/:key$/.test(cur)) { const per = 5, got = Math.max(0, Math.min(per, (y.answered || 0) - ((y.next_at || per) - per))), lab = String(y.label || '').replace(/ songs? · /, ' · ');
+        h += `<div class="trsec"><div>Learning <b>${esc(lab)}</b></div><div><span class="trdots">${'<i class="on"></i>'.repeat(got)}${'<i></i>'.repeat(per - got)}</span> <span class="mut">${per - got} more answer${per - got === 1 ? '' : 's'}</span></div>`;
+        const pk = (y.picks || []).slice(-got); if (got && pk.length) { const kept = pk.filter(([, p]) => p === 'A').length, top = /:tempo$/.test(cur) ? 'the first tempo' : /:meter$/.test(cur) ? 'in 4' : "the app's guess";
+          h += `<div class="mut" style="margin-top:4px">So far you kept ${top} ${kept} of ${pk.length}${kept < pk.length ? `, chose your own ${pk.length - kept}` : ''}:</div>` + pk.map(([r, p]) => `<div>${link(r)} <span class="mut">${p === 'A' ? 'kept' : p === 'drag' ? 'moved' : esc(p)}</span></div>`).join(''); }
+        h += '<div class="mut" style="margin-top:4px">At 5 answers it shows what it learned and which songs it would fix.</div></div>'; }
+      if (S.fixHidden && T[S.fixHidden] && T[S.fixHidden].status === 'result') h += '<div class="trsec"><a href="#" id="trseefix">See what it learned</a></div>';
+    } else if (n('waiting')) h += '<div class="trsec mut">Start extracting runs the waiting songs (or tick songs to run just those).</div>';
+    else if (lib.length) h += '<div class="trsec mut">Nothing to answer in this folder.</div>';
+  }
+  if (h === S.learnKey) return; S.learnKey = h; o.innerHTML = h;
+  o.onclick = async (e) => { const a = e.target.closest('.trsong'); if (a) { e.preventDefault(); if (S.pv) pvStop(); setLibSel(a.dataset.rel); return openSong(a.dataset.rel); }
+    if (e.target.closest('#trprob')) { e.preventDefault(); S.lfilter = 'problems'; S.trayKey = null; return renderTray(); }
+    if (e.target.closest('#trseefix')) { e.preventDefault(); const k = S.fixHidden; S.fixHidden = null; return fixBox(k); } };
+}
+function fixClose() { const o = $('#fixtray'); o.onclick = null; S.fixOpen = null; S.learnKey = null; S.fixMap = null; if (S.lfilter === 'fix') S.lfilter = S.lfilterPrev || 'answer'; S.trayKey = null; renderTray(); learnTray(); fitCols(); drawMinis(); if (S.full) draw(); }
 function fixBox(tk, then) {
   const y = S.qs.types[tk], x = y.result || {}, unit = (v) => v == null ? '–' : typeof v === 'number' && x.topic !== 'tempo' ? v.toFixed(2) + ' s' : v + (x.topic === 'tempo' ? ' BPM' : '');
   const what = x.topic === 'section' ? 'Section' : 'Drop', timed = x.topic === 'drop' || x.topic === 'section';
@@ -639,7 +676,7 @@ function fixBox(tk, then) {
     const tip = typeof c.old === 'number' ? `${unit(c.old)} → ${unit(c.new)}` : '';
     return hd + `<div class="fxrow" style="display:flex;flex-wrap:wrap;gap:2px 6px;align-items:center;padding:3px 0;border-top:1px solid #2e2e2e;${picks.has(i) ? '' : 'opacity:.7'}"><a href="#" class="fxopen" data-rel="${esc(c.rel)}" title="Open it in the waveform (green flag = where Fix them puts it)" style="flex:1 0 100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:inherit;text-decoration:none">${esc(qName(c.rel))}</a><span class="mut" style="flex:1" title="${tip}">${esc(mv(c))}</span>${picks.has(i) && typeof c.old === 'number' && x.topic !== 'tempo' ? `<button class="tb fxp" data-rel="${esc(c.rel)}" data-t="${c.old}" title="Hear it where it is now (${unit(c.old)})">▶ Now</button><button class="tb fxp go" data-rel="${esc(c.rel)}" data-t="${c.new}" title="Hear where it would go (${unit(c.new)})">▶ Fixed</button>` : picks.has(i) ? `<button class="tb fxp" data-rel="${esc(c.rel)}" title="Hear the song">▶</button>` : ''}</div>`; }).join('');
   // Andy 01:57: a tray at the right of the library, only while a fix is ready; it never stops the answering
-  const o = $('#fixtray'), dg = o; o.style.display = 'block'; S.fixOpen = tk;
+  const o = $('#fixtray'), dg = o; S.fixOpen = tk;
   dg.innerHTML = `<div>
     <h3><span>Learned: ${esc(String(y.label || '').replace(/ songs? · /, ' · '))}</span><button class="tb" id="fxhide" title="Hide (it comes back with See what it learned)" aria-label="Hide">✕</button></h3><div>${esc(String(x.said || '').replace(/^for [^:]+:\s*/i, '').replace(/^./, (c) => c.toUpperCase()))}</div>${helps}
     <div style="margin:10px 0 4px"><b>${ch.length}</b> song${ch.length === 1 ? '' : 's'} would change. Compare a few with ▶ Now / ▶ Fixed.</div>
@@ -662,8 +699,6 @@ function fixBox(tk, then) {
 document.addEventListener('click', async (e) => {
   const t = e.target;
   if (!S.q) return;
-  if (t.closest('#qneither')) { S.qNeither++; if (S.q.opts.length > 2 && S.qNeither === 1) qPlay(S.q.opts[2]); qSlot(); return; }
-  if (t.closest('#qdrag')) { const q0 = S.q, m = M(), sec = S.edit.section || m.section; await qAnswer('drag', q0.topic === 'drop' ? dropTime() : Array.isArray(sec) ? sec[1] : sec, q0); return; }
   const kq = t.closest('.qkey'); if (kq) { const q0 = S.q; await api('/api/song/key', { rel: S.song, key: kq.dataset.qkey }); await qAnswer(kq.dataset.qkey, kq.dataset.qkey, q0); return openSong(S.song, true); }
   const pk = t.closest('.qpick'); if (!pk) return;
   if (!e.metaKey && !e.ctrlKey && !pk._pick) { S.qHeard = pk.dataset.k; qSlot(); // Andy 23:01: a tap only plays it; Cmd picks
@@ -684,7 +719,7 @@ function reviewChoices() { const x = trayOf(S.song); return unsure(x) ? ((x.choi
 function reviewPlay(t) { stop(); clearTimeout(S.qTimer); if (!S.click) { S.click = true; S.clickAuto = true; showClick(); } play('ful', Math.max(0, secAt(beatAt(t) - 4))); }
 function reviewStart(rel) {
   if (S.song !== rel || !S.full || S.playing || (S.fixMap && S.fixMap[rel])) return; // opened from the fix tray: stay on its two spots, ▶ Now / ▶ Fixed play them
-  if (S.q && !S.q.answered && S.q.opts && S.q.topic !== 'tempo' && S.q.topic !== 'meter') return reviewPlay(S.q.opts[0]);
+  if (S.q && !S.q.answered && S.q.opts && (S.q.topic === 'drop' || S.q.topic === 'section')) return reviewPlay(qMarkT(S.q));
   const c = reviewChoices(); if (c.length && !S.q) reviewPlay(dropTime());
 }
 addEventListener('keydown', (e) => {
@@ -700,8 +735,8 @@ addEventListener('keydown', async (e) => {
     if (!['1', '2', '3'].includes(k) || S.q.answered) return;
     e.preventDefault(); const i = +k - 1;
     if (S.q.topic === 'key') { const b = document.querySelectorAll('.qkey')[i]; if (b) b.click(); return; }
+    if (S.q.topic === 'drop' || S.q.topic === 'section') { const t = i === 0 ? qMarkT(S.q) : (qFlags()[i - 1] || [])[1]; if (t != null) reviewPlay(t); return; }
     const b = document.querySelector(`.qpick[data-k="${'ABC'[i]}"]`);
-    if (!b && i === 2) { const n = $('#qneither'); if (n) n.click(); return; } // 3 = Neither
     if (b) b.click(); return;
   }
   const c = reviewChoices();
@@ -1164,7 +1199,7 @@ function buildTrack() {
     <div class="kf" title="${esc(kc.why)} · Keysh ${(+kc.conf).toFixed(2)} sure · ${Math.round(kc.share * 100)}% of the song · feels ${kc.major_p >= 0.5 ? 'major' : 'minor'} ${(+kc.major_p).toFixed(2)}">Space to listen · happy = major, sad = minor</div></div>` : '';
   const keybar = '';  // the song's question lives in the footer row (Andy 22:24: no empty strip, no jump)
   $('#track').innerHTML = `${keybar}<div id="songbar">
-    <span class="nm" title="${esc(i.name)}">${esc(songTitle(i.name))}</span><span id="trslot" class="grp"></span>
+    <button class="tb" id="lockbtn" title="Lock this song (L)" aria-pressed="false">${lockSvg(false)}</button><span class="nm" title="${esc(i.name)}">${esc(songTitle(i.name))}</span><span id="trslot" class="grp"></span>
     <span class="grp">
       ${i.key ? `<span style="position:relative;display:inline-flex">${keypop}<button class="tb q ${keyAsk && !S.keyShut ? 'on' : ''}" id="keybtn" title="${kc ? 'Key used in names and tags. Click to see the key check and change it' : 'Key from Mixed In Key (no key check yet)'}" ${kc ? '' : 'disabled'}>${esc(i.key)}${mk.key_by_andy ? ' ✓' : ''}</button></span>` : ''}
       <span id="tempotxt" class="mut"></span>
@@ -1176,10 +1211,9 @@ function buildTrack() {
     </span>
     <span id="seltxt" class="mut" style="font-size:11px"></span>
     <span class="sbside right">${i.warp ? '' : `<span class="mut">${i.suggested ? 'No grid saved yet · Drop suggested' : 'No grid saved yet'}</span>`}
-    <span id="qslot">${qBarHtml()}</span>
     <span class="grp">
-      <button class="tb" id="lockbtn" title="Lock this song (L)" aria-pressed="false">${lockSvg(false)}</button><span id="savewrap" style="position:relative;margin-left:6px"><button class="tb go" id="savebtn">Save</button><button class="tb go" id="savemenu" aria-expanded="false" title="What changed, and Revert">▾</button><div id="chglist"></div></span><button class="tb" id="nextbtn" title="Confirm &amp; next: confirm this song (only this song) and open the next one to answer (Enter)">Confirm ›</button>
-    </span>
+      <span id="savewrap" style="position:relative;margin-left:6px"><button class="tb go" id="savebtn">Save</button><button class="tb go" id="savemenu" aria-expanded="false" title="What changed, and Revert">▾</button><div id="chglist"></div></span></span>
+    <span id="qstrip" class="${S.q && S.q.rel === i.rel ? (S.q.answered ? 'done' : 'ask') : ''}"><span id="qslot">${qBarHtml()}</span><button class="tb" id="nextbtn" title="Confirm &amp; next: confirm this song (only this song) and open the next one to answer (Enter)">Confirm ›</button></span>
     ${i.beats_error ? `<span style="color:#ff9b9b">Beats: ${esc(i.beats_error)}</span>` : ''}</span>
     </div>
     <div id="tbody"><div id="stemcol"></div><div id="wavewrap"><div id="ruler" title="Click to set the play point"></div><div id="clipm" title="Each clip's Start ▷ and End ◁, one row per stem. Click a flag to show and play that stem; drag to move (whole beats)."></div><canvas id="cv" tabindex="0" aria-label="Waveform. Double-click in the marker lane at the top adds a warp marker; drag an orange tab to warp; Delete removes it."></canvas></div></div>`;
@@ -1500,7 +1534,7 @@ function clipTags() { return ['ful'].concat((S.info.stems || []).filter((s) => s
 function clipMarks() { return [{ id: 'start', label: `Start (${S.clip})`, at: clipStart(S.clip) }, { id: 'end', label: `End (${S.clip})`, at: clipEnd(S.clip) }];
 }
 function qFlags() { const q = S.q; if (!q || q.rel !== S.song || q.answered || !(q.topic === 'drop' || q.topic === 'section')) return [];
-  return q.opts.slice(0, Math.min(q.opts.length, S.qNeither ? 3 : 2)).map((t, k) => ['ABC'[k], +t]); }
+  const at = qMarkT(q); return q.opts.slice(0, 2).map((t, k) => ['ABC'[k], +t]).filter(([, t]) => Math.abs(t - at) > 0.05); }
 function restartDrag(e) { // drag the pink Restart marker along the beats (Live-style); saved when let go
   if (isLocked()) return toast('This song is locked. Unlock it (padlock or L) to change it.', 3000);
   const cv = $('#cv'), mv = (ev) => { creepDrag(ev, mv); const r = cv.getBoundingClientRect(); S.rstDrag = secAt(Math.round(xToBeat(ev.clientX))); draw(); };
@@ -1512,7 +1546,7 @@ function onWavePointer(e) {
   const cv = $('#cv'), r = cv.getBoundingClientRect(), w = r.width, x = e.clientX - r.left, y = e.clientY - r.top;
   { const rt = restartT(); if (e.button === 0 && rt != null && y >= 24 && y <= 46 && Math.abs(x - beatToX(Math.round(beatAt(rt)), w) - 8) <= 10) { e.preventDefault(); return restartDrag(e); } }
   { const f = e.button === 0 && y >= 24 && y <= 46 && qFlags().find(([, t]) => x >= beatToX(beatAt(t), w) - 2 && x <= beatToX(beatAt(t), w) + 18);
-    if (f) { e.preventDefault(); const b = document.querySelector(`#qslot .qpick[data-k="${f[0]}"]`); if (b) b.click(); return; } } // a flag plays and picks, like its button
+    if (f) { e.preventDefault(); return reviewPlay(f[1]); } } // the faint other guess: a click hears it (drag the marker there to take it)
   const rh = y > r.height - 18 ? regionAt(x, w) : null, nearWarp = S.warp && S.warp.some((m) => Math.abs(beatToX(m[0], w) - x) < 7 && y < 24);
   if (rh && e.button === 0 && !nearWarp) { // an edge, or the name tab (moves it)
     const [g, edge] = rh, loop = g.id[0] !== 'f', bl = barLen(), start = xToBeat(e.clientX); let id = g.id;
@@ -1859,9 +1893,8 @@ function draw() {
       g.font = '700 11px system-ui'; const tw = g.measureText('Fixed').width + 10; g.fillStyle = '#4cd964'; g.beginPath(); g.moveTo(x, 26); g.lineTo(x + tw, 26); g.lineTo(x + tw, 40); g.lineTo(x, 44); g.closePath(); g.fill(); g.fillStyle = '#111'; g.fillText('Fixed', x + 5, 38); } } }
   // the open question's guesses as lettered flags on the wave (Andy 22:43): A, B (and C after Neither)
   for (const [k, t] of qFlags()) { const x = Math.round(beatToX(beatAt(t), W)) + .5; if (x < -10 || x > W + 10) continue;
-    g.strokeStyle = '#ffd27a'; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); g.setLineDash([]);
-    g.fillStyle = '#ffd27a'; g.beginPath(); g.moveTo(x, 26); g.lineTo(x + 16, 26); g.lineTo(x + 16, 40); g.lineTo(x, 44); g.closePath(); g.fill();
-    g.fillStyle = '#111'; g.font = '700 11px system-ui'; g.fillText(k, x + 4, 38); }
+    g.globalAlpha = 0.45; g.strokeStyle = '#ffd27a'; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); g.setLineDash([]);
+    g.fillStyle = '#ffd27a'; g.beginPath(); g.moveTo(x, 26); g.lineTo(x + 12, 26); g.lineTo(x + 12, 40); g.lineTo(x, 44); g.closePath(); g.fill(); g.globalAlpha = 1; }
   // warp markers (yellow dots on the centre line) + stretch shading
   if (S.warp) {
     const w = S.warp, avg = (w[w.length - 1][1] - w[0][1]) / ((w[w.length - 1][0] - w[0][0]) || 1);
@@ -2267,7 +2300,7 @@ function changeList() {
     const ab = new Map(a.map((m) => [key(m), m[0]])), mv = b.filter((m) => ab.has(key(m)) && Math.abs(ab.get(key(m)) - m[0]) > 0.0005).length;
     const n = (k, w) => `${k} warp marker${k > 1 ? 's' : ''} ${w}`;
     if (add) out.push(n(add, 'added')); if (del) out.push(n(del, 'removed')); if (mv && !(e.drop !== undefined)) out.push(n(mv, 'moved')); }
-  if (e.section !== undefined) out.push(e.section ? `Section at bar ${fmtBeat(e.section[0])}` : 'Section label removed');
+  if (e.section !== undefined && e.section !== S.qGuessSec) out.push(e.section ? `Section at bar ${fmtBeat(e.section[0])}` : 'Section label removed');
   if (e.intro !== undefined || e.intro_time !== undefined) out.push(e.intro === 'none' ? 'Intro/Pickup label removed' : `${e.intro === 'pickup' ? 'Pickup' : 'Intro'} at ${e.intro_time != null && S.warp ? 'bar ' + fmtBeat(beatAt(e.intro_time)) : sec(e.intro_time)}`);
   if (e.half === true) out.push('Tempo ÷2 (re-grid on save)'); else if (e.half === false) out.push('Tempo ×2 (re-grid on save)');
   else if (e.regrid) out.push('Grid rebuilt on save');
