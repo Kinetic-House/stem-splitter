@@ -259,6 +259,17 @@ class H(BaseHTTPRequestHandler):
                 elif f_ in ("straight", "swung"):
                     E.save_mark(s_, meter="4")
                 self._json({"ok": True, "feels": E.FEELS, "recount": recount})
+            elif u.path == "/api/song/notes":  # Andy 07:14: notes on the song or any marker, kept with his answers
+                s_ = E.rel_to_path(body["rel"])
+                cur = dict((E.load_marks(s_.parent).get(s_.stem) or {}).get("notes") or {})
+                for k, v in (body.get("notes") or {}).items():
+                    v = (v or "").strip()[:500]
+                    if v:
+                        cur[str(k)[:20]] = v
+                    else:
+                        cur.pop(str(k)[:20], None)
+                E.save_mark(s_, notes=cur or None)
+                self._json({"ok": True, "notes": cur})
             elif u.path == "/api/song/intro":  # Andy 06:37: he notes what kind of intro a song has (and a free note)
                 s_ = E.rel_to_path(body["rel"]); k_ = body.get("kind")
                 if k_ is not None and k_ not in E.INTRO_KINDS:

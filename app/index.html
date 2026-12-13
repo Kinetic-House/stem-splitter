@@ -93,7 +93,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #wavewrap{flex:1 1 auto;order:1;position:relative;min-width:0;display:flex;flex-direction:column}
 #chglist{display:none;position:absolute;right:0;top:30px;z-index:50;background:#2b2b2b;border:1px solid #555;border-radius:4px;padding:8px 10px;min-width:240px;font-size:12px;color:#ddd;white-space:nowrap;box-shadow:0 4px 14px #0008}
 #chglist.open{display:block}#chglist div{padding:2px 0}#chglist b{display:block;margin-bottom:4px;color:#fff}
-#savewrap{display:inline-flex;visibility:hidden}#savewrap.on{visibility:visible}#nextbtn{display:none;margin-left:0}#songbar>#qstrip{flex:0 0 auto;margin:0 8px}#feelbtn,#typebtn,#introkbtn,.sbside.left>span:has(#typebtn),#trslot{flex:0 0 auto}#songbar .sbside.left>.mut{flex:0 0 auto}#qstrip{display:inline-flex;align-items:center;gap:0;border-radius:6px;border:1px solid transparent;padding:2px 3px;min-width:0}#qstrip.ask{background:#3a3424;border-color:#6b5a2e}#qstrip.done{background:#2c2c2c;border-color:#444}#qslot:not(:empty)+#nextbtn.on{margin-left:8px;position:relative}#qslot:not(:empty)+#nextbtn.on::before{content:'';position:absolute;left:-5px;top:3px;bottom:3px;width:1px;background:#6b5a2e}.qof{color:#a3a3a3}.qask.done{color:#bbb}.qask.done b{color:#ddd}#nextbtn.on{display:inline-block;background:transparent;color:#ffa529;box-shadow:inset 0 0 0 1px #ffa529}#nextbtn.on:hover{background:rgba(255,165,41,.14)}#savewrap #savebtn{border-radius:4px 0 0 4px}#savewrap #savemenu{border-radius:0 4px 4px 0;margin-left:1px;padding:0 5px}
+#savewrap{display:inline-flex;visibility:hidden}#savewrap.on{visibility:visible}#nextbtn{display:none;margin-left:0}#songbar>#qstrip{flex:0 0 auto;margin:0 8px}#feelbtn,#typebtn,#introkbtn,#notesbtn,.sbside.left>span:has(#typebtn),#trslot{flex:0 0 auto}#songbar .sbside.left>.mut{flex:0 0 auto}#qstrip{display:inline-flex;align-items:center;gap:0;border-radius:6px;border:1px solid transparent;padding:2px 3px;min-width:0}#qstrip.ask{background:#3a3424;border-color:#6b5a2e}#qstrip.done{background:#2c2c2c;border-color:#444}#qslot:not(:empty)+#nextbtn.on{margin-left:8px;position:relative}#qslot:not(:empty)+#nextbtn.on::before{content:'';position:absolute;left:-5px;top:3px;bottom:3px;width:1px;background:#6b5a2e}.qof{color:#a3a3a3}.qask.done{color:#bbb}.qask.done b{color:#ddd}#nextbtn.on{display:inline-block;background:transparent;color:#ffa529;box-shadow:inset 0 0 0 1px #ffa529}#nextbtn.on:hover{background:rgba(255,165,41,.14)}#savewrap #savebtn{border-radius:4px 0 0 4px}#savewrap #savemenu{border-radius:0 4px 4px 0;margin-left:1px;padding:0 5px}
 #chglist #revertbtn{margin-top:8px;width:100%}
 /* transport in Live 12's style: plain white glyphs on the grey bar, Play lights green while playing */
 .transport{display:inline-flex;gap:2px;background:none;padding:0;border-radius:3px}
@@ -525,6 +525,22 @@ async function pickIntroKind(b) { const mk = S.info.mark || (S.info.mark = {}), 
     try { await api('/api/song/intro', body); if (body.kind) mk.intro_kind = body.kind; mk.intro_note = note.trim() || null;
       if (S.song === rel) b.outerHTML = introKindBtn().replace(/^<span[^>]*>·<\/span>/, '');
       toast(body.kind ? `Intro: ${INTRO_KINDS[body.kind]}${mk.intro_note ? ' (note saved)' : ''}` : 'Note saved'); } catch (y) { toast(y.message); } }; }
+// Andy 07:14: a note on the song, or on any marker it has (kept with his answers, so the finders can learn from them)
+function notesBtn() { if (!S.info) return ''; const n = (S.info.mark || {}).notes || {}, k = Object.keys(n).length;
+  return `<button class="tb q" id="notesbtn" title="${k ? esc(Object.entries(n).map(([a, v]) => a + ': ' + v).join('\n')) : 'Add a note about the song or any marker'}">✎ Notes${k ? ' (' + k + ')' : ''}</button>`; }
+function noteTargets() { const m = M(), t = [['song', 'Song']]; t.push(['drop', 'Drop']);
+  if (introBeat() != null) t.push(['intro', 'Intro']); if (pickupBeat() != null) t.push(['pickup', 'Pickup']); if (m.section) t.push(['section', 'Section']);
+  for (const g of regions()) t.push([g.id, ({ secA: 'loop1', secB: 'loop2' })[g.id] || (g.id[0] === 'f' ? 'Fill ' + g.id.slice(1) : g.id)]);
+  const n = m.notes || {}; for (const k of Object.keys(n)) if (!t.some((x) => x[0] === k)) t.push([k, k]); return t; }
+function pickNotes(b) { const mk = S.info.mark || (S.info.mark = {}), n = mk.notes || {}, m = $('#ctx'), rel = S.song;
+  const inp = 'style="width:280px;background:#1e1e1e;color:#eee;border:1px solid #555;border-radius:3px;padding:3px 5px"';
+  m.innerHTML = '<div class="ctxh">Notes</div>' + noteTargets().map(([k, l]) => `<label style="display:flex;gap:8px;align-items:center;padding:3px 8px"><span style="width:64px;color:#aaa">${esc(l)}</span><input data-nk="${esc(k)}" ${inp} value="${esc(n[k] || '')}" placeholder="${k === 'song' ? 'anything about the song' : 'about this marker'}"></label>`).join('') + '<button data-nsave="1">Save notes</button>';
+  const r = b.getBoundingClientRect(); m.style.left = Math.min(r.left, innerWidth - 400) + 'px'; m.style.top = r.bottom + 4 + 'px'; m.style.display = 'block';
+  const save = async () => { const notes = {}; m.querySelectorAll('[data-nk]').forEach((i) => { notes[i.dataset.nk] = i.value; }); m.style.display = 'none'; m.onclick = null;
+    try { const res = await api('/api/song/notes', { rel, notes }); mk.notes = res.notes; if (S.song === rel) { const nb = $('#notesbtn'); if (nb) nb.outerHTML = notesBtn(); } toast('Notes saved'); } catch (y) { toast(y.message); } };
+  m.querySelectorAll('[data-nk]').forEach((i) => i.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') save(); if (e.key === 'Escape') m.style.display = 'none'; }));
+  const first = m.querySelector('[data-nk]'); if (first) first.focus();
+  m.onclick = (e) => { if (e.target.closest('[data-nsave]')) save(); }; }
 async function pickType(b) { const x = trayOf(S.song), cur = x && x.opening, m = $('#ctx');
   m.innerHTML = '<div class="ctxh">How does it start?</div>' + Object.entries(START_TYPES).map(([k, l]) => (k === Object.keys(START_MORE)[0] ? moreHead : '') + `<button data-ty="${k}">${k === cur ? '✓ ' : ''}${esc(l)}</button>`).join('');
   const r = b.getBoundingClientRect(); m.style.left = r.left + 'px'; m.style.top = r.bottom + 4 + 'px'; m.style.display = 'block';
@@ -1321,7 +1337,7 @@ function buildTrack() {
     <div class="kf" title="${esc(kc.why)} · Keysh ${(+kc.conf).toFixed(2)} sure · ${Math.round(kc.share * 100)}% of the song · feels ${kc.major_p >= 0.5 ? 'major' : 'minor'} ${(+kc.major_p).toFixed(2)}">Space to listen · happy = major, sad = minor</div></div>` : '';
   const keybar = '';  // the song's question lives in the footer row (Andy 22:24: no empty strip, no jump)
   $('#track').innerHTML = `${keybar}<div id="songbar">
-    <span class="sbside left"><button class="tb" id="lockbtn" title="Lock this song (L)" aria-pressed="false">${lockSvg(false)}</button><span class="nm" title="${esc(i.name)}">${esc(songTitle(i.name))}</span>${typeBtn(i.rel)}${feelBtn(i.rel)}${introKindBtn()}<span id="trslot" class="grp"></span>
+    <span class="sbside left"><button class="tb" id="lockbtn" title="Lock this song (L)" aria-pressed="false">${lockSvg(false)}</button><span class="nm" title="${esc(i.name)}">${esc(songTitle(i.name))}</span>${typeBtn(i.rel)}${feelBtn(i.rel)}${introKindBtn()}${notesBtn()}<span id="trslot" class="grp"></span>
     <span class="grp">
       ${i.key ? `<span style="position:relative;display:inline-flex">${keypop}<button class="tb q ${keyAsk && !S.keyShut ? 'on' : ''}" id="keybtn" title="${kc ? 'Key used in names and tags. Click to see the key check and change it' : 'Key from Mixed In Key (no key check yet)'}" ${kc ? '' : 'disabled'}>${esc(i.key)}${mk.key_by_andy ? ' ✓' : ''}</button></span>` : ''}
       <span id="tempotxt" class="mut"></span>
@@ -1462,6 +1478,7 @@ async function onSongbar(e) {
   if (b.id === 'typebtn') return pickType(b);
   if (b.id === 'feelbtn') return pickFeel(b);
   if (b.id === 'introkbtn') return pickIntroKind(b);
+  if (b.id === 'notesbtn') return pickNotes(b);
   if (b.id === 'keybtn') { const open = !!$('#keypop'); S.keyOpen = !open; S.keyShut = open; buildTrack(); draw(); return; }
   if (b.id === 'keyshut') { S.keyOpen = false; S.keyShut = true; buildTrack(); draw(); return; }
   if (b.id === 'savemenu') { const c = $('#chglist'), o = !c.classList.contains('open'); c.classList.toggle('open', o); b.setAttribute('aria-expanded', o); return; }
@@ -1801,7 +1818,7 @@ function onWaveMenu(e) {
     const lab = markLabel(k), dot = (v) => (lab === v ? '● ' : '○ ');
     const none = () => { if (lab === 'drop') return toast('A song always has a 1.1.1. Make another marker the Drop first.'); if (lab === 'section') { S.edit.section = null; S.dirty = true; draw(); updateHdr(); return; } if (lab === 'pickup') { S.edit.pickup_time = null; S.dirty = true; draw(); updateHdr(); } else if (lab) { S.edit.intro = 'none'; S.edit.intro_time = null; S.dirty = true; draw(); updateHdr(); } };
     const sw = (c) => `<span style="display:inline-block;width:9px;height:9px;margin:0 6px 0 2px;background:${c};border:1px solid #000;vertical-align:-1px"></span>`;
-    items.push([dot(null) + sw('#f5a142') + 'None (regular warp marker)', none], [dot('drop') + sw(LABC.drop) + 'Drop (1.1.1)', () => { set111(k); autoGrid(); }], [dot('intro') + sw(LABC.intro) + 'Intro', () => labelMarker(k, 'downbeat')], [dot('pickup') + sw(LABC.pickup) + 'Pickup', () => labelMarker(k, 'pickup')], [dot('section') + sw(LABC.section) + 'Section', () => labelSection(k)]);
+    items.push([dot(null) + sw('#f5a142') + 'None (regular warp marker)', none], [dot('drop') + sw(LABC.drop) + 'Drop (1.1.1)', () => { set111(k); autoGrid(); }], [dot('intro') + sw(LABC.intro) + 'Intro', () => labelMarker(k, 'downbeat')], [dot('pickup') + sw(LABC.pickup) + 'Pickup', () => labelMarker(k, 'pickup')], [dot('section') + sw(LABC.section) + 'Section', () => labelSection(k)], ['✎ Note…', () => { const nb = $('#notesbtn'); if (nb) setTimeout(() => pickNotes(nb), 0); }]);
     const mnu = $('#ctx'); mnu.innerHTML = items.map((it, i) => `<button data-i="${i}">${it[0]}</button>`).join('');
     mnu.style.display = 'block'; mnu.style.left = Math.min(e.clientX, innerWidth - 240) + 'px'; mnu.style.top = Math.min(e.clientY, innerHeight - mnu.offsetHeight - 8) + 'px';
     mnu.onclick = (ev) => { const b = ev.target.closest('button'); if (!b) return; mnu.style.display = 'none'; items[+b.dataset.i][1](); };

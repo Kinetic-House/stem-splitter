@@ -220,6 +220,7 @@ def fit_marks(full_path, beats, t_intro, t_drop, is_bar=True, drm_path=None, k_b
     return nb, down, f"re-tracked from {what} ({fp.fit_tempo(nb):.1f}; old grid didn't fit them) [marks]"
 
 
+LEAN_HALF_IN = ("New R&B", "Hip Hop")  # folders whose unclear tempos lean half-time (Andy 07:15)
 HALF_MARGIN = 0.3  # backbeat scores closer than this = the feel isn't clear -> the slower (half-time) level
 
 
@@ -262,8 +263,13 @@ def decide(full_path, beats, downs, bpm, drm_path=None):
     best = sc[0]
     # Andy 07:09: when the feel isn't clear, it still decides, leaning half-time ("usually R&B is halftime"; 5 of his
     # 6 New R&B re-tracks went to the slower level). No tempo question for half vs double any more.
-    close = [x for x in sc if best[0] - x[0] < HALF_MARGIN]
-    if len(close) > 1:
+    modern = any(k in str(full_path) for k in LEAN_HALF_IN)  # Andy 07:15: only modern R&B and Hip Hop lean half-time
+    close = [x for x in sc if best[0] - x[0] < HALF_MARGIN] if modern else []
+    oct_unsure = not modern and len(sc) > 1 and best[0] - sc[1][0] < 0.1 and not bpm and abs(np.log(sc[1][1] / best[1])) > 0.5
+    if not modern and len(sc) > 1 and best[0] - sc[1][0] < 0.1 and bpm:  # feel can't tell: the octave nearest the name
+        best = min(sc[:2], key=lambda x: abs(np.log(x[1] / bpm)))
+        notes.append(f"octave by name ({best[1]:.1f}, backbeat too close)")
+    elif len(close) > 1:
         slow = min(close, key=lambda x: x[1])
         if slow is not best:
             notes.append(f"half-time by default ({fp.fit_tempo(slow[2]):.1f}; backbeat {slow[0]:.2f} vs {best[0]:.2f} at {best[1]:.1f})")
@@ -287,8 +293,12 @@ def decide(full_path, beats, downs, bpm, drm_path=None):
         notes.append(f"one beat level through the song (tracker jumped at {jump[0]:.0f} s; now {tempo:.1f})")
     if bpm and not (any(abs(tempo / bpm / q - 1) <= 0.1 for q in (0.5, 1, 2)) or any(abs(tempo / bpm / q - 1) <= 0.05 for q in (2 / 3, 3 / 2, 4 / 3, 3 / 4))):
         return beats, downs, f"TEMPO MISMATCH: {tempo:.1f} vs name {bpm:g} (listen list)"
-    if bpm and any(abs(tempo / bpm / q - 1) <= 0.1 for q in (0.5, 2)):  # Andy 07:09: the feel decides half vs double, no question
-        notes.append(f"feel says {tempo:.1f}, name {bpm:g}")
+    if oct_unsure:  # Motown/soul/pop (Andy 07:15 kept these as before): can't tell half from double time -> ask
+        return beats, downs, f"TEMPO MISMATCH (half or double): {tempo:.1f} or {sc[1][1]:.1f}, backbeat too close (listen list)"
+    if bpm and any(abs(tempo / bpm / q - 1) <= 0.1 for q in (0.5, 2)):
+        if not modern:  # Andy 05:28: half-time beats vs the name -> ask, never Easy
+            return beats, downs, f"TEMPO MISMATCH (half or double): {tempo:.1f} vs name {bpm:g} (listen list)"
+        notes.append(f"feel says {tempo:.1f}, name {bpm:g}")  # Andy 07:09: modern R&B/Hip Hop: the feel decides
     if bpm and not notes and 0.9 <= tempo / bpm <= 1.1 and not 0.98 <= tempo / bpm <= 1.02:
         return beats, downs, f"TEMPO OFF {abs(tempo / bpm - 1) * 100:.1f}%: Beat This {tempo:.2f} vs name {bpm:g} (listen list)"
     return beats, downs, ("; ".join(notes) or f"tempo ok ({tempo:.2f}{', name ' + format(bpm, 'g') if bpm else ''})") + " [feel]"
