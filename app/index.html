@@ -2834,11 +2834,11 @@ const PUSH = (() => {
       return { lab: labs[x.i], col: PARTC[x.p.name] || '#ccc', lit: true, ring: Math.abs(x.p.b) < 0.01, now: on, tip: `${labs[x.i]}: tap = play from it (while held) · Record + tap = move its start here · Delete + tap = remove its start` }; }
     const stem = ROWS[r - 4];
     if (c === 0) return { lab: stem.toUpperCase(), col: TAGC[stem], lit: S.clip === stem, tip: `${stem}: show this stem (FUL = all)` };
-    const x = pp[c - 1]; if (!x) return { lab: '', col: '#333', lit: false };
+    const x = pp[c - 1]; if (!x) return { lab: '', col: '#2a2a2a', lit: true, off: true };
     const li = loopOn(stem, x.i), fl = stem === 'drm' ? fillOn(x.i) : null, labs = partLabels(parts());
     if (li >= 0) return { lab: (fl ? 'loop+fill' : 'loop'), col: fl ? '#ff2b2b' : TAGC[stem], lit: true, tip: `${stem} loop on ${labs[x.i]}: tap = play it · Record + tap = move it here · Delete + tap = remove` };
     if (fl) return { lab: 'fill', col: '#f2a0a0', lit: true, tip: `Fill into ${labs[x.i]}: tap = play it · Delete + tap = remove` };
-    return { lab: '', col: TAGC[stem], lit: false, tip: stem === 'drm' ? `Empty: tap = a drum loop on ${labs[x.i]} (or a fill into it when the playhead is in its last 2 bars before)` : `Empty: tap = a ${stem} loop on ${labs[x.i]}` };
+    return { lab: '', col: '#2a2a2a', lit: true, off: true, tip: stem === 'drm' ? `Empty: tap = a drum loop on ${labs[x.i]} (or a fill into it when the playhead is in its last 2 bars before)` : `Empty: tap = a ${stem} loop on ${labs[x.i]}` };
   }
   function html() {
     let h = `<div class="phd"><span class="mut">${esc(pushStatus())}</span><button class="tb" id="pushconn" title="Connect Ableton Push 2 over MIDI (Chrome). Press User on the Push to hand it to the app.">${P.out ? 'Reconnect' : 'Connect Push'}</button></div><div class="pgrid">`;
@@ -2957,7 +2957,7 @@ const PUSH = (() => {
     try { P.out.send([0xf0, 0x00, 0x21, 0x1d, 0x01, 0x01, 0x03, i, ...rgb.flatMap((x) => [x & 127, x >> 7]), 0, 0, 0xf7]); P.palDirty = true; } catch (x) { return 0; }
     return (pal[key] = i); }
   function leds() { if (!P.out) return; const sent = P.sent || (P.sent = {});
-    for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) { const x = cell(r, c), v = x ? palIdx(x.col, !x.lit) : 0, n = note(r, c); if (sent['n' + n] !== v) { P.out.send([0x90, n, v]); sent['n' + n] = v; } }
+    for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) { const x = cell(r, c), v = x && !x.off ? palIdx(x.col, !x.lit) : 0, n = note(r, c); if (sent['n' + n] !== v) { P.out.send([0x90, n, v]); sent['n' + n] = v; } }
     if (P.palDirty) { P.out.send([0xf0, 0x00, 0x21, 0x1d, 0x01, 0x01, 0x05, 0xf7]); P.palDirty = false; }
     const btn = { 85: S.playing ? 127 : 20, 9: S.click ? 127 : 20, 86: P.held.rec ? 127 : 20, 118: P.held.del ? 127 : 20, 48: 60, 119: 20, 44: 20, 45: 20, 46: 20, 47: 20, 62: 20, 63: 20, 54: 20, 55: 20, 116: 20, 117: 20, 3: 20, 111: 20, 29: 20 };
     for (const [cc, v] of Object.entries(btn)) if (sent['c' + cc] !== v) { P.out.send([0xb0, +cc, v]); sent['c' + cc] = v; }
