@@ -1341,7 +1341,7 @@ function buildTrack() {
     <span class="grp">
       ${i.key ? `<span style="position:relative;display:inline-flex">${keypop}<button class="tb q ${keyAsk && !S.keyShut ? 'on' : ''}" id="keybtn" title="${kc ? 'Key used in names and tags. Click to see the key check and change it' : 'Key from Mixed In Key (no key check yet)'}" ${kc ? '' : 'disabled'}>${esc(i.key)}${mk.key_by_andy ? ' ✓' : ''}</button></span>` : ''}
       <span id="tempotxt" class="mut"></span>
-      <span class="seg"><button class="tb q" id="halfbtn" title="Re-grid at half the tempo" aria-label="Half tempo">÷2</button><button class="tb q" id="dblbtn" title="Re-grid at the normal tempo" aria-label="Double tempo">×2</button></span>
+      <span class="seg"><button class="tb q" id="halfbtn" title="Re-grid at half the tempo" aria-label="Half tempo">÷2</button><button class="tb q" id="dblbtn" title="Re-grid at twice the tempo (every beat stays, one added between)" aria-label="Double tempo">×2</button></span>
       <span class="sep"></span>
       <span id="spantxt" class="mut"></span>
     </span>
@@ -1485,7 +1485,7 @@ async function onSongbar(e) {
   if (b.id === 'zfit') { if (S.zoomDragged) { S.zoomDragged = false; return; } S.zoomStack = (S.zoomStack || []).concat([[S.p0, S.span]]);
     if (S.selRange) zoomTo(S.selRange[0], S.selRange[1] - S.selRange[0]); else { const a = beatAt(0), z = beatAt(S.full.dur); zoomTo(a, z - a); } }
   if (b.id === 'halfbtn') { S.edit.half = true; S.edit.regrid = true; S.dirty = true; toast('Half time: Save song to re-grid.'); updateHdr(); }
-  if (b.id === 'dblbtn') { S.edit.half = false; S.edit.regrid = true; S.dirty = true; toast('Normal tempo: Save song to re-grid.'); updateHdr(); }
+  if (b.id === 'dblbtn') { if (S.edit.half === true) { delete S.edit.half; delete S.edit.regrid; S.dirty = Object.keys(S.edit).length > 0; toast('÷2 cancelled.'); } else { S.edit.double = true; S.edit.regrid = true; S.dirty = true; toast('Double tempo: Confirm or Save to re-grid at twice the tempo. Your markers keep their times.', 5000); } updateHdr(); }  // Andy 08:20: a real ×2
 }
 function followOn() { return true; } // Andy 03:41: Follow is always on, no button // Live 12's Follow, on by default, remembered app-wide (ADR 0079)
 function zoomTo(p0, span) { S.span = Math.max(0.125, Math.min(4000, span)); S.p0 = p0; draw(); }
@@ -2465,7 +2465,7 @@ function changeList() {
   if (e.section !== undefined && e.section !== S.qGuessSec) out.push(e.section ? `Section at bar ${fmtBeat(e.section[0])}` : 'Section label removed');
   if (e.pickup_time !== undefined) out.push(e.pickup_time == null ? 'Pickup label removed' : `Pickup at ${S.warp ? 'bar ' + fmtBeat(beatAt(e.pickup_time)) : sec(e.pickup_time)}`);
   if (e.intro !== undefined || e.intro_time !== undefined) out.push(e.intro === 'none' ? 'Intro label removed' : `Intro at ${e.intro_time != null && S.warp ? 'bar ' + fmtBeat(beatAt(e.intro_time)) : sec(e.intro_time)}`);
-  if (e.half === true) out.push('Tempo ÷2 (re-grid on save)'); else if (e.half === false) out.push('Tempo ×2 (re-grid on save)');
+  if (e.half === true) out.push('Tempo ÷2 (re-grid on save)'); else if (e.double) out.push('Tempo ×2 (re-grid on save)');
   else if (e.regrid) out.push('Grid rebuilt on save');
   const clipMoves = (k, w) => { if (!e[k]) return; const was = o[k] || {}; const t = Object.keys(e[k]).filter((x) => was[x] !== e[k][x]); if (t.length) out.push(`${w}: ${t.join(', ')}`); };
   clipMoves('starts', 'Clip Start moved'); clipMoves('ends', 'Clip End moved');

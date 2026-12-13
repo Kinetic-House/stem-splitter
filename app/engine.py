@@ -1803,6 +1803,17 @@ def _save_song(rel: str, edit: dict):
         grid_snapshot(song)
     if "drop" in edit:
         fields["drop"] = edit["drop"]
+    if edit.get("double"):  # Andy 08:20 ("Wait" is 176, not 88): a real ×2, every old beat stays a beat with one added between
+        import numpy as np
+        ob, od, onote = beats_for(song)
+        ob = np.asarray(ob, float)
+        fb = np.sort(np.concatenate([ob, (ob[:-1] + ob[1:]) / 2]))
+        store_beats(song, fb, od, f"tempo ×2 by Andy ({60 / float(np.median(np.diff(fb))):.2f}; was {onote})")
+        for k in ("intro_beat", "pickup_beat"):  # the same times, counted in the new (twice as many) beats
+            v = fields.get(k, before.get(k))
+            if v is not None:
+                fields[k] = float(v) * 2
+        edit["regrid"], edit["half"] = True, False
     if not edit.get("grid_only"):  # Andy 05:25: the instant grid rebuild after a Drop/Section move doesn't confirm
         fields["confirmed"] = True
         fields["locked"] = True  # Andy 23:52: Confirm also locks
