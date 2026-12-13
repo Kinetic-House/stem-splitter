@@ -388,6 +388,32 @@ def song_feel(x: dict, m: dict | None = None) -> str | None:
     return "straight"
 
 
+def check_songs(folder: str) -> list:
+    """ADR 0082 item 13 (default first): ONE check song per start type x feel in the open folder, played with the click.
+    A sure (Easy) song is picked first, so the default is tested where the app thinks it's right; a type with no Easy
+    song uses its first song to answer. status: todo / ok (confirmed, Drop where the app put it) / moved (a miss: that
+    type's lesson opens through To answer)."""
+    pre = folder.strip("/") + "/"
+    rows = [x for x in tray_view() if x["rel"].startswith(pre) and x.get("st") == "done" and x.get("opening")]
+    groups: dict = {}
+    for x in sorted(rows, key=lambda y: y["rel"]):
+        groups.setdefault((x["opening"], x.get("feel") or "straight"), []).append(x)
+    out = []
+    for (op, fe), xs in sorted(groups.items(), key=lambda kv: -len(kv[1])):
+        def rank(y):
+            easy = not y.get("reviewed") and (y.get("pile") or ("check" if y.get("flags") else "easy")) == "easy"
+            return 0 if y.get("reviewed") else 1 if easy else 2  # a song he already confirmed IS the check
+        x = min(xs, key=rank)
+        st = "todo"
+        if x.get("reviewed"):
+            p = rel_to_path(x["rel"])
+            d = (_marks_cached(p.parent).get(p.stem) or {}).get("drop")
+            app = (x.get("choices") or [None])[0]
+            st = "moved" if d is not None and app is not None and abs(float(d) - float(app)) > 0.05 else "ok"
+        out.append({"start": op, "feel": fe, "rel": x["rel"], "songs": len(xs), "status": st})
+    return out
+
+
 def tray_view():
     """The tray as the page sees it: each row also carries its feel."""
     t = tray()

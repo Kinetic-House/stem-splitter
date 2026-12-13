@@ -64,6 +64,8 @@ class H(BaseHTTPRequestHandler):
                 self._json({"rels": E.songs_under(q.get("rel", ""))})
             elif u.path == "/api/tray":
                 self._json({"tray": E.tray_view(), "job": E.job(), "watch": E.watch_state()})
+            elif u.path == "/api/checksongs":
+                self._json({"check": E.check_songs(q.get("folder", ""))})
             elif u.path == "/api/song":
                 E.page_busy()
                 self._json(E.song_info(q["rel"], compute_beats=q.get("fast") != "1"))

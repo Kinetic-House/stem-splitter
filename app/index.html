@@ -565,7 +565,7 @@ $('#jobline').addEventListener('click', async (e) => {
 // 5 answers of a song type the app stops with a fix box (what it learned, every song it would change, Fix them /
 // Keep old). The list is sorted biggest song type first.
 const qPrefix = () => (S.folder ? S.folder.replace(/\/?$/, '/') : '');
-async function refreshQs() { try { S.qs = await api('/api/questions?prefix=' + encodeURIComponent(qPrefix())); if ((S.lfilter || 'all') === 'easy') S.easyScore = await api('/api/easy-score?prefix=' + encodeURIComponent(qPrefix())); qNotes(); } catch (x) { /* older server */ } }
+async function refreshQs() { try { S.qs = await api('/api/questions?prefix=' + encodeURIComponent(qPrefix())); S.checks = S.folder ? (await api('/api/checksongs?folder=' + encodeURIComponent(S.folder))).check : []; if ((S.lfilter || 'all') === 'easy') S.easyScore = await api('/api/easy-score?prefix=' + encodeURIComponent(qPrefix())); qNotes(); } catch (x) { /* older server */ } }
 const qName = (r) => r.split('/').pop().replace(/\.(flac|wav)$/i, '').replace(/ - [A-G][#b]?m?( \(ful\))?$/, '');
 const TOPICS_JS = ['meter', 'restart', 'tempo', 'drop', 'section', 'key'];
 function openTopics(x) { // same reading as the server's topics_of, minus what he already answered
@@ -682,12 +682,16 @@ function learnTray() {
     h += !heard ? `<div class="trbig"><b>${wait}</b> to listen to</div>` : `<div class="trbig"><b>${todo}</b> to answer</div><div class="trsub">${sub.join(' · ')}</div>`;
     const T = (S.qs && S.qs.types) || {}, fixReady = S.fixHidden && T[S.fixHidden] && T[S.fixHidden].status === 'result';
     const finish = !wait && !todo && !run && (n('ready') + n('easy')) > 0;
-    const cur = wait || run ? 1 : fixReady ? 5 : todo ? 4 : finish ? 6 : 0;
+    const CK = (!wait && !run && S.checks) || [], ckTodo = CK.filter((c) => c.status === 'todo'), ckMiss = CK.filter((c) => c.status === 'moved');  // ADR 0082 item 13
+    const ckName = (c) => `${START_TYPES[c.start] || c.start} · ${FEELS[c.feel] || c.feel}`;
+    const cur = wait || run ? 1 : ckTodo.length ? 2 : fixReady ? 5 : todo ? 4 : finish ? 6 : 0;
     let det = '';
     if (cur === 1) {
       if (run) det = `<div class="trnote">${n('ready') + n('easy') + n('answer')} of ${lib.length - bad} songs done${S.job.song ? `<div class="trsub" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(S.job.step || '')} ${esc(qName(S.job.song))}</div>` : ''}</div>`;
       else if (A.inTray && A.mode === 'start') det = '<div id="trask"></div>';
       else { const ns = startRels().length; det = `<div class="trsub">${ns} song${ns === 1 ? '' : 's'} waiting${S.ticked && S.ticked.size ? ' (ticked)' : ''}</div><button class="tb primary" id="trstart" ${ns ? '' : 'disabled'}>Listen to the folder</button>`; } }
+    if (cur === 2) { det = `<div class="trsub">Play each with the click. Confirm if its markers are right; drag the one that's wrong, then Confirm. A miss opens a lesson for that type.</div>`
+      + CK.map((c) => `<div class="trpick" style="color:${c.status === 'todo' ? '#eee' : '#888'}">${c.status === 'ok' ? '✓' : c.status === 'moved' ? '✗' : c.rel === S.song ? '▸' : '&nbsp;&nbsp;'} ${link(c.rel)} <span class="mut">${esc(ckName(c))} · ${c.songs} song${c.songs === 1 ? '' : 's'}</span></div>`).join(''); }
     if (cur === 4) { const ix = Object.fromEntries(((S.qs && S.qs.order) || []).map((r, i) => [r, i])), list = lib.filter((d, i) => st[i] === 'answer').sort((x, y) => (ix[x.rel] ?? 1e9) - (ix[y.rel] ?? 1e9));
       const now = list.find((d) => d.rel === S.song), nx = now || list[0];  // the open song stays here until it's answered
       if (nx) det += `<div class="trlab">${now ? 'Answering' : 'Up next'}</div>${link(nx.rel, 'trnext')}`;
@@ -703,15 +707,16 @@ function learnTray() {
     if (cur === 5) det = '<a href="#" id="trseefix">See what it learned</a>';
     if (cur === 6) { const nDone = S.tray.filter((x) => x.st === 'done' && !x.exported && x.rel.startsWith(S.folder.replace(/\/?$/, '/'))).length;
       det = `<div class="trbtns"><button class="tb" id="trloops">Find tonA/tonB loops</button><button class="tb" id="trkeys">Check keys</button></div>`; }
-    // teach-first (steps 2-3) isn't built yet: shown as not used, never ticked
     const steps = ['Listen to the folder', 'Check 1 song per type', 'Set all', 'Answer the unsure songs', 'Fix similar songs', 'Finish the folder'];  // ADR 0082 item 6
     const nTypes = new Set(lib.map((d) => (trayOf(d.rel) || {}).opening).filter((o) => START_TYPES[o])).size;
     const fixedN = Object.values(T).filter((y) => y.used).length;
     const res = { 1: `${heard} song${heard === 1 ? '' : 's'}${nTypes ? `, ${nTypes} song type${nTypes === 1 ? '' : 's'}` : ''}${bad ? ` · ${bad} damaged` : ''}`,  // item 7: one grey result line per finished step
+      2: CK.length ? `${CK.length - ckMiss.length} right${ckMiss.length ? ', ' + ckMiss.map((c) => START_TYPES[c.start] || c.start).join(', ') + ' missed: lesson in To answer' : ''}` : '',
+      3: `markers set on ${n('ready') + n('easy') + n('answer')} songs`,
       4: `${n('ready')} confirmed${n('easy') ? ` · ${n('easy')} easy` : ''}`, 5: fixedN ? `${fixedN} lesson${fixedN === 1 ? '' : 's'} used` : 'nothing to fix' };
-    h += '<div class="trsteps">' + steps.map((t, i) => { const k = i + 1, skip = k === 2 || k === 3, done = !skip && cur !== 1 && (cur === 0 ? true : k < cur && !(k === 5 && cur === 6 && false));
+    h += '<div class="trsteps">' + steps.map((t, i) => { const k = i + 1, skip = (k === 2 || k === 3) && !CK.length, done = !skip && cur !== 1 && (cur === 0 ? true : k < cur && !(k === 5 && cur === 6 && false));
       if (k === cur) return `<div class="trstep cur"><span class="trn">${k}</span><div><div>${t}</div>${det}</div></div>`;
-      return `<div class="trstep ${done ? 'done' : ''} ${skip ? 'skip' : ''}" ${skip ? 'title="Comes with the teach-first build"' : ''}><span class="trn">${done ? '✓' : skip ? '–' : k}</span><div><div>${t}</div>${done && res[k] ? `<div class="trsub">${esc(res[k])}</div>` : ''}</div></div>`; }).join('') + '</div>';
+      return `<div class="trstep ${done ? 'done' : ''} ${skip ? 'skip' : ''}" ${skip ? 'title="No check songs: nothing in this folder is heard yet"' : ''}><span class="trn">${done ? '✓' : skip ? '–' : k}</span><div><div>${t}</div>${done && res[k] ? `<div class="trsub">${esc(res[k])}</div>` : ''}</div></div>`; }).join('') + '</div>';
   }
   if (h === S.learnKey) return; S.learnKey = h; o.innerHTML = h;
   if (A.inTray && A.mode === 'start' && $('#trask')) renderAsk();
