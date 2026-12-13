@@ -77,6 +77,7 @@ def clip_settings(folder: Path, base: str, typ: str) -> dict:
     else:
         vel = next((v for v in (m.get("velocity"), s.get("velocity")) if v not in (None, "")), 0)
     out["velocity"] = max(0.0, min(1.0, float(vel) / 100.0))
+    out["time_sig"] = [3, 4] if m.get("meter") == "3" else [4, 4]  # ADR 0078 item 1: a waltz is 3/4 in Live too
     return out
 
 
@@ -1120,10 +1121,7 @@ def drop_pile(song: Path, beats, t: float, how: str, flags: list, section) -> di
         cnt = dict(cnt, count="fours", said=said)
     if cnt.get("count") == "threes":
         health = dict(health, healthy=False)
-        if cnt.get("bpm", 0) >= 120:  # tracked at the triplet: ask before anything else (Andy 20:57)
-            worse(1, "Count: in 4 or slow 12/8?")
-        else:
-            worse(1, "Count: in 4 or in 3?")  # a slower song in threes: maybe a waltz
+        worse(1, "Count: in 4, slow 12/8 or waltz in 3?")  # ADR 0078 item 2: one question, three answers, any speed
     if how.startswith("first downbeat"):
         worse(2, "Drop is a guess (no stems)")
     elif health["healthy"] and groove_t is not None and _same(float(groove_t), t, tol):

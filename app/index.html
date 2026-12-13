@@ -46,7 +46,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .flag{color:#ffb84d;font-size:10px}
 /* one song list (Andy 2026-12-12): Artist | Title | Key | BPM | Tags | 5 steps | Reason */
 .lrow{display:grid;grid-template-columns:var(--cols);align-items:center;width:100%;border:0;border-top:1px solid #262626;border-left:3px solid transparent;background:transparent;color:#e6e6e6;text-align:left;padding:0 8px 0 5px;min-height:26px;font-size:12px;cursor:pointer;column-gap:6px;min-width:var(--minw,0)}
-.lrow:hover{background:#2f2f2f}.lrow{position:relative}.lrow.lsel::after{content:'';position:absolute;inset:0;border:1px solid #ffa529;pointer-events:none;z-index:5}.lrow:not(.lhead){min-height:38px}.ldbtn{min-height:20px;padding:0 8px;font-size:11px;cursor:pointer;transition:background .08s}.ldbtn:hover{background:#ffa529;color:#111}.ldbtn:active{background:#d98a1a;transform:translateY(1px)}.lkcell{display:flex;gap:4px;align-items:center}.lkbtn{border:0;background:none;color:#ffa529;cursor:pointer;padding:0 2px;font-size:12px;opacity:0}.lrow:hover .lkbtn{opacity:.45}.lkbtn.on{opacity:1!important}#lockbtn.on{background:#ffa529;color:#111}#wavewrap.locked canvas{filter:saturate(.25) brightness(.9)}.lrow.cur{background:#3a3a3a;border-left-color:#ffa529}
+.lrow:hover{background:#2f2f2f}.lrow{position:relative}.lrow.lsel::after{content:'';position:absolute;inset:0;border:1px solid #ffa529;pointer-events:none;z-index:5}.lrow:not(.lhead){min-height:38px}.ldbtn{min-height:20px;padding:0 8px;font-size:11px;cursor:pointer;transition:background .08s}.ldbtn:hover{background:#ffa529;color:#111}.ldbtn:active{background:#d98a1a;transform:translateY(1px)}.lkcell{display:flex;gap:4px;align-items:center}.lkbtn{border:0;background:none;color:#5e5e5e;cursor:pointer;padding:0 3px;line-height:0;display:inline-flex;align-items:center}.lkbtn:hover{color:#9a9a9a}.lkbtn.on{color:#ffa529}.lkbtn.on:hover{color:#ffc06a}#lockbtn{line-height:0;color:#8a8a8a}#lockbtn.on{background:#ffa529;color:#111}#wavewrap.locked canvas{filter:saturate(.25) brightness(.9)}.lrow.cur{background:#3a3a3a;border-left-color:#ffa529}
 .lrow>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lhead{cursor:default;min-height:22px;font-size:11px;color:#8f8f8f;text-transform:uppercase;letter-spacing:.04em;border-top:0;position:sticky;top:0;background:#262626;z-index:1}.lhead:hover{background:#262626}
 .lhead [data-sort]{cursor:pointer}.lhead [data-sort]:hover{color:#ddd}
@@ -358,7 +358,7 @@ function renderTray() {
     <div class="lbody" style="flex:1 1 auto;overflow:auto;--cols:${cols};--minw:${colMin(cw)}px">
     <div class="lrow lhead"><span><input type="checkbox" id="tickall" ${allOn ? 'checked' : ''} aria-label="Tick all shown"></span><span class="pvh"><span class="pvin"><span title="Click a waveform to hear from that bar with the click. With the library framed: Space plays every marker, the pad keys (Q W E R / A S D F / Z X C V) play one, ↑ ↓ other song, 1 / 2 back / ahead 30 s, Esc stops.">Preview</span></span></span><span>Load</span>${hd('artist', 'Artist')}${hd('title', 'Title')}${hd('key', 'Key')}${hd('bpm', 'BPM')}<span class="sh" title="Beats and bars found">Grid</span><span class="sh" title="Stems made">Split</span><span class="sh" title="Drop found (CHECK = needs your answer)">Drop</span><span class="sh" title="Warps and clips written">Clips</span><span class="sh" title="Exported with final names">Name</span><span id="reasonhd" data-sort="pile" title="The song's first open question. Click to sort: very unsure first">Question${S.lsort && S.lsort[0] === 'pile' ? (S.lsort[1] > 0 ? ' ▲' : ' ▼') : ''}</span><span style="position:relative">Tags<i class="colgrip" data-col="tags" title="Drag to resize"></i></span></div>
     ${S.libLoading ? '<div class="empty">Loading…</div>' : !S.folder ? '<div class="empty">Pick a folder on the left.</div>' : !rows.length ? '<div class="empty">No songs here.</div>' : rows.map((d) => { const x = trayOf(d.rel);
-      return `<div class="lrow ${S.song === d.rel ? 'cur' : ''} ${S.libRel === d.rel ? 'lsel' : ''} ${S.pv && S.pv.rel === d.rel ? 'pvrow' : ''}" data-rel="${esc(d.rel)}" title="${esc(d.name)}"><span><input type="checkbox" data-tick="${esc(d.rel)}" ${tick.has(d.rel) ? 'checked' : ''} aria-label="Tick ${esc(d.title)}"></span><span class="pvc"><canvas class="mini" data-mini="${esc(d.rel)}" title="Click to hear from this bar · Space: hear every marker · pad keys: that marker"></canvas></span><span class="lkcell"><button class="tb ldbtn" title="Load this song into the waveform view (Enter)">Load</button><button class="lkbtn ${d.locked ? 'on' : ''}" data-lock="${esc(d.rel)}" title="${d.locked ? 'Locked: nothing can change it. Click (or L) to unlock' : 'Lock this song (L)'}" aria-label="Lock">${d.locked ? '🔒' : '🔓'}</button></span><span title="${esc(d.artist)}">${esc(d.artist)}</span><span title="${esc(d.title)}">${esc(d.title)}</span><span>${d.key ? `<span class="key">${esc(d.key)}</span>` : ''}</span><span class="bpm">${d.bpm ? (+d.bpm).toFixed(1) : ''}</span>${STEPS.map((k) => stepCell(x, k)).join('')}<span title="${esc(x ? (x.flags || []).join('\n') : '')}">${why(x)}</span><span class="tags" title="${esc((d.tags || []).join(', '))}">${esc((d.tags || []).join(' · '))}</span></div>`; }).join('')}</div>`;
+      return `<div class="lrow ${S.song === d.rel ? 'cur' : ''} ${S.libRel === d.rel ? 'lsel' : ''} ${S.pv && S.pv.rel === d.rel ? 'pvrow' : ''}" data-rel="${esc(d.rel)}" title="${esc(d.name)}"><span><input type="checkbox" data-tick="${esc(d.rel)}" ${tick.has(d.rel) ? 'checked' : ''} aria-label="Tick ${esc(d.title)}"></span><span class="pvc"><canvas class="mini" data-mini="${esc(d.rel)}" title="Click to hear from this bar · Space: hear every marker · pad keys: that marker"></canvas></span><span class="lkcell"><button class="tb ldbtn" title="Load this song into the waveform view (Enter)">Load</button><button class="lkbtn ${d.locked ? 'on' : ''}" data-lock="${esc(d.rel)}" title="${d.locked ? 'Locked: nothing can change it. Click (or L) to unlock' : 'Lock this song (L)'}" aria-label="Lock">${lockSvg(d.locked)}</button></span><span title="${esc(d.artist)}">${esc(d.artist)}</span><span title="${esc(d.title)}">${esc(d.title)}</span><span>${d.key ? `<span class="key">${esc(d.key)}</span>` : ''}</span><span class="bpm">${d.bpm ? (+d.bpm).toFixed(1) : ''}</span>${STEPS.map((k) => stepCell(x, k)).join('')}<span title="${esc(x ? (x.flags || []).join('\n') : '')}">${why(x)}</span><span class="tags" title="${esc((d.tags || []).join(', '))}">${esc((d.tags || []).join(' · '))}</span></div>`; }).join('')}</div>`;
   tray.querySelectorAll('canvas.mini').forEach((c) => { const o = oldMini[c.dataset.mini]; if (o) { c.replaceWith(o); delete oldMini[c.dataset.mini]; } });
   for (const k in oldMini) miniIO.unobserve(oldMini[k]);
   const nb = tray.querySelector('.lbody'); if (nb) nb.scrollTop = top;
@@ -508,7 +508,7 @@ function openTopics(x) { // same reading as the server's topics_of, minus what h
 function qText(x) { // the Question column: the song's first open question in plain words, "+N" for the rest
   const ts = openTopics(x); if (!ts.length) return pileWhy(x);
   const t = ts[0], d = (S.lib || []).find((y) => y.rel === x.rel) || {}, bpm = +d.bpm || 0, ab = () => 'A or B?';
-  const txt = t === 'meter' ? ((x.pile_why || []).some((w) => /in 4 or in 3/i.test(w)) ? 'In 4 or in 3?' : 'In 4 or 12/8?')
+  const txt = t === 'meter' ? 'In 4, 12/8 or 3?'
     : t === 'tempo' ? (bpm ? `${Math.round(bpm)} or ${Math.round(bpm >= 100 ? bpm / 2 : bpm * 2)}?` : '70 or 140?')
     : t === 'drop' ? 'Drop: ' + ab(x.choices) : t === 'section' ? 'Section: ' + ab(x.sec_choices) : 'Key: happy or moody?';
   return txt + (ts.length > 1 ? ` +${ts.length - 1}` : '');
@@ -541,9 +541,9 @@ function qBarHtml() {
       ? `<span class="mut">Drag the ${nm} marker, then</span><button class="tb go" id="qdrag">That's it</button>`
       : `<button class="tb" id="qneither" title="${q.opts.length > 2 && !S.qNeither ? 'Neither (3): hear a third guess' : 'Neither (3): drag the marker yourself'}">Neither</button>`;
   } else if (q.topic === 'meter') {
-    body = btn('A', q.opts[0], 'A', 'data-rate="1"', 'A: in 4, click on every beat')
-      + (q.waltz ? btn('B', q.opts[0], 'B', 'data-rate="1" data-bar="3"', 'B: in 3, bars of 3')
-        : btn('B', q.opts[0], 'B', `data-rate="${1 / 3}"`, 'B: slow 12/8, click on every 3rd beat'));
+    body = btn('A', q.opts[0], 'In 4', 'data-rate="1"', `A: in 4 at ${q.bpm.toFixed(0)} BPM, bars of 4`)  // ADR 0078 item 2: three answers
+      + btn('B', q.opts[0], '12/8', `data-rate="${1 / 3}"`, `B: slow 12/8, the beat every 3rd click (${q.felt.toFixed(0)} BPM)`)
+      + btn('C', q.opts[0], 'In 3', 'data-rate="1" data-bar="3"', `C: waltz in 3 at ${q.bpm.toFixed(0)} BPM, bars of 3`);
   } else if (q.topic === 'tempo') {
     const alt = q.alt === 'half' ? q.bpm / 2 : q.bpm * 2, ra = q.alt === 'half' ? 0.5 : 2;
     body = btn('A', q.opts[0], 'A', 'data-rate="1"', `A: ${q.bpm.toFixed(0)} BPM`)
@@ -556,7 +556,7 @@ function qBarHtml() {
 function qPlay(t, rate) {
   clearTimeout(S.qTimer); const was = S.click; S.clickRate = rate || 1; if (rate) S.click = true;
   play('ful', t); const dur = Math.max(1, secAt(beatAt(t) + 16) - t);
-  S.qTimer = setTimeout(() => { stop(); S.clickRate = 1; S.clickBar = 4; S.click = was; }, dur * 1000);
+  S.qTimer = setTimeout(() => { stop(); S.clickRate = 1; S.clickBar = 0; S.click = was; }, dur * 1000);
 }
 async function qAnswer(pick, value, q = S.q) {
   const r = await api('/api/questions/answer', { rel: q.rel, pick, value, prefix: qPrefix(), topic: q.topic });
@@ -564,7 +564,7 @@ async function qAnswer(pick, value, q = S.q) {
   q.answered = { pick }; q.left = (r.left || []).length; if (S.song === q.rel) { S.qSeq = (S.qSeq || 0) + 1; S.q = q; } // a reload still on its way would show the old question again
   const x = trayOf(q.rel); if (x) x.asked = [...new Set([...(x.asked || []), q.topic])];
   if (r.learning) S.qLearning = r.learning;
-  if (q.topic === 'meter' && pick === 'B' && S.song === q.rel) await openSong(q.rel, true);  // re-gridded at the felt beat, or re-found in 3
+  if (q.topic === 'meter' && pick !== 'A' && S.song === q.rel) await openSong(q.rel, true);  // re-gridded at the felt beat, or re-found in 3
   qSlot(); S.trayKey = null; renderTray();
 }
 async function qEnter() { // Enter: no pick yet = A (the app's guess); then the song's next question, or confirm + next song
@@ -608,12 +608,12 @@ document.addEventListener('click', async (e) => {
     if (S.q.topic === 'drop' || S.q.topic === 'section') return reviewPlay(+pk.dataset.t); S.clickBar = +(pk.dataset.bar || 4); return qPlay(+pk.dataset.t, +(pk.dataset.rate || 1)); }
   pk._pick = false; stop(); clearTimeout(S.qTimer); const k = pk.dataset.k, v = +pk.dataset.t, q0 = S.q;
   if (q0.topic === 'drop') { if (k !== 'A' || Math.abs(v - dropTime()) > 0.02) { S.edit.drop = v; S.edit.regrid = true; S.dirty = true; S.cursor = null; await autoGrid(); S.cursor = 0; S.sel = 'drop'; draw(); updateHdr(); } }
-  else if (q0.topic === 'section') { const d = dropTime(), kb = Math.round((beatAt(v) - beatAt(d)) / 4) * 4; if (kb < 4) return toast('That spot is less than a bar after the Drop.');
+  else if (q0.topic === 'section') { const d = dropTime(), kb = Math.round((beatAt(v) - beatAt(d)) / barLen()) * barLen(); if (kb < barLen()) return toast('That spot is less than a bar after the Drop.');
     S.edit.section = [kb, v]; S.dirty = true; draw(); updateHdr(); await autoGrid(); }
   else if (q0.topic === 'tempo' && k === 'B') { S.edit.half = q0.alt === 'half'; S.edit.regrid = true; S.dirty = true; await saveSong(true, true); }  // re-grid only: answering never confirms
   await qAnswer(k, q0.topic === 'tempo' || q0.topic === 'meter' ? k : v, q0);
   if (q0.topic === 'drop' || q0.topic === 'section') reviewPlay(v);
-  else if (pk.dataset.rate) { S.clickBar = +(pk.dataset.bar || 4); qPlay(v, +pk.dataset.rate); }
+  else if (pk.dataset.rate && !(q0.topic === 'meter' && k !== 'A')) { S.clickBar = +(pk.dataset.bar || 4); qPlay(v, +pk.dataset.rate); }
 });
 
 // Keypress answering (speed review + ADR 0077): an unsure song opens already playing, with the click, from 1 bar before
@@ -1037,7 +1037,8 @@ async function openSong(rel, keepView) {
     const pre = preInfo[rel]; delete preInfo[rel];
     const [info, full] = await Promise.all([pre ? Promise.resolve(pre) : api('/api/song?fast=1&rel=' + encodeURIComponent(rel)), decode(rel)]);
     if (S.song !== rel) return;
-    S.info = info; S.full = full; S.stemAudio = {};
+    S.info = info; S.infoRel = rel; S.full = full; S.stemAudio = {};
+    if (!keepView) S.triplet = (info.mark || {}).meter === '12/8';  // ADR 0078 item 3: a slow 12/8 opens on the triplet grid (⌘3 back)
     pruneAudio([rel, ...info.stems.map((st) => st.rel)]);
     S.warp = info.warp && info.warp.markers ? info.warp.markers.map((m) => [m[0], m[1]]) : null;
     S.sel = 'drop';
@@ -1073,8 +1074,8 @@ function interp(x, pts, xi, yi) {
 const secAt = (beat, pts = mapPts()) => interp(beat, pts, 0, 1);
 const beatAt = (sec, pts = mapPts()) => interp(sec, pts, 1, 0);
 function tempoNow() { const p = mapPts(); return 60 * (p[p.length - 1][0] - p[0][0]) / ((p[p.length - 1][1] - p[0][1]) || 1); }
-const barNo = (b) => { const n = Math.floor(b / 4); return n >= 0 ? n + 1 : n; };
-const fmtBeat = (b) => { const bar = barNo(b), beat = Math.floor(((b % 4) + 4) % 4) + 1, s16 = Math.floor((((b % 1) + 1) % 1) * 4) + 1; return `${bar}.${beat}.${s16}`; };
+const barNo = (b) => { const n = Math.floor(b / barLen()); return n >= 0 ? n + 1 : n; };
+const fmtBeat = (b) => { const bar = barNo(b), beat = Math.floor(((b % barLen()) + barLen()) % barLen()) + 1, s16 = Math.floor((((b % 1) + 1) % 1) * 4) + 1; return `${bar}.${beat}.${s16}`; };
 function buildTrack() {
   $('#track').classList.remove('loading');
   const i = S.info, m = M();
@@ -1099,7 +1100,7 @@ function buildTrack() {
     <span class="sbside right">${i.warp ? '' : `<span class="mut">${i.suggested ? 'No grid saved yet · Drop suggested' : 'No grid saved yet'}</span>`}
     <span id="qslot">${qBarHtml()}</span>
     <span class="grp">
-      <button class="tb" id="lockbtn" title="Lock this song (L)" aria-pressed="false">🔓</button><span id="savewrap" style="position:relative;margin-left:6px"><button class="tb go" id="savebtn">Save</button><button class="tb go" id="savemenu" aria-expanded="false" title="What changed, and Revert">▾</button><div id="chglist"></div></span><button class="tb" id="nextbtn" title="Confirm &amp; next: confirm this song (only this song) and open the next one to answer (Enter)">Confirm ›</button>
+      <button class="tb" id="lockbtn" title="Lock this song (L)" aria-pressed="false">${lockSvg(false)}</button><span id="savewrap" style="position:relative;margin-left:6px"><button class="tb go" id="savebtn">Save</button><button class="tb go" id="savemenu" aria-expanded="false" title="What changed, and Revert">▾</button><div id="chglist"></div></span><button class="tb" id="nextbtn" title="Confirm &amp; next: confirm this song (only this song) and open the next one to answer (Enter)">Confirm ›</button>
     </span>
     ${i.beats_error ? `<span style="color:#ff9b9b">Beats: ${esc(i.beats_error)}</span>` : ''}</span>
     </div>
@@ -1564,7 +1565,7 @@ function markLabel(k) {
 // Andy 2026-12-12 05:18: the Section is the marker on a later 1 (often the next section change) that, with the Drop,
 // sets the grid. Labelling one (or dragging one warp marker) rebuilds the grid from the Drop and the Section on Save.
 function labelSection(k) {
-  const b = S.warp[k][0]; if (b < 4 || b % 4) return toast('A Section sits on the 1 of a bar after the Drop.');
+  const b = S.warp[k][0]; if (b < barLen() || b % barLen()) return toast('A Section sits on the 1 of a bar after the Drop.');
   S.edit.section = [b, S.warp[k][1]]; S.dirty = true; S.sel = 'w' + k; draw(); updateHdr(); autoGrid();
 }
 function labelMarker(k, kind) {
@@ -1584,7 +1585,7 @@ function set111(k) {
 function warpFromHere(k) {
   const w = S.warp, b0 = w[k][0], t0 = w[k][1], bs = (S.info.beats || []).filter((t) => t > t0 + 0.05);
   if (bs.length < 4) return toast('Not enough detected beats after this marker.');
-  const add = []; let n = 0; for (const t of bs) { n++; const b = b0 + n; if (((b % 4) + 4) % 4 === 0) add.push([b, t]); }
+  const add = []; let n = 0; for (const t of bs) { n++; const b = b0 + n; if (((b % barLen()) + barLen()) % barLen() === 0) add.push([b, t]); }
   const lastT = bs[bs.length - 1]; if (!add.length || add[add.length - 1][1] < lastT - 0.01) add.push([b0 + n, lastT]);
   S.warp = w.slice(0, k + 1).concat(add); S.edit.markers = true; S.dirty = true; draw(); updateHdr(); toast(`Warped from here: ${add.length} markers`);
 }
@@ -1642,12 +1643,12 @@ function addWarpAt(b) {
   S.sel = 'w' + S.warp.findIndex((m) => Math.abs(m[0] - b) < 0.002); draw(); updateHdr();
 }
 function rulerLabel(b, st) {
-  const bar = barNo(b), beat = Math.floor(((b % 4) + 4) % 4) + 1, s16 = Math.floor((((b % 1) + 1) % 1) * 4) + 1;
-  if (st >= 4 || (beat === 1 && s16 === 1)) return String(bar);
+  const bar = barNo(b), beat = Math.floor(((b % barLen()) + barLen()) % barLen()) + 1, s16 = Math.floor((((b % 1) + 1) % 1) * 4) + 1;
+  if (st >= barLen() || (beat === 1 && s16 === 1)) return String(bar);
   return s16 === 1 ? `${bar}.${beat}` : `${bar}.${beat}.${s16}`;
 }
 function barsBeats(n) { // Andy: bars.beats, e.g. 10 beats = "2.2 bars", 64 beats = "16 bars"
-  const b = Math.max(0, Math.round(n)), br = Math.floor(b / 4), bt = b % 4;
+  const b = Math.max(0, Math.round(n)), br = Math.floor(b / barLen()), bt = b % barLen();
   return `${br}${bt ? '.' + bt : ''} bars`;
 }
 function songTitle(n) {
@@ -1681,12 +1682,12 @@ function draw() {
   const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
   g.fillStyle = '#4e4e4e'; g.fillRect(0, 0, W, H);
   if (S.info) { // alternating bar shades across the whole view; Start..End doesn't change the background (only a loop darkens outside it)
-    for (let b = Math.floor(S.p0 / 4) * 4; b < S.p0 + S.span; b += 4) { const a = beatToX(b, W), z = beatToX(b + 4, W); g.fillStyle = (Math.floor(b / 4) % 2 === 0) ? '#828282' : '#777777'; g.fillRect(a, 0, z - a, H); } } // a touch lighter than Live's so the wave stands out (Andy 2026-12-12)
+    const BL = barLen(); for (let b = Math.floor(S.p0 / BL) * BL; b < S.p0 + S.span; b += BL) { const a = beatToX(b, W), z = beatToX(b + BL, W); g.fillStyle = (Math.floor(b / BL) % 2 === 0) ? '#828282' : '#777777'; g.fillRect(a, 0, z - a, H); } } // a touch lighter than Live's so the wave stands out (Andy 2026-12-12)
   const pts = mapPts();
   // grid
   const bpp = S.span / W, step = Math.max(gridNow(), bpp * 3); // the lines drawn are the grid that snaps (Live)
   for (let n = Math.ceil(S.p0 / step); n * step < S.p0 + S.span; n++) { const b = n * step;
-    const x = Math.round(beatToX(b, W)) + .5, bar = Math.abs(b / 4 - Math.round(b / 4)) < 1e-6; g.strokeStyle = bar ? 'rgba(0,0,0,.28)' : 'rgba(0,0,0,.12)'; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke();
+    const x = Math.round(beatToX(b, W)) + .5, bar = Math.abs(b / barLen() - Math.round(b / barLen())) < 1e-6; g.strokeStyle = bar ? 'rgba(0,0,0,.28)' : 'rgba(0,0,0,.12)'; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke();
   }
   // waves
   const lanes = S.view === 'Lanes' ? [['ful', S.full]].concat(S.info.stems.filter((s) => S.stemAudio[s.tag]).map((s) => [s.tag, S.stemAudio[s.tag]])) : null;
@@ -1850,7 +1851,7 @@ async function pvPlay(rel, tag, at) {
   // plays until one bar after the downbeat it lands on
   clearTimeout(pvFillT); a.volume = pvLevel(); let fillEnd = null;
   if (tag === 'fill') { const G = pvGrid(I, tag), [fs, fe] = I.src.fill.fill, bf = pvBeat(G, fs);
-    if (bf != null) { const b1 = Math.floor(bf / 4 + 1e-6) * 4; t = pvSec(G, b1); fillEnd = pvSec(G, Math.ceil(pvBeat(G, fe) / 4 - 1e-6) * 4 + 4);
+    if (bf != null) { const bl = I.mark.meter === '3' ? 3 : 4, b1 = Math.floor(bf / bl + 1e-6) * bl; t = pvSec(G, b1); fillEnd = pvSec(G, Math.ceil(pvBeat(G, fe) / bl - 1e-6) * bl + bl);
       if (fs - t > 0.01) { a.volume = 0; a.addEventListener('playing', () => { pvFillT = setTimeout(() => { a.volume = pvLevel(); }, Math.max(0, (fs - a.currentTime) * 1000)); }, { once: true }); } }
     else t = fs; }
   let loop = null;
@@ -1875,9 +1876,9 @@ function pvClicks(on) { clearInterval(pvT); clickNodes.forEach((o) => { try { o.
     if (P.tour && now >= P.tour.stops[P.tour.i].t1) { if (++P.tour.i >= P.tour.stops.length) { pvStop(); return; } const st = P.tour.stops[P.tour.i]; P.a.currentTime = st.t0; pvDone = st.t0; pvLastB = -1e9; toast(st.label, 1500); return; }
     if (P.loop && now >= P.loop[1] - 0.005) { P.a.currentTime = P.loop[0] + (now - P.loop[1]); pvDone = P.a.currentTime; pvLastB = -1e9; return; }
     if (pvDone < now - 0.5 || pvDone > until + 0.5) { pvDone = now; pvLastB = -1e9; }  // jumped
-    const G = pvGrid(P.I, P.tag);
+    const G = pvGrid(P.I, P.tag), pvBl = (P.I.mark || {}).meter === '3' ? 3 : 4;
     let b = Math.max(pvLastB + 1, Math.ceil(pvBeat(G, Math.max(pvDone, now) - 0.06) - 1e-6));
-    for (let t = pvSec(G, b); t < (P.end ? Math.min(until, P.end) : until); b++, t = pvSec(G, b)) if (t >= now - 0.06) { clickAt(actx.currentTime + Math.max(0, t - now), ((b % 4) + 4) % 4 === 0, S.pvClick); pvLastB = b; }
+    for (let t = pvSec(G, b); t < (P.end ? Math.min(until, P.end) : until); b++, t = pvSec(G, b)) if (t >= now - 0.06) { clickAt(actx.currentTime + Math.max(0, t - now), ((b % pvBl) + pvBl) % pvBl === 0, S.pvClick); pvLastB = b; }
     pvDone = until; };
   pvT = setInterval(step, 60); S.pv.a.addEventListener('playing', step, { once: true }); }
 function pvJump(d) { if (['fill', 'tonA', 'tonB'].includes(S.pv.tag)) return pvPlay(S.pv.rel, S.pv.tag); const a = S.pv.a; a.currentTime = Math.max(0, Math.min((a.duration || 0) - 0.1, a.currentTime + d)); if (a.paused) a.play().catch(() => {}); pvClicks(true); }
@@ -2010,7 +2011,7 @@ function clickAt(when, accent, vol) {
 function clicksIn(s, e, at) {
   const st = 1 / (S.clickRate || 1); // the tempo question clicks at half (every 2 beats) or double time
   let b = Math.ceil(beatAt(s) / st - 1e-6) * st;
-  for (let t = secAt(b); t < e; b += st, t = secAt(b)) if (t >= s) clickAt(at + (t - s), Math.abs(b / ((S.clickBar || 4) * st) - Math.round(b / ((S.clickBar || 4) * st))) < 1e-6);
+  for (let t = secAt(b); t < e; b += st, t = secAt(b)) if (t >= s) clickAt(at + (t - s), Math.abs(b / ((S.clickBar || barLen()) * st) - Math.round(b / ((S.clickBar || barLen()) * st))) < 1e-6);
 }
 function startClicks(t0, c0, loop) {
   stopClicks(); let done = 0; // seconds of playback already scheduled
@@ -2051,7 +2052,7 @@ function movedSection() {
   const old = new Map(S.info.warp.markers.map((m) => [m[0], m[1]]));
   const moved = S.warp.filter((m) => Math.abs(m[0]) >= 2 && (!old.has(m[0]) || Math.abs(old.get(m[0]) - m[1]) > 0.002));
   const added = S.warp.length - S.info.warp.markers.length, removed = S.info.warp.markers.some((m) => !S.warp.some((q) => q[0] === m[0]));
-  return moved.length === 1 && added <= 1 && !removed && moved[0][0] >= 4 && moved[0][0] % 4 === 0 ? moved[0] : null;
+  return moved.length === 1 && added <= 1 && !removed && moved[0][0] >= barLen() && moved[0][0] % barLen() === 0 ? moved[0] : null;
 }
 // Andy 2026-12-12 05:25: the grid rebuilds the moment the Drop or the Section is set, no Save needed (⌘Z undoes it).
 // It doesn't confirm the song; Save/Confirm still do that.
@@ -2061,14 +2062,16 @@ async function autoGrid() {
   S.autoBusy = true; try { await saveSong(true, true); } finally { S.autoBusy = false; }
 }
 // ---------- lock (Andy 23:51-23:52): a locked song can't change at all (no app fixes, no edits) until unlocked; Confirm locks it
-const isLocked = () => !!(S.info && S.info.mark && S.info.mark.locked);
-function showLock() { const b = $('#lockbtn'); if (b) { const on = isLocked(); b.textContent = on ? '🔒' : '🔓'; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.title = on ? 'Locked: nothing can change this song. Click or L to unlock' : 'Lock this song so nothing can change it (L)'; }
+const isLocked = () => !!(S.info && S.infoRel === S.song && S.info.mark && S.info.mark.locked);  // never the song that was open before
+// Andy 2026-12-13: a drawn padlock (no emoji): grey outline on every song, filled orange only when locked
+const lockSvg = (on) => `<svg viewBox="0 0 12 14" width="11" height="13" aria-hidden="true"><path d="M3.4 6.2V4.3a2.6 2.6 0 0 1 5.2 0v1.9" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="1.4" y="6.2" width="9.2" height="6.9" rx="1.3" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.3"/></svg>`;
+function showLock() { const b = $('#lockbtn'); if (b) { const on = isLocked(); b.innerHTML = lockSvg(on); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.title = on ? 'Locked: nothing can change this song. Click or L to unlock' : 'Lock this song so nothing can change it (L)'; }
   const w = $('#wavewrap'); if (w) w.classList.toggle('locked', isLocked()); }
 function lockShow(rel, on) {  // the padlocks change at once; no list redraw (Andy 23:57: it was slow)
   const d = (S.lib || []).find((x) => x.rel === rel); if (d) d.locked = on;
   if (rel === S.song && S.info) { S.info.mark = S.info.mark || {}; S.info.mark.locked = on; }
   if (rowInfo[rel] && rowInfo[rel].mark) rowInfo[rel].mark.locked = on;
-  const b = tray.querySelector(`.lkbtn[data-lock="${CSS.escape(rel)}"]`); if (b) { b.classList.toggle('on', on); b.textContent = on ? '🔒' : '🔓'; b.title = on ? 'Locked: nothing can change it. Click (or L) to unlock' : 'Lock this song (L)'; }
+  const b = tray.querySelector(`.lkbtn[data-lock="${CSS.escape(rel)}"]`); if (b) { b.classList.toggle('on', on); b.innerHTML = lockSvg(on); b.title = on ? 'Locked: nothing can change it. Click (or L) to unlock' : 'Lock this song (L)'; }
   showLock();
 }
 async function toggleLock(rel) {
@@ -2097,7 +2100,7 @@ async function saveSong(silent, auto) {
   // a Section label (kept on the song) also anchors the grid: its marker's current beat and hit
   if (!edit.anchor && edit.section && S.warp) { const w = S.warp.find((m) => m[0] === edit.section[0]); if (w) edit.anchor = edit.section = [w[0], w[1]]; }
   // a new Drop with a Section already on the song: rebuild from both (the Section keeps its hit; its bar is counted from the new Drop)
-  { const sc = (S.info.mark || {}).section; if (!edit.anchor && edit.drop !== undefined && sc && edit.section !== null) { const kb = Math.round((beatAt(sc[1]) - beatAt(edit.drop)) / 4) * 4; if (kb >= 4) edit.anchor = edit.section = [kb, sc[1]]; } }
+  { const sc = (S.info.mark || {}).section; if (!edit.anchor && edit.drop !== undefined && sc && edit.section !== null) { const kb = Math.round((beatAt(sc[1]) - beatAt(edit.drop)) / barLen()) * barLen(); if (kb >= barLen()) edit.anchor = edit.section = [kb, sc[1]]; } }
   if (edit.regrid && edit.markers) delete edit.markers; // a new Drop or tempo rebuilds the grid
   if ($('#savebtn')) $('#savebtn').disabled = true;
   try { const sv = await api('/api/song/save', { rel: S.song, edit }); const z = auto ? ' ⌘Z undoes it.' : ''; if (auto) S.gridUndo = S.song; if (!auto && S.info) { S.info.mark = S.info.mark || {}; S.info.mark.locked = true; const d0 = (S.lib || []).find((x) => x.rel === S.song); if (d0) d0.locked = true; S.trayKey = null; setTimeout(showLock, 0); }

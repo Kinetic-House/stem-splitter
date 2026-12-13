@@ -112,6 +112,10 @@ int Write(string jobPath)
         NextMarkerId = markers.Count,
         MarkersGenerated = false,
         TransientResolution = (int?)job["transient_resolution"] ?? (template?.Warp ?? new Warp()).TransientResolution,
+        // ADR 0078 item 1: a waltz's clip is 3/4 so Live numbers its bars like the app ("time_sig": [3, 4])
+        TimeSignature = job["time_sig"] is JsonArray sig
+            ? new TimeSignature((int)sig[0]!, (int)sig[1]!)
+            : (template?.Warp ?? new Warp()).TimeSignature,
     };
     // Loop brace (AbleKit Clip docs): with Loop off, LoopStart/LoopEnd are the start/end markers and the brace is
     // remembered in HiddenLoopStart/End; with Loop on, LoopStart/LoopEnd are the brace and SampleOffset is the start

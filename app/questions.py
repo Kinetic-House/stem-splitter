@@ -22,7 +22,7 @@ import engine as E
 
 QFILE = E.STATE / "questions.json"
 TOPICS = ("meter", "tempo", "drop", "section", "key")  # ADR 0075: "in 4 or slow 12/8?" before anything else  # Andy 19:3x (speed review): "70 or 140?" before the Drop question
-TOPIC_NAME = {"meter": "In 4 or 12/8", "drop": "Drop", "section": "Section", "tempo": "Tempo feel", "key": "Key"}
+TOPIC_NAME = {"meter": "Count (4, 12/8 or 3)", "drop": "Drop", "section": "Section", "tempo": "Tempo feel", "key": "Key"}
 LEARN_KEY = {"meter": "meter", "drop": "drop", "section": "section", "tempo": "feel", "key": "key"}
 PER_ROUND = 5
 BUSY = {"running": False, "step": "", "done": 0, "total": 0, "error": None}
@@ -247,12 +247,10 @@ def question(rel: str, prefix: str | None = None) -> dict | None:
         i0 = int(np.argmin(abs(b - dr)))
         _other(opts, 0.5 * beat, *(b[i] for i in (i0 + 32, i0 + 16, i0 + 64) if i < len(b)))
         out.update(q="Where does the Section start? (the singer comes in or the band changes)", opts=opts[:3])
-    elif topic == "meter":
+    elif topic == "meter":  # ADR 0078 item 2: one question, three answers, whatever the speed
         bpm = 60.0 / beat
-        waltz = bpm < 120  # tracked at the real beat: bars of 3, not a 12/8
-        out.update(q=f"In 4, or in 3 like a waltz? (listen with the click)" if waltz else
-                   f"In 4 at {bpm:.0f} BPM, or a slow 12/8 at {bpm / 3:.0f}? (listen with the click)",
-                   bpm=round(bpm, 2), felt=round(bpm / 3, 2), waltz=waltz, opts=[round(float(m.get("drop") or b[0]), 3)] * 2)
+        out.update(q=f"In 4 at {bpm:.0f} BPM, a slow 12/8 at {bpm / 3:.0f}, or a waltz in 3 at {bpm:.0f}? (listen with the click)",
+                   bpm=round(bpm, 2), felt=round(bpm / 3, 2), opts=[round(float(m.get("drop") or b[0]), 3)] * 3)
     elif topic == "tempo":
         bpm = 60.0 / beat
         alt = "half" if bpm >= 100 else "double"
@@ -298,21 +296,15 @@ def answer(rel: str, pick: str, value=None, prefix: str | None = None, topic: st
         if due:
             t["status"] = "learning"
         _save(q)
-    if topic == "meter":  # kept on the song so it's never asked again; 12/8 re-grids it at the felt beat now
-        if pick == "B" and _slow(rel):  # in 3: the finders count bars of 3 and look again
-            E.save_mark(E.rel_to_path(rel), meter="3")
-            try:
-                import bakeoff as B
-                B.redecide(rel)
-            except Exception as e:  # noqa: BLE001
-                E._log(f"{Path(rel).name}: not re-found in 3 ({e})")
+    if topic == "meter":  # kept on the song so it's never asked again (ADR 0078: A in 4, B slow 12/8, C waltz in 3)
+        how = METER_OF.get(pick, "4")
+        if how == "4":
+            E.save_mark(E.rel_to_path(rel), meter="4")
         else:
-            E.save_mark(E.rel_to_path(rel), meter="12/8" if pick == "B" else "4")
-            if pick == "B":
-                try:
-                    _remeter(rel)
-                except Exception as e:  # noqa: BLE001
-                    E._log(f"{Path(rel).name}: 12/8 grid not made ({e})")
+            try:
+                _remeter(rel, how)
+            except Exception as e:  # noqa: BLE001
+                E._log(f"{Path(rel).name}: not re-counted as {how} ({e})")
     if topic in ("drop", "section"):
         try:
             E.record_answer(rel, source="question")
@@ -388,7 +380,8 @@ def _said(tk: str, res: dict) -> str:
     if topic == "tempo":
         return f"You heard {res.get('new')} of {n} {kind} songs at the other speed, so the unsure ones get re-gridded at it."
     if topic == "meter":
-        return f"You heard {res.get('new')} of {n} {kind} songs in 12/8 or 3, so the other ones the app hears in threes get the same."
+        return (f"You heard {res.get('new')} of {n} {kind} songs {METER_WORDS.get(res.get('as'), 'in 4')}, so the other ones "
+                f"the app hears in threes get the same.")
     return ""
 
 
@@ -409,7 +402,7 @@ def _changes(prefix: str, tk: str, res: dict) -> list:
             if topic == "tempo":
                 out.append({"rel": x["rel"], "old": round(bpm), "new": round(bpm / 2 if bpm >= 100 else bpm * 2), "unit": "BPM"})
             elif topic == "meter":
-                out.append({"rel": x["rel"], "old": "in 4", "new": "in 3" if bpm < 120 else f"12/8 at {bpm / 3:.0f}"})
+                out.append({"rel": x["rel"], "old": "in 4", "new": f"12/8 at {bpm / 3:.0f}" if res.get("as") == "12/8" else "waltz in 3"})
             elif topic == "section":
                 m = _mark(s)
                 if m.get("drop") is None:
@@ -535,11 +528,19 @@ def _learn_tempo(prefix: str, tk: str) -> dict:
             "moved": None, "of": len(_type_rels(prefix, tk.split(":")[0]))}
 
 
+METER_OF = {"A": "4", "B": "12/8", "C": "3"}
+METER_WORDS = {"4": "in 4", "12/8": "as a slow 12/8", "3": "as a waltz in 3"}
+
+
 def _learn_meter(prefix: str, tk: str) -> dict:
-    """Most of his answers said 12/8: the type's other threes songs get offered the same (Fix them / Keep old)."""
-    res = _learn_tempo(prefix, tk)
-    res["topic"] = "meter"
-    return res
+    """ADR 0078 item 2: the answer he gave most (in 4 / slow 12/8 / waltz in 3). When it isn't "in 4", the type's
+    other threes songs get offered the same (Fix them / Keep old)."""
+    answers = _all_answers(prefix, tk)
+    n = {k: sum(1 for a in answers.values() if METER_OF.get(a["pick"]) == k) for k in ("4", "12/8", "3")}
+    best = max(("4", "12/8", "3"), key=lambda k: (n[k], k == "4"))  # ties keep it in 4
+    return {"topic": "meter", "n": len(answers), "now": n["4"], "new": n[best], "as": best,
+            "feel": "keep" if best == "4" else "alt", "worse": [], "moved": None,
+            "of": len(_type_rels(prefix, tk.split(":")[0]))}
 
 
 # ---------- Use it / Keep old / 5 more ----------
@@ -568,8 +569,10 @@ def use(prefix: str, tk: str) -> dict:
         save_learned(prefix, op, topic, res["tuning"])
     elif topic == "section":
         save_learned(prefix, op, topic, None if res["clue"] == "earliest" else res["clue"])
-    elif topic in ("tempo", "meter"):
+    elif topic == "tempo":
         save_learned(prefix, op, topic, res["feel"])
+    elif topic == "meter":
+        save_learned(prefix, op, topic, res.get("as", "4"))
     todo = [r for r in _type_rels(prefix, op) if r not in t["answers"]]
     if topic == "drop":  # only the songs whose Drop the learned numbers move
         todo = [r for r in res.get("moved_rels") or [] if r not in t["answers"]]
@@ -593,7 +596,7 @@ def use(prefix: str, tk: str) -> dict:
                     elif topic == "tempo" and res["feel"] == "alt":
                         moved += bool(_retempo(r))
                     elif topic == "meter" and res["feel"] == "alt":
-                        moved += bool(_remeter(r))
+                        moved += bool(_remeter(r, res.get("as", "12/8")))
                 except Exception as e:  # noqa: BLE001
                     E._log(f"{Path(r).name}: not changed ({e})")
                 E.JOB["done"] += 1
@@ -651,25 +654,22 @@ def _retempo(rel: str) -> bool:
     return True
 
 
-def _slow(rel: str) -> bool:
-    b, _ = _beats(E.rel_to_path(rel))
-    return 60.0 / float(np.median(np.diff(b))) < 120
-
-
-def _remeter(rel: str) -> bool:
-    """A slow 12/8 (Andy's answer, or Use it on his answers): one steady grid at the felt beat, the Drop on the
-    nearest felt 1, old warp kept in asd-history."""
+def _remeter(rel: str, how: str) -> bool:
+    """ADR 0078 item 2. how "3": a waltz, kept at the counted beat with bars of 3, the finders look again. how "12/8":
+    one steady grid at the felt beat, the Drop on the nearest felt 1. Old warp kept in asd-history either way."""
     import shutil
     s = E.rel_to_path(rel)
     m = _mark(s)
     if m.get("confirmed") or m.get("locked") or m.get("drop") is None:
         return False
-    b, d, note = E.beats_for(s)
-    if 60.0 / float(np.median(np.diff(b))) < 120:
-        E.save_mark(s, meter="3")  # a slower song in threes: count it in 3 (the type's answers said so)
+    if how == "3":
+        E.save_mark(s, meter="3")
         import bakeoff as B
         B.redecide(rel)
+        x = next((y for y in E.tray() if y["rel"] == rel), {})
+        E.tray_update(rel, pile_why=[w for w in x.get("pile_why") or [] if "12/8" not in w and "in 4 or in 3" not in w])
         return True
+    b, d, note = E.beats_for(s)
     fb, fd, drop = E.felt_grid(s, b, d, float(m["drop"]))
     asd = s.with_name(s.name + ".asd")
     if asd.exists():
