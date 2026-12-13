@@ -1820,6 +1820,11 @@ def batch_preview(rels: list) -> dict:
 
 def clips(song: Path, answers: dict):
     aps = _aps()
+    if any(answers.get("from_" + t) for t in ("drm", "ton", "vox")) and load_marks(song.parent).get(song.stem, {}).get("parts") is None:
+        try:  # a stem starts at a named part: the song needs its parts first
+            song_parts(path_to_rel(song))
+        except Exception as e:  # noqa: BLE001
+            _log(f"{song.name}: parts not found ({e})")
     files = {f: (song, t) for t in ("drm", "ton", "vox") if (f := stem_path(song, t)) and "Silent stems" not in str(f.parent)}
     import tuning
     tp = tuning.current(song)
@@ -1829,6 +1834,7 @@ def clips(song: Path, answers: dict):
     sdb.update({k: float(tp["start"][k]) for k in ("drm", "ton", "vox")}); sdb["fill"] = sdb["drm"]
     aps.warp_stems(song.parent, drm_from=answers.get("drm", "drop"), vt_from=answers.get("vt", "first"),
                    pickup=answers.get("pick", "next"), files=files,
+                   from_parts={t: answers.get("from_" + t) for t in ("drm", "ton", "vox") if answers.get("from_" + t)},
                    clip_for=lambda typ, base: clip_settings(song.parent, song.stem, typ),
                    pickup_beats=PICKUP_FROM,  # Andy 2026-12-12 05:20: the app picks the pickup itself (no setting)
                    start_db=sdb)
@@ -1891,7 +1897,7 @@ def _save_song(rel: str, edit: dict):
     song = rel_to_path(rel)
     asd = song.with_name(song.name + ".asd")
     fields = {k: edit[k] for k in ("intro", "intro_time", "intro_beat", "pickup_time", "pickup_beat", "starts", "ends", "drums_from", "vt_from", "pickup", "start_db", "fill",
-                                   "loop", "loop_on", "launch", "quant", "quant_all", "velocity", "secA", "secB", "section", "fills", "parts") if k in edit}
+                                   "loop", "loop_on", "launch", "quant", "quant_all", "velocity", "secA", "secB", "section", "fills", "parts", "from") if k in edit}
     if "parts" in edit:
         fields["parts_by_andy"] = True
     elif "drop" in edit and not load_marks(song.parent).get(song.stem, {}).get("parts_by_andy"):

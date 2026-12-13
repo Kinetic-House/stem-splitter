@@ -1166,6 +1166,7 @@ function renderSettings() {
     <div class="card"><h3><span>4</span> Clips</h3>
       ${[['drm', 'Drum clips start', [['drop', 'On the 1.1.1'], ['intro', 'On the Intro'], ['first', 'First hit\'s bar']]],
          ['vt', 'Vocal and tonal clips start', [['first', 'Their first note\'s bar'], ['drop', 'On the 1.1.1'], ['intro', 'On the Intro']]],
+         ...[['drm', 'Drums'], ['ton', 'Tonal'], ['vox', 'Vocals']].map(([t, nm]) => [`from_${t}`, `${nm} start at a part (overrides the above)`, [['', 'No, use the rule above']].concat(['Intro', 'Verse 1', 'Pre-chorus 1', 'Chorus 1', 'Verse 2', 'Chorus 2', 'Bridge 1', 'Instrumental 1'].map((x) => [`part:${x}`, x]))]),
          ['feel', 'Felt tempo', [['auto', 'As it feels'], ['half', 'Always half time']]]].map(([k, l, o]) => `<label>${l}<select class="sel" data-p="settings.answers.${k}">${o.map(([v, t]) => `<option value="${v}" ${((ps.answers || {})[k] || o[0][0]) === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`).join('')}
       <h4>Pickup</h4>
       <p>A lead-in before the 1: a drum pickup, a "Yeah!", a horn stab.</p>
@@ -1445,7 +1446,7 @@ function renderStemCol() {
       ${st.tag === 'fill' ? `<div class="lr">Starts<span style="color:#ddd">${st.start_beat != null ? fmtBeat(st.start_beat) : '–'}</span></div>` : st.tag === 'ful' ? `<div class="lr">Warp<span style="color:#ddd">${S.warp ? S.warp.length + ' markers' : 'none yet'}</span></div>` : `
       <div class="lr">Starts<span style="color:#ddd">${fmtBeat(clipStart(st.tag))}${(M().starts || {})[st.tag] != null ? ' (moved)' : ''}</span></div>
       <label class="lr">Start<select class="sel" data-db="${st.tag}">${[-20, -30, -40].map((v) => `<option value="${v}" ${+db === v ? 'selected' : ''}>${v} dB</option>`).join('')}</select></label>
-      <label class="lr">From<select class="sel" data-from="${st.tag}">${(st.tag === 'drm' || st.tag === 'fill' ? [['drop', '1.1.1'], ['intro', 'Intro'], ['first', 'First hit']] : [['first', 'First sound'], ['drop', '1.1.1'], ['intro', 'Intro']]).map(([v, l]) => `<option value="${v}" ${(st.tag === 'drm' || st.tag === 'fill' ? (m.drums_from || 'drop') : (m.vt_from || 'first')) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`}
+      <label class="lr">From<select class="sel" data-from="${st.tag}">${(st.tag === 'drm' || st.tag === 'fill' ? [['drop', '1.1.1'], ['intro', 'Intro'], ['first', 'First hit']] : [['first', 'First sound'], ['drop', '1.1.1'], ['intro', 'Intro']]).map(([v, l]) => `<option value="${v}" ${!(m.from || {})[st.tag] && (st.tag === 'drm' || st.tag === 'fill' ? (m.drums_from || 'drop') : (m.vt_from || 'first')) === v ? 'selected' : ''}>${l}</option>`).join('')}${partLabels(partsNow()).map((lb) => `<option value="part:${esc(lb)}" ${(m.from || {})[st.tag] === 'part:' + lb ? 'selected' : ''}>${esc(lb)}</option>`).join('')}</select></label>`}
     </div>`;
   }).join('');
   $('#stemcol').onchange = (e) => {
@@ -1454,7 +1455,11 @@ function renderStemCol() {
     if (t.dataset.pl === 'quant') S.edit.quant_all = t.value;
     if (t.dataset.pl === 'vel') S.edit.velocity = +t.value;
     if (t.dataset.launch) { S.edit.launch = Object.assign({}, (S.info.mark || {}).launch || {}, S.edit.launch || {}, { [t.dataset.launch]: t.value }); }
-    if (t.dataset.from) { // From places the Start marker again: drop any hand-moved Start for those stems
+    if (t.dataset.from && t.value.startsWith('part:')) { // Andy 18:39: this stem starts at a named part (e.g. vocals at Chorus 1)
+      const ps = partsNow(), labs = partLabels(ps), i = labs.indexOf(t.value.slice(5)), tag = t.dataset.from;
+      if (i >= 0) { S.edit.from = Object.assign({}, M().from || {}, { [tag]: t.value }); S.edit.starts = Object.assign({}, M().starts || {}, { [tag]: ps[i].b }); draw(); renderStemCol(); }
+    } else if (t.dataset.from) { // From places the Start marker again: drop any hand-moved Start for those stems
+      if ((M().from || {})[t.dataset.from]) { const f = Object.assign({}, M().from || {}); delete f[t.dataset.from]; S.edit.from = f; }
       const tags = t.dataset.from === 'drm' || t.dataset.from === 'fill' ? ['drm'] : ['ton', 'vox'];
       if (tags[0] === 'drm') S.edit.drums_from = t.value; else S.edit.vt_from = t.value;
       const st = Object.assign({}, M().starts || {}); tags.forEach((k) => delete st[k]); S.edit.starts = st; draw(); renderStemCol();

@@ -558,7 +558,18 @@ def stem_first_sound(stem, full, thr_db, min_s=None, bleed_db=20.0):
     return None
 
 
-def warp_stems(folder, only=None, drm_from="drop", vt_from="first", pickup="next", bases=None, files=None,
+def _part_beat(mark: dict, want: str):
+    """The start (beats from 1.1.1) of the part labelled `want` ("Chorus 1") in the song's parts, else None."""
+    n = {}
+    for p in sorted((mark or {}).get("parts") or [], key=lambda p: p["b"]):
+        n[p["name"]] = n.get(p["name"], 0) + 1
+        lab = p["name"] if p["name"] in ("Intro", "Outro") else f"{p['name']} {n[p['name']]}"
+        if lab == want:
+            return float(p["b"])
+    return None
+
+
+def warp_stems(folder, only=None, drm_from="drop", vt_from="first", pickup="next", bases=None, files=None, from_parts=None,
                clip_for=None, pickup_beats=None, start_db=None):
     """Steps 6/7 (Andy 22:42): every stem in FOLDER/Stems is the WHOLE song split, so it takes the full song's
     saved .asd markers unchanged. Its clip start (preview + drag) is the half beat nearest its first sound over the
@@ -646,6 +657,13 @@ def warp_stems(folder, only=None, drm_from="drop", vt_from="first", pickup="next
                     ib2 = float(np.interp(it, ts, bs))
                     start = max(start, round(ib2) if kind == "downbeat" else float(np.ceil((ib2 - 0.01) / 4) * 4))
             start = max(start, float(np.ceil(bs[0] / 4) * 4) if bs[0] % 4 else float(bs[0]))
+            # Andy 18:39: a stem can start at a named part ("vocals start at Chorus 1"), the song's own pick first,
+            # then the folder's; a song without that part keeps the rule above
+            pf = (m.get("from") or {}).get(typ) or (from_parts or {}).get(typ)
+            if pf and str(pf).startswith("part:"):
+                pb = _part_beat(m, str(pf)[5:])
+                if pb is not None:
+                    start = pb
         # Andy's own Start/End markers from the track view win over the rules above (Live's clip markers)
         mm = mark or {}
         if (mm.get("starts") or {}).get(typ) is not None:
