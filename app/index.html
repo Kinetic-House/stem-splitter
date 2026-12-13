@@ -204,6 +204,17 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .tukind.hl{outline:1px solid #ffa529;border-radius:4px}
 .qalso{color:#8a8a8a;font-size:11px;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}.qlr{color:#ffa529;font-size:11px;border:1px solid #6b5a2e;border-radius:8px;padding:0 5px}
 #tbar #lsearch{flex:0 1 150px;min-width:100px}#tbar .ltab{padding:3px 6px}#tbar .ltabs{gap:0}#tbar #tfix,#tbar #ttune{padding-left:8px;padding-right:8px}
+
+/* Andy 23:17-23:23: pads pane in the folder corner (Folders | Pads), big square pads with full words, a press lights its square */
+#lcorner{display:flex;flex-direction:column;min-width:0;min-height:0;background:#262626}#lctabs{display:flex;gap:2px;padding:5px 6px 3px;flex:0 0 auto}
+.lct{flex:1;border:0;background:transparent;color:#9a9a9a;font:600 11px system-ui;padding:3px 0;border-radius:10px;cursor:pointer}.lct:hover{color:#eee;background:#333}.lct.on{background:#4a4a4a;color:#fff}
+#lcorner #tree{flex:1 1 auto;min-height:0;overflow:auto}#lcorner.pads #tree{display:none}#lcorner:not(.pads) #pads{display:none}
+#lcorner.pads #pads{display:flex!important;flex-direction:column}#lcorner #pads{position:static;transform:none;visibility:visible;transition:none;box-shadow:none;border:0;width:auto;flex:1 1 auto;min-height:0;overflow:hidden;padding:4px 6px 6px;background:transparent}
+#lcorner #pads .pgrid{grid-template-columns:repeat(8,var(--pc,34px));grid-auto-rows:var(--pc,34px);gap:3px;justify-content:center}
+#lcorner #pads .pc{font:600 calc(var(--pc,34px) * .2)/1.1 system-ui;padding:0 2px;word-break:normal;overflow-wrap:normal;border-radius:4px}#lcorner #pads .pc.long{font-size:calc(var(--pc,34px) * .15)}
+#lcorner #pads .pc.hit{background:#fff!important;color:#111!important;filter:none!important}
+#lcorner #pads .phd{margin-bottom:6px}
+.narrow #lcorner{flex:0 0 0px!important;overflow:visible}.narrow #lctabs,.narrow #lcorner #pads{display:none!important}.narrow #lcorner #tree.open{display:block}
 </style>
 </head>
 <body>
@@ -223,7 +234,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
   <section id="lib" class="pane" aria-label="Library">
     <div id="crumbs"></div>
     <div id="panes" style="height:230px">
-      <button id="treebtn" class="tb" title="Folders" aria-label="Show folders">📁</button><div id="tree" style="flex:0 0 200px;padding:4px 0"></div>
+      <button id="treebtn" class="tb" title="Folders" aria-label="Show folders">📁</button><div id="lcorner" style="flex:0 0 200px"><div id="lctabs" role="tablist"><button class="lct" data-lc="folders" role="tab">Folders</button><button class="lct" data-lc="pads" role="tab">Pads</button></div><div id="tree" style="padding:4px 0"></div><div id="pads" role="group" aria-label="Pads"></div></div>
       <div class="vsplit" data-k="treeW" role="separator" aria-orientation="vertical" title="Drag to resize"></div>
       <div id="files" style="display:none"></div>
       <div class="vsplit" data-k="filesW" role="separator" aria-orientation="vertical" style="display:none"></div>
@@ -258,8 +269,8 @@ function toast(msg, ms = 4000) { const t = $('#toast'); t.textContent = msg; t.s
 
 const LABC = { drop: '#111111', intro: '#f0f0f0', pickup: '#9a9a9a', section: '#f5a142' }; // warp marker label colours (Andy 2026-12-11)
 // song parts (Andy 2026-12-13 18:23-18:58): every part start gets a named tab; the part after The One is the Section
-const PART_NAMES = ['Intro', 'Verse', 'Pre-chorus', 'Chorus', 'Post-chorus', 'Bridge', 'Instrumental', 'Breakdown', 'Build-up', 'Outro', 'Groove A', 'Groove B', 'Groove C'];
-const PARTC = { Intro: '#c9c9c9', Verse: '#3fb6b0', 'Pre-chorus': '#9b8cff', Chorus: '#e040c8', 'Post-chorus': '#f08ce0', Bridge: '#ff8a3d', Instrumental: '#3fd0ff', Breakdown: '#a0703c', 'Build-up': '#b8e04a', Outro: '#7a7a8a', 'Groove A': '#2e9c7a', 'Groove B': '#5ad49a', 'Groove C': '#1f6f8f' };  // Push 2 design (Andy 2026-12-13 22:40): same colours on the pads and the parts band
+const PART_NAMES = ['Intro', 'Verse', 'Pre', 'Chorus', 'Post-chorus', 'Bridge', 'Instrumental', 'Breakdown', 'Build-up', 'Outro', 'Groove A', 'Groove B', 'Groove C'];
+const PARTC = { Intro: '#c9c9c9', Verse: '#3fb6b0', 'Pre': '#9b8cff', Chorus: '#e040c8', 'Post-chorus': '#f08ce0', Bridge: '#ff8a3d', Instrumental: '#3fd0ff', Breakdown: '#a0703c', 'Build-up': '#b8e04a', Outro: '#7a7a8a', 'Groove A': '#2e9c7a', 'Groove B': '#5ad49a', 'Groove C': '#1f6f8f' };  // Push 2 design (Andy 2026-12-13 22:40): same colours on the pads and the parts band
 function partMenuItems(at) { // a part's menu: its name, move/remove its start, or start a new part on the nearest 1
   const ps = partsNow(), labs = partLabels(ps), bl = barLen(), b1 = Math.round(at / bl) * bl, items = [];
   const i = ps.reduce((acc, p, j) => (p.b <= at + 1e-6 ? j : acc), -1);
@@ -648,7 +659,7 @@ function noteTargets() { const m = M(), t = [['song', 'Song']]; t.push(['drop', 
 // Andy 08:33-08:36: notes live in each marker's right-click menu as one-tap tags + a text box (they only record, for training)
 const MARKER_TAGS = ['Odd bar (extra or missing beats)', 'Time signature change', 'Drum fill', 'Tempo change', 'Break / stop', 'Key change', 'New section', 'Pickup / lead-in'];
 const FILL_TAGS = ['Snare roll', 'Tom fill', 'Full-kit fill', 'Break / stop', 'Pickup into the Drop', 'Cymbal swell'];
-const LOOP_TAGS = ['Verse', 'Pre-chorus', 'Chorus', 'Post-chorus', 'Bridge', 'Groove loop', 'Instrumental', 'Breakdown', 'Has vocals bleeding']; // what part it is
+const LOOP_TAGS = ['Verse', 'Pre', 'Chorus', 'Post-chorus', 'Bridge', 'Groove loop', 'Instrumental', 'Breakdown', 'Has vocals bleeding']; // what part it is
 const LOOP_WHY = ['Strong groove', 'Nice chords', 'Catchy riff / hook', 'Clean, no vocal', 'Loops smoothly', 'Unique sound'];  // Andy 11:02: why it's a good loop
 const SONG_TAGS = ['Live recording', 'Tempo drifts', 'No real Drop', 'Interlude / skit', 'Odd time signature', 'Fades in or out'];
 function warpNoteKey(k) { const lab = markLabel(k); return lab || ('w:' + (Math.round(S.warp[k][0] * 100) / 100)); }  // a plain marker is kept by its beat, which stays put when it's dragged
@@ -797,7 +808,7 @@ function qBarHtml() {
   if (q.answered) return `<span class="qask done"><b>${esc(q.answered.what || short.replace('?', ''))}</b><span>${esc(q.answered.say || q.answered.pick)} ✓</span></span>`;
   const L = 'ABCD', btn = (k, t, label, extra, tip) => `<button class="tb qpick ${S.qHeard === k ? 'on' : ''}" data-k="${k}" data-t="${t}" ${extra || ''} title="${tip}. Click or ${L.indexOf(k) + 1} to hear it, ⌘-click or ⌘${L.indexOf(k) + 1} to pick it">${label}</button>`;
   let body = '';
-  if (q.topic === 'drop' || q.topic === 'section') body = `<span class="mut">drag the ${q.topic === 'drop' ? 'The One' : 'next part start'} if it's wrong</span>`;
+  if (q.topic === 'drop' || q.topic === 'section') body = `<span class="mut">drag ${q.topic === 'drop' ? 'The One' : 'the next part start'} if it's wrong</span>`;
   else if (q.topic === 'intro' || q.topic === 'pickup') body = `<span class="mut">${esc(q.q)}</span>`;
   else if (q.topic === 'meter') {
     body = btn('A', q.opts[0], 'Straight', 'data-rate="1"', `Straight 4 at ${q.bpm.toFixed(0)} BPM, bars of 4`)
@@ -907,7 +918,7 @@ function learnHtml() {
   const n = likeThis(kind, L.topic).length, run = S.learnRun && S.learnRun.kind === kind && S.learnRun.topic === L.topic;
   const right = row ? row.right : 0, of = row ? row.of : 0, pct = Math.round(100 * right / last), learned = row && (row.quiet || (of >= last && right >= need));
   const ready = Object.keys((S.qs && S.qs.types) || {}).filter((k) => S.qs.types[k].status === 'result');
-  let h = `<div class="trsub">${esc(qName(L.rel))}</div><div class="lnq">${esc(L.topic === 'fills' ? 'Fills to check: keep, drag or delete' : L.topic === 'loops' ? 'Loops to check' : oneTxt(qText(x)) || 'Needs you')}</div>`
+  let h = `<div class="trsub">${esc(qName(L.rel))}</div><div class="lnq">${esc(L.topic === 'fills' ? 'Fills to check: keep, drag or delete' : L.topic === 'loops' ? 'Loops to check' : ({ drop: 'The One?', section: 'Next part?', intro: 'Intro?', pickup: 'Pickup?', tempo: 'Tempo?', meter: 'Feel?', restart: '1 moved?', key: 'Key?' })[L.topic] || 'Needs you')}</div>`
     + `<div style="margin:8px 0 2px"><b>${esc(word.replace(/^./, (c) => c.toUpperCase()))}</b> on <b>${esc(kindName(kind))}</b> songs</div>`;
   h += mk ? `<div class="lnbar"><i style="width:${pct}%;background:${learned ? '#5fb85f' : '#ffa529'}"></i><span>${right} of ${last} right${of < last ? ` (${of} answered)` : ''}</span></div>` : `<div class="trsub">No score for the ${esc(word)} yet: it asks whenever it's unsure.</div>`;
   h += `<div class="trsub">${n} song${n === 1 ? '' : 's'} like this still to answer${learned ? ' · this kind has learned it' : ` · it goes quiet at ${need} of ${last}`}</div>`;
@@ -1298,7 +1309,7 @@ function renderSettings() {
     <div class="card" data-sec="clips"><h3>Clips</h3>
       ${[['drm', 'Drum clips start', [['drop', 'On The One'], ['intro', 'On the Intro'], ['first', 'First hit\'s bar']]],
          ['vt', 'Vocal and tonal clips start', [['first', 'Their first note\'s bar'], ['drop', 'On The One'], ['intro', 'On the Intro']]],
-         ...[['drm', 'Drums'], ['ton', 'Tonal'], ['vox', 'Vocals']].map(([t, nm]) => [`from_${t}`, `${nm} start at a part (overrides the above)`, [['', 'No, use the rule above']].concat(['Intro', 'Verse 1', 'Pre-chorus 1', 'Chorus 1', 'Verse 2', 'Chorus 2', 'Bridge 1', 'Instrumental 1'].map((x) => [`part:${x}`, x]))]),
+         ...[['drm', 'Drums'], ['ton', 'Tonal'], ['vox', 'Vocals']].map(([t, nm]) => [`from_${t}`, `${nm} start at a part (overrides the above)`, [['', 'No, use the rule above']].concat(['Intro', 'Verse 1', 'Pre 1', 'Chorus 1', 'Verse 2', 'Chorus 2', 'Bridge 1', 'Instrumental 1'].map((x) => [`part:${x}`, x]))]),
          ['feel', 'Felt tempo', [['auto', 'As it feels'], ['half', 'Always half time']]]].map(([k, l, o]) => `<label>${l}<select class="sel" data-p="settings.answers.${k}">${o.map(([v, t]) => `<option value="${v}" ${((ps.answers || {})[k] || o[0][0]) === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`).join('')}
       <label>Loop${psel('settings.loopOn', ['Off', 'On'], ps.loopOn || 'On')}</label>
       ${['ful', 'drm', 'ton', 'vox', 'fill'].map((t) => `<label><span>Launch <b style="color:${(TXTC[t] || TAGC[t] || COLORS[t])}">(${t})</b></span>${psel('settings.launch.' + t, LAUNCH, (ps.launch || {})[t] || (t === 'fill' ? 'Gate' : 'Trigger'))}</label>`).join('')}
@@ -1374,16 +1385,16 @@ $('#settings').addEventListener('click', async (e) => {
 COG.onclick = async () => { S.settingsOpen = !S.settingsOpen; if (S.settingsOpen) await openPanel(); $('#settings').style.display = S.settingsOpen ? 'flex' : 'none'; COG.classList.toggle('on', S.settingsOpen); };
 
 // ---------- resizable panes ----------
-const sizes = Object.assign({ treeW: 200, filesW: 320, libH: 230 }, JSON.parse(localStorage.getItem('sizes') || '{}'));
+const sizes = Object.assign({ treeW: 200, padsW: 360, filesW: 320, libH: 230 }, JSON.parse(localStorage.getItem('sizes') || '{}'));
 // Andy 23:56: the library and the waveform keep the same share of the window as it's resized
-function applySizes() { $('#tree').style.flexBasis = sizes.treeW + 'px'; if (sizes.libFrac) sizes.libH = Math.max(110, Math.round(sizes.libFrac * innerHeight)); $('#panes').style.height = sizes.libH + 'px'; }
+function applySizes() { $('#lcorner').style.flexBasis = (S.padsOpen ? sizes.padsW : sizes.treeW) + 'px'; if (typeof fitPads === 'function') setTimeout(fitPads, 0); if (sizes.libFrac) sizes.libH = Math.max(110, Math.round(sizes.libFrac * innerHeight)); $('#panes').style.height = sizes.libH + 'px'; }
 function dragSize(e, k, axis, min, max) {
   e.preventDefault(); const x0 = axis === 'x' ? e.clientX : e.clientY, v0 = sizes[k];
   const mv = (m) => { sizes[k] = Math.max(min, Math.min(max, v0 + ((axis === 'x' ? m.clientX : m.clientY) - x0))); if (k === 'libH') sizes.libFrac = sizes.libH / innerHeight; applySizes(); draw(); };
   const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); if (k === 'libH') sizes.libFrac = sizes.libH / innerHeight; localStorage.setItem('sizes', JSON.stringify(sizes)); };
   addEventListener('pointermove', mv); addEventListener('pointerup', up);
 }
-document.querySelectorAll('.vsplit').forEach((d) => d.addEventListener('pointerdown', (e) => dragSize(e, d.dataset.k, 'x', d.dataset.k === 'treeW' ? 120 : 160, 800)));
+document.querySelectorAll('.vsplit').forEach((d) => d.addEventListener('pointerdown', (e) => dragSize(e, d.dataset.k === 'treeW' && S.padsOpen ? 'padsW' : d.dataset.k, 'x', d.dataset.k === 'treeW' ? (S.padsOpen ? 200 : 120) : 160, 900)));
 $('#hsplit').addEventListener('pointerdown', (e) => dragSize(e, 'libH', 'y', 110, 2000));
 if (!sizes.libFrac) sizes.libFrac = sizes.libH / innerHeight;
 setTimeout(fitWindow, 0);
@@ -1531,7 +1542,7 @@ function buildTrack() {
       <span id="savewrap" style="position:relative;margin-left:6px"><button class="tb go" id="savebtn">Save</button><button class="tb go" id="savemenu" aria-expanded="false" title="What changed, and Revert">▾</button><div id="chglist"></div></span></span>
     ${i.beats_error ? `<span style="color:#ff9b9b">Beats: ${esc(i.beats_error)}</span>` : ''}</span>
     </div>
-    <div id="tbody"><div id="stemcol"></div><div id="wavewrap"><div id="pads" role="group" aria-label="Marker pads"></div><div id="ruler" title="Click to set the play point"></div><div id="partsband" title="Song parts. Click a part: play from its start. Right-click: rename it, move or remove its start, or start a new part here."></div><div id="clipm" title="Each clip's Start ▷ and End ◁, one row per stem. Click a flag to show and play that stem; drag to move (whole beats)."></div><canvas id="cv" tabindex="0" aria-label="Waveform. Double-click in the marker lane at the top adds a warp marker; drag an orange tab to warp; Delete removes it."></canvas></div></div>`;
+    <div id="tbody"><div id="stemcol"></div><div id="wavewrap"><div id="ruler" title="Click to set the play point"></div><div id="partsband" title="Song parts. Click a part: play from its start. Right-click: rename it, move or remove its start, or start a new part here."></div><div id="clipm" title="Each clip's Start ▷ and End ◁, one row per stem. Click a flag to show and play that stem; drag to move (whole beats)."></div><canvas id="cv" tabindex="0" aria-label="Waveform. Double-click in the marker lane at the top adds a warp marker; drag an orange tab to warp; Delete removes it."></canvas></div></div>`;
   $('#trslot').append(TR_A, TR_B); // the transport sits in the waveform header (Andy, 2026-12-11)
   $('#songbar').addEventListener('click', onSongbar);
   if ($('#followbtn')) $('#followbtn').addEventListener('click', async (e) => { const on = !followOn(), b = e.currentTarget; S.settings.follow = on ? 'On' : 'Off'; S.followPaused = false; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
@@ -1575,7 +1586,7 @@ function buildTrack() {
 function renderStemCol() {
   const i = S.info, m = Object.assign({}, i.mark || {}, S.edit);
   const rows = [{ tag: 'ful', rel: i.rel }].concat(i.stems);
-  $('#stemcol').innerHTML = `<button id="padsbtn" class="${S.padsOpen ? 'on' : ''}" aria-expanded="${!!S.padsOpen}" title="Marker pads: jump to a marker, loop or fill. Their keys (Q W E R…) work with this closed. Esc closes.">▦ Pads</button>` + rows.map((st) => {
+  $('#stemcol').innerHTML = rows.map((st) => {
     const show = st.tag === 'ful' ? S.view === 'Full' || S.view === 'Lanes' : S.view !== 'Full';
     const db = ((m.start_db || {})[st.tag] ?? (S.settings.startDb || {})[st.tag] ?? (st.tag === 'drm' ? -20 : -40));
     return `<div class="stem ${S.clip === st.tag ? 'on' : ''}" data-clip="${st.tag}" style="border-right-color:${TAGC[st.tag] || COLORS[st.tag]};opacity:${show ? 1 : .55}">
@@ -1854,9 +1865,20 @@ addEventListener('keydown', (e) => {
   const i = PAD_KEYS.indexOf((e.code || '').replace('Key', '').toLowerCase()); if (i < 0 || !PADS[i][0]) return;
   e.preventDefault(); e.stopImmediatePropagation(); padSet(PADS[i][0]);
 }, true);
-function setPadsOpen(on) { S.padsOpen = on; const p = $('#pads'), b = $('#padsbtn'); if (p) p.classList.toggle('open', on); if (b) { b.classList.toggle('on', on); b.setAttribute('aria-expanded', on); } }
-document.addEventListener('click', (e) => { if (e.target.closest('#padsbtn')) setPadsOpen(!S.padsOpen); });
-function renderPads() { const el = $('#pads'); if (!el) return; el.classList.toggle('open', !!S.padsOpen); const h = PUSH.html(); PUSH.leds(); if (el._h !== h) { el.innerHTML = h; el._h = h; } }
+// Andy 2026-12-13 23:19-23:23: the pads are their own pane, top-left outside the waveform: a Folders | Pads tab in the
+// folder corner; the corner's edge drags to size it (remembered), the pads stay square and fill it.
+S.padsOpen = localStorage.getItem('corner') === 'pads';
+setTimeout(() => setPadsOpen(S.padsOpen), 0);
+function setPadsOpen(on) { S.padsOpen = !!on; localStorage.setItem('corner', on ? 'pads' : 'folders');
+  if (on && !sizes.padsSeen) { sizes.padsSeen = true; sizes.libH = Math.max(sizes.libH, Math.min(Math.round(innerHeight * 0.45), 380)); sizes.libFrac = sizes.libH / innerHeight; localStorage.setItem('sizes', JSON.stringify(sizes)); }
+  document.querySelectorAll('#lctabs .lct').forEach((b) => { const me = (b.dataset.lc === 'pads') === S.padsOpen; b.classList.toggle('on', me); b.setAttribute('aria-selected', me); });
+  $('#lcorner').classList.toggle('pads', S.padsOpen); applySizes(); renderPads(); if (S.full) draw(); }
+document.addEventListener('click', (e) => { const t = e.target.closest('#lctabs .lct'); if (t) setPadsOpen(t.dataset.lc === 'pads'); });
+function fitPads() { const el = $('#pads'), lc = $('#lcorner'); if (!el || !S.padsOpen) return; const hd = el.querySelector('.phd'), tb = $('#lctabs');
+  const w = lc.clientWidth - 12, h = lc.clientHeight - (tb ? tb.offsetHeight : 0) - (hd ? hd.offsetHeight + 6 : 0) - 12, c = Math.max(18, Math.floor(Math.min((w - 7 * 3) / 8, (h - 7 * 3) / 8)));
+  el.style.setProperty('--pc', c + 'px'); }
+if (window.ResizeObserver) new ResizeObserver(() => fitPads()).observe($('#lcorner'));
+function renderPads() { const el = $('#pads'); if (!el) return; el.classList.toggle('open', !!S.padsOpen); fitPads(); const h = PUSH.html(); PUSH.leds(); if (el._h !== h) { el.innerHTML = h; el._h = h; fitPads(); } }
 document.addEventListener('click', (e) => { const b = e.target.closest('.pad[data-pad]'); if (!b) return; if (e.metaKey && e.altKey) padSet(b.dataset.pad); else padHit(b.dataset.pad); });
 function introBeat() { const m = Object.assign({}, S.info.mark || {}, S.edit); if (m.intro_time == null || m.intro === 'none' || m.intro === 'pickup') return null; return beatAt(m.intro_time); }
 function pickupBeat() { const m = Object.assign({}, S.info.mark || {}, S.edit); return m.pickup_time == null ? null : beatAt(m.pickup_time); }
@@ -2732,7 +2754,6 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', undoEnd, true);
 addEventListener('keydown', (e) => {
   // audit 2026-12-13: Esc closes Settings and the Beat finder panel, like any other panel
-  if (e.key === 'Escape' && S.padsOpen && !(e.target.matches && e.target.matches('input,select,textarea'))) { e.preventDefault(); setPadsOpen(false); return; }
   if (e.key === 'Escape' && $('#overlay').style.display !== 'flex') { if ($('#tuner').style.display === 'block') { e.preventDefault(); $('#tuner').style.display = 'none'; return; } if (S.settingsOpen) { e.preventDefault(); COG.click(); return; } }
   if ($('#track').classList.contains('loading') && !e.target.matches('input,select,textarea')) return;  // no edits to the old song while the next one loads
   if (e.target.matches('input,select,textarea') || $('#overlay').style.display === 'flex') { if (e.key === 'Escape') $('#overlay').style.display = 'none'; return; }
@@ -2801,7 +2822,7 @@ const PUSH = (() => {
   const redraw = () => { S.dirty = true; draw(); updateHdr(); renderStemCol(); };
   const playFrom = (b) => { S.sel = 'cursor'; S.cursor = b; play(null, secAt(b)); draw(); };
   function cell(r, c) {  // what each pad shows: {lab, col, lit, ring, now, tip}
-    if (r <= 1) { const nm = NAMES[r * 8 + c]; return nm ? { lab: ({ 'Pre-chorus': 'Pre-ch', 'Post-chorus': 'Post-ch', Instrumental: 'Instr', Breakdown: 'Break', 'Build-up': 'Build' })[nm] || nm, col: PARTC[nm], lit: true, tip: `${nm}: tap = a ${nm} starts on the 1 nearest the playhead · hold a part + tap = rename it` } : null; }
+    if (r <= 1) { const nm = NAMES[r * 8 + c]; return nm ? { lab: nm, col: PARTC[nm], lit: true, tip: `${nm}: tap = a ${nm} starts on the 1 nearest the playhead · hold a part + tap = rename it` } : null; }
     if (r === 2) return null;
     const pp = pageParts();
     if (r === 3) { if (c === 0) return parts().length > 7 ? { lab: `${P.page + 1}/${Math.ceil(parts().length / 7)}`, col: '#888', lit: true, tip: '◀ ▶ page the parts (7 a page)' } : null;
@@ -2819,7 +2840,7 @@ const PUSH = (() => {
   function html() {
     let h = `<div class="phd"><span class="mut">${esc(pushStatus())}</span><button class="tb" id="pushconn" title="Connect Ableton Push 2 over MIDI (Chrome). Press User on the Push to hand it to the app.">${P.out ? 'Reconnect' : 'Connect Push'}</button></div><div class="pgrid">`;
     for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) { const x = cell(r, c);
-      h += x ? `<button class="pc ${x.lit ? '' : 'dim'} ${x.ring ? 'ring' : ''} ${x.now ? 'now' : ''}" data-pr="${r}" data-pcc="${c}" style="background:${x.col}" title="${esc(x.tip || x.lab)}">${esc(x.lab)}</button>` : '<span class="pc off"></span>'; }
+      h += x ? `<button class="pc ${x.lit ? '' : 'dim'} ${x.ring ? 'ring' : ''} ${x.now ? 'now' : ''} ${P.down && P.down.has(r * 8 + c) ? 'hit' : ''} ${String(x.lab).split(/\s/).some((w) => w.length > 8) ? 'long' : ''}" data-pr="${r}" data-pcc="${c}" style="background:${x.col}" title="${esc(x.tip || x.lab)}">${esc(x.lab)}</button>` : '<span class="pc off"></span>'; }
     return h + '</div>';
   }
   // ----- pad taps -----
@@ -2918,9 +2939,10 @@ const PUSH = (() => {
   }
   function master(v) { const d = v < 64 ? v : v - 128; if (!S.full) return; if (P.held.dev) { const c = S.p0 + S.span / 2, sp = S.span * Math.pow(0.9, d); zoomTo(c - sp / 2, sp); } else zoomTo(S.p0 + d * S.span / 40, S.span); }
   // ----- MIDI in -----
-  function pushStatus() { return !P.out ? (P.in ? 'Push 2 found, no MIDI out' : (P.acc ? 'No Push 2 found' : 'Push 2 not connected')) : `Push 2 · ${P.out.name}${P.heard ? ' · heard ' + P.heard : ' · press a pad'}`; }
-  function onMsg(ev) { const [st, a, b] = ev.data, k = st & 0xf0; if (st !== 0xf0 && st !== 0xfe && st !== 0xf8) { P.heard = `${k === 0x90 ? 'note' : k === 0x80 ? 'note off' : k === 0xb0 ? 'button' : k === 0xa0 ? 'pressure' : k === 0xe0 ? 'strip' : 'msg'} ${a}`; const hd = document.querySelector('#pads .phd .mut'); if (hd) hd.textContent = pushStatus(); }
-    if ((k === 0x90 || k === 0x80) && a >= 36 && a <= 99) { const on = k === 0x90 && b > 0, i = a - 36, r = 7 - Math.floor(i / 8), c = i % 8; if (on) press(r, c); else release(r, c); renderPads(); return; }
+  function padDown(r, c, on) { P.down = P.down || new Set(); on ? P.down.add(r * 8 + c) : P.down.delete(r * 8 + c); }
+  function pushStatus() { return !P.out ? (P.in ? 'Push 2 found, no MIDI out' : (P.acc ? 'No Push 2 found' : 'Push 2 not connected')) : 'Push 2 connected'; }
+  function onMsg(ev) { const [st, a, b] = ev.data, k = st & 0xf0; 
+    if ((k === 0x90 || k === 0x80) && a >= 36 && a <= 99) { const on = k === 0x90 && b > 0, i = a - 36, r = 7 - Math.floor(i / 8), c = i % 8; padDown(r, c, on); if (on) press(r, c); else release(r, c); renderPads(); return; }
     if (k === 0x90 && a === 5 && b > 0) { const n = nearestWarp(); if (n >= 0) { S.sel = 'w' + n; draw(); } return; }  // touching knob 6 grabs the nearest warp marker
     if (k === 0xb0) { if (a >= 71 && a <= 78) return knob(a - 71, b); if (a === 79) return master(b); const f = ACT[a]; if (f) { f(b > 0); renderPads(); } return; }
     if (k === 0xe0 && S.full) { const v = ((b << 7) | a) / 16383; S.cursor = S.p0 + v * S.span; if (S.playing) play(null, secAt(S.cursor)); draw(); updateHdr(); }  // touch strip scrubs
@@ -2950,6 +2972,9 @@ const PUSH = (() => {
       acc.onstatechange = () => { if (!P.reconT) P.reconT = setTimeout(() => { P.reconT = null; connect(false); }, 500); };
       if (ask) toast(P.in ? `Push 2 connected (${P.in.name}). Its pads should light now; press one.` : `No Push 2 found${P.names && P.names.length ? ' (saw: ' + P.names.join(', ') + ')' : ''}: plug it in (USB) and try again.`, 8000);
       renderPads(); } catch (x) { if (ask) toast('MIDI not allowed: ' + x.message, 6000); } }
+  // Andy 23:17: a press shows on its own square (lit white while held), from the Push or the mouse
+  document.addEventListener('pointerdown', (e) => { const b = e.target.closest('#pads .pc[data-pr]'); if (!b) return; padDown(+b.dataset.pr, +b.dataset.pcc, true); b.classList.add('hit');
+    const up = () => { removeEventListener('pointerup', up); padDown(+b.dataset.pr, +b.dataset.pcc, false); const n = document.querySelector(`#pads .pc[data-pr="${b.dataset.pr}"][data-pcc="${b.dataset.pcc}"]`); if (n) n.classList.remove('hit'); }; addEventListener('pointerup', up); });
   document.addEventListener('click', (e) => { if (e.target.closest('#pushconn')) return connect(true);
     const b = e.target.closest('#pads .pc[data-pr]'); if (!b) return; const r = +b.dataset.pr, c = +b.dataset.pcc;
     press(r, c, { mouse: true, rec: e.shiftKey, del: e.altKey, sel: e.metaKey }); P.partHeld = null; renderPads(); });

@@ -236,7 +236,20 @@ def marks_file(folder: Path) -> Path:
     return _aps().undo_dir(folder) / "marks.json"
 
 
+def pre_name(v):
+    """Andy 2026-12-13 23:21: "Pre-chorus" is called "Pre" across the whole app (old saved names read as Pre)."""
+    return v.replace("Pre-chorus", "Pre") if isinstance(v, str) else v
+
+
 def norm_mark(e: dict) -> dict:
+    if isinstance(e, dict):
+        for p in (e.get("parts") or []) + (e.get("loops") or []):
+            if isinstance(p, dict):
+                for k in ("name", "part"):
+                    if k in p:
+                        p[k] = pre_name(p[k])
+        if isinstance(e.get("from"), dict):
+            e["from"] = {k: pre_name(v) for k, v in e["from"].items()}
     """ADR 0083: the Intro and the Pickup have their own slots. Old marks kept a Pickup in the Intro's slot
     (intro == "pickup"); read them as pickup_time / pickup_beat / pickup_how."""
     if isinstance(e, dict) and e.get("intro") == "pickup":
@@ -1834,7 +1847,7 @@ def clips(song: Path, answers: dict):
     sdb.update({k: float(tp["start"][k]) for k in ("drm", "ton", "vox")}); sdb["fill"] = sdb["drm"]
     aps.warp_stems(song.parent, drm_from=answers.get("drm", "drop"), vt_from=answers.get("vt", "first"),
                    pickup=answers.get("pick", "next"), files=files,
-                   from_parts={t: answers.get("from_" + t) for t in ("drm", "ton", "vox") if answers.get("from_" + t)},
+                   from_parts={t: pre_name(answers.get("from_" + t)) for t in ("drm", "ton", "vox") if answers.get("from_" + t)},
                    clip_for=lambda typ, base: clip_settings(song.parent, song.stem, typ),
                    pickup_beats=PICKUP_FROM,  # Andy 2026-12-12 05:20: the app picks the pickup itself (no setting)
                    start_db=sdb)

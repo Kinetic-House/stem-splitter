@@ -9,7 +9,7 @@ follow from the parts. This first version:
            4/8-bar phrase from the part's start). Before 1.1.1 is the Intro.
   names    rules from Andy's definitions (part-name list below), from vocal share, energy, drum pattern and which
            parts sound alike. A guess: he renames, and names learn later.
-Part names: Intro, Verse, Pre-chorus, Chorus, Post-chorus, Bridge, Instrumental, Breakdown, Build-up, Outro,
+Part names: Intro, Verse, Pre, Chorus, Post-chorus, Bridge, Instrumental, Breakdown, Build-up, Outro,
 Groove A/B/C (tracks with no singing: A low energy, B high energy, C a different drum pattern).
 """
 from __future__ import annotations
@@ -23,7 +23,7 @@ import numpy as np
 import engine as E
 import section_learn as SL
 
-NAMES = ("Intro", "Verse", "Pre-chorus", "Chorus", "Post-chorus", "Bridge", "Instrumental", "Breakdown", "Build-up",
+NAMES = ("Intro", "Verse", "Pre", "Chorus", "Post-chorus", "Bridge", "Instrumental", "Breakdown", "Build-up",
          "Outro", "Groove A", "Groove B", "Groove C")
 FEAT_DIR = E.STATE / "part-features"
 FEAT_VERSION = 1
@@ -261,7 +261,7 @@ def name(B: dict, st: list, intro_bar: int | None = None) -> list:
                 if n_ch >= 2 and len(reps.get(grp[i], [])) == 1 and L > 4:
                     names[i] = "Bridge"  # a new sung part, once, after the 2nd chorus
                 elif i + 1 < n and (i + 1) in chorus and L <= 8:
-                    names[i] = "Pre-chorus"
+                    names[i] = "Pre"
                 elif i > 0 and names[i - 1] == "Chorus" and L <= 4:
                     names[i] = "Post-chorus"
                 else:
@@ -318,7 +318,7 @@ def find(song: Path, beats, drop_t: float, section_t: float | None = None, intro
     return name(B, st, ib if ib is not None and ib < st[0] else None)
 
 
-LOOP_PREF = ("Chorus", "Verse", "Groove B", "Groove A", "Instrumental", "Pre-chorus", "Bridge", "Intro", "Groove C", "Breakdown", "Post-chorus")
+LOOP_PREF = ("Chorus", "Verse", "Groove B", "Groove A", "Instrumental", "Pre", "Bridge", "Intro", "Groove C", "Breakdown", "Post-chorus")
 
 
 def loops_from_parts(song: Path, beats, drop_t: float, parts: list, bars: int = 8) -> tuple:
