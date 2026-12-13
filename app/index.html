@@ -483,6 +483,8 @@ tray.addEventListener('click', async (e) => {
   if (id === 'qfixopen' && S.qs && S.qs.fix) return fixBox(S.qs.fix);
   if (b && b.classList.contains('ldbtn')) { const row = b.closest('.lrow[data-rel]'); if (row) openSong(row.dataset.rel); return; }  // Andy 23:41: a click only selects; Load or Enter opens
 });
+function exportRels() { // only the open folder's finished songs (a bare export renamed every done song on the drive)
+  const pre = (S.folder || '').replace(/\/?$/, '/'); return S.tray.filter((x) => x.st === 'done' && !x.exported && (!S.folder || x.rel.startsWith(pre))).map((x) => x.rel); }
 function libSize() { const lib = S.lib || [], b = S.libBytes; if (!S.folder || !lib.length) return '';
   const size = b == null ? '' : b >= 1e12 ? (b / 1e12).toFixed(2) + ' TB' : b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : Math.max(1, Math.round(b / 1e6)) + ' MB';
   return `${lib.length.toLocaleString()} song${lib.length === 1 ? '' : 's'}${size ? ' · ' + size : ''}`; } // Andy 03:44: library header, centre
@@ -847,7 +849,7 @@ async function askClick(e) {
   if (b.dataset.a === 'next') {
     if (A.i < Q.length) { A.ans[Q[A.i][0]] = A.ans[Q[A.i][0]] || Q[A.i][3][0][0]; A.i++; return renderAsk(); }
     localStorage.setItem('ans-' + A.mode, JSON.stringify(A.ans));
-    try { await api(A.mode === 'start' ? '/api/batch' : '/api/export', A.mode === 'start' ? { answers: A.ans, rels: S.startList } : { answers: A.ans }); $('#overlay').style.display = 'none'; A.inTray = false; S.learnKey = null; refreshTray(); }
+    try { await api(A.mode === 'start' ? '/api/batch' : '/api/export', A.mode === 'start' ? { answers: A.ans, rels: S.startList } : { answers: A.ans, rels: exportRels() }); $('#overlay').style.display = 'none'; A.inTray = false; S.learnKey = null; refreshTray(); }
     catch (x) { toast(x.message, 7000); }
   }
 }

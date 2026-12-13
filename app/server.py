@@ -144,7 +144,9 @@ class H(BaseHTTPRequestHandler):
             elif u.path == "/api/job/stop":
                 self._json(E.stop_job())
             elif u.path == "/api/export":
-                E.start_export(body.get("answers", {}))
+                if not body.get("rels"):
+                    raise ValueError("Export needs the songs to rename (the open folder's); nothing was renamed")
+                E.start_export(body.get("answers", {}), body.get("rels"))
                 self._json({"ok": True})
             elif u.path == "/api/undo-export":
                 self._json({"restored": E.undo_last_export()})
