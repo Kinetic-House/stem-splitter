@@ -341,12 +341,15 @@ function moveItem(g, b0, b1) { if (g.kind === 'loop') { g.idx.forEach((i) => set
 function onBandDown(e) { if (e.button !== 0) return; const hit = bandHit(e); if (!hit) return; const [g, el] = hit, host = e.currentTarget, ic = e.target.closest('.si[data-st]');
   e.preventDefault(); if (ic) return toggleLoopStem(g, ic.dataset.st);
   const edge = bandEdge(e, el), loop = g.kind !== 'fill', bl = barLen(), start = xToBeat(e.clientX, host);
-  const sn = (b) => loop ? Math.round(b / bl) * bl : (e.metaKey || e.ctrlKey ? b : snapGrid(b)), minLen = loop ? bl : 0.25;
+  // Andy 01:49: a loop must be able to start on a part that starts mid-bar: loops snap to the nearest bar line OR part start (⌘ = the grid)
+  const snLoop = (b) => { if (e.metaKey || e.ctrlKey) return snapGrid(b); const c = [Math.round(b / bl) * bl, ...partsNow().filter((p) => p.name).map((p) => p.b)]; return c.reduce((x, y) => (Math.abs(y - b) < Math.abs(x - b) ? y : x)); };
+  const sn = (b) => loop ? snLoop(b) : (e.metaKey || e.ctrlKey ? b : snapGrid(b)), minLen = loop ? bl : 0.25, wb = (n) => Math.max(1, Math.round(n / bl)) * bl;
   S.sel = 'rg'; S.selRegion = g.id; host.setPointerCapture(e.pointerId); let moved = false, id = g.id;
   const mv = (m) => { if (moved) creepDrag(m, mv); const b = xToBeat(m.clientX, host); let n = [g.b0, g.b1];
-    if (edge === 0) n[0] = Math.min(sn(b), g.b1 - minLen); else if (edge === 1) n[1] = Math.max(sn(b), g.b0 + minLen); else { const d = loop ? Math.round((b - start) / bl) * bl : snapGrid(b - start); n = [g.b0 + d, g.b1 + d]; }
+    if (loop) { if (edge === 0) { const a = sn(b); n = [a, a + wb(g.b1 - a)]; } else if (edge === 1) n[1] = g.b0 + wb(b - g.b0); else { const a = sn(g.b0 + b - start); n = [a, a + (g.b1 - g.b0)]; } }  // loops stay whole bars long
+    else if (edge === 0) n[0] = Math.min(sn(b), g.b1 - minLen); else if (edge === 1) n[1] = Math.max(sn(b), g.b0 + minLen); else { const d = snapGrid(b - start); n = [g.b0 + d, g.b1 + d]; }
     if (Math.abs(m.clientX - e.clientX) < 3 && !moved) return; moved = true;
-    id = moveItem(Object.assign({}, g, { id }), n[0], n[1]); S.selRegion = id; draw(); updateHdr(); };
+    id = moveItem(Object.assign({}, g, { id }), n[0], n[1]); S.selRegion = id; S.selRange = null; draw(); updateHdr(); };
   const up = () => { host.removeEventListener('pointermove', mv); host.removeEventListener('pointerup', up);
     if (!moved) { S.selRange = [g.b0, g.b1]; S.cursor = g.b0; draw(); updateHdr(); play(null, secAt(g.b0)); } };  // a click plays just it, cycling
   host.addEventListener('pointermove', mv); host.addEventListener('pointerup', up); draw(); updateHdr(); }
@@ -1897,7 +1900,7 @@ function setLoops(ls, i) { let L = null; if (i != null && ls[i]) { L = fitLoop(l
   S.edit.loops = ls.map(({ clamped, ...l }) => l); S.dirty = true; return L || true; }
 function setRegion(id, b0, b1) { if (id[0] === 'f') return 'f' + setFill(id.slice(1), b0, b1);
   if (id[0] === 'L') { const i = +id.slice(1), ls = loopsNow().slice(); if (!ls[i]) return id; if (b0 == null) { ls.splice(i, 1); setLoops(ls); return null; }
-    const bl = barLen(), a = Math.round(b0 / bl) * bl; ls[i] = { ...ls[i], b: a, bars: Math.max(1, Math.round((b1 - b0) / bl)) }; setLoops(ls, i); return id; } S.edit[id] = b0 == null ? null : [b0, b1]; S.dirty = true; return id; }
+    const bl = barLen(), a = Math.round(b0 * 1000) / 1000; ls[i] = { ...ls[i], b: a, bars: Math.max(1, Math.round((b1 - b0) / bl)) }; setLoops(ls, i); return id; } S.edit[id] = b0 == null ? null : [b0, b1]; S.dirty = true; return id; }
 /* rows for the bottom loop/fill bars: overlapping ones stack upward (same layout the drawing uses) */
 /* Andy 21:07: two rows at the bottom: loops on the bottom row, fills on the row above. Loops of different stems share a part,
    so the loop row shows the selected stem's loops (loop1/loop2 with ful or ton), like the waveform shows the selected stem. */
@@ -2438,6 +2441,11 @@ function barsBeats(n) { // Andy: bars.beats, e.g. 10 beats = "2.2 bars", 64 beat
 function songTitle(n) {
   return n.replace(/\.(flac|wav)$/i, '').replace(/ \(ful\)$/, '').replace(/ - [A-G][#b]?m?$/, '').replace(/^[A-G][#b]?m? - (\d+(\.\d+)? - )?/, '').replace(/^\d+(\.\d+)?_[A-G][#b]?m? /, '');
 }
+// Andy 01:49: a picked part, loop or fill lights up its stretch of the waveform and shows its length in the header
+function pickedSpan() {
+  if (S.sel === 'part' && S.selPart != null) { const ps = partsNow(), p = ps[S.selPart]; if (!p) return null; const z = ps[S.selPart + 1] ? ps[S.selPart + 1].b : S.full ? beatAt(S.full.dur) : p.b; return { a: p.b, z, lab: partLabels(ps)[S.selPart] || 'Blank space' }; }
+  if (S.sel === 'rg' && S.selRegion) { const g = regions().find((x) => x.id === S.selRegion); if (g) return { a: g.b0, z: g.b1, lab: g.label || '' }; }
+  return null; }
 function updateHdr() {
   const sb = $('#seltxt'); if (!sb) return;
   const sel = S.sel.startsWith('w') ? 'Warp marker ' + fmtBeat(S.warp[+S.sel.slice(1)][0]) : '';  // a selected marker is already labelled on the waveform
@@ -2451,6 +2459,8 @@ function updateHdr() {
     const n = Math.round((S.selRange[1] - S.selRange[0]) * 100) / 100;
     st.textContent = barsBeats(n); st.style.color = '#9fd0e6';
     st.title = `${fmtBeat(S.selRange[0])} to ${fmtBeat(S.selRange[1])}, ${(secAt(S.selRange[1]) - secAt(S.selRange[0])).toFixed(3)} s · = zooms to it, ⌘L loops it`;
+  } else if (pickedSpan()) { const q = pickedSpan();
+    st.textContent = `${q.lab ? q.lab + ' · ' : ''}${barsBeats(q.z - q.a)}`; st.style.color = '#9fd0e6'; st.title = `${fmtBeat(q.a)} to ${fmtBeat(q.z)}`;
   } else {
     st.textContent = barsBeats(S.span); st.style.color = ''; st.title = 'In view';
   }
@@ -2570,6 +2580,7 @@ function draw() {
   }
 
   if (S.selRange) { const a = beatToX(S.selRange[0], W), b = beatToX(S.selRange[1], W); g.fillStyle = 'rgba(120,175,200,.55)'; g.fillRect(a, 25, b - a, H - 25); }
+  else { const q = pickedSpan(); if (q) { const a = beatToX(q.a, W), b = beatToX(q.z, W); g.fillStyle = 'rgba(120,175,200,.35)'; g.fillRect(a, 25, b - a, H - 25); } }
   // the selected clip's Start/End lines; only a loop that is on darkens the waveform outside them (Andy 2026-12-11)
   { const a = beatToX(clipStart(S.clip), W), b = beatToX(clipEnd(S.clip), W); g.fillStyle = '#d9d9d9'; g.fillRect(Math.round(a), 25, 1, H - 25); g.fillRect(Math.round(b) - 1, 25, 1, H - 25); } // lines sit inside Start/End, on the flags' straight edges
   // ruler
