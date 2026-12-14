@@ -9,9 +9,10 @@ follow from the parts. This first version:
            4/8-bar phrase from the part's start). Before 1.1.1 is the Intro.
   names    rules from Andy's definitions (part-name list below), from vocal share, energy, drum pattern and which
            parts sound alike. A guess: he renames, and names learn later.
-Part names (Andy 2026-12-14, 8 types): Intro, Verse, Pre, Chorus, Post, Bridge, Instrumental, Break. No Outro: a song's ending is
-named by how it sounds. Tracks with no singing get Instrumental parts (was Groove A/B/C), a rising lift is Pre (was Build-up),
-a strip-down is Break, a post-chorus is Post.
+Part names (Andy 2026-12-14, 8 types): Intro, Verse, Pre, Chorus, Post, Bridge, Instrumental, Break. No Outro type: the finder
+still finds the ending part the old way, then names it Chorus when it's sung, else Instrumental (Andy 00:21 local).
+Tracks with no singing get Instrumental parts (was Groove A/B/C), a rising lift is Pre (was Build-up), a strip-down is
+Break (was Breakdown), a post-chorus is Post. Part starts are found exactly as before the rename.
 """
 from __future__ import annotations
 
@@ -25,6 +26,8 @@ import engine as E
 import section_learn as SL
 
 NAMES = ("Intro", "Verse", "Pre", "Chorus", "Post", "Bridge", "Instrumental", "Break")
+_NEW = {"Post-chorus": "Post", "Build-up": "Pre", "Breakdown": "Break", "Groove A": "Instrumental", "Groove B": "Instrumental",
+        "Groove C": "Instrumental"}  # the finder's inner names (kept so part starts and merges don't move) -> the 8 types
 FEAT_DIR = E.STATE / "part-features"
 FEAT_VERSION = 1
 MIN_BARS, MAX_BARS, WINDOW = 4, 32, 16  # Dec 13 lab: 2-bar parts over-cut (88 of 440 parts were 1-3 bars)
@@ -218,19 +221,21 @@ def name(B: dict, st: list, intro_bar: int | None = None) -> list:
     n = len(segs)
     names = [None] * n
     vocal_song = sum(1 for s, (a, b) in zip(share, segs) if s >= 0.5 and b - a > 4) >= 2
-    if not vocal_song:  # Instrumental (and Pre, Break)
+    if not vocal_song:  # Groove A/B/C (and Build-up, Breakdown, Outro)
         pat_all = B["pat"][d:end].mean(axis=0)
         for i, (a, b) in enumerate(segs):
             pa = B["pat"][a:b].mean(axis=0)
             cos = float(pa @ pat_all / (np.linalg.norm(pa) * np.linalg.norm(pat_all) + 1e-9))
-            if i + 1 < n and b - a <= 8 and en[i + 1] > en[i] + 3 and float(np.polyfit(np.arange(b - a), energy[a:b], 1)[0]) > 0.5:
-                names[i] = "Pre"
+            if i == n - 1 and n > 2 and en[i] < med - 3:
+                names[i] = "Outro"
+            elif i + 1 < n and b - a <= 8 and en[i + 1] > en[i] + 3 and float(np.polyfit(np.arange(b - a), energy[a:b], 1)[0]) > 0.5:
+                names[i] = "Build-up"
             elif en[i] < med - 8 and 0 < i < n - 1:
-                names[i] = "Break"
+                names[i] = "Breakdown"
             elif cos < 0.85:
-                names[i] = "Instrumental"
+                names[i] = "Groove C"
             else:
-                names[i] = "Instrumental"
+                names[i] = "Groove B" if en[i] >= med else "Groove A"
     else:
         sung_i = [i for i in range(n) if share[i] >= 0.5]
         # which sung parts come back (alike): groups of parts
@@ -250,7 +255,9 @@ def name(B: dict, st: list, intro_bar: int | None = None) -> list:
         n_ch = 0
         for i, (a, b) in enumerate(segs):
             L = b - a
-            if i in chorus:
+            if last_ch is not None and i > last_ch and (i == n - 1 or en[i] < med - 2):
+                names[i] = "Outro"
+            elif i in chorus:
                 names[i] = "Chorus"
                 n_ch += 1
             elif share[i] >= 0.5:
@@ -259,15 +266,24 @@ def name(B: dict, st: list, intro_bar: int | None = None) -> list:
                 elif i + 1 < n and (i + 1) in chorus and L <= 8:
                     names[i] = "Pre"
                 elif i > 0 and names[i - 1] == "Chorus" and L <= 4:
-                    names[i] = "Post"
+                    names[i] = "Post-chorus"
                 else:
                     names[i] = "Verse"
             elif L <= 4 and i > 0:
                 names[i] = names[i - 1]  # 4 bars or less without vocals stays part of its neighbour
             elif en[i] < med - 6:
-                names[i] = "Break"
+                names[i] = "Breakdown"
             else:
                 names[i] = "Instrumental"
+    # Outro only for the parts after the last chorus that run to the end, and only in the song's last third
+    if "Outro" in names:
+        k = n
+        while k > 0 and names[k - 1] == "Outro":
+            k -= 1
+        late = segs[k][0] >= d + 0.66 * (end - d) if k < n else False
+        for i in range(n):
+            if names[i] == "Outro" and (i < k or not late):
+                names[i] = "Verse" if share[i] >= 0.5 else ("Instrumental" if vocal_song else ("Groove B" if en[i] >= med else "Groove A"))
     parts = []
     first = intro_bar if intro_bar is not None else 0
     if d - first >= 2:  # an Intro needs 2+ bars before the 1.1.1 (Andy 06:17); 1 bar is a fill or pickup
@@ -278,16 +294,23 @@ def name(B: dict, st: list, intro_bar: int | None = None) -> list:
             parts[-1]["end"] = int(b)  # the same part carrying on (e.g. one long verse, not 13)
             continue
         parts.append({"bar": int(a), "end": int(b), "name": nm})
-    # a chorus that isn't 4, 8 or 16 bars: its spare bars (up to 4) after the nearest of those become a Post
+    # a chorus that isn't 4, 8 or 16 bars: its spare bars (up to 4) after the nearest of those become a Post-chorus
     fixed = []
     for p in parts:
         L = p["end"] - p["bar"]
         if p["name"] == "Chorus" and L not in (4, 8, 16):
             core = max((c for c in (4, 8, 16) if c < L), default=None)
             if core and L - core <= 4:
-                fixed += [{**p, "end": p["bar"] + core}, {"bar": p["bar"] + core, "end": p["end"], "name": "Post"}]
+                fixed += [{**p, "end": p["bar"] + core}, {"bar": p["bar"] + core, "end": p["end"], "name": "Post-chorus"}]
                 continue
         fixed.append(p)
+    vox = B.get("vox")
+    for p in fixed:  # the 8 types (Andy 2026-12-14): an ending part is Chorus when sung, else Instrumental
+        if p["name"] == "Outro":
+            sung = vox is not None and p["end"] > p["bar"] and float(np.mean(vox[p["bar"]:p["end"]] >= SUNG)) >= 0.5
+            p["name"] = "Chorus" if sung else "Instrumental"
+        else:
+            p["name"] = _NEW.get(p["name"], p["name"])
     count = {}
     for p in fixed:  # numbered: Verse 1, Chorus 2 ...
         count[p["name"]] = count.get(p["name"], 0) + 1
@@ -319,7 +342,7 @@ def loops_from_parts(song: Path, beats, drop_t: float, parts: list, bars: int = 
     ps = sorted(parts, key=lambda p: p["b"])
     end_b = (_song_end(B) - d) * N
     spans = [(p["b"], (ps[i + 1]["b"] if i + 1 < len(ps) else end_b), p["name"]) for i, p in enumerate(ps)]
-    ok = [x for x in spans if x[1] - x[0] >= bars * N and x[2] != "Outro"]
+    ok = [x for x in spans if x[1] - x[0] >= bars * N]  # (no Outro type since 2026-12-14; endings may hold loops)
     if not ok:
         ok = [x for x in spans if x[1] - x[0] >= bars * N]
     if not ok:
