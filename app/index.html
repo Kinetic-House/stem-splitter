@@ -1678,15 +1678,16 @@ function setFill(oldKind, b0, b1) { // a region Andy set: his replaces the app's
   S.edit.fills = fs.sort((a, c) => a.t[0] - c.t[0]); S.dirty = true; return kind;
 }
 function loopsNow() { return (S.edit && S.edit.loops) || (S.info && S.info.mark && S.info.mark.loops) || []; }
-function setLoops(ls) { S.edit.loops = noOverlap(ls); S.dirty = true; }
-/* Andy 21:07: loops never overlap: a loop of the same stem stops where the next one starts (at least a bar) */
-function noOverlap(ls) { const bl = barLen(), out = ls.map((l) => ({ ...l }));
-  for (const st of new Set(out.map((l) => l.stem || 'ful'))) { const mine = out.filter((l) => (l.stem || 'ful') === st).sort((p, q) => p.b - q.b);
-    for (let i = 0; i + 1 < mine.length; i++) { const room = Math.round((mine[i + 1].b - mine[i].b) / bl); if (room >= 1 && (+mine[i].bars || 8) > room) mine[i].bars = room; } }
-  return out; }
+/* Andy 21:07: loops never overlap. Only the loop being changed (i) is fitted: it can't start inside another loop of its stem,
+   and it stops where the next one starts. Neighbours are never shrunk. Returns false (and changes nothing) if it can't fit. */
+function fitLoop(ls, i) { const bl = barLen(), L = { ...ls[i] }, st = L.stem || 'ful', others = ls.filter((l, k) => k !== i && (l.stem || 'ful') === st);
+  if (others.some((o) => L.b >= o.b - 1e-6 && L.b < o.b + bl * (+o.bars || 8) - 1e-6)) return null;
+  const nx = others.filter((o) => o.b > L.b + 1e-6).sort((p, q) => p.b - q.b)[0]; if (nx) { const room = Math.round((nx.b - L.b) / bl); if ((+L.bars || 8) > room) { L.bars = Math.max(1, room); L.clamped = true; } } return L; }
+function setLoops(ls, i) { let L = null; if (i != null && ls[i]) { L = fitLoop(ls, i); if (!L) { toast('Another loop is already there.', 1500); return false; } ls = ls.slice(); ls[i] = L; }
+  S.edit.loops = ls.map(({ clamped, ...l }) => l); S.dirty = true; return L || true; }
 function setRegion(id, b0, b1) { if (id[0] === 'f') return 'f' + setFill(id.slice(1), b0, b1);
   if (id[0] === 'L') { const i = +id.slice(1), ls = loopsNow().slice(); if (!ls[i]) return id; if (b0 == null) { ls.splice(i, 1); setLoops(ls); return null; }
-    const bl = barLen(), a = Math.round(b0 / bl) * bl; ls[i] = { ...ls[i], b: a, bars: Math.max(1, Math.round((b1 - b0) / bl)) }; setLoops(ls); return id; } S.edit[id] = b0 == null ? null : [b0, b1]; S.dirty = true; return id; }
+    const bl = barLen(), a = Math.round(b0 / bl) * bl; ls[i] = { ...ls[i], b: a, bars: Math.max(1, Math.round((b1 - b0) / bl)) }; setLoops(ls, i); return id; } S.edit[id] = b0 == null ? null : [b0, b1]; S.dirty = true; return id; }
 /* rows for the bottom loop/fill bars: overlapping ones stack upward (same layout the drawing uses) */
 /* Andy 21:07: two rows at the bottom: loops on the bottom row, fills on the row above. Loops of different stems share a part,
    so the loop row shows the selected stem's loops (loop1/loop2 with ful or ton), like the waveform shows the selected stem. */
@@ -3004,7 +3005,7 @@ const PUSH = (() => {
       redraw(); return toast(`Fill into ${labs[x.i]} from ${fmtBeat(a)}`); }
     if (li >= 0 || fl) {
       if (del) { undoMark(); if (li >= 0) { const ls = loopsNow().slice(); ls.splice(li, 1); setLoops(ls); } else { S.edit.fills = fillsNow().filter((f) => f !== fl); } redraw(); return toast('Removed'); }
-      if (drop && li >= 0) { undoMark(); const ls = loopsNow().slice(); ls[li] = { ...ls[li], b: nearest1(at()) }; setLoops(ls); redraw(); return toast(`Loop moved to ${fmtBeat(ls[li].b)}`); }
+      if (drop && li >= 0) { undoMark(); const ls = loopsNow().slice(); ls[li] = { ...ls[li], b: nearest1(at()) }; if (!setLoops(ls, li)) return; redraw(); return toast(`Loop moved to ${fmtBeat(ls[li].b)}`); }
       if (drop && fl) { undoMark(); const ln = +fl.t[1] - +fl.t[0], a0 = secAt(Math.round(at() * 2) / 2); S.edit.fills = fillsNow().map((f) => (f === fl ? { ...f, t: [+a0.toFixed(4), +(a0 + ln).toFixed(4)], by: 'andy' } : f)).sort((p, q) => p.t[0] - q.t[0]); redraw(); return toast(`Fill moved to ${fmtBeat(beatAt(a0))}`); }
       P.laneHeld = { li, fl };
       const a = li >= 0 ? +loopsNow()[li].b : beatAt(+fl.t[0]), z = li >= 0 ? a + bl * (+loopsNow()[li].bars || 8) : beatAt(+fl.t[1]);
@@ -3040,7 +3041,7 @@ const PUSH = (() => {
     54: (on) => { if (!on) return; const o = ((S.qs && S.qs.order) || []), i = o.indexOf(S.song); goSong(o[i + 1] || o[0]); },
     3: (on) => { if (!on) return; return P.held.shift ? tfStep(1) : tfTap(); },  // Andy 18:38: Tap Tempo = tap; Shift + Tap = next tempo + feel option
     116: (on) => on && quantizeMarkers(),
-    117: (on) => { if (!on) return; const x = selected(), h = P.laneHeld; /* walkthrough: also works while holding a loop pad */ const i = h && h.li >= 0 ? h.li : x && x.kind === 'region' && x.id[0] === 'L' ? +x.id.slice(1) : -1; if (i < 0 || !loopsNow()[i]) return toast('Hold a loop pad (or pick a loop), then Double Loop.'); undoMark(); const ls = loopsNow().slice(); ls[i] = { ...ls[i], bars: (+ls[i].bars || 8) * 2 }; setLoops(ls); redraw(); toast(`Loop is ${ls[i].bars} bars`); },
+    117: (on) => { if (!on) return; const x = selected(), h = P.laneHeld; /* walkthrough: also works while holding a loop pad */ const i = h && h.li >= 0 ? h.li : x && x.kind === 'region' && x.id[0] === 'L' ? +x.id.slice(1) : -1; if (i < 0 || !loopsNow()[i]) return toast('Hold a loop pad (or pick a loop), then Double Loop.'); const was = +loopsNow()[i].bars || 8, ls = loopsNow().slice(); ls[i] = { ...ls[i], bars: was * 2 }; const f = fitLoop(ls, i); if (!f || f.bars === was) return toast(`Can't double: the next loop starts right after it.`); undoMark(); const r = setLoops(ls, i); redraw(); toast(`Loop is ${r.bars} bars${r.clamped ? ' (stops at the next loop)' : ''}`); },
     111: (on) => { if (!on) return; const l = $('#lib'); if (l) l.style.display = l.style.display === 'none' ? '' : 'none'; },
     // the row under the screen: The One, Pickup, -, -, answer 1, 2, 3, Neither
     // Andy 23:51: hold The One and turn knob 1/2 to move it by a bar/beat (knob 6 nudges its exact time); a plain tap still plays from it
@@ -3090,7 +3091,7 @@ const PUSH = (() => {
     undoMark(); setParts(ps.map((q, j) => (j === i ? { ...q, b, by: 'andy' } : q))); toast(`${partLabels(parts())[i]} now starts at ${fmtBeat(b)}`, 1200); if (P.gate != null) playFrom(b); }
   // Andy 19:25 (unify): hold a loop or fill pad + Page ◀▶ = move it a bar (Shift = a beat), like parts / The One / Pickup
   function moveLane(d) { const h = P.laneHeld; if (!h) return; undoMark();
-    if (h.li >= 0) { const ls = loopsNow().slice(), L = ls[h.li]; if (!L) return; ls[h.li] = { ...L, b: +L.b + d, by: 'andy' }; setLoops(ls); redraw(); toast(`Loop moved to ${fmtBeat(ls[h.li].b)}`, 1200); return playFrom(ls[h.li].b); }
+    if (h.li >= 0) { const ls = loopsNow().slice(), L = ls[h.li]; if (!L) return; ls[h.li] = { ...L, b: +L.b + d, by: 'andy' }; if (!setLoops(ls, h.li)) return; redraw(); toast(`Loop moved to ${fmtBeat(ls[h.li].b)}`, 1200); return playFrom(ls[h.li].b); }
     const fl = h.fl, f = fillsNow().find((q) => q === fl); if (!f) return; const a = secAt(beatAt(+f.t[0]) + d), z = secAt(beatAt(+f.t[1]) + d), nf = { ...f, t: [+a.toFixed(4), +z.toFixed(4)], by: 'andy' };
     S.edit.fills = fillsNow().map((q) => (q === f ? nf : q)).sort((p, q) => p.t[0] - q.t[0]); h.fl = nf; redraw(); toast(`Fill moved to ${fmtBeat(beatAt(a))}`, 1200); playFrom(beatAt(a)); }
   function moveOne(b) { if (!S.warp) return; P.oneUsed = true;
@@ -3117,7 +3118,7 @@ const PUSH = (() => {
     if (P.held.one && n === 5) P.oneUsed = true;
     if (n === 0) return moveSel(d * bl);
     if (n === 1) return moveSel(d);
-    if (n === 2) { const x = selected(); if (!x || x.id == null || x.id[0] !== 'L') return toast('Pick a loop first.'); const i = +x.id.slice(1), ls = loopsNow().slice(); undoMark(); ls[i] = { ...ls[i], bars: Math.max(1, (+ls[i].bars || 8) + Math.sign(d)) }; setLoops(ls); S.selRange = [+ls[i].b, +ls[i].b + bl * ls[i].bars]; redraw(); return; }
+    if (n === 2) { const x = selected(); if (!x || x.id == null || x.id[0] !== 'L') return toast('Pick a loop first.'); const i = +x.id.slice(1), ls = loopsNow().slice(); undoMark(); ls[i] = { ...ls[i], bars: Math.max(1, (+ls[i].bars || 8) + Math.sign(d)) }; const r = setLoops(ls, i); const nb = r && r.bars || ls[i].bars; S.selRange = [+ls[i].b, +ls[i].b + bl * nb]; redraw(); return; }
     if (n === 3) { const x = selected(); const g = x && x.kind === 'region' ? regions().find((y) => y.id === x.id) : null; if (!g || x.id[0] !== 'f') return toast('Pick a fill first.'); undoMark(); const a = Math.min(g.b1 - 0.5, g.b0 - Math.sign(d) * 0.5); const id = setRegion(x.id, a, g.b1); S.selRegion = id; S.selRange = [a, g.b1]; redraw(); return; }
     if (n === 4) { if (!S.warp) return; const k = Math.max(0, Math.min(S.warp.length - 1, (S.sel.startsWith('w') ? +S.sel.slice(1) : nearestWarp()) + Math.sign(d))); S.sel = 'w' + k; S.cursor = S.warp[k][0]; draw(); updateHdr(); return; }
     if (n === 5) { if (!S.warp) return; let k = S.sel.startsWith('w') ? +S.sel.slice(1) : nearestWarp(); if (k < 0) return; S.sel = 'w' + k;
