@@ -3154,7 +3154,8 @@ const PUSH = (() => {
       // so its pads and buttons talk to the User port the app listens on, then light it up.
       P.names = [...acc.inputs.values()].map((p) => p.name).filter((n) => /push/i.test(n));
       P.safe = false; clearTimeout(P.helloT); if (P.out) { P.anim = true; /* everything dark until the Push answers */ try { dark(); P.out.send([0xf0, 0x00, 0x21, 0x1d, 0x01, 0x01, 0x0a, 0x01, 0xf7]); P.out.send([0xf0, 0x00, 0x21, 0x1d, 0x01, 0x01, 0x17, 0x08, 0xf7]); /* touch strip: a point, no spring-back to centre */ } catch (x) { /* no sysex */ } hello(0); }
-      acc.onstatechange = () => { if (!P.reconT) P.reconT = setTimeout(() => { P.reconT = null; connect(false); }, 500); };
+      acc.onstatechange = () => { if (!P.reconT) P.reconT = setTimeout(() => { P.reconT = null;  /* opening our own ports also fires this: only reconnect when the Push ports really changed (plugged / unplugged), so the pulse plays once */
+        const i2 = pick(acc.inputs), o2 = pick(acc.outputs) || null, live = (p) => !p || p.state === 'connected'; if (i2 && P.in && i2.id === P.in.id && (o2 && o2.id) === (P.out && P.out.id) && live(P.in) && live(P.out)) return; connect(false); }, 500); };
       if (ask) toast(P.in ? `Push 2 connected (${P.in.name}). Its pads should light now; press one.` : `No Push 2 found${P.names && P.names.length ? ' (saw: ' + P.names.join(', ') + ')' : ''}: plug it in (USB) and try again.`, 8000);
       renderPads(); } catch (x) { if (ask) toast('MIDI not allowed: ' + x.message, 6000); } }
   // Andy 23:17: a press shows on its own square (lit white while held), from the Push or the mouse
