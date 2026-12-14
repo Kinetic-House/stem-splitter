@@ -340,6 +340,9 @@ def score_song(mk: str, t: dict, guess, b, n: int):
 
 def check(markers=MARKERS, limit: int | None = None, only: str | None = None, progress=None) -> dict:
     """Score every finder on every answer. Writes nothing to any song."""
+    tool = Path(E._fp().ASDTOOL)
+    if not tool.is_file():  # 2026-12-14: a checkout without the built tool reads no warps, so parts/fills/loops score wrong
+        raise RuntimeError(f"no asdtool at {tool}: build it or link tools/asdtool/bin from the app's checkout")
     rows = truths(limit, only)
     board = {"at": time.strftime("%Y-%m-%d %H:%M:%S"), "songs": len(rows), "markers": {}}
     per = {mk: {} for mk in markers}
