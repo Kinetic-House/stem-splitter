@@ -2676,6 +2676,8 @@ function lockShow(rel, on) {  // the padlocks change at once; no list redraw (An
 }
 async function toggleLock(rel) {
   if (!rel) return; const d = (S.lib || []).find((x) => x.rel === rel), cur = rel === S.song ? isLocked() : !!(d && d.locked);
+  /* Andy 20:43 (card): locking the open song with unsaved changes saves them first (Confirm locks too), never throws them away */
+  if (!cur && rel === S.song && (S.dirty || S.tf)) { lockSnap = true; try { if (S.tf) await tfKeep(); const ok = await saveSong(true); if (!ok) return toast('Could not save, so the song is not locked.', 3000); lockShow(rel, true); refreshTray(); return toast('Saved and locked (nothing can change it now)', 2200); } finally { lockSnap = false; } }
   lockShow(rel, !cur); const nm = d ? (d.title || d.name || '') : ''; toast((!cur ? 'Locked' : 'Unlocked') + (nm ? ': ' + nm : '') + (!cur ? ' (nothing can change it now)' : ''), 2200);
   try { await api('/api/song/lock', { rel, on: !cur }); } catch (x) { lockShow(rel, cur); return toast(x.message); }
 }
