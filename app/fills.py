@@ -54,8 +54,9 @@ def _clean(song: Path, t0: float, t1: float) -> float:
 
 
 # Andy 18:55: a fill lands at most this many bars before a part start (low, high), else it must stand out by
-# this many times the fill threshold (tools/fills_board.py compares variants on the scoreboard)
-PART_GATE = (-0.1, 1.1, 2.0)
+# this many times the fill threshold (tools/fills_board.py compares variants on the scoreboard).
+# Dec 14: 2.0 -> 1.5 (frozen copy, 118 answered fills): 106 -> 107 right (Walk Away Renee back), nothing lost, no new extras.
+PART_GATE = (-0.1, 1.1, 1.5)
 
 
 def find(song: Path, beats, downs, drop_t, prm=None, pickup_t=None, part_starts=None) -> list:

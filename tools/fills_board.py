@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 import fills as FL  # noqa: E402
 import scoreboard as SB  # noqa: E402
 
-VARIANTS = [("today", (-0.1, 1.1, 2.0)), ("2 bars", (-0.1, 2.1, 2.0)), ("softer", (-0.1, 1.1, 1.5)),
+VARIANTS = [("today", (-0.1, 1.1, 1.5)), ("old 2.0", (-0.1, 1.1, 2.0)), ("2 bars", (-0.1, 2.1, 2.0)),
             ("both", (-0.1, 2.1, 1.5)), ("no gate", (-1e9, 1e9, 0.0))]
 
 
