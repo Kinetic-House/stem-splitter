@@ -25,6 +25,9 @@ main{padding:18px 26px;overflow:auto;display:flex;flex-direction:column;gap:14px
 .step h2 span{background:#ffa529;color:#1b1b1b;border-radius:50%;width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;font-size:16px}
 .step h2 small{color:#8a8a8a;font-weight:400;font-size:14px}
 .hint{margin:0;font-size:15px;color:#a3a3a3}
+#view{display:flex;flex-direction:column;gap:8px}
+.step:not(.active){opacity:.55;cursor:pointer;padding:10px 18px}.step:not(.active)>:not(h2){display:none}.step:not(.active):hover{opacity:.8}
+.step.active{outline:2px solid #ffa529}
 #ov{width:100%;height:56px;display:block;border-radius:3px;cursor:grab}
 #wave{width:100%;height:330px;display:block;border-radius:3px;cursor:pointer}
 .ctl{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
@@ -44,28 +47,31 @@ main{padding:18px 26px;overflow:auto;display:flex;flex-direction:column;gap:14px
   <span id="saved">Not saved to a file yet</span><button class="tb go" id="auto">Save to file</button></div>
  <div><div id="title"></div><div id="sub"></div></div>
 
- <section class="step"><h2><span>1</span> Find the drums</h2>
+ <div id="view">
   <div class="ctl"><button class="big" id="play">▶ Play <small>(space)</small></button>
    <span class="sw" role="group" aria-label="What you hear"><button id="sd">Drums only</button><button id="sf">Full song</button></span>
-   <span class="sw" role="group" aria-label="Clicks on the marked hits"><button id="con">Clicks on</button><button id="coff">Clicks off</button></span></div>
-  <p class="hint">Drag the orange box to where the drums play, or use the buttons.</p>
+   <span class="val" id="pmode"></span></div>
   <canvas id="ov" aria-label="Whole song. Drag the orange box to move the 8-bar loop"></canvas>
+  <canvas id="wave" aria-label="The 8-bar loop with Kick, Snare and Hat rows. Click a step to change it; click the waveform to play from there"></canvas>
+  <div class="legend"><span><i style="border:2px solid #ffa529"></i>my guess</span><span><i style="background:#b06e12"></i>hit</span><span><i style="background:#ffd27a"></i>accent</span></div>
+</div>
+ <section class="step active" data-n="1"><h2><span>1</span> Find the drums</h2>
+  <p class="hint">Drag the orange box on the top strip to where the drums play, or use the buttons.</p>
   <div class="ctl"><button class="tb" id="ml">◀ Move loop 1 bar</button><button class="tb" id="mr">Move loop 1 bar ▶</button>
    <button class="tb" id="gs">Mark where the groove starts</button><span class="val" id="gsv"></span></div></section>
 
- <section class="step"><h2><span>2</span> Line up the 1</h2>
-  <p class="hint">Does each bar start on the 1? If not, move it.</p>
+ <section class="step" data-n="2"><h2><span>2</span> Line up the 1</h2>
+  <p class="hint">Play: you hear a click on every 1. Does each bar start on the 1? If not, move it.</p>
   <div class="ctl"><button class="tb" id="sl">◀ 1 beat</button><button class="tb" id="sr">1 beat ▶</button><button class="tb" id="fl">◀ a little</button><button class="tb" id="fr">a little ▶</button><span class="val" id="shv"></span></div></section>
 
- <section class="step"><h2><span>3</span> Fix the hits</h2>
-  <p class="hint">Click a step: off → hit → accent → off. Faint outlines are my guess; with Clicks on you hear each marked hit.</p>
-  <canvas id="wave" aria-label="The 8-bar loop with Kick, Snare and Hat rows. Click a step to change it; click the waveform to play from there"></canvas>
-  <div class="legend"><span><i style="border:2px solid #ffa529"></i>my guess</span><span><i style="background:#b06e12"></i>hit</span><span><i style="background:#ffd27a"></i>accent</span></div>
+ <section class="step" data-n="3"><h2><span>3</span> Fix the hits</h2>
+  <div class="ctl"><span class="sw" role="group" aria-label="Clicks on the marked hits"><button id="con">Clicks on</button><button id="coff">Clicks off</button></span></div>
+  <p class="hint">In the Kick / Snare / Hat rows under the waveform, click a step: off → hit → accent → off. Faint outlines are my guess; with Clicks on you hear each marked hit.</p>
   <div class="ctl"><span class="lab">On 2 and 4:</span><span class="sw amber" id="bb" role="group" aria-label="What plays the backbeat"></span></div>
   <div class="ctl"><button class="tb" id="ck">Clear kick</button><button class="tb" id="cs">Clear snare</button><button class="tb" id="ch">Clear hat</button>
    <button class="tb" id="cpy">Copy bar 1 to all</button><button class="tb" id="ok">My guess looks right</button></div></section>
 
- <section class="step"><h2><span>4</span> About this song</h2>
+ <section class="step" data-n="4"><h2><span>4</span> About this song</h2>
   <div class="ctl"><span class="lab">Kit:</span><span class="sw amber" id="kit"></span></div>
   <div class="ctl"><span class="lab">Feel:</span><span class="sw amber" id="f1"></span><span class="sw amber" id="f2"></span></div></section>
 
@@ -118,6 +124,7 @@ let ac = null, noise = null;
 function sound(row, at, accent) {
   ac ||= new AudioContext(); if (!noise) { noise = ac.createBuffer(1, ac.sampleRate * .3, ac.sampleRate); const d = noise.getChannelData(0); for (let k = 0; k < d.length; k++) d[k] = Math.random() * 2 - 1; }
   const g = ac.createGain(), v = accent ? .5 : .25; g.connect(ac.destination);
+  if (row === "one") { const o = ac.createOscillator(); o.frequency.value = 1500; g.gain.setValueAtTime(.35, at); g.gain.exponentialRampToValueAtTime(.001, at + .05); o.connect(g); o.start(at); o.stop(at + .06); return; }
   if (row === "kick") { const o = ac.createOscillator(); o.frequency.setValueAtTime(110, at); o.frequency.exponentialRampToValueAtTime(45, at + .09); g.gain.setValueAtTime(v * 1.6, at); g.gain.exponentialRampToValueAtTime(.001, at + .12); o.connect(g); o.start(at); o.stop(at + .13); }
   else { const n = ac.createBufferSource(), f = ac.createBiquadFilter(); n.buffer = noise;
     if (row === "snare") { f.type = "bandpass"; f.frequency.value = 1800; f.Q.value = .8; g.gain.setValueAtTime(v * 1.3, at); g.gain.exponentialRampToValueAtTime(.001, at + .09); }
@@ -125,12 +132,15 @@ function sound(row, at, accent) {
     n.connect(f).connect(g); n.start(at); n.stop(at + .15); }
 }
 let lastT = null;
+let step = 1;
 function scheduleClicks() {
-  if (!clicks || au.paused) { lastT = null; return; }
+  if (au.paused || !(step === 2 || (step === 3 && clicks))) { lastT = null; return; }
   const t = au.currentTime, s = S_(), sl = slots(region());
   if (lastT == null || t < lastT) lastT = t - .07;  // also catch a hit right at the loop start
   const ahead = t + .06;
-  ROWS.forEach(row => { const v = rowVals(s, row); sl.forEach(([ts], k) => { if (v[k] && ts > lastT + .06 && ts <= ahead) { ac ||= new AudioContext(); sound(row, ac.currentTime + Math.max(0, ts - t), v[k] === 2); } }); });
+  const due = ts => ts > lastT + .06 && ts <= ahead, at = ts => (ac ||= new AudioContext(), ac.currentTime + Math.max(0, ts - t));
+  if (step === 2) region().beats.slice(0, 32).forEach((ts, k) => { if (k % 4 === 0 && due(ts)) sound("one", at(ts), true); });   // a click on every 1
+  else ROWS.forEach(row => { const v = rowVals(s, row); sl.forEach(([ts], k) => { if (v[k] && due(ts)) sound(row, at(ts), v[k] === 2); }); });
   lastT = t;
 }
 // render
@@ -212,7 +222,7 @@ $("wave").onclick = e => {
 const ensure = () => { const s = S_(), steps = { ...(A().steps || {}) }; ROWS.forEach(row => { steps[row] ||= rowVals(s, row).slice(); }); return steps; };
 $("play").onclick = () => au.paused ? play() : au.pause();
 $("sd").onclick = () => { full = false; setSrc(); render(); }; $("sf").onclick = () => { full = true; setSrc(); render(); };
-$("con").onclick = () => { clicks = true; ac ||= new AudioContext(); ac.resume(); render(); }; $("coff").onclick = () => { clicks = false; render(); };
+$("con").onclick = () => { clicks = true; ac ||= new AudioContext(); ac.resume(); render(); activate(step); }; $("coff").onclick = () => { clicks = false; render(); activate(step); };
 $("ml").onclick = () => { setA({ bars: (A().bars || 0) - 1 }); replay(); }; $("mr").onclick = () => { setA({ bars: (A().bars || 0) + 1 }); replay(); };
 $("gs").onclick = () => { marking = !marking; render(); };
 const grid = (db, dms) => { const s = S_(), o = off(s); st["__grid__ " + s.song] = { beat: o.beat + db, ms: Math.round(o.ms + dms) }; store(); replay(); };
@@ -223,7 +233,7 @@ $("cpy").onclick = () => { const steps = ensure(); ROWS.forEach(row => { const b
 $("ok").onclick = () => { setA({ ok: !A().ok }); render(); };
 const pick = (id, key) => $(id).onclick = e => { const b = e.target.closest("button"); if (!b) return; setA({ [key]: A()[key] === b.dataset.v ? null : b.dataset.v }); render(); };
 pick("bb", "bb"); pick("kit", "kit"); pick("f1", "f1"); pick("f2", "f2");
-function go(n) { if (n < 0 || n >= SONGS.length) return; au.pause(); i = n; selBar = 0; marking = false; setSrc(); render(); }
+function go(n) { if (n < 0 || n >= SONGS.length) return; au.pause(); activate(1); i = n; selBar = 0; marking = false; setSrc(); render(); }
 $("prev").onclick = () => go(i - 1);
 $("next").onclick = () => { setA({ done: true }); const nx = SONGS.findIndex((x, k) => k > i && !A(x).done); if (nx >= 0) go(nx); else if (i < SONGS.length - 1) go(i + 1); else render(); };
 $("songs").onclick = e => { const b = e.target.closest(".song"); if (b) go(+b.dataset.k); };
@@ -235,6 +245,9 @@ $("auto").onclick = async () => {
 // Space plays / stops the loop; caught before any focused button sees it, and never scrolls
 document.addEventListener("keydown", e => { if (e.key === " " && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); e.stopPropagation(); if (!e.repeat) $("play").onclick(); } }, true);
 document.addEventListener("keyup", e => { if (e.key === " ") { e.preventDefault(); e.stopPropagation(); } }, true);
+function activate(n) { step = +n; lastT = null; document.querySelectorAll(".step").forEach(x => x.classList.toggle("active", x.dataset.n === String(n)));
+  $("pmode").textContent = { 1: "Plays the loop", 2: "Plays the loop with a click on each 1", 3: clicks ? "Plays the loop with a click on each marked hit" : "Plays the loop (hit clicks off)", 4: "Plays the loop" }[step]; }
+document.querySelectorAll(".step").forEach(x => x.addEventListener("click", () => { if (!x.classList.contains("active")) activate(x.dataset.n); }));
 const first = SONGS.findIndex(x => !A(x).done); go(first >= 0 ? first : 0);
 }
 </script>
