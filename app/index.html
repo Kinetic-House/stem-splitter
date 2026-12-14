@@ -1035,10 +1035,12 @@ document.addEventListener('click', async (e) => {
 // guess A. 1/2/3 hear and pick; Enter goes on.
 function reviewChoices() { const x = trayOf(S.song); return unsure(x) ? ((x.choices || []).length ? x.choices : [dropTime()]) : []; }
 function reviewPlay(t) { stop(); clearTimeout(S.qTimer); if (!S.click) { S.click = true; S.clickAuto = true; showClick(); } play('ful', Math.max(0, secAt(beatAt(t) - 4))); }
-function reviewStart(rel) {
+function reviewStart(rel, park) {
   if (S.song !== rel || !S.full || S.playing || (S.fixMap && S.fixMap[rel])) return; // opened from the fix tray: stay on its two spots, ▶ Now / ▶ Fixed play them
-  if (S.q && !S.q.answered && S.q.opts && (S.q.topic === 'drop' || S.q.topic === 'section')) return reviewPlay(qMarkT(S.q));
-  const c = reviewChoices(); if (c.length && !S.q) reviewPlay(dropTime());
+  /* Andy 20:19: opening a song never starts it; park the play-from line a bar before the spot to check, Space plays it */
+  const go = (t) => { if (!park) return reviewPlay(t); S.sel = 'cursor'; S.cursor = Math.max(beatAt(0), beatAt(t) - 4); draw(); updateHdr(); };
+  if (S.q && !S.q.answered && S.q.opts && (S.q.topic === 'drop' || S.q.topic === 'section')) return go(qMarkT(S.q));
+  const c = reviewChoices(); if (c.length && !S.q) go(dropTime());
 }
 addEventListener('keydown', (e) => {
   if (!(e.metaKey || e.ctrlKey) || !S.q || S.q.rel !== S.song || S.q.answered || !['1', '2', '3'].includes(e.key) || e.target.matches('input,select,textarea')) return;
@@ -1491,7 +1493,7 @@ async function openSong(rel, keepView, force) {
     S.warp = info.warp && info.warp.markers ? info.warp.markers.map((m) => [m[0], m[1]]) : null;
     S.sel = 'drop';
     if (!keepView) { S.p0 = -8; S.span = 40; }
-    buildTrack(); draw(); showLock(); loadQ(rel).then(() => reviewStart(rel));
+    buildTrack(); draw(); showLock(); loadQ(rel).then(() => reviewStart(rel, true));
     if (S.warp) api('/api/song/parts', { rel }).then((r) => { if (S.song !== rel || S.info !== info) return; info.mark = Object.assign(info.mark || {}, { parts: r.parts }); draw(); }).catch(() => {});  // Andy 18:26: parts, names as a guess
     Promise.allSettled(info.stems.map((st) => decode(st.rel).then((a) => { if (S.song === rel) { S.stemAudio[st.tag] = a; draw(); } }))).then(() => preloadNext(rel));
     api('/api/song?rel=' + encodeURIComponent(rel)).then((i2) => { if (S.song !== rel || S.info !== info) return;
