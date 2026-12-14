@@ -72,7 +72,9 @@ def read_old(d: Path):
 
 
 def score(c):
-    return (c["rank"], bool((c["marks"] or {}).get("confirmed")), len(c["marks"] or {}), c["grid"] is not None)
+    """Andy 2026-12-14 04:54: his checked answers win (confirmed, or kept in the answer key), even from an old test
+    copy; then the song's own folder, then more answers."""
+    return (c["checked"], c["rank"], len(c["marks"] or {}), c["grid"] is not None)
 
 
 def main(argv=None):
@@ -98,6 +100,9 @@ def main(argv=None):
     by_key, by_name = walk_library([root, ref])
     print(f"  {sum(len(v) for v in by_name.values())} songs in {len(by_key)} folders ({time.time() - t0:.0f} s)", flush=True)
 
+    ak = Path(a.state) / "answer-key.json"
+    ans = json.loads(ak.read_text()) if ak.exists() else {}
+    answered = {(Path(r).parent.name, Path(r).stem) for r in ans}
     rows, cands = [], {}  # cands: song path -> [candidate]
     for d in sorted(Path(a.undo).iterdir()):
         if not d.is_dir():
@@ -123,7 +128,9 @@ def main(argv=None):
                 else:
                     rows.append([d.name, stem, "not found" if not hits else f"{len(hits)} files with this name", "", bool(m), g is not None])
                     continue
+            checked = bool((m or {}).get("confirmed")) or (d.name.rsplit("-", 1)[0], stem) in answered
             cands.setdefault(path, []).append({"rank": 2 if how == "own folder" else 1, "marks": m, "grid": grid,
+                                               "checked": checked,
                                                "src": d.name, "how": how, "stem": stem})
 
     print(f"Listening to {len(cands)} songs to find each recording...", flush=True)
@@ -140,12 +147,14 @@ def main(argv=None):
     n = {"songs": 0, "marks": 0, "grids": 0, "rescued": 0, "conflicts": 0, "not found": len(rows)}
     for sid, cs in by_id.items():
         cs.sort(key=score, reverse=True)
-        best = cs[0]
-        mk = next((c for c in cs if c["marks"]), None)
-        gr = next((c for c in cs if c["grid"]), None)
-        if mk is not None and mk is not best and best["marks"] is None:
-            best = mk
-        differ = [c for c in cs[1:] if c["marks"] and c["marks"] != best["marks"]]
+        best = next((c for c in cs if c["marks"]), cs[0])
+        # markers are in seconds on their own grid, so the grid comes from the same place as the markers when it can
+        gr = best if best["grid"] else next((c for c in cs if c["grid"]), None)
+        differ = [c for c in cs if c is not best and c["marks"] and c["marks"] != best["marks"]]
+        for c in reversed(differ):  # the ones not used go in first, so they stay in the song's history
+            nb.put(c["path"], c["marks"], by="app", why=f"moved over from {c['src']}/marks.json (not used: other copy's answers)")
+            if c["grid"]:
+                nb.set_grid(c["path"], *c["grid"], by="app", why=f"moved over from {c['src']}/beats-cache.pkl (not used)")
         if best["marks"]:
             nb.put(best["path"], best["marks"], by="app", why=f"moved over from {best['src']}/marks.json")
             n["marks"] += 1
@@ -155,13 +164,11 @@ def main(argv=None):
         n["songs"] += 1
         n["rescued"] += any(c["rank"] == 1 for c in cs)
         for c in cs:
-            note = "kept" if c is best else ("same recording, other answers: not used" if c in differ else "same recording")
+            note = ("kept (checked)" if c["checked"] else "kept") if c is best else ("same recording, other answers: not used" if c in differ else "same recording")
             rows.append([c["src"], c["stem"], f"{c['how']}; {note}", str(c["path"]), bool(c["marks"]), c["grid"] is not None])
         if differ:
             n["conflicts"] += 1
 
-    ak = Path(a.state) / "answer-key.json"
-    ans = json.loads(ak.read_text()) if ak.exists() else {}
     n["answers on disk"] = n["answers without audio"] = 0
     for rel, x in ans.items():
         p = (ref / rel[len("@Reference songs/"):]) if rel.startswith("@Reference songs/") else root / rel

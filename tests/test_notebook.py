@@ -190,21 +190,24 @@ def test_move_over_from_the_old_files(tmp_path, monkeypatch):
         (d / "beats-cache.pkl").write_bytes(pickle.dumps(beats))
         (d / "grid-notes.json").write_text(json.dumps({k: "note " + k for k in beats}))
 
-    old(root / "Motown", {"Superstition": {"drop": 11.2, "confirmed": True}, "Gone Song": {"drop": 1.0}},
+    old(root / "Motown", {"Superstition": {"drop": 11.2}, "Gone Song": {"drop": 1.0}},
         {"Superstition.flac": ([1.0, 1.5], [1.0])})
+    old(tmp_path / "Music Stems" / "Test Mixed 3", {"Superstition": {"drop": 11.0, "confirmed": True, "parts": []}},
+        {"Superstition.flac": ([1.01, 1.51], [1.01])})  # Andy's checked copy (folder trashed) wins over the library's
     old(tmp_path / "Music Stems" / "Disco", {"Car Wash": {"drop": 47.2, "intro": "pickup", "intro_time": 46.0}}, {})
-    (state / "answer-key.json").write_text(json.dumps({"Motown/Superstition.flac": {"drop": 11.2},
+    (state / "answer-key.json").write_text(json.dumps({"Test Mixed 3/Superstition.flac": {"drop": 11.0},
                                                        "Test Mixed 3/Gone.flac": {"drop": 3.0}}))
     import notebook_move
     importlib.reload(notebook_move)
     home = tmp_path / "Stem App" / "Notebooks"
     n = notebook_move.main(["--undo", str(undo), "--state", str(state), "--root", str(root), "--home", str(home)])
-    assert n["marks"] == 2 and n["grids"] == 1 and n["rescued"] == 1 and n["not found"] == 1
-    assert n["answers on disk"] == 1 and n["answers without audio"] == 1
+    assert n["marks"] == 2 and n["grids"] == 1 and n["rescued"] == 2 and n["not found"] == 1
+    assert n["answers on disk"] == 0 and n["answers without audio"] == 2
     import notebook
-    assert notebook.read(a) == {"drop": 11.2, "confirmed": True}
+    assert notebook.read(a) == {"drop": 11.0, "confirmed": True, "parts": []}  # checked answers win...
+    assert list(notebook.grid(a)[0]) == [1.01, 1.51]  # ...with the grid they were placed on
+    assert any(e["was"].get("drop") == 11.2 for e in notebook.history(a))  # the library's markers stay in history
     assert notebook.read(b)["pickup_time"] == 46.0  # old Pickup-in-Intro converted once
-    assert notebook.grid(a)[2] == "note Superstition.flac"
     rel = lambda p: p.relative_to(root).as_posix()  # noqa: E731
-    assert set(notebook.answers(rel)) == {"Motown/Superstition.flac", "Test Mixed 3/Gone.flac"}
+    assert set(notebook.answers(rel)) == {"Test Mixed 3/Superstition.flac", "Test Mixed 3/Gone.flac"}
     assert (undo / next(iter(sorted(p.name for p in undo.iterdir()))) / "marks.json").exists()  # old files untouched
