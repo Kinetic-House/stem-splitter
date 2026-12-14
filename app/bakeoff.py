@@ -154,7 +154,7 @@ def redecide(rel: str) -> bool:
     and re-sort its pile. Returns True when the Drop moved."""
     import shutil
     s = E.rel_to_path(rel)
-    m = E.load_marks(s.parent).get(s.stem, {})
+    m = E.mark_of(s)
     if m.get("confirmed") or m.get("locked") or not s.is_file():
         return False
     x = song_data(rel)

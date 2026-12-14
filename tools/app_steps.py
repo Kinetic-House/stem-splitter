@@ -27,6 +27,17 @@ STATE = Path(os.environ["STEMAPP_UNDO"]) if os.environ.get("STEMAPP_UNDO") else 
 SILENT_DIR = None  # set by the app: where a song folder's silent stems go (Stem App/Silent stems/...)
 
 
+def _song_marks(full, folder, base):
+    """The full song's marks from its notebook (ADR 0086), or None. The app sets where the notebooks are."""
+    try:
+        import notebook
+        f = full if full is not None else next((folder / (base + x) for x in (".flac", ".wav", ".aif", ".aiff")
+                                                if (folder / (base + x)).exists()), None)
+        return (notebook.read(f) or None) if f is not None else None
+    except Exception:  # noqa: BLE001  no notebooks set up (stand-alone use): no marks
+        return None
+
+
 def undo_dir(folder):
     import hashlib
     folder = Path(folder).resolve()
@@ -583,8 +594,6 @@ def warp_stems(folder, only=None, drm_from="drop", vt_from="first", pickup="next
     pickup_beats = float(pickup_beats if pickup_beats is not None else PICKUP_BEATS)
     sdb = dict(start_db) if start_db is not None else START_DB
     ledger_f, ledger = _asd_ledger(folder)
-    mf = undo_dir(folder) / "marks.json"  # Drop/Intro marks from the review page
-    marks = json.loads(mf.read_text()) if mf.exists() else {}
     log = []
     # files: {stem path: (full song path, type)} from the app, for stems already renamed at export
     items = list(files.items()) if files else [(s, None) for s in sorted((folder / "Stems").glob("*.flac"))]
@@ -611,7 +620,7 @@ def warp_stems(folder, only=None, drm_from="drop", vt_from="first", pickup="next
         if sasd.exists() and fp.live_saved(sasd) and ledger.get("Stems/" + stem.name) != _sha(sasd):
             print(f"keep hand-saved warp: {stem.name}")
             continue
-        mark = marks.get(base)
+        mark = _song_marks(full, folder, base)
         g = fp.tool("read", fasd)
         mk = g["markers"]
         bs, ts = np.array([m[0] for m in mk], float), np.array([m[1] for m in mk], float)

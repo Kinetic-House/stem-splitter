@@ -85,7 +85,7 @@ def _beats(song: Path):
 
 
 def _mark(song: Path) -> dict:
-    return E.load_marks(song.parent).get(song.stem, {})
+    return E.mark_of(song)
 
 
 def opening_of(x: dict) -> str | None:
