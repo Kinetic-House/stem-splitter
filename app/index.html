@@ -2782,7 +2782,9 @@ function tfTap() { if (!S.info) return; const t = performance.now(); if (tfTaps.
   if (tfSame({ mult, feel: tfCur().feel }, tfCur())) return toast(`Tapped ${bpm.toFixed(0)} BPM: matches ${tfLabel(tfCur())}`, 2500);
   tfPick({ mult, feel: tfCur().feel }); }
 addEventListener('keydown', (e) => { if (e.key !== 't' || e.metaKey || e.ctrlKey || e.altKey || !S.info || e.target.matches('input,select,textarea')) return; e.preventDefault(); tfTap(); });
-function revertSong() { if (!S.tf && !S.dirty) return toast('Nothing to revert.'); if (S.tf) { tfClear(); buildTrack(); draw(); updateHdr(); if (typeof PUSH !== 'undefined') PUSH.leds(); return toast('Back to ' + tfLabel(tfBase())); } if (S.song && confirm('Throw away the unsaved changes to this song?')) { S.dirty = false; openSong(S.song, true); } };
+function revertSong() { if (!S.tf && !S.dirty) return toast('Nothing to revert.'); if (S.tf) { tfClear(); buildTrack(); draw(); updateHdr(); if (typeof PUSH !== 'undefined') PUSH.leds(); return toast('Back to ' + tfLabel(tfBase())); } if (!S.song) return; /* walkthrough: no browser dialog (the Push can't answer it); press Revert again within 3 s to throw the changes away */
+  if (S.revArm && Date.now() - S.revArm < 3000) { S.revArm = 0; S.dirty = false; openSong(S.song, true); return toast('Changes thrown away.'); }
+  S.revArm = Date.now(); toast('Press Revert again to throw away your changes.', 3000); };
 addEventListener('click', (ev) => { if (ev.target.closest('#savebtn')) confirmSave(); });
 document.addEventListener('click', async (e) => {
   const btn = e.target.closest('#nextbtn'); if (!btn || !S.song) return;
@@ -2959,7 +2961,7 @@ const PUSH = (() => {
       const x = pp[c - 1];
       if (!x) { const b = nearest1(at()); if (ps.some((p) => Math.abs(p.b - b) < 0.01)) return toast(`A part already starts at ${fmtBeat(b)}.`); undoMark(); const prev = ps.filter((p) => p.b < b).pop(); setParts(ps.concat([{ b, name: (prev || {}).name || 'Verse', by: 'andy' }])); return toast(`New part at ${fmtBeat(b)}`); }
       if (del) { if (Math.abs(x.p.b) < 0.01) return toast("The One's part stays (move The One instead)."); undoMark(); setParts(ps.filter((_, j) => j !== x.i)); return toast(`Removed the start of ${labs[x.i]}`); }
-      if (drop) { const b = nearest1(at()); if (Math.abs(x.p.b) < 0.01) return toast("The One's part moves with The One."); if (ps.some((p, j) => j !== x.i && Math.abs(p.b - b) < 0.01)) return toast(`A part already starts at ${fmtBeat(b)}.`); undoMark(); setParts(ps.map((p, j) => (j === x.i ? { ...p, b, by: 'andy' } : p))); return toast(`${labs[x.i]} now starts at ${fmtBeat(b)}`); }
+      if (drop) { const b = nearest1(at()); if (Math.abs(x.p.b) < 0.01) return toast("The One's part moves with The One."); if (Math.abs(x.p.b - b) < 0.01) return toast(`${partLabels(ps)[x.i]} already starts there.`, 1200); if (ps.some((p, j) => j !== x.i && Math.abs(p.b - b) < 0.01)) return toast(`A part already starts at ${fmtBeat(b)}.`); undoMark(); setParts(ps.map((p, j) => (j === x.i ? { ...p, b, by: 'andy' } : p))); return toast(`${labs[x.i]} now starts at ${fmtBeat(b)}`); }
       P.partHeld = x.i; P.renamed = false; S.selPart = x.i;
       if (sel) { S.sel = 'cursor'; S.cursor = x.p.b; draw(); updateHdr(); } else { P.gate = mods.mouse ? null : x.i; playFrom(x.p.b); } return; }
     const stem = ROWS[r - 4];
@@ -3054,7 +3056,7 @@ const PUSH = (() => {
       clearInterval(P.cd.iv); P.cd = null; if (kind === 'one') { P.oneUsed = true; dropOne(); } else { P.pickUsed = true; undoMark(); padSet('pickup'); }
       cdShow(`<div class="cd-what"><b>${name}</b> set at the playhead</div><div class="cd-n">✓</div>`); setTimeout(cdHide, 700); }, 50) }; }
   function cdStop(kind) { if (!P.cd || (kind && P.cd.kind !== kind)) return; clearInterval(P.cd.iv); P.cd = null; cdHide(); }
-  function dropOne() { undoMark(); const b = at(); let k = S.warp.findIndex((m) => Math.abs(m[0] - b) < 0.05); if (k < 0) { addWarpAt(b); k = S.warp.findIndex((m) => Math.abs(m[0] - b) < 0.05); } if (k >= 0) { set111(k); autoGrid(); } }
+  function dropOne() { undoMark(); const b = at(); let k = S.warp.findIndex((m) => Math.abs(m[0] - b) < 0.05); if (k < 0) { addWarpAt(b); k = S.warp.findIndex((m) => Math.abs(m[0] - b) < 0.05); } if (k >= 0) { const cs = S.cursor != null ? secAt(S.cursor) : null; set111(k); autoGrid(); if (cs != null) { S.cursor = beatAt(cs); draw(); updateHdr(); } } }  /* walkthrough: the play-from line keeps its place in the song when the grid re-counts */
   // Andy 19:07: move a part without Record: hold its pad + Page ◀▶ = a bar (Shift = a beat), like holding The One
   function movePart(d) { const ps = parts(), i = P.partHeld, p = ps[i]; if (!p) return; if (Math.abs(p.b) < 0.01) return toast("The One's part moves with The One.");
     const b = p.b + d, lo = i > 0 ? ps[i - 1].b : -1e9, hi = i < ps.length - 1 ? ps[i + 1].b : 1e9; if (b <= lo || b >= hi || Math.abs(b) < 0.01) return toast("A part can't pass its neighbour.");
