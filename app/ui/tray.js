@@ -533,7 +533,7 @@ function tuningHtml() {
     h += `<div class="turow" data-tmk="${mk}"><span class="tuarr">${rows.length ? (open ? '▾' : '▸') : ''}</span><span class="tulab">${lab}</span>${bar(r, o)}<span class="tust ${st[1]}">${st[0]}${rows.length > 1 && nq && nq < rows.length ? ` ${nq}/${rows.length}` : ''}</span></div>`;
     if (open) h += rows.map((x) => { const s2 = tuneState(x.right, x.of, x.quiet, T.need, T.last);
       return `<div class="tukind"><div class="tukl"><span title="${x.songs} song${x.songs === 1 ? '' : 's'} of this kind here">${esc(x.label || kindName(x.kind))} <span class="mut">${x.songs}</span></span>${bar(x.right, x.of)}<span class="tust ${s2[1]}">${s2[0]} ${x.of ? x.right + '/' + x.of : ''}</span></div>`
-        + `<div class="tukb">${mk !== 'fills' ? `<button class="tb" data-tuask="${esc(x.kind)}|${mk}" ${x.songs ? '' : 'disabled'} title="Puts 5 songs of this kind at the top of To answer, asking about the ${esc(lab)} even if it's quiet">Ask 5 more${x.forced ? ` · ${x.forced} waiting` : ''}</button>` : ''}`
+        + `<div class="tukb">${mk !== 'fills' ? `<button class="tb" data-tuask="${esc(x.kind)}|${mk}" ${x.songs ? '' : 'disabled'} title="Puts 5 songs of this kind at the top of the Answer tab, asking about the ${esc(lab)} even if it's quiet">Ask 5 more${x.forced ? ` · ${x.forced} waiting` : ''}</button>` : ''}`
         + `<button class="tb" data-tureset="${esc(x.kind)}|${mk}" ${x.of ? '' : 'disabled'} title="This kind's ${esc(lab)} goes back to the default tuning and its score clears, so it asks again. Confirmed songs never change. You can undo it.">Reset learnings</button></div></div>`; }).join(''); }
   h += `<div class="trsub" style="margin-top:8px">Tempo/feel, loops and key ask whenever they're unsure; they have no score yet.</div>`;
   return h;
@@ -601,7 +601,7 @@ async function tuneClick(e) {
   if (await boardClick(e)) return;
   const r = e.target.closest('.turow'); if (r) { S.tuneOpen = Object.assign({}, S.tuneOpen, { [r.dataset.tmk]: !(S.tuneOpen || {})[r.dataset.tmk] }); S.learnKey = null; return learnTray(); }
   const a = e.target.closest('[data-tuask]'); if (a) { const [o, f, mk] = a.dataset.tuask.split('|');
-    try { const x = await api('/api/tuning/ask', { prefix: qPrefix(), kind: o + '|' + f, marker: mk }); toast(x.songs.length ? `${x.songs.length} song${x.songs.length === 1 ? '' : 's'} added to the top of To answer.` : 'No unconfirmed songs of this kind left to ask.', 5000); await refreshQs(); S.trayKey = null; renderTray(); loadTuning(); } catch (y) { toast(y.message); } return; }
+    try { const x = await api('/api/tuning/ask', { prefix: qPrefix(), kind: o + '|' + f, marker: mk }); toast(x.songs.length ? `${x.songs.length} song${x.songs.length === 1 ? '' : 's'} added to the top of the Answer tab.` : 'No unconfirmed songs of this kind left to ask.', 5000); await refreshQs(); S.trayKey = null; renderTray(); loadTuning(); } catch (y) { toast(y.message); } return; }
   const z = e.target.closest('[data-tureset]'); if (z) { const [o, f, mk] = z.dataset.tureset.split('|'), lab = (TUNE_ROWS.find((t) => t[0] === mk) || [])[1];
     if (!confirm(`Reset what the app learned about the ${lab} on "${kindName(o + '|' + f)}" songs?\n\nIts score clears so it asks again, and its tuning goes back to the default. Confirmed songs never change. You can undo it.`)) return;
     try { const x = await api('/api/tuning/reset', { prefix: qPrefix(), kind: o + '|' + f, marker: mk });
