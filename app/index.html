@@ -2989,8 +2989,8 @@ const PUSH = (() => {
     45: (on) => { if (!on) return; const ps = parts(), b = at(), p = ps.find((q) => q.b > b + 0.01); if (p) { S.selPart = ps.indexOf(p); S.cursor = p.b; if (S.playing) play(null, secAt(p.b)); draw(); updateHdr(); } },
     46: (on) => { if (!on) return; const l = songs(), i = l.indexOf(S.song); if (i === 0) return toast('First song in this list'); goSong(l[i < 0 ? 0 : i - 1]); },
     47: (on) => { if (!on) return; const l = songs(), i = l.indexOf(S.song); if (i === l.length - 1) return toast('Last song in this list'); goSong(l[i + 1]); },
-    62: (on) => { if (on && P.held.one) return moveOne(-(P.held.shift ? 1 : barLen())); if (on && P.held.pick) return movePick(-(P.held.shift ? 1 : barLen())); if (on) { S.cursor = at() - (P.held.shift ? 1 : barLen());  /* Andy 18:15: Shift + Page = a beat */ if (S.playing) play(null, secAt(S.cursor)); draw(); updateHdr(); } },
-    63: (on) => { if (on && P.held.one) return moveOne(+(P.held.shift ? 1 : barLen())); if (on && P.held.pick) return movePick(+(P.held.shift ? 1 : barLen())); if (on) { S.cursor = at() + (P.held.shift ? 1 : barLen());  /* Andy 18:15: Shift + Page = a beat */ if (S.playing) play(null, secAt(S.cursor)); draw(); updateHdr(); } },
+    62: (on) => { if (on && P.partHeld != null) return movePart(-(P.held.shift ? 1 : barLen())); if (on && P.held.one) return moveOne(-(P.held.shift ? 1 : barLen())); if (on && P.held.pick) return movePick(-(P.held.shift ? 1 : barLen())); if (on) { S.cursor = at() - (P.held.shift ? 1 : barLen());  /* Andy 18:15: Shift + Page = a beat */ if (S.playing) play(null, secAt(S.cursor)); draw(); updateHdr(); } },
+    63: (on) => { if (on && P.partHeld != null) return movePart(+(P.held.shift ? 1 : barLen())); if (on && P.held.one) return moveOne(+(P.held.shift ? 1 : barLen())); if (on && P.held.pick) return movePick(+(P.held.shift ? 1 : barLen())); if (on) { S.cursor = at() + (P.held.shift ? 1 : barLen());  /* Andy 18:15: Shift + Page = a beat */ if (S.playing) play(null, secAt(S.cursor)); draw(); updateHdr(); } },
     55: (on) => { if (!on) return; const o = ((S.qs && S.qs.order) || []), i = o.indexOf(S.song); goSong(o[i > 0 ? i - 1 : 0]); },
     54: (on) => { if (!on) return; const o = ((S.qs && S.qs.order) || []), i = o.indexOf(S.song); goSong(o[i + 1] || o[0]); },
     3: (on) => { if (!on) return; return P.held.shift ? tfStep(1) : tfTap(); },  // Andy 18:38: Tap Tempo = tap; Shift + Tap = next tempo + feel option
@@ -3038,6 +3038,10 @@ const PUSH = (() => {
       cdShow(`<div class="cd-what"><b>${name}</b> set at the playhead</div><div class="cd-n">✓</div>`); setTimeout(cdHide, 700); }, 50) }; }
   function cdStop(kind) { if (!P.cd || (kind && P.cd.kind !== kind)) return; clearInterval(P.cd.iv); P.cd = null; cdHide(); }
   function dropOne() { undoMark(); const b = at(); let k = S.warp.findIndex((m) => Math.abs(m[0] - b) < 0.05); if (k < 0) { addWarpAt(b); k = S.warp.findIndex((m) => Math.abs(m[0] - b) < 0.05); } if (k >= 0) { set111(k); autoGrid(); } }
+  // Andy 19:07: move a part without Record: hold its pad + Page ◀▶ = a bar (Shift = a beat), like holding The One
+  function movePart(d) { const ps = parts(), i = P.partHeld, p = ps[i]; if (!p) return; if (Math.abs(p.b) < 0.01) return toast("The One's part moves with The One.");
+    const b = p.b + d, lo = i > 0 ? ps[i - 1].b : -1e9, hi = i < ps.length - 1 ? ps[i + 1].b : 1e9; if (b <= lo || b >= hi || Math.abs(b) < 0.01) return toast("A part can't pass its neighbour.");
+    undoMark(); setParts(ps.map((q, j) => (j === i ? { ...q, b, by: 'andy' } : q))); toast(`${partLabels(parts())[i]} now starts at ${fmtBeat(b)}`, 1200); if (P.gate != null) playFrom(b); }
   function moveOne(b) { if (!S.warp) return; P.oneUsed = true;
       if (!P.oneT) { undoMark(); P.oneTmp = null; if (!P.oneOrig) P.oneOrig = S.warp.map((m) => m[1]); } clearTimeout(P.oneT);
       const had = S.warp.some((m) => Math.abs(m[0] - b) < 0.05), leave = S.warp.find((m) => Math.abs(m[0]) < 0.002);
