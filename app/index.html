@@ -2419,7 +2419,7 @@ function draw() {
       if (dr) { g.fillStyle = '#111'; g.fillRect(Math.round(x), 24, 1, H - 24); } // ADR 0082 item 2: The One flag itself moves while dragged
       const hv = S.hoverWarp === k || S.dragWarpK === k; g.fillStyle = LABC[markLabel(k)] || (hv ? '#ffc27a' : '#f5a142'); g.strokeStyle = on || hv ? (markLabel(k) === 'drop' && !hv ? '#ffffff' : '#fff') : '#1a1a1a'; g.lineWidth = on || hv ? 1.5 : 1;
       const lab = markLabel(k); g.beginPath();
-      if (lab) { const X = Math.round(x) + .5; g.moveTo(X - 6, 3); g.lineTo(X + 6, 3); g.lineTo(X + 6, 15); g.lineTo(X, 24); g.lineTo(X - 6, 15); g.closePath(); } // labelled: a flag pointing down into its line
+      if (lab) { const X = Math.round(x) + .5; g.moveTo(X, 2); g.lineTo(X + 16, 8); g.lineTo(X, 15); g.closePath(); g.rect(X - .75, 2, 1.5, 22); } // Andy 22:11: The One / Intro / Pickup = a pennant on a pole, colour only (black, white, grey); name on hover
       else g.roundRect(x - 6, 3, 12, 13, 2);  // Andy 22:08: warp markers back to Live's tabs
       g.fill(); g.stroke(); g.lineWidth = 1;
       if (on && !lab) { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(x - 4, 17); g.lineTo(x + 4, 17); g.lineTo(x, 22); g.closePath(); g.fill(); }
