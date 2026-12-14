@@ -1678,7 +1678,12 @@ function setFill(oldKind, b0, b1) { // a region Andy set: his replaces the app's
   S.edit.fills = fs.sort((a, c) => a.t[0] - c.t[0]); S.dirty = true; return kind;
 }
 function loopsNow() { return (S.edit && S.edit.loops) || (S.info && S.info.mark && S.info.mark.loops) || []; }
-function setLoops(ls) { S.edit.loops = ls; S.dirty = true; }
+function setLoops(ls) { S.edit.loops = noOverlap(ls); S.dirty = true; }
+/* Andy 21:07: loops never overlap: a loop of the same stem stops where the next one starts (at least a bar) */
+function noOverlap(ls) { const bl = barLen(), out = ls.map((l) => ({ ...l }));
+  for (const st of new Set(out.map((l) => l.stem || 'ful'))) { const mine = out.filter((l) => (l.stem || 'ful') === st).sort((p, q) => p.b - q.b);
+    for (let i = 0; i + 1 < mine.length; i++) { const room = Math.round((mine[i + 1].b - mine[i].b) / bl); if (room >= 1 && (+mine[i].bars || 8) > room) mine[i].bars = room; } }
+  return out; }
 function setRegion(id, b0, b1) { if (id[0] === 'f') return 'f' + setFill(id.slice(1), b0, b1);
   if (id[0] === 'L') { const i = +id.slice(1), ls = loopsNow().slice(); if (!ls[i]) return id; if (b0 == null) { ls.splice(i, 1); setLoops(ls); return null; }
     const bl = barLen(), a = Math.round(b0 / bl) * bl; ls[i] = { ...ls[i], b: a, bars: Math.max(1, Math.round((b1 - b0) / bl)) }; setLoops(ls); return id; } S.edit[id] = b0 == null ? null : [b0, b1]; S.dirty = true; return id; }
