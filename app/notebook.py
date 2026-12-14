@@ -566,14 +566,15 @@ def relink(paths, progress=None) -> dict:
 
 
 # ---------- old answers read the new way (each rule change is converted here, once) ----------
-# Andy 2026-12-14 00:19 local: 8 part types (Intro, Verse, Pre, Chorus, Post, Bridge, Instrumental, Break); old Outro reads as Chorus.
-OLD_PART_NAMES = (("Pre-chorus", "Pre"), ("Post-chorus", "Post"), ("Build-up", "Pre"), ("Outro", "Chorus"), ("Breakdown", "Break"), ("Groove A", "Instrumental"),
+# Andy 2026-12-14 00:19 local: 8 part types (Intro, Verse, Pre, Chorus, Post, Bridge, Instrumental, Break); an old Outro is renamed by
+# engine.song_parts when the song opens (Chorus if sung, else Instrumental: it needs the audio).
+OLD_PART_NAMES = (("Pre-chorus", "Pre"), ("Post-chorus", "Post"), ("Build-up", "Pre"), ("Breakdown", "Break"), ("Groove A", "Instrumental"),
                   ("Groove B", "Instrumental"), ("Groove C", "Instrumental"))
 
 
 def pre_name(v):
     """Andy 2026-12-13 23:21: "Pre-chorus" is called "Pre" across the whole app (old saved names read as Pre).
-    2026-12-14: Post-chorus reads as Post, Build-up as Pre, Breakdown as Break, Groove A/B/C as Instrumental, Outro as Chorus."""
+    2026-12-14: Post-chorus reads as Post, Build-up as Pre, Breakdown as Break, Groove A/B/C as Instrumental."""
     if not isinstance(v, str):
         return v
     for a, b in OLD_PART_NAMES:
