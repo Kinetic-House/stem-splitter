@@ -3016,7 +3016,7 @@ const PUSH = (() => {
     54: (on) => { if (!on) return; const o = ((S.qs && S.qs.order) || []), i = o.indexOf(S.song); goSong(o[i + 1] || o[0]); },
     3: (on) => { if (!on) return; return P.held.shift ? tfStep(1) : tfTap(); },  // Andy 18:38: Tap Tempo = tap; Shift + Tap = next tempo + feel option
     116: (on) => on && quantizeMarkers(),
-    117: (on) => { if (!on) return; const x = selected(); if (!x || x.kind !== 'region' || x.id[0] !== 'L') return toast('Pick a loop first.'); undoMark(); const i = +x.id.slice(1), ls = loopsNow().slice(); ls[i] = { ...ls[i], bars: (+ls[i].bars || 8) * 2 }; setLoops(ls); redraw(); toast(`Loop is ${ls[i].bars} bars`); },
+    117: (on) => { if (!on) return; const x = selected(), h = P.laneHeld; /* walkthrough: also works while holding a loop pad */ const i = h && h.li >= 0 ? h.li : x && x.kind === 'region' && x.id[0] === 'L' ? +x.id.slice(1) : -1; if (i < 0 || !loopsNow()[i]) return toast('Hold a loop pad (or pick a loop), then Double Loop.'); undoMark(); const ls = loopsNow().slice(); ls[i] = { ...ls[i], bars: (+ls[i].bars || 8) * 2 }; setLoops(ls); redraw(); toast(`Loop is ${ls[i].bars} bars`); },
     111: (on) => { if (!on) return; const l = $('#lib'); if (l) l.style.display = l.style.display === 'none' ? '' : 'none'; },
     // the row under the screen: The One, Pickup, -, -, answer 1, 2, 3, Neither
     // Andy 23:51: hold The One and turn knob 1/2 to move it by a bar/beat (knob 6 nudges its exact time); a plain tap still plays from it
