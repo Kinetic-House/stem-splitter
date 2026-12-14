@@ -18,7 +18,7 @@ t_old = t_new = 0.0
 for folder in map(Path, sys.argv[1:]):
     for s in sorted(p for p in folder.iterdir() if p.suffix.lower() in (".flac", ".wav") and not p.name.startswith("._")
                     and not any(p.stem.endswith(f"({t})") for t in ("drm", "ton", "vox", "fill", "tonA", "tonB", "perc"))):
-        m = E.load_marks(s.parent).get(s.stem, {})
+        m = E.mark_of(s)
         if m.get("drop") is None or not E.stem_path(s, "drm"):
             continue
         b, d, _ = E.beats_for(s)

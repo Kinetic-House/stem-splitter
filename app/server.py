@@ -43,6 +43,7 @@ class H(BaseHTTPRequestHandler):
         self._json({"error": f"{e}" if isinstance(e, (ValueError, RuntimeError)) else f"{type(e).__name__}: {e}"}, code)
 
     def do_GET(self):
+        E._WHO.v = "app"
         u = urlparse(self.path)
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
         try:
@@ -138,6 +139,7 @@ class H(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
         except json.JSONDecodeError:
             return self._err(ValueError("bad request"))
+        E._WHO.v = "andy"  # changes made from the page are Andy's (song notebooks keep who changed what)
         try:
             if u.path == "/api/tray/add":
                 self._json({"tray": E.tray_add(body.get("rels", []))})
@@ -283,14 +285,14 @@ class H(BaseHTTPRequestHandler):
                 self._json({"ok": True, "feels": E.FEELS, "recount": recount})
             elif u.path == "/api/song/notes":  # Andy 07:14: notes on the song or any marker, kept with his answers
                 s_ = E.rel_to_path(body["rel"])
-                cur = dict((E.load_marks(s_.parent).get(s_.stem) or {}).get("notes") or {})
+                cur = dict(E.mark_of(s_).get("notes") or {})
                 for k, v in (body.get("notes") or {}).items():
                     v = (v or "").strip()[:500]
                     if v:
                         cur[str(k)[:20]] = v
                     else:
                         cur.pop(str(k)[:20], None)
-                tg = dict((E.load_marks(s_.parent).get(s_.stem) or {}).get("note_tags") or {})
+                tg = dict(E.mark_of(s_).get("note_tags") or {})
                 for k, v in (body.get("tags") or {}).items():  # Andy 08:33: one-tap tags per marker (they only record)
                     v = [str(x)[:40] for x in (v or [])][:12]
                     if v:

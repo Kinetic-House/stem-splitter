@@ -63,7 +63,7 @@ def record(kind: str, marker: str, right: bool):
 
 def guess_now(song) -> dict:
     """The app's own markers on a song, kept when the batch finishes it, so his Confirm can be scored against them."""
-    m = E.load_marks(song.parent).get(song.stem, {})
+    m = E.mark_of(song)
     return {"drop": m.get("drop"), "section": (m["section"][1] if isinstance(m.get("section"), list) else m.get("section")),
             "intro": m.get("intro_time") if m.get("intro") not in (None, "none", "pickup") else None,
             "pickup": m.get("pickup_time"),
@@ -84,7 +84,7 @@ def _right(a, b, tol) -> bool:
 
 def score_confirm(x: dict, song, beat: float, choices=None, sec_choices=None, markers=("drop", "section", "intro", "pickup")) -> dict:
     """On Confirm: each marker the app guessed (or he added) scores right or wrong once per song."""
-    m = E.load_marks(song.parent).get(song.stem, {})
+    m = E.mark_of(song)
     g = m.get("app_guess") or {}
     if not g:  # scanned before guesses were kept: the 1.1.1 / Section choice A is the app's guess
         g = {"drop": (choices or [None])[0], "section": (sec_choices or [None])[0]}
@@ -116,7 +116,7 @@ def score_confirm(x: dict, song, beat: float, choices=None, sec_choices=None, ma
 def score_fills(x: dict, song, beat: float) -> bool | None:
     """Fills to check: right when every fill the app placed is still there (nudged under a quarter beat) and he
     added none."""
-    m = E.load_marks(song.parent).get(song.stem, {})
+    m = E.mark_of(song)
     if "fills" in (m.get("earn_scored") or []):
         return None
     app = [float(f["t"]) for f in (m.get("fills") or []) if f.get("by") != "andy" and f.get("t") is not None]

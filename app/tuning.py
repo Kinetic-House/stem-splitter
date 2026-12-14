@@ -161,7 +161,7 @@ def _drum16(drm: Path, downs) -> list:
 
 def truth(song: Path) -> dict:
     """Andy's own marks on the song (only what he set by hand counts)."""
-    m = E.load_marks(song.parent).get(song.stem, {})
+    m = E.mark_of(song)
     if not m.get("confirmed"):
         return {}
     t = {}
@@ -361,7 +361,7 @@ def apply(params: dict, rels=None, folder=None, group=None, name=None):
         if r in busy:  # in the running batch, still waiting for its Drop: it picks these numbers up by itself
             continue
         song = E.rel_to_path(r)
-        m = E.load_marks(song.parent).get(song.stem, {})
+        m = E.mark_of(song)
         if m.get("confirmed") or m.get("locked"):
             kept.append(r); continue
         asd = song.with_name(song.name + ".asd")
@@ -563,7 +563,7 @@ def spot_songs(group: str, n=10):
         if t.get("group") != g or r in taught or (done and r not in done):
             continue
         song = E.rel_to_path(r)
-        if E.load_marks(song.parent).get(song.stem, {}).get("confirmed"):
+        if E.mark_of(song).get("confirmed"):
             continue
         rels.append(r)
     random.shuffle(rels)
@@ -767,7 +767,7 @@ def rerun_rels(name: str | None, folder_rel: str | None) -> list:
         f = x["rel"].rsplit("/", 1)[0] if "/" in x["rel"] else ""
         if f in folders:
             c = E.rel_to_path(x["rel"])
-            if not (E.load_marks(c.parent).get(c.stem) or {}).get("confirmed"):
+            if not E.mark_of(c).get("confirmed"):
                 out.append(x["rel"])
     return out
 
@@ -785,7 +785,7 @@ def preset_rerun(name: str, folder_rel: str) -> dict:
             hist = E._aps().undo_dir(c.parent) / "asd-history"; hist.mkdir(exist_ok=True)
             shutil.copy2(asd, hist / f"{c.name}.{int(time.time())}.asd")
             asd.unlink()
-        m = E.load_marks(c.parent).get(c.stem) or {}
+        m = E.mark_of(c) or {}
         E.save_mark(c, drop=None, intro=None, intro_time=None, intro_beat=None, **({"fill": None, "fill_checked": None} if m.get("fill_how") == "fill finder" else {}))
         E.tray_update(r, st="waiting", flags=[], reviewed=False, auto=None)
     if rels:
