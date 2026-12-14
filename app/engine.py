@@ -4741,7 +4741,7 @@ def one_by_rule(s, b, d, why: dict | None = None) -> float | None:
             if f and float(np.mean(lv[k:k + n] >= R["on"])) >= R["time"] and _pulse_share(f, b, k, n, band) >= R["pulse"]:
                 return True
         return False
-    band_k = next((k for k in di if band_groove(k) and _in_tempo(b, k, n, T)), None)
+    band_k = next((k for k in di if band_groove(k)), None)  # Andy 17:41: the full band's groove wins, however loose
     vox_k = None
     try:
         v = vocal_drop(s, b, d)
