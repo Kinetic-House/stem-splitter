@@ -3512,35 +3512,17 @@ def _drop_and_clips(s, r, marks, answers, pre=None, writer=None):
             if m.get("confirmed") and m.get("drop") is not None:
                 t, how, flat = float(m["drop"]), "marked by Andy", False
             else:
-                if "t" in pre:  # heard in a worker process
-                    t, how, flat = float(pre["t"]), pre["how"], pre["flat"]
-                    DROP_SEEN[str(s)] = dict(pre.get("seen") or {}, vocal=pre.get("vocal"), fills=pre.get("fills"))
-                    t = float(pre.get("voted", t))
-                else:
-                    t, how, flat = suggest_drop(s, b, d)
-                    try:  # the singer's entry is the third vote
-                        v = vocal_drop(s, b, d)
-                    except Exception:  # noqa: BLE001
-                        v = None
-                    DROP_SEEN.setdefault(str(s), {})["vocal"] = None if v is None else float(v)
-                    t = vote_drop(t, DROP_SEEN[str(s)], b)
-                if how == "groove finder" and not _same(t, DROP_SEEN.get(str(s), {}).get("groove"), 0.05):
-                    how = "finders' vote"
-                try:  # Andy 07:43: a soft verse 1 with a steady groove (or a pulsing instrument) is the Drop
-                    v1 = verse1_drop(s, b, d, t)
-                    if v1 is not None:
-                        _log(f"{s.name}: verse 1 holds steady from {v1:.2f}s -> Drop (pick was {t:.2f}s)")
-                        t, how = v1, "verse 1"
-                except Exception as e:  # noqa: BLE001
-                    _log(f"{s.name}: verse-1 check skipped ({e})")
-                try:  # Andy 06:22: one part alone leading in is a Pickup; the Drop is where the band lands
-                    lp = lone_pickup(s, b, t)
-                    if lp:
-                        _log(f"{s.name}: one part leads in at {t:.2f}s -> Pickup; Drop moved to {lp[0]:.2f}s where the band lands")
-                        save_mark(s, pickup_time=round(t, 4), pickup_beat=float(-lp[1]), pickup_how="one part leads in")
-                        t = lp[0]
-                except Exception as e:  # noqa: BLE001
-                    _log(f"{s.name}: one-part pickup check skipped ({e})")
+                one = place_one(s, b, d, pre)
+                t, how, flat = one["t"], one["how"], one["flat"]
+                DROP_SEEN[str(s)] = one["seen"]
+                if one.get("verse1") is not None:
+                    _log(f"{s.name}: verse 1 holds steady from {one['verse1']:.2f}s -> Drop (pick was {one['voted']:.2f}s)")
+                if one.get("pickup"):
+                    pt, pb = one["pickup"]
+                    _log(f"{s.name}: one part leads in at {pt:.2f}s -> Pickup; Drop moved to {t:.2f}s where the band lands")
+                    save_mark(s, pickup_time=round(pt, 4), pickup_beat=pb, pickup_how="one part leads in")
+                for w in one["skipped"]:
+                    _log(f"{s.name}: {w}")
                 band_bar1 = False
                 flat = False  # Andy 2026-12-12 06:00: the band grooving from the start IS the Drop; no "no clear 1.1.1" flag
                 if "t" in pre:
@@ -3591,6 +3573,46 @@ def _drop_and_clips(s, r, marks, answers, pre=None, writer=None):
             return writer.submit(timed), lambda took: _after_clips(s, r, answers, pre, flags, b, pile_in, note, t0, t1, took)
         clips(s, answers)
         _after_clips(s, r, answers, pre, flags, b, pile_in, note, t0, t1, time.time() - t1)
+
+
+def place_one(s, b, d, pre=None) -> dict:
+    """Where the app puts The One today, and what each Drop finder said on the way. Writes nothing (the batch saves
+    it; the scoreboard only reads it). pre: what a worker already heard on this song.
+    Returns {t, how, flat, voted, verse1, pickup: (time, beat) or None, seen: {density, groove, vocal, fills}, skipped}."""
+    pre = pre or {}
+    skipped = []
+    if "t" in pre:  # heard in a worker process
+        t, how, flat = float(pre["t"]), pre["how"], pre["flat"]
+        seen = dict(pre.get("seen") or {}, vocal=pre.get("vocal"), fills=pre.get("fills"))
+        t = float(pre.get("voted", t))
+    else:
+        t, how, flat = suggest_drop(s, b, d)
+        seen = dict(DROP_SEEN.pop(str(s), {}))
+        try:  # the singer's entry is the third vote
+            v = vocal_drop(s, b, d)
+        except Exception:  # noqa: BLE001
+            v = None
+        seen["vocal"] = None if v is None else float(v)
+        t = vote_drop(t, seen, b)
+    if how == "groove finder" and not _same(t, seen.get("groove"), 0.05):
+        how = "finders' vote"
+    out = {"voted": float(t), "verse1": None, "pickup": None, "seen": seen, "skipped": skipped}
+    try:  # Andy 07:43: a soft verse 1 with a steady groove (or a pulsing instrument) is the Drop
+        v1 = verse1_drop(s, b, d, t)
+        if v1 is not None:
+            out["verse1"] = float(v1)
+            t, how = v1, "verse 1"
+    except Exception as e:  # noqa: BLE001
+        skipped.append(f"verse-1 check skipped ({e})")
+    try:  # Andy 06:22: one part alone leading in is a Pickup; the Drop is where the band lands
+        lp = lone_pickup(s, b, t)
+        if lp:
+            out["pickup"] = (float(t), float(-lp[1]))
+            t = lp[0]
+    except Exception as e:  # noqa: BLE001
+        skipped.append(f"one-part pickup check skipped ({e})")
+    out.update(t=float(t), how=how, flat=flat)
+    return out
 
 
 def _after_clips(s, r, answers, pre, flags, b, pile_in, note, t0, t1, took):
@@ -4186,20 +4208,37 @@ PICKUP_FROM = 2.5  # a first sound from the & of 3 on is a pickup (Andy 2026-12-
 
 def _auto_pickup(s, beats, drop_t):
     """Andy 2026-12-12 05:17-05:21: a pickup can sit on an upbeat; the app picks where (the & of 3, beat 4 or the & of
-    4) and he drags it when it's wrong. Only the bar before the Drop is heard, so a loose, off-grid intro earlier on
-    doesn't count: a part that is quiet in that bar and comes in from the & of 3 on is a pickup. The earliest such
-    entry (drums, tonal or vocal) becomes the Pickup marker, snapped to the nearest half beat. Skipped when the song
-    already has a Pickup. ADR 0083: the Pickup leads into the Intro's 1 when there is one, else the Drop."""
-    import numpy as np
+    4) and he drags it when it's wrong. Skipped when the song already has a Pickup. See pickup_spot."""
     m = mark_of(s)
     if m.get("pickup_time") is not None:
         return
+    spot = pickup_spot(s, beats, drop_t, m)
+    if not spot:
+        return
+    t, beat, hb, off = spot
+    save_mark(s, pickup_time=round(t, 4), pickup_beat=beat, pickup_how="pickup finder")
+    try:
+        pin_intro(s, beat, t)
+    except Exception as e:  # noqa: BLE001
+        _log(f"{s.name}: pickup pin skipped ({e})")
+    where = {-1.5: "the & of 3", -1.0: "beat 4", -0.5: "the & of 4"}.get(hb, f"{hb} beats")
+    _log(f"{s.name}: Pickup on {where} before the {'Intro' if off else 'The One'}")
+
+
+def pickup_spot(s, beats, drop_t, m=None):
+    """The upbeat Pickup finder, writing nothing. Only the bar before the Drop is heard, so a loose, off-grid intro
+    earlier on doesn't count: a part that is quiet in that bar and comes in from the & of 3 on is a pickup. The
+    earliest such entry (drums, tonal or vocal), snapped to the nearest half beat. ADR 0083: the Pickup leads into the
+    Intro's 1 when there is one (m = the song's marks), else the Drop. Returns (time, beat, half-beats before, intro
+    offset) or None."""
+    import numpy as np
+    m = m or {}
     aps = _aps()
     bt = np.asarray(beats, float)
     off = 0.0
     if m.get("intro") not in (None, "none") and m.get("intro_time") is not None and m.get("intro_beat") is not None:
         if m.get("intro_how") == "first sound":
-            return  # nothing plays before a loose intro's first sound
+            return None  # nothing plays before a loose intro's first sound
         off, drop_t = float(m["intro_beat"]), float(m["intro_time"])
     i0 = int(np.argmin(abs(bt - drop_t)))
     idx = np.arange(len(bt)) - i0
@@ -4223,20 +4262,14 @@ def _auto_pickup(s, beats, drop_t):
                     ent.append(k * 0.05 + 0.03)  # 50 ms frames: the hit sits just after the frame start
                 break
     if not ent:
-        return
+        return None
     te = min(ent)
     b = float(np.interp(te, bt, idx)) if te >= bt[0] else float((te - bt[i0]) / P)
     hb = min(-0.5, max(-(4 - PICKUP_FROM), round(b * 2) / 2))
     t = tb(hb)
     if t < 0.02 or te < 0.1:  # before the file starts, or just the song's own first sound
-        return
-    save_mark(s, pickup_time=round(t, 4), pickup_beat=hb + off, pickup_how="pickup finder")
-    try:
-        pin_intro(s, hb + off, t)
-    except Exception as e:  # noqa: BLE001
-        _log(f"{s.name}: pickup pin skipped ({e})")
-    where = {-1.5: "the & of 3", -1.0: "beat 4", -0.5: "the & of 4"}.get(hb, f"{hb} beats")
-    _log(f"{s.name}: Pickup on {where} before the {'Intro' if off else 'The One'}")
+        return None
+    return t, hb + off, hb, off
 
 
 def _stem_flags(s, levels=None):
