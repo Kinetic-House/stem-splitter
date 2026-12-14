@@ -139,6 +139,11 @@ def _load(f: Path, band=None) -> dict:
     return d
 
 
+class NotHeard(RuntimeError):
+    """Something a finder wants from a file that is gone was never measured while it was on disk. A RuntimeError,
+    as Essentia raises when it cannot open a file, so every caller treats it as it always did."""
+
+
 def heard(f) -> bool:
     """Is there saved listening for this stem path (whether or not the file is still there)?"""
     return _cache_file(Path(f)).exists()

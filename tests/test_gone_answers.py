@@ -107,7 +107,7 @@ def test_a_finder_that_needs_unheard_audio_is_not_scored_on_a_gone_song(tmp_path
     monkeypatch.setattr(E, "_fp", lambda: type("F", (), {"ASDTOOL": __file__})())
 
     def needs_audio(s, b, d, t):
-        raise FileNotFoundError("B - Gone - C (vox).flac: not on disk, singing in these bars never measured")
+        raise hear.NotHeard("B - Gone - C (vox).flac: not on disk, singing in these bars never measured")
     monkeypatch.setitem(SB.FINDERS, "next", needs_audio)
     monkeypatch.setitem(SB.FINDERS, "one", lambda s, b, d, t: {"today": 2.0})
     board = SB.check(markers=("one", "next"))

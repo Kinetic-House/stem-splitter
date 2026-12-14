@@ -464,7 +464,7 @@ def check(markers=MARKERS, limit: int | None = None, only: str | None = None, pr
                 try:
                     guesses = FINDERS[mk](s, b, d, t)
                 except Exception as e:  # noqa: BLE001
-                    if t.get("gone") and isinstance(e, FileNotFoundError):
+                    if t.get("gone") and isinstance(e, (E._hear().NotHeard, FileNotFoundError)):
                         # the finder needs something never heard on this song while it was on disk: not scored
                         # for this marker (a miss here would be the missing audio's, not the finder's)
                         t.setdefault("unheard", {})[mk] = str(e)
