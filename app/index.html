@@ -1683,8 +1683,12 @@ function setRegion(id, b0, b1) { if (id[0] === 'f') return 'f' + setFill(id.slic
   if (id[0] === 'L') { const i = +id.slice(1), ls = loopsNow().slice(); if (!ls[i]) return id; if (b0 == null) { ls.splice(i, 1); setLoops(ls); return null; }
     const bl = barLen(), a = Math.round(b0 / bl) * bl; ls[i] = { ...ls[i], b: a, bars: Math.max(1, Math.round((b1 - b0) / bl)) }; setLoops(ls); return id; } S.edit[id] = b0 == null ? null : [b0, b1]; S.dirty = true; return id; }
 /* rows for the bottom loop/fill bars: overlapping ones stack upward (same layout the drawing uses) */
-function regRows() { const rows = [], out = {}; for (const rg of regions().slice().sort((p, q) => p.b0 - q.b0)) { let row = rows.findIndex((end) => end <= rg.b0 + 1e-6); if (row < 0) { row = rows.length; rows.push(0); } rows[row] = rg.b1; out[rg.id] = row; } return out; }
-function regionAtY(x, w, y, h) { const row = Math.floor((h - y) / 17); if (row < 0) return null; const rr = regRows(), rs = regions().filter((g) => rr[g.id] === row); if (!rs.length) return null;
+/* Andy 21:07: two rows at the bottom: loops on the bottom row, fills on the row above. Loops of different stems share a part,
+   so the loop row shows the selected stem's loops (loop1/loop2 with ful or ton), like the waveform shows the selected stem. */
+function visRegions() { return regions().filter((g) => { if (g.id[0] === 'f') return true; if (g.id === 'secA' || g.id === 'secB') return S.clip === 'ful' || S.clip === 'ton';
+  const l = loopsNow()[+g.id.slice(1)]; return !l || (l.stem || 'ful') === S.clip; }); }
+function regRows() { const out = {}; for (const rg of visRegions()) out[rg.id] = rg.id[0] === 'f' ? 1 : 0; return out; }
+function regionAtY(x, w, y, h) { const row = Math.floor((h - y) / 17); if (row < 0) return null; const rr = regRows(), rs = visRegions().filter((g) => rr[g.id] === row); if (!rs.length) return null;
   for (const g of rs) { const a = beatToX(g.b0, w), b = beatToX(g.b1, w); if (Math.abs(x - a) < 8) return [g, 0]; if (Math.abs(x - b) < 8) return [g, 1]; }
   for (const g of rs) { const a = beatToX(g.b0, w), b = beatToX(g.b1, w); if (x > a && x < b) return [g, 2]; } return null; }
 function regionAt(x, w) { const rs = regions(); for (const g of rs) { const a = beatToX(g.b0, w), b = beatToX(g.b1, w); if (Math.abs(x - a) < 6) return [g, 0]; if (Math.abs(x - b) < 6) return [g, 1]; }
@@ -2294,7 +2298,7 @@ function draw() {
   /* Andy 20:54: loops and fills are a BAR along the bottom (like Live's loop brace), start to end with the name inside;
      the full-height edge lines show only while picked or hovered. Overlapping ones stack upward. App guesses = outlined, yours = filled. */
   /* Andy 21:06: loops/fills look like the parts band (solid colour block, black 2 px edges, small bold black name), just at the bottom; app guesses dimmer + "?" */
-  { const rr = regRows(), RH = 16; for (const rg of regions()) { const a = beatToX(rg.b0, W), b = beatToX(rg.b1, W), row = rr[rg.id] || 0;
+  { const rr = regRows(), RH = 16; for (const rg of visRegions()) { const a = beatToX(rg.b0, W), b = beatToX(rg.b1, W), row = rr[rg.id] || 0;
     if (b < 0 || a > W) continue; const on = S.selRegion === rg.id, hv = S.hoverRg || '', y = H - RH * (row + 1) - row;
     const x0 = Math.max(a, 0), x1 = Math.min(b, W);
     g.globalAlpha = rg.guess ? .6 : 1; g.fillStyle = rg.c; g.fillRect(x0, y, x1 - x0, RH); g.globalAlpha = 1;
