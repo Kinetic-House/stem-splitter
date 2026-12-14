@@ -3082,7 +3082,7 @@ const PUSH = (() => {
       S.warp = w.map((m, i) => (i === k ? [m[0], +t.toFixed(4)] : m)); S.edit.markers = true; S.dirty = true; draw(); updateHdr();
       clearTimeout(replayT); replayT = setTimeout(() => { const b0 = Math.floor(w[k][0] / bl) * bl; play(null, secAt(b0)); }, 250); return; }
   }
-  function master(v) { const d = v < 64 ? v : v - 128; if (!S.full) return; if (P.held.dev) { const sp = S.span * Math.pow(0.9, d), ph = S.playing && S.playBeat != null ? S.playBeat : (S.cursor ?? S.p0 + S.span / 2);  // Andy 23:52: zoom into the playhead
+  function master(v) { const d = v < 64 ? v : v - 128; if (!S.full) return; if (!P.held.dev) { const sp = S.span * Math.pow(0.9, d), ph = S.playing && S.playBeat != null ? S.playBeat : (S.cursor ?? S.p0 + S.span / 2);  // Andy 20:04: plain turn = zoom into the playhead, Device + turn = scroll (swapped)
       const f = ph >= S.p0 && ph <= S.p0 + S.span ? (ph - S.p0) / S.span : 0.5; S.followPaused = false; zoomTo(ph - f * sp, sp); } else zoomTo(S.p0 + d * S.span / 40, S.span); }
   // ----- MIDI in -----
   function padDown(r, c, on) { P.down = P.down || new Set(); on ? P.down.add(r * 8 + c) : P.down.delete(r * 8 + c); }
