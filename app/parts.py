@@ -31,6 +31,7 @@ _NEW = {"Post-chorus": "Post", "Build-up": "Pre", "Breakdown": "Break", "Groove 
 FEAT_DIR = E.STATE / "part-features"
 FEAT_VERSION = 1
 MIN_BARS, MAX_BARS, WINDOW = 4, 32, 16  # Dec 13 lab: 2-bar parts over-cut (88 of 440 parts were 1-3 bars)
+ODD_RULE = True  # an odd part length only where something clearly changes (a bar-count preference; see tools/next_board.py)
 SUNG = 0.3   # vocal level (of its own groove level) that counts as singing in a bar
 ALIKE = 0.92  # two parts sound alike at this similarity (drum pattern + chords + level shape)
 
@@ -183,7 +184,8 @@ def starts(song: Path, beats, drop_t: float, w: dict | None = None, section_t: f
         s = R @ W
         s[ks - j0 < MIN_BARS] = -np.inf
         odd = (ks - j0) % 2 == 1  # parts run in 2s and 4s: an odd length only where something clearly changes
-        s[odd & (R[:, 0] < 1.0)] = -np.inf
+        if ODD_RULE:
+            s[odd & (R[:, 0] < 1.0)] = -np.inf
         real = (R[:, 0] >= 0.3) | (R[:, 4] >= 0.5) | (R[:, 5] >= 0.5) | (R[:, 6] > 0) | (R[:, 7] >= 0.5) | (R[:, 8] >= 0.5)
         s[~real] = -np.inf  # a part starts only where something changes
         near = ks - j0 <= WINDOW  # most parts are 16 bars or less: look there first, so a big change later can't skip one
