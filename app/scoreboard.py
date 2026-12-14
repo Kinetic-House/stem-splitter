@@ -493,6 +493,22 @@ def overview() -> dict:
             "markers": summary(b) if b else {}}
 
 
+def start_check() -> dict:
+    """The app's Check now button: runs check in its own process (dry() must never run inside the server)."""
+    import os
+    import subprocess
+    if running():
+        return {"started": False, "why": "already checking"}
+    if (E.job() or {}).get("running"):
+        return {"started": False, "why": "a scan is running; check again when it's done"}
+    DIR.mkdir(parents=True, exist_ok=True)
+    (DIR / "running.json").write_text(json.dumps({"i": 0, "n": 0, "t": time.time()}))
+    log = open(DIR / "last-check.log", "w")
+    subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "check"], cwd=str(Path(__file__).resolve().parent),
+                     stdout=log, stderr=subprocess.STDOUT, env=dict(os.environ), start_new_session=True)
+    return {"started": True}
+
+
 def table(board: dict) -> str:
     """A plain text board (for the before/after posts)."""
     lines = []

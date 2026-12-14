@@ -67,7 +67,8 @@ class H(BaseHTTPRequestHandler):
                 self._json({"tray": E.tray_view(), "job": E.job(), "watch": E.watch_state()})
             elif u.path == "/api/tuning/overview":
                 import earn
-                self._json(earn.overview(q.get("prefix", "")))
+                import scoreboard
+                self._json({**earn.overview(q.get("prefix", "")), "board": scoreboard.overview()})
             elif u.path == "/api/checksongs":
                 self._json({"check": E.check_songs(q.get("folder", ""))})
             elif u.path == "/api/song":
@@ -220,6 +221,9 @@ class H(BaseHTTPRequestHandler):
                 self._json(E.song_parts(body["rel"], bool(body.get("again"))))
             elif u.path == "/api/song/checked":
                 self._json(E.set_checked(body["rel"], body.get("what", "fills"), body.get("on", True)))
+            elif u.path == "/api/scoreboard/check":  # ADR 0087: Check now (its own process; writes nothing to songs)
+                import scoreboard
+                self._json(scoreboard.start_check())
             elif u.path == "/api/tuning/ask":
                 import earn
                 self._json(earn.ask_more(body.get("prefix", ""), body["kind"], body["marker"], int(body.get("n", 5))))

@@ -965,7 +965,7 @@ function tuneState(right, of, quiet, need, last) { return quiet ? ['Quiet', 'q']
 function tuningHtml() {
   const T = S.tuning; if (!T) { loadTuning(); return '<div class="trsub">Loading…</div>'; } if (T.error) return `<div class="trsub">Couldn't load the scores: ${esc(T.error)}</div>`;
   const bar = (r, o) => `<span class="tubar" title="${r} right of the last ${o} answers"><i style="width:${o ? Math.round(100 * r / o) : 0}%;background:${o >= T.last && r >= T.need ? '#e0e0e0' : o >= T.last ? '#ffa529' : '#8fb4d8'}"></i></span>`;
-  let h = `<div class="trsub" style="margin-bottom:6px">How sure each finder is, per kind of song: right of your last ${T.last} answers. At ${T.need} of ${T.last} it goes Quiet and only spot checks ask.</div>`;
+  let h = boardHtml(T.board) + `<div class="trsub" style="margin-bottom:6px">How sure each finder is, per kind of song: right of your last ${T.last} answers. At ${T.need} of ${T.last} it goes Quiet and only spot checks ask.</div>`;
   for (const [mk, lab] of TUNE_ROWS) { const rows = T.rows.filter((r) => r.marker === mk && (r.songs || r.of)), r = rows.reduce((a, x) => a + x.right, 0), o = rows.reduce((a, x) => a + x.of, 0);
     const nq = rows.filter((x) => x.quiet).length, st = !rows.length ? ['No songs yet', 'l'] : nq === rows.length ? ['Quiet', 'q'] : rows.some((x) => x.of >= T.last && !x.quiet) ? ['Asking', 'a'] : ['Learning', 'l'], open = (S.tuneOpen || {})[mk];
     h += `<div class="turow" data-tmk="${mk}"><span class="tuarr">${rows.length ? (open ? '▾' : '▸') : ''}</span><span class="tulab">${lab}</span>${bar(r, o)}<span class="tust ${st[1]}">${st[0]}${rows.length > 1 && nq && nq < rows.length ? ` ${nq}/${rows.length}` : ''}</span></div>`;
@@ -976,7 +976,35 @@ function tuningHtml() {
   h += `<div class="trsub" style="margin-top:8px">Tempo/feel, loops and key ask whenever they're unsure; they have no score yet.</div>`;
   return h;
 }
+// ADR 0087 (Andy 2026-12-14 05:37): the scoreboard, every marker the app places scored on ALL his answers (same beat;
+// within a bar as a second number). Check now re-scores in the background; a marker's wrong songs open on click.
+const BOARD_ORDER = ['one', 'next', 'intro', 'pickup', 'tempo', 'parts', 'fills', 'loops'];
+function boardHtml(B) {
+  if (!B) return '';
+  const run = B.running;
+  if (run && !S.boardPoll) S.boardPoll = setTimeout(() => { S.boardPoll = null; if (S.drop === 'tuning') loadTuning(); }, 5000);
+  const when = B.at ? `last checked ${esc(B.at.slice(5, 16))} on ${B.songs} songs` : 'not checked yet';
+  let h = `<div class="trhead" style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><b>Scoreboard</b><span class="trsub">${run ? `Checking… ${run.n ? run.i + ' of ' + run.n + ' songs' : ''}` : when}</span>`
+    + `<button class="tb" id="bdcheck" style="margin-left:auto" ${run ? 'disabled' : ''} title="Runs every finder again on all your answers (nothing on your songs changes). Takes a while.">${run ? 'Checking…' : 'Check now'}</button></div>`;
+  h += `<div class="trsub" style="margin-bottom:6px">Right = on the same beat as yours. Only songs where you set that marker count.</div>`;
+  for (const mk of BOARD_ORDER) { const x = (B.markers || {})[mk]; if (!x) continue;
+    const open = (S.boardOpen || {})[mk], wrong = x.wrong || [];
+    const nums = x.of ? `${x.right}/${x.of} right · ${x.bar} within a bar${x.extra ? ` · ${x.extra} added you don't have` : ''}` : 'no answers yet';
+    h += `<div class="turow" data-bdmk="${mk}"><span class="tuarr">${wrong.length ? (open ? '▾' : '▸') : ''}</span><span class="tulab">${esc(x.name)}</span>`
+      + `<span class="tubar" title="${esc(nums)}"><i style="width:${x.of ? Math.round(100 * x.right / x.of) : 0}%;background:#e0e0e0"></i></span><span class="tust l">${x.of ? x.right + '/' + x.of : '–'}</span></div>`
+      + (x.of ? `<div class="trsub" style="margin:-4px 0 4px 18px">${x.bar} within a bar${x.extra ? ` · ${x.extra} added where you have none` : ''}${x.best && x.best !== 'today' && x.best_right > x.right ? ` · ${esc(x.best)} finder gets ${x.best_right}` : ''}</div>` : '');
+    if (open) h += `<div class="tukind"><div class="trsub">Wrong or added on these songs (click to open):</div>` + wrong.map((r) => `<div class="bdsong" data-bdrel="${esc(r)}" style="cursor:pointer;padding:1px 0">${esc(r.split('/').pop().replace(/\.(flac|wav)$/i, ''))}</div>`).join('') + '</div>';
+  }
+  return h + '<div style="height:10px"></div>';
+}
+async function boardClick(e) {
+  const c = e.target.closest('#bdcheck'); if (c) { try { const x = await api('/api/scoreboard/check', {}); toast(x.started ? 'Checking every finder on your answers. Nothing on your songs changes.' : `Not started: ${x.why}`, 5000); } catch (y) { toast(y.message); } setTimeout(loadTuning, 1500); return true; }
+  const r = e.target.closest('[data-bdmk]'); if (r) { S.boardOpen = Object.assign({}, S.boardOpen, { [r.dataset.bdmk]: !(S.boardOpen || {})[r.dataset.bdmk] }); S.learnKey = null; learnTray(); return true; }
+  const o = e.target.closest('[data-bdrel]'); if (o) { openSong(o.dataset.bdrel); return true; }
+  return false;
+}
 async function tuneClick(e) {
+  if (await boardClick(e)) return;
   const r = e.target.closest('.turow'); if (r) { S.tuneOpen = Object.assign({}, S.tuneOpen, { [r.dataset.tmk]: !(S.tuneOpen || {})[r.dataset.tmk] }); S.learnKey = null; return learnTray(); }
   const a = e.target.closest('[data-tuask]'); if (a) { const [o, f, mk] = a.dataset.tuask.split('|');
     try { const x = await api('/api/tuning/ask', { prefix: qPrefix(), kind: o + '|' + f, marker: mk }); toast(x.songs.length ? `${x.songs.length} song${x.songs.length === 1 ? '' : 's'} added to the top of To answer.` : 'No unconfirmed songs of this kind left to ask.', 5000); await refreshQs(); S.trayKey = null; renderTray(); loadTuning(); } catch (y) { toast(y.message); } return; }
