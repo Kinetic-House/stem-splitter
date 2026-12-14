@@ -2750,12 +2750,46 @@ def confirm_easy(rels):
         for r in rels:
             try:
                 save_song(r, {}, bulk=True)
+                tray_update(r, bulk=True)  # remembered so these can be sent back to Skim easy (Andy 2026-12-14)
                 n += 1
             except Exception as e:  # noqa: BLE001
                 _log(f"Confirm all Easy: {Path(r).name} skipped ({e})")
         _log(f"Confirmed {n} Easy song{'s' if n != 1 else ''}")
     threading.Thread(target=run, daemon=True).start()
     return {"n": len(rels)}
+
+
+def easy_redo(prefix: str = "", dry: bool = False, undo: str | None = None) -> dict:
+    """Andy 2026-12-14 02:10: songs passed with Confirm all go back into Skim easy (not reviewed, unlocked), so he can
+    check them one by one and teach with them. Nothing on the songs changes. Bulk = flagged by confirm_easy, or (older
+    ones) an Easy song that's reviewed but not in the answer key. Undo puts the same songs back as they were."""
+    udir = STATE / "undo" / "easy-redo"
+    if undo:
+        rels = _read(udir / f"{undo}.json", [])
+        for r in rels:
+            tray_update(r, reviewed=True, bulk=True)
+            try:
+                set_lock(r, True)
+            except Exception:  # noqa: BLE001
+                pass
+        return {"n": len(rels), "undone": undo}
+    ans = answer_key()
+    rels = [x["rel"] for x in tray() if x["rel"].startswith(prefix) and x.get("st") == "done" and x.get("reviewed")
+            and x.get("pile") in (None, "easy") and not x.get("flags")
+            and (x.get("bulk") or x["rel"] not in ans)]
+    if dry:
+        return {"n": len(rels)}
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    udir.mkdir(parents=True, exist_ok=True)
+    _write(udir / f"{stamp}.json", rels)
+    for r in rels:
+        tray_update(r, reviewed=False, bulk=None)
+        try:
+            set_lock(r, False)
+        except Exception as e:  # noqa: BLE001
+            _log(f"{Path(r).name}: not unlocked ({e})")
+    _log(f"Sent {len(rels)} Confirm-all song{'s' if len(rels) != 1 else ''} back to Skim easy (undo {stamp})")
+    return {"n": len(rels), "stamp": stamp}
 
 
 def _judge_listen(sp: str) -> dict:

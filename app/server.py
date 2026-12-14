@@ -237,6 +237,8 @@ class H(BaseHTTPRequestHandler):
                 self._json(E.cut_predict(body["rel"]))
             elif u.path == "/api/confirm-easy":
                 self._json(E.confirm_easy(body.get("rels", [])))
+            elif u.path == "/api/easy-redo":
+                self._json(E.easy_redo(body.get("prefix", ""), bool(body.get("dry")), body.get("undo")))
             elif u.path.startswith("/api/questions/"):
                 import questions as QU
                 act, pre = u.path.rsplit("/", 1)[1], body.get("prefix", "")

@@ -491,7 +491,7 @@ function renderTray() {
     <span id="lsslot"></span><div class="ltabs" role="group" aria-label="Pipeline steps">${tab('all', 'All')}${tab('listen', 'Listen')}${sep}${tab('check', 'Check types')}${sep}${tab('easy', 'Skim easy')}${sep}${tab('answer', 'To answer', 'warn')}${sep}${tab('fills', 'Fills to check', 'fill')}${sep}${tab('loops', 'Loops to check', 'fill')}${sep}${tab('ready', 'Ready to export')}${tab('problems', 'Problems', 'bad')}${S.fixOpen || F === 'auto' ? tab('auto', 'Re-fixed', 'fill') + (S.fixMap ? tab('fix', 'Would fix', 'fill') : '') : ''}</div>${S.qs && S.qs.busy && S.qs.busy.running ? `<span class="mut" style="font-size:12px">${esc(S.qs.busy.step || 'Working')}${S.qs.busy.total ? ` (${S.qs.busy.done}/${S.qs.busy.total})` : ''}…</span>` : ''}${F === 'answer' && S.qs && S.qs.fix ? `<button class="tb go" id="qfixopen" title="What the app learned from your answers">See what it learned</button>` : ''}
     <div style="flex:1"></div>
     ${F === 'easy' && S.easyScore ? `<span class="mut tbhint" style="font-size:11px" title="Songs you marked yourself that the app had put in Easy: right = its One was on your beat">${S.easyScore.of ? `Easy was right on ${S.easyScore.right} of ${S.easyScore.of} songs you marked` : 'No songs you marked are in Easy yet'}</span>` : ''}
-    ${F === 'easy' && rows.length && !run ? `<button class="tb" id="confirmeasy" title="Confirms every Easy song in this list at once. Skim or preview a few first. Their fills and loops then wait in Fills to check / Loops to check.">Confirm all (${rows.length})</button>` : ''}
+    ${F === 'easy' && rows.length && !run ? `<button class="tb" id="confirmeasy" title="Confirms every Easy song in this list at once. Skim or preview a few first. Their fills and loops then wait in Fills to check / Loops to check.">Confirm all (${rows.length})</button>` : ''}${F === 'easy' && !run ? `<button class="tb" id="easyredo" title="Songs you passed with Confirm all come back here (unlocked), so you can check them one by one: each one you Confirm then teaches. Nothing on the songs changes. Undo after.">↺ Bring back Confirm-all songs</button>` : ''}
     ${F === 'listen' ? `<button class="tb ${cnt.listen && !run ? 'go' : ''}" id="lstart" ${run || !nStart ? 'disabled' : ''} title="Asks a few setup questions, then listens to every waiting song here">${run ? 'Listening…' : `Listen to the folder${nStart ? ' (' + nStart + ')' : ''}`} ▾</button>` : ''}
     ${F === 'loops' ? `<button class="tb" id="tloops" ${run ? 'disabled' : ''} title="Find loops for the finished songs here">Find loops</button>` : ''}
     ${(F === 'fills' || F === 'loops') ? `<button class="tb" id="tcut" ${cnt.cut && !run ? '' : 'disabled'} title="${cnt.cut ? 'Cut the fill and loop files of every confirmed song here whose fills and loops are checked' : 'Nothing to cut yet: check the fills and loops first'}">Cut fills and loops${cnt.cut ? ` (${cnt.cut})` : ''}</button>` : ''}
@@ -2871,6 +2871,16 @@ async function loadPred() { if (!S.song || S.predBusy === S.song || (S.pred && S
   try { const r = prePred[rel] || await api('/api/cut/predict', { rel }); delete prePred[rel]; S.pred = Object.assign(r, { rel }); } catch (x) { S.pred = { rel, why: [String(x.message || x)] }; }
   S.predBusy = null; if (S.song === rel) draw(); }
 
+// Andy 2026-12-14 20:10: send songs passed with Confirm all back to Skim easy, to check one by one (each Confirm teaches)
+document.addEventListener('click', async (e) => {
+  if (!e.target.closest('#easyredo')) return;
+  try { const d = await api('/api/easy-redo', { prefix: qPrefix(), dry: true }); if (!d.n) return toast('No Confirm-all songs to bring back in this folder.');
+    if (!confirm(`Bring ${d.n} song${d.n === 1 ? '' : 's'} you passed with Confirm all back into Skim easy?\n\nThey get unlocked so you can check them one by one. Nothing on them changes until you Confirm, and you can undo this.`)) return;
+    const r = await api('/api/easy-redo', { prefix: qPrefix() }); S.trayKey = null;
+    const t = $('#toast'); t.innerHTML = `${r.n} song${r.n === 1 ? '' : 's'} back in Skim easy. <button class="tb" id="redoundo">Undo</button>`; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => (t.style.display = 'none'), 12000);
+    $('#redoundo').onclick = async () => { try { const u = await api('/api/easy-redo', { undo: r.stamp }); toast(`Put ${u.n} back as confirmed.`); S.trayKey = null; await refreshTray(); } catch (y) { toast(y.message); } };
+    await refreshTray(); } catch (x) { toast(x.message, 6000); }
+});
 // Confirm every Easy song in the list at once
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('#confirmeasy'); if (!b) return;
