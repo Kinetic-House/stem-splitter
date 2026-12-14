@@ -61,7 +61,8 @@ main{padding:18px 26px;overflow:auto;display:flex;flex-direction:column;gap:14px
    <button class="tb" id="ck">Clear kick</button><button class="tb" id="cs">Clear snare</button><button class="tb" id="ch">Clear hat</button><button class="tb" id="undo">↶ Undo</button></div>
   <div class="ctl"><span class="lab">On 2 and 4:</span><span class="sw amber" id="bb"></span></div>
   <div class="ctl"><span class="lab">Kit:</span><span class="sw amber" id="kit"></span></div>
-  <div class="ctl"><span class="lab">Feel:</span><span class="sw amber" id="f1"></span><span class="sw amber" id="f2"></span></div></section>
+  <div class="ctl"><span class="lab">Feel:</span><span class="sw amber" id="f1"></span><span class="sw amber" id="f2"></span></div>
+  <div class="ctl" style="align-items:flex-start"><label class="lab" for="note">Note:</label><textarea id="note" rows="2" placeholder="Anything about this song's drums (optional)" style="flex:1;min-height:52px;background:#1b1b1b;color:#eee;border:1px solid #555;border-radius:4px;padding:8px;font:inherit;resize:vertical"></textarea></div></section>
  <div class="ctl nav"><button class="big" id="prev">◀ Back</button><button class="big go2" id="next">Done, next song ▶</button></div>
 </main>
 </div>
@@ -99,9 +100,9 @@ const snapshot = () => { undo.push(JSON.stringify({ pat: A().pat || null, trip: 
 const bars2 = (v, tr) => [0, 1].map(b => v.slice(16 * b, 16 * b + 16).filter((_, j) => !tr[4 * b + (j >> 2)] || (j & 3) !== 3).join(""));
 const out = () => SONGS.map(s => { const a = A(s), r = region(s), o = off(s);
   return { song: s.song, done: !!a.done, loop_start: +r.start.toFixed(3), loop_end: +r.end.toFixed(3), one_moved_beats: o.beat, one_moved_ms: o.ms,
-    triplet_beats: r.trip.map((x, q) => x ? ((q >> 2) + 1) + "." + ((q & 3) + 1) : null).filter(Boolean), backbeat: a.bb ?? null, kit: a.kit ?? null, feel: [a.f1, a.f2].filter(Boolean), guess_looks_right: !!a.ok,
+    triplet_beats: r.trip.map((x, q) => x ? ((q >> 2) + 1) + "." + ((q & 3) + 1) : null).filter(Boolean), backbeat: a.bb ?? null, kit: a.kit ?? null, feel: [a.f1, a.f2].filter(Boolean), guess_looks_right: !!a.ok, note: a.note || "",
     groove: Object.fromEntries(ROWS.map(row => [row, { checked: mine(s, row), bars: bars2(pat(s, row), r.trip), guess: bars2(guessPat(s, row), r.trip) }])) }; })
-  .filter(x => x.done || x.backbeat || x.kit || x.guess_looks_right || x.groove.kick.checked || x.groove.snare.checked || x.groove.hat.checked || x.one_moved_beats || x.one_moved_ms);
+  .filter(x => x.note || x.done || x.backbeat || x.kit || x.guess_looks_right || x.groove.kick.checked || x.groove.snare.checked || x.groove.hat.checked || x.one_moved_beats || x.one_moved_ms);
 const json = () => JSON.stringify({ note: "groove: the main 2-bar pattern, 0 off, 1 hit, 2 accent; 4 steps a beat, 3 in triplet_beats (bar.beat). Hits off this pattern count as fills or accents", songs: out() }, null, 1);
 async function autosave() {
   if (!fh) return;
@@ -143,6 +144,7 @@ function render() {
   opts("bb", BB, "bb"); opts("kit", ["Live kit", "Drum machine", "Sampled loop", "No drums"], "kit"); opts("f1", ["Straight", "Swung"], "f1"); opts("f2", ["Normal", "Half-time"], "f2");
   $("ok").textContent = a.ok ? "✓ Guess marked right" : "My guess looks right"; $("ok").classList.toggle("go", !!a.ok);
   const allT = region().trip.every(Boolean); $("trip").textContent = allT ? "✓ Triplet feel" : "Triplet feel"; $("trip").classList.toggle("go", allT); $("undo").disabled = !undo.length;
+  if (document.activeElement !== $("note")) $("note").value = a.note || "";
   $("next").textContent = i === SONGS.length - 1 ? "Done ✓" : "Done, next song ▶";
   $("songs").innerHTML = SONGS.map((x, k) => `<button class="song${k === i ? " cur" : ""}${A(x).done ? " done" : ""}" data-k="${k}"><span class="tk">${A(x).done ? "✓" : ""}</span><span class="nm">${esc(x.song.replace(/^[A-G][#b]?m? - [\d.]+ - /, ""))}</span></button>`).join("");
   draw();
@@ -242,6 +244,7 @@ $("sl").onclick = () => grid(-1, 0); $("sr").onclick = () => grid(1, 0); $("fl")
 const pick = (id, key) => $(id).onclick = e => { const b = e.target.closest("button"); if (!b) return; setA({ [key]: A()[key] === b.dataset.v ? null : b.dataset.v }); render(); };
 pick("bb", "bb"); pick("kit", "kit"); pick("f1", "f1"); pick("f2", "f2");
 function go(n) { if (n < 0 || n >= SONGS.length) return; au.pause(); i = n; undo.length = 0; sel = null; hideMenu(); setSrc(); render(); }
+$("note").oninput = () => { st["g " + S_().song] = { ...A(), note: $("note").value }; clearTimeout($("note").t); $("note").t = setTimeout(store, 400); };
 $("prev").onclick = () => go(i - 1);
 $("next").onclick = () => { setA({ done: true }); const nx = SONGS.findIndex((x, k) => k > i && !A(x).done); if (nx >= 0) go(nx); else if (i < SONGS.length - 1) go(i + 1); else render(); };
 $("songs").onclick = e => { const b = e.target.closest(".song"); if (b) go(+b.dataset.k); };
@@ -251,8 +254,8 @@ $("auto").onclick = async () => {
   catch (e) { if (e.name !== "AbortError") { $("saved").textContent = "Could not save: try again"; $("saved").className = ""; } }
 };
 // Space plays / stops; caught before any focused button sees it, and never scrolls
-document.addEventListener("keydown", e => { if (e.key === " " && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); e.stopPropagation(); if (!e.repeat) $("play").onclick(); } }, true);
-document.addEventListener("keyup", e => { if (e.key === " ") { e.preventDefault(); e.stopPropagation(); } }, true);
+document.addEventListener("keydown", e => { if (e.key === " " && !e.target.closest("textarea,input") && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); e.stopPropagation(); if (!e.repeat) $("play").onclick(); } }, true);
+document.addEventListener("keyup", e => { if (e.key === " " && !e.target.closest("textarea,input")) { e.preventDefault(); e.stopPropagation(); } }, true);
 const first = SONGS.findIndex(x => !A(x).done); go(first >= 0 ? first : 0);
 }
 </script>
