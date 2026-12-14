@@ -22,7 +22,7 @@ main{padding:18px 26px;overflow:auto;display:flex;flex-direction:column;gap:14px
 #saved{color:#7fbf7f;font-size:13px}
 #title{font-size:20px;color:#eee;font-weight:600}#sub{color:#a3a3a3}
 #ov{width:100%;height:54px;display:block;border-radius:3px;cursor:grab}
-#wave{width:100%;height:270px;display:block;border-radius:3px;cursor:pointer}
+#wave{width:100%;height:290px;display:block;border-radius:3px;cursor:pointer}
 #q{font-size:28px;color:#fff;font-weight:600;text-align:center}
 #ans{display:flex;gap:14px;justify-content:center}
 .big{min-width:190px;min-height:60px;font-size:22px;font-weight:600;border-radius:6px;border:2px solid #555;background:#2b2b2b;color:#eee}
@@ -32,29 +32,37 @@ main{padding:18px 26px;overflow:auto;display:flex;flex-direction:column;gap:14px
 .sw{display:inline-flex;border-radius:16px;background:#333;padding:3px}.sw button{border:0;background:transparent;color:#bbb;padding:6px 14px;border-radius:13px}
 .sw button.on{background:#ff2b2b;color:#fff;font-weight:600}
 .lab{color:#a3a3a3}.val{color:#ffa529;font-weight:600;display:inline-block;min-width:120px;text-align:center;font-variant-numeric:tabular-nums}
+.hint{color:#8a8a8a;font-size:13px;text-align:center}
+.step{background:#242424;border-radius:8px;padding:14px 18px;display:flex;flex-direction:column;gap:10px}
+.step h2{margin:0;font-size:20px;color:#eee;display:flex;align-items:center;gap:10px}.step h2 span{background:#ffa529;color:#1b1b1b;border-radius:50%;width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;font-size:16px}
+.step h2 small{color:#8a8a8a;font-weight:400;font-size:14px}.step .hint{margin:0;text-align:left;font-size:15px;color:#a3a3a3}
+.big.play{min-width:150px}.big.go2{background:#ffa529;border-color:#ffa529;color:#1b1b1b}.nav{gap:20px;padding:6px 0 20px}
+#saved{font-size:16px;font-weight:600;color:#a3a3a3}#saved.ok{color:#7fbf7f}
+.tb{font-size:15px;min-height:38px}
 #keys{color:#8a8a8a;font-size:13px;text-align:center;line-height:1.7}
 </style></head><body>
 <div id="app">
 <aside><div class="cap">Songs</div><div id="songs"></div></aside>
 <main>
  <div id="top"><span id="prog"></span><div id="pbar"><div id="pfill"></div></div>
-  <button class="tb go" id="auto">Auto-save to a file</button><button class="tb" id="dl">Download</button><span id="saved"></span></div>
+  <span id="saved">Not saved to a file yet</span><button class="tb go" id="auto">Save to file</button><button class="tb" id="dl" hidden>Download</button></div>
  <div><div id="title"></div><div id="sub"></div></div>
- <canvas id="ov" aria-label="Whole song. Drag the box to move the 8-bar loop"></canvas>
- <canvas id="wave" aria-label="The 8-bar loop. Click to play from there"></canvas>
- <div id="q">Snare (or clap/snap) on 2 and 4 in this loop?</div>
- <div id="ans"><button class="big yes" id="by">Yes <small>(Y)</small></button><button class="big no" id="bn">No <small>(N)</small></button><button class="big un" id="bu">Can't tell <small>(U)</small></button></div>
- <div class="ctl"><button class="tb" id="play">▶ Play loop (Space)</button>
-  <span class="sw" role="group" aria-label="What you hear (D)"><button id="sd">Drums only</button><button id="sf">Full song</button></span>
-  <button class="tb" id="prev">← Question</button><button class="tb" id="next">Question →</button></div>
- <div class="ctl">
-  <span class="lab">Loop:</span><button class="tb" id="ml">◀ 1 bar (⌥←)</button><button class="tb" id="mr">1 bar ▶ (⌥→)</button>
-  <span class="lab">&nbsp; The 1:</span><button class="tb" id="sl">◀ 1 beat (⇧←)</button><span class="val" id="shv"></span><button class="tb" id="sr">1 beat ▶ (⇧→)</button>
-  <button class="tb" id="fl">◀ 10 ms (⌘⇧←)</button><button class="tb" id="fr">10 ms ▶ (⌘⇧→)</button>
- </div>
- <div class="ctl"><span class="lab">Snare/Clap steps (optional; faint = my guess, solid = yours):</span>
-  <button class="tb" id="hok">Hits look right (H)</button><button class="tb" id="cpy">Copy bar 1 to all 8</button><button class="tb" id="clr">Clear bar 1</button><span class="val" id="hst"></span></div>
- <div id="keys">Click a step to toggle it · S add a snare at the playhead · ⇧S remove it · H hits look right<br>Space play / stop (loops all 8 bars) · Y N U answer · ← → question · ↑ ↓ or [ ] song · D drums / full song<br>Drag the box on the top strip or ⌥ ← → to move the loop · ⇧ ← → (or , .) move the 1 by a beat · ⌘⇧ ← → fine-tune by 10 ms</div>
+ <section class="step"><h2><span>1</span> Find the drums</h2>
+  <div class="ctl"><button class="big play" id="play">▶ Play</button>
+   <span class="sw" role="group" aria-label="What you hear"><button id="sd">Drums only</button><button id="sf">Full song</button></span></div>
+  <p class="hint">Drag the orange box to where the drums play, or:</p>
+  <canvas id="ov" aria-label="Whole song. Drag the box to move the 8-bar loop"></canvas>
+  <div class="ctl"><button class="tb" id="ml">◀ Move loop 1 bar</button><button class="tb" id="mr">Move loop 1 bar ▶</button></div>
+  <canvas id="wave" aria-label="The 8-bar loop. Click to play from there; click a step in the bottom row to toggle it"></canvas></section>
+ <section class="step"><h2><span>2</span> Line up the 1</h2>
+  <p class="hint">Does each bar start on the 1? If not, move it.</p>
+  <div class="ctl"><button class="tb" id="sl">◀ 1 beat</button><button class="tb" id="sr">1 beat ▶</button><button class="tb" id="fl">◀ a little</button><button class="tb" id="fr">a little ▶</button><span class="val" id="shv"></span></div></section>
+ <section class="step"><h2><span>3</span> Snare or clap on 2 and 4?</h2>
+  <div id="ans"><button class="big yes" id="by">Yes</button><button class="big no" id="bn">No</button><button class="big un" id="bu">Can't tell</button></div></section>
+ <section class="step opt"><h2><span>4</span> Fix the snare hits <small>(optional)</small></h2>
+  <p class="hint">In the row under the waveform, click the steps where a snare or clap plays. Outlines are my guess.</p>
+  <div class="ctl"><button class="tb" id="hok">Looks right</button><button class="tb" id="cpy">Copy this bar to all</button><button class="tb" id="clr">Clear this bar</button><span class="val" id="hst"></span></div></section>
+ <div class="ctl nav"><button class="big" id="prev">◀ Back</button><button class="big go2" id="next">Next ▶</button></div>
 </main>
 </div>
 <audio id="au" preload="auto"></audio>
@@ -90,8 +98,8 @@ function setSteps(f) { const v = steps(Q[i]).slice(); f(v); setA({ steps: v }); 
 function stepAt(tt) { const k = slots(region(Q[i])).findIndex(([a, b]) => tt >= a - (b - a) / 2 && tt < b - (b - a) / 2); return k; }
 async function autosave() {
   if (!fh) return;
-  try { const w = await fh.createWritable(); await w.write(json()); await w.close(); $("saved").textContent = "✓ saved " + new Date().toLocaleTimeString(); }
-  catch (e) { $("saved").textContent = "auto-save failed: use Download"; }
+  try { const w = await fh.createWritable(); await w.write(json()); await w.close(); $("saved").textContent = "Saved ✓ " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); $("saved").className = "ok"; }
+  catch (e) { $("saved").textContent = "Not saved: click Save to file"; }
 }
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(st)) } catch (e) {} autosave(); };
 function setSrc() { const s = S_(Q[i]), want = fileUrl(full ? s.mix : s.drm); if (au.src !== want) { const p = !au.paused, t = au.currentTime; au.src = want; au.addEventListener("loadedmetadata", () => { au.currentTime = t; if (p) au.play(); }, { once: true }); } }
@@ -109,8 +117,8 @@ function render() {
   $("prog").textContent = done + " of " + Q.length + " loops"; $("pfill").style.width = (100 * done / Q.length) + "%";
   const n = s.qs.length; $("title").textContent = s.song;
   $("sub").textContent = "Loop " + (q.k + 1) + " of " + n + " in this song · 8 bars from " + region(q).start.toFixed(2) + " s" + (a.bars ? " · moved " + (a.bars > 0 ? "+" : "") + a.bars + " bar" + (Math.abs(a.bars) > 1 ? "s" : "") : "");
-  $("shv").textContent = (o.beat || o.ms) ? "moved " + (o.beat > 0 ? "+" : "") + o.beat + " beat" + (Math.abs(o.beat) === 1 ? "" : "s") + (o.ms ? " " + (o.ms > 0 ? "+" : "") + o.ms + " ms" : "") : "as found";
-  $("cpy").textContent = "Copy bar " + (selBar + 1) + " to all 8"; $("clr").textContent = "Clear bar " + (selBar + 1); $("hst").textContent = (a.checked || a.steps) ? "✓ hits checked" : "hits not checked";
+  $("shv").textContent = (o.beat || o.ms) ? "moved " + (o.beat > 0 ? "+" : "") + o.beat + " beat" + (Math.abs(o.beat) === 1 ? "" : "s") + (o.ms ? " " + (o.ms > 0 ? "+" : "") + o.ms + " ms" : "") : "Not moved";
+  $("cpy").textContent = "Copy bar " + (selBar + 1) + " to all"; $("clr").textContent = "Clear bar " + (selBar + 1); $("hst").textContent = (a.checked || a.steps) ? "✓ steps saved" : "";
   ["by", "bn", "bu"].forEach((b, k) => $(b).classList.toggle("sel", a.snare === ["yes", "no", "unsure"][k]));
   $("sd").classList.toggle("on", !full); $("sf").classList.toggle("on", full);
   $("songs").innerHTML = SONGS.map((x, si) => { const qs = Q.filter(y => y.si === si), d = qs.filter(y => A(y).snare).length, all = d === qs.length;
@@ -155,7 +163,7 @@ function draw() {
   if (playing && t >= w0 && t <= w1) { g.fillStyle = "#fff"; g.fillRect(X(t) - 1, 0, 2, H); }
 }
 (function tick() { if (!au.paused) { const r = region(Q[i]); if (au.currentTime >= r.end || au.currentTime < r.start - 0.5) au.currentTime = r.start; draw(); } requestAnimationFrame(tick); })();
-addEventListener("resize", draw); au.addEventListener("pause", draw);
+addEventListener("resize", draw); au.addEventListener("pause", () => { draw(); $("play").textContent = "▶ Play"; }); au.addEventListener("play", () => { $("play").textContent = "■ Stop"; });
 au.addEventListener("error", () => { $("sub").textContent += " · could not load audio"; });
 // drag the loop box on the overview
 let drag = null;
@@ -177,11 +185,11 @@ $("prev").onclick = () => go(i - 1); $("next").onclick = () => go(i + 1);
 $("ml").onclick = () => moveBars(-1); $("mr").onclick = () => moveBars(1);
 $("sl").onclick = () => grid(-1, 0); $("sr").onclick = () => grid(1, 0); $("fl").onclick = () => grid(0, -10); $("fr").onclick = () => grid(0, 10);
 $("songs").onclick = e => { const b = e.target.closest(".song"); if (b) goSong(+b.dataset.si - Q[i].si); };
-$("dl").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([json()], { type: "application/json" })); a.download = "snare-check-answers.json"; a.click(); $("saved").textContent = "✓ downloaded"; };
+$("dl").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([json()], { type: "application/json" })); a.download = "snare-check-answers.json"; a.click(); $("saved").textContent = "Saved ✓ (Downloads)"; $("saved").className = "ok"; };
 $("auto").onclick = async () => {
-  if (!window.showSaveFilePicker) { $("saved").textContent = "not supported here: use Download"; return; }
-  try { fh = await showSaveFilePicker({ suggestedName: "snare-check-answers.json", types: [{ description: "JSON", accept: { "application/json": [".json"] } }] }); $("auto").textContent = "Auto-saving ✓"; await autosave(); }
-  catch (e) { if (e.name !== "AbortError") $("saved").textContent = "auto-save not available: use Download"; }
+  if (!window.showSaveFilePicker) { $("dl").onclick(); return; }
+  try { fh = await showSaveFilePicker({ suggestedName: "snare-check-answers.json", types: [{ description: "JSON", accept: { "application/json": [".json"] } }] }); $("auto").textContent = "Saving to file"; await autosave(); }
+  catch (e) { if (e.name !== "AbortError") $("saved").textContent = "Could not save: try again"; }
 };
 document.addEventListener("keydown", e => {
   const k = e.key.toLowerCase(), L = k === "arrowleft", Rt = k === "arrowright";
