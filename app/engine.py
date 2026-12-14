@@ -4672,7 +4672,7 @@ def undo_remove(stamp: str) -> dict:
 
 
 # ---------- The One by Andy's 14 Dec rule (lab: scored next to today's finder, not used by the batch) ----------
-ONE_RULE = {"bars": 4, "tempo": 0.05, "steady": 0.10, "kick": 0.5, "bass": 0.4, "drums": 0.3, "main": 0.6,
+ONE_RULE = {"bars": 4, "tempo": 0.05, "steady": 0.15, "kick": 0.5, "bass": 0.4, "drums": 0.3, "main": 0.6, "bar_main": 0.4,
             "time": 0.75, "on": 0.4, "pulse": 0.5}
 
 
@@ -4686,7 +4686,7 @@ def _in_tempo(b, k, n, T, R=ONE_RULE) -> bool:
     p = float(np.median(g))
     if not any(abs(p / (T * q) - 1) <= R["tempo"] for q in (0.5, 1.0, 2.0)):
         return False
-    return float(np.mean(np.abs(g / p - 1) <= R["steady"])) >= 0.8
+    return float(np.mean(np.abs(g / p - 1) <= R["steady"])) >= 0.75
 
 
 def one_by_rule(s, b, d, why: dict | None = None) -> float | None:
@@ -4721,8 +4721,10 @@ def one_by_rule(s, b, d, why: dict | None = None) -> float | None:
             if K[c].max() < R["kick"] or B[c].max() < R["bass"] or D[c].mean() < R["drums"]:
                 return f"bar {j + 1}: kick or bass missing"
             # every bar at the song's usual weight, so a lighter lead-in bar (a pickup, a drum count) isn't bar 1
-            if K[c].mean() < R["main"] * kick_med or D[c].mean() < R["main"] * kit_med or B[c].mean() < R["main"] * bass_med:
-                return f"bar {j + 1}: lighter than the main groove"
+            if K[c].mean() < R["bar_main"] * kick_med or D[c].mean() < R["bar_main"] * kit_med or B[c].mean() < R["bar_main"] * bass_med:
+                return f"bar {j + 1}: much lighter than the main groove"
+        if float(D[k:k + n].mean()) < R["main"] * kit_med or float(B[k:k + n].mean()) < R["main"] * bass_med:
+            return "the 4 bars are lighter than the main groove"
         return ""
 
     def band_groove(k):
