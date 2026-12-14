@@ -3100,7 +3100,7 @@ const PUSH = (() => {
       const sp = Math.max(1, S.span * Math.pow(2, -dv * 6)), ph = S.playing && S.playBeat != null ? S.playBeat : (S.cursor ?? S.p0 + S.span / 2);
       const f = ph >= S.p0 && ph <= S.p0 + S.span ? (ph - S.p0) / S.span : 0.5; S.followPaused = false; zoomTo(ph - f * sp, sp); return; }
     if (k === 0xe0 && S.full) { const v = ((b << 7) | a) / 16383; if (P.tsScr == null) { P.tsScr = v; return; } const dv = v - P.tsScr; P.tsScr = v; if (!dv) return;  // Andy 20:01: trackpad-like: each touch carries on from where the line is, a full slide = one screen
-      S.cursor = (S.cursor ?? S.p0) + dv * S.span; if (!S.playing && (S.cursor < S.p0 || S.cursor > S.p0 + S.span * 0.75)) S.p0 = S.cursor - S.span * (S.cursor < S.p0 ? 0.25 : 0.75);  /* keep the line on screen while scrubbing stopped */ if (S.playing) play(null, secAt(S.cursor)); draw(); updateHdr(); }
+      S.cursor = (S.cursor ?? S.p0) + dv * S.span; if (!S.playing) { if (dv > 0 && S.cursor > S.p0 + S.span * 0.75) S.p0 = S.cursor - S.span * 0.75; else if (dv < 0 && S.cursor < S.p0 + S.span * 0.25) S.p0 = S.cursor - S.span * 0.25; }  /* keep the line on screen while scrubbing stopped */ if (S.playing) play(null, secAt(S.cursor)); draw(); updateHdr(); }
   }
   // ----- lights: our colours go into Push 2's palette (sysex), pads then light by palette index -----
   const pal = {}; let palN = 1;
