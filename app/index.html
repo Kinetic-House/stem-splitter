@@ -1690,7 +1690,7 @@ function layoutStemCol() { const hd = $('#stemhd'), bx = $('#stembox'), cv = $('
   for (const d of hd.children) { const el = document.getElementById(d.dataset.b), h = el && el.offsetParent ? el.offsetHeight : 0; d.style.height = h + 'px'; d.style.display = h ? '' : 'none'; }
   const avail = cv.offsetHeight, key = avail + ':' + S.clip + ':' + bx.children.length + ':' + S.view; if (S.colKey === key) return; S.colKey = key;
   bx.style.height = avail + 'px'; const boxes = [...bx.children]; boxes.forEach((b) => { b.classList.remove('fold'); b.style.flex = '0 0 auto'; });
-  const need = boxes.reduce((a, b) => a + b.offsetHeight, 0), fold = need > avail + 1;
+  const need = boxes.reduce((a, b) => a + b.offsetHeight, 0), fold = S.view !== 'Lanes' && need > avail + 1;  // in Lanes each box stays beside its own lane, so never fold there
   boxes.forEach((b) => { const pick = b.dataset.clip === S.clip; b.style.flex = ''; if (fold && !pick) b.classList.add('fold'); }); bx.classList.toggle('folded', fold); }
 function renderStemCol() {
   const i = S.info, m = Object.assign({}, i.mark || {}, S.edit);
