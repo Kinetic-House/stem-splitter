@@ -96,9 +96,21 @@ for k in one:
 rep["easy"] = {"count": len(easy), "right": sum(ok[k] for k in easy), "songs": [bn(k) for k in easy],
                "kinds": {g: {"songs": n, "right": r} for g, (n, r) in sorted(groups.items(), key=lambda x: -x[1][0])}}
 rep["clash"] = clash
+# The One and Intro without the songs Andy moved to the new rule (old answers that followed old rules, 18:20)
+OVER = ("Two Weeks", "Hide")
+for mk in ("one", "intro"):
+    M = new["markers"][mk]
+    rep["markers"][mk]["without_overridden"] = {
+        n: {"right": sum(v["r"] for k, v in f["songs"].items() if not any(o in k for o in OVER)),
+            "of": sum(v["of"] for k, v in f["songs"].items() if not any(o in k for o in OVER)),
+            "bar": sum(v["b"] for k, v in f["songs"].items() if not any(o in k for o in OVER))}
+        for n, f in M["finders"].items()}
+    rep["markers"][mk]["overridden_in_answers"] = [k for k in M.get("truth", {}) if any(o in k for o in OVER)]
 json.dump(rep, open(out_p, "w"), indent=1, default=str)
 for mk, r in rep["markers"].items():
     print(mk, "old", r["old"], "new", r["new"], "gained", len(r.get("gained", [])), "lost", len(r.get("lost", [])))
 print("easy", rep["easy"]["count"], "right", rep["easy"]["right"])
 print("kinds", rep["easy"]["kinds"])
+for mk in ("one", "intro"):
+    print(mk, "without overridden", rep["markers"][mk]["without_overridden"], rep["markers"][mk]["overridden_in_answers"])
 print("clash", len(clash), "of confirmed", rep.get("confirmed_checked"))

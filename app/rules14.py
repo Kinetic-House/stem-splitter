@@ -42,6 +42,10 @@ def intro(s, b, one, first_hit=False) -> float | None:
     beat = next((k for k in ks if k + 2 * N <= len(on) and float(np.mean(on[k:k + 2 * N])) >= E.ONE_RULE["time"]), None)
     prog = _progression_start(s, b, ks, N)
     c = [k for k in (beat, prog) if k is not None]
+    if not c:  # Andy 18:25: any timed playing (an instrument with a pulse) for 2+ bars before The One
+        lv = np.maximum.reduce([np.asarray(L[x], float) for x in ("drm", "bass", "other")])
+        pulse = lv >= E.ONE_RULE["on"]
+        c = [k for k in ks if k + 2 * N <= len(pulse) and float(np.mean(pulse[k:k + 2 * N])) >= E.ONE_RULE["time"]][:1]
     if not c:
         return None
     k = min(c)
@@ -85,7 +89,7 @@ def _progression_start(s, b, ks, N):
 
 
 # ---------- Parts ----------
-def starts(s, b, one):
+def starts(s, b, one, min_bars=MIN_BARS):
     """(bar features, [part start bars]) from The One: chained like parts.starts, but with no Next-part anchor,
     2-bar parts, any length, and the phrase line only for blurry changes."""
     B = PT.bar_features(s, b, one)
@@ -94,10 +98,10 @@ def starts(s, b, one):
     W = np.array([SL.current(s)["w"].get(c, 0.0) for c in SL.CLUES])
     d, end = int(B["drop"]), PT._song_end(B)
     out = [d]
-    while out[-1] < end - MIN_BARS - 1:
+    while out[-1] < end - min_bars - 1:
         j0 = out[-1]
         hi = min(end - 1, j0 + MAX_BARS + 1)
-        if hi <= j0 + MIN_BARS:
+        if hi <= j0 + min_bars:
             break
         ks, R = PT._clues(B, j0, hi)
         clear = (R[:, 0] >= CLEAR) | (R[:, 4] >= CLEAR) | (R[:, 5] >= CLEAR) | (R[:, 6] > 0) | (R[:, 7] >= CLEAR) | (R[:, 8] >= CLEAR)
@@ -105,7 +109,7 @@ def starts(s, b, one):
         R[clear, 9] = 0.0
         R[clear, 10] = 0.0
         sc = R @ W
-        sc[ks - j0 < MIN_BARS] = -np.inf
+        sc[ks - j0 < min_bars] = -np.inf
         real = (R[:, 0] >= 0.3) | (R[:, 4] >= 0.5) | (R[:, 5] >= 0.5) | (R[:, 6] > 0) | (R[:, 7] >= 0.5) | (R[:, 8] >= 0.5)
         sc[~real] = -np.inf
         near = ks - j0 <= WINDOW
@@ -133,9 +137,9 @@ def _sig(B, a, b):
     return x / (np.linalg.norm(x) + 1e-9)
 
 
-def find_parts(s, b, one, intro_t=None) -> list:
+def find_parts(s, b, one, intro_t=None, min_bars=MIN_BARS) -> list:
     """[{bar, end, name, label, t, rel_bar}] with the 14 Dec rules."""
-    B, st = starts(s, b, one)
+    B, st = starts(s, b, one, min_bars)
     if B is None or not st:
         return []
     ib = int(np.argmin(abs(B["t"] - intro_t))) if intro_t is not None else None
@@ -190,14 +194,51 @@ def loops(s, b, one, P) -> list:
     return [float((p["bar"] - int(B["drop"])) * N) for p in pick]
 
 
+# ---------- Pickup ----------
+def pickup(s, b, one) -> float | None:
+    """Andy 18:22-18:25: one Pickup per song, leading only into the first section (the Intro, or The One with no
+    Intro). Any lead-in counts, on time or not: a part coming in within the last two beats before that 1."""
+    first = intro(s, b, one)
+    keep = E.PICKUP_FROM
+    E.PICKUP_FROM = 2.0  # from beat 3: the last two beats
+    try:
+        up = E.pickup_spot(s, b, first if first is not None else one)
+    finally:
+        E.PICKUP_FROM = keep
+    return up[0] if up else None
+
+
 # ---------- Fills ----------
-def fills(s, b, d, one, part_bars_t, pickup_t=None) -> list:
-    """Fill start times: today's fill finder, kept only when the fill lands on a part start (its last bar before)."""
+def fills(s, b, d, one, P, pickup_t=None) -> list:
+    """Fill start times, per part (coordinator 18:28 from Andy 18:28): the fill in the bar before each part start
+    (The One's included); a part with none there may take one landing on its halfway point or a phrase line (every
+    8 bars from its start). One per part, the strongest."""
     import fills as FL
-    got = FL.find(s, b, d, one, pickup_t=pickup_t, part_starts=None)
     beat = float(np.median(np.diff(np.asarray(b, float))))
-    ps = np.asarray(sorted(set([float(one)] + list(part_bars_t))), float)
-    return [float(x["t"][0]) for x in got if len(ps) and float(np.min(abs(ps - float(x["t"][1])))) <= 0.5 * beat]
+    B = PT.bar_features(s, b, one)
+    starts_t = sorted(set([float(one)] + [p["t"] for p in P if p["t"] > one - beat]))
+    spans = []
+    for i, t0 in enumerate(starts_t):
+        p = next((q for q in P if abs(q["t"] - t0) < beat), None)
+        spots = []
+        if p is not None and B is not None:
+            L = p["end"] - p["bar"]
+            for j in sorted(set([L // 2] + list(range(8, L, 8)))):
+                if 0 < j < L and p["bar"] + j < len(B["t"]):
+                    spots.append(float(B["t"][p["bar"] + j]))
+        spans.append((t0, spots))
+
+    def pick(cands):
+        out = []
+        near = lambda c, t: abs(float(c["t"][1]) - t) <= 0.5 * beat  # noqa: E731
+        for t0, spots in spans:
+            c = [x for x in cands if near(x, t0)]
+            if not c:
+                c = [x for x in cands if any(near(x, t) for t in spots)]
+            if c:
+                out.append(max(c, key=lambda x: x["dev"]))
+        return out
+    return [float(x["t"][0]) for x in FL.find(s, b, d, one, pickup_t=pickup_t, pick=pick)]
 
 
 # ---------- self-check ----------

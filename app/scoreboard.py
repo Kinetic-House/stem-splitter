@@ -299,8 +299,9 @@ def _intro_finders(s, b, d, t):
 
 
 def _pickup_finders(s, b, d, t):
+    import rules14 as R14
     up = E.pickup_spot(s, b, t["one"])  # leads into The One, as the batch does (_auto_pickup)
-    return {"today": up[0] if up else None, "rules 14 Dec": E.pickup_if_off(s, b, t["one"])}
+    return {"today": up[0] if up else None, "rules 14 Dec": R14.pickup(s, b, t["one"]), "only when off": E.pickup_if_off(s, b, t["one"])}
 
 
 def _parts_finders(s, b, d, t):
@@ -310,7 +311,9 @@ def _parts_finders(s, b, d, t):
     import rules14 as R14
     P14 = R14.find_parts(s, b, t["one"], intro_t=t.get("intro_t"))
     return {"today": [{"b": float(p["rel_bar"] * N), "name": p["name"]} for p in P],
-            "rules 14 Dec": [{"b": float(p["rel_bar"] * N), "name": p["name"]} for p in P14]}
+            "rules 14 Dec": [{"b": float(p["rel_bar"] * N), "name": p["name"]} for p in P14],
+            "rules 14 Dec, 4-bar min": [{"b": float(p["rel_bar"] * N), "name": p["name"]}
+                                        for p in R14.find_parts(s, b, t["one"], intro_t=t.get("intro_t"), min_bars=4)]}
 
 
 def _fills_finders(s, b, d, t):
@@ -319,8 +322,7 @@ def _fills_finders(s, b, d, t):
     import rules14 as R14
     P14 = R14.find_parts(s, b, t["one"], intro_t=t.get("intro_t"))
     return {"today": [float(x["t"][0]) for x in got],
-            "rules 14 Dec": R14.fills(s, b, d, t["one"], [p["t"] for p in P14], pickup_t=t.get("pickup_t")),
-            "rules 14 Dec, saved parts": R14.fills(s, b, d, t["one"], E.part_times(s) or [], pickup_t=t.get("pickup_t"))}
+            "rules 14 Dec": R14.fills(s, b, d, t["one"], P14, pickup_t=t.get("pickup_t"))}
 
 
 def _loops_finders(s, b, d, t):
