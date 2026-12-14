@@ -2080,12 +2080,12 @@ function onWaveMenu(e) {
     { const key = warpNoteKey(k); notePanel(key, 'Note on ' + (lab ? ({ drop: 'The One', intro: 'the Intro', pickup: 'the Pickup', section: 'the next part start' })[lab] : 'this warp marker'), MARKER_TAGS, e.clientX, e.clientY, items); }
     return;
   }
-  { const b = xToBeat(e.clientX), sr = S.selRange, rh = regionAt(x, r.width), bl = barLen(); // ADR 0076 item 20: mark a region from a selection on any stem
+  { const b = xToBeat(e.clientX), sr = S.selRange, rh = regionAtY(x, r.width, e.clientY - r.top, r.height), bl = barLen(); // ADR 0076 item 20: mark a region from a selection on any stem
     const mark = (id) => () => { let a0 = sr[0], a1 = sr[1]; if (id !== 'fill') { a0 = Math.round(a0 / bl) * bl; a1 = Math.max(a0 + bl, Math.round(a1 / bl) * bl); }
       const nid = id === 'fill' ? setRegion('f' + fillKind(a0), a0, a1) : setRegion(id, a0, a1); S.sel = 'rg'; S.selRegion = nid; S.selRange = null; draw(); updateHdr();
       toast((id === 'fill' ? `Marked as (${fillTag(fillKind(a0))}). It's cut when you Confirm.` : `Marked as ${id === 'secA' ? 'loop1' : 'loop2'}. It's cut when you Confirm.`) + ' Right-click its bar to add a note.', 5000); };
-    if (sr && b >= sr[0] && b <= sr[1]) items.push(['Mark as Fill', mark('fill')], ['Mark as loop1', mark('secA')], ['Mark as loop2', mark('secB')], ['Loop Selection  ⌘L', loopSelection], null);
-    else if (rh && rh[1] === 2) return notePanel(rh[0].id, 'Note on ' + rh[0].label, rh[0].id[0] === 'f' ? FILL_TAGS : LOOP_TAGS.concat(LOOP_WHY), e.clientX, e.clientY, [[`Remove ${rh[0].label}`, () => { setRegion(rh[0].id, null); S.selRegion = null; draw(); updateHdr(); }]]); }  // Andy 08:41
+    if (rh) return /* a right-click on a loop/fill bar always opens that bar's menu (walkthrough) */ notePanel(rh[0].id, 'Note on ' + rh[0].label, rh[0].id[0] === 'f' ? FILL_TAGS : LOOP_TAGS.concat(LOOP_WHY), e.clientX, e.clientY, [[`Remove ${rh[0].label}`, () => { setRegion(rh[0].id, null); S.selRegion = null; draw(); updateHdr(); }]]);
+    if (sr && b >= sr[0] && b <= sr[1]) items.push(['Mark as Fill', mark('fill')], ['Mark as loop1', mark('secA')], ['Mark as loop2', mark('secB')], ['Loop Selection  ⌘L', loopSelection], null); }  // Andy 08:41
   if (k < 0 && S.warp && partsNow().length) items.push(...partMenuItems(xToBeat(e.clientX)));
   if (k < 0) items.push([noteHint('song') ? '✎ Edit song note…' : '✎ Song note…', () => setTimeout(() => notePanel('song', 'Note on the whole song', SONG_TAGS, e.clientX, e.clientY), 0)], null);  // Andy 08:35
   if (k < 0 && S.warp) { const b = xToBeat(e.clientX), t = secAt(b);
@@ -2271,7 +2271,7 @@ function draw() {
     g.globalAlpha = 1;
   };
   function drawStereo(a, color) { // Live: left channel in the top half, right in the bottom
-    const ws = S.waveStyle || localStorage.getItem('waveStyle') || 'stereo';  /* Andy 21:00: one waveform instead of L + R */
+    const ws = S.waveStyle || localStorage.getItem('waveStyle') || 'mono';  /* Andy 21:00: one waveform instead of L + R */
     if (ws === 'mono') return drawWave(a, color, 25, H - 25, 1);
     if (ws === 'half') return drawWave(a, color, 25, H - 25 - 4, 1, true);
     if (a.data.length < 2) return drawWave(a, color, 25, H - 25, 1);
