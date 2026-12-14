@@ -2972,13 +2972,13 @@ const PUSH = (() => {
       // Andy 18:11: it flickered. The encoder sends many ticks a turn: one step per 4 ticks, no stem-column rebuild per step,
       // and a warp marker this gesture added is taken away again when The One moves on (no trail of markers)
       P.oneAcc = (P.oneAcc || 0) + d; if (Math.abs(P.oneAcc) < 4) return; const dir = Math.sign(P.oneAcc); P.oneAcc = 0;
-      const b = dir * (n === 0 ? bl : 1); if (!P.oneT) { undoMark(); P.oneTmp = null; } clearTimeout(P.oneT);
+      const b = dir * (n === 0 ? bl : 1); if (!P.oneT) { undoMark(); P.oneTmp = null; P.oneOrig = S.warp.map((m) => m[1]); } clearTimeout(P.oneT);
       const had = S.warp.some((m) => Math.abs(m[0] - b) < 0.05), leave = S.warp.find((m) => Math.abs(m[0]) < 0.002);
       addWarpAt(b); const k = S.warp.findIndex((m) => Math.abs(m[0] - b) < 0.05); if (k < 0) return; const tNew = S.warp[k][1]; set111(k, true);
       if (P.oneTmp != null && leave && Math.abs(leave[1] - P.oneTmp) < 0.001) S.warp = S.warp.filter((m) => Math.abs(m[1] - P.oneTmp) > 0.001);
       P.oneTmp = had ? null : tNew; S.sel = 'w' + S.warp.findIndex((m) => Math.abs(m[0]) < 0.002); draw(); updateHdr();
       toast(`The One moved ${b > 0 ? 'later' : 'earlier'} by a ${n === 0 ? 'bar' : 'beat'}`, 1200);
-      P.oneT = setTimeout(() => { P.oneT = null; P.oneTmp = null; buildTrack(); draw(); }, 500); return; }
+      P.oneT = setTimeout(() => { P.oneT = null; P.oneTmp = null; const o = P.oneOrig || []; S.warp = S.warp.filter((m) => Math.abs(m[0]) < 0.002 || o.some((t) => Math.abs(t - m[1]) < 0.001)); buildTrack(); draw(); updateHdr(); }, 500); return; }  /* a marker the gesture added is kept only if The One sits on it */
     if (P.held.one && n === 5) P.oneUsed = true;
     if (n === 0) return moveSel(d * bl);
     if (n === 1) return moveSel(d);
