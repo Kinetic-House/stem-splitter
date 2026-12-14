@@ -81,6 +81,12 @@ class H(BaseHTTPRequestHandler):
                 import learner
                 import scoreboard
                 self._json({**earn.overview(q.get("prefix", "")), "board": scoreboard.overview(), "learner": learner.overview()})
+            elif u.path == "/api/train":  # the 4-step training (replaces To answer)
+                import train
+                self._json(train.view(q.get("prefix", "")))
+            elif u.path == "/api/train/guess":
+                import train
+                self._json(train.guess(q["rel"], q.get("source", "adtof")))
             elif u.path == "/api/song/history":  # ADR 0089: every change to a song, newest first
                 self._json(E.song_history(q["rel"]))
             elif u.path == "/api/song/version":  # one earlier version, to look at (locked)
@@ -222,6 +228,23 @@ class H(BaseHTTPRequestHandler):
                     except Exception as e:  # noqa: BLE001
                         E._log(f"padlock: questions not answered ({e})")
                 self._json(out)
+            elif u.path.startswith("/api/train/"):  # the 4-step training
+                import train
+                act = u.path.rsplit("/", 1)[1]
+                if act == "step":
+                    self._json(train.set_step(body["rel"], int(body["step"]), body.get("done"), body.get("at")))
+                elif act == "finish":
+                    self._json(train.finish(body["rel"], body["how"]))
+                elif act == "add":
+                    self._json(train.add(body.get("rels") or [], bool(body.get("on", True))))
+                elif act == "groove":
+                    self._json(train.save_groove(body["rel"], body.get("groove") or {}))
+                elif act == "nodrums":
+                    self._json(train.no_drums(body["rel"], bool(body.get("on", True))))
+                elif act == "import":
+                    self._json(train.import_lab(body.get("files")))
+                else:
+                    self.send_error(404)
             elif u.path == "/api/song/version/use":  # ADR 0089: Use this version
                 self._json(E.song_use_version(body["rel"], int(body["i"])))
             elif u.path == "/api/learner/start":  # ADR 0089: learn now (also starts by itself every 5 Confirms)

@@ -1,0 +1,353 @@
+"""Train: one 4-step training per unsure song (Andy, 2026-12-14 23:12-23:46, thread "Build the training pages into
+the app"). It replaces the 4 Answer tab. Each song goes Start (Intro, Pickup, The One, tempo/count/key) -> Drums
+(2-bar groove from The One) -> Parts -> Loops + fills, then Confirm (padlock) or Leave open.
+
+What lives where:
+- The song's answers are its real marks (one answer everywhere): The One, parts, loops, fills are saved by the
+  normal Save/Confirm path; the drum groove and its tags go on the song's notebook as marks "groove" and "drum_tags".
+- STATE/train.json keeps only the training's own progress per song: which step it is on, which steps are done,
+  whether he left it open or added it by hand, and lab answers waiting to be taken.
+- App guesses for the steps are pluggable (guess()): drum hits from any source folder holding "<song>.json" files
+  of {"kick": [s, ...], "snare": [...], "hat": [...], "clap": [...], ...}; new-rule markers from
+  STATE/train-guess/<song>.json ({"one": s, "intro": s, "pickup": s, "parts": [{"t": s, "name": "Verse"}]}).
+"""
+from __future__ import annotations
+
+import json
+import os
+import threading
+import time
+from pathlib import Path
+
+import engine as E
+
+FILE = E.STATE / "train.json"
+GUESS_DIR = E.STATE / "train-guess"
+LAB = Path(os.environ.get("STEMAPP_LAB", Path.home() / "Documents" / "Stem Extractor" / "scoreboard-test"))
+# the drum guess sources Andy can switch between (Starting guess). ADTOF is the default (finder thread 23:16:
+# 82% backbeat agreement vs 65% for the sorter). A source with no folder on disk is listed as not available.
+DRUM_SOURCES = {
+    "adtof": ("ADTOF", [E.STATE / "drum-guess" / "adtof", LAB / "adtof" / "hits"]),
+    "larsnet": ("LarsNet", [E.STATE / "drum-guess" / "larsnet", LAB / "larsnet" / "hits"]),
+    "sorter": ("My sorter", [E.STATE / "drum-guess" / "sorter"]),
+}
+DRUM_ROWS = ("kick", "snare", "clap", "hat", "other")
+OTHER_NAMES = ("Tambourine", "Rimshot", "Shaker", "Cowbell", "Congas/bongos", "Toms", "Other")
+KITS = ("Live", "Programmed", "Tight", "Roomy", "Brushes")
+FEELS = ("Straight", "Swung", "Shuffle", "Half-time", "Triplet feel", "Four on the floor", "Breakbeat", "Latin")
+STEPS = ("start", "drums", "parts", "loops")
+_LOCK = threading.Lock()
+
+
+def _read() -> dict:
+    try:
+        d = json.loads(FILE.read_text())
+        return d if isinstance(d, dict) and isinstance(d.get("songs"), dict) else {"songs": {}}
+    except (OSError, ValueError):
+        return {"songs": {}}
+
+
+def _write(d: dict):
+    FILE.parent.mkdir(parents=True, exist_ok=True)
+    tmp = FILE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(d, indent=1))
+    tmp.replace(FILE)
+
+
+def _rec(d: dict, rel: str) -> dict:
+    return d["songs"].setdefault(rel, {"step": 0, "done": [False] * 4})
+
+
+def view(prefix: str = "") -> dict:
+    """The training's progress for the songs under the open folder, plus the live score and the choices lists."""
+    d = _read()
+    pf = prefix.rstrip("/") + "/" if prefix else ""
+    songs = {r: x for r, x in d["songs"].items() if r.startswith(pf)}
+    return {"songs": songs, "score": score(songs), "sources": sources(),
+            "lists": {"other": OTHER_NAMES, "kit": KITS, "feel": FEELS}}
+
+
+def set_step(rel: str, step: int, done: bool | None = None, at: int | None = None) -> dict:
+    """He finished (or went back to) a step. step 0-3; at = the step he is on now."""
+    if not 0 <= int(step) < 4:
+        raise ValueError("step is 0-3")
+    with _LOCK:
+        d = _read()
+        x = _rec(d, rel)
+        if done is not None:
+            x["done"][int(step)] = bool(done)
+        x["step"] = int(at if at is not None else step)
+        x["at"] = time.time()
+        _write(d)
+        return x
+
+
+def finish(rel: str, how: str) -> dict:
+    """End of step 4: "confirm" (the padlock is closed by the normal Confirm) or "open" (Left open list)."""
+    if how not in ("confirm", "open"):
+        raise ValueError("how is confirm or open")
+    with _LOCK:
+        d = _read()
+        x = _rec(d, rel)
+        if how == "confirm":
+            x["done"] = [True] * 4
+            x.pop("left_open", None)
+            x["confirmed_at"] = time.time()
+        else:
+            x["left_open"] = True
+        x["at"] = time.time()
+        _write(d)
+        return x
+
+
+def add(rels: list, on: bool = True) -> dict:
+    """Right-click a song > Add to training (or take it out again)."""
+    with _LOCK:
+        d = _read()
+        for r in rels:
+            x = _rec(d, r)
+            if on:
+                x["added"] = True
+                x.pop("left_open", None)
+                x.pop("confirmed_at", None)
+            else:
+                x.pop("added", None)
+        _write(d)
+        return {"n": len(rels)}
+
+
+def _tags(g: dict) -> dict:
+    """Library tags read off his groove (Andy 23:31/23:41): kit, feel, what plays 2 and 4 (from the rows), other."""
+    rows = g.get("rows") or {}
+
+    def on(row, i):
+        return any(len(b) > i and b[i] != "0" for b in (rows.get(row) or []))
+    bb = [n for n, row in (("Snare", "snare"), ("Clap", "clap")) if on(row, 4) and on(row, 12)]
+    if not bb and on("other", 4) and on("other", 12):
+        bb = [g.get("other_name") or "Other"]
+    t = {"backbeat": " + ".join(bb) if bb else "None"}
+    if g.get("kit"):
+        t["kit"] = g["kit"]
+    if g.get("feel"):
+        t["feel"] = list(g["feel"])
+    if any("1" in b or "2" in b for b in (rows.get("other") or [])):
+        t["other"] = g.get("other_name") or "Other"
+    return t
+
+
+def save_groove(rel: str, g: dict) -> dict:
+    """The Drums step's answer: kept on the song (notebook mark "groove") with its library tags ("drum_tags")."""
+    song = E.rel_to_path(rel)
+    if (E.mark_of(song) or {}).get("locked"):
+        raise ValueError("This song is locked. Unlock it first (padlock or L).")
+    rows = {}
+    for r in DRUM_ROWS:
+        bars = [str(b)[:16].ljust(16, "0") for b in ((g.get("rows") or {}).get(r) or [])][:2]
+        if any(c not in "012" for b in bars for c in b):
+            raise ValueError("bad groove")
+        rows[r] = bars + ["0" * 16] * (2 - len(bars))
+    out = {"bars": 2, "rows": rows, "triplets": sorted({int(i) for i in (g.get("triplets") or []) if 0 <= int(i) < 8}),
+           "start": g.get("start"), "start_bar": int(g.get("start_bar") or 0), "source": g.get("source"),
+           "other_name": g.get("other_name") if g.get("other_name") in OTHER_NAMES else None,
+           "kit": g.get("kit") if g.get("kit") in KITS else None,
+           "feel": [f for f in (g.get("feel") or []) if f in FEELS][:3],
+           "note": (g.get("note") or "").strip()[:300] or None, "by": "andy", "at": round(time.time())}
+    gr = g.get("guess_rows")  # the starting guess as it was, so the score can say how close the app got
+    if isinstance(gr, dict):
+        out["guess_rows"] = {r: [str(b)[:16] for b in (gr.get(r) or [])][:2] for r in DRUM_ROWS}
+    tags = _tags(out)
+    E.save_mark(song, groove=out, drum_tags=tags)
+    return {"groove": out, "tags": tags}
+
+
+def no_drums(rel: str, on: bool = True) -> dict:
+    """No drums in this song: the Drums step is skipped (and the tag says so)."""
+    song = E.rel_to_path(rel)
+    E.save_mark(song, groove=None, drum_tags={"backbeat": "No drums"} if on else None, no_drums=bool(on) or None)
+    return {"ok": True}
+
+
+# ---------- the app's guesses (pluggable) ----------
+def _stem(name: str) -> str:
+    s = Path(name).stem if name.lower().endswith((".flac", ".wav", ".json")) else name
+    for t in (" (ful)", " (drm)"):
+        s = s.replace(t, "")
+    return s.strip().lower()
+
+
+def sources() -> list:
+    out = []
+    for k, (label, dirs) in DRUM_SOURCES.items():
+        out.append({"id": k, "label": label, "ok": _drums_ok(k) or any(p.is_dir() for p in dirs)})
+    return out
+
+
+def _drums_ok(source: str) -> bool:
+    try:
+        import drums
+        return bool(getattr(drums, "available", lambda s: True)(source))
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _find(dirs, song: Path):
+    want = _stem(song.name)
+    for p in dirs:
+        f = p / (song.stem + ".json")
+        if f.is_file():
+            return f
+        if p.is_dir():
+            for g in p.glob("*.json"):
+                if _stem(g.name) == want:
+                    return g
+    return None
+
+
+def guess(rel: str, source: str = "adtof") -> dict:
+    """What the app guesses for this song's steps: drum hits (seconds) from the chosen source, plus any new-rule
+    markers and lab answers waiting for it. Nothing here changes the song."""
+    song = E.rel_to_path(rel)
+    out = {"drums": None, "source": source, "marks": {}, "lab": {}}
+    src = DRUM_SOURCES.get(source)
+    try:  # the finder thread's drums.hits(rel, source) (ADTOF in its own venv, cached per song) wins when it is installed
+        import drums
+        h = drums.hits(rel, source)
+        if h:
+            out["drums"] = {k: [round(float(t), 3) for t in (h.get(k) or [])] for k in ("kick", "snare", "clap", "hat", "tom", "cymbal", "other")}
+            src = None
+    except ImportError:
+        pass
+    except Exception as e:  # noqa: BLE001  a failed run falls back to the lab files
+        E._log(f"train: drums.hits failed for {rel} ({e})")
+    if src:
+        f = _find(src[1], song)
+        if f:
+            try:
+                h = json.loads(f.read_text())
+                out["drums"] = {k: [round(float(t), 3) for t in (h.get(k) or [])] for k in ("kick", "snare", "clap", "hat", "tom", "cymbal", "other")}
+            except (OSError, ValueError):
+                pass
+    f = _find([GUESS_DIR], song)
+    if f:
+        try:
+            out["marks"] = json.loads(f.read_text())
+        except (OSError, ValueError):
+            pass
+    x = _read()["songs"].get(rel) or {}
+    if x.get("lab"):
+        out["lab"] = x["lab"]
+    return out
+
+
+# ---------- score: the app's guess vs his answer, on the songs he trained ----------
+def score(songs: dict) -> dict:
+    tol = 0.15
+    out = {k: [0, 0] for k in ("one", "intro", "pickup", "parts", "drums")}
+    for rel, x in songs.items():
+        if not x.get("confirmed_at"):
+            continue
+        try:
+            m = E.mark_of(E.rel_to_path(rel)) or {}
+        except Exception:  # noqa: BLE001
+            continue
+        g = m.get("app_guess") or {}
+        intro = m.get("intro_time") if m.get("intro") not in (None, "none", "pickup") else None
+        for k, a, b in (("one", g.get("drop"), m.get("drop")), ("intro", g.get("intro"), intro),
+                        ("pickup", g.get("pickup"), m.get("pickup_time"))):
+            if "drop" not in g and k == "one":
+                continue
+            out[k][1] += 1
+            if (a is None and b is None) or (a is not None and b is not None and abs(float(a) - float(b)) <= tol):
+                out[k][0] += 1
+        if g.get("parts") is not None and m.get("parts") is not None:
+            pa, pb = g["parts"], m["parts"]
+            out["parts"][1] += 1
+            out["parts"][0] += int(len(pa) == len(pb) and all(abs(float(p["b"]) - float(q["b"])) <= 0.25 and p.get("name") == q.get("name") for p, q in zip(pa, pb)))
+        gr = m.get("groove") or {}
+        if gr.get("guess_rows"):
+            same = all(gr["guess_rows"].get(r) == gr["rows"].get(r) for r in ("kick", "snare", "hat"))
+            out["drums"][1] += 1
+            out["drums"][0] += int(same)
+    return out
+
+
+# ---------- import the lab pages' answers (Andy 23:25: all of them, as training answers) ----------
+def _lib_index():
+    """song stem (lower, no stem tag) -> rel, for every full song the notebooks know (built once per import)."""
+    idx = {}
+    try:
+        for p in E.ROOT.rglob("*"):
+            if p.suffix.lower() in (".flac", ".wav") and E.is_full_song(p):
+                idx.setdefault(_stem(p.name), E.path_to_rel(p))
+    except OSError:
+        pass
+    return idx
+
+
+def _rel_for(path: str | None, name: str | None, idx) -> str | None:
+    if path:
+        p = Path(path)
+        if p.is_file():
+            try:
+                return E.path_to_rel(p)
+            except Exception:  # noqa: BLE001
+                pass
+    if name:
+        if idx[0] is None:
+            idx[0] = _lib_index()
+        return idx[0].get(_stem(name))
+    return None
+
+
+def import_lab(files: list | None = None) -> dict:
+    """Read the lab pages' answer files and park each answer on its song's training record (lab): The One picks,
+    snare checks, drum grooves. The song's markers are NOT moved here; the Start step shows a lab pick as a dashed
+    flag, already taken when he opens it, so one Enter saves it the normal way (grid rebuilt on Confirm)."""
+    dl = Path.home() / "Downloads"
+    files = [Path(f) for f in files] if files else [LAB / "one-clash-answers.json", dl / "one-clash-answers.json",
+                                                    dl / "drum-groove-answers.json", LAB / "drum-groove-answers.json",
+                                                    dl / "snare-check-answers.json", LAB / "snare-check-answers.json"]
+    idx = [None]
+    got = {"one": 0, "groove": 0, "snare": 0, "missing": [], "files": []}
+    with _LOCK:
+        d = _read()
+        seen = set()
+        for f in files:
+            if not f.is_file() or f.name in seen:
+                continue
+            seen.add(f.name)
+            try:
+                j = json.loads(f.read_text())
+            except (OSError, ValueError):
+                continue
+            got["files"].append(str(f))
+            items = j if isinstance(j, list) else j.get("songs") or j.get("answers") or []
+            for a in items:
+                if not isinstance(a, dict):
+                    continue
+                rel = _rel_for(a.get("path") or a.get("mix"), a.get("song"), idx)
+                if not rel:
+                    got["missing"].append(a.get("song"))
+                    continue
+                x = _rec(d, rel)
+                lab = x.setdefault("lab", {})
+                if "time" in a and a.get("pick"):  # one-clash picker
+                    lab["one"] = {"t": float(a["time"]), "pick": a["pick"], "new": a.get("new_time"), "his": a.get("his_time"),
+                                  "note": a.get("note") or ""}
+                    x["added"] = True
+                    x["done"][0] = True  # Andy 23:25: imported answers start out done
+                    got["one"] += 1
+                elif "groove" in a:  # drum groove page
+                    gr = {r: (a["groove"].get(r) or {}).get("bars") for r in ("kick", "snare", "hat")}
+                    lab["groove"] = {"rows": gr, "triplet_beats": a.get("triplet_beats") or [], "kit": a.get("kit"),
+                                     "feel": a.get("feel") or [], "backbeat": a.get("backbeat"), "note": a.get("note") or "",
+                                     "done": bool(a.get("done")), "loop_start": a.get("loop_start")}
+                    x["added"] = True
+                    x["done"][1] = x["done"][1] or bool(a.get("done"))
+                    got["groove"] += 1
+                elif "answer" in a or "snare" in a:  # snare check
+                    lab.setdefault("snare", []).append({k: a.get(k) for k in ("bar", "start", "answer", "snare", "note")})
+                    got["snare"] += 1
+        _write(d)
+    got["missing"] = sorted({m for m in got["missing"] if m})[:50]
+    return got
