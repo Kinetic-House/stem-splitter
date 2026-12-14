@@ -2934,8 +2934,8 @@ const PUSH = (() => {
     45: (on) => { if (!on) return; const ps = parts(), b = at(), p = ps.find((q) => q.b > b + 0.01); if (p) { S.selPart = ps.indexOf(p); S.cursor = p.b; if (S.playing) play(null, secAt(p.b)); draw(); updateHdr(); } },
     46: (on) => { if (!on) return; const l = songs(), i = l.indexOf(S.song); if (i === 0) return toast('First song in this list'); goSong(l[i < 0 ? 0 : i - 1]); },
     47: (on) => { if (!on) return; const l = songs(), i = l.indexOf(S.song); if (i === l.length - 1) return toast('Last song in this list'); goSong(l[i + 1]); },
-    62: (on) => { if (on) { S.cursor = at() - barLen(); if (S.playing) play(null, secAt(S.cursor)); draw(); updateHdr(); } },
-    63: (on) => { if (on) { S.cursor = at() + barLen(); if (S.playing) play(null, secAt(S.cursor)); draw(); updateHdr(); } },
+    62: (on) => { if (on) { S.cursor = at() - (P.held.shift ? 1 : barLen());  /* Andy 18:15: Shift + Page = a beat */ if (S.playing) play(null, secAt(S.cursor)); draw(); updateHdr(); } },
+    63: (on) => { if (on) { S.cursor = at() + (P.held.shift ? 1 : barLen());  /* Andy 18:15: Shift + Page = a beat */ if (S.playing) play(null, secAt(S.cursor)); draw(); updateHdr(); } },
     55: (on) => { if (!on) return; const o = ((S.qs && S.qs.order) || []), i = o.indexOf(S.song); goSong(o[i > 0 ? i - 1 : 0]); },
     54: (on) => { if (!on) return; const o = ((S.qs && S.qs.order) || []), i = o.indexOf(S.song); goSong(o[i + 1] || o[0]); },
     3: (on) => { if (!on) return; const t = performance.now(); P.taps = (P.taps || []).filter((x) => t - x < 3000).concat([t]); if (P.taps.length < 4) return;
