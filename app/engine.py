@@ -4669,3 +4669,77 @@ def undo_remove(stamp: str) -> dict:
                     tt.append(x["tray"]); _save_tray(tt)
     f.rename(f.with_name(f.name + ".undone"))
     return {"ok": True, "files": back, "songs": len(log["songs"])}
+
+
+# ---------- The One by Andy's 14 Dec rule (lab: scored next to today's finder, not used by the batch) ----------
+ONE_RULE = {"bars": 4, "tempo": 0.05, "steady": 0.10, "kick": 0.5, "bass": 0.4, "drums": 0.3, "main": 0.6,
+            "time": 0.75, "on": 0.4, "pulse": 0.5}
+
+
+def _in_tempo(b, k, n, T, R=ONE_RULE) -> bool:
+    """Beats k..k+n keep time near the song's main tempo: their median gap is within 5% of the main beat (or of half
+    or double it), and their gaps are steady (within 10% of their own median)."""
+    import numpy as np
+    g = np.diff(b[k:k + n + 1])
+    if len(g) < n:
+        return False
+    p = float(np.median(g))
+    if not any(abs(p / (T * q) - 1) <= R["tempo"] for q in (0.5, 1.0, 2.0)):
+        return False
+    return float(np.mean(np.abs(g / p - 1) <= R["steady"])) >= 0.8
+
+
+def one_by_rule(s, b, d) -> float | None:
+    """Andy 2026-12-14 17:15-17:31 (thread "Simplify the finders' rules"): The One is the first 1 after the Intro
+    where EITHER the full band's main groove comes in (kick and bass, 4+ bars, not a lighter warm-up) OR the lead
+    vocal comes in over something keeping time (drums, bass, keys or guitar chords) for 4+ bars; whichever comes
+    first, with that stretch within 5% of the song's main tempo (half or double counts the same)."""
+    import numpy as np
+    R = ONE_RULE
+    b = np.asarray(b, float)
+    if len(b) < 24:
+        return None
+    N = bar_len(s)
+    n = R["bars"] * N
+    T = float(np.median(np.diff(b)))
+    L = _beat_levels(s, b)
+    K, D, B, O = (np.asarray(L[k], float) for k in ("kick", "drm", "bass", "other"))
+    di = sorted({int(np.argmin(abs(b - x))) for x in d})
+    nb = (len(K) // N) * N
+    kit_bar = [float(D[i:i + N].mean()) for i in range(0, nb, N)]
+    bass_bar = [float(B[i:i + N].mean()) for i in range(0, nb, N)]
+    kit_med = float(np.median(kit_bar)) if kit_bar else 0.0
+    bass_med = float(np.median(bass_bar)) if bass_bar else 0.0
+
+    def band_groove(k):  # the full band's main groove: kick and bass in every bar, at the song's usual weight
+        if k + n > len(K):
+            return False
+        for j in range(R["bars"]):
+            c = slice(k + N * j, k + N * j + N)
+            if K[c].max() < R["kick"] or B[c].max() < R["bass"] or D[c].mean() < R["drums"]:
+                return False
+        return float(D[k:k + n].mean()) >= R["main"] * kit_med and float(B[k:k + n].mean()) >= R["main"] * bass_med
+
+    def keeps_time(k):  # something under the voice keeps time: drums, or a pumping bass / keys / guitar
+        if k + n > len(K):
+            return False
+        if float(np.mean(K[k:k + n] >= R["on"])) >= R["time"] or float(np.mean(D[k:k + n] >= R["on"])) >= R["time"]:
+            return True
+        for key, tag, band in (("bass", "ton", (20, 150)), ("other", "ton", (150, 8000))):
+            f = stem_path(s, tag)
+            lv = B if key == "bass" else O
+            if f and float(np.mean(lv[k:k + n] >= R["on"])) >= R["time"] and _pulse_share(f, b, k, n, band) >= R["pulse"]:
+                return True
+        return False
+    band_k = next((k for k in di if band_groove(k) and _in_tempo(b, k, n, T)), None)
+    vox_k = None
+    try:
+        v = vocal_drop(s, b, d)
+    except Exception:  # noqa: BLE001
+        v = None
+    if v is not None:
+        k0 = int(np.argmin(abs(b - v)))
+        if keeps_time(k0) and _in_tempo(b, k0, n, T):
+            vox_k = k0
+    ks = [k for k in (band_k, vox_k) if k is not None]
+    return float(b[min(ks)]) if ks else None

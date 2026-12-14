@@ -253,7 +253,7 @@ def _one_finders(s, b, d, t):
     one = E.place_one(s, b, d)
     seen = one["seen"]
     return {"today": one["t"], "groove": seen.get("groove"), "band entry": seen.get("density"),
-            "singer": seen.get("vocal"), "vote": one["voted"]}
+            "singer": seen.get("vocal"), "vote": one["voted"], "rule 14 Dec": E.one_by_rule(s, b, d)}
 
 
 def _next_finders(s, b, d, t):
