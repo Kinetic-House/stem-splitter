@@ -57,6 +57,7 @@ main{padding:18px 26px;overflow:auto;display:flex;flex-direction:column;gap:14px
  <section class="step active" style="outline:0"><h2>The main 2-bar groove <small>click a step: off → hit → accent. Drag across steps to select, then right-click for triplets. It repeats across the loop.</small></h2>
   <canvas id="wave" aria-label="The loop with the Kick, Snare and Hat pattern. Click a step to turn it on or off; click the waveform to play from there"></canvas>
   <div class="legend"><span><i style="border:2px solid #ffa529"></i>my guess</span><span><i style="background:#ffa529"></i>hit</span><span><i style="background:#ffd27a"></i>accent</span><span><i style="background:#352c44"></i>triplet beat</span><span>Anything off the main groove counts as a fill or accent.</span></div>
+  <div class="ctl"><span class="lab">Starting guess:</span><span class="sw amber" id="gsrc" role="group" aria-label="Starting guess"><button data-v="sorter">My sorter</button><button data-v="adtof">ADTOF</button><button data-v="lars">LarsNet</button></span></div>
   <div class="ctl"><button class="tb" id="ok">My guess looks right</button><button class="tb" id="trip">Triplet feel</button>
    <button class="tb" id="ck">Clear kick</button><button class="tb" id="cs">Clear snare</button><button class="tb" id="ch">Clear hat</button><button class="tb" id="undo">↶ Undo</button></div>
   <div class="ctl"><span class="lab">On 2 and 4:</span><span class="sw amber" id="bb"></span></div>
@@ -91,7 +92,8 @@ function region(s = S_()) {
 }
 // 4 steps per beat, or 3 with triplet feel (the 4th is hidden, width 0); the pattern is 2 bars = 32 slots and repeats
 function slots(r) { const o = []; for (let k = 0; k < 32; k++) { const a = r.beats[k], bl = r.beats[k + 1] - a; if (r.trip[k % 8]) { for (let j = 0; j < 3; j++) o.push([a + j * bl / 3, bl / 3]); o.push([a + bl, 0]); } else for (let j = 0; j < 4; j++) o.push([a + j * bl / 4, bl / 4]); } return o; }
-function guessPat(s, row) { const r = region(s), g = s["g_" + row], n = Array(32).fill(0);
+const GS = { sorter: "g_", adtof: "ga_", lars: "gl_" }; let gsrc = localStorage.getItem("drum-groove-src") || "adtof";
+function guessPat(s, row, src = gsrc) { const r = region(s), g = s[GS[src] + row] || [], n = Array(32).fill(0);
   slots(r).forEach(([t, d], k) => { if (d && g.some(x => Math.abs(x - t) <= Math.min(.04, d / 2))) n[k % 32]++; }); return n.map(c => c >= 2 ? 1 : 0); }
 const pat = (s, row) => (A(s).pat || {})[row] || guessPat(s, row);
 const mine = (s, row) => !!(A(s).pat || {})[row] || !!A(s).ok;
@@ -101,7 +103,7 @@ const bars2 = (v, tr) => [0, 1].map(b => v.slice(16 * b, 16 * b + 16).filter((_,
 const out = () => SONGS.map(s => { const a = A(s), r = region(s), o = off(s);
   return { song: s.song, done: !!a.done, loop_start: +r.start.toFixed(3), loop_end: +r.end.toFixed(3), one_moved_beats: o.beat, one_moved_ms: o.ms,
     triplet_beats: r.trip.map((x, q) => x ? ((q >> 2) + 1) + "." + ((q & 3) + 1) : null).filter(Boolean), backbeat: a.bb ?? null, kit: a.kit ?? null, feel: [a.f1, a.f2].filter(Boolean), guess_looks_right: !!a.ok, note: a.note || "",
-    groove: Object.fromEntries(ROWS.map(row => [row, { checked: mine(s, row), bars: bars2(pat(s, row), r.trip), guess: bars2(guessPat(s, row), r.trip) }])) }; })
+    guess_shown: gsrc, groove: Object.fromEntries(ROWS.map(row => [row, { checked: mine(s, row), bars: bars2(pat(s, row), r.trip), guess: Object.fromEntries(Object.keys(GS).map(m => [m, bars2(guessPat(s, row, m), r.trip)])) }])) }; })
   .filter(x => x.note || x.done || x.backbeat || x.kit || x.guess_looks_right || x.groove.kick.checked || x.groove.snare.checked || x.groove.hat.checked || x.one_moved_beats || x.one_moved_ms);
 const json = () => JSON.stringify({ note: "groove: the main 2-bar pattern, 0 off, 1 hit, 2 accent; 4 steps a beat, 3 in triplet_beats (bar.beat). Hits off this pattern count as fills or accents", songs: out() }, null, 1);
 async function autosave() {
@@ -145,6 +147,7 @@ function render() {
   $("ok").textContent = a.ok ? "✓ Guess marked right" : "My guess looks right"; $("ok").classList.toggle("go", !!a.ok);
   const allT = region().trip.every(Boolean); $("trip").textContent = allT ? "✓ Triplet feel" : "Triplet feel"; $("trip").classList.toggle("go", allT); $("undo").disabled = !undo.length;
   if (document.activeElement !== $("note")) $("note").value = a.note || "";
+  [...$("gsrc").children].forEach(x => x.classList.toggle("on", x.dataset.v === gsrc));
   $("next").textContent = i === SONGS.length - 1 ? "Done ✓" : "Done, next song ▶";
   $("songs").innerHTML = SONGS.map((x, k) => `<button class="song${k === i ? " cur" : ""}${A(x).done ? " done" : ""}" data-k="${k}"><span class="tk">${A(x).done ? "✓" : ""}</span><span class="nm">${esc(x.song.replace(/^[A-G][#b]?m? - [\d.]+ - /, ""))}</span>${A(x).note ? '<span title="Has a note" style="color:#ffa529;margin-left:4px">✎</span>' : ""}</button>`).join("");
   draw();
@@ -234,7 +237,7 @@ $("trip").onclick = () => setTrip([0, 1, 2, 3, 4, 5, 6, 7], !region().trip.every
 $("undo").onclick = () => { if (!undo.length) return; const v = JSON.parse(undo.pop()); setA({ pat: v.pat || undefined, trip: v.trip, ok: v.ok }); render(); };
 const clearRow = row => { snapshot(); const p = ensure(); p[row] = Array(32).fill(0); setA({ pat: p }); render(); };
 $("ck").onclick = () => clearRow("kick"); $("cs").onclick = () => clearRow("snare"); $("ch").onclick = () => clearRow("hat");
-$("ok").onclick = () => { snapshot(); setA({ ok: !A().ok }); render(); };
+$("ok").onclick = () => { snapshot(); setA(A().ok ? { ok: false } : { ok: true, pat: ensure() }); render(); };   // "looks right" keeps the guess it saw
 $("play").onclick = () => au.paused ? play() : au.pause();
 $("sd").onclick = () => { full = false; setSrc(); render(); }; $("sf").onclick = () => { full = true; setSrc(); render(); };
 $("con").onclick = () => { clicks = true; ac ||= new AudioContext(); ac.resume(); render(); }; $("coff").onclick = () => { clicks = false; render(); };
@@ -246,6 +249,7 @@ pick("bb", "bb"); pick("kit", "kit"); pick("f1", "f1"); pick("f2", "f2");
 function go(n) { if (n < 0 || n >= SONGS.length) return; au.pause(); i = n; undo.length = 0; sel = null; hideMenu(); setSrc(); render(); }
 $("note").onchange = () => render();
 $("note").oninput = () => { st["g " + S_().song] = { ...A(), note: $("note").value }; clearTimeout($("note").t); $("note").t = setTimeout(store, 400); };
+$("gsrc").onclick = e => { const b = e.target.closest("button"); if (!b) return; gsrc = b.dataset.v; localStorage.setItem("drum-groove-src", gsrc); render(); };   // changes only the faint guess, never saved grooves
 $("prev").onclick = () => go(i - 1);
 $("next").onclick = () => { setA({ done: true }); const nx = SONGS.findIndex((x, k) => k > i && !A(x).done); if (nx >= 0) go(nx); else if (i < SONGS.length - 1) go(i + 1); else render(); };
 $("songs").onclick = e => { const b = e.target.closest(".song"); if (b) go(+b.dataset.k); };
@@ -257,6 +261,8 @@ $("auto").onclick = async () => {
 // Space plays / stops; caught before any focused button sees it, and never scrolls
 document.addEventListener("keydown", e => { if (e.key === " " && !e.target.closest("textarea,input") && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); e.stopPropagation(); if (!e.repeat) $("play").onclick(); } }, true);
 document.addEventListener("keyup", e => { if (e.key === " " && !e.target.closest("textarea,input")) { e.preventDefault(); e.stopPropagation(); } }, true);
+// an older "looks right" with no saved groove meant the sorter guess: keep that, so switching the guess can't change it
+SONGS.forEach(s => { const a = A(s); if (a.ok && !a.pat) st["g " + s.song] = { ...a, pat: Object.fromEntries(ROWS.map(r => [r, guessPat(s, r, "sorter")])) }; });
 const first = SONGS.findIndex(x => !A(x).done); go(first >= 0 ? first : 0);
 }
 </script>
