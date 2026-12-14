@@ -2770,13 +2770,13 @@ function tfMenu(b) { const m = $('#ctx'), cur = tfCur(), l = tfList(), all = [];
   const r = b.getBoundingClientRect(); m.style.left = r.left + 'px'; m.style.top = r.bottom + 4 + 'px'; m.style.display = 'block';
   m.onclick = (e) => { const t = e.target.closest('[data-tf]'); if (!t) return; m.style.display = 'none'; m.onclick = null; const [mu, f] = t.dataset.tf.split('|'); tfPick({ mult: +mu, feel: f }); }; }
 let tfTaps = [];
-function tfTap() { if (!S.info) return; const t = performance.now(); tfTaps = tfTaps.filter((x) => t - x < 3000).concat([t]); if (tfTaps.length < 4) return toast(`Tap ${tfTaps.length}…`, 800);
+function tfTap() { if (!S.info) return; const t = performance.now(); if (tfTaps.length && t - tfTaps[tfTaps.length - 1] > 2000) tfTaps = []; tfTaps = tfTaps.slice(-8).concat([t]);  /* a 2 s gap starts over, so slow half-time taps count */ if (tfTaps.length < 4) return toast(`Tap ${tfTaps.length}…`, 800);
   const bpm = 60000 / ((tfTaps[tfTaps.length - 1] - tfTaps[0]) / (tfTaps.length - 1)), b = tfBase(), raw = tfRaw() / b.mult;
   const mult = [0.5, 1, 2].map((m) => m * b.mult).filter((m) => m >= 0.5 && m <= 2).sort((p, q) => Math.abs(Math.log(bpm / (raw * p))) - Math.abs(Math.log(bpm / (raw * q))))[0];
   if (tfSame({ mult, feel: tfCur().feel }, tfCur())) return toast(`Tapped ${bpm.toFixed(0)} BPM: matches ${tfLabel(tfCur())}`, 2500);
   tfPick({ mult, feel: tfCur().feel }); }
 addEventListener('keydown', (e) => { if (e.key !== 't' || e.metaKey || e.ctrlKey || e.altKey || !S.info || e.target.matches('input,select,textarea')) return; e.preventDefault(); tfTap(); });
-function revertSong() { if (S.tf) { tfClear(); buildTrack(); draw(); updateHdr(); if (typeof PUSH !== 'undefined') PUSH.leds(); return toast('Back to ' + tfLabel(tfBase())); } if (S.song && confirm('Throw away the unsaved changes to this song?')) { S.dirty = false; openSong(S.song, true); } };
+function revertSong() { if (!S.tf && !S.dirty) return toast('Nothing to revert.'); if (S.tf) { tfClear(); buildTrack(); draw(); updateHdr(); if (typeof PUSH !== 'undefined') PUSH.leds(); return toast('Back to ' + tfLabel(tfBase())); } if (S.song && confirm('Throw away the unsaved changes to this song?')) { S.dirty = false; openSong(S.song, true); } };
 addEventListener('click', (ev) => { if (ev.target.closest('#savebtn')) confirmSave(); });
 document.addEventListener('click', async (e) => {
   const btn = e.target.closest('#nextbtn'); if (!btn || !S.song) return;
@@ -2992,10 +2992,7 @@ const PUSH = (() => {
     63: (on) => { if (on && P.held.one) return moveOne(+(P.held.shift ? 1 : barLen())); if (on && P.held.pick) return movePick(+(P.held.shift ? 1 : barLen())); if (on) { S.cursor = at() + (P.held.shift ? 1 : barLen());  /* Andy 18:15: Shift + Page = a beat */ if (S.playing) play(null, secAt(S.cursor)); draw(); updateHdr(); } },
     55: (on) => { if (!on) return; const o = ((S.qs && S.qs.order) || []), i = o.indexOf(S.song); goSong(o[i > 0 ? i - 1 : 0]); },
     54: (on) => { if (!on) return; const o = ((S.qs && S.qs.order) || []), i = o.indexOf(S.song); goSong(o[i + 1] || o[0]); },
-    3: (on) => { if (!on) return; return P.held.shift ? tfStep(1) : tfTap();  // Andy 18:38: Tap Tempo = tap; Shift + Tap = next tempo + feel option
-      const t = performance.now(); P.taps = (P.taps || []).filter((x) => t - x < 3000).concat([t]); if (P.taps.length < 4) return;
-      const d = (P.taps[P.taps.length - 1] - P.taps[0]) / (P.taps.length - 1), bpm = 60000 / d, song = S.info && S.info.bpm; const r = song ? bpm / song : 1;
-      toast(`Tapped ${bpm.toFixed(1)} BPM${song ? ` · song ${(+song).toFixed(1)}${r > 1.6 ? ' · try ×2' : r < 0.65 ? ' · try ÷2' : ''}` : ''}`, 3000); },
+    3: (on) => { if (!on) return; return P.held.shift ? tfStep(1) : tfTap(); },  // Andy 18:38: Tap Tempo = tap; Shift + Tap = next tempo + feel option
     116: (on) => on && quantizeMarkers(),
     117: (on) => { if (!on) return; const x = selected(); if (!x || x.kind !== 'region' || x.id[0] !== 'L') return toast('Pick a loop first.'); undoMark(); const i = +x.id.slice(1), ls = loopsNow().slice(); ls[i] = { ...ls[i], bars: (+ls[i].bars || 8) * 2 }; setLoops(ls); redraw(); toast(`Loop is ${ls[i].bars} bars`); },
     111: (on) => { if (!on) return; const l = $('#lib'); if (l) l.style.display = l.style.display === 'none' ? '' : 'none'; },
