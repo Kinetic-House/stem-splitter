@@ -3000,6 +3000,10 @@ const PUSH = (() => {
     if ((k === 0x90 || k === 0x80) && a >= 36 && a <= 99) { const on = k === 0x90 && b > 0, i = a - 36, r = 7 - Math.floor(i / 8), c = i % 8; padDown(r, c, on); if (on) press(r, c); else release(r, c); renderPads(); return; }
     if (k === 0x90 && a === 5 && b > 0) { const n = nearestWarp(); if (n >= 0) { S.sel = 'w' + n; draw(); } return; }  // touching knob 6 grabs the nearest warp marker
     if (k === 0xb0) { if (a >= 71 && a <= 78) return knob(a - 71, b); if (a === 79) return master(b); const f = ACT[a]; if (f) { f(b > 0); renderPads(); } return; }
+    if (k === 0xe0 && S.full && P.held.shift) { const v = ((b << 7) | a) / 16383, now = performance.now();  // Andy 18:18: Shift + touch strip zooms in/out around the playhead (slide up = in)
+      if (P.tsLast == null || now - P.tsT > 250) P.tsLast = v; const dv = v - P.tsLast; P.tsLast = v; P.tsT = now; if (!dv) return;
+      const sp = Math.max(1, S.span * Math.pow(2, -dv * 6)), ph = S.playing && S.playBeat != null ? S.playBeat : (S.cursor ?? S.p0 + S.span / 2);
+      const f = ph >= S.p0 && ph <= S.p0 + S.span ? (ph - S.p0) / S.span : 0.5; S.followPaused = false; zoomTo(ph - f * sp, sp); return; }
     if (k === 0xe0 && S.full) { const v = ((b << 7) | a) / 16383; S.cursor = S.p0 + v * S.span; if (S.playing) play(null, secAt(S.cursor)); draw(); updateHdr(); }  // touch strip scrubs
   }
   // ----- lights: our colours go into Push 2's palette (sysex), pads then light by palette index -----
