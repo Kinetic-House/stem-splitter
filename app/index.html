@@ -271,7 +271,7 @@ const api = async (path, body) => {
   return j;
 };
 let toastT = 0;
-function toast(msg, ms = 4000) { if (S.partNo && Date.now() - S.partNo < 30 && !/^Intro is always/.test(msg)) return; const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => (t.style.display = 'none'), ms); }
+function toast(msg, ms = 4000) { if (S.partNo && !/^Intro is always/.test(msg)) return;  /* a refused part change: the caller toast stays quiet */ const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => (t.style.display = 'none'), ms); }
 
 const LABC = { drop: '#111111', intro: '#f0f0f0', pickup: '#6e6e6e', section: '#efe3a0' }; // warp marker label colours (Andy 2026-12-11)
 // song parts (Andy 2026-12-13 18:23-18:58): every part start gets a named tab; the part after The One is the Section
@@ -434,7 +434,7 @@ function toggleStemStart(t, lab) { if (isLocked()) return toast('This song is lo
   S.edit.from = fr; S.edit.starts = st; S.dirty = true; draw(); renderStemCol(); updateHdr(); }
 function partLabels(ps) { const n = {}; return ps.map((p) => { n[p.name] = (n[p.name] || 0) + 1; return p.name === 'Intro' ? p.name : `${p.name} ${n[p.name]}`; }); }
 function setParts(ps) { ps = ps.slice().sort((a, b) => a.b - b.b);
-  if (ps.some((p, i) => p.name === 'Intro' && i > 0)) { toast('Intro is always the first part: other parts can come in any order after it.', 2200); S.partNo = Date.now(); if (S.undo && S.undo.length) S.undo.pop(); return false; }  // Andy 2026-12-14 00:34 local
+  if (ps.some((p, i) => p.name === 'Intro' && i > 0)) { toast('Intro is always the first part: other parts can come in any order after it.', 2200); S.partNo = true; setTimeout(() => { S.partNo = false; }, 0); if (S.undo && S.undo.length) S.undo.pop(); return false; }  // Andy 2026-12-14 00:34 local
   S.edit.parts = ps; S.dirty = true; syncIntro(ps);
   const nx = ps.find((p) => p.b > 0); if (nx && S.warp) { const cur = M().section; if (!cur || Math.abs(+cur[0] - nx.b) > 0.01) S.edit.section = [nx.b, secAt(nx.b)]; }  // the part after The One pins the grid (old Section)
   draw(); updateHdr(); }
