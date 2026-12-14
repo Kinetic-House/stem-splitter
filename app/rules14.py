@@ -249,3 +249,54 @@ if __name__ == "__main__":
     up = np.roll(h.reshape(12, 2), 2, axis=0).ravel()  # the same, a tone up
     assert np.allclose(_chords_any_key(h), _chords_any_key(up))
     print("ok")
+
+
+# ---------- The One by main groove (Andy 2026-12-14 19:41): the first bar where the song's main groove starts. An intro
+# counts when it plays the same pattern (any players) at a tempo close to what follows. ----------
+MAIN = {"theta": 0.7, "bars": 4, "tempo": 0.05, "full_pct": 60, "sound": -30.0}
+
+
+def _bar_shapes(s, b, d):
+    """Per grid bar: (start, 16th-note pattern of drums + band with each stem's mean taken out so any player counts,
+    fullness in dB, beat index). From parts.bar_features (cached)."""
+    import parts as PT
+    F = PT.bar_features(s, b, float(d[0]) if len(d) else float(b[0]))
+    if F is None:
+        return []
+    P = np.asarray(F["pat"], float)
+    k = int(F["N"]) * 4
+    parts = [P[:, q:q + k] for q in range(0, P.shape[1], k)]
+    V = np.concatenate([x - x.mean(axis=1, keepdims=True) for x in parts], axis=1)
+    V /= np.linalg.norm(V, axis=1, keepdims=True) + 1e-9
+    full = np.mean([F[x][:len(V)] for x in ("lv_drm", "lv_ton") if x in F], axis=0)
+    t = np.asarray(F["t"], float)
+    return [(float(t[q]), V[q], float(full[q]), int(np.argmin(abs(b - t[q])))) for q in range(len(V))]
+
+
+def one_main(s, b, d, theta=None, why=None, drop_db=None):
+    """The first grid 1 whose next MAIN['bars'] bars, averaged, are shaped like the song's main groove (its fullest
+    bars) at its tempo and no more than drop_db quieter than it. None when nothing matches."""
+    th = MAIN["theta"] if theta is None else theta
+    dd = MAIN.get("drop_db", 10.0) if drop_db is None else drop_db
+    b = np.asarray(b, float)
+    B = _bar_shapes(s, b, np.asarray(d, float))
+    W = MAIN["bars"]
+    if len(B) < W * 2:
+        return None
+    full = np.array([x[2] for x in B])
+    big = full >= np.percentile(full, MAIN["full_pct"])
+    V = np.array([x[1] for x in B])
+    main = V[big].mean(axis=0); main /= np.linalg.norm(main) or 1
+    f_main = float(np.median(full[big]))
+    ibi = np.diff(b); n = E.bar_len(s)
+    t_main = np.median(np.concatenate([ibi[x[3]:x[3] + n] for x, k in zip(B, big) if k]))
+    for k in range(len(B) - W + 1):
+        w = V[k:k + W].mean(axis=0)
+        c = float(w @ main / (np.linalg.norm(w) or 1))
+        if c >= th and full[k:k + W].mean() >= f_main - dd:
+            i0, i1 = B[k][3], B[k + W - 1][3] + n
+            if abs(np.median(ibi[i0:i1]) / t_main - 1) <= MAIN["tempo"]:
+                if why is not None:
+                    why.update(corr=c, bar=k)
+                return float(B[k][0])
+    return None

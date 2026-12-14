@@ -251,9 +251,10 @@ def _beat(b, t):
 
 def _one_finders(s, b, d, t):
     one = E.place_one(s, b, d)
+    import rules14 as R14
     seen = one["seen"]
     return {"today": one["t"], "groove": seen.get("groove"), "band entry": seen.get("density"),
-            "singer": seen.get("vocal"), "vote": one["voted"], "rule 14 Dec": E.one_by_rule(s, b, d)}
+            "singer": seen.get("vocal"), "vote": one["voted"], "rule 14 Dec": E.one_by_rule(s, b, d), **{f"main groove {th} {dd}dB": R14.one_main(s, b, d, th, drop_db=dd) for th in (0.4, 0.6, 0.8) for dd in (3, 6, 10)}}
 
 
 def _next_finders(s, b, d, t):
