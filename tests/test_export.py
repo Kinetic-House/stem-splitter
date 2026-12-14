@@ -1,0 +1,85 @@
+"""Export (ADR 0088): the guard, a whole export (stems renamed, full song to (ful), tray and renamed.json kept in step)
+and undo_export putting every file back, on a pretend library."""
+import importlib
+import os
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+APP = Path(__file__).resolve().parents[1] / "app"
+sys.path.insert(0, str(APP))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_notebook import song_audio, write  # noqa: E402
+
+
+@pytest.fixture
+def lib(tmp_path, monkeypatch):
+    root = tmp_path / "Music Stems"
+    folder = root / "Motown"
+    monkeypatch.setenv("STEMAPP_ROOT", str(root))
+    monkeypatch.setenv("STEMAPP_STATE", str(tmp_path / "state"))
+    monkeypatch.setenv("STEMAPP_UNDO", str(tmp_path / "undo"))
+    monkeypatch.delenv("STEMAPP_NOTEBOOKS", raising=False)
+    import notebook
+    importlib.reload(notebook)
+    import engine as E
+    monkeypatch.setattr(E, "ROOT", root)
+    monkeypatch.setattr(E, "STATE", tmp_path / "state")
+    (tmp_path / "state").mkdir()
+    import app_steps
+    monkeypatch.setattr(app_steps, "STATE", tmp_path / "undo")
+    import export
+    importlib.reload(export)
+    songs = []
+    for i, name in enumerate(("Marvin Gaye - What's Going On - E", "Al Green - Love and Happiness - G#m")):
+        s = write(folder / f"{name}.flac", song_audio(i, secs=4))
+        for tag in ("drm", "ton", "vox"):
+            write(folder / "Stems" / f"{name} ({tag}).flac", song_audio(i + 5, secs=4))
+        songs.append(s)
+    rels = [E.path_to_rel(s) for s in songs]
+    E._write(E.STATE / "tray.json", [{"rel": r, "name": Path(r).name, "st": "done", "steps": {}} for r in rels])
+    return E, export, folder, rels
+
+
+def files(folder):
+    return sorted(str(p.relative_to(folder)) for p in folder.rglob("*") if p.is_file())
+
+
+def test_export_refuses_without_songs(lib):
+    E, X, folder, rels = lib
+    before = files(folder)
+    for empty in (None, []):
+        with pytest.raises(ValueError, match="nothing was renamed"):
+            X.start_export({}, empty)
+    assert files(folder) == before
+
+
+def run(E, X, rels, answers=None):
+    X.start_export(answers or {}, rels)
+    for _ in range(200):
+        if not E.JOB["running"]:
+            break
+        time.sleep(0.05)
+    assert not E.JOB["running"] and not E.JOB["error"], E.JOB["error"]
+
+
+def test_export_then_undo_puts_everything_back(lib):
+    E, X, folder, rels = lib
+    before = files(folder)
+    plan = X.export_plan(rels[:1], {})
+    assert {Path(p["to"]).name for p in plan} == {f"x_E Marvin Gaye - What's Going On ({t}).flac" for t in ("drm", "ton", "vox")}
+    run(E, X, rels[:1])  # only the song handed in
+    after = files(folder)
+    assert "Motown/Marvin Gaye - What's Going On - E (ful).flac" not in after  # rel is under the root
+    assert "Marvin Gaye - What's Going On - E (ful).flac" in after
+    assert "Al Green - Love and Happiness - G#m.flac" in after and "Stems/Al Green - Love and Happiness - G#m (drm).flac" in after
+    t = {x["rel"]: x for x in E.tray()}
+    ful_rel = rels[0].replace(" - E.flac", " - E (ful).flac")
+    assert t[ful_rel]["exported"] and not t[rels[1]].get("exported")
+    stamp = sorted((E.STATE / "exports").glob("export-*.json"))[0].stem.split("-", 1)[1][:15]
+    r = X.undo_export(stamp)
+    assert r == {"full_songs": 1, "files": 3}
+    assert files(folder) == before
+    assert E.renamed() == {}

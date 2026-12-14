@@ -22,3 +22,4 @@ One file per decision, named `NNNN-short-title.md`. Each records context, the de
 - [0081](0081-question-box-and-learn-tray.md) A cleaner question box (one strip with Confirm, amber only while waiting, "1 of 2", markers are the Drop/Section answer) and an always-open learn tray (listen, teach, Set all, to answer)
 - [0086](0086-one-notebook-per-song.md) One notebook per song on the 4TB (Stem App/Notebooks), found by sound: marks, grid, answers and every change kept; identical copies share; a new copy carries answers only if it lines up
 - [0087](0087-scoreboard-on-andys-answers.md): one scoreboard scores every marker finder on Andy's answers
+- [0088](0088-export-in-its-own-module.md): Export (rename, tags, (ful), undo) in its own module, behind its guard

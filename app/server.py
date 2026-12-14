@@ -159,18 +159,20 @@ class H(BaseHTTPRequestHandler):
             elif u.path == "/api/job/stop":
                 self._json(E.stop_job())
             elif u.path == "/api/export":
-                if not body.get("rels"):
-                    raise ValueError("Export needs the songs to rename (the open folder's); nothing was renamed")
-                E.start_export(body.get("answers", {}), body.get("rels"))
+                import export
+                export.start_export(body.get("answers", {}), body.get("rels"))  # refuses without songs (the guard)
                 self._json({"ok": True})
             elif u.path == "/api/export/preview":  # ADR 0082 item 11: 3 example names before anything is renamed
-                plan = E.export_plan(body.get("rels") or [], body.get("answers") or {})
+                import export
+                plan = export.export_plan(body.get("rels") or [], body.get("answers") or {})
                 ex = [p_ for p_ in plan if Path(p_["from"]).name != Path(p_["to"]).name][:3]
                 self._json({"examples": [{"from": Path(p_["from"]).name, "to": Path(p_["to"]).name} for p_ in ex]})
             elif u.path == "/api/undo-export-stamp":
-                self._json(E.undo_export(body["stamp"]))
+                import export
+                self._json(export.undo_export(body["stamp"]))
             elif u.path == "/api/undo-export":
-                self._json({"restored": E.undo_last_export()})
+                import export
+                self._json({"restored": export.undo_last_export()})
             elif u.path == "/api/song/grid-undo":
                 self._json(E.grid_undo(body["rel"]))
             elif u.path == "/api/song/save":
