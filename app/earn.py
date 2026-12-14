@@ -101,7 +101,14 @@ def guess_now(song) -> dict:
     return {"drop": m.get("drop"), "section": (m["section"][1] if isinstance(m.get("section"), list) else m.get("section")),
             "intro": m.get("intro_time") if m.get("intro") not in (None, "none", "pickup") else None,
             "pickup": m.get("pickup_time"),
-            "fills": [round(float(f["t"]), 3) for f in (m.get("fills") or []) if f.get("by") != "andy" and not f.get("removed") and f.get("t") is not None]}
+            "fills": [_fill_start(f) for f in (m.get("fills") or []) if f.get("by") != "andy" and not f.get("removed") and f.get("t") is not None]}
+
+
+def _fill_start(f) -> float:
+    """A fill's start in seconds. Fills are saved as "t": [start, end]; float() of that list threw, so no guess was
+    kept on any song with a fill and Confirm's scoring was skipped (2026-12-13 to 12-14)."""
+    t = f["t"]
+    return round(float(t[0] if isinstance(t, (list, tuple)) else t), 3)
 
 
 def keep_guess(song):
