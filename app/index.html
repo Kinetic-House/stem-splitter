@@ -2861,11 +2861,11 @@ const PUSH = (() => {
     if (c === 0) return { lab: stem.toUpperCase(), col: TAGC[stem], lit: S.clip === stem, tip: `${stem}: show this stem (FUL = all)` };
     const x = pp[c - 1]; if (!x) return { lab: '', col: '#2a2a2a', lit: true, off: true };
     const li = loopOn(stem, x.i), fl = stem === 'drm' ? fillOn(x.i) : null, labs = partLabels(parts());
-    if (li >= 0) return { lab: (fl ? 'loop+fill' : 'loop'), col: fl ? '#ff2b2b' : TAGC[stem], lit: true, tip: `${stem} loop on ${labs[x.i]}: tap = play it · Record + tap = move it here · Delete + tap = remove` };
-    if (fl) return { lab: 'fill', col: '#f2a0a0', lit: true, tip: `Fill into ${labs[x.i]}: tap = play it · Delete + tap = remove` };
+    if (li >= 0) return { lab: (fl ? 'loop+fill' : 'loop'), col: fl ? '#ff2b2b' : TAGC[stem], lit: true, tip: `${stem} loop on ${labs[x.i]}: tap = play it · Record + tap = move it here · Shift + tap = remove` };
+    if (fl) return { lab: 'fill', col: '#f2a0a0', lit: true, tip: `Fill into ${labs[x.i]}: tap = play it · Shift + tap = remove` };
     const sg = secOn(stem, x.i);
-    if (sg) return { lab: sg.label, col: sg.c, lit: !sg.guess, tip: `${sg.label}${sg.guess ? " (the app's guess)" : ''} on ${labs[x.i]}: tap = play it · Delete + tap = remove` };
-    return { lab: '', col: '#2a2a2a', lit: true, off: true, tip: stem === 'drm' ? `Empty: tap = a drum loop on ${labs[x.i]} (or a fill into it when the playhead is in its last 2 bars before)` : `Empty: tap = a ${stem} loop on ${labs[x.i]}` };
+    if (sg) return { lab: sg.label, col: sg.c, lit: !sg.guess, tip: `${sg.label}${sg.guess ? " (the app's guess)" : ''} on ${labs[x.i]}: tap = play it · Shift + tap = remove` };
+    return { lab: '', col: '#2a2a2a', lit: true, off: true, tip: stem === 'drm' ? `Empty: tap = a drum loop on ${labs[x.i]} · Shift + tap = a fill into it` : `Empty: tap = a ${stem} loop on ${labs[x.i]} · Shift + tap = a drum fill into it` };
   }
   function html() {
     let h = `<div class="phd"><span class="mut">${esc(pushStatus())}</span><button class="tb" id="pushconn" title="Connect Ableton Push 2 over MIDI (Chrome). Press User on the Push to hand it to the app.">${P.out ? 'Reconnect' : 'Connect Push'}</button></div><div class="pgrid">`;
@@ -2878,7 +2878,7 @@ const PUSH = (() => {
     if (!S.info || !S.warp) return toast('Open a song first.');
     // Andy 23:37: Shift + tap a loop/fill pad (right of the stem pads) deletes it (Push Shift, or ⇧-click on screen)
     const shiftDel = r >= 3 && c > 0 && (mods.shift ?? P.held.shift);  // Andy 23:37: also the song's part pads (row 4)
-    const rec = shiftDel ? false : mods.rec ?? P.held.rec, del = shiftDel || (mods.del ?? P.held.del), sel = mods.sel ?? P.held.sel; if (sel) P.selUsed = true;
+    const rec = shiftDel ? false : mods.rec ?? P.held.rec, del = r >= 4 && c > 0 ? shiftDel : shiftDel || (mods.del ?? P.held.del),  /* Andy 18:08: loops and fills come off with Shift + tap only (not Delete) */ sel = mods.sel ?? P.held.sel; if (sel) P.selUsed = true;
     const ps = parts(), labs = partLabels(ps), pp = pageParts();
     if (r <= 1) { const nm = NAMES[r * 8 + c]; if (!nm) return; undoMark();
       if (P.partHeld != null && ps[P.partHeld]) { setParts(ps.map((p, j) => (j === P.partHeld ? { ...p, name: nm, by: 'andy' } : p))); P.renamed = true; return toast(`${labs[P.partHeld]} is now a ${nm}`); }
@@ -2911,9 +2911,7 @@ const PUSH = (() => {
       S.sel = 'rg'; S.selRegion = li >= 0 ? 'L' + li : 'f' + fl.kind; S.selRange = [a, z]; if (!sel) playFrom(a); else { S.cursor = a; draw(); } updateHdr(); return; }
     undoMark();
     const h = at(), pb = x.p.b;
-    if (stem === 'drm' && h < pb && h >= pb - 2 * bl) { const a = Math.max(pb - 2 * bl, Math.floor(h * 2) / 2);  // a fill from the playhead to the part's 1
-      const kind = fillKind(a); S.edit.fills = fillsNow().filter((f) => !(Math.abs(beatAt(+f.t[1]) - pb) < 1.01 && f.by !== 'andy')).concat([{ kind, t: [+secAt(a).toFixed(4), +secAt(pb).toFixed(4)], by: 'andy' }]).sort((p, q) => p.t[0] - q.t[0]);
-      redraw(); return toast(`Fill into ${labs[x.i]} from ${fmtBeat(a)}`); }
+    // Andy 18:08: a plain tap on an empty pad is always a loop (drm = a drum loop); fills only with Shift + tap
     const len = (partEnd(x.i) - pb) / bl, bars = len >= 8 ? 8 : len >= 4 ? 4 : Math.max(1, Math.round(len));
     setLoops(loopsNow().concat([{ b: pb, bars, stem, part: labs[x.i], by: 'andy' }]).sort((p, q) => p.b - q.b || ROWS.indexOf(p.stem) - ROWS.indexOf(q.stem)));
     redraw(); toast(`${stem} loop on ${labs[x.i]} (${bars} bar${bars === 1 ? '' : 's'})`);
