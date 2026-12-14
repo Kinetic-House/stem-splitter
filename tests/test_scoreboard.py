@@ -47,7 +47,8 @@ def test_parts_need_the_name_and_loops_the_same_bars():
     his = {"parts": [{"b": 0, "name": "Verse"}, {"b": 32, "name": "Chorus"}]}
     assert S.score_song("parts", his, [{"b": 0, "name": "Verse"}, {"b": 32, "name": "Bridge"}], B, 4) == (2, 1, 1, 1)
     assert S.score_song("loops", {"loops": [16.0, 96.0]}, [96.0, 16.0], B, 4) == (2, 2, 2, 0)  # no order
-    assert S.score_song("loops", {"loops": [16.0]}, [20.0], B, 4) == (1, 0, 0, 1)
+    assert S.score_song("loops", {"loops": [16.0]}, [20.0], B, 4) == (1, 0, 1, 0)  # a bar late: near only
+    assert S.score_song("loops", {"loops": [16.0]}, [48.0], B, 4) == (1, 0, 0, 0)
 
 
 def test_dry_writes_nothing(tmp_path, monkeypatch):

@@ -347,7 +347,8 @@ def score_song(mk: str, t: dict, guess, b, n: int):
     if mk == "fills":
         return _score_list(t["fills"], guess or [], _tol(b), beat * n * 1.05)
     if mk == "loops":
-        return _score_list(t["loops"], guess or [], 0.5, n * 1.05)
+        u, r, near, _ = _score_list(t["loops"], guess or [], 0.5, n * 1.05)
+        return u, r, near, 0  # a second good loop he didn't pick isn't wrong (his loops are just good ones)
     raise KeyError(mk)
 
 
