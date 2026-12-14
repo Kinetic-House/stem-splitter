@@ -2307,12 +2307,39 @@ def part_times(song: Path) -> list | None:
     return [float(np.interp(float(p["b"]), mb, ms)) for p in ps if float(p["b"]) > 0]
 
 
+def _rename_outros(s: Path, m: dict) -> list:
+    """Andy 2026-12-14 00:21 local: no Outro part type any more; an old Outro becomes Chorus when it's sung, else
+    Instrumental (vocal level per bar from parts.bar_features; no vocal stem = Instrumental). Saved once, history kept."""
+    import parts as PT
+    ps = [dict(p) for p in m["parts"]]
+    N = bar_len(s)
+    B = None
+    try:
+        b, _, _ = beats_for(s)
+        B = PT.bar_features(s, b, float(m["drop"])) if m.get("drop") is not None else None
+    except Exception:  # noqa: BLE001
+        B = None
+    vox = B.get("vox") if B else None
+    for i, p in enumerate(ps):
+        if p.get("name") != "Outro":
+            continue
+        a = int(B["drop"] + round(float(p["b"]) / N)) if B else 0
+        z = int(B["drop"] + round(float(ps[i + 1]["b"]) / N)) if B and i + 1 < len(ps) else (len(vox) if vox is not None else 0)
+        sung = vox is not None and z > a and float((vox[max(0, a):z] >= PT.SUNG).mean()) >= 0.5
+        p["name"] = "Chorus" if sung else "Instrumental"
+    with LOCK:
+        _nb().update(s, by="app", why="parts: old Outro renamed", parts=ps)
+    return ps
+
+
 def song_parts(rel: str, again: bool = False) -> dict:
     """The song's parts (Andy 18:23-18:58): his own when he set them, else the app's guess (worked out once, kept in
     marks "parts" as [{b: beats from the 1.1.1, name}], and kept as the app's guess for scoring)."""
     s = rel_to_path(rel)
     m = mark_of(s)
     if m.get("parts") is not None and not again:
+        if any(p.get("name") == "Outro" for p in m["parts"]):
+            m["parts"] = _rename_outros(s, m)
         return {"parts": m["parts"], "by": "andy" if m.get("parts_by_andy") else "app"}
     if m.get("drop") is None or not has_warp(s):
         return {"parts": [], "by": None}

@@ -305,7 +305,7 @@ def _score_parts(truth: list, guess: list, n: int):
     right = near = 0
     left = list(guess)
     for p in truth:
-        c = [q for q in left if q["name"] == p["name"]]
+        c = [q for q in left if q["name"] == p["name"] or (p["name"] == "Outro" and q["name"] in ("Chorus", "Instrumental"))]  # an old Outro answer (no Outro type since 2026-12-14)
         if not c:
             continue
         q = min(c, key=lambda q: abs(q["b"] - p["b"]))

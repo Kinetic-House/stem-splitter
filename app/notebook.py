@@ -25,6 +25,7 @@ A path the index has never seen, with no size match, has no notebook yet: reads 
 """
 from __future__ import annotations
 
+import re
 import base64
 import copy
 import hashlib
@@ -270,7 +271,7 @@ def read(song: Path) -> dict:
     if not sid:
         return {}
     with _LOCK:
-        return copy.deepcopy(_load(sid)["marks"])
+        return normalize(copy.deepcopy(_load(sid)["marks"]))  # old names read the new way (nothing on disk changes)
 
 
 def doc(song: Path) -> dict | None:
@@ -278,7 +279,11 @@ def doc(song: Path) -> dict | None:
     if not sid:
         return None
     with _LOCK:
-        return copy.deepcopy(_load(sid)) if _doc_file(sid).exists() or sid in _DOCS else None
+        if not (_doc_file(sid).exists() or sid in _DOCS):
+            return None
+        d = copy.deepcopy(_load(sid))
+        d["marks"] = normalize(d.get("marks") or {})
+        return d
 
 
 def _open_for_write(song: Path) -> dict:
@@ -565,9 +570,20 @@ def relink(paths, progress=None) -> dict:
 
 
 # ---------- old answers read the new way (each rule change is converted here, once) ----------
+# Andy 2026-12-14 00:19 local: 8 part types (Intro, Verse, Pre, Chorus, Post, Bridge, Instrumental, Break); an old Outro is renamed by
+# engine.song_parts when the song opens (Chorus if sung, else Instrumental: it needs the audio).
+OLD_PART_NAMES = (("Pre-chorus", "Pre"), ("Post-chorus", "Post"), ("Build-up", "Pre"), ("Breakdown", "Break"), ("Groove A", "Instrumental"),
+                  ("Groove B", "Instrumental"), ("Groove C", "Instrumental"))
+
+
 def pre_name(v):
-    """Andy 2026-12-13 23:21: "Pre-chorus" is called "Pre" across the whole app (old saved names read as Pre)."""
-    return v.replace("Pre-chorus", "Pre") if isinstance(v, str) else v
+    """Andy 2026-12-13 23:21: "Pre-chorus" is called "Pre" across the whole app (old saved names read as Pre).
+    2026-12-14: Post-chorus reads as Post, Build-up as Pre, Breakdown as Break, Groove A/B/C as Instrumental."""
+    if not isinstance(v, str):
+        return v
+    for a, b in OLD_PART_NAMES:
+        v = re.sub(r"(?<![\w-])" + re.escape(a) + r"(?![\w-])", b, v)
+    return v
 
 
 def normalize(e: dict) -> dict:

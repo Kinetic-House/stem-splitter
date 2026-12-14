@@ -9,8 +9,10 @@ follow from the parts. This first version:
            4/8-bar phrase from the part's start). Before 1.1.1 is the Intro.
   names    rules from Andy's definitions (part-name list below), from vocal share, energy, drum pattern and which
            parts sound alike. A guess: he renames, and names learn later.
-Part names: Intro, Verse, Pre, Chorus, Post-chorus, Bridge, Instrumental, Breakdown, Build-up, Outro,
-Groove A/B/C (tracks with no singing: A low energy, B high energy, C a different drum pattern).
+Part names (Andy 2026-12-14, 8 types): Intro, Verse, Pre, Chorus, Post, Bridge, Instrumental, Break. No Outro type: the finder
+still finds the ending part the old way, then names it Chorus when it's sung, else Instrumental (Andy 00:21 local).
+Tracks with no singing get Instrumental parts (was Groove A/B/C), a rising lift is Pre (was Build-up), a strip-down is
+Break (was Breakdown), a post-chorus is Post. Part starts are found exactly as before the rename.
 """
 from __future__ import annotations
 
@@ -23,8 +25,9 @@ import numpy as np
 import engine as E
 import section_learn as SL
 
-NAMES = ("Intro", "Verse", "Pre", "Chorus", "Post-chorus", "Bridge", "Instrumental", "Breakdown", "Build-up",
-         "Outro", "Groove A", "Groove B", "Groove C")
+NAMES = ("Intro", "Verse", "Pre", "Chorus", "Post", "Bridge", "Instrumental", "Break")
+_NEW = {"Post-chorus": "Post", "Build-up": "Pre", "Breakdown": "Break", "Groove A": "Instrumental", "Groove B": "Instrumental",
+        "Groove C": "Instrumental"}  # the finder's inner names (kept so part starts and merges don't move) -> the 8 types
 FEAT_DIR = E.STATE / "part-features"
 FEAT_VERSION = 1
 MIN_BARS, MAX_BARS, WINDOW = 4, 32, 16  # Dec 13 lab: 2-bar parts over-cut (88 of 440 parts were 1-3 bars)
@@ -301,10 +304,17 @@ def name(B: dict, st: list, intro_bar: int | None = None) -> list:
                 fixed += [{**p, "end": p["bar"] + core}, {"bar": p["bar"] + core, "end": p["end"], "name": "Post-chorus"}]
                 continue
         fixed.append(p)
+    vox = B.get("vox")
+    for p in fixed:  # the 8 types (Andy 2026-12-14): an ending part is Chorus when sung, else Instrumental
+        if p["name"] == "Outro":
+            sung = vox is not None and p["end"] > p["bar"] and float(np.mean(vox[p["bar"]:p["end"]] >= SUNG)) >= 0.5
+            p["name"] = "Chorus" if sung else "Instrumental"
+        else:
+            p["name"] = _NEW.get(p["name"], p["name"])
     count = {}
     for p in fixed:  # numbered: Verse 1, Chorus 2 ...
         count[p["name"]] = count.get(p["name"], 0) + 1
-        p["label"] = p["name"] if p["name"] in ("Intro", "Outro") else f"{p['name']} {count[p['name']]}"
+        p["label"] = p["name"] if p["name"] == "Intro" else f"{p['name']} {count[p['name']]}"
         p["t"] = float(B["t"][p["bar"]])
         p["rel_bar"] = int(p["bar"] - d)  # bars from 1.1.1
     return fixed
@@ -318,7 +328,7 @@ def find(song: Path, beats, drop_t: float, section_t: float | None = None, intro
     return name(B, st, ib if ib is not None and ib < st[0] else None)
 
 
-LOOP_PREF = ("Chorus", "Verse", "Groove B", "Groove A", "Instrumental", "Pre", "Bridge", "Intro", "Groove C", "Breakdown", "Post-chorus")
+LOOP_PREF = ("Chorus", "Verse", "Instrumental", "Pre", "Bridge", "Intro", "Break", "Post")
 
 
 def loops_from_parts(song: Path, beats, drop_t: float, parts: list, bars: int = 8) -> tuple:
@@ -332,7 +342,7 @@ def loops_from_parts(song: Path, beats, drop_t: float, parts: list, bars: int = 
     ps = sorted(parts, key=lambda p: p["b"])
     end_b = (_song_end(B) - d) * N
     spans = [(p["b"], (ps[i + 1]["b"] if i + 1 < len(ps) else end_b), p["name"]) for i, p in enumerate(ps)]
-    ok = [x for x in spans if x[1] - x[0] >= bars * N and x[2] != "Outro"]
+    ok = [x for x in spans if x[1] - x[0] >= bars * N]  # (no Outro type since 2026-12-14; endings may hold loops)
     if not ok:
         ok = [x for x in spans if x[1] - x[0] >= bars * N]
     if not ok:
