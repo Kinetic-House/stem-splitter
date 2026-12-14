@@ -55,6 +55,17 @@ class H(BaseHTTPRequestHandler):
                 self.send_header("Content-Length", str(len(b)))
                 self.end_headers()
                 self.wfile.write(b)
+            elif u.path.startswith("/ui/") and re.fullmatch(r"/ui/[a-z0-9_-]+\.(js|css)", u.path):  # the page's screens (idea 5)
+                f = HERE / u.path[1:]
+                if not f.is_file():
+                    return self.send_error(404)
+                b = f.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", ("text/javascript" if f.suffix == ".js" else "text/css") + "; charset=utf-8")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Length", str(len(b)))
+                self.end_headers()
+                self.wfile.write(b)
             elif u.path == "/api/tree":
                 self._json(E.tree())
             elif u.path == "/api/ls":

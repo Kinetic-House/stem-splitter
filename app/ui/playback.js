@@ -1,0 +1,292 @@
+'use strict';
+// ---------- playback (original audio; the grid follows the warp map) ----------
+let src = null, rafId = 0;
+function selBeat() {
+  if (S.sel.startsWith('w')) return S.warp[+S.sel.slice(1)][0];
+  if (S.sel === 'cursor' || S.sel === 'ruler') return S.cursor;
+  if (S.sel === 'part' && S.selPart != null) { const p = partsNow()[S.selPart]; if (p) return p.b; }  // Andy 01:29: a picked part plays from its own start
+  const m = markerList().concat(clipMarks()).find((x) => x.id === S.sel); return m ? m.at : 0;
+}
+function play(tag, at) {
+  if (S.pv) pvStop();
+  stop(); if (!S.full) return; tag = tag || S.clip; // the stem selected on the right is the one that plays
+  const a = tag && tag !== 'ful' ? S.stemAudio[tag] : S.full; if (!a) return toast('That stem is still loading.');
+  actx.resume(); src = actx.createBufferSource(); src.buffer = a.ab; src.connect(actx.destination);
+  const t0 = Math.max(0, at != null ? at : secAt(selBeat())); const m = Object.assign({}, S.info.mark || {}, S.edit);
+  // a Fill always loops; otherwise the loop brace loops when it is on (as Live plays a looped clip)
+  // a drag selection always loops playback; otherwise the loop (the selected stem's Start..End) loops when it is on
+  const lr = loopRange(), sr = S.selRange && S.selRange[1] > S.selRange[0] ? S.selRange : null;
+  const L = S.sel === 'fill' && m.fill ? [m.fill[0], m.fill[1]] : sr ? [secAt(sr[0]), secAt(sr[1])] : null; // Andy 2026-12-12 06:10: playback loops only over a highlighted region (the loop button sets the clip's loop in Live)
+  if (L) { src.loop = true; src.loopStart = L[0]; src.loopEnd = L[1]; }
+  src.start(0, t0); const c0 = actx.currentTime; S.playing = true; $('#playbtn').classList.add('on');
+  S.followPaused = false; // Play turns Follow back on after a manual scroll (Live)
+  const tick = () => { if (!S.playing) return; let t = t0 + actx.currentTime - c0; if (L && t >= L[1]) t = L[0] + ((t - L[0]) % (L[1] - L[0])); S.playBeat = beatAt(t);
+    if (followOn() && !S.followPaused && !ptrDown && !creep) { const pb = S.playBeat; // ADR 0079 item 5: turn one page at the right edge, jump if off screen
+      if (pb < S.p0 || pb > S.p0 + S.span) S.p0 = pb - S.span * 0.25; else if (pb > S.p0 + S.span * 0.75) S.p0 = pb - S.span * 0.75; }  /* Andy 19:54: scroll smoothly once the playhead passes 3/4 of the screen, so it never reaches the edge */
+    draw(); rafId = requestAnimationFrame(tick); };
+  const me = src; src.onended = () => { if (S.playing && src === me) stop(); }; tick(); // an old source ending must not stop the new one
+  startClicks(t0, c0, L);
+}
+// ---------- song-list preview (Andy 2026-12-12): stems like Live's browser, with the metronome on the song's grid ----------
+const PV_TAGS = ['ful', 'drm', 'ton', 'vox', 'fill', 'tonA', 'tonB'];
+S.pvVol = +(localStorage.getItem('stemapp.pvVol') || 80); S.pvClick = +(localStorage.getItem('stemapp.pvClick') || 70);
+document.querySelectorAll('#footbar [data-lv]').forEach((x) => { x.value = S[x.dataset.lv]; });
+const pvLevel = () => S.pvVol / 100;
+const pvInfo = {};
+async function pvLoad(rel) {
+  if (pvInfo[rel]) return pvInfo[rel];
+  const R = rowInfo[rel], i = R && !R.error ? { warp: { markers: R.warp, start: R.start }, mark: R.mark, stems: Object.entries(R.stems || {}).map(([tag, v]) => ({ tag, rel: v.rel, start_beat: v.start, markers: v.markers })) }
+    : await api('/api/song?fast=1&rel=' + encodeURIComponent(rel));
+  const w = i.warp || {}, m = (w.markers || []).map((x) => [+x[0], +x[1]]).sort((a, b) => a[0] - b[0]);
+  const src = { ful: { rel, start: w.start } };
+  (i.stems || []).forEach((st) => { if (['drm', 'ton', 'vox'].includes(st.tag)) src[st.tag] = { rel: st.rel, start: st.start_beat, m: (st.markers || []).map((x) => [+x[0], +x[1]]).sort((a, b) => a[0] - b[0]) }; });
+  const fl = (i.mark || {}).fill; if (fl && src.drm) src.fill = { rel: src.drm.rel, m: src.drm.m, fill: fl.map(Number) };  // the Fill box on the drum stem
+  for (const [tg, k] of [['tonA', 'secA'], ['tonB', 'secB']]) { const sp = (i.mark || {})[k]; if (sp && src.ton) src[tg] = { rel: src.ton.rel, m: src.ton.m, loop: sp.map(Number) }; }  // the A/B boxes on the tonal stem, looped
+  const I = (pvInfo[rel] = { m, src, mark: i.mark || {} });
+  // no grid yet (the batch hasn't reached this song): find the beats in the background and click on them once found
+  if (m.length < 2) api('/api/song?rel=' + encodeURIComponent(rel)).then((i2) => pvFromBeats(I, i2)).catch(() => {});
+  return I;
+}
+// a grid from Beat This beats, counted from the suggested Drop (or the first downbeat) as the 1
+function pvFromBeats(I, i2) {
+  if (I.m.length >= 2 || !(i2.beats || []).length) return;
+  const b = i2.beats, d = (i2.suggested || {}).t ?? (i2.downs || [])[0] ?? b[0];
+  let k = 0; for (let i = 0; i < b.length; i++) if (Math.abs(b[i] - d) < Math.abs(b[k] - d)) k = i;
+  I.m = b.map((t, i) => [i - k, +t]);
+}
+// beat <-> seconds on the full song's warp markers (straight lines between them, extended past the ends)
+function pvSec(m, b) { if (m.length < 2) return null; let k = m.findIndex((x) => x[0] > b); k = k < 0 ? m.length - 1 : Math.max(1, k); const [b0, t0] = m[k - 1], [b1, t1] = m[k]; return t0 + (b - b0) * (t1 - t0) / (b1 - b0); }
+function pvBeat(m, t) { if (m.length < 2) return null; let k = m.findIndex((x) => x[1] > t); k = k < 0 ? m.length - 1 : Math.max(1, k); const [b0, t0] = m[k - 1], [b1, t1] = m[k]; return b0 + (t - t0) * (b1 - b0) / (t1 - t0); }
+// Andy 2026-12-12: the full song starts at the Drop (The One), each stem at its own clip Start, so one listen tells
+// whether the 1 and the Starts are right; switching stems restarts at that stem's Start. No grid yet = from 0:00.
+const pvGrid = (I, tag) => { const m = (I.src[tag] || {}).m; return m && m.length >= 2 ? m : I.m; };  // that clip's own warp grid
+function pvStartSec(I, tag) { const st = tag === 'ful' ? 0 : (I.src[tag] || {}).start; const t = pvSec(pvGrid(I, tag), st != null ? +st : 0); return Math.max(0, t || 0); }
+async function pvPlay(rel, tag, at) {
+  actx = actx || new AudioContext(); if (actx.state !== 'running') actx.resume();
+  if (S.playing) stop();
+  let I; try { I = await pvLoad(rel); } catch (x) { return toast('Can\'t preview: ' + (x.message || x)); }
+  if (tag === 'fill' && !I.src.fill) { pvMark(); return toast('No fill marked on this song'); }
+  if (!I.src[tag]) { const t2 = PV_TAGS.find((t) => I.src[t]); if (!t2) return toast('Nothing to preview yet'); tag = t2; }
+  const a = (S.pv && S.pv.a) || new Audio(); a.preload = 'auto'; a.onended = () => pvClicks(false);
+  const url = '/audio?rel=' + encodeURIComponent(I.src[tag].rel);
+  let t = at != null ? at : pvStartSec(I, tag);
+  // Fill (Andy 2026-12-12): the metronome starts on the 1 of the fill's bar, the fill comes in where it starts and
+  // plays until one bar after the downbeat it lands on
+  clearTimeout(pvFillT); a.volume = pvLevel(); let fillEnd = null;
+  if (tag === 'fill') { const G = pvGrid(I, tag), [fs, fe] = I.src.fill.fill, bf = pvBeat(G, fs);
+    if (bf != null) { const bl = I.mark.meter === '3' ? 3 : 4, b1 = Math.floor(bf / bl + 1e-6) * bl; t = pvSec(G, b1); fillEnd = pvSec(G, Math.ceil(pvBeat(G, fe) / bl - 1e-6) * bl + bl);
+      if (fs - t > 0.01) { a.volume = 0; a.addEventListener('playing', () => { pvFillT = setTimeout(() => { a.volume = pvLevel(); }, Math.max(0, (fs - a.currentTime) * 1000)); }, { once: true }); } }
+    else t = fs; }
+  let loop = null;
+  if (I.src[tag].loop) { const G = pvGrid(I, tag), [b0, b1] = I.src[tag].loop; loop = [pvSec(G, b0), pvSec(G, b1)]; if (at == null) t = loop[0]; }  // tonA/tonB: their bars, looped like the clip
+  if (a.dataset.url !== url) { a.src = url; a.dataset.url = url; }
+  S.pv = { rel, tag, a, I, end: fillEnd, loop };
+  const go = () => { try { a.currentTime = Math.min(t, (a.duration || t + 1) - 0.05); } catch (x) {} a.play().catch(() => {}); pvClicks(true); };
+  if (a.readyState >= 1) go(); else a.addEventListener('loadedmetadata', go, { once: true });
+  pvMark(); pvRow(rel);
+}
+function pvStop() { clearTimeout(pvFillT); if (S.pv) { S.pv.a.pause(); pvClicks(false); } S.pv = null; pvMark(); }
+function pvMark() { tray.querySelectorAll('.lrow.pvrow').forEach((r) => r.classList.remove('pvrow'));
+  if (!S.pv) return; const row = tray.querySelector(`.lrow[data-rel="${CSS.escape(S.pv.rel)}"]`); if (!row) return; row.classList.add('pvrow');
+  const c = row.querySelector(`[data-pv="${S.pv.tag}"]`); if (c) c.classList.add('on');
+  row.querySelectorAll('[data-pv]').forEach((c) => c.classList.toggle('none', !S.pv.I.src[c.dataset.pv])); }
+function pvRow(rel) { const row = tray.querySelector(`.lrow[data-rel="${CSS.escape(rel)}"]`); if (row) row.scrollIntoView({ block: 'nearest' }); }
+let pvT = 0, pvDone = 0, pvFillT = 0, pvLastB = -1e9;
+function pvClicks(on) { clearInterval(pvT); clickNodes.forEach((o) => { try { o.stop(); } catch (x) {} }); clickNodes = []; if (!on || !S.pv) return;
+  pvDone = S.pv.a.currentTime; pvLastB = -1e9;
+  const step = () => { const P = S.pv; if (!P || P.a.paused || pvGrid(P.I, P.tag).length < 2) return; const now = P.a.currentTime, until = now + 0.25;
+    if (P.end && now >= P.end) { P.a.pause(); pvClicks(false); return; }
+    if (P.tour && now >= P.tour.stops[P.tour.i].t1) { if (++P.tour.i >= P.tour.stops.length) { pvStop(); return; } const st = P.tour.stops[P.tour.i]; P.a.currentTime = st.t0; pvDone = st.t0; pvLastB = -1e9; toast(st.label, 1500); return; }
+    if (P.loop && now >= P.loop[1] - 0.005) { P.a.currentTime = P.loop[0] + (now - P.loop[1]); pvDone = P.a.currentTime; pvLastB = -1e9; return; }
+    if (pvDone < now - 0.5 || pvDone > until + 0.5) { pvDone = now; pvLastB = -1e9; }  // jumped
+    const G = pvGrid(P.I, P.tag), pvBl = (P.I.mark || {}).meter === '3' ? 3 : 4;
+    let b = Math.max(pvLastB + 1, Math.ceil(pvBeat(G, Math.max(pvDone, now) - 0.06) - 1e-6));
+    for (let t = pvSec(G, b); t < (P.end ? Math.min(until, P.end) : until); b++, t = pvSec(G, b)) if (t >= now - 0.06) { clickAt(actx.currentTime + Math.max(0, t - now), ((b % pvBl) + pvBl) % pvBl === 0, S.pvClick); pvLastB = b; }
+    pvDone = until; };
+  pvT = setInterval(step, 60); S.pv.a.addEventListener('playing', step, { once: true }); }
+function pvJump(d) { if (['fill', 'tonA', 'tonB'].includes(S.pv.tag)) return pvPlay(S.pv.rel, S.pv.tag); const a = S.pv.a; a.currentTime = Math.max(0, Math.min((a.duration || 0) - 0.1, a.currentTime + d)); if (a.paused) a.play().catch(() => {}); pvClicks(true); }
+function pvRows() { return [...tray.querySelectorAll('.lrow[data-rel]')].filter((r) => r.querySelector('[data-pv]')).map((r) => r.dataset.rel); }  // scanned songs only
+addEventListener('keydown', (e) => {
+  if (!S.pv || e.metaKey || e.ctrlKey || e.altKey || e.target.matches('input,select,textarea')) return;
+  const P = S.pv, k = e.key; let used = true;
+  if (k === '1') pvJump(-30); else if (k === '2') pvJump(30);
+  else if (k === 'ArrowLeft' || k === 'ArrowRight') { const have = PV_TAGS.filter((t) => P.I.src[t]); const i = have.indexOf(P.tag); const nt = have[(i + (k === 'ArrowRight' ? 1 : -1) + have.length) % have.length]; pvPlay(P.rel, nt); }  // Andy: a new stem restarts at its own clip Start
+  else if (k === 'ArrowUp' || k === 'ArrowDown') { const r = pvRows(), i = r.indexOf(P.rel), n = r[i + (k === 'ArrowDown' ? 1 : -1)]; if (n) { setLibSel(n); if (P.tour) pvTour(n); else pvPlay(n, P.tag); } }
+  else if (k === ' ' || k === 'Escape') pvStop();
+  else used = false;
+  if (used) { e.preventDefault(); e.stopImmediatePropagation(); }
+}, true);
+
+
+// ---------- library strips (Andy 2026-12-12 23:26-23:28): every row shows a thin waveform from the start to the end of
+// its last tonA/tonB loop (or 8 bars past the Section), with its markers, so a wrong Drop or grid shows by eye.
+// Click a strip to hear from that bar with the click; Space plays a tour of every marker; the pad keys play that marker.
+let scanBusy = false, scanAgain = 0;
+async function scanRows() {
+  if (scanBusy || !S.folder) return; const rels = [...tray.querySelectorAll('.lrow[data-rel]')].map((r) => r.dataset.rel).filter((r) => !rowInfo[r] || rowInfo[r].stale || !rowInfo[r].pk || rowInfo[r].pred_pending);
+  if (!rels.length) return; scanBusy = true;
+  try { for (let i = 0; i < rels.length; i += 25) { const r = await api('/api/scan-rows', { rels: rels.slice(i, i + 25) }); Object.assign(rowInfo, r.rows); for (const k of Object.keys(r.rows)) delete pvInfo[k];
+      drawMinis(); if (r.pending) { clearTimeout(scanAgain); scanAgain = setTimeout(scanRows, 2500); } } } catch (x) {} scanBusy = false;
+}
+const miniBar = (R) => ((R.mark || {}).meter === '3' ? 3 : 4);
+const miniM = (R) => (R.warp || []).map((x) => [+x[0], +x[1]]).sort((a, b) => a[0] - b[0]);
+function miniPk(R) { if (R._pk || !R.pk) return R._pk; const b = atob(R.pk), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return (R._pk = a); }
+// the strip's own markers, in seconds: [id, label, colour, t, t1?]
+const secTime = (v) => (Array.isArray(v) ? (v[1] != null ? +v[1] : null) : v != null ? +v : null);
+function miniMarks(R) {
+  const m = miniM(R), mk = R.mark || {}, out = [], sec = (b) => pvSec(m, +b);
+  if (m.length >= 2) out.push(['drop', 'The One', LABC.drop, sec(0)]); else if (mk.drop != null) out.push(['drop', 'The One', LABC.drop, +mk.drop]); // no grid yet: the suggested The One, as the song view shows
+  if (mk.pickup_time != null) out.push(['pickup', 'Pickup', LABC.pickup, +mk.pickup_time]);
+  // (Section dropped from view: the parts band shows where the next part starts) // at its time (beats move when a grid is rebuilt)
+  if ((mk.restarts || []).length) out.push(['restart', 'Restart', '#ff6fb5', +mk.restarts[0]]);
+  const pd = R.pred || {}, guess = (x) => x.concat([true]); // the app's own guesses: drawn dashed, as in the song view
+  if (!mk.fills && !mk.fill) for (const f of pd.fills || []) if (f && f.t && !f.removed) out.push(guess(['f' + f.kind, fillTag(f.kind), '#ff7aa2', +f.t[0], +f.t[1]]));
+  if (m.length >= 2) for (const [k, lab, c] of [['secA', 'loop1', '#ffa400'], ['secB', 'loop2', '#ffe36a']]) if (mk[k] == null && pd[k]) out.push(guess([k, lab, c, sec(pd[k][0]), sec(pd[k][1])]));
+  const fl = mk.fills || (mk.fill ? [{ t: mk.fill, kind: m.length >= 2 ? String(((Math.floor(pvBeat(m, +mk.fill[0]) + 1e-6) % miniBar(R)) + miniBar(R)) % miniBar(R) + 1) : '4' }] : []);
+  for (const f of fl) if (f && f.t && !f.removed) out.push(['f' + f.kind, fillTag(f.kind), '#ff7aa2', +f.t[0], +f.t[1]]);
+  if (m.length >= 2) for (const [k, lab, c] of [['secA', 'loop1', '#ffa400'], ['secB', 'loop2', '#ffe36a']]) if (mk[k]) out.push([k, lab, c, sec(mk[k][0]), sec(mk[k][1])]);
+  return out.filter((x) => x[3] != null && isFinite(x[3]));
+}
+function miniRange(R) {
+  const pk = miniPk(R), hop = R.hop || 0.1, dur = R.dur || (pk ? pk.length * hop : 0), m = miniM(R), bar = miniBar(R);
+  let t0 = 0; if (pk) { let mx = 0; for (const v of pk) mx = Math.max(mx, v); const i = pk.findIndex((v) => v > mx * 0.12); t0 = Math.max(0, i * hop - 0.5); }
+  const mk = R.mark || {}, pd = R.pred || {}, ends = []; for (const k of ['secA', 'secB']) { const v = mk[k] || pd[k]; if (v && m.length >= 2) ends.push(pvSec(m, +v[1] + bar)); }
+  let t1 = ends.length ? Math.max(...ends) : m.length >= 2 ? pvSec(m, secTime(mk.section) != null ? pvBeat(m, secTime(mk.section)) + 8 * bar : 16 * bar) : Math.min(dur, t0 + 45);
+  const ms = miniMarks(R); if (ms.length) t0 = Math.min(t0, Math.max(0, Math.min(...ms.map((x) => x[3])) - 1));
+  t1 = Math.min(dur || t1, Math.max(t1, t0 + 8)); return [t0, t1];
+}
+function drawMini(cv) {
+  const rel = cv.dataset.mini, R = rowInfo[rel], dpr = devicePixelRatio || 1, W = Math.round(cv.clientWidth * dpr), H = Math.round(cv.clientHeight * dpr);
+  cv._dirty = false; if (!W || !H) return; if (cv.width !== W) cv.width = W; if (cv.height !== H) cv.height = H;
+  const g = cv.getContext('2d'); g.clearRect(0, 0, W, H); if (!R || R.error) return;
+  const pk = miniPk(R); if (!pk && !(R.warp || []).length) { g.fillStyle = '#555'; g.font = `${10 * dpr}px sans-serif`; g.fillText('…', 4, H * 0.7); return; }
+  const [t0, t1] = miniRange(R), X = (t) => ((t - t0) / (t1 - t0)) * W, hop = R.hop || 0.1, m = miniM(R), bar = miniBar(R), mid = H / 2 + 1 * dpr;
+  cv._range = [t0, t1];
+  for (const [id, , c, a, b, gs] of miniMarks(R)) if (b != null) { g.fillStyle = c + (gs ? '22' : '40'); g.fillRect(X(a), 0, Math.max(1, X(b) - X(a)), H);
+    if (gs) { g.strokeStyle = c; g.lineWidth = dpr; g.setLineDash([3 * dpr, 2 * dpr]); g.strokeRect(X(a) + .5, .5, Math.max(1, X(b) - X(a)) - 1, H - 1); g.setLineDash([]); } }
+  if (m.length >= 2) { const b0 = Math.ceil(pvBeat(m, t0) / bar) * bar, b1 = pvBeat(m, t1); if ((X(pvSec(m, b0 + bar)) - X(pvSec(m, b0))) > 3 * dpr) { g.fillStyle = '#ffffff1c'; for (let b = b0; b <= b1; b += bar) g.fillRect(Math.round(X(pvSec(m, b))), 0, 1, H); } }
+  if (pk) { g.fillStyle = '#2f86ff'; const amp = (H / 2 - 1.5 * dpr); for (let x = 0; x < W; x++) { const a = Math.floor((t0 + (x / W) * (t1 - t0)) / hop), z = Math.max(a + 1, Math.floor((t0 + ((x + 1) / W) * (t1 - t0)) / hop)); let v = 0; for (let i = a; i < z && i < pk.length; i++) v = Math.max(v, pk[i]); const h = (v / 255) * amp; g.fillRect(x, mid - h, 1, Math.max(1, 2 * h)); } }
+  for (const [id, , c, a, b] of miniMarks(R)) { if (b != null) continue; const x = Math.round(X(a)); g.fillStyle = c; g.fillRect(x - dpr, 0, 2 * dpr, H); g.fillRect(x - dpr, 0, 6 * dpr, 4 * dpr); g.strokeStyle = '#cfcfcf'; g.lineWidth = 1; g.strokeRect(x - dpr + 0.5, 0.5, 6 * dpr, 4 * dpr); }
+  { const fx = S.fixMap && S.fixMap[rel]; if (fx && typeof fx.new === 'number' && fx.unit !== 'BPM') { const x = Math.round(Math.min(W - 3 * dpr, Math.max(0, X(fx.new)))); // where Fix them puts it (off the strip: pinned to its edge)
+    g.fillStyle = '#e0e0e0'; for (let y = 0; y < H; y += 4 * dpr) g.fillRect(x - dpr, y, 2 * dpr, 2 * dpr); g.fillRect(x - dpr, H - 4 * dpr, 6 * dpr, 4 * dpr); } }
+  if (S.pv && S.pv.rel === rel && S.pv.a) { const x = X(S.pv.a.currentTime); if (x >= 0 && x <= W) { g.fillStyle = '#ffa529'; g.fillRect(Math.round(x), 0, 2 * dpr, H); } }
+}
+// audit 2026-12-13: only the strips you can see are drawn (the rest when they scroll into view); 1,300 songs took ~3.5 s per redraw
+const miniIO = new IntersectionObserver((es) => es.forEach((e) => { const cv = e.target; cv._vis = e.isIntersecting; if (cv._vis && cv._dirty) drawMini(cv); }), { rootMargin: '300px 0px' });
+function drawMinis() { tray.querySelectorAll('canvas.mini').forEach((cv) => { cv._dirty = true; if (!cv._obs) { cv._obs = 1; miniIO.observe(cv); } else if (cv._vis) drawMini(cv); }); }
+(function miniTick() { if (S.pv && S.pv.a && !S.pv.a.paused) { const c = tray.querySelector(`canvas.mini[data-mini="${CSS.escape(S.pv.rel)}"]`); if (c) drawMini(c); } requestAnimationFrame(miniTick); })();
+tray.addEventListener('scroll', () => {}, true);
+addEventListener('resize', () => drawMinis());
+// the selected library song gets its own orange frame; with the library framed, the keys go to it (Andy 23:38)
+function setLibSel(rel) { S.libRel = rel; tray.querySelectorAll('.lrow.lsel').forEach((r) => r.classList.remove('lsel')); const r = rel && tray.querySelector(`.lrow[data-rel="${CSS.escape(rel)}"]`); if (r) { r.classList.add('lsel'); r.scrollIntoView({ block: 'nearest' }); } }
+tray.addEventListener('click', (e) => { const r = e.target.closest('.lrow[data-rel]'); if (r && !e.target.closest('input')) { setLibSel(r.dataset.rel); if (!e.target.closest('button,canvas.mini,.colgrip') && r.dataset.rel !== S.song) libLoad(r.dataset.rel, 0); } }, true);
+// Andy 18:21: selecting a song in the library loads its waveform (arrow keys wait a moment, so holding one doesn't load every row)
+let libLoadT = null; function libLoad(rel, ms) { clearTimeout(libLoadT); libLoadT = setTimeout(() => { if (S.libRel === rel && rel !== S.song) openSong(rel); }, ms); }
+tray.addEventListener('dblclick', (e) => { const r = e.target.closest('.lrow[data-rel]'); if (!r || e.target.closest('input,button,canvas.mini,.colgrip')) return; getSelection().removeAllRanges(); openSong(r.dataset.rel); });  // audit 2026-12-13
+// DESIGN.md §8: ⌘1-⌘7 open step tabs 1-7 while the library is framed (in the song view ⌘1-⌘4 stay the grid keys)
+addEventListener('keydown', (e) => { if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || !/^[1-7]$/.test(e.key) || !S.libActive || e.target.matches('textarea')) return;
+  e.preventDefault(); e.stopImmediatePropagation(); S.lfilter = ['listen', 'check', 'easy', 'answer', 'fills', 'loops', 'ready'][+e.key - 1]; S.trayKey = null; renderTray(); }, true);
+// the panel you clicked last gets a thin frame, like Live; keys go to it (Andy 23:31-23:32)
+const PANELS = '#lib,#track';  // Andy 23:37: one frame round the whole top (library) or bottom (song view)
+function setPanel(el) { document.querySelectorAll('.pactive').forEach((x) => x !== el && x.classList.remove('pactive')); if (el) el.classList.add('pactive'); S.libActive = !!(el && el.id === 'lib'); }
+addEventListener('keydown', (e) => {  // Tab / Shift+Tab step the frame through the panels (Andy 23:33)
+  if (e.key !== 'Tab' || e.metaKey || e.ctrlKey || e.altKey || e.target.matches('input,select,textarea')) return;
+  const ps = PANELS.split(',').map((q) => document.querySelector(q)).filter((x) => x && x.offsetParent);
+  if (!ps.length) return; e.preventDefault(); e.stopImmediatePropagation();
+  const i = ps.findIndex((x) => x.classList.contains('pactive')); setPanel(ps[((i < 0 ? (e.shiftKey ? 0 : -1) : i) + (e.shiftKey ? -1 : 1) + ps.length) % ps.length]);
+}, true);
+addEventListener('pointerdown', (e) => { const el = e.target.closest(PANELS); if (el || !e.target.closest('#settings,#tuner,.modal,#keypop')) setPanel(el); }, true);
+// a click on a strip: hear the full song from the bar before that point, with the click
+tray.addEventListener('click', (e) => {
+  const cv = e.target.closest('canvas.mini'); if (!cv) return; e.stopImmediatePropagation(); const rel = cv.dataset.mini, R = rowInfo[rel]; if (!R || !cv._range) return;
+  const [t0, t1] = cv._range, r = cv.getBoundingClientRect(), t = t0 + ((e.clientX - r.left) / r.width) * (t1 - t0), m = miniM(R), bar = miniBar(R);
+  // Andy 18:02: no Load button; a click on a song's strip loads it into the waveform view
+  const at = m.length >= 2 ? pvSec(m, Math.floor(pvBeat(m, t) / bar + 1e-6) * bar) : t;
+  /* Andy 20:19: loading a song never starts it; the play-from line goes to that bar. A click on the strip of the song already open plays from there. */
+  const loaded = S.song === rel && S.full;
+  pvStop(); setLibSel(rel); (loaded ? Promise.resolve() : openSong(rel)).then(() => { if (S.song === rel && S.full) { S.sel = 'cursor'; S.cursor = beatAt(at); if (loaded) play(null, at); else updateHdr(); draw(); } });
+}, true);
+// the tour: Intro, Pickup, Drop, Section, fills and loops in song order, about 2 bars each with the click
+async function pvTour(rel) {
+  const tx = S.tray.find((x) => x.rel === rel);
+  if (tx && tx.st === 'failed') return toast('This song couldn\'t be read, so it has no markers');
+  if (tx && (tx.st === 'waiting' || tx.st === 'queued')) return toast('This song hasn\'t been run yet, so it has no markers');
+  let R = rowInfo[rel];
+  if (!R || R.stale || R.error || !miniMarks(R).length) { try { const r = await api('/api/scan-rows', { rels: [rel] }); Object.assign(rowInfo, r.rows); delete pvInfo[rel]; drawMinis(); } catch (x) {} R = rowInfo[rel]; } // just finished in a batch: fetch its new marks first
+  if (!R || R.error) return toast('This song isn\'t scanned yet');
+  const m = miniM(R), bar = miniBar(R), BS = (t, n) => (m.length >= 2 ? pvSec(m, pvBeat(m, t) + n * bar) : t + n * 2);
+  const stops = miniMarks(R).sort((a, b) => a[3] - b[3]).map(([id, lab, , a, b]) => {
+    if (id === 'drop' || id === 'section') return { label: lab, t0: BS(a, -1), t1: BS(a, 2) };
+    if (id[0] === 'f') { const fb = m.length >= 2 ? Math.floor(pvBeat(m, a) / bar + 1e-6) * bar : null; return { label: lab, t0: fb != null ? pvSec(m, fb) : a, t1: fb != null ? pvSec(m, Math.ceil(pvBeat(m, b) / bar - 1e-6) * bar + bar) : b + 1 }; }
+    if (b != null) return { label: lab, t0: a, t1: Math.min(b, BS(a, 2)) };
+    return { label: lab, t0: id === 'pickup' ? BS(a, -1) : a, t1: BS(a, 2) };
+  }).filter((x) => x.t1 > x.t0);
+  if (!stops.length) return toast('No markers on this song yet');
+  setLibSel(rel); await pvPlay(rel, 'ful', Math.max(0, stops[0].t0)); if (S.pv) { S.pv.tour = { stops, i: 0 }; S.pv.loop = null; S.pv.end = null; } toast(stops[0].label, 1500);
+}
+function pvPad(rel, id) {
+  const R = rowInfo[rel]; if (!R) return; const x = miniMarks(R).find((y) => y[0] === id); if (!x) return toast(`No ${PADS.find((p) => p[0] === id)[1]} on this song`);
+  setLibSel(rel); const [, , , a, b] = x;
+  pvPlay(rel, 'ful', a).then(() => { if (S.pv && b != null) S.pv.loop = [a, b]; });
+}
+const libRel = () => S.libRel || (S.pv && S.pv.rel) || S.song;
+addEventListener('keydown', (e) => {
+  if (!S.libActive || e.metaKey || e.ctrlKey || e.altKey || e.target.matches('input,select,textarea')) return;
+  const rel = libRel(); if (!rel) return;
+  if (e.key === ' ') { e.preventDefault(); e.stopImmediatePropagation(); if (S.pv && !S.pv.a.paused) pvStop(); else pvTour(rel); return; }
+  if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !(S.pv && !S.pv.a.paused)) { const r = [...tray.querySelectorAll('.lrow[data-rel]')].map((x) => x.dataset.rel), i = r.indexOf(rel), n = r[i < 0 ? 0 : i + (e.key === 'ArrowDown' ? 1 : -1)]; e.preventDefault(); e.stopImmediatePropagation(); if (n) { setLibSel(n); libLoad(n, 250); } return; }
+  if (e.key === 'Enter' && !(S.pv && !S.pv.a.paused)) { e.preventDefault(); e.stopImmediatePropagation(); openSong(rel); return; }
+  if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && S.pv && S.pv.tour) { const r = pvRows(), i = r.indexOf(S.pv.rel), n = r[i + (e.key === 'ArrowDown' ? 1 : -1)]; e.preventDefault(); e.stopImmediatePropagation(); if (n) { pvRow(n); pvTour(n); } return; }
+  const i = PAD_KEYS.indexOf(e.key.toLowerCase()); if (i < 0 || !PADS[i][0]) return;
+  e.preventDefault(); e.stopImmediatePropagation(); pvPad(rel, PADS[i][0]);
+}, true);
+
+// ---------- metronome: clicks on the warp grid's beats, in time with the original audio ----------
+let clickTimer = 0, clickNodes = [];
+S.click = localStorage.getItem('stemapp.click') === '1';
+S.clickVol = +(localStorage.getItem('stemapp.clickVol') || 60);
+function showClick() { const b = $('#clickbtn'); b.classList.toggle('on', S.click); b.setAttribute('aria-pressed', String(S.click)); $('#clickvol').value = S.clickVol; }
+function clickAt(when, accent, vol) {
+  const o = actx.createOscillator(), g = actx.createGain(), v = ((vol ?? S.clickVol) / 100) * (accent ? 0.9 : 0.55);
+  o.frequency.value = accent ? 1600 : 1000; o.connect(g); g.connect(actx.destination);
+  g.gain.setValueAtTime(0, when); g.gain.linearRampToValueAtTime(v, when + 0.001); g.gain.exponentialRampToValueAtTime(0.0001, when + 0.04);
+  o.start(when); o.stop(when + 0.05); clickNodes.push(o); o.onended = () => { clickNodes = clickNodes.filter((x) => x !== o); };
+}
+// song seconds [s, e) played starting at context time `at`
+function clicksIn(s, e, at) {
+  const st = 1 / (S.clickRate || 1); // the tempo question clicks at half (every 2 beats) or double time
+  let b = Math.ceil(beatAt(s) / st - 1e-6) * st;
+  for (let t = secAt(b); t < e; b += st, t = secAt(b)) if (t >= s) clickAt(at + (t - s), Math.abs(b / ((S.clickBar || barLen()) * st) - Math.round(b / ((S.clickBar || barLen()) * st))) < 1e-6);
+}
+function startClicks(t0, c0, loop) {
+  stopClicks(); let done = 0; // seconds of playback already scheduled
+  const step = () => {
+    if (!S.playing) return stopClicks();
+    const until = actx.currentTime - c0 + 0.2;
+    if (!S.click) { done = Math.max(done, until); return; }
+    const from = Math.max(done, actx.currentTime - c0); if (until <= from) return;
+    if (!loop) clicksIn(t0 + from, t0 + until, c0 + from);
+    else { // first pass t0..loopEnd, then whole loops
+      const L = loop[1] - loop[0], first = Math.max(0, loop[1] - t0);
+      for (let a = from; a < until - 1e-9;) {
+        let ss, se, ae;
+        if (a < first) { ss = t0 + a; ae = Math.min(until, first); }
+        else { const k = Math.floor((a - first) / L), off = (a - first) - k * L; ss = loop[0] + off; ae = Math.min(until, first + (k + 1) * L); }
+        se = ss + (ae - a); clicksIn(ss, se, c0 + a); a = ae;
+      }
+    }
+    done = until;
+  };
+  step(); clickTimer = setInterval(step, 50);
+}
+function stopClicks() { clearInterval(clickTimer); clickTimer = 0; clickNodes.forEach((o) => { try { o.stop(); } catch (x) {} }); clickNodes = []; }
+function toggleClick() { S.click = !S.click; localStorage.setItem('stemapp.click', S.click ? '1' : '0'); showClick(); }
+$('#clickbtn').onclick = toggleClick;
+$('#clickmenu').onclick = (e) => { e.stopPropagation(); const o = $('#clickpop').classList.toggle('open'); $('#clickmenu').setAttribute('aria-expanded', String(o)); };
+addEventListener('pointerdown', (e) => { if (!e.target.closest('#clickpop,#clickmenu')) { $('#clickpop').classList.remove('open'); $('#clickmenu').setAttribute('aria-expanded', 'false'); } });
+$('#clickvol').oninput = (e) => { S.clickVol = +e.target.value; localStorage.setItem('stemapp.clickVol', String(S.clickVol)); };
+showClick();
+function stop() { stopClicks(); if (src) { try { src.stop(); } catch (x) {} src = null; } S.playing = false; S.solo = null; cancelAnimationFrame(rafId); $('#playbtn').classList.remove('on'); }
+const TR_A = $('#trA'), TR_B = $('#trB');
+$('#playbtn').onclick = () => play(); // Live: Play restarts from the play point; Stop stops
+$('#stopbtn').onclick = () => stop();
