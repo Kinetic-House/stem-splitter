@@ -3091,7 +3091,7 @@ const PUSH = (() => {
     if (st === 0xf0) { const d = ev.data; if (!P.safe && ((d[1] === 0x7e && d[3] === 0x06 && d[4] === 0x02) || (d[1] === 0x00 && d[2] === 0x21 && d[3] === 0x1d))) { P.safe = true; clearTimeout(P.helloT); P.status = ''; pulse(); } return; }
     if (!P.safe) { P.safe = true; clearTimeout(P.helloT); pulse(); return; }  /* a pad or button heard from the Push also proves the link; that first press only wakes it */
     if ((k === 0x90 || k === 0x80) && a >= 36 && a <= 99) { const on = k === 0x90 && b > 0, i = a - 36, r = 7 - Math.floor(i / 8), c = i % 8; padDown(r, c, on); if (on) press(r, c); else release(r, c); renderPads(); return; }
-    if ((k === 0x90 || k === 0x80) && a === 12) { P.tsTouch = k === 0x90 && b > 0; P.tsLast = null; return; }  // Andy 18:19: the strip springs back to the centre on release; only a touched strip moves anything
+    if ((k === 0x90 || k === 0x80) && a === 12) { P.tsTouch = k === 0x90 && b > 0; P.tsLast = null; P.tsScr = null; return; }  // Andy 18:19: the strip springs back to the centre on release; only a touched strip moves anything
     if (k === 0x90 && a === 5 && b > 0) { const n = nearestWarp(); if (n >= 0) { S.sel = 'w' + n; draw(); } return; }  // touching knob 6 grabs the nearest warp marker
     if (k === 0xb0) { if (a >= 71 && a <= 78) return knob(a - 71, b); if (a === 79) return master(b); const f = ACT[SWAP(a)]; if (f) { f(b > 0); renderPads(); } return; }
     if (k === 0xe0 && P.tsTouch === false) return;
@@ -3099,7 +3099,8 @@ const PUSH = (() => {
       if (P.tsLast == null || now - P.tsT > 250) P.tsLast = v; const dv = v - P.tsLast; P.tsLast = v; P.tsT = now; if (!dv) return;
       const sp = Math.max(1, S.span * Math.pow(2, -dv * 6)), ph = S.playing && S.playBeat != null ? S.playBeat : (S.cursor ?? S.p0 + S.span / 2);
       const f = ph >= S.p0 && ph <= S.p0 + S.span ? (ph - S.p0) / S.span : 0.5; S.followPaused = false; zoomTo(ph - f * sp, sp); return; }
-    if (k === 0xe0 && S.full) { const v = ((b << 7) | a) / 16383; S.cursor = S.p0 + v * S.span; if (S.playing) play(null, secAt(S.cursor)); draw(); updateHdr(); }  // touch strip scrubs
+    if (k === 0xe0 && S.full) { const v = ((b << 7) | a) / 16383; if (P.tsScr == null) { P.tsScr = v; return; } const dv = v - P.tsScr; P.tsScr = v; if (!dv) return;  // Andy 20:01: trackpad-like: each touch carries on from where the line is, a full slide = one screen
+      S.cursor = (S.cursor ?? S.p0) + dv * S.span; if (S.playing) play(null, secAt(S.cursor)); draw(); updateHdr(); }
   }
   // ----- lights: our colours go into Push 2's palette (sysex), pads then light by palette index -----
   const pal = {}; let palN = 1;
