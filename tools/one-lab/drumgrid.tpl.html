@@ -232,7 +232,9 @@ $("auto").onclick = async () => {
   try { fh = await showSaveFilePicker({ suggestedName: "drum-grid-answers.json", types: [{ description: "JSON", accept: { "application/json": [".json"] } }] }); $("auto").textContent = "Saving to file"; await autosave(); }
   catch (e) { if (e.name !== "AbortError") { $("saved").textContent = "Could not save: try again"; $("saved").className = ""; } }
 };
-document.addEventListener("keydown", e => { if (e.key === " " && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); $("play").onclick(); } });  // Space plays / stops the loop
+// Space plays / stops the loop; caught before any focused button sees it, and never scrolls
+document.addEventListener("keydown", e => { if (e.key === " " && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); e.stopPropagation(); if (!e.repeat) $("play").onclick(); } }, true);
+document.addEventListener("keyup", e => { if (e.key === " ") { e.preventDefault(); e.stopPropagation(); } }, true);
 const first = SONGS.findIndex(x => !A(x).done); go(first >= 0 ? first : 0);
 }
 </script>
