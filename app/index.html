@@ -2998,8 +2998,10 @@ const PUSH = (() => {
   function pushStatus() { return !P.out ? (P.in ? 'Push 2 found, no MIDI out' : (P.acc ? 'No Push 2 found' : 'Push 2 not connected')) : 'Push 2 connected'; }
   function onMsg(ev) { const [st, a, b] = ev.data, k = st & 0xf0; 
     if ((k === 0x90 || k === 0x80) && a >= 36 && a <= 99) { const on = k === 0x90 && b > 0, i = a - 36, r = 7 - Math.floor(i / 8), c = i % 8; padDown(r, c, on); if (on) press(r, c); else release(r, c); renderPads(); return; }
+    if ((k === 0x90 || k === 0x80) && a === 12) { P.tsTouch = k === 0x90 && b > 0; P.tsLast = null; return; }  // Andy 18:19: the strip springs back to the centre on release; only a touched strip moves anything
     if (k === 0x90 && a === 5 && b > 0) { const n = nearestWarp(); if (n >= 0) { S.sel = 'w' + n; draw(); } return; }  // touching knob 6 grabs the nearest warp marker
     if (k === 0xb0) { if (a >= 71 && a <= 78) return knob(a - 71, b); if (a === 79) return master(b); const f = ACT[a]; if (f) { f(b > 0); renderPads(); } return; }
+    if (k === 0xe0 && P.tsTouch === false) return;
     if (k === 0xe0 && S.full && P.held.shift) { const v = ((b << 7) | a) / 16383, now = performance.now();  // Andy 18:18: Shift + touch strip zooms in/out around the playhead (slide up = in)
       if (P.tsLast == null || now - P.tsT > 250) P.tsLast = v; const dv = v - P.tsLast; P.tsLast = v; P.tsT = now; if (!dv) return;
       const sp = Math.max(1, S.span * Math.pow(2, -dv * 6)), ph = S.playing && S.playBeat != null ? S.playBeat : (S.cursor ?? S.p0 + S.span / 2);
