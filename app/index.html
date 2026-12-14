@@ -3020,7 +3020,7 @@ const PUSH = (() => {
     24: (on) => on && answer(0), 25: (on) => on && answer(1), 26: (on) => on && answer(2), 27: (on) => on && answer(3),
     // the row above the screen: ÷2, ×2, Feel ◀, Feel ▶, Lock, WARP, Revert
 
-    90: (on) => on && S.song && toggleLock(S.song),  // Andy 20:15: Lock moves to Fixed Length (left side); the screen button is free
+    60: (on) => on && S.song && toggleLock(S.song),  // Andy 20:17: Lock = Mute (left side, RGB so it can be yellow); the screen button is free
     107: (on) => { if (!on || !S.warp) return; if (P.held.rec) { undoMark(); return warpAtPlayhead(false); } const k = nearestWarp(); if (k < 0) return;
       if (P.held.del) { if (S.warp.length <= 2 || S.warp[k][0] === 0) return toast('The One marker and the last two markers stay.'); undoMark(); S.warp = S.warp.filter((_, i) => i !== k); S.edit.markers = true; S.dirty = true; S.sel = 'cursor'; draw(); return; }
       S.sel = 'w' + k; draw(); updateHdr(); },
@@ -3123,8 +3123,8 @@ const PUSH = (() => {
   // Andy 18:55: a white pulse from the centre over every pad and button, played only once the Push has answered back;
   // until then everything stays dark (no half-open connect lights anything).
   const BTN_POS = (() => { const m = {}; for (let c = 0; c < 8; c++) { m[102 + c] = [c, -3]; m[20 + c] = [c, -1.5]; m[43 - c] = [8.6, c]; }
-    [3, 9, 119, 118, 28, 29, 85, 86].forEach((cc, i) => { m[cc] = [-1.6, i - 0.5]; }); [110, 111, 116, 117, 44, 45, 46, 47, 48, 49, 54, 55, 62, 63].forEach((cc, i) => { m[cc] = [9.8, i * 0.6 - 0.5]; }); return m; })();
-  const RGB_BTN = new Set([85, 86, 20, 21, 22, 23, 24, 25, 26, 27, 102, 103, 104, 105, 106, 107, 108, 109, 36, 37, 38, 39, 40, 41, 42, 43]);
+    [3, 9, 119, 118, 28, 29, 85, 86].forEach((cc, i) => { m[cc] = [-1.6, i - 0.5]; }); m[60] = [-1.6, 7.5]; [110, 111, 116, 117, 44, 45, 46, 47, 48, 49, 54, 55, 62, 63].forEach((cc, i) => { m[cc] = [9.8, i * 0.6 - 0.5]; }); return m; })();
+  const RGB_BTN = new Set([60, 85, 86, 20, 21, 22, 23, 24, 25, 26, 27, 102, 103, 104, 105, 106, 107, 108, 109, 36, 37, 38, 39, 40, 41, 42, 43]);
   function dark() { if (!P.out) return; for (let n = 36; n < 100; n++) P.out.send([0x90, n, 0]); Object.keys(BTN_POS).forEach((cc) => P.out.send([0xb0, +cc, 0])); }
   function pulse() { if (!P.out) return; const w = palIdx('#ffffff', false);
     if (P.palDirty) { P.out.send([0xf0, 0x00, 0x21, 0x1d, 0x01, 0x01, 0x05, 0xf7]); P.palDirty = false; } P.anim = true; let k = 0;
@@ -3155,7 +3155,7 @@ const PUSH = (() => {
       116: W_(false, song), 117: W_(false, song), 3: W_(false, song), 111: 20,
       20: C('#ffffff', song ? 'dim' : 'off'), 21: C('#ffffff', song ? 'dim' : 'off'),
       102: 0, 103: 0, 104: 0, 105: 0,  // Andy 18:39: ÷2 / ×2 / Feel ◀▶ freed (Tap Tempo does tempo + feel)
-      106: 0, 90: !song ? 0 : isLocked() ? 127 : 20,  // Lock on Fixed Length: bright = locked
+      106: 0, 60: C('#ffe000', !song ? 'off' : isLocked() ? 'lit' : 'dim'),  // Lock on Mute: bright yellow = locked, dim = unlocked
       107: C('#ffe000', song ? 'dim' : 'off'),  // WARP yellow (Andy 23:44)
       108: C('#ff2b2b', song && (S.dirty || S.tf) ? 'dim' : 'off') };  // Revert: lit only when there's something to revert
     [24, 25, 26, 27].forEach((cc) => { btn[cc] = qOpen ? { st: 'blink', v: palIdx('#ffa529', false) } : C('#ffa529', 'off'); });  // answers blink while a question waits
