@@ -1682,6 +1682,11 @@ function setLoops(ls) { S.edit.loops = ls; S.dirty = true; }
 function setRegion(id, b0, b1) { if (id[0] === 'f') return 'f' + setFill(id.slice(1), b0, b1);
   if (id[0] === 'L') { const i = +id.slice(1), ls = loopsNow().slice(); if (!ls[i]) return id; if (b0 == null) { ls.splice(i, 1); setLoops(ls); return null; }
     const bl = barLen(), a = Math.round(b0 / bl) * bl; ls[i] = { ...ls[i], b: a, bars: Math.max(1, Math.round((b1 - b0) / bl)) }; setLoops(ls); return id; } S.edit[id] = b0 == null ? null : [b0, b1]; S.dirty = true; return id; }
+/* rows for the bottom loop/fill bars: overlapping ones stack upward (same layout the drawing uses) */
+function regRows() { const rows = [], out = {}; for (const rg of regions().slice().sort((p, q) => p.b0 - q.b0)) { let row = rows.findIndex((end) => end <= rg.b0 + 1e-6); if (row < 0) { row = rows.length; rows.push(0); } rows[row] = rg.b1; out[rg.id] = row; } return out; }
+function regionAtY(x, w, y, h) { const row = Math.floor((h - y) / 14); if (row < 0) return null; const rr = regRows(), rs = regions().filter((g) => rr[g.id] === row); if (!rs.length) return null;
+  for (const g of rs) { const a = beatToX(g.b0, w), b = beatToX(g.b1, w); if (Math.abs(x - a) < 6) return [g, 0]; if (Math.abs(x - b) < 6) return [g, 1]; }
+  for (const g of rs) { const a = beatToX(g.b0, w), b = beatToX(g.b1, w); if (x > a && x < b) return [g, 2]; } return null; }
 function regionAt(x, w) { const rs = regions(); for (const g of rs) { const a = beatToX(g.b0, w), b = beatToX(g.b1, w); if (Math.abs(x - a) < 6) return [g, 0]; if (Math.abs(x - b) < 6) return [g, 1]; }
   for (const g of rs) { const a = beatToX(g.b0, w), b = beatToX(g.b1, w); if (x > a && x < b) return [g, 2]; } return null; }
 function launchOf(tag) { return (M().launch || {})[tag] || ((S.settings.launch || {})[tag]) || (tag === 'fill' ? 'Gate' : 'Trigger'); }
@@ -1933,9 +1938,9 @@ function restartDrag(e) { // drag the pink Restart marker along the beats (Live-
 function onWavePointer(e) {
   const cv = $('#cv'), r = cv.getBoundingClientRect(), w = r.width, x = e.clientX - r.left, y = e.clientY - r.top;
   { const rt = restartT(); if (e.button === 0 && rt != null && y >= 24 && y <= 46 && Math.abs(x - beatToX(Math.round(beatAt(rt)), w) - 8) <= 10) { e.preventDefault(); return restartDrag(e); } }
-  { const f = e.button === 0 && y >= 24 && y <= 46 && qFlags().find(([, t]) => x >= beatToX(beatAt(t), w) - 2 && x <= beatToX(beatAt(t), w) + 18);
+  { const f = e.button === 0 && y >= 24 && y <= 46 && qFlags().find(([, t]) => x >= beatToX(beatAt(t), w) - 2 && x <= beatToX(beatAt(t), w) + 66);
     if (f) { e.preventDefault(); return reviewPlay(f[1]); } } // the faint other guess: a click hears it (drag the marker there to take it)
-  const rh = y > r.height - 18 ? regionAt(x, w) : null, nearWarp = S.warp && S.warp.some((m) => Math.abs(beatToX(m[0], w) - x) < 7 && y < 24);
+  const rh = regionAtY(x, w, y, r.height), nearWarp = S.warp && S.warp.some((m) => Math.abs(beatToX(m[0], w) - x) < 7 && y < 24);
   if (rh && e.button === 0 && !nearWarp) { // an edge, or the name tab (moves it)
     const [g, edge] = rh, loop = g.id[0] !== 'f', bl = barLen(), start = xToBeat(e.clientX); let id = g.id;
     const sn = (b) => loop ? Math.round(b / bl) * bl : (e.metaKey || e.ctrlKey ? b : snapGrid(b)), minLen = loop ? bl : 0.25;
@@ -2050,7 +2055,7 @@ function onWaveHover(e) {
   if (S.warp && e.buttons === 0 && y < 24 && !(S.warp.some((m) => Math.abs(beatToX(m[0], r.width) - x) < 7))) {
     let best = 11; for (const t of S.info.beats || []) { const d = Math.abs(beatToX(beatAt(t), r.width) - x); if (d < best) { best = d; g = { t }; } }
   }
-  if (e.buttons === 0) { const k = S.warp && y < 24 ? S.warp.findIndex((m) => Math.abs(beatToX(m[0], r.width) - x) < 7) : -1, rh = y > r.height - 18 ? regionAt(x, r.width) : null, hr = rh ? rh[0].id + ':' + rh[1] : null;
+  if (e.buttons === 0) { const k = S.warp && y < 24 ? S.warp.findIndex((m) => Math.abs(beatToX(m[0], r.width) - x) < 7) : -1, rh = regionAtY(x, r.width, y, r.height), hr = rh ? rh[0].id + ':' + rh[1] : null;
     if (k !== S.hoverWarp || hr !== S.hoverRg) { S.hoverWarp = k; S.hoverRg = hr; draw(); }
     S.hoverNote = k >= 0 ? noteHint(warpNoteKey(k)) : rh ? noteHint(rh[0].id) : ''; } // ADR 0079: what would move lights up (no special cursors)
   if (S.warp && e.buttons === 0) { const k = y < 24 ? S.warp.findIndex((m) => Math.abs(beatToX(m[0], r.width) - x) < 7) : -1, lb = k >= 0 ? markLabel(k) : null;
@@ -2281,12 +2286,17 @@ function draw() {
   if (S.view !== 'Full') for (const s of S.info.stems) if (s.tag !== 'fill') { const x = Math.round(beatToX(clipStart(s.tag), W)); if (x >= 0 && x <= W) { g.fillStyle = COLORS[s.tag]; g.fillRect(x, 0, 2, 10); } }
   // fill box
   const m = Object.assign({}, S.info.mark || {}, S.edit);
-  for (const rg of regions()) { const a = beatToX(rg.b0, W), b = beatToX(rg.b1, W); if (b < 0 || a > W) continue; const on = S.selRegion === rg.id;
+  /* Andy 20:54: loops and fills are a BAR along the bottom (like Live's loop brace), start to end with the name inside;
+     the full-height edge lines show only while picked or hovered. Overlapping ones stack upward. App guesses = outlined, yours = filled. */
+  { const rr = regRows(), RH = 14; for (const rg of regions()) { const a = beatToX(rg.b0, W), b = beatToX(rg.b1, W), row = rr[rg.id] || 0;
+    if (b < 0 || a > W) continue; const on = S.selRegion === rg.id, hv = S.hoverRg || '', y = H - RH * (row + 1);
     if (on) { g.globalAlpha = .26; g.fillStyle = rg.c; g.fillRect(a, 0, b - a, H); g.globalAlpha = 1; } // ADR 0079: tints only when picked
-    g.strokeStyle = rg.c; if (rg.guess) g.setLineDash([5, 3]); const hv = S.hoverRg || '';
-    for (const [x, ed] of [[a, 0], [b, 1]]) { const lit = on || hv === rg.id + ':' + ed; g.lineWidth = lit ? 2 : 1; g.beginPath(); g.moveTo(Math.round(x) + (ed ? -.5 : .5), 0); g.lineTo(Math.round(x) + (ed ? -.5 : .5), H); g.stroke(); }
-    g.setLineDash([]); g.lineWidth = 1;
-    g.font = '600 10px system-ui'; const tw = g.measureText(rg.label).width + 8; g.fillStyle = rg.c; g.fillRect(a, H - 14, tw, 14); g.fillStyle = '#111'; g.fillText(rg.label, a + 4, H - 4); }
+    g.strokeStyle = rg.c; for (const [x, ed] of [[a, 0], [b, 1]]) { const lit = on || hv === rg.id + ':' + ed || hv === rg.id + ':' + (1 - ed); if (!lit) continue; g.lineWidth = 2; g.beginPath(); g.moveTo(Math.round(x) + (ed ? -.5 : .5), 0); g.lineTo(Math.round(x) + (ed ? -.5 : .5), H); g.stroke(); } g.lineWidth = 1;
+    const x0 = Math.max(a, 0), x1 = Math.min(b, W);
+    if (rg.guess) { g.globalAlpha = .22; g.fillStyle = rg.c; g.fillRect(x0, y + 1, x1 - x0, RH - 2); g.globalAlpha = 1; g.setLineDash([4, 3]); g.strokeRect(Math.round(a) + .5, y + 1.5, Math.max(1, b - a - 1), RH - 3); g.setLineDash([]); }
+    else { g.fillStyle = rg.c; g.fillRect(x0, y + 1, x1 - x0, RH - 2); }
+    g.fillStyle = rg.c; g.fillRect(Math.round(a), y - 3, 2, RH + 2); g.fillRect(Math.round(b) - 2, y - 3, 2, RH + 2);  /* edge handles */
+    g.save(); g.beginPath(); g.rect(x0, y, x1 - x0, RH); g.clip(); g.font = '600 10px system-ui'; g.fillStyle = rg.guess ? rg.c : '#111'; g.fillText(rg.label + (rg.guess ? ' ?' : ''), x0 + 5, y + RH - 4); g.restore(); } }
   { const rt = restartT() ?? (S.q && S.q.rel === S.song && S.q.topic === 'restart' && !S.q.answered ? S.q.restart : null);  // ADR 0078: pink Restart marker
     if (rt != null) { const x = Math.round(beatToX(Math.round(beatAt(rt)), W)) + .5, guess = restartT() == null; if (x > -10 && x < W + 10) {
       g.strokeStyle = '#ff6fb5'; if (guess) g.setLineDash([3, 3]); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); g.setLineDash([]);
@@ -2298,7 +2308,8 @@ function draw() {
   // the open question's guesses as lettered flags on the wave (Andy 22:43): A, B (and C after Neither)
   for (const [k, t] of qFlags()) { const x = Math.round(beatToX(beatAt(t), W)) + .5; if (x < -10 || x > W + 10) continue;
     g.globalAlpha = 0.45; g.strokeStyle = '#ffd27a'; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); g.setLineDash([]);
-    g.fillStyle = '#ffd27a'; g.beginPath(); g.moveTo(x, 26); g.lineTo(x + 12, 26); g.lineTo(x + 12, 40); g.lineTo(x, 44); g.closePath(); g.fill(); g.globalAlpha = 1; }
+    g.globalAlpha = 0.85; g.font = '600 10px system-ui'; const lb = 'Other guess', tw = g.measureText(lb).width + 10;  /* Andy 20:54 "what is this?": say it (click hears it, drag the marker there to take it) */
+    g.fillStyle = '#ffd27a'; g.beginPath(); g.moveTo(x, 26); g.lineTo(x + tw, 26); g.lineTo(x + tw, 40); g.lineTo(x, 44); g.closePath(); g.fill(); g.fillStyle = '#111'; g.fillText(lb, x + 5, 37); g.globalAlpha = 1; }
   { const ps = partsNow(); if (ps.length && S.warp) for (const p of ps) { const x = Math.round(beatToX(p.b, W)); if (x >= 0 && x <= W) { g.fillStyle = 'rgba(17,17,17,.35)'; g.fillRect(x, 25, 1, H - 25); } } }  // a faint line down from each part start
   // warp markers (yellow dots on the centre line) + stretch shading
   if (S.warp) {
