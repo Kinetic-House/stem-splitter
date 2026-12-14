@@ -22,7 +22,7 @@ main{padding:18px 26px;overflow:auto;display:flex;flex-direction:column;gap:14px
 #saved{color:#7fbf7f;font-size:13px}
 #title{font-size:20px;color:#eee;font-weight:600}#sub{color:#a3a3a3}
 #ov{width:100%;height:54px;display:block;border-radius:3px;cursor:grab}
-#wave{width:100%;height:230px;display:block;border-radius:3px;cursor:pointer}
+#wave{width:100%;height:270px;display:block;border-radius:3px;cursor:pointer}
 #q{font-size:28px;color:#fff;font-weight:600;text-align:center}
 #ans{display:flex;gap:14px;justify-content:center}
 .big{min-width:190px;min-height:60px;font-size:22px;font-weight:600;border-radius:6px;border:2px solid #555;background:#2b2b2b;color:#eee}
@@ -52,7 +52,9 @@ main{padding:18px 26px;overflow:auto;display:flex;flex-direction:column;gap:14px
   <span class="lab">&nbsp; The 1:</span><button class="tb" id="sl">◀ 1 beat (⇧←)</button><span class="val" id="shv"></span><button class="tb" id="sr">1 beat ▶ (⇧→)</button>
   <button class="tb" id="fl">◀ 10 ms (⌘⇧←)</button><button class="tb" id="fr">10 ms ▶ (⌘⇧→)</button>
  </div>
- <div id="keys">Space play / stop (loops all 8 bars) · Y N U answer · ← → question · ↑ ↓ or [ ] song · D drums / full song<br>Drag the box on the top strip or ⌥ ← → to move the loop · ⇧ ← → (or , .) move the 1 by a beat · ⌘⇧ ← → fine-tune by 10 ms</div>
+ <div class="ctl"><span class="lab">Snare/Clap steps (optional; faint = my guess, solid = yours):</span>
+  <button class="tb" id="hok">Hits look right (H)</button><button class="tb" id="cpy">Copy bar 1 to all 8</button><button class="tb" id="clr">Clear bar 1</button><span class="val" id="hst"></span></div>
+ <div id="keys">Click a step to toggle it · S add a snare at the playhead · ⇧S remove it · H hits look right<br>Space play / stop (loops all 8 bars) · Y N U answer · ← → question · ↑ ↓ or [ ] song · D drums / full song<br>Drag the box on the top strip or ⌥ ← → to move the loop · ⇧ ← → (or , .) move the 1 by a beat · ⌘⇧ ← → fine-tune by 10 ms</div>
 </main>
 </div>
 <audio id="au" preload="auto"></audio>
@@ -75,10 +77,17 @@ function region(q) {
   return { idx, beats: B.slice(idx, idx + 33).map(t => t + f), start: B[idx] + f, end: B[idx + 32] + f };
 }
 const out = () => ({
-  loops: Q.map(q => { const r = region(q), a = A(q), o = songOff(S_(q)); return { song: S_(q).song, loop: q.k + 1, answer: a.snare ?? null, start: +r.start.toFixed(3), end: +r.end.toFixed(3), moved_bars: a.bars || 0, one_moved_beats: o.beat, one_moved_ms: o.ms }; }).filter(x => x.answer || x.moved_bars || x.one_moved_beats || x.one_moved_ms),
+  loops: Q.map(q => { const r = region(q), a = A(q), o = songOff(S_(q)); return { song: S_(q).song, loop: q.k + 1, answer: a.snare ?? null, start: +r.start.toFixed(3), end: +r.end.toFixed(3), hits_checked: !!(a.checked || a.steps), snare_steps: a.steps ? grid8(a.steps) : null, v2_guess_steps: grid8(prefill(q)), moved_bars: a.bars || 0, one_moved_beats: o.beat, one_moved_ms: o.ms }; }).filter(x => x.answer || x.hits_checked || x.moved_bars || x.one_moved_beats || x.one_moved_ms),
   old_bar_answers: Object.entries(st).filter(([k]) => !k.startsWith("loop ") && !k.startsWith("__")).map(([k, v]) => ({ bar: k, ...v }))
 });
 const json = () => JSON.stringify(out(), null, 1);
+let selBar = 0;
+function slots(r) { const o = []; for (let k = 0; k < 32; k++) { const a = r.beats[k], d = (r.beats[k + 1] - a) / 4; for (let j = 0; j < 4; j++) o.push([a + j * d, a + (j + 1) * d]); } return o; }
+function prefill(q) { const s = S_(q), r = region(q); return slots(r).map(([a, b]) => { const c = a, w = Math.min(.04, (b - a) / 2); return s.v2.some(x => Math.abs(x - c) <= w) ? 1 : 0; }); }
+const steps = q => A(q).steps || prefill(q);
+const grid8 = v => Array.from({ length: 8 }, (_, b) => v.slice(16 * b, 16 * b + 16).join(""));
+function setSteps(f) { const v = steps(Q[i]).slice(); f(v); setA({ steps: v }); draw(); render(); }
+function stepAt(tt) { const k = slots(region(Q[i])).findIndex(([a, b]) => tt >= a - (b - a) / 2 && tt < b - (b - a) / 2); return k; }
 async function autosave() {
   if (!fh) return;
   try { const w = await fh.createWritable(); await w.write(json()); await w.close(); $("saved").textContent = "✓ saved " + new Date().toLocaleTimeString(); }
@@ -101,6 +110,7 @@ function render() {
   const n = s.qs.length; $("title").textContent = s.song;
   $("sub").textContent = "Loop " + (q.k + 1) + " of " + n + " in this song · 8 bars from " + region(q).start.toFixed(2) + " s" + (a.bars ? " · moved " + (a.bars > 0 ? "+" : "") + a.bars + " bar" + (Math.abs(a.bars) > 1 ? "s" : "") : "");
   $("shv").textContent = (o.beat || o.ms) ? "moved " + (o.beat > 0 ? "+" : "") + o.beat + " beat" + (Math.abs(o.beat) === 1 ? "" : "s") + (o.ms ? " " + (o.ms > 0 ? "+" : "") + o.ms + " ms" : "") : "as found";
+  $("cpy").textContent = "Copy bar " + (selBar + 1) + " to all 8"; $("clr").textContent = "Clear bar " + (selBar + 1); $("hst").textContent = (a.checked || a.steps) ? "✓ hits checked" : "hits not checked";
   ["by", "bn", "bu"].forEach((b, k) => $(b).classList.toggle("sel", a.snare === ["yes", "no", "unsure"][k]));
   $("sd").classList.toggle("on", !full); $("sf").classList.toggle("on", full);
   $("songs").innerHTML = SONGS.map((x, si) => { const qs = Q.filter(y => y.si === si), d = qs.filter(y => A(y).snare).length, all = d === qs.length;
@@ -135,6 +145,13 @@ function draw() {
     g.strokeStyle = one ? "rgba(0,0,0,.75)" : hi ? "#ffa529" : "rgba(0,0,0,.3)"; g.lineWidth = one ? 2 : hi ? 1.5 : 1; g.beginPath(); g.moveTo(x, top); g.lineTo(x, H); g.stroke();
     g.font = one ? "700 13px system-ui" : "600 12px system-ui"; g.fillStyle = hi ? "#ffa529" : one ? "#fff" : "#a3a3a3"; g.fillText(String(pos + 1), x, 28);
     if (one) { g.font = "11px system-ui"; g.fillStyle = "#a3a3a3"; g.textAlign = "left"; g.fillText("bar " + (k / 4 + 1), x + 4, 12); g.textAlign = "center"; } });
+  // snare/clap step row: 16 steps per bar
+  const cur = steps(q), touched = !!A(q).steps, ys = H - 30, sh = 24;
+  g.fillStyle = "#1b1b1b"; g.fillRect(0, ys - 6, W, H - ys + 6);
+  g.font = "600 11px system-ui"; g.textAlign = "left"; g.fillStyle = "#a3a3a3"; g.fillText("Snare/", 4, ys + 9); g.fillText("Clap", 4, ys + 21);
+  slots(r).forEach(([a0, a1], k) => { const x0 = X(a0) + 1, w = Math.max(2, X(a1) - X(a0) - 2), bar = k >> 4, beat = (k >> 2) & 3;
+    g.fillStyle = bar === selBar ? "#333" : (beat % 2 ? "#262626" : "#2e2e2e"); g.fillRect(x0, ys, w, sh);
+    if (cur[k]) { if (touched) { g.fillStyle = "#ffa529"; g.fillRect(x0, ys, w, sh); } else { g.strokeStyle = "rgba(255,165,41,.8)"; g.lineWidth = 1.5; g.strokeRect(x0 + 1, ys + 1, w - 2, sh - 2); } } });
   if (playing && t >= w0 && t <= w1) { g.fillStyle = "#fff"; g.fillRect(X(t) - 1, 0, 2, H); }
 }
 (function tick() { if (!au.paused) { const r = region(Q[i]); if (au.currentTime >= r.end || au.currentTime < r.start - 0.5) au.currentTime = r.start; draw(); } requestAnimationFrame(tick); })();
@@ -146,8 +163,14 @@ const ovT = e => { const r = $("ov").getBoundingClientRect(); return S_(Q[i]).du
 $("ov").addEventListener("pointerdown", e => { const r = region(Q[i]); drag = { t: ovT(e), bars: A(Q[i]).bars || 0, off: ovT(e) - r.start, inside: ovT(e) >= r.start && ovT(e) <= r.end }; $("ov").setPointerCapture(e.pointerId); });
 $("ov").addEventListener("pointermove", e => { if (!drag) return; const q = Q[i], r = region(q), bl = (r.end - r.start) / 8, want = ovT(e) - (drag.inside ? drag.off : 4 * bl), d = Math.round((want - r.start) / bl); if (d) { st[qid(q)] = { ...A(q), bars: (A(q).bars || 0) + d }; render(); } });
 $("ov").addEventListener("pointerup", e => { if (!drag) return; if (!drag.inside && Math.abs(ovT(e) - drag.t) < .01) { const q = Q[i], r = region(q), bl = (r.end - r.start) / 8, d = Math.round((ovT(e) - 4 * bl - r.start) / bl); if (d) st[qid(q)] = { ...A(q), bars: (A(q).bars || 0) + d }; } drag = null; store(); replay(); });
-$("wave").onclick = e => { const r = region(Q[i]), bl = (r.end - r.start) / 8, w0 = r.start - bl / 2, w1 = r.end + bl / 2, b = $("wave").getBoundingClientRect(); play(Math.min(Math.max(w0 + (w1 - w0) * (e.clientX - b.left) / b.width, r.start), r.end - .05)); };
+$("wave").onclick = e => { const b0 = $("wave").getBoundingClientRect();
+  if (e.clientY - b0.top > b0.height - 36) { const r = region(Q[i]), bl8 = (r.end - r.start) / 8, ww0 = r.start - bl8 / 2, ww1 = r.end + bl8 / 2, tt = ww0 + (ww1 - ww0) * (e.clientX - b0.left) / b0.width;
+    const k = slots(r).findIndex(([a, b]) => tt >= a && tt < b); if (k < 0) return; selBar = k >> 4; setSteps(v => { v[k] = v[k] ? 0 : 1; }); return; }
+  const r = region(Q[i]), bl = (r.end - r.start) / 8, w0 = r.start - bl / 2, w1 = r.end + bl / 2, b = $("wave").getBoundingClientRect(); play(Math.min(Math.max(w0 + (w1 - w0) * (e.clientX - b.left) / b.width, r.start), r.end - .05)); };
 $("play").onclick = toggle;
+$("hok").onclick = () => { setA({ checked: true, steps: steps(Q[i]).slice() }); render(); };
+$("cpy").onclick = () => setSteps(v => { const b = v.slice(16 * selBar, 16 * selBar + 16); for (let k = 0; k < 8; k++) b.forEach((x, j) => v[16 * k + j] = x); });
+$("clr").onclick = () => setSteps(v => { for (let j = 0; j < 16; j++) v[16 * selBar + j] = 0; });
 $("sd").onclick = () => { full = false; setSrc(); render(); }; $("sf").onclick = () => { full = true; setSrc(); render(); };
 $("by").onclick = () => answer("yes"); $("bn").onclick = () => answer("no"); $("bu").onclick = () => answer("unsure");
 $("prev").onclick = () => go(i - 1); $("next").onclick = () => go(i + 1);
@@ -167,9 +190,11 @@ document.addEventListener("keydown", e => {
   else if ((L || Rt) && e.shiftKey) act = () => grid(L ? -1 : 1, 0);
   else if ((L || Rt) && e.altKey) act = () => moveBars(L ? -1 : 1);
   else if (e.metaKey || e.ctrlKey || e.altKey) return;
+  else if (k === "s" && e.shiftKey) act = () => { const kk = stepAt(au.currentTime); if (kk >= 0) { selBar = kk >> 4; setSteps(v => { v[kk] = 0; }); } };
   else act = { " ": toggle, "y": () => answer("yes"), "n": () => answer("no"), "u": () => answer("unsure"), "d": () => { full = !full; setSrc(); render(); },
     "arrowleft": () => go(i - 1), "arrowright": () => go(i + 1), "arrowup": () => goSong(-1), "arrowdown": () => goSong(1), "[": () => goSong(-1), "]": () => goSong(1),
-    ",": () => grid(-1, 0), ".": () => grid(1, 0) }[k];
+    ",": () => grid(-1, 0), ".": () => grid(1, 0), "h": () => $("hok").onclick(),
+    "s": () => { const kk = stepAt(au.currentTime); if (kk >= 0) { selBar = kk >> 4; setSteps(v => { v[kk] = e.shiftKey ? 0 : 1; }); } } }[k];
   if (act) { e.preventDefault(); act(); }
 });
 const first = Q.findIndex(q => !A(q).snare); go(first >= 0 ? first : 0);
