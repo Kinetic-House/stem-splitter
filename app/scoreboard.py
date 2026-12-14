@@ -376,7 +376,7 @@ def check(markers=MARKERS, limit: int | None = None, only: str | None = None, pr
                     f["right"] += r
                     f["bar"] += near
                     f["extra"] += x
-                    f["songs"][t["rel"]] = {"g": _plain(g), "r": r, "of": u, "x": x}
+                    f["songs"][t["rel"]] = {"g": _plain(g), "r": r, "of": u, "x": x, "b": near}
             if progress:
                 progress(i + 1, len(rows), t["rel"])
     for mk in markers:
@@ -399,6 +399,44 @@ def _plain(x):
     if isinstance(x, dict):
         return {k: _plain(v) for k, v in x.items()}
     return x
+
+
+# ---------- boards in pieces (held-out scoring: each piece is scored with numbers fitted without it) ----------
+def only(board: dict, rels) -> dict:
+    """The board for these songs alone."""
+    rels = set(rels)
+    out = {"at": board.get("at"), "songs": len(rels), "markers": {},
+           "skipped": {r: v for r, v in (board.get("skipped") or {}).items() if r in rels},
+           "errors": {r: v for r, v in (board.get("errors") or {}).items() if r in rels}}
+    for mk, M in board["markers"].items():
+        F = {}
+        for name, f in M["finders"].items():
+            songs = {r: x for r, x in f["songs"].items() if r in rels}
+            if songs:
+                F[name] = {"of": sum(x["of"] for x in songs.values()), "right": sum(x["r"] for x in songs.values()),
+                           "bar": sum(x.get("b", 0) for x in songs.values()), "extra": sum(x["x"] for x in songs.values()),
+                           "songs": songs}
+        out["markers"][mk] = {"name": M["name"], "finders": F,
+                              "truth": {r: v for r, v in (M.get("truth") or {}).items() if r in rels}}
+    return out
+
+
+def merge(boards: list) -> dict:
+    """One board from boards of different songs."""
+    out = {"at": time.strftime("%Y-%m-%d %H:%M:%S"), "songs": sum(b.get("songs", 0) for b in boards), "markers": {},
+           "skipped": {}, "errors": {}}
+    for b in boards:
+        out["skipped"].update(b.get("skipped") or {})
+        out["errors"].update(b.get("errors") or {})
+        for mk, M in b["markers"].items():
+            O = out["markers"].setdefault(mk, {"name": M["name"], "finders": {}, "truth": {}})
+            O["truth"].update(M.get("truth") or {})
+            for name, f in M["finders"].items():
+                g = O["finders"].setdefault(name, {"of": 0, "right": 0, "bar": 0, "extra": 0, "songs": {}})
+                for k in ("of", "right", "bar", "extra"):
+                    g[k] += f[k]
+                g["songs"].update(f["songs"])
+    return out
 
 
 # ---------- reading the board ----------

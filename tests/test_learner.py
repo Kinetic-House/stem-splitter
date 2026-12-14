@@ -142,3 +142,67 @@ def test_old_folder_lessons_are_not_offered(tmp_path, monkeypatch):
     assert st["types"]["fill:drop"]["status"] == "asking" and st["types"]["fill:drop"]["result"] is None
     assert st["fix"] == "cold:tempo"  # tempo/meter/restart lessons still work per folder
     assert "error" in Q.use("Motown", Q.REGION_TK) and "error" in Q.use("Motown", "fill:drop")
+
+
+def _board(songs: dict, mk="one"):
+    """A board where each song's today-finder got it right (1) or wrong (0)."""
+    f = {"of": len(songs), "right": sum(songs.values()), "bar": sum(songs.values()), "extra": 0,
+         "songs": {r: {"g": 1.0, "r": v, "of": 1, "x": 0, "b": v} for r, v in songs.items()}}
+    return {"at": "x", "songs": len(songs), "markers": {mk: {"name": "The One", "finders": {"today": f}, "truth": {r: 1.0 for r in songs}}}}
+
+
+def test_board_pieces_add_up():
+    import scoreboard as SB
+    b = _board({"a": 1, "b": 0, "c": 1, "d": 1})
+    one, two = SB.only(b, {"a", "b"}), SB.only(b, {"c", "d"})
+    assert one["markers"]["one"]["finders"]["today"]["right"] == 1 and two["markers"]["one"]["finders"]["today"]["right"] == 2
+    m = SB.merge([one, two])
+    assert SB.summary(m)["one"] == SB.summary(b)["one"]
+
+
+def test_a_lesson_is_judged_on_songs_it_did_not_learn_from(monkeypatch):
+    """A fit that memorises its own songs scores 12 of 12 on them, and no better than today on songs it has not seen."""
+    import learner as L
+    import scoreboard as SB
+    rows = [{"rel": f"Motown/song {i}.flac"} for i in range(12)]
+    today = {t["rel"]: i % 2 for i, t in enumerate(rows)}  # today's finder: 6 of 12
+    before = _board(today)
+
+    def memorise(train, need=L.MIN_SONGS):  # "learns" exactly the songs it was shown
+        return [{"id": "one:band", "marker": "one", "kinds": {"band": {"knows": sorted(t["rel"] for t in train)}}}]
+
+    def check(rows=None, **_):
+        knows = set(L._OVERRIDE["kinds"]["band"]["knows"])
+        return _board({t["rel"]: 1 if t["rel"] in knows else today[t["rel"]] for t in rows})
+    monkeypatch.setattr(SB, "check", check)
+
+    cands = memorise(rows)
+    with L.trying(cands[0]["kinds"], {}):
+        same_songs = SB.check(rows=rows)
+    assert SB.gate(before, same_songs, "one")["after"]["one"] == 12  # how the old lesson saw it: a big win
+    held = L._held_out(memorise, rows, cands, before, progress=lambda *_: None)["one:band"]
+    g = SB.gate(before, held, "one")
+    assert g["after"]["one"] == g["before"]["one"] == 6  # held out: no gain at all
+    assert L._verdict(g, "one") == "neutral"
+
+
+def test_a_pile_with_nothing_learned_scores_as_today(monkeypatch):
+    import learner as L
+    import scoreboard as SB
+    rows = [{"rel": f"Motown/song {i}.flac"} for i in range(12)]
+    before = _board({t["rel"]: 0 for t in rows})
+    monkeypatch.setattr(SB, "check", lambda rows=None, **_: _board({t["rel"]: 1 for t in rows}))
+    piles = sorted({L._fold(t["rel"]) for t in rows})
+
+    def only_first_pile(train, need=L.MIN_SONGS):  # the fit finds something only when pile piles[0] is held out
+        left_out = set(piles) - {L._fold(t["rel"]) for t in train}
+        return [{"id": "next", "marker": "one", "all": {"section_w": 1}}] if left_out == {piles[0]} else []
+    held = L._held_out(only_first_pile, rows, [{"id": "next", "marker": "one"}], before, progress=lambda *_: None)["next"]
+    n = sum(1 for t in rows if L._fold(t["rel"]) == piles[0])
+    assert SB.summary(held)["one"]["right"] == n and SB.summary(held)["one"]["of"] == 12
+
+
+def test_helping_needs_a_gain_of_two():
+    import learner as L
+    assert L._verdict({"ok": True, "down": [], "before": {"one": 23}, "after": {"one": 24}}, "one") == "neutral"
+    assert L._verdict({"ok": True, "down": [], "before": {"one": 23}, "after": {"one": 25}}, "one") == "helping"

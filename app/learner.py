@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import contextlib
 import copy
+import hashlib
 import json
 import os
 import subprocess
@@ -37,6 +38,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import engine as E  # noqa: E402
 
 EVERY = 5          # Andy 09:02: a lesson after every 5 confirmed songs
+# Honest scoring (Andy 2026-12-14 16:06): a fit always looks better on the songs it was fitted to, so a lesson is
+# judged on songs it did not learn from. His answers are dealt into FOLDS piles; each pile is scored with numbers
+# fitted on the other piles only. It switches by itself only when that held-out score is up by MARGIN or more.
+FOLDS = 4
+MIN_SONGS = 8      # answers of a kind before its numbers are fitted at all (was 3 to 5)
+MARGIN = 2         # held-out gain needed to count as Helping (was 1, on the same songs it learned from)
 STORE = E.STATE / "learned.json"
 DIR = E.STATE / "learner"
 VERDICT = {"helping": "Helping", "neutral": "Neutral", "worse": "Making it worse"}
@@ -161,8 +168,8 @@ def _opening(rel: str) -> str | None:
     return (x or {}).get("opening")
 
 
-def _one_candidates(rows) -> list:
-    """Per kind of song with 3+ of his Drops: the groove finder's numbers that get most of them on the beat."""
+def _one_candidates(rows, need: int = MIN_SONGS) -> list:
+    """Per kind of song with enough of his Ones: the groove finder's numbers that get most of them on the beat."""
     import bakeoff as B
     by: dict = {}
     for t in rows:
@@ -174,7 +181,7 @@ def _one_candidates(rows) -> list:
     out = []
     K = kinds()
     for op, ts in sorted(by.items()):
-        if len(ts) < 3:
+        if len(ts) < need:
             continue
         data, ans = [], {}
         for t in ts:
@@ -185,7 +192,7 @@ def _one_candidates(rows) -> list:
             if x:
                 data.append(x)
                 ans[t["rel"]] = {"drop": float(t["one"])}
-        if len(data) < 3:
+        if len(data) < need:
             continue
         cur = {**E.groove_params(), **((K.get(op) or {}).get("drop") or {})}
         best, _ = B._search(data, ans, cur)
@@ -200,7 +207,7 @@ def _one_candidates(rows) -> list:
     return out
 
 
-def _next_candidate(rows) -> list:
+def _next_candidate(rows, need: int = MIN_SONGS) -> list:
     import numpy as np
     import section_learn as SL
     items = []
@@ -217,7 +224,7 @@ def _next_candidate(rows) -> list:
             continue
         if k is not None:
             items.append((F, k))
-    if len(items) < 5:
+    if len(items) < need:
         return []
     A = extra()
     cur = json.loads(json.dumps(SL.DEFAULT))
@@ -233,7 +240,7 @@ def _next_candidate(rows) -> list:
     return [{"id": "next", "marker": "next", "label": "Next part", "fit": [now, new, len(items)], "all": na}]
 
 
-def _loops_candidate(rows) -> list:
+def _loops_candidate(rows, need: int = MIN_SONGS) -> list:
     import loops as LP
     items = []
     for t in rows:
@@ -246,7 +253,7 @@ def _loops_candidate(rows) -> list:
             F = None
         if F:
             items.append((F, {int(round(float(b) / 4)) for b in t["loops"]}))
-    if len(items) < 3:
+    if len(items) < need:
         return []
     A = extra()
     cur = json.loads(json.dumps(LP.DEFAULT))
@@ -263,7 +270,7 @@ def _loops_candidate(rows) -> list:
     return [{"id": "loops", "marker": "loops", "label": "Loops", "fit": [now, new, len(items)], "all": na}]
 
 
-def _fills_candidate(rows) -> list:
+def _fills_candidate(rows, need: int = MIN_SONGS) -> list:
     """The fill finder's numbers (how much busier, shortest, longest) that find most of his checked fills."""
     import itertools
     import numpy as np
@@ -279,7 +286,7 @@ def _fills_candidate(rows) -> list:
             songs.append((s, np.asarray(b, float), np.asarray(d, float), t))
         except Exception:  # noqa: BLE001
             continue
-    if len(songs) < 3:
+    if len(songs) < need:
         return []
     keys = list(tuning.RANGES["fill"])
     cur = {**tuning.DEFAULTS["fill"], **(extra().get("fill") or {})}
@@ -316,8 +323,39 @@ def _fills_candidate(rows) -> list:
     return [{"id": "fills", "marker": "fills", "label": "Fills", "fit": [now, best_s, len(songs)], "all": na}]
 
 
+def _fold(rel: str) -> int:
+    """Which pile a song is dealt into: the same pile every lesson, whatever else is in the library."""
+    return int(hashlib.sha1(rel.encode()).hexdigest(), 16) % FOLDS
+
+
+def _held_out(fn, rows, cands, before, progress=print) -> dict:
+    """{candidate id: board}: every song scored with numbers fitted WITHOUT that song's pile. A pile whose fit
+    finds nothing better keeps today's numbers, so it scores as before."""
+    import scoreboard as SB
+    parts: dict = {c["id"]: [] for c in cands}
+    for k in range(FOLDS):
+        test = [t for t in rows if _fold(t["rel"]) == k]
+        if not test:
+            continue
+        progress(f"  held-out pile {k + 1} of {FOLDS} ({len(test)} songs)")
+        try:
+            got = {c["id"]: c for c in fn([t for t in rows if _fold(t["rel"]) != k], need=max(3, MIN_SONGS // 2))}
+        except Exception as e:  # noqa: BLE001
+            progress(f"  pile {k + 1} not fitted ({e})")
+            got = {}
+        rels = {t["rel"] for t in test}
+        for cid in parts:
+            c = got.get(cid)
+            if c is None:
+                parts[cid].append(SB.only(before, rels))
+            else:
+                with trying(c.get("kinds"), c.get("all")):
+                    parts[cid].append(SB.check(rows=copy.deepcopy(test)))
+    return {cid: SB.merge(bs) for cid, bs in parts.items()}
+
+
 def _verdict(g: dict, marker: str) -> str:
-    if g["ok"]:
+    if g["ok"] and g["after"].get(marker, 0) - g["before"].get(marker, 0) >= MARGIN:
         return "helping"
     if g["down"] or g["after"].get(marker, 0) < g["before"].get(marker, 0):
         return "worse"
@@ -344,22 +382,22 @@ def lesson(progress=print) -> dict:
     rows = SB.truths()
     progress(f"{len(rows)} songs: scoring today's finders")
     before = SB.check(rows=copy.deepcopy(rows))
-    cands = []
+    cands, held = [], {}
     for fn in (_one_candidates, _next_candidate, _loops_candidate, _fills_candidate):
         try:
             progress(f"fitting: {fn.__name__.strip('_').replace('_candidates', '').replace('_candidate', '')}")
-            cands += fn(rows)
+            got = fn(rows)
+            if got:
+                held.update(_held_out(fn, rows, got, before, progress))
+            cands += got
         except Exception as e:  # noqa: BLE001
             progress(f"{fn.__name__} skipped ({e})")
     results = []
     for c in cands:
-        progress(f"checking {c['label']}")
-        with trying(c.get("kinds"), c.get("all")):
-            after = SB.check(rows=copy.deepcopy(rows))
-        g = SB.gate(before, after, c["marker"])
+        g = SB.gate(before, held[c["id"]], c["marker"])  # judged on songs the numbers were not fitted to
         results.append({"id": c["id"], "label": c["label"], "marker": c["marker"], "kind": c.get("kind"),
                         "verdict": _verdict(g, c["marker"]), "said": _say(g, c["marker"]), "gate": g, "fit": c["fit"],
-                        "kinds": c.get("kinds"), "all": c.get("all")})
+                        "held_out": True, "kinds": c.get("kinds"), "all": c.get("all")})
     use = [r for r in results if r["verdict"] == "helping"]
     board = before
     if len(use) > 1:  # several helping: together they must still help (one finder's change can move the next one's)
