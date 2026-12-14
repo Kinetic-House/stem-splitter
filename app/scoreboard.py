@@ -201,12 +201,8 @@ def _intro_finders(s, b, d, t):
 
 
 def _pickup_finders(s, b, d, t):
-    one = t["one"]
-    m = {"intro": "downbeat", "intro_time": t["intro"], "intro_beat": _beat(b, t["intro"]) - _beat(b, one)} if t.get("intro") is not None else {}
-    up = E.pickup_spot(s, b, one, m)
-    one_only = E.pickup_spot(s, b, one, {}) if m else up
-    return {"today": up[0] if up else None, "not with an Intro": None if m else (up[0] if up else None),
-            "into The One": one_only[0] if one_only else None}
+    up = E.pickup_spot(s, b, t["one"])  # leads into The One, as the batch does (_auto_pickup)
+    return {"today": up[0] if up else None}
 
 
 def _parts_finders(s, b, d, t):

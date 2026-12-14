@@ -4200,11 +4200,13 @@ PICKUP_FROM = 2.5  # a first sound from the & of 3 on is a pickup (Andy 2026-12-
 
 def _auto_pickup(s, beats, drop_t):
     """Andy 2026-12-12 05:17-05:21: a pickup can sit on an upbeat; the app picks where (the & of 3, beat 4 or the & of
-    4) and he drags it when it's wrong. Skipped when the song already has a Pickup. See pickup_spot."""
+    4) and he drags it when it's wrong. Skipped when the song already has a Pickup. See pickup_spot. It always leads
+    into The One, even when the song has an Intro (scoreboard 2026-12-14: 5 of his 6 Pickups right, was 3 when it
+    led into the Intro's 1; 11 added where he has none, was 13)."""
     m = mark_of(s)
     if m.get("pickup_time") is not None:
         return
-    spot = pickup_spot(s, beats, drop_t, m)
+    spot = pickup_spot(s, beats, drop_t)  # scoreboard 2026-12-14: his Pickups lead into The One, also after an Intro (5/6 vs 3/6)
     if not spot:
         return
     t, beat, hb, off = spot
