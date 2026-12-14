@@ -397,7 +397,8 @@ function nameRow(b, x, y) { let el = $('#namerow'); if (!el) { el = document.cre
   setTimeout(() => { document.addEventListener('keydown', key, true); document.addEventListener('pointerdown', out, true); }, 0); }
 // Andy 2026-12-14 00:27-00:29 local (cards): number keys 1-8 = the part types in name-row order (4 = Chorus).
 // With a selection: the selection becomes that part (its start AND end; the part after it starts at the selection's end
-// with the name it had there). With a picked part (clicked): renames it. With neither: 1-3 still play the guesses.
+// with the name it had there). With a picked part (clicked): renames it. With neither: that part starts at the play line.
+// The question's guesses moved to the A / B keys (Andy 00:30; while a question is up, A no longer plays the loop1 pad).
 function selToPart(a, b, nm) { const ps0 = partsNow(), bl = barLen();
   if (a < -0.01 && b > 0.01) return toast("A part can't cover The One: start the selection at The One or end it there.");
   const atEnd = ps0.filter((p) => p.b <= b + 0.01).pop(), keep = ps0.filter((p) => p.b < a - 0.01 || p.b > b + 0.01 || Math.abs(p.b) < 0.01 && Math.abs(a) > 0.01 && Math.abs(b) > 0.01);
@@ -409,9 +410,13 @@ function selToPart(a, b, nm) { const ps0 = partsNow(), bl = barLen();
 addEventListener('keydown', (e) => {
   if (!/^[1-8]$/.test(e.key) || e.metaKey || e.ctrlKey || e.altKey || !S.info || !S.warp || S.pv || S.libActive || e.target.matches('input,select,textarea') || $('#overlay').style.display === 'flex') return;
   const nm = PART_NAMES[+e.key - 1], sr = S.selRange && S.selRange[1] - S.selRange[0] > 0.01 ? S.selRange : null; if (!nm) return;
-  if (!sr && !(S.sel === 'part' && S.selPart != null && partsNow()[S.selPart])) return;  // the guess keys keep 1-3
   e.preventDefault(); e.stopImmediatePropagation(); if (S.locked) return toast('Unlock the song to set parts.');
   if (sr) return selToPart(sr[0], sr[1], nm);
+  if (!(S.sel === 'part' && S.selPart != null && partsNow()[S.selPart])) {  // nothing picked: that part starts at the play line (nearest grid line)
+    const at = S.playing && S.playBeat != null ? S.playBeat : S.cursor; if (at == null) return toast('Set the play line or select bars first.');
+    const b = snapGrid(at), ps = partsNow(), k = ps.findIndex((p) => Math.abs(p.b - b) < 0.01); partUndo();
+    setParts(k >= 0 ? ps.map((p, j) => (j === k ? { ...p, name: nm, by: 'andy' } : p)) : ps.concat([{ b, name: nm, by: 'andy' }]));
+    draw(); updateHdr(); return toast(`${nm} starts at ${fmtBeat(b)}`, 1200); }
   const ps = partsNow(), i = S.selPart; partUndo(); setParts(ps.map((p, j) => (j === i ? { ...p, name: nm, by: 'andy' } : p))); draw(); updateHdr(); toast(`${partLabels(partsNow())[i]}`, 1000);
 }, true);
 function onBandMenu(e) { e.preventDefault(); if (!S.info || !S.warp) return; const hit = bandHit(e), isLoop = e.currentTarget.id === 'loopband';
@@ -951,7 +956,7 @@ function qBarHtml() {
   const short = q.topic === 'drop' ? 'The One?' : q.topic === 'section' ? 'Next part?' : q.topic === 'intro' ? 'Intro?' : q.topic === 'pickup' ? 'Pickup?' : q.topic === 'tempo' ? 'Tempo?' : q.topic === 'meter' ? 'Feel?' : q.topic === 'restart' ? '1 moved?' : 'Key?';
   const tip = `${q.q}\nKeys 1 2${q.topic === 'drop' || q.topic === 'section' ? ' hear the marker and the other guess' : ' 3 hear, ⌘1 ⌘2 pick'} · Enter: ${q.left ? `next question (${q.left} more)` : 'confirm and open the next song'}`;
   if (q.answered) return `<span class="qask done"><b>${esc(q.answered.what || short.replace('?', ''))}</b><span>${esc(q.answered.say || q.answered.pick)} ✓</span></span>`;
-  const L = 'ABCD', btn = (k, t, label, extra, tip) => `<button class="tb qpick ${S.qHeard === k ? 'on' : ''}" data-k="${k}" data-t="${t}" ${extra || ''} title="${tip}. Click or ${L.indexOf(k) + 1} to hear it, ⌘-click or ⌘${L.indexOf(k) + 1} to pick it">${label}</button>`;
+  const L = 'ABCD', btn = (k, t, label, extra, tip) => `<button class="tb qpick ${S.qHeard === k ? 'on' : ''}" data-k="${k}" data-t="${t}" ${extra || ''} title="${tip}. Click${L.indexOf(k) < 2 ? ' or ' + k : ''} to hear it, ⌘-click or ⌘${L.indexOf(k) + 1} to pick it">${label}</button>`;
   let body = '';
   /* Andy 20:07: keep the strip short, the how-to and "also teaches" go on hover */
   const how = q.topic === 'drop' || q.topic === 'section' ? `Drag ${q.topic === 'drop' ? 'The One' : 'the next part start'} if it's wrong, then Confirm.` : '';
@@ -1217,8 +1222,8 @@ addEventListener('keydown', async (e) => {
   const k = e.key;
   if (S.q && S.q.rel === S.song) {
     if (k === 'Enter') { e.preventDefault(); return qEnter(); }
-    if (!['1', '2', '3'].includes(k) || S.q.answered) return;
-    e.preventDefault(); const i = +k - 1;
+    const i = 'ab'.indexOf(k.toLowerCase()); if (i < 0 || k.length !== 1 || S.q.answered) return;  // Andy 2026-12-14: A / B hear the guesses (Neither = click); 1-8 set parts
+    e.preventDefault(); e.stopImmediatePropagation();
     if (S.q.topic === 'key') { const b = document.querySelectorAll('.qkey')[i]; if (b) b.click(); return; }
     if (S.q.topic === 'drop' || S.q.topic === 'section') { const t = i === 0 ? qMarkT(S.q) : (qFlags()[i - 1] || [])[1]; if (t != null) reviewPlay(t); return; }
     const b = document.querySelector(`.qpick[data-k="${'ABC'[i]}"]`);
@@ -1226,10 +1231,11 @@ addEventListener('keydown', async (e) => {
   }
   const c = reviewChoices();
   if (k === 'Enter' && $('#nextbtn')) { e.preventDefault(); $('#nextbtn').click(); return; }
-  if (['1', '2', '3'].includes(k) && c.length) {
-    e.preventDefault(); const t = c[+k - 1]; if (t == null) return toast(`There's no guess ${'ABC'[+k - 1]} on this song.`);
+  const ci = k.length === 1 ? 'ab'.indexOf(k.toLowerCase()) : -1;
+  if (ci >= 0 && c.length) {
+    e.preventDefault(); e.stopImmediatePropagation(); const t = c[ci]; if (t == null) return toast(`There's no guess ${'AB'[ci]} on this song.`);
     if (Math.abs(t - dropTime()) > 0.02) { S.edit.drop = t; S.edit.regrid = true; S.dirty = true; S.cursor = null; await autoGrid(); S.cursor = 0; S.sel = 'drop'; draw(); updateHdr(); }
-    reviewPlay(t); toast(`The One on guess ${'ABC'[+k - 1]}. Enter confirms and opens the next song.`, 2500);
+    reviewPlay(t); toast(`The One on guess ${'AB'[ci]}. Enter confirms and opens the next song.`, 2500);
   }
 }, true);
 let wasRunning = false, trayBusy = false;
