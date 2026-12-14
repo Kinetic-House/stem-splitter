@@ -2057,6 +2057,7 @@ function onWaveHover(e) {
   }
   if (e.buttons === 0) { const k = S.warp && y < 24 ? S.warp.findIndex((m) => Math.abs(beatToX(m[0], r.width) - x) < 7) : -1, rh = regionAtY(x, r.width, y, r.height), hr = rh ? rh[0].id + ':' + rh[1] : null;
     if (k !== S.hoverWarp || hr !== S.hoverRg) { S.hoverWarp = k; S.hoverRg = hr; draw(); }
+    cv.style.cursor = rh && rh[1] < 2 ? 'ew-resize' : '';  /* Andy 21:02: resize arrow on a loop/fill bar's edge */
     S.hoverNote = k >= 0 ? noteHint(warpNoteKey(k)) : rh ? noteHint(rh[0].id) : ''; } // ADR 0079: what would move lights up (no special cursors)
   if (S.warp && e.buttons === 0) { const k = y < 24 ? S.warp.findIndex((m) => Math.abs(beatToX(m[0], r.width) - x) < 7) : -1, lb = k >= 0 ? markLabel(k) : null;
     cv.title = [lb ? { drop: 'The One', intro: 'Intro', pickup: 'Pickup', section: 'Next part' }[lb] + ' · warp marker ' + fmtBeat(S.warp[k][0]) : '', S.hoverNote ? '✎ ' + S.hoverNote : ''].filter(Boolean).join('\n'); }  // Andy 08:36: hover shows the marker's note
@@ -2256,7 +2257,7 @@ function draw() {
   }
   // waves
   const lanes = S.view === 'Lanes' ? [['ful', S.full]].concat(S.info.stems.filter((s) => S.stemAudio[s.tag]).map((s) => [s.tag, S.stemAudio[s.tag]])) : null;
-  const drawWave = (a, color, y0, h, alpha) => {
+  const drawWave = (a, color, y0, h, alpha, half) => {
     g.globalAlpha = alpha; g.fillStyle = color; g.strokeStyle = color;
     const detail = (secAt(S.p0 + S.span) - secAt(S.p0)) * a.sr / W < 24;
     if (detail) { g.beginPath(); for (let x = 0; x < W; x++) { const t = secAt(S.p0 + x * bpp), i = Math.floor(t * a.sr); const v = i >= 0 && i < a.n ? a.data[0][i] : 0; const yy = y0 + h / 2 - v * h / 2; x ? g.lineTo(x, yy) : g.moveTo(x, yy); } g.stroke(); }
@@ -2264,11 +2265,15 @@ function draw() {
       const t0 = secAt(S.p0 + x * bpp), t1 = secAt(S.p0 + (x + 1) * bpp); let i0 = Math.max(0, Math.floor(t0 * a.sr / a.B)), i1 = Math.min(a.mn.length, Math.ceil(t1 * a.sr / a.B));
       if (i1 <= i0) { if (i0 >= a.mn.length) continue; i1 = i0 + 1; }
       let lo = 1, hi = -1; for (let i = i0; i < i1; i++) { if (a.mn[i] < lo) lo = a.mn[i]; if (a.mx[i] > hi) hi = a.mx[i]; }
-      g.fillRect(x, y0 + h / 2 - hi * h / 2, 1, Math.max(1, (hi - lo) * h / 2));
+      if (half) { const pk = Math.max(Math.abs(lo), Math.abs(hi)); g.fillRect(x, y0 + h - pk * h, 1, Math.max(1, pk * h)); }  /* one-sided: peaks grow up from the bottom */
+      else g.fillRect(x, y0 + h / 2 - hi * h / 2, 1, Math.max(1, (hi - lo) * h / 2));
     }
     g.globalAlpha = 1;
   };
   function drawStereo(a, color) { // Live: left channel in the top half, right in the bottom
+    const ws = S.waveStyle || localStorage.getItem('waveStyle') || 'stereo';  /* Andy 21:00: one waveform instead of L + R */
+    if (ws === 'mono') return drawWave(a, color, 25, H - 25, 1);
+    if (ws === 'half') return drawWave(a, color, 25, H - 25 - 4, 1, true);
     if (a.data.length < 2) return drawWave(a, color, 25, H - 25, 1);
     const one = (ch) => Object.assign({}, a, { data: [a.data[ch]], mn: a.mnc ? a.mnc[ch] : a.mn, mx: a.mxc ? a.mxc[ch] : a.mx });
     const h = (H - 25) / 2; drawWave(one(0), color, 25, h, 1); drawWave(one(1), color, 25 + h, h, 1);
@@ -2290,12 +2295,12 @@ function draw() {
      the full-height edge lines show only while picked or hovered. Overlapping ones stack upward. App guesses = outlined, yours = filled. */
   { const rr = regRows(), RH = 20; for (const rg of regions()) { const a = beatToX(rg.b0, W), b = beatToX(rg.b1, W), row = rr[rg.id] || 0;
     if (b < 0 || a > W) continue; const on = S.selRegion === rg.id, hv = S.hoverRg || '', y = H - RH * (row + 1);
-    if (on) { g.globalAlpha = .26; g.fillStyle = rg.c; g.fillRect(a, 0, b - a, H); g.globalAlpha = 1; } // ADR 0079: tints only when picked
-    g.strokeStyle = rg.c; for (const [x, ed] of [[a, 0], [b, 1]]) { const lit = on || hv === rg.id + ':' + ed || hv === rg.id + ':' + (1 - ed); if (!lit) continue; g.lineWidth = 2; g.beginPath(); g.moveTo(Math.round(x) + (ed ? -.5 : .5), 0); g.lineTo(Math.round(x) + (ed ? -.5 : .5), H); g.stroke(); } g.lineWidth = 1;
+    /* Andy 21:02: just the bottom bar, no tint or full-height lines (picked = white outline) */
     const x0 = Math.max(a, 0), x1 = Math.min(b, W);
     if (rg.guess) { g.globalAlpha = .22; g.fillStyle = rg.c; g.fillRect(x0, y + 1, x1 - x0, RH - 2); g.globalAlpha = 1; g.setLineDash([4, 3]); g.strokeRect(Math.round(a) + .5, y + 1.5, Math.max(1, b - a - 1), RH - 3); g.setLineDash([]); }
     else { g.fillStyle = rg.c; g.fillRect(x0, y + 1, x1 - x0, RH - 2); }
     for (const [hx, ed] of [[Math.round(a), 0], [Math.round(b) - 4, 1]]) { const lit = on || hv === rg.id + ':' + ed; g.fillStyle = lit ? '#fff' : rg.c; g.fillRect(hx, y - 2, 4, RH + 1); }  /* edge handles: drag to resize (white under the mouse) */
+    if (on) { g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.strokeRect(Math.round(a) + .75, y + .75, Math.max(1, b - a - 1.5), RH - 1.5); g.lineWidth = 1; }
     g.save(); g.beginPath(); g.rect(x0, y, x1 - x0, RH); g.clip(); g.font = '600 11px system-ui'; g.fillStyle = rg.guess ? rg.c : '#111'; g.fillText(rg.label + (rg.guess ? ' ?' : ''), x0 + 7, y + RH - 6); g.restore(); } }
   { const rt = restartT() ?? (S.q && S.q.rel === S.song && S.q.topic === 'restart' && !S.q.answered ? S.q.restart : null);  // ADR 0078: pink Restart marker
     if (rt != null) { const x = Math.round(beatToX(Math.round(beatAt(rt)), W)) + .5, guess = restartT() == null; if (x > -10 && x < W + 10) {
