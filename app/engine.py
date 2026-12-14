@@ -400,7 +400,7 @@ def library(rel: str):
         d.pop("bpm_name", None)
         mk = mark_of(p)
         inst = ["Instrumental"] if mk.get("instrumental") else []
-        out.append({"rel": r, "name": p.name, **d, "bpm": bpm, "tags": gsong.get(r, []) + inst, "fill": bool(mk.get("fill")), "secA": bool(mk.get("secA")), "secB": bool(mk.get("secB")), "locked": bool(mk.get("locked"))})
+        out.append({"rel": r, "name": p.name, **d, "bpm": bpm, "tags": gsong.get(r, []) + inst, "fill": bool(mk.get("fill")), "secA": bool(mk.get("secA")), "secB": bool(mk.get("secB")), "locked": bool(mk.get("locked")), "relearned": mk.get("relearned") if not mk.get("confirmed") else None})
     return {"rel": rel, "songs": out, "bytes": folder_bytes(rel)}
 
 
@@ -1034,8 +1034,10 @@ def song_opening(song: Path, beats, drop_t=None, L=None) -> str:
 
 
 def learned_for(song: Path) -> dict:
-    """What Andy's answers taught for each song type in this song's folder preset: {opening: {drop, section, feel}}."""
-    lr = dict(settings(song.parent).get("typeLearned") or {})
+    """What Andy's answers taught for each song type: {opening: {drop, section, feel}}. Since ADR 0089 one store for
+    the whole library (learner.py), the same for every folder."""
+    import learner
+    lr = learner.kinds()
     for k, olds in OLD_TYPE_OF.items():  # lessons learned under the old type names still count
         if k not in lr:
             got = next((lr[o] for o in olds if o in lr), None)
@@ -1530,10 +1532,102 @@ def song_info(rel: str, compute_beats: bool = True):
 
 
 def set_lock(rel: str, on: bool) -> dict:
-    """Lock or unlock a song (Andy 23:51): locked = no app fixes and no edits until unlocked."""
+    """The padlock (Andy 23:51) IS Confirm since 2026-12-14 08:59 (ADR 0089): closed = confirmed and locked (no app
+    fixes, no edits, it teaches the learner as one of his answers); opening it to edit un-confirms the song until he
+    presses Confirm again."""
     song = rel_to_path(rel)
-    save_mark(song, locked=bool(on))
-    return {"rel": rel, "locked": bool(on)}
+    if on:
+        save_mark(song, locked=True, confirmed=True)
+        tray_flags_clear(rel)
+        try:
+            record_answer(rel, source="padlock")
+        except Exception as e:  # noqa: BLE001
+            _log(f"{song.name}: answer not kept ({e})")
+    else:
+        save_mark(song, locked=False, confirmed=False)
+        tray_update(rel, reviewed=False)
+    return {"rel": rel, "locked": bool(on), "confirmed": bool(on)}
+
+
+WHAT_WORDS = {"drop": "The One", "section": "Next part", "parts": "Parts", "fills": "Fills", "secA": "Loops", "secB": "Loops",
+              "loops": "Loops", "intro": "Intro", "intro_time": "Intro", "intro_beat": "Intro", "pickup_time": "Pickup",
+              "pickup_beat": "Pickup", "confirmed": "Confirmed", "locked": "Padlock", "meter": "Feel", "restarts": "1 moved",
+              "notes": "Notes", "type": "Start type", "from": "Stem starts"}
+QUIET_KEYS = {"relearned", "earn_scored", "app_guess", "drop_how", "sec_app", "sec_by_andy", "parts_by_andy", "fill_checked"}
+
+
+def _what(e: dict) -> list:
+    keys = list((e.get("was") or {}).keys()) + list(e.get("new_keys") or [])
+    out = []
+    for k in keys:
+        w = WHAT_WORDS.get(k)
+        if w and w not in out:
+            out.append(w)
+    if e.get("grid_was") is not None and "Grid" not in out:
+        out.append("Grid")
+    return out
+
+
+def song_history(rel: str) -> dict:
+    """ADR 0089 (Andy 08:50): every change to a song, newest first: when, who (Andy, the app, a lesson), what."""
+    s = rel_to_path(rel)
+    h = _nb().history(s)
+    rows = []
+    for i, e in enumerate(h):
+        what = _what(e)
+        if not what and set((e.get("was") or {}).keys()) | set(e.get("new_keys") or []) <= QUIET_KEYS:
+            continue
+        rows.append({"i": i, "at": e.get("at"), "by": e.get("by", "app"), "why": e.get("why", ""), "what": what})
+    m = mark_of(s)
+    return {"rel": rel, "rows": rows[::-1][:80], "now": len(h) - 1, "relearned": m.get("relearned")}
+
+
+def song_version(rel: str, i: int) -> dict:
+    """The song's marks as they were right after change i (to look at, locked; nothing is written)."""
+    import copy
+    s = rel_to_path(rel)
+    nb = _nb()
+    d = nb.doc(s)
+    if not d:
+        raise ValueError("this song has no history yet")
+    h = d["history"]
+    i = int(i)
+    if not 0 <= i < len(h):
+        raise ValueError("no such change")
+    m, g = copy.deepcopy(d["marks"]), copy.deepcopy(d.get("grid"))
+    for e in reversed(h[i + 1:]):
+        for k in e.get("new_keys", []):
+            m.pop(k, None)
+        m.update(copy.deepcopy(e.get("was", {})))
+        if "grid_was" in e:
+            g = copy.deepcopy(e["grid_was"])
+    same_grid = g == d.get("grid")
+    return {"rel": rel, "i": i, "at": h[i].get("at"), "by": h[i].get("by"), "mark": norm_mark(m), "now": i == len(h) - 1,
+            "grid": None if same_grid or not g else {"beats": g.get("beats"), "downs": g.get("downs")}}
+
+
+def song_use_version(rel: str, i: int) -> dict:
+    """Use this version (Andy 08:55): the song goes back to how it was right after change i; the changes after it
+    stay in the history (so this can be undone too). A moved One rewrites the warp like any One move."""
+    s = rel_to_path(rel)
+    nb = _nb()
+    h = nb.history(s)
+    i = int(i)
+    if i >= len(h) - 1:
+        return {"rel": rel, "same": True}
+    before = mark_of(s)
+    with LOCK:
+        nb.undo(s, to=i + 1, by=who())
+    m = mark_of(s)
+    if m.get("drop") is not None and (before.get("drop") != m.get("drop") or (h[i + 1:] and any("grid_was" in e for e in h[i + 1:]))):
+        try:
+            a = folder_answers(s.parent, _read(STATE / "last-answers.json", {}))
+            write_full_warp(s, float(m["drop"]), a.get("feel") == "half", why="an earlier version")
+            clips(s, a)
+        except Exception as e:  # noqa: BLE001
+            _log(f"{s.name}: warp not rewritten for the earlier version ({e})")
+    tray_update(rel, reviewed=bool(m.get("confirmed")), relearned=m.get("relearned"))
+    return {"rel": rel, "locked": bool(m.get("locked")), "confirmed": bool(m.get("confirmed"))}
 
 
 def set_restart(rel: str, t) -> dict:
@@ -1907,9 +2001,6 @@ def _save_song(rel: str, edit: dict):
         fields["confirmed"] = True
         fields["locked"] = True  # Andy 23:52: Confirm also locks
     mark = save_mark(song, **fields)
-    import tuning
-    if str(song) in (settings().get("teach") or []):  # a teaching song: refresh what the app heard on it
-        threading.Thread(target=tuning.features, args=(song, True), daemon=True).start()
     if asd.exists() and (edit.get("markers") or edit.get("regrid") or "drop" in edit or "half" in edit):
         backup = _aps().undo_dir(song.parent) / "asd-history"  # every warp edit keeps the old map
         backup.mkdir(exist_ok=True)
@@ -3185,39 +3276,9 @@ def teach_continue():
 
 
 def _needs_teach(folder: Path, answers: dict) -> bool:
-    """Teach first is a batch question: auto = only folders with no group settings yet."""
-    want = answers.get("teach", "off")  # ADR 0071: run on defaults, learn from review (teach first is opt-in)
-    if want == "off":
-        return False
-    frel = path_to_rel(folder)
-    return want == "on" or not any(k.startswith(frel + "|") for k in (settings().get("group_tuning") or {}))
-
-
-def _teach_gate(folder: Path, answers: dict):
-    """Fix 4: on a folder that has no tuned settings yet, group it once its stems are in, then hold the Drop and
-    Clips of each big group until Andy teaches that group (5 songs, Fit, Apply for the group) or presses Continue.
-    Small groups and groups already tuned go ahead straight away. Returns a function: is this song free to go?"""
-    import tuning
-    frel = path_to_rel(folder)
-    JOB.update(step="Group", song=f"sorting {folder.name} by how its songs behave")
-    tuning.group_folder(frel, in_batch=True)
-    g = tuning.groups(frel)
-    big = {name: v for name, v in (g.get("groups") or {}).items() if v["count"] >= TEACH_MIN and name != "Not measured"}
-    of = {r: t.get("group") for r, t in (g.get("songs") or {}).items()}
-    if not big:
-        return lambda s: True
-    JOB["teach"] = {"folder": frel, "groups": {k: {"count": v["count"], "recommend": v["recommend"]} for k, v in big.items()}}
-    _log("Teach: these groups wait for you before their 1.1.1s and clips: " + ", ".join(f"{k} ({v['count']})" for k, v in big.items())
-         + ". Open each group's 5 songs (Beat finder > group), mark them, Fit, then Apply to the group. Or press Continue.")
-
-    def free(s: Path) -> bool:
-        grp = of.get(path_to_rel(s))
-        if JOB.get("teach_go") or grp not in big:
-            return True
-        if f"{frel}|{grp}" in (settings().get("group_tuning") or {}):
-            return True
-        return False
-    return free
+    """ADR 0089 (Andy 2026-12-14 09:04): the old "teach 5 songs per group first" step is gone; the one learner learns
+    from the songs he confirms, so a batch never waits to be taught."""
+    return False
 
 
 def _batch_folder(folder: Path, songs: list[Path], answers: dict):
@@ -3302,8 +3363,6 @@ def _batch_folder(folder: Path, songs: list[Path], answers: dict):
     if par > 1 and free is not None and pending:
         pending = _parallel_listen(folder, pending, answers, par, split_done)
     while pending and not JOB.get("stop"):
-        if free is None and not splitting["on"] and all(str(s) in gridded for s in pending):
-            free = _teach_gate(folder, answers)
         go = [s for s in pending if str(s) in gridded and str(s) in split_done and free and free(s)]
         if go:
             s = go[0]
@@ -3332,10 +3391,7 @@ def _batch_folder(folder: Path, songs: list[Path], answers: dict):
                 tray_step(path_to_rel(s), "grid", "failed")
                 _log(f"skip {s.name}: grid failed ({e})")
             continue
-        if JOB.get("teach") and free:
-            JOB.update(step="Teach", song="waiting for you to teach " + ", ".join(JOB["teach"]["groups"]))
-        else:
-            JOB.update(step="Split", song="waiting for stems from Modal")
+        JOB.update(step="Split", song="waiting for stems from Modal")
         time.sleep(3)
 
 

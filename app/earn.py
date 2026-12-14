@@ -5,6 +5,9 @@ score of Andy's last 10 answers: RIGHT = he left it or nudged it under a quarter
 deleted = wrong. While a marker is earning (under 8 of the last 10, or fewer than 10 answers) it asks on unsure songs
 plus about 1 in 10 sure songs as spot checks; once it has earned it goes quiet and only the spot checks ask, so the
 score stays honest and it starts asking again if it slips (a new folder of different songs).
+
+ADR 0089 (Andy 2026-12-14 09:01): the score now comes from the scoreboard (board_hist), the same numbers the one
+learner is judged by; the old rolling count in earn.json is still written but no longer decides anything.
 """
 from __future__ import annotations
 
@@ -42,8 +45,39 @@ def scores(kind: str) -> dict:
     return _load().get(kind) or {}
 
 
+BOARD_MK = {"drop": "one", "section": "next", "intro": "intro", "pickup": "pickup", "fills": "fills", "parts": "parts"}
+_BOARD = {"at": None, "hist": {}}
+
+
+def board_hist(kind: str, marker: str) -> list:
+    """ADR 0089 (Andy 09:01): one score everywhere. This kind's right/wrong for the marker, from the scoreboard's
+    latest check (today's finder on his answers), oldest answer first; the last LAST count."""
+    import scoreboard as SB
+    b = SB.latest()
+    if not b:
+        return []
+    if _BOARD["at"] != b.get("at"):
+        tray = {x["rel"]: x for x in E.tray()}
+        order = {r: i for i, r in enumerate(E.answer_key())}
+        hist: dict = {}
+        for mk_e, mk_b in BOARD_MK.items():
+            songs = (((b.get("markers") or {}).get(mk_b) or {}).get("finders", {}).get("today") or {}).get("songs", {})
+            for rel in sorted(songs, key=lambda r: order.get(r, 10 ** 6)):
+                x = tray.get(rel)
+                if not x:
+                    continue
+                try:
+                    k = kind_of(x)
+                except Exception:  # noqa: BLE001
+                    continue
+                v = songs[rel]
+                hist.setdefault(k, {}).setdefault(mk_e, []).append(int(v["r"] >= v["of"] and not v.get("x")))
+        _BOARD.update(at=b.get("at"), hist=hist)
+    return list(((_BOARD["hist"].get(kind) or {}).get(marker)) or [])
+
+
 def quiet(kind: str, marker: str) -> bool:
-    h = scores(kind).get(marker) or []
+    h = board_hist(kind, marker)
     return len(h) >= LAST and sum(h[-LAST:]) >= NEED
 
 
@@ -188,7 +222,6 @@ def reset(prefix: str, kind: str, marker: str) -> dict:
     """Reset learnings: this kind's score for the marker is cleared (so it asks again) and what its start type learned
     for that marker goes back to the default tuning. Confirmed songs never change. Undo puts both back."""
     import time
-    raw = E._read(E.STATE / "settings.json", {})
     op = kind.split("|")[0]
     with _LOCK:
         d = _load()
@@ -198,16 +231,12 @@ def reset(prefix: str, kind: str, marker: str) -> dict:
             d[kind].pop(marker, None)
             E._write(FILE, d)
     key = {"drop": "drop", "section": "section", "intro": "intro", "pickup": "pickup"}.get(marker)
-    if key:
-        places = [("app", raw.get("typeLearned") or {})] + [("preset:" + nm, ((t.get("settings") or {}).get("typeLearned") or {})) for nm, t in (raw.get("tunings") or {}).items()]
-        name = (raw.get("folder_tuning") or {}).get(prefix.rstrip("/"))
-        for where, tl in places:
-            if where != "app" and where != "preset:" + str(name):
-                continue
-            if key in (tl.get(op) or {}):
-                undo["learned"].append([where, op, key, tl[op].pop(key)])
-        if undo["learned"]:
-            E._write(E.STATE / "settings.json", raw)
+    if key:  # ADR 0089: what the kind learned is in the one learner's store
+        import learner
+        got = (learner.kinds().get(op) or {}).get(key)
+        if got is not None:
+            undo["learned"].append(["learner", op, key, got])
+            learner.set_kind(op, key, None)
     UNDO_DIR.mkdir(parents=True, exist_ok=True)
     stamp = time.strftime("%Y%m%d-%H%M%S")
     E._write(UNDO_DIR / f"{stamp}.json", undo)
@@ -225,8 +254,12 @@ def reset_undo(stamp: str) -> dict:
             d.setdefault(u["kind"], {})[u["marker"]] = u["hist"]
             E._write(FILE, d)
     if u.get("learned"):
+        import learner
         raw = E._read(E.STATE / "settings.json", {})
         for where, op, key, val in u["learned"]:
+            if where == "learner":
+                learner.set_kind(op, key, val)
+                continue
             tl = raw.setdefault("typeLearned", {}) if where == "app" else raw["tunings"][where[7:]].setdefault("settings", {}).setdefault("typeLearned", {})
             tl.setdefault(op, {})[key] = val
         E._write(E.STATE / "settings.json", raw)
@@ -250,7 +283,7 @@ def overview(prefix: str = "") -> dict:
     rows = []
     for k in sorted(set(kinds) | {k for k in d if not prefix}, key=lambda k: -kinds.get(k, 0)):
         for mk in MARKERS:
-            h = ((d.get(k) or {}).get(mk) or [])[-LAST:]
+            h = board_hist(k, mk)[-LAST:]  # ADR 0089: from the scoreboard
             op, fl = (k.split("|") + ["straight"])[:2]
             fn = E.FEELS.get(fl, fl) if isinstance(E.FEELS, dict) else fl
             rows.append({"label": f"{E.OPENINGS_ALL.get(op, 'Other start')} · {fn}", "kind": k, "marker": mk, "right": sum(h), "of": len(h), "quiet": quiet(k, mk), "songs": kinds.get(k, 0),

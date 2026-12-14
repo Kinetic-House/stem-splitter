@@ -23,3 +23,4 @@ One file per decision, named `NNNN-short-title.md`. Each records context, the de
 - [0086](0086-one-notebook-per-song.md) One notebook per song on the 4TB (Stem App/Notebooks), found by sound: marks, grid, answers and every change kept; identical copies share; a new copy carries answers only if it lines up
 - [0087](0087-scoreboard-on-andys-answers.md): one scoreboard scores every marker finder on Andy's answers
 - [0088](0088-export-in-its-own-module.md): Export (rename, tags, (ful), undo) in its own module, behind its guard
+- [0089](0089-one-learner.md): one learner for the whole library, every 5 Confirms, judged by the scoreboard (Helping / Neutral / Making it worse), song history with locked earlier versions, padlock = Confirm

@@ -1,0 +1,616 @@
+"""One learner (ADR 0089, Andy 2026-12-14 08:40-09:07).
+
+Before this there were six ways the app learned from Andy (the old teach-5-songs tuner, earn.py's last-10 count,
+the Drop number search, the learned Section finder, the loop and fill lessons, the per-folder To answer lessons),
+each with its own store and its own "is it better?" test. Now there is one:
+
+  what it learns from   every song Andy confirmed or set by hand (the scoreboard's truths), the whole library
+  what it keeps         one store, STATE/learned.json: per kind of song ("kinds", how the song opens) the Drop
+                        numbers and the old per-type answers; for all songs the Section, loop and fill finders'
+                        numbers ("all")
+  when                  every 5 confirmed songs (questions.answer_confirmed calls on_confirm)
+  is it better?         the scoreboard (ADR 0087): before and after, on the same answers, in one process
+  verdict per change    Helping = its marker went up and nothing else went down; Neutral = nothing moved;
+                        Making it worse = its marker or another one went down
+  what happens          Helping changes go in by themselves; every unconfirmed, unlocked song they would move is
+                        redone, tagged "relearned" with the lesson's number, and the change is in the song's
+                        history. Neutral and worse ones are only shown. Each lesson can be undone.
+
+Confirmed and locked songs never change (since 2026-12-14 the padlock and Confirm are one thing).
+
+The scoring runs in its own process (python app/learner.py lesson): the scoreboard's dry() swaps engine functions for
+the whole process, so it must never run inside the app's server. The server waits for it and then redoes the songs.
+"""
+from __future__ import annotations
+
+import contextlib
+import copy
+import json
+import os
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import engine as E  # noqa: E402
+
+EVERY = 5          # Andy 09:02: a lesson after every 5 confirmed songs
+STORE = E.STATE / "learned.json"
+DIR = E.STATE / "learner"
+VERDICT = {"helping": "Helping", "neutral": "Neutral", "worse": "Making it worse"}
+_OVERRIDE: dict | None = None   # what a lesson is trying (only inside the lesson's own process)
+_LOCK = threading.Lock()
+RUN = {"running": False, "step": "", "lesson": None, "error": None}
+
+
+# ---------- the one store ----------
+def _seed() -> dict:
+    """The first time: everything the app has learned so far, so the learner starts where the app is (Andy 09:05).
+    Per-type lessons (typeLearned) from the app-wide settings and from every folder preset, the finders' learned
+    numbers from the app-wide tuning. Folder presets disagreeing on a type keep the app-wide one, then the first."""
+    raw = E._read(E.STATE / "settings.json", {})
+    kinds: dict = {}
+
+    def take(tl):
+        for op, topics in (tl or {}).items():
+            for topic, val in (topics or {}).items():
+                kinds.setdefault(op, {}).setdefault(topic, copy.deepcopy(val))
+    take(raw.get("typeLearned"))
+    for t in (raw.get("tunings") or {}).values():
+        take((t.get("settings") or {}).get("typeLearned"))
+    allk = {}
+    tu = raw.get("tuning") or {}
+    for k in ("section_w", "loop", "fill"):
+        if isinstance(tu.get(k), dict):
+            allk[k] = copy.deepcopy(tu[k])
+    DIR.mkdir(parents=True, exist_ok=True)
+    bk = DIR / "settings-before-one-learner.json"
+    if not bk.exists():
+        bk.write_text(json.dumps(raw, indent=1))
+    return {"kinds": kinds, "all": allk, "confirms": _confirms(), "next_lesson": 1,
+            "seeded": time.strftime("%Y-%m-%d %H:%M:%S")}
+
+
+def load() -> dict:
+    with _LOCK:
+        d = E._read(STORE, None)
+        if d is None:
+            d = _seed()
+            E._write(STORE, d)
+        return d
+
+
+def _save(d: dict):
+    with _LOCK:
+        E._write(STORE, d)
+
+
+def kinds() -> dict:
+    """{opening: {"drop": {...}, "section": ..., "tempo": ...}} for the whole library."""
+    if _OVERRIDE and "kinds" in _OVERRIDE:
+        return copy.deepcopy(_OVERRIDE["kinds"])
+    return copy.deepcopy(load().get("kinds") or {})
+
+
+def extra() -> dict:
+    """{"section_w": ..., "loop": ..., "fill": ...}: the finders' learned numbers, the same for every song."""
+    if _OVERRIDE and "all" in _OVERRIDE:
+        return copy.deepcopy(_OVERRIDE["all"])
+    return copy.deepcopy(load().get("all") or {})
+
+
+def set_kind(op: str, topic: str, val):
+    d = load()
+    if val is None:
+        (d.setdefault("kinds", {}).get(op) or {}).pop(topic, None)
+    else:
+        d.setdefault("kinds", {}).setdefault(op, {})[topic] = val
+    _save(d)
+
+
+def set_extra(key: str, val, merge: bool = False):
+    d = load()
+    a = d.setdefault("all", {})
+    if merge and isinstance(a.get(key), dict):
+        a[key].update(val)
+    else:
+        a[key] = val
+    _save(d)
+
+
+@contextlib.contextmanager
+def trying(kinds_=None, all_=None):
+    """Score with other numbers for the time of the block (lesson process only)."""
+    global _OVERRIDE
+    old = _OVERRIDE
+    _OVERRIDE = {"kinds": kinds_ if kinds_ is not None else kinds(), "all": all_ if all_ is not None else extra()}
+    try:
+        yield
+    finally:
+        _OVERRIDE = old
+
+
+# ---------- when ----------
+def _confirms() -> int:
+    """Songs Andy confirmed or set one by one (the answer key; bulk Confirm all never counts)."""
+    try:
+        return len(E.answer_key())
+    except Exception:  # noqa: BLE001
+        return 0
+
+
+def due() -> int:
+    """Confirmed songs since the last lesson."""
+    return max(0, _confirms() - int(load().get("confirms", 0)))
+
+
+def on_confirm():
+    """Every Confirm: after 5 new confirmed songs, a lesson starts by itself (not during a scan)."""
+    try:
+        if due() >= EVERY and not RUN["running"] and not (E.job() or {}).get("running"):
+            start()
+    except Exception as e:  # noqa: BLE001
+        E._log(f"learner: lesson not started ({e})")
+
+
+# ---------- a lesson (own process) ----------
+def _opening(rel: str) -> str | None:
+    x = next((y for y in E.tray() if y["rel"] == rel), None)
+    return (x or {}).get("opening")
+
+
+def _one_candidates(rows) -> list:
+    """Per kind of song with 3+ of his Drops: the groove finder's numbers that get most of them on the beat."""
+    import bakeoff as B
+    by: dict = {}
+    for t in rows:
+        if t.get("no_key"):
+            continue
+        op = _opening(t["rel"])
+        if op:
+            by.setdefault(op, []).append(t)
+    out = []
+    K = kinds()
+    for op, ts in sorted(by.items()):
+        if len(ts) < 3:
+            continue
+        data, ans = [], {}
+        for t in ts:
+            try:
+                x = B.song_data(t["rel"])
+            except Exception:  # noqa: BLE001
+                x = None
+            if x:
+                data.append(x)
+                ans[t["rel"]] = {"drop": float(t["one"])}
+        if len(data) < 3:
+            continue
+        cur = {**E.groove_params(), **((K.get(op) or {}).get("drop") or {})}
+        best, _ = B._search(data, ans, cur)
+        r0 = B.score(data, ans, cur)[0]
+        r1 = B.score(data, ans, best)[0]
+        if r1 > r0:
+            nk = copy.deepcopy(K)
+            nk.setdefault(op, {})["drop"] = {k: float(v) for k, v in best.items()}
+            out.append({"id": f"one:{op}", "marker": "one", "kind": op,
+                        "label": f"The One on {E.OPENINGS_ALL.get(op, op).lower()} songs", "fit": [r0, r1, len(data)],
+                        "kinds": nk})
+    return out
+
+
+def _next_candidate(rows) -> list:
+    import numpy as np
+    import section_learn as SL
+    items = []
+    for t in rows:
+        if t.get("next") is None:
+            continue
+        s = E.rel_to_path(t["rel"])
+        try:
+            b, _, _ = E.beats_for(s)
+            b = np.asarray(b, float)
+            F = SL.features(s, b, float(t["one"]))
+            k = SL.truth_k(F, float(t["next"]), min(0.15, 0.33 * float(np.median(np.diff(b))))) if F else None
+        except Exception:  # noqa: BLE001
+            continue
+        if k is not None:
+            items.append((F, k))
+    if len(items) < 5:
+        return []
+    A = extra()
+    cur = json.loads(json.dumps(SL.DEFAULT))
+    got = A.get("section_w") or {}
+    cur["on"] = int(got.get("on", cur["on"]))
+    cur["w"].update(got.get("w") or {})
+    now = SL.score(items, cur["w"])
+    best, new = SL.fit(items, cur)
+    if new <= now:
+        return []
+    na = copy.deepcopy(A)
+    na["section_w"] = best
+    return [{"id": "next", "marker": "next", "label": "Next part", "fit": [now, new, len(items)], "all": na}]
+
+
+def _loops_candidate(rows) -> list:
+    import loops as LP
+    items = []
+    for t in rows:
+        if not t.get("loops"):
+            continue
+        s = E.rel_to_path(t["rel"])
+        try:
+            F = LP.features(s, None, max(1, int(E.settings(s.parent).get("sectionBars", 8) or 8)))
+        except Exception:  # noqa: BLE001
+            F = None
+        if F:
+            items.append((F, {int(round(float(b) / 4)) for b in t["loops"]}))
+    if len(items) < 3:
+        return []
+    A = extra()
+    cur = json.loads(json.dumps(LP.DEFAULT))
+    got = A.get("loop") or {}
+    for k in ("a", "b"):
+        cur[k].update(got.get(k) or {})
+    cur["on"] = 1
+    now = LP.score(items, cur)
+    best, new = LP.fit(items, cur)
+    if new <= now:
+        return []
+    na = copy.deepcopy(A)
+    na["loop"] = {**best, "on": 1}
+    return [{"id": "loops", "marker": "loops", "label": "Loops", "fit": [now, new, len(items)], "all": na}]
+
+
+def _fills_candidate(rows) -> list:
+    """The fill finder's numbers (how much busier, shortest, longest) that find most of his checked fills."""
+    import itertools
+    import numpy as np
+    import fills as FL
+    import tuning
+    songs = []
+    for t in rows:
+        if "fills" not in t:
+            continue
+        s = E.rel_to_path(t["rel"])
+        try:
+            b, d, _ = E.beats_for(s)
+            songs.append((s, np.asarray(b, float), np.asarray(d, float), t))
+        except Exception:  # noqa: BLE001
+            continue
+    if len(songs) < 3:
+        return []
+    keys = list(tuning.RANGES["fill"])
+    cur = {**tuning.DEFAULTS["fill"], **(extra().get("fill") or {})}
+
+    def score(prm):
+        ok = 0
+        for s, b, d, t in songs:
+            try:
+                got = FL.find(s, b, d, t["one"], prm={**cur, **prm}, pickup_t=t.get("pickup_t"), part_starts=E.part_times(s))
+            except Exception:  # noqa: BLE001
+                continue
+            tol = min(0.15, 0.33 * float(np.median(np.diff(b))))
+            left = [float(x["t"][0]) for x in got]
+            for f in t["fills"]:
+                j = min(range(len(left)), key=lambda i: abs(left[i] - f), default=None)
+                if j is not None and abs(left[j] - f) <= tol:
+                    ok += 1
+                    left.pop(j)
+            ok -= len(left)
+        return ok
+    now = score({k: cur[k] for k in keys})
+    best, best_s = None, now
+    for vals in itertools.product(*(tuning.RANGES["fill"][k] for k in keys)):
+        cand = dict(zip(keys, vals))
+        if cand["shortest"] > cand["longest"]:
+            continue
+        sc = score(cand)
+        if sc > best_s:
+            best, best_s = cand, sc
+    if not best:
+        return []
+    na = copy.deepcopy(extra())
+    na["fill"] = {**(na.get("fill") or {}), **best}
+    return [{"id": "fills", "marker": "fills", "label": "Fills", "fit": [now, best_s, len(songs)], "all": na}]
+
+
+def _verdict(g: dict, marker: str) -> str:
+    if g["ok"]:
+        return "helping"
+    if g["down"] or g["after"].get(marker, 0) < g["before"].get(marker, 0):
+        return "worse"
+    return "neutral"
+
+
+def _say(g: dict, marker: str) -> str:
+    """'The One 23 -> 25' plus whatever else moved."""
+    import scoreboard as SB
+    bits = [f"{SB.NAMES[marker]} {g['before'].get(marker, 0)} → {g['after'].get(marker, 0)}"]
+    for mk in g["down"]:
+        if mk != marker:
+            bits.append(f"{SB.NAMES[mk]} {g['before'][mk]} → {g['after'][mk]}")
+    return ", ".join(bits)
+
+
+def lesson(progress=print) -> dict:
+    """Try every fit on Andy's answers and score each on the scoreboard, before and after. Writes nothing to songs."""
+    import scoreboard as SB
+    d = load()
+    lid = int(d.get("next_lesson", 1))
+    n_conf = _confirms()
+    progress("reading your answers")
+    rows = SB.truths()
+    progress(f"{len(rows)} songs: scoring today's finders")
+    before = SB.check(rows=copy.deepcopy(rows))
+    cands = []
+    for fn in (_one_candidates, _next_candidate, _loops_candidate, _fills_candidate):
+        try:
+            progress(f"fitting: {fn.__name__.strip('_').replace('_candidates', '').replace('_candidate', '')}")
+            cands += fn(rows)
+        except Exception as e:  # noqa: BLE001
+            progress(f"{fn.__name__} skipped ({e})")
+    results = []
+    for c in cands:
+        progress(f"checking {c['label']}")
+        with trying(c.get("kinds"), c.get("all")):
+            after = SB.check(rows=copy.deepcopy(rows))
+        g = SB.gate(before, after, c["marker"])
+        results.append({"id": c["id"], "label": c["label"], "marker": c["marker"], "kind": c.get("kind"),
+                        "verdict": _verdict(g, c["marker"]), "said": _say(g, c["marker"]), "gate": g, "fit": c["fit"],
+                        "kinds": c.get("kinds"), "all": c.get("all")})
+    use = [r for r in results if r["verdict"] == "helping"]
+    board = before
+    if len(use) > 1:  # several helping: together they must still help (one finder's change can move the next one's)
+        K, A = kinds(), extra()
+        for r in use:
+            if r.get("kinds"):
+                K[r["kind"]] = r["kinds"][r["kind"]]
+            if r.get("all"):
+                key = {"next": "section_w", "loops": "loop", "fills": "fill"}[r["marker"]]
+                A[key] = r["all"][key]
+        progress("checking the helping ones together")
+        with trying(K, A):
+            both = SB.check(rows=copy.deepcopy(rows))
+        pts = lambda b: {mk: v.get("right", 0) - v.get("extra", 0) for mk, v in SB.summary(b).items()}  # noqa: E731
+        pb, pa = pts(before), pts(both)
+        if any(pa[mk] < pb[mk] for mk in pb) or not any(pa[mk] > pb[mk] for mk in pb):
+            best = max(use, key=lambda r: r["gate"]["after"][r["marker"]] - r["gate"]["before"][r["marker"]])
+            for r in use:
+                if r is not best:
+                    r["verdict"], r["note"] = "neutral", "helped alone but not together with the others"
+            use = [best]
+        else:
+            board = both
+    if use and len(use) == 1:
+        with trying(use[0].get("kinds"), use[0].get("all")):
+            board = SB.check(rows=copy.deepcopy(rows))
+    out = {"id": lid, "at": time.strftime("%Y-%m-%d %H:%M:%S"), "confirms": n_conf, "songs": len(rows),
+           "before": SB.summary(before), "after": SB.summary(board), "results": results,
+           "use": [r["id"] for r in use], "applied": False, "changes": []}
+    SB.save(board)
+    return out
+
+
+# ---------- in the server ----------
+def _lesson_file(lid: int) -> Path:
+    return DIR / f"lesson-{lid}.json"
+
+
+def lessons() -> list:
+    out = []
+    for f in sorted(DIR.glob("lesson-*.json"), key=lambda f: -int(f.stem.split("-")[1])):
+        try:
+            L = json.loads(f.read_text())
+        except Exception:  # noqa: BLE001
+            continue
+        out.append({"id": L["id"], "at": L["at"], "confirms": L.get("confirms"), "songs": L.get("songs"),
+                    "results": [{k: r.get(k) for k in ("id", "label", "marker", "verdict", "said", "note")} for r in L["results"]],
+                    "changed": len(L.get("changes") or []), "changes": L.get("changes") or [],
+                    "applied": L.get("applied"), "undone": L.get("undone"), "redo": L.get("redo")})
+    return out
+
+
+def overview() -> dict:
+    return {"due": due(), "every": EVERY, "run": dict(RUN), "lessons": lessons()[:10]}
+
+
+def start() -> dict:
+    """Run a lesson now: score in its own process, then (here, in the server) put the helping changes in."""
+    if RUN["running"]:
+        return {"started": False, "why": "a lesson is running"}
+    if (E.job() or {}).get("running"):
+        return {"started": False, "why": "a scan is running; it learns when the scan is done"}
+    DIR.mkdir(parents=True, exist_ok=True)
+    RUN.update(running=True, step="Learning from your answers", lesson=None, error=None)
+
+    def go():
+        try:
+            lid = int(load().get("next_lesson", 1))
+            log = open(DIR / "last-lesson.log", "w")
+            p = subprocess.run([sys.executable, str(Path(__file__).resolve()), "lesson"],
+                               cwd=str(Path(__file__).resolve().parent), stdout=log, stderr=subprocess.STDOUT,
+                               env=dict(os.environ), timeout=3 * 3600)
+            if p.returncode != 0 or not _lesson_file(lid).exists():
+                raise RuntimeError(f"the lesson stopped (see {DIR / 'last-lesson.log'})")
+            RUN.update(lesson=lid, step="Putting in what helped")
+            apply(lid)
+        except Exception as e:  # noqa: BLE001
+            RUN["error"] = str(e)
+            E._log(f"learner: {e}")
+        finally:
+            RUN.update(running=False, step="")
+    threading.Thread(target=go, daemon=True).start()
+    return {"started": True}
+
+
+def apply(lid: int) -> dict:
+    """Keep the helping changes in the store, then redo every unconfirmed, unlocked song they move."""
+    f = _lesson_file(lid)
+    L = json.loads(f.read_text())
+    if L.get("applied"):
+        return {"n": len(L.get("changes") or [])}
+    d = load()
+    L["was"] = {"kinds": copy.deepcopy(d.get("kinds") or {}), "all": copy.deepcopy(d.get("all") or {})}
+    use = [r for r in L["results"] if r["id"] in L["use"]]
+    for r in use:
+        if r.get("kinds"):
+            d.setdefault("kinds", {})[r["kind"]] = r["kinds"][r["kind"]]
+        if r.get("all"):
+            key = {"next": "section_w", "loops": "loop", "fills": "fill"}[r["marker"]]
+            d.setdefault("all", {})[key] = r["all"][key]
+    d["confirms"] = L["confirms"]
+    d["next_lesson"] = lid + 1
+    _save(d)
+    L["applied"] = time.strftime("%Y-%m-%d %H:%M:%S")
+    f.write_text(json.dumps(L, indent=1, default=str))
+    if use:
+        _redo(L, use)
+    return {"n": len(L.get("changes") or [])}
+
+
+def _todo(op: str | None = None) -> list:
+    out = []
+    for x in E.tray():
+        if x.get("st") != "done" or x.get("reviewed"):
+            continue
+        if op and x.get("opening") != op:
+            continue
+        out.append(x["rel"])
+    return out
+
+
+def _free(s: Path) -> bool:
+    m = E.mark_of(s)
+    return not (m.get("confirmed") or m.get("locked")) and s.is_file()
+
+
+def _redo(L: dict, use: list):
+    """Redo the songs (a job, like a scan): each changed song keeps where its history was, for Undo this lesson."""
+    import numpy as np
+    import bakeoff as B
+    import questions as Q
+    nb = E._nb()
+    plan = []
+    for r in use:
+        if r["marker"] == "one":
+            plan += [(rel, r) for rel in _todo(r["kind"])]
+        else:
+            plan += [(rel, r) for rel in _todo()]
+    E.JOB.update(running=True, kind="relearn", step=f"Lesson {L['id']}: redoing unconfirmed songs", song="", done=0,
+                 total=len(plan), error=None, stop=False)
+    changes = []
+
+    def go():
+        E._WHO.v = "learner"
+        try:
+            for rel, r in plan:
+                if E.JOB.get("stop"):
+                    break
+                s = E.rel_to_path(rel)
+                E.JOB.update(song=s.stem)
+                try:
+                    if not _free(s):
+                        continue
+                    pos = nb.position(s)
+                    m = E.mark_of(s)
+                    moved = False
+                    if r["marker"] == "one":
+                        moved = bool(B.redecide(rel))
+                    elif r["marker"] == "next":
+                        moved = bool(Q._resection(rel))
+                    elif r["marker"] == "loops" and not m.get("sec_by_andy"):
+                        import loops as LP
+                        bars = max(1, int(E.settings(s.parent).get("sectionBars", 8) or 8))
+                        ka, kb = LP.pick(LP.features(s, None, bars), LP.current(s))
+                        if ka is not None:
+                            new = {"secA": [ka * 4.0, (ka + bars) * 4.0], "secB": [kb * 4.0, (kb + bars) * 4.0] if kb is not None else None}
+                            if [m.get("secA"), m.get("secB")] != [new["secA"], new["secB"]]:
+                                E.save_mark(s, **new)
+                                moved = True
+                    elif r["marker"] == "fills" and m.get("drop") is not None and not m.get("fill_checked"):
+                        import fills as FL
+                        b, d, _ = E.beats_for(s)
+                        got = FL.find(s, np.asarray(b, float), np.asarray(d, float), float(m["drop"]),
+                                      pickup_t=m.get("pickup_time"), part_starts=E.part_times(s))
+                        mine = [f for f in (m.get("fills") or []) if f.get("by") == "andy"]
+                        old = [f for f in (m.get("fills") or []) if f.get("by") != "andy" and not f.get("removed")]
+                        sig = lambda fs: sorted(round(float(f["t"][0]), 1) for f in fs)  # noqa: E731
+                        if sig(got) != sig(old):
+                            E.save_mark(s, fills=FL.merge([dict(f, by="app") for f in got], mine) + [f for f in mine if f.get("removed")])
+                            moved = True
+                    if moved:
+                        E.save_mark(s, relearned=L["id"])
+                        E.tray_update(rel, relearned=L["id"])
+                        changes.append({"rel": rel, "name": s.stem, "marker": r["marker"], "pos": pos})
+                except Exception as e:  # noqa: BLE001
+                    E._log(f"{s.name}: not redone ({e})")
+                finally:
+                    E.JOB["done"] += 1
+            E._log(f"Lesson {L['id']}: {len(changes)} unconfirmed song{'s' if len(changes) != 1 else ''} relearned")
+        finally:
+            E.JOB.update(running=False, step="", song="")
+            L["changes"] = changes
+            _lesson_file(L["id"]).write_text(json.dumps(L, indent=1, default=str))
+    threading.Thread(target=go, daemon=True).start()
+
+
+def undo(lid: int) -> dict:
+    """Undo this lesson: the learned numbers go back, and every song it changed goes back to how it was, unless Andy
+    has confirmed it or edited it since (those are left as he made them, and counted)."""
+    if (E.job() or {}).get("running"):
+        raise ValueError("a job is running; undo when it's done")
+    f = _lesson_file(lid)
+    L = json.loads(f.read_text())
+    if L.get("undone"):
+        return {"back": 0, "left": 0}
+    d = load()
+    if L.get("was"):
+        d["kinds"], d["all"] = L["was"]["kinds"], L["was"]["all"]
+        _save(d)
+    nb = E._nb()
+    back = left = 0
+    answers = E.folder_answers
+    for c in L.get("changes") or []:
+        s = E.rel_to_path(c["rel"])
+        try:
+            h = nb.history(s)
+            if not _free(s) or any(e.get("by") == "andy" for e in h[c["pos"]:]):
+                left += 1
+                continue
+            nb.undo(s, to=c["pos"], by="learner")
+            if c["marker"] == "one":
+                m = E.mark_of(s)
+                if m.get("drop") is not None:
+                    a = answers(s.parent, E._read(E.STATE / "last-answers.json", {}))
+                    E.write_full_warp(s, float(m["drop"]), a.get("feel") == "half")
+                    E.clips(s, a)
+            E.tray_update(c["rel"], relearned=None)
+            back += 1
+        except Exception as e:  # noqa: BLE001
+            E._log(f"{s.name}: lesson undo skipped ({e})")
+            left += 1
+    L["undone"] = time.strftime("%Y-%m-%d %H:%M:%S")
+    L["undo"] = {"back": back, "left": left}
+    f.write_text(json.dumps(L, indent=1, default=str))
+    return {"back": back, "left": left}
+
+
+def main(argv):
+    if argv[:1] == ["lesson"]:
+        DIR.mkdir(parents=True, exist_ok=True)
+        t0 = time.time()
+        L = lesson(lambda s: print(f"{time.time() - t0:5.0f}s  {s}", flush=True))
+        _lesson_file(L["id"]).write_text(json.dumps(L, indent=1, default=str))
+        for r in L["results"]:
+            print(f"{VERDICT[r['verdict']]:16s} {r['label']}: {r['said']}")
+        print("nothing to try" if not L["results"] else f"use: {L['use']}")
+    elif argv[:1] == ["show"]:
+        print(json.dumps(overview(), indent=1, default=str))
+    else:
+        print("usage: learner.py lesson | show")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

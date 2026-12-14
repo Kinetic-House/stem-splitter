@@ -129,24 +129,16 @@ def _folder_rel(prefix: str) -> str:
 
 
 def learned(prefix: str) -> dict:
-    """{opening: {drop, section, feel, key}} for the folder (its preset), else app-wide."""
-    try:
-        return E.settings(E.rel_to_path(_folder_rel(prefix))).get("typeLearned") or {} if prefix else \
-            E.settings().get("typeLearned") or {}
-    except Exception:  # noqa: BLE001
-        return E.settings().get("typeLearned") or {}
+    """{opening: {drop, section, feel, key}}: what the one learner keeps for the whole library (ADR 0089; the
+    prefix is no longer used: every folder learns from and uses the same answers, per kind of song)."""
+    import learner
+    return learner.kinds()
 
 
 def save_learned(prefix: str, op: str, topic: str, val):
-    """Keep what a type learned in the folder's preset (ADR 0074 point 9), or app-wide when it has none."""
-    raw = E._read(E.STATE / "settings.json", {})
-    name = (raw.get("folder_tuning") or {}).get(_folder_rel(prefix))
-    if name and name in (raw.get("tunings") or {}):
-        tl = raw["tunings"][name].setdefault("settings", {}).setdefault("typeLearned", {})
-    else:
-        tl = raw.setdefault("typeLearned", {})
-    tl.setdefault(op, {})[LEARN_KEY[topic]] = val
-    E._write(E.STATE / "settings.json", raw)
+    """Keep what a type learned in the one learner's store (ADR 0089), for every folder."""
+    import learner
+    learner.set_kind(op, LEARN_KEY[topic], val)
 
 
 def build(prefix: str) -> dict:
@@ -328,6 +320,11 @@ def answer_confirmed(rel: str, prefix: str | None = None, tempo_changed: bool = 
         earn.unforce(rel)  # an Ask 5 more song is answered
     except Exception as e:  # noqa: BLE001
         E._log(f"{s.name}: score not kept ({e})")
+    try:  # ADR 0089: every 5 confirmed songs the one learner tries what it can learn
+        import learner
+        threading.Timer(2.0, learner.on_confirm).start()  # after this Confirm's answer is in the answer key
+    except Exception as e:  # noqa: BLE001
+        E._log(f"learner: {e}")
     g = m.get("app_guess") or {}
     done, learning = [], None
     for topic in open_topics(x):
@@ -389,7 +386,9 @@ def answer(rel: str, pick: str, value=None, prefix: str | None = None, topic: st
         E.tray_update(rel, asked=sorted(set(x.get("asked") or []) | {topic}))
         moved = sum(1 for a in t["answers"].values() if (a or {}).get("pick") not in (None, "A"))
         # ADR 0082 item 3 (default first): a lesson only runs once he has moved the answer on 2 songs of the type
-        due = topic not in ("key", "intro", "pickup") and t.get("status", "asking") == "asking" and len(t["answers"]) >= t["next_at"] \
+        # ADR 0089: The One and the next part learn in the one learner (every 5 confirmed songs); only the
+        # answer-count lessons (tempo feel, meter, 1 moved?) still run here
+        due = topic not in ("key", "intro", "pickup", "drop", "section") and t.get("status", "asking") == "asking" and len(t["answers"]) >= t["next_at"] \
             and moved >= MOVED_TO_LEARN
         if due:
             t["status"] = "learning"
@@ -907,7 +906,7 @@ def count_regions(rel: str, before: dict, edit: dict):
         t["answers"][rel] = {"pick": "region", "at": time.strftime("%Y-%m-%d %H:%M")}
         if rel not in t["rels"]:
             t["rels"].append(rel)
-        due = t.get("status", "asking") == "asking" and t["regions"] >= t["next_at"] and "fills" in edit
+        due = False  # ADR 0089: fills learn in the one learner
         if due:
             t["status"] = "learning"
         _save(q)
@@ -936,7 +935,7 @@ def _count_loops(rel: str, prefix: str, n: int, before: dict):
         t["answers"][rel] = {"pick": "region", "at": time.strftime("%Y-%m-%d %H:%M")}
         if rel not in t["rels"]:
             t["rels"].append(rel)
-        due = t.get("status", "asking") == "asking" and t["regions"] >= t["next_at"]
+        due = False  # ADR 0089: loops learn in the one learner
         if due:
             t["status"] = "learning"
         _save(q)
@@ -1050,26 +1049,16 @@ def _learn_loop(prefix: str):
 
 
 def _save_tuning_key(prefix: str, key: str, val):
-    """Keep learned finder weights in the folder's preset, else app-wide (settings "tuning")."""
-    raw = E._read(E.STATE / "settings.json", {})
-    name = (raw.get("folder_tuning") or {}).get(_folder_rel(prefix))
-    if name and name in (raw.get("tunings") or {}):
-        raw["tunings"][name][key] = val
-    else:
-        raw.setdefault("tuning", {})[key] = val
-    E._write(E.STATE / "settings.json", raw)
+    """Learned finder weights go in the one learner's store (ADR 0089), for every folder."""
+    import learner
+    learner.set_extra(key, val)
 
 
 def _use_loop(prefix: str, t: dict) -> dict:
     """Use it for loops: keep the weights (folder preset, else app-wide) and move the unconfirmed songs' loop guesses."""
+    import learner
     res = t["result"]
-    raw = E._read(E.STATE / "settings.json", {})
-    name = (raw.get("folder_tuning") or {}).get(_folder_rel(prefix))
-    if name and name in (raw.get("tunings") or {}):
-        raw["tunings"][name]["loop"] = res["tuning"]
-    else:
-        raw.setdefault("tuning", {})["loop"] = res["tuning"]
-    E._write(E.STATE / "settings.json", raw)
+    learner.set_extra("loop", res["tuning"])
     n = 0
     for c in res.get("changes") or []:
         s = E.rel_to_path(c["rel"])
@@ -1180,14 +1169,9 @@ def _learn_fill(prefix: str):
 def _use_fill(prefix: str, t: dict) -> dict:
     """Fix them for fills: keep the numbers (folder preset, else app-wide) and put the new guesses on the songs."""
     import fills as FL
+    import learner
     res = t["result"]
-    raw = E._read(E.STATE / "settings.json", {})
-    name = (raw.get("folder_tuning") or {}).get(_folder_rel(prefix))
-    if name and name in (raw.get("tunings") or {}):
-        raw["tunings"][name].setdefault("fill", {}).update(res["tuning"])
-    else:
-        raw.setdefault("tuning", {}).setdefault("fill", {}).update(res["tuning"])
-    E._write(E.STATE / "settings.json", raw)
+    learner.set_extra("fill", res["tuning"], merge=True)
     n = 0
     for c in res.get("changes") or []:
         s = E.rel_to_path(c["rel"])

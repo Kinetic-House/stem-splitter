@@ -338,12 +338,13 @@ def score_song(mk: str, t: dict, guess, b, n: int):
     raise KeyError(mk)
 
 
-def check(markers=MARKERS, limit: int | None = None, only: str | None = None, progress=None) -> dict:
-    """Score every finder on every answer. Writes nothing to any song."""
+def check(markers=MARKERS, limit: int | None = None, only: str | None = None, progress=None, rows=None) -> dict:
+    """Score every finder on every answer. Writes nothing to any song. rows: these answers (truths()) instead of
+    reading them again (a lesson scores before and after on the very same answers)."""
     tool = Path(E._fp().ASDTOOL)
     if not tool.is_file():  # 2026-12-14: a checkout without the built tool reads no warps, so parts/fills/loops score wrong
         raise RuntimeError(f"no asdtool at {tool}: build it or link tools/asdtool/bin from the app's checkout")
-    rows = truths(limit, only)
+    rows = truths(limit, only) if rows is None else rows
     board = {"at": time.strftime("%Y-%m-%d %H:%M:%S"), "songs": len(rows), "markers": {}}
     per = {mk: {} for mk in markers}
     with dry():

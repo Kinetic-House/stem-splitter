@@ -67,8 +67,13 @@ class H(BaseHTTPRequestHandler):
                 self._json({"tray": E.tray_view(), "job": E.job(), "watch": E.watch_state()})
             elif u.path == "/api/tuning/overview":
                 import earn
+                import learner
                 import scoreboard
-                self._json({**earn.overview(q.get("prefix", "")), "board": scoreboard.overview()})
+                self._json({**earn.overview(q.get("prefix", "")), "board": scoreboard.overview(), "learner": learner.overview()})
+            elif u.path == "/api/song/history":  # ADR 0089: every change to a song, newest first
+                self._json(E.song_history(q["rel"]))
+            elif u.path == "/api/song/version":  # one earlier version, to look at (locked)
+                self._json(E.song_version(q["rel"], int(q["i"])))
             elif u.path == "/api/checksongs":
                 self._json({"check": E.check_songs(q.get("folder", ""))})
             elif u.path == "/api/song":
@@ -76,8 +81,8 @@ class H(BaseHTTPRequestHandler):
                 self._json(E.song_info(q["rel"], compute_beats=q.get("fast") != "1"))
             elif u.path == "/api/settings":
                 self._json(E.settings())
-            elif u.path == "/api/tuning":
-                self._json(TU.state())
+            elif u.path == "/api/tuning":  # the finders' numbers (ADR 0089: learned; no teaching songs any more)
+                self._json({"params": TU.current(), "teach": []})
             elif u.path == "/api/easy-score":
                 self._json(E.easy_score(q.get("prefix", "")))
             elif u.path == "/api/questions":
@@ -179,26 +184,8 @@ class H(BaseHTTPRequestHandler):
                 self._json(E.save_song(body["rel"], body.get("edit", {})))
             elif u.path == "/api/settings":
                 self._json(E.save_settings(body))
-            elif u.path == "/api/tuning/score":
-                self._json(TU.score(body.get("params"), group=body.get("group")))
-            elif u.path == "/api/tuning/fit":
-                p = TU.fit(body.get("rule"), body.get("params"), body.get("group"))
-                out = TU.score(p, group=body.get("group"))
-                out["holdout"] = TU.holdout(body.get("rule"), body.get("params"), body.get("group"))
-                self._json(out)
-            elif u.path == "/api/tuning/spot":
-                self._json({"rels": TU.spot_songs(body["group"], int(body.get("n", 10)))})
-            elif u.path == "/api/tuning/spotlog":
-                self._json(TU.spot_log(body["rel"], body.get("ok"), body.get("group")))
-            elif u.path == "/api/tuning/use":
-                self._json({"params": TU.use(body["params"])})
             elif u.path == "/api/tuning/preset":
                 self._json({"presets": TU.save_preset(body["name"], body["params"])})
-            elif u.path == "/api/tuning/teach":
-                TU.set_teaching(E.rel_to_path(body["rel"]), bool(body.get("on")))
-                self._json(TU.state())
-            elif u.path == "/api/tuning/apply":
-                self._json(TU.apply(body["params"], body.get("rels"), body.get("folder"), body.get("group"), body.get("name")))
             elif u.path == "/api/preset":
                 self._json(TU.preset_get(body.get("folder"), body.get("name")))
             elif u.path == "/api/preset/save":
@@ -209,16 +196,29 @@ class H(BaseHTTPRequestHandler):
                 self._json(TU.preset_use(body.get("name") or "", body["folder"]))
             elif u.path == "/api/preset/delete":
                 self._json(TU.preset_delete(body.get("name") or "", body.get("folder")))
-            elif u.path == "/api/preset/refit":
-                self._json(TU.preset_refit(body.get("name") or "", body.get("folder")))
             elif u.path == "/api/preset/rerun":
                 self._json(TU.preset_rerun(body.get("name") or "", body.get("folder") or ""))
             elif u.path == "/api/batch/preview":
                 self._json(E.batch_preview(body.get("rels") or []))
             elif u.path == "/api/presets":
                 self._json(TU.preset_choices(body.get("rels") or []))
-            elif u.path == "/api/song/lock":
-                self._json(E.set_lock(body["rel"], body.get("on", True)))
+            elif u.path == "/api/song/lock":  # ADR 0089: the padlock is Confirm (closed = confirmed)
+                out = E.set_lock(body["rel"], body.get("on", True))
+                if body.get("on", True):
+                    import questions
+                    try:
+                        questions.answer_confirmed(body["rel"])
+                    except Exception as e:  # noqa: BLE001
+                        E._log(f"padlock: questions not answered ({e})")
+                self._json(out)
+            elif u.path == "/api/song/version/use":  # ADR 0089: Use this version
+                self._json(E.song_use_version(body["rel"], int(body["i"])))
+            elif u.path == "/api/learner/start":  # ADR 0089: learn now (also starts by itself every 5 Confirms)
+                import learner
+                self._json(learner.start())
+            elif u.path == "/api/learner/undo":  # ADR 0089: Undo this lesson
+                import learner
+                self._json(learner.undo(int(body["id"])))
             elif u.path == "/api/song/parts":
                 self._json(E.song_parts(body["rel"], bool(body.get("again"))))
             elif u.path == "/api/song/checked":
@@ -265,8 +265,6 @@ class H(BaseHTTPRequestHandler):
             elif u.path == "/api/judge-piles":
                 self._json(E.judge_piles(body.get("rels") or None, prefix=body.get("prefix") or None,
                                                   force=bool(body.get("force"))))
-            elif u.path == "/api/refix/undo":
-                self._json(TU.refix_undo(int(body["id"])))
             elif u.path == "/api/song/type":  # Andy 04:00: he can change a song's type when it's wrong
                 s_ = E.rel_to_path(body["rel"]); t_ = body.get("type") or None
                 if t_ is not None and t_ not in E.OPENINGS:
@@ -328,8 +326,6 @@ class H(BaseHTTPRequestHandler):
                 self._json(E.set_watch(body["rel"], bool(body.get("on"))))
             elif u.path == "/api/batch/continue":
                 self._json(E.teach_continue())
-            elif u.path == "/api/tuning/group":
-                self._json(TU.start_grouping(body["folder"]))
             else:
                 self.send_error(404)
         except Exception as e:  # noqa: BLE001

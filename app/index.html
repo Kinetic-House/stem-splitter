@@ -48,7 +48,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .flag{color:#ffb84d;font-size:10px}
 /* one song list (Andy 2026-12-12): Artist | Title | Key | BPM | Tags | 5 steps | Reason */
 .lrow{display:grid;grid-template-columns:var(--cols);align-items:center;width:100%;border:0;border-top:1px solid #262626;border-left:3px solid transparent;background:transparent;color:#e6e6e6;text-align:left;padding:0 8px 0 5px;min-height:26px;font-size:12px;cursor:pointer;column-gap:6px;min-width:var(--minw,0)}
-.lrow:hover{background:#2f2f2f}.lrow{position:relative}.lrow.lsel,.lrow.lsel>.pvc,.lrow.lsel:hover>.pvc{background:#4a4a4a}.lrow:not(.lhead){min-height:38px}.ldbtn{min-height:20px;padding:0 8px;font-size:12px;cursor:pointer;transition:background .08s}.ldbtn:hover{background:#ffa529;color:#111}.ldbtn:active{background:#d98a1a;transform:translateY(1px)}.lkcell{display:flex;gap:4px;align-items:center}.lkbtn{border:0;background:none;color:#5e5e5e;cursor:pointer;padding:0 3px;line-height:0;display:inline-flex;align-items:center}.lkbtn:hover{color:#9a9a9a}.lkbtn.on{color:#ffa529}.lkbtn.on:hover{color:#ffc06a}#lockbtn{line-height:0;color:#8a8a8a}#lockbtn.on{background:#ffa529;color:#111}#wavewrap.locked canvas{filter:saturate(.25) brightness(.9)}.lrow.cur{background:#3d3d3d;border-left-color:#ffffff}
+.lrow:hover{background:#2f2f2f}.lrow{position:relative}.lrow.lsel,.lrow.lsel>.pvc,.lrow.lsel:hover>.pvc{background:#4a4a4a}.lrow:not(.lhead){min-height:38px}.ldbtn{min-height:20px;padding:0 8px;font-size:12px;cursor:pointer;transition:background .08s}.ldbtn:hover{background:#ffa529;color:#111}.ldbtn:active{background:#d98a1a;transform:translateY(1px)}.lkcell{display:flex;gap:4px;align-items:center}.lkbtn{border:0;background:none;color:#5e5e5e;cursor:pointer;padding:0 3px;line-height:0;display:inline-flex;align-items:center}.lkbtn:hover{color:#9a9a9a}.lkbtn.on{color:#ffa529}.lkbtn.on:hover{color:#ffc06a}#lockbtn{line-height:0;color:#8a8a8a}#lockbtn.on{background:#ffa529;color:#111}#wavewrap.locked canvas{filter:saturate(.25) brightness(.9)}.lrow.cur{background:#3d3d3d;border-left-color:#ffffff}.relrn{color:#8fb4d8}#histpop{position:fixed;z-index:60;background:#262626;border:1px solid #444;max-height:60vh;overflow:auto;min-width:300px;padding:4px 0;box-shadow:0 6px 18px #0008}#histpop .hrow{padding:4px 10px;cursor:pointer;display:flex;gap:8px}#histpop .hrow:hover{background:#3a3a3a}#histpop .hrow.now{cursor:default;color:#9a9a9a}#histpop .hat{color:#9a9a9a;min-width:84px}#histpop .hby{min-width:52px}#verbar{display:flex;gap:8px;align-items:center;background:#3b3320;color:#ffd38a;padding:3px 10px;font-size:12px}
 .lrow>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lhead{cursor:default;min-height:22px;font-size:12px;color:#8f8f8f;text-transform:uppercase;letter-spacing:.04em;border-top:0;position:sticky;top:0;background:#262626;z-index:1}.lhead:hover{background:#262626}
 .lhead [data-sort]{cursor:pointer}.lhead [data-sort]:hover{color:#ddd}
@@ -677,7 +677,7 @@ function renderTray() {
     <div class="lbody" style="flex:1 1 auto;overflow:auto;--cols:${cols};--minw:${colMin(cw)}px">
     <div class="lrow lhead"><span><input type="checkbox" id="tickall" ${allOn ? 'checked' : ''} aria-label="Tick all shown"></span><span class="pvh"><span class="pvin"><span title="Click a waveform to load the song and play from that bar. With the library framed: Space plays every marker, the pad keys (Q W E R / A S D F / Z X C V) play one, ↑ ↓ other song, 1 / 2 back / ahead 30 s, Esc stops.">Preview</span></span></span><span></span>${hd('artist', 'Artist')}${hd('title', 'Title')}${hd('key', 'Key')}${hd('bpm', 'BPM')}${hd('start', 'Start')}${hd('feel', 'Feel')}${STEPS.map((k) => `<span class="sh" title="${{ grid: 'Beats, bars and tempo', stems: 'Stems made', parts: 'Song parts (and Intro, Pickup)', one: 'The One: where the groove sets in', fills: 'Drum fills checked', loops: 'Loops checked', export: 'Exported with final names' }[k]}. ✓ done · not yet ? needs you (hover: the question, click: learn) ✕ failed or set aside">${STEP_NAME[k]}</span>`).join('')}<span style="position:relative">Tags<i class="colgrip" data-col="tags" title="Drag to resize"></i></span></div>
     ${S.libLoading ? '<div class="empty">Loading…</div>' : !S.folder ? '<div class="empty">Pick a folder on the left.</div>' : !rows.length ? (S.lq && S.lq.trim() ? `<div class="empty">No songs match "${esc(S.lq.trim())}" in this folder <button class="tb" id="lsclear">Clear</button></div>` : '<div class="empty">No songs here.</div>') : rows.map((d) => { const x = trayOf(d.rel);
-      return `<div class="lrow ${S.song === d.rel ? 'cur' : ''} ${S.libRel === d.rel ? 'lsel' : ''} ${S.pv && S.pv.rel === d.rel ? 'pvrow' : ''}" data-rel="${esc(d.rel)}" title="${esc(d.name)}"><span><input type="checkbox" data-tick="${esc(d.rel)}" ${tick.has(d.rel) ? 'checked' : ''} aria-label="Tick ${esc(d.title)}"></span><span class="pvc"><canvas class="mini" data-mini="${esc(d.rel)}" title="Click to hear from this bar · Space: hear every marker · pad keys: that marker"></canvas></span><span class="lkcell"><button class="lkbtn ${d.locked ? 'on' : ''}" data-lock="${esc(d.rel)}" title="${d.locked ? 'Locked: nothing can change it. Click (or L) to unlock' : 'Lock this song (L)'}" aria-label="Lock">${lockSvg(d.locked)}</button></span><span title="${esc(d.artist)}">${esc(d.artist)}</span><span title="${esc(d.title)}">${esc(d.title)}</span><span>${d.key ? `<span class="key">${esc(d.key)}</span>` : ''}</span><span class="bpm">${d.bpm ? (+d.bpm).toFixed(1) : ''}</span><span class="mut" title="How the song starts">${esc(START_TYPES[x && x.opening] || '')}</span><span class="mut" title="The feel the grid is set up for">${esc(FEELS[x && x.feel] || '')}</span>${STEPS.map((k) => stepCell2(x, k)).join('')}<span class="tags" title="${esc((d.tags || []).join(', '))}">${esc((d.tags || []).join(' · '))}</span></div>`; }).join('')}</div>`;
+      return `<div class="lrow ${S.song === d.rel ? 'cur' : ''} ${S.libRel === d.rel ? 'lsel' : ''} ${S.pv && S.pv.rel === d.rel ? 'pvrow' : ''}" data-rel="${esc(d.rel)}" title="${esc(d.name)}"><span><input type="checkbox" data-tick="${esc(d.rel)}" ${tick.has(d.rel) ? 'checked' : ''} aria-label="Tick ${esc(d.title)}"></span><span class="pvc"><canvas class="mini" data-mini="${esc(d.rel)}" title="Click to hear from this bar · Space: hear every marker · pad keys: that marker"></canvas></span><span class="lkcell"><button class="lkbtn ${d.locked ? 'on' : ''}" data-lock="${esc(d.rel)}" title="${d.locked ? LOCK_ON_T : LOCK_OFF_T}" aria-label="Lock">${lockSvg(d.locked)}</button></span><span title="${esc(d.artist)}">${esc(d.artist)}</span><span title="${esc(d.title)}">${esc(d.title)}</span><span>${d.key ? `<span class="key">${esc(d.key)}</span>` : ''}</span><span class="bpm">${d.bpm ? (+d.bpm).toFixed(1) : ''}</span><span class="mut" title="How the song starts">${esc(START_TYPES[x && x.opening] || '')}</span><span class="mut" title="The feel the grid is set up for">${esc(FEELS[x && x.feel] || '')}</span>${STEPS.map((k) => stepCell2(x, k)).join('')}<span class="tags" title="${esc((d.tags || []).join(', '))}">${d.relearned ? `<span class="relrn" title="Lesson ${d.relearned} redid this song's markers (it's in the song's 🕘 History)">↻ relearned</span> ` : ''}${esc((d.tags || []).join(' · '))}</span></div>`; }).join('')}</div>`;
   tray.querySelectorAll('canvas.mini').forEach((c) => { const o = oldMini[c.dataset.mini]; if (o) { c.replaceWith(o); delete oldMini[c.dataset.mini]; } });
   for (const k in oldMini) miniIO.unobserve(oldMini[k]);
   const nb = tray.querySelector('.lbody'); if (nb) nb.scrollTop = top;
@@ -911,7 +911,7 @@ function idleLineOld() {
 function renderJob() {
   const j = S.job || {};
   const pct = j.total ? Math.round(100 * j.done / j.total) : 0;
-  const teach = j.running && j.step === 'Teach' && j.teach;
+  const teach = false;  // ADR 0089: a batch never waits to be taught
   const batt = j.running && j.battery ? '<span style="color:#ff9b9b" title="The run stops if the battery dies; it picks up again when the app restarts">On battery: plug in the Mac</span>' : '';
   $('#jobline').innerHTML = teach ? `<span style="color:#7fd1ff">Waiting for you to teach: ${Object.entries(j.teach.groups).map(([g, v]) => esc(g) + ' (' + v.count + ')').join(', ')}. Open Beat finder, pick the group, mark its 5 songs, Fit, then Apply to the group.</span>${batt}<div style="flex:1"></div><button class="tb" id="teachopen">Beat finder</button><button class="tb" id="teachgo" title="Run these groups' Ones with the current numbers">Continue without teaching</button><button class="tb" id="logbtn">Log</button>`
     : j.running ? `<span class="jtxt" style="color:#ffd27a" title="${esc(j.step + ' · ' + j.song)}">${esc(j.kind === 'export' ? 'Exporting' : j.kind === 'group' ? 'Grouping' : j.kind === 'keys' ? 'Checking keys' : j.kind === 'sections' ? 'Cutting loops' : /split|modal|upload/i.test(j.step || '') ? 'Extracting' : 'Analyzing')}${j.folder ? ' ' + esc(j.folder.split('/').pop()) : ''} · ${esc(j.step)} · ${esc(j.song)}</span>${j.folder && j.folder !== (S.folder || '').replace(/\/$/, '') ? `<button class="tb" id="jobopen" data-fo="${esc(j.folder)}" title="Open the folder this run is working on">Open folder</button>` : ''}${batt}<div class="bar"><div style="width:${pct}%"></div></div><span class="jcnt">${j.done}/${j.total}</span>${j.kind === 'export' ? '' : j.step === 'Stopping' ? '<span class="mut">Stopping…</span>' : '<button class="tb" id="jobstop" title="Stop now. Songs not finished go back to Waiting (nothing is left half written); Start picks them up." aria-label="Stop">✕</button>'}<div style="flex:1"></div><button class="tb" id="logbtn">Log</button>`
@@ -924,9 +924,6 @@ $('#jobline').addEventListener('click', async (e) => {
   if (e.target.id === 'openflag') return openSong(e.target.dataset.rel);
   if (e.target.closest('#jobstop')) { e.target.closest('#jobstop').disabled = true; try { const r = await api('/api/job/stop', {}); if (!r.ok) toast(r.why || 'Nothing to stop.', 4000); } catch (x) { toast(x.message, 4000); } return refreshTray(); }
   if (e.target.id === 'logbtn') { const l = $('#log'); l.style.display = l.style.display === 'block' ? 'none' : 'block'; l.scrollTop = 1e9; }
-  if (e.target.id === 'teachopen') { const t = (S.job || {}).teach; if (t) S.tuneGroup = t.folder + '|' + Object.keys(t.groups)[0]; return openTuner(); }
-  if (e.target.id === 'refixshow') { S.lfilter = 'auto'; S.trayKey = null; renderTray(); return; }
-  if (e.target.id === 'refixundo') { try { const r = await api('/api/refix/undo', { id: S.job.refix.id }); toast(`Put back ${r.undone} songs.`); refreshTray(); } catch (x) { toast(x.message); } return; }
   if (e.target.id === 'jobopen') { openFolder(e.target.dataset.fo); return; }
   if (e.target.id === 'teachgo') { if (confirm('Run the Ones for the groups not taught yet with the current numbers?')) { await api('/api/batch/continue', {}); refreshTray(); } return; }
   if (e.target.id === 'undobtn') { try { const r = await api('/api/undo-export', {}); toast(`Put back ${r.restored} names.`); refreshTray(); } catch (x) { toast(x.message); } }
@@ -1062,7 +1059,7 @@ function tuneState(right, of, quiet, need, last) { return quiet ? ['Quiet', 'q']
 function tuningHtml() {
   const T = S.tuning; if (!T) { loadTuning(); return '<div class="trsub">Loading…</div>'; } if (T.error) return `<div class="trsub">Couldn't load the scores: ${esc(T.error)}</div>`;
   const bar = (r, o) => `<span class="tubar" title="${r} right of the last ${o} answers"><i style="width:${o ? Math.round(100 * r / o) : 0}%;background:${o >= T.last && r >= T.need ? '#e0e0e0' : o >= T.last ? '#ffa529' : '#8fb4d8'}"></i></span>`;
-  let h = boardHtml(T.board) + `<div class="trsub" style="margin-bottom:6px">How sure each finder is, per kind of song: right of your last ${T.last} answers. At ${T.need} of ${T.last} it goes Quiet and only spot checks ask.</div>`;
+  let h = learnerHtml(T.learner) + boardHtml(T.board) + `<div class="trsub" style="margin-bottom:6px">How sure each finder is, per kind of song: right on your last ${T.last} answered songs of that kind, from the scoreboard. At ${T.need} of ${T.last} it goes Quiet and only spot checks ask.</div>`;
   for (const [mk, lab] of TUNE_ROWS) { const rows = T.rows.filter((r) => r.marker === mk && (r.songs || r.of)), r = rows.reduce((a, x) => a + x.right, 0), o = rows.reduce((a, x) => a + x.of, 0);
     const nq = rows.filter((x) => x.quiet).length, st = !rows.length ? ['No songs yet', 'l'] : nq === rows.length ? ['Quiet', 'q'] : rows.some((x) => x.of >= T.last && !x.quiet) ? ['Asking', 'a'] : ['Learning', 'l'], open = (S.tuneOpen || {})[mk];
     h += `<div class="turow" data-tmk="${mk}"><span class="tuarr">${rows.length ? (open ? '▾' : '▸') : ''}</span><span class="tulab">${lab}</span>${bar(r, o)}<span class="tust ${st[1]}">${st[0]}${rows.length > 1 && nq && nq < rows.length ? ` ${nq}/${rows.length}` : ''}</span></div>`;
@@ -1072,6 +1069,37 @@ function tuningHtml() {
         + `<button class="tb" data-tureset="${esc(x.kind)}|${mk}" ${x.of ? '' : 'disabled'} title="This kind's ${esc(lab)} goes back to the default tuning and its score clears, so it asks again. Confirmed songs never change. You can undo it.">Reset learnings</button></div></div>`; }).join(''); }
   h += `<div class="trsub" style="margin-top:8px">Tempo/feel, loops and key ask whenever they're unsure; they have no score yet.</div>`;
   return h;
+}
+// ADR 0089 (Andy 2026-12-14 08:40-09:07): one learner. Every 5 confirmed songs it tries what it can learn and checks
+// each change on the scoreboard: Helping goes in by itself (unconfirmed songs redone, tagged relearned), Neutral and
+// Making it worse are only shown. Each lesson lists the songs it changed and can be undone.
+const VERDICT = { helping: ['Helping', '#9fd49f'], neutral: ['Neutral', '#b0b0b0'], worse: ['Making it worse', '#ff8a7a'] };
+function learnerHtml(L) {
+  if (!L) return '';
+  const run = L.run || {};
+  if (run.running && !S.learnPoll) S.learnPoll = setTimeout(() => { S.learnPoll = null; if (S.drop === 'tuning') loadTuning(); }, 5000);
+  let h = `<div class="trhead" style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><b>Learning</b><span class="trsub">${run.running ? esc(run.step || 'Learning…') : `${Math.min(L.due, L.every)} of ${L.every} confirmed songs toward the next lesson`}</span>`
+    + `<button class="tb" id="lnnow" style="margin-left:auto" ${run.running ? 'disabled' : ''} title="Learn from all your answers now (checks every change on the scoreboard; only Helping ones go in)">${run.running ? 'Learning…' : 'Learn now'}</button></div>`;
+  if (run.error) h += `<div class="trsub" style="color:#ff8a7a">Last lesson stopped: ${esc(run.error)}</div>`;
+  if (!(L.lessons || []).length) h += `<div class="trsub" style="margin-bottom:6px">No lessons yet. The first one runs after ${L.every} more confirmed songs.</div>`;
+  for (const ls of (L.lessons || []).slice(0, 5)) {
+    const open = (S.lessonOpen || {})[ls.id];
+    h += `<div class="turow" data-lnid="${ls.id}"><span class="tuarr">${ls.changed ? (open ? '▾' : '▸') : ''}</span><span class="tulab">Lesson ${ls.id} <span class="mut">${esc((ls.at || '').slice(5, 16))}</span></span>`
+      + `<span class="trsub" style="margin-left:auto">${ls.undone ? 'undone' : ls.changed ? `Changed ${ls.changed} song${ls.changed === 1 ? '' : 's'}` : ls.applied ? 'no songs changed' : ''}</span></div>`;
+    if (!(ls.results || []).length) h += `<div class="trsub" style="margin:-4px 0 4px 18px">Nothing new to try from your answers.</div>`;
+    for (const r of ls.results || []) { const v = VERDICT[r.verdict] || VERDICT.neutral;
+      h += `<div class="trsub" style="margin:-2px 0 2px 18px"><b style="color:${v[1]}">${v[0]}</b> · ${esc(r.label)}: ${esc(r.said || '')}${r.note ? ` (${esc(r.note)})` : ''}</div>`; }
+    if (open) h += `<div class="tukind">${ls.changed && !ls.undone ? `<div class="tukb"><button class="tb" data-lnundo="${ls.id}" title="The learned numbers go back and every song it changed goes back, unless you've confirmed or edited it since">Undo this lesson</button></div>` : ''}`
+      + (ls.changes || []).map((c) => `<div class="bdsong" data-bdrel="${esc(c.rel)}" style="cursor:pointer;padding:1px 0">${esc(c.name)} <span class="mut">${esc({ one: 'The One', next: 'Next part', loops: 'Loops', fills: 'Fills' }[c.marker] || c.marker)}</span></div>`).join('') + '</div>';
+  }
+  return h + '<div style="height:10px"></div>';
+}
+async function learnerClick(e) {
+  if (e.target.closest('#lnnow')) { try { const x = await api('/api/learner/start', {}); toast(x.started ? 'Learning from all your answers. Only changes that help go in.' : `Not started: ${x.why}`, 5000); } catch (y) { toast(y.message); } setTimeout(loadTuning, 1500); return true; }
+  const u = e.target.closest('[data-lnundo]'); if (u) { if (!confirm('Undo this lesson? What it learned goes back, and every song it changed goes back unless you have confirmed or edited it since.')) return true;
+    try { const x = await api('/api/learner/undo', { id: +u.dataset.lnundo }); toast(`Undone: ${x.back} song${x.back === 1 ? '' : 's'} put back${x.left ? `, ${x.left} left as you made them` : ''}.`, 6000); refreshTray(); } catch (y) { toast(y.message); } loadTuning(); return true; }
+  const r = e.target.closest('[data-lnid]'); if (r) { S.lessonOpen = Object.assign({}, S.lessonOpen, { [r.dataset.lnid]: !(S.lessonOpen || {})[r.dataset.lnid] }); S.learnKey = null; learnTray(); return true; }
+  return false;
 }
 // ADR 0087 (Andy 2026-12-14 05:37): the scoreboard, every marker the app places scored on ALL his answers (same beat;
 // within a bar as a second number). Check now re-scores in the background; a marker's wrong songs open on click.
@@ -1101,6 +1129,7 @@ async function boardClick(e) {
   return false;
 }
 async function tuneClick(e) {
+  if (await learnerClick(e)) return;
   if (await boardClick(e)) return;
   const r = e.target.closest('.turow'); if (r) { S.tuneOpen = Object.assign({}, S.tuneOpen, { [r.dataset.tmk]: !(S.tuneOpen || {})[r.dataset.tmk] }); S.learnKey = null; return learnTray(); }
   const a = e.target.closest('[data-tuask]'); if (a) { const [o, f, mk] = a.dataset.tuask.split('|');
@@ -1378,97 +1407,7 @@ const TUNE_HINTS = { drop: 'Where the whole band kicks in, not the vocals. Each 
 // how a Beat finder number reads to a musician: % of the groove, bars, or ± tempo
 const tuneFmt = (fam, k, v) => fam === 'fill' && (k === 'shortest' || k === 'longest') ? `${v} beat${v == 1 ? '' : 's'}` : k === 'run' ? `${Math.round(v)} bars` : k === 'spread' ? `±${Math.round(v * 100)}%` : `${Math.round(v * 100)}%`;
 const RULE_NAME = { drop: 'The One', intro: 'Intro', start_drm: 'drm Start', start_ton: 'ton Start', start_vox: 'vox Start', fill: 'Fill' };
-async function openTuner() {
-  S.tune = await api('/api/tuning'); S.tuneP = JSON.parse(JSON.stringify(S.tune.params)); S.tunePrev = null;
-  $('#tuner').style.display = 'block'; await tuneScore();
-}
-let tuneT = 0;
-function tuneLater() { clearTimeout(tuneT); tuneT = setTimeout(tuneScore, 150); }
-async function tuneScore() { const r = await api('/api/tuning/score', { params: S.tuneP, group: S.tuneGroup || null }); S.tunePrev = S.tuneScore; S.tuneScore = r; renderTuner(); }
-const fmtT = (v) => v == null ? 'none' : Array.isArray(v) ? v.map((x) => (+x).toFixed(2)).join('–') + 's' : (+v).toFixed(2);
-function renderTuner() {
-  const t = S.tune, p = S.tuneP, sc = S.tuneScore || { songs: [], right: 0, of: 0 }, prev = {};
-  (S.tunePrev ? S.tunePrev.songs : []).forEach((r) => Object.entries(r.rules || {}).forEach(([k, v]) => { prev[r.song + k] = v.ok; }));
-  const slider = (fam, k) => { const rg = t.ranges[fam][k] || [0, 1], lo = Math.min(...rg), hi = Math.max(...rg), st = fam === 'intro' && k === 'run' ? 1 : fam === 'start' && k !== 'pickup' ? 1 : (hi - lo) / 40;
-    if (fam === 'fill' && k === 'on') return `<label>${TUNE_LABELS[fam][1][k]}<input type="checkbox" data-f="${fam}" data-k="${k}" ${p[fam][k] ? 'checked' : ''}><span></span></label>`;
-    return `<label title="${esc(fam + '.' + k)}">${TUNE_LABELS[fam][1][k]}<input type="range" min="${lo}" max="${hi}" step="${st}" value="${p[fam][k]}" data-f="${fam}" data-k="${k}"><span class="v">${+(+p[fam][k]).toFixed(2)}</span></label>`; };
-  const gopts = Object.entries(t.groups || {}).flatMap(([f, v]) => Object.entries(v.groups || {}).map(([g, x]) => [f + '|' + g, `${f.split('/').pop()}: ${g} (${x.count})`]));
-  const G = S.tuneGroup && (() => { const [f, g] = S.tuneGroup.split('|'); return ((t.groups[f] || {}).groups || {})[g]; })();
-  const recs = G ? `<div style="margin:6px 0 8px;font-size:12px"><b>Teach these 5</b> <span style="color:#999">(picked to cover the group: open each, press Teach, place its markers, Save)</span><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">${G.recommend.map((r) => `<button class="tb ${t.teach.includes(r) ? 'on' : ''}" data-open="${esc(r)}" title="${esc(r)}">${t.teach.includes(r) ? '✓ ' : ''}${esc(r.split('/').pop().replace(/\.(flac|wav)$/i, ''))}</button>`).join('')}</div></div>` : '';
-  const presetOpts = Object.keys(t.presets || {}).map((n) => `<option>${esc(n)}</option>`).join('');
-  const cols = Object.keys(TUNE_LABELS).map((fam) => `<div class="card"><h3>${TUNE_LABELS[fam][0]}</h3>${Object.keys(TUNE_LABELS[fam][1]).filter((k) => k in p[fam]).map((k) => slider(fam, k)).join('')}
-    <div style="display:flex;gap:6px;margin-top:6px"><button class="tb" data-fit="${fam}" title="Find the numbers that match your marks best">Fit to my marks</button><button class="tb" data-reset="${fam}">Default</button></div></div>`).join('');
-  const rules = Object.keys(RULE_NAME);
-  const rows = sc.songs.map((r) => `<tr><td title="${esc(r.song)}">${esc(r.song.replace(/\.(flac|wav)$/i, ''))}</td>${r.error ? `<td colspan="${rules.length}" class="no">${esc(r.error)}</td>` : rules.map((k) => { const v = (r.rules || {})[k]; if (!v) return '<td style="color:#666">·</td>';
-    const ch = prev[r.song + k] === undefined || prev[r.song + k] === v.ok ? '' : v.ok ? 'up' : 'down';
-    return `<td class="${v.ok ? 'ok' : 'no'} ${ch}" title="App ${fmtT(v.app)} · you ${fmtT(v.andy)}">${v.ok ? '✓' : '✗'} <span style="color:#999">${fmtT(v.app)}${v.ok ? '' : ' (you ' + fmtT(v.andy) + ')'}</span></td>`; }).join('')}</tr>`).join('');
-  $('#tuner').innerHTML = `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
-      <b style="font-size:14px">Beat finder</b>
-      <button class="tb ${S.song && (t.teach || []).includes(S.song) ? 'on' : ''}" id="teachbtn" ${S.song ? '' : 'disabled'} title="${S.song ? 'Teach the beat finder from the open song: place The One, Intro, Starts and Fill by hand and save' : 'Open a song first'}">Teach from open song</button>
-      <span style="color:${sc.of && sc.right === sc.of ? '#e0e0e0' : '#ffd27a'}">${sc.of ? `Right on ${sc.right} of ${sc.of} of your marks` : 'No teaching songs yet: open a song, press Teach, place its markers and Save'} · ${(t.teach || []).length} teaching song${(t.teach || []).length === 1 ? '' : 's'}</span>
-      ${S.tuneHold ? `<span title="Each teaching song left out in turn: the numbers are fitted on the others and tested on it" style="color:${S.tuneHold.right === S.tuneHold.of ? '#e0e0e0' : '#ff9b9b'}">Hold-out test: ${S.tuneHold.right} of ${S.tuneHold.of} right on songs it wasn't fitted on</span>` : ''}
-      <button class="tb" id="spotbtn" ${S.tuneGroup ? '' : 'disabled title="Pick a group first"'} title="Play 10 random songs of this group from The One with the click; tap ✓ or ✗">Spot-check 10</button>
-      <div style="flex:1"></div>
-      <select class="sel" id="tunegroup" title="Teach and tune one group of songs at a time"><option value="">All teaching songs</option>${gopts.map(([v, l]) => `<option value="${esc(v)}" ${S.tuneGroup === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
-      <button class="tb" id="groupbtn" title="Sort the folder of the open song (or the library folder) into groups by how the songs behave">Group this folder</button>
-      <select class="sel" id="tunepreset"><option value="">Setting…</option>${presetOpts}</select>
-      <button class="tb" id="tunesave">Save as…</button>
-      <button class="tb go" id="tuneapply">Apply…</button>
-      <button class="tb" id="tuneclose" aria-label="Close">✕</button></div>
-    ${recs}<div class="tgrid">${cols}</div>
-    <table><tr><th>Teaching song</th>${rules.map((k) => `<th>${RULE_NAME[k]}</th>`).join('')}</tr>${rows || '<tr><td colspan="7" style="color:#888">Mark 3 to 5 songs that sound alike: open each, press Teach, place The One, the Intro, Starts and Fill as they should be, and Save.</td></tr>'}</table>`;
-}
-$('#tuner').addEventListener('input', (e) => { const el = e.target; if (!el.dataset.f) return; S.tuneP[el.dataset.f][el.dataset.k] = el.type === 'checkbox' ? (el.checked ? 1 : 0) : +el.value; const v = el.parentElement.querySelector('.v'); if (v) v.textContent = +(+el.value).toFixed(2); tuneLater(); });
-$('#tuner').addEventListener('change', (e) => { if (e.target.id === 'tunegroup') { S.tuneGroup = e.target.value; const name = (S.tune.group_tuning || {})[S.tuneGroup]; if (name && S.tune.presets[name]) S.tuneP = JSON.parse(JSON.stringify(S.tune.presets[name])); tuneScore(); return; }
-  if (e.target.id === 'tunepreset' && e.target.value) { S.tuneP = JSON.parse(JSON.stringify(S.tune.presets[e.target.value])); tuneScore(); } });
-$('#tuner').addEventListener('click', async (e) => {
-  const b = e.target.closest('button'); if (!b) return;
-  if (b.id === 'tuneclose') { $('#tuner').style.display = 'none'; return; }
-  if (b.dataset.fit) { b.textContent = 'Fitting…'; const r = await api('/api/tuning/fit', { rule: b.dataset.fit, params: S.tuneP, group: S.tuneGroup || null }); S.tuneP = r.params; S.tunePrev = S.tuneScore; S.tuneScore = r; S.tuneHold = r.holdout; renderTuner(); return; }
-  if (b.dataset.reset) { S.tuneP[b.dataset.reset] = JSON.parse(JSON.stringify(S.tune.defaults[b.dataset.reset])); tuneScore(); return; }
-  if (b.id === 'tunesave') { const n = prompt('Name this setting (e.g. Motown):'); if (!n) return; const r = await api('/api/tuning/preset', { name: n, params: S.tuneP }); S.tune.presets = r.presets; renderTuner(); toast(`Saved "${n}"`); return; }
-  if (b.id === 'tuneapply') { tuneApplyMenu(b); return; }
-  if (b.dataset.open) { openSong(b.dataset.open); return; }
-  if (b.id === 'spotbtn') { const r = await api('/api/tuning/spot', { group: S.tuneGroup, n: 10 }); if (!r.rels.length) return toast('No finished, unconfirmed songs in this group yet.');
-    S.spot = { rels: r.rels, i: 0, group: S.tuneGroup, ok: 0, bad: 0 }; $('#tuner').style.display = 'none'; spotNext(); return; }
-  if (b.id === 'groupbtn') { const f = S.song ? S.song.split('/').slice(0, -1).join('/') : S.folder; if (!f) return toast('Open a song or a folder first.');
-    try { await api('/api/tuning/group', { folder: f }); toast(`Grouping ${f}: measuring each song (about 10 s a song). Progress is in the bar at the bottom.`, 6000); } catch (x) { toast(x.message, 6000); } return; }
-  if (b.dataset.apply) {
-    const mode = b.dataset.apply, folder = S.song ? S.song.split('/').slice(0, -1).join('/') : null;
-    const rels = mode === 'picked' ? (S.picked.length ? S.picked : S.song ? [S.song] : []) : null;
-    if (mode === 'group') { const g = S.tuneGroup.split('|')[1]; if (!confirm(`Save these numbers as the "${g}" setting and re-run the finders on every song in that group? Songs you confirmed by hand are left alone.`)) return;
-      const r = await api('/api/tuning/apply', { params: S.tuneP, group: S.tuneGroup, name: g }); S.tune = await api('/api/tuning'); toast(`"${g}" saved. ${r.requeued} song(s) re-running${r.kept_confirmed ? `, ${r.kept_confirmed} confirmed left alone` : ''}${r.started ? '' : ' (they start when the current run ends)'}.`, 6000); refreshTray(); renderTuner(); $('#tunemenu') && $('#tunemenu').remove(); return; }
-    if (mode === 'later') { await api('/api/tuning/use', { params: S.tuneP }); toast('These numbers are used from the next batch on.'); }
-    else { if (!confirm(`Re-run the finders with these numbers on ${mode === 'folder' ? 'every song in ' + folder : rels.length + ' song(s)'}? Songs you confirmed by hand are left alone; old warps are kept in the history.`)) return;
-      const r = await api('/api/tuning/apply', { params: S.tuneP, rels, folder: mode === 'folder' ? folder : null }); toast(`${r.requeued} song(s) re-running${r.kept_confirmed ? `, ${r.kept_confirmed} confirmed left alone` : ''}${r.started ? '' : ' (they start when the current run ends)'}.`, 6000); refreshTray(); }
-    $('#tunemenu') && $('#tunemenu').remove(); }
-});
-// spot-check: each song plays from its Drop with the click on; ✓ right, ✗ wrong (it becomes a teaching song)
-async function spotNext() {
-  const sp = S.spot; if (!sp) return;
-  if (sp.i >= sp.rels.length) { S.spot = null; spotBar(); toast(`Spot-check done: ${sp.ok} right, ${sp.bad} wrong${sp.bad ? ' (now teaching songs: mark them and Fit again)' : ''}.`, 8000); S.spot = null; spotBar(); return; }
-  await openSong(sp.rels[sp.i]); S.sel = 'drop'; if (!S.click) toggleClick(); spotBar(); play();
-}
-function spotBar() {
-  let el = $('#spotbar'); if (!S.spot) { if (el) el.remove(); return; }
-  if (!el) { document.body.insertAdjacentHTML('beforeend', '<div id="spotbar" style="position:fixed;top:52px;left:50%;transform:translateX(-50%);z-index:40;background:#2e2e2e;border:1px solid #666;border-radius:3px;padding:8px 12px;display:flex;gap:8px;align-items:center;box-shadow:0 8px 24px rgba(0,0,0,.6)"></div>'); el = $('#spotbar'); }
-  const sp = S.spot;
-  el.innerHTML = `<b>Spot-check ${sp.i + 1}/${sp.rels.length}</b><span style="color:#aaa;max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(sp.rels[sp.i].split('/').pop())}</span><span style="color:#aaa">Is the 1 on The One?</span>
-    <button class="tb go" data-spot="1">✓ Right</button><button class="tb" data-spot="0" style="background:#7a3434">✗ Wrong</button><button class="tb" data-spot="skip">Skip</button><button class="tb" data-spot="stop">Stop</button><span style="color:#888">${sp.ok} ✓ · ${sp.bad} ✗</span>`;
-  el.onclick = async (e) => { const b = e.target.closest('[data-spot]'); if (!b) return; const v = b.dataset.spot; stop();
-    if (v === 'stop') { S.spot = null; spotBar(); return; }
-    if (v !== 'skip') { S.tune = await api('/api/tuning/spotlog', { rel: sp.rels[sp.i], ok: v === '1', group: sp.group }); if (v === '1') sp.ok++; else sp.bad++; }
-    sp.i++; spotNext(); };
-}
-function tuneApplyMenu(b) {
-  if ($('#tunemenu')) return $('#tunemenu').remove();
-  const n = S.picked.length > 1 ? S.picked.length : S.song ? 1 : 0, folder = S.song ? S.song.split('/').slice(-2, -1)[0] : null;
-  b.insertAdjacentHTML('afterend', `<div class="pop" id="tunemenu" style="right:12px;top:44px">
-    ${S.tuneGroup ? `<button class="tb go" data-apply="group">Every song in this group (saved as its setting)</button>` : ''}
-    <button class="tb" data-apply="picked" ${n ? '' : 'disabled'}>The ${n > 1 ? n + ' songs picked in the library' : 'open song'}</button>
-    <button class="tb" data-apply="folder" ${folder ? '' : 'disabled'}>Every song in ${esc(folder || 'the folder')}</button>
-    <button class="tb" data-apply="later">Save for the next batches only</button></div>`);
-}
+// ADR 0089: the old teach-5-songs-per-group tuner panel (openTuner, spot checks, Apply to a group) was removed; the one learner learns from Confirms.
 // ---------- one settings panel (ADR 0072): the shown preset's Beat finder numbers + Grid, Stems, Clips; Names app-wide ----------
 const curFolder = () => (S.song ? S.song.split('/').slice(0, -1).join('/') : S.folder) || '';
 async function openPanel(name) {
@@ -1504,13 +1443,8 @@ function renderSettings() {
       ${P.rerun ? `<button class="tb go" id="prerun" title="Re-run The One, warp and clips of the open folder's unconfirmed songs with this preset (other folders are never touched). Songs you confirmed are never touched; old warps go to the history.">Re-run ${P.rerun} unconfirmed song${P.rerun === 1 ? '' : 's'} in ${esc((P.folder || '').split('/').pop())}</button>` : ''}
       <button class="tb" id="setclose" aria-label="Close">✕</button></div>
     <div class="prefs"><nav class="pnav" aria-label="Preferences sections">${PREF_SECS.map(([k, l], i) => (k === 'names' ? '<div class="pscope">App-wide</div>' : i === 0 ? '<div class="pscope">This folder</div>' : '') + `<button class="pnb ${prefSec() === k ? 'on' : ''}" data-psec="${k}">${l}</button>`).join('')}</nav><div class="pbody">
-    <div class="card" data-sec="beat"><h3>Beat finder</h3><p>Finds where The One, Intro and Fill land. It sets its own numbers from your answers (the Tuning tab in the Analyze tray shows how sure each one is).</p>
-      <h4>Lessons · ${sc.of ? `right on ${sc.right} of ${sc.of}` : 'none yet'}</h4>
-      ${lessons || '<p class="keep">None yet: they come from the songs you confirm.</p>'}
-      <button class="tb" id="prefit" ${sc.songs.length ? '' : 'disabled'} title="Find the numbers that get the most lessons right">Re-fit to lessons</button>
-      <details style="margin-top:8px"${S.fineOpen ? ' open' : ''} id="finetune"><summary style="cursor:pointer;color:#aaa;font-size:12px">Fine-tune (lessons set these)</summary>
-      ${fam('drop', Object.keys(TUNE_LABELS.drop[1]))}${fam('intro', Object.keys(TUNE_LABELS.intro[1]))}</details>
-      ${fam('fill', ['on', 'ratio', 'shortest', 'longest'])}${(() => { const f = sc.songs.map((r) => (r.rules || {}).fill).filter(Boolean); return f.length ? `<div class="mut" style="font-size:12px;margin-top:4px">Fills right on ${f.filter((x) => x.ok).length} of ${f.length} lessons</div>` : ''; })()}</div>
+    <div class="card" data-sec="beat"><h3>Beat finder</h3><p>Finds where The One, Intro and Fill land. It sets its own numbers from the songs you confirm.</p>
+      <p class="keep">One learner for the whole library: every 5 confirmed songs it tries better numbers and checks them on the scoreboard; only changes that help go in. See Tuning › Learning for every lesson, the songs it changed and Undo.</p></div>
     <div class="card" data-sec="grid"><h3>Grid</h3><p>Finds the beats and the tempo. Listens for the backbeat (snare on 2 and 4) to decide 70 vs 140 BPM and swing mix-ups.</p>
       <label>Warp markers${psel('settings.markerEvery', ['Drift only', 'Every 2 bars', 'Every bar', 'Every 8 bars'], ps.markerEvery || 'Every 2 bars')}</label><p>Pinned to the kick on the 1. Bars with no clear hit are skipped.</p>
       <label>Let the band drift up to<span>${num('settings.driftMs', ps.driftMs ?? 30, 5, 100)} ms</span></label><p>Then that bar's 1 gets its own warp marker. For live drummers who push and pull.</p>
@@ -1591,7 +1525,6 @@ $('#settings').addEventListener('click', async (e) => {
   if (b.dataset.psec) { S.prefSec = b.dataset.psec; localStorage.setItem('prefSec', S.prefSec); return showPrefSec(); }
   if (b.id === 'setclose') return COG.click();
   if (b.dataset.open) return openSong(b.dataset.open);
-  if (b.id === 'prefit') { b.textContent = 'Fitting…'; try { S.pre = await api('/api/preset/refit', { name: S.pre.name, folder: curFolder() }); renderSettings(); toast(`Fitted: right on ${S.pre.score.right} of ${S.pre.score.of}.`); } catch (x) { toast(x.message); renderSettings(); } return; }
   if (b.id === 'prerun') { if (!confirm(`Re-run ${S.pre.rerun} unconfirmed song(s) with these settings? Songs you confirmed are left alone; old warps are kept in the history.`)) return;
     try { const r = await api('/api/preset/rerun', { name: S.pre.name, folder: curFolder() }); toast(`${r.rerun} song(s) re-running.`); refreshTray(); openPanel(S.pre.name); } catch (x) { toast(x.message); } }
 });
@@ -1676,9 +1609,61 @@ async function leaveAnswer(k) { const L = S.leave; if (!L) return; leaveDone(); 
   S.dirty = false; openSong(L.to, false, true); }
 document.addEventListener('click', (e) => { const b = e.target.closest('#leaveask button'); if (b) leaveAnswer(b.id === 'la-yes' ? 'yes' : b.id === 'la-no' ? 'no' : 'stay'); });
 addEventListener('keydown', (e) => { if (!S.leave) return; const k = e.key === 'Enter' ? 'yes' : e.key === 'Shift' ? 'no' : e.key === 'Escape' ? 'stay' : null; if (!k) return; e.preventDefault(); e.stopImmediatePropagation(); leaveAnswer(k); }, true);
+// ---------- history (ADR 0089, Andy 08:50-08:59): every change to a song; an earlier version opens LOCKED to look at
+// and hear; Use this version (or unlocking it) makes it the current one, Back to now goes back
+const WHO_WORD = { andy: 'You', app: 'App', learner: 'Learner' };
+async function showHistory() {
+  const rel = S.song; if (!rel) return; let H;
+  try { H = await api('/api/song/history?rel=' + encodeURIComponent(rel)); } catch (x) { return toast(x.message); }
+  $('#histpop') && $('#histpop').remove();
+  const el = document.createElement('div'); el.id = 'histpop'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'History');
+  const rows = H.rows || [];
+  el.innerHTML = `<div class="trsub" style="padding:2px 10px 6px">History${H.relearned ? ` · relearned in lesson ${H.relearned}` : ''} · click a line to open that version (locked)</div>`
+    + (rows.length ? rows.map((r) => `<div class="hrow ${r.i === H.now ? 'now' : ''}" data-hi="${r.i}"><span class="hat">${esc((r.at || '').slice(5, 16))}</span><span class="hby">${esc(WHO_WORD[r.by] || r.by)}</span><span>${esc((r.what || []).join(', ') || 'changed')}${r.i === H.now ? ' · now' : ''}${S.version && S.version.i === r.i ? ' · open' : ''}</span></div>`).join('')
+      : '<div class="trsub" style="padding:4px 10px">No changes yet.</div>');
+  document.body.appendChild(el);
+  const b = $('#histbtn').getBoundingClientRect(); Object.assign(el.style, { left: b.left + 'px', top: (b.bottom + 4) + 'px' });
+}
+async function openVersion(i) {
+  const rel = S.song; let V;
+  try { V = await api(`/api/song/version?rel=${encodeURIComponent(rel)}&i=${i}`); } catch (x) { return toast(x.message); }
+  if (V.now) return backToNow();
+  await openSong(rel, true, true); if (S.song !== rel) return;
+  const nowDrop = S.warp ? secAt(0, S.warp) : null, m = V.mark || {};
+  S.version = { i: V.i, at: V.at, by: V.by, rel };
+  S.info.mark = m;
+  const beats = (V.grid && V.grid.beats) || S.info.beats;
+  if (m.drop != null && beats && beats.length > 2 && (V.grid || nowDrop == null || Math.abs(nowDrop - m.drop) > 0.02)) {  // its own One (and grid): counted from it
+    let k = 0; for (let j = 0; j < beats.length; j++) if (Math.abs(beats[j] - m.drop) < Math.abs(beats[k] - m.drop)) k = j;
+    S.warp = beats.map((t, j) => [j - k, t]);
+  }
+  buildTrack(); draw(); showLock(); verBar();
+}
+function verBar() {
+  $('#verbar') && $('#verbar').remove(); if (!S.version) return;
+  const v = S.version, el = document.createElement('div'); el.id = 'verbar';
+  el.innerHTML = `<span>🔒 Earlier version · ${esc((v.at || '').slice(5, 16))} · ${esc(WHO_WORD[v.by] || v.by || '')}. Nothing can move. Unlock it to edit.</span><button class="tb" id="veruse">Use this version</button><button class="tb" id="vernow">Back to now</button>`;
+  $('#track').prepend(el);
+}
+async function useVersion(unlock) {
+  const v = S.version; if (!v) return;
+  try { await api('/api/song/version/use', { rel: v.rel, i: v.i }); if (unlock) await api('/api/song/lock', { rel: v.rel, on: false }); }
+  catch (x) { return toast(x.message); }
+  S.version = null; await openSong(v.rel, true, true); refreshTray();
+  toast(unlock ? 'That version is now the current one, unlocked to edit. Confirm locks it again.' : 'That version is now the current one (the later changes are still in History).', 5000);
+}
+function backToNow() { const rel = S.version ? S.version.rel : S.song; S.version = null; openSong(rel, true, true); }
+document.addEventListener('click', (e) => {
+  if (e.target.closest('#histbtn')) { e.stopPropagation(); return $('#histpop') ? $('#histpop').remove() : showHistory(); }
+  const h = e.target.closest('#histpop .hrow[data-hi]'); if (h && !h.classList.contains('now')) { $('#histpop').remove(); return openVersion(+h.dataset.hi); }
+  if (e.target.closest('#veruse')) return useVersion(false);
+  if (e.target.closest('#vernow')) return backToNow();
+  if ($('#histpop') && !e.target.closest('#histpop')) $('#histpop').remove();
+});
 async function openSong(rel, keepView, force) {
   if (!force && S.dirty && S.song && rel !== S.song && S.info && !isLocked()) return leaveAsk(rel);
   stop(); if (S.pv) pvStop();  // a library preview never keeps playing under the opened song
+  S.version = null; $('#histpop') && $('#histpop').remove();  // ADR 0089: an earlier version is only ever shown until the song is opened again
   clearTimeout(S.tfT); S.tf = null; S.tfOrig = null; S.tfTrip = null; S.tfMeter = null; S.song = rel; S.keyOpen = false; S.keyShut = false; S.selRange = null; S.edit = {}; S.dispPts = null; S.clip = 'ful'; S.dirty = false; S.undo = []; S.redo = []; renderFiles(); renderTray();
   setLibSel(rel);  // audit 2026-12-13: the library selection follows the opened song, so L locks the song you see
   { const tr = $('#track'); if (tr.querySelector('#cv')) tr.classList.add('loading'); else tr.innerHTML = '<div class="empty">Loading the song…</div>'; }
@@ -1696,7 +1681,7 @@ async function openSong(rel, keepView, force) {
     S.sel = 'drop';
     if (!keepView) { S.p0 = -8; S.span = 40; }
     buildTrack(); draw(); showLock(); loadQ(rel).then(() => reviewStart(rel, true));
-    if (S.warp) api('/api/song/parts', { rel }).then((r) => { if (S.song !== rel || S.info !== info) return; info.mark = Object.assign(info.mark || {}, { parts: r.parts }); draw(); }).catch(() => {});  // Andy 18:26: parts, names as a guess
+    if (S.warp) api('/api/song/parts', { rel }).then((r) => { if (S.song !== rel || S.info !== info || S.version) return; info.mark = Object.assign(info.mark || {}, { parts: r.parts }); draw(); }).catch(() => {});  // Andy 18:26: parts, names as a guess
     Promise.allSettled(info.stems.map((st) => decode(st.rel).then((a) => { if (S.song === rel) { S.stemAudio[st.tag] = a; draw(); } }))).then(() => preloadNext(rel));
     api('/api/song?rel=' + encodeURIComponent(rel)).then((i2) => { if (S.song !== rel || S.info !== info) return;
       for (const k of ['beats', 'downs', 'suggested', 'tempo_note', 'beats_error']) if (i2[k] !== undefined) info[k] = i2[k];
@@ -1753,7 +1738,7 @@ function buildTrack() {
     <div class="kf" title="${esc(kc.why)} · Keysh ${(+kc.conf).toFixed(2)} sure · ${Math.round(kc.share * 100)}% of the song · feels ${kc.major_p >= 0.5 ? 'major' : 'minor'} ${(+kc.major_p).toFixed(2)}">Space to listen · happy = major, sad = minor</div></div>` : '';
   const keybar = '';  // the song's question lives in the footer row (Andy 22:24: no empty strip, no jump)
   $('#track').innerHTML = `${keybar}<div id="songbar">
-    <span class="sbside left"><button class="tb" id="lockbtn" title="Lock this song (L)" aria-pressed="false">${lockSvg(false)}</button><span class="nm" title="${esc(i.name)}">${esc(songTitle(i.name).replace(/ - /, ' – '))}</span>${typeBtn(i.rel)}${feelBtn(i.rel)}${introKindBtn()}<span id="trslot" class="grp"></span>
+    <span class="sbside left"><button class="tb" id="lockbtn" title="Confirm and lock this song (L)" aria-pressed="false">${lockSvg(false)}</button><button class="tb" id="histbtn" title="History: every change to this song (open an earlier version)">🕘</button><span class="nm" title="${esc(i.name)}">${esc(songTitle(i.name).replace(/ - /, ' – '))}</span>${typeBtn(i.rel)}${feelBtn(i.rel)}${introKindBtn()}<span id="trslot" class="grp"></span>
     <span class="grp">
       ${i.key ? `<span style="position:relative;display:inline-flex">${keypop}<button class="tb q ${keyAsk && !S.keyShut ? 'on' : ''}" id="keybtn" title="${kc ? 'Key used in names and tags. Click to see the key check and change it' : 'Key from Mixed In Key (no key check yet)'}" ${kc ? '' : 'disabled'}>${esc(i.key)}${mk.key_by_andy ? ' ✓' : ''}</button></span>` : ''}
       <span id="tempotxt" class="mut"></span>
@@ -2910,23 +2895,27 @@ async function autoGrid() {
   S.autoBusy = true; try { await saveSong(true, true); } finally { S.autoBusy = false; }
 }
 // ---------- lock (Andy 23:51-23:52): a locked song can't change at all (no app fixes, no edits) until unlocked; Confirm locks it
-const isLocked = () => !!(S.info && S.infoRel === S.song && S.info.mark && S.info.mark.locked);  // never the song that was open before
+// ADR 0089 (Andy 08:59): the padlock IS Confirm. Closed = confirmed; opening it un-confirms the song until Confirm again.
+const LOCK_ON_T = 'Confirmed and locked: nothing can change it. Click (or L) to unlock and edit (un-confirms it until you Confirm again)';
+const LOCK_OFF_T = 'Confirm and lock this song (L)';
+const isLocked = () => !!(S.version || (S.info && S.infoRel === S.song && S.info.mark && S.info.mark.locked));  // never the song that was open before
 // Andy 2026-12-13: a drawn padlock (no emoji): grey outline on every song, filled orange only when locked
 const lockSvg = (on) => `<svg viewBox="0 0 12 14" width="11" height="13" aria-hidden="true"><path d="M3.4 6.2V4.3a2.6 2.6 0 0 1 5.2 0v1.9" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="1.4" y="6.2" width="9.2" height="6.9" rx="1.3" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.3"/></svg>`;
-function showLock() { const b = $('#lockbtn'); if (b) { const on = isLocked(); b.innerHTML = lockSvg(on); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.title = on ? 'Locked: nothing can change this song. Click or L to unlock' : 'Lock this song so nothing can change it (L)'; }
+function showLock() { const b = $('#lockbtn'); if (b) { const on = isLocked(); b.innerHTML = lockSvg(on); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.title = S.version ? 'An earlier version: click (or L) to unlock it and edit (it becomes the current version)' : on ? LOCK_ON_T : LOCK_OFF_T; }
   const w = $('#wavewrap'); if (w) w.classList.toggle('locked', isLocked()); }
 function lockShow(rel, on) {  // the padlocks change at once; no list redraw (Andy 23:57: it was slow)
   const d = (S.lib || []).find((x) => x.rel === rel); if (d) d.locked = on;
   if (rel === S.song && S.info) { S.info.mark = S.info.mark || {}; S.info.mark.locked = on; }
   if (rowInfo[rel] && rowInfo[rel].mark) rowInfo[rel].mark.locked = on;
-  const b = tray.querySelector(`.lkbtn[data-lock="${CSS.escape(rel)}"]`); if (b) { b.classList.toggle('on', on); b.innerHTML = lockSvg(on); b.title = on ? 'Locked: nothing can change it. Click (or L) to unlock' : 'Lock this song (L)'; }
+  const b = tray.querySelector(`.lkbtn[data-lock="${CSS.escape(rel)}"]`); if (b) { b.classList.toggle('on', on); b.innerHTML = lockSvg(on); b.title = on ? LOCK_ON_T : LOCK_OFF_T; }
   showLock();
 }
 async function toggleLock(rel) {
   if (!rel) return; const d = (S.lib || []).find((x) => x.rel === rel), cur = rel === S.song ? isLocked() : !!(d && d.locked);
   /* Andy 20:43 (card): locking the open song with unsaved changes saves them first (Confirm locks too), never throws them away */
   if (!cur && rel === S.song && (S.dirty || S.tf)) { lockSnap = true; try { if (S.tf) await tfKeep(); const ok = await saveSong(true); if (!ok) return toast('Could not save, so the song is not locked.', 3000); lockShow(rel, true); refreshTray(); return toast('Saved and locked (nothing can change it now)', 2200); } finally { lockSnap = false; } }
-  lockShow(rel, !cur); const nm = d ? (d.title || d.name || '') : ''; toast((!cur ? 'Locked' : 'Unlocked') + (nm ? ': ' + nm : '') + (!cur ? ' (nothing can change it now)' : ''), 2200);
+  if (S.version && rel === S.song) return useVersion(true);  // an earlier version: unlocking makes it the current one, to edit
+  lockShow(rel, !cur); const nm = d ? (d.title || d.name || '') : ''; toast((!cur ? 'Confirmed and locked' : 'Unlocked, not confirmed until you Confirm again') + (nm ? ': ' + nm : ''), 2600);
   try { await api('/api/song/lock', { rel, on: !cur }); } catch (x) { lockShow(rel, cur); return toast(x.message); }
 }
 addEventListener('click', (e) => { if (e.target.closest('#lockbtn')) toggleLock(S.song); });
@@ -2989,8 +2978,6 @@ function changeList() {
   return out;
 }
 function confirmSave() { const ch = changeList(); if (S.song && ch.length && confirm('Save these changes to the song and all its stems?\n\n' + ch.map((c) => '• ' + c).join('\n'))) saveSong(); }
-addEventListener('click', async (ev) => { const b = ev.target.closest('#teachbtn'); if (!b || !S.song) return; const on = !(S.tune && (S.tune.teach || []).includes(S.song)); S.tune = await api('/api/tuning/teach', { rel: S.song, on }); b.classList.toggle('on', on); S.guesses = null; buildTrack(); draw();
-    toast(on ? 'Teaching song: place The One, Intro, Starts and Fill by hand, then Save. The Beat finder scores its numbers against it.' : 'No longer a teaching song.', 6000); if ($('#tuner').style.display === 'block') openTuner(); });
 addEventListener('click', (ev) => { if (ev.target.closest('#revertbtn')) revertSong(); });
 // ---------- Tempo + feel (Andy 2026-12-13 18:29-18:42, tempo-feel-unify) ----------
 // One control for ÷2 / ×2 and the feel. Picking an option TRIES IT ON: the name shows at once (amber, "?"), ~1.5 s after the
