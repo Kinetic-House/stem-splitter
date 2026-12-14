@@ -464,6 +464,11 @@ def check(markers=MARKERS, limit: int | None = None, only: str | None = None, pr
                 try:
                     guesses = FINDERS[mk](s, b, d, t)
                 except Exception as e:  # noqa: BLE001
+                    if t.get("gone") and isinstance(e, FileNotFoundError):
+                        # the finder needs something never heard on this song while it was on disk: not scored
+                        # for this marker (a miss here would be the missing audio's, not the finder's)
+                        t.setdefault("unheard", {})[mk] = str(e)
+                        continue
                     guesses = {"today": None}
                     t.setdefault("errors", {})[mk] = f"{type(e).__name__}: {e}"
                     if "--trace" in sys.argv:
@@ -480,7 +485,9 @@ def check(markers=MARKERS, limit: int | None = None, only: str | None = None, pr
                 progress(i + 1, len(rows), t["rel"])
     for mk in markers:
         board["markers"][mk] = {"name": NAMES[mk], "finders": per[mk],
-                                "truth": {t["rel"]: _plain(_truth_of(t, mk)) for t in rows if wants(t, mk)}}
+                                "truth": {t["rel"]: _plain(_truth_of(t, mk)) for t in rows
+                                          if wants(t, mk) and mk not in (t.get("unheard") or {})}}
+    board["unheard"] = {t["rel"]: t["unheard"] for t in rows if t.get("unheard")}
     board["skipped"] = {t["rel"]: t["skip"] for t in rows if t.get("skip")}
     board["errors"] = {t["rel"]: t["errors"] for t in rows if t.get("errors")}
     return board
@@ -506,7 +513,8 @@ def only(board: dict, rels) -> dict:
     rels = set(rels)
     out = {"at": board.get("at"), "songs": len(rels), "markers": {},
            "skipped": {r: v for r, v in (board.get("skipped") or {}).items() if r in rels},
-           "errors": {r: v for r, v in (board.get("errors") or {}).items() if r in rels}}
+           "errors": {r: v for r, v in (board.get("errors") or {}).items() if r in rels},
+           "unheard": {r: v for r, v in (board.get("unheard") or {}).items() if r in rels}}
     for mk, M in board["markers"].items():
         F = {}
         for name, f in M["finders"].items():
@@ -523,8 +531,9 @@ def only(board: dict, rels) -> dict:
 def merge(boards: list) -> dict:
     """One board from boards of different songs."""
     out = {"at": time.strftime("%Y-%m-%d %H:%M:%S"), "songs": sum(b.get("songs", 0) for b in boards), "markers": {},
-           "skipped": {}, "errors": {}}
+           "skipped": {}, "errors": {}, "unheard": {}}
     for b in boards:
+        out["unheard"].update(b.get("unheard") or {})
         out["skipped"].update(b.get("skipped") or {})
         out["errors"].update(b.get("errors") or {})
         for mk, M in b["markers"].items():

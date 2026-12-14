@@ -3878,6 +3878,8 @@ def _held_share(f, dn, k0, k1):
     if pk in seen:  # heard before (same bars): no pitch tracking again
         pitch = np.asarray(seen[pk], float)
     else:
+        if not Path(f).exists():  # a trashed test copy: these bars were never measured and can't be now
+            raise FileNotFoundError(f"{Path(f).name}: not on disk, singing in these bars never measured")
         y = es.MonoLoader(filename=str(f), sampleRate=sr)()
         seg = es.EqualLoudness()(y[a:b])
         pitch, _ = es.PitchMelodia(frameSize=2048, hopSize=hop, sampleRate=sr)(seg)

@@ -95,3 +95,23 @@ def test_a_stem_gone_from_disk_reads_what_was_heard(tmp_path, monkeypatch):
         hear._load(f, (20, 150))  # a band never heard cannot be listened to now
     with pytest.raises(FileNotFoundError):
         hear._load(root / "Gone" / "Stems" / "Y (drm).flac")
+
+
+def test_a_finder_that_needs_unheard_audio_is_not_scored_on_a_gone_song(tmp_path, monkeypatch):
+    root, nb, E, SB, hear = _world(tmp_path, monkeypatch)
+    s = root / "Test Mixed 3" / "B - Gone - C.flac"
+    nb.keep_answer_without_audio(f"Test Mixed 3/{s.name}", {"drop": 2.0, "section": 18.0, "at": "2026-12-13 08:00"})
+    _old_state(SB, s)
+    _heard_stem(hear, s.parent / "Stems" / f"{s.stem} (drm).flac")
+    monkeypatch.setattr(SB, "check", SB.check)
+    monkeypatch.setattr(E, "_fp", lambda: type("F", (), {"ASDTOOL": __file__})())
+
+    def needs_audio(s, b, d, t):
+        raise FileNotFoundError("B - Gone - C (vox).flac: not on disk, singing in these bars never measured")
+    monkeypatch.setitem(SB.FINDERS, "next", needs_audio)
+    monkeypatch.setitem(SB.FINDERS, "one", lambda s, b, d, t: {"today": 2.0})
+    board = SB.check(markers=("one", "next"))
+    assert SB.summary(board)["one"]["right"] == 1
+    assert SB.summary(board)["next"]["of"] == 0  # not a miss: not scored
+    assert list(board["unheard"].values()) == [{"next": "B - Gone - C (vox).flac: not on disk, singing in these bars never measured"}]
+    assert board["errors"] == {}

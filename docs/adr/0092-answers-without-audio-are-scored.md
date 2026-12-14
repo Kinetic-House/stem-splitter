@@ -28,6 +28,7 @@ with The One), but `scoreboard.truths()` only took songs whose file exists, so t
 ## Limits
 
 - The One per kind of song is fitted only on songs still in the tray (a gone song has no tray row, so no kind).
-- A singing check on bars never measured before cannot run on a gone vocal stem; that finder then gives no vote
-  for the song, and the board's `errors` shows it.
+- A singing check on bars never measured before cannot run on a gone vocal stem. That song is then not scored for
+  that marker (a miss would be the missing audio's, not the finder's); the board lists it under `unheard`. On the
+  Mac's frozen copy this is 12 gone songs, all on the next part.
 - Old grids are what `beats-cache.pkl` held when the folder was trashed.
