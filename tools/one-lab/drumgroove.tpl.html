@@ -39,6 +39,8 @@ main{padding:18px 26px;overflow:auto;display:flex;flex-direction:column;gap:14px
 .lab{color:#a3a3a3;min-width:90px}.val{color:#ffa529;font-weight:600}
 .nav{gap:20px;padding:6px 0 24px;justify-content:center}
 .legend{display:flex;gap:16px;align-items:center;color:#a3a3a3;font-size:14px}.legend i{display:inline-block;width:14px;height:14px;border-radius:2px;vertical-align:-2px;margin-right:5px}
+#menu{position:fixed;display:none;flex-direction:column;background:#2b2b2b;border:1px solid #555;border-radius:6px;padding:4px;z-index:9;box-shadow:0 6px 20px rgba(0,0,0,.5)}
+#menu button{border:0;background:transparent;color:#eee;text-align:left;padding:8px 16px;border-radius:4px;font-size:15px}#menu button:hover{background:#444}
 </style></head><body>
 <div id="app">
 <aside><div class="cap">Songs</div><div id="songs"></div></aside>
@@ -52,9 +54,9 @@ main{padding:18px 26px;overflow:auto;display:flex;flex-direction:column;gap:14px
  <canvas id="ov" aria-label="Whole song. Drag the orange box to where the drums play"></canvas>
  <div class="ctl"><button class="tb" id="ml">◀ Move loop 1 bar</button><button class="tb" id="mr">Move loop 1 bar ▶</button>
   <span class="lab">&nbsp;Line up the 1:</span><button class="tb" id="sl">◀ 1 beat</button><button class="tb" id="sr">1 beat ▶</button><button class="tb" id="fl">◀ a little</button><button class="tb" id="fr">a little ▶</button><span class="val" id="shv"></span></div>
- <section class="step active" style="outline:0"><h2>The main 2-bar groove <small>click a step to turn it on or off; it repeats across the loop</small></h2>
+ <section class="step active" style="outline:0"><h2>The main 2-bar groove <small>click a step: off → hit → accent. Drag across steps to select, then right-click for triplets. It repeats across the loop.</small></h2>
   <canvas id="wave" aria-label="The loop with the Kick, Snare and Hat pattern. Click a step to turn it on or off; click the waveform to play from there"></canvas>
-  <div class="legend"><span><i style="border:2px solid #ffa529"></i>my guess</span><span><i style="background:#ffa529"></i>your groove</span><span>Anything off the main groove counts as a fill or accent.</span></div>
+  <div class="legend"><span><i style="border:2px solid #ffa529"></i>my guess</span><span><i style="background:#ffa529"></i>hit</span><span><i style="background:#ffd27a"></i>accent</span><span><i style="background:#352c44"></i>triplet beat</span><span>Anything off the main groove counts as a fill or accent.</span></div>
   <div class="ctl"><button class="tb" id="ok">My guess looks right</button><button class="tb" id="trip">Triplet feel</button>
    <button class="tb" id="ck">Clear kick</button><button class="tb" id="cs">Clear snare</button><button class="tb" id="ch">Clear hat</button><button class="tb" id="undo">↶ Undo</button></div>
   <div class="ctl"><span class="lab">On 2 and 4:</span><span class="sw amber" id="bb"></span></div>
@@ -63,6 +65,7 @@ main{padding:18px 26px;overflow:auto;display:flex;flex-direction:column;gap:14px
  <div class="ctl nav"><button class="big" id="prev">◀ Back</button><button class="big go2" id="next">Done, next song ▶</button></div>
 </main>
 </div>
+<div id="menu" role="menu"><button data-m="trip">Make triplets</button><button data-m="16">Back to 16ths</button><button data-m="1">Set as hit</button><button data-m="2">Set as accent</button><button data-m="0">Clear</button></div>
 <audio id="au" preload="auto"></audio>
 <script>
 {
@@ -83,23 +86,23 @@ const setA = patch => { st["g " + S_().song] = { ...A(), ...patch }; store(); };
 const off = s => st["__grid__ " + s.song] || { beat: 0, ms: 0 };
 function region(s = S_()) {
   const a = A(s), o = off(s), B = s.beats, idx = Math.max(0, Math.min(B.length - 33, s.q0 + 4 * (a.bars || 0) + o.beat)), f = o.ms / 1000;
-  return { idx, beats: B.slice(idx, idx + 33).map(t => t + f), start: B[idx] + f, end: B[idx + 32] + f, trip: !!a.trip };
+  return { idx, beats: B.slice(idx, idx + 33).map(t => t + f), start: B[idx] + f, end: B[idx + 32] + f, trip: Array.isArray(a.trip) ? a.trip : Array(8).fill(!!a.trip) };
 }
 // 4 steps per beat, or 3 with triplet feel (the 4th is hidden, width 0); the pattern is 2 bars = 32 slots and repeats
-function slots(r) { const o = []; for (let k = 0; k < 32; k++) { const a = r.beats[k], bl = r.beats[k + 1] - a; if (r.trip) { for (let j = 0; j < 3; j++) o.push([a + j * bl / 3, bl / 3]); o.push([a + bl, 0]); } else for (let j = 0; j < 4; j++) o.push([a + j * bl / 4, bl / 4]); } return o; }
+function slots(r) { const o = []; for (let k = 0; k < 32; k++) { const a = r.beats[k], bl = r.beats[k + 1] - a; if (r.trip[k % 8]) { for (let j = 0; j < 3; j++) o.push([a + j * bl / 3, bl / 3]); o.push([a + bl, 0]); } else for (let j = 0; j < 4; j++) o.push([a + j * bl / 4, bl / 4]); } return o; }
 function guessPat(s, row) { const r = region(s), g = s["g_" + row], n = Array(32).fill(0);
   slots(r).forEach(([t, d], k) => { if (d && g.some(x => Math.abs(x - t) <= Math.min(.04, d / 2))) n[k % 32]++; }); return n.map(c => c >= 2 ? 1 : 0); }
 const pat = (s, row) => (A(s).pat || {})[row] || guessPat(s, row);
 const mine = (s, row) => !!(A(s).pat || {})[row] || !!A(s).ok;
 const ensure = () => { const s = S_(), p = { ...(A().pat || {}) }; ROWS.forEach(row => { p[row] ||= pat(s, row).slice(); }); return p; };
-const snapshot = () => { undo.push(JSON.stringify({ pat: A().pat || null, trip: !!A().trip, ok: !!A().ok })); if (undo.length > 50) undo.shift(); };
-const bars2 = (v, tr) => [0, 1].map(b => v.slice(16 * b, 16 * b + 16).filter((_, j) => !tr || (j & 3) !== 3).join(""));
+const snapshot = () => { undo.push(JSON.stringify({ pat: A().pat || null, trip: A().trip ?? false, ok: !!A().ok })); if (undo.length > 50) undo.shift(); };
+const bars2 = (v, tr) => [0, 1].map(b => v.slice(16 * b, 16 * b + 16).filter((_, j) => !tr[4 * b + (j >> 2)] || (j & 3) !== 3).join(""));
 const out = () => SONGS.map(s => { const a = A(s), r = region(s), o = off(s);
   return { song: s.song, done: !!a.done, loop_start: +r.start.toFixed(3), loop_end: +r.end.toFixed(3), one_moved_beats: o.beat, one_moved_ms: o.ms,
-    triplet_feel: !!a.trip, backbeat: a.bb ?? null, kit: a.kit ?? null, feel: [a.f1, a.f2].filter(Boolean), guess_looks_right: !!a.ok,
-    groove: Object.fromEntries(ROWS.map(row => [row, { checked: mine(s, row), bars: bars2(pat(s, row), a.trip), guess: bars2(guessPat(s, row), a.trip) }])) }; })
+    triplet_beats: r.trip.map((x, q) => x ? ((q >> 2) + 1) + "." + ((q & 3) + 1) : null).filter(Boolean), backbeat: a.bb ?? null, kit: a.kit ?? null, feel: [a.f1, a.f2].filter(Boolean), guess_looks_right: !!a.ok,
+    groove: Object.fromEntries(ROWS.map(row => [row, { checked: mine(s, row), bars: bars2(pat(s, row), r.trip), guess: bars2(guessPat(s, row), r.trip) }])) }; })
   .filter(x => x.done || x.backbeat || x.kit || x.guess_looks_right || x.groove.kick.checked || x.groove.snare.checked || x.groove.hat.checked || x.one_moved_beats || x.one_moved_ms);
-const json = () => JSON.stringify({ note: "groove: the main 2-bar pattern, 1 = hit; 16 steps a bar, or 12 with triplet_feel. Hits off this pattern count as fills or accents", songs: out() }, null, 1);
+const json = () => JSON.stringify({ note: "groove: the main 2-bar pattern, 0 off, 1 hit, 2 accent; 4 steps a beat, 3 in triplet_beats (bar.beat). Hits off this pattern count as fills or accents", songs: out() }, null, 1);
 async function autosave() {
   if (!fh) return;
   try { const w = await fh.createWritable(); await w.write(json()); await w.close(); $("saved").textContent = "Saved ✓ " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); $("saved").className = "ok"; }
@@ -111,9 +114,9 @@ function setSrc() { const s = S_(), want = fileUrl(full ? s.mix : s.drm); if (au
 function play(from) { setSrc(); const r = region(); const go = () => { au.currentTime = from ?? r.start; au.play(); }; au.readyState >= 1 ? go() : au.addEventListener("loadedmetadata", go, { once: true }); }
 const replay = () => { const p = !au.paused; render(); if (p) play(); };
 let ac = null, noise = null;
-function sound(row, at) {
+function sound(row, at, accent) {
   ac ||= new AudioContext(); if (!noise) { noise = ac.createBuffer(1, ac.sampleRate * .3, ac.sampleRate); const d = noise.getChannelData(0); for (let k = 0; k < d.length; k++) d[k] = Math.random() * 2 - 1; }
-  const g = ac.createGain(), v = .3; g.connect(ac.destination);
+  const g = ac.createGain(), v = accent ? .55 : .3; g.connect(ac.destination);
   if (row === "kick") { const o = ac.createOscillator(); o.frequency.setValueAtTime(110, at); o.frequency.exponentialRampToValueAtTime(45, at + .09); g.gain.setValueAtTime(v * 1.6, at); g.gain.exponentialRampToValueAtTime(.001, at + .12); o.connect(g); o.start(at); o.stop(at + .13); }
   else { const n = ac.createBufferSource(), f = ac.createBiquadFilter(); n.buffer = noise;
     if (row === "snare") { f.type = "bandpass"; f.frequency.value = 1800; f.Q.value = .8; g.gain.setValueAtTime(v * 1.3, at); g.gain.exponentialRampToValueAtTime(.001, at + .09); }
@@ -126,7 +129,7 @@ function scheduleClicks() {
   const t = au.currentTime, s = S_(), sl = slots(region());
   if (lastT == null || t < lastT) lastT = t - .07;  // also catch a hit right at the loop start
   const ahead = t + .06;
-  ROWS.forEach(row => { const v = pat(s, row); sl.forEach(([ts, d], k) => { if (d && v[k % 32] && ts > lastT + .06 && ts <= ahead) { ac ||= new AudioContext(); sound(row, ac.currentTime + Math.max(0, ts - t)); } }); });
+  ROWS.forEach(row => { const v = pat(s, row); sl.forEach(([ts, d], k) => { if (d && v[k % 32] && ts > lastT + .06 && ts <= ahead) { ac ||= new AudioContext(); sound(row, ac.currentTime + Math.max(0, ts - t), v[k % 32] === 2); } }); });
   lastT = t;
 }
 // render
@@ -139,7 +142,7 @@ function render() {
   const opts = (id, list, key) => { $(id).innerHTML = list.map(x => `<button class="${a[key] === x ? "on" : ""}" data-v="${esc(x)}">${esc(x)}</button>`).join(""); };
   opts("bb", BB, "bb"); opts("kit", ["Live kit", "Drum machine", "Sampled loop", "No drums"], "kit"); opts("f1", ["Straight", "Swung"], "f1"); opts("f2", ["Normal", "Half-time"], "f2");
   $("ok").textContent = a.ok ? "✓ Guess marked right" : "My guess looks right"; $("ok").classList.toggle("go", !!a.ok);
-  $("trip").textContent = a.trip ? "✓ Triplet feel" : "Triplet feel"; $("trip").classList.toggle("go", !!a.trip); $("undo").disabled = !undo.length;
+  const allT = region().trip.every(Boolean); $("trip").textContent = allT ? "✓ Triplet feel" : "Triplet feel"; $("trip").classList.toggle("go", allT); $("undo").disabled = !undo.length;
   $("next").textContent = i === SONGS.length - 1 ? "Done ✓" : "Done, next song ▶";
   $("songs").innerHTML = SONGS.map((x, k) => `<button class="song${k === i ? " cur" : ""}${A(x).done ? " done" : ""}" data-k="${k}"><span class="tk">${A(x).done ? "✓" : ""}</span><span class="nm">${esc(x.song.replace(/^[A-G][#b]?m? - [\d.]+ - /, ""))}</span></button>`).join("");
   draw();
@@ -176,9 +179,11 @@ function draw() {
     g.fillStyle = "#a3a3a3"; g.font = "600 12px system-ui"; g.textAlign = "left"; g.fillText(names[row], 4, y + rowH / 2 + 4);
     sl.forEach(([ts, d], k) => { if (!d) return; const x0 = X(ts) + 1, w = Math.max(2, X(ts + d) - X(ts) - 2), beat = (k >> 2) & 3, rep = k >= 32;
       g.globalAlpha = rep ? .55 : 1;   // bars 3-8 repeat the 2-bar groove
-      g.fillStyle = beat % 2 ? "#262626" : "#2e2e2e"; g.fillRect(x0, y, w, rowH);
-      if (v[k % 32]) { if (m) { g.fillStyle = "#ffa529"; g.fillRect(x0, y + 3, w, rowH - 6); } else { g.strokeStyle = "rgba(255,165,41,.85)"; g.lineWidth = 1.5; g.strokeRect(x0 + 1, y + 1, w - 2, rowH - 2); } }
+      const tr = r.trip[(k >> 2) % 8], val = v[k % 32]; g.fillStyle = tr ? (beat % 2 ? "#2c2538" : "#352c44") : (beat % 2 ? "#262626" : "#2e2e2e"); g.fillRect(x0, y, w, rowH);
+      if (val) { if (m) { if (val === 2) { g.fillStyle = "#ffd27a"; g.fillRect(x0, y, w, rowH); } else { g.fillStyle = "#ffa529"; g.fillRect(x0, y + rowH * .3, w, rowH * .7); } } else { g.strokeStyle = "rgba(255,165,41,.85)"; g.lineWidth = 1.5; g.strokeRect(x0 + 1, y + 1, w - 2, rowH - 2); } }
       g.globalAlpha = 1; }); });
+  if (sel) { const x0 = X(sl[sel.k0][0]), x1 = X(sl[sel.k1][0] + sl[sel.k1][1]), y0 = top + waveH + gap + sel.r0 * (rowH + gap), y1 = top + waveH + gap + sel.r1 * (rowH + gap) + rowH;
+    g.fillStyle = "rgba(255,255,255,.12)"; g.fillRect(x0, y0 - 2, x1 - x0, y1 - y0 + 4); g.strokeStyle = "#fff"; g.lineWidth = 2; g.strokeRect(x0, y0 - 2, x1 - x0, y1 - y0 + 4); }
   if (playing && t >= w0 && t <= w1) { g.fillStyle = "#fff"; g.fillRect(X(t) - 1, 0, 2, H); }
 }
 (function tick() { if (!au.paused) { const r = region(); if (au.currentTime >= r.end || au.currentTime < r.start - .5) { au.currentTime = r.start; lastT = null; } scheduleClicks(); draw(); } requestAnimationFrame(tick); })();
@@ -193,17 +198,37 @@ const moveTo = e => { const r = region(), bl = (r.end - r.start) / 8, want = ovT
 $("ov").addEventListener("pointermove", e => { if (drag) moveTo(e); });
 $("ov").addEventListener("pointerup", () => { if (!drag) return; drag = null; store(); replay(); });
 // grid: click a step to toggle it in the 2-bar groove; click the waveform to play from there
-$("wave").onclick = e => {
-  const b = $("wave").getBoundingClientRect(), y = e.clientY - b.top, { r, w0, w1 } = view(), tt = w0 + (w1 - w0) * (e.clientX - b.left) / b.width, { top, waveH, rowH, gap } = GEO;
-  const ri = Math.floor((y - top - waveH - gap) / (rowH + gap));
-  if (y > top + waveH && ri >= 0 && ri < 3) { const k = slots(r).findIndex(([t0, d]) => tt >= t0 && tt < t0 + d); if (k < 0) return;
-    snapshot(); const p = ensure(), row = ROWS[ri]; p[row][k % 32] = p[row][k % 32] ? 0 : 1; setA({ pat: p }); render(); return; }
-  play(Math.min(Math.max(tt, r.start), r.end - .05));
-};
+// grid: click cycles off -> hit -> accent; drag selects steps; right-click the selection for triplets
+let sel = null, op = null;
+const hitAt = e => { const b = $("wave").getBoundingClientRect(), y = e.clientY - b.top, { r, w0, w1 } = view(), tt = w0 + (w1 - w0) * (e.clientX - b.left) / b.width, { top, waveH, rowH, gap } = GEO;
+  const ri = Math.floor((y - top - waveH - gap) / (rowH + gap)), sl = slots(r), k = sl.findIndex(([t0, d]) => d && tt >= t0 && tt < t0 + d);
+  return { r, tt, k, ri: y > top + waveH && ri >= 0 && ri < 3 ? ri : -1, rc: Math.max(0, Math.min(2, ri)) }; };
+const hideMenu = () => { $("menu").style.display = "none"; };
+$("wave").addEventListener("pointerdown", e => { if (e.button !== 0) return; hideMenu(); const h = hitAt(e);
+  if (h.ri >= 0 && h.k >= 0) { op = { k0: h.k, r0: h.ri, k1: h.k, r1: h.ri, moved: false }; $("wave").setPointerCapture(e.pointerId); return; }
+  sel = null; play(Math.min(Math.max(h.tt, h.r.start), h.r.end - .05)); });
+$("wave").addEventListener("pointermove", e => { if (!op) return; const h = hitAt(e); if (h.k >= 0 && (h.k !== op.k1 || h.rc !== op.r1)) { op.k1 = h.k; op.r1 = h.rc; op.moved = true;
+  sel = { k0: Math.min(op.k0, op.k1), k1: Math.max(op.k0, op.k1), r0: Math.min(op.r0, op.r1), r1: Math.max(op.r0, op.r1) }; draw(); } });
+$("wave").addEventListener("pointerup", () => { if (!op) return; const o = op; op = null;
+  if (!o.moved) { sel = null; snapshot(); const p = ensure(), row = ROWS[o.r0], q = o.k0 % 32; p[row][q] = (p[row][q] + 1) % 3; setA({ pat: p }); render(); } });
+$("wave").addEventListener("contextmenu", e => { e.preventDefault(); const h = hitAt(e);
+  if (h.k >= 0 && !(sel && h.k >= sel.k0 && h.k <= sel.k1)) { const b0 = h.k & ~3; sel = { k0: b0, k1: b0 + 3, r0: 0, r1: 2 }; draw(); }   // nothing selected: take the beat under the mouse
+  if (!sel) return; const m = $("menu"); m.style.display = "flex"; m.style.left = Math.min(e.clientX, innerWidth - 190) + "px"; m.style.top = Math.min(e.clientY, innerHeight - 220) + "px"; });
+document.addEventListener("pointerdown", e => { if (!e.target.closest("#menu") && e.target !== $("wave")) hideMenu(); });
+$("menu").onclick = e => { const b = e.target.closest("button"); if (!b || !sel) return; hideMenu(); const m = b.dataset.m, r = region(), sl = slots(r);
+  const beats = [...new Set(Array.from({ length: sel.k1 - sel.k0 + 1 }, (_, q) => ((sel.k0 + q) >> 2) % 8))];
+  if (m === "trip" || m === "16") { setTrip(beats, m === "trip"); return; }
+  snapshot(); const p = ensure(); for (let k = sel.k0; k <= sel.k1; k++) if (sl[k][1]) for (let ri = sel.r0; ri <= sel.r1; ri++) p[ROWS[ri]][k % 32] = +m;
+  setA({ pat: p }); render(); };
+// switching beats between 16ths and triplets moves their hits to the nearest step of the new grid
+function setTrip(beats, on) { snapshot(); const tr = region().trip.slice(), p = { ...(A().pat || {}) };
+  beats.forEach(bi => { if (!!tr[bi] === on) return; tr[bi] = on;
+    ROWS.forEach(row => { if (!p[row]) return; const v = p[row] = p[row].slice(), old = v.slice(4 * bi, 4 * bi + 4); v.fill(0, 4 * bi, 4 * bi + 4);
+      old.forEach((x, j) => { if (!x) return; const nj = on ? Math.round(j * 3 / 4) : Math.round(j * 4 / 3); v[4 * bi + nj] = Math.max(v[4 * bi + nj], x); }); }); });
+  setA({ trip: tr, pat: p }); render(); }
+
 // triplet feel: hits move to the nearest step of the new grid
-$("trip").onclick = () => { snapshot(); const on = !A().trip, p = { ...(A().pat || {}) };
-  ROWS.forEach(row => { if (!p[row]) return; const v = Array(32).fill(0); p[row].forEach((x, k) => { if (!x) return; const j = k & 3, nj = on ? Math.round(j * 3 / 4) : Math.round(j * 4 / 3); v[(k & ~3) + nj] = 1; }); p[row] = v; });
-  setA({ trip: on, pat: p }); render(); };
+$("trip").onclick = () => setTrip([0, 1, 2, 3, 4, 5, 6, 7], !region().trip.every(Boolean));
 $("undo").onclick = () => { if (!undo.length) return; const v = JSON.parse(undo.pop()); setA({ pat: v.pat || undefined, trip: v.trip, ok: v.ok }); render(); };
 const clearRow = row => { snapshot(); const p = ensure(); p[row] = Array(32).fill(0); setA({ pat: p }); render(); };
 $("ck").onclick = () => clearRow("kick"); $("cs").onclick = () => clearRow("snare"); $("ch").onclick = () => clearRow("hat");
@@ -216,7 +241,7 @@ const grid = (db, dms) => { const s = S_(), o = off(s); st["__grid__ " + s.song]
 $("sl").onclick = () => grid(-1, 0); $("sr").onclick = () => grid(1, 0); $("fl").onclick = () => grid(0, -10); $("fr").onclick = () => grid(0, 10);
 const pick = (id, key) => $(id).onclick = e => { const b = e.target.closest("button"); if (!b) return; setA({ [key]: A()[key] === b.dataset.v ? null : b.dataset.v }); render(); };
 pick("bb", "bb"); pick("kit", "kit"); pick("f1", "f1"); pick("f2", "f2");
-function go(n) { if (n < 0 || n >= SONGS.length) return; au.pause(); i = n; undo.length = 0; setSrc(); render(); }
+function go(n) { if (n < 0 || n >= SONGS.length) return; au.pause(); i = n; undo.length = 0; sel = null; hideMenu(); setSrc(); render(); }
 $("prev").onclick = () => go(i - 1);
 $("next").onclick = () => { setA({ done: true }); const nx = SONGS.findIndex((x, k) => k > i && !A(x).done); if (nx >= 0) go(nx); else if (i < SONGS.length - 1) go(i + 1); else render(); };
 $("songs").onclick = e => { const b = e.target.closest(".song"); if (b) go(+b.dataset.k); };
