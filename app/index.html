@@ -3016,7 +3016,7 @@ const PUSH = (() => {
       const labs = partLabels(parts()), on = S.playBeat != null && S.playing && S.playBeat >= x.p.b && S.playBeat < partEnd(x.i);
       return { lab: labs[x.i], col: PARTC[x.p.name] || '#ccc', lit: true, ring: Math.abs(x.p.b) < 0.01, now: on, tip: `${labs[x.i]}: tap = play from it (while held) · hold + ◀▶ = move a bar (Shift a beat) · Shift + tap = drop its start on the line · Delete + tap = remove its start` }; }
     const stem = ROWS[r - 4];
-    if (c === 0) return { lab: stem.toUpperCase(), col: TAGC[stem], lit: S.clip === stem, tip: `${stem}: show this stem (FUL = all)` };
+    if (c === 0) return { lab: stem.toUpperCase(), col: TAGC[stem], lit: S.clip === stem, sel: S.clip === stem, tip: `${stem}: show this stem (FUL = all)` };
     const x = pp[c - 1]; if (!x) return { lab: '', col: '#2a2a2a', lit: true, off: true };
     const li = loopOn(stem, x.i), fl = stem === 'drm' ? fillOn(x.i) : null, labs = partLabels(parts());
     if (li >= 0) return { lab: (fl ? 'loop+fill' : 'loop'), col: fl ? '#ff2b2b' : TAGC[stem], lit: true, tip: `${stem} loop on ${labs[x.i]}: tap = play it · hold + ◀▶ = move · Shift + tap = drop it on the line · Delete + tap = remove` };
@@ -3188,14 +3188,16 @@ const PUSH = (() => {
   function master(v) { const d = v < 64 ? v : v - 128; if (!S.full) return; if (!P.held.dev) { const sp = S.span * Math.pow(0.9, d), ph = S.playing && S.playBeat != null ? S.playBeat : (S.cursor ?? S.p0 + S.span / 2);  // Andy 20:04: plain turn = zoom into the playhead, Device + turn = scroll (swapped)
       const f = ph >= S.p0 && ph <= S.p0 + S.span ? (ph - S.p0) / S.span : 0.5; S.followPaused = false; zoomTo(ph - f * sp, sp); } else zoomTo(S.p0 + d * S.span / 40, S.span); }
   // ----- MIDI in -----
-  function padDown(r, c, on) { P.down = P.down || new Set(); on ? P.down.add(r * 8 + c) : P.down.delete(r * 8 + c); }
+  function padDown(r, c, on) { P.down = P.down || new Set(); on ? P.down.add(r * 8 + c) : P.down.delete(r * 8 + c); if (on) P.last = r * 8 + c; }  // DESIGN.md §6: the last pad hit is the picked one (full brightness)
   function pushStatus() { return !P.out ? (P.in ? 'Push 2 found, no MIDI out' : (P.acc ? 'No Push 2 found' : 'Push 2 not connected')) : 'Push 2 connected'; }
   function onMsg(ev) { const [st, a, b] = ev.data, k = st & 0xf0; 
+    if (st === 0xf0 && ev.data[1] === 0x00 && ev.data[2] === 0x21 && ev.data[3] === 0x1d && ev.data[6] === 0x04 && ev.data.length >= 17 && !P.palOrig[ev.data[7]]) P.palOrig[ev.data[7]] = Array.from(ev.data.slice(8, 16));  // Live's palette entry, kept for hand-back
     if (st === 0xf0) { const d = ev.data; if (!P.safe && ((d[1] === 0x7e && d[3] === 0x06 && d[4] === 0x02) || (d[1] === 0x00 && d[2] === 0x21 && d[3] === 0x1d))) { P.safe = true; clearTimeout(P.helloT); P.status = ''; pulse(); } return; }
     if (!P.safe) { P.safe = true; clearTimeout(P.helloT); pulse(); return; }  /* a pad or button heard from the Push also proves the link; that first press only wakes it */
     if ((k === 0x90 || k === 0x80) && a >= 36 && a <= 99) { const on = k === 0x90 && b > 0, i = a - 36, r = 7 - Math.floor(i / 8), c = i % 8; padDown(r, c, on); if (on) press(r, c); else release(r, c); renderPads(); return; }
     if ((k === 0x90 || k === 0x80) && a === 12) { P.tsTouch = k === 0x90 && b > 0; P.tsLast = null; P.tsScr = null; return; }  // Andy 18:19: the strip springs back to the centre on release; only a touched strip moves anything
     if (k === 0x90 && a === 5 && b > 0) { const n = nearestWarp(); if (n >= 0) { S.sel = 'w' + n; draw(); } return; }  // touching knob 6 grabs the nearest warp marker
+    if (k === 0xb0 && a === 59 && b > 0) return palRestore();  // User pressed: the Push goes back to Live, so Live's colours go back too
     if (k === 0xb0) { if (a >= 71 && a <= 78) return knob(a - 71, b); if (a === 79) return master(b); const f = ACT[SWAP(a)]; if (f) { f(b > 0); renderPads(); } return; }
     if (k === 0xe0 && P.tsTouch === false) return;
     if (k === 0xe0 && S.full && P.held.shift) { const v = ((b << 7) | a) / 16383, now = performance.now();  // Andy 18:18: Shift + touch strip zooms in/out around the playhead (slide up = in)
@@ -3206,8 +3208,14 @@ const PUSH = (() => {
       S.cursor = (S.cursor ?? S.p0) + dv * S.span; if (!S.playing) { if (dv > 0 && S.cursor > S.p0 + S.span * 0.75) S.p0 = S.cursor - S.span * 0.75; else if (dv < 0 && S.cursor < S.p0 + S.span * 0.25) S.p0 = S.cursor - S.span * 0.25; }  /* keep the line on screen while scrubbing stopped */ if (S.playing) play(null, secAt(S.cursor)); draw(); updateHdr(); }
   }
   // ----- lights: our colours go into Push 2's palette (sysex), pads then light by palette index -----
-  const pal = {}; let palN = 1;
+  const pal = {}; let palN = 1; P.palOrig = {};
+  /* DESIGN.md §6: exact colours. Before an entry of the Push's palette is changed, ask for Live's value (sysex 0x04) so it can be put back on hand-back */
+  function palRestore() { if (!P.out) return; const ks = Object.keys(P.palOrig); if (!ks.length) return;
+    try { for (const i of ks) P.out.send([0xf0, 0x00, 0x21, 0x1d, 0x01, 0x01, 0x03, +i, ...P.palOrig[i], 0xf7]); P.out.send([0xf0, 0x00, 0x21, 0x1d, 0x01, 0x01, 0x05, 0xf7]); } catch (x) { /* port gone */ }
+    for (const k of Object.keys(pal)) delete pal[k]; palN = 1; P.sent = {}; }
+  addEventListener('pagehide', palRestore);
   function palIdx(hex, dim) { const key = hex + (dim ? 'd' : ''); if (pal[key]) return pal[key]; if (!P.out || palN > 120) return 0; const i = palN++;
+    if (!P.palOrig[i]) try { P.out.send([0xf0, 0x00, 0x21, 0x1d, 0x01, 0x01, 0x04, i, 0xf7]); } catch (x) { /* no sysex */ }
     const n = parseInt(hex.slice(1), 16), f = dim ? 0.18 : 1, rgb = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((x) => Math.round(x * f));
     try { P.out.send([0xf0, 0x00, 0x21, 0x1d, 0x01, 0x01, 0x03, i, ...rgb.flatMap((x) => [x & 127, x >> 7]), 0, 0, 0xf7]); P.palDirty = true; } catch (x) { return 0; }
     return (pal[key] = i); }
@@ -3230,7 +3238,10 @@ const PUSH = (() => {
     try { P.out.send([0xf0, 0x7e, 0x7f, 0x06, 0x01, 0xf7]); P.out.send([0xf0, 0x00, 0x21, 0x1d, 0x01, 0x01, 0x0a, 0xf7]); } catch (x) { /* no sysex */ }
     P.helloT = setTimeout(() => hello(n + 1), 600); }
   function leds() { if (!P.out || P.anim) return; const sent = P.sent || (P.sent = {});
-    for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) { const x = cell(r, c), v = x && !x.off ? palIdx(x.col, !x.lit) : 0, n = note(r, c); if (sent['n' + n] !== v) { P.out.send([0x90, n, v]); sent['n' + n] = v; } }
+    /* DESIGN.md §6 pad states: dim = set or available, full = picked (last pad hit; the shown stem on the stem column), pulsing in time = playing, white = finger on it */
+    for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) { const x = cell(r, c), n = note(r, c), k = r * 8 + c; let v = 0, pv = 0;
+      if (x && !x.off) { const pick = x.lit && (x.sel != null ? x.sel : P.last === k); if (P.down && P.down.has(k)) v = palIdx('#ffffff', false); else { v = palIdx(x.col, !pick); if (x.now) pv = palIdx(x.col, false); } }
+      const key = v + ':' + pv; if (sent['n' + n] !== key) { P.out.send([0x90, n, v]); if (pv) P.out.send([0x99, n, pv]); sent['n' + n] = key; } }  // channel 10 = pulse every quarter (Push 2 manual, LED animation)
     if (P.palDirty) { P.out.send([0xf0, 0x00, 0x21, 0x1d, 0x01, 0x01, 0x05, 0xf7]); P.palDirty = false; }
     // Andy 23:42-23:45 (grill): colour by job; states off = does nothing now, dim = ready, bright = on/held, blinking = needs you.
     // White buttons: 0 off, 20 dim, 127 bright. Colour buttons (the rows by the screen, Play, Record, grid) use our palette.
@@ -3238,8 +3249,8 @@ const PUSH = (() => {
     const qOpen = song && S.q && S.q.rel === S.song && !S.q.answered, canConfirm = song && !!document.querySelector('#nextbtn.on');
     const C = (col, st) => ({ st, v: st === 'off' ? 0 : palIdx(col, st === 'dim') });
     const btn = {
-      85: C(S.playing ? '#ffe000' : '#ffffff', song ? 'bright' : 'off'),  // Play: white when stopped, yellow while playing
-      86: C(held.rec ? '#ff2b2b' : '#ffffff', !song ? 'off' : held.rec ? 'bright' : 'dim'),  // Record: white, red while held
+      85: C(S.playing ? '#00ff40' : '#ffffff', !song ? 'off' : S.playing ? 'bright' : 'dim'),  // DESIGN.md §7: Play white, green while playing
+      86: C(held.rec ? '#ff2b2b' : '#ffffff', !song ? 'off' : held.rec ? 'bright' : 'dim'),  // Record: white, red while held (as in Live)
       29: W_(false, song), 28: W_(false, song), 9: W_(!!S.click, song), 118: W_(held.del, song), 49: S.leave ? { st: 'blink', v: 127 } : W_(held.shift), 110: W_(held.dev, song),
       48: canConfirm || S.leave || S.tf ? { st: 'blink', v: 127 } : W_(false, song),  // Select = Confirm: blinks when there's something to confirm
       119: W_(false, song && ((S.undo && S.undo.length) || S.dirty)),
@@ -3247,14 +3258,14 @@ const PUSH = (() => {
       116: W_(false, song), 117: W_(false, song), 3: W_(false, song), 111: 20,
       20: C('#ffffff', song ? 'dim' : 'off'), 21: C('#ffffff', song ? 'dim' : 'off'),
       102: 0, 103: 0, 104: 0, 105: 0,  // Andy 18:39: ÷2 / ×2 / Feel ◀▶ freed (Tap Tempo does tempo + feel)
-      106: 0, 60: C('#ffe000', !song ? 'off' : isLocked() ? 'lit' : 'dim'),  // Lock on Mute: bright yellow = locked, dim = unlocked
-      107: C('#ffe000', song ? 'dim' : 'off'),  // WARP yellow (Andy 23:44)
-      108: C('#ff2b2b', song && (S.dirty || S.tf) ? 'dim' : 'off') };  // Revert: lit only when there's something to revert
+      106: 0, 60: C('#ffffff', !song ? 'off' : isLocked() ? 'lit' : 'dim'),  // Lock on Mute: bright white = locked, dim = unlocked (DESIGN.md §7)
+      107: C('#efe3a0', song ? 'dim' : 'off'),  // WARP pale cream, like the warp markers (DESIGN.md §7)
+      108: C('#ffffff', song && (S.dirty || S.tf) ? 'dim' : 'off') };  // Revert: white, lit only when there's something to revert
     [24, 25, 26, 27].forEach((cc) => { btn[cc] = qOpen ? { st: 'blink', v: palIdx('#ffa529', false) } : C('#ffa529', 'off'); });  // answers blink while a question waits
     if (P.palDirty) { P.out.send([0xf0, 0x00, 0x21, 0x1d, 0x01, 0x01, 0x05, 0xf7]); P.palDirty = false; }
     for (const [cc, b] of Object.entries(btn)) { const x = typeof b === 'number' ? { st: 'set', v: b } : b, key = x.st + x.v; if (sent['c' + cc] === key) continue; sent['c' + cc] = key;
       const pc = SWAP(+cc); if (x.st === 'blink') { P.out.send([0xb0, pc, 0]); P.out.send([0xbe, pc, x.v]); } else P.out.send([0xb0, pc, x.v]); }  // channel 14 = blink every quarter (Push 2 manual, LED animation)
-    [[36, 1, false], [37, 1, true], [38, 0.5, false], [39, 0.5, true], [40, 0.25, false], [41, 0.25, true], [42, 0.125, false], [43, 0.125, true]].forEach(([cc, g, t]) => { const on = S.gridFixed === g && !!S.triplet === t, v = palIdx('#00b4ff', !on); /* grid buttons: blue (timing) */ if (sent['c' + cc] !== v) { P.out.send([0xb0, cc, v]); sent['c' + cc] = v; } }); if (P.palDirty) { P.out.send([0xf0, 0x00, 0x21, 0x1d, 0x01, 0x01, 0x05, 0xf7]); P.palDirty = false; } }
+    [[36, 1, false], [37, 1, true], [38, 0.5, false], [39, 0.5, true], [40, 0.25, false], [41, 0.25, true], [42, 0.125, false], [43, 0.125, true]].forEach(([cc, g, t]) => { const on = S.gridFixed === g && !!S.triplet === t, v = palIdx('#ffffff', !on); /* grid buttons: white, bright = the one in use (DESIGN.md §7) */ if (sent['c' + cc] !== v) { P.out.send([0xb0, cc, v]); sent['c' + cc] = v; } }); if (P.palDirty) { P.out.send([0xf0, 0x00, 0x21, 0x1d, 0x01, 0x01, 0x05, 0xf7]); P.palDirty = false; } }
   async function connect(ask) {
     if (!navigator.requestMIDIAccess) { if (ask) toast('This browser has no MIDI: open the app in Chrome to use the Push.', 6000); return; }
     try { const acc = await navigator.requestMIDIAccess({ sysex: true }); P.acc = acc;
