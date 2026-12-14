@@ -159,6 +159,32 @@ The Push buttons follow the same colour rule as the app:
 
 ![buttons](design-img/design-q11-push-buttons.png)
 
+## 8. Library step tabs
+
+Picked by Andy, 2026-12-14. Today's row ("All > ✓ Listen > ✓ Check types > Skim easy > ...") reads like a Finder path. It becomes a row of real tabs.
+
+- **Tabs, in order:** All, then 1 Listen, 2 Check types, 3 Quick check, 4 Answer, 5 Fills, 6 Loops, 7 Export. No arrows.
+- **Renames:** Skim easy → Quick check. To answer → Answer. Fills to check → Fills. Loops to check → Loops. Ready to export → Export.
+- **All** sits at the far left with a 1px divider after it, because it's a view of every song, not a step.
+- **Numbers:** each step shows a quiet grey number before its name. Once a step is finished, a grey ✓ replaces the number and the name goes quiet grey.
+- **Count bubbles:** orange (#ffa529, black text) only when those songs need Andy (Quick check, Answer, Fills, Loops). Otherwise grey #555. Export's count is grey.
+- **Empty tabs:** a tab is never hidden. It shows a dim 0, so positions never move.
+- **Open tab:** the picked look, with background #3d3d3d, white text and a 2px white underline.
+- **Hover:** one plain line on what the tab is for, e.g. "Answer: songs with a question for you".
+- **Keys:** ⌘1 to ⌘7 open tabs 1 to 7.
+- **Right end of the row:**
+  - **This tab's next-step button,** solid orange, which changes with the tab:
+    - Quick check: Confirm all
+    - Answer: Fix similar
+    - Fills and Loops: Cut all
+    - Export: Export
+    - Listen and Check types: grey Pause / Start scan, since nothing there needs Andy
+    - All: no next-step button
+  - **Tuning** (line icon and word), which opens the Tuning drop-down.
+  - **⋯** opens a menu with Settings, Check keys, Rename files and Remove songs…. The settings and bin buttons leave the row, so removing songs is no longer one click from the tabs.
+
+![step tabs](design-img/library-steps-final.png)
+
 ## Before and after
 
 The after picture is the live :8770 app restyled in a preview tab, not a drawing.
