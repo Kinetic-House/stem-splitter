@@ -186,6 +186,18 @@ Picked by Andy, 2026-12-14. Today's row ("All > ✓ Listen > ✓ Check types > S
 
 ![step tabs](design-img/library-steps-final.png)
 
+## 9. Stem settings column
+
+Picked by Andy, 2026-12-14.
+
+- **Height:** the column starts at the markers line (the top of the waveform canvas) and ends at the waveform's bottom. It no longer runs beside the bar numbers and bands, and it doesn't scroll.
+- **Tall window:** ful, drm, ton and vox share that height in four even boxes. Settings sit at the top of each box, and each box keeps its 3px stem-colour edge on the right. In Lanes view the four lanes are the same height, so each box sits beside its own lane.
+- **Short window:** when the four boxes don't fit, the stem you're on stays open and the other three fold to a 22px name line (icon + name). Clicking a name, or its stem pad on Push, opens that stem. All four open again once there's room.
+- **Corner above the column:** beside the ruler and the three bands, it shows their names: Bars, Parts, Loops, Fills (10px caps, quiet grey #a3a3a3), like Live's track headers. The Pads button sits on the Bars line.
+
+![line up](design-img/stemcol-q1-line-up.png)
+![short window](design-img/stemcol-q2-short-window.png)
+
 ## Before and after
 
 The after picture is the live :8770 app restyled in a preview tab, not a drawing.
