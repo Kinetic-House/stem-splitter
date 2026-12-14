@@ -165,7 +165,8 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #songbar .sbside.left{flex:0 1 auto;min-width:0}#songbar .sbside.right{flex:0 0 auto;min-width:0}
 #songbar .nm{flex:0 1 auto;width:auto;max-width:24vw;min-width:90px}
 #qzone{flex:1 1 0;min-width:96px;display:flex;justify-content:center;overflow:hidden}#songbar #qzone>#qstrip{flex:0 1 auto;margin:0 6px;min-width:0;overflow:hidden}#qstrip>#qslot{flex:0 1 auto;min-width:0;overflow:hidden}#qslot>.qask{text-overflow:ellipsis}@media (max-width:1300px){#songbar #spantxt,#songbar .sbside.left>.grp>.sep{display:none}}#qstrip>#nextbtn{flex:0 0 auto}
-#partsband,#loopband,#fillband{height:22px;flex:0 0 auto;position:relative;background:#262626;border-bottom:1px solid #111;overflow:clip;font:600 12px/22px system-ui;cursor:pointer;user-select:none}#partsband:empty{display:none}#loopband:empty::after,#fillband:empty::after{content:none;position:absolute;left:6px;color:#6a6a6a;font:600 10px/22px system-ui;letter-spacing:.06em;text-transform:uppercase;pointer-events:none}.lr:has(select[data-from]){display:none}#wavewrap .pt{position:absolute;top:0;bottom:0;color:#111;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:2px solid #111;box-sizing:border-box}#wavewrap .pt:hover{filter:brightness(1.08)}#wavewrap .pt.picked{box-shadow:inset 0 0 0 2px #fff}#wavewrap .pt.guess{opacity:.6;border-left-style:dashed}#wavewrap .sis{position:absolute;right:3px;top:3px;display:flex;gap:2px}#wavewrap .pt.tight .sis,#wavewrap .pt.far .sis,#wavewrap .pt.far:hover .sis{display:none!important}#wavewrap .pt.tight:hover{overflow:visible;z-index:2}#wavewrap .pt.tight:hover .sis{display:flex;right:auto!important;left:100%;top:3px;margin-left:2px;background:#d6d6d6;border-radius:3px;padding:0 2px;box-shadow:0 1px 4px rgba(0,0,0,.6)}#wavewrap .si{display:inline-flex;width:16px;height:16px;align-items:center;justify-content:center;border-radius:3px;color:#111}#wavewrap .si.on{background:rgba(255,255,255,.55)}#wavewrap .si.on svg{stroke-width:1.9}#wavewrap .si .k{fill:currentColor;stroke:none}#wavewrap .si.ghost{display:none;color:rgba(0,0,0,.55);outline:1px dashed rgba(0,0,0,.55);outline-offset:-1px}#wavewrap .pt:hover .si.ghost{display:inline-flex}#wavewrap .si.ghost:hover{color:#111;background:rgba(255,255,255,.35)}#wavewrap .si[data-st]{cursor:pointer}
+#partsband,#loopband,#fillband{height:22px;flex:0 0 auto;position:relative;background:#262626;border-bottom:1px solid #111;overflow:clip;font:600 12px/22px system-ui;cursor:pointer;user-select:none}#loopband:empty::after,#fillband:empty::after{content:none;position:absolute;left:6px;color:#6a6a6a;font:600 10px/22px system-ui;letter-spacing:.06em;text-transform:uppercase;pointer-events:none}.lr:has(select[data-from]){display:none}#wavewrap .pt{position:absolute;top:0;bottom:0;color:#111;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:2px solid #111;box-sizing:border-box}#wavewrap .pt:hover{filter:brightness(1.08)}#wavewrap .pt.picked{box-shadow:inset 0 0 0 2px #fff}
+#namerow{position:fixed;display:none;z-index:51;gap:4px;padding:4px;background:#2e2e2e;border:1px solid #111;border-radius:3px;box-shadow:0 6px 20px rgba(0,0,0,.5)}#namerow button{font:12px system-ui;background:#3d3d3d;color:#fff;border:1px solid #555;border-radius:3px;padding:3px 8px;cursor:pointer;white-space:nowrap}#namerow button.on{background:#e0e0e0;color:#111}#namerow button.hi,#namerow button:hover{outline:2px solid #fff}#wavewrap .pt.guess{opacity:.6;border-left-style:dashed}#wavewrap .sis{position:absolute;right:3px;top:3px;display:flex;gap:2px}#wavewrap .pt.tight .sis,#wavewrap .pt.far .sis,#wavewrap .pt.far:hover .sis{display:none!important}#wavewrap .pt.tight:hover{overflow:visible;z-index:2}#wavewrap .pt.tight:hover .sis{display:flex;right:auto!important;left:100%;top:3px;margin-left:2px;background:#d6d6d6;border-radius:3px;padding:0 2px;box-shadow:0 1px 4px rgba(0,0,0,.6)}#wavewrap .si{display:inline-flex;width:16px;height:16px;align-items:center;justify-content:center;border-radius:3px;color:#111}#wavewrap .si.on{background:rgba(255,255,255,.55)}#wavewrap .si.on svg{stroke-width:1.9}#wavewrap .si .k{fill:currentColor;stroke:none}#wavewrap .si.ghost{display:none;color:rgba(0,0,0,.55);outline:1px dashed rgba(0,0,0,.55);outline-offset:-1px}#wavewrap .pt:hover .si.ghost{display:inline-flex}#wavewrap .si.ghost:hover{color:#111;background:rgba(255,255,255,.35)}#wavewrap .si[data-st]{cursor:pointer}
 /* UI audit item 2: pads slide over the waveform's left edge, so all four stems' settings fit in the column */
 #wavewrap>#pads{position:absolute;left:0;top:0;z-index:20;width:186px;background:#262626;border:0;border-right:1px solid #111;border-bottom:1px solid #111;box-shadow:6px 6px 16px rgba(0,0,0,.45);transform:translateX(-102%);visibility:hidden;transition:transform .16s ease-out,visibility 0s .16s}
 #wavewrap>#pads.open{transform:none;visibility:visible;transition:transform .16s ease-out}
@@ -353,6 +354,47 @@ function toggleLoopStem(g, t) { if (g.kind !== 'loop') return; const ls = loopsN
   if (have != null) { ls.splice(have, 1); setLoops(ls); if (g.idx.length === 1) S.selRegion = null; else S.selRegion = 'L' + g.idx.filter((i) => i !== have).map((i) => (i > have ? i - 1 : i))[0]; toast(`${g.label}: no ${t} loop now`, 1500); }
   else { ls.push(Object.assign({}, ls[g.idx[0]], { stem: t, by: 'andy' })); if (setLoops(ls, ls.length - 1) === false) return; toast(`${g.label}: also cut from ${t}`, 1500); }
   draw(); updateHdr(); }
+// Andy 2026-12-14 06:10 (cards): move a part's start by dragging the line between two parts (snaps to the grid, ⌘ = any spot),
+// or click a part to pick it and nudge with ← → (PART_NUDGE_SHIFT_BAR: plain = bar, ⇧ = beat, like the Push). Double-click the band = a new
+// part on the nearest grid line with a row of names to click (or type the first letters). The first part and The One's part don't move here.
+const PART_NUDGE_SHIFT_BAR = false;  // false: plain ← → = 1 bar, ⇧ = 1 beat (the Push's hold part + ◀ ▶ way)
+function partUndo() { if (S.info) { S.undo.push(snapNow()); S.redo = []; } }
+function partEdgeAt(e) { const el = e.target.closest('.pt'); if (!el || e.target.closest('.si[data-st]')) return -1; const r = el.getBoundingClientRect(), i = +el.dataset.pi, ps = partsNow();
+  const k = e.clientX - r.left < 6 ? i : r.right - e.clientX < 6 ? i + 1 : -1; return k >= 0 && ps[k] && Math.abs(ps[k].b) > 0.01 ? k : -1; }
+function onPartsHover(e) { if (e.buttons) return; e.currentTarget.style.cursor = S.warp && partEdgeAt(e) >= 0 ? 'ew-resize' : ''; }
+function onPartsDown(e) { if (e.button !== 0 || !S.warp || S.locked) return; const i = partEdgeAt(e); if (i < 0) return;
+  const host = e.currentTarget, ps0 = partsNow(), lo = i > 0 ? ps0[i - 1].b : -1e9, hi = i + 1 < ps0.length ? ps0[i + 1].b : Infinity, lab = partLabels(ps0)[i];
+  e.preventDefault(); e.stopPropagation(); host.setPointerCapture(e.pointerId); let moved = false, nb = ps0[i].b;
+  const mv = (m) => { if (!moved && Math.abs(m.clientX - e.clientX) < 3) return; if (!moved) { partUndo(); moved = true; } else creepDrag(m, mv); S.ptDragAt = Date.now();
+    const raw = xToBeat(m.clientX, host), b = m.metaKey || m.ctrlKey ? Math.round(raw * 1000) / 1000 : snapGrid(raw); if (b <= lo + 0.01 || b >= hi - 0.01 || Math.abs(b - nb) < 0.001) return;
+    nb = b; const ps = partsNow(); setParts(ps.map((p, j) => (j === i ? { ...p, b, by: 'andy' } : p))); S.sel = 'part'; S.selPart = i; draw(); updateHdr(); };
+  const up = () => { host.removeEventListener('pointermove', mv); host.removeEventListener('pointerup', up); if (moved) { S.ptDragAt = Date.now(); toast(`${lab} now starts at ${fmtBeat(nb)}`, 1200); } };
+  host.addEventListener('pointermove', mv); host.addEventListener('pointerup', up); }
+function nudgePart(i, d) { const ps = partsNow(), p = ps[i]; if (!p || !S.warp) return false; if (S.locked) return toast('Unlock the song to move parts.'), true;
+  if (Math.abs(p.b) < 0.01) return toast("The One's part moves with The One."), true;  const b = Math.round((p.b + d) * 1000) / 1000, lo = i > 0 ? ps[i - 1].b : -1e9, hi = i + 1 < ps.length ? ps[i + 1].b : Infinity;
+  if (b <= lo + 0.01 || b >= hi - 0.01) return toast(`${partLabels(ps)[i]} can't pass the next part.`, 1200), true;
+  partUndo(); setParts(ps.map((q, j) => (j === i ? { ...q, b, by: 'andy' } : q))); S.cursor = b; if (S.playing) play(null, secAt(b)); draw(); updateHdr(); toast(`${partLabels(partsNow())[i]} now starts at ${fmtBeat(b)}`, 900); return true; }
+function onPartsDbl(e) { if (!S.warp || e.target.closest('.si[data-st]')) return; e.preventDefault(); if (S.locked) return toast('Unlock the song to add parts.');
+  const host = $('#partsband'), raw = xToBeat(e.clientX, host), b = e.metaKey || e.ctrlKey ? Math.round(raw * 1000) / 1000 : snapGrid(raw), ps = partsNow();
+  if (ps.some((p) => Math.abs(p.b - b) < 0.01)) { const k = ps.findIndex((p) => Math.abs(p.b - b) < 0.01); S.sel = 'part'; S.selPart = k; draw(); return nameRow(b, e.clientX, host.getBoundingClientRect().bottom); }
+  partUndo(); const prev = ps.filter((p) => p.b < b).pop(); setParts(ps.concat([{ b, name: (prev || {}).name || 'Verse', by: 'andy' }]));
+  S.sel = 'part'; S.selPart = partsNow().findIndex((p) => Math.abs(p.b - b) < 0.01); S.cursor = b; draw(); updateHdr(); nameRow(b, e.clientX, host.getBoundingClientRect().bottom); }
+function nameRow(b, x, y) { let el = $('#namerow'); if (!el) { el = document.createElement('div'); el.id = 'namerow'; document.body.appendChild(el); }
+  const cur = (partsNow().find((p) => Math.abs(p.b - b) < 0.01) || {}).name; let typed = '', hi = -1, tmo = 0;
+  el.innerHTML = PART_NAMES.map((n, i) => `<button data-i="${i}" class="${n === cur ? 'on' : ''}" style="border-left:4px solid ${PARTC[n] || '#ccc'}">${esc(n)}</button>`).join('');
+  el.style.display = 'flex'; el.style.left = Math.max(8, Math.min(x - 20, innerWidth - el.offsetWidth - 8)) + 'px'; el.style.top = (y + 4) + 'px';
+  const close = () => { el.style.display = 'none'; document.removeEventListener('keydown', key, true); document.removeEventListener('pointerdown', out, true); };
+  const pick = (n) => { close(); const ps = partsNow(), k = ps.findIndex((p) => Math.abs(p.b - b) < 0.01); if (k < 0) return;
+    setParts(ps.map((p, j) => (j === k ? { ...p, name: n, by: 'andy' } : p))); S.sel = 'part'; S.selPart = k; draw(); updateHdr(); toast(`${n} starts at ${fmtBeat(b)}`, 1200); };
+  const show = () => el.querySelectorAll('button').forEach((bt, i) => bt.classList.toggle('hi', i === hi));
+  const key = (k) => { if (k.key === 'Escape') { k.preventDefault(); k.stopImmediatePropagation(); return close(); }
+    if (k.key === 'Enter') { k.preventDefault(); k.stopImmediatePropagation(); return hi >= 0 ? pick(PART_NAMES[hi]) : close(); }
+    if (k.key.length === 1 && /[a-z -]/i.test(k.key) && !k.metaKey && !k.ctrlKey) { k.preventDefault(); k.stopImmediatePropagation(); clearTimeout(tmo); typed += k.key.toLowerCase(); tmo = setTimeout(() => { typed = ''; }, 1200);
+      const m = PART_NAMES.map((n, i) => [n, i]).filter(([n]) => n.toLowerCase().startsWith(typed)); if (m.length === 1) return pick(m[0][0]); hi = m.length ? m[0][1] : hi; show(); return; }
+    close(); };
+  const out = (p) => { if (!el.contains(p.target)) close(); };
+  el.onclick = (c) => { const bt = c.target.closest('button[data-i]'); if (bt) pick(PART_NAMES[+bt.dataset.i]); };
+  setTimeout(() => { document.addEventListener('keydown', key, true); document.addEventListener('pointerdown', out, true); }, 0); }
 function onBandMenu(e) { e.preventDefault(); if (!S.info || !S.warp) return; const hit = bandHit(e), isLoop = e.currentTarget.id === 'loopband';
   if (hit) { const g = hit[0], rm = () => { if (g.kind === 'loop') setLoops(loopsNow().filter((_, i) => !g.idx.includes(i))); else setRegion(g.id, null); S.selRegion = null; draw(); updateHdr(); };
     return notePanel(g.id, 'Note on ' + g.label, g.kind === 'fill' ? FILL_TAGS : LOOP_TAGS.concat(LOOP_WHY), e.clientX, e.clientY, [[`Remove ${g.label}`, rm]]); }
@@ -1693,7 +1735,8 @@ function buildTrack() {
   cv.addEventListener('contextmenu', onWaveMenu);
   cv.addEventListener('wheel', onWheel, { passive: false });
   $('#partsband').addEventListener('contextmenu', (e) => { e.preventDefault(); const at = xToBeat(e.clientX, $('#partsband')); showCtx(partMenuItems(at).filter((x, j, a) => x || (j && a[j - 1])), e); });
-  $('#partsband').addEventListener('click', (e) => { const sc = e.target.closest('.si[data-st]'); if (sc) { e.stopPropagation(); return toggleStemStart(sc.dataset.st, sc.dataset.pl); } const el = e.target.closest('.pt'); if (!el) return; const p = partsNow()[+el.dataset.pi]; if (!p) return; S.sel = 'ruler'; S.cursor = p.b; if (S.playing) play(); draw(); updateHdr(); });
+  $('#partsband').addEventListener('click', (e) => { const sc = e.target.closest('.si[data-st]'); if (sc) { e.stopPropagation(); return toggleStemStart(sc.dataset.st, sc.dataset.pl); } const el = e.target.closest('.pt'); if (!el || Date.now() - (S.ptDragAt || 0) < 300) return; const p = partsNow()[+el.dataset.pi]; if (!p) return; S.sel = 'part'; S.selPart = +el.dataset.pi; S.cursor = p.b; if (S.playing) play(); draw(); updateHdr(); });
+  $('#partsband').addEventListener('pointerdown', onPartsDown); $('#partsband').addEventListener('pointermove', onPartsHover); $('#partsband').addEventListener('dblclick', onPartsDbl);
   $('#ruler').addEventListener('pointerdown', (e) => {
     const ru = $('#ruler'), r0 = ru.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY, p0 = S.p0, sp0 = S.span, f = (x0 - r0.left) / r0.width, anchor = p0 + f * sp0; let moved = false;
     ru.setPointerCapture(e.pointerId);
@@ -2277,6 +2320,7 @@ function warpFromHere(k) {
 // up/down shifts it by its own length, Cmd+left/right resizes it, Cmd+up/down doubles/halves it
 function arrowKey(e) {
   const g = gridNow(), dir = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : -1, horiz = e.key === 'ArrowLeft' || e.key === 'ArrowRight';
+  if (S.sel === 'part' && horiz && S.selPart != null) return nudgePart(S.selPart, dir * ((PART_NUDGE_SHIFT_BAR ? !e.shiftKey : e.shiftKey) ? 1 : barLen()));
   if (S.sel.startsWith('w') && horiz && S.warp[+S.sel.slice(1)] && S.warp[+S.sel.slice(1)][0] === 0) { // Andy 03:21: nudge The One: ← → by the grid, ⌥ ← → by 10 ms
     const t0 = S.warp[+S.sel.slice(1)][1], t = e.altKey ? Math.round((t0 + dir * 0.01) * 1000) / 1000 : secAt(snapGrid(dir * g)); if (t > 0 && t < S.full.dur) move111(t); return true; }
   if (S.sel.startsWith('w') && horiz) { const k = +S.sel.slice(1), w = S.warp; if (w[k][0] === 0) return false;
@@ -2480,7 +2524,7 @@ function draw() {
   { const pb = $('#partsband'); if (pb) { const ps = S.warp ? partsNow() : [], labs = partLabels(ps);  // UI audit item 3: parts under the bar numbers, like Live's locators
     pb.innerHTML = ps.map((p, i) => { const a = beatToX(p.b, W), z = i + 1 < ps.length ? beatToX(ps[i + 1].b, W) : W + 20; if (z < 0 || a > W) return '';
       const nOn = ['ful', 'drm', 'ton', 'vox'].filter((t) => clipTags().includes(t) && Math.abs(clipStart(t) - p.b) < 0.01).length, tight = Math.min(z, W) - Math.max(a, 0) < nameW(labs[i]) + 14 + nOn * 18;
-      return `<span class="pt${iconsFar() ? ' far' : tight ? ' tight' : ''}" data-pi="${i}" style="left:${Math.round(a)}px;width:${Math.max(2, Math.round(z - a))}px;background:${PARTC[p.name] || '#ccc'};color:${inkOn(PARTC[p.name])}" title="${esc(labs[i])} · ${fmtBeat(p.b)}">${esc(labs[i])}${stemChips(p, labs[i])}</span>`; }).join(''); } }
+      return `<span class="pt${iconsFar() ? ' far' : tight ? ' tight' : ''}${S.sel === 'part' && S.selPart === i ? ' picked' : ''}" data-pi="${i}" style="left:${Math.round(a)}px;width:${Math.max(2, Math.round(z - a))}px;background:${PARTC[p.name] || '#ccc'};color:${inkOn(PARTC[p.name])}" title="${esc(labs[i])} · ${fmtBeat(p.b)}">${esc(labs[i])}${stemChips(p, labs[i])}</span>`; }).join(''); } }
   renderBands(W);  // again: Follow may have scrolled during this draw
   layoutStemCol();
   ru.innerHTML = html + `<span id="gridtxt" title="Grid in use (Cmd+1 narrower, Cmd+2 wider, Cmd+3 triplet, Cmd+4 snap)">${gridLabel()}</span>`;
