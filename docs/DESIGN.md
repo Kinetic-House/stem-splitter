@@ -165,7 +165,8 @@ Picked by Andy, 2026-12-14. Today's row ("All > ✓ Listen > ✓ Check types > S
 
 - **Tabs, in order:** All, then 1 Listen, 2 Check types, 3 Quick check, 4 Answer, 5 Fills, 6 Loops, 7 Export. No arrows.
 - **Renames:** Skim easy → Quick check. To answer → Answer. Fills to check → Fills. Loops to check → Loops. Ready to export → Export.
-- **All** sits at the far left with a 1px divider after it, because it's a view of every song, not a step.
+- **Search** (ADR 0080) stays at the very left, before All: a narrow box with a line-icon magnifier that widens while typing. ⌘F focuses it. Typing keeps you on the open tab, and every bubble shrinks to the matching songs; orange still means they need you, and a tab with no matches shows a dim 0. Clicking another tab keeps the words and searches that tab. Esc or ✕ clears.
+- **All** sits left, after search, with a 1px divider after it, because it's a view of every song, not a step.
 - **Numbers:** each step shows a quiet grey number before its name. Once a step is finished, a grey ✓ replaces the number and the name goes quiet grey.
 - **Count bubbles:** orange (#ffa529, black text) only when those songs need Andy (Quick check, Answer, Fills, Loops). Otherwise grey #555. Export's count is grey.
 - **Empty tabs:** a tab is never hidden. It shows a dim 0, so positions never move.
