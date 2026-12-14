@@ -2947,7 +2947,7 @@ const PUSH = (() => {
     // the row under the screen: The One, Pickup, -, -, answer 1, 2, 3, Neither
     // Andy 23:51: hold The One and turn knob 1/2 to move it by a bar/beat (knob 6 nudges its exact time); a plain tap still plays from it
     20: (on) => { if (!S.warp) return; if (!on) { P.held.one = false; if (!P.oneUsed && !P.held.rec && !P.held.shift) playFrom(0); return; }
-      P.held.one = true; P.oneUsed = false; { const k0 = S.warp.findIndex((m) => Math.abs(m[0]) < 0.002); if (k0 >= 0) { S.sel = 'w' + k0; draw(); updateHdr(); } }
+      P.held.one = true; P.oneUsed = false; P.oneOrig = S.warp.map((m) => m[1]);  /* markers before this hold: the ones a knob move may leave */ { const k0 = S.warp.findIndex((m) => Math.abs(m[0]) < 0.002); if (k0 >= 0) { S.sel = 'w' + k0; draw(); updateHdr(); } }
       if (P.held.rec || P.held.shift) { P.oneUsed = true;  // Andy 23:40: Shift (or Record) + The One sets it at the playhead
       undoMark(); const b = at(); let k = S.warp.findIndex((m) => Math.abs(m[0] - b) < 0.05); if (k < 0) { addWarpAt(b); k = S.warp.findIndex((m) => Math.abs(m[0] - b) < 0.05); } if (k >= 0) { set111(k); autoGrid(); } return; } },
     21: (on) => { if (!on) return; if (P.held.rec) { undoMark(); return padSet('pickup'); } const pb = pickupBeat(); if (pb == null) return toast('No Pickup on this song: Record + Pickup sets one at the playhead.'); playFrom(pb); },
@@ -2972,7 +2972,7 @@ const PUSH = (() => {
       // Andy 18:11: it flickered. The encoder sends many ticks a turn: one step per 4 ticks, no stem-column rebuild per step,
       // and a warp marker this gesture added is taken away again when The One moves on (no trail of markers)
       P.oneAcc = (P.oneAcc || 0) + d; if (Math.abs(P.oneAcc) < 4) return; const dir = Math.sign(P.oneAcc); P.oneAcc = 0;
-      const b = dir * (n === 0 ? bl : 1); if (!P.oneT) { undoMark(); P.oneTmp = null; P.oneOrig = S.warp.map((m) => m[1]); } clearTimeout(P.oneT);
+      const b = dir * (n === 0 ? bl : 1); if (!P.oneT) { undoMark(); P.oneTmp = null; if (!P.oneOrig) P.oneOrig = S.warp.map((m) => m[1]); } clearTimeout(P.oneT);
       const had = S.warp.some((m) => Math.abs(m[0] - b) < 0.05), leave = S.warp.find((m) => Math.abs(m[0]) < 0.002);
       addWarpAt(b); const k = S.warp.findIndex((m) => Math.abs(m[0] - b) < 0.05); if (k < 0) return; const tNew = S.warp[k][1]; set111(k, true);
       if (P.oneTmp != null && leave && Math.abs(leave[1] - P.oneTmp) < 0.001) S.warp = S.warp.filter((m) => Math.abs(m[1] - P.oneTmp) > 0.001);
