@@ -19,6 +19,8 @@ function renderTree() {
 }
 async function openFolder(rel) {
   S.folder = rel; localStorage.setItem('folder', rel); S.picked = []; S.anchor = null;
+  // Andy 15:40 Dec 14: a Fix similar box or tray drop-down from the old folder stayed open (and stuck) after switching folders
+  if (typeof fixClose === 'function' && S.fixOpen) fixClose(); S.fixHidden = null; S.learnFor = null; S.tuning = null; S.drop = null; S.learnKey = null; if (typeof learnTray === 'function') learnTray();
   renderTree();
   S.lib = []; S.ticked = new Set(); S.libLoading = !!rel; S.trayKey = null; renderTray();
   const r = await api('/api/ls?rel=' + encodeURIComponent(rel));
