@@ -1938,7 +1938,7 @@ function restartDrag(e) { // drag the pink Restart marker along the beats (Live-
 function onWavePointer(e) {
   const cv = $('#cv'), r = cv.getBoundingClientRect(), w = r.width, x = e.clientX - r.left, y = e.clientY - r.top;
   { const rt = restartT(); if (e.button === 0 && rt != null && y >= 24 && y <= 46 && Math.abs(x - beatToX(Math.round(beatAt(rt)), w) - 8) <= 10) { e.preventDefault(); return restartDrag(e); } }
-  { const f = e.button === 0 && y >= 24 && y <= 46 && qFlags().find(([, t]) => x >= beatToX(beatAt(t), w) - 2 && x <= beatToX(beatAt(t), w) + 66);
+  { const f = e.button === 0 && y >= 24 && y <= 46 && qFlags().find(([, t]) => x >= beatToX(beatAt(t), w) - 2 && x <= beatToX(beatAt(t), w) + 20);
     if (f) { e.preventDefault(); return reviewPlay(f[1]); } } // the faint other guess: a click hears it (drag the marker there to take it)
   const rh = regionAtY(x, w, y, r.height), nearWarp = S.warp && S.warp.some((m) => Math.abs(beatToX(m[0], w) - x) < 7 && y < 24);
   if (rh && e.button === 0 && !nearWarp) { // an edge, or the name tab (moves it)
@@ -2308,7 +2308,7 @@ function draw() {
   // the open question's guesses as lettered flags on the wave (Andy 22:43): A, B (and C after Neither)
   for (const [k, t] of qFlags()) { const x = Math.round(beatToX(beatAt(t), W)) + .5; if (x < -10 || x > W + 10) continue;
     g.globalAlpha = 0.45; g.strokeStyle = '#ffd27a'; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); g.setLineDash([]);
-    g.globalAlpha = 0.85; g.font = '600 10px system-ui'; const lb = 'Other guess', tw = g.measureText(lb).width + 10;  /* Andy 20:54 "what is this?": say it (click hears it, drag the marker there to take it) */
+    g.globalAlpha = 0.85; g.font = '600 10px system-ui'; const lb = '?', tw = g.measureText(lb).width + 10;  /* Andy 20:54 "what is this?": say it (click hears it, drag the marker there to take it) */
     g.fillStyle = '#ffd27a'; g.beginPath(); g.moveTo(x, 26); g.lineTo(x + tw, 26); g.lineTo(x + tw, 40); g.lineTo(x, 44); g.closePath(); g.fill(); g.fillStyle = '#111'; g.fillText(lb, x + 5, 37); g.globalAlpha = 1; }
   { const ps = partsNow(); if (ps.length && S.warp) for (const p of ps) { const x = Math.round(beatToX(p.b, W)); if (x >= 0 && x <= W) { g.fillStyle = 'rgba(17,17,17,.35)'; g.fillRect(x, 25, 1, H - 25); } } }  // a faint line down from each part start
   // warp markers (yellow dots on the centre line) + stretch shading
