@@ -158,7 +158,7 @@ def _one_finders(s, b, d, t):
     one = E.place_one(s, b, d)
     seen = one["seen"]
     return {"today": one["t"], "groove": seen.get("groove"), "band entry": seen.get("density"),
-            "singer": seen.get("vocal"), "vote": one["voted"], "no one-part pickup": one["before_pickup"]}
+            "singer": seen.get("vocal"), "vote": one["voted"]}
 
 
 def _next_finders(s, b, d, t):
@@ -204,19 +204,7 @@ def _pickup_finders(s, b, d, t):
     one = t["one"]
     m = {"intro": "downbeat", "intro_time": t["intro"], "intro_beat": _beat(b, t["intro"]) - _beat(b, one)} if t.get("intro") is not None else {}
     up = E.pickup_spot(s, b, one, m)
-    lone = None
-    try:  # the one-part finder: a part alone just before his One while the band lands on it
-        k = _beat(b, one)
-        for back in (1, 2, 3):
-            if k - back >= 0:
-                lp = E.lone_pickup(s, b, float(b[k - back]))
-                if lp and abs(lp[0] - float(b[k])) < 0.06:
-                    lone = float(b[k - back])
-                    break
-    except Exception:  # noqa: BLE001
-        lone = None
-    today = lone if lone is not None else (up[0] if up else None)
-    return {"today": today, "upbeat": up[0] if up else None, "one part alone": lone}
+    return {"today": up[0] if up else None}
 
 
 def _parts_finders(s, b, d, t):

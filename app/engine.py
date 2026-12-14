@@ -3517,10 +3517,6 @@ def _drop_and_clips(s, r, marks, answers, pre=None, writer=None):
                 DROP_SEEN[str(s)] = one["seen"]
                 if one.get("verse1") is not None:
                     _log(f"{s.name}: verse 1 holds steady from {one['verse1']:.2f}s -> Drop (pick was {one['voted']:.2f}s)")
-                if one.get("pickup"):
-                    pt, pb = one["pickup"]
-                    _log(f"{s.name}: one part leads in at {pt:.2f}s -> Pickup; Drop moved to {t:.2f}s where the band lands")
-                    save_mark(s, pickup_time=round(pt, 4), pickup_beat=pb, pickup_how="one part leads in")
                 for w in one["skipped"]:
                     _log(f"{s.name}: {w}")
                 band_bar1 = False
@@ -3578,7 +3574,7 @@ def _drop_and_clips(s, r, marks, answers, pre=None, writer=None):
 def place_one(s, b, d, pre=None) -> dict:
     """Where the app puts The One today, and what each Drop finder said on the way. Writes nothing (the batch saves
     it; the scoreboard only reads it). pre: what a worker already heard on this song.
-    Returns {t, how, flat, voted, verse1, pickup: (time, beat) or None, seen: {density, groove, vocal, fills}, skipped}."""
+    Returns {t, how, flat, voted, verse1, seen: {density, groove, vocal, fills}, skipped}."""
     pre = pre or {}
     skipped = []
     if "t" in pre:  # heard in a worker process
@@ -3596,7 +3592,7 @@ def place_one(s, b, d, pre=None) -> dict:
         t = vote_drop(t, seen, b)
     if how == "groove finder" and not _same(t, seen.get("groove"), 0.05):
         how = "finders' vote"
-    out = {"voted": float(t), "verse1": None, "pickup": None, "seen": seen, "skipped": skipped}
+    out = {"voted": float(t), "verse1": None, "seen": seen, "skipped": skipped}
     try:  # Andy 07:43: a soft verse 1 with a steady groove (or a pulsing instrument) is the Drop
         v1 = verse1_drop(s, b, d, t)
         if v1 is not None:
@@ -3604,14 +3600,9 @@ def place_one(s, b, d, pre=None) -> dict:
             t, how = v1, "verse 1"
     except Exception as e:  # noqa: BLE001
         skipped.append(f"verse-1 check skipped ({e})")
-    out["before_pickup"] = float(t)
-    try:  # Andy 06:22: one part alone leading in is a Pickup; the Drop is where the band lands
-        lp = lone_pickup(s, b, t)
-        if lp:
-            out["pickup"] = (float(t), float(-lp[1]))
-            t = lp[0]
-    except Exception as e:  # noqa: BLE001
-        skipped.append(f"one-part pickup check skipped ({e})")
+    # The one-part pickup step (lone_pickup moving The One onto where the band lands) is gone from here (scoreboard
+    # 2026-12-14: The One scores the same 23/44 without it, and the upbeat Pickup finder alone gets 3/6 right with 13
+    # added vs 2/6 with 24). The Pickup is placed only by pickup_spot in _drop_flags.
     out.update(t=float(t), how=how, flat=flat)
     return out
 
