@@ -2423,10 +2423,10 @@ function draw() {
       const hv = S.hoverWarp === k || S.dragWarpK === k; g.fillStyle = LABC[markLabel(k)] || (hv ? '#ffc27a' : '#f5a142'); g.strokeStyle = on || hv ? (markLabel(k) === 'drop' && !hv ? '#ffffff' : '#fff') : '#1a1a1a'; g.lineWidth = on || hv ? 1.5 : 1;
       const lab = markLabel(k); g.beginPath();
       if (lab) { const X = Math.round(x) + .5; g.moveTo(X, 2); g.lineTo(X + 16, 8); g.lineTo(X, 15); g.closePath(); g.rect(X - .75, 2, 1.5, 22); } // Andy 22:11: The One / Intro / Pickup = a pennant on a pole, colour only (black, white, grey); name on hover
-      else g.roundRect(x - 6, 3, 12, 13, 2);  // Andy 22:08: warp markers back to Live's tabs
+      else { const X = Math.round(x) + .5; g.moveTo(X - 6, 3); g.lineTo(X + 6, 3); g.lineTo(X + 6, 14); g.lineTo(X, 22); g.lineTo(X - 6, 14); g.closePath(); }  // Andy 22:16: Live's tab with a point at the bottom on its grid line
       if (lab === 'drop' && !(on || hv)) g.strokeStyle = '#c8c8c8';  // a light edge so the black pennant reads on the dark strip
       g.fill(); g.stroke(); g.lineWidth = 1;
-      if (on && !lab) { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(x - 4, 17); g.lineTo(x + 4, 17); g.lineTo(x, 22); g.closePath(); g.fill(); }
+      
       if (noteHint(warpNoteKey(k))) { g.fillStyle = '#ffffff'; g.strokeStyle = '#111'; g.beginPath(); g.arc(x + 6, 4, 3, 0, 7); g.fill(); g.stroke(); } });  // Andy 08:36: a noted marker gets a dot; hover shows the note
     // labels are shown by tab colour only (Andy 2026-12-11): The One black, Intro white, Pickup grey; the name shows on hover
     if (S.ghost && S.ghost.plus) { const x = Math.round(beatToX(beatAt(S.ghost.t), W)) + .5; g.fillStyle = '#3a3a3a'; g.strokeStyle = '#ddd'; g.beginPath(); g.roundRect(x - 7, 3, 14, 14, 2); g.fill(); g.stroke();
