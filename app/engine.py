@@ -4311,7 +4311,7 @@ def _auto_pickup(s, beats, drop_t):
     _log(f"{s.name}: Pickup on {where} before the {'Intro' if off else 'The One'}")
 
 
-def pickup_spot(s, beats, drop_t, m=None):
+def pickup_spot(s, beats, drop_t, m=None, why=None):
     """The upbeat Pickup finder, writing nothing. Only the bar before the Drop is heard, so a loose, off-grid intro
     earlier on doesn't count: a part that is quiet in that bar and comes in from the & of 3 on is a pickup. The
     earliest such entry (drums, tonal or vocal), snapped to the nearest half beat. ADR 0083: the Pickup leads into the
@@ -4355,7 +4355,21 @@ def pickup_spot(s, beats, drop_t, m=None):
     t = tb(hb)
     if t < 0.02 or te < 0.1:  # before the file starts, or just the song's own first sound
         return None
+    if why is not None:
+        why["hit"] = float(te)  # where the lead-in really lands (t is where the grid puts it)
     return t, hb + off, hb, off
+
+
+def pickup_if_off(s, beats, drop_t, off_ms=None):
+    """Andy 2026-12-14 17:45-17:47: no Pickup scan, EXCEPT where the lead-in into The One is drastically off time:
+    its hit lands more than the drift tolerance (driftMs, 30 ms) from where the grid puts it. Then the Pickup goes on
+    the real hit, so pinning it keeps the lead-in in time. Returns the hit time or None."""
+    why = {}
+    up = pickup_spot(s, beats, drop_t, why=why)
+    if not up or "hit" not in why:
+        return None
+    lim = (off_ms if off_ms is not None else float(settings().get("driftMs", 30) or 30)) / 1000.0
+    return why["hit"] if abs(why["hit"] - up[0]) > lim else None
 
 
 def _stem_flags(s, levels=None):

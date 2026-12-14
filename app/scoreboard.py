@@ -297,7 +297,7 @@ def _intro_finders(s, b, d, t):
 
 def _pickup_finders(s, b, d, t):
     up = E.pickup_spot(s, b, t["one"])  # leads into The One, as the batch does (_auto_pickup)
-    return {"today": up[0] if up else None}
+    return {"today": up[0] if up else None, "only when off": E.pickup_if_off(s, b, t["one"])}
 
 
 def _parts_finders(s, b, d, t):
