@@ -4689,7 +4689,7 @@ def _in_tempo(b, k, n, T, R=ONE_RULE) -> bool:
     return float(np.mean(np.abs(g / p - 1) <= R["steady"])) >= 0.8
 
 
-def one_by_rule(s, b, d) -> float | None:
+def one_by_rule(s, b, d, why: dict | None = None) -> float | None:
     """Andy 2026-12-14 17:15-17:31 (thread "Simplify the finders' rules"): The One is the first 1 after the Intro
     where EITHER the full band's main groove comes in (kick and bass, 4+ bars, not a lighter warm-up) OR the lead
     vocal comes in over something keeping time (drums, bass, keys or guitar chords) for 4+ bars; whichever comes
@@ -4741,5 +4741,8 @@ def one_by_rule(s, b, d) -> float | None:
         k0 = int(np.argmin(abs(b - v)))
         if keeps_time(k0) and _in_tempo(b, k0, n, T):
             vox_k = k0
+    if why is not None:
+        why.update(band=None if band_k is None else float(b[band_k]), vocal_line=None if v is None else float(v),
+                   vocal=None if vox_k is None else float(b[vox_k]))
     ks = [k for k in (band_k, vox_k) if k is not None]
     return float(b[min(ks)]) if ks else None
