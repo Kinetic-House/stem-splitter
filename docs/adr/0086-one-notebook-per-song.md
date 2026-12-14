@@ -41,6 +41,8 @@ together is its own idea (codebase review #4).
 
 `tools/notebook_move.py --home <Notebooks folder>` reads the old files and writes notebooks. Old answer folders are
 matched to library folders by name + path hash; folders moved since are rescued song by song when exactly one file in
-the library has that name. When two sources disagree, the song's own folder wins, then the confirmed one, then the one
-with more answers; each case is in the report CSV. Answers whose song file is gone (trashed test folders) are kept
+the library has that name. When two sources disagree, Andy's checked answers win (confirmed, or in the answer key), even
+from an old test copy (Andy, 04:54); then the song's own folder, then the one with more answers. The answers not used
+stay in the song's history, and each case is in the report CSV. A test run on a copy of all answers (04:28-04:53 UTC,
+MacBook Pro): 2,640 songs in 24.5 min, 30/30 spot-checked songs match, 122/122 tuning answers. Answers whose song file is gone (trashed test folders) are kept
 under their old path so the learning still uses them.
