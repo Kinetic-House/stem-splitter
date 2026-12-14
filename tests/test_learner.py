@@ -126,3 +126,19 @@ def test_undo_lesson_puts_songs_back_unless_he_touched_them(tmp_path, monkeypatc
     assert E.mark_of(b)["section"] == [32, 17.0]
     assert "section_w" not in L.extra()  # the learned numbers went back too
     assert L.lessons()[0]["undone"]
+
+
+def test_old_folder_lessons_are_not_offered(tmp_path, monkeypatch):
+    """A fill / The One lesson saved per folder before the one learner is never shown as Fix similar or used."""
+    root, nb, E, L = setup(tmp_path, monkeypatch)
+    import questions as Q
+    monkeypatch.setattr(Q, "QFILE", E.STATE / "questions.json")
+    old = {"status": "result", "result": {"changes": [{"rel": "Motown/a.flac", "old": None, "new": 3.0}]}}
+    Q._save({"Motown": {Q.REGION_TK: dict(old, regions=5), "fill:drop": dict(old, answers={}),
+                        "cold:tempo": dict(old, answers={})}})
+    monkeypatch.setattr(E, "tray", lambda: [])
+    st = Q.state("Motown")
+    assert Q.REGION_TK not in st["types"]
+    assert st["types"]["fill:drop"]["status"] == "asking" and st["types"]["fill:drop"]["result"] is None
+    assert st["fix"] == "cold:tempo"  # tempo/meter/restart lessons still work per folder
+    assert "error" in Q.use("Motown", Q.REGION_TK) and "error" in Q.use("Motown", "fill:drop")

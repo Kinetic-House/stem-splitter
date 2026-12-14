@@ -200,6 +200,8 @@ def state(prefix: str) -> dict:
     types = {}
     for tk in (set(size) | set(plan)) - {REGION_TK, LOOP_TK}:
         t = plan.get(tk) or {}
+        if _retired(tk):  # ADR 0089: an old per-folder lesson left waiting is not offered (the one learner owns it)
+            t = {k: v for k, v in t.items() if k not in ("status", "result")}
         types[tk] = {"label": type_label(tk), "size": size.get(tk, 0), "answered": len(t.get("answers") or {}),
                      "next_at": t.get("next_at", PER_ROUND), "status": t.get("status", "asking"),
                      "result": t.get("result"), "note": t.get("note"), "used": t.get("used"),
@@ -207,7 +209,7 @@ def state(prefix: str) -> dict:
     for p, v in _load().items():  # fill and loop regions are counted per folder (ADR 0076 item 19)
         for rtk in (REGION_TK, LOOP_TK):
             r = v.get(rtk)
-            if r and p.startswith(prefix) and (rtk not in types or r.get("status") == "result"):
+            if r and p.startswith(prefix) and (rtk not in types or r.get("status") == "result") and not _retired(rtk):
                 types[rtk] = {"label": type_label(rtk), "size": 0, "answered": r.get("regions", 0),
                               "next_at": r.get("next_at", PER_ROUND), "status": r.get("status", "asking"),
                               "result": r.get("result"), "note": r.get("note")}
@@ -706,7 +708,15 @@ def _learn_meter(prefix: str, tk: str) -> dict:
 
 
 # ---------- Use it / Keep old / 5 more ----------
+def _retired(tk: str) -> bool:
+    """ADR 0089: The One, Next part, fill and loop lessons belong to the one learner (whole library, every 5 Confirms,
+    scoreboard-gated). Results these per-folder lessons saved before it are old and never offered or used."""
+    return tk in (REGION_TK, LOOP_TK) or tk.split(":")[-1] in ("drop", "section")
+
+
 def use(prefix: str, tk: str) -> dict:
+    if _retired(tk):
+        return {"error": "the one learner does this now (Tuning › Learning)"}
     """Andy tapped Use it: keep what the type learned in the folder preset, then re-place markers on that type's
     unconfirmed songs (old warps kept in asd-history). Confirmed songs never change."""
     import bakeoff as B
