@@ -3604,6 +3604,7 @@ def place_one(s, b, d, pre=None) -> dict:
             t, how = v1, "verse 1"
     except Exception as e:  # noqa: BLE001
         skipped.append(f"verse-1 check skipped ({e})")
+    out["before_pickup"] = float(t)
     try:  # Andy 06:22: one part alone leading in is a Pickup; the Drop is where the band lands
         lp = lone_pickup(s, b, t)
         if lp:
