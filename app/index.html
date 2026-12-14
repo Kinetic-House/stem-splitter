@@ -2239,13 +2239,12 @@ function draw() {
   const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
   g.fillStyle = '#4e4e4e'; g.fillRect(0, 0, W, H);
   if (S.info) { // alternating bar shades across the whole view; Start..End doesn't change the background (only a loop darkens outside it)
-    for (let b = Math.floor(S.p0); b < S.p0 + S.span; b++) { const a = beatToX(b, W), z = beatToX(b + 1, W); g.fillStyle = (((barIdx(b) % 2) + 2) % 2 === 0) ? '#868686' : '#717171';  /* Andy 19:47: every other bar clearly shaded */ g.fillRect(a, 0, z - a + .5, H); }  /* per beat, so bars stay right after a Restart */ } // a touch lighter than Live's so the wave stands out (Andy 2026-12-12)
+    for (let b = Math.floor(S.p0); b < S.p0 + S.span; b++) { const a = beatToX(b, W), z = beatToX(b + 1, W); g.fillStyle = (((barIdx(b) % 2) + 2) % 2 === 0) ? '#828282' : '#777777'; g.fillRect(a, 0, z - a + .5, H); }  /* per beat, so bars stay right after a Restart */ } // a touch lighter than Live's so the wave stands out (Andy 2026-12-12)
   const pts = mapPts();
   // grid
   const bpp = S.span / W, step = Math.max(gridNow(), bpp * 3); // the lines drawn are the grid that snaps (Live)
   for (const b of gridSteps(S.p0, S.p0 + S.span, step)) {
-    const bar = onOne(b), beat = Math.abs(b - Math.round(b)) < 1e-6, x = Math.round(beatToX(b, W)) + (bar ? 0 : .5);  /* Andy 19:47: bars dark + thick, beats medium, finer lines faint */
-    g.lineWidth = bar ? 2 : 1; g.strokeStyle = bar ? 'rgba(0,0,0,.6)' : beat ? 'rgba(0,0,0,.24)' : 'rgba(0,0,0,.08)'; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); g.lineWidth = 1;
+    const x = Math.round(beatToX(b, W)) + .5, bar = onOne(b); g.strokeStyle = bar ? 'rgba(0,0,0,.28)' : 'rgba(0,0,0,.12)'; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke();
   }
   // waves
   const lanes = S.view === 'Lanes' ? [['ful', S.full]].concat(S.info.stems.filter((s) => S.stemAudio[s.tag]).map((s) => [s.tag, S.stemAudio[s.tag]])) : null;
