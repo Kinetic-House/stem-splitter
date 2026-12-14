@@ -3220,7 +3220,10 @@ def _run_batch(rels, answers):
             left = sum(1 for x in tray() if x["rel"] in set(rels) and x["st"] in ("queued", "running", "waiting"))
             _log(f"Stopped. {left} song{'s' if left != 1 else ''} left waiting; Start picks them up.")
         else:
-            _log("Batch finished.")
+            mine, rows = set(rels), tray()
+            done = sum(1 for x in rows if x["rel"] in mine and x.get("st") == "done")
+            bad = sum(1 for x in rows if x["rel"] in mine and x.get("st") == "failed")
+            _log(f"Scan finished: {done} done" + (f", {bad} failed (they are in the Problems tab)." if bad else "."))
         RESUME.unlink(missing_ok=True)
     except Exception as e:  # noqa: BLE001
         JOB["error"] = f"{type(e).__name__}: {e}"
