@@ -2421,6 +2421,7 @@ function draw() {
       const lab = markLabel(k); g.beginPath();
       if (lab) { const X = Math.round(x) + .5; g.moveTo(X, 2); g.lineTo(X + 16, 8); g.lineTo(X, 15); g.closePath(); g.rect(X - .75, 2, 1.5, 22); } // Andy 22:11: The One / Intro / Pickup = a pennant on a pole, colour only (black, white, grey); name on hover
       else g.roundRect(x - 6, 3, 12, 13, 2);  // Andy 22:08: warp markers back to Live's tabs
+      if (lab === 'drop' && !(on || hv)) g.strokeStyle = '#c8c8c8';  // a light edge so the black pennant reads on the dark strip
       g.fill(); g.stroke(); g.lineWidth = 1;
       if (on && !lab) { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(x - 4, 17); g.lineTo(x + 4, 17); g.lineTo(x, 22); g.closePath(); g.fill(); }
       if (noteHint(warpNoteKey(k))) { g.fillStyle = '#ffffff'; g.strokeStyle = '#111'; g.beginPath(); g.arc(x + 6, 4, 3, 0, 7); g.fill(); g.stroke(); } });  // Andy 08:36: a noted marker gets a dot; hover shows the note
