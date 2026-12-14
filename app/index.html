@@ -288,8 +288,13 @@ function showCtx(items, e) { while (items.length && !items[items.length - 1]) it
   mnu.style.display = 'block'; mnu.style.left = Math.min(e.clientX, innerWidth - 240) + 'px'; mnu.style.top = Math.max(4, Math.min(e.clientY, innerHeight - mnu.offsetHeight - 8)) + 'px';
   mnu.onclick = (ev) => { const b = ev.target.closest('button'); if (!b) return; mnu.style.display = 'none'; items[+b.dataset.i][1](); }; }
 function partsNow() { const p = (S.edit && S.edit.parts) || (S.info && S.info.mark && S.info.mark.parts) || []; return p.slice().sort((a, b) => a.b - b.b); }
+// Andy 2026-12-13 18:00 local: no separate Intro marker; the Intro PART's start is the Intro (clip "From: Intro", grid pin,
+// Intro? question). An Intro part before The One sets it; no such part = no Intro.
+function syncIntro(ps) { if (!S.warp) return; const ip = ps.find((p) => p.name === 'Intro' && p.b < -0.01), m = M();
+  if (ip) { const t = +secAt(ip.b).toFixed(4); if (m.intro_time == null || m.intro === 'none' || m.intro === 'pickup' || Math.abs(+m.intro_time - t) > 0.005) { S.edit.intro = 'downbeat'; S.edit.intro_time = t; } }
+  else if (m.intro && m.intro !== 'none' && m.intro !== 'pickup' && m.intro_time != null) { S.edit.intro = 'none'; S.edit.intro_time = null; } }
 function partLabels(ps) { const n = {}; return ps.map((p) => { n[p.name] = (n[p.name] || 0) + 1; return ['Intro', 'Outro'].includes(p.name) ? p.name : `${p.name} ${n[p.name]}`; }); }
-function setParts(ps) { ps = ps.slice().sort((a, b) => a.b - b.b); S.edit.parts = ps; S.dirty = true;
+function setParts(ps) { ps = ps.slice().sort((a, b) => a.b - b.b); S.edit.parts = ps; S.dirty = true; syncIntro(ps);
   const nx = ps.find((p) => p.b > 0); if (nx && S.warp) { const cur = M().section; if (!cur || Math.abs(+cur[0] - nx.b) > 0.01) S.edit.section = [nx.b, secAt(nx.b)]; }  // the part after The One pins the grid (old Section)
   draw(); updateHdr(); }
 const COLORS = { ful: '#0a0a0a', drm: '#ff2b2b', ton: '#ffd500', vox: '#22e05a', fill: '#7fb2ff' }; // vox green (Andy 2026-12-11)
@@ -1887,7 +1892,6 @@ function introBeat() { const m = Object.assign({}, S.info.mark || {}, S.edit); i
 function pickupBeat() { const m = Object.assign({}, S.info.mark || {}, S.edit); return m.pickup_time == null ? null : beatAt(m.pickup_time); }
 function markerList() {
   const out = [{ id: 'drop', label: 'The One', at: S.warp && !S.dispPts ? 0 : beatAt(dropTime()), c: LABC.drop }];
-  const ib = introBeat(); if (ib != null) out.push({ id: 'intro', label: 'Intro', at: ib, c: LABC.intro });
   const pb = pickupBeat(); if (pb != null) out.push({ id: 'pickup', label: 'Pickup', at: pb, c: LABC.pickup });
   const fl = (Object.assign({}, S.info.mark || {}, S.edit)).fill; if (fl) out.push({ id: 'fill', label: 'Fill', at: beatAt(fl[0]), c: '#7fb2ff' });
   return out;
@@ -2038,7 +2042,7 @@ function onWaveMenu(e) {
     const lab = markLabel(k), dot = (v) => (lab === v ? '● ' : '○ ');
     const none = () => { if (lab === 'drop') return toast('A song always has The One. Make another marker The One first.'); if (lab === 'section') { S.edit.section = null; S.dirty = true; draw(); updateHdr(); return; } if (lab === 'pickup') { S.edit.pickup_time = null; S.dirty = true; draw(); updateHdr(); } else if (lab) { S.edit.intro = 'none'; S.edit.intro_time = null; S.dirty = true; draw(); updateHdr(); } };
     const sw = (c) => `<span style="display:inline-block;width:9px;height:9px;margin:0 6px 0 2px;background:${c};border:1px solid #000;vertical-align:-1px"></span>`;
-    items.push([dot(null) + sw('#f5a142') + 'None (regular warp marker)', none], [dot('drop') + sw(LABC.drop) + 'The One', () => { set111(k); autoGrid(); }], [dot('intro') + sw(LABC.intro) + 'Intro', () => labelMarker(k, 'downbeat')], [dot('pickup') + sw(LABC.pickup) + 'Pickup', () => labelMarker(k, 'pickup')], [(noteHint(warpNoteKey(k)) ? '✎ Edit note…' : '✎ Note…'), () => { const key = warpNoteKey(k), lab = markLabel(k); setTimeout(() => notePanel(key, 'Note on ' + (lab ? ({ drop: 'The One', intro: 'the Intro', pickup: 'the Pickup', section: 'the next part start' })[lab] : 'this warp marker'), MARKER_TAGS, e.clientX, e.clientY), 0); }]);
+    items.push([dot(null) + sw('#f5a142') + 'None (regular warp marker)', none], [dot('drop') + sw(LABC.drop) + 'The One', () => { set111(k); autoGrid(); }], [dot('pickup') + sw(LABC.pickup) + 'Pickup', () => labelMarker(k, 'pickup')], [(noteHint(warpNoteKey(k)) ? '✎ Edit note…' : '✎ Note…'), () => { const key = warpNoteKey(k), lab = markLabel(k); setTimeout(() => notePanel(key, 'Note on ' + (lab ? ({ drop: 'The One', intro: 'the Intro', pickup: 'the Pickup', section: 'the next part start' })[lab] : 'this warp marker'), MARKER_TAGS, e.clientX, e.clientY), 0); }]);
     items.pop();  // Andy 08:41: right-click opens the note box straight away (typing ready, Enter saves); the label picks sit above it
     { const key = warpNoteKey(k); notePanel(key, 'Note on ' + (lab ? ({ drop: 'The One', intro: 'the Intro', pickup: 'the Pickup', section: 'the next part start' })[lab] : 'this warp marker'), MARKER_TAGS, e.clientX, e.clientY, items); }
     return;
@@ -2068,7 +2072,7 @@ addEventListener('pointerdown', (e) => { const c = $('#chglist'); if (c && c.cla
 // labels sit on warp markers: The One is the marker at beat 0; the Intro/Pickup is the marker at its time
 function markLabel(k) {
   const w = S.warp[k]; if (w[0] === 0) return 'drop';
-  const m = M(); if (m.intro && m.intro !== 'none' && m.intro !== 'pickup' && m.intro_time != null && Math.abs(m.intro_time - w[1]) < 0.02) return 'intro';
+  const m = M();  // (no Intro marker any more: the Intro part's start is the Intro)
   if (m.pickup_time != null && Math.abs(m.pickup_time - w[1]) < 0.02) return 'pickup';
   if (m.section && (Math.abs(m.section[1] - w[1]) < 0.02 || m.section[0] === w[0])) return 'section';
   return null;
@@ -2461,7 +2465,6 @@ const secTime = (v) => (Array.isArray(v) ? (v[1] != null ? +v[1] : null) : v != 
 function miniMarks(R) {
   const m = miniM(R), mk = R.mark || {}, out = [], sec = (b) => pvSec(m, +b);
   if (m.length >= 2) out.push(['drop', 'The One', LABC.drop, sec(0)]); else if (mk.drop != null) out.push(['drop', 'The One', LABC.drop, +mk.drop]); // no grid yet: the suggested The One, as the song view shows
-  if (mk.intro_time != null && mk.intro && mk.intro !== 'none' && mk.intro !== 'pickup') out.push(['intro', 'Intro', LABC.intro, +mk.intro_time]);
   if (mk.pickup_time != null) out.push(['pickup', 'Pickup', LABC.pickup, +mk.pickup_time]);
   // (Section dropped from view: the parts band shows where the next part starts) // at its time (beats move when a grid is rebuilt)
   if ((mk.restarts || []).length) out.push(['restart', 'Restart', '#ff6fb5', +mk.restarts[0]]);
@@ -2882,7 +2885,9 @@ const PUSH = (() => {
     if (sg) { if (del) { undoMark(); setRegion(sg.id, null); redraw(); return toast(`Removed ${sg.label}`); }
       if (rec) return toast(`Drag ${sg.label}'s edges on the waveform to move it.`);
       S.sel = 'rg'; S.selRegion = sg.id; S.selRange = [sg.b0, sg.b1]; if (!sel) playFrom(sg.b0); else { S.cursor = sg.b0; draw(); } updateHdr(); return; }
-    if (shiftDel && li < 0 && !fl) return;  // nothing there to delete
+    if (shiftDel && li < 0 && !fl) { undoMark(); const h = at(), pb = x.p.b, a = h < pb && h >= pb - 2 * bl ? Math.max(pb - 2 * bl, Math.floor(h * 2) / 2) : pb - bl;  // Andy 18:00: Shift + empty pad = a drum fill into this part (from the playhead when it's in the 2 bars before, else the last bar)
+      S.edit.fills = fillsNow().filter((f) => !(fillPart(f) === x.i && f.by !== 'andy')).concat([{ kind: fillKind(a), t: [+secAt(a).toFixed(4), +secAt(pb).toFixed(4)], by: 'andy' }]).sort((p, q) => p.t[0] - q.t[0]);
+      redraw(); return toast(`Fill into ${labs[x.i]} from ${fmtBeat(a)}`); }
     if (li >= 0 || fl) {
       if (del) { undoMark(); if (li >= 0) { const ls = loopsNow().slice(); ls.splice(li, 1); setLoops(ls); } else { S.edit.fills = fillsNow().filter((f) => f !== fl); } redraw(); return toast('Removed'); }
       if (rec && li >= 0) { undoMark(); const ls = loopsNow().slice(); ls[li] = { ...ls[li], b: Math.min(nearest1(at()), partEnd(x.i) - bl) }; setLoops(ls); redraw(); return toast(`Loop moved to ${fmtBeat(ls[li].b)}`); }
