@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Snare check</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#1b1b1b;color:#d6d6d6;font:14px/1.4 -apple-system,BlinkMacSystemFont,"Inter",system-ui,sans-serif}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:2px solid #fff;outline-offset:1px}
+#app{display:grid;grid-template-columns:290px 1fr;height:100%}
+aside{background:#2b2b2b;border-right:1px solid #111;overflow:auto;padding:12px 0}
+.cap{font-size:11px;color:#a3a3a3;text-transform:uppercase;letter-spacing:.06em;padding:0 14px 8px}
+.song{display:grid;grid-template-columns:18px 1fr auto;gap:6px;align-items:center;width:100%;border:0;border-left:3px solid transparent;background:transparent;color:#e6e6e6;text-align:left;padding:8px 12px 8px 11px}
+.song:hover{background:#333}.song.cur{background:#3a3a3a;border-left-color:#ff2b2b}
+.song .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.song .ct{color:#ffa529;font-variant-numeric:tabular-nums}.song.done .ct,.song.done .tk{color:#7fbf7f}.song.done .nm{color:#999}
+main{padding:18px 26px;overflow:auto;display:flex;flex-direction:column;gap:14px}
+#top{display:flex;align-items:center;gap:14px}
+#prog{font-size:16px;color:#eee;font-weight:600}
+#pbar{flex:1;height:6px;background:#333;border-radius:3px;overflow:hidden}#pfill{height:100%;background:#ffa529}
+.tb{border:0;background:#444;color:#eee;min-height:32px;padding:0 12px;border-radius:3px}
+.tb:hover{background:#555}.tb.go{background:#ffa529;color:#1b1b1b;font-weight:600}
+#saved{color:#7fbf7f;font-size:13px}
+#title{font-size:20px;color:#eee;font-weight:600}#sub{color:#a3a3a3}
+#ov{width:100%;height:54px;display:block;border-radius:3px;cursor:grab}
+#wave{width:100%;height:230px;display:block;border-radius:3px;cursor:pointer}
+#q{font-size:28px;color:#fff;font-weight:600;text-align:center}
+#ans{display:flex;gap:14px;justify-content:center}
+.big{min-width:190px;min-height:60px;font-size:22px;font-weight:600;border-radius:6px;border:2px solid #555;background:#2b2b2b;color:#eee}
+.big:hover{background:#363636}
+.big.yes.sel{background:#7fbf7f;border-color:#7fbf7f;color:#111}.big.no.sel{background:#ff6b6b;border-color:#ff6b6b;color:#111}.big.un.sel{background:#9a9a9a;border-color:#9a9a9a;color:#111}
+.ctl{display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap}
+.sw{display:inline-flex;border-radius:16px;background:#333;padding:3px}.sw button{border:0;background:transparent;color:#bbb;padding:6px 14px;border-radius:13px}
+.sw button.on{background:#ff2b2b;color:#fff;font-weight:600}
+.lab{color:#a3a3a3}.val{color:#ffa529;font-weight:600;display:inline-block;min-width:120px;text-align:center;font-variant-numeric:tabular-nums}
+#keys{color:#8a8a8a;font-size:13px;text-align:center;line-height:1.7}
+</style></head><body>
+<div id="app">
+<aside><div class="cap">Songs</div><div id="songs"></div></aside>
+<main>
+ <div id="top"><span id="prog"></span><div id="pbar"><div id="pfill"></div></div>
+  <button class="tb go" id="auto">Auto-save to a file</button><button class="tb" id="dl">Download</button><span id="saved"></span></div>
+ <div><div id="title"></div><div id="sub"></div></div>
+ <canvas id="ov" aria-label="Whole song. Drag the box to move the 8-bar loop"></canvas>
+ <canvas id="wave" aria-label="The 8-bar loop. Click to play from there"></canvas>
+ <div id="q">Snare (or clap/snap) on 2 and 4 in this loop?</div>
+ <div id="ans"><button class="big yes" id="by">Yes <small>(Y)</small></button><button class="big no" id="bn">No <small>(N)</small></button><button class="big un" id="bu">Can't tell <small>(U)</small></button></div>
+ <div class="ctl"><button class="tb" id="play">▶ Play loop (Space)</button>
+  <span class="sw" role="group" aria-label="What you hear (D)"><button id="sd">Drums only</button><button id="sf">Full song</button></span>
+  <button class="tb" id="prev">← Question</button><button class="tb" id="next">Question →</button></div>
+ <div class="ctl">
+  <span class="lab">Loop:</span><button class="tb" id="ml">◀ 1 bar (⌥←)</button><button class="tb" id="mr">1 bar ▶ (⌥→)</button>
+  <span class="lab">&nbsp; The 1:</span><button class="tb" id="sl">◀ 1 beat (⇧←)</button><span class="val" id="shv"></span><button class="tb" id="sr">1 beat ▶ (⇧→)</button>
+  <button class="tb" id="fl">◀ 10 ms (⌘⇧←)</button><button class="tb" id="fr">10 ms ▶ (⌘⇧→)</button>
+ </div>
+ <div id="keys">Space play / stop (loops all 8 bars) · Y N U answer · ← → question · ↑ ↓ or [ ] song · D drums / full song<br>Drag the box on the top strip or ⌥ ← → to move the loop · ⇧ ← → (or , .) move the 1 by a beat · ⌘⇧ ← → fine-tune by 10 ms</div>
+</main>
+</div>
+<audio id="au" preload="auto"></audio>
+<script>
+{
+const SONGS = __DATA__;
+const KEY = "snare-check-v1";   // same store as before: old per-bar answers stay in it and in the export
+let st = {}; try { st = JSON.parse(localStorage.getItem(KEY) || "{}") } catch (e) {}
+const Q = []; SONGS.forEach((s, si) => s.qs.forEach((b0, k) => Q.push({ si, k, b0 })));
+let i = 0, full = false, fh = null;
+const $ = id => document.getElementById(id), au = $("au");
+const esc = s => String(s).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+const fileUrl = p => "file://" + p.split("/").map(encodeURIComponent).join("/");
+const S_ = q => SONGS[q.si], qid = q => "loop " + S_(q).song + " #" + (q.k + 1);
+const A = q => st[qid(q)] || {};
+const songOff = s => st["__grid__ " + s.song] || { beat: 0, ms: 0 };   // the 1's position is a property of the song
+function region(q) {
+  const s = S_(q), a = A(q), o = songOff(s), B = s.beats;
+  const idx = Math.max(0, Math.min(B.length - 33, q.b0 + 4 * (a.bars || 0) + o.beat)), f = o.ms / 1000;
+  return { idx, beats: B.slice(idx, idx + 33).map(t => t + f), start: B[idx] + f, end: B[idx + 32] + f };
+}
+const out = () => ({
+  loops: Q.map(q => { const r = region(q), a = A(q), o = songOff(S_(q)); return { song: S_(q).song, loop: q.k + 1, answer: a.snare ?? null, start: +r.start.toFixed(3), end: +r.end.toFixed(3), moved_bars: a.bars || 0, one_moved_beats: o.beat, one_moved_ms: o.ms }; }).filter(x => x.answer || x.moved_bars || x.one_moved_beats || x.one_moved_ms),
+  old_bar_answers: Object.entries(st).filter(([k]) => !k.startsWith("loop ") && !k.startsWith("__")).map(([k, v]) => ({ bar: k, ...v }))
+});
+const json = () => JSON.stringify(out(), null, 1);
+async function autosave() {
+  if (!fh) return;
+  try { const w = await fh.createWritable(); await w.write(json()); await w.close(); $("saved").textContent = "✓ saved " + new Date().toLocaleTimeString(); }
+  catch (e) { $("saved").textContent = "auto-save failed: use Download"; }
+}
+const store = () => { try { localStorage.setItem(KEY, JSON.stringify(st)) } catch (e) {} autosave(); };
+function setSrc() { const s = S_(Q[i]), want = fileUrl(full ? s.mix : s.drm); if (au.src !== want) { const p = !au.paused, t = au.currentTime; au.src = want; au.addEventListener("loadedmetadata", () => { au.currentTime = t; if (p) au.play(); }, { once: true }); } }
+function play(from) { setSrc(); const r = region(Q[i]); const go = () => { au.currentTime = from ?? r.start; au.play(); }; au.readyState >= 1 ? go() : au.addEventListener("loadedmetadata", go, { once: true }); }
+const toggle = () => au.paused ? play() : au.pause();
+const replay = () => { const p = !au.paused; render(); if (p) play(); };
+function setA(patch) { st[qid(Q[i])] = { ...A(Q[i]), ...patch }; store(); }
+function answer(v) { setA({ snare: v }); const nx = Q.findIndex((q, k) => k > i && !A(q).snare); go(nx >= 0 ? nx : Math.min(i + 1, Q.length - 1)); }
+function moveBars(d) { setA({ bars: (A(Q[i]).bars || 0) + d }); replay(); }
+function grid(db, dms) { const s = S_(Q[i]), o = songOff(s); st["__grid__ " + s.song] = { beat: o.beat + db, ms: Math.round(o.ms + dms) }; store(); replay(); }
+function go(n) { if (n < 0 || n >= Q.length) return; const was = !au.paused; i = n; au.pause(); setSrc(); render(); if (was) play(); }
+function goSong(d) { const si = Q[i].si + d; const k = Q.findIndex(q => q.si === si && !A(q).snare); const k2 = Q.findIndex(q => q.si === si); if (k2 >= 0) go(k >= 0 ? k : k2); }
+function render() {
+  const q = Q[i], s = S_(q), a = A(q), o = songOff(s), done = Q.filter(x => A(x).snare).length;
+  $("prog").textContent = done + " of " + Q.length + " loops"; $("pfill").style.width = (100 * done / Q.length) + "%";
+  const n = s.qs.length; $("title").textContent = s.song;
+  $("sub").textContent = "Loop " + (q.k + 1) + " of " + n + " in this song · 8 bars from " + region(q).start.toFixed(2) + " s" + (a.bars ? " · moved " + (a.bars > 0 ? "+" : "") + a.bars + " bar" + (Math.abs(a.bars) > 1 ? "s" : "") : "");
+  $("shv").textContent = (o.beat || o.ms) ? "moved " + (o.beat > 0 ? "+" : "") + o.beat + " beat" + (Math.abs(o.beat) === 1 ? "" : "s") + (o.ms ? " " + (o.ms > 0 ? "+" : "") + o.ms + " ms" : "") : "as found";
+  ["by", "bn", "bu"].forEach((b, k) => $(b).classList.toggle("sel", a.snare === ["yes", "no", "unsure"][k]));
+  $("sd").classList.toggle("on", !full); $("sf").classList.toggle("on", full);
+  $("songs").innerHTML = SONGS.map((x, si) => { const qs = Q.filter(y => y.si === si), d = qs.filter(y => A(y).snare).length, all = d === qs.length;
+    return `<button class="song${si === q.si ? " cur" : ""}${all ? " done" : ""}" data-si="${si}"><span class="tk">${all ? "✓" : ""}</span><span class="nm">${esc(x.song.replace(/^[A-G][#b]?m? - [\d.]+ - /, ""))}</span><span class="ct">${d}/${qs.length}</span></button>`; }).join("");
+  draw();
+}
+function canvas(cv) { const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr; const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); return [g, W, H]; }
+function wave(g, s, t0, t1, W, y0, h, inA, inB, dim) {
+  const R = s.rate;
+  for (let x = 0; x < W; x++) {
+    const a = Math.floor((t0 + (t1 - t0) * x / W) * R), b = Math.max(a + 1, Math.floor((t0 + (t1 - t0) * (x + 1) / W) * R));
+    let lo = 0, hi = 0; for (let k = Math.max(0, a); k < Math.min(b, s.mx.length); k++) { if (s.mx[k] > hi) hi = s.mx[k]; if (s.mn[k] < lo) lo = s.mn[k]; }
+    const t = t0 + (t1 - t0) * x / W; g.fillStyle = t >= inA && t < inB ? "#ff2b2b" : dim;
+    g.fillRect(x, y0 + h / 2 - hi / 127 * h / 2, 1, Math.max(1, (hi - lo) / 127 * h / 2));
+  }
+}
+function draw() {
+  const q = Q[i], s = S_(q), r = region(q), t = au.currentTime, playing = !au.paused;
+  // overview: whole song, loop box
+  let [g, W, H] = canvas($("ov")); g.fillStyle = "#2b2b2b"; g.fillRect(0, 0, W, H);
+  wave(g, s, 0, s.dur, W, 0, H, r.start, r.end, "rgba(255,43,43,.45)");
+  const ox = tt => tt / s.dur * W; g.strokeStyle = "#ffa529"; g.lineWidth = 2; g.strokeRect(ox(r.start), 1, ox(r.end) - ox(r.start), H - 2);
+  if (playing) { g.fillStyle = "#fff"; g.fillRect(ox(t) - 1, 0, 2, H); }
+  // main: the 8 bars, half a bar either side dimmed
+  [g, W, H] = canvas($("wave"));
+  const bl = (r.end - r.start) / 8, w0 = r.start - bl / 2, w1 = r.end + bl / 2, X = tt => (tt - w0) / (w1 - w0) * W, top = 34, h = H - top;
+  g.fillStyle = "#4e4e4e"; g.fillRect(0, 0, W, H);
+  for (let b = 0; b < 8; b++) { g.fillStyle = b % 2 ? "#777777" : "#828282"; g.fillRect(X(r.beats[4 * b]), top, X(r.beats[4 * b + 4]) - X(r.beats[4 * b]), h); }
+  wave(g, s, w0, w1, W, top, h, r.start, r.end, "rgba(255,43,43,.3)");
+  g.textAlign = "center";
+  r.beats.slice(0, 32).forEach((bt, k) => { const x = Math.round(X(bt)) + .5, pos = k % 4, hi = pos === 1 || pos === 3, one = pos === 0;
+    g.strokeStyle = one ? "rgba(0,0,0,.75)" : hi ? "#ffa529" : "rgba(0,0,0,.3)"; g.lineWidth = one ? 2 : hi ? 1.5 : 1; g.beginPath(); g.moveTo(x, top); g.lineTo(x, H); g.stroke();
+    g.font = one ? "700 13px system-ui" : "600 12px system-ui"; g.fillStyle = hi ? "#ffa529" : one ? "#fff" : "#a3a3a3"; g.fillText(String(pos + 1), x, 28);
+    if (one) { g.font = "11px system-ui"; g.fillStyle = "#a3a3a3"; g.textAlign = "left"; g.fillText("bar " + (k / 4 + 1), x + 4, 12); g.textAlign = "center"; } });
+  if (playing && t >= w0 && t <= w1) { g.fillStyle = "#fff"; g.fillRect(X(t) - 1, 0, 2, H); }
+}
+(function tick() { if (!au.paused) { const r = region(Q[i]); if (au.currentTime >= r.end || au.currentTime < r.start - 0.5) au.currentTime = r.start; draw(); } requestAnimationFrame(tick); })();
+addEventListener("resize", draw); au.addEventListener("pause", draw);
+au.addEventListener("error", () => { $("sub").textContent += " · could not load audio"; });
+// drag the loop box on the overview
+let drag = null;
+const ovT = e => { const r = $("ov").getBoundingClientRect(); return S_(Q[i]).dur * (e.clientX - r.left) / r.width; };
+$("ov").addEventListener("pointerdown", e => { const r = region(Q[i]); drag = { t: ovT(e), bars: A(Q[i]).bars || 0, off: ovT(e) - r.start, inside: ovT(e) >= r.start && ovT(e) <= r.end }; $("ov").setPointerCapture(e.pointerId); });
+$("ov").addEventListener("pointermove", e => { if (!drag) return; const q = Q[i], r = region(q), bl = (r.end - r.start) / 8, want = ovT(e) - (drag.inside ? drag.off : 4 * bl), d = Math.round((want - r.start) / bl); if (d) { st[qid(q)] = { ...A(q), bars: (A(q).bars || 0) + d }; render(); } });
+$("ov").addEventListener("pointerup", e => { if (!drag) return; if (!drag.inside && Math.abs(ovT(e) - drag.t) < .01) { const q = Q[i], r = region(q), bl = (r.end - r.start) / 8, d = Math.round((ovT(e) - 4 * bl - r.start) / bl); if (d) st[qid(q)] = { ...A(q), bars: (A(q).bars || 0) + d }; } drag = null; store(); replay(); });
+$("wave").onclick = e => { const r = region(Q[i]), bl = (r.end - r.start) / 8, w0 = r.start - bl / 2, w1 = r.end + bl / 2, b = $("wave").getBoundingClientRect(); play(Math.min(Math.max(w0 + (w1 - w0) * (e.clientX - b.left) / b.width, r.start), r.end - .05)); };
+$("play").onclick = toggle;
+$("sd").onclick = () => { full = false; setSrc(); render(); }; $("sf").onclick = () => { full = true; setSrc(); render(); };
+$("by").onclick = () => answer("yes"); $("bn").onclick = () => answer("no"); $("bu").onclick = () => answer("unsure");
+$("prev").onclick = () => go(i - 1); $("next").onclick = () => go(i + 1);
+$("ml").onclick = () => moveBars(-1); $("mr").onclick = () => moveBars(1);
+$("sl").onclick = () => grid(-1, 0); $("sr").onclick = () => grid(1, 0); $("fl").onclick = () => grid(0, -10); $("fr").onclick = () => grid(0, 10);
+$("songs").onclick = e => { const b = e.target.closest(".song"); if (b) goSong(+b.dataset.si - Q[i].si); };
+$("dl").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([json()], { type: "application/json" })); a.download = "snare-check-answers.json"; a.click(); $("saved").textContent = "✓ downloaded"; };
+$("auto").onclick = async () => {
+  if (!window.showSaveFilePicker) { $("saved").textContent = "not supported here: use Download"; return; }
+  try { fh = await showSaveFilePicker({ suggestedName: "snare-check-answers.json", types: [{ description: "JSON", accept: { "application/json": [".json"] } }] }); $("auto").textContent = "Auto-saving ✓"; await autosave(); }
+  catch (e) { if (e.name !== "AbortError") $("saved").textContent = "auto-save not available: use Download"; }
+};
+document.addEventListener("keydown", e => {
+  const k = e.key.toLowerCase(), L = k === "arrowleft", Rt = k === "arrowright";
+  let act = null;
+  if ((L || Rt) && e.shiftKey && (e.metaKey || e.ctrlKey)) act = () => grid(0, L ? -10 : 10);
+  else if ((L || Rt) && e.shiftKey) act = () => grid(L ? -1 : 1, 0);
+  else if ((L || Rt) && e.altKey) act = () => moveBars(L ? -1 : 1);
+  else if (e.metaKey || e.ctrlKey || e.altKey) return;
+  else act = { " ": toggle, "y": () => answer("yes"), "n": () => answer("no"), "u": () => answer("unsure"), "d": () => { full = !full; setSrc(); render(); },
+    "arrowleft": () => go(i - 1), "arrowright": () => go(i + 1), "arrowup": () => goSong(-1), "arrowdown": () => goSong(1), "[": () => goSong(-1), "]": () => goSong(1),
+    ",": () => grid(-1, 0), ".": () => grid(1, 0) }[k];
+  if (act) { e.preventDefault(); act(); }
+});
+const first = Q.findIndex(q => !A(q).snare); go(first >= 0 ? first : 0);
+}
+</script>
+</body></html>
