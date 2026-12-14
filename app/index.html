@@ -2012,8 +2012,8 @@ const GRIDS = [32, 16, 8, 4, 2, 1, 0.5, 0.25, 0.125];
 const DENSITY = ['Widest', 'Wide', 'Medium', 'Narrow', 'Narrowest'], DENS_PX = [160, 80, 40, 20, 10];
 function gridBase() {
   if (S.gridFixed) return S.gridFixed;
-  const bpp = S.span / Math.max(1, ($('#cv') || {}).clientWidth || 1000), px = DENS_PX[S.gridDensity == null ? 2 : S.gridDensity];  /* default Medium (was Narrow): not too fine */
-  for (let i = GRIDS.indexOf(0.25); i >= 0; i--) if (GRIDS[i] / bpp >= px) return GRIDS[i];  /* Andy 19:52: adaptive, but never finer than 1/16 */
+  const bpp = S.span / Math.max(1, ($('#cv') || {}).clientWidth || 1000), px = DENS_PX[S.gridDensity == null ? 3 : S.gridDensity];
+  for (let i = GRIDS.length - 1; i >= 0; i--) if (GRIDS[i] / bpp >= px) return GRIDS[i];
   return GRIDS[0];
 }
 function gridNow() { return gridBase() * (S.triplet ? 2 / 3 : 1); }
@@ -2023,7 +2023,7 @@ const gridLabel = () => (S.snap === false ? 'Off' : gridName(gridBase()) + (S.tr
 // Cmd+1/Cmd+2: narrower/wider density on the adaptive grid, one size finer/coarser on a fixed grid (as Live)
 function setGrid(step) {
   if (S.gridFixed) { const i = GRIDS.indexOf(S.gridFixed); S.gridFixed = GRIDS[Math.max(0, Math.min(GRIDS.length - 1, i + step))]; toast('Fixed Grid ' + gridName(S.gridFixed)); }
-  else { S.gridDensity = Math.max(0, Math.min(4, (S.gridDensity == null ? 2 : S.gridDensity) + step)); toast('Adaptive Grid ' + DENSITY[S.gridDensity]); }
+  else { S.gridDensity = Math.max(0, Math.min(4, (S.gridDensity == null ? 3 : S.gridDensity) + step)); toast('Adaptive Grid ' + DENSITY[S.gridDensity]); }
   draw();
 }
 // Quantize (Cmd+U): warp markers in the selection (all if none) move onto the nearest grid line, keeping their audio
