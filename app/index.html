@@ -215,6 +215,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #lcorner #pads .pc.hit{background:#fff!important;color:#111!important;filter:none!important}
 #lcorner #pads .phd{margin-bottom:6px}
 .narrow #lcorner{flex:0 0 0px!important;overflow:visible}.narrow #lctabs,.narrow #lcorner #pads{display:none!important}.narrow #lcorner #tree.open{display:block}
+#leaveask{display:none;position:fixed;z-index:60;background:rgba(0,0,0,.78);align-items:center;justify-content:center}#leaveask .la-box{background:#2b2b2b;border:1px solid #8a8a8a;border-radius:4px;padding:16px 18px;box-shadow:0 8px 30px #000a;font-size:14px}#leaveask .la-q{margin-bottom:12px}#leaveask .la-b{display:flex;gap:8px}
 </style>
 </head>
 <body>
@@ -1457,7 +1458,20 @@ async function decode1(rel) {
   const r = { ab, sr: ab.sampleRate, n, data, B, mn, mx, mnc: ch > 1 ? mnc : null, mxc: ch > 1 ? mxc : null, dur: ab.duration };
   if (!audioKeep.size || audioKeep.has(rel)) audioCache[rel] = r; return r;
 }
-async function openSong(rel, keepView) {
+// Andy 18:04: leaving a song with changes asks first: Select (Push) / Enter = Confirm it, Shift = leave without saving, Esc = stay
+function leaveAsk(rel) { S.leave = { to: rel }; let el = $('#leaveask'); if (!el) { el = document.createElement('div'); el.id = 'leaveask'; document.body.appendChild(el); }
+  const d = (S.lib || []).find((y) => y.rel === S.song), nm = d && d.artist ? `${d.artist} – ${d.title}` : S.song.split('/').pop();
+  el.innerHTML = `<div class="la-box"><div class="la-q">Save your changes to <b>${esc(nm)}</b>?</div><div class="la-b"><button class="tb on" id="la-yes">Confirm it <span class="mut">(Select · Enter)</span></button><button class="tb" id="la-no">Don't save <span class="mut">(Shift)</span></button><button class="tb" id="la-stay">Stay <span class="mut">(Esc)</span></button></div></div>`;
+  const w = ($('#track') || document.body).getBoundingClientRect(); Object.assign(el.style, { left: w.left + 'px', top: w.top + 'px', width: w.width + 'px', height: w.height + 'px', display: 'flex' }); /* Andy 18:05: over the whole waveform, blacked out */ if (typeof PUSH !== 'undefined') PUSH.leds(); }
+function leaveDone() { S.leave = null; const el = $('#leaveask'); if (el) el.style.display = 'none'; if (typeof PUSH !== 'undefined') PUSH.leds(); }
+async function leaveAnswer(k) { const L = S.leave; if (!L) return; leaveDone(); if (k === 'stay') return;
+  if (k === 'yes') { const cur = S.song, save = isLocked() ? Promise.resolve(true) : saveSong(true, false, true); S.learnKey = null; learnTray(); openSong(L.to, false, true);
+    if (!(await save)) toast(`${cur.split('/').pop()} was NOT saved. Open it and press Confirm again.`, 10000); else toast('✓ Confirmed'); return; }
+  S.dirty = false; openSong(L.to, false, true); }
+document.addEventListener('click', (e) => { const b = e.target.closest('#leaveask button'); if (b) leaveAnswer(b.id === 'la-yes' ? 'yes' : b.id === 'la-no' ? 'no' : 'stay'); });
+addEventListener('keydown', (e) => { if (!S.leave) return; const k = e.key === 'Enter' ? 'yes' : e.key === 'Shift' ? 'no' : e.key === 'Escape' ? 'stay' : null; if (!k) return; e.preventDefault(); e.stopImmediatePropagation(); leaveAnswer(k); }, true);
+async function openSong(rel, keepView, force) {
+  if (!force && S.dirty && S.song && rel !== S.song && S.info && !isLocked()) return leaveAsk(rel);
   stop(); if (S.pv) pvStop();  // a library preview never keeps playing under the opened song
   S.song = rel; S.keyOpen = false; S.keyShut = false; S.selRange = null; S.edit = {}; S.dispPts = null; S.clip = 'ful'; S.dirty = false; S.undo = []; S.redo = []; renderFiles(); renderTray();
   setLibSel(rel);  // audit 2026-12-13: the library selection follows the opened song, so L locks the song you see
@@ -2730,7 +2744,7 @@ document.addEventListener('click', async (e) => {
       nx = order.find((r) => pool.includes(r)) || pool[0] || null; if (!nx) { toast('Learning run done: no more songs like this to answer.', 6000); S.learnRun = null; } } }
   if (!nx && !regList) { const order = (S.qs && S.qs.order) || [], i = order.indexOf(cur); nx = order.slice(i + 1).concat(order.slice(0, Math.max(0, i))).find((r) => r !== cur && unsure(trayOf(r))) || null; }
   const head = locked ? 'Already confirmed (locked), nothing saved' : '✓ Confirmed';
-  if (nx) { toast(`${head} · next: ${name(nx)}`, 4000); openSong(nx); } else toast(`${head}. That was the last song to answer.`, 5000);
+  if (nx) { toast(`${head} · next: ${name(nx)}`, 4000); openSong(nx, false, true); } else toast(`${head}. That was the last song to answer.`, 5000);
   const ok = await save;
   if (!ok) { S.answeredHere = (S.answeredHere || []).filter((r) => r !== cur); S.learnKey = null; learnTray(); toast(`${name(cur)} was NOT saved. Open it and press Confirm again.`, 10000); return; }
   if (!locked) try { const qa = await api('/api/questions/confirm', { rel: cur, prefix: qPrefix(), tempo_changed: tempoChanged }); if (qa.learning) S.qLearning = qa.learning; } catch (x) { /* older server */ }  // Andy 08:25: Confirm answers the open questions, so lessons can open
@@ -2913,10 +2927,10 @@ const PUSH = (() => {
     if (x.kind === 'part') { const ps = parts(); if (Math.abs(ps[x.i].b) < 0.01) return; setParts(ps.map((p, j) => (j === x.i ? { ...p, b: p.b + d, by: 'andy' } : p))); return; }
     const g = regions().find((y) => y.id === x.id); if (!g) return; const id = setRegion(x.id, g.b0 + d, g.b1 + d); S.selRegion = id; S.selRange = [g.b0 + d, g.b1 + d]; redraw(); }
   const ACT = {
-    48: (on) => { if (on) { P.held.sel = true; P.selUsed = false; } else { P.held.sel = false; if (!P.selUsed && $('#nextbtn')) $('#nextbtn').click(); } },  // Select: tap = Confirm
+    48: (on) => { if (S.leave) { if (on) leaveAnswer('yes'); return; } if (on) { P.held.sel = true; P.selUsed = false; } else { P.held.sel = false; if (!P.selUsed && $('#nextbtn')) $('#nextbtn').click(); } },  // Select: tap = Confirm
     85: (on) => { if (!on) return; if (S.playing) stop(); else { P.playFrom = S.cursor; play(); } },  // Play
     29: (on) => { if (!on) return; stop(); if (P.playFrom != null) { S.cursor = P.playFrom; draw(); updateHdr(); } },  // Stop Clip = Stop (back to where Play was pressed)
-    86: (on) => { P.held.rec = on; }, 49: (on) => { P.held.shift = on; }, 118: (on) => { P.held.del = on; }, 110: (on) => { P.held.dev = on; },
+    86: (on) => { P.held.rec = on; }, 49: (on) => { P.held.shift = on; if (on && S.leave) { P.held.shift = false; leaveAnswer('no'); } }, 118: (on) => { P.held.del = on; }, 110: (on) => { P.held.dev = on; },
     119: (on) => on && undoStep(true), 9: (on) => on && toggleClick(),
     44: (on) => { if (!on) return; const ps = parts(), b = at(), p = ps.filter((q) => q.b < b - 0.01).pop(); if (p) { S.selPart = ps.indexOf(p); S.cursor = p.b; if (S.playing) play(null, secAt(p.b)); draw(); updateHdr(); } },
     45: (on) => { if (!on) return; const ps = parts(), b = at(), p = ps.find((q) => q.b > b + 0.01); if (p) { S.selPart = ps.indexOf(p); S.cursor = p.b; if (S.playing) play(null, secAt(p.b)); draw(); updateHdr(); } },
@@ -2999,8 +3013,8 @@ const PUSH = (() => {
     const btn = {
       85: C(S.playing ? '#ffe000' : '#ffffff', song ? 'bright' : 'off'),  // Play: white when stopped, yellow while playing
       86: C(held.rec ? '#ff2b2b' : '#ffffff', !song ? 'off' : held.rec ? 'bright' : 'dim'),  // Record: white, red while held
-      29: W_(false, song), 9: W_(!!S.click, song), 118: W_(held.del, song), 49: W_(held.shift), 110: W_(held.dev, song),
-      48: canConfirm ? { st: 'blink', v: 127 } : W_(false, song),  // Select = Confirm: blinks when there's something to confirm
+      29: W_(false, song), 9: W_(!!S.click, song), 118: W_(held.del, song), 49: S.leave ? { st: 'blink', v: 127 } : W_(held.shift), 110: W_(held.dev, song),
+      48: canConfirm || S.leave ? { st: 'blink', v: 127 } : W_(false, song),  // Select = Confirm: blinks when there's something to confirm
       119: W_(false, song && ((S.undo && S.undo.length) || S.dirty)),
       44: W_(false, song), 45: W_(false, song), 46: 20, 47: 20, 62: W_(false, song), 63: W_(false, song), 54: 20, 55: 20,
       116: W_(false, song), 117: W_(false, song), 3: W_(false, song), 111: 20,
