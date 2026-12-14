@@ -3077,7 +3077,13 @@ const PUSH = (() => {
     const n = parseInt(hex.slice(1), 16), f = dim ? 0.18 : 1, rgb = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((x) => Math.round(x * f));
     try { P.out.send([0xf0, 0x00, 0x21, 0x1d, 0x01, 0x01, 0x03, i, ...rgb.flatMap((x) => [x & 127, x >> 7]), 0, 0, 0xf7]); P.palDirty = true; } catch (x) { return 0; }
     return (pal[key] = i); }
-  function leds() { if (!P.out) return; const sent = P.sent || (P.sent = {});
+  // Andy 18:51: connecting plays a colour wave across the pads (bottom-left to top-right, ~0.9 s), then the real layout comes in
+  function flow() { if (!P.out) return; const cols = Object.values(PARTC).filter((c) => c !== '#ffffff' && c !== '#707070'), idx = cols.map((c) => palIdx(c, false));
+    if (P.palDirty) { P.out.send([0xf0, 0x00, 0x21, 0x1d, 0x01, 0x01, 0x05, 0xf7]); P.palDirty = false; } P.anim = true; let k = 0;
+    const step = () => { if (!P.out) { P.anim = false; return; } for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) { const d = k - ((7 - r) + c); P.out.send([0x90, note(r, c), d >= 0 && d < 4 ? idx[((7 - r) + c) % idx.length] : 0]); }
+      if (++k < 19) setTimeout(step, 45); else { P.anim = false; P.sent = {}; leds(); } };
+    step(); }
+  function leds() { if (!P.out || P.anim) return; const sent = P.sent || (P.sent = {});
     for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) { const x = cell(r, c), v = x && !x.off ? palIdx(x.col, !x.lit) : 0, n = note(r, c); if (sent['n' + n] !== v) { P.out.send([0x90, n, v]); sent['n' + n] = v; } }
     if (P.palDirty) { P.out.send([0xf0, 0x00, 0x21, 0x1d, 0x01, 0x01, 0x05, 0xf7]); P.palDirty = false; }
     // Andy 23:42-23:45 (grill): colour by job; states off = does nothing now, dim = ready, bright = on/held, blinking = needs you.
@@ -3112,7 +3118,7 @@ const PUSH = (() => {
       // Andy 23:09: "Press User" didn't take. Put the Push in User mode ourselves (Push 2 sysex 0x0A, 1 = User),
       // so its pads and buttons talk to the User port the app listens on, then light it up.
       P.names = [...acc.inputs.values()].map((p) => p.name).filter((n) => /push/i.test(n));
-      if (P.out) { try { P.out.send([0xf0, 0x00, 0x21, 0x1d, 0x01, 0x01, 0x0a, 0x01, 0xf7]); P.out.send([0xf0, 0x00, 0x21, 0x1d, 0x01, 0x01, 0x17, 0x08, 0xf7]); /* touch strip: a point, no spring-back to centre */ } catch (x) { /* no sysex */ } setTimeout(() => { try { leds(); } catch (x) { /* ignore */ } }, 300); }
+      if (P.out) { try { P.out.send([0xf0, 0x00, 0x21, 0x1d, 0x01, 0x01, 0x0a, 0x01, 0xf7]); P.out.send([0xf0, 0x00, 0x21, 0x1d, 0x01, 0x01, 0x17, 0x08, 0xf7]); /* touch strip: a point, no spring-back to centre */ } catch (x) { /* no sysex */ } setTimeout(() => { try { flow(); } catch (x) { /* ignore */ } }, 300); }
       acc.onstatechange = () => { if (!P.reconT) P.reconT = setTimeout(() => { P.reconT = null; connect(false); }, 500); };
       if (ask) toast(P.in ? `Push 2 connected (${P.in.name}). Its pads should light now; press one.` : `No Push 2 found${P.names && P.names.length ? ' (saw: ' + P.names.join(', ') + ')' : ''}: plug it in (USB) and try again.`, 8000);
       renderPads(); } catch (x) { if (ask) toast('MIDI not allowed: ' + x.message, 6000); } }
