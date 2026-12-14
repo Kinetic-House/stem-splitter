@@ -68,7 +68,7 @@ main{padding:18px 26px;overflow:auto;display:flex;flex-direction:column;gap:14px
   <div class="ctl"><span class="sw" role="group" aria-label="Clicks on the marked hits"><button id="con">Clicks on</button><button id="coff">Clicks off</button></span>
    <span class="lab">&nbsp;Paint with:</span><span class="sw amber" id="brush" role="group" aria-label="Paint with"><button data-v="1">Hit</button><button data-v="2">Accent</button><button data-v="0">Erase</button></span>
    <button class="tb" id="undo">↶ Undo</button></div>
-  <div class="ctl"><button class="tb" id="fill">Mark a fill</button><button class="tb" id="fclr">Clear fills</button><span class="val" id="fv"></span></div>
+  <div class="ctl"><button class="tb" id="trip">Make a beat triplet</button><button class="tb" id="tripall">Whole loop in triplets</button><button class="tb" id="fill">Mark a fill</button><button class="tb" id="fclr">Clear fills</button><span class="val" id="fv"></span></div>
   <p class="hint">In the Kick / Snare / Hat rows under the waveform, click a step: off → hit → accent → off. Drag along a row to paint it. Drag across the bar numbers at the top to select bars, then drag the box to move them (hold Option to copy).</p>
   <div class="ctl"><span class="lab">On 2 and 4:</span><span class="sw amber" id="bb" role="group" aria-label="What plays the backbeat"></span></div>
   <div class="ctl"><button class="tb" id="ck">Clear kick</button><button class="tb" id="cs">Clear snare</button><button class="tb" id="ch">Clear hat</button>
@@ -99,10 +99,11 @@ const setA = patch => { st["dg " + S_().song] = { ...A(), ...patch }; store(); }
 const off = s => st["__grid__ " + s.song] || { beat: 0, ms: 0 };
 function region(s = S_()) {
   const a = A(s), o = off(s), B = s.beats, idx = Math.max(0, Math.min(B.length - 33, s.q0 + 4 * (a.bars || 0) + o.beat)), f = o.ms / 1000;
-  return { idx, beats: B.slice(idx, idx + 33).map(t => t + f), start: B[idx] + f, end: B[idx + 32] + f };
+  return { idx, beats: B.slice(idx, idx + 33).map(t => t + f), start: B[idx] + f, end: B[idx + 32] + f, trip: a.trip || [] };
 }
-function slots(r) { const o = []; for (let k = 0; k < 32; k++) { const a = r.beats[k], d = (r.beats[k + 1] - a) / 4; for (let j = 0; j < 4; j++) o.push([a + j * d, d]); } return o; }
-function guess(s, row) { const r = region(s), g = s["g_" + row]; return slots(r).map(([t, d]) => g.some(x => Math.abs(x - t) <= Math.min(.04, d / 2)) ? 1 : 0); }
+// a triplet beat has 3 steps; its 4th step is hidden (width 0) so every row stays 128 long
+function slots(r) { const o = []; for (let k = 0; k < 32; k++) { const a = r.beats[k], bl = r.beats[k + 1] - a; if (r.trip[k]) { for (let j = 0; j < 3; j++) o.push([a + j * bl / 3, bl / 3]); o.push([a + bl, 0]); } else for (let j = 0; j < 4; j++) o.push([a + j * bl / 4, bl / 4]); } return o; }
+function guess(s, row) { const r = region(s), g = s["g_" + row]; return slots(r).map(([t, d]) => d && g.some(x => Math.abs(x - t) <= Math.min(.04, d / 2)) ? 1 : 0); }
 const rowVals = (s, row) => (A(s).steps || {})[row] || guess(s, row);
 const touched = (s, row) => !!(A(s).steps || {})[row];
 const g16 = v => Array.from({ length: 8 }, (_, b) => v.slice(16 * b, 16 * b + 16).join(""));
@@ -110,11 +111,13 @@ const out = () => SONGS.map(s => { const a = A(s), r = region(s), o = off(s);
   return { song: s.song, done: !!a.done, loop_start: +r.start.toFixed(3), loop_end: +r.end.toFixed(3), loop_moved_bars: a.bars || 0, one_moved_beats: o.beat, one_moved_ms: o.ms,
     groove_starts: a.groove ?? null, backbeat: a.bb ?? null, kit: a.kit ?? null, feel: [a.f1, a.f2].filter(Boolean),
     guess_looks_right: !!a.ok,
+    triplet_beats: r.trip.map((x, q) => x ? ((q >> 2) + 1) + "." + ((q & 3) + 1) : null).filter(Boolean),
     fills: (a.fills || []).map(f => ({ start: f.start, end: f.end, from: barStep(s, f.start), to: barStep(s, f.end) })),
-    grid: Object.fromEntries(ROWS.map(row => [row, { checked: touched(s, row) || !!a.ok, steps: g16(rowVals(s, row)), guess: g16(guess(s, row)) }])) }; })
+    grid: Object.fromEntries(ROWS.map(row => [row, { checked: touched(s, row) || !!a.ok, steps: g16(rowVals(s, row)), guess: g16(guess(s, row)),
+      hits: rowVals(s, row).flatMap((x, k) => { if (!x) return []; const q = k >> 2, j = k & 3, tr = r.trip[q]; return [{ at: ((q >> 2) + 1) + "." + ((q & 3) + 1), frac: j === 0 ? "0" : tr ? j + "/3" : ["", "1/4", "1/2", "3/4"][j], accent: x === 2 }]; }) }])) }; })
   
   .filter(x => x.fills.length || x.done || x.backbeat || x.kit || x.grid.kick.checked || x.grid.snare.checked || x.grid.hat.checked || x.groove_starts != null || x.one_moved_beats || x.one_moved_ms);
-const json = () => JSON.stringify({ note: "steps: 0 off, 1 hit, 2 accent; 8 bars x 16 sixteenths. fills: seconds plus bar.beat.16th from the lined-up 1; hits inside a fill are left out of kick/snare/hat scoring", songs: out() }, null, 1);
+const json = () => JSON.stringify({ note: "steps: 0 off, 1 hit, 2 accent; 8 bars x 16 sixteenths. fills: seconds plus bar.beat.16th from the lined-up 1; hits inside a fill are left out of kick/snare/hat scoring. triplet_beats (bar.beat): that beat has 3 triplet steps, its 4th step is unused. grid.*.hits: each hit as bar.beat plus a fraction of the beat (1/4 steps or 1/3 triplets)", songs: out() }, null, 1);
 async function autosave() {
   if (!fh) return;
   try { const w = await fh.createWritable(); await w.write(json()); await w.close(); $("saved").textContent = "Saved ✓ " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); $("saved").className = "ok"; }
@@ -159,7 +162,7 @@ function render() {
   $("sd").classList.toggle("on", !full); $("sf").classList.toggle("on", full); $("con").classList.toggle("on", clicks); $("coff").classList.toggle("on", !clicks);
   const opts = (id, list, key) => { $(id).innerHTML = list.map(x => `<button class="${a[key] === x ? "on" : ""}" data-v="${esc(x)}">${esc(x)}</button>`).join(""); };
   opts("bb", BB, "bb"); opts("kit", ["Live kit", "Drum machine", "Sampled loop", "No drums"], "kit"); opts("f1", ["Straight", "Swung"], "f1"); opts("f2", ["Normal", "Half-time"], "f2");
-  $("cpy").textContent = sel && sel.b > sel.a ? "Repeat bars " + (sel.a + 1) + "–" + (sel.b + 1) + " across all" : "Copy bar " + (selBar + 1) + " to all"; [...$("brush").children].forEach(x => x.classList.toggle("on", +x.dataset.v === brush)); $("undo").disabled = !undo.length; $("fill").textContent = fillMode ? "✓ Done marking fills" : "Mark a fill"; $("fill").classList.toggle("go", fillMode); $("fv").textContent = fillMode ? "Drag across the waveform or the song strip where the fill plays." : ((a.fills || []).length ? a.fills.length + " fill" + (a.fills.length > 1 ? "s" : "") + " marked: click one to hear it, drag its edges to resize, × removes it" : ""); $("ok").textContent = a.ok ? "✓ Guess marked right" : "My guess looks right";
+  $("cpy").textContent = sel && sel.b > sel.a ? "Repeat bars " + (sel.a + 1) + "–" + (sel.b + 1) + " across all" : "Copy bar " + (selBar + 1) + " to all"; [...$("brush").children].forEach(x => x.classList.toggle("on", +x.dataset.v === brush)); $("undo").disabled = !undo.length; $("tripall").textContent = Array.from({ length: 32 }, (_, q) => (a.trip || [])[q]).every(Boolean) ? "Whole loop back to 16ths" : "Whole loop in triplets"; $("trip").textContent = tripMode ? "✓ Done with triplets" : "Make a beat triplet"; $("trip").classList.toggle("go", tripMode); $("fill").textContent = fillMode ? "✓ Done marking fills" : "Mark a fill"; $("fill").classList.toggle("go", fillMode); $("fv").textContent = tripMode ? "Click any step in a beat to switch that beat between 4 steps and 3 (triplet). Click it again to switch back." : fillMode ? "Drag across the waveform or the song strip where the fill plays." : ((a.fills || []).length ? a.fills.length + " fill" + (a.fills.length > 1 ? "s" : "") + " marked: click one to hear it, drag its edges to resize, × removes it" : ""); $("ok").textContent = a.ok ? "✓ Guess marked right" : "My guess looks right";
   $("next").textContent = i === SONGS.length - 1 ? "Done ✓" : "Done, next song ▶";
   $("songs").innerHTML = SONGS.map((x, k) => `<button class="song${k === i ? " cur" : ""}${A(x).done ? " done" : ""}" data-k="${k}"><span class="tk">${A(x).done ? "✓" : ""}</span><span class="nm">${esc(x.song.replace(/^[A-G][#b]?m? - [\d.]+ - /, ""))}</span></button>`).join("");
   draw();
@@ -192,6 +195,7 @@ function draw() {
   r.beats.slice(0, 32).forEach((bt, k) => { const x = Math.round(X(bt)) + .5, pos = k % 4, hi = pos === 1 || pos === 3, one = pos === 0;
     g.strokeStyle = one ? "rgba(0,0,0,.75)" : hi ? "#ffa529" : "rgba(0,0,0,.3)"; g.lineWidth = one ? 2 : hi ? 1.5 : 1; g.beginPath(); g.moveTo(x, top); g.lineTo(x, top + waveH); g.stroke();
     g.font = one ? "700 13px system-ui" : "600 12px system-ui"; g.fillStyle = hi ? "#ffa529" : one ? "#fff" : "#a3a3a3"; g.fillText(String(pos + 1), x, 28);
+    if (r.trip[k]) { g.font = "700 11px system-ui"; g.fillStyle = "#b48cff"; g.fillText("triplet", (X(bt) + X(r.beats[k + 1])) / 2, top + waveH + 2 - 0); }
     if (one) { g.font = "11px system-ui"; g.fillStyle = "#a3a3a3"; g.textAlign = "left"; g.fillText("bar " + (k / 4 + 1), x + 4, 12); g.textAlign = "center"; } });
   const fx = (a0, a1, live) => { const x0 = X(a0), x1 = X(a1); g.fillStyle = "rgba(255,255,255,.14)"; g.fillRect(x0, top, x1 - x0, waveH);
     g.strokeStyle = "#fff"; g.lineWidth = 2; if (live) g.setLineDash([6, 4]); g.strokeRect(x0 + 1, top + 1, x1 - x0 - 2, waveH - 2); g.setLineDash([]);
@@ -201,8 +205,8 @@ function draw() {
   const sl = slots(r), names = { kick: "Kick", snare: a.bb && a.bb !== "Snare" ? a.bb : "Snare", hat: "Hat" };
   ROWS.forEach((row, ri) => { const y = top + waveH + gap + ri * (rowH + gap), v = rowVals(s, row), mine = touched(s, row) || a.ok;
     g.fillStyle = "#a3a3a3"; g.font = "600 12px system-ui"; g.textAlign = "left"; g.fillText(names[row], 4, y + rowH / 2 + 4);
-    sl.forEach(([ts, d], k) => { const x0 = X(ts) + 1, w = Math.max(2, X(ts + d) - X(ts) - 2), bar = k >> 4, beat = (k >> 2) & 3;
-      g.fillStyle = bar === selBar ? "#363636" : (beat % 2 ? "#262626" : "#2e2e2e"); g.fillRect(x0, y, w, rowH);
+    sl.forEach(([ts, d], k) => { if (!d) return; const x0 = X(ts) + 1, w = Math.max(2, X(ts + d) - X(ts) - 2), bar = k >> 4, beat = (k >> 2) & 3;
+      g.fillStyle = r.trip[k >> 2] ? (beat % 2 ? "#2c2538" : "#352c44") : bar === selBar ? "#363636" : (beat % 2 ? "#262626" : "#2e2e2e"); g.fillRect(x0, y, w, rowH);
       if (!v[k]) return;
       if (!mine) { g.strokeStyle = "rgba(255,165,41,.85)"; g.lineWidth = 1.5; g.strokeRect(x0 + 1, y + 1, w - 2, rowH - 2); }
       else if (v[k] === 1) { g.fillStyle = "#b06e12"; g.fillRect(x0, y + rowH * .3, w, rowH * .7); }
@@ -227,17 +231,24 @@ $("ov").addEventListener("pointermove", e => { if (drag && drag.fill) { drag.to 
 $("ov").addEventListener("pointerup", () => { if (!drag) return; if (drag.fill) { const d = drag; drag = null; addFill(Math.min(d.from, d.to), Math.max(d.from, d.to)); return; } drag = null; store(); replay(); });
 // main canvas: step rows or play
 // grid editing: click cycles a step, drag paints, the bar strip selects bars; drag a selection to move it, Option-drag to copy
-let brush = 1, sel = null, op = null, fillMode = false; const undo = [];
+let brush = 1, sel = null, op = null, fillMode = false, tripMode = false; const undo = [];
 const hit = e => { const b = $("wave").getBoundingClientRect(), y = e.clientY - b.top, { r, w0, w1 } = view(), tt = w0 + (w1 - w0) * (e.clientX - b.left) / b.width, { top, waveH, rowH, gap } = GEO;
   const ri = Math.floor((y - top - waveH - gap) / (rowH + gap)), k = slots(r).findIndex(([t0, d]) => tt >= t0 && tt < t0 + d);
   const bar = Math.max(0, Math.min(7, r.beats.findIndex((bt, j) => j % 4 === 0 && tt >= bt && tt < r.beats[j + 4]) >> 2));
   return { y, tt, r, k, bar, zone: y < top ? "strip" : (y > top + waveH && ri >= 0 && ri < 3 ? "row" : "wave"), ri }; };
-const snapshot = () => { undo.push(JSON.stringify({ steps: A().steps || null, fills: A().fills || [] })); if (undo.length > 50) undo.shift(); };
+const snapshot = () => { undo.push(JSON.stringify({ steps: A().steps || null, fills: A().fills || [], trip: A().trip || [] })); if (undo.length > 50) undo.shift(); };
 // fills: snapped to 16ths of the whole song (lined-up beats), positions as bar.beat.16th from the lined-up 1
 const g16t = () => { const s = S_(), f = off(s).ms / 1000, B = s.beats.map(t => t + f), o = []; for (let j = 0; j + 1 < B.length; j++) for (let q = 0; q < 4; q++) o.push(B[j] + q * (B[j + 1] - B[j]) / 4); o.push(B[B.length - 1]); return o; };
 const snap16 = tt => g16t().reduce((b, x) => Math.abs(x - tt) < Math.abs(b - tt) ? x : b);
 function barStep(s, tt) { const f = off(s).ms / 1000, B = s.beats.map(t => t + f); let j = B.findIndex((t, k) => k + 1 < B.length && tt >= t - 1e-3 && tt < B[k + 1] - 1e-3); if (j < 0) return null;
   let q = Math.round((tt - B[j]) / (B[j + 1] - B[j]) * 4); if (q === 4) { j++; q = 0; } const rel = j - region(s).idx; return (Math.floor(rel / 4) + 1) + "." + (((rel % 4) + 4) % 4 + 1) + "." + (q + 1); }
+// switching a beat moves its hits to the nearest step of the new grid (16ths <-> triplets)
+function setTrip(beats, on) { snapshot(); const tr = (A().trip || []).slice(), steps = { ...(A().steps || {}) };
+  beats.forEach(bi => { if (!!tr[bi] === on) return; tr[bi] = on;
+    ROWS.forEach(row => { if (!steps[row]) return; const v = steps[row] = steps[row].slice(), old = v.slice(4 * bi, 4 * bi + 4); v.fill(0, 4 * bi, 4 * bi + 4);
+      old.forEach((x, j) => { if (!x) return; const nj = on ? Math.round(j * 3 / 4) : Math.round(j * 4 / 3); v[4 * bi + nj] = Math.max(v[4 * bi + nj], x); }); }); });
+  setA({ trip: tr, steps }); render(); }
+const toggleTrip = bi => setTrip([bi], !(A().trip || [])[bi]);
 function addFill(t0, t1) { let a = snap16(t0), b = snap16(t1); if (b - a < .05) { const g = g16t(), k = g.indexOf(a); b = g[Math.min(g.length - 1, k + 4)]; }
   snapshot(); setA({ fills: [...(A().fills || []), { start: +a.toFixed(3), end: +b.toFixed(3) }].sort((x, y) => x.start - y.start) }); render(); }
 const fillHit = e => { const b = $("wave").getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, { w0, w1 } = view(), X = t => (t - w0) / (w1 - w0) * b.width, { top } = GEO, fl = A().fills || [];
@@ -246,7 +257,8 @@ const fillHit = e => { const b = $("wave").getBoundingClientRect(), x = e.client
     if (Math.abs(x - x0) <= 6) return { k, part: "l" }; if (Math.abs(x - x1) <= 6) return { k, part: "r" }; return { k, part: "in" }; } return null; };
 $("wave").addEventListener("pointerdown", e => {
   const h = hit(e); $("wave").setPointerCapture(e.pointerId);
-  if (h.zone === "row" && h.k >= 0) { snapshot(); const steps = ensure(), row = ROWS[h.ri]; op = { kind: "paint", row, start: h.k, last: h.k, steps, cyc: (steps[row][h.k] + 1) % 3 }; selBar = h.k >> 4; return; }
+  if (tripMode && (h.zone === "row" || h.zone === "strip")) { const bi = h.r.beats.findIndex((bt, j) => j < 32 && h.tt >= bt && h.tt < h.r.beats[j + 1]); if (bi >= 0) toggleTrip(bi); return; }
+  if (h.zone === "row" && h.k >= 0) { snapshot(); const steps = ensure(), row = ROWS[h.ri]; op = { kind: "paint", sl: slots(h.r), row, start: h.k, last: h.k, steps, cyc: (steps[row][h.k] + 1) % 3 }; selBar = h.k >> 4; return; }
   if (h.zone === "strip") { if (sel && h.bar >= sel.a && h.bar <= sel.b) op = { kind: "drag", from: h.bar, to: h.bar, copy: e.altKey }; else { sel = { a: h.bar, b: h.bar }; op = { kind: "select", from: h.bar }; selBar = h.bar; } draw(); return; }
   if (h.zone === "wave") { const f = fillHit(e);
     if (f && f.part === "x") { snapshot(); const fl = A().fills.slice(); fl.splice(f.k, 1); setA({ fills: fl }); render(); return; }
@@ -259,7 +271,7 @@ $("wave").addEventListener("pointermove", e => {
   if (!op) { const z = hit(e).zone, f = z === "wave" && fillHit(e); $("wave").style.cursor = f ? (f.part === "l" || f.part === "r" ? "ew-resize" : "pointer") : (fillMode && z === "wave" ? "crosshair" : "pointer"); return; }
   const h = hit(e);
   if (op.kind === "resize") { const fl = A().fills.slice(), x = { ...fl[op.k] }; x[op.side === "l" ? "start" : "end"] = +snap16(h.tt).toFixed(3); if (x.end - x.start > .05) { fl[op.k] = x; st["dg " + S_().song] = { ...A(), fills: fl }; draw(); } return; }
-  if (op.kind === "paint" && h.k >= 0 && h.k !== op.last) { const v = op.steps[op.row]; for (let k = Math.min(op.start, h.k); k <= Math.max(op.start, h.k); k++) v[k] = brush; op.last = h.k; op.dragged = true; st["dg " + S_().song] = { ...A(), steps: op.steps }; draw(); }
+  if (op.kind === "paint" && h.k >= 0 && h.k !== op.last) { const v = op.steps[op.row]; for (let k = Math.min(op.start, h.k); k <= Math.max(op.start, h.k); k++) if (op.sl[k][1]) v[k] = brush; op.last = h.k; op.dragged = true; st["dg " + S_().song] = { ...A(), steps: op.steps }; draw(); }
   else if (op.kind === "select") { sel = { a: Math.min(op.from, h.bar), b: Math.max(op.from, h.bar) }; selBar = sel.a; draw(); }
   else if (op.kind === "drag") { op.to = h.bar; op.copy = e.altKey; draw(); }
   else if (op.kind === "fill") { op.to = h.tt; draw(); }
@@ -271,6 +283,8 @@ $("wave").addEventListener("pointerup", e => {
     ROWS.forEach(row => { const v = steps[row], src = v.slice(16 * sel.a, 16 * (sel.b + 1));
       if (!o.copy) for (let bb = sel.a; bb <= sel.b; bb++) for (let j = 0; j < 16; j++) v[16 * bb + j] = 0;
       for (let q = 0; q < n; q++) { const tb = sel.a + d + q; if (tb >= 0 && tb < 8) for (let j = 0; j < 16; j++) v[16 * tb + j] = src[16 * q + j]; } });
+    { const v = (A().trip || []).slice(), src = v.slice(4 * sel.a, 4 * (sel.b + 1)); if (!o.copy) for (let q = 4 * sel.a; q < 4 * (sel.b + 1); q++) v[q] = false;
+      for (let q = 0; q < 4 * n; q++) { const tq = 4 * (sel.a + d) + q; if (tq >= 0 && tq < 32) v[tq] = !!src[q]; } st["dg " + S_().song] = { ...A(), trip: v }; }
     sel = { a: Math.max(0, sel.a + d), b: Math.min(7, sel.b + d) }; setA({ steps }); render(); return; }
   if (o.kind === "fill") { addFill(Math.min(o.from, o.to), Math.max(o.from, o.to)); return; }
   if (o.kind === "resize") { setA({ fills: A().fills.slice().sort((x, y) => x.start - y.start) }); render(); return; }
@@ -291,15 +305,17 @@ const grid = (db, dms) => { const s = S_(), o = off(s); st["__grid__ " + s.song]
 $("sl").onclick = () => grid(-1, 0); $("sr").onclick = () => grid(1, 0); $("fl").onclick = () => grid(0, -10); $("fr").onclick = () => grid(0, 10);
 const clearRow = row => { snapshot(); const steps = { ...(A().steps || {}) }; steps[row] = Array(128).fill(0); setA({ steps }); render(); };
 $("ck").onclick = () => clearRow("kick"); $("cs").onclick = () => clearRow("snare"); $("ch").onclick = () => clearRow("hat");
-$("cpy").onclick = () => { snapshot(); const steps = ensure(), a0 = sel ? sel.a : selBar, n = sel ? sel.b - sel.a + 1 : 1; ROWS.forEach(row => { const src = steps[row].slice(16 * a0, 16 * (a0 + n)); for (let k = 0; k < 8; k++) for (let j = 0; j < 16; j++) steps[row][16 * k + j] = src[16 * (((k - a0) % n + n) % n) + j]; }); setA({ steps }); render(); };
-$("fill").onclick = () => { fillMode = !fillMode; render(); };
+$("cpy").onclick = () => { snapshot(); const steps = ensure(), a0 = sel ? sel.a : selBar, n = sel ? sel.b - sel.a + 1 : 1; ROWS.forEach(row => { const src = steps[row].slice(16 * a0, 16 * (a0 + n)); for (let k = 0; k < 8; k++) for (let j = 0; j < 16; j++) steps[row][16 * k + j] = src[16 * (((k - a0) % n + n) % n) + j]; }); setA({ steps, trip: Array.from({ length: 32 }, (_, q) => !!(A().trip || [])[4 * (a0 + ((((q >> 2) - a0) % n + n) % n)) + (q & 3)]) }); render(); };
+$("fill").onclick = () => { fillMode = !fillMode; tripMode = false; render(); };
+$("tripall").onclick = () => { const all = Array.from({ length: 32 }, (_, q) => q), on = !all.every(q => (A().trip || [])[q]); setTrip(all, on); };
+$("trip").onclick = () => { tripMode = !tripMode; fillMode = false; render(); };
 $("fclr").onclick = () => { snapshot(); setA({ fills: [] }); render(); };
 $("brush").onclick = e => { const b = e.target.closest("button"); if (b) { brush = +b.dataset.v; render(); } };
-$("undo").onclick = () => { if (!undo.length) return; const v = JSON.parse(undo.pop()); setA({ steps: v.steps || undefined, fills: v.fills || [] }); render(); };
+$("undo").onclick = () => { if (!undo.length) return; const v = JSON.parse(undo.pop()); setA({ steps: v.steps || undefined, fills: v.fills || [], trip: v.trip || [] }); render(); };
 $("ok").onclick = () => { setA({ ok: !A().ok }); render(); };
 const pick = (id, key) => $(id).onclick = e => { const b = e.target.closest("button"); if (!b) return; setA({ [key]: A()[key] === b.dataset.v ? null : b.dataset.v }); render(); };
 pick("bb", "bb"); pick("kit", "kit"); pick("f1", "f1"); pick("f2", "f2");
-function go(n) { if (n < 0 || n >= SONGS.length) return; au.pause(); activate(1); i = n; selBar = 0; sel = null; undo.length = 0; fillMode = false; marking = false; setSrc(); render(); }
+function go(n) { if (n < 0 || n >= SONGS.length) return; au.pause(); activate(1); i = n; selBar = 0; sel = null; undo.length = 0; fillMode = false; tripMode = false; marking = false; setSrc(); render(); }
 $("prev").onclick = () => go(i - 1);
 $("next").onclick = () => { setA({ done: true }); const nx = SONGS.findIndex((x, k) => k > i && !A(x).done); if (nx >= 0) go(nx); else if (i < SONGS.length - 1) go(i + 1); else render(); };
 $("songs").onclick = e => { const b = e.target.closest(".song"); if (b) go(+b.dataset.k); };
