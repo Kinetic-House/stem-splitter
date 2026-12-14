@@ -45,7 +45,7 @@ main{padding:18px 26px;overflow:auto;display:flex;flex-direction:column;gap:14px
  <div><div id="title"></div><div id="sub"></div></div>
 
  <section class="step"><h2><span>1</span> Find the drums</h2>
-  <div class="ctl"><button class="big" id="play">▶ Play</button>
+  <div class="ctl"><button class="big" id="play">▶ Play <small>(space)</small></button>
    <span class="sw" role="group" aria-label="What you hear"><button id="sd">Drums only</button><button id="sf">Full song</button></span>
    <span class="sw" role="group" aria-label="Clicks on the marked hits"><button id="con">Clicks on</button><button id="coff">Clicks off</button></span></div>
   <p class="hint">Drag the orange box to where the drums play, or use the buttons.</p>
@@ -189,7 +189,7 @@ function draw() {
 }
 (function tick() { if (!au.paused) { const r = region(); if (au.currentTime >= r.end || au.currentTime < r.start - .5) { au.currentTime = r.start; lastT = null; } scheduleClicks(); draw(); } requestAnimationFrame(tick); })();
 addEventListener("resize", draw);
-au.addEventListener("pause", () => { draw(); $("play").textContent = "▶ Play"; }); au.addEventListener("play", () => { $("play").textContent = "■ Stop"; lastT = null; });
+au.addEventListener("pause", () => { draw(); $("play").innerHTML = "▶ Play <small>(space)</small>"; }); au.addEventListener("play", () => { $("play").innerHTML = "■ Stop <small>(space)</small>"; lastT = null; });
 au.addEventListener("error", () => { $("sub").textContent += " · could not load audio"; });
 // overview strip: drag the loop, or mark the groove start
 let drag = null;
@@ -232,6 +232,7 @@ $("auto").onclick = async () => {
   try { fh = await showSaveFilePicker({ suggestedName: "drum-grid-answers.json", types: [{ description: "JSON", accept: { "application/json": [".json"] } }] }); $("auto").textContent = "Saving to file"; await autosave(); }
   catch (e) { if (e.name !== "AbortError") { $("saved").textContent = "Could not save: try again"; $("saved").className = ""; } }
 };
+document.addEventListener("keydown", e => { if (e.key === " " && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); $("play").onclick(); } });  // Space plays / stops the loop
 const first = SONGS.findIndex(x => !A(x).done); go(first >= 0 ? first : 0);
 }
 </script>
