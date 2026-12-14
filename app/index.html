@@ -2113,7 +2113,7 @@ function move111(t) { // The One to time t: that spot becomes a warp marker and 
     if (k >= 0 && t > lo + 0.01 && t < hi - 0.01) { S.warp = S.warp.map((m, j) => (j === k ? [0, Math.round(t * 1000) / 1000] : m)); S.edit.markers = true; S.edit.drop = S.warp[k][1]; S.edit.regrid = true; S.dirty = true; S.sel = 'w' + k; autoGrid(); draw(); updateHdr(); } return; }
   if (i < 0) { addWarpAt(beatAt(t)); i = S.warp.findIndex((q) => Math.abs(q[1] - t) < 0.002); }
   if (i >= 0) { set111(i); S.sel = 'w' + i; autoGrid(); draw(); updateHdr(); } }
-function set111(k) {
+function set111(k, light) {  // light: no stem-column rebuild (the Push knob steps; rebuilt once the knob stops)
   let d = S.warp[k][0]; if (!d) return;
   // a new 1 within ~0.05 beat of the old grid's beat shifts everything by whole beats, so the old markers stay on whole beats (Dark and Lovely, 2026-12-13)
   if (Math.abs(d - Math.round(d)) < 0.05) d = Math.round(d);
@@ -2121,7 +2121,7 @@ function set111(k) {
   // Starts, Ends and the loop keep their audio position (as in Live): only their beat numbers change
   const mm = M(), sh = (o) => Object.fromEntries(Object.entries(o || {}).map(([t, b]) => [t, b - d]));
   if (mm.starts) { S.edit.starts = sh(mm.starts); delete S.edit.starts.ful; } // Live moves the Start to the new One if (mm.ends) S.edit.ends = sh(mm.ends); if (mm.loop) S.edit.loop = [mm.loop[0] - d, mm.loop[1] - d];
-  S.p0 -= d; S.sel = 'w' + k; buildTrack(); draw(); 
+  S.p0 -= d; S.sel = 'w' + k; if (!light) buildTrack(); draw(); 
 }
 // Warp From Here (Straight) / Warp N BPM From Here: one tempo from this marker to the end
 // Warp From Here: re-warp right of this marker from the detected beats, one marker per bar (as Live's auto-warp)
@@ -2968,9 +2968,17 @@ const PUSH = (() => {
   // ----- knobs (relative: 1..63 right, 65..127 left) -----
   let replayT = 0;
   function knob(n, v) { const d = v < 64 ? v : v - 128, bl = barLen();
-    if (P.held.one && (n === 0 || n === 1) && S.warp) { P.oneUsed = true; const b = Math.sign(d) * (n === 0 ? bl : 1); if (!P.oneT) undoMark(); clearTimeout(P.oneT);
-      addWarpAt(b); const k = S.warp.findIndex((m) => Math.abs(m[0] - b) < 0.05); if (k >= 0) set111(k); toast(`The One moved ${b > 0 ? 'later' : 'earlier'} by a ${n === 0 ? 'bar' : 'beat'}`, 1200);
-      P.oneT = setTimeout(() => { P.oneT = null; autoGrid(); }, 400); return; }
+    if (P.held.one && (n === 0 || n === 1) && S.warp) { P.oneUsed = true;
+      // Andy 18:11: it flickered. The encoder sends many ticks a turn: one step per 4 ticks, no stem-column rebuild per step,
+      // and a warp marker this gesture added is taken away again when The One moves on (no trail of markers)
+      P.oneAcc = (P.oneAcc || 0) + d; if (Math.abs(P.oneAcc) < 4) return; const dir = Math.sign(P.oneAcc); P.oneAcc = 0;
+      const b = dir * (n === 0 ? bl : 1); if (!P.oneT) { undoMark(); P.oneTmp = null; } clearTimeout(P.oneT);
+      const had = S.warp.some((m) => Math.abs(m[0] - b) < 0.05), leave = S.warp.find((m) => Math.abs(m[0]) < 0.002);
+      addWarpAt(b); const k = S.warp.findIndex((m) => Math.abs(m[0] - b) < 0.05); if (k < 0) return; const tNew = S.warp[k][1]; set111(k, true);
+      if (P.oneTmp != null && leave && Math.abs(leave[1] - P.oneTmp) < 0.001) S.warp = S.warp.filter((m) => Math.abs(m[1] - P.oneTmp) > 0.001);
+      P.oneTmp = had ? null : tNew; S.sel = 'w' + S.warp.findIndex((m) => Math.abs(m[0]) < 0.002); draw(); updateHdr();
+      toast(`The One moved ${b > 0 ? 'later' : 'earlier'} by a ${n === 0 ? 'bar' : 'beat'}`, 1200);
+      P.oneT = setTimeout(() => { P.oneT = null; P.oneTmp = null; buildTrack(); draw(); }, 500); return; }
     if (P.held.one && n === 5) P.oneUsed = true;
     if (n === 0) return moveSel(d * bl);
     if (n === 1) return moveSel(d);
@@ -3047,7 +3055,7 @@ const PUSH = (() => {
     press(r, c, { mouse: true, shift: e.shiftKey, rec: e.shiftKey, del: e.altKey, sel: e.metaKey }); P.partHeld = null; renderPads(); });
   if (navigator.permissions && navigator.requestMIDIAccess) navigator.permissions.query({ name: 'midi', sysex: true }).then((p) => { if (p.state === 'granted') connect(false); }).catch(() => {});
   setInterval(() => { if (P.out && S.playing) leds(); }, 250);  // the playing part blinks along
-  return { html, leds, press, release, connect, state: P };
+  return { html, leds, press, release, connect, knob, state: P };
 })();
 </script>
 </body>
