@@ -4708,17 +4708,25 @@ def one_by_rule(s, b, d, why: dict | None = None) -> float | None:
     nb = (len(K) // N) * N
     kit_bar = [float(D[i:i + N].mean()) for i in range(0, nb, N)]
     bass_bar = [float(B[i:i + N].mean()) for i in range(0, nb, N)]
+    kick_bar = [float(K[i:i + N].mean()) for i in range(0, nb, N)]
     kit_med = float(np.median(kit_bar)) if kit_bar else 0.0
     bass_med = float(np.median(bass_bar)) if bass_bar else 0.0
+    kick_med = float(np.median(kick_bar)) if kick_bar else 0.0
 
-    def band_groove(k):  # the full band's main groove: kick and bass in every bar, at the song's usual weight
+    def band_fail(k):  # why the 4 bars from beat k aren't the full band's main groove ("" = they are)
         if k + n > len(K):
-            return False
+            return "song ends"
         for j in range(R["bars"]):
             c = slice(k + N * j, k + N * j + N)
             if K[c].max() < R["kick"] or B[c].max() < R["bass"] or D[c].mean() < R["drums"]:
-                return False
-        return float(D[k:k + n].mean()) >= R["main"] * kit_med and float(B[k:k + n].mean()) >= R["main"] * bass_med
+                return f"bar {j + 1}: kick or bass missing"
+            # every bar at the song's usual weight, so a lighter lead-in bar (a pickup, a drum count) isn't bar 1
+            if K[c].mean() < R["main"] * kick_med or D[c].mean() < R["main"] * kit_med or B[c].mean() < R["main"] * bass_med:
+                return f"bar {j + 1}: lighter than the main groove"
+        return ""
+
+    def band_groove(k):
+        return not band_fail(k)
 
     def keeps_time(k):  # something under the voice keeps time: drums, or a pumping bass / keys / guitar
         if k + n > len(K):
@@ -4732,22 +4740,28 @@ def one_by_rule(s, b, d, why: dict | None = None) -> float | None:
                 return True
         return False
     band_k = next((k for k in di if band_groove(k) and _in_tempo(b, k, n, T)), None)
-    vox_k, v, after = None, None, None
-    stop = b[band_k] if band_k is not None else b[-1]
-    for _ in range(12):  # each new sung entry before the band's groove, until one sits over something keeping time
-        try:
-            w = vocal_drop(s, b, d, after=after)
-        except Exception:  # noqa: BLE001
-            w = None
-        if w is None or w >= stop:
-            break
-        v = v if v is not None else w
-        k0 = min(di, key=lambda j: abs(b[j] - w)) if di else int(np.argmin(abs(b - w)))  # on a bar's 1
-        if keeps_time(k0) and _in_tempo(b, k0, n, T):
-            vox_k = k0
-            break
-        after = w + N * T
+    vox_k = None
+    try:
+        v = vocal_drop(s, b, d)
+    except Exception:  # noqa: BLE001
+        v = None
+    vf = stem_path(s, "vox")
+    if v is not None and vf:
+        stop = b[band_k] if band_k is not None else b[-1]
+        V = np.clip(_hear().levels(vf, b), 0, 3)  # per beat
+        # every bar's 1 from the first sung line on, while the voice is in, until one sits over something keeping time
+        for k0 in (j for j in di if v - 0.05 <= b[j] < stop):
+            if k0 + N <= len(V) and float(np.mean(V[k0:k0 + N] >= R["on"])) >= 0.5 and keeps_time(k0) and _in_tempo(b, k0, n, T):
+                vox_k = k0
+                break
     if why is not None:
+        at = why.get("check")  # a time to explain (e.g. Andy's One): why the band rule did or didn't take it
+        if at is not None:
+            k = int(np.argmin(abs(b - float(at))))
+            why["check_band"] = band_fail(k) or "ok"
+            why["check_tempo"] = "ok" if _in_tempo(b, k, n, T) else "off tempo or unsteady"
+            why["check_keeps_time"] = "ok" if keeps_time(k) else "nothing keeping time"
+            why["check_on_a_1"] = k in di
         why.update(band=None if band_k is None else float(b[band_k]), vocal_line=None if v is None else float(v),
                    vocal=None if vox_k is None else float(b[vox_k]))
     ks = [k for k in (band_k, vox_k) if k is not None]
