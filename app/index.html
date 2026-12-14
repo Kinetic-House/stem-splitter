@@ -816,9 +816,9 @@ function qBarHtml() {
   if (q.answered) return `<span class="qask done"><b>${esc(q.answered.what || short.replace('?', ''))}</b><span>${esc(q.answered.say || q.answered.pick)} ✓</span></span>`;
   const L = 'ABCD', btn = (k, t, label, extra, tip) => `<button class="tb qpick ${S.qHeard === k ? 'on' : ''}" data-k="${k}" data-t="${t}" ${extra || ''} title="${tip}. Click or ${L.indexOf(k) + 1} to hear it, ⌘-click or ⌘${L.indexOf(k) + 1} to pick it">${label}</button>`;
   let body = '';
-  if (q.topic === 'drop' || q.topic === 'section') body = `<span class="mut">drag ${q.topic === 'drop' ? 'The One' : 'the next part start'} if it's wrong</span>`;
-  else if (q.topic === 'intro' || q.topic === 'pickup') body = `<span class="mut">${esc(q.q)}</span>`;
-  else if (q.topic === 'meter') {
+  /* Andy 20:07: keep the strip short, the how-to and "also teaches" go on hover */
+  const how = q.topic === 'drop' || q.topic === 'section' ? `Drag ${q.topic === 'drop' ? 'The One' : 'the next part start'} if it's wrong, then Confirm.` : '';
+  if (q.topic === 'meter') {
     body = btn('A', q.opts[0], 'Straight', 'data-rate="1"', `Straight 4 at ${q.bpm.toFixed(0)} BPM, bars of 4`)
       + btn('D', q.opts[0], 'Shuffle', 'data-rate="1"', `In 4 at ${q.bpm.toFixed(0)} BPM with a shuffle (same grid, labelled Swung)`)
       + btn('B', q.opts[0], '12/8', `data-rate="${1 / 3}"`, `Slow 12/8, the beat every 3rd click (${q.felt.toFixed(0)} BPM)`)
@@ -833,7 +833,8 @@ function qBarHtml() {
   // Andy 23:03: "Also teaches" lives here now (the right panel is gone); a learning run shows its count
   const tk = S.qs && S.qs.tk && S.qs.tk[q.rel], also = !tk || /:key$/.test(tk) ? '' : /:section$/.test(tk) ? 'Next part kept for a later lesson' : `Also teaches: ${lessonWhat(tk)} on ${lessonKind(tk)}`;
   const LR = S.learnRun, lr = LR ? `<span class="qlr" title="Learning run: ${esc(TOPIC_WORD[LR.topic] || LR.topic)} on ${esc(kindName(LR.kind))} songs. Confirm opens the next one like this.">🧠 ${LR.done.length + 1}</span>` : '';
-  return `<span class="qask">${qPos(q)}<b title="${esc(tip)}" style="cursor:help">${esc(short)}</b>${body}${also ? `<span class="qalso" title="${esc(also)}">${esc(also)}</span>` : ''}${lr}</span>`;
+  const full = [how, tip, also].filter(Boolean).join('\n');
+  return `<span class="qask" title="${esc(full)}">${qPos(q)}<b style="cursor:help">${esc(short)}</b>${body}${lr}</span>`;
 }
 function qPlay(t, rate) {
   clearTimeout(S.qTimer); const was = S.click; S.clickRate = rate || 1; if (rate) S.click = true;
