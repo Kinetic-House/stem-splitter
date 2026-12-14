@@ -1700,7 +1700,7 @@ $('#track').addEventListener('click', async (e) => {
 });
 async function onSongbar(e) {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.id === 'typebtn') return pickType(b);
+  if (b.id === 'typebtn') return isLocked() ? toast('This song is locked. Unlock it (Mute or L) to change how it starts.', 2500) : pickType(b);
   if (b.id === 'feelbtn') return pickFeel(b);
   if (b.id === 'introkbtn') return pickIntroKind(b);
   if (b.id === 'notesbtn') return pickNotes(b);
@@ -2956,7 +2956,7 @@ const PUSH = (() => {
     const drop = r >= 3 && c > 0 && (mods.shift ?? P.held.shift), rec = false, del = !drop && (mods.del ?? P.held.del), sel = !!mods.sel; const shiftDel = drop;  /* Andy 19:38: Select is never a modifier on the Push (only ⌘-click on screen picks without playing) */
     const ps = parts(), labs = partLabels(ps), pp = pageParts();
     if (r <= 1) { const nm = NAMES[r * 8 + c]; if (!nm) return; undoMark();
-      if (P.partHeld != null && ps[P.partHeld]) { setParts(ps.map((p, j) => (j === P.partHeld ? { ...p, name: nm, by: 'andy' } : p))); P.renamed = true; return toast(`${labs[P.partHeld]} is now a ${nm}`); }
+      if (P.partHeld != null && ps[P.partHeld]) { setParts(ps.map((p, j) => (j === P.partHeld ? { ...p, name: nm, by: 'andy' } : p))); P.renamed = true; return toast(`${labs[P.partHeld]} is now ${/^[AEIOU]/.test(nm) ? 'an' : 'a'} ${nm}`); }
       const b = nearest1(at()), k = ps.findIndex((p) => Math.abs(p.b - b) < 0.01);
       setParts(k >= 0 ? ps.map((p, j) => (j === k ? { ...p, name: nm, by: 'andy' } : p)) : ps.concat([{ b, name: nm, by: 'andy' }])); return toast(`${nm} starts at ${fmtBeat(b)}`); }
     if (r === 2) return;
