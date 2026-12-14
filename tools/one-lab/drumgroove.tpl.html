@@ -9,7 +9,7 @@ button{font:inherit;cursor:pointer}
 #app{display:grid;grid-template-columns:290px 1fr;height:100%}
 aside{background:#2b2b2b;border-right:1px solid #111;overflow:auto;padding:12px 0}
 .cap{font-size:11px;color:#a3a3a3;text-transform:uppercase;letter-spacing:.06em;padding:0 14px 8px}
-.song{display:grid;grid-template-columns:18px 1fr;gap:6px;align-items:center;width:100%;border:0;border-left:3px solid transparent;background:transparent;color:#e6e6e6;text-align:left;padding:9px 12px 9px 11px}
+.song{display:grid;grid-template-columns:18px 1fr auto;gap:6px;align-items:center;width:100%;border:0;border-left:3px solid transparent;background:transparent;color:#e6e6e6;text-align:left;padding:9px 12px 9px 11px}
 .song:hover{background:#333}.song.cur{background:#3a3a3a;border-left-color:#ff2b2b}
 .song .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.song.done .tk{color:#7fbf7f}.song.done .nm{color:#999}
 main{padding:18px 26px;overflow:auto;display:flex;flex-direction:column;gap:14px}
@@ -146,7 +146,7 @@ function render() {
   const allT = region().trip.every(Boolean); $("trip").textContent = allT ? "✓ Triplet feel" : "Triplet feel"; $("trip").classList.toggle("go", allT); $("undo").disabled = !undo.length;
   if (document.activeElement !== $("note")) $("note").value = a.note || "";
   $("next").textContent = i === SONGS.length - 1 ? "Done ✓" : "Done, next song ▶";
-  $("songs").innerHTML = SONGS.map((x, k) => `<button class="song${k === i ? " cur" : ""}${A(x).done ? " done" : ""}" data-k="${k}"><span class="tk">${A(x).done ? "✓" : ""}</span><span class="nm">${esc(x.song.replace(/^[A-G][#b]?m? - [\d.]+ - /, ""))}</span></button>`).join("");
+  $("songs").innerHTML = SONGS.map((x, k) => `<button class="song${k === i ? " cur" : ""}${A(x).done ? " done" : ""}" data-k="${k}"><span class="tk">${A(x).done ? "✓" : ""}</span><span class="nm">${esc(x.song.replace(/^[A-G][#b]?m? - [\d.]+ - /, ""))}</span>${A(x).note ? '<span title="Has a note" style="color:#ffa529;margin-left:4px">✎</span>' : ""}</button>`).join("");
   draw();
 }
 function canvas(cv) { const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr; const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); return [g, W, H]; }
@@ -244,6 +244,7 @@ $("sl").onclick = () => grid(-1, 0); $("sr").onclick = () => grid(1, 0); $("fl")
 const pick = (id, key) => $(id).onclick = e => { const b = e.target.closest("button"); if (!b) return; setA({ [key]: A()[key] === b.dataset.v ? null : b.dataset.v }); render(); };
 pick("bb", "bb"); pick("kit", "kit"); pick("f1", "f1"); pick("f2", "f2");
 function go(n) { if (n < 0 || n >= SONGS.length) return; au.pause(); i = n; undo.length = 0; sel = null; hideMenu(); setSrc(); render(); }
+$("note").onchange = () => render();
 $("note").oninput = () => { st["g " + S_().song] = { ...A(), note: $("note").value }; clearTimeout($("note").t); $("note").t = setTimeout(store, 400); };
 $("prev").onclick = () => go(i - 1);
 $("next").onclick = () => { setA({ done: true }); const nx = SONGS.findIndex((x, k) => k > i && !A(x).done); if (nx >= 0) go(nx); else if (i < SONGS.length - 1) go(i + 1); else render(); };
