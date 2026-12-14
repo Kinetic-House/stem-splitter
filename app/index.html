@@ -3020,7 +3020,7 @@ const PUSH = (() => {
     24: (on) => on && answer(0), 25: (on) => on && answer(1), 26: (on) => on && answer(2), 27: (on) => on && answer(3),
     // the row above the screen: ÷2, ×2, Feel ◀, Feel ▶, Lock, WARP, Revert
 
-    106: (on) => on && S.song && toggleLock(S.song),
+    90: (on) => on && S.song && toggleLock(S.song),  // Andy 20:15: Lock moves to Fixed Length (left side); the screen button is free
     107: (on) => { if (!on || !S.warp) return; if (P.held.rec) { undoMark(); return warpAtPlayhead(false); } const k = nearestWarp(); if (k < 0) return;
       if (P.held.del) { if (S.warp.length <= 2 || S.warp[k][0] === 0) return toast('The One marker and the last two markers stay.'); undoMark(); S.warp = S.warp.filter((_, i) => i !== k); S.edit.markers = true; S.dirty = true; S.sel = 'cursor'; draw(); return; }
       S.sel = 'w' + k; draw(); updateHdr(); },
@@ -3155,7 +3155,7 @@ const PUSH = (() => {
       116: W_(false, song), 117: W_(false, song), 3: W_(false, song), 111: 20,
       20: C('#ffffff', song ? 'dim' : 'off'), 21: C('#ffffff', song ? 'dim' : 'off'),
       102: 0, 103: 0, 104: 0, 105: 0,  // Andy 18:39: ÷2 / ×2 / Feel ◀▶ freed (Tap Tempo does tempo + feel)
-      106: C('#ffffff', !song ? 'off' : isLocked() ? 'bright' : 'dim'),  // Lock: bright = locked
+      106: 0, 90: !song ? 0 : isLocked() ? 127 : 20,  // Lock on Fixed Length: bright = locked
       107: C('#ffe000', song ? 'dim' : 'off'),  // WARP yellow (Andy 23:44)
       108: C('#ff2b2b', song && (S.dirty || S.tf) ? 'dim' : 'off') };  // Revert: lit only when there's something to revert
     [24, 25, 26, 27].forEach((cc) => { btn[cc] = qOpen ? { st: 'blink', v: palIdx('#ffa529', false) } : C('#ffa529', 'off'); });  // answers blink while a question waits
