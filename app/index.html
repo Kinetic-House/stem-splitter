@@ -2981,7 +2981,7 @@ const PUSH = (() => {
     const g = regions().find((y) => y.id === x.id); if (!g) return; const id = setRegion(x.id, g.b0 + d, g.b1 + d); S.selRegion = id; S.selRange = [g.b0 + d, g.b1 + d]; redraw(); }
   const ACT = {
     48: (on) => { if (S.leave) { if (on) leaveAnswer('yes'); return; } if (on) { P.held.sel = true; P.selUsed = false; } else { P.held.sel = false; if (!P.selUsed && $('#nextbtn')) $('#nextbtn').click(); } },  // Select: tap = Confirm
-    85: (on) => { if (!on) return; if (S.playing) stop(); else { P.playFrom = S.cursor; play(); } },  // Play
+    85: (on) => { if (!on) return; if (P.gate != null && S.playing) { P.gate = null; return toast('Keeps playing: let go of the pad', 1200); }  /* Andy 19:21: Play while a part pad is held latches it */ if (S.playing) stop(); else { P.playFrom = S.cursor; play(); } },  // Play
     29: (on) => { if (!on) return; stop(); if (P.playFrom != null) { S.cursor = P.playFrom; draw(); updateHdr(); } },  // Stop Clip = Stop (back to where Play was pressed)
     86: (on) => { P.held.rec = on; }, 49: (on) => { P.held.shift = on; if (on && S.leave) { P.held.shift = false; leaveAnswer('no'); } }, 118: (on) => { P.held.del = on; }, 110: (on) => { P.held.dev = on; },
     119: (on) => on && undoStep(!P.held.shift),  /* Andy 18:42: Shift + Undo = redo */ 9: (on) => on && toggleClick(),
