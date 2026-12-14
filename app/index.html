@@ -159,7 +159,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #lsearch{display:flex;align-items:center;gap:4px;flex:0 1 200px;min-width:120px;background:#1e1e1e;border:1px solid #3a3a3a;border-radius:3px;padding:0 4px 0 6px;color:#8a8a8a;height:24px}
 #lsearch:focus-within{border-color:#bdbdbd;color:#ddd}#lsearch input{flex:1;min-width:0;background:none;border:0;color:#e6e6e6;font:12px system-ui;outline:none;height:22px}
 #lsearch input::-webkit-search-cancel-button{display:none}#lsearch button{background:none;border:0;color:#9a9a9a;cursor:pointer;font-size:11px;padding:0 2px}#lsearch button:hover{color:#fff}
-#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#333;border:1px solid #555;color:#eee;padding:8px 14px;border-radius:4px;display:none;z-index:50;max-width:80vw}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#333;border:1px solid #555;color:#eee;padding:8px 14px;border-radius:4px;display:none;z-index:50;max-width:80vw;pointer-events:none}#toast:has(button){pointer-events:auto}
 
 /* UI audit 2026-12-13 item 1: the title in full; the question sits only in the free space between the controls */
 #songbar .sbside.left{flex:0 1 auto;min-width:0}#songbar .sbside.right{flex:0 0 auto;min-width:0}
@@ -1684,7 +1684,7 @@ function setRegion(id, b0, b1) { if (id[0] === 'f') return 'f' + setFill(id.slic
     const bl = barLen(), a = Math.round(b0 / bl) * bl; ls[i] = { ...ls[i], b: a, bars: Math.max(1, Math.round((b1 - b0) / bl)) }; setLoops(ls); return id; } S.edit[id] = b0 == null ? null : [b0, b1]; S.dirty = true; return id; }
 /* rows for the bottom loop/fill bars: overlapping ones stack upward (same layout the drawing uses) */
 function regRows() { const rows = [], out = {}; for (const rg of regions().slice().sort((p, q) => p.b0 - q.b0)) { let row = rows.findIndex((end) => end <= rg.b0 + 1e-6); if (row < 0) { row = rows.length; rows.push(0); } rows[row] = rg.b1; out[rg.id] = row; } return out; }
-function regionAtY(x, w, y, h) { const row = Math.floor((h - y) / 20); if (row < 0) return null; const rr = regRows(), rs = regions().filter((g) => rr[g.id] === row); if (!rs.length) return null;
+function regionAtY(x, w, y, h) { const row = Math.floor((h - y) / 17); if (row < 0) return null; const rr = regRows(), rs = regions().filter((g) => rr[g.id] === row); if (!rs.length) return null;
   for (const g of rs) { const a = beatToX(g.b0, w), b = beatToX(g.b1, w); if (Math.abs(x - a) < 8) return [g, 0]; if (Math.abs(x - b) < 8) return [g, 1]; }
   for (const g of rs) { const a = beatToX(g.b0, w), b = beatToX(g.b1, w); if (x > a && x < b) return [g, 2]; } return null; }
 function regionAt(x, w) { const rs = regions(); for (const g of rs) { const a = beatToX(g.b0, w), b = beatToX(g.b1, w); if (Math.abs(x - a) < 6) return [g, 0]; if (Math.abs(x - b) < 6) return [g, 1]; }
@@ -2293,16 +2293,14 @@ function draw() {
   const m = Object.assign({}, S.info.mark || {}, S.edit);
   /* Andy 20:54: loops and fills are a BAR along the bottom (like Live's loop brace), start to end with the name inside;
      the full-height edge lines show only while picked or hovered. Overlapping ones stack upward. App guesses = outlined, yours = filled. */
-  { const rr = regRows(), RH = 20; for (const rg of regions()) { const a = beatToX(rg.b0, W), b = beatToX(rg.b1, W), row = rr[rg.id] || 0;
-    if (b < 0 || a > W) continue; const on = S.selRegion === rg.id, hv = S.hoverRg || '', y = H - RH * (row + 1);
-    /* Andy 21:02: just the bottom bar, no tint or full-height lines (picked = white outline) */
+  /* Andy 21:06: loops/fills look like the parts band (solid colour block, black 2 px edges, small bold black name), just at the bottom; app guesses dimmer + "?" */
+  { const rr = regRows(), RH = 16; for (const rg of regions()) { const a = beatToX(rg.b0, W), b = beatToX(rg.b1, W), row = rr[rg.id] || 0;
+    if (b < 0 || a > W) continue; const on = S.selRegion === rg.id, hv = S.hoverRg || '', y = H - RH * (row + 1) - row;
     const x0 = Math.max(a, 0), x1 = Math.min(b, W);
-    if (rg.guess) { g.globalAlpha = .4; g.fillStyle = rg.c; g.fillRect(x0, y + 1, x1 - x0, RH - 2); g.globalAlpha = 1; g.setLineDash([4, 3]); g.strokeRect(Math.round(a) + .5, y + 1.5, Math.max(1, b - a - 1), RH - 3); g.setLineDash([]); }
-    else { g.fillStyle = rg.c; g.fillRect(x0, y + 1, x1 - x0, RH - 2); }
-    for (const [hx, ed] of [[Math.round(a), 0], [Math.round(b) - 4, 1]]) { const lit = on || hv === rg.id + ':' + ed; g.fillStyle = lit ? '#fff' : rg.c; g.fillRect(hx, y - 2, 4, RH + 1); }  /* edge handles: drag to resize (white under the mouse) */
+    g.globalAlpha = rg.guess ? .6 : 1; g.fillStyle = rg.c; g.fillRect(x0, y, x1 - x0, RH); g.globalAlpha = 1;
+    for (const [hx, ed] of [[Math.round(a), 0], [Math.round(b) - 2, 1]]) { const lit = on || hv === rg.id + ':' + ed; g.fillStyle = lit ? '#fff' : '#111'; g.fillRect(hx, y, 2, RH); }  /* edges: black like part starts, white under the mouse */
     if (on) { g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.strokeRect(Math.round(a) + .75, y + .75, Math.max(1, b - a - 1.5), RH - 1.5); g.lineWidth = 1; }
-    g.save(); g.beginPath(); g.rect(x0, y, x1 - x0, RH); g.clip(); g.font = '700 12px system-ui'; const hx = /^#([0-9a-f]{6})$/i.test(rg.c) ? rg.c.slice(1) : 'cccccc', lum = (0.299 * parseInt(hx.slice(0, 2), 16) + 0.587 * parseInt(hx.slice(2, 4), 16) + 0.114 * parseInt(hx.slice(4, 6), 16)) / 255;
-    g.fillStyle = rg.guess || lum < 0.55 ? '#fff' : '#111'; g.fillText(rg.label + (rg.guess ? ' ?' : ''), x0 + 7, y + RH - 6);  /* Andy 21:04: easier to read: white on dark/outlined bars, black on bright */ g.restore(); } }
+    g.save(); g.beginPath(); g.rect(x0, y, x1 - x0, RH); g.clip(); g.font = '600 10px system-ui'; g.fillStyle = '#111'; g.fillText(rg.label + (rg.guess ? ' ?' : ''), x0 + 6, y + 11.5); g.restore(); } }
   { const rt = restartT() ?? (S.q && S.q.rel === S.song && S.q.topic === 'restart' && !S.q.answered ? S.q.restart : null);  // ADR 0078: pink Restart marker
     if (rt != null) { const x = Math.round(beatToX(Math.round(beatAt(rt)), W)) + .5, guess = restartT() == null; if (x > -10 && x < W + 10) {
       g.strokeStyle = '#ff6fb5'; if (guess) g.setLineDash([3, 3]); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); g.setLineDash([]);
