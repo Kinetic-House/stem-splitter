@@ -636,7 +636,7 @@ Object.assign(START_TYPES, START_MORE); Object.assign(FEELS, FEEL_MORE);
 const moreHead = '<div class="ctxh" style="border-top:1px solid #444;margin-top:4px;padding-top:6px">More (a label for now; it helps teach a finder)</div>';
 function typeBtn(rel) { const x = trayOf(rel), t = x && x.opening; if (!t || !START_TYPES[t]) return '';
   return `<span style="position:relative;display:inline-flex"><button class="tb q" id="typebtn" title="How the song starts (sets which lesson its markers teach). Click if it's wrong">${START_TYPES[t]}</button></span>`; }
-function feelBtn(rel) { const x = trayOf(rel), f = (x && x.feel) || (x && x.st === 'done' ? '' : null); if (f === null) return '';
+function feelBtn(rel) { return ''; /* Andy 18:42: the feel lives in the Tempo + feel button */ const x = trayOf(rel), f = (x && x.feel) || (x && x.st === 'done' ? '' : null); if (f === null) return '';
   return `<span class="mut" style="margin:0 2px">·</span><button class="tb q" id="feelbtn" title="The feel the grid is set up for. Click if it's wrong (No beat: an interlude, everything starts at the first sound)">${FEELS[f] || 'Feel?'}</button>`; }
 async function pickFeel(b) { const x = trayOf(S.song), cur = x && x.feel, m = $('#ctx');
   m.innerHTML = '<div class="ctxh">What\'s the feel?</div>' + Object.entries(FEELS).map(([k, l]) => (k === Object.keys(FEEL_MORE)[0] ? moreHead : '') + `<button data-fe="${k}">${k === cur ? '✓ ' : ''}${esc(k === 'nobeat' ? 'No beat: start everything at the first sound' : l)}</button>`).join('');
@@ -1473,7 +1473,7 @@ addEventListener('keydown', (e) => { if (!S.leave) return; const k = e.key === '
 async function openSong(rel, keepView, force) {
   if (!force && S.dirty && S.song && rel !== S.song && S.info && !isLocked()) return leaveAsk(rel);
   stop(); if (S.pv) pvStop();  // a library preview never keeps playing under the opened song
-  S.song = rel; S.keyOpen = false; S.keyShut = false; S.selRange = null; S.edit = {}; S.dispPts = null; S.clip = 'ful'; S.dirty = false; S.undo = []; S.redo = []; renderFiles(); renderTray();
+  clearTimeout(S.tfT); S.tf = null; S.tfOrig = null; S.tfTrip = null; S.tfMeter = null; S.song = rel; S.keyOpen = false; S.keyShut = false; S.selRange = null; S.edit = {}; S.dispPts = null; S.clip = 'ful'; S.dirty = false; S.undo = []; S.redo = []; renderFiles(); renderTray();
   setLibSel(rel);  // audit 2026-12-13: the library selection follows the opened song, so L locks the song you see
   { const tr = $('#track'); if (tr.querySelector('#cv')) tr.classList.add('loading'); else tr.innerHTML = '<div class="empty">Loading the song…</div>'; }
   try {
@@ -1551,7 +1551,7 @@ function buildTrack() {
     <span class="grp">
       ${i.key ? `<span style="position:relative;display:inline-flex">${keypop}<button class="tb q ${keyAsk && !S.keyShut ? 'on' : ''}" id="keybtn" title="${kc ? 'Key used in names and tags. Click to see the key check and change it' : 'Key from Mixed In Key (no key check yet)'}" ${kc ? '' : 'disabled'}>${esc(i.key)}${mk.key_by_andy ? ' ✓' : ''}</button></span>` : ''}
       <span id="tempotxt" class="mut"></span>
-      <span class="seg"><button class="tb q" id="halfbtn" title="Re-grid at half the tempo" aria-label="Half tempo">÷2</button><button class="tb q" id="dblbtn" title="Re-grid at twice the tempo (every beat stays, one added between)" aria-label="Double tempo">×2</button></span>
+      <span class="seg"><button class="tb q" id="tfprev" title="Previous tempo + feel option" aria-label="Previous option">◀</button><button class="tb q" id="tfbtn" title="Tempo + feel: how this song counts. Click for every option; ◀ ▶ step through the likely ones. A new pick is tried on (grid redraws in a moment); Confirm keeps it, Revert goes back">–</button><button class="tb q" id="tfnext" title="Next tempo + feel option" aria-label="Next option">▶</button><button class="tb q" id="tftap" title="Tap the beat (or T, 4+ taps): the closest tempo is tried on">Tap</button></span>
       <span class="sep"></span>
       <span id="spantxt" class="mut"></span>
     </span>
@@ -1653,7 +1653,7 @@ const SEC_BOX = [['secA', 'loop1'], ['secB', 'loop2']];
 const FILL_NAMES = { 1: 'fill1', 2: 'fill2', 3: 'fill3', 4: 'fill4', off: 'fill16' };
 const fillTag = (k) => (S.info && S.info.fill_names || FILL_NAMES)[k] || 'fill';
 const fillKind = (b0) => { const bl = barLen(), j = ((Math.round(bpos(b0) * 4) % (bl * 4)) + bl * 4) % (bl * 4); return j % 4 === 0 ? String(j / 4 + 1) : 'off'; };
-function barLen() { return (S.info && S.info.mark && S.info.mark.meter === '3') ? 3 : 4; }
+function barLen() { if (S.tfMeter) return S.tfMeter; return (S.info && S.info.mark && S.info.mark.meter === '3') ? 3 : 4; }
 const fillsNew = () => !!(S.info && S.info.fill_names);  // a server without ADR 0076 keeps the one Fill box
 function fillsNow() { const m = M(); if (!fillsNew()) return m.fill ? [{ kind: fillKind(beatAt(+m.fill[0])), t: m.fill, by: m.fill_how === 'fill finder' && !('fill' in S.edit) ? 'app' : 'andy' }] : []; if (m.fills) return m.fills; const p = S.pred && S.pred.rel === S.song ? S.pred.fills : null; return (p || []).map((f) => Object.assign({}, f, { by: 'app' })); }
 function regions() {
@@ -1705,6 +1705,10 @@ async function onSongbar(e) {
   if (b.id === 'savemenu') { const c = $('#chglist'), o = !c.classList.contains('open'); c.classList.toggle('open', o); b.setAttribute('aria-expanded', o); return; }
   if (b.id === 'zfit') { if (S.zoomDragged) { S.zoomDragged = false; return; } S.zoomStack = (S.zoomStack || []).concat([[S.p0, S.span]]);
     if (S.selRange) zoomTo(S.selRange[0], S.selRange[1] - S.selRange[0]); else { const a = beatAt(0), z = beatAt(S.full.dur); zoomTo(a, z - a); } }
+  if (b.id === 'tfbtn') return tfMenu(b);
+  if (b.id === 'tfprev') return tfStep(-1);
+  if (b.id === 'tfnext') return tfStep(1);
+  if (b.id === 'tftap') return tfTap();
   if (b.id === 'halfbtn') { S.edit.half = true; S.edit.regrid = true; S.dirty = true; toast('Half time: Save song to re-grid.'); updateHdr(); }
   if (b.id === 'dblbtn') { if (S.edit.half === true) { delete S.edit.half; delete S.edit.regrid; S.dirty = Object.keys(S.edit).length > 0; toast('÷2 cancelled.'); } else { S.edit.double = true; S.edit.regrid = true; S.dirty = true; toast('Double tempo: Confirm or Save to re-grid at twice the tempo. Your markers keep their times.', 5000); } updateHdr(); }  // Andy 08:20: a real ×2
 }
@@ -2210,6 +2214,7 @@ function updateHdr() {
   const has = S.selRange && S.sel === 'cursor';
   sb.textContent = has ? '' : sel;
   $('#tempotxt').textContent = tempoNow().toFixed(2) + ' BPM' + (S.edit.half ? ' → ½ on save' : S.edit.half === false ? ' → ×1 on save' : '');
+  { const t = $('#tfbtn'); if (t) { const o = tfCur(); t.textContent = tfLabel(o) + (S.tf ? ' ?' : ''); t.classList.toggle('on', !!S.tf); } }
   // one readout (Andy 2026-12-11): the selection's length in beats when there is one, else how much is in view
   const st = $('#spantxt');
   if (has) {
@@ -2731,10 +2736,51 @@ function confirmSave() { const ch = changeList(); if (S.song && ch.length && con
 addEventListener('click', async (ev) => { const b = ev.target.closest('#teachbtn'); if (!b || !S.song) return; const on = !(S.tune && (S.tune.teach || []).includes(S.song)); S.tune = await api('/api/tuning/teach', { rel: S.song, on }); b.classList.toggle('on', on); S.guesses = null; buildTrack(); draw();
     toast(on ? 'Teaching song: place The One, Intro, Starts and Fill by hand, then Save. The Beat finder scores its numbers against it.' : 'No longer a teaching song.', 6000); if ($('#tuner').style.display === 'block') openTuner(); });
 addEventListener('click', (ev) => { if (ev.target.closest('#revertbtn')) revertSong(); });
-function revertSong() { if (S.song && confirm('Throw away the unsaved changes to this song?')) { S.dirty = false; openSong(S.song, true); } };
+// ---------- Tempo + feel (Andy 2026-12-13 18:29-18:42, tempo-feel-unify) ----------
+// One control for ÷2 / ×2 and the feel. Picking an option TRIES IT ON: the name shows at once (amber, "?"), ~1.5 s after the
+// last pick the grid redraws that way and plays from The One. Confirm (Push Select) keeps it, Revert goes back. Nothing saved before.
+const TF_FEELS = ['straight', 'swung', 'slow128', 'in3', 'live'];
+function tfRaw() { if (!S.tfOrig) return tempoNow(); const w = S.warp; S.warp = S.tfOrig; const t = tempoNow(); S.warp = w; return t; }  // the tempo before any try-on
+function tfBase() { const x = trayOf(S.song); return { mult: S.edit.half ? 0.5 : S.edit.double ? 2 : 1, feel: (x && TF_FEELS.includes(x.feel) && x.feel) || 'straight' }; }
+function tfCur() { return S.tf || tfBase(); }
+const tfSame = (a, b) => a && b && a.mult === b.mult && a.feel === b.feel;
+function tfLabel(o) { const bpm = tfRaw() / (S.edit.half ? 0.5 : S.edit.double ? 2 : 1) * o.mult; return `${Math.round(bpm)} · ${FEELS[o.feel] || o.feel}`; }
+function tfList() {  // the likely ones, best first (scan's pick, its other tempo, the other swing, slow 12/8 when slow enough)
+  const b = tfBase(), raw = tfRaw() / b.mult, q = S.q && S.q.rel === S.song && S.q.topic === 'tempo' ? S.q : null, out = [b];
+  const alt = q ? (q.alt === 'half' ? 0.5 : 2) : raw >= 100 ? 0.5 : 2; out.push({ mult: alt, feel: b.feel });
+  out.push({ mult: b.mult, feel: b.feel === 'swung' ? 'straight' : 'swung' });
+  const slow = [b.mult, alt].find((m) => raw * m >= 45 && raw * m <= 85); if (slow != null) out.push({ mult: slow, feel: 'slow128' });
+  return out.filter((o, i) => out.findIndex((y) => tfSame(y, o)) === i); }
+function tfPick(o) { S.tf = tfSame(o, tfBase()) ? null : o; updateHdr(); if (typeof PUSH !== 'undefined') PUSH.leds();
+  toast((S.tf ? 'Trying ' : 'Back to ') + tfLabel(o) + (S.tf ? ' · Confirm keeps it, Revert goes back' : ''), 2500); clearTimeout(S.tfT); S.tfT = setTimeout(tfPreview, 1500); }
+function tfStep(d) { if (!S.info) return; const l = tfList(), i = l.findIndex((o) => tfSame(o, tfCur())); tfPick(l[((i < 0 ? 0 : i) + d + l.length) % l.length]); }
+function tfUndoView() { if (S.tfOrig) { S.warp = S.tfOrig; S.tfOrig = null; } if (S.tfTrip != null) { S.triplet = S.tfTrip; S.tfTrip = null; } S.tfMeter = null; }
+function tfPreview() { if (!S.info || !S.warp) return; tfUndoView(); const o = S.tf;
+  if (o) { const k = o.mult / tfBase().mult; if (k !== 1) { S.tfOrig = S.warp; S.warp = S.warp.map((m) => [Math.round(m[0] * k * 1000) / 1000, m[1]]); }
+    S.tfTrip = S.triplet; S.triplet = o.feel === 'slow128'; S.tfMeter = o.feel === 'in3' ? 3 : null; }
+  buildTrack(); draw(); updateHdr(); if (o) play(null, secAt(0)); }
+function tfClear() { clearTimeout(S.tfT); S.tf = null; tfUndoView(); }
+async function tfKeep() { const o = S.tf; if (!o) return; const b = tfBase(); tfClear();  // the try-on becomes real edits; the grid is rebuilt by the save
+  if (o.mult !== b.mult) { delete S.edit.half; delete S.edit.double; if (o.mult === 0.5) S.edit.half = true; else if (o.mult === 2) S.edit.double = true; S.edit.regrid = true; S.dirty = true; }
+  if (o.feel !== b.feel) { const x = trayOf(S.song); try { await api('/api/song/feel', { rel: S.song, feel: o.feel }); if (x) x.feel = o.feel; S.dirty = true; } catch (y) { toast(y.message); } } }
+function tfMenu(b) { const m = $('#ctx'), cur = tfCur(), l = tfList(), all = [];
+  for (const mu of [0.5, 1, 2]) for (const f of TF_FEELS) { const o = { mult: mu * tfBase().mult, feel: f }; if (!l.some((y) => tfSame(y, o)) && !all.some((y) => tfSame(y, o))) all.push(o); }
+  const row = (o) => `<button data-tf="${o.mult}|${o.feel}">${tfSame(o, cur) ? '✓ ' : ''}${esc(tfLabel(o))}${tfSame(o, tfBase()) ? ' <span class="mut">now</span>' : ''}</button>`;
+  m.innerHTML = '<div class="ctxh">How does this song count? (tried on, Confirm keeps it)</div>' + l.map(row).join('') + '<div class="ctxh" style="border-top:1px solid #444;margin-top:4px;padding-top:6px">More</div>' + all.map(row).join('');
+  const r = b.getBoundingClientRect(); m.style.left = r.left + 'px'; m.style.top = r.bottom + 4 + 'px'; m.style.display = 'block';
+  m.onclick = (e) => { const t = e.target.closest('[data-tf]'); if (!t) return; m.style.display = 'none'; m.onclick = null; const [mu, f] = t.dataset.tf.split('|'); tfPick({ mult: +mu, feel: f }); }; }
+let tfTaps = [];
+function tfTap() { if (!S.info) return; const t = performance.now(); tfTaps = tfTaps.filter((x) => t - x < 3000).concat([t]); if (tfTaps.length < 4) return toast(`Tap ${tfTaps.length}…`, 800);
+  const bpm = 60000 / ((tfTaps[tfTaps.length - 1] - tfTaps[0]) / (tfTaps.length - 1)), b = tfBase(), raw = tfRaw() / b.mult;
+  const mult = [0.5, 1, 2].map((m) => m * b.mult).filter((m) => m >= 0.5 && m <= 2).sort((p, q) => Math.abs(Math.log(bpm / (raw * p))) - Math.abs(Math.log(bpm / (raw * q))))[0];
+  if (tfSame({ mult, feel: tfCur().feel }, tfCur())) return toast(`Tapped ${bpm.toFixed(0)} BPM: matches ${tfLabel(tfCur())}`, 2500);
+  tfPick({ mult, feel: tfCur().feel }); }
+addEventListener('keydown', (e) => { if (e.key !== 't' || e.metaKey || e.ctrlKey || e.altKey || !S.info || e.target.matches('input,select,textarea')) return; e.preventDefault(); tfTap(); });
+function revertSong() { if (S.tf) { tfClear(); buildTrack(); draw(); updateHdr(); if (typeof PUSH !== 'undefined') PUSH.leds(); return toast('Back to ' + tfLabel(tfBase())); } if (S.song && confirm('Throw away the unsaved changes to this song?')) { S.dirty = false; openSong(S.song, true); } };
 addEventListener('click', (ev) => { if (ev.target.closest('#savebtn')) confirmSave(); });
 document.addEventListener('click', async (e) => {
   const btn = e.target.closest('#nextbtn'); if (!btn || !S.song) return;
+  if (S.tf) await tfKeep();  // Andy 18:40: Confirm (Push Select) keeps a tried-on tempo + feel
   const cur = S.song, wasCheck = isCheckSong(cur), name = (rel) => { const d = (S.lib || []).find((y) => y.rel === rel); return d && d.artist ? `${d.artist} – ${d.title}` : qName(rel); };
   // Andy 07:23: Confirm shows it's working (Saving… → ✓ Confirmed), ticks the tray, then opens the next song with a line saying so
   // Andy 07:34: tick at once, save in the background, open the next song straight away
@@ -2946,7 +2992,8 @@ const PUSH = (() => {
     63: (on) => { if (on && P.held.one) return moveOne(+(P.held.shift ? 1 : barLen())); if (on && P.held.pick) return movePick(+(P.held.shift ? 1 : barLen())); if (on) { S.cursor = at() + (P.held.shift ? 1 : barLen());  /* Andy 18:15: Shift + Page = a beat */ if (S.playing) play(null, secAt(S.cursor)); draw(); updateHdr(); } },
     55: (on) => { if (!on) return; const o = ((S.qs && S.qs.order) || []), i = o.indexOf(S.song); goSong(o[i > 0 ? i - 1 : 0]); },
     54: (on) => { if (!on) return; const o = ((S.qs && S.qs.order) || []), i = o.indexOf(S.song); goSong(o[i + 1] || o[0]); },
-    3: (on) => { if (!on) return; const t = performance.now(); P.taps = (P.taps || []).filter((x) => t - x < 3000).concat([t]); if (P.taps.length < 4) return;
+    3: (on) => { if (!on) return; return P.held.shift ? tfStep(1) : tfTap();  // Andy 18:38: Tap Tempo = tap; Shift + Tap = next tempo + feel option
+      const t = performance.now(); P.taps = (P.taps || []).filter((x) => t - x < 3000).concat([t]); if (P.taps.length < 4) return;
       const d = (P.taps[P.taps.length - 1] - P.taps[0]) / (P.taps.length - 1), bpm = 60000 / d, song = S.info && S.info.bpm; const r = song ? bpm / song : 1;
       toast(`Tapped ${bpm.toFixed(1)} BPM${song ? ` · song ${(+song).toFixed(1)}${r > 1.6 ? ' · try ×2' : r < 0.65 ? ' · try ÷2' : ''}` : ''}`, 3000); },
     116: (on) => on && quantizeMarkers(),
@@ -2962,8 +3009,8 @@ const PUSH = (() => {
       P.held.pick = false; if (P.pickUsed) return; const pb = pickupBeat(); if (pb == null) return toast('No Pickup on this song: Record + Pickup sets one at the playhead.'); playFrom(pb); },
     24: (on) => on && answer(0), 25: (on) => on && answer(1), 26: (on) => on && answer(2), 27: (on) => on && answer(3),
     // the row above the screen: ÷2, ×2, Feel ◀, Feel ▶, Lock, WARP, Revert
-    102: (on) => on && $('#halfbtn') && $('#halfbtn').click(), 103: (on) => on && $('#dblbtn') && $('#dblbtn').click(),
-    104: (on) => on && feelStep(-1), 105: (on) => on && feelStep(1), 106: (on) => on && S.song && toggleLock(S.song),
+
+    106: (on) => on && S.song && toggleLock(S.song),
     107: (on) => { if (!on || !S.warp) return; if (P.held.rec) { undoMark(); return warpAtPlayhead(false); } const k = nearestWarp(); if (k < 0) return;
       if (P.held.del) { if (S.warp.length <= 2 || S.warp[k][0] === 0) return toast('The One marker and the last two markers stay.'); undoMark(); S.warp = S.warp.filter((_, i) => i !== k); S.edit.markers = true; S.dirty = true; S.sel = 'cursor'; draw(); return; }
       S.sel = 'w' + k; draw(); updateHdr(); },
@@ -3045,15 +3092,15 @@ const PUSH = (() => {
       85: C(S.playing ? '#ffe000' : '#ffffff', song ? 'bright' : 'off'),  // Play: white when stopped, yellow while playing
       86: C(held.rec ? '#ff2b2b' : '#ffffff', !song ? 'off' : held.rec ? 'bright' : 'dim'),  // Record: white, red while held
       29: W_(false, song), 28: W_(false, song), 9: W_(!!S.click, song), 118: W_(held.del, song), 49: S.leave ? { st: 'blink', v: 127 } : W_(held.shift), 110: W_(held.dev, song),
-      48: canConfirm || S.leave ? { st: 'blink', v: 127 } : W_(false, song),  // Select = Confirm: blinks when there's something to confirm
+      48: canConfirm || S.leave || S.tf ? { st: 'blink', v: 127 } : W_(false, song),  // Select = Confirm: blinks when there's something to confirm
       119: W_(false, song && ((S.undo && S.undo.length) || S.dirty)),
       44: W_(false, song), 45: W_(false, song), 46: 20, 47: 20, 62: W_(false, song), 63: W_(false, song), 54: 20, 55: 20,
       116: W_(false, song), 117: W_(false, song), 3: W_(false, song), 111: 20,
       20: C('#ffffff', song ? 'dim' : 'off'), 21: C('#ffffff', song ? 'dim' : 'off'),
-      102: C('#00b4ff', song ? 'dim' : 'off'), 103: C('#00b4ff', song ? 'dim' : 'off'), 104: C('#00b4ff', song ? 'dim' : 'off'), 105: C('#00b4ff', song ? 'dim' : 'off'),
+      102: 0, 103: 0, 104: 0, 105: 0,  // Andy 18:39: ÷2 / ×2 / Feel ◀▶ freed (Tap Tempo does tempo + feel)
       106: C('#ffffff', !song ? 'off' : isLocked() ? 'bright' : 'dim'),  // Lock: bright = locked
       107: C('#ffe000', song ? 'dim' : 'off'),  // WARP yellow (Andy 23:44)
-      108: C('#ff2b2b', song && S.dirty ? 'dim' : 'off') };  // Revert: lit only when there's something to revert
+      108: C('#ff2b2b', song && (S.dirty || S.tf) ? 'dim' : 'off') };  // Revert: lit only when there's something to revert
     [24, 25, 26, 27].forEach((cc) => { btn[cc] = qOpen ? { st: 'blink', v: palIdx('#ffa529', false) } : C('#ffa529', 'off'); });  // answers blink while a question waits
     if (P.palDirty) { P.out.send([0xf0, 0x00, 0x21, 0x1d, 0x01, 0x01, 0x05, 0xf7]); P.palDirty = false; }
     for (const [cc, b] of Object.entries(btn)) { const x = typeof b === 'number' ? { st: 'set', v: b } : b, key = x.st + x.v; if (sent['c' + cc] === key) continue; sent['c' + cc] = key;
