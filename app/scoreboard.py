@@ -292,25 +292,34 @@ def _intro_finders(s, b, d, t):
         out["parts"] = float(ip["t"]) if ip and "t" in ip else None
     except Exception:  # noqa: BLE001
         out["parts"] = None
+    import rules14 as R14
+    out["rules 14 Dec"] = R14.intro(s, b, one)
+    out["rules 14 Dec, first hit"] = R14.intro(s, b, one, first_hit=True)
     return out
 
 
 def _pickup_finders(s, b, d, t):
     up = E.pickup_spot(s, b, t["one"])  # leads into The One, as the batch does (_auto_pickup)
-    return {"today": up[0] if up else None, "only when off": E.pickup_if_off(s, b, t["one"])}
+    return {"today": up[0] if up else None, "rules 14 Dec": E.pickup_if_off(s, b, t["one"])}
 
 
 def _parts_finders(s, b, d, t):
     import parts as PT
     P = PT.find(s, b, t["one"], section_t=t.get("next_t"), intro_t=t.get("intro_t"))
     N = E.bar_len(s)
-    return {"today": [{"b": float(p["rel_bar"] * N), "name": p["name"]} for p in P]}
+    import rules14 as R14
+    P14 = R14.find_parts(s, b, t["one"], intro_t=t.get("intro_t"))
+    return {"today": [{"b": float(p["rel_bar"] * N), "name": p["name"]} for p in P],
+            "rules 14 Dec": [{"b": float(p["rel_bar"] * N), "name": p["name"]} for p in P14]}
 
 
 def _fills_finders(s, b, d, t):
     import fills as FL
     got = FL.find(s, b, d, t["one"], pickup_t=t.get("pickup_t"), part_starts=E.part_times(s))
-    return {"today": [float(x["t"][0]) for x in got]}
+    import rules14 as R14
+    P14 = R14.find_parts(s, b, t["one"], intro_t=t.get("intro_t"))
+    return {"today": [float(x["t"][0]) for x in got],
+            "rules 14 Dec": R14.fills(s, b, d, t["one"], [p["t"] for p in P14], pickup_t=t.get("pickup_t"))}
 
 
 def _loops_finders(s, b, d, t):
@@ -333,6 +342,8 @@ def _loops_finders(s, b, d, t):
         out["learned"] = [float(r["a"][0])] + ([float(r["b"][0])] if r.get("b") else []) if r.get("sure") else []
     except Exception:  # noqa: BLE001
         out["learned"] = []
+    import rules14 as R14
+    out["rules 14 Dec"] = R14.loops(s, b, t["one"], R14.find_parts(s, b, t["one"]))
     return out
 
 

@@ -34,6 +34,9 @@ MIN_BARS, MAX_BARS, WINDOW = 4, 32, 16  # Dec 13 lab: 2-bar parts over-cut (88 o
 ODD_RULE = True  # an odd part length only where something clearly changes (a bar-count preference; see tools/next_board.py)
 SUNG = 0.3   # vocal level (of its own groove level) that counts as singing in a bar
 ALIKE = 0.92  # two parts sound alike at this similarity (drum pattern + chords + level shape)
+# lab switches for Andy's 14 Dec rules (rules14.py turns them off for its own run; the app keeps them on)
+SHORT_JOINS = True  # 4 bars or less without vocals take the name of the part before
+POST_SPLIT = True   # a chorus that isn't 4, 8 or 16 bars gives its spare bars to a Post
 
 
 def _db(x):
@@ -274,7 +277,7 @@ def name(B: dict, st: list, intro_bar: int | None = None) -> list:
                     names[i] = "Post-chorus"
                 else:
                     names[i] = "Verse"
-            elif L <= 4 and i > 0:
+            elif L <= 4 and i > 0 and SHORT_JOINS:
                 names[i] = names[i - 1]  # 4 bars or less without vocals stays part of its neighbour
             elif en[i] < med - 6:
                 names[i] = "Breakdown"
@@ -303,7 +306,7 @@ def name(B: dict, st: list, intro_bar: int | None = None) -> list:
     fixed = []
     for p in parts:
         L = p["end"] - p["bar"]
-        if p["name"] == "Chorus" and L not in (4, 8, 16):
+        if POST_SPLIT and p["name"] == "Chorus" and L not in (4, 8, 16):
             core = max((c for c in (4, 8, 16) if c < L), default=None)
             if core and L - core <= 4:
                 fixed += [{**p, "end": p["bar"] + core}, {"bar": p["bar"] + core, "end": p["end"], "name": "Post-chorus"}]
