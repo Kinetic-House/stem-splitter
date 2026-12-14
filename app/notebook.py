@@ -271,7 +271,7 @@ def read(song: Path) -> dict:
     if not sid:
         return {}
     with _LOCK:
-        return copy.deepcopy(_load(sid)["marks"])
+        return normalize(copy.deepcopy(_load(sid)["marks"]))  # old names read the new way (nothing on disk changes)
 
 
 def doc(song: Path) -> dict | None:
@@ -279,7 +279,11 @@ def doc(song: Path) -> dict | None:
     if not sid:
         return None
     with _LOCK:
-        return copy.deepcopy(_load(sid)) if _doc_file(sid).exists() or sid in _DOCS else None
+        if not (_doc_file(sid).exists() or sid in _DOCS):
+            return None
+        d = copy.deepcopy(_load(sid))
+        d["marks"] = normalize(d.get("marks") or {})
+        return d
 
 
 def _open_for_write(song: Path) -> dict:

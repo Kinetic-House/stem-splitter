@@ -2327,7 +2327,8 @@ def _rename_outros(s: Path, m: dict) -> list:
         z = int(B["drop"] + round(float(ps[i + 1]["b"]) / N)) if B and i + 1 < len(ps) else (len(vox) if vox is not None else 0)
         sung = vox is not None and z > a and float((vox[max(0, a):z] >= PT.SUNG).mean()) >= 0.5
         p["name"] = "Chorus" if sung else "Instrumental"
-    save_mark(s, parts=ps)
+    with LOCK:
+        _nb().update(s, by="app", why="parts: old Outro renamed", parts=ps)
     return ps
 
 
