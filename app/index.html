@@ -1735,8 +1735,10 @@ function buildTrack() {
   cv.addEventListener('contextmenu', onWaveMenu);
   cv.addEventListener('wheel', onWheel, { passive: false });
   $('#partsband').addEventListener('contextmenu', (e) => { e.preventDefault(); const at = xToBeat(e.clientX, $('#partsband')); showCtx(partMenuItems(at).filter((x, j, a) => x || (j && a[j - 1])), e); });
-  $('#partsband').addEventListener('click', (e) => { const sc = e.target.closest('.si[data-st]'); if (sc) { e.stopPropagation(); return toggleStemStart(sc.dataset.st, sc.dataset.pl); } const el = e.target.closest('.pt'); if (!el || Date.now() - (S.ptDragAt || 0) < 300) return; const p = partsNow()[+el.dataset.pi]; if (!p) return; S.sel = 'part'; S.selPart = +el.dataset.pi; S.cursor = p.b; if (S.playing) play(); draw(); updateHdr(); });
-  $('#partsband').addEventListener('pointerdown', onPartsDown); $('#partsband').addEventListener('pointermove', onPartsHover); $('#partsband').addEventListener('dblclick', onPartsDbl);
+  $('#partsband').addEventListener('click', (e) => { const sc = e.target.closest('.si[data-st]'); if (sc) { e.stopPropagation(); return toggleStemStart(sc.dataset.st, sc.dataset.pl); } const lc = S.ptLastClick, now = Date.now(); S.ptLastClick = { t: now, x: e.clientX };  // the first click re-renders the band, so Chrome never sends dblclick: count it here
+    if (lc && now - lc.t < 400 && Math.abs(e.clientX - lc.x) < 6 && now - (S.ptDragAt || 0) > 400) { S.ptLastClick = null; return onPartsDbl(e); }
+    const el = e.target.closest('.pt'); if (!el || Date.now() - (S.ptDragAt || 0) < 300) return; const p = partsNow()[+el.dataset.pi]; if (!p) return; S.sel = 'part'; S.selPart = +el.dataset.pi; S.cursor = p.b; if (S.playing) play(); draw(); updateHdr(); });
+  $('#partsband').addEventListener('pointerdown', onPartsDown); $('#partsband').addEventListener('pointermove', onPartsHover);
   $('#ruler').addEventListener('pointerdown', (e) => {
     const ru = $('#ruler'), r0 = ru.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY, p0 = S.p0, sp0 = S.span, f = (x0 - r0.left) / r0.width, anchor = p0 + f * sp0; let moved = false;
     ru.setPointerCapture(e.pointerId);
