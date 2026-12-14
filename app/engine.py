@@ -4120,6 +4120,8 @@ def _parts_on(s, beats):
 
 
 VERSE1 = {"vox_on": 0.4, "vox_hits": 3, "part_on": 0.4, "steady": 0.75, "bars": 8, "pulse_rise": 1.3, "pulse_share": 0.5}
+if os.environ.get("STEMAPP_VERSE1"):  # lab runs only: try other numbers on a frozen copy, e.g. '{"bars": 4}'
+    VERSE1.update(json.loads(os.environ["STEMAPP_VERSE1"]))
 VERSE1_IN = None  # every folder (Andy 07:45 card "Every folder"); a tuple of path words would limit it, e.g. ("New R&B", "Hip Hop")
 
 
@@ -4135,6 +4137,17 @@ def _pulse_share(f, beats, k, n, band):
         before = float(e[f0 - half:f0 - 1].mean()) or 1e-9
         hits += float(e[f0 - 2:f0 + 6].max()) / before >= VERSE1["pulse_rise"]
     return hits / max(1, min(n, len(beats) - 1 - k))
+
+
+def _steady_drums(L, k, n, V) -> bool:
+    """Do the drums keep time through beats k..k+n? Counted per BAR: a bar keeps time when the kick or the snare
+    hits in it and the kit is up for at least half of it. (Counted per beat, a kick on 1 and 3 is only half the
+    beats and could never reach the 3-in-4 that "steady" asks for, so the rule never fired on that groove.)"""
+    import numpy as np
+    on = V["part_on"]
+    bars = [slice(k + 4 * j, k + 4 * j + 4) for j in range(n // 4)]
+    ok = [bool(((L["kick"][s] >= on) | (L["snare"][s] >= on)).any() and (L["drm"][s] >= on).mean() >= 0.5) for s in bars]
+    return bool(ok) and float(np.mean(ok)) >= V["steady"]
 
 
 def verse1_drop(song, beats, downs, t):
@@ -4158,7 +4171,7 @@ def verse1_drop(song, beats, downs, t):
     if v1 is None or kf - v1 < N or v1 + N > n:
         return None
     L = _beat_levels(song, b)
-    if (L["kick"][v1:v1 + N] >= V["part_on"]).mean() >= V["steady"]:
+    if _steady_drums(L, v1, N, V):
         return float(b[v1])  # steady drums under verse 1
     for key, tag, band in (("bass", "ton", (20, 150)), ("other", "ton", (150, 8000))):
         f = stem_path(song, tag)

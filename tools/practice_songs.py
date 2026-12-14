@@ -39,9 +39,12 @@ SONGS = {
 # where The One is, in seconds: the first 1 where the band's groove sets in (Andy 2026-12-12 06:00 and 06:26)
 THE_ONE = {
     "Straight In": 0.0, "Four Bars Of Drums": 9.6, "Keys First": 19.2, "Bass Leads In": 4.8, "Sung Opening": 19.2,
-    "Soft Verse": 0.0, "Starts Late": 0.3, "No Singer": 4.8,
+    "Soft Verse": 9.6, "Starts Late": 0.3, "No Singer": 4.8,
 }
-KNOWN_MISS = {"Soft Verse"}  # 2026-12-14: placed where the bass comes in, 16 bars late (see the review)
+KNOWN_MISS: set = set()
+# "Soft Verse" (drums and chords from bar 0, singer on bar 4, bass on bar 16): The One is the singer's bar 4, 9.6 s
+# (Andy 2026-12-14 17:24: the singer over anything keeping time; drums and chords without bass are not the band's
+# groove yet). Until the per-bar steady-drums test it was placed where the bass comes in, 12 bars late.
 
 
 def _put(y, at, x, g=1.0):
