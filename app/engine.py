@@ -4750,8 +4750,20 @@ def one_by_rule(s, b, d, why: dict | None = None) -> float | None:
         stop = b[band_k] if band_k is not None else b[-1]
         V = np.clip(_hear().levels(vf, b), 0, 3)  # per beat
         # every bar's 1 from the first sung line on, while the voice is in, until one sits over something keeping time
-        for k0 in (j for j in di if v - 0.05 <= b[j] < stop):
-            if k0 + N <= len(V) and float(np.mean(V[k0:k0 + N] >= R["on"])) >= 0.5 and keeps_time(k0) and _in_tempo(b, k0, n, T):
+        dn = b[di]
+        lvb = np.clip(_hear().levels(vf, dn), 0, 3)  # per bar
+
+        def sung(bi):  # Andy 17:38: shouts, talking and chants don't count, only real singing (held notes)
+            try:
+                held = _held_share(vf, dn, bi, bi + 4)
+            except Exception:  # noqa: BLE001
+                return True  # never measured on a gone stem: can't tell, so don't rule it out
+            return held is None or not _talking(lvb, held, bi)
+        for bi, k0 in enumerate(di):
+            if not v - 0.05 <= b[k0] < stop:
+                continue
+            if k0 + N <= len(V) and float(np.mean(V[k0:k0 + N] >= R["on"])) >= 0.5 and keeps_time(k0) \
+                    and _in_tempo(b, k0, n, T) and sung(bi):
                 vox_k = k0
                 break
     if why is not None:
