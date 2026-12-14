@@ -359,7 +359,7 @@ function toggleLoopStem(g, t) { if (g.kind !== 'loop') return; const ls = loopsN
 // or click a part to pick it and nudge with ← → (PART_NUDGE_SHIFT_BAR: plain = bar, ⇧ = beat, like the Push). Double-click the band = a new
 // part on the nearest grid line with a row of names to click (or type the first letters). The first part and The One's part don't move here.
 const PART_NUDGE_SHIFT_BAR = false;  // false: plain ← → = 1 bar, ⇧ = 1 beat (the Push's hold part + ◀ ▶ way)
-function partUndo() { if (S.info) { S.undo.push(snapNow()); S.redo = []; } }
+function partUndo() { if (S.info) { const n = snapNow(); if (S.undo[S.undo.length - 1] !== n) S.undo.push(n); S.redo = []; } }  // the pointer/key auto-undo may record the same state: keep one step
 function partEdgeAt(e) { const el = e.target.closest('.pt'); if (!el || e.target.closest('.si[data-st]')) return -1; const r = el.getBoundingClientRect(), i = +el.dataset.pi, ps = partsNow();
   const k = e.clientX - r.left < 6 ? i : r.right - e.clientX < 6 ? i + 1 : -1; return k >= 0 && ps[k] && Math.abs(ps[k].b) > 0.01 ? k : -1; }
 function onPartsHover(e) { if (e.buttons) return; e.currentTarget.style.cursor = S.warp && partEdgeAt(e) >= 0 ? 'ew-resize' : ''; }
@@ -408,6 +408,7 @@ function selToPart(a, b, nm) { const ps0 = partsNow(), bl = barLen();
   if (endP) out.push(endP); else if (atEnd && b < beatAt(S.full.dur) - bl / 2) out.push({ b, name: atEnd.name, by: 'andy' });
   partUndo(); setParts(out); S.selRange = null; S.sel = 'part'; S.selPart = partsNow().findIndex((p) => Math.abs(p.b - a) < 0.01);
   const L = Math.round((b - a) / bl * 10) / 10; draw(); updateHdr(); toast(`${nm}: ${fmtBeat(a)} to ${fmtBeat(b)} (${L} bar${L === 1 ? '' : 's'})`, 1500); }
+addEventListener('keydown', () => { S.ptLastClick = null; }, true);  // a key between two clicks means they weren't a double-click
 addEventListener('keydown', (e) => {
   if (!/^[1-8]$/.test(e.key) || e.metaKey || e.ctrlKey || e.altKey || !S.info || !S.warp || S.pv || S.libActive || e.target.matches('input,select,textarea') || $('#overlay').style.display === 'flex') return;
   const nm = PART_NAMES[+e.key - 1], sr = S.selRange && S.selRange[1] - S.selRange[0] > 0.01 ? S.selRange : null; if (!nm) return;
@@ -3042,7 +3043,7 @@ document.addEventListener('click', async (e) => {
 const snapNow = () => JSON.stringify([S.edit, S.warp, S.dirty]);
 let undoPre = null;
 function undoBegin() { if (S.info) undoPre = snapNow(); }
-function undoEnd() { setTimeout(() => { if (undoPre == null || !S.info) return; const now = snapNow(); if (now !== undoPre) { S.undo.push(undoPre); if (S.undo.length > 200) S.undo.shift(); S.redo = []; } undoPre = null; }, 0); }
+function undoEnd() { setTimeout(() => { if (undoPre == null || !S.info) return; const now = snapNow(); if (now !== undoPre && S.undo[S.undo.length - 1] !== undoPre) { S.undo.push(undoPre); if (S.undo.length > 200) S.undo.shift(); S.redo = []; } undoPre = null; }, 0); }
 async function gridUndo() {
   try { const r = await api('/api/song/grid-undo', { rel: S.song }); if (!r.undo_left) S.gridUndo = null; S.edit = {}; S.dirty = false; await openSong(S.song, true); toast('Grid put back.'); refreshTray(); }
   catch (x) { S.gridUndo = null; toast('Nothing to undo: ' + x.message); }
