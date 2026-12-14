@@ -68,6 +68,7 @@ Architecture decisions live in `docs/adr/`.
 - **Re-fix**: After a lesson, the app re-finds Drops on unconfirmed songs with a very similar error and shows "N songs re-fixed" with undo (ADR 0071).
 - **Preset**: A folder's whole recipe: Beat finder numbers plus Grid, Stems and Clips settings (not names). Each folder has its own copy; another folder can start from it (ADR 0071, 0072).
 - **Replace list**: Damaged files set aside by the health check before a batch. They aren't flags (ADR 0071).
+- **Song notebook**: Everything the app knows about one recording (marks, grid, tuning answer, every change with its date), in `Stem App/Notebooks` on the 4TB. Found by the song's sound, so Finder moves and renames keep it; identical copies share one (ADR 0086).
 
 ## Scope
 
