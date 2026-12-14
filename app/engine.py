@@ -4360,6 +4360,9 @@ def pickup_spot(s, beats, drop_t, m=None, why=None):
     return t, hb + off, hb, off
 
 
+PICKUP_OFF_MS = 70.0  # lab 2026-12-14: lead-ins sit within 57 ms of the grid or 78-110 ms off; nothing between
+
+
 def pickup_if_off(s, beats, drop_t, off_ms=None):
     """Andy 2026-12-14 17:45-17:47: no Pickup scan, EXCEPT where the lead-in into The One is drastically off time:
     its hit lands more than the drift tolerance (driftMs, 30 ms) from where the grid puts it. Then the Pickup goes on
@@ -4368,7 +4371,7 @@ def pickup_if_off(s, beats, drop_t, off_ms=None):
     up = pickup_spot(s, beats, drop_t, why=why)
     if not up or "hit" not in why:
         return None
-    lim = (off_ms if off_ms is not None else float(settings().get("driftMs", 30) or 30)) / 1000.0
+    lim = (off_ms if off_ms is not None else PICKUP_OFF_MS) / 1000.0  # hits are read in 50 ms frames: 30 ms is noise
     return why["hit"] if abs(why["hit"] - up[0]) > lim else None
 
 
