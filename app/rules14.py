@@ -300,3 +300,48 @@ def one_main(s, b, d, theta=None, why=None, drop_db=None):
                     why.update(corr=c, bar=k)
                 return float(B[k][0])
     return None
+
+
+# ---------- The One moved earlier when the intro already plays the main part's riff (Andy 2026-12-14 19:41: same
+# pattern, any players, tempo close). Tuned on his 79 One answers: theta 0.2, 2+ bars; leave-one-out 38/53. ----------
+RIFF = {"theta": 0.2, "min_bars": 2, "bars": 4, "tempo": 0.05}
+
+
+def one_riff(s, b, d):
+    """The 14 Dec One, moved back over the bars before it whose band (ton) 16th pattern and chord match the first
+    4 bars of that One at its tempo. Drums are not needed (a riff, synth or guitar intro counts)."""
+    import parts as PT
+    b, d = np.asarray(b, float), np.asarray(d, float)
+    R = E.one_by_rule(s, b, d)
+    F = PT.bar_features(s, b, float(d[0]) if len(d) else float(b[0])) if R is not None else None
+    if F is None:
+        return R
+    P = np.asarray(F["pat"], float); w = int(F["N"]) * 4
+    T = P[:, -w:] - P[:, -w:].mean(1, keepdims=True)
+    T /= np.linalg.norm(T, axis=1, keepdims=True) + 1e-9
+    t = np.asarray(F["t"], float)[:len(T)]
+    k = int(np.argmin(abs(t - R)))
+    if abs(t[k] - R) > 2 * SB_tol(b):
+        return R
+    n = E.bar_len(s); ibi = np.diff(b)
+    bi = [int(np.argmin(abs(b - x))) for x in t]
+    tem = np.array([np.median(ibi[i:i + n]) if i + n <= len(ibi) else np.nan for i in bi])
+    W = RIFF["bars"]; tk = np.nanmedian(tem[k:k + W])
+    m = T[k:k + W].mean(0); m /= np.linalg.norm(m) or 1
+    try:
+        cf = E._chords_fn(s); Ch = np.asarray(cf(t), float) if cf is not None else None
+    except Exception:  # noqa: BLE001
+        Ch = None
+    mch = set(np.argmax(Ch[k:k + W], 1)) if Ch is not None else set()
+    j = k
+    while j - 1 >= 0:
+        q = j - 1
+        if abs(tem[q] / tk - 1) > RIFF["tempo"] or T[q] @ m < RIFF["theta"] or (Ch is not None and np.argmax(Ch[q]) not in mch):
+            break
+        j = q
+    return float(t[j]) if k - j >= RIFF["min_bars"] else R
+
+
+def SB_tol(b):
+    import scoreboard as SB
+    return SB._tol(b)
