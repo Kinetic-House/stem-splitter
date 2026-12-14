@@ -397,7 +397,7 @@ function nameRow(b, x, y) { let el = $('#namerow'); if (!el) { el = document.cre
   setTimeout(() => { document.addEventListener('keydown', key, true); document.addEventListener('pointerdown', out, true); }, 0); }
 // Andy 2026-12-14 00:27-00:29 local (cards): number keys 1-8 = the part types in name-row order (4 = Chorus).
 // With a selection: the selection becomes that part (its start AND end; the part after it starts at the selection's end
-// with the name it had there). With a picked part (clicked): renames it. With neither: that part starts at the play line.
+// with the name it had there). Otherwise it works at the play line: renames a part starting there, else starts one there.
 // The question's guesses moved to the A / B keys (Andy 00:30; while a question is up, A no longer plays the loop1 pad).
 function selToPart(a, b, nm) { const ps0 = partsNow(), bl = barLen();
   if (a < -0.01 && b > 0.01) return toast("A part can't cover The One: start the selection at The One or end it there.");
@@ -412,12 +412,13 @@ addEventListener('keydown', (e) => {
   const nm = PART_NAMES[+e.key - 1], sr = S.selRange && S.selRange[1] - S.selRange[0] > 0.01 ? S.selRange : null; if (!nm) return;
   e.preventDefault(); e.stopImmediatePropagation(); if (S.locked) return toast('Unlock the song to set parts.');
   if (sr) return selToPart(sr[0], sr[1], nm);
-  if (!(S.sel === 'part' && S.selPart != null && partsNow()[S.selPart])) {  // nothing picked: that part starts at the play line (nearest grid line)
-    const at = S.playing && S.playBeat != null ? S.playBeat : S.cursor; if (at == null) return toast('Set the play line or select bars first.');
-    const b = snapGrid(at), ps = partsNow(), k = ps.findIndex((p) => Math.abs(p.b - b) < 0.01); partUndo();
-    setParts(k >= 0 ? ps.map((p, j) => (j === k ? { ...p, name: nm, by: 'andy' } : p)) : ps.concat([{ b, name: nm, by: 'andy' }]));
-    draw(); updateHdr(); return toast(`${nm} starts at ${fmtBeat(b)}`, 1200); }
-  const ps = partsNow(), i = S.selPart; partUndo(); setParts(ps.map((p, j) => (j === i ? { ...p, name: nm, by: 'andy' } : p))); draw(); updateHdr(); toast(`${partLabels(partsNow())[i]}`, 1000);
+  // Andy 00:42: a number always works at the PLAY LINE (a part starting there is renamed, else a new part starts there).
+  // Clicking a part parks the line on its start, so click + number still renames it; while playing it's where you are now.
+  const at = S.playing && S.playBeat != null ? Math.round(S.playBeat) : S.cursor; if (at == null) return toast('Set the play line or select bars first.');
+  const b = S.playing ? at : snapGrid(at), ps = partsNow(), k = ps.findIndex((p) => Math.abs(p.b - b) < 0.01); partUndo();
+  if (setParts(k >= 0 ? ps.map((p, j) => (j === k ? { ...p, name: nm, by: 'andy' } : p)) : ps.concat([{ b, name: nm, by: 'andy' }])) === false) return;
+  const i = partsNow().findIndex((p) => Math.abs(p.b - b) < 0.01); S.sel = 'part'; S.selPart = i; draw(); updateHdr();
+  toast(k >= 0 ? `${partLabels(partsNow())[i]}` : `${nm} starts at ${fmtBeat(b)}`, 1200);
 }, true);
 function onBandMenu(e) { e.preventDefault(); if (!S.info || !S.warp) return; const hit = bandHit(e), isLoop = e.currentTarget.id === 'loopband';
   if (hit) { const g = hit[0], rm = () => { if (g.kind === 'loop') setLoops(loopsNow().filter((_, i) => !g.idx.includes(i))); else setRegion(g.id, null); S.selRegion = null; draw(); updateHdr(); };
