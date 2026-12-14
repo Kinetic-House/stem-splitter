@@ -319,7 +319,8 @@ def _fills_finders(s, b, d, t):
     import rules14 as R14
     P14 = R14.find_parts(s, b, t["one"], intro_t=t.get("intro_t"))
     return {"today": [float(x["t"][0]) for x in got],
-            "rules 14 Dec": R14.fills(s, b, d, t["one"], [p["t"] for p in P14], pickup_t=t.get("pickup_t"))}
+            "rules 14 Dec": R14.fills(s, b, d, t["one"], [p["t"] for p in P14], pickup_t=t.get("pickup_t")),
+            "rules 14 Dec, saved parts": R14.fills(s, b, d, t["one"], E.part_times(s) or [], pickup_t=t.get("pickup_t"))}
 
 
 def _loops_finders(s, b, d, t):
