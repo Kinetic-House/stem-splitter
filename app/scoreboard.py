@@ -133,7 +133,7 @@ def truths(limit: int | None = None, only: str | None = None) -> list[dict]:
         t = out.setdefault(rel, {"rel": rel, "one": float(m["drop"]), "next": None, "intro": None, "pickup": None,
                                  "bpm": None, "src": "notebook", "no_key": True})
         if m.get("parts_by_andy") and m.get("parts"):
-            t["parts"] = [{"b": float(p["b"]), "name": p["name"]} for p in m["parts"]]
+            t["parts"] = [{"b": float(p["b"]), "name": p["name"]} for p in m["parts"] if p.get("name")]  # a blank space (removed part) is not an answer
             t["next_t"] = _sec_t(m.get("section"))
             t["intro_t"] = m.get("intro_time") if not _none(m.get("intro")) else None
         if m.get("fill_checked"):
