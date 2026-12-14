@@ -2297,11 +2297,12 @@ function draw() {
     if (b < 0 || a > W) continue; const on = S.selRegion === rg.id, hv = S.hoverRg || '', y = H - RH * (row + 1);
     /* Andy 21:02: just the bottom bar, no tint or full-height lines (picked = white outline) */
     const x0 = Math.max(a, 0), x1 = Math.min(b, W);
-    if (rg.guess) { g.globalAlpha = .22; g.fillStyle = rg.c; g.fillRect(x0, y + 1, x1 - x0, RH - 2); g.globalAlpha = 1; g.setLineDash([4, 3]); g.strokeRect(Math.round(a) + .5, y + 1.5, Math.max(1, b - a - 1), RH - 3); g.setLineDash([]); }
+    if (rg.guess) { g.globalAlpha = .4; g.fillStyle = rg.c; g.fillRect(x0, y + 1, x1 - x0, RH - 2); g.globalAlpha = 1; g.setLineDash([4, 3]); g.strokeRect(Math.round(a) + .5, y + 1.5, Math.max(1, b - a - 1), RH - 3); g.setLineDash([]); }
     else { g.fillStyle = rg.c; g.fillRect(x0, y + 1, x1 - x0, RH - 2); }
     for (const [hx, ed] of [[Math.round(a), 0], [Math.round(b) - 4, 1]]) { const lit = on || hv === rg.id + ':' + ed; g.fillStyle = lit ? '#fff' : rg.c; g.fillRect(hx, y - 2, 4, RH + 1); }  /* edge handles: drag to resize (white under the mouse) */
     if (on) { g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.strokeRect(Math.round(a) + .75, y + .75, Math.max(1, b - a - 1.5), RH - 1.5); g.lineWidth = 1; }
-    g.save(); g.beginPath(); g.rect(x0, y, x1 - x0, RH); g.clip(); g.font = '600 11px system-ui'; g.fillStyle = rg.guess ? rg.c : '#111'; g.fillText(rg.label + (rg.guess ? ' ?' : ''), x0 + 7, y + RH - 6); g.restore(); } }
+    g.save(); g.beginPath(); g.rect(x0, y, x1 - x0, RH); g.clip(); g.font = '700 12px system-ui'; const hx = /^#([0-9a-f]{6})$/i.test(rg.c) ? rg.c.slice(1) : 'cccccc', lum = (0.299 * parseInt(hx.slice(0, 2), 16) + 0.587 * parseInt(hx.slice(2, 4), 16) + 0.114 * parseInt(hx.slice(4, 6), 16)) / 255;
+    g.fillStyle = rg.guess || lum < 0.55 ? '#fff' : '#111'; g.fillText(rg.label + (rg.guess ? ' ?' : ''), x0 + 7, y + RH - 6);  /* Andy 21:04: easier to read: white on dark/outlined bars, black on bright */ g.restore(); } }
   { const rt = restartT() ?? (S.q && S.q.rel === S.song && S.q.topic === 'restart' && !S.q.answered ? S.q.restart : null);  // ADR 0078: pink Restart marker
     if (rt != null) { const x = Math.round(beatToX(Math.round(beatAt(rt)), W)) + .5, guess = restartT() == null; if (x > -10 && x < W + 10) {
       g.strokeStyle = '#ff6fb5'; if (guess) g.setLineDash([3, 3]); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); g.setLineDash([]);
