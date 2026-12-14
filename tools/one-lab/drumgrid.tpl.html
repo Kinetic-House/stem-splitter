@@ -65,8 +65,10 @@ main{padding:18px 26px;overflow:auto;display:flex;flex-direction:column;gap:14px
   <div class="ctl"><button class="tb" id="sl">◀ 1 beat</button><button class="tb" id="sr">1 beat ▶</button><button class="tb" id="fl">◀ a little</button><button class="tb" id="fr">a little ▶</button><span class="val" id="shv"></span></div></section>
 
  <section class="step" data-n="3"><h2><span>3</span> Fix the hits</h2>
-  <div class="ctl"><span class="sw" role="group" aria-label="Clicks on the marked hits"><button id="con">Clicks on</button><button id="coff">Clicks off</button></span></div>
-  <p class="hint">In the Kick / Snare / Hat rows under the waveform, click a step: off → hit → accent → off. Faint outlines are my guess; with Clicks on you hear each marked hit.</p>
+  <div class="ctl"><span class="sw" role="group" aria-label="Clicks on the marked hits"><button id="con">Clicks on</button><button id="coff">Clicks off</button></span>
+   <span class="lab">&nbsp;Paint with:</span><span class="sw amber" id="brush" role="group" aria-label="Paint with"><button data-v="1">Hit</button><button data-v="2">Accent</button><button data-v="0">Erase</button></span>
+   <button class="tb" id="undo">↶ Undo</button></div>
+  <p class="hint">In the Kick / Snare / Hat rows under the waveform, click a step: off → hit → accent → off. Drag along a row to paint it. Drag across the bar numbers at the top to select bars, then drag the box to move them (hold Option to copy).</p>
   <div class="ctl"><span class="lab">On 2 and 4:</span><span class="sw amber" id="bb" role="group" aria-label="What plays the backbeat"></span></div>
   <div class="ctl"><button class="tb" id="ck">Clear kick</button><button class="tb" id="cs">Clear snare</button><button class="tb" id="ch">Clear hat</button>
    <button class="tb" id="cpy">Copy bar 1 to all</button><button class="tb" id="ok">My guess looks right</button></div></section>
@@ -153,7 +155,7 @@ function render() {
   $("sd").classList.toggle("on", !full); $("sf").classList.toggle("on", full); $("con").classList.toggle("on", clicks); $("coff").classList.toggle("on", !clicks);
   const opts = (id, list, key) => { $(id).innerHTML = list.map(x => `<button class="${a[key] === x ? "on" : ""}" data-v="${esc(x)}">${esc(x)}</button>`).join(""); };
   opts("bb", BB, "bb"); opts("kit", ["Live kit", "Drum machine", "Sampled loop", "No drums"], "kit"); opts("f1", ["Straight", "Swung"], "f1"); opts("f2", ["Normal", "Half-time"], "f2");
-  $("cpy").textContent = "Copy bar " + (selBar + 1) + " to all"; $("ok").textContent = a.ok ? "✓ Guess marked right" : "My guess looks right";
+  $("cpy").textContent = sel && sel.b > sel.a ? "Repeat bars " + (sel.a + 1) + "–" + (sel.b + 1) + " across all" : "Copy bar " + (selBar + 1) + " to all"; [...$("brush").children].forEach(x => x.classList.toggle("on", +x.dataset.v === brush)); $("undo").disabled = !undo.length; $("ok").textContent = a.ok ? "✓ Guess marked right" : "My guess looks right";
   $("next").textContent = i === SONGS.length - 1 ? "Done ✓" : "Done, next song ▶";
   $("songs").innerHTML = SONGS.map((x, k) => `<button class="song${k === i ? " cur" : ""}${A(x).done ? " done" : ""}" data-k="${k}"><span class="tk">${A(x).done ? "✓" : ""}</span><span class="nm">${esc(x.song.replace(/^[A-G][#b]?m? - [\d.]+ - /, ""))}</span></button>`).join("");
   draw();
@@ -195,6 +197,11 @@ function draw() {
       if (!mine) { g.strokeStyle = "rgba(255,165,41,.85)"; g.lineWidth = 1.5; g.strokeRect(x0 + 1, y + 1, w - 2, rowH - 2); }
       else if (v[k] === 1) { g.fillStyle = "#b06e12"; g.fillRect(x0, y + rowH * .3, w, rowH * .7); }
       else { g.fillStyle = "#ffd27a"; g.fillRect(x0, y, w, rowH); } }); });
+  if (sel) { const bx = k => X(r.beats[4 * k]), x0 = bx(sel.a), x1 = bx(sel.b + 1);
+    g.fillStyle = "rgba(255,255,255,.08)"; g.fillRect(x0, 0, x1 - x0, H); g.strokeStyle = "#fff"; g.lineWidth = 2; g.strokeRect(x0 + 1, 1, x1 - x0 - 2, H - 2);
+    if (op && op.kind === "drag" && op.to !== op.from) { const d = op.to - op.from, y0 = bx(Math.max(0, sel.a + d)), y1 = bx(Math.min(8, sel.b + 1 + d));
+      g.setLineDash([6, 4]); g.strokeStyle = op.copy ? "#7fbf7f" : "#ffa529"; g.strokeRect(y0 + 1, 1, y1 - y0 - 2, H - 2); g.setLineDash([]);
+      g.font = "600 13px system-ui"; g.fillStyle = op.copy ? "#7fbf7f" : "#ffa529"; g.textAlign = "left"; g.fillText(op.copy ? "copy here" : "move here", y0 + 6, H - 6); } }
   if (playing && t >= w0 && t <= w1) { g.fillStyle = "#fff"; g.fillRect(X(t) - 1, 0, 2, H); }
 }
 (function tick() { if (!au.paused) { const r = region(); if (au.currentTime >= r.end || au.currentTime < r.start - .5) { au.currentTime = r.start; lastT = null; } scheduleClicks(); draw(); } requestAnimationFrame(tick); })();
@@ -209,16 +216,39 @@ const moveTo = e => { const r = region(), bl = (r.end - r.start) / 8, want = ovT
 $("ov").addEventListener("pointermove", e => { if (drag) moveTo(e); });
 $("ov").addEventListener("pointerup", () => { if (!drag) return; drag = null; store(); replay(); });
 // main canvas: step rows or play
-$("wave").onclick = e => {
-  const b = $("wave").getBoundingClientRect(), y = e.clientY - b.top, { r, w0, w1 } = view(), tt = w0 + (w1 - w0) * (e.clientX - b.left) / b.width, { top, waveH, rowH, gap } = GEO;
-  const ri = Math.floor((y - top - waveH - gap) / (rowH + gap));
-  if (y > top + waveH && ri >= 0 && ri < 3) {
-    const k = slots(r).findIndex(([t0, d]) => tt >= t0 && tt < t0 + d); if (k < 0) return;
-    const s = S_(), row = ROWS[ri], steps = { ...(A().steps || {}) }, v = (steps[row] || (A().ok ? rowVals(s, row) : guess(s, row))).slice();
-    v[k] = (v[k] + 1) % 3; steps[row] = v; selBar = k >> 4; setA({ steps }); render(); return;
-  }
-  play(Math.min(Math.max(tt, r.start), r.end - .05));
-};
+// grid editing: click cycles a step, drag paints, the bar strip selects bars; drag a selection to move it, Option-drag to copy
+let brush = 1, sel = null, op = null; const undo = [];
+const hit = e => { const b = $("wave").getBoundingClientRect(), y = e.clientY - b.top, { r, w0, w1 } = view(), tt = w0 + (w1 - w0) * (e.clientX - b.left) / b.width, { top, waveH, rowH, gap } = GEO;
+  const ri = Math.floor((y - top - waveH - gap) / (rowH + gap)), k = slots(r).findIndex(([t0, d]) => tt >= t0 && tt < t0 + d);
+  const bar = Math.max(0, Math.min(7, r.beats.findIndex((bt, j) => j % 4 === 0 && tt >= bt && tt < r.beats[j + 4]) >> 2));
+  return { y, tt, r, k, bar, zone: y < top ? "strip" : (y > top + waveH && ri >= 0 && ri < 3 ? "row" : "wave"), ri }; };
+const snapshot = () => { undo.push(JSON.stringify(A().steps || null)); if (undo.length > 50) undo.shift(); };
+$("wave").addEventListener("pointerdown", e => {
+  const h = hit(e); $("wave").setPointerCapture(e.pointerId);
+  if (h.zone === "row" && h.k >= 0) { snapshot(); const steps = ensure(), row = ROWS[h.ri]; op = { kind: "paint", row, start: h.k, last: h.k, steps, cyc: (steps[row][h.k] + 1) % 3 }; selBar = h.k >> 4; return; }
+  if (h.zone === "strip") { if (sel && h.bar >= sel.a && h.bar <= sel.b) op = { kind: "drag", from: h.bar, to: h.bar, copy: e.altKey }; else { sel = { a: h.bar, b: h.bar }; op = { kind: "select", from: h.bar }; selBar = h.bar; } draw(); return; }
+  op = { kind: "play", tt: h.tt, r: h.r };
+});
+$("wave").addEventListener("pointermove", e => {
+  if (!op) return; const h = hit(e);
+  if (op.kind === "paint" && h.k >= 0 && h.k !== op.last) { const v = op.steps[op.row]; for (let k = Math.min(op.start, h.k); k <= Math.max(op.start, h.k); k++) v[k] = brush; op.last = h.k; op.dragged = true; st["dg " + S_().song] = { ...A(), steps: op.steps }; draw(); }
+  else if (op.kind === "select") { sel = { a: Math.min(op.from, h.bar), b: Math.max(op.from, h.bar) }; selBar = sel.a; draw(); }
+  else if (op.kind === "drag") { op.to = h.bar; op.copy = e.altKey; draw(); }
+});
+$("wave").addEventListener("pointerup", e => {
+  if (!op) return; const o = op; op = null;
+  if (o.kind === "paint") { if (!o.dragged) o.steps[o.row][o.start] = o.cyc; setA({ steps: o.steps }); render(); return; }
+  if (o.kind === "drag" && o.to !== o.from) { snapshot(); const steps = ensure(), d = o.to - o.from, n = sel.b - sel.a + 1;
+    ROWS.forEach(row => { const v = steps[row], src = v.slice(16 * sel.a, 16 * (sel.b + 1));
+      if (!o.copy) for (let bb = sel.a; bb <= sel.b; bb++) for (let j = 0; j < 16; j++) v[16 * bb + j] = 0;
+      for (let q = 0; q < n; q++) { const tb = sel.a + d + q; if (tb >= 0 && tb < 8) for (let j = 0; j < 16; j++) v[16 * tb + j] = src[16 * q + j]; } });
+    sel = { a: Math.max(0, sel.a + d), b: Math.min(7, sel.b + d) }; setA({ steps }); render(); return; }
+  if (o.kind === "play") play(Math.min(Math.max(o.tt, o.r.start), o.r.end - .05));
+  render();
+});
+document.addEventListener("keydown", e => { if (e.key === "Alt" && op && op.kind === "drag") { op.copy = true; draw(); } });
+document.addEventListener("keyup", e => { if (e.key === "Alt" && op && op.kind === "drag") { op.copy = false; draw(); } });
+
 const ensure = () => { const s = S_(), steps = { ...(A().steps || {}) }; ROWS.forEach(row => { steps[row] ||= rowVals(s, row).slice(); }); return steps; };
 $("play").onclick = () => au.paused ? play() : au.pause();
 $("sd").onclick = () => { full = false; setSrc(); render(); }; $("sf").onclick = () => { full = true; setSrc(); render(); };
@@ -227,13 +257,15 @@ $("ml").onclick = () => { setA({ bars: (A().bars || 0) - 1 }); replay(); }; $("m
 $("gs").onclick = () => { marking = !marking; render(); };
 const grid = (db, dms) => { const s = S_(), o = off(s); st["__grid__ " + s.song] = { beat: o.beat + db, ms: Math.round(o.ms + dms) }; store(); replay(); };
 $("sl").onclick = () => grid(-1, 0); $("sr").onclick = () => grid(1, 0); $("fl").onclick = () => grid(0, -10); $("fr").onclick = () => grid(0, 10);
-const clearRow = row => { const steps = { ...(A().steps || {}) }; steps[row] = Array(128).fill(0); setA({ steps }); render(); };
+const clearRow = row => { snapshot(); const steps = { ...(A().steps || {}) }; steps[row] = Array(128).fill(0); setA({ steps }); render(); };
 $("ck").onclick = () => clearRow("kick"); $("cs").onclick = () => clearRow("snare"); $("ch").onclick = () => clearRow("hat");
-$("cpy").onclick = () => { const steps = ensure(); ROWS.forEach(row => { const b = steps[row].slice(16 * selBar, 16 * selBar + 16); for (let k = 0; k < 8; k++) b.forEach((x, j) => steps[row][16 * k + j] = x); }); setA({ steps }); render(); };
+$("cpy").onclick = () => { snapshot(); const steps = ensure(), a0 = sel ? sel.a : selBar, n = sel ? sel.b - sel.a + 1 : 1; ROWS.forEach(row => { const src = steps[row].slice(16 * a0, 16 * (a0 + n)); for (let k = 0; k < 8; k++) for (let j = 0; j < 16; j++) steps[row][16 * k + j] = src[16 * (((k - a0) % n + n) % n) + j]; }); setA({ steps }); render(); };
+$("brush").onclick = e => { const b = e.target.closest("button"); if (b) { brush = +b.dataset.v; render(); } };
+$("undo").onclick = () => { if (!undo.length) return; const v = JSON.parse(undo.pop()); setA({ steps: v || undefined }); render(); };
 $("ok").onclick = () => { setA({ ok: !A().ok }); render(); };
 const pick = (id, key) => $(id).onclick = e => { const b = e.target.closest("button"); if (!b) return; setA({ [key]: A()[key] === b.dataset.v ? null : b.dataset.v }); render(); };
 pick("bb", "bb"); pick("kit", "kit"); pick("f1", "f1"); pick("f2", "f2");
-function go(n) { if (n < 0 || n >= SONGS.length) return; au.pause(); activate(1); i = n; selBar = 0; marking = false; setSrc(); render(); }
+function go(n) { if (n < 0 || n >= SONGS.length) return; au.pause(); activate(1); i = n; selBar = 0; sel = null; undo.length = 0; marking = false; setSrc(); render(); }
 $("prev").onclick = () => go(i - 1);
 $("next").onclick = () => { setA({ done: true }); const nx = SONGS.findIndex((x, k) => k > i && !A(x).done); if (nx >= 0) go(nx); else if (i < SONGS.length - 1) go(i + 1); else render(); };
 $("songs").onclick = e => { const b = e.target.closest(".song"); if (b) go(+b.dataset.k); };
