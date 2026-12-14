@@ -149,6 +149,7 @@ function renderTray() {
   const nb = tray.querySelector('.lbody'); if (nb) nb.scrollTop = top;
   /* Andy 03:37: Settings lives in the learn tray now */
   const ls = tray.querySelector('#lsslot'); if (ls) ls.replaceWith(SEARCH);
+  { const tb = tray.querySelector('#tbar'), lt = tb && tb.querySelector('.ltabs'); for (const c of ['tight', 'tighter']) { if (lt && lt.scrollWidth > lt.clientWidth + 4) tb.classList.add(c); } }  // tabs never hide: squeeze the row before it would scroll
   if (lsFocus) { lsq.focus(); try { lsq.setSelectionRange(lsSel[0], lsSel[1]); } catch (x) {} } // typing survives the redraw
   const lc = tray.querySelector('#lsclear'); if (lc) lc.onclick = () => SEARCH.querySelector('#lsx').click();
   placeLoopsBtn(); fitCols();
