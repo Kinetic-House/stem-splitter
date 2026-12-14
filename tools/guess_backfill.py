@@ -9,7 +9,7 @@ scored. This writes the guess for songs that still show the app's own markers.
     python tools/guess_backfill.py undo <file>     # take one run back out
 
 A song is left alone when it is confirmed or reviewed, when it already has a guess, when it has no markers, or
-when Andy changed a marker since the scan (then what is on the song is no longer the app's guess). Each run that
+when Andy set a marker on it (it is in the answer key, carries his own marks, or its history shows his change): then what is on the song is no longer the app's guess. Each run that
 writes keeps what it changed in STATE/undo/guess-backfill/<time>.json; the song's notebook history has it too.
 Run it with the app's Python from the repo root.
 """
@@ -30,7 +30,13 @@ def undo_dir() -> Path:
     return E.STATE / "undo" / "guess-backfill"
 
 
-def _andy_moved(song) -> bool:
+def _andy_moved(song, m: dict, rel: str, key: dict) -> bool:
+    """Has Andy set a marker on this song? The notebook history says so for changes since the move-over
+    (2026-12-14); older hand saves were moved over "by app", so the answer key and his own marks count too."""
+    if rel in key or m.get("sec_by_andy") or m.get("parts_by_andy") or m.get("intro_kind") or m.get("intro_note") \
+            or m.get("notes") or m.get("note_tags") or m.get("fill_checked") \
+            or any(f.get("by") == "andy" for f in (m.get("fills") or [])):
+        return True
     for h in E._nb().history(song):
         if h.get("by") == "andy" and MARKERS & (set(h.get("was") or {}) | set(h.get("new_keys") or [])):
             return True
@@ -45,6 +51,7 @@ def plan(prefix: str = "") -> dict:
     def skip(why, rel):
         out["skip"].setdefault(why, []).append(rel)
 
+    key = E.answer_key()
     for x in E.tray():
         rel = x["rel"]
         if not rel.startswith(pre) or x.get("st") != "done":
@@ -62,7 +69,7 @@ def plan(prefix: str = "") -> dict:
             skip("confirmed", rel)
         elif m.get("drop") is None:
             skip("no markers", rel)
-        elif _andy_moved(s):
+        elif _andy_moved(s, m, rel, key):
             skip("Andy moved a marker", rel)
         else:
             old = m.get("app_guess")
