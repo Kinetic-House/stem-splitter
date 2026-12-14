@@ -166,7 +166,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #songbar .nm{flex:0 1 auto;width:auto;max-width:24vw;min-width:90px}
 #qzone{flex:1 1 0;min-width:96px;display:flex;justify-content:center;overflow:hidden}#songbar #qzone>#qstrip{flex:0 1 auto;margin:0 6px;min-width:0;overflow:hidden}#qstrip>#qslot{flex:0 1 auto;min-width:0;overflow:hidden}#qslot>.qask{text-overflow:ellipsis}@media (max-width:1300px){#songbar #spantxt,#songbar .sbside.left>.grp>.sep{display:none}}#qstrip>#nextbtn{flex:0 0 auto}
 #partsband,#loopband,#fillband{height:22px;flex:0 0 auto;position:relative;background:#262626;border-bottom:1px solid #111;overflow:clip;font:600 12px/22px system-ui;cursor:pointer;user-select:none}#loopband:empty::after,#fillband:empty::after{content:none;position:absolute;left:6px;color:#6a6a6a;font:600 10px/22px system-ui;letter-spacing:.06em;text-transform:uppercase;pointer-events:none}.lr:has(select[data-from]){display:none}#wavewrap .pt{position:absolute;top:0;bottom:0;color:#111;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:2px solid #111;box-sizing:border-box}#wavewrap .pt:hover{filter:brightness(1.08)}#wavewrap .pt.picked{box-shadow:inset 0 0 0 2px #fff}
-.pt.blank{border:1px dashed #6a6a6a;color:#9a9a9a}
+.pt.blank{border:1px dashed #6a6a6a;color:#9a9a9a}#wavewrap .pt.dropok{border:2px solid #fff;background:rgba(255,255,255,.15)!important}
 #namerow{position:fixed;display:none;z-index:51;gap:4px;padding:4px;background:#2e2e2e;border:1px solid #111;border-radius:3px;box-shadow:0 6px 20px rgba(0,0,0,.5)}#namerow button{font:12px system-ui;background:#3d3d3d;color:#fff;border:1px solid #555;border-radius:3px;padding:3px 8px;cursor:pointer;white-space:nowrap}#namerow button.on{background:#e0e0e0;color:#111}#namerow button.hi,#namerow button:hover{outline:2px solid #fff}#wavewrap .pt.guess{opacity:.6;border-left-style:dashed}#wavewrap .sis{position:absolute;right:3px;top:3px;display:flex;gap:2px}#wavewrap .pt.tight .sis,#wavewrap .pt.far .sis,#wavewrap .pt.far:hover .sis{display:none!important}#wavewrap .pt.tight:hover{overflow:visible;z-index:2}#wavewrap .pt.tight:hover .sis{display:flex;right:auto!important;left:100%;top:3px;margin-left:2px;background:#d6d6d6;border-radius:3px;padding:0 2px;box-shadow:0 1px 4px rgba(0,0,0,.6)}#wavewrap .si{display:inline-flex;width:16px;height:16px;align-items:center;justify-content:center;border-radius:3px;color:#111}#wavewrap .si.on{background:rgba(255,255,255,.55)}#wavewrap .si.on svg{stroke-width:1.9}#wavewrap .si .k{fill:currentColor;stroke:none}#wavewrap .si.ghost{display:none;color:rgba(0,0,0,.55);outline:1px dashed rgba(0,0,0,.55);outline-offset:-1px}#wavewrap .pt:hover .si.ghost{display:inline-flex}#wavewrap .si.ghost:hover{color:#111;background:rgba(255,255,255,.35)}#wavewrap .si[data-st]{cursor:pointer}
 /* UI audit item 2: pads slide over the waveform's left edge, so all four stems' settings fit in the column */
 #wavewrap>#pads{position:absolute;left:0;top:0;z-index:20;width:186px;background:#262626;border:0;border-right:1px solid #111;border-bottom:1px solid #111;box-shadow:6px 6px 16px rgba(0,0,0,.45);transform:translateX(-102%);visibility:hidden;transition:transform .16s ease-out,visibility 0s .16s}
@@ -363,13 +363,25 @@ function partUndo() { if (S.info) { const n = snapNow(); if (S.undo[S.undo.lengt
 function partEdgeAt(e) { const el = e.target.closest('.pt'); if (!el || e.target.closest('.si[data-st]')) return -1; const r = el.getBoundingClientRect(), i = +el.dataset.pi, ps = partsNow();
   const k = e.clientX - r.left < 6 ? i : r.right - e.clientX < 6 ? i + 1 : -1; return k >= 0 && ps[k] && Math.abs(ps[k].b) > 0.01 ? k : -1; }
 function onPartsHover(e) { if (e.buttons) return; e.currentTarget.style.cursor = S.warp && partEdgeAt(e) >= 0 ? 'ew-resize' : ''; }
-function onPartsDown(e) { if (e.button !== 0 || !S.warp || S.locked) return; const i = partEdgeAt(e); if (i < 0) return;
+function onPartsDown(e) { if (e.button !== 0 || !S.warp || S.locked) return; const i = partEdgeAt(e); if (i < 0) return partBodyDrag(e);
   const host = e.currentTarget, ps0 = partsNow(), lo = i > 0 ? ps0[i - 1].b : -1e9, hi = i + 1 < ps0.length ? ps0[i + 1].b : Infinity, lab = partLabels(ps0)[i];
   e.preventDefault(); e.stopPropagation(); host.setPointerCapture(e.pointerId); let moved = false, nb = ps0[i].b;
   const mv = (m) => { if (!moved && Math.abs(m.clientX - e.clientX) < 3) return; if (!moved) { partUndo(); moved = true; } else creepDrag(m, mv); S.ptDragAt = Date.now();
     const raw = xToBeat(m.clientX, host), b = m.metaKey || m.ctrlKey ? Math.round(raw * 1000) / 1000 : snapGrid(raw); if (b <= lo + 0.01 || b >= hi - 0.01 || Math.abs(b - nb) < 0.001) return;
     nb = b; const ps = partsNow(); setParts(ps.map((p, j) => (j === i ? { ...p, b, by: 'andy' } : p))); S.sel = 'part'; S.selPart = i; draw(); updateHdr(); };
   const up = () => { host.removeEventListener('pointermove', mv); host.removeEventListener('pointerup', up); if (moved) { S.ptDragAt = Date.now(); toast(`${lab} now starts at ${fmtBeat(nb)}`, 1200); } };
+  host.addEventListener('pointermove', mv); host.addEventListener('pointerup', up); }
+// Andy 01:29-01:31: drag any part block onto another space. The spaces keep their starts and lengths; only names move.
+// Onto a blank: the part moves there and leaves a blank. Onto another part: the two swap. ⌥ copies instead (the dragged part stays).
+function partBodyDrag(e) { const el = e.target.closest('.pt'); if (!el || el.classList.contains('blank')) return; const i = +el.dataset.pi, host = e.currentTarget;
+  let moved = false, over = null; const hl = (t) => { if (over) over.classList.remove('dropok'); over = t; if (over) over.classList.add('dropok'); };
+  const under = (m) => { const b = document.elementsFromPoint(m.clientX, m.clientY).map((t) => t.closest && t.closest('#partsband .pt')).find(Boolean); return b && +b.dataset.pi !== i ? b : null; };
+  const mv = (m) => { if (!moved && Math.abs(m.clientX - e.clientX) < 6) return; if (!moved) { moved = true; host.setPointerCapture(e.pointerId); host.style.cursor = 'grabbing'; } hl(under(m)); };
+  const up = (m) => { host.removeEventListener('pointermove', mv); host.removeEventListener('pointerup', up); host.style.cursor = ''; if (!moved) return; S.ptDragAt = Date.now(); const t = under(m); hl(null);
+    if (!t) return; const j = +t.dataset.pi, ps = partsNow(), nm = ps[i].name, was = ps[j].name, copy = m.altKey; if (nm === was) return;
+    partUndo(); if (setParts(ps.map((p, k) => (k === j ? { ...p, name: nm, by: 'andy' } : k === i && !copy ? { ...p, name: was, by: 'andy' } : p))) === false) return;
+    S.sel = 'part'; S.selPart = j; S.cursor = ps[j].b; draw(); updateHdr();
+    toast(copy ? `${nm} copied to ${fmtBeat(ps[j].b)}` : was ? `${nm} and ${was} swapped` : `${nm} moved to ${fmtBeat(ps[j].b)} (its old place is now blank)`, 1800); };
   host.addEventListener('pointermove', mv); host.addEventListener('pointerup', up); }
 function nudgePart(i, d) { const ps = partsNow(), p = ps[i]; if (!p || !S.warp) return false; if (S.locked) return toast('Unlock the song to move parts.'), true;
   if (Math.abs(p.b) < 0.01) return toast("The One's part moves with The One."), true;  const b = Math.round((p.b + d) * 1000) / 1000, lo = i > 0 ? ps[i - 1].b : -1e9, hi = i + 1 < ps.length ? ps[i + 1].b : Infinity;
@@ -1775,7 +1787,7 @@ function buildTrack() {
   cv.addEventListener('contextmenu', onWaveMenu);
   cv.addEventListener('wheel', onWheel, { passive: false });
   $('#partsband').addEventListener('contextmenu', (e) => { e.preventDefault(); const at = xToBeat(e.clientX, $('#partsband')); showCtx(partMenuItems(at).filter((x, j, a) => x || (j && a[j - 1])), e); });
-  $('#partsband').addEventListener('click', (e) => { const sc = e.target.closest('.si[data-st]'); if (sc) { e.stopPropagation(); return toggleStemStart(sc.dataset.st, sc.dataset.pl); } const lc = S.ptLastClick, now = Date.now(); S.ptLastClick = { t: now, x: e.clientX };  // the first click re-renders the band, so Chrome never sends dblclick: count it here
+  $('#partsband').addEventListener('click', (e) => { const sc = e.target.closest('.si[data-st]'); if (sc && Date.now() - (S.ptDragAt || 0) < 300) return; if (sc) { e.stopPropagation(); return toggleStemStart(sc.dataset.st, sc.dataset.pl); } const lc = S.ptLastClick, now = Date.now(); S.ptLastClick = { t: now, x: e.clientX };  // the first click re-renders the band, so Chrome never sends dblclick: count it here
     if (lc && now - lc.t < 400 && Math.abs(e.clientX - lc.x) < 6 && now - (S.ptDragAt || 0) > 400) { S.ptLastClick = null; return onPartsDbl(e); }
     const el = e.target.closest('.pt'); if (!el || Date.now() - (S.ptDragAt || 0) < 300) return; const p = partsNow()[+el.dataset.pi]; if (!p) return; S.sel = 'part'; S.selPart = +el.dataset.pi; S.cursor = p.b; if (S.playing) play(); draw(); updateHdr(); });
   $('#partsband').addEventListener('pointerdown', onPartsDown); $('#partsband').addEventListener('pointermove', onPartsHover);
@@ -2582,6 +2594,7 @@ let src = null, rafId = 0;
 function selBeat() {
   if (S.sel.startsWith('w')) return S.warp[+S.sel.slice(1)][0];
   if (S.sel === 'cursor' || S.sel === 'ruler') return S.cursor;
+  if (S.sel === 'part' && S.selPart != null) { const p = partsNow()[S.selPart]; if (p) return p.b; }  // Andy 01:29: a picked part plays from its own start
   const m = markerList().concat(clipMarks()).find((x) => x.id === S.sel); return m ? m.at : 0;
 }
 function play(tag, at) {
