@@ -100,7 +100,10 @@ def _listen(f: Path, bands) -> dict:
 
 def _load(f: Path, band=None) -> dict:
     f = Path(f)
-    st = f.stat()
+    try:
+        st = f.stat()
+    except FileNotFoundError:
+        return _heard(f, band)
     sig = (st.st_size, int(st.st_mtime))
     key = str(f)
     d = _MEM.get(key)
@@ -129,6 +132,34 @@ def _load(f: Path, band=None) -> dict:
         except Exception:  # noqa: BLE001  a read-only state folder still works, just slower next time
             tmp.unlink(missing_ok=True)
     d["sig"] = sig
+    _MEM[key] = d
+    _MEM.move_to_end(key)
+    while len(_MEM) > _MEM_MAX:
+        _MEM.popitem(last=False)
+    return d
+
+
+def heard(f) -> bool:
+    """Is there saved listening for this stem path (whether or not the file is still there)?"""
+    return _cache_file(Path(f)).exists()
+
+
+def _heard(f: Path, band=None) -> dict:
+    """A stem that is no longer on disk (a trashed test copy): what was heard when it was. Andy's answers on those
+    songs still count (scoreboard, lessons), and nothing can be listened to again, so a band never heard is an error."""
+    key = str(f)
+    d = _MEM.get(key)
+    if d is None:
+        try:
+            with np.load(_cache_file(f), allow_pickle=False) as z:
+                d = {k: z[k] for k in z.files}
+        except Exception:  # noqa: BLE001
+            raise FileNotFoundError(f"{f.name}: not on disk and never heard") from None
+        if int(d.get("version", 0)) != VERSION:
+            raise FileNotFoundError(f"{f.name}: not on disk, heard with an older listener")
+        d["sig"] = None
+    if _bkey(band) not in d:
+        raise FileNotFoundError(f"{f.name}: not on disk, {_bkey(band)} never heard")
     _MEM[key] = d
     _MEM.move_to_end(key)
     while len(_MEM) > _MEM_MAX:

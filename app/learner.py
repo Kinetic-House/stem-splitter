@@ -386,9 +386,10 @@ def lesson(progress=print) -> dict:
     for fn in (_one_candidates, _next_candidate, _loops_candidate, _fills_candidate):
         try:
             progress(f"fitting: {fn.__name__.strip('_').replace('_candidates', '').replace('_candidate', '')}")
-            got = fn(rows)
-            if got:
-                held.update(_held_out(fn, rows, got, before, progress))
+            with SB.ghosts():  # answers whose audio is gone are learned from too (their saved listening)
+                got = fn(rows)
+                if got:
+                    held.update(_held_out(fn, rows, got, before, progress))
             cands += got
         except Exception as e:  # noqa: BLE001
             progress(f"{fn.__name__} skipped ({e})")

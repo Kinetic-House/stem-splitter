@@ -2264,7 +2264,7 @@ def _chord_frames(ton):
     """Essentia chord labels every 2048 samples (~46 ms) of a tonal stem, and their times. Cached per file."""
     import numpy as np
     import essentia.standard as es
-    key = (str(ton), Path(ton).stat().st_mtime)
+    key = (str(ton), Path(ton).stat().st_mtime if Path(ton).exists() else None)
     if key in _CHORD_CACHE:
         return _CHORD_CACHE[key]
     seen = _saved(ton, "chords")
@@ -3832,10 +3832,14 @@ def _saved(f, kind: str):
     import numpy as np
     cf = _hear()._cache_file(Path(f)).with_suffix(f".{kind}.npz")
     try:
-        st = Path(f).stat()
         with np.load(cf, allow_pickle=False) as z:
             d = {k: z[k] for k in z.files}
-        if (int(d.pop("size")), int(d.pop("mtime"))) == (st.st_size, int(st.st_mtime)):
+        sig = (int(d.pop("size")), int(d.pop("mtime")))
+        try:
+            st = Path(f).stat()
+        except FileNotFoundError:  # the file is gone (a trashed test copy): what was heard still counts (scoreboard.ghosts)
+            return d
+        if sig == (st.st_size, int(st.st_mtime)):
             return d
     except Exception:  # noqa: BLE001
         pass

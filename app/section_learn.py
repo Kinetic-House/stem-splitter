@@ -50,8 +50,11 @@ def _key(song: Path, beats, drop_t: float) -> str:
     for t in ("drm", "ton", "vox"):
         f = E.stem_path(song, t)
         if f:
-            st = f.stat()
-            parts.append(f"{f}:{st.st_size}:{int(st.st_mtime)}")
+            try:
+                st = f.stat()
+                parts.append(f"{f}:{st.st_size}:{int(st.st_mtime)}")
+            except FileNotFoundError:  # gone from disk, but heard (scoreboard.ghosts)
+                parts.append(f"{f}:gone")
     return hashlib.sha1("|".join(parts).encode()).hexdigest()[:16]
 
 

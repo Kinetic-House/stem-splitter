@@ -25,7 +25,10 @@ Gate (Andy 05:34): a finder change goes in only when its marker's score goes up 
 from __future__ import annotations
 
 import contextlib
+import copy
+import hashlib
 import json
+import pickle
 import sys
 import time
 import traceback
@@ -40,6 +43,75 @@ MARKERS = ("one", "next", "intro", "pickup", "tempo", "parts", "fills", "loops")
 NAMES = {"one": "The One", "next": "Next part", "intro": "Intro", "pickup": "Pickup", "tempo": "Tempo",
          "parts": "Parts", "fills": "Fills", "loops": "Loops"}
 DIR = E.STATE / "scoreboard"
+
+
+# ---------- answers whose audio is gone (Andy 2026-12-14 "Honest scoring first") ----------
+# The test folders were trashed on 2026-12-13, but his answers on them are kept, and so is what the app heard on
+# their stems (state/app/hear, by the old stem path) and their grids (the old per-folder state/undo/<folder>-<hash>/
+# beats-cache.pkl). That is enough to run the finders, so those answers are scored too. Nothing is written for them.
+OLD_RULES = "2026-12-13 06:40"  # Intro and Pickup became separate markers (ADR 0083); older answers mix them
+GHOSTS: dict = {}  # str(old song path) -> {"grid": (beats, downs, note), "marks": {...}, "stems": {type: old stem path}}
+
+
+def _old_dir(song: Path) -> Path:
+    folder = Path(song).parent.resolve()
+    return E._aps().STATE / (folder.name + "-" + hashlib.sha1(str(folder).encode()).hexdigest()[:8])
+
+
+def ghost(song: Path) -> dict | None:
+    """What is left of a song whose file is gone: its old grid, its old marks and the stems the app heard.
+    None unless there is a grid and a heard drum stem (no finder runs without those)."""
+    import hear
+    song = Path(song)
+    k = str(song)
+    if k in GHOSTS:
+        return GHOSTS[k]
+    d = _old_dir(song)
+    try:
+        b, dn = pickle.loads((d / "beats-cache.pkl").read_bytes())[song.name]
+    except Exception:  # noqa: BLE001
+        return None
+    stems = {}
+    for typ in ("drm", "ton", "vox"):
+        for sd in E._stem_dirs(song):
+            f = sd / f"{E.base_name(song)} ({typ}).flac"
+            if hear.heard(f):
+                stems[typ] = f
+                break
+    if "drm" not in stems or len(b) < 24:
+        return None
+    marks = (E._read(d / "marks.json", {}) or {}).get(song.stem) or {}
+    note = (E._read(d / "grid-notes.json", {}) or {}).get(song.name, "")
+    GHOSTS[k] = {"grid": (np.asarray(b, float), np.asarray(dn, float), note), "marks": E.norm_mark(dict(marks)), "stems": stems}
+    return GHOSTS[k]
+
+
+@contextlib.contextmanager
+def ghosts():
+    """While this is open, a song in GHOSTS reads its old grid, marks and heard stems; every other song is untouched."""
+    real = {"beats_for": E.beats_for, "mark_of": E.mark_of, "stem_path": E.stem_path}
+
+    def beats_for(song):
+        g = GHOSTS.get(str(Path(song)))
+        return g["grid"] if g else real["beats_for"](song)
+
+    def mark_of(song):
+        g = GHOSTS.get(str(Path(song)))
+        return copy.deepcopy(g["marks"]) if g else real["mark_of"](song)
+
+    def stem_path(song, typ):
+        g = GHOSTS.get(str(Path(song)))
+        return g["stems"].get(typ) if g else real["stem_path"](song, typ)
+
+    try:
+        E.beats_for, E.mark_of, E.stem_path = beats_for, mark_of, stem_path
+        yield
+    finally:
+        E.beats_for, E.mark_of, E.stem_path = real["beats_for"], real["mark_of"], real["stem_path"]
+
+
+def _title(rel: str) -> str:
+    return E.base_name(Path(rel)).strip().lower()
 
 
 # ---------- nothing is written while scoring ----------
@@ -60,7 +132,8 @@ def dry():
         return dict(scratch[k]) if k in scratch else real_mark_of(song)
 
     def beats_for(song):
-        g = nb.grid(song)
+        gh = GHOSTS.get(str(Path(song)))
+        g = gh["grid"] if gh else nb.grid(song)
         if g is None:
             raise LookupError("no grid yet (the scoreboard never tracks beats)")
         return g
@@ -68,6 +141,8 @@ def dry():
     def nothing(*a, **k):
         return None
 
+    stack = contextlib.ExitStack()
+    stack.enter_context(ghosts())  # first, so a song whose audio is gone reads its old marks and heard stems
     real_mark_of = E.mark_of
     swaps = {
         (E, "save_mark"): save_mark, (E, "mark_of"): mark_of, (E, "beats_for"): beats_for,
@@ -83,6 +158,7 @@ def dry():
     finally:
         for (mod, name), fn in old.items():
             setattr(mod, name, fn)
+        stack.close()
 
 
 # ---------- Andy's answers ----------
@@ -95,21 +171,40 @@ def _none(v) -> bool:
 
 
 def truths(limit: int | None = None, only: str | None = None) -> list[dict]:
-    """Every song with audio on disk where Andy set at least one marker by hand, with what he set.
+    """Every song where Andy set at least one marker by hand, with what he set. A song whose audio is gone (a
+    trashed test copy) still counts for The One and the next part when its saved listening and old grid are kept;
+    its Intro and Pickup count only if answered since they became separate markers (OLD_RULES), never its tempo.
     The One, next part, Intro, Pickup and tempo come from his answer key (songs he touched one by one, never bulk
     Confirm all); parts, fills and loops from his own edits in the song's notebook (parts_by_andy, fill_checked,
     sec_by_andy or loops marked by him)."""
-    out = {}
+    out, gone = {}, []
     for rel, a in E.answer_key().items():
-        s = E.rel_to_path(rel)
+        try:
+            s = E.rel_to_path(rel)
+        except ValueError:
+            continue
         if only and only not in rel:
             continue
-        if not s.is_file() or a.get("drop") is None:
+        if a.get("drop") is None:
+            continue
+        if not s.is_file():
+            gone.append((rel, a, s))
             continue
         intro = None if _none(a.get("intro")) or a.get("intro") == "pickup" else a.get("intro_time")
         pick = a.get("pickup", a.get("pickup_time"))
         out[rel] = {"rel": rel, "one": float(a["drop"]), "next": _sec_t(a.get("section")),
                     "intro": intro, "pickup": pick, "bpm": a.get("bpm"), "src": a.get("source")}
+    # answers whose audio is gone: scored from what the app heard, unless the same song is answered on disk too
+    # (a test copy of a library song: one answer per song, the one he can still open) or twice among the gone
+    have = {_title(r) for r in out}
+    for rel, a, s in sorted(gone, key=lambda x: str(x[1].get("at") or ""), reverse=True):
+        if _title(rel) in have or ghost(s) is None:
+            continue
+        have.add(_title(rel))
+        intro = None if _none(a.get("intro")) or a.get("intro") == "pickup" else a.get("intro_time")
+        out[rel] = {"rel": rel, "one": float(a["drop"]), "next": _sec_t(a.get("section")), "intro": intro,
+                    "pickup": a.get("pickup", a.get("pickup_time")), "bpm": a.get("bpm"), "src": a.get("source"),
+                    "gone": True, "old_rules": str(a.get("at") or "") < OLD_RULES}
     nb = E._nb()
     for f in sorted((nb.home() / "songs").glob("*/*.json")):
         try:
@@ -263,9 +358,9 @@ def wants(t: dict, mk: str) -> bool:
     if mk == "next":
         return t.get("next") is not None
     if mk in ("intro", "pickup"):
-        return not t.get("no_key")  # touched songs: none is an answer too ("extra" when a finder adds one)
+        return not t.get("no_key") and not t.get("old_rules")  # touched songs: none is an answer too ("extra" when a finder adds one)
     if mk == "tempo":
-        return t.get("bpm") is not None
+        return t.get("bpm") is not None and not t.get("gone")  # its first-tracked grid is not kept
     return bool(t.get(mk)) or (mk == "fills" and "fills" in t)
 
 
@@ -345,7 +440,11 @@ def check(markers=MARKERS, limit: int | None = None, only: str | None = None, pr
     if not tool.is_file():  # 2026-12-14: a checkout without the built tool reads no warps, so parts/fills/loops score wrong
         raise RuntimeError(f"no asdtool at {tool}: build it or link tools/asdtool/bin from the app's checkout")
     rows = truths(limit, only) if rows is None else rows
-    board = {"at": time.strftime("%Y-%m-%d %H:%M:%S"), "songs": len(rows), "markers": {}}
+    board = {"at": time.strftime("%Y-%m-%d %H:%M:%S"), "songs": len(rows), "markers": {},
+             "gone": sorted(t["rel"] for t in rows if t.get("gone"))}  # answers scored from saved listening only
+    for t in rows:  # rows handed in by a lesson: make sure their old grids and stems are loaded
+        if t.get("gone"):
+            ghost(E.rel_to_path(t["rel"]))
     per = {mk: {} for mk in markers}
     with dry():
         for i, t in enumerate(rows):

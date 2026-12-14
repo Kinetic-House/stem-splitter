@@ -26,3 +26,4 @@ One file per decision, named `NNNN-short-title.md`. Each records context, the de
 - [0089](0089-one-learner.md): one learner for the whole library, every 5 Confirms, judged by the scoreboard (Helping / Neutral / Making it worse), song history with locked earlier versions, padlock = Confirm
 - [0090](0090-page-in-screens.md): app page split into ui/app.css + 8 scripts (no visible change); Next part kept; fills part-start gate softer
 - [0091](0091-lessons-judged-on-held-out-songs.md): a lesson is scored on songs it did not learn from (4 piles), needs 8 answers of a kind and a held-out gain of 2 to switch
+- [0092](0092-answers-without-audio-are-scored.md): answers on trashed test songs are scored from saved listening + old grids (The One, next part; Intro/Pickup only if answered since 13 Dec)
