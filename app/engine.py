@@ -4732,15 +4732,21 @@ def one_by_rule(s, b, d, why: dict | None = None) -> float | None:
                 return True
         return False
     band_k = next((k for k in di if band_groove(k) and _in_tempo(b, k, n, T)), None)
-    vox_k = None
-    try:
-        v = vocal_drop(s, b, d)
-    except Exception:  # noqa: BLE001
-        v = None
-    if v is not None:
-        k0 = int(np.argmin(abs(b - v)))
+    vox_k, v, after = None, None, None
+    stop = b[band_k] if band_k is not None else b[-1]
+    for _ in range(12):  # each new sung entry before the band's groove, until one sits over something keeping time
+        try:
+            w = vocal_drop(s, b, d, after=after)
+        except Exception:  # noqa: BLE001
+            w = None
+        if w is None or w >= stop:
+            break
+        v = v if v is not None else w
+        k0 = min(di, key=lambda j: abs(b[j] - w)) if di else int(np.argmin(abs(b - w)))  # on a bar's 1
         if keeps_time(k0) and _in_tempo(b, k0, n, T):
             vox_k = k0
+            break
+        after = w + N * T
     if why is not None:
         why.update(band=None if band_k is None else float(b[band_k]), vocal_line=None if v is None else float(v),
                    vocal=None if vox_k is None else float(b[vox_k]))
