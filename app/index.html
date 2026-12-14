@@ -2884,7 +2884,7 @@ document.addEventListener('click', async (e) => {
 // ---------- Push 2 control (Andy 2026-12-13 22:40, app-specs/midi-push2-spec.md) ----------
 // Web MIDI (Chrome) with Push 2 in User mode. Rows from the top: 1-2 part names, 3 spare, 4 this song's parts (7 a page),
 // 5-8 the ful/drm/ton/vox rows (col 1 picks the stem, cols 2-8 = that stem's loop on each part; drm also holds fills).
-// The ▦ Pads pop-out shows the same grid (click = tap, ⇧-click = Record + tap, ⌥-click = Delete + tap).
+// The ▦ Pads pop-out shows the same grid (click = tap, ⇧-click = Shift + tap (drop on the line), ⌥-click = Delete + tap (remove)).
 const PUSH = (() => {
   const ROWS = ['ful', 'drm', 'ton', 'vox'], NAMES = PART_NAMES, P = { out: null, in: null, held: {}, partHeld: null, page: 0, selUsed: false, touch6: false };
   const SWAP = (c) => (c >= 20 && c <= 27 ? c + 82 : c >= 102 && c <= 109 ? c - 82 : c);  // Andy 18:23: the rows above and below the screen swapped (jobs stay keyed by their old CCs)
@@ -2911,16 +2911,16 @@ const PUSH = (() => {
     if (r === 3) { if (c === 0) return parts().length > 7 ? { lab: `${P.page + 1}/${Math.ceil(parts().length / 7)}`, col: '#888', lit: true, tip: '◀ ▶ page the parts (7 a page)' } : null;
       const x = pp[c - 1]; if (!x) return { lab: '', col: '#444', lit: false, tip: 'Empty: tap = start a new part at the playhead' };
       const labs = partLabels(parts()), on = S.playBeat != null && S.playing && S.playBeat >= x.p.b && S.playBeat < partEnd(x.i);
-      return { lab: labs[x.i], col: PARTC[x.p.name] || '#ccc', lit: true, ring: Math.abs(x.p.b) < 0.01, now: on, tip: `${labs[x.i]}: tap = play from it (while held) · Record + tap = move its start here · Delete + tap = remove its start` }; }
+      return { lab: labs[x.i], col: PARTC[x.p.name] || '#ccc', lit: true, ring: Math.abs(x.p.b) < 0.01, now: on, tip: `${labs[x.i]}: tap = play from it (while held) · hold + ◀▶ = move a bar (Shift a beat) · Shift + tap = drop its start on the line · Delete + tap = remove its start` }; }
     const stem = ROWS[r - 4];
     if (c === 0) return { lab: stem.toUpperCase(), col: TAGC[stem], lit: S.clip === stem, tip: `${stem}: show this stem (FUL = all)` };
     const x = pp[c - 1]; if (!x) return { lab: '', col: '#2a2a2a', lit: true, off: true };
     const li = loopOn(stem, x.i), fl = stem === 'drm' ? fillOn(x.i) : null, labs = partLabels(parts());
-    if (li >= 0) return { lab: (fl ? 'loop+fill' : 'loop'), col: fl ? '#ff2b2b' : TAGC[stem], lit: true, tip: `${stem} loop on ${labs[x.i]}: tap = play it · Record + tap = move it here · Shift + tap = remove` };
-    if (fl) return { lab: 'fill', col: '#f2a0a0', lit: true, tip: `Fill into ${labs[x.i]}: tap = play it · Shift + tap = remove` };
+    if (li >= 0) return { lab: (fl ? 'loop+fill' : 'loop'), col: fl ? '#ff2b2b' : TAGC[stem], lit: true, tip: `${stem} loop on ${labs[x.i]}: tap = play it · hold + ◀▶ = move · Shift + tap = drop it on the line · Delete + tap = remove` };
+    if (fl) return { lab: 'fill', col: '#f2a0a0', lit: true, tip: `Fill into ${labs[x.i]}: tap = play it · hold + ◀▶ = move · Shift + tap = drop it on the line · Delete + tap = remove` };
     const sg = secOn(stem, x.i);
-    if (sg) return { lab: sg.label, col: sg.c, lit: !sg.guess, tip: `${sg.label}${sg.guess ? " (the app's guess)" : ''} on ${labs[x.i]}: tap = play it · Shift + tap = remove` };
-    return { lab: '', col: '#2a2a2a', lit: true, off: true, tip: stem === 'drm' ? `Empty: tap = a drum loop on ${labs[x.i]} · Shift + tap = a fill into it` : `Empty: tap = a ${stem} loop on ${labs[x.i]} · Shift + tap = a drum fill into it` };
+    if (sg) return { lab: sg.label, col: sg.c, lit: !sg.guess, tip: `${sg.label}${sg.guess ? " (the app's guess)" : ''} on ${labs[x.i]}: tap = play it · Shift + tap = drop it on the line · Delete + tap = remove` };
+    return { lab: '', col: '#2a2a2a', lit: true, off: true, tip: stem === 'drm' ? `Empty: tap = a drum loop on ${labs[x.i]} · Shift + tap = a fill into it` : `Empty: tap = a ${stem} loop on ${labs[x.i]} · fills come from the drums (Shift + an empty drm pad)` };
   }
   function html() {
     let h = `<div class="phd"><span class="mut">${esc(pushStatus())}</span><button class="tb" id="pushconn" title="Connect Ableton Push 2 over MIDI (Chrome). Press User on the Push to hand it to the app.">${P.out ? 'Reconnect' : 'Connect Push'}</button></div><div class="pgrid">`;
@@ -2932,8 +2932,8 @@ const PUSH = (() => {
   function press(r, c, mods = {}) {
     if (!S.info || !S.warp) return toast('Open a song first.');
     // Andy 23:37: Shift + tap a loop/fill pad (right of the stem pads) deletes it (Push Shift, or ⇧-click on screen)
-    const shiftDel = r >= 3 && c > 0 && (mods.shift ?? P.held.shift);  // Andy 23:37: also the song's part pads (row 4)
-    const rec = shiftDel ? false : mods.rec ?? P.held.rec, del = r >= 4 && c > 0 ? shiftDel : shiftDel || (mods.del ?? P.held.del),  /* Andy 18:08: loops and fills come off with Shift + tap only (not Delete) */ sel = mods.sel ?? P.held.sel; if (sel) P.selUsed = true;
+    // Andy 19:36-19:38 (unify): Shift + tap = drop it on the line now (also while playing, no jump); Delete + tap = remove; Record no longer needed
+    const drop = r >= 3 && c > 0 && (mods.shift ?? P.held.shift), rec = false, del = !drop && (mods.del ?? P.held.del), sel = !!mods.sel; const shiftDel = drop;  /* Andy 19:38: Select is never a modifier on the Push (only ⌘-click on screen picks without playing) */
     const ps = parts(), labs = partLabels(ps), pp = pageParts();
     if (r <= 1) { const nm = NAMES[r * 8 + c]; if (!nm) return; undoMark();
       if (P.partHeld != null && ps[P.partHeld]) { setParts(ps.map((p, j) => (j === P.partHeld ? { ...p, name: nm, by: 'andy' } : p))); P.renamed = true; return toast(`${labs[P.partHeld]} is now a ${nm}`); }
@@ -2942,10 +2942,9 @@ const PUSH = (() => {
     if (r === 2) return;
     if (r === 3) { if (c === 0) { P.page = (P.page + 1) % Math.max(1, Math.ceil(ps.length / 7)); return renderPads(); }
       const x = pp[c - 1];
-      if (!x && shiftDel) return;
       if (!x) { const b = nearest1(at()); if (ps.some((p) => Math.abs(p.b - b) < 0.01)) return toast(`A part already starts at ${fmtBeat(b)}.`); undoMark(); const prev = ps.filter((p) => p.b < b).pop(); setParts(ps.concat([{ b, name: (prev || {}).name || 'Verse', by: 'andy' }])); return toast(`New part at ${fmtBeat(b)}`); }
       if (del) { if (Math.abs(x.p.b) < 0.01) return toast("The One's part stays (move The One instead)."); undoMark(); setParts(ps.filter((_, j) => j !== x.i)); return toast(`Removed the start of ${labs[x.i]}`); }
-      if (rec) { const b = nearest1(at()); if (Math.abs(x.p.b) < 0.01) return toast("The One's part moves with The One."); undoMark(); setParts(ps.map((p, j) => (j === x.i ? { ...p, b, by: 'andy' } : p))); return toast(`${labs[x.i]} now starts at ${fmtBeat(b)}`); }
+      if (drop) { const b = nearest1(at()); if (Math.abs(x.p.b) < 0.01) return toast("The One's part moves with The One."); if (ps.some((p, j) => j !== x.i && Math.abs(p.b - b) < 0.01)) return toast(`A part already starts at ${fmtBeat(b)}.`); undoMark(); setParts(ps.map((p, j) => (j === x.i ? { ...p, b, by: 'andy' } : p))); return toast(`${labs[x.i]} now starts at ${fmtBeat(b)}`); }
       P.partHeld = x.i; P.renamed = false; S.selPart = x.i;
       if (sel) { S.sel = 'cursor'; S.cursor = x.p.b; draw(); updateHdr(); } else { P.gate = mods.mouse ? null : x.i; playFrom(x.p.b); } return; }
     const stem = ROWS[r - 4];
@@ -2954,14 +2953,16 @@ const PUSH = (() => {
     const li = loopOn(stem, x.i), fl = stem === 'drm' ? fillOn(x.i) : null, bl = barLen();
     const sg = li < 0 && !fl ? secOn(stem, x.i) : null;
     if (sg) { if (del) { undoMark(); setRegion(sg.id, null); redraw(); return toast(`Removed ${sg.label}`); }
-      if (rec) return toast(`Drag ${sg.label}'s edges on the waveform to move it.`);
+      if (drop) { const ln = sg.b1 - sg.b0, a = nearest1(at()); undoMark(); setRegion(sg.id, a, a + ln); redraw(); return toast(`${sg.label} moved to ${fmtBeat(a)}`); }
       S.sel = 'rg'; S.selRegion = sg.id; S.selRange = [sg.b0, sg.b1]; if (!sel) playFrom(sg.b0); else { S.cursor = sg.b0; draw(); } updateHdr(); return; }
-    if (shiftDel && li < 0 && !fl) { undoMark(); const h = at(), pb = x.p.b, a = h < pb && h >= pb - 2 * bl ? Math.max(pb - 2 * bl, Math.floor(h * 2) / 2) : pb - bl;  // Andy 18:00: Shift + empty pad = a drum fill into this part (from the playhead when it's in the 2 bars before, else the last bar)
+    if (drop && li < 0 && !fl) { if (stem !== 'drm') return toast('Fills come from the drums: Shift + an empty drm pad.'); undoMark(); const h = at(), pb = x.p.b, a = h < pb && h >= pb - 2 * bl ? Math.max(pb - 2 * bl, Math.floor(h * 2) / 2) : pb - bl;  // Andy 18:00: Shift + empty pad = a drum fill into this part (from the playhead when it's in the 2 bars before, else the last bar)
       S.edit.fills = fillsNow().filter((f) => !(fillPart(f) === x.i && f.by !== 'andy')).concat([{ kind: fillKind(a), t: [+secAt(a).toFixed(4), +secAt(pb).toFixed(4)], by: 'andy' }]).sort((p, q) => p.t[0] - q.t[0]);
       redraw(); return toast(`Fill into ${labs[x.i]} from ${fmtBeat(a)}`); }
     if (li >= 0 || fl) {
       if (del) { undoMark(); if (li >= 0) { const ls = loopsNow().slice(); ls.splice(li, 1); setLoops(ls); } else { S.edit.fills = fillsNow().filter((f) => f !== fl); } redraw(); return toast('Removed'); }
-      if (rec && li >= 0) { undoMark(); const ls = loopsNow().slice(); ls[li] = { ...ls[li], b: Math.min(nearest1(at()), partEnd(x.i) - bl) }; setLoops(ls); redraw(); return toast(`Loop moved to ${fmtBeat(ls[li].b)}`); }
+      if (drop && li >= 0) { undoMark(); const ls = loopsNow().slice(); ls[li] = { ...ls[li], b: nearest1(at()) }; setLoops(ls); redraw(); return toast(`Loop moved to ${fmtBeat(ls[li].b)}`); }
+      if (drop && fl) { undoMark(); const ln = +fl.t[1] - +fl.t[0], a0 = secAt(Math.round(at() * 2) / 2); S.edit.fills = fillsNow().map((f) => (f === fl ? { ...f, t: [+a0.toFixed(4), +(a0 + ln).toFixed(4)], by: 'andy' } : f)).sort((p, q) => p.t[0] - q.t[0]); redraw(); return toast(`Fill moved to ${fmtBeat(beatAt(a0))}`); }
+      P.laneHeld = { li, fl };
       const a = li >= 0 ? +loopsNow()[li].b : beatAt(+fl.t[0]), z = li >= 0 ? a + bl * (+loopsNow()[li].bars || 8) : beatAt(+fl.t[1]);
       S.sel = 'rg'; S.selRegion = li >= 0 ? 'L' + li : 'f' + fl.kind; S.selRange = [a, z]; if (!sel) playFrom(a); else { S.cursor = a; draw(); } updateHdr(); return; }
     undoMark();
@@ -2971,7 +2972,7 @@ const PUSH = (() => {
     setLoops(loopsNow().concat([{ b: pb, bars, stem, part: labs[x.i], by: 'andy' }]).sort((p, q) => p.b - q.b || ROWS.indexOf(p.stem) - ROWS.indexOf(q.stem)));
     redraw(); toast(`${stem} loop on ${labs[x.i]} (${bars} bar${bars === 1 ? '' : 's'})`);
   }
-  function release(r, c) { if (r === 3 && P.gate != null && pageParts()[c - 1] && pageParts()[c - 1].i === P.gate) { P.gate = null; if (S.playing) stop(); } if (r === 3) P.partHeld = null; }
+  function release(r, c) { if (r === 3 && P.gate != null && pageParts()[c - 1] && pageParts()[c - 1].i === P.gate) { P.gate = null; if (S.playing) stop(); } if (r === 3) P.partHeld = null; if (r >= 4) P.laneHeld = null; }
   // ----- buttons (Push 2 CC numbers) -----
   const songs = () => { const r = [...tray.querySelectorAll('.lrow[data-rel]')].map((x) => x.dataset.rel); return r.length ? r : libShown().map((d) => d.rel); };  // the rows on screen (the open tab, its order), not the whole folder
   const goSong = (rel) => { if (rel) { setLibSel(rel); openSong(rel); } };
@@ -2980,7 +2981,7 @@ const PUSH = (() => {
     if (x.kind === 'part') { const ps = parts(); if (Math.abs(ps[x.i].b) < 0.01) return; setParts(ps.map((p, j) => (j === x.i ? { ...p, b: p.b + d, by: 'andy' } : p))); return; }
     const g = regions().find((y) => y.id === x.id); if (!g) return; const id = setRegion(x.id, g.b0 + d, g.b1 + d); S.selRegion = id; S.selRange = [g.b0 + d, g.b1 + d]; redraw(); }
   const ACT = {
-    48: (on) => { if (S.leave) { if (on) leaveAnswer('yes'); return; } if (on) { P.held.sel = true; P.selUsed = false; } else { P.held.sel = false; if (!P.selUsed && $('#nextbtn')) $('#nextbtn').click(); } },  // Select: tap = Confirm
+    48: (on) => { if (S.leave) { if (on) leaveAnswer('yes'); return; } if (on && $('#nextbtn')) $('#nextbtn').click(); },  // Select = Confirm, on press; never a modifier (Andy 19:38)
     85: (on) => { if (!on) return; if (P.gate != null && S.playing) { P.gate = null; return toast('Keeps playing: let go of the pad', 1200); }  /* Andy 19:21: Play while a part pad is held latches it */ if (S.playing) stop(); else { P.playFrom = S.cursor; play(); } },  // Play
     29: (on) => { if (!on) return; stop(); if (P.playFrom != null) { S.cursor = P.playFrom; draw(); updateHdr(); } },  // Stop Clip = Stop (back to where Play was pressed)
     86: (on) => { P.held.rec = on; }, 49: (on) => { P.held.shift = on; if (on && S.leave) { P.held.shift = false; leaveAnswer('no'); } }, 118: (on) => { P.held.del = on; }, 110: (on) => { P.held.dev = on; },
@@ -2989,8 +2990,8 @@ const PUSH = (() => {
     45: (on) => { if (!on) return; const ps = parts(), b = at(), p = ps.find((q) => q.b > b + 0.01); if (p) { S.selPart = ps.indexOf(p); S.cursor = p.b; if (S.playing) play(null, secAt(p.b)); draw(); updateHdr(); } },
     46: (on) => { if (!on) return; const l = songs(), i = l.indexOf(S.song); if (i === 0) return toast('First song in this list'); goSong(l[i < 0 ? 0 : i - 1]); },
     47: (on) => { if (!on) return; const l = songs(), i = l.indexOf(S.song); if (i === l.length - 1) return toast('Last song in this list'); goSong(l[i + 1]); },
-    62: (on) => { if (on && P.partHeld != null) return movePart(-(P.held.shift ? 1 : barLen())); if (on && P.held.one) return moveOne(-(P.held.shift ? 1 : barLen())); if (on && P.held.pick) return movePick(-(P.held.shift ? 1 : barLen())); if (on) { S.cursor = at() - (P.held.shift ? 1 : barLen());  /* Andy 18:15: Shift + Page = a beat */ if (S.playing) play(null, secAt(S.cursor)); draw(); updateHdr(); } },
-    63: (on) => { if (on && P.partHeld != null) return movePart(+(P.held.shift ? 1 : barLen())); if (on && P.held.one) return moveOne(+(P.held.shift ? 1 : barLen())); if (on && P.held.pick) return movePick(+(P.held.shift ? 1 : barLen())); if (on) { S.cursor = at() + (P.held.shift ? 1 : barLen());  /* Andy 18:15: Shift + Page = a beat */ if (S.playing) play(null, secAt(S.cursor)); draw(); updateHdr(); } },
+    62: (on) => { if (on && P.partHeld != null) return movePart(-(P.held.shift ? 1 : barLen())); if (on && P.laneHeld) return moveLane(-(P.held.shift ? 1 : barLen())); if (on && P.held.one) return moveOne(-(P.held.shift ? 1 : barLen())); if (on && P.held.pick) return movePick(-(P.held.shift ? 1 : barLen())); if (on) { S.cursor = at() - (P.held.shift ? 1 : barLen());  /* Andy 18:15: Shift + Page = a beat */ if (S.playing) play(null, secAt(S.cursor)); draw(); updateHdr(); } },
+    63: (on) => { if (on && P.partHeld != null) return movePart(+(P.held.shift ? 1 : barLen())); if (on && P.laneHeld) return moveLane(+(P.held.shift ? 1 : barLen())); if (on && P.held.one) return moveOne(+(P.held.shift ? 1 : barLen())); if (on && P.held.pick) return movePick(+(P.held.shift ? 1 : barLen())); if (on) { S.cursor = at() + (P.held.shift ? 1 : barLen());  /* Andy 18:15: Shift + Page = a beat */ if (S.playing) play(null, secAt(S.cursor)); draw(); updateHdr(); } },
     55: (on) => { if (!on) return; const o = ((S.qs && S.qs.order) || []), i = o.indexOf(S.song); goSong(o[i > 0 ? i - 1 : 0]); },
     54: (on) => { if (!on) return; const o = ((S.qs && S.qs.order) || []), i = o.indexOf(S.song); goSong(o[i + 1] || o[0]); },
     3: (on) => { if (!on) return; return P.held.shift ? tfStep(1) : tfTap(); },  // Andy 18:38: Tap Tempo = tap; Shift + Tap = next tempo + feel option
@@ -3001,8 +3002,9 @@ const PUSH = (() => {
     // Andy 23:51: hold The One and turn knob 1/2 to move it by a bar/beat (knob 6 nudges its exact time); a plain tap still plays from it
     20: (on) => { if (!S.warp) return; if (!on) { P.held.one = false; const lng = P.cdLong; cdStop('one'); if (!P.oneUsed && !lng) playFrom(0); return; }
       P.held.one = true; P.oneUsed = false; P.oneOrig = S.warp.map((m) => m[1]);  /* markers before this hold: the ones a knob move may leave */ { const k0 = S.warp.findIndex((m) => Math.abs(m[0]) < 0.002); if (k0 >= 0) { S.sel = 'w' + k0; draw(); updateHdr(); } }
+      if (P.held.shift) { P.oneUsed = true; return dropOne(); }  // Andy 19:36: Shift + The One = drop it on the line now
       cdStart('one'); },  // Andy 19:06: hold The One = 3-2-1 countdown, then The One drops at the playhead (replaces Shift + The One)
-    21: (on) => { if (on) { P.held.pick = true; P.pickUsed = false; cdStart('pick'); return; }  // Andy 19:06: hold Pickup = same countdown, then the Pickup drops at the playhead
+    21: (on) => { if (on) { P.held.pick = true; P.pickUsed = false; if (P.held.shift) { P.pickUsed = true; undoMark(); return padSet('pickup'); } if (P.held.del) { P.pickUsed = true; if (M().pickup_time == null) return toast('No Pickup on this song.'); undoMark(); removeMarker('pickup'); S.dirty = true; draw(); updateHdr(); return toast('Pickup removed'); } cdStart('pick'); return; }  // Andy 19:06: hold Pickup = same countdown, then the Pickup drops at the playhead
       P.held.pick = false; const lng = P.cdLong; cdStop('pick'); if (P.pickUsed || lng) return; const pb = pickupBeat(); if (pb == null) return toast('No Pickup on this song: hold Pickup to set one at the playhead.'); playFrom(pb); },
     24: (on) => on && answer(0), 25: (on) => on && answer(1), 26: (on) => on && answer(2), 27: (on) => on && answer(3),
     // the row above the screen: ÷2, ×2, Feel ◀, Feel ▶, Lock, WARP, Revert
@@ -3042,6 +3044,11 @@ const PUSH = (() => {
   function movePart(d) { const ps = parts(), i = P.partHeld, p = ps[i]; if (!p) return; if (Math.abs(p.b) < 0.01) return toast("The One's part moves with The One.");
     const b = p.b + d, lo = i > 0 ? ps[i - 1].b : -1e9, hi = i < ps.length - 1 ? ps[i + 1].b : 1e9; if (b <= lo || b >= hi || Math.abs(b) < 0.01) return toast("A part can't pass its neighbour.");
     undoMark(); setParts(ps.map((q, j) => (j === i ? { ...q, b, by: 'andy' } : q))); toast(`${partLabels(parts())[i]} now starts at ${fmtBeat(b)}`, 1200); if (P.gate != null) playFrom(b); }
+  // Andy 19:25 (unify): hold a loop or fill pad + Page ◀▶ = move it a bar (Shift = a beat), like parts / The One / Pickup
+  function moveLane(d) { const h = P.laneHeld; if (!h) return; undoMark();
+    if (h.li >= 0) { const ls = loopsNow().slice(), L = ls[h.li]; if (!L) return; ls[h.li] = { ...L, b: +L.b + d, by: 'andy' }; setLoops(ls); redraw(); toast(`Loop moved to ${fmtBeat(ls[h.li].b)}`, 1200); return playFrom(ls[h.li].b); }
+    const fl = h.fl, f = fillsNow().find((q) => q === fl); if (!f) return; const a = secAt(beatAt(+f.t[0]) + d), z = secAt(beatAt(+f.t[1]) + d), nf = { ...f, t: [+a.toFixed(4), +z.toFixed(4)], by: 'andy' };
+    S.edit.fills = fillsNow().map((q) => (q === f ? nf : q)).sort((p, q) => p.t[0] - q.t[0]); h.fl = nf; redraw(); toast(`Fill moved to ${fmtBeat(beatAt(a))}`, 1200); playFrom(beatAt(a)); }
   function moveOne(b) { if (!S.warp) return; P.oneUsed = true;
       if (!P.oneT) { undoMark(); P.oneTmp = null; if (!P.oneOrig) P.oneOrig = S.warp.map((m) => m[1]); } clearTimeout(P.oneT);
       const had = S.warp.some((m) => Math.abs(m[0] - b) < 0.05), leave = S.warp.find((m) => Math.abs(m[0]) < 0.002);
@@ -3163,7 +3170,7 @@ const PUSH = (() => {
     const up = () => { removeEventListener('pointerup', up); padDown(+b.dataset.pr, +b.dataset.pcc, false); const n = document.querySelector(`#pads .pc[data-pr="${b.dataset.pr}"][data-pcc="${b.dataset.pcc}"]`); if (n) n.classList.remove('hit'); }; addEventListener('pointerup', up); });
   document.addEventListener('click', (e) => { if (e.target.closest('#pushconn')) return connect(true);
     const b = e.target.closest('#pads .pc[data-pr]'); if (!b) return; const r = +b.dataset.pr, c = +b.dataset.pcc;
-    press(r, c, { mouse: true, shift: e.shiftKey, rec: e.shiftKey, del: e.altKey, sel: e.metaKey }); P.partHeld = null; renderPads(); });
+    press(r, c, { mouse: true, shift: e.shiftKey, del: e.altKey, sel: e.metaKey }); P.partHeld = null; renderPads(); });
   if (navigator.permissions && navigator.requestMIDIAccess) navigator.permissions.query({ name: 'midi', sysex: true }).then((p) => { if (p.state === 'granted') connect(false); }).catch(() => {});
   setInterval(() => { if (P.out && S.playing) leds(); }, 250);  // the playing part blinks along
   return { html, leds, press, release, connect, knob, state: P };
