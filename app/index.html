@@ -2377,7 +2377,7 @@ function play(tag, at) {
   S.followPaused = false; // Play turns Follow back on after a manual scroll (Live)
   const tick = () => { if (!S.playing) return; let t = t0 + actx.currentTime - c0; if (L && t >= L[1]) t = L[0] + ((t - L[0]) % (L[1] - L[0])); S.playBeat = beatAt(t);
     if (followOn() && !S.followPaused && !ptrDown && !creep) { const pb = S.playBeat; // ADR 0079 item 5: turn one page at the right edge, jump if off screen
-      if (pb >= S.p0 + S.span) S.p0 = pb < S.p0 + 2 * S.span ? S.p0 + S.span : pb; else if (pb < S.p0) S.p0 = pb; }
+      if (pb < S.p0 || pb > S.p0 + S.span) S.p0 = pb - S.span * 0.25; else if (pb > S.p0 + S.span * 0.75) S.p0 = pb - S.span * 0.75; }  /* Andy 19:54: scroll smoothly once the playhead passes 3/4 of the screen, so it never reaches the edge */
     draw(); rafId = requestAnimationFrame(tick); };
   const me = src; src.onended = () => { if (S.playing && src === me) stop(); }; tick(); // an old source ending must not stop the new one
   startClicks(t0, c0, L);
