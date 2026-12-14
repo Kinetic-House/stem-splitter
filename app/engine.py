@@ -1551,16 +1551,19 @@ def set_lock(rel: str, on: bool) -> dict:
 
 WHAT_WORDS = {"drop": "The One", "section": "Next part", "parts": "Parts", "fills": "Fills", "secA": "Loops", "secB": "Loops",
               "loops": "Loops", "intro": "Intro", "intro_time": "Intro", "intro_beat": "Intro", "pickup_time": "Pickup",
-              "pickup_beat": "Pickup", "confirmed": "Confirmed", "locked": "Padlock", "meter": "Feel", "restarts": "1 moved",
+              "pickup_beat": "Pickup", "confirmed": "Confirmed", "locked": "Confirmed", "meter": "Feel", "restarts": "1 moved",
               "notes": "Notes", "type": "Start type", "from": "Stem starts"}
 QUIET_KEYS = {"relearned", "earn_scored", "app_guess", "drop_how", "sec_app", "sec_by_andy", "parts_by_andy", "fill_checked"}
 
 
 def _what(e: dict) -> list:
-    keys = list((e.get("was") or {}).keys()) + list(e.get("new_keys") or [])
+    was = e.get("was") or {}
+    keys = list(was.keys()) + list(e.get("new_keys") or [])
     out = []
     for k in keys:
         w = WHAT_WORDS.get(k)
+        if k in ("confirmed", "locked"):  # the padlock is Confirm: say which way it went
+            w = "Unlocked" if (was.get("confirmed") or was.get("locked")) else "Confirmed"
         if w and w not in out:
             out.append(w)
     if e.get("grid_was") is not None and "Grid" not in out:
