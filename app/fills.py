@@ -53,6 +53,11 @@ def _clean(song: Path, t0: float, t1: float) -> float:
     return round(other / max(drm, 0.05), 4)
 
 
+# Andy 18:55: a fill lands at most this many bars before a part start (low, high), else it must stand out by
+# this many times the fill threshold (tools/fills_board.py compares variants on the scoreboard)
+PART_GATE = (-0.1, 1.1, 2.0)
+
+
 def find(song: Path, beats, downs, drop_t, prm=None, pickup_t=None, part_starts=None) -> list:
     """Every fill the drums play, one per type (the cleanest). Returns [{t: [start, landing 1], kind, dev, clean,
     pickup}] sorted by time. prm = the fill finder's numbers (tuning.current(song)["fill"])."""
@@ -112,8 +117,9 @@ def find(song: Path, beats, downs, drop_t, prm=None, pickup_t=None, part_starts=
     if part_starts:  # Andy 18:55: fills mainly in the 2 bars just before each new part; elsewhere only if it really stands out
         ps = np.asarray(sorted(part_starts), float)
         bar = float(np.median(np.diff(d))) if len(d) > 1 else 2.0
-        cands = [c for c in cands if c.get("pickup") or c["dev"] >= 2 * ratio
-                 or np.any((ps - float(c["t"][1]) >= -0.1 * bar) & (ps - float(c["t"][1]) <= 1.1 * bar))]
+        lo_b, hi_b, big = PART_GATE
+        cands = [c for c in cands if c.get("pickup") or c["dev"] >= big * ratio
+                 or np.any((ps - float(c["t"][1]) >= lo_b * bar) & (ps - float(c["t"][1]) <= hi_b * bar))]
     for c in cands:
         try:
             c["clean"] = _clean(song, *c["t"])
