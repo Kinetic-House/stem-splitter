@@ -275,8 +275,8 @@ function toast(msg, ms = 4000) { const t = $('#toast'); t.textContent = msg; t.s
 
 const LABC = { drop: '#111111', intro: '#f0f0f0', pickup: '#6e6e6e', section: '#efe3a0' }; // warp marker label colours (Andy 2026-12-11)
 // song parts (Andy 2026-12-13 18:23-18:58): every part start gets a named tab; the part after The One is the Section
-const PART_NAMES = ['Intro', 'Verse', 'Pre', 'Chorus', 'Post-chorus', 'Bridge', 'Instrumental', 'Breakdown', 'Build-up', 'Outro', 'Groove A', 'Groove B', 'Groove C'];
-const PARTC = { Intro: '#ffffff', Verse: '#00b4ff', 'Pre': '#d066ff', Chorus: '#ff0080', 'Post-chorus': '#ff70c0', Bridge: '#ff7000', Instrumental: '#9580ff', Breakdown: '#c8a0ff', 'Build-up': '#a0ff00', Outro: '#a0a0a0', 'Groove A': '#00e0b0', 'Groove B': '#00c8b4', 'Groove C': '#46a2b8' };  // DESIGN.md §1 (ADR 0085): all read with black text, none next to a stem colour
+const PART_NAMES = ['Intro', 'Verse', 'Pre', 'Chorus', 'Post', 'Bridge', 'Instrumental', 'Break'];  // Andy 2026-12-14: 8 types (old Post-chorus = Post, Build-up = Pre, Breakdown = Break, Groove A/B/C = Instrumental, Outro = Chorus)
+const PARTC = { Intro: '#ffffff', Verse: '#00b4ff', 'Pre': '#d066ff', Chorus: '#ff0080', Post: '#ff70c0', Bridge: '#ff7000', Instrumental: '#9580ff', Break: '#c8a0ff' };  // DESIGN.md §1 (ADR 0085): all read with black text, none next to a stem colour
 const inkOn = (hex) => { const n = parseInt(String(hex || '#888').slice(1), 16), l = 0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255); return l < 110 ? '#fff' : '#111'; };
 function partMenuItems(at) { // a part's menu: its name, move/remove its start, or start a new part on the nearest 1
   const ps = partsNow(), labs = partLabels(ps), bl = barLen(), b1 = Math.round(at / bl) * bl, items = [];
@@ -408,7 +408,7 @@ function toggleStemStart(t, lab) { if (isLocked()) return toast('This song is lo
   const on = Math.abs(clipStart(t) - ps[i].b) < 0.01,  /* the page's pointer undo already records this click */ fr = Object.assign({}, M().from || {}), st = Object.assign({}, M().starts || {});
   if (on) { delete fr[t]; delete st[t]; toast(`${t} back to its default start`, 1500); } else { fr[t] = 'part:' + lab; st[t] = ps[i].b; toast(`${t} starts at ${lab}`, 1500); }
   S.edit.from = fr; S.edit.starts = st; S.dirty = true; draw(); renderStemCol(); updateHdr(); }
-function partLabels(ps) { const n = {}; return ps.map((p) => { n[p.name] = (n[p.name] || 0) + 1; return ['Intro', 'Outro'].includes(p.name) ? p.name : `${p.name} ${n[p.name]}`; }); }
+function partLabels(ps) { const n = {}; return ps.map((p) => { n[p.name] = (n[p.name] || 0) + 1; return p.name === 'Intro' ? p.name : `${p.name} ${n[p.name]}`; }); }
 function setParts(ps) { ps = ps.slice().sort((a, b) => a.b - b.b); S.edit.parts = ps; S.dirty = true; syncIntro(ps);
   const nx = ps.find((p) => p.b > 0); if (nx && S.warp) { const cur = M().section; if (!cur || Math.abs(+cur[0] - nx.b) > 0.01) S.edit.section = [nx.b, secAt(nx.b)]; }  // the part after The One pins the grid (old Section)
   draw(); updateHdr(); }
@@ -785,7 +785,7 @@ function noteTargets() { const m = M(), t = [['song', 'Song']]; t.push(['drop', 
 // Andy 08:33-08:36: notes live in each marker's right-click menu as one-tap tags + a text box (they only record, for training)
 const MARKER_TAGS = ['Odd bar (extra or missing beats)', 'Time signature change', 'Drum fill', 'Tempo change', 'Break / stop', 'Key change', 'New section', 'Pickup / lead-in'];
 const FILL_TAGS = ['Snare roll', 'Tom fill', 'Full-kit fill', 'Break / stop', 'Pickup into the Drop', 'Cymbal swell'];
-const LOOP_TAGS = ['Verse', 'Pre', 'Chorus', 'Post-chorus', 'Bridge', 'Groove loop', 'Instrumental', 'Breakdown', 'Has vocals bleeding']; // what part it is
+const LOOP_TAGS = ['Verse', 'Pre', 'Chorus', 'Post', 'Bridge', 'Groove loop', 'Instrumental', 'Break', 'Has vocals bleeding']; // what part it is
 const LOOP_WHY = ['Strong groove', 'Nice chords', 'Catchy riff / hook', 'Clean, no vocal', 'Loops smoothly', 'Unique sound'];  // Andy 11:02: why it's a good loop
 const SONG_TAGS = ['Live recording', 'Tempo drifts', 'No real Drop', 'Interlude / skit', 'Odd time signature', 'Fades in or out'];
 function warpNoteKey(k) { const lab = markLabel(k); return lab || ('w:' + (Math.round(S.warp[k][0] * 100) / 100)); }  // a plain marker is kept by its beat, which stays put when it's dragged
