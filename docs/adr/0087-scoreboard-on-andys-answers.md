@@ -18,3 +18,9 @@ Date: 2026-12-14. Andy's picks (thread "Score the marker finders on your answers
 - Gate: a finder change goes in only if its marker's score (right minus extra) goes up and no other marker's goes
   down (`scoreboard.gate`); songs it broke are listed to hear. Per marker the best finder places it; another stays
   only as a faint second guess if it is right where the best is wrong (`second_guess`); the rest are removed.
+
+## Running the gate
+Andy keeps answering while a gate runs, and the finders read his live marks (e.g. loops come from his parts), so a
+board taken minutes later is not comparable. Gate a change from two boards run back to back on ONE frozen copy of
+the notebooks: the old commit, then the new one (2026-12-14: Loops read 3, 6 and 8 of 31 on the same code across
+~10 minutes of his edits).
