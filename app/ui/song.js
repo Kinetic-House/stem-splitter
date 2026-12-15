@@ -1104,8 +1104,8 @@ function draw() {
       g.fillStyle = on ? 'rgba(255,255,255,.85)' : 'rgba(245,161,66,.35)'; g.fillRect(Math.round(x), 24, 1, H - 24); });
   }
   { // warp strip + transient ticks (drawn over the top of the waves)
-    g.fillStyle = '#4b4b4b'; g.fillRect(0, 0, W, 24); g.fillStyle = '#2a2a2a'; g.fillRect(0, 24, W, 1);  // Andy 06:12 Dec 15: like Live's warp strip (bar lines run through it, light hit ticks)
-    { const bs = Math.max(gridNow(), S.span / W * 3); for (const b of gridSteps(S.p0, S.p0 + S.span, bs)) if (onOne(b)) { const x = Math.round(beatToX(b, W)) + .5; g.strokeStyle = 'rgba(0,0,0,.45)'; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 24); g.stroke(); } }
+    g.fillStyle = 'rgba(60,60,60,.2)'; g.fillRect(0, 0, W, 24);  /* Andy 06:14: see-through so the grid lines show */ g.fillStyle = '#2a2a2a'; g.fillRect(0, 24, W, 1);  // Andy 06:12 Dec 15: like Live's warp strip (bar lines run through it, light hit ticks)
+    { const bs = Math.max(gridNow(), S.span / W * 3); for (const b of gridSteps(S.p0, S.p0 + S.span, bs)) { const x = Math.round(beatToX(b, W)) + .5; g.strokeStyle = onOne(b) ? 'rgba(0,0,0,.35)' : 'rgba(0,0,0,.15)'; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 24); g.stroke(); } }
     g.fillStyle = '#c2c2c2'; for (const t of S.info.beats || []) { const x = beatToX(beatAt(t), W); if (x >= 0 && x <= W) g.fillRect(Math.round(x), 19, 2, 3); }
     // play point and playhead go under the tabs and never above a tab's top edge (Andy 2026-12-11)
     if (S.cursor != null) { const x = Math.round(beatToX(S.cursor, W)) + .5; g.strokeStyle = '#d6d6d6'; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(x, 6); g.lineTo(x, H); g.stroke(); g.setLineDash([]); }  // play-from line: thin dashed light grey

@@ -190,7 +190,7 @@ addEventListener('keydown', (e) => {
   // Andy 00:42: a number always works at the PLAY LINE (a part starting there is renamed, else a new part starts there).
   // Clicking a part parks the line on its start, so click + number still renames it; while playing it's where you are now.
   const at = S.playing && S.playBeat != null ? Math.round(S.playBeat) : S.cursor; if (at == null) return toast('Set the play line or select bars first.');
-  const b = S.playing ? at : snapGrid(at), ps = partsNow(), k = ps.findIndex((p) => Math.abs(p.b - b) < 0.01); partUndo();
+  const b = S.playing ? at : snapGrid(at), ps = partsNow().filter((p) => nm !== 'Intro' || p.name !== 'Intro' || Math.abs(p.b - b) < 0.01), k = ps.findIndex((p) => Math.abs(p.b - b) < 0.01); partUndo();  // ` moves the one Intro to the line, like 1 moves The One
   if (setParts(k >= 0 ? ps.map((p, j) => (j === k ? { ...p, name: nm, by: 'andy' } : p)) : ps.concat([{ b, name: nm, by: 'andy' }])) === false) return;
   const i = partsNow().findIndex((p) => Math.abs(p.b - b) < 0.01); S.sel = 'part'; S.selPart = i; draw(); updateHdr();
   toast(k >= 0 ? `${partLabels(partsNow())[i]}` : `${nm} starts at ${fmtBeat(b)}`, 1200);
