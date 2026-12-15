@@ -462,3 +462,27 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 .lsi{position:relative}.lprob{color:#ff8a7a}.lprob:hover{color:#ffb0a5}.lprob.on{color:#ff8a7a}
 .lbadge{position:absolute;right:-3px;top:-3px;min-width:14px;height:14px;border-radius:7px;background:#e05a4a;color:#fff;font:600 9px/14px system-ui;text-align:center;padding:0 3px}
 .lbadge:empty{display:none}
+/* one look for every left panel (Andy 2026-12-15 09:27-09:52): coloured ring + key, list, one orange button pinned at the bottom */
+#lcorner.proc #proc{display:flex!important;flex-direction:column}#proc>*{flex:0 0 auto}#proc .pbody{flex:1 0 auto;display:flex;flex-direction:column}
+.phead .phf{font-weight:400;color:#888;font-size:12px}
+.bring{display:flex;justify-content:center;margin:2px 0 6px}.bring[data-lhist]{cursor:pointer;border-radius:50%}.bring[data-lhist]:hover circle:first-child{stroke:#3d3d3d}.bring:focus-visible{outline:1px solid #ffa529;outline-offset:2px}
+.bring .brt{font:700 26px -apple-system,Helvetica,Arial,sans-serif;fill:#fff}.bring .brs{font:11px -apple-system,Helvetica,Arial,sans-serif;fill:#999}
+.rkey{display:flex;flex-direction:column;margin:0 0 4px}
+.rk{display:flex;align-items:center;width:100%;height:24px;background:none;border:0;color:#ccc;font-size:12px;padding:0 2px;cursor:pointer;text-align:left;border-radius:3px}
+.rk i{flex:0 0 8px;height:8px;border-radius:50%;margin-right:8px}.rk span{text-decoration:underline;text-underline-offset:2px;text-decoration-color:#666}.rk b{margin-left:auto;color:#fff;font-weight:600}
+.rk.static{cursor:default}.rk.static span{text-decoration:none}.rk:not(.static):hover{background:#2e2e2e}.rk:not(.static):hover span{color:#fff}.rk:focus-visible{outline:1px solid #ffa529}
+.rcap{font:600 10px/1.4 system-ui;letter-spacing:.08em;text-transform:uppercase;color:#888;margin:10px 2px 4px}
+.rnote{font-size:11px;color:#999;margin:2px 2px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rrow{display:flex;justify-content:space-between;gap:8px;width:100%;height:22px;align-items:center;background:none;border:0;color:#ccc;font-size:12px;padding:0 2px;cursor:pointer;text-align:left}
+.rrow span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rrow b{font-weight:400;font-size:11px;color:#999;white-space:nowrap}.rrow:hover{background:#2e2e2e}
+.rlinks{display:flex;flex-wrap:wrap;gap:4px 12px;margin:2px 2px 4px}.tlink.amber{color:#ffa529}.rset{margin:8px 2px 0;align-self:flex-start}
+.rhd{display:flex;align-items:center;gap:10px;margin:0 2px 6px;color:#eee;font-size:13px}.rhd2{display:flex;align-items:center;justify-content:space-between}.rhd2 .rcap{margin-left:2px}
+.rsc{display:flex;align-items:center;gap:8px}.rsc .tulab{flex:0 0 78px}.rsc .rpct{margin-left:auto;font-size:12px;color:#ddd;width:38px;text-align:right}.rsc .rof{font-size:11px;color:#888;width:52px;text-align:right}
+#proc .bdsong{cursor:pointer;padding:2px 2px;font-size:12px;color:#ccc}#proc .bdsong:hover{color:#fff}
+.pfoot{position:sticky;bottom:-10px;margin-top:auto;padding:10px 0 10px;background:#262626;z-index:2}.pfoot .tb.go{width:100%;min-height:32px;justify-content:center;font-size:13px}.pfoot .tb.go:disabled{opacity:.45}
+.ptslot{flex:0 0 auto}#trainpanel .trings{padding-top:2px}
+.tring.lock{cursor:not-allowed}.tring.lock .trn{color:#666}.tring.later .trn{color:#999}.tring.done .trn{color:#ddd}.tring.cur .trn{color:#fff}
+/* Folders */
+#fhead{flex:0 0 auto;padding:8px 10px 0}#ffoot{flex:0 0 auto;padding:0 10px}#ffoot .pfoot{position:static}
+#lcorner.proc #fhead,#lcorner.proc #ffoot,#lcorner.fold #fhead,#lcorner.fold #ffoot{display:none}
+#tree .frow{display:flex;align-items:center;gap:6px;width:100%}#tree .frow .fcnt{margin-left:auto;font-size:11px;color:#888;white-space:nowrap;padding-right:8px}#tree .frow.cur .fcnt{color:#ffa529}

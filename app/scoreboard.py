@@ -636,7 +636,31 @@ def overview() -> dict:
     """For the Tuning drop-down: today's numbers per marker, when it was last checked, songs it gets wrong."""
     b = latest()
     return {"at": b["at"] if b else None, "songs": b["songs"] if b else 0, "running": running(),
-            "markers": summary(b) if b else {}}
+            "markers": summary(b) if b else {}, "trend": trend()}
+
+
+_TREND: dict = {"key": None, "t": {}}
+
+
+def trend(n: int = 8) -> dict:
+    """Andy 2026-12-15 09:39 (Learn ring -> "What the app has learned"): each marker's score over the last n checks,
+    oldest first, {marker: [[at, right, of], ...]}. Read from the saved board-*.json files, kept until a new one lands."""
+    try:
+        fs = sorted(DIR.glob("board-*.json"))[-n:]
+    except OSError:
+        return {}
+    key = tuple(f.name for f in fs)
+    if _TREND["key"] != key:
+        out: dict = {}
+        for f in fs:
+            try:
+                b = json.loads(f.read_text())
+                for mk, x in summary(b).items():
+                    out.setdefault(mk, []).append([str(b.get("at") or "")[:16], x.get("right", 0), x.get("of", 0)])
+            except Exception:  # noqa: BLE001
+                continue
+        _TREND.update(key=key, t=out)
+    return _TREND["t"]
 
 
 def start_check() -> dict:

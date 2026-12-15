@@ -81,8 +81,8 @@ function trainAfterTray() {
   S.tcounts = [nTodo, nOpen, S.bulkSet ? S.bulkSet.size : 0];  // Andy 00:14: one bar; the To train / Left open switch lives at the top of the panel
   trainPanel();
 }
-document.addEventListener('click', (e) => { const j = e.target.closest('[data-tjump]'); if (j) { const g = j.dataset.tjump; S.lorder = 'answer'; S.lsort = null; S.trayKey = null; renderTray();
-    const row = [...document.querySelectorAll('.lrow[data-rel]')].find((r) => learnGroup(r.dataset.rel) === g && (g !== 'todo' || trainRows(S.lib || [], 'todo').some((d) => d.rel === r.dataset.rel))); if (row) { row.scrollIntoView({ block: 'start', behavior: 'smooth' }); row.classList.add('tflash'); setTimeout(() => row.classList.remove('tflash'), 900); } else toast('No songs there.', 1500); return; }
+document.addEventListener('click', (e) => { const j = e.target.closest('[data-tjump]'); if (j) { const g = j.dataset.tjump; if (S.corner !== 'process' || S.cornerFold || S.lfilter !== 'answer') { if (typeof setCorner === 'function' && (S.corner !== 'process' || S.cornerFold)) setCorner('process', 'show'); S.lfilter = 'answer'; } S.lorder = 'answer'; S.lsort = null; S.trayKey = null; renderTray();
+    const sure = g === 'sure' || g === 'todo' ? new Set(learnSureRels()) : null, row = [...document.querySelectorAll('.lrow[data-rel]')].find((r) => g === 'sure' ? sure.has(r.dataset.rel) : learnGroup(r.dataset.rel) === g && (g !== 'todo' || (!sure.has(r.dataset.rel) && trainRows(S.lib || [], 'todo').some((d) => d.rel === r.dataset.rel)))); if (row) { row.scrollIntoView({ block: 'start', behavior: 'smooth' }); row.classList.add('tflash'); setTimeout(() => row.classList.remove('tflash'), 900); } else toast('No songs there.', 1500); return; }
   const b = e.target.closest('[data-tsub]'); if (b) { S.tsub = b.dataset.tsub; S.lorder = 'answer'; S.lsort = null; S.trayKey = null; renderTray(); return; } /* the picked list sorts to the top of the library */ });
 
 // ---------- the pipeline panel (full height on the right, Andy 23:34-23:35) ----------
@@ -116,8 +116,6 @@ function drumsPanel() {
     <div class="tbtns"><button class="tb go" data-ta="take" title="Play the groove in: 1 count-in bar, a 2-bar practice pass, then 2 bars recorded (R)">● Record (R)</button><button class="tb" data-ta="loopprev" title="Move the loop a bar earlier">◀ bar</button><button class="tb" data-ta="loopnext" title="Move the loop a bar later">bar ▶</button><button class="tb" data-ta="useguess" title="Copy the app's guess into the rows again (the grid starts with it)">Use guess</button><button class="tb" data-ta="nodrums" title="This song has no drums: skip this step">No drums</button></div>
     <div class="tfoot"><span class="tq" tabindex="0" data-tip="R plays it in: 1 count-in bar, 2 bars to practise, then 2 bars recorded on 1 kick · 2 snare · 3 hats · 4 the sound on 2 and 4. Hits snap to the grid; your real timing is kept. Fix one hit: click a box (or pick a step, then 1-4) · double-click: accent · drag along a row: paint · Shift+drag: select, right-click for triplets">?</span><span class="tkeys">How to play it in</span></div></div>`;
 }
-function listSwitch() { const [n, o, c] = S.tcounts || [0, 0, 0], box = (k, v, l, tip) => `<button class="tcnt ${v ? '' : 'zero'}" data-tjump="${k}" title="${tip}"><b>${v}</b><span>${l}</span></button>`;
-  return `<div class="tcnts" role="group" aria-label="Learn list">${box('open', o, 'Left open', 'Songs you left half done (answers kept). They sit at the top of the library. Click to jump there.')}${box('todo', n, 'To learn', 'Songs to learn: first of each kind, then the most lines to check. Click to jump there.')}${box('bulk', c, 'Confirm all', 'Songs you passed with Confirm all (they didn\'t teach the app), at the bottom of the library. Click to jump there.')}</div>${c ? `<div class="tcntx"><button class="tlink" id="easyredo" ${S.job && S.job.running ? 'disabled' : ''} title="These songs come back (unlocked) into Learn, so you can check them one by one. Undo after.">↺ Bring back ${c} Confirm-all song${c === 1 ? '' : 's'}</button></div>` : ''}`; }
 /* Andy 09:02-09:15 Dec 15 (Learn panel grill): one step at a time under a row of big rings joined by a line. Each ring holds
    the app's score for that step in % (how often it was right on your last answers), names under; done = green ✓, this
    step = orange, to come = grey. Click a ring to go to that step (the current one opens its score per kind of song).
@@ -137,30 +135,41 @@ const THINT = {
   tags: 'Pick the kit and the feel below.',
 };
 const TKEYS = 'Enter = next step · Shift+Enter = back · O = leave open · ⌘Enter = set this song now · [ ] hear the app\'s guesses · \\ take one · G hide / show them';
+/* Andy 09:40-09:44 Dec 15: each step has its own icon (flag = Start, part blocks = Parts, drum = Drums); the ring fills as
+   you tick that step's lines (no %), full green when done; a step stays locked (dashed, grey, lock) until the one before is
+   done. Done steps stay clickable to go back. Clicking the step you're on still opens its score per kind of song. */
+const TICON = { 0: '<path d="M17 13v20M17 14h12l-3 4 3 4H17" fill="C" fill-opacity=".9" stroke="C" stroke-width="1.8" stroke-linejoin="round"/>',
+  2: '<rect x="12" y="16" width="6" height="14" rx="1" fill="C"/><rect x="20" y="16" width="6" height="14" rx="1" fill="C" fill-opacity=".7"/><rect x="28" y="16" width="6" height="14" rx="1" fill="C" fill-opacity=".45"/>',
+  1: '<g fill="none" stroke="C" stroke-width="1.8"><ellipse cx="23" cy="19" rx="10" ry="3.5"/><path d="M13 19v9c0 2 4.5 3.5 10 3.5s10-1.5 10-3.5v-9"/><path d="M16 11l5 6M30 11l-5 6"/></g>' };
+const TLOCK = '<g fill="none" stroke="#777" stroke-width="1.8"><rect x="16" y="22" width="14" height="11" rx="2" fill="#777" fill-opacity=".25"/><path d="M19 22v-4a4 4 0 0 1 8 0v4"/></g>';
+function tProg(i, st) { if (st === 'done') return 1; if (st !== 'cur') return 0; const it = stepItems(i); return it.length ? it.filter(([k]) => tchk(k)).length / it.length : 0; }
 function tRing(i, pos, st) {
-  const [rt, of] = typeof pSure === 'function' ? pSure(i) : [0, 0], pct = of ? Math.round(100 * rt / of) : null;
-  const col = st === 'done' ? '#5fbf6a' : st === 'cur' ? '#ffa529' : '#8a8a8a', R = 19, C = 2 * Math.PI * R, l = TSTEPS[i][1];
-  const tip = `${l}: ${of ? `the app was right on ${rt} of your last ${of} answers (${pct}%)` : 'no answers scored yet'}${st === 'cur' ? ' · click for each kind of song' : ' · click to go to this step'}`;
-  return `<button class="tring ${st}" data-tring="${i}" title="${tip}" aria-label="Step ${pos + 1} ${l}${st === 'done' ? ', done' : st === 'cur' ? ', current' : ''}"><svg width="46" height="46" viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="${R}" fill="none" stroke="#444" stroke-width="3"/>${pct ? `<circle cx="23" cy="23" r="${R}" fill="none" stroke="${col}" stroke-width="3" stroke-linecap="round" stroke-dasharray="${(C * pct / 100).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 23 23)"/>` : ''}<text x="23" y="27.5" text-anchor="middle">${pct == null ? '–' : pct + '%'}</text></svg><span class="trn">${st === 'done' ? '✓ ' : ''}${l}</span></button>`; }
-function tRings(si, r) { const steps = TORDER.filter((i) => !tSkip(i)); let h = '';
-  steps.forEach((i, pos) => { const st = r && i === si ? 'cur' : r && r.done[i] ? 'done' : 'later'; if (pos) h += `<span class="trl ${r && r.done[steps[pos - 1]] ? 'ok' : ''}"></span>`; h += tRing(i, pos, st); });
+  const col = st === 'done' ? '#5fbf6a' : st === 'cur' ? '#ffa529' : '#8a8a8a', R = 19, C = 2 * Math.PI * R, l = TSTEPS[i][1], p = st === 'lock' ? 0 : tProg(i, st);
+  const tip = st === 'lock' ? `${l}: finish ${TSTEPS[TORDER[Math.max(0, pos - 1)]][1]} first` : `${l}: ${st === 'done' ? 'done · click to go back to it' : st === 'cur' ? `${Math.round(p * 100)}% of the lines ticked · click for how sure the app is on each kind of song` : 'click to go to this step'}`;
+  const ring = st === 'lock' ? `<circle cx="23" cy="23" r="${R}" fill="none" stroke="#3a3a3a" stroke-width="3" stroke-dasharray="3 3"/>${TLOCK}`
+    : `<circle cx="23" cy="23" r="${R}" fill="none" stroke="#444" stroke-width="3"/>${p > 0 ? `<circle cx="23" cy="23" r="${R}" fill="none" stroke="${col}" stroke-width="3" stroke-linecap="round" stroke-dasharray="${(C * Math.min(p, 1)).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 23 23)"/>` : ''}${(TICON[i] || '').replace(/C/g, col)}`;
+  return `<button class="tring ${st}" data-tring="${i}" ${st === 'lock' ? 'aria-disabled="true"' : ''} title="${tip}" aria-label="Step ${pos + 1} ${l}${st === 'done' ? ', done' : st === 'cur' ? ', current' : st === 'lock' ? ', locked' : ''}"><svg width="46" height="46" viewBox="0 0 46 46" aria-hidden="true">${ring}</svg><span class="trn">${l}</span></button>`; }
+function tRings(si, r) { if (!r) return '';  /* no song open: no step rings (they'd all show locked) */ const steps = TORDER.filter((i) => !tSkip(i)); let h = '';
+  steps.forEach((i, pos) => { const prevDone = pos === 0 || (r && r.done[steps[pos - 1]]);
+    const st = r && i === si ? 'cur' : r && r.done[i] ? 'done' : prevDone && r ? 'later' : 'lock';
+    if (pos) h += `<span class="trl ${r && r.done[steps[pos - 1]] ? 'ok' : ''}"></span>`; h += tRing(i, pos, st); });
   const open = r && (S.psOpen || {})[si] && typeof tuneRowsHtml === 'function' && typeof PMARKERS !== 'undefined' && PMARKERS[si];
   return `<div class="trings">${h}</div>${open ? (S.tuning ? `<div class="tuning psrows">${tuneRowsHtml(si === 2 ? PMARKERS[2].concat('fills') : PMARKERS[si])}</div>` : (loadTuning(), '<div class="trsub">Loading…</div>')) : ''}`; }
 function tLine([k, txt]) { const hint = THINT[k] || (TROWS.some(([q]) => q === k) ? 'Play it in with R, or click a box to fix one hit.' : '');
   return `<div class="titem ${tchk(k) ? 'ok' : ''} ${tpre(k) ? 'pre' : ''}" data-tk="${k}" role="checkbox" aria-checked="${!!tchk(k)}" title="${tpre(k) ? 'Pre-ticked: the app has been right on songs like this. Untick it to check it yourself.' : 'Click to tick it (already right) or untick it'}"><span class="tbox">${tchk(k) ? '✓' : ''}</span><span class="ttx">${txt}</span>${hint ? `<span class="tq" tabindex="0" data-tip="${esc(hint)}" aria-label="How: ${esc(hint)}">?</span>` : ''}</div>`; }
 // the step's question + Next / Set this song in the song bar (Andy 09:03-09:04 Dec 15)
 function tBar() { const mid = $('#sbmid'); let el = $('#tqbar'); const on = trainOn() && S.song && S.info && S.infoRel === S.song;
-  if (!on) { if (el) el.remove(); return; } if (!mid) return;
+  if (typeof learnFoot === 'function') learnFoot(); if (!on) { if (el) el.remove(); return; } if (!mid) return;
   if (!el) { el = document.createElement('span'); el.id = 'tqbar'; mid.prepend(el); el.addEventListener('click', (e) => { const b = e.target.closest('[data-ta]'); if (!b) return; if (b.dataset.ta === 'next') trainEnter(true); else trainConfirm(); }); }
   const si = S.tstep || 0, last = tNext(si) == null, q = tRegionsOnly() ? 'Are the fills right?' : (TQUESTION[si] || 'Is this step right?');
   const h = `<span class="tqq">${q}</span><button class="tb go" data-ta="${last ? 'confirm' : 'next'}" title="${last ? 'Set this song: saves everything you set, closes the padlock, teaches the app, opens the next song (Enter)' : 'Next step (Enter)'}">${last ? 'Set this song' : 'Next'} ↵</button>`;
-  if (el.innerHTML !== h) el.innerHTML = h; }
+  if (el.innerHTML !== h) el.innerHTML = h; if (typeof learnFoot === 'function') learnFoot(); }
 function trainPanel() {
   if (!trainOn()) { tBar(); return; } const p = tpanelEl(), rel = S.song, ok = !!(S.info && S.infoRel === rel), r = trec(rel); tBar();
-  if (!rel || !ok) { p.innerHTML = `<div class="tph">${listSwitch()}</div>${tRings(null, null)}<div class="thint tempty">${rel ? 'Opening ' + esc(rel.split('/').pop().replace(/\.[^.]+$/, '')) + '…' : '<button class="tb go" data-ta="opennext">Open the next song</button>'}</div>`; return; }
+  if (!rel || !ok) { p.innerHTML = `${tRings(null, null)}<div class="thint tempty">${rel ? 'Opening ' + esc(rel.split('/').pop().replace(/\.[^.]+$/, '')) + '…' : 'No song open.'}</div>`; return; }
   const si = S.tstep || 0;
   const body = `${stepItems(si).map(tLine).join('')}${si === 1 ? drumsPanel() : ''}${si === 2 && !tRegionsOnly() ? '<div class="tbtns"><button class="tb" data-ta="jointiny" title="Join every part shorter than 2 bars into the part before (⌘Z undoes)">Join tiny parts</button></div>' : ''}`;
-  p.innerHTML = `<div class="tph">${listSwitch()}</div>${tRings(si, r)}<div class="tbodyp">${body}</div>
+  p.innerHTML = `${tRings(si, r)}<div class="tbodyp">${body}</div>
     <div class="tfoot"><button class="tlink" data-ta="leave" title="Keep your answers and come back later (O)">Leave open</button><span class="tq" tabindex="0" data-tip="${esc(TKEYS)}" aria-label="Keys: ${esc(TKEYS)}">?</span><span class="tkeys">Keys</span></div>`;
 }
 async function trainPanelClick(e) {
@@ -168,7 +177,7 @@ async function trainPanelClick(e) {
   if (e.target.closest('.tuning')) { await tuneClick(e); return trainPanel(); }
   const ck = e.target.closest('[data-tk]'); if (ck) { const k = ck.dataset.tk, v = !tchk(k); ((S.tchk = S.tchk || {})[S.song] = S.tchk[S.song] || {})[k] = v; return trainPanel(); }
   const s = e.target.closest('[data-tstep]'); if (s) return trainGo(+s.dataset.tstep);
-  const rg = e.target.closest('[data-tring]'); if (rg) { const i = +rg.dataset.tring; if (!S.song || !S.info) return; if (i === (S.tstep || 0)) { S.psOpen = Object.assign({}, S.psOpen, { [i]: !(S.psOpen || {})[i] }); if (!S.tuning && typeof loadTuning === 'function') loadTuning(); return trainPanel(); } return trainGo(i); }
+  const rg = e.target.closest('[data-tring]'); if (rg) { const i = +rg.dataset.tring; if (!S.song || !S.info) return; if (rg.classList.contains('lock')) return toast(rg.title, 1800); if (i === (S.tstep || 0)) { S.psOpen = Object.assign({}, S.psOpen, { [i]: !(S.psOpen || {})[i] }); if (!S.tuning && typeof loadTuning === 'function') loadTuning(); return trainPanel(); } return trainGo(i); }
   const a = e.target.closest('[data-ta]'); if (!a) return; const k = a.dataset.ta, g = S.tgroove;
   if (k === 'opennext') { const nx = trainNextAfter(null); if (nx) openSong(nx, false, true); else toast('No songs to learn in this folder.', 3000); return; }
   if (k === 'jointiny') return tJoinTiny();

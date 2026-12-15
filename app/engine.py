@@ -290,16 +290,25 @@ def tree(max_depth: int = 3):
         except OSError:
             return
         for k in kids:
-            out.append({"rel": path_to_rel(k), "name": k.name, "depth": depth})
+            # n = songs right in this folder (the Folders panel adds up the subfolders: Andy 2026-12-15 09:52)
+            try:
+                n = sum(1 for p in k.iterdir() if p.is_file() and is_full_song(p))
+            except OSError:
+                n = 0
+            out.append({"rel": path_to_rel(k), "name": k.name, "depth": depth, "n": n})
             if depth + 1 < max_depth:
                 walk(k, depth + 1)
 
     if ROOT.is_dir():
-        out.insert(0, {"rel": "", "name": ROOT.name, "depth": 0})
+        try:
+            n0 = sum(1 for p in ROOT.iterdir() if p.is_file() and is_full_song(p))
+        except OSError:
+            n0 = 0
+        out.insert(0, {"rel": "", "name": ROOT.name, "depth": 0, "n": n0})
         walk(ROOT, 1)
     for pre, base in extra_roots().items():  # Stem App/Reference songs, listed after the library
         if pre == REF and base.is_dir():
-            out.append({"rel": pre, "name": base.name, "depth": 0})
+            out.append({"rel": pre, "name": base.name, "depth": 0, "n": sum(1 for p in base.iterdir() if p.is_file() and is_full_song(p))})
             walk(base, 1)
     return {"root": str(ROOT), "folders": out, "online": ROOT.is_dir()}
 
@@ -3668,7 +3677,7 @@ def _drop_and_clips(s, r, marks, answers, pre=None, writer=None):
         b, d, note = beats_for(s)
         if len(b) < 4:  # overnight scan 2026-12-13: 4 songs with no beat at all crashed here ("warp failed")
             save_mark(s, feel="nobeat")
-            tray_update(r, st="done", flags=[], pile="nobeat", reviewed=True,
+            tray_update(r, st="done", flags=[], pile="nobeat", reviewed=True, done_at=time.time(),
                         pile_why=["No beat: the beat finder found no beat (voice, ambient or spoken track?). No warp written."])
             _log(f"{s.name}: no beat found; set aside as No beat (no warp written)")
             return None
@@ -3808,7 +3817,7 @@ def _after_clips(s, r, answers, pre, flags, b, pile_in, note, t0, t1, took):
             earn.keep_guess(s)
         except Exception as e:  # noqa: BLE001
             _log(f"{s.name}: guesses not kept ({e})")
-        tray_update(r, st="done", flags=flags, reviewed=False, **pile)
+        tray_update(r, st="done", flags=flags, reviewed=False, done_at=time.time(), **pile)
         JOB["done"] += 1
         heard = " · ".join(f"{k} {v:.1f}" for k, v in (pre.get("secs") or {}).items())
         _log(f"stopwatch {s.name}: " + (f"listening {heard} · " if heard else "")
