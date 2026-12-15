@@ -272,7 +272,7 @@ function layoutStemCol() { const hd = $('#stemhd'), bx = $('#stembox'), cv = $('
 function renderStemCol() {
   const i = S.info, m = Object.assign({}, i.mark || {}, S.edit);
   const rows = [{ tag: 'ful', rel: i.rel }].concat(i.stems);
-  $('#stemcol').innerHTML = '<div id="stemhd"><div data-b="ruler">Bars</div><div data-b="partsband">Parts</div><div data-b="warplane" title="The warp marker ticks along the top of the waveform">Warp</div></div><div id="stembox">' + rows.map((st) => {
+  $('#stemcol').innerHTML = '<div id="stemhd"><div data-b="ruler">Bars</div><div data-b="warplane" title="The warp marker ticks along the top of the waveform">Warp</div></div><div id="stembox">' + rows.map((st) => {
     const show = st.tag === 'ful' ? S.view === 'Full' || S.view === 'Lanes' : S.view !== 'Full';
     const db = ((m.start_db || {})[st.tag] ?? (S.settings.startDb || {})[st.tag] ?? (st.tag === 'drm' ? -20 : -40));
     return `<div class="stem ${S.clip === st.tag ? 'on' : ''}" data-clip="${st.tag}" style="border-right-color:${TAGC[st.tag] || COLORS[st.tag]};opacity:${show ? 1 : .55}">
@@ -287,7 +287,7 @@ function renderStemCol() {
       <label class="lr">Start<select class="sel" data-db="${st.tag}">${[-20, -30, -40].map((v) => `<option value="${v}" ${+db === v ? 'selected' : ''}>${v} dB</option>`).join('')}</select></label>
       <label class="lr">From<select class="sel" data-from="${st.tag}">${(st.tag === 'drm' || st.tag === 'fill' ? [['drop', 'The One'], ['intro', 'Intro'], ['first', 'First hit']] : [['first', 'First sound'], ['drop', 'The One'], ['intro', 'Intro']]).map(([v, l]) => `<option value="${v}" ${!(m.from || {})[st.tag] && (st.tag === 'drm' || st.tag === 'fill' ? (m.drums_from || 'drop') : (m.vt_from || 'first')) === v ? 'selected' : ''}>${l}</option>`).join('')}${partLabels(partsNow()).map((lb) => `<option value="part:${esc(lb)}" ${(m.from || {})[st.tag] === 'part:' + lb ? 'selected' : ''}>${esc(lb)}</option>`).join('')}</select></label>`}
     </div></div>`;
-  }).join('') + '</div><div id="stemft"><div data-b="loopband">Loops</div><div data-b="fillband">Fills</div></div>'; S.colKey = null; layoutStemCol(); placeStemSet();  // Andy 2026-12-15 03:43: Loops and Fills bars sit under the waveform
+  }).join('') + '</div><div id="stemft"></div>'; S.colKey = null; layoutStemCol(); placeStemSet();  // Andy 2026-12-15 03:43: Loops and Fills bars sit under the waveform
   $('#stemcol').onchange = (e) => {
     const t = e.target;
     if (t.dataset.db) { S.edit.start_db = Object.assign({}, (S.info.mark || {}).start_db || {}, S.edit.start_db || {}, { [t.dataset.db]: +t.value }); }
@@ -887,6 +887,7 @@ async function onWaveDbl(e) {
     return addWarpAt(beatAt(t0));
   }
   const r = $('#cv').getBoundingClientRect();
+  if (e.clientY - r.top >= WARP_LANE) return pickPartAt(xToBeat(e.clientX));  // Andy 05:36 Dec 15: double-click inside a part picks it
   if (S.ghost) return addWarpAt(beatAt(S.ghost.t));
   if (e.clientY - r.top >= 24) return; // Live 12: markers are added in the marker lane only; the waveform body selects
   addWarpAt(snapGrid(xToBeat(e.clientX)));
@@ -992,6 +993,7 @@ function draw() {
   g.fillStyle = '#4e4e4e'; g.fillRect(0, 0, W, H);
   if (S.info) { // alternating bar shades across the whole view; Start..End doesn't change the background (only a loop darkens outside it)
     for (let b = Math.floor(S.p0); b < S.p0 + S.span; b++) { const a = beatToX(b, W), z = beatToX(b + 1, W); g.fillStyle = (((barIdx(b) % 2) + 2) % 2 === 0) ? '#828282' : '#777777'; g.fillRect(a, 0, z - a + .5, H); }  /* per beat, so bars stay right after a Restart */ } // a touch lighter than Live's so the wave stands out (Andy 2026-12-12)
+  partTints(g, W, H);  // Andy 05:33 Dec 15: the waveform takes each part's colour (the parts band went)
   const pts = mapPts();
   // grid
   const bpp = S.span / W, step = Math.max(gridNow(), bpp * 3); // the lines drawn are the grid that snaps (Live)
@@ -1099,11 +1101,14 @@ function draw() {
   // ruler
   const ru = $('#ruler'); const lstep = bpp > 0.5 ? 64 : bpp > 0.15 ? 16 : bpp > 0.03 ? 4 : 1; let html = '';
   for (const b of gridSteps(S.p0, S.p0 + S.span, lstep)) html += `<span style="position:absolute;top:3px;left:${beatToX(b, W)}px;padding-left:3px;border-left:1px solid #9a9a9a;font-size:12px;line-height:14px;color:#fff;white-space:nowrap">${rulerLabel(b, lstep)}</span>`;
+  { const pb = $('#partsband'), cvh = $('#cv'); if (pb && cvh) { pb.style.top = (cvh.offsetTop + WARP_LANE) + 'px'; pb.style.height = Math.max(0, cvh.offsetHeight - WARP_LANE) + 'px'; } }
   { const pb = $('#partsband'); if (pb) { const ps = S.warp ? partsNow() : [], labs = partLabels(ps);  // UI audit item 3: parts under the bar numbers, like Live's locators
-    pb.innerHTML = ps.map((p, i) => { const a = beatToX(p.b, W), z = i + 1 < ps.length ? beatToX(ps[i + 1].b, W) : (soundBeats() ? beatToX(soundBeats()[3], W) : W + 20);  /* Andy 01:14: the last part ends where the sound ends */ if (z < 0 || a > W) return '';
-      const nOn = ['ful', 'drm', 'ton', 'vox'].filter((t) => clipTags().includes(t) && Math.abs(clipStart(t) - p.b) < 0.01).length, tight = Math.min(z, W) - Math.max(a, 0) < nameW(labs[i]) + 14 + nOn * 18;
-      return `<span class="pt${iconsFar() ? ' far' : tight ? ' tight' : ''}${S.sel === 'part' && S.selPart === i ? ' picked' : ''}${p.name ? '' : ' blank'}" data-pi="${i}" style="left:${Math.round(a)}px;width:${Math.max(2, Math.round(z - a))}px;background:${p.name ? PARTC[p.name] || '#ccc' : 'transparent'};color:${inkOn(PARTC[p.name])}" title="${esc(labs[i])} · ${fmtBeat(p.b)}">${esc(labs[i])}${stemChips(p, labs[i])}</span>`; }).join(''); } }
+    pb.innerHTML = ps.map((p, i) => { const a = beatToX(p.b, W), z = i + 1 < ps.length ? beatToX(ps[i + 1].b, W) : partEndX(W); if (z < 0 || a > W) return '';
+      const gs = partGuess(p), lab = labs[i] + (gs && p.name ? '?' : '');
+      if (gs && S.tguessHide) return '';
+      return `<span class="pt${S.sel === 'part' && S.selPart === i ? ' picked' : ''}${p.name ? '' : ' blank'}${gs ? ' guess' : ''}" data-pi="${i}" style="left:${Math.round(a)}px;width:${Math.max(2, Math.round(z - a))}px"><b style="color:${p.name ? PARTC[p.name] || '#ccc' : '#bbb'}">${esc(lab)}</b></span>${Math.abs(p.b) > 0.01 ? `<i class="pedge" data-pi="${i}" style="left:${Math.round(a) - 5}px" title="Drag to move where ${esc(labs[i])} starts"></i>` : ''}`; }).join(''); } }
   renderBands(W);  // again: Follow may have scrolled during this draw
+  { const fb = $('#fillband'), cvh = $('#cv'); if (fb && cvh) { fb.style.height = '18px'; fb.style.top = (cvh.offsetTop + cvh.offsetHeight - 18) + 'px'; } }  // Andy 05:38 Dec 15: fills = small labels along the bottom of the wave
   layoutStemCol();
   ru.innerHTML = html + `<span id="gridtxt" title="Grid in use (Cmd+1 narrower, Cmd+2 wider, Cmd+3 triplet, Cmd+4 snap)">${gridLabel()}</span>`;
   const flag = (t, end) => { const c = TAGC[t] || '#d9d9d9'; return `<svg width="13" height="16" viewBox="0 0 10 12"><path d="${end ? 'M9.25 .75v10.5L.75 6z' : 'M.75 .75v10.5L9.25 6z'}" fill="${t === S.clip ? c : 'none'}" stroke="${t === S.clip ? '#000' : c}" stroke-width="1.5"/></svg>`; };

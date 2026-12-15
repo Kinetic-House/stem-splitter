@@ -360,3 +360,20 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 .xsub{color:#bdbdbd;margin-top:3px}
 .xtrio{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .xcell{display:flex;align-items:center;gap:4px;min-width:0}.xcell .xsel{flex:1;min-width:0}.xcell .xnum{flex:1;width:auto;min-width:0}
+
+/* Andy 05:33 Dec 15: parts live on the waveform. #partsband is a see-through layer over the wave: names top-left, colour lines grabbable in the bottom half */
+#wavewrap>#partsband{position:absolute;left:0;right:0;height:auto;background:none;border:0;pointer-events:none;overflow:hidden;z-index:2}
+#wavewrap>#partsband .pt{top:0;bottom:0;background:none;border-left:0;padding:0;pointer-events:none;overflow:visible}
+#wavewrap>#partsband .pt b{position:absolute;top:4px;left:5px;max-width:calc(100% - 10px);overflow:hidden;text-overflow:ellipsis;font:700 11px/16px system-ui;padding:0 5px;border-radius:2px;background:rgba(17,17,17,.78)}
+#wavewrap>#partsband .pt.guess b{opacity:.75;font-weight:600}
+#wavewrap>#partsband .pt.picked{box-shadow:inset 0 0 0 2px #fff}
+#wavewrap>#partsband .pedge{position:absolute;top:50%;bottom:0;width:10px;pointer-events:auto;cursor:ew-resize}
+#wavewrap>#partsband .pedge:hover::after{content:'';position:absolute;left:4px;top:0;bottom:0;width:2px;background:#fff}
+/* Andy 05:38 Dec 15: no Loops or Fills rows. A fill is a small label at the bottom of the waveform (a thin line under its span); drag it to move, edges resize, click plays, Delete removes */
+#wavewrap>#loopband{display:none}
+#wavewrap>#fillband{position:absolute;left:0;right:0;background:none;border:0;pointer-events:none;overflow:hidden;z-index:2;font:700 10px/14px system-ui}
+#wavewrap>#fillband .pt{overflow:visible!important;top:auto!important;bottom:0!important;height:16px!important;background:none!important;border-left:0;border-bottom:2px solid #ff7aa2;pointer-events:auto;padding:0 0 0 2px!important;color:#111}
+#wavewrap>#fillband .pt b.fl{display:inline-block;background:#ff7aa2;color:#111;padding:0 4px;border-radius:2px 2px 0 0;font:700 10px/14px system-ui;white-space:nowrap;vertical-align:top}
+#wavewrap>#fillband .pt .sis{display:none}
+#wavewrap>#fillband .pt.guess{border-bottom-style:dashed}#wavewrap>#fillband .pt.guess b.fl{background:rgba(255,122,162,.45)}
+#wavewrap>#fillband .pt.picked{box-shadow:none;border-bottom-color:#fff}
