@@ -98,8 +98,8 @@ async function openPanel(name) {
 let preT = 0;
 function presetLater() { clearTimeout(preT); preT = setTimeout(async () => { const n = S.pre.name; const r = await api('/api/preset/save', { name: n, params: S.pre.params, folder: curFolder() }); if (S.pre && S.pre.name === n) { S.pre.score = r.score; S.pre.rerun = r.rerun; renderSettings(); } }, 400); }
 // UI audit item 8 (Andy 20:52): a Live-style Preferences window, one section at a time, tabs on the left
-const PREF_SECS = [['beat', 'Beat finder'], ['grid', 'Grid'], ['clips', 'Clips'], ['stems', 'Stems'], ['pickup', 'Pickup'], ['names', 'Names'], ['folders', 'Folders']];
-const prefSec = () => S.prefSec || localStorage.getItem('prefSec') || 'beat';
+const PREF_SECS = [['beat', 'Beat finder'], ['grid', 'Grid'], ['clips', 'Clips'], ['stems', 'Stems'], ['names', 'Names'], ['folders', 'Folders']];
+const prefSec = () => { const k = S.prefSec || localStorage.getItem('prefSec') || 'beat'; return k === 'pickup' ? 'clips' : k; };  // the Pickup section went with the Pickup (Andy 2026-12-15)
 function showPrefSec() { const k = prefSec(); $('#settings').querySelectorAll('.pbody>.card').forEach((c) => c.classList.toggle('on', c.dataset.sec === k)); $('#settings').querySelectorAll('.pnb').forEach((b) => b.classList.toggle('on', b.dataset.psec === k)); }
 function renderSettings() {
   const s = S.settings, P = S.pre; if (!P) return;

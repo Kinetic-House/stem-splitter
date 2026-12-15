@@ -16,7 +16,7 @@ const tSkip = (i) => (i === 1 && ((S.info && S.info.mark && S.info.mark.no_drums
 // ---------- Learn (Andy 04:42-04:43): Quick check + Train in one step. A checklist line comes PRE-TICKED when the app is
 // sure of it: The One / Intro / Pickup / tempo / key when the song doesn't ask (the scoreboard's 8 of the last 10 songs of
 // that kind, spot checks always ask), parts and fills when that finder is quiet for the kind, loops when the song is sure.
-const LEARN_LINES = { 0: ['one', 'intro', 'pickup', 'count', 'key'], 2: ['starts', 'names'], 3: ['loops', 'fills'] };
+const LEARN_LINES = { 0: ['one', 'intro', 'count', 'key'],  /* no Pickup line any more (Andy 2026-12-15 05:22) */ 2: ['starts', 'names'], 3: ['loops', 'fills'] };
 function quietRow(x, mk) { const T = S.tuning; if (!T || !T.rows || typeof kindOf !== 'function') return false; const k = kindOf(x), r = T.rows.find((q) => q.kind === k && q.marker === mk); return !!(r && r.quiet); }
 function learnSure(rel, k) { const x = typeof trayOf === 'function' ? trayOf(rel) : null; if (!x || x.st !== 'done') return false;
   const tp = (typeof openTopics === 'function' && openTopics(x)) || [];
@@ -85,7 +85,7 @@ function tpre(k) { const own = S.tchk && S.tchk[S.song] && S.tchk[S.song][k]; re
 function ttick(k) { if (!S.song) return; ((S.tchk = S.tchk || {})[S.song] = S.tchk[S.song] || {})[k] = true; trainPanel(); }
 function stepItems(i) {
   const m = S.info ? M() : {}, gs = tGuessFlags(), G = (k) => gs.filter((f) => f.k === k).map((f) => ` <span class="tguess">app ${fmtT(f.t)}</span>`).join('');
-  if (i === 0) return [['hear', 'Listen through the start'], ['one', `The One · ${fmtT(m.drop != null ? m.drop : dropTime())}${G('drop')}`], ['intro', `Intro · ${introBeat() == null ? 'none' : fmtT(secAt(introBeat()))}${G('intro')}`], ['pickup', `Pickup · ${fmtT(m.pickup_time)}${G('pickup')}`],
+  if (i === 0) return [['hear', 'Listen through the start'], ['one', `The One · ${fmtT(m.drop != null ? m.drop : dropTime())}${G('drop')}`], ['intro', `Intro · ${introBeat() == null ? 'none' : fmtT(secAt(introBeat()))}${G('intro')}`], 
     ['count', 'Tempo + feel and count right (the bars land on the 1s)'], ['key', `Key · ${esc((S.info && S.info.key) || 'none')}`]];
   if (i === 1) return [['hear', 'Hear the 2-bar loop (Space)']].concat(TROWS.map(([k, l]) => [k, l + (k === 'other' && S.tgroove && S.tgroove.other_name ? ' · ' + esc(S.tgroove.other_name) : '')])).concat([['tags', 'Kit + feel']]);
   if (i === 2) return [['starts', `Part starts · ${partsNow().length} parts`], ['names', 'Part names']];
@@ -212,7 +212,7 @@ async function tNeedDrums(rel) { if (S.tstep !== 1 || (S.tg && S.tg.drumsTried) 
 function tGuessFlags() { if (S.tguessHide || !S.tg || !S.info || !S.warp) return []; const m = M(), out = [], mk = S.tg.marks || {}, lab = (S.tg.lab || {}).one;
   const cur = { drop: m.drop != null ? +m.drop : dropTime(), intro: introBeat() == null ? null : secAt(introBeat()), pickup: m.pickup_time != null ? +m.pickup_time : null };
   const add = (k, t, by) => { if (t == null || !isFinite(t)) return; if (cur[k] != null && Math.abs(cur[k] - t) < 0.05) return; if (out.some((f) => f.k === k && Math.abs(f.t - t) < 0.05)) return; out.push({ k, t: +t, by }); };
-  if (lab && lab.new != null) add('drop', +lab.new, 'new rule'); add('drop', mk.one, 'new rule'); add('intro', mk.intro, 'new rule'); add('pickup', mk.pickup, 'new rule');
+  if (lab && lab.new != null) add('drop', +lab.new, 'new rule'); add('drop', mk.one, 'new rule'); add('intro', mk.intro, 'new rule'); if (PICKUP) add('pickup', mk.pickup, 'new rule');
   return out.sort((a, b) => a.t - b.t); }
 // every dashed app guess on the song (markers + parts), for [ ] \ and the mouse (Andy 00:41-00:52 Dec 15: same in every step)
 function tAllGuesses() { const out = tGuessFlags().slice();
@@ -425,5 +425,5 @@ document.addEventListener('contextmenu', (e) => {
   // Andy 02:45 Dec 15: the Intro locks to the nearest beat or & (half beat) of the grid; Option = exactly where clicked (fine)
   const rawB = onLine ? lineB : xToBeat(e.clientX), tIntro = Math.max(0, +secAt(e.altKey ? rawB : Math.round(rawB * 2) / 2).toFixed(4));
   const tOne = lineB != null ? Math.max(0, secAt(lineB)) : t, whereOne = lineB != null ? (S.playing ? ' on the playhead' : ' on the play-to line') : ' here' + where;
-  showCtx([[sw(LABC.drop) + 'Set The One' + whereOne, () => tTake({ k: 'drop', t: tOne })], [sw(LABC.intro) + 'Set the Intro here' + (e.altKey ? ' (exactly, no snap)' : ' (on the nearest beat or &)'), () => tTake({ k: 'intro', t: tIntro, exact: e.altKey })], [sw(LABC.pickup) + 'Set the Pickup here' + where, () => tTake({ k: 'pickup', t })]], e);
+  showCtx([[sw(LABC.drop) + 'Set The One' + whereOne, () => tTake({ k: 'drop', t: tOne })], [sw(LABC.intro) + 'Set the Intro here' + (e.altKey ? ' (exactly, no snap)' : ' (on the nearest beat or &)'), () => tTake({ k: 'intro', t: tIntro, exact: e.altKey })]].concat(PICKUP ? [[sw(LABC.pickup) + 'Set the Pickup here' + where, () => tTake({ k: 'pickup', t })]] : []), e);
 }, true);

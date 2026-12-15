@@ -295,7 +295,7 @@ def _fills_candidate(rows, need: int = MIN_SONGS) -> list:
         ok = 0
         for s, b, d, t in songs:
             try:
-                got = FL.find(s, b, d, t["one"], prm={**cur, **prm}, pickup_t=t.get("pickup_t"), part_starts=E.part_times(s))
+                got = FL.find(s, b, d, t["one"], prm={**cur, **prm}, pickup_t=t.get("pickup_t") if E.PICKUP else None, part_starts=E.part_times(s))
             except Exception:  # noqa: BLE001
                 continue
             tol = min(0.15, 0.33 * float(np.median(np.diff(b))))
@@ -572,7 +572,7 @@ def _redo(L: dict, use: list):
                         import fills as FL
                         b, d, _ = E.beats_for(s)
                         got = FL.find(s, np.asarray(b, float), np.asarray(d, float), float(m["drop"]),
-                                      pickup_t=m.get("pickup_time"), part_starts=E.part_times(s))
+                                      pickup_t=m.get("pickup_time") if E.PICKUP else None, part_starts=E.part_times(s))
                         mine = [f for f in (m.get("fills") or []) if f.get("by") == "andy"]
                         old = [f for f in (m.get("fills") or []) if f.get("by") != "andy" and not f.get("removed")]
                         sig = lambda fs: sorted(round(float(f["t"][0]), 1) for f in fs)  # noqa: E731

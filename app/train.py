@@ -265,7 +265,7 @@ def redo(rel: str, a: dict) -> dict:
         return out
     drop = float(drop)
     intro = float(a["intro"]) if a.get("intro") is not None else None
-    pickup = float(a["pickup"]) if a.get("pickup") is not None else None
+    pickup = float(a["pickup"]) if a.get("pickup") is not None and E.PICKUP else None
     try:
         b, d, _ = E.beats_for(song)
     except Exception as e:  # noqa: BLE001

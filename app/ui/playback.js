@@ -136,7 +136,7 @@ const secTime = (v) => (Array.isArray(v) ? (v[1] != null ? +v[1] : null) : v != 
 function miniMarks(R) {
   const m = miniM(R), mk = R.mark || {}, out = [], sec = (b) => pvSec(m, +b);
   if (m.length >= 2) out.push(['drop', 'The One', LABC.drop, sec(0)]); else if (mk.drop != null) out.push(['drop', 'The One', LABC.drop, +mk.drop]); // no grid yet: the suggested The One, as the song view shows
-  if (mk.pickup_time != null) out.push(['pickup', 'Pickup', LABC.pickup, +mk.pickup_time]);
+  if (PICKUP && mk.pickup_time != null) out.push(['pickup', 'Pickup', LABC.pickup, +mk.pickup_time]);
   // (Section dropped from view: the parts band shows where the next part starts) // at its time (beats move when a grid is rebuilt)
   if ((mk.restarts || []).length) out.push(['restart', 'Restart', '#ff6fb5', +mk.restarts[0]]);
   const pd = R.pred || {}, guess = (x) => x.concat([true]); // the app's own guesses: drawn dashed, as in the song view

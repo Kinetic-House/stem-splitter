@@ -318,6 +318,8 @@ const QUANT = ['Global', 'None', '8 Bars', '4 Bars', '2 Bars', '1 Bar', '1/2', '
 const M = () => Object.assign({}, S.info.mark || {}, S.edit);
 // Andy 2026-12-15 05:16: loop1/loop2 aren't needed any more: hidden everywhere (their saved spots stay as training data)
 const LOOP12 = false;
+// Andy 2026-12-15 05:22 (card): no Pickup marker any more, just the Intro's 1 and The One (saved ones stay as training data)
+const PICKUP = false;
 const SEC_BOX = LOOP12 ? [['secA', 'loop1'], ['secB', 'loop2']] : [];
 // ADR 0076: Fill, tonA and tonB are highlighted regions on the waveform itself, the same on every stem. The app's
 // guesses are dashed; drag an edge (snaps like a warp marker), drag the name tab to move it, click to hear it looped,
@@ -529,7 +531,7 @@ function removeMarker(id) {
 // Marker pads (Andy 22:43-22:51): a fixed 3x4 grid at the top of the right-hand column, one pad per marker, same
 // spot on every song, keys laid out like the grid. A tap jumps the waveform there and plays; Fill/tonA/tonB play just
 // that part, cycling. Each pad shows its name and bar in its waveform colour; missing ones are greyed.
-const PADS = [['intro', 'Intro'], ['pickup', 'Pickup'], ['drop', 'The One'], ['nextpart', 'Next part'], ...(LOOP12 ? [['secA', 'loop1'], ['secB', 'loop2']] : []), ['f1', 'fill1'], ['f2', 'fill2'], ['f3', 'fill3'], ['f4', 'fill4'], ['foff', 'fill16'], [null, '']];
+const PADS = [['intro', 'Intro'], ...(PICKUP ? [['pickup', 'Pickup']] : []), ['drop', 'The One'], ['nextpart', 'Next part'], ...(LOOP12 ? [['secA', 'loop1'], ['secB', 'loop2']] : []), ['f1', 'fill1'], ['f2', 'fill2'], ['f3', 'fill3'], ['f4', 'fill4'], ['foff', 'fill16'], [null, '']];
 const PAD_KEYS = [];  /* Andy 01:15 Dec 15: pad keys removed everywhere */
 function padTarget(id) {
   if (!id || !S.info) return null; const m = M();
@@ -591,7 +593,7 @@ if (window.ResizeObserver) new ResizeObserver(() => fitPads()).observe($('#lcorn
 function renderPads() { const el = $('#pads'); if (!el) return; el.classList.toggle('open', !!S.padsOpen); fitPads(); const h = PUSH.html(); PUSH.leds(); if (el._h !== h) { el.innerHTML = h; el._h = h; fitPads(); } }
 document.addEventListener('click', (e) => { const b = e.target.closest('.pad[data-pad]'); if (!b) return; if (e.metaKey && e.altKey) padSet(b.dataset.pad); else padHit(b.dataset.pad); });
 function introBeat() { const m = Object.assign({}, S.info.mark || {}, S.edit); if (m.intro_time == null || m.intro === 'none' || m.intro === 'pickup') return null; return beatAt(m.intro_time); }
-function pickupBeat() { const m = Object.assign({}, S.info.mark || {}, S.edit); return m.pickup_time == null ? null : beatAt(m.pickup_time); }
+function pickupBeat() { if (!PICKUP) return null; const m = Object.assign({}, S.info.mark || {}, S.edit); return m.pickup_time == null ? null : beatAt(m.pickup_time); }
 function markerList() {
   const out = [{ id: 'drop', label: 'The One', at: S.warp && !S.dispPts ? 0 : beatAt(dropTime()), c: LABC.drop }];
   const pb = pickupBeat(); if (pb != null) out.push({ id: 'pickup', label: 'Pickup', at: pb, c: LABC.pickup });
@@ -754,7 +756,7 @@ function onWaveMenu(e) {
     const lab = markLabel(k), dot = (v) => (lab === v ? '● ' : '○ ');
     const none = () => { if (lab === 'drop') return toast('A song always has The One. Make another marker The One first.'); if (lab === 'section') { S.edit.section = null; S.dirty = true; draw(); updateHdr(); return; } if (lab === 'pickup') { S.edit.pickup_time = null; S.dirty = true; draw(); updateHdr(); } else if (lab) { S.edit.intro = 'none'; S.edit.intro_time = null; S.dirty = true; draw(); updateHdr(); } };
     const sw = (c) => `<span style="display:inline-block;width:9px;height:9px;margin:0 6px 0 2px;background:${c};border:1px solid #000;vertical-align:-1px"></span>`;
-    items.push([dot(null) + sw('#f5a142') + 'None (regular warp marker)', none], [dot('drop') + sw(LABC.drop) + 'The One', () => { set111(k); autoGrid(); }], [dot('pickup') + sw(LABC.pickup) + 'Pickup', () => labelMarker(k, 'pickup')], [(noteHint(warpNoteKey(k)) ? '✎ Edit note…' : '✎ Note…'), () => { const key = warpNoteKey(k), lab = markLabel(k); setTimeout(() => notePanel(key, 'Note on ' + (lab ? ({ drop: 'The One', intro: 'the Intro', pickup: 'the Pickup', section: 'the next part start' })[lab] : 'this warp marker'), MARKER_TAGS, e.clientX, e.clientY), 0); }]);
+    items.push([dot(null) + sw('#f5a142') + 'None (regular warp marker)', none], [dot('drop') + sw(LABC.drop) + 'The One', () => { set111(k); autoGrid(); }], ...(PICKUP ? [[dot('pickup') + sw(LABC.pickup) + 'Pickup', () => labelMarker(k, 'pickup')]] : []), [(noteHint(warpNoteKey(k)) ? '✎ Edit note…' : '✎ Note…'), () => { const key = warpNoteKey(k), lab = markLabel(k); setTimeout(() => notePanel(key, 'Note on ' + (lab ? ({ drop: 'The One', intro: 'the Intro', pickup: 'the Pickup', section: 'the next part start' })[lab] : 'this warp marker'), MARKER_TAGS, e.clientX, e.clientY), 0); }]);
     if (M().intro_time != null && Math.abs(S.warp[k][1] - +M().intro_time) < 0.005 && introOff()) items.splice(items.length - 1, 0, ['↔ Put the Intro on a 1 (bends the grid the least it can, ⌘Z undoes)', introFix]);
     items.pop();  // Andy 08:41: right-click opens the note box straight away (typing ready, Enter saves); the label picks sit above it
     { const key = warpNoteKey(k); notePanel(key, 'Note on ' + (lab ? ({ drop: 'The One', intro: 'the Intro', pickup: 'the Pickup', section: 'the next part start' })[lab] : 'this warp marker'), MARKER_TAGS, e.clientX, e.clientY, items); }
@@ -787,7 +789,7 @@ addEventListener('pointerdown', (e) => { const c = $('#chglist'); if (c && c.cla
 function markLabel(k) {
   const w = S.warp[k]; if (w[0] === 0) return 'drop';
   const m = M();  // (no Intro marker any more: the Intro part's start is the Intro)
-  if (m.pickup_time != null && Math.abs(m.pickup_time - w[1]) < 0.02) return 'pickup';
+  if (PICKUP && m.pickup_time != null && Math.abs(m.pickup_time - w[1]) < 0.02) return 'pickup';
   if (m.section && (Math.abs(m.section[1] - w[1]) < 0.02 || m.section[0] === w[0])) return 'section';
   return null;
 }

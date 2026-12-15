@@ -546,7 +546,7 @@ function checkKeys() { if (!confirm('Check the keys of the finished songs? About
 async function cutRegions() { const pf = S.folder ? S.folder.replace(/\/?$/, '/') : ''; if (!confirm('Cut the fill and loop files of every confirmed song here whose fills and loops are checked?')) return;
   try { const r = await api('/api/cut-regions', { prefix: pf }); toast(`Cutting fills and loops for ${r.songs} songs.`, 4000); refreshTray(); } catch (x) { toast(x.message); } }
 // UI audit item 6 (Andy 20:44-20:47): the Tuning tab, every finder's score per kind of song, with Ask 5 more / Reset learnings
-const TUNE_ROWS = [['drop', 'The One'], ['parts', 'Parts (starts and names)'], ['section', 'Next part after The One'], ['intro', 'Intro'], ['pickup', 'Pickup'], ['fills', 'Fills']];
+const TUNE_ROWS = [['drop', 'The One'], ['parts', 'Parts (starts and names)'], ['section', 'Next part after The One'], ['intro', 'Intro'], ['fills', 'Fills']];  // no Pickup row (Andy 2026-12-15)
 const kindName = (k) => { const [o, f] = k.split('|'); return `${START_TYPES[o] || (o === 'other' ? 'Other start' : o)} · ${FEELS[f] || f}`; };
 async function loadTuning() { try { S.tuning = await api('/api/tuning/overview?prefix=' + encodeURIComponent(qPrefix())); } catch (x) { S.tuning = { error: x.message }; } S.learnKey = null; learnTray(); }
 function tuneState(right, of, quiet, need, last) { return quiet ? ['Quiet', 'q'] : of >= last ? ['Asking', 'a'] : ['Learning', 'l']; }
@@ -602,7 +602,7 @@ async function learnerClick(e) {
 }
 // ADR 0087 (Andy 2026-12-14 05:37): the scoreboard, every marker the app places scored on ALL his answers (same beat;
 // within a bar as a second number). Check now re-scores in the background; a marker's wrong songs open on click.
-const BOARD_ORDER = ['one', 'next', 'intro', 'pickup', 'tempo', 'parts', 'fills', 'loops'];
+const BOARD_ORDER = ['one', 'next', 'intro', 'tempo', 'parts', 'fills'];  // no Pickup / loop1-loop2 rows (Andy 2026-12-15)
 function boardHtml(B) {
   if (!B) return '';
   const run = B.running;

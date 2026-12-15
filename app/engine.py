@@ -820,7 +820,7 @@ def refit_from_marks(song: Path, mark: dict, fit_intro: bool = False):
     has_intro = mark.get("intro") not in (None, "none") and mark.get("intro_time") is not None
     if has_intro and not fit_intro:
         return None
-    t0 = mark.get("intro_time") if has_intro else mark.get("pickup_time")
+    t0 = mark.get("intro_time") if has_intro else (mark.get("pickup_time") if PICKUP else None)
     if mark.get("drop") is None or t0 is None:
         return None
     b, d, _ = beats_for(song)
@@ -1901,7 +1901,7 @@ def clips(song: Path, answers: dict):
     sdb = dict(aps.START_DB)
     sdb.update({k: float(tp["start"][k]) for k in ("drm", "ton", "vox")}); sdb["fill"] = sdb["drm"]
     aps.warp_stems(song.parent, drm_from=answers.get("drm", "drop"), vt_from=answers.get("vt", "first"),
-                   pickup=answers.get("pick", "next"), files=files,
+                   pickup=answers.get("pick", "next") if PICKUP else "next", files=files,
                    from_parts={t: pre_name(answers.get("from_" + t)) for t in ("drm", "ton", "vox") if answers.get("from_" + t)},
                    clip_for=lambda typ, base: clip_settings(song.parent, song.stem, typ),
                    pickup_beats=PICKUP_FROM,  # Andy 2026-12-12 05:20: the app picks the pickup itself (no setting)
@@ -2241,6 +2241,10 @@ OLD_LOOP_TAG = {"loop1": "tonA", "loop2": "tonB"}
 # Andy 2026-12-15 05:16-05:17: loop1/loop2 aren't needed any more. Off everywhere: no finding, no checking, no cutting,
 # no names. Saved secA/secB stay in the marks (training data); turn this back on to bring them back.
 LOOP12 = False
+# Andy 2026-12-15 05:22 (card): no Pickup marker any more, just the Intro's 1 and The One. Nothing places, asks about or
+# uses a Pickup (clips start on the next 1, fills come from the fill finder alone, the grid fits from the Intro + One).
+# Saved pickup_time values stay in the marks (training data).
+PICKUP = False
 
 
 def cut_predict(rel: str, store: bool = True) -> dict:
@@ -2256,7 +2260,7 @@ def cut_predict(rel: str, store: bool = True) -> dict:
         try:
             import fills as FL
             b0, d0, _ = beats_for(song)
-            out["fills"] = FL.find(song, b0, d0, float(m["drop"]), pickup_t=m.get("pickup_time"), part_starts=part_times(song))
+            out["fills"] = FL.find(song, b0, d0, float(m["drop"]), pickup_t=m.get("pickup_time") if PICKUP else None, part_starts=part_times(song))
         except Exception as e:  # noqa: BLE001
             out["why"].append(f"fills: {e}")
     drm = stem_path(song, "drm")
@@ -2417,7 +2421,7 @@ def find_after_confirm(song: Path, moved: bool = False, recut: bool = True) -> l
                 except Exception as e:  # noqa: BLE001
                     _log(f"{song.name}: parts not found ({e})")
             b, d, _ = beats_for(song)
-            found = FL.find(song, b, d, float(m["drop"]), pickup_t=m.get("pickup_time"), part_starts=part_times(song))
+            found = FL.find(song, b, d, float(m["drop"]), pickup_t=m.get("pickup_time") if PICKUP else None, part_starts=part_times(song))
     except Exception as e:  # noqa: BLE001
         _log(f"{song.name}: fill finder skipped ({e})")
     mine = [f for f in (m.get("fills") or []) if f.get("by") == "andy"]
@@ -3825,7 +3829,7 @@ def _drop_flags(s, beats, downs, t, how, flat, pc=None):
     except Exception as e:  # noqa: BLE001
         _log(f"{s.name}: intro finder skipped ({e})")
     mk = mark_of(s)
-    if mk.get("pickup_how") == "one part leads in" and mk.get("pickup_time") is not None:
+    if PICKUP and mk.get("pickup_how") == "one part leads in" and mk.get("pickup_time") is not None:
         if mk.get("intro") not in (None, "none") and mk.get("intro_time") is not None:
             save_mark(s, pickup_time=None, pickup_beat=None, pickup_how=None)  # inside an intro: that part IS the intro
         else:
@@ -4354,6 +4358,8 @@ def _auto_pickup(s, beats, drop_t):
     4) and he drags it when it's wrong. Skipped when the song already has a Pickup. See pickup_spot. It always leads
     into The One, even when the song has an Intro (scoreboard 2026-12-14: 5 of his 6 Pickups right, was 3 when it
     led into the Intro's 1; 11 added where he has none, was 13)."""
+    # Andy 05:23 Dec 15: no Pickup marker, but the app still remembers that a song comes in with a pickup (a lead-in
+    # before The One): it is found and saved quietly, shown as "· pickup" in the library's Start column, never pinned
     m = mark_of(s)
     if m.get("pickup_time") is not None:
         return
@@ -4362,6 +4368,8 @@ def _auto_pickup(s, beats, drop_t):
         return
     t, beat, hb, off = spot
     save_mark(s, pickup_time=round(t, 4), pickup_beat=beat, pickup_how="pickup finder")
+    if not PICKUP:
+        return
     try:
         pin_intro(s, beat, t)
     except Exception as e:  # noqa: BLE001

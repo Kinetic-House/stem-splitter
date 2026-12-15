@@ -55,7 +55,7 @@ def topics_of(x: dict) -> list:
     # stops asking, except on spot checks (about 1 in 10 songs, sure ones too), which ask about every marker
     if earn.spot(x["rel"]) and x.get("pile") == "easy":
         got |= {"drop", "section"}
-    for mk in ("intro", "pickup"):
+    for mk in ("intro", "pickup") if E.PICKUP else ("intro",):  # no Pickup any more (Andy 2026-12-15)
         if earn.asks(x, mk) and (x.get("pile") in ("hard", "check") or earn.spot(x["rel"])):
             got.add(mk)
     for mk in ("drop", "section"):
@@ -1090,7 +1090,7 @@ def _fill_score(rels: list, prm: dict) -> int:
         p = tuning.current(s)
         p["fill"] = {**p["fill"], **prm}
         got = {str(f["kind"]): f for f in FL.find(s, b, d, float(m["drop"]), prm=p["fill"],
-                                                    pickup_t=m.get("pickup_time"))}
+                                                    pickup_t=m.get("pickup_time") if E.PICKUP else None)}
         six = 60.0 / max(1e-6, float(np.median(np.diff(b)))) / 4
         for f in mine:
             g = got.get(str(f["kind"]))

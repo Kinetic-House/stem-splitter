@@ -48,7 +48,7 @@ function setCorner(k, how) {  // how: 'click' (the lit icon again folds the pane
 document.addEventListener('click', (e) => { const b = e.target.closest('#lstrip .lsi'); if (b) setCorner(b.dataset.corner, 'click'); });
 
 // ---------- how sure the app is, per Train step (Tuning, unified in: Andy 03:30) ----------
-const PMARKERS = { 0: ['drop', 'intro', 'pickup'], 2: ['parts', 'section'], 3: ['fills'] };
+const PMARKERS = { 0: ['drop', 'intro'], 2: ['parts', 'section'], 3: ['fills'] };
 function pSure(i) {  // [right, of] over the step's finders, from the scoreboard (Drums: the training score)
   if (i === 1) { const v = ((S.train && S.train.score) || {}).drums; return v || [0, 0]; }
   const T = S.tuning, mks = PMARKERS[i]; if (!T || !T.rows || !mks) return [0, 0];
@@ -192,7 +192,7 @@ function procExport() {
       ${row('ful', `<span class="xsame">from its warp</span>`)}
       ${row('fill', `<span class="xsame">on the fill</span>`)}</div>
     <div class="xsub" title="Overrides the start above for that stem, e.g. drums from Chorus 1">Start at a part instead</div><div class="xtrio">${['drm', 'ton', 'vox'].map((t) => `<label class="xcell">${tc(t)}${sel('settings.answers.from_' + t, PARTS, A['from_' + t] || '')}</label>`).join('')}</div>
-    <div class="xrow"><span title="Where the clip starts when there's a lead-in before the 1. Next 1, the lead-in sits just before the clip; on its bar, you hear it when you launch">Pickup</span>${seg('settings.answers.pick', [['next', 'Next 1'], ['bar', 'Its bar']], A.pick || 'next')}</div>
+    <div class="xrow" ${PICKUP ? '' : 'hidden'}><span title="Where the clip starts when there's a lead-in before the 1. Next 1, the lead-in sits just before the clip; on its bar, you hear it when you launch">Pickup</span>${seg('settings.answers.pick', [['next', 'Next 1'], ['bar', 'Its bar']], A.pick || 'next')}</div>
     <div class="xrow"><span>Quantize</span>${sel('settings.quant', QUANT, g('settings.quant') || 'Global')}</div>
     <div class="xrow"><span>Loop</span>${seg('settings.loopOn', [['On', 'On'], ['Off', 'Off']], g('settings.loopOn') || 'On')}</div>
     <div class="xsub" title="Clip volume each stem starts at in Live">Start levels (dB)</div><div class="xtrio">${['drm', 'ton', 'vox'].map((t) => `<label class="xcell">${tc(t)}<input class="sel xnum" type="number" min="-60" max="-5" step="1" data-xp="start.${t}" value="${st[t] ?? (t === 'drm' ? -20 : -40)}" aria-label="${t} start level in dB"></label>`).join('')}</div>
