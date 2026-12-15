@@ -19,7 +19,7 @@
 // Loaded BEFORE train.js so its keys come first; it hooks the other screens once they have all loaded.
 
 const RL = { qs: [], i: 0, step: null, rel: null, review: null, play: null, sig: null, sigT: 0, chord: null, keyPick: null, setN: 0 };
-const RL_FEELS = [['straight', 'Straight'], ['swung', 'Shuffle'], ['slow128', 'Triplet']];
+const RL_FEELS = [['straight', 'Straight'], ['swung', 'Shuffle'], ['slow128', 'Triplet'], ['live', 'Live tempo']];
 const rlName = (rel) => String(rel || '').split('/').pop().replace(/\.(flac|wav)$/i, '').replace(/ \(ful\)$/, '');
 function railsOn() { return typeof trainOn === 'function' && trainOn() && S.corner === 'process' && !S.cornerFold && !S.railsOff && tScanned(S.song); }
 function rlSet(k, dflt) { const v = (S.settings || {})[k]; return v == null ? dflt : v === true || v === 'On'; }
@@ -60,6 +60,7 @@ function rlStart(step, at) { if (!railsOn() || !S.song || !S.info) return; rlSto
 const rlQ = () => (RL.review ? RL.review.items[RL.review.i] : RL.qs[RL.i]) || null;
 function rlGo() { const q = rlQ(); if (!q || !railsOn() || S.railsPause) return rlBar(); rlStopChord(); rlSavePos(); rlFocus(q);
   if (q.k === 'count' && !S.click) { RL.clickWas = false; toggleClick(); }
+  if (q.k === 'count' && rlIsLive() && (!RL.follow || RL.follow.rel !== S.song) && S.warp && S.warp.length < 0.5 * ((S.info.beats || []).length / barLen())) rlFollow(true);  // a loose song opens following the drummer
   if (q.k === 'drums') { rlBar(); return setTimeout(() => { if (railsOn() && rlQ() === q && S.tstep === 1 && !S.ttake) tRecTake(); }, 400); }
   if (q.k === 'play') return rlPlayThrough();
   if (q.k === 'done') { stop(); return rlBar(); }
@@ -91,7 +92,7 @@ function rlFillNear(b, within = 0.6) { let best = null, d = within; for (const f
 function rlText(q) { const m = S.info ? M() : {};
   if (!q) return ['', ''];
   if (q.k === 'one') return ['Is The One right?', 'Enter = yes · to fix: 1 on the play line, or drag its flag'];
-  if (q.k === 'count') { const c = typeof tfCur === 'function' ? tfCur() : null; return [`Tempo and feel right? <b>${esc(c ? tfLabel(c) : '')}</b>`, '1 Straight · 2 Shuffle · 3 Triplet (the click changes) · T tap the beat · Enter = yes']; }
+  if (q.k === 'count') { const c = typeof tfCur === 'function' ? tfCur() : null; return [`Tempo and feel right? <b>${esc(c ? tfLabel(c) : '')}</b>`, rlIsLive() ? '1 Straight · 2 Shuffle · 3 Triplet · 4 Live tempo: a warp flag on every bar\'s 1 from the drums (dashed = old grid) · T tap the beat · Enter = yes' : '1 Straight · 2 Shuffle · 3 Triplet · 4 Live tempo (the click changes) · T tap the beat · Enter = yes']; }
   if (q.k === 'intro') { const ib = introBeat(), on = partsNow().some((p) => Math.abs(p.b) < 0.01 && p.name === 'Intro'); return [ib != null ? `Intro starts at ${fmtBeat(ib)}. Right?` : on ? 'The Intro starts on The One. Right?' : 'Where does the Intro start?', '` where the Intro starts (near The One = on The One) · Enter = ' + (ib != null || on ? 'yes' : 'no Intro')]; }
   if (q.k === 'key') { const kc = (m.key_check || {}), o = kc.options || []; return [`Which key? ${o.map((x, j) => `<button class="rlkey ${RL.keyPick === x.key || (RL.keyPick == null && S.info.key === x.key) ? 'on' : ''}" data-rlkey="${j}">${j + 1} ${esc(x.key)}</button>`).join('')}`, '1, 2… play each key\'s chord over the loop · Enter keeps the lit one']; }
   if (q.k === 'play') return [RL.play ? 'Tap the parts as they come in' : 'Play-through', `2 Verse · 3 Pre · 4 Chorus · 5 Post · 6 Bridge · 7 Instr · 8 Break${RL.introInParts ? ' · ` Intro' : ''} · F fill · D click drifts${rlSkipOn() ? ' · → skip ahead' : ''} · Enter = done`];
@@ -200,6 +201,33 @@ function rlDrift() { const at = S.playing && S.playBeat != null ? S.playBeat : S
   RL.drift.push(B); (RL.stretch = RL.stretch || []).push({ B, old }); draw(); updateHdr();
   const ms = Math.round((hit - t) * 1000);
   toast(how === 'grid' ? `Bar ${barNo(B)}: no clear drum hit, so a warp flag is set on the grid. Drag it onto the hit when you check it.` : `Bar ${barNo(B)}: warp flag set, grid moved ${ms > 0 ? '+' : ''}${ms} ms onto the ${how === 'drums' ? 'drum hit' : 'beat'}`, 2200); }
+// ---------- Live tempo: follow the drummer (Andy 15:17 Dec 15) ----------
+// A loose song (feel Live tempo) gets a warp flag on EVERY bar's 1, walked beat by beat along the beat tracker
+// (so it follows the drummer, not a straight line), each flag nudged onto the drum attack within 40 ms. The One
+// stays where it is. The grid before stays on screen as faint dashed lines, so he sees where it warped.
+function rlFollowMarks() { const bs = (S.info && S.info.beats) || [], W = S.warp; if (bs.length < 16 || !W) return null;
+  const t0 = secAt(0), bl = barLen(), near = (want) => { let j = -1, d = 1e9; for (let i = 0; i < bs.length; i++) { const e = Math.abs(bs[i] - want); if (e < d) { d = e; j = i; } } return j; };
+  const k0 = near(t0), spb0 = (() => { const g = []; for (let i = Math.max(1, k0 - 16); i < Math.min(bs.length, k0 + 17); i++) g.push(bs[i] - bs[i - 1]); g.sort((a, b) => a - b); return g[g.length >> 1] || 0.5; })();
+  const walk = (dir) => { const out = [], gaps = Array(8).fill(spb0); let t = t0; const end = dir > 0 ? (S.info.dur || bs[bs.length - 1] + 2 * spb0) : 0;
+    for (;;) { const sp = gaps.slice(-8).sort((a, b) => a - b)[4], want = t + dir * sp; if (dir > 0 ? want > end - 0.05 : want < 0) return out;
+      const j = near(want), got = Math.abs(bs[j] - want) <= 0.15 * sp ? bs[j] : want; out.push({ t: got, tracked: got === bs[j] }); gaps.push(Math.abs(got - t)); t = got; } };
+  const fwd = walk(1), back = walk(-1), mk = [[0, +t0.toFixed(4)]]; let nHit = 0, nBeat = 0, nNone = 0;
+  const add = (B, o) => { if (Math.abs(B % bl) > 1e-6) return; let hit = rlDrumHit(o.t, 0.04), how = 'drums';
+    if (hit != null && Math.abs(hit - o.t) > 0.04) hit = null;
+    if (hit == null) { if (!o.tracked) { nNone++; return; } hit = o.t; how = 'beat'; }  // no beat and no hit here: no flag, the flags either side carry it
+    if (how === 'drums') nHit++; else nBeat++; mk.push([B, +hit.toFixed(4)]); };
+  fwd.forEach((o, i) => add(i + 1, o)); back.forEach((o, i) => add(-(i + 1), o));
+  mk.sort((a, b) => a[0] - b[0]); return { mk, nHit, nBeat, nNone }; }
+function rlFollow(quiet) { if (!S.warp || !S.info) return; if (isLocked()) return quiet ? null : toast('This song is locked. Unlock it (L) first.');
+  const r = rlFollowMarks(); if (!r || r.mk.length < 4) return quiet ? null : toast('Not enough beats heard to follow the drummer here.', 2000);
+  const old = S.warp.map((m) => m.slice()); partUndo(); RL.follow = { rel: S.song, old }; S.warp = r.mk; S.edit.markers = true; S.dirty = true; RL.stretch = []; draw(); updateHdr();
+  toast(`Live tempo: ${r.mk.length} warp flags, one on every bar's 1 (${r.nHit ? `${r.nHit} on the drum hit, ` : ''}${r.nBeat} on the tracked beat${r.nNone ? `, ${r.nNone} bars with no clear beat left to the flags around them` : ''}). Dashed lines = the old grid.`, 4000); }
+function rlUnfollow() { const f = RL.follow; if (!f || f.rel !== S.song) return; S.warp = f.old; RL.follow = null; S.edit.markers = true; S.dirty = true; draw(); updateHdr(); }
+const rlIsLive = () => typeof tfCur === 'function' && tfCur().feel === 'live';
+function rlDrawFollow() { const f = RL.follow; if (!f || f.rel !== S.song || !S.warp) return; const cv = $('#cv'); if (!cv) return; const g = cv.getContext('2d'), Wd = cv.clientWidth, H = cv.clientHeight, bl = barLen();
+  const b0 = Math.floor(((S.p0 || 0) - 16) / bl) * bl, b1 = b0 + 2000 * bl; g.save(); g.strokeStyle = 'rgba(255,165,41,.45)'; g.lineWidth = 1; g.setLineDash([3, 4]);
+  for (let b = b0; b <= b1; b += bl) { const x = Math.round(beatToX(beatAt(secAt(b, f.old)), Wd)) + .5; if (x < 0) continue; if (x > Wd) break; g.beginPath(); g.moveTo(x, WARP_LANE); g.lineTo(x, H); g.stroke(); }
+  g.restore(); }
 // the stretch around each D flag: the grid before (faint dashed lines) and the tempo either side, old → new
 function rlBpm(W, b0, b1) { const t0 = secAt(b0, W), t1 = secAt(b1, W); return t1 > t0 ? 60 * (b1 - b0) / (t1 - t0) : null; }
 function rlDrawStretch() { const L = RL.stretch; if (!L || !L.length || !S.warp) return; const cv = $('#cv'); if (!cv) return; const g = cv.getContext('2d'), Wd = cv.clientWidth, H = cv.clientHeight, q = rlQ();
@@ -280,7 +308,7 @@ addEventListener('keydown', (e) => {
   if (k === 'Escape' && plain && !e.shiftKey) { const cm = $('#ctx'); if (cm && cm.style.display === 'block') return; if (S.selRange || S.sel === 'part' || S.sel === 'rg') return; stop2(); return railsLeave(); }
   if (k === 'Enter' && plain) { stop2(); if (e.repeat) return; return e.shiftKey ? rlBack() : rlYes(); }
   if (!q || !plain) return;
-  if (q.k === 'count' && /^[1-3]$/.test(k) && !e.shiftKey) { stop2(); const f = RL_FEELS[+k - 1]; tfPick({ mult: tfCur().mult, feel: f[0] }); return rlBar(); }
+  if (q.k === 'count' && /^[1-4]$/.test(k) && !e.shiftKey) { stop2(); const f = RL_FEELS[+k - 1]; tfPick({ mult: tfCur().mult, feel: f[0] }); if (f[0] === 'live') { if (!RL.follow || RL.follow.rel !== S.song) rlFollow(); } else rlUnfollow(); return rlBar(); }
   if (q.k === 'key' && /^[1-9]$/.test(k) && !e.shiftKey) { stop2(); return rlKeyPick(+k - 1); }
   if (q.k === 'intro' && k === '`') { stop2(); return rlIntroTap(); }
   if (q.k === 'one' && k === '`') { stop2(); return toast('The Intro comes after The One (two questions on).', 1500); }
@@ -324,7 +352,7 @@ function railsInit() {
     try { if (S.corner !== 'process' || S.cornerFold) { rlEndPlay(true); rlStopChord(); } rlBody(); if (was && !S.railsOff && railsOn()) { const last = rlLast(); if (last && last !== S.song) rlOpen(last); else setTimeout(rlResume, 0); } } catch (x) { console.error(x); } return r; };
   if (typeof tfPreview === 'function') { const tp = tfPreview; tfPreview = function () { const r = tp.apply(this, arguments); if (railsOn() && rlQ() && rlQ().k === 'count') { rlLoop(); rlBar(); } return r; }; }
   if (typeof tfTap === 'function') { const tt = tfTap; tfTap = function () { const r = tt.apply(this, arguments); try { rlTapCheck(); } catch (x) { console.error(x); } return r; }; }
-  const dr = draw; draw = function () { const r = dr.apply(this, arguments); try { if (railsOn()) { rlWatch(); rlDrawTicks(); rlDrawStretch(); } } catch (x) { console.error(x); } return r; };
+  const dr = draw; draw = function () { const r = dr.apply(this, arguments); try { if (railsOn()) { rlWatch(); rlDrawTicks(); rlDrawStretch(); rlDrawFollow(); } } catch (x) { console.error(x); } return r; };
   const so = stop; stop = function () { const r = so.apply(this, arguments); if (RL.play && S.playBeat != null && S.full && S.playBeat >= beatAt(S.full.ab.duration) - 0.5) setTimeout(() => { if (RL.play) rlEndPlay(); }, 0); return r; };  // the song ran out: the review starts
   S.railsBoard0 = null; if (typeof loadTuning === 'function' && S.folder) loadTuning().then(() => { S.railsBoard0 = rlBoard(); }).catch(() => {});
   rlBody();
