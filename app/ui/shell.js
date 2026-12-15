@@ -127,8 +127,8 @@ function setTab(k, init) {
 function openInLearn(rel) {
   setTab('learn'); setLibSel(rel);
   // the first open after a reload can come before the song list is drawn: try again until its row exists
-  const go = (n = 0) => { const row = rowEl(rel); if (row) row.scrollIntoView({ block: 'center' }); else if (n < 20) setTimeout(() => go(n + 1), 150); };
-  go(); Promise.resolve(openSong(rel, false, true)).then(() => go());
+  const go = (n = 0) => { if (n && S.song && S.song !== rel) return; const row = rowEl(rel); if (row) row.scrollIntoView({ block: 'center' }); else if (n < 20) setTimeout(() => go(n + 1), 150); };
+  go(); Promise.resolve(openSong(rel, false, true)).then(() => { if (S.song === rel) go(); });
 }
 function topClick(e) {
   const t = e.target.closest('.ttab'); if (t) return setTab(t.dataset.tab);
