@@ -74,7 +74,7 @@ function renderBands(W) { const lb = $('#loopband'), fb = $('#fillband'); if (!l
     return `<span class="pt${S.selRegion === g.id ? ' picked' : ''}${g.guess ? ' guess' : ''}${iconsFar() ? ' far' : showI ? '' : ' tight'}" data-k="${k}" style="left:${Math.round(a)}px;width:${wd}px;top:${g.lane * 22}px;height:22px;bottom:auto;padding-left:${padL}px;padding-right:${(showI && !iconsFar() ? ni * 18 + 6 : 4) + Math.max(0, Math.round(z) - W)}px;background:${g.c}" title="${esc(g.label)} · ${fmtBeat(g.b0)}. Click: play it. Drag: move. Edges: resize. Right-click: note or remove."><b class="fl">${esc(g.kind === 'sec' && vis < nameW(g.label) + 14 ? g.label.split(' · ').pop() : g.label)}${g.guess ? ' ?' : ''}</b>${icons.replace('<span class="sis"', `<span class="sis" style="right:${Math.max(0, Math.round(z) - W) + 3}px"`)}</span>`; };
   /* blocks that overlap (loops of different stems, or old loop1/loop2 under a part loop) stack into extra rows; the band grows to fit */
   const lanes = (list) => { const ends = []; for (const g of list.slice().sort((p, q) => p.b0 - q.b0)) { let l = ends.findIndex((e) => e <= g.b0 + 1e-6); if (l < 0) { l = ends.length; ends.push(0); } ends[l] = g.b1; g.lane = l; } return Math.max(1, ends.length); };
-  lb.style.height = lanes(it.loops) * 22 + 'px'; fb.style.height = lanes(it.fills) * 22 + 'px';
+  lb.style.height = lanes(it.loops) * 22 + 'px'; lanes(it.fills);  // the fill band's size is set in draw (full wave height)
   const put = (el, h) => { if (el._h !== h) { el._h = h; el.innerHTML = h; } };  // only when it changed, so a block under the mouse isn't swapped mid-click
   put(lb, it.loops.map(blk).join('')); put(fb, it.fills.map(blk).join('')); }
 function bandHit(e) { const el = e.target.closest('.pt'), it = S.bandItems; if (!el || !it) return null; const g = (e.currentTarget.id === 'loopband' ? it.loops : it.fills)[+el.dataset.k]; return g ? [g, el] : null; }
@@ -110,13 +110,13 @@ function partUndo() { if (S.info) { const n = snapNow(); if (S.undo[S.undo.lengt
 const partGuess = (p) => !!p && !(S.info && S.info.mark && S.info.mark.parts_by_andy) && p.by !== 'andy' && !(typeof isLocked === 'function' && isLocked());
 const partEndX = (W) => (soundBeats() ? beatToX(soundBeats()[3], W) : W + 20);  // the last part ends where the sound ends
 function partTints(g, W, H) { if (!S.info || !S.warp) return; const ps = partsNow(); g.save();
-  ps.forEach((p, i) => { if (!p.name) return; const gs = partGuess(p); if (gs && S.tguessHide) return; const a = beatToX(p.b, W), z = i + 1 < ps.length ? beatToX(ps[i + 1].b, W) : partEndX(W); if (z < 0 || a > W) return;
+  ps.forEach((p, i) => { if (!p.name) return; const gs = partGuess(p); if (gs) return;  /* Andy 08:02 Dec 15: the app's guesses are only a small label under the warp strip, no wash */ const a = beatToX(p.b, W), z = i + 1 < ps.length ? beatToX(ps[i + 1].b, W) : partEndX(W); if (z < 0 || a > W) return;
     g.globalAlpha = gs ? 0.09 : (typeof viewFar === 'function' && viewFar(W) ? 1 : 0.5);  /* Andy 07:02: zoomed out to 16-bar counting = solid colour */ g.fillStyle = PARTC[p.name] || '#ccc'; g.fillRect(Math.max(0, a), WARP_LANE, Math.min(W, z) - Math.max(0, a), H - WARP_LANE);
     if (a >= 0 && a <= W) { g.globalAlpha = gs ? 0.3 : 0.9; g.fillStyle = '#111'; g.fillRect(a, WARP_LANE, 3, H - WARP_LANE); } });  /* Andy 07:27 Dec 15: section border a little thicker (3 px, inward from its start) */
   g.restore(); }
 // Andy 06:28 Dec 15: each part's length, large, in a box in the bottom half of the part (just the number, Andy 06:29)
 function partLens(g, W, H) { if (!S.info || !S.warp) return; const ps = partsNow(), endB = S.full ? beatAt(S.full.dur) : S.p0 + S.span; g.save();
-  ps.forEach((p, i) => { if (!p.name) return; const gs = partGuess(p); if (gs && S.tguessHide) return; const e = i + 1 < ps.length ? ps[i + 1].b : endB, a = beatToX(p.b, W), z = beatToX(e, W);
+  ps.forEach((p, i) => { if (!p.name) return; const gs = partGuess(p); if (gs) return; const e = i + 1 < ps.length ? ps[i + 1].b : endB, a = beatToX(p.b, W), z = beatToX(e, W);
     const l = Math.max(0, a), r = Math.min(W, z); if (z - a < 50) return; const n = barsBeats(e - p.b).split(' ')[0];
     const y = WARP_LANE + (H - WARP_LANE) * 0.75, fs = 24;  /* Andy 06:36-06:39: smaller, fixed at the part's centre, still clear */ g.font = `600 ${fs}px system-ui`; g.textBaseline = 'middle'; g.textAlign = 'left';  // measured in the font it's drawn in (Andy 06:53: number clipped by its box)
     const nw = g.measureText(n).width, pad = fs * 0.3, bw = nw + pad * 2, tot = bw;  // Andy 06:29: just the number
@@ -125,7 +125,7 @@ function partLens(g, W, H) { if (!S.info || !S.warp) return; const ps = partsNow
     g.fillStyle = '#fff'; g.font = `600 ${fs}px system-ui`; g.textBaseline = 'alphabetic'; g.fillText(n, x + pad, y + fs * 0.36); });
   g.restore(); }
 function pickPartAt(b) { const ps = partsNow(); let i = -1; ps.forEach((p, k) => { if (p.b <= b + 0.001) i = k; }); if (i < 0) return;
-  S.sel = 'part'; S.selPart = i; S.cursor = ps[i].b; if (S.playing) toast(`Next play starts at ${partLabels(ps)[i] || 'this part'}`, 900); draw(); updateHdr(); }
+  S.sel = 'part'; S.selPart = i; S.cursor = ps[i].b; if (S.playing) play(null, secAt(ps[i].b));  /* Andy 08:02 Dec 15: picking a part puts the playhead on its start, also while playing */ draw(); updateHdr(); }
 function partEdgeAt(e) { const el = e.target.closest('.pt'); if (!el || e.target.closest('.si[data-st]')) return -1; const r = el.getBoundingClientRect(), i = +el.dataset.pi, ps = partsNow();
   const k = e.clientX - r.left < 6 ? i : r.right - e.clientX < 6 ? i + 1 : -1; return k >= 0 && ps[k] && Math.abs(ps[k].b) > 0.01 ? k : -1; }
 function onPartsHover(e) { if (e.buttons) return; e.currentTarget.style.cursor = S.warp && partEdgeAt(e) >= 0 ? 'ew-resize' : ''; }

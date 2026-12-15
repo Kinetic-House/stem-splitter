@@ -419,3 +419,10 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 
 /* Andy 07:36 Dec 15: locked = yellow */
 #lockbtn.on{background:#ffd500;color:#111}.lkbtn.on{color:#ffd500}.lkbtn.on:hover{color:#ffe866}
+
+/* Andy 08:02 Dec 15: the app's guesses are small labels just under the warp strip, no wash over the waveform.
+   Guessed parts on the first row, guessed fills on the second; his own parts and fills stay as they are. */
+#wavewrap>#partsband .pt.guess b{top:0;bottom:auto;left:0;transform:none;opacity:1;font:600 10px/14px system-ui;padding:0 4px;border-radius:0 0 2px 0;max-width:calc(100% - 4px);box-shadow:inset 1px 0 0 #111}
+#wavewrap>#fillband .pt{bottom:21px!important}
+#wavewrap>#fillband .pt.guess{top:15px!important;bottom:auto!important;height:14px!important;border-bottom:0}
+#wavewrap>#fillband .pt.guess b.fl{background:#ff7aa2;font:600 10px/14px system-ui;border-radius:0 0 2px 2px}

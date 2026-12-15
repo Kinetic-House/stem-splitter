@@ -239,7 +239,7 @@ function buildTrack() {
     const el = e.target.closest('.pt'); if (!el || Date.now() - (S.ptDragAt || 0) < 300) return; const p = partsNow()[+el.dataset.pi]; if (!p) return;
     if (e.target.closest('.pt>b')) { const ps = partsNow(), i = +el.dataset.pi, sb = soundBeats(), end = i + 1 < ps.length ? ps[i + 1].b : sb ? sb[3] : p.b + barLen() * 8;  // Andy 07:27 Dec 15: clicking a part's name selects the whole part and puts the playhead on its start
       S.sel = 'part'; S.selPart = i; S.selRange = [p.b, end]; S.cursor = p.b; if (S.playing) play(null, secAt(p.b)); draw(); updateHdr(); return; }
-    S.sel = 'part'; S.selPart = +el.dataset.pi; S.cursor = p.b; if (S.playing) toast(`Next play starts at ${partLabels(partsNow())[+el.dataset.pi] || 'this part'}`, 900);  /* Andy 01:22 Dec 15: while playing, a click only picks the part; playback carries on and the next Play starts there */ draw(); updateHdr(); });
+    S.sel = 'part'; S.selPart = +el.dataset.pi; S.cursor = p.b; if (S.playing) play(null, secAt(p.b));  /* Andy 08:02 Dec 15 (replaces 01:22): picking a part puts the playhead on its start, also while playing */ draw(); updateHdr(); });
   $('#partsband').addEventListener('pointerdown', onPartsDown); $('#partsband').addEventListener('pointermove', onPartsHover);
   $('#ruler').addEventListener('pointerdown', (e) => {
     const ru = $('#ruler'), r0 = ru.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY, p0 = S.p0, sp0 = S.span, f = (x0 - r0.left) / r0.width, anchor = p0 + f * sp0; let moved = false;
@@ -1144,7 +1144,7 @@ function draw() {
       if (gs && S.tguessHide) return '';
       return `<span class="pt${S.sel === 'part' && S.selPart === i ? ' picked' : ''}${p.name ? '' : ' blank'}${gs ? ' guess' : ''}" data-pi="${i}" style="left:${Math.round(a)}px;width:${Math.max(2, Math.round(z - a))}px"><b style="color:#111;background:${p.name ? PARTC[p.name] || '#ccc' : '#bbb'}">${esc(lab)}</b></span>${Math.abs(p.b) > 0.01 ? `<i class="pedge" data-pi="${i}" style="left:${Math.round(a) - 5}px" title="Drag to move where ${esc(labs[i])} starts"></i>` : ''}`; }).join(''); } }
   renderBands(W);  // again: Follow may have scrolled during this draw
-  { const fb = $('#fillband'), cvh = $('#cv'); if (fb && cvh) { fb.style.height = '18px'; fb.style.top = (cvh.offsetTop + cvh.offsetHeight - 18 - 21) + 'px';  /* Andy 07:41: fill labels sit just above the part-name row, never on top of it */ } }  // Andy 05:38 Dec 15: fills = small labels along the bottom of the wave
+  { const fb = $('#fillband'), cvh = $('#cv'); if (fb && cvh) { fb.style.top = (cvh.offsetTop + WARP_LANE) + 'px'; fb.style.height = Math.max(0, cvh.offsetHeight - WARP_LANE) + 'px';  /* Andy 07:41: his fills sit just above the part-name row; Andy 08:02: the app's guessed fills are small labels under the warp strip */ } }  // Andy 05:38 Dec 15: fills = small labels along the bottom of the wave
   layoutStemCol();
   ru.innerHTML = html + `<span id="gridtxt" title="Grid in use (Cmd+3 triplet, Cmd+4 snap)">${gridLabel()}</span>`;
   const flag = (t, end) => { const c = TAGC[t] || '#d9d9d9'; return `<svg width="13" height="16" viewBox="0 0 10 12"><path d="${end ? 'M9.25 .75v10.5L.75 6z' : 'M.75 .75v10.5L9.25 6z'}" fill="${t === S.clip ? c : 'none'}" stroke="${t === S.clip ? '#000' : c}" stroke-width="1.5"/></svg>`; };
