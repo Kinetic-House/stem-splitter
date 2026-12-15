@@ -121,13 +121,14 @@ function setTab(k, init) {
   if (!init && S.corner !== 'process') setCorner('process', 'show');
   else if (!init) { if (typeof rlBody === 'function') rlBody(); if (k === 'learn' && typeof rlResume === 'function') setTimeout(rlResume, 0); }
   if (k === 'learn' && !init && !S.song && S.stepTop) openSong(S.stepTop);
-  if (k === 'learn' && S.song) setTimeout(() => { const row = rowEl(S.song); if (row) row.scrollIntoView({ block: 'nearest' }); if (S.full && typeof draw === 'function') draw(); }, 0);
+  if (k === 'learn' && S.song) { const sh = (n) => { const row = rowEl(S.song); if (row) row.scrollIntoView({ block: 'nearest' }); else if (n < 20) setTimeout(() => sh(n + 1), 150); }; setTimeout(() => { sh(0); if (S.full && typeof draw === 'function') draw(); }, 0); }
   shellRender(true);
 }
 function openInLearn(rel) {
   setTab('learn'); setLibSel(rel);
-  const go = () => { const row = rowEl(rel); if (row) row.scrollIntoView({ block: 'center' }); };
-  go(); Promise.resolve(openSong(rel, false, true)).then(go);
+  // the first open after a reload can come before the song list is drawn: try again until its row exists
+  const go = (n = 0) => { const row = rowEl(rel); if (row) row.scrollIntoView({ block: 'center' }); else if (n < 20) setTimeout(() => go(n + 1), 150); };
+  go(); Promise.resolve(openSong(rel, false, true)).then(() => go());
 }
 function topClick(e) {
   const t = e.target.closest('.ttab'); if (t) return setTab(t.dataset.tab);
