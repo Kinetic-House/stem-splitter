@@ -384,3 +384,5 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 #stembox .stem .h{justify-content:center;width:100%}#stembox .stem .h>*:not(b){display:none!important}
 #stembox .stem .h b{font-size:0!important}#stembox .stem .h b svg{width:30px;height:30px}
 #stembox .stem:not(.on) .h b{opacity:.55}#stembox .stem:hover .h b{opacity:1}
+/* Andy 05:47 Dec 15: a thinner footer */
+#footbar{height:18px;margin-top:2px}#footbar .pvlv,#footbar .pvlv label{height:16px}#footbar input[type=range]{height:10px}#footbar svg{width:12px;height:12px}#jobline{padding:0 10px;font-size:11px}
