@@ -1844,21 +1844,22 @@ def _ledger_mark(song: Path, rel_name: str, target: Path):
     aps._ledger_put(song.parent, rel_name, aps._sha(target))
 
 
-def song_is_live(song: Path) -> bool:
-    """Is the song's feel Live tempo? Andy's own pick wins; else a loose count (steady < FEEL_NUM["steady"])."""
+def song_is_live(song: Path) -> str:
+    """Is the song's feel Live tempo? "pick" when Andy picked it, "auto" for a loose count (steady below
+    FEEL_NUM["steady"]); the grid tests a straight fit first for "auto" (Andy 15:50: the tracker can wander). "" = no."""
     try:
         m = mark_of(song)
         if m.get("feel"):
-            return m["feel"] == "live"
+            return "pick" if m["feel"] == "live" else ""
         if m.get("meter") in ("12/8", "3"):
-            return False
+            return ""
         cb = _cached_beats(song)
         if not cb or len(cb[0]) < 16 or cb[1] is None or len(cb[1]) < 4:
-            return False  # too few beats to judge (count_health would say steady 0)
+            return ""  # too few beats to judge (count_health would say steady 0)
         ch = count_health(cb[0], cb[1], cb[2], bar_len(song))
-        return float(ch.get("steady") or 1.0) < FEEL_NUM["steady"]
+        return "auto" if float(ch.get("steady") or 1.0) < FEEL_NUM["steady"] else ""
     except Exception:  # noqa: BLE001
-        return False
+        return ""
 
 
 def write_full_warp(song: Path, drop_t: float | None, half: bool, why: str = "the app's Drop"):
@@ -1870,6 +1871,7 @@ def write_full_warp(song: Path, drop_t: float | None, half: bool, why: str = "th
     aps.DRIFT_TOL = float(st.get("driftMs", 30)) / 1000
     live = song_is_live(song)  # Andy 15:17 Dec 15: Live tempo = a marker on every bar's 1, following the drummer
     aps.LIVE_BAR, aps.LIVE_DRM = (bar_len(song), stem_path(song, "drm")) if live else (0, None)
+    aps.LIVE_AUTO = live == "auto"
     dj = None
     if drop_t is not None:
         dj = aps.undo_dir(song.parent) / f"drop-{abs(hash(song.name))}.json"
@@ -1881,7 +1883,7 @@ def write_full_warp(song: Path, drop_t: float | None, half: bool, why: str = "th
         aps.warp_full(song.parent, dj, only=[song.name], half=bool(half), why_given=why)
     finally:
         fp.song_beats = orig
-        aps.LIVE_BAR, aps.LIVE_DRM = 0, None
+        aps.LIVE_BAR, aps.LIVE_DRM, aps.LIVE_AUTO = 0, None, False
         if dj and dj.exists():
             dj.unlink()
 
