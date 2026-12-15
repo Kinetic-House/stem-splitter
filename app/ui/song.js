@@ -953,6 +953,21 @@ function updateHdr() {
 // Andy 05:49-05:57 Dec 15 (grill): the toolbar shows only what this step needs. Always: lock, name, Confirm (Learn), Play, Stop, key, tempo/feel.
 // Learn · Start adds Tap; Parts/Fills add what's picked; Export adds the file name it will write. A question lights its own tool amber with "?".
 document.addEventListener('contextmenu', (e) => { if (!e.target.closest || !e.target.closest('#songbar .nm')) return; e.preventDefault(); e.stopPropagation(); return $('#histpop') ? $('#histpop').remove() : showHistory(); });  // History moved off the bar (Andy 05:53 Dec 15)
+// Andy 06:03 Dec 15: a big bar counter by Play/Stop. It counts inside the part you're in, in that part's colour ("Chorus 1 3 / 8");
+// a highlight shows its length (part colour inside one part, yellow across several).
+function barCounter() { let el = $('#barctr'); const mid = $('#sbmid'); if (!mid || !S.info) return; if (!el) { el = document.createElement('span'); el.id = 'barctr'; const tr = $('#trslot'); tr ? tr.after(el) : mid.append(el); }
+  const ps = S.warp ? partsNow() : [], labs = partLabels(ps), bl = barLen(), endB = soundBeats() ? soundBeats()[3] : beatAt(S.full.dur);
+  const partOf = (b) => { let i = -1; ps.forEach((p, k) => { if (p.b <= b + 1e-6) i = k; }); return i; };
+  const fmt = (n) => (Math.abs(n - Math.round(n)) < 0.01 ? String(Math.round(n)) : n.toFixed(2).replace(/0$/, ''));
+  let txt = '', col = '#eee', tip = '';
+  const sr = S.selRange && S.selRange[1] - S.selRange[0] > 0.01 ? S.selRange : null;
+  if (sr) { const a = partOf(sr[0] + 1e-4), z = partOf(sr[1] - 1e-4), n = (sr[1] - sr[0]) / bl; txt = `${fmt(n)} bar${Math.abs(n - 1) < 0.01 ? '' : 's'}`;
+    col = a !== z ? '#ffd400' : a >= 0 && ps[a].name ? PARTC[ps[a].name] || '#eee' : '#eee'; tip = a !== z ? 'The highlight runs across more than one part' : 'Length of the highlight'; }
+  else { const b = S.playing && S.playBeat != null ? S.playBeat : S.cursor; if (b == null) { el.textContent = ''; return; } const i = partOf(b);
+    if (i >= 0) { const p = ps[i], e = i + 1 < ps.length ? ps[i + 1].b : endB, tot = Math.max(1, Math.round((e - p.b) / bl)), n = Math.min(tot, Math.floor((b - p.b) / bl + 1e-6) + 1);
+      txt = `${labs[i] || 'Blank'} · ${n}/${tot}`; col = p.name ? PARTC[p.name] || '#eee' : '#bbb'; tip = `Bar ${n} of ${tot} in ${labs[i] || 'this blank space'}`; }
+    else { txt = `Bar ${barIdx(b) + 1}`; tip = 'Bar from The One'; } }
+  if (el._t !== txt + col) { el._t = txt + col; el.textContent = txt; el.style.color = col; el.title = tip; } }
 function hdrStep() { const bar = $('#songbar'); if (!bar || !S.song) return;
   const st = S.lfilter === 'answer' ? (typeof S.tstep === 'number' && S.tstep !== 0 ? 'learn' : 'start') : S.lfilter === 'ready' ? 'export' : 'listen';
   bar.dataset.step = st;
@@ -1003,6 +1018,7 @@ async function introFix() { if (!introOff()) return; if (isLocked()) return toas
   undoBegin(); S.edit.fit_intro = true; const ok = await saveSong(false, true); delete S.edit.fit_intro; undoEnd(); if (!ok) toast('The grid could not be fitted to your Intro.', 4000); }
 function draw() {
   const cv = $('#cv'); if (!cv || !S.full) return; warpFollow(); clampView(); renderPads(); renderBands(cv.clientWidth);  // first: a band that grows changes the canvas height
+  barCounter();
   const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
   if (cv.width !== W * dpr || cv.height !== H * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
   const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
