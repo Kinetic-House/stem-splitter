@@ -72,6 +72,9 @@ const PDESC = { listen: 'Songs the app hasn\'t listened to yet. Start scan finds
   answer: 'Songs the app is unsure about: go through Start, Parts, Loops + fills and Drums.',
   ready: 'Finished songs, waiting to be written out with their final names.',
   problems: 'Songs that failed or have damaged files.' };
+const PEMPTY = { listen: 'Every song here has been listened to. New songs dropped into the folder show up here.',
+  easy: 'No songs the app is sure about right now.', ready: 'Nothing finished to export yet. Songs land here after Train.',
+  problems: 'No problems.' };
 // the step the panel shows (Andy 04:03: steps are tabs across the top; the panel is the whole step; opens on the step you're on)
 function pCur() { const ok = PSTEPS.map((p) => p[0]).concat('problems');
   if (ok.includes(S.lfilter)) return S.lfilter;
@@ -88,7 +91,8 @@ function procRender(force) {
   const learn = `<div class="psep"></div><div class="pcap">How the app is learning</div><div class="tuning plearn">${T ? (T.error ? `<div class="trsub">Couldn't load: ${esc(T.error)}</div>` : (typeof learnerHtml === 'function' ? learnerHtml(L) : '') + (typeof boardHtml === 'function' ? boardHtml(B) : '')) : (S.folder ? '<div class="trsub">Loading…</div>' : '')}</div>`
     + `<div class="ptools"><button class="tb ${nReady ? 'amber' : ''}" id="ptfix" title="${nReady ? 'A lesson is ready: see what it would change' : 'Every lesson in this folder'}">Fix similar${nReady ? ` · ${nReady} ready` : ''}</button></div>`;
   const body = cur === 'answer' ? '<div class="ptslot"></div>' + learn
-    : `<div class="pdesc">${PDESC[cur]}${(c[cur] || 0) ? ` · <b>${c[cur]}</b> on top of the library` : ''}</div>` + procTools(cur);
+    : (c[cur] || 0) ? `<div class="pdesc">${PDESC[cur]} · <b>${c[cur]}</b> on top of the library</div>` + procTools(cur)
+    : `<div class="pdesc">${PEMPTY[cur]}</div>` + (cur === 'easy' ? procTools(cur) : '');
   const h = !S.folder ? '<div class="trsub" style="padding:6px 2px">Pick a folder (folder icon, left) to see its steps.</div>'
     : `<div class="phead" title="${esc(S.folder || '')}">${esc(folder || 'Music Stems')}</div><div class="ptabs" role="tablist">${tabH}</div><div class="pbody">${body}</div><div class="pdock"></div>`;
   const key = h + '|' + JSON.stringify(S.psOpen || {}); if (!force && key === S.procKey) return procAttach(); S.procKey = key;

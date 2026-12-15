@@ -260,7 +260,7 @@ function buildTrack() {
 // and the Loops bar, all the same height; its settings open from the button on the header
 const WARP_LANE = 24;
 function stemSummary(st, m, db) { const L = ((m.launch || {})[st.tag]) || ((S.settings.launch || {})[st.tag]) || ''; if (st.tag === 'ful') return [S.warp ? S.warp.length + ' warp markers' : 'no warp yet', L].filter(Boolean).join(' · ');
-  if (st.tag === 'fill') return 'Starts ' + (st.start_beat != null ? fmtBeat(st.start_beat) : '–'); return ['Starts ' + fmtBeat(clipStart(st.tag)), db + ' dB', L].filter(Boolean).join(' · '); }
+  if (st.tag === 'fill') return 'Starts ' + (st.start_beat != null ? fmtBeat(st.start_beat) : '–'); const sb = fmtBeat(clipStart(st.tag)); return [sb === '1.1.1' ? 'Starts on The One' : 'Starts ' + sb, db + ' dB', L].filter(Boolean).join(' · '); }
 function placeStemSet() { const p = document.querySelector('#stembox .sset.open'); if (!p) return; const b = p.closest('.stem').getBoundingClientRect(), h = p.offsetHeight;
   p.style.left = Math.max(8, b.left - p.offsetWidth - 6) + 'px'; p.style.top = Math.max(8, Math.min(innerHeight - h - 8, b.top)) + 'px'; }
 document.addEventListener('pointerdown', (e) => { if (!S.stemSet || !e.target.closest || e.target.closest('.sset,[data-sset]')) return; S.stemSet = null; if (S.info) renderStemCol(); }, true);

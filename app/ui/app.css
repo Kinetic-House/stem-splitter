@@ -20,7 +20,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #libsize{position:absolute;left:50%;transform:translateX(-50%);color:#bbb;white-space:nowrap;pointer-events:none;font-size:12px}#crumbs{position:relative;display:flex;align-items:center;gap:2px;padding:6px 10px;border-bottom:1px solid #111;font-size:12px;flex-wrap:wrap}
 #crumbs button{border:0;background:transparent;color:#a3a3a3;padding:2px 4px;min-height:24px}
 #crumbs button:last-of-type{color:#fff}
-#panes{display:flex;min-height:0;position:relative}#treebtn{display:none;flex:0 0 28px;min-width:28px;border-radius:0;padding:0;background:#2a2a2a;align-items:flex-start;padding-top:8px}.narrow #treebtn{display:flex;justify-content:center}.narrow #tree{display:none}.narrow #tree.open{display:block;position:absolute;left:28px;top:0;bottom:0;width:240px;z-index:30;background:#262626;box-shadow:6px 0 18px rgba(0,0,0,.5)}.narrow #panes>.vsplit[data-k=treeW]{display:none}.lbody.h-tags .lrow>:nth-child(17),.lbody.h-steps .lrow>:nth-child(n+10):nth-child(-n+16),.lbody.h-feel .lrow>:nth-child(9),.lbody.h-start .lrow>:nth-child(8),.lbody.h-bpm .lrow>:nth-child(7),.lbody.h-key .lrow>:nth-child(6){display:none}
+#panes{display:flex;min-height:0;position:relative}#treebtn{display:none;flex:0 0 28px;min-width:28px;border-radius:0;padding:0;background:#2a2a2a;align-items:flex-start;padding-top:8px}.narrow #treebtn{display:flex;justify-content:center}.narrow #tree{display:none}.narrow #tree.open{display:block;position:absolute;left:28px;top:0;bottom:0;width:240px;z-index:30;background:#262626;box-shadow:6px 0 18px rgba(0,0,0,.5)}.narrow #panes>.vsplit[data-k=treeW]{display:none}.lbody.h-tags .lrow>:nth-child(11),.lbody.h-steps .lrow>:nth-child(10),.lbody.h-feel .lrow>:nth-child(9),.lbody.h-start .lrow>:nth-child(8),.lbody.h-bpm .lrow>:nth-child(7),.lbody.h-key .lrow>:nth-child(6){display:none}
 .vsplit{flex:0 0 6px;cursor:col-resize;background:#1a1a1a;border-left:1px solid #333}
 .hsplit{height:10px;cursor:row-resize;display:flex;align-items:center;justify-content:center}
 .hsplit div{width:40px;height:3px;border-radius:3px;background:#555}
@@ -316,3 +316,9 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 /* lightbulb panel: just the open folder's name as its header (Andy 04:10); the full path stays in the Folders panel */
 #lcorner.proc #crumbs{display:none}
 .phead{font:600 14px/1.3 system-ui;color:#fff;margin:0 2px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* review fixes (Andy 04:14, impeccable critique) */
+.tlists.tline1{display:flex;gap:12px;grid-template-columns:none;margin:0 2px 6px}
+.tlists.tline1 .tb{background:transparent;border:0;padding:0;min-height:0;color:#888;font-size:12px}
+.tlists.tline1 .tb.on{color:#eee;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#888}
+.stepc.tr{color:#ddd}.stepc.tr .star{color:#ffa529}
