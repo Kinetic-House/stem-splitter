@@ -1119,8 +1119,8 @@ function draw() {
       const pb = S.playing && S.playBeat != null ? S.playBeat : (S.lastPlayed ?? S.cursor);  /* Andy 01:27 Dec 15: stopped = where it last played */
       if (pb != null && S.warp) { const x = Math.round(beatToX(pb, W)), txt = fmtBeat(pb); g.font = '10px ui-monospace, Menlo, monospace';
         const tw = g.measureText(txt).width + 8, lx = x + 4 + tw > W ? x - 4 - tw : x + 4;
-        g.fillStyle = 'rgba(20,20,20,.85)'; g.beginPath(); g.roundRect(lx, 27, tw, 14, 3); g.fill();
-        g.fillStyle = S.playing ? '#ffffff' : '#e6e6e6'; g.fillText(txt, lx + 4, 37); } }
+        g.fillStyle = 'rgba(20,20,20,.85)'; g.beginPath(); g.roundRect(lx, WARP_LANE + 22, tw, 14, 3); g.fill();  /* below the part name tags (they overlapped) */
+        g.fillStyle = S.playing ? '#ffffff' : '#e6e6e6'; g.fillText(txt, lx + 4, WARP_LANE + 32); } }
     (S.warp || []).forEach((mk, k) => { const dr = S.drag111 && S.sel === 'w' + k; const x = dr ? beatToX(beatAt(S.drag111.t), W) : beatToX(mk[0], W); if (x < -8 || x > W + 8) return; const on = S.sel === 'w' + k;
       if (dr) { g.fillStyle = '#111'; g.fillRect(Math.round(x), WARP_LANE, 1, H - WARP_LANE); } // ADR 0082 item 2: The One flag itself moves while dragged
       const hv = S.hoverWarp === k || S.dragWarpK === k, lab = markLabel(k) === 'section' ? null : markLabel(k);  /* Andy 06:41: the Next part flag is hidden (a plain warp tab; the grid still pins to that part) */ g.fillStyle = LABC[lab] || (hv ? '#ffc27a' : '#f5a142'); g.strokeStyle = on || hv ? (markLabel(k) === 'drop' && !hv ? '#ffffff' : '#fff') : '#1a1a1a'; g.lineWidth = on || hv ? 1.5 : 1;
