@@ -363,12 +363,15 @@ document.addEventListener('contextmenu', (e) => {
   e.preventDefault(); e.stopImmediatePropagation();
   if (isLocked()) return toast('This song is locked. Unlock it (L) first.');
   const cv = $('#cv'), r = cv.getBoundingClientRect(), x = e.clientX - r.left;
-  const onLine = S.cursor != null && Math.abs(beatToX(S.cursor, r.width) - x) <= 10;
+  // Andy 01:58 Dec 15: while playing, the line is the moving playhead (frozen where it is at the right-click); stopped = the play-from line.
+  // The line wins over any hit within 16 px.
+  const lineB = S.playing && S.playBeat != null ? S.playBeat : S.cursor;
+  const onLine = lineB != null && Math.abs(beatToX(lineB, r.width) - x) <= 16;
   // Andy 00:49: on a transient (the little tick marks / a warp marker) it sets right on that hit
   let hit = null, best = 8; for (const m of S.warp || []) { const d = Math.abs(beatToX(m[0], r.width) - x); if (d < best) { best = d; hit = m[1]; } }
   if (hit == null) { best = 8; for (const h of S.info.beats || []) { const d = Math.abs(beatToX(beatAt(h), r.width) - x); if (d < best) { best = d; hit = h; } } }
-  const t = Math.max(0, onLine ? secAt(S.cursor) : hit != null ? hit : secAt(e.metaKey || e.ctrlKey ? xToBeat(e.clientX) : snapGrid(xToBeat(e.clientX))));
+  const t = Math.max(0, onLine ? secAt(lineB) : hit != null ? hit : secAt(e.metaKey || e.ctrlKey ? xToBeat(e.clientX) : snapGrid(xToBeat(e.clientX))));
   const sw = (c) => `<span style="display:inline-block;width:9px;height:9px;margin:0 6px 0 2px;background:${c};border:1px solid #000;vertical-align:-1px"></span>`;
-  const where = onLine ? ' (on the play-from line)' : hit != null ? ' (on the hit)' : '';
+  const where = onLine ? (S.playing ? ' (on the playhead)' : ' (on the play-from line)') : hit != null ? ' (on the hit)' : '';
   showCtx([[sw(LABC.drop) + 'Set The One here' + where, () => tTake({ k: 'drop', t })], [sw(LABC.intro) + 'Set the Intro here' + where, () => tTake({ k: 'intro', t })], [sw(LABC.pickup) + 'Set the Pickup here' + where, () => tTake({ k: 'pickup', t })]], e);
 }, true);
