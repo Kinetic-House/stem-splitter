@@ -68,7 +68,7 @@ def test_a_gone_song_with_saved_listening_is_scored(tmp_path, monkeypatch):
     assert not SB.wants(t, "tempo")  # its first-tracked grid is not kept
     with SB.ghosts():  # the finders read its old grid, marks and heard stems; other songs read as ever
         b, d, _ = E.beats_for(gone)
-        assert len(b) == 64 and E.bar_len(gone) == 3
+        assert len(b) == 64 and E.mark_of(gone).get("meter") == "3" and E.bar_len(gone) == 4  # its old marks are read; bars are always 4 now (Dec 15)
         assert E.stem_path(gone, "drm").name == "B - Gone - C (drm).flac" and E.stem_path(gone, "vox") is None
         assert float(hear.levels(E.stem_path(gone, "drm"), [0.0, 0.1])[0]) >= 0
         assert E.mark_of(here)["drop"] == 1.0
