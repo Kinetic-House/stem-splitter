@@ -322,3 +322,4 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 .tlists.tline1 .tb{background:transparent;border:0;padding:0;min-height:0;color:#888;font-size:12px}
 .tlists.tline1 .tb.on{color:#eee;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#888}
 .stepc.tr{color:#ddd}.stepc.tr .star{color:#ffa529}
+.tphk{display:flex;align-items:baseline;gap:8px}.tphk .thint{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tphk .tlists.tline1{margin:0;gap:8px;flex:0 0 auto}.tphk .tlists.tline1 .tb{font-size:11px}
