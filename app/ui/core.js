@@ -115,15 +115,15 @@ function partTints(g, W, H) { if (!S.info || !S.warp) return; const ps = partsNo
   ps.forEach((p, i) => { if (!p.name) return; const gs = partGuess(p); if (gs && S.tguessHide) return; const a = beatToX(p.b, W), z = i + 1 < ps.length ? beatToX(ps[i + 1].b, W) : partEndX(W); if (z < 0 || a > W) return;
     g.globalAlpha = gs ? 0.09 : 0.5; g.fillStyle = PARTC[p.name] || '#ccc'; g.fillRect(Math.max(0, a), WARP_LANE, Math.min(W, z) - Math.max(0, a), H - WARP_LANE); });
   g.restore(); }
-// Andy 06:28 Dec 15: each part's length, large, in a box in the bottom half of the part ("4 bars")
+// Andy 06:28 Dec 15: each part's length, large, in a box in the bottom half of the part (just the number, Andy 06:29)
 function partLens(g, W, H) { if (!S.info || !S.warp) return; const ps = partsNow(), endB = S.full ? beatAt(S.full.dur) : S.p0 + S.span; g.save();
   ps.forEach((p, i) => { if (!p.name) return; const gs = partGuess(p); if (gs && S.tguessHide) return; const e = i + 1 < ps.length ? ps[i + 1].b : endB, a = beatToX(p.b, W), z = beatToX(e, W);
     const l = Math.max(0, a), r = Math.min(W, z); if (r - l < 70) return; const n = barsBeats(e - p.b).split(' ')[0];
     const y = WARP_LANE + (H - WARP_LANE) * 0.75, fs = Math.max(20, Math.min(40, (H - WARP_LANE) * 0.16)); g.font = `600 ${fs}px system-ui`; g.textBaseline = 'middle';
-    const nw = g.measureText(n).width, pad = fs * 0.3, bw = nw + pad * 2, sf = Math.round(fs * 0.45); g.font = `500 ${sf}px system-ui`; const tw = g.measureText('bars').width, tot = bw + 6 + tw;
+    const nw = g.measureText(n).width, pad = fs * 0.3, bw = nw + pad * 2, tot = bw;  // Andy 06:29: just the number
     let x = (l + r) / 2 - tot / 2; x = Math.max(l + 6, Math.min(x, r - tot - 6)); g.globalAlpha = gs ? 0.35 : 1;
     g.fillStyle = 'rgba(20,20,20,.55)'; g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 1.5; g.beginPath(); g.roundRect(x, y - fs * 0.65, bw, fs * 1.3, 5); g.fill(); g.stroke();
-    g.fillStyle = '#fff'; g.font = `600 ${fs}px system-ui`; g.fillText(n, x + pad, y + 1); g.fillStyle = 'rgba(255,255,255,.8)'; g.font = `500 ${sf}px system-ui`; g.fillText('bars', x + bw + 6, y + 1); });
+    g.fillStyle = '#fff'; g.font = `600 ${fs}px system-ui`; g.fillText(n, x + pad, y + 1); });
   g.restore(); }
 function pickPartAt(b) { const ps = partsNow(); let i = -1; ps.forEach((p, k) => { if (p.b <= b + 0.001) i = k; }); if (i < 0) return;
   S.sel = 'part'; S.selPart = i; S.cursor = ps[i].b; if (S.playing) toast(`Next play starts at ${partLabels(ps)[i] || 'this part'}`, 900); draw(); updateHdr(); }
