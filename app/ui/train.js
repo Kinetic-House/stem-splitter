@@ -228,7 +228,7 @@ async function trainConfirm() { const rel = S.song; if (!rel) return; if (S.tste
   S.trainConfirming = rel; const b = $('#nextbtn'); if (b) b.click(); setTimeout(() => trainLoad().then(() => { S.trayKey = null; renderTray(); }), 1500);
 }
 async function trainLeave() { const rel = S.song; if (!rel) return; if (S.tstep === 1) await saveGroove();
-  if (S.dirty && !isLocked()) { const ok = await saveSong(true, false, true); if (!ok) return toast('Not saved: try again.'); }  // his answers are kept
+  if (S.dirty && !isLocked()) { const ok = await saveSong(true, false, true, true); if (!ok) return toast('Not saved: try again.'); }  // his answers are kept, as a draft: Leave open is not a Confirm (audit Dec 15: it locked and scored the song)
   try { const x = await api('/api/train/finish', { rel, how: 'open' }); trecSet(rel, x); } catch (y) { return toast(y.message); }
   const nx = trainNextAfter(rel); S.trayKey = null; renderTray();
   if (nx) { toast(`Left open (in the Left open list) · next: ${nx.split('/').pop().replace(/\.[^.]+$/, '')}`, 4000); openSong(nx, false, true); } else toast('Left open. No more songs to learn here.', 4000);

@@ -76,3 +76,20 @@ def test_backfill_writes_only_untouched_unconfirmed_songs(tmp_path, monkeypatch)
     assert GB.undo(res["undo"]) == 2
     assert "app_guess" not in E.mark_of(songs["Plain"])
     assert E.mark_of(songs["Parts Only"])["app_guess"] == {"parts": [{"b": 0.0, "name": "Verse"}]}
+
+
+def test_learn_draft_save_does_not_send_the_song_to_export(tmp_path, monkeypatch):
+    """A Learn draft (Enter on a step, Esc, Skip, Leave open) marked the tray row reviewed, so the half-learned song left
+    Learn for Export (audit Dec 15). A Confirm still does."""
+    root, notebook, E, L = setup(tmp_path, monkeypatch)
+    s = root / "Motown" / "Am - 100 - Artist - Song.flac"
+    write(s, song_audio(1))
+    rel = "Motown/Am - 100 - Artist - Song.flac"
+    E._save_tray([{"rel": rel, "name": s.name, "st": "done", "flags": ["The One unsure"], "steps": {}}])
+    E.store_beats(s, [0.6 * i for i in range(40)], [2.4 * i for i in range(10)], "test")
+    E.save_song(rel, {"parts": [{"b": 8, "name": "Verse", "by": "andy"}], "draft": True})
+    x = next(y for y in E.tray() if y["rel"] == rel)
+    assert not x.get("reviewed") and x["flags"] == ["The One unsure"]
+    assert not E.mark_of(s).get("confirmed")
+    E.save_song(rel, {"parts": [{"b": 8, "name": "Verse", "by": "andy"}]})
+    assert next(y for y in E.tray() if y["rel"] == rel).get("reviewed") and E.mark_of(s).get("confirmed")

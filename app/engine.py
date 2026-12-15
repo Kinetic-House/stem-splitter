@@ -2089,8 +2089,8 @@ def _save_song(rel: str, edit: dict):
             _log(f"{song.name}: region learning skipped ({e})")
     ent = next((x for x in tray() if x["rel"] == rel), {})
     flags_before = ent.get("flags") or []
-    if not edit.get("grid_only"):  # an instant grid rebuild isn't a confirm: the song stays in its pile
-        tray_flags_clear(rel)
+    if not edit.get("grid_only") and not edit.get("draft"):  # an instant grid rebuild isn't a confirm: the song stays in its pile
+        tray_flags_clear(rel)  # audit Dec 15: nor is a Learn draft (Enter on a step, Esc, Skip, Leave open): it marked the song reviewed, so it left Learn for Export
     # Andy 2026-12-12: Save and Confirm change only this song; the Teach button makes it a lesson (tuning.teach)
     tray_update(rel, auto=None, **({"fix_flags": flags_before} if flags_before else {}))
     out = song_info(rel, compute_beats=False)
