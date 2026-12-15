@@ -238,8 +238,8 @@ function buildTrack() {
     if (lc && now - lc.t < 400 && Math.abs(e.clientX - lc.x) < 6 && now - (S.ptDragAt || 0) > 400) { S.ptLastClick = null; return onPartsDbl(e); }
     const el = e.target.closest('.pt'); if (!el || Date.now() - (S.ptDragAt || 0) < 300) return; const p = partsNow()[+el.dataset.pi]; if (!p) return;
     if (e.target.closest('.pt>b')) { const ps = partsNow(), i = +el.dataset.pi, sb = soundBeats(), end = i + 1 < ps.length ? ps[i + 1].b : sb ? sb[3] : p.b + barLen() * 8;  // Andy 07:27 Dec 15: clicking a part's name selects the whole part and puts the playhead on its start
-      S.sel = 'part'; S.selPart = i; S.selRange = [p.b, end]; S.cursor = p.b; if (S.playing) play(null, secAt(p.b)); draw(); updateHdr(); return; }
-    S.sel = 'part'; S.selPart = +el.dataset.pi; S.cursor = p.b; if (S.playing) play(null, secAt(p.b));  /* Andy 08:02 Dec 15 (replaces 01:22): picking a part puts the playhead on its start, also while playing */ draw(); updateHdr(); });
+      S.sel = 'part'; S.selPart = i; S.selRange = [p.b, end]; S.cursor = p.b; draw(); updateHdr(); return; }  /* Andy 08:17 Dec 15: while playing, only select; playback carries on */
+    S.sel = 'part'; S.selPart = +el.dataset.pi; S.cursor = p.b;  /* Andy 08:17 Dec 15: while playing, a click only selects the part; playback carries on */ draw(); updateHdr(); });
   $('#partsband').addEventListener('pointerdown', onPartsDown); $('#partsband').addEventListener('pointermove', onPartsHover);
   $('#ruler').addEventListener('pointerdown', (e) => {
     const ru = $('#ruler'), r0 = ru.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY, p0 = S.p0, sp0 = S.span, f = (x0 - r0.left) / r0.width, anchor = p0 + f * sp0; let moved = false;

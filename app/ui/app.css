@@ -426,3 +426,4 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 #wavewrap>#fillband .pt{bottom:21px!important}
 #wavewrap>#fillband .pt.guess{top:15px!important;bottom:auto!important;height:14px!important;border-bottom:0}
 #wavewrap>#fillband .pt.guess b.fl{background:#ff7aa2;font:600 10px/14px system-ui;border-radius:0 0 2px 2px}
+#footclick{cursor:pointer;color:#8a8a8a;border-radius:2px}#footclick:hover{color:#ddd}#footclick.on{color:#ff9c39}  /* Andy 08:17: click the metronome icon to turn it on/off; orange = on */

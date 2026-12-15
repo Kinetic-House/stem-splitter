@@ -125,7 +125,7 @@ function partLens(g, W, H) { if (!S.info || !S.warp) return; const ps = partsNow
     g.fillStyle = '#fff'; g.font = `600 ${fs}px system-ui`; g.textBaseline = 'alphabetic'; g.fillText(n, x + pad, y + fs * 0.36); });
   g.restore(); }
 function pickPartAt(b) { const ps = partsNow(); let i = -1; ps.forEach((p, k) => { if (p.b <= b + 0.001) i = k; }); if (i < 0) return;
-  S.sel = 'part'; S.selPart = i; S.cursor = ps[i].b; if (S.playing) play(null, secAt(ps[i].b));  /* Andy 08:02 Dec 15: picking a part puts the playhead on its start, also while playing */ draw(); updateHdr(); }
+  S.sel = 'part'; S.selPart = i; S.cursor = ps[i].b;  /* Andy 08:17 Dec 15: while playing, picking a part only selects it; playback carries on */ draw(); updateHdr(); }
 function partEdgeAt(e) { const el = e.target.closest('.pt'); if (!el || e.target.closest('.si[data-st]')) return -1; const r = el.getBoundingClientRect(), i = +el.dataset.pi, ps = partsNow();
   const k = e.clientX - r.left < 6 ? i : r.right - e.clientX < 6 ? i + 1 : -1; return k >= 0 && ps[k] && Math.abs(ps[k].b) > 0.01 ? k : -1; }
 function onPartsHover(e) { if (e.buttons) return; e.currentTarget.style.cursor = S.warp && partEdgeAt(e) >= 0 ? 'ew-resize' : ''; }
@@ -222,10 +222,10 @@ function removePicked() { if (!S.warp) return false; if (S.locked) { toast('Unlo
     if (p.name) { setParts(ps.map((q, j) => (j === S.selPart ? { ...q, name: '', by: 'andy' } : q))); draw(); updateHdr(); toast(`Removed ${lab}: click the blank space and press \` or 2-8 to name it (Delete again joins it to the part before)`, 3000); return true; }  // Andy 00:44: a removed part leaves a blank space
     setParts(ps.filter((_, j) => j !== S.selPart)); S.selPart = null; S.sel = 'cursor'; draw(); updateHdr(); toast('Blank space joined to the part before', 1500); return true; }
   if (S.sel === 'rg' && S.selRegion && S.selRegion[0] === 'L') { const g = ((S.bandItems || {}).loops || []).find((x) => x.id === S.selRegion && x.idx);
-    if (!g) return false; partUndo(); setLoops(loopsNow().filter((_, i) => !g.idx.includes(i))); S.selRegion = null; S.selRange = null; S.sel = 'cursor'; draw(); updateHdr(); toast(`Removed ${g.label} loop${g.idx.length > 1 ? 's' : ''}`, 1200); return true; }
+    if (!g) return false; partUndo(); setLoops(loopsNow().filter((_, i) => !g.idx.includes(i))); S.selRegion = null; S.selRange = null; S.sel = 'cursor'; unloopPlay(); draw(); updateHdr(); toast(`Removed ${g.label} loop${g.idx.length > 1 ? 's' : ''}`, 1200); return true; }
   return false; }
 function onBandMenu(e) { e.preventDefault(); if (!S.info || !S.warp) return; const hit = bandHit(e), isLoop = e.currentTarget.id === 'loopband';
-  if (hit) { const g = hit[0], rm = () => { if (g.kind === 'loop') setLoops(loopsNow().filter((_, i) => !g.idx.includes(i))); else setRegion(g.id, null); S.selRegion = null; draw(); updateHdr(); };
+  if (hit) { const g = hit[0], rm = () => { if (g.kind === 'loop') setLoops(loopsNow().filter((_, i) => !g.idx.includes(i))); else setRegion(g.id, null); S.selRegion = null; S.selRange = null; unloopPlay(); draw(); updateHdr(); };
     return notePanel(g.id, 'Note on ' + g.label, g.kind === 'fill' ? FILL_TAGS : LOOP_TAGS.concat(LOOP_WHY), e.clientX, e.clientY, [[`Remove ${g.label}`, rm]]); }
   const ps = partsNow(), labs = partLabels(ps), b = xToBeat(e.clientX, e.currentTarget), bl = barLen(), items = [];
   if (isLoop) { const k = partAt(b); if (k >= 0) { const end = k + 1 < ps.length ? ps[k + 1].b : beatAt(S.full.dur), len = (end - ps[k].b) / bl, bars = len >= 8 ? 8 : len >= 4 ? 4 : Math.max(1, Math.round(len)), st = S.clip || 'ful';

@@ -227,7 +227,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Space') { e.preventDefault(); S.playing ? stop() : play(); }
   else if (e.key === 'k' || e.key === 'K') toggleClick();
   else if ((e.key === 'Delete' || e.key === 'Backspace') && (S.sel === 'part' || S.sel === 'rg') && removePicked()) e.preventDefault();  // Andy 00:43: remove a part, loop or fill from the bands
-  else if ((e.key === 'Delete' || e.key === 'Backspace') && S.sel === 'rg' && S.selRegion) { const g = [...((S.bandItems || {}).loops || []), ...((S.bandItems || {}).fills || [])].find((x) => x.id === S.selRegion); partUndo(); setRegion(S.selRegion, null); S.selRegion = null; S.selRange = null; S.sel = 'cursor'; draw(); updateHdr(); toast(`Removed ${g ? g.label : 'it'}`, 1200); }
+  else if ((e.key === 'Delete' || e.key === 'Backspace') && S.sel === 'rg' && S.selRegion) { const g = [...((S.bandItems || {}).loops || []), ...((S.bandItems || {}).fills || [])].find((x) => x.id === S.selRegion); partUndo(); setRegion(S.selRegion, null); S.selRegion = null; S.selRange = null; S.sel = 'cursor'; unloopPlay(); draw(); updateHdr(); toast(`Removed ${g ? g.label : 'it'}`, 1200); }
   else if ((e.key === 'Delete' || e.key === 'Backspace') && (S.sel === 'fill' || S.sel === 'intro' || S.sel === 'pickup')) removeMarker(S.sel);
   else if ((e.key === 'Delete' || e.key === 'Backspace') && S.sel.startsWith('w')) {
     const k = +S.sel.slice(1); if (S.warp.length <= 2 || S.warp[k][0] === 0) return toast('The One marker and the last two markers stay.');

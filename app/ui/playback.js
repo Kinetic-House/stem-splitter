@@ -234,7 +234,7 @@ addEventListener('keydown', (e) => {
 let clickTimer = 0, clickNodes = [];
 S.click = localStorage.getItem('stemapp.click') === '1';
 S.clickVol = +(localStorage.getItem('stemapp.clickVol') || 60);
-function showClick() { const b = $('#clickbtn'); b.classList.toggle('on', S.click); b.setAttribute('aria-pressed', String(S.click)); $('#clickvol').value = S.clickVol; }
+function showClick() { const b = $('#clickbtn'); b.classList.toggle('on', S.click); { const f = $('#footclick'); if (f) { f.classList.toggle('on', S.click); f.setAttribute('aria-pressed', String(S.click)); } } b.setAttribute('aria-pressed', String(S.click)); $('#clickvol').value = S.clickVol; }
 function clickAt(when, accent, vol) {
   const o = actx.createOscillator(), g = actx.createGain(), v = ((vol ?? S.clickVol) / 100) * (accent ? 0.9 : 0.55);
   o.frequency.value = accent ? 1600 : 1000; o.connect(g); g.connect(actx.destination);
@@ -271,6 +271,9 @@ function startClicks(t0, c0, loop) {
 function stopClicks() { clearInterval(clickTimer); clickTimer = 0; clickNodes.forEach((o) => { try { o.stop(); } catch (x) {} }); clickNodes = []; }
 function toggleClick() { S.click = !S.click; localStorage.setItem('stemapp.click', S.click ? '1' : '0'); showClick(); }
 $('#clickbtn').onclick = toggleClick;
+{ const f = $('#footclick'); if (f) f.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); toggleClick(); }); }  // Andy 08:17 Dec 15: the metronome icon by its fader in the footer turns it on/off
+/* Andy 08:17: a removed loop/fill must not keep playback looping over its old span */
+function unloopPlay() { if (S.playing && S.playL && S.playBeat != null) play(null, secAt(S.playBeat)); }
 $('#clickmenu').onclick = (e) => { e.stopPropagation(); const o = $('#clickpop').classList.toggle('open'); $('#clickmenu').setAttribute('aria-expanded', String(o)); };
 addEventListener('pointerdown', (e) => { if (!e.target.closest('#clickpop,#clickmenu')) { $('#clickpop').classList.remove('open'); $('#clickmenu').setAttribute('aria-expanded', 'false'); } });
 $('#clickvol').oninput = (e) => { S.clickVol = +e.target.value; localStorage.setItem('stemapp.clickVol', String(S.clickVol)); };
