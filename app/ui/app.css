@@ -427,3 +427,6 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 #wavewrap>#fillband .pt.guess{top:15px!important;bottom:auto!important;height:14px!important;border-bottom:0}
 #wavewrap>#fillband .pt.guess b.fl{background:#ff7aa2;font:600 10px/14px system-ui;border-radius:0 0 2px 2px}
 #footclick{cursor:pointer;color:#8a8a8a;border-radius:2px}#footclick:hover{color:#ddd}#footclick.on{color:#ff9c39}  /* Andy 08:17: click the metronome icon to turn it on/off; orange = on */
+/* Andy 08:38 Dec 15: the grid size reads as a setting, not a bar number: outlined chip, smaller, muted, with a "Grid" tag */
+#gridtxt{top:1px;font:600 10px/13px system-ui;letter-spacing:.02em;color:#cfcfcf;background:#262626;border:1px solid #6a6a6a;border-radius:7px;padding:0 6px}
+#gridtxt::before{content:'Grid ';color:#8a8a8a;font-weight:500}
