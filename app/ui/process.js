@@ -62,7 +62,7 @@ function pSureRows(i) { if (!(S.psOpen || {})[i] || !PMARKERS[i] || typeof tuneR
 function procTools(k) {
   const run = S.job && S.job.running, c = S.pcnt || {};
   if (k === 'listen') { const n = startRels().length; return run ? '<div class="ptools"><button class="tb" id="pjobstop" title="Pause the scan; Start scan carries on later">Pause scan</button></div>'
-    : `<div class="ptools"><button class="tb ${n ? 'go' : ''}" id="plstart" ${n ? '' : 'disabled'} title="Asks a few setup questions, then listens to every waiting song here">Start scan${n ? ` (${n})` : ''}</button></div>`; }
+    : `<div class="ptools"><button class="tb ${n ? 'go' : ''}" id="plstart" ${n ? '' : 'disabled'} title="Asks a few setup questions, then listens to every waiting song here">${(c.answer || 0) + (c.ready || 0) ? 'Carry on scan' : 'Start scan'}${n ? ` (${n} not scanned yet)` : ''}</button></div>`; }
   if (k === 'answer') { const n = typeof learnSureRels === 'function' ? learnSureRels().length : 0;
     return `<div class="ptools">${n && !run ? `<button class="tb" id="confirmsure" title="Confirms every song the app is sure of on every line, at once. Quicker, but these don't teach the app (only one-by-one Confirms do).">Confirm all sure (${n})</button>` : ''}${!run ? '<button class="tb" id="easyredo" title="Songs you passed with Confirm all come back (unlocked), so you can check them one by one. Undo after.">↺ Bring back Confirm-all songs</button>' : ''}</div>`; }
   if (k === 'easy') return `<div class="ptools">${c.easy && !run ? `<button class="tb go" id="confirmeasy" title="Confirms every Quick check song at once. Skim or preview a few first. Their fills and loops then wait in Train (Loops + fills).">Confirm all (${c.easy})</button>` : ''}${!run ? '<button class="tb" id="easyredo" title="Songs you passed with Confirm all come back (unlocked), so you can check them one by one. Undo after.">↺ Bring back Confirm-all songs</button>' : ''}${S.easyScore && S.easyScore.of ? `<div class="trsub">Quick check was right on ${S.easyScore.right} of ${S.easyScore.of} songs you marked</div>` : ''}</div>`;
@@ -83,7 +83,9 @@ const PEMPTY = { listen: 'Every song here has been listened to. New songs droppe
 function pCur() { const ok = PSTEPS.map((p) => p[0]).concat('problems');
   if (ok.includes(S.lfilter)) return S.lfilter;
   const k = S.song && typeof stepKeyOf === 'function' ? stepKeyOf(S.song) : null, c = S.pcnt || {};
-  const pick = k || ['answer', 'listen', 'ready'].find((x) => c[x]) || 'listen';
+  if (!k && (S.libLoading || !(S.lib || []).length)) return 'answer';  // counts not in yet: don't lock in a step
+  // a running scan shows Listen; otherwise Learn first, a paused scan's waiting songs don't take over the folder
+  const pick = k || (S.job && S.job.running && c.listen ? 'listen' : ['answer', 'ready', 'listen'].find((x) => c[x])) || 'answer';
   S.lfilter = pick; S.trayKey = null; setTimeout(() => renderTray(), 0); return pick; }
 function procRender(force) {
   const pr = $('#proc'); if (!pr) return; if (S.corner !== 'process' || S.cornerFold) { if (pr.innerHTML && !force) return; }
