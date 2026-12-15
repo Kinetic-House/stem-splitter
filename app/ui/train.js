@@ -268,3 +268,16 @@ document.addEventListener('pointerdown', (e) => { if (!trainOn() || S.tstep !== 
 document.addEventListener('contextmenu', (e) => { const r = e.target.closest && e.target.closest('#tray .lrow[data-rel]'); if (!r || e.target.closest('canvas.mini,input,button')) return; e.preventDefault(); const rel = r.dataset.rel, x = trec(rel);
   showCtx([[x.added || x.left_open ? 'Back into training' : 'Add to training', async () => { try { await api('/api/train/add', { rels: [rel], on: true }); trecSet(rel, { added: true, left_open: false, confirmed_at: null }); toast('Added to training (4 Train).'); S.trayKey = null; renderTray(); } catch (y) { toast(y.message); } }],
     x.added ? ['Take out of training', async () => { try { await api('/api/train/add', { rels: [rel], on: false }); trecSet(rel, { added: false }); S.trayKey = null; renderTray(); } catch (y) { toast(y.message); } }] : null], e); }, true);
+// Andy 00:48 Dec 15: in the Start step a right-click anywhere on the waveform sets The One, the Intro or the Pickup there
+// (only those 3 in the menu). Near the play-from line (10 px) it sets it ON that line; else at the click, snapped like a click (Cmd = free).
+document.addEventListener('contextmenu', (e) => {
+  if (typeof S === 'undefined' || !trainOn() || S.tstep !== 0 || !S.info || !S.full || !e.target.closest || !e.target.closest('#cv')) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (isLocked()) return toast('This song is locked. Unlock it (L) first.');
+  const cv = $('#cv'), r = cv.getBoundingClientRect(), x = e.clientX - r.left;
+  const onLine = S.cursor != null && Math.abs(beatToX(S.cursor, r.width) - x) <= 10;
+  const b = onLine ? S.cursor : (e.metaKey || e.ctrlKey ? xToBeat(e.clientX) : snapGrid(xToBeat(e.clientX))), t = Math.max(0, secAt(b));
+  const sw = (c) => `<span style="display:inline-block;width:9px;height:9px;margin:0 6px 0 2px;background:${c};border:1px solid #000;vertical-align:-1px"></span>`;
+  const where = onLine ? ' (on the play-from line)' : '';
+  showCtx([[sw(LABC.drop) + 'Set The One here' + where, () => tTake({ k: 'drop', t })], [sw(LABC.intro) + 'Set the Intro here' + where, () => tTake({ k: 'intro', t })], [sw(LABC.pickup) + 'Set the Pickup here' + where, () => tTake({ k: 'pickup', t })]], e);
+}, true);
