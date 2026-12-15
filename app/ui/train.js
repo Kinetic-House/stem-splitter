@@ -37,7 +37,11 @@ const TROWS = [['kick', '1 Kick'], ['snare', '2 Snare'], ['clap', '3 Clap'], ['o
 const bbName = () => { const g = S.tgroove || {}; return g.other_name && g.bb !== 'Clap' ? g.other_name : 'Clap'; };
 const bbRow = () => (bbName() === 'Clap' ? 'clap' : 'other');
 const DROWS = () => [['kick', '1 Kick'], ['snare', '2 Snare'], ['hat', '3 Hats'], [bbRow(), '4 ' + bbName()]];
-function trainOn() { return (S.lfilter || 'all') === 'answer' && !!S.folder; }
+function trainOn() { return (S.lfilter || 'all') === 'answer' && !!S.folder && S.corner === 'process' && !S.cornerFold; }  // UX audit Dec 15: Learn is on only while its panel is open (Folders/Export used to keep its question and keys)
+// UX audit Dec 15: Learn asks only about songs the scan has been through. An unscanned song has no guesses, so Enter
+// would save The One on bar 1 and teach the app a made-up answer.
+function tScanned(rel) { if (!rel || typeof stepKeyOf !== 'function') return true; const k = stepKeyOf(rel); return k !== 'listen' && k !== 'problems'; }
+const tSong = () => trainOn() && tScanned(S.song);
 function trec(rel) { return (S.train && S.train.songs && S.train.songs[rel]) || { step: 0, done: [false, false, false, false] }; }
 function trecSet(rel, x) { if (!S.train) S.train = { songs: {} }; S.train.songs[rel] = Object.assign(trec(rel), x); }
 async function trainLoad() { if (!S.folder) return; if (!S.tuning && typeof loadTuning === 'function') loadTuning(); try { S.train = await api('/api/train?prefix=' + encodeURIComponent(qPrefix())); } catch (x) { S.train = S.train || { songs: {} }; } if (typeof procRender === 'function') procRender(true); }
@@ -158,7 +162,7 @@ function tRings(si, r) { if (!r) return '';  /* no song open: no step rings (the
 function tLine([k, txt]) { const hint = THINT[k] || (TROWS.some(([q]) => q === k) ? 'Play it in with R, or click a box to fix one hit.' : '');
   return `<div class="titem ${tchk(k) ? 'ok' : ''} ${tpre(k) ? 'pre' : ''}" data-tk="${k}" role="checkbox" aria-checked="${!!tchk(k)}" title="${tpre(k) ? 'Pre-ticked: the app has been right on songs like this. Untick it to check it yourself.' : 'Click to tick it (already right) or untick it'}"><span class="tbox">${tchk(k) ? '✓' : ''}</span><span class="ttx">${txt}</span>${hint ? `<span class="tq" tabindex="0" data-tip="${esc(hint)}" aria-label="How: ${esc(hint)}">?</span>` : ''}</div>`; }
 // the step's question + Next / Set this song in the song bar (Andy 09:03-09:04 Dec 15)
-function tBar() { const mid = $('#sbmid'); let el = $('#tqbar'); const on = trainOn() && S.song && S.info && S.infoRel === S.song;
+function tBar() { const mid = $('#sbmid'); let el = $('#tqbar'); const on = tSong() && S.song && S.info && S.infoRel === S.song;
   if (typeof learnFoot === 'function') learnFoot(); if (!on) { if (el) el.remove(); return; } if (!mid) return;
   if (!el) { el = document.createElement('span'); el.id = 'tqbar'; mid.prepend(el); el.addEventListener('click', (e) => { const b = e.target.closest('[data-ta]'); if (!b) return; if (b.dataset.ta === 'next') trainEnter(true); else trainConfirm(); }); }
   const si = S.tstep || 0, last = tNext(si) == null, q = tRegionsOnly() ? 'Are the fills right?' : (TQUESTION[si] || 'Is this step right?');
@@ -169,6 +173,7 @@ function tShowRows(n = 0) { const e = document.querySelector('#trainpanel .psrow
 function trainPanel() {
   if (!trainOn()) { tBar(); return; } const p = tpanelEl(), rel = S.song, ok = !!(S.info && S.infoRel === rel), r = trec(rel); tBar();
   if (!rel || !ok) { p.dataset.h = ''; p.innerHTML = `${tRings(null, null)}<div class="thint tempty">${rel ? 'Opening ' + esc(rel.split('/').pop().replace(/\.[^.]+$/, '')) + '…' : 'No song open.'}</div>`; return; }
+  if (!tScanned(rel)) { p.dataset.h = ''; p.innerHTML = `${tRings(null, null)}<div class="thint tempty">${stepKeyOf(rel) === 'problems' ? 'This song failed its scan, so there is nothing to check yet. It is in Problems.' : 'This song hasn\'t been scanned yet, so the app has nothing to ask about it. Scan it in Listen first.'}</div>`; return; }
   const si = S.tstep || 0;
   const body = `${stepItems(si).map(tLine).join('')}${si === 1 ? drumsPanel() : ''}${si === 2 && !tRegionsOnly() ? '<div class="tbtns"><button class="tb" data-ta="jointiny" title="Join every part shorter than 2 bars into the part before (⌘Z undoes)">Join tiny parts</button></div>' : ''}`;
   const h = `${tRings(si, r)}<div class="tbodyp">${body}</div>
@@ -298,7 +303,7 @@ function tTake(f) { if (!f || isLocked()) return isLocked() && toast('This song 
   else if (f.k === 'part') { const ps = partsNow().filter((p) => Math.abs(p.b - f.b) >= 0.3); setParts(ps.concat([{ b: f.b, name: f.name, by: 'andy' }]).sort((a, c) => a.b - c.b)); ttick('starts'); }
   draw(); updateHdr(); trainPanel(); }
 function trainDraw() {
-  if (!trainOn() || !S.info || !S.warp) return; const cv = $('#cv'); if (!cv) return; const g = cv.getContext('2d'), W = cv.clientWidth, H = cv.clientHeight;
+  if (!tSong() || !S.info || !S.warp) return; const cv = $('#cv'); if (!cv) return; const g = cv.getContext('2d'), W = cv.clientWidth, H = cv.clientHeight;
   tGuessFlags().forEach((f) => { const on = S.tgCur && S.tgCur.k === f.k && Math.abs(S.tgCur.t - f.t) < 0.01; const x = Math.round(beatToX(beatAt(f.t), W)) + .5; if (x < 0 || x > W) return; const c = LABC[f.k] || '#fff';
     g.save(); g.strokeStyle = c; g.lineWidth = on ? 3 : 2; g.setLineDash([5, 4]); g.beginPath(); g.moveTo(x, 24); g.lineTo(x, H); g.stroke(); g.setLineDash([]);
     g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(x + 2, 26, 64, 14); g.strokeStyle = c; g.setLineDash([2, 2]); g.strokeRect(x + 2.5, 26.5, 63, 13); g.setLineDash([]); g.fillStyle = '#fff'; g.font = '10px sans-serif'; g.fillText(`app ${{ drop: 'One', intro: 'Intro', pickup: 'Pickup' }[f.k]}`, x + 5, 37); g.restore(); });
@@ -332,7 +337,7 @@ const cellV = (row, c) => S.tgroove.rows[row][c.bar][c.i];
 function cellSet(row, c, v) { const a = S.tgroove.rows[row], s = a[c.bar]; a[c.bar] = s.slice(0, c.i) + v + s.slice(c.i + 1); S.tgDirty = true; }
 function undoGroove() { if (S.tgroove) { (S.tgUndo = S.tgUndo || []).push(JSON.stringify(S.tgroove)); if (S.tgUndo.length > 100) S.tgUndo.shift(); S.tgRedo = []; } }
 function renderDrums() {
-  const ww = $('#wavewrap'); if (!ww) return; let el = $('#drumrows'); const show = trainOn() && S.tstep === 1 && S.tgroove && S.info && S.warp;
+  const ww = $('#wavewrap'); if (!ww) return; let el = $('#drumrows'); const show = tSong() && S.tstep === 1 && S.tgroove && S.info && S.warp;
   if (!show) { if (el) el.remove(); return; }
   if (!el) { el = document.createElement('div'); el.id = 'drumrows'; ww.appendChild(el); new ResizeObserver(() => tDrumPos()).observe(ww); el.addEventListener('pointerdown', drumDown); el.addEventListener('dblclick', drumDbl); el.addEventListener('contextmenu', drumMenu); }
   const W = el.clientWidth || ww.clientWidth, L0 = tLoop0(), cells = tCells(), sel = S.tdSel || null, gs = S.tguessHide ? null : S.tgGuess;
@@ -394,7 +399,7 @@ function tTap(n) { tapTick(n); const tk = S.ttake; if (!tk || tk.done || !S.play
 
 // ---------- keys (only while training, with the song framed) ----------
 addEventListener('keydown', (e) => {
-  if (typeof S === 'undefined' || !trainOn() || !S.song || !S.info || S.libActive || S.leave || S.pv || e.target.matches('input,select,textarea') || ($('#overlay') && $('#overlay').style.display === 'flex')) return;
+  if (typeof S === 'undefined' || !tSong() || !S.song || !S.info || S.libActive || S.leave || S.pv || e.target.matches('input,select,textarea') || ($('#overlay') && $('#overlay').style.display === 'flex')) return;
   const k = e.key, stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
   if (k === 'Enter' && !e.metaKey && !e.ctrlKey && !e.altKey) { stop(); if (e.shiftKey) trainGo(tPrev(S.tstep || 0)); else trainEnter(); return; }
   if ((k === 'g' || k === 'G') && !e.metaKey && !e.ctrlKey && !e.altKey) { stop(); S.tguessHide = !S.tguessHide; toast(S.tguessHide ? "App guesses hidden (G shows them)" : "App guesses shown, dashed (G hides them)", 1800); draw(); trainPanel(); return; }
@@ -447,10 +452,10 @@ function trainInit() {
   const sc = stepCell2; stepCell2 = function (x, k) { return trainOn() && x ? trainCell(x, k) : sc.apply(this, arguments); };
   if (typeof stepCell === 'function') { const sc1 = stepCell; stepCell = function (x, k, raw) { return trainOn() && x && !raw ? trainCell(x, k) : sc1.apply(this, arguments); }; }
   const uh = updateHdr; updateHdr = function () { const r = uh.apply(this, arguments); if (trainOn() && !S.tpBusy) { S.tpBusy = true; try { trainPanel(); } finally { S.tpBusy = false; } } return r; };
-  const pl = play; play = function () { const r = pl.apply(this, arguments); if (trainOn() && S.song) { const k = S.tstep === 0 || S.tstep === 1 ? 'hear' : null; if (k && !tchk(k)) ttick(k); } return r; };
+  const pl = play; play = function () { const r = pl.apply(this, arguments); if (tSong() && S.song) { const k = S.tstep === 0 || S.tstep === 1 ? 'hear' : null; if (k && !tchk(k)) ttick(k); } return r; };
   const dr = draw; draw = function () { const r = dr.apply(this, arguments); try { trainDraw(); } catch (x) { console.error(x); } return r; };
-  const qf = qFlags; qFlags = function () { return S.tguessHide && trainOn() ? [] : qf.apply(this, arguments); };
-  const os = openSong; openSong = async function (rel) { const r = await os.apply(this, arguments); if (trainOn()) trainOpened(rel); return r; };
+  const qf = qFlags; qFlags = function () { return S.tguessHide && tSong() ? [] : qf.apply(this, arguments); };
+  const os = openSong; openSong = async function (rel) { const r = await os.apply(this, arguments); if (trainOn() && tScanned(rel)) trainOpened(rel); return r; };
   const of = typeof openFolder === 'function' ? openFolder : null; if (of) openFolder = async function () { S.train = null; const r = await of.apply(this, arguments); return r; };
 }
 async function trainOpened(rel) {
@@ -466,7 +471,7 @@ addEventListener('DOMContentLoaded', trainInit);
 // Andy 01:02 Dec 15: in the warp strip, Cmd+drag The One / Intro / Pickup flag = line up the 1 (bar lines move by the whole
 // beats dragged, from that flag on); Cmd+drag a plain warp marker = fine adjust (1/8 speed, no snap). Cmd+click alone still removes.
 document.addEventListener('pointerdown', (e) => {
-  if (typeof S === 'undefined' || !trainOn() || e.button !== 0 || !(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey || !S.info || !S.warp || !e.target.closest || !e.target.closest('#cv')) return;
+  if (typeof S === 'undefined' || !tSong() || e.button !== 0 || !(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey || !S.info || !S.warp || !e.target.closest || !e.target.closest('#cv')) return;
   const cv = $('#cv'), r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, W = r.width; if (y >= 24) return;
   const near = (b) => b != null && Math.abs(beatToX(b, W) - x) < 7, m = M();
   const flag = near(0) ? 'drop' : m.pickup_time != null && near(beatAt(+m.pickup_time)) ? 'pickup' : near(introBeat()) ? 'intro' : null;
@@ -486,11 +491,11 @@ document.addEventListener('pointerdown', (e) => {
   cv.addEventListener('pointermove', mv); cv.addEventListener('pointerup', up);
 }, true);
 // Andy 00:43 Dec 15: click a dashed app-guess flag = hear it, double-click = take it (below the warp strip, every step)
-function tGuessAt(e) { if (!trainOn() || !S.info || !S.warp || !e.target.closest || !e.target.closest('#cv')) return null; const r = $('#cv').getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; if (y < 24) return null;
+function tGuessAt(e) { if (!tSong() || !S.info || !S.warp || !e.target.closest || !e.target.closest('#cv')) return null; const r = $('#cv').getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; if (y < 24) return null;
   let f = null, best = 6; for (const g of tAllGuesses()) { const d = Math.abs(beatToX(beatAt(g.t), r.width) - x); if (d < best) { best = d; f = g; } } return f; }
 document.addEventListener('pointerdown', (e) => { if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; const f = tGuessAt(e); if (!f) return; e.preventDefault(); e.stopImmediatePropagation(); tHear(f); }, true);
 document.addEventListener('dblclick', (e) => { const f = tGuessAt(e); if (!f) return; e.preventDefault(); e.stopImmediatePropagation(); S.tgCur = f; tTakeCur(); }, true);
-document.addEventListener('pointerdown', (e) => { if (!trainOn() || S.tstep !== 1 || !S.tgroove || e.button !== 0 || !e.target.closest || !e.target.closest('#cv')) return;
+document.addEventListener('pointerdown', (e) => { if (!tSong() || S.tstep !== 1 || !S.tgroove || e.button !== 0 || !e.target.closest || !e.target.closest('#cv')) return;
   const b = xToBeat(e.clientX) - tLoop0(); if (b < -0.13 || b >= 8 - 0.13) return; const cells = tCells(); let best = null, bd = 9; for (const c of cells) { const d = Math.abs(c.b - b); if (d < bd) { bd = d; best = c; } }
   if (best) { S.tdColQ = [best.q, best.p]; S.tdSel = null; setTimeout(renderDrums, 0); } }, true);
 // right-click a song in the list > Add to training (Andy 23:16)
@@ -501,7 +506,7 @@ document.addEventListener('contextmenu', (e) => { const r = e.target.closest && 
 // (only those 3 in the menu). Near the play-from line (10 px) it sets it ON that line, else on a transient / warp marker within 8 px,
 // else at the click, snapped like a click (Cmd = free).
 document.addEventListener('contextmenu', (e) => {
-  if (typeof S === 'undefined' || !trainOn() || !S.info || !S.full || !e.target.closest || !e.target.closest('#cv')) return;  // every step (Andy 00:52)
+  if (typeof S === 'undefined' || !tSong() || !S.info || !S.full || !e.target.closest || !e.target.closest('#cv')) return;  // every step (Andy 00:52)
   e.preventDefault(); e.stopImmediatePropagation();
   if (isLocked()) return toast('This song is locked. Unlock it (L) first.');
   const cv = $('#cv'), r = cv.getBoundingClientRect(), x = e.clientX - r.left;

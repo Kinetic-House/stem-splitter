@@ -47,6 +47,8 @@ function setCorner(k, how) {  // how: 'click' (the lit icon again folds the pane
   stripLit();
   if (k === 'process' && !S.tuning && S.folder && typeof loadTuning === 'function') loadTuning();
   if (typeof applySizes === 'function') applySizes(); procRender(true); if (typeof fitCols === 'function') fitCols(); if (typeof drawMinis === 'function') drawMinis();
+  // UX audit Dec 15: Learn's question strip, keys and row cells follow the panel, so redraw them when it changes
+  if (how !== 'init' && S.folder && typeof renderTray === 'function') { S.trayKey = null; renderTray(); if (S.full && typeof draw === 'function') draw(); if (S.info && typeof updateHdr === 'function') updateHdr(); }
 }
 /* Andy 09:21 Dec 15: Listen, Learn (lightbulb), Export and Problems are their own icons on the left strip, like Folders.
    The lit icon again folds the panel; the big step numbers at the top of the panel are gone. */
@@ -161,7 +163,7 @@ addEventListener('keydown', (e) => { if (!(e.metaKey || e.ctrlKey) || e.altKey |
 // column sort was on, and opens the step's top song (the leave pop-up asks first if the open song has unsaved changes),
 // so the panel, the list and the waveform always show the same thing
 function pickStep(k) {
-  S.lfilter = k; S.lorder = k; S.lsort = null; S.trayKey = null; renderTray(); procRender(true);
+  S.lfilter = k; S.lorder = k; S.lsort = null; S.trayKey = null; renderTray(); procRender(true); if (S.info && typeof updateHdr === 'function') updateHdr();  // UX audit Dec 15: the song bar follows the step (Export's name preview)
   const b = tray.querySelector('.lbody'); if (b) b.scrollTop = 0;
   const top = S.stepTop; if (top && top !== S.song && k !== 'listen') openSong(top);
 }
