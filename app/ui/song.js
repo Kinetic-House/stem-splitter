@@ -1144,7 +1144,7 @@ function draw() {
       if (gs && S.tguessHide) return '';
       return `<span class="pt${S.sel === 'part' && S.selPart === i ? ' picked' : ''}${p.name ? '' : ' blank'}${gs ? ' guess' : ''}" data-pi="${i}" style="left:${Math.round(a)}px;width:${Math.max(2, Math.round(z - a))}px"><b style="color:#111;background:${p.name ? PARTC[p.name] || '#ccc' : '#bbb'}">${esc(lab)}</b></span>${Math.abs(p.b) > 0.01 ? `<i class="pedge" data-pi="${i}" style="left:${Math.round(a) - 5}px" title="Drag to move where ${esc(labs[i])} starts"></i>` : ''}`; }).join(''); } }
   renderBands(W);  // again: Follow may have scrolled during this draw
-  { const fb = $('#fillband'), cvh = $('#cv'); if (fb && cvh) { fb.style.height = '18px'; fb.style.top = (cvh.offsetTop + cvh.offsetHeight - 18) + 'px'; } }  // Andy 05:38 Dec 15: fills = small labels along the bottom of the wave
+  { const fb = $('#fillband'), cvh = $('#cv'); if (fb && cvh) { fb.style.height = '18px'; fb.style.top = (cvh.offsetTop + cvh.offsetHeight - 18 - 21) + 'px';  /* Andy 07:41: fill labels sit just above the part-name row, never on top of it */ } }  // Andy 05:38 Dec 15: fills = small labels along the bottom of the wave
   layoutStemCol();
   ru.innerHTML = html + `<span id="gridtxt" title="Grid in use (Cmd+3 triplet, Cmd+4 snap)">${gridLabel()}</span>`;
   const flag = (t, end) => { const c = TAGC[t] || '#d9d9d9'; return `<svg width="13" height="16" viewBox="0 0 10 12"><path d="${end ? 'M9.25 .75v10.5L.75 6z' : 'M.75 .75v10.5L9.25 6z'}" fill="${t === S.clip ? c : 'none'}" stroke="${t === S.clip ? '#000' : c}" stroke-width="1.5"/></svg>`; };
