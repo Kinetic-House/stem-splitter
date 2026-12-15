@@ -13,15 +13,16 @@ function trecSet(rel, x) { if (!S.train) S.train = { songs: {} }; S.train.songs[
 async function trainLoad() { if (!S.folder) return; try { S.train = await api('/api/train?prefix=' + encodeURIComponent(qPrefix())); } catch (x) { S.train = S.train || { songs: {} }; } }
 
 // ---------- the song list: unsure songs + the ones he added, taking turns across kinds of song, least sure first ----------
-function trainRows(lib) {
-  const T = (S.train && S.train.songs) || {}, open = S.tsub === 'open';
+function trainRows(lib, sub = S.tsub) {
+  const T = (S.train && S.train.songs) || {}, open = sub === 'open';
   const pick = lib.filter((d) => { const r = T[d.rel] || {}; if (open) return !!r.left_open; if (r.left_open || r.confirmed_at) return false; return !!r.added || songState(trayOf(d.rel)) === 'answer'; });
   const ix = Object.fromEntries(((S.qs && S.qs.order) || []).map((r, i) => [r, i])), by = {};
   for (const d of pick) { const k = kindOf(trayOf(d.rel)); (by[k] = by[k] || []).push(d); }
   const qs = Object.values(by).map((a) => a.sort((p, q) => (ix[p.rel] ?? 1e9) - (ix[q.rel] ?? 1e9)));
   qs.sort((a, b) => (ix[a[0].rel] ?? 1e9) - (ix[b[0].rel] ?? 1e9));
   const out = []; for (let i = 0; out.length < pick.length; i++) for (const a of qs) if (a[i]) out.push(a[i]);
-  return out;
+  const lab = (d) => ((T[d.rel] || {}).lab || (T[d.rel] || {}).added ? 0 : 1);  // your lab answers and added songs come first (Andy 00:14)
+  return out.map((d, i) => [d, i]).sort((a, b) => lab(a[0]) - lab(b[0]) || a[1] - b[1]).map((x) => x[0]);
 }
 function trainNextAfter(cur) { const rows = trainRows(S.lib || []).map((d) => d.rel).filter((r) => r !== cur); return rows[0] || null; }
 function kindWords(x) { const o = x && x.opening, f = x && x.feel; return [typeof START_TYPES !== 'undefined' && START_TYPES[o] ? START_TYPES[o] : o, typeof FEELS !== 'undefined' && FEELS[f] ? FEELS[f] : f].filter(Boolean).join(' · ') || 'other'; }
@@ -35,9 +36,9 @@ function trainCell(x, k) {
 function trainAfterTray() {
   const on = trainOn(); document.body.classList.toggle('training', on); if (!on) { $('#trainpanel') && ($('#trainpanel').innerHTML = ''); return; }
   if (!S.train) { trainLoad().then(() => { S.trayKey = null; renderTray(); }); }
-  const T = (S.train && S.train.songs) || {}, nOpen = (S.lib || []).filter((d) => (T[d.rel] || {}).left_open).length, nTodo = trainRows(S.lib || []).length;
+  const T = (S.train && S.train.songs) || {}, nOpen = (S.lib || []).filter((d) => (T[d.rel] || {}).left_open).length, nTodo = trainRows(S.lib || [], 'todo').length;
   const hd = tray.querySelector('.lhead'); if (hd) { const sh = hd.querySelectorAll('.sh'); TSTEPS.forEach(([, l], i) => { if (sh[i]) { sh[i].textContent = l.split(' ')[0]; sh[i].title = l; } }); if (sh[4]) { sh[4].textContent = 'Kind of song'; sh[4].title = 'Kind of song'; sh[4].classList.add('tkh'); } for (let i = 5; i < sh.length; i++) sh[i].textContent = ''; }
-  const tb = tray.querySelector('#tbar .ltabs'); if (tb && !tray.querySelector('#tsub')) tb.insertAdjacentHTML('afterend', `<span id="tsub" class="seg" role="group" aria-label="Training lists"><button class="tb ${S.tsub !== 'open' ? 'on' : ''}" data-tsub="todo" title="Songs to train: unsure songs and the ones you added, taking turns across kinds of song">To train ${nTodo}</button><button class="tb ${S.tsub === 'open' ? 'on' : ''}" data-tsub="open" title="Songs you left open (answers kept)">Left open ${nOpen}</button></span>`);
+  S.tcounts = [nTodo, nOpen];  // Andy 00:14: one bar; the To train / Left open switch lives at the top of the panel
   trainPanel();
 }
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-tsub]'); if (b) { S.tsub = b.dataset.tsub; S.trayKey = null; renderTray(); return; }
@@ -72,16 +73,17 @@ function drumsPanel() {
     <div class="tbtns"><button class="tb" data-ta="loopprev" title="Move the loop a bar earlier">◀ bar</button><button class="tb" data-ta="loopnext" title="Move the loop a bar later">bar ▶</button><button class="tb" data-ta="useguess" title="Copy the app's guess into the rows">Use guess</button><button class="tb" data-ta="nodrums" title="This song has no drums: skip this step">No drums</button></div>
     <div class="thint">Click a step: hit on/off · double-click: accent (lighter red) · drag along a row: paint · Shift+drag: select, then right-click for triplets</div></div>`;
 }
+function listSwitch() { const [n, o] = S.tcounts || [0, 0]; return `<div class="tlists" role="group" aria-label="Training lists"><button class="tb ${S.tsub !== 'open' ? 'on' : ''}" data-tsub="todo" title="Songs to train: your lab answers first, then unsure songs taking turns across kinds of song">To train ${n}</button><button class="tb ${S.tsub === 'open' ? 'on' : ''}" data-tsub="open" title="Songs you left open (answers kept)">Left open ${o}</button></div>`; }
 function trainPanel() {
   if (!trainOn()) return; const p = tpanelEl(), rel = S.song, ok = !!(S.info && S.infoRel === rel), r = trec(rel);
-  if (!rel || !ok) { p.innerHTML = `<div class="tph"><b>Train</b></div><div class="thint" style="padding:10px">Pick a song in the list. Each song goes through 4 steps: Start, Drums, Parts, Loops + fills. Enter goes to the next step, Shift+Enter back.</div>${scoreHtml()}`; return; }
+  if (!rel || !ok) { p.innerHTML = `${listSwitch()}<div class="tph"><b>Train</b></div><div class="thint" style="padding:10px">Pick a song in the list. Each song goes through 4 steps: Start, Drums, Parts, Loops + fills. Enter goes to the next step, Shift+Enter back.</div>${scoreHtml()}`; return; }
   const d = (S.lib || []).find((x) => x.rel === rel) || {}, si = S.tstep || 0;
   const pipe = TSTEPS.map(([k, l], i) => { const st = i === si ? 'cur' : r.done[i] ? 'done' : 'later';
     const head = `<button class="tstep ${st}" data-tstep="${i}" title="${l} (click to jump)"><span class="tsn">${r.done[i] && i !== si ? '✓' : i + 1}</span><span class="tsl">${l}</span>${st === 'done' ? `<span class="tsr">${esc(stepResult(i))}</span>` : ''}</button>`;
     if (i !== si) return `<div class="tpipe ${st}">${head}</div>`;
     const items = stepItems(i).map(([k2, txt]) => `<div class="titem ${tchk(k2) ? 'ok' : ''}"><span class="tbox">${tchk(k2) ? '✓' : ''}</span><span>${txt}</span></div>`).join('');
     return `<div class="tpipe cur">${head}<div class="tbodyp">${items}${i === 1 ? drumsPanel() : ''}${i === 0 ? '<div class="thint">1-4 hear an app guess · ⌘1-4 take it · drag a marker = your own spot · Shift+← → line up the 1 by a beat from the selected flag (none = whole song) · ⌘⇧← → a little</div>' : ''}${i === 2 ? '<div class="thint">1-8 name a part at the playhead · drag a start · Delete removes it</div>' : ''}${i === 3 ? '<div class="tbtns"><button class="tb go" data-ta="confirm" title="Confirm: padlock closes, warp rebuilt, the learner never changes it (Enter)">Confirm</button><button class="tb" data-ta="leave" title="Keep your answers and come back later (Left open list)">Leave open</button></div>' : `<div class="tbtns"><button class="tb go" data-ta="next" title="Next step (Enter)">Next step ↵</button></div>`}</div></div>`; }).join('<div class="tline"></div>');
-  p.innerHTML = `<div class="tph"><b title="${esc(d.name || rel)}">${esc(d.artist || '')}${d.artist ? ' – ' : ''}${esc(d.title || rel.split('/').pop())}</b><span class="thint">${esc(kindWords(trayOf(rel)))}${r.left_open ? ' · left open' : ''}</span></div>
+  p.innerHTML = `${listSwitch()}<div class="tph"><b title="${esc(d.name || rel)}">${esc(d.artist || '')}${d.artist ? ' – ' : ''}${esc(d.title || rel.split('/').pop())}</b><span class="thint">${esc(kindWords(trayOf(rel)))}${r.left_open ? ' · left open' : ''}</span></div>
     <div class="ttabs" role="tablist">${TSTEPS.map(([, l], i) => `<button class="tb ${i === si ? 'on' : ''}" role="tab" aria-selected="${i === si}" data-tstep="${i}">${l.split(' ')[0]}</button>`).join('')}</div>
     <div class="tpipes">${pipe}</div>
     <div class="thint tgl">G ${S.tguessHide ? 'shows' : 'hides'} the app's guesses (dashed) · Enter next step · Shift+Enter back</div>${scoreHtml()}`;

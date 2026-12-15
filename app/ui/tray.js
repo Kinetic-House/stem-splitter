@@ -91,7 +91,7 @@ function renderTray() {
   const cnt = { all: lib.length, waiting: 0, answer: 0, easy: 0, ready: 0, failed: 0, damaged: 0, nobeat: 0, running: 0, auto: 0, problems: 0 };
   cnt.fix = S.fixMap ? lib.filter((d) => S.fixMap[d.rel]).length : 0; if (!S.fixMap && S.lfilter === 'fix') S.lfilter = S.lfilterPrev || 'answer';
   Object.assign(cnt, { listen: 0, check: 0, fills: 0, loops: 0 }); cnt.ready = 0; cnt.easy = 0; cnt.answer = 0;
-  lib.forEach((d) => { cnt[stageOf(trayOf(d.rel))]++; }); if (typeof trainRows === 'function') cnt.answer = trainRows(lib).length;  // one tab per song: the tab numbers add up to All
+  lib.forEach((d) => { cnt[stageOf(trayOf(d.rel))]++; }); if (typeof trainRows === 'function') cnt.answer = trainRows(lib, 'todo').length;  // one tab per song: the tab numbers add up to All
   lib.forEach((d) => { const x = trayOf(d.rel); const ss = songState(x); if (!['easy', 'answer', 'ready'].includes(ss)) cnt[ss]++; if (x && x.auto) cnt.auto++; if (x && x.teachq) cnt.teachq++; if (x && x.cut_ready) cnt.cut = (cnt.cut || 0) + 1; });
   if (['hard', 'questions'].includes(S.lfilter)) S.lfilter = 'answer';
   if (['failed', 'damaged'].includes(S.lfilter)) S.lfilter = 'problems';  // Andy 23:46: one Problems tab

@@ -265,3 +265,5 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 .dc.hit{background:#ff2b2b}.dc.acc{background:#ff9a9a}
 .dc.gs{outline:1.5px dashed #ff2b2b;outline-offset:-2px}.dc.hit.gs,.dc.acc.gs{outline-color:#ffd0d0}
 .dc.ds{box-shadow:inset 0 0 0 2px #ffffff}
+
+.tlists{display:grid;grid-template-columns:1fr 1fr;gap:3px}.tlists .tb{font-size:12px}
