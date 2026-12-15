@@ -15,7 +15,10 @@ S.corner = localStorage.getItem('stemapp.corner') || 'folders';
 S.cornerFold = localStorage.getItem('stemapp.cornerFold') === '1';
 const LSTRIP = `<div id="lstrip" role="tablist" aria-orientation="vertical" aria-label="Left panel">
   <button class="lsi" data-corner="folders" role="tab" title="Folders" aria-label="Folders"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5.5h5l2 2h8v8.5h-15z"/></svg></button>
-  <button class="lsi" data-corner="process" role="tab" title="Process: steps, training and how sure the app is" aria-label="Process"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2.5a5 5 0 0 0-3 9v2.5h6v-2.5a5 5 0 0 0-3-9zM7.5 16.5h5M8.5 18.5h3"/></svg></button></div>`;
+  <button class="lsi" data-corner="process" data-pstep="listen" role="tab" title="Listen: scan the songs" aria-label="Listen"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12.5V11a6.5 6.5 0 0 1 13 0v1.5"/><path d="M3.5 12.5h2.5v4.5h-2.5zM14 12.5h2.5v4.5H14z"/></svg></button>
+  <button class="lsi" data-corner="process" data-pstep="answer" role="tab" title="Learn: check the songs, teach the app" aria-label="Learn"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2.5a5 5 0 0 0-3 9v2.5h6v-2.5a5 5 0 0 0-3-9zM7.5 16.5h5M8.5 18.5h3"/></svg></button>
+  <button class="lsi" data-corner="process" data-pstep="ready" role="tab" title="Export: write the finished songs for Live" aria-label="Export"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 4.5h-4v11h11v-4"/><path d="M11.5 3.5h5v5M16.5 3.5L9.5 10.5"/></svg></button>
+  <button class="lsi lprob" data-corner="process" data-pstep="problems" role="tab" title="Problems" aria-label="Problems" style="display:none"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3l7.5 13h-15z"/><path d="M10 8v3.5M10 13.8v.2"/></svg><b class="lbadge"></b></button></div>`;
 function procInit() {
   const lc = $('#lcorner'); if (!lc || $('#lstrip')) return;
   lc.insertAdjacentHTML('beforebegin', LSTRIP);
@@ -41,11 +44,19 @@ function setCorner(k, how) {  // how: 'click' (the lit icon again folds the pane
   S.corner = k; localStorage.setItem('stemapp.corner', k); localStorage.setItem('stemapp.cornerFold', S.cornerFold ? '1' : '0');
   const lc = $('#lcorner'); lc.classList.toggle('proc', k === 'process'); lc.classList.toggle('fold', S.cornerFold);
   const vs = document.querySelector('.vsplit[data-k="treeW"]'); if (vs) vs.style.display = S.cornerFold ? 'none' : '';
-  document.querySelectorAll('#lstrip .lsi').forEach((b) => { const on = b.dataset.corner === k && !S.cornerFold; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+  stripLit();
   if (k === 'process' && !S.tuning && S.folder && typeof loadTuning === 'function') loadTuning();
   if (typeof applySizes === 'function') applySizes(); procRender(true); if (typeof fitCols === 'function') fitCols(); if (typeof drawMinis === 'function') drawMinis();
 }
-document.addEventListener('click', (e) => { const b = e.target.closest('#lstrip .lsi'); if (b) setCorner(b.dataset.corner, 'click'); });
+/* Andy 09:21 Dec 15: Listen, Learn (lightbulb), Export and Problems are their own icons on the left strip, like Folders.
+   The lit icon again folds the panel; the big step numbers at the top of the panel are gone. */
+function stripLit() { const cur = S.corner === 'process' && typeof pCur === 'function' && S.folder ? pCur() : null, c = S.pcnt || {};
+  document.querySelectorAll('#lstrip .lsi').forEach((b) => { const on = !S.cornerFold && b.dataset.corner === S.corner && (!b.dataset.pstep || b.dataset.pstep === cur); b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+  const pb = $('#lstrip .lprob'); if (pb) { const n = c.problems || 0; pb.style.display = !n && cur !== 'problems' ? 'none' : ''; pb.querySelector('.lbadge').textContent = n || ''; pb.title = `Problems: ${n} song${n === 1 ? '' : 's'} that failed or are damaged`; } }
+document.addEventListener('click', (e) => { const b = e.target.closest('#lstrip .lsi'); if (!b) return; const k = b.dataset.pstep;
+  if (!k) return setCorner(b.dataset.corner, 'click');
+  if (S.corner === 'process' && !S.cornerFold && typeof pCur === 'function' && pCur() === k) return setCorner('process', 'click');  // lit icon again: fold
+  if (S.corner !== 'process' || S.cornerFold) setCorner('process', 'show'); pickStep(k); });
 
 // ---------- how sure the app is, per Train step (Tuning, unified in: Andy 03:30) ----------
 const PMARKERS = { 0: ['drop', 'intro'], 2: ['parts', 'section'], 3: ['fills'] };
@@ -107,12 +118,12 @@ function procRender(force) {
     : (c[cur] || 0) ? `<div class="pdesc">${PDESC[cur]} · <b>${c[cur]}</b> on top of the library</div>` + procTools(cur)
     : `<div class="pdesc">${PEMPTY[cur]}</div>` + (cur === 'easy' ? procTools(cur) : '');
   const h = !S.folder ? '<div class="trsub" style="padding:6px 2px">Pick a folder (folder icon, left) to see its steps.</div>'
-    : `<div class="phead" title="${esc(S.folder || '')}">${esc(folder || 'Music Stems')}</div><div class="ptabs" role="tablist">${tabH}</div><div class="pbody">${body}</div><div class="pdock"></div>`;
+    : `<div class="phead" title="${esc(S.folder || '')}">${esc(folder || 'Music Stems')}</div><div class="ptabs" role="tablist" style="display:none">${tabH}</div><div class="pbody">${body}</div><div class="pdock"></div>`;
   const key = h + '|' + JSON.stringify(S.psOpen || {}); if (!force && key === S.procKey) return procAttach(); S.procKey = key;
   const fo = document.activeElement && pr.contains(document.activeElement) && document.activeElement.dataset.xp;  // keep focus on an Export setting while it redraws
   let hold = $('#tphold'); if (!hold) { hold = document.createElement('div'); hold.id = 'tphold'; hold.style.display = 'none'; document.body.appendChild(hold); }
   for (const el of [S.tpEl, S.traycolEl]) if (el && pr.contains(el)) hold.appendChild(el);  // keep the live parts while the panel redraws
-  const sc = pr.scrollTop; pr.innerHTML = h; procAttach(); pr.scrollTop = sc; if (fo) { const el = pr.querySelector(`[data-xp="${fo}"]`); if (el) el.focus(); }
+  const sc = pr.scrollTop; pr.innerHTML = h; stripLit(); procAttach(); pr.scrollTop = sc; if (fo) { const el = pr.querySelector(`[data-xp="${fo}"]`); if (el) el.focus(); }
 }
 function procAttach() {  // the live parts (Train checklist, docked pop-out) are kept as elements and moved into their slots
   const pr = $('#proc'); if (!pr) return;
