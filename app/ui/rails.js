@@ -183,7 +183,8 @@ function rlFillStart(T) { const A = S.stemAudio && S.stemAudio.drm, bl = barLen(
 function rlDrift() { const at = S.playing && S.playBeat != null ? S.playBeat : S.cursor; if (at == null) return; if (!S.warp) return toast('This song has no grid yet, so the drift can\'t be fixed here.', 2000); if (isLocked()) return toast('This song is locked. Unlock it (L) first.');
   const B = rlLean(at), t = secAt(B); let hit = null, d = 0.12; for (const h of (S.info.beats || [])) { const e = Math.abs(h - t); if (e < d) { d = e; hit = h; } }
   RL.drift.push(B);
-  if (hit == null || d < 0.015) return toast(`Drift noted at bar ${barNo(B)}: you'll check it after the play-through`, 1500);
+  if (hit == null) return toast(`Bar ${barNo(B)}: no clear drum hit near the 1, so the grid wasn't moved. Marked to listen to after the play-through.`, 2500);
+  if (d < 0.015) return toast(`Bar ${barNo(B)}: the click is already on the drums here (${Math.round(d * 1000)} ms off), so nothing moved. Marked to listen to after the play-through.`, 2500);
   partUndo(); S.warp = S.warp.filter((m) => Math.abs(m[0] - B) > 0.01).concat([[B, +hit.toFixed(4)]]).sort((a, c) => a[0] - c[0]); S.edit.markers = true; S.dirty = true; draw(); updateHdr();
   toast(`Bar ${barNo(B)}: grid moved ${Math.round((hit - t) * 1000)} ms onto the drums · checked after the play-through`, 1500); }
 function rlSkipAhead() { if (!RL.play) return; const at = S.playBeat != null ? S.playBeat : 0, bl = barLen(), nx = (RL.likely || []).find((b) => b - 2 * bl > at + bl * 0.5);
