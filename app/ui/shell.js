@@ -110,7 +110,7 @@ function wrapHooks() {
 }
 function shellHint(h) { let el = $('#rlhint'); const ww = $('#wavewrap');
   if (!h && ww && S.tab === 'learn' && learnAllDone()) h = DONE_H;  // nothing left to learn here: say so (Andy 18:45)
-  if (!h || !ww || S.tab !== 'learn') { if (el) el.remove(); for (const id of ['#rldimL', '#rldimR']) { const x = $(id); if (x) x.remove(); } return; }
+  if (!h || !ww || S.tab !== 'learn') { if (el) el.remove(); for (const id of ['#rldimL', '#rldimR', '#rlflash']) { const x = $(id); if (x) x.remove(); } return; }
   if (!el || el.parentElement !== ww) { if (el) el.remove(); el = document.createElement('div'); el.id = 'rlhint'; el.className = 'bubble'; ww.append(el); }
   if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = bubbleHtml(h); } bubblePlace(); }
 function setTab(k, init) {
@@ -350,5 +350,14 @@ function bubblePlace() {
     d.style.top = top + 'px'; d.style.height = cv.offsetHeight + 'px';
     if (side === 0) { d.style.left = off + 'px'; d.style.width = (a - off) + 'px'; } else { d.style.left = z + 'px'; d.style.width = (off + W - z) + 'px'; }
     d.classList.add('on'); }
+  // Andy 23:44: on each new question the thing it asks about flashes 3 times: the line (The One, Intro, a part's start,
+  // a warp flag) or the whole region (a fill)
+  const q = typeof rlQ === 'function' ? rlQ() : null, reg = q && q.kind === 'fill' && typeof rlFillNear === 'function' ? rlFillNear(q.b, 2 * barLen()) : null;
+  let f = document.getElementById('rlflash'); if (!f) { f = document.createElement('div'); f.id = 'rlflash'; ww.append(f); }
+  if (!lit || (!reg && !seen)) { f.style.display = 'none'; f.dataset.k = ''; return; }
+  const a = reg ? Math.max(off, px(reg.start)) : x - 1.5, z = reg ? Math.min(off + W, px(reg.end)) : x + 1.5;
+  f.style.display = ''; f.classList.toggle('reg', !!reg); f.style.left = a + 'px'; f.style.width = Math.max(3, z - a) + 'px'; f.style.top = top + 'px'; f.style.height = cv.offsetHeight + 'px';
+  const k = [S.song, RL.step, RL.i, RL.review ? RL.review.i : '', q.k || q.kind].join('|');
+  if (f.dataset.k !== k) { f.dataset.k = k; f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); }
 }
 whenReady(shellInit);

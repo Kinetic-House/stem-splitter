@@ -695,6 +695,9 @@ body[data-tab="export"] #bbody #proc .pfoot,#bbody #proc .bring,#bbody #proc .rk
 #rlhint.bubble .bf .rlskip{border:0;background:transparent;color:var(--grey-500);font-size:12px;text-decoration:underline;text-underline-offset:2px;padding:0 2px;margin-left:6px;cursor:pointer}#rlhint.bubble .bf .rlskip:hover{color:var(--grey-200)}
 /* the spotlight: dark everywhere but what the question asks about (Andy 23:31-23:33) */
 .rldim{position:absolute;z-index:24;background:rgba(0,0,0,.62);pointer-events:none;opacity:0;transition:opacity .35s,left .3s,width .3s}.rldim.on{opacity:1}
+/* the thing asked about flashes 3 times on each new question (Andy 23:44) */
+#rlflash{position:absolute;z-index:24;pointer-events:none;background:var(--needs);opacity:0}#rlflash.reg{background:rgba(255,165,41,.35);border:2px solid var(--needs);box-sizing:border-box;border-radius:3px}
+#rlflash.go{animation:rlflash 1.5s ease-in-out 1 forwards}@keyframes rlflash{0%,33%,66%{opacity:0}16%,50%,83%{opacity:1}100%{opacity:0}}
 #rlhint .bq{font-weight:700;font-size:14px}
 #rlhint .bf{display:flex;align-items:center;gap:8px}
 body.shell #rlhint:not(.bubble){display:none}
