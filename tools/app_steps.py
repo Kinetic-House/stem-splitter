@@ -418,11 +418,12 @@ def onset_snap(y, sr, markers, win=0.03, min_rise=1.5, fixed=()):
     return out, shifts
 
 
-def live_markers(y, sr, beats, t_drop, bar, fixed_one=False, drm=None, win=0.04, min_rise=1.5):
-    """Andy 15:17 Dec 15 (Live tempo feel): a loose, live drummer gets a warp marker on EVERY bar's 1. The bar lines are
-    walked along Beat This's beats (regular_beats), so they follow the drummer instead of a straight line; each one
-    moves to the drum stem's attack within +-40 ms when one clearly stands out, else stays on the tracker's beat.
-    No bar is skipped for "no clear hit" (that left Night and Morning with 10 markers). Returns (markers, n on hits)."""
+def live_markers(y, sr, beats, t_drop, bar, fixed_one=False, drm=None, win=0.06, min_rise=1.5):
+    """Andy 15:17-15:29 Dec 15 (Live tempo feel): a live drummer's kick and snare are lined up to their nearest beat.
+    The beats are walked along Beat This (regular_beats), so they follow the drummer instead of a straight line.
+    Every beat with a clear drum attack within +-60 ms (never more than under half a 16th) gets a warp marker on
+    that attack; every bar's 1 gets one even without a hit (on the tracker's beat). Beats with no hit in between
+    just follow the markers either side. Returns (markers, n on drum hits)."""
     rb, kd = fp_mod().regular_beats(beats, t_drop)
     src = y
     if drm is not None:
@@ -435,17 +436,22 @@ def live_markers(y, sr, beats, t_drop, bar, fixed_one=False, drm=None, win=0.04,
     env, dt = onset_envelope(src, sr)
     out, hits = [], 0
     for k in range(len(rb)):
-        if (k - kd) % bar and k not in (0, len(rb) - 1):
-            continue
         b, t = float(k - kd), float(rb[k])
+        one = (k - kd) % bar == 0 or k in (0, len(rb) - 1)
         if not (b == 0.0 and fixed_one):
-            i0, i1 = max(0, int((t - win) / dt)), min(len(env), int((t + win) / dt) + 1)
+            spb = float(rb[min(k + 1, len(rb) - 1)] - rb[max(k - 1, 0)]) / (2 if 0 < k < len(rb) - 1 else 1)
+            w = min(win, 0.45 * spb / 4)
+            i0, i1 = max(0, int((t - w) / dt)), min(len(env), int((t + w) / dt) + 1)
+            lo, hi = max(0, int((t - spb / 2) / dt)), min(len(env), int((t + spb / 2) / dt))
             seg = env[i0:i1]
-            if len(seg) > 2 and seg.max() >= min_rise * (np.median(seg) + 1e-9):
+            if len(seg) > 2 and seg.max() >= min_rise * (np.median(env[lo:hi]) + 1e-9):
                 nt = (i0 + int(np.argmax(seg))) * dt + 512 / sr
-                if abs(nt - t) <= win:
-                    t, hits = nt, hits + 1
-        out.append([b, round(t, 4)])
+                if abs(nt - t) <= w:
+                    out.append([b, round(nt, 4)])
+                    hits += 1
+                    continue
+        if one:
+            out.append([b, round(t, 4)])
     return out, hits
 
 
@@ -538,7 +544,7 @@ def warp_full(folder, drops_json=None, only=None, half=None, kick_bars=None, why
         live = bool(LIVE_BAR) and not (half is True)
         if live:
             mk, hits = live_markers(y, sr, beats, t_drop, int(LIVE_BAR), fixed_one=key is not None, drm=LIVE_DRM)
-            checks.append(f"Live tempo: a marker on every bar's 1 ({len(mk)} markers, {hits} on the drum hit)")
+            checks.append(f"Live tempo: kick and snare lined up to their beats ({len(mk)} markers, {hits} on drum hits)")
         kick_mode = bool(kick_bars and any(h.strip().lower() in p.name.lower() for h in kick_bars.split(",")))
         if kick_mode:
             # Heavily swung songs (Andy 23:32, Lucille): a marker on the kick every 4 beats instead of the
