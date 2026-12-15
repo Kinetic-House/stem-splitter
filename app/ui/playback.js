@@ -90,7 +90,7 @@ function pvMark() { tray.querySelectorAll('.lrow.pvrow').forEach((r) => r.classL
   if (!S.pv) return; const row = tray.querySelector(`.lrow[data-rel="${CSS.escape(S.pv.rel)}"]`); if (!row) return; row.classList.add('pvrow');
   const c = row.querySelector(`[data-pv="${S.pv.tag}"]`); if (c) c.classList.add('on');
   row.querySelectorAll('[data-pv]').forEach((c) => c.classList.toggle('none', !S.pv.I.src[c.dataset.pv])); }
-function pvRow(rel) { const row = tray.querySelector(`.lrow[data-rel="${CSS.escape(rel)}"]`); if (row) row.scrollIntoView({ block: 'nearest' }); }
+function pvRow(rel) { const row = rowEl(rel); if (row) row.scrollIntoView({ block: 'nearest' }); }
 let pvT = 0, pvDone = 0, pvFillT = 0, pvLastB = -1e9;
 function pvClicks(on) { clearInterval(pvT); clickNodes.forEach((o) => { try { o.stop(); } catch (x) {} }); clickNodes = []; if (!on || !S.pv) return;
   pvDone = S.pv.a.currentTime; pvLastB = -1e9;
@@ -105,7 +105,7 @@ function pvClicks(on) { clearInterval(pvT); clickNodes.forEach((o) => { try { o.
     pvDone = until; };
   pvT = setInterval(step, 60); S.pv.a.addEventListener('playing', step, { once: true }); }
 function pvJump(d) { if (['fill', 'tonA', 'tonB'].includes(S.pv.tag)) return pvPlay(S.pv.rel, S.pv.tag); const a = S.pv.a; a.currentTime = Math.max(0, Math.min((a.duration || 0) - 0.1, a.currentTime + d)); if (a.paused) a.play().catch(() => {}); pvClicks(true); }
-function pvRows() { return [...tray.querySelectorAll('.lrow[data-rel]')].filter((r) => r.querySelector('[data-pv]')).map((r) => r.dataset.rel); }  // scanned songs only
+function pvRows() { return listRels().filter((rel) => { const r = tray.querySelector(`.lrow[data-rel="${CSS.escape(rel)}"]`); return r ? !!r.querySelector('[data-pv]') : ['done'].includes((trayOf(rel) || {}).st); }); }  // scanned songs only
 addEventListener('keydown', (e) => {
   if (!S.pv || e.metaKey || e.ctrlKey || e.altKey || e.target.matches('input,select,textarea')) return;
   const P = S.pv, k = e.key; let used = true;
@@ -122,11 +122,14 @@ addEventListener('keydown', (e) => {
 // its last tonA/tonB loop (or 8 bars past the Section), with its markers, so a wrong Drop or grid shows by eye.
 // Click a strip to hear from that bar with the click; Space plays a tour of every marker; clicking a pad plays that marker.
 let scanBusy = false, scanAgain = 0;
+addEventListener('pointerdown', (e) => { if (!(e.target.closest && e.target.closest('#tray'))) S.libNav = false; }, true);  // a click outside the list ends ↑ ↓ list stepping
+let scanMore = false;  // audit Dec 15: rows drawn while a fetch was running (scrolling a big folder) waited for nothing
 async function scanRows() {
-  if (scanBusy || !S.folder) return; const rels = [...tray.querySelectorAll('.lrow[data-rel]')].map((r) => r.dataset.rel).filter((r) => !rowInfo[r] || rowInfo[r].stale || !rowInfo[r].pk || rowInfo[r].pred_pending);
+  if (scanBusy) { scanMore = true; return; } if (!S.folder) return; const rels = [...tray.querySelectorAll('.lrow[data-rel]')].map((r) => r.dataset.rel).filter((r) => !rowInfo[r] || rowInfo[r].stale || !rowInfo[r].pk || rowInfo[r].pred_pending);
   if (!rels.length) return; scanBusy = true;
   try { for (let i = 0; i < rels.length; i += 25) { const r = await api('/api/scan-rows', { rels: rels.slice(i, i + 25) }); Object.assign(rowInfo, r.rows); for (const k of Object.keys(r.rows)) delete pvInfo[k];
       drawMinis(); if (r.pending) { clearTimeout(scanAgain); scanAgain = setTimeout(scanRows, 2500); } } } catch (x) {} scanBusy = false;
+  if (scanMore) { scanMore = false; setTimeout(scanRows, 0); }
 }
 const miniBar = () => 4;  // Andy 02:13 Dec 15: always 4/4
 const miniM = (R) => (R.warp || []).map((x) => [+x[0], +x[1]]).sort((a, b) => a[0] - b[0]);
@@ -177,7 +180,7 @@ function drawMinis() { tray.querySelectorAll('canvas.mini').forEach((cv) => { cv
 tray.addEventListener('scroll', () => {}, true);
 addEventListener('resize', () => drawMinis());
 // the selected library song gets its own orange frame; with the library framed, the keys go to it (Andy 23:38)
-function setLibSel(rel) { S.libRel = rel; tray.querySelectorAll('.lrow.lsel').forEach((r) => r.classList.remove('lsel')); const r = rel && tray.querySelector(`.lrow[data-rel="${CSS.escape(rel)}"]`); if (r) { r.classList.add('lsel'); r.scrollIntoView({ block: 'nearest' }); } }
+function setLibSel(rel) { S.libRel = rel; tray.querySelectorAll('.lrow.lsel').forEach((r) => r.classList.remove('lsel')); const r = rel && rowEl(rel); if (r) { r.classList.add('lsel'); r.scrollIntoView({ block: 'nearest' }); } }
 tray.addEventListener('click', (e) => { const r = e.target.closest('.lrow[data-rel]'); if (r && !e.target.closest('input')) { setLibSel(r.dataset.rel); if (!e.target.closest('button,canvas.mini,.colgrip') && r.dataset.rel !== S.song) libLoad(r.dataset.rel, 0); } }, true);
 // Andy 18:21: selecting a song in the library loads its waveform (arrow keys wait a moment, so holding one doesn't load every row)
 let libLoadT = null; function libLoad(rel, ms) { clearTimeout(libLoadT); libLoadT = setTimeout(() => { if (S.libRel === rel && rel !== S.song) openSong(rel); }, ms); }
@@ -222,10 +225,10 @@ const libRel = () => S.libRel || (S.pv && S.pv.rel) || S.song;
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey || e.target.matches('input,select,textarea')) return;
   if (!['ArrowUp', 'ArrowDown'].includes(e.key) && !(e.key === ' ' && S.pv)) return;  /* only ↑↓ (and stopping an old preview) belong to the list now */
-  if (wavePicked() && !(S.pv && !S.pv.a.paused)) return;
+  if (wavePicked() && !S.libNav && !(S.pv && !S.pv.a.paused)) return;  // audit Dec 15: S.libNav = still stepping through the list (a song it loads can pre-pick The One, which used to swallow the next ↑ ↓)
   const rel = libRel(); if (!rel) return;
   if (e.key === ' ' && S.pv && !S.pv.a.paused) { e.preventDefault(); e.stopImmediatePropagation(); pvStop(); return; }  /* Andy 07:37 Dec 15: no playing from the library; Space plays the open song */
-  if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !(S.pv && !S.pv.a.paused)) { const r = [...tray.querySelectorAll('.lrow[data-rel]')].map((x) => x.dataset.rel), i = r.indexOf(rel), n = r[i < 0 ? 0 : i + (e.key === 'ArrowDown' ? 1 : -1)]; e.preventDefault(); e.stopImmediatePropagation(); if (n) { setLibSel(n); libLoad(n, 250); } return; }
+  if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !(S.pv && !S.pv.a.paused)) { const r = listRels(), i = r.indexOf(rel), n = r[i < 0 ? 0 : i + (e.key === 'ArrowDown' ? 1 : -1)]; e.preventDefault(); e.stopImmediatePropagation(); if (n) { S.libNav = true; setLibSel(n); libLoad(n, 250); } return; }
   if (e.key === 'Enter' && !(S.pv && !S.pv.a.paused)) { e.preventDefault(); e.stopImmediatePropagation(); openSong(rel); return; }
   if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && S.pv && S.pv.tour) { const r = pvRows(), i = r.indexOf(S.pv.rel), n = r[i + (e.key === 'ArrowDown' ? 1 : -1)]; e.preventDefault(); e.stopImmediatePropagation(); if (n) { pvRow(n); pvTour(n); } return; }
 }, true);

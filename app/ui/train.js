@@ -73,7 +73,7 @@ function trainCell(x, k) {
   return '<span class="sc"></span>';
 }
 function trainAfterTray() {
-  const on = trainOn(); document.body.classList.toggle('training', on); if (!on) { $('#trainpanel') && ($('#trainpanel').innerHTML = ''); tBar(); return; }
+  const on = trainOn(); document.body.classList.toggle('training', on); if (!on) { $('#trainpanel') && ($('#trainpanel').innerHTML = '', $('#trainpanel').dataset.h = ''); tBar(); return; }
   if (!S.train) { trainLoad().then(() => { S.trayKey = null; renderTray(); }); }
   const T = (S.train && S.train.songs) || {}, nOpen = (S.lib || []).filter((d) => (T[d.rel] || {}).left_open).length, nTodo = trainRows(S.lib || [], 'todo').length;
   // (Andy 2026-12-15 03:34) one Step column now says "Train n/4"; the per-step dot columns are gone
@@ -82,7 +82,7 @@ function trainAfterTray() {
   trainPanel();
 }
 document.addEventListener('click', (e) => { const j = e.target.closest('[data-tjump]'); if (j) { const g = j.dataset.tjump; if (S.corner !== 'process' || S.cornerFold || S.lfilter !== 'answer') { if (typeof setCorner === 'function' && (S.corner !== 'process' || S.cornerFold)) setCorner('process', 'show'); S.lfilter = 'answer'; } S.lorder = 'answer'; S.lsort = null; S.trayKey = null; renderTray();
-    const sure = g === 'sure' || g === 'todo' ? new Set(learnSureRels()) : null, row = [...document.querySelectorAll('.lrow[data-rel]')].find((r) => g === 'sure' ? sure.has(r.dataset.rel) : learnGroup(r.dataset.rel) === g && (g !== 'todo' || (!sure.has(r.dataset.rel) && trainRows(S.lib || [], 'todo').some((d) => d.rel === r.dataset.rel)))); if (row) { row.scrollIntoView({ block: 'start', behavior: 'smooth' }); row.classList.add('tflash'); setTimeout(() => row.classList.remove('tflash'), 900); } else toast('No songs there.', 1500); return; }
+    const sure = g === 'sure' || g === 'todo' ? new Set(learnSureRels()) : null, todo = g === 'todo' ? new Set(trainRows(S.lib || [], 'todo').map((d) => d.rel)) : null, row = rowEl(listRels().find((rel) => g === 'sure' ? sure.has(rel) : learnGroup(rel) === g && (g !== 'todo' || (!sure.has(rel) && todo.has(rel))))); if (row) { row.scrollIntoView({ block: 'start', behavior: 'smooth' }); row.classList.add('tflash'); setTimeout(() => row.classList.remove('tflash'), 900); } else toast('No songs there.', 1500); return; }
   const b = e.target.closest('[data-tsub]'); if (b) { S.tsub = b.dataset.tsub; S.lorder = 'answer'; S.lsort = null; S.trayKey = null; renderTray(); return; } /* the picked list sorts to the top of the library */ });
 
 // ---------- the pipeline panel (full height on the right, Andy 23:34-23:35) ----------
@@ -164,20 +164,25 @@ function tBar() { const mid = $('#sbmid'); let el = $('#tqbar'); const on = trai
   const si = S.tstep || 0, last = tNext(si) == null, q = tRegionsOnly() ? 'Are the fills right?' : (TQUESTION[si] || 'Is this step right?');
   const h = `<span class="tqq">${q}</span><button class="tb go" data-ta="${last ? 'confirm' : 'next'}" title="${last ? 'Set this song: saves everything you set, closes the padlock, teaches the app, opens the next song (Enter)' : 'Next step (Enter)'}">${last ? 'Set this song' : 'Next'} ↵</button>`;
   if (el.innerHTML !== h) el.innerHTML = h; if (typeof learnFoot === 'function') learnFoot(); }
+// audit Dec 15: the sureness rows opened under the fold of a short Learn panel (behind Next), so the click looked dead
+function tShowRows(n = 0) { const e = document.querySelector('#trainpanel .psrows'); if (!e || !e.textContent.trim()) { if (n < 10 && (S.psOpen || {})[S.tstep || 0]) setTimeout(() => tShowRows(n + 1), 150); return; } e.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
 function trainPanel() {
   if (!trainOn()) { tBar(); return; } const p = tpanelEl(), rel = S.song, ok = !!(S.info && S.infoRel === rel), r = trec(rel); tBar();
-  if (!rel || !ok) { p.innerHTML = `${tRings(null, null)}<div class="thint tempty">${rel ? 'Opening ' + esc(rel.split('/').pop().replace(/\.[^.]+$/, '')) + '…' : 'No song open.'}</div>`; return; }
+  if (!rel || !ok) { p.dataset.h = ''; p.innerHTML = `${tRings(null, null)}<div class="thint tempty">${rel ? 'Opening ' + esc(rel.split('/').pop().replace(/\.[^.]+$/, '')) + '…' : 'No song open.'}</div>`; return; }
   const si = S.tstep || 0;
   const body = `${stepItems(si).map(tLine).join('')}${si === 1 ? drumsPanel() : ''}${si === 2 && !tRegionsOnly() ? '<div class="tbtns"><button class="tb" data-ta="jointiny" title="Join every part shorter than 2 bars into the part before (⌘Z undoes)">Join tiny parts</button></div>' : ''}`;
-  p.innerHTML = `${tRings(si, r)}<div class="tbodyp">${body}</div>
+  const h = `${tRings(si, r)}<div class="tbodyp">${body}</div>
     <div class="tfoot"><button class="tlink" data-ta="leave" title="Keep your answers and come back later (O)">Leave open</button><span class="tq" tabindex="0" data-tip="${esc(TKEYS)}" aria-label="Keys: ${esc(TKEYS)}">?</span><span class="tkeys">Keys</span></div>`;
+  /* audit Dec 15: updateHdr runs on every drawn frame, so while a loop played this panel was rebuilt ~60 times a second:
+     a click on a step ring or a line pressed on one button and let go on its replacement, so nothing happened */
+  if (p.dataset.h !== h) { p.dataset.h = h; p.innerHTML = h; }
 }
 async function trainPanelClick(e) {
   const ps = e.target.closest('[data-psure]'); if (ps) { const i = ps.dataset.psure; S.psOpen = Object.assign({}, S.psOpen, { [i]: !(S.psOpen || {})[i] }); if (!S.tuning && typeof loadTuning === 'function') loadTuning(); return trainPanel(); }
   if (e.target.closest('.tuning')) { await tuneClick(e); return trainPanel(); }
   const ck = e.target.closest('[data-tk]'); if (ck) { const k = ck.dataset.tk, v = !tchk(k); ((S.tchk = S.tchk || {})[S.song] = S.tchk[S.song] || {})[k] = v; return trainPanel(); }
   const s = e.target.closest('[data-tstep]'); if (s) return trainGo(+s.dataset.tstep);
-  const rg = e.target.closest('[data-tring]'); if (rg) { const i = +rg.dataset.tring; if (!S.song || !S.info) return; if (rg.classList.contains('lock')) return toast(rg.title, 1800); if (i === (S.tstep || 0)) { S.psOpen = Object.assign({}, S.psOpen, { [i]: !(S.psOpen || {})[i] }); if (!S.tuning && typeof loadTuning === 'function') loadTuning(); return trainPanel(); } return trainGo(i); }
+  const rg = e.target.closest('[data-tring]'); if (rg) { const i = +rg.dataset.tring; if (!S.song || !S.info) return; if (rg.classList.contains('lock')) return toast(rg.title, 1800); if (i === (S.tstep || 0)) { S.psOpen = Object.assign({}, S.psOpen, { [i]: !(S.psOpen || {})[i] }); if (!S.tuning && typeof loadTuning === 'function') loadTuning(); trainPanel(); return tShowRows(); } return trainGo(i); }
   const a = e.target.closest('[data-ta]'); if (!a) return; const k = a.dataset.ta, g = S.tgroove;
   if (k === 'opennext') { const nx = trainNextAfter(null); if (nx) openSong(nx, false, true); else toast('No songs to learn in this folder.', 3000); return; }
   if (k === 'jointiny') return tJoinTiny();

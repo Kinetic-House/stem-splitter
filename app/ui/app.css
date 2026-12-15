@@ -170,7 +170,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 /* UI audit item 4: the library toolbar stays on one line; the bin sits at its end */
 #tbar>.ltabs{display:flex;flex-wrap:nowrap;overflow-x:auto;min-width:0;flex:0 1 auto;scrollbar-width:none}#tbar>.ltabs::-webkit-scrollbar{display:none}#tbar .ltab{white-space:nowrap;padding:4px 8px}#tbar>*{flex-shrink:0}#tbar>.ltabs{flex-shrink:1}#tbar>#lsearch{flex:0 1 200px;min-width:110px}#tbar>#lsearch input{width:100%}
 
-/* UI audit items 5-6: compact Analyze tray (done steps on one line{display:flex;gap:2px}
+/* UI audit items 5-6: compact Analyze tray (fixed Dec 15 audit: this comment was left unclosed and hid the rules below, so the sureness rows lost their layout) */
 
 
 .turow{display:grid;grid-template-columns:12px minmax(0,1fr) 70px 64px;gap:6px;align-items:center;padding:5px 0;border-top:1px solid #333;cursor:pointer}.turow:hover{background:#2c2c2c}.tuarr{color:#888}.tulab{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#ddd}
@@ -517,3 +517,5 @@ body.rails #sbmid .rlon{opacity:1;outline:1px solid #ffa529;outline-offset:1px;b
 
 /* Learn on rails: the song bar's tools never move (Andy 08:46 CST): the answer button keeps one width whatever it says */
 body.rails #tqbar .tb.go{min-width:128px;justify-content:center}body.rails #tfbtn{min-width:120px;justify-content:center}
+/* audit Dec 15: while the scan setup questions are open, the panel's own Start scan button hid half under them (the setup has its own Start scan) */
+body:has(#trask) .pfoot:has(#plstart){display:none}
