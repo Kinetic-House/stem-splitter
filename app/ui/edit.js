@@ -242,7 +242,7 @@ addEventListener('beforeunload', (e) => { if (S.dirty) { e.preventDefault(); e.r
   try { S.tune = await api('/api/tuning'); } catch (x) {}
   await refreshTray();
   try { await loadTree(); } catch (x) { $('#tree').innerHTML = `<div class="empty">${esc(x.message)}</div>`; }
-  pvlvPark(); $('#track').innerHTML = '<div class="empty">Click a song in the library to see its waveform.</div>';
+  pvlvPark(); $('#trhold').append(TR_A, TR_B); $('#track').innerHTML = '<div class="empty">Click a song in the library to see its waveform.</div>';
 })();
 addEventListener('resize', () => placeLoopsBtn());
 
