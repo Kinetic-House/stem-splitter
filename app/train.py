@@ -322,7 +322,7 @@ def score(songs: dict) -> dict:
         if g.get("parts") is not None and m.get("parts") is not None:
             pa, pb = g["parts"], m["parts"]
             out["parts"][1] += 1
-            out["parts"][0] += int(len(pa) == len(pb) and all(abs(float(p["b"]) - float(q["b"])) <= 0.25 and p.get("name") == q.get("name") for p, q in zip(pa, pb)))
+            out["parts"][0] += int(E.parts_match(pa, pb))  # only the parts he marked count (Andy 06:55 Dec 15)
         gr = m.get("groove") or {}
         if gr.get("guess_rows"):
             same = all(gr["guess_rows"].get(r) == gr["rows"].get(r) for r in ("kick", "snare", "hat"))

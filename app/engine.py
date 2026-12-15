@@ -2444,6 +2444,33 @@ def find_after_confirm(song: Path, moved: bool = False, recut: bool = True) -> l
 CUT_ON_CONFIRM = False
 
 
+def parts_marked(parts) -> tuple:
+    """Andy 06:55 Dec 15: in Learn, only the parts he marks matter. Returns (his parts, spans that don't count).
+    His = named parts he set (by "andy"; old answers saved before parts carried "by" count whole). Blank spaces,
+    the app's parts he left alone, and anything before his first part are "not important": a finder's guess
+    there is neither right nor wrong."""
+    ps = sorted([p for p in (parts or []) if p.get("b") is not None], key=lambda p: float(p["b"]))
+    old = not any("by" in p for p in ps)
+    mine = lambda p: bool(p.get("name")) and (old or p.get("by") == "andy")  # noqa: E731
+    his = [{"b": float(p["b"]), "name": p["name"]} for p in ps if mine(p)]
+    skip = [(-1e9, float(his[0]["b"]) if his else 1e9)]
+    for i, p in enumerate(ps):
+        if not mine(p):
+            skip.append((float(p["b"]), float(ps[i + 1]["b"]) if i + 1 < len(ps) else 1e9))
+    return his, skip
+
+
+def in_skip(b: float, skip) -> bool:
+    return any(a - 0.01 <= float(b) < z - 0.01 for a, z in skip)
+
+
+def parts_match(guess, answer) -> bool:
+    """The app's parts are right when they match every part he marked, ignoring what it put where he marked nothing."""
+    his, skip = parts_marked(answer)
+    g = sorted([{"b": float(p["b"]), "name": p.get("name")} for p in (guess or []) if p.get("b") is not None and not in_skip(p["b"], skip)], key=lambda p: p["b"])
+    return len(g) == len(his) and all(abs(p["b"] - q["b"]) <= 0.25 and p["name"] == q["name"] for p, q in zip(g, his))
+
+
 def part_times(song: Path) -> list | None:
     """The song's part starts in seconds (from its parts and the full song's warp), or None when it has no parts."""
     import numpy as np

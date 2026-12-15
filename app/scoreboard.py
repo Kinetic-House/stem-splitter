@@ -228,7 +228,7 @@ def truths(limit: int | None = None, only: str | None = None) -> list[dict]:
         t = out.setdefault(rel, {"rel": rel, "one": float(m["drop"]), "next": None, "intro": None, "pickup": None,
                                  "bpm": None, "src": "notebook", "no_key": True})
         if m.get("parts_by_andy") and m.get("parts"):
-            t["parts"] = [{"b": float(p["b"]), "name": p["name"]} for p in m["parts"] if p.get("name")]  # a blank space (removed part) is not an answer
+            t["parts"], t["parts_skip"] = E.parts_marked(m["parts"])  # only the parts he marked; blanks and parts he left alone don't count (Andy 06:55 Dec 15)
             t["next_t"] = _sec_t(m.get("section"))
             t["intro_t"] = m.get("intro_time") if not _none(m.get("intro")) else None
         if m.get("fill_checked"):
@@ -423,7 +423,8 @@ def score_song(mk: str, t: dict, guess, b, n: int):
         ok = abs(float(guess) / float(t["bpm"]) - 1) <= 0.03
         return 1, int(ok), int(ok), 0
     if mk == "parts":
-        return _score_parts(t["parts"], guess or [], n)
+        sk = t.get("parts_skip") or []
+        return _score_parts(t["parts"], [q for q in (guess or []) if not E.in_skip(q["b"], sk)], n)  # a guess where he marked nothing isn't wrong
     beat = float(np.median(np.diff(b)))
     if mk == "fills":
         return _score_list(t["fills"], guess or [], _tol(b), beat * n * 1.05)
