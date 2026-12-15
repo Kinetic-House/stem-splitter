@@ -104,18 +104,19 @@ function rlText(q) { const m = S.info ? M() : {};
   if (q.k === 'drums') return ['Play the groove in', `1 kick · 2 snare · 3 hats · 4 ${esc(typeof bbName === 'function' ? bbName() : 'clap')} · R new take · Enter keeps it`];
   return ['', '']; }
 function rlCount() { if (RL.review) return `${RL.review.i + 1} of ${RL.review.items.length}`; return RL.qs.length > 1 ? `${RL.i + 1} of ${RL.qs.length}` : ''; }
-// the key hints get their own thin strip under the song bar, so the song name keeps its room (Andy 14:35)
+// the question and its keys get their own strip above the song bar, so the song name keeps its room (Andy 14:35-14:44)
 function rlHint(h) { let el = $('#rlhint'); const sb = $('#songbar');
-  if (!h || !sb) { if (el) el.remove(); return; } if (!el || el.previousElementSibling !== sb) { if (el) el.remove(); el = document.createElement('div'); el.id = 'rlhint'; sb.after(el); }
+  if (!h || !sb) { if (el) el.remove(); return; } if (!el || el.nextElementSibling !== sb) { if (el) el.remove(); el = document.createElement('div'); el.id = 'rlhint'; sb.before(el); }
   if (el.innerHTML !== h) el.innerHTML = h; }
 function rlBar() { const el = $('#tqbar'); if (!el || !railsOn() || !S.song || RL.rel !== S.song) return rlHint(null);
   const q = rlQ(), [t, hint] = rlText(q), last = !RL.review && RL.i >= RL.qs.length - 1 && typeof tNext === 'function' && tNext(S.tstep || 0) == null && !(q && q.k === 'play'), cnt = rlCount();
   const lastRev = RL.review && RL.review.i >= RL.review.items.length - 1 && tNext(S.tstep || 0) == null;
-  rlHint(null); RL.panelQ = { t, hint, cnt, btn: last || lastRev ? 'Set this song' : q && q.k === 'play' && RL.play ? 'Done' : 'Next', set: !!(last || lastRev) };  // the question and its keys live in the Learn panel (Andy 14:40)
+  rlHint(`${cnt ? `<span class="rlc">${cnt}</span>` : ''}<span class="rlhq">${t}</span>${String(hint || '').split(' · ').map((x) => `<span class="rlpk">${x}</span>`).join('')}`);
+  RL.panelQ = { btn: last || lastRev ? 'Set this song' : q && q.k === 'play' && RL.play ? 'Done' : 'Next', set: !!(last || lastRev) };
   if (typeof learnFoot === 'function') learnFoot();
-  const h = `${cnt ? `<span class="rlc">${cnt}</span>` : ''}<button class="tb go" data-rl="yes" title="${last || lastRev ? 'Set this song: saves it, closes the padlock, teaches the app, opens the next song' : 'Yes, next question'} (Enter)">${last || lastRev ? 'Set this song' : q && q.k === 'play' && RL.play ? 'Done' : 'Next'} ↵</button><button class="tb rlskip" data-rl="skip" title="Skip this song: Not now, Bad file or No beat">Skip</button>`;
+  const h = `<button class="tb go" data-rl="yes" title="${last || lastRev ? 'Set this song: saves it, closes the padlock, teaches the app, opens the next song' : 'Yes, next question'} (Enter)">${last || lastRev ? 'Set this song' : q && q.k === 'play' && RL.play ? 'Done' : 'Next'} ↵</button><button class="tb rlskip" data-rl="skip" title="Skip this song: Not now, Bad file or No beat">Skip</button>`;
   if (el.innerHTML !== h) el.innerHTML = h; }
-document.addEventListener('click', (e) => { const b = e.target.closest('#tqbar [data-rl], #tqbar [data-rlkey], #proc [data-rl], #proc [data-rlkey]'); if (!b) return; e.preventDefault(); e.stopImmediatePropagation();
+document.addEventListener('click', (e) => { const b = e.target.closest('#tqbar [data-rl], #tqbar [data-rlkey], #proc [data-rl], #rlhint [data-rlkey]'); if (!b) return; e.preventDefault(); e.stopImmediatePropagation();
   if (b.dataset.rlkey != null) return rlKeyPick(+b.dataset.rlkey); if (b.dataset.rl === 'yes') return rlYes(); if (b.dataset.rl === 'skip') return rlSkipMenu(b); }, true);
 
 // ---------- yes / back ----------
@@ -278,8 +279,7 @@ function rlRename(nm) { const q = rlQ(), ps = partsNow(), j = ps.findIndex((p) =
 function railsInit() {
   const tg = trainGo; trainGo = async function (i) { const r = await tg.apply(this, arguments); if (railsOn()) { const back = RL.backTo; RL.backTo = null; rlStart(S.tstep || 0, back === 'last' ? 99 : null); } return r; };
   if (typeof learnFootHtml === 'function') { const lf = learnFootHtml; learnFootHtml = function () { const P = RL.panelQ; if (!railsOn() || !P || RL.rel !== S.song || !S.info) return lf.apply(this, arguments);
-      const keys = String(P.hint || '').split(' · ').map((x) => `<span class="rlpk">${x}</span>`).join('');
-      return `<div class="rlpq">${P.cnt ? `<div class="rlpc">${P.cnt}</div>` : ''}<div class="rlpt">${P.t}</div><div class="rlpks">${keys}</div></div><button class="tb go" data-rl="yes" title="${P.set ? 'Set this song: saves it, closes the padlock, teaches the app, opens the next song' : 'Yes, next question'} (Enter)">${P.btn} ↵</button>`; }; }
+      return `<button class="tb go" data-rl="yes" title="${P.set ? 'Set this song: saves it, closes the padlock, teaches the app, opens the next song' : 'Yes, next question'} (Enter)">${P.btn} ↵</button>`; }; }
   const tb = tBar; tBar = function () { if (railsOn() && S.song && RL.rel === S.song && S.info && S.infoRel === S.song && $('#tqbar')) { if (typeof learnFoot === 'function') learnFoot(); rlBar(); return; }  // the step's own question would replace the buttons under his mouse
     const r = tb.apply(this, arguments); try { rlBody(); if (railsOn()) { rlBar(); rlFocus(rlQ()); } } catch (x) { console.error(x); } return r; };
   const tc = trainConfirm; trainConfirm = async function () { const rel = S.song, on = railsOn(); if (on) { rlEndPlay(true); rlStopChord(); S.railsNavUntil = Date.now() + 6000; }

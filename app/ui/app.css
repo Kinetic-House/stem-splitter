@@ -21,8 +21,8 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #crumbs button{border:0;background:transparent;color:#a3a3a3;padding:2px 4px;min-height:24px}
 #crumbs button:last-of-type{color:#fff}
 #panes{display:flex;min-height:0;position:relative}#treebtn{display:none;flex:0 0 28px;min-width:28px;border-radius:0;padding:0;background:#2a2a2a;align-items:flex-start;padding-top:8px}.narrow #treebtn{display:flex;justify-content:center}.narrow #tree{display:none}.narrow #tree.open{display:block;position:absolute;left:28px;top:0;bottom:0;width:240px;z-index:30;background:#262626;box-shadow:6px 0 18px rgba(0,0,0,.5)}.narrow #panes>.vsplit[data-k=treeW]{display:none}.lbody.h-tags .lrow>:nth-child(11),.lbody.h-steps .lrow>:nth-child(10),.lbody.h-feel .lrow>:nth-child(9),.lbody.h-start .lrow>:nth-child(8),.lbody.h-bpm .lrow>:nth-child(7),.lbody.h-key .lrow>:nth-child(6){display:none}
-.vsplit{flex:0 0 6px;cursor:col-resize;background:#1a1a1a;border-left:1px solid #333}
-.hsplit{height:10px;cursor:row-resize;display:flex;align-items:center;justify-content:center}
+.vsplit{flex:0 0 6px;background:#1a1a1a;border-left:1px solid #333}  /* fixed panels: a plain divider, no dragging (Andy 14:44) */
+.hsplit{height:6px}
 .hsplit div{width:40px;height:3px;border-radius:3px;background:#555}
 #tree,#files,#tray{overflow:auto;min-width:0}
 .frow{display:flex;align-items:center;gap:6px;width:100%;border:0;background:transparent;color:#e0e0e0;text-align:left;padding:4px 8px;min-height:26px;font-size:12px;cursor:grab}
@@ -495,7 +495,11 @@ body.rails #sbmid > :not(#tqbar):not(.rlon):not(.rlup){opacity:.3}
 body.rails #sbmid .rlon{opacity:1;outline:1px solid #ffa529;outline-offset:1px;border-radius:4px}
 #tqbar .rlq{display:inline-flex;align-items:center;gap:8px}
 #tqbar .rlc{font-size:11px;color:#999;border:1px solid #555;border-radius:9px;padding:0 6px;line-height:16px}
-#rlhint{flex:0 0 auto;height:20px;line-height:20px;padding:0 12px;font-size:11px;color:#a8a8a8;background:#1e1e1e;border-bottom:1px solid #111;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+#rlhint{flex:0 0 auto;display:flex;align-items:center;justify-content:center;gap:6px;height:34px;padding:0 12px;background:#2c2a26;border-bottom:1px solid #111;border-top:2px solid #ffa529;white-space:nowrap;overflow:hidden}
+#rlhint .rlhq{font-size:15px;color:#fff;margin-right:8px}#rlhint .rlhq b{color:#ffa529;font-weight:600}
+#rlhint .rlpk{font-size:11.5px;color:#ccc;background:#3a3a3a;border-radius:4px;padding:1px 6px}
+#rlhint .rlc{font-size:11px;color:#bbb;border:1px solid #666;border-radius:9px;padding:0 6px;line-height:16px}
+#rlhint .rlkey{background:#2a2a2a;color:#ddd;border:1px solid #555;border-radius:4px;padding:1px 8px;margin-left:4px;font-size:13px;cursor:pointer}#rlhint .rlkey.on{background:#ffa529;color:#111;border-color:#ffa529}
 #tqbar .rlq{max-width:34vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #tqbar .rlkey{background:#2a2a2a;color:#ddd;border:1px solid #555;border-radius:4px;padding:1px 8px;margin-left:4px;font-size:12px;cursor:pointer}
 #tqbar .rlkey.on{background:#ffa529;color:#111;border-color:#ffa529}
@@ -511,12 +515,3 @@ body.rails #sbmid .rlon{opacity:1;outline:1px solid #ffa529;outline-offset:1px;b
 #rlpause .rlsc b{color:#fff}
 #rlpause .rlpbtn{display:flex;gap:8px;justify-content:flex-end}
 
-/* Learn on rails: the question and its keys sit in the Learn panel, above the orange button (Andy 14:40) */
-.pfoot .rlpq{margin-bottom:10px;padding:10px 12px;border:1px solid #ffa529;border-radius:6px;background:#2c2a26}
-.pfoot .rlpc{font-size:11px;color:#a8a8a8;margin-bottom:2px}
-.pfoot .rlpt{font-size:17px;line-height:1.3;color:#fff;margin-bottom:8px}
-.pfoot .rlpt b{color:#ffa529;font-weight:600}
-.pfoot .rlpks{display:flex;flex-wrap:wrap;gap:4px 6px}
-.pfoot .rlpk{font-size:11.5px;color:#ccc;background:#363636;border-radius:4px;padding:1px 6px}
-.pfoot .rlkey{background:#2a2a2a;color:#ddd;border:1px solid #555;border-radius:4px;padding:2px 9px;margin:4px 4px 0 0;font-size:13px;cursor:pointer}
-.pfoot .rlkey.on{background:#ffa529;color:#111;border-color:#ffa529}

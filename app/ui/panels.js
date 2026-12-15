@@ -206,22 +206,16 @@ $('#settings').addEventListener('click', async (e) => {
 COG.onclick = async () => { S.settingsOpen = !S.settingsOpen; if (S.settingsOpen) await openPanel(); $('#settings').style.display = S.settingsOpen ? 'flex' : 'none'; COG.classList.toggle('on', S.settingsOpen); };
 
 // ---------- resizable panes ----------
-const sizes = Object.assign({ treeW: 200, padsW: 360, procW: 300, filesW: 320, libH: 230 }, JSON.parse(localStorage.getItem('sizes') || '{}'));
+// Andy 14:44 Dec 15: the panels have fixed sizes, no drag handles: the left panel is the same width for Folders and
+// Process, and the top half (left panel + library) keeps 45% of the window (at least 380 px)
+const sizes = { treeW: 300, padsW: 360, procW: 300, filesW: 320, libH: 380, libFrac: 0.45 };
 // Andy 23:56: the library and the waveform keep the same share of the window as it's resized
 function applySizes() { $('#lcorner').style.flexBasis = (S.padsOpen ? sizes.padsW : S.corner === 'process' ? sizes.procW : sizes.treeW) + 'px';  /* Process gets its own width (Andy 2026-12-15) */ if (typeof fitPads === 'function') setTimeout(fitPads, 0); if (sizes.libFrac) sizes.libH = Math.max(110, Math.round(sizes.libFrac * innerHeight));
   // Andy 04:54 Dec 15: the waveform can't grow so tall that the left panel and library get squashed: the top half keeps
   // at least 45% of the window (380 px on small screens), also when the window is resized
   const minTop = Math.min(innerHeight - 220, Math.max(380, Math.round(innerHeight * 0.45))); if (sizes.libH < minTop) sizes.libH = minTop;
   $('#panes').style.height = sizes.libH + 'px'; }
-function dragSize(e, k, axis, min, max) {
-  e.preventDefault(); const x0 = axis === 'x' ? e.clientX : e.clientY, v0 = sizes[k];
-  const mv = (m) => { sizes[k] = Math.max(min, Math.min(max, v0 + ((axis === 'x' ? m.clientX : m.clientY) - x0))); if (k === 'libH') sizes.libFrac = sizes.libH / innerHeight; applySizes(); draw(); };
-  const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); if (k === 'libH') sizes.libFrac = sizes.libH / innerHeight; localStorage.setItem('sizes', JSON.stringify(sizes)); };
-  addEventListener('pointermove', mv); addEventListener('pointerup', up);
-}
-document.querySelectorAll('.vsplit').forEach((d) => d.addEventListener('pointerdown', (e) => dragSize(e, d.dataset.k === 'treeW' && S.padsOpen ? 'padsW' : d.dataset.k === 'treeW' && S.corner === 'process' ? 'procW' : d.dataset.k, 'x', d.dataset.k === 'treeW' ? (S.padsOpen || S.corner === 'process' ? 200 : 120) : 160, 900)));
-$('#hsplit').addEventListener('pointerdown', (e) => dragSize(e, 'libH', 'y', 110, 2000));
-if (!sizes.libFrac) sizes.libFrac = sizes.libH / innerHeight;
+localStorage.removeItem('sizes');  // the old dragged sizes are no longer used
 whenReady(fitWindow);
 // Andy 23:55: below ~1100 px the folder list folds into a thin bar; its button slides it out, picking a folder folds it back
 function fitWindow() { document.body.classList.toggle('narrow', innerWidth < 1100); if (innerWidth >= 1100) $('#tree').classList.remove('open'); applySizes(); fitCols(); }
