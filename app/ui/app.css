@@ -305,3 +305,10 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 .ptab:hover{color:#eee;background:#2c2c2c}.ptab.cur{color:#fff;border-bottom-color:#ffa529;background:#2f2a1f}
 .ptab b{font-weight:400;color:#888;font-size:11px}.ptab b.need{color:#ffa529;font-weight:600}.ptab.bad,.ptab.bad b{color:#ff8a7a}.ptab.bad{flex:0 0 auto}
 .pdesc{font:12px/1.45 system-ui;color:#aaa;margin:2px 2px 8px}.pdesc b{color:#ddd;font-weight:600}
+
+/* folder path heads the left panel; the old top bar is gone (Andy 04:07) */
+#lcorner{display:flex;flex-direction:column}
+#lcorner #crumbs{flex:0 0 auto;padding:6px 8px 5px;border-bottom:1px solid #333;gap:0;row-gap:0;font-size:12px}
+#lcorner #crumbs button{padding:1px 3px;min-height:20px}#lcorner #crumbs .cwatch{color:#7fd1ff;margin-left:6px;font-size:11px}
+#lcorner.fold #crumbs{display:none}
+#tbar #libsize{position:absolute;left:50%;transform:translateX(-50%);color:#bbb;white-space:nowrap;pointer-events:none;font-size:12px}

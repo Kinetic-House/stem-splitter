@@ -144,8 +144,8 @@ function renderTray() {
   const cols = colsFor(cw);
   const lsq = SEARCH.querySelector('input'), lsFocus = document.activeElement === lsq, lsSel = [lsq.selectionStart, lsq.selectionEnd];
   tray.innerHTML = `<div id="tbar" style="display:flex;align-items:center;gap:10px;padding:9px 12px;flex-wrap:nowrap;position:relative">
-    <span id="lsslot"></span><span class="mut" style="font-size:12px;white-space:nowrap" title="The library always shows the whole folder. Pick a step in Process (lightbulb, left) to bring its songs to the top.">${lib.length} song${lib.length === 1 ? '' : 's'}${F !== 'all' && PSTEP_NAME[F] ? ` · <span style="color:#ffa529">${esc(PSTEP_NAME[F])} songs on top (${S.inStep.size})</span>` : F === 'fix' ? ' · songs Fix similar would change on top' : ''}</span>${S.qs && S.qs.busy && S.qs.busy.running ? `<span class="mut" style="font-size:12px">${esc(S.qs.busy.step || 'Working')}${S.qs.busy.total ? ` (${S.qs.busy.done}/${S.qs.busy.total})` : ''}…</span>` : ''}
-    <div style="flex:1"></div>
+    <span id="lsslot"></span><span class="mut" style="font-size:12px;white-space:nowrap" title="The library always shows the whole folder. Pick a step in Process (lightbulb, left) to bring its songs to the top.">${F !== 'all' && PSTEP_NAME[F] ? `<span style="color:#ffa529">${esc(PSTEP_NAME[F])} songs on top (${S.inStep.size})</span>` : F === 'fix' ? 'Songs Fix similar would change on top' : ''}</span>${S.qs && S.qs.busy && S.qs.busy.running ? `<span class="mut" style="font-size:12px">${esc(S.qs.busy.step || 'Working')}${S.qs.busy.total ? ` (${S.qs.busy.done}/${S.qs.busy.total})` : ''}…</span>` : ''}
+    <span id="libsize">${libSize()}</span><div style="flex:1"></div>
     ${nTicked ? `<span class="mut" style="font-size:12px">${nTicked} ticked · <button class="ltab" id="untick" style="padding:0 4px">clear</button></span>` : ''}
     <button class="tb" id="moretools" aria-label="More" title="Settings, Check keys, Rename the files, Remove songs and more" style="min-width:30px"><svg class="ico" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3" cy="7" r=".9" fill="currentColor"/><circle cx="7" cy="7" r=".9" fill="currentColor"/><circle cx="11" cy="7" r=".9" fill="currentColor"/></svg></button>
     
@@ -229,8 +229,9 @@ function moreTools(b) {
   const nFin = S.tray.filter((x) => x.st === 'done').length, nClear = S.tray.filter((x) => x.st === 'done' && !unsure(x) && !x.auto).length, pl = (n) => `${n} song${n === 1 ? '' : 's'}`;
   const named = { [`Update ${nOld} to today's One`]: `Update ${pl(nOld)} to today's One`, 'Find loop1/loop2': `Find loop1/loop2 (${pl(nFin)})`, 'Check keys': `Check keys (${pl(nFin)})`,
     'Sort earlier songs into piles': 'Sort earlier songs into piles', 'Rename the files…': `Rename the files… (${pl(exportRels().length)})`, 'Clear the list of finished runs': `Clear done songs from the list (${pl(nClear)})` };
-  items.push(['Settings', true, () => COG.click()], ['Remove songs…', true, () => removeSongs()]);  // DESIGN.md §8: settings and the bin moved off the tab row
-  const groups = [['', [7]], ['Fix songs', [0, 1, 2, 3]], ['Finish', [4, 5]], ['', [8]]];
+  const won = ((S.watch || {}).folders || []).includes(S.folder);
+  items.push(['Settings', true, () => COG.click()], ['Remove songs…', true, () => removeSongs()], ['Rescan the drive', true, () => rescanDrive()], [won ? 'Stop watching this folder' : 'Watch this folder', !!S.folder, () => toggleWatch()]);  // DESIGN.md §8: settings and the bin moved off the tab row
+  const groups = [['', [7]], ['Folder', [9, 10]], ['Fix songs', [0, 1, 2, 3]], ['Finish', [4, 5]], ['', [8]]];
   const m = $('#ctx'); m.innerHTML = groups.map(([g, ix]) => { const ok = ix.filter((i) => items[i][1] && !(i === 5 && !nClear)); return ok.length ? (g ? `<div class="ctxh">${g}</div>` : '') + ok.map((i) => `<button data-i="${i}">${esc(named[items[i][0]] || items[i][0])}</button>`).join('') : ''; }).join('') || '<div class="ctxh">Nothing to do right now</div>';
   const r = b.getBoundingClientRect(); m.style.display = 'block'; m.style.left = Math.min(r.left, innerWidth - 240) + 'px'; m.style.top = (r.bottom + 4) + 'px';
   m.onclick = (ev) => { const x = ev.target.closest('button'); if (!x || x.disabled) return; m.style.display = 'none'; items[+x.dataset.i][2](); };

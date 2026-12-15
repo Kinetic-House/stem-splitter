@@ -18,6 +18,7 @@ const LSTRIP = `<div id="lstrip" role="tablist" aria-orientation="vertical" aria
 function procInit() {
   const lc = $('#lcorner'); if (!lc || $('#lstrip')) return;
   lc.insertAdjacentHTML('beforebegin', LSTRIP);
+  const cr = $('#crumbs'); if (cr) lc.prepend(cr);  // the folder path heads the left panel (Andy 04:07); the top bar is gone
   const pr = document.createElement('div'); pr.id = 'proc'; pr.setAttribute('aria-label', 'Process'); lc.appendChild(pr);
   pr.addEventListener('click', procClick); pr.addEventListener('change', (e) => { if (e.target.closest('#trainpanel') && typeof trainPanelChange === 'function') trainPanelChange(e); });
   // the pop-out (setup questions, Learn this, lessons, Fix similar) docks inside Process
@@ -88,8 +89,8 @@ function procRender(force) {
     + `<div class="ptools"><button class="tb ${nReady ? 'amber' : ''}" id="ptfix" title="${nReady ? 'A lesson is ready: see what it would change' : 'Every lesson in this folder'}">Fix similar${nReady ? ` · ${nReady} ready` : ''}</button></div>`;
   const body = cur === 'answer' ? '<div class="ptslot"></div>' + learn
     : `<div class="pdesc">${PDESC[cur]}${(c[cur] || 0) ? ` · <b>${c[cur]}</b> on top of the library` : ''}</div>` + procTools(cur);
-  const h = !S.folder ? '<div class="pcap">Process</div><div class="trsub" style="padding:6px 2px">Pick a folder (folder icon, left) to see its steps.</div>'
-    : `<div class="pcap" title="${esc(S.folder || '')}">Process · ${esc(folder || 'Music Stems')}</div><div class="ptabs" role="tablist">${tabH}</div><div class="pbody">${body}</div><div class="pdock"></div>`;
+  const h = !S.folder ? '<div class="trsub" style="padding:6px 2px">Pick a folder (folder icon, left) to see its steps.</div>'
+    : `<div class="ptabs" role="tablist">${tabH}</div><div class="pbody">${body}</div><div class="pdock"></div>`;
   const key = h + '|' + JSON.stringify(S.psOpen || {}); if (!force && key === S.procKey) return procAttach(); S.procKey = key;
   let hold = $('#tphold'); if (!hold) { hold = document.createElement('div'); hold.id = 'tphold'; hold.style.display = 'none'; document.body.appendChild(hold); }
   for (const el of [S.tpEl, S.traycolEl]) if (el && pr.contains(el)) hold.appendChild(el);  // keep the live parts while the panel redraws
