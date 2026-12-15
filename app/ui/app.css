@@ -724,6 +724,7 @@ body.shell:not(.jobon) #footbar{display:none}
 body.shell #tleft #crumbs{border:0;background:none;box-shadow:none;padding:0 4px;min-height:0;flex-wrap:nowrap;white-space:nowrap;min-width:0}
 #tright{display:flex;align-items:center;gap:8px}
 #tright .mut{font-size:12px;white-space:nowrap;color:var(--grey-350)}
-#tright #lsearch{flex:0 0 auto;width:220px;height:26px}
+#tright #lsearch{flex:0 0 auto;width:270px;height:26px}
+#tray .lbody{scroll-padding-top:24px}
 #tright #moretools{min-width:30px;min-height:26px;padding:0 8px}
 #tlev .tdiv{width:1px;height:18px;background:var(--grey-650);margin:0 2px}
