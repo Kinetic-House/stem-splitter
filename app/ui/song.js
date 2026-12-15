@@ -1139,7 +1139,8 @@ function draw() {
   { const a = beatToX(clipStart(S.clip), W), b = beatToX(clipEnd(S.clip), W); g.fillStyle = '#d9d9d9'; g.fillRect(Math.round(a), 25, 1, H - 25); g.fillRect(Math.round(b) - 1, 25, 1, H - 25); } // lines sit inside Start/End, on the flags' straight edges
   // ruler
   const ru = $('#ruler'); const lstep = bpp > 0.5 ? 64 : bpp > 0.15 ? 16 : bpp > 0.03 ? 4 : 1; let html = '';
-  for (const b of gridSteps(S.p0, S.p0 + S.span, lstep)) html += `<span style="position:absolute;top:3px;left:${beatToX(b, W)}px;padding-left:3px;border-left:1px solid #9a9a9a;font-size:12px;line-height:14px;color:#fff;white-space:nowrap">${rulerLabel(b, lstep)}</span>`;
+  for (const b of gridSteps(S.p0, S.p0 + S.span, lstep)) { const one = onOne(b);  // Andy 06:18 Dec 15: beat dashes (9.2, 9.3…) half height, bar dashes full
+    html += `<span style="position:absolute;top:3px;left:${beatToX(b, W)}px;padding-left:3px;font-size:12px;line-height:14px;color:#fff;white-space:nowrap"><i style="position:absolute;left:0;bottom:0;height:${one ? 14 : 7}px;border-left:1px solid #9a9a9a"></i>${rulerLabel(b, lstep)}</span>`; }
   { const pb = $('#partsband'), cvh = $('#cv'); if (pb && cvh) { pb.style.top = (cvh.offsetTop + WARP_LANE) + 'px'; pb.style.height = Math.max(0, cvh.offsetHeight - WARP_LANE) + 'px'; } }
   { const pb = $('#partsband'); if (pb) { const ps = S.warp ? partsNow() : [], labs = partLabels(ps);  // UI audit item 3: parts under the bar numbers, like Live's locators
     pb.innerHTML = ps.map((p, i) => { const a = beatToX(p.b, W), z = i + 1 < ps.length ? beatToX(ps[i + 1].b, W) : partEndX(W); if (z < 0 || a > W) return '';
