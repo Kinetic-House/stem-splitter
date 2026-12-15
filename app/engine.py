@@ -2451,7 +2451,8 @@ def song_parts(rel: str, again: bool = False) -> dict:
             nxt["b"] = float(sec[0])
     g = dict(m.get("app_guess") or {})
     g["parts"] = out
-    save_mark(s, parts=out, parts_by_andy=False, app_guess=g)
+    with LOCK:  # the app's own guess, even when opening the song in the page asked for it (history said "andy")
+        _nb().update(s, by="app", why="parts: app guess on open", parts=out, parts_by_andy=False, app_guess=g)
     return {"parts": out, "by": "app"}
 
 
