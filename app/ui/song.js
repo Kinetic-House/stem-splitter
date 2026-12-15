@@ -892,6 +892,7 @@ async function onWaveDbl(e) {
   const r = $('#cv').getBoundingClientRect();
   if (e.clientY - r.top >= WARP_LANE) return pickPartAt(xToBeat(e.clientX));  // Andy 05:36 Dec 15: double-click inside a part picks it
   if (S.ghost) return addWarpAt(beatAt(S.ghost.t));
+  if (Date.now() - (S.madeAt || 0) < 600) return;  // the first click already made a marker on the hit under the mouse: don't add a second on the grid
   if (e.clientY - r.top >= WARP_LANE) return; // Live 12: markers are added in the marker lane only; the waveform body selects
   addWarpAt(snapGrid(xToBeat(e.clientX)));
 }
@@ -1151,7 +1152,7 @@ function draw() {
     pb.innerHTML = ps.map((p, i) => { const a = beatToX(p.b, W), z = i + 1 < ps.length ? beatToX(ps[i + 1].b, W) : partEndX(W); if (z < 0 || a > W) return '';
       const gs = partGuess(p), lab = labs[i] + (gs && p.name ? '?' : '');
       if (gs && S.tguessHide) return '';
-      return `<span class="pt${S.sel === 'part' && S.selPart === i ? ' picked' : ''}${p.name ? '' : ' blank'}${gs ? ' guess' : ''}" data-pi="${i}" style="left:${Math.round(a)}px;width:${Math.max(2, Math.round(z - a))}px"><b style="color:${p.name ? PARTC[p.name] || '#ccc' : '#bbb'}">${esc(lab)}</b></span>${Math.abs(p.b) > 0.01 ? `<i class="pedge" data-pi="${i}" style="left:${Math.round(a) - 5}px" title="Drag to move where ${esc(labs[i])} starts"></i>` : ''}`; }).join(''); } }
+      return `<span class="pt${S.sel === 'part' && S.selPart === i ? ' picked' : ''}${p.name ? '' : ' blank'}${gs ? ' guess' : ''}" data-pi="${i}" style="left:${Math.round(a)}px;width:${Math.max(2, Math.round(z - a))}px"><b style="color:#111;background:${p.name ? PARTC[p.name] || '#ccc' : '#bbb'}">${esc(lab)}</b></span>${Math.abs(p.b) > 0.01 ? `<i class="pedge" data-pi="${i}" style="left:${Math.round(a) - 5}px" title="Drag to move where ${esc(labs[i])} starts"></i>` : ''}`; }).join(''); } }
   renderBands(W);  // again: Follow may have scrolled during this draw
   { const fb = $('#fillband'), cvh = $('#cv'); if (fb && cvh) { fb.style.height = '18px'; fb.style.top = (cvh.offsetTop + cvh.offsetHeight - 18) + 'px'; } }  // Andy 05:38 Dec 15: fills = small labels along the bottom of the wave
   layoutStemCol();

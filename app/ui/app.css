@@ -405,3 +405,7 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 
 /* Andy 06:42 Dec 15: thinner bars/beats ruler */
 #ruler{height:15px}
+
+/* Andy 06:49 Dec 15: part name = solid block in its colour, centred in the part on the waveform */
+#wavewrap>#partsband .pt b{top:50%;left:50%;transform:translate(-50%,-50%);font:700 13px/20px system-ui;padding:0 9px;border-radius:3px}
+#wavewrap>#partsband .pt.guess b{opacity:.55}
