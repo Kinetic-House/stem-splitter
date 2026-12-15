@@ -387,7 +387,7 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 /* Andy 05:47 Dec 15: a thinner footer */
 #footbar{height:18px;margin-top:2px}#footbar .pvlv,#footbar .pvlv label{height:16px}#footbar input[type=range]{height:10px}#footbar svg{width:12px;height:12px}#jobline{padding:0 10px;font-size:11px}
 /* Andy 05:49-05:57 Dec 15: toolbar per step. No metronome button (K), no History button (right-click the name), no question strip (questions light their tool) */
-#songbar #histbtn,#songbar #clickbtn,#songbar #clickmenu,#songbar #tempotxt,#songbar #qzone,#songbar .sep{display:none!important}
+#songbar #clickbtn,#songbar #clickmenu,#songbar #tempotxt,#songbar #qzone,#songbar .sep{display:none!important}
 #songbar:not([data-step=start]) #tftap{display:none}
 #songbar[data-step=listen] #nextbtn,#songbar[data-step=export] #nextbtn{display:none!important}
 #songbar[data-step=listen] #spantxt,#songbar[data-step=export] #spantxt{display:none}
@@ -397,3 +397,5 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 #songbar #sbmid{flex:0 0 auto;display:flex;align-items:center;gap:8px}#songbar #sbmid #nextbtn.on{margin-left:0}#songbar .sbside.left,#songbar .sbside.right{flex:1 1 0;min-width:0}
 #songbar #tfprev,#songbar #tfnext{display:none!important}
 #songbar #barctr{font:600 17px/1 ui-monospace,Menlo,monospace;padding:5px 10px;border-radius:4px;background:#1a1a1a;min-width:120px;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}#songbar #barctr:empty{display:none}#songbar #spantxt{display:none!important}
+/* Andy 06:05 Dec 15: History = a small arrow joined to the lock (like the metronome's settings arrow) */
+#songbar #lockbtn{border-top-right-radius:0;border-bottom-right-radius:0}#songbar #histbtn{margin-left:-8px;width:16px;padding:0;border-top-left-radius:0;border-bottom-left-radius:0;border-left:1px solid #1a1a1a;font-size:10px;color:#bbb}

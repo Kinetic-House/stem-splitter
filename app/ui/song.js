@@ -78,7 +78,7 @@ async function showHistory() {
     + (rows.length ? rows.map((r) => `<div class="hrow ${r.i === H.now ? 'now' : ''}" data-hi="${r.i}"><span class="hat">${esc((r.at || '').slice(5, 16))}</span><span class="hby">${esc(WHO_WORD[r.by] || r.by)}</span><span>${esc((r.what || []).join(', ') || 'changed')}${r.i === H.now ? ' · now' : ''}${S.version && S.version.i === r.i ? ' · open' : ''}</span></div>`).join('')
       : '<div class="trsub" style="padding:4px 10px">No changes yet.</div>');
   document.body.appendChild(el);
-  const b = ($('#songbar .nm') || $('#histbtn')).getBoundingClientRect(); Object.assign(el.style, { left: b.left + 'px', top: (b.bottom + 4) + 'px' });
+  const b = ($('#histbtn') && $('#histbtn').offsetParent ? $('#lockbtn') : $('#songbar .nm')).getBoundingClientRect(); Object.assign(el.style, { left: b.left + 'px', top: (b.bottom + 4) + 'px' });
 }
 async function openVersion(i) {
   const rel = S.song; let V;
@@ -194,7 +194,7 @@ function buildTrack() {
     <div class="kf" title="${esc(kc.why)} · Keysh ${(+kc.conf).toFixed(2)} sure · ${Math.round(kc.share * 100)}% of the song · feels ${kc.major_p >= 0.5 ? 'major' : 'minor'} ${(+kc.major_p).toFixed(2)}">Space to listen · happy = major, sad = minor</div></div>` : '';
   const keybar = '';  // the song's question lives in the footer row (Andy 22:24: no empty strip, no jump)
   $('#track').innerHTML = `${keybar}<div id="songbar">
-    <span class="sbside left"><button class="tb" id="lockbtn" title="Confirm and lock this song (L)" aria-pressed="false">${lockSvg(false)}</button><button class="tb" id="histbtn" title="History: every change to this song (open an earlier version)">🕘</button><span class="nm" title="${esc(i.name)} · right-click: History">${esc(songTitle(i.name).replace(/ - /, ' – '))}</span><button class="tb" id="nextbtn" title="Confirm &amp; next: confirm this song (only this song) and open the next one (Enter)">Confirm ›</button><span id="trslot" class="grp"></span>
+    <span class="sbside left"><button class="tb" id="lockbtn" title="Confirm and lock this song (L)" aria-pressed="false">${lockSvg(false)}</button><button class="tb" id="histbtn" title="History: every change to this song (open an earlier version)" aria-label="History">▾</button><span class="nm" title="${esc(i.name)} · right-click: History">${esc(songTitle(i.name).replace(/ - /, ' – '))}</span><button class="tb" id="nextbtn" title="Confirm &amp; next: confirm this song (only this song) and open the next one (Enter)">Confirm ›</button><span id="trslot" class="grp"></span>
     <span class="grp">
       ${i.key ? `<span style="position:relative;display:inline-flex">${keypop}<button class="tb q ${keyAsk && !S.keyShut ? 'on' : ''}" id="keybtn" title="${kc ? 'Key used in names and tags. Click to see the key check and change it' : 'Key from Mixed In Key (no key check yet)'}" ${kc ? '' : 'disabled'}>${esc(i.key)}${mk.key_by_andy ? ' ✓' : ''}</button></span>` : ''}
       <span id="tempotxt" class="mut"></span>
