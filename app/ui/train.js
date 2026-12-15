@@ -31,7 +31,7 @@ function kindWords(x) { const o = x && x.opening, f = x && x.feel; return [typeo
 function trainCell(x, k) {
   const i = STEPS.indexOf(k), r = trec(x.rel);
   if (i >= 0 && i < 4) { const done = r.done[i], cur = S.song === x.rel && S.tstep === i; return `<span class="sc tdot ${done ? 'ok' : ''} ${cur ? 'cur' : ''}" title="${TSTEPS[i][1]}: ${done ? 'done' : 'not yet'}">${done ? '●' : '○'}</span>`; }
-  if (i === 4) { const n = r.done.filter(Boolean).length; return `<span class="sc tkind" title="Trained: ${n} of 4 steps done · ${esc(kindWords(x))}"><span class="ttr"><i style="width:${n * 25}%"></i></span><b>${n}/4</b> ${esc(kindWords(x))}</span>`; }
+  if (i === 4) { const n = r.done.filter(Boolean).length; return `<span class="sc tkind" title="Trained: ${n} of 4 steps done · ${esc(kindWords(x))}"><span class="ttr"><i style="width:${n * 25}%"></i></span><b>${n}/4</b> ${r.why ? `<span class="twhy">${esc(r.why)}</span> · ` : ''}${esc(kindWords(x))}</span>`; }
   return '<span class="sc"></span>';
 }
 function trainAfterTray() {

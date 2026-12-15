@@ -236,7 +236,7 @@ class H(BaseHTTPRequestHandler):
                 elif act == "finish":
                     self._json(train.finish(body["rel"], body["how"]))
                 elif act == "add":
-                    self._json(train.add(body.get("rels") or [], bool(body.get("on", True))))
+                    self._json(train.add(body.get("rels") or [], bool(body.get("on", True)), body.get("why"), body.get("steps")))
                 elif act == "groove":
                     self._json(train.save_groove(body["rel"], body.get("groove") or {}))
                 elif act == "nodrums":

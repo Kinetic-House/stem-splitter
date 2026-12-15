@@ -100,14 +100,21 @@ def finish(rel: str, how: str) -> dict:
         return x
 
 
-def add(rels: list, on: bool = True) -> dict:
-    """Right-click a song > Add to training (or take it out again)."""
+def add(rels: list, on: bool = True, why: str | None = None, steps: list | None = None) -> dict:
+    """Right-click a song > Add to training (or take it out again). Other threads add songs the same way (Andy
+    00:24: when Claude needs more training data, it loads songs into the Train list): why = a short reason shown on
+    the row ("drum groove for ADTOF check"); steps = which of the 4 steps to ask (0-3), the rest start done."""
     with _LOCK:
         d = _read()
         for r in rels:
             x = _rec(d, r)
             if on:
                 x["added"] = True
+                if why:
+                    x["why"] = str(why)[:80]
+                if steps is not None:
+                    x["done"] = [i not in {int(k) for k in steps} for i in range(4)]
+                    x["step"] = min(int(k) for k in steps) if steps else 0
                 x.pop("left_open", None)
                 x.pop("confirmed_at", None)
             else:
