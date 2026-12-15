@@ -183,9 +183,7 @@ tray.addEventListener('click', (e) => { const r = e.target.closest('.lrow[data-r
 // Andy 18:21: selecting a song in the library loads its waveform (arrow keys wait a moment, so holding one doesn't load every row)
 let libLoadT = null; function libLoad(rel, ms) { clearTimeout(libLoadT); libLoadT = setTimeout(() => { if (S.libRel === rel && rel !== S.song) openSong(rel); }, ms); }
 tray.addEventListener('dblclick', (e) => { const r = e.target.closest('.lrow[data-rel]'); if (!r || e.target.closest('input,button,canvas.mini,.colgrip')) return; getSelection().removeAllRanges(); openSong(r.dataset.rel); });  // audit 2026-12-13
-// DESIGN.md §8: ⌘1-⌘7 open step tabs 1-7 while the library is framed (in the song view ⌘1-⌘4 stay the grid keys)
-addEventListener('keydown', (e) => { if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || !/^[1-7]$/.test(e.key) || !S.libActive || e.target.matches('textarea')) return;
-  e.preventDefault(); e.stopImmediatePropagation(); S.lfilter = ['listen', 'check', 'easy', 'answer', 'fills', 'loops', 'ready'][+e.key - 1]; S.trayKey = null; renderTray(); }, true);
+// ⌘1-⌘4 pick a Process step: ui/process.js (Andy 2026-12-15, the old ⌘1-⌘7 step tabs are gone)
 // the panel you clicked last gets a thin frame, like Live; keys go to it (Andy 23:31-23:32)
 const PANELS = '#lib,#track';  // Andy 23:37: one frame round the whole top (library) or bottom (song view)
 function setPanel(el) { document.querySelectorAll('.pactive').forEach((x) => x !== el && x.classList.remove('pactive')); if (el) el.classList.add('pactive'); S.libActive = !!(el && el.id === 'lib'); }

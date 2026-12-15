@@ -213,16 +213,16 @@ $('#settings').addEventListener('click', async (e) => {
 COG.onclick = async () => { S.settingsOpen = !S.settingsOpen; if (S.settingsOpen) await openPanel(); $('#settings').style.display = S.settingsOpen ? 'flex' : 'none'; COG.classList.toggle('on', S.settingsOpen); };
 
 // ---------- resizable panes ----------
-const sizes = Object.assign({ treeW: 200, padsW: 360, filesW: 320, libH: 230 }, JSON.parse(localStorage.getItem('sizes') || '{}'));
+const sizes = Object.assign({ treeW: 200, padsW: 360, procW: 300, filesW: 320, libH: 230 }, JSON.parse(localStorage.getItem('sizes') || '{}'));
 // Andy 23:56: the library and the waveform keep the same share of the window as it's resized
-function applySizes() { $('#lcorner').style.flexBasis = (S.padsOpen ? sizes.padsW : sizes.treeW) + 'px'; if (typeof fitPads === 'function') setTimeout(fitPads, 0); if (sizes.libFrac) sizes.libH = Math.max(110, Math.round(sizes.libFrac * innerHeight)); $('#panes').style.height = sizes.libH + 'px'; }
+function applySizes() { $('#lcorner').style.flexBasis = (S.padsOpen ? sizes.padsW : S.corner === 'process' ? sizes.procW : sizes.treeW) + 'px';  /* Process gets its own width (Andy 2026-12-15) */ if (typeof fitPads === 'function') setTimeout(fitPads, 0); if (sizes.libFrac) sizes.libH = Math.max(110, Math.round(sizes.libFrac * innerHeight)); $('#panes').style.height = sizes.libH + 'px'; }
 function dragSize(e, k, axis, min, max) {
   e.preventDefault(); const x0 = axis === 'x' ? e.clientX : e.clientY, v0 = sizes[k];
   const mv = (m) => { sizes[k] = Math.max(min, Math.min(max, v0 + ((axis === 'x' ? m.clientX : m.clientY) - x0))); if (k === 'libH') sizes.libFrac = sizes.libH / innerHeight; applySizes(); draw(); };
   const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); if (k === 'libH') sizes.libFrac = sizes.libH / innerHeight; localStorage.setItem('sizes', JSON.stringify(sizes)); };
   addEventListener('pointermove', mv); addEventListener('pointerup', up);
 }
-document.querySelectorAll('.vsplit').forEach((d) => d.addEventListener('pointerdown', (e) => dragSize(e, d.dataset.k === 'treeW' && S.padsOpen ? 'padsW' : d.dataset.k, 'x', d.dataset.k === 'treeW' ? (S.padsOpen ? 200 : 120) : 160, 900)));
+document.querySelectorAll('.vsplit').forEach((d) => d.addEventListener('pointerdown', (e) => dragSize(e, d.dataset.k === 'treeW' && S.padsOpen ? 'padsW' : d.dataset.k === 'treeW' && S.corner === 'process' ? 'procW' : d.dataset.k, 'x', d.dataset.k === 'treeW' ? (S.padsOpen || S.corner === 'process' ? 200 : 120) : 160, 900)));
 $('#hsplit').addEventListener('pointerdown', (e) => dragSize(e, 'libH', 'y', 110, 2000));
 if (!sizes.libFrac) sizes.libFrac = sizes.libH / innerHeight;
 whenReady(fitWindow);

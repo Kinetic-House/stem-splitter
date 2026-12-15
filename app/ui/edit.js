@@ -169,6 +169,7 @@ document.addEventListener('click', async (e) => {
   const regList = ['fills', 'loops'].includes(S.lfilter) ? S.lfilter : null, regX = trayOf(cur);  // Andy 18:19: Confirm in Fills/Loops to check = checked
   if (regList && regX && regX[regList + '_open']) { regX[regList + '_open'] = false; api('/api/song/checked', { rel: cur, what: regList }).then(() => refreshTray()).catch((x) => toast(x.message)); nx = (libShown().find((d) => d.rel !== cur && (trayOf(d.rel) || {})[regList + '_open']) || {}).rel || null; }
   else if (regList) nx = null;
+  const viaTrain = !regList && S.lfilter === 'answer' && S.tLoopsDone === cur;  // Train's Loops + fills step checks them (Fills / Loops tabs folded into Train, Andy 2026-12-15)
   if (S.learnRun && !wasCheck) { const LR = S.learnRun; if (!LR.done.includes(cur)) LR.done.push(cur);
     if (!nx) { const order = (S.qs && S.qs.order) || [], pool = likeThis(LR.kind, LR.topic).map((d) => d.rel).filter((r) => r !== cur && !(S.answeredHere || []).includes(r));
       nx = order.find((r) => pool.includes(r)) || pool[0] || null; if (!nx) { toast('Learning run done: no more songs like this to answer.', 6000); S.learnRun = null; } } }
@@ -177,6 +178,7 @@ document.addEventListener('click', async (e) => {
   const head = locked ? 'Already confirmed (locked), nothing saved' : '✓ Confirmed';
   if (nx) { toast(`${head} · next: ${name(nx)}`, 4000); openSong(nx, false, true); } else toast(`${head}. That was the last song to answer.`, 5000);
   const ok = await save;
+  if (ok && viaTrain) { for (const w of ['fills', 'loops']) await api('/api/song/checked', { rel: cur, what: w }).catch(() => {}); }
   if (!ok) { S.answeredHere = (S.answeredHere || []).filter((r) => r !== cur); S.learnKey = null; learnTray(); toast(`${name(cur)} was NOT saved. Open it and press Confirm again.`, 10000); return; }
   if (!locked) try { const qa = await api('/api/questions/confirm', { rel: cur, prefix: qPrefix(), tempo_changed: tempoChanged }); if (qa.learning) S.qLearning = qa.learning; } catch (x) { /* older server */ }  // Andy 08:25: Confirm answers the open questions, so lessons can open
   await refreshTray(); S.learnKey = null; learnTray();

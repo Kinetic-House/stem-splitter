@@ -256,29 +256,38 @@ function buildTrack() {
 }
 /* DESIGN.md §9: the column lines up with the waveform. The corner names the bands beside it (Bars, Parts, Loops, Fills);
    below, the stems share the waveform's height in even boxes; when they don't fit, the picked stem stays open and the rest fold to a name line */
+// Andy 2026-12-15 03:49: each stem's header sits beside the waveform itself, between the warp marker ticks (top lane)
+// and the Loops bar, all the same height; its settings open from the button on the header
+const WARP_LANE = 24;
+function stemSummary(st, m, db) { const L = ((m.launch || {})[st.tag]) || ((S.settings.launch || {})[st.tag]) || ''; if (st.tag === 'ful') return [S.warp ? S.warp.length + ' warp markers' : 'no warp yet', L].filter(Boolean).join(' · ');
+  if (st.tag === 'fill') return 'Starts ' + (st.start_beat != null ? fmtBeat(st.start_beat) : '–'); return ['Starts ' + fmtBeat(clipStart(st.tag)), db + ' dB', L].filter(Boolean).join(' · '); }
+function placeStemSet() { const p = document.querySelector('#stembox .sset.open'); if (!p) return; const b = p.closest('.stem').getBoundingClientRect(), h = p.offsetHeight;
+  p.style.left = Math.max(8, b.left - p.offsetWidth - 6) + 'px'; p.style.top = Math.max(8, Math.min(innerHeight - h - 8, b.top)) + 'px'; }
+document.addEventListener('pointerdown', (e) => { if (!S.stemSet || !e.target.closest || e.target.closest('.sset,[data-sset]')) return; S.stemSet = null; if (S.info) renderStemCol(); }, true);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.stemSet) { S.stemSet = null; if (S.info) renderStemCol(); } });
 function layoutStemCol() { const hd = $('#stemhd'), bx = $('#stembox'), cv = $('#cv'); if (!hd || !bx || !cv) return;
-  for (const d of hd.children) { const el = document.getElementById(d.dataset.b), h = el && el.offsetParent ? el.offsetHeight : 0; d.style.height = h + 'px'; d.style.display = h ? '' : 'none'; }
+  for (const d of [...hd.children, ...(($('#stemft') || {}).children || [])]) { if (d.dataset.b === 'warplane') { d.style.height = WARP_LANE + 'px'; continue; } const el = document.getElementById(d.dataset.b), h = el && el.offsetParent ? el.offsetHeight : 0; d.style.height = h + 'px'; d.style.display = h ? '' : 'none'; }
   const avail = cv.offsetHeight, key = avail + ':' + S.clip + ':' + bx.children.length + ':' + S.view; if (S.colKey === key) return; S.colKey = key;
-  bx.style.height = avail + 'px'; const boxes = [...bx.children]; boxes.forEach((b) => { b.classList.remove('fold'); b.style.flex = '0 0 auto'; });
-  const need = boxes.reduce((a, b) => a + b.offsetHeight, 0), fold = S.view !== 'Lanes' && need > avail + 1;  // in Lanes each box stays beside its own lane, so never fold there
-  boxes.forEach((b) => { const pick = b.dataset.clip === S.clip; b.style.flex = ''; if (fold && !pick) b.classList.add('fold'); }); bx.classList.toggle('folded', fold); }
+  bx.style.height = Math.max(0, avail - WARP_LANE) + 'px'; [...bx.children].forEach((b) => { b.classList.remove('fold'); b.style.flex = ''; }); bx.classList.remove('folded'); placeStemSet(); }
 function renderStemCol() {
   const i = S.info, m = Object.assign({}, i.mark || {}, S.edit);
   const rows = [{ tag: 'ful', rel: i.rel }].concat(i.stems);
-  $('#stemcol').innerHTML = '<div id="stemhd"><div data-b="ruler">Bars</div><div data-b="partsband">Parts</div><div data-b="loopband">Loops</div><div data-b="fillband">Fills</div></div><div id="stembox">' + rows.map((st) => {
+  $('#stemcol').innerHTML = '<div id="stemhd"><div data-b="ruler">Bars</div><div data-b="partsband">Parts</div><div data-b="warplane" title="The warp marker ticks along the top of the waveform">Warp</div></div><div id="stembox">' + rows.map((st) => {
     const show = st.tag === 'ful' ? S.view === 'Full' || S.view === 'Lanes' : S.view !== 'Full';
     const db = ((m.start_db || {})[st.tag] ?? (S.settings.startDb || {})[st.tag] ?? (st.tag === 'drm' ? -20 : -40));
     return `<div class="stem ${S.clip === st.tag ? 'on' : ''}" data-clip="${st.tag}" style="border-right-color:${TAGC[st.tag] || COLORS[st.tag]};opacity:${show ? 1 : .55}">
       <div class="h"><b style="color:${TXTC[st.tag] || TAGC[st.tag] || COLORS[st.tag]};display:inline-flex;align-items:center;gap:4px">${STEM_SVG[st.tag] ? `<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="${TAGC[st.tag]}" stroke-width="1.5" stroke-linecap="round" style="color:${TAGC[st.tag]}">${STEM_SVG[st.tag].replace('class="k"', `fill="${TAGC[st.tag]}" stroke="none"`)}</svg>` : ''}${st.tag}</b>${st.silent ? '<span class="flag" title="Moved to Stem App/Silent stems">silent</span>' : ''}
       ${(i.flags || []).some((f) => f.startsWith(st.tag + ' low')) ? '<span class="flag">⚠ low</span>' : ''}
-      <div style="flex:1"></div></div>
+      <div style="flex:1"></div><button class="sgear ${S.stemSet === st.tag ? 'on' : ''}" data-sset="${st.tag}" title="${st.tag} settings" aria-label="${st.tag} settings" aria-expanded="${S.stemSet === st.tag}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 4h8M13 4h1M2 8h2M7 8h7M2 12h6M11 12h3"/><circle cx="11.5" cy="4" r="1.5"/><circle cx="5.5" cy="8" r="1.5"/><circle cx="9.5" cy="12" r="1.5"/></svg></button></div>
+      <div class="ssum">${esc(stemSummary(st, m, db))}</div>
+      <div class="sset ${S.stemSet === st.tag ? 'open' : ''}" data-sfor="${st.tag}"><div class="ssh" style="color:${TXTC[st.tag] || TAGC[st.tag] || COLORS[st.tag]}">${st.tag} settings</div>
       ${launchSel(st.tag)}${st.tag === 'ful' ? songLaunchRows() : ''}
       ${st.tag === 'fill' ? `<div class="lr">Starts<span style="color:#ddd">${st.start_beat != null ? fmtBeat(st.start_beat) : '–'}</span></div>` : st.tag === 'ful' ? `<div class="lr">Warp<span style="color:#ddd">${S.warp ? S.warp.length + ' markers' : 'none yet'}</span></div>` : `
       <div class="lr">Starts<span style="color:#ddd">${fmtBeat(clipStart(st.tag))}${(M().starts || {})[st.tag] != null ? ' (moved)' : ''}</span></div>
       <label class="lr">Start<select class="sel" data-db="${st.tag}">${[-20, -30, -40].map((v) => `<option value="${v}" ${+db === v ? 'selected' : ''}>${v} dB</option>`).join('')}</select></label>
       <label class="lr">From<select class="sel" data-from="${st.tag}">${(st.tag === 'drm' || st.tag === 'fill' ? [['drop', 'The One'], ['intro', 'Intro'], ['first', 'First hit']] : [['first', 'First sound'], ['drop', 'The One'], ['intro', 'Intro']]).map(([v, l]) => `<option value="${v}" ${!(m.from || {})[st.tag] && (st.tag === 'drm' || st.tag === 'fill' ? (m.drums_from || 'drop') : (m.vt_from || 'first')) === v ? 'selected' : ''}>${l}</option>`).join('')}${partLabels(partsNow()).map((lb) => `<option value="part:${esc(lb)}" ${(m.from || {})[st.tag] === 'part:' + lb ? 'selected' : ''}>${esc(lb)}</option>`).join('')}</select></label>`}
-    </div>`;
-  }).join('') + '</div>'; S.colKey = null; layoutStemCol();
+    </div></div>`;
+  }).join('') + '</div><div id="stemft"><div data-b="loopband">Loops</div><div data-b="fillband">Fills</div></div>'; S.colKey = null; layoutStemCol(); placeStemSet();  // Andy 2026-12-15 03:43: Loops and Fills bars sit under the waveform
   $('#stemcol').onchange = (e) => {
     const t = e.target;
     if (t.dataset.db) { S.edit.start_db = Object.assign({}, (S.info.mark || {}).start_db || {}, S.edit.start_db || {}, { [t.dataset.db]: +t.value }); }
@@ -297,6 +306,8 @@ function renderStemCol() {
     S.dirty = true; updateHdr();
   };
   $('#stemcol').onclick = (e) => {
+    const g = e.target.closest('[data-sset]'); if (g) { S.stemSet = S.stemSet === g.dataset.sset ? null : g.dataset.sset; renderStemCol(); return; }  // Andy 2026-12-15 03:49: settings behind a button
+    if (e.target.closest('.sset')) return;
     const row = e.target.closest('.stem');
     if (row && !e.target.closest('select,button,label') && row.dataset.clip !== 'fill') { S.clip = row.dataset.clip; S.sel = 'start'; renderStemCol(); draw(); if (S.playing) play(null, secAt(S.playBeat)); return; } // switching stems keeps playing from the same spot
   };
