@@ -37,7 +37,7 @@ const TROWS = [['kick', '1 Kick'], ['snare', '2 Snare'], ['clap', '3 Clap'], ['o
 const bbName = () => { const g = S.tgroove || {}; return g.other_name && g.bb !== 'Clap' ? g.other_name : 'Clap'; };
 const bbRow = () => (bbName() === 'Clap' ? 'clap' : 'other');
 const DROWS = () => [['kick', '1 Kick'], ['snare', '2 Snare'], ['hat', '3 Hats'], [bbRow(), '4 ' + bbName()]];
-function trainOn() { return (S.lfilter || 'all') === 'answer' && S.folder != null && S.corner === 'process' && !S.cornerFold; }  // UX audit Dec 15: Learn is on only while its panel is open (Folders/Export used to keep its question and keys)
+function trainOn() { return learnActive(); }  /* rules: view.js */  // UX audit Dec 15: Learn is on only while its panel is open (Folders/Export used to keep its question and keys)
 // UX audit Dec 15: Learn asks only about songs the scan has been through. An unscanned song has no guesses, so Enter
 // would save The One on bar 1 and teach the app a made-up answer.
 function tScanned(rel) { if (!rel || typeof stepKeyOf !== 'function') return true; const k = stepKeyOf(rel); return k !== 'listen' && k !== 'problems'; }
@@ -78,16 +78,16 @@ function trainCell(x, k) {
 }
 function trainAfterTray() {
   const on = trainOn(); document.body.classList.toggle('training', on); if (!on) { $('#trainpanel') && ($('#trainpanel').innerHTML = '', $('#trainpanel').dataset.h = ''); tBar(); return; }
-  if (!S.train) { trainLoad().then(() => { S.trayKey = null; renderTray(); }); }
+  if (!S.train) { trainLoad().then(() => { listChanged(); renderTray(); }); }
   const T = (S.train && S.train.songs) || {}, nOpen = (S.lib || []).filter((d) => (T[d.rel] || {}).left_open).length, nTodo = trainRows(S.lib || [], 'todo').length;
   // (Andy 2026-12-15 03:34) one Step column now says "Train n/4"; the per-step dot columns are gone
-  if (S.bulkFor !== S.folder && S.folder != null) { S.bulkFor = S.folder; api('/api/easy-redo', { prefix: qPrefix(), dry: true }).then((d) => { S.bulkSet = new Set(d.rels || []); S.trayKey = null; renderTray(); }).catch(() => { S.bulkFor = null; }); }
+  if (S.bulkFor !== S.folder && S.folder != null) { S.bulkFor = S.folder; api('/api/easy-redo', { prefix: qPrefix(), dry: true }).then((d) => { S.bulkSet = new Set(d.rels || []); listChanged(); renderTray(); }).catch(() => { S.bulkFor = null; }); }
   S.tcounts = [nTodo, nOpen, S.bulkSet ? S.bulkSet.size : 0];  // Andy 00:14: one bar; the To train / Left open switch lives at the top of the panel
   trainPanel();
 }
-document.addEventListener('click', (e) => { const j = e.target.closest('[data-tjump]'); if (j) { const g = j.dataset.tjump; if (S.corner !== 'process' || S.cornerFold || S.lfilter !== 'answer') { if (typeof setCorner === 'function' && (S.corner !== 'process' || S.cornerFold)) setCorner('process', 'show'); S.lfilter = 'answer'; } S.lorder = 'answer'; S.lsort = null; S.trayKey = null; renderTray();
+document.addEventListener('click', (e) => { const j = e.target.closest('[data-tjump]'); if (j) { const g = j.dataset.tjump; if (S.corner !== 'process' || S.cornerFold || S.lfilter !== 'answer') { if (typeof setCorner === 'function' && (S.corner !== 'process' || S.cornerFold)) setCorner('process', 'show'); S.lfilter = 'answer'; } S.lorder = 'answer'; S.lsort = null; listChanged(); renderTray();
     const sure = g === 'sure' || g === 'todo' ? new Set(learnSureRels()) : null, todo = g === 'todo' ? new Set(trainRows(S.lib || [], 'todo').map((d) => d.rel)) : null, row = rowEl(listRels().find((rel) => g === 'sure' ? sure.has(rel) : learnGroup(rel) === g && (g !== 'todo' || (!sure.has(rel) && todo.has(rel))))); if (row) { row.scrollIntoView({ block: 'start', behavior: 'smooth' }); row.classList.add('tflash'); setTimeout(() => row.classList.remove('tflash'), 900); } else toast('No songs there.', 1500); return; }
-  const b = e.target.closest('[data-tsub]'); if (b) { S.tsub = b.dataset.tsub; S.lorder = 'answer'; S.lsort = null; S.trayKey = null; renderTray(); return; } /* the picked list sorts to the top of the library */ });
+  const b = e.target.closest('[data-tsub]'); if (b) { S.tsub = b.dataset.tsub; S.lorder = 'answer'; S.lsort = null; listChanged(); renderTray(); return; } /* the picked list sorts to the top of the library */ });
 
 // ---------- the pipeline panel (full height on the right, Andy 23:34-23:35) ----------
 function tpanelEl() { let p = S.tpEl || $('#trainpanel'); if (!p) { S.tpEl = null; p = document.createElement('aside'); p.id = 'trainpanel'; p.setAttribute('aria-label', 'Training'); (($('#proc') && $('#proc').querySelector('.ptslot')) || document.body).appendChild(p); S.tpEl = p; p.addEventListener('click', trainPanelClick); p.addEventListener('change', trainPanelChange); } return p; }
@@ -235,12 +235,12 @@ async function trainEnter(btn) { if (!S.song) return; const i = S.tstep || 0;
 async function trainConfirm() { const rel = S.song; if (!rel) return; if (S.tstep === 1) await saveGroove();
   S.tLoopsDone = trec(rel).done[3] || trec(rel).done[2] || S.tstep === 2 || S.tstep === 3 ? rel : null;  // Loops + fills was looked at: Confirm checks them too
   try { const x = await api('/api/train/finish', { rel, how: 'confirm' }); trecSet(rel, x); } catch (y) { return toast(y.message); }
-  S.trainConfirming = rel; const b = $('#nextbtn'); if (b) b.click(); setTimeout(() => trainLoad().then(() => { S.trayKey = null; renderTray(); }), 1500);
+  S.trainConfirming = rel; const b = $('#nextbtn'); if (b) b.click(); setTimeout(() => trainLoad().then(() => { listChanged(); renderTray(); }), 1500);
 }
 async function trainLeave() { const rel = S.song; if (!rel) return; if (S.tstep === 1) await saveGroove();
   if (S.dirty && !isLocked()) { const ok = await saveSong(true, false, true, true); if (!ok) return toast('Not saved: try again.'); }  // his answers are kept, as a draft: Leave open is not a Confirm (audit Dec 15: it locked and scored the song)
   try { const x = await api('/api/train/finish', { rel, how: 'open' }); trecSet(rel, x); } catch (y) { return toast(y.message); }
-  const nx = trainNextAfter(rel); S.trayKey = null; renderTray();
+  const nx = trainNextAfter(rel); listChanged(); renderTray();
   if (nx) { toast(`Left open (in the Left open list) · next: ${nx.split('/').pop().replace(/\.[^.]+$/, '')}`, 4000); openSong(nx, false, true); } else toast('Left open. No more songs to learn here.', 4000);
 }
 function tZoom(i) { if (!S.info || !S.warp) return; const bl = barLen(), dur = S.full && S.full.ab ? S.full.ab.duration : null, b0s = beatAt(0), b1s = dur ? beatAt(dur) : 64;
@@ -500,8 +500,8 @@ document.addEventListener('pointerdown', (e) => { if (!tSong() || S.tstep !== 1 
   if (best) { S.tdColQ = [best.q, best.p]; S.tdSel = null; setTimeout(renderDrums, 0); } }, true);
 // right-click a song in the list > Add to training (Andy 23:16)
 document.addEventListener('contextmenu', (e) => { const r = e.target.closest && e.target.closest('#tray .lrow[data-rel]'); if (!r || e.target.closest('canvas.mini,input,button')) return; e.preventDefault(); const rel = r.dataset.rel, x = trec(rel);
-  showCtx([[x.added || x.left_open ? 'Back into training' : 'Add to training', async () => { try { await api('/api/train/add', { rels: [rel], on: true }); trecSet(rel, { added: true, left_open: false, confirmed_at: null }); toast('Added to training (4 Train).'); S.trayKey = null; renderTray(); } catch (y) { toast(y.message); } }],
-    x.added ? ['Take out of training', async () => { try { await api('/api/train/add', { rels: [rel], on: false }); trecSet(rel, { added: false }); S.trayKey = null; renderTray(); } catch (y) { toast(y.message); } }] : null], e); }, true);
+  showCtx([[x.added || x.left_open ? 'Back into training' : 'Add to training', async () => { try { await api('/api/train/add', { rels: [rel], on: true }); trecSet(rel, { added: true, left_open: false, confirmed_at: null }); toast('Added to training (4 Train).'); listChanged(); renderTray(); } catch (y) { toast(y.message); } }],
+    x.added ? ['Take out of training', async () => { try { await api('/api/train/add', { rels: [rel], on: false }); trecSet(rel, { added: false }); listChanged(); renderTray(); } catch (y) { toast(y.message); } }] : null], e); }, true);
 // Andy 00:48 Dec 15: in the Start step a right-click anywhere on the waveform sets The One, the Intro or the Pickup there
 // (only those 3 in the menu). Near the play-from line (10 px) it sets it ON that line, else on a transient / warp marker within 8 px,
 // else at the click, snapped like a click (Cmd = free).

@@ -21,7 +21,7 @@
 const RL = { qs: [], i: 0, step: null, rel: null, review: null, play: null, sig: null, sigT: 0, chord: null, keyPick: null, setN: 0 };
 const RL_FEELS = [['straight', 'Straight'], ['swung', 'Shuffle'], ['slow128', 'Triplet'], ['live', 'Live tempo']];
 const rlName = (rel) => String(rel || '').split('/').pop().replace(/\.(flac|wav)$/i, '').replace(/ \(ful\)$/, '');
-function railsOn() { return typeof trainOn === 'function' && trainOn() && S.corner === 'process' && !S.cornerFold && !S.railsOff && tScanned(S.song); }
+function railsOn() { return learnActive() && !S.railsOff && tScanned(S.song); }
 function rlSet(k, dflt) { const v = (S.settings || {})[k]; return v == null ? dflt : v === true || v === 'On'; }
 const rlSkipOn = () => rlSet('railsSkip', true), rlTicksOn = () => rlSet('railsTicks', false);
 // about 1 in 10 sure lines is asked anyway (the same lines on every visit, so going back doesn't change the list)
@@ -299,7 +299,7 @@ async function rlSkip(why) { const m = $('#rlskipm'); if (m) m.remove(); const r
   try { const x = await api('/api/train/skip', { rel, why }); trecSet(rel, x.rec || {}); } catch (y) { return toast(y.message, 4000); }
   if (why === 'bad') { const t = trayOf(rel); if (t) { t.st = 'failed'; t.flags = ['damaged file? Andy marked it a bad file in Learn'].concat(t.flags || []); } }
   const p = rlPos(); delete p[rel]; localStorage.setItem('stemapp.railsPos', JSON.stringify(p));
-  const nx = rlNext(rel); S.trayKey = null; renderTray(); refreshTray();
+  const nx = rlNext(rel); listChanged(); renderTray(); refreshTray();
   const said = { later: 'Skipped for now (it comes back at the end)', bad: 'Moved to Problems as a bad file', nobeat: 'Marked No beat' }[why];
   if (nx) { toast(`${said} · next: ${rlName(nx)}`, 3000); rlOpen(nx); } else toast(`${said}. No more songs to learn here.`, 4000); }
 
@@ -385,7 +385,7 @@ function railsInit() {
     if (railsOn() && S.song && rel && rel !== S.song && !force && !(S.railsNavUntil > Date.now())) { toast('Learning this song: Set it, or Skip it, to move on (Esc leaves Learn).', 2500); return; }
     return os.apply(this, arguments); };
   const ps = pickStep; pickStep = function (k) { S.railsNavUntil = Date.now() + 3000; if (k === 'answer') { S.railsOff = false; const last = rlLast();
-      if (last) { S.lfilter = k; S.lorder = k; S.lsort = null; S.trayKey = null; renderTray(); procRender(true); setTimeout(() => (last === S.song ? rlResume() : rlOpen(last)), 0); return; } }  // the song he left, even when it's still open (install check B1)
+      if (last) { viewList(k); renderTray(); procRender(true); setTimeout(() => (last === S.song ? rlResume() : rlOpen(last)), 0); return; } }  // the song he left, even when it's still open (install check B1)
     const r = ps.apply(this, arguments); setTimeout(rlResume, 0); return r; };
   const sc = setCorner; setCorner = function (k, how) { const was = S.railsOff; if (k === 'process' && how !== 'init') S.railsOff = false;
     const r = sc.apply(this, arguments);

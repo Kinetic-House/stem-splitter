@@ -22,7 +22,7 @@ const RJUMP = {
   failed: (x) => songState(x) === 'failed', damaged: (x) => songState(x) === 'damaged', nobeat: (x) => songState(x) === 'nobeat',
 };
 function rJump(step, kind) {
-  if (step && S.lfilter !== step) { S.lfilter = step; S.lorder = step; S.lsort = null; S.trayKey = null; renderTray(); procRender(true); } else { S.lorder = step || S.lorder; S.lsort = null; S.trayKey = null; renderTray(); }
+  if (step && S.lfilter !== step) { viewList(step); renderTray(); procRender(true); } else { S.lorder = step || S.lorder; S.lsort = null; listChanged(); renderTray(); }
   const f = RJUMP[kind], row = f && rowEl(listRels().find((rel) => f(trayOf(rel))));
   if (!kind) return; if (!row) return toast('No songs there.', 1500);
   row.scrollIntoView({ block: 'start', behavior: 'smooth' }); row.classList.add('tflash'); setTimeout(() => row.classList.remove('tflash'), 900);

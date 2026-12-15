@@ -197,9 +197,9 @@ tray.addEventListener('click', (e) => { const r = e.target.closest('.lrow[data-r
   if (e.shiftKey) { const list = listRels(), a = list.indexOf(S.pickAnchor || S.libRel || rel), b = list.indexOf(rel);
     if (a < 0) pk.add(rel); else for (let i = Math.min(a, b); i <= Math.max(a, b); i++) pk.add(list[i]); }
   else { if (pk.has(rel)) pk.delete(rel); else pk.add(rel); S.pickAnchor = rel; }
-  S.trayKey = null; renderTray(); }, true);
+  listChanged(); renderTray(); }, true);
 addEventListener('keydown', (e) => { if (e.key !== 'Escape' || !S.ticked || !S.ticked.size || e.defaultPrevented || document.querySelector('.modal.open,#leaveask:not([hidden])') || (typeof railsOn === 'function' && railsOn())) return;
-  if (!tray.contains(document.activeElement) && !tray.matches(':hover')) return; S.ticked.clear(); S.trayKey = null; renderTray(); });
+  if (!tray.contains(document.activeElement) && !tray.matches(':hover')) return; S.ticked.clear(); listChanged(); renderTray(); });
 tray.addEventListener('click', (e) => { const r = e.target.closest('.lrow[data-rel]'); if (r && !e.target.closest('input')) { if (!(e.shiftKey || e.metaKey || e.ctrlKey)) S.pickAnchor = r.dataset.rel; setLibSel(r.dataset.rel); if (!e.target.closest('button,canvas.mini,.colgrip') && r.dataset.rel !== S.song) libLoad(r.dataset.rel, 0); } }, true);
 // Andy 18:21: selecting a song in the library loads its waveform (arrow keys wait a moment, so holding one doesn't load every row)
 let libLoadT = null; function libLoad(rel, ms) { clearTimeout(libLoadT); libLoadT = setTimeout(() => { if (S.libRel === rel && rel !== S.song) openSong(rel); }, ms); }

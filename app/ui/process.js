@@ -34,7 +34,7 @@ function procInit() {
   // opening a song turns the panel to that song's step, and keeps the row in view as the library re-sorts
   const os = openSong; openSong = async function (rel) { const r = await os.apply(this, arguments);
     // Andy 04:34 (tapped): the panel follows the song's step; the library keeps its order and just highlights the row
-    try { const k = rel && stepKeyOf(rel); if (k && k !== S.lfilter) { if (!S.lorder) S.lorder = S.lfilter; S.lfilter = k; S.trayKey = null; renderTray(); procRender(true); }
+    try { const k = rel && stepKeyOf(rel); if (k && k !== S.lfilter && !S.tab) {  /* the tabs own the list now (view.js) */ if (!S.lorder) S.lorder = S.lfilter; S.lfilter = k; listChanged(); renderTray(); procRender(true); }
       const row = rel && rowEl(rel); if (row) row.scrollIntoView({ block: 'nearest' }); } catch (x) { console.error(x); }
     return r; };
   setCorner(S.corner, 'init');
@@ -48,7 +48,7 @@ function setCorner(k, how) {  // how: 'click' (the lit icon again folds the pane
   if (k === 'process' && !S.tuning && S.folder != null && typeof loadTuning === 'function') loadTuning();
   if (typeof applySizes === 'function') applySizes(); procRender(true); if (typeof fitCols === 'function') fitCols(); if (typeof drawMinis === 'function') drawMinis();
   // UX audit Dec 15: Learn's question strip, keys and row cells follow the panel, so redraw them when it changes
-  if (how !== 'init' && S.folder != null && typeof renderTray === 'function') { S.trayKey = null; renderTray(); if (S.full && typeof draw === 'function') draw(); if (S.info && typeof updateHdr === 'function') updateHdr(); }
+  if (how !== 'init' && S.folder != null && typeof renderTray === 'function') { listChanged(); renderTray(); if (S.full && typeof draw === 'function') draw(); if (S.info && typeof updateHdr === 'function') updateHdr(); }
 }
 /* Andy 09:21 Dec 15: Listen, Learn (lightbulb), Export and Problems are their own icons on the left strip, like Folders.
    The lit icon again folds the panel; the big step numbers at the top of the panel are gone. */
@@ -95,14 +95,14 @@ function pCur() { const ok = PSTEPS.map((p) => p[0]).concat('problems');
   if (!k && (S.libLoading || !(S.lib || []).length)) return 'answer';  // counts not in yet: don't lock in a step
   // a running scan shows Listen; otherwise Learn first, a paused scan's waiting songs don't take over the folder
   const pick = k || (S.job && S.job.running && c.listen ? 'listen' : ['answer', 'ready', 'listen'].find((x) => c[x])) || 'answer';
-  S.lfilter = pick; S.trayKey = null; setTimeout(() => renderTray(), 0); return pick; }
+  S.lfilter = pick; listChanged(); setTimeout(() => renderTray(), 0); return pick; }
 function procRender(force) {
   if (typeof folderRender === 'function') folderRender();
   const pr = $('#proc'); if (!pr) return; if (S.corner !== 'process' || S.cornerFold) { if (pr.innerHTML && !force) return; }
   // counts taken fresh here so the tab numbers always match the Train list (the installer saw Train 18 vs To train 20 once the training data had loaded)
   // a song Claude loaded for training (say a drum groove) belongs in Learn until its asked steps are done; that is only
   // known once the training data is in, so load it with the folder (the installer saw Learn 18 / Export 2 flip to 20 / 0)
-  if (S.folder != null && !S.train && !S.trainLoading && typeof trainLoad === 'function') { S.trainLoading = true; trainLoad().finally(() => { S.trainLoading = false; S.trayKey = null; renderTray(); }); }
+  if (S.folder != null && !S.train && !S.trainLoading && typeof trainLoad === 'function') { S.trainLoading = true; trainLoad().finally(() => { S.trainLoading = false; listChanged(); renderTray(); }); }
   if (S.lib && typeof stepKeyOf === 'function') { S.pcnt = { listen: 0, easy: 0, answer: 0, ready: 0, problems: 0 }; for (const d of S.lib) S.pcnt[stepKeyOf(d.rel)]++; }
   const c = S.pcnt || {}, T = S.tuning, L = T && T.learner, B = T && T.board, nReady = Object.values((S.qs && S.qs.types) || {}).filter((y) => y.status === 'result').length;
   const folder = (S.folder || '').replace(/\/$/, '').split('/').pop();
@@ -163,7 +163,7 @@ addEventListener('keydown', (e) => { if (!(e.metaKey || e.ctrlKey) || e.altKey |
 // column sort was on, and opens the step's top song (the leave pop-up asks first if the open song has unsaved changes),
 // so the panel, the list and the waveform always show the same thing
 function pickStep(k) {
-  S.lfilter = k; S.lorder = k; S.lsort = null; S.trayKey = null; renderTray(); procRender(true); if (S.info && typeof updateHdr === 'function') updateHdr();  // UX audit Dec 15: the song bar follows the step (Export's name preview)
+  viewList(k); renderTray(); procRender(true); if (S.info && typeof updateHdr === 'function') updateHdr();  // UX audit Dec 15: the song bar follows the step (Export's name preview)
   const b = tray.querySelector('.lbody'); if (b) b.scrollTop = 0;
   const top = S.stepTop; if (top && top !== S.song && k !== 'listen') openSong(top);
 }

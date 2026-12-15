@@ -185,7 +185,7 @@ $('#settings').addEventListener('change', async (e) => {
   if (el.dataset.p) { const v = el.type === 'checkbox' ? (el.checked ? 1 : 0) : /^-?\d+(\.\d+)?$/.test(el.value) ? +el.value : el.value; setPre(el.dataset.p, v); presetLater(); return; }
   const k = el.dataset.k; if (!k) return;
   const v = /^-?\d+$/.test(el.value) ? +el.value : el.value;
-  S.settings[k] = v; S.settings = await api('/api/settings', S.settings); renderSettings(); S.trayKey = null; renderTray();
+  S.settings[k] = v; S.settings = await api('/api/settings', S.settings); renderSettings(); listChanged(); renderTray();
 });
 $('#settings').addEventListener('click', async (e) => {
   if (e.target.closest('#presaveas')) { const n = prompt('Name this preset (e.g. Motown soul):', ''); if (!n || !n.trim()) return;

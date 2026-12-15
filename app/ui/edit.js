@@ -74,7 +74,7 @@ async function saveSong(silent, auto, noReload, draft) {  // draft: a Learn step
   if ($('#savebtn')) $('#savebtn').disabled = true;
   const rel = S.song;
   try { const sv = await api('/api/song/save', { rel, edit }); const z = auto ? ' ⌘Z undoes it.' : ''; if (noReload && draft) { if (S.song === rel) S.dirty = false; return true; } if (noReload) { const d0 = (S.lib || []).find((x) => x.rel === rel); if (d0) d0.locked = true; if (S.song === rel && S.info) { S.info.mark = S.info.mark || {}; S.info.mark.locked = true; S.dirty = false; } return true; }  // Confirm saves in the background: the next song may already be open
-    if (auto) S.gridUndo = S.song; if (!auto && !draft && S.info) { S.info.mark = S.info.mark || {}; S.info.mark.locked = true; const d0 = (S.lib || []).find((x) => x.rel === S.song); if (d0) d0.locked = true; S.trayKey = null; setTimeout(showLock, 0); }
+    if (auto) S.gridUndo = S.song; if (!auto && !draft && S.info) { S.info.mark = S.info.mark || {}; S.info.mark.locked = true; const d0 = (S.lib || []).find((x) => x.rel === S.song); if (d0) d0.locked = true; listChanged(); setTimeout(showLock, 0); }
     if (sv && sv.refit) toast((edit.anchor ? 'Grid rebuilt from your One and the next part: ' : (edit.fit_intro ? 'Fixed: your Intro and The One are both on a 1 now: ' : 'Your Pickup and The One didn\'t fit the old grid, so it was rebuilt from them: ')) + sv.refit.replace(/ \[marks\]$/, '') + z, 7000); else if (auto) toast((edit.anchor ? 'Grid rebuilt from your One and Section.' : 'Grid rebuilt from your 1.1.1.') + z, 5000); else if (!silent) toast('Saved. The stems have the new copy of the warp.'); S.dirty = false; if (noReload) return true; await openSong(S.song, true); if (shift) { S.p0 -= shift; draw(); } refreshTray(); return true; }
   catch (x) { toast('Not saved: ' + x.message, 8000); if ($('#savebtn')) $('#savebtn').disabled = false; return false; }
   finally { if ($('#savebtn')) $('#savebtn').disabled = false; }
@@ -256,9 +256,9 @@ document.addEventListener('click', async (e) => {
   if (!e.target.closest('#easyredo')) return;
   try { const d = await api('/api/easy-redo', { prefix: qPrefix(), dry: true }); if (!d.n) return toast('No Confirm-all songs to bring back in this folder.');
     if (!confirm(`Bring ${d.n} song${d.n === 1 ? '' : 's'} you passed with Confirm all back into Learn?\n\nThey get unlocked so you can check them one by one. Nothing on them changes until you Confirm, and you can undo this.`)) return;
-    const r = await api('/api/easy-redo', { prefix: qPrefix() }); S.trayKey = null; S.bulkFor = null;
+    const r = await api('/api/easy-redo', { prefix: qPrefix() }); listChanged(); S.bulkFor = null;
     const t = $('#toast'); t.innerHTML = `${r.n} song${r.n === 1 ? '' : 's'} back in Learn. <button class="tb" id="redoundo">Undo</button>`; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => (t.style.display = 'none'), 12000);
-    $('#redoundo').onclick = async () => { try { const u = await api('/api/easy-redo', { undo: r.stamp }); toast(`Put ${u.n} back as confirmed.`); S.trayKey = null; S.bulkFor = null; await refreshTray(); } catch (y) { toast(y.message); } };
+    $('#redoundo').onclick = async () => { try { const u = await api('/api/easy-redo', { undo: r.stamp }); toast(`Put ${u.n} back as confirmed.`); listChanged(); S.bulkFor = null; await refreshTray(); } catch (y) { toast(y.message); } };
     await refreshTray(); } catch (x) { toast(x.message, 6000); }
 });
 // Confirm every Easy song in the list at once

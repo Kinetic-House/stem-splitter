@@ -66,7 +66,7 @@ function shellInit() {
 function wrapHooks() {
   // Home lists only the finished songs (Andy 17:44: "home is where user can listen to everything that is confirmed")
   const ls = libShown; libShown = function () { const r = ls.apply(this, arguments); return S.tab === 'home' ? r.filter((d) => isFinished(d.rel)) : r; };
-  const rt = renderTray; renderTray = function () { const r = rt.apply(this, arguments); try { batchTidy(); shellRender();
+  const rt = renderTray; renderTray = function () { viewSync(); const r = rt.apply(this, arguments); try { batchTidy(); shellRender();
     if (S.tab === 'home') { const em = tray.querySelector('.lbody .empty'); if (em && !S.libLoading && !(S.lq || '').trim()) em.textContent = 'No finished songs here yet. Songs show up here once you set them in Learn.'; }
     // Learn always has a song open (its list is locked while learning): the first one to learn, once the list is in
     if (S.tab === 'learn' && !S.song && !S.libLoading && (S.lib || []).length && S.autoOpenFor !== S.folder) { S.autoOpenFor = S.folder; const first = S.stepTop || (typeof trainNextAfter === 'function' && trainNextAfter(null)) || listRels().find((r) => stepKeyOf(r) === 'answer'); if (first) setTimeout(() => { if (!S.song) { setLibSel(first); openSong(first, false, true); } }, 0); } } catch (x) { console.error(x); } return r; };
@@ -114,7 +114,7 @@ function setTab(k, init) {
   const prev = S.tab; S.tab = k; localStorage.setItem('stemapp.tab', k); document.body.dataset.tab = k;
   // leaving a panel stops a song that can't play in the next one (Andy 17:07: only songs in each panel can play)
   if (!init && prev !== k) { if (S.playing && typeof stop === 'function') stop(); if (S.pv && !(k === 'home' ? isFinished(S.pv.rel) : k === 'export' ? S.batch.includes(S.pv.rel) : true)) pvStop(); S.scores = false; }
-  S.lfilter = k === 'learn' ? 'answer' : 'ready'; S.lorder = k === 'home' ? 'all' : S.lfilter; S.lsort = null; S.trayKey = null;
+  viewList(TAB_LIST[k][0], TAB_LIST[k][1]);
   if (k !== 'learn' && typeof rlHint === 'function') rlHint(null);
   renderTray(); procRender(true);
   // the hidden old panel stays on its step list; Learn's questions come back where he left them

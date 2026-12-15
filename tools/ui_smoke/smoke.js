@@ -66,6 +66,9 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   ok('E1 double-click opens the song in Learn', s.tab === 'learn' && s.song === hr[0], s);
   ok('E2 the list shows that row', await p.evaluate((r) => { const e = document.querySelector(`#tray .lrow[data-rel="${CSS.escape(r)}"]`); if (!e) return false; const a = e.getBoundingClientRect(), t = document.querySelector('#tray').getBoundingClientRect(); return a.top >= t.top - 2 && a.bottom <= t.bottom + 2; }, hr[0]));
 
+  const v = await p.evaluate(() => ({ filter: S.lfilter, order: S.lorder, asking: railsOn() }));
+  ok('E3 Learn keeps its own list order for a finished song', v.filter === 'answer' && v.order === 'answer', v);
+  ok('E4 Learn asks nothing about a finished song', !v.asking && !(await p.$('#rlhint .bq')), v);
   // ---- F. Export: add all, server keeps the batch, export empties it
   await p.click('.ttab[data-tab=export]'); await wait(1500); s = await st();
   ok('F1 Export tab opens', s.tab === 'export');
