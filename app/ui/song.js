@@ -888,7 +888,7 @@ function songTitle(n) {
 }
 // Andy 01:49: a picked part, loop or fill lights up its stretch of the waveform and shows its length in the header
 function pickedSpan() {
-  if (S.sel === 'part' && S.selPart != null) { const ps = partsNow(), p = ps[S.selPart]; if (!p) return null; const z = ps[S.selPart + 1] ? ps[S.selPart + 1].b : S.full ? beatAt(S.full.dur) : p.b; return { a: p.b, z, lab: partLabels(ps)[S.selPart] || 'Blank space' }; }
+  if (S.sel === 'part' && S.selPart != null) { const ps = partsNow(), p = ps[S.selPart]; if (!p) return null; const sb = soundBeats(), z = ps[S.selPart + 1] ? ps[S.selPart + 1].b : sb ? sb[3] : S.full ? beatAt(S.full.dur) : p.b; return { a: p.b, z, lab: partLabels(ps)[S.selPart] || 'Blank space' }; }
   if (S.sel === 'rg' && S.selRegion) { const g = regions().find((x) => x.id === S.selRegion); if (g) return { a: g.b0, z: g.b1, lab: g.label || '' }; }
   return null; }
 function updateHdr() {
