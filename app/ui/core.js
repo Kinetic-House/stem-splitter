@@ -113,7 +113,7 @@ const partGuess = (p) => !!p && !(S.info && S.info.mark && S.info.mark.parts_by_
 const partEndX = (W) => (soundBeats() ? beatToX(soundBeats()[3], W) : W + 20);  // the last part ends where the sound ends
 function partTints(g, W, H) { if (!S.info || !S.warp) return; const ps = partsNow(); g.save();
   ps.forEach((p, i) => { if (!p.name) return; const gs = partGuess(p); if (gs && S.tguessHide) return; const a = beatToX(p.b, W), z = i + 1 < ps.length ? beatToX(ps[i + 1].b, W) : partEndX(W); if (z < 0 || a > W) return;
-    g.globalAlpha = gs ? 0.09 : (typeof rulerStep === 'function' && rulerStep(W) >= barLen() * 16 ? 1 : 0.5);  /* Andy 07:02: zoomed out to 16-bar counting = solid colour */ g.fillStyle = PARTC[p.name] || '#ccc'; g.fillRect(Math.max(0, a), WARP_LANE, Math.min(W, z) - Math.max(0, a), H - WARP_LANE); });
+    g.globalAlpha = gs ? 0.09 : (typeof viewFar === 'function' && viewFar(W) ? 1 : 0.5);  /* Andy 07:02: zoomed out to 16-bar counting = solid colour */ g.fillStyle = PARTC[p.name] || '#ccc'; g.fillRect(Math.max(0, a), WARP_LANE, Math.min(W, z) - Math.max(0, a), H - WARP_LANE); });
   g.restore(); }
 // Andy 06:28 Dec 15: each part's length, large, in a box in the bottom half of the part (just the number, Andy 06:29)
 function partLens(g, W, H) { if (!S.info || !S.warp) return; const ps = partsNow(), endB = S.full ? beatAt(S.full.dur) : S.p0 + S.span; g.save();
