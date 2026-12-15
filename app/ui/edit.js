@@ -130,10 +130,14 @@ function tfClear() { clearTimeout(S.tfT); S.tf = null; tfUndoView(); }
 async function tfKeep() { const o = S.tf; if (!o) return; const b = tfBase(); tfClear();  // the try-on becomes real edits; the grid is rebuilt by the save
   if (o.mult !== b.mult) { delete S.edit.half; delete S.edit.double; if (o.mult === 0.5) S.edit.half = true; else if (o.mult === 2) S.edit.double = true; S.edit.regrid = true; S.dirty = true; }
   if (o.feel !== b.feel) { const x = trayOf(S.song); try { await api('/api/song/feel', { rel: S.song, feel: o.feel }); if (x) x.feel = o.feel; S.dirty = true; } catch (y) { toast(y.message); } } }
-function tfMenu(b) { const m = $('#ctx'), cur = tfCur(), l = tfList(), all = [];
-  for (const mu of [0.5, 1, 2]) for (const f of TF_FEELS) { const o = { mult: mu * tfBase().mult, feel: f }; if (!l.some((y) => tfSame(y, o)) && !all.some((y) => tfSame(y, o))) all.push(o); }
-  const row = (o) => `<button data-tf="${o.mult}|${o.feel}">${tfSame(o, cur) ? '✓ ' : ''}${esc(tfLabel(o))}${tfSame(o, tfBase()) ? ' <span class="mut">now</span>' : ''}</button>`;
-  m.innerHTML = '<div class="ctxh">How does this song count? (tried on, Confirm keeps it)</div>' + l.map(row).join('') + '<div class="ctxh" style="border-top:1px solid #444;margin-top:4px;padding-top:6px">More</div>' + all.map(row).join('');
+function tfMenu(b) { const m = $('#ctx'), cur = tfCur(), base = tfBase(), l = tfList(), mus = [0.5, 1, 2].map((x) => x * base.mult);
+  /* Andy 02:06 Dec 15: "more readable and concise": one small grid, a row per feel, a column per tempo (half / as now / double).
+     Blue = what's on now (tried or kept), outline = the song's saved count, the likely ones bright, the rest dim. */
+  const bpm = (mu) => Math.round(tfRaw() / (S.edit.half ? 0.5 : S.edit.double ? 2 : 1) * mu);
+  const cell = (mu, f) => { const o = { mult: mu, feel: f }, on = tfSame(o, cur), now = tfSame(o, base), lik = l.some((y) => tfSame(y, o));
+    return `<button data-tf="${mu}|${f}" class="tfc${on ? ' on' : ''}${now ? ' now' : ''}${lik ? '' : ' dim'}" title="${esc(tfLabel(o))}${now ? ' (saved now)' : ''}">${bpm(mu)}</button>`; };
+  m.innerHTML = '<div class="ctxh">Tempo + feel <span style="text-transform:none;letter-spacing:0;font-weight:400">· click to try, Confirm keeps it</span></div><div class="tfg">'
+    + TF_FEELS.map((f) => `<span class="tff">${esc(FEELS[f] || f)}</span>` + mus.map((mu) => cell(mu, f)).join('')).join('') + '</div>';
   const r = b.getBoundingClientRect(); m.style.left = r.left + 'px'; m.style.top = r.bottom + 4 + 'px'; m.style.display = 'block';
   m.onclick = (e) => { const t = e.target.closest('[data-tf]'); if (!t) return; m.style.display = 'none'; m.onclick = null; const [mu, f] = t.dataset.tf.split('|'); tfPick({ mult: +mu, feel: f }); }; }
 let tfTaps = [];
