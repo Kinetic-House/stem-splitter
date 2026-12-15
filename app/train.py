@@ -211,7 +211,7 @@ def guess(rel: str, source: str = "adtof") -> dict:
     src = DRUM_SOURCES.get(source)
     try:  # the finder thread's drums.hits(rel, source) (ADTOF in its own venv, cached per song) wins when it is installed
         import drums
-        h = drums.hits(rel, source)
+        h = drums.hits(rel, source, force=True)  # training asks for a guess on any song in the Drums step
         if h:
             out["drums"] = {k: [round(float(t), 3) for t in (h.get(k) or [])] for k in ("kick", "snare", "clap", "hat", "tom", "cymbal", "other")}
             src = None
