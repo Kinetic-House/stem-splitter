@@ -38,6 +38,7 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   ok('B1 Enter walks to the next song (2 songs set)', sets >= 2, { steps, songs: seen.size });
   const lockedNow = await p.evaluate(() => (S.lib || []).filter((d) => d.locked).length);
   ok('B2 set songs are locked', lockedNow >= 2, lockedNow);
+  for (let i = 0; i < 10 && !s.hint; i++) { await wait(500); s = await st(); }  // the next song loads in the background
   ok('B3 the bubble follows to the new song', !!s.hint, s.hint);
 
   // ---- C. Esc goes Home; Home lists finished songs only
@@ -87,7 +88,10 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   // ---- G. Learn again: no stuck state, nothing thrown anywhere
   await p.click('.ttab[data-tab=learn]'); await wait(2000); s = await st();
   ok('G1 Learn opens a song or says all learned', !!s.song || !!(await p.$('#ldone')), s);
-  ok('G2 no page errors', errs.length === 0, errs.slice(0, 5));
+  const agree = await p.evaluate(() => { const c = statusCounts(); return { learned: [c.learned, learnCounts().done], toExport: [c.toExport, exportRels().length], homeRows: [c.finished, libShown.call ? (S.tab = 'home', libShown().length) : -1] }; });
+  await p.evaluate(() => { S.tab = 'learn'; });
+  ok('G2 every count agrees (Learn ring, Export, Home list)', Object.values(agree).every(([a, b]) => a === b), agree);
+  ok('G3 no page errors', errs.length === 0, errs.slice(0, 5));
   await shot('g-learn');
   await b.close();
   const bad = results.filter((r) => !r[1]).length;

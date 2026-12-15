@@ -32,32 +32,19 @@ async function trayAdd(rels) {
   const r = await api('/api/tray/add', { rels }); S.tray = r.tray; renderTray(); renderFiles(); toast(`${rels.length} song${rels.length > 1 ? 's' : ''} in the tray`);
 }
 function trayOf(rel) { return S.trayMap ? S.trayMap[rel] : S.tray.find((x) => x.rel === rel); }
-const isDamaged = (x) => x && x.st === 'failed' && (x.flags || []).some((f) => /damaged|can't decode|can't read/.test(f));
-function songState(x) { // which filter tab a song belongs to
-  if (!x || ['waiting', 'queued'].includes(x.st)) return 'waiting';
-  if (x.st === 'running') return 'running';
-  if (isDamaged(x)) return 'damaged';
-  if (x.st === 'failed') return 'failed';
-  const pl = pileOf(x); if (pl === 'nobeat') return 'nobeat'; if (pl) return pl === 'easy' ? 'easy' : 'answer';  // ADR 0077: Hard + Check = To answer
-  return 'ready';
-}
+const isDamaged = (x) => DAMAGED(x);
+function songState(x) { return statusOf(x, null, false).state; }  // which scan state a song is in (rules: status.js)
 const startable = (r) => { const x = trayOf(r); return !x || (['waiting', 'failed'].includes(x.st) || (x.st === 'done' && (S.settings || {}).keepDone === 'Off')) && !isDamaged(x); };
 function startRels() { const lib = (S.lib || []).map((d) => d.rel); const t = libShown().map((d) => d.rel).filter((r) => (S.ticked || new Set()).has(r)); /* ticks count only on shown songs (ADR 0080) */ return (t.length ? t : lib).filter(startable); }
 // Andy 2026-12-13 23:03 (library-unify.md): each song sits in ONE tab, the pipeline step it waits on
-function stageOf(x) { const st = songState(x);
-  if (st === 'waiting' || st === 'running') return 'listen'; if (['failed', 'damaged', 'nobeat'].includes(st)) return 'problems';
-  if (x && isCheckSong(x.rel)) return 'check'; if (st === 'easy') return 'easy'; if (st === 'answer') return 'answer';
-  if (x && x.fills_open) return 'fills'; if (x && x.loops_open) return 'loops'; return 'ready'; }
+function stageOf(x) { return statusOf(x, null, !!(x && isCheckSong(x.rel))).stage; }  // rules: status.js
 // Andy 2026-12-15 03:13-03:42 (thread "Unify training mode and library tabs"): the steps live in the left Process
 // panel, not as library tabs. Five steps: Listen, Quick check, Train, Export, Problems. Check types, Fills and Loops
 // fold into Train (a confirmed song with fills/loops still to check only has Train's Loops + fills step left).
 // Andy 04:42 (thread "Unify training mode and library tabs"): Quick check and Train merge into ONE step, Learn. Every
 // song gets the same checklist; lines the app is sure of come pre-ticked. The key stays 'answer' inside the code.
 const PSTEP_NAME = { listen: 'Listen', easy: 'Learn', answer: 'Learn', ready: 'Export', problems: 'Problems' };
-function stepKeyOf(rel) { const x = trayOf(rel), r = (S.train && S.train.songs && S.train.songs[rel]) || {}, st = stageOf(x);
-  if (st === 'listen' || st === 'problems') return st; if (r.left_open) return 'answer';
-  if (['check', 'answer', 'fills', 'loops'].includes(st)) return 'answer';
-  if (r.added && !r.confirmed_at) return 'answer'; return st === 'easy' ? 'answer' : 'ready'; }
+function stepKeyOf(rel) { return songStatus(rel).step; }  // rules: status.js
 const STEP_RANK = { answer: 0, easy: 1, listen: 2, ready: 3, problems: 4 };
 function stepColCell(d) { const k = stepKeyOf(d.rel), x = trayOf(d.rel), r = (S.train && S.train.songs && S.train.songs[d.rel]) || {};
   if (k === 'answer') { const first = x && isCheckSong(d.rel), o = typeof learnOpen === 'function' ? learnOpen(d.rel) : 0;
@@ -108,7 +95,7 @@ function stepCell(x, k, raw) {
   return c('', '·', name + ': not yet');
 }
 // Andy 2026-12-12 08:23-08:28: after the batch every song sits in Easy / Check / Hard (replaces ⚑ Unsure); saving moves it on
-const pileOf = (x) => x && x.st === 'done' && !x.reviewed ? (x.pile || ((x.flags || []).length ? 'check' : 'easy')) : null;
+const pileOf = PILE_OF;
 const unsure = (x) => ['hard', 'check'].includes(pileOf(x));
 const oneTxt = (t) => String(t || '').replace(/\b[Tt]he (Drop|1\.1\.1)\b/g, 'The One').replace(/(?<![\d.])1\.1\.1(?![\d.])/g, 'The One').replace(/no clear The One/g, 'no clear One');  // old flags said Drop / 1.1.1 (Andy 22:59: "The One")
 const pileWhy = (x) => oneTxt((x.pile_why && x.pile_why.length ? x.pile_why : x.flags || []).join('; '));
@@ -332,8 +319,8 @@ async function removeSongs() {  // Andy 07:12: song + its stems out of the libra
     $('#rmundo').onclick = async () => { try { const u = await api('/api/songs/remove/undo', { stamp: r.stamp }); toast(`Put back ${u.songs} song${u.songs === 1 ? '' : 's'}.`); await openFolder(S.folder); } catch (y) { toast(y.message); } };
     await openFolder(S.folder); } catch (x) { toast(x.message, 6000); } }
 function exportRels() { // only the songs the Export tab lists, in the open folder (a bare export renamed every done song on the drive;
-  // 2026-12-14: it also counted every scanned song, so Export (895) sat over a tab listing 4)
-  const pre = (S.folder || '').replace(/\/?$/, '/'); return S.tray.filter((x) => x.st === 'done' && !x.exported && (!S.folder || x.rel.startsWith(pre)) && stageOf(x) === 'ready' && stepKeyOf(x.rel) === 'ready').map((x) => x.rel); }  // and not held in Learn by training (the Export panel said 14 over an Export 6 tab, 2026-12-15)
+  // 2026-12-14: it also counted every scanned song, so Export (895) sat over a tab listing 4). Rule: status.js toExport.
+  const pre = (S.folder || '').replace(/\/?$/, '/'); return S.tray.filter((x) => (!S.folder || x.rel.startsWith(pre)) && songStatus(x.rel).toExport).map((x) => x.rel); }
 const FEELS = { straight: 'Straight 4', swung: 'Swung', slow128: 'Triplet', in3: 'Triplet', live: 'Live tempo', nobeat: 'No beat' };  // Andy 02:13 Dec 15: In 3 + Slow 12/8 = Triplet
 const START_TYPES = { full: 'Band from the start', drums: 'Drum intro', band: 'Band intro', quiet: 'Quiet intro', nodrums: 'No drums' };
 // ADR 0084: more starts and feels, pickable as labels now (finders follow one at a time after an offline test)

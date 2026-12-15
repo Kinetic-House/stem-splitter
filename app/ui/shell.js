@@ -21,7 +21,7 @@ const saveBatch = () => { localStorage.setItem('stemapp.batch', JSON.stringify(S
 function batchLoad() { api('/api/export-batch', {}).then((r) => { const srv = (r && r.rels) || [];
   if (!srv.length && S.batch.length) return saveBatch();  // the batch from before it lived on the server moves up once
   if (JSON.stringify(srv) !== JSON.stringify(S.batch)) { S.batch = srv; localStorage.setItem('stemapp.batch', JSON.stringify(srv)); S.namesKey = null; shellRender(true); } }).catch(() => {}); }
-const isFinished = (rel) => { const x = trayOf(rel); return !!(x && (x.exported || stepKeyOf(rel) === 'ready')); };
+const isFinished = (rel) => songStatus(rel).finished;  // rules: status.js
 const shortName = (rel) => String(rel || '').split('/').pop().replace(/\.(flac|wav)$/i, '').replace(/ \(ful\)$/, '').replace(/ - [A-G][#b]?m?$/, '').replace(/ - /, ' – ');
 const ICON = {
   vol: '<svg width="16" height="14" viewBox="0 0 16 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M2 5h3l4-3v10L5 9H2z"/><path d="M11.5 4.5a3.5 3.5 0 0 1 0 5M13.5 2.5a6.5 6.5 0 0 1 0 9" stroke-linecap="round"/></svg>',
@@ -169,11 +169,7 @@ function songBarShape() {
   placeStat();
 }
 function placeStat() { const el = S.tstatEl; if (!el) return; const host = S.tab === 'learn' ? $('#songbar') : $('#ubar'); if (host && el.parentElement !== host) host.append(el); }
-function counts() {
-  const lib = S.lib || []; let fin = 0, scanned = 0, wait = 0, now = 0, prob = 0, ex = 0;
-  for (const d of lib) { const x = trayOf(d.rel); if (!x || ['waiting', 'queued'].includes(x.st)) wait++; else if (x.st === 'running') now++; else scanned++;
-    const k = stepKeyOf(d.rel); if (k === 'problems') prob++; else if (k === 'ready' || (x && x.exported)) fin++; if (x && x.exported) ex++; }
-  return { n: lib.length, fin, scanned, wait, now, prob, ex }; }
+function counts() { const c = statusCounts(); return { n: c.n, fin: c.finished, scanned: c.scanned, wait: c.waiting, now: c.running, prob: c.problems, ex: c.exported }; }
 function statHtml() {
   const run = S.job && S.job.running, c = counts();
   if (S.tab === 'home') { const n = startRels().length;
@@ -218,9 +214,9 @@ function procHold() { const pr = $('#proc'), lc = $('#lcorner'); if (pr && lc &&
 function procIntoPanel() { const pr = $('#proc'), slot = $('#bbody .procslot'); if (pr && slot && pr.parentElement !== slot) slot.append(pr); }
 
 // ---------- Home ----------
-function folderBars(rel) {  // [songs, listened, learned, exported] under a folder, from the whole tray
+function folderBars(rel) {  // [songs, listened, learned, exported] under a folder, from the whole tray (rules: status.js)
   const pre = rel ? rel + '/' : ''; let n = 0, sc = 0, le = 0, ex = 0;
-  for (const x of S.tray || []) { if (pre && !x.rel.startsWith(pre)) continue; n++; if (x.st === 'done') sc++; if (x.exported) ex++; if (x.st === 'done' && stageOf(x) === 'ready') le++; }
+  for (const x of S.tray || []) { if (pre && !x.rel.startsWith(pre)) continue; n++; const s = songStatus(x.rel); if (x.st === 'done') sc++; if (s.exported) ex++; if (x.st === 'done' && s.learned) le++; }
   const f = (S.tree || []).find((t) => t.rel === rel), all = Math.max(n, f ? (S.fstats && S.fstats[rel] ? S.fstats[rel].n : 0) : 0);
   return [all || n, sc, le, ex]; }
 function stepBar3([n, sc, le, ex]) { const seg = (v, t) => `<i class="${n && v >= n ? 'full' : v ? 'part' : ''}" title="${t}: ${v.toLocaleString()} of ${n.toLocaleString()}"></i>`; return `<span class="sb3">${seg(sc, 'Listened')}${seg(le, 'Learned')}${seg(ex, 'Exported')}</span>`; }
@@ -247,7 +243,7 @@ function homeHtml() {
 }
 
 // ---------- Export: the batch ----------
-function batchView() { return S.batch.map((rel) => { const x = trayOf(rel); return { rel, st: x && x.exported ? 'exported' : stepKeyOf(rel) === 'ready' ? 'ready' : 'unchecked' }; }); }
+function batchView() { return S.batch.map((rel) => { const s = songStatus(rel); return { rel, st: s.exported ? 'exported' : s.learned ? 'ready' : 'unchecked' }; }); }
 function batchGoing() { return batchView().filter((b) => b.st === 'ready' || (S.batchAll && b.st === 'unchecked')).map((b) => b.rel); }
 function batchTidy() {  // the batch empties as it goes (Andy 17:00): exported songs leave it
   // an exported full song gets " (ful)" on its name, so its old path disappears from the list: that counts as gone out too

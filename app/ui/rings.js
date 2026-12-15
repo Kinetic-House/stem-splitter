@@ -18,7 +18,7 @@ const songName = (rel) => esc(String(rel).split('/').pop().replace(/\.(flac|wav)
 // ---------- jumping the library (the key's names) ----------
 const RJUMP = {
   listenWait: (x) => !x || ['waiting', 'queued'].includes(x.st), listenRun: (x) => x && x.st === 'running', scanned: (x) => x && x.st === 'done',
-  ready: (x) => x && !x.exported && stageOf(x) === 'ready', exported: (x) => x && x.exported,
+  ready: (x) => x && songStatus(x.rel).toExport, exported: (x) => x && x.exported,
   failed: (x) => songState(x) === 'failed', damaged: (x) => songState(x) === 'damaged', nobeat: (x) => songState(x) === 'nobeat',
 };
 function rJump(step, kind) {
@@ -39,7 +39,7 @@ function folderStats() {
   const key = (S.tray || []).length + '|' + (S.trayV || '') + '|' + (S.tree || []).length; if (S.fsKey === key && S.fstats) return S.fstats;
   const tree = S.tree || [], refs = tree.filter((f) => f.depth === 0 && f.rel !== '').map((f) => f.rel), isRef = (r) => refs.some((q) => r === q || r.startsWith(q + '/'));
   const st = {}, get = (f) => (st[f] = st[f] || { n: 0, fin: 0, prog: 0 });
-  for (const x of S.tray || []) { const k = x.st === 'done' && stageOf(x) === 'ready' ? 'fin' : 'prog', ps = x.rel.split('/'); ps.pop();
+  for (const x of S.tray || []) { const k = x.st === 'done' && songStatus(x.rel).learned ? 'fin' : 'prog', ps = x.rel.split('/'); ps.pop();
     if (!isRef(x.rel)) get('')[k]++; for (let i = 1; i <= ps.length; i++) get(ps.slice(0, i).join('/'))[k]++; }
   for (const f of tree) { const under = (g) => f.rel === '' ? !isRef(g.rel) : g.rel === f.rel || g.rel.startsWith(f.rel + '/'), n = tree.filter(under).reduce((a, g) => a + (g.n || 0), 0), s = get(f.rel); s.n = Math.max(n, s.fin + s.prog); }
   S.fsKey = key; S.fstats = st; return st; }
@@ -78,9 +78,8 @@ function listenPanel() {
 document.addEventListener('click', (e) => { if (!e.target.closest('[data-rsettings]')) return; S.prefSec = 'beat'; localStorage.setItem('prefSec', 'beat'); if (!S.settingsOpen && typeof COG !== 'undefined') COG.onclick(); else if (typeof showPrefSec === 'function') showPrefSec(); });
 
 // ---------- Learn ----------
-function learnCounts() { const lib = S.lib || [], T = (S.train && S.train.songs) || {};
-  let done = 0, ans = 0; for (const d of lib) { const k = stepKeyOf(d.rel); if (k === 'ready') done++; else if (k === 'answer') ans++; }
-  const open = lib.filter((d) => (T[d.rel] || {}).left_open).length, sure = Math.min(typeof learnSureRels === 'function' ? learnSureRels().length : 0, Math.max(0, ans - open));
+function learnCounts() {
+  const c = statusCounts(), done = c.learned, ans = c.learn, open = c.leftOpen,  /* rules: status.js */ sure = Math.min(typeof learnSureRels === 'function' ? learnSureRels().length : 0, Math.max(0, ans - open));
   return { done, open, sure, fresh: Math.max(0, ans - open - sure) }; }
 function learnHead() { const c = learnCounts(), tot = c.done + c.open + c.sure + c.fresh, run = S.job && S.job.running, bulk = (S.tcounts || [])[2] || 0;
   const nReady = Object.values((S.qs && S.qs.types) || {}).filter((y) => y.status === 'result').length;
@@ -116,7 +115,7 @@ document.addEventListener('click', (e) => { const b = e.target.closest('[data-pg
 function learnFoot() { const f = $('#proc .pfoot[data-pf="answer"]'); if (!f) return; const h = learnFootHtml(); if (f.innerHTML !== h) f.innerHTML = h; }
 
 // ---------- Export ----------
-function exportHead() { const lib = S.lib || []; let ex = 0, bad = 0; for (const d of lib) { const x = trayOf(d.rel); if (x && x.exported) ex++; else if (stepKeyOf(d.rel) === 'problems') bad++; }
+function exportHead() { const lib = S.lib || []; let ex = 0, bad = 0; for (const d of lib) { const s = songStatus(d.rel); if (s.exported) ex++; else if (s.step === 'problems') bad++; }
   const ready = exportRels().length, not = Math.max(0, lib.length - ex - ready - bad);
   return bigRing([[ex, RC.green], [ready, RC.orange], [not, RC.grey]], ex, `of ${lib.length - bad} exported`)
     + ringKey([[RC.green, ex, 'Exported', ex ? 'data-rjump="ready|exported"' : '', 'Written out for Live with their final names'], [RC.orange, ready, 'Ready to export', ready ? 'data-rjump="ready|ready"' : '', 'Set in Learn, waiting for Export'], [RC.grey, not, 'Not learned yet', 'data-rjump="answer|"', 'Still to scan or learn']]); }
