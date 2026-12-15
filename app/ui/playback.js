@@ -228,8 +228,8 @@ tray.addEventListener('click', (e) => {
 // the tour: Intro, Pickup, Drop, Section, fills and loops in song order, about 2 bars each with the click
 async function pvTour(rel) {
   const tx = S.tray.find((x) => x.rel === rel);
-  if (tx && tx.st === 'failed') return toast('This song couldn\'t be read, so it has no markers');
-  if (tx && (tx.st === 'waiting' || tx.st === 'queued')) return toast('This song hasn\'t been run yet, so it has no markers');
+  if (tx && tx.st === 'failed') return toast('Can\'t read this song');
+  if (tx && (tx.st === 'waiting' || tx.st === 'queued')) return toast('Not scanned yet');
   let R = rowInfo[rel];
   if (!R || R.stale || R.error || !miniMarks(R).length) { try { const r = await api('/api/scan-rows', { rels: [rel] }); Object.assign(rowInfo, r.rows); delete pvInfo[rel]; drawMinis(); } catch (x) {} R = rowInfo[rel]; } // just finished in a batch: fetch its new marks first
   if (!R || R.error) return toast('This song isn\'t scanned yet');

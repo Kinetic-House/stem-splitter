@@ -717,3 +717,14 @@ body.shell:not(.jobon) #footbar{display:none}
 #ldone .bq,#rlhint.bubble.corner .bq{font-size:14px;color:var(--grey-0);font-weight:600}#ldone .bk{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--grey-350)}#ldone .bf{display:flex;gap:8px}
 /* one progress line: only under the open tab (Andy 2026-12-15 22:14) */
 .ttab:not(.on) .tpl{display:none}
+
+/* Andy 22:16-22:34 Dec 15: one top bar: path left, tabs centre, notes + search + ⋯ + volume/metronome right */
+#tbar.merged{display:none!important}
+#tleft{position:absolute;left:6px;top:0;bottom:0;display:flex;align-items:center;max-width:calc(50% - 170px);min-width:0}
+body.shell #tleft #crumbs{border:0;background:none;box-shadow:none;padding:0 4px;min-height:0;flex-wrap:nowrap;white-space:nowrap;min-width:0}
+#tright{display:flex;align-items:center;gap:8px}
+#tright .mut{font-size:12px;white-space:nowrap;color:var(--grey-350)}
+#tright #lsearch{flex:0 0 auto;width:270px;height:26px}
+#tray .lbody{scroll-padding-top:24px}
+#tright #moretools{min-width:30px;min-height:26px;padding:0 8px}
+#tlev .tdiv{width:1px;height:18px;background:var(--grey-650);margin:0 2px}

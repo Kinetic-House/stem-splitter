@@ -35,7 +35,7 @@ function procInit() {
   // opening a song turns the panel to that song's step, and keeps the row in view as the library re-sorts
   // Andy 04:34 (tapped): the panel follows the song's step; the library keeps its order and just highlights the row
   onAfter('openSong', 'process', 20, (r, rel) => { const k = rel && stepKeyOf(rel); if (k && k !== S.lfilter && !S.tab) {  /* the tabs own the list now (view.js) */ if (!S.lorder) S.lorder = S.lfilter; S.lfilter = k; listChanged(); renderTray(); procRender(true); }
-    const row = rel && rowEl(rel); if (row) row.scrollIntoView({ block: 'nearest' }); });
+    const row = rel && rel === S.song && rowEl(rel); if (row) row.scrollIntoView({ block: 'nearest' }); });
   setCorner(S.corner, 'init');
 }
 function setCorner(k, how) {  // how: 'click' (the lit icon again folds the panel), 'show' (open it), 'init' (as saved)
@@ -72,20 +72,20 @@ function procTools(k) {
   if (k === 'listen') { const n = startRels().length; return run ? '<div class="ptools"><button class="tb" id="pjobstop" title="Pause the scan; Start scan carries on later">Pause scan</button></div>'
     : `<div class="ptools"><button class="tb ${n ? 'go' : ''}" id="plstart" ${n ? '' : 'disabled'} title="Asks a few setup questions, then listens to every waiting song here">${(c.answer || 0) + (c.ready || 0) ? 'Carry on scan' : 'Start scan'}${n ? ` (${n} not scanned yet)` : ''}</button></div>`; }
   if (k === 'answer') { const n = typeof learnSureRels === 'function' ? learnSureRels().length : 0;
-    return `<div class="ptools">${n && !run ? `<button class="tb" id="confirmsure" title="Confirms every song the app is sure of on every line, at once. Quicker, but these don't teach the app (only one-by-one Confirms do).">Confirm all sure (${n})</button>` : ''}</div>`; }  // Bring back moved into Learn's Confirm tab (Andy 06:32)
-  if (k === 'easy') return `<div class="ptools">${c.easy && !run ? `<button class="tb go" id="confirmeasy" title="Confirms every Quick check song at once. Skim or preview a few first. Their fills and loops then wait in Train (Loops + fills).">Confirm all (${c.easy})</button>` : ''}${!run ? '<button class="tb" id="easyredo" title="Songs you passed with Confirm all come back (unlocked), so you can check them one by one. Undo after.">↺ Bring back Confirm-all songs</button>' : ''}${S.easyScore && S.easyScore.of ? `<div class="trsub">Quick check was right on ${S.easyScore.right} of ${S.easyScore.of} songs you marked</div>` : ''}</div>`;
+    return `<div class="ptools">${n && !run ? `<button class="tb" id="confirmsure" title="Confirms every song the app is sure of. Quick, but doesn't teach the app.">Confirm all sure (${n})</button>` : ''}</div>`; }  // Bring back moved into Learn's Confirm tab (Andy 06:32)
+  if (k === 'easy') return `<div class="ptools">${c.easy && !run ? `<button class="tb go" id="confirmeasy" title="Confirms every Quick check song. Skim a few first.">Confirm all (${c.easy})</button>` : ''}${!run ? '<button class="tb" id="easyredo" title="Songs you passed with Confirm all come back (unlocked), so you can check them one by one. Undo after.">↺ Bring back Confirm-all songs</button>' : ''}${S.easyScore && S.easyScore.of ? `<div class="trsub">Quick check was right on ${S.easyScore.right} of ${S.easyScore.of} songs you marked</div>` : ''}</div>`;
   if (k === 'ready') { const ex = exportRels().length, cut = (S.lib || []).filter((d) => (trayOf(d.rel) || {}).cut_ready).length;
     return `<div class="ptools"><button class="tb go" id="ptexport" ${run || !ex ? 'disabled' : ''} title="Write out the finished songs with their final names (asks first, shows examples)">Export${ex ? ` (${ex})` : ''}</button><button class="tb" id="ptcut" ${cut && !run ? '' : 'disabled'} title="${cut ? 'Cut the fill and loop files of every confirmed song whose fills and loops are checked' : 'Nothing to cut yet: check the fills and loops in Train first'}">Cut fills + loops${cut ? ` (${cut})` : ''}</button></div>`; }
   if (k === 'problems') { const dm = (S.lib || []).filter((d) => isDamaged(trayOf(d.rel))).length; return dm ? `<div class="ptools"><button class="tb" id="pdamaged" title="A list of the damaged files to find fresh copies of">Download damaged list (${dm})</button></div>` : ''; }
   return '';
 }
-const PDESC = { listen: 'Songs the app hasn\'t listened to yet. Start scan finds the tempo, grid and markers.',
-  answer: 'Tick what\'s right, fix what isn\'t. Lines the app is sure of come pre-ticked, so Enter confirms them.',
-  easy: 'Songs the app is sure about. Skim or play a few, then Confirm all.',
-  ready: 'Confirmed songs, waiting to go out to Live. Everything that shapes the Live files is set here, for this folder.',
-  problems: 'Songs that failed or have damaged files.' };
-const PEMPTY = { listen: 'Every song here has been listened to. New songs dropped into the folder show up here.',
-  answer: 'Nothing to learn here right now.', ready: 'Nothing confirmed to export yet. Songs land here after Learn.',
+const PDESC = { listen: 'Not scanned yet. Start scan finds tempo, grid and markers.',
+  answer: 'Tick what\'s right, fix the rest. Sure lines come ticked.',
+  easy: 'The app is sure of these. Skim a few, then Confirm all.',
+  ready: 'Confirmed songs waiting to go to Live. All Live file settings for this folder.',
+  problems: 'Failed or damaged songs.' };
+const PEMPTY = { listen: 'All songs scanned. New songs show up here.',
+  answer: 'Nothing to learn here right now.', ready: 'Nothing to export yet. Songs land here after Learn.',
   problems: 'No problems.' };
 // the step the panel shows (Andy 04:03: steps are tabs across the top; the panel is the whole step; opens on the step you're on)
 function pCur() { const ok = PSTEPS.map((p) => p[0]).concat('problems');
@@ -116,7 +116,7 @@ function procRender(force) {
     : cur === 'ready' ? exportHead() + (c.ready || S.tab === 'export' ? procExport() : `<div class="pdesc">${PEMPTY.ready}</div>` + pfoot('<button class="tb go" disabled>Export</button>'))
     : cur === 'problems' ? problemsPanel()
     : `<div class="pdesc">${PEMPTY[cur] || ''}</div>`;
-  const h = S.folder == null ? '<div class="trsub" style="padding:6px 2px">Pick a folder (folder icon, left) to see its steps.</div>'
+  const h = S.folder == null ? '<div class="trsub" style="padding:6px 2px">Pick a folder to see its steps.</div>'
     : `<div class="phead" title="${esc(S.folder || '')}">${NAME[cur] || ''} <span class="phf">· ${esc(folder || 'Music Stems')}</span></div><div class="ptabs" role="tablist" style="display:none">${tabH}</div><div class="pdock"></div><div class="pbody">${body}</div>`;
   const key = h + '|' + JSON.stringify([S.psOpen || {}, S.lhist, S.boardOpen || {}, S.lessonOpen || {}]); if (!force && key === S.procKey) return procAttach(); S.procKey = key;
   const fo = document.activeElement && pr.contains(document.activeElement) && document.activeElement.dataset.xp;  // keep focus on an Export setting while it redraws
@@ -148,7 +148,7 @@ async function procClick(e) {
   if (id === 'plstart') { if (A.inTray) { A.inTray = false; return setDrop(null); } S.startList = startRels(); S.drop = null; return ask('start'); }
   if (id === 'pjobstop') { try { const r = await api('/api/job/stop', {}); if (!r.ok) toast(r.why || 'Nothing to stop.', 4000); } catch (x) { toast(x.message, 4000); } return refreshTray(); }
   if (id === 'ptexport') return ask('export');
-  if (id === 'confirmsure') { const rels = learnSureRels(); if (!rels.length) return; if (!confirm(`Confirm all ${rels.length} song${rels.length === 1 ? '' : 's'} the app is sure of? They don't teach the app (only one-by-one Confirms do).`)) return;
+  if (id === 'confirmsure') { const rels = learnSureRels(); if (!rels.length) return; if (!confirm(`Confirm all ${rels.length} song${rels.length === 1 ? '' : 's'} the app is sure of? (This doesn't teach the app.)`)) return;
     try { await api('/api/confirm-easy', { rels }); toast(`Confirming ${rels.length} song${rels.length === 1 ? '' : 's'} in the background…`, 5000); } catch (x) { toast(x.message, 5000); } return setTimeout(refreshTray, 4000); }
   if (id === 'ptcut') return cutRegions();
   if (id === 'pretry') { const rels = (S.failedRels || []).filter(startable); if (!rels.length) return toast('Nothing to retry.', 2000); S.startList = rels; S.drop = null; return ask('start'); }
@@ -210,16 +210,16 @@ function procExport() {
   return `<div class="xp">
     ${fold('songs', 'Songs', sumSongs, `
     <div class="xrow"><span>Which</span>${seg('settings.export.which', [['all', `All ${all} confirmed`], ['ticked', `Picked only (${nT})`]], g('settings.export.which') || 'all')}</div>
-    <div class="xrow"><span title="Live must be closed: tags go on after the rename (Key, e.g. Key|A#m, and stem type)">Live browser tags</span>${seg('settings.export.live', [['yes', 'On'], ['no', 'Off']], ans.live)}</div>
+    <div class="xrow"><span title="Close Live first. Tags (Key, stem type) go on after the rename.">Live browser tags</span>${seg('settings.export.live', [['yes', 'On'], ['no', 'Off']], ans.live)}</div>
     `)}
     ${fold('clips', 'Clips', sumClips, `
     <div class="xgrid"><span></span><span class="xh">Starts</span><span class="xh">Launch</span>
       ${row('drm', sel('settings.answers.drm', DRM, A.drm || 'drop', 'Where drum clips start'))}
-      ${row('ton', sel('settings.answers.vt', VT, A.vt || 'first', 'Where tonal and vocal clips start (one setting for both)'))}
+      ${row('ton', sel('settings.answers.vt', VT, A.vt || 'first', 'Where tonal and vocal clips start'))}
       ${row('vox', `<span class="xsame">same as ton</span>`)}
       ${row('ful', `<span class="xsame">from its warp</span>`)}
       ${row('fill', `<span class="xsame">on the fill</span>`)}</div>
-    <div class="xsub" title="Overrides the start above for that stem, e.g. drums from Chorus 1">Start at a part instead</div><div class="xtrio">${['drm', 'ton', 'vox'].map((t) => `<label class="xcell">${tc(t)}${sel('settings.answers.from_' + t, PARTS, A['from_' + t] || '')}</label>`).join('')}</div>
+    <div class="xsub" title="Overrides the start above, e.g. drums from Chorus 1">Start at a part instead</div><div class="xtrio">${['drm', 'ton', 'vox'].map((t) => `<label class="xcell">${tc(t)}${sel('settings.answers.from_' + t, PARTS, A['from_' + t] || '')}</label>`).join('')}</div>
     <div class="xrow"><span>Quantize</span>${sel('settings.quant', QUANT, g('settings.quant') || 'Global')}</div>
     `)}
     ${fold('levels', 'Levels', sumLv, `
@@ -227,16 +227,16 @@ function procExport() {
     `)}
     ${fold('lf', 'Loops + fills', sumLf, `
     <div class="xrow"><span>Loop</span>${seg('settings.loopOn', [['On', 'On'], ['Off', 'Off']], g('settings.loopOn') || 'On')}</div>
-    <div class="xrow"><span title="Cuts the fill files (and any part loops) of each song whose fills are checked, before the names change">Cut fills</span>${seg('settings.export.cut', [['yes', 'On'], ['no', 'Off']], ans.cut)}</div>
+    <div class="xrow"><span title="Cuts checked fills and part loops before renaming">Cut fills</span>${seg('settings.export.cut', [['yes', 'On'], ['no', 'Off']], ans.cut)}</div>
     `)}
     ${fold('names', 'Names', sumNames, `<div class="xsub">Names${rels.length && (S.xpPrev || []).length ? ` <span class="xsame">first ${Math.min(3, S.xpPrev.length)} files</span>` : ''}</div>${names}
-    <button class="xlink" data-xpnames title="The naming rule is the same for every folder">Naming rule (every folder) in ⚙ › Names</button>
+    <button class="xlink" data-xpnames title="Same naming for every folder">Naming rule (every folder) in ⚙ › Names</button>
     <div class="trsub">⚙ keeps the finder and grid settings: they change the markers, not the files.</div>`)}</div>`
     + pfoot(`<button class="tb go" id="xpexport" ${run || !rels.length ? 'disabled' : ''}>Export ${rels.length} song${rels.length === 1 ? '' : 's'}</button>`);
 }
 async function xpExport() {
   const rels = xpRels(), ans = xpAnswers(); if (!rels.length) return;
-  if (!confirm(`Export ${rels.length} song${rels.length === 1 ? '' : 's'}? Clip settings are written again, ${ans.cut === 'yes' ? 'fills and loops cut, ' : ''}then the files get their final names${ans.live === 'yes' ? ' and Live tags (close Live first)' : ''}. Undo rename puts every name back.`)) return;
+  if (!confirm(`Export ${rels.length} song${rels.length === 1 ? '' : 's'}? Writes clip settings, ${ans.cut === 'yes' ? 'cuts fills and loops, ' : ''}then renames${ans.live === 'yes' ? ' and tags (close Live first)' : ''}. Undo rename puts names back.`)) return;
   localStorage.setItem('ans-export', JSON.stringify(Object.assign(JSON.parse(localStorage.getItem('ans-export') || '{}'), ans)));
   try { await api('/api/export', { answers: ans, rels }); toast(`Exporting ${rels.length} song${rels.length === 1 ? '' : 's'}…`, 4000); } catch (x) { toast(x.message, 7000); } refreshTray();
 }

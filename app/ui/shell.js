@@ -37,12 +37,12 @@ function shellInit() {
   document.body.classList.add('shell');
   const main = document.querySelector('main');
   const tb = document.createElement('div'); tb.id = 'topbar';
-  tb.innerHTML = `<div id="ttabs" role="tablist" aria-label="Steps">${TABS.map(([k, l]) => `<button class="ttab" data-tab="${k}" role="tab" aria-selected="false"><span class="ttl">${l}</span><b class="tbad"></b><i class="tpl" aria-hidden="true"><i></i></i></button>`).join('')}</div>
-    <div id="tlev"><span class="lvb" id="lvvol"><button class="tb" id="volbtn" aria-label="Volume: click to mute" title="Volume (click: mute)">${ICON.vol}</button><span class="lvpop"><b class="lvv"></b><input type="range" min="0" max="100" orient="vertical" data-shlv="pvVol" aria-label="Volume"></span></span>
+  tb.innerHTML = `<div id="tleft"></div><div id="ttabs" role="tablist" aria-label="Steps">${TABS.map(([k, l]) => `<button class="ttab" data-tab="${k}" role="tab" aria-selected="false"><span class="ttl">${l}</span><b class="tbad"></b><i class="tpl" aria-hidden="true"><i></i></i></button>`).join('')}</div>
+    <div id="tlev"><span id="tright"></span><i class="tdiv" aria-hidden="true"></i><span class="lvb" id="lvvol"><button class="tb" id="volbtn" aria-label="Volume: click to mute" title="Volume (click: mute)">${ICON.vol}</button><span class="lvpop"><b class="lvv"></b><input type="range" min="0" max="100" orient="vertical" data-shlv="pvVol" aria-label="Volume"></span></span>
     <span class="lvb" id="lvmet"><button class="tb" id="metbtn" aria-label="Metronome on or off (K)" aria-pressed="false" title="Metronome (K)">${ICON.met}</button><span class="lvpop"><b class="lvv"></b><input type="range" min="0" max="100" orient="vertical" data-shlv="pvClick" aria-label="Metronome level"></span></span></div>`;
   main.parentElement.insertBefore(tb, main);
   // the path heads the song list (it was moved into the left panel)
-  const cr = $('#crumbs'), lib = $('#lib'); if (cr && lib) lib.prepend(cr);
+  const cr = $('#crumbs'), tl = tb.querySelector('#tleft'); if (cr && tl) tl.append(cr);  // Andy 22:22 Dec 15: one top bar, the path on its left
   // the bottom: one bar, then the tab's panel (Learn shows the waveform instead)
   const tr = $('#track'), bp = document.createElement('section'); bp.id = 'bpanel'; bp.className = 'pane'; bp.setAttribute('aria-label', 'Panel');
   bp.innerHTML = '<div id="ubar" class="ubar"></div><div id="bbody"></div>'; tr.after(bp);
@@ -69,7 +69,7 @@ function wrapHooks() {
   onFilter('libShown', 'shell', 30, (r) => (S.tab === 'home' ? r.filter((d) => isFinished(d.rel)) : r));
   onBefore('renderTray', 'shell', 30, () => { viewSync(); });
   onAfter('renderTray', 'shell', 30, () => { batchTidy(); shellRender();
-    if (S.tab === 'home') { const em = tray.querySelector('.lbody .empty'); if (em && !S.libLoading && !(S.lq || '').trim()) em.textContent = 'No finished songs here yet. Songs show up here once you set them in Learn.'; }
+    if (S.tab === 'home') { const em = tray.querySelector('.lbody .empty'); if (em && !S.libLoading && !(S.lq || '').trim()) em.textContent = 'No finished songs yet. Songs land here once set in Learn.'; }
     // Learn always has a song open (its list is locked while learning): the first one to learn, once the list is in
     if (S.tab === 'learn' && !S.song && !S.libLoading && (S.lib || []).length && S.autoOpenFor !== S.folder) { S.autoOpenFor = S.folder; const first = S.stepTop || (typeof trainNextAfter === 'function' && trainNextAfter(null)) || listRels().find((r) => stepKeyOf(r) === 'answer'); if (first) setTimeout(() => { if (!S.song) { setLibSel(first); openSong(first, false, true); } }, 0); } });
   onAfter('renderTree', 'shell', 30, () => crumbsHome());
@@ -124,13 +124,14 @@ function setTab(k, init) {
   if (!init && S.corner !== 'process') setCorner('process', 'show');
   else if (!init) { if (typeof rlBody === 'function') rlBody(); if (k === 'learn' && typeof rlResume === 'function') setTimeout(rlResume, 0); }
   if (k === 'learn' && !init && !S.song && S.stepTop) openSong(S.stepTop);
-  if (k === 'learn' && S.song) setTimeout(() => { const row = rowEl(S.song); if (row) row.scrollIntoView({ block: 'nearest' }); if (S.full && typeof draw === 'function') draw(); }, 0);
+  if (k === 'learn' && S.song) { const sh = (n) => { const row = rowEl(S.song); if (row) row.scrollIntoView({ block: 'nearest' }); else if (n < 20) setTimeout(() => sh(n + 1), 150); }; setTimeout(() => { sh(0); if (S.full && typeof draw === 'function') draw(); }, 0); }
   shellRender(true);
 }
 function openInLearn(rel) {
   setTab('learn'); setLibSel(rel);
-  const go = () => { const row = rowEl(rel); if (row) row.scrollIntoView({ block: 'center' }); };
-  go(); Promise.resolve(openSong(rel, false, true)).then(go);
+  // the first open after a reload can come before the song list is drawn: try again until its row exists
+  const go = (n = 0) => { if (n && S.song && S.song !== rel) return; const row = rowEl(rel); if (row) row.scrollIntoView({ block: 'center' }); else if (n < 20) setTimeout(() => go(n + 1), 150); };
+  go(); Promise.resolve(openSong(rel, false, true)).then(() => { if (S.song === rel) go(); });
 }
 function topClick(e) {
   const t = e.target.closest('.ttab'); if (t) return setTab(t.dataset.tab);
@@ -205,7 +206,7 @@ function shellRender(force) {
     const bad = b.querySelector('.tbad'), n = k === 'home' ? c.prob : 0; bad.textContent = n || ''; bad.title = n ? `${n} problem${n === 1 ? '' : 's'}` : ''; }
   // status
   const sh = statHtml(); if (S.tstatEl.innerHTML !== sh) S.tstatEl.innerHTML = sh; placeStat();
-  if (S.tab === 'learn' && !S.scores && !S.song) { const em = $('#track > .empty'); if (em) { const dn = learnAllDone(), h = dn ? `<div id="ldone">${doneHtml()}</div>` : 'Click a song in the library to see its waveform.'; if (em.dataset.h !== h) { em.dataset.h = h; em.innerHTML = h; } } }
+  if (S.tab === 'learn' && !S.scores && !S.song) { const em = $('#track > .empty'); if (em) { const dn = learnAllDone(), h = dn ? `<div id="ldone">${doneHtml()}</div>` : 'Click a song to see its waveform.'; if (em.dataset.h !== h) { em.dataset.h = h; em.innerHTML = h; } } }
   if (S.tab === 'learn' && !S.scores) { const hn = $('#rlhint'); if ((!hn || hn.dataset.h === DONE_H) && typeof rlHint === 'function') rlHint(null); return; }
   const ub = $('#ubar'); if (S.tab !== 'learn') { const uh = ubarHtml(); if (ub.dataset.h !== uh) { ub.dataset.h = uh; [...ub.childNodes].forEach((n) => { if (n !== S.tstatEl) n.remove(); }); ub.insertAdjacentHTML('afterbegin', uh); } placeStat(); }
   const body = S.tab === 'home' ? homeHtml() : S.tab === 'export' ? exportHtml() : scoresHtml();
@@ -229,7 +230,7 @@ function homeHtml() {
   const kids = (S.tree || []).filter((f) => f.rel !== cur && (cur ? f.rel.startsWith(cur + '/') : f.rel) && !f.rel.slice(cur ? cur.length + 1 : 0).includes('/'));
   const curName = cur ? cur.split('/').pop() : homeName;
   const col1 = `<div class="hwatch"><span class="mut">${ICON.eye}</span><span class="mut">Watching</span><b title="${esc(home || homeName)}">${esc(homeName)}</b><span style="flex:1"></span><button class="tb" data-sh="pick" title="Pick the folder the app watches, with the Mac's folder picker">Change folder…</button></div>
-    <div class="hnote">New songs dropped in here are scanned by themselves.</div>
+    <div class="hnote">New songs here are scanned by themselves.</div>
     <div class="ch"><span>${esc(curName)} folders</span><span>songs</span></div>
     ${kids.length ? kids.map((f) => { const b = folderBars(f.rel); return `<button class="hfrow" data-open="${esc(f.rel)}" title="Open ${esc(f.name)}"><span class="nm">${esc(f.name)}</span><span class="mut">${b[0].toLocaleString()}</span>${stepBar3(b)}</button>`; }).join('') : `<div class="hnote">No folders inside ${esc(curName)}.</div>`}
     ${cur !== home ? `<button class="tlink" data-open="${esc(home)}">‹ Back to ${esc(homeName)}</button>` : ''}`;
@@ -238,7 +239,7 @@ function homeHtml() {
   const run = S.job && S.job.running, N = g.failed.length + g.damaged.length + g.nobeat.length;
   const grp = (k, title, btn, tip) => !g[k].length ? '' : `<div class="pgrp"><div class="pgh"><b>${title} · ${g[k].length}</b>${btn}</div>${g[k].slice(0, 8).map((r) => `<div class="pgs" data-brel="${esc(r)}" title="Double-click: open in Learn">${esc(shortName(r))}</div>`).join('')}${g[k].length > 8 ? `<div class="pgs mut">+${g[k].length - 8} more</div>` : ''}</div>`;
   const col2 = `<div class="ch bad"><span>Problems${N ? ' ' + N : ''}</span><button class="tlink" data-sh="log" title="What the last scan or export did, line by line">Scan log</button></div>${N ? grp('failed', 'Scan crashed', `<button class="tb" data-sh="retry" ${run ? 'disabled' : ''} title="Scan these songs again">Scan again</button>`)
-    + grp('damaged', 'Damaged file', `<span><button class="tb" data-sh="reveal" title="Show the first one in Finder">Show in Finder</button> <button class="tb" data-sh="damaged" title="A list of the damaged files to find fresh copies of">List</button></span>`)
+    + grp('damaged', 'Damaged file', `<span><button class="tb" data-sh="reveal" title="Show the first one in Finder">Show in Finder</button> <button class="tb" data-sh="damaged" title="Damaged files to replace">List</button></span>`)
     + grp('nobeat', 'No steady beat', `<button class="tb" data-sh="nobeat" title="Open the first one in Learn to check it">Check in Learn</button>`) : '<div class="hnote">No problems here.</div>'}`;
   const sec = [['beat', 'Finding The One', 'the beat finder and what it learned'], ['grid', 'Grid', 'tempo, warp markers, drift'], ['clips', 'Clips', 'where clips start, launch'], ['stems', 'Stems', 'splitting and silent stems'], ['names', 'Names', 'how files are named'], ['folders', 'App-wide', `${(S.settings || {}).par || 2} songs at once, watching`]];
   const col3 = `<div class="ch"><span>${esc(curName)} settings</span></div>${sec.map(([k, l, t]) => `<button class="hset" data-pref="${k}"><b>${l}</b><span class="mut">${esc(t)}</span></button>`).join('')}`;
@@ -291,19 +292,19 @@ async function shAct(k) {
   if (k === 'pause') { try { const r = await api('/api/job/stop', {}); if (!r.ok) toast(r.why || 'Nothing to stop.', 4000); } catch (x) { toast(x.message, 4000); } return refreshTray(); }
   if (k === 'scores') { S.scores = !S.scores; S.lhist = S.scores; if (S.scores && !S.tuning && typeof loadTuning === 'function') loadTuning(); procRender(true); return shellRender(true); }
   if (k === 'export') { const rels = batchGoing(), ans = xpAnswers(); if (!rels.length || run) return;
-    if (!confirm(`Export ${rels.length} song${rels.length === 1 ? '' : 's'}? Clip settings are written again, ${ans.cut === 'yes' ? 'fills and loops cut, ' : ''}then the files get their final names${ans.live === 'yes' ? ' and Live tags (close Live first)' : ''}. Undo rename puts every name back.`)) return;
-    try { await api('/api/export', { answers: ans, rels }); toast(`Exporting ${rels.length} song${rels.length === 1 ? '' : 's'}… they leave the batch as they go out.`, 4000); } catch (x) { toast(x.message, 7000); } return refreshTray(); }
+    if (!confirm(`Export ${rels.length} song${rels.length === 1 ? '' : 's'}? Writes clip settings, ${ans.cut === 'yes' ? 'cuts fills and loops, ' : ''}then renames${ans.live === 'yes' ? ' and tags (close Live first)' : ''}. Undo rename puts names back.`)) return;
+    try { await api('/api/export', { answers: ans, rels }); toast(`Exporting ${rels.length} song${rels.length === 1 ? '' : 's'}… each leaves the batch when done.`, 4000); } catch (x) { toast(x.message, 7000); } return refreshTray(); }
   if (k === 'addall') { S.batch = S.batch.concat(exportRels().filter((r) => !S.batch.includes(r))); saveBatch(); S.namesKey = null; return shellRender(true); }
-  if (k === 'clear') { if (!confirm(`Take all ${S.batch.length} songs out of the batch? (The songs themselves don't change.)`)) return; S.batch = []; saveBatch(); return shellRender(true); }
-  if (k === 'pick') { toast('Pick the folder in the window that just opened on the Mac…', 4000);
-    try { const r = await api('/api/home/pick', {}); if (r.cancelled) return toast('No change.', 1200); S.watch = r; S.watchKey = null; toast(`Watching ${r.home ? r.home.split('/').pop() : 'the whole library'}: new songs dropped in are scanned by themselves.`, 4000); return openFolder(r.home || ''); }
+  if (k === 'clear') { if (!confirm(`Take all ${S.batch.length} songs out of the batch? (Songs don't change.)`)) return; S.batch = []; saveBatch(); return shellRender(true); }
+  if (k === 'pick') { toast('Pick the folder in the Mac window…', 4000);
+    try { const r = await api('/api/home/pick', {}); if (r.cancelled) return toast('No change.', 1200); S.watch = r; S.watchKey = null; toast(`Watching ${r.home ? r.home.split('/').pop() : 'the whole library'}: new songs are scanned by themselves.`, 4000); return openFolder(r.home || ''); }
     catch (x) { return toast(x.message, 5000); } }
   if (k === 'retry') { const rels = (S.lib || []).map((d) => d.rel).filter((r) => songState(trayOf(r)) === 'failed').filter(startable); if (!rels.length) return toast('Nothing to scan again.', 2000); S.startList = rels; S.drop = null; return ask('start'); }
   if (k === 'reveal') { const r = (S.lib || []).map((d) => d.rel).find((x) => songState(trayOf(x)) === 'damaged'); if (!r) return; try { await api('/api/reveal', { rel: r }); } catch (x) { toast(x.message, 4000); } return; }
   if (k === 'toexport') return setTab('export');
   if (k === 'tohome') return setTab('home');
   if (k === 'log') { const l = $('#log'); l.style.display = l.style.display === 'block' ? 'none' : 'block'; l.scrollTop = 1e9; return; }
-  if (k === 'undoexp') { if (run) return toast('Wait for the run to finish first.', 2500); if (!confirm('Put the last export\'s file names back? (Stems, .asd and the (ful) names go back to how they were before it.)')) return;
+  if (k === 'undoexp') { if (run) return toast('Wait for the run to finish first.', 2500); if (!confirm('Undo the last export\'s renames? (Stems, .asd and (ful) names go back.)')) return;
     try { const r = await api('/api/undo-export', {}); toast(`Put back ${r.restored} names.`, 3000); } catch (x) { toast(x.message, 5000); } return refreshTray(); }
   if (k === 'damaged') { location.href = '/api/damaged.csv'; return; }
   if (k === 'nobeat') { const r = (S.lib || []).map((d) => d.rel).find((x) => songState(trayOf(x)) === 'nobeat'); if (r) openInLearn(r); return; }
@@ -318,7 +319,7 @@ function learnAllDone() { if (typeof trainRows !== 'function' || !(S.lib || []).
   if (S.song && !isLocked() && typeof railsOn === 'function' && railsOn() && typeof rlQ === 'function' && rlQ()) return false;  // still asking about this song
   return !(typeof trainNextAfter === 'function' && trainNextAfter(S.song || null)); }  // and Learn has no next song to open
 function doneHtml() { const go = exportRels().length;
-  return `<div class="bq">Everything here is learned</div><div class="bk"><span>${go ? `${go} song${go === 1 ? '' : 's'} ready to export` : 'Nothing waiting to export'}</span><span>New songs show up here once they're scanned</span></div><div class="bf">${go ? '<button class="tb go" data-sh="toexport">Go to Export</button>' : ''}<button class="tb" data-sh="tohome">Home</button><span style="flex:1"></span></div>`; }
+  return `<div class="bq">Everything here is learned</div><div class="bk"><span>${go ? `${go} song${go === 1 ? '' : 's'} ready to export` : 'Nothing waiting to export'}</span><span>New songs show up once scanned</span></div><div class="bf">${go ? '<button class="tb go" data-sh="toexport">Go to Export</button>' : ''}<button class="tb" data-sh="tohome">Home</button><span style="flex:1"></span></div>`; }
 function stepTrail(c) {  // "Start ✓ › Parts 2 of 3 › Drums" (Andy 17:25)
   if (typeof TORDER === 'undefined' || typeof TSTEPS === 'undefined') return c ? `<span class="mut">${c}</span>` : '';
   const cur = S.tstep || 0, ci = TORDER.indexOf(cur), done = (typeof trec === 'function' && S.song ? trec(S.song).done : []) || [];
