@@ -1141,7 +1141,7 @@ function draw() {
   // ruler
   const ru = $('#ruler'); const lstep = rulerStep(W); let html = '';
   for (const b of gridSteps(S.p0, S.p0 + S.span, lstep)) {  // like Live: every number gets the same short dash at its foot
-    if (beatToX(b, W) > W - 56) continue;  // the grid size box (1/8, 1 Bar) sits at the right end: no number under it (Dec 15 cleanup)
+    if (beatToX(b, W) > W - (($('#gridtxt') || {}).offsetWidth || 50) - 30) continue;  /* Dec 15: room for the wider Grid chip */  // the grid size box (1/8, 1 Bar) sits at the right end: no number under it (Dec 15 cleanup)
     html += `<span style="position:absolute;top:1px;left:${beatToX(b, W)}px;padding-left:3px;font-size:11px;line-height:13px;color:#fff;white-space:nowrap"><i style="position:absolute;left:0;bottom:0;height:6px;border-left:1px solid #9a9a9a"></i>${rulerLabel(b, lstep)}</span>`; }
   { const pb = $('#partsband'), cvh = $('#cv'); if (pb && cvh) { pb.style.top = (cvh.offsetTop + WARP_LANE) + 'px'; pb.style.height = Math.max(0, cvh.offsetHeight - WARP_LANE) + 'px'; } }
   { const pb = $('#partsband'); if (pb) { const ps = S.warp ? partsNow() : [], labs = partLabels(ps);  // UI audit item 3: parts under the bar numbers, like Live's locators
