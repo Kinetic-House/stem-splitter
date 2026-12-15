@@ -418,12 +418,29 @@ def onset_snap(y, sr, markers, win=0.03, min_rise=1.5, fixed=()):
     return out, shifts
 
 
+def smooth_beats(times, hit, half=6, min_hits=4):
+    """A steady click that still follows a live drummer (Andy 15:40 Dec 15: one flag per humanised hit made the click
+    wobble). Each beat's time is a straight-line fit over the beats within +-`half` beats, using only the beats with
+    a drum hit when there are at least `min_hits` of them, else every beat (the tracker carries sparse bits)."""
+    t = np.asarray(times, float)
+    h = np.asarray(hit, bool)
+    out = t.copy()
+    for k in range(len(t)):
+        lo, hi = max(0, k - half), min(len(t), k + half + 1)
+        idx = np.arange(lo, hi)
+        use = idx[h[lo:hi]] if h[lo:hi].sum() >= min_hits else idx
+        if len(use) >= 3:
+            a, b = np.polyfit(use.astype(float), t[use], 1)
+            out[k] = a * k + b
+    return out
+
+
 def live_markers(y, sr, beats, t_drop, bar, fixed_one=False, drm=None, win=0.06, min_rise=1.5):
-    """Andy 15:17-15:29 Dec 15 (Live tempo feel): a live drummer's kick and snare are lined up to their nearest beat.
-    The beats are walked along Beat This (regular_beats), so they follow the drummer instead of a straight line.
-    Every beat with a clear drum attack within +-60 ms (never more than under half a 16th) gets a warp marker on
-    that attack; every bar's 1 gets one even without a hit (on the tracker's beat). Beats with no hit in between
-    just follow the markers either side. Returns (markers, n on drum hits)."""
+    """Andy 15:17-15:40 Dec 15 (Live tempo feel): follow a live drummer's slide without a wobbling click. The beats
+    are walked along Beat This (regular_beats); each beat with a clear drum attack within +-60 ms (never more than
+    under half a 16th) takes that attack; then every beat is smoothed over +-6 beats (smooth_beats) and a warp
+    marker goes on every bar's 1. Kick and snare land on their beats give or take the drummer's own feel.
+    Returns (markers, n beats with a drum hit)."""
     rb, kd = fp_mod().regular_beats(beats, t_drop)
     src = y
     if drm is not None:
@@ -434,25 +451,27 @@ def live_markers(y, sr, beats, t_drop, bar, fixed_one=False, drm=None, win=0.06,
         except Exception:  # noqa: BLE001
             src = y
     env, dt = onset_envelope(src, sr)
-    out, hits = [], 0
+    times, hit = [float(x) for x in rb], [False] * len(rb)
     for k in range(len(rb)):
-        b, t = float(k - kd), float(rb[k])
-        one = (k - kd) % bar == 0 or k in (0, len(rb) - 1)
-        if not (b == 0.0 and fixed_one):
-            spb = float(rb[min(k + 1, len(rb) - 1)] - rb[max(k - 1, 0)]) / (2 if 0 < k < len(rb) - 1 else 1)
-            w = min(win, 0.45 * spb / 4)
-            i0, i1 = max(0, int((t - w) / dt)), min(len(env), int((t + w) / dt) + 1)
-            lo, hi = max(0, int((t - spb / 2) / dt)), min(len(env), int((t + spb / 2) / dt))
-            seg = env[i0:i1]
-            if len(seg) > 2 and seg.max() >= min_rise * (np.median(env[lo:hi]) + 1e-9):
-                nt = (i0 + int(np.argmax(seg))) * dt + 512 / sr
-                if abs(nt - t) <= w:
-                    out.append([b, round(nt, 4)])
-                    hits += 1
-                    continue
-        if one:
-            out.append([b, round(t, 4)])
-    return out, hits
+        t = float(rb[k])
+        spb = float(rb[min(k + 1, len(rb) - 1)] - rb[max(k - 1, 0)]) / (2 if 0 < k < len(rb) - 1 else 1)
+        w = min(win, 0.45 * spb / 4)
+        i0, i1 = max(0, int((t - w) / dt)), min(len(env), int((t + w) / dt) + 1)
+        lo, hi = max(0, int((t - spb / 2) / dt)), min(len(env), int((t + spb / 2) / dt))
+        seg = env[i0:i1]
+        if len(seg) > 2 and seg.max() >= min_rise * (np.median(env[lo:hi]) + 1e-9):
+            nt = (i0 + int(np.argmax(seg))) * dt + 512 / sr
+            if abs(nt - t) <= w:
+                times[k], hit[k] = nt, True
+    sm = smooth_beats(times, hit)
+    out = []
+    for k in range(len(rb)):
+        if (k - kd) % bar and k not in (0, len(rb) - 1):
+            continue
+        b = float(k - kd)
+        t = float(rb[k]) if (b == 0.0 and fixed_one) else float(sm[k]) if 0 < k < len(rb) - 1 else float(rb[k])
+        out.append([b, round(t, 4)])
+    return out, int(sum(hit))
 
 
 def regular_markers(y, sr, beats, t_drop, every, drift_mk, fixed_one=False, win=0.02, min_rise=2.0):
@@ -544,7 +563,7 @@ def warp_full(folder, drops_json=None, only=None, half=None, kick_bars=None, why
         live = bool(LIVE_BAR) and not (half is True)
         if live:
             mk, hits = live_markers(y, sr, beats, t_drop, int(LIVE_BAR), fixed_one=key is not None, drm=LIVE_DRM)
-            checks.append(f"Live tempo: kick and snare lined up to their beats ({len(mk)} markers, {hits} on drum hits)")
+            checks.append(f"Live tempo: a smoothed marker on every bar's 1 following the drums ({len(mk)} markers, {hits} beats with a drum hit)")
         kick_mode = bool(kick_bars and any(h.strip().lower() in p.name.lower() for h in kick_bars.split(",")))
         if kick_mode:
             # Heavily swung songs (Andy 23:32, Lucille): a marker on the kick every 4 beats instead of the
