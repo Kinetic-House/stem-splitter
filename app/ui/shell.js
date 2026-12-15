@@ -37,12 +37,12 @@ function shellInit() {
   document.body.classList.add('shell');
   const main = document.querySelector('main');
   const tb = document.createElement('div'); tb.id = 'topbar';
-  tb.innerHTML = `<div id="ttabs" role="tablist" aria-label="Steps">${TABS.map(([k, l]) => `<button class="ttab" data-tab="${k}" role="tab" aria-selected="false"><span class="ttl">${l}</span><b class="tbad"></b><i class="tpl" aria-hidden="true"><i></i></i></button>`).join('')}</div>
-    <div id="tlev"><span class="lvb" id="lvvol"><button class="tb" id="volbtn" aria-label="Volume: click to mute" title="Volume (click: mute)">${ICON.vol}</button><span class="lvpop"><b class="lvv"></b><input type="range" min="0" max="100" orient="vertical" data-shlv="pvVol" aria-label="Volume"></span></span>
+  tb.innerHTML = `<div id="tleft"></div><div id="ttabs" role="tablist" aria-label="Steps">${TABS.map(([k, l]) => `<button class="ttab" data-tab="${k}" role="tab" aria-selected="false"><span class="ttl">${l}</span><b class="tbad"></b><i class="tpl" aria-hidden="true"><i></i></i></button>`).join('')}</div>
+    <div id="tlev"><span id="tright"></span><i class="tdiv" aria-hidden="true"></i><span class="lvb" id="lvvol"><button class="tb" id="volbtn" aria-label="Volume: click to mute" title="Volume (click: mute)">${ICON.vol}</button><span class="lvpop"><b class="lvv"></b><input type="range" min="0" max="100" orient="vertical" data-shlv="pvVol" aria-label="Volume"></span></span>
     <span class="lvb" id="lvmet"><button class="tb" id="metbtn" aria-label="Metronome on or off (K)" aria-pressed="false" title="Metronome (K)">${ICON.met}</button><span class="lvpop"><b class="lvv"></b><input type="range" min="0" max="100" orient="vertical" data-shlv="pvClick" aria-label="Metronome level"></span></span></div>`;
   main.parentElement.insertBefore(tb, main);
   // the path heads the song list (it was moved into the left panel)
-  const cr = $('#crumbs'), lib = $('#lib'); if (cr && lib) lib.prepend(cr);
+  const cr = $('#crumbs'), tl = tb.querySelector('#tleft'); if (cr && tl) tl.append(cr);  // Andy 22:22 Dec 15: one top bar, the path on its left
   // the bottom: one bar, then the tab's panel (Learn shows the waveform instead)
   const tr = $('#track'), bp = document.createElement('section'); bp.id = 'bpanel'; bp.className = 'pane'; bp.setAttribute('aria-label', 'Panel');
   bp.innerHTML = '<div id="ubar" class="ubar"></div><div id="bbody"></div>'; tr.after(bp);

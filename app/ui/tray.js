@@ -218,6 +218,7 @@ function renderTray() {
   const nb = tray.querySelector('.lbody'); if (nb) nb.scrollTop = top;
   /* Andy 03:37: Settings lives in the learn tray now */
   const ls = tray.querySelector('#lsslot'); if (ls) ls.replaceWith(SEARCH);
+  topBarMerge();
   { const tb = tray.querySelector('#tbar'), lt = tb && tb.querySelector('.ltabs'); for (const c of ['tight', 'tighter']) { if (lt && lt.scrollWidth > lt.clientWidth + 4) tb.classList.add(c); } }  // tabs never hide: squeeze the row before it would scroll
   if (lsFocus) { lsq.focus(); try { lsq.setSelectionRange(lsSel[0], lsSel[1]); } catch (x) {} } // typing survives the redraw
   const lc = tray.querySelector('#lsclear'); if (lc) lc.onclick = () => SEARCH.querySelector('#lsx').click();
@@ -415,10 +416,18 @@ function lessonList(T, curTk) { // ADR 0082 item 9: every lesson in the folder, 
   const ty = (k) => START_TYPES[k.split(':')[0]] || String(T[k].label).split(' · ')[0].replace(/ songs?$/i, '');
   return `<div class="trlab">${left} lesson${left === 1 ? '' : 's'} left</div>` + ks.map((k) => { const y = T[k], got = Math.max(0, Math.min(per, (y.answered || 0) - ((y.next_at || per) - per)));
     return `<div class="trpick" style="${k === curTk ? 'color:#eee' : 'color:#888'}">${done(y) ? '✓' : k === curTk ? '▸' : '&nbsp;&nbsp;'} ${esc(tp(k))} · ${esc(ty(k).toLowerCase())}${done(y) ? '' : ` <span class="mut">${got} of ${per}</span>`}</div>`; }).join(''); }
+// Andy 22:16-22:34 Dec 15: ONE top bar. The library bar's pieces join the top bar's right side (notes that apply, search,
+// ⋯); the song count + size is the empty search box's hint ("Search 479 songs · 65.2 GB").
+function topBarMerge() { const tb = tray.querySelector('#tbar'), tr = $('#tright'); if (!tb || !tr) return;
+  const notes = [...tb.children].filter((el) => el.classList.contains('mut') && el.textContent.trim());
+  tr.replaceChildren(...notes, SEARCH, tb.querySelector('#moretools')); tb.classList.add('merged');
+  const ls = libSize(), q = SEARCH.querySelector('input'); q.placeholder = ls ? 'Search ' + ls : 'Search…'; SEARCH.title = ls; }
+document.addEventListener('click', (e) => { const b = e.target.closest('#tright button'); if (!b) return;
+  if (b.id === 'untick') { S.ticked.clear(); S.trayKey = null; renderTray(); } else if (b.id === 'moretools') moreTools(b); });
 function libSize() { const lib = S.lib || [], b = S.libBytes; if (S.folder == null || !lib.length) return '';
   const size = b == null ? '' : b >= 1e12 ? (b / 1e12).toFixed(2) + ' TB' : b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : Math.max(1, Math.round(b / 1e6)) + ' MB';
   return `${lib.length.toLocaleString()} song${lib.length === 1 ? '' : 's'}${size ? ' · ' + size : ''}`; } // Andy 03:44: library header, centre
-function idleLine() { const e = $('#libsize'); if (e) e.textContent = libSize(); return ''; } // ADR 0081: the folder status and what to answer next live in the learn tray
+function idleLine() { const e = $('#libsize'); if (e) e.textContent = libSize(); const q = $('#lsq'), ls = libSize(); if (q) q.placeholder = ls ? 'Search ' + ls : 'Search…'; return ''; } // ADR 0081: the folder status and what to answer next live in the learn tray
 function renderJob() {
   const j = S.job || {};
   const pct = j.total ? Math.round(100 * j.done / j.total) : 0;
@@ -691,7 +700,7 @@ function listenHtml(lib, run) {
 }
 function learnTray() {
   const o = $('#fixtray'), col = $('#traycol'); if (!o) return;
-  if (col) { col.classList.toggle('open', dropOpen()); const tb = tray.querySelector('#tbar') || tray; if (dropOpen() && tb) { const r = tb.getBoundingClientRect(); col.style.top = Math.round(r.bottom + 4) + 'px'; col.style.right = Math.max(8, Math.round(innerWidth - r.right + 8)) + 'px'; col.style.maxHeight = Math.max(240, innerHeight - r.bottom - 20) + 'px'; } }
+  if (col) { col.classList.toggle('open', dropOpen()); const tb = (tray.querySelector('#tbar:not(.merged)') || $('#topbar') || tray); if (dropOpen() && tb) { const r = tb.getBoundingClientRect(); col.style.top = Math.round(r.bottom + 4) + 'px'; col.style.right = Math.max(8, Math.round(innerWidth - r.right + 8)) + 'px'; col.style.maxHeight = Math.max(240, innerHeight - r.bottom - 20) + 'px'; } }
   if (S.fixOpen) return;
   if (A.inTray && A.mode === 'start' && $('#trask')) return;  // the before-run questions are on screen: don't redraw under them
   if (!dropOpen()) { if (o.innerHTML) { o.innerHTML = ''; S.learnKey = null; } return; }
