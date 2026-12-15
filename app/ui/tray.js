@@ -104,7 +104,7 @@ const pileWhy = (x) => oneTxt((x.pile_why && x.pile_why.length ? x.pile_why : x.
 // Andy 04:37 (tapped): each step's own order, the songs most useful to check or learn on top. A column sort is only a view;
 // clicking the step again puts this order back, and "next song" after a Confirm follows it.
 function stepOrder(k, rows, lib) {
-  if (k === 'answer' && typeof trainRows === 'function') { const t = trainRows(lib, S.tsub === 'open' ? 'open' : 'todo'), ts = new Set(t); return t.concat(rows.filter((d) => !ts.has(d))); }
+  if (k === 'answer' && typeof trainRows === 'function') { const t = trainRows(lib, ['open', 'bulk'].includes(S.tsub) ? S.tsub : 'todo'), ts = new Set(t.map((d) => d.rel)); return t.concat(rows.filter((d) => !ts.has(d.rel))); }
   if (k === 'listen') { const by = {}, out = []; for (const d of rows) { const f = d.rel.split('/').slice(0, -1).join('/'); (by[f] = by[f] || []).push(d); }  // the kind of song isn't known before listening:
     const fs = Object.values(by); for (let i = 0; out.length < rows.length; i++) for (const a of fs) if (a[i]) out.push(a[i]); return out; }  // take turns across subfolders so every genre gets heard early
   if (k === 'ready') return rows.map((d, i) => [d, i]).sort((a, b) => ((trayOf(a[0].rel) || {}).reviewed_at || 0) - ((trayOf(b[0].rel) || {}).reviewed_at || 0) || a[1] - b[1]).map((p) => p[0]);  // oldest confirmed first
@@ -129,7 +129,7 @@ function renderTray() {
   // step turns the panel (S.lfilter) but leaves the library's order alone, it only highlights the row
   if (!S.lorder || (S.lorder !== F && ['fix', 'auto'].includes(F))) S.lorder = F; const O = ['fix', 'auto'].includes(F) ? F : S.lorder;
   const inStep = (d) => O === 'fix' ? !!(S.fixMap && S.fixMap[d.rel]) : O === 'auto' ? !!(trayOf(d.rel) || {}).auto : O !== 'all' && SK[d.rel] === O;
-  let topR = stepOrder(O, lib.filter(inStep), lib), rest = lib.filter((d) => !inStep(d));
+  let topR = stepOrder(O, lib.filter(inStep), lib); const topS = new Set(topR.map((d) => d.rel)); let rest = lib.filter((d) => !topS.has(d.rel));  // Learn's Confirm tab brings confirmed songs up too
   S.inStep = new Set(topR.map((d) => d.rel)); S.stepTop = topR.length ? topR[0].rel : null;
   let rows = topR.concat(rest);
   const pileRank = (d) => { const x = trayOf(d.rel), p = pileOf(x); return p === 'hard' ? 0 : p === 'check' ? 1 : p === 'easy' ? 2 : x && x.reviewed ? 3 : 4; };  // Andy 2026-12-12 11:19: sort by pile

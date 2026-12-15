@@ -2892,7 +2892,7 @@ def easy_redo(prefix: str = "", dry: bool = False, undo: str | None = None) -> d
             and x.get("pile") in (None, "easy") and not x.get("flags")
             and (x.get("bulk") or x["rel"] not in ans)]
     if dry:
-        return {"n": len(rels)}
+        return {"n": len(rels), "rels": rels}  # the Learn panel's Confirm tab lists them (Andy 06:32 Dec 15)
     stamp = time.strftime("%Y%m%d-%H%M%S")
     udir.mkdir(parents=True, exist_ok=True)
     _write(udir / f"{stamp}.json", rels)

@@ -41,6 +41,7 @@ async function trainLoad() { if (!S.folder) return; if (!S.tuning && typeof load
 // ---------- the song list: unsure songs + the ones he added, taking turns across kinds of song, least sure first ----------
 function trainRows(lib, sub = S.tsub) {
   const T = (S.train && S.train.songs) || {}, open = sub === 'open';
+  if (sub === 'bulk') { const B = S.bulkSet || new Set(); return lib.filter((d) => B.has(d.rel)); }  // Andy 06:32: Confirm tab = songs passed with Confirm all
   const pick = lib.filter((d) => { const r = T[d.rel] || {}; if (open) return !!r.left_open; if (r.left_open) return false; const x = trayOf(d.rel); if (r.confirmed_at && !(x && (x.fills_open || x.loops_open))) return false; return stepKeyOf(d.rel) === 'answer'; });  // Andy 2026-12-15: Check types, Fills, Loops fold in
   const ix = Object.fromEntries(((S.qs && S.qs.order) || []).map((r, i) => [r, i])), by = {};
   for (const d of pick) { const k = kindOf(trayOf(d.rel)); (by[k] = by[k] || []).push(d); }
@@ -68,10 +69,11 @@ function trainAfterTray() {
   if (!S.train) { trainLoad().then(() => { S.trayKey = null; renderTray(); }); }
   const T = (S.train && S.train.songs) || {}, nOpen = (S.lib || []).filter((d) => (T[d.rel] || {}).left_open).length, nTodo = trainRows(S.lib || [], 'todo').length;
   // (Andy 2026-12-15 03:34) one Step column now says "Train n/4"; the per-step dot columns are gone
-  S.tcounts = [nTodo, nOpen];  // Andy 00:14: one bar; the To train / Left open switch lives at the top of the panel
+  if (S.bulkFor !== S.folder && S.folder) { S.bulkFor = S.folder; api('/api/easy-redo', { prefix: qPrefix(), dry: true }).then((d) => { S.bulkSet = new Set(d.rels || []); S.trayKey = null; renderTray(); }).catch(() => { S.bulkFor = null; }); }
+  S.tcounts = [nTodo, nOpen, S.bulkSet ? S.bulkSet.size : 0];  // Andy 00:14: one bar; the To train / Left open switch lives at the top of the panel
   trainPanel();
 }
-document.addEventListener('click', (e) => { const b = e.target.closest('[data-tsub]'); if (b) { S.tsub = b.dataset.tsub; S.trayKey = null; renderTray(); return; } });
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-tsub]'); if (b) { S.tsub = b.dataset.tsub; S.lorder = 'answer'; S.lsort = null; S.trayKey = null; renderTray(); return; } /* the picked list sorts to the top of the library */ });
 
 // ---------- the pipeline panel (full height on the right, Andy 23:34-23:35) ----------
 function tpanelEl() { let p = S.tpEl || $('#trainpanel'); if (!p) { S.tpEl = null; p = document.createElement('aside'); p.id = 'trainpanel'; p.setAttribute('aria-label', 'Training'); (($('#proc') && $('#proc').querySelector('.ptslot')) || document.body).appendChild(p); S.tpEl = p; p.addEventListener('click', trainPanelClick); p.addEventListener('change', trainPanelChange); } return p; }
@@ -103,7 +105,7 @@ function drumsPanel() {
     <div class="tbtns"><button class="tb" data-ta="loopprev" title="Move the loop a bar earlier">◀ bar</button><button class="tb" data-ta="loopnext" title="Move the loop a bar later">bar ▶</button><button class="tb" data-ta="useguess" title="Copy the app's guess into the rows again (the grid starts with it)">Use guess</button><button class="tb" data-ta="nodrums" title="This song has no drums: skip this step">No drums</button></div>
     <div class="thint">Pick a step (click a box or the waveform), then 1 kick · 2 snare · 3 clap · 4 other · 5 hat · ← → next step. Click a box: hit on/off · double-click: accent · drag along a row: paint · Shift+drag: select, right-click for triplets</div></div>`;
 }
-function listSwitch() { const [n, o] = S.tcounts || [0, 0]; return `<div class="tlists tline1" role="group" aria-label="Learn lists"><button class="tb ${S.tsub !== 'open' ? 'on' : ''}" data-tsub="todo" title="Songs to learn: first of each kind, then the most lines to check; songs the app is sure of at the bottom">To learn ${n}</button><button class="tb ${S.tsub === 'open' ? 'on' : ''}" data-tsub="open" title="Songs you left open (answers kept)">Left open ${o}</button></div>`; }
+function listSwitch() { const [n, o, c] = S.tcounts || [0, 0, 0]; return `<div class="tlists tline1" role="group" aria-label="Learn lists"><button class="tb ${S.tsub === 'bulk' ? 'on' : ''}" data-tsub="bulk" title="Songs you passed with Confirm all (they didn't teach the app). Bring them back to check one by one.">Confirm ${c}</button><button class="tb ${S.tsub !== 'open' && S.tsub !== 'bulk' ? 'on' : ''}" data-tsub="todo" title="Songs to learn: first of each kind, then the most lines to check; songs the app is sure of at the bottom">Learn ${n}</button><button class="tb ${S.tsub === 'open' ? 'on' : ''}" data-tsub="open" title="Songs you left open (answers kept)">Open ${o}</button></div>${S.tsub === 'bulk' ? `<div class="ptools" style="margin:4px 0 6px"><button class="tb ${c ? 'go' : ''}" id="easyredo" ${c && !(S.job && S.job.running) ? '' : 'disabled'} title="These songs come back (unlocked) into Learn, so you can check them one by one. Undo after.">↺ Bring back ${c} Confirm-all song${c === 1 ? '' : 's'}</button></div>` : ''}`; }
 function trainPanel() {
   if (!trainOn()) return; const p = tpanelEl(), rel = S.song, ok = !!(S.info && S.infoRel === rel), r = trec(rel);
   if (!rel || !ok) { p.innerHTML = `${listSwitch()}<div class="tph"><b>Learn</b></div><div class="thint" style="padding:10px">${rel ? 'Opening ' + esc(rel.split('/').pop().replace(/\.[^.]+$/, '')) + '…' : '<button class="tb go" data-ta="opennext" style="margin:0 0 8px">Open the next song</button><br>'}${rel ? '' : 'Each song goes through Start, Parts and Fills (Drums when the app asks). Lines the app is sure of come pre-ticked. Enter goes to the next step, Shift+Enter back.'}</div><div class="tpipes">${TORDER.map((i, pos) => `<div class="tpipe later"><div class="tstep later"><span class="tsn">${pos + 1}</span><span class="tsl">${TSTEPS[i][1]}</span></div>${typeof pSureBar === 'function' ? `<div class="tsure">${pSureBar(i)}</div>${pSureRows(i)}` : ''}</div>`).join('')}</div>${scoreHtml()}`; return; }
