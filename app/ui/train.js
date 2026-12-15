@@ -180,7 +180,11 @@ function tStepGuess(d) { const gs = tAllGuesses(); if (!gs.length) return toast(
   const c = S.tgCur ? S.tgCur.t : (S.cursor != null ? secAt(S.cursor) : -1); let f = d > 0 ? gs.find((g) => g.t > c + 0.01) : gs.slice().reverse().find((g) => g.t < c - 0.01); if (!f) f = d > 0 ? gs[0] : gs[gs.length - 1]; tHear(f); }
 function tTakeCur() { const gs = tAllGuesses(), f = S.tgCur && gs.find((g) => g.k === S.tgCur.k && Math.abs(g.t - S.tgCur.t) < 0.01); if (!f) return toast('Pick an app guess first with [ or ] (or click a dashed flag).', 2500); S.tgCur = null; tTake(f); toast(`Took ${tGuessName(f)}`, 1500); }
 function tTake(f) { if (!f || isLocked()) return isLocked() && toast('This song is locked. Unlock it (L) first.');
-  if (f.k === 'drop') { { let d = beatAt(f.t); if (Math.abs(d - Math.round(d)) < 0.05) d = Math.round(d); renumberFrom(d); }  /* Andy 01:27 Dec 15: parts etc. stay put in the audio */ S.edit.drop = f.t; S.edit.regrid = true; S.dirty = true; S.cursor = null; autoGrid().then(() => { S.cursor = 0; S.sel = 'drop'; draw(); updateHdr(); trainPanel(); }); ttick('one'); }
+  if (f.k === 'drop') {  /* Andy 01:52 Dec 15: same as the app's Set The One: a warp marker at that spot becomes The One (its black flag shows at once); parts stay put */
+    const t = +f.t, b = Math.round(beatAt(t) * 1000) / 1000; let k = S.warp.findIndex((m) => Math.abs(m[1] - t) < 0.002);
+    if (k < 0) { S.warp = S.warp.concat([[b, t]]).sort((a, c) => a[0] - c[0]); k = S.warp.findIndex((m) => m[1] === t); }
+    if (S.warp[k][0] !== 0) set111(k); else { S.edit.drop = t; S.edit.markers = true; S.dirty = true; }
+    S.cursor = 0; S.sel = 'w' + S.warp.findIndex((m) => m[0] === 0); draw(); updateHdr(); trainPanel(); ttick('one'); }
   else if (f.k === 'pickup') { S.edit.pickup_time = +f.t.toFixed(4); S.dirty = true; ttick('pickup'); }
   else if (f.k === 'intro') { const b = Math.round(beatAt(f.t)), ps = partsNow().filter((p) => p.name !== 'Intro'); setParts([{ b, name: 'Intro' }].concat(ps)); ttick('intro'); }
   else if (f.k === 'part') { const ps = partsNow().filter((p) => Math.abs(p.b - f.b) >= 0.3); setParts(ps.concat([{ b: f.b, name: f.name, by: 'andy' }]).sort((a, c) => a.b - c.b)); ttick('starts'); }
