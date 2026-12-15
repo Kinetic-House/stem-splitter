@@ -135,7 +135,7 @@ async function trainPanelClick(e) {
   const a = e.target.closest('[data-ta]'); if (!a) return; const k = a.dataset.ta, g = S.tgroove;
   if (k === 'opennext') { const nx = trainNextAfter(null); if (nx) openSong(nx, false, true); else toast('No songs to learn in this folder.', 3000); return; }
   if (k === 'jointiny') return tJoinTiny();
-  if (k === 'next') return trainEnter(); if (k === 'confirm') return trainConfirm(); if (k === 'leave') return trainLeave();
+  if (k === 'next') return trainEnter(true); if (k === 'confirm') return trainConfirm(); if (k === 'leave') return trainLeave();
   if (k === 'loopprev' || k === 'loopnext') { g.start_bar = (g.start_bar || 0) + (k === 'loopnext' ? 1 : -1); S.tgDirty = true; tZoom(1); tDrumGuess(); return trainPanel(); }
   if (k === 'useguess') { if (!S.tgGuess) return toast('No guess from this source for this song.'); undoGroove(); for (const [r] of TROWS) g.rows[r] = S.tgGuess[r].slice(); S.tgDirty = true; renderDrums(); TROWS.forEach(([r]) => ttick(r)); return; }
   if (k === 'take') return tRecTake();
@@ -168,7 +168,9 @@ async function tRedo() { const rel = S.song, sig = tSig(); if (!rel || sig == nu
   S.pred = Object.assign({}, S.pred && S.pred.rel === rel ? S.pred : {}, { rel }, r.fills ? { fills: r.fills } : {}); said.push('fills');
   const g = S.tgroove; if (g && g.auto_start && (!S.tgAuto || JSON.stringify(TROWS.map(([q]) => g.rows[q])) === S.tgAuto || TROWS.every(([q]) => (g.rows[q] || []).every((b) => !/[12]/.test(b))))) { g.start_bar = null; said.push('drum loop'); }
   tDrumGuess(); S.tRedoSig = tSig(); draw(); toast('Updated from your answers: ' + said.join(', '), 2200); }
-async function trainEnter() { if (!S.song) return; const i = S.tstep || 0; if (tNext(i) == null) return trainConfirm();
+async function trainEnter(btn) { if (!S.song) return; const i = S.tstep || 0;
+  /* Andy 08:51 Dec 15: the Next step button never moves to another song: if the steps left changed since the panel was drawn, it just shows Confirm */
+  if (tNext(i) == null) { if (btn) { trainPanel(); return toast('That was the last step. Press Confirm when you\'re happy.', 2500); } return trainConfirm(); }
   if (i === 1) { if (!(await saveGroove())) return; }
   /* Andy 07:44 Dec 15: Enter saves this step's edits on the song (not a Confirm: no padlock, no scoring) */ if (S.dirty && !isLocked()) { const rel = S.song; if (!(await saveSong(true, false, false, true))) return; if (S.song !== rel) return; toast('Saved', 700); }
   const r = trec(S.song); r.done[i] = true; trecSet(S.song, { done: r.done }); const n = tNext(i); if (tSkip(1)) r.done[1] = true; api('/api/train/step', { rel: S.song, step: i, done: true, at: n }).catch(() => {});
@@ -404,8 +406,8 @@ async function trainOpened(rel) {
   for (let i = 0; i < 100 && !(S.song === rel && S.info && S.infoRel === rel && S.full); i++) await new Promise((r) => setTimeout(r, 100));
   if (S.song !== rel || !S.info) return; if (!S.train) await trainLoad();
   S.tstep = trec(rel).step || 0; if (tSkip(S.tstep)) S.tstep = TORDER.find((j) => !tSkip(j)) ?? 0; S.tRedoSig = null; await tLoadGuess(rel); if (S.song !== rel) return; tPrepGroove(rel); tDrumGuess(); tNeedDrums(rel); S.tRedoSig = tSig();
-  const lab = (S.tg && S.tg.lab && S.tg.lab.one) || null; // an imported lab pick (Andy 23:25) is already placed: one Enter keeps it
-  if (lab && !isLocked() && Math.abs(lab.t - ((S.info.mark || {}).drop ?? dropTime())) > 0.05 && !(S.edit && S.edit.drop != null)) { S.edit.drop = +lab.t; S.edit.regrid = true; S.dirty = true; S.cursor = null; await autoGrid(); S.sel = 'drop'; toast(`Your lab pick for The One is placed (${lab.t.toFixed(2)} s). Enter keeps it.`, 4000); }
+  const lab = (S.tg && S.tg.lab && S.tg.lab.one) || null; // (Dec 15: only on a song he hasn't answered: Drift's old pick kept replacing his One) an imported lab pick (Andy 23:25) is already placed: one Enter keeps it
+  if (lab && !isLocked() && !trec(rel).done[0] && !(S.info.mark || {}).confirmed && !(S.info.mark || {}).reviewed_at && Math.abs(lab.t - ((S.info.mark || {}).drop ?? dropTime())) > 0.05 && !(S.edit && S.edit.drop != null)) { S.edit.drop = +lab.t; S.edit.regrid = true; S.dirty = true; S.cursor = null; await autoGrid(); S.sel = 'drop'; toast(`Your lab pick for The One is placed (${lab.t.toFixed(2)} s). Enter keeps it.`, 4000); }
   trainGo(S.tstep);
 }
 addEventListener('DOMContentLoaded', trainInit);

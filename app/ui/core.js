@@ -130,12 +130,22 @@ function partEdgeAt(e) { const el = e.target.closest('.pt'); if (!el || e.target
   const k = e.clientX - r.left < 6 ? i : r.right - e.clientX < 6 ? i + 1 : -1; return k >= 0 && ps[k] && Math.abs(ps[k].b) > 0.01 ? k : -1; }
 function onPartsHover(e) { if (e.buttons) return; e.currentTarget.style.cursor = S.warp && partEdgeAt(e) >= 0 ? 'ew-resize' : ''; }
 function onPartsDown(e) { if (e.button !== 0 || !S.warp || S.locked) return; const ed = e.target.closest('.pedge'), i = ed ? +ed.dataset.pi : partEdgeAt(e); if (i < 0) return partBodyDrag(e);
+  if (i >= partsNow().length) return lastEdgeDrag(e);
   const host = e.currentTarget, ps0 = partsNow(), lo = i > 0 ? ps0[i - 1].b : -1e9, hi = i + 1 < ps0.length ? ps0[i + 1].b : Infinity, lab = partLabels(ps0)[i];
   e.preventDefault(); e.stopPropagation(); host.setPointerCapture(e.pointerId); let moved = false, nb = ps0[i].b;
   const mv = (m) => { if (!moved && Math.abs(m.clientX - e.clientX) < 3) return; if (!moved) { partUndo(); moved = true; } else creepDrag(m, mv); S.ptDragAt = Date.now();
     const raw = xToBeat(m.clientX, host), free = m.metaKey || m.ctrlKey || (lab === 'Intro' && m.altKey), b = free ? Math.round(raw * 1000) / 1000 : ps0[i].name === 'Intro' ? Math.round(raw * 2) / 2 : snapGrid(raw);  // Andy 02:45 Dec 15: the Intro locks to a beat or &, ⌥ = fine if (b <= lo + 0.01 || b >= hi - 0.01 || Math.abs(b - nb) < 0.001) return;
     nb = b; const ps = partsNow(); setParts(ps.map((p, j) => (j === i ? { ...p, b, by: 'andy' } : p))); S.sel = 'part'; S.selPart = i; draw(); updateHdr(); };
   const up = () => { host.removeEventListener('pointermove', mv); host.removeEventListener('pointerup', up); if (moved) { S.ptDragAt = Date.now(); toast(`${lab} now starts at ${fmtBeat(nb)}`, 1200); } };
+  host.addEventListener('pointermove', mv); host.addEventListener('pointerup', up); }
+/* Andy 08:53 Dec 15: drag the last part's right edge: a blank space starts there (what's after it doesn't count, like any blank);
+   dragged back to the end of the sound, the blank goes again */
+function lastEdgeDrag(e) { const host = e.currentTarget, ps0 = partsNow().filter((p) => p.name || p !== partsNow()[partsNow().length - 1]), last = ps0[ps0.length - 1], sb = soundBeats(), endB = sb ? sb[3] : Infinity;
+  e.preventDefault(); e.stopPropagation(); host.setPointerCapture(e.pointerId); let moved = false, nb = null;
+  const mv = (m) => { if (!moved && Math.abs(m.clientX - e.clientX) < 3) return; if (!moved) { partUndo(); moved = true; } S.ptDragAt = Date.now();
+    const b = snapGrid(xToBeat(m.clientX, host)); if (!last || b <= last.b + 0.01 || b === nb) return; nb = b;
+    setParts(b >= endB - 0.25 ? ps0 : ps0.concat([{ b, name: '', by: 'andy' }])); S.sel = 'part'; S.selPart = ps0.length - 1; draw(); updateHdr(); };
+  const up = () => { host.removeEventListener('pointermove', mv); host.removeEventListener('pointerup', up); if (moved && nb != null) { S.ptDragAt = Date.now(); toast(nb >= endB - 0.25 ? `${partLabels(ps0)[ps0.length - 1]} runs to the end` : `${partLabels(ps0)[ps0.length - 1]} now ends at ${fmtBeat(nb)}`, 1200); } };
   host.addEventListener('pointermove', mv); host.addEventListener('pointerup', up); }
 // Andy 01:29-01:31: drag any part block onto another space. The spaces keep their starts and lengths; only names move.
 // Onto a blank: the part moves there and leaves a blank. Onto another part: the two swap. ⌥ copies instead (the dragged part stays).
