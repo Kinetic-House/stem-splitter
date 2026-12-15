@@ -243,6 +243,8 @@ class H(BaseHTTPRequestHandler):
                     self._json(train.no_drums(body["rel"], bool(body.get("on", True))))
                 elif act == "import":
                     self._json(train.import_lab(body.get("files")))
+                elif act == "redo":  # Andy 02:03 Dec 15: later steps' guesses follow his earlier answers
+                    self._json(train.redo(body["rel"], body))
                 else:
                     self.send_error(404)
             elif u.path == "/api/song/version/use":  # ADR 0089: Use this version

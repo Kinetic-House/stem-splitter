@@ -251,6 +251,54 @@ def guess(rel: str, source: str = "adtof", drums: bool = False) -> dict:
     return out
 
 
+def redo(rel: str, a: dict) -> dict:
+    """Andy 02:03 Dec 15: "make the analysation adjust as we go through steps so the ones that depend on the previous
+    step get fixed". Works out again, from HIS answers so far (not saved yet), every guess a later step leans on:
+    parts from his One + Intro; loop1/loop2 from his parts (else the parts guess); fills from his One, Pickup and
+    part starts. a = {drop: s, intro: s|None, pickup: s|None, parts: [{b, t, name}] (his, may be empty)}.
+    Nothing is saved. Parts and loops come back in beats from his One (bars counted straight from it)."""
+    song = E.rel_to_path(rel)
+    out = {"parts": None, "secA": None, "secB": None, "fills": None, "why": []}
+    drop = a.get("drop")
+    if drop is None:
+        out["why"].append("no One yet")
+        return out
+    drop = float(drop)
+    intro = float(a["intro"]) if a.get("intro") is not None else None
+    pickup = float(a["pickup"]) if a.get("pickup") is not None else None
+    try:
+        b, d, _ = E.beats_for(song)
+    except Exception as e:  # noqa: BLE001
+        out["why"].append(f"beats: {e}")
+        return out
+    N = E.bar_len(song)
+    import parts as PT
+    try:
+        P = PT.find(song, b, drop, intro_t=intro)
+        out["parts"] = [{"b": float(p["rel_bar"] * N), "name": p["name"]} for p in P]
+    except Exception as e:  # noqa: BLE001
+        out["why"].append(f"parts: {e}")
+    his = [{"b": float(p["b"]), "name": p.get("name") or "Verse"} for p in (a.get("parts") or []) if p.get("b") is not None]
+    use = his or out["parts"] or []
+    try:
+        bars = max(1, int(E.settings(song.parent).get("sectionBars", 8) or 8))
+        ka, kb = PT.loops_from_parts(song, b, drop, use, bars) if use else (None, None)
+        if ka is not None:
+            out["secA"] = [float(ka), float(ka) + N * bars]
+        if kb is not None:
+            out["secB"] = [float(kb), float(kb) + N * bars]
+    except Exception as e:  # noqa: BLE001
+        out["why"].append(f"loops: {e}")
+    if E.stem_path(song, "drm"):
+        try:
+            import fills as FL
+            starts = [float(p["t"]) for p in (a.get("parts") or []) if p.get("t") is not None and float(p["t"]) > drop + 0.05] or None
+            out["fills"] = FL.find(song, b, d, drop, pickup_t=pickup, part_starts=starts)
+        except Exception as e:  # noqa: BLE001
+            out["why"].append(f"fills: {e}")
+    return out
+
+
 # ---------- score: the app's guess vs his answer, on the songs he trained ----------
 def score(songs: dict) -> dict:
     tol = 0.15

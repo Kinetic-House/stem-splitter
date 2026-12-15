@@ -115,8 +115,22 @@ async function trainGo(i) {
   S.tstep = i; trecSet(S.song, { step: i }); api('/api/train/step', { rel: S.song, step: i }).catch(() => {}); S.selRange = null;
   if (i === 1 && typeof S.info.stems !== 'undefined' && S.stemAudio && S.stemAudio.drm) { S.clip = 'drm'; renderStemCol(); if (!S.click) toggleClick(); }  // Drums: the drum stem with the click (my pick)
   else if (S.clip === 'drm' && i !== 1) { S.clip = 'ful'; renderStemCol(); }
-  tZoom(i); trainPanel(); S.trayKey = null; renderTray(); tNeedDrums(S.song);
+  if (i !== 0) await tRedo(); tZoom(i); trainPanel(); S.trayKey = null; renderTray(); tNeedDrums(S.song);
 }
+// Andy 02:03 Dec 15: "make the analysation adjust as we go through steps so the ones that depend on the previous step get
+// fixed". Moving on from a step works out again every guess a later step leans on, from his answers so far:
+// Start (The One, Intro, Pickup) -> the parts guess (the app's own parts are replaced while he hasn't set any), the
+// drum loop's start (where the drums come in after his One) and the drum guess; Parts -> loop1/loop2 and the fills.
+// Nothing is saved until he moves on or Confirms, as before.
+function tSig() { if (!S.info || !S.warp) return null; const m = M(); return JSON.stringify([+secAt(0).toFixed(3), m.intro_time != null && m.intro !== 'none' && m.intro !== 'pickup' ? +(+m.intro_time).toFixed(3) : null, m.pickup_time != null ? +(+m.pickup_time).toFixed(3) : null, partsNow().map((p) => [+(+p.b).toFixed(2), p.name])]); }
+async function tRedo() { const rel = S.song, sig = tSig(); if (!rel || sig == null || sig === S.tRedoSig) return; const was = S.tRedoSig; S.tRedoSig = sig; if (was == null) return;  // first look at the song: nothing to redo
+  const m = M(), mine = !!((S.info.mark || {}).parts_by_andy || partsNow().some((p) => p.by === 'andy')),  /* moving The One shifts the app's own parts in the edit: still the app's */ body = { rel, drop: secAt(0), intro: m.intro_time != null && m.intro !== 'none' && m.intro !== 'pickup' ? +m.intro_time : null, pickup: m.pickup_time != null ? +m.pickup_time : null, parts: mine ? partsNow().map((p) => ({ b: p.b, t: secAt(p.b), name: p.name })) : [] };
+  toast('Updating the app\'s guesses from your answers…', 1500); let r; try { r = await api('/api/train/redo', body); } catch (x) { return toast('Guesses not updated: ' + x.message, 2500); } if (S.song !== rel) return;
+  const said = [];
+  if (r.parts) { S.tg = S.tg || { marks: {}, lab: {} }; S.tg.marks = Object.assign({}, S.tg.marks || {}, { parts: r.parts }); if (!mine && S.info.mark) { S.info.mark.parts = r.parts.map((p) => ({ b: p.b, name: p.name })); if (S.edit) delete S.edit.parts; said.push('parts'); } }
+  S.pred = Object.assign({}, S.pred && S.pred.rel === rel ? S.pred : {}, { rel, secA: r.secA, secB: r.secB }, r.fills ? { fills: r.fills } : {}); said.push('loops', 'fills');
+  const g = S.tgroove; if (g && g.auto_start && (!S.tgAuto || JSON.stringify(TROWS.map(([q]) => g.rows[q])) === S.tgAuto || TROWS.every(([q]) => (g.rows[q] || []).every((b) => !/[12]/.test(b))))) { g.start_bar = null; said.push('drum loop'); }
+  tDrumGuess(); S.tRedoSig = tSig(); draw(); toast('Updated from your answers: ' + said.join(', '), 2200); }
 async function trainEnter() { if (!S.song) return; const i = S.tstep || 0; if (tNext(i) == null) return trainConfirm();
   if (i === 1) { if (!(await saveGroove())) return; }
   const r = trec(S.song); r.done[i] = true; trecSet(S.song, { done: r.done }); const n = tNext(i); if (tSkip(1)) r.done[1] = true; api('/api/train/step', { rel: S.song, step: i, done: true, at: n }).catch(() => {});
@@ -159,7 +173,7 @@ function tDrumsBar() { const A = S.stemAudio && S.stemAudio.drm; if (!A || !A.mx
   let mx = 0; for (let i = 0; i < n; i++) mx = Math.max(mx, pk(i)); if (!mx) return null; const end = beatAt(A.ab ? A.ab.duration : n * A.B / A.sr);
   for (let bar = 0; bar * bl < end; bar++) { const i0 = Math.max(0, Math.floor(secAt(bar * bl) * A.sr / A.B)), i1 = Math.min(n, Math.ceil(secAt((bar + 1) * bl) * A.sr / A.B)); for (let i = i0; i < i1; i++) if (pk(i) >= mx * 0.25) return bar; }
   return 0; }
-const tLoop0 = () => { const g = S.tgroove; if (g && g.start_bar == null) { const b = tDrumsBar(); if (b == null) return 0; g.start_bar = b; if (b) { S.tgDirty = true; setTimeout(() => { if (S.tstep === 1) tZoom(1); tDrumGuess(); trainPanel(); }, 0); } } return ((g && g.start_bar) || 0) * barLen(); };
+const tLoop0 = () => { const g = S.tgroove; if (g && g.start_bar == null) { const b = tDrumsBar(); if (b == null) return 0; g.start_bar = b; g.auto_start = true; if (b) { S.tgDirty = true; setTimeout(() => { if (S.tstep === 1) tZoom(1); tDrumGuess(); trainPanel(); }, 0); } } return ((g && g.start_bar) || 0) * barLen(); };
 
 // ---------- app guesses (dashed, in the flag's own colour; G hides them) ----------
 // The drum guess (ADTOF etc.) runs only when the Drums step needs it, not on every song opened (finder thread 00:31).
@@ -314,7 +328,7 @@ function trainInit() {
 async function trainOpened(rel) {
   for (let i = 0; i < 100 && !(S.song === rel && S.info && S.infoRel === rel && S.full); i++) await new Promise((r) => setTimeout(r, 100));
   if (S.song !== rel || !S.info) return; if (!S.train) await trainLoad();
-  S.tstep = trec(rel).step || 0; await tLoadGuess(rel); if (S.song !== rel) return; tPrepGroove(rel); tDrumGuess(); tNeedDrums(rel);
+  S.tstep = trec(rel).step || 0; S.tRedoSig = null; await tLoadGuess(rel); if (S.song !== rel) return; tPrepGroove(rel); tDrumGuess(); tNeedDrums(rel); S.tRedoSig = tSig();
   const lab = (S.tg && S.tg.lab && S.tg.lab.one) || null; // an imported lab pick (Andy 23:25) is already placed: one Enter keeps it
   if (lab && !isLocked() && Math.abs(lab.t - ((S.info.mark || {}).drop ?? dropTime())) > 0.05 && !(S.edit && S.edit.drop != null)) { S.edit.drop = +lab.t; S.edit.regrid = true; S.dirty = true; S.cursor = null; await autoGrid(); S.sel = 'drop'; toast(`Your lab pick for The One is placed (${lab.t.toFixed(2)} s). Enter keeps it.`, 4000); }
   trainGo(S.tstep);
