@@ -179,7 +179,7 @@ def _write(f: Path, obj):
     tmp.replace(f)
 
 
-PRESET_KEYS = ("typeLearned", "answers", "markerEvery", "driftMs", "offDrumsMs", "gainWarnDb", "loopOn", "launch", "quant", "velocity", "fillQuant", "fillVelocity", "sections", "sectionBars")
+PRESET_KEYS = ("typeLearned", "answers", "markerEvery", "driftMs", "offDrumsMs", "gainWarnDb", "loopOn", "launch", "quant", "velocity", "fillQuant", "fillVelocity", "sections", "sectionBars", "export")
 
 
 def settings(folder: Path | None = None):
@@ -3012,7 +3012,8 @@ def judge_piles(rels=None, par=None, prefix=None, force=False):
 
 
 def tray_flags_clear(rel):
-    tray_update(rel, flags=[], reviewed=True)
+    # reviewed_at: when it was confirmed, so the Export step lists the oldest first (Andy 2026-12-15 04:37)
+    tray_update(rel, flags=[], reviewed=True, reviewed_at=time.time())
 
 
 # ---------- the batch ----------

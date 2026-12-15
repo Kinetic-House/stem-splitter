@@ -201,8 +201,36 @@ def start_export(answers: dict, rels: list | None = None):
     threading.Thread(target=_run_export, args=(rels, answers), daemon=True).start()
 
 
+def refresh_clips(song: Path):
+    """Andy 2026-12-15 04:53: the Export step holds the batch's Live settings (clip starts, launch, quantize, loop,
+    levels), and he can change them after a song was confirmed. So right before the rename every song's .asd files
+    are written again from today's settings (same warp map; a song's own choices from the waveform still win)."""
+    g = E.read_asd(song)
+    mk = (g or {}).get("markers") or []
+    if len(mk) >= 2:
+        E._fp().write_one(song, mk, "ComplexPro", *E.ful_range(song, mk), clip=E.clip_settings(song.parent, song.stem, "ful"))
+        E._ledger_mark(song, song.name, song.with_name(song.name + ".asd"))
+    E.clips(song, E.folder_answers(song.parent))
+
+
 def _run_export(rels, answers):
     try:
+        for r in rels:  # the Live settings first, then the cut files, then the names
+            s = E.rel_to_path(r)
+            E.JOB.update(step="Clip settings", song=s.name)
+            try:
+                refresh_clips(s)
+            except Exception as e:  # noqa: BLE001
+                E._log(f"{s.name}: clip settings not refreshed ({e})")
+            if answers.get("cut") == "yes":
+                x = next((t for t in E.tray() if t["rel"] == r), {})
+                m = E.mark_of(s)
+                if not x.get("fills_open") and not x.get("loops_open") and (m.get("fills") or m.get("secA") or m.get("secB") or m.get("loops")):
+                    E.JOB.update(step="Cutting fills and loops")
+                    try:
+                        E.cut_regions(s)
+                    except Exception as e:  # noqa: BLE001
+                        E._log(f"{s.name}: fills and loops not cut ({e})")
         plan = export_plan(rels, answers)
         undo = E.STATE / "exports" / f"export-{time.strftime('%Y%m%d-%H%M%S')}.json"
         done = []

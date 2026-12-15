@@ -331,3 +331,31 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 .ptab:hover{background:#2c2c2c;color:#ccc}.ptab:hover .pnum{color:#bbb}
 .ptab.cur{background:#333;color:#fff;border:0}.ptab.cur .pnum{color:#fff;font-weight:500}
 .ptab b{font-weight:400;color:#777}.ptab b.need{color:#ffa529;font-weight:600}.ptab.bad,.ptab.bad .pnum,.ptab.bad b{color:#ff8a7a}.ptab.bad{flex:0 0 auto}
+/* Learn: pre-ticked lines (the app is sure) show a hollow grey tick, so his own ticks stay the green ones (Andy 04:42) */
+.titem.pre .tbox{background:transparent;border-color:#7fbf7f;color:#7fbf7f}
+.stepc.tr.sure{color:#8a8a8a}
+/* Export step: the batch's Live settings (Andy 04:53) */
+.xp{display:flex;flex-direction:column;gap:5px;margin:0 2px 12px;font:12px/1.4 system-ui;color:#c8c8c8}
+.xcap{font:600 10px/1.4 system-ui;letter-spacing:.08em;text-transform:uppercase;color:#8f8f8f;margin:10px 0 1px;padding-top:8px;border-top:1px solid #333}
+.xp .xcap:first-child{border-top:0;padding-top:0;margin-top:2px}
+.xrow{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:24px}
+.xrow>span:first-child{color:#bdbdbd;white-space:nowrap}
+.xgrid{display:grid;grid-template-columns:30px 1fr 86px;gap:4px 6px;align-items:center}
+.xh{font-size:10px;color:#8a8a8a}.xt{font:600 11px system-ui}
+.xsame{color:#8a8a8a;font-size:11px}
+.xparts{display:flex;align-items:center;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+.xsel{max-width:100%;min-width:0}.xparts .xsel{max-width:78px}
+.xnum{width:46px}
+.pseg{display:inline-flex;border:1px solid #444;border-radius:4px;overflow:hidden;flex:none}
+.pseg button{background:transparent;border:0;color:#9a9a9a;font:12px system-ui;padding:2px 7px;cursor:pointer;white-space:nowrap}
+.pseg button+button{border-left:1px solid #444}
+.pseg button:hover{color:#ddd;background:#2e2e2e}
+.pseg button.on{background:#d8d8d8;color:#141414}
+.pseg button:focus-visible,.xlink:focus-visible{outline:2px solid #ffa529;outline-offset:1px}
+.xname{font:11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#e6e6e6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xlink{align-self:flex-start;background:none;border:0;padding:0;color:#7fb2ff;font:11px system-ui;cursor:pointer}
+.xlink:hover{text-decoration:underline}
+.xgo{margin-top:10px;min-height:30px;width:100%;justify-content:center}
+.xsub{color:#bdbdbd;margin-top:3px}
+.xtrio{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.xcell{display:flex;align-items:center;gap:4px;min-width:0}.xcell .xsel{flex:1;min-width:0}.xcell .xnum{flex:1;width:auto;min-width:0}

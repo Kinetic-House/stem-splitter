@@ -51,15 +51,17 @@ function stageOf(x) { const st = songState(x);
 // Andy 2026-12-15 03:13-03:42 (thread "Unify training mode and library tabs"): the steps live in the left Process
 // panel, not as library tabs. Five steps: Listen, Quick check, Train, Export, Problems. Check types, Fills and Loops
 // fold into Train (a confirmed song with fills/loops still to check only has Train's Loops + fills step left).
-const PSTEP_NAME = { listen: 'Listen', easy: 'Quick check', answer: 'Train', ready: 'Export', problems: 'Problems' };
+// Andy 04:42 (thread "Unify training mode and library tabs"): Quick check and Train merge into ONE step, Learn. Every
+// song gets the same checklist; lines the app is sure of come pre-ticked. The key stays 'answer' inside the code.
+const PSTEP_NAME = { listen: 'Listen', easy: 'Learn', answer: 'Learn', ready: 'Export', problems: 'Problems' };
 function stepKeyOf(rel) { const x = trayOf(rel), r = (S.train && S.train.songs && S.train.songs[rel]) || {}, st = stageOf(x);
   if (st === 'listen' || st === 'problems') return st; if (r.left_open) return 'answer';
   if (['check', 'answer', 'fills', 'loops'].includes(st)) return 'answer';
-  if (r.added && !r.confirmed_at) return 'answer'; return st === 'easy' ? 'easy' : 'ready'; }
+  if (r.added && !r.confirmed_at) return 'answer'; return st === 'easy' ? 'answer' : 'ready'; }
 const STEP_RANK = { answer: 0, easy: 1, listen: 2, ready: 3, problems: 4 };
 function stepColCell(d) { const k = stepKeyOf(d.rel), x = trayOf(d.rel), r = (S.train && S.train.songs && S.train.songs[d.rel]) || {};
-  if (k === 'answer') { const n = (r.done || []).filter(Boolean).length, first = x && isCheckSong(d.rel);
-    return `<span class="sc stepc tr" title="Train: ${n} of 4 steps done${first ? ' · first song of its kind: check it first' : ''}${r.left_open ? ' · left open' : ''}">${first ? '<span class="star">★</span> ' : ''}${r.left_open ? 'Left open' : `Train ${n}/4`}</span>`; }
+  if (k === 'answer') { const first = x && isCheckSong(d.rel), o = typeof learnOpen === 'function' ? learnOpen(d.rel) : 0;
+    return `<span class="sc stepc tr ${o ? '' : 'sure'}" title="Learn: ${o ? `${o} line${o === 1 ? '' : 's'} for you to check` : 'the app is sure of every line (Enter confirms)'}${first ? ' · first song of its kind: check it first' : ''}${r.left_open ? ' · left open' : ''}">${first ? '<span class="star">★</span> ' : ''}${r.left_open ? 'Left open' : o ? `Learn · ${o} to check` : 'Learn · sure'}</span>`; }
   if (k === 'ready') return `<span class="sc stepc" title="${x && x.exported ? 'Exported with final names' : 'Finished: waiting to be exported'}">${x && x.exported ? 'Exported' : 'Export'}</span>`;
   return `<span class="sc stepc ${k === 'problems' ? 'bad' : ''}">${PSTEP_NAME[k]}</span>`; }
 const STEP_NAME = { grid: 'Grid', stems: 'Stems', parts: 'Parts', one: 'The One', fills: 'Fills', loops: 'Loops', export: 'Export' };
@@ -99,6 +101,15 @@ const pileOf = (x) => x && x.st === 'done' && !x.reviewed ? (x.pile || ((x.flags
 const unsure = (x) => ['hard', 'check'].includes(pileOf(x));
 const oneTxt = (t) => String(t || '').replace(/\b[Tt]he (Drop|1\.1\.1)\b/g, 'The One').replace(/(?<![\d.])1\.1\.1(?![\d.])/g, 'The One').replace(/no clear The One/g, 'no clear One');  // old flags said Drop / 1.1.1 (Andy 22:59: "The One")
 const pileWhy = (x) => oneTxt((x.pile_why && x.pile_why.length ? x.pile_why : x.flags || []).join('; '));
+// Andy 04:37 (tapped): each step's own order, the songs most useful to check or learn on top. A column sort is only a view;
+// clicking the step again puts this order back, and "next song" after a Confirm follows it.
+function stepOrder(k, rows, lib) {
+  if (k === 'answer' && typeof trainRows === 'function') { const t = trainRows(lib, S.tsub === 'open' ? 'open' : 'todo'), ts = new Set(t); return t.concat(rows.filter((d) => !ts.has(d))); }
+  if (k === 'listen') { const by = {}, out = []; for (const d of rows) { const f = d.rel.split('/').slice(0, -1).join('/'); (by[f] = by[f] || []).push(d); }  // the kind of song isn't known before listening:
+    const fs = Object.values(by); for (let i = 0; out.length < rows.length; i++) for (const a of fs) if (a[i]) out.push(a[i]); return out; }  // take turns across subfolders so every genre gets heard early
+  if (k === 'ready') return rows.map((d, i) => [d, i]).sort((a, b) => ((trayOf(a[0].rel) || {}).reviewed_at || 0) - ((trayOf(b[0].rel) || {}).reviewed_at || 0) || a[1] - b[1]).map((p) => p[0]);  // oldest confirmed first
+  if (k === 'problems') { const rk = (d) => { const x = trayOf(d.rel); return isDamaged(x) ? 1 : x && x.st === 'failed' ? 0 : 2; }; return rows.map((d, i) => [d, i]).sort((a, b) => rk(a[0]) - rk(b[0]) || a[1] - b[1]).map((p) => p[0]); }  // failed, then damaged, then no beat
+  return rows; }
 function renderTray() {
   S.trayMap = Object.fromEntries(S.tray.map((x) => [x.rel, x]));
   const lib = libShown(), run = S.job.running, tick = S.ticked || (S.ticked = new Set());
@@ -109,14 +120,17 @@ function renderTray() {
   lib.forEach((d) => { const x = trayOf(d.rel); const ss = songState(x); if (!['easy', 'answer', 'ready'].includes(ss)) cnt[ss]++; if (x && x.auto) cnt.auto++; if (x && x.teachq) cnt.teachq++; if (x && x.cut_ready) cnt.cut = (cnt.cut || 0) + 1; });
   if (['hard', 'questions', 'check', 'fills', 'loops'].includes(S.lfilter)) S.lfilter = 'answer';  // Check types, Fills, Loops fold into Train (Andy 03:31-03:32)
   if (['failed', 'damaged'].includes(S.lfilter)) S.lfilter = 'problems';  // Andy 23:46: one Problems tab
+  if (S.lfilter === 'easy') S.lfilter = 'answer'; if (S.lorder === 'easy') S.lorder = 'answer';  // Quick check is part of Learn now (Andy 04:42)
   if (S.lfilter === 'waiting') S.lfilter = 'listen'; if (S.lfilter === 'fix' && !S.fixOpen) S.lfilter = 'answer';
   const F = S.lfilter || 'all';
   // Andy 03:27: the library always shows the whole folder; picking a step in Process sorts that step's songs to the top (tinted)
   S.pcnt = { listen: 0, easy: 0, answer: 0, ready: 0, problems: 0 }; const SK = {}; lib.forEach((d) => { const k = stepKeyOf(d.rel); SK[d.rel] = k; S.pcnt[k]++; });
-  const inStep = (d) => F === 'fix' ? !!(S.fixMap && S.fixMap[d.rel]) : F === 'auto' ? !!(trayOf(d.rel) || {}).auto : F !== 'all' && SK[d.rel] === F;
-  let topR = lib.filter(inStep), rest = lib.filter((d) => !inStep(d));
-  if (F === 'answer' && typeof trainRows === 'function' && !S.lsort) topR = trainRows(lib, S.tsub === 'open' ? 'open' : 'todo').concat(topR.filter((d) => !trainRows(lib, S.tsub === 'open' ? 'open' : 'todo').includes(d)));  // Train: the training order (first of each kind, then taking turns)
-  S.inStep = new Set(topR.map((d) => d.rel));
+  // Andy 04:34-04:36: the library's order is the STEP he clicked (S.lorder), most useful on top; opening a song from another
+  // step turns the panel (S.lfilter) but leaves the library's order alone, it only highlights the row
+  if (!S.lorder || (S.lorder !== F && ['fix', 'auto'].includes(F))) S.lorder = F; const O = ['fix', 'auto'].includes(F) ? F : S.lorder;
+  const inStep = (d) => O === 'fix' ? !!(S.fixMap && S.fixMap[d.rel]) : O === 'auto' ? !!(trayOf(d.rel) || {}).auto : O !== 'all' && SK[d.rel] === O;
+  let topR = stepOrder(O, lib.filter(inStep), lib), rest = lib.filter((d) => !inStep(d));
+  S.inStep = new Set(topR.map((d) => d.rel)); S.stepTop = topR.length ? topR[0].rel : null;
   let rows = topR.concat(rest);
   const pileRank = (d) => { const x = trayOf(d.rel), p = pileOf(x); return p === 'hard' ? 0 : p === 'check' ? 1 : p === 'easy' ? 2 : x && x.reviewed ? 3 : 4; };  // Andy 2026-12-12 11:19: sort by pile
   if (S.lsort) { const [k, dir] = S.lsort; const srt = (a, b) => { const sv = (d) => k === 'step' ? STEP_RANK[SK[d.rel]] : k === 'pile' ? pileRank(d) : k === 'start' ? START_TYPES[(trayOf(d.rel) || {}).opening] || '~' : k === 'feel' ? FEELS[(trayOf(d.rel) || {}).feel] || '~' : d[k] ?? '', va = sv(a), vb = sv(b); return (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) * dir; }; rows = topR.slice().sort(srt).concat(rest.slice().sort(srt)); }  // a header sort sorts within: the picked step's songs stay on top
@@ -128,7 +142,7 @@ function renderTray() {
   const tab = (k, label, cls = '') => { if (k === 'problems' && !cnt[k] && F !== k) return ''; const n = cnt[k] || 0, num = STEPN[k], done = !n && scanned && (k === 'listen' || (k === 'check' && !!S.checks));  // a tick only once a scan has run here (review 2026-12-14)
     return `<button title="${esc(TIP[k] || '')}${num ? ` (⌘${num})` : ''}" class="ltab ${cls} ${F === k ? 'on' : ''} ${done ? 'done' : ''}" data-f="${k}" aria-pressed="${F === k}">${num ? `<i class="sn">${done ? '✓' : num}</i>` : ''}${label}${done ? '' : `<b class="${!n ? 'z' : NEEDS[k] ? 'need' : ''}">${n}</b>`}</button>`; };
   const sep = '<span class="lsep" aria-hidden="true">›</span>', T = (S.qs && S.qs.types) || {}, nReady = Object.keys(T).filter((k) => T[k].status === 'result').length;
-  const key = JSON.stringify([S.fixOpen, S.lq, S.folder, F, S.lsort, S.qs && JSON.stringify([S.qs.busy, S.qs.order, S.easyScore]), JSON.stringify(cnt), scanned, rows.map((d) => d.rel), rows.map((d) => trayOf(d.rel)), [...tick], S.song, run, S.libLoading]);
+  const key = JSON.stringify([S.fixOpen, S.lq, S.folder, F, S.lorder, S.lsort, S.qs && JSON.stringify([S.qs.busy, S.qs.order, S.easyScore]), JSON.stringify(cnt), scanned, rows.map((d) => d.rel), rows.map((d) => trayOf(d.rel)), [...tick], S.song, run, S.libLoading]);
   learnTray(); if (key === S.trayKey) return renderJob(); S.trayKey = key;
   const sc = tray.querySelector('.lbody'), top = sc ? sc.scrollTop : 0, oldMini = {};
   tray.querySelectorAll('canvas.mini').forEach((c) => { oldMini[c.dataset.mini] = c; });
@@ -144,7 +158,7 @@ function renderTray() {
   const cols = colsFor(cw);
   const lsq = SEARCH.querySelector('input'), lsFocus = document.activeElement === lsq, lsSel = [lsq.selectionStart, lsq.selectionEnd];
   tray.innerHTML = `<div id="tbar" style="display:flex;align-items:center;gap:10px;padding:9px 12px;flex-wrap:nowrap;position:relative">
-    <span id="lsslot"></span><span class="mut" style="font-size:12px;white-space:nowrap" title="The library always shows the whole folder. Pick a step in Process (lightbulb, left) to bring its songs to the top.">${F !== 'all' && PSTEP_NAME[F] ? (S.inStep.size ? `<span style="color:#ccc">${esc(PSTEP_NAME[F])} songs on top (${S.inStep.size})</span>` : `<span>No ${esc(PSTEP_NAME[F])} songs here</span>`) : F === 'fix' ? 'Songs Fix similar would change on top' : ''}</span>${S.qs && S.qs.busy && S.qs.busy.running ? `<span class="mut" style="font-size:12px">${esc(S.qs.busy.step || 'Working')}${S.qs.busy.total ? ` (${S.qs.busy.done}/${S.qs.busy.total})` : ''}…</span>` : ''}
+    <span id="lsslot"></span><span class="mut" style="font-size:12px;white-space:nowrap" title="The library always shows the whole folder. Pick a step in Process (lightbulb, left) to bring its songs to the top.">${O !== 'all' && PSTEP_NAME[O] ? (S.inStep.size ? `<span style="color:#ccc">${esc(PSTEP_NAME[O])} songs on top (${S.inStep.size})${S.lsort ? ` · <button class="ltab" id="lorderback" style="padding:0 4px" title="Put back the ${esc(PSTEP_NAME[O])} order (most useful on top)">${esc(PSTEP_NAME[O])} order</button>` : ''}</span>` : `<span>No ${esc(PSTEP_NAME[O])} songs here</span>`) : F === 'fix' ? 'Songs Fix similar would change on top' : ''}</span>${S.qs && S.qs.busy && S.qs.busy.running ? `<span class="mut" style="font-size:12px">${esc(S.qs.busy.step || 'Working')}${S.qs.busy.total ? ` (${S.qs.busy.done}/${S.qs.busy.total})` : ''}…</span>` : ''}
     <span id="libsize">${libSize()}</span><div style="flex:1"></div>
     ${nTicked ? `<span class="mut" style="font-size:12px">${nTicked} ticked · <button class="ltab" id="untick" style="padding:0 4px">clear</button></span>` : ''}
     <button class="tb" id="moretools" aria-label="More" title="Settings, Check keys, Rename the files, Remove songs and more" style="min-width:30px"><svg class="ico" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3" cy="7" r=".9" fill="currentColor"/><circle cx="7" cy="7" r=".9" fill="currentColor"/><circle cx="11" cy="7" r=".9" fill="currentColor"/></svg></button>
@@ -802,3 +816,6 @@ async function refreshTray() {
 }
 whenReady(() => setInterval(refreshTray, 2000));
 
+
+// a column sort is only a view (Andy 04:36): this puts the step's own order back
+document.addEventListener('click', (e) => { if (!e.target.closest('#lorderback')) return; S.lsort = null; S.trayKey = null; renderTray(); });

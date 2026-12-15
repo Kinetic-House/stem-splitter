@@ -215,7 +215,11 @@ COG.onclick = async () => { S.settingsOpen = !S.settingsOpen; if (S.settingsOpen
 // ---------- resizable panes ----------
 const sizes = Object.assign({ treeW: 200, padsW: 360, procW: 300, filesW: 320, libH: 230 }, JSON.parse(localStorage.getItem('sizes') || '{}'));
 // Andy 23:56: the library and the waveform keep the same share of the window as it's resized
-function applySizes() { $('#lcorner').style.flexBasis = (S.padsOpen ? sizes.padsW : S.corner === 'process' ? sizes.procW : sizes.treeW) + 'px';  /* Process gets its own width (Andy 2026-12-15) */ if (typeof fitPads === 'function') setTimeout(fitPads, 0); if (sizes.libFrac) sizes.libH = Math.max(110, Math.round(sizes.libFrac * innerHeight)); $('#panes').style.height = sizes.libH + 'px'; }
+function applySizes() { $('#lcorner').style.flexBasis = (S.padsOpen ? sizes.padsW : S.corner === 'process' ? sizes.procW : sizes.treeW) + 'px';  /* Process gets its own width (Andy 2026-12-15) */ if (typeof fitPads === 'function') setTimeout(fitPads, 0); if (sizes.libFrac) sizes.libH = Math.max(110, Math.round(sizes.libFrac * innerHeight));
+  // Andy 04:54 Dec 15: the waveform can't grow so tall that the left panel and library get squashed: the top half keeps
+  // at least 45% of the window (380 px on small screens), also when the window is resized
+  const minTop = Math.min(innerHeight - 220, Math.max(380, Math.round(innerHeight * 0.45))); if (sizes.libH < minTop) sizes.libH = minTop;
+  $('#panes').style.height = sizes.libH + 'px'; }
 function dragSize(e, k, axis, min, max) {
   e.preventDefault(); const x0 = axis === 'x' ? e.clientX : e.clientY, v0 = sizes[k];
   const mv = (m) => { sizes[k] = Math.max(min, Math.min(max, v0 + ((axis === 'x' ? m.clientX : m.clientY) - x0))); if (k === 'libH') sizes.libFrac = sizes.libH / innerHeight; applySizes(); draw(); };
