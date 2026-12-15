@@ -179,8 +179,12 @@ function selToPart(a, b, nm) { const ps0 = partsNow(), bl = barLen();
   const L = Math.round((b - a) / bl * 10) / 10; draw(); updateHdr(); toast(`${nm}: ${fmtBeat(a)} to ${fmtBeat(b)} (${L} bar${L === 1 ? '' : 's'})`, 1500); }
 addEventListener('keydown', () => { S.ptLastClick = null; }, true);  // a key between two clicks means they weren't a double-click
 addEventListener('keydown', (e) => {
-  if (!/^[1-8]$/.test(e.key) || e.metaKey || e.ctrlKey || e.altKey || !S.info || !S.warp || S.pv || S.libActive || e.target.matches('input,select,textarea') || $('#overlay').style.display === 'flex') return;
-  const nm = PART_NAMES[+e.key - 1], sr = S.selRange && S.selRange[1] - S.selRange[0] > 0.01 ? S.selRange : null; if (!nm) return;
+  if (!/^[1-9`]$/.test(e.key) || e.metaKey || e.ctrlKey || e.altKey || !S.info || !S.warp || S.pv || S.libActive || e.target.matches('input,select,textarea') || $('#overlay').style.display === 'flex') return;
+  if (typeof trainOn === 'function' && trainOn() && S.tstep === 1 && /^[1-5]$/.test(e.key)) return;  // the Drums step keeps 1-5 for its rows
+  // Andy 05:41 Dec 15: ` = Intro, 1 = The One (on the play line), 2-8 = Verse, Pre, Chorus, Post, Bridge, Instrumental, Break (9 spare)
+  if (e.key === '1') { e.preventDefault(); e.stopImmediatePropagation(); if (S.locked) return toast('Unlock the song to move The One.');
+    const at = S.playing && S.playBeat != null ? S.playBeat : S.cursor; if (at == null) return toast('Set the play line first.'); return tTake({ k: 'drop', t: Math.max(0, secAt(at)) }); }
+  const nm = PART_NAMES[e.key === '`' ? 0 : +e.key - 1], sr = S.selRange && S.selRange[1] - S.selRange[0] > 0.01 ? S.selRange : null; if (!nm) return;
   e.preventDefault(); e.stopImmediatePropagation(); if (S.locked) return toast('Unlock the song to set parts.');
   if (sr) return selToPart(sr[0], sr[1], nm);
   // Andy 00:42: a number always works at the PLAY LINE (a part starting there is renamed, else a new part starts there).
@@ -194,9 +198,9 @@ addEventListener('keydown', (e) => {
 // Andy 2026-12-14 00:43 local: click a part, loop or fill in the bands, then Delete (or right-click > Remove) takes it out.
 function removePicked() { if (!S.warp) return false; if (S.locked) { toast('Unlock the song to change it.'); return true; }
   if (S.sel === 'part' && S.selPart != null) { const ps = partsNow(), p = ps[S.selPart]; if (!p) return false;
-    if (Math.abs(p.b) < 0.01 && !p.name) { toast("The One's part can't be joined away: name it with 1-8, or move The One."); return true; }  // Andy 00:48: it can be blanked, though
+    if (Math.abs(p.b) < 0.01 && !p.name) { toast("The One's part can't be joined away: name it with ` or 2-8, or move The One."); return true; }  // Andy 00:48: it can be blanked, though
     const lab = partLabels(ps)[S.selPart]; partUndo();
-    if (p.name) { setParts(ps.map((q, j) => (j === S.selPart ? { ...q, name: '', by: 'andy' } : q))); draw(); updateHdr(); toast(`Removed ${lab}: click the blank space and press 1-8 to name it (Delete again joins it to the part before)`, 3000); return true; }  // Andy 00:44: a removed part leaves a blank space
+    if (p.name) { setParts(ps.map((q, j) => (j === S.selPart ? { ...q, name: '', by: 'andy' } : q))); draw(); updateHdr(); toast(`Removed ${lab}: click the blank space and press \` or 2-8 to name it (Delete again joins it to the part before)`, 3000); return true; }  // Andy 00:44: a removed part leaves a blank space
     setParts(ps.filter((_, j) => j !== S.selPart)); S.selPart = null; S.sel = 'cursor'; draw(); updateHdr(); toast('Blank space joined to the part before', 1500); return true; }
   if (S.sel === 'rg' && S.selRegion && S.selRegion[0] === 'L') { const g = ((S.bandItems || {}).loops || []).find((x) => x.id === S.selRegion && x.idx);
     if (!g) return false; partUndo(); setLoops(loopsNow().filter((_, i) => !g.idx.includes(i))); S.selRegion = null; S.selRange = null; S.sel = 'cursor'; draw(); updateHdr(); toast(`Removed ${g.label} loop${g.idx.length > 1 ? 's' : ''}`, 1200); return true; }
