@@ -259,8 +259,8 @@ function batchDrop(e) {
   S.batch = S.batch.concat(rels); saveBatch(); S.namesKey = null; shellRender(true);
   const unc = rels.filter((r) => stepKeyOf(r) !== 'ready').length; toast(`${rels.length} song${rels.length === 1 ? '' : 's'} in the batch${unc ? ` · ${unc} not checked yet` : ''}`, 2000); }
 function batchNames() {  // what each file will be called (the drum stem's name, as in the mockup)
-  const rels = S.batch.slice(0, 40), key = JSON.stringify(rels); if (S.namesKey === key) return; S.namesKey = key; if (!rels.length) return;
-  api('/api/export/preview', { rels, answers: xpAnswers(), per_song: true }).then((r) => { S.names = r.names || {}; shellRender(true); }).catch(() => { S.names = {}; }); }
+  const rels = S.batch.slice(0, 40), ans = xpAnswers(), key = JSON.stringify([rels, ans, S.xpre ? 1 : 0]); if (S.namesKey === key) return; S.namesKey = key; if (!rels.length) return;
+  api('/api/export/preview', { rels, answers: ans, per_song: true }).then((r) => { S.names = r.names || {}; shellRender(true); }).catch(() => { S.names = {}; }); }
 function nameOf(rel) { const n = (S.names || {})[rel]; return n ? String(n).split('/').pop() : ''; }
 function exportHtml() {
   batchNames(); const b = batchView(), conf = exportRels().length, done = counts().ex;

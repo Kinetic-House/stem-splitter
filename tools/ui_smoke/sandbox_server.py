@@ -1,0 +1,11 @@
+import sys, runpy
+sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[2] / "app"))
+import engine as E
+def fake_asd(audio):
+    from pathlib import Path
+    a = Path(audio)
+    if a.suffix.lower() != ".flac": return None
+    b = 0.6; return {"markers": [[-8, 0.0], [0, 8*b], [140, 8*b + 140*b]], "start": 0}
+E.read_asd = fake_asd
+sys.argv = ["server.py"]
+runpy.run_path(str(__import__("pathlib").Path(__file__).resolve().parents[2] / "app" / "server.py"), run_name="__main__")

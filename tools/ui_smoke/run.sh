@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# UI smoke test: a pretend 6-song library on port 8771, then a headless click-through of Home, Learn and Export.
+# Usage: tools/ui_smoke/run.sh [--rebuild]   (needs python3 with the app's deps, node + playwright)
+set -u
+HERE="$(cd "$(dirname "$0")" && pwd)"; SB="${SB:-/tmp/stemapp-sandbox}"; BASE="$SB.base.tgz"; export SB
+PORT=8771
+if [ "${1:-}" = "--rebuild" ] || [ ! -f "$BASE" ]; then rm -rf "$SB"; mkdir -p "$SB"; python3 "$HERE/make_sandbox.py" >/dev/null || exit 1; tar czf "$BASE" -C "$(dirname "$SB")" "$(basename "$SB")"; fi
+pkill -f sandbox_server.py 2>/dev/null; sleep 0.5; rm -rf "$SB"; tar xzf "$BASE" -C "$(dirname "$SB")"
+( export STEMAPP_ROOT="$SB/Music Stems" STEMAPP_STATE="$SB/state" STEMAPP_HOME="$SB/Stem App" STEMAPP_NOTEBOOKS="$SB/nb" STEMAPP_PORT=$PORT
+  cd "$HERE/../../app" && exec python3 "$HERE/sandbox_server.py" > "$SB/server.log" 2>&1 ) &
+for i in $(seq 40); do curl -s -o /dev/null "localhost:$PORT/" && break; sleep 0.5; done
+node "$HERE/smoke.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}"; rc=$?
+pkill -f sandbox_server.py; exit $rc

@@ -174,7 +174,7 @@ function pickStep(k) {
 // again from these settings when Export runs, so a change after a Confirm still lands in Live.
 function xpLoad() { if (S.xpLoading === S.folder) return; S.xpLoading = S.folder;
   api('/api/preset', { folder: S.folder || '' }).then((r) => { S.xpre = r; S.xpreFolder = S.folder; S.xpLoading = null; procRender(true); }).catch((x) => { S.xpLoading = null; toast(x.message, 4000); }); }
-function xpGet(path) { let o = S.xpre.params; for (const k of path.split('.')) { if (o == null) return undefined; o = o[k]; } return o; }
+function xpGet(path) { let o = S.xpre && S.xpre.params;  /* the settings may not have loaded yet (Export opened straight after a reload) */ for (const k of path.split('.')) { if (o == null) return undefined; o = o[k]; } return o; }
 async function xpSet(path, v) {
   if (!S.xpre) return; if (/^-?\d+(\.\d+)?$/.test(String(v)) && !/launch|quant|sectionBars/.test(path)) v = +v;
   const ks = path.split('.'); let o = S.xpre.params; ks.slice(0, -1).forEach((k) => { o = o[k] || (o[k] = {}); }); o[ks[ks.length - 1]] = v;
