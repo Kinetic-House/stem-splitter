@@ -192,6 +192,7 @@ function rlDrift() { const at = S.playing && S.playBeat != null ? S.playBeat : S
   const B = rlLean(at), t = secAt(B), win = Math.min(0.15, 0.45 * (secAt(B + 0.25) - t));
   let beat = null, d = win; for (const h of (S.info.beats || [])) { const e = Math.abs(h - t); if (e < d) { d = e; beat = h; } }
   const anchor = beat != null ? beat : t; let hit = rlDrumHit(anchor, Math.min(0.04, win)), how = 'drums';  // the drum attack right at the tracker's beat
+  if (hit != null && Math.abs(hit - anchor) > 0.04) hit = null;  // the attack's bin can land past the window: then trust the beat (install check, bar 6 -49 ms)
   if (hit == null && beat != null) { hit = beat; how = 'beat'; }
   if (hit == null) { hit = t; how = 'grid'; }
   const old = S.warp.map((m) => m.slice()); partUndo();
