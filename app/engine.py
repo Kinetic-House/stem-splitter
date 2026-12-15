@@ -1952,7 +1952,7 @@ def save_song(rel: str, edit: dict, bulk: bool = False):
     """Saves, then (unless it's the instant grid rebuild or a bulk Easy confirm) keeps the song's markers as an
     answer for tuning (Andy 2026-12-12 18:50)."""
     out = _save_song(rel, edit)
-    if not edit.get("grid_only") and not bulk:
+    if not edit.get("grid_only") and not edit.get("draft") and not bulk:
         try:
             record_answer(rel)
         except Exception as e:  # noqa: BLE001
@@ -2007,7 +2007,7 @@ def _save_song(rel: str, edit: dict):
         if isinstance(sc, list) and len(sc) == 2:  # [beats from the Drop, seconds]: same time, twice the beats
             fields["section"] = [float(sc[0]) * 2, sc[1]]
         edit["regrid"], edit["half"] = True, False
-    if not edit.get("grid_only"):  # Andy 05:25: the instant grid rebuild after a Drop/Section move doesn't confirm
+    if not edit.get("grid_only") and not edit.get("draft"):  # Andy 05:25: the instant grid rebuild after a Drop/Section move doesn't confirm; a Learn step save (Andy 07:44 Dec 15) doesn't either
         fields["confirmed"] = True
         fields["locked"] = True  # Andy 23:52: Confirm also locks
     mark = save_mark(song, **fields)

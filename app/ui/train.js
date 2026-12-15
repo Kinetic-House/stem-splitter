@@ -170,6 +170,7 @@ async function tRedo() { const rel = S.song, sig = tSig(); if (!rel || sig == nu
   tDrumGuess(); S.tRedoSig = tSig(); draw(); toast('Updated from your answers: ' + said.join(', '), 2200); }
 async function trainEnter() { if (!S.song) return; const i = S.tstep || 0; if (tNext(i) == null) return trainConfirm();
   if (i === 1) { if (!(await saveGroove())) return; }
+  /* Andy 07:44 Dec 15: Enter saves this step's edits on the song (not a Confirm: no padlock, no scoring) */ if (S.dirty && !isLocked()) { const rel = S.song; if (!(await saveSong(true, false, false, true))) return; if (S.song !== rel) return; toast('Saved', 700); }
   const r = trec(S.song); r.done[i] = true; trecSet(S.song, { done: r.done }); const n = tNext(i); if (tSkip(1)) r.done[1] = true; api('/api/train/step', { rel: S.song, step: i, done: true, at: n }).catch(() => {});
   trainGo(n);
 }
