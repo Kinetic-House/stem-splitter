@@ -119,7 +119,7 @@ function partTints(g, W, H) { if (!S.info || !S.warp) return; const ps = partsNo
 function partLens(g, W, H) { if (!S.info || !S.warp) return; const ps = partsNow(), endB = S.full ? beatAt(S.full.dur) : S.p0 + S.span; g.save();
   ps.forEach((p, i) => { if (!p.name) return; const gs = partGuess(p); if (gs && S.tguessHide) return; const e = i + 1 < ps.length ? ps[i + 1].b : endB, a = beatToX(p.b, W), z = beatToX(e, W);
     const l = Math.max(0, a), r = Math.min(W, z); if (z - a < 50) return; const n = barsBeats(e - p.b).split(' ')[0];
-    const y = WARP_LANE + (H - WARP_LANE) * 0.75, fs = 24;  // Andy 06:36-06:39: smaller, fixed at the part's centre, still clear g.font = `600 ${fs}px system-ui`; g.textBaseline = 'middle';
+    const y = WARP_LANE + (H - WARP_LANE) * 0.75, fs = 24;  /* Andy 06:36-06:39: smaller, fixed at the part's centre, still clear */ g.font = `600 ${fs}px system-ui`; g.textBaseline = 'middle'; g.textAlign = 'left';  // measured in the font it's drawn in (Andy 06:53: number clipped by its box)
     const nw = g.measureText(n).width, pad = fs * 0.3, bw = nw + pad * 2, tot = bw;  // Andy 06:29: just the number
     const x = (a + z) / 2 - tot / 2; if (x + tot < 0 || x > W) return; g.globalAlpha = gs ? 0.35 : 1;
     g.fillStyle = 'rgba(20,20,20,.55)'; g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 1.5; g.beginPath(); g.roundRect(x, y - fs * 0.65, bw, fs * 1.3, 5); g.fill(); g.stroke();
