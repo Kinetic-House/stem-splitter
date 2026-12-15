@@ -2238,6 +2238,9 @@ def fill_span(song: Path, fill):
 
 SEC_TAGS = {"secA": "loop1", "secB": "loop2"}  # Andy 05:53: (tonA)/(tonB) renamed (loop1)/(loop2), files too
 OLD_LOOP_TAG = {"loop1": "tonA", "loop2": "tonB"}
+# Andy 2026-12-15 05:16-05:17: loop1/loop2 aren't needed any more. Off everywhere: no finding, no checking, no cutting,
+# no names. Saved secA/secB stay in the marks (training data); turn this back on to bring them back.
+LOOP12 = False
 
 
 def cut_predict(rel: str, store: bool = True) -> dict:
@@ -2268,7 +2271,7 @@ def cut_predict(rel: str, store: bool = True) -> dict:
     else:
         out["why"].append("fill finder needs the drum stem and The One")
     g = read_asd(song)
-    if stem_path(song, "ton") and g and len(g.get("markers") or []) >= 2:
+    if LOOP12 and stem_path(song, "ton") and g and len(g.get("markers") or []) >= 2:
         try:
             bars = max(1, int(settings(song.parent).get("sectionBars", 8) or 8))
             r = find_loops(song, g["markers"], bars)
@@ -2400,7 +2403,8 @@ def find_after_confirm(song: Path, moved: bool = False, recut: bool = True) -> l
         return []
     flags = []
     try:  # the loops first: their ends are pins too
-        flags = cut_sections(song, moved=moved, find_only=True)
+        if LOOP12:
+            flags = cut_sections(song, moved=moved, find_only=True)
     except Exception as e:  # noqa: BLE001
         _log(f"{song.name}: loop1/loop2 skipped ({e})")
     m = mark_of(song)
@@ -2512,7 +2516,8 @@ def cut_regions(song: Path) -> None:
     except Exception as e:  # noqa: BLE001
         _log(f"{song.name}: fill cuts skipped ({e})")
     try:
-        cut_sections(song, keep_spans=True)
+        if LOOP12:
+            cut_sections(song, keep_spans=True)
     except Exception as e:  # noqa: BLE001
         _log(f"{song.name}: loop1/loop2 cut skipped ({e})")
     try:
@@ -2587,7 +2592,7 @@ def regions_open(m: dict) -> tuple:
     if not m or not m.get("confirmed"):
         return False, False
     fo = any(f.get("by") != "andy" and not f.get("removed") for f in (m.get("fills") or [])) and not m.get("fills_ok")
-    lo = bool(m.get("secA") or m.get("secB")) and not m.get("loops_ok") and not m.get("sec_by_andy")
+    lo = LOOP12 and bool(m.get("secA") or m.get("secB")) and not m.get("loops_ok") and not m.get("sec_by_andy")
     return fo, lo
 
 
@@ -2620,7 +2625,7 @@ def cut_start(prefix: str = "") -> dict:
             continue
         s = rel_to_path(x["rel"])
         m = mark_of(s)
-        if m.get("confirmed") and not x.get("fills_open") and not x.get("loops_open") and (m.get("fills") or m.get("secA") or m.get("secB")):
+        if m.get("confirmed") and not x.get("fills_open") and not x.get("loops_open") and (m.get("fills") or m.get("loops") or (LOOP12 and (m.get("secA") or m.get("secB")))):
             rels.append(x["rel"])
 
     def run():
@@ -2790,6 +2795,8 @@ def cut_sections(song: Path, moved: bool = False, find_only: bool = False, keep_
 
 def sections_start(rels=None):
     """'Make tonA/tonB loops' for songs already done (ADR 0073). Background job like the key check."""
+    if not LOOP12:
+        raise RuntimeError("loop1/loop2 are switched off (Andy 2026-12-15)")
     if JOB["running"]:
         raise RuntimeError("a run is already going")
     rels = rels or [x["rel"] for x in tray() if x["st"] == "done"]

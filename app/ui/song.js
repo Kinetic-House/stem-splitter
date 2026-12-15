@@ -316,7 +316,9 @@ localStorage.removeItem('stemapp.hidden'); // the old eye (hide this waveform) b
 const LAUNCH = ['Trigger', 'Gate', 'Toggle', 'Repeat'];
 const QUANT = ['Global', 'None', '8 Bars', '4 Bars', '2 Bars', '1 Bar', '1/2', '1/2T', '1/4', '1/4T', '1/8', '1/8T', '1/16', '1/16T', '1/32'];
 const M = () => Object.assign({}, S.info.mark || {}, S.edit);
-const SEC_BOX = [['secA', 'loop1'], ['secB', 'loop2']];
+// Andy 2026-12-15 05:16: loop1/loop2 aren't needed any more: hidden everywhere (their saved spots stay as training data)
+const LOOP12 = false;
+const SEC_BOX = LOOP12 ? [['secA', 'loop1'], ['secB', 'loop2']] : [];
 // ADR 0076: Fill, tonA and tonB are highlighted regions on the waveform itself, the same on every stem. The app's
 // guesses are dashed; drag an edge (snaps like a warp marker), drag the name tab to move it, click to hear it looped,
 // Delete removes it, right-click a selection to mark one. Every region showing is cut on Confirm.
@@ -527,7 +529,7 @@ function removeMarker(id) {
 // Marker pads (Andy 22:43-22:51): a fixed 3x4 grid at the top of the right-hand column, one pad per marker, same
 // spot on every song, keys laid out like the grid. A tap jumps the waveform there and plays; Fill/tonA/tonB play just
 // that part, cycling. Each pad shows its name and bar in its waveform colour; missing ones are greyed.
-const PADS = [['intro', 'Intro'], ['pickup', 'Pickup'], ['drop', 'The One'], ['nextpart', 'Next part'], ['secA', 'loop1'], ['secB', 'loop2'], ['f1', 'fill1'], ['f2', 'fill2'], ['f3', 'fill3'], ['f4', 'fill4'], ['foff', 'fill16'], [null, '']];
+const PADS = [['intro', 'Intro'], ['pickup', 'Pickup'], ['drop', 'The One'], ['nextpart', 'Next part'], ...(LOOP12 ? [['secA', 'loop1'], ['secB', 'loop2']] : []), ['f1', 'fill1'], ['f2', 'fill2'], ['f3', 'fill3'], ['f4', 'fill4'], ['foff', 'fill16'], [null, '']];
 const PAD_KEYS = [];  /* Andy 01:15 Dec 15: pad keys removed everywhere */
 function padTarget(id) {
   if (!id || !S.info) return null; const m = M();
@@ -763,7 +765,7 @@ function onWaveMenu(e) {
       const nid = id === 'fill' ? setRegion('f' + fillKind(a0), a0, a1) : setRegion(id, a0, a1); S.sel = 'rg'; S.selRegion = nid; S.selRange = null; draw(); updateHdr();
       toast((id === 'fill' ? `Marked as (${fillTag(fillKind(a0))}). It's cut when you Confirm.` : `Marked as ${id === 'secA' ? 'loop1' : 'loop2'}. It's cut when you Confirm.`) + ' Right-click its bar to add a note.', 5000); };
     if (rh) return /* a right-click on a loop/fill bar always opens that bar's menu (walkthrough) */ notePanel(rh[0].id, 'Note on ' + rh[0].label, rh[0].id[0] === 'f' ? FILL_TAGS : LOOP_TAGS.concat(LOOP_WHY), e.clientX, e.clientY, [[`Remove ${rh[0].label}`, () => { setRegion(rh[0].id, null); S.selRegion = null; draw(); updateHdr(); }]]);
-    if (sr && b >= sr[0] && b <= sr[1]) items.push(['Mark as Fill', mark('fill')], ['Mark as loop1', mark('secA')], ['Mark as loop2', mark('secB')], ['Loop Selection  ⌘L', loopSelection], null); }  // Andy 08:41
+    if (sr && b >= sr[0] && b <= sr[1]) items.push(['Mark as Fill', mark('fill')], ...(LOOP12 ? [['Mark as loop1', mark('secA')], ['Mark as loop2', mark('secB')]] : []), ['Loop Selection  ⌘L', loopSelection], null); }  // Andy 08:41
   if (k < 0 && S.warp && partsNow().length) items.push(...partMenuItems(xToBeat(e.clientX)));
   if (k < 0) items.push([noteHint('song') ? '✎ Edit song note…' : '✎ Song note…', () => setTimeout(() => notePanel('song', 'Note on the whole song', SONG_TAGS, e.clientX, e.clientY), 0)], null);  // Andy 08:35
   if (k < 0 && S.warp) { const b = xToBeat(e.clientX), t = secAt(b);

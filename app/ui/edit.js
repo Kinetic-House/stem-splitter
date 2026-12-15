@@ -265,7 +265,7 @@ document.addEventListener('click', async (e) => {
   const b = e.target.closest('#confirmeasy'); if (!b) return;
   const rels = libShown().map((d) => d.rel).filter((r) => songState(trayOf(r)) === 'easy'); // only the shown songs (ADR 0080)
   if (!rels.length) return;
-  if (!confirm(`Confirm all ${rels.length} Easy song${rels.length === 1 ? '' : 's'}? Their fill and loop1/loop2 get cut.`)) return;
+  if (!confirm(`Confirm all ${rels.length} Easy song${rels.length === 1 ? '' : 's'}? Their fills get cut.`)) return;
   b.disabled = true; await api('/api/confirm-easy', { rels });
   toast(`Confirming ${rels.length} Easy song${rels.length === 1 ? '' : 's'} in the background…`, 6000);
   setTimeout(refreshTray, 4000);

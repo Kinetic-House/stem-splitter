@@ -98,7 +98,7 @@ async function openPanel(name) {
 let preT = 0;
 function presetLater() { clearTimeout(preT); preT = setTimeout(async () => { const n = S.pre.name; const r = await api('/api/preset/save', { name: n, params: S.pre.params, folder: curFolder() }); if (S.pre && S.pre.name === n) { S.pre.score = r.score; S.pre.rerun = r.rerun; renderSettings(); } }, 400); }
 // UI audit item 8 (Andy 20:52): a Live-style Preferences window, one section at a time, tabs on the left
-const PREF_SECS = [['beat', 'Beat finder'], ['grid', 'Grid'], ['clips', 'Clips'], ['stems', 'Stems'], ['pickup', 'Pickup & loops'], ['names', 'Names'], ['folders', 'Folders']];
+const PREF_SECS = [['beat', 'Beat finder'], ['grid', 'Grid'], ['clips', 'Clips'], ['stems', 'Stems'], ['pickup', 'Pickup'], ['names', 'Names'], ['folders', 'Folders']];
 const prefSec = () => S.prefSec || localStorage.getItem('prefSec') || 'beat';
 function showPrefSec() { const k = prefSec(); $('#settings').querySelectorAll('.pbody>.card').forEach((c) => c.classList.toggle('on', c.dataset.sec === k)); $('#settings').querySelectorAll('.pnb').forEach((b) => b.classList.toggle('on', b.dataset.psec === k)); }
 function renderSettings() {
@@ -144,15 +144,13 @@ function renderSettings() {
       ${['ful', 'drm', 'ton', 'vox', 'fill'].map((t) => `<label><span>Launch <b style="color:${(TXTC[t] || TAGC[t] || COLORS[t])}">(${t})</b></span>${psel('settings.launch.' + t, LAUNCH, (ps.launch || {})[t] || (t === 'fill' ? 'Gate' : 'Trigger'))}</label>`).join('')}
       <label>Quantize${psel('settings.quant', QUANT, ps.quant || 'Global')}</label>
     </div>
-    <div class="card" data-sec="pickup"><h3>Pickup &amp; loops</h3>
+    <div class="card" data-sec="pickup"><h3>Pickup</h3>
       <h4>Pickup</h4>
       <p>A lead-in before the 1: a drum pickup, a "Yeah!", a horn stab.</p>
       <p>The app finds it: a first sound on the &amp; of 3, beat 4 or the &amp; of 4 gets a Pickup marker there. Drag it if it's wrong.</p>
       <label>Clip starts<select class="sel" data-p="settings.answers.pick">${[['next', 'on the next 1'], ['bar', 'on the pickup\'s bar']].map(([v, t]) => `<option value="${v}" ${((ps.answers || {}).pick || 'next') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       <p>On the next 1, the lead-in sits just before the clip. On the pickup's bar, you hear the lead-in when you launch it. Anything that starts earlier in the bar counts as a real intro bar.</p>
-      <h4>Loops</h4>
-      <label><span>Make <b style="color:${TAGC.ton || COLORS.ton}">(loop1)</b> <b style="color:${TAGC.ton || COLORS.ton}">(loop2)</b></span>${psel('settings.sections', ['Off', 'On'], ps.sections || 'On')}</label><p>Two loops of the tonal stem: A from the calmer part (often a verse), B from the busiest part (often a chorus or solo). Cut where the new part has fully taken over. Same clip settings as (ton), loop on.</p>
-      <label>Loop length (bars)${psel('settings.sectionBars', ['4', '8', '16'], String(ps.sectionBars || 8))}</label></div>
+</div><!-- loop1/loop2 removed (Andy 2026-12-15 05:16) -->
     <div class="card" data-sec="names"><h3>Names <span class="mut" style="font-size:12px;font-weight:400">same for every folder</span></h3><p>Runs at Export, after review. .asd files move with the audio.</p>${NAME_Q.map(([k, l, o]) => `<label>${l}${sel(k, o, s[k])}</label>`).join('')}<div class="ex">${esc(nameExample(s))}</div>      <h4>Folders</h4>
     </div>
     <div class="card" data-sec="folders"><h3>Folders <span class="mut" style="font-size:12px;font-weight:400">same for every folder</span></h3>

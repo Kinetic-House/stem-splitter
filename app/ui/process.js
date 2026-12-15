@@ -196,9 +196,8 @@ function procExport() {
     <div class="xrow"><span>Quantize</span>${sel('settings.quant', QUANT, g('settings.quant') || 'Global')}</div>
     <div class="xrow"><span>Loop</span>${seg('settings.loopOn', [['On', 'On'], ['Off', 'Off']], g('settings.loopOn') || 'On')}</div>
     <div class="xsub" title="Clip volume each stem starts at in Live">Start levels (dB)</div><div class="xtrio">${['drm', 'ton', 'vox'].map((t) => `<label class="xcell">${tc(t)}<input class="sel xnum" type="number" min="-60" max="-5" step="1" data-xp="start.${t}" value="${st[t] ?? (t === 'drm' ? -20 : -40)}" aria-label="${t} start level in dB"></label>`).join('')}</div>
-    <div class="xcap">Loops + fills</div>
-    <div class="xrow"><span title="Cuts the fill and loop files of each song whose fills and loops are checked, before the names change">Cut fills + loops</span>${seg('settings.export.cut', [['yes', 'On'], ['no', 'Off']], ans.cut)}</div>
-    <div class="xrow"><span title="Two loops of the tonal stem: from the calmer part and the busiest part">loop1 / loop2</span><span class="xparts">${seg('settings.sections', [['On', 'On'], ['Off', 'Off']], g('settings.sections') || 'On')}${seg('settings.sectionBars', [['4', '4'], ['8', '8'], ['16', '16']], String(g('settings.sectionBars') || 8))}<span class="xsame">bars</span></span></div>
+    <div class="xcap">Fills</div>
+    <div class="xrow"><span title="Cuts the fill files (and any part loops) of each song whose fills are checked, before the names change">Cut fills</span>${seg('settings.export.cut', [['yes', 'On'], ['no', 'Off']], ans.cut)}</div>
     <div class="xcap">Names${rels.length && (S.xpPrev || []).length ? ` <span class="xsame">first ${Math.min(3, S.xpPrev.length)} files</span>` : ''}</div>${names}
     <button class="xlink" data-xpnames title="The naming rule is the same for every folder">Naming rule (every folder) in ⚙ › Names</button>
     <button class="tb go xgo" id="xpexport" ${run || !rels.length ? 'disabled' : ''}>Export ${rels.length} song${rels.length === 1 ? '' : 's'}</button>

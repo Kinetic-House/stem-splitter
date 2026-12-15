@@ -141,10 +141,10 @@ function miniMarks(R) {
   if ((mk.restarts || []).length) out.push(['restart', 'Restart', '#ff6fb5', +mk.restarts[0]]);
   const pd = R.pred || {}, guess = (x) => x.concat([true]); // the app's own guesses: drawn dashed, as in the song view
   if (!mk.fills && !mk.fill) for (const f of pd.fills || []) if (f && f.t && !f.removed) out.push(guess(['f' + f.kind, fillTag(f.kind), '#ff7aa2', +f.t[0], +f.t[1]]));
-  if (m.length >= 2) for (const [k, lab, c] of [['secA', 'loop1', '#ffa400'], ['secB', 'loop2', '#ffe36a']]) if (mk[k] == null && pd[k]) out.push(guess([k, lab, c, sec(pd[k][0]), sec(pd[k][1])]));
+  if (m.length >= 2 && LOOP12) for (const [k, lab, c] of [['secA', 'loop1', '#ffa400'], ['secB', 'loop2', '#ffe36a']]) if (mk[k] == null && pd[k]) out.push(guess([k, lab, c, sec(pd[k][0]), sec(pd[k][1])]));
   const fl = mk.fills || (mk.fill ? [{ t: mk.fill, kind: m.length >= 2 ? String(((Math.floor(pvBeat(m, +mk.fill[0]) + 1e-6) % miniBar(R)) + miniBar(R)) % miniBar(R) + 1) : '4' }] : []);
   for (const f of fl) if (f && f.t && !f.removed) out.push(['f' + f.kind, fillTag(f.kind), '#ff7aa2', +f.t[0], +f.t[1]]);
-  if (m.length >= 2) for (const [k, lab, c] of [['secA', 'loop1', '#ffa400'], ['secB', 'loop2', '#ffe36a']]) if (mk[k]) out.push([k, lab, c, sec(mk[k][0]), sec(mk[k][1])]);
+  if (m.length >= 2 && LOOP12) for (const [k, lab, c] of [['secA', 'loop1', '#ffa400'], ['secB', 'loop2', '#ffe36a']]) if (mk[k]) out.push([k, lab, c, sec(mk[k][0]), sec(mk[k][1])]);
   return out.filter((x) => x[3] != null && isFinite(x[3]));
 }
 function miniRange(R) {

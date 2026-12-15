@@ -282,7 +282,7 @@ def redo(rel: str, a: dict) -> dict:
     use = his or out["parts"] or []
     try:
         bars = max(1, int(E.settings(song.parent).get("sectionBars", 8) or 8))
-        ka, kb = PT.loops_from_parts(song, b, drop, use, bars) if use else (None, None)
+        ka, kb = PT.loops_from_parts(song, b, drop, use, bars) if use and E.LOOP12 else (None, None)  # loop1/loop2 off (Andy 2026-12-15)
         if ka is not None:
             out["secA"] = [float(ka), float(ka) + N * bars]
         if kb is not None:
