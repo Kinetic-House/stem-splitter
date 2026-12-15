@@ -47,7 +47,7 @@ document.addEventListener('click', (e) => { const b = e.target.closest('[data-ts
 // ---------- the pipeline panel (full height on the right, Andy 23:34-23:35) ----------
 function tpanelEl() { let p = $('#trainpanel'); if (!p) { p = document.createElement('aside'); p.id = 'trainpanel'; p.className = 'pane'; p.setAttribute('aria-label', 'Training'); $('main').appendChild(p); p.addEventListener('click', trainPanelClick); p.addEventListener('change', trainPanelChange); } return p; }
 const fmtT = (t) => (t == null ? 'none' : (+t).toFixed(2) + ' s');
-function tchk(k) { if (S.tchk && S.tchk[S.song] && S.tchk[S.song][k]) return true; const e = S.edit || {}, i = S.tstep || 0;  // a line also ticks once its marker was moved
+function tchk(k) { const own = S.tchk && S.tchk[S.song] && S.tchk[S.song][k]; if (own != null) return own;  /* true/false = he clicked the line (Andy 00:35 Dec 15: tick what's already right) */ const e = S.edit || {}, i = S.tstep || 0;  // a line also ticks once its marker was moved
   if (i === 0) return k === 'one' ? e.drop != null : k === 'pickup' ? e.pickup_time !== undefined : k === 'intro' ? e.intro_time !== undefined : k === 'count' ? !!(e.double || e.half !== undefined || e.meter) : false;
   if (i === 2) return !!e.parts && (k === 'starts' || k === 'names');
   if (i === 3) return k === 'loops' ? !!(e.loops || e.secA || e.secB) : k === 'fills' ? !!(e.fills || e.fill) : false;
@@ -81,7 +81,7 @@ function trainPanel() {
   const pipe = TSTEPS.map(([k, l], i) => { const st = i === si ? 'cur' : r.done[i] ? 'done' : 'later';
     const head = `<button class="tstep ${st}" data-tstep="${i}" title="${l} (click to jump)"><span class="tsn">${r.done[i] && i !== si ? '✓' : i + 1}</span><span class="tsl">${l}</span>${st === 'done' ? `<span class="tsr">${esc(stepResult(i))}</span>` : ''}</button>`;
     if (i !== si) return `<div class="tpipe ${st}">${head}</div>`;
-    const items = stepItems(i).map(([k2, txt]) => `<div class="titem ${tchk(k2) ? 'ok' : ''}"><span class="tbox">${tchk(k2) ? '✓' : ''}</span><span>${txt}</span></div>`).join('');
+    const items = stepItems(i).map(([k2, txt]) => `<div class="titem ${tchk(k2) ? 'ok' : ''}" data-tk="${k2}" role="checkbox" aria-checked="${!!tchk(k2)}" title="Click to tick it (already right) or untick it"><span class="tbox">${tchk(k2) ? '✓' : ''}</span><span>${txt}</span></div>`).join('');
     return `<div class="tpipe cur">${head}<div class="tbodyp">${items}${i === 1 ? drumsPanel() : ''}${i === 0 ? '<div class="thint">1-4 hear an app guess · ⌘1-4 take it · drag a marker = your own spot · Shift+← → line up the 1 by a beat from the selected flag (none = whole song) · ⌘⇧← → a little</div>' : ''}${i === 2 ? '<div class="thint">1-8 name a part at the playhead · drag a start · Delete removes it</div>' : ''}${i === 3 ? '<div class="tbtns"><button class="tb go" data-ta="confirm" title="Confirm: padlock closes, warp rebuilt, the learner never changes it (Enter)">Confirm</button><button class="tb" data-ta="leave" title="Keep your answers and come back later (Left open list)">Leave open</button></div>' : `<div class="tbtns"><button class="tb go" data-ta="next" title="Next step (Enter)">Next step ↵</button></div>`}</div></div>`; }).join('<div class="tline"></div>');
   p.innerHTML = `${listSwitch()}<div class="tph"><b title="${esc(d.name || rel)}">${esc(d.artist || '')}${d.artist ? ' – ' : ''}${esc(d.title || rel.split('/').pop())}</b><span class="thint">${esc(kindWords(trayOf(rel)))}${r.left_open ? ' · left open' : ''}</span></div>
     <div class="ttabs" role="tablist">${TSTEPS.map(([, l], i) => `<button class="tb ${i === si ? 'on' : ''}" role="tab" aria-selected="${i === si}" data-tstep="${i}">${l.split(' ')[0]}</button>`).join('')}</div>
@@ -91,6 +91,7 @@ function trainPanel() {
 function scoreHtml() { const sc = (S.train && S.train.score) || {}, row = (k, l) => { const v = sc[k] || [0, 0]; return `<div class="tsrow"><span>${l}</span><span class="tsbar"><i style="width:${v[1] ? Math.round(100 * v[0] / v[1]) : 0}%"></i></span><span>${v[1] ? `${v[0]}/${v[1]}` : '–'}</span></div>`; };
   return `<div class="tscore" title="The app's own guess vs your answer, on the songs you finished in training. Updates on every Confirm."><div class="cap">Score · app vs you</div>${row('one', 'The One')}${row('intro', 'Intro')}${row('pickup', 'Pickup')}${row('parts', 'Parts')}${row('drums', 'Drums')}</div>`; }
 async function trainPanelClick(e) {
+  const ck = e.target.closest('[data-tk]'); if (ck) { const k = ck.dataset.tk, v = !tchk(k); ((S.tchk = S.tchk || {})[S.song] = S.tchk[S.song] || {})[k] = v; return trainPanel(); }
   const s = e.target.closest('[data-tstep]'); if (s) return trainGo(+s.dataset.tstep);
   const a = e.target.closest('[data-ta]'); if (!a) return; const k = a.dataset.ta, g = S.tgroove;
   if (k === 'next') return trainEnter(); if (k === 'confirm') return trainConfirm(); if (k === 'leave') return trainLeave();
