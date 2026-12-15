@@ -92,7 +92,7 @@ const PUSH = (() => {
   }
   function release(r, c) { if (r === 3 && P.gate != null && pageParts()[c - 1] && pageParts()[c - 1].i === P.gate) { P.gate = null; if (S.playing) stop(); } if (r === 3) P.partHeld = null; if (r >= 4) P.laneHeld = null; }
   // ----- buttons (Push 2 CC numbers) -----
-  const songs = () => { const r = [...tray.querySelectorAll('.lrow[data-rel]')].map((x) => x.dataset.rel); return r.length ? r : libShown().map((d) => d.rel); };  // the rows on screen (the open tab, its order), not the whole folder
+  const songs = () => { const r = listRels(); return r.length ? r : libShown().map((d) => d.rel); };  // the rows on screen (the open tab, its order), not the whole folder
   const goSong = (rel) => { if (rel) { setLibSel(rel); openSong(rel); } };
   function selected() { if (S.sel === 'rg' && S.selRegion) return { kind: 'region', id: S.selRegion }; if (S.selPart != null && parts()[S.selPart]) return { kind: 'part', i: S.selPart }; return null; }
   function moveSel(d) { const x = selected(); if (!x) return toast('Pick a loop, fill or part first.'); undoMark();

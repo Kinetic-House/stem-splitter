@@ -40,3 +40,10 @@ Andy wanted the steps "on rails": no distractions, nothing out of order, the qui
 
 The old per-step question bar is replaced while Learn is open; Leave open (O), ⌘Enter and the step rings still work.
 Settings `railsSkip` and `railsTicks` live in ⚙ > Folders > Learn (app-wide).
+
+## Live tempo follows the drummer (Andy, 15:17 UTC Dec 15)
+
+Loose songs (feel Live tempo, picked or because the count is unsteady) get a warp marker on every beat with a kick or snare (Andy 15:29: "lined up to their nearest beat") plus every bar's 1,
+walked along the beat tracker so it follows the drummer, each nudged onto the drum attack within 40 ms. No bar
+is skipped for "no clear hit". In Learn, the tempo question does it on opening (or key 4 = Live tempo) and shows
+the old grid as dashed lines; 1-3 put the old grid back. The server does the same whenever it writes the grid.

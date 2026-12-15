@@ -55,7 +55,7 @@ function songInFolder(song, folder) { return !folder || song === folder || song.
 // Andy 18:04: leaving a song with changes asks first: Select (Push) / Enter = Confirm it, Shift = leave without saving, Esc = stay
 function leaveAsk(rel) { S.leave = { to: rel }; let el = $('#leaveask'); if (!el) { el = document.createElement('div'); el.id = 'leaveask'; document.body.appendChild(el); }
   const d = (S.lib || []).find((y) => y.rel === S.song), nm = d && d.artist ? `${d.artist} – ${d.title}` : qName(S.song).replace(/^[A-G][#b]?m? - [\d.]+ - /, "").replace(/^[\d.]+_[A-G#bmx]+ /, "");
-  el.innerHTML = `<div class="la-box"><div class="la-q">Confirm your changes to <b>${esc(nm)}</b>?<div class="mut" style="font-size:12px;margin-top:4px">Confirm keeps them and locks the song.</div></div><div class="la-b"><button class="tb on" id="la-yes">Confirm <span class="mut">(Select · Enter)</span></button><button class="tb" id="la-no">Throw them away <span class="mut">(Shift)</span></button><button class="tb" id="la-stay">Stay <span class="mut">(Esc)</span></button></div></div>`;
+  el.innerHTML = `<div class="la-box"><div class="la-q">Confirm your changes to <b>${esc(nm)}</b>?<div class="mut" style="font-size:12px;margin-top:4px">Confirm keeps them and locks the song.</div></div><div class="la-b"><button class="tb" id="la-yes">Confirm <span class="mut">(Select · ⌘Enter)</span></button><button class="tb" id="la-no">Throw them away <span class="mut">(Shift)</span></button><button class="tb on" id="la-stay">Stay <span class="mut">(Enter · Esc)</span></button></div></div>`;
   const w = ($('#track') || document.body).getBoundingClientRect(); Object.assign(el.style, { left: w.left + 'px', top: w.top + 'px', width: w.width + 'px', height: w.height + 'px', display: 'flex' }); /* Andy 18:05: over the whole waveform, blacked out */ if (typeof PUSH !== 'undefined') PUSH.leds(); }
 function leaveDone() { S.leave = null; const el = $('#leaveask'); if (el) el.style.display = 'none'; if (typeof PUSH !== 'undefined') PUSH.leds(); }
 async function leaveAnswer(k) { const L = S.leave; if (!L) return; leaveDone(); if (k === 'stay') return;
@@ -64,7 +64,7 @@ async function leaveAnswer(k) { const L = S.leave; if (!L) return; leaveDone(); 
     if (!(await save)) toast(`${cur.split('/').pop()} was NOT saved. Open it and press Confirm again.`, 10000); else toast('✓ Confirmed'); return; }
   S.dirty = false; go(); }
 document.addEventListener('click', (e) => { const b = e.target.closest('#leaveask button'); if (b) leaveAnswer(b.id === 'la-yes' ? 'yes' : b.id === 'la-no' ? 'no' : 'stay'); });
-addEventListener('keydown', (e) => { if (!S.leave) return; const k = e.key === 'Enter' ? 'yes' : e.key === 'Shift' ? 'no' : e.key === 'Escape' ? 'stay' : null; if (!k) return; e.preventDefault(); e.stopImmediatePropagation(); leaveAnswer(k); }, true);
+addEventListener('keydown', (e) => { if (!S.leave) return; const k = e.key === 'Enter' ? ((e.metaKey || e.ctrlKey) ? 'yes' : 'stay') :  /* audit Dec 15: a plain Enter (often meant for Learn's next question) no longer confirms + locks */ e.key === 'Shift' ? 'no' : e.key === 'Escape' ? 'stay' : null; if (!k) return; e.preventDefault(); e.stopImmediatePropagation(); leaveAnswer(k); }, true);
 // ---------- history (ADR 0089, Andy 08:50-08:59): every change to a song; an earlier version opens LOCKED to look at
 // and hear; Use this version (or unlocking it) makes it the current one, Back to now goes back
 const WHO_WORD = { andy: 'You', app: 'App', learner: 'Learner' };
@@ -978,8 +978,13 @@ function hdrStep() { const bar = $('#songbar'); if (!bar || !S.song) return;
   const tq = ['tempo', 'meter', 'restart', 'count'].includes(q), kq = q === 'key';
   const tf = $('#tfbtn'); if (tf) { tf.classList.toggle('ask', tq); if (tq && !/\?$/.test(tf.textContent)) tf.textContent += ' ?'; tf.title = tq ? 'The app is asking: ' + (S.q.q || 'which tempo / feel?') + ' Click for the choices; ◀ ▶ try them on.' : tf.title; }
   const kb = $('#keybtn'); if (kb) { kb.classList.toggle('ask', kq); if (kq && !/\?$/.test(kb.textContent)) kb.textContent += ' ?'; }
-  const xn = $('#xname'); if (xn) { if (st !== 'export') xn.textContent = ''; else if (S.xnFor !== S.song) { S.xnFor = S.song; const rel = S.song; xn.textContent = ''; if (typeof xpAnswers !== 'function') return;
-    api('/api/export/preview', { rels: [rel], answers: (() => { try { return xpAnswers(); } catch (y) { return {}; } })() }).then((r) => { const e = (r.examples || []).find((x) => /\(ful\)|\.(flac|wav)$/i.test(x.to)) || (r.examples || [])[0]; if (S.song === rel && $('#xname')) { $('#xname').textContent = e ? '→ ' + String(e.to).split('/').pop().replace(/\.(flac|wav)$/i, '').replace(/ \((ful|drm|ton|vox|fill)\)$/, '') : 'Already has its final name'; $('#xname').title = e ? 'The file name Export will write' : ''; } }).catch(() => {}); } } }
+  const xn = $('#xname'); if (xn) { if (st !== 'export') { xn.textContent = ''; S.xnFor = null; } else if (S.xnFor !== S.song) { S.xnFor = S.song; const rel = S.song; xn.textContent = ''; if (typeof xpAnswers !== 'function') return;
+    api('/api/export/preview', { rels: [rel], answers: (() => { try { return xpAnswers(); } catch (y) { return {}; } })() }).then((r) => { const e = (r.examples || []).find((x) => /\(ful\)|\.(flac|wav)$/i.test(x.to)) || (r.examples || [])[0]; if (S.song === rel && $('#xname')) { let nm = e ? String(e.to).split('/').pop().replace(/\.(flac|wav)$/i, '').replace(/ \((ful|drm|ton|vox|fill)\)$/, '') : null;
+        // UX audit Dec 15: Export takes the tempo from the song's warp, which Learn writes; before that the name had an "x"
+        // where the BPM goes, which looked like a naming bug next to the list's BPM
+        const noTempo = nm && /^x_|^[^_ ]+_x /.test(nm); if (noTempo) nm = nm.replace(/^x_/, 'BPM_').replace(/^([^_ ]+)_x /, '$1_BPM ');
+        $('#xname').textContent = nm ? '→ ' + nm + (noTempo ? ' (tempo after Learn)' : '') : 'Already has its final name'; $('#xname').classList.toggle('mut', !!noTempo);
+        $('#xname').title = nm ? (noTempo ? 'The file name Export will write. BPM is filled in from the warp once the song is set in Learn.' : 'The file name Export will write') : ''; } }).catch(() => {}); } } }
 // Andy 02:26-02:41 Dec 15 (plan "warping, The One, Intro, Pickup and parts playing nice"): when the grid changes (a warp
 // marker moves, a half/double try-on) everything stored in beats MOVES WITH THE MUSIC (parts, part loops, loop1/loop2 and
 // the app's dashed guesses stay on the sound they start on), live while dragging; on release each moved start snaps to the

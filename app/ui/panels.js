@@ -27,12 +27,12 @@ function renderAsk() {
   const n = A.mode === 'start' ? (S.startList || []).length : exportRels().length;
   const cur = Q[Math.min(A.i, Q.length - 1)];
   const box = A.mode === 'start' && A.inTray ? $('#trask') : $('#dialog'); if (!box) return;
-  box.innerHTML = `<div class="cap">${A.mode === 'start' ? 'Before listening' : 'Rename the files'} · ${n} songs · ${Math.min(A.i + 1, Q.length + 1)} of ${Q.length + 1}</div>
+  box.innerHTML = `<div class="cap">${A.mode === 'start' ? 'Before listening' : 'Rename the files'} · ${n} song${n === 1 ? '' : 's'} · ${Math.min(A.i + 1, Q.length + 1)} of ${Q.length + 1}</div>
     <div class="prog"><div style="width:${Math.round((A.i + 1) / (Q.length + 1) * 100)}%"></div></div>
     <div class="q">${esc(last ? (A.mode === 'start' ? 'Ready to run' : 'Rename the files?') : cur[1])}</div>
     <div class="help">${esc(last ? (A.mode === 'start' ? 'The scan runs by itself and suggests The One for every song. Afterwards Learn (the lightbulb) walks you through each song, one question at a time. Every 5 songs you set, the app learns from them and shows whether that is helping.' : 'Renames the stems with their .asd, adds (ful) to the end of each full song\'s name, then writes tags. Nothing changes the warp. Undo rename puts every name back.') : cur[2])}</div>
     ${last && A.mode === 'export' ? `<div class="help" style="line-height:1.6;color:#ddd">${(S.renPrev || []).map((e) => `${esc(e.from)}<br><span class="mut">→</span> <b>${esc(e.to)}</b>`).join('<br>') || '<span class="mut">Working out the new names…</span>'}</div>` : ''}
-    ${last && A.mode === 'start' && S.preview ? (() => { const v = S.preview; return `<div class="help" style="line-height:1.7;color:#ddd">${v.songs} songs<br>
+    ${last && A.mode === 'start' && S.preview ? (() => { const v = S.preview; return `<div class="help" style="line-height:1.7;color:#ddd">${v.songs} song${v.songs === 1 ? '' : 's'}<br>
       ${v.stems ? `✓ ${v.stems} already have stems: reused (no Modal cost)<br>` : ''}${v.warped && !v.redo ? `✓ ${v.warped} already warped: your warps are kept<br>` : ''}
       ${v.damaged ? `<span style="color:#ff9b9b">✕ ${v.damaged} broken files: skipped (Replace these files)</span><br>` : ''}
       ${v.done ? `<span style="color:#ffd27a">${v.done} already done (stems and a warp): left as they are. To redo one, open it and change it, or use Re-run in Settings.</span><br>` : ''}
@@ -44,7 +44,7 @@ function renderAsk() {
       : cur[3].map(([v, l]) => `<button class="opt ${val(cur) === v ? 'on' : ''}" data-v="${v}">${esc(l)}</button>`).join('')}</div>
     <div style="display:flex;gap:8px;margin-top:14px;align-items:center"><button class="tb" data-a="cancel">Cancel</button><div style="flex:1"></div>
     <button class="tb" data-a="back" ${A.i === 0 ? 'hidden' : ''}>Back</button>
-    <button class="tb primary" data-a="next" style="min-height:30px;padding:0 14px" ${last && A.mode === 'start' && S.preview && S.preview.run === 0 ? 'disabled' : ''}>${last ? (A.mode === 'start' ? 'Listen to the folder' : 'Rename') : 'Next'}</button></div>`;
+    <button class="tb primary" data-a="next" style="min-height:30px;padding:0 14px" ${last && A.mode === 'start' && S.preview && S.preview.run === 0 ? 'disabled' : ''}>${last ? (A.mode === 'start' ? 'Start scan' : 'Rename') : 'Next'}</button></div>`;
   box.querySelector('[data-a="next"]').focus();
 }
 $('#dialog').addEventListener('click', (e) => askClick(e));
@@ -206,22 +206,16 @@ $('#settings').addEventListener('click', async (e) => {
 COG.onclick = async () => { S.settingsOpen = !S.settingsOpen; if (S.settingsOpen) await openPanel(); $('#settings').style.display = S.settingsOpen ? 'flex' : 'none'; COG.classList.toggle('on', S.settingsOpen); };
 
 // ---------- resizable panes ----------
-const sizes = Object.assign({ treeW: 200, padsW: 360, procW: 300, filesW: 320, libH: 230 }, JSON.parse(localStorage.getItem('sizes') || '{}'));
+// Andy 14:44 Dec 15: the panels have fixed sizes, no drag handles: the left panel is the same width for Folders and
+// Process, and the top half (left panel + library) keeps 45% of the window (at least 380 px)
+const sizes = { treeW: 300, padsW: 360, procW: 300, filesW: 320, libH: 380, libFrac: 0.45 };
 // Andy 23:56: the library and the waveform keep the same share of the window as it's resized
 function applySizes() { $('#lcorner').style.flexBasis = (S.padsOpen ? sizes.padsW : S.corner === 'process' ? sizes.procW : sizes.treeW) + 'px';  /* Process gets its own width (Andy 2026-12-15) */ if (typeof fitPads === 'function') setTimeout(fitPads, 0); if (sizes.libFrac) sizes.libH = Math.max(110, Math.round(sizes.libFrac * innerHeight));
   // Andy 04:54 Dec 15: the waveform can't grow so tall that the left panel and library get squashed: the top half keeps
   // at least 45% of the window (380 px on small screens), also when the window is resized
   const minTop = Math.min(innerHeight - 220, Math.max(380, Math.round(innerHeight * 0.45))); if (sizes.libH < minTop) sizes.libH = minTop;
   $('#panes').style.height = sizes.libH + 'px'; }
-function dragSize(e, k, axis, min, max) {
-  e.preventDefault(); const x0 = axis === 'x' ? e.clientX : e.clientY, v0 = sizes[k];
-  const mv = (m) => { sizes[k] = Math.max(min, Math.min(max, v0 + ((axis === 'x' ? m.clientX : m.clientY) - x0))); if (k === 'libH') sizes.libFrac = sizes.libH / innerHeight; applySizes(); draw(); };
-  const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); if (k === 'libH') sizes.libFrac = sizes.libH / innerHeight; localStorage.setItem('sizes', JSON.stringify(sizes)); };
-  addEventListener('pointermove', mv); addEventListener('pointerup', up);
-}
-document.querySelectorAll('.vsplit').forEach((d) => d.addEventListener('pointerdown', (e) => dragSize(e, d.dataset.k === 'treeW' && S.padsOpen ? 'padsW' : d.dataset.k === 'treeW' && S.corner === 'process' ? 'procW' : d.dataset.k, 'x', d.dataset.k === 'treeW' ? (S.padsOpen || S.corner === 'process' ? 200 : 120) : 160, 900)));
-$('#hsplit').addEventListener('pointerdown', (e) => dragSize(e, 'libH', 'y', 110, 2000));
-if (!sizes.libFrac) sizes.libFrac = sizes.libH / innerHeight;
+localStorage.removeItem('sizes');  // the old dragged sizes are no longer used
 whenReady(fitWindow);
 // Andy 23:55: below ~1100 px the folder list folds into a thin bar; its button slides it out, picking a folder folds it back
 function fitWindow() { document.body.classList.toggle('narrow', innerWidth < 1100); if (innerWidth >= 1100) $('#tree').classList.remove('open'); applySizes(); fitCols(); }

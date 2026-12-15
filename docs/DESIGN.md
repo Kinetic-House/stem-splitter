@@ -15,7 +15,7 @@ Colour **only means something**. Only three things carry colour:
 2. **Part types**: Intro, Verse, Chorus and the rest. Loops and fills use part colours too.
 3. **Orange `#ffa529` = "this needs you"**: questions (the `?` badges), the next-step button and "N ready" counts.
 
-The two signal tokens are the accent `--accent` #ffa529 (needs you) and danger `--danger` #ff7a90 (failed, damaged, wrong), 45° apart in hue so they are never mixed up at a glance.
+The two signal tokens are the accent `--needs` #ffa529 (needs you) and danger `--bad` #ff7a90 (failed, damaged, wrong), 45° apart in hue so they are never mixed up at a glance.
 
 Everything else is grey or white, as in Live. That covers buttons, selection, ticks, the playhead, markers and folder icons.
 
@@ -61,8 +61,8 @@ No part colour may sit next to a stem colour.
 
 | what | look |
 |---|---|
-| accent (needs you) `--accent` | orange `#ffa529`: `?` badges, next-step button, "To answer / Fills to check / Loops to check" counts |
-| danger (failed, damaged, wrong) `--danger` | rose `#ff7a90`, text and small marks only, never a fill or a button. It replaces the four reds used for "bad" today (`#ff6b6b`, `#ff5f5f`, `#ff7b7b`, `#ff8b8b`). Today's `#ff6b6b` sat 35° from orange and on drm red's hue; the rose is 45° from orange (Andy picked it, 2026-12-15). |
+| accent (needs you) `--needs` | orange `#ffa529`: `?` badges, next-step button, "To answer / Fills to check / Loops to check" counts |
+| danger (failed, damaged, wrong) `--bad` | rose `#ff7a90`, text and small marks only, never a fill or a button. It replaces the earlier reds for "bad" (`#ff6b6b`, `#ff5f5f`, `#ff7b7b`, `#ff8b8b`, then `#ff8a7a`), which sat 28-35° from orange and near drm red's hue; the rose is 45° from orange (Andy picked it, 2026-12-15). |
 | picked (selected) | **white**: lighter grey row `#3d3d3d` with a 3 px white left bar; a picked part, loop, fill or marker gets a 2 px white outline |
 | switched on (Follow, click, toggles) | light grey button `#9a9a9a` with dark text |
 | done ticks | white/light grey `#e0e0e0` (no green) |
@@ -184,7 +184,7 @@ The Push buttons follow the same colour rule as the app:
 
 All derived from the tokens above; no state adds a new colour.
 
-- **Hover:** one step lighter grey. Everyday button `--btn` #444 goes to `--btn-hover` #4f4f4f; list rows go from transparent to `#2f2f2f`; library tabs to `#333`. Quiet text goes to `--text` or white. Hover never turns a control orange, because orange means "needs you". (The song-list Listen button does today; it moves to the grey hover.)
+- **Hover:** one step lighter grey. Everyday button `--btn` #444 goes to `--btn-hover` #555; list rows go from transparent to `--panel` #2b2b2b; library tabs to `--grey-750` #333. Quiet text goes to `--text` or white. Hover never turns a control orange, because orange means "needs you". (The song-list Listen button does today; it moves to the grey hover.)
 - **Pressed:** 1px down (`translateY(1px)`). The next-step button darkens to `#d98a1a` while held.
 - **On (switched on):** `--btn-on` #9a9a9a with dark `--window` text (§1, §3).
 - **Picked:** white, as in §1: `--row-picked` #3d3d3d, 3px white left bar, 2px white outline on blocks.
@@ -200,18 +200,18 @@ Library step columns, the job line and tray counts. Ratios are WCAG contrast on 
 |---|---|---|---|
 | done | `--done` #e0e0e0 | 10.7:1 | ✓ or a filled step |
 | running | `--text-quiet` #a3a3a3 | 5.6:1 | ⋯ or a mid-grey step |
-| needs you (to answer, to check) | `--accent` #ffa529 | 7.2:1 | `?`, orange step, orange count |
-| failed / damaged | `--danger` #ff7a90 | 5.7:1 (4.8:1 on the step-tab bar #363636) | ✗, rose step |
+| needs you (to answer, to check) | `--needs` #ffa529 | 7.2:1 | `?`, orange step, orange count |
+| failed / damaged | `--bad` #ff7a90 | 5.7:1 (4.8:1 on the step-tab bar #363636) | ✗, rose step |
 | not started | `#6f6f6f` | 3.0:1 | faint dot only. It carries no words, the column head says what the step is; below 4.5:1 on purpose so empty steps stay quiet |
 
-- Step-tab counts are small 9px-round pills: grey `#555` with white text normally, solid `--accent` with dark text (`#111`, 9.6:1) when they need you, and plain `--danger` text with no pill when something failed.
+- Step-tab counts are small 9px-round pills: grey `#555` with white text normally, solid `--needs` with dark text (`#111`, 9.6:1) when they need you, and plain `--bad` text with no pill when something failed.
 - On a picked row (`#3d3d3d`) running drops to 4.3:1 and failed to 4.4:1. Picked rows show the step marks only, the reason text stays on the panel.
 - The next-step button is `--window` #1b1b1b text on orange: 8.8:1. The on button is #1b1b1b on #9a9a9a: 6.1:1. Everyday buttons are #eee on #444: 8.4:1.
-- Off-system today, to fold in when touched: `#ffb84d` (flags, question dots) becomes `--accent`; the key pop-up's light blue heading `#7fd1ff` and the tag blue `#9fb4c8` become `--text-quiet`.
+- Off-system today, to fold in when touched: `#ffb84d` (flags, question dots) becomes `--needs`; the key pop-up's light blue heading `#7fd1ff` and the tag blue `#9fb4c8` become `--text-quiet`.
 
 ## Tokens in code
 
-The CSS tokens live in the `:root` block at the top of `app/ui/app.css`, with the same names as above. The stem and part tables (`TAGC`, `COLORS`, `PARTC`) are in `app/ui/core.js` for the canvas and the Push. §1's "one table for everything" is still to do: until then a change to a stem or part colour is made in both places.
+The CSS tokens live in the `:root` block at the top of `app/ui/app.css`: one grey ramp (`--grey-950` … `--grey-0`), role names on top of it (`--window`, `--panel`, `--btn`, `--text`, `--needs`, `--bad` and the rest), and `--accent` / `--danger` as aliases for `--needs` / `--bad`. `--bad-hi`, `--bad-fill` and `--bad-wash` were tuned for the old red and should follow `--bad` to rose when next touched. The stem and part tables (`TAGC`, `COLORS`, `PARTC`) are in `app/ui/core.js` for the canvas and the Push. §1's "one table for everything" is still to do: until then a change to a stem or part colour is made in both places.
 
 ## Before and after
 

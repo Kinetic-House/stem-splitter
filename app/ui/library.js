@@ -32,6 +32,12 @@ async function openFolder(rel) {
   if (rel) { try { const L = await api('/api/library?rel=' + encodeURIComponent(rel)); if (S.folder === rel) { S.lib = L.songs; S.libBytes = L.bytes; } } catch (x) { toast(x.message); } }
   S.libLoading = false; S.trayKey = null; renderTray();
 }
+// audit Dec 15: while a scan runs, each finished song used to call openFolder, which wiped the list (blank flash),
+// the sort/filter and the ticked songs. This only refetches the rows and keeps everything else.
+let libReloading = false;
+async function reloadLib() { const rel = S.folder; if (!rel || libReloading) return; libReloading = true;
+  try { const L = await api('/api/library?rel=' + encodeURIComponent(rel)); if (S.folder === rel) { S.lib = L.songs; S.libBytes = L.bytes; renderTray(); } }
+  catch (x) { /* server busy; the next finished song tries again */ } finally { libReloading = false; } }
 function inTray(rel) { return S.tray.some((x) => x.rel === rel); }
 function renderFiles() {
   const cap = S.picked.length > 1 ? `${S.picked.length} selected · drag any of them into the tray` : `${S.files.length} songs · Shift-click or ⌘-click to pick several`;

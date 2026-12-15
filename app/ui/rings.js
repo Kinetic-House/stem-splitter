@@ -23,13 +23,13 @@ const RJUMP = {
 };
 function rJump(step, kind) {
   if (step && S.lfilter !== step) { S.lfilter = step; S.lorder = step; S.lsort = null; S.trayKey = null; renderTray(); procRender(true); } else { S.lorder = step || S.lorder; S.lsort = null; S.trayKey = null; renderTray(); }
-  const f = RJUMP[kind], row = f && [...document.querySelectorAll('.lrow[data-rel]')].find((r) => f(trayOf(r.dataset.rel)));
+  const f = RJUMP[kind], row = f && rowEl(listRels().find((rel) => f(trayOf(rel))));
   if (!kind) return; if (!row) return toast('No songs there.', 1500);
   row.scrollIntoView({ block: 'start', behavior: 'smooth' }); row.classList.add('tflash'); setTimeout(() => row.classList.remove('tflash'), 900);
 }
 document.addEventListener('click', (e) => { const j = e.target.closest('[data-rjump]'); if (!j) return; e.stopPropagation(); const [step, kind] = j.dataset.rjump.split('|');
   if (S.corner !== 'process' || S.cornerFold) setCorner('process', 'show'); rJump(step, kind); }, true);
-function flashRow(rel) { const row = tray.querySelector(`.lrow[data-rel="${CSS.escape(rel)}"]`); if (!row) return toast('That song isn\'t in the open folder\'s list.', 2000); row.scrollIntoView({ block: 'center', behavior: 'smooth' }); row.classList.add('tflash'); setTimeout(() => row.classList.remove('tflash'), 900); }
+function flashRow(rel) { const row = rowEl(rel); if (!row) return toast('That song isn\'t in the open folder\'s list.', 2000); row.scrollIntoView({ block: 'center', behavior: 'smooth' }); row.classList.add('tflash'); setTimeout(() => row.classList.remove('tflash'), 900); }
 document.addEventListener('click', (e) => { const j = e.target.closest('[data-rrow]'); if (j) { e.stopPropagation(); flashRow(j.dataset.rrow); } }, true);
 
 // ---------- Folders ----------
@@ -107,9 +107,12 @@ function learnHist() { const T = S.tuning, B = T && T.board, L = T && T.learner,
   return h + '</div>' + pfoot(`<button class="tb go" id="lnnow" ${run ? 'disabled' : ''} title="Learn from all your answers now (checks every change on the scoreboard; only the ones that help go in)">${run ? 'Learning…' : 'Learn now'}</button>`); }
 document.addEventListener('click', (e) => { const t = e.target.closest('[data-taughtall]'); if (t) { S.taughtAll = true; procRender(true); } });
 function learnFootHtml() {  // the pinned button under Learn: the same as the song bar's (Next / Set this song), or open the next song
-  if (!S.song || !(S.info && S.infoRel === S.song)) return '<button class="tb go" data-ta="opennext">Open the next song</button>';
+  // UX audit Dec 15: nothing scanned yet = nothing to learn; send him to Listen instead of asking about a raw song
+  const c = learnCounts(); if (!(c.open + c.sure + c.fresh)) return c.done ? '<button class="tb go" data-pgo="ready">Every song here is learned: go to Export</button>' : '<button class="tb go" data-pgo="listen">Nothing to learn yet: scan in Listen</button>';
+  if (!S.song || !(S.info && S.infoRel === S.song) || (typeof tScanned === 'function' && !tScanned(S.song))) return '<button class="tb go" data-ta="opennext">Open the next song to learn</button>';
   const si = S.tstep || 0, last = typeof tNext === 'function' && tNext(si) == null;
   return `<button class="tb go" data-ta="${last ? 'confirm' : 'next'}" title="${last ? 'Set this song: saves everything you set, closes the padlock, teaches the app, opens the next song (Enter)' : 'Next step (Enter)'}">${last ? 'Set this song' : 'Next'} ↵</button>`; }
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-pgo]'); if (!b) return; const ic = document.querySelector(`#lstrip .lsi[data-pstep="${b.dataset.pgo}"]`); if (ic) ic.click(); });
 function learnFoot() { const f = $('#proc .pfoot[data-pf="answer"]'); if (!f) return; const h = learnFootHtml(); if (f.innerHTML !== h) f.innerHTML = h; }
 
 // ---------- Export ----------

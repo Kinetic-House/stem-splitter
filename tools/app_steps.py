@@ -418,6 +418,43 @@ def onset_snap(y, sr, markers, win=0.03, min_rise=1.5, fixed=()):
     return out, shifts
 
 
+def live_markers(y, sr, beats, t_drop, bar, fixed_one=False, drm=None, win=0.06, min_rise=1.5):
+    """Andy 15:17-15:29 Dec 15 (Live tempo feel): a live drummer's kick and snare are lined up to their nearest beat.
+    The beats are walked along Beat This (regular_beats), so they follow the drummer instead of a straight line.
+    Every beat with a clear drum attack within +-60 ms (never more than under half a 16th) gets a warp marker on
+    that attack; every bar's 1 gets one even without a hit (on the tracker's beat). Beats with no hit in between
+    just follow the markers either side. Returns (markers, n on drum hits)."""
+    rb, kd = fp_mod().regular_beats(beats, t_drop)
+    src = y
+    if drm is not None:
+        try:
+            src, dsr = sf.read(str(drm), always_2d=True)
+            if dsr != sr:
+                src = y
+        except Exception:  # noqa: BLE001
+            src = y
+    env, dt = onset_envelope(src, sr)
+    out, hits = [], 0
+    for k in range(len(rb)):
+        b, t = float(k - kd), float(rb[k])
+        one = (k - kd) % bar == 0 or k in (0, len(rb) - 1)
+        if not (b == 0.0 and fixed_one):
+            spb = float(rb[min(k + 1, len(rb) - 1)] - rb[max(k - 1, 0)]) / (2 if 0 < k < len(rb) - 1 else 1)
+            w = min(win, 0.45 * spb / 4)
+            i0, i1 = max(0, int((t - w) / dt)), min(len(env), int((t + w) / dt) + 1)
+            lo, hi = max(0, int((t - spb / 2) / dt)), min(len(env), int((t + spb / 2) / dt))
+            seg = env[i0:i1]
+            if len(seg) > 2 and seg.max() >= min_rise * (np.median(env[lo:hi]) + 1e-9):
+                nt = (i0 + int(np.argmax(seg))) * dt + 512 / sr
+                if abs(nt - t) <= w:
+                    out.append([b, round(nt, 4)])
+                    hits += 1
+                    continue
+        if one:
+            out.append([b, round(t, 4)])
+    return out, hits
+
+
 def regular_markers(y, sr, beats, t_drop, every, drift_mk, fixed_one=False, win=0.02, min_rise=2.0):
     """Andy 2026-12-11: a warp marker on the 1 every `every` beats (8 = 2 bars), each on the downbeat's transient
     (strongest onset within +-20 ms). A bar line with no clear hit there (break, quiet bit: the peak isn't at least
@@ -504,6 +541,10 @@ def warp_full(folder, drops_json=None, only=None, half=None, kick_bars=None, why
         if MARKER_EVERY and not (half is True):
             mk, skipped = regular_markers(y, sr, beats, t_drop, int(MARKER_EVERY), mk, fixed_one=key is not None)
             checks.append(f"marker every {int(MARKER_EVERY) // 4} bars ({len(mk)} markers{', ' + str(skipped) + ' skipped: no clear hit' if skipped else ''})")
+        live = bool(LIVE_BAR) and not (half is True)
+        if live:
+            mk, hits = live_markers(y, sr, beats, t_drop, int(LIVE_BAR), fixed_one=key is not None, drm=LIVE_DRM)
+            checks.append(f"Live tempo: kick and snare lined up to their beats ({len(mk)} markers, {hits} on drum hits)")
         kick_mode = bool(kick_bars and any(h.strip().lower() in p.name.lower() for h in kick_bars.split(",")))
         if kick_mode:
             # Heavily swung songs (Andy 23:32, Lucille): a marker on the kick every 4 beats instead of the
@@ -523,7 +564,7 @@ def warp_full(folder, drops_json=None, only=None, half=None, kick_bars=None, why
             checks.append(f"kick marker every 4 beats ({len(mk)} markers)")
         # Faint-drum genres (Andy 22:27, You Send Me "a little early"): every marker snaps to the strongest
         # full-mix onset within 30 ms, so the 1 sits on the attack you hear, not on Beat This's 20 ms frame grid.
-        mk, shifts = (mk, {}) if kick_mode else onset_snap(y, sr, mk, fixed=(0.0,) if key is not None else ())  # Andy's 1 isn't moved
+        mk, shifts = (mk, {}) if kick_mode or live else onset_snap(y, sr, mk, fixed=(0.0,) if key is not None else ())  # Andy's 1 isn't moved
         if shifts:
             checks.append(f"1.1.1 snapped {shifts.get(0.0, 0) * 1000:+.0f} ms to the onset; {len(shifts)} markers snapped")
         # Clip start on 1.1.1 (Andy 22:27 + warp-start-point rule): a drag from the browser starts on the 1; the
@@ -541,6 +582,8 @@ def warp_full(folder, drops_json=None, only=None, half=None, kick_bars=None, why
 
 DRIFT_TOL = 0.03  # app hook (Grid setting driftMs): a bar's 1 gets a drift marker when the band is this far off the line
 MARKER_EVERY = 0  # app hook (Grid setting): 0 = drift markers only (8-bar max); N = a marker on the 1 every N beats
+LIVE_BAR = 0  # app hook (Andy 15:17 Dec 15, feel Live tempo): beats per bar; a warp marker on EVERY bar's 1 that follows the drummer
+LIVE_DRM = None  # app hook: the drum stem's path, so Live tempo markers land on the drum attack
 CLIP_FOR = None  # app hook: fn(stem type, song stem) -> clip settings for the .asd (loop brace, launch)
 PICKUP_BEATS = 3.0  # a first sound this many beats or more into a bar is a pickup: the clip starts on the next 1 (tunable)
 START_DB = {"drm": -20.0, "fill": -20.0, "perc": -20.0, "vox": -40.0, "ton": -40.0}  # Preset 1 [stems].start_db
