@@ -163,6 +163,7 @@ document.addEventListener('click', async (e) => {
   if (S.learnRun && !wasCheck) { const LR = S.learnRun; if (!LR.done.includes(cur)) LR.done.push(cur);
     if (!nx) { const order = (S.qs && S.qs.order) || [], pool = likeThis(LR.kind, LR.topic).map((d) => d.rel).filter((r) => r !== cur && !(S.answeredHere || []).includes(r));
       nx = order.find((r) => pool.includes(r)) || pool[0] || null; if (!nx) { toast('Learning run done: no more songs like this to answer.', 6000); S.learnRun = null; } } }
+  if (!nx && !regList && S.lfilter === 'answer' && typeof trainNextAfter === 'function') nx = trainNextAfter(cur);  // 4 Train: next song in the training list
   if (!nx && !regList) { const order = (S.qs && S.qs.order) || [], i = order.indexOf(cur); nx = order.slice(i + 1).concat(order.slice(0, Math.max(0, i))).find((r) => r !== cur && unsure(trayOf(r))) || null; }
   const head = locked ? 'Already confirmed (locked), nothing saved' : '✓ Confirmed';
   if (nx) { toast(`${head} · next: ${name(nx)}`, 4000); openSong(nx, false, true); } else toast(`${head}. That was the last song to answer.`, 5000);
