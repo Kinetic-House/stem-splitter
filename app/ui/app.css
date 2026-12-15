@@ -412,3 +412,6 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 #wavewrap>#partsband .pt.guess b{opacity:.55}
 /* Andy 06:52 Dec 15: name block at the very bottom, hugging the part's left edge */
 #wavewrap>#partsband .pt b{top:auto;bottom:0;left:0;transform:none;border-radius:0 3px 0 0}
+
+/* Andy 07:27 Dec 15: click a part's name = select the whole part, playhead to its start */
+#wavewrap>#partsband .pt b{pointer-events:auto;cursor:pointer}
