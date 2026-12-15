@@ -29,6 +29,7 @@ function partMenuItems(at) { // a part's menu: its name, move/remove its start, 
   if (i >= 0) { items.push([`<b>${esc(labs[i])}</b> is a…`, () => {}]);
     for (const nm of PART_NAMES) items.push([(ps[i].name === nm ? '● ' : '○ ') + sw(PARTC[nm]) + nm, () => setParts(ps.map((p, j) => (j === i ? { ...p, name: nm, by: 'andy' } : p)))]);
     if (Math.abs(ps[i].b) > 0.01 || ps[i].name) items.push([ps[i].name ? `Remove ${esc(labs[i])} (leaves a blank space)` : 'Join this blank space to the part before', () => { S.sel = 'part'; S.selPart = i; removePicked(); }]);
+    if (ps[i].name === 'Intro' && ps[i].b < -0.01 && introOff()) items.push(['↔ Put the Intro on a 1 (bends the grid the least it can, ⌘Z undoes)', introFix]);  // Andy 03:00 Dec 15
     items.push(null); }
   if (!ps.some((p) => Math.abs(p.b - b1) < 0.01)) { items.push([`Start a new part here (${fmtBeat(b1)})`, () => setParts(ps.concat([{ b: b1, name: (ps[i] || {}).name || 'Verse', by: 'andy' }]))]);
     if (i >= 0 && ps[i].b !== 0) items.push([`Move the start of ${esc(labs[i])} here (${fmtBeat(b1)})`, () => setParts(ps.map((p, j) => (j === i ? { ...p, b: b1, by: 'andy' } : p)))]); }

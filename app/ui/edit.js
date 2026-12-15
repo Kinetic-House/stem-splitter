@@ -61,6 +61,7 @@ async function saveSong(silent, auto, noReload) {  // returns true when saved (n
   /* Andy 01:29 Dec 15: parts and loops warp with the audio: send where each sits in seconds, so a new grid from Confirm puts them back on the same hit */
   if (edit.fit_intro) { const mk = S.info.mark || {}; if (!edit.parts && (mk.parts || []).length) { edit.parts = mk.parts.map((p) => Object.assign({}, p)); edit.parts_follow = true; } if (!edit.loops && (mk.loops || []).length) edit.loops = mk.loops.map((l) => Object.assign({}, l)); }  // Fix re-tracks the grid: everything in beats goes along
   if (edit.markers || edit.regrid || edit.drop !== undefined || edit.half || edit.double || edit.fit_intro) { for (const k of ['parts', 'loops']) if (Array.isArray(edit[k])) edit[k] = edit[k].map((q) => ({ ...q, t: Math.round(secAt(q.b) * 10000) / 10000 }));
+    if (edit.fit_intro && mi.intro_time != null && Array.isArray(edit.parts)) edit.parts = edit.parts.map((q) => (q.name === 'Intro' && q.b < -0.01 ? { ...q, t: +mi.intro_time } : q));  // the Intro part lands on the Intro's hit
     for (const k of ['secA', 'secB']) { const v = M()[k]; if (Array.isArray(v)) edit[k + '_t'] = v.map((b) => Math.round(secAt(b) * 10000) / 10000); } }  // loop1/loop2 stay on their music (Andy 02:41 Dec 15)
   // Andy 2026-12-12 05:09: Drop + one warp marker dragged onto a later 1 → the app rebuilds the grid from those two
   { const ms = movedSection(); if (ms) { edit.anchor = ms; edit.section = ms; } }
