@@ -87,7 +87,8 @@ function procRender(force) {
   const folder = (S.folder || '').replace(/\/$/, '').split('/').pop();
   const cur = pCur(), tabs = PSTEPS.concat(c.problems || cur === 'problems' ? [['problems', 'Problems']] : []);
   const tabH = tabs.map(([k, l], n) => { const on = cur === k, cnt = c[k] || 0, bad = k === 'problems';
-    return `<button class="ptab ${on ? 'cur' : ''} ${bad ? 'bad' : ''}" data-pstep="${k}" role="tab" aria-selected="${on}" title="${PDESC[k]}${bad ? '' : ` (⌘${n + 1})`}"><span class="psl">${bad ? '!' : l}</span><b class="${cnt && (k === 'easy' || k === 'answer') ? 'need' : ''}">${k === 'listen' && !cnt && (S.lib || []).length ? '✓' : cnt}</b></button>`; }).join('');
+    const done = k === 'listen' && !cnt && (S.lib || []).length;  // big numbers (Andy 04:27): large thin numeral, name + count under it
+    return `<button class="ptab ${on ? 'cur' : ''} ${bad ? 'bad' : ''} ${done ? 'done' : ''}" data-pstep="${k}" role="tab" aria-selected="${on}" title="${PDESC[k]}${bad ? '' : ` (⌘${n + 1})`}"><span class="pnum">${bad ? '!' : n + 1}</span><span class="psl">${bad ? 'Problems' : l}${done ? ' ✓' : ` <b class="${cnt && (k === 'easy' || k === 'answer') ? 'need' : ''}">${cnt}</b>`}</span></button>`; }).join('');
   const learn = `<div class="psep"></div><div class="pcap">How the app is learning</div><div class="tuning plearn">${T ? (T.error ? `<div class="trsub">Couldn't load: ${esc(T.error)}</div>` : (typeof learnerHtml === 'function' ? learnerHtml(L) : '') + (typeof boardHtml === 'function' ? boardHtml(B) : '')) : (S.folder ? '<div class="trsub">Loading…</div>' : '')}</div>`
     + `<div class="ptools"><button class="tb ${nReady ? 'amber' : ''}" id="ptfix" title="${nReady ? 'A lesson is ready: see what it would change' : 'Every lesson in this folder'}">Fix similar${nReady ? ` · ${nReady} ready` : ''}</button></div>`;
   const body = cur === 'answer' ? '<div class="ptslot"></div>' + learn
