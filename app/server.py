@@ -206,7 +206,17 @@ class H(BaseHTTPRequestHandler):
                 import export
                 plan = export.export_plan(body.get("rels") or [], body.get("answers") or {})
                 ex = [p_ for p_ in plan if Path(p_["from"]).name != Path(p_["to"]).name][:3]
-                self._json({"examples": [{"from": Path(p_["from"]).name, "to": Path(p_["to"]).name} for p_ in ex]})
+                out_ = {"examples": [{"from": Path(p_["from"]).name, "to": Path(p_["to"]).name} for p_ in ex]}
+                if body.get("per_song"):  # Export batch (Andy 17:09): each song's drum file name, as it will be written
+                    names_ = {}
+                    for r_ in body.get("rels") or []:
+                        st_ = Path(r_).stem
+                        mine = [p_ for p_ in plan if Path(p_["from"]).name.startswith(st_)]
+                        pick_ = next((p_ for p_ in mine if "(drm)" in Path(p_["from"]).name), mine[0] if mine else None)
+                        if pick_:
+                            names_[r_] = Path(pick_["to"]).name
+                    out_["names"] = names_
+                self._json(out_)
             elif u.path == "/api/undo-export-stamp":
                 import export
                 self._json(export.undo_export(body["stamp"]))
@@ -378,6 +388,10 @@ class H(BaseHTTPRequestHandler):
                 self._json(keys.start(body.get("rels")))
             elif u.path == "/api/watch":
                 self._json(E.set_watch(body["rel"], bool(body.get("on"))))
+            elif u.path == "/api/home/pick":
+                self._json(E.pick_home())
+            elif u.path == "/api/reveal":
+                self._json(E.reveal(body["rel"]))
             elif u.path == "/api/batch/continue":
                 self._json(E.teach_continue())
             else:

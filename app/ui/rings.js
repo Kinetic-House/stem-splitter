@@ -94,7 +94,7 @@ function spark(pts, col) { if (!pts || pts.length < 2) return '<svg width="64" h
   return `<svg width="${W}" height="${H}" aria-hidden="true"><polyline points="${xy.map((p) => p.join(',')).join(' ')}" fill="none" stroke="${col}" stroke-width="1.5"/><circle cx="${xy[xy.length - 1][0]}" cy="${xy[xy.length - 1][1]}" r="2" fill="${col}"/></svg>`; }
 function learnHist() { const T = S.tuning, B = T && T.board, L = T && T.learner, c = learnCounts();
   let h = `<div class="rhd"><button class="tlink" data-lhist="0">‹ Learn</button><b>What the app has learned</b></div>`;
-  if (!T) { if (S.folder && typeof loadTuning === 'function') loadTuning(); return h + '<div class="trsub">Loading…</div>'; }
+  if (!T) { if (S.folder != null && typeof loadTuning === 'function') loadTuning(); return h + '<div class="trsub">Loading…</div>'; }
   h += `<div class="trsub" style="margin:0 2px 6px">From your ${c.done} learned song${c.done === 1 ? '' : 's'} here${B && B.songs ? ` and ${B.songs} answers across the library` : ''}.</div><div class="tuning">`;
   if (B) { h += `<div class="rhd2">${rcap('Scores over time')}<button class="tlink" id="bdcheck" ${B.running ? 'disabled' : ''} title="Runs every finder again on all your answers (nothing on your songs changes). Takes a while.">${B.running ? 'Checking…' : 'Check now'}</button></div>`;
     for (const mk of BOARD_ORDER) { const x = (B.markers || {})[mk]; if (!x) continue; const pct = x.of ? Math.round(100 * x.right / x.of) : null, col = pct == null ? '#777' : pct >= 80 ? RC.green : pct >= 40 ? RC.orange : RC.red, open = (S.boardOpen || {})[mk], wrong = x.wrong || [];

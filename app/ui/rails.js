@@ -332,7 +332,7 @@ function rlFocus(q) { document.querySelectorAll('#songbar .rlon, #songbar .rlup'
 function rlBody() { const on = railsOn(), was = RL.wasOn; RL.wasOn = on; document.body.classList.toggle('rails', on); if (on !== !!was && typeof applySizes === 'function') { applySizes(); if (typeof draw === 'function' && S.full) requestAnimationFrame(() => draw()); } if (!on) rlHint(null); if (!on && RL.play) rlEndPlay(true); else if (!on && was && S.playing) stop(); }
 function railsLeave() { rlSavePos(); rlEndPlay(true); rlStopChord(); clearTimeout(RL.sigT); clearTimeout(S.tfT); stop(); const rel = S.song;  // pending loop restarts die too (Night and Morning: the loop kept playing after Esc)
   if (S.dirty && !isLocked() && rel) saveSong(true, false, false, true).catch(() => {});  // keep his answers (a draft, not a Confirm)
-  S.railsOff = true; setCorner('folders', 'show'); rlBody(); setTimeout(() => { if (!railsOn() && S.playing && S.playL) stop(); }, 0); toast('Left Learn. The lightbulb brings you back to this song and question.', 3000); }
+  S.railsOff = true; setCorner('folders', 'show'); rlBody(); setTimeout(() => { if (!railsOn() && S.playing && S.playL) stop(); }, 0); toast('Left Learn. The Learn tab brings you back to this song and question.', 3000); }
 
 // ---------- keys (window, capture, registered before train.js and core.js so these come first) ----------
 addEventListener('keydown', (e) => {

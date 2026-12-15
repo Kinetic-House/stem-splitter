@@ -1,0 +1,320 @@
+'use strict';
+// The app's frame (Andy 2026-12-15 16:53-17:47, thread "Make the bottom panel follow the left bar", Andy "ok build it").
+// Mockups: app-mockups/bottom-panels-2026-12-15/hifi-*.png and home-*.png in the project files.
+// - No left rail or left panel: the song list is always full width. Three tabs sit centred in a bar at the top of the
+//   window (Home · Learn · Export), each with a thin progress line; Home carries a red problem count.
+// - The volume and metronome buttons sit at the top bar's right end; hovering one pops a vertical slider.
+// - The folder path heads the song list and starts at the folder the app watches (set with the Mac's folder picker).
+// - One bar heads the bottom panel: padlock + song name on the left, play/stop/key/feel centred, the tab's counts and
+//   its orange button on the right.
+// - Home: listen to the finished songs (only they are listed and play); double-click a song to open it in Learn.
+//   Below: the watched folder and its subfolders, problems grouped by what's wrong, and the folder's settings.
+// - Learn: every song, the waveform, and the question in a bubble that points at what it asks about.
+// - Export: a batch built by dragging songs from the list (only while Export is open); it empties as songs go out.
+// The old left panel's code still runs hidden: Export's settings and the scoreboard are its panels, moved in here.
+const TABS = [['home', 'Home'], ['learn', 'Learn'], ['export', 'Export']];
+S.tab = ['home', 'learn', 'export'].includes(localStorage.getItem('stemapp.tab')) ? localStorage.getItem('stemapp.tab') : 'learn';
+S.batch = (() => { try { return JSON.parse(localStorage.getItem('stemapp.batch') || '[]'); } catch (x) { return []; } })();
+S.batchAll = localStorage.getItem('stemapp.batchAll') === '1';
+const homeRel = () => ((S.watch || {}).home || '');
+const saveBatch = () => localStorage.setItem('stemapp.batch', JSON.stringify(S.batch));
+const isFinished = (rel) => { const x = trayOf(rel); return !!(x && (x.exported || stepKeyOf(rel) === 'ready')); };
+const shortName = (rel) => String(rel || '').split('/').pop().replace(/\.(flac|wav)$/i, '').replace(/ \(ful\)$/, '').replace(/ - [A-G][#b]?m?$/, '').replace(/ - /, ' – ');
+const ICON = {
+  vol: '<svg width="16" height="14" viewBox="0 0 16 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M2 5h3l4-3v10L5 9H2z"/><path d="M11.5 4.5a3.5 3.5 0 0 1 0 5M13.5 2.5a6.5 6.5 0 0 1 0 9" stroke-linecap="round"/></svg>',
+  mute: '<svg width="16" height="14" viewBox="0 0 16 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M2 5h3l4-3v10L5 9H2z"/><path d="M11.5 5l3.5 4M15 5l-3.5 4" stroke-linecap="round"/></svg>',
+  met: '<svg width="14" height="16" viewBox="0 0 14 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 1.5h5L13 15H1z"/><path d="M7 11l4-7" stroke-linecap="round"/></svg>',
+  play: '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5v11l9.5-5.5z" fill="currentColor"/></svg>',
+  stop: '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="2.5" y="2.5" width="9" height="9" fill="currentColor"/></svg>',
+  eye: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M1 8s2.5-5 7-5 7 5 7 5-2.5 5-7 5-7-5-7-5z"/><circle cx="8" cy="8" r="2.2"/></svg>',
+};
+
+// ---------- the frame ----------
+function shellInit() {
+  document.body.classList.add('shell');
+  const main = document.querySelector('main');
+  const tb = document.createElement('div'); tb.id = 'topbar';
+  tb.innerHTML = `<div id="ttabs" role="tablist" aria-label="Steps">${TABS.map(([k, l]) => `<button class="ttab" data-tab="${k}" role="tab" aria-selected="false"><span class="ttl">${l}</span><b class="tbad"></b><i class="tpl" aria-hidden="true"><i></i></i></button>`).join('')}</div>
+    <div id="tlev"><span class="lvb" id="lvvol"><button class="tb" id="volbtn" aria-label="Volume: click to mute" title="Volume (click: mute)">${ICON.vol}</button><span class="lvpop"><b class="lvv"></b><input type="range" min="0" max="100" orient="vertical" data-shlv="pvVol" aria-label="Volume"></span></span>
+    <span class="lvb" id="lvmet"><button class="tb" id="metbtn" aria-label="Metronome on or off (K)" aria-pressed="false" title="Metronome (K)">${ICON.met}</button><span class="lvpop"><b class="lvv"></b><input type="range" min="0" max="100" orient="vertical" data-shlv="pvClick" aria-label="Metronome level"></span></span></div>`;
+  main.parentElement.insertBefore(tb, main);
+  // the path heads the song list (it was moved into the left panel)
+  const cr = $('#crumbs'), lib = $('#lib'); if (cr && lib) lib.prepend(cr);
+  // the bottom: one bar, then the tab's panel (Learn shows the waveform instead)
+  const tr = $('#track'), bp = document.createElement('section'); bp.id = 'bpanel'; bp.className = 'pane'; bp.setAttribute('aria-label', 'Panel');
+  bp.innerHTML = '<div id="ubar" class="ubar"></div><div id="bbody"></div>'; tr.after(bp);
+  const st = document.createElement('span'); st.id = 'tstat'; S.tstatEl = st;
+  // levels: one value each, shared with the song and the list preview
+  for (const inp of tb.querySelectorAll('[data-shlv]')) { inp.value = S[inp.dataset.shlv]; inp.addEventListener('input', () => lvSet(inp.dataset.shlv, +inp.value)); }
+  lvShow();
+  tb.addEventListener('click', topClick);
+  bp.addEventListener('click', panelClick);
+  bp.addEventListener('dragover', (e) => { if (S.tab === 'export' && e.target.closest('#xbatch')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; const z = e.target.closest('#xbatch'); z.classList.add('over'); } });
+  bp.addEventListener('dragleave', (e) => { const z = e.target.closest && e.target.closest('#xbatch'); if (z && !z.contains(e.relatedTarget)) z.classList.remove('over'); });
+  bp.addEventListener('drop', batchDrop);
+  bp.addEventListener('change', (e) => { if (e.target.id === 'xall') { S.batchAll = e.target.checked; localStorage.setItem('stemapp.batchAll', S.batchAll ? '1' : '0'); shellRender(true); } });
+  bp.addEventListener('dblclick', (e) => { const r = e.target.closest('[data-brel]'); if (r) openInLearn(r.dataset.brel); });
+  // the old left panel stays alive but hidden, open on its step, so Learn's questions and Export's settings work
+  S.corner = 'process'; S.cornerFold = false;
+  wrapHooks();
+  setTab(S.tab, true);
+}
+function wrapHooks() {
+  // Home lists only the finished songs (Andy 17:44: "home is where user can listen to everything that is confirmed")
+  const ls = libShown; libShown = function () { const r = ls.apply(this, arguments); return S.tab === 'home' ? r.filter((d) => isFinished(d.rel)) : r; };
+  const rt = renderTray; renderTray = function () { const r = rt.apply(this, arguments); try { batchTidy(); shellRender();
+    if (S.tab === 'home') { const em = tray.querySelector('.lbody .empty'); if (em && !S.libLoading && !(S.lq || '').trim()) em.textContent = 'No finished songs here yet. Songs show up here once you set them in Learn.'; }
+    // Learn always has a song open (its list is locked while learning): the first one to learn, once the list is in
+    if (S.tab === 'learn' && !S.song && !S.libLoading && (S.lib || []).length && S.autoOpenFor !== S.folder) { S.autoOpenFor = S.folder; const first = S.stepTop || (typeof trainNextAfter === 'function' && trainNextAfter(null)) || listRels().find((r) => stepKeyOf(r) === 'answer'); if (first) setTimeout(() => { if (!S.song) { setLibSel(first); openSong(first, false, true); } }, 0); } } catch (x) { console.error(x); } return r; };
+  const rtr = renderTree; renderTree = function () { const r = rtr.apply(this, arguments); try { crumbsHome(); } catch (x) { console.error(x); } return r; };
+  const bt = buildTrack; buildTrack = function () { const r = bt.apply(this, arguments); try { songBarShape(); } catch (x) { console.error(x); } return r; };
+  const uh = updateHdr; updateHdr = function () { const r = uh.apply(this, arguments); try { placeStat(); } catch (x) { console.error(x); } return r; };
+  if (typeof draw === 'function') { const dr = draw; draw = function () { const r = dr.apply(this, arguments); try { bubblePlace(); } catch (x) { /* no song yet */ } return r; }; }
+  // picking a row in Home/Export doesn't load the song into Learn's waveform (only a double-click opens it there)
+  const ll = libLoad; libLoad = function () { if (S.tab !== 'learn') return; return ll.apply(this, arguments); };
+  // Esc in Learn used to fold over to the Folders panel: now it goes Home
+  const sc = setCorner; setCorner = function (k) { const r = sc.apply(this, arguments); if (k === 'folders' && S.tab === 'learn') setTimeout(() => setTab('home'), 0); return r; };
+  const pr = procRender; procRender = function () { const r = pr.apply(this, arguments); if (S.scores && !S.lhist) shellRender(true); else procIntoPanel(); return r; };
+  // the sliders no longer move into the song bar
+  pvlvPark = function () {}; pvlvHome = function () {};
+  // Learn's question: a bubble pointing at what it asks about (Andy 17:24-17:25), not a strip above the song bar
+  rlHint = function (h) { let el = $('#rlhint'); const ww = $('#wavewrap');
+    if (!h || !ww || S.tab !== 'learn') { if (el) el.remove(); const pin = $('#rlpin'); if (pin) pin.remove(); return; }
+    if (!el || el.parentElement !== ww) { if (el) el.remove(); el = document.createElement('div'); el.id = 'rlhint'; el.className = 'bubble'; ww.append(el); }
+    if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = bubbleHtml(h); } bubblePlace(); };
+  // Export writes the batch, not every confirmed song (the old panel's own button is hidden)
+  xpRels = function () { return batchGoing(); };
+  // a row double-click in Home or Export opens the song in Learn (Andy 17:44); a single click there only picks the row
+  tray.addEventListener('click', (e) => { if (S.tab === 'learn') return; const row = e.target.closest('.lrow[data-rel]'); if (!row || e.target.closest('button,[data-pv],input,.pvc')) return;
+    if (e.shiftKey || e.metaKey || e.ctrlKey) return; e.stopImmediatePropagation(); e.preventDefault(); setLibSel(row.dataset.rel); shellRender(true); }, true);
+  tray.addEventListener('dblclick', (e) => { if (S.tab === 'learn') return; const row = e.target.closest('.lrow[data-rel]'); if (!row) return; e.stopImmediatePropagation(); openInLearn(row.dataset.rel); }, true);
+  // Enter on a picked row in Home/Export does the same as a double-click
+  tray.addEventListener('keydown', (e) => { if (S.tab === 'learn' || e.key !== 'Enter' || !S.libRel) return; e.preventDefault(); e.stopImmediatePropagation(); openInLearn(S.libRel); }, true);
+  // dragging songs into the Export batch (only while Export is open: Andy 17:05)
+  tray.addEventListener('mousedown', (e) => { const row = e.target.closest('.lrow[data-rel]'); if (row && S.tab === 'export') row.draggable = true; }, true);
+  tray.addEventListener('dragstart', (e) => { const row = e.target.closest && e.target.closest('.lrow[data-rel]'); if (!row || S.tab !== 'export') return;
+    const tk = S.ticked || new Set(), rels = tk.has(row.dataset.rel) ? listRels().filter((r) => tk.has(r)) : [row.dataset.rel];
+    e.dataTransfer.setData('text/plain', JSON.stringify({ batch: rels })); e.dataTransfer.effectAllowed = 'copy';
+    const z = $('#xbatch'); if (z) z.classList.add('ready'); });
+  tray.addEventListener('dragend', () => { const z = $('#xbatch'); if (z) z.classList.remove('ready', 'over'); });
+  // K and the metronome button stay in step
+  if (typeof showClick === 'function') { const sc = showClick; showClick = function () { const r = sc.apply(this, arguments); lvShow(); return r; }; }
+}
+function setTab(k, init) {
+  const prev = S.tab; S.tab = k; localStorage.setItem('stemapp.tab', k); document.body.dataset.tab = k;
+  // leaving a panel stops a song that can't play in the next one (Andy 17:07: only songs in each panel can play)
+  if (!init && prev !== k) { if (S.playing && typeof stop === 'function') stop(); if (S.pv && !(k === 'home' ? isFinished(S.pv.rel) : k === 'export' ? S.batch.includes(S.pv.rel) : true)) pvStop(); S.scores = false; }
+  S.lfilter = k === 'learn' ? 'answer' : 'ready'; S.lorder = k === 'home' ? 'all' : S.lfilter; S.lsort = null; S.trayKey = null;
+  if (k !== 'learn' && typeof rlHint === 'function') rlHint(null);
+  renderTray(); procRender(true);
+  // the hidden old panel stays on its step list; Learn's questions come back where he left them
+  if (!init && S.corner !== 'process') setCorner('process', 'show');
+  else if (!init) { if (typeof rlBody === 'function') rlBody(); if (k === 'learn' && typeof rlResume === 'function') setTimeout(rlResume, 0); }
+  if (k === 'learn' && !init && !S.song && S.stepTop) openSong(S.stepTop);
+  if (k === 'learn' && S.song) setTimeout(() => { const row = rowEl(S.song); if (row) row.scrollIntoView({ block: 'nearest' }); if (S.full && typeof draw === 'function') draw(); }, 0);
+  shellRender(true);
+}
+function openInLearn(rel) {
+  setTab('learn'); setLibSel(rel);
+  const go = () => { const row = rowEl(rel); if (row) row.scrollIntoView({ block: 'center' }); };
+  go(); Promise.resolve(openSong(rel, false, true)).then(go);
+}
+function topClick(e) {
+  const t = e.target.closest('.ttab'); if (t) return setTab(t.dataset.tab);
+  if (e.target.closest('#volbtn')) { if (S.pvVol > 0) { S.volBefore = S.pvVol; lvSet('pvVol', 0); } else lvSet('pvVol', S.volBefore || 80); return; }
+  if (e.target.closest('#metbtn')) { const cb = $('#clickbtn'); if (cb && S.info) cb.click(); else { S.click = !S.click; if (typeof showClick === 'function') showClick(); } lvShow(); }
+}
+function lvSet(k, v) {
+  S[k] = v; localStorage.setItem('stemapp.' + k, String(v));
+  if (k === 'pvVol') { if (S.pv && S.pv.a) S.pv.a.volume = v / 100; if (S.outG) S.outG.gain.value = v / 100; }
+  if (k === 'pvClick') { S.clickVol = v; localStorage.setItem('stemapp.clickVol', String(v)); const cv = $('#clickvol'); if (cv) cv.value = v; }
+  document.querySelectorAll(`[data-lv="${k}"]`).forEach((x) => { x.value = v; });
+  lvShow();
+}
+function lvShow() { const tb = $('#topbar'); if (!tb) return;
+  for (const inp of tb.querySelectorAll('[data-shlv]')) { const v = S[inp.dataset.shlv]; if (+inp.value !== v) inp.value = v; inp.closest('.lvpop').querySelector('.lvv').textContent = v; }
+  const vb = $('#volbtn'); if (vb) { const m = !S.pvVol; vb.innerHTML = m ? ICON.mute : ICON.vol; vb.classList.toggle('off', m); vb.title = m ? 'Muted (click: sound back on)' : `Volume ${S.pvVol} (click: mute)`; }
+  const mb = $('#metbtn'); if (mb) { mb.classList.toggle('on', !!S.click); mb.setAttribute('aria-pressed', String(!!S.click)); mb.title = `Metronome ${S.click ? 'on' : 'off'} (K) · level ${S.pvClick}`; } }
+
+// ---------- the path, from the watched folder down ----------
+function crumbsHome() {
+  const cr = $('#crumbs'); if (!cr || !S.tree) return;
+  const home = homeRel(), cur = S.folder || '', under = !home || cur === home || cur.startsWith(home + '/');
+  const base = under ? home : '', parts = cur && cur !== base ? cur.slice(base ? base.length + 1 : 0).split('/') : [];
+  const homeName = home ? home.split('/').pop() : (S.rootName || '').split('/').pop() || 'Music Stems';
+  const crumbs = [[homeName, base]].concat(parts.map((p, i) => [p, (base ? base + '/' : '') + parts.slice(0, i + 1).join('/')]));
+  const kids = (S.tree || []).filter((f) => f.rel !== cur && (cur ? f.rel.startsWith(cur + '/') : f.rel) && !f.rel.slice(cur ? cur.length + 1 : 0).includes('/'));
+  cr.innerHTML = crumbs.map(([n, rel], i) => `<button data-rel="${esc(rel)}" class="${i === crumbs.length - 1 ? 'cur' : ''}">${esc(n)}</button>${i < crumbs.length - 1 ? '<span class="csep">›</span>' : ''}`).join('')
+    + (kids.length ? `<span class="cdrop"><button id="cdropbtn" aria-label="Subfolders" title="Open a subfolder" aria-expanded="false">▾</button><span id="cdmenu" role="menu">${kids.map((f) => `<button data-rel="${esc(f.rel)}" role="menuitem">${esc(f.name)}</button>`).join('')}</span></span>` : '');
+}
+document.addEventListener('click', (e) => { const b = e.target.closest('#cdropbtn'); const m = $('#cdmenu'); if (b && m) { const on = !m.classList.contains('open'); m.classList.toggle('open', on); b.setAttribute('aria-expanded', String(on)); e.stopPropagation(); return; } if (m && !e.target.closest('#cdmenu')) m.classList.remove('open'); }, true);
+
+// ---------- the one bar ----------
+// Learn: the song bar is shaped into it (padlock + name left, transport/key/feel centred, counts right).
+// Home and Export: the same bar, playing the picked row (Home: finished songs, Export: the batch).
+function songBarShape() {
+  const sb = $('#songbar'); if (!sb) return; sb.classList.add('ubar');
+  const left = sb.querySelector('.sbside.left'), mid = $('#sbmid');
+  if (left && mid && mid.parentElement === left) sb.insertBefore(mid, left.nextSibling);
+  placeStat();
+}
+function placeStat() { const el = S.tstatEl; if (!el) return; const host = S.tab === 'learn' ? $('#songbar') : $('#ubar'); if (host && el.parentElement !== host) host.append(el); }
+function counts() {
+  const lib = S.lib || []; let fin = 0, scanned = 0, wait = 0, now = 0, prob = 0, ex = 0;
+  for (const d of lib) { const x = trayOf(d.rel); if (!x || ['waiting', 'queued'].includes(x.st)) wait++; else if (x.st === 'running') now++; else scanned++;
+    const k = stepKeyOf(d.rel); if (k === 'problems') prob++; else if (k === 'ready' || (x && x.exported)) fin++; if (x && x.exported) ex++; }
+  return { n: lib.length, fin, scanned, wait, now, prob, ex }; }
+function statHtml() {
+  const run = S.job && S.job.running, c = counts();
+  if (S.tab === 'home') { const n = startRels().length;
+    return `<span><b>${c.fin.toLocaleString()}</b> of ${c.n.toLocaleString()} finished</span><span>${c.scanned.toLocaleString()} of ${c.n.toLocaleString()} scanned</span>${c.prob ? `<span class="bad">${c.prob} problem${c.prob === 1 ? '' : 's'}</span>` : ''}`
+      + (run ? '<button class="tb go" data-sh="pause" title="Pause the scan; Carry on scan picks it up later">Pause scan</button>' : n ? `<button class="tb go" data-sh="scan" title="Asks a few setup questions, then listens to every waiting song here">${c.scanned ? 'Carry on scan' : 'Start scan'} (${n})</button>` : ''); }
+  if (S.tab === 'learn') { const L = typeof learnCounts === 'function' ? learnCounts() : { done: 0 }, pc = (i) => { const [r, o] = typeof pSure === 'function' ? pSure(i) : [0, 0]; return o ? Math.round(100 * r / o) : null; }, col = (p) => (p == null ? '' : p >= 80 ? 'ok' : 'need');
+    const s = pc(0), p = pc(2);
+    return `<span><b>${L.done}</b> learned</span>${s != null ? `<span>Start <b class="${col(s)}">${s}%</b></span>` : ''}${p != null ? `<span>Parts <b class="${col(p)}">${p}%</b></span>` : ''}<button class="tb ${S.scores ? 'on' : ''}" data-sh="scores" title="What the app has learned: its scores over time, lessons and the songs you taught">Scores ▸</button>`; }
+  const b = batchView(), go = batchGoing().length, unc = b.filter((x) => x.st === 'unchecked').length;
+  return `<span><b>${b.length}</b> in the batch</span>${unc ? `<span class="mut">${unc} not checked</span>` : ''}<button class="tb go" data-sh="export" ${run || !go ? 'disabled' : ''} title="Writes the batch out for Live with the settings beside it">Export ${go} song${go === 1 ? '' : 's'}</button>`;
+}
+function ubarHtml() {  // Home / Export: the picked song
+  const rel = (S.pv && S.pv.rel) || S.ubarRel || null, d = rel && (S.lib || []).find((x) => x.rel === rel), x = rel && trayOf(rel);
+  const lock = rel ? `<span class="ulock" title="${d && d.locked ? 'Set (padlock closed)' : 'Not set yet'}">${typeof lockSvg === 'function' ? lockSvg(!!(d && d.locked)) : ''}</span>` : '';
+  const feel = x && x.feel ? (FEELS[x.feel] || x.feel) : '';
+  return `<span class="sbside left">${lock}<span class="nm">${rel ? esc(shortName(rel)) : `<span class="mut">${S.tab === 'home' ? 'Pick a finished song to listen' : 'Pick a song in the batch to listen'}</span>`}</span></span>
+    <span id="umid"><button class="tp ${S.pv ? 'on' : ''}" data-sh="play" aria-label="Play" title="Play (Space)" ${rel ? '' : 'disabled'}>${ICON.play}</button><button class="tp" data-sh="stop" aria-label="Stop" title="Stop (Space)">${ICON.stop}</button>${d && d.key ? `<span class="tb q">${esc(d.key)}</span>` : ''}${d && d.bpm ? `<span class="tb q">${esc(String(Math.round(+d.bpm * 10) / 10))}${feel ? ' · ' + esc(feel) : ''}</span>` : ''}</span>`;
+}
+function shellRender(force) {
+  if (!$('#topbar')) return; if (S.scores && !S.lhist) S.scores = false;  // ‹ Learn in the scoreboard goes back to the waveform
+  document.body.classList.toggle('scores', S.tab === 'learn' && !!S.scores);
+  // the picked row is the bar's song in Home/Export, if it can play there
+  if (S.tab === 'home') S.ubarRel = S.libRel && isFinished(S.libRel) ? S.libRel : null;
+  else if (S.tab === 'export') { if (!S.batch.includes(S.ubarRel)) S.ubarRel = null; }
+  // tabs: progress line + Home's red count
+  const c = counts(), L = typeof learnCounts === 'function' ? learnCounts() : { done: 0, open: 0, sure: 0, fresh: 0 };
+  const prog = { home: c.n ? c.fin / c.n : 0, learn: c.n ? L.done / Math.max(1, L.done + L.open + L.sure + L.fresh) : 0, export: (c.ex + exportRels().length) ? c.ex / (c.ex + exportRels().length) : 0 };
+  for (const b of document.querySelectorAll('#ttabs .ttab')) { const k = b.dataset.tab, on = k === S.tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on));
+    b.querySelector('.tpl i').style.width = Math.round(100 * prog[k]) + '%'; b.querySelector('.tpl i').style.background = prog[k] >= 1 ? 'var(--ring-done)' : 'var(--needs)';
+    const bad = b.querySelector('.tbad'), n = k === 'home' ? c.prob : 0; bad.textContent = n || ''; bad.title = n ? `${n} problem${n === 1 ? '' : 's'}` : ''; }
+  // status
+  const sh = statHtml(); if (S.tstatEl.innerHTML !== sh) S.tstatEl.innerHTML = sh; placeStat();
+  if (S.tab === 'learn' && !S.scores) return;
+  const ub = $('#ubar'); if (S.tab !== 'learn') { const uh = ubarHtml(); if (ub.dataset.h !== uh) { ub.dataset.h = uh; [...ub.childNodes].forEach((n) => { if (n !== S.tstatEl) n.remove(); }); ub.insertAdjacentHTML('afterbegin', uh); } placeStat(); }
+  const body = S.tab === 'home' ? homeHtml() : S.tab === 'export' ? exportHtml() : scoresHtml();
+  const bb = $('#bbody'); if (!force && bb.dataset.h === body) return procIntoPanel(); bb.dataset.h = body;
+  const hold = procHold(); bb.innerHTML = body; procIntoPanel(hold);
+}
+// the old panel's live element (#proc: Export settings, scoreboard) is moved between its hidden home and the bottom panel
+function procHold() { const pr = $('#proc'), lc = $('#lcorner'); if (pr && lc && pr.parentElement !== lc) lc.append(pr); return pr; }
+function procIntoPanel() { const pr = $('#proc'), slot = $('#bbody .procslot'); if (pr && slot && pr.parentElement !== slot) slot.append(pr); }
+
+// ---------- Home ----------
+function folderBars(rel) {  // [songs, listened, learned, exported] under a folder, from the whole tray
+  const pre = rel ? rel + '/' : ''; let n = 0, sc = 0, le = 0, ex = 0;
+  for (const x of S.tray || []) { if (pre && !x.rel.startsWith(pre)) continue; n++; if (x.st === 'done') sc++; if (x.exported) ex++; if (x.st === 'done' && stageOf(x) === 'ready') le++; }
+  const f = (S.tree || []).find((t) => t.rel === rel), all = Math.max(n, f ? (S.fstats && S.fstats[rel] ? S.fstats[rel].n : 0) : 0);
+  return [all || n, sc, le, ex]; }
+function stepBar3([n, sc, le, ex]) { const seg = (v, t) => `<i class="${n && v >= n ? 'full' : v ? 'part' : ''}" title="${t}: ${v.toLocaleString()} of ${n.toLocaleString()}"></i>`; return `<span class="sb3">${seg(sc, 'Listened')}${seg(le, 'Learned')}${seg(ex, 'Exported')}</span>`; }
+function homeHtml() {
+  if (typeof folderStats === 'function') folderStats();
+  const home = homeRel(), cur = S.folder || '', homeName = home ? home.split('/').pop() : (S.rootName || '').split('/').pop() || 'Music Stems';
+  const kids = (S.tree || []).filter((f) => f.rel !== cur && (cur ? f.rel.startsWith(cur + '/') : f.rel) && !f.rel.slice(cur ? cur.length + 1 : 0).includes('/'));
+  const curName = cur ? cur.split('/').pop() : homeName;
+  const col1 = `<div class="hwatch"><span class="mut">${ICON.eye}</span><span class="mut">Watching</span><b title="${esc(home || homeName)}">${esc(homeName)}</b><span style="flex:1"></span><button class="tb" data-sh="pick" title="Pick the folder the app watches, with the Mac's folder picker">Change folder…</button></div>
+    <div class="hnote">New songs dropped in here are scanned by themselves.</div>
+    <div class="ch"><span>${esc(curName)} folders</span><span>songs</span></div>
+    ${kids.length ? kids.map((f) => { const b = folderBars(f.rel); return `<button class="hfrow" data-open="${esc(f.rel)}" title="Open ${esc(f.name)}"><span class="nm">${esc(f.name)}</span><span class="mut">${b[0].toLocaleString()}</span>${stepBar3(b)}</button>`; }).join('') : `<div class="hnote">No folders inside ${esc(curName)}.</div>`}
+    ${cur !== home ? `<button class="tlink" data-open="${esc(home)}">‹ Back to ${esc(homeName)}</button>` : ''}`;
+  // problems, grouped by what's wrong, one fix per group (Andy 17:01)
+  const g = { failed: [], damaged: [], nobeat: [] }; for (const d of S.lib || []) { const x = trayOf(d.rel), s = songState(x); if (g[s]) g[s].push(d.rel); }
+  const run = S.job && S.job.running, N = g.failed.length + g.damaged.length + g.nobeat.length;
+  const grp = (k, title, btn, tip) => !g[k].length ? '' : `<div class="pgrp"><div class="pgh"><b>${title} · ${g[k].length}</b>${btn}</div>${g[k].slice(0, 8).map((r) => `<div class="pgs" data-brel="${esc(r)}" title="Double-click: open in Learn">${esc(shortName(r))}</div>`).join('')}${g[k].length > 8 ? `<div class="pgs mut">+${g[k].length - 8} more</div>` : ''}</div>`;
+  const col2 = `<div class="ch bad"><span>Problems${N ? ' ' + N : ''}</span></div>${N ? grp('failed', 'Scan crashed', `<button class="tb" data-sh="retry" ${run ? 'disabled' : ''} title="Scan these songs again">Scan again</button>`)
+    + grp('damaged', 'Damaged file', `<span><button class="tb" data-sh="reveal" title="Show the first one in Finder">Show in Finder</button> <button class="tb" data-sh="damaged" title="A list of the damaged files to find fresh copies of">List</button></span>`)
+    + grp('nobeat', 'No steady beat', `<button class="tb" data-sh="nobeat" title="Open the first one in Learn to check it">Check in Learn</button>`) : '<div class="hnote">No problems here.</div>'}`;
+  const sec = [['beat', 'Finding The One', 'the beat finder and what it learned'], ['grid', 'Grid', 'tempo, warp markers, drift'], ['clips', 'Clips', 'where clips start, launch'], ['stems', 'Stems', 'splitting and silent stems'], ['names', 'Names', 'how files are named'], ['folders', 'App-wide', `${(S.settings || {}).par || 2} songs at once, watching`]];
+  const col3 = `<div class="ch"><span>${esc(curName)} settings</span></div>${sec.map(([k, l, t]) => `<button class="hset" data-pref="${k}"><b>${l}</b><span class="mut">${esc(t)}</span></button>`).join('')}`;
+  return `<div class="cols3"><div class="col">${col1}</div><div class="col">${col2}</div><div class="col">${col3}</div></div>`;
+}
+
+// ---------- Export: the batch ----------
+function batchView() { return S.batch.map((rel) => { const x = trayOf(rel); return { rel, st: x && x.exported ? 'exported' : stepKeyOf(rel) === 'ready' ? 'ready' : 'unchecked' }; }); }
+function batchGoing() { return batchView().filter((b) => b.st === 'ready' || (S.batchAll && b.st === 'unchecked')).map((b) => b.rel); }
+function batchTidy() {  // the batch empties as it goes (Andy 17:00): exported songs leave it
+  // an exported full song gets " (ful)" on its name, so its old path disappears from the list: that counts as gone out too
+  const keep = S.batch.filter((r) => { const x = trayOf(r) || trayOf(r.replace(/(\.(flac|wav))$/i, ' (ful)$1')); return !(x && x.exported); }); if (keep.length !== S.batch.length) { S.batch = keep; saveBatch(); } }
+function batchDrop(e) {
+  if (S.tab !== 'export' || !e.target.closest('#xbatch')) return; e.preventDefault(); const z = $('#xbatch'); z.classList.remove('over', 'ready');
+  let d; try { d = JSON.parse(e.dataTransfer.getData('text/plain') || '{}'); } catch (x) { return; } const rels = (d.batch || d.rels || []).filter((r) => !S.batch.includes(r));
+  if (!rels.length) return toast('Those songs are already in the batch.', 1500);
+  S.batch = S.batch.concat(rels); saveBatch(); S.namesKey = null; shellRender(true);
+  const unc = rels.filter((r) => stepKeyOf(r) !== 'ready').length; toast(`${rels.length} song${rels.length === 1 ? '' : 's'} in the batch${unc ? ` · ${unc} not checked yet` : ''}`, 2000); }
+function batchNames() {  // what each file will be called (the drum stem's name, as in the mockup)
+  const rels = S.batch.slice(0, 40), key = JSON.stringify(rels); if (S.namesKey === key) return; S.namesKey = key; if (!rels.length) return;
+  api('/api/export/preview', { rels, answers: xpAnswers(), per_song: true }).then((r) => { S.names = r.names || {}; shellRender(true); }).catch(() => { S.names = {}; }); }
+function nameOf(rel) { const n = (S.names || {})[rel]; return n ? String(n).split('/').pop() : ''; }
+function exportHtml() {
+  batchNames(); const b = batchView(), conf = exportRels().length;
+  const ST = { ready: ['ready', 'ok'], unchecked: ['not checked', 'need'], exported: ['exported', 'mut'] };
+  const rows = b.map((x) => `<div class="xbrow ${S.ubarRel === x.rel ? 'cur' : ''}" data-brel="${esc(x.rel)}" title="Click to listen · double-click: open in Learn"><span class="nm">${esc(shortName(x.rel))}</span><span class="${ST[x.st][1]}">${ST[x.st][0]}</span><span class="fn">${x.st === 'unchecked' && !S.batchAll ? '–' : esc(nameOf(x.rel) || '…')}</span><button class="xbx" data-xrm="${esc(x.rel)}" aria-label="Take out of the batch" title="Take out of the batch">✕</button></div>`).join('');
+  const left = `<div class="ch"><span>Batch · ${b.length} song${b.length === 1 ? '' : 's'}</span><label class="xall"><input type="checkbox" id="xall" ${S.batchAll ? 'checked' : ''}> Export unchecked too</label></div>
+    ${b.length ? `<div class="xbrow xbh"><span>Song</span><span>Status</span><span>Files will be named</span><span></span></div>${rows}` : ''}
+    <div id="xbatch" class="${b.length ? 'more' : 'empty'}">${b.length ? 'Drag more songs here' : `<b>Drag songs here from the list</b><span>${conf} confirmed in this folder${conf ? ` · <button class="tlink" data-sh="addall">Add all ${conf}</button>` : ''}</span>`}</div>
+    ${b.length ? '<button class="tlink" data-sh="clear">Empty the batch</button>' : ''}`;
+  return `<div class="cols2"><div class="col xleft">${left}</div><div class="col xright"><div class="ch"><span>Export settings</span></div><div class="procslot"></div></div></div>`;
+}
+// ---------- Learn: scores (Scores ▸ swaps the waveform for the scoreboard) ----------
+function scoresHtml() { return '<div class="cols1"><div class="col"><div class="procslot"></div></div></div>'; }
+
+// ---------- clicks ----------
+async function panelClick(e) {
+  const op = e.target.closest('[data-open]'); if (op) return openFolder(op.dataset.open);
+  const pf = e.target.closest('[data-pref]'); if (pf) { S.prefSec = pf.dataset.pref; localStorage.setItem('prefSec', pf.dataset.pref); if (!S.settingsOpen) COG.onclick(); else if (typeof showPrefSec === 'function') showPrefSec(); return; }
+  const rm = e.target.closest('[data-xrm]'); if (rm) { S.batch = S.batch.filter((r) => r !== rm.dataset.xrm); saveBatch(); return shellRender(true); }
+  const br = e.target.closest('.xbrow[data-brel]'); if (br && !e.target.closest('button')) { S.ubarRel = br.dataset.brel; return shellRender(true); }
+  const b = e.target.closest('[data-sh]'); if (b) return shAct(b.dataset.sh);
+}
+document.addEventListener('click', (e) => { const b = e.target.closest('#tstat [data-sh]'); if (b) { e.stopPropagation(); shAct(b.dataset.sh); } }, true);
+async function shAct(k) {
+  const run = S.job && S.job.running;
+  if (k === 'play') { const rel = (S.pv && S.pv.rel) || S.ubarRel; if (rel) return pvPlay(rel, 'ful'); return; }
+  if (k === 'stop') { pvStop(); return shellRender(true); }
+  if (k === 'scan') { if (A.inTray) { A.inTray = false; return setDrop(null); } S.startList = startRels(); S.drop = null; return ask('start'); }
+  if (k === 'pause') { try { const r = await api('/api/job/stop', {}); if (!r.ok) toast(r.why || 'Nothing to stop.', 4000); } catch (x) { toast(x.message, 4000); } return refreshTray(); }
+  if (k === 'scores') { S.scores = !S.scores; S.lhist = S.scores; if (S.scores && !S.tuning && typeof loadTuning === 'function') loadTuning(); procRender(true); return shellRender(true); }
+  if (k === 'export') { const rels = batchGoing(), ans = xpAnswers(); if (!rels.length || run) return;
+    if (!confirm(`Export ${rels.length} song${rels.length === 1 ? '' : 's'}? Clip settings are written again, ${ans.cut === 'yes' ? 'fills and loops cut, ' : ''}then the files get their final names${ans.live === 'yes' ? ' and Live tags (close Live first)' : ''}. Undo rename puts every name back.`)) return;
+    try { await api('/api/export', { answers: ans, rels }); toast(`Exporting ${rels.length} song${rels.length === 1 ? '' : 's'}… they leave the batch as they go out.`, 4000); } catch (x) { toast(x.message, 7000); } return refreshTray(); }
+  if (k === 'addall') { S.batch = S.batch.concat(exportRels().filter((r) => !S.batch.includes(r))); saveBatch(); S.namesKey = null; return shellRender(true); }
+  if (k === 'clear') { if (!confirm(`Take all ${S.batch.length} songs out of the batch? (The songs themselves don't change.)`)) return; S.batch = []; saveBatch(); return shellRender(true); }
+  if (k === 'pick') { toast('Pick the folder in the window that just opened on the Mac…', 4000);
+    try { const r = await api('/api/home/pick', {}); if (r.cancelled) return toast('No change.', 1200); S.watch = r; S.watchKey = null; toast(`Watching ${r.home ? r.home.split('/').pop() : 'the whole library'}: new songs dropped in are scanned by themselves.`, 4000); return openFolder(r.home || ''); }
+    catch (x) { return toast(x.message, 5000); } }
+  if (k === 'retry') { const rels = (S.lib || []).map((d) => d.rel).filter((r) => songState(trayOf(r)) === 'failed').filter(startable); if (!rels.length) return toast('Nothing to scan again.', 2000); S.startList = rels; S.drop = null; return ask('start'); }
+  if (k === 'reveal') { const r = (S.lib || []).map((d) => d.rel).find((x) => songState(trayOf(x)) === 'damaged'); if (!r) return; try { await api('/api/reveal', { rel: r }); } catch (x) { toast(x.message, 4000); } return; }
+  if (k === 'damaged') { location.href = '/api/damaged.csv'; return; }
+  if (k === 'nobeat') { const r = (S.lib || []).map((d) => d.rel).find((x) => songState(trayOf(x)) === 'nobeat'); if (r) openInLearn(r); return; }
+}
+// Space in Home/Export plays or stops the bar's song (Learn keeps its own Space)
+addEventListener('keydown', (e) => { if (e.key !== ' ' || S.tab === 'learn' || e.target.matches('input,textarea,select') || e.metaKey || e.ctrlKey) return;
+  e.preventDefault(); e.stopImmediatePropagation(); if (S.pv) { pvStop(); shellRender(true); } else shAct('play'); }, true);
+
+// ---------- Learn's bubble ----------
+function bubbleHtml(h) {  // the strip's parts, laid out as a bubble: question, keys, Done/Skip, progress
+  const d = document.createElement('div'); d.innerHTML = h;
+  const q = d.querySelector('.rlhq'), c = d.querySelector('.rlc'), go = d.querySelector('.rlgo'), keys = [...d.querySelectorAll('.rlpk')].map((x) => x.innerHTML);
+  const step = typeof TSTEPS !== 'undefined' && TSTEPS[S.tstep || 0] ? (TSTEPS[S.tstep || 0].name || TSTEPS[S.tstep || 0][1] || '') : '';
+  return `<div class="bq">${q ? q.innerHTML : ''}</div>${keys.length ? `<div class="bk">${keys.map((k) => `<span>${k}</span>`).join('')}</div>` : ''}<div class="bf">${go ? go.innerHTML : ''}<span style="flex:1"></span>${step ? `<span class="bst">${esc(step)}</span>` : ''}${c ? `<span class="mut">${c.innerHTML}</span>` : ''}</div>`;
+}
+function bubbleBeat() { if (typeof rlQ !== 'function') return null; const q = rlQ(); if (!q) return null;
+  if (q.b != null) return q.b; if (q.k === 'intro' && typeof introBeat === 'function') { const ib = introBeat(); return ib != null ? ib : 0; }
+  if (q.k === 'play' || q.k === 'drums') return S.playing && S.playBeat != null ? S.playBeat : S.cursor;
+  return 0; }  // The One, tempo and key: at The One
+function bubblePlace() {
+  const el = $('#rlhint'), cv = $('#cv'), ww = $('#wavewrap'); if (!el || !cv || !ww || S.p0 == null || !S.span) return;
+  const b = bubbleBeat(), W = cv.clientWidth, off = cv.offsetLeft, top = cv.offsetTop;
+  let x = b == null ? 40 : off + ((b - S.p0) / S.span) * W; const out = x < off || x > off + W; x = Math.max(off + 8, Math.min(off + W - 8, x));
+  const bw = el.offsetWidth || 320, flip = x + 16 + bw > off + W;
+  el.classList.toggle('flip', flip); el.classList.toggle('far', out);
+  el.style.left = (flip ? x - 16 - bw : x + 16) + 'px'; el.style.top = (top + 24) + 'px';
+  let pin = $('#rlpin'); if (!pin) { pin = document.createElement('div'); pin.id = 'rlpin'; ww.append(pin); } pin.style.left = x + 'px'; pin.style.top = top + 'px'; pin.style.display = out ? 'none' : '';
+}
+whenReady(shellInit);

@@ -37,14 +37,14 @@ const TROWS = [['kick', '1 Kick'], ['snare', '2 Snare'], ['clap', '3 Clap'], ['o
 const bbName = () => { const g = S.tgroove || {}; return g.other_name && g.bb !== 'Clap' ? g.other_name : 'Clap'; };
 const bbRow = () => (bbName() === 'Clap' ? 'clap' : 'other');
 const DROWS = () => [['kick', '1 Kick'], ['snare', '2 Snare'], ['hat', '3 Hats'], [bbRow(), '4 ' + bbName()]];
-function trainOn() { return (S.lfilter || 'all') === 'answer' && !!S.folder && S.corner === 'process' && !S.cornerFold; }  // UX audit Dec 15: Learn is on only while its panel is open (Folders/Export used to keep its question and keys)
+function trainOn() { return (S.lfilter || 'all') === 'answer' && S.folder != null && S.corner === 'process' && !S.cornerFold; }  // UX audit Dec 15: Learn is on only while its panel is open (Folders/Export used to keep its question and keys)
 // UX audit Dec 15: Learn asks only about songs the scan has been through. An unscanned song has no guesses, so Enter
 // would save The One on bar 1 and teach the app a made-up answer.
 function tScanned(rel) { if (!rel || typeof stepKeyOf !== 'function') return true; const k = stepKeyOf(rel); return k !== 'listen' && k !== 'problems'; }
 const tSong = () => trainOn() && tScanned(S.song);
 function trec(rel) { return (S.train && S.train.songs && S.train.songs[rel]) || { step: 0, done: [false, false, false, false] }; }
 function trecSet(rel, x) { if (!S.train) S.train = { songs: {} }; S.train.songs[rel] = Object.assign(trec(rel), x); }
-async function trainLoad() { if (!S.folder) return; if (!S.tuning && typeof loadTuning === 'function') loadTuning(); try { S.train = await api('/api/train?prefix=' + encodeURIComponent(qPrefix())); } catch (x) { S.train = S.train || { songs: {} }; } if (typeof procRender === 'function') procRender(true); }
+async function trainLoad() { if (S.folder == null) return; if (!S.tuning && typeof loadTuning === 'function') loadTuning(); try { S.train = await api('/api/train?prefix=' + encodeURIComponent(qPrefix())); } catch (x) { S.train = S.train || { songs: {} }; } if (typeof procRender === 'function') procRender(true); }
 
 // ---------- the song list: unsure songs + the ones he added, taking turns across kinds of song, least sure first ----------
 function trainRows(lib, sub = S.tsub) {
@@ -81,7 +81,7 @@ function trainAfterTray() {
   if (!S.train) { trainLoad().then(() => { S.trayKey = null; renderTray(); }); }
   const T = (S.train && S.train.songs) || {}, nOpen = (S.lib || []).filter((d) => (T[d.rel] || {}).left_open).length, nTodo = trainRows(S.lib || [], 'todo').length;
   // (Andy 2026-12-15 03:34) one Step column now says "Train n/4"; the per-step dot columns are gone
-  if (S.bulkFor !== S.folder && S.folder) { S.bulkFor = S.folder; api('/api/easy-redo', { prefix: qPrefix(), dry: true }).then((d) => { S.bulkSet = new Set(d.rels || []); S.trayKey = null; renderTray(); }).catch(() => { S.bulkFor = null; }); }
+  if (S.bulkFor !== S.folder && S.folder != null) { S.bulkFor = S.folder; api('/api/easy-redo', { prefix: qPrefix(), dry: true }).then((d) => { S.bulkSet = new Set(d.rels || []); S.trayKey = null; renderTray(); }).catch(() => { S.bulkFor = null; }); }
   S.tcounts = [nTodo, nOpen, S.bulkSet ? S.bulkSet.size : 0];  // Andy 00:14: one bar; the To train / Left open switch lives at the top of the panel
   trainPanel();
 }

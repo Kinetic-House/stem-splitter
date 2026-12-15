@@ -45,10 +45,10 @@ function setCorner(k, how) {  // how: 'click' (the lit icon again folds the pane
   const lc = $('#lcorner'); lc.classList.toggle('proc', k === 'process'); lc.classList.toggle('fold', S.cornerFold);
   const vs = document.querySelector('.vsplit[data-k="treeW"]'); if (vs) vs.style.display = S.cornerFold ? 'none' : '';
   stripLit();
-  if (k === 'process' && !S.tuning && S.folder && typeof loadTuning === 'function') loadTuning();
+  if (k === 'process' && !S.tuning && S.folder != null && typeof loadTuning === 'function') loadTuning();
   if (typeof applySizes === 'function') applySizes(); procRender(true); if (typeof fitCols === 'function') fitCols(); if (typeof drawMinis === 'function') drawMinis();
   // UX audit Dec 15: Learn's question strip, keys and row cells follow the panel, so redraw them when it changes
-  if (how !== 'init' && S.folder && typeof renderTray === 'function') { S.trayKey = null; renderTray(); if (S.full && typeof draw === 'function') draw(); if (S.info && typeof updateHdr === 'function') updateHdr(); }
+  if (how !== 'init' && S.folder != null && typeof renderTray === 'function') { S.trayKey = null; renderTray(); if (S.full && typeof draw === 'function') draw(); if (S.info && typeof updateHdr === 'function') updateHdr(); }
 }
 /* Andy 09:21 Dec 15: Listen, Learn (lightbulb), Export and Problems are their own icons on the left strip, like Folders.
    The lit icon again folds the panel; the big step numbers at the top of the panel are gone. */
@@ -102,7 +102,7 @@ function procRender(force) {
   // counts taken fresh here so the tab numbers always match the Train list (the installer saw Train 18 vs To train 20 once the training data had loaded)
   // a song Claude loaded for training (say a drum groove) belongs in Learn until its asked steps are done; that is only
   // known once the training data is in, so load it with the folder (the installer saw Learn 18 / Export 2 flip to 20 / 0)
-  if (S.folder && !S.train && !S.trainLoading && typeof trainLoad === 'function') { S.trainLoading = true; trainLoad().finally(() => { S.trainLoading = false; S.trayKey = null; renderTray(); }); }
+  if (S.folder != null && !S.train && !S.trainLoading && typeof trainLoad === 'function') { S.trainLoading = true; trainLoad().finally(() => { S.trainLoading = false; S.trayKey = null; renderTray(); }); }
   if (S.lib && typeof stepKeyOf === 'function') { S.pcnt = { listen: 0, easy: 0, answer: 0, ready: 0, problems: 0 }; for (const d of S.lib) S.pcnt[stepKeyOf(d.rel)]++; }
   const c = S.pcnt || {}, T = S.tuning, L = T && T.learner, B = T && T.board, nReady = Object.values((S.qs && S.qs.types) || {}).filter((y) => y.status === 'result').length;
   const folder = (S.folder || '').replace(/\/$/, '').split('/').pop();
@@ -114,10 +114,10 @@ function procRender(force) {
   const NAME = { listen: 'Listen', answer: 'Learn', ready: 'Export', problems: 'Problems' };
   const body = cur === 'listen' ? listenPanel()
     : cur === 'answer' ? (S.lhist ? learnHist() : learnHead() + '<div class="ptslot"></div>' + pfoot('', 'answer'))
-    : cur === 'ready' ? exportHead() + (c.ready ? procExport() : `<div class="pdesc">${PEMPTY.ready}</div>` + pfoot('<button class="tb go" disabled>Export</button>'))
+    : cur === 'ready' ? exportHead() + (c.ready || S.tab === 'export' ? procExport() : `<div class="pdesc">${PEMPTY.ready}</div>` + pfoot('<button class="tb go" disabled>Export</button>'))
     : cur === 'problems' ? problemsPanel()
     : `<div class="pdesc">${PEMPTY[cur] || ''}</div>`;
-  const h = !S.folder ? '<div class="trsub" style="padding:6px 2px">Pick a folder (folder icon, left) to see its steps.</div>'
+  const h = S.folder == null ? '<div class="trsub" style="padding:6px 2px">Pick a folder (folder icon, left) to see its steps.</div>'
     : `<div class="phead" title="${esc(S.folder || '')}">${NAME[cur] || ''} <span class="phf">· ${esc(folder || 'Music Stems')}</span></div><div class="ptabs" role="tablist" style="display:none">${tabH}</div><div class="pdock"></div><div class="pbody">${body}</div>`;
   const key = h + '|' + JSON.stringify([S.psOpen || {}, S.lhist, S.boardOpen || {}, S.lessonOpen || {}]); if (!force && key === S.procKey) return procAttach(); S.procKey = key;
   const fo = document.activeElement && pr.contains(document.activeElement) && document.activeElement.dataset.xp;  // keep focus on an Export setting while it redraws
@@ -202,7 +202,7 @@ function procExport() {
     : S.xpPrev.length ? S.xpPrev.slice(0, 3).map((e) => `<div class="xname" title="${esc(e.from)}">${esc(String(e.to).split('/').pop())}</div>`).join('') : '<div class="trsub">These songs already have their final names.</div>';
   const lab = (o, v) => ((o.find((x) => String(x[0]) === String(v)) || [])[1] || v);
   const fold = (k, title, sum, inner) => `<details class="xfold" data-xf="${k}" ${(S.xpOpen || new Set()).has(k) ? 'open' : ''}><summary><b>${title}</b><span class="xsum">${sum}</span></summary><div class="xfb">${inner}</div></details>`;
-  const sumSongs = `${(g('settings.export.which') || 'all') === 'ticked' ? `Picked only (${nT})` : `All ${all} confirmed`} · Live tags ${ans.live === 'yes' ? 'on' : 'off'}`;
+  const sumSongs = S.tab === 'export' ? `Live tags ${ans.live === 'yes' ? 'on' : 'off'}` : `${(g('settings.export.which') || 'all') === 'ticked' ? `Picked only (${nT})` : `All ${all} confirmed`} · Live tags ${ans.live === 'yes' ? 'on' : 'off'}`;
   const sumClips = `drm ${lab(DRM, A.drm || 'drop')} · ton/vox ${lab(VT, A.vt || 'first')} · Quantize ${g('settings.quant') || 'Global'}`;
   const sumLv = ['drm', 'ton', 'vox'].map((t) => `${t} ${st[t] ?? (t === 'drm' ? -20 : -40)}`).join(' · ') + ' dB';
   const sumLf = `Loop ${(g('settings.loopOn') || 'On') === 'On' ? 'on' : 'off'} · Cut fills ${ans.cut === 'yes' ? 'on' : 'off'}`;

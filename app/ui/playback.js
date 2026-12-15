@@ -7,11 +7,13 @@ function selBeat() {
   if (S.sel === 'part' && S.selPart != null) { const p = partsNow()[S.selPart]; if (p) return p.b; }  // Andy 01:29: a picked part plays from its own start
   const m = markerList().concat(clipMarks()).find((x) => x.id === S.sel); return m ? m.at : 0;
 }
+// Andy 2026-12-15 17:34: one volume button (top right) sets the song's level too, not just the list preview's
+function outNode() { if (!S.outG || S.outG.context !== actx) { S.outG = actx.createGain(); S.outG.connect(actx.destination); } S.outG.gain.value = S.pvVol / 100; return S.outG; }
 function play(tag, at, loopSecs, pre) {  // pre: seconds of silence first (a count-in before the song's start)
   if (S.pv) pvStop();
   stop(); if (!S.full) return; tag = tag || S.clip; // the stem selected on the right is the one that plays
   const a = tag && tag !== 'ful' ? S.stemAudio[tag] : S.full; if (!a) return toast('That stem is still loading.');
-  actx.resume(); src = actx.createBufferSource(); src.buffer = a.ab; src.connect(actx.destination);
+  actx.resume(); src = actx.createBufferSource(); src.buffer = a.ab; src.connect(outNode());
   const t0 = Math.max(0, at != null ? at : secAt(selBeat())); const m = Object.assign({}, S.info.mark || {}, S.edit);
   // a Fill always loops; otherwise the loop brace loops when it is on (as Live plays a looped clip)
   // a drag selection always loops playback; otherwise the loop (the selected stem's Start..End) loops when it is on
@@ -131,7 +133,7 @@ let scanBusy = false, scanAgain = 0;
 addEventListener('pointerdown', (e) => { if (!(e.target.closest && e.target.closest('#tray'))) S.libNav = false; }, true);  // a click outside the list ends ↑ ↓ list stepping
 let scanMore = false;  // audit Dec 15: rows drawn while a fetch was running (scrolling a big folder) waited for nothing
 async function scanRows() {
-  if (scanBusy) { scanMore = true; return; } if (!S.folder) return; const rels = [...tray.querySelectorAll('.lrow[data-rel]')].map((r) => r.dataset.rel).filter((r) => !rowInfo[r] || rowInfo[r].stale || !rowInfo[r].pk || rowInfo[r].pred_pending);
+  if (scanBusy) { scanMore = true; return; } if (S.folder == null) return; const rels = [...tray.querySelectorAll('.lrow[data-rel]')].map((r) => r.dataset.rel).filter((r) => !rowInfo[r] || rowInfo[r].stale || !rowInfo[r].pk || rowInfo[r].pred_pending);
   if (!rels.length) return; scanBusy = true;
   try { for (let i = 0; i < rels.length; i += 25) { const r = await api('/api/scan-rows', { rels: rels.slice(i, i + 25) }); Object.assign(rowInfo, r.rows); for (const k of Object.keys(r.rows)) delete pvInfo[k];
       drawMinis(); if (r.pending) { clearTimeout(scanAgain); scanAgain = setTimeout(scanRows, 2500); } } } catch (x) {} scanBusy = false;

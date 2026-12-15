@@ -3180,7 +3180,39 @@ def set_watch(rel: str, on: bool):
 
 
 def watch_state():
-    return {"folders": watching(), "waiting_key": WATCH["waiting_key"], "at": WATCH["at"]}
+    return {"folders": watching(), "home": settings().get("home", ""), "waiting_key": WATCH["waiting_key"], "at": WATCH["at"]}
+
+
+def pick_home():
+    """Andy 2026-12-15 17:42 (thread "Make the bottom panel follow the left bar"): one button sets the folder the app
+    watches, with the Mac's own folder picker. The song list's path starts there. It must sit inside the library root,
+    because every song, answer and notebook is keyed by its path under the root."""
+    if sys.platform != "darwin":
+        raise RuntimeError("The folder picker only works on the Mac.")
+    script = f'POSIX path of (choose folder with prompt "Pick the folder the app watches" default location POSIX file "{ROOT}")'
+    r = subprocess.run(["osascript", "-e", script], capture_output=True, text=True, timeout=600)
+    if r.returncode != 0:
+        return {"cancelled": True, **watch_state()}
+    p = Path(r.stdout.strip()).resolve()
+    try:
+        rel = "" if p == ROOT.resolve() else str(p.relative_to(ROOT.resolve()))
+    except ValueError:
+        raise RuntimeError(f"Pick a folder inside {ROOT.name}: {p.name} is outside it.")
+    for w in watching():
+        if w != rel:
+            set_watch(w, False)
+    set_watch(rel, True)
+    save_settings({"home": rel})
+    return watch_state()
+
+
+def reveal(rel: str):
+    """Show a song in Finder (Problems: Damaged files)."""
+    p = rel_to_path(rel)
+    if sys.platform != "darwin":
+        raise RuntimeError("Show in Finder only works on the Mac.")
+    subprocess.run(["open", "-R", str(p)], timeout=20)
+    return {"ok": True}
 
 
 def watch_scan(sizes: dict):

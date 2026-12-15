@@ -26,16 +26,16 @@ async function openFolder(rel) {
   if (typeof fixClose === 'function' && S.fixOpen) fixClose(); S.fixHidden = null; S.learnFor = null; S.tuning = null; S.drop = null; S.learnKey = null; if (typeof learnTray === 'function') learnTray();
   renderTree();
   S.lfilter = null; S.lorder = null; S.lsort = null;  // a new folder opens on its own best step (Andy 06:2x Dec 15: a paused scan made New R&B open on Listen)
-  S.lib = []; S.ticked = new Set(); S.libLoading = !!rel; S.trayKey = null; renderTray();
+  S.lib = []; S.ticked = new Set(); S.libLoading = rel != null; S.trayKey = null; renderTray();
   const r = await api('/api/ls?rel=' + encodeURIComponent(rel));
   S.files = r.files; renderFiles();
-  if (rel) { try { const L = await api('/api/library?rel=' + encodeURIComponent(rel)); if (S.folder === rel) { S.lib = L.songs; S.libBytes = L.bytes; } } catch (x) { toast(x.message); } }
+  if (rel != null) { try { const L = await api('/api/library?rel=' + encodeURIComponent(rel)); if (S.folder === rel) { S.lib = L.songs; S.libBytes = L.bytes; } } catch (x) { toast(x.message); } }
   S.libLoading = false; S.trayKey = null; renderTray();
 }
 // audit Dec 15: while a scan runs, each finished song used to call openFolder, which wiped the list (blank flash),
 // the sort/filter and the ticked songs. This only refetches the rows and keeps everything else.
 let libReloading = false;
-async function reloadLib() { const rel = S.folder; if (!rel || libReloading) return; libReloading = true;
+async function reloadLib() { const rel = S.folder; if (rel == null || libReloading) return; libReloading = true;
   try { const L = await api('/api/library?rel=' + encodeURIComponent(rel)); if (S.folder === rel) { S.lib = L.songs; S.libBytes = L.bytes; renderTray(); } }
   catch (x) { /* server busy; the next finished song tries again */ } finally { libReloading = false; } }
 function inTray(rel) { return S.tray.some((x) => x.rel === rel); }
