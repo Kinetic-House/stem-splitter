@@ -21,7 +21,7 @@
 const RL = { qs: [], i: 0, step: null, rel: null, review: null, play: null, sig: null, sigT: 0, chord: null, keyPick: null, setN: 0 };
 const RL_FEELS = [['straight', 'Straight'], ['swung', 'Shuffle'], ['slow128', 'Triplet']];
 const rlName = (rel) => String(rel || '').split('/').pop().replace(/\.(flac|wav)$/i, '').replace(/ \(ful\)$/, '');
-function railsOn() { return typeof trainOn === 'function' && trainOn() && S.corner === 'process' && !S.cornerFold && !S.railsOff; }
+function railsOn() { return typeof trainOn === 'function' && trainOn() && S.corner === 'process' && !S.cornerFold && !S.railsOff && tScanned(S.song); }
 function rlSet(k, dflt) { const v = (S.settings || {})[k]; return v == null ? dflt : v === true || v === 'On'; }
 const rlSkipOn = () => rlSet('railsSkip', true), rlTicksOn = () => rlSet('railsTicks', false);
 // about 1 in 10 sure lines is asked anyway (the same lines on every visit, so going back doesn't change the list)
@@ -239,7 +239,9 @@ function rlPauseEnd(go) { const el = $('#rlpause'); if (el) el.style.display = '
 function rlFocus(q) { document.querySelectorAll('#songbar .rlon, #songbar .rlup').forEach((x) => x.classList.remove('rlon', 'rlup'));
   const on = (sel) => { const x = $(sel); if (!x) return; x.classList.add('rlon'); for (let p = x.parentElement; p && p.id !== 'sbmid'; p = p.parentElement) p.classList.add('rlup'); };
   if (q && q.k === 'count') ['#tfbtn', '#tfprev', '#tfnext', '#tftap', '#tempotxt'].forEach(on); if (q && q.k === 'key') on('#keybtn'); }
-function rlBody() { const on = railsOn(); document.body.classList.toggle('rails', on); if (!on) rlHint(null); if (!on && RL.play) rlEndPlay(true); }
+// UX audit Dec 15: leaving Learn (another left icon, Esc, folding the panel) stops its loop too; only the Parts
+// play-through was stopped, so a question's 2-bar loop kept playing under Folders and Export.
+function rlBody() { const on = railsOn(), was = RL.wasOn; RL.wasOn = on; document.body.classList.toggle('rails', on); if (!on) rlHint(null); if (!on && RL.play) rlEndPlay(true); else if (!on && was && S.playing) stop(); }
 function railsLeave() { rlSavePos(); rlEndPlay(true); rlStopChord(); stop(); const rel = S.song;
   if (S.dirty && !isLocked() && rel) saveSong(true, false, false, true).catch(() => {});  // keep his answers (a draft, not a Confirm)
   S.railsOff = true; setCorner('folders', 'show'); rlBody(); toast('Left Learn. The lightbulb brings you back to this song and question.', 3000); }

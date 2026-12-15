@@ -180,7 +180,7 @@ function drawMinis() { tray.querySelectorAll('canvas.mini').forEach((cv) => { cv
 tray.addEventListener('scroll', () => {}, true);
 addEventListener('resize', () => drawMinis());
 // the selected library song gets its own orange frame; with the library framed, the keys go to it (Andy 23:38)
-function setLibSel(rel) { S.libRel = rel; tray.querySelectorAll('.lrow.lsel').forEach((r) => r.classList.remove('lsel')); const r = rel && rowEl(rel); if (r) { r.classList.add('lsel'); r.scrollIntoView({ block: 'nearest' }); } }
+function setLibSel(rel) { S.libRel = rel; tray.querySelectorAll('.lrow.lsel').forEach((r) => { r.classList.remove('lsel'); r.setAttribute('aria-selected', 'false'); }); const r = rel && rowEl(rel); if (r) { r.classList.add('lsel'); r.setAttribute('aria-selected', 'true'); r.scrollIntoView({ block: 'nearest' }); } }
 tray.addEventListener('click', (e) => { const r = e.target.closest('.lrow[data-rel]'); if (r && !e.target.closest('input')) { setLibSel(r.dataset.rel); if (!e.target.closest('button,canvas.mini,.colgrip') && r.dataset.rel !== S.song) libLoad(r.dataset.rel, 0); } }, true);
 // Andy 18:21: selecting a song in the library loads its waveform (arrow keys wait a moment, so holding one doesn't load every row)
 let libLoadT = null; function libLoad(rel, ms) { clearTimeout(libLoadT); libLoadT = setTimeout(() => { if (S.libRel === rel && rel !== S.song) openSong(rel); }, ms); }
@@ -225,8 +225,9 @@ const libRel = () => S.libRel || (S.pv && S.pv.rel) || S.song;
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey || e.target.matches('input,select,textarea')) return;
   if (!['ArrowUp', 'ArrowDown'].includes(e.key) && !(e.key === ' ' && S.pv)) return;  /* only ↑↓ (and stopping an old preview) belong to the list now */
-  if (wavePicked() && !S.libNav && !(S.pv && !S.pv.a.paused)) return;  // audit Dec 15: S.libNav = still stepping through the list (a song it loads can pre-pick The One, which used to swallow the next ↑ ↓)
-  const rel = libRel(); if (!rel) return;
+  const inList = !!(document.activeElement && document.activeElement.closest && document.activeElement.closest('#tray .lbody'));  // UX audit Dec 15: focus in the song list = ↑ ↓ move in the list
+  if (wavePicked() && !S.libNav && !inList && !(S.pv && !S.pv.a.paused)) return;  // audit Dec 15: S.libNav = still stepping through the list (a song it loads can pre-pick The One, which used to swallow the next ↑ ↓)
+  const rel = libRel(); if (!rel) { const f = e.key !== ' ' && typeof listRels === 'function' && listRels()[0]; if (f) { e.preventDefault(); setLibSel(f); } return; }  // UX audit Dec 15: ↑ ↓ with nothing picked picks the first song
   if (e.key === ' ' && S.pv && !S.pv.a.paused) { e.preventDefault(); e.stopImmediatePropagation(); pvStop(); return; }  /* Andy 07:37 Dec 15: no playing from the library; Space plays the open song */
   if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !(S.pv && !S.pv.a.paused)) { const r = listRels(), i = r.indexOf(rel), n = r[i < 0 ? 0 : i + (e.key === 'ArrowDown' ? 1 : -1)]; e.preventDefault(); e.stopImmediatePropagation(); if (n) { S.libNav = true; setLibSel(n); libLoad(n, 250); } return; }
   if (e.key === 'Enter' && !(S.pv && !S.pv.a.paused)) { e.preventDefault(); e.stopImmediatePropagation(); openSong(rel); return; }

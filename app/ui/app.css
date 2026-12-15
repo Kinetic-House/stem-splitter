@@ -451,7 +451,7 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 .tlink{border:0;background:transparent;color:#aaa;padding:0;font-size:12px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}.tlink:hover{color:#eee}
 .tempty{padding:10px 2px}
 #tqbar{display:inline-flex;align-items:center;gap:10px;margin-right:6px}.tqq{color:#eee;font-size:13px;white-space:nowrap}
-#tqbar .tb.go{background:#ffa529;color:#111;border-color:#ffa529;font-weight:600}
+#tqbar .tb.go{background:#3a3a3a;color:#f2f2f2;border:1px solid #6a6a6a;font-weight:600}#tqbar .tb.go:hover{border-color:#ffa529}/* UX audit Dec 15: one orange button per screen (the Learn panel's); the song bar's Next does the same in grey */
 /* one Learn list (Andy 09:17 Dec 15): three counts side by side */
 .tcnts{display:flex;gap:3px}.tcnt{flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 0 5px;background:#323232;border:0;border-radius:4px;color:#9a9a9a;font-size:11px;cursor:pointer}
 .tcnt b{font-size:17px;font-weight:400;color:#eee}.tcnt.zero b{color:#777}.tcnt:hover{background:#3a3a3a}.tcnt:focus-visible{outline:1px solid #ffa529}
@@ -464,14 +464,14 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 .lbadge:empty{display:none}
 /* one look for every left panel (Andy 2026-12-15 09:27-09:52): coloured ring + key, list, one orange button pinned at the bottom */
 #lcorner.proc #proc{display:flex!important;flex-direction:column}#proc>*{flex:0 0 auto}#proc .pbody{flex:1 0 auto;display:flex;flex-direction:column}
-.phead .phf{font-weight:400;color:#888;font-size:12px}
+.phead .phf{font-weight:400;color:#9a9a9a;font-size:12px}
 .bring{display:flex;justify-content:center;margin:2px 0 6px}.bring[data-lhist]{cursor:pointer;border-radius:50%}.bring[data-lhist]:hover circle:first-child{stroke:#3d3d3d}.bring:focus-visible{outline:1px solid #ffa529;outline-offset:2px}
 .bring .brt{font:700 26px -apple-system,Helvetica,Arial,sans-serif;fill:#fff}.bring .brs{font:11px -apple-system,Helvetica,Arial,sans-serif;fill:#999}
 .rkey{display:flex;flex-direction:column;margin:0 0 4px}
 .rk{display:flex;align-items:center;width:100%;height:24px;background:none;border:0;color:#ccc;font-size:12px;padding:0 2px;cursor:pointer;text-align:left;border-radius:3px}
 .rk i{flex:0 0 8px;height:8px;border-radius:50%;margin-right:8px}.rk span{text-decoration:underline;text-underline-offset:2px;text-decoration-color:#666}.rk b{margin-left:auto;color:#fff;font-weight:600}
 .rk.static{cursor:default}.rk.static span{text-decoration:none}.rk:not(.static):hover{background:#2e2e2e}.rk:not(.static):hover span{color:#fff}.rk:focus-visible{outline:1px solid #ffa529}
-.rcap{font:600 10px/1.4 system-ui;letter-spacing:.08em;text-transform:uppercase;color:#888;margin:10px 2px 4px}
+.rcap{font:600 10px/1.4 system-ui;letter-spacing:.08em;text-transform:uppercase;color:#9a9a9a;margin:10px 2px 4px}
 .rnote{font-size:11px;color:#999;margin:2px 2px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rrow{display:flex;justify-content:space-between;gap:8px;width:100%;height:22px;align-items:center;background:none;border:0;color:#ccc;font-size:12px;padding:0 2px;cursor:pointer;text-align:left}
 .rrow span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rrow b{font-weight:400;font-size:11px;color:#999;white-space:nowrap}.rrow:hover{background:#2e2e2e}
@@ -481,7 +481,7 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 #proc .bdsong{cursor:pointer;padding:2px 2px;font-size:12px;color:#ccc}#proc .bdsong:hover{color:#fff}
 .pfoot{position:sticky;bottom:-10px;margin-top:auto;padding:10px 0 10px;background:#262626;z-index:2}.pfoot .tb.go{width:100%;min-height:32px;justify-content:center;font-size:13px}.pfoot .tb.go:disabled{opacity:.45}
 .ptslot{flex:0 0 auto}#trainpanel .trings{padding-top:2px}
-.tring.lock{cursor:not-allowed}.tring.lock .trn{color:#666}.tring.later .trn{color:#999}.tring.done .trn{color:#ddd}.tring.cur .trn{color:#fff}
+.tring.lock{cursor:not-allowed}.tring.lock .trn{color:#8f8f8f}.tring.later .trn{color:#999}.tring.done .trn{color:#ddd}.tring.cur .trn{color:#fff}
 /* Folders */
 #fhead{flex:0 0 auto;padding:8px 10px 0}#ffoot{flex:0 0 auto;padding:0 10px}#ffoot .pfoot{position:static}
 #lcorner.proc #fhead,#lcorner.proc #ffoot,#lcorner.fold #fhead,#lcorner.fold #ffoot{display:none}
