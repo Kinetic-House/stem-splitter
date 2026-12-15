@@ -275,7 +275,7 @@ function renderStemCol() {
   $('#stemcol').innerHTML = '<div id="stemhd"><div data-b="ruler">Bars</div><div data-b="warplane" title="The warp marker ticks along the top of the waveform">Warp</div></div><div id="stembox">' + rows.map((st) => {
     const show = st.tag === 'ful' ? S.view === 'Full' || S.view === 'Lanes' : S.view !== 'Full';
     const db = ((m.start_db || {})[st.tag] ?? (S.settings.startDb || {})[st.tag] ?? (st.tag === 'drm' ? -20 : -40));
-    return `<div class="stem ${S.clip === st.tag ? 'on' : ''}" data-clip="${st.tag}" style="border-right-color:${TAGC[st.tag] || COLORS[st.tag]};opacity:${show ? 1 : .55}">
+    return `<div class="stem ${S.clip === st.tag ? 'on' : ''}" data-clip="${st.tag}" title="${({ ful: 'Full song', drm: 'Drums', ton: 'Tonal', vox: 'Vocals', fill: 'Fills' })[st.tag] || st.tag} · click: show and hear it · right-click: its settings" style="border-right-color:${TAGC[st.tag] || COLORS[st.tag]};opacity:${show ? 1 : .55}">
       <div class="h"><b style="color:${TXTC[st.tag] || TAGC[st.tag] || COLORS[st.tag]};display:inline-flex;align-items:center;gap:4px">${STEM_SVG[st.tag] ? `<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="${TAGC[st.tag]}" stroke-width="1.5" stroke-linecap="round" style="color:${TAGC[st.tag]}">${STEM_SVG[st.tag].replace('class="k"', `fill="${TAGC[st.tag]}" stroke="none"`)}</svg>` : ''}${st.tag}</b>${st.silent ? '<span class="flag" title="Moved to Stem App/Silent stems">silent</span>' : ''}
       ${(i.flags || []).some((f) => f.startsWith(st.tag + ' low')) ? '<span class="flag">⚠ low</span>' : ''}
       <div style="flex:1"></div><button class="sgear ${S.stemSet === st.tag ? 'on' : ''}" data-sset="${st.tag}" title="${st.tag} settings" aria-label="${st.tag} settings" aria-expanded="${S.stemSet === st.tag}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 4h8M13 4h1M2 8h2M7 8h7M2 12h6M11 12h3"/><circle cx="11.5" cy="4" r="1.5"/><circle cx="5.5" cy="8" r="1.5"/><circle cx="9.5" cy="12" r="1.5"/></svg></button></div>
@@ -305,6 +305,7 @@ function renderStemCol() {
     }
     S.dirty = true; updateHdr();
   };
+  $('#stemcol').oncontextmenu = (e) => { const row = e.target.closest('.stem'); if (!row || e.target.closest('.sset')) return; e.preventDefault(); S.stemSet = row.dataset.clip; renderStemCol(); };  // Andy 05:46 Dec 15: icon-only column, settings on right-click
   $('#stemcol').onclick = (e) => {
     const g = e.target.closest('[data-sset]'); if (g) { S.stemSet = S.stemSet === g.dataset.sset ? null : g.dataset.sset; renderStemCol(); return; }  // Andy 2026-12-15 03:49: settings behind a button
     if (e.target.closest('.sset')) return;

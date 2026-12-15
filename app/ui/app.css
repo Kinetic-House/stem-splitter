@@ -377,3 +377,10 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 #wavewrap>#fillband .pt .sis{display:none}
 #wavewrap>#fillband .pt.guess{border-bottom-style:dashed}#wavewrap>#fillband .pt.guess b.fl{background:rgba(255,122,162,.45)}
 #wavewrap>#fillband .pt.picked{box-shadow:none;border-bottom-color:#fff}
+/* Andy 05:45-05:46 Dec 15: the stem column is just big centred icons (name on hover); click = show + hear that stem, right-click = its settings */
+#stemcol{flex:0 0 64px}#stemhd>div{font-size:0!important;padding:0!important}
+#stembox .stem{display:flex!important;align-items:center;justify-content:center;padding:0!important;cursor:pointer}
+#stembox .stem>*:not(.h):not(.sset){display:none!important}
+#stembox .stem .h{justify-content:center;width:100%}#stembox .stem .h>*:not(b){display:none!important}
+#stembox .stem .h b{font-size:0!important}#stembox .stem .h b svg{width:30px;height:30px}
+#stembox .stem:not(.on) .h b{opacity:.55}#stembox .stem:hover .h b{opacity:1}
