@@ -293,7 +293,7 @@ async function removeSongs() {  // Andy 07:12: song + its stems out of the libra
     await openFolder(S.folder); } catch (x) { toast(x.message, 6000); } }
 function exportRels() { // only the songs the Export tab lists, in the open folder (a bare export renamed every done song on the drive;
   // 2026-12-14: it also counted every scanned song, so Export (895) sat over a tab listing 4)
-  const pre = (S.folder || '').replace(/\/?$/, '/'); return S.tray.filter((x) => x.st === 'done' && !x.exported && (!S.folder || x.rel.startsWith(pre)) && stageOf(x) === 'ready').map((x) => x.rel); }
+  const pre = (S.folder || '').replace(/\/?$/, '/'); return S.tray.filter((x) => x.st === 'done' && !x.exported && (!S.folder || x.rel.startsWith(pre)) && stageOf(x) === 'ready' && stepKeyOf(x.rel) === 'ready').map((x) => x.rel); }  // and not held in Learn by training (the Export panel said 14 over an Export 6 tab, 2026-12-15)
 const FEELS = { straight: 'Straight 4', swung: 'Swung', slow128: 'Triplet', in3: 'Triplet', live: 'Live tempo', nobeat: 'No beat' };  // Andy 02:13 Dec 15: In 3 + Slow 12/8 = Triplet
 const START_TYPES = { full: 'Band from the start', drums: 'Drum intro', band: 'Band intro', quiet: 'Quiet intro', nodrums: 'No drums' };
 // ADR 0084: more starts and feels, pickable as labels now (finders follow one at a time after an offline test)
