@@ -1,5 +1,7 @@
 # Stem app design system
 
+Character: a dark, dense studio tool for one producer working long sessions, built to feel like Ableton Live 12's Clip View so moving between the app and Live costs nothing.
+
 Settled with Andy on 2026-12-14 (thread "Unify the stem app's design system"). Reference look: Ableton Live 12 Clip View.
 The decision record is [ADR 0085](adr/0085-design-system.md). Pictures are in `docs/design-img/`.
 
@@ -12,6 +14,8 @@ Colour **only means something**. Only three things carry colour:
 1. **Stems**: ful, drm, ton, vox.
 2. **Part types**: Intro, Verse, Chorus and the rest. Loops and fills use part colours too.
 3. **Orange `#ffa529` = "this needs you"**: questions (the `?` badges), the next-step button and "N ready" counts.
+
+The two signal tokens are the accent `--accent` #ffa529 (needs you) and danger `--danger` #ff7a90 (failed, damaged, wrong), 45° apart in hue so they are never mixed up at a glance.
 
 Everything else is grey or white, as in Live. That covers buttons, selection, ticks, the playhead, markers and folder icons.
 
@@ -57,7 +61,8 @@ No part colour may sit next to a stem colour.
 
 | what | look |
 |---|---|
-| needs you | orange `#ffa529`: `?` badges, next-step button, "To answer / Fills to check / Loops to check" counts |
+| accent (needs you) `--accent` | orange `#ffa529`: `?` badges, next-step button, "To answer / Fills to check / Loops to check" counts |
+| danger (failed, damaged, wrong) `--danger` | rose `#ff7a90`, text and small marks only, never a fill or a button. It replaces the four reds used for "bad" today (`#ff6b6b`, `#ff5f5f`, `#ff7b7b`, `#ff8b8b`). Today's `#ff6b6b` sat 35° from orange and on drm red's hue; the rose is 45° from orange (Andy to confirm, 2026-12-15). |
 | picked (selected) | **white**: lighter grey row `#3d3d3d` with a 3 px white left bar; a picked part, loop, fill or marker gets a 2 px white outline |
 | switched on (Follow, click, toggles) | light grey button `#9a9a9a` with dark text |
 | done ticks | white/light grey `#e0e0e0` (no green) |
@@ -72,7 +77,9 @@ No part colour may sit next to a stem colour.
 
 Remove from the page: green `#5fb85f`, `#8fd18f` and `#4cd964` used as "done/go", teal `#4fc8d6`, the selection blue `#2b4466`, and every other one-off shade.
 
-## 2. Text
+## 2. Text (typography)
+
+**Family:** the Mac system font (San Francisco), on purpose: it is what Live and macOS use, so the app reads as part of the same desk. It loads from the system stack `-apple-system, BlinkMacSystemFont, "Inter", system-ui, sans-serif`, with no web font to fetch. Inter is only a fallback where Inter is installed. Logs and the job line use `ui-monospace, Menlo, monospace`. Numbers in columns (BPM, counts) use tabular figures.
 
 There are only three sizes:
 
@@ -158,6 +165,53 @@ The Push buttons follow the same colour rule as the app:
 - On white-only buttons (Undo, Tap, Master and others), only dim and bright apply.
 
 ![buttons](design-img/design-q11-push-buttons.png)
+
+## Shape
+
+- **Radius `--radius` 3px** on every button, field, pane, key chip, pad and preview, as in Live (§3).
+- **Pill 15px** (12px on the small library tabs) only on the library step tabs, so they read as tabs, not buttons.
+- **Round** (50%) only on status dots.
+- Separation is **flat**: 1px dark lines (`#111`, `#1a1a1a`) between areas, no shadows except menus, pop-ups and the song-list toolbar.
+
+## Spacing
+
+- **Base unit 4px; scale 4 / 8 / 12px** (`--sp-1`, `--sp-2`, `--sp-3`), as settled in §3. 16px is allowed between big blocks.
+- Dense, like Live: tight inside a group (4px between icons and chips), 8px between controls, 12px around a pane's contents.
+- Rows are 26px (folders, list heads) and 38px (songs); bands are 22px (§5).
+- Today's code still has 2, 3, 5, 6, 9 and 10px gaps. They move to the nearest step when that area is next touched.
+
+## States
+
+All derived from the tokens above; no state adds a new colour.
+
+- **Hover:** one step lighter grey. Everyday button `--btn` #444 goes to `--btn-hover` #4f4f4f; list rows go from transparent to `#2f2f2f`; library tabs to `#333`. Quiet text goes to `--text` or white. Hover never turns a control orange, because orange means "needs you". (The song-list Listen button does today; it moves to the grey hover.)
+- **Pressed:** 1px down (`translateY(1px)`). The next-step button darkens to `#d98a1a` while held.
+- **On (switched on):** `--btn-on` #9a9a9a with dark `--window` text (§1, §3).
+- **Picked:** white, as in §1: `--row-picked` #3d3d3d, 3px white left bar, 2px white outline on blocks.
+- **Focus:** `--focus` white 2px outline, 1px offset, on keyboard focus only (`:focus-visible`).
+- **Disabled:** 45% opacity and the normal arrow cursor. It keeps its colour, so a disabled next-step button is a faded orange.
+- **Locked song:** the waveform drops to 25% saturation and 90% brightness.
+
+## Status and badges
+
+Library step columns, the job line and tray counts. Ratios are WCAG contrast on the song list's `--panel` #2b2b2b (the 26px row background is the same panel showing through).
+
+| status | text / mark | ratio on #2b2b2b | look |
+|---|---|---|---|
+| done | `--done` #e0e0e0 | 10.7:1 | ✓ or a filled step |
+| running | `--text-quiet` #a3a3a3 | 5.6:1 | ⋯ or a mid-grey step |
+| needs you (to answer, to check) | `--accent` #ffa529 | 7.2:1 | `?`, orange step, orange count |
+| failed / damaged | `--danger` #ff7a90 | 5.7:1 (4.8:1 on the step-tab bar #363636) | ✗, rose step |
+| not started | `#6f6f6f` | 3.0:1 | faint dot only. It carries no words, the column head says what the step is; below 4.5:1 on purpose so empty steps stay quiet |
+
+- Step-tab counts are small 9px-round pills: grey `#555` with white text normally, solid `--accent` with dark text (`#111`, 9.6:1) when they need you, and plain `--danger` text with no pill when something failed.
+- On a picked row (`#3d3d3d`) running drops to 4.3:1 and failed to 4.4:1. Picked rows show the step marks only, the reason text stays on the panel.
+- The next-step button is `--window` #1b1b1b text on orange: 8.8:1. The on button is #1b1b1b on #9a9a9a: 6.1:1. Everyday buttons are #eee on #444: 8.4:1.
+- Off-system today, to fold in when touched: `#ffb84d` (flags, question dots) becomes `--accent`; the key pop-up's light blue heading `#7fd1ff` and the tag blue `#9fb4c8` become `--text-quiet`.
+
+## Tokens in code
+
+The CSS tokens live in the `:root` block at the top of `app/ui/app.css`, with the same names as above. The stem and part tables (`TAGC`, `COLORS`, `PARTC`) are in `app/ui/core.js` for the canvas and the Push. §1's "one table for everything" is still to do: until then a change to a stem or part colour is made in both places.
 
 ## Before and after
 
