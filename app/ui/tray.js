@@ -781,7 +781,7 @@ async function refreshTray(poll) {
     if (wasRunning && !r.job.running) { openFolder(S.folder); if (S.song && !S.dirty) openSong(S.song, true); }
     // Andy 2026-12-12: a song is ready to open as soon as it finishes, without waiting for the whole batch
     else if (r.job.running) { const fin = new Set(S.tray.filter((x) => x.st === 'done' || x.st === 'failed').map((x) => x.rel)), prev = S.finSeen;
-      if (prev) { const fresh = [...fin].filter((rel) => !prev.has(rel)); if (fresh.length) { openFolder(S.folder);
+      if (prev) { const fresh = [...fin].filter((rel) => !prev.has(rel) && (trayOf(rel) || {}).st === 'done'); if ([...fin].some((rel) => !prev.has(rel))) openFolder(S.folder); if (fresh.length) {  /* audit Dec 15: a failed song isn't "ready to check" */
         if (S.song && fresh.includes(S.song) && !S.dirty) openSong(S.song, true);
         toast(`${fresh.length === 1 ? fresh[0].split('/').pop().replace(/\.(flac|wav)$/i, '') + ' is' : fresh.length + ' songs are'} ready to check. Open ${fresh.length === 1 ? 'it' : 'them'} from the list while the rest run.`, 4000); } }
       S.finSeen = fin; }

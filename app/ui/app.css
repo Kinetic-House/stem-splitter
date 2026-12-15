@@ -488,7 +488,8 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 #tree .frow{display:flex;align-items:center;gap:6px;width:100%}#tree .frow .fcnt{margin-left:auto;font-size:11px;color:#888;white-space:nowrap;padding-right:8px}#tree .frow.cur .fcnt{color:#ffa529}
 
 /* Learn on rails (ADR 0093): focus mode, one question at a time, Skip asks why, the score check every 10 songs */
-body.rails #tray, body.rails #lib{opacity:.35;pointer-events:none;transition:opacity .2s}
+/* audit Dec 15: only the song list is locked; #lib also held the left icons and the Learn panel, so its rings, buttons and the way out (other icons) were dead to the mouse */
+body.rails #tray{opacity:.35;pointer-events:none;transition:opacity .2s}
 body.rails #lstrip .lsi:not([data-pstep="answer"]):not([data-corner="process"]){opacity:.3}
 body.rails #sbmid > :not(#tqbar):not(.rlon):not(.rlup){opacity:.3}
 body.rails #sbmid .rlon{opacity:1;outline:1px solid #ffa529;outline-offset:1px;border-radius:4px}
