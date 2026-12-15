@@ -585,5 +585,6 @@ body.rails #savewrap .tb.go{background:var(--grey-700);color:var(--grey-0);borde
 .xp .xfold>summary b{font-size:var(--fs-body);color:var(--grey-0);flex:0 0 auto}.xp .xsum{font-size:var(--fs-label);color:var(--grey-350);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .xp .xfold>.xfb{padding:2px 0 8px 10px}
 /* Andy 16:32 Dec 15: Finder-style picking replaces the tick boxes (Shift = range, Cmd = one) */
-.lrow.picked{background:rgba(90,140,220,.16)}.lrow.picked>.pkmark{background:#6fa0e6}.lrow>.pkmark{align-self:stretch;margin:4px 0;border-radius:2px}
-.lrow.picked>.pvc{background:transparent}
+.lrow.picked{background:rgba(90,140,220,.16)}
+/* Andy 16:37 Dec 15: row highlights run the whole line; the play + step column has no background of its own */
+.lrow>.pvc,.lrow:hover>.pvc,.lrow.cur>.pvc,.lrow.pvrow>.pvc,.lrow.lsel>.pvc,.lrow.lsel:hover>.pvc{position:static;background:transparent}
