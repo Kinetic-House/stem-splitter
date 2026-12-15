@@ -201,7 +201,7 @@ tray.addEventListener('click', (e) => {
   const at = m.length >= 2 ? pvSec(m, Math.floor(pvBeat(m, t) / bar + 1e-6) * bar) : t;
   /* Andy 20:19: loading a song never starts it; the play-from line goes to that bar. A click on the strip of the song already open plays from there. */
   const loaded = S.song === rel && S.full;
-  pvStop(); setLibSel(rel); (loaded ? Promise.resolve() : openSong(rel)).then(() => { if (S.song === rel && S.full) { S.sel = 'cursor'; S.cursor = beatAt(at); if (loaded) play(null, at); else updateHdr(); draw(); } });
+  pvStop(); setLibSel(rel); (loaded ? Promise.resolve() : openSong(rel)).then(() => { if (S.song === rel && S.full) { S.sel = 'cursor'; S.cursor = beatAt(at); updateHdr(); draw(); } });  /* Andy 07:37 Dec 15: the library never plays: a strip click only opens the song with the play line on that bar */
 }, true);
 // the tour: Intro, Pickup, Drop, Section, fills and loops in song order, about 2 bars each with the click
 async function pvTour(rel) {
@@ -225,7 +225,7 @@ const libRel = () => S.libRel || (S.pv && S.pv.rel) || S.song;
 addEventListener('keydown', (e) => {
   if (!S.libActive || e.metaKey || e.ctrlKey || e.altKey || e.target.matches('input,select,textarea')) return;
   const rel = libRel(); if (!rel) return;
-  if (e.key === ' ') { e.preventDefault(); e.stopImmediatePropagation(); if (S.pv && !S.pv.a.paused) pvStop(); else pvTour(rel); return; }
+  if (e.key === ' ' && S.pv && !S.pv.a.paused) { e.preventDefault(); e.stopImmediatePropagation(); pvStop(); return; }  /* Andy 07:37 Dec 15: no playing from the library; Space plays the open song */
   if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !(S.pv && !S.pv.a.paused)) { const r = [...tray.querySelectorAll('.lrow[data-rel]')].map((x) => x.dataset.rel), i = r.indexOf(rel), n = r[i < 0 ? 0 : i + (e.key === 'ArrowDown' ? 1 : -1)]; e.preventDefault(); e.stopImmediatePropagation(); if (n) { setLibSel(n); libLoad(n, 250); } return; }
   if (e.key === 'Enter' && !(S.pv && !S.pv.a.paused)) { e.preventDefault(); e.stopImmediatePropagation(); openSong(rel); return; }
   if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && S.pv && S.pv.tour) { const r = pvRows(), i = r.indexOf(S.pv.rel), n = r[i + (e.key === 'ArrowDown' ? 1 : -1)]; e.preventDefault(); e.stopImmediatePropagation(); if (n) { pvRow(n); pvTour(n); } return; }
