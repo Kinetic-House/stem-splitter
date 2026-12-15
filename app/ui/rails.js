@@ -98,7 +98,7 @@ function rlText(q) { const m = S.info ? M() : {};
   if (q.kind === 'part') { const ps = partsNow(), j = ps.findIndex((p) => Math.abs(p.b - q.b) < 0.6), lab = j >= 0 ? partLabels(ps)[j] || 'Blank' : 'Part'; return [`${esc(lab)} starts here?`, 'Enter = yes · a number renames it · drag its edge to move it'];
   }
   if (q.kind === 'fill') return ['Fill right?', 'Enter = yes · drag its edges, or highlight + F to re-set it · Delete removes it'];
-  if (q.kind === 'drift') return ['Click back on the drums here?', 'Enter = yes · drag the warp marker onto the hit if not'];
+  if (q.kind === 'drift') return ['Click back on the drums here?', 'Enter = yes · drag the warp flag onto the hit if not · dashed lines = the grid before']; 
   if (q.kind === 'none') return ['Nothing was tapped', 'Enter = move on (this song keeps no parts) · Shift+Enter = play it again'];
   if (q.k === 'done') return ['Everything here looks right', 'Enter = set this song · Shift+Enter = go back'];
   if (q.k === 'drums') return ['Play the groove in', `1 kick · 2 snare · 3 hats · 4 ${esc(typeof bbName === 'function' ? bbName() : 'clap')} · R new take · Enter keeps it`];
@@ -152,7 +152,7 @@ function rlPlayThrough() { if (!S.full || !S.info) return; const q = rlQ(); if (
   RL.appParts = ps.filter((p) => p.by !== 'andy').map((p) => ({ b: p.b, name: p.name }));
   if (!mine && !isLocked()) { const keep = ps.filter((p) => p.b < -0.01 || (p.by === 'andy') || (Math.abs(p.b) < 0.01 && p.name === 'Intro'));  // the app's own parts go: only what he taps counts (Andy 06:55)
     if (keep.length !== ps.length) { partUndo(); S.edit.parts = keep; S.dirty = true; } }
-  RL.likely = rlLikely(); RL.taps = []; RL.drift = []; RL.fills0 = rlFills().map((f) => f.end);
+  RL.likely = rlLikely(); RL.taps = []; RL.drift = []; RL.stretch = []; RL.fills0 = rlFills().map((f) => f.end);
   RL.guessWas = S.tguessHide; if (!rlTicksOn()) S.tguessHide = true;  // the app's guesses could sway his taps (his choice in Settings)
   RL.clickWas = S.click; if (!S.click) toggleClick();
   if (typeof tZoom === 'function') tZoom(2); S.followPaused = false;
@@ -180,13 +180,33 @@ function rlFillStart(T) { const A = S.stemAudio && S.stemAudio.drm, bl = barLen(
   const pk = (i) => Math.max(Math.abs(A.mx[i] || 0), Math.abs(A.mn[i] || 0)), en = (b0, b1) => { const i0 = Math.max(0, Math.floor(secAt(b0) * A.sr / A.B)), i1 = Math.min(A.mx.length, Math.ceil(secAt(b1) * A.sr / A.B)); let s = 0; for (let i = i0; i < i1; i++) s += pk(i); return i1 > i0 ? s / (i1 - i0) : 0; };
   let best = fb, br = 1.1; for (const s of [T - 4, T - 3, T - 2, T - 1, T - 0.5]) { const r = en(s, T) / Math.max(1e-6, en(s - bl, T - bl)); if (r > br * 1.05) { br = r; best = s; } }
   return best; }
+// D (Andy 14:55): the grid always moves underneath. A warp flag goes on that bar's 1, on the drum hit nearest it (the
+// drum stem's attack, else the beat tracker's beat); with no clear hit it still goes in at the grid, to drag onto the
+// hit. The old grid stays as faint dashed lines with the tempo either side (old → new), so the stretch can be seen.
+function rlDrumHit(t, win = 0.15) { const A = S.stemAudio && S.stemAudio.drm; if (!A || !A.mx) return null; const per = A.B / A.sr, pk = (i) => Math.max(Math.abs(A.mx[i] || 0), Math.abs(A.mn[i] || 0));
+  const i0 = Math.max(2, Math.floor((t - win) / per)), i1 = Math.min(A.mx.length - 1, Math.ceil((t + win) / per)); let best = -1, bi = -1, top = 0;
+  for (let i = i0; i <= i1; i++) { top = Math.max(top, pk(i)); const r = pk(i) - pk(i - 2); if (r > best) { best = r; bi = i; } }
+  return bi >= 0 && best > 0.25 * top && top > 0.02 ? (bi - 1) * per : null; }
 function rlDrift() { const at = S.playing && S.playBeat != null ? S.playBeat : S.cursor; if (at == null) return; if (!S.warp) return toast('This song has no grid yet, so the drift can\'t be fixed here.', 2000); if (isLocked()) return toast('This song is locked. Unlock it (L) first.');
-  const B = rlLean(at), t = secAt(B); let hit = null, d = 0.12; for (const h of (S.info.beats || [])) { const e = Math.abs(h - t); if (e < d) { d = e; hit = h; } }
-  RL.drift.push(B);
-  if (hit == null) return toast(`Bar ${barNo(B)}: no clear drum hit near the 1, so the grid wasn't moved. Marked to listen to after the play-through.`, 2500);
-  if (d < 0.015) return toast(`Bar ${barNo(B)}: the click is already on the drums here (${Math.round(d * 1000)} ms off), so nothing moved. Marked to listen to after the play-through.`, 2500);
-  partUndo(); S.warp = S.warp.filter((m) => Math.abs(m[0] - B) > 0.01).concat([[B, +hit.toFixed(4)]]).sort((a, c) => a[0] - c[0]); S.edit.markers = true; S.dirty = true; draw(); updateHdr();
-  toast(`Bar ${barNo(B)}: grid moved ${Math.round((hit - t) * 1000)} ms onto the drums · checked after the play-through`, 1500); }
+  const B = rlLean(at), t = secAt(B); let hit = rlDrumHit(t), how = 'drums';
+  if (hit == null) { let d = 0.2; for (const h of (S.info.beats || [])) { const e = Math.abs(h - t); if (e < d) { d = e; hit = h; } } how = 'beat'; }
+  if (hit == null) { hit = t; how = 'grid'; }
+  const old = S.warp.map((m) => m.slice()); partUndo();
+  S.warp = S.warp.filter((m) => Math.abs(m[0] - B) > 0.01).concat([[B, +hit.toFixed(4)]]).sort((a, c) => a[0] - c[0]); S.edit.markers = true; S.dirty = true;
+  RL.drift.push(B); (RL.stretch = RL.stretch || []).push({ B, old }); draw(); updateHdr();
+  const ms = Math.round((hit - t) * 1000);
+  toast(how === 'grid' ? `Bar ${barNo(B)}: no clear drum hit, so a warp flag is set on the grid. Drag it onto the hit when you check it.` : `Bar ${barNo(B)}: warp flag set, grid moved ${ms > 0 ? '+' : ''}${ms} ms onto the ${how === 'drums' ? 'drum hit' : 'beat'}`, 2200); }
+// the stretch around each D flag: the grid before (faint dashed lines) and the tempo either side, old → new
+function rlBpm(W, b0, b1) { const t0 = secAt(b0, W), t1 = secAt(b1, W); return t1 > t0 ? 60 * (b1 - b0) / (t1 - t0) : null; }
+function rlDrawStretch() { const L = RL.stretch; if (!L || !L.length || !S.warp) return; const cv = $('#cv'); if (!cv) return; const g = cv.getContext('2d'), Wd = cv.clientWidth, H = cv.clientHeight, q = rlQ();
+  for (const st of L) { if (beatToX(st.B, Wd) < -200 || beatToX(st.B, Wd) > Wd + 200) continue; const k = S.warp.findIndex((m) => Math.abs(m[0] - st.B) < 0.01); if (k < 0) continue;
+    const a = k > 0 ? S.warp[k - 1][0] : st.B - 8, b = k < S.warp.length - 1 ? S.warp[k + 1][0] : st.B + 8, on = q && q.kind === 'drift' && Math.abs(q.b - st.B) < 0.01;
+    g.save(); g.strokeStyle = on ? 'rgba(255,165,41,.85)' : 'rgba(255,165,41,.35)'; g.lineWidth = 1; g.setLineDash([3, 4]);
+    for (let x0 = Math.ceil(a); x0 <= b; x0++) { const x = Math.round(beatToX(beatAt(secAt(x0, st.old)), Wd)) + .5; if (x < 0 || x > Wd) continue; g.beginPath(); g.moveTo(x, WARP_LANE); g.lineTo(x, H); g.stroke(); }  // where each beat sat before
+    g.setLineDash([]); g.font = '600 11px system-ui'; g.textBaseline = 'top';
+    const lab = (x, s0, s1) => { const o = rlBpm(st.old, s0, s1), n = rlBpm(S.warp, s0, s1); if (!o || !n) return; const tx = `${o.toFixed(1)} → ${n.toFixed(1)} BPM`, w = g.measureText(tx).width + 10;
+      g.fillStyle = 'rgba(20,20,20,.8)'; g.fillRect(x - w / 2, WARP_LANE + 4, w, 17); g.fillStyle = on ? '#ffa529' : '#ddd'; g.fillText(tx, x - w / 2 + 5, WARP_LANE + 7); };
+    lab(beatToX(Math.max((a + st.B) / 2, st.B - 3), Wd), a, st.B); lab(beatToX(Math.min((st.B + b) / 2, st.B + 3), Wd), st.B, b); g.restore(); } }  // labels beside the flag, so they show when zoomed in
 function rlSkipAhead() { if (!RL.play) return; const at = S.playBeat != null ? S.playBeat : 0, bl = barLen(), nx = (RL.likely || []).find((b) => b - 2 * bl > at + bl * 0.5);
   if (nx == null) return toast('No more likely changes. Enter ends the play-through.', 1800); play(null, Math.max(0, secAt(nx - 2 * bl))); }
 
@@ -298,7 +318,7 @@ function railsInit() {
     try { if (S.corner !== 'process' || S.cornerFold) { rlEndPlay(true); rlStopChord(); } rlBody(); if (was && !S.railsOff && railsOn()) { const last = rlLast(); if (last && last !== S.song) rlOpen(last); else setTimeout(rlResume, 0); } } catch (x) { console.error(x); } return r; };
   if (typeof tfPreview === 'function') { const tp = tfPreview; tfPreview = function () { const r = tp.apply(this, arguments); if (railsOn() && rlQ() && rlQ().k === 'count') { rlLoop(); rlBar(); } return r; }; }
   if (typeof tfTap === 'function') { const tt = tfTap; tfTap = function () { const r = tt.apply(this, arguments); try { rlTapCheck(); } catch (x) { console.error(x); } return r; }; }
-  const dr = draw; draw = function () { const r = dr.apply(this, arguments); try { if (railsOn()) { rlWatch(); rlDrawTicks(); } } catch (x) { console.error(x); } return r; };
+  const dr = draw; draw = function () { const r = dr.apply(this, arguments); try { if (railsOn()) { rlWatch(); rlDrawTicks(); rlDrawStretch(); } } catch (x) { console.error(x); } return r; };
   const so = stop; stop = function () { const r = so.apply(this, arguments); if (RL.play && S.playBeat != null && S.full && S.playBeat >= beatAt(S.full.ab.duration) - 0.5) setTimeout(() => { if (RL.play) rlEndPlay(); }, 0); return r; };  // the song ran out: the review starts
   S.railsBoard0 = null; if (typeof loadTuning === 'function' && S.folder) loadTuning().then(() => { S.railsBoard0 = rlBoard(); }).catch(() => {});
   rlBody();
