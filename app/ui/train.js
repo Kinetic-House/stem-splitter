@@ -324,14 +324,14 @@ function tTake() { if (!S.tgroove || !S.warp || !S.full) return; if (isLocked())
   const b0 = tLoop0(), L = [secAt(b0), secAt(b0 + 2 * barLen())]; if (!(L[1] > L[0])) return;
   if (!S.click) toggleClick(); S.ttake = { b0, L, pass: -1, taps: [] }; S.tdSel = null; S.tdColQ = null;
   const c = secAt(b0 - barLen()); play('ful', Math.max(0, c), L, c < 0 ? -c : 0); renderDrums(); cancelAnimationFrame(S.ttakeRaf); tTakeLoop(); }
-function tTakeLoop() { const tk = S.ttake; if (!tk) return; if (!S.playing || S.tstep !== 1) { S.ttake = null; return renderDrums(); }
+function tTakeLoop() { const tk = S.ttake; if (!tk) return; if (!S.playing || S.tstep !== 1) { S.ttake = null; if (typeof showLock === 'function') showLock(); return renderDrums(); }
   const now = tTakeNow(), p = Math.min(now.pass, 2);
   if (p !== tk.pass) { tk.pass = p;
     if (p === 1) { undoGroove(); for (const [r] of DROWS()) S.tgroove.rows[r] = ['0'.repeat(16), '0'.repeat(16)]; for (const t of tk.early || []) tPut(t[0], t[1]); }
     if (p === 2 && !tk.taps.length) { if (S.tgUndo && S.tgUndo.length) S.tgroove = JSON.parse(S.tgUndo.pop()); toast('Nothing played in that take, so your rows are unchanged. R to try again.', 2400); }  /* installer 07:25: an empty take saves nothing */
     else if (p === 2) { S.tgroove.taps = tk.taps.map(([r, b]) => [r, +b.toFixed(3)]); S.tgDirty = true; S.tgAuto = null; DROWS().forEach(([r]) => ttick(r)); ttick('hear'); toast(tk.taps.length ? `Take kept: ${tk.taps.length} hits. R for a new take.` : 'Nothing played in that take. R to try again.', 2200); }
     renderDrums(); }
-  if (p === 2) { S.ttake = Object.assign(tk, { done: true }); }
+  if (p === 2 && !tk.done) { S.ttake = Object.assign(tk, { done: true }); if (typeof showLock === 'function') showLock(); }  /* installer 07:32: the padlock must show the song's real state after a take */
   S.ttakeRaf = requestAnimationFrame(tTakeLoop); }
 function tPut(r, b) { const c = tSnap(b), a = S.tgroove.rows[r], s = a[c.bar]; a[c.bar] = s.slice(0, c.i) + '1' + s.slice(c.i + 1); }
 function tTap(n) { tapTick(n); const tk = S.ttake; if (!tk || tk.done || !S.playing) return; const r = { 1: 'kick', 2: 'snare', 3: 'hat', 4: bbRow() }[n], now = tTakeNow();
