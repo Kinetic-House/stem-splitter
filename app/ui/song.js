@@ -1030,13 +1030,13 @@ function draw() {
   const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
   g.fillStyle = '#4e4e4e'; g.fillRect(0, 0, W, H);
   if (S.info) { // alternating bar shades across the whole view; Start..End doesn't change the background (only a loop darkens outside it)
-    for (let b = Math.floor(S.p0); b < S.p0 + S.span; b++) { const a = beatToX(b, W), z = beatToX(b + 1, W); g.fillStyle = (((barIdx(b) % 2) + 2) % 2 === 0) ? '#828282' : '#777777'; g.fillRect(a, 0, z - a + .5, H); }  /* per beat, so bars stay right after a Restart */ } // a touch lighter than Live's so the wave stands out (Andy 2026-12-12)
+    for (let b = Math.floor(S.p0); b < S.p0 + S.span; b++) { const a = beatToX(b, W), z = beatToX(b + 1, W); g.fillStyle = (((barIdx(b) % 2) + 2) % 2 === 0) ? '#8a8a8a' : '#7f7f7f'; g.fillRect(a, 0, z - a + .5, H); }  /* per beat, so bars stay right after a Restart */ } // a touch lighter than Live's so the wave stands out (Andy 2026-12-12)
   partTints(g, W, H);  // Andy 05:33 Dec 15: the waveform takes each part's colour (the parts band went)
   const pts = mapPts();
   // grid
   const bpp = S.span / W, step = Math.max(gridNow(), bpp * 3); // the lines drawn are the grid that snaps (Live)
   for (const b of gridSteps(S.p0, S.p0 + S.span, step)) {
-    const x = Math.round(beatToX(b, W)) + .5, bar = onOne(b); g.strokeStyle = bar ? 'rgba(0,0,0,.28)' : 'rgba(0,0,0,.12)'; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke();
+    const x = Math.round(beatToX(b, W)) + .5, bar = onOne(b); g.strokeStyle = bar ? 'rgba(0,0,0,.4)' : 'rgba(0,0,0,.2)'; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke();
   }
   // waves
   const lanes = S.view === 'Lanes' ? [['ful', S.full]].concat(S.info.stems.filter((s) => S.stemAudio[s.tag]).map((s) => [s.tag, S.stemAudio[s.tag]])) : null;
@@ -1104,8 +1104,9 @@ function draw() {
       g.fillStyle = on ? 'rgba(255,255,255,.85)' : 'rgba(245,161,66,.35)'; g.fillRect(Math.round(x), 24, 1, H - 24); });
   }
   { // warp strip + transient ticks (drawn over the top of the waves)
-    g.fillStyle = '#484848'; g.fillRect(0, 0, W, 24); g.fillStyle = '#2e2e2e'; g.fillRect(0, 24, W, 1);
-    g.fillStyle = '#a8a8a8'; for (const t of S.info.beats || []) { const x = beatToX(beatAt(t), W); if (x >= 0 && x <= W) g.fillRect(Math.round(x) - 1, 20, 3, 2); }
+    g.fillStyle = '#4b4b4b'; g.fillRect(0, 0, W, 24); g.fillStyle = '#2a2a2a'; g.fillRect(0, 24, W, 1);  // Andy 06:12 Dec 15: like Live's warp strip (bar lines run through it, light hit ticks)
+    { const bs = Math.max(gridNow(), S.span / W * 3); for (const b of gridSteps(S.p0, S.p0 + S.span, bs)) if (onOne(b)) { const x = Math.round(beatToX(b, W)) + .5; g.strokeStyle = 'rgba(0,0,0,.45)'; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 24); g.stroke(); } }
+    g.fillStyle = '#c2c2c2'; for (const t of S.info.beats || []) { const x = beatToX(beatAt(t), W); if (x >= 0 && x <= W) g.fillRect(Math.round(x), 19, 2, 3); }
     // play point and playhead go under the tabs and never above a tab's top edge (Andy 2026-12-11)
     if (S.cursor != null) { const x = Math.round(beatToX(S.cursor, W)) + .5; g.strokeStyle = '#d6d6d6'; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(x, 6); g.lineTo(x, H); g.stroke(); g.setLineDash([]); }  // play-from line: thin dashed light grey
     if (S.playing && S.playBeat != null) { const x = Math.round(beatToX(S.playBeat, W)); g.fillStyle = '#ffffff'; g.fillRect(x - 1, 6, 2, H - 6); }
@@ -1120,7 +1121,7 @@ function draw() {
       const hv = S.hoverWarp === k || S.dragWarpK === k; g.fillStyle = LABC[markLabel(k)] || (hv ? '#ffc27a' : '#f5a142'); g.strokeStyle = on || hv ? (markLabel(k) === 'drop' && !hv ? '#ffffff' : '#fff') : '#1a1a1a'; g.lineWidth = on || hv ? 1.5 : 1;
       const lab = markLabel(k); g.beginPath();
       if (lab) { const X = Math.round(x) + .5; g.moveTo(X, 2); g.lineTo(X + 16, 8); g.lineTo(X, 15); g.closePath(); g.rect(X - .75, 2, 1.5, 22); } // Andy 22:11: The One / Intro / Pickup = a pennant on a pole, colour only (black, white, grey); name on hover
-      else { const X = Math.round(x) + .5; g.moveTo(X - 6, 3); g.lineTo(X + 6, 3); g.lineTo(X + 6, 14); g.lineTo(X, 22); g.lineTo(X - 6, 14); g.closePath(); }  // Andy 22:16: Live's tab with a point at the bottom on its grid line
+      else { const X = Math.round(x) + .5; g.moveTo(X - 7, 2); g.lineTo(X + 7, 2); g.lineTo(X + 7, 15); g.lineTo(X, 22); g.lineTo(X - 7, 15); g.closePath(); }  // Andy 22:16: Live's tab with a point at the bottom on its grid line
       if (lab === 'drop' && !(on || hv)) g.strokeStyle = '#c8c8c8';  // a light edge so the black pennant reads on the dark strip
       g.fill(); g.stroke(); g.lineWidth = 1;
       
