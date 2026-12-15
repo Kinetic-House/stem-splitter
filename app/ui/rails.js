@@ -48,7 +48,7 @@ function rlBuild(step) {
   } else if (step === 1) qs.push({ k: 'drums' });
   return qs;
 }
-function rlStart(step, at) { if (!railsOn() || !S.song || !S.info) return; rlStopChord(); rlEndPlay(true);
+function rlStart(step, at) { if (!railsOn() || !S.song || !S.info) return; rlStopChord(); rlEndPlay(true); clearTimeout(RL.sigT); RL.sig = null;
   RL.rel = S.song; RL.step = step; RL.qs = rlBuild(step); RL.review = null;
   const sv = rlPos()[S.song], resume = at != null ? at : sv && sv.step === step ? sv.i : 0;
   RL.i = Math.max(0, Math.min(resume || 0, Math.max(0, RL.qs.length - 1)));
@@ -70,7 +70,7 @@ function rlSpotOf(q) { const bl = barLen();
   if (q.k === 'intro') { const f = Math.floor(tFirstSoundBeat() / bl) * bl; return { at: introBeat() ?? f, a: f, b: bl }; }  // the opening, up to a bar after The One
   if (q.b != null) return { at: q.b, a: q.b - 2 * bl, b: q.b + 2 * bl };
   return { at: 0, a: -2 * bl, b: 2 * bl }; }
-function rlLoop() { const q = rlQ(); if (!q || !S.full || !S.info) return; const s = rlSpotOf(q), dur = S.full.ab ? S.full.ab.duration : 1e9;
+function rlLoop() { const q = rlQ(); if (RL.play || !q || !S.full || !S.info) return; const s = rlSpotOf(q), dur = S.full.ab ? S.full.ab.duration : 1e9;
   const a = Math.max(0, secAt(s.a)), b = Math.min(dur, secAt(s.b)); if (!(b > a + 0.2)) return;
   zoomTo(s.a - barLen(), s.b - s.a + 2 * barLen()); S.cursor = s.at; RL.sig = rlSig(); play(null, a, [a, b]); }
 function rlSig() { const q = rlQ(); if (!q || !S.info) return null;
@@ -149,7 +149,8 @@ function rlPlayThrough() { if (!S.full || !S.info) return; const q = rlQ(); if (
   RL.guessWas = S.tguessHide; if (!rlTicksOn()) S.tguessHide = true;  // the app's guesses could sway his taps (his choice in Settings)
   RL.clickWas = S.click; if (!S.click) toggleClick();
   if (typeof tZoom === 'function') tZoom(2); S.followPaused = false;
-  RL.play = { t0: Date.now() }; play(null, Math.max(0, secAt(0) - 0.05)); rlBar(); }
+  RL.play = { t0: Date.now() }; S.selRange = null; play(null, Math.max(0, secAt(0) - 0.05), null); rlBar();
+  setTimeout(() => { if (RL.play && S.playing && S.playL) play(null, secAt(S.playBeat != null ? S.playBeat : 0), null); }, 400); }  // never stuck in the last question's loop (install check B2)
 function rlEndPlay(quiet) { if (!RL.play) return; RL.play = null; stop(); S.tguessHide = RL.guessWas; if (RL.clickWas === false && S.click) toggleClick(); RL.clickWas = null; draw();
   if (quiet) return rlBar();
   const items = []; for (const p of partsNow()) if (p.by === 'andy' && p.name) items.push({ kind: 'part', b: p.b });
@@ -280,11 +281,11 @@ function railsInit() {
     if (railsOn() && S.song && rel && rel !== S.song && !force && !(S.railsNavUntil > Date.now())) { toast('Learning this song: Set it, or Skip it, to move on (Esc leaves Learn).', 2500); return; }
     return os.apply(this, arguments); };
   const ps = pickStep; pickStep = function (k) { S.railsNavUntil = Date.now() + 3000; if (k === 'answer') { S.railsOff = false; const last = rlLast();
-      if (last) { S.lfilter = k; S.lorder = k; S.lsort = null; S.trayKey = null; renderTray(); procRender(true); setTimeout(() => rlOpen(last), 0); return; } }
+      if (last) { S.lfilter = k; S.lorder = k; S.lsort = null; S.trayKey = null; renderTray(); procRender(true); setTimeout(() => (last === S.song ? rlResume() : rlOpen(last)), 0); return; } }  // the song he left, even when it's still open (install check B1)
     const r = ps.apply(this, arguments); setTimeout(rlResume, 0); return r; };
   const sc = setCorner; setCorner = function (k, how) { const was = S.railsOff; if (k === 'process' && how !== 'init') S.railsOff = false;
     const r = sc.apply(this, arguments);
-    try { if (S.corner !== 'process' || S.cornerFold) { rlEndPlay(true); rlStopChord(); } rlBody(); if (was && !S.railsOff && railsOn()) { const last = rlLast(); if (last) rlOpen(last); else setTimeout(rlResume, 0); } } catch (x) { console.error(x); } return r; };
+    try { if (S.corner !== 'process' || S.cornerFold) { rlEndPlay(true); rlStopChord(); } rlBody(); if (was && !S.railsOff && railsOn()) { const last = rlLast(); if (last && last !== S.song) rlOpen(last); else setTimeout(rlResume, 0); } } catch (x) { console.error(x); } return r; };
   if (typeof tfPreview === 'function') { const tp = tfPreview; tfPreview = function () { const r = tp.apply(this, arguments); if (railsOn() && rlQ() && rlQ().k === 'count') { rlLoop(); rlBar(); } return r; }; }
   if (typeof tfTap === 'function') { const tt = tfTap; tfTap = function () { const r = tt.apply(this, arguments); try { rlTapCheck(); } catch (x) { console.error(x); } return r; }; }
   const dr = draw; draw = function () { const r = dr.apply(this, arguments); try { if (railsOn()) { rlWatch(); rlDrawTicks(); } } catch (x) { console.error(x); } return r; };
@@ -293,7 +294,7 @@ function railsInit() {
   rlBody();
 }
 // the song he was learning in this folder, if it still needs learning and isn't open
-function rlLast() { const last = rlPos()['folder:' + (S.folder || '')]; return last && last !== S.song && (S.lib || []).some((d) => d.rel === last) && typeof stepKeyOf === 'function' && stepKeyOf(last) === 'answer' ? last : null; }
+function rlLast() { const last = rlPos()['folder:' + (S.folder || '')]; return last && (S.lib || []).some((d) => d.rel === last) && typeof stepKeyOf === 'function' && stepKeyOf(last) === 'answer' ? last : null; }
 function rlResume() { rlBody(); if (!railsOn() || !S.song || !S.info) return; if (RL.rel !== S.song && typeof trainOpened === 'function') trainOpened(S.song); else if (RL.rel === S.song) rlGo(); }
 // tapped tempo far from every choice: the song is flagged on its row (Andy 10:08)
 function rlTapCheck() { if (!railsOn() || !rlQ() || rlQ().k !== 'count' || typeof tfTaps === 'undefined' || tfTaps.length < 4) return;
