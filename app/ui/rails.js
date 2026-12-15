@@ -71,7 +71,7 @@ function rlSpotOf(q) { const bl = barLen();
   if (q.k === 'intro') { const f = Math.floor(tFirstSoundBeat() / bl) * bl; return { at: introBeat() ?? f, a: f, b: bl }; }  // the opening, up to a bar after The One
   if (q.b != null) return { at: q.b, a: q.b - 2 * bl, b: q.b + 2 * bl };
   return { at: 0, a: -2 * bl, b: 2 * bl }; }
-function rlLoop() { const q = rlQ(); if (RL.play || !q || !S.full || !S.info) return; const s = rlSpotOf(q), dur = S.full.ab ? S.full.ab.duration : 1e9;
+function rlLoop() { const q = rlQ(); if (!railsOn() || RL.play || !q || !S.full || !S.info) return; const s = rlSpotOf(q), dur = S.full.ab ? S.full.ab.duration : 1e9;
   const a = Math.max(0, secAt(s.a)), b = Math.min(dur, secAt(s.b)); if (!(b > a + 0.2)) return;
   zoomTo(s.a - barLen(), s.b - s.a + 2 * barLen()); S.cursor = s.at; RL.sig = rlSig(); play(null, a, [a, b]); }
 function rlSig() { const q = rlQ(); if (!q || !S.info) return null;
@@ -83,7 +83,7 @@ function rlSig() { const q = rlQ(); if (!q || !S.info) return null;
 // a fix moves the spot: the loop starts again on it once the mouse is up (the draw hook calls this)
 function rlWatch() { const q = rlQ(); if (!q || !railsOn() || RL.play || RL.sig == null || ptrDown || !S.playing) return; const s = rlSig(); if (s === RL.sig) return;
   RL.sig = s; if (q.kind === 'part') { const p = rlPartNear(q.b, 2 * barLen()); if (p) q.b = p.b; } else if (q.kind === 'fill') { const f = rlFillNear(q.b, 2 * barLen()); if (f) q.b = f.end; }
-  clearTimeout(RL.sigT); RL.sigT = setTimeout(() => { if (rlQ() === q) { rlLoop(); rlBar(); } }, 250); }
+  clearTimeout(RL.sigT); RL.sigT = setTimeout(() => { if (railsOn() && rlQ() === q) { rlLoop(); rlBar(); } }, 250); }
 function rlPartNear(b, within = 0.6) { let best = null, d = within; for (const p of partsNow()) { const e = Math.abs(p.b - b); if (e <= d) { d = e; best = p; } } return best; }
 function rlFills() { return ((M().fills) || []).filter((f) => f && f.t && !f.removed).map((f) => ({ start: beatAt(+f.t[0]), end: beatAt(+f.t[1]) })); }
 function rlFillNear(b, within = 0.6) { let best = null, d = within; for (const f of rlFills()) { const e = Math.abs(f.end - b); if (e <= d) { d = e; best = f; } } return best; }
@@ -158,7 +158,7 @@ function rlPlayThrough() { if (!S.full || !S.info) return; const q = rlQ(); if (
   RL.clickWas = S.click; if (!S.click) toggleClick();
   if (typeof tZoom === 'function') tZoom(2); S.followPaused = false;
   RL.play = { t0: Date.now() }; S.selRange = null; play(null, Math.max(0, secAt(0) - 0.05), null); rlBar();
-  setTimeout(() => { if (RL.play && S.playing && S.playL) play(null, secAt(S.playBeat != null ? S.playBeat : 0), null); }, 400); }  // never stuck in the last question's loop (install check B2)
+  setTimeout(() => { if (railsOn() && RL.play && S.playing && S.playL) play(null, secAt(S.playBeat != null ? S.playBeat : 0), null); }, 400); }  // never stuck in the last question's loop (install check B2)
 function rlEndPlay(quiet) { if (!RL.play) return; RL.play = null; stop(); S.tguessHide = RL.guessWas; if (RL.clickWas === false && S.click) toggleClick(); RL.clickWas = null; draw();
   if (quiet) return rlBar();
   const items = []; for (const p of partsNow()) if (p.by === 'andy' && p.name) items.push({ kind: 'part', b: p.b });
@@ -328,9 +328,9 @@ function rlFocus(q) { document.querySelectorAll('#songbar .rlon, #songbar .rlup'
 // UX audit Dec 15: leaving Learn (another left icon, Esc, folding the panel) stops its loop too; only the Parts
 // play-through was stopped, so a question's 2-bar loop kept playing under Folders and Export.
 function rlBody() { const on = railsOn(), was = RL.wasOn; RL.wasOn = on; document.body.classList.toggle('rails', on); if (!on) rlHint(null); if (!on && RL.play) rlEndPlay(true); else if (!on && was && S.playing) stop(); }
-function railsLeave() { rlSavePos(); rlEndPlay(true); rlStopChord(); stop(); const rel = S.song;
+function railsLeave() { rlSavePos(); rlEndPlay(true); rlStopChord(); clearTimeout(RL.sigT); clearTimeout(S.tfT); stop(); const rel = S.song;  // pending loop restarts die too (Night and Morning: the loop kept playing after Esc)
   if (S.dirty && !isLocked() && rel) saveSong(true, false, false, true).catch(() => {});  // keep his answers (a draft, not a Confirm)
-  S.railsOff = true; setCorner('folders', 'show'); rlBody(); toast('Left Learn. The lightbulb brings you back to this song and question.', 3000); }
+  S.railsOff = true; setCorner('folders', 'show'); rlBody(); setTimeout(() => { if (!railsOn() && S.playing && S.playL) stop(); }, 0); toast('Left Learn. The lightbulb brings you back to this song and question.', 3000); }
 
 // ---------- keys (window, capture, registered before train.js and core.js so these come first) ----------
 addEventListener('keydown', (e) => {
@@ -359,7 +359,7 @@ function rlIntroTap() { if (isLocked()) return toast('This song is locked. Unloc
   const b = rlLean(at); if (b >= -0.01) { const ps = partsNow().filter((p) => p.name !== 'Intro' || Math.abs(p.b) < 0.01), k = ps.findIndex((p) => Math.abs(p.b) < 0.01); partUndo();  // Andy 10:18: the Intro can start on The One
     setParts(k >= 0 ? ps.map((p, j) => (j === k ? { ...p, name: 'Intro', by: 'andy' } : p)) : ps.concat([{ b: 0, name: 'Intro', by: 'andy' }])); toast('Intro starts on The One', 1200); }
   else { tTake({ k: 'intro', t: secAt(b), exact: true }); toast(`Intro starts at bar ${barNo(b)}`, 1200); }
-  ttick('intro'); RL.sig = null; setTimeout(() => { if (rlQ() && rlQ().k === 'intro') { rlLoop(); rlBar(); } }, 150); }
+  ttick('intro'); RL.sig = null; setTimeout(() => { if (railsOn() && rlQ() && rlQ().k === 'intro') { rlLoop(); rlBar(); } }, 150); }
 function rlRename(nm) { const q = rlQ(), ps = partsNow(), j = ps.findIndex((p) => Math.abs(p.b - q.b) < 0.6); if (j < 0) return; if (isLocked()) return toast('This song is locked. Unlock it (L) first.');
   partUndo(); if (setParts(ps.map((p, i) => (i === j ? { ...p, name: nm, by: 'andy' } : p))) === false) return; draw(); updateHdr(); rlBar(); toast(partLabels(partsNow())[j] || nm, 900); }
 
