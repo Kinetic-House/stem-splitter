@@ -200,11 +200,20 @@ function procExport() {
   if (rels.length && S.xpPrevKey !== pk) { S.xpPrevKey = pk; S.xpPrev = null; api('/api/export/preview', { rels: rels.slice(0, 3), answers: ans }).then((r) => { S.xpPrev = r.examples || []; procRender(true); }).catch(() => { S.xpPrev = []; procRender(true); }); }
   const names = !rels.length ? '<div class="trsub">No songs picked.</div>' : S.xpPrev == null ? '<div class="trsub">Working out the names…</div>'
     : S.xpPrev.length ? S.xpPrev.slice(0, 3).map((e) => `<div class="xname" title="${esc(e.from)}">${esc(String(e.to).split('/').pop())}</div>`).join('') : '<div class="trsub">These songs already have their final names.</div>';
+  const lab = (o, v) => ((o.find((x) => String(x[0]) === String(v)) || [])[1] || v);
+  const fold = (k, title, sum, inner) => `<details class="xfold" data-xf="${k}" ${(S.xpOpen || new Set()).has(k) ? 'open' : ''}><summary><b>${title}</b><span class="xsum">${sum}</span></summary><div class="xfb">${inner}</div></details>`;
+  const sumSongs = `${(g('settings.export.which') || 'all') === 'ticked' ? `Ticked only (${nT})` : `All ${all} confirmed`} · Live tags ${ans.live === 'yes' ? 'on' : 'off'}`;
+  const sumClips = `drm ${lab(DRM, A.drm || 'drop')} · ton/vox ${lab(VT, A.vt || 'first')} · Quantize ${g('settings.quant') || 'Global'}`;
+  const sumLv = ['drm', 'ton', 'vox'].map((t) => `${t} ${st[t] ?? (t === 'drm' ? -20 : -40)}`).join(' · ') + ' dB';
+  const sumLf = `Loop ${(g('settings.loopOn') || 'On') === 'On' ? 'on' : 'off'} · Cut fills ${ans.cut === 'yes' ? 'on' : 'off'}`;
+  const sumNames = rels.length && (S.xpPrev || []).length ? esc(String(S.xpPrev[0].to).split('/').pop()) : 'Naming rule in ⚙ › Names';
+  // Andy 16:05 Dec 15 (layout grill Q10): settings fold into one-line groups so the Export button never hides them
   return `<div class="xp">
-    <div class="xcap">Songs</div>
+    ${fold('songs', 'Songs', sumSongs, `
     <div class="xrow"><span>Which</span>${seg('settings.export.which', [['all', `All ${all} confirmed`], ['ticked', `Ticked only (${nT})`]], g('settings.export.which') || 'all')}</div>
     <div class="xrow"><span title="Live must be closed: tags go on after the rename (Key, e.g. Key|A#m, and stem type)">Live browser tags</span>${seg('settings.export.live', [['yes', 'On'], ['no', 'Off']], ans.live)}</div>
-    <div class="xcap">Clips</div>
+    `)}
+    ${fold('clips', 'Clips', sumClips, `
     <div class="xgrid"><span></span><span class="xh">Starts</span><span class="xh">Launch</span>
       ${row('drm', sel('settings.answers.drm', DRM, A.drm || 'drop', 'Where drum clips start'))}
       ${row('ton', sel('settings.answers.vt', VT, A.vt || 'first', 'Where tonal and vocal clips start (one setting for both)'))}
@@ -213,13 +222,17 @@ function procExport() {
       ${row('fill', `<span class="xsame">on the fill</span>`)}</div>
     <div class="xsub" title="Overrides the start above for that stem, e.g. drums from Chorus 1">Start at a part instead</div><div class="xtrio">${['drm', 'ton', 'vox'].map((t) => `<label class="xcell">${tc(t)}${sel('settings.answers.from_' + t, PARTS, A['from_' + t] || '')}</label>`).join('')}</div>
     <div class="xrow"><span>Quantize</span>${sel('settings.quant', QUANT, g('settings.quant') || 'Global')}</div>
-    <div class="xrow"><span>Loop</span>${seg('settings.loopOn', [['On', 'On'], ['Off', 'Off']], g('settings.loopOn') || 'On')}</div>
+    `)}
+    ${fold('levels', 'Levels', sumLv, `
     <div class="xsub" title="Clip volume each stem starts at in Live">Start levels (dB)</div><div class="xtrio">${['drm', 'ton', 'vox'].map((t) => `<label class="xcell">${tc(t)}<input class="sel xnum" type="number" min="-60" max="-5" step="1" data-xp="start.${t}" value="${st[t] ?? (t === 'drm' ? -20 : -40)}" aria-label="${t} start level in dB"></label>`).join('')}</div>
-    <div class="xcap">Fills</div>
+    `)}
+    ${fold('lf', 'Loops + fills', sumLf, `
+    <div class="xrow"><span>Loop</span>${seg('settings.loopOn', [['On', 'On'], ['Off', 'Off']], g('settings.loopOn') || 'On')}</div>
     <div class="xrow"><span title="Cuts the fill files (and any part loops) of each song whose fills are checked, before the names change">Cut fills</span>${seg('settings.export.cut', [['yes', 'On'], ['no', 'Off']], ans.cut)}</div>
-    <div class="xcap">Names${rels.length && (S.xpPrev || []).length ? ` <span class="xsame">first ${Math.min(3, S.xpPrev.length)} files</span>` : ''}</div>${names}
+    `)}
+    ${fold('names', 'Names', sumNames, `<div class="xsub">Names${rels.length && (S.xpPrev || []).length ? ` <span class="xsame">first ${Math.min(3, S.xpPrev.length)} files</span>` : ''}</div>${names}
     <button class="xlink" data-xpnames title="The naming rule is the same for every folder">Naming rule (every folder) in ⚙ › Names</button>
-    <div class="trsub">⚙ keeps the finder and grid settings: they change the markers, not the files.</div></div>`
+    <div class="trsub">⚙ keeps the finder and grid settings: they change the markers, not the files.</div>`)}</div>`
     + pfoot(`<button class="tb go" id="xpexport" ${run || !rels.length ? 'disabled' : ''}>Export ${rels.length} song${rels.length === 1 ? '' : 's'}</button>`);
 }
 async function xpExport() {
@@ -231,3 +244,5 @@ async function xpExport() {
 document.addEventListener('change', (e) => { const el = e.target.closest && e.target.closest('#proc [data-xp]'); if (!el || el.dataset.v != null) return; xpSet(el.dataset.xp, el.value); });
 document.addEventListener('click', (e) => { if (!e.target.closest('[data-xpnames]')) return; S.prefSec = 'names'; localStorage.setItem('prefSec', 'names'); if (!S.settingsOpen && typeof COG !== 'undefined') COG.onclick(); else if (typeof showPrefSec === 'function') showPrefSec(); });
 whenReady(procInit);
+
+document.addEventListener('toggle', (e) => { const d = e.target; if (!d.dataset || !d.dataset.xf) return; S.xpOpen = S.xpOpen || new Set(); if (d.open) S.xpOpen.add(d.dataset.xf); else S.xpOpen.delete(d.dataset.xf); }, true);

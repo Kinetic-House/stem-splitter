@@ -30,7 +30,7 @@ function play(tag, at, loopSecs, pre) {  // pre: seconds of silence first (a cou
 // ---------- song-list preview (Andy 2026-12-12): stems like Live's browser, with the metronome on the song's grid ----------
 const PV_TAGS = ['ful', 'drm', 'ton', 'vox', 'fill', 'tonA', 'tonB'];
 S.pvVol = +(localStorage.getItem('stemapp.pvVol') || 80); S.pvClick = +(localStorage.getItem('stemapp.pvClick') || 70);
-document.querySelectorAll('#footbar [data-lv]').forEach((x) => { x.value = S[x.dataset.lv]; });
+document.querySelectorAll('[data-lv]').forEach((x) => { x.value = S[x.dataset.lv]; });
 const pvLevel = () => S.pvVol / 100;
 const pvInfo = {};
 async function pvLoad(rel) {
@@ -105,11 +105,17 @@ function pvClicks(on) { clearInterval(pvT); clickNodes.forEach((o) => { try { o.
     pvDone = until; };
   pvT = setInterval(step, 60); S.pv.a.addEventListener('playing', step, { once: true }); }
 function pvJump(d) { if (['fill', 'tonA', 'tonB'].includes(S.pv.tag)) return pvPlay(S.pv.rel, S.pv.tag); const a = S.pv.a; a.currentTime = Math.max(0, Math.min((a.duration || 0) - 0.1, a.currentTime + d)); if (a.paused) a.play().catch(() => {}); pvClicks(true); }
+// the song's part starts in seconds (parts are beats from The One on the full song's grid); none set = 30 s jumps
+function pvPart(dir) { const P = S.pv, ps = ((P.I.mark || {}).parts || []).map((p) => pvSec(P.I.m, +p.b)).filter((t) => t != null && isFinite(t)).sort((a, b) => a - b);
+  if (['fill', 'tonA', 'tonB'].includes(P.tag) || !ps.length) return pvJump(30 * dir);
+  const now = P.a.currentTime, t = dir > 0 ? ps.find((x) => x > now + 0.25) : [...ps].reverse().find((x) => x < now - 1.5);
+  if (t == null) { if (dir > 0) return toast('That was the last part', 1500); }
+  const a = P.a; a.currentTime = Math.max(0, t == null ? Math.min(ps[0], now) : t); if (a.paused) a.play().catch(() => {}); pvClicks(true); }
 function pvRows() { return listRels().filter((rel) => { const r = tray.querySelector(`.lrow[data-rel="${CSS.escape(rel)}"]`); return r ? !!r.querySelector('[data-pv]') : ['done'].includes((trayOf(rel) || {}).st); }); }  // scanned songs only
 addEventListener('keydown', (e) => {
   if (!S.pv || e.metaKey || e.ctrlKey || e.altKey || e.target.matches('input,select,textarea')) return;
   const P = S.pv, k = e.key; let used = true;
-  if (k === '1') pvJump(-30); else if (k === '2') pvJump(30);
+  if (k === '1') pvPart(-1); else if (k === '2') pvPart(1);
   else if (k === 'ArrowLeft' || k === 'ArrowRight') { const have = PV_TAGS.filter((t) => P.I.src[t]); const i = have.indexOf(P.tag); const nt = have[(i + (k === 'ArrowRight' ? 1 : -1) + have.length) % have.length]; pvPlay(P.rel, nt); }  // Andy: a new stem restarts at its own clip Start
   else if (k === 'ArrowUp' || k === 'ArrowDown') { const r = pvRows(), i = r.indexOf(P.rel), n = r[i + (k === 'ArrowDown' ? 1 : -1)]; if (n) { setLibSel(n); if (P.tour) pvTour(n); else pvPlay(n, P.tag); } }
   else if (k === ' ' || k === 'Escape') pvStop();
@@ -193,6 +199,9 @@ function setPanel(el) { document.querySelectorAll('.pactive').forEach((x) => x.c
 const wavePicked = () => !!((S.sel && !['cursor', 'ruler'].includes(S.sel)) || (S.selRange && S.selRange[1] > S.selRange[0]));
 // (Tab no longer steps a panel frame: Andy 07:39 Dec 15)
 addEventListener('pointerdown', (e) => { const el = e.target.closest(PANELS); if (el || !e.target.closest('#settings,.modal,#keypop')) setPanel(el); }, true);
+// Andy 2026-12-15 16:13-16:15: the row's ▶ plays the full song from The One (press again to stop); 1 / 2 jump by part
+tray.addEventListener('click', (e) => { const b = e.target.closest('.pvplay'); if (!b) return; e.stopImmediatePropagation(); const rel = b.dataset.pvplay;
+  if (S.pv && S.pv.rel === rel && !S.pv.a.paused) return pvStop(); setLibSel(rel); pvPlay(rel, 'ful'); }, true);
 // a click on a strip: hear the full song from the bar before that point, with the click
 tray.addEventListener('click', (e) => {
   const cv = e.target.closest('canvas.mini'); if (!cv) return; e.stopImmediatePropagation(); const rel = cv.dataset.mini, R = rowInfo[rel]; if (!R || !cv._range) return;
@@ -286,3 +295,8 @@ function stop() { if (S.playing && S.playBeat != null) S.lastPlayed = S.playBeat
 const TR_A = $('#trA'), TR_B = $('#trB');
 $('#playbtn').onclick = () => play(); // Live: Play restarts from the play point; Stop stops
 $('#stopbtn').onclick = () => stop();
+
+// Andy 16:10 Dec 15 (layout grill Q15): the preview/click level sliders live at the right end of the song bar.
+// The song bar is rebuilt on every open, so park them in the footer first and move them back after.
+function pvlvPark() { const v = document.querySelector('.pvlv'), f = $('#footbar'); if (v && f && v.parentNode !== f) f.append(v); }
+function pvlvHome() { const v = document.querySelector('.pvlv'), r = $('#songbar .sbside.right'); if (v && r) r.append(v); }

@@ -111,17 +111,18 @@ const partGuess = (p) => !!p && !(S.info && S.info.mark && S.info.mark.parts_by_
 const partEndX = (W) => (soundBeats() ? beatToX(soundBeats()[3], W) : W + 20);  // the last part ends where the sound ends
 function partTints(g, W, H) { if (!S.info || !S.warp) return; const ps = partsNow(); g.save();
   ps.forEach((p, i) => { if (!p.name) return; const gs = partGuess(p); if (gs) return;  /* Andy 08:02 Dec 15: the app's guesses are only a small label under the warp strip, no wash */ const a = beatToX(p.b, W), z = i + 1 < ps.length ? beatToX(ps[i + 1].b, W) : partEndX(W); if (z < 0 || a > W) return;
-    g.globalAlpha = gs ? 0.09 : (typeof viewFar === 'function' && viewFar(W) ? 1 : 0.5);  /* Andy 07:02: zoomed out to 16-bar counting = solid colour */ g.fillStyle = PARTC[p.name] || '#ccc'; g.fillRect(Math.max(0, a), WARP_LANE, Math.min(W, z) - Math.max(0, a), H - WARP_LANE);
+    g.globalAlpha = gs ? 0.09 : (typeof viewFar === 'function' && viewFar(W) ? 0.16 : 0.1);  /* Andy 2026-12-15 15:58: a faint wash (full colour lives in the strip with the part's name); zoomed out it's a little stronger (was solid, Andy 07:02) */ g.fillStyle = PARTC[p.name] || '#ccc'; g.fillRect(Math.max(0, a), WARP_LANE, Math.min(W, z) - Math.max(0, a), H - WARP_LANE);
     if (a >= 0 && a <= W) { g.globalAlpha = gs ? 0.3 : 0.9; g.fillStyle = '#111'; g.fillRect(a, WARP_LANE, 3, H - WARP_LANE); } });  /* Andy 07:27 Dec 15: section border a little thicker (3 px, inward from its start) */
   g.restore(); }
 // Andy 06:28 Dec 15: each part's length, large, in a box in the bottom half of the part (just the number, Andy 06:29)
 function partLens(g, W, H) { if (!S.info || !S.warp) return; const ps = partsNow(), endB = S.full ? beatAt(S.full.dur) : S.p0 + S.span; g.save();
   ps.forEach((p, i) => { if (!p.name) return; const gs = partGuess(p); if (gs) return; const e = i + 1 < ps.length ? ps[i + 1].b : endB, a = beatToX(p.b, W), z = beatToX(e, W);
     const l = Math.max(0, a), r = Math.min(W, z); if (z - a < 50) return; const n = barsBeats(e - p.b).split(' ')[0];
-    const y = WARP_LANE + (H - WARP_LANE) * 0.75, fs = 24;  /* Andy 06:36-06:39: smaller, fixed at the part's centre, still clear */ g.font = `600 ${fs}px system-ui`; g.textBaseline = 'middle'; g.textAlign = 'left';  // measured in the font it's drawn in (Andy 06:53: number clipped by its box)
-    const nw = g.measureText(n).width, pad = fs * 0.3, bw = nw + pad * 2, tot = bw;  // Andy 06:29: just the number
-    const x = (a + z) / 2 - tot / 2; if (x + tot < 0 || x > W) return; g.globalAlpha = gs ? 0.35 : 1;
-    g.fillStyle = 'rgba(20,20,20,.55)'; g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 1.5; g.beginPath(); g.roundRect(x, y - fs * 0.65, bw, fs * 1.3, 5); g.fill(); g.stroke();
+    /* Andy 2026-12-15 15:59 (thread "Grill the app's balance and layout"): small, at the bottom edge of the part, so the middle of the wave stays clear */
+    const fs = 11, y = H - 4 - fs * 0.65; g.font = `600 ${fs}px system-ui`; g.textBaseline = 'middle'; g.textAlign = 'left';  // measured in the font it's drawn in (Andy 06:53: number clipped by its box)
+    const nw = g.measureText(n).width, pad = 4, bw = nw + pad * 2, tot = bw;  // Andy 06:29: just the number
+    const x = Math.max(l, a) + 6; if (x + tot > r - 2 || x > W) return; g.globalAlpha = gs ? 0.35 : 1;
+    g.fillStyle = 'rgba(20,20,20,.7)'; g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1; g.beginPath(); g.roundRect(x, y - fs * 0.65, bw, fs * 1.3, 3); g.fill(); g.stroke();
     g.fillStyle = '#fff'; g.font = `600 ${fs}px system-ui`; g.textBaseline = 'alphabetic'; g.fillText(n, x + pad, y + fs * 0.36); });
   g.restore(); }
 function pickPartAt(b) { const ps = partsNow(); let i = -1; ps.forEach((p, k) => { if (p.b <= b + 0.001) i = k; }); if (i < 0) return;

@@ -3,12 +3,12 @@
 // colour at the top with a key under it (click a name to jump the library to those songs), the panel's own list in the
 // middle, and one orange button pinned at the bottom. Folders, Listen, Learn, Export and Problems all follow it.
 const RC = { green: '#5fbf6a', orange: '#ffa529', blue: '#4aa3e0', grey: '#5a5a5a', red: '#e05a4a', amber: '#e0904a', purple: '#9a7fd0' };
+// Andy 2026-12-15 15:57 + 16:00 (thread "Grill the app's balance and layout"): the big ring became one thin bar on every
+// panel, so the steps, checklist and folder tree get the room. Same segments and colours as the ring had.
 function bigRing(segs, top, sub, attrs = '', tip = '') {
-  const R = 56, C = 2 * Math.PI * R, tot = segs.reduce((a, s) => a + (s[0] || 0), 0), live = segs.filter((s) => s[0] > 0).length, gap = live > 1 ? 3 : 0;
-  let off = 0, arcs = '';
-  for (const [n, col] of segs) { if (!(n > 0) || !tot) continue; const len = C * n / tot, d = Math.max(len - gap, 1.5);
-    arcs += `<circle cx="66" cy="66" r="${R}" fill="none" stroke="${col}" stroke-width="8" stroke-dasharray="${d.toFixed(1)} ${C.toFixed(1)}" stroke-dashoffset="${(-off).toFixed(1)}" transform="rotate(-90 66 66)"/>`; off += len; }
-  return `<div class="bring" ${attrs} ${tip ? `title="${esc(tip)}"` : ''}><svg width="132" height="132" viewBox="0 0 132 132" aria-hidden="true"><circle cx="66" cy="66" r="${R}" fill="none" stroke="#333" stroke-width="8"/>${arcs}<text x="66" y="66" text-anchor="middle" class="brt">${esc(String(top))}</text><text x="66" y="86" text-anchor="middle" class="brs">${esc(sub)}</text></svg></div>`; }
+  const tot = segs.reduce((a, s) => a + (s[0] || 0), 0);
+  const bars = tot ? segs.filter((s) => s[0] > 0).map(([n, col]) => `<i style="flex:${n} 1 0;background:${col}"></i>`).join('') : '';
+  return `<div class="bring bbar" ${attrs} ${tip ? `title="${esc(tip)}"` : ''}><div class="bbt"><b class="brt">${esc(String(top))}</b> <span class="brs">${esc(sub)}</span></div><div class="bbtrack" aria-hidden="true">${bars}</div></div>`; }
 // rows: [colour, count, name, jump (data attribute string or ''), tip]
 function ringKey(rows) { return `<div class="rkey">${rows.map(([col, n, l, j, tip]) => `<${j ? 'button' : 'div'} class="rk ${j ? '' : 'static'}" ${j || ''} ${tip ? `title="${esc(tip)}"` : ''}><i style="background:${col}"></i><span>${l}</span><b>${typeof n === 'number' ? n.toLocaleString() : n}</b></${j ? 'button' : 'div'}>`).join('')}</div>`; }
 const pfoot = (inner, k = '') => `<div class="pfoot" ${k ? `data-pf="${k}"` : ''}>${inner}</div>`;
@@ -56,7 +56,7 @@ function folderRender() {
   // each folder row: songs · % finished
   for (const b of document.querySelectorAll('#tree .frow')) { const s = st[b.dataset.rel]; let c = b.querySelector('.fcnt'); if (!c) { c = document.createElement('span'); c.className = 'fcnt'; b.appendChild(c); }
     const t = s && s.n ? `${s.n.toLocaleString()} · ${Math.round(100 * s.fin / s.n)}%` : ''; if (c.textContent !== t) c.textContent = t; b.title = s && s.n ? `${s.n} songs · ${s.fin} finished · ${s.prog} in progress` : b.title; }
-  const fb = pfoot('<button class="tb go" id="frescan" title="Look for new or renamed folders and songs on the drive">Rescan drive</button>'); if (ff.innerHTML !== fb) ff.innerHTML = fb;
+  const fb = pfoot('<button class="tb" id="frescan" title="Look for new or renamed folders and songs on the drive">Rescan drive</button>'); if (ff.innerHTML !== fb) ff.innerHTML = fb;
 }
 
 // ---------- Listen ----------

@@ -305,7 +305,7 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 .pdock #traycol.docked.open{display:flex}.pdock #fixtray{max-height:none}
 .tsure{padding:0 8px 6px 34px}.psure{display:flex;align-items:center;gap:6px;cursor:pointer}.psure .tubar{flex:1}.psa{color:var(--grey-350);font-size:10px}
 .psrows{padding:0 8px 6px 20px}.tpipe.skip{opacity:.3}
-.lrow.pstep,.lrow.pstep>.pvc{background:var(--needs-wash)}.lrow.pstep:hover{background:var(--needs-wash-hi)}
+.lrow.prest{border-top:1px solid var(--grey-500)}.lrow.prest::before{content:"Rest of the folder";position:absolute;right:10px;top:-7px;z-index:3;padding:0 6px;background:var(--grey-800);color:var(--grey-350);font-size:var(--fs-label);letter-spacing:.06em;text-transform:uppercase;line-height:12px;pointer-events:none}
 .stepc{justify-self:start!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--grey-350);font-size:12px}.stepc.tr{color:var(--needs)}.stepc.bad{color:var(--bad)}
 /* Andy 03:43: Loops and Fills bars under the waveform */
 #wavewrap>#ruler{order:0}#wavewrap>#partsband{order:1}#wavewrap>#clipm{order:2}#wavewrap>#cv{order:3}#wavewrap>#loopband{order:5;border-top:1px solid var(--grey-950)}#wavewrap>#fillband{order:6}
@@ -540,3 +540,47 @@ body.rails #sbmid .rlon{opacity:1;outline:1px solid var(--needs);outline-offset:
 body.rails #tqbar .tb.go{min-width:128px;justify-content:center}body.rails #tfbtn{min-width:120px;justify-content:center}
 /* audit Dec 15: while the scan setup questions are open, the panel's own Start scan button hid half under them (the setup has its own Start scan) */
 body:has(#trask) .pfoot:has(#plstart){display:none}
+/* Library row: play button + step bar (Andy 2026-12-15 16:13, thread "Grill the app's balance and layout") */
+.lrow>.pvc{justify-content:flex-start;gap:8px}
+.pvplay{flex:none;width:22px;height:22px;border:0;border-radius:50%;background:var(--grey-700);color:var(--grey-200);display:inline-flex;align-items:center;justify-content:center;padding:0 0 0 2px;line-height:0}
+.pvplay:hover{background:var(--grey-600);color:var(--grey-0)}
+.lrow.pvrow .pvplay{background:var(--grey-150);color:var(--grey-950);padding:0}
+.sbar{display:inline-flex;gap:2px;flex:1 1 auto;min-width:56px;max-width:76px;align-items:center}
+.sbar i{flex:1;height:6px;border-radius:1px;background:var(--grey-600)}.lrow.lsel .sbar i,.lrow.cur .sbar i,.lrow.pvrow .sbar i{background:var(--grey-500)}
+.sbar i.ok,.lrow .sbar i.ok{background:var(--ring-done)}.sbar i.cur,.lrow .sbar i.cur{background:var(--needs)}.sbar i.bad,.lrow .sbar i.bad{background:var(--bad)}
+/* the panels' progress: one thin bar (was a 132 px ring), Andy 2026-12-15 15:57 */
+.bring.bbar{display:block;margin:2px 2px 10px}.bring.bbar[data-lhist]{border-radius:var(--radius)}.bring.bbar[data-lhist]:hover .bbtrack{outline:1px solid var(--grey-500)}
+.bbar .bbt{display:flex;align-items:baseline;gap:6px;margin-bottom:5px;white-space:nowrap;overflow:hidden}
+.bbar .brt{font:600 var(--fs-title)/1 -apple-system,Helvetica,Arial,sans-serif;color:var(--grey-0)}.bbar .brs{font-size:var(--fs-body);color:var(--grey-350)}
+.bbtrack{display:flex;gap:2px;height:6px;border-radius:3px;background:var(--grey-750);overflow:hidden}.bbtrack i{min-width:2px}
+/* Rescan drive: a small grey button under the folder tree (Andy 2026-12-15 16:02; orange = your next step only) */
+#ffoot .pfoot{padding:6px 0 8px;background:transparent}#frescan{min-height:22px;font-size:var(--fs-body);padding:0 10px}
+/* one orange Next, in the question strip (Andy 2026-12-15 15:56) */
+#rlhint .rlgo{display:inline-flex;align-items:center;gap:6px;margin-left:14px}#rlhint .rlgo .tb.go{min-height:24px;min-width:96px;justify-content:center;font-weight:600}
+#rlhint .rlskip{background:transparent;color:var(--grey-350);min-height:24px}#rlhint .rlskip:hover{color:var(--grey-0)}
+#proc .pfoot[data-pf="answer"]:empty{display:none}
+/* Learn with the short top half: the counts under the bar give their room to the steps and checklist; Save is grey
+   (the question strip's Next is the one orange button, and it saves too) */
+body.rails #proc .rkey{display:none}
+body.rails #savewrap .tb.go{background:var(--grey-700);color:var(--grey-0);border:1px solid var(--grey-500)}
+/* Andy 2026-12-15 15:58 (thread "Grill the app's balance and layout"): each part = a full-colour strip along the top of
+   the waveform with its name on it; the wave itself only gets a faint wash (core.js partTints) */
+#wavewrap>#partsband .pt b{top:0;bottom:auto;left:0;right:1px;max-width:none;transform:none;border-radius:0;font:700 11px/16px system-ui;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#wavewrap>#partsband .pt.guess b{opacity:.5;font-weight:600}
+#wavewrap>#partsband .pt.picked{box-shadow:inset 0 0 0 2px var(--grey-0)}
+/* Andy 2026-12-15 16:10: the stem you're hearing is lit (light tile, full colour), the other three dim */
+#stembox .stem.on{background:var(--grey-700);box-shadow:inset 0 0 0 1px var(--grey-400)}
+#stembox .stem:not(.on) .h b{opacity:.3}#stembox .stem:not(.on):hover .h b{opacity:.75}#stembox .stem.on .h b{opacity:1}
+/* Layout grill Q15: level sliders sit in the song bar; the footer row only shows while a job line has text */
+#songbar .pvlv{display:inline-flex;align-items:center;gap:6px;margin-left:10px;height:22px}#songbar .pvlv input[type=range]{width:56px}
+#footbar:has(#jobline:empty){display:none}
+/* Layout grill Q14: whole-song overview strip above the ruler (part colours, view box, play line) */
+#wavewrap>#ovw{order:-1;position:relative;height:14px;flex:0 0 auto;background:var(--grey-800);border-bottom:1px solid var(--grey-950);overflow:hidden;cursor:pointer}
+#ovw .ovp{position:absolute;top:3px;bottom:3px;opacity:.75}
+#ovw #ovbox{position:absolute;top:0;bottom:0;border:1px solid var(--grey-0);background:rgba(255,255,255,.12);box-sizing:border-box;cursor:grab;min-width:3px}
+#ovw #ovph{position:absolute;top:0;bottom:0;width:1px;background:var(--grey-0);pointer-events:none}
+/* Layout grill Q10: Export settings as folded one-line groups */
+.xp .xfold{border-bottom:1px solid var(--grey-700)}.xp .xfold>summary{display:flex;gap:8px;align-items:baseline;padding:6px 2px;cursor:pointer;list-style:none;min-width:0}
+.xp .xfold>summary::-webkit-details-marker{display:none}.xp .xfold>summary::before{content:'▸';color:var(--grey-350);font-size:10px;width:8px}.xp .xfold[open]>summary::before{content:'▾'}
+.xp .xfold>summary b{font-size:var(--fs-body);color:var(--grey-0);flex:0 0 auto}.xp .xsum{font-size:var(--fs-label);color:var(--grey-350);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.xp .xfold>.xfb{padding:2px 0 8px 10px}

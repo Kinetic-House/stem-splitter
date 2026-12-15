@@ -49,7 +49,7 @@ async function decode1(rel) {
 // Andy 00:33 Dec 15 (card): switching to a folder the open song isn't in closes the song (empty waveform)
 function closeSong() { if (!S.song) return; stop(); if (S.pv) pvStop(); clearTimeout(S.tfT);
   S.song = null; S.info = null; S.full = null; S.warp = null; S.edit = {}; S.dirty = false; S.undo = []; S.redo = []; S.selRange = null; S.sel = null; S.cursor = null; S.version = null; S.pred = null; S.tg = null;
-  $('#trhold').append(TR_A, TR_B); $('#track').classList.remove('loading'); $('#track').innerHTML = '<div class="empty">Click a song in the library to see its waveform.</div>';
+  pvlvPark(); $('#trhold').append(TR_A, TR_B); $('#track').classList.remove('loading'); $('#track').innerHTML = '<div class="empty">Click a song in the library to see its waveform.</div>';
   renderFiles(); if (typeof PUSH !== 'undefined') PUSH.leds(); }
 function songInFolder(song, folder) { return !folder || song === folder || song.startsWith(folder + '/'); }
 // Andy 18:04: leaving a song with changes asks first: Select (Push) / Enter = Confirm it, Shift = leave without saving, Esc = stay
@@ -142,7 +142,7 @@ async function openSong(rel, keepView, force) {
     api('/api/song?rel=' + encodeURIComponent(rel)).then((i2) => { if (S.song !== rel || S.info !== info) return;
       for (const k of ['beats', 'downs', 'suggested', 'tempo_note', 'beats_error']) if (i2[k] !== undefined) info[k] = i2[k];
       if (pvInfo[rel] && i2.beats) pvFromBeats(pvInfo[rel], i2); draw(); }).catch(() => {});
-  } catch (x) { $('#track').classList.remove('loading'); $('#track').innerHTML = `<div class="empty">Couldn't open this song: ${esc(x.message)}</div>`; }
+  } catch (x) { pvlvPark(); $('#track').classList.remove('loading'); $('#track').innerHTML = `<div class="empty">Couldn't open this song: ${esc(x.message)}</div>`; }
   $('#title').textContent = (S.info && S.info.name) || 'Stem app';
 }
 // beat <-> seconds: the full song's warp map when there is one, otherwise Beat This counted from the Drop
@@ -193,6 +193,7 @@ function buildTrack() {
     <div class="kopts">${(kc.options || []).map((o) => `<button class="kopt ${i.key === o.key ? 'on' : ''}" data-key="${esc(o.key)}" title="${esc(o.label)}"><b>${esc(o.key)}</b><small>${esc(short(o.label))}</small></button>`).join('')}</div>
     <div class="kf" title="${esc(kc.why)} · Keysh ${(+kc.conf).toFixed(2)} sure · ${Math.round(kc.share * 100)}% of the song · feels ${kc.major_p >= 0.5 ? 'major' : 'minor'} ${(+kc.major_p).toFixed(2)}">Space to listen · happy = major, sad = minor</div></div>` : '';
   const keybar = '';  // the song's question lives in the footer row (Andy 22:24: no empty strip, no jump)
+  pvlvPark();
   $('#track').innerHTML = `${keybar}<div id="songbar">
     <span class="sbside left"><button class="tb" id="lockbtn" title="Confirm and lock this song (L)" aria-pressed="false">${lockSvg(false)}</button><button class="tb" id="histbtn" title="History: every change to this song (open an earlier version)" aria-label="History">▾</button><span class="nm" title="${esc(i.name)} · right-click: History">${esc(songTitle(i.name).replace(/ - /, ' – '))}</span><button class="tb" id="nextbtn" title="Confirm &amp; next: confirm this song (only this song) and open the next one (Enter)">Confirm ›</button><span id="trslot" class="grp"></span>
     <span class="grp">
@@ -209,10 +210,11 @@ function buildTrack() {
       <span id="savewrap" style="position:relative;margin-left:6px"><button class="tb go" id="savebtn">Save</button><button class="tb go" id="savemenu" aria-expanded="false" title="What changed, and Revert">▾</button><div id="chglist"></div></span></span>
     ${i.beats_error ? `<span style="color:#ff9b9b">Beats: ${esc(i.beats_error)}</span>` : ''}</span>
     </div>
-    <div id="tbody"><div id="stemcol"></div><div id="wavewrap"><div id="ruler" title="Click to set the play point"></div><div id="partsband" title="Song parts. Click a part: pick it (Play starts there; while playing, the next Play does). Right-click: rename it, move or remove its start, or start a new part here."></div><div id="loopband" data-name="Loops" title="Loops. Each block is a loop on a part; the icons say which stems it is cut from (hover to add one). Right-click an empty spot to add a loop."></div><div id="fillband" data-name="Fills" title="Drum fills. Each block leads into the part it names. Right-click an empty spot to add a fill."></div><div id="clipm" title="Each clip's Start ▷ and End ◁, one row per stem. Click a flag to show and play that stem; drag to move (whole beats)."></div><canvas id="cv" tabindex="0" aria-label="Waveform. Double-click in the marker lane at the top adds a warp marker; drag an orange tab to warp; Delete removes it."></canvas></div></div>`;
+    <div id="tbody"><div id="stemcol"></div><div id="wavewrap"><div id="ovw" title="Whole song. Drag the box to move the view; drag its edges to zoom; click anywhere to jump there."><i id="ovbox"></i><i id="ovph"></i></div><div id="ruler" title="Click to set the play point"></div><div id="partsband" title="Song parts. Click a part: pick it (Play starts there; while playing, the next Play does). Right-click: rename it, move or remove its start, or start a new part here."></div><div id="loopband" data-name="Loops" title="Loops. Each block is a loop on a part; the icons say which stems it is cut from (hover to add one). Right-click an empty spot to add a loop."></div><div id="fillband" data-name="Fills" title="Drum fills. Each block leads into the part it names. Right-click an empty spot to add a fill."></div><div id="clipm" title="Each clip's Start ▷ and End ◁, one row per stem. Click a flag to show and play that stem; drag to move (whole beats)."></div><canvas id="cv" tabindex="0" aria-label="Waveform. Double-click in the marker lane at the top adds a warp marker; drag an orange tab to warp; Delete removes it."></canvas></div></div>`;
   $('#trslot').append(TR_A, TR_B); // the transport sits in the waveform header (Andy, 2026-12-11)
   { const mid = document.createElement('span'); mid.id = 'sbmid'; const kg = $('#keybtn') ? $('#keybtn').closest('.grp') : $('#tfbtn').closest('.grp');  // Andy 05:58 Dec 15: Confirm and the tools sit in the middle of the bar
     mid.append($('#nextbtn'), $('#trslot'), kg, $('#seltxt')); $('#songbar .sbside.right').before(mid); }
+  pvlvHome();  // Andy 16:10 Dec 15: preview + click levels sit at the song bar's right end (no bottom row)
   $('#songbar').addEventListener('click', onSongbar);
   if ($('#followbtn')) $('#followbtn').addEventListener('click', async (e) => { const on = !followOn(), b = e.currentTarget; S.settings.follow = on ? 'On' : 'Off'; S.followPaused = false; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
     try { S.settings = await api('/api/settings', { follow: S.settings.follow }); } catch (x) {} });
@@ -241,6 +243,7 @@ function buildTrack() {
       S.sel = 'part'; S.selPart = i; S.selRange = [p.b, end]; S.cursor = p.b; draw(); updateHdr(); return; }  /* Andy 08:17 Dec 15: while playing, only select; playback carries on */
     S.sel = 'part'; S.selPart = +el.dataset.pi; S.cursor = p.b;  /* Andy 08:17 Dec 15: while playing, a click only selects the part; playback carries on */ draw(); updateHdr(); });
   $('#partsband').addEventListener('pointerdown', onPartsDown); $('#partsband').addEventListener('pointermove', onPartsHover);
+  $('#ovw').addEventListener('pointerdown', onOvDown);
   $('#ruler').addEventListener('pointerdown', (e) => {
     const ru = $('#ruler'), r0 = ru.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY, p0 = S.p0, sp0 = S.span, f = (x0 - r0.left) / r0.width, anchor = p0 + f * sp0; let moved = false;
     ru.setPointerCapture(e.pointerId);
@@ -277,7 +280,7 @@ function layoutStemCol() { const hd = $('#stemhd'), bx = $('#stembox'), cv = $('
 function renderStemCol() {
   const i = S.info, m = Object.assign({}, i.mark || {}, S.edit);
   const rows = [{ tag: 'ful', rel: i.rel }].concat(i.stems);
-  $('#stemcol').innerHTML = '<div id="stemhd"><div data-b="ruler">Bars</div><div data-b="warplane" title="The warp marker ticks along the top of the waveform">Warp</div></div><div id="stembox">' + rows.map((st) => {
+  $('#stemcol').innerHTML = '<div id="stemhd"><div data-b="ovw" title="The whole song">Song</div><div data-b="ruler">Bars</div><div data-b="warplane" title="The warp marker ticks along the top of the waveform">Warp</div></div><div id="stembox">' + rows.map((st) => {
     const show = st.tag === 'ful' ? S.view === 'Full' || S.view === 'Lanes' : S.view !== 'Full';
     const db = ((m.start_db || {})[st.tag] ?? (S.settings.startDb || {})[st.tag] ?? (st.tag === 'drm' ? -20 : -40));
     return `<div class="stem ${S.clip === st.tag ? 'on' : ''}" data-clip="${st.tag}" title="${({ ful: 'Full song', drm: 'Drums', ton: 'Tonal', vox: 'Vocals', fill: 'Fills' })[st.tag] || st.tag} · click: show and hear it · right-click: its settings" style="border-right-color:${TAGC[st.tag] || COLORS[st.tag]};opacity:${show ? 1 : .55}">
@@ -1154,6 +1157,7 @@ function draw() {
       const gs = partGuess(p), lab = labs[i] + (gs && p.name ? '?' : '');
       if (gs && S.tguessHide) return '';
       return `<span class="pt${S.sel === 'part' && S.selPart === i ? ' picked' : ''}${p.name ? '' : ' blank'}${gs ? ' guess' : ''}" data-pi="${i}" style="left:${Math.round(a)}px;width:${Math.max(2, Math.round(z - a))}px"><b style="color:#111;background:${p.name ? PARTC[p.name] || '#ccc' : '#bbb'}">${esc(lab)}</b></span>${Math.abs(p.b) > 0.01 ? `<i class="pedge" data-pi="${i}" style="left:${Math.round(a) - 5}px" title="Drag to move where ${esc(labs[i])} starts"></i>` : ''}`; }).join('') + (() => { if (!ps.length || !ps[ps.length - 1].name) return ''; const x = partEndX(W); return x > 0 && x < W + 5 ? `<i class="pedge" data-pi="${ps.length}" style="left:${Math.round(x) - 5}px" title="Drag to end the last part earlier (what's after it doesn't count)"></i>` : ''; })(); } }  /* Andy 08:53 Dec 15: the last part's right edge drags too */
+  renderOverview();
   renderBands(W);  // again: Follow may have scrolled during this draw
   { const fb = $('#fillband'), cvh = $('#cv'); if (fb && cvh) { fb.style.top = (cvh.offsetTop + WARP_LANE) + 'px'; fb.style.height = Math.max(0, cvh.offsetHeight - WARP_LANE) + 'px';  /* Andy 07:41: his fills sit just above the part-name row; Andy 08:02: the app's guessed fills are small labels under the warp strip */ } }  // Andy 05:38 Dec 15: fills = small labels along the bottom of the wave
   layoutStemCol();
@@ -1165,3 +1169,26 @@ function draw() {
   $('#clipm').innerHTML = ppl(W) + stemRows;
   updateHdr();
 }
+
+// Andy 16:10 Dec 15 (layout grill Q14): a whole-song overview strip above the ruler, like Live's.
+// Part colours across the whole song, a box for what the waveform shows, and the play line.
+function ovSpan() { const sb = soundBeats(); return sb ? [sb[0], sb[1]] : null; }
+function renderOverview() { const ov = $('#ovw'); if (!ov) return; const sp = ovSpan(); if (!sp || !(sp[1] > sp[0])) { ov.style.visibility = 'hidden'; return; } ov.style.visibility = '';
+  const [a0, a1] = sp, L = a1 - a0, X = (b) => Math.max(0, Math.min(100, (b - a0) / L * 100)), ps = S.warp ? partsNow() : [];
+  const key = ps.map((p) => p.b + (p.name || '')).join() + '|' + a0 + '|' + a1;
+  if (ov.dataset.k !== key) { ov.dataset.k = key; ov.querySelectorAll('.ovp').forEach((x) => x.remove());
+    ps.forEach((p, i) => { const z = i + 1 < ps.length ? ps[i + 1].b : a1, e = document.createElement('b'); e.className = 'ovp';
+      e.style.left = X(p.b) + '%'; e.style.width = Math.max(0, X(z) - X(p.b)) + '%'; e.style.background = p.name ? PARTC[p.name] || '#ccc' : '#9a9a9a'; if (partGuess(p)) e.style.opacity = '.5'; ov.prepend(e); }); }
+  const bx = $('#ovbox'), l = X(S.p0), r = X(S.p0 + S.span); bx.style.left = l + '%'; bx.style.width = Math.max(0.6, r - l) + '%';
+  const at = S.playing && S.playBeat != null ? S.playBeat : S.cursor, ph = $('#ovph'); if (at == null) ph.style.display = 'none'; else { ph.style.display = ''; ph.style.left = X(at) + '%'; } }
+function onOvDown(e) { const ov = $('#ovw'), sp = ovSpan(); if (!ov || !sp) return; e.preventDefault(); const r = ov.getBoundingClientRect(), L = sp[1] - sp[0], toB = (x) => sp[0] + (x - r.left) / r.width * L;
+  const bx = $('#ovbox').getBoundingClientRect(), edge = e.clientX < bx.left + 5 ? 'l' : e.clientX > bx.right - 5 ? 'r' : e.clientX >= bx.left && e.clientX <= bx.right ? 'm' : null;
+  const p0 = S.p0, s0 = S.span, x0 = e.clientX; S.followPaused = true;
+  if (!edge) zoomTo(toB(e.clientX) - s0 / 2, s0);  /* click outside the box: centre the view there, keep the zoom */
+  ov.setPointerCapture(e.pointerId);
+  const mv = (m) => { const db = (m.clientX - x0) / r.width * L;
+    if (edge === 'l') { const a = Math.min(p0 + s0 - 0.5, p0 + db); zoomTo(a, p0 + s0 - a); }
+    else if (edge === 'r') zoomTo(p0, Math.max(0.5, s0 + db));
+    else zoomTo((edge ? p0 : toB(x0) - s0 / 2) + db, s0); };
+  const up = () => { ov.removeEventListener('pointermove', mv); ov.removeEventListener('pointerup', up); };
+  ov.addEventListener('pointermove', mv); ov.addEventListener('pointerup', up); }

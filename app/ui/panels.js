@@ -214,6 +214,9 @@ function applySizes() { $('#lcorner').style.flexBasis = (S.padsOpen ? sizes.pads
   // Andy 04:54 Dec 15: the waveform can't grow so tall that the left panel and library get squashed: the top half keeps
   // at least 45% of the window (380 px on small screens), also when the window is resized
   const minTop = Math.min(innerHeight - 220, Math.max(380, Math.round(innerHeight * 0.45))); if (sizes.libH < minTop) sizes.libH = minTop;
+  // Andy 2026-12-15 15:55 (thread "Grill the app's balance and layout"): while learning, the song list shrinks to about
+  // 3 rows and the waveform gets about 70% of the window (the list is locked in Learn anyway)
+  if (document.body.classList.contains('rails')) sizes.libH = Math.min(innerHeight - 220, Math.max(250, Math.round(innerHeight * 0.3)));
   $('#panes').style.height = sizes.libH + 'px'; }
 localStorage.removeItem('sizes');  // the old dragged sizes are no longer used
 whenReady(fitWindow);

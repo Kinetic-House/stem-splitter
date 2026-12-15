@@ -112,12 +112,14 @@ function rlHint(h) { let el = $('#rlhint'); const sb = $('#songbar');
 function rlBar() { const el = $('#tqbar'); if (!el || !railsOn() || !S.song || RL.rel !== S.song) return rlHint(null);
   const q = rlQ(), [t, hint] = rlText(q), last = !RL.review && RL.i >= RL.qs.length - 1 && typeof tNext === 'function' && tNext(S.tstep || 0) == null && !(q && q.k === 'play'), cnt = rlCount();
   const lastRev = RL.review && RL.review.i >= RL.review.items.length - 1 && tNext(S.tstep || 0) == null;
-  rlHint(`${cnt ? `<span class="rlc">${cnt}</span>` : ''}<span class="rlhq">${t}</span>${String(hint || '').split(' · ').map((x) => `<span class="rlpk">${x}</span>`).join('')}`);
   RL.panelQ = { btn: last || lastRev ? 'Set this song' : q && q.k === 'play' && RL.play ? 'Done' : 'Next', set: !!(last || lastRev) };
   if (typeof learnFoot === 'function') learnFoot();
+  // Andy 2026-12-15 15:56 (thread "Grill the app's balance and layout"): ONE orange Next, in the question strip next to
+  // the question it answers. The left panel's Next and the song bar's grey Next are gone (Enter is unchanged).
   const h = `<button class="tb go" data-rl="yes" title="${last || lastRev ? 'Set this song: saves it, closes the padlock, teaches the app, opens the next song' : 'Yes, next question'} (Enter)">${last || lastRev ? 'Set this song' : q && q.k === 'play' && RL.play ? 'Done' : 'Next'} ↵</button><button class="tb rlskip" data-rl="skip" title="Skip this song: Not now, Bad file or No beat">Skip</button>`;
-  if (el.innerHTML !== h) el.innerHTML = h; }
-document.addEventListener('click', (e) => { const b = e.target.closest('#tqbar [data-rl], #tqbar [data-rlkey], #proc [data-rl], #rlhint [data-rlkey]'); if (!b) return; e.preventDefault(); e.stopImmediatePropagation();
+  rlHint(`${cnt ? `<span class="rlc">${cnt}</span>` : ''}<span class="rlhq">${t}</span>${String(hint || '').split(' · ').filter(Boolean).map((x) => `<span class="rlpk">${x}</span>`).join('')}<span class="rlgo">${h}</span>`);
+  if (el.innerHTML !== '') el.innerHTML = ''; }
+document.addEventListener('click', (e) => { const b = e.target.closest('#tqbar [data-rl], #tqbar [data-rlkey], #proc [data-rl], #rlhint [data-rlkey], #rlhint [data-rl]'); if (!b) return; e.preventDefault(); e.stopImmediatePropagation();
   if (b.dataset.rlkey != null) return rlKeyPick(+b.dataset.rlkey); if (b.dataset.rl === 'yes') return rlYes(); if (b.dataset.rl === 'skip') return rlSkipMenu(b); }, true);
 
 // ---------- yes / back ----------
@@ -327,7 +329,7 @@ function rlFocus(q) { document.querySelectorAll('#songbar .rlon, #songbar .rlup'
   if (q && q.k === 'count') ['#tfbtn', '#tfprev', '#tfnext', '#tftap', '#tempotxt'].forEach(on); if (q && q.k === 'key') on('#keybtn'); }
 // UX audit Dec 15: leaving Learn (another left icon, Esc, folding the panel) stops its loop too; only the Parts
 // play-through was stopped, so a question's 2-bar loop kept playing under Folders and Export.
-function rlBody() { const on = railsOn(), was = RL.wasOn; RL.wasOn = on; document.body.classList.toggle('rails', on); if (!on) rlHint(null); if (!on && RL.play) rlEndPlay(true); else if (!on && was && S.playing) stop(); }
+function rlBody() { const on = railsOn(), was = RL.wasOn; RL.wasOn = on; document.body.classList.toggle('rails', on); if (on !== !!was && typeof applySizes === 'function') { applySizes(); if (typeof draw === 'function' && S.full) requestAnimationFrame(() => draw()); } if (!on) rlHint(null); if (!on && RL.play) rlEndPlay(true); else if (!on && was && S.playing) stop(); }
 function railsLeave() { rlSavePos(); rlEndPlay(true); rlStopChord(); clearTimeout(RL.sigT); clearTimeout(S.tfT); stop(); const rel = S.song;  // pending loop restarts die too (Night and Morning: the loop kept playing after Esc)
   if (S.dirty && !isLocked() && rel) saveSong(true, false, false, true).catch(() => {});  // keep his answers (a draft, not a Confirm)
   S.railsOff = true; setCorner('folders', 'show'); rlBody(); setTimeout(() => { if (!railsOn() && S.playing && S.playL) stop(); }, 0); toast('Left Learn. The lightbulb brings you back to this song and question.', 3000); }
@@ -372,7 +374,7 @@ function railsInit() {
         else if (!kind && rlManyFlags()) rlStraight(); } } catch (x) { console.error(x); } return r; };
   const tg = trainGo; trainGo = async function (i) { const r = await tg.apply(this, arguments); if (railsOn()) { const back = RL.backTo; RL.backTo = null; rlStart(S.tstep || 0, back === 'last' ? 99 : null); } return r; };
   if (typeof learnFootHtml === 'function') { const lf = learnFootHtml; learnFootHtml = function () { const P = RL.panelQ; if (!railsOn() || !P || RL.rel !== S.song || !S.info) return lf.apply(this, arguments);
-      return `<button class="tb go" data-rl="yes" title="${P.set ? 'Set this song: saves it, closes the padlock, teaches the app, opens the next song' : 'Yes, next question'} (Enter)">${P.btn} ↵</button>`; }; }
+      return ''; }; }  /* the Next lives in the question strip only (Andy 2026-12-15 15:56) */
   const tb = tBar; tBar = function () { if (railsOn() && S.song && RL.rel === S.song && S.info && S.infoRel === S.song && $('#tqbar')) { if (typeof learnFoot === 'function') learnFoot(); rlBar(); return; }  // the step's own question would replace the buttons under his mouse
     const r = tb.apply(this, arguments); try { rlBody(); if (railsOn()) { rlBar(); rlFocus(rlQ()); } } catch (x) { console.error(x); } return r; };
   const tc = trainConfirm; trainConfirm = async function () { const rel = S.song, on = railsOn(); if (on) { rlEndPlay(true); rlStopChord(); S.railsNavUntil = Date.now() + 6000; }
