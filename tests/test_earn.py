@@ -24,6 +24,17 @@ def test_guess_kept_on_a_song_with_a_fill(tmp_path, monkeypatch):
     assert g["fills"] == [46.95, 20.5]  # his own fill is not the app's guess; an old single-time fill still reads
 
 
+def test_fill_score_reads_start_end_fills(tmp_path, monkeypatch):
+    """Fills to check scoring threw "float() argument must be ... not 'list'" on every [start, end] fill (audit Dec 15)."""
+    root, notebook, E, L = setup(tmp_path, monkeypatch)
+    import earn
+    importlib.reload(earn)
+    s = root / "Motown" / "Am - 100 - Artist - Song.flac"
+    write(s, song_audio(1))
+    E.save_mark(s, fills=[{"t": [46.95, 48.0], "by": "app"}, {"t": [20.0, 21.0], "by": "andy"}])
+    assert earn.score_fills({"rel": "Motown/Am - 100 - Artist - Song.flac"}, s, 0.6) is False  # he added one
+    assert "fills" in E.mark_of(s)["earn_scored"]
+
 
 def test_backfill_writes_only_untouched_unconfirmed_songs(tmp_path, monkeypatch):
     root, notebook, E, L = setup(tmp_path, monkeypatch)

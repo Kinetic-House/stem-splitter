@@ -142,8 +142,9 @@ function renderTray() {
   const tab = (k, label, cls = '') => { if (k === 'problems' && !cnt[k] && F !== k) return ''; const n = cnt[k] || 0, num = STEPN[k], done = !n && scanned && (k === 'listen' || (k === 'check' && !!S.checks));  // a tick only once a scan has run here (review 2026-12-14)
     return `<button title="${esc(TIP[k] || '')}${num ? ` (⌘${num})` : ''}" class="ltab ${cls} ${F === k ? 'on' : ''} ${done ? 'done' : ''}" data-f="${k}" aria-pressed="${F === k}">${num ? `<i class="sn">${done ? '✓' : num}</i>` : ''}${label}${done ? '' : `<b class="${!n ? 'z' : NEEDS[k] ? 'need' : ''}">${n}</b>`}</button>`; };
   const sep = '<span class="lsep" aria-hidden="true">›</span>', T = (S.qs && S.qs.types) || {}, nReady = Object.keys(T).filter((k) => T[k].status === 'result').length;
-  const key = JSON.stringify([S.fixOpen, S.lq, S.folder, F, S.lorder, S.lsort, S.qs && JSON.stringify([S.qs.busy, S.qs.order, S.easyScore]), JSON.stringify(cnt), scanned, rows.map((d) => d.rel), rows.map((d) => trayOf(d.rel)), [...tick], S.song, run, S.libLoading]);
-  learnTray(); if (key === S.trayKey) return renderJob(); S.trayKey = key;
+  const key = JSON.stringify([S.fixOpen, S.lq, S.folder, F, S.lorder, S.lsort, S.qs && JSON.stringify([S.qs.busy, S.qs.order, S.easyScore]), JSON.stringify(cnt), scanned, rows.map((d) => d.rel), rows.map((d) => trayOf(d.rel)), rows.map((d) => [d.locked, d.key, d.bpm, d.tags, d.relearned, stepColCell(d)]), [...tick], run, S.libLoading]);
+  // Audit Dec 15: opening a song used to rebuild every row (1.2 s on a 1,500-song folder); now only its row's look changes
+  learnTray(); if (key === S.trayKey) { markCurRow(); return renderJob(); } S.trayKey = key; S.trayCur = S.song;
   const sc = tray.querySelector('.lbody'), top = sc ? sc.scrollTop : 0, oldMini = {};
   tray.querySelectorAll('canvas.mini').forEach((c) => { oldMini[c.dataset.mini] = c; });
   const why = (x) => { if (!x) return ''; if (isDamaged(x)) return '<span class="why bad" title="Can\'t decode the audio: find a fresh copy (Problems tab)">damaged file</span>'; if (x.st === 'failed') return `<span class="why bad">✕ ${esc(shortFlags(x.flags) || 'failed')}</span>`; if (x.pile === 'nobeat' && !x.reviewed) return `<span class="why" title="${esc((x.pile_why || [])[0] || '')}">no beat: set aside</span>`;
@@ -181,6 +182,10 @@ function renderTray() {
   drawMinis(); scanRows();
   renderJob();
 }
+function markCurRow() {
+  if (S.trayCur === S.song) return; const row = (rel) => rel ? tray.querySelector(`.lrow[data-rel="${CSS.escape(rel)}"]`) : null;
+  for (const rel of [S.trayCur, S.song]) { const r = row(rel); if (r) { r.classList.toggle('cur', rel === S.song); r.classList.toggle('pstep', S.inStep.has(rel) && rel !== S.song); } }
+  S.trayCur = S.song; }
 function colMin(c) { return 26 + Math.min(90, c.artist) + Math.min(140, c.title) + c.key + c.bpm + c.start + c.feel + 24 + 300 + 82 + Math.min(40, c.tags) + STEPS_W + S.reasonW + 12 * 10 + 16; }
 // Andy 23:55: the preview strip takes the spare width and shrinks first (to 180 px); then Tags, Steps, BPM, Key hide in that order
 const HIDE_ORDER = ['tags', 'start', 'feel', 'bpm', 'key', 'steps'];  // Andy 23:03: the step columns are the status now, so they hide last
@@ -773,7 +778,7 @@ async function refreshTray(poll) {
     let restale = false; for (const x of S.tray) { const R = rowInfo[x.rel]; if (!R) continue; const sg = JSON.stringify([x.st, x.pile, x.choices, x.sec_choices, x.auto, x.reviewed, x.asked, x.saved_off, x.steps]); if (R._sig && R._sig !== sg) { R.stale = true; restale = true; } R._sig = sg; } /* Andy 02:14: strips follow Fix them / batches / re-checks */ const wk = JSON.stringify(r.watch); if (wk !== S.watchKey) { S.watchKey = wk; S.watch = r.watch; renderTree(); } renderTray(); if (restale) scanRows(); /* the list may not rebuild, so fetch the changed strips here */
     if (wasRunning && !r.job.running) { openFolder(S.folder); if (S.song && !S.dirty) openSong(S.song, true); }
     // Andy 2026-12-12: a song is ready to open as soon as it finishes, without waiting for the whole batch
-    else if (r.job.running) { const fin = new Set(r.tray.filter((x) => x.st === 'done' || x.st === 'failed').map((x) => x.rel)), prev = S.finSeen;
+    else if (r.job.running) { const fin = new Set(S.tray.filter((x) => x.st === 'done' || x.st === 'failed').map((x) => x.rel)), prev = S.finSeen;
       if (prev) { const fresh = [...fin].filter((rel) => !prev.has(rel)); if (fresh.length) { openFolder(S.folder);
         if (S.song && fresh.includes(S.song) && !S.dirty) openSong(S.song, true);
         toast(`${fresh.length === 1 ? fresh[0].split('/').pop().replace(/\.(flac|wav)$/i, '') + ' is' : fresh.length + ' songs are'} ready to check. Open ${fresh.length === 1 ? 'it' : 'them'} from the list while the rest run.`, 4000); } }

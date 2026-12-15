@@ -155,8 +155,8 @@ def score_fills(x: dict, song, beat: float) -> bool | None:
     m = E.mark_of(song)
     if "fills" in (m.get("earn_scored") or []):
         return None
-    app = [float(f["t"]) for f in (m.get("fills") or []) if f.get("by") != "andy" and f.get("t") is not None]
-    kept = [float(f["t"]) for f in (m.get("fills") or []) if not f.get("removed") and f.get("t") is not None]
+    app = [_fill_start(f) for f in (m.get("fills") or []) if f.get("by") != "andy" and f.get("t") is not None]
+    kept = [_fill_start(f) for f in (m.get("fills") or []) if not f.get("removed") and f.get("t") is not None]
     added = [f for f in (m.get("fills") or []) if f.get("by") == "andy" and not f.get("removed")]
     gone = [f for f in (m.get("fills") or []) if f.get("by") != "andy" and f.get("removed")]
     r = not added and not gone and all(any(abs(a - k) <= 0.25 * beat for k in kept) for a in app)

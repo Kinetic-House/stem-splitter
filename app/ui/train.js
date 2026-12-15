@@ -198,7 +198,7 @@ async function trainGo(i) {
   S.tstep = i; trecSet(S.song, { step: i }); api('/api/train/step', { rel: S.song, step: i }).catch(() => {}); S.selRange = null;
   if (i === 1 && typeof S.info.stems !== 'undefined' && S.stemAudio && S.stemAudio.drm) { S.clip = 'drm'; renderStemCol(); if (!S.click) toggleClick(); }  // Drums: the drum stem with the click (my pick)
   else if (S.clip === 'drm' && i !== 1) { S.clip = 'ful'; renderStemCol(); }
-  if (i !== 0) await tRedo(); tZoom(i); trainPanel(); S.trayKey = null; renderTray(); tNeedDrums(S.song);
+  if (i !== 0) await tRedo(); tZoom(i); trainPanel(); renderTray(); tNeedDrums(S.song);  // the list's key sees the Step cells: no full rebuild (audit Dec 15)
 }
 // Andy 02:03 Dec 15: "make the analysation adjust as we go through steps so the ones that depend on the previous step get
 // fixed". Moving on from a step works out again every guess a later step leans on, from his answers so far:
