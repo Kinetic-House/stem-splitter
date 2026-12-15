@@ -6,17 +6,17 @@
 // Loaded before the other screens so its keys come first; it hooks the others once they have loaded.
 const TSTEPS = [['start', 'Start'], ['drums', 'Drums'], ['parts', 'Parts'], ['loops', 'Fills']];  // 'Loops + fills' until loop1/loop2 went (Andy 2026-12-15)  /* ids 0-3 stay as saved */
 /* Andy 01:35 Dec 15 (card): the order he works in = what the others rely on first: Start, Parts, Loops + fills, Drums */
-const TORDER = [0, 2, 3, 1];
+const TORDER = [0, 2, 1];  /* Andy 09:11 Dec 15 (card): Fills folded into Parts as a line; step 3 is never its own step now */
 // no-drum songs skip the Drums step; a confirmed song whose fills/loops still wait (the old Fills / Loops tabs, folded into
 // Train by Andy 2026-12-15 03:31) only has Loops + fills left
 const tRegionsOnly = () => { const x = S.song && typeof trayOf === 'function' ? trayOf(S.song) : null; return !!(x && x.reviewed && (x.fills_open || x.loops_open)); };
 // Andy 04:46 (tapped): the Drums part only when the app asks for it (songs Claude loaded for the drum reader, lab grooves)
 const tDrumsAsked = () => { const r = trec(S.song); return !!((r.added || r.lab) && r.done && r.done[1] === false) || !!(S.tg && S.tg.lab && S.tg.lab.groove); };
-const tSkip = (i) => (i === 1 && ((S.info && S.info.mark && S.info.mark.no_drums) || !tDrumsAsked())) || (i !== 3 && tRegionsOnly());
+const tSkip = (i) => i === 3 || (i === 1 && ((S.info && S.info.mark && S.info.mark.no_drums) || !tDrumsAsked())) || (i !== 2 && tRegionsOnly());
 // ---------- Learn (Andy 04:42-04:43): Quick check + Train in one step. A checklist line comes PRE-TICKED when the app is
 // sure of it: The One / Intro / Pickup / tempo / key when the song doesn't ask (the scoreboard's 8 of the last 10 songs of
 // that kind, spot checks always ask), parts and fills when that finder is quiet for the kind, loops when the song is sure.
-const LEARN_LINES = { 0: ['one', 'intro', 'count', 'key'],  /* no Pickup line any more (Andy 2026-12-15 05:22) */ 2: ['starts', 'names'], 3: ['loops', 'fills'] };
+const LEARN_LINES = { 0: ['one', 'intro', 'count', 'key'],  /* no Pickup line any more (Andy 2026-12-15 05:22) */ 2: ['starts', 'names', 'loops', 'fills'], 3: ['loops', 'fills'] };  /* Parts holds the fills lines now */
 function quietRow(x, mk) { const T = S.tuning; if (!T || !T.rows || typeof kindOf !== 'function') return false; const k = kindOf(x), r = T.rows.find((q) => q.kind === k && q.marker === mk); return !!(r && r.quiet); }
 function learnSure(rel, k) { const x = typeof trayOf === 'function' ? trayOf(rel) : null; if (!x || x.st !== 'done') return false;
   const tp = (typeof openTopics === 'function' && openTopics(x)) || [];
@@ -27,9 +27,9 @@ function learnSure(rel, k) { const x = typeof trayOf === 'function' ? trayOf(rel
   if (k === 'loops') return true;  // loop1/loop2 are gone (Andy 05:16); part loops are his own, nothing to check
   return false; }
 function learnOpen(rel) { const x = typeof trayOf === 'function' ? trayOf(rel) : null, only3 = !!(x && x.reviewed && (x.fills_open || x.loops_open)); let n = 0;
-  for (const i of only3 ? [3] : [0, 2, 3]) for (const k of LEARN_LINES[i]) if (!learnSure(rel, k)) n++; return n; }
+  for (const k of only3 ? LEARN_LINES[3] : LEARN_LINES[0].concat(LEARN_LINES[2])) if (!learnSure(rel, k)) n++; return n; }
 function learnSureRels(lib) { return trainRows(lib || S.lib || [], 'todo').filter((d) => { const x = trayOf(d.rel); return x && x.st === 'done' && !x.reviewed && learnOpen(d.rel) === 0; }).map((d) => d.rel); }
-function tNext(i) { for (let p = TORDER.indexOf(i) + 1; p < 4; p++) if (!tSkip(TORDER[p])) return TORDER[p]; return null; }
+function tNext(i) { for (let p = TORDER.indexOf(i) + 1; p < TORDER.length; p++) if (!tSkip(TORDER[p])) return TORDER[p]; return null; }
 function tPrev(i) { for (let p = TORDER.indexOf(i) - 1; p >= 0; p--) if (!tSkip(TORDER[p])) return TORDER[p]; return i; }
 const TROWS = [['kick', '1 Kick'], ['snare', '2 Snare'], ['clap', '3 Clap'], ['other', '4 Other'], ['hat', '5 Hat']];  /* saved rows (all kept) */
 /* Andy 07:05-07:13 Dec 15: play the groove in on 1 kick, 2 snare, 3 hats, 4 = the sound on 2 and 4 (named: Clap, or one of the
@@ -59,17 +59,21 @@ function trainRows(lib, sub = S.tsub) {
   const op = {}; for (const d of out) op[d.rel] = learnOpen(d.rel); const sure = (d) => (op[d.rel] ? 0 : 1);
   return out.map((d, i) => [d, i]).sort((a, b) => first(a[0]) - first(b[0]) || sure(a[0]) - sure(b[0]) || op[b[0].rel] - op[a[0].rel] || left(b[0]) - left(a[0]) || lab(a[0]) - lab(b[0]) || a[1] - b[1]).map((x) => x[0]);
 }
-function trainNextAfter(cur) { const rows = trainRows(S.lib || []).map((d) => d.rel).filter((r) => r !== cur); return rows[0] || null; }
+/* Andy 09:15-09:17 Dec 15: Confirm | Learn | Open become ONE list: left-open songs first, then the songs to learn, then the
+   songs passed with Confirm all (dimmer, Bring back). The panel shows the three counts side by side; a count jumps there. */
+function learnAll(lib) { const seen = new Set(), out = []; for (const sub of ['open', 'todo', 'bulk']) for (const d of trainRows(lib, sub)) if (!seen.has(d.rel)) { seen.add(d.rel); out.push(d); } return out; }
+function learnGroup(rel) { const T = (S.train && S.train.songs) || {}; if ((T[rel] || {}).left_open) return 'open'; if (S.bulkSet && S.bulkSet.has(rel)) return 'bulk'; return 'todo'; }
+function trainNextAfter(cur) { const lib = S.lib || [], rows = trainRows(lib, 'open').concat(trainRows(lib, 'todo')).map((d) => d.rel).filter((r) => r !== cur); return rows[0] || null; }
 function kindWords(x) { const o = x && x.opening, f = x && x.feel; return [typeof START_TYPES !== 'undefined' && START_TYPES[o] ? START_TYPES[o] : o, typeof FEELS !== 'undefined' && FEELS[f] ? FEELS[f] : f].filter(Boolean).join(' · ') || 'other'; }
 // the 4 step dots + kind of song replace the Grid..Export columns while training (Andy 23:43)
 function trainCell(x, k) {
   const c = STEPS.indexOf(k), r = trec(x.rel), i = c >= 0 && c < 4 ? TORDER[c] : c;
   if (c >= 0 && c < 4) { const done = r.done[i], cur = S.song === x.rel && S.tstep === i; return `<span class="sc tdot ${done ? 'ok' : ''} ${cur ? 'cur' : ''}" title="${TSTEPS[i][1]}: ${done ? 'done' : 'not yet'}">${done ? '●' : '○'}</span>`; }
-  if (i === 4) { const n = r.done.filter(Boolean).length; return `<span class="sc tkind" title="Trained: ${n} of 4 steps done · ${esc(kindWords(x))}"><span class="ttr"><i style="width:${n * 25}%"></i></span><b>${n}/4</b> ${r.why ? `<span class="twhy">${esc(r.why)}</span> · ` : ''}${esc(kindWords(x))}</span>`; }
+  if (i === 4) { const n = TORDER.filter((j) => r.done[j]).length, N = TORDER.length; return `<span class="sc tkind" title="Trained: ${n} of ${N} steps done · ${esc(kindWords(x))}"><span class="ttr"><i style="width:${Math.round(100 * n / N)}%"></i></span><b>${n}/${N}</b> ${learnGroup(x.rel) === 'open' ? '<span class="tgtag open">open</span> ' : learnGroup(x.rel) === 'bulk' ? '<span class="tgtag">confirm all</span> ' : ''}${r.why ? `<span class="twhy">${esc(r.why)}</span> · ` : ''}${esc(kindWords(x))}</span>`; }
   return '<span class="sc"></span>';
 }
 function trainAfterTray() {
-  const on = trainOn(); document.body.classList.toggle('training', on); if (!on) { $('#trainpanel') && ($('#trainpanel').innerHTML = ''); return; }
+  const on = trainOn(); document.body.classList.toggle('training', on); if (!on) { $('#trainpanel') && ($('#trainpanel').innerHTML = ''); tBar(); return; }
   if (!S.train) { trainLoad().then(() => { S.trayKey = null; renderTray(); }); }
   const T = (S.train && S.train.songs) || {}, nOpen = (S.lib || []).filter((d) => (T[d.rel] || {}).left_open).length, nTodo = trainRows(S.lib || [], 'todo').length;
   // (Andy 2026-12-15 03:34) one Step column now says "Train n/4"; the per-step dot columns are gone
@@ -77,7 +81,9 @@ function trainAfterTray() {
   S.tcounts = [nTodo, nOpen, S.bulkSet ? S.bulkSet.size : 0];  // Andy 00:14: one bar; the To train / Left open switch lives at the top of the panel
   trainPanel();
 }
-document.addEventListener('click', (e) => { const b = e.target.closest('[data-tsub]'); if (b) { S.tsub = b.dataset.tsub; S.lorder = 'answer'; S.lsort = null; S.trayKey = null; renderTray(); return; } /* the picked list sorts to the top of the library */ });
+document.addEventListener('click', (e) => { const j = e.target.closest('[data-tjump]'); if (j) { const g = j.dataset.tjump; S.lorder = 'answer'; S.lsort = null; S.trayKey = null; renderTray();
+    const row = [...document.querySelectorAll('.lrow[data-rel]')].find((r) => learnGroup(r.dataset.rel) === g && (g !== 'todo' || trainRows(S.lib || [], 'todo').some((d) => d.rel === r.dataset.rel))); if (row) { row.scrollIntoView({ block: 'start', behavior: 'smooth' }); row.classList.add('tflash'); setTimeout(() => row.classList.remove('tflash'), 900); } else toast('No songs there.', 1500); return; }
+  const b = e.target.closest('[data-tsub]'); if (b) { S.tsub = b.dataset.tsub; S.lorder = 'answer'; S.lsort = null; S.trayKey = null; renderTray(); return; } /* the picked list sorts to the top of the library */ });
 
 // ---------- the pipeline panel (full height on the right, Andy 23:34-23:35) ----------
 function tpanelEl() { let p = S.tpEl || $('#trainpanel'); if (!p) { S.tpEl = null; p = document.createElement('aside'); p.id = 'trainpanel'; p.setAttribute('aria-label', 'Training'); (($('#proc') && $('#proc').querySelector('.ptslot')) || document.body).appendChild(p); S.tpEl = p; p.addEventListener('click', trainPanelClick); p.addEventListener('change', trainPanelChange); } return p; }
@@ -85,7 +91,7 @@ const fmtT = (t) => (t == null ? 'none' : (+t).toFixed(2) + ' s');
 function tchk(k) { const own = S.tchk && S.tchk[S.song] && S.tchk[S.song][k]; if (own != null) return own;  /* true/false = he clicked the line (Andy 00:35 Dec 15: tick what's already right) */ const e = S.edit || {}, i = S.tstep || 0;  // a line also ticks once its marker was moved
   if (i === 0 && (k === 'one' ? e.drop != null : k === 'pickup' ? e.pickup_time !== undefined : k === 'intro' ? e.intro_time !== undefined : k === 'count' ? !!(e.double || e.half !== undefined || e.meter) : false)) return true;
   if (i === 2 && !!e.parts && (k === 'starts' || k === 'names')) return true;
-  if (i === 3 && (k === 'loops' ? !!e.loops : k === 'fills' ? !!(e.fills || e.fill) : false)) return true;
+  if ((i === 2 || i === 3) && (k === 'loops' ? !!e.loops : k === 'fills' ? !!(e.fills || e.fill) : false)) return true;
   return !!(i === 0 || i === 2 || i === 3) && (LEARN_LINES[i] || []).includes(k) && learnSure(S.song, k); }
 function tpre(k) { const own = S.tchk && S.tchk[S.song] && S.tchk[S.song][k]; return own == null && (LEARN_LINES[S.tstep || 0] || []).includes(k) && learnSure(S.song, k); }
 function ttick(k) { if (!S.song) return; ((S.tchk = S.tchk || {})[S.song] = S.tchk[S.song] || {})[k] = true; trainPanel(); }
@@ -94,8 +100,9 @@ function stepItems(i) {
   if (i === 0) return [['hear', 'Listen through the start'], ['one', `The One · ${fmtT(m.drop != null ? m.drop : dropTime())}${G('drop')}`], ['intro', `Intro · ${introBeat() == null ? 'none' : fmtT(secAt(introBeat()))}${G('intro')}`], 
     ['count', 'Tempo + feel and count right (the bars land on the 1s)'], ['key', `Key · ${esc((S.info && S.info.key) || 'none')}`]];
   if (i === 1) return [['hear', 'Play it in: R = count-in bar, practice pass, then 2 bars record']].concat(DROWS()).concat([['tags', 'Kit + feel']]);
-  if (i === 2) return [['starts', `Part starts · ${partsNow().length} parts`], ['names', 'Part names']];
-  const mk = S.info ? M() : {}; return [...((mk.loops || []).length ? [['loops', `Part loops · ${mk.loops.length}`]] : []), ['fills', `Fills · ${(mk.fills || []).filter((f) => !f.removed).length}`]];
+  const mk = S.info ? M() : {}, fl = [...((mk.loops || []).length ? [['loops', `Part loops · ${mk.loops.length}`]] : []), ['fills', `Fills · ${(mk.fills || []).filter((f) => !f.removed).length}`]];
+  if (i === 2) return (tRegionsOnly() ? [] : [['starts', `Part starts · ${partsNow().length} parts`], ['names', 'Part names']]).concat(fl);
+  return [...((mk.loops || []).length ? [['loops', `Part loops · ${mk.loops.length}`]] : []), ['fills', `Fills · ${(mk.fills || []).filter((f) => !f.removed).length}`]];
 }
 function stepResult(i) { const m = S.info ? M() : {}; if (i === 0) return `The One ${fmtT(m.drop != null ? m.drop : dropTime())}`; if (i === 1) { const t = (S.info && S.info.mark && S.info.mark.drum_tags) || {}; return (S.info && S.info.mark && S.info.mark.no_drums) ? 'No drums' : t.backbeat ? `2 & 4: ${t.backbeat}` : 'groove saved'; } if (i === 2) return `${partsNow().length} parts`; return ''; }
 function drumsPanel() {
@@ -107,34 +114,61 @@ function drumsPanel() {
     <label>Feel<select class="sel" data-tg="feel"><option value="">pick…</option>${opt(L.feel, (g.feel || [])[0])}</select></label>
     <label>Note<input class="sel" data-tg="note" value="${esc(g.note || '')}" placeholder="anything odd about the groove"></label>
     <div class="tbtns"><button class="tb go" data-ta="take" title="Play the groove in: 1 count-in bar, a 2-bar practice pass, then 2 bars recorded (R)">● Record (R)</button><button class="tb" data-ta="loopprev" title="Move the loop a bar earlier">◀ bar</button><button class="tb" data-ta="loopnext" title="Move the loop a bar later">bar ▶</button><button class="tb" data-ta="useguess" title="Copy the app's guess into the rows again (the grid starts with it)">Use guess</button><button class="tb" data-ta="nodrums" title="This song has no drums: skip this step">No drums</button></div>
-    <div class="thint">R plays it in: 1 count-in bar, 2 bars to practise, then 2 bars recorded on 1 kick · 2 snare · 3 hats · 4 the sound on 2 and 4. Hits snap to the grid; your real timing is kept. Fix one hit: click a box (or pick a step, then 1-4) · double-click: accent · drag along a row: paint · Shift+drag: select, right-click for triplets</div></div>`;
+    <div class="tfoot"><span class="tq" tabindex="0" data-tip="R plays it in: 1 count-in bar, 2 bars to practise, then 2 bars recorded on 1 kick · 2 snare · 3 hats · 4 the sound on 2 and 4. Hits snap to the grid; your real timing is kept. Fix one hit: click a box (or pick a step, then 1-4) · double-click: accent · drag along a row: paint · Shift+drag: select, right-click for triplets">?</span><span class="tkeys">How to play it in</span></div></div>`;
 }
-function listSwitch() { const [n, o, c] = S.tcounts || [0, 0, 0]; return `<div class="tlists tline1" role="group" aria-label="Learn lists"><button class="tb ${S.tsub === 'bulk' ? 'on' : ''}" data-tsub="bulk" title="Songs you passed with Confirm all (they didn't teach the app). Bring them back to check one by one.">Confirm ${c}</button><button class="tb ${S.tsub !== 'open' && S.tsub !== 'bulk' ? 'on' : ''}" data-tsub="todo" title="Songs to learn: first of each kind, then the most lines to check; songs the app is sure of at the bottom">Learn ${n}</button><button class="tb ${S.tsub === 'open' ? 'on' : ''}" data-tsub="open" title="Songs you left open (answers kept)">Open ${o}</button></div>${S.tsub === 'bulk' ? `<div class="ptools" style="margin:4px 0 6px"><button class="tb ${c ? 'go' : ''}" id="easyredo" ${c && !(S.job && S.job.running) ? '' : 'disabled'} title="These songs come back (unlocked) into Learn, so you can check them one by one. Undo after.">↺ Bring back ${c} Confirm-all song${c === 1 ? '' : 's'}</button></div>` : ''}`; }
-/* Andy 08:56 Dec 15 (card): one checklist per song that ends with "Set this song" (Confirm leaves the song bar) */
-function setLine(si) { const n = TORDER.length + 1, last = tNext(si) == null;
-  return `<div class="tline"></div><div class="tpipe ${last ? 'next' : 'later'} tset"><button class="tstep ${last ? 'next' : 'later'}" data-ta="confirm" title="Saves everything you set, closes the padlock, teaches the app, opens the next song"><span class="tsn">${n}</span><span class="tsl">Set this song</span><span class="tsr">${last ? 'Enter' : ''}</span></button></div>`; }
+function listSwitch() { const [n, o, c] = S.tcounts || [0, 0, 0], box = (k, v, l, tip) => `<button class="tcnt ${v ? '' : 'zero'}" data-tjump="${k}" title="${tip}"><b>${v}</b><span>${l}</span></button>`;
+  return `<div class="tcnts" role="group" aria-label="Learn list">${box('open', o, 'Left open', 'Songs you left half done (answers kept). They sit at the top of the library. Click to jump there.')}${box('todo', n, 'To learn', 'Songs to learn: first of each kind, then the most lines to check. Click to jump there.')}${box('bulk', c, 'Confirm all', 'Songs you passed with Confirm all (they didn\'t teach the app), at the bottom of the library. Click to jump there.')}</div>${c ? `<div class="tcntx"><button class="tlink" id="easyredo" ${S.job && S.job.running ? 'disabled' : ''} title="These songs come back (unlocked) into Learn, so you can check them one by one. Undo after.">↺ Bring back ${c} Confirm-all song${c === 1 ? '' : 's'}</button></div>` : ''}`; }
+/* Andy 09:02-09:15 Dec 15 (Learn panel grill): one step at a time under a row of big rings joined by a line. Each ring holds
+   the app's score for that step in % (how often it was right on your last answers), names under; done = green ✓, this
+   step = orange, to come = grey. Click a ring to go to that step (the current one opens its score per kind of song).
+   Each checklist line keeps its how-to behind a ? (hover). The step's question and its button (Next / Set this song)
+   sit in the song bar above the waveform. */
+const TQUESTION = { 0: 'Are The One, Intro, tempo and key right?', 2: 'Are the parts and fills right?', 1: 'Is the groove right?' };
+const THINT = {
+  hear: 'Space plays from the play line. [ ] jump to the app\'s guesses, \\ takes one, G hides them.',
+  one: '1 = The One on the play line (the playhead while playing). Right-click the waveform = set The One / Intro there. Drag the flag for your own spot; ⌥← → nudges a little.',
+  intro: '` = Intro part on a highlight or at the play line. Right-click the Intro part > Put the Intro on a 1.',
+  count: 'Click the tempo button in the song bar for the feel grid. ⌘⇧← → lines up the 1 by a beat from the selected flag (none = whole song).',
+  key: 'Click the key button in the song bar to pick another key.',
+  starts: 'Highlight + 2-8 names a part (Verse, Pre, Chorus, Post, Bridge, Instrumental, Break); the number again moves its start. Drag the colour line in the bottom half. S splits at the play line, ⇧Delete joins.',
+  names: 'Double-click a part to pick it, then press its number to rename it. Delete blanks it.',
+  fills: 'F marks a fill on a highlight (or from the play line to the next 1). Pick a fill and press F to re-set it, Delete to remove it.',
+  loops: 'Part loops you made. Pick one to hear it; Delete removes it.',
+  tags: 'Pick the kit and the feel below.',
+};
+const TKEYS = 'Enter = next step · Shift+Enter = back · O = leave open · ⌘Enter = set this song now · [ ] hear the app\'s guesses · \\ take one · G hide / show them';
+function tRing(i, pos, st) {
+  const [rt, of] = typeof pSure === 'function' ? pSure(i) : [0, 0], pct = of ? Math.round(100 * rt / of) : null;
+  const col = st === 'done' ? '#5fbf6a' : st === 'cur' ? '#ffa529' : '#8a8a8a', R = 19, C = 2 * Math.PI * R, l = TSTEPS[i][1];
+  const tip = `${l}: ${of ? `the app was right on ${rt} of your last ${of} answers (${pct}%)` : 'no answers scored yet'}${st === 'cur' ? ' · click for each kind of song' : ' · click to go to this step'}`;
+  return `<button class="tring ${st}" data-tring="${i}" title="${tip}" aria-label="Step ${pos + 1} ${l}${st === 'done' ? ', done' : st === 'cur' ? ', current' : ''}"><svg width="46" height="46" viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="${R}" fill="none" stroke="#444" stroke-width="3"/>${pct ? `<circle cx="23" cy="23" r="${R}" fill="none" stroke="${col}" stroke-width="3" stroke-linecap="round" stroke-dasharray="${(C * pct / 100).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 23 23)"/>` : ''}<text x="23" y="27.5" text-anchor="middle">${pct == null ? '–' : pct + '%'}</text></svg><span class="trn">${st === 'done' ? '✓ ' : ''}${l}</span></button>`; }
+function tRings(si, r) { const steps = TORDER.filter((i) => !tSkip(i)); let h = '';
+  steps.forEach((i, pos) => { const st = r && i === si ? 'cur' : r && r.done[i] ? 'done' : 'later'; if (pos) h += `<span class="trl ${r && r.done[steps[pos - 1]] ? 'ok' : ''}"></span>`; h += tRing(i, pos, st); });
+  const open = r && (S.psOpen || {})[si] && typeof tuneRowsHtml === 'function' && typeof PMARKERS !== 'undefined' && PMARKERS[si];
+  return `<div class="trings">${h}</div>${open ? (S.tuning ? `<div class="tuning psrows">${tuneRowsHtml(si === 2 ? PMARKERS[2].concat('fills') : PMARKERS[si])}</div>` : (loadTuning(), '<div class="trsub">Loading…</div>')) : ''}`; }
+function tLine([k, txt]) { const hint = THINT[k] || (TROWS.some(([q]) => q === k) ? 'Play it in with R, or click a box to fix one hit.' : '');
+  return `<div class="titem ${tchk(k) ? 'ok' : ''} ${tpre(k) ? 'pre' : ''}" data-tk="${k}" role="checkbox" aria-checked="${!!tchk(k)}" title="${tpre(k) ? 'Pre-ticked: the app has been right on songs like this. Untick it to check it yourself.' : 'Click to tick it (already right) or untick it'}"><span class="tbox">${tchk(k) ? '✓' : ''}</span><span class="ttx">${txt}</span>${hint ? `<span class="tq" tabindex="0" data-tip="${esc(hint)}" aria-label="How: ${esc(hint)}">?</span>` : ''}</div>`; }
+// the step's question + Next / Set this song in the song bar (Andy 09:03-09:04 Dec 15)
+function tBar() { const mid = $('#sbmid'); let el = $('#tqbar'); const on = trainOn() && S.song && S.info && S.infoRel === S.song;
+  if (!on) { if (el) el.remove(); return; } if (!mid) return;
+  if (!el) { el = document.createElement('span'); el.id = 'tqbar'; mid.prepend(el); el.addEventListener('click', (e) => { const b = e.target.closest('[data-ta]'); if (!b) return; if (b.dataset.ta === 'next') trainEnter(true); else trainConfirm(); }); }
+  const si = S.tstep || 0, last = tNext(si) == null, q = tRegionsOnly() ? 'Are the fills right?' : (TQUESTION[si] || 'Is this step right?');
+  const h = `<span class="tqq">${q}</span><button class="tb go" data-ta="${last ? 'confirm' : 'next'}" title="${last ? 'Set this song: saves everything you set, closes the padlock, teaches the app, opens the next song (Enter)' : 'Next step (Enter)'}">${last ? 'Set this song' : 'Next'} ↵</button>`;
+  if (el.innerHTML !== h) el.innerHTML = h; }
 function trainPanel() {
-  if (!trainOn()) return; const p = tpanelEl(), rel = S.song, ok = !!(S.info && S.infoRel === rel), r = trec(rel);
-  if (!rel || !ok) { p.innerHTML = `${listSwitch()}<div class="tph"><b>Learn</b></div><div class="thint" style="padding:10px">${rel ? 'Opening ' + esc(rel.split('/').pop().replace(/\.[^.]+$/, '')) + '…' : '<button class="tb go" data-ta="opennext" style="margin:0 0 8px">Open the next song</button><br>'}${rel ? '' : 'Each song goes through Start, Parts and Fills (Drums when the app asks). Lines the app is sure of come pre-ticked. Enter goes to the next step, Shift+Enter back.'}</div><div class="tpipes">${TORDER.map((i, pos) => `<div class="tpipe later"><div class="tstep later"><span class="tsn">${pos + 1}</span><span class="tsl">${TSTEPS[i][1]}</span></div>${typeof pSureBar === 'function' ? `<div class="tsure">${pSureBar(i)}</div>${pSureRows(i)}` : ''}</div>`).join('')}</div>${scoreHtml()}`; return; }
-  const d = (S.lib || []).find((x) => x.rel === rel) || {}, si = S.tstep || 0;
-  const pipe = TORDER.map((i, pos) => { const l = TSTEPS[i][1]; const st = i === si ? 'cur' : r.done[i] ? 'done' : 'later';
-    const head = `<button class="tstep ${st}" data-tstep="${i}" title="${l} (click to jump)"><span class="tsn">${r.done[i] && i !== si ? '✓' : pos + 1}</span><span class="tsl">${l}</span>${st === 'done' ? `<span class="tsr">${esc(stepResult(i))}</span>` : ''}</button>`;
-    const sure = typeof pSureBar === 'function' ? `<div class="tsure">${pSureBar(i)}</div>${pSureRows(i)}` : '';  // how sure the app is at this step (Tuning, unified in: Andy 2026-12-15)
-    if (tSkip(i)) return `<div class="tpipe later skip">${head}</div>`;
-    if (i !== si) return `<div class="tpipe ${st}">${head}${sure}</div>`;
-    const items = stepItems(i).map(([k2, txt]) => `<div class="titem ${tchk(k2) ? 'ok' : ''} ${tpre(k2) ? 'pre' : ''}" data-tk="${k2}" role="checkbox" aria-checked="${!!tchk(k2)}" title="${tpre(k2) ? 'Pre-ticked: the app has been right on songs like this. Untick it to check it yourself.' : 'Click to tick it (already right) or untick it'}"><span class="tbox">${tchk(k2) ? '✓' : ''}</span><span>${txt}</span></div>`).join('');
-    return `<div class="tpipe cur">${head}${sure}<div class="tbodyp">${items}${i === 1 ? drumsPanel() : ''}${i === 0 ? '<div class="thint">1 = The One on the play line · right-click the waveform = set The One / Intro there · drag a marker = your own spot · ⌘⇧← → line up the 1 by a beat from the selected flag (none = whole song) · ⌥← → a little</div>' : ''}${i === 2 ? '<div class="thint">\` Intro · 1 The One · 2-8 Verse, Pre, Chorus, Post, Bridge, Instrumental, Break (on a highlight or at the play line) · S splits the part there · drag a start · Delete blanks a part · ⇧Delete removes it (joins the part before)</div><div class="tbtns"><button class="tb" data-ta="jointiny" title="Join every part shorter than 2 bars into the part before (⌘Z undoes)">Join tiny parts</button></div>' : ''}${tNext(i) == null ? '<div class="tbtns"><button class="tb go" data-ta="confirm" title="Set this song: saves everything you set, closes the padlock, teaches the app, opens the next song (Enter)">Set this song ↵</button><button class="tb" data-ta="leave" title="Keep your answers and come back later (Left open list)">Leave open</button></div>' : `<div class="tbtns"><button class="tb go" data-ta="next" title="Next step (Enter)">Next step ↵</button></div>`}</div></div>`; }).join('<div class="tline"></div>');
-  p.innerHTML = `<div class="tph"><div class="tphk" title="${esc(d.name || rel)}">${listSwitch()}</div></div>
-    <div class="tpipes">${pipe}${setLine(si)}</div>
-    <div class="thint tgl">[ ] hear the app's guesses (dashed) · \\ take one · G ${S.tguessHide ? 'shows' : 'hides'} them · Enter next step · Shift+Enter back · O leave open · ⌘Enter set this song now · right-click the waveform = set The One / Intro</div>${scoreHtml()}`;
+  if (!trainOn()) { tBar(); return; } const p = tpanelEl(), rel = S.song, ok = !!(S.info && S.infoRel === rel), r = trec(rel); tBar();
+  if (!rel || !ok) { p.innerHTML = `<div class="tph">${listSwitch()}</div>${tRings(null, null)}<div class="thint tempty">${rel ? 'Opening ' + esc(rel.split('/').pop().replace(/\.[^.]+$/, '')) + '…' : '<button class="tb go" data-ta="opennext">Open the next song</button>'}</div>`; return; }
+  const si = S.tstep || 0;
+  const body = `${stepItems(si).map(tLine).join('')}${si === 1 ? drumsPanel() : ''}${si === 2 && !tRegionsOnly() ? '<div class="tbtns"><button class="tb" data-ta="jointiny" title="Join every part shorter than 2 bars into the part before (⌘Z undoes)">Join tiny parts</button></div>' : ''}`;
+  p.innerHTML = `<div class="tph">${listSwitch()}</div>${tRings(si, r)}<div class="tbodyp">${body}</div>
+    <div class="tfoot"><button class="tlink" data-ta="leave" title="Keep your answers and come back later (O)">Leave open</button><span class="tq" tabindex="0" data-tip="${esc(TKEYS)}" aria-label="Keys: ${esc(TKEYS)}">?</span><span class="tkeys">Keys</span></div>`;
 }
-function scoreHtml() { const sc = (S.train && S.train.score) || {}, row = (k, l) => { const v = sc[k] || [0, 0]; return `<div class="tsrow"><span>${l}</span><span class="tsbar"><i style="width:${v[1] ? Math.round(100 * v[0] / v[1]) : 0}%"></i></span><span>${v[1] ? `${v[0]}/${v[1]}` : '–'}</span></div>`; };
-  return `<div class="tscore" title="The app's own guess vs your answer, on the songs you finished in training. Updates on every Confirm."><div class="cap">Score · app vs you</div>${row('one', 'The One')}${row('intro', 'Intro')}${row('pickup', 'Pickup')}${row('parts', 'Parts')}${row('drums', 'Drums')}</div>`; }
 async function trainPanelClick(e) {
   const ps = e.target.closest('[data-psure]'); if (ps) { const i = ps.dataset.psure; S.psOpen = Object.assign({}, S.psOpen, { [i]: !(S.psOpen || {})[i] }); if (!S.tuning && typeof loadTuning === 'function') loadTuning(); return trainPanel(); }
   if (e.target.closest('.tuning')) { await tuneClick(e); return trainPanel(); }
   const ck = e.target.closest('[data-tk]'); if (ck) { const k = ck.dataset.tk, v = !tchk(k); ((S.tchk = S.tchk || {})[S.song] = S.tchk[S.song] || {})[k] = v; return trainPanel(); }
   const s = e.target.closest('[data-tstep]'); if (s) return trainGo(+s.dataset.tstep);
+  const rg = e.target.closest('[data-tring]'); if (rg) { const i = +rg.dataset.tring; if (!S.song || !S.info) return; if (i === (S.tstep || 0)) { S.psOpen = Object.assign({}, S.psOpen, { [i]: !(S.psOpen || {})[i] }); if (!S.tuning && typeof loadTuning === 'function') loadTuning(); return trainPanel(); } return trainGo(i); }
   const a = e.target.closest('[data-ta]'); if (!a) return; const k = a.dataset.ta, g = S.tgroove;
   if (k === 'opennext') { const nx = trainNextAfter(null); if (nx) openSong(nx, false, true); else toast('No songs to learn in this folder.', 3000); return; }
   if (k === 'jointiny') return tJoinTiny();
@@ -151,7 +185,7 @@ function trainPanelChange(e) { const t = e.target.closest('[data-tg]'); if (!t) 
 
 // ---------- steps ----------
 async function trainGo(i) {
-  if (!S.song || !S.info) return; i = Math.max(0, Math.min(3, i)); if (S.tstep === 1 && i !== 1) await saveGroove();
+  if (!S.song || !S.info) return; i = Math.max(0, Math.min(3, i)); if (i === 3) i = 2; if (S.tstep === 1 && i !== 1) await saveGroove();
   S.tstep = i; trecSet(S.song, { step: i }); api('/api/train/step', { rel: S.song, step: i }).catch(() => {}); S.selRange = null;
   if (i === 1 && typeof S.info.stems !== 'undefined' && S.stemAudio && S.stemAudio.drm) { S.clip = 'drm'; renderStemCol(); if (!S.click) toggleClick(); }  // Drums: the drum stem with the click (my pick)
   else if (S.clip === 'drm' && i !== 1) { S.clip = 'ful'; renderStemCol(); }
@@ -176,11 +210,11 @@ async function trainEnter(btn) { if (!S.song) return; const i = S.tstep || 0;
   if (tNext(i) == null) { if (btn) { trainPanel(); return toast('That was the last step. Press Confirm when you\'re happy.', 2500); } return trainConfirm(); }
   if (i === 1) { if (!(await saveGroove())) return; }
   /* Andy 07:44 Dec 15: Enter saves this step's edits on the song (not a Confirm: no padlock, no scoring) */ if (S.dirty && !isLocked()) { const rel = S.song; if (!(await saveSong(true, false, false, true))) return; if (S.song !== rel) return; toast('Saved', 700); }
-  const r = trec(S.song); r.done[i] = true; trecSet(S.song, { done: r.done }); const n = tNext(i); if (tSkip(1)) r.done[1] = true; api('/api/train/step', { rel: S.song, step: i, done: true, at: n }).catch(() => {});
+  const r = trec(S.song); r.done[i] = true; if (i === 2) r.done[3] = true; trecSet(S.song, { done: r.done }); const n = tNext(i); if (tSkip(1)) r.done[1] = true; api('/api/train/step', { rel: S.song, step: i, done: true, at: n }).catch(() => {});
   trainGo(n);
 }
 async function trainConfirm() { const rel = S.song; if (!rel) return; if (S.tstep === 1) await saveGroove();
-  S.tLoopsDone = trec(rel).done[3] || S.tstep === 3 ? rel : null;  // Loops + fills was looked at: Confirm checks them too
+  S.tLoopsDone = trec(rel).done[3] || trec(rel).done[2] || S.tstep === 2 || S.tstep === 3 ? rel : null;  // Loops + fills was looked at: Confirm checks them too
   try { const x = await api('/api/train/finish', { rel, how: 'confirm' }); trecSet(rel, x); } catch (y) { return toast(y.message); }
   S.trainConfirming = rel; const b = $('#nextbtn'); if (b) b.click(); setTimeout(() => trainLoad().then(() => { S.trayKey = null; renderTray(); }), 1500);
 }
@@ -408,7 +442,7 @@ function trainInit() {
 async function trainOpened(rel) {
   for (let i = 0; i < 100 && !(S.song === rel && S.info && S.infoRel === rel && S.full); i++) await new Promise((r) => setTimeout(r, 100));
   if (S.song !== rel || !S.info) return; if (!S.train) await trainLoad();
-  S.tstep = trec(rel).step || 0; if (tSkip(S.tstep)) S.tstep = TORDER.find((j) => !tSkip(j)) ?? 0; S.tRedoSig = null; await tLoadGuess(rel); if (S.song !== rel) return; tPrepGroove(rel); tDrumGuess(); tNeedDrums(rel); S.tRedoSig = tSig();
+  S.tstep = trec(rel).step || 0; if (S.tstep === 3) S.tstep = 2; if (tSkip(S.tstep)) S.tstep = TORDER.find((j) => !tSkip(j)) ?? 0; S.tRedoSig = null; await tLoadGuess(rel); if (S.song !== rel) return; tPrepGroove(rel); tDrumGuess(); tNeedDrums(rel); S.tRedoSig = tSig();
   const lab = (S.tg && S.tg.lab && S.tg.lab.one) || null; // (Dec 15: only on a song he hasn't answered: Drift's old pick kept replacing his One) an imported lab pick (Andy 23:25) is already placed: one Enter keeps it
   if (lab && !isLocked() && !trec(rel).done[0] && !(S.info.mark || {}).confirmed && !(S.info.mark || {}).reviewed_at && Math.abs(lab.t - ((S.info.mark || {}).drop ?? dropTime())) > 0.05 && !(S.edit && S.edit.drop != null)) { S.edit.drop = +lab.t; S.edit.regrid = true; S.dirty = true; S.cursor = null; await autoGrid(); S.sel = 'drop'; toast(`Your lab pick for The One is placed (${lab.t.toFixed(2)} s). Enter keeps it.`, 4000); }
   trainGo(S.tstep);

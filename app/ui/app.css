@@ -433,3 +433,28 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 /* Andy 08:56 Dec 15 (card): the song's checklist ends with "Set this song"; Confirm leaves the song bar (padlock, ⌘Enter and Push Select still set the song) */
 #songbar #nextbtn,#songbar #nextbtn.on{display:none!important}
 .tpipe.tset .tstep{cursor:pointer}.tpipe.tset.next .tsn{background:#ffa529;color:#111;border-color:#ffa529}.tpipe.tset.next .tsl{color:#ffa529;font-weight:700}
+/* Learn panel (Andy 09:02-09:15 Dec 15): rings with the score in %, one step at a time, hints behind ?, question in the song bar */
+.trings{display:flex;align-items:flex-start;padding:6px 2px 2px}
+.tring{display:flex;flex-direction:column;align-items:center;gap:4px;border:0;background:transparent;padding:0;cursor:pointer;flex:0 0 64px;color:#8a8a8a}
+.tring svg text{font:13px -apple-system,Helvetica,Arial,sans-serif;fill:#aaa}.tring.cur svg text{fill:#eee}
+.tring .trn{font-size:12px}.tring.done .trn{color:#5fbf6a}.tring.cur .trn{color:#ffa529}
+.tring:hover svg circle:first-child{stroke:#5a5a5a}.tring:focus-visible{outline:1px solid #ffa529;outline-offset:2px;border-radius:6px}
+.trl{flex:1;height:2px;background:#444;margin-top:22px;min-width:12px}.trl.ok{background:#5fbf6a}
+#trainpanel .tbodyp{padding:10px 2px 4px;gap:2px}
+#trainpanel .titem{align-items:center;min-height:30px;font-size:13px;color:#ddd;padding:0 4px;gap:9px}
+#trainpanel .titem.ok{color:#9a9a9a}#trainpanel .titem .tbox{transform:none;flex-basis:14px;height:14px}
+.ttx{flex:1;min-width:0}
+.tq{position:relative;flex:0 0 16px;height:16px;border-radius:50%;border:1px solid #666;color:#999;font-size:10px;display:inline-flex;align-items:center;justify-content:center;cursor:help}
+.tq:hover,.tq:focus{border-color:#bbb;color:#eee;outline:0}
+.tq:hover::after,.tq:focus::after{content:attr(data-tip);position:absolute;right:0;top:20px;z-index:30;width:230px;background:#111;border:1px solid #555;border-radius:4px;padding:6px 8px;color:#ccc;font-size:11px;line-height:1.4;white-space:normal;text-align:left;box-shadow:0 4px 12px rgba(0,0,0,.5)}
+.tfoot{display:flex;align-items:center;gap:8px;margin-top:6px;color:#888;font-size:11px}.tfoot .tq::after{left:0;right:auto;top:auto;bottom:20px}
+.tlink{border:0;background:transparent;color:#aaa;padding:0;font-size:12px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}.tlink:hover{color:#eee}
+.tempty{padding:10px 2px}
+#tqbar{display:inline-flex;align-items:center;gap:10px;margin-right:6px}.tqq{color:#eee;font-size:13px;white-space:nowrap}
+#tqbar .tb.go{background:#ffa529;color:#111;border-color:#ffa529;font-weight:600}
+/* one Learn list (Andy 09:17 Dec 15): three counts side by side */
+.tcnts{display:flex;gap:3px}.tcnt{flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 0 5px;background:#323232;border:0;border-radius:4px;color:#9a9a9a;font-size:11px;cursor:pointer}
+.tcnt b{font-size:17px;font-weight:400;color:#eee}.tcnt.zero b{color:#777}.tcnt:hover{background:#3a3a3a}.tcnt:focus-visible{outline:1px solid #ffa529}
+.tcntx{text-align:right;margin-top:3px}
+.tgtag{font-size:10px;padding:0 6px;border-radius:8px;background:#333;color:#999}.tgtag.open{background:#3a3326;color:#ffa529}
+.lrow.tflash{background:#3a3326!important;transition:background .3s}

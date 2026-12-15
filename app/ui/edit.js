@@ -256,7 +256,7 @@ document.addEventListener('click', async (e) => {
   if (!e.target.closest('#easyredo')) return;
   try { const d = await api('/api/easy-redo', { prefix: qPrefix(), dry: true }); if (!d.n) return toast('No Confirm-all songs to bring back in this folder.');
     if (!confirm(`Bring ${d.n} song${d.n === 1 ? '' : 's'} you passed with Confirm all back into Learn?\n\nThey get unlocked so you can check them one by one. Nothing on them changes until you Confirm, and you can undo this.`)) return;
-    const r = await api('/api/easy-redo', { prefix: qPrefix() }); S.trayKey = null; S.bulkFor = null; S.tsub = 'todo';
+    const r = await api('/api/easy-redo', { prefix: qPrefix() }); S.trayKey = null; S.bulkFor = null;
     const t = $('#toast'); t.innerHTML = `${r.n} song${r.n === 1 ? '' : 's'} back in Learn. <button class="tb" id="redoundo">Undo</button>`; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => (t.style.display = 'none'), 12000);
     $('#redoundo').onclick = async () => { try { const u = await api('/api/easy-redo', { undo: r.stamp }); toast(`Put ${u.n} back as confirmed.`); S.trayKey = null; S.bulkFor = null; await refreshTray(); } catch (y) { toast(y.message); } };
     await refreshTray(); } catch (x) { toast(x.message, 6000); }

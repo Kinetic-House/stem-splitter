@@ -104,7 +104,7 @@ const pileWhy = (x) => oneTxt((x.pile_why && x.pile_why.length ? x.pile_why : x.
 // Andy 04:37 (tapped): each step's own order, the songs most useful to check or learn on top. A column sort is only a view;
 // clicking the step again puts this order back, and "next song" after a Confirm follows it.
 function stepOrder(k, rows, lib) {
-  if (k === 'answer' && typeof trainRows === 'function') { const t = trainRows(lib, ['open', 'bulk'].includes(S.tsub) ? S.tsub : 'todo'), ts = new Set(t.map((d) => d.rel)); return t.concat(rows.filter((d) => !ts.has(d.rel))); }
+  if (k === 'answer' && typeof trainRows === 'function') { const t = typeof learnAll === 'function' ? learnAll(lib) : trainRows(lib, 'todo'),  /* one list: open, to learn, Confirm all (Andy 09:17 Dec 15) */ ts = new Set(t.map((d) => d.rel)); return t.concat(rows.filter((d) => !ts.has(d.rel))); }
   if (k === 'listen') { const by = {}, out = []; for (const d of rows) { const f = d.rel.split('/').slice(0, -1).join('/'); (by[f] = by[f] || []).push(d); }  // the kind of song isn't known before listening:
     const fs = Object.values(by); for (let i = 0; out.length < rows.length; i++) for (const a of fs) if (a[i]) out.push(a[i]); return out; }  // take turns across subfolders so every genre gets heard early
   if (k === 'ready') return rows.map((d, i) => [d, i]).sort((a, b) => ((trayOf(a[0].rel) || {}).reviewed_at || 0) - ((trayOf(b[0].rel) || {}).reviewed_at || 0) || a[1] - b[1]).map((p) => p[0]);  // oldest confirmed first
