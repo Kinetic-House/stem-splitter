@@ -17,7 +17,10 @@ S.tab = ['home', 'learn', 'export'].includes(localStorage.getItem('stemapp.tab')
 S.batch = (() => { try { return JSON.parse(localStorage.getItem('stemapp.batch') || '[]'); } catch (x) { return []; } })();
 S.batchAll = localStorage.getItem('stemapp.batchAll') === '1';
 const homeRel = () => ((S.watch || {}).home || '');
-const saveBatch = () => localStorage.setItem('stemapp.batch', JSON.stringify(S.batch));
+const saveBatch = () => { localStorage.setItem('stemapp.batch', JSON.stringify(S.batch)); api('/api/export-batch', { rels: S.batch }).catch(() => {}); };  // kept on the server too, so any window has it (Andy 18:45)
+function batchLoad() { api('/api/export-batch', {}).then((r) => { const srv = (r && r.rels) || [];
+  if (!srv.length && S.batch.length) return saveBatch();  // the batch from before it lived on the server moves up once
+  if (JSON.stringify(srv) !== JSON.stringify(S.batch)) { S.batch = srv; localStorage.setItem('stemapp.batch', JSON.stringify(srv)); S.namesKey = null; shellRender(true); } }).catch(() => {}); }
 const isFinished = (rel) => { const x = trayOf(rel); return !!(x && (x.exported || stepKeyOf(rel) === 'ready')); };
 const shortName = (rel) => String(rel || '').split('/').pop().replace(/\.(flac|wav)$/i, '').replace(/ \(ful\)$/, '').replace(/ - [A-G][#b]?m?$/, '').replace(/ - /, ' – ');
 const ICON = {
@@ -52,6 +55,7 @@ function shellInit() {
   bp.addEventListener('dragover', (e) => { if (S.tab === 'export' && e.target.closest('#xbatch')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; const z = e.target.closest('#xbatch'); z.classList.add('over'); } });
   bp.addEventListener('dragleave', (e) => { const z = e.target.closest && e.target.closest('#xbatch'); if (z && !z.contains(e.relatedTarget)) z.classList.remove('over'); });
   bp.addEventListener('drop', batchDrop);
+  batchLoad(); addEventListener('focus', batchLoad);
   bp.addEventListener('change', (e) => { if (e.target.id === 'xall') { S.batchAll = e.target.checked; localStorage.setItem('stemapp.batchAll', S.batchAll ? '1' : '0'); shellRender(true); } });
   bp.addEventListener('dblclick', (e) => { const r = e.target.closest('[data-brel]'); if (r) openInLearn(r.dataset.brel); });
   // the old left panel stays alive but hidden, open on its step, so Learn's questions and Export's settings work
@@ -67,7 +71,7 @@ function wrapHooks() {
     // Learn always has a song open (its list is locked while learning): the first one to learn, once the list is in
     if (S.tab === 'learn' && !S.song && !S.libLoading && (S.lib || []).length && S.autoOpenFor !== S.folder) { S.autoOpenFor = S.folder; const first = S.stepTop || (typeof trainNextAfter === 'function' && trainNextAfter(null)) || listRels().find((r) => stepKeyOf(r) === 'answer'); if (first) setTimeout(() => { if (!S.song) { setLibSel(first); openSong(first, false, true); } }, 0); } } catch (x) { console.error(x); } return r; };
   const rtr = renderTree; renderTree = function () { const r = rtr.apply(this, arguments); try { crumbsHome(); } catch (x) { console.error(x); } return r; };
-  const bt = buildTrack; buildTrack = function () { const r = bt.apply(this, arguments); try { songBarShape(); } catch (x) { console.error(x); } return r; };
+  const bt = buildTrack; buildTrack = function () { const r = bt.apply(this, arguments); try { songBarShape(); if (S.tab === 'learn') setTimeout(() => { if (!$('#rlhint') && typeof rlHint === 'function') rlHint(null); }, 300); } catch (x) { console.error(x); } return r; };  // a rebuilt waveform takes the done note with it
   const uh = updateHdr; updateHdr = function () { const r = uh.apply(this, arguments); try { placeStat(); } catch (x) { console.error(x); } return r; };
   if (typeof draw === 'function') { const dr = draw; draw = function () { const r = dr.apply(this, arguments); try { bubblePlace(); } catch (x) { /* no song yet */ } return r; }; }
   // picking a row in Home/Export doesn't load the song into Learn's waveform (only a double-click opens it there)
@@ -75,10 +79,16 @@ function wrapHooks() {
   // Esc in Learn used to fold over to the Folders panel: now it goes Home
   const sc = setCorner; setCorner = function (k) { const r = sc.apply(this, arguments); if (k === 'folders' && S.tab === 'learn') setTimeout(() => setTab('home'), 0); return r; };
   const pr = procRender; procRender = function () { const r = pr.apply(this, arguments); if (S.scores && !S.lhist) shellRender(true); else procIntoPanel(); return r; };
+  // the old status line along the bottom shows only while a scan or export runs (or stopped with an error); Log and
+  // Undo rename moved into Home's Problems and the Export batch (Andy 18:45)
+  const rj = renderJob; renderJob = function () { const r = rj.apply(this, arguments); const j = S.job || {}; document.body.classList.toggle('jobon', !!(j.running || j.error || j.refix)); return r; };
+  // the bar's ▶ ■ follow a preview started anywhere (a row's ▶ too)
+  if (typeof pvMark === 'function') { const pm = pvMark; pvMark = function () { const r = pm.apply(this, arguments); try { if (S.tab !== 'learn') shellRender(); } catch (x) { console.error(x); } return r; }; }
   // the sliders no longer move into the song bar
   pvlvPark = function () {}; pvlvHome = function () {};
   // Learn's question: a bubble pointing at what it asks about (Andy 17:24-17:25), not a strip above the song bar
   rlHint = function (h) { let el = $('#rlhint'); const ww = $('#wavewrap');
+    if (!h && ww && S.tab === 'learn' && learnAllDone()) h = DONE_H;  // nothing left to learn here: say so (Andy 18:45)
     if (!h || !ww || S.tab !== 'learn') { if (el) el.remove(); const pin = $('#rlpin'); if (pin) pin.remove(); return; }
     if (!el || el.parentElement !== ww) { if (el) el.remove(); el = document.createElement('div'); el.id = 'rlhint'; el.className = 'bubble'; ww.append(el); }
     if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = bubbleHtml(h); } bubblePlace(); };
@@ -180,7 +190,7 @@ function ubarHtml() {  // Home / Export: the picked song
   const lock = rel ? `<span class="ulock" title="${d && d.locked ? 'Set (padlock closed)' : 'Not set yet'}">${typeof lockSvg === 'function' ? lockSvg(!!(d && d.locked)) : ''}</span>` : '';
   const feel = x && x.feel ? (FEELS[x.feel] || x.feel) : '';
   return `<span class="sbside left">${lock}<span class="nm">${rel ? esc(shortName(rel)) : `<span class="mut">${S.tab === 'home' ? 'Pick a finished song to listen' : 'Pick a song in the batch to listen'}</span>`}</span></span>
-    <span id="umid"><button class="tp ${S.pv ? 'on' : ''}" data-sh="play" aria-label="Play" title="Play (Space)" ${rel ? '' : 'disabled'}>${ICON.play}</button><button class="tp" data-sh="stop" aria-label="Stop" title="Stop (Space)">${ICON.stop}</button>${d && d.key ? `<span class="tb q">${esc(d.key)}</span>` : ''}${d && d.bpm ? `<span class="tb q">${esc(String(Math.round(+d.bpm * 10) / 10))}${feel ? ' · ' + esc(feel) : ''}</span>` : ''}</span>`;
+    <span id="umid"><button class="tp ${S.pv ? 'on' : ''}" data-sh="play" aria-label="Play" title="Play (Space)" ${rel ? '' : 'disabled'}>${ICON.play}</button><button class="tp" data-sh="stop" aria-label="Stop" title="Stop (Space)" ${S.pv ? '' : 'disabled'}>${ICON.stop}</button>${d && d.key ? `<span class="tb q">${esc(d.key)}</span>` : ''}${d && d.bpm ? `<span class="tb q">${esc(String(Math.round(+d.bpm * 10) / 10))}${feel ? ' · ' + esc(feel) : ''}</span>` : ''}</span>`;
 }
 function shellRender(force) {
   if (!$('#topbar')) return; if (S.scores && !S.lhist) S.scores = false;  // ‹ Learn in the scoreboard goes back to the waveform
@@ -196,7 +206,8 @@ function shellRender(force) {
     const bad = b.querySelector('.tbad'), n = k === 'home' ? c.prob : 0; bad.textContent = n || ''; bad.title = n ? `${n} problem${n === 1 ? '' : 's'}` : ''; }
   // status
   const sh = statHtml(); if (S.tstatEl.innerHTML !== sh) S.tstatEl.innerHTML = sh; placeStat();
-  if (S.tab === 'learn' && !S.scores) return;
+  if (S.tab === 'learn' && !S.scores && !S.song) { const em = $('#track > .empty'); if (em) { const dn = learnAllDone(), h = dn ? `<div id="ldone">${doneHtml()}</div>` : 'Click a song in the library to see its waveform.'; if (em.dataset.h !== h) { em.dataset.h = h; em.innerHTML = h; } } }
+  if (S.tab === 'learn' && !S.scores) { const hn = $('#rlhint'); if ((!hn || hn.dataset.h === DONE_H) && typeof rlHint === 'function') rlHint(null); return; }
   const ub = $('#ubar'); if (S.tab !== 'learn') { const uh = ubarHtml(); if (ub.dataset.h !== uh) { ub.dataset.h = uh; [...ub.childNodes].forEach((n) => { if (n !== S.tstatEl) n.remove(); }); ub.insertAdjacentHTML('afterbegin', uh); } placeStat(); }
   const body = S.tab === 'home' ? homeHtml() : S.tab === 'export' ? exportHtml() : scoresHtml();
   const bb = $('#bbody'); if (!force && bb.dataset.h === body) return procIntoPanel(); bb.dataset.h = body;
@@ -227,7 +238,7 @@ function homeHtml() {
   const g = { failed: [], damaged: [], nobeat: [] }; for (const d of S.lib || []) { const x = trayOf(d.rel), s = songState(x); if (g[s]) g[s].push(d.rel); }
   const run = S.job && S.job.running, N = g.failed.length + g.damaged.length + g.nobeat.length;
   const grp = (k, title, btn, tip) => !g[k].length ? '' : `<div class="pgrp"><div class="pgh"><b>${title} · ${g[k].length}</b>${btn}</div>${g[k].slice(0, 8).map((r) => `<div class="pgs" data-brel="${esc(r)}" title="Double-click: open in Learn">${esc(shortName(r))}</div>`).join('')}${g[k].length > 8 ? `<div class="pgs mut">+${g[k].length - 8} more</div>` : ''}</div>`;
-  const col2 = `<div class="ch bad"><span>Problems${N ? ' ' + N : ''}</span></div>${N ? grp('failed', 'Scan crashed', `<button class="tb" data-sh="retry" ${run ? 'disabled' : ''} title="Scan these songs again">Scan again</button>`)
+  const col2 = `<div class="ch bad"><span>Problems${N ? ' ' + N : ''}</span><button class="tlink" data-sh="log" title="What the last scan or export did, line by line">Scan log</button></div>${N ? grp('failed', 'Scan crashed', `<button class="tb" data-sh="retry" ${run ? 'disabled' : ''} title="Scan these songs again">Scan again</button>`)
     + grp('damaged', 'Damaged file', `<span><button class="tb" data-sh="reveal" title="Show the first one in Finder">Show in Finder</button> <button class="tb" data-sh="damaged" title="A list of the damaged files to find fresh copies of">List</button></span>`)
     + grp('nobeat', 'No steady beat', `<button class="tb" data-sh="nobeat" title="Open the first one in Learn to check it">Check in Learn</button>`) : '<div class="hnote">No problems here.</div>'}`;
   const sec = [['beat', 'Finding The One', 'the beat finder and what it learned'], ['grid', 'Grid', 'tempo, warp markers, drift'], ['clips', 'Clips', 'where clips start, launch'], ['stems', 'Stems', 'splitting and silent stems'], ['names', 'Names', 'how files are named'], ['folders', 'App-wide', `${(S.settings || {}).par || 2} songs at once, watching`]];
@@ -252,13 +263,13 @@ function batchNames() {  // what each file will be called (the drum stem's name,
   api('/api/export/preview', { rels, answers: xpAnswers(), per_song: true }).then((r) => { S.names = r.names || {}; shellRender(true); }).catch(() => { S.names = {}; }); }
 function nameOf(rel) { const n = (S.names || {})[rel]; return n ? String(n).split('/').pop() : ''; }
 function exportHtml() {
-  batchNames(); const b = batchView(), conf = exportRels().length;
+  batchNames(); const b = batchView(), conf = exportRels().length, done = counts().ex;
   const ST = { ready: ['ready', 'ok'], unchecked: ['not checked', 'need'], exported: ['exported', 'mut'] };
   const rows = b.map((x) => `<div class="xbrow ${S.ubarRel === x.rel ? 'cur' : ''}" data-brel="${esc(x.rel)}" title="Click to listen · double-click: open in Learn"><span class="nm">${esc(shortName(x.rel))}</span><span class="${ST[x.st][1]}">${ST[x.st][0]}</span><span class="fn">${x.st === 'unchecked' && !S.batchAll ? '–' : esc(nameOf(x.rel) || '…')}</span><button class="xbx" data-xrm="${esc(x.rel)}" aria-label="Take out of the batch" title="Take out of the batch">✕</button></div>`).join('');
   const left = `<div class="ch"><span>Batch · ${b.length} song${b.length === 1 ? '' : 's'}</span><label class="xall"><input type="checkbox" id="xall" ${S.batchAll ? 'checked' : ''}> Export unchecked too</label></div>
     ${b.length ? `<div class="xbrow xbh"><span>Song</span><span>Status</span><span>Files will be named</span><span></span></div>${rows}` : ''}
-    <div id="xbatch" class="${b.length ? 'more' : 'empty'}">${b.length ? 'Drag more songs here' : `<b>Drag songs here from the list</b><span>${conf} confirmed in this folder${conf ? ` · <button class="tlink" data-sh="addall">Add all ${conf}</button>` : ''}</span>`}</div>
-    ${b.length ? '<button class="tlink" data-sh="clear">Empty the batch</button>' : ''}`;
+    <div id="xbatch" class="${b.length ? 'more' : 'empty'}">${b.length ? 'Drag more songs here' : `<b>Drag songs here from the list</b><span>${conf ? `${conf} confirmed, not exported yet · <button class="tlink" data-sh="addall">Add all ${conf}</button>` : 'Every confirmed song here is exported'}${done ? ` · ${done} already exported` : ''}</span>`}</div>
+    <div class="xlinks">${b.length ? '<button class="tlink" data-sh="clear">Empty the batch</button>' : ''}${done ? '<button class="tlink" data-sh="undoexp" title="Put the last export\'s file names back: stems, .asd and (ful)">Undo the last export\'s names</button>' : ''}</div>`;
   return `<div class="cols2"><div class="col xleft">${left}</div><div class="col xright"><div class="ch"><span>Export settings</span></div><div class="procslot"></div></div></div>`;
 }
 // ---------- Learn: scores (Scores ▸ swaps the waveform for the scoreboard) ----------
@@ -272,7 +283,7 @@ async function panelClick(e) {
   const br = e.target.closest('.xbrow[data-brel]'); if (br && !e.target.closest('button')) { S.ubarRel = br.dataset.brel; return shellRender(true); }
   const b = e.target.closest('[data-sh]'); if (b) return shAct(b.dataset.sh);
 }
-document.addEventListener('click', (e) => { const b = e.target.closest('#tstat [data-sh]'); if (b) { e.stopPropagation(); shAct(b.dataset.sh); } }, true);
+document.addEventListener('click', (e) => { const b = e.target.closest('#tstat [data-sh], #rlhint [data-sh], #ldone [data-sh]'); if (b) { e.stopPropagation(); shAct(b.dataset.sh); } }, true);
 async function shAct(k) {
   const run = S.job && S.job.running;
   if (k === 'play') { const rel = (S.pv && S.pv.rel) || S.ubarRel; if (rel) return pvPlay(rel, 'ful'); return; }
@@ -290,6 +301,11 @@ async function shAct(k) {
     catch (x) { return toast(x.message, 5000); } }
   if (k === 'retry') { const rels = (S.lib || []).map((d) => d.rel).filter((r) => songState(trayOf(r)) === 'failed').filter(startable); if (!rels.length) return toast('Nothing to scan again.', 2000); S.startList = rels; S.drop = null; return ask('start'); }
   if (k === 'reveal') { const r = (S.lib || []).map((d) => d.rel).find((x) => songState(trayOf(x)) === 'damaged'); if (!r) return; try { await api('/api/reveal', { rel: r }); } catch (x) { toast(x.message, 4000); } return; }
+  if (k === 'toexport') return setTab('export');
+  if (k === 'tohome') return setTab('home');
+  if (k === 'log') { const l = $('#log'); l.style.display = l.style.display === 'block' ? 'none' : 'block'; l.scrollTop = 1e9; return; }
+  if (k === 'undoexp') { if (run) return toast('Wait for the run to finish first.', 2500); if (!confirm('Put the last export\'s file names back? (Stems, .asd and the (ful) names go back to how they were before it.)')) return;
+    try { const r = await api('/api/undo-export', {}); toast(`Put back ${r.restored} names.`, 3000); } catch (x) { toast(x.message, 5000); } return refreshTray(); }
   if (k === 'damaged') { location.href = '/api/damaged.csv'; return; }
   if (k === 'nobeat') { const r = (S.lib || []).map((d) => d.rel).find((x) => songState(trayOf(x)) === 'nobeat'); if (r) openInLearn(r); return; }
 }
@@ -298,11 +314,23 @@ addEventListener('keydown', (e) => { if (e.key !== ' ' || S.tab === 'learn' || e
   e.preventDefault(); e.stopImmediatePropagation(); if (S.pv) { pvStop(); shellRender(true); } else shAct('play'); }, true);
 
 // ---------- Learn's bubble ----------
+const DONE_H = '<span class="rldone"></span>';
+function learnAllDone() { if (typeof trainRows !== 'function' || !(S.lib || []).length || S.libLoading) return false;
+  if (S.song && !isLocked() && typeof railsOn === 'function' && railsOn() && typeof rlQ === 'function' && rlQ()) return false;  // still asking about this song
+  return !(typeof trainNextAfter === 'function' && trainNextAfter(S.song || null)); }  // and Learn has no next song to open
+function doneHtml() { const go = exportRels().length;
+  return `<div class="bq">Everything here is learned</div><div class="bk"><span>${go ? `${go} song${go === 1 ? '' : 's'} ready to export` : 'Nothing waiting to export'}</span><span>New songs show up here once they're scanned</span></div><div class="bf">${go ? '<button class="tb go" data-sh="toexport">Go to Export</button>' : ''}<button class="tb" data-sh="tohome">Home</button><span style="flex:1"></span></div>`; }
+function stepTrail(c) {  // "Start ✓ › Parts 2 of 3 › Drums" (Andy 17:25)
+  if (typeof TORDER === 'undefined' || typeof TSTEPS === 'undefined') return c ? `<span class="mut">${c}</span>` : '';
+  const cur = S.tstep || 0, ci = TORDER.indexOf(cur), done = (typeof trec === 'function' && S.song ? trec(S.song).done : []) || [];
+  return TORDER.filter((i) => i === cur || typeof tSkip !== 'function' || !tSkip(i)).map((i) => { const nm = esc(TSTEPS[i][1]), at = TORDER.indexOf(i);
+    if (i === cur) return `<b class="bst">${nm}${c ? ` <span>${c}</span>` : ''}</b>`;
+    return at < ci || done[i] ? `<span class="bdone">${nm} ✓</span>` : `<span class="mut">${nm}</span>`; }).join('<span class="bsep">›</span>'); }
 function bubbleHtml(h) {  // the strip's parts, laid out as a bubble: question, keys, Done/Skip, progress
+  if (h === DONE_H) return doneHtml();
   const d = document.createElement('div'); d.innerHTML = h;
   const q = d.querySelector('.rlhq'), c = d.querySelector('.rlc'), go = d.querySelector('.rlgo'), keys = [...d.querySelectorAll('.rlpk')].map((x) => x.innerHTML);
-  const step = typeof TSTEPS !== 'undefined' && TSTEPS[S.tstep || 0] ? (TSTEPS[S.tstep || 0].name || TSTEPS[S.tstep || 0][1] || '') : '';
-  return `<div class="bq">${q ? q.innerHTML : ''}</div>${keys.length ? `<div class="bk">${keys.map((k) => `<span>${k}</span>`).join('')}</div>` : ''}<div class="bf">${go ? go.innerHTML : ''}<span style="flex:1"></span>${step ? `<span class="bst">${esc(step)}</span>` : ''}${c ? `<span class="mut">${c.innerHTML}</span>` : ''}</div>`;
+  return `<div class="bq">${q ? q.innerHTML : ''}</div>${keys.length ? `<div class="bk">${keys.map((k) => `<span>${k}</span>`).join('')}</div>` : ''}<div class="bf">${go ? go.innerHTML : ''}<span style="flex:1"></span><span class="btrail">${stepTrail(c ? c.innerHTML : '')}</span></div>`;
 }
 function bubbleBeat() { if (typeof rlQ !== 'function') return null; const q = rlQ(); if (!q) return null;
   if (q.b != null) return q.b; if (q.k === 'intro' && typeof introBeat === 'function') { const ib = introBeat(); return ib != null ? ib : 0; }
@@ -310,7 +338,11 @@ function bubbleBeat() { if (typeof rlQ !== 'function') return null; const q = rl
   return 0; }  // The One, tempo and key: at The One
 function bubblePlace() {
   const el = $('#rlhint'), cv = $('#cv'), ww = $('#wavewrap'); if (!el || !cv || !ww || S.p0 == null || !S.span) return;
-  const b = bubbleBeat(), W = cv.clientWidth, off = cv.offsetLeft, top = cv.offsetTop;
+  const W = cv.clientWidth, off = cv.offsetLeft, top = cv.offsetTop, q = typeof rlQ === 'function' ? rlQ() : null, pin0 = $('#rlpin');
+  // the Parts play-through and the done note sit in the top-right corner, off the bars he's watching (Andy 18:45)
+  const corner = el.dataset.h === DONE_H || (q && q.k === 'play'); el.classList.toggle('corner', !!corner);
+  if (corner) { el.classList.remove('flip', 'far'); el.style.left = (off + W - (el.offsetWidth || 320) - 12) + 'px'; el.style.top = (top + 24) + 'px'; if (pin0) pin0.style.display = 'none'; return; }
+  const b = bubbleBeat();
   let x = b == null ? 40 : off + ((b - S.p0) / S.span) * W; const out = x < off || x > off + W; x = Math.max(off + 8, Math.min(off + W - 8, x));
   const bw = el.offsetWidth || 320, flip = x + 16 + bw > off + W;
   el.classList.toggle('flip', flip); el.classList.toggle('far', out);

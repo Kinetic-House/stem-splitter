@@ -388,6 +388,8 @@ class H(BaseHTTPRequestHandler):
                 self._json(keys.start(body.get("rels")))
             elif u.path == "/api/watch":
                 self._json(E.set_watch(body["rel"], bool(body.get("on"))))
+            elif u.path == "/api/export-batch":
+                self._json(E.export_batch(body.get("rels")))
             elif u.path == "/api/home/pick":
                 self._json(E.pick_home())
             elif u.path == "/api/reveal":

@@ -3183,6 +3183,23 @@ def watch_state():
     return {"folders": watching(), "home": settings().get("home", ""), "waiting_key": WATCH["waiting_key"], "at": WATCH["at"]}
 
 
+def export_batch(rels=None):
+    """The Export tab's batch (Andy 2026-12-15 18:45): kept here, not in one browser, so it's the same in any window.
+    rels=None reads it; a list replaces it."""
+    f = STATE / "export-batch.json"
+    if rels is not None:
+        rels = [str(r) for r in rels if isinstance(r, str)]
+        f.parent.mkdir(parents=True, exist_ok=True)
+        tmp = f.with_suffix(".tmp")
+        tmp.write_text(json.dumps(rels))
+        tmp.replace(f)
+        return {"rels": rels}
+    try:
+        return {"rels": [r for r in json.loads(f.read_text()) if isinstance(r, str)]}
+    except (OSError, ValueError):
+        return {"rels": []}
+
+
 def pick_home():
     """Andy 2026-12-15 17:42 (thread "Make the bottom panel follow the left bar"): one button sets the folder the app
     watches, with the Mac's own folder picker. The song list's path starts there. It must sit inside the library root,
