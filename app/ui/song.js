@@ -965,9 +965,9 @@ function barCounter() { let el = $('#barctr'); const mid = $('#sbmid'); if (!mid
     col = a !== z ? '#ffd400' : a >= 0 && ps[a].name ? PARTC[ps[a].name] || '#eee' : '#eee'; tip = a !== z ? 'The highlight runs across more than one part' : 'Length of the highlight'; }
   else { const b = S.playing && S.playBeat != null ? S.playBeat : S.cursor; if (b == null) { el.textContent = ''; return; } const i = partOf(b);
     if (i >= 0) { const p = ps[i], e = i + 1 < ps.length ? ps[i + 1].b : endB, tot = Math.max(1, Math.round((e - p.b) / bl)), n = Math.min(tot, Math.floor((b - p.b) / bl + 1e-6) + 1);
-      txt = `${labs[i] || 'Blank'} · ${n}/${tot}`; col = p.name ? PARTC[p.name] || '#eee' : '#bbb'; tip = `Bar ${n} of ${tot} in ${labs[i] || 'this blank space'}`; }
+      txt = `${n}/${tot} bars`; col = p.name ? PARTC[p.name] || '#eee' : '#bbb'; tip = `Bar ${n} of ${tot} in ${labs[i] || 'this blank space'}`; }
     else { txt = `Bar ${barIdx(b) + 1}`; tip = 'Bar from The One'; } }
-  if (el._t !== txt + col) { el._t = txt + col; el.textContent = txt; el.style.color = col; el.title = tip; } }
+  if (el._t !== txt + col) { el._t = txt + col; el.textContent = txt; el.style.color = `color-mix(in srgb, ${col} 70%, #fff)`; el.title = tip; } }
 function hdrStep() { const bar = $('#songbar'); if (!bar || !S.song) return;
   const st = S.lfilter === 'answer' ? (typeof S.tstep === 'number' && S.tstep !== 0 ? 'learn' : 'start') : S.lfilter === 'ready' ? 'export' : 'listen';
   bar.dataset.step = st;
