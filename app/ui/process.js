@@ -83,6 +83,8 @@ function pCur() { const ok = PSTEPS.map((p) => p[0]).concat('problems');
   S.lfilter = pick; S.trayKey = null; setTimeout(() => renderTray(), 0); return pick; }
 function procRender(force) {
   const pr = $('#proc'); if (!pr) return; if (S.corner !== 'process' || S.cornerFold) { if (pr.innerHTML && !force) return; }
+  // counts taken fresh here so the tab numbers always match the Train list (the installer saw Train 18 vs To train 20 once the training data had loaded)
+  if (S.lib && typeof stepKeyOf === 'function') { S.pcnt = { listen: 0, easy: 0, answer: 0, ready: 0, problems: 0 }; for (const d of S.lib) S.pcnt[stepKeyOf(d.rel)]++; }
   const c = S.pcnt || {}, T = S.tuning, L = T && T.learner, B = T && T.board, nReady = Object.values((S.qs && S.qs.types) || {}).filter((y) => y.status === 'result').length;
   const folder = (S.folder || '').replace(/\/$/, '').split('/').pop();
   const cur = pCur(), tabs = PSTEPS.concat(c.problems || cur === 'problems' ? [['problems', 'Problems']] : []);

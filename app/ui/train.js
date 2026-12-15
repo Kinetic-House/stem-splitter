@@ -18,7 +18,7 @@ const TDRUM = '#ff2b2b', TACC = '#ff9a9a';
 function trainOn() { return (S.lfilter || 'all') === 'answer' && !!S.folder; }
 function trec(rel) { return (S.train && S.train.songs && S.train.songs[rel]) || { step: 0, done: [false, false, false, false] }; }
 function trecSet(rel, x) { if (!S.train) S.train = { songs: {} }; S.train.songs[rel] = Object.assign(trec(rel), x); }
-async function trainLoad() { if (!S.folder) return; try { S.train = await api('/api/train?prefix=' + encodeURIComponent(qPrefix())); } catch (x) { S.train = S.train || { songs: {} }; } }
+async function trainLoad() { if (!S.folder) return; try { S.train = await api('/api/train?prefix=' + encodeURIComponent(qPrefix())); } catch (x) { S.train = S.train || { songs: {} }; } if (typeof procRender === 'function') procRender(true); }
 
 // ---------- the song list: unsure songs + the ones he added, taking turns across kinds of song, least sure first ----------
 function trainRows(lib, sub = S.tsub) {
