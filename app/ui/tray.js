@@ -662,7 +662,7 @@ function learnHtml() {
   h += mk ? `<div class="lnbar"><i style="width:${pct}%;background:${learned ? '#e0e0e0' : '#ffa529'}"></i><span>${right} of ${last} right${of < last ? ` (${of} answered)` : ''}</span></div>` : `<div class="trsub">No score for the ${esc(word)} yet: it asks whenever it's unsure.</div>`;
   h += `<div class="trsub">${n} song${n === 1 ? '' : 's'} like this still to answer${learned ? ' · this kind has learned it' : ` · it goes quiet at ${need} of ${last}`}</div>`;
   if (run) h += `<div class="trsub" style="color:#ffa529;margin-top:6px">Learning run on: ${S.learnRun.done.length} answered. Confirm opens the next song like this.</div>`;
-  if (mk && right >= need && of >= need) h += `<div class="trsub" style="color:#7fbf7f;margin-top:6px">${right} of ${last} right: ready to fix the rest of this kind.</div>`;
+  if (mk && right >= need && of >= need) h += `<div class="trsub" style="color:var(--needs);margin-top:6px">${right} of ${last} right: ready to fix the rest of this kind.</div>`;
   h += `<div class="trbtns" style="margin-top:10px">${run ? '<button class="tb" id="lnstop">Stop the run</button>' : `<button class="tb primary" id="lnstart" ${n ? '' : 'disabled'} title="Opens this song, then the other ${esc(kindName(kind))} songs with the same question, one after another">Start learning this</button>`}`
     + (mk && mk !== 'fills' ? `<button class="tb" id="lntune" title="The Tuning panel, at this row">See tuning</button>` : '')
     + (ready.length ? `<button class="tb amber" id="lnfix">Fix similar · ${ready.length} ready</button>` : '') + `</div>`;
