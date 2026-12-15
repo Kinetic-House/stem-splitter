@@ -260,7 +260,7 @@ function buildTrack() {
    below, the stems share the waveform's height in even boxes; when they don't fit, the picked stem stays open and the rest fold to a name line */
 // Andy 2026-12-15 03:49: each stem's header sits beside the waveform itself, between the warp marker ticks (top lane)
 // and the Loops bar, all the same height; its settings open from the button on the header
-const WARP_LANE = 24;
+const WARP_LANE = 18;  // Andy 06:42 Dec 15: thinner warp strip (was 24)
 function stemSummary(st, m, db) { const L = ((m.launch || {})[st.tag]) || ((S.settings.launch || {})[st.tag]) || ''; if (st.tag === 'ful') return [S.warp ? S.warp.length + ' warp markers' : 'no warp yet', L].filter(Boolean).join(' · ');
   if (st.tag === 'fill') return 'Starts ' + (st.start_beat != null ? fmtBeat(st.start_beat) : '–'); const sb = fmtBeat(clipStart(st.tag)); return [sb === '1.1.1' ? 'Starts on The One' : 'Starts ' + sb, db + ' dB', L].filter(Boolean).join(' · '); }
 function placeStemSet() { const p = document.querySelector('#stembox .sset.open'); if (!p) return; const b = p.closest('.stem').getBoundingClientRect(), h = p.offsetHeight;
@@ -617,10 +617,10 @@ function restartDrag(e) { // drag the pink Restart marker along the beats (Live-
 }
 function onWavePointer(e) {
   const cv = $('#cv'), r = cv.getBoundingClientRect(), w = r.width, x = e.clientX - r.left, y = e.clientY - r.top;
-  { const rt = restartT(); if (e.button === 0 && rt != null && y >= 24 && y <= 46 && Math.abs(x - beatToX(Math.round(beatAt(rt)), w) - 8) <= 10) { e.preventDefault(); return restartDrag(e); } }
-  { const f = e.button === 0 && y >= 24 && y <= 46 && qFlags().find(([, t]) => x >= beatToX(beatAt(t), w) - 2 && x <= beatToX(beatAt(t), w) + 20);
+  { const rt = restartT(); if (e.button === 0 && rt != null && y >= WARP_LANE && y <= WARP_LANE + 22 && Math.abs(x - beatToX(Math.round(beatAt(rt)), w) - 8) <= 10) { e.preventDefault(); return restartDrag(e); } }
+  { const f = e.button === 0 && y >= WARP_LANE && y <= WARP_LANE + 22 && qFlags().find(([, t]) => x >= beatToX(beatAt(t), w) - 2 && x <= beatToX(beatAt(t), w) + 20);
     if (f) { e.preventDefault(); return reviewPlay(f[1]); } } // the faint other guess: a click hears it (drag the marker there to take it)
-  const rh = regionAtY(x, w, y, r.height), nearWarp = S.warp && S.warp.some((m) => Math.abs(beatToX(m[0], w) - x) < 7 && y < 24);
+  const rh = regionAtY(x, w, y, r.height), nearWarp = S.warp && S.warp.some((m) => Math.abs(beatToX(m[0], w) - x) < 7 && y < WARP_LANE);
   if (rh && e.button === 0 && !nearWarp) { // an edge, or the name tab (moves it)
     const [g, edge] = rh, loop = g.id[0] !== 'f', bl = barLen(), start = xToBeat(e.clientX); let id = g.id;
     const sn = (b) => loop ? Math.round(b / bl) * bl : (e.metaKey || e.ctrlKey ? b : snapGrid(b)), minLen = loop ? bl : 0.25;
@@ -635,7 +635,7 @@ function onWavePointer(e) {
     cv.addEventListener('pointermove', mv); cv.addEventListener('pointerup', up); draw(); updateHdr(); return;
   }
   if (S.warp) {
-    const k = S.warp.findIndex((m) => Math.abs(beatToX(m[0], w) - x) < 7 && y < 24);
+    const k = S.warp.findIndex((m) => Math.abs(beatToX(m[0], w) - x) < 7 && y < WARP_LANE);
     if (k >= 0 && (e.metaKey || e.ctrlKey)) { e.preventDefault(); return removeMarker('w' + k); }
     if (k >= 0 && S.warp[k][0] !== 0) return dragWarp(e, k);
     if (k < 0 && S.ghost && e.button === 0) { // grab the hover marker: it becomes a warp marker and drags (Live)
@@ -736,17 +736,17 @@ function zoomWhole() { S.zoomStack = (S.zoomStack || []).concat([[S.p0, S.span]]
 // hover marker: over the warp marker strip (as in Live), the nearest transient within a few pixels shows a ghost marker
 function onWaveHover(e) {
   const cv = $('#cv'), r = cv.getBoundingClientRect(), y = e.clientY - r.top, x = e.clientX - r.left; let g = null;
-  if (S.warp && e.buttons === 0 && y < 24 && !(S.warp.some((m) => Math.abs(beatToX(m[0], r.width) - x) < 7))) {
+  if (S.warp && e.buttons === 0 && y < WARP_LANE && !(S.warp.some((m) => Math.abs(beatToX(m[0], r.width) - x) < 7))) {
     let best = 11; for (const t of S.info.beats || []) { const d = Math.abs(beatToX(beatAt(t), r.width) - x); if (d < best) { best = d; g = { t }; } }
   }
-  if (e.buttons === 0) { const k = S.warp && y < 24 ? S.warp.findIndex((m) => Math.abs(beatToX(m[0], r.width) - x) < 7) : -1, rh = regionAtY(x, r.width, y, r.height), hr = rh ? rh[0].id + ':' + rh[1] : null;
+  if (e.buttons === 0) { const k = S.warp && y < WARP_LANE ? S.warp.findIndex((m) => Math.abs(beatToX(m[0], r.width) - x) < 7) : -1, rh = regionAtY(x, r.width, y, r.height), hr = rh ? rh[0].id + ':' + rh[1] : null;
     if (k !== S.hoverWarp || hr !== S.hoverRg) { S.hoverWarp = k; S.hoverRg = hr; draw(); }
     cv.style.cursor = rh && rh[1] < 2 ? 'ew-resize' : '';  /* Andy 21:02: resize arrow on a loop/fill bar's edge */
     S.hoverNote = k >= 0 ? noteHint(warpNoteKey(k)) : rh ? noteHint(rh[0].id) : ''; } // ADR 0079: what would move lights up (no special cursors)
-  if (S.warp && e.buttons === 0) { const k = y < 24 ? S.warp.findIndex((m) => Math.abs(beatToX(m[0], r.width) - x) < 7) : -1, lb = k >= 0 ? markLabel(k) : null;
-    cv.title = [lb ? { drop: 'The One', intro: 'Intro', pickup: 'Pickup', section: 'Next part' }[lb] + ' · warp marker ' + fmtBeat(S.warp[k][0]) : '', S.hoverNote ? '✎ ' + S.hoverNote : ''].filter(Boolean).join('\n'); }  // Andy 08:36: hover shows the marker's note
+  if (S.warp && e.buttons === 0) { const k = y < WARP_LANE ? S.warp.findIndex((m) => Math.abs(beatToX(m[0], r.width) - x) < 7) : -1, lb = k >= 0 ? markLabel(k) : null;
+    cv.title = [lb ? { drop: 'The One', intro: 'Intro', pickup: 'Pickup', section: 'Warp marker' }[lb] + ' · ' + fmtBeat(S.warp[k][0]) : '', S.hoverNote ? '✎ ' + S.hoverNote : ''].filter(Boolean).join('\n'); }  // Andy 08:36: hover shows the marker's note
   // Andy 2026-12-11: with the transport stopped, hovering the marker strip over the play point shows a + that adds a warp marker exactly there
-  if (S.warp && e.buttons === 0 && y < 24 && !S.playing && S.cursor != null && Math.abs(beatToX(S.cursor, r.width) - x) < 7
+  if (S.warp && e.buttons === 0 && y < WARP_LANE && !S.playing && S.cursor != null && Math.abs(beatToX(S.cursor, r.width) - x) < 7
     && !S.warp.some((m) => Math.abs(m[0] - S.cursor) < 0.05)) g = { t: secAt(S.cursor), plus: true };
   if ((g && g.t) !== (S.ghost && S.ghost.t) || !!(g && g.plus) !== !!(S.ghost && S.ghost.plus)) { S.ghost = g; if (g && g.plus) cv.title = 'Add a warp marker at the play point'; draw(); }
 }
@@ -881,7 +881,7 @@ function loopSelection() { // Cmd+L: loop the selection; again (same section, lo
 }
 async function onWaveDbl(e) {
   if (S.warp) { const r = $('#cv').getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-    const k = S.warp.findIndex((m) => Math.abs(beatToX(m[0], r.width) - x) < 7 && y < 24);
+    const k = S.warp.findIndex((m) => Math.abs(beatToX(m[0], r.width) - x) < 7 && y < WARP_LANE);
     if (k >= 0) { if (Date.now() - (S.madeAt || 0) < 600) return; return removeMarker('w' + k); } } // a double-click on the pseudo-marker keeps the marker its first click made
   if (!S.warp) { // no warp yet (the batch hasn't reached this song): build the grid the batch would, then add the marker
     const t0 = secAt(xToBeat(e.clientX)); toast('Building this song\'s grid from The One first…', 8000);
@@ -892,7 +892,7 @@ async function onWaveDbl(e) {
   const r = $('#cv').getBoundingClientRect();
   if (e.clientY - r.top >= WARP_LANE) return pickPartAt(xToBeat(e.clientX));  // Andy 05:36 Dec 15: double-click inside a part picks it
   if (S.ghost) return addWarpAt(beatAt(S.ghost.t));
-  if (e.clientY - r.top >= 24) return; // Live 12: markers are added in the marker lane only; the waveform body selects
+  if (e.clientY - r.top >= WARP_LANE) return; // Live 12: markers are added in the marker lane only; the waveform body selects
   addWarpAt(snapGrid(xToBeat(e.clientX)));
 }
 // Insert Warp Marker (Cmd+I, as Live): at the playhead while playing, else at the play point; snaps to the nearest detected hit unless Alt
@@ -1105,12 +1105,12 @@ function draw() {
     }
     // Live's look: orange tabs on their own strip, a line down through the wave when selected
     w.forEach((mk, k) => { const x = beatToX(mk[0], W); if (x < -8 || x > W + 8) return; const on = S.sel === 'w' + k;
-      g.fillStyle = on ? 'rgba(255,255,255,.85)' : 'rgba(245,161,66,.35)'; g.fillRect(Math.round(x), 24, 1, H - 24); });
+      g.fillStyle = on ? 'rgba(255,255,255,.85)' : 'rgba(245,161,66,.35)'; g.fillRect(Math.round(x), WARP_LANE, 1, H - WARP_LANE); });
   }
   { // warp strip + transient ticks (drawn over the top of the waves)
-    g.fillStyle = 'rgba(60,60,60,.2)'; g.fillRect(0, 0, W, 24);  /* Andy 06:14: see-through so the grid lines show */ g.fillStyle = '#2a2a2a'; g.fillRect(0, 24, W, 1);  // Andy 06:12 Dec 15: like Live's warp strip (bar lines run through it, light hit ticks)
-    { const bs = Math.max(gridNow(), S.span / W * 3); for (const b of gridSteps(S.p0, S.p0 + S.span, bs)) { const x = Math.round(beatToX(b, W)) + .5; g.strokeStyle = onOne(b) ? 'rgba(0,0,0,.35)' : 'rgba(0,0,0,.15)'; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 24); g.stroke(); } }
-    g.fillStyle = '#c2c2c2'; { const tri = rulerStep(W) < barLen();  /* Live: small down-triangles once zoomed in to beats, tiny ticks further out */ for (const t of S.info.beats || []) { const x = beatToX(beatAt(t), W); if (x < 0 || x > W) continue; if (tri) { g.beginPath(); g.moveTo(x - 4, 17); g.lineTo(x + 4, 17); g.lineTo(x, 22); g.closePath(); g.fill(); } else g.fillRect(Math.round(x), 19, 2, 3); } }
+    g.fillStyle = 'rgba(60,60,60,.2)'; g.fillRect(0, 0, W, WARP_LANE);  /* Andy 06:14: see-through so the grid lines show */ g.fillStyle = '#2a2a2a'; g.fillRect(0, WARP_LANE, W, 1);  // Andy 06:12 Dec 15: like Live's warp strip (bar lines run through it, light hit ticks)
+    { const bs = Math.max(gridNow(), S.span / W * 3); for (const b of gridSteps(S.p0, S.p0 + S.span, bs)) { const x = Math.round(beatToX(b, W)) + .5; g.strokeStyle = onOne(b) ? 'rgba(0,0,0,.35)' : 'rgba(0,0,0,.15)'; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, WARP_LANE); g.stroke(); } }
+    g.fillStyle = '#c2c2c2'; { const tri = rulerStep(W) < barLen();  /* Live: small down-triangles once zoomed in to beats, tiny ticks further out */ for (const t of S.info.beats || []) { const x = beatToX(beatAt(t), W); if (x < 0 || x > W) continue; if (tri) { g.beginPath(); g.moveTo(x - 3.5, 12); g.lineTo(x + 3.5, 12); g.lineTo(x, 16.5); g.closePath(); g.fill(); } else g.fillRect(Math.round(x), 14, 2, 3); } }
     // play point and playhead go under the tabs and never above a tab's top edge (Andy 2026-12-11)
     if (S.cursor != null) { const x = Math.round(beatToX(S.cursor, W)) + .5; g.strokeStyle = '#d6d6d6'; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(x, 6); g.lineTo(x, H); g.stroke(); g.setLineDash([]); }  // play-from line: thin dashed light grey
     if (S.playing && S.playBeat != null) { const x = Math.round(beatToX(S.playBeat, W)); g.fillStyle = '#ffffff'; g.fillRect(x - 1, 6, 2, H - 6); }
@@ -1121,15 +1121,15 @@ function draw() {
         g.fillStyle = 'rgba(20,20,20,.85)'; g.beginPath(); g.roundRect(lx, 27, tw, 14, 3); g.fill();
         g.fillStyle = S.playing ? '#ffffff' : '#e6e6e6'; g.fillText(txt, lx + 4, 37); } }
     (S.warp || []).forEach((mk, k) => { const dr = S.drag111 && S.sel === 'w' + k; const x = dr ? beatToX(beatAt(S.drag111.t), W) : beatToX(mk[0], W); if (x < -8 || x > W + 8) return; const on = S.sel === 'w' + k;
-      if (dr) { g.fillStyle = '#111'; g.fillRect(Math.round(x), 24, 1, H - 24); } // ADR 0082 item 2: The One flag itself moves while dragged
-      const hv = S.hoverWarp === k || S.dragWarpK === k; g.fillStyle = LABC[markLabel(k)] || (hv ? '#ffc27a' : '#f5a142'); g.strokeStyle = on || hv ? (markLabel(k) === 'drop' && !hv ? '#ffffff' : '#fff') : '#1a1a1a'; g.lineWidth = on || hv ? 1.5 : 1;
-      const lab = markLabel(k); g.beginPath();
-      if (lab) { const X = Math.round(x) + .5; g.moveTo(X, 2); g.lineTo(X + 16, 8); g.lineTo(X, 15); g.closePath(); g.rect(X - .75, 2, 1.5, 22); } // Andy 22:11: The One / Intro / Pickup = a pennant on a pole, colour only (black, white, grey); name on hover
-      else { const X = Math.round(x) + .5; g.moveTo(X - 7, 2); g.lineTo(X + 7, 2); g.lineTo(X + 7, 15); g.lineTo(X, 22); g.lineTo(X - 7, 15); g.closePath(); }  // Andy 22:16: Live's tab with a point at the bottom on its grid line
+      if (dr) { g.fillStyle = '#111'; g.fillRect(Math.round(x), WARP_LANE, 1, H - WARP_LANE); } // ADR 0082 item 2: The One flag itself moves while dragged
+      const hv = S.hoverWarp === k || S.dragWarpK === k, lab = markLabel(k) === 'section' ? null : markLabel(k);  /* Andy 06:41: the Next part flag is hidden (a plain warp tab; the grid still pins to that part) */ g.fillStyle = LABC[lab] || (hv ? '#ffc27a' : '#f5a142'); g.strokeStyle = on || hv ? (markLabel(k) === 'drop' && !hv ? '#ffffff' : '#fff') : '#1a1a1a'; g.lineWidth = on || hv ? 1.5 : 1;
+      g.beginPath();
+      if (lab) { const X = Math.round(x) + .5; g.moveTo(X, 1); g.lineTo(X + 13, 6); g.lineTo(X, 11); g.closePath(); g.rect(X - .75, 1, 1.5, 17); } // Andy 22:11: The One / Intro / Pickup = a pennant on a pole, colour only (black, white, grey); name on hover
+      else { const X = Math.round(x) + .5; g.moveTo(X - 6, 1); g.lineTo(X + 6, 1); g.lineTo(X + 6, 11); g.lineTo(X, 17); g.lineTo(X - 6, 11); g.closePath(); }  // Andy 22:16: Live's tab with a point at the bottom on its grid line
       if (lab === 'drop' && !(on || hv)) g.strokeStyle = '#c8c8c8';  // a light edge so the black pennant reads on the dark strip
       g.fill(); g.stroke(); g.lineWidth = 1;
       
-      if (noteHint(warpNoteKey(k))) { g.fillStyle = '#ffffff'; g.strokeStyle = '#111'; g.beginPath(); g.arc(x + 6, 4, 3, 0, 7); g.fill(); g.stroke(); } });  // Andy 08:36: a noted marker gets a dot; hover shows the note
+      if (noteHint(warpNoteKey(k))) { g.fillStyle = '#ffffff'; g.strokeStyle = '#111'; g.beginPath(); g.arc(x + 6, 3, 2.5, 0, 7); g.fill(); g.stroke(); } });  // Andy 08:36: a noted marker gets a dot; hover shows the note
     // labels are shown by tab colour only (Andy 2026-12-11): The One black, Intro white, Pickup grey; the name shows on hover
     if (S.ghost && S.ghost.plus) { const x = Math.round(beatToX(beatAt(S.ghost.t), W)) + .5; g.fillStyle = '#3a3a3a'; g.strokeStyle = '#ddd'; g.beginPath(); g.roundRect(x - 7, 3, 14, 14, 2); g.fill(); g.stroke();
       g.fillStyle = '#fff'; g.fillRect(x - 4.5, 9.5, 9, 1.5); g.fillRect(x - .75, 5.5, 1.5, 9); }
@@ -1144,7 +1144,7 @@ function draw() {
   // ruler
   const ru = $('#ruler'); const lstep = rulerStep(W); let html = '';
   for (const b of gridSteps(S.p0, S.p0 + S.span, lstep)) {  // like Live: every number gets the same short dash at its foot
-    html += `<span style="position:absolute;top:3px;left:${beatToX(b, W)}px;padding-left:3px;font-size:12px;line-height:14px;color:#fff;white-space:nowrap"><i style="position:absolute;left:0;bottom:0;height:6px;border-left:1px solid #9a9a9a"></i>${rulerLabel(b, lstep)}</span>`; }
+    html += `<span style="position:absolute;top:1px;left:${beatToX(b, W)}px;padding-left:3px;font-size:11px;line-height:13px;color:#fff;white-space:nowrap"><i style="position:absolute;left:0;bottom:0;height:6px;border-left:1px solid #9a9a9a"></i>${rulerLabel(b, lstep)}</span>`; }
   { const pb = $('#partsband'), cvh = $('#cv'); if (pb && cvh) { pb.style.top = (cvh.offsetTop + WARP_LANE) + 'px'; pb.style.height = Math.max(0, cvh.offsetHeight - WARP_LANE) + 'px'; } }
   { const pb = $('#partsband'); if (pb) { const ps = S.warp ? partsNow() : [], labs = partLabels(ps);  // UI audit item 3: parts under the bar numbers, like Live's locators
     pb.innerHTML = ps.map((p, i) => { const a = beatToX(p.b, W), z = i + 1 < ps.length ? beatToX(ps[i + 1].b, W) : partEndX(W); if (z < 0 || a > W) return '';
