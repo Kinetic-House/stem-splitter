@@ -312,3 +312,7 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 #lcorner #crumbs button{padding:1px 3px;min-height:20px}#lcorner #crumbs .cwatch{color:#7fd1ff;margin-left:6px;font-size:11px}
 #lcorner.fold #crumbs{display:none}
 #tbar #libsize{position:absolute;left:50%;transform:translateX(-50%);color:#bbb;white-space:nowrap;pointer-events:none;font-size:12px}
+
+/* lightbulb panel: just the open folder's name as its header (Andy 04:10); the full path stays in the Folders panel */
+#lcorner.proc #crumbs{display:none}
+.phead{font:600 14px/1.3 system-ui;color:#fff;margin:0 2px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

@@ -90,7 +90,7 @@ function procRender(force) {
   const body = cur === 'answer' ? '<div class="ptslot"></div>' + learn
     : `<div class="pdesc">${PDESC[cur]}${(c[cur] || 0) ? ` · <b>${c[cur]}</b> on top of the library` : ''}</div>` + procTools(cur);
   const h = !S.folder ? '<div class="trsub" style="padding:6px 2px">Pick a folder (folder icon, left) to see its steps.</div>'
-    : `<div class="ptabs" role="tablist">${tabH}</div><div class="pbody">${body}</div><div class="pdock"></div>`;
+    : `<div class="phead" title="${esc(S.folder || '')}">${esc(folder || 'Music Stems')}</div><div class="ptabs" role="tablist">${tabH}</div><div class="pbody">${body}</div><div class="pdock"></div>`;
   const key = h + '|' + JSON.stringify(S.psOpen || {}); if (!force && key === S.procKey) return procAttach(); S.procKey = key;
   let hold = $('#tphold'); if (!hold) { hold = document.createElement('div'); hold.id = 'tphold'; hold.style.display = 'none'; document.body.appendChild(hold); }
   for (const el of [S.tpEl, S.traycolEl]) if (el && pr.contains(el)) hold.appendChild(el);  // keep the live parts while the panel redraws
