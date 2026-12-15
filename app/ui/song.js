@@ -907,6 +907,8 @@ function addWarpAt(b) {
   S.warp = S.warp.concat([[Math.round(b * 1000) / 1000, t]]).sort((a, c) => a[0] - c[0]); S.edit.markers = true; S.dirty = true;
   S.sel = 'w' + S.warp.findIndex((m) => Math.abs(m[0] - b) < 0.002); draw(); updateHdr();
 }
+function rulerStep(W) { const ppb = W / S.span, bl = barLen();  // Andy 06:20-06:22 Dec 15 (Live video): 16ths, beats, bars, then every 4 bars, 16 bars
+  for (const st of [0.25, 1, bl, bl * 4, bl * 16, bl * 64]) if (st * ppb >= 56) return st; return bl * 256; }
 function rulerLabel(b, st) {
   const bar = barNo(b), beat = Math.floor(bpos(b) + 1e-9) + 1, s16 = Math.floor((((b % 1) + 1) % 1) * 4) + 1;
   if (st >= barLen() || (beat === 1 && s16 === 1)) return String(bar);
@@ -1029,8 +1031,9 @@ function draw() {
   if (cv.width !== W * dpr || cv.height !== H * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
   const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
   g.fillStyle = '#4e4e4e'; g.fillRect(0, 0, W, H);
+  const shBeat = rulerStep(W) < barLen();  // Live: shading swaps per beat once beats are numbered
   if (S.info) { // alternating bar shades across the whole view; Start..End doesn't change the background (only a loop darkens outside it)
-    for (let b = Math.floor(S.p0); b < S.p0 + S.span; b++) { const a = beatToX(b, W), z = beatToX(b + 1, W); g.fillStyle = (((barIdx(b) % 2) + 2) % 2 === 0) ? '#8a8a8a' : '#7f7f7f'; g.fillRect(a, 0, z - a + .5, H); }  /* per beat, so bars stay right after a Restart */ } // a touch lighter than Live's so the wave stands out (Andy 2026-12-12)
+    for (let b = Math.floor(S.p0); b < S.p0 + S.span; b++) { const a = beatToX(b, W), z = beatToX(b + 1, W); g.fillStyle = ((((shBeat ? Math.floor(b) : barIdx(b)) % 2) + 2) % 2 === 0) ? '#8a8a8a' : '#7f7f7f'; g.fillRect(a, 0, z - a + .5, H); }  /* per beat, so bars stay right after a Restart */ } // a touch lighter than Live's so the wave stands out (Andy 2026-12-12)
   partTints(g, W, H);  // Andy 05:33 Dec 15: the waveform takes each part's colour (the parts band went)
   const pts = mapPts();
   // grid
@@ -1106,7 +1109,7 @@ function draw() {
   { // warp strip + transient ticks (drawn over the top of the waves)
     g.fillStyle = 'rgba(60,60,60,.2)'; g.fillRect(0, 0, W, 24);  /* Andy 06:14: see-through so the grid lines show */ g.fillStyle = '#2a2a2a'; g.fillRect(0, 24, W, 1);  // Andy 06:12 Dec 15: like Live's warp strip (bar lines run through it, light hit ticks)
     { const bs = Math.max(gridNow(), S.span / W * 3); for (const b of gridSteps(S.p0, S.p0 + S.span, bs)) { const x = Math.round(beatToX(b, W)) + .5; g.strokeStyle = onOne(b) ? 'rgba(0,0,0,.35)' : 'rgba(0,0,0,.15)'; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 24); g.stroke(); } }
-    g.fillStyle = '#c2c2c2'; for (const t of S.info.beats || []) { const x = beatToX(beatAt(t), W); if (x >= 0 && x <= W) g.fillRect(Math.round(x), 19, 2, 3); }
+    g.fillStyle = '#c2c2c2'; { const tri = rulerStep(W) < barLen();  /* Live: small down-triangles once zoomed in to beats, tiny ticks further out */ for (const t of S.info.beats || []) { const x = beatToX(beatAt(t), W); if (x < 0 || x > W) continue; if (tri) { g.beginPath(); g.moveTo(x - 4, 17); g.lineTo(x + 4, 17); g.lineTo(x, 22); g.closePath(); g.fill(); } else g.fillRect(Math.round(x), 19, 2, 3); } }
     // play point and playhead go under the tabs and never above a tab's top edge (Andy 2026-12-11)
     if (S.cursor != null) { const x = Math.round(beatToX(S.cursor, W)) + .5; g.strokeStyle = '#d6d6d6'; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(x, 6); g.lineTo(x, H); g.stroke(); g.setLineDash([]); }  // play-from line: thin dashed light grey
     if (S.playing && S.playBeat != null) { const x = Math.round(beatToX(S.playBeat, W)); g.fillStyle = '#ffffff'; g.fillRect(x - 1, 6, 2, H - 6); }
@@ -1138,9 +1141,9 @@ function draw() {
   // the selected clip's Start/End lines; only a loop that is on darkens the waveform outside them (Andy 2026-12-11)
   { const a = beatToX(clipStart(S.clip), W), b = beatToX(clipEnd(S.clip), W); g.fillStyle = '#d9d9d9'; g.fillRect(Math.round(a), 25, 1, H - 25); g.fillRect(Math.round(b) - 1, 25, 1, H - 25); } // lines sit inside Start/End, on the flags' straight edges
   // ruler
-  const ru = $('#ruler'); const lstep = bpp > 0.5 ? 64 : bpp > 0.15 ? 16 : bpp > 0.03 ? 4 : 1; let html = '';
-  for (const b of gridSteps(S.p0, S.p0 + S.span, lstep)) { const one = onOne(b);  // Andy 06:18 Dec 15: beat dashes (9.2, 9.3…) half height, bar dashes full
-    html += `<span style="position:absolute;top:3px;left:${beatToX(b, W)}px;padding-left:3px;font-size:12px;line-height:14px;color:#fff;white-space:nowrap"><i style="position:absolute;left:0;bottom:0;height:${one ? 14 : 7}px;border-left:1px solid #9a9a9a"></i>${rulerLabel(b, lstep)}</span>`; }
+  const ru = $('#ruler'); const lstep = rulerStep(W); let html = '';
+  for (const b of gridSteps(S.p0, S.p0 + S.span, lstep)) {  // like Live: every number gets the same short dash at its foot
+    html += `<span style="position:absolute;top:3px;left:${beatToX(b, W)}px;padding-left:3px;font-size:12px;line-height:14px;color:#fff;white-space:nowrap"><i style="position:absolute;left:0;bottom:0;height:6px;border-left:1px solid #9a9a9a"></i>${rulerLabel(b, lstep)}</span>`; }
   { const pb = $('#partsband'), cvh = $('#cv'); if (pb && cvh) { pb.style.top = (cvh.offsetTop + WARP_LANE) + 'px'; pb.style.height = Math.max(0, cvh.offsetHeight - WARP_LANE) + 'px'; } }
   { const pb = $('#partsband'); if (pb) { const ps = S.warp ? partsNow() : [], labs = partLabels(ps);  // UI audit item 3: parts under the bar numbers, like Live's locators
     pb.innerHTML = ps.map((p, i) => { const a = beatToX(p.b, W), z = i + 1 < ps.length ? beatToX(ps[i + 1].b, W) : partEndX(W); if (z < 0 || a > W) return '';
