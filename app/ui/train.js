@@ -75,7 +75,7 @@ function drumsPanel() {
     <label>Kit<select class="sel" data-tg="kit"><option value="">pick…</option>${opt(L.kit, g.kit)}</select></label>
     <label>Feel<select class="sel" data-tg="feel"><option value="">pick…</option>${opt(L.feel, (g.feel || [])[0])}</select></label>
     <label>Note<input class="sel" data-tg="note" value="${esc(g.note || '')}" placeholder="anything odd about the groove"></label>
-    <div class="tbtns"><button class="tb" data-ta="loopprev" title="Move the loop a bar earlier">◀ bar</button><button class="tb" data-ta="loopnext" title="Move the loop a bar later">bar ▶</button><button class="tb" data-ta="useguess" title="Copy the app's guess into the rows">Use guess</button><button class="tb" data-ta="nodrums" title="This song has no drums: skip this step">No drums</button></div>
+    <div class="tbtns"><button class="tb" data-ta="loopprev" title="Move the loop a bar earlier">◀ bar</button><button class="tb" data-ta="loopnext" title="Move the loop a bar later">bar ▶</button><button class="tb" data-ta="useguess" title="Copy the app's guess into the rows again (the grid starts with it)">Use guess</button><button class="tb" data-ta="nodrums" title="This song has no drums: skip this step">No drums</button></div>
     <div class="thint">Pick a step (click a box or the waveform), then 1 kick · 2 snare · 3 clap · 4 other · 5 hat · ← → next step. Click a box: hit on/off · double-click: accent · drag along a row: paint · Shift+drag: select, right-click for triplets</div></div>`;
 }
 function listSwitch() { const [n, o] = S.tcounts || [0, 0]; return `<div class="tlists" role="group" aria-label="Training lists"><button class="tb ${S.tsub !== 'open' ? 'on' : ''}" data-tsub="todo" title="Songs to train: your lab answers first, then unsure songs taking turns across kinds of song">To train ${n}</button><button class="tb ${S.tsub === 'open' ? 'on' : ''}" data-tsub="open" title="Songs you left open (answers kept)">Left open ${o}</button></div>`; }
@@ -202,12 +202,18 @@ function tPrepGroove(rel) { const mk = (S.info && S.info.mark) || {}, lab = ((S.
   if (!g && lab && lab.rows) { g = blankGroove(); for (const r of ['kick', 'snare', 'hat']) if (lab.rows[r]) g.rows[r] = lab.rows[r].map((b) => String(b).padEnd(16, '0').slice(0, 16));
     g.triplets = (lab.triplet_beats || []).map((s) => { const [b, q] = String(s).split('.').map(Number); return (b - 1) * 4 + (q - 1); }).filter((q) => q >= 0 && q < 8);
     g.kit = lab.kit || null; g.feel = lab.feel || []; g.note = lab.note || ''; if (lab.backbeat && /clap/i.test(lab.backbeat)) { g.rows.clap = g.rows.snare.slice(); if (!/snare/i.test(lab.backbeat)) g.rows.snare = ['0'.repeat(16), '0'.repeat(16)]; } g.from_lab = true; }
-  const fresh = !g; g = Object.assign(blankGroove(), g || {}); if (fresh) g.start_bar = null;  /* no answer yet: tLoop0 finds where the drums come in */ for (const [r] of TROWS) g.rows[r] = g.rows[r] || ['0'.repeat(16), '0'.repeat(16)]; S.tgroove = g; S.tgDirty = !!g.from_lab; S.tgUndo = []; }
+  const fresh = !g; g = Object.assign(blankGroove(), g || {}); if (fresh) g.start_bar = null;  /* no answer yet: tLoop0 finds where the drums come in */ for (const [r] of TROWS) g.rows[r] = g.rows[r] || ['0'.repeat(16), '0'.repeat(16)]; S.tgroove = g; S.tgDirty = !!g.from_lab; S.tgUndo = []; S.tgAuto = null; }
 function tDrumGuess() { S.tgGuess = null; const h = S.tg && S.tg.drums; if (!h || !S.warp) return; const L0 = tLoop0(), g = blankGroove(), trip = new Set((S.tgroove && S.tgroove.triplets) || []);
   const put = (row, t) => { const b = beatAt(t) - L0; if (b < -0.13 || b >= 8 - 0.13) return; let q = Math.floor(b + 0.125), fr = b - q, pos; if (trip.has(q)) { pos = Math.round(fr * 3); if (pos > 2) { q++; pos = 0; } } else { pos = Math.round(fr * 4); if (pos > 3) { q++; pos = 0; } } if (q < 0 || q > 7) return;
     const bar = q >> 2, i = (q & 3) * 4 + pos, s = g.rows[row][bar]; g.rows[row][bar] = s.slice(0, i) + '1' + s.slice(i + 1); };
   for (const [row, keys] of [['kick', ['kick']], ['snare', ['snare']], ['clap', ['clap']], ['hat', ['hat']], ['other', ['other', 'tom']]]) for (const k of keys) for (const t of h[k] || []) put(row, t);
-  S.tgGuess = g.rows; }
+  S.tgGuess = g.rows; tAutoFill(); }
+/* Andy 01:38 Dec 15: the grid starts filled with the best reading (the guess from the Starting guess source, ADTOF by
+   default) while it's still empty or still exactly what was filled in; once he changes a step it's his and stays. */
+function tAutoFill() { const g = S.tgroove, G = S.tgGuess; if (!g || !G) return; const cur = JSON.stringify(TROWS.map(([r]) => g.rows[r]));
+  const empty = TROWS.every(([r]) => (g.rows[r] || []).every((b) => !/[12]/.test(b))); if (!empty && cur !== S.tgAuto) return;
+  for (const [r] of TROWS) g.rows[r] = (G[r] || ['0'.repeat(16), '0'.repeat(16)]).slice(); S.tgAuto = JSON.stringify(TROWS.map(([r]) => g.rows[r])); S.tgDirty = true;
+  if (typeof renderDrums === 'function' && S.tstep === 1) renderDrums(); }
 function tCells() { const g = S.tgroove, out = [], trip = new Set(g.triplets || []); for (let q = 0; q < 8; q++) { const n = trip.has(q) ? 3 : 4; for (let p = 0; p < n; p++) out.push({ q, p, n, bar: q >> 2, i: (q & 3) * 4 + p, b: q + p / n }); } return out; }
 const cellV = (row, c) => S.tgroove.rows[row][c.bar][c.i];
 function cellSet(row, c, v) { const a = S.tgroove.rows[row], s = a[c.bar]; a[c.bar] = s.slice(0, c.i) + v + s.slice(c.i + 1); S.tgDirty = true; }
