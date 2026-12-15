@@ -26,6 +26,11 @@ function procInit() {
   if (typeof loadTuning === 'function') { const lt = loadTuning; loadTuning = async function () { const r = await lt.apply(this, arguments); procRender(true); if (typeof trainOn === 'function' && trainOn()) trainPanel(); return r; }; }
   const rt = renderTray; renderTray = function () { const r = rt.apply(this, arguments); try { procRender(); } catch (x) { console.error(x); } return r; };
   const ln = learnTray; learnTray = function () { const r = ln.apply(this, arguments); try { if (dropOpen() && (S.corner !== 'process' || S.cornerFold)) setCorner('process', 'show'); } catch (x) { console.error(x); } return r; };
+  // opening a song turns the panel to that song's step, and keeps the row in view as the library re-sorts
+  const os = openSong; openSong = async function (rel) { const r = await os.apply(this, arguments);
+    try { const k = rel && stepKeyOf(rel); if (k && k !== S.lfilter) { S.lfilter = k; S.trayKey = null; renderTray(); procRender(true);
+      const row = tray.querySelector(`.lrow[data-rel="${CSS.escape(rel)}"]`); if (row) row.scrollIntoView({ block: 'nearest' }); } } catch (x) { console.error(x); }
+    return r; };
   setCorner(S.corner, 'init');
 }
 function setCorner(k, how) {  // how: 'click' (the lit icon again folds the panel), 'show' (open it), 'init' (as saved)
@@ -61,18 +66,30 @@ function procTools(k) {
   if (k === 'problems') { const dm = (S.lib || []).filter((d) => isDamaged(trayOf(d.rel))).length; return dm ? `<div class="ptools"><button class="tb" id="pdamaged" title="A list of the damaged files to find fresh copies of">Download damaged list (${dm})</button></div>` : ''; }
   return '';
 }
+const PDESC = { listen: 'Songs the app hasn\'t listened to yet. Start scan finds the tempo, grid and markers.',
+  easy: 'Songs the app is sure about. Skim or play a few, then Confirm all.',
+  answer: 'Songs the app is unsure about: go through Start, Parts, Loops + fills and Drums.',
+  ready: 'Finished songs, waiting to be written out with their final names.',
+  problems: 'Songs that failed or have damaged files.' };
+// the step the panel shows (Andy 04:03: steps are tabs across the top; the panel is the whole step; opens on the step you're on)
+function pCur() { const ok = PSTEPS.map((p) => p[0]).concat('problems');
+  if (ok.includes(S.lfilter)) return S.lfilter;
+  const k = S.song && typeof stepKeyOf === 'function' ? stepKeyOf(S.song) : null, c = S.pcnt || {};
+  const pick = k || ['answer', 'easy', 'listen', 'ready'].find((x) => c[x]) || 'listen';
+  S.lfilter = pick; S.trayKey = null; setTimeout(() => renderTray(), 0); return pick; }
 function procRender(force) {
   const pr = $('#proc'); if (!pr) return; if (S.corner !== 'process' || S.cornerFold) { if (pr.innerHTML && !force) return; }
-  const F = S.lfilter || 'all', c = S.pcnt || {}, T = S.tuning, L = T && T.learner, B = T && T.board, nReady = Object.values((S.qs && S.qs.types) || {}).filter((y) => y.status === 'result').length;
+  const c = S.pcnt || {}, T = S.tuning, L = T && T.learner, B = T && T.board, nReady = Object.values((S.qs && S.qs.types) || {}).filter((y) => y.status === 'result').length;
   const folder = (S.folder || '').replace(/\/$/, '').split('/').pop();
-  const steps = PSTEPS.map(([k, l], n) => { const on = F === k, cnt = c[k] || 0;
-    return `<button class="pst ${on ? 'cur' : ''}" data-pstep="${k}" aria-pressed="${on}" title="${on ? 'Click again to stop sorting by this step' : `Bring the ${l} songs to the top of the library`} (⌘${n + 1})"><span class="psn">${n + 1}</span><span class="psl">${l}</span><b class="${cnt && (k === 'easy' || k === 'answer') ? 'need' : ''}">${k === 'listen' && !cnt && (S.lib || []).length ? '✓' : cnt}</b></button>`
-      + (on ? (k === 'answer' ? '<div class="ptslot"></div>' : procTools(k)) : ''); }).join('')
-    + ((c.problems || F === 'problems') ? `<button class="pst ${F === 'problems' ? 'cur' : ''} bad" data-pstep="problems" aria-pressed="${F === 'problems'}"><span class="psn">!</span><span class="psl">Problems</span><b>${c.problems || 0}</b></button>${F === 'problems' ? procTools('problems') : ''}` : '');
+  const cur = pCur(), tabs = PSTEPS.concat(c.problems || cur === 'problems' ? [['problems', 'Problems']] : []);
+  const tabH = tabs.map(([k, l], n) => { const on = cur === k, cnt = c[k] || 0, bad = k === 'problems';
+    return `<button class="ptab ${on ? 'cur' : ''} ${bad ? 'bad' : ''}" data-pstep="${k}" role="tab" aria-selected="${on}" title="${PDESC[k]}${bad ? '' : ` (⌘${n + 1})`}"><span class="psl">${bad ? '!' : l}</span><b class="${cnt && (k === 'easy' || k === 'answer') ? 'need' : ''}">${k === 'listen' && !cnt && (S.lib || []).length ? '✓' : cnt}</b></button>`; }).join('');
   const learn = `<div class="psep"></div><div class="pcap">How the app is learning</div><div class="tuning plearn">${T ? (T.error ? `<div class="trsub">Couldn't load: ${esc(T.error)}</div>` : (typeof learnerHtml === 'function' ? learnerHtml(L) : '') + (typeof boardHtml === 'function' ? boardHtml(B) : '')) : (S.folder ? '<div class="trsub">Loading…</div>' : '')}</div>`
     + `<div class="ptools"><button class="tb ${nReady ? 'amber' : ''}" id="ptfix" title="${nReady ? 'A lesson is ready: see what it would change' : 'Every lesson in this folder'}">Fix similar${nReady ? ` · ${nReady} ready` : ''}</button></div>`;
+  const body = cur === 'answer' ? '<div class="ptslot"></div>' + learn
+    : `<div class="pdesc">${PDESC[cur]}${(c[cur] || 0) ? ` · <b>${c[cur]}</b> on top of the library` : ''}</div>` + procTools(cur);
   const h = !S.folder ? '<div class="pcap">Process</div><div class="trsub" style="padding:6px 2px">Pick a folder (folder icon, left) to see its steps.</div>'
-    : `<div class="pcap" title="${esc(S.folder || '')}">Process · ${esc(folder || 'Music Stems')}</div><div class="psteps">${steps}</div><div class="pdock"></div>${learn}`;
+    : `<div class="pcap" title="${esc(S.folder || '')}">Process · ${esc(folder || 'Music Stems')}</div><div class="ptabs" role="tablist">${tabH}</div><div class="pbody">${body}</div><div class="pdock"></div>`;
   const key = h + '|' + JSON.stringify(S.psOpen || {}); if (!force && key === S.procKey) return procAttach(); S.procKey = key;
   let hold = $('#tphold'); if (!hold) { hold = document.createElement('div'); hold.id = 'tphold'; hold.style.display = 'none'; document.body.appendChild(hold); }
   for (const el of [S.tpEl, S.traycolEl]) if (el && pr.contains(el)) hold.appendChild(el);  // keep the live parts while the panel redraws
@@ -89,7 +106,7 @@ async function procClick(e) {
   if (e.target.closest('#traycol')) return;      // so does the docked pop-out
   const ps = e.target.closest('[data-psure]'); if (ps) { const i = ps.dataset.psure; S.psOpen = Object.assign({}, S.psOpen, { [i]: !(S.psOpen || {})[i] }); if (typeof trainPanel === 'function') trainPanel(); return procRender(true); }
   if (e.target.closest('.tuning')) { await tuneClick(e); if (typeof trainPanel === 'function') trainPanel(); return procRender(true); }
-  const st = e.target.closest('[data-pstep]'); if (st) { const k = st.dataset.pstep; S.lfilter = S.lfilter === k ? 'all' : k; S.trayKey = null; renderTray(); procRender(true); const b = tray.querySelector('.lbody'); if (b) b.scrollTop = 0; return; }
+  const st = e.target.closest('[data-pstep]'); if (st) { const k = st.dataset.pstep; if (S.lfilter === k) return; S.lfilter = k; S.trayKey = null; renderTray(); procRender(true); const b = tray.querySelector('.lbody'); if (b) b.scrollTop = 0; return; }
   const id = (e.target.closest('button') || {}).id;
   if (id === 'plstart') { if (A.inTray) { A.inTray = false; return setDrop(null); } S.startList = startRels(); S.drop = null; return ask('start'); }
   if (id === 'pjobstop') { try { const r = await api('/api/job/stop', {}); if (!r.ok) toast(r.why || 'Nothing to stop.', 4000); } catch (x) { toast(x.message, 4000); } return refreshTray(); }
