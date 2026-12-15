@@ -339,19 +339,25 @@ function fillsNow() { const m = M(); if (!fillsNew()) return m.fill ? [{ kind: f
 function regions() {
   if (S.info && S.info.warp) loadPred();
   const m = M(), out = [], p = S.pred && S.pred.rel === S.song ? S.pred : {};
-  for (const f of fillsNow()) if (!f.removed) out.push({ id: 'f' + f.kind, kind: f.kind, b0: beatAt(+f.t[0]), b1: beatAt(+f.t[1]), c: '#ff7aa2', label: fillTag(f.kind), guess: f.by !== 'andy' });
+  { const fs = fillsNow(); fs.forEach((f, i) => { if (!f.removed) out.push({ id: fillId(fs, i), kind: f.kind, b0: beatAt(+f.t[0]), b1: beatAt(+f.t[1]), c: '#ff7aa2', label: fillTag(f.kind), guess: f.by !== 'andy' }); }); }
   for (const [k, lab] of SEC_BOX) { const v = m[k] !== undefined ? m[k] : p[k], mine = S.edit[k] !== undefined || m.sec_by_andy;
     if (v) out.push({ id: k, b0: +v[0], b1: +v[1], c: k === 'secA' ? '#ffa400' : '#ffe36a', label: lab, guess: !mine && m[k] == null }); }
   loopsNow().forEach((l, i) => out.push({ id: 'L' + i, b0: +l.b, b1: +l.b + barLen() * (+l.bars || 8), c: TAGC[l.stem] || '#ccc', label: `${l.stem} ${l.part || 'loop'}` }));  // a loop per part per stem (Push 2 design)
   return out;
 }
-function setFill(oldKind, b0, b1) { // a region Andy set: his replaces the app's of the same type (item 21)
-  if (!fillsNew()) { S.edit.fill = b0 == null ? null : [+secAt(b0).toFixed(4), +secAt(b1).toFixed(4)]; S.dirty = true; return b0 == null ? oldKind : fillKind(b0); }
-  const kind = b0 == null ? oldKind : fillKind(b0), was = fillsNow().find((f) => String(f.kind) === String(oldKind) && !f.removed);
-  let fs = fillsNow().filter((f) => String(f.kind) !== String(oldKind) && String(f.kind) !== String(kind));
-  if (was && (b0 == null || String(kind) !== String(oldKind))) fs.push({ kind: oldKind, t: was.t, by: 'andy', removed: true });
-  if (b0 != null) fs.push({ kind, t: [+secAt(b0).toFixed(4), +secAt(b1).toFixed(4)], by: 'andy' });
-  S.edit.fills = fs.sort((a, c) => a.t[0] - c.t[0]); S.dirty = true; return kind;
+/* Andy 08:05 Dec 15: a song keeps every fill he marks (several of one type too); nothing is replaced unseen.
+   A fill's id is "f" + its type, plus ".2", ".3" for later fills of that type ("f3", "f3.2"); "fnew" adds one. */
+function fillId(fs, i) { const f = fs[i]; let c = 0; for (let j = 0; j <= i; j++) if (!fs[j].removed && String(fs[j].kind) === String(f.kind)) c++; return 'f' + f.kind + (c > 1 ? '.' + c : ''); }
+function fillIdx(fs, key) { const [k, n] = String(key).split('.'); let c = 0; for (let i = 0; i < fs.length; i++) { if (fs[i].removed || String(fs[i].kind) !== k) continue; if (++c === (+n || 1)) return i; } return -1; }
+function setFill(key, b0, b1) {
+  if (!fillsNew()) { S.edit.fill = b0 == null ? null : [+secAt(b0).toFixed(4), +secAt(b1).toFixed(4)]; S.dirty = true; return b0 == null ? null : 'f' + fillKind(b0); }
+  let fs = fillsNow().slice(); const i = key === 'new' ? -1 : fillIdx(fs, key), was = i >= 0 ? fs[i] : null, gone = (f) => ({ kind: f.kind, t: f.t, by: 'andy', removed: true });
+  if (was) { fs.splice(i, 1); if (was.by !== 'andy') fs.push(gone(was)); }  // the app's guess is remembered as removed, so a re-find doesn't bring it back
+  let nf = null;
+  if (b0 != null) { const t = [+secAt(b0).toFixed(4), +secAt(b1).toFixed(4)];
+    fs = fs.flatMap((f) => (!f.removed && f.by !== 'andy' && +f.t[0] < t[1] - 1e-3 && t[0] < +f.t[1] - 1e-3 ? [gone(f)] : [f]));  // an app guess under his new fill goes (he sees it go)
+    nf = { kind: fillKind(b0), t, by: 'andy', many: 1, ...(was && was.note ? { note: was.note } : {}) }; fs.push(nf); }
+  fs.sort((a, c) => a.t[0] - c.t[0]); S.edit.fills = fs; S.dirty = true; return nf ? fillId(fs, fs.indexOf(nf)) : null;
 }
 function loopsNow() { return (S.edit && S.edit.loops) || (S.info && S.info.mark && S.info.mark.loops) || []; }
 /* Andy 21:07: loops never overlap. Only the loop being changed (i) is fitted: it can't start inside another loop of its stem,
@@ -361,7 +367,7 @@ function fitLoop(ls, i) { const bl = barLen(), L = { ...ls[i] }, st = L.stem || 
   const nx = others.filter((o) => o.b > L.b + 1e-6).sort((p, q) => p.b - q.b)[0]; if (nx) { const room = Math.round((nx.b - L.b) / bl); if ((+L.bars || 8) > room) { L.bars = Math.max(1, room); L.clamped = true; } } return L; }
 function setLoops(ls, i) { let L = null; if (i != null && ls[i]) { L = fitLoop(ls, i); if (!L) { toast('Another loop is already there.', 1500); return false; } ls = ls.slice(); ls[i] = L; }
   S.edit.loops = ls.map(({ clamped, ...l }) => l); S.dirty = true; return L || true; }
-function setRegion(id, b0, b1) { if (id[0] === 'f') return 'f' + setFill(id.slice(1), b0, b1);
+function setRegion(id, b0, b1) { if (id[0] === 'f') return setFill(id.slice(1), b0, b1);
   if (id[0] === 'L') { const i = +id.slice(1), ls = loopsNow().slice(); if (!ls[i]) return id; if (b0 == null) { ls.splice(i, 1); setLoops(ls); return null; }
     const bl = barLen(), a = Math.round(b0 * 1000) / 1000; ls[i] = { ...ls[i], b: a, bars: Math.max(1, Math.round((b1 - b0) / bl)) }; setLoops(ls, i); return id; } S.edit[id] = b0 == null ? null : [b0, b1]; S.dirty = true; return id; }
 /* rows for the bottom loop/fill bars: overlapping ones stack upward (same layout the drawing uses) */
@@ -571,7 +577,7 @@ function padSet(id) {
   else if (id[0] === 'f') { const bar = Math.floor(at / bl) * bl, kind = id.slice(1); a0 = kind === 'off' ? (Math.abs(at * 2 - Math.round(at * 2)) < 1e-6 && at % 1 ? at : Math.floor(at) + 0.5) : bar + (+kind - 1); a1 = bar + bl; }
   else { a0 = Math.floor(at / bl) * bl; a1 = a0 + bl * (+((S.settings || {}).sectionBars) || 8); }
   if (id[0] !== 'f') { a0 = Math.round(a0 / bl) * bl; a1 = Math.max(a0 + bl, Math.round(a1 / bl) * bl); }
-  const nid = id[0] === 'f' ? setRegion('f' + fillKind(a0), a0, a1) : setRegion(id, a0, a1);
+  const nid = id[0] === 'f' ? setRegion('fnew', a0, a1) : setRegion(id, a0, a1);
   S.sel = 'rg'; S.selRegion = nid; S.selRange = null; draw(); updateHdr();
   toast(`${id[0] === 'f' ? fillTag(fillKind(a0)) : lab} set from ${fmtBeat(a0)} to ${fmtBeat(a1)}`);
 }
@@ -758,7 +764,7 @@ function onWaveMenu(e) {
   }
   { const b = xToBeat(e.clientX), sr = S.selRange, rh = regionAtY(x, r.width, e.clientY - r.top, r.height), bl = barLen(); // ADR 0076 item 20: mark a region from a selection on any stem
     const mark = (id) => () => { let a0 = sr[0], a1 = sr[1]; if (id !== 'fill') { a0 = Math.round(a0 / bl) * bl; a1 = Math.max(a0 + bl, Math.round(a1 / bl) * bl); }
-      const nid = id === 'fill' ? setRegion('f' + fillKind(a0), a0, a1) : setRegion(id, a0, a1); S.sel = 'rg'; S.selRegion = nid; S.selRange = null; draw(); updateHdr();
+      const nid = id === 'fill' ? setRegion('fnew', a0, a1) : setRegion(id, a0, a1); S.sel = 'rg'; S.selRegion = nid; S.selRange = null; draw(); updateHdr();
       toast((id === 'fill' ? `Marked as (${fillTag(fillKind(a0))}). It's cut when you Confirm.` : `Marked as ${id === 'secA' ? 'loop1' : 'loop2'}. It's cut when you Confirm.`) + ' Right-click its bar to add a note.', 5000); };
     if (rh) return /* a right-click on a loop/fill bar always opens that bar's menu (walkthrough) */ notePanel(rh[0].id, 'Note on ' + rh[0].label, rh[0].id[0] === 'f' ? FILL_TAGS : LOOP_TAGS.concat(LOOP_WHY), e.clientX, e.clientY, [[`Remove ${rh[0].label}`, () => { setRegion(rh[0].id, null); S.selRegion = null; draw(); updateHdr(); }]]);
     if (sr && b >= sr[0] && b <= sr[1]) items.push(['Mark as Fill', mark('fill')], ...(LOOP12 ? [['Mark as loop1', mark('secA')], ['Mark as loop2', mark('secB')]] : []), ['Loop Selection  ⌘L', loopSelection], null); }  // Andy 08:41

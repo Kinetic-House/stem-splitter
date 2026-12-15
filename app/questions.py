@@ -889,13 +889,12 @@ def count_regions(rel: str, before: dict, edit: dict):
     prefix = _region_prefix(rel)
     n = 0
     if "fills" in edit:
-        old = {str(f["kind"]): f for f in (before.get("fills") or []) if not f.get("removed")}
+        old = [f for f in (before.get("fills") or []) if not f.get("removed")]
         for f in edit.get("fills") or []:
             if f.get("by") != "andy":
                 continue
-            o = old.get(str(f["kind"]))
-            if f.get("removed") or o is None or abs(float(o["t"][0]) - float(f["t"][0])) > 0.03 \
-                    or abs(float(o["t"][1]) - float(f["t"][1])) > 0.03:
+            same = any(abs(float(o["t"][0]) - float(f["t"][0])) <= 0.03 and abs(float(o["t"][1]) - float(f["t"][1])) <= 0.03 and o.get("by") == "andy" for o in old)
+            if f.get("removed") or not same:
                 n += 1
     nl = sum(1 for k in ("secA", "secB") if k in edit and edit[k] != before.get(k))
     if nl:

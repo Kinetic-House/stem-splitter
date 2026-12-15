@@ -211,7 +211,7 @@ addEventListener('keydown', (e) => {
   e.preventDefault(); e.stopImmediatePropagation(); if (isLocked()) return toast('Unlock the song to set a fill.');
   const bl = barLen(), sr = S.selRange && S.selRange[1] - S.selRange[0] > 0.01 ? S.selRange : null, picked = S.sel === 'rg' && S.selRegion && S.selRegion[0] === 'f' ? S.selRegion : null;
   let a0, a1; if (sr) { a0 = sr[0]; a1 = sr[1]; } else { const at = S.playing && S.playBeat != null ? S.playBeat : S.cursor; if (at == null) return toast('Highlight the fill (drag on the waveform) or set the play line, then F.'); a0 = snapGrid(at); a1 = (Math.floor(a0 / bl + 1e-6) + 1) * bl; }
-  partUndo(); if (picked) setRegion(picked, null); const nid = setRegion('f' + fillKind(a0), a0, a1); S.sel = 'rg'; S.selRegion = nid; S.selRange = null; draw(); updateHdr();
+  partUndo(); const nid = setRegion(picked || 'fnew', a0, a1); S.sel = 'rg'; S.selRegion = nid; S.selRange = null; draw(); updateHdr();
   toast(`${picked ? 'Fill moved' : 'Fill'}: ${fmtBeat(a0)} to ${fmtBeat(a1)}`, 1400);
 }, true);
 // Andy 2026-12-14 00:43 local: click a part, loop or fill in the bands, then Delete (or right-click > Remove) takes it out.
@@ -230,7 +230,7 @@ function onBandMenu(e) { e.preventDefault(); if (!S.info || !S.warp) return; con
   const ps = partsNow(), labs = partLabels(ps), b = xToBeat(e.clientX, e.currentTarget), bl = barLen(), items = [];
   if (isLoop) { const k = partAt(b); if (k >= 0) { const end = k + 1 < ps.length ? ps[k + 1].b : beatAt(S.full.dur), len = (end - ps[k].b) / bl, bars = len >= 8 ? 8 : len >= 4 ? 4 : Math.max(1, Math.round(len)), st = S.clip || 'ful';
       items.push([`Add a ${st} loop on ${labs[k]} (${bars} bar${bars === 1 ? '' : 's'})`, () => { const ls = loopsNow().concat([{ b: ps[k].b, bars, stem: st, part: labs[k], by: 'andy' }]); if (setLoops(ls, ls.length - 1) === false) return; draw(); updateHdr(); }]); } }
-  else { const k = partAfter(b); if (k > 0) { const a1 = ps[k].b, a0 = a1 - bl; items.push([`Add a fill into ${labs[k]} (last bar before it)`, () => { S.selRegion = setRegion('f' + fillKind(a0), a0, a1); S.sel = 'rg'; draw(); updateHdr(); }]); } }
+  else { const k = partAfter(b); if (k > 0) { const a1 = ps[k].b, a0 = a1 - bl; items.push([`Add a fill into ${labs[k]} (last bar before it)`, () => { S.selRegion = setRegion('fnew', a0, a1); S.sel = 'rg'; draw(); updateHdr(); }]); } }
   if (!items.length) items.push([isLoop ? 'No part here yet: set The One and parts first' : 'No part after this point', () => {}]);
   showCtx(items, e); }
 function toggleStemStart(t, lab) { if (isLocked()) return toast('This song is locked. Unlock it (Mute or L) to change it.', 2500); const ps = partsNow(), labs = partLabels(ps), i = labs.indexOf(lab); if (i < 0) return;

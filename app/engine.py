@@ -8,6 +8,7 @@ Rules it keeps:
 """
 from __future__ import annotations
 
+import glob
 import json
 import os
 import pickle
@@ -2690,8 +2691,14 @@ def cut_fills(song: Path, fills: list) -> list:
     import soundfile as sf
     import fills as FL
     drm = stem_path(song, "drm")
-    want = {FL.fill_tag(f["kind"]): f for f in fills or []}
-    for tag in set(FL.FILL_NAMES.values()) - set(want):
+    want = dict(FL.tags_for(fills))  # Andy 08:05 Dec 15: several fills of one type each get a file ("fill3", "fill3 2")
+    olds = [t for t in FL.FILL_NAMES.values() if t not in want]
+    for d in _stem_dirs(song):  # the extra ones ("fill3 2") of a type that has fewer fills now
+        for f in d.glob(f"{glob.escape(base_name(song))} (fill* *).flac"):
+            t = f.name[len(base_name(song)) + 2:-6]
+            if t.split(" ")[0] in FL.FILL_NAMES.values() and t not in want:
+                olds.append(t)
+    for tag in olds:
         old = stem_path(song, tag)
         for f in ([old, old.with_name(old.name + ".asd")] if old else []):
             if f.exists():

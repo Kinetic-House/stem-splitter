@@ -74,15 +74,15 @@ const PUSH = (() => {
       if (drop) { const ln = sg.b1 - sg.b0, a = nearest1(at()); undoMark(); setRegion(sg.id, a, a + ln); redraw(); return toast(`${sg.label} moved to ${fmtBeat(a)}`); }
       S.sel = 'rg'; S.selRegion = sg.id; S.selRange = [sg.b0, sg.b1]; if (!sel) playFrom(sg.b0); else { S.cursor = sg.b0; draw(); } updateHdr(); return; }
     if (drop && li < 0 && !fl) { if (stem !== 'drm') return toast('Fills come from the drums: Shift + an empty drm pad.'); undoMark(); const h = at(), pb = x.p.b, a = h < pb && h >= pb - 2 * bl ? Math.max(pb - 2 * bl, Math.floor(h * 2) / 2) : pb - bl;  // Andy 18:00: Shift + empty pad = a drum fill into this part (from the playhead when it's in the 2 bars before, else the last bar)
-      S.edit.fills = fillsNow().filter((f) => !(fillPart(f) === x.i && f.by !== 'andy')).concat([{ kind: fillKind(a), t: [+secAt(a).toFixed(4), +secAt(pb).toFixed(4)], by: 'andy' }]).sort((p, q) => p.t[0] - q.t[0]);
+      S.edit.fills = fillsNow().filter((f) => !(fillPart(f) === x.i && f.by !== 'andy')).concat([{ kind: fillKind(a), t: [+secAt(a).toFixed(4), +secAt(pb).toFixed(4)], by: 'andy', many: 1 }]).sort((p, q) => p.t[0] - q.t[0]);
       redraw(); return toast(`Fill into ${labs[x.i]} from ${fmtBeat(a)}`); }
     if (li >= 0 || fl) {
-      if (del) { undoMark(); if (li >= 0) { const ls = loopsNow().slice(); ls.splice(li, 1); setLoops(ls); } else { S.edit.fills = fillsNow().filter((f) => f !== fl); } redraw(); return toast('Removed'); }
+      if (del) { undoMark(); if (li >= 0) { const ls = loopsNow().slice(); ls.splice(li, 1); setLoops(ls); } else { S.edit.fills = fillsNow().map((f) => (f !== fl ? f : f.by === 'andy' ? null : { kind: f.kind, t: f.t, by: 'andy', removed: true })).filter(Boolean); } redraw(); return toast('Removed'); }
       if (drop && li >= 0) { undoMark(); const ls = loopsNow().slice(); ls[li] = { ...ls[li], b: nearest1(at()) }; if (!setLoops(ls, li)) return; redraw(); return toast(`Loop moved to ${fmtBeat(ls[li].b)}`); }
-      if (drop && fl) { undoMark(); const ln = +fl.t[1] - +fl.t[0], a0 = secAt(Math.round(at() * 2) / 2); S.edit.fills = fillsNow().map((f) => (f === fl ? { ...f, t: [+a0.toFixed(4), +(a0 + ln).toFixed(4)], by: 'andy' } : f)).sort((p, q) => p.t[0] - q.t[0]); redraw(); return toast(`Fill moved to ${fmtBeat(beatAt(a0))}`); }
+      if (drop && fl) { undoMark(); const ln = +fl.t[1] - +fl.t[0], a0 = secAt(Math.round(at() * 2) / 2); S.edit.fills = fillsNow().map((f) => (f === fl ? { ...f, t: [+a0.toFixed(4), +(a0 + ln).toFixed(4)], by: 'andy', many: 1 } : f)).sort((p, q) => p.t[0] - q.t[0]); redraw(); return toast(`Fill moved to ${fmtBeat(beatAt(a0))}`); }
       P.laneHeld = { li, fl };
       const a = li >= 0 ? +loopsNow()[li].b : beatAt(+fl.t[0]), z = li >= 0 ? a + bl * (+loopsNow()[li].bars || 8) : beatAt(+fl.t[1]);
-      S.sel = 'rg'; S.selRegion = li >= 0 ? 'L' + li : 'f' + fl.kind; S.selRange = [a, z]; if (!sel) playFrom(a); else { S.cursor = a; draw(); } updateHdr(); return; }
+      S.sel = 'rg'; S.selRegion = li >= 0 ? 'L' + li : fillId(fillsNow(), fillsNow().indexOf(fl)); S.selRange = [a, z]; if (!sel) playFrom(a); else { S.cursor = a; draw(); } updateHdr(); return; }
     undoMark();
     const h = at(), pb = x.p.b;
     // Andy 18:08: a plain tap on an empty pad is always a loop (drm = a drum loop); fills only with Shift + tap

@@ -139,14 +139,29 @@ def lands_on(fills: list, t: float, tol: float) -> bool:
 
 
 def merge(found: list, mine: list) -> list:
-    """Andy's own regions replace the app's of the same type (item 21); his removals are kept as removed."""
-    out = {str(f["kind"]): f for f in found or []}
-    for f in mine or []:
-        if f.get("removed"):
-            out.pop(str(f["kind"]), None)
-        else:
-            out[str(f["kind"])] = f
-    return sorted(out.values(), key=lambda f: f["t"][0])
+    """Andy 08:05 Dec 15: every fill he marks is kept, several of one type too. An app fill goes only when he removed
+    it (a removed entry at its spot), one of his overlaps it, or (older saves, his fills without "many") he has a fill
+    of the same type, which used to replace the app's."""
+    mine = mine or []
+    keep = [f for f in mine if not f.get("removed")]
+    gone = [f for f in mine if f.get("removed")]
+    legacy = {str(f["kind"]) for f in keep if not f.get("many")}
+    over = lambda a, b: float(a["t"][0]) < float(b["t"][1]) - 1e-3 and float(b["t"][0]) < float(a["t"][1]) - 1e-3  # noqa: E731
+    out = list(keep)
+    for f in found or []:
+        if str(f["kind"]) in legacy or any(abs(float(f["t"][0]) - float(g["t"][0])) <= 0.1 for g in gone) or any(over(f, g) for g in keep):
+            continue
+        out.append(f)
+    return sorted(out, key=lambda f: float(f["t"][0]))
+
+
+def tags_for(fills: list) -> list:
+    """(tag, fill) in time order: the first fill of a type is "fill3", later ones "fill3 2", "fill3 3"."""
+    seen, out = {}, []
+    for f in sorted(fills or [], key=lambda f: float(f["t"][0])):
+        k = str(f["kind"]); seen[k] = seen.get(k, 0) + 1
+        out.append((fill_tag(k) + (f" {seen[k]}" if seen[k] > 1 else ""), f))
+    return out
 
 
 # ---------- pins on the full song's warp (items 7, 9) ----------
