@@ -309,12 +309,13 @@ class H(BaseHTTPRequestHandler):
                 self._json({"ok": True, "types": E.OPENINGS})
             elif u.path == "/api/song/feel":  # ADR 0082 item 15: Andy picks the feel; the grid is redone on Confirm
                 s_ = E.rel_to_path(body["rel"]); f_ = body.get("feel") or None
+                f_ = "slow128" if f_ == "in3" else f_  # Andy 02:13 Dec 15: In 3 = Triplet
                 if f_ is not None and f_ not in E.FEELS:
                     raise ValueError("unknown feel")
                 if f_ == "nobeat":
                     self._json({"ok": True, "feels": E.FEELS, "recount": True, "song": E.set_nobeat(body["rel"])})
                     return
-                mt = {"slow128": "12/8", "in3": "3"}.get(f_)
+                mt = {"slow128": "12/8"}.get(f_)
                 E.save_mark(s_, feel=f_)
                 recount = False
                 if mt:  # the same re-count as answering "in 4, slow 12/8 or 3?" (confirmed/locked songs are left alone)
@@ -323,6 +324,9 @@ class H(BaseHTTPRequestHandler):
                 elif f_ in ("straight", "swung"):
                     E.save_mark(s_, meter="4")
                 self._json({"ok": True, "feels": E.FEELS, "recount": recount})
+            elif u.path == "/api/convert-in3":  # Andy 02:15 Dec 15: every In 3 song onto the 4/4 Triplet grid, with undo
+                import questions as QU
+                self._json(QU.convert_in3())
             elif u.path == "/api/song/notes":  # Andy 07:14: notes on the song or any marker, kept with his answers
                 s_ = E.rel_to_path(body["rel"])
                 cur = dict(E.mark_of(s_).get("notes") or {})

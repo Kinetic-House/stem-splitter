@@ -131,7 +131,7 @@ async function openSong(rel, keepView, force) {
     const [info, full] = await Promise.all([pre ? Promise.resolve(pre) : api('/api/song?fast=1&rel=' + encodeURIComponent(rel)), decode(rel)]);
     if (S.song !== rel) return;
     S.info = info; S.infoRel = rel; S.full = full; S.stemAudio = {};
-    if (!keepView) S.triplet = (info.mark || {}).meter === '12/8';  // ADR 0078 item 3: a slow 12/8 opens on the triplet grid (⌘3 back)
+    if (!keepView) S.triplet = (info.mark || {}).meter === '12/8' || (info.mark || {}).meter === '3';  // ADR 0078 item 3: a slow 12/8 opens on the triplet grid (⌘3 back)
     pruneAudio([rel, ...info.stems.map((st) => st.rel)]);
     S.warp = info.warp && info.warp.markers ? info.warp.markers.map((m) => [m[0], m[1]]) : null;
     S.sel = 'drop';
@@ -312,7 +312,7 @@ const SEC_BOX = [['secA', 'loop1'], ['secB', 'loop2']];
 const FILL_NAMES = { 1: 'fill1', 2: 'fill2', 3: 'fill3', 4: 'fill4', off: 'fill16' };
 const fillTag = (k) => (S.info && S.info.fill_names || FILL_NAMES)[k] || 'fill';
 const fillKind = (b0) => { const bl = barLen(), j = ((Math.round(bpos(b0) * 4) % (bl * 4)) + bl * 4) % (bl * 4); return j % 4 === 0 ? String(j / 4 + 1) : 'off'; };
-function barLen() { if (S.tfMeter) return S.tfMeter; return (S.info && S.info.mark && S.info.mark.meter === '3') ? 3 : 4; }
+function barLen() { return 4; }  // Andy 02:13 Dec 15: always 4/4, like Live (a waltz is one waltz bar per beat)
 const fillsNew = () => !!(S.info && S.info.fill_names);  // a server without ADR 0076 keeps the one Fill box
 function fillsNow() { const m = M(); if (!fillsNew()) return m.fill ? [{ kind: fillKind(beatAt(+m.fill[0])), t: m.fill, by: m.fill_how === 'fill finder' && !('fill' in S.edit) ? 'app' : 'andy' }] : []; if (m.fills) return m.fills; const p = S.pred && S.pred.rel === S.song ? S.pred.fills : null; return (p || []).map((f) => Object.assign({}, f, { by: 'app' })); }
 function regions() {

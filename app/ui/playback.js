@@ -74,7 +74,7 @@ async function pvPlay(rel, tag, at) {
   // plays until one bar after the downbeat it lands on
   clearTimeout(pvFillT); a.volume = pvLevel(); let fillEnd = null;
   if (tag === 'fill') { const G = pvGrid(I, tag), [fs, fe] = I.src.fill.fill, bf = pvBeat(G, fs);
-    if (bf != null) { const bl = I.mark.meter === '3' ? 3 : 4, b1 = Math.floor(bf / bl + 1e-6) * bl; t = pvSec(G, b1); fillEnd = pvSec(G, Math.ceil(pvBeat(G, fe) / bl - 1e-6) * bl + bl);
+    if (bf != null) { const bl = 4, b1 = Math.floor(bf / bl + 1e-6) * bl; t = pvSec(G, b1); fillEnd = pvSec(G, Math.ceil(pvBeat(G, fe) / bl - 1e-6) * bl + bl);
       if (fs - t > 0.01) { a.volume = 0; a.addEventListener('playing', () => { pvFillT = setTimeout(() => { a.volume = pvLevel(); }, Math.max(0, (fs - a.currentTime) * 1000)); }, { once: true }); } }
     else t = fs; }
   let loop = null;
@@ -99,7 +99,7 @@ function pvClicks(on) { clearInterval(pvT); clickNodes.forEach((o) => { try { o.
     if (P.tour && now >= P.tour.stops[P.tour.i].t1) { if (++P.tour.i >= P.tour.stops.length) { pvStop(); return; } const st = P.tour.stops[P.tour.i]; P.a.currentTime = st.t0; pvDone = st.t0; pvLastB = -1e9; toast(st.label, 1500); return; }
     if (P.loop && now >= P.loop[1] - 0.005) { P.a.currentTime = P.loop[0] + (now - P.loop[1]); pvDone = P.a.currentTime; pvLastB = -1e9; return; }
     if (pvDone < now - 0.5 || pvDone > until + 0.5) { pvDone = now; pvLastB = -1e9; }  // jumped
-    const G = pvGrid(P.I, P.tag), pvBl = (P.I.mark || {}).meter === '3' ? 3 : 4;
+    const G = pvGrid(P.I, P.tag), pvBl = 4;
     let b = Math.max(pvLastB + 1, Math.ceil(pvBeat(G, Math.max(pvDone, now) - 0.06) - 1e-6));
     for (let t = pvSec(G, b); t < (P.end ? Math.min(until, P.end) : until); b++, t = pvSec(G, b)) if (t >= now - 0.06) { clickAt(actx.currentTime + Math.max(0, t - now), ((b % pvBl) + pvBl) % pvBl === 0, S.pvClick); pvLastB = b; }
     pvDone = until; };
@@ -128,7 +128,7 @@ async function scanRows() {
   try { for (let i = 0; i < rels.length; i += 25) { const r = await api('/api/scan-rows', { rels: rels.slice(i, i + 25) }); Object.assign(rowInfo, r.rows); for (const k of Object.keys(r.rows)) delete pvInfo[k];
       drawMinis(); if (r.pending) { clearTimeout(scanAgain); scanAgain = setTimeout(scanRows, 2500); } } } catch (x) {} scanBusy = false;
 }
-const miniBar = (R) => ((R.mark || {}).meter === '3' ? 3 : 4);
+const miniBar = () => 4;  // Andy 02:13 Dec 15: always 4/4
 const miniM = (R) => (R.warp || []).map((x) => [+x[0], +x[1]]).sort((a, b) => a[0] - b[0]);
 function miniPk(R) { if (R._pk || !R.pk) return R._pk; const b = atob(R.pk), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return (R._pk = a); }
 // the strip's own markers, in seconds: [id, label, colour, t, t1?]

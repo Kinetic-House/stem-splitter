@@ -106,9 +106,9 @@ addEventListener('click', (ev) => { if (ev.target.closest('#revertbtn')) revertS
 // ---------- Tempo + feel (Andy 2026-12-13 18:29-18:42, tempo-feel-unify) ----------
 // One control for ÷2 / ×2 and the feel. Picking an option TRIES IT ON: the name shows at once (amber, "?"), ~1.5 s after the
 // last pick the grid redraws that way and plays from The One. Confirm (Push Select) keeps it, Revert goes back. Nothing saved before.
-const TF_FEELS = ['straight', 'swung', 'slow128', 'in3', 'live'];
+const TF_FEELS = ['straight', 'swung', 'slow128', 'live'];  // Andy 02:13 Dec 15: no In 3 (a waltz is Triplet)
 function tfRaw() { if (!S.tfOrig) return tempoNow(); const w = S.warp; S.warp = S.tfOrig; const t = tempoNow(); S.warp = w; return t; }  // the tempo before any try-on
-function tfBase() { const x = trayOf(S.song); return { mult: S.edit.half ? 0.5 : S.edit.double ? 2 : 1, feel: (x && TF_FEELS.includes(x.feel) && x.feel) || 'straight' }; }
+function tfBase() { const x = trayOf(S.song); return { mult: S.edit.half ? 0.5 : S.edit.double ? 2 : 1, feel: (x && x.feel === 'in3' ? 'slow128' : x && TF_FEELS.includes(x.feel) && x.feel) || 'straight' }; }
 function tfCur() { return S.tf || tfBase(); }
 const tfSame = (a, b) => a && b && a.mult === b.mult && a.feel === b.feel;
 function tfLabel(o) { const bpm = tfRaw() / (S.edit.half ? 0.5 : S.edit.double ? 2 : 1) * o.mult; return `${Math.round(bpm)} · ${FEELS[o.feel] || o.feel}`; }
@@ -124,7 +124,7 @@ function tfStep(d) { if (!S.info) return; const l = tfList(), i = l.findIndex((o
 function tfUndoView() { if (S.tfOrig) { S.warp = S.tfOrig; S.tfOrig = null; } if (S.tfTrip != null) { S.triplet = S.tfTrip; S.tfTrip = null; } S.tfMeter = null; }
 function tfPreview() { if (!S.info || !S.warp) return; tfUndoView(); const o = S.tf;
   if (o) { const k = o.mult / tfBase().mult; if (k !== 1) { S.tfOrig = S.warp; S.warp = S.warp.map((m) => [Math.round(m[0] * k * 1000) / 1000, m[1]]); }
-    S.tfTrip = S.triplet; S.triplet = o.feel === 'slow128'; S.tfMeter = o.feel === 'in3' ? 3 : null; }
+    S.tfTrip = S.triplet; S.triplet = o.feel === 'slow128'; S.tfMeter = null; }
   buildTrack(); draw(); updateHdr(); if (o) play(null, secAt(0)); }
 function tfClear() { clearTimeout(S.tfT); S.tf = null; tfUndoView(); }
 async function tfKeep() { const o = S.tf; if (!o) return; const b = tfBase(); tfClear();  // the try-on becomes real edits; the grid is rebuilt by the save

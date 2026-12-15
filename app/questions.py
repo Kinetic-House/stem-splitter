@@ -281,7 +281,7 @@ def question(rel: str, prefix: str | None = None) -> dict | None:
                    opts=[round(float(now if now is not None else (m.get("drop") or b[0])), 3)])
     elif topic == "meter":  # ADR 0078 item 2: one question, three answers, whatever the speed
         bpm = 60.0 / beat
-        out.update(q=f"In 4 at {bpm:.0f} BPM, a slow 12/8 at {bpm / 3:.0f}, or a waltz in 3 at {bpm:.0f}? (listen with the click)",
+        out.update(q=f"Straight or shuffle at {bpm:.0f} BPM, or a triplet feel (slow 12/8 or waltz) at {bpm / 3:.0f}? (listen with the click)",
                    bpm=round(bpm, 2), felt=round(bpm / 3, 2), opts=[round(float(m.get("drop") or b[0]), 3)] * 3)
     elif topic == "restart":  # ADR 0078 item 5: hear the bar before and after, Yes keeps a Restart marker there
         rt = x.get("restart")
@@ -500,7 +500,7 @@ def _changes(prefix: str, tk: str, res: dict) -> list:
             try:
                 s = E.rel_to_path(c["rel"])
                 b, _ = _beats(s)
-                n = 3 if _mark(s).get("meter") == "3" else 4
+                n = 4
                 c["bars"] = round((float(c["new"]) - float(c["old"])) / (float(np.median(np.diff(b))) * n), 1)
             except Exception:  # noqa: BLE001
                 pass
@@ -525,7 +525,7 @@ def _changes_raw(prefix: str, tk: str, res: dict) -> list:
             elif topic == "restart":
                 out.append({"rel": x["rel"], "old": "1 moved?", "new": f"Restart at {float(x.get('restart') or 0):.1f} s" if res.get("as") == "yes" else "straight through"})
             elif topic == "meter":
-                out.append({"rel": x["rel"], "old": "in 4", "new": f"12/8 at {bpm / 3:.0f}" if res.get("as") == "12/8" else "waltz in 3"})
+                out.append({"rel": x["rel"], "old": "in 4", "new": f"Triplet at {bpm / 3:.0f}"})
             elif topic == "section":
                 m = _mark(s)
                 if m.get("drop") is None:
@@ -692,8 +692,8 @@ def _rerestart(rel: str, how: str) -> bool:
 
 
 MOVED_TO_LEARN = 2  # ADR 0082 item 3
-METER_OF = {"A": "4", "B": "12/8", "C": "3", "D": "4"}  # D: in 4 with a shuffle (ADR 0082 item 15)
-METER_WORDS = {"4": "in 4", "12/8": "as a slow 12/8", "3": "as a waltz in 3"}
+METER_OF = {"A": "4", "B": "12/8", "C": "12/8", "D": "4"}  # Andy 02:13 Dec 15: no In 3 any more, C (old answers) = Triplet  # D: in 4 with a shuffle (ADR 0082 item 15)
+METER_WORDS = {"4": "in 4", "12/8": "as a triplet feel", "3": "as a triplet feel"}
 
 
 def _learn_meter(prefix: str, tk: str) -> dict:
@@ -830,21 +830,15 @@ def _retempo(rel: str) -> bool:
     return True
 
 
-def _remeter(rel: str, how: str) -> bool:
+def _remeter(rel: str, how: str, force: bool = False) -> bool:
     """ADR 0078 item 2. how "3": a waltz, kept at the counted beat with bars of 3, the finders look again. how "12/8":
     one steady grid at the felt beat, the Drop on the nearest felt 1. Old warp kept in asd-history either way."""
     import shutil
     s = E.rel_to_path(rel)
     m = _mark(s)
-    if m.get("confirmed") or m.get("locked") or m.get("drop") is None:
+    if (m.get("confirmed") or m.get("locked")) and not force or m.get("drop") is None:
         return False
-    if how == "3":
-        E.save_mark(s, meter="3")
-        import bakeoff as B
-        B.redecide(rel)
-        x = next((y for y in E.tray() if y["rel"] == rel), {})
-        E.tray_update(rel, pile_why=[w for w in x.get("pile_why") or [] if "12/8" not in w and "in 4 or in 3" not in w])
-        return True
+    # Andy 02:13 Dec 15: no 3/4 anywhere: a waltz is a Triplet song too (one waltz bar per felt beat, bars of 4)
     b, d, note = E.beats_for(s)
     fb, fd, drop = E.felt_grid(s, b, d, float(m["drop"]))
     asd = s.with_name(s.name + ".asd")
@@ -853,7 +847,7 @@ def _remeter(rel: str, how: str) -> bool:
         bk.mkdir(exist_ok=True)
         shutil.copy2(asd, bk / f"{s.name}.{int(time.time())}.asd")
     E.store_beats(s, fb, fd, f"tempo ok (slow 12/8, felt beat {60 / float(np.median(np.diff(fb))):.2f}; was {note})")
-    E.save_mark(s, drop=round(drop, 3), meter="12/8")
+    E.save_mark(s, drop=round(drop, 3), meter="12/8", **({"feel": "slow128"} if m.get("feel") == "in3" else {}))
     E.write_full_warp(s, drop, False)
     x = next((y for y in E.tray() if y["rel"] == rel), {})
     E.tray_update(rel, pile_why=[w for w in x.get("pile_why") or [] if "12/8" not in w])
@@ -1192,3 +1186,25 @@ def _use_fill(prefix: str, t: dict) -> dict:
         E.save_mark(s, fills=FL.merge([dict(f, by="app") for f in c.get("fills") or []], mine) + [f for f in mine if f.get("removed")])
         n += 1
     return {"n": n}
+
+
+def convert_in3() -> dict:
+    """Andy 02:15 Dec 15 ("Convert all, with undo"): every song saved as In 3 (meter "3" or feel "in3"), confirmed ones
+    too, moves to the 4/4 Triplet grid: one waltz bar per felt beat, The One on the same spot in the audio. Each old
+    .asd is kept in asd-history (the undo) and the list of songs goes to STATE/convert-in3-<time>.json."""
+    done, skipped = [], []
+    for x in E.tray():
+        rel = x["rel"]
+        try:
+            m = _mark(E.rel_to_path(rel))
+        except Exception:  # noqa: BLE001
+            continue
+        if m.get("meter") != "3" and m.get("feel") != "in3":
+            continue
+        try:
+            (done if _remeter(rel, "12/8", force=True) else skipped).append(rel)
+        except Exception as e:  # noqa: BLE001
+            skipped.append(f"{rel} ({e})")
+    log = E.STATE / f"convert-in3-{time.strftime('%Y%m%d-%H%M%S')}.json"
+    log.write_text(json.dumps({"converted": done, "skipped": skipped}, indent=1))
+    return {"converted": len(done), "skipped": skipped, "log": str(log)}

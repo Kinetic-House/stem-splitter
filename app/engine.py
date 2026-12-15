@@ -77,7 +77,7 @@ def clip_settings(folder: Path, base: str, typ: str) -> dict:
     else:
         vel = next((v for v in (m.get("velocity"), s.get("velocity")) if v not in (None, "")), 0)
     out["velocity"] = max(0.0, min(1.0, float(vel) / 100.0))
-    out["time_sig"] = [3, 4] if m.get("meter") == "3" else [4, 4]  # ADR 0078 item 1: a waltz is 3/4 in Live too
+    out["time_sig"] = [4, 4]  # Andy 02:13 Dec 15: always 4/4 (a waltz is a Triplet song: one waltz bar per beat)
     return out
 
 
@@ -435,7 +435,7 @@ def tray():
 
 # ADR 0082 items 12-16: a second label beside the start type. Feel sets up the grid; the start type sets the markers.
 NOBEAT = {"min_s": 45.0, "steady": 0.5}  # beats spanning under 45 s, or no drum stem and an unsteady beat
-FEELS = {"straight": "Straight 4", "swung": "Swung", "slow128": "Slow 12/8", "in3": "In 3", "live": "Live tempo", "nobeat": "No beat"}
+FEELS = {"straight": "Straight 4", "swung": "Swung", "slow128": "Triplet", "live": "Live tempo", "nobeat": "No beat"}  # Andy 02:13 Dec 15: In 3 + Slow 12/8 = one Triplet feel (key kept as slow128)
 # ADR 0084: more feels. Labels Andy can pick now; each gets its own finder/grid change only after an offline test.
 FEELS_MORE = {"mpc": "Loose swing (MPC)", "breakbeat": "Breakbeat", "halftime": "Half-time", "twostep": "2-step",
               "dtbreaks": "Double-time breaks", "four": "Four on the floor", "onedrop": "One-drop", "latin": "Latin / clave",
@@ -461,12 +461,12 @@ def song_feel(x: dict, m: dict | None = None) -> str | None:
     m = m or {}
     if x.get("pile") == "nobeat" and m.get("feel") in (None, "nobeat"):
         return "nobeat"
+    if m.get("feel") == "in3":  # old In 3 pick = Triplet now
+        return "slow128"
     if m.get("feel") in FEELS:
         return m["feel"]
-    if m.get("meter") == "12/8":
+    if m.get("meter") in ("12/8", "3"):
         return "slow128"
-    if m.get("meter") == "3":
-        return "in3"
     bc, ch = x.get("bar_count") or {}, x.get("count_health") or {}
     if not bc.get("bpm"):
         return None  # not heard yet, or no drums to judge by
@@ -1063,9 +1063,10 @@ def bar_len(song) -> int:
     """Beats in a bar for the finders (ADR 0075 step 3): 3 when Andy said the song is in 3 (a waltz), else 4. A slow
     12/8 he answered is re-gridded at the felt beat, so it counts in 4."""
     try:
-        return 3 if mark_of(Path(song)).get("meter") == "3" else 4
+        mark_of(Path(song))
     except Exception:  # noqa: BLE001
-        return 4
+        pass
+    return 4  # Andy 02:13 Dec 15: always bars of 4 (a waltz is gridded one waltz bar per beat, like a slow 12/8)
 
 
 def _groove_drop(beats, downs, L, phase=None, every=False, g=None, n=4):
@@ -1414,7 +1415,7 @@ def drop_pile(song: Path, beats, t: float, how: str, flags: list, section) -> di
         cnt = dict(cnt, count="fours", said=said)
     if cnt.get("count") == "threes":
         health = dict(health, healthy=False)
-        worse(1, "Count: in 4, slow 12/8 or waltz in 3?")  # ADR 0078 item 2: one question, three answers, any speed
+        worse(1, "Count: straight, shuffle or triplet (12/8 / waltz)?")  # ADR 0078 item 2: one question, three answers, any speed
     restart = None
     try:  # ADR 0078 item 5: "1 moved?" is asked, never silent; a song with a restart can't be Easy until answered
         m0 = mark_of(song)

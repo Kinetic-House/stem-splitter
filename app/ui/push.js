@@ -136,7 +136,7 @@ const PUSH = (() => {
   [[36, 1, false], [37, 1, true], [38, 0.5, false], [39, 0.5, true], [40, 0.25, false], [41, 0.25, true], [42, 0.125, false], [43, 0.125, true]].forEach(([cc, g, t]) => { ACT[cc] = (on) => { if (!on) return; if (S.gridFixed === g && !!S.triplet === t) { S.gridFixed = null; S.triplet = false; toast('Adaptive grid (follows the zoom)'); return draw(); }  /* Andy 19:53: tap the lit one again = back to adaptive */ S.gridFixed = g; S.triplet = t; S.snap = true; toast('Grid ' + gridName(g) + (t ? 'T' : '') + ': tap again for adaptive'); draw(); }; });
   function nearestWarp() { const t = secAt(at()); let k = -1, best = 1e9; (S.warp || []).forEach((m, i) => { const d = Math.abs(m[1] - t); if (d < best) { best = d; k = i; } }); return k; }
   function answer(i) { const b = document.querySelectorAll('#qslot .qpick')[i]; if (!b) return toast(i === 3 ? 'No Neither on this question.' : `No answer ${i + 1} on this question.`); if (P.held.rec) b._pick = true; b.click(); }
-  async function feelStep(d) { if (!S.song) return; const ks = ['straight', 'swung', 'slow128', 'in3', 'live'], x = trayOf(S.song), i = ks.indexOf((x && x.feel) || 'straight'), f = ks[(i + d + ks.length) % ks.length];
+  async function feelStep(d) { if (!S.song) return; const ks = ['straight', 'swung', 'slow128', 'live'], x = trayOf(S.song), i = ks.indexOf((x && x.feel) || 'straight'), f = ks[(i + d + ks.length) % ks.length];
     try { await api('/api/song/feel', { rel: S.song, feel: f }); if (x) x.feel = f; const b = $('#feelbtn'); if (b) b.textContent = FEELS[f]; toast('Feel: ' + FEELS[f]); } catch (y) { toast(y.message); } }
   // ----- knobs (relative: 1..63 right, 65..127 left) -----
   let replayT = 0;

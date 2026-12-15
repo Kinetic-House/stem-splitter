@@ -269,7 +269,7 @@ async function removeSongs() {  // Andy 07:12: song + its stems out of the libra
 function exportRels() { // only the songs the Export tab lists, in the open folder (a bare export renamed every done song on the drive;
   // 2026-12-14: it also counted every scanned song, so Export (895) sat over a tab listing 4)
   const pre = (S.folder || '').replace(/\/?$/, '/'); return S.tray.filter((x) => x.st === 'done' && !x.exported && (!S.folder || x.rel.startsWith(pre)) && stageOf(x) === 'ready').map((x) => x.rel); }
-const FEELS = { straight: 'Straight 4', swung: 'Swung', slow128: 'Slow 12/8', in3: 'In 3', live: 'Live tempo', nobeat: 'No beat' };
+const FEELS = { straight: 'Straight 4', swung: 'Swung', slow128: 'Triplet', in3: 'Triplet', live: 'Live tempo', nobeat: 'No beat' };  // Andy 02:13 Dec 15: In 3 + Slow 12/8 = Triplet
 const START_TYPES = { full: 'Band from the start', drums: 'Drum intro', band: 'Band intro', quiet: 'Quiet intro', nodrums: 'No drums' };
 // ADR 0084: more starts and feels, pickable as labels now (finders follow one at a time after an offline test)
 const START_MORE = { leadin: 'Pickup / lead-in', countin: 'Count-in', acappella: 'A cappella intro', fadein: 'Fade-in / live crowd', djintro: 'DJ intro', build: 'Build and drop', spoken: 'Spoken / skit intro', freetime: 'Free-time intro' };
@@ -461,8 +461,7 @@ function qBarHtml() {
   if (q.topic === 'meter') {
     body = btn('A', q.opts[0], 'Straight', 'data-rate="1"', `Straight 4 at ${q.bpm.toFixed(0)} BPM, bars of 4`)
       + btn('D', q.opts[0], 'Shuffle', 'data-rate="1"', `In 4 at ${q.bpm.toFixed(0)} BPM with a shuffle (same grid, labelled Swung)`)
-      + btn('B', q.opts[0], '12/8', `data-rate="${1 / 3}"`, `Slow 12/8, the beat every 3rd click (${q.felt.toFixed(0)} BPM)`)
-      + btn('C', q.opts[0], 'In 3', 'data-rate="1" data-bar="3"', `Waltz in 3 at ${q.bpm.toFixed(0)} BPM, bars of 3`);
+      + btn('B', q.opts[0], 'Triplet', `data-rate="${1 / 3}"`, `Triplet feel (a slow 12/8 or a waltz): the beat every 3rd click (${q.felt.toFixed(0)} BPM), 4/4 with triplets`);
   } else if (q.topic === 'restart') {
     body = btn('A', q.opts[0], 'Yes', 'data-rate="1"', `Yes: the count starts again at ${(+q.restart).toFixed(1)} s (drag the pink R to fix it)`)
       + btn('B', q.opts[0], 'No', 'data-rate="1"', 'No: the count runs straight through');
@@ -493,7 +492,7 @@ async function qAnswer(pick, value, q = S.q, say) {
 }
 function qSay(q, pick) {
   if (q.topic === 'tempo') return (pick === 'B' ? (q.alt === 'half' ? q.bpm / 2 : q.bpm * 2) : q.bpm).toFixed(0) + ' BPM';
-  if (q.topic === 'meter') return { A: 'straight 4', B: 'slow 12/8', C: 'waltz in 3', D: 'shuffle' }[pick] || pick;
+  if (q.topic === 'meter') return { A: 'straight 4', B: 'triplet', C: 'triplet', D: 'shuffle' }[pick] || pick;
   if (q.topic === 'restart') return pick === 'A' ? 'yes' : 'no'; return pick; }
 async function qEnter() { // Enter: no pick yet = A (the app's guess); then the song's next question, or confirm + next song
   const q = S.q; if (!q) return;
