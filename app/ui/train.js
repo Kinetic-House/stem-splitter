@@ -269,15 +269,19 @@ document.addEventListener('contextmenu', (e) => { const r = e.target.closest && 
   showCtx([[x.added || x.left_open ? 'Back into training' : 'Add to training', async () => { try { await api('/api/train/add', { rels: [rel], on: true }); trecSet(rel, { added: true, left_open: false, confirmed_at: null }); toast('Added to training (4 Train).'); S.trayKey = null; renderTray(); } catch (y) { toast(y.message); } }],
     x.added ? ['Take out of training', async () => { try { await api('/api/train/add', { rels: [rel], on: false }); trecSet(rel, { added: false }); S.trayKey = null; renderTray(); } catch (y) { toast(y.message); } }] : null], e); }, true);
 // Andy 00:48 Dec 15: in the Start step a right-click anywhere on the waveform sets The One, the Intro or the Pickup there
-// (only those 3 in the menu). Near the play-from line (10 px) it sets it ON that line; else at the click, snapped like a click (Cmd = free).
+// (only those 3 in the menu). Near the play-from line (10 px) it sets it ON that line, else on a transient / warp marker within 8 px,
+// else at the click, snapped like a click (Cmd = free).
 document.addEventListener('contextmenu', (e) => {
   if (typeof S === 'undefined' || !trainOn() || S.tstep !== 0 || !S.info || !S.full || !e.target.closest || !e.target.closest('#cv')) return;
   e.preventDefault(); e.stopImmediatePropagation();
   if (isLocked()) return toast('This song is locked. Unlock it (L) first.');
   const cv = $('#cv'), r = cv.getBoundingClientRect(), x = e.clientX - r.left;
   const onLine = S.cursor != null && Math.abs(beatToX(S.cursor, r.width) - x) <= 10;
-  const b = onLine ? S.cursor : (e.metaKey || e.ctrlKey ? xToBeat(e.clientX) : snapGrid(xToBeat(e.clientX))), t = Math.max(0, secAt(b));
+  // Andy 00:49: on a transient (the little tick marks / a warp marker) it sets right on that hit
+  let hit = null, best = 8; for (const m of S.warp || []) { const d = Math.abs(beatToX(m[0], r.width) - x); if (d < best) { best = d; hit = m[1]; } }
+  if (hit == null) { best = 8; for (const h of S.info.beats || []) { const d = Math.abs(beatToX(beatAt(h), r.width) - x); if (d < best) { best = d; hit = h; } } }
+  const t = Math.max(0, onLine ? secAt(S.cursor) : hit != null ? hit : secAt(e.metaKey || e.ctrlKey ? xToBeat(e.clientX) : snapGrid(xToBeat(e.clientX))));
   const sw = (c) => `<span style="display:inline-block;width:9px;height:9px;margin:0 6px 0 2px;background:${c};border:1px solid #000;vertical-align:-1px"></span>`;
-  const where = onLine ? ' (on the play-from line)' : '';
+  const where = onLine ? ' (on the play-from line)' : hit != null ? ' (on the hit)' : '';
   showCtx([[sw(LABC.drop) + 'Set The One here' + where, () => tTake({ k: 'drop', t })], [sw(LABC.intro) + 'Set the Intro here' + where, () => tTake({ k: 'intro', t })], [sw(LABC.pickup) + 'Set the Pickup here' + where, () => tTake({ k: 'pickup', t })]], e);
 }, true);
