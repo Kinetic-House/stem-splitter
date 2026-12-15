@@ -178,9 +178,14 @@ function nameRow(b, x, y) { let el = $('#namerow'); if (!el) { el = document.cre
 // With a selection: the selection becomes that part (its start AND end; the part after it starts at the selection's end
 // with the name it had there). Otherwise it works at the play line: renames a part starting there, else starts one there.
 // The question's guesses moved to the A / B keys (Andy 00:30; while a question is up, A no longer plays the loop1 pad).
-function selToPart(a, b, nm) { const ps0 = partsNow(), bl = barLen();
+function selToPart(a, b, nm) {
+  /* Andy 08:35 Dec 15: highlight the intro and press ` : the highlight is the Intro, and where it ends is The One.
+     So a highlight ending after The One moves The One to its end (as 1 does), then the Intro fills the highlight. */
+  if (nm === 'Intro' && b > 0.01) { if (typeof tTake !== 'function') return; const ta = secAt(a), tb = secAt(b); partUndo(); tTake({ k: 'drop', t: tb });
+    a = Math.round(beatAt(ta) * 2) / 2; b = 0; if (a > -0.01) return toast('Highlight from where the intro starts.'); }
+  const ps0 = partsNow(), bl = barLen();
   if (a < -0.01 && b > 0.01) return toast("A part can't cover The One: start the selection at The One or end it there.");
-  const atEnd = ps0.filter((p) => p.b <= b + 0.01).pop(), keep = ps0.filter((p) => p.b < a - 0.01 || p.b > b + 0.01 || Math.abs(p.b) < 0.01 && Math.abs(a) > 0.01 && Math.abs(b) > 0.01);
+  const atEnd = ps0.filter((p) => p.b <= b + 0.01).pop(), keep = ps0.filter((p) => (p.b < a - 0.01 && nm !== 'Intro') || p.b > b + 0.01 || Math.abs(p.b) < 0.01 && Math.abs(a) > 0.01 && Math.abs(b) > 0.01);  // the Intro is first: parts before it go
   const out = keep.filter((p) => Math.abs(p.b - a) > 0.01 && Math.abs(p.b - b) > 0.01).concat([{ b: a, name: nm, by: 'andy' }]);
   const endP = ps0.find((p) => Math.abs(p.b - b) < 0.01);
   if (endP) out.push(endP); else if (atEnd && b < beatAt(S.full.dur) - bl / 2) out.push({ b, name: atEnd.name, by: 'andy' });
