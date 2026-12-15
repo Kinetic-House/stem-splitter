@@ -110,7 +110,7 @@ function wrapHooks() {
 }
 function shellHint(h) { let el = $('#rlhint'); const ww = $('#wavewrap');
   if (!h && ww && S.tab === 'learn' && learnAllDone()) h = DONE_H;  // nothing left to learn here: say so (Andy 18:45)
-  if (!h || !ww || S.tab !== 'learn') { if (el) el.remove(); for (const id of ['#rldimL', '#rldimR', '#rlflash']) { const x = $(id); if (x) x.remove(); } return; }
+  if (!h || !ww || S.tab !== 'learn') { if (el) el.remove(); for (const id of ['#rlflash']) { const x = $(id); if (x) x.remove(); } return; }
   if (!el || el.parentElement !== ww) { if (el) el.remove(); el = document.createElement('div'); el.id = 'rlhint'; el.className = 'bubble'; ww.append(el); }
   if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = bubbleHtml(h); } bubblePlace(); }
 function setTab(k, init) {
@@ -331,10 +331,8 @@ function bubbleBeat() { if (typeof rlQ !== 'function') return null; const q = rl
   if (q.b != null) return q.b; if (q.k === 'intro' && typeof introBeat === 'function') { const ib = introBeat(); return ib != null ? ib : 0; }
   return 0; }  // The One, tempo and key: at The One
 // Andy 23:08 (thread "Simplify the Learn question box"): the box always sits top right of the waveform; it moves to the
-// top left if it would cover the spot. Andy 23:29-23:33: no pointer line; the waveform goes dark except the spot it asks
-// about (half a bar each side, or the whole fill). Once he starts adjusting, the light opens out to the whole loop.
+// top left if it would cover the spot. Andy 23:29: no pointer line; 23:47: no dark overlay either, only the flash.
 function bubbleLit() { if (typeof rlQ !== 'function' || typeof RL === 'undefined') return null; const q = rlQ(), at = bubbleBeat(); if (!q || at == null) return null;
-  if (RL.wide && typeof rlSpotOf === 'function') { const sp = rlSpotOf(q); return [sp.a, sp.b]; }
   const bl = barLen(); if (q.kind === 'fill' && typeof rlFillNear === 'function') { const f = rlFillNear(q.b, 2 * bl); if (f) return [f.start - 0.25, f.end + 0.25]; }
   return [at - bl / 2, at + bl / 2]; }
 function bubblePlace() {
@@ -343,13 +341,7 @@ function bubblePlace() {
   const b = el.dataset.h === DONE_H ? null : bubbleBeat(), x = b == null ? null : px(b), seen = x != null && x >= off && x <= off + W;
   const right = off + W - bw - 12, left = off + 12, onLeft = seen && x >= right - 24;
   el.style.left = (onLeft ? left : right) + 'px'; el.style.top = (top + 16) + 'px';
-  const lit = el.dataset.h === DONE_H ? null : bubbleLit();
-  for (const [id, side] of [['rldimL', 0], ['rldimR', 1]]) { let d = document.getElementById(id); if (!d) { d = document.createElement('div'); d.id = id; d.className = 'rldim'; ww.append(d); }
-    if (!lit) { d.classList.remove('on'); continue; }
-    const a = Math.max(off, Math.min(off + W, px(lit[0]))), z = Math.max(off, Math.min(off + W, px(lit[1])));
-    d.style.top = top + 'px'; d.style.height = cv.offsetHeight + 'px';
-    if (side === 0) { d.style.left = off + 'px'; d.style.width = (a - off) + 'px'; } else { d.style.left = z + 'px'; d.style.width = (off + W - z) + 'px'; }
-    d.classList.add('on'); }
+  const lit = el.dataset.h === DONE_H ? null : bubbleLit();  // Andy 23:47: no dark overlay; only the flash below
   // Andy 23:44: on each new question the thing it asks about flashes 3 times: the line (The One, Intro, a part's start,
   // a warp flag) or the whole region (a fill)
   const q = typeof rlQ === 'function' ? rlQ() : null, reg = q && q.kind === 'fill' && typeof rlFillNear === 'function' ? rlFillNear(q.b, 2 * barLen()) : null;

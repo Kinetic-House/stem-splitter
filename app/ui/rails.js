@@ -58,7 +58,7 @@ function rlStart(step, at) { if (!railsOn() || !S.song || !S.info) return; rlSto
   if (RL.qs[RL.i].k === 'play' && sv && sv.step === step && sv.rev != null) return rlReview(sv.rev);  // he left during the review
   rlGo(); }
 const rlQ = () => (RL.review ? RL.review.items[RL.review.i] : RL.qs[RL.i]) || null;
-function rlGo() { RL.wide = false; const q = rlQ(); if (!q || !railsOn() || S.railsPause) return rlBar(); rlStopChord(); rlSavePos(); rlFocus(q);
+function rlGo() { const q = rlQ(); if (!q || !railsOn() || S.railsPause) return rlBar(); rlStopChord(); rlSavePos(); rlFocus(q);
   if (q.k === 'count' && !S.click) { RL.clickWas = false; toggleClick(); }
   if (q.k === 'count' && rlIsLive() && ((S.info && S.info.mark) || {}).feel === 'live' && (!RL.follow || RL.follow.rel !== S.song) && S.warp && S.warp.length < 0.5 * ((S.info.beats || []).length / barLen())) rlFollow(true);  // a song he set to Live tempo opens following the drummer (a guessed Live tempo is tested on the server first: Andy 15:50)
   if (q.k === 'drums') { rlBar(); return setTimeout(() => { if (railsOn() && rlQ() === q && S.tstep === 1 && !S.ttake) tRecTake(); }, 400); }
@@ -126,8 +126,6 @@ function rlBar() { const el = $('#tqbar'); if (!el || !railsOn() || !S.song || R
   const ch = chips.map(([k, l, on]) => `<button class="rlchip${on ? ' on' : ''}" data-rlpress="${esc(k)}" title="Press ${k === '`' ? '`' : k.toUpperCase()}"><b>${k === '`' ? '`' : esc(k.toUpperCase())}</b>${l}</button>`).join('');
   rlHint(`<span class="rlhq">${t}</span>${ch ? `<span class="rlch">${ch}</span>` : ''}${fix ? `<span class="rlfix">${fix}</span>` : ''}<span class="rlgo">${h}</span>`);
   if (el.innerHTML !== '') el.innerHTML = ''; }
-// adjusting (a press on the waveform) opens the spotlight out to the whole loop (Andy 23:33)
-addEventListener('pointerdown', (e) => { if (typeof S === 'undefined' || !railsOn() || RL.wide || !e.target.closest || !e.target.closest('#wavewrap') || e.target.closest('#rlhint')) return; RL.wide = true; if (typeof draw === 'function') setTimeout(draw, 0); }, true);
 // a choice button does what its key does
 document.addEventListener('click', (e) => { const b = e.target.closest('#rlhint [data-rlpress]'); if (!b) return; e.preventDefault(); e.stopImmediatePropagation();
   document.body.dispatchEvent(new KeyboardEvent('keydown', { key: b.dataset.rlpress, bubbles: true, cancelable: true })); }, true);
