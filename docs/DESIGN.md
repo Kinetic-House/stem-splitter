@@ -62,7 +62,7 @@ No part colour may sit next to a stem colour.
 | what | look |
 |---|---|
 | accent (needs you) `--accent` | orange `#ffa529`: `?` badges, next-step button, "To answer / Fills to check / Loops to check" counts |
-| danger (failed, damaged, wrong) `--danger` | rose `#ff7a90`, text and small marks only, never a fill or a button. It replaces the four reds used for "bad" today (`#ff6b6b`, `#ff5f5f`, `#ff7b7b`, `#ff8b8b`). Today's `#ff6b6b` sat 35° from orange and on drm red's hue; the rose is 45° from orange (Andy to confirm, 2026-12-15). |
+| danger (failed, damaged, wrong) `--danger` | rose `#ff7a90`, text and small marks only, never a fill or a button. It replaces the four reds used for "bad" today (`#ff6b6b`, `#ff5f5f`, `#ff7b7b`, `#ff8b8b`). Today's `#ff6b6b` sat 35° from orange and on drm red's hue; the rose is 45° from orange (Andy picked it, 2026-12-15). |
 | picked (selected) | **white**: lighter grey row `#3d3d3d` with a 3 px white left bar; a picked part, loop, fill or marker gets a 2 px white outline |
 | switched on (Follow, click, toggles) | light grey button `#9a9a9a` with dark text |
 | done ticks | white/light grey `#e0e0e0` (no green) |
