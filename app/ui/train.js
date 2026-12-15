@@ -21,8 +21,9 @@ function trainRows(lib, sub = S.tsub) {
   const qs = Object.values(by).map((a) => a.sort((p, q) => (ix[p.rel] ?? 1e9) - (ix[q.rel] ?? 1e9)));
   qs.sort((a, b) => (ix[a[0].rel] ?? 1e9) - (ix[b[0].rel] ?? 1e9));
   const out = []; for (let i = 0; out.length < pick.length; i++) for (const a of qs) if (a[i]) out.push(a[i]);
-  const lab = (d) => ((T[d.rel] || {}).lab || (T[d.rel] || {}).added ? 0 : 1);  // your lab answers and added songs come first (Andy 00:14)
-  return out.map((d, i) => [d, i]).sort((a, b) => lab(a[0]) - lab(b[0]) || a[1] - b[1]).map((x) => x[0]);
+  // Andy 00:22: the songs that need the most work on top = fewest of the 4 steps done; ties: lab answers first, then kinds in turn
+  const left = (d) => 4 - ((T[d.rel] || {}).done || []).filter(Boolean).length, lab = (d) => ((T[d.rel] || {}).lab || (T[d.rel] || {}).added ? 0 : 1);
+  return out.map((d, i) => [d, i]).sort((a, b) => left(b[0]) - left(a[0]) || lab(a[0]) - lab(b[0]) || a[1] - b[1]).map((x) => x[0]);
 }
 function trainNextAfter(cur) { const rows = trainRows(S.lib || []).map((d) => d.rel).filter((r) => r !== cur); return rows[0] || null; }
 function kindWords(x) { const o = x && x.opening, f = x && x.feel; return [typeof START_TYPES !== 'undefined' && START_TYPES[o] ? START_TYPES[o] : o, typeof FEELS !== 'undefined' && FEELS[f] ? FEELS[f] : f].filter(Boolean).join(' · ') || 'other'; }
@@ -30,14 +31,14 @@ function kindWords(x) { const o = x && x.opening, f = x && x.feel; return [typeo
 function trainCell(x, k) {
   const i = STEPS.indexOf(k), r = trec(x.rel);
   if (i >= 0 && i < 4) { const done = r.done[i], cur = S.song === x.rel && S.tstep === i; return `<span class="sc tdot ${done ? 'ok' : ''} ${cur ? 'cur' : ''}" title="${TSTEPS[i][1]}: ${done ? 'done' : 'not yet'}">${done ? '●' : '○'}</span>`; }
-  if (i === 4) return `<span class="sc tkind" title="Kind of song">${esc(kindWords(x))}</span>`;
+  if (i === 4) { const n = r.done.filter(Boolean).length; return `<span class="sc tkind" title="Trained: ${n} of 4 steps done · ${esc(kindWords(x))}"><span class="ttr"><i style="width:${n * 25}%"></i></span><b>${n}/4</b> ${esc(kindWords(x))}</span>`; }
   return '<span class="sc"></span>';
 }
 function trainAfterTray() {
   const on = trainOn(); document.body.classList.toggle('training', on); if (!on) { $('#trainpanel') && ($('#trainpanel').innerHTML = ''); return; }
   if (!S.train) { trainLoad().then(() => { S.trayKey = null; renderTray(); }); }
   const T = (S.train && S.train.songs) || {}, nOpen = (S.lib || []).filter((d) => (T[d.rel] || {}).left_open).length, nTodo = trainRows(S.lib || [], 'todo').length;
-  const hd = tray.querySelector('.lhead'); if (hd) { const sh = hd.querySelectorAll('.sh'); TSTEPS.forEach(([, l], i) => { if (sh[i]) { sh[i].textContent = l.split(' ')[0]; sh[i].title = l; } }); if (sh[4]) { sh[4].textContent = 'Kind of song'; sh[4].title = 'Kind of song'; sh[4].classList.add('tkh'); } for (let i = 5; i < sh.length; i++) sh[i].textContent = ''; }
+  const hd = tray.querySelector('.lhead'); if (hd) { const sh = hd.querySelectorAll('.sh'); TSTEPS.forEach(([, l], i) => { if (sh[i]) { sh[i].textContent = l.split(' ')[0]; sh[i].title = l; } }); if (sh[4]) { sh[4].textContent = 'Trained · kind of song'; sh[4].title = 'How trained the song is (steps done of 4), and its kind. Least trained on top.'; sh[4].classList.add('tkh'); } for (let i = 5; i < sh.length; i++) sh[i].textContent = ''; }
   S.tcounts = [nTodo, nOpen];  // Andy 00:14: one bar; the To train / Left open switch lives at the top of the panel
   trainPanel();
 }

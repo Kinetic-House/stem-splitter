@@ -263,3 +263,4 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 .dc.ds{box-shadow:inset 0 0 0 2px #ffffff}
 
 .tlists{display:grid;grid-template-columns:1fr 1fr;gap:3px}.tlists .tb{font-size:12px}
+.ttr{display:inline-block;width:28px;height:5px;background:#3a3a3a;border-radius:3px;overflow:hidden;vertical-align:1px;margin-right:4px}.ttr i{display:block;height:100%;background:#7fbf7f}.sc.tkind b{color:#ddd;font-weight:600;margin-right:4px}
