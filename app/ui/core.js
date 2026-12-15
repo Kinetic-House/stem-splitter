@@ -118,12 +118,12 @@ function partTints(g, W, H) { if (!S.info || !S.warp) return; const ps = partsNo
 // Andy 06:28 Dec 15: each part's length, large, in a box in the bottom half of the part (just the number, Andy 06:29)
 function partLens(g, W, H) { if (!S.info || !S.warp) return; const ps = partsNow(), endB = S.full ? beatAt(S.full.dur) : S.p0 + S.span; g.save();
   ps.forEach((p, i) => { if (!p.name) return; const gs = partGuess(p); if (gs && S.tguessHide) return; const e = i + 1 < ps.length ? ps[i + 1].b : endB, a = beatToX(p.b, W), z = beatToX(e, W);
-    const l = Math.max(0, a), r = Math.min(W, z); if (r - l < 70) return; const n = barsBeats(e - p.b).split(' ')[0];
-    const y = WARP_LANE + (H - WARP_LANE) * 0.75, fs = Math.max(20, Math.min(40, (H - WARP_LANE) * 0.16)); g.font = `600 ${fs}px system-ui`; g.textBaseline = 'middle';
+    const l = Math.max(0, a), r = Math.min(W, z); if (z - a < 50) return; const n = barsBeats(e - p.b).split(' ')[0];
+    const y = WARP_LANE + (H - WARP_LANE) * 0.75, fs = 24;  // Andy 06:36-06:39: smaller, fixed at the part's centre, still clear g.font = `600 ${fs}px system-ui`; g.textBaseline = 'middle';
     const nw = g.measureText(n).width, pad = fs * 0.3, bw = nw + pad * 2, tot = bw;  // Andy 06:29: just the number
-    let x = (l + r) / 2 - tot / 2; x = Math.max(l + 6, Math.min(x, r - tot - 6)); g.globalAlpha = gs ? 0.35 : 1;
+    const x = (a + z) / 2 - tot / 2; if (x + tot < 0 || x > W) return; g.globalAlpha = gs ? 0.35 : 1;
     g.fillStyle = 'rgba(20,20,20,.55)'; g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 1.5; g.beginPath(); g.roundRect(x, y - fs * 0.65, bw, fs * 1.3, 5); g.fill(); g.stroke();
-    g.fillStyle = '#fff'; g.font = `600 ${fs}px system-ui`; g.fillText(n, x + pad, y + 1); });
+    g.fillStyle = '#fff'; g.font = `600 ${fs}px system-ui`; g.textBaseline = 'alphabetic'; g.fillText(n, x + pad, y + fs * 0.36); });
   g.restore(); }
 function pickPartAt(b) { const ps = partsNow(); let i = -1; ps.forEach((p, k) => { if (p.b <= b + 0.001) i = k; }); if (i < 0) return;
   S.sel = 'part'; S.selPart = i; S.cursor = ps[i].b; if (S.playing) toast(`Next play starts at ${partLabels(ps)[i] || 'this part'}`, 900); draw(); updateHdr(); }
