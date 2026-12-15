@@ -58,8 +58,6 @@ function shellInit() {
   batchLoad(); addEventListener('focus', batchLoad);
   bp.addEventListener('change', (e) => { if (e.target.id === 'xall') { S.batchAll = e.target.checked; localStorage.setItem('stemapp.batchAll', S.batchAll ? '1' : '0'); shellRender(true); } });
   bp.addEventListener('dblclick', (e) => { const r = e.target.closest('[data-brel]'); if (r) openInLearn(r.dataset.brel); });
-  // the old left panel stays alive but hidden, open on its step, so Learn's questions and Export's settings work
-  S.corner = 'process'; S.cornerFold = false;
   wrapHooks();
   setTab(S.tab, true);
 }
@@ -79,7 +77,7 @@ function wrapHooks() {
   // picking a row in Home/Export doesn't load the song into Learn's waveform (only a double-click opens it there)
   onBefore('libLoad', 'shell', 30, () => (S.tab !== 'learn' ? { skip: true } : null));
   // Esc in Learn used to fold over to the Folders panel: now it goes Home
-  onAfter('setCorner', 'shell', 30, (r, k) => { if (k === 'folders' && S.tab === 'learn') setTimeout(() => setTab('home'), 0); });
+  onAfter('railsLeave', 'shell', 30, () => { if (S.tab === 'learn') setTimeout(() => setTab('home'), 0); });
   onAfter('procRender', 'shell', 30, () => { if (S.scores && !S.lhist) shellRender(true); else procIntoPanel(); });
   // the old status line along the bottom shows only while a scan or export runs (or stopped with an error); Log and
   // Undo rename moved into Home's Problems and the Export batch (Andy 18:45)
@@ -120,9 +118,9 @@ function setTab(k, init) {
   viewList(TAB_LIST[k][0], TAB_LIST[k][1]);
   if (k !== 'learn' && typeof rlHint === 'function') rlHint(null);
   renderTray(); procRender(true);
-  // the hidden old panel stays on its step list; Learn's questions come back where he left them
-  if (!init && S.corner !== 'process') setCorner('process', 'show');
-  else if (!init) { if (typeof rlBody === 'function') rlBody(); if (k === 'learn' && typeof rlResume === 'function') setTimeout(rlResume, 0); }
+  // Learn's questions come back where he left them (Esc set them aside: railsLeave)
+  if (!init && typeof rlBody === 'function') { const was = S.railsOff; S.railsOff = false; rlBody();
+    if (k === 'learn') { const last = was && rlLast(); if (last && last !== S.song) rlOpen(last); else setTimeout(rlResume, 0); } }
   if (k === 'learn' && !init && !S.song && S.stepTop) openSong(S.stepTop);
   if (k === 'learn' && S.song) { const sh = (n) => { const row = rowEl(S.song); if (row) row.scrollIntoView({ block: 'nearest' }); else if (n < 20) setTimeout(() => sh(n + 1), 150); }; setTimeout(() => { sh(0); if (S.full && typeof draw === 'function') draw(); }, 0); }
   shellRender(true);
@@ -213,8 +211,8 @@ function shellRender(force) {
   const bb = $('#bbody'); if (!force && bb.dataset.h === body) return procIntoPanel(); bb.dataset.h = body;
   const hold = procHold(); bb.innerHTML = body; procIntoPanel(hold);
 }
-// the old panel's live element (#proc: Export settings, scoreboard) is moved between its hidden home and the bottom panel
-function procHold() { const pr = $('#proc'), lc = $('#lcorner'); if (pr && lc && pr.parentElement !== lc) lc.append(pr); return pr; }
+// #proc (Export settings, scoreboard: process.js) is moved between its hidden holder and the bottom panel's slot
+function procHold() { const pr = $('#proc'); if (pr) parkEl(pr); return pr; }
 function procIntoPanel() { const pr = $('#proc'), slot = $('#bbody .procslot'); if (pr && slot && pr.parentElement !== slot) slot.append(pr); }
 
 // ---------- Home ----------

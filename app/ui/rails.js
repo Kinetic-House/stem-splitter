@@ -332,7 +332,7 @@ function rlFocus(q) { document.querySelectorAll('#songbar .rlon, #songbar .rlup'
 function rlBody() { const on = railsOn(), was = RL.wasOn; RL.wasOn = on; document.body.classList.toggle('rails', on); if (on !== !!was && typeof applySizes === 'function') { applySizes(); if (typeof draw === 'function' && S.full) requestAnimationFrame(() => draw()); } if (!on) rlHint(null); if (!on && RL.play) rlEndPlay(true); else if (!on && was && S.playing) stop(); }
 function railsLeave() { rlSavePos(); rlEndPlay(true); rlStopChord(); clearTimeout(RL.sigT); clearTimeout(S.tfT); stop(); const rel = S.song;  // pending loop restarts die too (Night and Morning: the loop kept playing after Esc)
   if (S.dirty && !isLocked() && rel) saveSong(true, false, false, true).catch(() => {});  // keep his answers (a draft, not a Confirm)
-  S.railsOff = true; setCorner('folders', 'show'); rlBody(); setTimeout(() => { if (!railsOn() && S.playing && S.playL) stop(); }, 0); toast('Left Learn. The Learn tab brings you back to this song and question.', 3000); }
+  S.railsOff = true; rlBody(); setTimeout(() => { if (!railsOn() && S.playing && S.playL) stop(); }, 0); toast('Left Learn. The Learn tab brings you back to this song and question.', 3000); }
 
 // ---------- keys (window, capture, registered before train.js and core.js so these come first) ----------
 addEventListener('keydown', (e) => {
@@ -376,10 +376,9 @@ function railsInit() {
       else if (!kind && rlManyFlags()) rlStraight(); } });
   onAfter('trainGo', 'rails', 40, () => { if (railsOn()) { const back = RL.backTo; RL.backTo = null; rlStart(S.tstep || 0, back === 'last' ? 99 : null); } });
   /* the Next lives in the question strip only (Andy 2026-12-15 15:56) */
-  if (typeof learnFootHtml === 'function') onBefore('learnFootHtml', 'rails', 40, () => (railsOn() && RL.panelQ && RL.rel === S.song && S.info ? { skip: true, value: '' } : null));
   // the step's own question would replace the buttons under his mouse
   onBefore('tBar', 'rails', 40, () => { if (!(railsOn() && S.song && RL.rel === S.song && S.info && S.infoRel === S.song && $('#tqbar'))) return null;
-    if (typeof learnFoot === 'function') learnFoot(); rlBar(); return { skip: true }; });
+    rlBar(); return { skip: true }; });
   onAfter('tBar', 'rails', 40, () => { rlBody(); if (railsOn()) { rlBar(); rlFocus(rlQ()); } });
   onBefore('trainConfirm', 'rails', 40, () => { const on = railsOn(); RL.confirming = { rel: S.song, on }; if (on) { rlEndPlay(true); rlStopChord(); S.railsNavUntil = Date.now() + 6000; } });
   onAfter('trainConfirm', 'rails', 40, () => { const c = RL.confirming || {}; RL.confirming = null;
@@ -388,12 +387,6 @@ function railsInit() {
   onFilter('trainRows', 'rails', 40, (r, lib, sub) => (sub === 'todo' || (sub == null && S.tsub !== 'open' && S.tsub !== 'bulk') ? rlOrder(r) : r));
   onBefore('openSong', 'rails', 40, (rel, keepView, force) => {
     if (railsOn() && S.song && rel && rel !== S.song && !force && !(S.railsNavUntil > Date.now())) { toast('Set or Skip this song to move on (Esc leaves Learn).', 2500); return { skip: true }; } });
-  onBefore('pickStep', 'rails', 40, (k) => { S.railsNavUntil = Date.now() + 3000; if (k !== 'answer') return; S.railsOff = false; const last = rlLast();
-    if (last) { viewList(k); renderTray(); procRender(true); setTimeout(() => (last === S.song ? rlResume() : rlOpen(last)), 0); return { skip: true }; } });  // the song he left, even when it's still open (install check B1)
-  onAfter('pickStep', 'rails', 40, () => setTimeout(rlResume, 0));
-  onBefore('setCorner', 'rails', 40, (k, how) => { RL.cornerWas = S.railsOff; if (k === 'process' && how !== 'init') S.railsOff = false; });
-  onAfter('setCorner', 'rails', 40, () => { const was = RL.cornerWas; if (S.corner !== 'process' || S.cornerFold) { rlEndPlay(true); rlStopChord(); } rlBody();
-    if (was && !S.railsOff && railsOn()) { const last = rlLast(); if (last && last !== S.song) rlOpen(last); else setTimeout(rlResume, 0); } });
   if (typeof tfPreview === 'function') onAfter('tfPreview', 'rails', 40, () => { if (railsOn() && rlQ() && rlQ().k === 'count') { rlLoop(); rlBar(); } });
   if (typeof tfTap === 'function') onAfter('tfTap', 'rails', 40, () => rlTapCheck());
   onAfter('draw', 'rails', 40, () => { if (railsOn()) { rlWatch(); rlDrawTicks(); rlDrawStretch(); rlDrawFollow(); } });

@@ -591,15 +591,14 @@ whenReady(() => setPadsOpen(S.padsOpen));
 function setPadsOpen(on) { S.padsOpen = !!on; localStorage.setItem('corner', on ? 'pads' : 'folders');
   if (on && !sizes.padsSeen2) { sizes.padsSeen2 = true; sizes.padsW = Math.max(sizes.padsW || 0, 400); sizes.libH = Math.max(sizes.libH, Math.min(Math.round(innerHeight * 0.52), 520)); sizes.libFrac = sizes.libH / innerHeight; localStorage.setItem('sizes', JSON.stringify(sizes)); }
   document.querySelectorAll('#lctabs .lct').forEach((b) => { const me = (b.dataset.lc === 'pads') === S.padsOpen; b.classList.toggle('on', me); b.setAttribute('aria-selected', me); });
-  $('#lcorner').classList.toggle('pads', S.padsOpen); applySizes(); renderPads(); if (S.full) draw(); }
+  applySizes(); renderPads(); if (S.full) draw(); }
 document.addEventListener('click', (e) => { const t = e.target.closest('#lctabs .lct'); if (t) setPadsOpen(t.dataset.lc === 'pads'); });
-function fitPads() { const el = $('#pads'), lc = $('#lcorner'); if (!el || !S.padsOpen) return; const hd = el.querySelector('.phd'), tb = $('#lctabs');
+function fitPads() { const el = $('#pads'), lc = el && el.parentElement; if (!el || !lc || !S.padsOpen) return; const hd = el.querySelector('.phd'), tb = $('#lctabs');
   const w = lc.clientWidth - 12, h = lc.clientHeight - (tb ? tb.offsetHeight : 0) - (hd ? hd.offsetHeight + 6 : 0) - 12, c = Math.max(18, Math.floor(Math.min((w - 7 * 3) / 8, (h - 7 * 3) / 8)));
   el.style.setProperty('--pc', c + 'px');
   requestAnimationFrame(() => el.querySelectorAll('.pc[data-pr]').forEach((b) => { b.style.fontSize = ''; let f = parseFloat(getComputedStyle(b).fontSize), n = 0;  // a long word shrinks until it fits its pad
     while (n++ < 12 && f > 6 && (b.scrollWidth > b.clientWidth || b.scrollHeight > b.clientHeight)) { f -= 0.5; b.style.fontSize = f + 'px'; } })); }
-if (window.ResizeObserver) new ResizeObserver(() => fitPads()).observe($('#lcorner'));
-function renderPads() { const el = $('#pads'); if (!el) return; el.classList.toggle('open', !!S.padsOpen); fitPads(); const h = PUSH.html(); PUSH.leds(); if (el._h !== h) { el.innerHTML = h; el._h = h; fitPads(); } }
+function renderPads() { const el = $('#pads'); if (!el) return typeof PUSH !== 'undefined' && PUSH.leds();  /* the pads pane is parked (Andy 03:38 Dec 15); a Push still gets its lights */ el.classList.toggle('open', !!S.padsOpen); fitPads(); const h = PUSH.html(); PUSH.leds(); if (el._h !== h) { el.innerHTML = h; el._h = h; fitPads(); } }
 document.addEventListener('click', (e) => { const b = e.target.closest('.pad[data-pad]'); if (!b) return; if (e.metaKey && e.altKey) padSet(b.dataset.pad); else padHit(b.dataset.pad); });
 function introBeat() { const m = Object.assign({}, S.info.mark || {}, S.edit); if (m.intro_time == null || m.intro === 'none' || m.intro === 'pickup') return null; return beatAt(m.intro_time); }
 function markerList() {

@@ -241,7 +241,7 @@ addEventListener('beforeunload', (e) => { if (S.dirty) { e.preventDefault(); e.r
   try { S.settings = await api('/api/settings'); renderSettings(); } catch (x) {}
   try { S.tune = await api('/api/tuning'); } catch (x) {}
   await refreshTray();
-  try { await loadTree(); } catch (x) { $('#tree').innerHTML = `<div class="empty">${esc(x.message)}</div>`; }
+  try { await loadTree(); } catch (x) { $('#crumbs').innerHTML = `<span class="empty">${esc(x.message)}</span>`; }
   pvlvPark(); $('#trhold').append(TR_A, TR_B); $('#track').innerHTML = '<div class="empty">Click a song to see its waveform.</div>';
 })();
 addEventListener('resize', () => placeLoopsBtn());

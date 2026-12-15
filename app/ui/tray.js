@@ -588,7 +588,7 @@ const VERDICT = { helping: ['Helping', '#9fd49f'], neutral: ['Neutral', '#b0b0b0
 function learnerHtml(L) {
   if (!L) return '';
   const run = L.run || {};
-  if (run.running && !S.learnPoll) S.learnPoll = setTimeout(() => { S.learnPoll = null; if (S.drop === 'tuning' || S.corner === 'process') loadTuning(); }, 5000);
+  if (run.running && !S.learnPoll) S.learnPoll = setTimeout(() => { S.learnPoll = null; loadTuning(); }, 5000);
   let h = `<div class="trhead" style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><b>Learning</b><span class="trsub">${run.running ? esc(run.step || 'Learning…') : `${Math.min(L.due, L.every)} of ${L.every} confirmed songs toward the next lesson`}</span>`
     + `<button class="tb" id="lnnow" style="margin-left:auto" ${run.running ? 'disabled' : ''} title="Learn from all your answers now (checks every change on the scoreboard; only Helping ones go in)">${run.running ? 'Learning…' : 'Learn now'}</button></div>`;
   if (run.error) h += `<div class="trsub" style="color:#ff8a7a">Last lesson stopped: ${esc(run.error)}</div>`;
@@ -618,7 +618,7 @@ const BOARD_ORDER = ['one', 'next', 'intro', 'tempo', 'parts', 'fills'];  // no 
 function boardHtml(B) {
   if (!B) return '';
   const run = B.running;
-  if (run && !S.boardPoll) S.boardPoll = setTimeout(() => { S.boardPoll = null; if (S.drop === 'tuning' || S.corner === 'process') loadTuning(); }, 5000);
+  if (run && !S.boardPoll) S.boardPoll = setTimeout(() => { S.boardPoll = null; loadTuning(); }, 5000);
   const when = B.at ? `last checked ${esc(B.at.slice(5, 16))} on ${B.songs} songs` : 'not checked yet';
   let h = `<div class="trhead" style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><b>Scoreboard</b><span class="trsub">${run ? `Checking… ${run.n ? run.i + ' of ' + run.n + ' songs' : ''}` : when}</span>`
     + `<button class="tb" id="bdcheck" style="margin-left:auto" ${run ? 'disabled' : ''} title="Runs every finder again on all your answers (nothing on your songs changes). Takes a while.">${run ? 'Checking…' : 'Check now'}</button></div>`;

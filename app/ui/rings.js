@@ -1,36 +1,10 @@
 'use strict';
-// One look for every left panel (Andy 2026-12-15 09:27-09:52, thread "Unify the Process panels"): a big ring split by
-// colour at the top with a key under it (click a name to jump the library to those songs), the panel's own list in the
-// middle, and one orange button pinned at the bottom. Folders, Listen, Learn, Export and Problems all follow it.
+// Shared bits of the bottom panels: song counts per folder (Home's step bars) and Learn › Scores ("What the app has
+// learned"). The left panels' rings, keys and pinned buttons that used to live here went with the left panel (ADR 0095).
 const RC = { green: '#5fbf6a', orange: '#ffa529', blue: '#4aa3e0', grey: '#5a5a5a', red: '#e05a4a', amber: '#e0904a', purple: '#9a7fd0' };
-// Andy 2026-12-15 15:57 + 16:00 (thread "Grill the app's balance and layout"): the big ring became one thin bar on every
-// panel, so the steps, checklist and folder tree get the room. Same segments and colours as the ring had.
-function bigRing(segs, top, sub, attrs = '', tip = '') {
-  const tot = segs.reduce((a, s) => a + (s[0] || 0), 0);
-  const bars = tot ? segs.filter((s) => s[0] > 0).map(([n, col]) => `<i style="flex:${n} 1 0;background:${col}"></i>`).join('') : '';
-  return `<div class="bring bbar" ${attrs} ${tip ? `title="${esc(tip)}"` : ''}><div class="bbt"><b class="brt">${esc(String(top))}</b> <span class="brs">${esc(sub)}</span></div><div class="bbtrack" aria-hidden="true">${bars}</div></div>`; }
-// rows: [colour, count, name, jump (data attribute string or ''), tip]
-function ringKey(rows) { return `<div class="rkey">${rows.map(([col, n, l, j, tip]) => `<${j ? 'button' : 'div'} class="rk ${j ? '' : 'static'}" ${j || ''} ${tip ? `title="${esc(tip)}"` : ''}><i style="background:${col}"></i><span>${l}</span><b>${typeof n === 'number' ? n.toLocaleString() : n}</b></${j ? 'button' : 'div'}>`).join('')}</div>`; }
 const pfoot = (inner, k = '') => `<div class="pfoot" ${k ? `data-pf="${k}"` : ''}>${inner}</div>`;
 const rcap = (t) => `<div class="rcap">${t}</div>`;
 const songName = (rel) => esc(String(rel).split('/').pop().replace(/\.(flac|wav)$/i, '').replace(/ \(ful\)$/, ''));
-
-// ---------- jumping the library (the key's names) ----------
-const RJUMP = {
-  listenWait: (x) => !x || ['waiting', 'queued'].includes(x.st), listenRun: (x) => x && x.st === 'running', scanned: (x) => x && x.st === 'done',
-  ready: (x) => x && songStatus(x.rel).toExport, exported: (x) => x && x.exported,
-  failed: (x) => songState(x) === 'failed', damaged: (x) => songState(x) === 'damaged', nobeat: (x) => songState(x) === 'nobeat',
-};
-function rJump(step, kind) {
-  if (step && S.lfilter !== step) { viewList(step); renderTray(); procRender(true); } else { S.lorder = step || S.lorder; S.lsort = null; listChanged(); renderTray(); }
-  const f = RJUMP[kind], row = f && rowEl(listRels().find((rel) => f(trayOf(rel))));
-  if (!kind) return; if (!row) return toast('No songs there.', 1500);
-  row.scrollIntoView({ block: 'start', behavior: 'smooth' }); row.classList.add('tflash'); setTimeout(() => row.classList.remove('tflash'), 900);
-}
-document.addEventListener('click', (e) => { const j = e.target.closest('[data-rjump]'); if (!j) return; e.stopPropagation(); const [step, kind] = j.dataset.rjump.split('|');
-  if (S.corner !== 'process' || S.cornerFold) setCorner('process', 'show'); rJump(step, kind); }, true);
-function flashRow(rel) { const row = rowEl(rel); if (!row) return toast('That song isn\'t in the open folder\'s list.', 2000); row.scrollIntoView({ block: 'center', behavior: 'smooth' }); row.classList.add('tflash'); setTimeout(() => row.classList.remove('tflash'), 900); }
-document.addEventListener('click', (e) => { const j = e.target.closest('[data-rrow]'); if (j) { e.stopPropagation(); flashRow(j.dataset.rrow); } }, true);
 
 // ---------- Folders ----------
 // finished = confirmed (waiting for Export or exported), in progress = scanned or scanning but not finished, not started = no
@@ -43,50 +17,11 @@ function folderStats() {
     if (!isRef(x.rel)) get('')[k]++; for (let i = 1; i <= ps.length; i++) get(ps.slice(0, i).join('/'))[k]++; }
   for (const f of tree) { const under = (g) => f.rel === '' ? !isRef(g.rel) : g.rel === f.rel || g.rel.startsWith(f.rel + '/'), n = tree.filter(under).reduce((a, g) => a + (g.n || 0), 0), s = get(f.rel); s.n = Math.max(n, s.fin + s.prog); }
   S.fsKey = key; S.fstats = st; return st; }
-function folderRender() {
-  const lc = $('#lcorner'); if (!lc) return; let fh = $('#fhead'), ff = $('#ffoot');
-  if (!fh) { fh = document.createElement('div'); fh.id = 'fhead'; const tr = $('#tree'); tr.parentElement.insertBefore(fh, tr); ff = document.createElement('div'); ff.id = 'ffoot'; tr.after(ff);
-    ff.addEventListener('click', (e) => { if (e.target.closest('#frescan')) rescanDrive(); }); }
-  if (!S.tree || !S.tray) return; const st = folderStats(), all = st[''] || { n: 0, fin: 0, prog: 0 }, not = Math.max(0, all.n - all.fin - all.prog);
-  const fold = (S.folder || '').split('/').pop() || 'the library', tip = (w) => `${w} · click to show them in ${fold}`;
-  const h = bigRing([[all.fin, RC.green], [all.prog, RC.orange], [not, RC.grey]], all.fin.toLocaleString(), `of ${all.n.toLocaleString()} finished`, '', 'Every song on the drive (finished = set in Learn)')
-    + ringKey([[RC.green, all.fin, 'Finished', 'data-rjump="ready|ready"', tip('Set in Learn')], [RC.orange, all.prog, 'In progress', 'data-rjump="answer|"', tip('Scanned, still to learn')], [RC.grey, not, 'Not started', 'data-rjump="listen|listenWait"', tip('Not scanned yet')]])
-    + rcap('Library');
-  if (fh.innerHTML !== h) fh.innerHTML = h;
-  // each folder row: songs · % finished
-  for (const b of document.querySelectorAll('#tree .frow')) { const s = st[b.dataset.rel]; let c = b.querySelector('.fcnt'); if (!c) { c = document.createElement('span'); c.className = 'fcnt'; b.appendChild(c); }
-    const t = s && s.n ? `${s.n.toLocaleString()} · ${Math.round(100 * s.fin / s.n)}%` : ''; if (c.textContent !== t) c.textContent = t; b.title = s && s.n ? `${s.n} songs · ${s.fin} finished · ${s.prog} in progress` : b.title; }
-  const fb = pfoot('<button class="tb" id="frescan" title="Look for new or renamed folders and songs on the drive">Rescan drive</button>'); if (ff.innerHTML !== fb) ff.innerHTML = fb;
-}
-
-// ---------- Listen ----------
-function listenPanel() {
-  const lib = S.lib || [], pre = (S.folder || '').replace(/\/?$/, '/'), run = S.job && S.job.running;
-  let scanned = 0, now = 0, wait = 0; for (const d of lib) { const x = trayOf(d.rel); if (x && x.st === 'running') now++; else if (!x || ['waiting', 'queued'].includes(x.st)) wait++; else scanned++; }
-  const n = startRels().length;
-  let h = bigRing([[scanned, RC.green], [now, RC.blue], [wait, RC.grey]], scanned, `of ${lib.length} scanned`)
-    + ringKey([[RC.green, scanned, 'Scanned', 'data-rjump="answer|scanned"', 'Songs the app has listened to'], [RC.blue, now, 'Scanning now', now ? 'data-rjump="listen|listenRun"' : '', 'Being scanned right now'], [RC.grey, wait, 'Waiting', wait ? 'data-rjump="listen|listenWait"' : '', 'Not scanned yet']]);
-  const j = S.job || {};
-  h += `<div class="rnote">${run ? `${esc(j.step || 'Scanning')} ${j.song ? esc(qName(j.song)) : ''}` : wait ? `Paused · ${wait} waiting` : lib.length ? 'Every song here is scanned.' : ''}</div>`;
-  const fin = (S.tray || []).filter((x) => x.done_at && x.rel.startsWith(pre)).sort((a, b) => b.done_at - a.done_at).slice(0, 5);
-  if (fin.length) h += rcap('Just finished') + fin.map((x) => { const p = songState(x), w = { easy: ['Easy', RC.green], answer: ['Check', RC.orange], nobeat: ['No beat', RC.purple], ready: ['Done', RC.green] }[p] || [p, '#999'];
-    return `<button class="rrow" data-rrow="${esc(x.rel)}"><span>${songName(x.rel)}</span><b style="color:${w[1]}">${w[0]}</b></button>`; }).join('');
-  h += `<button class="tlink rset" data-rsettings title="Songs at once, splitting, the finder and grid settings">Scan settings in ⚙</button>`;
-  h += pfoot(run ? '<button class="tb go" id="pjobstop" title="Pause the scan; Start scan carries on later">Pause scan</button>'
-    : `<button class="tb go" id="plstart" ${n ? '' : 'disabled'} title="Asks a few setup questions, then listens to every waiting song here">${scanned ? 'Carry on scan' : 'Start scan'}${n ? ` (${n})` : ''}</button>`);
-  return h; }
-document.addEventListener('click', (e) => { if (!e.target.closest('[data-rsettings]')) return; S.prefSec = 'beat'; localStorage.setItem('prefSec', 'beat'); if (!S.settingsOpen && typeof COG !== 'undefined') COG.onclick(); else if (typeof showPrefSec === 'function') showPrefSec(); });
 
 // ---------- Learn ----------
 function learnCounts() {
   const c = statusCounts(), done = c.learned, ans = c.learn, open = c.leftOpen,  /* rules: status.js */ sure = Math.min(typeof learnSureRels === 'function' ? learnSureRels().length : 0, Math.max(0, ans - open));
   return { done, open, sure, fresh: Math.max(0, ans - open - sure) }; }
-function learnHead() { const c = learnCounts(), tot = c.done + c.open + c.sure + c.fresh, run = S.job && S.job.running, bulk = (S.tcounts || [])[2] || 0;
-  const nReady = Object.values((S.qs && S.qs.types) || {}).filter((y) => y.status === 'result').length;
-  return bigRing([[c.done, RC.green], [c.open, RC.orange], [c.sure, RC.blue], [c.fresh, RC.grey]], c.done, `of ${tot} learned`, 'data-lhist="1" role="button" tabindex="0"', 'What the app has learned: scores, lessons, songs you taught')
-    + ringKey([[RC.green, c.done, 'Learned', 'data-rjump="ready|ready"', 'Songs you set. Click to jump there.'], [RC.orange, c.open, 'Started', 'data-tjump="open"', 'Half-done songs (answers kept). Click to jump there.'],
-      [RC.blue, c.sure, 'App is sure, just check', 'data-tjump="sure"', 'Sure of these: open one, press Enter. Click to jump there.'], [RC.grey, c.fresh, 'Not started', 'data-tjump="todo"', 'First of each kind, then most to check. Click to jump there.']])
-    + `<div class="rlinks">${c.sure && !run ? `<button class="tlink" id="confirmsure" title="Confirms every song the app is sure of. Quick, but doesn't teach the app.">Confirm all ${c.sure} sure</button>` : ''}${bulk ? `<button class="tlink" id="easyredo" ${run ? 'disabled' : ''} title="Brings Confirm-all songs back into Learn, unlocked, to check one by one. Can undo.">↺ Bring back ${bulk} Confirm-all</button>` : ''}${nReady ? `<button class="tlink amber" id="ptfix" title="A lesson is ready: see what it would change">Fix similar · ${nReady} ready</button>` : ''}</div>`; }
 // "What the app has learned" (Andy 09:37-09:39: clicking the Learn ring opens it; ‹ Learn goes back)
 function spark(pts, col) { if (!pts || pts.length < 2) return '<svg width="64" height="16"></svg>'; const ys = pts.map((p) => (p[2] ? p[1] / p[2] : 0)), W = 64, H = 16;
   const xy = ys.map((y, i) => [(W * i / (ys.length - 1)).toFixed(1), (H - 2 - (H - 4) * y).toFixed(1)]);
@@ -105,30 +40,3 @@ function learnHist() { const T = S.tuning, B = T && T.board, L = T && T.learner,
   const run = L && L.run && L.run.running;
   return h + '</div>' + pfoot(`<button class="tb go" id="lnnow" ${run ? 'disabled' : ''} title="Learn from all your answers now (checks every change on the scoreboard; only the ones that help go in)">${run ? 'Learning…' : 'Learn now'}</button>`); }
 document.addEventListener('click', (e) => { const t = e.target.closest('[data-taughtall]'); if (t) { S.taughtAll = true; procRender(true); } });
-function learnFootHtml() {  // the pinned button under Learn: the same as the song bar's (Next / Set this song), or open the next song
-  // UX audit Dec 15: nothing scanned yet = nothing to learn; send him to Listen instead of asking about a raw song
-  const c = learnCounts(); if (!(c.open + c.sure + c.fresh)) return c.done ? '<button class="tb go" data-pgo="ready">Every song here is learned: go to Export</button>' : '<button class="tb go" data-pgo="listen">Nothing to learn yet: scan in Listen</button>';
-  if (!S.song || !(S.info && S.infoRel === S.song) || (typeof tScanned === 'function' && !tScanned(S.song))) return '<button class="tb go" data-ta="opennext">Open the next song to learn</button>';
-  const si = S.tstep || 0, last = typeof tNext === 'function' && tNext(si) == null;
-  return `<button class="tb go" data-ta="${last ? 'confirm' : 'next'}" title="${last ? 'Set this song: saves everything you set, closes the padlock, teaches the app, opens the next song (Enter)' : 'Next step (Enter)'}">${last ? 'Set this song' : 'Next'} ↵</button>`; }
-document.addEventListener('click', (e) => { const b = e.target.closest('[data-pgo]'); if (!b) return; const ic = document.querySelector(`#lstrip .lsi[data-pstep="${b.dataset.pgo}"]`); if (ic) ic.click(); });
-function learnFoot() { const f = $('#proc .pfoot[data-pf="answer"]'); if (!f) return; const h = learnFootHtml(); if (f.innerHTML !== h) f.innerHTML = h; }
-
-// ---------- Export ----------
-function exportHead() { const lib = S.lib || []; let ex = 0, bad = 0; for (const d of lib) { const s = songStatus(d.rel); if (s.exported) ex++; else if (s.step === 'problems') bad++; }
-  const ready = exportRels().length, not = Math.max(0, lib.length - ex - ready - bad);
-  return bigRing([[ex, RC.green], [ready, RC.orange], [not, RC.grey]], ex, `of ${lib.length - bad} exported`)
-    + ringKey([[RC.green, ex, 'Exported', ex ? 'data-rjump="ready|exported"' : '', 'Written out for Live with their final names'], [RC.orange, ready, 'Ready to export', ready ? 'data-rjump="ready|ready"' : '', 'Set in Learn, waiting for Export'], [RC.grey, not, 'Not learned yet', 'data-rjump="answer|"', 'Still to scan or learn']]); }
-
-// ---------- Problems ----------
-function problemsPanel() { const lib = S.lib || [], g = { failed: [], damaged: [], nobeat: [] };
-  for (const d of lib) { const x = trayOf(d.rel), s = songState(x); if (g[s]) g[s].push(x); }
-  const why = (x) => { const f = String((x.flags || [])[0] || ''); return /key/i.test(f) ? 'No key' : /damaged|decode|read/i.test(f) ? 'Replace file' : /warp/i.test(f) ? 'Warp failed' : /split/i.test(f) ? 'Split failed' : x.pile === 'nobeat' ? 'No beat' : f ? f.slice(0, 22) : 'Failed'; };
-  const n = g.failed.length + g.damaged.length + g.nobeat.length;
-  let h = bigRing([[g.failed.length, RC.red], [g.damaged.length, RC.amber], [g.nobeat.length, RC.purple]], n, `problem${n === 1 ? '' : 's'}`)
-    + ringKey([[RC.red, g.failed.length, 'Failed', g.failed.length ? 'data-rjump="problems|failed"' : '', 'The scan stopped on these. Retry runs them again.'], [RC.amber, g.damaged.length, 'Damaged files', g.damaged.length ? 'data-rjump="problems|damaged"' : '', 'Audio can\'t be read: find fresh copies'], [RC.purple, g.nobeat.length, 'No beat', g.nobeat.length ? 'data-rjump="problems|nobeat"' : '', 'No steady beat: clips start at the first sound']]);
-  for (const [k, l] of [['failed', 'Failed'], ['damaged', 'Damaged files'], ['nobeat', 'No beat']]) if (g[k].length) h += rcap(l) + g[k].slice(0, 60).map((x) => `<button class="rrow" data-rrow="${esc(x.rel)}" title="${esc((x.flags || []).join(' · '))}"><span>${songName(x.rel)}</span><b>${esc(why(x))}</b></button>`).join('');
-  if (!n) h += '<div class="pdesc">No problems.</div>';
-  const run = S.job && S.job.running, nf = g.failed.length;
-  h += pfoot(nf ? `<button class="tb go" id="pretry" ${run ? 'disabled' : ''} title="Scan the failed songs again">Retry ${nf} failed</button>` : g.damaged.length ? `<button class="tb go" id="pdamaged" title="A list of the damaged files to find fresh copies of">Download damaged list (${g.damaged.length})</button>` : '<button class="tb go" disabled>Nothing to fix</button>');
-  S.failedRels = g.failed.map((x) => x.rel); return h; }
