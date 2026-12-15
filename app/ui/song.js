@@ -968,6 +968,12 @@ function barCounter() { let el = $('#barctr'); const mid = $('#sbmid'); if (!mid
       txt = `${n}/${tot} bars`; col = p.name ? PARTC[p.name] || '#eee' : '#bbb'; tip = `Bar ${n} of ${tot} in ${labs[i] || 'this blank space'}`; }
     else { txt = `Bar ${barIdx(b) + 1}`; tip = 'Bar from The One'; } }
   if (el._t !== txt + col) { el._t = txt + col; el.textContent = txt; el.style.color = `color-mix(in srgb, ${col} 70%, #fff)`; el.title = tip; } }
+// Andy 06:10 Dec 15: while dragging on the waveform, the same count rides under the mouse
+{ let on = false; const tip = () => { let t = $('#dragctr'); if (!t) { t = document.createElement('div'); t.id = 'dragctr'; document.body.appendChild(t); } return t; };
+  document.addEventListener('pointerdown', (e) => { on = e.button === 0 && !!(e.target.closest && e.target.closest('#cv,#partsband .pedge,#fillband .pt')); }, true);
+  document.addEventListener('pointermove', (e) => { if (!on || !e.buttons) return; const c = $('#barctr'), t = tip(); if (!c || !c.textContent) { t.style.display = 'none'; return; }
+    t.textContent = c.textContent; t.style.color = c.style.color; t.style.left = (e.clientX + 12) + 'px'; t.style.top = (e.clientY + 18) + 'px'; t.style.display = 'block'; }, true);
+  document.addEventListener('pointerup', () => { on = false; const t = $('#dragctr'); if (t) t.style.display = 'none'; }, true); }
 function hdrStep() { const bar = $('#songbar'); if (!bar || !S.song) return;
   const st = S.lfilter === 'answer' ? (typeof S.tstep === 'number' && S.tstep !== 0 ? 'learn' : 'start') : S.lfilter === 'ready' ? 'export' : 'listen';
   bar.dataset.step = st;
