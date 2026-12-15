@@ -88,37 +88,47 @@ function rlPartNear(b, within = 0.6) { let best = null, d = within; for (const p
 function rlFills() { return ((M().fills) || []).filter((f) => f && f.t && !f.removed).map((f) => ({ start: beatAt(+f.t[0]), end: beatAt(+f.t[1]) })); }
 function rlFillNear(b, within = 0.6) { let best = null, d = within; for (const f of rlFills()) { const e = Math.abs(f.end - b); if (e <= d) { d = e; best = f; } } return best; }
 
-// ---------- the question in the song bar (replaces the step question while on rails) ----------
-function rlText(q) { const m = S.info ? M() : {};
-  if (!q) return ['', ''];
-  if (q.k === 'one') return ['Is The One right?', 'Enter = yes · to fix: 1 on the play line, or drag its flag'];
-  if (q.k === 'count') { const c = typeof tfCur === 'function' ? tfCur() : null; return [`Tempo and feel right? <b>${esc(c ? tfLabel(c) : '')}</b>`, rlIsLive() ? '1 Straight · 2 Shuffle · 3 Triplet · 4 Live tempo: the grid follows the drummer, a flag on every bar\'s 1 (dashed = old grid) · T tap the beat · Enter = yes' : '1 Straight · 2 Shuffle · 3 Triplet · 4 Live tempo (the click changes) · T tap the beat · Enter = yes']; }
-  if (q.k === 'intro') { const ib = introBeat(), on = partsNow().some((p) => Math.abs(p.b) < 0.01 && p.name === 'Intro'); return [ib != null ? `Intro starts at ${fmtBeat(ib)}. Right?` : on ? 'The Intro starts on The One. Right?' : 'Where does the Intro start?', '` where the Intro starts (near The One = on The One) · Enter = ' + (ib != null || on ? 'yes' : 'no Intro')]; }
-  if (q.k === 'key') { const kc = (m.key_check || {}), o = kc.options || []; return [`Which key? ${o.map((x, j) => `<button class="rlkey ${RL.keyPick === x.key || (RL.keyPick == null && S.info.key === x.key) ? 'on' : ''}" data-rlkey="${j}">${j + 1} ${esc(x.key)}</button>`).join('')}`, '1, 2… play each key\'s chord over the loop · Enter keeps the lit one']; }
-  if (q.k === 'play') return [RL.play ? 'Tap the parts as they come in' : 'Play-through', `2 Verse · 3 Pre · 4 Chorus · 5 Post · 6 Bridge · 7 Instr · 8 Break${RL.introInParts ? ' · ` Intro' : ''} · F fill · D click drifts${rlSkipOn() ? ' · → skip ahead' : ''} · Enter = done`];
-  if (q.kind === 'part') { const ps = partsNow(), j = ps.findIndex((p) => Math.abs(p.b - q.b) < 0.6), lab = j >= 0 ? partLabels(ps)[j] || 'Blank' : 'Part'; return [`${esc(lab)} starts here?`, 'Enter = yes · a number renames it · drag its edge to move it'];
-  }
-  if (q.kind === 'fill') return ['Fill right?', 'Enter = yes · drag its edges, or highlight + F to re-set it · Delete removes it'];
-  if (q.kind === 'drift') return ['Click back on the drums here?', 'Enter = yes · drag the warp flag onto the hit if not · dashed lines = the grid before']; 
-  if (q.kind === 'none') return ['Nothing was tapped', 'Enter = move on (this song keeps no parts) · Shift+Enter = play it again'];
-  if (q.k === 'done') return ['Everything here looks right', 'Enter = set this song · Shift+Enter = go back'];
-  if (q.k === 'drums') return ['Play the groove in', `1 kick · 2 snare · 3 hats · 4 ${esc(typeof bbName === 'function' ? bbName() : 'clap')} · R new take · Enter keeps it`];
-  return ['', '']; }
-function rlCount() { if (RL.review) return `${RL.review.i + 1} of ${RL.review.items.length}`; return RL.qs.length > 1 ? `${RL.i + 1} of ${RL.qs.length}` : ''; }
-// the question and its keys get their own strip above the song bar, so the song name keeps its room (Andy 14:35-14:44)
+// ---------- the question (Andy 2026-12-15 22:56-23:08, thread "Simplify the Learn question box") ----------
+// One layout for every question: a short question, its choices as buttons (key shown, a click = the key), a "Not right:"
+// line shown only on hover, then Next (Set song on the last, as it saves) and a small Skip song link. No progress line.
+const rlChip = (k, label, on) => [k, label, !!on];
+function rlText(q) { const m = S.info ? M() : {};  // [question, fix line, chips]
+  if (!q) return ['', '', []];
+  if (q.k === 'one') return ['The One right?', 'Not right: drag its flag, or press 1 on the beat', []];
+  if (q.k === 'count') { const c = typeof tfCur === 'function' ? tfCur() : null, bpm = c ? String(tfLabel(c)).split(' · ')[0] : '';
+    const fl = c ? (c.feel === 'in3' ? 'slow128' : c.feel) : null, nm = (RL_FEELS.find((f) => f[0] === fl) || [0, FEELS[fl] || fl || ''])[1];
+    return [`${esc(bpm)} BPM, ${esc(nm)}?`, rlIsLive() ? 'Live: the grid follows the drummer, a flag on every bar\'s 1 (dashed = old grid)' : 'Not right: pick a feel (the click changes), or T to tap the beat',
+      [...RL_FEELS.map((f, j) => rlChip(String(j + 1), f[0] === 'live' ? 'Live' : f[1], f[0] === fl)), rlChip('t', 'Tap')]]; }
+  if (q.k === 'intro') { const ib = introBeat(), on = partsNow().some((p) => Math.abs(p.b) < 0.01 && p.name === 'Intro'), has = ib != null || on;
+    return [has ? 'Intro here?' : 'No Intro?', has ? 'Not right: press ` where it starts (near The One = on The One)' : 'Not right: press ` where the Intro starts', [rlChip('`', 'Intro')]]; }
+  if (q.k === 'key') { const o = ((m.key_check || {}).options || []), cur = RL.keyPick != null ? RL.keyPick : S.info.key;
+    return [`Key: ${o.map((x) => esc(x.key)).join(' or ')}?`, 'A key plays its chord over the loop', o.map((x, j) => rlChip(String(j + 1), esc(x.key), x.key === cur))]; }
+  if (q.k === 'play') return ['Tap each part', rlSkipOn() ? '→ skips ahead' : '',
+    [...PART_NAMES.slice(1).map((n, j) => rlChip(String(j + 2), n === 'Instrumental' ? 'Instr' : n)), ...(RL.introInParts ? [rlChip('`', 'Intro')] : []), rlChip('f', 'Fill'), rlChip('d', 'Drift')]];
+  if (q.kind === 'part') { const ps = partsNow(), j = ps.findIndex((p) => Math.abs(p.b - q.b) < 0.6), lab = j >= 0 ? partLabels(ps)[j] || 'Blank' : 'Part'; return [`${esc(lab)} here?`, 'Not right: drag its edge, or a number renames it', []]; }
+  if (q.kind === 'fill') return ['Fill right?', 'Not right: drag its edges, highlight + F to re-set it, or Delete', []];
+  if (q.kind === 'drift') return ['Grid on the drums?', 'Not right: drag the warp flag onto the hit (dashed = old grid)', []];
+  if (q.kind === 'none') return ['Nothing tapped', 'Next keeps no parts · Shift+Enter plays it again', []];
+  if (q.k === 'done') return ['All right?', 'Shift+Enter goes back', []];
+  if (q.k === 'drums') return ['Play the groove', 'R starts a new take', [rlChip('1', 'Kick'), rlChip('2', 'Snare'), rlChip('3', 'Hats'), rlChip('4', esc(typeof bbName === 'function' ? bbName() : 'Clap')), rlChip('r', 'New take')]];
+  return ['', '', []]; }
+// the question gets its own strip (the shell turns it into the box on the waveform)
 function rlHint(h) { let el = $('#rlhint'); const sb = $('#songbar');
   if (!h || !sb) { if (el) el.remove(); return; } if (!el || el.nextElementSibling !== sb) { if (el) el.remove(); el = document.createElement('div'); el.id = 'rlhint'; sb.before(el); }
   if (el.innerHTML !== h) el.innerHTML = h; }
 function rlBar() { const el = $('#tqbar'); if (!el || !railsOn() || !S.song || RL.rel !== S.song) return rlHint(null);
-  const q = rlQ(), [t, hint] = rlText(q), last = !RL.review && RL.i >= RL.qs.length - 1 && typeof tNext === 'function' && tNext(S.tstep || 0) == null && !(q && q.k === 'play'), cnt = rlCount();
-  const lastRev = RL.review && RL.review.i >= RL.review.items.length - 1 && tNext(S.tstep || 0) == null;
-  RL.panelQ = { btn: last || lastRev ? 'Set this song' : q && q.k === 'play' && RL.play ? 'Done' : 'Next', set: !!(last || lastRev) };
+  const q = rlQ(), [t, fix, chips] = rlText(q), last = !RL.review && RL.i >= RL.qs.length - 1 && typeof tNext === 'function' && tNext(S.tstep || 0) == null && !(q && q.k === 'play');
+  const lastRev = RL.review && RL.review.i >= RL.review.items.length - 1 && tNext(S.tstep || 0) == null, set = !!(last || lastRev);
+  RL.panelQ = { btn: set ? 'Set song' : 'Next', set };
   if (typeof learnFoot === 'function') learnFoot();
-  // Andy 2026-12-15 15:56 (thread "Grill the app's balance and layout"): ONE orange Next, in the question strip next to
-  // the question it answers. The left panel's Next and the song bar's grey Next are gone (Enter is unchanged).
-  const h = `<button class="tb go" data-rl="yes" title="${last || lastRev ? 'Set this song: saves it, closes the padlock, teaches the app, opens the next song' : 'Yes, next question'} (Enter)">${last || lastRev ? 'Set this song' : q && q.k === 'play' && RL.play ? 'Done' : 'Next'} ↵</button><button class="tb rlskip" data-rl="skip" title="Skip this song: Not now, Bad file or No beat">Skip</button>`;
-  rlHint(`${cnt ? `<span class="rlc">${cnt}</span>` : ''}<span class="rlhq">${t}</span>${String(hint || '').split(' · ').filter(Boolean).map((x) => `<span class="rlpk">${x}</span>`).join('')}<span class="rlgo">${h}</span>`);
+  // Andy 22:57: Next everywhere, Set song on the last (it saves the song); 22:58: Skip = a small grey link
+  const h = `<button class="tb go" data-rl="yes" title="${set ? 'Saves this song, locks it, teaches the app, opens the next song' : 'Next question'} (Enter)">${set ? 'Set song' : 'Next'} ↵</button><button class="rlskip" data-rl="skip" title="Not now, Bad file or No beat">Skip song</button>`;
+  const ch = chips.map(([k, l, on]) => `<button class="rlchip${on ? ' on' : ''}" data-rlpress="${esc(k)}" title="Press ${k === '`' ? '`' : k.toUpperCase()}"><b>${k === '`' ? '`' : esc(k.toUpperCase())}</b>${l}</button>`).join('');
+  rlHint(`<span class="rlhq">${t}</span>${ch ? `<span class="rlch">${ch}</span>` : ''}${fix ? `<span class="rlfix">${fix}</span>` : ''}<span class="rlgo">${h}</span>`);
   if (el.innerHTML !== '') el.innerHTML = ''; }
+// a choice button does what its key does
+document.addEventListener('click', (e) => { const b = e.target.closest('#rlhint [data-rlpress]'); if (!b) return; e.preventDefault(); e.stopImmediatePropagation();
+  document.body.dispatchEvent(new KeyboardEvent('keydown', { key: b.dataset.rlpress, bubbles: true, cancelable: true })); }, true);
 document.addEventListener('click', (e) => { const b = e.target.closest('#tqbar [data-rl], #tqbar [data-rlkey], #proc [data-rl], #rlhint [data-rlkey], #rlhint [data-rl]'); if (!b) return; e.preventDefault(); e.stopImmediatePropagation();
   if (b.dataset.rlkey != null) return rlKeyPick(+b.dataset.rlkey); if (b.dataset.rl === 'yes') return rlYes(); if (b.dataset.rl === 'skip') return rlSkipMenu(b); }, true);
 

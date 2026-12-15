@@ -621,33 +621,27 @@ body[data-tab="export"] #bbody #proc .pfoot,#bbody #proc .xfold[data-xf="songs"]
 #bbody #proc{display:block;overflow:visible}
 /* Learn: the question bubble, pointing at what it asks about */
 #wavewrap>#rlhint.bubble{position:absolute;z-index:25;width:340px;background:var(--grey-850);border:1.5px solid var(--needs);border-radius:8px;padding:12px 14px;box-shadow:0 8px 26px rgba(0,0,0,.55);color:var(--grey-150);display:flex;flex-direction:column;gap:8px}
-#rlhint.bubble::before{content:'';position:absolute;left:-9px;top:20px;border:8px solid transparent;border-right-color:var(--needs);border-left:0}
-#rlhint.bubble.flip::before{left:auto;right:-9px;border-right:0;border-left:8px solid var(--needs)}
-#rlhint.bubble.far::before{display:none}
+#rlhint.bubble .bch{display:flex;flex-wrap:wrap;gap:5px}
+#rlhint.bubble .rlchip{border:0;background:var(--grey-700);color:var(--grey-150);border-radius:var(--radius);padding:3px 7px;font-size:12px;cursor:pointer}#rlhint.bubble .rlchip b{color:var(--grey-350);font-weight:400;margin-right:4px}
+#rlhint.bubble .rlchip:hover{background:var(--grey-600)}#rlhint.bubble .rlchip.on{background:var(--grey-0);color:var(--grey-950)}#rlhint.bubble .rlchip.on b{color:var(--grey-600)}
+#rlhint.bubble .bfix{display:none;font-size:11px;color:var(--grey-350);border-top:1px dashed var(--grey-650);padding-top:6px}#rlhint.bubble:hover .bfix{display:block}
+#rlhint.bubble .bf .rlskip{border:0;background:transparent;color:var(--grey-500);font-size:12px;text-decoration:underline;text-underline-offset:2px;padding:0 2px;margin-left:6px;cursor:pointer}#rlhint.bubble .bf .rlskip:hover{color:var(--grey-200)}
+#rlpin{position:absolute;z-index:24;width:2px;bottom:0;background:var(--needs);pointer-events:none}
+#rlptr{position:absolute;z-index:24;height:1.5px;background:var(--needs);pointer-events:none}
 #rlhint .bq{font-weight:700;font-size:14px}
-#rlhint .bk{display:flex;flex-wrap:wrap;gap:4px 10px;color:var(--grey-350);font-size:11px}
 #rlhint .bf{display:flex;align-items:center;gap:8px}
-#rlhint .bst{color:var(--ring-done);font-size:12px}
-#rlhint .rlkey{margin-left:4px}
-#rlpin{position:absolute;z-index:24;width:2px;bottom:0;background:var(--grey-0);pointer-events:none}
 body.shell #rlhint:not(.bubble){display:none}
 body.shell[data-tab="learn"] #ubar{display:none}
 #wavewrap>#rlhint.bubble{height:auto;overflow:visible;white-space:normal;align-items:stretch;justify-content:flex-start;border-top:1.5px solid var(--needs);border-bottom:1.5px solid var(--needs)}
-#rlhint.bubble .bk span{background:transparent;padding:0}
 #rlhint.bubble .bf .tb.go{min-height:26px;min-width:84px;justify-content:center;font-weight:600}
-#rlhint.bubble .bf .rlskip{background:var(--grey-700);color:var(--grey-200);min-height:26px}
 body.shell[data-tab="learn"].scores #track{flex:0 0 auto;min-height:0}
 #bbody #proc .pfoot .tb{width:auto;padding:0 18px}
 /* workflow check fixes (Andy 2026-12-15 18:45) */
 body.shell:not(.jobon) #footbar{display:none}
-#wavewrap>#rlhint.bubble.corner::before{display:none}
-#rlhint.bubble .btrail{display:inline-flex;align-items:center;gap:6px;font-size:12px;white-space:nowrap}
-#rlhint.bubble .btrail .bst{color:var(--grey-0);font-weight:600}#rlhint.bubble .btrail .bst span{color:var(--grey-350);font-weight:400}
-#rlhint.bubble .btrail .bdone{color:var(--ring-done)}#rlhint.bubble .btrail .bsep{color:var(--grey-500)}
 #bbody .ch .tlink{margin-left:auto;text-transform:none;letter-spacing:0}
 #bbody .xlinks{display:flex;gap:16px;margin-top:8px}
 #ldone{display:inline-flex;flex-direction:column;gap:8px;text-align:left;width:340px;background:var(--grey-850);border:1.5px solid var(--needs);border-radius:8px;padding:12px 14px;color:var(--grey-150)}
-#ldone .bq,#rlhint.bubble.corner .bq{font-size:14px;color:var(--grey-0);font-weight:600}#ldone .bk{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--grey-350)}#ldone .bf{display:flex;gap:8px}
+#ldone .bq,#rlhint.bubble .bq{font-size:14px;color:var(--grey-0);font-weight:600}#ldone .bk,#rlhint.bubble .bk{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--grey-350)}#ldone .bf{display:flex;gap:8px}
 /* one progress line: only under the open tab (Andy 2026-12-15 22:14) */
 .ttab:not(.on) .tpl{display:none}
 

@@ -108,7 +108,7 @@ function wrapHooks() {
 }
 function shellHint(h) { let el = $('#rlhint'); const ww = $('#wavewrap');
   if (!h && ww && S.tab === 'learn' && learnAllDone()) h = DONE_H;  // nothing left to learn here: say so (Andy 18:45)
-  if (!h || !ww || S.tab !== 'learn') { if (el) el.remove(); const pin = $('#rlpin'); if (pin) pin.remove(); return; }
+  if (!h || !ww || S.tab !== 'learn') { if (el) el.remove(); for (const id of ['#rlpin', '#rlptr']) { const x = $(id); if (x) x.remove(); } return; }
   if (!el || el.parentElement !== ww) { if (el) el.remove(); el = document.createElement('div'); el.id = 'rlhint'; el.className = 'bubble'; ww.append(el); }
   if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = bubbleHtml(h); } bubblePlace(); }
 function setTab(k, init) {
@@ -318,33 +318,29 @@ function learnAllDone() { if (typeof trainRows !== 'function' || !(S.lib || []).
   return !(typeof trainNextAfter === 'function' && trainNextAfter(S.song || null)); }  // and Learn has no next song to open
 function doneHtml() { const go = exportRels().length;
   return `<div class="bq">Everything here is learned</div><div class="bk"><span>${go ? `${go} song${go === 1 ? '' : 's'} ready to export` : 'Nothing waiting to export'}</span><span>New songs show up once scanned</span></div><div class="bf">${go ? '<button class="tb go" data-sh="toexport">Go to Export</button>' : ''}<button class="tb" data-sh="tohome">Home</button><span style="flex:1"></span></div>`; }
-function stepTrail(c) {  // "Start ✓ › Parts 2 of 3 › Drums" (Andy 17:25)
-  if (typeof TORDER === 'undefined' || typeof TSTEPS === 'undefined') return c ? `<span class="mut">${c}</span>` : '';
-  const cur = S.tstep || 0, ci = TORDER.indexOf(cur), done = (typeof trec === 'function' && S.song ? trec(S.song).done : []) || [];
-  return TORDER.filter((i) => i === cur || typeof tSkip !== 'function' || !tSkip(i)).map((i) => { const nm = esc(TSTEPS[i][1]), at = TORDER.indexOf(i);
-    if (i === cur) return `<b class="bst">${nm}${c ? ` <span>${c}</span>` : ''}</b>`;
-    return at < ci || done[i] ? `<span class="bdone">${nm} ✓</span>` : `<span class="mut">${nm}</span>`; }).join('<span class="bsep">›</span>'); }
-function bubbleHtml(h) {  // the strip's parts, laid out as a bubble: question, keys, Done/Skip, progress
+function bubbleHtml(h) {  // the strip's parts, laid out as the box: question, choices, fix line (hover), Next + Skip song
   if (h === DONE_H) return doneHtml();
   const d = document.createElement('div'); d.innerHTML = h;
-  const q = d.querySelector('.rlhq'), c = d.querySelector('.rlc'), go = d.querySelector('.rlgo'), keys = [...d.querySelectorAll('.rlpk')].map((x) => x.innerHTML);
-  return `<div class="bq">${q ? q.innerHTML : ''}</div>${keys.length ? `<div class="bk">${keys.map((k) => `<span>${k}</span>`).join('')}</div>` : ''}<div class="bf">${go ? go.innerHTML : ''}<span style="flex:1"></span><span class="btrail">${stepTrail(c ? c.innerHTML : '')}</span></div>`;
+  const q = d.querySelector('.rlhq'), ch = d.querySelector('.rlch'), fix = d.querySelector('.rlfix'), go = d.querySelector('.rlgo');
+  return `<div class="bq">${q ? q.innerHTML : ''}</div>${ch ? `<div class="bch">${ch.innerHTML}</div>` : ''}${fix ? `<div class="bfix">${fix.innerHTML}</div>` : ''}<div class="bf">${go ? go.innerHTML : ''}</div>`;
 }
 function bubbleBeat() { if (typeof rlQ !== 'function') return null; const q = rlQ(); if (!q) return null;
+  if (q.k === 'play' || q.k === 'drums' || q.k === 'done' || q.kind === 'none') return null;  // the play line shows where these are
   if (q.b != null) return q.b; if (q.k === 'intro' && typeof introBeat === 'function') { const ib = introBeat(); return ib != null ? ib : 0; }
-  if (q.k === 'play' || q.k === 'drums') return S.playing && S.playBeat != null ? S.playBeat : S.cursor;
   return 0; }  // The One, tempo and key: at The One
+// Andy 23:08 (thread "Simplify the Learn question box"): the box always sits top right of the waveform, with a thin
+// orange line to what it asks about. If the box would cover that spot it moves to the top left.
 function bubblePlace() {
   const el = $('#rlhint'), cv = $('#cv'), ww = $('#wavewrap'); if (!el || !cv || !ww || S.p0 == null || !S.span) return;
-  const W = cv.clientWidth, off = cv.offsetLeft, top = cv.offsetTop, q = typeof rlQ === 'function' ? rlQ() : null, pin0 = $('#rlpin');
-  // the Parts play-through and the done note sit in the top-right corner, off the bars he's watching (Andy 18:45)
-  const corner = el.dataset.h === DONE_H || (q && q.k === 'play'); el.classList.toggle('corner', !!corner);
-  if (corner) { el.classList.remove('flip', 'far'); el.style.left = (off + W - (el.offsetWidth || 320) - 12) + 'px'; el.style.top = (top + 24) + 'px'; if (pin0) pin0.style.display = 'none'; return; }
-  const b = bubbleBeat();
-  let x = b == null ? 40 : off + ((b - S.p0) / S.span) * W; const out = x < off || x > off + W; x = Math.max(off + 8, Math.min(off + W - 8, x));
-  const bw = el.offsetWidth || 320, flip = x + 16 + bw > off + W;
-  el.classList.toggle('flip', flip); el.classList.toggle('far', out);
-  el.style.left = (flip ? x - 16 - bw : x + 16) + 'px'; el.style.top = (top + 24) + 'px';
-  let pin = $('#rlpin'); if (!pin) { pin = document.createElement('div'); pin.id = 'rlpin'; ww.append(pin); } pin.style.left = x + 'px'; pin.style.top = top + 'px'; pin.style.display = out ? 'none' : '';
+  const W = cv.clientWidth, off = cv.offsetLeft, top = cv.offsetTop, bw = el.offsetWidth || 340, y = top + 16;
+  const b = el.dataset.h === DONE_H ? null : bubbleBeat(), x = b == null ? null : off + ((b - S.p0) / S.span) * W, seen = x != null && x >= off && x <= off + W;
+  const right = off + W - bw - 12, left = off + 12, onLeft = seen && x >= right - 24;
+  el.style.left = (onLeft ? left : right) + 'px'; el.style.top = y + 'px';
+  let pin = $('#rlpin'), ln = $('#rlptr');
+  if (!pin) { pin = document.createElement('div'); pin.id = 'rlpin'; ww.append(pin); } if (!ln) { ln = document.createElement('div'); ln.id = 'rlptr'; ww.append(ln); }
+  if (!seen) { pin.style.display = 'none'; ln.style.display = 'none'; return; }
+  const ly = y + 18, from = onLeft ? left + bw : right, a = Math.min(from, x), w = Math.abs(from - x);
+  pin.style.display = ''; pin.style.left = (x - 1) + 'px'; pin.style.top = top + 'px';
+  ln.style.display = w > 2 ? '' : 'none'; ln.style.left = a + 'px'; ln.style.width = w + 'px'; ln.style.top = ly + 'px';
 }
 whenReady(shellInit);
