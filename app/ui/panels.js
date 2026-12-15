@@ -90,7 +90,8 @@ const TUNE_HINTS = { drop: 'Where the whole band kicks in (vocals ignored): each
 const tuneFmt = (fam, k, v) => fam === 'fill' && (k === 'shortest' || k === 'longest') ? `${v} beat${v == 1 ? '' : 's'}` : k === 'run' ? `${Math.round(v)} bars` : k === 'spread' ? `±${Math.round(v * 100)}%` : `${Math.round(v * 100)}%`;
 // ADR 0089: the old teach-5-songs-per-group tuner panel (openTuner, spot checks, Apply to a group) was removed; the one learner learns from Confirms.
 // ---------- one settings panel (ADR 0072): the shown preset's Beat finder numbers + Grid, Stems, Clips; Names app-wide ----------
-const curFolder = () => (S.song ? S.song.split('/').slice(0, -1).join('/') : S.folder) || '';
+// the folder the settings are for: Learn = the open song's folder; Home and Export = the folder on screen (Home says "<folder> settings")
+const curFolder = () => (S.song && S.tab === 'learn' ? S.song.split('/').slice(0, -1).join('/') : S.folder) || '';
 async function openPanel(name) {
   S.pre = await api('/api/preset', name === undefined ? { folder: curFolder() } : { name, folder: curFolder() }); renderSettings();
 }
