@@ -373,5 +373,7 @@ document.addEventListener('contextmenu', (e) => {
   const t = Math.max(0, onLine ? secAt(lineB) : hit != null ? hit : secAt(e.metaKey || e.ctrlKey ? xToBeat(e.clientX) : snapGrid(xToBeat(e.clientX))));
   const sw = (c) => `<span style="display:inline-block;width:9px;height:9px;margin:0 6px 0 2px;background:${c};border:1px solid #000;vertical-align:-1px"></span>`;
   const where = onLine ? (S.playing ? ' (on the playhead)' : ' (on the play-from line)') : hit != null ? ' (on the hit)' : '';
-  showCtx([[sw(LABC.drop) + 'Set The One here' + where, () => tTake({ k: 'drop', t })], [sw(LABC.intro) + 'Set the Intro here' + where, () => tTake({ k: 'intro', t })], [sw(LABC.pickup) + 'Set the Pickup here' + where, () => tTake({ k: 'pickup', t })]], e);
+  // Andy 02:01 Dec 15: The One ALWAYS goes on the play-to line (playhead while playing), wherever the click and at any zoom
+  const tOne = lineB != null ? Math.max(0, secAt(lineB)) : t, whereOne = lineB != null ? (S.playing ? ' on the playhead' : ' on the play-to line') : ' here' + where;
+  showCtx([[sw(LABC.drop) + 'Set The One' + whereOne, () => tTake({ k: 'drop', t: tOne })], [sw(LABC.intro) + 'Set the Intro here' + where, () => tTake({ k: 'intro', t })], [sw(LABC.pickup) + 'Set the Pickup here' + where, () => tTake({ k: 'pickup', t })]], e);
 }, true);
