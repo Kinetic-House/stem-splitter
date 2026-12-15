@@ -78,7 +78,7 @@ async function showHistory() {
     + (rows.length ? rows.map((r) => `<div class="hrow ${r.i === H.now ? 'now' : ''}" data-hi="${r.i}"><span class="hat">${esc((r.at || '').slice(5, 16))}</span><span class="hby">${esc(WHO_WORD[r.by] || r.by)}</span><span>${esc((r.what || []).join(', ') || 'changed')}${r.i === H.now ? ' · now' : ''}${S.version && S.version.i === r.i ? ' · open' : ''}</span></div>`).join('')
       : '<div class="trsub" style="padding:4px 10px">No changes yet.</div>');
   document.body.appendChild(el);
-  const b = $('#histbtn').getBoundingClientRect(); Object.assign(el.style, { left: b.left + 'px', top: (b.bottom + 4) + 'px' });
+  const b = ($('#songbar .nm') || $('#histbtn')).getBoundingClientRect(); Object.assign(el.style, { left: b.left + 'px', top: (b.bottom + 4) + 'px' });
 }
 async function openVersion(i) {
   const rel = S.song; let V;
@@ -194,7 +194,7 @@ function buildTrack() {
     <div class="kf" title="${esc(kc.why)} · Keysh ${(+kc.conf).toFixed(2)} sure · ${Math.round(kc.share * 100)}% of the song · feels ${kc.major_p >= 0.5 ? 'major' : 'minor'} ${(+kc.major_p).toFixed(2)}">Space to listen · happy = major, sad = minor</div></div>` : '';
   const keybar = '';  // the song's question lives in the footer row (Andy 22:24: no empty strip, no jump)
   $('#track').innerHTML = `${keybar}<div id="songbar">
-    <span class="sbside left"><button class="tb" id="lockbtn" title="Confirm and lock this song (L)" aria-pressed="false">${lockSvg(false)}</button><button class="tb" id="histbtn" title="History: every change to this song (open an earlier version)">🕘</button><span class="nm" title="${esc(i.name)}">${esc(songTitle(i.name).replace(/ - /, ' – '))}</span>${typeBtn(i.rel)}${feelBtn(i.rel)}${introKindBtn()}<span id="trslot" class="grp"></span>
+    <span class="sbside left"><button class="tb" id="lockbtn" title="Confirm and lock this song (L)" aria-pressed="false">${lockSvg(false)}</button><button class="tb" id="histbtn" title="History: every change to this song (open an earlier version)">🕘</button><span class="nm" title="${esc(i.name)} · right-click: History">${esc(songTitle(i.name).replace(/ - /, ' – '))}</span><button class="tb" id="nextbtn" title="Confirm &amp; next: confirm this song (only this song) and open the next one (Enter)">Confirm ›</button><span id="trslot" class="grp"></span>
     <span class="grp">
       ${i.key ? `<span style="position:relative;display:inline-flex">${keypop}<button class="tb q ${keyAsk && !S.keyShut ? 'on' : ''}" id="keybtn" title="${kc ? 'Key used in names and tags. Click to see the key check and change it' : 'Key from Mixed In Key (no key check yet)'}" ${kc ? '' : 'disabled'}>${esc(i.key)}${mk.key_by_andy ? ' ✓' : ''}</button></span>` : ''}
       <span id="tempotxt" class="mut"></span>
@@ -203,14 +203,16 @@ function buildTrack() {
       <span id="spantxt" class="mut"></span>
     </span>
     <span id="seltxt" class="mut" style="font-size:12px"></span></span>
-    <span id="qzone"><span id="qstrip" class="${S.q && S.q.rel === i.rel ? (S.q.answered ? 'done' : 'ask') : isCheckSong(i.rel) ? 'ask' : ''}"><span id="qslot">${qBarHtml()}</span><button class="tb" id="nextbtn" title="Confirm &amp; next: confirm this song (only this song) and open the next one to answer (Enter)">Confirm ›</button></span></span>
-    <span class="sbside right">${i.warp ? '' : `<span class="mut">${i.suggested ? 'No grid saved yet · The One suggested' : 'No grid saved yet'}</span>`}
+    <span id="qzone"><span id="qstrip" class="${S.q && S.q.rel === i.rel ? (S.q.answered ? 'done' : 'ask') : isCheckSong(i.rel) ? 'ask' : ''}"><span id="qslot">${qBarHtml()}</span></span></span>
+    <span class="sbside right"><span id="xname" class="mut"></span>
     <span class="grp">
       <span id="savewrap" style="position:relative;margin-left:6px"><button class="tb go" id="savebtn">Save</button><button class="tb go" id="savemenu" aria-expanded="false" title="What changed, and Revert">▾</button><div id="chglist"></div></span></span>
     ${i.beats_error ? `<span style="color:#ff9b9b">Beats: ${esc(i.beats_error)}</span>` : ''}</span>
     </div>
     <div id="tbody"><div id="stemcol"></div><div id="wavewrap"><div id="ruler" title="Click to set the play point"></div><div id="partsband" title="Song parts. Click a part: pick it (Play starts there; while playing, the next Play does). Right-click: rename it, move or remove its start, or start a new part here."></div><div id="loopband" data-name="Loops" title="Loops. Each block is a loop on a part; the icons say which stems it is cut from (hover to add one). Right-click an empty spot to add a loop."></div><div id="fillband" data-name="Fills" title="Drum fills. Each block leads into the part it names. Right-click an empty spot to add a fill."></div><div id="clipm" title="Each clip's Start ▷ and End ◁, one row per stem. Click a flag to show and play that stem; drag to move (whole beats)."></div><canvas id="cv" tabindex="0" aria-label="Waveform. Double-click in the marker lane at the top adds a warp marker; drag an orange tab to warp; Delete removes it."></canvas></div></div>`;
   $('#trslot').append(TR_A, TR_B); // the transport sits in the waveform header (Andy, 2026-12-11)
+  { const mid = document.createElement('span'); mid.id = 'sbmid'; const kg = $('#keybtn') ? $('#keybtn').closest('.grp') : $('#tfbtn').closest('.grp');  // Andy 05:58 Dec 15: Confirm and the tools sit in the middle of the bar
+    mid.append($('#nextbtn'), $('#trslot'), kg, $('#seltxt')); $('#songbar .sbside.right').before(mid); }
   $('#songbar').addEventListener('click', onSongbar);
   if ($('#followbtn')) $('#followbtn').addEventListener('click', async (e) => { const on = !followOn(), b = e.currentTarget; S.settings.follow = on ? 'On' : 'Off'; S.followPaused = false; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
     try { S.settings = await api('/api/settings', { follow: S.settings.follow }); } catch (x) {} });
@@ -938,7 +940,7 @@ function updateHdr() {
   } else if (pickedSpan()) { const q = pickedSpan();
     st.textContent = `${q.lab ? q.lab + ' · ' : ''}${barsBeats(q.z - q.a)}`; st.style.color = '#9fd0e6'; st.title = `${fmtBeat(q.a)} to ${fmtBeat(q.z)}`;
   } else {
-    st.textContent = barsBeats(S.span); st.style.color = ''; st.title = 'In view';
+    st.textContent = ''; st.style.color = ''; st.title = '';  // Andy 05:53 Dec 15: only what's picked
   }
   const ch = S.dirty ? changeList() : [];
   const cx = trayOf(S.song), confirmOn = !!(cx && (unsure(cx) || cx.auto || isCheckSong(S.song)));  // ADR 0082 item 1: Confirm › on an unanswered song, Save on a confirmed one, never both
@@ -946,7 +948,20 @@ function updateHdr() {
   if ($('#savewrap')) { $('#savewrap').classList.toggle('on', !!ch.length && !confirmOn); $('#savewrap').style.display = confirmOn ? 'none' : ''; if (!ch.length) $('#chglist').classList.remove('open'); }
   if (ch.length && $('#savebtn')) { $('#savebtn').textContent = `Save · ${ch.length}`; $('#savebtn').title = 'Save: ' + ch.join(', '); $('#chglist').innerHTML = '<b>Not saved yet</b>' + ch.map((c) => `<div>• ${esc(c)}</div>`).join('') + '<button class="tb" id="revertbtn" title="Throw away the unsaved changes">Revert</button>'; }
   $('#hdrinfo').textContent = '';
+  hdrStep();
 }
+// Andy 05:49-05:57 Dec 15 (grill): the toolbar shows only what this step needs. Always: lock, name, Confirm (Learn), Play, Stop, key, tempo/feel.
+// Learn · Start adds Tap; Parts/Fills add what's picked; Export adds the file name it will write. A question lights its own tool amber with "?".
+document.addEventListener('contextmenu', (e) => { if (!e.target.closest || !e.target.closest('#songbar .nm')) return; e.preventDefault(); e.stopPropagation(); return $('#histpop') ? $('#histpop').remove() : showHistory(); });  // History moved off the bar (Andy 05:53 Dec 15)
+function hdrStep() { const bar = $('#songbar'); if (!bar || !S.song) return;
+  const st = S.lfilter === 'answer' ? (typeof S.tstep === 'number' && S.tstep !== 0 ? 'learn' : 'start') : S.lfilter === 'ready' ? 'export' : 'listen';
+  bar.dataset.step = st;
+  const q = S.q && S.q.rel === S.song && !S.q.answered ? S.q.topic : null;
+  const tq = ['tempo', 'meter', 'restart', 'count'].includes(q), kq = q === 'key';
+  const tf = $('#tfbtn'); if (tf) { tf.classList.toggle('ask', tq); if (tq && !/\?$/.test(tf.textContent)) tf.textContent += ' ?'; tf.title = tq ? 'The app is asking: ' + (S.q.q || 'which tempo / feel?') + ' Click for the choices; ◀ ▶ try them on.' : tf.title; }
+  const kb = $('#keybtn'); if (kb) { kb.classList.toggle('ask', kq); if (kq && !/\?$/.test(kb.textContent)) kb.textContent += ' ?'; }
+  const xn = $('#xname'); if (xn) { if (st !== 'export') xn.textContent = ''; else if (S.xnFor !== S.song) { S.xnFor = S.song; const rel = S.song; xn.textContent = ''; if (typeof xpAnswers !== 'function') return;
+    api('/api/export/preview', { rels: [rel], answers: (() => { try { return xpAnswers(); } catch (y) { return {}; } })() }).then((r) => { const e = (r.examples || []).find((x) => /\(ful\)|\.(flac|wav)$/i.test(x.to)) || (r.examples || [])[0]; if (S.song === rel && $('#xname')) { $('#xname').textContent = e ? '→ ' + String(e.to).split('/').pop().replace(/\.(flac|wav)$/i, '').replace(/ \((ful|drm|ton|vox|fill)\)$/, '') : 'Already has its final name'; $('#xname').title = e ? 'The file name Export will write' : ''; } }).catch(() => {}); } } }
 // Andy 02:26-02:41 Dec 15 (plan "warping, The One, Intro, Pickup and parts playing nice"): when the grid changes (a warp
 // marker moves, a half/double try-on) everything stored in beats MOVES WITH THE MUSIC (parts, part loops, loop1/loop2 and
 // the app's dashed guesses stay on the sound they start on), live while dragging; on release each moved start snaps to the

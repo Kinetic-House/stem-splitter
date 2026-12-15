@@ -386,3 +386,13 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 #stembox .stem:not(.on) .h b{opacity:.55}#stembox .stem:hover .h b{opacity:1}
 /* Andy 05:47 Dec 15: a thinner footer */
 #footbar{height:18px;margin-top:2px}#footbar .pvlv,#footbar .pvlv label{height:16px}#footbar input[type=range]{height:10px}#footbar svg{width:12px;height:12px}#jobline{padding:0 10px;font-size:11px}
+/* Andy 05:49-05:57 Dec 15: toolbar per step. No metronome button (K), no History button (right-click the name), no question strip (questions light their tool) */
+#songbar #histbtn,#songbar #clickbtn,#songbar #clickmenu,#songbar #tempotxt,#songbar #qzone,#songbar .sep{display:none!important}
+#songbar:not([data-step=start]) #tftap{display:none}
+#songbar[data-step=listen] #nextbtn,#songbar[data-step=export] #nextbtn{display:none!important}
+#songbar[data-step=listen] #spantxt,#songbar[data-step=export] #spantxt{display:none}
+#songbar #nextbtn.on{margin-left:10px;background:#ffa529;color:#111;font-weight:600;box-shadow:none}#songbar #nextbtn.on::before{content:none}#songbar #nextbtn.on:hover{background:#ffb84d}
+#songbar .seg:has(#tfbtn.ask){box-shadow:0 0 0 1.5px #ffa529;border-radius:4px}#songbar #tfbtn.ask,#songbar #keybtn.ask{color:#ffb84d}#songbar #keybtn.ask{box-shadow:inset 0 0 0 1.5px #ffa529}
+#songbar #xname{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:420px}
+#songbar #sbmid{flex:0 0 auto;display:flex;align-items:center;gap:8px}#songbar #sbmid #nextbtn.on{margin-left:0}#songbar .sbside.left,#songbar .sbside.right{flex:1 1 0;min-width:0}
+#songbar #tfprev,#songbar #tfnext{display:none!important}
