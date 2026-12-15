@@ -495,7 +495,8 @@ body.rails #sbmid > :not(#tqbar):not(.rlon):not(.rlup){opacity:.3}
 body.rails #sbmid .rlon{opacity:1;outline:1px solid #ffa529;outline-offset:1px;border-radius:4px}
 #tqbar .rlq{display:inline-flex;align-items:center;gap:8px}
 #tqbar .rlc{font-size:11px;color:#999;border:1px solid #555;border-radius:9px;padding:0 6px;line-height:16px}
-#tqbar .rlh{font-size:11px;color:#9a9a9a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}
+#rlhint{flex:0 0 auto;height:20px;line-height:20px;padding:0 12px;font-size:11px;color:#a8a8a8;background:#1e1e1e;border-bottom:1px solid #111;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+#tqbar .rlq{max-width:34vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #tqbar .rlkey{background:#2a2a2a;color:#ddd;border:1px solid #555;border-radius:4px;padding:1px 8px;margin-left:4px;font-size:12px;cursor:pointer}
 #tqbar .rlkey.on{background:#ffa529;color:#111;border-color:#ffa529}
 #tqbar .rlskip{background:transparent;color:#bbb}
