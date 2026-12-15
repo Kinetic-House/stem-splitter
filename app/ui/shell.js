@@ -64,36 +64,36 @@ function shellInit() {
   setTab(S.tab, true);
 }
 function wrapHooks() {
+  // hooks into the other screens (hooks.js; the frame is order 30: after train and process, before rails)
   // Home lists only the finished songs (Andy 17:44: "home is where user can listen to everything that is confirmed")
-  const ls = libShown; libShown = function () { const r = ls.apply(this, arguments); return S.tab === 'home' ? r.filter((d) => isFinished(d.rel)) : r; };
-  const rt = renderTray; renderTray = function () { viewSync(); const r = rt.apply(this, arguments); try { batchTidy(); shellRender();
+  onFilter('libShown', 'shell', 30, (r) => (S.tab === 'home' ? r.filter((d) => isFinished(d.rel)) : r));
+  onBefore('renderTray', 'shell', 30, () => { viewSync(); });
+  onAfter('renderTray', 'shell', 30, () => { batchTidy(); shellRender();
     if (S.tab === 'home') { const em = tray.querySelector('.lbody .empty'); if (em && !S.libLoading && !(S.lq || '').trim()) em.textContent = 'No finished songs here yet. Songs show up here once you set them in Learn.'; }
     // Learn always has a song open (its list is locked while learning): the first one to learn, once the list is in
-    if (S.tab === 'learn' && !S.song && !S.libLoading && (S.lib || []).length && S.autoOpenFor !== S.folder) { S.autoOpenFor = S.folder; const first = S.stepTop || (typeof trainNextAfter === 'function' && trainNextAfter(null)) || listRels().find((r) => stepKeyOf(r) === 'answer'); if (first) setTimeout(() => { if (!S.song) { setLibSel(first); openSong(first, false, true); } }, 0); } } catch (x) { console.error(x); } return r; };
-  const rtr = renderTree; renderTree = function () { const r = rtr.apply(this, arguments); try { crumbsHome(); } catch (x) { console.error(x); } return r; };
-  const bt = buildTrack; buildTrack = function () { const r = bt.apply(this, arguments); try { songBarShape(); if (S.tab === 'learn') setTimeout(() => { if (!$('#rlhint') && typeof rlHint === 'function') rlHint(null); }, 300); } catch (x) { console.error(x); } return r; };  // a rebuilt waveform takes the done note with it
-  const uh = updateHdr; updateHdr = function () { const r = uh.apply(this, arguments); try { placeStat(); } catch (x) { console.error(x); } return r; };
-  if (typeof draw === 'function') { const dr = draw; draw = function () { const r = dr.apply(this, arguments); try { bubblePlace(); } catch (x) { /* no song yet */ } return r; }; }
+    if (S.tab === 'learn' && !S.song && !S.libLoading && (S.lib || []).length && S.autoOpenFor !== S.folder) { S.autoOpenFor = S.folder; const first = S.stepTop || (typeof trainNextAfter === 'function' && trainNextAfter(null)) || listRels().find((r) => stepKeyOf(r) === 'answer'); if (first) setTimeout(() => { if (!S.song) { setLibSel(first); openSong(first, false, true); } }, 0); } });
+  onAfter('renderTree', 'shell', 30, () => crumbsHome());
+  onAfter('buildTrack', 'shell', 30, () => { songBarShape(); if (S.tab === 'learn') setTimeout(() => { if (!$('#rlhint') && typeof rlHint === 'function') rlHint(null); }, 300); });  // a rebuilt waveform takes the done note with it
+  onAfter('updateHdr', 'shell', 30, () => placeStat());
+  onAfter('draw', 'shell', 30, () => { if (S.info) bubblePlace(); });
   // picking a row in Home/Export doesn't load the song into Learn's waveform (only a double-click opens it there)
-  const ll = libLoad; libLoad = function () { if (S.tab !== 'learn') return; return ll.apply(this, arguments); };
+  onBefore('libLoad', 'shell', 30, () => (S.tab !== 'learn' ? { skip: true } : null));
   // Esc in Learn used to fold over to the Folders panel: now it goes Home
-  const sc = setCorner; setCorner = function (k) { const r = sc.apply(this, arguments); if (k === 'folders' && S.tab === 'learn') setTimeout(() => setTab('home'), 0); return r; };
-  const pr = procRender; procRender = function () { const r = pr.apply(this, arguments); if (S.scores && !S.lhist) shellRender(true); else procIntoPanel(); return r; };
+  onAfter('setCorner', 'shell', 30, (r, k) => { if (k === 'folders' && S.tab === 'learn') setTimeout(() => setTab('home'), 0); });
+  onAfter('procRender', 'shell', 30, () => { if (S.scores && !S.lhist) shellRender(true); else procIntoPanel(); });
   // the old status line along the bottom shows only while a scan or export runs (or stopped with an error); Log and
   // Undo rename moved into Home's Problems and the Export batch (Andy 18:45)
-  const rj = renderJob; renderJob = function () { const r = rj.apply(this, arguments); const j = S.job || {}; document.body.classList.toggle('jobon', !!(j.running || j.error || j.refix)); return r; };
+  onAfter('renderJob', 'shell', 30, () => { const j = S.job || {}; document.body.classList.toggle('jobon', !!(j.running || j.error || j.refix)); });
   // the bar's ▶ ■ follow a preview started anywhere (a row's ▶ too)
-  if (typeof pvMark === 'function') { const pm = pvMark; pvMark = function () { const r = pm.apply(this, arguments); try { if (S.tab !== 'learn') shellRender(); } catch (x) { console.error(x); } return r; }; }
+  if (typeof pvMark === 'function') onAfter('pvMark', 'shell', 30, () => { if (S.tab !== 'learn') shellRender(); });
   // the sliders no longer move into the song bar
-  pvlvPark = function () {}; pvlvHome = function () {};
+  onBefore('pvlvPark', 'shell', 30, () => ({ skip: true })); onBefore('pvlvHome', 'shell', 30, () => ({ skip: true }));
   // Learn's question: a bubble pointing at what it asks about (Andy 17:24-17:25), not a strip above the song bar
-  rlHint = function (h) { let el = $('#rlhint'); const ww = $('#wavewrap');
-    if (!h && ww && S.tab === 'learn' && learnAllDone()) h = DONE_H;  // nothing left to learn here: say so (Andy 18:45)
-    if (!h || !ww || S.tab !== 'learn') { if (el) el.remove(); const pin = $('#rlpin'); if (pin) pin.remove(); return; }
-    if (!el || el.parentElement !== ww) { if (el) el.remove(); el = document.createElement('div'); el.id = 'rlhint'; el.className = 'bubble'; ww.append(el); }
-    if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = bubbleHtml(h); } bubblePlace(); };
+  onBefore('rlHint', 'shell', 30, (h) => ({ skip: true, value: shellHint(h) }));
   // Export writes the batch, not every confirmed song (the old panel's own button is hidden)
-  xpRels = function () { return batchGoing(); };
+  onBefore('xpRels', 'shell', 30, () => ({ skip: true, value: batchGoing() }));
+  // K and the metronome button stay in step
+  if (typeof showClick === 'function') onAfter('showClick', 'shell', 30, () => lvShow());
   // a row double-click in Home or Export opens the song in Learn (Andy 17:44); a single click there only picks the row
   tray.addEventListener('click', (e) => { if (S.tab === 'learn') return; const row = e.target.closest('.lrow[data-rel]'); if (!row || e.target.closest('button,[data-pv],input,.pvc')) return;
     if (e.shiftKey || e.metaKey || e.ctrlKey) return; e.stopImmediatePropagation(); e.preventDefault(); setLibSel(row.dataset.rel); shellRender(true); }, true);
@@ -107,9 +107,12 @@ function wrapHooks() {
     e.dataTransfer.setData('text/plain', JSON.stringify({ batch: rels })); e.dataTransfer.effectAllowed = 'copy';
     const z = $('#xbatch'); if (z) z.classList.add('ready'); });
   tray.addEventListener('dragend', () => { const z = $('#xbatch'); if (z) z.classList.remove('ready', 'over'); });
-  // K and the metronome button stay in step
-  if (typeof showClick === 'function') { const sc = showClick; showClick = function () { const r = sc.apply(this, arguments); lvShow(); return r; }; }
 }
+function shellHint(h) { let el = $('#rlhint'); const ww = $('#wavewrap');
+  if (!h && ww && S.tab === 'learn' && learnAllDone()) h = DONE_H;  // nothing left to learn here: say so (Andy 18:45)
+  if (!h || !ww || S.tab !== 'learn') { if (el) el.remove(); const pin = $('#rlpin'); if (pin) pin.remove(); return; }
+  if (!el || el.parentElement !== ww) { if (el) el.remove(); el = document.createElement('div'); el.id = 'rlhint'; el.className = 'bubble'; ww.append(el); }
+  if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = bubbleHtml(h); } bubblePlace(); }
 function setTab(k, init) {
   const prev = S.tab; S.tab = k; localStorage.setItem('stemapp.tab', k); document.body.dataset.tab = k;
   // leaving a panel stops a song that can't play in the next one (Andy 17:07: only songs in each panel can play)

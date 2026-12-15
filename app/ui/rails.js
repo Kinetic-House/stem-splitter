@@ -367,33 +367,37 @@ function rlRename(nm) { const q = rlQ(), ps = partsNow(), j = ps.findIndex((p) =
 
 // ---------- hooks into the other screens (after every screen has loaded and hooked its own) ----------
 function railsInit() {
-  const tp = tfPick; tfPick = function (o) { const was = tfCur().feel, r = tp.apply(this, arguments);
-    try { if (railsOn() && S.song && o && o.feel !== was) { const kind = RL.follow && RL.follow.rel === S.song ? RL.follow.kind : null;
-        if (o.feel === 'live') { if (kind === 'straight') rlUnfollow(); else if (!kind) rlFollow(); }  // back to the drummer-following grid
-        else if (kind === 'live') rlUnfollow();
-        else if (!kind && rlManyFlags()) rlStraight(); } } catch (x) { console.error(x); } return r; };
-  const tg = trainGo; trainGo = async function (i) { const r = await tg.apply(this, arguments); if (railsOn()) { const back = RL.backTo; RL.backTo = null; rlStart(S.tstep || 0, back === 'last' ? 99 : null); } return r; };
-  if (typeof learnFootHtml === 'function') { const lf = learnFootHtml; learnFootHtml = function () { const P = RL.panelQ; if (!railsOn() || !P || RL.rel !== S.song || !S.info) return lf.apply(this, arguments);
-      return ''; }; }  /* the Next lives in the question strip only (Andy 2026-12-15 15:56) */
-  const tb = tBar; tBar = function () { if (railsOn() && S.song && RL.rel === S.song && S.info && S.infoRel === S.song && $('#tqbar')) { if (typeof learnFoot === 'function') learnFoot(); rlBar(); return; }  // the step's own question would replace the buttons under his mouse
-    const r = tb.apply(this, arguments); try { rlBody(); if (railsOn()) { rlBar(); rlFocus(rlQ()); } } catch (x) { console.error(x); } return r; };
-  const tc = trainConfirm; trainConfirm = async function () { const rel = S.song, on = railsOn(); if (on) { rlEndPlay(true); rlStopChord(); S.railsNavUntil = Date.now() + 6000; }
-    const r = await tc.apply(this, arguments); if (on && rel) { const p = rlPos(); delete p[rel]; localStorage.setItem('stemapp.railsPos', JSON.stringify(p)); RL.setN++; rlCountRun(rel); if (RL.setN % 10 === 0) rlPause(); } return r; };
-  const tn = trainNextAfter; trainNextAfter = function (cur) { return railsOn() ? rlNext(cur) : tn.apply(this, arguments); };
-  const tr = trainRows; trainRows = function (lib, sub) { const r = tr.apply(this, arguments); return sub === 'todo' || (sub == null && S.tsub !== 'open' && S.tsub !== 'bulk') ? rlOrder(r) : r; };
-  const os = openSong; openSong = async function (rel, keepView, force) {
-    if (railsOn() && S.song && rel && rel !== S.song && !force && !(S.railsNavUntil > Date.now())) { toast('Learning this song: Set it, or Skip it, to move on (Esc leaves Learn).', 2500); return; }
-    return os.apply(this, arguments); };
-  const ps = pickStep; pickStep = function (k) { S.railsNavUntil = Date.now() + 3000; if (k === 'answer') { S.railsOff = false; const last = rlLast();
-      if (last) { viewList(k); renderTray(); procRender(true); setTimeout(() => (last === S.song ? rlResume() : rlOpen(last)), 0); return; } }  // the song he left, even when it's still open (install check B1)
-    const r = ps.apply(this, arguments); setTimeout(rlResume, 0); return r; };
-  const sc = setCorner; setCorner = function (k, how) { const was = S.railsOff; if (k === 'process' && how !== 'init') S.railsOff = false;
-    const r = sc.apply(this, arguments);
-    try { if (S.corner !== 'process' || S.cornerFold) { rlEndPlay(true); rlStopChord(); } rlBody(); if (was && !S.railsOff && railsOn()) { const last = rlLast(); if (last && last !== S.song) rlOpen(last); else setTimeout(rlResume, 0); } } catch (x) { console.error(x); } return r; };
-  if (typeof tfPreview === 'function') { const tp = tfPreview; tfPreview = function () { const r = tp.apply(this, arguments); if (railsOn() && rlQ() && rlQ().k === 'count') { rlLoop(); rlBar(); } return r; }; }
-  if (typeof tfTap === 'function') { const tt = tfTap; tfTap = function () { const r = tt.apply(this, arguments); try { rlTapCheck(); } catch (x) { console.error(x); } return r; }; }
-  const dr = draw; draw = function () { const r = dr.apply(this, arguments); try { if (railsOn()) { rlWatch(); rlDrawTicks(); rlDrawStretch(); rlDrawFollow(); } } catch (x) { console.error(x); } return r; };
-  const so = stop; stop = function () { const r = so.apply(this, arguments); if (RL.play && S.playBeat != null && S.full && S.playBeat >= beatAt(S.full.ab.duration) - 0.5) setTimeout(() => { if (RL.play) rlEndPlay(); }, 0); return r; };  // the song ran out: the review starts
+  // hooks into the other screens (hooks.js; order 40: rails runs after train, process and the frame)
+  onBefore('tfPick', 'rails', 40, () => { RL.feelWas = tfCur().feel; });
+  onAfter('tfPick', 'rails', 40, (r, o) => { const was = RL.feelWas;
+    if (railsOn() && S.song && o && o.feel !== was) { const kind = RL.follow && RL.follow.rel === S.song ? RL.follow.kind : null;
+      if (o.feel === 'live') { if (kind === 'straight') rlUnfollow(); else if (!kind) rlFollow(); }  // back to the drummer-following grid
+      else if (kind === 'live') rlUnfollow();
+      else if (!kind && rlManyFlags()) rlStraight(); } });
+  onAfter('trainGo', 'rails', 40, () => { if (railsOn()) { const back = RL.backTo; RL.backTo = null; rlStart(S.tstep || 0, back === 'last' ? 99 : null); } });
+  /* the Next lives in the question strip only (Andy 2026-12-15 15:56) */
+  if (typeof learnFootHtml === 'function') onBefore('learnFootHtml', 'rails', 40, () => (railsOn() && RL.panelQ && RL.rel === S.song && S.info ? { skip: true, value: '' } : null));
+  // the step's own question would replace the buttons under his mouse
+  onBefore('tBar', 'rails', 40, () => { if (!(railsOn() && S.song && RL.rel === S.song && S.info && S.infoRel === S.song && $('#tqbar'))) return null;
+    if (typeof learnFoot === 'function') learnFoot(); rlBar(); return { skip: true }; });
+  onAfter('tBar', 'rails', 40, () => { rlBody(); if (railsOn()) { rlBar(); rlFocus(rlQ()); } });
+  onBefore('trainConfirm', 'rails', 40, () => { const on = railsOn(); RL.confirming = { rel: S.song, on }; if (on) { rlEndPlay(true); rlStopChord(); S.railsNavUntil = Date.now() + 6000; } });
+  onAfter('trainConfirm', 'rails', 40, () => { const c = RL.confirming || {}; RL.confirming = null;
+    if (c.on && c.rel) { const p = rlPos(); delete p[c.rel]; localStorage.setItem('stemapp.railsPos', JSON.stringify(p)); RL.setN++; rlCountRun(c.rel); if (RL.setN % 10 === 0) rlPause(); } });
+  onBefore('trainNextAfter', 'rails', 40, (cur) => (railsOn() ? { skip: true, value: rlNext(cur) } : null));
+  onFilter('trainRows', 'rails', 40, (r, lib, sub) => (sub === 'todo' || (sub == null && S.tsub !== 'open' && S.tsub !== 'bulk') ? rlOrder(r) : r));
+  onBefore('openSong', 'rails', 40, (rel, keepView, force) => {
+    if (railsOn() && S.song && rel && rel !== S.song && !force && !(S.railsNavUntil > Date.now())) { toast('Learning this song: Set it, or Skip it, to move on (Esc leaves Learn).', 2500); return { skip: true }; } });
+  onBefore('pickStep', 'rails', 40, (k) => { S.railsNavUntil = Date.now() + 3000; if (k !== 'answer') return; S.railsOff = false; const last = rlLast();
+    if (last) { viewList(k); renderTray(); procRender(true); setTimeout(() => (last === S.song ? rlResume() : rlOpen(last)), 0); return { skip: true }; } });  // the song he left, even when it's still open (install check B1)
+  onAfter('pickStep', 'rails', 40, () => setTimeout(rlResume, 0));
+  onBefore('setCorner', 'rails', 40, (k, how) => { RL.cornerWas = S.railsOff; if (k === 'process' && how !== 'init') S.railsOff = false; });
+  onAfter('setCorner', 'rails', 40, () => { const was = RL.cornerWas; if (S.corner !== 'process' || S.cornerFold) { rlEndPlay(true); rlStopChord(); } rlBody();
+    if (was && !S.railsOff && railsOn()) { const last = rlLast(); if (last && last !== S.song) rlOpen(last); else setTimeout(rlResume, 0); } });
+  if (typeof tfPreview === 'function') onAfter('tfPreview', 'rails', 40, () => { if (railsOn() && rlQ() && rlQ().k === 'count') { rlLoop(); rlBar(); } });
+  if (typeof tfTap === 'function') onAfter('tfTap', 'rails', 40, () => rlTapCheck());
+  onAfter('draw', 'rails', 40, () => { if (railsOn()) { rlWatch(); rlDrawTicks(); rlDrawStretch(); rlDrawFollow(); } });
+  onAfter('stop', 'rails', 40, () => { if (RL.play && S.playBeat != null && S.full && S.playBeat >= beatAt(S.full.ab.duration) - 0.5) setTimeout(() => { if (RL.play) rlEndPlay(); }, 0); });  // the song ran out: the review starts
   S.railsBoard0 = null; if (typeof loadTuning === 'function' && S.folder) loadTuning().then(() => { S.railsBoard0 = rlBoard(); }).catch(() => {});
   rlBody();
 }

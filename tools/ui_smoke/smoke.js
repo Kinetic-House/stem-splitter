@@ -32,6 +32,14 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   ok('A6 old status line hidden', await p.$eval('#footbar', (e) => getComputedStyle(e).display === 'none'));
   await shot('a-learn');
 
+  const hl = await p.evaluate(() => hookList());
+  ok('A7 screen hooks run in their set order (draw: train, frame, rails)', JSON.stringify(hl.draw) === JSON.stringify(['after 10 train', 'after 30 shell', 'after 40 rails']), hl.draw);
+  const other = await p.evaluate(() => (S.lib || []).map((d) => d.rel).find((r) => r !== S.song));
+  await p.click(`#tray .lrow[data-rel="${other}"] span:nth-of-type(4)`, { force: true }).catch(() => {}); await wait(800);
+  ok('A8 Learn stays on its song when another row is clicked', (await st()).song === s.song);
+  await p.keyboard.press('Escape'); await wait(800); await p.click('.ttab[data-tab=learn]'); await wait(1500);
+  const back = await st();
+  ok('A9 Esc then the Learn tab comes back to the same song and question', back.song === s.song && !!back.hint, back);
   // ---- B. answer questions until two songs are set
   const seen = new Set([s.song]); let sets = 0, steps = 0, last = s.song;
   while (steps < 40 && sets < 2) { await p.keyboard.press('Enter'); await wait(900); steps++; s = await st(); if (s.song !== last) { sets++; last = s.song; seen.add(s.song); } }

@@ -28,15 +28,14 @@ function procInit() {
   // the pop-out (setup questions, Learn this, lessons, Fix similar) docks inside Process
   const tc = $('#traycol'); if (tc) { tc.classList.add('docked'); S.traycolEl = tc; }
   if (typeof setPadsOpen === 'function' && S.padsOpen) setPadsOpen(false);
-  if (typeof loadTuning === 'function') { const lt = loadTuning; loadTuning = async function () { const r = await lt.apply(this, arguments); procRender(true); if (typeof trainOn === 'function' && trainOn()) trainPanel(); return r; }; }
-  const rt = renderTray; renderTray = function () { const r = rt.apply(this, arguments); try { procRender(); } catch (x) { console.error(x); } return r; };
-  const ln = learnTray; learnTray = function () { const r = ln.apply(this, arguments); try { if (dropOpen() && (S.corner !== 'process' || S.cornerFold)) setCorner('process', 'show'); } catch (x) { console.error(x); } return r; };
+  // hooks into the other screens (hooks.js; order 20, after train.js)
+  if (typeof loadTuning === 'function') onAfter('loadTuning', 'process', 20, () => { procRender(true); if (typeof trainOn === 'function' && trainOn()) trainPanel(); });
+  onAfter('renderTray', 'process', 20, () => procRender());
+  onAfter('learnTray', 'process', 20, () => { if (dropOpen() && (S.corner !== 'process' || S.cornerFold)) setCorner('process', 'show'); });
   // opening a song turns the panel to that song's step, and keeps the row in view as the library re-sorts
-  const os = openSong; openSong = async function (rel) { const r = await os.apply(this, arguments);
-    // Andy 04:34 (tapped): the panel follows the song's step; the library keeps its order and just highlights the row
-    try { const k = rel && stepKeyOf(rel); if (k && k !== S.lfilter && !S.tab) {  /* the tabs own the list now (view.js) */ if (!S.lorder) S.lorder = S.lfilter; S.lfilter = k; listChanged(); renderTray(); procRender(true); }
-      const row = rel && rowEl(rel); if (row) row.scrollIntoView({ block: 'nearest' }); } catch (x) { console.error(x); }
-    return r; };
+  // Andy 04:34 (tapped): the panel follows the song's step; the library keeps its order and just highlights the row
+  onAfter('openSong', 'process', 20, (r, rel) => { const k = rel && stepKeyOf(rel); if (k && k !== S.lfilter && !S.tab) {  /* the tabs own the list now (view.js) */ if (!S.lorder) S.lorder = S.lfilter; S.lfilter = k; listChanged(); renderTray(); procRender(true); }
+    const row = rel && rowEl(rel); if (row) row.scrollIntoView({ block: 'nearest' }); });
   setCorner(S.corner, 'init');
 }
 function setCorner(k, how) {  // how: 'click' (the lit icon again folds the panel), 'show' (open it), 'init' (as saved)

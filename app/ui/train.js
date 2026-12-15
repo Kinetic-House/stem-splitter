@@ -448,15 +448,16 @@ async function lineUpOne(d, fine) {
 // ---------- hooks into the other screens (set once they have loaded) ----------
 function trainInit() {
   S.tsrc = localStorage.getItem('stemapp.trainSrc') || 'adtof';
-  const rt = renderTray; renderTray = function () { const r = rt.apply(this, arguments); try { trainAfterTray(); } catch (x) { console.error(x); } return r; };
-  const sc = stepCell2; stepCell2 = function (x, k) { return trainOn() && x ? trainCell(x, k) : sc.apply(this, arguments); };
-  if (typeof stepCell === 'function') { const sc1 = stepCell; stepCell = function (x, k, raw) { return trainOn() && x && !raw ? trainCell(x, k) : sc1.apply(this, arguments); }; }
-  const uh = updateHdr; updateHdr = function () { const r = uh.apply(this, arguments); if (trainOn() && !S.tpBusy) { S.tpBusy = true; try { trainPanel(); } finally { S.tpBusy = false; } } return r; };
-  const pl = play; play = function () { const r = pl.apply(this, arguments); if (tSong() && S.song) { const k = S.tstep === 0 || S.tstep === 1 ? 'hear' : null; if (k && !tchk(k)) ttick(k); } return r; };
-  const dr = draw; draw = function () { const r = dr.apply(this, arguments); try { trainDraw(); } catch (x) { console.error(x); } return r; };
-  const qf = qFlags; qFlags = function () { return S.tguessHide && tSong() ? [] : qf.apply(this, arguments); };
-  const os = openSong; openSong = async function (rel) { const r = await os.apply(this, arguments); if (trainOn() && tScanned(rel)) trainOpened(rel); return r; };
-  const of = typeof openFolder === 'function' ? openFolder : null; if (of) openFolder = async function () { S.train = null; const r = await of.apply(this, arguments); return r; };
+  // hooks into the other screens (hooks.js; train.js runs first, order 10)
+  onAfter('renderTray', 'train', 10, () => trainAfterTray());
+  onBefore('stepCell2', 'train', 10, (x, k) => (trainOn() && x ? { skip: true, value: trainCell(x, k) } : null));
+  if (typeof stepCell === 'function') onBefore('stepCell', 'train', 10, (x, k, raw) => (trainOn() && x && !raw ? { skip: true, value: trainCell(x, k) } : null));
+  onAfter('updateHdr', 'train', 10, () => { if (trainOn() && !S.tpBusy) { S.tpBusy = true; try { trainPanel(); } finally { S.tpBusy = false; } } });
+  onAfter('play', 'train', 10, () => { if (tSong() && S.song) { const k = S.tstep === 0 || S.tstep === 1 ? 'hear' : null; if (k && !tchk(k)) ttick(k); } });
+  onAfter('draw', 'train', 10, () => trainDraw());
+  onBefore('qFlags', 'train', 10, () => (S.tguessHide && tSong() ? { skip: true, value: [] } : null));
+  onAfter('openSong', 'train', 10, (r, rel) => { if (trainOn() && tScanned(rel)) trainOpened(rel); });
+  if (typeof openFolder === 'function') onBefore('openFolder', 'train', 10, () => { S.train = null; });
 }
 async function trainOpened(rel) {
   for (let i = 0; i < 100 && !(S.song === rel && S.info && S.infoRel === rel && S.full); i++) await new Promise((r) => setTimeout(r, 100));
