@@ -49,7 +49,7 @@ async function decode1(rel) {
 // Andy 00:33 Dec 15 (card): switching to a folder the open song isn't in closes the song (empty waveform)
 function closeSong() { if (!S.song) return; stop(); if (S.pv) pvStop(); clearTimeout(S.tfT);
   S.song = null; S.info = null; S.full = null; S.warp = null; S.edit = {}; S.dirty = false; S.undo = []; S.redo = []; S.selRange = null; S.sel = null; S.cursor = null; S.version = null; S.pred = null; S.tg = null;
-  pvlvPark(); $('#trhold').append(TR_A, TR_B); $('#track').classList.remove('loading'); $('#track').innerHTML = '<div class="empty">Click a song in the library to see its waveform.</div>';
+  pvlvPark(); $('#trhold').append(TR_A, TR_B); $('#track').classList.remove('loading'); $('#track').innerHTML = '<div class="empty">Click a song to see its waveform.</div>';
   renderFiles(); if (typeof PUSH !== 'undefined') PUSH.leds(); }
 function songInFolder(song, folder) { return !folder || song === folder || song.startsWith(folder + '/'); }
 // Andy 18:04: leaving a song with changes asks first: Select (Push) / Enter = Confirm it, Shift = leave without saving, Esc = stay
@@ -98,7 +98,7 @@ async function openVersion(i) {
 function verBar() {
   $('#verbar') && $('#verbar').remove(); if (!S.version) return;
   const v = S.version, el = document.createElement('div'); el.id = 'verbar';
-  el.innerHTML = `<span>🔒 Earlier version · ${esc((v.at || '').slice(5, 16))} · ${esc(WHO_WORD[v.by] || v.by || '')}. Nothing can move. Unlock it to edit.</span><button class="tb" id="veruse">Use this version</button><button class="tb" id="vernow">Back to now</button>`;
+  el.innerHTML = `<span>🔒 Earlier version · ${esc((v.at || '').slice(5, 16))} · ${esc(WHO_WORD[v.by] || v.by || '')}. Unlock to edit.</span><button class="tb" id="veruse">Use this version</button><button class="tb" id="vernow">Back to now</button>`;
   $('#track').prepend(el);
 }
 async function useVersion(unlock) {
@@ -106,7 +106,7 @@ async function useVersion(unlock) {
   try { await api('/api/song/version/use', { rel: v.rel, i: v.i }); if (unlock) await api('/api/song/lock', { rel: v.rel, on: false }); }
   catch (x) { return toast(x.message); }
   S.version = null; await openSong(v.rel, true, true); refreshTray();
-  toast(unlock ? 'That version is now the current one, unlocked to edit. Confirm locks it again.' : 'That version is now the current one (the later changes are still in History).', 5000);
+  toast(unlock ? 'That version is now current, unlocked. Confirm locks it.' : 'That version is now current (later ones stay in History).', 5000);
 }
 function backToNow() { const rel = S.version ? S.version.rel : S.song; S.version = null; openSong(rel, true, true); }
 document.addEventListener('click', (e) => {
@@ -388,11 +388,11 @@ function songLaunchRows() {
 }
 $('#track').addEventListener('click', async (e) => {
   const k = e.target.closest('[data-key]');
-  if (k) { try { const m = await api('/api/song/key', { rel: S.song, key: k.dataset.key }); S.info.mark = m; S.info.key = m.key; S.info.flags = (S.info.flags || []).filter((f) => !f.startsWith('key:')); S.keyOpen = false; S.keyShut = true; buildTrack(); draw(); refreshTray(); toast(`Key set to ${m.key}: used for names and tags at Export.`); } catch (x) { toast(x.message); } }
+  if (k) { try { const m = await api('/api/song/key', { rel: S.song, key: k.dataset.key }); S.info.mark = m; S.info.key = m.key; S.info.flags = (S.info.flags || []).filter((f) => !f.startsWith('key:')); S.keyOpen = false; S.keyShut = true; buildTrack(); draw(); refreshTray(); toast(`Key set to ${m.key}: used in names and tags at Export.`); } catch (x) { toast(x.message); } }
 });
 async function onSongbar(e) {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.id === 'typebtn') return isLocked() ? toast('This song is locked. Unlock it (Mute or L) to change how it starts.', 2500) : pickType(b);
+  if (b.id === 'typebtn') return isLocked() ? toast('Locked. Press L to unlock.', 2500) : pickType(b);
   if (b.id === 'feelbtn') return pickFeel(b);
   if (b.id === 'introkbtn') return pickIntroKind(b);
   if (b.id === 'notesbtn') return pickNotes(b);
@@ -527,7 +527,7 @@ function onClipPointer(e) {
 }
 // Cmd-click (or Delete): remove a marker. The One stays: drag it, or double-click an Intro to make it The One.
 function removeMarker(id) {
-  if (id === 'drop') return toast('The One stays. Drag it, or right-click another marker and pick The One.');
+  if (id === 'drop') return toast('The One stays. Drag it, or make another marker The One.');
   if (id === 'intro') { S.edit.intro = 'none'; S.edit.intro_time = null; }
   else if (id === 'fill') S.edit.fill = null;
   else if (id.startsWith('w')) {
@@ -567,7 +567,7 @@ function padSet(id) {
   if (!id || !S.warp) return; const lab = PADS.find((p) => p[0] === id)[1], bl = barLen(), sr = S.selRange && S.selRange[1] > S.selRange[0] ? S.selRange : null;
   const at = S.playing && S.playBeat != null ? S.playBeat : (S.cursor ?? S.p0 + S.span / 2);
   if (id === 'nextpart') { const b = Math.round(at / bl) * bl, ps = partsNow(); if (ps.some((p) => Math.abs(p.b - b) < 0.01)) return toast(`A part already starts at ${fmtBeat(b)}.`);
-    const prev = ps.filter((p) => p.b < b).pop(); setParts(ps.concat([{ b, name: (prev || {}).name || 'Verse', by: 'andy' }])); return toast(`New part starts at ${fmtBeat(b)}: right-click its name to name it`); }
+    const prev = ps.filter((p) => p.b < b).pop(); setParts(ps.concat([{ b, name: (prev || {}).name || 'Verse', by: 'andy' }])); return toast(`New part starts at ${fmtBeat(b)}: right-click to name it`); }
   if (['intro', 'drop', 'section'].includes(id)) {
     let b = Math.round(at); if (id === 'section') b = Math.round(b / bl) * bl;
     let k = S.warp.findIndex((m) => Math.abs(m[0] - b) < 0.05); if (k < 0) { addWarpAt(b); k = S.warp.findIndex((m) => Math.abs(m[0] - b) < 0.05); } if (k < 0) return;
@@ -613,7 +613,7 @@ function clipMarks() { return [{ id: 'start', label: `Start (${S.clip})`, at: cl
 function qFlags() { const q = S.q; if (!q || q.rel !== S.song || q.answered || !(q.topic === 'drop' || q.topic === 'section')) return [];
   const at = qMarkT(q); return q.opts.slice(0, 2).map((t, k) => ['ABC'[k], +t]).filter(([, t]) => Math.abs(t - at) > 0.05); }
 function restartDrag(e) { // drag the pink Restart marker along the beats (Live-style); saved when let go
-  if (isLocked()) return toast('This song is locked. Unlock it (padlock or L) to change it.', 3000);
+  if (isLocked()) return toast('Locked. Press L to unlock.', 3000);
   const cv = $('#cv'), mv = (ev) => { creepDrag(ev, mv); const r = cv.getBoundingClientRect(); S.rstDrag = secAt(Math.round(xToBeat(ev.clientX))); draw(); };
   const up = async () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); const t = S.rstDrag; if (t == null) return;
     try { await api('/api/song/restart', { rel: S.song, t }); S.info.mark.restarts = [Math.round(t * 1e4) / 1e4]; } catch (x) { toast(x.message, 4000); } S.rstDrag = null; draw(); updateHdr(); };
@@ -756,10 +756,10 @@ function onWaveMenu(e) {
   const tp = tempoNow().toFixed(2), items = [];
   if (k >= 0) { S.sel = 'w' + k; draw(); // Andy 2026-12-11: right-clicking a warp marker only picks its label
     const lab = markLabel(k), dot = (v) => (lab === v ? '● ' : '○ ');
-    const none = () => { if (lab === 'drop') return toast('A song always has The One. Make another marker The One first.'); if (lab === 'section') { S.edit.section = null; S.dirty = true; draw(); updateHdr(); return; } if (lab) { S.edit.intro = 'none'; S.edit.intro_time = null; S.dirty = true; draw(); updateHdr(); } };
+    const none = () => { if (lab === 'drop') return toast('Make another marker The One first.'); if (lab === 'section') { S.edit.section = null; S.dirty = true; draw(); updateHdr(); return; } if (lab) { S.edit.intro = 'none'; S.edit.intro_time = null; S.dirty = true; draw(); updateHdr(); } };
     const sw = (c) => `<span style="display:inline-block;width:9px;height:9px;margin:0 6px 0 2px;background:${c};border:1px solid #000;vertical-align:-1px"></span>`;
     items.push([dot(null) + sw('#f5a142') + 'None (regular warp marker)', none], [dot('drop') + sw(LABC.drop) + 'The One', () => { set111(k); autoGrid(); }], [(noteHint(warpNoteKey(k)) ? '✎ Edit note…' : '✎ Note…'), () => { const key = warpNoteKey(k), lab = markLabel(k); setTimeout(() => notePanel(key, 'Note on ' + (lab ? ({ drop: 'The One', intro: 'the Intro', pickup: 'the Pickup', section: 'the next part start' })[lab] : 'this warp marker'), MARKER_TAGS, e.clientX, e.clientY), 0); }]);
-    if (M().intro_time != null && Math.abs(S.warp[k][1] - +M().intro_time) < 0.005 && introOff()) items.splice(items.length - 1, 0, ['↔ Put the Intro on a 1 (bends the grid the least it can, ⌘Z undoes)', introFix]);
+    if (M().intro_time != null && Math.abs(S.warp[k][1] - +M().intro_time) < 0.005 && introOff()) items.splice(items.length - 1, 0, ['↔ Put the Intro on a 1 (⌘Z undoes)', introFix]);
     items.pop();  // Andy 08:41: right-click opens the note box straight away (typing ready, Enter saves); the label picks sit above it
     { const key = warpNoteKey(k); notePanel(key, 'Note on ' + (lab ? ({ drop: 'The One', intro: 'the Intro', pickup: 'the Pickup', section: 'the next part start' })[lab] : 'this warp marker'), MARKER_TAGS, e.clientX, e.clientY, items); }
     return;
@@ -799,12 +799,12 @@ function markLabel(k) {
 function labelSection(k) {
   // Andy 2026-12-13: a marker he put on bar 9 by ear sits a little off the counted 1; take the nearest 1 (within half a beat)
   const b0 = S.warp[k][0], p = bpos(b0), b = Math.round((p <= barLen() / 2 ? b0 - p : b0 + barLen() - p) * 1000) / 1000;
-  if (b < barLen() || Math.abs(b - b0) > 0.5) return toast(`A Section sits on the 1 of a bar after The One. This marker is at ${fmtBeat(b0)}, between bars: drag it onto a 1 (the grid snaps), then label it.`, 5000);
+  if (b < barLen() || Math.abs(b - b0) > 0.5) return toast(`A Section goes on a 1 after The One. This marker is at ${fmtBeat(b0)}: drag it onto a 1 first.`, 5000);
   if (b !== b0) { S.warp[k][0] = b; S.edit.markers = true; }
   S.edit.section = [b, S.warp[k][1]]; S.dirty = true; S.sel = 'w' + k; draw(); updateHdr(); autoGrid();
 }
 function labelMarker(k) {
-  if (S.warp[k][0] === 0) return toast('This is The One. Label another marker as The One first.');
+  if (S.warp[k][0] === 0) return toast('This is The One. Make another marker The One first.');
   S.edit.intro_time = S.warp[k][1]; S.edit.intro = 'downbeat';  // the Pickup is gone (Andy 05:22 Dec 15): a label is the Intro
   S.dirty = true; S.sel = 'w' + k; draw(); updateHdr();
 }
@@ -880,7 +880,7 @@ async function onWaveDbl(e) {
     const k = S.warp.findIndex((m) => Math.abs(beatToX(m[0], r.width) - x) < 7 && y < WARP_LANE);
     if (k >= 0) { if (Date.now() - (S.madeAt || 0) < 600) return; return removeMarker('w' + k); } } // a double-click on the pseudo-marker keeps the marker its first click made
   if (!S.warp) { // no warp yet (the batch hasn't reached this song): build the grid the batch would, then add the marker
-    const t0 = secAt(xToBeat(e.clientX)); toast('Building this song\'s grid from The One first…', 8000);
+    const t0 = secAt(xToBeat(e.clientX)); toast('Building the grid from The One…', 8000);
     S.edit.drop = dropTime(); S.edit.regrid = true; S.dirty = true; await saveSong(true);
     if (!S.warp) return toast('Couldn\'t build a grid for this song.');
     return addWarpAt(beatAt(t0));
@@ -894,7 +894,7 @@ async function onWaveDbl(e) {
 }
 // Insert Warp Marker (Cmd+I, as Live): at the playhead while playing, else at the play point; snaps to the nearest detected hit unless Alt
 function warpAtPlayhead(raw) {
-  const b0 = S.playing && S.playBeat != null ? S.playBeat : S.cursor; if (b0 == null) return toast('Click in the waveform to set the play point first.');
+  const b0 = S.playing && S.playBeat != null ? S.playBeat : S.cursor; if (b0 == null) return toast('Click the waveform to set the play point first.');
   let b = b0; if (!raw) { const t0 = secAt(b0); let best = 0.08, bt = null; for (const t of S.info.beats || []) { const d = Math.abs(t - t0); if (d < best) { best = d; bt = t; } } if (bt != null) b = beatAt(bt); }
   addWarpAt(b);
 }
@@ -986,7 +986,7 @@ function hdrStep() { const bar = $('#songbar'); if (!bar || !S.song) return;
         // where the BPM goes, which looked like a naming bug next to the list's BPM
         const noTempo = nm && /^x_|^[^_ ]+_x /.test(nm); if (noTempo) nm = nm.replace(/^x_/, 'BPM_').replace(/^([^_ ]+)_x /, '$1_BPM ');
         $('#xname').textContent = nm ? '→ ' + nm + (noTempo ? ' (tempo after Learn)' : '') : 'Already has its final name'; $('#xname').classList.toggle('mut', !!noTempo);
-        $('#xname').title = nm ? (noTempo ? 'The file name Export will write. BPM is filled in from the warp once the song is set in Learn.' : 'The file name Export will write') : ''; } }).catch(() => {}); } } }
+        $('#xname').title = nm ? (noTempo ? 'Export file name. BPM comes from the warp once set in Learn.' : 'The file name Export will write') : ''; } }).catch(() => {}); } } }
 // Andy 02:26-02:41 Dec 15 (plan "warping, The One, Intro, Pickup and parts playing nice"): when the grid changes (a warp
 // marker moves, a half/double try-on) everything stored in beats MOVES WITH THE MUSIC (parts, part loops, loop1/loop2 and
 // the app's dashed guesses stay on the sound they start on), live while dragging; on release each moved start snaps to the

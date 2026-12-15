@@ -29,7 +29,7 @@ function partMenuItems(at) { // a part's menu: its name, move/remove its start, 
   if (i >= 0) { items.push([`<b>${esc(labs[i])}</b> is a…`, () => {}]);
     for (const nm of PART_NAMES) items.push([(ps[i].name === nm ? '● ' : '○ ') + sw(PARTC[nm]) + nm, () => setParts(ps.map((p, j) => (j === i ? { ...p, name: nm, by: 'andy' } : p)))]);
     if (Math.abs(ps[i].b) > 0.01 || ps[i].name) items.push([ps[i].name ? `Remove ${esc(labs[i])} (leaves a blank space)` : 'Join this blank space to the part before', () => { S.sel = 'part'; S.selPart = i; removePicked(); }]);
-    if (ps[i].name === 'Intro' && ps[i].b < -0.01 && introOff()) items.push(['↔ Put the Intro on a 1 (bends the grid the least it can, ⌘Z undoes)', introFix]);  // Andy 03:00 Dec 15
+    if (ps[i].name === 'Intro' && ps[i].b < -0.01 && introOff()) items.push(['↔ Put the Intro on a 1 (⌘Z undoes)', introFix]);  // Andy 03:00 Dec 15
     items.push(null); }
   if (!ps.some((p) => Math.abs(p.b - b1) < 0.01)) { items.push([`Start a new part here (${fmtBeat(b1)})`, () => setParts(ps.concat([{ b: b1, name: (ps[i] || {}).name || 'Verse', by: 'andy' }]))]);
     if (i >= 0 && ps[i].b !== 0) items.push([`Move the start of ${esc(labs[i])} here (${fmtBeat(b1)})`, () => setParts(ps.map((p, j) => (j === i ? { ...p, b: b1, by: 'andy' } : p)))]); }
@@ -158,13 +158,13 @@ function partBodyDrag(e) { const el = e.target.closest('.pt'); if (!el || el.cla
     if (!t) return; const j = +t.dataset.pi, ps = partsNow(), nm = ps[i].name, was = ps[j].name, copy = m.altKey; if (nm === was) return;
     partUndo(); if (setParts(ps.map((p, k) => (k === j ? { ...p, name: nm, by: 'andy' } : k === i && !copy ? { ...p, name: was, by: 'andy' } : p))) === false) return;
     S.sel = 'part'; S.selPart = j; S.cursor = ps[j].b; draw(); updateHdr();
-    toast(copy ? `${nm} copied to ${fmtBeat(ps[j].b)}` : was ? `${nm} and ${was} swapped` : `${nm} moved to ${fmtBeat(ps[j].b)} (its old place is now blank)`, 1800); };
+    toast(copy ? `${nm} copied to ${fmtBeat(ps[j].b)}` : was ? `${nm} and ${was} swapped` : `${nm} moved to ${fmtBeat(ps[j].b)} (old spot left blank)`, 1800); };
   host.addEventListener('pointermove', mv); host.addEventListener('pointerup', up); }
-function nudgePart(i, d) { const ps = partsNow(), p = ps[i]; if (!p || !S.warp) return false; if (S.locked) return toast('Unlock the song to move parts.'), true;
+function nudgePart(i, d) { const ps = partsNow(), p = ps[i]; if (!p || !S.warp) return false; if (S.locked) return toast('Locked. Press L to unlock.'), true;
   if (Math.abs(p.b) < 0.01) return toast("The One's part moves with The One."), true;  const b = Math.round((p.b + d) * 1000) / 1000, lo = i > 0 ? ps[i - 1].b : -1e9, hi = i + 1 < ps.length ? ps[i + 1].b : Infinity;
   if (b <= lo + 0.01 || b >= hi - 0.01) return toast(`${partLabels(ps)[i]} can't pass the next part.`, 1200), true;
   partUndo(); setParts(ps.map((q, j) => (j === i ? { ...q, b, by: 'andy' } : q))); S.cursor = b; if (S.playing) play(null, secAt(b)); draw(); updateHdr(); toast(`${partLabels(partsNow())[i]} now starts at ${fmtBeat(b)}`, 900); return true; }
-function onPartsDbl(e) { if (!S.warp || e.target.closest('.si[data-st]')) return; e.preventDefault(); if (S.locked) return toast('Unlock the song to add parts.');
+function onPartsDbl(e) { if (!S.warp || e.target.closest('.si[data-st]')) return; e.preventDefault(); if (S.locked) return toast('Locked. Press L to unlock.');
   const host = $('#partsband'), raw = xToBeat(e.clientX, host), b = e.metaKey || e.ctrlKey ? Math.round(raw * 1000) / 1000 : snapGrid(raw), ps = partsNow();
   if (ps.some((p) => Math.abs(p.b - b) < 0.01)) { const k = ps.findIndex((p) => Math.abs(p.b - b) < 0.01); S.sel = 'part'; S.selPart = k; draw(); return nameRow(b, e.clientX, host.getBoundingClientRect().bottom); }
   partUndo(); const prev = ps.filter((p) => p.b < b).pop(); setParts(ps.concat([{ b, name: (prev || {}).name || 'Verse', by: 'andy' }]));
@@ -210,7 +210,7 @@ addEventListener('keydown', (e) => {
   if (e.key === '1') { e.preventDefault(); e.stopImmediatePropagation(); if (S.locked) return toast('Unlock the song to move The One.');
     const at = S.playing && S.playBeat != null ? S.playBeat : S.cursor; if (at == null) return toast('Set the play line first.'); return tTake({ k: 'drop', t: Math.max(0, secAt(at)) }); }
   const nm = PART_NAMES[e.key === '`' ? 0 : +e.key - 1], sr = S.selRange && S.selRange[1] - S.selRange[0] > 0.01 ? S.selRange : null; if (!nm) return;
-  e.preventDefault(); e.stopImmediatePropagation(); if (S.locked) return toast('Unlock the song to set parts.');
+  e.preventDefault(); e.stopImmediatePropagation(); if (S.locked) return toast('Locked. Press L to unlock.');
   if (sr) return selToPart(sr[0], sr[1], nm);
   // Andy 00:42: a number always works at the PLAY LINE (a part starting there is renamed, else a new part starts there).
   // Clicking a part parks the line on its start, so click + number still renames it; while playing it's where you are now.
@@ -235,7 +235,7 @@ function removePicked() { if (!S.warp) return false; if (S.locked) { toast('Unlo
   if (S.sel === 'part' && S.selPart != null) { const ps = partsNow(), p = ps[S.selPart]; if (!p) return false;
     if (Math.abs(p.b) < 0.01 && !p.name) { toast("The One's part can't be joined away: name it with ` or 2-8, or move The One."); return true; }  // Andy 00:48: it can be blanked, though
     const lab = partLabels(ps)[S.selPart]; partUndo();
-    if (p.name) { setParts(ps.map((q, j) => (j === S.selPart ? { ...q, name: '', by: 'andy' } : q))); draw(); updateHdr(); toast(`Removed ${lab}: click the blank space and press \` or 2-8 to name it (Delete again joins it to the part before)`, 3000); return true; }  // Andy 00:44: a removed part leaves a blank space
+    if (p.name) { setParts(ps.map((q, j) => (j === S.selPart ? { ...q, name: '', by: 'andy' } : q))); draw(); updateHdr(); toast(`Removed ${lab}: \` or 2-8 names the gap, Delete joins it`, 3000); return true; }  // Andy 00:44: a removed part leaves a blank space
     setParts(ps.filter((_, j) => j !== S.selPart)); S.selPart = null; S.sel = 'cursor'; draw(); updateHdr(); toast('Blank space joined to the part before', 1500); return true; }
   if (S.sel === 'rg' && S.selRegion && S.selRegion[0] === 'L') { const g = ((S.bandItems || {}).loops || []).find((x) => x.id === S.selRegion && x.idx);
     if (!g) return false; partUndo(); setLoops(loopsNow().filter((_, i) => !g.idx.includes(i))); S.selRegion = null; S.selRange = null; S.sel = 'cursor'; unloopPlay(); draw(); updateHdr(); toast(`Removed ${g.label} loop${g.idx.length > 1 ? 's' : ''}`, 1200); return true; }
@@ -247,9 +247,9 @@ function onBandMenu(e) { e.preventDefault(); if (!S.info || !S.warp) return; con
   if (isLoop) { const k = partAt(b); if (k >= 0) { const end = k + 1 < ps.length ? ps[k + 1].b : beatAt(S.full.dur), len = (end - ps[k].b) / bl, bars = len >= 8 ? 8 : len >= 4 ? 4 : Math.max(1, Math.round(len)), st = S.clip || 'ful';
       items.push([`Add a ${st} loop on ${labs[k]} (${bars} bar${bars === 1 ? '' : 's'})`, () => { const ls = loopsNow().concat([{ b: ps[k].b, bars, stem: st, part: labs[k], by: 'andy' }]); if (setLoops(ls, ls.length - 1) === false) return; draw(); updateHdr(); }]); } }
   else { const k = partAfter(b); if (k > 0) { const a1 = ps[k].b, a0 = a1 - bl; items.push([`Add a fill into ${labs[k]} (last bar before it)`, () => { S.selRegion = setRegion('fnew', a0, a1); S.sel = 'rg'; draw(); updateHdr(); }]); } }
-  if (!items.length) items.push([isLoop ? 'No part here yet: set The One and parts first' : 'No part after this point', () => {}]);
+  if (!items.length) items.push([isLoop ? 'Set The One and parts first' : 'No part after this point', () => {}]);
   showCtx(items, e); }
-function toggleStemStart(t, lab) { if (isLocked()) return toast('This song is locked. Unlock it (Mute or L) to change it.', 2500); const ps = partsNow(), labs = partLabels(ps), i = labs.indexOf(lab); if (i < 0) return;
+function toggleStemStart(t, lab) { if (isLocked()) return toast('Locked. Press L to unlock.', 2500); const ps = partsNow(), labs = partLabels(ps), i = labs.indexOf(lab); if (i < 0) return;
   const on = Math.abs(clipStart(t) - ps[i].b) < 0.01,  /* the page's pointer undo already records this click */ fr = Object.assign({}, M().from || {}), st = Object.assign({}, M().starts || {});
   if (on) { delete fr[t]; delete st[t]; toast(`${t} back to its default start`, 1500); } else { fr[t] = 'part:' + lab; st[t] = ps[i].b; toast(`${t} starts at ${lab}`, 1500); }
   S.edit.from = fr; S.edit.starts = st; S.dirty = true; draw(); renderStemCol(); updateHdr(); }
@@ -257,7 +257,7 @@ function partLabels(ps) { const n = {}; return ps.map((p) => { if (!p.name) retu
 function setParts(ps) { ps = ps.slice().sort((a, b) => a.b - b.b);
   { const b0 = S.warp && S.full ? beatAt(0) : null; if (b0 != null) ps = ps.map((p, i) => (i === 0 && p.b < b0 - 0.001 ? { ...p, b: Math.ceil(b0 * 2 - 1e-6) / 2 } : p)); }  // Dec 15: no part (the Intro) starts before the file does
   ps = ps.reduce((o, p) => { const q = o[o.length - 1]; if (q && Math.abs(q.b - p.b) < 0.01) { if (!!p.name >= !!q.name) o[o.length - 1] = p; } else o.push(p); return o; }, []);  // Dec 15: one part per beat (a blank left on a named start stacked up), named wins
-  if (ps.some((p, i) => p.name === 'Intro' && i > 0)) { toast('Intro is always the first part: other parts can come in any order after it.', 2200); S.partNo = true; setTimeout(() => { S.partNo = false; }, 0); if (S.undo && S.undo.length) S.undo.pop(); return false; }  // Andy 2026-12-14 00:34 local
+  if (ps.some((p, i) => p.name === 'Intro' && i > 0)) { toast('The Intro is always the first part.', 2200); S.partNo = true; setTimeout(() => { S.partNo = false; }, 0); if (S.undo && S.undo.length) S.undo.pop(); return false; }  // Andy 2026-12-14 00:34 local
   S.edit.parts = ps; delete S.edit.parts_follow; S.dirty = true; syncIntro(ps);
   const nx = ps.find((p) => p.b > 0); if (nx && S.warp) { const cur = M().section; if (!cur || Math.abs(+cur[0] - nx.b) > 0.01) S.edit.section = [nx.b, secAt(nx.b)]; }  // the part after The One pins the grid (old Section)
   draw(); updateHdr(); }
