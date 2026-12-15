@@ -515,3 +515,5 @@ body.rails #sbmid .rlon{opacity:1;outline:1px solid #ffa529;outline-offset:1px;b
 #rlpause .rlsc b{color:#fff}
 #rlpause .rlpbtn{display:flex;gap:8px;justify-content:flex-end}
 
+/* Learn on rails: the song bar's tools never move (Andy 08:46 CST): the answer button keeps one width whatever it says */
+body.rails #tqbar .tb.go{min-width:128px;justify-content:center}body.rails #tfbtn{min-width:120px;justify-content:center}
