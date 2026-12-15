@@ -210,22 +210,24 @@ def _find(dirs, song: Path):
     return None
 
 
-def guess(rel: str, source: str = "adtof") -> dict:
+def guess(rel: str, source: str = "adtof", drums: bool = False) -> dict:
     """What the app guesses for this song's steps: drum hits (seconds) from the chosen source, plus any new-rule
-    markers and lab answers waiting for it. Nothing here changes the song."""
+    markers and lab answers waiting for it. The drum guess (which runs ADTOF etc. and caches its hits on the song)
+    only comes when drums=True, i.e. once the song is in the Drums step."""
     song = E.rel_to_path(rel)
     out = {"drums": None, "source": source, "marks": {}, "lab": {}}
-    src = DRUM_SOURCES.get(source)
-    try:  # the finder thread's drums.hits(rel, source) (ADTOF in its own venv, cached per song) wins when it is installed
-        import drums
-        h = drums.hits(rel, source, force=True)  # training asks for a guess on any song in the Drums step
-        if h:
-            out["drums"] = {k: [round(float(t), 3) for t in (h.get(k) or [])] for k in ("kick", "snare", "clap", "hat", "tom", "cymbal", "other")}
-            src = None
-    except ImportError:
-        pass
-    except Exception as e:  # noqa: BLE001  a failed run falls back to the lab files
-        E._log(f"train: drums.hits failed for {rel} ({e})")
+    src = DRUM_SOURCES.get(source) if drums else None
+    if drums:
+        try:  # the finder thread's drums.hits(rel, source) (ADTOF in its own venv, cached per song) wins when it is installed
+            import drums as D
+            h = D.hits(rel, source, force=True)  # training asks for a guess on any song in the Drums step
+            if h:
+                out["drums"] = {k: [round(float(t), 3) for t in (h.get(k) or [])] for k in ("kick", "snare", "clap", "hat", "tom", "cymbal", "other")}
+                src = None
+        except ImportError:
+            pass
+        except Exception as e:  # noqa: BLE001  a failed run falls back to the lab files
+            E._log(f"train: drums.hits failed for {rel} ({e})")
     if src:
         f = _find(src[1], song)
         if f:

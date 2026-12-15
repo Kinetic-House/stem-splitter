@@ -86,7 +86,7 @@ class H(BaseHTTPRequestHandler):
                 self._json(train.view(q.get("prefix", "")))
             elif u.path == "/api/train/guess":
                 import train
-                self._json(train.guess(q["rel"], q.get("source", "adtof")))
+                self._json(train.guess(q["rel"], q.get("source", "adtof"), q.get("drums") == "1"))
             elif u.path == "/api/song/history":  # ADR 0089: every change to a song, newest first
                 self._json(E.song_history(q["rel"]))
             elif u.path == "/api/song/version":  # one earlier version, to look at (locked)

@@ -99,7 +99,7 @@ async function trainPanelClick(e) {
   if (k === 'nodrums') { if (!confirm('No drums in this song? The Drums step is skipped and the song is tagged No drums.')) return; try { await api('/api/train/nodrums', { rel: S.song, on: true }); S.info.mark.no_drums = true; S.info.mark.drum_tags = { backbeat: 'No drums' }; } catch (x) { return toast(x.message); } return trainEnter(); }
 }
 function trainPanelChange(e) { const t = e.target.closest('[data-tg]'); if (!t) return; const k = t.dataset.tg, g = S.tgroove;
-  if (k === 'source') { S.tsrc = t.value; localStorage.setItem('stemapp.trainSrc', t.value); return tLoadGuess(S.song).then(() => { tDrumGuess(); draw(); }); }
+  if (k === 'source') { S.tsrc = t.value; localStorage.setItem('stemapp.trainSrc', t.value); return tLoadGuess(S.song, true).then(() => { tDrumGuess(); draw(); if (typeof renderDrums === 'function') renderDrums(); }); }
   if (k === 'feel') g.feel = t.value ? [t.value] : []; else g[k] = t.value || null; S.tgDirty = true; if (k === 'kit' || k === 'feel') ttick('tags'); if (k === 'other_name') ttick('other'); }
 
 // ---------- steps ----------
@@ -108,7 +108,7 @@ async function trainGo(i) {
   S.tstep = i; trecSet(S.song, { step: i }); api('/api/train/step', { rel: S.song, step: i }).catch(() => {}); S.selRange = null;
   if (i === 1 && typeof S.info.stems !== 'undefined' && S.stemAudio && S.stemAudio.drm) { S.clip = 'drm'; renderStemCol(); if (!S.click) toggleClick(); }  // Drums: the drum stem with the click (my pick)
   else if (S.clip === 'drm' && i !== 1) { S.clip = 'ful'; renderStemCol(); }
-  tZoom(i); trainPanel(); S.trayKey = null; renderTray();
+  tZoom(i); trainPanel(); S.trayKey = null; renderTray(); tNeedDrums(S.song);
 }
 async function trainEnter() { if (!S.song) return; const i = S.tstep || 0; if (i === 3) return trainConfirm();
   if (i === 1) { if (!(await saveGroove())) return; }
@@ -136,7 +136,9 @@ function tFirstRegionBeat() { const m = M(), bs = []; for (const l of m.loops ||
 const tLoop0 = () => ((S.tgroove && S.tgroove.start_bar) || 0) * barLen();
 
 // ---------- app guesses (dashed, in the flag's own colour; G hides them) ----------
-async function tLoadGuess(rel) { S.tg = null; try { const g = await api('/api/train/guess?rel=' + encodeURIComponent(rel) + '&source=' + encodeURIComponent(S.tsrc || 'adtof')); if (S.song === rel) S.tg = g; } catch (x) {} }
+// The drum guess (ADTOF etc.) runs only when the Drums step needs it, not on every song opened (finder thread 00:31).
+async function tLoadGuess(rel, drums) { if (!drums) S.tg = null; try { const g = await api('/api/train/guess?rel=' + encodeURIComponent(rel) + '&source=' + encodeURIComponent(S.tsrc || 'adtof') + (drums ? '&drums=1' : '')); if (S.song !== rel) return; if (drums && S.tg) { S.tg.drums = g.drums; S.tg.drumsTried = true; } else { S.tg = g; if (drums) S.tg.drumsTried = true; } } catch (x) {} }
+async function tNeedDrums(rel) { if (S.tstep !== 1 || (S.tg && S.tg.drumsTried) || S.tgDrumsAsk === rel) return; S.tgDrumsAsk = rel; toast('Reading the drums for a starting guess…', 1500); await tLoadGuess(rel, true); S.tgDrumsAsk = null; if (S.song !== rel) return; tDrumGuess(); trainPanel(); draw(); if (typeof renderDrums === 'function') renderDrums(); }
 function tGuessFlags() { if (S.tguessHide || !S.tg || !S.info || !S.warp) return []; const m = M(), out = [], mk = S.tg.marks || {}, lab = (S.tg.lab || {}).one;
   const cur = { drop: m.drop != null ? +m.drop : dropTime(), intro: introBeat() == null ? null : secAt(introBeat()), pickup: m.pickup_time != null ? +m.pickup_time : null };
   const add = (k, t, by) => { if (t == null || !isFinite(t)) return; if (cur[k] != null && Math.abs(cur[k] - t) < 0.05) return; if (out.some((f) => f.k === k && Math.abs(f.t - t) < 0.05)) return; out.push({ k, t: +t, by }); };
@@ -217,6 +219,7 @@ addEventListener('keydown', (e) => {
       if (!tgt.length) return toast('Click a step first (or a spot on the waveform), then 1 kick · 2 snare · 3 clap · 4 other · 5 hat.', 3000);
       undoGroove(); const r = ROWK[k], on = tgt.some((c) => cellV(r, c) === '0'); for (const c of tgt) cellSet(r, c, on ? '1' : '0'); ttick(r); renderDrums(); return; }
     if ((k === 'ArrowLeft' || k === 'ArrowRight') && !e.shiftKey && S.tdColQ) { stop(); const i = cells.findIndex((c) => c.q === S.tdColQ[0] && c.p === S.tdColQ[1]), n = cells[(i + (k === 'ArrowRight' ? 1 : -1) + cells.length) % cells.length]; S.tdColQ = [n.q, n.p]; S.tdSel = null; renderDrums(); return; } }
+  if ((S.tstep === 0 || S.tstep === 1) && /^[1-9]$/.test(k) && !e.metaKey && !e.ctrlKey && !e.altKey && !(S.tstep === 0 && /^[1-4]$/.test(k) && tGuessFlags()[+k - 1])) { stop(); if (S.tstep === 0 && /^[1-4]$/.test(k)) toast('No app guess ' + k + ' on this song (number keys set parts only in the Parts step).', 2000); return; }  // finder thread 00:31: keys 1-9 set parts outside Parts
   if (S.tstep === 0 && /^[1-4]$/.test(k) && !e.altKey && !e.shiftKey) { const f = tGuessFlags()[+k - 1]; if (!f) return; stop(); if (e.metaKey || e.ctrlKey) tTake(f); else { play(null, Math.max(0, f.t - 2)); ttick(f.k === 'drop' ? 'one' : f.k); } return; }
   if (S.tstep === 0 && e.shiftKey && (k === 'ArrowLeft' || k === 'ArrowRight')) { stop(); return lineUpOne(k === 'ArrowRight' ? 1 : -1, e.metaKey || e.ctrlKey); }
 }, true);
@@ -250,7 +253,7 @@ function trainInit() {
 async function trainOpened(rel) {
   for (let i = 0; i < 100 && !(S.song === rel && S.info && S.infoRel === rel && S.full); i++) await new Promise((r) => setTimeout(r, 100));
   if (S.song !== rel || !S.info) return; if (!S.train) await trainLoad();
-  S.tstep = trec(rel).step || 0; await tLoadGuess(rel); if (S.song !== rel) return; tPrepGroove(rel); tDrumGuess();
+  S.tstep = trec(rel).step || 0; await tLoadGuess(rel); if (S.song !== rel) return; tPrepGroove(rel); tDrumGuess(); tNeedDrums(rel);
   const lab = (S.tg && S.tg.lab && S.tg.lab.one) || null; // an imported lab pick (Andy 23:25) is already placed: one Enter keeps it
   if (lab && !isLocked() && Math.abs(lab.t - ((S.info.mark || {}).drop ?? dropTime())) > 0.05 && !(S.edit && S.edit.drop != null)) { S.edit.drop = +lab.t; S.edit.regrid = true; S.dirty = true; S.cursor = null; await autoGrid(); S.sel = 'drop'; toast(`Your lab pick for The One is placed (${lab.t.toFixed(2)} s). Enter keeps it.`, 4000); }
   trainGo(S.tstep);
