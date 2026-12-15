@@ -574,11 +574,6 @@ body.rails #savewrap .tb.go{background:var(--grey-700);color:var(--grey-0);borde
 /* Layout grill Q15: level sliders sit in the song bar; the footer row only shows while a job line has text */
 #songbar .pvlv{display:inline-flex;align-items:center;gap:6px;margin-left:10px;height:22px}#songbar .pvlv input[type=range]{width:56px}
 #footbar:has(#jobline:empty){display:none}
-/* Layout grill Q14: whole-song overview strip above the ruler (part colours, view box, play line) */
-#wavewrap>#ovw{order:-1;position:relative;height:14px;flex:0 0 auto;background:var(--grey-800);border-bottom:1px solid var(--grey-950);overflow:hidden;cursor:pointer}
-#ovw .ovp{position:absolute;top:3px;bottom:3px;opacity:.75}
-#ovw #ovbox{position:absolute;top:0;bottom:0;border:1px solid var(--grey-0);background:rgba(255,255,255,.12);box-sizing:border-box;cursor:grab;min-width:3px}
-#ovw #ovph{position:absolute;top:0;bottom:0;width:1px;background:var(--grey-0);pointer-events:none}
 /* Layout grill Q10: Export settings as folded one-line groups */
 .xp .xfold{border-bottom:1px solid var(--grey-700)}.xp .xfold>summary{display:flex;gap:8px;align-items:baseline;padding:6px 2px;cursor:pointer;list-style:none;min-width:0}
 .xp .xfold>summary::-webkit-details-marker{display:none}.xp .xfold>summary::before{content:'▸';color:var(--grey-350);font-size:10px;width:8px}.xp .xfold[open]>summary::before{content:'▾'}
@@ -588,3 +583,9 @@ body.rails #savewrap .tb.go{background:var(--grey-700);color:var(--grey-0);borde
 .lrow.picked{background:rgba(90,140,220,.16)}
 /* Andy 16:37 Dec 15: row highlights run the whole line; the play + step column has no background of its own */
 .lrow>.pvc,.lrow:hover>.pvc,.lrow.cur>.pvc,.lrow.pvrow>.pvc,.lrow.lsel>.pvc,.lrow.lsel:hover>.pvc{position:static;background:transparent}
+/* Andy 16:39 Dec 15: part names sit in a full-width bar above the ruler (as before), not on the waveform */
+#wavewrap>#secrow{order:-1;height:18px;flex:0 0 auto;background:var(--grey-850);border-bottom:1px solid var(--grey-950)}
+#wavewrap>#partsband .pt b{height:18px;font:700 11px/18px system-ui}
+#wavewrap>#partsband .pt.picked{box-shadow:none}#wavewrap>#partsband .pt.picked b{box-shadow:inset 0 0 0 2px var(--grey-0)}
+#wavewrap>#partsband .pedge{top:calc(var(--lift,0px) + (100% - var(--lift,0px)) / 2)}
+#wavewrap>#partsband{overflow:clip}  /* a clicked part name must never scroll the band sideways */
