@@ -138,7 +138,7 @@ async function trainPanelClick(e) {
   if (k === 'next') return trainEnter(); if (k === 'confirm') return trainConfirm(); if (k === 'leave') return trainLeave();
   if (k === 'loopprev' || k === 'loopnext') { g.start_bar = (g.start_bar || 0) + (k === 'loopnext' ? 1 : -1); S.tgDirty = true; tZoom(1); tDrumGuess(); return trainPanel(); }
   if (k === 'useguess') { if (!S.tgGuess) return toast('No guess from this source for this song.'); undoGroove(); for (const [r] of TROWS) g.rows[r] = S.tgGuess[r].slice(); S.tgDirty = true; renderDrums(); TROWS.forEach(([r]) => ttick(r)); return; }
-  if (k === 'take') return tTake();
+  if (k === 'take') return tRecTake();
   if (k === 'nodrums') { if (!confirm('No drums in this song? The Drums step is skipped and the song is tagged No drums.')) return; try { await api('/api/train/nodrums', { rel: S.song, on: true }); S.info.mark.no_drums = true; S.info.mark.drum_tags = { backbeat: 'No drums' }; } catch (x) { return toast(x.message); } return trainEnter(); }
 }
 function trainPanelChange(e) { const t = e.target.closest('[data-tg]'); if (!t) return; const k = t.dataset.tg, g = S.tgroove;
@@ -320,7 +320,7 @@ function tSnap(b) { const trip = new Set((S.tgroove && S.tgroove.triplets) || []
   if (trip.has(q)) { pos = Math.round(fr * 3); if (pos > 2) { q++; pos = 0; } } else { pos = Math.round(fr * 4); if (pos > 3) { q++; pos = 0; } } if (q < 0) q += 8; if (q > 7) q -= 8; return { bar: q >> 2, i: (q & 3) * 4 + pos }; }
 function tTakeNow() { const lat = (actx.outputLatency || 0) + (actx.baseLatency || 0), e = actx.currentTime - lat - S.playC0, tk = S.ttake, first = tk.L[0] - S.playT0, len = tk.L[1] - tk.L[0];
   if (e < first) return { pass: -1, b: beatAt(S.playT0 + e) - tk.b0 }; const k = Math.floor((e - first) / len); return { pass: k, b: beatAt(tk.L[0] + (e - first - k * len)) - tk.b0, left: (k + 1) * len - (e - first) }; }
-function tTake() { if (!S.tgroove || !S.warp || !S.full) return; if (isLocked()) return toast('This song is locked. Unlock it (L) first.');
+function tRecTake() { if (!S.tgroove || !S.warp || !S.full) return; if (isLocked()) return toast('This song is locked. Unlock it (L) first.');
   const b0 = tLoop0(), L = [secAt(b0), secAt(b0 + 2 * barLen())]; if (!(L[1] > L[0])) return;
   if (!S.click) toggleClick(); S.ttake = { b0, L, pass: -1, taps: [] }; S.tdSel = null; S.tdColQ = null;
   const c = secAt(b0 - barLen()); play('ful', Math.max(0, c), L, c < 0 ? -c : 0); renderDrums(); cancelAnimationFrame(S.ttakeRaf); tTakeLoop(); }
@@ -346,7 +346,7 @@ addEventListener('keydown', (e) => {
   if ((k === 'g' || k === 'G') && !e.metaKey && !e.ctrlKey && !e.altKey) { stop(); S.tguessHide = !S.tguessHide; toast(S.tguessHide ? "App guesses hidden (G shows them)" : "App guesses shown, dashed (G hides them)", 1800); draw(); trainPanel(); return; }
   if (S.tstep === 1 && (e.metaKey || e.ctrlKey) && !e.shiftKey && (k === 'z' || k === 'Z') && S.tgUndo && S.tgUndo.length) { stop(); (S.tgRedo = S.tgRedo || []).push(JSON.stringify(S.tgroove)); S.tgroove = JSON.parse(S.tgUndo.pop()); S.tgDirty = true; renderDrums(); return; }
   if (S.tstep === 1 && (e.metaKey || e.ctrlKey) && e.shiftKey && (k === 'z' || k === 'Z') && S.tgRedo && S.tgRedo.length) { stop(); S.tgUndo.push(JSON.stringify(S.tgroove)); S.tgroove = JSON.parse(S.tgRedo.pop()); S.tgDirty = true; renderDrums(); return; }  // Andy 01:02: Cmd+Shift+Z redo
-  if (S.tstep === 1 && S.tgroove && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && (k === 'r' || k === 'R')) { stop(); return tTake(); }
+  if (S.tstep === 1 && S.tgroove && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && (k === 'r' || k === 'R')) { stop(); return tRecTake(); }
   if (S.tstep === 1 && S.tgroove && S.ttake && !S.ttake.done && !e.metaKey && !e.ctrlKey && !e.altKey && /^Digit[1-4]$/.test(e.code)) { stop(); if (!e.repeat) tTap(+e.code.slice(5)); return; }
   if (S.tstep === 1 && S.tgroove && !e.metaKey && !e.ctrlKey) {  // Andy 00:18: pick a step, then 1 kick, 2 snare, 3 clap, 4 other (5 hat); again = off; ← → move the step
     const ROWK = { 1: 'kick', 2: 'snare', 3: 'hat', 4: bbRow() }, cells = tCells(), dk = /^Digit[1-4]$/.test(e.code) ? e.code.slice(5) : null;  /* Andy 07:05: 1 kick 2 snare 3 hats 4 the 2-and-4 sound */

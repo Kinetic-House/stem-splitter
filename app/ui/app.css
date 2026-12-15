@@ -416,3 +416,6 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 
 /* Andy 07:27 Dec 15: click a part's name = select the whole part, playhead to its start */
 #wavewrap>#partsband .pt b{pointer-events:auto;cursor:pointer}
+
+/* Andy 07:36 Dec 15: locked = yellow */
+#lockbtn.on{background:#ffd500;color:#111}.lkbtn.on{color:#ffd500}.lkbtn.on:hover{color:#ffe866}
