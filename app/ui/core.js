@@ -50,8 +50,6 @@ const STEM_SVG = { ful: '<path d="M2 7v0M4.5 4.5v5M7 2v10M9.5 4v6M12 6v2"/>', dr
   ton: '<rect x="1.5" y="2.5" width="11" height="9" rx="1"/><path d="M4.25 2.5v9M7 2.5v9M9.75 2.5v9"/><path class="k" d="M3.3 2.5h1.9v5H3.3zM6.05 2.5h1.9v5H6.05zM8.8 2.5h1.9v5H8.8z"/>', vox: '<rect x="4.75" y="1.5" width="4.5" height="7" rx="2.25"/><path d="M3 7a4 4 0 0 0 8 0M7 11v2"/>' };
 function stemIcon(t, cls, title, data) { return `<i class="si ${cls}" ${data || ''} title="${esc(title || t)}"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">${STEM_SVG[t] || ''}</svg></i>`; }
 function stemIcons(lit, mk) { const tags = ['ful', 'drm', 'ton', 'vox'].filter((t) => clipTags().includes(t)); return '<span class="sis">' + tags.map((t) => { const on = lit.has(t), d = mk(t, on); return d === null ? '' : stemIcon(t, on ? 'on' : 'ghost', d.title, d.data); }).join('') + '</span>'; }
-function stemChips(p, lab) { if (!S.info) return ''; const lit = new Set(['ful', 'drm', 'ton', 'vox'].filter((t) => clipTags().includes(t) && Math.abs(clipStart(t) - p.b) < 0.01));
-  return stemIcons(lit, (t, on) => ({ title: on ? t + ' starts here · click to undo' : 'Click: ' + t + ' starts at ' + lab, data: `data-st="${t}" data-pl="${esc(lab)}"` })); }
 function partAt(b) { const ps = partsNow(); let k = -1; ps.forEach((p, i) => { if (p.b <= b + 0.01) k = i; }); return k; }
 function partAfter(b) { const ps = partsNow(); return ps.findIndex((p) => p.b >= b - 0.01); }
 /* loops with the same start and length are one block; the icons say which stems it is cut from */

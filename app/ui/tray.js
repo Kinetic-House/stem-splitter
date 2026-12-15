@@ -202,8 +202,6 @@ function shortFlags(f) { return (f || []).map((t) => oneTxt(t)
   .replace(/^key: MIK (\S+) vs Keysh (\S+).*/i, 'key $1 or $2?')
   .replace(/^can't decode the audio.*/i, "damaged: can't decode audio").replace(/["']?\/(Volumes|Users)\/[^"']*["']?/g, '…')
   .replace(/^(.{70}).+/, '$1…')).join(' · '); }
-function whyText(x) { if (!x) return ''; if (isDamaged(x)) return "replace file: can't decode audio"; if (x.st === 'failed') return '✕ ' + (shortFlags(x.flags) || 'failed'); return [unsure(x) ? '● ' + qText(x) : '', x.auto ? 'auto' : ''].filter(Boolean).join(' '); }
-function textW(t) { if (!t) return 0; const c = textW.c || (textW.c = document.createElement('canvas').getContext('2d')); c.font = '12px ' + getComputedStyle(document.body).fontFamily; return Math.ceil(c.measureText(t).width); }
 function colW() { return Object.assign({ artist: 150, title: 230, key: 44, bpm: 54, start: 104, feel: 78, tags: 110 }, S.colW || (S.colW = JSON.parse(localStorage.getItem('colW') || '{}'))); }
 tray.addEventListener('pointerdown', (e) => {
   const g = e.target.closest('.colgrip'); if (!g) return; e.preventDefault(); e.stopPropagation();
@@ -224,8 +222,6 @@ function placeLoopsBtn() { // the preview moved to the left (Andy 23:43): the lo
     const r = rh.getBoundingClientRect(), gw = g.getBoundingClientRect().width; // centred over Reason
     g.style.marginRight = Math.max(0, gr - (r.left + r.width / 2 + gw / 2), gr - sl + 10) + 'px';
     const gb = g.getBoundingClientRect(); btn.style.top = (gb.top + gb.height / 2 - bar.top) + 'px'; } }  // same line as Start, even when the toolbar wraps
-async function makeLoops() { const tk = [...(S.ticked || [])]; if (!confirm(`Find loop1/loop2 for ${tk.length ? tk.length + ' ticked' : 'the finished'} songs? Each song gets loop boxes; confirmed songs go in Loops to check, and Cut fills and loops makes the files once they're checked.`)) return;
-  try { const r = await api('/api/sections', tk.length ? { rels: tk } : {}); toast(`Finding loops for ${r.songs} songs.`, 4000); refreshTray(); } catch (x) { toast(x.message); } }
 async function replaceSaved() { if (!confirm("Update these songs to today's One? Their One, parts and warp move to what today's finders pick; old warps are kept. Confirmed songs never change.")) return;
   const r = await api('/api/replace-saved', S.folder ? { prefix: S.folder.replace(/\/?$/, '/') } : {}); if (r.error) return toast(r.error, 5000); toast(`Updating ${r.n} songs…`, 5000); S.trayKey = null; return refreshTray(); }
 function moreTools(b) {
@@ -265,20 +261,9 @@ tray.addEventListener('click', async (e) => {
   const so = e.target.closest('[data-sort]'); if (so) { const k = so.dataset.sort; S.lsort = S.lsort && S.lsort[0] === k ? (S.lsort[1] > 0 ? [k, -1] : null) : [k, 1]; S.trayKey = null; return renderTray(); }
   if (id === 'untick') { S.ticked.clear(); S.trayKey = null; return renderTray(); }
   if (id === 'startbtn') { S.startList = startRels(); return ask('start'); }
-  if (id === 'lstart') { if (A.inTray) { A.inTray = false; return setDrop(null); } S.startList = startRels(); S.drop = null; return ask('start'); }
-  if (id === 'ttune') { S.tuning = null; return setDrop(S.drop === 'tuning' ? null : 'tuning'); }
-  if (id === 'tfix') { if (S.fixOpen) return fixClose(); return openFix(); }
-  if (id === 'tcog') return COG.click();
-  if (id === 'tloops') return makeLoops();
-  if (id === 'tcut') return cutRegions();
-  if (id === 'texport') return ask('export');
   { const q = e.target.closest('[data-ask]'); if (q) { e.stopPropagation(); return learnAsk(q.dataset.rel, q.dataset.ask); } }
   if (id === 'moretools') return moreTools(b);
-  if (id === 'damagedcsv') { location.href = '/api/damaged.csv'; return; }
   if (b && b.dataset.lock) return toggleLock(b.dataset.lock);
-  if (id === 'loopsbtn') return makeLoops();
-  if (id === 'rmsongs') return removeSongs();
-  if (id === 'qfixopen' && S.qs && S.qs.fix) return fixBox(S.qs.fix);
   if (b && b.classList.contains('ldbtn')) { const row = b.closest('.lrow[data-rel]'); if (row) openSong(row.dataset.rel); return; }  // Andy 23:41: a click only selects; Load or Enter opens
 });
 async function removeSongs() {  // Andy 07:12: song + its stems out of the library, after a confirm; Undo puts them back
@@ -301,10 +286,6 @@ const START_MORE = { leadin: 'Pickup / lead-in', countin: 'Count-in', acappella:
 const FEEL_MORE = { mpc: 'Loose swing (MPC)', breakbeat: 'Breakbeat', halftime: 'Half-time', twostep: '2-step', dtbreaks: 'Double-time breaks', four: 'Four on the floor', onedrop: 'One-drop', latin: 'Latin / clave', tempochange: 'Tempo change' };
 Object.assign(START_TYPES, START_MORE); Object.assign(FEELS, FEEL_MORE);
 const moreHead = '<div class="ctxh" style="border-top:1px solid #444;margin-top:4px;padding-top:6px">More (a label for now; it helps teach a finder)</div>';
-function typeBtn(rel) { const x = trayOf(rel), t = x && x.opening; if (!t || !START_TYPES[t]) return '';
-  return `<span style="position:relative;display:inline-flex"><button class="tb q" id="typebtn" title="How the song starts (sets which lesson its markers teach). Click if it's wrong">${START_TYPES[t]}</button></span>`; }
-function feelBtn(rel) { return ''; /* Andy 18:42: the feel lives in the Tempo + feel button */ const x = trayOf(rel), f = (x && x.feel) || (x && x.st === 'done' ? '' : null); if (f === null) return '';
-  return `<span class="mut" style="margin:0 2px">·</span><button class="tb q" id="feelbtn" title="The feel the grid is set up for. Click if it's wrong (No beat: an interlude, everything starts at the first sound)">${FEELS[f] || 'Feel?'}</button>`; }
 async function pickFeel(b) { const x = trayOf(S.song), cur = x && x.feel, m = $('#ctx');
   m.innerHTML = '<div class="ctxh">What\'s the feel?</div>' + Object.entries(FEELS).map(([k, l]) => (k === Object.keys(FEEL_MORE)[0] ? moreHead : '') + `<button data-fe="${k}">${k === cur ? '✓ ' : ''}${esc(k === 'nobeat' ? 'No beat: start everything at the first sound' : l)}</button>`).join('');
   const r = b.getBoundingClientRect(); m.style.left = r.left + 'px'; m.style.top = r.bottom + 4 + 'px'; m.style.display = 'block';
@@ -327,7 +308,7 @@ async function pickIntroKind(b) { if (isLocked()) return toast('This song is loc
 function notesBtn() { if (!S.info) return ''; const n = (S.info.mark || {}).notes || {}, k = Object.keys(n).length;
   return `<button class="tb q" id="notesbtn" title="${k ? esc(Object.entries(n).map(([a, v]) => a + ': ' + v).join('\n')) : 'Add a note about the song or any marker'}">✎ Notes${k ? ' (' + k + ')' : ''}</button>`; }
 function noteTargets() { const m = M(), t = [['song', 'Song']]; t.push(['drop', 'The One']);
-  if (introBeat() != null) t.push(['intro', 'Intro']); if (pickupBeat() != null) t.push(['pickup', 'Pickup']);
+  if (introBeat() != null) t.push(['intro', 'Intro']);
   for (const g of regions()) t.push([g.id, ({ secA: 'loop1', secB: 'loop2' })[g.id] || (g.id[0] === 'f' ? 'Fill ' + g.id.slice(1) : g.id)]);
   const n = m.notes || {}; for (const k of Object.keys(n)) if (!t.some((x) => x[0] === k)) t.push([k, k]); return t; }
 // Andy 08:33-08:36: notes live in each marker's right-click menu as one-tap tags + a text box (they only record, for training)
@@ -379,28 +360,10 @@ function lessonList(T, curTk) { // ADR 0082 item 9: every lesson in the folder, 
   const ty = (k) => START_TYPES[k.split(':')[0]] || String(T[k].label).split(' · ')[0].replace(/ songs?$/i, '');
   return `<div class="trlab">${left} lesson${left === 1 ? '' : 's'} left</div>` + ks.map((k) => { const y = T[k], got = Math.max(0, Math.min(per, (y.answered || 0) - ((y.next_at || per) - per)));
     return `<div class="trpick" style="${k === curTk ? 'color:#eee' : 'color:#888'}">${done(y) ? '✓' : k === curTk ? '▸' : '&nbsp;&nbsp;'} ${esc(tp(k))} · ${esc(ty(k).toLowerCase())}${done(y) ? '' : ` <span class="mut">${got} of ${per}</span>`}</div>`; }).join(''); }
-function songTeaches() { // ADR 0082 item 10: The One and fills teach now; Section, Pickup and Intro are kept for later
-  const m = (S.info && S.infoRel === S.song) ? M() : null; if (!m) return '';
-  const now = ['The One'].concat(m.fill || (m.fills && m.fills.length) ? ['Fill'] : []), later = [];
-   if (m.intro && m.intro !== 'none' && m.intro !== 'pickup' && m.intro_time != null) later.push('Intro'); if (m.pickup_time != null) later.push('Pickup');
-  return `<div class="trsub" style="margin-top:6px">This song teaches: <b style="color:#ddd">${now.join(', ')}</b>${later.length ? ` · Saved for later: ${later.join(', ')}` : ''}</div>`; }
 function libSize() { const lib = S.lib || [], b = S.libBytes; if (!S.folder || !lib.length) return '';
   const size = b == null ? '' : b >= 1e12 ? (b / 1e12).toFixed(2) + ' TB' : b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : Math.max(1, Math.round(b / 1e6)) + ' MB';
   return `${lib.length.toLocaleString()} song${lib.length === 1 ? '' : 's'}${size ? ' · ' + size : ''}`; } // Andy 03:44: library header, centre
 function idleLine() { const e = $('#libsize'); if (e) e.textContent = libSize(); return ''; } // ADR 0081: the folder status and what to answer next live in the learn tray
-function idleLineOld() {
-  const lib = S.lib || []; if (!S.folder || !lib.length) return '<span>Pick a folder on the left, then Start extracting (or tick songs to run just those).</span>';
-  const st = lib.map((d) => songState(trayOf(d.rel))), n = (k) => st.filter((x) => x === k).length;
-  const rest = [[n('ready'), 'ready'], [n('waiting'), 'waiting'], [n('failed'), 'failed'], [n('damaged'), n('damaged') === 1 ? 'file to replace' : 'files to replace']].filter(([v]) => v).map(([v, l]) => v + ' ' + l).join(' · ');
-  const flagged = lib.filter((d, i) => st[i] === 'answer'), ix = Object.fromEntries(((S.qs && S.qs.order) || []).map((r, i) => [r, i]));
-  flagged.sort((a, b) => (ix[a.rel] ?? 1e9) - (ix[b.rel] ?? 1e9)); const nx = flagged.find((d) => d.rel !== S.song);
-  const left = flagged.length ? `<span style="color:#ffb84d">${flagged.length} song${flagged.length === 1 ? '' : 's'} to answer</span>${nx ? `<span style="color:#666">·</span><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">next: ${esc(nx.artist ? nx.artist + ' – ' + nx.title : nx.title)}</span><button class="tb" id="openflag" data-rel="${esc(nx.rel)}" style="min-height:20px;font-size:12px">Open ›</button>` : ''}`
-    : n('waiting') ? '<span>Start extracting runs the waiting songs (or tick songs to run just those).</span>' : '<span>Nothing to check in this folder.</span>';
-  // Andy 02:13: the counts sit left (after the volume sliders), the overview in the middle with the folder's song count
-  // Andy 02:16: middle = how many songs and how big the folder is; right = the counts, then what to answer next
-  const b = S.libBytes, size = b == null ? '' : b >= 1e12 ? (b / 1e12).toFixed(2) + ' TB' : b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : Math.max(1, Math.round(b / 1e6)) + ' MB';
-  return `<div style="flex:1"></div><span style="color:#bbb;white-space:nowrap;position:absolute;left:50%;transform:translateX(-50%);pointer-events:none">${lib.length.toLocaleString()} song${lib.length === 1 ? '' : 's'}${size ? ' · ' + size : ''}</span><span style="color:#777;white-space:nowrap">${rest}</span>${rest ? '<span style="color:#666">·</span>' : ''}${left}`;
-}
 function renderJob() {
   const j = S.job || {};
   const pct = j.total ? Math.round(100 * j.done / j.total) : 0;
@@ -541,8 +504,6 @@ function fixMove(c) { const what = c.topic === 'section' ? 'Next part' : 'The On
   const b = Math.abs(c.bars), n = b < 1 ? 'less than a bar' : `${Math.round(b)} bar${Math.round(b) === 1 ? '' : 's'}`; return `${what} ${n} ${c.bars > 0 ? 'later' : 'earlier'}`; }
 // ADR 0081: the learn tray is always open. Folder status on top; then what to answer next, the type being learned and
 // what it has noticed so far. At 5 answers of a type it becomes the Fix them box (fixBox). Song names open the song.
-function checkKeys() { if (!confirm('Check the keys of the finished songs? About 5 s a song; names don\'t change until Export.')) return;
-  api('/api/keycheck', {}).then((r) => { toast(`Checking ${r.songs} keys. Unsure ones get a Key question.`, 5000); refreshTray(); }).catch((x) => toast(x.message)); }
 async function cutRegions() { const pf = S.folder ? S.folder.replace(/\/?$/, '/') : ''; if (!confirm('Cut the fill and loop files of every confirmed song here whose fills and loops are checked?')) return;
   try { const r = await api('/api/cut-regions', { prefix: pf }); toast(`Cutting fills and loops for ${r.songs} songs.`, 4000); refreshTray(); } catch (x) { toast(x.message); } }
 // UI audit item 6 (Andy 20:44-20:47): the Tuning tab, every finder's score per kind of song, with Ask 5 more / Reset learnings
@@ -798,11 +759,17 @@ addEventListener('keydown', async (e) => {
   }
 }, true);
 let wasRunning = false, trayBusy = false;
-async function refreshTray() {
+let qsAt = 0, jobSig = '';
+async function refreshTray(poll) {
   if (trayBusy) return; trayBusy = true; // a slow answer never stacks up more requests behind it
   try {
-    await refreshQs();
-    const r = await api('/api/tray'); S.tray = r.tray; S.job = r.job;
+    // Dec 15 cleanup: the 2-second poll asks for the list only when it changed (it was 3,001 rows, 2 MB, every 2 s),
+    // and the questions every 2 s only while a scan runs (else every 15 s). Calls after an action fetch everything.
+    const r = await api('/api/tray' + (poll && S.trayV != null && S.tray ? '?v=' + S.trayV : ''));
+    const js = JSON.stringify(r.job), wk0 = JSON.stringify(r.watch);
+    if (poll && r.same && !r.job.running && !wasRunning && js === jobSig && wk0 === S.watchKey && Date.now() - qsAt < 15000) return;
+    jobSig = js; if (!poll || r.job.running || !r.same || Date.now() - qsAt >= 15000) { await refreshQs(); qsAt = Date.now(); }
+    if (!r.same) { S.tray = r.tray; S.trayV = r.v; } S.job = r.job;
     let restale = false; for (const x of S.tray) { const R = rowInfo[x.rel]; if (!R) continue; const sg = JSON.stringify([x.st, x.pile, x.choices, x.sec_choices, x.auto, x.reviewed, x.asked, x.saved_off, x.steps]); if (R._sig && R._sig !== sg) { R.stale = true; restale = true; } R._sig = sg; } /* Andy 02:14: strips follow Fix them / batches / re-checks */ const wk = JSON.stringify(r.watch); if (wk !== S.watchKey) { S.watchKey = wk; S.watch = r.watch; renderTree(); } renderTray(); if (restale) scanRows(); /* the list may not rebuild, so fetch the changed strips here */
     if (wasRunning && !r.job.running) { openFolder(S.folder); if (S.song && !S.dirty) openSong(S.song, true); }
     // Andy 2026-12-12: a song is ready to open as soon as it finishes, without waiting for the whole batch
@@ -814,7 +781,7 @@ async function refreshTray() {
     wasRunning = r.job.running; if (!r.job.running) S.finSeen = null;
   } catch (x) { /* server restarting */ } finally { trayBusy = false; }
 }
-whenReady(() => setInterval(refreshTray, 2000));
+whenReady(() => setInterval(() => refreshTray(true), 2000));
 
 
 // a column sort is only a view (Andy 04:36): this puts the step's own order back

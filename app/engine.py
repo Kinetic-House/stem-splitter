@@ -246,10 +246,6 @@ def stem_path(song: Path, typ: str) -> Path | None:
     return None
 
 
-def marks_file(folder: Path) -> Path:
-    return _aps().undo_dir(folder) / "marks.json"
-
-
 def pre_name(v):
     return _nb().pre_name(v)
 
@@ -522,7 +518,7 @@ def set_nobeat(rel: str) -> dict:
     return out
 
 
-_TRAY_VIEW: dict = {"key": None, "t": None}
+_TRAY_VIEW: dict = {"key": None, "t": None, "v": 0}
 _FOLDER_OF: dict = {}  # folder rel -> (folder path, its marks file), found once (resolving paths on the 4TB is slow)
 
 
@@ -542,11 +538,10 @@ def tray_view():
         tkey = (st.st_mtime_ns, st.st_size)
     except OSError:
         tkey = None
-    t = tray()
-    folders = sorted({x["rel"].rpartition("/")[0] for x in t if x.get("st") == "done"})
-    key = (tkey, tuple(folders), _nb().stamp())  # any notebook saved moves the stamp
-    if _TRAY_VIEW["key"] == key and _TRAY_VIEW["t"] is not None:
+    key = (tkey, _nb().stamp())  # tray.json's stamp covers its folders; any notebook saved moves the notebook stamp
+    if _TRAY_VIEW["key"] == key and _TRAY_VIEW["t"] is not None:  # checked before reading the 2 MB file (Dec 15 cleanup)
         return _TRAY_VIEW["t"]
+    t = tray()
     for x in t:
         if x.get("st") != "done":
             continue
@@ -563,8 +558,14 @@ def tray_view():
                                   and (mm.get("fills") or mm.get("secA") or mm.get("secB") or mm.get("loops")) and not mm.get("cut_at"))
         except Exception:  # noqa: BLE001
             x["feel"] = None
-    _TRAY_VIEW.update(key=key, t=t)
+    _TRAY_VIEW.update(key=key, t=t, v=_TRAY_VIEW.get("v", 0) + 1)
     return t
+
+
+def tray_version() -> int:
+    """Goes up each time tray_view() works the list out again, so the page's 2-second poll can skip an unchanged list."""
+    tray_view()
+    return _TRAY_VIEW.get("v", 0)
 
 
 def _save_tray(t):
@@ -1506,6 +1507,8 @@ def song_info(rel: str, compute_beats: bool = True):
     out["fill_names"] = dict(FL.FILL_NAMES)  # ADR 0076: the page names regions the same way as the files
     full = read_asd(song)
     out["warp"] = full
+    nb = re.match(r"^[A-G][#b]?m? - (\d+(?:\.\d+)?) - ", song.stem) or re.match(r"^(\d+(?:\.\d+)?)_", song.stem)
+    out["name_bpm"] = float(nb[1]) if nb and 40 <= float(nb[1]) <= 250 else None  # an unscanned song's stand-in grid (was always 120)
     if compute_beats:
         try:
             b, d, note = beats_for(song)
@@ -2822,43 +2825,6 @@ def cut_sections(song: Path, moved: bool = False, find_only: bool = False, keep_
             if f.exists():
                 f.unlink()
     return flag
-
-
-def sections_start(rels=None):
-    """'Make tonA/tonB loops' for songs already done (ADR 0073). Background job like the key check."""
-    if not LOOP12:
-        raise RuntimeError("loop1/loop2 are switched off (Andy 2026-12-15)")
-    if JOB["running"]:
-        raise RuntimeError("a run is already going")
-    rels = rels or [x["rel"] for x in tray() if x["st"] == "done"]
-
-    def run():
-        JOB.update(running=True, log=[], step="Section loops", song="", done=0, total=len(rels), error=None, kind="sections", stop=False)
-        n_cut = n_flag = 0
-        try:
-            for r in rels:
-                if JOB.get("stop"):
-                    _log("Section loops stopped by you")
-                    break
-                s = rel_to_path(r)
-                JOB.update(song=s.name)
-                try:
-                    fl = cut_sections(s, find_only=True)  # Andy 18:19: loops are checked in "Loops to check", then cut with one button
-                    save_mark(s, loops_ok=False)
-                    x = next((t for t in tray() if t["rel"] == r), None)
-                    if x is not None:
-                        keep = [f for f in x.get("flags", []) if not f.startswith(("tonA/tonB", "loop1/loop2"))]
-                        tray_update(r, flags=keep + fl, **({"reviewed": False} if fl else {}))
-                    n_flag += bool(fl)
-                    n_cut += bool(stem_path(s, "loop1"))
-                except Exception as e:  # noqa: BLE001
-                    _log(f"Section loops skipped {s.name}: {e}")
-                JOB["done"] += 1
-            _log(f"Section loops: {n_cut} songs cut, {n_flag} flagged (parts too alike)")
-        finally:
-            JOB.update(running=False, stop=False)
-    threading.Thread(target=run, daemon=True).start()
-    return {"songs": len(rels)}
 
 
 def easy_score(prefix: str = "") -> dict:
@@ -4276,22 +4242,6 @@ def lone_pickup(s, beats, t):
 
 
 INTRO = {"auto": True, "min_bars": 2, "keep": 6, "of": 8, "hit": 1.6, "steady": 0.15, "snap_s": 0.06}  # ADR 0083 finder numbers
-
-
-def _first_sound(s, before=None):
-    """The first moment any stem is over its start level (Preset 1 levels) and stays in (3 of the next 10 frames)."""
-    aps = _aps()
-    ts = []
-    for typ in ("drm", "ton", "vox"):
-        f = stem_path(s, typ)
-        if not f or "Silent stems" in str(f.parent):
-            continue
-        on = _hear().peak50(f) >= 10 ** (aps.START_DB.get(typ, -40.0) / 20)
-        for k in range(len(on) if before is None else min(len(on), int(before / 0.05) + 1)):
-            if on[k] and on[k:k + 10].sum() >= 3:
-                ts.append(k * 0.05)
-                break
-    return min(ts) if ts else None
 
 
 def _noisy(f, t, secs=1.0, thr=0.35):

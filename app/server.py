@@ -24,6 +24,18 @@ PORT = int(os.environ.get("STEMAPP_PORT", "8770"))
 HERE = Path(__file__).resolve().parent
 
 
+_GONE = (ConnectionResetError, BrokenPipeError, ConnectionAbortedError)
+
+
+class Server(ThreadingHTTPServer):
+    def handle_error(self, request, client_address):
+        """A request the page gave up on (it clicked on to the next song) is not an error. Those filled the log with
+        650 tracebacks (2.5 MB) by Dec 15, hiding real errors; real ones are still printed."""
+        if isinstance(sys.exc_info()[1], _GONE):
+            return
+        super().handle_error(request, client_address)
+
+
 class H(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -40,6 +52,8 @@ class H(BaseHTTPRequestHandler):
         self.wfile.write(b)
 
     def _err(self, e, code=400):
+        if isinstance(e, _GONE):  # the page moved on before the answer was sent: nothing to tell it
+            return
         self._json({"error": f"{e}" if isinstance(e, (ValueError, RuntimeError)) else f"{type(e).__name__}: {e}"}, code)
 
     def do_GET(self):
@@ -75,7 +89,11 @@ class H(BaseHTTPRequestHandler):
             elif u.path == "/api/songs-under":
                 self._json({"rels": E.songs_under(q.get("rel", ""))})
             elif u.path == "/api/tray":
-                self._json({"tray": E.tray_view(), "job": E.job(), "watch": E.watch_state()})
+                v = E.tray_version()
+                if q.get("v") == str(v):  # the page already has this list (Dec 15: 3,001 rows, 2 MB, every 2 s)
+                    self._json({"same": True, "v": v, "job": E.job(), "watch": E.watch_state()})
+                else:
+                    self._json({"tray": E.tray_view(), "v": v, "job": E.job(), "watch": E.watch_state()})
             elif u.path == "/api/tuning/overview":
                 import earn
                 import learner
@@ -201,8 +219,6 @@ class H(BaseHTTPRequestHandler):
                 self._json(E.save_song(body["rel"], body.get("edit", {})))
             elif u.path == "/api/settings":
                 self._json(E.save_settings(body))
-            elif u.path == "/api/tuning/preset":
-                self._json({"presets": TU.save_preset(body["name"], body["params"])})
             elif u.path == "/api/preset":
                 self._json(TU.preset_get(body.get("folder"), body.get("name")))
             elif u.path == "/api/preset/save":
@@ -217,8 +233,6 @@ class H(BaseHTTPRequestHandler):
                 self._json(TU.preset_rerun(body.get("name") or "", body.get("folder") or ""))
             elif u.path == "/api/batch/preview":
                 self._json(E.batch_preview(body.get("rels") or []))
-            elif u.path == "/api/presets":
-                self._json(TU.preset_choices(body.get("rels") or []))
             elif u.path == "/api/song/lock":  # ADR 0089: the padlock is Confirm (closed = confirmed)
                 out = E.set_lock(body["rel"], body.get("on", True))
                 if body.get("on", True):
@@ -357,8 +371,6 @@ class H(BaseHTTPRequestHandler):
             elif u.path == "/api/song/key":
                 import keys
                 self._json(keys.pick(body["rel"], body["key"]))
-            elif u.path == "/api/sections":
-                self._json(E.sections_start(body.get("rels")))
             elif u.path == "/api/keycheck":
                 import keys
                 self._json(keys.start(body.get("rels")))
@@ -374,7 +386,7 @@ class H(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     print(f"Stem app on http://localhost:{PORT}  (library: {E.ROOT})")
-    srv = ThreadingHTTPServer(("127.0.0.1", PORT), H)
+    srv = Server(("127.0.0.1", PORT), H)
     E.recover()  # songs left mid-run go back to waiting; an unfinished run starts again by itself
     E.start_watch()  # watched folders: new songs join the tray and start by themselves
     srv.serve_forever()

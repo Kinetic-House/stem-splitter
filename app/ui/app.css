@@ -7,7 +7,7 @@ button:disabled{cursor:default;opacity:.45}
 .tb{border:0;background:#444;color:#eee;min-height:26px;min-width:28px;padding:0 9px;border-radius:3px}
 .tb.on{background:#9a9a9a;color:#1b1b1b}.ico{vertical-align:-2px;flex:none}
 .tb.primary{background:#ffa529;color:#1b1b1b;font-weight:600}
-.tb.go{background:#ffa529;color:#1b1b1b;font-weight:600}.tb.amber{border:1px solid #ffa529;color:#ffa529;background:transparent}#fixtray:has(>.trwrap){display:flex;flex-direction:column}.trwrap{flex:1 0 auto;display:flex;flex-direction:column}.tropt{margin-top:auto;padding-top:10px}.tropt .trlab{border-top:1px solid #3a3a3a;padding-top:8px;margin-top:12px;text-transform:none;letter-spacing:0;font-size:12px}.tropt .trbtns{flex-direction:column;flex-wrap:nowrap}.tropt .trbtns .tb{width:100%;padding:6px 0}.trqs{margin-top:4px}.trq{display:grid;grid-template-columns:16px minmax(0,1fr) auto;gap:6px;align-items:baseline;padding:2px 0}.trq .trsong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.trqm{color:#ffa529}.trq.done .trqm{color:#7fbf7f}.trq.done .trsong,.trq.done .trqq{color:#777!important}.trqq{color:#ffa529;text-align:right}.trqt{margin-left:22px;color:#8a8a8a;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tb.go{background:#ffa529;color:#1b1b1b;font-weight:600}.tb.amber{border:1px solid #ffa529;color:#ffa529;background:transparent}#fixtray:has(>.trwrap){display:flex;flex-direction:column}.trwrap{flex:1 0 auto;display:flex;flex-direction:column}
 .sel{background:#1e1e1e;color:#eee;border:1px solid #4a4a4a;border-radius:3px;font-size:12px;height:22px;padding:0 2px;min-width:0}
 .cap{font-size:10px;color:#a3a3a3;text-transform:uppercase;letter-spacing:.06em}
 .pane{background:#2b2b2b;border:1px solid #111;border-radius:3px}
@@ -36,7 +36,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .tag.ok{color:#e0e0e0}
 #tray{display:flex;flex-direction:column;flex:1 1 200px}
 #traycol{flex:0 0 340px;display:flex;flex-direction:column;min-height:0;border-left:1px solid #3a3a3a;background:#262626}#fixtray{flex:1 1 auto;min-height:0;overflow:auto;background:#262626;padding:10px 12px;font-size:12px;line-height:1.45}
-.trtop{display:flex;justify-content:flex-end;align-items:center;gap:6px;margin:-2px 0 6px}.trtitle{flex:1;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#999}.trbtns{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.trstep.skip{color:#5a5a5a}#trask .cap{font-size:12px;color:#999}#trask .prog{display:none}#trask .q{font-weight:600;margin:4px 0}#trask .help{font-size:12px;color:#aaa;margin:4px 0}#trask .opt{display:block;width:100%;text-align:left;margin:3px 0}.trbig{color:#ffa529;font-size:14px}.trbig b{font-size:26px;font-weight:700;margin-right:2px}.trsub{color:#8a8a8a;font-size:12px}.trsub a{color:inherit}#fixtray .trsong{color:#ddd;text-decoration:none}#fixtray .trsong:hover{color:#fff;text-decoration:underline}#fixtray .trnext{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}.trpick{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.trsteps{margin:12px -12px 0}.trstep{display:flex;gap:10px;align-items:flex-start;padding:7px 12px;color:#777;font-size:12px}.trstep>div{min-width:0;flex:1}.trstep.done{color:#888}.trstep .trn{flex:0 0 18px;height:18px;border-radius:50%;border:1px solid #555;display:inline-flex;align-items:center;justify-content:center;font-size:12px}.trstep.done .trn{border:0;background:#333;color:#7fbf7f}.trstep.cur{background:#2f2a1f;border-left:3px solid #ffa529;padding-left:9px;color:#eee}.trstep.cur .trn{background:#ffa529;border:0;color:#111;font-weight:700}.trlab{margin-top:6px;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:#888}.trnote{color:#ddd}#fixtray h3{font-size:12px;margin:0 0 6px;display:flex;gap:8px;align-items:flex-start}#fixtray h3 span{flex:1}
+.trtop{display:flex;justify-content:flex-end;align-items:center;gap:6px;margin:-2px 0 6px}.trtitle{flex:1;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#999}.trbtns{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}#trask .cap{font-size:12px;color:#999}#trask .prog{display:none}#trask .q{font-weight:600;margin:4px 0}#trask .help{font-size:12px;color:#aaa;margin:4px 0}#trask .opt{display:block;width:100%;text-align:left;margin:3px 0}.trsub{color:#8a8a8a;font-size:12px}.trsub a{color:inherit}#fixtray .trsong{color:#ddd;text-decoration:none}#fixtray .trsong:hover{color:#fff;text-decoration:underline}.trpick{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.trlab{margin-top:6px;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:#888}.trnote{color:#ddd}#fixtray h3{font-size:12px;margin:0 0 6px;display:flex;gap:8px;align-items:flex-start}#fixtray h3 span{flex:1}
 #tray.over{background:#30343c;outline:2px dashed #ffffff;outline-offset:-3px}
 .flag{color:#ffb84d;font-size:10px}
 /* one song list (Andy 2026-12-12): Artist | Title | Key | BPM | Tags | 5 steps | Reason */
@@ -66,7 +66,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #tbar .ltab{font-size:12px;min-height:30px;padding:4px 10px;border-radius:15px;color:#c4c4c4}#tbar .ltab.on{background:#5a5a5a;color:#fff}#tbar .ltab b{font-weight:700}
 #tbar .tb{min-height:32px;font-size:12px;padding:0 12px;border-radius:3px}#tbar #startbtn{font-weight:700;padding:0 16px;box-shadow:0 2px 8px rgba(255,165,41,.25)}#tbar #moretools{min-width:36px}
 .ltab{border:0;background:transparent;color:#a3a3a3;padding:3px 9px;border-radius:12px;font-size:12px;min-height:24px;cursor:pointer}
-.ltab:hover{background:#333;color:#eee}.ltab.on{background:#4a4a4a;color:#fff}.ltab b{font-weight:600;color:#ddd;margin-left:3px;font-variant-numeric:tabular-nums}.ltab.warn b{color:#ffb84d}.ltab.bad b{color:#ff8b8b}.ltab.fill b{color:#a3a3a3}
+.ltab:hover{background:#333;color:#eee}.ltab.on{background:#4a4a4a;color:#fff}.ltab b{font-weight:600;color:#ddd;margin-left:3px;font-variant-numeric:tabular-nums}.ltab.bad b{color:#ff8b8b}.ltab.fill b{color:#a3a3a3}
 .st{font-size:10px;color:#6f6f6f}
 .st.ok{color:#e0e0e0}.st.run{color:#a3a3a3}.st.chk{color:#ffa529}.st.bad{color:#ff7b7b}
 #footbar .pvlv{order:-1}#footbar{flex:0 0 auto;margin-top:4px;position:relative;display:flex;align-items:center;padding-left:10px;height:26px;background:none;border:0;box-sizing:border-box;overflow:hidden}#jobline{align-self:stretch}#jobline{align-self:stretch;flex:1;min-width:0;padding:4px 10px;font-size:12px;color:#a3a3a3;display:flex;gap:8px;align-items:center}
@@ -131,15 +131,15 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .prog{height:3px;background:#3a3a3a;border-radius:3px;margin-top:8px}
 .prog div{height:3px;background:#ffa529;border-radius:3px}
 #settings .tipi{color:#7a7a7a;font-size:12px;margin:0 6px 0 4px;cursor:help}#settings .tipi:hover{color:#ffd27a}#tipbox{position:fixed;z-index:99;max-width:280px;padding:8px 10px;background:#111;color:#ddd;border:1px solid #444;border-radius:3px;font-size:12px;line-height:1.45;white-space:pre-line;pointer-events:none;display:none;box-shadow:0 6px 18px rgba(0,0,0,.5)}#settings{position:absolute;left:0;right:0;top:0;z-index:30;max-height:72vh;overflow:auto;background:rgba(38,38,38,.98);border-bottom:1px solid #000;box-shadow:0 12px 28px rgba(0,0,0,.55);display:none}
-#tuner{position:absolute;left:0;right:0;top:0;z-index:31;max-height:80vh;overflow:auto;background:rgba(38,38,38,.98);border-bottom:1px solid #000;box-shadow:0 12px 28px rgba(0,0,0,.55);display:none;padding:10px 12px}
-#tuner .tgrid{display:grid;grid-template-columns:repeat(4,minmax(200px,1fr));gap:8px;min-width:840px;align-items:start}
+
+
 #tuner .card label{display:grid;grid-template-columns:96px 1fr 44px;gap:6px;align-items:center;font-size:12px;margin:4px 0}
 #tuner .card label span.v{text-align:right;font-variant-numeric:tabular-nums;color:#ffd27a}
 #tuner table{border-collapse:collapse;font-size:12px;margin-top:10px;width:100%}
 #tuner td,#tuner th{padding:3px 6px;border-bottom:1px solid #333;text-align:left;white-space:nowrap}
 #tuner .ok{color:#e0e0e0}#tuner .no{color:#ff8f8f}#tuner .up{background:rgba(80,160,80,.18)}#tuner .down{background:rgba(200,70,70,.2)}
 #settings .grid{display:grid;grid-template-columns:repeat(3,minmax(290px,1fr)) minmax(300px,1.1fr);gap:12px;padding:12px 14px 16px;min-width:1220px;align-items:start}
-@media (max-width:1300px){#settings .grid{grid-template-columns:repeat(2,minmax(0,1fr));min-width:0}#settings .scope{display:none}}#settings .col{display:flex;flex-direction:column;gap:12px}#settings .scope{grid-column:1/4;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#777;border-bottom:1px solid #3a3a3a;padding-bottom:4px;margin-bottom:-4px}#settings .scope+.scope{grid-column:4/5}
+@media (max-width:1300px){#settings .grid{grid-template-columns:repeat(2,minmax(0,1fr));min-width:0}}#settings .col{display:flex;flex-direction:column;gap:12px}
 .card{background:#2e2e2e;border-radius:3px;padding:12px 14px 14px;display:flex;flex-direction:column;gap:8px}
 .card h3{margin:0 0 2px;font-size:14px;font-weight:600;color:#f0f0f0}.card h3 span{color:#ffa529;margin-right:4px}
 .card h4{margin:10px 0 0;padding-top:10px;border-top:1px solid #3a3a3a;font-size:10px;letter-spacing:.06em;color:#9a9a9a;text-transform:uppercase;font-weight:600}
@@ -165,14 +165,14 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 /* UI audit item 2: pads slide over the waveform's left edge, so all four stems' settings fit in the column */
 #wavewrap>#pads{position:absolute;left:0;top:0;z-index:20;width:186px;background:#262626;border:0;border-right:1px solid #111;border-bottom:1px solid #111;box-shadow:6px 6px 16px rgba(0,0,0,.45);transform:translateX(-102%);visibility:hidden;transition:transform .16s ease-out,visibility 0s .16s}
 #wavewrap>#pads.open{transform:none;visibility:visible;transition:transform .16s ease-out}
-#padsbtn{display:block;width:calc(100% - 12px);margin:6px;height:24px;background:#333;border:1px solid #111;border-radius:3px;color:#ccc;font:600 12px system-ui;cursor:pointer;text-align:left;padding:0 8px}#padsbtn:hover{background:#3b3b3b}#padsbtn.on{background:#9a9a9a;color:#111}
-#stemcol .stem{padding:3px 8px 4px}#stemcol .lr{margin-top:1px;min-height:18px}#stemcol .sel{height:18px;font-size:10px}#stemcol .stem .h b{font-size:10px}#padsbtn{margin:4px 6px;height:20px}
+
+#stemcol .stem{padding:3px 8px 4px}#stemcol .lr{margin-top:1px;min-height:18px}#stemcol .sel{height:18px;font-size:10px}#stemcol .stem .h b{font-size:10px}
 /* UI audit item 4: the library toolbar stays on one line; the bin sits at its end */
-#tbar>.ltabs{display:flex;flex-wrap:nowrap;overflow-x:auto;min-width:0;flex:0 1 auto;scrollbar-width:none}#tbar>.ltabs::-webkit-scrollbar{display:none}#tbar .ltab{white-space:nowrap;padding:4px 8px}#tbar>*{flex-shrink:0}#tbar>.ltabs,#tbar>.tbhint{flex-shrink:1}#tbar .tbhint{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#tbar>#lsearch{flex:0 1 200px;min-width:110px}#tbar>#lsearch input{width:100%}
-/* UI audit items 5-6: compact Analyze tray (done steps on one line, buttons pinned 2x2) and its Tuning tab */
-.trtabs{display:flex;gap:2px}.trtab{background:none;border:0;color:#888;font:inherit;letter-spacing:inherit;text-transform:inherit;padding:2px 6px;border-radius:3px;cursor:pointer}.trtab.on{color:#eee;background:#3a3a3a}.trtab:hover{color:#ddd}
-.trstep.one .trone{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.trstep.one>div{min-width:0}.trstep.done .trone{color:#8a8a8a}.trstep.done .trone .trsub{display:inline;color:#6f6f6f}
-.tropt{position:sticky;bottom:-10px;background:#262626;padding-bottom:10px;margin-bottom:-10px}.tropt .trbtns{display:grid!important;grid-template-columns:1fr 1fr;gap:6px}.tropt .trbtns .tb{width:100%;padding:6px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tropt .trlab{margin-top:8px}
+#tbar>.ltabs{display:flex;flex-wrap:nowrap;overflow-x:auto;min-width:0;flex:0 1 auto;scrollbar-width:none}#tbar>.ltabs::-webkit-scrollbar{display:none}#tbar .ltab{white-space:nowrap;padding:4px 8px}#tbar>*{flex-shrink:0}#tbar>.ltabs{flex-shrink:1}#tbar>#lsearch{flex:0 1 200px;min-width:110px}#tbar>#lsearch input{width:100%}
+
+/* UI audit items 5-6: compact Analyze tray (done steps on one line{display:flex;gap:2px}
+
+
 .turow{display:grid;grid-template-columns:12px minmax(0,1fr) 70px 64px;gap:6px;align-items:center;padding:5px 0;border-top:1px solid #333;cursor:pointer}.turow:hover{background:#2c2c2c}.tuarr{color:#888}.tulab{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#ddd}
 .tubar{display:block;height:6px;background:#3a3a3a;border-radius:3px;overflow:hidden}.tubar>i{display:block;height:100%}
 .tust{font-size:12px;text-align:right}.tust.q{color:#7fbf7f}.tust.a{color:#ffa529}.tust.l{color:#8fb4d8}
@@ -195,11 +195,11 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #traycol{display:none;position:fixed;top:44px;right:10px;width:400px;max-width:calc(100% - 20px);max-height:calc(100% - 56px);z-index:30;border:1px solid #4a4a4a;border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.55);overflow:hidden;flex:none}#traycol.open{display:flex}.ltabs{flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none}.ltabs::-webkit-scrollbar{display:none}.ltab{flex:0 0 auto;white-space:nowrap}
 #fixtray{max-height:inherit}.trtop .trtitle{text-transform:none;letter-spacing:0;font-size:12px;color:#ddd;font-weight:600}
 .sc.ask{color:#111;background:#ffa529;border-radius:50%;width:17px;height:17px;line-height:17px;font-weight:700;cursor:pointer;font-size:12px}.sc.ask:hover{box-shadow:0 0 0 2px #ffd08a}.sc.fix{color:#e0e0e0;font-weight:700}
-.lsep{color:#5a5a5a;font-size:12px;margin:0 -1px}.ltab.done{color:#7a7a7a}.ltab.done:not(.on){font-size:12px}.tbsep{display:inline-block;width:1px;height:18px;background:#444;margin:0 4px;vertical-align:middle}
+.lsep{color:#5a5a5a;font-size:12px;margin:0 -1px}.ltab.done{color:#7a7a7a}.ltab.done:not(.on){font-size:12px}
 .lnq{font-size:14px;color:#ffa529;font-weight:600;margin:2px 0}.lnbar{position:relative;height:18px;border-radius:9px;background:#333;overflow:hidden;margin:6px 0 4px}.lnbar i{position:absolute;left:0;top:0;bottom:0}.lnbar span{position:relative;font-size:12px;line-height:18px;padding-left:8px;color:#fff;text-shadow:0 1px 2px #000}
 .tukind.hl{outline:1px solid #ffa529;border-radius:3px}
-.qalso{color:#8a8a8a;font-size:12px;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}.qlr{color:#ffa529;font-size:12px;border:1px solid #6b5a2e;border-radius:8px;padding:0 5px}
-#tbar #lsearch{flex:0 1 150px;min-width:100px}#tbar .ltab{padding:3px 6px}#tbar .ltabs{gap:0}#tbar #tfix,#tbar #ttune{padding-left:8px;padding-right:8px}
+.qlr{color:#ffa529;font-size:12px;border:1px solid #6b5a2e;border-radius:8px;padding:0 5px}
+#tbar #lsearch{flex:0 1 150px;min-width:100px}#tbar .ltab{padding:3px 6px}#tbar .ltabs{gap:0}
 
 /* Andy 23:17-23:23: pads pane in the folder corner (Folders | Pads), big square pads with full words, a press lights its square */
 #lcorner{display:flex;flex-direction:column;min-width:0;min-height:0;background:#262626}#lctabs{display:flex;gap:2px;padding:5px 6px 3px;flex:0 0 auto}
@@ -223,7 +223,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 /* Train (4 Train tab, Andy 2026-12-14): full-height pipeline panel on the right, folders fold to a strip, drum rows under the waveform */
 .tph{display:flex;flex-direction:column;gap:2px}.tph b{color:#eee;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .thint{color:#8f8f8f;font-size:11px;line-height:1.35;margin-top:6px}.tgl{margin-top:auto}
-.ttabs{display:grid;grid-template-columns:repeat(4,1fr);gap:3px}.ttabs .tb{padding:0 4px;font-size:12px}
+
 .tpipes{display:flex;flex-direction:column}
 .tline{width:2px;height:10px;background:#444;margin-left:13px}
 .tpipe{border:1px solid #333;border-radius:4px;background:#232323}
@@ -248,7 +248,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .tscore{border-top:1px solid #333;padding-top:6px}.tsrow{display:grid;grid-template-columns:62px minmax(0,1fr) 40px;gap:6px;align-items:center;font-size:12px;color:#bbb;margin-top:3px}
 .tsbar{height:6px;background:#333;border-radius:3px;overflow:hidden}.tsbar i{display:block;height:100%;background:#7fbf7f}
 .sc.tdot{color:#777}.sc.tdot.ok{color:#7fbf7f}.sc.tdot.cur{color:#ffa529}.sc.tkind{color:#a3a3a3;white-space:nowrap;overflow:visible;font-size:11px;text-align:left;justify-self:start}
-body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{display:none}.lhead .sh.tkh{text-align:left;justify-self:start;white-space:nowrap}
+body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{display:none}
 #tsub{display:inline-flex;gap:2px;margin-left:6px}#tsub .tb{min-height:22px;font-size:12px}
 #drumrows{flex:0 0 auto;order:9;background:#1f1f1f;border-top:1px solid #111;user-select:none}
 .drow{position:relative;height:22px;border-bottom:1px solid #2c2c2c}
@@ -272,11 +272,11 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 #lcorner #proc{display:none}#lcorner.proc #proc{display:block;flex:1 1 auto;min-height:0;overflow:auto;padding:8px 10px 10px}#lcorner.proc #tree{display:none!important}
 .narrow #lstrip{display:none}
 .pcap{font:600 10px/1.4 system-ui;letter-spacing:.08em;text-transform:uppercase;color:#999;margin:2px 2px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.psteps{display:flex;flex-direction:column;gap:2px}
-.pst{display:flex;align-items:center;gap:8px;width:100%;border:0;border-left:3px solid transparent;border-radius:4px;background:transparent;color:#bbb;text-align:left;padding:5px 6px;font:12px system-ui;cursor:pointer}
-.pst:hover{background:#2e2e2e;color:#eee}.pst.cur{background:#2f2a1f;border-left-color:#ffa529;color:#fff}
-.pst .psn{flex:0 0 16px;color:#777;font-size:11px}.pst.cur .psn{color:#ffa529}.pst .psl{flex:1}
-.pst b{font-weight:400;color:#888}.pst b.need{color:#ffa529;font-weight:600}.pst.bad .psn,.pst.bad b{color:#ff8a7a}
+
+
+
+
+
 .ptools{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px 22px}.ptools .trsub{flex:1 0 100%}
 .ptslot{margin:4px 0 8px 6px}.ptslot #trainpanel{display:flex;flex-direction:column;gap:8px}
 .psep{border-top:1px solid #3a3a3a;margin:12px 0 8px}
@@ -345,8 +345,8 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 .xgrid{display:grid;grid-template-columns:30px 1fr 86px;gap:4px 6px;align-items:center}
 .xh{font-size:10px;color:#8a8a8a}.xt{font:600 11px system-ui}
 .xsame{color:#8a8a8a;font-size:11px}
-.xparts{display:flex;align-items:center;gap:4px;flex-wrap:wrap;justify-content:flex-end}
-.xsel{max-width:100%;min-width:0}.xparts .xsel{max-width:78px}
+
+.xsel{max-width:100%;min-width:0}
 .xnum{width:46px}
 .pseg{display:inline-flex;border:1px solid #444;border-radius:4px;overflow:hidden;flex:none}
 .pseg button{background:transparent;border:0;color:#9a9a9a;font:12px system-ui;padding:2px 7px;cursor:pointer;white-space:nowrap}
@@ -412,3 +412,4 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 #wavewrap>#partsband .pt.guess b{opacity:.55}
 /* Andy 06:52 Dec 15: name block at the very bottom, hugging the part's left edge */
 #wavewrap>#partsband .pt b{top:auto;bottom:0;left:0;transform:none;border-radius:0 3px 0 0}
+.stepc{max-width:100%;min-width:0}  /* Dec 15 cleanup: long Step text no longer runs into the Tags column */

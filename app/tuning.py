@@ -33,11 +33,6 @@ LEVELS = [-15.0, -20.0, -25.0, -30.0, -35.0, -40.0, -45.0, -50.0]
 TEACH = E.STATE / "teach"
 
 
-def folder_of(song: Path) -> str:
-    r = E.path_to_rel(song)
-    return r.rsplit("/", 1)[0] if "/" in r else ""
-
-
 def current(song: Path | None = None) -> dict:
     """The numbers the batch uses: defaults, then the saved tuning in Settings, then what the one learner learned
     (ADR 0089: the same for every song; folder presets and group settings no longer change the finders' numbers)."""
@@ -156,10 +151,6 @@ def _drum16(drm: Path, downs) -> list:
     return np.round(np.array(rows), 6).tolist()
 
 
-def _bar_s(beats):
-    return 4 * float(np.median(np.diff(beats))) if len(beats) > 1 else 2.0
-
-
 def predict_fill(F, prm, drop_t):
     """Fill finder: drum energy at each 16th of a bar, against the song's usual bar at those 16ths.
     A fill is the last 1, 2 or 4 beats of a bar (kept between `shortest` and `longest`) that depart from the groove by
@@ -227,33 +218,6 @@ def start_from(folder_rel: str, preset: str | None):
     ft[folder_rel] = name
     E.save_settings({"folder_tuning": ft})
     return name
-
-
-def preset_choices(rels: list[str]):
-    """The "Start from" options: defaults plus every folder's preset, and the closest folder pre-selected. Close =
-    shared artists and a similar spread of BPMs in the names (all that is known before a batch has run)."""
-    names = [n for n in presets() if n.startswith("Folder: ")]
-    want = [E.parse_song_name(E.rel_to_path(r).stem) for r in rels]
-    arts = {(d.get("artist") or "").lower() for d in want if d.get("artist")}
-    bpms = [d.get("bpm_name") for d in want if d.get("bpm_name")]
-    best, best_s = "default", 0.15
-    for n in names:
-        folder = next((f for f, v in (E.settings().get("folder_tuning") or {}).items() if v == n), None)
-        if folder is None:
-            continue
-        try:
-            other = [E.parse_song_name(E.rel_to_path(r).stem) for r in E.songs_under(folder)[:400]]
-        except Exception:  # noqa: BLE001
-            continue
-        oa = {(d.get("artist") or "").lower() for d in other if d.get("artist")}
-        ob = [d.get("bpm_name") for d in other if d.get("bpm_name")]
-        s1 = len(arts & oa) / max(1, len(arts))
-        s2 = 1 - min(1, abs(float(np.median(bpms)) - float(np.median(ob))) / 40) if bpms and ob else 0
-        sc = 0.7 * s1 + 0.3 * s2
-        if sc > best_s:
-            best, best_s = n, sc
-    named = [n for n in presets() if not n.startswith("Folder: ")]
-    return {"options": [["default", "Default numbers"]] + [[n, n] for n in named] + [[n, n[8:]] for n in names], "suggested": best}
 
 
 def default_preset() -> dict:

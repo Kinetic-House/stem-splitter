@@ -245,10 +245,6 @@ def truths(limit: int | None = None, only: str | None = None) -> list[dict]:
 
 
 # ---------- the finders, per marker ----------
-def _beat(b, t):
-    return int(np.argmin(abs(np.asarray(b) - float(t))))
-
-
 def _one_finders(s, b, d, t):
     one = E.place_one(s, b, d)
     seen = one["seen"]

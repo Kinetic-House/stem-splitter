@@ -556,19 +556,6 @@ def _first_sight(song: Path, d: dict):
         d.setdefault("not_carried", []).append(sid)
 
 
-def relink(paths, progress=None) -> dict:
-    """Listen to every file given (deep), so moved/renamed/retagged songs find their notebooks. Returns counts."""
-    n = {"seen": 0, "with_notebook": 0}
-    for i, p in enumerate(paths):
-        sid = id_of(Path(p), deep=True)
-        n["seen"] += 1
-        n["with_notebook"] += bool(sid and _doc_file(sid).exists())
-        if progress and i % 100 == 0:
-            progress(i, n)
-    flush(force=True)
-    return n
-
-
 # ---------- old answers read the new way (each rule change is converted here, once) ----------
 # Andy 2026-12-14 00:19 local: 8 part types (Intro, Verse, Pre, Chorus, Post, Bridge, Instrumental, Break); an old Outro is renamed by
 # engine.song_parts when the song opens (Chorus if sung, else Instrumental: it needs the audio).

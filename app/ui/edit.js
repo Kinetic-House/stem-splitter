@@ -210,7 +210,7 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', undoEnd, true);
 addEventListener('keydown', (e) => {
   // audit 2026-12-13: Esc closes Settings and the Beat finder panel, like any other panel
-  if (e.key === 'Escape' && $('#overlay').style.display !== 'flex') { if ($('#tuner').style.display === 'block') { e.preventDefault(); $('#tuner').style.display = 'none'; return; } if (S.settingsOpen) { e.preventDefault(); COG.click(); return; } }
+  if (e.key === 'Escape' && $('#overlay').style.display !== 'flex') { if (S.settingsOpen) { e.preventDefault(); COG.click(); return; } }
   if ($('#track').classList.contains('loading') && !e.target.matches('input,select,textarea')) return;  // no edits to the old song while the next one loads
   if (e.target.matches('input,select,textarea') || $('#overlay').style.display === 'flex') { if (e.key === 'Escape') $('#overlay').style.display = 'none'; return; }
   if ((e.metaKey || e.ctrlKey) && ['3', '4'].includes(e.key) && S.info) { e.preventDefault(); if (e.key === '3') { S.triplet = !S.triplet; toast('Triplet grid ' + (S.triplet ? 'on' : 'off')); draw(); } else { S.snap = S.snap === false; toast('Snap ' + (S.snap ? 'on' : 'off')); draw(); } return; }

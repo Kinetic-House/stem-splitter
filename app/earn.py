@@ -41,10 +41,6 @@ def _load() -> dict:
     return E._read(FILE, {})
 
 
-def scores(kind: str) -> dict:
-    return _load().get(kind) or {}
-
-
 BOARD_MK = {"drop": "one", "section": "next", "intro": "intro", "pickup": "pickup", "fills": "fills", "parts": "parts"}
 _BOARD = {"at": None, "hist": {}}
 

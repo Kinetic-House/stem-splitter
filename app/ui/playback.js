@@ -136,7 +136,6 @@ const secTime = (v) => (Array.isArray(v) ? (v[1] != null ? +v[1] : null) : v != 
 function miniMarks(R) {
   const m = miniM(R), mk = R.mark || {}, out = [], sec = (b) => pvSec(m, +b);
   if (m.length >= 2) out.push(['drop', 'The One', LABC.drop, sec(0)]); else if (mk.drop != null) out.push(['drop', 'The One', LABC.drop, +mk.drop]); // no grid yet: the suggested The One, as the song view shows
-  if (PICKUP && mk.pickup_time != null) out.push(['pickup', 'Pickup', LABC.pickup, +mk.pickup_time]);
   // (Section dropped from view: the parts band shows where the next part starts) // at its time (beats move when a grid is rebuilt)
   if ((mk.restarts || []).length) out.push(['restart', 'Restart', '#ff6fb5', +mk.restarts[0]]);
   const pd = R.pred || {}, guess = (x) => x.concat([true]); // the app's own guesses: drawn dashed, as in the song view
@@ -193,7 +192,7 @@ addEventListener('keydown', (e) => {  // Tab / Shift+Tab step the frame through 
   if (!ps.length) return; e.preventDefault(); e.stopImmediatePropagation();
   const i = ps.findIndex((x) => x.classList.contains('pactive')); setPanel(ps[((i < 0 ? (e.shiftKey ? 0 : -1) : i) + (e.shiftKey ? -1 : 1) + ps.length) % ps.length]);
 }, true);
-addEventListener('pointerdown', (e) => { const el = e.target.closest(PANELS); if (el || !e.target.closest('#settings,#tuner,.modal,#keypop')) setPanel(el); }, true);
+addEventListener('pointerdown', (e) => { const el = e.target.closest(PANELS); if (el || !e.target.closest('#settings,.modal,#keypop')) setPanel(el); }, true);
 // a click on a strip: hear the full song from the bar before that point, with the click
 tray.addEventListener('click', (e) => {
   const cv = e.target.closest('canvas.mini'); if (!cv) return; e.stopImmediatePropagation(); const rel = cv.dataset.mini, R = rowInfo[rel]; if (!R || !cv._range) return;
@@ -221,11 +220,6 @@ async function pvTour(rel) {
   }).filter((x) => x.t1 > x.t0);
   if (!stops.length) return toast('No markers on this song yet');
   setLibSel(rel); await pvPlay(rel, 'ful', Math.max(0, stops[0].t0)); if (S.pv) { S.pv.tour = { stops, i: 0 }; S.pv.loop = null; S.pv.end = null; } toast(stops[0].label, 1500);
-}
-function pvPad(rel, id) {
-  const R = rowInfo[rel]; if (!R) return; const x = miniMarks(R).find((y) => y[0] === id); if (!x) return toast(`No ${PADS.find((p) => p[0] === id)[1]} on this song`);
-  setLibSel(rel); const [, , , a, b] = x;
-  pvPlay(rel, 'ful', a).then(() => { if (S.pv && b != null) S.pv.loop = [a, b]; });
 }
 const libRel = () => S.libRel || (S.pv && S.pv.rel) || S.song;
 addEventListener('keydown', (e) => {

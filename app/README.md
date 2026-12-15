@@ -13,36 +13,32 @@ The page is `app/index.html` (a shell) plus `app/ui/*.js` and `app/ui/app.css`; 
 
 ## What it does
 
-The library's tabs are the steps, left to right. Each song sits in one tab: the step it is waiting on.
+## What it does
 
-1. **Pick a folder** in the tree on the left (`/Volumes/Andy 4TB/Music Stems`). Click a song to see its waveform.
-2. **Listen.** **Start scan** asks a few setup questions (where drum clips start, where vocal and tonal clips start,
-   felt tempo), then runs every waiting song in the open folder without stopping:
+The left edge has two icons, like Live's browser: the **folder** (pick a folder in `/Volumes/Andy 4TB/Music Stems`) and
+the **lightbulb** (Process). The library always shows the whole open folder; click a song to see its waveform, with the
+stem column (ful, drm, ton, vox; right-click a stem for its settings) to the right of it.
+
+Process holds the steps for the open folder. Clicking a step sorts its songs to the top of the library and opens the first.
+
+1. **Listen.** **Start scan** asks a few setup questions, then runs every waiting song in the open folder:
    - **Check:** the file must decode and have a Mixed In Key key in its name.
    - **Grid:** Beat This gives beats, bars and tempo.
    - **Split:** Modal, whole song, FLAC, only for songs with no stems yet.
-   - **Markers:** The One (where the main groove sets in), Intro, Pickup and the song's parts are suggested.
+   - **Markers:** The One (where the main groove sets in), the Intro and the song's parts are suggested.
    - **Warp:** written for the full song only if it has none (ADR 0069); every stem gets a copy of it.
+2. **Learn.** The training checklist for the open song (Start, Parts, Fills, Drums), each line with how sure the app is,
+   plus Confirm all for the songs the app is sure of. **Confirm** (the padlock, or Cmd+Enter) saves exactly what you see.
+   The one learner refits on your confirmed songs and only switches when the scoreboard goes up on songs it did not
+   learn from (ADR 0089, 0091). Learning and the Scoreboard sit at the bottom of the panel.
+3. **Export.** All the Live settings (clip starts, launch, quantize, levels, fills, name preview), saved per folder.
+   Export renames the finished songs' stems (with their .asd) using the Names settings, adds `(ful)` to the full song,
+   and writes Live tags with Live closed. The export guard in `app/export.py` refuses an empty or whole-drive list on
+   purpose (ADR 0088).
+- **Problems** (shown only when there are any): damaged files, failed songs and songs with no beat.
 
-   When it ends, the line at the bottom says how many songs finished and how many failed.
-3. **Check types.** One song per kind of song for you to check first.
-4. **Quick check.** Songs the app is sure of. Skim them, then Confirm all, or Confirm them one by one.
-5. **Answer.** Songs the app was unsure of, each with its question. In the waveform you can:
-   - drag The One (snaps to beats), the Intro or the Pickup, and fix the parts band;
-   - drag warp markers, add one with a double-click, remove one with Delete;
-   - use ÷2/×2 for the felt tempo;
-   - set the start level and "From" for each stem.
-
-   **Confirm** saves the song, rebuilds its grid from your markers, locks it (padlock) and opens the next one.
-   Every 5 songs you Confirm, the learner refits on your confirmed songs and shows per marker whether that is
-   Helping, Neutral or Making it worse; it only switches when the scoreboard goes up on songs it did not learn from.
-6. **Fills** and **Loops.** Check the app's drum fills and loops; **Cut all** writes them as files.
-7. **Export.** Renames the finished songs' stems (with their .asd) using the ⚙ Names settings, adds `(ful)` to the
-   full song, and writes Live tags with Live closed. **Undo rename** puts every name back. The export guard in
-   `app/export.py` refuses an empty or whole-drive list on purpose (ADR 0088).
-8. **Problems** (shown only when there are any): damaged files, failed songs and songs with no beat.
-
-**Tuning** (top right) shows the scoreboard: how often each finder lands on your own answers.
+The Pickup marker and loop1/loop2 were removed on Dec 15; saved ones stay in the notebooks as training data. The Pads
+panel is hidden for now (its code is kept).
 
 Each song's markers, history and the app's first guess live in its notebook under `/Volumes/Andy 4TB/Stem App/Notebooks`
 (found by audio fingerprint, so Finder renames keep them). Code reads them only through `engine.mark_of`, `save_mark`
@@ -51,14 +47,16 @@ Nothing is written into the music folders except the stems, cut fills and loops,
 
 Also in the waveform:
 - **● Click** (or K) turns the metronome on. It clicks on every beat of the warp grid, with a higher click on each
-  bar's 1, in time with the song (it follows warp edits and ÷2/×2, and loops with a Fill). The slider sets its volume.
+  bar's 1, in time with the song (it follows warp edits and the tempo + feel choice, and loops with a Fill). The slider sets its volume.
+- **Keys:** Space plays/stops, ` sets the Intro and 1 The One at the play line, 2-8 add parts, K the metronome,
+  Cmd+L loops the selection, Cmd+3 triplet grid, Cmd+4 snap, Cmd+Z / Shift+Cmd+Z undo/redo.
 - **Hover** the upper half of the waveform near a transient: a ghost marker appears; drag it to make a warp marker and
   move it (snaps to the grid; Shift = free). **Right-click** a warp marker: Set 1.1.1 Here, Warp From Here (Straight),
-  Warp N BPM From Here, Delete, plus Snap (⌘4) and grid size (adaptive or fixed; ⌘1 narrower, ⌘2 wider).
+  Warp N BPM From Here, Delete, plus Snap (⌘4).
 - **Click-drag** in the waveform selects a section (whole beats); **⌘L** loops it (loop brace + loop on), ⌘L again turns
   the loop off. With the loop on, playback loops the brace, as Live does.
-- **Cmd-click** removes a marker (warp dot, Intro/Pickup, Fill; on Start/End it puts them back where the rules place them).
-  **Double-click** an Intro/Pickup flag to cycle Pickup → Intro → 1.1.1 (The One moves there; the grid re-anchors on Confirm).
+- **Cmd-click** removes a marker (warp dot, Intro, Fill; on Start/End it puts them back where the rules place them).
+  **Double-click** a warp marker removes it; right-click it and pick The One to move The One there.
 - **Start and End markers** (the row under the loop brace) are Live's own clip markers. Click a stem on the right
   to pick its clip, then drag its Start or End (whole beats). The From menu places Start; dragging overrides it.
 - The **Intro** flag is also a warp marker (as in Live): on Confirm its hit is pinned to its whole beat before The One,

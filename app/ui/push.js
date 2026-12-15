@@ -51,7 +51,7 @@ const PUSH = (() => {
     if (!S.info || !S.warp) return toast('Open a song first.');
     // Andy 23:37: Shift + tap a loop/fill pad (right of the stem pads) deletes it (Push Shift, or ⇧-click on screen)
     // Andy 19:36-19:38 (unify): Shift + tap = drop it on the line now (also while playing, no jump); Delete + tap = remove; Record no longer needed
-    const drop = r >= 3 && c > 0 && (mods.shift ?? P.held.shift), rec = false, del = !drop && (mods.del ?? P.held.del), sel = !!mods.sel; const shiftDel = drop;  /* Andy 19:38: Select is never a modifier on the Push (only ⌘-click on screen picks without playing) */
+    const drop = r >= 3 && c > 0 && (mods.shift ?? P.held.shift), rec = false, del = !drop && (mods.del ?? P.held.del), sel = !!mods.sel;  /* Andy 19:38: Select is never a modifier on the Push (only ⌘-click on screen picks without playing) */
     const ps = parts(), labs = partLabels(ps), pp = pageParts();
     if (r <= 1) { const nm = NAMES[r * 8 + c]; if (!nm) return; undoMark();
       if (P.partHeld != null && ps[P.partHeld]) { setParts(ps.map((p, j) => (j === P.partHeld ? { ...p, name: nm, by: 'andy' } : p))); P.renamed = true; return toast(`${labs[P.partHeld]} is now ${/^[AEIOU]/.test(nm) ? 'an' : 'a'} ${nm}`); }
@@ -108,22 +108,21 @@ const PUSH = (() => {
     45: (on) => { if (!on) return; const ps = parts(), b = at(), p = ps.find((q) => q.b > b + 0.01); if (p) { S.selPart = ps.indexOf(p); S.cursor = p.b; if (S.playing) play(null, secAt(p.b)); draw(); updateHdr(); } },
     46: (on) => { if (!on) return; const l = songs(), i = l.indexOf(S.song); if (i === 0) return toast('First song in this list'); goSong(l[i < 0 ? 0 : i - 1]); },
     47: (on) => { if (!on) return; const l = songs(), i = l.indexOf(S.song); if (i === l.length - 1) return toast('Last song in this list'); goSong(l[i + 1]); },
-    62: (on) => { if (on && P.partHeld != null) return movePart(-(P.held.shift ? 1 : barLen())); if (on && P.laneHeld) return moveLane(-(P.held.shift ? 1 : barLen())); if (on && P.held.one) return moveOne(-(P.held.shift ? 1 : barLen())); if (on && P.held.pick) return movePick(-(P.held.shift ? 1 : barLen())); if (on) { S.cursor = at() - (P.held.shift ? 1 : barLen());  /* Andy 18:15: Shift + Page = a beat */ if (S.playing) play(null, secAt(S.cursor)); draw(); updateHdr(); } },
-    63: (on) => { if (on && P.partHeld != null) return movePart(+(P.held.shift ? 1 : barLen())); if (on && P.laneHeld) return moveLane(+(P.held.shift ? 1 : barLen())); if (on && P.held.one) return moveOne(+(P.held.shift ? 1 : barLen())); if (on && P.held.pick) return movePick(+(P.held.shift ? 1 : barLen())); if (on) { S.cursor = at() + (P.held.shift ? 1 : barLen());  /* Andy 18:15: Shift + Page = a beat */ if (S.playing) play(null, secAt(S.cursor)); draw(); updateHdr(); } },
+    62: (on) => { if (on && P.partHeld != null) return movePart(-(P.held.shift ? 1 : barLen())); if (on && P.laneHeld) return moveLane(-(P.held.shift ? 1 : barLen())); if (on && P.held.one) return moveOne(-(P.held.shift ? 1 : barLen())); if (on) { S.cursor = at() - (P.held.shift ? 1 : barLen());  /* Andy 18:15: Shift + Page = a beat */ if (S.playing) play(null, secAt(S.cursor)); draw(); updateHdr(); } },
+    63: (on) => { if (on && P.partHeld != null) return movePart(+(P.held.shift ? 1 : barLen())); if (on && P.laneHeld) return moveLane(+(P.held.shift ? 1 : barLen())); if (on && P.held.one) return moveOne(+(P.held.shift ? 1 : barLen())); if (on) { S.cursor = at() + (P.held.shift ? 1 : barLen());  /* Andy 18:15: Shift + Page = a beat */ if (S.playing) play(null, secAt(S.cursor)); draw(); updateHdr(); } },
     55: (on) => { if (!on) return; const o = ((S.qs && S.qs.order) || []), i = o.indexOf(S.song); goSong(o[i > 0 ? i - 1 : 0]); },
     54: (on) => { if (!on) return; const o = ((S.qs && S.qs.order) || []), i = o.indexOf(S.song); goSong(o[i + 1] || o[0]); },
     3: (on) => { if (!on) return; return P.held.shift ? tfStep(1) : tfTap(); },  // Andy 18:38: Tap Tempo = tap; Shift + Tap = next tempo + feel option
     116: (on) => on && quantizeMarkers(),
     117: (on) => { if (!on) return; const x = selected(), h = P.laneHeld; /* walkthrough: also works while holding a loop pad */ const i = h && h.li >= 0 ? h.li : x && x.kind === 'region' && x.id[0] === 'L' ? +x.id.slice(1) : -1; if (i < 0 || !loopsNow()[i]) return toast('Hold a loop pad (or pick a loop), then Double Loop.'); const was = +loopsNow()[i].bars || 8, ls = loopsNow().slice(); ls[i] = { ...ls[i], bars: was * 2 }; const f = fitLoop(ls, i); if (!f || f.bars === was) return toast(`Can't double: the next loop starts right after it.`); undoMark(); const r = setLoops(ls, i); redraw(); toast(`Loop is ${r.bars} bars${r.clamped ? ' (stops at the next loop)' : ''}`); },
     111: (on) => { if (!on) return; const l = $('#lib'); if (l) l.style.display = l.style.display === 'none' ? '' : 'none'; },
-    // the row under the screen: The One, Pickup, -, -, answer 1, 2, 3, Neither
+    // the row under the screen: The One, (free), -, -, answer 1, 2, 3, Neither
     // Andy 23:51: hold The One and turn knob 1/2 to move it by a bar/beat (knob 6 nudges its exact time); a plain tap still plays from it
     20: (on) => { if (!S.warp) return; if (!on) { P.held.one = false; const lng = P.cdLong; cdStop('one'); if (!P.oneUsed && !lng) playFrom(0); return; }
       P.held.one = true; P.oneUsed = false; P.oneOrig = S.warp.map((m) => m[1]);  /* markers before this hold: the ones a knob move may leave */ { const k0 = S.warp.findIndex((m) => Math.abs(m[0]) < 0.002); if (k0 >= 0) { S.sel = 'w' + k0; draw(); updateHdr(); } }
       if (P.held.shift) { P.oneUsed = true; return dropOne(); }  // Andy 19:36: Shift + The One = drop it on the line now
       cdStart('one'); },  // Andy 19:06: hold The One = 3-2-1 countdown, then The One drops at the playhead (replaces Shift + The One)
-    21: (on) => { if (on) { P.held.pick = true; P.pickUsed = false; if (P.held.shift) { P.pickUsed = true; undoMark(); return padSet('pickup'); } if (P.held.del) { P.pickUsed = true; if (M().pickup_time == null) return toast('No Pickup on this song.'); undoMark(); removeMarker('pickup'); S.dirty = true; draw(); updateHdr(); return toast('Pickup removed'); } cdStart('pick'); return; }  // Andy 19:06: hold Pickup = same countdown, then the Pickup drops at the playhead
-      P.held.pick = false; const lng = P.cdLong; cdStop('pick'); if (P.pickUsed || lng) return; const pb = pickupBeat(); if (pb == null) return toast('No Pickup on this song: hold Pickup to set one at the playhead.'); playFrom(pb); },
+    21: () => {},  // was the Pickup button: the Pickup marker is gone (Andy 05:22 Dec 15); it set an invisible marker or crashed
     24: (on) => on && answer(0), 25: (on) => on && answer(1), 26: (on) => on && answer(2), 27: (on) => on && answer(3),
     // the row above the screen: ÷2, ×2, Feel ◀, Feel ▶, Lock, WARP, Revert
 
@@ -136,25 +135,23 @@ const PUSH = (() => {
   [[36, 1, false], [37, 1, true], [38, 0.5, false], [39, 0.5, true], [40, 0.25, false], [41, 0.25, true], [42, 0.125, false], [43, 0.125, true]].forEach(([cc, g, t]) => { ACT[cc] = (on) => { if (!on) return; if (S.gridFixed === g && !!S.triplet === t) { S.gridFixed = null; S.triplet = false; toast('Adaptive grid (follows the zoom)'); return draw(); }  /* Andy 19:53: tap the lit one again = back to adaptive */ S.gridFixed = g; S.triplet = t; S.snap = true; toast('Grid ' + gridName(g) + (t ? 'T' : '') + ': tap again for adaptive'); draw(); }; });
   function nearestWarp() { const t = secAt(at()); let k = -1, best = 1e9; (S.warp || []).forEach((m, i) => { const d = Math.abs(m[1] - t); if (d < best) { best = d; k = i; } }); return k; }
   function answer(i) { const b = document.querySelectorAll('#qslot .qpick')[i]; if (!b) return toast(i === 3 ? 'No Neither on this question.' : `No answer ${i + 1} on this question.`); if (P.held.rec) b._pick = true; b.click(); }
-  async function feelStep(d) { if (!S.song) return; const ks = ['straight', 'swung', 'slow128', 'live'], x = trayOf(S.song), i = ks.indexOf((x && x.feel) || 'straight'), f = ks[(i + d + ks.length) % ks.length];
-    try { await api('/api/song/feel', { rel: S.song, feel: f }); if (x) x.feel = f; const b = $('#feelbtn'); if (b) b.textContent = FEELS[f]; toast('Feel: ' + FEELS[f]); } catch (y) { toast(y.message); } }
   // ----- knobs (relative: 1..63 right, 65..127 left) -----
   let replayT = 0;
   // Andy 18:27: hold The One + Page ◀▶ moves it a bar (Shift = a beat); a warp marker the move added goes again when The One moves on
-  // Andy 19:06: holding The One or Pickup shows a see-through 3-2-1 over the waveform, naming what is about to happen.
+  // Andy 19:06: holding The One shows a see-through 3-2-1 over the waveform, naming what is about to happen.
   // It waits a moment first so a quick tap still just plays; a knob or Page move while held (a nudge) cancels it; letting go cancels it.
   const CD_WAIT = 600, CD_STEP = 600;
-  function cdUsed(kind) { return kind === 'one' ? P.oneUsed : P.pickUsed; }
+  function cdUsed() { return P.oneUsed; }
   function cdEl() { let el = $('#cdown'); if (!el) { el = document.createElement('div'); el.id = 'cdown'; document.body.appendChild(el); } const w = ($('#track') || document.body).getBoundingClientRect();
     Object.assign(el.style, { left: w.left + 'px', top: w.top + 'px', width: w.width + 'px', height: w.height + 'px' }); return el; }
   function cdShow(html) { const el = cdEl(); el.innerHTML = html; el.style.display = 'flex'; }
   function cdHide() { const el = $('#cdown'); if (el) el.style.display = 'none'; }
-  function cdStart(kind) { cdStop(); P.cdLong = false; const name = kind === 'one' ? 'The One' : 'Pickup', t0 = performance.now();
-    P.cd = { kind, iv: setInterval(() => { const held = kind === 'one' ? P.held.one : P.held.pick;
+  function cdStart(kind) { cdStop(); P.cdLong = false; const name = 'The One', t0 = performance.now();
+    P.cd = { kind, iv: setInterval(() => { const held = P.held.one;
       if (!held || cdUsed(kind)) return cdStop(); const e = performance.now() - t0; if (e < CD_WAIT) return; P.cdLong = true;  /* past the wait, letting go cancels instead of playing */
       const n = 3 - Math.floor((e - CD_WAIT) / CD_STEP);
       if (n > 0) return cdShow(`<div class="cd-what">Setting <b>${name}</b> at the playhead</div><div class="cd-n">${n}</div><div class="cd-hint">Let go to cancel</div>`);
-      clearInterval(P.cd.iv); P.cd = null; if (kind === 'one') { P.oneUsed = true; dropOne(); } else { P.pickUsed = true; undoMark(); padSet('pickup'); }
+      clearInterval(P.cd.iv); P.cd = null; P.oneUsed = true; dropOne();
       cdShow(`<div class="cd-what"><b>${name}</b> set at the playhead</div><div class="cd-n">✓</div>`); setTimeout(cdHide, 700); }, 50) }; }
   function cdStop(kind) { if (!P.cd || (kind && P.cd.kind !== kind)) return; clearInterval(P.cd.iv); P.cd = null; cdHide(); }
   function dropOne() { const b = at(); if (Math.abs(b) < 0.01) return toast('The One is already here.', 1200); undoMark(); let k = S.warp.findIndex((m) => Math.abs(m[0] - b) < 0.05); if (k < 0) { addWarpAt(b); k = S.warp.findIndex((m) => Math.abs(m[0] - b) < 0.05); } if (k >= 0) { const cs = S.cursor != null ? secAt(S.cursor) : null; set111(k); autoGrid(); if (cs != null) { S.cursor = beatAt(cs); draw(); updateHdr(); } } }  /* walkthrough: the play-from line keeps its place in the song when the grid re-counts */
@@ -162,7 +159,7 @@ const PUSH = (() => {
   function movePart(d) { const ps = parts(), i = P.partHeld, p = ps[i]; if (!p) return; if (Math.abs(p.b) < 0.01) return toast("The One's part moves with The One.");
     const b = p.b + d, lo = i > 0 ? ps[i - 1].b : -1e9, hi = i < ps.length - 1 ? ps[i + 1].b : 1e9; if (b <= lo || b >= hi || Math.abs(b) < 0.01) return toast("A part can't pass its neighbour.");
     undoMark(); setParts(ps.map((q, j) => (j === i ? { ...q, b, by: 'andy' } : q))); toast(`${partLabels(parts())[i]} now starts at ${fmtBeat(b)}`, 1200); if (P.gate != null) playFrom(b); }
-  // Andy 19:25 (unify): hold a loop or fill pad + Page ◀▶ = move it a bar (Shift = a beat), like parts / The One / Pickup
+  // Andy 19:25 (unify): hold a loop or fill pad + Page ◀▶ = move it a bar (Shift = a beat), like parts / The One
   function moveLane(d) { const h = P.laneHeld; if (!h) return; undoMark();
     if (h.li >= 0) { const ls = loopsNow().slice(), L = ls[h.li]; if (!L) return; ls[h.li] = { ...L, b: +L.b + d, by: 'andy' }; if (!setLoops(ls, h.li)) return; redraw(); toast(`Loop moved to ${fmtBeat(ls[h.li].b)}`, 1200); return playFrom(ls[h.li].b); }
     const fl = h.fl, f = fillsNow().find((q) => q === fl); if (!f) return; const a = secAt(beatAt(+f.t[0]) + d), z = secAt(beatAt(+f.t[1]) + d), nf = { ...f, t: [+a.toFixed(4), +z.toFixed(4)], by: 'andy' };
@@ -175,19 +172,14 @@ const PUSH = (() => {
       P.oneTmp = had ? null : tNew; S.sel = 'w' + S.warp.findIndex((m) => Math.abs(m[0]) < 0.002); draw(); updateHdr();
       toast(`The One moved ${b > 0 ? 'later' : 'earlier'} by a ${Math.abs(b) >= barLen() ? 'bar' : 'beat'}`, 1200);
       P.oneT = setTimeout(() => { P.oneT = null; P.oneTmp = null; const o = P.oneOrig || []; S.warp = S.warp.filter((m) => Math.abs(m[0]) < 0.002 || o.some((t) => Math.abs(t - m[1]) < 0.001)); buildTrack(); draw(); updateHdr(); }, 500); return; }  /* a marker the gesture added is kept only if The One sits on it */
-  function movePick(b) { P.pickUsed = true; const m = M(); if (m.pickup_time == null) return toast('No Pickup on this song: hold Pickup to set one at the playhead.'); undoMark();
-    S.edit.pickup_time = +secAt(beatAt(+m.pickup_time) + b).toFixed(4); S.dirty = true; draw(); updateHdr(); toast(`Pickup moved ${b > 0 ? 'later' : 'earlier'} by a ${Math.abs(b) >= barLen() ? 'bar' : 'beat'}`, 1200); }
   function knob(n, v) { const d = v < 64 ? v : v - 128, bl = barLen();
-    // Andy 18:26: hold The One + knob 1 = nudge it finely (off the grid); hold Pickup + knob 2 = nudge the Pickup finely. Bars/beats: hold + Page ◀▶ (Shift = beat)
+    // Andy 18:26: hold The One + knob 1 = nudge it finely (off the grid). Bars/beats: hold + Page ◀▶ (Shift = beat)
     const fine = (t, dd) => t + (Math.abs(dd) > 3 ? 0.005 : 0.001) * Math.sign(dd);
     if (P.held.one && n === 0 && S.warp) { P.oneUsed = true; const k = S.warp.findIndex((m) => Math.abs(m[0]) < 0.002); if (k < 0) return; const w = S.warp, t = fine(w[k][1], d);
       if ((k > 0 && t <= w[k - 1][1]) || (k < w.length - 1 && t >= w[k + 1][1])) return; if (!P.k6) { undoMark(); P.k6 = setTimeout(() => (P.k6 = null), 800); }
       S.warp = w.map((m, i) => (i === k ? [m[0], +t.toFixed(4)] : m)); S.edit.markers = true; S.edit.drop = +t.toFixed(4); S.dirty = true; S.sel = 'w' + k; draw(); updateHdr();
       clearTimeout(replayT); replayT = setTimeout(() => play(null, secAt(-barLen())), 250); return; }
-    if (P.held.pick && n === 1) { P.pickUsed = true; const m = M(); if (m.pickup_time == null) return toast('No Pickup on this song: hold Pickup to set one at the playhead.');
-      if (!P.k6) { undoMark(); P.k6 = setTimeout(() => (P.k6 = null), 800); } S.edit.pickup_time = +fine(+m.pickup_time, d).toFixed(4); S.dirty = true; draw(); updateHdr();
-      clearTimeout(replayT); replayT = setTimeout(() => play(null, Math.max(0, S.edit.pickup_time - 1)), 250); return; }
-    if ((P.held.one || P.held.pick) && n <= 1) return;  // nothing else on knobs 1-2 while The One / Pickup is held
+    if (P.held.one && n <= 1) return;  // nothing else on knobs 1-2 while The One is held
     if (P.held.one && n === 5) P.oneUsed = true;
     if (n === 0) return moveSel(d * bl);
     if (n === 1) return moveSel(d);
