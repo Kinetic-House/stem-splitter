@@ -7,7 +7,7 @@ function selBeat() {
   if (S.sel === 'part' && S.selPart != null) { const p = partsNow()[S.selPart]; if (p) return p.b; }  // Andy 01:29: a picked part plays from its own start
   const m = markerList().concat(clipMarks()).find((x) => x.id === S.sel); return m ? m.at : 0;
 }
-function play(tag, at) {
+function play(tag, at, loopSecs, pre) {  // pre: seconds of silence first (a count-in before the song's start)
   if (S.pv) pvStop();
   stop(); if (!S.full) return; tag = tag || S.clip; // the stem selected on the right is the one that plays
   const a = tag && tag !== 'ful' ? S.stemAudio[tag] : S.full; if (!a) return toast('That stem is still loading.');
@@ -16,9 +16,9 @@ function play(tag, at) {
   // a Fill always loops; otherwise the loop brace loops when it is on (as Live plays a looped clip)
   // a drag selection always loops playback; otherwise the loop (the selected stem's Start..End) loops when it is on
   const lr = loopRange(), sr = S.selRange && S.selRange[1] > S.selRange[0] ? S.selRange : null;
-  const L = S.sel === 'fill' && m.fill ? [m.fill[0], m.fill[1]] : sr ? [secAt(sr[0]), secAt(sr[1])] : null; // Andy 2026-12-12 06:10: playback loops only over a highlighted region (the loop button sets the clip's loop in Live)
+  const L = loopSecs ? loopSecs : S.sel === 'fill' && m.fill ? [m.fill[0], m.fill[1]] : sr ? [secAt(sr[0]), secAt(sr[1])] : null; // Andy 2026-12-12 06:10: playback loops only over a highlighted region (the loop button sets the clip's loop in Live)
   if (L) { src.loop = true; src.loopStart = L[0]; src.loopEnd = L[1]; }
-  src.start(0, t0); const c0 = actx.currentTime; S.playing = true; $('#playbtn').classList.add('on');
+  const c0 = actx.currentTime + (pre > 0 ? pre : 0); src.start(c0, t0); S.playing = true; S.playT0 = t0; S.playC0 = c0; S.playL = L;  /* the drum take reads exact times off these */ $('#playbtn').classList.add('on');
   S.followPaused = false; // Play turns Follow back on after a manual scroll (Live)
   const tick = () => { if (!S.playing) return; let t = t0 + actx.currentTime - c0; if (L && t >= L[1]) t = L[0] + ((t - L[0]) % (L[1] - L[0])); S.playBeat = beatAt(t);
     if (followOn() && !S.followPaused && !ptrDown && !creep) { const pb = S.playBeat; // ADR 0079 item 5: turn one page at the right edge, jump if off screen

@@ -32,7 +32,7 @@ DRUM_SOURCES = {
     "sorter": ("My sorter", [E.STATE / "drum-guess" / "sorter"]),
 }
 DRUM_ROWS = ("kick", "snare", "clap", "hat", "other")
-OTHER_NAMES = ("Tambourine", "Rimshot", "Shaker", "Cowbell", "Congas/bongos", "Toms", "Other")
+OTHER_NAMES = ("Tambourine", "Rimshot", "Snap", "Shaker", "Cowbell", "Congas/bongos", "Toms", "Other")
 KITS = ("Live", "Programmed", "Tight", "Roomy", "Brushes")
 FEELS = ("Straight", "Swung", "Shuffle", "Half-time", "Triplet feel", "Four on the floor", "Breakbeat", "Latin")
 STEPS = ("start", "drums", "parts", "loops")
@@ -162,6 +162,10 @@ def save_groove(rel: str, g: dict) -> dict:
            "kit": g.get("kit") if g.get("kit") in KITS else None,
            "feel": [f for f in (g.get("feel") or []) if f in FEELS][:3],
            "note": (g.get("note") or "").strip()[:300] or None, "by": "andy", "at": round(time.time())}
+    taps = g.get("taps")  # Andy 07:09 Dec 15: his real early/late timing from a played-in take, kept for learning
+    if isinstance(taps, list):
+        out["taps"] = [[str(t[0]), round(float(t[1]), 3)] for t in taps[:400]
+                       if isinstance(t, (list, tuple)) and len(t) == 2 and t[0] in DRUM_ROWS]
     gr = g.get("guess_rows")  # the starting guess as it was, so the score can say how close the app got
     if isinstance(gr, dict):
         out["guess_rows"] = {r: [str(b)[:16] for b in (gr.get(r) or [])][:2] for r in DRUM_ROWS}

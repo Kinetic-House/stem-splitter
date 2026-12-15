@@ -288,7 +288,8 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 .stepc{justify-self:start!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#bbb;font-size:12px}.stepc.tr{color:#ffa529}.stepc.bad{color:#ff8a7a}
 /* Andy 03:43: Loops and Fills bars under the waveform */
 #wavewrap>#ruler{order:0}#wavewrap>#partsband{order:1}#wavewrap>#clipm{order:2}#wavewrap>#cv{order:3}#wavewrap>#loopband{order:5;border-top:1px solid #111}#wavewrap>#fillband{order:6}
-#wavewrap>#drumrows{order:4}
+#wavewrap>#drumrows{order:4;position:absolute;left:0;right:0;z-index:15;background:rgba(24,24,24,.86);border-top:1px solid #111;box-shadow:0 -4px 12px rgba(0,0,0,.4);animation:drumup .16s ease-out}@keyframes drumup{from{transform:translateY(30%);opacity:0}to{transform:none;opacity:1}}
+#drumrows .dstat{height:20px;font:600 12px/20px system-ui;padding:0 8px;color:#bbb;border-bottom:1px solid #2c2c2c}#drumrows .dstat.rec{color:#fff;background:#7a2b2b}#drumrows .dstat.prac{color:#111;background:#ffa529}#drumrows .dstat.cnt{color:#111;background:#d6d6d6}
 .plearn .trhead{flex-wrap:wrap}.plearn .trhead .tb{margin-left:0!important}
 /* stem headers (Andy 2026-12-15 03:49): roomy, the waveform's height; settings behind the header button */
 #stemhd>div[data-b=warplane]{background:#2a2a2a;color:#777}
