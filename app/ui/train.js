@@ -328,7 +328,8 @@ function tTakeLoop() { const tk = S.ttake; if (!tk) return; if (!S.playing || S.
   const now = tTakeNow(), p = Math.min(now.pass, 2);
   if (p !== tk.pass) { tk.pass = p;
     if (p === 1) { undoGroove(); for (const [r] of DROWS()) S.tgroove.rows[r] = ['0'.repeat(16), '0'.repeat(16)]; for (const t of tk.early || []) tPut(t[0], t[1]); }
-    if (p === 2) { S.tgroove.taps = tk.taps.map(([r, b]) => [r, +b.toFixed(3)]); S.tgDirty = true; S.tgAuto = null; DROWS().forEach(([r]) => ttick(r)); ttick('hear'); toast(tk.taps.length ? `Take kept: ${tk.taps.length} hits. R for a new take.` : 'Nothing played in that take. R to try again.', 2200); }
+    if (p === 2 && !tk.taps.length) { if (S.tgUndo && S.tgUndo.length) S.tgroove = JSON.parse(S.tgUndo.pop()); toast('Nothing played in that take, so your rows are unchanged. R to try again.', 2400); }  /* installer 07:25: an empty take saves nothing */
+    else if (p === 2) { S.tgroove.taps = tk.taps.map(([r, b]) => [r, +b.toFixed(3)]); S.tgDirty = true; S.tgAuto = null; DROWS().forEach(([r]) => ttick(r)); ttick('hear'); toast(tk.taps.length ? `Take kept: ${tk.taps.length} hits. R for a new take.` : 'Nothing played in that take. R to try again.', 2200); }
     renderDrums(); }
   if (p === 2) { S.ttake = Object.assign(tk, { done: true }); }
   S.ttakeRaf = requestAnimationFrame(tTakeLoop); }

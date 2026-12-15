@@ -36,13 +36,13 @@ These are the same on the app's parts, loops and fills bands, the Pads pane and 
 
 | part | colour | | part | colour |
 |---|---|---|---|---|
-| Intro | `#ffffff` | | Breakdown | `#c8a0ff` (lavender; brown can't show on an LED) |
-| Verse | `#00b4ff` | | Build-up | `#a0ff00` |
-| Pre | `#d066ff` | | Outro | `#a0a0a0` |
-| Chorus | `#ff0080` | | Groove A | `#00e0b0` |
-| Post-chorus | `#ff70c0` | | Groove B | `#00c8b4` |
-| Bridge | `#ff7000` | | Groove C | `#46a2b8` |
-| Instrumental | `#9580ff` | | | |
+| Intro | `#ffffff` | | Break | `#7a7a7a` (grey; brown can't show on an LED) |
+| Verse | `#00d5ff` | | Build-up | `#a0ff00` |
+| Pre | `#8f66ff` | | Outro | `#a0a0a0` |
+| Chorus | `#ff1fa0` | | Groove A | `#00e0b0` |
+| Post-chorus | `#ff8c00` | | Groove B | `#00c8b4` |
+| Bridge | `#00e0a8` | | Groove C | `#46a2b8` |
+| Instrumental | `#d8b8ff` | | | |
 
 Compared with today's `PARTC`, these parts changed:
 - Pre, Instrumental, Outro, Groove B and Groove C are lighter, so black text reads on them.

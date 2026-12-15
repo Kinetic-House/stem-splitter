@@ -236,7 +236,10 @@ function buildTrack() {
   $('#partsband').addEventListener('contextmenu', (e) => { e.preventDefault(); const at = xToBeat(e.clientX, $('#partsband')); showCtx(partMenuItems(at).filter((x, j, a) => x || (j && a[j - 1])), e); });
   $('#partsband').addEventListener('click', (e) => { const sc = e.target.closest('.si[data-st]'); if (sc && Date.now() - (S.ptDragAt || 0) < 300) return; if (sc) { e.stopPropagation(); return toggleStemStart(sc.dataset.st, sc.dataset.pl); } const lc = S.ptLastClick, now = Date.now(); S.ptLastClick = { t: now, x: e.clientX };  // the first click re-renders the band, so Chrome never sends dblclick: count it here
     if (lc && now - lc.t < 400 && Math.abs(e.clientX - lc.x) < 6 && now - (S.ptDragAt || 0) > 400) { S.ptLastClick = null; return onPartsDbl(e); }
-    const el = e.target.closest('.pt'); if (!el || Date.now() - (S.ptDragAt || 0) < 300) return; const p = partsNow()[+el.dataset.pi]; if (!p) return; S.sel = 'part'; S.selPart = +el.dataset.pi; S.cursor = p.b; if (S.playing) toast(`Next play starts at ${partLabels(partsNow())[+el.dataset.pi] || 'this part'}`, 900);  /* Andy 01:22 Dec 15: while playing, a click only picks the part; playback carries on and the next Play starts there */ draw(); updateHdr(); });
+    const el = e.target.closest('.pt'); if (!el || Date.now() - (S.ptDragAt || 0) < 300) return; const p = partsNow()[+el.dataset.pi]; if (!p) return;
+    if (e.target.closest('.pt>b')) { const ps = partsNow(), i = +el.dataset.pi, sb = soundBeats(), end = i + 1 < ps.length ? ps[i + 1].b : sb ? sb[3] : p.b + barLen() * 8;  // Andy 07:27 Dec 15: clicking a part's name selects the whole part and puts the playhead on its start
+      S.sel = 'part'; S.selPart = i; S.selRange = [p.b, end]; S.cursor = p.b; if (S.playing) play(null, secAt(p.b)); draw(); updateHdr(); return; }
+    S.sel = 'part'; S.selPart = +el.dataset.pi; S.cursor = p.b; if (S.playing) toast(`Next play starts at ${partLabels(partsNow())[+el.dataset.pi] || 'this part'}`, 900);  /* Andy 01:22 Dec 15: while playing, a click only picks the part; playback carries on and the next Play starts there */ draw(); updateHdr(); });
   $('#partsband').addEventListener('pointerdown', onPartsDown); $('#partsband').addEventListener('pointermove', onPartsHover);
   $('#ruler').addEventListener('pointerdown', (e) => {
     const ru = $('#ruler'), r0 = ru.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY, p0 = S.p0, sp0 = S.span, f = (x0 - r0.left) / r0.width, anchor = p0 + f * sp0; let moved = false;
@@ -398,6 +401,9 @@ async function onSongbar(e) {
 function followOn() { return true; } // Andy 03:41: Follow is always on, no button // Live 12's Follow, on by default, remembered app-wide (ADR 0079)
 /* Andy 01:14 Dec 15 (everywhere): zooming out stops at the sound (first to last sound, a hair of margin), and the view can't scroll past it */
 function soundBeats() { if (!S.full) return null; const sp = soundSpan() || [0, S.full.dur]; let a = beatAt(sp[0]), z = beatAt(sp[1]); if (!(z > a)) { a = beatAt(0); z = beatAt(S.full.dur); } if (!(z > a)) return null; const m = Math.max(0.25, (z - a) * 0.01); return [a - m, z + m, a, z]; }
+/* Andy 07:02 "zoomed out to 16-bar counting": a whole song fully zoomed out only counts every 4 bars, so the far look also
+   comes on when the whole song is on screen (installer check 07:25) */
+function viewFar(W) { const sb = soundBeats(); return rulerStep(W) >= barLen() * 16 || !!(sb && S.span >= (sb[1] - sb[0]) * 0.98); }
 function clampView() { const sb = soundBeats(); if (!sb || !(S.span > 0)) return; const full = sb[1] - sb[0]; if (S.span >= full) { S.span = full; S.p0 = sb[0]; } else S.p0 = Math.max(sb[0], Math.min(sb[1] - S.span, S.p0)); }
 function zoomTo(p0, span) { S.span = Math.max(0.125, Math.min(4000, span)); S.p0 = p0; draw(); }  /* draw() runs clampView */
 // ADR 0079 (Andy, Magic Mouse): calm scrolling. Slower by default (App-wide > Scroll speed), tiny wobbles ignored,
@@ -1104,7 +1110,7 @@ function draw() {
         const tw = g.measureText(txt).width + 8, lx = x + 4 + tw > W ? x - 4 - tw : x + 4;
         g.fillStyle = 'rgba(20,20,20,.85)'; g.beginPath(); g.roundRect(lx, WARP_LANE + 22, tw, 14, 3); g.fill();  /* below the part name tags (they overlapped) */
         g.fillStyle = S.playing ? '#ffffff' : '#e6e6e6'; g.fillText(txt, lx + 4, WARP_LANE + 32); } }
-    const farOut = rulerStep(W) >= barLen() * 16;  // Andy 07:02: zoomed out that far, plain warp tabs hide (The One / Intro flags stay)
+    const farOut = viewFar(W);  // Andy 07:02: zoomed out that far, plain warp tabs hide (The One / Intro flags stay)
     (S.warp || []).forEach((mk, k) => { const dr = S.drag111 && S.sel === 'w' + k; if (farOut && !markLabel(k) && S.sel !== 'w' + k) return; const x = dr ? beatToX(beatAt(S.drag111.t), W) : beatToX(mk[0], W); if (x < -8 || x > W + 8) return; const on = S.sel === 'w' + k;
       if (dr) { g.fillStyle = '#111'; g.fillRect(Math.round(x), WARP_LANE, 1, H - WARP_LANE); } // ADR 0082 item 2: The One flag itself moves while dragged
       const hv = S.hoverWarp === k || S.dragWarpK === k, lab = markLabel(k) === 'section' ? null : markLabel(k);  /* Andy 06:41: the Next part flag is hidden (a plain warp tab; the grid still pins to that part) */ g.fillStyle = LABC[lab] || (hv ? '#ffc27a' : '#f5a142'); g.strokeStyle = on || hv ? (markLabel(k) === 'drop' && !hv ? '#ffffff' : '#fff') : '#1a1a1a'; g.lineWidth = on || hv ? 1.5 : 1;
