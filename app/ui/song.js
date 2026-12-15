@@ -1048,7 +1048,7 @@ function draw() {
     const detail = (secAt(S.p0 + S.span) - secAt(S.p0)) * a.sr / W < 24;
     if (detail) { g.beginPath(); for (let x = 0; x < W; x++) { const t = secAt(S.p0 + x * bpp), i = Math.floor(t * a.sr); const v = i >= 0 && i < a.n ? a.data[0][i] : 0; const yy = y0 + h / 2 - v * h / 2; x ? g.lineTo(x, yy) : g.moveTo(x, yy); } g.stroke(); }
     else for (let x = 0; x < W; x++) {
-      const t0 = secAt(S.p0 + x * bpp), t1 = secAt(S.p0 + (x + 1) * bpp); let i0 = Math.max(0, Math.floor(t0 * a.sr / a.B)), i1 = Math.min(a.mn.length, Math.ceil(t1 * a.sr / a.B));
+      const t0 = secAt(S.p0 + x * bpp), t1 = secAt(S.p0 + (x + 1) * bpp); if (t1 <= 0 || t0 * a.sr >= a.n) continue;  /* Andy 06:47: nothing before the file's start or after its end (was a solid block) */ let i0 = Math.max(0, Math.floor(t0 * a.sr / a.B)), i1 = Math.min(a.mn.length, Math.ceil(t1 * a.sr / a.B));
       if (i1 <= i0) { if (i0 >= a.mn.length) continue; i1 = i0 + 1; }
       let lo = 1, hi = -1; for (let i = i0; i < i1; i++) { if (a.mn[i] < lo) lo = a.mn[i]; if (a.mx[i] > hi) hi = a.mx[i]; }
       if (half) { const pk = Math.max(Math.abs(lo), Math.abs(hi)); g.fillRect(x, y0 + h - pk * h, 1, Math.max(1, pk * h)); }  /* one-sided: peaks grow up from the bottom */
