@@ -253,6 +253,8 @@ class H(BaseHTTPRequestHandler):
                     self._json(train.add(body.get("rels") or [], bool(body.get("on", True)), body.get("why"), body.get("steps")))
                 elif act == "groove":
                     self._json(train.save_groove(body["rel"], body.get("groove") or {}))
+                elif act == "skip":  # Learn on rails: Skip asks why (ADR 0093)
+                    self._json(train.skip(body["rel"], body.get("why") or "later", body.get("note")))
                 elif act == "nodrums":
                     self._json(train.no_drums(body["rel"], bool(body.get("on", True))))
                 elif act == "import":

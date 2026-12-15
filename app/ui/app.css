@@ -486,3 +486,25 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 #fhead{flex:0 0 auto;padding:8px 10px 0}#ffoot{flex:0 0 auto;padding:0 10px}#ffoot .pfoot{position:static}
 #lcorner.proc #fhead,#lcorner.proc #ffoot,#lcorner.fold #fhead,#lcorner.fold #ffoot{display:none}
 #tree .frow{display:flex;align-items:center;gap:6px;width:100%}#tree .frow .fcnt{margin-left:auto;font-size:11px;color:#888;white-space:nowrap;padding-right:8px}#tree .frow.cur .fcnt{color:#ffa529}
+
+/* Learn on rails (ADR 0093): focus mode, one question at a time, Skip asks why, the score check every 10 songs */
+body.rails #tray, body.rails #lib{opacity:.35;pointer-events:none;transition:opacity .2s}
+body.rails #lstrip .lsi:not([data-pstep="answer"]):not([data-corner="process"]){opacity:.3}
+body.rails #sbmid > :not(#tqbar):not(.rlon):not(.rlup){opacity:.3}
+body.rails #sbmid .rlon{opacity:1;outline:1px solid #ffa529;outline-offset:1px;border-radius:4px}
+#tqbar .rlq{display:inline-flex;align-items:center;gap:8px}
+#tqbar .rlc{font-size:11px;color:#999;border:1px solid #555;border-radius:9px;padding:0 6px;line-height:16px}
+#tqbar .rlh{font-size:11px;color:#9a9a9a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}
+#tqbar .rlkey{background:#2a2a2a;color:#ddd;border:1px solid #555;border-radius:4px;padding:1px 8px;margin-left:4px;font-size:12px;cursor:pointer}
+#tqbar .rlkey.on{background:#ffa529;color:#111;border-color:#ffa529}
+#tqbar .rlskip{background:transparent;color:#bbb}
+#rlskipm{position:fixed;z-index:60;background:#262626;border:1px solid #555;border-radius:6px;box-shadow:0 6px 20px rgba(0,0,0,.5);display:flex;flex-direction:column;min-width:230px;padding:4px}
+#rlskipm button{background:none;border:0;color:#eee;text-align:left;padding:6px 10px;border-radius:4px;font-size:13px;cursor:pointer;display:flex;flex-direction:column}
+#rlskipm button small{color:#999;font-size:11px}
+#rlskipm button:hover,#rlskipm button.on{background:#3a3a3a}
+#rlpause{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center}
+#rlpause .rlpb{background:#262626;border:1px solid #555;border-radius:8px;padding:18px 22px;min-width:320px;color:#eee}
+#rlpause .rlpt{font-size:18px;margin-bottom:8px}
+#rlpause .rlps{font-size:13px;color:#ccc;margin-bottom:14px;line-height:1.6}
+#rlpause .rlsc b{color:#fff}
+#rlpause .rlpbtn{display:flex;gap:8px;justify-content:flex-end}

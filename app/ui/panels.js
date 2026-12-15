@@ -151,7 +151,10 @@ function renderSettings() {
       <label>Scroll speed${sel('scrollSpeed', ['Slow', 'Medium', 'Fast'], s.scrollSpeed || 'Slow')}</label><p>How far a swipe on the mouse or trackpad slides the waveform. Slow is about a third of the old speed (Magic Mouse).</p>
       <label>Songs at once${sel('parallel', ['1', '2', '3', '4'], String(s.parallel || 2))}</label><p>How many songs the batch listens to side by side (beats, The One, parts, key). More is faster but each needs about 1.5 GB; the app waits when the Mac runs short of memory. On the 16 GB Mac with Live open, 2 is the safe pick. 1 = one at a time.</p>
       <label>Split as songs land${sel('streamSplit', ['On', 'Off'], s.streamSplit === true || s.streamSplit === 'On' ? 'On' : 'Off')}</label><p>On: one cloud run for the whole batch. Each song is uploaded and split as soon as it passes Check (WAVs go up packed as FLAC, same sound), and its listening starts as soon as its stems are back. Off: songs go up in groups of 20.</p>
-      <label>Keep finished songs${sel('keepDone', ['On', 'Off'], s.keepDone || 'On')}</label><p>On: Start skips songs that already have stems and a warp. Off: Start runs them again from the grid. Their old warp is deleted (no backup) and their The One is cleared.</p></div>
+      <label>Keep finished songs${sel('keepDone', ['On', 'Off'], s.keepDone || 'On')}</label><p>On: Start skips songs that already have stems and a warp. Off: Start runs them again from the grid. Their old warp is deleted (no backup) and their The One is cleared.</p>
+      <h4>Learn</h4>
+      <label>→ skips to likely changes${sel('railsSkip', ['On', 'Off'], s.railsSkip || 'On')}</label><p>While you tap the parts in, → jumps to 2 bars before the next spot where the app thinks the song changes. Off: → does nothing and you hear the whole song.</p>
+      <label>Show likely-change marks${sel('railsTicks', ['Off', 'On'], s.railsTicks || 'Off')}</label><p>Small orange ticks where the app thinks the song changes, while you tap the parts in. Off by default so the app's guesses don't sway your taps.</p></div>
   </div>`;
   // help lines become an ⓘ on their setting (hover to read), so the panel shows only the settings (Andy 2026-12-12)
   $('#settings').querySelectorAll('.card p:not(.keep)').forEach((p) => {

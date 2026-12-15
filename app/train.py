@@ -188,6 +188,40 @@ def save_groove(rel: str, g: dict) -> dict:
     return {"groove": out, "tags": tags}
 
 
+SKIP_WHY = ("later", "bad", "nobeat", "flag")
+
+
+def skip(rel: str, why: str, note: str | None = None) -> dict:
+    """Learn on rails (Andy 2026-12-15 10:05, ADR 0093): Skip asks why.
+    later  = Not now: the song goes to the end of the Learn list (skipped_at orders it last).
+    bad    = Bad file: the song moves to Problems as a damaged file (Start never re-runs a damaged file).
+    nobeat = No beat: the same as picking No beat in the feel menu (every clip starts at the first sound).
+    flag   = not a skip: a note on the song's row (say tapped tempo far from every choice); the song stays."""
+    if why not in SKIP_WHY:
+        raise ValueError("why is " + ", ".join(SKIP_WHY))
+    out: dict = {}
+    if why == "bad":
+        x = next((t for t in E.tray() if t.get("rel") == rel), None)
+        E.tray_update(rel, st="failed", st_before=(x or {}).get("st"),
+                      flags=["damaged file? Andy marked it a bad file in Learn"] + list((x or {}).get("flags") or []))
+    elif why == "nobeat":
+        out["song"] = E.set_nobeat(rel)
+    with _LOCK:
+        d = _read()
+        x = _rec(d, rel)
+        if why == "later":
+            x["skipped_at"] = time.time()
+        elif why == "flag":
+            x["why"] = str(note or "check this song")[:80]
+        else:
+            x["skipped"] = why
+            x.pop("skipped_at", None)
+        x["at"] = time.time()
+        _write(d)
+        out["rec"] = x
+    return out
+
+
 def no_drums(rel: str, on: bool = True) -> dict:
     """No drums in this song: the Drums step is skipped (and the tag says so)."""
     song = E.rel_to_path(rel)

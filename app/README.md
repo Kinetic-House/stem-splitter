@@ -31,6 +31,11 @@ Process holds the steps for the open folder. Clicking a step sorts its songs to 
    plus Confirm all for the songs the app is sure of. **Confirm** (the padlock, or Cmd+Enter) saves exactly what you see.
    The one learner refits on your confirmed songs and only switches when the scoreboard goes up on songs it did not
    learn from (ADR 0089, 0091). Learning and the Scoreboard sit at the bottom of the panel.
+   **On rails (ADR 0093):** while Learn is open only the current song opens, one question at a time, each looping 2 bars
+   either side of its spot. Enter = yes, Shift+Enter = back, Esc leaves (the lightbulb comes back to the same question).
+   Start asks The One, tempo + feel (1 Straight, 2 Shuffle, 3 Triplet, T taps), the Intro (` taps it) and the key when
+   unsure. Parts is one play-through from The One: 2-8 tap parts, F a fill, D where the click drifts, → skips ahead,
+   Enter ends it; then each tap loops for a check (a number renames). Skip asks why (Not now, Bad file, No beat).
 3. **Export.** All the Live settings (clip starts, launch, quantize, levels, fills, name preview), saved per folder.
    Export renames the finished songs' stems (with their .asd) using the Names settings, adds `(ful)` to the full song,
    and writes Live tags with Live closed. The export guard in `app/export.py` refuses an empty or whole-drive list on
