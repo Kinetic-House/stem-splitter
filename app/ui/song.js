@@ -135,7 +135,7 @@ async function openSong(rel, keepView, force) {
     pruneAudio([rel, ...info.stems.map((st) => st.rel)]);
     S.warp = info.warp && info.warp.markers ? info.warp.markers.map((m) => [m[0], m[1]]) : null;
     S.sel = 'drop';
-    if (!keepView) { S.p0 = -8; S.span = 40; }
+    if (!keepView) { S.p0 = -8; S.span = 40; } S.lastPlayed = null;
     buildTrack(); draw(); showLock(); loadQ(rel).then(() => reviewStart(rel, true));
     if (S.warp) api('/api/song/parts', { rel }).then((r) => { if (S.song !== rel || S.info !== info || S.version) return; info.mark = Object.assign(info.mark || {}, { parts: r.parts }); draw(); }).catch(() => {});  // Andy 18:26: parts, names as a guess
     Promise.allSettled(info.stems.map((st) => decode(st.rel).then((a) => { if (S.song === rel) { S.stemAudio[st.tag] = a; draw(); } }))).then(() => preloadNext(rel));
@@ -799,11 +799,21 @@ function set111(k, light) {  // light: no stem-column rebuild (the Push knob ste
   let d = S.warp[k][0]; if (!d) return;
   // a new 1 within ~0.05 beat of the old grid's beat shifts everything by whole beats, so the old markers stay on whole beats (Dark and Lovely, 2026-12-13)
   if (Math.abs(d - Math.round(d)) < 0.05) d = Math.round(d);
-  S.warp = S.warp.map((m, i) => [i === k ? 0 : Math.round((m[0] - d) * 1000) / 1000, m[1]]); S.edit.markers = true; S.edit.drop = S.warp[k][1]; S.dirty = true;
-  // Starts, Ends and the loop keep their audio position (as in Live): only their beat numbers change
+  renumberFrom(d, k); S.edit.markers = true; S.edit.drop = S.warp[k][1]; S.dirty = true;
+  S.sel = 'w' + k; if (!light) buildTrack(); draw();
+}
+/* The One moves to what was beat d: every beat number shifts by d, but nothing moves in the audio (as in Live).
+   Andy 01:27 Dec 15: parts, loops, the Section and loop1/loop2 keep their place too (they used to slide with The One). */
+function renumberFrom(d, k) {
+  if (!d || !S.warp) return; const r3 = (x) => Math.round((x - d) * 1000) / 1000;
+  S.warp = S.warp.map((m, i) => [i === k ? 0 : r3(m[0]), m[1]]);
   const mm = M(), sh = (o) => Object.fromEntries(Object.entries(o || {}).map(([t, b]) => [t, b - d]));
-  if (mm.starts) { S.edit.starts = sh(mm.starts); delete S.edit.starts.ful; } // Live moves the Start to the new One if (mm.ends) S.edit.ends = sh(mm.ends); if (mm.loop) S.edit.loop = [mm.loop[0] - d, mm.loop[1] - d];
-  S.p0 -= d; S.sel = 'w' + k; if (!light) buildTrack(); draw(); 
+  if (mm.starts) { S.edit.starts = sh(mm.starts); delete S.edit.starts.ful; } /* Live moves the Start to the new One */ if (mm.ends) S.edit.ends = sh(mm.ends); if (mm.loop) S.edit.loop = [mm.loop[0] - d, mm.loop[1] - d];
+  if ((mm.parts || []).length) S.edit.parts = mm.parts.map((q) => ({ ...q, b: r3(q.b) }));
+  if ((mm.loops || []).length) S.edit.loops = mm.loops.map((q) => ({ ...q, b: r3(q.b) }));
+  if (mm.section && mm.section[0] != null) S.edit.section = [r3(+mm.section[0]), mm.section[1]];
+  for (const id of ['secA', 'secB']) if (Array.isArray(mm[id]) && mm[id].length === 2) S.edit[id] = [r3(mm[id][0]), r3(mm[id][1])];
+  S.p0 -= d; if (S.cursor != null) S.cursor = r3(S.cursor); if (S.lastPlayed != null) S.lastPlayed = r3(S.lastPlayed); if (S.selRange) S.selRange = [r3(S.selRange[0]), r3(S.selRange[1])];
 }
 // Warp From Here (Straight) / Warp N BPM From Here: one tempo from this marker to the end
 // Warp From Here: re-warp right of this marker from the detected beats, one marker per bar (as Live's auto-warp)
@@ -998,7 +1008,7 @@ function draw() {
     if (S.cursor != null) { const x = Math.round(beatToX(S.cursor, W)) + .5; g.strokeStyle = '#d6d6d6'; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(x, 6); g.lineTo(x, H); g.stroke(); g.setLineDash([]); }  // play-from line: thin dashed light grey
     if (S.playing && S.playBeat != null) { const x = Math.round(beatToX(S.playBeat, W)); g.fillStyle = '#ffffff'; g.fillRect(x - 1, 6, 2, H - 6); }
     { // Andy 2026-12-12 07:03: a bar.beat.sixteenth readout on the playhead (the play point when stopped), as in Live
-      const pb = S.playing && S.playBeat != null ? S.playBeat : S.cursor;
+      const pb = S.playing && S.playBeat != null ? S.playBeat : (S.lastPlayed ?? S.cursor);  /* Andy 01:27 Dec 15: stopped = where it last played */
       if (pb != null && S.warp) { const x = Math.round(beatToX(pb, W)), txt = fmtBeat(pb); g.font = '10px ui-monospace, Menlo, monospace';
         const tw = g.measureText(txt).width + 8, lx = x + 4 + tw > W ? x - 4 - tw : x + 4;
         g.fillStyle = 'rgba(20,20,20,.85)'; g.beginPath(); g.roundRect(lx, 27, tw, 14, 3); g.fill();
