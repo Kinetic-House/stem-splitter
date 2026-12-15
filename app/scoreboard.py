@@ -607,11 +607,24 @@ def save(board: dict) -> Path:
     return f
 
 
+_LATEST: dict = {"key": None, "b": None}
+
+
 def latest() -> dict | None:
+    """The last saved board. Kept in memory until the file changes: the questions list asks once per song and topic
+    (~9,000 times), and parsing the 260 KB file each time made the page take ~30 s to load (Dec 15). Read-only."""
+    f = DIR / "latest.json"
     try:
-        return json.loads((DIR / "latest.json").read_text())
-    except Exception:  # noqa: BLE001
+        st = f.stat()
+    except OSError:
         return None
+    key = (st.st_mtime_ns, st.st_size)
+    if _LATEST["key"] != key:
+        try:
+            _LATEST.update(b=json.loads(f.read_text()), key=key)
+        except Exception:  # noqa: BLE001
+            return None
+    return _LATEST["b"]
 
 
 def running() -> dict | None:
