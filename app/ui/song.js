@@ -142,7 +142,7 @@ async function openSong(rel, keepView, force) {
     api('/api/song?rel=' + encodeURIComponent(rel)).then((i2) => { if (S.song !== rel || S.info !== info) return;
       for (const k of ['beats', 'downs', 'suggested', 'tempo_note', 'beats_error']) if (i2[k] !== undefined) info[k] = i2[k];
       if (pvInfo[rel] && i2.beats) pvFromBeats(pvInfo[rel], i2); draw(); }).catch(() => {});
-  } catch (x) { pvlvPark(); $('#track').classList.remove('loading'); $('#track').innerHTML = `<div class="empty">Couldn't open this song: ${esc(x.message)}</div>`; }
+  } catch (x) { pvlvPark(); $('#trhold').append(TR_A, TR_B); $('#track').classList.remove('loading'); $('#track').innerHTML = `<div class="empty">Couldn't open this song: ${esc(x.message)}</div>`; }
   $('#title').textContent = (S.info && S.info.name) || 'Stem app';
 }
 // beat <-> seconds: the full song's warp map when there is one, otherwise Beat This counted from the Drop
@@ -1001,19 +1001,19 @@ function wfItems() { const out = [], m = M();
 function wfSet(x, b) { b = Math.round(b * 1000) / 1000; if (Math.abs(b - x.b) < 1e-4) return false;
   if (x.k === 'parts') { if (!S.edit.parts) { S.edit.parts = ((S.info.mark && S.info.mark.parts) || []).map((p) => Object.assign({}, p)); S.edit.parts_follow = true; } S.edit.parts[x.i].b = b; }
   else if (x.k === 'loops') { if (!S.edit.loops) S.edit.loops = ((S.info.mark && S.info.mark.loops) || []).map((l) => Object.assign({}, l)); S.edit.loops[x.i].b = b; }
-  else if (x.k === 'secA' || x.k === 'secB') { if (!S.edit[x.k]) S.edit[x.k] = M()[x.k].slice(); S.edit[x.k][x.i] = b; }
+  else if (x.k === 'secA' || x.k === 'secB') { if (!S.edit[x.k]) { if (!Array.isArray(M()[x.k])) return false; S.edit[x.k] = M()[x.k].slice(); } S.edit[x.k][x.i] = b; }
   else if (x.k === 'gparts') S.tg.marks.parts[x.i].b = b;
-  else { const k = x.k.slice(1); S.pred[k] = S.pred[k].slice(); S.pred[k][x.i] = b; }
+  else { const k = x.k.slice(1); if (!S.pred || !Array.isArray(S.pred[k])) return false; S.pred[k] = S.pred[k].slice(); S.pred[k][x.i] = b; }  // a new song's guesses may lack it
   x.b = b; return true; }
 function warpFollow() {
   if (!S.info || !S.warp || S.version) { S.wf = null; return; }
   const sig = JSON.stringify(S.warp), f = S.wf;
-  if (f && f.song === S.song && f.edit === S.edit && f.sig !== sig && !S.wfSkip && !isLocked()) {
+  if (f && f.song === S.song && f.edit === S.edit && f.pred === S.pred && f.info === S.info && f.sig !== sig && !S.wfSkip && !isLocked()) {  // a song switch (new guesses) never moves the old song's items
     S.wfMoved = S.wfMoved || new Set();
     for (const x of f.items) { const nb = beatAt(x.t); if (wfSet(x, nb)) S.wfMoved.add(x.k + ':' + x.i); }
     if (S.edit.parts) S.edit.parts.sort((a, c) => a.b - c.b);
   }
-  S.wfSkip = false; S.wf = { song: S.song, edit: S.edit, sig, tf: !!S.tfOrig, items: wfItems() };
+  S.wfSkip = false; S.wf = { song: S.song, edit: S.edit, pred: S.pred, info: S.info, sig, tf: !!S.tfOrig, items: wfItems() };
 }
 function warpSnap() { const mv = S.wfMoved; S.wfMoved = null; if (!mv || !mv.size || !S.info || !S.warp) return false; let n = 0;
   for (const x of wfItems()) if (mv.has(x.k + ':' + x.i) && wfSet(x, x.k === 'parts' && (partsNow()[x.i] || {}).name === 'Intro' ? Math.round(x.b * 2) / 2 : Math.round(x.b))) n++;  // the Intro may sit on an &
