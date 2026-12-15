@@ -81,7 +81,7 @@ function nameExample(s) {
 // ---------- Beat finder: tunable numbers, scored live against the songs Andy teaches it with ----------
 const TUNE_LABELS = { drop: ['The One', { kick: 'Kick', bass: 'Bass', other: 'Keys, guitars, horns', drm: 'Whole kit', dens: 'Whole band' }],
   intro: ['Groove intro', { sim: 'Sounds like the groove', run: 'Lasts at least', loud: 'Loud enough', spread: 'Tempo steady within' }],
-  start: ['Clip Starts + Pickup', { drm: 'Drums level dB', ton: 'Tonal level dB', vox: 'Vocal level dB', pickup: 'Pickup from beat' }],
+  start: ['Clip Starts', { drm: 'Drums level dB', ton: 'Tonal level dB', vox: 'Vocal level dB' }],
   fill: ['Drum fill', { on: 'Find drum fills', ratio: 'Fill is busier than a normal bar by', shortest: 'Fill is at least', longest: 'Fill is at most' }] };
 const TUNE_HINTS = { drop: 'Where the whole band kicks in, not the vocals. Each part must be at least this loud compared with the main groove. If Ones land too early (on a build or a fill), turn these up; if they land too late, turn them down.',
   intro: 'An intro that already grooves before The One (a drum break, a bass riff) gets an Intro marker. Turn these up for fewer Intros.',
@@ -144,7 +144,7 @@ function renderSettings() {
       ${['ful', 'drm', 'ton', 'vox', 'fill'].map((t) => `<label><span>Launch <b style="color:${(TXTC[t] || TAGC[t] || COLORS[t])}">(${t})</b></span>${psel('settings.launch.' + t, LAUNCH, (ps.launch || {})[t] || (t === 'fill' ? 'Gate' : 'Trigger'))}</label>`).join('')}
       <label>Quantize${psel('settings.quant', QUANT, ps.quant || 'Global')}</label>
     </div>
-    <div class="card" data-sec="pickup"><h3>Pickup</h3>
+    <div class="card" data-sec="pickup"${PICKUP ? "" : " style=\"display:none\""}><h3>Pickup</h3>
       <h4>Pickup</h4>
       <p>A lead-in before the 1: a drum pickup, a "Yeah!", a horn stab.</p>
       <p>The app finds it: a first sound on the &amp; of 3, beat 4 or the &amp; of 4 gets a Pickup marker there. Drag it if it's wrong.</p>
