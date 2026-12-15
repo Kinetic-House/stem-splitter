@@ -9,8 +9,9 @@ button{font:inherit;cursor:pointer}
 #app{display:grid;grid-template-columns:290px 1fr;height:100%}
 aside{background:#2b2b2b;border-right:1px solid #111;overflow:auto;padding:12px 0}
 .cap{font-size:11px;color:#a3a3a3;text-transform:uppercase;letter-spacing:.06em;padding:0 14px 8px}
-.song{display:grid;grid-template-columns:18px 1fr auto;gap:6px;align-items:center;width:100%;border:0;border-left:3px solid transparent;background:transparent;color:#e6e6e6;text-align:left;padding:9px 12px 9px 11px}
+.song{display:grid;grid-template-columns:18px 1fr auto auto;gap:6px;align-items:center;width:100%;border:0;border-left:3px solid transparent;background:transparent;color:#e6e6e6;text-align:left;padding:9px 12px 9px 11px}
 .song:hover{background:#333}.song.cur{background:#3a3a3a;border-left-color:#ff2b2b}
+.song .tr{font-size:12px;font-weight:600;margin-left:6px;min-width:34px;text-align:right}
 .song .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.song.done .tk{color:#7fbf7f}.song.done .nm{color:#999}
 main{padding:18px 26px;overflow:auto;display:flex;flex-direction:column;gap:14px}
 #top{display:flex;align-items:center;gap:14px}
@@ -43,7 +44,7 @@ main{padding:18px 26px;overflow:auto;display:flex;flex-direction:column;gap:14px
 #menu button{border:0;background:transparent;color:#eee;text-align:left;padding:8px 16px;border-radius:4px;font-size:15px}#menu button:hover{background:#444}
 </style></head><body>
 <div id="app">
-<aside><div class="cap">Songs</div><div id="songs"></div></aside>
+<aside><div class="cap" style="display:flex;justify-content:space-between"><span>Songs (most work first)</span><span title="How much of your groove my starting guess already gets right">Trained</span></div><div id="songs"></div></aside>
 <main>
  <div id="top"><span id="prog"></span><div id="pbar"><div id="pfill"></div></div>
   <span id="saved">Not saved to a file yet</span><button class="tb go" id="auto">Save to file</button></div>
@@ -95,6 +96,9 @@ function slots(r) { const o = []; for (let k = 0; k < 32; k++) { const a = r.bea
 const GS = { sorter: "g_", adtof: "ga_", lars: "gl_" }; let gsrc = localStorage.getItem("drum-groove-src") || "adtof";
 function guessPat(s, row, src = gsrc) { const r = region(s), g = s[GS[src] + row] || [], n = Array(32).fill(0);
   slots(r).forEach(([t, d], k) => { if (d && g.some(x => Math.abs(x - t) <= Math.min(.04, d / 2))) n[k % 32]++; }); return n.map(c => c >= 2 ? 1 : 0); }
+function trained(s) { const a = A(s); if (!a.done || !a.pat) return null; const sl = slots(region(s)); let ok = 0, n = 0;
+  ROWS.forEach(row => { const v = pat(s, row), g = guessPat(s, row); for (let k = 0; k < 32; k++) if (sl[k][1]) { n++; ok += (v[k] > 0) === (g[k] > 0); } });
+  return n ? Math.round(100 * ok / n) : null; }
 const pat = (s, row) => (A(s).pat || {})[row] || guessPat(s, row);
 const mine = (s, row) => !!(A(s).pat || {})[row] || !!A(s).ok;
 const ensure = () => { const s = S_(), p = { ...(A().pat || {}) }; ROWS.forEach(row => { p[row] ||= pat(s, row).slice(); }); return p; };
@@ -149,7 +153,7 @@ function render() {
   if (document.activeElement !== $("note")) $("note").value = a.note || "";
   [...$("gsrc").children].forEach(x => x.classList.toggle("on", x.dataset.v === gsrc));
   $("next").textContent = i === SONGS.length - 1 ? "Done ✓" : "Done, next song ▶";
-  $("songs").innerHTML = SONGS.map((x, k) => `<button class="song${k === i ? " cur" : ""}${A(x).done ? " done" : ""}" data-k="${k}"><span class="tk">${A(x).done ? "✓" : ""}</span><span class="nm">${esc(x.song.replace(/^[A-G][#b]?m? - [\d.]+ - /, ""))}</span>${A(x).note ? '<span title="Has a note" style="color:#ffa529;margin-left:4px">✎</span>' : ""}</button>`).join("");
+  $("songs").innerHTML = SONGS.map((x, k) => `<button class="song${k === i ? " cur" : ""}${A(x).done ? " done" : ""}" data-k="${k}"><span class="tk">${A(x).done ? "✓" : ""}</span><span class="nm">${esc(x.song.replace(/^[A-G][#b]?m? - [\d.]+ - /, ""))}</span>${(p => `<span class="tr" style="color:${p == null ? "#8a8a8a" : p < 70 ? "#ff6b6b" : p < 90 ? "#ffa529" : "#7fbf7f"}">${p == null ? "new" : p + "%"}</span>`)(trained(x))}${A(x).note ? '<span title="Has a note" style="color:#ffa529;margin-left:4px">✎</span>' : ""}</button>`).join("");
   draw();
 }
 function canvas(cv) { const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr; const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); return [g, W, H]; }
@@ -261,6 +265,7 @@ $("auto").onclick = async () => {
 // Space plays / stops; caught before any focused button sees it, and never scrolls
 document.addEventListener("keydown", e => { if (e.key === " " && !e.target.closest("textarea,input") && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); e.stopPropagation(); if (!e.repeat) $("play").onclick(); } }, true);
 document.addEventListener("keyup", e => { if (e.key === " " && !e.target.closest("textarea,input")) { e.preventDefault(); e.stopPropagation(); } }, true);
+SONGS.sort((x, y) => (trained(x) ?? -1) - (trained(y) ?? -1));
 // an older "looks right" with no saved groove meant the sorter guess: keep that, so switching the guess can't change it
 SONGS.forEach(s => { const a = A(s); if (a.ok && !a.pat) st["g " + s.song] = { ...a, pat: Object.fromEntries(ROWS.map(r => [r, guessPat(s, r, "sorter")])) }; });
 const first = SONGS.findIndex(x => !A(x).done); go(first >= 0 ? first : 0);
