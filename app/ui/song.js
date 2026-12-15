@@ -812,8 +812,11 @@ function renumberFrom(d, k) {
   S.warp = S.warp.map((m, i) => [i === k ? 0 : r3(m[0]), m[1]]);
   const mm = M(), sh = (o) => Object.fromEntries(Object.entries(o || {}).map(([t, b]) => [t, b - d]));
   if (mm.starts) { S.edit.starts = sh(mm.starts); delete S.edit.starts.ful; } /* Live moves the Start to the new One */ if (mm.ends) S.edit.ends = sh(mm.ends); if (mm.loop) S.edit.loop = [mm.loop[0] - d, mm.loop[1] - d];
-  if ((mm.parts || []).length) S.edit.parts = mm.parts.map((q) => ({ ...q, b: r3(q.b) }));
-  if ((mm.loops || []).length) S.edit.loops = mm.loops.map((q) => ({ ...q, b: r3(q.b) }));
+  /* Andy 01:48 Dec 15: the part (and loop) that started on The One moves with it, unless another part start lies between */
+  const lo = Math.min(0, d), hi = Math.max(0, d), between = (mm.parts || []).some((q) => Math.abs(q.b) > 0.01 && q.b >= lo - 0.01 && q.b <= hi + 0.01);  /* a part start between, or on the new spot */
+  const onOne = (q) => Math.abs(q.b) < 0.01 && !between;
+  if ((mm.parts || []).length) S.edit.parts = mm.parts.map((q) => ({ ...q, b: onOne(q) ? 0 : r3(q.b) }));
+  if ((mm.loops || []).length) S.edit.loops = mm.loops.map((q) => ({ ...q, b: onOne(q) ? 0 : r3(q.b) }));
   if (mm.section && mm.section[0] != null) S.edit.section = [r3(+mm.section[0]), mm.section[1]];
   for (const id of ['secA', 'secB']) if (Array.isArray(mm[id]) && mm[id].length === 2) S.edit[id] = [r3(mm[id][0]), r3(mm[id][1])];
   S.p0 -= d; if (S.cursor != null) S.cursor = r3(S.cursor); if (S.lastPlayed != null) S.lastPlayed = r3(S.lastPlayed); if (S.selRange) S.selRange = [r3(S.selRange[0]), r3(S.selRange[1])];
