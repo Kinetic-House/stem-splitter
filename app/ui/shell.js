@@ -110,7 +110,7 @@ function wrapHooks() {
 }
 function shellHint(h) { let el = $('#rlhint'); const ww = $('#wavewrap');
   if (!h && ww && S.tab === 'learn' && learnAllDone()) h = DONE_H;  // nothing left to learn here: say so (Andy 18:45)
-  if (!h || !ww || S.tab !== 'learn') { if (el) el.remove(); for (const id of ['#rlpin', '#rlptr']) { const x = $(id); if (x) x.remove(); } return; }
+  if (!h || !ww || S.tab !== 'learn') { if (el) el.remove(); for (const id of ['#rldimL', '#rldimR']) { const x = $(id); if (x) x.remove(); } return; }
   if (!el || el.parentElement !== ww) { if (el) el.remove(); el = document.createElement('div'); el.id = 'rlhint'; el.className = 'bubble'; ww.append(el); }
   if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = bubbleHtml(h); } bubblePlace(); }
 function setTab(k, init) {
@@ -330,19 +330,25 @@ function bubbleBeat() { if (typeof rlQ !== 'function') return null; const q = rl
   if (q.k === 'play' || q.k === 'drums' || q.k === 'done' || q.kind === 'none') return null;  // the play line shows where these are
   if (q.b != null) return q.b; if (q.k === 'intro' && typeof introBeat === 'function') { const ib = introBeat(); return ib != null ? ib : 0; }
   return 0; }  // The One, tempo and key: at The One
-// Andy 23:08 (thread "Simplify the Learn question box"): the box always sits top right of the waveform, with a thin
-// orange line to what it asks about. If the box would cover that spot it moves to the top left.
+// Andy 23:08 (thread "Simplify the Learn question box"): the box always sits top right of the waveform; it moves to the
+// top left if it would cover the spot. Andy 23:29-23:33: no pointer line; the waveform goes dark except the spot it asks
+// about (half a bar each side, or the whole fill). Once he starts adjusting, the light opens out to the whole loop.
+function bubbleLit() { if (typeof rlQ !== 'function' || typeof RL === 'undefined') return null; const q = rlQ(), at = bubbleBeat(); if (!q || at == null) return null;
+  if (RL.wide && typeof rlSpotOf === 'function') { const sp = rlSpotOf(q); return [sp.a, sp.b]; }
+  const bl = barLen(); if (q.kind === 'fill' && typeof rlFillNear === 'function') { const f = rlFillNear(q.b, 2 * bl); if (f) return [f.start - 0.25, f.end + 0.25]; }
+  return [at - bl / 2, at + bl / 2]; }
 function bubblePlace() {
   const el = $('#rlhint'), cv = $('#cv'), ww = $('#wavewrap'); if (!el || !cv || !ww || S.p0 == null || !S.span) return;
-  const W = cv.clientWidth, off = cv.offsetLeft, top = cv.offsetTop, bw = el.offsetWidth || 340, y = top + 16;
-  const b = el.dataset.h === DONE_H ? null : bubbleBeat(), x = b == null ? null : off + ((b - S.p0) / S.span) * W, seen = x != null && x >= off && x <= off + W;
+  const W = cv.clientWidth, off = cv.offsetLeft, top = cv.offsetTop, bw = el.offsetWidth || 340, px = (b) => off + ((b - S.p0) / S.span) * W;
+  const b = el.dataset.h === DONE_H ? null : bubbleBeat(), x = b == null ? null : px(b), seen = x != null && x >= off && x <= off + W;
   const right = off + W - bw - 12, left = off + 12, onLeft = seen && x >= right - 24;
-  el.style.left = (onLeft ? left : right) + 'px'; el.style.top = y + 'px';
-  let pin = $('#rlpin'), ln = $('#rlptr');
-  if (!pin) { pin = document.createElement('div'); pin.id = 'rlpin'; ww.append(pin); } if (!ln) { ln = document.createElement('div'); ln.id = 'rlptr'; ww.append(ln); }
-  if (!seen) { pin.style.display = 'none'; ln.style.display = 'none'; return; }
-  const ly = y + 18, from = onLeft ? left + bw : right, a = Math.min(from, x), w = Math.abs(from - x);
-  pin.style.display = ''; pin.style.left = (x - 1) + 'px'; pin.style.top = top + 'px';
-  ln.style.display = w > 2 ? '' : 'none'; ln.style.left = a + 'px'; ln.style.width = w + 'px'; ln.style.top = ly + 'px';
+  el.style.left = (onLeft ? left : right) + 'px'; el.style.top = (top + 16) + 'px';
+  const lit = el.dataset.h === DONE_H ? null : bubbleLit();
+  for (const [id, side] of [['rldimL', 0], ['rldimR', 1]]) { let d = document.getElementById(id); if (!d) { d = document.createElement('div'); d.id = id; d.className = 'rldim'; ww.append(d); }
+    if (!lit) { d.classList.remove('on'); continue; }
+    const a = Math.max(off, Math.min(off + W, px(lit[0]))), z = Math.max(off, Math.min(off + W, px(lit[1])));
+    d.style.top = top + 'px'; d.style.height = cv.offsetHeight + 'px';
+    if (side === 0) { d.style.left = off + 'px'; d.style.width = (a - off) + 'px'; } else { d.style.left = z + 'px'; d.style.width = (off + W - z) + 'px'; }
+    d.classList.add('on'); }
 }
 whenReady(shellInit);
