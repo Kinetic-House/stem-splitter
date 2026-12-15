@@ -376,7 +376,7 @@ async function onSongbar(e) {
   if (b.id === 'keyshut') { S.keyOpen = false; S.keyShut = true; buildTrack(); draw(); return; }
   if (b.id === 'savemenu') { const c = $('#chglist'), o = !c.classList.contains('open'); c.classList.toggle('open', o); b.setAttribute('aria-expanded', o); return; }
   if (b.id === 'zfit') { if (S.zoomDragged) { S.zoomDragged = false; return; } S.zoomStack = (S.zoomStack || []).concat([[S.p0, S.span]]);
-    if (S.selRange) zoomTo(S.selRange[0], S.selRange[1] - S.selRange[0]); else { const a = beatAt(0), z = beatAt(S.full.dur); zoomTo(a, z - a); } }
+    if (S.selRange) zoomTo(S.selRange[0], S.selRange[1] - S.selRange[0]); else zoomTo(-1e9, 1e9); }
   if (b.id === 'tfbtn') return tfMenu(b);
   if (b.id === 'tfprev') return tfStep(-1);
   if (b.id === 'tfnext') return tfStep(1);
@@ -385,7 +385,10 @@ async function onSongbar(e) {
   if (b.id === 'dblbtn') { if (S.edit.half === true) { delete S.edit.half; delete S.edit.regrid; S.dirty = Object.keys(S.edit).length > 0; toast('÷2 cancelled.'); } else { S.edit.double = true; S.edit.regrid = true; S.dirty = true; toast('Double tempo: Confirm or Save to re-grid at twice the tempo. Your markers keep their times.', 5000); } updateHdr(); }  // Andy 08:20: a real ×2
 }
 function followOn() { return true; } // Andy 03:41: Follow is always on, no button // Live 12's Follow, on by default, remembered app-wide (ADR 0079)
-function zoomTo(p0, span) { S.span = Math.max(0.125, Math.min(4000, span)); S.p0 = p0; draw(); }
+/* Andy 01:14 Dec 15 (everywhere): zooming out stops at the sound (first to last sound, a hair of margin), and the view can't scroll past it */
+function soundBeats() { if (!S.full) return null; const sp = soundSpan() || [0, S.full.dur]; let a = beatAt(sp[0]), z = beatAt(sp[1]); if (!(z > a)) { a = beatAt(0); z = beatAt(S.full.dur); } if (!(z > a)) return null; const m = Math.max(0.25, (z - a) * 0.01); return [a - m, z + m, a, z]; }
+function clampView() { const sb = soundBeats(); if (!sb || !(S.span > 0)) return; const full = sb[1] - sb[0]; if (S.span >= full) { S.span = full; S.p0 = sb[0]; } else S.p0 = Math.max(sb[0], Math.min(sb[1] - S.span, S.p0)); }
+function zoomTo(p0, span) { S.span = Math.max(0.125, Math.min(4000, span)); S.p0 = p0; draw(); }  /* draw() runs clampView */
 // ADR 0079 (Andy, Magic Mouse): calm scrolling. Slower by default (App-wide > Scroll speed), tiny wobbles ignored,
 // and no scrolling while a button is down or for 400 ms after a click or drag, so the song never slides under a marker you're setting.
 let ptrDown = false, wheelHold = 0, wheelT = 0, wheelAcc = 0, wheelGo = false;
@@ -711,7 +714,7 @@ function soundSpan() { const A = S.full; if (!A || !A.mx) return null; if (A._sn
   while (i0 < n && !loud(i0)) i0++; while (i1 > i0 && !loud(i1)) i1--; return (A._snd = [(i0 * A.B) / A.sr, ((i1 + 1) * A.B) / A.sr]); }
 function zoomSound() { const sp = soundSpan(); if (!sp) return; if (S._zs && S._zs[0] === S.p0 && S._zs[1] === S.span && S._zs[2]) { const [p0, span] = S._zs[2]; S._zs = null; return zoomTo(p0, span); }  /* a second tap goes back */
   const back = [S.p0, S.span]; S.zoomStack = (S.zoomStack || []).concat([[S.p0, S.span]]); const a = beatAt(sp[0]), z = beatAt(sp[1]), m = Math.max(1, (z - a) * 0.02); S.followPaused = false; zoomTo(a - m, z - a + 2 * m); S._zs = [S.p0, S.span, back]; }
-function zoomWhole() { S.zoomStack = (S.zoomStack || []).concat([[S.p0, S.span]]); const a = beatAt(0), z = beatAt(S.full.dur); zoomTo(a, z - a); }
+function zoomWhole() { S.zoomStack = (S.zoomStack || []).concat([[S.p0, S.span]]); zoomTo(-1e9, 1e9); }  /* zoomTo caps it at the sound */
 // hover marker: over the warp marker strip (as in Live), the nearest transient within a few pixels shows a ghost marker
 function onWaveHover(e) {
   const cv = $('#cv'), r = cv.getBoundingClientRect(), y = e.clientY - r.top, x = e.clientX - r.left; let g = null;
@@ -914,7 +917,7 @@ function updateHdr() {
   $('#hdrinfo').textContent = S.info && (S.info.flags || []).length ? '' : '';
 }
 function draw() {
-  const cv = $('#cv'); if (!cv || !S.full) return; renderPads(); renderBands(cv.clientWidth);  // first: a band that grows changes the canvas height
+  const cv = $('#cv'); if (!cv || !S.full) return; clampView(); renderPads(); renderBands(cv.clientWidth);  // first: a band that grows changes the canvas height
   const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
   if (cv.width !== W * dpr || cv.height !== H * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
   const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
@@ -1029,7 +1032,7 @@ function draw() {
   const ru = $('#ruler'); const lstep = bpp > 0.5 ? 64 : bpp > 0.15 ? 16 : bpp > 0.03 ? 4 : 1; let html = '';
   for (const b of gridSteps(S.p0, S.p0 + S.span, lstep)) html += `<span style="position:absolute;top:3px;left:${beatToX(b, W)}px;padding-left:3px;border-left:1px solid #9a9a9a;font-size:12px;line-height:14px;color:#fff;white-space:nowrap">${rulerLabel(b, lstep)}</span>`;
   { const pb = $('#partsband'); if (pb) { const ps = S.warp ? partsNow() : [], labs = partLabels(ps);  // UI audit item 3: parts under the bar numbers, like Live's locators
-    pb.innerHTML = ps.map((p, i) => { const a = beatToX(p.b, W), z = i + 1 < ps.length ? beatToX(ps[i + 1].b, W) : W + 20; if (z < 0 || a > W) return '';
+    pb.innerHTML = ps.map((p, i) => { const a = beatToX(p.b, W), z = i + 1 < ps.length ? beatToX(ps[i + 1].b, W) : (soundBeats() ? beatToX(soundBeats()[3], W) : W + 20);  /* Andy 01:14: the last part ends where the sound ends */ if (z < 0 || a > W) return '';
       const nOn = ['ful', 'drm', 'ton', 'vox'].filter((t) => clipTags().includes(t) && Math.abs(clipStart(t) - p.b) < 0.01).length, tight = Math.min(z, W) - Math.max(a, 0) < nameW(labs[i]) + 14 + nOn * 18;
       return `<span class="pt${iconsFar() ? ' far' : tight ? ' tight' : ''}${S.sel === 'part' && S.selPart === i ? ' picked' : ''}${p.name ? '' : ' blank'}" data-pi="${i}" style="left:${Math.round(a)}px;width:${Math.max(2, Math.round(z - a))}px;background:${p.name ? PARTC[p.name] || '#ccc' : 'transparent'};color:${inkOn(PARTC[p.name])}" title="${esc(labs[i])} · ${fmtBeat(p.b)}">${esc(labs[i])}${stemChips(p, labs[i])}</span>`; }).join(''); } }
   renderBands(W);  // again: Follow may have scrolled during this draw
