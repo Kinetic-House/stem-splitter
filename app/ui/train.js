@@ -167,6 +167,7 @@ function trainDraw() {
     g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(x + 2, 26, 64, 14); g.strokeStyle = c; g.setLineDash([2, 2]); g.strokeRect(x + 2.5, 26.5, 63, 13); g.setLineDash([]); g.fillStyle = '#fff'; g.font = '10px sans-serif'; g.fillText(`app ${{ drop: 'One', intro: 'Intro', pickup: 'Pickup' }[f.k]}`, x + 5, 37); g.restore(); });
   if (!S.tguessHide && S.tg && S.tg.marks && S.tg.marks.parts) for (const p of S.tg.marks.parts) { const b = p.b != null ? +p.b : beatAt(+p.t); if (partsNow().some((q) => Math.abs(q.b - b) < 0.3)) continue; const x = Math.round(beatToX(b, W)) + .5;
     g.save(); g.strokeStyle = '#e6e6e6'; g.setLineDash([5, 4]); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); g.setLineDash([]); g.fillStyle = '#e6e6e6'; g.font = '10px sans-serif'; g.fillText('app: ' + (p.name || 'part'), x + 3, 12); g.restore(); }
+  if (S.tLine) { const x = Math.round(beatToX(S.tLine.to, W)) + .5; g.save(); g.strokeStyle = '#111'; g.lineWidth = 2; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); g.setLineDash([]); g.fillStyle = 'rgba(0,0,0,.7)'; g.fillRect(x + 3, 26, 120, 14); g.fillStyle = '#fff'; g.font = '10px sans-serif'; const d = S.tLine.to - S.tLine.from; g.fillText(`line up the 1: ${d > 0 ? '+' : ''}${d} beat${Math.abs(d) === 1 ? '' : 's'}`, x + 6, 37); g.restore(); }
   renderDrums();
 }
 
@@ -185,7 +186,7 @@ function tDrumGuess() { S.tgGuess = null; const h = S.tg && S.tg.drums; if (!h |
 function tCells() { const g = S.tgroove, out = [], trip = new Set(g.triplets || []); for (let q = 0; q < 8; q++) { const n = trip.has(q) ? 3 : 4; for (let p = 0; p < n; p++) out.push({ q, p, n, bar: q >> 2, i: (q & 3) * 4 + p, b: q + p / n }); } return out; }
 const cellV = (row, c) => S.tgroove.rows[row][c.bar][c.i];
 function cellSet(row, c, v) { const a = S.tgroove.rows[row], s = a[c.bar]; a[c.bar] = s.slice(0, c.i) + v + s.slice(c.i + 1); S.tgDirty = true; }
-function undoGroove() { if (S.tgroove) { (S.tgUndo = S.tgUndo || []).push(JSON.stringify(S.tgroove)); if (S.tgUndo.length > 100) S.tgUndo.shift(); } }
+function undoGroove() { if (S.tgroove) { (S.tgUndo = S.tgUndo || []).push(JSON.stringify(S.tgroove)); if (S.tgUndo.length > 100) S.tgUndo.shift(); S.tgRedo = []; } }
 function renderDrums() {
   const ww = $('#wavewrap'); if (!ww) return; let el = $('#drumrows'); const show = trainOn() && S.tstep === 1 && S.tgroove && S.info && S.warp;
   if (!show) { if (el) el.remove(); return; }
@@ -223,13 +224,19 @@ addEventListener('keydown', (e) => {
   const k = e.key, stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
   if (k === 'Enter' && !e.metaKey && !e.ctrlKey && !e.altKey) { stop(); if (e.shiftKey) trainGo((S.tstep || 0) - 1); else trainEnter(); return; }
   if ((k === 'g' || k === 'G') && !e.metaKey && !e.ctrlKey && !e.altKey) { stop(); S.tguessHide = !S.tguessHide; toast(S.tguessHide ? "App guesses hidden (G shows them)" : "App guesses shown, dashed (G hides them)", 1800); draw(); trainPanel(); return; }
-  if (S.tstep === 1 && (e.metaKey || e.ctrlKey) && !e.shiftKey && (k === 'z' || k === 'Z') && S.tgUndo && S.tgUndo.length) { stop(); S.tgroove = JSON.parse(S.tgUndo.pop()); S.tgDirty = true; renderDrums(); return; }
-  if (S.tstep === 1 && S.tgroove && !e.metaKey && !e.ctrlKey && !e.altKey) {  // Andy 00:18: pick a step, then 1 kick, 2 snare, 3 clap, 4 other (5 hat); ← → move the step
-    const ROWK = { 1: 'kick', 2: 'snare', 3: 'clap', 4: 'other', 5: 'hat' }, cells = tCells();
+  if (S.tstep === 1 && (e.metaKey || e.ctrlKey) && !e.shiftKey && (k === 'z' || k === 'Z') && S.tgUndo && S.tgUndo.length) { stop(); (S.tgRedo = S.tgRedo || []).push(JSON.stringify(S.tgroove)); S.tgroove = JSON.parse(S.tgUndo.pop()); S.tgDirty = true; renderDrums(); return; }
+  if (S.tstep === 1 && (e.metaKey || e.ctrlKey) && e.shiftKey && (k === 'z' || k === 'Z') && S.tgRedo && S.tgRedo.length) { stop(); S.tgUndo.push(JSON.stringify(S.tgroove)); S.tgroove = JSON.parse(S.tgRedo.pop()); S.tgDirty = true; renderDrums(); return; }  // Andy 01:02: Cmd+Shift+Z redo
+  if (S.tstep === 1 && S.tgroove && !e.metaKey && !e.ctrlKey) {  // Andy 00:18: pick a step, then 1 kick, 2 snare, 3 clap, 4 other (5 hat); again = off; ← → move the step
+    const ROWK = { 1: 'kick', 2: 'snare', 3: 'clap', 4: 'other', 5: 'hat' }, cells = tCells(), dk = /^Digit[1-5]$/.test(e.code) ? e.code.slice(5) : null;
+    if (e.altKey && dk) { stop(); if (isLocked()) return toast('This song is locked. Unlock it (L) first.');  // Andy 01:02: Option+1-5 = accent on that row
+      const tgt = S.tdSel ? cells.filter((c) => c.q >= S.tdSel[0] && c.q <= S.tdSel[1]) : cells.filter((c) => S.tdColQ && c.q === S.tdColQ[0] && c.p === S.tdColQ[1]);
+      if (!tgt.length) return toast('Click a step first, then ⌥1-5 accents it.', 2500);
+      undoGroove(); const r = ROWK[dk], acc = tgt.every((c) => cellV(r, c) === '2'); for (const c of tgt) cellSet(r, c, acc ? '1' : '2'); ttick(r); renderDrums(); return; }
+    if (e.altKey) { /* other Option keys: fall through to the app */ } else
     if (ROWK[k]) { stop(); if (isLocked()) return toast('This song is locked. Unlock it (L) first.'); const tgt = S.tdSel ? cells.filter((c) => c.q >= S.tdSel[0] && c.q <= S.tdSel[1] && (!S.tdColQ || c.p === S.tdColQ[1] || S.tdSel[0] !== S.tdSel[1])) : cells.filter((c) => S.tdColQ && c.q === S.tdColQ[0] && c.p === S.tdColQ[1]);
       if (!tgt.length) return toast('Click a step first (or a spot on the waveform), then 1 kick · 2 snare · 3 clap · 4 other · 5 hat.', 3000);
       undoGroove(); const r = ROWK[k], on = tgt.some((c) => cellV(r, c) === '0'); for (const c of tgt) cellSet(r, c, on ? '1' : '0'); ttick(r); renderDrums(); return; }
-    if ((k === 'ArrowLeft' || k === 'ArrowRight') && !e.shiftKey && S.tdColQ) { stop(); const i = cells.findIndex((c) => c.q === S.tdColQ[0] && c.p === S.tdColQ[1]), n = cells[(i + (k === 'ArrowRight' ? 1 : -1) + cells.length) % cells.length]; S.tdColQ = [n.q, n.p]; S.tdSel = null; renderDrums(); return; } }
+    if ((k === 'ArrowLeft' || k === 'ArrowRight') && !e.shiftKey && !e.altKey && S.tdColQ) { stop(); const i = cells.findIndex((c) => c.q === S.tdColQ[0] && c.p === S.tdColQ[1]), n = cells[(i + (k === 'ArrowRight' ? 1 : -1) + cells.length) % cells.length]; S.tdColQ = [n.q, n.p]; S.tdSel = null; renderDrums(); return; } }
   // Andy 00:41 Dec 15: number keys name parts as everywhere in the app; the Drums step is the only exception (its rows)
   if (S.tstep === 1 && /^[1-9]$/.test(k) && !e.metaKey && !e.ctrlKey && !e.altKey) { stop(); return; }
   const plain = !e.metaKey && !e.ctrlKey && !e.altKey;
@@ -250,7 +257,7 @@ async function lineUpOne(d, fine) {
     ttick('count'); draw(); updateHdr(); return; }
   const F = sel === 'intro' ? introBeat() : sel === 'drop' ? 0 : sel === 'pickup' ? Math.ceil(pickupBeat()) : null, R = rstBeat();
   const base = R != null ? R : F != null ? F : Math.floor(beatAt(0)), nb = base + d, t = +secAt(nb).toFixed(4);
-  try { await api('/api/song/restart', { rel: S.song, t }); S.info.mark.restarts = [t]; toast(`The 1 moved a beat ${d > 0 ? 'later' : 'earlier'} from ${F != null ? 'the selected flag' : 'the start'} (kept as your "1 moved" answer)`, 2500); } catch (x) { return toast(x.message, 4000); }
+  try { await api('/api/song/restart', { rel: S.song, t }); S.info.mark.restarts = [t]; toast(`The 1 moved ${Math.abs(d) === 1 ? 'a beat' : Math.abs(d) + ' beats'} ${d > 0 ? 'later' : 'earlier'} from ${F != null ? 'the selected flag' : 'the start'} (kept as your "1 moved" answer)`, 2500); } catch (x) { return toast(x.message, 4000); }
   ttick('count'); draw(); updateHdr();
 }
 
@@ -277,6 +284,28 @@ async function trainOpened(rel) {
 }
 addEventListener('DOMContentLoaded', trainInit);
 // Drums step: a click on the waveform picks the step under it (then 1-5 set the hit); the play-from line still moves
+// Andy 01:02 Dec 15: in the warp strip, Cmd+drag The One / Intro / Pickup flag = line up the 1 (bar lines move by the whole
+// beats dragged, from that flag on); Cmd+drag a plain warp marker = fine adjust (1/8 speed, no snap). Cmd+click alone still removes.
+document.addEventListener('pointerdown', (e) => {
+  if (typeof S === 'undefined' || !trainOn() || e.button !== 0 || !(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey || !S.info || !S.warp || !e.target.closest || !e.target.closest('#cv')) return;
+  const cv = $('#cv'), r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, W = r.width; if (y >= 24) return;
+  const near = (b) => b != null && Math.abs(beatToX(b, W) - x) < 7, m = M();
+  const flag = near(0) ? 'drop' : m.pickup_time != null && near(beatAt(+m.pickup_time)) ? 'pickup' : near(introBeat()) ? 'intro' : null;
+  const k = flag ? -1 : S.warp.findIndex((q) => near(q[0])); if (!flag && k < 0) return;
+  e.preventDefault(); e.stopImmediatePropagation(); if (isLocked()) return toast('This song is locked. Unlock it (L) first.');
+  cv.setPointerCapture(e.pointerId); const x0 = e.clientX; let moved = false;
+  if (flag) { const fb = flag === 'drop' ? 0 : flag === 'pickup' ? beatAt(+m.pickup_time) : introBeat();
+    const mv = (ev) => { if (Math.abs(ev.clientX - x0) < 3 && !moved) return; moved = true; S.tLine = { from: fb, to: fb + Math.round(xToBeat(ev.clientX) - xToBeat(x0)) }; draw(); };
+    const up = () => { cv.removeEventListener('pointermove', mv); cv.removeEventListener('pointerup', up); const L = S.tLine; S.tLine = null; draw();
+      if (!moved) return flag === 'drop' ? toast('The One stays (⌘-drag it to line up the 1)', 1500) : null; const d = L ? L.to - L.from : 0; if (!d) return;
+      S.sel = flag === 'drop' ? 'drop' : flag; lineUpOne(d, false); };
+    cv.addEventListener('pointermove', mv); cv.addEventListener('pointerup', up); return; }
+  const base = S.warp.map((q) => [q[0], q[1]]), lo = k > 0 ? base[k - 1][0] + 0.05 : -1e9, hi = k < base.length - 1 ? base[k + 1][0] - 0.05 : 1e9, bpp = S.span / W;
+  if (base[k][0] === 0) return; S.sel = 'w' + k;
+  const mv = (ev) => { if (Math.abs(ev.clientX - x0) < 3 && !moved) return; moved = true; const b = Math.max(lo, Math.min(hi, base[k][0] + (ev.clientX - x0) * bpp / 8)); const nw = base.map((q) => [q[0], q[1]]); nw[k][0] = Math.round(b * 1000) / 1000; S.warp = nw; S.edit.markers = true; S.dirty = true; draw(); updateHdr(); };
+  const up = () => { cv.removeEventListener('pointermove', mv); cv.removeEventListener('pointerup', up); if (!moved) return removeMarker('w' + k); autoGrid(); };
+  cv.addEventListener('pointermove', mv); cv.addEventListener('pointerup', up);
+}, true);
 // Andy 00:43 Dec 15: click a dashed app-guess flag = hear it, double-click = take it (below the warp strip, every step)
 function tGuessAt(e) { if (!trainOn() || !S.info || !S.warp || !e.target.closest || !e.target.closest('#cv')) return null; const r = $('#cv').getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; if (y < 24) return null;
   let f = null, best = 6; for (const g of tAllGuesses()) { const d = Math.abs(beatToX(beatAt(g.t), r.width) - x); if (d < best) { best = d; f = g; } } return f; }
