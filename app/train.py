@@ -82,6 +82,20 @@ def set_step(rel: str, step: int, done: bool | None = None, at: int | None = Non
         return x
 
 
+def confirmed(rel: str) -> None:
+    """Any Confirm (button, padlock, Enter) ticks all 4 steps of a song that is in training (Dec 15: the done flags
+    only followed the Train panel's own last step). A song not in training isn't added."""
+    with _LOCK:
+        d = _read()
+        x = d["songs"].get(rel)
+        if not x or all(x.get("done") or []):
+            return
+        x["done"] = [True] * 4
+        x.pop("left_open", None)
+        x["confirmed_at"] = x["at"] = time.time()
+        _write(d)
+
+
 def finish(rel: str, how: str) -> dict:
     """End of step 4: "confirm" (the padlock is closed by the normal Confirm) or "open" (Left open list)."""
     if how not in ("confirm", "open"):

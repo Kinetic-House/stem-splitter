@@ -1925,6 +1925,12 @@ def answer_key() -> dict:
 def record_answer(rel: str, source="touched"):
     song = rel_to_path(rel)
     m = mark_of(song)
+    if m.get("confirmed"):
+        try:
+            import train
+            train.confirmed(rel)
+        except Exception as e:  # noqa: BLE001
+            _log(f"{song.name}: training not ticked ({e})")
     if m.get("drop") is None:
         return
     sec = m.get("section")
@@ -2448,12 +2454,27 @@ def find_after_confirm(song: Path, moved: bool = False, recut: bool = True) -> l
 CUT_ON_CONFIRM = False
 
 
+def dedupe_parts(parts) -> list:
+    """Parts in beat order, one per beat: where two share a beat (a blank left on a named part's start, Dec 15),
+    a named one wins over a blank, then his over the app's, then the later one."""
+    out = []
+    for p in sorted([p for p in (parts or []) if p.get("b") is not None], key=lambda p: float(p["b"])):
+        if out and abs(float(out[-1]["b"]) - float(p["b"])) < 0.01:
+            q = out[-1]
+            rank = lambda r: (bool(r.get("name")), r.get("by") == "andy")  # noqa: E731
+            if rank(p) >= rank(q):
+                out[-1] = p
+            continue
+        out.append(p)
+    return out
+
+
 def parts_marked(parts) -> tuple:
     """Andy 06:55 Dec 15: in Learn, only the parts he marks matter. Returns (his parts, spans that don't count).
     His = named parts he set (by "andy"; old answers saved before parts carried "by" count whole). Blank spaces,
     the app's parts he left alone, and anything before his first part are "not important": a finder's guess
     there is neither right nor wrong."""
-    ps = sorted([p for p in (parts or []) if p.get("b") is not None], key=lambda p: float(p["b"]))
+    ps = dedupe_parts(parts)
     old = not any("by" in p for p in ps)
     mine = lambda p: bool(p.get("name")) and (old or p.get("by") == "andy")  # noqa: E731
     his = [{"b": float(p["b"]), "name": p["name"]} for p in ps if mine(p)]
