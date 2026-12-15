@@ -88,6 +88,9 @@ function pCur() { const ok = PSTEPS.map((p) => p[0]).concat('problems');
 function procRender(force) {
   const pr = $('#proc'); if (!pr) return; if (S.corner !== 'process' || S.cornerFold) { if (pr.innerHTML && !force) return; }
   // counts taken fresh here so the tab numbers always match the Train list (the installer saw Train 18 vs To train 20 once the training data had loaded)
+  // a song Claude loaded for training (say a drum groove) belongs in Learn until its asked steps are done; that is only
+  // known once the training data is in, so load it with the folder (the installer saw Learn 18 / Export 2 flip to 20 / 0)
+  if (S.folder && !S.train && !S.trainLoading && typeof trainLoad === 'function') { S.trainLoading = true; trainLoad().finally(() => { S.trainLoading = false; S.trayKey = null; renderTray(); }); }
   if (S.lib && typeof stepKeyOf === 'function') { S.pcnt = { listen: 0, easy: 0, answer: 0, ready: 0, problems: 0 }; for (const d of S.lib) S.pcnt[stepKeyOf(d.rel)]++; }
   const c = S.pcnt || {}, T = S.tuning, L = T && T.learner, B = T && T.board, nReady = Object.values((S.qs && S.qs.types) || {}).filter((y) => y.status === 'result').length;
   const folder = (S.folder || '').replace(/\/$/, '').split('/').pop();
