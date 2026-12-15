@@ -812,16 +812,19 @@ def store_beats(song: Path, b, d, note: str):
         _nb().set_grid(song, b, d, note, by=who(), why="grid")
 
 
-def refit_from_marks(song: Path, mark: dict):
-    """Andy 2026-12-12 03:44: when his Intro/Pickup and Drop don't fit the grid, re-track it from them."""
+def refit_from_marks(song: Path, mark: dict, fit_intro: bool = False):
+    """Andy 2026-12-12 03:44: when his Pickup and Drop don't fit the grid, re-track it from them.
+    Andy 2026-12-15 02:32: an Intro off the 1 is never fixed by itself; only his one-click Fix (fit_intro) re-tracks the
+    grid with the smallest tempo change that puts both the Intro and The One on a 1 (whole bars apart)."""
     import feel
     has_intro = mark.get("intro") not in (None, "none") and mark.get("intro_time") is not None
+    if has_intro and not fit_intro:
+        return None
     t0 = mark.get("intro_time") if has_intro else mark.get("pickup_time")
     if mark.get("drop") is None or t0 is None:
         return None
     b, d, _ = beats_for(song)
-    # ADR 0083 rule 5: an Intro sits on its real first hit, a whole number of BEATS (not bars) before the Drop
-    out = feel.fit_marks(song, b, float(t0), float(mark["drop"]), is_bar=False, whole_beats=has_intro,
+    out = feel.fit_marks(song, b, float(t0), float(mark["drop"]), is_bar=has_intro, whole_beats=False,
                          drm_path=stem_path(song, "drm"))
     if not out:
         return None
@@ -1963,8 +1966,8 @@ def _save_song(rel: str, edit: dict):
                                    "loop", "loop_on", "launch", "quant", "quant_all", "velocity", "secA", "secB", "section", "fills", "parts", "from", "loops") if k in edit}
     if "loops" in edit:
         fields["cut_at"] = None  # new or moved part loops wait for the one-button cut again
-    if "parts" in edit:
-        fields["parts_by_andy"] = True
+    if "parts" in edit:  # parts that only moved with the music (a warp marker moved, Andy 02:26 Dec 15) stay the app's own
+        fields["parts_by_andy"] = True if not edit.get("parts_follow") else bool(mark_of(song).get("parts_by_andy"))
     elif "drop" in edit and not mark_of(song).get("parts_by_andy"):
         fields["parts"] = None  # a new 1.1.1: the app's parts (counted from it) are guessed again
     elif "section" in edit and isinstance(edit["section"], list):  # the Section is the start of the part after 1.1.1: that part follows it
@@ -2010,9 +2013,9 @@ def _save_song(rel: str, edit: dict):
         backup.mkdir(exist_ok=True)
         shutil.copy2(asd, backup / f"{song.name}.{int(time.time())}.asd")
     refit = None
-    if any(k in edit for k in ("drop", "intro", "intro_time", "intro_beat", "pickup_time", "pickup_beat")) and not edit.get("markers"):
+    if (edit.get("fit_intro") or any(k in edit for k in ("drop", "intro", "intro_time", "pickup_time", "pickup_beat"))) and not edit.get("markers"):
         try:
-            refit = refit_from_marks(song, mark)
+            refit = refit_from_marks(song, mark, fit_intro=bool(edit.get("fit_intro")))
         except Exception as e:  # noqa: BLE001
             _log(f"{song.name}: re-track from marks skipped ({e})")
         if refit:
@@ -2046,7 +2049,7 @@ def _save_song(rel: str, edit: dict):
             full_range(song)
     if any(k in edit for k in ("intro_time", "intro_beat", "pickup_time", "pickup_beat", "markers", "regrid", "drop", "half")):
         pin_marks(song, mark)
-    if (edit.get("markers") or edit.get("regrid") or "drop" in edit or "half" in edit) and ("parts" in edit or "loops" in edit):
+    if (edit.get("markers") or edit.get("regrid") or "drop" in edit or "half" in edit) and any(k in edit for k in ("parts", "loops", "secA_t", "secB_t")):
         try:
             parts_follow_audio(song, edit)
         except Exception as e:  # noqa: BLE001
@@ -2166,7 +2169,7 @@ def pin_marks(song: Path, mark: dict):
 
 def parts_follow_audio(song: Path, edit: dict):
     """Andy 2026-12-15 01:27-01:29: parts and loops warp with the audio. The page sends each start's time ("t"); once the
-    new grid is written, each start goes back onto the same spot in the audio, on the nearest beat when within a fifth."""
+    new grid is written, each start goes back onto the same spot in the audio, on the nearest beat (always: Andy 02:33 Dec 15)."""
     import numpy as np
     g = read_asd(song)
     if not g or not g.get("markers") or len(g["markers"]) < 2:
@@ -2191,9 +2194,13 @@ def parts_follow_audio(song: Path, edit: dict):
             t = q.pop("t", None)
             if t is not None:
                 b = beat_at(float(t))
-                q["b"] = float(round(b)) if abs(b - round(b)) < 0.2 else round(b, 3)
+                q["b"] = float(round(b))
             new.append(q)
         out[k] = sorted(new, key=lambda q: q["b"]) if k == "parts" else new
+    for k in ("secA", "secB"):  # loop1/loop2 too (Andy 02:41 Dec 15: everything in beats stays on its music)
+        tt = edit.get(k + "_t")
+        if isinstance(tt, list) and len(tt) == 2:
+            out[k] = [float(round(beat_at(float(tt[0])))), float(round(beat_at(float(tt[1]))))]
     if out:
         save_mark(song, **out)
 

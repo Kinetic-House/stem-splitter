@@ -675,7 +675,8 @@ function dragWarp(e, k) {
     cv.addEventListener('pointermove', mv2); cv.addEventListener('pointerup', up2); draw(); return;
   }
   S.dragWarpK = k;
-  const mv = (m) => { creepDrag(m, mv); const b = Math.max(lo, Math.min(hi, m.altKey ? xToBeat(m.clientX) : snapGrid(xToBeat(m.clientX)))); const nw = base.map((q) => [q[0], q[1]]); nw[k][0] = Math.round(b * 1000) / 1000; S.warp = nw; S.edit.markers = true; S.dirty = true; draw(); updateHdr(); };
+  const isIntro = markLabel(k) === 'intro';  // Andy 02:45 Dec 15: the Intro locks to a beat or & (half beat); ⌥ = fine, no snap
+  const mv = (m) => { creepDrag(m, mv); const b = Math.max(lo, Math.min(hi, m.altKey ? xToBeat(m.clientX) : isIntro ? Math.round(xToBeat(m.clientX) * 2) / 2 : snapGrid(xToBeat(m.clientX)))); const nw = base.map((q) => [q[0], q[1]]); nw[k][0] = Math.round(b * 1000) / 1000; S.warp = nw; S.edit.markers = true; S.dirty = true; draw(); updateHdr(); };
   const up = () => { cv.removeEventListener('pointermove', mv); cv.removeEventListener('pointerup', up); S.dragWarpK = null; autoGrid(); };
   cv.addEventListener('pointermove', mv); cv.addEventListener('pointerup', up); draw(); updateHdr();
 }
@@ -741,6 +742,7 @@ function onWaveMenu(e) {
     const none = () => { if (lab === 'drop') return toast('A song always has The One. Make another marker The One first.'); if (lab === 'section') { S.edit.section = null; S.dirty = true; draw(); updateHdr(); return; } if (lab === 'pickup') { S.edit.pickup_time = null; S.dirty = true; draw(); updateHdr(); } else if (lab) { S.edit.intro = 'none'; S.edit.intro_time = null; S.dirty = true; draw(); updateHdr(); } };
     const sw = (c) => `<span style="display:inline-block;width:9px;height:9px;margin:0 6px 0 2px;background:${c};border:1px solid #000;vertical-align:-1px"></span>`;
     items.push([dot(null) + sw('#f5a142') + 'None (regular warp marker)', none], [dot('drop') + sw(LABC.drop) + 'The One', () => { set111(k); autoGrid(); }], [dot('pickup') + sw(LABC.pickup) + 'Pickup', () => labelMarker(k, 'pickup')], [(noteHint(warpNoteKey(k)) ? '✎ Edit note…' : '✎ Note…'), () => { const key = warpNoteKey(k), lab = markLabel(k); setTimeout(() => notePanel(key, 'Note on ' + (lab ? ({ drop: 'The One', intro: 'the Intro', pickup: 'the Pickup', section: 'the next part start' })[lab] : 'this warp marker'), MARKER_TAGS, e.clientX, e.clientY), 0); }]);
+    if (lab === 'intro' && introOff()) items.splice(items.length - 1, 0, ['↔ Put the Intro on a 1 (bends the grid the least it can, ⌘Z undoes)', introFix]);
     items.pop();  // Andy 08:41: right-click opens the note box straight away (typing ready, Enter saves); the label picks sit above it
     { const key = warpNoteKey(k); notePanel(key, 'Note on ' + (lab ? ({ drop: 'The One', intro: 'the Intro', pickup: 'the Pickup', section: 'the next part start' })[lab] : 'this warp marker'), MARKER_TAGS, e.clientX, e.clientY, items); }
     return;
@@ -807,7 +809,7 @@ function set111(k, light) {  // light: no stem-column rebuild (the Push knob ste
 }
 /* The One moves to what was beat d: every beat number shifts by d, but nothing moves in the audio (as in Live).
    Andy 01:27 Dec 15: parts, loops, the Section and loop1/loop2 keep their place too (they used to slide with The One). */
-function renumberFrom(d, k) {
+function renumberFrom(d, k) { S.wfSkip = true;  /* its own shift of parts/loops (Andy 01:27-01:49) wins over the follow */
   if (!d || !S.warp) return; const r3 = (x) => Math.round((x - d) * 1000) / 1000;
   S.warp = S.warp.map((m, i) => [i === k ? 0 : r3(m[0]), m[1]]);
   const mm = M(), sh = (o) => Object.fromEntries(Object.entries(o || {}).map(([t, b]) => [t, b - d]));
@@ -926,10 +928,49 @@ function updateHdr() {
   if ($('#nextbtn')) $('#nextbtn').classList.toggle('on', confirmOn);
   if ($('#savewrap')) { $('#savewrap').classList.toggle('on', !!ch.length && !confirmOn); $('#savewrap').style.display = confirmOn ? 'none' : ''; if (!ch.length) $('#chglist').classList.remove('open'); }
   if (ch.length && $('#savebtn')) { $('#savebtn').textContent = `Save · ${ch.length}`; $('#savebtn').title = 'Save: ' + ch.join(', '); $('#chglist').innerHTML = '<b>Not saved yet</b>' + ch.map((c) => `<div>• ${esc(c)}</div>`).join('') + '<button class="tb" id="revertbtn" title="Throw away the unsaved changes">Revert</button>'; }
-  $('#hdrinfo').textContent = S.info && (S.info.flags || []).length ? '' : '';
+  $('#hdrinfo').textContent = '';
 }
+// Andy 02:26-02:41 Dec 15 (plan "warping, The One, Intro, Pickup and parts playing nice"): when the grid changes (a warp
+// marker moves, a half/double try-on) everything stored in beats MOVES WITH THE MUSIC (parts, part loops, loop1/loop2 and
+// the app's dashed guesses stay on the sound they start on), live while dragging; on release each moved start snaps to the
+// NEAREST BEAT, always (his 02:33 pick). Fills, Pickup and Intro are kept in seconds: they stay on their exact hit (02:41).
+function wfItems() { const out = [], m = M();
+  const ps = (S.edit && S.edit.parts) || (S.info.mark && S.info.mark.parts) || []; ps.forEach((p, i) => out.push({ k: 'parts', i, b: +p.b }));
+  const ls = (S.edit && S.edit.loops) || (S.info.mark && S.info.mark.loops) || []; ls.forEach((l, i) => l && l.b != null && out.push({ k: 'loops', i, b: +l.b }));
+  for (const k of ['secA', 'secB']) if (Array.isArray(m[k])) { out.push({ k, i: 0, b: +m[k][0] }); out.push({ k, i: 1, b: +m[k][1] }); }
+  const g = S.tg && S.tg.marks && S.tg.marks.parts; if (g) g.forEach((p, i) => p.b != null && out.push({ k: 'gparts', i, b: +p.b }));
+  const pd = S.pred && S.pred.rel === S.song ? S.pred : null; if (pd) for (const k of ['secA', 'secB']) if (Array.isArray(pd[k]) && m[k] == null) { out.push({ k: 'p' + k, i: 0, b: +pd[k][0] }); out.push({ k: 'p' + k, i: 1, b: +pd[k][1] }); }
+  for (const x of out) x.t = secAt(x.b); return out; }
+function wfSet(x, b) { b = Math.round(b * 1000) / 1000; if (Math.abs(b - x.b) < 1e-4) return false;
+  if (x.k === 'parts') { if (!S.edit.parts) { S.edit.parts = ((S.info.mark && S.info.mark.parts) || []).map((p) => Object.assign({}, p)); S.edit.parts_follow = true; } S.edit.parts[x.i].b = b; }
+  else if (x.k === 'loops') { if (!S.edit.loops) S.edit.loops = ((S.info.mark && S.info.mark.loops) || []).map((l) => Object.assign({}, l)); S.edit.loops[x.i].b = b; }
+  else if (x.k === 'secA' || x.k === 'secB') { if (!S.edit[x.k]) S.edit[x.k] = M()[x.k].slice(); S.edit[x.k][x.i] = b; }
+  else if (x.k === 'gparts') S.tg.marks.parts[x.i].b = b;
+  else { const k = x.k.slice(1); S.pred[k] = S.pred[k].slice(); S.pred[k][x.i] = b; }
+  x.b = b; return true; }
+function warpFollow() {
+  if (!S.info || !S.warp || S.version) { S.wf = null; return; }
+  const sig = JSON.stringify(S.warp), f = S.wf;
+  if (f && f.song === S.song && f.edit === S.edit && f.sig !== sig && !S.wfSkip && !isLocked()) {
+    S.wfMoved = S.wfMoved || new Set();
+    for (const x of f.items) { const nb = beatAt(x.t); if (wfSet(x, nb)) S.wfMoved.add(x.k + ':' + x.i); }
+    if (S.edit.parts) S.edit.parts.sort((a, c) => a.b - c.b);
+  }
+  S.wfSkip = false; S.wf = { song: S.song, edit: S.edit, sig, tf: !!S.tfOrig, items: wfItems() };
+}
+function warpSnap() { const mv = S.wfMoved; S.wfMoved = null; if (!mv || !mv.size || !S.info || !S.warp) return false; let n = 0;
+  for (const x of wfItems()) if (mv.has(x.k + ':' + x.i) && wfSet(x, Math.round(x.b))) n++;
+  if (S.edit.parts) S.edit.parts.sort((a, c) => a.b - c.b); S.wf = null; return n > 0; }
+addEventListener('keyup', () => { if (S.wfMoved && warpSnap()) draw(); });
+// Andy 02:32-02:43 Dec 15: Intros can start on an "and" or be free, so there is no warning mark. Right-click the Intro marker
+// > "Put the Intro on a 1" = one-click fix (the smallest tempo change that puts both the Intro and The One on a 1). Nothing
+// bends the grid by itself; the Intro never moves.
+function introOff() { if (!S.info || !S.warp || S.version) return false; const b = introBeat(); if (b == null) return false;
+  const p = bpos(b); return Math.min(p, barLen() - p) > 0.25; }
+async function introFix() { if (!introOff()) return; if (isLocked()) return toast('This song is locked. Unlock it (L) first.');
+  undoBegin(); S.edit.fit_intro = true; const ok = await saveSong(false, true); delete S.edit.fit_intro; undoEnd(); if (!ok) toast('The grid could not be fitted to your Intro.', 4000); }
 function draw() {
-  const cv = $('#cv'); if (!cv || !S.full) return; clampView(); renderPads(); renderBands(cv.clientWidth);  // first: a band that grows changes the canvas height
+  const cv = $('#cv'); if (!cv || !S.full) return; warpFollow(); clampView(); renderPads(); renderBands(cv.clientWidth);  // first: a band that grows changes the canvas height
   const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
   if (cv.width !== W * dpr || cv.height !== H * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
   const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);

@@ -206,7 +206,7 @@ function toggleStemStart(t, lab) { if (isLocked()) return toast('This song is lo
 function partLabels(ps) { const n = {}; return ps.map((p) => { if (!p.name) return ''; n[p.name] = (n[p.name] || 0) + 1; return p.name === 'Intro' ? p.name : `${p.name} ${n[p.name]}`; }); }
 function setParts(ps) { ps = ps.slice().sort((a, b) => a.b - b.b);
   if (ps.some((p, i) => p.name === 'Intro' && i > 0)) { toast('Intro is always the first part: other parts can come in any order after it.', 2200); S.partNo = true; setTimeout(() => { S.partNo = false; }, 0); if (S.undo && S.undo.length) S.undo.pop(); return false; }  // Andy 2026-12-14 00:34 local
-  S.edit.parts = ps; S.dirty = true; syncIntro(ps);
+  S.edit.parts = ps; delete S.edit.parts_follow; S.dirty = true; syncIntro(ps);
   const nx = ps.find((p) => p.b > 0); if (nx && S.warp) { const cur = M().section; if (!cur || Math.abs(+cur[0] - nx.b) > 0.01) S.edit.section = [nx.b, secAt(nx.b)]; }  // the part after The One pins the grid (old Section)
   draw(); updateHdr(); }
 const COLORS = { ful: '#0a0a0a', drm: '#ff2b2b', ton: '#ffd500', vox: '#22e05a', fill: '#ff2b2b' }; // vox green (Andy 2026-12-11)
