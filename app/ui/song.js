@@ -55,7 +55,7 @@ function songInFolder(song, folder) { return !folder || song === folder || song.
 // Andy 18:04: leaving a song with changes asks first: Select (Push) / Enter = Confirm it, Shift = leave without saving, Esc = stay
 function leaveAsk(rel) { S.leave = { to: rel }; let el = $('#leaveask'); if (!el) { el = document.createElement('div'); el.id = 'leaveask'; document.body.appendChild(el); }
   const d = (S.lib || []).find((y) => y.rel === S.song), nm = d && d.artist ? `${d.artist} – ${d.title}` : qName(S.song).replace(/^[A-G][#b]?m? - [\d.]+ - /, "").replace(/^[\d.]+_[A-G#bmx]+ /, "");
-  el.innerHTML = `<div class="la-box"><div class="la-q">Confirm your changes to <b>${esc(nm)}</b>?<div class="mut" style="font-size:12px;margin-top:4px">Confirm keeps them and locks the song.</div></div><div class="la-b"><button class="tb on" id="la-yes">Confirm <span class="mut">(Select · Enter)</span></button><button class="tb" id="la-no">Throw them away <span class="mut">(Shift)</span></button><button class="tb" id="la-stay">Stay <span class="mut">(Esc)</span></button></div></div>`;
+  el.innerHTML = `<div class="la-box"><div class="la-q">Confirm your changes to <b>${esc(nm)}</b>?<div class="mut" style="font-size:12px;margin-top:4px">Confirm keeps them and locks the song.</div></div><div class="la-b"><button class="tb" id="la-yes">Confirm <span class="mut">(Select · ⌘Enter)</span></button><button class="tb" id="la-no">Throw them away <span class="mut">(Shift)</span></button><button class="tb on" id="la-stay">Stay <span class="mut">(Enter · Esc)</span></button></div></div>`;
   const w = ($('#track') || document.body).getBoundingClientRect(); Object.assign(el.style, { left: w.left + 'px', top: w.top + 'px', width: w.width + 'px', height: w.height + 'px', display: 'flex' }); /* Andy 18:05: over the whole waveform, blacked out */ if (typeof PUSH !== 'undefined') PUSH.leds(); }
 function leaveDone() { S.leave = null; const el = $('#leaveask'); if (el) el.style.display = 'none'; if (typeof PUSH !== 'undefined') PUSH.leds(); }
 async function leaveAnswer(k) { const L = S.leave; if (!L) return; leaveDone(); if (k === 'stay') return;
@@ -64,7 +64,7 @@ async function leaveAnswer(k) { const L = S.leave; if (!L) return; leaveDone(); 
     if (!(await save)) toast(`${cur.split('/').pop()} was NOT saved. Open it and press Confirm again.`, 10000); else toast('✓ Confirmed'); return; }
   S.dirty = false; go(); }
 document.addEventListener('click', (e) => { const b = e.target.closest('#leaveask button'); if (b) leaveAnswer(b.id === 'la-yes' ? 'yes' : b.id === 'la-no' ? 'no' : 'stay'); });
-addEventListener('keydown', (e) => { if (!S.leave) return; const k = e.key === 'Enter' ? 'yes' : e.key === 'Shift' ? 'no' : e.key === 'Escape' ? 'stay' : null; if (!k) return; e.preventDefault(); e.stopImmediatePropagation(); leaveAnswer(k); }, true);
+addEventListener('keydown', (e) => { if (!S.leave) return; const k = e.key === 'Enter' ? ((e.metaKey || e.ctrlKey) ? 'yes' : 'stay') :  /* audit Dec 15: a plain Enter (often meant for Learn's next question) no longer confirms + locks */ e.key === 'Shift' ? 'no' : e.key === 'Escape' ? 'stay' : null; if (!k) return; e.preventDefault(); e.stopImmediatePropagation(); leaveAnswer(k); }, true);
 // ---------- history (ADR 0089, Andy 08:50-08:59): every change to a song; an earlier version opens LOCKED to look at
 // and hear; Use this version (or unlocking it) makes it the current one, Back to now goes back
 const WHO_WORD = { andy: 'You', app: 'App', learner: 'Learner' };

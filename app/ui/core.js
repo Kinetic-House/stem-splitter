@@ -3,7 +3,7 @@
 // all of them with whenReady (a setTimeout 0 can run between two script files).
 const whenReady = (fn) => (document.readyState === 'loading' ? addEventListener('DOMContentLoaded', fn) : setTimeout(fn, 0));
 // Andy 2026-12-13: Steps back as their own labelled columns (Grid Split Drop Clips Name, like before); Tags sit last, far right
-const STEPS = ['step'], STEP_COLS = ['96px'], STEPS_W = 96;  // Andy 2026-12-15 03:34: one Step column replaces the 7 step columns  // Andy 23:03: the pipeline steps as columns
+const STEPS = ['step'], STEP_COLS = ['124px'], STEPS_W = 124;  /* audit Dec 15: 96 px cut "Learn · 5 to check" */  // Andy 2026-12-15 03:34: one Step column replaces the 7 step columns  // Andy 23:03: the pipeline steps as columns
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const api = async (path, body) => {

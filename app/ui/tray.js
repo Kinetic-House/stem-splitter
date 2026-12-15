@@ -11,7 +11,7 @@ const SEARCH = (() => { const w = document.createElement('span'); w.id = 'lsearc
   q.addEventListener('input', upd); x.addEventListener('click', () => { q.value = ''; upd(); q.focus(); });
   q.addEventListener('keydown', (e) => { e.stopPropagation();
     if (e.key === 'Escape') { e.preventDefault(); if (q.value) { q.value = ''; upd(); } else q.blur(); }
-    else if (e.key === 'ArrowDown') { e.preventDefault(); const r = tray.querySelector('.lrow[data-rel]'); q.blur(); if (r) { setPanel($('#lib')); setLibSel(r.dataset.rel); } }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); const r = listRels()[0]; q.blur(); if (r) { setPanel($('#lib')); setLibSel(r); } }
     else if (e.key === 'Enter') e.preventDefault(); });
   x.style.visibility = 'hidden'; return w; })();
 addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && (e.key === 'f' || e.key === 'F')) { const q = SEARCH.querySelector('input'); if (!q.isConnected) return; e.preventDefault(); e.stopImmediatePropagation(); q.focus(); q.select(); } }, true);
@@ -110,6 +110,35 @@ function stepOrder(k, rows, lib) {
   if (k === 'ready') return rows.map((d, i) => [d, i]).sort((a, b) => ((trayOf(a[0].rel) || {}).reviewed_at || 0) - ((trayOf(b[0].rel) || {}).reviewed_at || 0) || a[1] - b[1]).map((p) => p[0]);  // oldest confirmed first
   if (k === 'problems') { const rk = (d) => { const x = trayOf(d.rel); return isDamaged(x) ? 1 : x && x.st === 'failed' ? 0 : 2; }; return rows.map((d, i) => [d, i]).sort((a, b) => rk(a[0]) - rk(b[0]) || a[1] - b[1]).map((p) => p[0]); }  // failed, then damaged, then no beat
   return rows; }
+// audit Dec 15 (Andy picked "build all 6"): a big folder used to put every row in the page (60k+ elements at 1,500
+// songs: 2 s to open, slow scrolling). Past LIB_VIRT songs only the rows near the scroll position are drawn, with
+// spacers above and below; scrolling swaps them. S.rowRels is always the whole list in order.
+const LIB_VIRT = 300, LIB_RH = 38, LIB_BUF = 40;  // LIB_RH = .lrow min-height (38 px, border included)
+function libRowHtml(d, tick) { const x = trayOf(d.rel);
+  return `<div class="lrow ${S.inStep.has(d.rel) && S.song !== d.rel ? 'pstep' : ''} ${S.song === d.rel ? 'cur' : ''} ${S.libRel === d.rel ? 'lsel' : ''} ${S.pv && S.pv.rel === d.rel ? 'pvrow' : ''}" data-rel="${esc(d.rel)}" title="${esc(d.name)}"><span><input type="checkbox" data-tick="${esc(d.rel)}" ${tick.has(d.rel) ? 'checked' : ''} aria-label="Tick ${esc(d.title)}"></span><span class="pvc"><canvas class="mini" data-mini="${esc(d.rel)}" title="Click to hear from this bar · Space: hear every marker"></canvas></span><span class="lkcell"><button class="lkbtn ${d.locked ? 'on' : ''}" data-lock="${esc(d.rel)}" title="${d.locked ? LOCK_ON_T : LOCK_OFF_T}" aria-label="Lock">${lockSvg(d.locked)}</button></span><span title="${esc(d.artist)}">${esc(d.artist)}</span><span title="${esc(d.title)}">${esc(d.title)}</span><span>${d.key ? `<span class="key">${esc(d.key)}</span>` : ''}</span><span class="bpm">${d.bpm ? (+d.bpm).toFixed(1) : ''}</span><span class="mut" title="How the song starts">${esc(START_TYPES[x && x.opening] || '')}</span><span class="mut" title="The feel the grid is set up for">${esc(FEELS[x && x.feel] || '')}</span>${stepColCell(d)}<span class="tags" title="${esc((d.tags || []).join(', '))}">${d.relearned ? `<span class="relrn" title="Lesson ${d.relearned} redid this song's markers (it's in the song's 🕘 History)">↻ relearned</span> ` : ''}${esc((d.tags || []).join(' · '))}</span></div>`;  }
+function libWindow(n) { const b = tray.querySelector('.lbody'), top = b ? b.scrollTop : (S.vTop || 0), h = b ? b.clientHeight : 800;
+  const s0 = Math.max(0, Math.floor(top / LIB_RH) - LIB_BUF); return [s0, Math.min(n, s0 + Math.ceil(h / LIB_RH) + 2 * LIB_BUF)]; }
+function libRowsHtml(rows, tick) { S.rowRels = rows.map((d) => d.rel); S.rowData = rows; S.rowTick = tick;
+  if (rows.length <= LIB_VIRT) { S.vWin = null; return rows.map((d) => libRowHtml(d, tick)).join(''); }
+  const [a, b] = S.vWin = libWindow(rows.length);
+  return `<div class="lvpad" style="height:${a * LIB_RH}px"></div><div class="lvrows">${rows.slice(a, b).map((d) => libRowHtml(d, tick)).join('')}</div><div class="lvpad" style="height:${(rows.length - b) * LIB_RH}px"></div>`; }
+// swap the drawn rows when the scroll position leaves the drawn window (or force=true)
+function libShift(force) { if (!S.vWin || !S.rowData) return; const body = tray.querySelector('.lbody'), box = body && body.querySelector('.lvrows'); if (!box) return;
+  const n = S.rowData.length, [a, b] = S.vWin, [a2, b2] = libWindow(n), first = Math.floor(body.scrollTop / LIB_RH), last = first + Math.ceil(body.clientHeight / LIB_RH);
+  if (!force && first - a >= 10 && b - last >= 10) return;  // still well inside the drawn rows
+  const oldMini = {}; box.querySelectorAll('canvas.mini').forEach((c) => { oldMini[c.dataset.mini] = c; });
+  S.vWin = [a2, b2]; box.previousElementSibling.style.height = a2 * LIB_RH + 'px'; box.nextElementSibling.style.height = (n - b2) * LIB_RH + 'px';
+  box.innerHTML = S.rowData.slice(a2, b2).map((d) => libRowHtml(d, S.rowTick || new Set())).join('');
+  box.querySelectorAll('canvas.mini').forEach((c) => { const o = oldMini[c.dataset.mini]; if (o) { c.replaceWith(o); delete oldMini[c.dataset.mini]; } });
+  for (const k in oldMini) miniIO.unobserve(oldMini[k]);
+  S.trayCur = S.song; drawMinis(); scanRows(); }
+tray.addEventListener('scroll', (e) => { if (e.target.classList && e.target.classList.contains('lbody') && S.vWin) libShift(); }, true);
+// the songs in list order (the whole list, drawn or not)
+function listRels() { return S.rowRels && tray.querySelector('.lbody') ? S.rowRels : [...tray.querySelectorAll('.lrow[data-rel]')].map((r) => r.dataset.rel); }
+// a song's row, scrolling the list so it is drawn first when it is off screen in a big folder
+function rowEl(rel) { if (!rel) return null; let r = tray.querySelector(`.lrow[data-rel="${CSS.escape(rel)}"]`); if (r || !S.vWin || !S.rowRels) return r;
+  const i = S.rowRels.indexOf(rel), body = tray.querySelector('.lbody'); if (i < 0 || !body) return null;
+  body.scrollTop = Math.max(0, i * LIB_RH - body.clientHeight / 2); libShift(true); return tray.querySelector(`.lrow[data-rel="${CSS.escape(rel)}"]`); }
 function renderTray() {
   S.trayMap = Object.fromEntries(S.tray.map((x) => [x.rel, x]));
   const lib = libShown(), run = S.job.running, tick = S.ticked || (S.ticked = new Set());
@@ -168,8 +197,7 @@ function renderTray() {
 </span></div>
     <div class="lbody" style="flex:1 1 auto;overflow:auto;--cols:${cols};--minw:${colMin(cw)}px">
     <div class="lrow lhead"><span><input type="checkbox" id="tickall" ${allOn ? 'checked' : ''} aria-label="Tick all shown"></span><span class="pvh"><span class="pvin"><span title="Click a waveform to load the song and play from that bar. With the library framed: Space plays every marker, ↑ ↓ other song, 1 / 2 back / ahead 30 s, Esc stops.">Preview</span></span></span><span></span>${hd('artist', 'Artist')}${hd('title', 'Title')}${hd('key', 'Key')}${hd('bpm', 'BPM')}${hd('start', 'Start')}${hd('feel', 'Feel')}<span class="sh" data-sort="step" title="Where the song is: Listen, Quick check, Train (steps done of 4), Export or Problems. Click to sort.">Step${S.lsort && S.lsort[0] === 'step' ? (S.lsort[1] > 0 ? ' ▲' : ' ▼') : ''}</span><span style="position:relative">Tags<i class="colgrip" data-col="tags" title="Drag to resize"></i></span></div>
-    ${S.libLoading ? '<div class="empty">Loading…</div>' : !S.folder ? '<div class="empty">Pick a folder on the left, then press Start scan.</div>' : !rows.length ? (S.lq && S.lq.trim() ? `<div class="empty">No songs match "${esc(S.lq.trim())}" in this folder <button class="tb" id="lsclear">Clear</button></div>` : `<div class="empty">${F === 'all' ? 'No songs in this folder.' : F === 'listen' ? (scanned ? 'Every song here has been listened to.' : 'No songs waiting.') : !scanned && cnt.listen ? 'Nothing here yet: press Start scan on the Listen tab first.' : 'No songs waiting on this step.'}</div>`) : rows.map((d) => { const x = trayOf(d.rel);
-      return `<div class="lrow ${S.inStep.has(d.rel) && S.song !== d.rel ? 'pstep' : ''} ${S.song === d.rel ? 'cur' : ''} ${S.libRel === d.rel ? 'lsel' : ''} ${S.pv && S.pv.rel === d.rel ? 'pvrow' : ''}" data-rel="${esc(d.rel)}" title="${esc(d.name)}"><span><input type="checkbox" data-tick="${esc(d.rel)}" ${tick.has(d.rel) ? 'checked' : ''} aria-label="Tick ${esc(d.title)}"></span><span class="pvc"><canvas class="mini" data-mini="${esc(d.rel)}" title="Click to hear from this bar · Space: hear every marker"></canvas></span><span class="lkcell"><button class="lkbtn ${d.locked ? 'on' : ''}" data-lock="${esc(d.rel)}" title="${d.locked ? LOCK_ON_T : LOCK_OFF_T}" aria-label="Lock">${lockSvg(d.locked)}</button></span><span title="${esc(d.artist)}">${esc(d.artist)}</span><span title="${esc(d.title)}">${esc(d.title)}</span><span>${d.key ? `<span class="key">${esc(d.key)}</span>` : ''}</span><span class="bpm">${d.bpm ? (+d.bpm).toFixed(1) : ''}</span><span class="mut" title="How the song starts">${esc(START_TYPES[x && x.opening] || '')}</span><span class="mut" title="The feel the grid is set up for">${esc(FEELS[x && x.feel] || '')}</span>${stepColCell(d)}<span class="tags" title="${esc((d.tags || []).join(', '))}">${d.relearned ? `<span class="relrn" title="Lesson ${d.relearned} redid this song's markers (it's in the song's 🕘 History)">↻ relearned</span> ` : ''}${esc((d.tags || []).join(' · '))}</span></div>`; }).join('')}</div>`;
+    ${S.libLoading ? '<div class="empty">Loading…</div>' : !S.folder ? '<div class="empty">Pick a folder on the left, then press Start scan.</div>' : !rows.length ? (S.lq && S.lq.trim() ? `<div class="empty">No songs match "${esc(S.lq.trim())}" in this folder <button class="tb" id="lsclear">Clear</button></div>` : `<div class="empty">${F === 'all' ? 'No songs in this folder.' : F === 'listen' ? (scanned ? 'Every song here has been listened to.' : 'No songs waiting.') : !scanned && cnt.listen ? 'Nothing here yet: press Start scan on the Listen tab first.' : 'No songs waiting on this step.'}</div>`) : libRowsHtml(rows, tick)}</div>`;
   tray.querySelectorAll('canvas.mini').forEach((c) => { const o = oldMini[c.dataset.mini]; if (o) { c.replaceWith(o); delete oldMini[c.dataset.mini]; } });
   for (const k in oldMini) miniIO.unobserve(oldMini[k]);
   const nb = tray.querySelector('.lbody'); if (nb) nb.scrollTop = top;
@@ -257,7 +285,7 @@ document.addEventListener('input', (e) => { const k = e.target.dataset.lv; if (!
   if (k === 'pvVol' && S.pv && S.pv.a.volume > 0) S.pv.a.volume = pvLevel(); });
 tray.addEventListener('change', (e) => {
   const t = e.target; if (t.dataset.tick) { t.checked ? S.ticked.add(t.dataset.tick) : S.ticked.delete(t.dataset.tick); S.trayKey = null; renderTray(); }
-  if (t.id === 'tickall') { tray.querySelectorAll('[data-tick]').forEach((c) => (t.checked ? S.ticked.add(c.dataset.tick) : S.ticked.delete(c.dataset.tick))); S.trayKey = null; renderTray(); }
+  if (t.id === 'tickall') { listRels().forEach((rel) => (t.checked ? S.ticked.add(rel) : S.ticked.delete(rel))); S.trayKey = null; renderTray(); }
 });
 tray.addEventListener('click', async (e) => {
   if (e.target.closest('input')) return;
@@ -648,7 +676,7 @@ function learnTray() {
   if (A.inTray && A.mode === 'start' && $('#trask')) return;  // the before-run questions are on screen: don't redraw under them
   if (!dropOpen()) { if (o.innerHTML) { o.innerHTML = ''; S.learnKey = null; } return; }
   const lib = S.lib || [], run = S.job && S.job.running, D = A.inTray && A.mode === 'start' ? 'listen' : S.drop;
-  const title = { listen: 'Listen to the folder', tuning: 'Tuning', learn: 'Learn this', lessons: 'Fix similar songs' }[D] || '';
+  const title = { listen: A.inTray && A.mode === 'start' ? 'Scan setup' : 'Listen to the folder', tuning: 'Tuning', learn: 'Learn this', lessons: 'Fix similar songs' }[D] || '';
   let h = `<div class="trtop"><span class="trtitle">${title}</span><button class="tb" id="trclose" title="Close (Esc)" aria-label="Close">✕</button></div>`;
   if (D === 'tuning') h += '<div class="tuning">' + tuningHtml() + '</div>';
   else if (D === 'learn') h += learnHtml();
@@ -745,7 +773,7 @@ addEventListener('keydown', (e) => {
   e.preventDefault(); e.stopImmediatePropagation(); b._pick = true; b.click();
 }, true);
 addEventListener('keydown', async (e) => {
-  if (!S.info || S.pv || e.metaKey || e.ctrlKey || e.altKey || e.target.matches('input,select,textarea') || $('#overlay').style.display === 'flex') return;
+  if (!S.info || S.leave || S.pv ||  /* audit Dec 15: with the leave box up, Enter also pressed Next here (confirm + open a different song) */ e.metaKey || e.ctrlKey || e.altKey || e.target.matches('input,select,textarea') || $('#overlay').style.display === 'flex') return;
   const k = e.key;
   if (S.q && S.q.rel === S.song) {
     if (k === 'Enter') { e.preventDefault(); return qEnter(); }
@@ -781,7 +809,7 @@ async function refreshTray(poll) {
     if (wasRunning && !r.job.running) { openFolder(S.folder); if (S.song && !S.dirty) openSong(S.song, true); }
     // Andy 2026-12-12: a song is ready to open as soon as it finishes, without waiting for the whole batch
     else if (r.job.running) { const fin = new Set(S.tray.filter((x) => x.st === 'done' || x.st === 'failed').map((x) => x.rel)), prev = S.finSeen;
-      if (prev) { const fresh = [...fin].filter((rel) => !prev.has(rel) && (trayOf(rel) || {}).st === 'done'); if ([...fin].some((rel) => !prev.has(rel))) openFolder(S.folder); if (fresh.length) {  /* audit Dec 15: a failed song isn't "ready to check" */
+      if (prev) { const fresh = [...fin].filter((rel) => !prev.has(rel) && (trayOf(rel) || {}).st === 'done'); if ([...fin].some((rel) => !prev.has(rel))) reloadLib(); if (fresh.length) {  /* audit Dec 15: a failed song isn't "ready to check" */
         if (S.song && fresh.includes(S.song) && !S.dirty) openSong(S.song, true);
         toast(`${fresh.length === 1 ? fresh[0].split('/').pop().replace(/\.(flac|wav)$/i, '') + ' is' : fresh.length + ' songs are'} ready to check. Open ${fresh.length === 1 ? 'it' : 'them'} from the list while the rest run.`, 4000); } }
       S.finSeen = fin; }

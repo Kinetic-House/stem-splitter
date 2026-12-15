@@ -35,7 +35,7 @@ function procInit() {
   const os = openSong; openSong = async function (rel) { const r = await os.apply(this, arguments);
     // Andy 04:34 (tapped): the panel follows the song's step; the library keeps its order and just highlights the row
     try { const k = rel && stepKeyOf(rel); if (k && k !== S.lfilter) { if (!S.lorder) S.lorder = S.lfilter; S.lfilter = k; S.trayKey = null; renderTray(); procRender(true); }
-      const row = rel && tray.querySelector(`.lrow[data-rel="${CSS.escape(rel)}"]`); if (row) row.scrollIntoView({ block: 'nearest' }); } catch (x) { console.error(x); }
+      const row = rel && rowEl(rel); if (row) row.scrollIntoView({ block: 'nearest' }); } catch (x) { console.error(x); }
     return r; };
   setCorner(S.corner, 'init');
 }

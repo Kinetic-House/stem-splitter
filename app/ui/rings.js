@@ -23,13 +23,13 @@ const RJUMP = {
 };
 function rJump(step, kind) {
   if (step && S.lfilter !== step) { S.lfilter = step; S.lorder = step; S.lsort = null; S.trayKey = null; renderTray(); procRender(true); } else { S.lorder = step || S.lorder; S.lsort = null; S.trayKey = null; renderTray(); }
-  const f = RJUMP[kind], row = f && [...document.querySelectorAll('.lrow[data-rel]')].find((r) => f(trayOf(r.dataset.rel)));
+  const f = RJUMP[kind], row = f && rowEl(listRels().find((rel) => f(trayOf(rel))));
   if (!kind) return; if (!row) return toast('No songs there.', 1500);
   row.scrollIntoView({ block: 'start', behavior: 'smooth' }); row.classList.add('tflash'); setTimeout(() => row.classList.remove('tflash'), 900);
 }
 document.addEventListener('click', (e) => { const j = e.target.closest('[data-rjump]'); if (!j) return; e.stopPropagation(); const [step, kind] = j.dataset.rjump.split('|');
   if (S.corner !== 'process' || S.cornerFold) setCorner('process', 'show'); rJump(step, kind); }, true);
-function flashRow(rel) { const row = tray.querySelector(`.lrow[data-rel="${CSS.escape(rel)}"]`); if (!row) return toast('That song isn\'t in the open folder\'s list.', 2000); row.scrollIntoView({ block: 'center', behavior: 'smooth' }); row.classList.add('tflash'); setTimeout(() => row.classList.remove('tflash'), 900); }
+function flashRow(rel) { const row = rowEl(rel); if (!row) return toast('That song isn\'t in the open folder\'s list.', 2000); row.scrollIntoView({ block: 'center', behavior: 'smooth' }); row.classList.add('tflash'); setTimeout(() => row.classList.remove('tflash'), 900); }
 document.addEventListener('click', (e) => { const j = e.target.closest('[data-rrow]'); if (j) { e.stopPropagation(); flashRow(j.dataset.rrow); } }, true);
 
 // ---------- Folders ----------
