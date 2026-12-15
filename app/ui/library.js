@@ -18,6 +18,7 @@ function renderTree() {
     + (S.folder ? `<button class="tb ${on ? 'on' : ''}" id="watchbtn" aria-pressed="${on}" title="${on ? 'Stop watching this folder' : 'Watch this folder: songs dropped into it later (subfolders too) join the tray and start extracting by themselves. Songs already here are left alone.'}" style="color:${on ? '#7fd1ff' : '#a3a3a3'}">${on ? '◉ Watching' : '○ Watch folder'}</button>` : '');
 }
 async function openFolder(rel) {
+  if (S.song && !songInFolder(S.song, rel)) { if (S.dirty && S.info && !isLocked()) { leaveAsk(null); S.leave.folder = rel; return; } closeSong(); }
   S.folder = rel; localStorage.setItem('folder', rel); S.picked = []; S.anchor = null;
   // Andy 15:40 Dec 14: a Fix similar box or tray drop-down from the old folder stayed open (and stuck) after switching folders
   if (typeof fixClose === 'function' && S.fixOpen) fixClose(); S.fixHidden = null; S.learnFor = null; S.tuning = null; S.drop = null; S.learnKey = null; if (typeof learnTray === 'function') learnTray();

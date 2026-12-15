@@ -46,6 +46,12 @@ async function decode1(rel) {
   const r = { ab, sr: ab.sampleRate, n, data, B, mn, mx, mnc: ch > 1 ? mnc : null, mxc: ch > 1 ? mxc : null, dur: ab.duration };
   if (!audioKeep.size || audioKeep.has(rel)) audioCache[rel] = r; return r;
 }
+// Andy 00:33 Dec 15 (card): switching to a folder the open song isn't in closes the song (empty waveform)
+function closeSong() { if (!S.song) return; stop(); if (S.pv) pvStop(); clearTimeout(S.tfT);
+  S.song = null; S.info = null; S.full = null; S.warp = null; S.edit = {}; S.dirty = false; S.undo = []; S.redo = []; S.selRange = null; S.sel = null; S.cursor = null; S.version = null; S.pred = null; S.tg = null;
+  $('#trhold').append(TR_A, TR_B); $('#track').classList.remove('loading'); $('#track').innerHTML = '<div class="empty">Click a song in the library to see its waveform.</div>';
+  renderFiles(); if (typeof PUSH !== 'undefined') PUSH.leds(); }
+function songInFolder(song, folder) { return !folder || song === folder || song.startsWith(folder + '/'); }
 // Andy 18:04: leaving a song with changes asks first: Select (Push) / Enter = Confirm it, Shift = leave without saving, Esc = stay
 function leaveAsk(rel) { S.leave = { to: rel }; let el = $('#leaveask'); if (!el) { el = document.createElement('div'); el.id = 'leaveask'; document.body.appendChild(el); }
   const d = (S.lib || []).find((y) => y.rel === S.song), nm = d && d.artist ? `${d.artist} – ${d.title}` : qName(S.song).replace(/^[A-G][#b]?m? - [\d.]+ - /, "").replace(/^[\d.]+_[A-G#bmx]+ /, "");
@@ -53,9 +59,10 @@ function leaveAsk(rel) { S.leave = { to: rel }; let el = $('#leaveask'); if (!el
   const w = ($('#track') || document.body).getBoundingClientRect(); Object.assign(el.style, { left: w.left + 'px', top: w.top + 'px', width: w.width + 'px', height: w.height + 'px', display: 'flex' }); /* Andy 18:05: over the whole waveform, blacked out */ if (typeof PUSH !== 'undefined') PUSH.leds(); }
 function leaveDone() { S.leave = null; const el = $('#leaveask'); if (el) el.style.display = 'none'; if (typeof PUSH !== 'undefined') PUSH.leds(); }
 async function leaveAnswer(k) { const L = S.leave; if (!L) return; leaveDone(); if (k === 'stay') return;
-  if (k === 'yes') { const cur = S.song, save = isLocked() ? Promise.resolve(true) : saveSong(true, false, true); S.learnKey = null; learnTray(); openSong(L.to, false, true);
+  const go = L.folder != null ? () => { closeSong(); openFolder(L.folder); } : () => openSong(L.to, false, true);  // Andy 00:33 Dec 15: a folder switch asks too
+  if (k === 'yes') { const cur = S.song, save = isLocked() ? Promise.resolve(true) : saveSong(true, false, true); S.learnKey = null; learnTray(); go();
     if (!(await save)) toast(`${cur.split('/').pop()} was NOT saved. Open it and press Confirm again.`, 10000); else toast('✓ Confirmed'); return; }
-  S.dirty = false; openSong(L.to, false, true); }
+  S.dirty = false; go(); }
 document.addEventListener('click', (e) => { const b = e.target.closest('#leaveask button'); if (b) leaveAnswer(b.id === 'la-yes' ? 'yes' : b.id === 'la-no' ? 'no' : 'stay'); });
 addEventListener('keydown', (e) => { if (!S.leave) return; const k = e.key === 'Enter' ? 'yes' : e.key === 'Shift' ? 'no' : e.key === 'Escape' ? 'stay' : null; if (!k) return; e.preventDefault(); e.stopImmediatePropagation(); leaveAnswer(k); }, true);
 // ---------- history (ADR 0089, Andy 08:50-08:59): every change to a song; an earlier version opens LOCKED to look at
