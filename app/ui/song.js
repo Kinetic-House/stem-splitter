@@ -629,11 +629,14 @@ function onWavePointer(e) {
       S.sel = 'w' + k; e.preventDefault(); cv.setPointerCapture(e.pointerId); const x0 = e.clientX; S.drag111 = null;
       // Andy 03:21: fine control. A hit within 6 px wins, else the grid at this zoom (finer when zoomed in); ⌥ = no snap
       const hitNear = (cx, free) => { if (free) return Math.round(secAt(xToBeat(cx)) * 1000) / 1000; const px = cx - r.left; let best = 6, t = null;
-        for (const h of (S.info.beats || []).concat(S.warp.map((q) => q[1]))) { const d = Math.abs(beatToX(beatAt(h), w) - px); if (d < best) { best = d; t = h; } }
-        return t != null ? t : secAt(snapGrid(xToBeat(cx))); };
+        for (const h of (S.info.beats || []).concat(S.warp.filter((q, j) => j !== k).map((q) => q[1]))) { const d = Math.abs(beatToX(beatAt(h), w) - px); if (d < best) { best = d; t = h; } }
+        if (t != null) return t;
+        /* Andy 01:44 Dec 15: zoomed in past the finest grid (a grid step wider than 40 px), The One moves freely, to the ms */
+        if (S.snap === false || gridNow() * w / S.span > 40) return Math.round(secAt(xToBeat(cx)) * 1000) / 1000;
+        return secAt(snapGrid(xToBeat(cx))); };
       const mv = (m) => { if (Math.abs(m.clientX - x0) < 3 && !S.drag111) return; creepDrag(m, mv); S.drag111 = { t: hitNear(m.clientX, m.altKey) }; draw(); };
       const up = () => { cv.removeEventListener('pointermove', mv); cv.removeEventListener('pointerup', up); const d = S.drag111; S.drag111 = null;
-        if (!d || Math.abs(d.t - S.warp[k][1]) < 0.002) return draw(); move111(d.t); };
+        if (!d || Math.abs(d.t - S.warp[k][1]) < 0.0005) return draw(); move111(d.t); };
       cv.addEventListener('pointermove', mv); cv.addEventListener('pointerup', up); draw(); return;
     }
     if (k >= 0) { // Shift-drag The One: its beat stays 0, the audio slides under it (Live's Shift-drag)
