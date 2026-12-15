@@ -58,6 +58,8 @@ async function saveSong(silent, auto, noReload) {  // returns true when saved (n
   if (mi.pickup_time != null) edit.pickup_beat = Math.round(2 * (beatAt(mi.pickup_time) - beatAt(dropTime()))) / 2;
   const shift = S.dispPts && edit.drop !== undefined ? Math.round(beatAt(edit.drop)) : 0; // keep the same audio on screen after the re-grid
   if (edit.markers) edit.markers = S.warp;
+  /* Andy 01:29 Dec 15: parts and loops warp with the audio: send where each sits in seconds, so a new grid from Confirm puts them back on the same hit */
+  if (edit.markers || edit.regrid || edit.drop !== undefined || edit.half || edit.double) for (const k of ['parts', 'loops']) if (Array.isArray(edit[k])) edit[k] = edit[k].map((q) => ({ ...q, t: Math.round(secAt(q.b) * 10000) / 10000 }));
   // Andy 2026-12-12 05:09: Drop + one warp marker dragged onto a later 1 → the app rebuilds the grid from those two
   { const ms = movedSection(); if (ms) { edit.anchor = ms; edit.section = ms; } }
   // a Section label (kept on the song) also anchors the grid: its marker's current beat and hit

@@ -2045,6 +2045,11 @@ def _save_song(rel: str, edit: dict):
             full_range(song)
     if any(k in edit for k in ("intro_time", "intro_beat", "pickup_time", "pickup_beat", "markers", "regrid", "drop", "half")):
         pin_marks(song, mark)
+    if (edit.get("markers") or edit.get("regrid") or "drop" in edit or "half" in edit) and ("parts" in edit or "loops" in edit):
+        try:
+            parts_follow_audio(song, edit)
+        except Exception as e:  # noqa: BLE001
+            _log(f"{song.name}: parts didn't follow the new grid ({e})")
     if ("starts" in edit or "ends" in edit) and not (edit.get("markers") or edit.get("regrid") or "drop" in edit or "half" in edit):
         full_range(song)  # Start/End moved on the full song: same map, new clip range
     clips(song, folder_answers(song.parent))
@@ -2156,6 +2161,40 @@ def pin_marks(song: Path, mark: dict):
                 pin_intro(song, float(b), float(t))
             except Exception as e:  # noqa: BLE001
                 _log(f"{song.name}: pin skipped ({e})")
+
+
+def parts_follow_audio(song: Path, edit: dict):
+    """Andy 2026-12-15 01:27-01:29: parts and loops warp with the audio. The page sends each start's time ("t"); once the
+    new grid is written, each start goes back onto the same spot in the audio, on the nearest beat when within a fifth."""
+    import numpy as np
+    g = read_asd(song)
+    if not g or not g.get("markers") or len(g["markers"]) < 2:
+        return
+    mk = sorted(g["markers"])
+    bs = np.array([m[0] for m in mk], float); ts = np.array([m[1] for m in mk], float)
+
+    def beat_at(t):
+        if t <= ts[0]:
+            return bs[0] + (t - ts[0]) * (bs[1] - bs[0]) / (ts[1] - ts[0])
+        if t >= ts[-1]:
+            return bs[-1] + (t - ts[-1]) * (bs[-1] - bs[-2]) / (ts[-1] - ts[-2])
+        return float(np.interp(t, ts, bs))
+    out = {}
+    for k in ("parts", "loops"):
+        items = edit.get(k)
+        if not isinstance(items, list) or not any(isinstance(q, dict) and q.get("t") is not None for q in items):
+            continue
+        new = []
+        for q in items:
+            q = dict(q)
+            t = q.pop("t", None)
+            if t is not None:
+                b = beat_at(float(t))
+                q["b"] = float(round(b)) if abs(b - round(b)) < 0.2 else round(b, 3)
+            new.append(q)
+        out[k] = sorted(new, key=lambda q: q["b"]) if k == "parts" else new
+    if out:
+        save_mark(song, **out)
 
 
 def fill_span(song: Path, fill):
