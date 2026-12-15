@@ -819,7 +819,7 @@ function renumberFrom(d, k) {
   if ((mm.loops || []).length) S.edit.loops = mm.loops.map((q) => ({ ...q, b: onOne(q) ? 0 : r3(q.b) }));
   if (mm.section && mm.section[0] != null) S.edit.section = [r3(+mm.section[0]), mm.section[1]];
   for (const id of ['secA', 'secB']) if (Array.isArray(mm[id]) && mm[id].length === 2) S.edit[id] = [r3(mm[id][0]), r3(mm[id][1])];
-  S.p0 -= d; if (S.cursor != null) S.cursor = r3(S.cursor); if (S.lastPlayed != null) S.lastPlayed = r3(S.lastPlayed); if (S.selRange) S.selRange = [r3(S.selRange[0]), r3(S.selRange[1])];
+  S.p0 -= d; if (S.cursor != null) S.cursor = Math.abs(S.cursor) < 0.01 ? 0 : r3(S.cursor);  /* Andy 01:49: a play-from line on The One moves with it */ if (S.lastPlayed != null) S.lastPlayed = r3(S.lastPlayed); if (S.selRange) S.selRange = [r3(S.selRange[0]), r3(S.selRange[1])];
 }
 // Warp From Here (Straight) / Warp N BPM From Here: one tempo from this marker to the end
 // Warp From Here: re-warp right of this marker from the detected beats, one marker per bar (as Live's auto-warp)
