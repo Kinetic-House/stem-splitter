@@ -2194,7 +2194,7 @@ def parts_follow_audio(song: Path, edit: dict):
             t = q.pop("t", None)
             if t is not None:
                 b = beat_at(float(t))
-                q["b"] = float(round(b))
+                q["b"] = float(round(b * 2) / 2) if q.get("name") == "Intro" else float(round(b))  # the Intro may sit on an &
             new.append(q)
         out[k] = sorted(new, key=lambda q: q["b"]) if k == "parts" else new
     for k in ("secA", "secB"):  # loop1/loop2 too (Andy 02:41 Dec 15: everything in beats stays on its music)

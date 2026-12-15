@@ -675,7 +675,7 @@ function dragWarp(e, k) {
     cv.addEventListener('pointermove', mv2); cv.addEventListener('pointerup', up2); draw(); return;
   }
   S.dragWarpK = k;
-  const isIntro = markLabel(k) === 'intro';  // Andy 02:45 Dec 15: the Intro locks to a beat or & (half beat); ⌥ = fine, no snap
+  const it0 = M().intro_time, isIntro = it0 != null && M().intro !== 'none' && Math.abs(base[k][1] - +it0) < 0.005;  // Andy 02:45 Dec 15: the Intro locks to a beat or & (half beat); ⌥ = fine, no snap
   const mv = (m) => { creepDrag(m, mv); const b = Math.max(lo, Math.min(hi, m.altKey ? xToBeat(m.clientX) : isIntro ? Math.round(xToBeat(m.clientX) * 2) / 2 : snapGrid(xToBeat(m.clientX)))); const nw = base.map((q) => [q[0], q[1]]); nw[k][0] = Math.round(b * 1000) / 1000; S.warp = nw; S.edit.markers = true; S.dirty = true; draw(); updateHdr(); };
   const up = () => { cv.removeEventListener('pointermove', mv); cv.removeEventListener('pointerup', up); S.dragWarpK = null; autoGrid(); };
   cv.addEventListener('pointermove', mv); cv.addEventListener('pointerup', up); draw(); updateHdr();
@@ -959,7 +959,7 @@ function warpFollow() {
   S.wfSkip = false; S.wf = { song: S.song, edit: S.edit, sig, tf: !!S.tfOrig, items: wfItems() };
 }
 function warpSnap() { const mv = S.wfMoved; S.wfMoved = null; if (!mv || !mv.size || !S.info || !S.warp) return false; let n = 0;
-  for (const x of wfItems()) if (mv.has(x.k + ':' + x.i) && wfSet(x, Math.round(x.b))) n++;
+  for (const x of wfItems()) if (mv.has(x.k + ':' + x.i) && wfSet(x, x.k === 'parts' && (partsNow()[x.i] || {}).name === 'Intro' ? Math.round(x.b * 2) / 2 : Math.round(x.b))) n++;  // the Intro may sit on an &
   if (S.edit.parts) S.edit.parts.sort((a, c) => a.b - c.b); S.wf = null; return n > 0; }
 addEventListener('keyup', () => { if (S.wfMoved && warpSnap()) draw(); });
 // Andy 02:32-02:43 Dec 15: Intros can start on an "and" or be free, so there is no warning mark. Right-click the Intro marker

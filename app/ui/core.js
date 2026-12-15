@@ -113,7 +113,7 @@ function onPartsDown(e) { if (e.button !== 0 || !S.warp || S.locked) return; con
   const host = e.currentTarget, ps0 = partsNow(), lo = i > 0 ? ps0[i - 1].b : -1e9, hi = i + 1 < ps0.length ? ps0[i + 1].b : Infinity, lab = partLabels(ps0)[i];
   e.preventDefault(); e.stopPropagation(); host.setPointerCapture(e.pointerId); let moved = false, nb = ps0[i].b;
   const mv = (m) => { if (!moved && Math.abs(m.clientX - e.clientX) < 3) return; if (!moved) { partUndo(); moved = true; } else creepDrag(m, mv); S.ptDragAt = Date.now();
-    const raw = xToBeat(m.clientX, host), b = m.metaKey || m.ctrlKey ? Math.round(raw * 1000) / 1000 : snapGrid(raw); if (b <= lo + 0.01 || b >= hi - 0.01 || Math.abs(b - nb) < 0.001) return;
+    const raw = xToBeat(m.clientX, host), free = m.metaKey || m.ctrlKey || (lab === 'Intro' && m.altKey), b = free ? Math.round(raw * 1000) / 1000 : ps0[i].name === 'Intro' ? Math.round(raw * 2) / 2 : snapGrid(raw);  // Andy 02:45 Dec 15: the Intro locks to a beat or &, ⌥ = fine if (b <= lo + 0.01 || b >= hi - 0.01 || Math.abs(b - nb) < 0.001) return;
     nb = b; const ps = partsNow(); setParts(ps.map((p, j) => (j === i ? { ...p, b, by: 'andy' } : p))); S.sel = 'part'; S.selPart = i; draw(); updateHdr(); };
   const up = () => { host.removeEventListener('pointermove', mv); host.removeEventListener('pointerup', up); if (moved) { S.ptDragAt = Date.now(); toast(`${lab} now starts at ${fmtBeat(nb)}`, 1200); } };
   host.addEventListener('pointermove', mv); host.addEventListener('pointerup', up); }
