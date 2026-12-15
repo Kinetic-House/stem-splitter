@@ -204,6 +204,16 @@ addEventListener('keydown', (e) => {
   const i = partsNow().findIndex((p) => Math.abs(p.b - b) < 0.01); S.sel = 'part'; S.selPart = i; draw(); updateHdr();
   toast(k >= 0 ? `${partLabels(partsNow())[i]}` : `${nm} starts at ${fmtBeat(b)}`, 1200);
 }, true);
+/* Andy 08:00 Dec 15: F sets a drum fill the way the number keys set parts: a highlight + F = that fill (a picked fill is
+   re-set to the highlight); no highlight = a fill from the play line to the next bar's 1 (playing: where you are now). */
+addEventListener('keydown', (e) => {
+  if ((e.key !== 'f' && e.key !== 'F') || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || !S.info || !S.warp || S.pv || e.target.matches('input,select,textarea') || $('#overlay').style.display === 'flex') return;
+  e.preventDefault(); e.stopImmediatePropagation(); if (isLocked()) return toast('Unlock the song to set a fill.');
+  const bl = barLen(), sr = S.selRange && S.selRange[1] - S.selRange[0] > 0.01 ? S.selRange : null, picked = S.sel === 'rg' && S.selRegion && S.selRegion[0] === 'f' ? S.selRegion : null;
+  let a0, a1; if (sr) { a0 = sr[0]; a1 = sr[1]; } else { const at = S.playing && S.playBeat != null ? S.playBeat : S.cursor; if (at == null) return toast('Highlight the fill (drag on the waveform) or set the play line, then F.'); a0 = snapGrid(at); a1 = (Math.floor(a0 / bl + 1e-6) + 1) * bl; }
+  partUndo(); if (picked) setRegion(picked, null); const nid = setRegion('f' + fillKind(a0), a0, a1); S.sel = 'rg'; S.selRegion = nid; S.selRange = null; draw(); updateHdr();
+  toast(`${picked ? 'Fill moved' : 'Fill'}: ${fmtBeat(a0)} to ${fmtBeat(a1)}`, 1400);
+}, true);
 // Andy 2026-12-14 00:43 local: click a part, loop or fill in the bands, then Delete (or right-click > Remove) takes it out.
 function removePicked() { if (!S.warp) return false; if (S.locked) { toast('Unlock the song to change it.'); return true; }
   if (S.sel === 'part' && S.selPart != null) { const ps = partsNow(), p = ps[S.selPart]; if (!p) return false;
