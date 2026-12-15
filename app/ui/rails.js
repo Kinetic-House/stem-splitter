@@ -188,8 +188,11 @@ function rlDrumHit(t, win = 0.15) { const A = S.stemAudio && S.stemAudio.drm; if
   for (let i = i0; i <= i1; i++) { top = Math.max(top, pk(i)); const r = pk(i) - pk(i - 2); if (r > best) { best = r; bi = i; } }
   return bi >= 0 && best > 0.25 * top && top > 0.02 ? (bi - 1) * per : null; }
 function rlDrift() { const at = S.playing && S.playBeat != null ? S.playBeat : S.cursor; if (at == null) return; if (!S.warp) return toast('This song has no grid yet, so the drift can\'t be fixed here.', 2000); if (isLocked()) return toast('This song is locked. Unlock it (L) first.');
-  const B = rlLean(at), t = secAt(B); let hit = rlDrumHit(t), how = 'drums';
-  if (hit == null) { let d = 0.2; for (const h of (S.info.beats || [])) { const e = Math.abs(h - t); if (e < d) { d = e; hit = h; } } how = 'beat'; }
+  // never further than under half a 16th, so a hat or ghost note next to the 1 can't win (install check: ±130 ms jumps)
+  const B = rlLean(at), t = secAt(B), win = Math.min(0.15, 0.45 * (secAt(B + 0.25) - t));
+  let beat = null, d = win; for (const h of (S.info.beats || [])) { const e = Math.abs(h - t); if (e < d) { d = e; beat = h; } }
+  const anchor = beat != null ? beat : t; let hit = rlDrumHit(anchor, Math.min(0.04, win)), how = 'drums';  // the drum attack right at the tracker's beat
+  if (hit == null && beat != null) { hit = beat; how = 'beat'; }
   if (hit == null) { hit = t; how = 'grid'; }
   const old = S.warp.map((m) => m.slice()); partUndo();
   S.warp = S.warp.filter((m) => Math.abs(m[0] - B) > 0.01).concat([[B, +hit.toFixed(4)]]).sort((a, c) => a[0] - c[0]); S.edit.markers = true; S.dirty = true;
