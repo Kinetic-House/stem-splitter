@@ -100,6 +100,9 @@ def finish(rel: str, how: str) -> dict:
         return x
 
 
+ORDER = (0, 2, 3, 1)  # Start, Parts, Loops + fills, Drums (Andy 01:35 Dec 15); ids stay 0 Start, 1 Drums, 2 Parts, 3 Loops
+
+
 def add(rels: list, on: bool = True, why: str | None = None, steps: list | None = None) -> dict:
     """Right-click a song > Add to training (or take it out again). Other threads add songs the same way (Andy
     00:24: when Claude needs more training data, it loads songs into the Train list): why = a short reason shown on
@@ -114,7 +117,7 @@ def add(rels: list, on: bool = True, why: str | None = None, steps: list | None 
                     x["why"] = str(why)[:80]
                 if steps is not None:
                     x["done"] = [i not in {int(k) for k in steps} for i in range(4)]
-                    x["step"] = min(int(k) for k in steps) if steps else 0
+                    x["step"] = next((i for i in ORDER if i in {int(k) for k in steps}), 0) if steps else 0  # first asked step in the order he works (Andy 01:35 Dec 15)
                 x.pop("left_open", None)
                 x.pop("confirmed_at", None)
             else:

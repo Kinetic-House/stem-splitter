@@ -4,7 +4,12 @@
 // markers; the drum groove is saved on the song with its tags. App guesses are dashed in the flag's own colour,
 // G hides/shows them on every step. Enter = next step, Shift+Enter = back. Mouse and keys only (no Push).
 // Loaded before the other screens so its keys come first; it hooks the others once they have loaded.
-const TSTEPS = [['start', 'Start'], ['drums', 'Drums'], ['parts', 'Parts'], ['loops', 'Loops + fills']];
+const TSTEPS = [['start', 'Start'], ['drums', 'Drums'], ['parts', 'Parts'], ['loops', 'Loops + fills']];  /* ids 0-3 stay as saved */
+/* Andy 01:35 Dec 15 (card): the order he works in = what the others rely on first: Start, Parts, Loops + fills, Drums */
+const TORDER = [0, 2, 3, 1];
+const tSkip = (i) => i === 1 && S.info && S.info.mark && S.info.mark.no_drums;  // no-drum songs skip the Drums step
+function tNext(i) { for (let p = TORDER.indexOf(i) + 1; p < 4; p++) if (!tSkip(TORDER[p])) return TORDER[p]; return null; }
+function tPrev(i) { for (let p = TORDER.indexOf(i) - 1; p >= 0; p--) if (!tSkip(TORDER[p])) return TORDER[p]; return i; }
 const TROWS = [['kick', '1 Kick'], ['snare', '2 Snare'], ['clap', '3 Clap'], ['other', '4 Other'], ['hat', '5 Hat']];
 const TDRUM = '#ff2b2b', TACC = '#ff9a9a';
 function trainOn() { return (S.lfilter || 'all') === 'answer' && !!S.folder; }
@@ -29,8 +34,8 @@ function trainNextAfter(cur) { const rows = trainRows(S.lib || []).map((d) => d.
 function kindWords(x) { const o = x && x.opening, f = x && x.feel; return [typeof START_TYPES !== 'undefined' && START_TYPES[o] ? START_TYPES[o] : o, typeof FEELS !== 'undefined' && FEELS[f] ? FEELS[f] : f].filter(Boolean).join(' · ') || 'other'; }
 // the 4 step dots + kind of song replace the Grid..Export columns while training (Andy 23:43)
 function trainCell(x, k) {
-  const i = STEPS.indexOf(k), r = trec(x.rel);
-  if (i >= 0 && i < 4) { const done = r.done[i], cur = S.song === x.rel && S.tstep === i; return `<span class="sc tdot ${done ? 'ok' : ''} ${cur ? 'cur' : ''}" title="${TSTEPS[i][1]}: ${done ? 'done' : 'not yet'}">${done ? '●' : '○'}</span>`; }
+  const c = STEPS.indexOf(k), r = trec(x.rel), i = c >= 0 && c < 4 ? TORDER[c] : c;
+  if (c >= 0 && c < 4) { const done = r.done[i], cur = S.song === x.rel && S.tstep === i; return `<span class="sc tdot ${done ? 'ok' : ''} ${cur ? 'cur' : ''}" title="${TSTEPS[i][1]}: ${done ? 'done' : 'not yet'}">${done ? '●' : '○'}</span>`; }
   if (i === 4) { const n = r.done.filter(Boolean).length; return `<span class="sc tkind" title="Trained: ${n} of 4 steps done · ${esc(kindWords(x))}"><span class="ttr"><i style="width:${n * 25}%"></i></span><b>${n}/4</b> ${r.why ? `<span class="twhy">${esc(r.why)}</span> · ` : ''}${esc(kindWords(x))}</span>`; }
   return '<span class="sc"></span>';
 }
@@ -38,7 +43,7 @@ function trainAfterTray() {
   const on = trainOn(); document.body.classList.toggle('training', on); if (!on) { $('#trainpanel') && ($('#trainpanel').innerHTML = ''); return; }
   if (!S.train) { trainLoad().then(() => { S.trayKey = null; renderTray(); }); }
   const T = (S.train && S.train.songs) || {}, nOpen = (S.lib || []).filter((d) => (T[d.rel] || {}).left_open).length, nTodo = trainRows(S.lib || [], 'todo').length;
-  const hd = tray.querySelector('.lhead'); if (hd) { const sh = hd.querySelectorAll('.sh'); TSTEPS.forEach(([, l], i) => { if (sh[i]) { sh[i].textContent = l.split(' ')[0]; sh[i].title = l; } }); if (sh[4]) { sh[4].textContent = 'Trained · kind of song'; sh[4].title = 'How trained the song is (steps done of 4), and its kind. Least trained on top.'; sh[4].classList.add('tkh'); } for (let i = 5; i < sh.length; i++) sh[i].textContent = ''; }
+  const hd = tray.querySelector('.lhead'); if (hd) { const sh = hd.querySelectorAll('.sh'); TORDER.forEach((j, i) => { const l = TSTEPS[j][1]; if (sh[i]) { sh[i].textContent = l.split(' ')[0]; sh[i].title = l; } }); if (sh[4]) { sh[4].textContent = 'Trained · kind of song'; sh[4].title = 'How trained the song is (steps done of 4), and its kind. Least trained on top.'; sh[4].classList.add('tkh'); } for (let i = 5; i < sh.length; i++) sh[i].textContent = ''; }
   S.tcounts = [nTodo, nOpen];  // Andy 00:14: one bar; the To train / Left open switch lives at the top of the panel
   trainPanel();
 }
@@ -78,13 +83,13 @@ function trainPanel() {
   if (!trainOn()) return; const p = tpanelEl(), rel = S.song, ok = !!(S.info && S.infoRel === rel), r = trec(rel);
   if (!rel || !ok) { p.innerHTML = `${listSwitch()}<div class="tph"><b>Train</b></div><div class="thint" style="padding:10px">${rel ? 'Opening ' + esc(rel.split('/').pop().replace(/\.[^.]+$/, '')) + '…' : 'Pick a song in the list.'}${rel ? '' : ' Each song goes through 4 steps: Start, Drums, Parts, Loops + fills. Enter goes to the next step, Shift+Enter back.'}</div>${scoreHtml()}`; return; }
   const d = (S.lib || []).find((x) => x.rel === rel) || {}, si = S.tstep || 0;
-  const pipe = TSTEPS.map(([k, l], i) => { const st = i === si ? 'cur' : r.done[i] ? 'done' : 'later';
-    const head = `<button class="tstep ${st}" data-tstep="${i}" title="${l} (click to jump)"><span class="tsn">${r.done[i] && i !== si ? '✓' : i + 1}</span><span class="tsl">${l}</span>${st === 'done' ? `<span class="tsr">${esc(stepResult(i))}</span>` : ''}</button>`;
+  const pipe = TORDER.map((i, pos) => { const l = TSTEPS[i][1]; const st = i === si ? 'cur' : r.done[i] ? 'done' : 'later';
+    const head = `<button class="tstep ${st}" data-tstep="${i}" title="${l} (click to jump)"><span class="tsn">${r.done[i] && i !== si ? '✓' : pos + 1}</span><span class="tsl">${l}</span>${st === 'done' ? `<span class="tsr">${esc(stepResult(i))}</span>` : ''}</button>`;
     if (i !== si) return `<div class="tpipe ${st}">${head}</div>`;
     const items = stepItems(i).map(([k2, txt]) => `<div class="titem ${tchk(k2) ? 'ok' : ''}" data-tk="${k2}" role="checkbox" aria-checked="${!!tchk(k2)}" title="Click to tick it (already right) or untick it"><span class="tbox">${tchk(k2) ? '✓' : ''}</span><span>${txt}</span></div>`).join('');
-    return `<div class="tpipe cur">${head}<div class="tbodyp">${items}${i === 1 ? drumsPanel() : ''}${i === 0 ? '<div class="thint">Right-click the waveform = set The One / Intro / Pickup there · drag a marker = your own spot · ⌘⇧← → line up the 1 by a beat from the selected flag (none = whole song) · ⌥← → a little</div>' : ''}${i === 2 ? '<div class="thint">1-8 name a part at the play line · S splits the part there · drag a start · Delete blanks a part · ⇧Delete removes it (joins the part before)</div><div class="tbtns"><button class="tb" data-ta="jointiny" title="Join every part shorter than 2 bars into the part before (⌘Z undoes)">Join tiny parts</button></div>' : ''}${i === 3 ? '<div class="tbtns"><button class="tb go" data-ta="confirm" title="Confirm: padlock closes, warp rebuilt, the learner never changes it (Enter)">Confirm</button><button class="tb" data-ta="leave" title="Keep your answers and come back later (Left open list)">Leave open</button></div>' : `<div class="tbtns"><button class="tb go" data-ta="next" title="Next step (Enter)">Next step ↵</button></div>`}</div></div>`; }).join('<div class="tline"></div>');
+    return `<div class="tpipe cur">${head}<div class="tbodyp">${items}${i === 1 ? drumsPanel() : ''}${i === 0 ? '<div class="thint">Right-click the waveform = set The One / Intro / Pickup there · drag a marker = your own spot · ⌘⇧← → line up the 1 by a beat from the selected flag (none = whole song) · ⌥← → a little</div>' : ''}${i === 2 ? '<div class="thint">1-8 name a part at the play line · S splits the part there · drag a start · Delete blanks a part · ⇧Delete removes it (joins the part before)</div><div class="tbtns"><button class="tb" data-ta="jointiny" title="Join every part shorter than 2 bars into the part before (⌘Z undoes)">Join tiny parts</button></div>' : ''}${tNext(i) == null ? '<div class="tbtns"><button class="tb go" data-ta="confirm" title="Confirm: padlock closes, warp rebuilt, the learner never changes it (Enter)">Confirm</button><button class="tb" data-ta="leave" title="Keep your answers and come back later (Left open list)">Leave open</button></div>' : `<div class="tbtns"><button class="tb go" data-ta="next" title="Next step (Enter)">Next step ↵</button></div>`}</div></div>`; }).join('<div class="tline"></div>');
   p.innerHTML = `${listSwitch()}<div class="tph"><b title="${esc(d.name || rel)}">${esc(d.artist || '')}${d.artist ? ' – ' : ''}${esc(d.title || rel.split('/').pop())}</b><span class="thint">${esc(kindWords(trayOf(rel)))}${r.left_open ? ' · left open' : ''}</span></div>
-    <div class="ttabs" role="tablist">${TSTEPS.map(([, l], i) => `<button class="tb ${i === si ? 'on' : ''}" role="tab" aria-selected="${i === si}" data-tstep="${i}">${l.split(' ')[0]}</button>`).join('')}</div>
+    <div class="ttabs" role="tablist">${TORDER.map((i) => { const l = TSTEPS[i][1]; return `<button class="tb ${i === si ? 'on' : ''}" role="tab" aria-selected="${i === si}" data-tstep="${i}">${l.split(' ')[0]}</button>`; }).join('')}</div>
     <div class="tpipes">${pipe}</div>
     <div class="thint tgl">[ ] hear the app's guesses (dashed) · \\ take one · G ${S.tguessHide ? 'shows' : 'hides'} them · Enter next step · Shift+Enter back · O leave open · ⌘Enter confirm now · right-click the waveform = set The One / Intro / Pickup</div>${scoreHtml()}`;
 }
@@ -112,10 +117,9 @@ async function trainGo(i) {
   else if (S.clip === 'drm' && i !== 1) { S.clip = 'ful'; renderStemCol(); }
   tZoom(i); trainPanel(); S.trayKey = null; renderTray(); tNeedDrums(S.song);
 }
-async function trainEnter() { if (!S.song) return; const i = S.tstep || 0; if (i === 3) return trainConfirm();
+async function trainEnter() { if (!S.song) return; const i = S.tstep || 0; if (tNext(i) == null) return trainConfirm();
   if (i === 1) { if (!(await saveGroove())) return; }
-  const r = trec(S.song); r.done[i] = true; trecSet(S.song, { done: r.done }); api('/api/train/step', { rel: S.song, step: i, done: true, at: i + 1 }).catch(() => {});
-  let n = i + 1; if (n === 1 && S.info.mark && S.info.mark.no_drums) { r.done[1] = true; n = 2; }  // no-drum songs skip the Drums step
+  const r = trec(S.song); r.done[i] = true; trecSet(S.song, { done: r.done }); const n = tNext(i); if (tSkip(1)) r.done[1] = true; api('/api/train/step', { rel: S.song, step: i, done: true, at: n }).catch(() => {});
   trainGo(n);
 }
 async function trainConfirm() { const rel = S.song; if (!rel) return; if (S.tstep === 1) await saveGroove();
@@ -237,7 +241,7 @@ async function saveGroove() { const rel = S.song; if (!rel || !S.tgroove) return
 addEventListener('keydown', (e) => {
   if (typeof S === 'undefined' || !trainOn() || !S.song || !S.info || S.libActive || S.leave || S.pv || e.target.matches('input,select,textarea') || ($('#overlay') && $('#overlay').style.display === 'flex')) return;
   const k = e.key, stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
-  if (k === 'Enter' && !e.metaKey && !e.ctrlKey && !e.altKey) { stop(); if (e.shiftKey) trainGo((S.tstep || 0) - 1); else trainEnter(); return; }
+  if (k === 'Enter' && !e.metaKey && !e.ctrlKey && !e.altKey) { stop(); if (e.shiftKey) trainGo(tPrev(S.tstep || 0)); else trainEnter(); return; }
   if ((k === 'g' || k === 'G') && !e.metaKey && !e.ctrlKey && !e.altKey) { stop(); S.tguessHide = !S.tguessHide; toast(S.tguessHide ? "App guesses hidden (G shows them)" : "App guesses shown, dashed (G hides them)", 1800); draw(); trainPanel(); return; }
   if (S.tstep === 1 && (e.metaKey || e.ctrlKey) && !e.shiftKey && (k === 'z' || k === 'Z') && S.tgUndo && S.tgUndo.length) { stop(); (S.tgRedo = S.tgRedo || []).push(JSON.stringify(S.tgroove)); S.tgroove = JSON.parse(S.tgUndo.pop()); S.tgDirty = true; renderDrums(); return; }
   if (S.tstep === 1 && (e.metaKey || e.ctrlKey) && e.shiftKey && (k === 'z' || k === 'Z') && S.tgRedo && S.tgRedo.length) { stop(); S.tgUndo.push(JSON.stringify(S.tgroove)); S.tgroove = JSON.parse(S.tgRedo.pop()); S.tgDirty = true; renderDrums(); return; }  // Andy 01:02: Cmd+Shift+Z redo
