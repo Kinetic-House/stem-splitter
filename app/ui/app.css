@@ -339,6 +339,7 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 .xcap{font:600 10px/1.4 system-ui;letter-spacing:.08em;text-transform:uppercase;color:#8f8f8f;margin:10px 0 1px;padding-top:8px;border-top:1px solid #333}
 .xp .xcap:first-child{border-top:0;padding-top:0;margin-top:2px}
 .xrow{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:24px}
+.xrow[hidden]{display:none}
 .xrow>span:first-child{color:#bdbdbd;white-space:nowrap}
 .xgrid{display:grid;grid-template-columns:30px 1fr 86px;gap:4px 6px;align-items:center}
 .xh{font-size:10px;color:#8a8a8a}.xt{font:600 11px system-ui}
