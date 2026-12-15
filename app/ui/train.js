@@ -153,7 +153,13 @@ function tJoinTiny() { const ps = partsNow(), bl = barLen(), end = tLastSoundBea
   if (!tiny.length) return toast('No parts shorter than 2 bars.', 1500); if (isLocked()) return toast('This song is locked. Unlock it (L) first.');
   partUndo(); setParts(ps.filter((_, j) => !tiny.includes(j))); ttick('starts'); draw(); updateHdr(); trainPanel(); toast(`Joined ${tiny.length} tiny part${tiny.length > 1 ? 's' : ''} (under 2 bars) into the part before · ⌘Z undoes`, 2500); }
 function tFirstRegionBeat() { const m = M(), bs = []; for (const l of m.loops || []) if (l && l.b != null) bs.push(+l.b); for (const k of ['secA', 'secB']) if (m[k]) bs.push(+m[k][0]); for (const f of m.fills || []) if (f && f.t && !f.removed) bs.push(beatAt(+f.t[0])); return bs.length ? Math.min(...bs) : 0; }
-const tLoop0 = () => ((S.tgroove && S.tgroove.start_bar) || 0) * barLen();
+/* Andy 01:37 Dec 15: a song whose drums come in after The One: the 2-bar loop starts on the first bar (counted from
+   The One) where the drum stem plays, unless he moved the loop himself. Bars with a hit at a quarter of the drums' peak count. */
+function tDrumsBar() { const A = S.stemAudio && S.stemAudio.drm; if (!A || !A.mx || !S.warp) return null; const bl = barLen(), n = A.mx.length, pk = (i) => Math.max(Math.abs(A.mx[i]), Math.abs(A.mn[i]));
+  let mx = 0; for (let i = 0; i < n; i++) mx = Math.max(mx, pk(i)); if (!mx) return null; const end = beatAt(A.ab ? A.ab.duration : n * A.B / A.sr);
+  for (let bar = 0; bar * bl < end; bar++) { const i0 = Math.max(0, Math.floor(secAt(bar * bl) * A.sr / A.B)), i1 = Math.min(n, Math.ceil(secAt((bar + 1) * bl) * A.sr / A.B)); for (let i = i0; i < i1; i++) if (pk(i) >= mx * 0.25) return bar; }
+  return 0; }
+const tLoop0 = () => { const g = S.tgroove; if (g && g.start_bar == null) { const b = tDrumsBar(); if (b == null) return 0; g.start_bar = b; if (b) { S.tgDirty = true; setTimeout(() => { if (S.tstep === 1) tZoom(1); tDrumGuess(); trainPanel(); }, 0); } } return ((g && g.start_bar) || 0) * barLen(); };
 
 // ---------- app guesses (dashed, in the flag's own colour; G hides them) ----------
 // The drum guess (ADTOF etc.) runs only when the Drums step needs it, not on every song opened (finder thread 00:31).
@@ -196,7 +202,7 @@ function tPrepGroove(rel) { const mk = (S.info && S.info.mark) || {}, lab = ((S.
   if (!g && lab && lab.rows) { g = blankGroove(); for (const r of ['kick', 'snare', 'hat']) if (lab.rows[r]) g.rows[r] = lab.rows[r].map((b) => String(b).padEnd(16, '0').slice(0, 16));
     g.triplets = (lab.triplet_beats || []).map((s) => { const [b, q] = String(s).split('.').map(Number); return (b - 1) * 4 + (q - 1); }).filter((q) => q >= 0 && q < 8);
     g.kit = lab.kit || null; g.feel = lab.feel || []; g.note = lab.note || ''; if (lab.backbeat && /clap/i.test(lab.backbeat)) { g.rows.clap = g.rows.snare.slice(); if (!/snare/i.test(lab.backbeat)) g.rows.snare = ['0'.repeat(16), '0'.repeat(16)]; } g.from_lab = true; }
-  g = Object.assign(blankGroove(), g || {}); for (const [r] of TROWS) g.rows[r] = g.rows[r] || ['0'.repeat(16), '0'.repeat(16)]; S.tgroove = g; S.tgDirty = !!g.from_lab; S.tgUndo = []; }
+  const fresh = !g; g = Object.assign(blankGroove(), g || {}); if (fresh) g.start_bar = null;  /* no answer yet: tLoop0 finds where the drums come in */ for (const [r] of TROWS) g.rows[r] = g.rows[r] || ['0'.repeat(16), '0'.repeat(16)]; S.tgroove = g; S.tgDirty = !!g.from_lab; S.tgUndo = []; }
 function tDrumGuess() { S.tgGuess = null; const h = S.tg && S.tg.drums; if (!h || !S.warp) return; const L0 = tLoop0(), g = blankGroove(), trip = new Set((S.tgroove && S.tgroove.triplets) || []);
   const put = (row, t) => { const b = beatAt(t) - L0; if (b < -0.13 || b >= 8 - 0.13) return; let q = Math.floor(b + 0.125), fr = b - q, pos; if (trip.has(q)) { pos = Math.round(fr * 3); if (pos > 2) { q++; pos = 0; } } else { pos = Math.round(fr * 4); if (pos > 3) { q++; pos = 0; } } if (q < 0 || q > 7) return;
     const bar = q >> 2, i = (q & 3) * 4 + pos, s = g.rows[row][bar]; g.rows[row][bar] = s.slice(0, i) + '1' + s.slice(i + 1); };
