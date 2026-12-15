@@ -517,7 +517,7 @@ function removeMarker(id) {
 // spot on every song, keys laid out like the grid. A tap jumps the waveform there and plays; Fill/tonA/tonB play just
 // that part, cycling. Each pad shows its name and bar in its waveform colour; missing ones are greyed.
 const PADS = [['intro', 'Intro'], ['pickup', 'Pickup'], ['drop', 'The One'], ['nextpart', 'Next part'], ['secA', 'loop1'], ['secB', 'loop2'], ['f1', 'fill1'], ['f2', 'fill2'], ['f3', 'fill3'], ['f4', 'fill4'], ['foff', 'fill16'], [null, '']];
-const PAD_KEYS = ['q', 'w', 'e', 'r', 'a', 's', 'd', 'f', 'z', 'x', 'c', 'v'];
+const PAD_KEYS = [];  /* Andy 01:15 Dec 15: pad keys removed everywhere */
 function padTarget(id) {
   if (!id || !S.info) return null; const m = M();
   if (id === 'drop') return { b0: S.warp && !S.dispPts ? 0 : beatAt(dropTime()), c: LABC.drop };
@@ -533,12 +533,12 @@ function padHit(id) {
 }
 function padsHtml() {
   const bar = (b) => { const bl = barLen(); return 'bar ' + (Math.floor(b / bl) + (b >= 0 ? 1 : 0)); };
-  return PADS.map(([id, lab], k) => { const t = padTarget(id), key = PAD_KEYS[k].toUpperCase();
+  return PADS.map(([id, lab], k) => { const t = padTarget(id), key = '';
     if (!id) return '<div class="pad off" aria-hidden="true"></div>';
     const dark = t && /^#1/i.test(t.c) ? '#fff' : '#111';
-    return `<button class="pad ${t ? '' : 'off'} ${S.pad === id ? 'hit' : ''}" data-pad="${id}" ${t ? '' : 'aria-disabled="true"'} title="${lab}${t ? ' · ' + bar(t.b0) + ' (' + fmtBeat(t.b0) + ')' : ' · not in this song'} · ${key} jumps there, ⌘⌥${key} sets it at the play point (or from the selection)" style="${t ? `background:${t.c};color:${dark}` : ''}"><b>${lab}</b></button>`; }).join('');
+    return `<button class="pad ${t ? '' : 'off'} ${S.pad === id ? 'hit' : ''}" data-pad="${id}" ${t ? '' : 'aria-disabled="true"'} title="${lab}${t ? ' · ' + bar(t.b0) + ' (' + fmtBeat(t.b0) + ')' : ' · not in this song'} · click jumps there" style="${t ? `background:${t.c};color:${dark}` : ''}"><b>${lab}</b></button>`; }).join('');
 }
-// ⌘⌥ + a pad key sets that marker at the play point, or that loop/fill from the selection (Andy 23:12)
+// ⌘⌥-click a pad sets that marker at the play point, or that loop/fill from the selection (Andy 23:12)
 function padSet(id) {
   if (!id || !S.warp) return; const lab = PADS.find((p) => p[0] === id)[1], bl = barLen(), sr = S.selRange && S.selRange[1] > S.selRange[0] ? S.selRange : null;
   const at = S.playing && S.playBeat != null ? S.playBeat : (S.cursor ?? S.p0 + S.span / 2);
@@ -559,11 +559,7 @@ function padSet(id) {
   S.sel = 'rg'; S.selRegion = nid; S.selRange = null; draw(); updateHdr();
   toast(`${id[0] === 'f' ? fillTag(fillKind(a0)) : lab} set from ${fmtBeat(a0)} to ${fmtBeat(a1)}`);
 }
-addEventListener('keydown', (e) => {
-  if (!(e.metaKey || e.ctrlKey) || !e.altKey || !S.full || e.target.matches?.('input,select,textarea')) return;
-  const i = PAD_KEYS.indexOf((e.code || '').replace('Key', '').toLowerCase()); if (i < 0 || !PADS[i][0]) return;
-  e.preventDefault(); e.stopImmediatePropagation(); padSet(PADS[i][0]);
-}, true);
+/* Andy 01:15 Dec 15: no ⌘⌥ pad keys any more; padSet stays for the pads' own menus */
 // Andy 2026-12-13 23:19-23:23: the pads are their own pane, top-left outside the waveform: a Folders | Pads tab in the
 // folder corner; the corner's edge drags to size it (remembered), the pads stay square and fill it.
 S.padsOpen = localStorage.getItem('corner') === 'pads';

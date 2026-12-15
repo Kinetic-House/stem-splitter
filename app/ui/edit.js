@@ -205,7 +205,7 @@ addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && ['3', '4'].includes(e.key) && S.info) { e.preventDefault(); if (e.key === '3') { S.triplet = !S.triplet; toast('Triplet grid ' + (S.triplet ? 'on' : 'off')); draw(); } else { S.snap = S.snap === false; toast('Snap ' + (S.snap ? 'on' : 'off')); draw(); } return; }
   if ((e.metaKey || e.ctrlKey) && (e.key === 'u' || e.key === 'U') && S.warp) { e.preventDefault(); quantizeMarkers(); return; }
   if (!e.metaKey && !e.ctrlKey && e.key === '0' && S.full) { zoomWhole(); return; }
-  if (!e.metaKey && !e.ctrlKey && !e.altKey && !e.target.matches('input,textarea,select') && S.full && PAD_KEYS.includes(e.key.toLowerCase())) { e.preventDefault(); padHit(PADS[PAD_KEYS.indexOf(e.key.toLowerCase())][0]); return; }
+  /* Andy 01:15 Dec 15: the old Q W E R / A S D F / Z X C V pad keys are gone everywhere (pads are click only) */
   if (S.info && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key) && arrowKey(e)) { e.preventDefault(); return; }
   if ((e.metaKey || e.ctrlKey) && (e.key === 'i' || e.key === 'I') && S.warp) { e.preventDefault(); warpAtPlayhead(e.altKey); return; }
   if ((e.metaKey || e.ctrlKey) && (e.key === 'a' || e.key === 'A') && S.info && S.full) { e.preventDefault(); S.sel = 'cursor'; S.selRange = [beatAt(0), beatAt(S.full.dur)]; S.cursor = S.selRange[0]; draw(); updateHdr(); return; }

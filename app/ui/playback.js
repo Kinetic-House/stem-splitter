@@ -120,7 +120,7 @@ addEventListener('keydown', (e) => {
 
 // ---------- library strips (Andy 2026-12-12 23:26-23:28): every row shows a thin waveform from the start to the end of
 // its last tonA/tonB loop (or 8 bars past the Section), with its markers, so a wrong Drop or grid shows by eye.
-// Click a strip to hear from that bar with the click; Space plays a tour of every marker; the pad keys play that marker.
+// Click a strip to hear from that bar with the click; Space plays a tour of every marker; clicking a pad plays that marker.
 let scanBusy = false, scanAgain = 0;
 async function scanRows() {
   if (scanBusy || !S.folder) return; const rels = [...tray.querySelectorAll('.lrow[data-rel]')].map((r) => r.dataset.rel).filter((r) => !rowInfo[r] || rowInfo[r].stale || !rowInfo[r].pk || rowInfo[r].pred_pending);
@@ -237,8 +237,6 @@ addEventListener('keydown', (e) => {
   if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !(S.pv && !S.pv.a.paused)) { const r = [...tray.querySelectorAll('.lrow[data-rel]')].map((x) => x.dataset.rel), i = r.indexOf(rel), n = r[i < 0 ? 0 : i + (e.key === 'ArrowDown' ? 1 : -1)]; e.preventDefault(); e.stopImmediatePropagation(); if (n) { setLibSel(n); libLoad(n, 250); } return; }
   if (e.key === 'Enter' && !(S.pv && !S.pv.a.paused)) { e.preventDefault(); e.stopImmediatePropagation(); openSong(rel); return; }
   if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && S.pv && S.pv.tour) { const r = pvRows(), i = r.indexOf(S.pv.rel), n = r[i + (e.key === 'ArrowDown' ? 1 : -1)]; e.preventDefault(); e.stopImmediatePropagation(); if (n) { pvRow(n); pvTour(n); } return; }
-  const i = PAD_KEYS.indexOf(e.key.toLowerCase()); if (i < 0 || !PADS[i][0]) return;
-  e.preventDefault(); e.stopImmediatePropagation(); pvPad(rel, PADS[i][0]);
 }, true);
 
 // ---------- metronome: clicks on the warp grid's beats, in time with the original audio ----------
