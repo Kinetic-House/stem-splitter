@@ -430,3 +430,6 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 /* Andy 08:38 Dec 15: the grid size reads as a setting, not a bar number: outlined chip, smaller, muted, with a "Grid" tag */
 #gridtxt{top:1px;font:600 10px/13px system-ui;letter-spacing:.02em;color:#cfcfcf;background:#262626;border:1px solid #6a6a6a;border-radius:7px;padding:0 6px}
 #gridtxt::before{content:'Grid ';color:#8a8a8a;font-weight:500}
+/* Andy 08:56 Dec 15 (card): the song's checklist ends with "Set this song"; Confirm leaves the song bar (padlock, ⌘Enter and Push Select still set the song) */
+#songbar #nextbtn,#songbar #nextbtn.on{display:none!important}
+.tpipe.tset .tstep{cursor:pointer}.tpipe.tset.next .tsn{background:#ffa529;color:#111;border-color:#ffa529}.tpipe.tset.next .tsl{color:#ffa529;font-weight:700}
