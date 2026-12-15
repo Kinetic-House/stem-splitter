@@ -92,7 +92,7 @@ function rlFillNear(b, within = 0.6) { let best = null, d = within; for (const f
 function rlText(q) { const m = S.info ? M() : {};
   if (!q) return ['', ''];
   if (q.k === 'one') return ['Is The One right?', 'Enter = yes · to fix: 1 on the play line, or drag its flag'];
-  if (q.k === 'count') { const c = typeof tfCur === 'function' ? tfCur() : null; return [`Tempo and feel right? <b>${esc(c ? tfLabel(c) : '')}</b>`, rlIsLive() ? '1 Straight · 2 Shuffle · 3 Triplet · 4 Live tempo: every kick and snare lined up to its beat (dashed = old grid) · T tap the beat · Enter = yes' : '1 Straight · 2 Shuffle · 3 Triplet · 4 Live tempo (the click changes) · T tap the beat · Enter = yes']; }
+  if (q.k === 'count') { const c = typeof tfCur === 'function' ? tfCur() : null; return [`Tempo and feel right? <b>${esc(c ? tfLabel(c) : '')}</b>`, rlIsLive() ? '1 Straight · 2 Shuffle · 3 Triplet · 4 Live tempo: the grid follows the drummer, a flag on every bar\'s 1 (dashed = old grid) · T tap the beat · Enter = yes' : '1 Straight · 2 Shuffle · 3 Triplet · 4 Live tempo (the click changes) · T tap the beat · Enter = yes']; }
   if (q.k === 'intro') { const ib = introBeat(), on = partsNow().some((p) => Math.abs(p.b) < 0.01 && p.name === 'Intro'); return [ib != null ? `Intro starts at ${fmtBeat(ib)}. Right?` : on ? 'The Intro starts on The One. Right?' : 'Where does the Intro start?', '` where the Intro starts (near The One = on The One) · Enter = ' + (ib != null || on ? 'yes' : 'no Intro')]; }
   if (q.k === 'key') { const kc = (m.key_check || {}), o = kc.options || []; return [`Which key? ${o.map((x, j) => `<button class="rlkey ${RL.keyPick === x.key || (RL.keyPick == null && S.info.key === x.key) ? 'on' : ''}" data-rlkey="${j}">${j + 1} ${esc(x.key)}</button>`).join('')}`, '1, 2… play each key\'s chord over the loop · Enter keeps the lit one']; }
   if (q.k === 'play') return [RL.play ? 'Tap the parts as they come in' : 'Play-through', `2 Verse · 3 Pre · 4 Chorus · 5 Post · 6 Bridge · 7 Instr · 8 Break${RL.introInParts ? ' · ` Intro' : ''} · F fill · D click drifts${rlSkipOn() ? ' · → skip ahead' : ''} · Enter = done`];
@@ -215,19 +215,24 @@ function rlFollowMarks() { const bs = (S.info && S.info.beats) || [], W = S.warp
   const walk = (dir) => { const out = [], gaps = Array(8).fill(spb0); let t = t0; const end = dir > 0 ? (S.info.dur || bs[bs.length - 1] + 2 * spb0) : 0;
     for (;;) { const sp = gaps.slice(-8).sort((a, b) => a - b)[4], want = t + dir * sp; if (dir > 0 ? want > end - 0.05 : want < 0) return out;
       const j = near(want), got = Math.abs(bs[j] - want) <= 0.15 * sp ? bs[j] : want; out.push({ t: got, tracked: got === bs[j], sp }); gaps.push(Math.abs(got - t)); t = got; } };
-  const fwd = walk(1), back = walk(-1), mk = [[0, +t0.toFixed(4)]]; let nHit = 0, nBeat = 0, nNone = 0;
-  // Andy 15:29: kick and snare lined up to their nearest beat, so every beat with a drum hit gets a flag on it;
-  // a bar's 1 gets one anyway (on the tracked beat), beats with no hit follow the flags either side
-  const add = (B, o, sp) => { const one = Math.abs(B % bl) < 1e-6, w = Math.min(0.06, 0.45 * sp / 4); let hit = rlLoud(o.t, w, sp) ? rlDrumHit(o.t, w) : null, how = 'drums';
-    if (hit != null && Math.abs(hit - o.t) > w) hit = null;
-    if (hit == null) { if (!one) return; if (!o.tracked) { nNone++; return; } hit = o.t; how = 'beat'; }
-    if (how === 'drums') nHit++; else nBeat++; mk.push([B, +hit.toFixed(4)]); };
-  fwd.forEach((o, i) => add(i + 1, o, o.sp)); back.forEach((o, i) => add(-(i + 1), o, o.sp));
-  mk.sort((a, b) => a[0] - b[0]); return { mk, nHit, nBeat, nNone }; }
+  // Andy 15:40: a flag on every humanised hit made the click wobble. Each beat takes its drum hit (within 60 ms) when
+  // there is one, then every beat is smoothed (straight-line fit over +-6 beats, hits only when there are 4+) and a
+  // flag goes on each bar's 1: the click follows the drummer's slide and stays steady (same as the server's grid)
+  const back = walk(-1).reverse(), fwd = walk(1), L = back.concat([{ t: t0, tracked: true, sp: spb0, one: true }], fwd), z = back.length;
+  const T = L.map((o) => { const w = Math.min(0.06, 0.45 * o.sp / 4); let h = rlLoud(o.t, w, o.sp) ? rlDrumHit(o.t, w) : null; if (h != null && Math.abs(h - o.t) > w) h = null; o.hit = h != null; return h != null ? h : o.t; });
+  const nHit = L.filter((o) => o.hit).length, mk = [];
+  for (let k = 0; k < L.length; k++) { const B = k - z; if (Math.abs(B % bl) > 1e-6) continue;
+    if (B === 0) { mk.push([0, +t0.toFixed(4)]); continue; }  // The One stays where he put it
+    const lo = Math.max(0, k - 6), hi = Math.min(L.length - 1, k + 6), all = []; for (let i = lo; i <= hi; i++) all.push(i);
+    const hs = all.filter((i) => L[i].hit), use = hs.length >= 4 ? hs : all; if (use.length < 3) continue;
+    const n = use.length, mx = use.reduce((a, i) => a + i, 0) / n, my = use.reduce((a, i) => a + T[i], 0) / n;
+    let sxy = 0, sxx = 0; use.forEach((i) => { sxy += (i - mx) * (T[i] - my); sxx += (i - mx) * (i - mx); });
+    const t = sxx ? my + sxy / sxx * (k - mx) : T[k]; if (t >= 0) mk.push([B, +t.toFixed(4)]); }
+  mk.sort((a, b) => a[0] - b[0]); return { mk, nHit, nBeat: mk.length, nNone: 0 }; }
 function rlFollow(quiet) { if (!S.warp || !S.info) return; if (isLocked()) return quiet ? null : toast('This song is locked. Unlock it (L) first.');
   const r = rlFollowMarks(); if (!r || r.mk.length < 4) return quiet ? null : toast('Not enough beats heard to follow the drummer here.', 2000);
   const old = S.warp.map((m) => m.slice()); partUndo(); RL.follow = { rel: S.song, old }; S.warp = r.mk; S.edit.markers = true; S.dirty = true; RL.stretch = []; draw(); updateHdr();
-  toast(`Live tempo: ${r.mk.length} warp flags (${r.nHit} kick/snare hits lined up to their beats, ${r.nBeat} bar 1s on the tracked beat${r.nNone ? `, ${r.nNone} bars with no clear beat left to the flags around them` : ''}). Dashed lines = the old grid.`, 4000); }
+  toast(`Live tempo: a warp flag on every bar's 1 (${r.mk.length}), following ${r.nHit} drum hits, smoothed so the click stays steady. Dashed lines = the old grid.`, 4000); }
 function rlUnfollow() { const f = RL.follow; if (!f || f.rel !== S.song) return; S.warp = f.old; RL.follow = null; S.edit.markers = true; S.dirty = true; draw(); updateHdr(); }
 const rlIsLive = () => typeof tfCur === 'function' && tfCur().feel === 'live';
 function rlDrawFollow() { const f = RL.follow; if (!f || f.rel !== S.song || !S.warp) return; const cv = $('#cv'); if (!cv) return; const g = cv.getContext('2d'), Wd = cv.clientWidth, H = cv.clientHeight, bl = barLen();
