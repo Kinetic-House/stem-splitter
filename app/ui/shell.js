@@ -228,7 +228,7 @@ function homeHtml() {
   const kids = (S.tree || []).filter((f) => f.rel !== cur && (cur ? f.rel.startsWith(cur + '/') : f.rel) && !f.rel.slice(cur ? cur.length + 1 : 0).includes('/'));
   const curName = cur ? cur.split('/').pop() : homeName;
   const col1 = `<div class="hwatch"><span class="mut">${ICON.eye}</span><span class="mut">Watching</span><b title="${esc(home || homeName)}">${esc(homeName)}</b><span style="flex:1"></span><button class="tb" data-sh="pick" title="Pick the folder the app watches, with the Mac's folder picker">Change folder…</button></div>
-    <div class="hnote">New songs here are scanned by themselves.</div>
+    <div class="hnote">New songs here are scanned by themselves. <button class="tlink" data-sh="rescan" title="Look for new or renamed folders and songs on the drive">Rescan drive</button></div>
     <div class="ch"><span>${esc(curName)} folders</span><span>songs</span></div>
     ${kids.length ? kids.map((f) => { const b = folderBars(f.rel); return `<button class="hfrow" data-open="${esc(f.rel)}" title="Open ${esc(f.name)}"><span class="nm">${esc(f.name)}</span><span class="mut">${b[0].toLocaleString()}</span>${stepBar3(b)}</button>`; }).join('') : `<div class="hnote">No folders inside ${esc(curName)}.</div>`}
     ${cur !== home ? `<button class="tlink" data-open="${esc(home)}">‹ Back to ${esc(homeName)}</button>` : ''}`;
@@ -267,7 +267,7 @@ function exportHtml() {
   const left = `<div class="ch"><span>Batch · ${b.length} song${b.length === 1 ? '' : 's'}</span><label class="xall"><input type="checkbox" id="xall" ${S.batchAll ? 'checked' : ''}> Export unchecked too</label></div>
     ${b.length ? `<div class="xbrow xbh"><span>Song</span><span>Status</span><span>Files will be named</span><span></span></div>${rows}` : ''}
     <div id="xbatch" class="${b.length ? 'more' : 'empty'}">${b.length ? 'Drag more songs here' : `<b>Drag songs here from the list</b><span>${conf ? `${conf} confirmed, not exported yet · <button class="tlink" data-sh="addall">Add all ${conf}</button>` : 'Every confirmed song here is exported'}${done ? ` · ${done} already exported` : ''}</span>`}</div>
-    <div class="xlinks">${b.length ? '<button class="tlink" data-sh="clear">Empty the batch</button>' : ''}${done ? '<button class="tlink" data-sh="undoexp" title="Put the last export\'s file names back: stems, .asd and (ful)">Undo the last export\'s names</button>' : ''}</div>`;
+    <div class="xlinks">${b.length ? '<button class="tlink" data-sh="clear">Empty the batch</button>' : ''}${toolCounts().clear && !(S.job && S.job.running) ? `<button class="tlink" data-sh="cleardone" title="Take finished, unflagged songs off the run list (files aren't touched)">Clear done songs from the list (${toolCounts().clear})</button>` : ''}${done ? '<button class="tlink" data-sh="undoexp" title="Put the last export\'s file names back: stems, .asd and (ful)">Undo the last export\'s names</button>' : ''}</div>`;
   return `<div class="cols2"><div class="col xleft">${left}</div><div class="col xright"><div class="ch"><span>Export settings</span></div><div class="procslot"></div></div></div>`;
 }
 // ---------- Learn: scores (Scores ▸ swaps the waveform for the scoreboard) ----------
@@ -294,6 +294,8 @@ async function shAct(k) {
     try { await api('/api/export', { answers: ans, rels }); toast(`Exporting ${rels.length} song${rels.length === 1 ? '' : 's'}… each leaves the batch when done.`, 4000); } catch (x) { toast(x.message, 7000); } return refreshTray(); }
   if (k === 'addall') { S.batch = S.batch.concat(exportRels().filter((r) => !S.batch.includes(r))); saveBatch(); S.namesKey = null; return shellRender(true); }
   if (k === 'clear') { if (!confirm(`Take all ${S.batch.length} songs out of the batch? (Songs don't change.)`)) return; S.batch = []; saveBatch(); return shellRender(true); }
+  if (k === 'rescan') return rescanDrive();
+  if (k === 'cleardone') return clearDone();
   if (k === 'pick') { toast('Pick the folder in the Mac window…', 4000);
     try { const r = await api('/api/home/pick', {}); if (r.cancelled) return toast('No change.', 1200); S.watch = r; S.watchKey = null; toast(`Watching ${r.home ? r.home.split('/').pop() : 'the whole library'}: new songs are scanned by themselves.`, 4000); return openFolder(r.home || ''); }
     catch (x) { return toast(x.message, 5000); } }

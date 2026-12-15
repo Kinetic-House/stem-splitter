@@ -193,7 +193,6 @@ function renderTray() {
     <span id="lsslot"></span><span class="mut" style="font-size:12px;white-space:nowrap" title="The whole folder is shown. Songs waiting on this step come first.">${O !== 'all' && PSTEP_NAME[O] ? (S.inStep.size ? `<span style="color:#ccc">${esc(PSTEP_NAME[O])} songs on top (${S.inStep.size})${S.lsort ? ` · <button class="ltab" id="lorderback" style="padding:0 4px" title="Put back the ${esc(PSTEP_NAME[O])} order (most useful on top)">${esc(PSTEP_NAME[O])} order</button>` : ''}</span>` : `<span>No ${esc(PSTEP_NAME[O])} songs here</span>`) : F === 'fix' ? 'Songs Fix similar would change on top' : ''}</span>${S.qs && S.qs.busy && S.qs.busy.running ? `<span class="mut" style="font-size:12px">${esc(S.qs.busy.step || 'Working')}${S.qs.busy.total ? ` (${S.qs.busy.done}/${S.qs.busy.total})` : ''}…</span>` : ''}
     <span id="libsize">${libSize()}</span><div style="flex:1"></div>
     ${nTicked ? `<span class="mut" style="font-size:12px">${nTicked} picked · <button class="ltab" id="untick" style="padding:0 4px" title="Unpick all (Esc)">clear</button></span>` : ''}
-    <button class="tb" id="moretools" aria-label="More" title="Settings, Check keys, Rename the files, Remove songs and more" style="min-width:30px"><svg class="ico" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3" cy="7" r=".9" fill="currentColor"/><circle cx="7" cy="7" r=".9" fill="currentColor"/><circle cx="11" cy="7" r=".9" fill="currentColor"/></svg></button>
     
     <span id="actgrp" style="display:none"><button class="tb" id="startbtn" ${run || !nStart ? 'disabled' : ''} title="${nTicked ? 'Runs the picked songs that are waiting' : 'Runs every waiting song in this folder (subfolders too)'}">Start extracting${nStart ? ' (' + nStart + ')' : ''}</button>
 </span></div>
@@ -265,30 +264,22 @@ function placeLoopsBtn() { // the preview moved to the left (Andy 23:43): the lo
     const gb = g.getBoundingClientRect(); btn.style.top = (gb.top + gb.height / 2 - bar.top) + 'px'; } }  // same line as Start, even when the toolbar wraps
 async function replaceSaved() { if (!confirm("Redo these songs with today's finders? Old warps are kept; confirmed songs don't change.")) return;
   const r = await api('/api/replace-saved', S.folder ? { prefix: S.folder.replace(/\/?$/, '/') } : {}); if (r.error) return toast(r.error, 5000); toast(`Updating ${r.n} songs…`, 5000); listChanged(); return refreshTray(); }
-function moreTools(b) {
-  const done = S.tray.some((x) => x.st === 'done'), nDone = S.tray.filter((x) => x.st === 'done' && !x.exported).length, run = S.job.running;
-  const nOld = S.tray.filter((x) => x.saved_off && !x.reviewed && (!S.folder || x.rel.startsWith(S.folder.replace(/\/?$/, '/')))).length;
-  const items = [[`Update ${nOld} to today's One`, !run && nOld, replaceSaved], ['Check keys', !run && done, async () => { if (!confirm('Check keys of this folder\'s finished songs? ~5 s a song; names change only at Export.')) return; try { const pre = S.folder ? S.folder.replace(/\/?$/, '/') : '', rels = S.tray.filter((x) => x.st === 'done' && x.rel.startsWith(pre)).map((x) => x.rel); if (!rels.length) return toast('No finished songs in this folder.'); const r = await api('/api/keycheck', { rels });  /* audit Dec 15: only the open folder (it ran every finished song on the drive) */ toast(`Checking ${r.songs} keys. Unsure ones get ⚑.`, 5000); refreshTray(); } catch (x) { toast(x.message); } }],
-    ['Sort earlier songs into piles', !run && S.tray.some((x) => x.st === 'done' && !x.reviewed && !x.pile), async () => { const n = S.tray.filter((x) => x.st === 'done' && !x.reviewed && !x.pile && (!S.folder || x.rel.startsWith(S.folder.replace(/\/?$/, '/')))).length; if (!confirm(`Sort ${n} songs finished before the piles into Easy / Check / Hard? Warps and markers don't change.`)) return; try { const r = await api('/api/judge-piles', S.folder ? { prefix: S.folder.replace(/\/?$/, '/') } : {}); toast(`Sorting ${r.n} songs.`, 4000); refreshTray(); } catch (x) { toast(x.message); } }],
-    ['Rename the files…', !run && exportRels().length, () => ask('export')],
-    ['Clear the list of finished runs', !run, async () => { const pre = S.folder ? S.folder.replace(/\/?$/, '/') : '', rels = S.tray.filter((x) => x.st === 'done' && !unsure(x) && !x.auto && x.rel.startsWith(pre)).map((x) => x.rel);  /* audit Dec 15: this folder only */
-      if (!rels.length) return toast('No finished, unflagged songs to clear.');
-      if (!confirm(`Clear ${rels.length} finished song${rels.length === 1 ? '' : 's'} with no flags from the run list?\n\nFlagged and waiting songs stay. Files aren't touched.`)) return;
-      const r = await api('/api/tray/remove', { rels }); S.tray = r.tray; listChanged(); renderTray(); }],
-    ['Download damaged list', true, () => { location.href = '/api/damaged.csv'; }]];
-  // Andy 23:49: two plain groups, only what can run now; the damaged list lives in the Problems tab
-  const nFin = S.tray.filter((x) => x.st === 'done' && x.rel.startsWith(S.folder ? S.folder.replace(/\/?$/, '/') : '')).length, nClear = S.tray.filter((x) => x.st === 'done' && !unsure(x) && !x.auto && x.rel.startsWith(S.folder ? S.folder.replace(/\/?$/, '/') : '')).length, pl = (n) => `${n} song${n === 1 ? '' : 's'}`;
-  const named = { [`Update ${nOld} to today's One`]: `Update ${pl(nOld)} to today's One`, 'Find loop1/loop2': `Find loop1/loop2 (${pl(nFin)})`, 'Check keys': `Check keys (${pl(nFin)})`,
-    'Sort earlier songs into piles': 'Sort earlier songs into piles', 'Rename the files…': `Rename the files… (${pl(exportRels().length)})`, 'Clear the list of finished runs': `Clear done songs from the list (${pl(nClear)})` };
-  const won = ((S.watch || {}).folders || []).includes(S.folder);
-  items.push(['Settings', true, () => COG.click()], ['Remove songs…', true, () => removeSongs()], ['Rescan the drive', true, () => rescanDrive()], [won ? 'Stop watching this folder' : 'Watch this folder', !!S.folder, () => toggleWatch()]);  // DESIGN.md §8: settings and the bin moved off the tab row
-  // audit Dec 15: groups name their items (the loop1/loop2 cleanup shifted the old numbers and the menu threw on open)
-  const at = (n) => items.findIndex((it) => it[0] === n || it[0].startsWith(n)), CLEAR = at('Clear the list of finished runs');
-  const groups = [['', ['Settings']], ['Folder', ['Rescan the drive', won ? 'Stop watching this folder' : 'Watch this folder']], ['Fix songs', ['Update ', 'Check keys', 'Sort earlier songs into piles']], ['Finish', ['Rename the files…', 'Clear the list of finished runs']], ['', ['Remove songs…']]].map(([g, ns]) => [g, ns.map(at).filter((i) => i >= 0)]);
-  const m = $('#ctx'); m.innerHTML = groups.map(([g, ix]) => { const ok = ix.filter((i) => items[i][1] && !(i === CLEAR && !nClear)); return ok.length ? (g ? `<div class="ctxh">${g}</div>` : '') + ok.map((i) => `<button data-i="${i}">${esc(named[items[i][0]] || items[i][0])}</button>`).join('') : ''; }).join('') || '<div class="ctxh">Nothing to do right now</div>';
-  const r = b.getBoundingClientRect(); m.style.display = 'block'; m.style.left = Math.min(r.left, innerWidth - 240) + 'px'; m.style.top = (r.bottom + 4) + 'px';
-  m.onclick = (ev) => { const x = ev.target.closest('button'); if (!x || x.disabled) return; m.style.display = 'none'; items[+x.dataset.i][2](); };
-}
+// The ⋯ menu's tools, now in the panels where they're used (Andy 23:35-23:40 Dec 15): Learn › Scores has the Fix songs
+// group (Update to today's One, Check keys, Sort into piles), Export has Clear done songs, Home has Rescan drive and
+// Watch, and Remove songs is on a picked song's right-click menu.
+const inFolder = (x) => x.rel.startsWith(S.folder ? S.folder.replace(/\/?$/, '/') : '');
+function toolCounts() { const tr = S.tray || [];
+  return { run: !!(S.job && S.job.running), old: tr.filter((x) => x.saved_off && !x.reviewed && inFolder(x)).length, fin: tr.filter((x) => x.st === 'done' && inFolder(x)).length,
+    unsorted: tr.filter((x) => x.st === 'done' && !x.reviewed && !x.pile && inFolder(x)).length, clear: tr.filter((x) => x.st === 'done' && !unsure(x) && !x.auto && inFolder(x)).length }; }
+async function checkKeys() { if (!confirm('Check keys of this folder\'s finished songs? ~5 s a song; names change only at Export.')) return;
+  try { const rels = (S.tray || []).filter((x) => x.st === 'done' && inFolder(x)).map((x) => x.rel); if (!rels.length) return toast('No finished songs in this folder.');
+    const r = await api('/api/keycheck', { rels });  /* audit Dec 15: only the open folder (it ran every finished song on the drive) */ toast(`Checking ${r.songs} keys. Unsure ones get ⚑.`, 5000); refreshTray(); } catch (x) { toast(x.message); } }
+async function sortPiles() { const n = toolCounts().unsorted; if (!confirm(`Sort ${n} songs finished before the piles into Easy / Check / Hard? Warps and markers don't change.`)) return;
+  try { const r = await api('/api/judge-piles', S.folder ? { prefix: S.folder.replace(/\/?$/, '/') } : {}); toast(`Sorting ${r.n} songs.`, 4000); refreshTray(); } catch (x) { toast(x.message); } }
+async function clearDone() { const rels = (S.tray || []).filter((x) => x.st === 'done' && !unsure(x) && !x.auto && inFolder(x)).map((x) => x.rel);  /* audit Dec 15: this folder only */
+  if (!rels.length) return toast('No finished, unflagged songs to clear.');
+  if (!confirm(`Clear ${rels.length} finished song${rels.length === 1 ? '' : 's'} with no flags from the run list?\n\nFlagged and waiting songs stay. Files aren't touched.`)) return;
+  const r = await api('/api/tray/remove', { rels }); S.tray = r.tray; listChanged(); renderTray(); }
 document.addEventListener('input', (e) => { const k = e.target.dataset.lv; if (!k) return; S[k] = +e.target.value; localStorage.setItem('stemapp.' + k, S[k]);
   if (k === 'pvVol' && S.pv && S.pv.a.volume > 0) S.pv.a.volume = pvLevel(); });
 tray.addEventListener('change', (e) => {
@@ -305,12 +296,11 @@ tray.addEventListener('click', async (e) => {
   if (id === 'untick') { S.ticked.clear(); listChanged(); return renderTray(); }
   if (id === 'startbtn') { S.startList = startRels(); return ask('start'); }
   { const q = e.target.closest('[data-ask]'); if (q) { e.stopPropagation(); return learnAsk(q.dataset.rel, q.dataset.ask); } }
-  if (id === 'moretools') return moreTools(b);
   if (b && b.dataset.lock) return toggleLock(b.dataset.lock);
   if (b && b.classList.contains('ldbtn')) { const row = b.closest('.lrow[data-rel]'); if (row) openSong(row.dataset.rel); return; }  // Andy 23:41: a click only selects; Load or Enter opens
 });
-async function removeSongs() {  // Andy 07:12: song + its stems out of the library, after a confirm; Undo puts them back
-  const tk = [...(S.ticked || [])], rels = tk.length ? tk : S.libRel ? [S.libRel] : S.song ? [S.song] : [];
+async function removeSongs(only) {  // Andy 07:12: song + its stems out of the library, after a confirm; Undo puts them back
+  const tk = [...(S.ticked || [])], rels = only ? [only] : tk.length ? tk : S.libRel ? [S.libRel] : S.song ? [S.song] : [];
   if (!rels.length) return toast('Select a song first.');
   const names = rels.map((r) => qName(r)), list = names.slice(0, 8).map((n) => '• ' + n).join('\n') + (names.length > 8 ? `\n…and ${names.length - 8} more` : '');
   if (!confirm(`Remove ${rels.length} song${rels.length === 1 ? '' : 's'} and ${rels.length === 1 ? 'its' : 'their'} stems from the library?\n\n${list}\n\nThey move to "Stem App/Removed songs" (not erased). Can undo.`)) return;
@@ -407,10 +397,10 @@ function lessonList(T, curTk) { // ADR 0082 item 9: every lesson in the folder, 
 // ⋯); the song count + size is the empty search box's hint ("Search 479 songs · 65.2 GB").
 function topBarMerge() { const tb = tray.querySelector('#tbar'), tr = $('#tright'); if (!tb || !tr) return;
   const notes = [...tb.children].filter((el) => el.classList.contains('mut') && el.textContent.trim());
-  tr.replaceChildren(...notes, SEARCH, tb.querySelector('#moretools')); tb.classList.add('merged');
+  tr.replaceChildren(...notes, SEARCH); tb.classList.add('merged');
   const ls = libSize(), q = SEARCH.querySelector('input'); q.placeholder = ls ? 'Search ' + ls : 'Search…'; SEARCH.title = ls; }
 document.addEventListener('click', (e) => { const b = e.target.closest('#tright button'); if (!b) return;
-  if (b.id === 'untick') { S.ticked.clear(); listChanged(); renderTray(); } else if (b.id === 'moretools') moreTools(b); });
+  if (b.id === 'untick') { S.ticked.clear(); listChanged(); renderTray(); } });
 function libSize() { const lib = S.lib || [], b = S.libBytes; if (S.folder == null || !lib.length) return '';
   const size = b == null ? '' : b >= 1e12 ? (b / 1e12).toFixed(2) + ' TB' : b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : Math.max(1, Math.round(b / 1e6)) + ' MB';
   return `${lib.length.toLocaleString()} song${lib.length === 1 ? '' : 's'}${size ? ' · ' + size : ''}`; } // Andy 03:44: library header, centre

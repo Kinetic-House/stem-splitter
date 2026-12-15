@@ -37,6 +37,13 @@ function learnHist() { const T = S.tuning, B = T && T.board, L = T && T.learner,
   if (L) h += rcap('Lessons') + learnerHtml(L).replace(/<button class="tb" id="lnnow"[^>]*>[^<]*<\/button>/, '');
   const pre = (S.folder || '').replace(/\/?$/, '/'), bulk = S.bulkSet || new Set(), taught = (S.tray || []).filter((x) => x.reviewed && x.reviewed_at && x.rel.startsWith(pre) && !bulk.has(x.rel)).sort((a, b) => b.reviewed_at - a.reviewed_at);
   if (taught.length) h += rcap('Songs you taught') + taught.slice(0, S.taughtAll ? 400 : 6).map((x) => `<div class="bdsong" data-bdrel="${esc(x.rel)}">${songName(x.rel)}</div>`).join('') + (taught.length > 6 && !S.taughtAll ? `<button class="tlink" data-taughtall>Show all ${taught.length}</button>` : '');
+  // Fix songs (was in the ⋯ menu; Andy 23:35 Dec 15: inside Scores)
+  const tc = toolCounts(), pl = (n) => `${n} song${n === 1 ? '' : 's'}`;
+  h += rcap('Fix songs') + `<div class="fixtools">`
+    + `<button class="tlink" data-fix="update" ${tc.run || !tc.old ? 'disabled' : ''} title="Songs saved with older finders get today's One, parts and warp (old warps are kept; confirmed songs never change)">Update ${pl(tc.old)} to today's One</button>`
+    + `<button class="tlink" data-fix="keys" ${tc.run || !tc.fin ? 'disabled' : ''} title="Read the keys again (names change only at Export)">Check keys (${pl(tc.fin)})</button>`
+    + `<button class="tlink" data-fix="piles" ${tc.run || !tc.unsorted ? 'disabled' : ''} title="Songs finished before the piles go into Easy / Check / Hard">Sort ${pl(tc.unsorted)} into piles</button></div>`;
   const run = L && L.run && L.run.running;
   return h + '</div>' + pfoot(`<button class="tb go" id="lnnow" ${run ? 'disabled' : ''} title="Learn from all your answers now (checks every change on the scoreboard; only the ones that help go in)">${run ? 'Learning…' : 'Learn now'}</button>`); }
 document.addEventListener('click', (e) => { const t = e.target.closest('[data-taughtall]'); if (t) { S.taughtAll = true; procRender(true); } });
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-fix]'); if (!b || b.disabled) return; const k = b.dataset.fix; if (k === 'update') replaceSaved(); else if (k === 'keys') checkKeys(); else if (k === 'piles') sortPiles(); });

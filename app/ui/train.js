@@ -501,7 +501,9 @@ document.addEventListener('pointerdown', (e) => { if (!tSong() || S.tstep !== 1 
 // right-click a song in the list > Add to training (Andy 23:16)
 document.addEventListener('contextmenu', (e) => { const r = e.target.closest && e.target.closest('#tray .lrow[data-rel]'); if (!r || e.target.closest('canvas.mini,input,button')) return; e.preventDefault(); const rel = r.dataset.rel, x = trec(rel);
   showCtx([[x.added || x.left_open ? 'Back into training' : 'Add to training', async () => { try { await api('/api/train/add', { rels: [rel], on: true }); trecSet(rel, { added: true, left_open: false, confirmed_at: null }); toast('Added to training (4 Train).'); listChanged(); renderTray(); } catch (y) { toast(y.message); } }],
-    x.added ? ['Take out of training', async () => { try { await api('/api/train/add', { rels: [rel], on: false }); trecSet(rel, { added: false }); listChanged(); renderTray(); } catch (y) { toast(y.message); } }] : null], e); }, true);
+    x.added ? ['Take out of training', async () => { try { await api('/api/train/add', { rels: [rel], on: false }); trecSet(rel, { added: false }); listChanged(); renderTray(); } catch (y) { toast(y.message); } }] : null,
+    // Remove (was in the ⋯ menu; Andy 23:40 Dec 15): a picked song removes every picked song, any other just this one
+    null, [(n => `<span style="color:var(--bad)">Remove ${n > 1 ? n + ' songs' : 'this song'}…</span>`)(S.ticked && S.ticked.has(rel) ? S.ticked.size : 1), () => removeSongs(S.ticked && S.ticked.has(rel) ? null : rel)]], e); }, true);
 // Andy 00:48 Dec 15: in the Start step a right-click anywhere on the waveform sets The One, the Intro or the Pickup there
 // (only those 3 in the menu). Near the play-from line (10 px) it sets it ON that line, else on a transient / warp marker within 8 px,
 // else at the click, snapped like a click (Cmd = free).
