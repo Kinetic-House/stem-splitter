@@ -82,7 +82,7 @@ function trainPanel() {
     const head = `<button class="tstep ${st}" data-tstep="${i}" title="${l} (click to jump)"><span class="tsn">${r.done[i] && i !== si ? '✓' : i + 1}</span><span class="tsl">${l}</span>${st === 'done' ? `<span class="tsr">${esc(stepResult(i))}</span>` : ''}</button>`;
     if (i !== si) return `<div class="tpipe ${st}">${head}</div>`;
     const items = stepItems(i).map(([k2, txt]) => `<div class="titem ${tchk(k2) ? 'ok' : ''}" data-tk="${k2}" role="checkbox" aria-checked="${!!tchk(k2)}" title="Click to tick it (already right) or untick it"><span class="tbox">${tchk(k2) ? '✓' : ''}</span><span>${txt}</span></div>`).join('');
-    return `<div class="tpipe cur">${head}<div class="tbodyp">${items}${i === 1 ? drumsPanel() : ''}${i === 0 ? '<div class="thint">Right-click the waveform = set The One / Intro / Pickup there · drag a marker = your own spot · ⌘⇧← → line up the 1 by a beat from the selected flag (none = whole song) · ⌥← → a little</div>' : ''}${i === 2 ? '<div class="thint">1-8 name a part at the playhead · drag a start · Delete removes it</div>' : ''}${i === 3 ? '<div class="tbtns"><button class="tb go" data-ta="confirm" title="Confirm: padlock closes, warp rebuilt, the learner never changes it (Enter)">Confirm</button><button class="tb" data-ta="leave" title="Keep your answers and come back later (Left open list)">Leave open</button></div>' : `<div class="tbtns"><button class="tb go" data-ta="next" title="Next step (Enter)">Next step ↵</button></div>`}</div></div>`; }).join('<div class="tline"></div>');
+    return `<div class="tpipe cur">${head}<div class="tbodyp">${items}${i === 1 ? drumsPanel() : ''}${i === 0 ? '<div class="thint">Right-click the waveform = set The One / Intro / Pickup there · drag a marker = your own spot · ⌘⇧← → line up the 1 by a beat from the selected flag (none = whole song) · ⌥← → a little</div>' : ''}${i === 2 ? '<div class="thint">1-8 name a part at the play line · S splits the part there · drag a start · Delete blanks a part · ⇧Delete removes it (joins the part before)</div><div class="tbtns"><button class="tb" data-ta="jointiny" title="Join every part shorter than 2 bars into the part before (⌘Z undoes)">Join tiny parts</button></div>' : ''}${i === 3 ? '<div class="tbtns"><button class="tb go" data-ta="confirm" title="Confirm: padlock closes, warp rebuilt, the learner never changes it (Enter)">Confirm</button><button class="tb" data-ta="leave" title="Keep your answers and come back later (Left open list)">Leave open</button></div>' : `<div class="tbtns"><button class="tb go" data-ta="next" title="Next step (Enter)">Next step ↵</button></div>`}</div></div>`; }).join('<div class="tline"></div>');
   p.innerHTML = `${listSwitch()}<div class="tph"><b title="${esc(d.name || rel)}">${esc(d.artist || '')}${d.artist ? ' – ' : ''}${esc(d.title || rel.split('/').pop())}</b><span class="thint">${esc(kindWords(trayOf(rel)))}${r.left_open ? ' · left open' : ''}</span></div>
     <div class="ttabs" role="tablist">${TSTEPS.map(([, l], i) => `<button class="tb ${i === si ? 'on' : ''}" role="tab" aria-selected="${i === si}" data-tstep="${i}">${l.split(' ')[0]}</button>`).join('')}</div>
     <div class="tpipes">${pipe}</div>
@@ -94,6 +94,7 @@ async function trainPanelClick(e) {
   const ck = e.target.closest('[data-tk]'); if (ck) { const k = ck.dataset.tk, v = !tchk(k); ((S.tchk = S.tchk || {})[S.song] = S.tchk[S.song] || {})[k] = v; return trainPanel(); }
   const s = e.target.closest('[data-tstep]'); if (s) return trainGo(+s.dataset.tstep);
   const a = e.target.closest('[data-ta]'); if (!a) return; const k = a.dataset.ta, g = S.tgroove;
+  if (k === 'jointiny') return tJoinTiny();
   if (k === 'next') return trainEnter(); if (k === 'confirm') return trainConfirm(); if (k === 'leave') return trainLeave();
   if (k === 'loopprev' || k === 'loopnext') { g.start_bar = (g.start_bar || 0) + (k === 'loopnext' ? 1 : -1); S.tgDirty = true; tZoom(1); tDrumGuess(); return trainPanel(); }
   if (k === 'useguess') { if (!S.tgGuess) return toast('No guess from this source for this song.'); undoGroove(); for (const [r] of TROWS) g.rows[r] = S.tgGuess[r].slice(); S.tgDirty = true; renderDrums(); TROWS.forEach(([r]) => ttick(r)); return; }
@@ -130,9 +131,23 @@ async function trainLeave() { const rel = S.song; if (!rel) return; if (S.tstep 
 function tZoom(i) { if (!S.info || !S.warp) return; const bl = barLen(), dur = S.full && S.full.ab ? S.full.ab.duration : null, b0s = beatAt(0), b1s = dur ? beatAt(dur) : 64;
   if (i === 0) { const ib = introBeat(), pb = pickupBeat(), first = Math.max(b0s, Math.min(ib ?? 0, pb ?? 0, tFirstSoundBeat()) - 1); zoomTo(first, Math.max(4 * bl + 2, 4 * bl - first + 1)); S.cursor = Math.min(ib ?? 0, pb ?? 0); }
   else if (i === 1) { const L0 = tLoop0(); zoomTo(L0 - bl * 0.125, bl * 2.25); S.cursor = L0; S.selRange = [L0, L0 + 2 * bl]; }
-  else { zoomTo(b0s - 1, b1s - b0s + 2); const ps = partsNow(); S.cursor = i === 2 ? (ps[0] ? ps[0].b : 0) : tFirstRegionBeat(); }
+  else { const f = Math.max(b0s, tFirstSoundBeat() - 1), l = Math.min(b1s, tLastSoundBeat() + 1); zoomTo(f, Math.max(4 * bl, l - f)); /* Andy 01:11 Dec 15: only where there is sound */ const ps = partsNow(); S.cursor = i === 2 ? (ps[0] ? ps[0].b : 0) : tFirstRegionBeat(); }
   draw(); updateHdr(); }
 function tFirstSoundBeat() { const R = rowInfo[S.song]; if (R && R.pk) { const pk = miniPk(R), hop = R.hop || 0.1; let mx = 0; for (const v of pk) mx = Math.max(mx, v); const k = pk.findIndex((v) => v > mx * 0.12); if (k >= 0) return beatAt(k * hop); } return beatAt(0); }
+function tLastSoundBeat() { const R = rowInfo[S.song], dur = S.full && S.full.ab ? S.full.ab.duration : null; if (R && R.pk) { const pk = miniPk(R), hop = R.hop || 0.1; let mx = 0; for (const v of pk) mx = Math.max(mx, v); for (let k = pk.length - 1; k >= 0; k--) if (pk[k] > mx * 0.12) return beatAt((k + 1) * hop); } return dur ? beatAt(dur) : 64; }
+// Andy 01:11 Dec 15: S splits the part under the play line there (same name; numbers rename it); Shift+Delete joins the
+// part under the play line (or the picked one) into the part before in one go; the Parts step has "Join tiny parts".
+function tPartAt(b) { const ps = partsNow(); let k = -1; ps.forEach((p, j) => { if (p.b <= b + 0.01) k = j; }); return k; }
+function tSplit() { if (isLocked()) return toast('This song is locked. Unlock it (L) first.'); const at = S.playing && S.playBeat != null ? Math.round(S.playBeat) : S.cursor; if (at == null) return toast('Click the waveform to set the play line, then S splits the part there.');
+  const b = S.playing ? at : snapGrid(at), ps = partsNow(); if (ps.some((p) => Math.abs(p.b - b) < 0.01)) return toast('A part already starts here.', 1500);
+  const k = tPartAt(b), nm = k >= 0 ? ps[k].name : 'Intro'; partUndo(); if (setParts(ps.concat([{ b, name: nm, by: 'andy' }]).sort((x, y) => x.b - y.b)) === false) return;
+  S.sel = 'part'; S.selPart = partsNow().findIndex((p) => Math.abs(p.b - b) < 0.01); ttick('starts'); draw(); updateHdr(); toast(`Split at ${fmtBeat(b)}: press 1-8 to name the new part`, 2000); }
+function tJoin(k) { const ps = partsNow(), p = ps[k]; if (!p) return; if (Math.abs(p.b) < 0.01) return toast("The part on The One can't be joined away.", 2000); if (isLocked()) return toast('This song is locked. Unlock it (L) first.');
+  partUndo(); setParts(ps.filter((_, j) => j !== k)); S.sel = 'cursor'; S.selPart = null; ttick('starts'); draw(); updateHdr(); toast(`Removed ${p.name || 'blank'}: joined to the part before`, 1500); }
+function tJoinTiny() { const ps = partsNow(), bl = barLen(), end = tLastSoundBeat(), tiny = [];
+  ps.forEach((p, j) => { const nx = j < ps.length - 1 ? ps[j + 1].b : end; if (nx - p.b < 2 * bl - 0.01 && Math.abs(p.b) >= 0.01) tiny.push(j); });
+  if (!tiny.length) return toast('No parts shorter than 2 bars.', 1500); if (isLocked()) return toast('This song is locked. Unlock it (L) first.');
+  partUndo(); setParts(ps.filter((_, j) => !tiny.includes(j))); ttick('starts'); draw(); updateHdr(); trainPanel(); toast(`Joined ${tiny.length} tiny part${tiny.length > 1 ? 's' : ''} (under 2 bars) into the part before · ⌘Z undoes`, 2500); }
 function tFirstRegionBeat() { const m = M(), bs = []; for (const l of m.loops || []) if (l && l.b != null) bs.push(+l.b); for (const k of ['secA', 'secB']) if (m[k]) bs.push(+m[k][0]); for (const f of m.fills || []) if (f && f.t && !f.removed) bs.push(beatAt(+f.t[0])); return bs.length ? Math.min(...bs) : 0; }
 const tLoop0 = () => ((S.tgroove && S.tgroove.start_bar) || 0) * barLen();
 
@@ -242,7 +257,9 @@ addEventListener('keydown', (e) => {
   const plain = !e.metaKey && !e.ctrlKey && !e.altKey;
   if (plain && !e.shiftKey && (k === ']' || k === '[')) { stop(); return tStepGuess(k === ']' ? 1 : -1); }  // Andy 00:42: [ ] hear the app's guesses
   if (plain && !e.shiftKey && k === '\\') { stop(); return tTakeCur(); }
-  if (plain && !e.shiftKey && (k === 'o' || k === 'O')) { stop(); return trainLeave(); }  // Andy 00:44: O = Leave open, Cmd+Enter = Confirm now
+  if (plain && !e.shiftKey && (k === 'o' || k === 'O')) { stop(); return trainLeave(); }
+  if (plain && !e.shiftKey && (k === 's' || k === 'S')) { stop(); return tSplit(); }
+  if (plain && e.shiftKey && (k === 'Delete' || k === 'Backspace')) { stop(); const j = S.sel === 'part' && S.selPart != null ? S.selPart : tPartAt(S.playing && S.playBeat != null ? S.playBeat : S.cursor ?? -1); if (j < 0) return toast('Click a part (or put the play line in it) first.', 2000); return tJoin(j); }  // Andy 00:44: O = Leave open, Cmd+Enter = Confirm now
   if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && k === 'Enter') { stop(); return trainConfirm(); }
   if ((e.metaKey || e.ctrlKey) && e.shiftKey && (k === 'ArrowLeft' || k === 'ArrowRight')) { stop(); return lineUpOne(k === 'ArrowRight' ? 1 : -1, false); }  // Andy 00:54
   if (e.altKey && !e.metaKey && !e.ctrlKey && (k === 'ArrowLeft' || k === 'ArrowRight') && (S.sel === 'drop' || S.sel === 'pickup')) { stop(); return lineUpOne(k === 'ArrowRight' ? 1 : -1, true); }
