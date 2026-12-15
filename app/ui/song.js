@@ -1094,6 +1094,7 @@ function draw() {
     g.globalAlpha = 0.85; g.font = '600 10px system-ui'; const lb = '?', tw = g.measureText(lb).width + 10;  /* Andy 20:54 "what is this?": say it (click hears it, drag the marker there to take it) */
     g.fillStyle = '#ffd27a'; g.beginPath(); g.moveTo(x, 26); g.lineTo(x + tw, 26); g.lineTo(x + tw, 40); g.lineTo(x, 44); g.closePath(); g.fill(); g.fillStyle = '#111'; g.fillText(lb, x + 5, 37); g.globalAlpha = 1; }
   { const ps = partsNow(); if (ps.length && S.warp) for (const p of ps) { const x = Math.round(beatToX(p.b, W)); if (x >= 0 && x <= W) { g.fillStyle = 'rgba(17,17,17,.35)'; g.fillRect(x, 25, 1, H - 25); } } }  // a faint line down from each part start
+  partLens(g, W, H);
   // warp markers (yellow dots on the centre line) + stretch shading
   if (S.warp) {
     const w = S.warp, avg = (w[w.length - 1][1] - w[0][1]) / ((w[w.length - 1][0] - w[0][0]) || 1);
