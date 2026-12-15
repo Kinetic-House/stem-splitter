@@ -202,7 +202,7 @@ function procExport() {
     : S.xpPrev.length ? S.xpPrev.slice(0, 3).map((e) => `<div class="xname" title="${esc(e.from)}">${esc(String(e.to).split('/').pop())}</div>`).join('') : '<div class="trsub">These songs already have their final names.</div>';
   const lab = (o, v) => ((o.find((x) => String(x[0]) === String(v)) || [])[1] || v);
   const fold = (k, title, sum, inner) => `<details class="xfold" data-xf="${k}" ${(S.xpOpen || new Set()).has(k) ? 'open' : ''}><summary><b>${title}</b><span class="xsum">${sum}</span></summary><div class="xfb">${inner}</div></details>`;
-  const sumSongs = `${(g('settings.export.which') || 'all') === 'ticked' ? `Ticked only (${nT})` : `All ${all} confirmed`} · Live tags ${ans.live === 'yes' ? 'on' : 'off'}`;
+  const sumSongs = `${(g('settings.export.which') || 'all') === 'ticked' ? `Picked only (${nT})` : `All ${all} confirmed`} · Live tags ${ans.live === 'yes' ? 'on' : 'off'}`;
   const sumClips = `drm ${lab(DRM, A.drm || 'drop')} · ton/vox ${lab(VT, A.vt || 'first')} · Quantize ${g('settings.quant') || 'Global'}`;
   const sumLv = ['drm', 'ton', 'vox'].map((t) => `${t} ${st[t] ?? (t === 'drm' ? -20 : -40)}`).join(' · ') + ' dB';
   const sumLf = `Loop ${(g('settings.loopOn') || 'On') === 'On' ? 'on' : 'off'} · Cut fills ${ans.cut === 'yes' ? 'on' : 'off'}`;
@@ -210,7 +210,7 @@ function procExport() {
   // Andy 16:05 Dec 15 (layout grill Q10): settings fold into one-line groups so the Export button never hides them
   return `<div class="xp">
     ${fold('songs', 'Songs', sumSongs, `
-    <div class="xrow"><span>Which</span>${seg('settings.export.which', [['all', `All ${all} confirmed`], ['ticked', `Ticked only (${nT})`]], g('settings.export.which') || 'all')}</div>
+    <div class="xrow"><span>Which</span>${seg('settings.export.which', [['all', `All ${all} confirmed`], ['ticked', `Picked only (${nT})`]], g('settings.export.which') || 'all')}</div>
     <div class="xrow"><span title="Live must be closed: tags go on after the rename (Key, e.g. Key|A#m, and stem type)">Live browser tags</span>${seg('settings.export.live', [['yes', 'On'], ['no', 'Off']], ans.live)}</div>
     `)}
     ${fold('clips', 'Clips', sumClips, `

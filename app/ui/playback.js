@@ -187,7 +187,18 @@ tray.addEventListener('scroll', () => {}, true);
 addEventListener('resize', () => drawMinis());
 // the selected library song gets its own orange frame; with the library framed, the keys go to it (Andy 23:38)
 function setLibSel(rel) { S.libRel = rel; tray.querySelectorAll('.lrow.lsel').forEach((r) => { r.classList.remove('lsel'); r.setAttribute('aria-selected', 'false'); }); const r = rel && rowEl(rel); if (r) { r.classList.add('lsel'); r.setAttribute('aria-selected', 'true'); r.scrollIntoView({ block: 'nearest' }); } }
-tray.addEventListener('click', (e) => { const r = e.target.closest('.lrow[data-rel]'); if (r && !e.target.closest('input')) { setLibSel(r.dataset.rel); if (!e.target.closest('button,canvas.mini,.colgrip') && r.dataset.rel !== S.song) libLoad(r.dataset.rel, 0); } }, true);
+// Andy 16:32 Dec 15: no tick boxes; pick songs like Finder. Shift-click = every song from the last one clicked to this one,
+// Cmd-click = add or remove one. Picked songs feed what the ticks did (Start, Export "Picked only", ⋯ actions). A plain click opens as before.
+tray.addEventListener('mousedown', (e) => { if (e.shiftKey && e.target.closest('.lrow[data-rel]')) e.preventDefault(); }, true);  /* no text selection on Shift-click */
+tray.addEventListener('click', (e) => { const r = e.target.closest('.lrow[data-rel]'); if (!r || !(e.shiftKey || e.metaKey || e.ctrlKey) || e.target.closest('input,button,.colgrip')) return;
+  e.stopImmediatePropagation(); e.preventDefault(); const rel = r.dataset.rel, pk = S.ticked || (S.ticked = new Set());
+  if (e.shiftKey) { const list = listRels(), a = list.indexOf(S.pickAnchor || S.libRel || rel), b = list.indexOf(rel);
+    if (a < 0) pk.add(rel); else for (let i = Math.min(a, b); i <= Math.max(a, b); i++) pk.add(list[i]); }
+  else { if (pk.has(rel)) pk.delete(rel); else pk.add(rel); S.pickAnchor = rel; }
+  S.trayKey = null; renderTray(); }, true);
+addEventListener('keydown', (e) => { if (e.key !== 'Escape' || !S.ticked || !S.ticked.size || e.defaultPrevented || document.querySelector('.modal.open,#leaveask:not([hidden])') || (typeof railsOn === 'function' && railsOn())) return;
+  if (!tray.contains(document.activeElement) && !tray.matches(':hover')) return; S.ticked.clear(); S.trayKey = null; renderTray(); });
+tray.addEventListener('click', (e) => { const r = e.target.closest('.lrow[data-rel]'); if (r && !e.target.closest('input')) { if (!(e.shiftKey || e.metaKey || e.ctrlKey)) S.pickAnchor = r.dataset.rel; setLibSel(r.dataset.rel); if (!e.target.closest('button,canvas.mini,.colgrip') && r.dataset.rel !== S.song) libLoad(r.dataset.rel, 0); } }, true);
 // Andy 18:21: selecting a song in the library loads its waveform (arrow keys wait a moment, so holding one doesn't load every row)
 let libLoadT = null; function libLoad(rel, ms) { clearTimeout(libLoadT); libLoadT = setTimeout(() => { if (S.libRel === rel && rel !== S.song) openSong(rel); }, ms); }
 tray.addEventListener('dblclick', (e) => { const r = e.target.closest('.lrow[data-rel]'); if (!r || e.target.closest('input,button,canvas.mini,.colgrip')) return; getSelection().removeAllRanges(); openSong(r.dataset.rel); });  // audit 2026-12-13
