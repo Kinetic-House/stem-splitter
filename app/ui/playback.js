@@ -185,13 +185,10 @@ tray.addEventListener('dblclick', (e) => { const r = e.target.closest('.lrow[dat
 // ⌘1-⌘4 pick a Process step: ui/process.js (Andy 2026-12-15, the old ⌘1-⌘7 step tabs are gone)
 // the panel you clicked last gets a thin frame, like Live; keys go to it (Andy 23:31-23:32)
 const PANELS = '#lib,#track';  // Andy 23:37: one frame round the whole top (library) or bottom (song view)
-function setPanel(el) { document.querySelectorAll('.pactive').forEach((x) => x !== el && x.classList.remove('pactive')); if (el) el.classList.add('pactive'); S.libActive = !!(el && el.id === 'lib'); }
-addEventListener('keydown', (e) => {  // Tab / Shift+Tab step the frame through the panels (Andy 23:33)
-  if (e.key !== 'Tab' || e.metaKey || e.ctrlKey || e.altKey || e.target.matches('input,select,textarea')) return;
-  const ps = PANELS.split(',').map((q) => document.querySelector(q)).filter((x) => x && x.offsetParent);
-  if (!ps.length) return; e.preventDefault(); e.stopImmediatePropagation();
-  const i = ps.findIndex((x) => x.classList.contains('pactive')); setPanel(ps[((i < 0 ? (e.shiftKey ? 0 : -1) : i) + (e.shiftKey ? -1 : 1) + ps.length) % ps.length]);
-}, true);
+/* Andy 07:39 Dec 15 (card): no active panel. No frame; keys always act on the open song; ↑↓ walk the song list while nothing is picked on the waveform */
+function setPanel(el) { document.querySelectorAll('.pactive').forEach((x) => x.classList.remove('pactive')); S.libActive = false; }
+const wavePicked = () => !!((S.sel && !['cursor', 'ruler'].includes(S.sel)) || (S.selRange && S.selRange[1] > S.selRange[0]));
+// (Tab no longer steps a panel frame: Andy 07:39 Dec 15)
 addEventListener('pointerdown', (e) => { const el = e.target.closest(PANELS); if (el || !e.target.closest('#settings,.modal,#keypop')) setPanel(el); }, true);
 // a click on a strip: hear the full song from the bar before that point, with the click
 tray.addEventListener('click', (e) => {
@@ -223,7 +220,9 @@ async function pvTour(rel) {
 }
 const libRel = () => S.libRel || (S.pv && S.pv.rel) || S.song;
 addEventListener('keydown', (e) => {
-  if (!S.libActive || e.metaKey || e.ctrlKey || e.altKey || e.target.matches('input,select,textarea')) return;
+  if (e.metaKey || e.ctrlKey || e.altKey || e.target.matches('input,select,textarea')) return;
+  if (!['ArrowUp', 'ArrowDown'].includes(e.key) && !(e.key === ' ' && S.pv)) return;  /* only ↑↓ (and stopping an old preview) belong to the list now */
+  if (wavePicked() && !(S.pv && !S.pv.a.paused)) return;
   const rel = libRel(); if (!rel) return;
   if (e.key === ' ' && S.pv && !S.pv.a.paused) { e.preventDefault(); e.stopImmediatePropagation(); pvStop(); return; }  /* Andy 07:37 Dec 15: no playing from the library; Space plays the open song */
   if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !(S.pv && !S.pv.a.paused)) { const r = [...tray.querySelectorAll('.lrow[data-rel]')].map((x) => x.dataset.rel), i = r.indexOf(rel), n = r[i < 0 ? 0 : i + (e.key === 'ArrowDown' ? 1 : -1)]; e.preventDefault(); e.stopImmediatePropagation(); if (n) { setLibSel(n); libLoad(n, 250); } return; }

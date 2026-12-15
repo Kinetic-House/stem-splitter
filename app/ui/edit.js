@@ -23,7 +23,7 @@ const LOCK_OFF_T = 'Confirm and lock this song (L)';
 const isLocked = () => !!(S.version || (S.info && S.infoRel === S.song && S.info.mark && S.info.mark.locked));  // never the song that was open before
 // Andy 2026-12-13: a drawn padlock (no emoji): grey outline on every song, filled orange only when locked
 /* Andy 07:36 Dec 15: unlocked = an OPEN padlock (shackle up, swung free), locked = closed and yellow */
-const lockSvg = (on) => `<svg viewBox="0 0 12 14" width="11" height="13" aria-hidden="true"><path d="${on ? 'M3.4 6.2V4.3a2.6 2.6 0 0 1 5.2 0v1.9' : 'M8.6 6.2V3.1a2.6 2.6 0 0 0-5.2 0v0.9'}" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="1.4" y="6.2" width="9.2" height="6.9" rx="1.3" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.3"/></svg>`;
+const lockSvg = (on) => `<svg viewBox="0 0 16 14" width="15" height="13" aria-hidden="true"><path d="${on ? 'M3.4 6.2V4.3a2.6 2.6 0 0 1 5.2 0v1.9' : 'M8.6 6.2V2.9a2.6 2.6 0 0 1 5.2 0v1.6'}" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="1.4" y="6.2" width="9.2" height="6.9" rx="1.3" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.3"/></svg>`;
 function showLock() { const b = $('#lockbtn'); if (b) { const on = isLocked(); b.innerHTML = lockSvg(on); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.title = S.version ? 'An earlier version: click (or L) to unlock it and edit (it becomes the current version)' : on ? LOCK_ON_T : LOCK_OFF_T; }
   const w = $('#wavewrap'); if (w) w.classList.toggle('locked', isLocked()); }
 function lockShow(rel, on) {  // the padlocks change at once; no list redraw (Andy 23:57: it was slow)
