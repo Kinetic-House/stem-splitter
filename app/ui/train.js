@@ -503,7 +503,7 @@ document.addEventListener('contextmenu', (e) => { const r = e.target.closest && 
   showCtx([[x.added || x.left_open ? 'Back into training' : 'Add to training', async () => { try { await api('/api/train/add', { rels: [rel], on: true }); trecSet(rel, { added: true, left_open: false, confirmed_at: null }); toast('Added to training (4 Train).'); listChanged(); renderTray(); } catch (y) { toast(y.message); } }],
     x.added ? ['Take out of training', async () => { try { await api('/api/train/add', { rels: [rel], on: false }); trecSet(rel, { added: false }); listChanged(); renderTray(); } catch (y) { toast(y.message); } }] : null,
     // Remove (was in the ⋯ menu; Andy 23:40 Dec 15): a picked song removes every picked song, any other just this one
-    null, [(n => `<span style="color:var(--bad)">Remove ${n > 1 ? n + ' songs' : 'this song'}…</span>`)(S.ticked && S.ticked.has(rel) ? S.ticked.size : 1), () => removeSongs(S.ticked && S.ticked.has(rel) ? null : rel)]], e); }, true);
+    null, [(n => `<span style="color:var(--bad)">Remove ${n > 1 ? n + ' songs' : 'this song'}…</span>`)(S.ticked && S.ticked.has(rel) ? S.ticked.size : 1), () => (typeof railsOn === 'function' && railsOn() && rel === S.song && !(S.ticked && S.ticked.has(rel)) ? rlSkip('remove') : removeSongs(S.ticked && S.ticked.has(rel) ? null : rel))]], e); }, true);  // the song being learned: Learn moves on after
 // Andy 00:48 Dec 15: in the Start step a right-click anywhere on the waveform sets The One, the Intro or the Pickup there
 // (only those 3 in the menu). Near the play-from line (10 px) it sets it ON that line, else on a transient / warp marker within 8 px,
 // else at the click, snapped like a click (Cmd = free).

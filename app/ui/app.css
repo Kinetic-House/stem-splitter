@@ -447,7 +447,9 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 
 /* Learn on rails (ADR 0093): focus mode, one question at a time, Skip asks why, the score check every 10 songs */
 /* audit Dec 15: only the song list is locked; #lib also held the left icons and the Learn panel, so its rings, buttons and the way out (other icons) were dead to the mouse */
-body.rails #tray{opacity:.35;pointer-events:none;transition:opacity .2s}
+body.rails #tray{pointer-events:none}body.rails #tray .lrow{opacity:.35;transition:opacity .2s}
+/* Andy 05:30 Dec 16: the song being learned stays lit in the list, and only it takes a right-click (Remove, training) */
+body.rails #tray .lrow.cur{opacity:1;pointer-events:auto}
 
 body.rails #sbmid > :not(#tqbar):not(.rlon):not(.rlup){opacity:.3}
 body.rails #sbmid .rlon{opacity:1;outline:1px solid var(--needs);outline-offset:1px;border-radius:var(--radius)}

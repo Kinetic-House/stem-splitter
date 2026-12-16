@@ -299,11 +299,11 @@ function rlKeyPick(j) { const o = ((M().key_check || {}).options || [])[j]; if (
 
 // ---------- Skip asks why ----------
 function rlSkipMenu(btn) { let m = $('#rlskipm'); if (m) { m.remove(); return; } m = document.createElement('div'); m.id = 'rlskipm'; m.setAttribute('role', 'menu');
-  m.innerHTML = '<button class="on" data-rlw="later" role="menuitem">Not now <small>to the end of the list · Enter</small></button><button data-rlw="bad" role="menuitem">Bad file <small>goes to Problems</small></button><button data-rlw="nobeat" role="menuitem">No beat <small>clips start at the first sound</small></button><button data-rlw="remove" role="menuitem" style="color:var(--bad)">Remove song… <small>song + stems to Removed songs · Undo</small></button>';
+  m.innerHTML = '<button class="on" data-rlw="later" role="menuitem">Not now <small>to the end of the list · Enter</small></button><button data-rlw="bad" role="menuitem">Bad file <small>goes to Problems</small></button><button data-rlw="nobeat" role="menuitem">No beat <small>clips start at the first sound</small></button>';
   const r = btn.getBoundingClientRect(); m.style.left = Math.max(4, r.right - 230) + 'px'; m.style.top = r.bottom + 4 + 'px'; document.body.appendChild(m);
   m.addEventListener('click', (e) => { const b = e.target.closest('[data-rlw]'); if (b) rlSkip(b.dataset.rlw); }); }
 async function rlSkip(why) { const m = $('#rlskipm'); if (m) m.remove(); const rel = S.song; if (!rel) return;
-  if (why === 'remove') {  // Andy 2026-12-16 05:29: delete a song straight from the question box (the library's Remove, then the next song)
+  if (why === 'remove') {  // Andy 2026-12-16 05:29-05:30: right-click > Remove on the song being learned (its library row): Remove, then the next song
     const nx = rlNext(rel); rlEndPlay(true); stop(); rlStopChord();
     if (!(await removeSongs(rel))) return;
     const p = rlPos(); delete p[rel]; localStorage.setItem('stemapp.railsPos', JSON.stringify(p));
@@ -326,7 +326,8 @@ function rlNext(cur) { const lib = S.lib || [], open = trainRows(lib, 'open').ma
   const run = S.railsRun; if (run && run.n < 5) { const d = todo.find((x) => kindOf(trayOf(x.rel)) === run.kind && !((S.train.songs || {})[x.rel] || {}).skipped_at); if (d) return d.rel; }
   return (todo[0] || {}).rel || null; }
 function rlCountRun(rel) { const k = kindOf(trayOf(rel)), run = S.railsRun; if (run && run.kind === k) run.n++; else S.railsRun = { kind: k, n: 1 }; }
-function rlOpen(rel) { S.railsNavUntil = Date.now() + 4000; return openSong(rel, false, true); }
+function rlOpen(rel) { S.railsNavUntil = Date.now() + 4000;  // Andy 05:30 Dec 16: the song being learned shows in the library (right-click there to remove it)
+  return Promise.resolve(openSong(rel, false, true)).then((r) => { const row = rowEl(rel); if (row) row.scrollIntoView({ block: 'nearest' }); return r; }); }
 
 // ---------- every 10 songs set: a short score check ----------
 const RL_BOARD = [['one', 'Groove'], ['tempo', 'Tempo'], ['intro', 'Intro'], ['parts', 'Parts'], ['fills', 'Fills']];

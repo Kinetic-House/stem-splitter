@@ -144,15 +144,19 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   ok('G2 every count agrees (Learn ring, Export, Home list)', Object.values(agree).every(([a, b]) => a === b), agree);
   await shot('g-learn');
 
-  // ---- H. Remove song from the question box (Andy 2026-12-16 05:29): Skip song > Remove song moves it out, Learn goes on
-  if (s.song && (await p.$('#rlhint [data-rl=skip]'))) {
-    const gone = s.song;
-    await p.click('#rlhint [data-rl=skip]'); await wait(300);
-    ok('H1 Skip song menu offers Remove song', !!(await p.$('#rlskipm [data-rlw=remove]')));
-    await p.click('#rlskipm [data-rlw=remove]'); await wait(3000); s = await st();
+  // ---- H. Remove the song being learned from its library row (Andy 2026-12-16 05:30): it shows lit in the list, right-click > Remove, Learn goes on
+  if (s.song) {
+    const gone = s.song, sel = `#tray .lrow.cur[data-rel="${gone}"]`;
+    const lit = await p.$eval(sel, (e) => +getComputedStyle(e).opacity).catch(() => 0);
+    ok('H1 the song being learned is lit in the library', lit === 1, lit);
+    await p.click(sel, { button: 'right', position: { x: 200, y: 8 } }).catch(() => {}); await wait(300);
+    const rm = await p.$$eval('#ctx button', (bs) => bs.findIndex((b) => /Remove/.test(b.textContent)));
+    ok('H2 right-click offers Remove', rm >= 0, rm);
+    if (rm >= 0) { await p.click(`#ctx button:nth-of-type(${rm + 1})`).catch(() => p.evaluate((i) => document.querySelectorAll('#ctx button')[i].click(), rm)); await wait(3000); }
+    s = await st();
     const inLib = await p.evaluate((r) => (S.lib || []).some((d) => d.rel === r), gone);
-    ok('H2 the song leaves the library and Learn moves on', !inLib && s.song !== gone && s.tab === 'learn', { gone, s });
-  } else ok('H1 Skip song menu offers Remove song (no song left to learn)', false, s);
+    ok('H3 the song leaves the library and Learn moves on', !inLib && s.song !== gone && s.tab === 'learn', { gone, s });
+  } else ok('H1 a song to learn (none left)', false, s);
   ok('G3 no page errors', errs.length === 0, errs.slice(0, 5));
   await b.close();
   const bad = results.filter((r) => !r[1]).length;
