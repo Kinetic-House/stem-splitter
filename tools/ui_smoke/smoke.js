@@ -33,6 +33,7 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   ok('A5 the lightbulb is lit while learning', await p.$eval('#rpgo', (e) => e.classList.contains('lit')));
   ok('A6 old status line hidden', await p.$eval('#footbar', (e) => getComputedStyle(e).display === 'none'));
   await shot('a-learn');
+  ok('P1 in Learn, volume, metronome, Play/Stop and the bar count are not dimmed', await p.evaluate(() => ['#lvvol', '#lvmet', '#trslot', '#barctr'].every((q) => { const e = document.querySelector('#sbmid > ' + q); return !e || getComputedStyle(e).opacity === '1'; })));
   // ---- M. Audit Dec 16: a Learn song nobody touched shows no "1 change" tag; Esc closes Scores first
   { const fresh = await p.evaluate(() => ({ dirty: !!S.dirty, tag: ($('#lockbtn') || {}).textContent || '' }));
     ok('M1 a fresh Learn song has no change tag', !fresh.dirty && !/change/.test(fresh.tag), fresh);

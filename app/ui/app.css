@@ -824,3 +824,5 @@ body.shell #songbar .sbside.left{flex:1 1 0;min-width:0}
 body.shell #songbar .nm{flex:0 1 auto;min-width:0;max-width:100%}
 body.shell #songbar #sbmid{margin:0}
 body.shell #songbar.ubar>#tstat{flex:1 1 0;min-width:max-content}
+/* Andy 07:27 Dec 16: in Learn, volume, metronome, Play/Stop and the bar count look normal (not dimmed); key + tempo stay quiet unless asked */
+body.rails #songbar #sbmid > #lvvol,body.rails #songbar #sbmid > #lvmet,body.rails #songbar #sbmid > #trslot,body.rails #songbar #sbmid > #barctr{opacity:1}
