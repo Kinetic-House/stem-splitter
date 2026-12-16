@@ -182,6 +182,12 @@ function gridSteps(a, z, step) { // beats from a to z every step; after a Restar
 }
 const onOne = (b) => { const p = bpos(b); return p < 1e-6 || barLen() - p < 1e-6; };
 const barNo = (b) => { const n = barIdx(b); return n >= 0 ? n + 1 : n; };
+// Andy 2026-12-16 05:56: the playhead / play-from readout counts from the start of the part it sits in ("3.2" in a part = bar 3, beat 2);
+// outside any part it counts from the Groove (1.1.1), as before
+function partBeat(b) { const ps = partsNow(), labs = partLabels(ps); let i = -1; ps.forEach((p, k) => { if (p.name && p.b <= b + 1e-6) i = k; });
+  // Andy 05:59: just bar.beat ("4.1" = bar 4, beat 1), no part name, no sixteenth
+  if (i < 0) return fmtBeat(b).split('.').slice(0, 2).join('.'); const r = b - ps[i].b, bl = barLen(), bar = Math.floor(r / bl + 1e-9) + 1, beat = Math.floor((r % bl) + 1e-9) + 1;
+  return `${bar}.${beat}`; }
 const fmtBeat = (b) => { const bar = barNo(b), beat = Math.floor(bpos(b) + 1e-9) + 1, s16 = Math.floor((((b % 1) + 1) % 1) * 4) + 1; return `${bar}.${beat}.${s16}`; };
 function buildTrack() {
   $('#track').classList.remove('loading');
@@ -242,7 +248,7 @@ function buildTrack() {
     if (e.target.closest('.pt>b')) { const ps = partsNow(), i = +el.dataset.pi, sb = soundBeats(), end = i + 1 < ps.length ? ps[i + 1].b : sb ? sb[3] : p.b + barLen() * 8;  // Andy 07:27 Dec 15: clicking a part's name selects the whole part and puts the playhead on its start
       S.sel = 'part'; S.selPart = i; S.selRange = [p.b, end]; S.cursor = p.b; draw(); updateHdr(); return; }  /* Andy 08:17 Dec 15: while playing, only select; playback carries on */
     S.sel = 'part'; S.selPart = +el.dataset.pi; S.cursor = p.b;  /* Andy 08:17 Dec 15: while playing, a click only selects the part; playback carries on */ draw(); updateHdr(); });
-  $('#partsband').addEventListener('pointerdown', onPartsDown); $('#partsband').addEventListener('pointermove', onPartsHover);
+  $('#partsband').addEventListener('pointerdown', onPartsDown); $('#partsband').addEventListener('pointermove', onPartsHover); $('#partsband').addEventListener('pointerleave', () => document.querySelectorAll('#partsband .pt>b.edgeL,#partsband .pt>b.edgeR').forEach((b) => { b.classList.remove('edgeL', 'edgeR'); b.style.cursor = ''; }));
   $('#ruler').addEventListener('contextmenu', (e) => { e.preventDefault(); if (!S.info) return;  // Andy 00:21 Dec 16: the grid lives here (was the Grid chip)
     showCtx([[`<span style="opacity:.6">Grid now: ${esc(gridLabel())} (follows zoom)</span>`, () => {}], null,
       [`${S.triplet ? '✓ ' : ''}Triplet grid &nbsp;<span style="opacity:.6">⌘3</span>`, () => { S.triplet = !S.triplet; draw(); }],
@@ -677,7 +683,7 @@ function onWavePointer(e) {
   if (e.button !== 0) return;
   // Andy 2026-12-11: the play point snaps to the grid in use; hold Cmd to place it freely
   const sn = (b) => (e.metaKey || e.ctrlKey ? b : snapGrid(b));
-  S.sel = 'cursor'; S.cursor = sn(xToBeat(e.clientX)); S.selRange = null; draw(); updateHdr();
+  S.sel = 'cursor'; S.cursor = sn(xToBeat(e.clientX)); S.selRange = null; S.tapClick = S.playing ? S.cursor : null; draw(); updateHdr();
   if (S.playing) play();
   const x0 = e.clientX, b0 = sn(xToBeat(e.clientX)); cv.setPointerCapture(e.pointerId);
   const mv = (m) => { if (Math.abs(m.clientX - x0) < 4) return; creepDrag(m, mv); const b1 = sn(xToBeat(m.clientX)); S.selRange = b1 === b0 ? null : [Math.min(b0, b1), Math.max(b0, b1)]; if (S.selRange) S.cursor = S.selRange[0]; draw(); updateHdr(); };
@@ -1120,7 +1126,7 @@ function draw() {
     if (S.playing && S.playBeat != null) { const x = Math.round(beatToX(S.playBeat, W)); g.fillStyle = '#ffffff'; g.fillRect(x - 1, 6, 2, H - 6); }
     { // Andy 2026-12-12 07:03: a bar.beat.sixteenth readout on the playhead (the play point when stopped), as in Live
       const pb = S.playing && S.playBeat != null ? S.playBeat : (S.lastPlayed ?? S.cursor);  /* Andy 01:27 Dec 15: stopped = where it last played */
-      if (pb != null && S.warp) { const x = Math.round(beatToX(pb, W)), txt = fmtBeat(pb); g.font = '10px ui-monospace, Menlo, monospace';
+      if (pb != null && S.warp) { const x = Math.round(beatToX(pb, W)), txt = partBeat(pb); g.font = '10px ui-monospace, Menlo, monospace';
         const tw = g.measureText(txt).width + 8, lx = x + 4 + tw > W ? x - 4 - tw : x + 4;
         g.fillStyle = 'rgba(20,20,20,.85)'; g.beginPath(); g.roundRect(lx, WARP_LANE + 22, tw, 14, 3); g.fill();  /* below the part name tags (they overlapped) */
         g.fillStyle = S.playing ? '#ffffff' : '#e6e6e6'; g.fillText(txt, lx + 4, WARP_LANE + 32); } }

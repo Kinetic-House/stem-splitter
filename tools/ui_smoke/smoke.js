@@ -128,7 +128,7 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   await p.click('#rptop [data-sh=xset]'); await wait(800);
   ok('F6 Settings: folder, rack name, Live tags, missing part', !!(await p.$('[data-xs=rackFolder]')) && !!(await p.$('[data-xs=rackName]')) && (await p.$$('[data-xsv]')).length === 5);
   await shot('f-export');
-  const goBtn = await p.$('#rpgo');
+  const goBtn = await p.$('#rptop .rpft [data-sh=export]');  // the corner is always the Learn bulb (Andy 2026-12-16)
   ok('F7 the export button is on', goBtn && !(await goBtn.isDisabled()));
   let exp = null; p.on('response', async (r) => { if (/\/api\/rack\/export$/.test(r.url())) exp = await r.json().catch(() => null); });
   if (goBtn) { await goBtn.click(); for (let i = 0; i < 30 && !exp; i++) await wait(500); }

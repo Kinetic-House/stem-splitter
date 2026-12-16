@@ -55,7 +55,7 @@ function shellInit() {
   const frame = document.createElement('div'); frame.id = 'frame'; const lcol = document.createElement('div'); lcol.id = 'lcol';
   main.parentElement.insertBefore(frame, main); lcol.append(tb, main);
   const rp = document.createElement('aside'); rp.id = 'rpanel'; rp.setAttribute('aria-label', 'Home, Export and the song rack');
-  rp.innerHTML = `<div id="rphd"><span class="seg" role="tablist"><button data-rp="home" role="tab">Home</button><button data-rp="export" role="tab">Export</button></span><span style="flex:1"></span><button id="rpgo" class="go"></button></div><div id="rptop"></div><div id="rpbot"></div>`;
+  rp.innerHTML = `<div id="rphd"><span class="rptabs" role="tablist"><button data-rp="home" role="tab">Home</button><button data-rp="export" role="tab">Export</button></span><span style="flex:1"></span><button id="rpgo" class="go"></button></div><div id="rptop"></div><div id="rpbot"></div>`;
   frame.append(lcol, rp);
   // the path heads the song list (it was moved into the left panel)
   const cr = $('#crumbs'), tl = tb.querySelector('#tleft'); if (cr && tl) tl.append(cr);  // Andy 22:22 Dec 15: one top bar, the path on its left
@@ -89,8 +89,11 @@ function wrapHooks() {
   onAfter('renderTray', 'shell', 30, () => { batchTidy(); shellRender();
     // Learn always has a song open (its list is locked while learning): the first one to learn, once the list is in
     if (S.tab === 'learn' && !S.song && !S.libLoading && (S.lib || []).length && S.autoOpenFor !== S.folder) { S.autoOpenFor = S.folder; const first = S.stepTop || (typeof trainNextAfter === 'function' && trainNextAfter(null)) || listRels().find((r) => stepKeyOf(r) === 'answer'); if (first) setTimeout(() => { if (!S.song) { setLibSel(first); openSong(first, false, true); } }, 0); } });
+  // Andy 2026-12-16 05:26: the app reopens the last song he had (no autoplay); if it's gone, the first song in the list
+  onAfter('renderTray', 'shell', 31, () => { if (S.reopened || S.song || S.tab === 'learn' || S.libLoading || !(S.lib || []).length) return; S.reopened = true;
+    const last = localStorage.getItem('stemapp.lastSong'), rels = listRels(), rel = last && (S.lib || []).some((d) => d.rel === last) ? last : rels[0]; if (rel) setTimeout(() => { if (!S.song) openSong(rel); }, 0); });
   onAfter('renderTree', 'shell', 30, () => crumbsHome());
-  onAfter('buildTrack', 'shell', 30, () => { songBarShape(); lvIntoSongbar(); if (typeof rkLoad === 'function') rkLoad(); if (S.tab === 'learn') setTimeout(() => { if (!$('#rlhint') && typeof rlHint === 'function') rlHint(null); }, 300); });  // a rebuilt waveform takes the done note with it
+  onAfter('buildTrack', 'shell', 30, () => { if (S.song) localStorage.setItem('stemapp.lastSong', S.song); songBarShape(); lvIntoSongbar(); if (typeof rkLoad === 'function') rkLoad(); if (S.tab === 'learn') setTimeout(() => { if (!$('#rlhint') && typeof rlHint === 'function') rlHint(null); }, 300); });  // a rebuilt waveform takes the done note with it
   onAfter('updateHdr', 'shell', 30, () => placeStat());
   onAfter('draw', 'shell', 30, () => { if (S.info) bubblePlace(); });
   // Esc in Learn used to fold over to the Folders panel: now it goes Home
@@ -211,10 +214,9 @@ function rpRender(force) {
   const rp = $('#rpanel'); if (!rp) return; const run = S.job && S.job.running, learn = S.tab === 'learn';
   for (const b of rp.querySelectorAll('[data-rp]')) { const on = b.dataset.rp === S.panel; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
   const go = $('#rpgo');
-  if (S.panel === 'home') { go.innerHTML = ICON.bulb; go.dataset.sh = learn ? 'learnoff' : 'learn'; go.classList.toggle('lit', learn); go.disabled = false; go.setAttribute('aria-pressed', String(learn));
-    go.title = learn ? 'Learning: click to stop (Esc)' : 'Learn: the app asks about the songs it isn\'t sure of, one question at a time'; go.setAttribute('aria-label', learn ? 'Stop learning' : 'Learn'); }
-  else { const n = batchGoing().length; go.innerHTML = ICON.exp; go.dataset.sh = 'export'; go.classList.remove('lit'); go.removeAttribute('aria-pressed'); go.disabled = !n || run || !!S.rkBusy;
-    go.title = n ? `Export ${n} rack${n === 1 ? '' : 's'} into the export folder` : 'Drop set songs in the tray first'; go.setAttribute('aria-label', 'Export racks'); }
+  // Andy 2026-12-16 05:24: the corner is always the Learn bulb (export only from the Export panel's own button)
+  go.innerHTML = ICON.bulb; go.dataset.sh = learn ? 'learnoff' : 'learn'; go.classList.toggle('lit', learn); go.disabled = false; go.setAttribute('aria-pressed', String(learn));
+  go.title = learn ? 'Learning: click to stop (Esc)' : 'Learn: the app asks about the songs it isn\'t sure of, one question at a time'; go.setAttribute('aria-label', learn ? 'Stop learning' : 'Learn');
   const top = $('#rptop'), body = S.panel === 'home' ? homeHtml() : exportHtml();
   if (!force && top.dataset.h === body) return; if (top.contains(document.activeElement) && document.activeElement.matches('input')) return;  // not while he types a setting
   top.dataset.h = body; top.innerHTML = body;
