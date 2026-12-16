@@ -243,7 +243,7 @@ function buildTrack() {
   cv.addEventListener('contextmenu', onWaveMenu);
   cv.addEventListener('wheel', onWheel, { passive: false });
   $('#partsband').addEventListener('contextmenu', (e) => { e.preventDefault(); const at = xToBeat(e.clientX, $('#partsband')); showCtx(partMenuItems(at).filter((x, j, a) => x || (j && a[j - 1])), e); });
-  $('#partsband').addEventListener('click', (e) => { const sc = e.target.closest('.si[data-st]'); if (sc && Date.now() - (S.ptDragAt || 0) < 300) return; if (sc) { e.stopPropagation(); return toggleStemStart(sc.dataset.st, sc.dataset.pl); } const lc = S.ptLastClick, now = Date.now(); S.ptLastClick = { t: now, x: e.clientX };  // the first click re-renders the band, so Chrome never sends dblclick: count it here
+  $('#partsband').addEventListener('click', (e) => { const sc = e.target.closest('.si[data-st]'); if (sc && Date.now() - (S.ptDragAt || 0) < 300) return; if (sc) { e.stopPropagation(); return; } /* Andy 07:43 Dec 16: no stem starts on parts */ const lc = S.ptLastClick, now = Date.now(); S.ptLastClick = { t: now, x: e.clientX };  // the first click re-renders the band, so Chrome never sends dblclick: count it here
     if (lc && now - lc.t < 400 && Math.abs(e.clientX - lc.x) < 6 && now - (S.ptDragAt || 0) > 400) { S.ptLastClick = null; return onPartsDbl(e); }
     const el = e.target.closest('.pt'); if (!el || Date.now() - (S.ptDragAt || 0) < 300) return; const p = partsNow()[+el.dataset.pi]; if (!p) return;
     if (e.target.closest('.pt>b')) { const ps = partsNow(), i = +el.dataset.pi, sb = soundBeats(), end = i + 1 < ps.length ? ps[i + 1].b : sb ? sb[3] : p.b + barLen() * 8;  // Andy 07:27 Dec 15: clicking a part's name selects the whole part and puts the playhead on its start
@@ -278,7 +278,7 @@ function buildTrack() {
 // and the Loops bar, all the same height; its settings open from the button on the header
 const WARP_LANE = 18;  // Andy 06:42 Dec 15: thinner warp strip (was 24)
 function stemSummary(st, m, db) { const L = ((m.launch || {})[st.tag]) || ((S.settings.launch || {})[st.tag]) || ''; if (st.tag === 'ful') return [S.warp ? S.warp.length + ' warp markers' : 'no warp yet', L].filter(Boolean).join(' · ');
-  if (st.tag === 'fill') return 'Starts ' + (st.start_beat != null ? fmtBeat(st.start_beat) : '–'); const sb = fmtBeat(clipStart(st.tag)); return [sb === '1.1.1' ? 'Starts on the Groove' : 'Starts ' + sb, db + ' dB', L].filter(Boolean).join(' · '); }
+  if (st.tag === 'fill') return 'Starts ' + (st.start_beat != null ? fmtBeat(st.start_beat) : '–'); return [L].filter(Boolean).join(' · '); }  // Andy 07:43 Dec 16: no stem start
 function placeStemSet() { const p = document.querySelector('#stembox .sset.open'); if (!p) return; const b = p.closest('.stem').getBoundingClientRect(), h = p.offsetHeight;
   p.style.left = Math.max(8, b.left - p.offsetWidth - 6) + 'px'; p.style.top = Math.max(8, Math.min(innerHeight - h - 8, b.top)) + 'px'; }
 document.addEventListener('pointerdown', (e) => { if (!S.stemSet || !e.target.closest || e.target.closest('.sset,[data-sset]')) return; S.stemSet = null; if (S.info) renderStemCol(); }, true);
@@ -301,9 +301,7 @@ function renderStemCol() {
       <div class="sset ${S.stemSet === st.tag ? 'open' : ''}" data-sfor="${st.tag}"><div class="ssh" style="color:${TXTC[st.tag] || TAGC[st.tag] || COLORS[st.tag]}">${st.tag} settings</div>
       ${launchSel(st.tag)}${st.tag === 'ful' ? songLaunchRows() : ''}
       ${st.tag === 'fill' ? `<div class="lr">Starts<span style="color:#ddd">${st.start_beat != null ? fmtBeat(st.start_beat) : '–'}</span></div>` : st.tag === 'ful' ? `<div class="lr">Warp<span style="color:#ddd">${S.warp ? S.warp.length + ' markers' : 'none yet'}</span></div>` : `
-      <div class="lr">Starts<span style="color:#ddd">${fmtBeat(clipStart(st.tag))}${(M().starts || {})[st.tag] != null ? ' (moved)' : ''}</span></div>
-      <label class="lr">Start<select class="sel" data-db="${st.tag}">${[-20, -30, -40].map((v) => `<option value="${v}" ${+db === v ? 'selected' : ''}>${v} dB</option>`).join('')}</select></label>
-      <label class="lr">From<select class="sel" data-from="${st.tag}">${(st.tag === 'drm' || st.tag === 'fill' ? [['drop', 'Groove'], ['intro', 'Intro'], ['first', 'First hit']] : [['first', 'First sound'], ['drop', 'Groove'], ['intro', 'Intro']]).map(([v, l]) => `<option value="${v}" ${!(m.from || {})[st.tag] && (st.tag === 'drm' || st.tag === 'fill' ? (m.drums_from || 'drop') : (m.vt_from || 'first')) === v ? 'selected' : ''}>${l}</option>`).join('')}${partLabels(partsNow()).map((lb) => `<option value="part:${esc(lb)}" ${(m.from || {})[st.tag] === 'part:' + lb ? 'selected' : ''}>${esc(lb)}</option>`).join('')}</select></label>`}
+      `}
     </div></div>`;
   }).join('') + '</div><div id="stemft"></div>'; S.colKey = null; layoutStemCol(); placeStemSet();  // Andy 2026-12-15 03:43: Loops and Fills bars sit under the waveform
   $('#stemcol').onchange = (e) => {

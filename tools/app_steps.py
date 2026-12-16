@@ -819,10 +819,8 @@ def warp_stems(folder, only=None, drm_from="drop", vt_from="first", pickup="next
                 pb = _part_beat(m, str(pf)[5:])
                 if pb is not None:
                     start = pb
-        # Andy's own Start/End markers from the track view win over the rules above (Live's clip markers)
         mm = mark or {}
-        if (mm.get("starts") or {}).get(typ) is not None:
-            start = float(mm["starts"][typ])
+        start = 0.0  # Andy 07:43 Dec 16: no per-stem start any more (racks take each section's region): every stem clip starts on the Groove; old from/starts/drums_from stay as data
         end = (mm.get("ends") or {}).get(typ, (mm.get("ends") or {}).get("ful"))
         end = float(end) if end is not None else float(bs[-1])
         fp.write_one(stem, mk, "Beats" if drums else "ComplexPro", start, max(end, start + 1), clip=clip_for(typ, base) if clip_for else None,
