@@ -406,7 +406,7 @@ addEventListener('keydown', (e) => {
   if (q.k === 'count' && /^[1-4]$/.test(k) && !e.shiftKey) { stop2(); const c = tfCur(); tfPick(k === '4' ? { ...c, live: !c.live } : { ...c, feel: RL_FEELS[+k - 1][0] }); return rlBar(); }
   if (q.k === 'key' && /^[1-9]$/.test(k) && !e.shiftKey) { stop2(); return rlKeyPick(+k - 1); }
   if (q.k === 'intro' && k === '`') { stop2(); return rlIntroTap(); }
-  if (q.k === 'one' && k === '`') { stop2(); return toast('The Intro is asked after the Groove.', 1500); }
+  if (q.k === 'one' && k === '`') { stop2(); return rlIntroTap(); }  // Andy 06:57 Dec 16: ` sets the Intro here too (on the Groove = a part that starts on the beat)
   if (q.k === 'play' && RL.play) {
     if (/^[2-8]$/.test(k) && !e.shiftKey) { stop2(); return rlTapPart(PART_NAMES[+k - 1]); }
     if (k === '`') { stop2(); return rlTapPart('Intro'); }

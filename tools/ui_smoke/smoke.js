@@ -215,6 +215,10 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await new Promise((r2) => setTimeout(r2, 300));
     r.gone = !el || el.style.display === 'none'; if (was) T[nx] = was; else delete T[nx]; return r; });
   ok('P1 Learn asks before a new batch, names it, Esc stays', !ba.skip && ba.asked && /Groove re-check/.test(ba.txt) && ba.stayed && ba.gone, ba);
+  const io2 = await p.evaluate(() => { if (!S.warp || typeof rlIntroTap !== 'function') return { skip: 1 }; const keep = JSON.stringify(S.edit.parts || null), ki = [S.edit.intro, S.edit.intro_time]; stop(); S.cursor = 0;
+    rlIntroTap(); const r = { ib: introBeat(), p0: partsNow().find((p) => Math.abs(p.b) < 0.01) };
+    S.edit.parts = JSON.parse(keep); S.edit.intro = ki[0]; S.edit.intro_time = ki[1]; if (S.edit.parts == null) delete S.edit.parts; return r; });
+  ok('O2 ` on the Groove sets the Intro there', !io2.skip && io2.ib != null && Math.abs(io2.ib) < 0.01 && io2.p0 && io2.p0.name === 'Intro', io2);
   ok('G3 no page errors', errs.length === 0, errs.slice(0, 5));
   await b.close();
   const bad = results.filter((r) => !r[1]).length;
