@@ -54,7 +54,7 @@ function rlStart(step, at) { if (!railsOn() || !S.song || !S.info) return; rlSto
   RL.i = Math.max(0, Math.min(resume || 0, Math.max(0, RL.qs.length - 1)));
   if (!RL.qs.length) { const nm = TSTEPS[step][1];  // the last step never sets the song by itself: Enter does
     if (tNext(step) == null) { RL.qs = [{ k: 'done' }]; RL.i = 0; return rlGo(); }
-    toast(`${nm}: the app is sure of everything here, so nothing to ask.`, 2200); return setTimeout(() => { if (railsOn() && RL.rel === S.song && RL.step === step) trainEnter(); }, 900); }
+    toast(`${nm}: the app is sure of everything here, so nothing to ask.`, 2200); return setTimeout(() => { if (railsOn() && RL.rel === S.song && RL.step === step) rlSaving(trainEnter); }, 0); }  // Andy 05:39 Dec 16: on at once (was a 900 ms wait)
   if (RL.qs[RL.i].k === 'play' && sv && sv.step === step && sv.rev != null) return rlReview(sv.rev);  // he left during the review
   rlGo(); }
 const rlQ = () => (RL.review ? RL.review.items[RL.review.i] : RL.qs[RL.i]) || null;
@@ -122,7 +122,7 @@ function rlBar() { const el = $('#tqbar'); if (!el || !railsOn() || !S.song || R
   RL.panelQ = { btn: set ? 'Set song' : 'Next', set };
   if (typeof learnFoot === 'function') learnFoot();
   // Andy 22:57: Next everywhere, Set song on the last (it saves the song); 22:58: Skip = a small grey link
-  const h = `<button class="tb go" data-rl="yes" title="${set ? 'Saves this song, locks it, teaches the app, opens the next song' : 'Next question'} (Enter)">${set ? 'Set song' : 'Next'} ↵</button><button class="rlskip" data-rl="skip" title="Not now, Bad file or No beat">Skip song</button>`;
+  const h = `<button class="tb go" data-rl="yes" title="${set ? 'Saves this song, locks it, teaches the app, opens the next song' : 'Next question'} (Enter)">${document.body.classList.contains('rlbusy') ? 'Saving…' : `${set ? 'Set song' : 'Next'} ↵`}</button><button class="rlskip" data-rl="skip" title="Not now, Bad file or No beat">Skip song</button>`;
   const ch = chips.map(([k, l, on]) => `<button class="rlchip${on ? ' on' : ''}" data-rlpress="${esc(k)}" title="Press ${k === '`' ? '`' : k.toUpperCase()}"><b>${k === '`' ? '`' : esc(k.toUpperCase())}</b>${l}</button>`).join('');
   rlHint(`<span class="rlhq">${t}</span>${ch ? `<span class="rlch">${ch}</span>` : ''}${fix ? `<span class="rlfix">${fix}</span>` : ''}<span class="rlgo">${h}</span>`);
   if (el.innerHTML !== '') el.innerHTML = ''; }
@@ -133,17 +133,22 @@ document.addEventListener('click', (e) => { const b = e.target.closest('#tqbar [
   if (b.dataset.rlkey != null) return rlKeyPick(+b.dataset.rlkey); if (b.dataset.rl === 'yes') return rlYes(); if (b.dataset.rl === 'skip') return rlSkipMenu(b); }, true);
 
 // ---------- yes / back ----------
-async function rlYes() { const q = rlQ(); if (!q) return trainEnter(); if (RL.busy) return; RL.busy = true;
-  try {
+// Andy 05:38-05:39 Dec 16: "after I set something it seems to not be doing something then it jumps": a save that takes
+// more than 150 ms (new tempo/feel, key, the step's save at trainEnter) shows "Saving…" on the button and dims the box.
+async function rlSaving(fn) { if (RL.busy) return; RL.busy = true; const t = setTimeout(() => { document.body.classList.add('rlbusy'); const b = $('#rlhint [data-rl=yes]'); if (b) b.textContent = 'Saving…'; }, 150);
+  try { return await fn(); } finally { clearTimeout(t); RL.busy = false; if (document.body.classList.contains('rlbusy')) { document.body.classList.remove('rlbusy'); rlBar(); const b = $('#rlhint [data-rl=yes]'); if (b && b.textContent === 'Saving…') b.textContent = `${(RL.panelQ || {}).btn || 'Next'} ↵`; } } }
+function rlYes() { return rlSaving(rlYes_); }
+async function rlYes_() { const q = rlQ(); if (!q) return await trainEnter();
+  {
     if (q.k === 'count') { if (S.tf) await tfKeep(); if (RL.clickWas === false && S.click) toggleClick(); RL.clickWas = null; ttick('count'); }
     if (q.k === 'one') ttick('one');
     if (q.k === 'intro') ttick('intro');
     if (q.k === 'key') { const o = ((M().key_check || {}).options || [])[RL.keyIdx]; rlStopChord(); if (o && RL.keyPick && RL.keyPick !== S.info.key) { try { const m = await api('/api/song/key', { rel: S.song, key: o.key }); S.info.mark = m; S.info.key = m.key; buildTrack(); draw(); toast(`Key set to ${m.key}`, 1500); } catch (x) { toast(x.message); } } RL.keyPick = null; ttick('key'); }
     if (q.k === 'play') { if (RL.play) return rlEndPlay(); return rlPlayThrough(); }
-    if (RL.review) { if (RL.review.i < RL.review.items.length - 1) { RL.review.i++; return rlGo(); } RL.review = null; ['starts', 'names', 'fills'].forEach((k) => ttick(k)); stop(); return trainEnter(); }
+    if (RL.review) { if (RL.review.i < RL.review.items.length - 1) { RL.review.i++; return rlGo(); } RL.review = null; ['starts', 'names', 'fills'].forEach((k) => ttick(k)); stop(); return await trainEnter(); }
     if (RL.i < RL.qs.length - 1) { RL.i++; return rlGo(); }
-    stop(); return trainEnter();
-  } finally { RL.busy = false; } }
+    stop(); return await trainEnter();
+  } }
 function rlBack() { if (RL.play) { rlEndPlay(true); return rlGo(); }
   if (RL.review) { if (RL.review.i > 0) { RL.review.i--; return rlGo(); } RL.review = null; return rlGo(); }  // back from the first review item = the play-through again
   if (RL.i > 0) { RL.i--; return rlGo(); }

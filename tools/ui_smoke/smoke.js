@@ -159,6 +159,14 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
     const inLib = await p.evaluate((r) => (S.lib || []).some((d) => d.rel === r), gone);
     ok('H3 the song leaves the library and Learn moves on', !inLib && s.song !== gone && s.tab === 'learn', { gone, s });
   } else ok('H1 a song to learn (none left)', false, s);
+  // ---- I. A slow save shows "Saving…" on the button and dims the box, then clears (Andy 2026-12-16 05:38-05:39)
+  const sv = await p.evaluate(async () => { if (!S.song || !document.querySelector('#rlhint [data-rl=yes]')) return { skip: 'no question box' };
+    const go = rlSaving(() => new Promise((r) => setTimeout(r, 900))); await new Promise((r) => setTimeout(r, 400)); const btn = document.querySelector('#rlhint [data-rl=yes]');
+    const mid = { txt: btn && btn.textContent, busy: document.body.classList.contains('rlbusy'), op: +getComputedStyle(document.querySelector('#rlhint')).opacity };
+    await go; const b2 = document.querySelector('#rlhint [data-rl=yes]');
+    return { mid, after: { busy: document.body.classList.contains('rlbusy'), txt: b2 && b2.textContent } }; });
+  ok('I1 a slow save shows Saving… and dims the question box', sv.skip ? false : sv.mid.txt === 'Saving…' && sv.mid.busy && sv.mid.op < 1, sv);
+  ok('I2 it clears once the save is done', sv.skip ? false : !sv.after.busy && sv.after.txt !== 'Saving…', sv.after);
   ok('G3 no page errors', errs.length === 0, errs.slice(0, 5));
   await b.close();
   const bad = results.filter((r) => !r[1]).length;
