@@ -137,6 +137,7 @@ async function openSong(rel, keepView, force) {
     S.sel = 'drop';
     if (!keepView) { S.p0 = -8; S.span = 40; } S.lastPlayed = null;
     buildTrack(); draw(); showLock(); loadQ(rel).then(() => reviewStart(rel, true));
+    { const ps = partsNow(), m = info.mark || {}; if (S.warp && (m.intro == null || m.intro === 'none') && ps.some((p) => p.name === 'Intro' && Math.abs(p.b) < 0.01 && (p.by === 'andy' || m.parts_by_andy))) { syncIntro(ps); if (!isLocked()) S.dirty = true; } }  // Andy 06:57 Dec 16: his Intro part on the Groove, saved before it counted, is the Intro
     if (S.warp) api('/api/song/parts', { rel }).then((r) => { if (S.song !== rel || S.info !== info || S.version) return; info.mark = Object.assign(info.mark || {}, { parts: r.parts }); draw(); }).catch(() => {});  // Andy 18:26: parts, names as a guess
     Promise.allSettled(info.stems.map((st) => decode(st.rel).then((a) => { if (S.song === rel) { S.stemAudio[st.tag] = a; draw(); } }))).then(() => preloadNext(rel));
     api('/api/song?rel=' + encodeURIComponent(rel)).then((i2) => { if (S.song !== rel || S.info !== info) return;
