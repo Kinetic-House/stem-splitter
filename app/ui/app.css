@@ -878,3 +878,6 @@ body.shell #tleft #crumbs{display:none}
 #tleft #lsearch input{height:28px;font:14px system-ui;color:var(--grey-0)}
 #tleft #lsearch input::placeholder{color:var(--grey-400)}
 #tleft #lsearch:focus-within{border-color:var(--needs);box-shadow:0 0 0 2px color-mix(in srgb,var(--needs) 30%,transparent)}
+
+/* Andy 20:44 Dec 16: the grid is being rebuilt from a moved Groove (background, nothing else waits) */
+body.gridbusy #cv{cursor:progress}

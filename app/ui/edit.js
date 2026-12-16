@@ -8,14 +8,33 @@ function movedSection() {
   const added = S.warp.length - S.info.warp.markers.length, removed = S.info.warp.markers.some((m) => !S.warp.some((q) => q[0] === m[0]));
   return moved.length === 1 && added <= 1 && !removed && moved[0][0] >= barLen() && onOne(moved[0][0]) ? moved[0] : null;
 }
-// Andy 2026-12-12 05:25: the grid rebuilds the moment the Drop or the Section is set, no Save needed (⌘Z undoes it).
-// It doesn't confirm the song; Save/Confirm still do that.
-async function autoGrid() {
-  return; // Andy 2026-12-13 03:19: no grid rebuild while editing; Confirm (or Save) rebuilds it from the markers
-  if (!S.song || S.autoBusy) return;
+// Andy 20:44 Dec 16: "groove rebuild as I edit it but make it smooth when they move the groove flag" (it was off since
+// 13 Dec). The flag moves at once; ~0.35 s after the last move the grid is rebuilt from it on the server, in the
+// background: no reload, playback and the view stay, more moves while it works just run it again. A step save (not
+// a Confirm). ⌘Z puts the grid back (grid-undo).
+function autoGrid() {
+  if (!S.song || isLocked() || isSet()) return;  // a Set song saves only when he presses Set song (Dec 16 rule)
   if (!(S.edit.drop !== undefined || (S.edit.section && S.edit.section.length) || movedSection())) return;
-  S.autoBusy = true; try { await saveSong(true, true); } finally { S.autoBusy = false; }
+  if (S.edit.drop !== undefined) S.edit.regrid = true;  // rebuilt from the Groove, not just renumbered
+  S.autoGen = (S.autoGen || 0) + 1; clearTimeout(S.autoT); S.autoT = setTimeout(gridRebuild, 350);
 }
+async function gridRebuild() {
+  S.autoT = null; if (S.autoBusy) { S.autoAgain = true; return; }
+  const rel = S.song, gen = S.autoGen, drop = S.edit.drop; if (!rel) return;
+  S.autoBusy = true; document.body.classList.add('gridbusy');
+  try {
+    if (!(await saveSong(true, true, true, true)) || S.song !== rel) return;
+    const info = await api('/api/song?fast=1&rel=' + encodeURIComponent(rel)); if (S.song !== rel) return;
+    if (gen !== S.autoGen) { S.autoAgain = true; return; }  // moved again meanwhile: the next run takes it
+    if (drop !== undefined) S.grooveMoved = { rel, t: +drop };
+    S.edit = {}; S.dirty = false; S.undo = []; S.gridUndo = rel;
+    S.info.mark = info.mark; S.info.warp = info.warp; if (info.warp && info.warp.markers) S.warp = info.warp.markers.map((m) => [m[0], m[1]]);
+    buildTrack(); draw(); updateHdr();
+  } catch (x) { toast('Grid not rebuilt: ' + x.message, 5000); }
+  finally { S.autoBusy = false; document.body.classList.remove('gridbusy'); if (S.autoAgain) { S.autoAgain = false; gridRebuild(); } }
+}
+// Learn's Next after the Groove waits for a rebuild that is due or running, so the next question has the new grid
+async function gridSettled() { if (S.autoT) { clearTimeout(S.autoT); await gridRebuild(); } for (let i = 0; i < 100 && (S.autoBusy || S.autoT); i++) await new Promise((r) => setTimeout(r, 100)); }
 // ---------- Set tag (Andy 00:07-00:18 Dec 16, replaces the padlock of ADR 0089): no locks. A finished song shows a green "✓ Set" tag
 // (notebook "locked"/"confirmed" = Set). Editing it turns the tag orange "● N changes · Set song ↵"; nothing saves until he presses it
 // (or Enter). Right-click the tag: what changed + Revert. Only an earlier version (History) is read-only.

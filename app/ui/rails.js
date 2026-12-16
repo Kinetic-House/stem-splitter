@@ -148,7 +148,7 @@ function rlYes() { return rlSaving(rlYes_); }
 async function rlYes_() { const q = rlQ(); if (!q) return await trainEnter();
   {
     if (q.k === 'count') { if (S.tf) await tfKeep(); if (RL.clickWas === false && S.click) toggleClick(); RL.clickWas = null; ttick('count'); }
-    if (q.k === 'one') { ttick('one'); await rlFeelFromGroove(); }
+    if (q.k === 'one') { ttick('one'); await gridSettled(); await rlFeelFromGroove(); }
     if (q.k === 'intro') ttick('intro');
     if (q.k === 'key') { const o = ((M().key_check || {}).options || [])[RL.keyIdx]; rlStopChord(); if (o && RL.keyPick && RL.keyPick !== S.info.key) { try { const m = await api('/api/song/key', { rel: S.song, key: o.key }); S.info.mark = m; S.info.key = m.key; buildTrack(); draw(); toast(`Key set to ${m.key}`, 1500); } catch (x) { toast(x.message); } } RL.keyPick = null; ttick('key'); }
     if (q.k === 'play') { if (RL.play) return rlEndPlay(); return rlPlayThrough(); }
@@ -159,7 +159,7 @@ async function rlYes_() { const q = rlQ(); if (!q) return await trainEnter();
 // Andy 17:57 Dec 16: "when I fix the groove for a song make it update for the next feel question". The BPM already
 // counts from the Groove on (tempoNow); the feel guess (Straight / Swung / Triplet, Live) is heard again from the new
 // Groove on the server and the tray row takes it, so the next question shows it. His own feel pick still wins.
-async function rlFeelFromGroove() { const rel = S.song, t = S.edit && S.edit.drop; if (t == null || !rel) return;
+async function rlFeelFromGroove() { const rel = S.song, gm = S.grooveMoved && S.grooveMoved.rel === rel ? S.grooveMoved.t : null, t = (S.edit && S.edit.drop) ?? gm; if (t == null || !rel) return;
   try { const g = await api('/api/song/feel-guess', { rel, drop: +t }); const x = trayOf(rel); if (!x || S.song !== rel) return;
     const was = { feel: x.feel, live: !!x.live }; x.feel = g.feel; x.live = !!g.live; S.tf = null;
     if (was.feel !== x.feel || was.live !== x.live) { if (!RL.qs.some((q) => q.k === 'count')) RL.qs.splice(RL.i + 1, 0, { k: 'count' });
