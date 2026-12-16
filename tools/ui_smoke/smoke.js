@@ -252,6 +252,8 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
       await wait(6000);
       const T2 = await p.evaluate(() => { const r = testRun(null) || (S.tests.runs || [])[0]; return { done: r.done.length, panel: S.panel, txt: (document.querySelector('#rptop .trh') || {}).textContent || '' }; });
       ok('T5 setting a run song counts it on the Tests panel', T2.done > T.done && T2.panel === 'tests', T2);
+      const fg = await p.evaluate(async () => { try { return await api('/api/song/feel-guess', { rel: S.song, drop: secAt(4 * barLen()) }); } catch (x) { return { err: x.message }; } });
+      ok('T8 a moved Groove gets its feel heard again from there', !!fg && !fg.err && 'feel' in fg && 'live' in fg, fg);
       s = await st(); ok('T7 after setting a song Learn goes to the next song down the Tests list', s.song === T.rels[1], { song: s.song, want: T.rels[1] });
       await shot('t-learn');
       await p.click('#rphd [data-rp=home]'); await wait(1200);
