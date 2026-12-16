@@ -458,6 +458,7 @@ body.rails #sbmid .rlon{opacity:1;outline:1px solid var(--needs);outline-offset:
 #rlhint{flex:0 0 auto;display:flex;align-items:center;justify-content:center;gap:6px;height:34px;padding:0 12px;background:var(--needs-wash);border-bottom:1px solid var(--grey-950);border-top:2px solid var(--needs);white-space:nowrap;overflow:hidden}
 body.rlbusy #rlhint{opacity:.55;pointer-events:none;transition:opacity .15s}body.rlbusy #rlhint .tb.go{opacity:1}
 #saveov{position:absolute;inset:0;z-index:40;background:rgba(10,10,10,.55);display:flex;align-items:center;justify-content:center;color:var(--grey-0);font-size:14px;font-weight:600;cursor:progress}/* Andy 06:33 Dec 16: greyed out while saving */
+#rlbatch{position:absolute;top:16px;left:50%;transform:translateX(-50%);z-index:45;display:none;flex-direction:column;gap:10px;background:var(--grey-850);border:1.5px solid var(--needs);border-radius:8px;padding:12px 14px;box-shadow:0 8px 26px rgba(0,0,0,.55);color:var(--grey-150)}#rlbatch .bf{display:flex;gap:8px}/* Andy 06:40 Dec 16 */
 #rlhint .rlhq{font-size:14px;color:var(--grey-0);margin-right:8px}#rlhint .rlhq b{color:var(--needs);font-weight:600}
 #rlhint .rlpk{font-size:12px;color:var(--grey-200);background:var(--grey-700);border-radius:var(--radius);padding:1px 6px}
 #rlhint .rlc{font-size:12px;color:var(--grey-350);border:1px solid var(--grey-500);border-radius:9px;padding:0 6px;line-height:16px}

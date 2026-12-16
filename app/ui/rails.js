@@ -331,12 +331,31 @@ async function rlSkip(why) { const m = $('#rlskipm'); if (m) m.remove(); const r
   if (nx) { toast(`${said} · next: ${rlName(nx)}`, 3000); rlOpen(nx); } else toast(`${said}. No more songs to learn here.`, 4000); }
 
 // ---------- the order: runs of 5 songs of one kind, skipped songs at the end ----------
-function rlOrder(rows) { const T = (S.train && S.train.songs) || {}, sk = (d) => (T[d.rel] || {}).skipped_at || 0;
-  return rows.filter((d) => !sk(d)).concat(rows.filter((d) => sk(d)).sort((a, b) => sk(a) - sk(b))); }
+// Andy 06:37 Dec 16: songs loaded for a Groove re-check (train "why" starts "Groove re-check") come first in Learn
+const rlRecheck = (rel) => /^Groove re-check/.test((((S.train && S.train.songs) || {})[rel] || {}).why || '');
+function rlOrder(rows) { const T = (S.train && S.train.songs) || {}, sk = (d) => (T[d.rel] || {}).skipped_at || 0, un = rows.filter((d) => !sk(d));
+  return un.filter((d) => rlRecheck(d.rel)).concat(un.filter((d) => !rlRecheck(d.rel)), rows.filter((d) => sk(d)).sort((a, b) => sk(a) - sk(b))); }
 function rlNext(cur) { const lib = S.lib || [], open = trainRows(lib, 'open').map((d) => d.rel).filter((r) => r !== cur), todo = trainRows(lib, 'todo').filter((d) => d.rel !== cur);
   if (open.length) return open[0];
+  const rc = todo.find((x) => rlRecheck(x.rel) && !((S.train.songs || {})[x.rel] || {}).skipped_at); if (rc) return rc.rel;
   const run = S.railsRun; if (run && run.n < 5) { const d = todo.find((x) => kindOf(trayOf(x.rel)) === run.kind && !((S.train.songs || {})[x.rel] || {}).skipped_at); if (d) return d.rel; }
   return (todo[0] || {}).rel || null; }
+// Andy 06:40 Dec 16: before Learn moves on to another batch (the Groove re-check songs, a group loaded with a reason,
+// a run of one kind of song), it asks: Continue (Enter) or Stay (Esc: the batch he was on, if any of it is left).
+function rlBatch(rel) { const why = (((S.train && S.train.songs) || {})[rel] || {}).why || '';
+  return rlRecheck(rel) ? 'recheck' : why ? 'why:' + why : 'kind:' + kindOf(trayOf(rel)); }
+function rlBatchName(rel) { const b = rlBatch(rel), n = trainRows(S.lib || [], 'todo').filter((d) => rlBatch(d.rel) === b).length, s = n === 1 ? '' : 's';
+  return b === 'recheck' ? `${n} Groove re-check song${s} (yours vs the new rule)` : b.startsWith('why:') ? `${n} song${s} loaded for: ${b.slice(4)}` : `${n} ${kindWords(trayOf(rel))} song${s}`; }
+function rlBatchAsk(rel, cur) { let el = $('#rlbatch'); const ww = $('#wavewrap'); if (!ww) return; if (!el) { el = document.createElement('div'); el.id = 'rlbatch'; el.setAttribute('role', 'dialog'); ww.append(el); }
+  el.innerHTML = `<div class="bq">Next: ${esc(rlBatchName(rel))}</div><div class="bf"><button class="tb go" data-rlb="go">Continue ↵</button><button class="tb" data-rlb="stay">Stay <small>Esc</small></button></div>`;
+  RL.batchAsk = { rel, cur }; el.style.display = 'flex'; el.querySelector('[data-rlb=go]').focus(); }
+function rlBatchEnd(go) { const a = RL.batchAsk, el = $('#rlbatch'); if (el) el.style.display = 'none'; RL.batchAsk = null; if (!a) return;
+  if (go) { RL.batchOk = a.rel; return rlOpen(a.rel); }
+  const same = a.cur && trainRows(S.lib || [], 'todo').find((d) => d.rel !== a.cur && rlBatch(d.rel) === rlBatch(a.cur));
+  if (same) { RL.batchOk = same.rel; return rlOpen(same.rel); }
+  toast('Staying on this song. Nothing left in that batch; Next song moves on when you want.', 3000); }
+addEventListener('click', (e) => { const b = e.target.closest('#rlbatch [data-rlb]'); if (b) rlBatchEnd(b.dataset.rlb === 'go'); });
+addEventListener('keydown', (e) => { if (!RL.batchAsk) return; if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); rlBatchEnd(e.key === 'Enter'); } }, true);
 function rlCountRun(rel) { const k = kindOf(trayOf(rel)), run = S.railsRun; if (run && run.kind === k) run.n++; else S.railsRun = { kind: k, n: 1 }; }
 function rlOpen(rel) { S.railsNavUntil = Date.now() + 4000;  // Andy 05:30 Dec 16: the song being learned shows in the library (right-click there to remove it)
   return Promise.resolve(openSong(rel, false, true)).then((r) => { const row = rowEl(rel); if (row) row.scrollIntoView({ block: 'nearest' }); return r; }); }
@@ -423,6 +442,9 @@ function railsInit() {
     if (c.on && c.rel) { const p = rlPos(); delete p[c.rel]; localStorage.setItem('stemapp.railsPos', JSON.stringify(p)); RL.setN++; rlCountRun(c.rel); if (RL.setN % 10 === 0) rlPause(); } });
   onBefore('trainNextAfter', 'rails', 40, (cur) => (railsOn() ? { skip: true, value: rlNext(cur) } : null));
   onFilter('trainRows', 'rails', 40, (r, lib, sub) => (sub === 'todo' || (sub == null && S.tsub !== 'open' && S.tsub !== 'bulk') ? rlOrder(r) : r));
+  onBefore('openSong', 'rails-batch', 39, (rel, keepView, force) => { const cur = S.song;
+    if (!railsOn() || !force || !cur || !rel || rel === cur || RL.batchOk === rel || rlBatch(rel) === rlBatch(cur)) { if (RL.batchOk === rel) RL.batchOk = null; return null; }
+    rlBatchAsk(rel, cur); return { skip: true }; });
   onBefore('openSong', 'rails', 40, (rel, keepView, force) => {
     if (railsOn() && S.song && rel && rel !== S.song && !force && !(S.railsNavUntil > Date.now())) { toast('Set or Skip this song to move on (Esc leaves Learn).', 2500); return { skip: true }; } });
   onAfter('renderTray', 'rails', 40, () => rlShowRow());  // the Learn song's library row, also on first entry and in long (drawn-in-view) lists

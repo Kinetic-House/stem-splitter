@@ -195,6 +195,18 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
     tTake({ k: 'intro', t: secAt(0), exact: true }); const r = { ib: introBeat(), part: partsNow().find((p) => Math.abs(p.b) < 0.01), intro: S.edit.intro, t: S.edit.intro_time, g: secAt(0) };
     S.edit.parts = JSON.parse(keep); S.edit.intro = ki[0]; S.edit.intro_time = ki[1]; if (S.edit.parts == null) delete S.edit.parts; return r; });
   ok('O1 the Intro can be set on the Groove', !io.skip && io.ib != null && Math.abs(io.ib) < 0.01 && io.part && io.part.name === 'Intro' && io.intro === 'downbeat', io);
+  // ---- N. Groove re-check songs come first in Learn (Andy 2026-12-16 06:37)
+  const rc = await p.evaluate(() => { const T = S.train.songs || (S.train.songs = {}), rows = trainRows(S.lib || [], 'todo'); if (rows.length < 2) return { skip: rows.length };
+    const last = rows[rows.length - 1].rel, was = T[last]; T[last] = { ...(was || {}), why: 'Groove re-check: yours vs new rule' };
+    const first = trainRows(S.lib || [], 'todo')[0].rel, nx = rlNext('__none__'); if (was) T[last] = was; else delete T[last]; return { last, first, nx }; });
+  ok('N1 a Groove re-check song comes first in Learn', !rc.skip && rc.first === rc.last && rc.nx === rc.last, rc);
+  // ---- P. Learn asks before moving on to another batch (Andy 2026-12-16 06:40)
+  const ba = await p.evaluate(async () => { const T = S.train.songs || (S.train.songs = {}), cur = S.song, nx = trainRows(S.lib || [], 'todo').map((d) => d.rel).find((r) => r !== cur);
+    if (!cur || !nx) return { skip: 1 }; const was = T[nx]; T[nx] = { ...(was || {}), why: 'Groove re-check: yours vs new rule' };
+    rlOpen(nx); await new Promise((r) => setTimeout(r, 300)); const el = document.getElementById('rlbatch'), r = { asked: !!(el && el.style.display === 'flex'), txt: el && el.textContent, stayed: S.song === cur };
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await new Promise((r2) => setTimeout(r2, 300));
+    r.gone = !el || el.style.display === 'none'; if (was) T[nx] = was; else delete T[nx]; return r; });
+  ok('P1 Learn asks before a new batch, names it, Esc stays', !ba.skip && ba.asked && /Groove re-check/.test(ba.txt) && ba.stayed && ba.gone, ba);
   ok('G3 no page errors', errs.length === 0, errs.slice(0, 5));
   await b.close();
   const bad = results.filter((r) => !r[1]).length;
