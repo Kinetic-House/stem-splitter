@@ -44,7 +44,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #libsize{position:absolute;left:50%;transform:translateX(-50%);color:var(--grey-350);white-space:nowrap;pointer-events:none;font-size:12px}#crumbs{position:relative;display:flex;align-items:center;gap:2px;padding:6px 10px;border-bottom:1px solid var(--line-panel);font-size:12px;flex-wrap:wrap}
 #crumbs button{border:0;background:transparent;color:var(--grey-350);padding:2px 4px;min-height:24px}
 #crumbs button:last-of-type{color:var(--grey-0)}
-#panes{display:flex;min-height:0;position:relative}.lbody.h-tags .lrow>:nth-child(11),.lbody.h-steps .lrow>:nth-child(10),.lbody.h-feel .lrow>:nth-child(9),.lbody.h-start .lrow>:nth-child(8),.lbody.h-bpm .lrow>:nth-child(7),.lbody.h-key .lrow>:nth-child(6){display:none}
+#panes{display:flex;min-height:0;position:relative}.lbody.h-chords .c-chords,.lbody.h-feel .c-feel,.lbody.h-drums .c-drums,.lbody.h-inst .c-inst,.lbody.h-vocals .c-vocals,.lbody.h-era .c-era{display:none}
 .vsplit{flex:0 0 6px;background:var(--grey-900);border-left:1px solid var(--line-panel)}  /* fixed panels: a plain divider, no dragging (Andy 14:44) */
 .hsplit{height:6px}
 .hsplit div{width:40px;height:3px;border-radius:var(--radius);background:var(--grey-600)}
@@ -379,7 +379,6 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 #songbar #histbtn{display:none}
 #songbar #barctr{font:600 12px/1 system-ui;padding:0 4px;background:none;min-width:0}  /* Andy 06:08 Dec 15: plain text like before, in the part colour */
 #songbar #barctr{font:400 14px/1 system-ui;padding:0 6px}  /* Andy 06:09 Dec 15: like the old "4 bars" readout */
-#dragctr{position:fixed;z-index:80;display:none;pointer-events:none;font:400 12px/1 system-ui;padding:3px 6px;border-radius:var(--radius);background:rgba(20,20,20,.88);white-space:nowrap}
 
 /* Andy 06:42 Dec 15: thinner bars/beats ruler */
 #ruler{height:15px}
@@ -910,3 +909,11 @@ body.rails .settag.lk.off{cursor:default}
 .scb.ok{background:var(--ring-done)}.scb.fix{background:#ffa529}.scb.todo{background:#3d3d3d}
 .scsong .sckey{display:flex;align-items:center;gap:5px;margin-top:8px;font-size:11px;color:#9a9a9a}.scsong .sckey .scb{margin-left:6px}
 .lanerow .rpct{min-width:96px}
+
+/* Library song list (thread "Make the library song list easier to read", Dec 16): stage headings, one Song column */
+.lrow.lgh{display:flex;align-items:center;gap:8px;min-height:30px!important;padding:0 10px;background:var(--grey-850);border-top:1px solid var(--line-panel);color:var(--grey-150);font-weight:600;cursor:pointer;position:sticky;top:22px;z-index:2}
+.lrow.lgh:hover{background:var(--grey-800)}.lgh .car{width:10px;color:var(--grey-400);font-size:10px}.lgh .ghc{color:var(--grey-350);font-weight:400}
+.lrow.lgh.need .ghn,.lrow.lgh.need .ghc{color:var(--needs)}
+.lrow .c-song b{font-weight:600;color:var(--grey-150)}.lrow .sart{color:var(--grey-350)}.lrow.cur .sart,.lrow.lsel .sart{color:var(--grey-200)}
+.lrow .kto{color:var(--grey-350);font-size:12px}.lrow .c-inst{font-size:12px;color:var(--grey-350)}.lrow .c-chords,.lrow .c-bpm{font-variant-numeric:tabular-nums}
+.lhead .sh2{cursor:pointer}.lhead .sh2:hover{color:var(--grey-200)}

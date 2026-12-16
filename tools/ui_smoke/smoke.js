@@ -75,6 +75,12 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   ok('C5 volume and metronome sit in the song bar, left of play', await p.evaluate(() => { const v = document.querySelector('#songbar #volbtn'), m = document.querySelector('#songbar #metbtn'), pl = document.querySelector('#songbar #playbtn'); return !!(v && m && pl) && v.getBoundingClientRect().left < pl.getBoundingClientRect().left; }));
   ok('C6 the stem column is on the waveform\'s left edge', await p.evaluate(() => document.querySelector('#stemcol').getBoundingClientRect().left < document.querySelector('#cv').getBoundingClientRect().left));
   await shot('c-home');
+  { const L = await p.evaluate(() => ({ heads: [...document.querySelectorAll('#tray .lgh')].map((h) => h.dataset.head), hd: [...document.querySelectorAll('#tray .lhead > span')].map((x) => x.textContent.trim()).filter(Boolean),
+      song: (document.querySelector('#tray .lrow[data-rel] .c-song') || {}).textContent || '' }));
+    ok('W1 the song list has stage headings, one Song · Artist column, BPM before Key, no Start or Tags', L.heads.length > 0 && L.hd[0].startsWith('Song') && L.hd.indexOf('BPM') < L.hd.indexOf('Key') && !L.hd.some((h) => /^(Start|Tags)/.test(h)) && / · /.test(L.song), L); }
+  { const before = await p.$$eval('#tray .lrow[data-rel]', (r) => r.length), h = await p.$('#tray .lgh'); await h.click(); await wait(300);
+    const after = await p.$$eval('#tray .lrow[data-rel]', (r) => r.length); await (await p.$('#tray .lgh')).click(); await wait(300);
+    ok('W2 clicking a heading folds and unfolds its songs', after < before && (await p.$$eval('#tray .lrow[data-rel]', (r) => r.length)) === before, { before, after }); }
 
   // ---- D. a click opens the song in the waveform below (stays Home), Space plays and stops
   await p.click(`#tray .lrow[data-rel="${hr[0]}"] span:nth-of-type(4)`); await wait(2000); s = await st();
@@ -117,9 +123,11 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   await shot('r-rack');
 
   // ---- E. opening a finished song in Learn asks nothing
-  await p.evaluate((r) => openInLearn(r), hr[0]); await wait(2000); s = await st();
-  ok('E1 a finished song opens in Learn', s.tab === 'learn' && s.song === hr[0], s);
-  ok('E2 the list shows that row', await p.evaluate((r) => { const e = document.querySelector(`#tray .lrow[data-rel="${CSS.escape(r)}"]`); if (!e) return false; const a = e.getBoundingClientRect(), t = document.querySelector('#tray').getBoundingClientRect(); return a.top >= t.top - 2 && a.bottom <= t.bottom + 2; }, hr[0]));
+  // the library now groups rows by stage (To learn first, Dec 16), so pick a finished song by its status
+  const finRel = (await p.evaluate(() => (S.lib || []).map((d) => d.rel).find((r) => songStatus(r).finished))) || hr[0];
+  await p.evaluate((r) => openInLearn(r), finRel); await wait(2000); s = await st();
+  ok('E1 a finished song opens in Learn', s.tab === 'learn' && s.song === finRel, s);
+  ok('E2 the list shows that row', await p.evaluate((r) => { const e = document.querySelector(`#tray .lrow[data-rel="${CSS.escape(r)}"]`); if (!e) return false; const a = e.getBoundingClientRect(), t = document.querySelector('#tray').getBoundingClientRect(); return a.top >= t.top - 2 && a.bottom <= t.bottom + 2; }, finRel));
 
   const v = await p.evaluate(() => ({ filter: S.lfilter, order: S.lorder, asking: railsOn() }));
   ok('E3 Learn keeps its own list order for a finished song', v.filter === 'answer' && v.order === 'answer', v);
@@ -198,12 +206,18 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   ok('J2 a Triplet feel shows the triplet grid', !lv.skip && lv.trip === true && /T$|Off/.test(lv.grid), lv);
   // ---- K. No help text in the question box (Andy 2026-12-16 06:25: it made Next jump)
   ok('K1 no "Not right" help text in the question box', !(await p.$('#rlhint .rlfix, #rlhint .bfix')), 'fix line found');
-  // ---- L. In Learn the play-from readout sits left of the question box, never under it (Andy 2026-12-16 06:28)
-  const rd = await p.evaluate(() => { const bx = document.querySelector('#wavewrap>#rlhint.bubble'), cv = document.querySelector('#cv'); if (!bx || !cv || !S.warp) return { skip: 1 };
-    const L = bx.offsetLeft - cv.offsetLeft; S.lastPlayed = null; S.cursor = beatAt(secAt(S.p0 + S.span * ((L + 60) / cv.clientWidth))); draw();  // a play-from line under the box
-    const g = cv.getContext('2d'), fr = g.fillRect.bind(g), rr = g.roundRect.bind(g); let got = null; g.roundRect = (x, y, w, h, r) => { if (h === 14) got = [x, w]; return rr(x, y, w, h, r); }; draw(); g.roundRect = rr;
-    return { L, got }; });
-  ok('L1 the play-from readout stays left of the question box', !rd.skip && rd.got && rd.got[0] + rd.got[1] <= rd.L, rd);
+  // ---- L. One bar counter, toolbar only (Andy 2026-12-16 22:33-22:43): no tag on the line, no mouse tip
+  const rd = await p.evaluate(() => { const cv = document.querySelector('#cv'); if (!cv || !S.warp) return { skip: 1 };
+    S.lastPlayed = null; S.cursor = S.p0 + S.span / 2; const g = cv.getContext('2d'), rr = g.roundRect.bind(g); let tag = false; g.roundRect = (x, y, w, h, r) => { if (h === 14) tag = true; return rr(x, y, w, h, r); }; draw(); g.roundRect = rr;
+    const c = () => (document.querySelector('#barctr') || {}).textContent || '', bl = barLen(), was = [S.selRange, S.sel];
+    S.selRange = null; S.sel = 'cursor'; draw(); const idle = c();
+    S.selRange = [S.cursor, S.cursor + bl * 2 + 1]; draw(); const hl = c();
+    const x = S.cursor; S.selRange = null; S.playing = true; S.playT0 = secAt(x); S.playBeat = x + bl + 2; barCounter(); const run = c();
+    S.selRange = [x, x + bl * 4]; barCounter(); const inHl = c(); S.playing = false; S.playBeat = null;
+    S.selRange = was[0]; S.sel = was[1]; draw(); return { tag, idle, hl, run, inHl, bl, tip: !!document.querySelector('#dragctr') }; });
+  ok('L1 no bar.beat tag on the play line and no mouse tip; stopped with nothing picked the counter is empty', !rd.skip && !rd.tag && !rd.tip && rd.idle === '', rd);
+  ok('L4 playing counts how far since the line ("1.2 bars"), inside a 4-bar highlight "1.2 of 4 bars"', !rd.skip && (rd.bl !== 4 || (rd.run === '1.2 bars' && rd.inHl === '1.2 of 4 bars')), rd);
+  ok('L3 a highlight of 2 bars and 1 beat reads "2.1 bars" in the toolbar', !rd.skip && rd.hl === (rd.bl === 4 ? '2.1 bars' : rd.hl), rd);
   const ln = await p.evaluate(async () => { const bx = document.querySelector('#wavewrap>#rlhint.bubble'), cv = document.querySelector('#cv'); if (!bx || !cv) return { skip: 1 };
     stop(); const L = bx.offsetLeft - cv.offsetLeft, W = cv.clientWidth; S.cursor = S.p0 + S.span * ((L + 80) / W); draw(); await new Promise((r) => setTimeout(r, 100));
     return { L: bx.offsetLeft - cv.offsetLeft, x: beatToX(S.cursor, W) }; });
