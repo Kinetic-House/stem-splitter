@@ -67,7 +67,7 @@ function trainRows(lib, sub = S.tsub) {
    songs passed with Confirm all (dimmer, Bring back). The panel shows the three counts side by side; a count jumps there. */
 function learnAll(lib) { const seen = new Set(), out = []; for (const sub of ['open', 'todo', 'bulk']) for (const d of trainRows(lib, sub)) if (!seen.has(d.rel)) { seen.add(d.rel); out.push(d); } return out; }
 function learnGroup(rel) { const T = (S.train && S.train.songs) || {}; if ((T[rel] || {}).left_open) return 'open'; if (S.bulkSet && S.bulkSet.has(rel)) return 'bulk'; return 'todo'; }
-function trainNextAfter(cur) { const lib = S.lib || [], rows = trainRows(lib, 'open').concat(typeof testFirst === 'function' ? testFirst(trainRows(lib, 'todo')) : trainRows(lib, 'todo')).map((d) => d.rel).filter((r) => r !== cur); return rows[0] || null; }
+function trainNextAfter(cur) { const lib = S.lib || [], rows = trainRows(lib, 'open').concat(typeof testFirst === 'function' ? testFirst(trainRows(lib, 'todo')) : trainRows(lib, 'todo')).map((d) => d.rel).filter((r) => r !== cur && (typeof testsKeep !== 'function' || testsKeep(r))); return rows[0] || null; }
 function kindWords(x) { const o = x && x.opening, f = x && x.feel; return [typeof START_TYPES !== 'undefined' && START_TYPES[o] ? START_TYPES[o] : o, typeof FEELS !== 'undefined' && FEELS[f] ? FEELS[f] : f].filter(Boolean).join(' · ') || 'other'; }
 // the 4 step dots + kind of song replace the Grid..Export columns while training (Andy 23:43)
 function trainCell(x, k) {

@@ -20,12 +20,18 @@ function testRun(id) { const T = S.tests; if (!T) return null; const k = id == n
 // the open run's songs that still need him: Learn puts these first, the library marks them with a lightbulb
 function testTodo() { const r = testRun(); if (!r) return new Set(); const d = new Set(r.done); return new Set(r.rels.filter((x) => !d.has(x) && !isFinished(x))); }
 function inTestRun(rel) { if (!S.testTodoKey || S.testTodoKey !== S.testsAt) { S.testTodoKey = S.testsAt; S.testTodoSet = testTodo(); } return S.testTodoSet.has(rel); }
+// Andy 17:19 Dec 16: "just show the songs that are in test in test panel, when in test dont show songs in the library":
+// with Tests open (and while learning from it) the run's songs are listed only in the panel; the library is empty
+function testsOnly() { return S.panel === 'tests' && !!(S.tests && (testRun() || (S.tests.runs || [])[0])); }
+function testsShownRun() { return testRun() || ((S.tests && S.tests.runs) || [])[0] || null; }
+function testsLib() { const r = testsShownRun(), set = new Set(r ? r.rels : []); return (S.lib || []).filter((d) => set.has(d.rel)); }
+const testsKeep = (rel) => !rel || !testsOnly() || testsShownRun().rels.includes(rel);
 const testFirst = (rows) => rows.filter((d) => inTestRun(d.rel)).concat(rows.filter((d) => !inTestRun(d.rel)));
 // where a run's songs live: the deepest folder holding them all (Test Mixed 4 for the first run, the library for a mixed one)
 function testFolder(run) { const dirs = run.rels.map((r) => r.split('/').slice(0, -1)); if (!dirs.length) return '';
   const out = []; for (let i = 0; dirs.every((d) => i < d.length && d[i] === dirs[0][i]); i++) out.push(dirs[0][i]); return out.join('/'); }
 // the panel lists the run in the order Learn will ask (the library's order), the songs he has set at the bottom
-function testOrder(run) { const dn = new Set(run.done), ix = {}; listRels().forEach((r, i) => { ix[r] = i; });
+function testOrder(run) { const dn = new Set(run.done), ix = {}; testFirst(trainRows(testsLib(), 'todo')).forEach((d, i) => { ix[d.rel] = i; });
   return run.rels.map((r, i) => [r, i]).sort((a, b) => dn.has(a[0]) - dn.has(b[0]) || (ix[a[0]] ?? 1e6 + a[1]) - (ix[b[0]] ?? 1e6 + b[1])).map((x) => x[0]); }
 function testPct([r, o]) { return o ? Math.round(100 * r / o) : null; }
 function testScoreHtml(run, big) {
