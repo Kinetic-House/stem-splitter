@@ -181,7 +181,7 @@ function rlEndPlay(quiet) { if (!RL.play) return; RL.play = null; stop(); S.tgue
   RL.review = { items, i: 0 }; rlGo(); }
 function rlReview(i) { const ps = partsNow(), items = ps.filter((p) => p.by === 'andy' && p.name).map((p) => ({ kind: 'part', b: p.b }));
   if (!items.length) return rlGo(); RL.review = { items, i: Math.min(i || 0, items.length - 1) }; rlGo(); }
-function rlTapPart(nm) { if (isLocked()) return toast(VER_MSG, 3000); const at = S.playing && S.playBeat != null ? S.playBeat : S.cursor; if (at == null) return;
+function rlTapPart(nm) { if (isLocked()) return toast(VER_MSG, 3000); const ts = tapSpot(); if (!ts) return; const at = ts.b;
   let b = rlLean(at); if (nm === 'Intro') { if (b > 4 * barLen() || !RL.introInParts && partsNow().some((p) => p.name === 'Intro' && p.b < -0.01)) return toast('The Intro is always the first part.', 1500); b = Math.min(b, 0); }
   const ps = partsNow().filter((p) => nm !== 'Intro' || p.name !== 'Intro'), k = ps.findIndex((p) => Math.abs(p.b - b) < 0.01); partUndo();
   if (setParts(k >= 0 ? ps.map((p, j) => (j === k ? { ...p, name: nm, by: 'andy' } : p)) : ps.concat([{ b, name: nm, by: 'andy' }])) === false) return;
@@ -345,6 +345,11 @@ function railsLeave() { rlSavePos(); rlEndPlay(true); rlStopChord(); clearTimeou
   S.railsOff = true; rlBody(); setTimeout(() => { if (!railsOn() && S.playing && S.playL) stop(); }, 0); toast('Left Learn. The Learn tab brings you back to this song and question.', 3000); }
 
 // ---------- keys (window, capture, registered before train.js and core.js so these come first) ----------
+// Andy 06:10 Dec 16: the number pad sets parts too. Numpad keys can arrive as Clear/PageDown/End (Num Lock off), so
+// they're re-sent as plain digits; Numpad 0 = ` (Intro), since the pad has no ` key.
+addEventListener('keydown', (e) => { const m = /^Numpad([0-9])$/.exec(e.code || ''); if (!m || e.isTrusted === false || e.metaKey || e.ctrlKey || e.altKey || e.target.matches('input,select,textarea')) return;
+  const key = m[1] === '0' ? '`' : m[1]; e.preventDefault(); e.stopImmediatePropagation();
+  e.target.dispatchEvent(new KeyboardEvent('keydown', { key, code: e.code, shiftKey: e.shiftKey, repeat: e.repeat, bubbles: true, cancelable: true })); }, true);
 addEventListener('keydown', (e) => {
   if (typeof S === 'undefined' || !railsOn() || !S.song || !S.info || RL.rel !== S.song || S.leave || S.pv || e.target.matches('input,select,textarea')) return;
   const k = e.key, plain = !e.metaKey && !e.ctrlKey && !e.altKey, stop2 = () => { e.preventDefault(); e.stopImmediatePropagation(); }, q = rlQ();

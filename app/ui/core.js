@@ -202,20 +202,24 @@ function selToPart(a, b, nm) {
   if (endP) out.push(endP); else if (atEnd && b < beatAt(S.full.dur) - bl / 2) out.push({ b, name: atEnd.name, by: 'andy' });
   partUndo(); setParts(out); S.selRange = null; S.sel = 'part'; S.selPart = partsNow().findIndex((p) => Math.abs(p.b - a) < 0.01);
   const L = Math.round((b - a) / bl * 10) / 10; draw(); updateHdr(); toast(`${nm}: ${fmtBeat(a)} to ${fmtBeat(b)} (${L} bar${L === 1 ? '' : 's'})`, 1500); }
+/* Andy 06:10 Dec 16: click the waveform while it plays, then a number = that part starts where you CLICKED (playback
+   carries on). The click spot holds for 2 bars of play; after that, or with no click, a key lands at the playhead. */
+function tapSpot() { const c = S.tapClick; if (S.playing && S.playBeat != null) return c != null && S.playBeat >= c - 0.25 && S.playBeat < c + 2 * barLen() ? { b: c, click: true } : { b: S.playBeat };
+  return S.cursor == null ? null : { b: S.cursor }; }
 addEventListener('keydown', () => { S.ptLastClick = null; }, true);  // a key between two clicks means they weren't a double-click
 addEventListener('keydown', (e) => {
   if (!/^[1-9`]$/.test(e.key) || e.metaKey || e.ctrlKey || e.altKey || !S.info || !S.warp || S.pv || S.libActive || e.target.matches('input,select,textarea') || $('#overlay').style.display === 'flex') return;
   if (typeof trainOn === 'function' && trainOn() && S.tstep === 1 && /^[1-5]$/.test(e.key)) return;  // the Drums step keeps 1-5 for its rows
   // Andy 05:41 Dec 15: ` = Intro, 1 = The One (on the play line), 2-8 = Verse, Pre, Chorus, Post, Bridge, Instrumental, Break (9 spare)
   if (e.key === '1') { e.preventDefault(); e.stopImmediatePropagation(); if (S.locked) return toast(VER_MSG, 3000);
-    const at = S.playing && S.playBeat != null ? S.playBeat : S.cursor; if (at == null) return toast('Set the play line first.'); return tTake({ k: 'drop', t: Math.max(0, secAt(at)) }); }
+    const ts = tapSpot(); if (!ts) return toast('Set the play line first.'); const at = ts.b; return tTake({ k: 'drop', t: Math.max(0, secAt(at)) }); }
   const nm = PART_NAMES[e.key === '`' ? 0 : +e.key - 1], sr = S.selRange && S.selRange[1] - S.selRange[0] > 0.01 ? S.selRange : null; if (!nm) return;
   e.preventDefault(); e.stopImmediatePropagation(); if (S.locked) return toast(VER_MSG, 3000);
   if (sr) return selToPart(sr[0], sr[1], nm);
   // Andy 00:42: a number always works at the PLAY LINE (a part starting there is renamed, else a new part starts there).
   // Clicking a part parks the line on its start, so click + number still renames it; while playing it's where you are now.
-  const at = S.playing && S.playBeat != null ? Math.round(S.playBeat) : S.cursor; if (at == null) return toast('Set the play line or select bars first.');
-  const b = S.playing ? at : snapGrid(at), ps = partsNow().filter((p) => nm !== 'Intro' || p.name !== 'Intro' || Math.abs(p.b - b) < 0.01), k = ps.findIndex((p) => Math.abs(p.b - b) < 0.01); partUndo();  // ` moves the one Intro to the line, like 1 moves the Groove
+  const ts = tapSpot(); if (!ts) return toast('Set the play line or select bars first.');
+  const b = S.playing && !ts.click ? Math.round(ts.b) : ts.click ? ts.b : snapGrid(ts.b), ps = partsNow().filter((p) => nm !== 'Intro' || p.name !== 'Intro' || Math.abs(p.b - b) < 0.01), k = ps.findIndex((p) => Math.abs(p.b - b) < 0.01); partUndo();  // ` moves the one Intro to the line, like 1 moves the Groove
   if (setParts(k >= 0 ? ps.map((p, j) => (j === k ? { ...p, name: nm, by: 'andy' } : p)) : ps.concat([{ b, name: nm, by: 'andy' }])) === false) return;
   const i = partsNow().findIndex((p) => Math.abs(p.b - b) < 0.01); S.sel = 'part'; S.selPart = i; draw(); updateHdr();
   toast(k >= 0 ? `${partLabels(partsNow())[i]}` : `${nm} starts at ${fmtBeat(b)}`, 1200);

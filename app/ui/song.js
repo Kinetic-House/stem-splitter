@@ -683,7 +683,7 @@ function onWavePointer(e) {
   if (e.button !== 0) return;
   // Andy 2026-12-11: the play point snaps to the grid in use; hold Cmd to place it freely
   const sn = (b) => (e.metaKey || e.ctrlKey ? b : snapGrid(b));
-  S.sel = 'cursor'; S.cursor = sn(xToBeat(e.clientX)); S.selRange = null; draw(); updateHdr();
+  S.sel = 'cursor'; S.cursor = sn(xToBeat(e.clientX)); S.selRange = null; S.tapClick = S.playing ? S.cursor : null; draw(); updateHdr();
   if (S.playing) play();
   const x0 = e.clientX, b0 = sn(xToBeat(e.clientX)); cv.setPointerCapture(e.pointerId);
   const mv = (m) => { if (Math.abs(m.clientX - x0) < 4) return; creepDrag(m, mv); const b1 = sn(xToBeat(m.clientX)); S.selRange = b1 === b0 ? null : [Math.min(b0, b1), Math.max(b0, b1)]; if (S.selRange) S.cursor = S.selRange[0]; draw(); updateHdr(); };
