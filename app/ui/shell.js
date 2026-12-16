@@ -39,6 +39,7 @@ const ICON = {
   play: '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5v11l9.5-5.5z" fill="currentColor"/></svg>',
   stop: '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="2.5" y="2.5" width="9" height="9" fill="currentColor"/></svg>',
   bulb: '<svg width="16" height="18" viewBox="0 0 16 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.2 12.2C3.4 11 2.3 9.1 2.3 7a5.7 5.7 0 0 1 11.4 0c0 2.1-1.1 4-2.9 5.2V14H5.2z"/><path d="M5.6 16.6h4.8"/></svg>',
+  fold: '<svg width="17" height="15" viewBox="0 0 17 15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 2.5h4.6l1.6 1.8h7.8v8.7H1.5z"/><path d="M1.5 6h14"/></svg>',
   exp: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 10V1.8M4.8 5 8 1.8 11.2 5"/><path d="M2.5 9v4.7h11V9"/></svg>',
   eye: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M1 8s2.5-5 7-5 7 5 7 5-2.5 5-7 5-7-5-7-5z"/><circle cx="8" cy="8" r="2.2"/></svg>',
 };
@@ -55,7 +56,7 @@ function shellInit() {
   const frame = document.createElement('div'); frame.id = 'frame'; const lcol = document.createElement('div'); lcol.id = 'lcol';
   main.parentElement.insertBefore(frame, main); lcol.append(tb, main);
   const rp = document.createElement('aside'); rp.id = 'rpanel'; rp.setAttribute('aria-label', 'Home, Tests, Export and the song rack');
-  rp.innerHTML = `<div id="rphd"><span class="rptabs" role="tablist"><button data-rp="home" role="tab">Home</button><button data-rp="tests" role="tab">Tests</button><button data-rp="export" role="tab">Export</button></span><span style="flex:1"></span><button id="rpgo" class="go"></button></div><div id="rptop"></div><div id="rpbot"></div>`;
+  rp.innerHTML = `<div id="rphd"><span class="rptabs" role="tablist"><button data-rp="home" role="tab">Home</button><button data-rp="tests" role="tab">Tests</button><button data-rp="export" role="tab">Export</button></span><span style="flex:1"></span><button id="rpfold" class="rpico" data-sh="pick" hidden></button><button id="rpgo" class="go"></button></div><div id="rptop"></div><div id="rpbot"></div>`;
   frame.append(lcol, rp);
   if (typeof applySizes === 'function') requestAnimationFrame(applySizes);  // Andy 06:37 Dec 16: the lower panel fits the rack's 2 rows (needs the panel's width)
   // the path heads the song list (it was moved into the left panel)
@@ -219,9 +220,13 @@ function rpRender(force) {
   // Andy 16:59 Dec 16: the corner button follows the tab: the lightbulb on Tests (lit while learning), Export on
   // Export, none on Home
   const xp = !learn && S.panel === 'export', bulb = learn || S.panel === 'tests';
-  go.hidden = !xp && !bulb; go.classList.toggle('lit', learn); go.classList.toggle('xp', xp);
-  if (xp) { const n = batchGoing().length, busy = S.rkBusy; go.innerHTML = `${ICON.exp}<span>${busy ? 'Exporting…' : `Export ${n} rack${n === 1 ? '' : 's'}`}</span>`; go.dataset.sh = 'export'; go.disabled = !!(run || !n || busy);
-    go.removeAttribute('aria-pressed'); go.title = 'Writes each song\'s rack (.adg) into the export folder'; go.setAttribute('aria-label', go.textContent); }
+  // Andy 20:09 Dec 16: Home's header has a set-folder icon on the right; hovering shows the folder's path
+  const fd = $('#rpfold'); if (fd) { fd.hidden = learn || S.panel !== 'home'; const w = S.watch || {}, root = S.rootName || '', path = w.home ? root.replace(/\/$/, '') + '/' + w.home : root;
+    if (!fd.innerHTML) fd.innerHTML = ICON.fold; fd.title = `Library folder: ${path || 'not set'} · click to change`; fd.setAttribute('aria-label', 'Set the library folder'); }
+  go.hidden = !xp && !bulb; go.classList.toggle('lit', learn);
+  // Andy 20:09 Dec 16: on Export the button is an export icon, the same place and style as the lightbulb
+  if (xp) { const n = batchGoing().length, busy = S.rkBusy, lab = busy ? 'Exporting…' : `Export ${n} rack${n === 1 ? '' : 's'}`; go.innerHTML = ICON.exp; go.dataset.sh = 'export'; go.disabled = !!(run || !n || busy);
+    go.removeAttribute('aria-pressed'); go.title = `${lab}: writes each song's rack (.adg) into the export folder`; go.setAttribute('aria-label', lab); }
   else { go.innerHTML = ICON.bulb; go.dataset.sh = learn ? 'learnoff' : 'learn'; go.disabled = false; go.setAttribute('aria-pressed', String(learn));
     go.title = learn ? 'Learning: click to stop (Esc)' : testRun() ? `Learn: start ${testRun().name} (its songs first, one question at a time)` : 'Learn: the app asks about the songs it isn\'t sure of, one question at a time'; go.setAttribute('aria-label', learn ? 'Stop learning' : 'Learn'); }
   const top = $('#rptop'), body = S.panel === 'home' ? homeHtml() : S.panel === 'tests' ? testsHtml() : exportHtml();

@@ -368,6 +368,8 @@ class H(BaseHTTPRequestHandler):
                     raise ValueError("unknown song type")
                 E.save_mark(s_, type=t_); E.tray_update(body["rel"], opening=None)
                 self._json({"ok": True, "types": E.OPENINGS})
+            elif u.path == "/api/song/feel-guess":  # Andy 17:57 Dec 16: the feel heard again from a moved Groove (nothing saved)
+                self._json(E.feel_from_groove(body["rel"], body.get("drop")))
             elif u.path == "/api/song/feel":  # ADR 0082 item 15: Andy picks the feel; the grid is redone on Confirm
                 s_ = E.rel_to_path(body["rel"]); f_ = body.get("feel") or None
                 f_ = "slow128" if f_ == "in3" else f_  # Andy 02:13 Dec 15: In 3 = Triplet

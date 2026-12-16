@@ -1290,7 +1290,7 @@ def _ac(x, lag: int) -> float:
     return float((x[:-lag] * x[lag:]).sum()) / den
 
 
-def bar_count(song: Path, beats, downs=None) -> dict:
+def bar_count(song: Path, beats, downs=None, t0: float | None = None) -> dict:
     """ADR 0075 item 2: does the drum part repeat in threes (every 3 and 6 beats: a slow 12/8 tracked at the triplet)
     or in fours (every 2 and 4)? From the saved hearing (cheap). Swing (hits on the thirds of a beat) is a label only:
     a shuffle stays in 4. Prototype: tools/marker_lab/count.py (threes on 6 marked 12/8 songs, fours on all 14 in 4)."""
@@ -1307,6 +1307,8 @@ def bar_count(song: Path, beats, downs=None) -> dict:
     four = float(np.mean([_ac(L[k], 2) + _ac(L[k], 4) for k in ("snare", "kick", "drm")]))
     try:
         e = _hear().env(drm)
+        if t0 is not None and t0 > 0 and len(e) > int(t0 / 0.01) + 400:  # Andy 17:57 Dec 16: swing heard from the Groove on
+            e = e[int(t0 / 0.01):]
         e = e / (e.max() + 1e-9)
         lag = lambda m: int(round(m * T / 0.01))  # noqa: E731
         swing = max(_ac(e, lag(1 / 3)), _ac(e, lag(2 / 3))) - _ac(e, lag(1 / 2))
@@ -1880,6 +1882,32 @@ def straight_fit_learned() -> float:
         return 0.0
 
 
+def feel_from_groove(rel: str, drop: float | None = None, keep: bool = False) -> dict:
+    """Andy 17:57 Dec 16: "when I fix the Groove, update the next feel question". The feel clues (repeats in threes,
+    swing, how steady the count is) heard again from the Groove on, so an intro before it can't sway them. His own
+    feel or Live pick still wins (song_feel / song_live). keep=True writes the clues to the tray (after a save)."""
+    song = rel_to_path(rel)
+    m = mark_of(song)
+    if drop is None:
+        drop = m.get("drop")
+    x = next((r for r in tray() if r["rel"] == rel), None) or {}
+    cb = _cached_beats(song)
+    if not cb or len(cb[0]) < 16:
+        return {"feel": song_feel(x, m), "live": song_live(x, m), "same": True}
+    b, d = from_groove(cb[0], cb[1], drop)
+    bc = bar_count(song, b, t0=float(drop) if drop is not None else None)
+    try:
+        ch = count_health(b, d, cb[2], bar_len(song)) if d is not None and len(d) >= 4 else (x.get("count_health") or {})
+    except Exception:  # noqa: BLE001
+        ch = x.get("count_health") or {}
+    y = {**x, "bar_count": bc, "count_health": ch}
+    out = {"feel": song_feel(y, m), "live": song_live(y, m)}
+    out["same"] = out["feel"] == song_feel(x, m) and out["live"] == song_live(x, m)
+    if keep:
+        tray_update(rel, bar_count=bc, count_health=ch)
+    return out
+
+
 def song_is_live(song: Path) -> str:
     """Is the song's feel Live tempo? "pick" when Andy picked it, "auto" for a loose count (steady below
     FEEL_NUM["steady"]); the grid tests a straight fit first for "auto" (Andy 15:50: the tracker can wander). "" = no."""
@@ -2030,6 +2058,11 @@ def save_song(rel: str, edit: dict, bulk: bool = False):
     """Saves, then (unless it's the instant grid rebuild or a bulk Easy confirm) keeps the song's markers as an
     answer for tuning (Andy 2026-12-12 18:50)."""
     out = _save_song(rel, edit)
+    if "drop" in edit:  # Andy 17:57 Dec 16: the feel clues follow the Groove he set
+        try:
+            feel_from_groove(rel, keep=True)
+        except Exception as e:  # noqa: BLE001
+            _log(f"{Path(rel).name}: feel not re-heard from the Groove ({e})")
     if not edit.get("grid_only") and not edit.get("draft") and not bulk:
         try:
             record_answer(rel)
