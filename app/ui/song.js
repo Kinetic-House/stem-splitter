@@ -137,7 +137,6 @@ async function openSong(rel, keepView, force) {
     S.sel = 'drop';
     if (!keepView) { S.p0 = -8; S.span = 40; } S.lastPlayed = null;
     buildTrack(); draw(); showLock(); loadQ(rel).then(() => reviewStart(rel, true));
-    { const ps = partsNow(), m = info.mark || {}; if (S.warp && (m.intro == null || m.intro === 'none') && ps.some((p) => p.name === 'Intro' && Math.abs(p.b) < 0.01 && (p.by === 'andy' || m.parts_by_andy))) { syncIntro(ps); if (!isLocked()) S.dirty = true; } }  // Andy 06:57 Dec 16: his Intro part on the Groove, saved before it counted, is the Intro
     if (S.warp) api('/api/song/parts', { rel }).then((r) => { if (S.song !== rel || S.info !== info || S.version) return; info.mark = Object.assign(info.mark || {}, { parts: r.parts }); draw(); }).catch(() => {});  // Andy 18:26: parts, names as a guess
     Promise.allSettled(info.stems.map((st) => decode(st.rel).then((a) => { if (S.song === rel) { S.stemAudio[st.tag] = a; draw(); } }))).then(() => preloadNext(rel));
     api('/api/song?rel=' + encodeURIComponent(rel)).then((i2) => { if (S.song !== rel || S.info !== info) return;
@@ -168,7 +167,8 @@ function interp(x, pts, xi, yi) {
 }
 const secAt = (beat, pts = mapPts()) => interp(beat, pts, 0, 1);
 const beatAt = (sec, pts = mapPts()) => interp(sec, pts, 1, 0);
-function tempoNow() { const p = mapPts(); return 60 * (p[p.length - 1][0] - p[0][0]) / ((p[p.length - 1][1] - p[0][1]) || 1); }
+function tempoNow() { let p = mapPts(); const g = p.findIndex((q) => q[0] >= 0); if (g > 0 && g < p.length - 1) p = p.slice(g);  // Andy 07:34 Dec 16: markers before the Groove never count
+  return 60 * (p[p.length - 1][0] - p[0][0]) / ((p[p.length - 1][1] - p[0][1]) || 1); }
 // ADR 0078 item 4: after a Restart (the 1 moved: a beat added or dropped) the count starts again on the new 1;
 // the tempo stays steady, so only bar numbers and where the 1s fall change
 const restartT = () => (S.rstDrag != null ? S.rstDrag : S.info && S.infoRel === S.song && ((S.info.mark || {}).restarts || [])[0]);
@@ -243,7 +243,7 @@ function buildTrack() {
   cv.addEventListener('contextmenu', onWaveMenu);
   cv.addEventListener('wheel', onWheel, { passive: false });
   $('#partsband').addEventListener('contextmenu', (e) => { e.preventDefault(); const at = xToBeat(e.clientX, $('#partsband')); showCtx(partMenuItems(at).filter((x, j, a) => x || (j && a[j - 1])), e); });
-  $('#partsband').addEventListener('click', (e) => { const sc = e.target.closest('.si[data-st]'); if (sc && Date.now() - (S.ptDragAt || 0) < 300) return; if (sc) { e.stopPropagation(); return toggleStemStart(sc.dataset.st, sc.dataset.pl); } const lc = S.ptLastClick, now = Date.now(); S.ptLastClick = { t: now, x: e.clientX };  // the first click re-renders the band, so Chrome never sends dblclick: count it here
+  $('#partsband').addEventListener('click', (e) => { const sc = e.target.closest('.si[data-st]'); if (sc && Date.now() - (S.ptDragAt || 0) < 300) return; if (sc) { e.stopPropagation(); return; } /* Andy 07:43 Dec 16: no stem starts on parts */ const lc = S.ptLastClick, now = Date.now(); S.ptLastClick = { t: now, x: e.clientX };  // the first click re-renders the band, so Chrome never sends dblclick: count it here
     if (lc && now - lc.t < 400 && Math.abs(e.clientX - lc.x) < 6 && now - (S.ptDragAt || 0) > 400) { S.ptLastClick = null; return onPartsDbl(e); }
     const el = e.target.closest('.pt'); if (!el || Date.now() - (S.ptDragAt || 0) < 300) return; const p = partsNow()[+el.dataset.pi]; if (!p) return;
     if (e.target.closest('.pt>b')) { const ps = partsNow(), i = +el.dataset.pi, sb = soundBeats(), end = i + 1 < ps.length ? ps[i + 1].b : sb ? sb[3] : p.b + barLen() * 8;  // Andy 07:27 Dec 15: clicking a part's name selects the whole part and puts the playhead on its start
@@ -278,7 +278,7 @@ function buildTrack() {
 // and the Loops bar, all the same height; its settings open from the button on the header
 const WARP_LANE = 18;  // Andy 06:42 Dec 15: thinner warp strip (was 24)
 function stemSummary(st, m, db) { const L = ((m.launch || {})[st.tag]) || ((S.settings.launch || {})[st.tag]) || ''; if (st.tag === 'ful') return [S.warp ? S.warp.length + ' warp markers' : 'no warp yet', L].filter(Boolean).join(' · ');
-  if (st.tag === 'fill') return 'Starts ' + (st.start_beat != null ? fmtBeat(st.start_beat) : '–'); const sb = fmtBeat(clipStart(st.tag)); return [sb === '1.1.1' ? 'Starts on the Groove' : 'Starts ' + sb, db + ' dB', L].filter(Boolean).join(' · '); }
+  if (st.tag === 'fill') return 'Starts ' + (st.start_beat != null ? fmtBeat(st.start_beat) : '–'); return [L].filter(Boolean).join(' · '); }  // Andy 07:43 Dec 16: no stem start
 function placeStemSet() { const p = document.querySelector('#stembox .sset.open'); if (!p) return; const b = p.closest('.stem').getBoundingClientRect(), h = p.offsetHeight;
   p.style.left = Math.max(8, b.left - p.offsetWidth - 6) + 'px'; p.style.top = Math.max(8, Math.min(innerHeight - h - 8, b.top)) + 'px'; }
 document.addEventListener('pointerdown', (e) => { if (!S.stemSet || !e.target.closest || e.target.closest('.sset,[data-sset]')) return; S.stemSet = null; if (S.info) renderStemCol(); }, true);
@@ -301,9 +301,7 @@ function renderStemCol() {
       <div class="sset ${S.stemSet === st.tag ? 'open' : ''}" data-sfor="${st.tag}"><div class="ssh" style="color:${TXTC[st.tag] || TAGC[st.tag] || COLORS[st.tag]}">${st.tag} settings</div>
       ${launchSel(st.tag)}${st.tag === 'ful' ? songLaunchRows() : ''}
       ${st.tag === 'fill' ? `<div class="lr">Starts<span style="color:#ddd">${st.start_beat != null ? fmtBeat(st.start_beat) : '–'}</span></div>` : st.tag === 'ful' ? `<div class="lr">Warp<span style="color:#ddd">${S.warp ? S.warp.length + ' markers' : 'none yet'}</span></div>` : `
-      <div class="lr">Starts<span style="color:#ddd">${fmtBeat(clipStart(st.tag))}${(M().starts || {})[st.tag] != null ? ' (moved)' : ''}</span></div>
-      <label class="lr">Start<select class="sel" data-db="${st.tag}">${[-20, -30, -40].map((v) => `<option value="${v}" ${+db === v ? 'selected' : ''}>${v} dB</option>`).join('')}</select></label>
-      <label class="lr">From<select class="sel" data-from="${st.tag}">${(st.tag === 'drm' || st.tag === 'fill' ? [['drop', 'Groove'], ['intro', 'Intro'], ['first', 'First hit']] : [['first', 'First sound'], ['drop', 'Groove'], ['intro', 'Intro']]).map(([v, l]) => `<option value="${v}" ${!(m.from || {})[st.tag] && (st.tag === 'drm' || st.tag === 'fill' ? (m.drums_from || 'drop') : (m.vt_from || 'first')) === v ? 'selected' : ''}>${l}</option>`).join('')}${partLabels(partsNow()).map((lb) => `<option value="part:${esc(lb)}" ${(m.from || {})[st.tag] === 'part:' + lb ? 'selected' : ''}>${esc(lb)}</option>`).join('')}</select></label>`}
+      `}
     </div></div>`;
   }).join('') + '</div><div id="stemft"></div>'; S.colKey = null; layoutStemCol(); placeStemSet();  // Andy 2026-12-15 03:43: Loops and Fills bars sit under the waveform
   $('#stemcol').onchange = (e) => {
@@ -556,7 +554,7 @@ const PAD_KEYS = [];  /* Andy 01:15 Dec 15: pad keys removed everywhere */
 function padTarget(id) {
   if (!id || !S.info) return null; const m = M();
   if (id === 'drop') return { b0: S.warp && !S.dispPts ? 0 : beatAt(dropTime()), c: LABC.drop };
-  if (id === 'intro') { const ib = introBeat(); return ib != null ? { b0: ib, c: LABC[id] } : null; }  // ADR 0083: own slots
+  if (id === 'intro') return null;  // Andy 07:36 Dec 16: no Intro flag; the Intro part shows it  // ADR 0083: own slots
   if (id === 'nextpart') { const at = S.cursor ?? 0, p = partsNow().find((q) => q.b > at + 0.01) || partsNow().find((q) => q.b > 0); return p ? { b0: p.b, c: PARTC[p.name] || '#ccc' } : null; }  // UI audit item 7: the next part start after the play point
   const r = regions().find((g) => g.id === id); return r ? { b0: r.b0, b1: r.b1, c: r.c, region: true } : null;
 }
@@ -611,7 +609,7 @@ function fitPads() { const el = $('#pads'), lc = el && el.parentElement; if (!el
     while (n++ < 12 && f > 6 && (b.scrollWidth > b.clientWidth || b.scrollHeight > b.clientHeight)) { f -= 0.5; b.style.fontSize = f + 'px'; } })); }
 function renderPads() { const el = $('#pads'); if (!el) return typeof PUSH !== 'undefined' && PUSH.leds();  /* the pads pane is parked (Andy 03:38 Dec 15); a Push still gets its lights */ el.classList.toggle('open', !!S.padsOpen); fitPads(); const h = PUSH.html(); PUSH.leds(); if (el._h !== h) { el.innerHTML = h; el._h = h; fitPads(); } }
 document.addEventListener('click', (e) => { const b = e.target.closest('.pad[data-pad]'); if (!b) return; if (e.metaKey && e.altKey) padSet(b.dataset.pad); else padHit(b.dataset.pad); });
-function introBeat() { const m = Object.assign({}, S.info.mark || {}, S.edit); if (m.intro_time == null || m.intro === 'none' || m.intro === 'pickup') return null; return beatAt(m.intro_time); }
+function introBeat() { const ip = partsNow().find((p) => p.name === 'Intro'); return ip ? ip.b : null; }  // Andy 07:36 Dec 16: the Intro is just a part (before or after the Groove)
 function markerList() {
   const out = [{ id: 'drop', label: 'Groove', at: S.warp && !S.dispPts ? 0 : beatAt(dropTime()), c: LABC.drop }];
   const fl = (Object.assign({}, S.info.mark || {}, S.edit)).fill; if (fl) out.push({ id: 'fill', label: 'Fill', at: beatAt(fl[0]), c: '#a3a3a3' });
@@ -1031,7 +1029,8 @@ addEventListener('keyup', () => { if (S.wfMoved && warpSnap()) draw(); });
 // Andy 02:32-02:43 Dec 15: Intros can start on an "and" or be free, so there is no warning mark. Right-click the Intro marker
 // > "Put the Intro on a 1" = one-click fix (the smallest tempo change that puts both the Intro and The One on a 1). Nothing
 // bends the grid by itself; the Intro never moves.
-function introOff() { if (!S.info || !S.warp || S.version) return false; const b = introBeat(); if (b == null) return false;
+function introOff() { return false;  // Andy 07:36 Dec 16: the Intro no longer pins the grid
+  if (!S.info || !S.warp || S.version) return false; const b = introBeat(); if (b == null) return false;
   const p = bpos(b); return Math.min(p, barLen() - p) > 0.25; }
 async function introFix() { if (!introOff()) return; if (isLocked()) return toast(VER_MSG, 3000);
   undoBegin(); S.edit.fit_intro = true; const ok = await saveSong(false, true); delete S.edit.fit_intro; undoEnd(); if (!ok) toast('The grid could not be fitted to your Intro.', 4000); }

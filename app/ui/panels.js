@@ -136,9 +136,7 @@ function renderSettings() {
       ${['drm', 'ton', 'vox'].map((t) => `<label><b style="color:${TXTC[t] || TAGC[t]}">(${t})</b><span>${num('start.' + t, pr.start[t], -60, -5)} dB</span></label>`).join('')}
       <label>Flag stems quieter than usual by${psel('settings.gainWarnDb', [20, 24, 30], Math.max(20, ps.gainWarnDb ?? 20))}</label><p>dB, vs the same stem in this folder's other songs (near-empty stems).</p></div>
     <div class="card" data-sec="clips"><h3>Clips</h3>
-      ${[['drm', 'Drum clips start', [['drop', 'On Groove'], ['intro', 'On the Intro'], ['first', 'First hit\'s bar']]],
-         ['vt', 'Vocal and tonal clips start', [['first', 'Their first note\'s bar'], ['drop', 'On Groove'], ['intro', 'On the Intro']]],
-         ...[['drm', 'Drums'], ['ton', 'Tonal'], ['vox', 'Vocals']].map(([t, nm]) => [`from_${t}`, `${nm} start at a part (overrides above)`, [['', 'No, use the rule above']].concat(['Intro', 'Verse 1', 'Pre 1', 'Chorus 1', 'Verse 2', 'Chorus 2', 'Bridge 1', 'Instrumental 1'].map((x) => [`part:${x}`, x]))]),
+      ${[
          ['feel', 'Felt tempo', [['auto', 'As it feels'], ['half', 'Always half time']]]].map(([k, l, o]) => `<label>${l}<select class="sel" data-p="settings.answers.${k}">${o.map(([v, t]) => `<option value="${v}" ${((ps.answers || {})[k] || o[0][0]) === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`).join('')}
       <label>Loop${psel('settings.loopOn', ['Off', 'On'], ps.loopOn || 'On')}</label>
       ${['ful', 'drm', 'ton', 'vox', 'fill'].map((t) => `<label><span>Launch <b style="color:${(TXTC[t] || TAGC[t] || COLORS[t])}">(${t})</b></span>${psel('settings.launch.' + t, LAUNCH, (ps.launch || {})[t] || (t === 'fill' ? 'Gate' : 'Trigger'))}</label>`).join('')}

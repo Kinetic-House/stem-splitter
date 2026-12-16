@@ -361,7 +361,7 @@ def score(songs: dict) -> dict:
         except Exception:  # noqa: BLE001
             continue
         g = m.get("app_guess") or {}
-        intro = m.get("intro_time") if m.get("intro") not in (None, "none", "pickup") else None
+        intro = E.intro_part_t(E.rel_to_path(rel), m) if any(p.get("name") == "Intro" for p in m.get("parts") or []) else (m.get("intro_time") if m.get("intro") not in (None, "none", "pickup") else None)  # Andy 07:36 Dec 16: the Intro part
         for k, a, b in (("one", g.get("drop"), m.get("drop")), ("intro", g.get("intro"), intro),
                         ("pickup", g.get("pickup"), m.get("pickup_time"))):
             if "drop" not in g and k == "one":

@@ -40,7 +40,7 @@ function rlBuild(step) {
     if (rlAsk(rel, 'one')) qs.push({ k: 'one' });
     if (rlAsk(rel, 'count')) qs.push({ k: 'count' });
     // the Intro needs room before The One; with less than 2 bars it's asked as the first tap of the Parts play-through
-    RL.introInParts = tFirstSoundBeat() > -2 * barLen() + 0.01;
+    RL.introInParts = true;  // Andy 07:36 Dec 16: no Intro question; the Intro is a part, tapped in the play-through
     if (!RL.introInParts && rlAsk(rel, 'intro')) qs.push({ k: 'intro' });
     const kc = (S.info.mark || {}).key_check; if (kc && (kc.options || []).length > 1 && rlAsk(rel, 'key')) qs.push({ k: 'key' });
   } else if (step === 2) {
@@ -194,7 +194,7 @@ function rlEndPlay(quiet) { if (!RL.play) return; RL.play = null; stop(); S.tgue
 function rlReview(i) { const ps = partsNow(), items = ps.filter((p) => p.by === 'andy' && p.name).map((p) => ({ kind: 'part', b: p.b }));
   if (!items.length) return rlGo(); RL.review = { items, i: Math.min(i || 0, items.length - 1) }; rlGo(); }
 function rlTapPart(nm) { if (isLocked()) return toast(VER_MSG, 3000); const ts = tapSpot(); if (!ts) return; const at = ts.b;
-  let b = rlLean(at); if (nm === 'Intro') { if (b > 4 * barLen() || !RL.introInParts && partsNow().some((p) => p.name === 'Intro' && p.b < -0.01)) return toast('The Intro is always the first part.', 1500); b = Math.min(b, 0); }
+  let b = rlLean(at); 
   const ps = partsNow().filter((p) => nm !== 'Intro' || p.name !== 'Intro'), k = ps.findIndex((p) => Math.abs(p.b - b) < 0.01); partUndo();
   if (setParts(k >= 0 ? ps.map((p, j) => (j === k ? { ...p, name: nm, by: 'andy' } : p)) : ps.concat([{ b, name: nm, by: 'andy' }])) === false) return;
   RL.taps.push(b); draw(); updateHdr(); toast(`${nm} · bar ${barNo(b)}`, 900); }
@@ -406,7 +406,7 @@ addEventListener('keydown', (e) => {
   if (q.k === 'count' && /^[1-4]$/.test(k) && !e.shiftKey) { stop2(); const c = tfCur(); tfPick(k === '4' ? { ...c, live: !c.live } : { ...c, feel: RL_FEELS[+k - 1][0] }); return rlBar(); }
   if (q.k === 'key' && /^[1-9]$/.test(k) && !e.shiftKey) { stop2(); return rlKeyPick(+k - 1); }
   if (q.k === 'intro' && k === '`') { stop2(); return rlIntroTap(); }
-  if (q.k === 'one' && k === '`') { stop2(); return rlIntroTap(); }  // Andy 06:57 Dec 16: ` sets the Intro here too (on the Groove = a part that starts on the beat)
+  if (q.k === 'one' && k === '`') { stop2(); return toast('The Intro is a part now: tap ` while the parts play.', 2500); }  // Andy 07:36 Dec 16
   if (q.k === 'play' && RL.play) {
     if (/^[2-8]$/.test(k) && !e.shiftKey) { stop2(); return rlTapPart(PART_NAMES[+k - 1]); }
     if (k === '`') { stop2(); return rlTapPart('Intro'); }

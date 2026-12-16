@@ -203,7 +203,7 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   const io = await p.evaluate(() => { if (!S.warp || typeof tTake !== 'function') return { skip: 1 }; const keep = JSON.stringify(S.edit.parts || null), ki = [S.edit.intro, S.edit.intro_time];
     tTake({ k: 'intro', t: secAt(0), exact: true }); const r = { ib: introBeat(), part: partsNow().find((p) => Math.abs(p.b) < 0.01), intro: S.edit.intro, t: S.edit.intro_time, g: secAt(0) };
     S.edit.parts = JSON.parse(keep); S.edit.intro = ki[0]; S.edit.intro_time = ki[1]; if (S.edit.parts == null) delete S.edit.parts; return r; });
-  ok('O1 the Intro can be set on the Groove', !io.skip && io.ib != null && Math.abs(io.ib) < 0.01 && io.part && io.part.name === 'Intro' && io.intro === 'downbeat', io);
+  ok('O1 the Intro is a part, set on the Groove, no Intro mark written', !io.skip && io.ib != null && Math.abs(io.ib) < 0.01 && io.part && io.part.name === 'Intro' && io.intro == null && io.t == null, io);
   // ---- N. Groove re-check songs come first in Learn (Andy 2026-12-16 06:37)
   const rc = await p.evaluate(() => { const T = S.train.songs || (S.train.songs = {}), rows = trainRows(S.lib || [], 'todo'); if (rows.length < 2) return { skip: rows.length };
     const last = rows[rows.length - 1].rel, was = T[last]; T[last] = { ...(was || {}), why: 'Groove re-check: yours vs new rule' };
