@@ -88,8 +88,8 @@ function rkAddSlot(i, lb) {
 
 // ----- drag a part from the part strip (core.js partBodyDrag calls these) -----
 function rkPadAt(m) { const el = document.elementsFromPoint(m.clientX, m.clientY).map((t) => t.closest && t.closest('#rpbot .rkpad')).find(Boolean); return el || null; }
-function rkDragHover(m) { const p = rkPadAt(m); document.querySelectorAll('#rpbot .rkpad.dropok').forEach((x) => { if (x !== p) x.classList.remove('dropok'); }); if (p) p.classList.add('dropok'); return !!p; }
-function rkDropAt(m, lb) { const p = rkPadAt(m); document.querySelectorAll('#rpbot .rkpad.dropok').forEach((x) => x.classList.remove('dropok')); if (!p) return false; rkAddSlot(+p.dataset.pad, lb); return true; }
+function rkDragHover(m) { document.body.classList.add('rkdrag'); const p = rkPadAt(m); document.querySelectorAll('#rpbot .rkpad.dropok').forEach((x) => { if (x !== p) x.classList.remove('dropok'); }); if (p) p.classList.add('dropok'); return !!p; }
+function rkDropAt(m, lb) { document.body.classList.remove('rkdrag'); const p = rkPadAt(m); document.querySelectorAll('#rpbot .rkpad.dropok').forEach((x) => x.classList.remove('dropok')); if (!p) return false; rkAddSlot(+p.dataset.pad, lb); return true; }
 
 // ----- play a pad (gate) -----
 function rkPlay(i) {

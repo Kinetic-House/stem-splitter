@@ -54,7 +54,7 @@ function rlStart(step, at) { if (!railsOn() || !S.song || !S.info) return; rlSto
   RL.i = Math.max(0, Math.min(resume || 0, Math.max(0, RL.qs.length - 1)));
   if (!RL.qs.length) { const nm = TSTEPS[step][1];  // the last step never sets the song by itself: Enter does
     if (tNext(step) == null) { RL.qs = [{ k: 'done' }]; RL.i = 0; return rlGo(); }
-    toast(`${nm}: the app is sure of everything here, so nothing to ask.`, 2200); return setTimeout(() => { if (railsOn() && RL.rel === S.song && RL.step === step) trainEnter(); }, 900); }
+    return setTimeout(() => { if (railsOn() && RL.rel === S.song && RL.step === step) trainEnter(); }, 900); }
   if (RL.qs[RL.i].k === 'play' && sv && sv.step === step && sv.rev != null) return rlReview(sv.rev);  // he left during the review
   rlGo(); }
 const rlQ = () => (RL.review ? RL.review.items[RL.review.i] : RL.qs[RL.i]) || null;
