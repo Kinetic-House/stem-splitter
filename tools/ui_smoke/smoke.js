@@ -97,6 +97,15 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
     const on = await p.evaluate(() => S.playing); await wait(300); const still = await p.evaluate(() => S.playing);
     await p.mouse.click(pb.x + 20, pb.y + 20); await wait(300); const off = !(await p.evaluate(() => S.playing));
     ok('R4 clicking a pad plays its part, clicking it again stops', on && still && off, { on, still, off }); }
+  { await p.keyboard.press('Escape'); await p.click('#stemcol .stem[data-clip="ton"]'); await wait(6000);
+    const n = await p.$$eval('#partsband .sb', (e) => e.length), pts = await p.$$eval('#partsband .pt', (e) => e.length), warp = await p.evaluate(() => !!S.warp);
+    await shot('k-tonal-bar');
+    ok('C7 with Tonal picked the parts bar shows chord blocks instead of part names', !warp || (n > 0 && pts === 0), { n, pts, warp });
+    for (const st of ['drm', 'vox']) { await p.click(`#stemcol .stem[data-clip="${st}"]`); await wait(6000);
+      const r = await p.evaluate((st) => ({ n: document.querySelectorAll('#partsband .sb').length, pts: document.querySelectorAll('#partsband .pt').length, d: SB[st] && SB[st].rel === S.song }), st);
+      await shot('k-lane-' + st); ok(`C9 the Lane loads for ${st} (blocks or none, never part names)`, !warp || (r.d && r.pts === 0), r); }
+    await p.click('#stemcol .stem[data-clip="ful"]'); await wait(400);
+    ok('C8 back on Full the parts bar shows the parts', !warp || (await p.$$eval('#partsband .sb', (e) => e.length)) === 0); }
   await p.click('#stemcol .stem[data-clip="drm"]', { button: 'right' }); await wait(300);
   ok('R5 right-click a stem icon: Volume, High-pass, Warp, Play, Priority', (await p.$$('#rkstem [data-rs]')).length === 5);
   await shot('r-stem');
