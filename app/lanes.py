@@ -623,7 +623,7 @@ def _lane_boxes(rel: str, stem: str, drafts: bool = False) -> list:
         elif x.get("by") == "andy" and was != now:
             out.append({"s": "fix", "tip": f"{where}: {WORD[stem]} {was} → {now}"})
         else:
-            out.append({"s": "ok", "tip": f"{where}: {now} (app right)"})
+            out.append({"s": "ok", "tip": f"{where}: {now} (Scan right)"})
     return out
 
 
@@ -644,7 +644,7 @@ def song_score(rel: str) -> dict:
     if g.get("drop") is not None and m.get("drop") is not None and (done[0] or is_set):
         d = float(m["drop"]) - float(g["drop"])
         if abs(d) <= 0.15:
-            box.append({"s": "ok", "tip": "Groove: app right"})
+            box.append({"s": "ok", "tip": "Groove: Scan right"})
         else:
             db = float(bm[0](float(m["drop"])) - bm[0](float(g["drop"]))) if bm else d * 2
             box.append({"s": "fix", "tip": f"Groove: moved {_bar_word(round(db * 4) / 4)}"})
@@ -660,7 +660,7 @@ def song_score(rel: str) -> dict:
             bar = int(p["b"] // 4) + 1
             near = min(app, key=lambda q: abs(q["b"] - p["b"]), default=None)
             if near and abs(near["b"] - p["b"]) <= 0.25 and near["name"] == p["name"]:
-                box.append({"s": "ok", "tip": f"{p['name']} · bar {bar}: app right"})
+                box.append({"s": "ok", "tip": f"{p['name']} · bar {bar}: Scan right"})
             elif near and abs(near["b"] - p["b"]) <= 0.25:
                 box.append({"s": "fix", "tip": f"Bar {bar}: {near['name'] or 'part'} → {p['name']}"})
             elif near and abs(near["b"] - p["b"]) <= 8:

@@ -444,4 +444,4 @@ function songScoreHtml() { const rel = S.song; if (!rel) return '<div class="scs
   order.forEach((i, n) => { const st = r.steps.find((x) => x.step === i); if (!st) return; const cur = S.tstep === i, cls = st.done ? 'ok' : cur ? 'cur' : st.none ? 'off' : '';
     const bx = st.none ? '<span class="trsub">no stem</span>' : st.boxes.map((b) => `<i class="scb ${b.s}" title="${esc(b.tip)}"></i>`).join('');
     h += `<div class="scrow ${cls}"><span class="scn">${n + 1}</span><span class="scl">${esc(st.name)}</span><span class="scbx">${bx}</span></div>`; });
-  return h + '<div class="sckey"><i class="scb ok"></i>app was right <i class="scb fix"></i>you fixed <i class="scb todo"></i>to check</div></div>'; }
+  return h + '<div class="sckey"><i class="scb ok"></i>Scan was right <i class="scb fix"></i>you fixed <i class="scb todo"></i>to check</div></div>'; }
