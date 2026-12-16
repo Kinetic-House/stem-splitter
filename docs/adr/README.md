@@ -20,3 +20,10 @@ One file per decision, named `NNNN-short-title.md`. Each records context, the de
 - [0079](0079-waveform-feel.md) The waveform's feel: plain pointer, calm Magic Mouse scrolling, warp markers only in the top strip, a click while playing jumps there, Follow, sections lit only when picked, % only near the marker, edge creep
 - [0080](0080-library-search.md) A search box in the library: far left of the top bar, open folder only, matches artist/title/key/tags, stays on your tab, ⌘F, kept across folders
 - [0081](0081-question-box-and-learn-tray.md) A cleaner question box (one strip with Confirm, amber only while waiting, "1 of 2", markers are the Drop/Section answer) and an always-open learn tray (listen, teach, Set all, to answer)
+- [0086](0086-one-notebook-per-song.md) One notebook per song on the 4TB (Stem App/Notebooks), found by sound: marks, grid, answers and every change kept; identical copies share; a new copy carries answers only if it lines up
+- [0087](0087-scoreboard-on-andys-answers.md): one scoreboard scores every marker finder on Andy's answers
+- [0088](0088-export-in-its-own-module.md): Export (rename, tags, (ful), undo) in its own module, behind its guard
+- [0089](0089-one-learner.md): one learner for the whole library, every 5 Confirms, judged by the scoreboard (Helping / Neutral / Making it worse), song history with locked earlier versions, padlock = Confirm
+- [0090](0090-page-in-screens.md): app page split into ui/app.css + 8 scripts (no visible change); Next part kept; fills part-start gate softer
+- [0091](0091-lessons-judged-on-held-out-songs.md): a lesson is scored on songs it did not learn from (4 piles), needs 8 answers of a kind and a held-out gain of 2 to switch
+- [0092](0092-answers-without-audio-are-scored.md): answers on trashed test songs are scored from saved listening + old grids (The One, next part; Intro/Pickup only if answered since 13 Dec)

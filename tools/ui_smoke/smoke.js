@@ -1,0 +1,227 @@
+// UI smoke test for the frame (Andy 2026-12-16 v21: right panel Home | Export + lightbulb, song rack pads). Run through run.sh (it starts a pretend library on :8771).
+// Each check prints PASS/FAIL; any page error fails the run. Exit code = number of failures.
+const { chromium } = require('playwright');
+const fs = require('fs');
+const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3] || '/tmp/stemapp-sandbox/shots';
+fs.mkdirSync(SHOTS, { recursive: true });
+const results = [];
+const ok = (name, cond, info) => { results.push([name, !!cond, info]); console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}${info !== undefined ? '  · ' + JSON.stringify(info) : ''}`); };
+const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Stem-App': '1' }, body: JSON.stringify(body || {}) }).then((r) => r.json()), [path, body]);
+
+(async () => {
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ viewport: { width: 1512, height: 900 } });
+  const p = await ctx.newPage();
+  const errs = [];
+  p.on('dialog', (d) => d.accept());
+  p.on('pageerror', (e) => errs.push(e.message));
+  p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push('console: ' + m.text()); });
+  const st = () => p.evaluate(() => ({ tab: S.tab, song: S.song, hint: ((document.querySelector('#rlhint') || {}).innerText || '').split('\n')[0], batch: (S.batch || []).length, pv: !!S.pv }));
+  const wait = (ms) => p.waitForTimeout(ms);
+  const shot = (n) => p.screenshot({ path: `${SHOTS}/${n}.png` });
+  const homeRows = () => p.$$eval('#tray .lrow[data-rel]', (rs) => rs.map((r) => r.dataset.rel));
+
+  // ---- A. first load opens Home; the lightbulb starts Learn with a question
+  await p.goto(URL); await p.evaluate(() => localStorage.clear()); await p.reload(); await wait(4000);
+  let s = await st();
+  ok('A1 right panel: Home | Export toggle + one orange button, no tabs on top', (await p.$$('#rphd [data-rp]')).length === 2 && !!(await p.$('#rpgo')) && (await p.$$('#ttabs .ttab')).length === 0);
+  ok('A2 opens on Home', s.tab === 'home', s.tab);
+  await shot('a-home');
+  await p.click('#rpgo'); await wait(3000); s = await st();
+  ok('A3 the lightbulb starts Learn with a song open', s.tab === 'learn' && !!s.song, s);
+  ok('A4 the question bubble shows', !!s.hint, s.hint);
+  ok('A5 the lightbulb is lit while learning', await p.$eval('#rpgo', (e) => e.classList.contains('lit')));
+  ok('A6 old status line hidden', await p.$eval('#footbar', (e) => getComputedStyle(e).display === 'none'));
+  await shot('a-learn');
+  // ---- M. Audit Dec 16: a Learn song nobody touched shows no "1 change" tag; Esc closes Scores first
+  { const fresh = await p.evaluate(() => ({ dirty: !!S.dirty, tag: ($('#lockbtn') || {}).textContent || '' }));
+    ok('M1 a fresh Learn song has no change tag', !fresh.dirty && !/change/.test(fresh.tag), fresh);
+    await p.click('[data-sh="scores"]'); await wait(600); await p.keyboard.press('Escape'); await wait(600);
+    ok('M2 Esc closes Scores and stays in Learn', await p.evaluate(() => !S.scores && S.tab === 'learn')); }
+
+  const hl = await p.evaluate(() => hookList());
+  ok('A7 screen hooks run in their set order (draw: train, frame, rails)', JSON.stringify(hl.draw) === JSON.stringify(['after 10 train', 'after 30 shell', 'after 40 rails']), hl.draw);
+  const other = await p.evaluate(() => (S.lib || []).map((d) => d.rel).find((r) => r !== S.song));
+  await p.click(`#tray .lrow[data-rel="${other}"] span:nth-of-type(4)`, { force: true }).catch(() => {}); await wait(800);
+  ok('A8 Learn stays on its song when another row is clicked', (await st()).song === s.song);
+  const n0 = await p.evaluate(() => ((S.info && S.info.mark && S.info.mark.parts) || []).length);
+  await p.keyboard.press('Escape'); await wait(800);
+  { const n = await p.evaluate(() => partsNow().length); ok('M3 Esc before any tap keeps the app\'s parts', n === n0, { n0, n }); }
+  await p.click('#rpgo'); await wait(1500);
+  const back = await st();
+  ok('A9 Esc then the lightbulb comes back to the same song and question', back.song === s.song && !!back.hint, back);
+  // ---- B. answer questions until two songs are set
+  const seen = new Set([s.song]); let sets = 0, steps = 0, last = s.song;
+  while (steps < 40 && sets < 2) { await p.keyboard.press('Enter'); await wait(900); steps++; s = await st(); if (s.song !== last) { sets++; last = s.song; seen.add(s.song); } }
+  ok('B1 Enter walks to the next song (2 songs set)', sets >= 2, { steps, songs: seen.size });
+  const lockedNow = await p.evaluate(() => (S.lib || []).filter((d) => d.locked).length);
+  ok('B2 set songs carry the Set flag', lockedNow >= 2, lockedNow);
+  for (let i = 0; i < 10 && !s.hint; i++) { await wait(500); s = await st(); }  // the next song loads in the background
+  ok('B3 the bubble follows to the new song', !!s.hint, s.hint);
+
+  // ---- C. Esc goes Home; Home lists the whole folder; volume + metronome sit in the song bar
+  await p.keyboard.press('Escape'); await wait(1200); s = await st();
+  ok('C1 Esc goes Home', s.tab === 'home', s.tab);
+  ok('C2 no question bubble outside Learn', !(await p.$('#rlhint')));
+  const hr = await homeRows(), nLib = await p.evaluate(() => (S.lib || []).length);
+  ok('C3 Home lists the whole folder', hr.length > 0 && hr.length === nLib, { rows: hr.length, lib: nLib });
+  const treeSet = await p.$eval('#rptop .rptr .st', (e) => +e.textContent.replace(/\D/g, '')), fin = await p.evaluate(() => statusCounts().finished);
+  ok('C4 the folder tree\'s "N set" matches', treeSet === fin, { tree: treeSet, finished: fin });
+  ok('C5 volume and metronome sit in the song bar, left of play', await p.evaluate(() => { const v = document.querySelector('#songbar #volbtn'), m = document.querySelector('#songbar #metbtn'), pl = document.querySelector('#songbar #playbtn'); return !!(v && m && pl) && v.getBoundingClientRect().left < pl.getBoundingClientRect().left; }));
+  ok('C6 the stem column is on the waveform\'s left edge', await p.evaluate(() => document.querySelector('#stemcol').getBoundingClientRect().left < document.querySelector('#cv').getBoundingClientRect().left));
+  await shot('c-home');
+
+  // ---- D. a click opens the song in the waveform below (stays Home), Space plays and stops
+  await p.click(`#tray .lrow[data-rel="${hr[0]}"] span:nth-of-type(4)`); await wait(2000); s = await st();
+  ok('D1 a click opens the song below and stays Home', s.tab === 'home' && s.song === hr[0], s);
+  await p.keyboard.press(' '); await wait(800);
+  ok('D2 Space plays it', await p.evaluate(() => S.playing));
+  await p.keyboard.press(' '); await wait(500);
+  ok('D3 Space again stops it', !(await p.evaluate(() => S.playing)));
+
+  // ---- R. the song rack
+  ok('R1 16 square pads', await p.$$eval('#rpbot .rkpad', (ps) => ps.length === 16 && ps.every((e) => Math.abs(e.offsetWidth - e.offsetHeight) <= 1)));
+  const bottom = await p.$$eval('#rpbot .rkpad', (ps) => ps.slice(12).map((e) => e.textContent.trim()));
+  ok('R2 default bottom row: Intro, Verse, Pre, Chorus', bottom.join() === 'Intro,Verse,Pre,Chorus' || bottom.every((t, k) => t.startsWith(['Intro', 'Verse', 'Pre', 'Chorus'][k])), bottom);
+  { const pt = await p.$('#partsband .pt:not(.blank)'); const bb = await pt.boundingBox(); const pb = await (await p.$('#rpbot .rkpad[data-pad="12"]')).boundingBox();
+    const lb = await p.evaluate(() => partLabels(partsNow()).find(Boolean));
+    await p.mouse.move(bb.x + 20, bb.y + 8); await p.mouse.down(); await p.mouse.move(bb.x + 40, bb.y + 8, { steps: 3 }); await p.mouse.move(pb.x + pb.width / 2, pb.y + pb.height / 2, { steps: 10 }); await p.mouse.up(); await wait(900);
+    const r = await api(p, '/api/rack', { rel: hr[0] });
+    ok('R3 dragging a part onto a pad puts it there (saved)', r.own && (r.rack.pads[12] || []).includes(lb), { lb, pad: r.rack.pads[12] }); }
+  { const pb = await (await p.$('#rpbot .rkpad:not(.off):not(.miss)')).boundingBox(); await p.mouse.click(pb.x + 20, pb.y + 20); await wait(500);
+    const on = await p.evaluate(() => S.playing); await wait(300); const still = await p.evaluate(() => S.playing);
+    await p.mouse.click(pb.x + 20, pb.y + 20); await wait(300); const off = !(await p.evaluate(() => S.playing));
+    ok('R4 clicking a pad plays its part, clicking it again stops', on && still && off, { on, still, off }); }
+  await p.click('#stemcol .stem[data-clip="drm"]', { button: 'right' }); await wait(300);
+  ok('R5 right-click a stem icon: Volume, High-pass, Warp, Play, Priority', (await p.$$('#rkstem [data-rs]')).length === 5);
+  await shot('r-stem');
+  await p.check('#rkstem [data-rs="prio"]'); await wait(800);
+  { const r = await api(p, '/api/rack', { rel: hr[0] }); ok('R6 Priority stem is saved with the song\'s rack', r.rack.stems.drm.prio === true); }
+  await p.keyboard.press('Escape'); await p.click('#rpbot [data-rkv="default"]'); await wait(300);
+  ok('R7 Default shows the Default layout', await p.$$eval('#rpbot .rkpad', (ps) => ps.length === 16) && await p.evaluate(() => rkCur() === S.rk.default));
+  await p.click('#rpbot [data-rkv="song"]'); await wait(200);
+  await shot('r-rack');
+
+  // ---- E. opening a finished song in Learn asks nothing
+  await p.evaluate((r) => openInLearn(r), hr[0]); await wait(2000); s = await st();
+  ok('E1 a finished song opens in Learn', s.tab === 'learn' && s.song === hr[0], s);
+  ok('E2 the list shows that row', await p.evaluate((r) => { const e = document.querySelector(`#tray .lrow[data-rel="${CSS.escape(r)}"]`); if (!e) return false; const a = e.getBoundingClientRect(), t = document.querySelector('#tray').getBoundingClientRect(); return a.top >= t.top - 2 && a.bottom <= t.bottom + 2; }, hr[0]));
+
+  const v = await p.evaluate(() => ({ filter: S.lfilter, order: S.lorder, asking: railsOn() }));
+  ok('E3 Learn keeps its own list order for a finished song', v.filter === 'answer' && v.order === 'answer', v);
+  ok('E4 Learn asks nothing about a finished song', !v.asking && !(await p.$('#rlhint .bq')), v);
+  // ---- E5-E8 (Andy 00:07-00:18 Dec 16): no locks; the Set tag shows, an edit turns it orange, Enter sets it again
+  const tag = () => p.evaluate(() => { const b = document.querySelector('#lockbtn'); return b ? { cls: b.className, txt: b.textContent } : null; });
+  let tg = await tag(); const setRel = await p.evaluate(() => S.song);
+  ok('E5 a set song shows the green ✓ Set tag (no padlock, no Save button)', !!tg && /\bon\b/.test(tg.cls) && /Set/.test(tg.txt) && !(await p.$('#savebtn')) && !(await p.$('.lkbtn')), tg);
+  await p.evaluate(() => { S.edit.parts = partsNow().map((q, i) => (i ? q : Object.assign({}, q, { name: q.name === 'Verse' ? 'Chorus' : 'Verse', by: 'andy' }))); S.dirty = true; updateHdr(); });
+  tg = await tag();
+  ok('E6 editing a set song turns the tag orange "Set song ↵"', /\bchg\b/.test(tg.cls) && /Set song/.test(tg.txt), tg);
+  let saved = null; const onReq = (r) => { if (r.method() === 'POST' && /\/api\/song\/save$/.test(r.url())) saved = JSON.parse(r.postData() || '{}'); }; p.on('request', onReq);
+  await p.focus('#cv').catch(() => {}); await p.keyboard.press('Enter'); await wait(2500); p.off('request', onReq);
+  const stillSet = await p.evaluate((r) => !!((S.lib || []).find((d) => d.rel === r) || {}).locked, setRel);
+  ok('E7 Enter saves the edit and the song stays Set', !!saved && saved.rel === setRel && !!(saved.edit || {}).parts && !saved.edit.draft && stillSet, { saved: !!saved, stillSet });
+  // ---- F. Export: add all, server keeps the batch, Export writes the racks and empties the tray
+  await p.click('#rphd [data-rp=export]'); await wait(1500); s = await st();
+  ok('F1 Export opens in the right panel', s.tab === 'export' && !!(await p.$('#rptop #xbatch')));
+  const dropTxt = await p.$eval('#xbatch', (e) => e.innerText).catch(() => '');
+  const ready = await p.evaluate(() => exportRels().length);
+  ok('F2 drop zone offers the set songs', new RegExp(`Add all ${ready} set`).test(dropTxt), { dropTxt, ready });
+  if (ready) await p.click('[data-sh=addall]'); await wait(1200); s = await st();
+  ok('F3 Add all fills the tray', s.batch === ready, { batch: s.batch, ready });
+  const srv = await api(p, '/api/export-batch', {});
+  ok('F4 the server has the same tray', (srv.rels || []).length === s.batch, srv.rels && srv.rels.length);
+  await p.reload(); await wait(3500); s = await st();
+  ok('F5 after a reload: still on Export with the tray', s.tab === 'export' && s.batch === ready, s);
+  await p.click('#rptop [data-sh=xset]'); await wait(800);
+  ok('F6 Settings: folder, rack name, Live tags, missing part', !!(await p.$('[data-xs=rackFolder]')) && !!(await p.$('[data-xs=rackName]')) && (await p.$$('[data-xsv]')).length === 5);
+  await shot('f-export');
+  const goBtn = await p.$('#rptop .rpft [data-sh=export]');  // the corner is always the Learn bulb (Andy 2026-12-16)
+  ok('F7 the export button is on', goBtn && !(await goBtn.isDisabled()));
+  let exp = null; p.on('response', async (r) => { if (/\/api\/rack\/export$/.test(r.url())) exp = await r.json().catch(() => null); });
+  if (goBtn) { await goBtn.click(); for (let i = 0; i < 30 && !exp; i++) await wait(500); }
+  await wait(800); s = await st();
+  ok('F8 racks written (.adg in the export folder)', exp && exp.done.length === ready && exp.done.every((d) => /\.adg$/.test(d.path)), exp && { done: exp.done.length, failed: exp.failed });
+  ok('F9 written songs left the tray', s.batch === 0, s.batch);
+
+  // ---- G. Learn again: no stuck state, nothing thrown anywhere
+  await p.click('#rphd [data-rp=home]'); await wait(500); await p.click('#rpgo'); await wait(2000); s = await st();
+  ok('G1 Learn opens a song or says all learned', !!s.song || !!(await p.$('#ldone')), s);
+  const agree = await p.evaluate(() => { const c = statusCounts(); return { learned: [c.learned, learnCounts().done], toExport: [c.toExport, exportRels().length], homeRows: [c.n, libShown.call ? (S.tab = 'home', libShown().length) : -1] }; });
+  await p.evaluate(() => { S.tab = 'learn'; });
+  ok('G2 every count agrees (Learn ring, Export, Home list)', Object.values(agree).every(([a, b]) => a === b), agree);
+  await shot('g-learn');
+
+  // ---- H. Remove the song being learned from its library row (Andy 2026-12-16 05:30): it shows lit in the list, right-click > Remove, Learn goes on
+  if (s.song) {
+    const gone = s.song, sel = `#tray .lrow.cur[data-rel="${gone}"]`;
+    const lit = await p.$eval(sel, (e) => +getComputedStyle(e).opacity).catch(() => 0);
+    ok('H1 the song being learned is lit in the library', lit === 1, lit);
+    const vis = await p.$eval(sel, (e) => { const r = e.getBoundingClientRect(), b = e.closest('.lbody').getBoundingClientRect(); return r.top >= b.top && r.bottom <= b.bottom; }).catch(() => false);
+    ok('H1b its row is scrolled into view', vis, vis);
+    await p.click(sel, { button: 'right', position: { x: 200, y: 8 } }).catch(() => {}); await wait(300);
+    const rm = await p.$$eval('#ctx button', (bs) => bs.findIndex((b) => /Remove/.test(b.textContent)));
+    ok('H2 right-click offers Remove', rm >= 0, rm);
+    if (rm >= 0) { await p.click(`#ctx button:nth-of-type(${rm + 1})`).catch(() => p.evaluate((i) => document.querySelectorAll('#ctx button')[i].click(), rm)); await wait(3000); }
+    s = await st();
+    const inLib = await p.evaluate((r) => (S.lib || []).some((d) => d.rel === r), gone);
+    ok('H3 the song leaves the library and Learn moves on', !inLib && s.song !== gone && s.tab === 'learn', { gone, s });
+  } else ok('H1 a song to learn (none left)', false, s);
+  // ---- I. A slow save shows "Saving…" on the button and dims the box, then clears (Andy 2026-12-16 05:38-05:39)
+  const sv = await p.evaluate(async () => { if (!S.song || !document.querySelector('#rlhint [data-rl=yes]')) return { skip: 'no question box' };
+    const go = rlSaving(() => new Promise((r) => setTimeout(r, 900))); await new Promise((r) => setTimeout(r, 400)); const btn = document.querySelector('#rlhint [data-rl=yes]');
+    const mid = { txt: btn && btn.textContent, busy: document.body.classList.contains('rlbusy'), op: +getComputedStyle(document.querySelector('#rlhint')).opacity };
+    await go; const b2 = document.querySelector('#rlhint [data-rl=yes]');
+    return { mid, after: { busy: document.body.classList.contains('rlbusy'), txt: b2 && b2.textContent } }; });
+  ok('I1 a slow save shows Saving… and dims the question box', sv.skip ? false : sv.mid.txt === 'Saving…' && sv.mid.busy && sv.mid.op < 1, sv);
+  ok('I2 it clears once the save is done', sv.skip ? false : !sv.after.busy && sv.after.txt !== 'Saving…', sv.after);
+  // ---- J. Live tempo is a switch on top of the feel; Triplet shows the triplet grid (Andy 2026-12-16 05:41, 05:46)
+  const lv = await p.evaluate(() => { if (!S.song || typeof tfPick !== 'function') return { skip: 1 }; const c = tfCur();
+    tfPick({ ...c, feel: 'slow128' }); tfPick({ ...tfCur(), live: !c.live }); clearTimeout(S.tfT); tfPreview(); stop();
+    const r = { feel: tfCur().feel, live: tfCur().live, was: c.live, trip: S.triplet, lab: tfLabel(tfCur()), grid: gridLabel() }; tfClear(); return r; });
+  ok('J1 Triplet + Live can both be on', !lv.skip && lv.feel === 'slow128' && lv.live === !lv.was, lv);
+  ok('J2 a Triplet feel shows the triplet grid', !lv.skip && lv.trip === true && /T$|Off/.test(lv.grid), lv);
+  // ---- K. No help text in the question box (Andy 2026-12-16 06:25: it made Next jump)
+  ok('K1 no "Not right" help text in the question box', !(await p.$('#rlhint .rlfix, #rlhint .bfix')), 'fix line found');
+  // ---- L. In Learn the play-from readout sits left of the question box, never under it (Andy 2026-12-16 06:28)
+  const rd = await p.evaluate(() => { const bx = document.querySelector('#wavewrap>#rlhint.bubble'), cv = document.querySelector('#cv'); if (!bx || !cv || !S.warp) return { skip: 1 };
+    const L = bx.offsetLeft - cv.offsetLeft; S.lastPlayed = null; S.cursor = beatAt(secAt(S.p0 + S.span * ((L + 60) / cv.clientWidth))); draw();  // a play-from line under the box
+    const g = cv.getContext('2d'), fr = g.fillRect.bind(g), rr = g.roundRect.bind(g); let got = null; g.roundRect = (x, y, w, h, r) => { if (h === 14) got = [x, w]; return rr(x, y, w, h, r); }; draw(); g.roundRect = rr;
+    return { L, got }; });
+  ok('L1 the play-from readout stays left of the question box', !rd.skip && rd.got && rd.got[0] + rd.got[1] <= rd.L, rd);
+  const ln = await p.evaluate(async () => { const bx = document.querySelector('#wavewrap>#rlhint.bubble'), cv = document.querySelector('#cv'); if (!bx || !cv) return { skip: 1 };
+    stop(); const L = bx.offsetLeft - cv.offsetLeft, W = cv.clientWidth; S.cursor = S.p0 + S.span * ((L + 80) / W); draw(); await new Promise((r) => setTimeout(r, 100));
+    return { L: bx.offsetLeft - cv.offsetLeft, x: beatToX(S.cursor, W) }; });
+  ok('L2 the play-from line stays left of the question box', !ln.skip && ln.x < ln.L, ln);
+  // ---- M. While something saves, the waveform greys out and says what (Andy 2026-12-16 06:33)
+  const so = await p.evaluate(async () => { const go = withSaving('Saving this step…', () => new Promise((r) => setTimeout(r, 500))); await new Promise((r) => setTimeout(r, 100));
+    const o = document.getElementById('saveov'), mid = o && { txt: o.textContent, pe: getComputedStyle(o).pointerEvents, cover: o.offsetWidth === document.getElementById('wavewrap').offsetWidth };
+    await go; return { mid, gone: !document.getElementById('saveov'), wrapped: /withSaving/.test(String(saveSong)) }; });
+  ok('M1 saving greys the waveform with what is saving, then clears', so.mid && so.mid.txt === 'Saving this step…' && so.mid.pe !== 'none' && so.mid.cover && so.gone && so.wrapped, so);
+  // ---- O. The Intro can start ON the Groove (Andy 2026-12-16 06:34)
+  const io = await p.evaluate(() => { if (!S.warp || typeof tTake !== 'function') return { skip: 1 }; const keep = JSON.stringify(S.edit.parts || null), ki = [S.edit.intro, S.edit.intro_time];
+    tTake({ k: 'intro', t: secAt(0), exact: true }); const r = { ib: introBeat(), part: partsNow().find((p) => Math.abs(p.b) < 0.01), intro: S.edit.intro, t: S.edit.intro_time, g: secAt(0) };
+    S.edit.parts = JSON.parse(keep); S.edit.intro = ki[0]; S.edit.intro_time = ki[1]; if (S.edit.parts == null) delete S.edit.parts; return r; });
+  ok('O1 the Intro can be set on the Groove', !io.skip && io.ib != null && Math.abs(io.ib) < 0.01 && io.part && io.part.name === 'Intro' && io.intro === 'downbeat', io);
+  // ---- N. Groove re-check songs come first in Learn (Andy 2026-12-16 06:37)
+  const rc = await p.evaluate(() => { const T = S.train.songs || (S.train.songs = {}), rows = trainRows(S.lib || [], 'todo'); if (rows.length < 2) return { skip: rows.length };
+    const last = rows[rows.length - 1].rel, was = T[last]; T[last] = { ...(was || {}), why: 'Groove re-check: yours vs new rule' };
+    const first = trainRows(S.lib || [], 'todo')[0].rel, nx = rlNext('__none__'); if (was) T[last] = was; else delete T[last]; return { last, first, nx }; });
+  ok('N1 a Groove re-check song comes first in Learn', !rc.skip && rc.first === rc.last && rc.nx === rc.last, rc);
+  // ---- P. Learn asks before moving on to another batch (Andy 2026-12-16 06:40)
+  const ba = await p.evaluate(async () => { const T = S.train.songs || (S.train.songs = {}), cur = S.song, nx = trainRows(S.lib || [], 'todo').map((d) => d.rel).find((r) => r !== cur);
+    if (!cur || !nx) return { skip: 1 }; const was = T[nx]; T[nx] = { ...(was || {}), why: 'Groove re-check: yours vs new rule' };
+    rlOpen(nx); await new Promise((r) => setTimeout(r, 300)); const el = document.getElementById('rlbatch'), r = { asked: !!(el && el.style.display === 'flex'), txt: el && el.textContent, stayed: S.song === cur };
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await new Promise((r2) => setTimeout(r2, 300));
+    r.gone = !el || el.style.display === 'none'; if (was) T[nx] = was; else delete T[nx]; return r; });
+  ok('P1 Learn asks before a new batch, names it, Esc stays', !ba.skip && ba.asked && /Groove re-check/.test(ba.txt) && ba.stayed && ba.gone, ba);
+  const io2 = await p.evaluate(() => { if (!S.warp || typeof rlIntroTap !== 'function') return { skip: 1 }; const keep = JSON.stringify(S.edit.parts || null), ki = [S.edit.intro, S.edit.intro_time]; stop(); S.cursor = 0;
+    rlIntroTap(); const r = { ib: introBeat(), p0: partsNow().find((p) => Math.abs(p.b) < 0.01) };
+    S.edit.parts = JSON.parse(keep); S.edit.intro = ki[0]; S.edit.intro_time = ki[1]; if (S.edit.parts == null) delete S.edit.parts; return r; });
+  ok('O2 ` on the Groove sets the Intro there', !io2.skip && io2.ib != null && Math.abs(io2.ib) < 0.01 && io2.p0 && io2.p0.name === 'Intro', io2);
+  ok('G3 no page errors', errs.length === 0, errs.slice(0, 5));
+  await b.close();
+  const bad = results.filter((r) => !r[1]).length;
+  console.log(`\n${results.length - bad}/${results.length} passed`);
+  process.exit(bad);
+})().catch((e) => { console.error('CRASH', e); process.exit(99); });

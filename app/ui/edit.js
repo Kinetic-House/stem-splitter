@@ -1,0 +1,264 @@
+'use strict';
+// ---------- save / confirm ----------
+// the one warp marker dragged onto a later 1 since the last save (Andy 05:09): it becomes the Section
+function movedSection() {
+  if (!S.edit.markers || !S.info || !S.info.warp || !S.info.warp.markers || !S.warp) return null;
+  const old = new Map(S.info.warp.markers.map((m) => [m[0], m[1]]));
+  const moved = S.warp.filter((m) => Math.abs(m[0]) >= 2 && (!old.has(m[0]) || Math.abs(old.get(m[0]) - m[1]) > 0.002));
+  const added = S.warp.length - S.info.warp.markers.length, removed = S.info.warp.markers.some((m) => !S.warp.some((q) => q[0] === m[0]));
+  return moved.length === 1 && added <= 1 && !removed && moved[0][0] >= barLen() && onOne(moved[0][0]) ? moved[0] : null;
+}
+// Andy 2026-12-12 05:25: the grid rebuilds the moment the Drop or the Section is set, no Save needed (⌘Z undoes it).
+// It doesn't confirm the song; Save/Confirm still do that.
+async function autoGrid() {
+  return; // Andy 2026-12-13 03:19: no grid rebuild while editing; Confirm (or Save) rebuilds it from the markers
+  if (!S.song || S.autoBusy) return;
+  if (!(S.edit.drop !== undefined || (S.edit.section && S.edit.section.length) || movedSection())) return;
+  S.autoBusy = true; try { await saveSong(true, true); } finally { S.autoBusy = false; }
+}
+// ---------- Set tag (Andy 00:07-00:18 Dec 16, replaces the padlock of ADR 0089): no locks. A finished song shows a green "✓ Set" tag
+// (notebook "locked"/"confirmed" = Set). Editing it turns the tag orange "● N changes · Set song ↵"; nothing saves until he presses it
+// (or Enter). Right-click the tag: what changed + Revert. Only an earlier version (History) is read-only.
+const isLocked = () => !!S.version;  // read-only: just an earlier version being looked at
+const isSet = () => !!(S.info && S.infoRel === S.song && S.info.mark && S.info.mark.locked);
+const LOCK_ON_T = 'Set: finished in Learn', LOCK_OFF_T = 'Not set yet';  // the library row tag's hover text
+const VER_MSG = 'This is an earlier version. Click "Use this version" to edit it.';
+function showLock() { const b = $('#lockbtn'); if (!b) return; const ch = S.dirty ? changeList() : [], n = ch.length + (S.tf ? 1 : 0);
+  b.className = 'settag';
+  if (S.version) { b.classList.add('ver'); b.textContent = 'Earlier version · Use this version'; b.title = 'Make this earlier version the current one, to edit it'; }
+  else if (n) { b.classList.add('chg'); b.textContent = `● ${n} change${n === 1 ? '' : 's'} · Set song ↵`; b.title = 'Save: ' + ch.concat(S.tf ? ['tempo + feel'] : []).join(', ') + ' · right-click: what changed, Revert'; }
+  else if (isSet()) { b.classList.add('on'); b.textContent = '✓ Set'; b.title = 'Set: finished in Learn. Any change you make waits for "Set song ↵".'; }
+  else { b.classList.add('off'); b.textContent = ''; b.title = ''; }
+  const c = $('#chglist'); if (c) { if (!n) c.classList.remove('open'); else c.innerHTML = '<b>Not saved yet</b>' + ch.map((x) => `<div>• ${esc(x)}</div>`).join('') + (S.tf ? '<div>• tempo + feel</div>' : '') + '<button class="tb" id="revertbtn" title="Throw away the unsaved changes">Revert</button>'; } }
+async function setSong() {  // the orange tag / Enter: save the edits and mark the song Set
+  if (!S.song || S.version) return; if (S.tf) await tfKeep(); if (!S.dirty) return showLock();
+  const ok = await saveSong(true); if (ok) toast('Set', 1600); }
+addEventListener('click', (e) => { if (!e.target.closest('#lockbtn')) return; if (S.version) return useVersion(false); if ($('#lockbtn').classList.contains('chg')) setSong(); });
+addEventListener('contextmenu', (e) => { if (!e.target.closest || !e.target.closest('#lockbtn')) return; e.preventDefault(); e.stopPropagation(); const c = $('#chglist'); if (c && $('#lockbtn').classList.contains('chg')) c.classList.toggle('open'); }, true);
+addEventListener('keydown', (e) => {  // Enter on a Set song with edits = Set song (not Confirm & next)
+  if (e.key !== 'Enter' || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || !S.song || !isSet() || !(S.dirty || S.tf) || S.leave || e.target.matches('input,select,textarea')) return;
+  e.preventDefault(); e.stopImmediatePropagation(); setSong(); }, true);
+async function saveSong(silent, auto, noReload, draft) {  // draft: a Learn step's save (Andy 07:44 Dec 15): kept on the song, not confirmed, not locked, not scored  // returns true when saved (noReload: Confirm opens the next song, so don't reload this one)
+  if (!S.song) return false;
+  if (isLocked()) { if (!silent && !auto) toast(VER_MSG, 3000); return false; }
+  if (!auto && !draft) { S.answeredHere = (S.answeredHere || []).filter((r) => r !== S.song).concat([S.song]); const t0 = openTopics(trayOf(S.song))[0]; if (t0) (S.answeredQ = S.answeredQ || {})[S.song] = { drop: 'Groove', section: 'Section', intro: 'Intro', pickup: 'Pickup', tempo: 'Tempo', meter: 'Feel', restart: '1 moved', key: 'Key' }[t0] || ''; }  // ticked in the Analyze tray's answer list
+  const edit = Object.assign({}, S.edit);
+  if (auto) { edit.grid_only = true; edit.snapshot = true; } if (draft) edit.draft = true;
+  // the Intro is a warp marker too: pin its hit to its whole beat before the Drop (counted on the screen's grid)
+  const mi = M(); if (mi.intro && mi.intro !== 'none' && mi.intro_time != null) { const ib = beatAt(mi.intro_time) - beatAt(dropTime()); edit.intro_beat = edit.fit_intro ? Math.round(ib / barLen()) * barLen() : Math.round(ib); }  // ADR 0083: an Intro on any whole beat; Fix (Andy 02:32 Dec 15) = on a 1
+  if (mi.pickup_time != null) edit.pickup_beat = Math.round(2 * (beatAt(mi.pickup_time) - beatAt(dropTime()))) / 2;
+  const shift = S.dispPts && edit.drop !== undefined ? Math.round(beatAt(edit.drop)) : 0; // keep the same audio on screen after the re-grid
+  if (edit.markers) edit.markers = S.warp;
+  /* Andy 01:29 Dec 15: parts and loops warp with the audio: send where each sits in seconds, so a new grid from Confirm puts them back on the same hit */
+  if (edit.fit_intro) { const mk = S.info.mark || {}; if (!edit.parts && (mk.parts || []).length) { edit.parts = mk.parts.map((p) => Object.assign({}, p)); edit.parts_follow = true; } if (!edit.loops && (mk.loops || []).length) edit.loops = mk.loops.map((l) => Object.assign({}, l)); }  // Fix re-tracks the grid: everything in beats goes along
+  if (edit.markers || edit.regrid || edit.drop !== undefined || edit.half || edit.double || edit.fit_intro) { for (const k of ['parts', 'loops']) if (Array.isArray(edit[k])) edit[k] = edit[k].map((q) => ({ ...q, t: Math.round(secAt(q.b) * 10000) / 10000 }));
+    if (edit.fit_intro && mi.intro_time != null && Array.isArray(edit.parts)) edit.parts = edit.parts.map((q) => (q.name === 'Intro' && q.b < -0.01 ? { ...q, t: +mi.intro_time } : q));  // the Intro part lands on the Intro's hit
+    for (const k of ['secA', 'secB']) { const v = M()[k]; if (Array.isArray(v)) edit[k + '_t'] = v.map((b) => Math.round(secAt(b) * 10000) / 10000); } }  // loop1/loop2 stay on their music (Andy 02:41 Dec 15)
+  // Andy 2026-12-12 05:09: Drop + one warp marker dragged onto a later 1 → the app rebuilds the grid from those two
+  { const ms = movedSection(); if (ms) { edit.anchor = ms; edit.section = ms; } }
+  // a Section label (kept on the song) also anchors the grid: its marker's current beat and hit
+  if (!edit.anchor && edit.section && S.warp) { const w = S.warp.find((m) => m[0] === edit.section[0]); if (w) edit.anchor = edit.section = [w[0], w[1]]; }
+  // a new Drop with a Section already on the song: rebuild from both (the Section keeps its hit; its bar is counted from the new Drop)
+  { const sc = (S.info.mark || {}).section; if (!edit.anchor && edit.drop !== undefined && sc && edit.section !== null) { const kb = Math.round((beatAt(sc[1]) - beatAt(edit.drop)) / barLen()) * barLen(); if (kb >= barLen()) edit.anchor = edit.section = [kb, sc[1]]; } }
+  if (edit.regrid && edit.markers) delete edit.markers; // a new One or tempo rebuilds the grid
+  const rel = S.song;
+  try { const sv = await api('/api/song/save', { rel, edit }); const z = auto ? ' ⌘Z undoes it.' : ''; if (noReload && draft) { if (S.song === rel) S.dirty = false; return true; } if (noReload) { const d0 = (S.lib || []).find((x) => x.rel === rel); if (d0) d0.locked = true; if (S.song === rel && S.info) { S.info.mark = S.info.mark || {}; S.info.mark.locked = true; S.dirty = false; } return true; }  // Confirm saves in the background: the next song may already be open
+    if (auto) S.gridUndo = S.song; if (!auto && !draft && S.info) { S.info.mark = S.info.mark || {}; S.info.mark.locked = true; const d0 = (S.lib || []).find((x) => x.rel === S.song); if (d0) d0.locked = true; listChanged(); setTimeout(showLock, 0); }
+    if (sv && sv.refit) toast((edit.anchor ? 'Grid rebuilt from your Groove and the next part: ' : (edit.fit_intro ? 'Intro and the Groove now both on a 1: ' : 'Grid rebuilt to fit your Pickup and the Groove: ')) + sv.refit.replace(/ \[marks\]$/, '') + z, 7000); else if (auto) toast((edit.anchor ? 'Grid rebuilt from your Groove and Section.' : 'Grid rebuilt from your 1.1.1.') + z, 5000); else if (!silent) toast('Saved. Stems use the new warp.'); S.dirty = false; if (noReload) return true; await openSong(S.song, true); if (shift) { S.p0 -= shift; draw(); } refreshTray(); return true; }
+  catch (x) { toast('Not saved: ' + x.message, 8000); return false; }
+}
+// what the unsaved edits change, in plain words (shown on hover over Save and in the Save confirm)
+function changeList() {
+  const e = S.edit, o = (S.info && S.info.mark) || {}, out = [], sec = (t) => (t == null ? '–' : (+t).toFixed(2) + ' s');
+  if (e.drop !== undefined && Math.abs((e.drop || 0) - (o.drop || 0)) > 0.005) out.push(`Groove moved ${sec(o.drop)} → ${sec(e.drop)}`);
+  if (e.markers && S.info) { const a = (S.info.warp && S.info.warp.markers) || [], b = S.warp || [], key = (m) => m[1].toFixed(3);
+    const at = new Set(a.map(key)), bt = new Set(b.map(key)), add = b.filter((m) => !at.has(key(m))).length, del = a.filter((m) => !bt.has(key(m))).length;
+    const ab = new Map(a.map((m) => [key(m), m[0]])), mv = b.filter((m) => ab.has(key(m)) && Math.abs(ab.get(key(m)) - m[0]) > 0.0005).length;
+    const n = (k, w) => `${k} warp marker${k > 1 ? 's' : ''} ${w}`;
+    if (add) out.push(n(add, 'added')); if (del) out.push(n(del, 'removed')); if (mv && !(e.drop !== undefined)) out.push(n(mv, 'moved')); }
+  if (e.section !== undefined && e.section !== S.qGuessSec) out.push(e.section ? `Next part at ${fmtBeat(e.section[0])}` : 'Next part start removed');
+  if (e.pickup_time !== undefined) out.push(e.pickup_time == null ? 'Pickup label removed' : `Pickup at ${S.warp ? 'bar ' + fmtBeat(beatAt(e.pickup_time)) : sec(e.pickup_time)}`);
+  if (e.intro !== undefined || e.intro_time !== undefined) out.push(e.intro === 'none' ? 'Intro label removed' : `Intro at ${e.intro_time != null && S.warp ? 'bar ' + fmtBeat(beatAt(e.intro_time)) : sec(e.intro_time)}`);
+  if (e.half === true) out.push('Tempo ÷2 (re-grid on save)'); else if (e.double) out.push('Tempo ×2 (re-grid on save)');
+  else if (e.regrid) out.push('Grid rebuilt on save');
+  const clipMoves = (k, w) => { if (!e[k]) return; const was = o[k] || {}; const t = Object.keys(e[k]).filter((x) => was[x] !== e[k][x]); if (t.length) out.push(`${w}: ${t.join(', ')}`); };
+  clipMoves('starts', 'Clip Start moved'); clipMoves('ends', 'Clip End moved');
+  if (e.loop) out.push(`Loop brace ${fmtBeat(e.loop[0])} to ${fmtBeat(e.loop[1])}`);
+  if (e.loop_on !== undefined && e.loop_on !== !!o.loop_on) out.push('Loop ' + (e.loop_on ? 'on' : 'off'));
+  if (e.fill !== undefined) out.push(e.fill ? `Fill box ${sec(e.fill[0])} to ${sec(e.fill[1])}` : 'Fill removed');
+  for (const [k, lab] of SEC_BOX) if (e[k]) out.push(`(${lab}) moved to bar ${fmtBeat(e[k][0])}`);
+  if (e.parts) out.push('Parts changed');
+  if (e.launch) out.push('Launch settings'); if (e.velocity !== undefined) out.push('Velocity');
+  if (e.start_db) out.push('Stem start level'); if (e.drums_from || e.vt_from) out.push('Stem start rule (From)'); if (e.quant_all) out.push('Launch quantize for all');
+  if (!out.length && S.dirty) out.push('Other edits');
+  return out;
+}
+addEventListener('click', (ev) => { if (ev.target.closest('#revertbtn')) revertSong(); });
+// ---------- Tempo + feel (Andy 2026-12-13 18:29-18:42, tempo-feel-unify) ----------
+// One control for ÷2 / ×2 and the feel. Picking an option TRIES IT ON: the name shows at once (amber, "?"), ~1.5 s after the
+// last pick the grid redraws that way and plays from The One. Confirm (Push Select) keeps it, Revert goes back. Nothing saved before.
+const TF_FEELS = ['straight', 'swung', 'slow128'];  // Andy 05:41 Dec 16: Live tempo is a switch on top (o.live), not a feel  // Andy 02:13 Dec 15: no In 3 (a waltz is Triplet)
+function tfRaw() { if (!S.tfOrig) return tempoNow(); const w = S.warp; S.warp = S.tfOrig; const t = tempoNow(); S.warp = w; return t; }  // the tempo before any try-on
+function tfBase() { const x = trayOf(S.song); return { mult: S.edit.half ? 0.5 : S.edit.double ? 2 : 1, feel: (x && x.feel === 'in3' ? 'slow128' : x && TF_FEELS.includes(x.feel) && x.feel) || 'straight', live: !!(x && (x.live || x.feel === 'live')) }; }
+function tfCur() { return S.tf || tfBase(); }
+const tfSame = (a, b) => a && b && a.mult === b.mult && a.feel === b.feel && !!a.live === !!b.live;
+function tfLabel(o) { const bpm = tfRaw() / (S.edit.half ? 0.5 : S.edit.double ? 2 : 1) * o.mult; return `${Math.round(bpm)} · ${FEELS[o.feel] || o.feel}${o.live ? ' · Live' : ''}`; }
+function tfList() {  // the likely ones, best first (scan's pick, its other tempo, the other swing, slow 12/8 when slow enough)
+  const b = tfBase(), raw = tfRaw() / b.mult, q = S.q && S.q.rel === S.song && S.q.topic === 'tempo' ? S.q : null, out = [b];
+  const alt = q ? (q.alt === 'half' ? 0.5 : 2) : raw >= 100 ? 0.5 : 2; out.push({ mult: alt, feel: b.feel, live: b.live });
+  out.push({ mult: b.mult, feel: b.feel === 'swung' ? 'straight' : 'swung', live: b.live });
+  const slow = [b.mult, alt].find((m) => raw * m >= 45 && raw * m <= 85); if (slow != null) out.push({ mult: slow, feel: 'slow128', live: b.live });
+  return out.filter((o, i) => out.findIndex((y) => tfSame(y, o)) === i); }
+function tfPick(o) { S.tf = tfSame(o, tfBase()) ? null : o; updateHdr(); if (typeof PUSH !== 'undefined') PUSH.leds();
+  toast((S.tf ? 'Trying ' : 'Back to ') + tfLabel(o) + (S.tf ? ' · Confirm keeps it, Revert goes back' : ''), 2500); clearTimeout(S.tfT); S.tfT = setTimeout(tfPreview, 1500); }
+function tfStep(d) { if (!S.info) return; const l = tfList(), i = l.findIndex((o) => tfSame(o, tfCur())); tfPick(l[((i < 0 ? 0 : i) + d + l.length) % l.length]); }
+function tfUndoView() { if (S.tfOrig) { S.warp = S.tfOrig; S.tfOrig = null; } if (S.tfTrip != null) { S.triplet = S.tfTrip; S.tfTrip = null; } S.tfMeter = null; }
+function tfPreview() { if (!S.info || !S.warp) return; tfUndoView(); const o = S.tf;
+  if (o) { const k = o.mult / tfBase().mult; if (k !== 1) { S.tfOrig = S.warp; S.warp = S.warp.map((m) => [Math.round(m[0] * k * 1000) / 1000, m[1]]); }
+    S.tfTrip = S.triplet; S.triplet = o.feel === 'slow128'; S.tfMeter = null; }
+  buildTrack(); draw(); updateHdr(); if (o) play(null, secAt(0)); }
+function tfClear() { clearTimeout(S.tfT); S.tf = null; tfUndoView(); }
+async function tfKeep() { const o = S.tf; if (!o) return; const b = tfBase(); tfClear();  // the try-on becomes real edits; the grid is rebuilt by the save
+  if (o.mult !== b.mult) { delete S.edit.half; delete S.edit.double; if (o.mult === 0.5) S.edit.half = true; else if (o.mult === 2) S.edit.double = true; S.edit.regrid = true; S.dirty = true; }
+  if (o.feel !== b.feel) S.triplet = o.feel === 'slow128';  // Andy 05:46 Dec 16: kept Triplet stays on the triplet grid (tfClear put the old grid back)
+  if (o.feel !== b.feel || !!o.live !== b.live) { const x = trayOf(S.song), body = { rel: S.song, live: !!o.live }; if (o.feel !== b.feel) body.feel = o.feel;  // live is sent with a feel too, so it stays as shown
+    try { await api('/api/song/feel', body); if (x) { x.feel = o.feel; x.live = !!o.live; } S.dirty = true; } catch (y) { toast(y.message); } } }
+function tfMenu(b) { const m = $('#ctx'), cur = tfCur(), base = tfBase(), l = tfList(), mus = [0.5, 1, 2].map((x) => x * base.mult);
+  /* Andy 02:06 Dec 15: "more readable and concise": one small grid, a row per feel, a column per tempo (half / as now / double).
+     Blue = what's on now (tried or kept), outline = the song's saved count, the likely ones bright, the rest dim. */
+  const bpm = (mu) => Math.round(tfRaw() / (S.edit.half ? 0.5 : S.edit.double ? 2 : 1) * mu);
+  const cell = (mu, f) => { const o = { mult: mu, feel: f, live: cur.live }, on = tfSame(o, cur), now = tfSame(o, base), lik = l.some((y) => tfSame(y, o));
+    return `<button data-tf="${mu}|${f}" class="tfc${on ? ' on' : ''}${now ? ' now' : ''}${lik ? '' : ' dim'}" title="${esc(tfLabel(o))}${now ? ' (saved now)' : ''}">${bpm(mu)}</button>`; };
+  m.innerHTML = '<div class="ctxh">Tempo + feel <span style="text-transform:none;letter-spacing:0;font-weight:400">· click to try, Confirm keeps it</span></div><div class="tfg">'
+    + TF_FEELS.map((f) => `<span class="tff">${esc(FEELS[f] || f)}</span>` + mus.map((mu) => cell(mu, f)).join('')).join('') + '</div>'
+    + `<button data-tflive class="${cur.live ? 'on' : ''}" title="The grid follows the drummer, a flag on every bar's 1, on top of the feel">${cur.live ? '✓ ' : ''}Live tempo</button>`;
+  const r = b.getBoundingClientRect(); m.style.left = r.left + 'px'; m.style.top = r.bottom + 4 + 'px'; m.style.display = 'block';
+  m.onclick = (e) => { if (e.target.closest('[data-tflive]')) { m.style.display = 'none'; m.onclick = null; return tfPick({ ...cur, live: !cur.live }); }
+    const t = e.target.closest('[data-tf]'); if (!t) return; m.style.display = 'none'; m.onclick = null; const [mu, f] = t.dataset.tf.split('|'); tfPick({ mult: +mu, feel: f, live: cur.live }); }; }
+let tfTaps = [];
+function tfTap() { if (!S.info) return; const t = performance.now(); if (tfTaps.length && t - tfTaps[tfTaps.length - 1] > 2000) tfTaps = []; tfTaps = tfTaps.slice(-8).concat([t]);  /* a 2 s gap starts over, so slow half-time taps count */ if (tfTaps.length < 4) return toast(`Tap ${tfTaps.length}…`, 800);
+  const bpm = 60000 / ((tfTaps[tfTaps.length - 1] - tfTaps[0]) / (tfTaps.length - 1)), b = tfBase(), raw = tfRaw() / b.mult;
+  const mult = [0.5, 1, 2].map((m) => m * b.mult).filter((m) => m >= 0.5 && m <= 2).sort((p, q) => Math.abs(Math.log(bpm / (raw * p))) - Math.abs(Math.log(bpm / (raw * q))))[0];
+  const off = Math.abs(bpm / (raw * mult) - 1), word = off <= 0.03 ? 'matches' : 'closest is';  /* walkthrough: 108 tapped vs 116 isn't a match */
+  if (tfSame({ mult, feel: tfCur().feel, live: tfCur().live }, tfCur())) return toast(`Tapped ${bpm.toFixed(0)} BPM: ${word} ${tfLabel(tfCur())}`, 2500);
+  tfPick({ mult, feel: tfCur().feel, live: tfCur().live }); }
+addEventListener('keydown', (e) => { if (e.key !== 't' || e.metaKey || e.ctrlKey || e.altKey || !S.info || e.target.matches('input,select,textarea')) return; e.preventDefault(); tfTap(); });
+function revertSong() { if (!S.tf && !S.dirty) return toast('Nothing to revert.'); if (S.tf) { tfClear(); buildTrack(); draw(); updateHdr(); if (typeof PUSH !== 'undefined') PUSH.leds(); return toast('Back to ' + tfLabel(tfBase())); } if (!S.song) return; /* walkthrough: no browser dialog (the Push can't answer it); press Revert again within 3 s to throw the changes away */
+  if (S.revArm && Date.now() - S.revArm < 3000) { S.revArm = 0; S.dirty = false; openSong(S.song, true); return toast('Changes thrown away.'); }
+  S.revArm = Date.now(); toast('Press Revert again to throw away your changes.', 3000); };
+document.addEventListener('click', async (e) => {
+  const btn = e.target.closest('#nextbtn'); if (!btn || !S.song) return;
+  if (S.tf) await tfKeep();  // Andy 18:40: Confirm (Push Select) keeps a tried-on tempo + feel
+  const cur = S.song, wasCheck = isCheckSong(cur), name = (rel) => { const d = (S.lib || []).find((y) => y.rel === rel); return d && d.artist ? `${d.artist} – ${d.title}` : qName(rel); };
+  // Andy 07:23: Confirm shows it's working (Saving… → ✓ Confirmed), ticks the tray, then opens the next song with a line saying so
+  // Andy 07:34: tick at once, save in the background, open the next song straight away
+  const tempoChanged = !!(S.edit.double || S.edit.half !== undefined);  // read before saveSong clears the edits
+  const locked = isLocked() || (isSet() && !S.dirty), save = locked ? Promise.resolve(true) : saveSong(true, false, true);  // saveSong reads the song's edits before its first await
+  S.learnKey = null; learnTray();  // the tray ticks this song now (saveSong marked it answered)
+  let nx = null;  // a check song leads to the next check song; otherwise the next song in To answer (ADR 0077: biggest song type first)
+  if (wasCheck) nx = ((S.checks || []).find((c) => c.status === 'todo' && c.rel !== cur) || {}).rel || null;
+  const regList = ['fills', 'loops'].includes(S.lfilter) ? S.lfilter : null, regX = trayOf(cur);  // Andy 18:19: Confirm in Fills/Loops to check = checked
+  if (regList && regX && regX[regList + '_open']) { regX[regList + '_open'] = false; api('/api/song/checked', { rel: cur, what: regList }).then(() => refreshTray()).catch((x) => toast(x.message)); nx = (libShown().find((d) => d.rel !== cur && (trayOf(d.rel) || {})[regList + '_open']) || {}).rel || null; }
+  else if (regList) nx = null;
+  const viaTrain = !regList && S.lfilter === 'answer' && S.tLoopsDone === cur;  // Train's Loops + fills step checks them (Fills / Loops tabs folded into Train, Andy 2026-12-15)
+  if (S.learnRun && !wasCheck) { const LR = S.learnRun; if (!LR.done.includes(cur)) LR.done.push(cur);
+    if (!nx) { const order = (S.qs && S.qs.order) || [], pool = likeThis(LR.kind, LR.topic).map((d) => d.rel).filter((r) => r !== cur && !(S.answeredHere || []).includes(r));
+      nx = order.find((r) => pool.includes(r)) || pool[0] || null; if (!nx) { toast('Done: no more songs like this.', 6000); S.learnRun = null; } } }
+  if (!nx && !regList && S.lfilter === 'answer' && typeof trainNextAfter === 'function') nx = trainNextAfter(cur);  // 4 Train: next song in the training list
+  if (!nx && !regList) { const order = (S.qs && S.qs.order) || [], i = order.indexOf(cur); nx = order.slice(i + 1).concat(order.slice(0, Math.max(0, i))).find((r) => r !== cur && unsure(trayOf(r))) || null; }
+  const head = locked ? 'Already confirmed (locked), nothing saved' : '✓ Confirmed';
+  if (nx) { toast(`${head} · next: ${name(nx)}`, 4000); openSong(nx, false, true); } else toast(`${head}. That was the last one.`, 5000);
+  const ok = await save;
+  if (ok && viaTrain) { for (const w of ['fills', 'loops']) await api('/api/song/checked', { rel: cur, what: w }).catch(() => {}); }
+  if (!ok) { S.answeredHere = (S.answeredHere || []).filter((r) => r !== cur); S.learnKey = null; learnTray(); toast(`${name(cur)} was NOT saved. Open it and Confirm again.`, 10000); return; }
+  if (!locked) try { const qa = await api('/api/questions/confirm', { rel: cur, prefix: qPrefix(), tempo_changed: tempoChanged }); if (qa.learning) S.qLearning = qa.learning; } catch (x) { /* older server */ }  // Andy 08:25: Confirm answers the open questions, so lessons can open
+  await refreshTray(); S.learnKey = null; learnTray();
+  if (!nx && S.song === cur) openSong(cur, true);
+  if (S.qLearning || Object.values((S.qs && S.qs.types) || {}).some((y) => y.status === 'learning' || y.status === 'result')) fixWait().then(() => { S.learnKey = null; learnTray(); });  // ADR 0082 item 19: no pop-up while answering; Fix similar songs turns amber
+});
+// ---------- undo / redo: every edit (a drag, a key, a menu pick) is one step; ⌘Z undo, ⇧⌘Z redo ----------
+const snapNow = () => JSON.stringify([S.edit, S.warp, S.dirty]);
+let undoPre = null;
+function undoBegin() { if (S.info) undoPre = snapNow(); }
+function undoEnd() { setTimeout(() => { if (typeof warpSnap === 'function' && S.wfMoved && warpSnap()) draw(); if (undoPre == null || !S.info) return; const now = snapNow(); if (now !== undoPre && S.undo[S.undo.length - 1] !== undoPre) { S.undo.push(undoPre); if (S.undo.length > 200) S.undo.shift(); S.redo = []; } undoPre = null; }, 0); }
+async function gridUndo() {
+  try { const r = await api('/api/song/grid-undo', { rel: S.song }); if (!r.undo_left) S.gridUndo = null; S.edit = {}; S.dirty = false; await openSong(S.song, true); toast('Grid put back.'); refreshTray(); }
+  catch (x) { S.gridUndo = null; toast('Nothing to undo: ' + x.message); }
+}
+function undoStep(back) {
+  if (back && !S.dirty && !S.undo.length && S.gridUndo && S.gridUndo === S.song) return gridUndo();
+  const from = back ? S.undo : S.redo, to = back ? S.redo : S.undo; if (!from.length) return toast(back ? 'Nothing to undo' : 'Nothing to redo');
+  to.push(snapNow()); const [ed, w, d] = JSON.parse(from.pop()); S.edit = ed; S.warp = w; S.dirty = d;
+  S.dispPts = null; renderStemCol(); buildTrack(); draw(); updateHdr(); toast(back ? 'Undo' : 'Redo');
+}
+S.undo = []; S.redo = [];
+addEventListener('pointerdown', undoBegin, true); addEventListener('pointerup', undoEnd, true);
+addEventListener('change', (e) => { if (S.info && e.target.closest('#stemcol,#songbar')) { S.undo.push(snapNow()); S.redo = []; } }, true); // menus: capture runs before their handler, so this is the state before
+addEventListener('keydown', (e) => {
+  if ((e.metaKey || e.ctrlKey) && (e.key === 'z' || e.key === 'Z') && S.info && !e.target.matches('input,textarea')) { e.preventDefault(); undoStep(!e.shiftKey); return; }
+  if (!e.metaKey && !e.ctrlKey) undoBegin();
+}, true);
+addEventListener('keyup', undoEnd, true);
+addEventListener('keydown', (e) => {
+  // audit 2026-12-13: Esc closes Settings and the Beat finder panel, like any other panel
+  if (e.key === 'Escape' && $('#overlay').style.display !== 'flex') { if (S.settingsOpen) { e.preventDefault(); COG.click(); return; } }
+  if ($('#track').classList.contains('loading') && !e.target.matches('input,select,textarea')) return;  // no edits to the old song while the next one loads
+  if (e.target.matches('input,select,textarea') || $('#overlay').style.display === 'flex') { if (e.key === 'Escape') $('#overlay').style.display = 'none'; return; }
+  if ((e.metaKey || e.ctrlKey) && ['3', '4'].includes(e.key) && S.info) { e.preventDefault(); if (e.key === '3') { S.triplet = !S.triplet; toast('Triplet grid ' + (S.triplet ? 'on' : 'off')); draw(); } else { S.snap = S.snap === false; toast('Snap ' + (S.snap ? 'on' : 'off')); draw(); } return; }
+  if ((e.metaKey || e.ctrlKey) && (e.key === 'u' || e.key === 'U') && S.warp) { e.preventDefault(); quantizeMarkers(); return; }
+  if (!e.metaKey && !e.ctrlKey && e.key === '0' && S.full) { zoomWhole(); return; }
+  /* Andy 01:15 Dec 15: the old Q W E R / A S D F / Z X C V pad keys are gone everywhere (pads are click only) */
+  if (S.info && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key) && arrowKey(e)) { e.preventDefault(); return; }
+  if ((e.metaKey || e.ctrlKey) && (e.key === 'i' || e.key === 'I') && S.warp) { e.preventDefault(); warpAtPlayhead(e.altKey); return; }
+  if ((e.metaKey || e.ctrlKey) && (e.key === 'a' || e.key === 'A') && S.info && S.full) { e.preventDefault(); S.sel = 'cursor'; S.selRange = [beatAt(0), beatAt(S.full.dur)]; S.cursor = S.selRange[0]; draw(); updateHdr(); return; }
+  if (!e.metaKey && !e.ctrlKey && (e.key === '=' || e.key === '+') && S.selRange) { S.zoomStack = (S.zoomStack || []).concat([[S.p0, S.span]]); zoomTo(S.selRange[0], S.selRange[1] - S.selRange[0]); return; }
+  if (!e.metaKey && !e.ctrlKey && (e.key === '-' || e.key === '_') && (S.zoomStack || []).length) { const [p, sp] = S.zoomStack.pop(); zoomTo(p, sp); return; }
+  if ((e.metaKey || e.ctrlKey) && (e.key === 'l' || e.key === 'L')) { e.preventDefault(); if (S.info) loopSelection(); return; }
+  if (e.code === 'Space') { e.preventDefault(); S.playing ? stop() : play(); }
+  else if (e.key === 'k' || e.key === 'K') toggleClick();
+  else if ((e.key === 'Delete' || e.key === 'Backspace') && (S.sel === 'part' || S.sel === 'rg') && removePicked()) e.preventDefault();  // Andy 00:43: remove a part, loop or fill from the bands
+  else if ((e.key === 'Delete' || e.key === 'Backspace') && S.sel === 'rg' && S.selRegion) { const g = [...((S.bandItems || {}).loops || []), ...((S.bandItems || {}).fills || [])].find((x) => x.id === S.selRegion); partUndo(); setRegion(S.selRegion, null); S.selRegion = null; S.selRange = null; S.sel = 'cursor'; unloopPlay(); draw(); updateHdr(); toast(`Removed ${g ? g.label : 'it'}`, 1200); }
+  else if ((e.key === 'Delete' || e.key === 'Backspace') && (S.sel === 'fill' || S.sel === 'intro' || S.sel === 'pickup')) removeMarker(S.sel);
+  else if ((e.key === 'Delete' || e.key === 'Backspace') && S.sel.startsWith('w')) {
+    const k = +S.sel.slice(1); if (S.warp.length <= 2 || S.warp[k][0] === 0) return toast('Groove marker and the last two markers stay.');
+    S.warp = S.warp.filter((_, i) => i !== k); S.edit.markers = true; S.dirty = true; S.sel = 'drop'; draw();
+  } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && isSet()) setSong();
+});
+addEventListener('beforeunload', (e) => { if (S.dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+(async function init() {
+  applySizes();
+  try { S.settings = await api('/api/settings'); renderSettings(); } catch (x) {}
+  try { S.tune = await api('/api/tuning'); } catch (x) {}
+  await refreshTray();
+  try { await loadTree(); } catch (x) { $('#crumbs').innerHTML = `<span class="empty">${esc(x.message)}</span>`; }
+  pvlvPark(); $('#trhold').append(TR_A, TR_B); $('#track').innerHTML = '<div class="empty">Click a song to see its waveform.</div>';
+})();
+addEventListener('resize', () => placeLoopsBtn());
+
+// the app's Fill/tonA/tonB guesses for the open song (the waveform regions show them until Andy keeps or moves them)
+async function loadPred() { if (!S.song || S.predBusy === S.song || (S.pred && S.pred.rel === S.song)) return; const rel = S.song; S.predBusy = rel;
+  try { const r = prePred[rel] || await api('/api/cut/predict', { rel }); delete prePred[rel]; S.pred = Object.assign(r, { rel }); } catch (x) { S.pred = { rel, why: [String(x.message || x)] }; }
+  S.predBusy = null; if (S.song === rel) draw(); }
+
+// Andy 2026-12-14 20:10: send songs passed with Confirm all back to Skim easy, to check one by one (each Confirm teaches)
+document.addEventListener('click', async (e) => {
+  if (!e.target.closest('#easyredo')) return;
+  try { const d = await api('/api/easy-redo', { prefix: qPrefix(), dry: true }); if (!d.n) return toast('No Confirm-all songs here.');
+    if (!confirm(`Bring ${d.n} song${d.n === 1 ? '' : 's'} you passed with Confirm all back into Learn?\n\nThey unlock for one-by-one checks. Nothing changes until you Confirm. Undo is available.`)) return;
+    const r = await api('/api/easy-redo', { prefix: qPrefix() }); listChanged(); S.bulkFor = null;
+    const t = $('#toast'); t.innerHTML = `${r.n} song${r.n === 1 ? '' : 's'} back in Learn. <button class="tb" id="redoundo">Undo</button>`; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => (t.style.display = 'none'), 12000);
+    $('#redoundo').onclick = async () => { try { const u = await api('/api/easy-redo', { undo: r.stamp }); toast(`Put ${u.n} back as confirmed.`); listChanged(); S.bulkFor = null; await refreshTray(); } catch (y) { toast(y.message); } };
+    await refreshTray(); } catch (x) { toast(x.message, 6000); }
+});
+// Confirm every Easy song in the list at once
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('#confirmeasy'); if (!b) return;
+  const rels = libShown().map((d) => d.rel).filter((r) => songState(trayOf(r)) === 'easy'); // only the shown songs (ADR 0080)
+  if (!rels.length) return;
+  if (!confirm(`Confirm all ${rels.length} Easy song${rels.length === 1 ? '' : 's'}? Their fills get cut.`)) return;
+  b.disabled = true; await api('/api/confirm-easy', { rels });
+  toast(`Confirming ${rels.length} Easy song${rels.length === 1 ? '' : 's'} in the background…`, 6000);
+  setTimeout(refreshTray, 4000);
+});
+

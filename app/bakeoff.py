@@ -31,7 +31,7 @@ def song_data(rel: str) -> dict | None:
     """What the finders heard on one answer song, once: beats, per-beat levels, the band-entry and singer votes.
     (They don't depend on the groove finder's numbers, so a round only re-runs the groove finder.)"""
     s = E.rel_to_path(rel)
-    if not s.is_file() or not E.stem_path(s, "drm"):
+    if not E.stem_path(s, "drm"):  # a song whose audio is gone still has its heard stems (scoreboard.ghosts)
         return None
     b, d, _ = E.beats_for(s)
     b, d = np.asarray(b, float), np.asarray(d, float)
@@ -154,7 +154,7 @@ def redecide(rel: str) -> bool:
     and re-sort its pile. Returns True when the Drop moved."""
     import shutil
     s = E.rel_to_path(rel)
-    m = E.load_marks(s.parent).get(s.stem, {})
+    m = E.mark_of(s)
     if m.get("confirmed") or m.get("locked") or not s.is_file():
         return False
     x = song_data(rel)

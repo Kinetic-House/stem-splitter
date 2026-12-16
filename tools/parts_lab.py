@@ -33,7 +33,7 @@ for rel, a in sorted(E.answer_key().items()):
     if not s.exists():
         continue
     try:
-        m = E.load_marks(s.parent).get(s.stem, {})
+        m = E.mark_of(s)
         b, d = Q._beats(s)
         beat = float(np.median(np.diff(b)))
         drop = float(a["drop"])

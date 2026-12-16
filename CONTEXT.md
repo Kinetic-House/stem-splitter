@@ -68,6 +68,13 @@ Architecture decisions live in `docs/adr/`.
 - **Re-fix**: After a lesson, the app re-finds Drops on unconfirmed songs with a very similar error and shows "N songs re-fixed" with undo (ADR 0071).
 - **Preset**: A folder's whole recipe: Beat finder numbers plus Grid, Stems and Clips settings (not names). Each folder has its own copy; another folder can start from it (ADR 0071, 0072).
 - **Replace list**: Damaged files set aside by the health check before a batch. They aren't flags (ADR 0071).
+- **Song notebook**: Everything the app knows about one recording (marks, grid, tuning answer, every change with its date), in `Stem App/Notebooks` on the 4TB. Found by the song's sound, so Finder moves and renames keep it; identical copies share one (ADR 0086).
+
+### App screens (ADR 0094)
+
+- **Song status**: Where a song is, from one rule set (`app/ui/status.js`): its step (Listen, Learn, Export or Problems), and whether it is learned, exported, or ready to export.
+- **View**: The open tab (Home, Learn or Export) and how its song list is ordered (`app/ui/view.js`). The tab owns the list.
+- **Screen hook**: A named, ordered handler that one screen adds before, around or after another screen's function (`app/ui/hooks.js`). It replaces wrapping the function.
 
 ## Scope
 

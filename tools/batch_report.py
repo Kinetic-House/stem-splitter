@@ -30,7 +30,7 @@ def _songs(prefix):
 
 def _mark(rel):
     s = E.rel_to_path(rel)
-    return E.load_marks(s.parent).get(s.stem, {})
+    return E.mark_of(s)
 
 
 def _sec(v):

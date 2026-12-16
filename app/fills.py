@@ -53,6 +53,12 @@ def _clean(song: Path, t0: float, t1: float) -> float:
     return round(other / max(drm, 0.05), 4)
 
 
+# Andy 18:55: a fill lands at most this many bars before a part start (low, high), else it must stand out by
+# this many times the fill threshold (tools/fills_board.py compares variants on the scoreboard).
+# Dec 14: 2.0 -> 1.5 (frozen copy, 118 answered fills): 106 -> 107 right (Walk Away Renee back), nothing lost, no new extras.
+PART_GATE = (-0.1, 1.1, 1.5)
+
+
 def find(song: Path, beats, downs, drop_t, prm=None, pickup_t=None, part_starts=None) -> list:
     """Every fill the drums play, one per type (the cleanest). Returns [{t: [start, landing 1], kind, dev, clean,
     pickup}] sorted by time. prm = the fill finder's numbers (tuning.current(song)["fill"])."""
@@ -112,8 +118,9 @@ def find(song: Path, beats, downs, drop_t, prm=None, pickup_t=None, part_starts=
     if part_starts:  # Andy 18:55: fills mainly in the 2 bars just before each new part; elsewhere only if it really stands out
         ps = np.asarray(sorted(part_starts), float)
         bar = float(np.median(np.diff(d))) if len(d) > 1 else 2.0
-        cands = [c for c in cands if c.get("pickup") or c["dev"] >= 2 * ratio
-                 or np.any((ps - float(c["t"][1]) >= -0.1 * bar) & (ps - float(c["t"][1]) <= 1.1 * bar))]
+        lo_b, hi_b, big = PART_GATE
+        cands = [c for c in cands if c.get("pickup") or c["dev"] >= big * ratio
+                 or np.any((ps - float(c["t"][1]) >= lo_b * bar) & (ps - float(c["t"][1]) <= hi_b * bar))]
     for c in cands:
         try:
             c["clean"] = _clean(song, *c["t"])
@@ -132,14 +139,29 @@ def lands_on(fills: list, t: float, tol: float) -> bool:
 
 
 def merge(found: list, mine: list) -> list:
-    """Andy's own regions replace the app's of the same type (item 21); his removals are kept as removed."""
-    out = {str(f["kind"]): f for f in found or []}
-    for f in mine or []:
-        if f.get("removed"):
-            out.pop(str(f["kind"]), None)
-        else:
-            out[str(f["kind"])] = f
-    return sorted(out.values(), key=lambda f: f["t"][0])
+    """Andy 08:05 Dec 15: every fill he marks is kept, several of one type too. An app fill goes only when he removed
+    it (a removed entry at its spot), one of his overlaps it, or (older saves, his fills without "many") he has a fill
+    of the same type, which used to replace the app's."""
+    mine = mine or []
+    keep = [f for f in mine if not f.get("removed")]
+    gone = [f for f in mine if f.get("removed")]
+    legacy = {str(f["kind"]) for f in keep if not f.get("many")}
+    over = lambda a, b: float(a["t"][0]) < float(b["t"][1]) - 1e-3 and float(b["t"][0]) < float(a["t"][1]) - 1e-3  # noqa: E731
+    out = list(keep)
+    for f in found or []:
+        if str(f["kind"]) in legacy or any(abs(float(f["t"][0]) - float(g["t"][0])) <= 0.1 for g in gone) or any(over(f, g) for g in keep):
+            continue
+        out.append(f)
+    return sorted(out, key=lambda f: float(f["t"][0]))
+
+
+def tags_for(fills: list) -> list:
+    """(tag, fill) in time order: the first fill of a type is "fill3", later ones "fill3 2", "fill3 3"."""
+    seen, out = {}, []
+    for f in sorted(fills or [], key=lambda f: float(f["t"][0])):
+        k = str(f["kind"]); seen[k] = seen.get(k, 0) + 1
+        out.append((fill_tag(k) + (f" {seen[k]}" if seen[k] > 1 else ""), f))
+    return out
 
 
 # ---------- pins on the full song's warp (items 7, 9) ----------

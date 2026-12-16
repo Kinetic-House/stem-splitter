@@ -23,7 +23,7 @@ import engine as E
 
 QFILE = E.STATE / "questions.json"
 TOPICS = ("meter", "restart", "tempo", "drop", "section", "intro", "pickup", "key")  # ADR 0078: "1 moved?" after the count, before the Drop  # ADR 0075: "in 4 or slow 12/8?" before anything else  # Andy 19:3x (speed review): "70 or 140?" before the Drop question
-TOPIC_NAME = {"meter": "Count (4, 12/8 or 3)", "restart": "1 moved?", "drop": "The One", "section": "Next part", "intro": "Intro", "pickup": "Pickup", "tempo": "Tempo feel", "key": "Key"}
+TOPIC_NAME = {"meter": "Count (4, 12/8 or 3)", "restart": "1 moved?", "drop": "Groove", "section": "Next part", "intro": "Intro", "pickup": "Pickup", "tempo": "Tempo feel", "key": "Key"}
 LEARN_KEY = {"meter": "meter", "restart": "restart", "drop": "drop", "section": "section", "intro": "intro", "pickup": "pickup", "tempo": "feel", "key": "key"}
 PER_ROUND = 5
 BUSY = {"running": False, "step": "", "done": 0, "total": 0, "error": None}
@@ -48,14 +48,14 @@ def topics_of(x: dict) -> list:
             got.add("tempo")
         elif w.startswith("section"):
             got.add("section")
-        elif "drop" in w or "1.1.1" in w or "the one" in w or w.startswith("count"):
+        elif "drop" in w or "1.1.1" in w or "the one" in w or "groove" in w or w.startswith("count"):
             got.add("drop")  # a shaky count is checked through its Drop (ADR 0075)
     import earn
     # Andy 18:14-18:16 (earn it by score): a marker that has earned it for this kind of song (8 of its last 10 right)
     # stops asking, except on spot checks (about 1 in 10 songs, sure ones too), which ask about every marker
     if earn.spot(x["rel"]) and x.get("pile") == "easy":
         got |= {"drop", "section"}
-    for mk in ("intro", "pickup"):
+    for mk in ("intro", "pickup") if E.PICKUP else ("intro",):  # no Pickup any more (Andy 2026-12-15)
         if earn.asks(x, mk) and (x.get("pile") in ("hard", "check") or earn.spot(x["rel"])):
             got.add(mk)
     for mk in ("drop", "section"):
@@ -85,7 +85,7 @@ def _beats(song: Path):
 
 
 def _mark(song: Path) -> dict:
-    return E.load_marks(song.parent).get(song.stem, {})
+    return E.mark_of(song)
 
 
 def opening_of(x: dict) -> str | None:
@@ -129,24 +129,16 @@ def _folder_rel(prefix: str) -> str:
 
 
 def learned(prefix: str) -> dict:
-    """{opening: {drop, section, feel, key}} for the folder (its preset), else app-wide."""
-    try:
-        return E.settings(E.rel_to_path(_folder_rel(prefix))).get("typeLearned") or {} if prefix else \
-            E.settings().get("typeLearned") or {}
-    except Exception:  # noqa: BLE001
-        return E.settings().get("typeLearned") or {}
+    """{opening: {drop, section, feel, key}}: what the one learner keeps for the whole library (ADR 0089; the
+    prefix is no longer used: every folder learns from and uses the same answers, per kind of song)."""
+    import learner
+    return learner.kinds()
 
 
 def save_learned(prefix: str, op: str, topic: str, val):
-    """Keep what a type learned in the folder's preset (ADR 0074 point 9), or app-wide when it has none."""
-    raw = E._read(E.STATE / "settings.json", {})
-    name = (raw.get("folder_tuning") or {}).get(_folder_rel(prefix))
-    if name and name in (raw.get("tunings") or {}):
-        tl = raw["tunings"][name].setdefault("settings", {}).setdefault("typeLearned", {})
-    else:
-        tl = raw.setdefault("typeLearned", {})
-    tl.setdefault(op, {})[LEARN_KEY[topic]] = val
-    E._write(E.STATE / "settings.json", raw)
+    """Keep what a type learned in the one learner's store (ADR 0089), for every folder."""
+    import learner
+    learner.set_kind(op, LEARN_KEY[topic], val)
 
 
 def build(prefix: str) -> dict:
@@ -208,6 +200,8 @@ def state(prefix: str) -> dict:
     types = {}
     for tk in (set(size) | set(plan)) - {REGION_TK, LOOP_TK}:
         t = plan.get(tk) or {}
+        if _retired(tk):  # ADR 0089: an old per-folder lesson left waiting is not offered (the one learner owns it)
+            t = {k: v for k, v in t.items() if k not in ("status", "result")}
         types[tk] = {"label": type_label(tk), "size": size.get(tk, 0), "answered": len(t.get("answers") or {}),
                      "next_at": t.get("next_at", PER_ROUND), "status": t.get("status", "asking"),
                      "result": t.get("result"), "note": t.get("note"), "used": t.get("used"),
@@ -215,7 +209,7 @@ def state(prefix: str) -> dict:
     for p, v in _load().items():  # fill and loop regions are counted per folder (ADR 0076 item 19)
         for rtk in (REGION_TK, LOOP_TK):
             r = v.get(rtk)
-            if r and p.startswith(prefix) and (rtk not in types or r.get("status") == "result"):
+            if r and p.startswith(prefix) and (rtk not in types or r.get("status") == "result") and not _retired(rtk):
                 types[rtk] = {"label": type_label(rtk), "size": 0, "answered": r.get("regions", 0),
                               "next_at": r.get("next_at", PER_ROUND), "status": r.get("status", "asking"),
                               "result": r.get("result"), "note": r.get("note")}
@@ -269,7 +263,7 @@ def question(rel: str, prefix: str | None = None) -> dict | None:
             _other(opts, 0.5 * beat, *[b[k] for k in ks][:4])
             i0 = int(np.argmin(abs(b - opts[0])))
             _other(opts, 0.5 * beat, *(b[i] for i in (i0 + 4, i0 - 4) if 0 <= i < len(b)))
-        out.update(q="Which one is The One?", opts=opts[:3])
+        out.update(q="Which spot is the Groove?", opts=opts[:3])
     elif topic == "section":
         dr = float(m.get("drop") or 0)
         sec = m.get("section")
@@ -287,7 +281,7 @@ def question(rel: str, prefix: str | None = None) -> dict | None:
                    opts=[round(float(now if now is not None else (m.get("drop") or b[0])), 3)])
     elif topic == "meter":  # ADR 0078 item 2: one question, three answers, whatever the speed
         bpm = 60.0 / beat
-        out.update(q=f"In 4 at {bpm:.0f} BPM, a slow 12/8 at {bpm / 3:.0f}, or a waltz in 3 at {bpm:.0f}? (listen with the click)",
+        out.update(q=f"Straight or shuffle at {bpm:.0f} BPM, or a triplet feel (slow 12/8 or waltz) at {bpm / 3:.0f}? (listen with the click)",
                    bpm=round(bpm, 2), felt=round(bpm / 3, 2), opts=[round(float(m.get("drop") or b[0]), 3)] * 3)
     elif topic == "restart":  # ADR 0078 item 5: hear the bar before and after, Yes keeps a Restart marker there
         rt = x.get("restart")
@@ -328,6 +322,11 @@ def answer_confirmed(rel: str, prefix: str | None = None, tempo_changed: bool = 
         earn.unforce(rel)  # an Ask 5 more song is answered
     except Exception as e:  # noqa: BLE001
         E._log(f"{s.name}: score not kept ({e})")
+    try:  # ADR 0089: every 5 confirmed songs the one learner tries what it can learn
+        import learner
+        threading.Timer(2.0, learner.on_confirm).start()  # after this Confirm's answer is in the answer key
+    except Exception as e:  # noqa: BLE001
+        E._log(f"learner: {e}")
     g = m.get("app_guess") or {}
     done, learning = [], None
     for topic in open_topics(x):
@@ -389,7 +388,9 @@ def answer(rel: str, pick: str, value=None, prefix: str | None = None, topic: st
         E.tray_update(rel, asked=sorted(set(x.get("asked") or []) | {topic}))
         moved = sum(1 for a in t["answers"].values() if (a or {}).get("pick") not in (None, "A"))
         # ADR 0082 item 3 (default first): a lesson only runs once he has moved the answer on 2 songs of the type
-        due = topic not in ("key", "intro", "pickup") and t.get("status", "asking") == "asking" and len(t["answers"]) >= t["next_at"] \
+        # ADR 0089: The One and the next part learn in the one learner (every 5 confirmed songs); only the
+        # answer-count lessons (tempo feel, meter, 1 moved?) still run here
+        due = topic not in ("key", "intro", "pickup", "drop", "section") and t.get("status", "asking") == "asking" and len(t["answers"]) >= t["next_at"] \
             and moved >= MOVED_TO_LEARN
         if due:
             t["status"] = "learning"
@@ -475,7 +476,7 @@ def _said(tk: str, res: dict) -> str:
                      for k in new if k in DROP_WORDS and abs(float(new[k]) - float(cur.get(k, new[k]))) > 1e-6), reverse=True)
         bits = [DROP_WORDS[k][float(new[k]) > float(cur[k])] for _, k in ch[:2]]
         return (f"From your {n} answers, for {kind} songs: " + ", and ".join(bits) + "."
-                if bits else f"From your {n} answers, The One finder for {kind} songs gets new settings.")
+                if bits else f"From your {n} answers, the Groove finder for {kind} songs gets new settings.")
     if topic == "section":
         return (f"From your {n} Sections, the Section finder gets {res.get('new')} on the right bar instead of {res.get('now')}."
                 if res.get("tuning") else f"You put the Section {res.get('clue_name')} most often, so {kind} songs now trust that.")
@@ -499,7 +500,7 @@ def _changes(prefix: str, tk: str, res: dict) -> list:
             try:
                 s = E.rel_to_path(c["rel"])
                 b, _ = _beats(s)
-                n = 3 if _mark(s).get("meter") == "3" else 4
+                n = 4
                 c["bars"] = round((float(c["new"]) - float(c["old"])) / (float(np.median(np.diff(b))) * n), 1)
             except Exception:  # noqa: BLE001
                 pass
@@ -524,7 +525,7 @@ def _changes_raw(prefix: str, tk: str, res: dict) -> list:
             elif topic == "restart":
                 out.append({"rel": x["rel"], "old": "1 moved?", "new": f"Restart at {float(x.get('restart') or 0):.1f} s" if res.get("as") == "yes" else "straight through"})
             elif topic == "meter":
-                out.append({"rel": x["rel"], "old": "in 4", "new": f"12/8 at {bpm / 3:.0f}" if res.get("as") == "12/8" else "waltz in 3"})
+                out.append({"rel": x["rel"], "old": "in 4", "new": f"Triplet at {bpm / 3:.0f}"})
             elif topic == "section":
                 m = _mark(s)
                 if m.get("drop") is None:
@@ -691,8 +692,8 @@ def _rerestart(rel: str, how: str) -> bool:
 
 
 MOVED_TO_LEARN = 2  # ADR 0082 item 3
-METER_OF = {"A": "4", "B": "12/8", "C": "3", "D": "4"}  # D: in 4 with a shuffle (ADR 0082 item 15)
-METER_WORDS = {"4": "in 4", "12/8": "as a slow 12/8", "3": "as a waltz in 3"}
+METER_OF = {"A": "4", "B": "12/8", "C": "12/8", "D": "4"}  # Andy 02:13 Dec 15: no In 3 any more, C (old answers) = Triplet  # D: in 4 with a shuffle (ADR 0082 item 15)
+METER_WORDS = {"4": "in 4", "12/8": "as a triplet feel", "3": "as a triplet feel"}
 
 
 def _learn_meter(prefix: str, tk: str) -> dict:
@@ -707,7 +708,15 @@ def _learn_meter(prefix: str, tk: str) -> dict:
 
 
 # ---------- Use it / Keep old / 5 more ----------
+def _retired(tk: str) -> bool:
+    """ADR 0089: The One, Next part, fill and loop lessons belong to the one learner (whole library, every 5 Confirms,
+    scoreboard-gated). Results these per-folder lessons saved before it are old and never offered or used."""
+    return tk in (REGION_TK, LOOP_TK) or tk.split(":")[-1] in ("drop", "section")
+
+
 def use(prefix: str, tk: str) -> dict:
+    if _retired(tk):
+        return {"error": "the one learner does this now (Tuning › Learning)"}
     """Andy tapped Use it: keep what the type learned in the folder preset, then re-place markers on that type's
     unconfirmed songs (old warps kept in asd-history). Confirmed songs never change."""
     import bakeoff as B
@@ -821,21 +830,15 @@ def _retempo(rel: str) -> bool:
     return True
 
 
-def _remeter(rel: str, how: str) -> bool:
+def _remeter(rel: str, how: str, force: bool = False) -> bool:
     """ADR 0078 item 2. how "3": a waltz, kept at the counted beat with bars of 3, the finders look again. how "12/8":
     one steady grid at the felt beat, the Drop on the nearest felt 1. Old warp kept in asd-history either way."""
     import shutil
     s = E.rel_to_path(rel)
     m = _mark(s)
-    if m.get("confirmed") or m.get("locked") or m.get("drop") is None:
+    if (m.get("confirmed") or m.get("locked")) and not force or m.get("drop") is None:
         return False
-    if how == "3":
-        E.save_mark(s, meter="3")
-        import bakeoff as B
-        B.redecide(rel)
-        x = next((y for y in E.tray() if y["rel"] == rel), {})
-        E.tray_update(rel, pile_why=[w for w in x.get("pile_why") or [] if "12/8" not in w and "in 4 or in 3" not in w])
-        return True
+    # Andy 02:13 Dec 15: no 3/4 anywhere: a waltz is a Triplet song too (one waltz bar per felt beat, bars of 4)
     b, d, note = E.beats_for(s)
     fb, fd, drop = E.felt_grid(s, b, d, float(m["drop"]))
     asd = s.with_name(s.name + ".asd")
@@ -844,7 +847,7 @@ def _remeter(rel: str, how: str) -> bool:
         bk.mkdir(exist_ok=True)
         shutil.copy2(asd, bk / f"{s.name}.{int(time.time())}.asd")
     E.store_beats(s, fb, fd, f"tempo ok (slow 12/8, felt beat {60 / float(np.median(np.diff(fb))):.2f}; was {note})")
-    E.save_mark(s, drop=round(drop, 3), meter="12/8")
+    E.save_mark(s, drop=round(drop, 3), meter="12/8", **({"feel": "slow128"} if m.get("feel") == "in3" else {}))
     E.write_full_warp(s, drop, False)
     x = next((y for y in E.tray() if y["rel"] == rel), {})
     E.tray_update(rel, pile_why=[w for w in x.get("pile_why") or [] if "12/8" not in w])
@@ -886,13 +889,12 @@ def count_regions(rel: str, before: dict, edit: dict):
     prefix = _region_prefix(rel)
     n = 0
     if "fills" in edit:
-        old = {str(f["kind"]): f for f in (before.get("fills") or []) if not f.get("removed")}
+        old = [f for f in (before.get("fills") or []) if not f.get("removed")]
         for f in edit.get("fills") or []:
             if f.get("by") != "andy":
                 continue
-            o = old.get(str(f["kind"]))
-            if f.get("removed") or o is None or abs(float(o["t"][0]) - float(f["t"][0])) > 0.03 \
-                    or abs(float(o["t"][1]) - float(f["t"][1])) > 0.03:
+            same = any(abs(float(o["t"][0]) - float(f["t"][0])) <= 0.03 and abs(float(o["t"][1]) - float(f["t"][1])) <= 0.03 and o.get("by") == "andy" for o in old)
+            if f.get("removed") or not same:
                 n += 1
     nl = sum(1 for k in ("secA", "secB") if k in edit and edit[k] != before.get(k))
     if nl:
@@ -907,7 +909,7 @@ def count_regions(rel: str, before: dict, edit: dict):
         t["answers"][rel] = {"pick": "region", "at": time.strftime("%Y-%m-%d %H:%M")}
         if rel not in t["rels"]:
             t["rels"].append(rel)
-        due = t.get("status", "asking") == "asking" and t["regions"] >= t["next_at"] and "fills" in edit
+        due = False  # ADR 0089: fills learn in the one learner
         if due:
             t["status"] = "learning"
         _save(q)
@@ -936,7 +938,7 @@ def _count_loops(rel: str, prefix: str, n: int, before: dict):
         t["answers"][rel] = {"pick": "region", "at": time.strftime("%Y-%m-%d %H:%M")}
         if rel not in t["rels"]:
             t["rels"].append(rel)
-        due = t.get("status", "asking") == "asking" and t["regions"] >= t["next_at"]
+        due = False  # ADR 0089: loops learn in the one learner
         if due:
             t["status"] = "learning"
         _save(q)
@@ -1050,26 +1052,16 @@ def _learn_loop(prefix: str):
 
 
 def _save_tuning_key(prefix: str, key: str, val):
-    """Keep learned finder weights in the folder's preset, else app-wide (settings "tuning")."""
-    raw = E._read(E.STATE / "settings.json", {})
-    name = (raw.get("folder_tuning") or {}).get(_folder_rel(prefix))
-    if name and name in (raw.get("tunings") or {}):
-        raw["tunings"][name][key] = val
-    else:
-        raw.setdefault("tuning", {})[key] = val
-    E._write(E.STATE / "settings.json", raw)
+    """Learned finder weights go in the one learner's store (ADR 0089), for every folder."""
+    import learner
+    learner.set_extra(key, val)
 
 
 def _use_loop(prefix: str, t: dict) -> dict:
     """Use it for loops: keep the weights (folder preset, else app-wide) and move the unconfirmed songs' loop guesses."""
+    import learner
     res = t["result"]
-    raw = E._read(E.STATE / "settings.json", {})
-    name = (raw.get("folder_tuning") or {}).get(_folder_rel(prefix))
-    if name and name in (raw.get("tunings") or {}):
-        raw["tunings"][name]["loop"] = res["tuning"]
-    else:
-        raw.setdefault("tuning", {})["loop"] = res["tuning"]
-    E._write(E.STATE / "settings.json", raw)
+    learner.set_extra("loop", res["tuning"])
     n = 0
     for c in res.get("changes") or []:
         s = E.rel_to_path(c["rel"])
@@ -1097,7 +1089,7 @@ def _fill_score(rels: list, prm: dict) -> int:
         p = tuning.current(s)
         p["fill"] = {**p["fill"], **prm}
         got = {str(f["kind"]): f for f in FL.find(s, b, d, float(m["drop"]), prm=p["fill"],
-                                                    pickup_t=m.get("pickup_time"))}
+                                                    pickup_t=m.get("pickup_time") if E.PICKUP else None)}
         six = 60.0 / max(1e-6, float(np.median(np.diff(b)))) / 4
         for f in mine:
             g = got.get(str(f["kind"]))
@@ -1180,14 +1172,9 @@ def _learn_fill(prefix: str):
 def _use_fill(prefix: str, t: dict) -> dict:
     """Fix them for fills: keep the numbers (folder preset, else app-wide) and put the new guesses on the songs."""
     import fills as FL
+    import learner
     res = t["result"]
-    raw = E._read(E.STATE / "settings.json", {})
-    name = (raw.get("folder_tuning") or {}).get(_folder_rel(prefix))
-    if name and name in (raw.get("tunings") or {}):
-        raw["tunings"][name].setdefault("fill", {}).update(res["tuning"])
-    else:
-        raw.setdefault("tuning", {}).setdefault("fill", {}).update(res["tuning"])
-    E._write(E.STATE / "settings.json", raw)
+    learner.set_extra("fill", res["tuning"], merge=True)
     n = 0
     for c in res.get("changes") or []:
         s = E.rel_to_path(c["rel"])
@@ -1198,3 +1185,25 @@ def _use_fill(prefix: str, t: dict) -> dict:
         E.save_mark(s, fills=FL.merge([dict(f, by="app") for f in c.get("fills") or []], mine) + [f for f in mine if f.get("removed")])
         n += 1
     return {"n": n}
+
+
+def convert_in3() -> dict:
+    """Andy 02:15 Dec 15 ("Convert all, with undo"): every song saved as In 3 (meter "3" or feel "in3"), confirmed ones
+    too, moves to the 4/4 Triplet grid: one waltz bar per felt beat, The One on the same spot in the audio. Each old
+    .asd is kept in asd-history (the undo) and the list of songs goes to STATE/convert-in3-<time>.json."""
+    done, skipped = [], []
+    for x in E.tray():
+        rel = x["rel"]
+        try:
+            m = _mark(E.rel_to_path(rel))
+        except Exception:  # noqa: BLE001
+            continue
+        if m.get("meter") != "3" and m.get("feel") != "in3":
+            continue
+        try:
+            (done if _remeter(rel, "12/8", force=True) else skipped).append(rel)
+        except Exception as e:  # noqa: BLE001
+            skipped.append(f"{rel} ({e})")
+    log = E.STATE / f"convert-in3-{time.strftime('%Y%m%d-%H%M%S')}.json"
+    log.write_text(json.dumps({"converted": done, "skipped": skipped}, indent=1))
+    return {"converted": len(done), "skipped": skipped, "log": str(log)}

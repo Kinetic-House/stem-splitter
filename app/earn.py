@@ -5,6 +5,9 @@ score of Andy's last 10 answers: RIGHT = he left it or nudged it under a quarter
 deleted = wrong. While a marker is earning (under 8 of the last 10, or fewer than 10 answers) it asks on unsure songs
 plus about 1 in 10 sure songs as spot checks; once it has earned it goes quiet and only the spot checks ask, so the
 score stays honest and it starts asking again if it slips (a new folder of different songs).
+
+ADR 0089 (Andy 2026-12-14 09:01): the score now comes from the scoreboard (board_hist), the same numbers the one
+learner is judged by; the old rolling count in earn.json is still written but no longer decides anything.
 """
 from __future__ import annotations
 
@@ -38,12 +41,39 @@ def _load() -> dict:
     return E._read(FILE, {})
 
 
-def scores(kind: str) -> dict:
-    return _load().get(kind) or {}
+BOARD_MK = {"drop": "one", "section": "next", "intro": "intro", "pickup": "pickup", "fills": "fills", "parts": "parts"}
+_BOARD = {"at": None, "hist": {}}
+
+
+def board_hist(kind: str, marker: str) -> list:
+    """ADR 0089 (Andy 09:01): one score everywhere. This kind's right/wrong for the marker, from the scoreboard's
+    latest check (today's finder on his answers), oldest answer first; the last LAST count."""
+    import scoreboard as SB
+    b = SB.latest()
+    if not b:
+        return []
+    if _BOARD["at"] != b.get("at"):
+        tray = {x["rel"]: x for x in E.tray()}
+        order = {r: i for i, r in enumerate(E.answer_key())}
+        hist: dict = {}
+        for mk_e, mk_b in BOARD_MK.items():
+            songs = (((b.get("markers") or {}).get(mk_b) or {}).get("finders", {}).get("today") or {}).get("songs", {})
+            for rel in sorted(songs, key=lambda r: order.get(r, 10 ** 6)):
+                x = tray.get(rel)
+                if not x:
+                    continue
+                try:
+                    k = kind_of(x)
+                except Exception:  # noqa: BLE001
+                    continue
+                v = songs[rel]
+                hist.setdefault(k, {}).setdefault(mk_e, []).append(int(v["r"] >= v["of"] and not v.get("x")))
+        _BOARD.update(at=b.get("at"), hist=hist)
+    return list(((_BOARD["hist"].get(kind) or {}).get(marker)) or [])
 
 
 def quiet(kind: str, marker: str) -> bool:
-    h = scores(kind).get(marker) or []
+    h = board_hist(kind, marker)
     return len(h) >= LAST and sum(h[-LAST:]) >= NEED
 
 
@@ -63,11 +93,18 @@ def record(kind: str, marker: str, right: bool):
 
 def guess_now(song) -> dict:
     """The app's own markers on a song, kept when the batch finishes it, so his Confirm can be scored against them."""
-    m = E.load_marks(song.parent).get(song.stem, {})
+    m = E.mark_of(song)
     return {"drop": m.get("drop"), "section": (m["section"][1] if isinstance(m.get("section"), list) else m.get("section")),
             "intro": m.get("intro_time") if m.get("intro") not in (None, "none", "pickup") else None,
             "pickup": m.get("pickup_time"),
-            "fills": [round(float(f["t"]), 3) for f in (m.get("fills") or []) if f.get("by") != "andy" and not f.get("removed") and f.get("t") is not None]}
+            "fills": [_fill_start(f) for f in (m.get("fills") or []) if f.get("by") != "andy" and not f.get("removed") and f.get("t") is not None]}
+
+
+def _fill_start(f) -> float:
+    """A fill's start in seconds. Fills are saved as "t": [start, end]; float() of that list threw, so no guess was
+    kept on any song with a fill and Confirm's scoring was skipped (2026-12-13 to 12-14)."""
+    t = f["t"]
+    return round(float(t[0] if isinstance(t, (list, tuple)) else t), 3)
 
 
 def keep_guess(song):
@@ -84,7 +121,7 @@ def _right(a, b, tol) -> bool:
 
 def score_confirm(x: dict, song, beat: float, choices=None, sec_choices=None, markers=("drop", "section", "intro", "pickup")) -> dict:
     """On Confirm: each marker the app guessed (or he added) scores right or wrong once per song."""
-    m = E.load_marks(song.parent).get(song.stem, {})
+    m = E.mark_of(song)
     g = m.get("app_guess") or {}
     if not g:  # scanned before guesses were kept: the 1.1.1 / Section choice A is the app's guess
         g = {"drop": (choices or [None])[0], "section": (sec_choices or [None])[0]}
@@ -103,8 +140,7 @@ def score_confirm(x: dict, song, beat: float, choices=None, sec_choices=None, ma
         out[mk] = r
         done.add(mk)
     if "parts" not in done and g.get("parts") is not None and m.get("parts") is not None:  # part starts and names (Andy 18:36)
-        a_, b_ = g["parts"], m["parts"]
-        r = len(a_) == len(b_) and all(abs(float(p["b"]) - float(q["b"])) <= 0.25 and p["name"] == q["name"] for p, q in zip(a_, b_))
+        r = E.parts_match(g["parts"], m["parts"])  # only the parts he marked count (Andy 06:55 Dec 15)
         record(kind, "parts", r)
         out["parts"] = r
         done.add("parts")
@@ -116,11 +152,11 @@ def score_confirm(x: dict, song, beat: float, choices=None, sec_choices=None, ma
 def score_fills(x: dict, song, beat: float) -> bool | None:
     """Fills to check: right when every fill the app placed is still there (nudged under a quarter beat) and he
     added none."""
-    m = E.load_marks(song.parent).get(song.stem, {})
+    m = E.mark_of(song)
     if "fills" in (m.get("earn_scored") or []):
         return None
-    app = [float(f["t"]) for f in (m.get("fills") or []) if f.get("by") != "andy" and f.get("t") is not None]
-    kept = [float(f["t"]) for f in (m.get("fills") or []) if not f.get("removed") and f.get("t") is not None]
+    app = [_fill_start(f) for f in (m.get("fills") or []) if f.get("by") != "andy" and f.get("t") is not None]
+    kept = [_fill_start(f) for f in (m.get("fills") or []) if not f.get("removed") and f.get("t") is not None]
     added = [f for f in (m.get("fills") or []) if f.get("by") == "andy" and not f.get("removed")]
     gone = [f for f in (m.get("fills") or []) if f.get("by") != "andy" and f.get("removed")]
     r = not added and not gone and all(any(abs(a - k) <= 0.25 * beat for k in kept) for a in app)
@@ -188,7 +224,6 @@ def reset(prefix: str, kind: str, marker: str) -> dict:
     """Reset learnings: this kind's score for the marker is cleared (so it asks again) and what its start type learned
     for that marker goes back to the default tuning. Confirmed songs never change. Undo puts both back."""
     import time
-    raw = E._read(E.STATE / "settings.json", {})
     op = kind.split("|")[0]
     with _LOCK:
         d = _load()
@@ -198,16 +233,12 @@ def reset(prefix: str, kind: str, marker: str) -> dict:
             d[kind].pop(marker, None)
             E._write(FILE, d)
     key = {"drop": "drop", "section": "section", "intro": "intro", "pickup": "pickup"}.get(marker)
-    if key:
-        places = [("app", raw.get("typeLearned") or {})] + [("preset:" + nm, ((t.get("settings") or {}).get("typeLearned") or {})) for nm, t in (raw.get("tunings") or {}).items()]
-        name = (raw.get("folder_tuning") or {}).get(prefix.rstrip("/"))
-        for where, tl in places:
-            if where != "app" and where != "preset:" + str(name):
-                continue
-            if key in (tl.get(op) or {}):
-                undo["learned"].append([where, op, key, tl[op].pop(key)])
-        if undo["learned"]:
-            E._write(E.STATE / "settings.json", raw)
+    if key:  # ADR 0089: what the kind learned is in the one learner's store
+        import learner
+        got = (learner.kinds().get(op) or {}).get(key)
+        if got is not None:
+            undo["learned"].append(["learner", op, key, got])
+            learner.set_kind(op, key, None)
     UNDO_DIR.mkdir(parents=True, exist_ok=True)
     stamp = time.strftime("%Y%m%d-%H%M%S")
     E._write(UNDO_DIR / f"{stamp}.json", undo)
@@ -225,8 +256,12 @@ def reset_undo(stamp: str) -> dict:
             d.setdefault(u["kind"], {})[u["marker"]] = u["hist"]
             E._write(FILE, d)
     if u.get("learned"):
+        import learner
         raw = E._read(E.STATE / "settings.json", {})
         for where, op, key, val in u["learned"]:
+            if where == "learner":
+                learner.set_kind(op, key, val)
+                continue
             tl = raw.setdefault("typeLearned", {}) if where == "app" else raw["tunings"][where[7:]].setdefault("settings", {}).setdefault("typeLearned", {})
             tl.setdefault(op, {})[key] = val
         E._write(E.STATE / "settings.json", raw)
@@ -250,7 +285,7 @@ def overview(prefix: str = "") -> dict:
     rows = []
     for k in sorted(set(kinds) | {k for k in d if not prefix}, key=lambda k: -kinds.get(k, 0)):
         for mk in MARKERS:
-            h = ((d.get(k) or {}).get(mk) or [])[-LAST:]
+            h = board_hist(k, mk)[-LAST:]  # ADR 0089: from the scoreboard
             op, fl = (k.split("|") + ["straight"])[:2]
             fn = E.FEELS.get(fl, fl) if isinstance(E.FEELS, dict) else fl
             rows.append({"label": f"{E.OPENINGS_ALL.get(op, 'Other start')} · {fn}", "kind": k, "marker": mk, "right": sum(h), "of": len(h), "quiet": quiet(k, mk), "songs": kinds.get(k, 0),

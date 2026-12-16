@@ -50,8 +50,11 @@ def _key(song: Path, beats, drop_t: float) -> str:
     for t in ("drm", "ton", "vox"):
         f = E.stem_path(song, t)
         if f:
-            st = f.stat()
-            parts.append(f"{f}:{st.st_size}:{int(st.st_mtime)}")
+            try:
+                st = f.stat()
+                parts.append(f"{f}:{st.st_size}:{int(st.st_mtime)}")
+            except FileNotFoundError:  # gone from disk, but heard (scoreboard.ghosts)
+                parts.append(f"{f}:gone")
     return hashlib.sha1("|".join(parts).encode()).hexdigest()[:16]
 
 
@@ -202,9 +205,10 @@ def score(items: list, w: dict) -> int:
     return sum(1 for F, k in items if k is not None and pick(F, w) == k)
 
 
-def fit(items: list, start: dict | None = None, rounds: int = 4) -> tuple:
+def fit(items: list, start: dict | None = None, rounds: int = 4, fixed: tuple = ()) -> tuple:
     """Best weights for his Sections: coordinate search over VALUES per clue, from the start weights and from a few
-    one-clue starts (the best of all wins; ties keep the weights closest to the start)."""
+    one-clue starts (the best of all wins; ties keep the weights closest to the start). Clues in fixed keep their
+    start weight (e.g. p4/p8 at 0: no preferred bar counts)."""
     start = json.loads(json.dumps(start or DEFAULT))
     W0 = np.array([start["w"].get(c, 0.0) for c in CLUES])
     mats = [(_mat(F), k) for F, k in items if k is not None and F and F["n"] >= 2]
@@ -225,10 +229,12 @@ def fit(items: list, start: dict | None = None, rounds: int = 4) -> tuple:
 
     seeds = [W0.copy()]
     for i, c in enumerate(CLUES):
-        if c != "early":
+        if c != "early" and c not in fixed:
             s = np.zeros(len(CLUES))
             s[i] = 1.0
             s[CLUES.index("early")] = 0.5
+            for f in fixed:
+                s[CLUES.index(f)] = W0[CLUES.index(f)]
             seeds.append(s)
     best_W, best_s = W0.copy(), sc(W0)
     for W in seeds:
@@ -237,6 +243,8 @@ def fit(items: list, start: dict | None = None, rounds: int = 4) -> tuple:
         for _ in range(rounds):
             moved = False
             for i in range(len(CLUES)):
+                if CLUES[i] in fixed:
+                    continue
                 for v in VALUES:
                     if v == W[i]:
                         continue

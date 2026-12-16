@@ -132,7 +132,7 @@ def check(song: Path, ks: dict | None = None) -> dict | None:
             return None
     mik = E.key_of(E.base_name(song))
     d = decide(mik, ks)
-    m = E.load_marks(song.parent).get(song.stem, {})
+    m = E.mark_of(song)
     kw = {"key_check": {**ks, "mik": mik, **{k: d[k] for k in ("why", "relation", "options", "unsure")}}}
     if not m.get("key_by_andy"):
         kw["key"] = d["key"] if d["key"] != mik else None
@@ -153,7 +153,7 @@ def pick(rel: str, key: str):
     for x in E.tray():
         if x["rel"] == rel:
             E.tray_update(rel, flags=[f for f in x.get("flags", []) if not f.startswith("key:")])
-    return E.load_marks(song.parent).get(song.stem, {})
+    return E.mark_of(song)
 
 
 def run_folder(rels):

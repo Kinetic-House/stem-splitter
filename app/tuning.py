@@ -1,11 +1,12 @@
-"""Tunable beat finder (Andy 2026-12-11): every rule that places a marker runs on numbers Andy can see and set.
-He teaches it by placing the markers himself on 3-5 songs (Drop, Intro, clip Starts/Pickup, drum Fill); the app
-keeps what it heard on those songs (features), scores any set of numbers against his marks live, fits the numbers
-that reproduce them, and saves them as a named setting he can apply to other songs."""
+"""The beat finder's numbers and the folder presets (Andy 2026-12-11, ADR 0072).
+
+current() gives the numbers the batch uses. Since ADR 0089 (Andy 2026-12-14 09:04) they are learned by the one
+learner (learner.py) from the songs he confirms; the old "mark 5 teaching songs per group, Fit, Apply" teaching was
+removed (its groups.json is still read for the library's behaviour tags). Presets still hold a folder's Grid,
+Stems and Clips settings."""
 from __future__ import annotations
 
 import hashlib
-import itertools
 import json
 import time
 from pathlib import Path
@@ -32,31 +33,22 @@ LEVELS = [-15.0, -20.0, -25.0, -30.0, -35.0, -40.0, -45.0, -50.0]
 TEACH = E.STATE / "teach"
 
 
-def folder_of(song: Path) -> str:
-    r = E.path_to_rel(song)
-    return r.rsplit("/", 1)[0] if "/" in r else ""
-
-
 def current(song: Path | None = None) -> dict:
-    """The numbers the batch uses: defaults, then the saved tuning in Settings, then the folder's own preset
-    (ADR 0071), then the setting of the song's group if Andy applied one to that group."""
+    """The numbers the batch uses: defaults, then the saved tuning in Settings, then what the one learner learned
+    (ADR 0089: the same for every song; folder presets and group settings no longer change the finders' numbers)."""
+    import learner
     p = json.loads(json.dumps(DEFAULTS))
     src = E.settings().get("tuning") or {}
-    if song is not None:
-        fname = (E.settings().get("folder_tuning") or {}).get(folder_of(song))
-        if fname and fname in presets():
-            src = presets()[fname]
-        f, g = song_group(E.path_to_rel(song))
-        name = (E.settings().get("group_tuning") or {}).get(f"{f}|{g}") if g else None
-        if name and name in presets():
-            src = presets()[name]
     for k, v in src.items():
-        if k in p:
+        if k in p and isinstance(v, dict):
             p[k].update(v)
-    if isinstance(src.get("loop"), dict):  # the learned loop finder's weights (loops.py), only once he used a lesson
-        p["loop"] = src["loop"]
-    if isinstance(src.get("section_w"), dict):  # the learned Section finder's weights (section_learn.py)
-        p["section_w"] = src["section_w"]
+    got = learner.extra()
+    if isinstance(got.get("fill"), dict):
+        p["fill"].update(got["fill"])
+    if isinstance(got.get("loop"), dict):  # the learned loop finder's weights (loops.py)
+        p["loop"] = got["loop"]
+    if isinstance(got.get("section_w"), dict):  # the learned Section finder's weights (section_learn.py)
+        p["section_w"] = got["section_w"]
     return p
 
 
@@ -159,74 +151,6 @@ def _drum16(drm: Path, downs) -> list:
     return np.round(np.array(rows), 6).tolist()
 
 
-def truth(song: Path) -> dict:
-    """Andy's own marks on the song (only what he set by hand counts)."""
-    m = E.load_marks(song.parent).get(song.stem, {})
-    if not m.get("confirmed"):
-        return {}
-    t = {}
-    if m.get("drop") is not None:
-        t["drop"] = float(m["drop"])
-    if m.get("intro") not in (None, "none") and m.get("intro_time") is not None:
-        t["intro"] = float(m["intro_time"])
-    for k, v in (m.get("starts") or {}).items():
-        if k in ("drm", "ton", "vox") and v is not None:
-            t.setdefault("starts", {})[k] = float(v)
-    if m.get("fill"):
-        t["fill"] = [float(x) for x in m["fill"]]
-    return t
-
-
-# ---------- the rules, run on stored features ----------
-def _bar_s(beats):
-    return 4 * float(np.median(np.diff(beats))) if len(beats) > 1 else 2.0
-
-
-def predict_drop(F, prm):
-    if "drop" not in F:
-        return None
-    bars = np.array(F["drop"]["bars"]); P = np.array(F["drop"]["P"])
-    i, _ = E._pick_drop(bars, P, prm["drop"])
-    return float(bars[i])
-
-
-def predict_intro(F, prm, drop_t):
-    if drop_t is None:
-        return None
-    aps = E._aps()
-    I = F["intro"]; q = prm["intro"]
-    gi, _ = aps.find_groove(np.array(I["bars"]), np.array(I["P"]), np.array(I["loud"]), np.array(I["steady"]),
-                            sim_thr=q["sim"], run=int(q["run"]), loud_frac=q["loud"], max_spread=q["spread"])
-    if gi is None:
-        return None
-    g = float(I["bars"][gi]); beats = np.array(F["beats"])
-    if g >= drop_t - _bar_s(beats) * 1.1:
-        return None
-    ig, it = int(np.argmin(abs(beats - g))), int(np.argmin(abs(beats - drop_t)))
-    ib = int(round((ig - it) / 4) * 4)
-    return float(beats[it + ib]) if it + ib >= 0 and ib < 0 else None
-
-
-def _beat_of(beats, drop_t, t):
-    """Beat number of time t on a straight-ish grid counted from the Drop (the song's 1.1.1)."""
-    i0 = int(np.argmin(abs(beats - drop_t)))
-    return float(np.interp(t, beats, np.arange(len(beats)) - i0))
-
-
-def predict_start(F, prm, tag, drop_t):
-    """Bar of the stem's first sound over its level; a first sound in the bar's last beat(s) starts on the next 1."""
-    fs = (F.get("first") or {}).get(tag)
-    if not fs or drop_t is None:
-        return None
-    lv = prm["start"][tag]
-    t0 = fs.get(str(int(min(LEVELS, key=lambda l: abs(l - lv)))))
-    if t0 is None:
-        return None
-    b0 = _beat_of(np.array(F["beats"]), drop_t, t0)
-    bar = float(np.floor(b0 / 4) * 4)
-    return bar + 4 if b0 - bar >= 2.5 else bar  # pickups from the & of 3 on (Andy 05:20: no setting)
-
-
 def predict_fill(F, prm, drop_t):
     """Fill finder: drum energy at each 16th of a bar, against the song's usual bar at those 16ths.
     A fill is the last 1, 2 or 4 beats of a bar (kept between `shortest` and `longest`) that depart from the groove by
@@ -264,322 +188,10 @@ def predict_fill(F, prm, drop_t):
     return max(later)[1] if later else None
 
 
-# ---------- scoring against Andy's marks ----------
-def score(params=None, songs=None, group=None):
-    """Per teaching song and rule: right / wrong / not marked, for these numbers."""
-    prm = params or current()
-    rows = []
-    for song in songs if songs is not None else teaching_songs(group):
-        song = Path(song)
-        try:
-            F = features(song)
-        except Exception as e:  # noqa: BLE001
-            rows.append({"song": song.name, "error": str(e)[:120]}); continue
-        T = truth(song); beats = np.array(F["beats"]); bs = _bar_s(beats)
-        r = {"song": song.name, "rel": E.path_to_rel(song) if hasattr(E, "path_to_rel") else str(song), "rules": {}}
-        dt = predict_drop(F, prm)
-        if "drop" in T:
-            r["rules"]["drop"] = {"ok": dt is not None and abs(dt - T["drop"]) < 0.3 * bs, "app": dt, "andy": T["drop"]}
-        drop_ref = T.get("drop", dt)
-        it = predict_intro(F, prm, drop_ref)
-        if "drop" in T:  # an unmarked Intro on a marked song means "no Intro"
-            want = T.get("intro")
-            ok = (it is None and want is None) or (it is not None and want is not None and abs(it - want) < 0.3 * bs)
-            r["rules"]["intro"] = {"ok": ok, "app": it, "andy": want}
-        for tag, want in (T.get("starts") or {}).items():
-            st = predict_start(F, prm, tag, drop_ref)
-            r["rules"]["start_" + tag] = {"ok": st is not None and abs(st - want) < 0.5, "app": st, "andy": want}
-        if "drop" in T:
-            fl = predict_fill(F, prm, drop_ref); want = T.get("fill")
-            ok = (fl is None and want is None) or (fl is not None and want is not None and abs(fl[0] - want[0]) < 0.3 * bs / 4 + 0.15)
-            r["rules"]["fill"] = {"ok": ok, "app": fl, "andy": want}
-        rows.append(r)
-    right = sum(v["ok"] for r in rows for v in r.get("rules", {}).values())
-    total = sum(len(r.get("rules", {})) for r in rows)
-    return {"right": right, "of": total, "songs": rows, "params": prm}
-
-
-def fit(rule: str | None = None, base=None, group=None, songs=None):
-    """The numbers closest to the current ones that get the most of Andy's marks right, rule by rule."""
-    prm = json.loads(json.dumps(base or current()))
-    songs = songs if songs is not None else teaching_songs(group)
-    for fam in ([rule] if rule else ["drop", "intro", "start", "fill"]):
-        keys = list(RANGES[fam])
-        best, best_n, best_d = dict(prm[fam]), -1, 1e9
-        for vals in itertools.product(*(RANGES[fam][k] for k in keys)):
-            cand = json.loads(json.dumps(prm)); cand[fam].update(dict(zip(keys, vals)))
-            s = score(cand, songs)
-            n = sum(v["ok"] for r in s["songs"] for k2, v in r.get("rules", {}).items() if k2.split("_")[0] == fam)
-            dist = sum(abs(cand[fam][k] - prm[fam][k]) / (max(RANGES[fam][k]) - min(RANGES[fam][k]) or 1) for k in keys)
-            if n > best_n or (n == best_n and dist < best_d):
-                best, best_n, best_d = dict(cand[fam]), n, dist
-        prm[fam] = best
-    return prm
-
-
-# ---------- teaching songs ----------
-def teaching_songs(group: str | None = None):
-    out = [Path(p) for p in (E.settings().get("teach") or []) if Path(p).exists()]
-    if group:
-        out = [p for p in out if "|".join(map(str, song_group(E.path_to_rel(p)))) == group or song_group(E.path_to_rel(p))[1] == group]
-    return out
-
-
-def set_teaching(song: Path, on: bool):
-    t = [p for p in (E.settings().get("teach") or []) if p != str(song)]
-    if on:
-        t.append(str(song))
-        features(song, refresh=True)
-    E.save_settings({"teach": t})
-    return t
-
-
-def state(group=None):
-    return {"params": current(), "defaults": DEFAULTS, "ranges": RANGES, "presets": presets(),
-            "teach": [E.path_to_rel(p) for p in teaching_songs()], "groups": groups(),
-            "group_tuning": E.settings().get("group_tuning") or {}}
-
-
-def apply(params: dict, rels=None, folder=None, group=None, name=None):
-    """Use these numbers, and re-run the finders on the chosen songs (or a whole folder). Songs Andy confirmed by
-    hand are never touched; for the rest the old warp is kept in the folder's history, then the batch re-grids them."""
-    import shutil
-    if group and name:  # a group's own setting: saved by name and used for that group's songs from now on
-        f, g = group.split("|", 1)
-        save_preset(name, params)
-        gt = E.settings().get("group_tuning") or {}; gt[group] = name
-        E.save_settings({"group_tuning": gt})
-        rels = list(groups(f).get("songs", {}).keys())
-        rels = [r for r in rels if groups(f)["songs"][r].get("group") == g]
-    else:
-        use(params)
-    if folder:
-        rels = [x["rel"] for x in E.tray() if x["rel"].startswith(folder.rstrip("/") + "/")]
-    todo, kept = [], []
-    busy = {x["rel"] for x in E.tray() if x["st"] in ("running", "queued")}
-    for r in rels or []:
-        if r in busy:  # in the running batch, still waiting for its Drop: it picks these numbers up by itself
-            continue
-        song = E.rel_to_path(r)
-        m = E.load_marks(song.parent).get(song.stem, {})
-        if m.get("confirmed") or m.get("locked"):
-            kept.append(r); continue
-        asd = song.with_name(song.name + ".asd")
-        if asd.exists():
-            bk = E._aps().undo_dir(song.parent) / "asd-history"; bk.mkdir(exist_ok=True)
-            shutil.copy2(asd, bk / f"{song.name}.{int(time.time())}.asd")
-            asd.unlink()
-        E.save_mark(song, drop=None, intro=None, intro_time=None, intro_beat=None,
-                    **({"fill": None, "fill_checked": None} if m.get("fill_how") == "fill finder" else {}))
-        E.tray_update(r, st="waiting", flags=[], reviewed=False)
-        todo.append(r)
-    started = False
-    if todo and not E.JOB["running"]:
-        E.start_batch(E._read(E.STATE / "last-answers.json", {}))
-        started = True
-    return {"requeued": len(todo), "kept_confirmed": len(kept), "started": started}
-
-
-# ---------- grouping a folder by how its songs behave (Andy 2026-12-11) ----------
 GROUPS = E.STATE / "groups.json"
 OPENINGS = {"pickup": "Pickup start", "cold": "Cold start", "drums": "Drum intro", "groove": "Grooving intro", "quiet": "Quiet intro", "nodrums": "No drums", "full": "Band from the start", "band": "Band intro"}
 
 
-def traits(F, prm=None) -> dict:
-    """What tells songs apart for the beat finder: how it opens, drifting tempo, swing, density, drums at all."""
-    prm = prm or current()
-    beats = np.array(F["beats"]); out = {}
-    r = F.get("rms") or {}
-    ful = r.get("ful") or 1e-9
-    out["drums_db"] = round(20 * np.log10(max(1e-9, r.get("drm", 0.0)) / ful), 1)
-    out["vox_db"] = round(20 * np.log10(max(1e-9, r.get("vox", 0.0)) / ful), 1)
-    ib = np.diff(beats)
-    if len(ib) > 16:  # tempo drift: spread of the 8-bar tempos
-        fit = E._fp().fit_tempo  # line fits, not median gaps (those come in Beat This's 20 ms steps)
-        w = [fit(beats[i:i + 33]) for i in range(0, len(ib) - 32, 16)] or [fit(beats)]
-        out["bpm"] = round(fit(beats), 2)
-        out["drift_pct"] = round(100 * (max(w) - min(w)) / float(np.median(w)), 1)
-    bf = F.get("beatfold")
-    if isinstance(bf, dict):
-        fold, pb = np.array(bf["fold"]), np.array(bf["per_beat"])
-        # swing: hits on the beat's thirds (shuffle / triplets) against its half (straight 8ths)
-        thirds, half = fold[7:10].sum() + fold[15:18].sum(), fold[11:14].sum()
-        out["swing"] = round(float(thirds / (2 * half + 1e-12)), 3) if thirds + half >= 0.08 else 0.0  # no off-beat hits: no swing to measure
-        # Beat This sometimes counts the triplet pulse itself (B.B. King Lucille at 150 = 3 x 50): then the hit
-        # pattern repeats every 3 counted beats rather than every 2 or 4
-        if len(pb) > 48 and float(np.std(pb)) > 0.05:
-            x = pb - pb.mean()
-            ac = {l: float(np.dot(x[:-l], x[l:]) / (np.dot(x, x) + 1e-12)) for l in (2, 3, 4, 6)}
-            out["triplet_pulse"] = bool(ac[3] > 0.15 and ac[3] > ac[2] + 0.05 and ac[6] > ac[4])
-    dt = predict_drop(F, prm)
-    out["drop"] = dt
-    # first sound of any part, in beats from the Drop: a song that opens with a pickup has it within the bar before
-    firsts = [v.get(str(int(min(LEVELS, key=lambda l: abs(l - prm["start"].get(t, -40)))))) for t, v in (F.get("first") or {}).items()]
-    firsts = [x for x in firsts if x is not None]
-    fb = _beat_of(beats, dt, min(firsts)) if firsts and dt is not None else None
-    out["first_beat"] = round(fb, 2) if fb is not None else None
-    if out["drums_db"] < -22:
-        out["opening"] = "nodrums"
-    elif fb is not None and -4 < fb <= -0.5:
-        out["opening"] = "pickup"
-    elif dt is None or dt - beats[0] < _bar_s(beats) * 1.5:
-        out["opening"] = "cold"
-    else:
-        it = predict_intro(F, prm, dt)
-        P = np.array(F["drop"]["P"]); bars = np.array(F["drop"]["bars"])
-        k = int(np.searchsorted(bars, dt))
-        kick_before = float(np.median(P[1, :k])) if k > 0 else 0.0
-        f0 = int(np.searchsorted(bars, beats[0] if fb is None else float(np.interp(fb, np.arange(len(beats)) - int(np.argmin(abs(beats - dt))), beats))))
-        seg = P[:, f0:k] if k > f0 else P[:, :k]
-        drums_only = seg.shape[1] > 0 and float(np.median(seg[1])) >= 0.3 and float(np.median(seg[2])) < 0.3 and float(np.median(seg[3])) < 0.3
-        out["opening"] = "drums" if drums_only else "groove" if it is not None else "drums" if kick_before >= 0.3 else "quiet"
-    out["swung"] = bool(out.get("swing", 0) >= 1.0 or out.get("triplet_pulse"))
-    out["live"] = bool(out.get("drift_pct", 0) >= 5.0)
-    out["unsure"] = bool(out.get("drift_pct", 0) > 20.0)  # Beat This lost the beat: always check by hand
-    return out
-
-
-def group_name(t) -> str:
-    if t.get("unsure"):
-        return "Beat not sure (check by hand)"
-    g = OPENINGS[t["opening"]]
-    if t["opening"] != "nodrums":
-        g += " · swung" if t["swung"] else ""
-        g += " · live tempo" if t["live"] else ""
-    return g
-
-
-def _vec(t):
-    return np.array([t.get("drift_pct", 0) / 5, t.get("swing", 0.4) * 5, (t.get("drop") or 0) / 30, t.get("drums_db", 0) / 10, t.get("vox_db", 0) / 10])
-
-
-def recommend(members: dict, n=5):
-    """5 songs that cover the group: the most typical one first, then each next the most different from those picked."""
-    rels = [r for r, t in members.items() if "error" not in t]
-    if len(rels) <= n:
-        return rels
-    V = np.array([_vec(members[r]) for r in rels]); V = (V - V.mean(0)) / (V.std(0) + 1e-9)
-    pick = [int(np.argmin(np.linalg.norm(V - np.median(V, 0), axis=1)))]
-    while len(pick) < n:
-        d = np.min([np.linalg.norm(V - V[i], axis=1) for i in pick], axis=0)
-        pick.append(int(np.argmax(d)))
-    return [rels[i] for i in pick]
-
-
-def group_folder(folder_rel: str, in_batch: bool = False):
-    """Background job: measure every song in the folder (stems needed) and sort them into groups."""
-    songs = [s for s in E.songs_under(folder_rel)] if hasattr(E, "songs_under") else []
-    rels = [x if isinstance(x, str) else x.get("rel") for x in songs]
-    data = E._read(GROUPS, {})
-    res = data.get(folder_rel, {"songs": {}})
-    if not in_batch:  # inside a batch the batch owns the job line and its running flag
-        E.JOB.update(running=True, log=[], step="Grouping", song="", done=0, total=len(rels), error=None, kind="group")
-    n = 0
-    try:
-        for r in rels:
-            song = E.rel_to_path(r)
-            E.JOB.update(song=song.name)
-            n += 1
-            if in_batch:
-                E.JOB.update(song=f"{n}/{len(rels)} {song.name}")
-            if r in res["songs"] and "error" not in res["songs"][r]:
-                E.JOB["done"] += 0 if in_batch else 1; continue
-            try:
-                if not E.stem_path(song, "drm"):
-                    raise ValueError("no stems yet")
-                t = traits(features(song))
-                t["group"] = group_name(t)
-            except Exception as e:  # noqa: BLE001
-                t = {"error": str(e)[:100], "group": "Not measured"}
-            res["songs"][r] = t
-            E.JOB["done"] += 0 if in_batch else 1
-            if n % 20 == 0:
-                data[folder_rel] = res; E._write(GROUPS, data)
-        groups = {}
-        for r, t in res["songs"].items():
-            groups.setdefault(t["group"], {})[r] = t
-        res["groups"] = {g: {"count": len(m), "recommend": recommend(m) if g != "Not measured" else []} for g, m in groups.items()}
-        res["at"] = time.time()
-        data[folder_rel] = res; E._write(GROUPS, data)
-        E._log(f"Grouped {len(rels)} songs into {len(groups)} groups")
-    except Exception as e:  # noqa: BLE001
-        if in_batch:
-            E._log(f"grouping failed ({e}); the batch goes on with the current numbers")
-        else:
-            E.JOB["error"] = str(e)
-    finally:
-        if not in_batch:
-            E.JOB["running"] = False
-
-
-def start_grouping(folder_rel: str):
-    import threading
-    if E.JOB["running"]:
-        raise RuntimeError("a run is already going: grouping starts when it ends")
-    threading.Thread(target=group_folder, args=(folder_rel,), daemon=True).start()
-    return {"ok": True}
-
-
-def groups(folder_rel: str | None = None):
-    data = E._read(GROUPS, {})
-    if folder_rel is None:
-        return {k: {"groups": v.get("groups", {}), "at": v.get("at")} for k, v in data.items()}
-    return data.get(folder_rel, {})
-
-
-def song_group(rel: str):
-    for f, v in E._read(GROUPS, {}).items():
-        t = v.get("songs", {}).get(rel)
-        if t:
-            return f, t.get("group")
-    return None, None
-
-
-def holdout(rule: str | None = None, base=None, group=None):
-    """Does the fit hold on songs it was not fitted on? Each teaching song in turn is left out, the numbers are
-    fitted on the others, and the left-out song is scored. Right / of over all of them."""
-    songs = teaching_songs(group)
-    if len(songs) < 3:
-        return None
-    right = of = 0; per = []
-    for i, s in enumerate(songs):
-        rest = songs[:i] + songs[i + 1:]
-        prm = fit(rule, base, songs=rest)
-        r = score(prm, [s])["songs"][0].get("rules", {})
-        rr = {k: v for k, v in r.items() if not rule or k.split("_")[0] == rule}
-        right += sum(v["ok"] for v in rr.values()); of += len(rr)
-        per.append({"song": s.name, "right": sum(v["ok"] for v in rr.values()), "of": len(rr)})
-    return {"right": right, "of": of, "songs": per}
-
-
-def spot_songs(group: str, n=10):
-    """Up to n random finished songs of the group that Andy has neither taught nor confirmed, for a quick listen."""
-    import random
-    f, g = group.split("|", 1)
-    taught = {E.path_to_rel(p) for p in teaching_songs()}
-    done = {x["rel"] for x in E.tray() if x.get("st") == "done"}
-    rels = []
-    for r, t in (groups(f).get("songs") or {}).items():
-        if t.get("group") != g or r in taught or (done and r not in done):
-            continue
-        song = E.rel_to_path(r)
-        if E.load_marks(song.parent).get(song.stem, {}).get("confirmed"):
-            continue
-        rels.append(r)
-    random.shuffle(rels)
-    return rels[:n]
-
-
-def spot_log(rel: str, ok: bool, group: str | None):
-    data = E._read(E.STATE / "spot-checks.json", [])
-    data.append({"rel": rel, "ok": bool(ok), "group": group, "at": time.time()})
-    E._write(E.STATE / "spot-checks.json", data)
-    if not ok:  # a wrong one becomes a teaching song
-        set_teaching(E.rel_to_path(rel), True)
-    return state()
-
-
-# ---------- learning from review (Andy 2026-12-12, ADR 0071) ----------
 REFIX_LOG = E.STATE / "refix-log.json"
 
 
@@ -608,57 +220,6 @@ def start_from(folder_rel: str, preset: str | None):
     return name
 
 
-def preset_choices(rels: list[str]):
-    """The "Start from" options: defaults plus every folder's preset, and the closest folder pre-selected. Close =
-    shared artists and a similar spread of BPMs in the names (all that is known before a batch has run)."""
-    names = [n for n in presets() if n.startswith("Folder: ")]
-    want = [E.parse_song_name(E.rel_to_path(r).stem) for r in rels]
-    arts = {(d.get("artist") or "").lower() for d in want if d.get("artist")}
-    bpms = [d.get("bpm_name") for d in want if d.get("bpm_name")]
-    best, best_s = "default", 0.15
-    for n in names:
-        folder = next((f for f, v in (E.settings().get("folder_tuning") or {}).items() if v == n), None)
-        if folder is None:
-            continue
-        try:
-            other = [E.parse_song_name(E.rel_to_path(r).stem) for r in E.songs_under(folder)[:400]]
-        except Exception:  # noqa: BLE001
-            continue
-        oa = {(d.get("artist") or "").lower() for d in other if d.get("artist")}
-        ob = [d.get("bpm_name") for d in other if d.get("bpm_name")]
-        s1 = len(arts & oa) / max(1, len(arts))
-        s2 = 1 - min(1, abs(float(np.median(bpms)) - float(np.median(ob))) / 40) if bpms and ob else 0
-        sc = 0.7 * s1 + 0.3 * s2
-        if sc > best_s:
-            best, best_s = n, sc
-    named = [n for n in presets() if not n.startswith("Folder: ")]
-    return {"options": [["default", "Default numbers"]] + [[n, n] for n in named] + [[n, n[8:]] for n in names], "suggested": best}
-
-
-def refix_undo(rid: int):
-    """Put the songs of one re-fix back as they were: old warp, marks and flags; their stems get the old copy."""
-    import shutil
-    log = E._read(REFIX_LOG, [])
-    entry = next((e for e in log if e["id"] == rid), None)
-    if not entry:
-        raise ValueError("that re-fix is no longer in the log")
-    if E.JOB["running"]:
-        raise RuntimeError("wait for the run to finish")
-    for s in entry["songs"]:
-        c = E.rel_to_path(s["rel"])
-        asd = c.with_name(c.name + ".asd")
-        if s["asd"] and Path(s["asd"]).exists():
-            shutil.copy2(s["asd"], asd)
-        E.save_mark(c, **s["mark"])
-        E.clips(c, E.folder_answers(c.parent))
-        E.tray_update(s["rel"], st="done", flags=s["flags"], auto=None, reviewed=False)
-    E._write(REFIX_LOG, [e for e in log if e["id"] != rid])
-    if (E.JOB.get("refix") or {}).get("id") == rid:
-        E.JOB["refix"] = None
-    return {"undone": len(entry["songs"])}
-
-
-# ---------- one settings panel (Andy 2026-12-12, ADR 0072) ----------
 def default_preset() -> dict:
     """The untaught recipe: app-wide Beat finder numbers plus the app-wide Grid/Stems/Clips settings."""
     p = current()
@@ -672,18 +233,6 @@ def preset_folders(name: str | None) -> list:
     return [f for f, n in ft.items() if n == name]
 
 
-def preset_lessons(name: str | None) -> list:
-    """Songs Andy saved or confirmed in the folders that use this preset."""
-    folders = set(preset_folders(name)) if name else None
-    out = []
-    for p in teaching_songs():
-        f = folder_of(p)
-        if (folders is None and f not in (E.settings().get("folder_tuning") or {})) or (folders is not None and f in folders):
-            if truth(p):
-                out.append(p)
-    return out
-
-
 def preset_get(folder_rel: str | None = None, name: str | None = None) -> dict:
     """What the panel shows: the open folder's preset (or the one picked), its lessons and how many it gets right."""
     if name is None and folder_rel is not None:
@@ -693,8 +242,7 @@ def preset_get(folder_rel: str | None = None, name: str | None = None) -> dict:
     params.setdefault("settings", {})
     for k in E.PRESET_KEYS:  # a preset made before ADR 0072 gets the app-wide values for what it doesn't hold
         params["settings"].setdefault(k, E.settings().get(k))
-    lessons = preset_lessons(name)
-    sc = score(params, lessons) if lessons else {"right": 0, "of": 0, "songs": []}
+    sc = {"right": 0, "of": 0, "songs": []}  # ADR 0089: no teaching songs any more (the learner learns from Confirms)
     return {"name": name or "", "params": params, "defaults": DEFAULTS, "ranges": RANGES, "score": sc,
             "options": [["", "Default (app-wide)"]] + [[n, n[8:] if n.startswith("Folder: ") else n] for n in presets()],
             "folders": preset_folders(name) if name else [], "rerun": len(rerun_rels(name, folder_rel)) if folder_rel is not None else 0,
@@ -740,17 +288,6 @@ def preset_delete(name: str, folder_rel: str | None = None) -> dict:
     return preset_get(folder_rel)
 
 
-def preset_refit(name: str, folder_rel: str | None = None) -> dict:
-    """Fit the Beat finder numbers to every lesson of this preset."""
-    cur = preset_get(folder_rel, name=name or "")
-    lessons = preset_lessons(name or None)
-    if not lessons:
-        raise ValueError("no lessons yet: save or confirm a few songs in review first")
-    new = fit(None, cur["params"], songs=lessons)
-    new["settings"] = cur["params"]["settings"]
-    return preset_save(name, new, folder_rel)
-
-
 def rerun_rels(name: str | None, folder_rel: str | None) -> list:
     """Finished, unconfirmed songs in the OPEN folder, when it uses this preset (Andy: Motown stays as it is; a re-run
     never reaches other folders)."""
@@ -767,7 +304,7 @@ def rerun_rels(name: str | None, folder_rel: str | None) -> list:
         f = x["rel"].rsplit("/", 1)[0] if "/" in x["rel"] else ""
         if f in folders:
             c = E.rel_to_path(x["rel"])
-            if not (E.load_marks(c.parent).get(c.stem) or {}).get("confirmed"):
+            if not E.mark_of(c).get("confirmed"):
                 out.append(x["rel"])
     return out
 
@@ -785,7 +322,7 @@ def preset_rerun(name: str, folder_rel: str) -> dict:
             hist = E._aps().undo_dir(c.parent) / "asd-history"; hist.mkdir(exist_ok=True)
             shutil.copy2(asd, hist / f"{c.name}.{int(time.time())}.asd")
             asd.unlink()
-        m = E.load_marks(c.parent).get(c.stem) or {}
+        m = E.mark_of(c) or {}
         E.save_mark(c, drop=None, intro=None, intro_time=None, intro_beat=None, **({"fill": None, "fill_checked": None} if m.get("fill_how") == "fill finder" else {}))
         E.tray_update(r, st="waiting", flags=[], reviewed=False, auto=None)
     if rels:

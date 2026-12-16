@@ -27,6 +27,17 @@ STATE = Path(os.environ["STEMAPP_UNDO"]) if os.environ.get("STEMAPP_UNDO") else 
 SILENT_DIR = None  # set by the app: where a song folder's silent stems go (Stem App/Silent stems/...)
 
 
+def _song_marks(full, folder, base):
+    """The full song's marks from its notebook (ADR 0086), or None. The app sets where the notebooks are."""
+    try:
+        import notebook
+        f = full if full is not None else next((folder / (base + x) for x in (".flac", ".wav", ".aif", ".aiff")
+                                                if (folder / (base + x)).exists()), None)
+        return (notebook.read(f) or None) if f is not None else None
+    except Exception:  # noqa: BLE001  no notebooks set up (stand-alone use): no marks
+        return None
+
+
 def undo_dir(folder):
     import hashlib
     folder = Path(folder).resolve()
@@ -407,6 +418,152 @@ def onset_snap(y, sr, markers, win=0.03, min_rise=1.5, fixed=()):
     return out, shifts
 
 
+def smooth_beats(times, hit, half=6, min_hits=4):
+    """A steady click that still follows a live drummer (Andy 15:40 Dec 15: one flag per humanised hit made the click
+    wobble). Each beat's time is a straight-line fit over the beats within +-`half` beats, using only the beats with
+    a drum hit when there are at least `min_hits` of them, else every beat (the tracker carries sparse bits)."""
+    t = np.asarray(times, float)
+    h = np.asarray(hit, bool)
+    out = t.copy()
+    for k in range(len(t)):
+        lo, hi = max(0, k - half), min(len(t), k + half + 1)
+        idx = np.arange(lo, hi)
+        use = idx[h[lo:hi]] if h[lo:hi].sum() >= min_hits else idx
+        if len(use) >= 3:
+            a, b = np.polyfit(use.astype(float), t[use], 1)
+            out[k] = a * k + b
+    return out
+
+
+def straight_fit(y, sr, beats, t_drop, drm=None, tol=0.025):
+    """The straight grid that puts the most drum-stem hits on a 16th: (share, bpm of the felt beat, phase s)."""
+    src = y
+    if drm is not None:
+        try:
+            src, dsr = sf.read(str(drm), always_2d=True)
+            if dsr != sr:
+                src = y
+        except Exception:  # noqa: BLE001
+            src = y
+    env, dt = onset_envelope(src, sr)
+    from numpy.lib.stride_tricks import sliding_window_view as _sw
+    r = max(1, int(0.05 / dt))  # a hit = the biggest onset within +-50 ms and at least 30% of the loud hits
+    loc = _sw(np.pad(env, r, mode="edge"), 2 * r + 1).max(axis=1)
+    pk = np.where((env >= loc) & (env >= 0.3 * np.percentile(env, 99.5)))[0]
+    if len(pk) < 32:
+        return 0.0, 0.0, 0.0
+    on = pk * dt + 512 / sr
+    bpm0 = float(fp_mod().fit_tempo(beats))
+    if bpm0 <= 0:
+        return 0.0, 0.0, 0.0
+    k = 2 if bpm0 < 90 else 1  # felt half time: test the 16ths of the double
+    best = (0.0, bpm0, 0.0)
+    for f in np.linspace(-0.08, 0.08, 641):  # the tracker's tempo can be a few % off when it wanders
+        step = 60.0 / (bpm0 * k * (1 + f)) / 4
+        for ph in np.arange(-0.02, 0.0201, 0.005):
+            q = np.mod(on - (t_drop + ph), step)
+            share = float(np.mean(np.minimum(q, step - q) <= tol))
+            if share > best[0]:
+                best = (share, bpm0 * (1 + f), float(ph))
+    return best
+
+
+def straight_share(y, sr, beats, t_drop, drm=None, tol=0.025):
+    """Andy 15:50 Dec 15 (Night and Morning): the share of the drum stem's strong hits within +-25 ms of a 16th of
+    the best straight grid (tempo searched +-8% around the tracker's fit, phase from The One +-20 ms). A steady
+    song scores ~0.9+, a live drummer far lower."""
+    return straight_fit(y, sr, beats, t_drop, drm, tol)[0]
+
+
+def straight_markers(t_drop, bpm, n_before, n_after, fixed_one=False, ph=0.0):
+    """A straight grid from The One: markers on the first bar line, The One and the last bar line."""
+    spb = 60.0 / bpm
+    t0 = t_drop if fixed_one else t_drop + ph
+    mk = [[0.0, round(t0, 4)]]
+    if n_before > 0:
+        mk.insert(0, [-float(n_before), round(t0 - n_before * spb, 4)])
+    if n_after > 0:
+        mk.append([float(n_after), round(t0 + n_after * spb, 4)])
+    return mk
+
+
+def grid_markers(y, sr, beats, downs, t_drop, fixed_one, half, checks=None, straight=None, live=None):
+    """The full song's warp markers (everything warp_full writes except kick mode), so the scoreboard can score
+    the grid without writing it. straight = the learned share above which a straight grid fitted to the drums wins
+    over the beat tracker (Andy 23:55 Dec 15: learn from his grid fixes); None = the app setting STRAIGHT_FIT."""
+    checks = checks if checks is not None else []
+    fp = fp_mod()
+    straight = STRAIGHT_FIT if straight is None else straight
+    live = LIVE_BAR if live is None else live
+    if not half and straight and straight < 1.0:
+        sh, bpm, ph = straight_fit(y, sr, beats, t_drop, drm=LIVE_DRM)
+        if sh >= straight and bpm > 0:
+            spb, dur = 60.0 / bpm, len(y) / sr
+            k = 4 if live == 0 else int(live)
+            mk = straight_markers(t_drop, bpm, int(t_drop / spb / k) * k, int((dur - t_drop) / spb / k) * k, fixed_one, ph)
+            checks.append(f"straight grid fitted to the drums: {bpm:.3f} BPM, {sh:.0%} of hits on a 16th")
+            return mk
+    mk = fp.full_song_markers(beats, downs, t_drop, every=32, tol=DRIFT_TOL)
+    if MARKER_EVERY and not half:
+        mk, skipped = regular_markers(y, sr, beats, t_drop, int(MARKER_EVERY), mk, fixed_one=fixed_one)
+        checks.append(f"marker every {int(MARKER_EVERY) // 4} bars ({len(mk)} markers{', ' + str(skipped) + ' skipped: no clear hit' if skipped else ''})")
+    on = bool(live) and not half
+    if on and LIVE_AUTO:
+        sh = straight_share(y, sr, beats, t_drop, drm=LIVE_DRM)
+        if sh >= 0.8:
+            on = False
+            checks.append(f"Live tempo skipped: the drums fit a straight grid ({sh:.0%} of hits within 25 ms)")
+    if on:
+        mk, hits = live_markers(y, sr, beats, t_drop, int(live), fixed_one=fixed_one, drm=LIVE_DRM)
+        checks.append(f"Live tempo: a smoothed marker on every bar's 1 following the drums ({len(mk)} markers, {hits} beats with a drum hit)")
+        return mk
+    # Faint-drum genres (Andy 22:27, You Send Me "a little early"): every marker snaps to the strongest
+    # full-mix onset within 30 ms, so the 1 sits on the attack you hear, not on Beat This's 20 ms frame grid.
+    mk, shifts = onset_snap(y, sr, mk, fixed=(0.0,) if fixed_one else ())  # Andy's 1 isn't moved
+    if shifts:
+        checks.append(f"1.1.1 snapped {shifts.get(0.0, 0) * 1000:+.0f} ms to the onset; {len(shifts)} markers snapped")
+    return mk
+
+
+def live_markers(y, sr, beats, t_drop, bar, fixed_one=False, drm=None, win=0.06, min_rise=1.5):
+    """Andy 15:17-15:40 Dec 15 (Live tempo feel): follow a live drummer's slide without a wobbling click. The beats
+    are walked along Beat This (regular_beats); each beat with a clear drum attack within +-60 ms (never more than
+    under half a 16th) takes that attack; then every beat is smoothed over +-6 beats (smooth_beats) and a warp
+    marker goes on every bar's 1. Kick and snare land on their beats give or take the drummer's own feel.
+    Returns (markers, n beats with a drum hit)."""
+    rb, kd = fp_mod().regular_beats(beats, t_drop)
+    src = y
+    if drm is not None:
+        try:
+            src, dsr = sf.read(str(drm), always_2d=True)
+            if dsr != sr:
+                src = y
+        except Exception:  # noqa: BLE001
+            src = y
+    env, dt = onset_envelope(src, sr)
+    times, hit = [float(x) for x in rb], [False] * len(rb)
+    for k in range(len(rb)):
+        t = float(rb[k])
+        spb = float(rb[min(k + 1, len(rb) - 1)] - rb[max(k - 1, 0)]) / (2 if 0 < k < len(rb) - 1 else 1)
+        w = min(win, 0.45 * spb / 4)
+        i0, i1 = max(0, int((t - w) / dt)), min(len(env), int((t + w) / dt) + 1)
+        lo, hi = max(0, int((t - spb / 2) / dt)), min(len(env), int((t + spb / 2) / dt))
+        seg = env[i0:i1]
+        if len(seg) > 2 and seg.max() >= min_rise * (np.median(env[lo:hi]) + 1e-9):
+            nt = (i0 + int(np.argmax(seg))) * dt + 512 / sr
+            if abs(nt - t) <= w:
+                times[k], hit[k] = nt, True
+    sm = smooth_beats(times, hit)
+    out = []
+    for k in range(len(rb)):
+        if (k - kd) % bar and k not in (0, len(rb) - 1):
+            continue
+        b = float(k - kd)
+        t = float(rb[k]) if (b == 0.0 and fixed_one) else float(sm[k]) if 0 < k < len(rb) - 1 else float(rb[k])
+        out.append([b, round(t, 4)])
+    return out, int(sum(hit))
+
+
 def regular_markers(y, sr, beats, t_drop, every, drift_mk, fixed_one=False, win=0.02, min_rise=2.0):
     """Andy 2026-12-11: a warp marker on the 1 every `every` beats (8 = 2 bars), each on the downbeat's transient
     (strongest onset within +-20 ms). A bar line with no clear hit there (break, quiet bit: the peak isn't at least
@@ -489,10 +646,6 @@ def warp_full(folder, drops_json=None, only=None, half=None, kick_bars=None, why
             k1 = int(np.argmin(abs(b - t_drop)))
             beats = b[k1 % 2::2]
             checks.append("felt half time")
-        mk = fp.full_song_markers(beats, downs, t_drop, every=32, tol=DRIFT_TOL)
-        if MARKER_EVERY and not (half is True):
-            mk, skipped = regular_markers(y, sr, beats, t_drop, int(MARKER_EVERY), mk, fixed_one=key is not None)
-            checks.append(f"marker every {int(MARKER_EVERY) // 4} bars ({len(mk)} markers{', ' + str(skipped) + ' skipped: no clear hit' if skipped else ''})")
         kick_mode = bool(kick_bars and any(h.strip().lower() in p.name.lower() for h in kick_bars.split(",")))
         if kick_mode:
             # Heavily swung songs (Andy 23:32, Lucille): a marker on the kick every 4 beats instead of the
@@ -510,11 +663,8 @@ def warp_full(folder, drops_json=None, only=None, half=None, kick_bars=None, why
                         t = float(kicks[j])
                 mk.append([float(k - kd), round(t, 4)])
             checks.append(f"kick marker every 4 beats ({len(mk)} markers)")
-        # Faint-drum genres (Andy 22:27, You Send Me "a little early"): every marker snaps to the strongest
-        # full-mix onset within 30 ms, so the 1 sits on the attack you hear, not on Beat This's 20 ms frame grid.
-        mk, shifts = (mk, {}) if kick_mode else onset_snap(y, sr, mk, fixed=(0.0,) if key is not None else ())  # Andy's 1 isn't moved
-        if shifts:
-            checks.append(f"1.1.1 snapped {shifts.get(0.0, 0) * 1000:+.0f} ms to the onset; {len(shifts)} markers snapped")
+        if not kick_mode:  # tracker grid, Live tempo or a straight grid fitted to the drums (grid_markers)
+            mk = grid_markers(y, sr, beats, downs, t_drop, key is not None, half is True, checks)
         # Clip start on 1.1.1 (Andy 22:27 + warp-start-point rule): a drag from the browser starts on the 1; the
         # audio before it stays in the file and the warp markers before it are kept.
         fp.write_one(p, mk, "ComplexPro", 0.0, mk[-1][0], clip=CLIP_FOR("ful", p.stem) if CLIP_FOR else None)
@@ -530,6 +680,10 @@ def warp_full(folder, drops_json=None, only=None, half=None, kick_bars=None, why
 
 DRIFT_TOL = 0.03  # app hook (Grid setting driftMs): a bar's 1 gets a drift marker when the band is this far off the line
 MARKER_EVERY = 0  # app hook (Grid setting): 0 = drift markers only (8-bar max); N = a marker on the 1 every N beats
+LIVE_BAR = 0  # app hook (Andy 15:17 Dec 15, feel Live tempo): beats per bar; a warp marker on EVERY bar's 1 that follows the drummer
+LIVE_AUTO = False  # app hook: Live tempo came from a loose count, not Andy's pick, so test a straight grid first
+LIVE_DRM = None  # app hook: the drum stem's path, so Live tempo markers land on the drum attack
+STRAIGHT_FIT = 0.0  # app hook (learned, Andy 23:55 Dec 15): share of drum hits on a straight 16th grid above which the grid is straight from The One; 0 = off
 CLIP_FOR = None  # app hook: fn(stem type, song stem) -> clip settings for the .asd (loop brace, launch)
 PICKUP_BEATS = 3.0  # a first sound this many beats or more into a bar is a pickup: the clip starts on the next 1 (tunable)
 START_DB = {"drm": -20.0, "fill": -20.0, "perc": -20.0, "vox": -40.0, "ton": -40.0}  # Preset 1 [stems].start_db
@@ -583,8 +737,6 @@ def warp_stems(folder, only=None, drm_from="drop", vt_from="first", pickup="next
     pickup_beats = float(pickup_beats if pickup_beats is not None else PICKUP_BEATS)
     sdb = dict(start_db) if start_db is not None else START_DB
     ledger_f, ledger = _asd_ledger(folder)
-    mf = undo_dir(folder) / "marks.json"  # Drop/Intro marks from the review page
-    marks = json.loads(mf.read_text()) if mf.exists() else {}
     log = []
     # files: {stem path: (full song path, type)} from the app, for stems already renamed at export
     items = list(files.items()) if files else [(s, None) for s in sorted((folder / "Stems").glob("*.flac"))]
@@ -611,7 +763,7 @@ def warp_stems(folder, only=None, drm_from="drop", vt_from="first", pickup="next
         if sasd.exists() and fp.live_saved(sasd) and ledger.get("Stems/" + stem.name) != _sha(sasd):
             print(f"keep hand-saved warp: {stem.name}")
             continue
-        mark = marks.get(base)
+        mark = _song_marks(full, folder, base)
         g = fp.tool("read", fasd)
         mk = g["markers"]
         bs, ts = np.array([m[0] for m in mk], float), np.array([m[1] for m in mk], float)
