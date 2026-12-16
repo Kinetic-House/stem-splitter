@@ -99,6 +99,9 @@ class H(BaseHTTPRequestHandler):
                 import learner
                 import scoreboard
                 self._json({**earn.overview(q.get("prefix", "")), "board": scoreboard.overview(), "learner": learner.overview()})
+            elif u.path == "/api/tests":  # the Tests tab: test runs, done counts, live scores
+                import testruns
+                self._json(testruns.view())
             elif u.path == "/api/train":  # the 4-step training (replaces To answer)
                 import train
                 self._json(train.view(q.get("prefix", "")))
@@ -281,6 +284,9 @@ class H(BaseHTTPRequestHandler):
                     except Exception as e:  # noqa: BLE001
                         E._log(f"padlock: questions not answered ({e})")
                 self._json(out)
+            elif u.path == "/api/tests/next":  # the Tests tab: make the next test run
+                import testruns
+                self._json(testruns.next_run(int(body.get("n") or testruns.RUN_SIZE)))
             elif u.path.startswith("/api/train/"):  # the 4-step training
                 import train
                 act = u.path.rsplit("/", 1)[1]
