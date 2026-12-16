@@ -7,18 +7,20 @@ function selBeat() {
   if (S.sel === 'part' && S.selPart != null) { const p = partsNow()[S.selPart]; if (p) return p.b; }  // Andy 01:29: a picked part plays from its own start
   const m = markerList().concat(clipMarks()).find((x) => x.id === S.sel); return m ? m.at : 0;
 }
+// Andy 2026-12-15 17:34: one volume button (top right) sets the song's level too, not just the list preview's
+function outNode() { if (!S.outG || S.outG.context !== actx) { S.outG = actx.createGain(); S.outG.connect(actx.destination); } S.outG.gain.value = S.pvVol / 100; return S.outG; }
 function play(tag, at, loopSecs, pre) {  // pre: seconds of silence first (a count-in before the song's start)
   if (S.pv) pvStop();
   stop(); if (!S.full) return; tag = tag || S.clip; // the stem selected on the right is the one that plays
   const a = tag && tag !== 'ful' ? S.stemAudio[tag] : S.full; if (!a) return toast('That stem is still loading.');
-  actx.resume(); src = actx.createBufferSource(); src.buffer = a.ab; src.connect(actx.destination);
+  actx.resume(); src = actx.createBufferSource(); src.buffer = a.ab; src.connect(outNode());
   const t0 = Math.max(0, at != null ? at : secAt(selBeat())); const m = Object.assign({}, S.info.mark || {}, S.edit);
   // a Fill always loops; otherwise the loop brace loops when it is on (as Live plays a looped clip)
   // a drag selection always loops playback; otherwise the loop (the selected stem's Start..End) loops when it is on
   const lr = loopRange(), sr = S.selRange && S.selRange[1] > S.selRange[0] ? S.selRange : null;
   const L = loopSecs ? loopSecs : S.sel === 'fill' && m.fill ? [m.fill[0], m.fill[1]] : sr ? [secAt(sr[0]), secAt(sr[1])] : null; // Andy 2026-12-12 06:10: playback loops only over a highlighted region (the loop button sets the clip's loop in Live)
   if (L) { src.loop = true; src.loopStart = L[0]; src.loopEnd = L[1]; }
-  const c0 = actx.currentTime + (pre > 0 ? pre : 0); src.start(c0, t0); S.playing = true; S.playT0 = t0; S.playC0 = c0; S.playL = L;  /* the drum take reads exact times off these */ $('#playbtn').classList.add('on');
+  const c0 = actx.currentTime + (pre > 0 ? pre : 0); src.start(c0, t0); S.playing = true; S.playT0 = t0; S.playC0 = c0; S.playL = L;  /* the drum take reads exact times off these */ { const pb = document.getElementById('playbtn'); if (pb) pb.classList.add('on'); }
   S.followPaused = false; // Play turns Follow back on after a manual scroll (Live)
   const tick = () => { if (!S.playing) return; let t = t0 + actx.currentTime - c0; if (L && t >= L[1]) t = L[0] + ((t - L[0]) % (L[1] - L[0])); S.playBeat = beatAt(t);
     if (followOn() && !S.followPaused && !ptrDown && !creep) { const pb = S.playBeat; // ADR 0079 item 5: turn one page at the right edge, jump if off screen
@@ -30,7 +32,7 @@ function play(tag, at, loopSecs, pre) {  // pre: seconds of silence first (a cou
 // ---------- song-list preview (Andy 2026-12-12): stems like Live's browser, with the metronome on the song's grid ----------
 const PV_TAGS = ['ful', 'drm', 'ton', 'vox', 'fill', 'tonA', 'tonB'];
 S.pvVol = +(localStorage.getItem('stemapp.pvVol') || 80); S.pvClick = +(localStorage.getItem('stemapp.pvClick') || 70);
-document.querySelectorAll('#footbar [data-lv]').forEach((x) => { x.value = S[x.dataset.lv]; });
+document.querySelectorAll('[data-lv]').forEach((x) => { x.value = S[x.dataset.lv]; });
 const pvLevel = () => S.pvVol / 100;
 const pvInfo = {};
 async function pvLoad(rel) {
@@ -105,11 +107,17 @@ function pvClicks(on) { clearInterval(pvT); clickNodes.forEach((o) => { try { o.
     pvDone = until; };
   pvT = setInterval(step, 60); S.pv.a.addEventListener('playing', step, { once: true }); }
 function pvJump(d) { if (['fill', 'tonA', 'tonB'].includes(S.pv.tag)) return pvPlay(S.pv.rel, S.pv.tag); const a = S.pv.a; a.currentTime = Math.max(0, Math.min((a.duration || 0) - 0.1, a.currentTime + d)); if (a.paused) a.play().catch(() => {}); pvClicks(true); }
+// the song's part starts in seconds (parts are beats from The One on the full song's grid); none set = 30 s jumps
+function pvPart(dir) { const P = S.pv, ps = ((P.I.mark || {}).parts || []).map((p) => pvSec(P.I.m, +p.b)).filter((t) => t != null && isFinite(t)).sort((a, b) => a - b);
+  if (['fill', 'tonA', 'tonB'].includes(P.tag) || !ps.length) return pvJump(30 * dir);
+  const now = P.a.currentTime, t = dir > 0 ? ps.find((x) => x > now + 0.25) : [...ps].reverse().find((x) => x < now - 1.5);
+  if (t == null) { if (dir > 0) return toast('That was the last part', 1500); }
+  const a = P.a; a.currentTime = Math.max(0, t == null ? Math.min(ps[0], now) : t); if (a.paused) a.play().catch(() => {}); pvClicks(true); }
 function pvRows() { return listRels().filter((rel) => { const r = tray.querySelector(`.lrow[data-rel="${CSS.escape(rel)}"]`); return r ? !!r.querySelector('[data-pv]') : ['done'].includes((trayOf(rel) || {}).st); }); }  // scanned songs only
 addEventListener('keydown', (e) => {
   if (!S.pv || e.metaKey || e.ctrlKey || e.altKey || e.target.matches('input,select,textarea')) return;
   const P = S.pv, k = e.key; let used = true;
-  if (k === '1') pvJump(-30); else if (k === '2') pvJump(30);
+  if (k === '1') pvPart(-1); else if (k === '2') pvPart(1);
   else if (k === 'ArrowLeft' || k === 'ArrowRight') { const have = PV_TAGS.filter((t) => P.I.src[t]); const i = have.indexOf(P.tag); const nt = have[(i + (k === 'ArrowRight' ? 1 : -1) + have.length) % have.length]; pvPlay(P.rel, nt); }  // Andy: a new stem restarts at its own clip Start
   else if (k === 'ArrowUp' || k === 'ArrowDown') { const r = pvRows(), i = r.indexOf(P.rel), n = r[i + (k === 'ArrowDown' ? 1 : -1)]; if (n) { setLibSel(n); if (P.tour) pvTour(n); else pvPlay(n, P.tag); } }
   else if (k === ' ' || k === 'Escape') pvStop();
@@ -125,7 +133,7 @@ let scanBusy = false, scanAgain = 0;
 addEventListener('pointerdown', (e) => { if (!(e.target.closest && e.target.closest('#tray'))) S.libNav = false; }, true);  // a click outside the list ends ↑ ↓ list stepping
 let scanMore = false;  // audit Dec 15: rows drawn while a fetch was running (scrolling a big folder) waited for nothing
 async function scanRows() {
-  if (scanBusy) { scanMore = true; return; } if (!S.folder) return; const rels = [...tray.querySelectorAll('.lrow[data-rel]')].map((r) => r.dataset.rel).filter((r) => !rowInfo[r] || rowInfo[r].stale || !rowInfo[r].pk || rowInfo[r].pred_pending);
+  if (scanBusy) { scanMore = true; return; } if (S.folder == null) return; const rels = [...tray.querySelectorAll('.lrow[data-rel]')].map((r) => r.dataset.rel).filter((r) => !rowInfo[r] || rowInfo[r].stale || !rowInfo[r].pk || rowInfo[r].pred_pending);
   if (!rels.length) return; scanBusy = true;
   try { for (let i = 0; i < rels.length; i += 25) { const r = await api('/api/scan-rows', { rels: rels.slice(i, i + 25) }); Object.assign(rowInfo, r.rows); for (const k of Object.keys(r.rows)) delete pvInfo[k];
       drawMinis(); if (r.pending) { clearTimeout(scanAgain); scanAgain = setTimeout(scanRows, 2500); } } } catch (x) {} scanBusy = false;
@@ -181,7 +189,18 @@ tray.addEventListener('scroll', () => {}, true);
 addEventListener('resize', () => drawMinis());
 // the selected library song gets its own orange frame; with the library framed, the keys go to it (Andy 23:38)
 function setLibSel(rel) { S.libRel = rel; tray.querySelectorAll('.lrow.lsel').forEach((r) => { r.classList.remove('lsel'); r.setAttribute('aria-selected', 'false'); }); const r = rel && rowEl(rel); if (r) { r.classList.add('lsel'); r.setAttribute('aria-selected', 'true'); r.scrollIntoView({ block: 'nearest' }); } }
-tray.addEventListener('click', (e) => { const r = e.target.closest('.lrow[data-rel]'); if (r && !e.target.closest('input')) { setLibSel(r.dataset.rel); if (!e.target.closest('button,canvas.mini,.colgrip') && r.dataset.rel !== S.song) libLoad(r.dataset.rel, 0); } }, true);
+// Andy 16:32 Dec 15: no tick boxes; pick songs like Finder. Shift-click = every song from the last one clicked to this one,
+// Cmd-click = add or remove one. Picked songs feed what the ticks did (Start, Export "Picked only", ⋯ actions). A plain click opens as before.
+tray.addEventListener('mousedown', (e) => { if (e.shiftKey && e.target.closest('.lrow[data-rel]')) e.preventDefault(); }, true);  /* no text selection on Shift-click */
+tray.addEventListener('click', (e) => { const r = e.target.closest('.lrow[data-rel]'); if (!r || !(e.shiftKey || e.metaKey || e.ctrlKey) || e.target.closest('input,button,.colgrip')) return;
+  e.stopImmediatePropagation(); e.preventDefault(); const rel = r.dataset.rel, pk = S.ticked || (S.ticked = new Set());
+  if (e.shiftKey) { const list = listRels(), a = list.indexOf(S.pickAnchor || S.libRel || rel), b = list.indexOf(rel);
+    if (a < 0) pk.add(rel); else for (let i = Math.min(a, b); i <= Math.max(a, b); i++) pk.add(list[i]); }
+  else { if (pk.has(rel)) pk.delete(rel); else pk.add(rel); S.pickAnchor = rel; }
+  listChanged(); renderTray(); }, true);
+addEventListener('keydown', (e) => { if (e.key !== 'Escape' || !S.ticked || !S.ticked.size || e.defaultPrevented || document.querySelector('.modal.open,#leaveask:not([hidden])') || (typeof railsOn === 'function' && railsOn())) return;
+  if (!tray.contains(document.activeElement) && !tray.matches(':hover')) return; S.ticked.clear(); listChanged(); renderTray(); });
+tray.addEventListener('click', (e) => { const r = e.target.closest('.lrow[data-rel]'); if (r && !e.target.closest('input')) { if (!(e.shiftKey || e.metaKey || e.ctrlKey)) S.pickAnchor = r.dataset.rel; setLibSel(r.dataset.rel); if (!e.target.closest('button,canvas.mini,.colgrip') && r.dataset.rel !== S.song) libLoad(r.dataset.rel, 0); } }, true);
 // Andy 18:21: selecting a song in the library loads its waveform (arrow keys wait a moment, so holding one doesn't load every row)
 let libLoadT = null; function libLoad(rel, ms) { clearTimeout(libLoadT); libLoadT = setTimeout(() => { if (S.libRel === rel && rel !== S.song) openSong(rel); }, ms); }
 tray.addEventListener('dblclick', (e) => { const r = e.target.closest('.lrow[data-rel]'); if (!r || e.target.closest('input,button,canvas.mini,.colgrip')) return; getSelection().removeAllRanges(); openSong(r.dataset.rel); });  // audit 2026-12-13
@@ -193,6 +212,9 @@ function setPanel(el) { document.querySelectorAll('.pactive').forEach((x) => x.c
 const wavePicked = () => !!((S.sel && !['cursor', 'ruler'].includes(S.sel)) || (S.selRange && S.selRange[1] > S.selRange[0]));
 // (Tab no longer steps a panel frame: Andy 07:39 Dec 15)
 addEventListener('pointerdown', (e) => { const el = e.target.closest(PANELS); if (el || !e.target.closest('#settings,.modal,#keypop')) setPanel(el); }, true);
+// Andy 2026-12-15 16:13-16:15: the row's ▶ plays the full song from The One (press again to stop); 1 / 2 jump by part
+tray.addEventListener('click', (e) => { const b = e.target.closest('.pvplay'); if (!b) return; e.stopImmediatePropagation(); const rel = b.dataset.pvplay;
+  if (S.pv && S.pv.rel === rel && !S.pv.a.paused) return pvStop(); setLibSel(rel); pvPlay(rel, 'ful'); }, true);
 // a click on a strip: hear the full song from the bar before that point, with the click
 tray.addEventListener('click', (e) => {
   const cv = e.target.closest('canvas.mini'); if (!cv) return; e.stopImmediatePropagation(); const rel = cv.dataset.mini, R = rowInfo[rel]; if (!R || !cv._range) return;
@@ -206,8 +228,8 @@ tray.addEventListener('click', (e) => {
 // the tour: Intro, Pickup, Drop, Section, fills and loops in song order, about 2 bars each with the click
 async function pvTour(rel) {
   const tx = S.tray.find((x) => x.rel === rel);
-  if (tx && tx.st === 'failed') return toast('This song couldn\'t be read, so it has no markers');
-  if (tx && (tx.st === 'waiting' || tx.st === 'queued')) return toast('This song hasn\'t been run yet, so it has no markers');
+  if (tx && tx.st === 'failed') return toast('Can\'t read this song');
+  if (tx && (tx.st === 'waiting' || tx.st === 'queued')) return toast('Not scanned yet');
   let R = rowInfo[rel];
   if (!R || R.stale || R.error || !miniMarks(R).length) { try { const r = await api('/api/scan-rows', { rels: [rel] }); Object.assign(rowInfo, r.rows); delete pvInfo[rel]; drawMinis(); } catch (x) {} R = rowInfo[rel]; } // just finished in a batch: fetch its new marks first
   if (!R || R.error) return toast('This song isn\'t scanned yet');
@@ -282,7 +304,12 @@ $('#clickmenu').onclick = (e) => { e.stopPropagation(); const o = $('#clickpop')
 addEventListener('pointerdown', (e) => { if (!e.target.closest('#clickpop,#clickmenu')) { $('#clickpop').classList.remove('open'); $('#clickmenu').setAttribute('aria-expanded', 'false'); } });
 $('#clickvol').oninput = (e) => { S.clickVol = +e.target.value; localStorage.setItem('stemapp.clickVol', String(S.clickVol)); };
 showClick();
-function stop() { if (S.playing && S.playBeat != null) S.lastPlayed = S.playBeat;  /* Andy 01:27 Dec 15: the bar readout stays where the song last played */ stopClicks(); if (src) { try { src.stop(); } catch (x) {} src = null; } S.playing = false; S.solo = null; cancelAnimationFrame(rafId); $('#playbtn').classList.remove('on'); }
+function stop() { if (S.playing && S.playBeat != null) S.lastPlayed = S.playBeat;  /* Andy 01:27 Dec 15: the bar readout stays where the song last played */ stopClicks(); if (src) { try { src.stop(); } catch (x) {} src = null; } S.playing = false; S.solo = null; cancelAnimationFrame(rafId); { const pb = document.getElementById('playbtn'); if (pb) pb.classList.remove('on'); } }
 const TR_A = $('#trA'), TR_B = $('#trB');
 $('#playbtn').onclick = () => play(); // Live: Play restarts from the play point; Stop stops
 $('#stopbtn').onclick = () => stop();
+
+// Andy 16:10 Dec 15 (layout grill Q15): the preview/click level sliders live at the right end of the song bar.
+// The song bar is rebuilt on every open, so park them in the footer first and move them back after.
+function pvlvPark() { const v = document.querySelector('.pvlv'), f = $('#footbar'); if (v && f && v.parentNode !== f) f.append(v); }
+function pvlvHome() { const v = document.querySelector('.pvlv'), r = $('#songbar .sbside.right'); if (v && r) r.append(v); }

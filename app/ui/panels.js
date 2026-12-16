@@ -4,10 +4,10 @@ const QS = {
   start: [  // Andy 03:34: no preset question; a new folder starts from everything learned so far (answers.from = 'all')
   ],
   _old: [
-    ['from', 'Start from which preset?', 'A preset is the whole recipe: where clips start, the pickup, felt tempo, grid and Beat finder numbers. This folder gets its own copy, and your fixes in review teach it. The closest folder is pre-selected.', [['default', 'Default']]],
+    ['from', 'Start from which preset?', 'A preset holds clip starts, pickup, felt tempo, grid and Beat finder numbers. This folder gets its own copy. The closest folder is pre-selected.', [['default', 'Default']]],
   ],
   export: [
-    ['live', 'Write Live browser tags?', 'Live must be closed: tags go on after the rename, because Live keys them by file name. Tags: Key (e.g. Key|A#m) and stem type.', [['yes', 'Yes'], ['no', 'No']]],
+    ['live', 'Write Live browser tags?', 'Close Live first. Tags (Key, e.g. Key|A#m, and stem type) go on after the rename.', [['yes', 'Yes'], ['no', 'No']]],
     ['flagged', 'Songs still flagged ⚑ unsure?', '', [['hold', 'Hold them back'], ['export', 'Export them anyway']]],
   ],
 };
@@ -33,11 +33,11 @@ function renderAsk() {
     <div class="help">${esc(last ? (A.mode === 'start' ? 'The scan runs by itself and suggests The One for every song. Afterwards Learn (the lightbulb) walks you through each song, one question at a time. Every 5 songs you set, the app learns from them and shows whether that is helping.' : 'Renames the stems with their .asd, adds (ful) to the end of each full song\'s name, then writes tags. Nothing changes the warp. Undo rename puts every name back.') : cur[2])}</div>
     ${last && A.mode === 'export' ? `<div class="help" style="line-height:1.6;color:#ddd">${(S.renPrev || []).map((e) => `${esc(e.from)}<br><span class="mut">→</span> <b>${esc(e.to)}</b>`).join('<br>') || '<span class="mut">Working out the new names…</span>'}</div>` : ''}
     ${last && A.mode === 'start' && S.preview ? (() => { const v = S.preview; return `<div class="help" style="line-height:1.7;color:#ddd">${v.songs} song${v.songs === 1 ? '' : 's'}<br>
-      ${v.stems ? `✓ ${v.stems} already have stems: reused (no Modal cost)<br>` : ''}${v.warped && !v.redo ? `✓ ${v.warped} already warped: your warps are kept<br>` : ''}
-      ${v.damaged ? `<span style="color:#ff9b9b">✕ ${v.damaged} broken files: skipped (Replace these files)</span><br>` : ''}
-      ${v.done ? `<span style="color:#ffd27a">${v.done} already done (stems and a warp): left as they are. To redo one, open it and change it, or use Re-run in Settings.</span><br>` : ''}
-      ${v.redo ? `<span style="color:#ffd27a">↻ ${v.redo} already warped: run again: their old warps are deleted (Keep finished songs is Off)</span><br>` : ''}
-      ${v.run === 0 ? '<b style="color:#ff9b9b">Nothing to run: every picked song is already done.</b><br>' : ''}
+      ${v.stems ? `✓ ${v.stems} have stems: reused (no cloud cost)<br>` : ''}${v.warped && !v.redo ? `✓ ${v.warped} warped: warps kept<br>` : ''}
+      ${v.damaged ? `<span style="color:#ff9b9b">✕ ${v.damaged} broken: skipped</span><br>` : ''}
+      ${v.done ? `<span style="color:#ffd27a">${v.done} already done: left as they are (Re-run in Settings redoes them).</span><br>` : ''}
+      ${v.redo ? `<span style="color:#ffd27a">↻ ${v.redo} already warped: run again, old warps deleted (Keep finished songs is Off)</span><br>` : ''}
+      ${v.run === 0 ? '<b style="color:#ff9b9b">Nothing to run: all picked songs are done.</b><br>' : ''}
       ${v.split ? `${v.split} to split on Modal: about $${v.cost.toFixed(2)}<br>` : ''}
       <span class="mut">Every file is fully decoded first; broken ones are set aside under Replace these files.</span></div>`; })() : ''}
     <div>${last ? Q.map((q, k) => `<button class="opt" data-goto="${k}">${esc(q[1].replace('?', ''))}: <b>${esc(q[3].find((o) => o[0] === val(q))[1])}</b></button>`).join('')
@@ -82,15 +82,16 @@ function nameExample(s) {
 const TUNE_LABELS = { drop: ['The One', { kick: 'Kick', bass: 'Bass', other: 'Keys, guitars, horns', drm: 'Whole kit', dens: 'Whole band' }],
   intro: ['Groove intro', { sim: 'Sounds like the groove', run: 'Lasts at least', loud: 'Loud enough', spread: 'Tempo steady within' }],
   start: ['Clip Starts', { drm: 'Drums level dB', ton: 'Tonal level dB', vox: 'Vocal level dB' }],
-  fill: ['Drum fill', { on: 'Find drum fills', ratio: 'Fill is busier than a normal bar by', shortest: 'Fill is at least', longest: 'Fill is at most' }] };
-const TUNE_HINTS = { drop: 'Where the whole band kicks in, not the vocals. Each part must be at least this loud compared with the main groove. If Ones land too early (on a build or a fill), turn these up; if they land too late, turn them down.',
-  intro: 'An intro that already grooves before The One (a drum break, a bass riff) gets an Intro marker. Turn these up for fewer Intros.',
-  fill: 'A drum fill gets its own (fill) clip: the one leading into The One, or else the strongest one later in the song. Getting fills where there are none? Turn "busier by" up. Missing real fills? Turn it down. Teach sets these from the Fill boxes on your lessons (a lesson with no Fill box teaches "no fill here").' };
+  fill: ['Drum fill', { on: 'Find drum fills', ratio: 'Busier than a normal bar by', shortest: 'Fill is at least', longest: 'Fill is at most' }] };
+const TUNE_HINTS = { drop: 'Where the whole band kicks in (vocals ignored): each part\'s level vs the main groove. Ones too early? Turn up. Too late? Turn down.',
+  intro: 'A grooving intro (drum break, bass riff) gets an Intro marker. Turn up for fewer Intros.',
+  fill: 'The fill into The One (or the strongest later one) gets its own (fill) clip. False fills? Turn "busier by" up. Missed fills? Turn it down.' };
 // how a Beat finder number reads to a musician: % of the groove, bars, or ± tempo
 const tuneFmt = (fam, k, v) => fam === 'fill' && (k === 'shortest' || k === 'longest') ? `${v} beat${v == 1 ? '' : 's'}` : k === 'run' ? `${Math.round(v)} bars` : k === 'spread' ? `±${Math.round(v * 100)}%` : `${Math.round(v * 100)}%`;
 // ADR 0089: the old teach-5-songs-per-group tuner panel (openTuner, spot checks, Apply to a group) was removed; the one learner learns from Confirms.
 // ---------- one settings panel (ADR 0072): the shown preset's Beat finder numbers + Grid, Stems, Clips; Names app-wide ----------
-const curFolder = () => (S.song ? S.song.split('/').slice(0, -1).join('/') : S.folder) || '';
+// the folder the settings are for: Learn = the open song's folder; Home and Export = the folder on screen (Home says "<folder> settings")
+const curFolder = () => (S.song && S.tab === 'learn' ? S.song.split('/').slice(0, -1).join('/') : S.folder) || '';
 async function openPanel(name) {
   S.pre = await api('/api/preset', name === undefined ? { folder: curFolder() } : { name, folder: curFolder() }); renderSettings();
 }
@@ -117,44 +118,44 @@ function renderSettings() {
       <b style="font-size:14px">Preferences</b><span style="color:#999">Preset</span>
       <select class="sel" id="presetpick">${P.options.map(([v, l]) => `<option value="${esc(v)}" ${v === P.name ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
       <button class="tb" id="presaveas" title="Keep these settings as a named preset, e.g. Motown soul. Any folder can start from it or use it.">Save as…</button>
-      ${P.name && !P.name.startsWith('Folder: ') ? '<button class="tb" id="predel" title="Delete this saved preset. Folders using a copy of it keep their copy.">Delete</button>' : ''}
-      ${P.folder != null && P.name !== 'Folder: ' + (P.folder || 'Music Stems') ? `<button class="tb go" id="preuse" title="Give ${esc((P.folder || 'Music Stems').split('/').pop())} a copy of this preset. Its songs keep their Ones until you re-run them.">Use for ${esc((P.folder || 'Music Stems').split('/').pop())}</button>` : ''}
-      <span class="mut" style="font-size:12px">${P.name && !P.name.startsWith('Folder: ') ? 'Saved preset: a folder can start from it or use a copy' : P.name ? 'Used by ' + (P.folders.length ? P.folders.map(esc).join(', ') : 'no folder yet') : 'Used by folders without their own preset'}</span>
+      ${P.name && !P.name.startsWith('Folder: ') ? '<button class="tb" id="predel" title="Delete this preset (folders keep their copies)">Delete</button>' : ''}
+      ${P.folder != null && P.name !== 'Folder: ' + (P.folder || 'Music Stems') ? `<button class="tb go" id="preuse" title="Give ${esc((P.folder || 'Music Stems').split('/').pop())} a copy of this preset. Done songs change only when re-run.">Use for ${esc((P.folder || 'Music Stems').split('/').pop())}</button>` : ''}
+      <span class="mut" style="font-size:12px">${P.name && !P.name.startsWith('Folder: ') ? 'Saved preset' : P.name ? 'Used by ' + (P.folders.length ? P.folders.map(esc).join(', ') : 'no folder yet') : 'Used by folders without their own preset'}</span>
       <div style="flex:1"></div>
-      ${P.rerun ? `<button class="tb go" id="prerun" title="Re-run The One, warp and clips of the open folder's unconfirmed songs with this preset (other folders are never touched). Songs you confirmed are never touched; old warps go to the history.">Re-run ${P.rerun} unconfirmed song${P.rerun === 1 ? '' : 's'} in ${esc((P.folder || '').split('/').pop())}</button>` : ''}
+      ${P.rerun ? `<button class="tb go" id="prerun" title="Re-run this folder's unconfirmed songs with this preset. Confirmed songs and other folders aren't touched; old warps go to History.">Re-run ${P.rerun} unconfirmed song${P.rerun === 1 ? '' : 's'} in ${esc((P.folder || '').split('/').pop())}</button>` : ''}
       <button class="tb" id="setclose" aria-label="Close">✕</button></div>
     <div class="prefs"><nav class="pnav" aria-label="Preferences sections">${PREF_SECS.map(([k, l], i) => (k === 'names' ? '<div class="pscope">App-wide</div>' : i === 0 ? '<div class="pscope">This folder</div>' : '') + `<button class="pnb ${prefSec() === k ? 'on' : ''}" data-psec="${k}">${l}</button>`).join('')}</nav><div class="pbody">
-    <div class="card" data-sec="beat"><h3>Beat finder</h3><p>Finds where The One, Intro and Fill land. It sets its own numbers from the songs you confirm.</p>
-      <p class="keep">One learner for the whole library: every 5 confirmed songs it tries better numbers and checks them on the scoreboard; only changes that help go in. See Tuning › Learning for every lesson, the songs it changed and Undo.</p></div>
-    <div class="card" data-sec="grid"><h3>Grid</h3><p>Finds the beats and the tempo. Listens for the backbeat (snare on 2 and 4) to decide 70 vs 140 BPM and swing mix-ups.</p>
-      <label>Warp markers${psel('settings.markerEvery', ['Drift only', 'Every 2 bars', 'Every bar', 'Every 8 bars'], ps.markerEvery || 'Every 2 bars')}</label><p>Pinned to the kick on the 1. Bars with no clear hit are skipped.</p>
-      <label>Let the band drift up to<span>${num('settings.driftMs', ps.driftMs ?? 30, 5, 100)} ms</span></label><p>Then that bar's 1 gets its own warp marker. For live drummers who push and pull.</p>
-      <label>Flag the song if the grid misses the drums by<span>${num('settings.offDrumsMs', ps.offDrumsMs ?? 20, 5, 100)} ms</span></label><p>So you only check songs that would sound flammed against a click.</p>
+    <div class="card" data-sec="beat"><h3>Beat finder</h3><p>Finds The One, Intro and fills. Tunes itself from your Confirms.</p>
+      <p class="keep">Every 5 Confirms it tries better numbers and keeps only what scores better. Lessons and Undo: Tuning › Learning.</p></div>
+    <div class="card" data-sec="grid"><h3>Grid</h3><p>Finds beats and tempo. The backbeat (snare on 2 and 4) decides 70 vs 140 BPM and swing.</p>
+      <label>Warp markers${psel('settings.markerEvery', ['Drift only', 'Every 2 bars', 'Every bar', 'Every 8 bars'], ps.markerEvery || 'Every 2 bars')}</label><p>On the kick of the 1. Bars with no clear hit are skipped.</p>
+      <label>Let the band drift up to<span>${num('settings.driftMs', ps.driftMs ?? 30, 5, 100)} ms</span></label><p>Past that, the bar's 1 gets a warp marker (for live drummers).</p>
+      <label>Flag the song if the grid misses the drums by<span>${num('settings.offDrumsMs', ps.offDrumsMs ?? 20, 5, 100)} ms</span></label><p>Catches songs that would flam against a click.</p>
 </div>
-    <div class="card" data-sec="stems"><h3>Stems</h3><p>Drums, vocals and tonal (everything else), as FLAC. Every stem uses the full song's warp, so they stay locked together. Each stem's clip starts on the first bar where it gets louder than:</p>
+    <div class="card" data-sec="stems"><h3>Stems</h3><p>Drums, vocals and tonal (the rest), as FLAC, all on the full song's warp. A clip starts on the first bar louder than:</p>
       ${['drm', 'ton', 'vox'].map((t) => `<label><b style="color:${TXTC[t] || TAGC[t]}">(${t})</b><span>${num('start.' + t, pr.start[t], -60, -5)} dB</span></label>`).join('')}
-      <label>Warn if a stem is quieter than usual by${psel('settings.gainWarnDb', [20, 24, 30], Math.max(20, ps.gainWarnDb ?? 20))}</label><p>dB, compared with the same stem in other songs in this folder. Only flags a stem that's really noticeably quiet (near empty).</p></div>
+      <label>Flag stems quieter than usual by${psel('settings.gainWarnDb', [20, 24, 30], Math.max(20, ps.gainWarnDb ?? 20))}</label><p>dB, vs the same stem in this folder's other songs (near-empty stems).</p></div>
     <div class="card" data-sec="clips"><h3>Clips</h3>
       ${[['drm', 'Drum clips start', [['drop', 'On The One'], ['intro', 'On the Intro'], ['first', 'First hit\'s bar']]],
          ['vt', 'Vocal and tonal clips start', [['first', 'Their first note\'s bar'], ['drop', 'On The One'], ['intro', 'On the Intro']]],
-         ...[['drm', 'Drums'], ['ton', 'Tonal'], ['vox', 'Vocals']].map(([t, nm]) => [`from_${t}`, `${nm} start at a part (overrides the above)`, [['', 'No, use the rule above']].concat(['Intro', 'Verse 1', 'Pre 1', 'Chorus 1', 'Verse 2', 'Chorus 2', 'Bridge 1', 'Instrumental 1'].map((x) => [`part:${x}`, x]))]),
+         ...[['drm', 'Drums'], ['ton', 'Tonal'], ['vox', 'Vocals']].map(([t, nm]) => [`from_${t}`, `${nm} start at a part (overrides above)`, [['', 'No, use the rule above']].concat(['Intro', 'Verse 1', 'Pre 1', 'Chorus 1', 'Verse 2', 'Chorus 2', 'Bridge 1', 'Instrumental 1'].map((x) => [`part:${x}`, x]))]),
          ['feel', 'Felt tempo', [['auto', 'As it feels'], ['half', 'Always half time']]]].map(([k, l, o]) => `<label>${l}<select class="sel" data-p="settings.answers.${k}">${o.map(([v, t]) => `<option value="${v}" ${((ps.answers || {})[k] || o[0][0]) === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`).join('')}
       <label>Loop${psel('settings.loopOn', ['Off', 'On'], ps.loopOn || 'On')}</label>
       ${['ful', 'drm', 'ton', 'vox', 'fill'].map((t) => `<label><span>Launch <b style="color:${(TXTC[t] || TAGC[t] || COLORS[t])}">(${t})</b></span>${psel('settings.launch.' + t, LAUNCH, (ps.launch || {})[t] || (t === 'fill' ? 'Gate' : 'Trigger'))}</label>`).join('')}
       <label>Quantize${psel('settings.quant', QUANT, ps.quant || 'Global')}</label>
     </div>
-    <div class="card" data-sec="names"><h3>Names <span class="mut" style="font-size:12px;font-weight:400">same for every folder</span></h3><p>Runs at Export, after review. .asd files move with the audio.</p>${NAME_Q.map(([k, l, o]) => `<label>${l}${sel(k, o, s[k])}</label>`).join('')}<div class="ex">${esc(nameExample(s))}</div>      <h4>Folders</h4>
+    <div class="card" data-sec="names"><h3>Names <span class="mut" style="font-size:12px;font-weight:400">same for every folder</span></h3><p>Applied at Export. .asd files move with the audio.</p>${NAME_Q.map(([k, l, o]) => `<label>${l}${sel(k, o, s[k])}</label>`).join('')}<div class="ex">${esc(nameExample(s))}</div>      <h4>Folders</h4>
     </div>
     <div class="card" data-sec="folders"><h3>Folders <span class="mut" style="font-size:12px;font-weight:400">same for every folder</span></h3>
       <label>Watched folders start${sel('watchStart', ['On', 'Off'], s.watchStart || 'On')}</label>
       <label>Pick up after a restart${sel('autoResume', ['On', 'Off'], s.autoResume || 'On')}</label>
-      <label>Scroll speed${sel('scrollSpeed', ['Slow', 'Medium', 'Fast'], s.scrollSpeed || 'Slow')}</label><p>How far a swipe on the mouse or trackpad slides the waveform. Slow is about a third of the old speed (Magic Mouse).</p>
-      <label>Songs at once${sel('parallel', ['1', '2', '3', '4'], String(s.parallel || 2))}</label><p>How many songs the batch listens to side by side (beats, The One, parts, key). More is faster but each needs about 1.5 GB; the app waits when the Mac runs short of memory. On the 16 GB Mac with Live open, 2 is the safe pick. 1 = one at a time.</p>
-      <label>Split as songs land${sel('streamSplit', ['On', 'Off'], s.streamSplit === true || s.streamSplit === 'On' ? 'On' : 'Off')}</label><p>On: one cloud run for the whole batch. Each song is uploaded and split as soon as it passes Check (WAVs go up packed as FLAC, same sound), and its listening starts as soon as its stems are back. Off: songs go up in groups of 20.</p>
-      <label>Keep finished songs${sel('keepDone', ['On', 'Off'], s.keepDone || 'On')}</label><p>On: Start skips songs that already have stems and a warp. Off: Start runs them again from the grid. Their old warp is deleted (no backup) and their The One is cleared.</p>
+      <label>Scroll speed${sel('scrollSpeed', ['Slow', 'Medium', 'Fast'], s.scrollSpeed || 'Slow')}</label><p>How far a mouse or trackpad swipe moves the waveform.</p>
+      <label>Songs at once${sel('parallel', ['1', '2', '3', '4'], String(s.parallel || 2))}</label><p>Songs scanned side by side. Each needs ~1.5 GB; the app waits if memory runs low. 2 is safe on 16 GB with Live open.</p>
+      <label>Split as songs land${sel('streamSplit', ['On', 'Off'], s.streamSplit === true || s.streamSplit === 'On' ? 'On' : 'Off')}</label><p>On: each song is split as soon as it passes Check, and scanned when its stems are back. Off: songs go up in groups of 20.</p>
+      <label>Keep finished songs${sel('keepDone', ['On', 'Off'], s.keepDone || 'On')}</label><p>On: Start skips songs with stems and a warp. Off: Start redoes them, deleting their warp and The One (no backup).</p>
       <h4>Learn</h4>
-      <label>→ skips to likely changes${sel('railsSkip', ['On', 'Off'], s.railsSkip || 'On')}</label><p>While you tap the parts in, → jumps to 2 bars before the next spot where the app thinks the song changes. Off: → does nothing and you hear the whole song.</p>
-      <label>Show likely-change marks${sel('railsTicks', ['Off', 'On'], s.railsTicks || 'Off')}</label><p>Small orange ticks where the app thinks the song changes, while you tap the parts in. Off by default so the app's guesses don't sway your taps.</p></div>
+      <label>→ skips to likely changes${sel('railsSkip', ['On', 'Off'], s.railsSkip || 'On')}</label><p>While you tap parts, → jumps to 2 bars before the next likely change.</p>
+      <label>Show likely-change marks${sel('railsTicks', ['Off', 'On'], s.railsTicks || 'Off')}</label><p>Orange ticks at likely changes while you tap parts. Off so they don't sway you.</p></div>
   </div>`;
   // help lines become an ⓘ on their setting (hover to read), so the panel shows only the settings (Andy 2026-12-12)
   $('#settings').querySelectorAll('.card p:not(.keep)').forEach((p) => {
@@ -185,22 +186,22 @@ $('#settings').addEventListener('change', async (e) => {
   if (el.dataset.p) { const v = el.type === 'checkbox' ? (el.checked ? 1 : 0) : /^-?\d+(\.\d+)?$/.test(el.value) ? +el.value : el.value; setPre(el.dataset.p, v); presetLater(); return; }
   const k = el.dataset.k; if (!k) return;
   const v = /^-?\d+$/.test(el.value) ? +el.value : el.value;
-  S.settings[k] = v; S.settings = await api('/api/settings', S.settings); renderSettings(); S.trayKey = null; renderTray();
+  S.settings[k] = v; S.settings = await api('/api/settings', S.settings); renderSettings(); listChanged(); renderTray();
 });
 $('#settings').addEventListener('click', async (e) => {
   if (e.target.closest('#presaveas')) { const n = prompt('Name this preset (e.g. Motown soul):', ''); if (!n || !n.trim()) return;
     if ((S.pre.options || []).some(([v]) => v === n.trim()) && !confirm(`"${n.trim()}" already exists. Replace it?`)) return;
     try { S.pre = await api('/api/preset/saveas', { new: n.trim(), params: S.pre.params, folder: curFolder() }); renderSettings(); toast(`Saved preset "${n.trim()}".`); } catch (x) { toast(String(x.message || x), 5000); } return; }
-  if (e.target.closest('#predel')) { const n = S.pre.name; if (!confirm(`Delete the preset "${n}"? Folders using a copy of it keep their copy.`)) return;
+  if (e.target.closest('#predel')) { const n = S.pre.name; if (!confirm(`Delete preset "${n}"? Folders keep their copies.`)) return;
     S.pre = await api('/api/preset/delete', { name: n, folder: curFolder() }); renderSettings(); toast(`Deleted "${n}".`); return; }
   if (e.target.closest('#preuse')) { const f = curFolder(), n = S.pre.name, fn = (f || 'Music Stems').split('/').pop();
-    if (!confirm(`Use "${n ? n.replace(/^Folder: /, '') : 'Default'}" for ${fn}?\n\n${fn} gets its own copy (it replaces ${fn}'s current settings and numbers). Songs already done keep their Ones until you re-run them.`)) return;
+    if (!confirm(`Use "${n ? n.replace(/^Folder: /, '') : 'Default'}" for ${fn}?\n\n${fn} gets its own copy, replacing its current settings. Done songs change only when re-run.`)) return;
     S.pre = await api('/api/preset/use', { name: n, folder: f }); renderSettings(); toast(`${fn} now uses a copy of "${n ? n.replace(/^Folder: /, '') : 'Default'}".`); return; }
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.psec) { S.prefSec = b.dataset.psec; localStorage.setItem('prefSec', S.prefSec); return showPrefSec(); }
   if (b.id === 'setclose') return COG.click();
   if (b.dataset.open) return openSong(b.dataset.open);
-  if (b.id === 'prerun') { if (!confirm(`Re-run ${S.pre.rerun} unconfirmed song(s) with these settings? Songs you confirmed are left alone; old warps are kept in the history.`)) return;
+  if (b.id === 'prerun') { if (!confirm(`Re-run ${S.pre.rerun} unconfirmed song(s) with these settings? Confirmed songs aren't touched; old warps go to History.`)) return;
     try { const r = await api('/api/preset/rerun', { name: S.pre.name, folder: curFolder() }); toast(`${r.rerun} song(s) re-running.`); refreshTray(); openPanel(S.pre.name); } catch (x) { toast(x.message); } }
 });
 COG.onclick = async () => { S.settingsOpen = !S.settingsOpen; if (S.settingsOpen) await openPanel(); $('#settings').style.display = S.settingsOpen ? 'flex' : 'none'; COG.classList.toggle('on', S.settingsOpen); };
@@ -208,18 +209,19 @@ COG.onclick = async () => { S.settingsOpen = !S.settingsOpen; if (S.settingsOpen
 // ---------- resizable panes ----------
 // Andy 14:44 Dec 15: the panels have fixed sizes, no drag handles: the left panel is the same width for Folders and
 // Process, and the top half (left panel + library) keeps 45% of the window (at least 380 px)
-const sizes = { treeW: 300, padsW: 360, procW: 300, filesW: 320, libH: 380, libFrac: 0.45 };
+const sizes = { padsW: 360, filesW: 320, libH: 380, libFrac: 0.45 };
 // Andy 23:56: the library and the waveform keep the same share of the window as it's resized
-function applySizes() { $('#lcorner').style.flexBasis = (S.padsOpen ? sizes.padsW : S.corner === 'process' ? sizes.procW : sizes.treeW) + 'px';  /* Process gets its own width (Andy 2026-12-15) */ if (typeof fitPads === 'function') setTimeout(fitPads, 0); if (sizes.libFrac) sizes.libH = Math.max(110, Math.round(sizes.libFrac * innerHeight));
+function applySizes() { if (sizes.libFrac) sizes.libH = Math.max(110, Math.round(sizes.libFrac * innerHeight));
   // Andy 04:54 Dec 15: the waveform can't grow so tall that the left panel and library get squashed: the top half keeps
   // at least 45% of the window (380 px on small screens), also when the window is resized
   const minTop = Math.min(innerHeight - 220, Math.max(380, Math.round(innerHeight * 0.45))); if (sizes.libH < minTop) sizes.libH = minTop;
+  // Andy 2026-12-15 15:55 (thread "Grill the app's balance and layout"): while learning, the song list shrinks to about
+  // 3 rows and the waveform gets about 70% of the window (the list is locked in Learn anyway)
+  if (document.body.classList.contains('rails')) sizes.libH = Math.min(innerHeight - 220, Math.max(250, Math.round(innerHeight * 0.3)));
   $('#panes').style.height = sizes.libH + 'px'; }
 localStorage.removeItem('sizes');  // the old dragged sizes are no longer used
 whenReady(fitWindow);
-// Andy 23:55: below ~1100 px the folder list folds into a thin bar; its button slides it out, picking a folder folds it back
-function fitWindow() { document.body.classList.toggle('narrow', innerWidth < 1100); if (innerWidth >= 1100) $('#tree').classList.remove('open'); applySizes(); fitCols(); }
+// below ~1100 px the page tightens up (body.narrow)
+function fitWindow() { document.body.classList.toggle('narrow', innerWidth < 1100); applySizes(); fitCols(); }
 addEventListener('resize', () => { clearTimeout(fitWindow.t); fitWindow.t = setTimeout(() => { fitWindow(); draw(); drawMinis(); }, 60); });
-addEventListener('click', (e) => { if (e.target.closest('#treebtn')) { $('#tree').classList.toggle('open'); return; }
-  if (document.body.classList.contains('narrow') && $('#tree').classList.contains('open') && (e.target.closest('#tree [data-rel]') || !e.target.closest('#tree'))) $('#tree').classList.remove('open'); });
 

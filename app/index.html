@@ -12,18 +12,16 @@
   <h1 id="title">Stem app</h1>
   <span id="hdrinfo" style="color:var(--text-quiet)"></span>
   <!-- transport (Live 12 order: metronome, Play, Stop, Loop) lives in the waveform header; it is moved there when a song opens -->
-  <div id="trhold" style="display:none"><span class="transport" id="trA" style="position:relative"><button class="tp" id="clickbtn" aria-pressed="false" aria-label="Metronome" title="Metronome (K): clicks on every beat of the grid, accent on each bar's 1"><svg width="18" height="10" viewBox="0 0 18 10" aria-hidden="true"><circle cx="4.5" cy="5" r="3.5" fill="currentColor"/><circle cx="13.5" cy="5" r="3" fill="none" stroke="currentColor" stroke-width="1.3"/></svg></button><button class="tp" id="clickmenu" style="width:16px" aria-label="Metronome settings" aria-expanded="false" title="Metronome volume"><svg width="9" height="7" viewBox="0 0 8 6" aria-hidden="true"><path d="M0 0h8L4 5z" fill="currentColor"/></svg></button><div id="clickpop"><label>Metronome volume<input type="range" id="clickvol" min="0" max="100" value="60" aria-label="Metronome volume"></label></div></span>
-  <span class="transport" id="trB"><button class="tp" id="playbtn" title="Play from the selected marker (Space)" aria-label="Play"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5v11l9.5-5.5z" fill="currentColor"/></svg></button><button class="tp" id="stopbtn" title="Stop (Space)" aria-label="Stop"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="2.5" y="2.5" width="9" height="9" fill="currentColor"/></svg></button></span></div>
+  <div id="trhold" style="display:none"><span class="transport" id="trA" style="position:relative"><button class="tp" id="clickbtn" aria-pressed="false" aria-label="Metronome" title="Metronome (K)"><svg width="18" height="10" viewBox="0 0 18 10" aria-hidden="true"><circle cx="4.5" cy="5" r="3.5" fill="currentColor"/><circle cx="13.5" cy="5" r="3" fill="none" stroke="currentColor" stroke-width="1.3"/></svg></button><button class="tp" id="clickmenu" style="width:16px" aria-label="Metronome settings" aria-expanded="false" title="Metronome volume"><svg width="9" height="7" viewBox="0 0 8 6" aria-hidden="true"><path d="M0 0h8L4 5z" fill="currentColor"/></svg></button><div id="clickpop"><label>Metronome volume<input type="range" id="clickvol" min="0" max="100" value="60" aria-label="Metronome volume"></label></div></span>
+  <span class="transport" id="trB"><button class="tp" id="playbtn" title="Play (Space)" aria-label="Play"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5v11l9.5-5.5z" fill="currentColor"/></svg></button><button class="tp" id="stopbtn" title="Stop (Space)" aria-label="Stop"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="2.5" y="2.5" width="9" height="9" fill="currentColor"/></svg></button></span></div>
   <div style="flex:1 1 20px"></div>
 </header>
-<button class="tb" id="cog" aria-label="Settings" title="Settings: beat finder, grid, stems, clips, names and presets"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="2.4"/><path d="M8 1.2v2M8 12.8v2M1.2 8h2M12.8 8h2M3.2 3.2l1.4 1.4M11.4 11.4l1.4 1.4M3.2 12.8l1.4-1.4M11.4 4.6l1.4-1.4" stroke-linecap="round"/><circle cx="8" cy="8" r="5" /></svg><span>Settings</span></button>
+<button class="tb" id="cog" aria-label="Settings" title="Settings"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="2.4"/><path d="M8 1.2v2M8 12.8v2M1.2 8h2M12.8 8h2M3.2 3.2l1.4 1.4M11.4 11.4l1.4 1.4M3.2 12.8l1.4-1.4M11.4 4.6l1.4-1.4" stroke-linecap="round"/><circle cx="8" cy="8" r="5" /></svg><span>Settings</span></button>
 <div id="settings"></div>
 <main>
   <section id="lib" class="pane" aria-label="Library">
     <div id="crumbs"></div>
     <div id="panes" style="height:230px">
-      <button id="treebtn" class="tb" title="Folders" aria-label="Show folders"><svg class="ico" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 3.5h4l1.2 1.3h5.8v6.7h-11z"/></svg></button><div id="lcorner" style="flex:0 0 200px"><div id="lctabs" role="tablist"><button class="lct" data-lc="folders" role="tab">Folders</button><button class="lct" data-lc="pads" role="tab">Pads</button></div><div id="tree" style="padding:4px 0"></div><div id="pads" role="group" aria-label="Pads"></div></div>
-      <div class="vsplit" data-k="treeW" aria-hidden="true"></div>
       <div id="files" style="display:none"></div>
       <div class="vsplit" data-k="filesW" role="separator" aria-orientation="vertical" style="display:none"></div>
       <div id="tray"></div><div id="traycol"><aside id="fixtray" aria-label="Analyze tray"></aside></div>
@@ -32,16 +30,19 @@
   </section>
   <div class="hsplit" id="hsplit" aria-hidden="true"></div>
   <section id="track" class="pane" aria-label="Track"></section>
-  <div id="footbar"><div id="jobline"></div><span class="pvlv" title="Preview levels (song-list preview only)"><label title="Preview level"><svg width="14" height="12" viewBox="0 0 14 12" aria-hidden="true"><path d="M1 4h3l4-3v10L4 8H1z" fill="currentColor"/><path d="M10 3.5a3.5 3.5 0 0 1 0 5M11.8 1.6a6 6 0 0 1 0 8.8" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg><input type="range" min="0" max="100" data-lv="pvVol" aria-label="Preview level"></label><label title="Metronome level"><svg id="footclick" role="button" aria-label="Metronome on/off" width="18" height="10" viewBox="0 0 18 10" aria-hidden="true"><circle cx="4.5" cy="5" r="3.5" fill="currentColor"/><circle cx="13.5" cy="5" r="3" fill="none" stroke="currentColor" stroke-width="1.3"/></svg><input type="range" min="0" max="100" data-lv="pvClick" aria-label="Metronome level"></label></span></div>
+  <div id="footbar"><div id="jobline"></div><span class="pvlv" title="Preview levels"><label title="Preview level"><svg width="14" height="12" viewBox="0 0 14 12" aria-hidden="true"><path d="M1 4h3l4-3v10L4 8H1z" fill="currentColor"/><path d="M10 3.5a3.5 3.5 0 0 1 0 5M11.8 1.6a6 6 0 0 1 0 8.8" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg><input type="range" min="0" max="100" data-lv="pvVol" aria-label="Preview level"></label><label title="Metronome level"><svg id="footclick" role="button" aria-label="Metronome on/off" width="18" height="10" viewBox="0 0 18 10" aria-hidden="true"><circle cx="4.5" cy="5" r="3.5" fill="currentColor"/><circle cx="13.5" cy="5" r="3" fill="none" stroke="currentColor" stroke-width="1.3"/></svg><input type="range" min="0" max="100" data-lv="pvClick" aria-label="Metronome level"></label></span></div>
 </main>
 </div>
 <div id="overlay"><div class="dialog" role="dialog" aria-modal="true" id="dialog"></div></div>
 <div id="toast" role="status"></div>
 <div id="ctx" role="menu"></div>
+<script src="ui/hooks.js"></script>
+<script src="ui/view.js"></script>
 <script src="ui/rails.js"></script>
 <script src="ui/train.js"></script>
 <script src="ui/core.js"></script>
 <script src="ui/library.js"></script>
+<script src="ui/status.js"></script>
 <script src="ui/tray.js"></script>
 <script src="ui/panels.js"></script>
 <script src="ui/song.js"></script>
@@ -50,5 +51,6 @@
 <script src="ui/push.js"></script>
 <script src="ui/rings.js"></script>
 <script src="ui/process.js"></script>
+<script src="ui/shell.js"></script>
 </body>
 </html>

@@ -3,13 +3,11 @@
 async function loadTree() {
   const t = await api('/api/tree');
   S.tree = t.folders; S.online = t.online; S.rootName = t.root;
-  if (!t.online) { $('#tree').innerHTML = '<div class="empty">The drive isn\'t connected:<br>' + esc(t.root) + '</div>'; return; }
+  if (!t.online) { $('#crumbs').innerHTML = '<span class="empty">The drive isn\'t connected: ' + esc(t.root) + '</span>'; return; }
   if (!S.tree.some((f) => f.rel === S.folder)) S.folder = '';
   renderTree(); await openFolder(S.folder);
 }
-const FOLDER_SVG = (c) => `<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="${c}"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>`;
 function renderTree() {
-  $('#tree').innerHTML = S.tree.map((f) => `<button class="frow ${f.rel === S.folder ? 'cur' : ''}" draggable="true" data-rel="${esc(f.rel)}" title="Show this folder's songs (subfolders included)" style="padding-left:${8 + f.depth * 14}px">${FOLDER_SVG(f.rel === S.folder ? '#e0e0e0' : '#8a8a8a')}<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(f.name)}</span></button>`).join('');
   const parts = S.folder ? S.folder.split('/') : [];
   const crumbs = [['Volumes', null], [S.rootName.split('/').slice(-2, -1)[0] || '', null], [S.rootName.split('/').pop(), '']].concat(parts.map((p, i) => [p, parts.slice(0, i + 1).join('/')]));
   const W = (S.watch || {}).folders || [], on = W.includes(S.folder);
@@ -17,8 +15,8 @@ function renderTree() {
     + (on ? '<span class="cwatch" title="Watching this folder: new songs dropped in start by themselves (⋯ menu to stop)">◉</span>' : '');
 }
 // Rescan + Watch folder moved from the top bar into the library's ⋯ menu (Andy 04:07)
-async function rescanDrive() { toast('Scanning the drive…', 2000); const keep = S.folder; await loadTree(); toast(keep && keep !== S.folder ? 'Rescanned. The open folder is gone or was renamed.' : 'Rescanned the drive.'); }
-async function toggleWatch() { const on = !((S.watch || {}).folders || []).includes(S.folder); S.watch = await api('/api/watch', { rel: S.folder, on }); S.watchKey = null; renderTree(); toast(on ? `Watching ${S.folder}: new songs join the tray and start by themselves.` : `Stopped watching ${S.folder}.`); }
+async function rescanDrive() { toast('Scanning the drive…', 2000); const keep = S.folder; await loadTree(); toast(keep && keep !== S.folder ? 'Rescanned. The open folder was moved or renamed.' : 'Rescanned the drive.'); }
+async function toggleWatch() { const on = !((S.watch || {}).folders || []).includes(S.folder); S.watch = await api('/api/watch', { rel: S.folder, on }); S.watchKey = null; renderTree(); toast(on ? `Watching ${S.folder}: new songs are scanned by themselves.` : `Stopped watching ${S.folder}.`); }
 async function openFolder(rel) {
   if (S.song && !songInFolder(S.song, rel)) { if (S.dirty && S.info && !isLocked()) { leaveAsk(null); S.leave.folder = rel; return; } closeSong(); }
   S.folder = rel; localStorage.setItem('folder', rel); S.picked = []; S.anchor = null;
@@ -26,21 +24,21 @@ async function openFolder(rel) {
   if (typeof fixClose === 'function' && S.fixOpen) fixClose(); S.fixHidden = null; S.learnFor = null; S.tuning = null; S.drop = null; S.learnKey = null; if (typeof learnTray === 'function') learnTray();
   renderTree();
   S.lfilter = null; S.lorder = null; S.lsort = null;  // a new folder opens on its own best step (Andy 06:2x Dec 15: a paused scan made New R&B open on Listen)
-  S.lib = []; S.ticked = new Set(); S.libLoading = !!rel; S.trayKey = null; renderTray();
+  S.lib = []; S.ticked = new Set(); S.libLoading = rel != null; listChanged(); renderTray();
   const r = await api('/api/ls?rel=' + encodeURIComponent(rel));
   S.files = r.files; renderFiles();
-  if (rel) { try { const L = await api('/api/library?rel=' + encodeURIComponent(rel)); if (S.folder === rel) { S.lib = L.songs; S.libBytes = L.bytes; } } catch (x) { toast(x.message); } }
-  S.libLoading = false; S.trayKey = null; renderTray();
+  if (rel != null) { try { const L = await api('/api/library?rel=' + encodeURIComponent(rel)); if (S.folder === rel) { S.lib = L.songs; S.libBytes = L.bytes; } } catch (x) { toast(x.message); } }
+  S.libLoading = false; listChanged(); renderTray();
 }
 // audit Dec 15: while a scan runs, each finished song used to call openFolder, which wiped the list (blank flash),
 // the sort/filter and the ticked songs. This only refetches the rows and keeps everything else.
 let libReloading = false;
-async function reloadLib() { const rel = S.folder; if (!rel || libReloading) return; libReloading = true;
+async function reloadLib() { const rel = S.folder; if (rel == null || libReloading) return; libReloading = true;
   try { const L = await api('/api/library?rel=' + encodeURIComponent(rel)); if (S.folder === rel) { S.lib = L.songs; S.libBytes = L.bytes; renderTray(); } }
   catch (x) { /* server busy; the next finished song tries again */ } finally { libReloading = false; } }
 function inTray(rel) { return S.tray.some((x) => x.rel === rel); }
 function renderFiles() {
-  const cap = S.picked.length > 1 ? `${S.picked.length} selected · drag any of them into the tray` : `${S.files.length} songs · Shift-click or ⌘-click to pick several`;
+  const cap = S.picked.length > 1 ? `${S.picked.length} selected · drag into the tray` : `${S.files.length} songs · ⇧/⌘-click picks several`;
   $('#files').innerHTML = `<div class="cap" style="padding:6px 10px">${esc(cap)}</div>` + (S.files.length ? S.files.map((f) => {
     const t = inTray(f.rel);
     return `<div class="file ${S.picked.includes(f.rel) && S.picked.length > 1 ? 'picked' : ''} ${S.song === f.rel ? 'open' : ''}" draggable="true" data-rel="${esc(f.rel)}" title="Click to open · Shift-click or ⌘-click to pick several">
@@ -49,9 +47,7 @@ function renderFiles() {
       <button class="tb add" data-rel="${esc(f.rel)}" aria-label="Add to the prep tray" ${t ? 'disabled' : ''} style="min-height:22px">${t ? '✓' : '+'}</button></div>`;
   }).join('') : '<div class="empty">No FLAC or WAV songs in this folder.</div>');
 }
-$('#tree').addEventListener('click', (e) => { const b = e.target.closest('[data-rel]'); if (b) openFolder(b.dataset.rel); });
  $('#crumbs').addEventListener('click', (e) => { const b = e.target.closest('[data-rel]'); if (b) openFolder(b.dataset.rel); });
-$('#tree').addEventListener('dragstart', (e) => { const b = e.target.closest('[data-rel]'); if (b) e.dataTransfer.setData('text/plain', JSON.stringify({ folder: b.dataset.rel })); });
 $('#files').addEventListener('dragstart', (e) => {
   const r = e.target.closest('.file'); if (!r) return;
   const rels = S.picked.includes(r.dataset.rel) ? S.picked : [r.dataset.rel];

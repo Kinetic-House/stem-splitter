@@ -1580,7 +1580,7 @@ def _what(e: dict) -> list:
     for k in keys:
         w = WHAT_WORDS.get(k)
         if k in ("confirmed", "locked"):  # the padlock is Confirm: say which way it went
-            w = "Unlocked" if (was.get("confirmed") or was.get("locked")) else "Confirmed"
+            w = "Un-set" if (was.get("confirmed") or was.get("locked")) else "Set"
         if w and w not in out:
             out.append(w)
     if e.get("grid_was") is not None and "Grid" not in out:
@@ -1651,10 +1651,8 @@ def song_use_version(rel: str, i: int) -> dict:
 
 
 def set_restart(rel: str, t) -> dict:
-    """ADR 0078 item 5: Andy dragged the pink Restart marker (or removed it with t None). Locked songs refuse."""
+    """ADR 0078 item 5: Andy dragged the pink Restart marker (or removed it with t None)."""
     song = rel_to_path(rel)
-    if (mark_of(song) or {}).get("locked"):
-        raise ValueError("This song is locked. Unlock it first (padlock or L).")
     save_mark(song, restarts=[] if t is None else [round(float(t), 4)])
     return {"rel": rel, "restarts": [] if t is None else [round(float(t), 4)]}
 
@@ -1705,7 +1703,7 @@ def scan_rows(rels: list) -> dict:
                 pred_todo.append(rel)
             out[rel] = {"dur": o and o["dur"], "hop": o and o["hop"], "pk": o and o["pk"], "warp": w.get("markers"), "start": w.get("start"),
                         "pred": pv, "pred_pending": need,
-                        "stems": stems, "mark": {k: mk.get(k) for k in ("drop", "intro", "intro_time", "pickup_time", "section", "fills", "fill", "secA", "secB", "meter", "restarts", "confirmed", "locked") if k in mk}}
+                        "stems": stems, "mark": {k: mk.get(k) for k in ("drop", "intro", "intro_time", "pickup_time", "section", "fills", "fill", "secA", "secB", "meter", "restarts", "confirmed", "locked", "parts") if k in mk}}
         except Exception as e:  # noqa: BLE001
             out[rel] = {"error": str(e)}
     if todo:
@@ -1844,21 +1842,22 @@ def _ledger_mark(song: Path, rel_name: str, target: Path):
     aps._ledger_put(song.parent, rel_name, aps._sha(target))
 
 
-def song_is_live(song: Path) -> bool:
-    """Is the song's feel Live tempo? Andy's own pick wins; else a loose count (steady < FEEL_NUM["steady"])."""
+def song_is_live(song: Path) -> str:
+    """Is the song's feel Live tempo? "pick" when Andy picked it, "auto" for a loose count (steady below
+    FEEL_NUM["steady"]); the grid tests a straight fit first for "auto" (Andy 15:50: the tracker can wander). "" = no."""
     try:
         m = mark_of(song)
         if m.get("feel"):
-            return m["feel"] == "live"
+            return "pick" if m["feel"] == "live" else ""
         if m.get("meter") in ("12/8", "3"):
-            return False
+            return ""
         cb = _cached_beats(song)
         if not cb or len(cb[0]) < 16 or cb[1] is None or len(cb[1]) < 4:
-            return False  # too few beats to judge (count_health would say steady 0)
+            return ""  # too few beats to judge (count_health would say steady 0)
         ch = count_health(cb[0], cb[1], cb[2], bar_len(song))
-        return float(ch.get("steady") or 1.0) < FEEL_NUM["steady"]
+        return "auto" if float(ch.get("steady") or 1.0) < FEEL_NUM["steady"] else ""
     except Exception:  # noqa: BLE001
-        return False
+        return ""
 
 
 def write_full_warp(song: Path, drop_t: float | None, half: bool, why: str = "the app's Drop"):
@@ -1870,6 +1869,7 @@ def write_full_warp(song: Path, drop_t: float | None, half: bool, why: str = "th
     aps.DRIFT_TOL = float(st.get("driftMs", 30)) / 1000
     live = song_is_live(song)  # Andy 15:17 Dec 15: Live tempo = a marker on every bar's 1, following the drummer
     aps.LIVE_BAR, aps.LIVE_DRM = (bar_len(song), stem_path(song, "drm")) if live else (0, None)
+    aps.LIVE_AUTO = live == "auto"
     dj = None
     if drop_t is not None:
         dj = aps.undo_dir(song.parent) / f"drop-{abs(hash(song.name))}.json"
@@ -1881,7 +1881,7 @@ def write_full_warp(song: Path, drop_t: float | None, half: bool, why: str = "th
         aps.warp_full(song.parent, dj, only=[song.name], half=bool(half), why_given=why)
     finally:
         fp.song_beats = orig
-        aps.LIVE_BAR, aps.LIVE_DRM = 0, None
+        aps.LIVE_BAR, aps.LIVE_DRM, aps.LIVE_AUTO = 0, None, False
         if dj and dj.exists():
             dj.unlink()
 
@@ -2023,8 +2023,7 @@ def _save_song(rel: str, edit: dict):
     if "intro" in edit and edit["intro"] in (None, "none"):
         fields.update(intro_time=None, intro_beat=None)
     before = mark_of(song)
-    if before.get("locked"):  # Andy 23:51: a locked song can't change at all until he unlocks it
-        raise ValueError("This song is locked. Unlock it first (padlock or L).")
+    # Andy 00:07 Dec 16: no locks. A Set song ("locked" in the notebook = Set) can be edited; the page only saves on "Set song ↵".
     if edit.get("snapshot"):
         grid_snapshot(song)
     if "drop" in edit:
@@ -3178,7 +3177,56 @@ def set_watch(rel: str, on: bool):
 
 
 def watch_state():
-    return {"folders": watching(), "waiting_key": WATCH["waiting_key"], "at": WATCH["at"]}
+    return {"folders": watching(), "home": settings().get("home", ""), "waiting_key": WATCH["waiting_key"], "at": WATCH["at"]}
+
+
+def export_batch(rels=None):
+    """The Export tab's batch (Andy 2026-12-15 18:45): kept here, not in one browser, so it's the same in any window.
+    rels=None reads it; a list replaces it."""
+    f = STATE / "export-batch.json"
+    if rels is not None:
+        rels = [str(r) for r in rels if isinstance(r, str)]
+        f.parent.mkdir(parents=True, exist_ok=True)
+        tmp = f.with_suffix(".tmp")
+        tmp.write_text(json.dumps(rels))
+        tmp.replace(f)
+        return {"rels": rels}
+    try:
+        return {"rels": [r for r in json.loads(f.read_text()) if isinstance(r, str)]}
+    except (OSError, ValueError):
+        return {"rels": []}
+
+
+def pick_home():
+    """Andy 2026-12-15 17:42 (thread "Make the bottom panel follow the left bar"): one button sets the folder the app
+    watches, with the Mac's own folder picker. The song list's path starts there. It must sit inside the library root,
+    because every song, answer and notebook is keyed by its path under the root."""
+    if sys.platform != "darwin":
+        raise RuntimeError("The folder picker only works on the Mac.")
+    script = f'POSIX path of (choose folder with prompt "Pick the folder the app watches" default location POSIX file "{ROOT}")'
+    r = subprocess.run(["osascript", "-e", script], capture_output=True, text=True, timeout=600)
+    if r.returncode != 0:
+        return {"cancelled": True, **watch_state()}
+    p = Path(r.stdout.strip()).resolve()
+    try:
+        rel = "" if p == ROOT.resolve() else str(p.relative_to(ROOT.resolve()))
+    except ValueError:
+        raise RuntimeError(f"Pick a folder inside {ROOT.name}: {p.name} is outside it.")
+    for w in watching():
+        if w != rel:
+            set_watch(w, False)
+    set_watch(rel, True)
+    save_settings({"home": rel})
+    return watch_state()
+
+
+def reveal(rel: str):
+    """Show a song in Finder (Problems: Damaged files)."""
+    p = rel_to_path(rel)
+    if sys.platform != "darwin":
+        raise RuntimeError("Show in Finder only works on the Mac.")
+    subprocess.run(["open", "-R", str(p)], timeout=20)
+    return {"ok": True}
 
 
 def watch_scan(sizes: dict):

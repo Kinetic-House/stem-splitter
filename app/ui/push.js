@@ -114,7 +114,7 @@ const PUSH = (() => {
     54: (on) => { if (!on) return; const o = ((S.qs && S.qs.order) || []), i = o.indexOf(S.song); goSong(o[i + 1] || o[0]); },
     3: (on) => { if (!on) return; return P.held.shift ? tfStep(1) : tfTap(); },  // Andy 18:38: Tap Tempo = tap; Shift + Tap = next tempo + feel option
     116: (on) => on && quantizeMarkers(),
-    117: (on) => { if (!on) return; const x = selected(), h = P.laneHeld; /* walkthrough: also works while holding a loop pad */ const i = h && h.li >= 0 ? h.li : x && x.kind === 'region' && x.id[0] === 'L' ? +x.id.slice(1) : -1; if (i < 0 || !loopsNow()[i]) return toast('Hold a loop pad (or pick a loop), then Double Loop.'); const was = +loopsNow()[i].bars || 8, ls = loopsNow().slice(); ls[i] = { ...ls[i], bars: was * 2 }; const f = fitLoop(ls, i); if (!f || f.bars === was) return toast(`Can't double: the next loop starts right after it.`); undoMark(); const r = setLoops(ls, i); redraw(); toast(`Loop is ${r.bars} bars${r.clamped ? ' (stops at the next loop)' : ''}`); },
+    117: (on) => { if (!on) return; const x = selected(), h = P.laneHeld; /* walkthrough: also works while holding a loop pad */ const i = h && h.li >= 0 ? h.li : x && x.kind === 'region' && x.id[0] === 'L' ? +x.id.slice(1) : -1; if (i < 0 || !loopsNow()[i]) return toast('Hold a loop pad, then Double Loop.'); const was = +loopsNow()[i].bars || 8, ls = loopsNow().slice(); ls[i] = { ...ls[i], bars: was * 2 }; const f = fitLoop(ls, i); if (!f || f.bars === was) return toast(`Can't double: the next loop starts right after it.`); undoMark(); const r = setLoops(ls, i); redraw(); toast(`Loop is ${r.bars} bars${r.clamped ? ' (stops at the next loop)' : ''}`); },
     111: (on) => { if (!on) return; const l = $('#lib'); if (l) l.style.display = l.style.display === 'none' ? '' : 'none'; },
     // the row under the screen: The One, (free), -, -, answer 1, 2, 3, Neither
     // Andy 23:51: hold The One and turn knob 1/2 to move it by a bar/beat (knob 6 nudges its exact time); a plain tap still plays from it
@@ -126,10 +126,10 @@ const PUSH = (() => {
     24: (on) => on && answer(0), 25: (on) => on && answer(1), 26: (on) => on && answer(2), 27: (on) => on && answer(3),
     // the row above the screen: ÷2, ×2, Feel ◀, Feel ▶, Lock, WARP, Revert
 
-    60: (on) => on && S.song && toggleLock(S.song),  // Andy 20:17: Lock = Mute (left side, RGB so it can be yellow); the screen button is free
+    60: (on) => on && S.song && setSong(),  // Andy 00:07 Dec 16: no locks; Mute = Set song (saves the edits)  // Andy 20:17: Lock = Mute (left side, RGB so it can be yellow); the screen button is free
     107: (on) => { if (!on || !S.warp) return; if (P.held.rec) { undoMark(); return warpAtPlayhead(false); } const k = nearestWarp(); if (k < 0) return;
       if (P.held.del) { if (S.warp.length <= 2 || S.warp[k][0] === 0) return toast('The One marker and the last two markers stay.'); undoMark(); S.warp = S.warp.filter((_, i) => i !== k); S.edit.markers = true; S.dirty = true; S.sel = 'cursor'; draw(); return toast('Warp marker removed', 1200); }
-      S.sel = 'w' + k; draw(); updateHdr(); toast(`Warp marker at ${fmtBeat(S.warp[k][0])} picked: knob 6 nudges it, knob 5 picks the next one`, 1800); },
+      S.sel = 'w' + k; draw(); updateHdr(); toast(`Warp marker at ${fmtBeat(S.warp[k][0])} picked: knob 6 nudges, knob 5 next`, 1800); },
     108: (on) => on && revertSong(), 28: (on) => on && S.full && zoomSound(),  /* Master button: zoom to the part that has sound */
   };
   [[36, 1, false], [37, 1, true], [38, 0.5, false], [39, 0.5, true], [40, 0.25, false], [41, 0.25, true], [42, 0.125, false], [43, 0.125, true]].forEach(([cc, g, t]) => { ACT[cc] = (on) => { if (!on) return; if (S.gridFixed === g && !!S.triplet === t) { S.gridFixed = null; S.triplet = false; toast('Adaptive grid (follows the zoom)'); return draw(); }  /* Andy 19:53: tap the lit one again = back to adaptive */ S.gridFixed = g; S.triplet = t; S.snap = true; toast('Grid ' + gridName(g) + (t ? 'T' : '') + ': tap again for adaptive'); draw(); }; });
@@ -241,7 +241,7 @@ const PUSH = (() => {
       for (const [cc, [x, y]] of Object.entries(BTN_POS)) P.out.send([0xb0, +cc, ring(dist(x, y)) ? (RGB_BTN.has(+cc) ? w : 127) : 0]);
       if (++k < 16) setTimeout(step, 50); else { P.anim = false; P.sent = {}; leds(); } };
     step(); }
-  function hello(n) { if (!P.out || P.safe) return; if (n > 5) { P.status = 'Push did not answer: press Reconnect'; toast('The Push did not answer. Check the cable, then press Reconnect.', 5000); try { renderPads(); } catch (x) { /* ignore */ } return; }
+  function hello(n) { if (!P.out || P.safe) return; if (n > 5) { P.status = 'Push did not answer: press Reconnect'; toast('Push not answering. Check the cable, then Reconnect.', 5000); try { renderPads(); } catch (x) { /* ignore */ } return; }
     try { P.out.send([0xf0, 0x7e, 0x7f, 0x06, 0x01, 0xf7]); P.out.send([0xf0, 0x00, 0x21, 0x1d, 0x01, 0x01, 0x0a, 0xf7]); } catch (x) { /* no sysex */ }
     P.helloT = setTimeout(() => hello(n + 1), 600); }
   function leds() { if (!P.out || P.anim) return; const sent = P.sent || (P.sent = {});
@@ -265,7 +265,7 @@ const PUSH = (() => {
       116: W_(false, song), 117: W_(false, song), 3: W_(false, song), 111: 20,
       20: C('#ffffff', song ? 'dim' : 'off'), 21: C('#ffffff', song ? 'dim' : 'off'),
       102: 0, 103: 0, 104: 0, 105: 0,  // Andy 18:39: ÷2 / ×2 / Feel ◀▶ freed (Tap Tempo does tempo + feel)
-      106: 0, 60: C('#ffffff', !song ? 'off' : isLocked() ? 'lit' : 'dim'),  // Lock on Mute: bright white = locked, dim = unlocked (DESIGN.md §7)
+      106: 0, 60: C('#ffffff', !song ? 'off' : (S.dirty || S.tf) ? 'lit' : 'dim'),  // Set song on Mute: bright = unsaved edits to set, dim = nothing to save
       107: C('#efe3a0', song ? 'dim' : 'off'),  // WARP pale cream, like the warp markers (DESIGN.md §7)
       108: C('#ffffff', song && (S.dirty || S.tf) ? 'dim' : 'off') };  // Revert: white, lit only when there's something to revert
     [24, 25, 26, 27].forEach((cc) => { btn[cc] = qOpen ? { st: 'blink', v: palIdx('#ffa529', false) } : C('#ffa529', 'off'); });  // answers blink while a question waits
@@ -274,7 +274,7 @@ const PUSH = (() => {
       const pc = SWAP(+cc); if (x.st === 'blink') { P.out.send([0xb0, pc, 0]); P.out.send([0xbe, pc, x.v]); } else P.out.send([0xb0, pc, x.v]); }  // channel 14 = blink every quarter (Push 2 manual, LED animation)
     [[36, 1, false], [37, 1, true], [38, 0.5, false], [39, 0.5, true], [40, 0.25, false], [41, 0.25, true], [42, 0.125, false], [43, 0.125, true]].forEach(([cc, g, t]) => { const on = S.gridFixed === g && !!S.triplet === t, v = palIdx('#ffffff', !on); /* grid buttons: white, bright = the one in use (DESIGN.md §7) */ if (sent['c' + cc] !== v) { P.out.send([0xb0, cc, v]); sent['c' + cc] = v; } }); if (P.palDirty) { P.out.send([0xf0, 0x00, 0x21, 0x1d, 0x01, 0x01, 0x05, 0xf7]); P.palDirty = false; } }
   async function connect(ask) {
-    if (!navigator.requestMIDIAccess) { if (ask) toast('This browser has no MIDI: open the app in Chrome to use the Push.', 6000); return; }
+    if (!navigator.requestMIDIAccess) { if (ask) toast('No MIDI here: use Chrome for the Push.', 6000); return; }
     try { const acc = await navigator.requestMIDIAccess({ sysex: true }); P.acc = acc;
       const pick = (m) => [...m.values()].find((p) => /push 2/i.test(p.name) && /user/i.test(p.name)) || [...m.values()].find((p) => /push 2/i.test(p.name) && !/live/i.test(p.name));
       if (P.in) P.in.onmidimessage = null; P.in = pick(acc.inputs); P.out = pick(acc.outputs) || null; P.sent = {}; Object.keys(pal).forEach((k) => delete pal[k]); palN = 1;
@@ -285,7 +285,7 @@ const PUSH = (() => {
       P.safe = false; clearTimeout(P.helloT); if (P.out) { P.anim = true; /* everything dark until the Push answers */ try { dark(); P.out.send([0xf0, 0x00, 0x21, 0x1d, 0x01, 0x01, 0x0a, 0x01, 0xf7]); P.out.send([0xf0, 0x00, 0x21, 0x1d, 0x01, 0x01, 0x17, 0x08, 0xf7]); /* touch strip: a point, no spring-back to centre */ } catch (x) { /* no sysex */ } hello(0); }
       acc.onstatechange = () => { if (!P.reconT) P.reconT = setTimeout(() => { P.reconT = null;  /* opening our own ports also fires this: only reconnect when the Push ports really changed (plugged / unplugged), so the pulse plays once */
         const i2 = pick(acc.inputs), o2 = pick(acc.outputs) || null, live = (p) => !p || p.state === 'connected'; if (i2 && P.in && i2.id === P.in.id && (o2 && o2.id) === (P.out && P.out.id) && live(P.in) && live(P.out)) return; connect(false); }, 500); };
-      if (ask) toast(P.in ? `Push 2 connected (${P.in.name}). Its pads should light now; press one.` : `No Push 2 found${P.names && P.names.length ? ' (saw: ' + P.names.join(', ') + ')' : ''}: plug it in (USB) and try again.`, 8000);
+      if (ask) toast(P.in ? `Push 2 connected (${P.in.name}). Pads should light; press one.` : `No Push 2 found${P.names && P.names.length ? ' (saw: ' + P.names.join(', ') + ')' : ''}: plug it in and try again.`, 8000);
       renderPads(); } catch (x) { if (ask) toast('MIDI not allowed: ' + x.message, 6000); } }
   // Andy 23:17: a press shows on its own square (lit white while held), from the Push or the mouse
   document.addEventListener('pointerdown', (e) => { const b = e.target.closest('#pads .pc[data-pr]'); if (!b) return; padDown(+b.dataset.pr, +b.dataset.pcc, true); b.classList.add('hit');
