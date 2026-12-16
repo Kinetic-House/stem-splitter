@@ -361,6 +361,12 @@ class H(BaseHTTPRequestHandler):
             elif u.path == "/api/song/feel":  # ADR 0082 item 15: Andy picks the feel; the grid is redone on Confirm
                 s_ = E.rel_to_path(body["rel"]); f_ = body.get("feel") or None
                 f_ = "slow128" if f_ == "in3" else f_  # Andy 02:13 Dec 15: In 3 = Triplet
+                lv = True if f_ == "live" else body.get("live")  # Andy 05:41 Dec 16: Live tempo = its own switch (old "live" feel = switch on)
+                if lv is not None:
+                    E.save_mark(s_, live=bool(lv))
+                if f_ == "live" or "feel" not in body:
+                    self._json({"ok": True, "feels": E.FEELS, "recount": False, "live": bool(lv)})
+                    return
                 if f_ is not None and f_ not in E.FEELS:
                     raise ValueError("unknown feel")
                 if f_ == "nobeat":

@@ -622,7 +622,8 @@ body[data-tab="export"] #bbody #proc .pfoot,#bbody #proc .xfold[data-xf="songs"]
 #rlhint.bubble .bch{display:flex;flex-wrap:wrap;gap:5px}
 #rlhint.bubble .rlchip{border:0;background:var(--grey-700);color:var(--grey-150);border-radius:var(--radius);padding:3px 7px;font-size:12px;cursor:pointer}#rlhint.bubble .rlchip b{color:var(--grey-350);font-weight:400;margin-right:4px}
 #rlhint.bubble .rlchip:hover{background:var(--grey-600)}#rlhint.bubble .rlchip.on{background:var(--grey-0);color:var(--grey-950)}#rlhint.bubble .rlchip.on b{color:var(--grey-600)}
-#rlhint.bubble .bfix{display:none;font-size:11px;color:var(--grey-350);border-top:1px dashed var(--grey-650);padding-top:6px}#rlhint.bubble:hover .bfix{display:block}
+/* Andy 05:44 Dec 16: the "Not right: …" line shows only while the mouse is on the question, as a pop-up under it (no gap when hidden) */
+#rlhint.bubble .bq{position:relative}#rlhint.bubble .bfix{display:none;position:absolute;left:-4px;right:-4px;top:100%;z-index:3;margin-top:4px;font-size:11px;font-weight:400;color:var(--grey-200);background:var(--grey-950);border:1px solid var(--grey-650);border-radius:6px;padding:6px 8px;box-shadow:0 6px 18px rgba(0,0,0,.5)}#rlhint.bubble .bq:hover .bfix{display:block}
 #rlhint.bubble .bf .rlskip{border:0;background:transparent;color:var(--grey-500);font-size:12px;text-decoration:underline;text-underline-offset:2px;padding:0 2px;margin-left:6px;cursor:pointer}#rlhint.bubble .bf .rlskip:hover{color:var(--grey-200)}
 /* the thing asked about flashes 3 times on each new question (Andy 23:44) */
 #rlflash{position:absolute;z-index:24;pointer-events:none;background:var(--needs);opacity:0}#rlflash.reg{background:rgba(255,165,41,.35);border:2px solid var(--needs);box-sizing:border-box;border-radius:3px}

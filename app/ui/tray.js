@@ -307,7 +307,7 @@ async function removeSongs(only) {  // Andy 07:12: song + its stems out of the l
 function exportRels() { // only the songs the Export tab lists, in the open folder (a bare export renamed every done song on the drive;
   // 2026-12-14: it also counted every scanned song, so Export (895) sat over a tab listing 4). Rule: status.js toExport.
   const pre = (S.folder || '').replace(/\/?$/, '/'); return S.tray.filter((x) => (!S.folder || x.rel.startsWith(pre)) && songStatus(x.rel).toExport).map((x) => x.rel); }
-const FEELS = { straight: 'Straight 4', swung: 'Swung', slow128: 'Triplet', in3: 'Triplet', live: 'Live tempo', nobeat: 'No beat' };  // Andy 02:13 Dec 15: In 3 + Slow 12/8 = Triplet
+const FEELS = { straight: 'Straight 4', swung: 'Swung', slow128: 'Triplet', in3: 'Triplet', nobeat: 'No beat' };  // Live tempo: its own switch (Tempo + feel menu, Learn key 4)  // Andy 02:13 Dec 15: In 3 + Slow 12/8 = Triplet
 const START_TYPES = { full: 'Band from the start', drums: 'Drum intro', band: 'Band intro', quiet: 'Quiet intro', nodrums: 'No drums' };
 // ADR 0084: more starts and feels, pickable as labels now (finders follow one at a time after an offline test)
 const START_MORE = { leadin: 'Pickup / lead-in', countin: 'Count-in', acappella: 'A cappella intro', fadein: 'Fade-in / live crowd', djintro: 'DJ intro', build: 'Build and drop', spoken: 'Spoken / skit intro', freetime: 'Free-time intro' };

@@ -97,17 +97,17 @@ addEventListener('click', (ev) => { if (ev.target.closest('#revertbtn')) revertS
 // ---------- Tempo + feel (Andy 2026-12-13 18:29-18:42, tempo-feel-unify) ----------
 // One control for ÷2 / ×2 and the feel. Picking an option TRIES IT ON: the name shows at once (amber, "?"), ~1.5 s after the
 // last pick the grid redraws that way and plays from The One. Confirm (Push Select) keeps it, Revert goes back. Nothing saved before.
-const TF_FEELS = ['straight', 'swung', 'slow128', 'live'];  // Andy 02:13 Dec 15: no In 3 (a waltz is Triplet)
+const TF_FEELS = ['straight', 'swung', 'slow128'];  // Andy 05:41 Dec 16: Live tempo is a switch on top (o.live), not a feel  // Andy 02:13 Dec 15: no In 3 (a waltz is Triplet)
 function tfRaw() { if (!S.tfOrig) return tempoNow(); const w = S.warp; S.warp = S.tfOrig; const t = tempoNow(); S.warp = w; return t; }  // the tempo before any try-on
-function tfBase() { const x = trayOf(S.song); return { mult: S.edit.half ? 0.5 : S.edit.double ? 2 : 1, feel: (x && x.feel === 'in3' ? 'slow128' : x && TF_FEELS.includes(x.feel) && x.feel) || 'straight' }; }
+function tfBase() { const x = trayOf(S.song); return { mult: S.edit.half ? 0.5 : S.edit.double ? 2 : 1, feel: (x && x.feel === 'in3' ? 'slow128' : x && TF_FEELS.includes(x.feel) && x.feel) || 'straight', live: !!(x && (x.live || x.feel === 'live')) }; }
 function tfCur() { return S.tf || tfBase(); }
-const tfSame = (a, b) => a && b && a.mult === b.mult && a.feel === b.feel;
-function tfLabel(o) { const bpm = tfRaw() / (S.edit.half ? 0.5 : S.edit.double ? 2 : 1) * o.mult; return `${Math.round(bpm)} · ${FEELS[o.feel] || o.feel}`; }
+const tfSame = (a, b) => a && b && a.mult === b.mult && a.feel === b.feel && !!a.live === !!b.live;
+function tfLabel(o) { const bpm = tfRaw() / (S.edit.half ? 0.5 : S.edit.double ? 2 : 1) * o.mult; return `${Math.round(bpm)} · ${FEELS[o.feel] || o.feel}${o.live ? ' · Live' : ''}`; }
 function tfList() {  // the likely ones, best first (scan's pick, its other tempo, the other swing, slow 12/8 when slow enough)
   const b = tfBase(), raw = tfRaw() / b.mult, q = S.q && S.q.rel === S.song && S.q.topic === 'tempo' ? S.q : null, out = [b];
-  const alt = q ? (q.alt === 'half' ? 0.5 : 2) : raw >= 100 ? 0.5 : 2; out.push({ mult: alt, feel: b.feel });
-  out.push({ mult: b.mult, feel: b.feel === 'swung' ? 'straight' : 'swung' });
-  const slow = [b.mult, alt].find((m) => raw * m >= 45 && raw * m <= 85); if (slow != null) out.push({ mult: slow, feel: 'slow128' });
+  const alt = q ? (q.alt === 'half' ? 0.5 : 2) : raw >= 100 ? 0.5 : 2; out.push({ mult: alt, feel: b.feel, live: b.live });
+  out.push({ mult: b.mult, feel: b.feel === 'swung' ? 'straight' : 'swung', live: b.live });
+  const slow = [b.mult, alt].find((m) => raw * m >= 45 && raw * m <= 85); if (slow != null) out.push({ mult: slow, feel: 'slow128', live: b.live });
   return out.filter((o, i) => out.findIndex((y) => tfSame(y, o)) === i); }
 function tfPick(o) { S.tf = tfSame(o, tfBase()) ? null : o; updateHdr(); if (typeof PUSH !== 'undefined') PUSH.leds();
   toast((S.tf ? 'Trying ' : 'Back to ') + tfLabel(o) + (S.tf ? ' · Confirm keeps it, Revert goes back' : ''), 2500); clearTimeout(S.tfT); S.tfT = setTimeout(tfPreview, 1500); }
@@ -120,24 +120,28 @@ function tfPreview() { if (!S.info || !S.warp) return; tfUndoView(); const o = S
 function tfClear() { clearTimeout(S.tfT); S.tf = null; tfUndoView(); }
 async function tfKeep() { const o = S.tf; if (!o) return; const b = tfBase(); tfClear();  // the try-on becomes real edits; the grid is rebuilt by the save
   if (o.mult !== b.mult) { delete S.edit.half; delete S.edit.double; if (o.mult === 0.5) S.edit.half = true; else if (o.mult === 2) S.edit.double = true; S.edit.regrid = true; S.dirty = true; }
-  if (o.feel !== b.feel) { const x = trayOf(S.song); try { await api('/api/song/feel', { rel: S.song, feel: o.feel }); if (x) x.feel = o.feel; S.dirty = true; } catch (y) { toast(y.message); } } }
+  if (o.feel !== b.feel) S.triplet = o.feel === 'slow128';  // Andy 05:46 Dec 16: kept Triplet stays on the triplet grid (tfClear put the old grid back)
+  if (o.feel !== b.feel || !!o.live !== b.live) { const x = trayOf(S.song), body = { rel: S.song, live: !!o.live }; if (o.feel !== b.feel) body.feel = o.feel;  // live is sent with a feel too, so it stays as shown
+    try { await api('/api/song/feel', body); if (x) { x.feel = o.feel; x.live = !!o.live; } S.dirty = true; } catch (y) { toast(y.message); } } }
 function tfMenu(b) { const m = $('#ctx'), cur = tfCur(), base = tfBase(), l = tfList(), mus = [0.5, 1, 2].map((x) => x * base.mult);
   /* Andy 02:06 Dec 15: "more readable and concise": one small grid, a row per feel, a column per tempo (half / as now / double).
      Blue = what's on now (tried or kept), outline = the song's saved count, the likely ones bright, the rest dim. */
   const bpm = (mu) => Math.round(tfRaw() / (S.edit.half ? 0.5 : S.edit.double ? 2 : 1) * mu);
-  const cell = (mu, f) => { const o = { mult: mu, feel: f }, on = tfSame(o, cur), now = tfSame(o, base), lik = l.some((y) => tfSame(y, o));
+  const cell = (mu, f) => { const o = { mult: mu, feel: f, live: cur.live }, on = tfSame(o, cur), now = tfSame(o, base), lik = l.some((y) => tfSame(y, o));
     return `<button data-tf="${mu}|${f}" class="tfc${on ? ' on' : ''}${now ? ' now' : ''}${lik ? '' : ' dim'}" title="${esc(tfLabel(o))}${now ? ' (saved now)' : ''}">${bpm(mu)}</button>`; };
   m.innerHTML = '<div class="ctxh">Tempo + feel <span style="text-transform:none;letter-spacing:0;font-weight:400">· click to try, Confirm keeps it</span></div><div class="tfg">'
-    + TF_FEELS.map((f) => `<span class="tff">${esc(FEELS[f] || f)}</span>` + mus.map((mu) => cell(mu, f)).join('')).join('') + '</div>';
+    + TF_FEELS.map((f) => `<span class="tff">${esc(FEELS[f] || f)}</span>` + mus.map((mu) => cell(mu, f)).join('')).join('') + '</div>'
+    + `<button data-tflive class="${cur.live ? 'on' : ''}" title="The grid follows the drummer, a flag on every bar's 1, on top of the feel">${cur.live ? '✓ ' : ''}Live tempo</button>`;
   const r = b.getBoundingClientRect(); m.style.left = r.left + 'px'; m.style.top = r.bottom + 4 + 'px'; m.style.display = 'block';
-  m.onclick = (e) => { const t = e.target.closest('[data-tf]'); if (!t) return; m.style.display = 'none'; m.onclick = null; const [mu, f] = t.dataset.tf.split('|'); tfPick({ mult: +mu, feel: f }); }; }
+  m.onclick = (e) => { if (e.target.closest('[data-tflive]')) { m.style.display = 'none'; m.onclick = null; return tfPick({ ...cur, live: !cur.live }); }
+    const t = e.target.closest('[data-tf]'); if (!t) return; m.style.display = 'none'; m.onclick = null; const [mu, f] = t.dataset.tf.split('|'); tfPick({ mult: +mu, feel: f, live: cur.live }); }; }
 let tfTaps = [];
 function tfTap() { if (!S.info) return; const t = performance.now(); if (tfTaps.length && t - tfTaps[tfTaps.length - 1] > 2000) tfTaps = []; tfTaps = tfTaps.slice(-8).concat([t]);  /* a 2 s gap starts over, so slow half-time taps count */ if (tfTaps.length < 4) return toast(`Tap ${tfTaps.length}…`, 800);
   const bpm = 60000 / ((tfTaps[tfTaps.length - 1] - tfTaps[0]) / (tfTaps.length - 1)), b = tfBase(), raw = tfRaw() / b.mult;
   const mult = [0.5, 1, 2].map((m) => m * b.mult).filter((m) => m >= 0.5 && m <= 2).sort((p, q) => Math.abs(Math.log(bpm / (raw * p))) - Math.abs(Math.log(bpm / (raw * q))))[0];
   const off = Math.abs(bpm / (raw * mult) - 1), word = off <= 0.03 ? 'matches' : 'closest is';  /* walkthrough: 108 tapped vs 116 isn't a match */
-  if (tfSame({ mult, feel: tfCur().feel }, tfCur())) return toast(`Tapped ${bpm.toFixed(0)} BPM: ${word} ${tfLabel(tfCur())}`, 2500);
-  tfPick({ mult, feel: tfCur().feel }); }
+  if (tfSame({ mult, feel: tfCur().feel, live: tfCur().live }, tfCur())) return toast(`Tapped ${bpm.toFixed(0)} BPM: ${word} ${tfLabel(tfCur())}`, 2500);
+  tfPick({ mult, feel: tfCur().feel, live: tfCur().live }); }
 addEventListener('keydown', (e) => { if (e.key !== 't' || e.metaKey || e.ctrlKey || e.altKey || !S.info || e.target.matches('input,select,textarea')) return; e.preventDefault(); tfTap(); });
 function revertSong() { if (!S.tf && !S.dirty) return toast('Nothing to revert.'); if (S.tf) { tfClear(); buildTrack(); draw(); updateHdr(); if (typeof PUSH !== 'undefined') PUSH.leds(); return toast('Back to ' + tfLabel(tfBase())); } if (!S.song) return; /* walkthrough: no browser dialog (the Push can't answer it); press Revert again within 3 s to throw the changes away */
   if (S.revArm && Date.now() - S.revArm < 3000) { S.revArm = 0; S.dirty = false; openSong(S.song, true); return toast('Changes thrown away.'); }

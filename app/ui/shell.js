@@ -350,7 +350,7 @@ function bubbleHtml(h) {  // the strip's parts, laid out as the box: question, c
   if (h === DONE_H) return doneHtml();
   const d = document.createElement('div'); d.innerHTML = h;
   const q = d.querySelector('.rlhq'), ch = d.querySelector('.rlch'), fix = d.querySelector('.rlfix'), go = d.querySelector('.rlgo');
-  return `<div class="bq">${q ? q.innerHTML : ''}</div>${ch ? `<div class="bch">${ch.innerHTML}</div>` : ''}${fix ? `<div class="bfix">${fix.innerHTML}</div>` : ''}<div class="bf">${go ? go.innerHTML : ''}</div>`;
+  return `<div class="bq">${q ? q.innerHTML : ''}${fix ? `<div class="bfix">${fix.innerHTML}</div>` : ''}</div>${ch ? `<div class="bch">${ch.innerHTML}</div>` : ''}<div class="bf">${go ? go.innerHTML : ''}</div>`;
 }
 function bubbleBeat() { if (typeof rlQ !== 'function') return null; const q = rlQ(); if (!q) return null;
   if (q.k === 'play' || q.k === 'drums' || q.k === 'done' || q.kind === 'none') return null;  // the play line shows where these are

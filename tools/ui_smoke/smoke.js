@@ -167,6 +167,18 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
     return { mid, after: { busy: document.body.classList.contains('rlbusy'), txt: b2 && b2.textContent } }; });
   ok('I1 a slow save shows Saving… and dims the question box', sv.skip ? false : sv.mid.txt === 'Saving…' && sv.mid.busy && sv.mid.op < 1, sv);
   ok('I2 it clears once the save is done', sv.skip ? false : !sv.after.busy && sv.after.txt !== 'Saving…', sv.after);
+  // ---- J. Live tempo is a switch on top of the feel; Triplet shows the triplet grid (Andy 2026-12-16 05:41, 05:46)
+  const lv = await p.evaluate(() => { if (!S.song || typeof tfPick !== 'function') return { skip: 1 }; const c = tfCur();
+    tfPick({ ...c, feel: 'slow128' }); tfPick({ ...tfCur(), live: !c.live }); clearTimeout(S.tfT); tfPreview(); stop();
+    const r = { feel: tfCur().feel, live: tfCur().live, was: c.live, trip: S.triplet, lab: tfLabel(tfCur()), grid: gridLabel() }; tfClear(); return r; });
+  ok('J1 Triplet + Live can both be on', !lv.skip && lv.feel === 'slow128' && lv.live === !lv.was, lv);
+  ok('J2 a Triplet feel shows the triplet grid', !lv.skip && lv.trip === true && /T$|Off/.test(lv.grid), lv);
+  // ---- K. The "Not right: …" line shows only while the mouse is on the question (Andy 2026-12-16 05:44)
+  const hasFix = await p.$('#rlhint.bubble .bq .bfix');
+  if (hasFix) { await p.hover('#rlhint.bubble .bf'); const off = await p.$eval('#rlhint.bubble .bfix', (e) => getComputedStyle(e).display);
+    await p.hover('#rlhint.bubble .bq'); const on = await p.$eval('#rlhint.bubble .bfix', (e) => getComputedStyle(e).display);
+    ok('K1 the fix line pops up over the question only', off === 'none' && on === 'block', { off, on }); }
+  else ok('K1 a question with a fix line (none showing)', !!(await p.$('#rlhint.bubble')) && !(await p.$('#rlhint.bubble .bfix')), 'no bubble');
   ok('G3 no page errors', errs.length === 0, errs.slice(0, 5));
   await b.close();
   const bad = results.filter((r) => !r[1]).length;

@@ -131,7 +131,7 @@ async function openSong(rel, keepView, force) {
     const [info, full] = await Promise.all([pre ? Promise.resolve(pre) : api('/api/song?fast=1&rel=' + encodeURIComponent(rel)), decode(rel)]);
     if (S.song !== rel) return;
     S.info = info; S.infoRel = rel; S.full = full; S.stemAudio = {};
-    if (!keepView) S.triplet = (info.mark || {}).meter === '12/8' || (info.mark || {}).meter === '3';  // ADR 0078 item 3: a slow 12/8 opens on the triplet grid (⌘3 back)
+    if (!keepView) { const mk = info.mark || {}, x = trayOf(rel); S.triplet = mk.meter === '12/8' || mk.meter === '3' || ['slow128', 'in3'].includes(mk.feel) || !!(x && ['slow128', 'in3'].includes(x.feel)); }  // Andy 05:46 Dec 16: a Triplet-feel song shows (and snaps to) the triplet grid  // ADR 0078 item 3: a slow 12/8 opens on the triplet grid (⌘3 back)
     pruneAudio([rel, ...info.stems.map((st) => st.rel)]);
     S.warp = info.warp && info.warp.markers ? info.warp.markers.map((m) => [m[0], m[1]]) : null;
     S.sel = 'drop';

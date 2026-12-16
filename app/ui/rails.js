@@ -19,7 +19,7 @@
 // Loaded BEFORE train.js so its keys come first; it hooks the other screens once they have all loaded.
 
 const RL = { qs: [], i: 0, step: null, rel: null, review: null, play: null, sig: null, sigT: 0, chord: null, keyPick: null, setN: 0 };
-const RL_FEELS = [['straight', 'Straight'], ['swung', 'Shuffle'], ['slow128', 'Triplet'], ['live', 'Live tempo']];
+const RL_FEELS = [['straight', 'Straight'], ['swung', 'Shuffle'], ['slow128', 'Triplet']];  // + key 4: the Live tempo switch (Andy 05:41 Dec 16)
 const rlName = (rel) => String(rel || '').split('/').pop().replace(/\.(flac|wav)$/i, '').replace(/ \(ful\)$/, '');
 function railsOn() { return learnActive() && !S.railsOff && tScanned(S.song); }
 function rlSet(k, dflt) { const v = (S.settings || {})[k]; return v == null ? dflt : v === true || v === 'On'; }
@@ -60,7 +60,7 @@ function rlStart(step, at) { if (!railsOn() || !S.song || !S.info) return; rlSto
 const rlQ = () => (RL.review ? RL.review.items[RL.review.i] : RL.qs[RL.i]) || null;
 function rlGo() { const q = rlQ(); if (!q || !railsOn() || S.railsPause) return rlBar(); rlStopChord(); rlSavePos(); rlFocus(q);
   if (q.k === 'count' && !S.click) { RL.clickWas = false; toggleClick(); }
-  if (q.k === 'count' && rlIsLive() && ((S.info && S.info.mark) || {}).feel === 'live' && (!RL.follow || RL.follow.rel !== S.song) && S.warp && S.warp.length < 0.5 * ((S.info.beats || []).length / barLen())) rlFollow(true);  // a song he set to Live tempo opens following the drummer (a guessed Live tempo is tested on the server first: Andy 15:50)
+  if (q.k === 'count' && rlIsLive() && (((S.info && S.info.mark) || {}).live === true || ((S.info && S.info.mark) || {}).feel === 'live') && (!RL.follow || RL.follow.rel !== S.song) && S.warp && S.warp.length < 0.5 * ((S.info.beats || []).length / barLen())) rlFollow(true);  // a song he set to Live tempo opens following the drummer (a guessed Live tempo is tested on the server first: Andy 15:50)
   if (q.k === 'drums') { rlBar(); return setTimeout(() => { if (railsOn() && rlQ() === q && S.tstep === 1 && !S.ttake) tRecTake(); }, 400); }
   if (q.k === 'play') return rlPlayThrough();
   if (q.k === 'done') { stop(); return rlBar(); }
@@ -97,8 +97,8 @@ function rlText(q) { const m = S.info ? M() : {};  // [question, fix line, chips
   if (q.k === 'one') return ['Groove right?', 'Not right: drag its flag, or press 1 on the beat', []];
   if (q.k === 'count') { const c = typeof tfCur === 'function' ? tfCur() : null, bpm = c ? String(tfLabel(c)).split(' · ')[0] : '';
     const fl = c ? (c.feel === 'in3' ? 'slow128' : c.feel) : null, nm = (RL_FEELS.find((f) => f[0] === fl) || [0, FEELS[fl] || fl || ''])[1];
-    return [`${esc(bpm)} BPM, ${esc(nm)}?`, rlIsLive() ? 'Live: the grid follows the drummer, a flag on every bar\'s 1 (dashed = old grid)' : 'Not right: pick a feel (the click changes), or T to tap the beat',
-      [...RL_FEELS.map((f, j) => rlChip(String(j + 1), f[0] === 'live' ? 'Live' : f[1], f[0] === fl)), rlChip('t', 'Tap')]]; }
+    return [`${esc(bpm)} BPM, ${esc(nm)}${c && c.live ? ' + Live' : ''}?`, rlIsLive() ? 'Live: the grid follows the drummer, a flag on every bar\'s 1 (dashed = old grid)' : 'Not right: pick a feel (the click changes), or T to tap the beat',
+      [...RL_FEELS.map((f, j) => rlChip(String(j + 1), f[1], f[0] === fl)), rlChip('4', 'Live', c && c.live), rlChip('t', 'Tap')]]; }
   if (q.k === 'intro') { const ib = introBeat(), on = partsNow().some((p) => Math.abs(p.b) < 0.01 && p.name === 'Intro'), has = ib != null || on;
     return [has ? 'Intro here?' : 'No Intro?', has ? 'Not right: press ` where it starts (near the Groove = on the Groove)' : 'Not right: press ` where the Intro starts', [rlChip('`', 'Intro')]]; }
   if (q.k === 'key') { const o = ((m.key_check || {}).options || []), cur = RL.keyPick != null ? RL.keyPick : S.info.key;
@@ -273,7 +273,7 @@ function rlStraight() { if (isLocked()) return; const f = rlStraightFit(); if (!
   RL.follow = { rel: S.song, old, kind: 'straight' }; S.edit.markers = true; S.dirty = true; RL.stretch = []; draw(); updateHdr();
   toast(`Straight grid from the Groove: ${f.bpm.toFixed(2)} BPM, ${Math.round(f.share * 100)}% of the drum hits on a 16th. Dashed lines = the grid before. Enter keeps it.`, 4000); }
 const rlManyFlags = () => S.warp && S.info && S.warp.length > 0.5 * ((S.info.beats || []).length / barLen());
-const rlIsLive = () => typeof tfCur === 'function' && tfCur().feel === 'live';
+const rlIsLive = () => typeof tfCur === 'function' && !!tfCur().live;
 function rlDrawFollow() { const f = RL.follow; if (!f || f.rel !== S.song || !S.warp) return; const cv = $('#cv'); if (!cv) return; const g = cv.getContext('2d'), Wd = cv.clientWidth, H = cv.clientHeight, bl = barLen();
   const b0 = Math.floor(((S.p0 || 0) - 16) / bl) * bl, b1 = b0 + 2000 * bl; g.save(); g.strokeStyle = 'rgba(255,165,41,.45)'; g.lineWidth = 1; g.setLineDash([3, 4]);
   for (let b = b0; b <= b1; b += bl) { const x = Math.round(beatToX(beatAt(secAt(b, f.old)), Wd)) + .5; if (x < 0) continue; if (x > Wd) break; g.beginPath(); g.moveTo(x, WARP_LANE); g.lineTo(x, H); g.stroke(); }
@@ -368,7 +368,7 @@ addEventListener('keydown', (e) => {
   if (k === 'Escape' && plain && !e.shiftKey) { const cm = $('#ctx'); if (cm && cm.style.display === 'block') return; if (S.selRange || S.sel === 'part' || S.sel === 'rg') return; stop2(); return railsLeave(); }
   if (k === 'Enter' && plain) { stop2(); if (e.repeat) return; return e.shiftKey ? rlBack() : rlYes(); }
   if (!q || !plain) return;
-  if (q.k === 'count' && /^[1-4]$/.test(k) && !e.shiftKey) { stop2(); const f = RL_FEELS[+k - 1]; tfPick({ mult: tfCur().mult, feel: f[0] }); return rlBar(); }
+  if (q.k === 'count' && /^[1-4]$/.test(k) && !e.shiftKey) { stop2(); const c = tfCur(); tfPick(k === '4' ? { ...c, live: !c.live } : { ...c, feel: RL_FEELS[+k - 1][0] }); return rlBar(); }
   if (q.k === 'key' && /^[1-9]$/.test(k) && !e.shiftKey) { stop2(); return rlKeyPick(+k - 1); }
   if (q.k === 'intro' && k === '`') { stop2(); return rlIntroTap(); }
   if (q.k === 'one' && k === '`') { stop2(); return toast('The Intro is asked after the Groove.', 1500); }
@@ -393,12 +393,13 @@ function rlRename(nm) { const q = rlQ(), ps = partsNow(), j = ps.findIndex((p) =
 // ---------- hooks into the other screens (after every screen has loaded and hooked its own) ----------
 function railsInit() {
   // hooks into the other screens (hooks.js; order 40: rails runs after train, process and the frame)
-  onBefore('tfPick', 'rails', 40, () => { RL.feelWas = tfCur().feel; });
-  onAfter('tfPick', 'rails', 40, (r, o) => { const was = RL.feelWas;
-    if (railsOn() && S.song && o && o.feel !== was) { const kind = RL.follow && RL.follow.rel === S.song ? RL.follow.kind : null;
-      if (o.feel === 'live') { if (kind === 'straight') rlUnfollow(); else if (!kind) rlFollow(); }  // back to the drummer-following grid
+  onBefore('tfPick', 'rails', 40, () => { RL.feelWas = tfCur().feel; RL.liveWas = !!tfCur().live; });
+  onAfter('tfPick', 'rails', 40, (r, o) => { if (!railsOn() || !S.song || !o) return; const kind = RL.follow && RL.follow.rel === S.song ? RL.follow.kind : null;
+    if (!!o.live !== RL.liveWas) {  // Andy 05:41 Dec 16: the Live switch moves the grid; the feel only changes the beat's subdivision
+      if (o.live) { if (kind === 'straight') rlUnfollow(); else if (!kind) rlFollow(); }  // back to the drummer-following grid
       else if (kind === 'live') rlUnfollow();
-      else if (!kind && rlManyFlags()) rlStraight(); } });
+      else if (!kind && rlManyFlags()) rlStraight(); }
+    else if (o.feel !== RL.feelWas && !o.live && !kind && rlManyFlags()) rlStraight(); });
   onAfter('trainGo', 'rails', 40, () => { if (railsOn()) { const back = RL.backTo; RL.backTo = null; rlStart(S.tstep || 0, back === 'last' ? 99 : null); } });
   /* the Next lives in the question strip only (Andy 2026-12-15 15:56) */
   // the step's own question would replace the buttons under his mouse
