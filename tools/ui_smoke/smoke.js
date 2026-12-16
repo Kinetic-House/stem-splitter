@@ -190,6 +190,11 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
     const o = document.getElementById('saveov'), mid = o && { txt: o.textContent, pe: getComputedStyle(o).pointerEvents, cover: o.offsetWidth === document.getElementById('wavewrap').offsetWidth };
     await go; return { mid, gone: !document.getElementById('saveov'), wrapped: /withSaving/.test(String(saveSong)) }; });
   ok('M1 saving greys the waveform with what is saving, then clears', so.mid && so.mid.txt === 'Saving this step…' && so.mid.pe !== 'none' && so.mid.cover && so.gone && so.wrapped, so);
+  // ---- O. The Intro can start ON the Groove (Andy 2026-12-16 06:34)
+  const io = await p.evaluate(() => { if (!S.warp || typeof tTake !== 'function') return { skip: 1 }; const keep = JSON.stringify(S.edit.parts || null), ki = [S.edit.intro, S.edit.intro_time];
+    tTake({ k: 'intro', t: secAt(0), exact: true }); const r = { ib: introBeat(), part: partsNow().find((p) => Math.abs(p.b) < 0.01), intro: S.edit.intro, t: S.edit.intro_time, g: secAt(0) };
+    S.edit.parts = JSON.parse(keep); S.edit.intro = ki[0]; S.edit.intro_time = ki[1]; if (S.edit.parts == null) delete S.edit.parts; return r; });
+  ok('O1 the Intro can be set on the Groove', !io.skip && io.ib != null && Math.abs(io.ib) < 0.01 && io.part && io.part.name === 'Intro' && io.intro === 'downbeat', io);
   ok('G3 no page errors', errs.length === 0, errs.slice(0, 5));
   await b.close();
   const bad = results.filter((r) => !r[1]).length;

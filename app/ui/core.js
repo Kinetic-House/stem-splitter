@@ -54,7 +54,7 @@ function showCtx(items, e) { while (items.length && !items[items.length - 1]) it
 function partsNow() { const p = (S.edit && S.edit.parts) || (S.info && S.info.mark && S.info.mark.parts) || []; return p.slice().sort((a, b) => a.b - b.b); }
 // Andy 2026-12-13 18:00 local: no separate Intro marker; the Intro PART's start is the Intro (clip "From: Intro", grid pin,
 // Intro? question). An Intro part before The One sets it; no such part = no Intro.
-function syncIntro(ps) { if (!S.warp) return; const ip = ps.find((p) => p.name === 'Intro' && p.b < -0.01), m = M();
+function syncIntro(ps) { if (!S.warp) return; const ip = ps.find((p) => p.name === 'Intro' && p.b < 0.01), m = M();  // Andy 06:34 Dec 16: an Intro ON the Groove counts (a part that starts on the beat)
   if (ip) { const t = +secAt(ip.b).toFixed(4); if (m.intro_time == null || m.intro === 'none' || m.intro === 'pickup' || Math.abs(+m.intro_time - t) > 0.005) { S.edit.intro = 'downbeat'; S.edit.intro_time = t; } }
   else if (m.intro && m.intro !== 'none' && m.intro !== 'pickup' && m.intro_time != null) { S.edit.intro = 'none'; S.edit.intro_time = null; } }
 /* Andy 21:15: stem icons on each part: lit = that stem starts at this part; click to tick/untick (replaces the Start/End rows) */
