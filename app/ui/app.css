@@ -826,3 +826,6 @@ body.shell #songbar #sbmid{margin:0}
 body.shell #songbar.ubar>#tstat{flex:1 1 0;min-width:max-content}
 /* Andy 07:27 Dec 16: in Learn, volume, metronome, Play/Stop and the bar count look normal (not dimmed); key + tempo stay quiet unless asked */
 body.rails #songbar #sbmid > #lvvol,body.rails #songbar #sbmid > #lvmet,body.rails #songbar #sbmid > #trslot,body.rails #songbar #sbmid > #barctr{opacity:1}
+
+/* Andy 07:51 Dec 16: part name blocks fill their whole width (no dark 1 px gap); the shared part line sits on top */
+#wavewrap>#partsband .pt b{right:0}#partsband .pjoin{z-index:2;pointer-events:none}
