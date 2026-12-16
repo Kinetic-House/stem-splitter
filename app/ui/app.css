@@ -776,3 +776,34 @@ body.shell .hsplit{display:none}
 .rkhd{padding:12px 12px 8px;gap:8px}
 .rkhd .rkt{font-size:var(--fs-label);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--grey-400)}
 .rkseg button{padding:2px 10px!important;font-size:var(--fs-body)}
+
+/* Audit round 2 (Andy 2026-12-16 05:21-05:26 UTC): balance, hierarchy, smoothness */
+/* 1 empty rack pads are a faint flat square; the dashed outline only shows while a part is dragged over the rack */
+.rkpad.off{background:var(--grey-800);border:1px solid transparent}
+body.rkdrag .rkpad.off{background:transparent;border:1px dashed var(--grey-500)}
+/* 2 song bar: name on the left takes the free space, controls in the middle, counts on the right */
+body.shell #songbar .sbside.left{flex:0 1 auto;min-width:0}
+body.shell #songbar .nm{flex:0 1 auto;width:auto;max-width:none}
+body.shell #songbar #sbmid{flex:0 0 auto;margin:0 auto}
+body.shell #songbar.ubar>#tstat{flex:0 0 auto}
+/* 3 volume + metronome live only in the song bar, so nothing in the top bar moves when a song opens */
+#topbar .lvb,#topbar #tlev>.tdiv{display:none}
+/* 3 Learn's smaller list slides instead of jumping */
+#panes{transition:height .18s ease-out}#rptop{transition:height .18s ease-out}
+@media (prefers-reduced-motion:reduce){#panes,#rptop{transition:none}}
+/* 5 Home | Export are tabs (they change the whole panel); pills stay for This song | Default and settings */
+.rptabs{display:flex;align-self:stretch;gap:4px}
+.rptabs button{border:0;background:transparent;color:var(--grey-400);font-weight:600;font-size:var(--fs-body);padding:0 10px;position:relative;cursor:pointer}
+.rptabs button:hover{color:var(--grey-150)}
+.rptabs button.on{color:var(--grey-0)}
+.rptabs button.on::after{content:'';position:absolute;left:10px;right:10px;bottom:6px;height:2px;border-radius:1px;background:var(--needs)}
+/* 6 notes sit top right under the top bar, off the waveform */
+#toast{top:46px;bottom:auto;left:auto;right:12px;transform:none;max-width:420px}
+/* 7 the open song's key keeps its box */
+.lrow.cur .key,.lrow.lsel .key{background:var(--grey-600)}
+/* 9 Scores › Fix songs: the links get their gaps */
+.fixtools{display:flex;flex-wrap:wrap;gap:8px 16px}
+
+/* Andy 06:16 Dec 16: resize a part from either edge of its name block */
+#wavewrap>#partsband .pt>b.edgeL{box-shadow:inset 3px 0 0 var(--grey-0)}
+#wavewrap>#partsband .pt>b.edgeR{box-shadow:inset -3px 0 0 var(--grey-0)}
