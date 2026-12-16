@@ -379,7 +379,6 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 #songbar #histbtn{display:none}
 #songbar #barctr{font:600 12px/1 system-ui;padding:0 4px;background:none;min-width:0}  /* Andy 06:08 Dec 15: plain text like before, in the part colour */
 #songbar #barctr{font:400 14px/1 system-ui;padding:0 6px}  /* Andy 06:09 Dec 15: like the old "4 bars" readout */
-#dragctr{position:fixed;z-index:80;display:none;pointer-events:none;font:400 12px/1 system-ui;padding:3px 6px;border-radius:var(--radius);background:rgba(20,20,20,.88);white-space:nowrap}
 
 /* Andy 06:42 Dec 15: thinner bars/beats ruler */
 #ruler{height:15px}

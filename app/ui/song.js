@@ -186,10 +186,6 @@ const onOne = (b) => { const p = bpos(b); return p < 1e-6 || barLen() - p < 1e-6
 const barNo = (b) => { const n = barIdx(b); return n >= 0 ? n + 1 : n; };
 // Andy 2026-12-16 05:56: the playhead / play-from readout counts from the start of the part it sits in ("3.2" in a part = bar 3, beat 2);
 // outside any part it counts from the Groove (1.1.1), as before
-function partBeat(b) { const ps = partsNow(), labs = partLabels(ps); let i = -1; ps.forEach((p, k) => { if (p.name && p.b <= b + 1e-6) i = k; });
-  // Andy 05:59: just bar.beat ("4.1" = bar 4, beat 1), no part name, no sixteenth
-  if (i < 0) return fmtBeat(b).split('.').slice(0, 2).join('.'); const r = b - ps[i].b, bl = barLen(), bar = Math.floor(r / bl + 1e-9) + 1, beat = Math.floor((r % bl) + 1e-9) + 1;
-  return `${bar}.${beat}`; }
 const fmtBeat = (b) => { const bar = barNo(b), beat = Math.floor(bpos(b) + 1e-9) + 1, s16 = Math.floor((((b % 1) + 1) % 1) * 4) + 1; return `${bar}.${beat}.${s16}`; };
 function buildTrack() {
   $('#track').classList.remove('loading');
@@ -972,27 +968,24 @@ function updateHdr() {
 // Andy 05:49-05:57 Dec 15 (grill): the toolbar shows only what this step needs. Always: lock, name, Confirm (Learn), Play, Stop, key, tempo/feel.
 // Learn · Start adds Tap; Parts/Fills add what's picked; Export adds the file name it will write. A question lights its own tool amber with "?".
 document.addEventListener('contextmenu', (e) => { if (!e.target.closest || !e.target.closest('#songbar .nm')) return; e.preventDefault(); e.stopPropagation(); return $('#histpop') ? $('#histpop').remove() : showHistory(); });  // History moved off the bar (Andy 05:53 Dec 15)
-// Andy 06:03 Dec 15: a big bar counter by Play/Stop. It counts inside the part you're in, in that part's colour ("Chorus 1 3 / 8");
-// a highlight shows its length (part colour inside one part, yellow across several).
+// Andy 22:33-22:43 Dec 16 (grill "Unify the bar and beat counters"): ONE counter, toolbar only (no tag on the line, no mouse tip).
+// Highlight = its length (light blue) · picked part = its length (part colour) · playing = how far since the line, from 0 ·
+// playing a highlight/picked part = "1.2 of 4 bars" (a highlight restarts each loop; past a part's end = plain count) · else nothing.
+function bbText(n, floor) { const bl = barLen(), b = Math.max(0, floor ? Math.floor(n + 1e-6) : Math.round(n)), br = Math.floor(b / bl), bt = b % bl;
+  return bt ? `${br}.${bt}` : String(br); }
 function barCounter() { let el = $('#barctr'); const mid = $('#sbmid'); if (!mid || !S.info) return; if (!el) { el = document.createElement('span'); el.id = 'barctr'; const tr = $('#trslot'); tr ? tr.after(el) : mid.append(el); }
-  const ps = S.warp ? partsNow() : [], labs = partLabels(ps), bl = barLen(), endB = soundBeats() ? soundBeats()[3] : beatAt(S.full.dur);
-  const partOf = (b) => { let i = -1; ps.forEach((p, k) => { if (p.b <= b + 1e-6) i = k; }); return i; };
-  const fmt = (n) => (Math.abs(n - Math.round(n)) < 0.01 ? String(Math.round(n)) : n.toFixed(2).replace(/0$/, ''));
-  let txt = '', col = '#eee', tip = '';
+  const BLUE = '#9fd0e6', bl = barLen(), unit = (s) => `${s} bar${s === '1' ? '' : 's'}`;
   const sr = S.selRange && S.selRange[1] - S.selRange[0] > 0.01 ? S.selRange : null;
-  if (sr) { const a = partOf(sr[0] + 1e-4), z = partOf(sr[1] - 1e-4), n = (sr[1] - sr[0]) / bl; txt = `${fmt(n)} bar${Math.abs(n - 1) < 0.01 ? '' : 's'}`;
-    col = a !== z ? '#ffd400' : a >= 0 && ps[a].name ? PARTC[ps[a].name] || '#eee' : '#eee'; tip = a !== z ? 'The highlight runs across more than one part' : 'Length of the highlight'; }
-  else { const b = S.playing && S.playBeat != null ? S.playBeat : S.cursor; if (b == null) { el.textContent = ''; return; } const i = partOf(b);
-    if (i >= 0) { const p = ps[i], e = i + 1 < ps.length ? ps[i + 1].b : endB, tot = Math.max(1, Math.round((e - p.b) / bl)), n = Math.min(tot, Math.floor((b - p.b) / bl + 1e-6) + 1);
-      txt = `${n}/${tot} bars`; col = p.name ? PARTC[p.name] || '#eee' : '#bbb'; tip = `Bar ${n} of ${tot} in ${labs[i] || 'this blank space'}`; }
-    else { txt = `Bar ${barIdx(b) + 1}`; tip = 'Bar from the Groove'; } }
+  let span = null; // what is picked: [start, end, colour, name]
+  if (sr) span = [sr[0], sr[1], BLUE, 'the highlight'];
+  else { const q = pickedSpan(); if (q) { const p = S.sel === 'part' ? partsNow()[S.selPart] : null; span = [q.a, q.z, p && p.name ? PARTC[p.name] || BLUE : BLUE, q.lab || 'the pick']; } }
+  let txt = '', col = BLUE, tip = '';
+  const pb = S.playing && S.playBeat != null ? S.playBeat : null;
+  if (pb != null) { const len = span ? bbText(span[1] - span[0]) : '';
+    if (span && pb >= span[0] - 1e-6 && pb < span[1] - 1e-6) { txt = `${bbText(pb - span[0], true)} of ${unit(len)}`; col = span[2]; tip = `How far into ${span[3]}`; }
+    else { const from = beatAt(S.playT0 || 0); txt = unit(bbText(pb - from, true)); tip = 'How far it has played since the line'; } }
+  else if (span) { txt = unit(bbText(span[1] - span[0])); col = span[2]; tip = `Length of ${span[3]} (bars.beats)`; }
   if (el._t !== txt + col) { el._t = txt + col; el.textContent = txt; el.style.color = `color-mix(in srgb, ${col} 70%, #fff)`; el.title = tip; } }
-// Andy 06:10 Dec 15: while dragging on the waveform, the same count rides under the mouse
-{ let on = false; const tip = () => { let t = $('#dragctr'); if (!t) { t = document.createElement('div'); t.id = 'dragctr'; document.body.appendChild(t); } return t; };
-  document.addEventListener('pointerdown', (e) => { on = e.button === 0 && !!(e.target.closest && e.target.closest('#cv,#partsband .pedge,#fillband .pt')); }, true);
-  document.addEventListener('pointermove', (e) => { if (!on || !e.buttons) return; const c = $('#barctr'), t = tip(); if (!c || !c.textContent) { t.style.display = 'none'; return; }
-    t.textContent = c.textContent; t.style.color = c.style.color; t.style.left = (e.clientX + 12) + 'px'; t.style.top = (e.clientY + 18) + 'px'; t.style.display = 'block'; }, true);
-  document.addEventListener('pointerup', () => { on = false; const t = $('#dragctr'); if (t) t.style.display = 'none'; }, true); }
 function hdrStep() { const bar = $('#songbar'); if (!bar || !S.song) return;
   const st = S.lfilter === 'answer' ? (typeof S.tstep === 'number' && S.tstep !== 0 ? 'learn' : 'start') : S.lfilter === 'ready' ? 'export' : 'listen';
   bar.dataset.step = st;
@@ -1140,15 +1133,7 @@ function draw() {
     // the real-time playhead is drawn last, full height, in front of everything (below)
     if (S.cursor != null) { const x = Math.round(beatToX(S.cursor, W)); g.fillStyle = '#ffffff'; g.fillRect(x, WARP_LANE, 1, H - WARP_LANE);
       if (!(S.warp || []).some((m, k) => markLabel(k) && Math.abs(beatToX(m[0], W) - x) < 8)) { g.beginPath(); g.moveTo(x - 5, 0); g.lineTo(x + 6, 0); g.lineTo(x + .5, 7); g.closePath(); g.fill(); } }  // no point under a flag (Andy 07:26 Dec 16)  // a point at the top, like Live's play-from marker (Andy 06:54)
-    { // Andy 2026-12-12 07:03: a bar.beat.sixteenth readout on the playhead (the play point when stopped), as in Live
-      const pb = S.playing && S.playBeat != null ? S.playBeat : (S.lastPlayed ?? S.cursor);  /* Andy 01:27 Dec 15: stopped = where it last played */
-      if (pb != null && S.warp) { const x = Math.round(beatToX(pb, W)), txt = partBeat(pb); g.font = '10px ui-monospace, Menlo, monospace';
-        const tw = g.measureText(txt).width + 8; let lx = x + 4 + tw > W ? x - 4 - tw : x + 4;
-        // Andy 06:28 Dec 16: in Learn the readout never sits under the question box: left of it (right of it if the box is on the left)
-        const bx = document.body.classList.contains('rails') && $('#wavewrap>#rlhint.bubble'), cv0 = $('#cv');
-        if (bx && cv0) { const L = bx.offsetLeft - cv0.offsetLeft, R = L + bx.offsetWidth; if (lx + tw > L - 4 && lx < R + 4) lx = L - 4 - tw >= 0 ? L - 4 - tw : R + 4; }
-        g.fillStyle = 'rgba(20,20,20,.85)'; g.beginPath(); g.roundRect(lx, WARP_LANE + 22, tw, 14, 3); g.fill();  /* below the part name tags (they overlapped) */
-        g.fillStyle = S.playing ? '#ffffff' : '#e6e6e6'; g.fillText(txt, lx + 4, WARP_LANE + 32); } }
+    // the bar.beat tag on the line is gone: one counter, in the toolbar (Andy 22:36 Dec 16)
     const farOut = viewFar(W);  // Andy 07:02: zoomed out that far, plain warp tabs hide (Groove / Intro flags stay)
     (S.warp || []).forEach((mk, k) => { const dr = S.drag111 && S.sel === 'w' + k; if (farOut && !markLabel(k) && S.sel !== 'w' + k) return; const x = dr ? beatToX(beatAt(S.drag111.t), W) : beatToX(mk[0], W); if (x < -8 || x > W + 8) return; const on = S.sel === 'w' + k;
       if (dr) { g.fillStyle = '#111'; g.fillRect(Math.round(x), WARP_LANE, 1, H - WARP_LANE); } // ADR 0082 item 2: Groove flag itself moves while dragged
