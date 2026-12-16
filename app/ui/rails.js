@@ -346,6 +346,10 @@ function rlFocus(q) { document.querySelectorAll('#songbar .rlon, #songbar .rlup'
 // UX audit Dec 15: leaving Learn (another left icon, Esc, folding the panel) stops its loop too; only the Parts
 // play-through was stopped, so a question's 2-bar loop kept playing under Folders and Export.
 function rlBody() { const on = railsOn(), was = RL.wasOn; RL.wasOn = on; document.body.classList.toggle('rails', on); if (on !== !!was && typeof applySizes === 'function') { applySizes(); if (typeof draw === 'function' && S.full) requestAnimationFrame(() => draw()); } if (!on) rlHint(null); if (!on && RL.play) rlEndPlay(true); else if (!on && was && S.playing) stop(); }
+// Andy 2026-12-16 05:31: "open it automatically but go to it in the library row": scroll the list to the Learn song once per song.
+// (rowEl draws the row first in folders over 300 songs, which only draw the rows in view)
+function rlShowRow() { if (!railsOn() || !S.song) { RL.rowFor = null; return; } if (RL.rowFor === S.song) return;
+  const row = rowEl(S.song); if (!row) return; RL.rowFor = S.song; row.scrollIntoView({ block: 'center' }); }
 function railsLeave() { rlSavePos(); rlEndPlay(true); rlStopChord(); clearTimeout(RL.sigT); clearTimeout(S.tfT); stop(); const rel = S.song;  // pending loop restarts die too (Night and Morning: the loop kept playing after Esc)
   if (S.dirty && !isLocked() && rel) saveSong(true, false, false, true).catch(() => {});  // keep his answers (a draft, not a Confirm)
   S.railsOff = true; rlBody(); setTimeout(() => { if (!railsOn() && S.playing && S.playL) stop(); }, 0); toast('Left Learn. The Learn tab brings you back to this song and question.', 3000); }
@@ -403,6 +407,8 @@ function railsInit() {
   onFilter('trainRows', 'rails', 40, (r, lib, sub) => (sub === 'todo' || (sub == null && S.tsub !== 'open' && S.tsub !== 'bulk') ? rlOrder(r) : r));
   onBefore('openSong', 'rails', 40, (rel, keepView, force) => {
     if (railsOn() && S.song && rel && rel !== S.song && !force && !(S.railsNavUntil > Date.now())) { toast('Set or Skip this song to move on (Esc leaves Learn).', 2500); return { skip: true }; } });
+  onAfter('renderTray', 'rails', 40, () => rlShowRow());  // the Learn song's library row, also on first entry and in long (drawn-in-view) lists
+  onAfter('openSong', 'rails', 40, () => setTimeout(rlShowRow, 0));
   if (typeof tfPreview === 'function') onAfter('tfPreview', 'rails', 40, () => { if (railsOn() && rlQ() && rlQ().k === 'count') { rlLoop(); rlBar(); } });
   if (typeof tfTap === 'function') onAfter('tfTap', 'rails', 40, () => rlTapCheck());
   onAfter('draw', 'rails', 40, () => { if (railsOn()) { rlWatch(); rlDrawTicks(); rlDrawStretch(); rlDrawFollow(); } });

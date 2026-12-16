@@ -149,6 +149,8 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
     const gone = s.song, sel = `#tray .lrow.cur[data-rel="${gone}"]`;
     const lit = await p.$eval(sel, (e) => +getComputedStyle(e).opacity).catch(() => 0);
     ok('H1 the song being learned is lit in the library', lit === 1, lit);
+    const vis = await p.$eval(sel, (e) => { const r = e.getBoundingClientRect(), b = e.closest('.lbody').getBoundingClientRect(); return r.top >= b.top && r.bottom <= b.bottom; }).catch(() => false);
+    ok('H1b its row is scrolled into view', vis, vis);
     await p.click(sel, { button: 'right', position: { x: 200, y: 8 } }).catch(() => {}); await wait(300);
     const rm = await p.$$eval('#ctx button', (bs) => bs.findIndex((b) => /Remove/.test(b.textContent)));
     ok('H2 right-click offers Remove', rm >= 0, rm);
