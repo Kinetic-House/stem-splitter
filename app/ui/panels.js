@@ -209,12 +209,12 @@ COG.onclick = async () => { S.settingsOpen = !S.settingsOpen; if (S.settingsOpen
 // ---------- resizable panes ----------
 // Andy 14:44 Dec 15: the panels have fixed sizes, no drag handles: the left panel is the same width for Folders and
 // Process, and the top half (left panel + library) keeps 45% of the window (at least 380 px)
-const sizes = { padsW: 360, filesW: 320, libH: 380, libFrac: 0.45 };
+const sizes = { padsW: 360, filesW: 320, libH: 340, libFrac: 0.40 };  // Andy 2026-12-16 v21: library about 40%, waveform 60%
 // Andy 23:56: the library and the waveform keep the same share of the window as it's resized
 function applySizes() { if (sizes.libFrac) sizes.libH = Math.max(110, Math.round(sizes.libFrac * innerHeight));
   // Andy 04:54 Dec 15: the waveform can't grow so tall that the left panel and library get squashed: the top half keeps
   // at least 45% of the window (380 px on small screens), also when the window is resized
-  const minTop = Math.min(innerHeight - 220, Math.max(380, Math.round(innerHeight * 0.45))); if (sizes.libH < minTop) sizes.libH = minTop;
+  const minTop = Math.min(innerHeight - 220, Math.max(300, Math.round(innerHeight * 0.40))); if (sizes.libH < minTop) sizes.libH = minTop;
   // Andy 2026-12-15 15:55 (thread "Grill the app's balance and layout"): while learning, the song list shrinks to about
   // 3 rows and the waveform gets about 70% of the window (the list is locked in Learn anyway)
   if (document.body.classList.contains('rails')) sizes.libH = Math.min(innerHeight - 220, Math.max(250, Math.round(innerHeight * 0.3)));

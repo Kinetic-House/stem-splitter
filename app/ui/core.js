@@ -153,8 +153,8 @@ function lastEdgeDrag(e) { const host = e.currentTarget, ps0 = partsNow().filter
 function partBodyDrag(e) { const el = e.target.closest('.pt'); if (!el || el.classList.contains('blank')) return; const i = +el.dataset.pi, host = e.currentTarget;
   let moved = false, over = null; const hl = (t) => { if (over) over.classList.remove('dropok'); over = t; if (over) over.classList.add('dropok'); };
   const under = (m) => { const b = document.elementsFromPoint(m.clientX, m.clientY).map((t) => t.closest && t.closest('#partsband .pt')).find(Boolean); return b && +b.dataset.pi !== i ? b : null; };
-  const mv = (m) => { if (!moved && Math.abs(m.clientX - e.clientX) < 6) return; if (!moved) { moved = true; host.setPointerCapture(e.pointerId); host.style.cursor = 'grabbing'; } hl(under(m)); };
-  const up = (m) => { host.removeEventListener('pointermove', mv); host.removeEventListener('pointerup', up); host.style.cursor = ''; if (!moved) return; S.ptDragAt = Date.now(); const t = under(m); hl(null);
+  const mv = (m) => { if (!moved && Math.abs(m.clientX - e.clientX) < 6) return; if (!moved) { moved = true; host.setPointerCapture(e.pointerId); host.style.cursor = 'grabbing'; } if (typeof rkDragHover === 'function' && rkDragHover(m)) return hl(null); hl(under(m)); };  // Andy 2026-12-16: or onto a Song rack pad
+  const up = (m) => { host.removeEventListener('pointermove', mv); host.removeEventListener('pointerup', up); host.style.cursor = ''; if (!moved) return; S.ptDragAt = Date.now(); if (typeof rkDropAt === 'function' && rkDropAt(m, partLabels(partsNow())[i])) return hl(null); const t = under(m); hl(null);
     if (!t) return; const j = +t.dataset.pi, ps = partsNow(), nm = ps[i].name, was = ps[j].name, copy = m.altKey; if (nm === was) return;
     partUndo(); if (setParts(ps.map((p, k) => (k === j ? { ...p, name: nm, by: 'andy' } : k === i && !copy ? { ...p, name: was, by: 'andy' } : p))) === false) return;
     S.sel = 'part'; S.selPart = j; S.cursor = ps[j].b; draw(); updateHdr();

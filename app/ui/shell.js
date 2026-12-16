@@ -12,8 +12,17 @@
 // - Learn: every song, the waveform, and the question in a bubble that points at what it asks about.
 // - Export: a batch built by dragging songs from the list (only while Export is open); it empties as songs go out.
 // The old left panel's code still runs hidden: Export's settings and the scoreboard are its panels, moved in here.
+// Andy 2026-12-16 04:34 (thread "Export each song as a Drum Rack", mockup export-panel-v21, "ok build this"):
+// - No tabs in the top bar: just the path and search. Volume and metronome sit in the song bar, left of play/stop.
+// - A right panel (420 px, full height) has a Home | Export toggle and an orange button: a lightbulb on Home (starts
+//   Learn; lit while learning) and Export on Export (writes the batch's racks). Its top half (level with the
+//   library/waveform split): Home = the folder tree with counts, Change folder…, Rescan drive, problems; Export = the
+//   drop zone tray + Settings ▾ + Export N racks. Its bottom half: the open song's rack (rack.js).
+// - The waveform is always the bottom of the window; picking a song in the list opens it there in every mode.
+// S.tab is still the mode ('home' | 'export' | 'learn'); S.panel is which half of the toggle is showing.
 const TABS = [['home', 'Home'], ['learn', 'Learn'], ['export', 'Export']];
-S.tab = ['home', 'learn', 'export'].includes(localStorage.getItem('stemapp.tab')) ? localStorage.getItem('stemapp.tab') : 'learn';
+S.panel = localStorage.getItem('stemapp.panel') === 'export' ? 'export' : 'home';
+S.tab = ['home', 'learn', 'export'].includes(localStorage.getItem('stemapp.tab')) ? localStorage.getItem('stemapp.tab') : 'home';  // Andy v21: the app opens on Home; the lightbulb starts Learn
 S.batch = (() => { try { return JSON.parse(localStorage.getItem('stemapp.batch') || '[]'); } catch (x) { return []; } })();
 S.batchAll = localStorage.getItem('stemapp.batchAll') === '1';
 const homeRel = () => ((S.watch || {}).home || '');
@@ -29,6 +38,8 @@ const ICON = {
   met: '<svg width="14" height="16" viewBox="0 0 14 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 1.5h5L13 15H1z"/><path d="M7 11l4-7" stroke-linecap="round"/></svg>',
   play: '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5v11l9.5-5.5z" fill="currentColor"/></svg>',
   stop: '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="2.5" y="2.5" width="9" height="9" fill="currentColor"/></svg>',
+  bulb: '<svg width="16" height="18" viewBox="0 0 16 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.2 12.2C3.4 11 2.3 9.1 2.3 7a5.7 5.7 0 0 1 11.4 0c0 2.1-1.1 4-2.9 5.2V14H5.2z"/><path d="M5.6 16.6h4.8"/></svg>',
+  exp: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 10V1.8M4.8 5 8 1.8 11.2 5"/><path d="M2.5 9v4.7h11V9"/></svg>',
   eye: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M1 8s2.5-5 7-5 7 5 7 5-2.5 5-7 5-7-5-7-5z"/><circle cx="8" cy="8" r="2.2"/></svg>',
 };
 
@@ -37,10 +48,15 @@ function shellInit() {
   document.body.classList.add('shell');
   const main = document.querySelector('main');
   const tb = document.createElement('div'); tb.id = 'topbar';
-  tb.innerHTML = `<div id="tleft"></div><div id="ttabs" role="tablist" aria-label="Steps">${TABS.map(([k, l]) => `<button class="ttab" data-tab="${k}" role="tab" aria-selected="false"><span class="ttl">${l}</span><b class="tbad"></b><i class="tpl" aria-hidden="true"><i></i></i></button>`).join('')}</div>
+  tb.innerHTML = `<div id="tleft"></div>
     <div id="tlev"><span id="tright"></span><i class="tdiv" aria-hidden="true"></i><span class="lvb" id="lvvol"><button class="tb" id="volbtn" aria-label="Volume: click to mute" title="Volume (click: mute)">${ICON.vol}</button><span class="lvpop"><b class="lvv"></b><input type="range" min="0" max="100" orient="vertical" data-shlv="pvVol" aria-label="Volume"></span></span>
     <span class="lvb" id="lvmet"><button class="tb" id="metbtn" aria-label="Metronome on or off (K)" aria-pressed="false" title="Metronome (K)">${ICON.met}</button><span class="lvpop"><b class="lvv"></b><input type="range" min="0" max="100" orient="vertical" data-shlv="pvClick" aria-label="Metronome level"></span></span></div>`;
-  main.parentElement.insertBefore(tb, main);
+  // the frame: [top bar + list + waveform] | right panel (Andy v21)
+  const frame = document.createElement('div'); frame.id = 'frame'; const lcol = document.createElement('div'); lcol.id = 'lcol';
+  main.parentElement.insertBefore(frame, main); lcol.append(tb, main);
+  const rp = document.createElement('aside'); rp.id = 'rpanel'; rp.setAttribute('aria-label', 'Home, Export and the song rack');
+  rp.innerHTML = `<div id="rphd"><span class="seg" role="tablist"><button data-rp="home" role="tab">Home</button><button data-rp="export" role="tab">Export</button></span><span style="flex:1"></span><button id="rpgo" class="go"></button></div><div id="rptop"></div><div id="rpbot"></div>`;
+  frame.append(lcol, rp);
   // the path heads the song list (it was moved into the left panel)
   const cr = $('#crumbs'), tl = tb.querySelector('#tleft'); if (cr && tl) tl.append(cr);  // Andy 22:22 Dec 15: one top bar, the path on its left
   // the bottom: one bar, then the tab's panel (Learn shows the waveform instead)
@@ -49,34 +65,40 @@ function shellInit() {
   const st = document.createElement('span'); st.id = 'tstat'; S.tstatEl = st;
   // levels: one value each, shared with the song and the list preview
   for (const inp of tb.querySelectorAll('[data-shlv]')) { inp.value = S[inp.dataset.shlv]; inp.addEventListener('input', () => lvSet(inp.dataset.shlv, +inp.value)); }
-  lvShow();
-  tb.addEventListener('click', topClick);
-  bp.addEventListener('click', panelClick);
-  bp.addEventListener('dragover', (e) => { if (S.tab === 'export' && e.target.closest('#xbatch')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; const z = e.target.closest('#xbatch'); z.classList.add('over'); } });
-  bp.addEventListener('dragleave', (e) => { const z = e.target.closest && e.target.closest('#xbatch'); if (z && !z.contains(e.relatedTarget)) z.classList.remove('over'); });
-  bp.addEventListener('drop', batchDrop);
+  lvShow(); S.lvEls = [$('#lvvol'), $('#lvmet')];
+  document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#volbtn,#metbtn')) topClick(e); });  // they live in the song bar now
+  bp.addEventListener('click', panelClick); rp.addEventListener('click', panelClick); rp.addEventListener('change', rpChange);
+  rp.addEventListener('dragover', (e) => { if (S.panel === 'export' && e.target.closest('#xbatch,#rptop')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; const z = $('#xbatch'); if (z) z.classList.add('over'); } });
+  rp.addEventListener('dragleave', (e) => { const z = $('#xbatch'); if (z && !$('#rptop').contains(e.relatedTarget)) z.classList.remove('over'); });
+  rp.addEventListener('drop', batchDrop);
   batchLoad(); addEventListener('focus', batchLoad);
-  bp.addEventListener('dblclick', (e) => { const r = e.target.closest('[data-brel]'); if (r) openInLearn(r.dataset.brel); });
+  rp.addEventListener('dblclick', (e) => { const r = e.target.closest('[data-brel]'); if (r) openInLearn(r.dataset.brel); });
+  // the panel's top half ends level with the library/waveform split
+  if (window.ResizeObserver) new ResizeObserver(rpFit).observe($('#lib')); addEventListener('resize', () => setTimeout(rpFit, 70));
   wrapHooks();
+  if (S.tab !== 'learn') S.tab = S.panel;
   setTab(S.tab, true);
 }
+function rpFit() { const lib = $('#lib'), tb = $('#topbar'), hd = $('#rphd'), top = $('#rptop'); if (!lib || !tb || !hd || !top) return;
+  hd.style.height = tb.offsetHeight + 'px'; top.style.height = Math.max(120, lib.offsetHeight) + 'px'; if (typeof rkFit === 'function') rkFit(); }
 function wrapHooks() {
   // hooks into the other screens (hooks.js; the frame is order 30: after train and process, before rails)
   // Home lists only the finished songs (Andy 17:44: "home is where user can listen to everything that is confirmed")
-  onFilter('libShown', 'shell', 30, (r) => (S.tab === 'home' ? r.filter((d) => isFinished(d.rel)) : r));
+  // (Andy v21: Home lists the whole folder; picking a song opens it in the waveform below)
   onBefore('renderTray', 'shell', 30, () => { viewSync(); });
   onAfter('renderTray', 'shell', 30, () => { batchTidy(); shellRender();
-    if (S.tab === 'home') { const em = tray.querySelector('.lbody .empty'); if (em && !S.libLoading && !(S.lq || '').trim()) em.textContent = 'No finished songs yet. Songs land here once set in Learn.'; }
     // Learn always has a song open (its list is locked while learning): the first one to learn, once the list is in
     if (S.tab === 'learn' && !S.song && !S.libLoading && (S.lib || []).length && S.autoOpenFor !== S.folder) { S.autoOpenFor = S.folder; const first = S.stepTop || (typeof trainNextAfter === 'function' && trainNextAfter(null)) || listRels().find((r) => stepKeyOf(r) === 'answer'); if (first) setTimeout(() => { if (!S.song) { setLibSel(first); openSong(first, false, true); } }, 0); } });
   onAfter('renderTree', 'shell', 30, () => crumbsHome());
-  onAfter('buildTrack', 'shell', 30, () => { songBarShape(); if (S.tab === 'learn') setTimeout(() => { if (!$('#rlhint') && typeof rlHint === 'function') rlHint(null); }, 300); });  // a rebuilt waveform takes the done note with it
+  onAfter('buildTrack', 'shell', 30, () => { songBarShape(); lvIntoSongbar(); if (typeof rkLoad === 'function') rkLoad(); if (S.tab === 'learn') setTimeout(() => { if (!$('#rlhint') && typeof rlHint === 'function') rlHint(null); }, 300); });  // a rebuilt waveform takes the done note with it
   onAfter('updateHdr', 'shell', 30, () => placeStat());
   onAfter('draw', 'shell', 30, () => { if (S.info) bubblePlace(); });
-  // picking a row in Home/Export doesn't load the song into Learn's waveform (only a double-click opens it there)
-  onBefore('libLoad', 'shell', 30, () => (S.tab !== 'learn' ? { skip: true } : null));
   // Esc in Learn used to fold over to the Folders panel: now it goes Home
-  onAfter('railsLeave', 'shell', 30, () => { if (S.tab === 'learn') setTimeout(() => setTab('home'), 0); });
+  onAfter('railsLeave', 'shell', 30, () => { if (S.tab === 'learn') setTimeout(() => setTab(S.panel), 0); });
+  // the song rack follows the open song and its parts
+  onAfter('closeSong', 'shell', 30, () => { if (typeof rkLoad === 'function') setTimeout(() => rkLoad(), 0); });
+  onAfter('setParts', 'shell', 30, () => { if (typeof rkRender === 'function') rkRender(); });
+  onAfter('saveSong', 'shell', 30, () => { if (typeof rkRender === 'function') setTimeout(rkRender, 0); });
   onAfter('procRender', 'shell', 30, () => { if (S.scores && !S.lhist) shellRender(true); else procIntoPanel(); });
   // the old status line along the bottom shows only while a scan or export runs (or stopped with an error); Log and
   // Undo rename moved into Home's Problems and the Export batch (Andy 18:45)
@@ -91,20 +113,17 @@ function wrapHooks() {
   onBefore('xpRels', 'shell', 30, () => ({ skip: true, value: batchGoing() }));
   // K and the metronome button stay in step
   if (typeof showClick === 'function') onAfter('showClick', 'shell', 30, () => lvShow());
-  // a row double-click in Home or Export opens the song in Learn (Andy 17:44); a single click there only picks the row
-  tray.addEventListener('click', (e) => { if (S.tab === 'learn') return; const row = e.target.closest('.lrow[data-rel]'); if (!row || e.target.closest('button,[data-pv],input,.pvc')) return;
-    if (e.shiftKey || e.metaKey || e.ctrlKey) return; e.stopImmediatePropagation(); e.preventDefault(); setLibSel(row.dataset.rel); shellRender(true); }, true);
-  tray.addEventListener('dblclick', (e) => { if (S.tab === 'learn') return; const row = e.target.closest('.lrow[data-rel]'); if (!row) return; e.stopImmediatePropagation(); openInLearn(row.dataset.rel); }, true);
-  // Enter on a picked row in Home/Export does the same as a double-click
-  tray.addEventListener('keydown', (e) => { if (S.tab === 'learn' || e.key !== 'Enter' || !S.libRel) return; e.preventDefault(); e.stopImmediatePropagation(); openInLearn(S.libRel); }, true);
   // dragging songs into the Export batch (only while Export is open: Andy 17:05)
-  tray.addEventListener('mousedown', (e) => { const row = e.target.closest('.lrow[data-rel]'); if (row && S.tab === 'export') row.draggable = true; }, true);
+  tray.addEventListener('mousedown', (e) => { const row = e.target.closest('.lrow[data-rel]'); if (row && S.tab === 'export') row.draggable = true; }, true);  // (Export open in the right panel)
   tray.addEventListener('dragstart', (e) => { const row = e.target.closest && e.target.closest('.lrow[data-rel]'); if (!row || S.tab !== 'export') return;
     const tk = S.ticked || new Set(), rels = tk.has(row.dataset.rel) ? listRels().filter((r) => tk.has(r)) : [row.dataset.rel];
     e.dataTransfer.setData('text/plain', JSON.stringify({ batch: rels })); e.dataTransfer.effectAllowed = 'copy';
     const z = $('#xbatch'); if (z) z.classList.add('ready'); });
   tray.addEventListener('dragend', () => { const z = $('#xbatch'); if (z) z.classList.remove('ready', 'over'); });
 }
+// the volume and metronome buttons sit in the song bar, just left of play/stop (Andy v21)
+function lvIntoSongbar() { if (!S.lvEls) S.lvEls = [$('#lvvol'), $('#lvmet')];  // kept by reference: a rebuilt song bar would drop them
+  const tr = $('#trslot'), [v, m] = S.lvEls; if (!tr || !v || !m) return; tr.before(v, m); lvShow(); }
 function shellHint(h) { let el = $('#rlhint'); const ww = $('#wavewrap');
   if (!h && ww && S.tab === 'learn' && learnAllDone()) h = DONE_H;  // nothing left to learn here: say so (Andy 18:45)
   if (!h || !ww || S.tab !== 'learn') { if (el) el.remove(); for (const id of ['#rlflash']) { const x = $(id); if (x) x.remove(); } return; }
@@ -112,8 +131,9 @@ function shellHint(h) { let el = $('#rlhint'); const ww = $('#wavewrap');
   if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = bubbleHtml(h); } bubblePlace(); }
 function setTab(k, init) {
   const prev = S.tab; S.tab = k; localStorage.setItem('stemapp.tab', k); document.body.dataset.tab = k;
+  if (k !== 'learn') { S.panel = k; localStorage.setItem('stemapp.panel', k); }
   // leaving a panel stops a song that can't play in the next one (Andy 17:07: only songs in each panel can play)
-  if (!init && prev !== k) { if (S.playing && typeof stop === 'function') stop(); if (S.pv && !(k === 'home' ? isFinished(S.pv.rel) : k === 'export' ? S.batch.includes(S.pv.rel) : true)) pvStop(); S.scores = false; }
+  if (!init && prev !== k) { if (S.playing && typeof stop === 'function' && (prev === 'learn' || k === 'learn')) stop(); S.scores = false; }
   viewList(TAB_LIST[k][0], TAB_LIST[k][1]);
   if (k !== 'learn' && typeof rlHint === 'function') rlHint(null);
   renderTray(); procRender(true);
@@ -131,7 +151,6 @@ function openInLearn(rel) {
   go(); Promise.resolve(openSong(rel, false, true)).then(() => { if (S.song === rel) go(); });
 }
 function topClick(e) {
-  const t = e.target.closest('.ttab'); if (t) return setTab(t.dataset.tab);
   if (e.target.closest('#volbtn')) { if (S.pvVol > 0) { S.volBefore = S.pvVol; lvSet('pvVol', 0); } else lvSet('pvVol', S.volBefore || 80); return; }
   if (e.target.closest('#metbtn')) { const cb = $('#clickbtn'); if (cb && S.info) cb.click(); else { S.click = !S.click; if (typeof showClick === 'function') showClick(); } lvShow(); }
 }
@@ -143,9 +162,9 @@ function lvSet(k, v) {
   lvShow();
 }
 function lvShow() { const tb = $('#topbar'); if (!tb) return;
-  for (const inp of tb.querySelectorAll('[data-shlv]')) { const v = S[inp.dataset.shlv]; if (+inp.value !== v) inp.value = v; inp.closest('.lvpop').querySelector('.lvv').textContent = v; }
-  const vb = $('#volbtn'); if (vb) { const m = !S.pvVol; vb.innerHTML = m ? ICON.mute : ICON.vol; vb.classList.toggle('off', m); vb.title = m ? 'Muted (click: sound back on)' : `Volume ${S.pvVol} (click: mute)`; }
-  const mb = $('#metbtn'); if (mb) { mb.classList.toggle('on', !!S.click); mb.setAttribute('aria-pressed', String(!!S.click)); mb.title = `Metronome ${S.click ? 'on' : 'off'} (K) · level ${S.pvClick}`; } }
+  for (const inp of (S.lvEls ? S.lvEls.flatMap((x) => [...x.querySelectorAll('[data-shlv]')]) : document.querySelectorAll('[data-shlv]'))) { const v = S[inp.dataset.shlv]; if (+inp.value !== v) inp.value = v; inp.closest('.lvpop').querySelector('.lvv').textContent = v; }
+  const vb = S.lvEls ? S.lvEls[0].querySelector('#volbtn') : $('#volbtn'); if (vb) { const m = !S.pvVol; vb.innerHTML = m ? ICON.mute : ICON.vol; vb.classList.toggle('off', m); vb.title = m ? 'Muted (click: sound back on)' : `Volume ${S.pvVol} (click: mute)`; }
+  const mb = S.lvEls ? S.lvEls[1].querySelector('#metbtn') : $('#metbtn'); if (mb) { mb.classList.toggle('on', !!S.click); mb.setAttribute('aria-pressed', String(!!S.click)); mb.title = `Metronome ${S.click ? 'on' : 'off'} (K) · level ${S.pvClick}`; } }
 
 // ---------- the path, from the watched folder down ----------
 function crumbsHome() {
@@ -171,46 +190,36 @@ function songBarShape() {
 }
 function placeStat() { const el = S.tstatEl; if (!el) return; const host = S.tab === 'learn' ? $('#songbar') : $('#ubar'); if (host && el.parentElement !== host) host.append(el); }
 function counts() { const c = statusCounts(); return { n: c.n, fin: c.finished, scanned: c.scanned, wait: c.waiting, now: c.running, prob: c.problems, ex: c.exported }; }
-function statHtml() {
-  const run = S.job && S.job.running, c = counts();
-  if (S.tab === 'home') { const n = startRels().length;
-    return `<span><b>${c.fin.toLocaleString()}</b> of ${c.n.toLocaleString()} set</span><span>${c.scanned.toLocaleString()} of ${c.n.toLocaleString()} scanned</span>${c.prob ? `<span class="bad">${c.prob} problem${c.prob === 1 ? '' : 's'}</span>` : ''}`
-      + (run ? '<button class="tb go" data-sh="pause" title="Pause the scan; Carry on scan picks it up later">Pause scan</button>' : n ? `<button class="tb go" data-sh="scan" title="Asks a few setup questions, then listens to every waiting song here">${c.scanned ? 'Carry on scan' : 'Start scan'} (${n})</button>` : ''); }
-  if (S.tab === 'learn') { const L = typeof learnCounts === 'function' ? learnCounts() : { done: 0 }, pc = (i) => { const [r, o] = typeof pSure === 'function' ? pSure(i) : [0, 0]; return o ? Math.round(100 * r / o) : null; }, col = (p) => (p == null ? '' : p >= 80 ? 'ok' : 'need');
-    const s = pc(0), p = pc(2);
-    return `<span><b>${L.done}</b> set</span>${s != null ? `<span>Start <b class="${col(s)}">${s}%</b></span>` : ''}${p != null ? `<span>Parts <b class="${col(p)}">${p}%</b></span>` : ''}<button class="tb ${S.scores ? 'on' : ''}" data-sh="scores" title="What the app has learned: its scores over time, lessons and the songs you taught">Scores ▸</button>`; }
-  const b = batchView(), go = batchGoing().length, unc = b.filter((x) => x.st === 'unchecked').length;
-  return `<span><b>${b.length}</b> in the batch</span>${unc ? `<span class="mut">${unc} not set</span>` : ''}<button class="tb go" data-sh="export" ${run || !go ? 'disabled' : ''} title="Writes the batch out for Live with the settings beside it">Export ${go} song${go === 1 ? '' : 's'}</button>`;
+function statHtml() {  // the song bar's right end, in every mode: songs set here, the learner's scores, Scores ▸
+  const L = typeof learnCounts === 'function' ? learnCounts() : { done: 0 }, pc = (i) => { const [r, o] = typeof pSure === 'function' ? pSure(i) : [0, 0]; return o ? Math.round(100 * r / o) : null; }, col = (p) => (p == null ? '' : p >= 80 ? 'ok' : 'need');
+  const s = pc(0), p = pc(2);
+  return `<span><b>${L.done}</b> set</span>${s != null ? `<span>Start <b class="${col(s)}">${s}%</b></span>` : ''}${p != null ? `<span>Parts <b class="${col(p)}">${p}%</b></span>` : ''}<button class="tb ${S.scores ? 'on' : ''}" data-sh="scores" title="What the app has learned: its scores over time, lessons and the songs you taught">Scores ▸</button>`;
 }
-function ubarHtml() {  // Home / Export: the picked song
-  const rel = (S.pv && S.pv.rel) || S.ubarRel || null, d = rel && (S.lib || []).find((x) => x.rel === rel), x = rel && trayOf(rel);
-  const lock = rel && d && d.locked ? '<span class="settag on" title="Set: finished in Learn">✓ Set</span>' : '';
-  const feel = x && x.feel ? (FEELS[x.feel] || x.feel) : '';
-  return `<span class="sbside left">${lock}<span class="nm">${rel ? esc(shortName(rel)) : `<span class="mut">${S.tab === 'home' ? 'Pick a finished song to listen' : 'Pick a song in the batch to listen'}</span>`}</span></span>
-    <span id="umid"><button class="tp ${S.pv ? 'on' : ''}" data-sh="play" aria-label="Play" title="Play (Space)" ${rel ? '' : 'disabled'}>${ICON.play}</button><button class="tp" data-sh="stop" aria-label="Stop" title="Stop (Space)" ${S.pv ? '' : 'disabled'}>${ICON.stop}</button>${d && d.key ? `<span class="tb q">${esc(d.key)}</span>` : ''}${d && d.bpm ? `<span class="tb q">${esc(String(Math.round(+d.bpm * 10) / 10))}${feel ? ' · ' + esc(feel) : ''}</span>` : ''}</span>`;
-}
+function placeStat() { const el = S.tstatEl; if (!el) return; const host = $('#songbar'); if (host && el.parentElement !== host) host.append(el); }
+function counts() { const c = statusCounts(); return { n: c.n, fin: c.finished, scanned: c.scanned, wait: c.waiting, now: c.running, prob: c.problems, ex: c.exported }; }
 function shellRender(force) {
   if (!$('#topbar')) return; if (S.scores && !S.lhist) S.scores = false;  // ‹ Learn in the scoreboard goes back to the waveform
-  document.body.classList.toggle('scores', S.tab === 'learn' && !!S.scores);
-  // the picked row is the bar's song in Home/Export, if it can play there
-  if (S.tab === 'home') S.ubarRel = S.libRel && isFinished(S.libRel) ? S.libRel : null;
-  else if (S.tab === 'export') { if (!S.batch.includes(S.ubarRel)) S.ubarRel = null; }
-  // tabs: progress line + Home's red count
-  const c = counts(), L = typeof learnCounts === 'function' ? learnCounts() : { done: 0, open: 0, sure: 0, fresh: 0 };
-  const prog = { home: c.n ? c.fin / c.n : 0, learn: c.n ? L.done / Math.max(1, L.done + L.open + L.sure + L.fresh) : 0, export: (c.ex + exportRels().length) ? c.ex / (c.ex + exportRels().length) : 0 };
-  for (const b of document.querySelectorAll('#ttabs .ttab')) { const k = b.dataset.tab, on = k === S.tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on));
-    b.querySelector('.tpl i').style.width = Math.round(100 * prog[k]) + '%'; b.querySelector('.tpl i').style.background = prog[k] >= 1 ? 'var(--ring-done)' : 'var(--needs)';
-    const bad = b.querySelector('.tbad'), n = k === 'home' ? c.prob : 0; bad.textContent = n || ''; bad.title = n ? `${n} problem${n === 1 ? '' : 's'}` : ''; }
-  // status
+  document.body.classList.toggle('scores', !!S.scores);
   const sh = statHtml(); if (S.tstatEl.innerHTML !== sh) S.tstatEl.innerHTML = sh; placeStat();
-  if (S.tab === 'learn' && !S.scores && !S.song) { const em = $('#track > .empty'); if (em) { const dn = learnAllDone(), h = dn ? `<div id="ldone">${doneHtml()}</div>` : 'Click a song to see its waveform.'; if (em.dataset.h !== h) { em.dataset.h = h; em.innerHTML = h; } } }
-  if (S.tab === 'learn' && !S.scores) { const hn = $('#rlhint'); if ((!hn || hn.dataset.h === DONE_H) && typeof rlHint === 'function') rlHint(null); return; }
-  const ub = $('#ubar'); if (S.tab !== 'learn') { const uh = ubarHtml(); if (ub.dataset.h !== uh) { ub.dataset.h = uh; [...ub.childNodes].forEach((n) => { if (n !== S.tstatEl) n.remove(); }); ub.insertAdjacentHTML('afterbegin', uh); } placeStat(); }
-  const body = S.tab === 'home' ? homeHtml() : S.tab === 'export' ? exportHtml() : scoresHtml();
-  const bb = $('#bbody'); if (!force && bb.dataset.h === body) return procIntoPanel(); bb.dataset.h = body;
-  const hold = procHold(); bb.innerHTML = body; procIntoPanel(hold);
+  if (!S.scores && !S.song) { const em = $('#track > .empty'); if (em) { const dn = S.tab === 'learn' && learnAllDone(), h = dn ? `<div id="ldone">${doneHtml()}</div>` : 'Click a song to see its waveform.'; if (em.dataset.h !== h) { em.dataset.h = h; em.innerHTML = h; } } }
+  if (S.tab === 'learn' && !S.scores) { const hn = $('#rlhint'); if ((!hn || hn.dataset.h === DONE_H) && typeof rlHint === 'function') rlHint(null); }
+  rpRender(force);
+  if (S.scores) { const body = scoresHtml(), bb = $('#bbody'); if (force || bb.dataset.h !== body) { bb.dataset.h = body; procHold(); bb.innerHTML = body; } procIntoPanel(); }
 }
-// #proc (Export settings, scoreboard: process.js) is moved between its hidden holder and the bottom panel's slot
+// the right panel's header and top half (the bottom half is the song rack: rack.js)
+function rpRender(force) {
+  const rp = $('#rpanel'); if (!rp) return; const run = S.job && S.job.running, learn = S.tab === 'learn';
+  for (const b of rp.querySelectorAll('[data-rp]')) { const on = b.dataset.rp === S.panel; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
+  const go = $('#rpgo');
+  if (S.panel === 'home') { go.innerHTML = ICON.bulb; go.dataset.sh = learn ? 'learnoff' : 'learn'; go.classList.toggle('lit', learn); go.disabled = false; go.setAttribute('aria-pressed', String(learn));
+    go.title = learn ? 'Learning: click to stop (Esc)' : 'Learn: the app asks about the songs it isn\'t sure of, one question at a time'; go.setAttribute('aria-label', learn ? 'Stop learning' : 'Learn'); }
+  else { const n = batchGoing().length; go.innerHTML = ICON.exp; go.dataset.sh = 'export'; go.classList.remove('lit'); go.removeAttribute('aria-pressed'); go.disabled = !n || run || !!S.rkBusy;
+    go.title = n ? `Export ${n} rack${n === 1 ? '' : 's'} into the export folder` : 'Drop set songs in the tray first'; go.setAttribute('aria-label', 'Export racks'); }
+  const top = $('#rptop'), body = S.panel === 'home' ? homeHtml() : exportHtml();
+  if (!force && top.dataset.h === body) return; if (top.contains(document.activeElement) && document.activeElement.matches('input')) return;  // not while he types a setting
+  top.dataset.h = body; top.innerHTML = body;
+}
+// #proc (the scoreboard: process.js) is moved between its hidden holder and the scores panel's slot
 function procHold() { const pr = $('#proc'); if (pr) parkEl(pr); return pr; }
 function procIntoPanel() { const pr = $('#proc'), slot = $('#bbody .procslot'); if (pr && slot && pr.parentElement !== slot) slot.append(pr); }
 
@@ -221,26 +230,24 @@ function folderBars(rel) {  // [songs, listened, learned, exported] under a fold
   const f = (S.tree || []).find((t) => t.rel === rel), all = Math.max(n, f ? (S.fstats && S.fstats[rel] ? S.fstats[rel].n : 0) : 0);
   return [all || n, sc, le, ex]; }
 function stepBar3([n, sc, le, ex]) { const seg = (v, t) => `<i class="${n && v >= n ? 'full' : v ? 'part' : ''}" title="${t}: ${v.toLocaleString()} of ${n.toLocaleString()}"></i>`; return `<span class="sb3">${seg(sc, 'Listened')}${seg(le, 'Learned')}${seg(ex, 'Exported')}</span>`; }
-function homeHtml() {
+function homeHtml() {  // Andy v21: the folder tree with song counts and how many are set; problems behind their count
   if (typeof folderStats === 'function') folderStats();
   const home = homeRel(), cur = S.folder || '', homeName = home ? home.split('/').pop() : (S.rootName || '').split('/').pop() || 'Music Stems';
-  const kids = (S.tree || []).filter((f) => f.rel !== cur && (cur ? f.rel.startsWith(cur + '/') : f.rel) && !f.rel.slice(cur ? cur.length + 1 : 0).includes('/'));
-  const curName = cur ? cur.split('/').pop() : homeName;
-  const col1 = `<div class="hwatch"><span class="mut">${ICON.eye}</span><span class="mut">Watching</span><b title="${esc(home || homeName)}">${esc(homeName)}</b><span style="flex:1"></span><button class="tb" data-sh="pick" title="Pick the folder the app watches, with the Mac's folder picker">Change folder…</button></div>
-    <div class="hnote">New songs here are scanned by themselves. <button class="tlink" data-sh="rescan" title="Look for new or renamed folders and songs on the drive">Rescan drive</button></div>
-    <div class="ch"><span>${esc(curName)} folders</span><span>songs</span></div>
-    ${kids.length ? kids.map((f) => { const b = folderBars(f.rel); return `<button class="hfrow" data-open="${esc(f.rel)}" title="Open ${esc(f.name)}"><span class="nm">${esc(f.name)}</span><span class="mut">${b[0].toLocaleString()}</span>${stepBar3(b)}</button>`; }).join('') : `<div class="hnote">No folders inside ${esc(curName)}.</div>`}
-    ${cur !== home ? `<button class="tlink" data-open="${esc(home)}">‹ Back to ${esc(homeName)}</button>` : ''}`;
+  const kidsOf = (rel) => (S.tree || []).filter((f) => f.rel !== rel && (rel ? f.rel.startsWith(rel + '/') : f.rel) && !f.rel.slice(rel ? rel.length + 1 : 0).includes('/'));
+  const open = (rel) => rel === home || cur === rel || cur.startsWith(rel + '/');
+  const row = (rel, name, d) => { const b = folderBars(rel), kids = kidsOf(rel), o = open(rel) && kids.length;
+    return `<button class="rptr ${rel === cur ? 'cur' : ''}" data-open="${esc(rel)}" style="padding-left:${10 + d * 14}px" title="Open ${esc(name)}"><i>${kids.length ? (o ? '▾' : '▸') : ''}</i><span class="nm">${esc(name)}</span><span class="n">${b[0].toLocaleString()}</span><span class="st ${b[2] ? 'ok' : ''}">${b[2].toLocaleString()} set</span></button>`
+      + (o ? kids.map((k) => row(k.rel, k.name, d + 1)).join('') : ''); };
   // problems, grouped by what's wrong, one fix per group (Andy 17:01)
   const g = { failed: [], damaged: [], nobeat: [] }; for (const d of S.lib || []) { const x = trayOf(d.rel), s = songState(x); if (g[s]) g[s].push(d.rel); }
-  const run = S.job && S.job.running, N = g.failed.length + g.damaged.length + g.nobeat.length;
-  const grp = (k, title, btn, tip) => !g[k].length ? '' : `<div class="pgrp"><div class="pgh"><b>${title} · ${g[k].length}</b>${btn}</div>${g[k].slice(0, 8).map((r) => `<div class="pgs" data-brel="${esc(r)}" title="Double-click: open in Learn">${esc(shortName(r))}</div>`).join('')}${g[k].length > 8 ? `<div class="pgs mut">+${g[k].length - 8} more</div>` : ''}</div>`;
-  const col2 = `<div class="ch bad"><span>Problems${N ? ' ' + N : ''}</span><button class="tlink" data-sh="log" title="What the last scan or export did, line by line">Scan log</button></div>${N ? grp('failed', 'Scan crashed', `<button class="tb" data-sh="retry" ${run ? 'disabled' : ''} title="Scan these songs again">Scan again</button>`)
+  const run = S.job && S.job.running, N = g.failed.length + g.damaged.length + g.nobeat.length, n = startRels().length;
+  const grp = (k, title, btn) => !g[k].length ? '' : `<div class="pgrp"><div class="pgh"><b>${title} · ${g[k].length}</b>${btn}</div>${g[k].slice(0, 8).map((r) => `<div class="pgs" data-brel="${esc(r)}" title="Double-click: open in Learn">${esc(shortName(r))}</div>`).join('')}${g[k].length > 8 ? `<div class="pgs mut">+${g[k].length - 8} more</div>` : ''}</div>`;
+  const probs = `<div class="rpsub"><button class="tlink" data-sh="probs">‹ Folders</button><span style="flex:1"></span><button class="tlink" data-sh="log" title="What the last scan or export did, line by line">Scan log</button></div>${N ? grp('failed', 'Scan crashed', `<button class="tb" data-sh="retry" ${run ? 'disabled' : ''} title="Scan these songs again">Scan again</button>`)
     + grp('damaged', 'Damaged file', `<span><button class="tb" data-sh="reveal" title="Show the first one in Finder">Show in Finder</button> <button class="tb" data-sh="damaged" title="Damaged files to replace">List</button></span>`)
     + grp('nobeat', 'No steady beat', `<button class="tb" data-sh="nobeat" title="Open the first one in Learn to check it">Check in Learn</button>`) : '<div class="hnote">No problems here.</div>'}`;
-  const sec = [['beat', 'Finding The One', 'the beat finder and what it learned'], ['grid', 'Grid', 'tempo, warp markers, drift'], ['clips', 'Clips', 'where clips start, launch'], ['stems', 'Stems', 'splitting and silent stems'], ['names', 'Names', 'how files are named'], ['folders', 'App-wide', `${(S.settings || {}).par || 2} songs at once, watching`]];
-  const col3 = `<div class="ch"><span>${esc(curName)} settings</span></div>${sec.map(([k, l, t]) => `<button class="hset" data-pref="${k}"><b>${l}</b><span class="mut">${esc(t)}</span></button>`).join('')}`;
-  return `<div class="cols3"><div class="col">${col1}</div><div class="col">${col2}</div><div class="col">${col3}</div></div>`;
+  const scan = run ? '<button class="tb" data-sh="pause" title="Pause the scan; Carry on scan picks it up later">Pause scan</button>' : n ? `<button class="tb" data-sh="scan" title="Asks a few setup questions, then listens to every waiting song here">Scan ${n.toLocaleString()} new</button>` : '';
+  return `<div class="rpbody">${S.showProb ? probs : row(home, homeName, 0)}</div>
+    <div class="rpft"><button class="tlink" data-sh="pick" title="Pick the folder the app watches, with the Mac's folder picker">Change folder…</button><button class="tlink" data-sh="rescan" title="Look for new or renamed folders and songs on the drive">Rescan drive</button><span style="flex:1"></span>${scan}<button class="tlink ${N ? 'bad' : ''}" data-sh="probs" title="Songs that failed, damaged files, songs with no steady beat">${N} problem${N === 1 ? '' : 's'}</button></div>`;
 }
 
 // ---------- Export: the batch ----------
@@ -255,20 +262,29 @@ function batchDrop(e) {
   if (!rels.length) return toast('Those songs are already in the batch.', 1500);
   S.batch = S.batch.concat(rels); saveBatch(); S.namesKey = null; shellRender(true);
   const unc = rels.filter((r) => stepKeyOf(r) !== 'ready').length; toast(`${rels.length} song${rels.length === 1 ? '' : 's'} in the batch${unc ? ` · ${unc} not checked yet` : ''}`, 2000); }
-function batchNames() {  // what each file will be called (the drum stem's name, as in the mockup)
-  const rels = S.batch.slice(0, 40), ans = xpAnswers(), key = JSON.stringify([rels, ans, S.xpre ? 1 : 0]); if (S.namesKey === key) return; S.namesKey = key; if (!rels.length) return;
-  api('/api/export/preview', { rels, answers: ans, per_song: true }).then((r) => { S.names = r.names || {}; shellRender(true); }).catch(() => { S.names = {}; }); }
+function batchNames() {  // what each song's rack will be called (the Rack name setting)
+  const rels = S.batch.slice(0, 60), key = JSON.stringify([rels, (S.rkExp || {}).rackName]); if (S.namesKey === key) return; S.namesKey = key; if (!rels.length) return;
+  api('/api/rack/names', { rels, settings: S.rkExp || {} }).then((r) => { S.names = r.names || {}; shellRender(true); }).catch(() => { S.names = {}; }); }
 function nameOf(rel) { const n = (S.names || {})[rel]; return n ? String(n).split('/').pop() : ''; }
-function exportHtml() {
-  batchNames(); const b = batchView(), conf = exportRels().length, done = counts().ex;
+function rkExpLoad() { if (S.rkExp) return; S.rkExp = {}; api('/api/rack', {}).then((r) => { S.rkExp = r.export || {}; S.namesKey = null; shellRender(true); }).catch(() => {}); }
+function exportHtml() {  // Andy v21: the drop zone tray, Settings ▾, Export N racks
+  rkExpLoad(); batchNames(); const b = batchView(), conf = exportRels().filter((r) => !S.batch.includes(r)).length, go = batchGoing().length, run = S.job && S.job.running, X = S.rkExp || {};
   const ST = { ready: ['set', 'ok'], unchecked: ['not set', 'need'], exported: ['exported', 'mut'] };
-  const rows = b.map((x) => `<div class="xbrow ${S.ubarRel === x.rel ? 'cur' : ''}" data-brel="${esc(x.rel)}" title="Click to listen · double-click: open in Learn"><span class="nm">${esc(shortName(x.rel))}</span><span class="${ST[x.st][1]}">${ST[x.st][0]}</span><span class="fn">${x.st === 'unchecked' && !S.batchAll ? '–' : esc(nameOf(x.rel) || '…')}</span><button class="xbx" data-xrm="${esc(x.rel)}" aria-label="Take out of the batch" title="Take out of the batch">✕</button></div>`).join('');
-  const left = `<div class="ch"><span>Batch · ${b.length} song${b.length === 1 ? '' : 's'}</span></div>
-    ${b.length ? `<div class="xbrow xbh"><span>Song</span><span>Status</span><span>Files will be named</span><span></span></div>${rows}` : ''}
-    <div id="xbatch" class="${b.length ? 'more' : 'empty'}">${b.length ? 'Drag more songs here' : `<b>Drag songs here from the list</b><span>${conf ? `${conf} confirmed, not exported yet · <button class="tlink" data-sh="addall">Add all ${conf}</button>` : 'Every confirmed song here is exported'}${done ? ` · ${done} already exported` : ''}</span>`}</div>
-    <div class="xlinks">${b.length ? '<button class="tlink" data-sh="clear">Empty the batch</button>' : ''}${done ? '<button class="tlink" data-sh="undoexp" title="Put the last export\'s file names back: stems, .asd and (ful)">Undo the last export\'s names</button>' : ''}</div>`;
-  return `<div class="cols2"><div class="col xleft">${left}</div><div class="col xright"><div class="ch"><span>Export settings</span></div><div class="procslot"></div></div></div>`;
+  const rows = b.map((x) => `<div class="xbrow ${S.song === x.rel ? 'cur' : ''}" data-brel="${esc(x.rel)}" title="${esc(nameOf(x.rel) ? nameOf(x.rel) + '.adg' : shortName(x.rel))} · click: open it below"><span class="nm">${esc(shortName(x.rel))}</span><span class="${ST[x.st][1]}">${ST[x.st][0]}</span><button class="xbx" data-xrm="${esc(x.rel)}" aria-label="Take out of the tray" title="Take out of the tray">✕</button></div>`).join('');
+  const tray = `<div id="xbatch" class="${b.length ? 'has' : 'empty'}">${b.length ? rows : `<b>Drop songs here</b><span>Drag them from the list${conf ? ` · <button class="tlink" data-sh="addall">Add all ${conf} set songs</button>` : ''}</span>`}</div>`;
+  const seg = (k, opts) => `<span class="seg">${opts.map((o) => `<button data-xsv="${k}:${o}" class="${(X[k] || opts[0]) === o ? 'on' : ''}">${o}</button>`).join('')}</span>`;
+  const ex = S.batch.length && nameOf(S.batch[0]) ? nameOf(S.batch[0]) + '.adg' : '';
+  const set = S.rpSetOpen ? `<div class="rpset">
+    <label class="rsr"><span>Folder</span><input data-xs="rackFolder" value="${esc(X.rackFolder || '')}" spellcheck="false" title="Racks go here, in the same decade/genre folders as Music Stems"></label>
+    <label class="rsr"><span>Rack name</span><input data-xs="rackName" value="${esc(X.rackName || '')}" spellcheck="false" title="{bpm} {key} {artist} {title}"></label>${ex ? `<div class="rsx mut">${esc(ex)}</div>` : ''}
+    <div class="rsr"><span>Live tags</span>${seg('rackTags', ['On', 'Off'])}</div>
+    <div class="rsr"><span title="When a pad's part isn't in a song">Missing part</span>${seg('rackMissing', ['Empty', 'Next', 'Hide'])}</div></div>` : '';
+  return `<div class="rpbody">${tray}${set}</div>
+    <div class="rpft"><button class="tlink" data-sh="xset" aria-expanded="${!!S.rpSetOpen}">Settings ${S.rpSetOpen ? '▴' : '▾'}</button>${b.length ? '<button class="tlink" data-sh="clear">Empty the tray</button>' : ''}<span style="flex:1"></span><button class="tb go" data-sh="export" ${run || !go || S.rkBusy ? 'disabled' : ''} title="Writes each song's rack (.adg) into the export folder">${S.rkBusy ? 'Exporting…' : `Export ${go} rack${go === 1 ? '' : 's'}`}</button></div>`;
 }
+function rpChange(e) { const t = e.target; if (!t.dataset || !t.dataset.xs) return; const k = t.dataset.xs, v = t.value.trim(); if (!S.rkExp) S.rkExp = {}; S.rkExp[k] = v;
+  api('/api/settings', { [k]: v }).catch((x) => toast(x.message, 4000)); S.namesKey = null; batchNames(); }
+
 // ---------- Learn: scores (Scores ▸ swaps the waveform for the scoreboard) ----------
 function scoresHtml() { return '<div class="cols1"><div class="col"><div class="procslot"></div></div></div>'; }
 
@@ -276,8 +292,10 @@ function scoresHtml() { return '<div class="cols1"><div class="col"><div class="
 async function panelClick(e) {
   const op = e.target.closest('[data-open]'); if (op) return openFolder(op.dataset.open);
   const pf = e.target.closest('[data-pref]'); if (pf) { S.prefSec = pf.dataset.pref; localStorage.setItem('prefSec', pf.dataset.pref); if (!S.settingsOpen) COG.onclick(); else if (typeof showPrefSec === 'function') showPrefSec(); return; }
+  const rpb = e.target.closest('[data-rp]'); if (rpb) { if (S.tab === 'learn' && rpb.dataset.rp === 'home') return; return setTab(rpb.dataset.rp); }
+  const xv = e.target.closest('[data-xsv]'); if (xv) { const [k, v] = xv.dataset.xsv.split(':'); if (!S.rkExp) S.rkExp = {}; S.rkExp[k] = v; api('/api/settings', { [k]: v }).catch((x) => toast(x.message, 4000)); return shellRender(true); }
   const rm = e.target.closest('[data-xrm]'); if (rm) { S.batch = S.batch.filter((r) => r !== rm.dataset.xrm); saveBatch(); return shellRender(true); }
-  const br = e.target.closest('.xbrow[data-brel]'); if (br && !e.target.closest('button')) { S.ubarRel = br.dataset.brel; return shellRender(true); }
+  const br = e.target.closest('.xbrow[data-brel]'); if (br && !e.target.closest('button')) { setLibSel(br.dataset.brel); openSong(br.dataset.brel); return shellRender(true); }
   const b = e.target.closest('[data-sh]'); if (b) return shAct(b.dataset.sh);
 }
 document.addEventListener('click', (e) => { const b = e.target.closest('#tstat [data-sh], #rlhint [data-sh], #ldone [data-sh]'); if (b) { e.stopPropagation(); shAct(b.dataset.sh); } }, true);
@@ -288,11 +306,19 @@ async function shAct(k) {
   if (k === 'scan') { if (A.inTray) { A.inTray = false; return setDrop(null); } S.startList = startRels(); S.drop = null; return ask('start'); }
   if (k === 'pause') { try { const r = await api('/api/job/stop', {}); if (!r.ok) toast(r.why || 'Nothing to stop.', 4000); } catch (x) { toast(x.message, 4000); } return refreshTray(); }
   if (k === 'scores') { S.scores = !S.scores; S.lhist = S.scores; if (S.scores && !S.tuning && typeof loadTuning === 'function') loadTuning(); procRender(true); return shellRender(true); }
-  if (k === 'export') { const rels = batchGoing(), ans = xpAnswers(); if (!rels.length || run) return;
-    if (!confirm(`Export ${rels.length} song${rels.length === 1 ? '' : 's'}? Writes clip settings, ${ans.cut === 'yes' ? 'cuts fills and loops, ' : ''}then renames${ans.live === 'yes' ? ' and tags (close Live first)' : ''}. Undo rename puts names back.`)) return;
-    try { await api('/api/export', { answers: ans, rels }); toast(`Exporting ${rels.length} song${rels.length === 1 ? '' : 's'}… each leaves the batch when done.`, 4000); } catch (x) { toast(x.message, 7000); } return refreshTray(); }
+  if (k === 'learn') return setTab('learn');
+  if (k === 'learnoff') { if (typeof railsLeave === 'function' && typeof railsOn === 'function' && railsOn()) railsLeave(); return setTab(S.panel); }
+  if (k === 'probs') { S.showProb = !S.showProb; return shellRender(true); }
+  if (k === 'xset') { S.rpSetOpen = !S.rpSetOpen; return shellRender(true); }
+  if (k === 'export') { const rels = batchGoing(); if (!rels.length || run || S.rkBusy) return;  // Andy v21: racks are the only export
+    S.rkBusy = true; shellRender(true);
+    try { const r = await api('/api/rack/export', { rels, settings: S.rkExp || {} }), ok = (r.done || []).map((d) => d.rel);
+      S.batch = S.batch.filter((x) => !ok.includes(x)); saveBatch();
+      const f = r.failed || []; toast(`${ok.length} rack${ok.length === 1 ? '' : 's'} written${f.length ? ` · ${f.length} not: ${shortName(f[0].rel)}: ${f[0].why}` : ''}${r.note ? ' · ' + r.note : ''}`, f.length || r.note ? 9000 : 4000); }
+    catch (x) { toast(x.message, 7000); }
+    S.rkBusy = false; return shellRender(true); }
   if (k === 'addall') { S.batch = S.batch.concat(exportRels().filter((r) => !S.batch.includes(r))); saveBatch(); S.namesKey = null; return shellRender(true); }
-  if (k === 'clear') { if (!confirm(`Take all ${S.batch.length} songs out of the batch? (Songs don't change.)`)) return; S.batch = []; saveBatch(); return shellRender(true); }
+  if (k === 'clear') { if (!confirm(`Take all ${S.batch.length} songs out of the tray? (Songs don't change.)`)) return; S.batch = []; saveBatch(); return shellRender(true); }
   if (k === 'rescan') return rescanDrive();
   if (k === 'pick') { toast('Pick the folder in the Mac window…', 4000);
     try { const r = await api('/api/home/pick', {}); if (r.cancelled) return toast('No change.', 1200); S.watch = r; S.watchKey = null; toast(`Watching ${r.home ? r.home.split('/').pop() : 'the whole library'}: new songs are scanned by themselves.`, 4000); return openFolder(r.home || ''); }
@@ -307,9 +333,7 @@ async function shAct(k) {
   if (k === 'damaged') { location.href = '/api/damaged.csv'; return; }
   if (k === 'nobeat') { const r = (S.lib || []).map((d) => d.rel).find((x) => songState(trayOf(x)) === 'nobeat'); if (r) openInLearn(r); return; }
 }
-// Space in Home/Export plays or stops the bar's song (Learn keeps its own Space)
-addEventListener('keydown', (e) => { if (e.key !== ' ' || S.tab === 'learn' || e.target.matches('input,textarea,select') || e.metaKey || e.ctrlKey) return;
-  e.preventDefault(); e.stopImmediatePropagation(); if (S.pv) { pvStop(); shellRender(true); } else shAct('play'); }, true);
+// (Andy v21: Space plays the waveform in every mode; the old Home/Export preview bar is gone)
 
 // ---------- Learn's bubble ----------
 const DONE_H = '<span class="rldone"></span>';
