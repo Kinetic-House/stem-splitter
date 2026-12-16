@@ -803,3 +803,7 @@ body.shell #songbar.ubar>#tstat{flex:0 0 auto}
 .lrow.cur .key,.lrow.lsel .key{background:var(--grey-600)}
 /* 9 Scores › Fix songs: the links get their gaps */
 .fixtools{display:flex;flex-wrap:wrap;gap:8px 16px}
+
+/* Andy 06:16 Dec 16: resize a part from either edge of its name block */
+#wavewrap>#partsband .pt>b.edgeL{box-shadow:inset 3px 0 0 var(--grey-0)}
+#wavewrap>#partsband .pt>b.edgeR{box-shadow:inset -3px 0 0 var(--grey-0)}

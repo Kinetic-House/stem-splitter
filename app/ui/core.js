@@ -128,8 +128,15 @@ function partLens(g, W, H) { if (!S.info || !S.warp) return; const ps = partsNow
 function pickPartAt(b) { const ps = partsNow(); let i = -1; ps.forEach((p, k) => { if (p.b <= b + 0.001) i = k; }); if (i < 0) return;
   S.sel = 'part'; S.selPart = i; S.cursor = ps[i].b;  /* Andy 08:17 Dec 15: while playing, picking a part only selects it; playback carries on */ draw(); updateHdr(); }
 function partEdgeAt(e) { const el = e.target.closest('.pt'); if (!el || e.target.closest('.si[data-st]')) return -1; const r = el.getBoundingClientRect(), i = +el.dataset.pi, ps = partsNow();
-  const k = e.clientX - r.left < 6 ? i : r.right - e.clientX < 6 ? i + 1 : -1; return k >= 0 && ps[k] && Math.abs(ps[k].b) > 0.01 ? k : -1; }
-function onPartsHover(e) { if (e.buttons) return; e.currentTarget.style.cursor = S.warp && partEdgeAt(e) >= 0 ? 'ew-resize' : ''; }
+  const k = e.clientX - r.left < 7 ? i : r.right - e.clientX < 7 ? i + 1 : -1;
+  if (k === ps.length && ps[k - 1] && ps[k - 1].name) return k;  // Andy 06:16 Dec 16: the last part's right edge drags from its name block too
+  return k >= 0 && ps[k] && Math.abs(ps[k].b) > 0.01 ? k : -1; }
+/* Andy 06:16 Dec 16: a part's name block resizes from either edge (start = moves where it starts, end = moves where the next
+   one starts). The edge shows a resize cursor and a white bar on that side of the block. */
+function onPartsHover(e) { if (e.buttons) return; const k = S.warp && !S.locked ? partEdgeAt(e) : -1, lab = e.target.closest('.pt>b'), el = e.target.closest('.pt');
+  e.currentTarget.style.cursor = k >= 0 ? 'ew-resize' : '';
+  document.querySelectorAll('#partsband .pt>b.edgeL,#partsband .pt>b.edgeR').forEach((b) => { b.classList.remove('edgeL', 'edgeR'); b.style.cursor = ''; });
+  if (lab && k >= 0) { lab.style.cursor = 'ew-resize'; lab.classList.add(k === +el.dataset.pi ? 'edgeL' : 'edgeR'); } }
 function onPartsDown(e) { if (e.button !== 0 || !S.warp || S.locked) return; const ed = e.target.closest('.pedge'), i = ed ? +ed.dataset.pi : partEdgeAt(e); if (i < 0) return partBodyDrag(e);
   if (i >= partsNow().length) return lastEdgeDrag(e);
   const host = e.currentTarget, ps0 = partsNow(), lo = i > 0 ? ps0[i - 1].b : -1e9, hi = i + 1 < ps0.length ? ps0[i + 1].b : Infinity, lab = partLabels(ps0)[i];
