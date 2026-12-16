@@ -33,13 +33,21 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   ok('A5 the lightbulb is lit while learning', await p.$eval('#rpgo', (e) => e.classList.contains('lit')));
   ok('A6 old status line hidden', await p.$eval('#footbar', (e) => getComputedStyle(e).display === 'none'));
   await shot('a-learn');
+  // ---- M. Audit Dec 16: a Learn song nobody touched shows no "1 change" tag; Esc closes Scores first
+  { const fresh = await p.evaluate(() => ({ dirty: !!S.dirty, tag: ($('#lockbtn') || {}).textContent || '' }));
+    ok('M1 a fresh Learn song has no change tag', !fresh.dirty && !/change/.test(fresh.tag), fresh);
+    await p.click('[data-sh="scores"]'); await wait(600); await p.keyboard.press('Escape'); await wait(600);
+    ok('M2 Esc closes Scores and stays in Learn', await p.evaluate(() => !S.scores && S.tab === 'learn')); }
 
   const hl = await p.evaluate(() => hookList());
   ok('A7 screen hooks run in their set order (draw: train, frame, rails)', JSON.stringify(hl.draw) === JSON.stringify(['after 10 train', 'after 30 shell', 'after 40 rails']), hl.draw);
   const other = await p.evaluate(() => (S.lib || []).map((d) => d.rel).find((r) => r !== S.song));
   await p.click(`#tray .lrow[data-rel="${other}"] span:nth-of-type(4)`, { force: true }).catch(() => {}); await wait(800);
   ok('A8 Learn stays on its song when another row is clicked', (await st()).song === s.song);
-  await p.keyboard.press('Escape'); await wait(800); await p.click('#rpgo'); await wait(1500);
+  const n0 = await p.evaluate(() => ((S.info && S.info.mark && S.info.mark.parts) || []).length);
+  await p.keyboard.press('Escape'); await wait(800);
+  { const n = await p.evaluate(() => partsNow().length); ok('M3 Esc before any tap keeps the app\'s parts', n === n0, { n0, n }); }
+  await p.click('#rpgo'); await wait(1500);
   const back = await st();
   ok('A9 Esc then the lightbulb comes back to the same song and question', back.song === s.song && !!back.hint, back);
   // ---- B. answer questions until two songs are set

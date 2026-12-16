@@ -169,7 +169,7 @@ function rlPlayThrough() { if (!S.full || !S.info) return; const q = rlQ(); if (
   const ps = partsNow(), mine = ps.some((p) => p.by === 'andy' && p.b > 0.01);
   RL.appParts = ps.filter((p) => p.by !== 'andy').map((p) => ({ b: p.b, name: p.name }));
   if (!mine && !isSet()) { const keep = ps.filter((p) => p.b < -0.01 || (p.by === 'andy') || (Math.abs(p.b) < 0.01 && p.name === 'Intro'));  // the app's own parts go: only what he taps counts (Andy 06:55)
-    if (keep.length !== ps.length) { partUndo(); S.edit.parts = keep; S.dirty = true; } }
+    if (keep.length !== ps.length) { partUndo(); S.edit.parts = keep; RL.cleared = S.song; } }  // audit Dec 16: not a change of his (no "1 change" tag on a song he hasn't touched); his taps set S.dirty
   RL.likely = rlLikely(); RL.taps = []; RL.drift = []; RL.stretch = []; RL.fills0 = rlFills().map((f) => f.end);
   RL.guessWas = S.tguessHide; if (!rlTicksOn()) S.tguessHide = true;  // the app's guesses could sway his taps (his choice in Settings)
   RL.clickWas = S.click; if (!S.click) toggleClick();
@@ -315,7 +315,7 @@ async function rlSkip(why) { const m = $('#rlskipm'); if (m) m.remove(); const r
     if (nx && nx !== rel) rlOpen(nx); return; }
   if (why === 'nobeat' && !confirm('No beat in this song? Every clip will start at the first sound and the song leaves Learn.')) return;
   rlEndPlay(true); stop(); rlStopChord();
-  if (S.dirty && !isLocked() && why === 'later') await saveSong(true, false, false, true);  // his answers so far are kept
+  if (why === 'later') rlKeepAppParts(); if (S.dirty && !isLocked() && why === 'later') await saveSong(true, false, false, true);  // his answers so far are kept
   try { const x = await api('/api/train/skip', { rel, why }); trecSet(rel, x.rec || {}); } catch (y) { return toast(y.message, 4000); }
   if (why === 'bad') { const t = trayOf(rel); if (t) { t.st = 'failed'; t.flags = ['damaged file? Andy marked it a bad file in Learn'].concat(t.flags || []); } }
   const p = rlPos(); delete p[rel]; localStorage.setItem('stemapp.railsPos', JSON.stringify(p));
@@ -355,9 +355,12 @@ function rlBody() { const on = railsOn(), was = RL.wasOn; RL.wasOn = on; documen
 // (rowEl draws the row first in folders over 300 songs, which only draw the rows in view)
 function rlShowRow() { if (!railsOn() || !S.song) { RL.rowFor = null; return; } if (RL.rowFor === S.song) return;
   const row = rowEl(S.song); if (!row) return; RL.rowFor = S.song; row.scrollIntoView({ block: 'center' }); }
+// audit Dec 16: leaving (Esc, Not now) before tapping anything puts the app's parts back, so the song doesn't show
+// (or save) a part strip emptied by the play-through
+function rlKeepAppParts() { if (RL.cleared !== S.song) return; RL.cleared = null; if (S.dirty || !S.edit || !S.edit.parts) return; delete S.edit.parts; if (typeof draw === 'function' && S.full) draw(); if (typeof updateHdr === 'function') updateHdr(); }
 function railsLeave() { rlSavePos(); rlEndPlay(true); rlStopChord(); clearTimeout(RL.sigT); clearTimeout(S.tfT); stop(); const rel = S.song;  // pending loop restarts die too (Night and Morning: the loop kept playing after Esc)
-  if (S.dirty && !isLocked() && rel) saveSong(true, false, false, true).catch(() => {});  // keep his answers (a draft, not a Confirm)
-  S.railsOff = true; rlBody(); setTimeout(() => { if (!railsOn() && S.playing && S.playL) stop(); }, 0); toast('Left Learn. The Learn tab brings you back to this song and question.', 3000); }
+  rlKeepAppParts(); if (S.dirty && !isLocked() && rel) saveSong(true, false, false, true).catch(() => {});  // keep his answers (a draft, not a Confirm)
+  S.railsOff = true; rlBody(); setTimeout(() => { if (!railsOn() && S.playing && S.playL) stop(); }, 0); toast('Left Learn. The lightbulb brings you back to this song and question.', 3000); }
 
 // ---------- keys (window, capture, registered before train.js and core.js so these come first) ----------
 // Andy 06:10 Dec 16: the number pad sets parts too. Numpad keys can arrive as Clear/PageDown/End (Num Lock off), so
@@ -370,6 +373,7 @@ addEventListener('keydown', (e) => {
   const k = e.key, plain = !e.metaKey && !e.ctrlKey && !e.altKey, stop2 = () => { e.preventDefault(); e.stopImmediatePropagation(); }, q = rlQ();
   if ($('#rlpause') && $('#rlpause').style.display === 'flex') { if (k === 'Enter') { stop2(); rlPauseEnd(true); } else if (k === 'Escape') { stop2(); rlPauseEnd(false); } return; }
   const sm = $('#rlskipm'); if (sm) { if (k === 'Enter') { stop2(); return rlSkip('later'); } if (k === 'Escape') { stop2(); return sm.remove(); } }
+  if (k === 'Escape' && plain && !e.shiftKey && S.scores) { stop2(); return scoresClose(); }  // audit Dec 16: Esc closes Scores first, like ‹ Learn
   if (k === 'Escape' && plain && !e.shiftKey) { const cm = $('#ctx'); if (cm && cm.style.display === 'block') return; if (S.selRange || S.sel === 'part' || S.sel === 'rg') return; stop2(); return railsLeave(); }
   if (k === 'Enter' && plain) { stop2(); if (e.repeat) return; return e.shiftKey ? rlBack() : rlYes(); }
   if (!q || !plain) return;
