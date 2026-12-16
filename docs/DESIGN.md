@@ -65,7 +65,7 @@ No part colour may sit next to a stem colour.
 | The One | black tab |
 | Pickup | mid-grey tab `#6e6e6e` |
 | moving playhead | solid white (replaces teal `#4fc8d6`) |
-| play-from line | thin dashed light grey |
+| play-from line | thin solid white, waves only, with a point at the top (see section 8) |
 | note dot on a marker | white (replaces teal) |
 | focus ring | white |
 | greys | window `#1b1b1b`, panel `#2b2b2b`, row `#262626`, button `#444`, button on `#9a9a9a`, text `#d6d6d6`, quiet text `#a3a3a3` |
@@ -158,6 +158,25 @@ The Push buttons follow the same colour rule as the app:
 - On white-only buttons (Undo, Tap, Master and others), only dim and bright apply.
 
 ![buttons](design-img/design-q11-push-buttons.png)
+
+## 8. Lines and edges
+
+Andy, 2026-12-16 (thread "Unify the app's edge and line styles"). Every edge in the app is one of five kinds, each with one job. Tokens are in the `:root` block of `app/ui/app.css`.
+
+| kind | look | where |
+|---|---|---|
+| divider, panel | 1 px `--line-panel` (darkest grey) | between panels, bars, the ruler |
+| divider, row | 1 px `--line-row` (faint) | between rows in a list (library, settings, drum rows) |
+| box edge | 1 px `--line-box` (mid grey) | buttons, search box, menus, popups. Floating boxes add one shadow, `--shadow-pop` |
+| picked | 2 px white | the picked part, pad or marker; also the drop spot under the mouse while dragging. The open library song has **no** white bar, only the lighter row |
+| needs you | 1 px orange | "N ready", highlighted rows. Only the Learn question bubble is 2 px |
+| empty / guess / drop here | 1 px dashed `--line-guess`, dashes 3 on 3 off | empty pads and parts, drop zones, the app's guesses. A guess with a stem colour is 2 px dashed in that colour |
+
+- Stem and part coloured edges are all 2 px.
+- Every canvas dash is 3 on, 3 off.
+- Play lines, like Live: the **play-from line** is a thin solid white line through the waves only, with a small white point at the top of the warp strip. The **real-time playhead** is 2 px white, full height, drawn in front of everything.
+- Ruler: each bar number has a line from its top to the ruler's foot.
+- Keyboard focus: 2 px white outline.
 
 ## Before and after
 
