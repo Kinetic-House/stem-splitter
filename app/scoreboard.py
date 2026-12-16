@@ -40,7 +40,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import engine as E  # noqa: E402
 
 MARKERS = ("one", "next", "intro", "pickup", "tempo", "parts", "fills", "loops", "names", "grid")
-NAMES = {"one": "The One", "next": "Next part", "intro": "Intro", "pickup": "Pickup", "tempo": "Tempo",
+NAMES = {"one": "Groove", "next": "Next part", "intro": "Intro", "pickup": "Pickup", "tempo": "Tempo",
          "parts": "Parts", "fills": "Fills", "loops": "Loops", "names": "Part names", "grid": "Grid on the drums"}
 GRID_TOL = 0.03  # a bar's 1 within 30 ms of his saved grid counts as right
 DIR = E.STATE / "scoreboard"

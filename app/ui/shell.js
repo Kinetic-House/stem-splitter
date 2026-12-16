@@ -238,7 +238,7 @@ function homeHtml() {
   const col2 = `<div class="ch bad"><span>Problems${N ? ' ' + N : ''}</span><button class="tlink" data-sh="log" title="What the last scan or export did, line by line">Scan log</button></div>${N ? grp('failed', 'Scan crashed', `<button class="tb" data-sh="retry" ${run ? 'disabled' : ''} title="Scan these songs again">Scan again</button>`)
     + grp('damaged', 'Damaged file', `<span><button class="tb" data-sh="reveal" title="Show the first one in Finder">Show in Finder</button> <button class="tb" data-sh="damaged" title="Damaged files to replace">List</button></span>`)
     + grp('nobeat', 'No steady beat', `<button class="tb" data-sh="nobeat" title="Open the first one in Learn to check it">Check in Learn</button>`) : '<div class="hnote">No problems here.</div>'}`;
-  const sec = [['beat', 'Finding The One', 'the beat finder and what it learned'], ['grid', 'Grid', 'tempo, warp markers, drift'], ['clips', 'Clips', 'where clips start, launch'], ['stems', 'Stems', 'splitting and silent stems'], ['names', 'Names', 'how files are named'], ['folders', 'App-wide', `${(S.settings || {}).par || 2} songs at once, watching`]];
+  const sec = [['beat', 'Finding Groove', 'the beat finder and what it learned'], ['grid', 'Grid', 'tempo, warp markers, drift'], ['clips', 'Clips', 'where clips start, launch'], ['stems', 'Stems', 'splitting and silent stems'], ['names', 'Names', 'how files are named'], ['folders', 'App-wide', `${(S.settings || {}).par || 2} songs at once, watching`]];
   const col3 = `<div class="ch"><span>${esc(curName)} settings</span></div>${sec.map(([k, l, t]) => `<button class="hset" data-pref="${k}"><b>${l}</b><span class="mut">${esc(t)}</span></button>`).join('')}`;
   return `<div class="cols3"><div class="col">${col1}</div><div class="col">${col2}</div><div class="col">${col3}</div></div>`;
 }
@@ -327,7 +327,7 @@ function bubbleHtml(h) {  // the strip's parts, laid out as the box: question, c
 function bubbleBeat() { if (typeof rlQ !== 'function') return null; const q = rlQ(); if (!q) return null;
   if (q.k === 'play' || q.k === 'drums' || q.k === 'done' || q.kind === 'none') return null;  // the play line shows where these are
   if (q.b != null) return q.b; if (q.k === 'intro' && typeof introBeat === 'function') { const ib = introBeat(); return ib != null ? ib : 0; }
-  return 0; }  // The One, tempo and key: at The One
+  return 0; }  // Groove, tempo and key: at the Groove
 // Andy 23:08 (thread "Simplify the Learn question box"): the box always sits top right of the waveform; it moves to the
 // top left if it would cover the spot. Andy 23:29: no pointer line; 23:47: no dark overlay either, only the flash.
 function bubbleLit() { if (typeof rlQ !== 'function' || typeof RL === 'undefined') return null; const q = rlQ(), at = bubbleBeat(); if (!q || at == null) return null;

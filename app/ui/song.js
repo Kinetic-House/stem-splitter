@@ -147,7 +147,7 @@ async function openSong(rel, keepView, force) {
 }
 // beat <-> seconds: the full song's warp map when there is one, otherwise Beat This counted from the Drop
 function mapPts() {
-  if (S.dispPts) return S.dispPts; // a moved The One keeps the view still until Save rebuilds the grid
+  if (S.dispPts) return S.dispPts; // a moved Groove keeps the view still until Save rebuilds the grid
   if (S.warp && S.warp.length >= 2) return S.warp;
   const b = (S.info && S.info.beats) || [];
   if (b.length < 2) { const bpm = (S.info && S.info.name_bpm) || 120; return [[0, 0], [4, +(240 / bpm).toFixed(4)]]; }  // no grid yet: the tempo in the song's name (was always 120)
@@ -271,7 +271,7 @@ function buildTrack() {
 // and the Loops bar, all the same height; its settings open from the button on the header
 const WARP_LANE = 18;  // Andy 06:42 Dec 15: thinner warp strip (was 24)
 function stemSummary(st, m, db) { const L = ((m.launch || {})[st.tag]) || ((S.settings.launch || {})[st.tag]) || ''; if (st.tag === 'ful') return [S.warp ? S.warp.length + ' warp markers' : 'no warp yet', L].filter(Boolean).join(' · ');
-  if (st.tag === 'fill') return 'Starts ' + (st.start_beat != null ? fmtBeat(st.start_beat) : '–'); const sb = fmtBeat(clipStart(st.tag)); return [sb === '1.1.1' ? 'Starts on The One' : 'Starts ' + sb, db + ' dB', L].filter(Boolean).join(' · '); }
+  if (st.tag === 'fill') return 'Starts ' + (st.start_beat != null ? fmtBeat(st.start_beat) : '–'); const sb = fmtBeat(clipStart(st.tag)); return [sb === '1.1.1' ? 'Starts on the Groove' : 'Starts ' + sb, db + ' dB', L].filter(Boolean).join(' · '); }
 function placeStemSet() { const p = document.querySelector('#stembox .sset.open'); if (!p) return; const b = p.closest('.stem').getBoundingClientRect(), h = p.offsetHeight;
   p.style.left = Math.max(8, b.left - p.offsetWidth - 6) + 'px'; p.style.top = Math.max(8, Math.min(innerHeight - h - 8, b.top)) + 'px'; }
 document.addEventListener('pointerdown', (e) => { if (!S.stemSet || !e.target.closest || e.target.closest('.sset,[data-sset]')) return; S.stemSet = null; if (S.info) renderStemCol(); }, true);
@@ -296,7 +296,7 @@ function renderStemCol() {
       ${st.tag === 'fill' ? `<div class="lr">Starts<span style="color:#ddd">${st.start_beat != null ? fmtBeat(st.start_beat) : '–'}</span></div>` : st.tag === 'ful' ? `<div class="lr">Warp<span style="color:#ddd">${S.warp ? S.warp.length + ' markers' : 'none yet'}</span></div>` : `
       <div class="lr">Starts<span style="color:#ddd">${fmtBeat(clipStart(st.tag))}${(M().starts || {})[st.tag] != null ? ' (moved)' : ''}</span></div>
       <label class="lr">Start<select class="sel" data-db="${st.tag}">${[-20, -30, -40].map((v) => `<option value="${v}" ${+db === v ? 'selected' : ''}>${v} dB</option>`).join('')}</select></label>
-      <label class="lr">From<select class="sel" data-from="${st.tag}">${(st.tag === 'drm' || st.tag === 'fill' ? [['drop', 'The One'], ['intro', 'Intro'], ['first', 'First hit']] : [['first', 'First sound'], ['drop', 'The One'], ['intro', 'Intro']]).map(([v, l]) => `<option value="${v}" ${!(m.from || {})[st.tag] && (st.tag === 'drm' || st.tag === 'fill' ? (m.drums_from || 'drop') : (m.vt_from || 'first')) === v ? 'selected' : ''}>${l}</option>`).join('')}${partLabels(partsNow()).map((lb) => `<option value="part:${esc(lb)}" ${(m.from || {})[st.tag] === 'part:' + lb ? 'selected' : ''}>${esc(lb)}</option>`).join('')}</select></label>`}
+      <label class="lr">From<select class="sel" data-from="${st.tag}">${(st.tag === 'drm' || st.tag === 'fill' ? [['drop', 'Groove'], ['intro', 'Intro'], ['first', 'First hit']] : [['first', 'First sound'], ['drop', 'Groove'], ['intro', 'Intro']]).map(([v, l]) => `<option value="${v}" ${!(m.from || {})[st.tag] && (st.tag === 'drm' || st.tag === 'fill' ? (m.drums_from || 'drop') : (m.vt_from || 'first')) === v ? 'selected' : ''}>${l}</option>`).join('')}${partLabels(partsNow()).map((lb) => `<option value="part:${esc(lb)}" ${(m.from || {})[st.tag] === 'part:' + lb ? 'selected' : ''}>${esc(lb)}</option>`).join('')}</select></label>`}
     </div></div>`;
   }).join('') + '</div><div id="stemft"></div>'; S.colKey = null; layoutStemCol(); placeStemSet();  // Andy 2026-12-15 03:43: Loops and Fills bars sit under the waveform
   $('#stemcol').onchange = (e) => {
@@ -530,11 +530,11 @@ function onClipPointer(e) {
 }
 // Cmd-click (or Delete): remove a marker. The One stays: drag it, or double-click an Intro to make it The One.
 function removeMarker(id) {
-  if (id === 'drop') return toast('The One stays. Drag it, or make another marker The One.');
+  if (id === 'drop') return toast('Groove stays. Drag it, or make another marker the Groove.');
   if (id === 'intro') { S.edit.intro = 'none'; S.edit.intro_time = null; }
   else if (id === 'fill') S.edit.fill = null;
   else if (id.startsWith('w')) {
-    const k = +id.slice(1); if (S.warp.length <= 2 || S.warp[k][0] === 0) return toast('The One marker and the last two markers stay.');
+    const k = +id.slice(1); if (S.warp.length <= 2 || S.warp[k][0] === 0) return toast('Groove marker and the last two markers stay.');
     const ml = markLabel(k); if (ml === 'intro') { S.edit.intro = 'none'; S.edit.intro_time = null; }
     S.warp = S.warp.filter((_, i) => i !== k); S.edit.markers = true;
   }
@@ -543,7 +543,7 @@ function removeMarker(id) {
 // Marker pads (Andy 22:43-22:51): a fixed 3x4 grid at the top of the right-hand column, one pad per marker, same
 // spot on every song, keys laid out like the grid. A tap jumps the waveform there and plays; Fill/tonA/tonB play just
 // that part, cycling. Each pad shows its name and bar in its waveform colour; missing ones are greyed.
-const PADS = [['intro', 'Intro'], ['drop', 'The One'], ['nextpart', 'Next part'], ['f1', 'fill1'], ['f2', 'fill2'], ['f3', 'fill3'], ['f4', 'fill4'], ['foff', 'fill16'], [null, '']];
+const PADS = [['intro', 'Intro'], ['drop', 'Groove'], ['nextpart', 'Next part'], ['f1', 'fill1'], ['f2', 'fill2'], ['f3', 'fill3'], ['f4', 'fill4'], ['foff', 'fill16'], [null, '']];
 const PAD_KEYS = [];  /* Andy 01:15 Dec 15: pad keys removed everywhere */
 function padTarget(id) {
   if (!id || !S.info) return null; const m = M();
@@ -605,7 +605,7 @@ function renderPads() { const el = $('#pads'); if (!el) return typeof PUSH !== '
 document.addEventListener('click', (e) => { const b = e.target.closest('.pad[data-pad]'); if (!b) return; if (e.metaKey && e.altKey) padSet(b.dataset.pad); else padHit(b.dataset.pad); });
 function introBeat() { const m = Object.assign({}, S.info.mark || {}, S.edit); if (m.intro_time == null || m.intro === 'none' || m.intro === 'pickup') return null; return beatAt(m.intro_time); }
 function markerList() {
-  const out = [{ id: 'drop', label: 'The One', at: S.warp && !S.dispPts ? 0 : beatAt(dropTime()), c: LABC.drop }];
+  const out = [{ id: 'drop', label: 'Groove', at: S.warp && !S.dispPts ? 0 : beatAt(dropTime()), c: LABC.drop }];
   const fl = (Object.assign({}, S.info.mark || {}, S.edit)).fill; if (fl) out.push({ id: 'fill', label: 'Fill', at: beatAt(fl[0]), c: '#a3a3a3' });
   return out;
 }
@@ -649,13 +649,13 @@ function onWavePointer(e) {
       if (!S.warp.some((m) => Math.abs(m[0] - nb) < 0.01)) { S.warp = S.warp.concat([[nb, S.ghost.t]]).sort((a, c) => a[0] - c[0]); S.edit.markers = true; S.dirty = true; }
       S.ghost = null; S.madeAt = Date.now(); return dragWarp(e, S.warp.findIndex((m) => Math.abs(m[0] - nb) < 0.01));
     }
-    if (k >= 0 && !e.shiftKey) { // Live: The One moves over the still waveform (snapping to a hit); on release that hit becomes The One
+    if (k >= 0 && !e.shiftKey) { // Live: Groove moves over the still waveform (snapping to a hit); on release that hit becomes the Groove
       S.sel = 'w' + k; e.preventDefault(); cv.setPointerCapture(e.pointerId); const x0 = e.clientX; S.drag111 = null;
       // Andy 03:21: fine control. A hit within 6 px wins, else the grid at this zoom (finer when zoomed in); ⌥ = no snap
       const hitNear = (cx, free) => { if (free) return Math.round(secAt(xToBeat(cx)) * 1000) / 1000; const px = cx - r.left; let best = 6, t = null;
         for (const h of (S.info.beats || []).concat(S.warp.filter((q, j) => j !== k).map((q) => q[1]))) { const d = Math.abs(beatToX(beatAt(h), w) - px); if (d < best) { best = d; t = h; } }
         if (t != null) return t;
-        /* Andy 01:44 Dec 15: zoomed in past the finest grid (a grid step wider than 40 px), The One moves freely, to the ms */
+        /* Andy 01:44 Dec 15: zoomed in past the finest grid (a grid step wider than 40 px), Groove moves freely, to the ms */
         if (S.snap === false || gridNow() * w / S.span > 40) return Math.round(secAt(xToBeat(cx)) * 1000) / 1000;
         return secAt(snapGrid(xToBeat(cx))); };
       const mv = (m) => { if (Math.abs(m.clientX - x0) < 3 && !S.drag111) return; creepDrag(m, mv); S.drag111 = { t: hitNear(m.clientX, m.altKey) }; draw(); };
@@ -663,7 +663,7 @@ function onWavePointer(e) {
         if (!d || Math.abs(d.t - S.warp[k][1]) < 0.0005) return draw(); move111(d.t); };
       cv.addEventListener('pointermove', mv); cv.addEventListener('pointerup', up); draw(); return;
     }
-    if (k >= 0) { // Shift-drag The One: its beat stays 0, the audio slides under it (Live's Shift-drag)
+    if (k >= 0) { // Shift-drag the Groove: its beat stays 0, the audio slides under it (Live's Shift-drag)
       S.sel = 'w' + k; e.preventDefault(); cv.setPointerCapture(e.pointerId);
       const t0 = S.warp[k][1], x0 = e.clientX, secPerPx = (secAt(S.p0 + S.span) - secAt(S.p0)) / w;
       const lo = k > 0 ? S.warp[k - 1][1] + 0.01 : 0, hi = k < S.warp.length - 1 ? S.warp[k + 1][1] - 0.01 : S.full.dur;
@@ -745,7 +745,7 @@ function onWaveHover(e) {
     cv.style.cursor = rh && rh[1] < 2 ? 'ew-resize' : '';  /* Andy 21:02: resize arrow on a loop/fill bar's edge */
     S.hoverNote = k >= 0 ? noteHint(warpNoteKey(k)) : rh ? noteHint(rh[0].id) : ''; } // ADR 0079: what would move lights up (no special cursors)
   if (S.warp && e.buttons === 0) { const k = y < WARP_LANE ? S.warp.findIndex((m) => Math.abs(beatToX(m[0], r.width) - x) < 7) : -1, lb = k >= 0 ? markLabel(k) : null;
-    cv.title = [lb ? { drop: 'The One', intro: 'Intro', pickup: 'Pickup', section: 'Warp marker' }[lb] + ' · ' + fmtBeat(S.warp[k][0]) : '', S.hoverNote ? '✎ ' + S.hoverNote : ''].filter(Boolean).join('\n'); }  // Andy 08:36: hover shows the marker's note
+    cv.title = [lb ? { drop: 'Groove', intro: 'Intro', pickup: 'Pickup', section: 'Warp marker' }[lb] + ' · ' + fmtBeat(S.warp[k][0]) : '', S.hoverNote ? '✎ ' + S.hoverNote : ''].filter(Boolean).join('\n'); }  // Andy 08:36: hover shows the marker's note
   // Andy 2026-12-11: with the transport stopped, hovering the marker strip over the play point shows a + that adds a warp marker exactly there
   if (S.warp && e.buttons === 0 && y < WARP_LANE && !S.playing && S.cursor != null && Math.abs(beatToX(S.cursor, r.width) - x) < 7
     && !S.warp.some((m) => Math.abs(m[0] - S.cursor) < 0.05)) g = { t: secAt(S.cursor), plus: true };
@@ -758,12 +758,12 @@ function onWaveMenu(e) {
   const tp = tempoNow().toFixed(2), items = [];
   if (k >= 0) { S.sel = 'w' + k; draw(); // Andy 2026-12-11: right-clicking a warp marker only picks its label
     const lab = markLabel(k), dot = (v) => (lab === v ? '● ' : '○ ');
-    const none = () => { if (lab === 'drop') return toast('Make another marker The One first.'); if (lab === 'section') { S.edit.section = null; S.dirty = true; draw(); updateHdr(); return; } if (lab) { S.edit.intro = 'none'; S.edit.intro_time = null; S.dirty = true; draw(); updateHdr(); } };
+    const none = () => { if (lab === 'drop') return toast('Make another marker the Groove first.'); if (lab === 'section') { S.edit.section = null; S.dirty = true; draw(); updateHdr(); return; } if (lab) { S.edit.intro = 'none'; S.edit.intro_time = null; S.dirty = true; draw(); updateHdr(); } };
     const sw = (c) => `<span style="display:inline-block;width:9px;height:9px;margin:0 6px 0 2px;background:${c};border:1px solid #000;vertical-align:-1px"></span>`;
-    items.push([dot(null) + sw('#f5a142') + 'None (regular warp marker)', none], [dot('drop') + sw(LABC.drop) + 'The One', () => { set111(k); autoGrid(); }], [(noteHint(warpNoteKey(k)) ? '✎ Edit note…' : '✎ Note…'), () => { const key = warpNoteKey(k), lab = markLabel(k); setTimeout(() => notePanel(key, 'Note on ' + (lab ? ({ drop: 'The One', intro: 'the Intro', pickup: 'the Pickup', section: 'the next part start' })[lab] : 'this warp marker'), MARKER_TAGS, e.clientX, e.clientY), 0); }]);
+    items.push([dot(null) + sw('#f5a142') + 'None (regular warp marker)', none], [dot('drop') + sw(LABC.drop) + 'Groove', () => { set111(k); autoGrid(); }], [(noteHint(warpNoteKey(k)) ? '✎ Edit note…' : '✎ Note…'), () => { const key = warpNoteKey(k), lab = markLabel(k); setTimeout(() => notePanel(key, 'Note on ' + (lab ? ({ drop: 'Groove', intro: 'the Intro', pickup: 'the Pickup', section: 'the next part start' })[lab] : 'this warp marker'), MARKER_TAGS, e.clientX, e.clientY), 0); }]);
     if (M().intro_time != null && Math.abs(S.warp[k][1] - +M().intro_time) < 0.005 && introOff()) items.splice(items.length - 1, 0, ['↔ Put the Intro on a 1 (⌘Z undoes)', introFix]);
     items.pop();  // Andy 08:41: right-click opens the note box straight away (typing ready, Enter saves); the label picks sit above it
-    { const key = warpNoteKey(k); notePanel(key, 'Note on ' + (lab ? ({ drop: 'The One', intro: 'the Intro', pickup: 'the Pickup', section: 'the next part start' })[lab] : 'this warp marker'), MARKER_TAGS, e.clientX, e.clientY, items); }
+    { const key = warpNoteKey(k); notePanel(key, 'Note on ' + (lab ? ({ drop: 'Groove', intro: 'the Intro', pickup: 'the Pickup', section: 'the next part start' })[lab] : 'this warp marker'), MARKER_TAGS, e.clientX, e.clientY, items); }
     return;
   }
   { const b = xToBeat(e.clientX), sr = S.selRange, rh = regionAtY(x, r.width, e.clientY - r.top, r.height), bl = barLen(); // ADR 0076 item 20: mark a region from a selection on any stem
@@ -776,7 +776,7 @@ function onWaveMenu(e) {
   if (k < 0) items.push([noteHint('song') ? '✎ Edit song note…' : '✎ Song note…', () => setTimeout(() => notePanel('song', 'Note on the whole song', SONG_TAGS, e.clientX, e.clientY), 0)], null);  // Andy 08:35
   if (k < 0 && S.warp) { const b = xToBeat(e.clientX), t = secAt(b);
     const mk = () => { addWarpAt(b); return S.warp.findIndex((m) => Math.abs(m[1] - t) < 0.002); };
-    items.push(['Add Warp Marker at Playhead  ⌘I', () => warpAtPlayhead(false)], ['Set The One Here', () => { const i = mk(); if (i >= 0) set111(i); }], ['Warp From Here', () => { const i = mk(); if (i >= 0) warpFromHere(i); }], null); }
+    items.push(['Add Warp Marker at Playhead  ⌘I', () => warpAtPlayhead(false)], ['Set Groove Here', () => { const i = mk(); if (i >= 0) set111(i); }], ['Warp From Here', () => { const i = mk(); if (i >= 0) warpFromHere(i); }], null); }
   items.push(['Zoom To Fit  =', () => { if (!S.selRange) return toast('Select a range first (drag in the waveform).'); S.zoomStack = (S.zoomStack || []).concat([[S.p0, S.span]]); zoomTo(S.selRange[0], S.selRange[1] - S.selRange[0]); }],
     ['Zoom Back  -', () => { if ((S.zoomStack || []).length) { const [p, sp] = S.zoomStack.pop(); zoomTo(p, sp); } }],
     ['Fit Content To View Width  0', zoomWhole], null,
@@ -801,18 +801,18 @@ function markLabel(k) {
 function labelSection(k) {
   // Andy 2026-12-13: a marker he put on bar 9 by ear sits a little off the counted 1; take the nearest 1 (within half a beat)
   const b0 = S.warp[k][0], p = bpos(b0), b = Math.round((p <= barLen() / 2 ? b0 - p : b0 + barLen() - p) * 1000) / 1000;
-  if (b < barLen() || Math.abs(b - b0) > 0.5) return toast(`A Section goes on a 1 after The One. This marker is at ${fmtBeat(b0)}: drag it onto a 1 first.`, 5000);
+  if (b < barLen() || Math.abs(b - b0) > 0.5) return toast(`A Section goes on a 1 after the Groove. This marker is at ${fmtBeat(b0)}: drag it onto a 1 first.`, 5000);
   if (b !== b0) { S.warp[k][0] = b; S.edit.markers = true; }
   S.edit.section = [b, S.warp[k][1]]; S.dirty = true; S.sel = 'w' + k; draw(); updateHdr(); autoGrid();
 }
 function labelMarker(k) {
-  if (S.warp[k][0] === 0) return toast('This is The One. Make another marker The One first.');
+  if (S.warp[k][0] === 0) return toast('This is the Groove. Make another marker the Groove first.');
   S.edit.intro_time = S.warp[k][1]; S.edit.intro = 'downbeat';  // the Pickup is gone (Andy 05:22 Dec 15): a label is the Intro
   S.dirty = true; S.sel = 'w' + k; draw(); updateHdr();
 }
-function move111(t) { // The One to time t: that spot becomes a warp marker and the new One
+function move111(t) { // Groove to time t: that spot becomes a warp marker and the new One
   let i = S.warp.findIndex((q) => Math.abs(q[1] - t) < 0.002);
-  if (i < 0 && Math.abs(beatAt(t)) < 0.5) { const k = S.warp.findIndex((q) => q[0] === 0), lo = k > 0 ? S.warp[k - 1][1] : 0, hi = k < S.warp.length - 1 ? S.warp[k + 1][1] : S.full.dur; // a small nudge: The One itself moves
+  if (i < 0 && Math.abs(beatAt(t)) < 0.5) { const k = S.warp.findIndex((q) => q[0] === 0), lo = k > 0 ? S.warp[k - 1][1] : 0, hi = k < S.warp.length - 1 ? S.warp[k + 1][1] : S.full.dur; // a small nudge: Groove itself moves
     if (k >= 0 && t > lo + 0.01 && t < hi - 0.01) { S.warp = S.warp.map((m, j) => (j === k ? [0, Math.round(t * 1000) / 1000] : m)); S.edit.markers = true; S.edit.drop = S.warp[k][1]; S.edit.regrid = true; S.dirty = true; S.sel = 'w' + k; autoGrid(); draw(); updateHdr(); } return; }
   if (i < 0) { addWarpAt(beatAt(t)); i = S.warp.findIndex((q) => Math.abs(q[1] - t) < 0.002); }
   if (i >= 0) { set111(i); S.sel = 'w' + i; autoGrid(); draw(); updateHdr(); } }
@@ -823,21 +823,21 @@ function set111(k, light) {  // light: no stem-column rebuild (the Push knob ste
   renumberFrom(d, k); S.edit.markers = true; S.edit.drop = S.warp[k][1]; S.dirty = true;
   S.sel = 'w' + k; if (!light) buildTrack(); draw();
 }
-/* The One moves to what was beat d: every beat number shifts by d, but nothing moves in the audio (as in Live).
-   Andy 01:27 Dec 15: parts, loops, the Section and loop1/loop2 keep their place too (they used to slide with The One). */
+/* Groove moves to what was beat d: every beat number shifts by d, but nothing moves in the audio (as in Live).
+   Andy 01:27 Dec 15: parts, loops, the Section and loop1/loop2 keep their place too (they used to slide with the Groove). */
 function renumberFrom(d, k) { S.wfSkip = true;  /* its own shift of parts/loops (Andy 01:27-01:49) wins over the follow */
   if (!d || !S.warp) return; const r3 = (x) => Math.round((x - d) * 1000) / 1000;
   S.warp = S.warp.map((m, i) => [i === k ? 0 : r3(m[0]), m[1]]);
   const mm = M(), sh = (o) => Object.fromEntries(Object.entries(o || {}).map(([t, b]) => [t, b - d]));
   if (mm.starts) { S.edit.starts = sh(mm.starts); delete S.edit.starts.ful; } /* Live moves the Start to the new One */ if (mm.ends) S.edit.ends = sh(mm.ends); if (mm.loop) S.edit.loop = [mm.loop[0] - d, mm.loop[1] - d];
-  /* Andy 01:48 Dec 15: the part (and loop) that started on The One moves with it, unless another part start lies between */
+  /* Andy 01:48 Dec 15: the part (and loop) that started on the Groove moves with it, unless another part start lies between */
   const lo = Math.min(0, d), hi = Math.max(0, d), between = (mm.parts || []).some((q) => Math.abs(q.b) > 0.01 && q.b >= lo - 0.01 && q.b <= hi + 0.01);  /* a part start between, or on the new spot */
   const onOne = (q) => Math.abs(q.b) < 0.01 && !between;
   if ((mm.parts || []).length) S.edit.parts = mm.parts.map((q) => ({ ...q, b: onOne(q) ? 0 : r3(q.b) }));
   if ((mm.loops || []).length) S.edit.loops = mm.loops.map((q) => ({ ...q, b: onOne(q) ? 0 : r3(q.b) }));
   if (mm.section && mm.section[0] != null) S.edit.section = [r3(+mm.section[0]), mm.section[1]];
   for (const id of ['secA', 'secB']) if (Array.isArray(mm[id]) && mm[id].length === 2) S.edit[id] = [r3(mm[id][0]), r3(mm[id][1])];
-  S.p0 -= d; if (S.cursor != null) S.cursor = Math.abs(S.cursor) < 0.01 ? 0 : r3(S.cursor);  /* Andy 01:49: a play-from line on The One moves with it */ if (S.lastPlayed != null) S.lastPlayed = r3(S.lastPlayed); if (S.selRange) S.selRange = [r3(S.selRange[0]), r3(S.selRange[1])];
+  S.p0 -= d; if (S.cursor != null) S.cursor = Math.abs(S.cursor) < 0.01 ? 0 : r3(S.cursor);  /* Andy 01:49: a play-from line on the Groove moves with it */ if (S.lastPlayed != null) S.lastPlayed = r3(S.lastPlayed); if (S.selRange) S.selRange = [r3(S.selRange[0]), r3(S.selRange[1])];
 }
 // Warp From Here (Straight) / Warp N BPM From Here: one tempo from this marker to the end
 // Warp From Here: re-warp right of this marker from the detected beats, one marker per bar (as Live's auto-warp)
@@ -853,7 +853,7 @@ function warpFromHere(k) {
 function arrowKey(e) {
   const g = gridNow(), dir = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : -1, horiz = e.key === 'ArrowLeft' || e.key === 'ArrowRight';
   if (S.sel === 'part' && horiz && S.selPart != null) return nudgePart(S.selPart, dir * ((PART_NUDGE_SHIFT_BAR ? !e.shiftKey : e.shiftKey) ? 1 : barLen()));
-  if (S.sel.startsWith('w') && horiz && S.warp[+S.sel.slice(1)] && S.warp[+S.sel.slice(1)][0] === 0) { // Andy 03:21: nudge The One: ← → by the grid, ⌥ ← → by 10 ms
+  if (S.sel.startsWith('w') && horiz && S.warp[+S.sel.slice(1)] && S.warp[+S.sel.slice(1)][0] === 0) { // Andy 03:21: nudge the Groove: ← → by the grid, ⌥ ← → by 10 ms
     const t0 = S.warp[+S.sel.slice(1)][1], t = e.altKey ? Math.round((t0 + dir * 0.01) * 1000) / 1000 : secAt(snapGrid(dir * g)); if (t > 0 && t < S.full.dur) move111(t); return true; }
   if (S.sel.startsWith('w') && horiz) { const k = +S.sel.slice(1), w = S.warp; if (w[k][0] === 0) return false;
     const nb = w[k][0] + dir * g; if ((k > 0 && nb <= w[k - 1][0]) || (k < w.length - 1 && nb >= w[k + 1][0])) return true;
@@ -882,7 +882,7 @@ async function onWaveDbl(e) {
     const k = S.warp.findIndex((m) => Math.abs(beatToX(m[0], r.width) - x) < 7 && y < WARP_LANE);
     if (k >= 0) { if (Date.now() - (S.madeAt || 0) < 600) return; return removeMarker('w' + k); } } // a double-click on the pseudo-marker keeps the marker its first click made
   if (!S.warp) { // no warp yet (the batch hasn't reached this song): build the grid the batch would, then add the marker
-    const t0 = secAt(xToBeat(e.clientX)); toast('Building the grid from The One…', 8000);
+    const t0 = secAt(xToBeat(e.clientX)); toast('Building the grid from the Groove…', 8000);
     S.edit.drop = dropTime(); S.edit.regrid = true; S.dirty = true; await saveSong(true);
     if (!S.warp) return toast('Couldn\'t build a grid for this song.');
     return addWarpAt(beatAt(t0));
@@ -966,7 +966,7 @@ function barCounter() { let el = $('#barctr'); const mid = $('#sbmid'); if (!mid
   else { const b = S.playing && S.playBeat != null ? S.playBeat : S.cursor; if (b == null) { el.textContent = ''; return; } const i = partOf(b);
     if (i >= 0) { const p = ps[i], e = i + 1 < ps.length ? ps[i + 1].b : endB, tot = Math.max(1, Math.round((e - p.b) / bl)), n = Math.min(tot, Math.floor((b - p.b) / bl + 1e-6) + 1);
       txt = `${n}/${tot} bars`; col = p.name ? PARTC[p.name] || '#eee' : '#bbb'; tip = `Bar ${n} of ${tot} in ${labs[i] || 'this blank space'}`; }
-    else { txt = `Bar ${barIdx(b) + 1}`; tip = 'Bar from The One'; } }
+    else { txt = `Bar ${barIdx(b) + 1}`; tip = 'Bar from the Groove'; } }
   if (el._t !== txt + col) { el._t = txt + col; el.textContent = txt; el.style.color = `color-mix(in srgb, ${col} 70%, #fff)`; el.title = tip; } }
 // Andy 06:10 Dec 15: while dragging on the waveform, the same count rides under the mouse
 { let on = false; const tip = () => { let t = $('#dragctr'); if (!t) { t = document.createElement('div'); t.id = 'dragctr'; document.body.appendChild(t); } return t; };
@@ -1124,12 +1124,12 @@ function draw() {
         const tw = g.measureText(txt).width + 8, lx = x + 4 + tw > W ? x - 4 - tw : x + 4;
         g.fillStyle = 'rgba(20,20,20,.85)'; g.beginPath(); g.roundRect(lx, WARP_LANE + 22, tw, 14, 3); g.fill();  /* below the part name tags (they overlapped) */
         g.fillStyle = S.playing ? '#ffffff' : '#e6e6e6'; g.fillText(txt, lx + 4, WARP_LANE + 32); } }
-    const farOut = viewFar(W);  // Andy 07:02: zoomed out that far, plain warp tabs hide (The One / Intro flags stay)
+    const farOut = viewFar(W);  // Andy 07:02: zoomed out that far, plain warp tabs hide (Groove / Intro flags stay)
     (S.warp || []).forEach((mk, k) => { const dr = S.drag111 && S.sel === 'w' + k; if (farOut && !markLabel(k) && S.sel !== 'w' + k) return; const x = dr ? beatToX(beatAt(S.drag111.t), W) : beatToX(mk[0], W); if (x < -8 || x > W + 8) return; const on = S.sel === 'w' + k;
-      if (dr) { g.fillStyle = '#111'; g.fillRect(Math.round(x), WARP_LANE, 1, H - WARP_LANE); } // ADR 0082 item 2: The One flag itself moves while dragged
+      if (dr) { g.fillStyle = '#111'; g.fillRect(Math.round(x), WARP_LANE, 1, H - WARP_LANE); } // ADR 0082 item 2: Groove flag itself moves while dragged
       const hv = S.hoverWarp === k || S.dragWarpK === k, lab = markLabel(k) === 'section' ? null : markLabel(k);  /* Andy 06:41: the Next part flag is hidden (a plain warp tab; the grid still pins to that part) */ g.fillStyle = LABC[lab] || (hv ? '#ffc27a' : '#f5a142'); g.strokeStyle = on || hv ? (markLabel(k) === 'drop' && !hv ? '#ffffff' : '#fff') : '#1a1a1a'; g.lineWidth = on || hv ? 1.5 : 1;
       g.beginPath();
-      if (lab) { const X = Math.round(x) + .5; g.moveTo(X, 1); g.lineTo(X + 13, 6); g.lineTo(X, 11); g.closePath(); g.rect(X - .75, 1, 1.5, 17); } // Andy 22:11: The One / Intro / Pickup = a pennant on a pole, colour only (black, white, grey); name on hover
+      if (lab) { const X = Math.round(x) + .5; g.moveTo(X, 1); g.lineTo(X + 13, 6); g.lineTo(X, 11); g.closePath(); g.rect(X - .75, 1, 1.5, 17); } // Andy 22:11: Groove / Intro / Pickup = a pennant on a pole, colour only (black, white, grey); name on hover
       else { const X = Math.round(x) + .5; g.moveTo(X - 6, 1); g.lineTo(X + 6, 1); g.lineTo(X + 6, 11); g.lineTo(X, 17); g.lineTo(X - 6, 11); g.closePath(); }  // Andy 22:16: Live's tab with a point at the bottom on its grid line
       if (lab === 'drop' && !(on || hv)) g.strokeStyle = '#c8c8c8';  // a light edge so the black pennant reads on the dark strip
       g.fill(); g.stroke(); g.lineWidth = 1;

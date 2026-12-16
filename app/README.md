@@ -25,7 +25,7 @@ Process holds the steps for the open folder. Clicking a step sorts its songs to 
    - **Check:** the file must decode and have a Mixed In Key key in its name.
    - **Grid:** Beat This gives beats, bars and tempo.
    - **Split:** Modal, whole song, FLAC, only for songs with no stems yet.
-   - **Markers:** The One (where the main groove sets in), the Intro and the song's parts are suggested.
+   - **Markers:** the Groove (where the main groove sets in; was "The One"), the Intro and the song's parts are suggested.
    - **Warp:** written for the full song only if it has none (ADR 0069); every stem gets a copy of it.
 2. **Learn.** The training checklist for the open song (Start, Parts, Fills, Drums), each line with how sure the app is,
    plus Confirm all for the songs the app is sure of. **Confirm** (the padlock, or Cmd+Enter) saves exactly what you see.
@@ -33,8 +33,8 @@ Process holds the steps for the open folder. Clicking a step sorts its songs to 
    learn from (ADR 0089, 0091). Learning and the Scoreboard sit at the bottom of the panel.
    **On rails (ADR 0093):** while Learn is open only the current song opens, one question at a time, each looping 2 bars
    either side of its spot. Enter = yes, Shift+Enter = back, Esc leaves (the lightbulb comes back to the same question).
-   Start asks The One, tempo + feel (1 Straight, 2 Shuffle, 3 Triplet, T taps), the Intro (` taps it) and the key when
-   unsure. Parts is one play-through from The One: 2-8 tap parts, F a fill, D where the click drifts, → skips ahead,
+   Start asks the Groove, tempo + feel (1 Straight, 2 Shuffle, 3 Triplet, T taps), the Intro (` taps it) and the key when
+   unsure. Parts is one play-through from the Groove: 2-8 tap parts, F a fill, D where the click drifts, → skips ahead,
    Enter ends it; then each tap loops for a check (a number renames). Skip asks why (Not now, Bad file, No beat).
 3. **Export.** All the Live settings (clip starts, launch, quantize, levels, fills, name preview), saved per folder.
    Export renames the finished songs' stems (with their .asd) using the Names settings, adds `(ful)` to the full song,
@@ -53,7 +53,7 @@ Nothing is written into the music folders except the stems, cut fills and loops,
 Also in the waveform:
 - **● Click** (or K) turns the metronome on. It clicks on every beat of the warp grid, with a higher click on each
   bar's 1, in time with the song (it follows warp edits and the tempo + feel choice, and loops with a Fill). The slider sets its volume.
-- **Keys:** Space plays/stops, ` sets the Intro and 1 The One at the play line, 2-8 add parts, K the metronome,
+- **Keys:** Space plays/stops, ` sets the Intro and 1 the Groove at the play line, 2-8 add parts, K the metronome,
   Cmd+L loops the selection, Cmd+3 triplet grid, Cmd+4 snap, Cmd+Z / Shift+Cmd+Z undo/redo.
 - **Hover** the upper half of the waveform near a transient: a ghost marker appears; drag it to make a warp marker and
   move it (snaps to the grid; Shift = free). **Right-click** a warp marker: Set 1.1.1 Here, Warp From Here (Straight),
@@ -61,7 +61,7 @@ Also in the waveform:
 - **Click-drag** in the waveform selects a section (whole beats); **⌘L** loops it (loop brace + loop on), ⌘L again turns
   the loop off. With the loop on, playback loops the brace, as Live does.
 - **Cmd-click** removes a marker (warp dot, Intro, Fill; on Start/End it puts them back where the rules place them).
-  **Double-click** a warp marker removes it; right-click it and pick The One to move The One there.
+  **Double-click** a warp marker removes it; right-click it and pick Groove to move the Groove there.
 - **Start and End markers** (the row under the loop brace) are Live's own clip markers. Click a stem on the right
   to pick its clip, then drag its Start or End (whole beats). The From menu places Start; dragging overrides it.
 - The **Intro** flag is also a warp marker (as in Live): on Confirm its hit is pinned to its whole beat before The One,
