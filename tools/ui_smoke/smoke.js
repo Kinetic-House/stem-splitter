@@ -271,6 +271,10 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
     await p.evaluate(() => { if (S.tab === 'learn') setTab('tests'); }); await p.click('#rphd [data-rp=export]'); await wait(800);
     const xh = await p.evaluate(() => document.getElementById('panes').offsetHeight);
     ok('U2 the bottom panel is Home\'s height on Tests, Export and while learning', th.hid && th.libH === fh.libH && lh.libH === fh.libH && xh === fh.libH, { home: fh.libH, tests: th.libH, learn: lh, exp: xh }); }
+  { const u3 = await p.evaluate(() => { const l = document.getElementById('lsearch'), c = document.getElementById('crumbs'), r = l && l.getBoundingClientRect();
+      return { inLeft: !!(l && l.closest('#tleft')), crumbsShown: !!(c && c.offsetWidth), w: r && Math.round(r.width), h: r && Math.round(r.height), x: r && Math.round(r.left) }; });
+    ok('U3 no folder path in the top bar; the search box sits top-left and larger', u3.inLeft && !u3.crumbsShown && u3.w >= 300 && u3.h >= 30 && u3.x < 40, u3);
+    await p.screenshot({ path: `${SHOTS}/u-topbar.png`, clip: { x: 0, y: 0, width: 1400, height: 44 } }); }
   ok('G3 no page errors', errs.length === 0, errs.slice(0, 5));
   await b.close();
   const bad = results.filter((r) => !r[1]).length;
