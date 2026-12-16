@@ -831,3 +831,5 @@ body.rails #songbar #sbmid > #lvvol,body.rails #songbar #sbmid > #lvmet,body.rai
 #wavewrap>#partsband .pt b{right:0}#partsband .pjoin{z-index:2;pointer-events:none}
 #wavewrap>#partsband{border-bottom:0}  /* Andy 07:56 Dec 16: no black edge under the section blocks */
 #wavewrap>#partsband .pt.picked b{box-shadow:inset 0 2px 0 var(--grey-0)}  /* Andy 07:59 Dec 16: sides come from the full-height picked outline; no bottom edge so it runs down */
+/* Andy 08:06 Dec 16: part lines live only in the name strip, never down over the waves */
+#wavewrap>#partsband .pjoin{bottom:auto!important;height:18px}
