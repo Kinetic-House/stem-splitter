@@ -878,3 +878,10 @@ body.shell #tleft #crumbs{display:none}
 #tleft #lsearch input{height:28px;font:14px system-ui;color:var(--grey-0)}
 #tleft #lsearch input::placeholder{color:var(--grey-400)}
 #tleft #lsearch:focus-within{border-color:var(--needs);box-shadow:0 0 0 2px color-mix(in srgb,var(--needs) 30%,transparent)}
+
+/* Andy 20:44 Dec 16: the grid is being rebuilt from a moved Groove (background, nothing else waits) */
+body.gridbusy #cv{cursor:progress}
+body.gridbusy #saveov{background:rgba(0,0,0,.88)}  /* Andy 20:50 Dec 16: black while the grid rebuilds */
+#gridwipe{position:absolute;inset:0;z-index:40;background:rgba(0,0,0,.88);pointer-events:none;animation:gridwipe .3s ease-out forwards}
+@keyframes gridwipe{from{clip-path:inset(0 0 0 0)}to{clip-path:inset(0 0 0 100%)}}
+@media (prefers-reduced-motion:reduce){#gridwipe{display:none}}

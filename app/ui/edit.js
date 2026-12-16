@@ -8,14 +8,37 @@ function movedSection() {
   const added = S.warp.length - S.info.warp.markers.length, removed = S.info.warp.markers.some((m) => !S.warp.some((q) => q[0] === m[0]));
   return moved.length === 1 && added <= 1 && !removed && moved[0][0] >= barLen() && onOne(moved[0][0]) ? moved[0] : null;
 }
-// Andy 2026-12-12 05:25: the grid rebuilds the moment the Drop or the Section is set, no Save needed (⌘Z undoes it).
-// It doesn't confirm the song; Save/Confirm still do that.
-async function autoGrid() {
-  return; // Andy 2026-12-13 03:19: no grid rebuild while editing; Confirm (or Save) rebuilds it from the markers
-  if (!S.song || S.autoBusy) return;
+// Andy 20:44 Dec 16: "groove rebuild as I edit it but make it smooth when they move the groove flag" (it was off since
+// 13 Dec). The flag moves at once; 0.15 s after the last move the grid is rebuilt from it on the server, in the
+// background: no reload, playback and the view stay, more moves while it works just run it again. A step save (not
+// a Confirm). ⌘Z puts the grid back (grid-undo).
+function autoGrid() {
+  if (!S.song || isLocked() || isSet()) return;  // a Set song saves only when he presses Set song (Dec 16 rule)
   if (!(S.edit.drop !== undefined || (S.edit.section && S.edit.section.length) || movedSection())) return;
-  S.autoBusy = true; try { await saveSong(true, true); } finally { S.autoBusy = false; }
+  if (S.edit.drop !== undefined) S.edit.regrid = true;  // rebuilt from the Groove, not just renumbered
+  S.autoGen = (S.autoGen || 0) + 1; clearTimeout(S.autoT); S.autoT = setTimeout(gridRebuild, 150);
 }
+async function gridRebuild() {
+  S.autoT = null; if (S.autoBusy) { S.autoAgain = true; return; }
+  const rel = S.song, gen = S.autoGen, drop = S.edit.drop; if (!rel) return;
+  S.autoBusy = true; document.body.classList.add('gridbusy');
+  // Andy 20:50 Dec 16: any wait shows a black cover over the waveform (only past 150 ms, so a quick rebuild doesn't flash)
+  const GL = 'Rebuilding the grid from your Groove…', cov = setTimeout(() => { SAVING.push(GL); savingSet(); }, 150);
+  try {
+    S.edit.stems_later = true;  // the server answers once the song's grid is written; the stems follow (Andy 20:51)
+    S.lastSaved = null; const ok = await saveSong(true, true, true, true); delete S.edit.stems_later; if (!ok || S.song !== rel) return;
+    const info = S.lastSaved && S.lastSaved.rel === rel && S.lastSaved.warp ? S.lastSaved : await api('/api/song?fast=1&rel=' + encodeURIComponent(rel)); if (S.song !== rel) return;
+    if (gen !== S.autoGen) { S.autoAgain = true; return; }  // moved again meanwhile: the next run takes it
+    if (drop !== undefined) S.grooveMoved = { rel, t: +drop };
+    S.edit = {}; S.dirty = false; S.undo = []; S.gridUndo = rel;
+    S.info.mark = info.mark; S.info.warp = info.warp; if (info.warp && info.warp.markers) S.warp = info.warp.markers.map((m) => [m[0], m[1]]);
+    buildTrack(); draw(); updateHdr();
+  } catch (x) { toast('Grid not rebuilt: ' + x.message, 5000); }
+  finally { clearTimeout(cov); const k = SAVING.lastIndexOf(GL); if (k >= 0) { const o = document.getElementById('saveov'), w = o && o.cloneNode(true);  // the cover wipes off left to right over the new grid (Andy 20:51)
+      SAVING.splice(k, 1); savingSet(); if (w && document.getElementById('wavewrap')) { w.id = 'gridwipe'; w.textContent = ''; document.getElementById('wavewrap').append(w); setTimeout(() => w.remove(), 400); } } S.autoBusy = false; document.body.classList.remove('gridbusy'); if (S.autoAgain) { S.autoAgain = false; gridRebuild(); } }
+}
+// Learn's Next after the Groove waits for a rebuild that is due or running, so the next question has the new grid
+async function gridSettled() { if (S.autoT) { clearTimeout(S.autoT); await gridRebuild(); } for (let i = 0; i < 100 && (S.autoBusy || S.autoT); i++) await new Promise((r) => setTimeout(r, 100)); }
 // ---------- Set tag (Andy 00:07-00:18 Dec 16, replaces the padlock of ADR 0089): no locks. A finished song shows a green "✓ Set" tag
 // (notebook "locked"/"confirmed" = Set). Editing it turns the tag orange "● N changes · Set song ↵"; nothing saves until he presses it
 // (or Enter). Right-click the tag: what changed + Revert. Only an earlier version (History) is read-only.
@@ -65,7 +88,7 @@ async function saveSong(silent, auto, noReload, draft) {  // draft: a Learn step
   { const sc = (S.info.mark || {}).section; if (!edit.anchor && edit.drop !== undefined && sc && edit.section !== null) { const kb = Math.round((beatAt(sc[1]) - beatAt(edit.drop)) / barLen()) * barLen(); if (kb >= barLen()) edit.anchor = edit.section = [kb, sc[1]]; } }
   if (edit.regrid && edit.markers) delete edit.markers; // a new One or tempo rebuilds the grid
   const rel = S.song;
-  try { const sv = await api('/api/song/save', { rel, edit }); const z = auto ? ' ⌘Z undoes it.' : ''; if (noReload && draft) { if (S.song === rel) S.dirty = false; return true; } if (noReload) { const d0 = (S.lib || []).find((x) => x.rel === rel); if (d0) d0.locked = true; if (S.song === rel && S.info) { S.info.mark = S.info.mark || {}; S.info.mark.locked = true; S.dirty = false; } return true; }  // Confirm saves in the background: the next song may already be open
+  try { const sv = await api('/api/song/save', { rel, edit }); S.lastSaved = sv; const z = auto ? ' ⌘Z undoes it.' : ''; if (noReload && draft) { if (S.song === rel) S.dirty = false; return true; } if (noReload) { const d0 = (S.lib || []).find((x) => x.rel === rel); if (d0) d0.locked = true; if (S.song === rel && S.info) { S.info.mark = S.info.mark || {}; S.info.mark.locked = true; S.dirty = false; } return true; }  // Confirm saves in the background: the next song may already be open
     if (auto) S.gridUndo = S.song; if (!auto && !draft && S.info) { S.info.mark = S.info.mark || {}; S.info.mark.locked = true; const d0 = (S.lib || []).find((x) => x.rel === S.song); if (d0) d0.locked = true; listChanged(); setTimeout(showLock, 0); }
     if (sv && sv.refit) toast((edit.anchor ? 'Grid rebuilt from your Groove and the next part: ' : (edit.fit_intro ? 'Intro and the Groove now both on a 1: ' : 'Grid rebuilt to fit your Pickup and the Groove: ')) + sv.refit.replace(/ \[marks\]$/, '') + z, 7000); else if (auto) toast((edit.anchor ? 'Grid rebuilt from your Groove and Section.' : 'Grid rebuilt from your 1.1.1.') + z, 5000); else if (!silent) toast('Saved. Stems use the new warp.'); S.dirty = false; if (noReload) return true; await openSong(S.song, true); if (shift) { S.p0 -= shift; draw(); } refreshTray(); return true; }
   catch (x) { toast('Not saved: ' + x.message, 8000); return false; }
