@@ -324,10 +324,13 @@ async function rlSkip(why) { const m = $('#rlskipm'); if (m) m.remove(); const r
   if (nx) { toast(`${said} · next: ${rlName(nx)}`, 3000); rlOpen(nx); } else toast(`${said}. No more songs to learn here.`, 4000); }
 
 // ---------- the order: runs of 5 songs of one kind, skipped songs at the end ----------
-function rlOrder(rows) { const T = (S.train && S.train.songs) || {}, sk = (d) => (T[d.rel] || {}).skipped_at || 0;
-  return rows.filter((d) => !sk(d)).concat(rows.filter((d) => sk(d)).sort((a, b) => sk(a) - sk(b))); }
+// Andy 06:37 Dec 16: songs loaded for a Groove re-check (train "why" starts "Groove re-check") come first in Learn
+const rlRecheck = (rel) => /^Groove re-check/.test((((S.train && S.train.songs) || {})[rel] || {}).why || '');
+function rlOrder(rows) { const T = (S.train && S.train.songs) || {}, sk = (d) => (T[d.rel] || {}).skipped_at || 0, un = rows.filter((d) => !sk(d));
+  return un.filter((d) => rlRecheck(d.rel)).concat(un.filter((d) => !rlRecheck(d.rel)), rows.filter((d) => sk(d)).sort((a, b) => sk(a) - sk(b))); }
 function rlNext(cur) { const lib = S.lib || [], open = trainRows(lib, 'open').map((d) => d.rel).filter((r) => r !== cur), todo = trainRows(lib, 'todo').filter((d) => d.rel !== cur);
   if (open.length) return open[0];
+  const rc = todo.find((x) => rlRecheck(x.rel) && !((S.train.songs || {})[x.rel] || {}).skipped_at); if (rc) return rc.rel;
   const run = S.railsRun; if (run && run.n < 5) { const d = todo.find((x) => kindOf(trayOf(x.rel)) === run.kind && !((S.train.songs || {})[x.rel] || {}).skipped_at); if (d) return d.rel; }
   return (todo[0] || {}).rel || null; }
 function rlCountRun(rel) { const k = kindOf(trayOf(rel)), run = S.railsRun; if (run && run.kind === k) run.n++; else S.railsRun = { kind: k, n: 1 }; }

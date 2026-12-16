@@ -181,6 +181,11 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
     const g = cv.getContext('2d'), fr = g.fillRect.bind(g), rr = g.roundRect.bind(g); let got = null; g.roundRect = (x, y, w, h, r) => { if (h === 14) got = [x, w]; return rr(x, y, w, h, r); }; draw(); g.roundRect = rr;
     return { L, got }; });
   ok('L1 the play-from readout stays left of the question box', !rd.skip && rd.got && rd.got[0] + rd.got[1] <= rd.L, rd);
+  // ---- N. Groove re-check songs come first in Learn (Andy 2026-12-16 06:37)
+  const rc = await p.evaluate(() => { const T = S.train.songs || (S.train.songs = {}), rows = trainRows(S.lib || [], 'todo'); if (rows.length < 2) return { skip: rows.length };
+    const last = rows[rows.length - 1].rel, was = T[last]; T[last] = { ...(was || {}), why: 'Groove re-check: yours vs new rule' };
+    const first = trainRows(S.lib || [], 'todo')[0].rel, nx = rlNext('__none__'); if (was) T[last] = was; else delete T[last]; return { last, first, nx }; });
+  ok('N1 a Groove re-check song comes first in Learn', !rc.skip && rc.first === rc.last && rc.nx === rc.last, rc);
   ok('G3 no page errors', errs.length === 0, errs.slice(0, 5));
   await b.close();
   const bad = results.filter((r) => !r[1]).length;
