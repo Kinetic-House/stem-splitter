@@ -148,7 +148,13 @@ function rlYes() { return rlSaving(rlYes_); }
 async function rlYes_() { const q = rlQ(); if (!q) return await trainEnter();
   {
     if (q.k === 'count') { if (S.tf) await tfKeep(); if (RL.clickWas === false && S.click) toggleClick(); RL.clickWas = null; ttick('count'); }
-    if (q.k === 'one') ttick('one');
+    if (q.k === 'one') { ttick('one');
+      // Andy 17:57 Dec 16: a Groove he fixed rebuilds the grid from it now (a step save, not a Confirm), so the next
+      // question's tempo and feel are the new grid's, not the old one's
+      if (S.edit.drop !== undefined && S.dirty && !isLocked()) { const rel = S.song; S.edit.regrid = true;
+        const ok = await saveSong(true, false, false, true); if (S.song !== rel) return;
+        // the reload can rebuild the question list: find the question by name, not by number
+        const j = RL.qs.findIndex((x) => x.k === (ok ? 'count' : 'one')); if (j >= 0) { RL.i = j; rlSavePos(); return rlGo(); } if (!ok) return rlGo(); } }
     if (q.k === 'intro') ttick('intro');
     if (q.k === 'key') { const o = ((M().key_check || {}).options || [])[RL.keyIdx]; rlStopChord(); if (o && RL.keyPick && RL.keyPick !== S.info.key) { try { const m = await api('/api/song/key', { rel: S.song, key: o.key }); S.info.mark = m; S.info.key = m.key; buildTrack(); draw(); toast(`Key set to ${m.key}`, 1500); } catch (x) { toast(x.message); } } RL.keyPick = null; ttick('key'); }
     if (q.k === 'play') { if (RL.play) return rlEndPlay(); return rlPlayThrough(); }

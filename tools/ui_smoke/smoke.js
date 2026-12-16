@@ -248,6 +248,12 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
       ok('T3 on Tests the run\'s songs are listed only in the panel (library empty)', lib.rows === 0 && /Tests panel/.test(lib.note) && lib.panel === T.n, lib);
       await p.click('#rpgo'); await wait(2500); s = await st();
       ok('T4 the lightbulb on Tests opens the TOP song of the Tests list in Learn', s.tab === 'learn' && s.song === T.rels[0], s);
+      { // Andy 17:57: fix the Groove, Next: the grid is rebuilt from it before the tempo/feel question (asked here on purpose)
+        await p.evaluate(() => { trainGo(0); }); await wait(800); await p.evaluate(() => { RL.qs = [{ k: 'one' }, { k: 'count' }]; RL.i = 0; rlGo(); }); await wait(500);
+        const g = await p.evaluate(() => { const t0 = dropTime(), t = +(t0 + 4 * barLen() * 60 / tempoNow()).toFixed(3); move111(t); return { t0, t, drop: S.edit.drop }; });
+        await p.keyboard.press('Enter'); await wait(1000); for (let i = 0; i < 30 && await p.evaluate(() => S.dirty || RL.busy); i++) await wait(500); await wait(1500);
+        const v = await p.evaluate(() => ({ hint: ((document.querySelector('#rlhint') || {}).innerText || '').split('\n')[0], dirty: S.dirty, drop: (S.info.mark || {}).drop, one: dropTime(), song: S.song }));
+        ok('T4c Next after fixing the Groove saves it (grid rebuilt from it) before the next question', !/Groove right/.test(v.hint) && !v.dirty && Math.abs(v.drop - g.drop) < 0.06, { g, v }); s = await st(); }
       const was = s.song; for (let i = 0; i < 40 && (await st()).song === was; i++) { await p.keyboard.press('Enter'); await wait(900); }
       await wait(6000);
       const T2 = await p.evaluate(() => { const r = testRun(null) || (S.tests.runs || [])[0]; return { done: r.done.length, panel: S.panel, txt: (document.querySelector('#rptop .trh') || {}).textContent || '' }; });
