@@ -192,6 +192,12 @@ def truths(limit: int | None = None, only: str | None = None) -> list[dict]:
             gone.append((rel, a, s))
             continue
         intro = None if _none(a.get("intro")) or a.get("intro") == "pickup" else a.get("intro_time")
+        try:  # Andy 07:36 Dec 16: the Intro PART's start is the answer; an old Intro mark only where there is no Intro part
+            m = E.mark_of(s)
+            if m.get("parts_by_andy") and any(p.get("name") == "Intro" for p in m.get("parts") or []):
+                intro = E.intro_part_t(s, m)
+        except Exception:  # noqa: BLE001
+            pass
         pick = a.get("pickup", a.get("pickup_time"))
         out[rel] = {"rel": rel, "one": float(a["drop"]), "next": _sec_t(a.get("section")),
                     "intro": intro, "pickup": pick, "bpm": a.get("bpm"), "src": a.get("source")}
@@ -309,7 +315,7 @@ def _intro_finders(s, b, d, t):
     try:
         import parts as PT
         P = PT.find(s, b, one, section_t=t.get("next"))
-        ip = next((p for p in P if p.get("name") == "Intro" and p.get("rel_bar", 0) < 0), None)
+        ip = next((p for p in P if p.get("name") == "Intro"), None)  # before or after the Groove (Andy 07:36 Dec 16)
         out["parts"] = float(ip["t"]) if ip and "t" in ip else None
     except Exception:  # noqa: BLE001
         out["parts"] = None

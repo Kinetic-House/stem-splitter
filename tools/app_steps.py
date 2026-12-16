@@ -791,7 +791,7 @@ def warp_stems(folder, only=None, drm_from="drop", vt_from="first", pickup="next
             bar = float(np.floor(b0 / 4) * 4)
             start = bar + 4 if (b0 - bar >= pickup_beats and (mark or {}).get("pickup", pickup) == "next") else bar
             m = mark or {}
-            it = m.get("intro_time")
+            it = None  # Andy 07:36 Dec 16: the Intro is just a part; clips start/end from sections, never from an Intro mark
             if m.get("intro") == "pickup":  # ADR 0083: an old-shape mark kept the Pickup in the Intro's slot
                 it = None
             # ADR 0083 rule 5: the Intro sits on its real first hit (any whole beat), not rounded to a bar

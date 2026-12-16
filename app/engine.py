@@ -857,7 +857,7 @@ def refit_from_marks(song: Path, mark: dict, fit_intro: bool = False):
     Andy 2026-12-15 02:32: an Intro off the 1 is never fixed by itself; only his one-click Fix (fit_intro) re-tracks the
     grid with the smallest tempo change that puts both the Intro and The One on a 1 (whole bars apart)."""
     import feel
-    has_intro = mark.get("intro") not in (None, "none") and mark.get("intro_time") is not None
+    has_intro = False  # Andy 07:36 Dec 16: the Intro is just a part; it never re-tracks or pins the grid
     if has_intro and not fit_intro:
         return None
     t0 = mark.get("intro_time") if has_intro else (mark.get("pickup_time") if PICKUP else None)
@@ -2238,7 +2238,7 @@ def pin_intro(song: Path, beat: float, t: float):
 
 def pin_marks(song: Path, mark: dict):
     """ADR 0083: the Intro and the Pickup are both pinned warp markers (Pickup before Intro before Drop)."""
-    for t, b in ((mark.get("intro_time"), mark.get("intro_beat")) if mark.get("intro") not in (None, "none") else (None, None),
+    for t, b in ((None, None),  # Andy 07:36 Dec 16: the Intro no longer pins a warp marker
                  (mark.get("pickup_time"), mark.get("pickup_beat"))):
         if t is not None and b is not None:
             try:
@@ -2564,6 +2564,22 @@ def parts_match(guess, answer) -> bool:
     his, skip = parts_marked(answer)
     g = sorted([{"b": float(p["b"]), "name": p.get("name")} for p in (guess or []) if p.get("b") is not None and not in_skip(p["b"], skip)], key=lambda p: p["b"])
     return len(g) == len(his) and all(abs(p["b"] - q["b"]) <= 0.25 and p["name"] == q["name"] for p, q in zip(g, his))
+
+
+def intro_part_t(song: Path, m: dict | None = None):
+    """Andy 07:36 Dec 16: the Intro is just a part. Its start in seconds (before or after the Groove), from his parts
+    and the full song's warp; None when the song has no Intro part."""
+    import numpy as np
+    m = mark_of(song) if m is None else m
+    ip = next((p for p in (m.get("parts") or []) if p.get("name") == "Intro"), None)
+    mk = (read_asd(song) or {}).get("markers") or []
+    if ip is None or len(mk) < 2:
+        return None
+    mb, ms = np.array([x[0] for x in mk], float), np.array([x[1] for x in mk], float)
+    b = float(ip["b"])
+    if b < mb[0]:
+        return float(ms[0] + (b - mb[0]) * (ms[1] - ms[0]) / (mb[1] - mb[0]))
+    return float(np.interp(b, mb, ms))
 
 
 def part_times(song: Path) -> list | None:
