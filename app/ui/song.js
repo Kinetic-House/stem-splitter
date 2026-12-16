@@ -665,9 +665,18 @@ function onWavePointer(e) {
         /* Andy 01:44 Dec 15: zoomed in past the finest grid (a grid step wider than 40 px), Groove moves freely, to the ms */
         if (S.snap === false || gridNow() * w / S.span > 40) return Math.round(secAt(xToBeat(cx)) * 1000) / 1000;
         return secAt(snapGrid(xToBeat(cx))); };
-      const mv = (m) => { if (Math.abs(m.clientX - x0) < 3 && !S.drag111) return; creepDrag(m, mv); S.drag111 = { t: hitNear(m.clientX, m.altKey) }; draw(); };
-      const up = () => { cv.removeEventListener('pointermove', mv); cv.removeEventListener('pointerup', up); const d = S.drag111; S.drag111 = null;
-        if (!d || Math.abs(d.t - S.warp[k][1]) < 0.0005) return draw(); move111(d.t); };
+      /* Andy 20:52 Dec 16: while the Groove is held, the song shows as it would be with the Groove there: the grid,
+         bar numbers, parts and Start renumbered from the held spot (the view follows, so the audio stays under the
+         pointer). Nothing is kept until release; then the grid is rebuilt from it (autoGrid). */
+      const keep = { warp: S.warp, edit: S.edit, dirty: S.dirty, wfSkip: S.wfSkip, p0: S.p0 }, back = () => Object.assign(S, keep);
+      // a move under half a beat is a nudge (move111 moves the flag itself, no renumbering): no shift to show
+      const shiftOf = (t) => { const d = beatAt(t); return Math.abs(d) < 0.5 ? 0 : Math.abs(d - Math.round(d)) < 0.05 ? Math.round(d) : d; };
+      let lastD = 0;
+      const mv = (m) => { if (Math.abs(m.clientX - x0) < 3 && !S.drag111) return; creepDrag(m, mv); keep.p0 += S.p0 - (keep.p0 - lastD); back();  // keeps a creepDrag scroll
+        const t = hitNear(m.clientX, m.altKey), d = shiftOf(t); S.drag111 = { t }; lastD = d;
+        if (d) { S.edit = { ...keep.edit }; renumberFrom(d, -1); S.p0 = keep.p0 - d; } draw(); };
+      const up = () => { cv.removeEventListener('pointermove', mv); cv.removeEventListener('pointerup', up); const dg = S.drag111; S.drag111 = null; keep.p0 += S.p0 - (keep.p0 - lastD); back();
+        if (!dg || Math.abs(dg.t - S.warp[k][1]) < 0.0005) return draw(); const d = shiftOf(dg.t); move111(dg.t); S.p0 = keep.p0 - d; draw(); };
       cv.addEventListener('pointermove', mv); cv.addEventListener('pointerup', up); draw(); return;
     }
     if (k >= 0) { // Shift-drag the Groove: its beat stays 0, the audio slides under it (Live's Shift-drag)

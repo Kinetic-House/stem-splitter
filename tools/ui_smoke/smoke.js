@@ -255,6 +255,16 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
         for (let i = 0; i < 30 && await p.evaluate(() => S.autoBusy || !!S.autoT); i++) await wait(300);
         const v = await p.evaluate(() => ({ dirty: S.dirty, drop: (S.info.mark || {}).drop, sameAudio: S.full === window.__full, undo: S.gridUndo === S.song, moved: S.grooveMoved, cover: !!document.querySelector('#saveov') }));
         ok('V1 moving the Groove rebuilds the grid in the background (saved, no reload, ⌘Z ready)', g.busyAfterMove && !v.dirty && Math.abs(v.drop - g.t) < 0.06 && v.sameAudio && v.undo && (!mid.busy || mid.cover) && !v.cover, { g, mid, v }); }
+      { // Andy 20:52: dragging the Groove shows the song as it would be from the held spot (audio stays under the pointer)
+        const st0 = await p.evaluate(() => { const cv = document.querySelector('#cv'), r = cv.getBoundingClientRect(), k = S.warp.findIndex((m) => m[0] === 0);
+          S.p0 = -4; S.span = 24; draw(); const x = r.left + beatToX(0, r.width), bl = barLen(), x2 = r.left + beatToX(3 * bl, r.width);
+          return { x, x2, y: r.top + 9, p0: S.p0, t2: secAt(3 * bl) }; });
+        await p.mouse.move(st0.x, st0.y); await p.mouse.down(); for (let i = 1; i <= 8; i++) { await p.mouse.move(st0.x + (st0.x2 - st0.x) * i / 8, st0.y); await wait(40); }
+        await wait(200); await shot('v2-drag-held');
+        const held = await p.evaluate((x2) => { const r = document.querySelector('#cv').getBoundingClientRect(); return { t: S.drag111 && S.drag111.t, beatAtHeld: S.drag111 ? beatAt(S.drag111.t) : null, underPointer: secAt(xToBeat(x2)), dirty: S.dirty }; }, st0.x2);
+        await p.mouse.up(); await wait(300); for (let i = 0; i < 30 && await p.evaluate(() => S.autoBusy || !!S.autoT); i++) await wait(300);
+        const after = await p.evaluate(() => ({ drop: (S.info.mark || {}).drop, dirty: S.dirty }));
+        ok('V2 dragging the Groove previews the song from the held spot, then keeps it on release', held.t != null && Math.abs(held.beatAtHeld) < 0.05 && Math.abs(held.underPointer - held.t) < 0.15 && Math.abs(after.drop - held.t) < 0.06 && !after.dirty, { st0, held, after }); }
       const was = s.song; for (let i = 0; i < 40 && (await st()).song === was; i++) { await p.keyboard.press('Enter'); await wait(900); }
       await wait(6000);
       const T2 = await p.evaluate(() => { const r = testRun(null) || (S.tests.runs || [])[0]; return { done: r.done.length, panel: S.panel, txt: (document.querySelector('#rptop .trh') || {}).textContent || '' }; });
