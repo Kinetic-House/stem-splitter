@@ -400,6 +400,31 @@ def _folder_bpms(folder: Path):
     return out
 
 
+def song_era(rel: str):
+    """The decade folder a song sits in ("70s"), from its path (Andy 20:34 UTC Dec 16: Era column, no online lookup)."""
+    import re
+    for part in reversed(Path(rel).parts[:-1]):
+        m = re.search(r"\b(?:19|20)?(\d0)'?s\b", part)
+        if m:
+            return m.group(1) + "s"
+    return None
+
+
+def list_cols(rel: str, mk: dict, cs: dict) -> dict:
+    """The library's per-song columns (thread "Make the library song list easier to read", Dec 16): Era from the folder,
+    Chords/family/keys from the last song_chords summary, and Vocals / Drums / Instruments once their listeners write
+    them to the song's marks ("vocals": Male|Female|Group|None, "drums": groove name, "instruments": [[family, exact]..])."""
+    ins = mk.get("instruments") or []
+    fams = []
+    for x in ins:
+        f = x[0] if isinstance(x, (list, tuple)) else x
+        if f and f not in fams:
+            fams.append(f)
+    return {"era": song_era(rel), "chords": cs.get("numbers") or None, "family": cs.get("family") or None,
+            "keys": cs.get("keys") or [], "vocals": mk.get("vocals") or None, "drums": mk.get("drums") or None,
+            "inst": fams, "inst_all": [x[1] if isinstance(x, (list, tuple)) and len(x) > 1 else x for x in ins]}
+
+
 def library(rel: str):
     """Andy 2026-12-12: one song list per folder (subfolders included) with artist, title, key, BPM and tags."""
     import tuning
@@ -421,7 +446,8 @@ def library(rel: str):
         d.pop("bpm_name", None)
         mk = mark_of(p)
         inst = ["Instrumental"] if mk.get("instrumental") else []
-        out.append({"rel": r, "name": p.name, **d, "bpm": bpm, "tags": gsong.get(r, []) + inst, "fill": bool(mk.get("fill")), "secA": bool(mk.get("secA")), "secB": bool(mk.get("secB")), "locked": bool(mk.get("locked")), "relearned": mk.get("relearned") if not mk.get("confirmed") else None})
+        cs = mk.get("chord_sum") or {}
+        out.append({"rel": r, "name": p.name, **d, "bpm": bpm, "tags": gsong.get(r, []) + inst, **list_cols(r, mk, cs), "fill": bool(mk.get("fill")), "secA": bool(mk.get("secA")), "secB": bool(mk.get("secB")), "locked": bool(mk.get("locked")), "relearned": mk.get("relearned") if not mk.get("confirmed") else None})
     return {"rel": rel, "songs": out, "bytes": folder_bytes(rel)}
 
 
@@ -5100,7 +5126,32 @@ def song_chords(rel: str) -> dict:
                 out["keys"].append(pk)
         out["parts"].append({"b": p["b"], "name": p.get("name"), "letters": pr["loop"], "heard": pr["letters"], "numbers": pr["numbers"],
                              "family": pr["family"], "key": pk, "by": "andy" if mine else ("app" if heard else None)})
+    _save_chord_sum(s, m, out)
     return out
+
+
+def _chord_sum(sc: dict) -> dict:
+    """One line per song for the library: the loop most parts play (ties: the earlier part), its family, every key."""
+    from collections import Counter
+    nums = [p["numbers"] for p in sc.get("parts") or [] if p.get("numbers")]
+    if not nums:
+        return {"keys": sc.get("keys") or []} if len(sc.get("keys") or []) > 1 else {}
+    c = Counter(nums)
+    top = max(nums, key=lambda n: (c[n], -nums.index(n)))
+    fam = next((p["family"] for p in sc["parts"] if p.get("numbers") == top and p.get("family")), None)
+    out = {"numbers": top, "keys": sc.get("keys") or []}
+    if fam:
+        out["family"] = fam
+    return out
+
+
+def _save_chord_sum(s: Path, m: dict, sc: dict) -> None:
+    try:
+        cs = _chord_sum(sc)
+        if cs != (m.get("chord_sum") or {}):
+            save_mark(s, chord_sum=cs or None)
+    except Exception as e:  # noqa: BLE001
+        _log(f"chord_sum: {s.name}: {type(e).__name__}: {e}")
 
 
 def set_part_chords(rel: str, b: float, text: str) -> dict:
