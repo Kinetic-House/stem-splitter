@@ -826,3 +826,10 @@ body.shell #songbar #sbmid{margin:0}
 body.shell #songbar.ubar>#tstat{flex:1 1 0;min-width:max-content}
 /* Andy 07:27 Dec 16: in Learn, volume, metronome, Play/Stop and the bar count look normal (not dimmed); key + tempo stay quiet unless asked */
 body.rails #songbar #sbmid > #lvvol,body.rails #songbar #sbmid > #lvmet,body.rails #songbar #sbmid > #trslot,body.rails #songbar #sbmid > #barctr{opacity:1}
+
+/* Andy 07:51 Dec 16: part name blocks fill their whole width (no dark 1 px gap); the shared part line sits on top */
+#wavewrap>#partsband .pt b{right:0}#partsband .pjoin{z-index:2;pointer-events:none}
+#wavewrap>#partsband{border-bottom:0}  /* Andy 07:56 Dec 16: no black edge under the section blocks */
+#wavewrap>#partsband .pt.picked b{box-shadow:inset 0 0 0 2px var(--grey-0);z-index:3}  /* Andy 08:10 Dec 16: the picked part's name block gets a 2 px white border all round, growing inward, above the join lines */
+/* Andy 08:06 Dec 16: part lines live only in the name strip, never down over the waves */
+#wavewrap>#partsband .pjoin{bottom:auto!important;height:18px}
