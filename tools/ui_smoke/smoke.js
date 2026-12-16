@@ -220,6 +220,18 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
     rlIntroTap(); const r = { ib: introBeat(), p0: partsNow().find((p) => Math.abs(p.b) < 0.01) };
     S.edit.parts = JSON.parse(keep); S.edit.intro = ki[0]; S.edit.intro_time = ki[1]; if (S.edit.parts == null) delete S.edit.parts; return r; });
   ok('O2 ` on the Groove sets the Intro there', !io2.skip && io2.ib != null && Math.abs(io2.ib) < 0.01 && io2.p0 && io2.p0.name === 'Intro', io2);
+  // ---- S. Rescan from right-click (Andy 2026-12-16 08:07-08:09) + the scan setup shows (was drawn into the hidden docked tray)
+  await p.evaluate(() => document.querySelectorAll('#ctx').forEach((e) => e.style.display = 'none'));
+  const fr = await p.$('#rptop .rptr[data-open]:not([data-open=""])');
+  let fm = ''; if (fr) { await fr.click({ button: 'right' }); await p.waitForTimeout(600); fm = await p.$eval('#ctx', (e) => e.innerText).catch(() => ''); await p.keyboard.press('Escape'); }
+  ok('S1 folder right-click has Rescan this folder, Rescan drive, Change folder, Problems', /Rescan this folder/.test(fm) && /Rescan drive/.test(fm) && /Change folder/.test(fm) && /Problems and scan log/.test(fm), fm);
+  ok('S4 no footer under the folder tree', !(await p.$('#rptop .rpbody + .rpft')));
+  await p.evaluate(() => { const r = document.querySelector('#tray .lrow[data-rel]'); if (r) { const b = r.getBoundingClientRect(); r.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: b.left + 40, clientY: b.top + 5 })); } });
+  await p.waitForTimeout(500); const sm = await p.$eval('#ctx', (e) => e.innerText).catch(() => ''); await p.keyboard.press('Escape');
+  ok('S2 song right-click has Rescan from scratch', /Rescan (this song|\d+ songs) from scratch/.test(sm), sm);
+  const sd = await p.evaluate(async () => { S.startList = [S.song]; ask('start'); await new Promise((r) => setTimeout(r, 800)); const d = document.getElementById('dialog'), o = document.getElementById('overlay');
+    const r = { shown: !!(o && getComputedStyle(o).display !== 'none' && d && d.offsetHeight > 50), txt: d && d.innerText.slice(0, 80) }; const c = d && d.querySelector('[data-a="cancel"]'); if (c) c.click(); S.startList = null; return r; });
+  ok('S3 the scan setup pop-up is visible', sd.shown, sd);
   ok('G3 no page errors', errs.length === 0, errs.slice(0, 5));
   await b.close();
   const bad = results.filter((r) => !r[1]).length;

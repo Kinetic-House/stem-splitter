@@ -14,10 +14,9 @@ const QS = {
 let A = { mode: 'start', i: 0, ans: {} };
 async function ask(mode) {
   A = { mode, i: 0, ans: JSON.parse(localStorage.getItem('ans-' + mode) || '{}') };
-  if (mode === 'start') {  // Andy 03:35: asked inside the learn tray's step 1, not in a pop-up
-    A.ans.from = 'all'; A.inTray = true;
-    try { S.preview = await api('/api/batch/preview', { rels: S.startList || [] }); } catch (x) { S.preview = null; }
-    S.learnKey = null; learnTray(); return renderAsk();
+  if (mode === 'start') {  // Audit Dec 16: was asked in the old process panel's tray (Andy 03:35 Dec 13), which the v21 layout hides, so Scan N new showed nothing: now the pop-up box
+    A.ans.from = 'all'; A.inTray = false;
+    try { S.preview = await api('/api/batch/preview', { rels: S.startList || [], rescan: !!S.startList && S.startList === S.rescanList ? (S.rescanAll ? 'all' : true) : false }); } catch (x) { S.preview = null; }
   }
   if (mode === 'export') { S.renPrev = null; api('/api/export/preview', { rels: exportRels().slice(0, 12), answers: A.ans }).then((r) => { S.renPrev = r.examples; if ($('#overlay').style.display === 'flex') renderAsk(); }).catch(() => {}); }
   $('#overlay').style.display = 'flex'; renderAsk();
@@ -36,7 +35,7 @@ function renderAsk() {
       ${v.stems ? `✓ ${v.stems} have stems: reused (no cloud cost)<br>` : ''}${v.warped && !v.redo ? `✓ ${v.warped} warped: warps kept<br>` : ''}
       ${v.damaged ? `<span style="color:#ff9b9b">✕ ${v.damaged} broken: skipped</span><br>` : ''}
       ${v.done ? `<span style="color:#ffd27a">${v.done} already done: left as they are (Re-run in Settings redoes them).</span><br>` : ''}
-      ${v.redo ? `<span style="color:#ffd27a">↻ ${v.redo} already warped: run again, old warps deleted (Keep finished songs is Off)</span><br>` : ''}
+      ${v.redo ? `<span style="color:#ffd27a">↻ ${v.redo} already warped: run again from scratch${v.rescan ? ' (backed up: right-click the folder › Undo last rescan)' : ', old warps deleted (Keep finished songs is Off)'}</span><br>` : ''}
       ${v.run === 0 ? '<b style="color:#ff9b9b">Nothing to run: all picked songs are done.</b><br>' : ''}
       ${v.split ? `${v.split} to split on Modal: about $${v.cost.toFixed(2)}<br>` : ''}
       <span class="mut">Every file is fully decoded first; broken ones are set aside under Replace these files.</span></div>`; })() : ''}
@@ -53,12 +52,12 @@ async function askClick(e) {
   const Q = QS[A.mode];
   if (b.dataset.v) { A.ans[Q[A.i][0]] = b.dataset.v; A.i++; return renderAsk(); }
   if (b.dataset.goto) { A.i = +b.dataset.goto; return renderAsk(); }
-  if (b.dataset.a === 'cancel') { $('#overlay').style.display = 'none'; if (A.inTray) { A.inTray = false; S.learnKey = null; learnTray(); } return; }
+  if (b.dataset.a === 'cancel') { S.rescanList = null; $('#overlay').style.display = 'none'; if (A.inTray) { A.inTray = false; S.learnKey = null; learnTray(); } return; }
   if (b.dataset.a === 'back') { A.i = Math.max(0, A.i - 1); return renderAsk(); }
   if (b.dataset.a === 'next') {
     if (A.i < Q.length) { A.ans[Q[A.i][0]] = A.ans[Q[A.i][0]] || Q[A.i][3][0][0]; A.i++; return renderAsk(); }
     localStorage.setItem('ans-' + A.mode, JSON.stringify(A.ans));
-    try { await api(A.mode === 'start' ? '/api/batch' : '/api/export', A.mode === 'start' ? { answers: A.ans, rels: S.startList, folder: S.folder } : { answers: A.ans, rels: exportRels() }); $('#overlay').style.display = 'none'; A.inTray = false; S.learnKey = null; refreshTray(); }
+    try { await api(A.mode === 'start' ? '/api/batch' : '/api/export', A.mode === 'start' ? { answers: A.ans, rels: S.startList, folder: S.startList && S.startList === S.rescanList && S.rescanFolder ? S.rescanFolder : S.folder, rescan: !!S.startList && S.startList === S.rescanList ? (S.rescanAll ? 'all' : true) : false } : { answers: A.ans, rels: exportRels() }); $('#overlay').style.display = 'none'; A.inTray = false; S.learnKey = null; if (S.rescanList) { S.rescanList = null; listChanged(); } refreshTray(); }
     catch (x) { toast(x.message, 7000); }
   }
 }

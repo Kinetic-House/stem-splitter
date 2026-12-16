@@ -194,8 +194,12 @@ class H(BaseHTTPRequestHandler):
                 fo, rels = (body.get("folder") or "").strip("/"), body.get("rels") or []
                 if not fo or not rels or any(not r.startswith(fo + "/") for r in rels):  # Andy 05:23: only the folder open in the library runs
                     raise ValueError("Open the folder in the library first; Start only runs the open folder's songs")
-                E.start_batch(body.get("answers", {}), rels)
+                E.start_batch(body.get("answers", {}), rels, "all" if body.get("rescan") == "all" else bool(body.get("rescan")))
                 self._json({"ok": True})
+            elif u.path == "/api/rescan/plan":  # Andy 2026-12-16 08:07: right-click a folder > Rescan this folder
+                self._json(dict(E.rescan_plan(body.get("prefix") or ""), last=E.rescan_last()))
+            elif u.path == "/api/rescan/undo":
+                self._json(E.undo_rescan(str(body.get("stamp") or "")))
             elif u.path == "/api/job/stop":
                 self._json(E.stop_job())
             elif u.path == "/api/rack":  # Song rack (Andy 2026-12-16 v21): the song's pads + the Default + export settings
@@ -267,7 +271,7 @@ class H(BaseHTTPRequestHandler):
             elif u.path == "/api/preset/rerun":
                 self._json(TU.preset_rerun(body.get("name") or "", body.get("folder") or ""))
             elif u.path == "/api/batch/preview":
-                self._json(E.batch_preview(body.get("rels") or []))
+                self._json(E.batch_preview(body.get("rels") or [], bool(body.get("rescan"))))
             elif u.path == "/api/song/lock":  # ADR 0089: the padlock is Confirm (closed = confirmed)
                 out = E.set_lock(body["rel"], body.get("on", True))
                 if body.get("on", True):

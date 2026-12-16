@@ -1936,7 +1936,7 @@ def folder_answers(folder: Path, base: dict | None = None) -> dict:
     return a
 
 
-def batch_preview(rels: list) -> dict:
+def batch_preview(rels: list, rescan: bool = False) -> dict:
     """What the app finds before a batch (Andy 2026-12-12: one summary screen, safe choices, no extra questions)."""
     n = stems = warped = damaged = done = 0
     tr = {x["rel"]: x for x in tray()}
@@ -1954,11 +1954,11 @@ def batch_preview(rels: list) -> dict:
             stems += 1
         if has_warp(p):
             warped += 1
-            if st and x.get("st") not in ("waiting", "queued", "failed") and settings().get("keepDone", "On") != "Off":
+            if st and x.get("st") not in ("waiting", "queued", "failed") and settings().get("keepDone", "On") != "Off" and not rescan:
                 done += 1  # stems and a warp already: Start leaves it alone (tray_add counts it as done)
     split = n - stems - damaged
     return {"songs": n, "stems": stems, "warped": warped, "damaged": damaged, "split": split, "cost": round(split * 0.016, 2),
-            "done": done, "run": n - damaged - done, "redo": warped if settings().get("keepDone", "On") == "Off" else 0}
+            "done": done, "run": n - damaged - done, "redo": warped if settings().get("keepDone", "On") == "Off" or rescan else 0, "rescan": rescan}
 
 
 def clips(song: Path, answers: dict):
@@ -3372,8 +3372,11 @@ def recover():
     threading.Thread(target=later, daemon=True).start()
 
 
-def start_batch(answers: dict, only=None):
-    """only: the songs to run (Andy 2026-12-12: Start runs the open folder's waiting songs, or the ticked ones)."""
+def start_batch(answers: dict, only=None, rescan=False):
+    """only: the songs to run (Andy 2026-12-12: Start runs the open folder's waiting songs, or the ticked ones).
+    rescan: 'Rescan this folder' (Andy 2026-12-16): finished songs that aren't his are reset first (with an undo)."""
+    if only and rescan and not JOB["running"]:
+        rescan_start(only, his_too=rescan == "all")
     if only and settings().get("keepDone", "On") == "Off" and not JOB["running"]:
         redo_done(only)  # Andy 2026-12-12: setting to re-run songs that are already done
     if only:
@@ -3421,6 +3424,110 @@ def redo_done(rels):
         if r in tr:
             tray_update(r, st="waiting", steps={}, flags=[], reviewed=False, auto=None)
         _log(f"Re-running {p.name} (old warp removed)")
+
+
+RESCAN_UNDO = "rescan"
+
+
+def _his_work(rel: str, m: dict, x: dict, ans: dict) -> bool:
+    """Andy 2026-12-16 08:07: 'Rescan this folder' never touches a song he set or answered."""
+    return bool(m.get("locked") or m.get("confirmed") or m.get("parts_by_andy") or m.get("sec_by_andy")
+                or m.get("fill_checked") or x.get("reviewed") or rel in ans)
+
+
+def rescan_plan(prefix: str) -> dict:
+    """The songs under a folder (and its subfolders) that 'Rescan this folder' would run again, and the ones it keeps."""
+    pre = prefix.strip("/") + "/" if prefix.strip("/") else ""
+    ans, redo, new, kept = answer_key(), [], [], []
+    for x in tray():
+        r = x["rel"]
+        if not r.startswith(pre) or x.get("st") in ("running", "queued"):
+            continue
+        if x.get("st") in ("waiting", "failed"):
+            new.append(r)
+            continue
+        p = rel_to_path(r)
+        if not p.exists():
+            continue
+        (kept if _his_work(r, mark_of(p), x, ans) else redo).append(r)
+    return {"redo": redo, "new": new, "kept": len(kept)}
+
+
+def rescan_start(rels, his_too: bool = False) -> str | None:
+    """Andy 2026-12-16 08:07: 'Rescan this folder' (right-click a folder). Each picked finished song that isn't his
+    (see _his_work) loses its grid, warp and the app's markers so the scan does it from scratch. Everything is
+    backed up first (marks, grid, the song's and stems' .asd, its tray row): undo_rescan puts it all back."""
+    plan_redo = set()
+    tr = {x["rel"]: x for x in tray()}
+    ans = answer_key()
+    for r in rels:
+        x = tr.get(r) or {}
+        p = rel_to_path(r)
+        if x.get("st") in ("waiting", "queued", "failed", "running") or not p.exists() or (not his_too and _his_work(r, mark_of(p), x, ans)):
+            continue  # his_too: songs he picked by hand in the list (Andy 08:09) are redone even if set
+        plan_redo.add(r)
+    if not plan_redo:
+        return None
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    udir = STATE / "undo" / RESCAN_UNDO / stamp
+    udir.mkdir(parents=True, exist_ok=True)
+    back = []
+    for i, r in enumerate(sorted(plan_redo)):
+        p = rel_to_path(r)
+        g = _nb().grid(p)
+        files = []
+        for f in [p] + [stem_path(p, t) for t in ("drm", "ton", "vox")]:
+            a = f.with_name(f.name + ".asd") if f else None
+            if a and a.exists():
+                c = udir / f"{i}-{len(files)}.asd"
+                shutil.copy2(a, c)
+                files.append([str(a), c.name])
+        back.append({"rel": r, "marks": mark_of(p), "grid": [list(map(float, g[0])), list(map(float, g[1])), g[2]] if g else None,
+                     "files": files, "tray": tr.get(r)})
+        main = p.with_name(p.name + ".asd")
+        if main.exists():
+            main.unlink()
+        _nb().put(p, {k: v for k, v in mark_of(p).items() if k in ("notes", "note_tags")}, by=who(), why="rescan this folder")
+        forget_beats(p)
+        tray_update(r, st="waiting", steps={}, flags=[], reviewed=False, auto=None, pile=None)
+    _write(udir / "songs.json", back)
+    _write(STATE / "undo" / RESCAN_UNDO / "last.json", {"stamp": stamp, "n": len(back), "at": time.time()})
+    _log(f"Rescan: {len(back)} song{'s' if len(back) != 1 else ''} reset for a fresh scan (undo {stamp})")
+    return stamp
+
+
+def rescan_last() -> dict:
+    return _read(STATE / "undo" / RESCAN_UNDO / "last.json", {}) or {}
+
+
+def undo_rescan(stamp: str) -> dict:
+    """Puts every song of one 'Rescan this folder' back exactly as it was (marks, grid, .asd files, tray row)."""
+    if JOB["running"]:
+        raise RuntimeError("Pause the scan first, then undo the rescan")
+    if not re.fullmatch(r"[0-9-]+", stamp or ""):
+        raise ValueError("bad undo stamp")
+    udir = STATE / "undo" / RESCAN_UNDO / stamp
+    back = _read(udir / "songs.json", None)
+    if back is None:
+        raise ValueError("nothing to undo for " + stamp)
+    for b in back:
+        p = rel_to_path(b["rel"])
+        if not p.exists():
+            continue
+        _nb().put(p, b["marks"] or {}, by=who(), why="undo rescan")
+        if b.get("grid"):
+            store_beats(p, b["grid"][0], b["grid"][1], b["grid"][2] or "")
+        for dst, name in b.get("files") or []:
+            if (udir / name).exists():
+                shutil.copy2(udir / name, dst)
+        if b.get("tray"):
+            row = {k: v for k, v in b["tray"].items() if k != "rel"}
+            tray_update(b["rel"], **row)
+    last = rescan_last()
+    if last.get("stamp") == stamp:
+        (STATE / "undo" / RESCAN_UNDO / "last.json").unlink(missing_ok=True)
+    _log(f"Undid rescan {stamp}: {len(back)} song{'s' if len(back) != 1 else ''} put back")
+    return {"n": len(back), "undone": stamp}
 
 
 def _run_batch(rels, answers):
