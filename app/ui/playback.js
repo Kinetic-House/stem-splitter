@@ -9,26 +9,46 @@ function selBeat() {
 }
 // Andy 2026-12-15 17:34: one volume button (top right) sets the song's level too, not just the list preview's
 function outNode() { if (!S.outG || S.outG.context !== actx) { S.outG = actx.createGain(); S.outG.connect(actx.destination); } S.outG.gain.value = S.pvVol / 100; return S.outG; }
+let playTok = 0;
 function play(tag, at, loopSecs, pre) {  // pre: seconds of silence first (a count-in before the song's start)
   if (S.pv) pvStop();
   stop(); if (!S.full) return; tag = tag || S.clip; // the stem selected on the right is the one that plays
   const a = tag && tag !== 'ful' ? S.stemAudio[tag] : S.full; if (!a) return toast('That stem is still loading.');
-  actx.resume(); src = actx.createBufferSource(); src.buffer = a.ab; src.connect(outNode());
   const t0 = Math.max(0, at != null ? at : secAt(selBeat())); const m = Object.assign({}, S.info.mark || {}, S.edit);
   // a Fill always loops; otherwise the loop brace loops when it is on (as Live plays a looped clip)
   // a drag selection always loops playback; otherwise the loop (the selected stem's Start..End) loops when it is on
   const lr = loopRange(), sr = S.selRange && S.selRange[1] > S.selRange[0] ? S.selRange : null;
   const L = loopSecs ? loopSecs : S.sel === 'fill' && m.fill ? [m.fill[0], m.fill[1]] : sr ? [secAt(sr[0]), secAt(sr[1])] : null; // Andy 2026-12-12 06:10: playback loops only over a highlighted region (the loop button sets the clip's loop in Live)
-  if (L) { src.loop = true; src.loopStart = L[0]; src.loopEnd = L[1]; }
-  const c0 = actx.currentTime + (pre > 0 ? pre : 0); src.start(c0, t0); S.playing = true; S.playT0 = t0; S.playC0 = c0; S.playL = L;  /* the drum take reads exact times off these */ { const pb = document.getElementById('playbtn'); if (pb) pb.classList.add('on'); }
+  // Andy 07:21 Dec 16: play warped, like Live: one steady tempo, each stretch between warp markers sped up or slowed to fit
+  let pts = wpPts(), w = pts ? wpGet(a, pts) : null; const tok = ++playTok;
+  if (w && !w.ready && pre > 0) { pts = null; w = null; }  // a count-in (drum take) can't wait: the original plays this time
+  if (w && !w.ready) { // the warped copy is still being made (a second or so): play when it's ready, unless something else played or stopped
+    S.playWait = tok; w.p.then(() => { if (S.playWait === tok && playTok === tok) { S.playWait = null; play(tag, at, loopSecs, pre); } }); return; }
+  const tl = w && w.tl && w.ab ? w.tl : null;
+  // u = seconds of what's playing: the warped copy's own time, or the original's when it plays as it is
+  S.pm = tl ? { u: tl.u, beat: tl.beat, ub: tl.uOfBeat, sig: w.sig } : { u: (x) => x, beat: (u) => beatAt(u), ub: (b) => secAt(b), sig: pts ? w.sig : null };
+  const u0 = S.pm.u(t0), LU = L ? [S.pm.u(L[0]), S.pm.u(L[1])] : null;
+  actx.resume(); src = actx.createBufferSource(); src.buffer = tl ? w.ab : a.ab; src.connect(outNode());
+  if (LU) { src.loop = true; src.loopStart = LU[0]; src.loopEnd = LU[1]; }
+  const c0 = actx.currentTime + (pre > 0 ? pre : 0); src.start(c0, Math.max(0, u0)); S.playing = true; S.playT0 = t0; S.playU0 = u0; S.playC0 = c0; S.playL = L; S.playLU = LU; S.playTag = tag; S.playLoopArg = loopSecs;  /* the drum take reads exact times off these */ { const pb = document.getElementById('playbtn'); if (pb) pb.classList.add('on'); }
   S.followPaused = false; // Play turns Follow back on after a manual scroll (Live)
-  const tick = () => { if (!S.playing) return; let t = t0 + actx.currentTime - c0; if (L && t >= L[1]) t = L[0] + ((t - L[0]) % (L[1] - L[0])); S.playBeat = beatAt(t);
+  const tick = () => { if (!S.playing) return; let u = u0 + actx.currentTime - c0; if (LU && u >= LU[1]) u = LU[0] + ((u - LU[0]) % (LU[1] - LU[0])); S.playBeat = S.pm.beat(u);
     if (followOn() && !S.followPaused && !ptrDown && !creep) { const pb = S.playBeat; // ADR 0079 item 5: turn one page at the right edge, jump if off screen
       if (pb < S.p0 || pb > S.p0 + S.span) S.p0 = pb - S.span * 0.25; else if (pb > S.p0 + S.span * 0.75) S.p0 = pb - S.span * 0.75; }  /* Andy 19:54: scroll smoothly once the playhead passes 3/4 of the screen, so it never reaches the edge */
-    draw(); rafId = requestAnimationFrame(tick); };
+    wpFollowEdit(); draw(); rafId = requestAnimationFrame(tick); };
   const me = src; src.onended = () => { if (S.playing && src === me) stop(); }; tick(); // an old source ending must not stop the new one
-  startClicks(t0, c0, L);
+  startClicks(u0, c0, LU);
 }
+// a warp marker moved (drag released, undo, ÷2 …) while playing: keep playing the old copy until the new one is made,
+// then carry on from the same beat, as Live does
+function wpFollowEdit() {
+  if (ptrDown || !S.pm || S.playWait || S.ttake) return; const pts = wpPts(), sig = pts ? wpSig(pts) : null; if (sig === S.pm.sig) return;
+  const a = S.playTag && S.playTag !== 'ful' ? S.stemAudio[S.playTag] : S.full; if (!a) return;
+  const tok = playTok, go = () => { if (playTok === tok && S.playing && S.playBeat != null) play(S.playTag, Math.max(0, secAt(S.playBeat)), S.playLoopArg); };
+  if (!pts) return go(); const w = wpGet(a, pts); S.pm.sig = sig; if (w.ready) go(); else w.p.then(go);
+}
+function showWarpPlay() { const b = $('#warpplaybtn'); if (b) { b.classList.toggle('on', WP.on); b.setAttribute('aria-pressed', String(WP.on)); } }
+function toggleWarpPlay() { WP.on = !WP.on; localStorage.setItem('stemapp.warpPlay', WP.on ? '1' : '0'); showWarpPlay(); toast(WP.on ? 'Warp on: plays at one steady tempo, stretched between warp markers (like Live)' : 'Warp off: plays the original audio as it was recorded', 2600); if (S.playing && S.playBeat != null) play(S.playTag, Math.max(0, secAt(S.playBeat)), S.playLoopArg); }
 // ---------- song-list preview (Andy 2026-12-12): stems like Live's browser, with the metronome on the song's grid ----------
 const PV_TAGS = ['ful', 'drm', 'ton', 'vox', 'fill', 'tonA', 'tonB'];
 S.pvVol = +(localStorage.getItem('stemapp.pvVol') || 80); S.pvClick = +(localStorage.getItem('stemapp.pvClick') || 70);
@@ -267,11 +287,12 @@ function clickAt(when, accent, vol) {
   g.gain.setValueAtTime(0, when); g.gain.linearRampToValueAtTime(v, when + 0.001); g.gain.exponentialRampToValueAtTime(0.0001, when + 0.04);
   o.start(when); o.stop(when + 0.05); clickNodes.push(o); o.onended = () => { clickNodes = clickNodes.filter((x) => x !== o); };
 }
-// song seconds [s, e) played starting at context time `at`
+// playback seconds [s, e) played starting at context time `at`
 function clicksIn(s, e, at) {
   const st = 1 / (S.clickRate || 1); // the tempo question clicks at half (every 2 beats) or double time
-  let b = Math.ceil(beatAt(s) / st - 1e-6) * st;
-  for (let t = secAt(b); t < e; b += st, t = secAt(b)) if (t >= s) clickAt(at + (t - s), Math.abs(b / ((S.clickBar || barLen()) * st) - Math.round(b / ((S.clickBar || barLen()) * st))) < 1e-6);
+  const pm = S.pm || { beat: (u) => beatAt(u), ub: (b) => secAt(b) };  // s, e: seconds of what's playing (warped or not)
+  let b = Math.ceil(pm.beat(s) / st - 1e-6) * st;
+  for (let t = pm.ub(b); t < e; b += st, t = pm.ub(b)) if (t >= s) clickAt(at + (t - s), Math.abs(b / ((S.clickBar || barLen()) * st) - Math.round(b / ((S.clickBar || barLen()) * st))) < 1e-6);
 }
 function startClicks(t0, c0, loop) {
   stopClicks(); let done = 0; // seconds of playback already scheduled
@@ -297,6 +318,7 @@ function startClicks(t0, c0, loop) {
 function stopClicks() { clearInterval(clickTimer); clickTimer = 0; clickNodes.forEach((o) => { try { o.stop(); } catch (x) {} }); clickNodes = []; }
 function toggleClick() { S.click = !S.click; localStorage.setItem('stemapp.click', S.click ? '1' : '0'); showClick(); }
 $('#clickbtn').onclick = toggleClick;
+{ const b = $('#warpplaybtn'); if (b) b.onclick = toggleWarpPlay; showWarpPlay(); }
 { const f = $('#footclick'); if (f) f.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); toggleClick(); }); }  // Andy 08:17 Dec 15: the metronome icon by its fader in the footer turns it on/off
 /* Andy 08:17: a removed loop/fill must not keep playback looping over its old span */
 function unloopPlay() { if (S.playing && S.playL && S.playBeat != null) play(null, secAt(S.playBeat)); }
@@ -304,7 +326,7 @@ $('#clickmenu').onclick = (e) => { e.stopPropagation(); const o = $('#clickpop')
 addEventListener('pointerdown', (e) => { if (!e.target.closest('#clickpop,#clickmenu')) { $('#clickpop').classList.remove('open'); $('#clickmenu').setAttribute('aria-expanded', 'false'); } });
 $('#clickvol').oninput = (e) => { S.clickVol = +e.target.value; localStorage.setItem('stemapp.clickVol', String(S.clickVol)); };
 showClick();
-function stop() { if (S.playing && S.playBeat != null) S.lastPlayed = S.playBeat;  /* Andy 01:27 Dec 15: the bar readout stays where the song last played */ stopClicks(); if (src) { try { src.stop(); } catch (x) {} src = null; } S.playing = false; S.solo = null; cancelAnimationFrame(rafId); { const pb = document.getElementById('playbtn'); if (pb) pb.classList.remove('on'); } }
+function stop() { S.playWait = null; if (S.playing && S.playBeat != null) S.lastPlayed = S.playBeat;  /* Andy 01:27 Dec 15: the bar readout stays where the song last played */ stopClicks(); if (src) { try { src.stop(); } catch (x) {} src = null; } S.playing = false; S.solo = null; cancelAnimationFrame(rafId); { const pb = document.getElementById('playbtn'); if (pb) pb.classList.remove('on'); } }
 const TR_A = $('#trA'), TR_B = $('#trB');
 $('#playbtn').onclick = () => play(); // Live: Play restarts from the play point; Stop stops
 $('#stopbtn').onclick = () => stop();

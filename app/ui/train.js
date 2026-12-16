@@ -376,8 +376,8 @@ function tapTick(n) { if (typeof actx === 'undefined') return; actx.resume(); co
   o.type = 'square'; o.frequency.value = f; o.connect(g); g.connect(actx.destination); g.gain.setValueAtTime(0, w); g.gain.linearRampToValueAtTime(0.5, w + 0.001); g.gain.exponentialRampToValueAtTime(0.0001, w + 0.035); o.start(w); o.stop(w + 0.05); }
 function tSnap(b) { const trip = new Set((S.tgroove && S.tgroove.triplets) || []); b = ((b % 8) + 8) % 8; let q = Math.floor(b + 0.125), fr = b - q, pos;
   if (trip.has(q)) { pos = Math.round(fr * 3); if (pos > 2) { q++; pos = 0; } } else { pos = Math.round(fr * 4); if (pos > 3) { q++; pos = 0; } } if (q < 0) q += 8; if (q > 7) q -= 8; return { bar: q >> 2, i: (q & 3) * 4 + pos }; }
-function tTakeNow() { const lat = (actx.outputLatency || 0) + (actx.baseLatency || 0), e = actx.currentTime - lat - S.playC0, tk = S.ttake, first = tk.L[0] - S.playT0, len = tk.L[1] - tk.L[0];
-  if (e < first) return { pass: -1, b: beatAt(S.playT0 + e) - tk.b0 }; const k = Math.floor((e - first) / len); return { pass: k, b: beatAt(tk.L[0] + (e - first - k * len)) - tk.b0, left: (k + 1) * len - (e - first) }; }
+function tTakeNow() { const lat = (actx.outputLatency || 0) + (actx.baseLatency || 0), e = actx.currentTime - lat - S.playC0, tk = S.ttake, LU = S.playLU || tk.L, u0 = S.playU0 ?? S.playT0, bt = S.pm ? S.pm.beat : beatAt, first = LU[0] - u0, len = LU[1] - LU[0];  /* in playback seconds: warped playback runs on its own clock */
+  if (e < first) return { pass: -1, b: bt(u0 + e) - tk.b0 }; const k = Math.floor((e - first) / len); return { pass: k, b: bt(LU[0] + (e - first - k * len)) - tk.b0, left: (k + 1) * len - (e - first) }; }
 function tRecTake() { if (!S.tgroove || !S.warp || !S.full) return; if (isLocked()) return toast(VER_MSG, 3000);
   const b0 = tLoop0(), L = [secAt(b0), secAt(b0 + 2 * barLen())]; if (!(L[1] > L[0])) return;
   if (!S.click) toggleClick(); S.ttake = { b0, L, pass: -1, taps: [] }; S.tdSel = null; S.tdColQ = null;
@@ -393,7 +393,7 @@ function tTakeLoop() { const tk = S.ttake; if (!tk) return; if (!S.playing || S.
   S.ttakeRaf = requestAnimationFrame(tTakeLoop); }
 function tPut(r, b) { const c = tSnap(b), a = S.tgroove.rows[r], s = a[c.bar]; a[c.bar] = s.slice(0, c.i) + '1' + s.slice(c.i + 1); }
 function tTap(n) { tapTick(n); const tk = S.ttake; if (!tk || tk.done || !S.playing) return; const r = { 1: 'kick', 2: 'snare', 3: 'hat', 4: bbRow() }[n], now = tTakeNow();
-  const early = now.pass === 0 && now.left != null && (now.left / ((tk.L[1] - tk.L[0]) / 8)) < 0.125;  // a hit just before the take's first 1 counts as that 1
+  const early = now.pass === 0 && now.left != null && (now.left / (((S.playLU || tk.L)[1] - (S.playLU || tk.L)[0]) / 8)) < 0.125;  // a hit just before the take's first 1 counts as that 1
   if (now.pass === 1 || early) { const b = early ? now.b - 8 : now.b; tk.taps.push([r, b]); if (early) (tk.early = tk.early || []).push([r, b]); else { tPut(r, b); renderDrums(); } } }
 
 // ---------- keys (only while training, with the song framed) ----------

@@ -114,6 +114,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .transport{display:inline-flex;gap:2px;background:none;padding:0;border-radius:var(--radius)}
 .tp{width:30px;height:24px;padding:0;display:inline-flex;align-items:center;justify-content:center;background:var(--grey-600);color:var(--grey-0);border:0;border-radius:var(--radius);cursor:pointer}
 .tp:hover{background:var(--grey-600)}.tp.on{color:var(--grey-150)}#clickbtn.on{background:var(--grey-400);color:var(--grey-950)}
+#warpplaybtn{width:auto;padding:0 7px;margin-right:4px;font-size:11px;font-weight:600}#warpplaybtn.on{background:var(--grey-400);color:var(--grey-950)}
 #clickpop{display:none;position:absolute;top:32px;left:0;z-index:60;background:var(--grey-800);border:1px solid var(--line-box);border-radius:var(--radius);padding:8px 10px;font-size:12px;color:var(--grey-200);white-space:nowrap}
 #clickpop input{accent-color:var(--grey-400)}#clickpop label{display:flex;flex-direction:column;gap:6px}#clickpop.open{display:block}
 #ruler{height:20px;position:relative;background:var(--grey-500);color:var(--grey-0);border-bottom:1px solid var(--line-panel);overflow:hidden;cursor:pointer}
