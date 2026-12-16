@@ -351,7 +351,7 @@ function bubbleHtml(h) {  // the strip's parts, laid out as the box: question, c
 function bubbleBeat() { if (typeof rlQ !== 'function') return null; const q = rlQ(); if (!q) return null;
   if (q.k === 'play' || q.k === 'drums' || q.k === 'done' || q.kind === 'none') return null;  // the play line shows where these are
   if (q.b != null) return q.b; if (q.k === 'intro' && typeof introBeat === 'function') { const ib = introBeat(); return ib != null ? ib : 0; }
-  return 0; }  // The One, tempo and key: at The One
+  return 0; }  // Groove, tempo and key: at the Groove
 // Andy 23:08 (thread "Simplify the Learn question box"): the box always sits top right of the waveform; it moves to the
 // top left if it would cover the spot. Andy 23:29: no pointer line; 23:47: no dark overlay either, only the flash.
 function bubbleLit() { if (typeof rlQ !== 'function' || typeof RL === 'undefined') return null; const q = rlQ(), at = bubbleBeat(); if (!q || at == null) return null;
