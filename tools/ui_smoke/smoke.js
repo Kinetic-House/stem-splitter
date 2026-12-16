@@ -80,9 +80,10 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
     await p.mouse.move(bb.x + 20, bb.y + 8); await p.mouse.down(); await p.mouse.move(bb.x + 40, bb.y + 8, { steps: 3 }); await p.mouse.move(pb.x + pb.width / 2, pb.y + pb.height / 2, { steps: 10 }); await p.mouse.up(); await wait(900);
     const r = await api(p, '/api/rack', { rel: hr[0] });
     ok('R3 dragging a part onto a pad puts it there (saved)', r.own && (r.rack.pads[12] || []).includes(lb), { lb, pad: r.rack.pads[12] }); }
-  { const pb = await (await p.$('#rpbot .rkpad:not(.off):not(.miss)')).boundingBox(); await p.mouse.move(pb.x + 20, pb.y + 20); await p.mouse.down(); await wait(500);
-    const on = await p.evaluate(() => S.playing); await p.mouse.up(); await wait(300); const off = !(await p.evaluate(() => S.playing));
-    ok('R4 holding a pad plays it, letting go stops', on && off, { on, off }); }
+  { const pb = await (await p.$('#rpbot .rkpad:not(.off):not(.miss)')).boundingBox(); await p.mouse.click(pb.x + 20, pb.y + 20); await wait(500);
+    const on = await p.evaluate(() => S.playing); await wait(300); const still = await p.evaluate(() => S.playing);
+    await p.mouse.click(pb.x + 20, pb.y + 20); await wait(300); const off = !(await p.evaluate(() => S.playing));
+    ok('R4 clicking a pad plays its part, clicking it again stops', on && still && off, { on, still, off }); }
   await p.click('#stemcol .stem[data-clip="drm"]', { button: 'right' }); await wait(300);
   ok('R5 right-click a stem icon: Volume, High-pass, Warp, Play, Priority', (await p.$$('#rkstem [data-rs]')).length === 5);
   await shot('r-stem');
