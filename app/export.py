@@ -280,13 +280,17 @@ def _tags(plan, answers):
     import tempfile
     if live_running():
         raise RuntimeError("Live was opened during the export; tags not written. Close Live and export again.")
-    by_folder = {}
+    by_folder, chord_kw = {}, {}
     for e in plan:
         to = Path(e["to"])
         kw = []
         if e["key"]:
             kw.append(f"Key|{e['key']}")
         kw.append(f"Stem|{TYPE_TAG.get(e['tag'], e['tag'])}")
+        if e["tag"] not in ("drm", "fill") and e.get("song"):  # chord tags (Andy 19:35 Dec 16) on the songs with chords
+            if e["song"] not in chord_kw:
+                chord_kw[e["song"]] = E.chord_tags(e["song"])
+            kw += [k for k in chord_kw[e["song"]] if k not in kw]
         by_folder.setdefault(str(to.parent), []).append({"file": to.name, "keywords": kw})
     for folder, assigns in by_folder.items():
         with tempfile.TemporaryDirectory() as td:

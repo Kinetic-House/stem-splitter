@@ -318,6 +318,10 @@ class H(BaseHTTPRequestHandler):
                 self._json(learner.undo(int(body["id"])))
             elif u.path == "/api/song/parts":
                 self._json(E.song_parts(body["rel"], bool(body.get("again"))))
+            elif u.path == "/api/song/chords":  # Andy 19:34 Dec 16: chords on each part (letters), keys the song uses
+                self._json(E.song_chords(body["rel"]))
+            elif u.path == "/api/song/part-chords":  # Andy 19:38 Dec 16: right-click a part, type its chords
+                self._json(E.set_part_chords(body["rel"], float(body["b"]), body.get("chords", "")))
             elif u.path == "/api/song/checked":
                 self._json(E.set_checked(body["rel"], body.get("what", "fills"), body.get("on", True)))
             elif u.path == "/api/scoreboard/check":  # ADR 0087: Check now (its own process; writes nothing to songs)
@@ -426,6 +430,15 @@ class H(BaseHTTPRequestHandler):
             elif u.path == "/api/song/key":
                 import keys
                 self._json(keys.pick(body["rel"], body["key"]))
+            elif u.path == "/api/keys/changes":  # Andy 19:33 UTC Dec 16: songs whose key the chords switched, to OK
+                import keys
+                self._json({"songs": keys.changes(set(body["rels"]) if body.get("rels") else None)})
+            elif u.path == "/api/keys/accept":
+                import keys
+                self._json({"accepted": keys.accept(body["rels"])})
+            elif u.path == "/api/keys/undo":
+                import keys
+                self._json(keys.undo(body["rel"]))
             elif u.path == "/api/keycheck":
                 import keys
                 self._json(keys.start(body.get("rels")))

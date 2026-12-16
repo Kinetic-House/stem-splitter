@@ -46,8 +46,26 @@ function partMenuItems(at) { // a part's menu: its name, move/remove its start, 
     items.push(null); }
   if (!ps.some((p) => Math.abs(p.b - b1) < 0.01)) { items.push([`Start a new part here (${fmtBeat(b1)})`, () => setParts(ps.concat([{ b: b1, name: (ps[i] || {}).name || 'Verse', by: 'andy' }]))]);
     if (i >= 0 && ps[i].b !== 0) items.push([`Move the start of ${esc(labs[i])} here (${fmtBeat(b1)})`, () => setParts(ps.map((p, j) => (j === i ? { ...p, b: b1, by: 'andy' } : p)))]); }
+  if (i >= 0 && S.chords && S.chords.rel === S.song) { const c = chordOf(ps[i]);  // Andy 19:38 Dec 16: right-click a part to fix its chords
+    items.push([`Chords: ${c && c.letters.length ? esc(c.letters.join(' ')) : 'none heard'}${c && c.by === 'andy' ? ' (yours)' : ''} · type to fix…`, () => chordBox(ps[i].b, labs[i])]); }
   items.push(null); return items;
 }
+// ---- chords on each part (Andy 19:34-19:38 Dec 16: letters in the app, a part in another key shows its key) ----
+function loadChords(rel) { return api('/api/song/chords', { rel }).then((r) => { if (S.song !== rel) return; S.chords = Object.assign({ rel }, r); draw(); }).catch(() => {}); }
+function chordOf(p) { return S.chords && S.chords.rel === S.song ? (S.chords.parts || []).find((q) => Math.abs(q.b - p.b) < 0.01) : null; }
+function chordTxt(p) { const c = chordOf(p); if (!c || !c.letters.length) return '';
+  const ls = c.letters.length > 6 ? c.letters.slice(0, 6).join(' ') + ' …' : c.letters.join(' ');
+  return `<span class="pch">${c.key ? ` (${esc(c.key)})` : ''} · ${esc(ls)}</span>`; }
+function chordBox(b, lab) { let el = $('#chordbox'); if (!el) { el = document.createElement('div'); el.id = 'chordbox'; document.body.appendChild(el); }
+  const c = chordOf({ b }) || { letters: [] }, rel = S.song;
+  el.innerHTML = `<label>Chords of ${esc(lab || 'this part')}<input type="text" spellcheck="false" placeholder="e.g. Am F C G" value="${esc(c.by === 'andy' ? c.letters.join(' ') : '')}"></label><small>Type them in order, one per change. Enter saves, Esc cancels. Empty + Enter goes back to the app's.</small>`;
+  const r = $('#partsband').getBoundingClientRect(); el.style.display = 'block'; el.style.left = Math.max(8, Math.min(r.left + 40, innerWidth - 340)) + 'px'; el.style.top = (r.top + 30) + 'px';
+  const inp = el.querySelector('input'); inp.focus(); inp.select();
+  const close = () => { el.style.display = 'none'; document.removeEventListener('pointerdown', out, true); };
+  const out = (e) => { if (!el.contains(e.target)) close(); };
+  document.addEventListener('pointerdown', out, true);
+  inp.onkeydown = (k) => { k.stopPropagation(); if (k.key === 'Escape') { k.preventDefault(); close(); }
+    if (k.key === 'Enter') { k.preventDefault(); api('/api/song/part-chords', { rel, b, chords: inp.value }).then((r2) => { close(); if (S.song !== rel) return; S.chords = Object.assign({ rel }, r2); draw(); toast(inp.value.trim() ? 'Chords saved' : "Back to the app's chords", 1000); }).catch((x) => toast(x.message, 2000)); } }; }
 function showCtx(items, e) { while (items.length && !items[items.length - 1]) items.pop(); const mnu = $('#ctx'); mnu.innerHTML = items.map((it, i) => it ? `<button data-i="${i}">${it[0]}</button>` : '<hr>').join('');
   mnu.style.display = 'block'; mnu.style.left = Math.min(e.clientX, innerWidth - 240) + 'px'; mnu.style.top = Math.max(4, Math.min(e.clientY, innerHeight - mnu.offsetHeight - 8)) + 'px';
   mnu.onclick = (ev) => { const b = ev.target.closest('button'); if (!b) return; mnu.style.display = 'none'; items[+b.dataset.i][1](); }; }
