@@ -829,3 +829,4 @@ body.rails #songbar #sbmid > #lvvol,body.rails #songbar #sbmid > #lvmet,body.rai
 
 /* Andy 07:51 Dec 16: part name blocks fill their whole width (no dark 1 px gap); the shared part line sits on top */
 #wavewrap>#partsband .pt b{right:0}#partsband .pjoin{z-index:2;pointer-events:none}
+#wavewrap>#partsband{border-bottom:0}  /* Andy 07:56 Dec 16: no black edge under the section blocks */

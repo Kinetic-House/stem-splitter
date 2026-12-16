@@ -131,13 +131,13 @@ function partEdges(W) { if (!S.info || !S.warp) return []; const ps = partsNow()
   const col = (k) => PARTC[ps[k].name] || '#ccc', out = [];
   ps.forEach((p, i) => { if (!set(i)) return; const a = beatToX(p.b, W), z = i + 1 < ps.length ? beatToX(ps[i + 1].b, W) : partEndX(W); if (z < 0 || a > W) return;
     const L = Math.round(a), R = Math.round(z), shared = set(i + 1);
-    out.push({ L, R, c: col(i), left: set(i - 1) && act === i - 1 ? col(i - 1) : col(i), right: shared ? null : col(i) }); });
+    out.push({ L, R, c: col(i), join: set(i - 1), left: set(i - 1) && act === i - 1 ? col(i - 1) : col(i), right: shared ? null : col(i) }); });
   return out; }
 function partBorders(g, W, H) { const es = partEdges(W); if (!es.length) return; g.save();
   for (const e of es) { g.fillStyle = e.c; g.fillRect(e.L, H - 2, e.R - e.L, 2); if (e.right) { g.fillStyle = e.right; g.fillRect(e.R - 2, 0, 2, H); } }
-  for (const e of es) { g.fillStyle = e.left; g.fillRect(e.L, 0, 2, H); }
+  for (const e of es) { g.fillStyle = e.left; g.fillRect(e.L - (e.join ? 1 : 0), 0, 2, H); }  // a shared line sits centred on the join (Andy 07:56)
   g.restore(); }
-function partRulerEdges(W) { let h = ''; for (const e of partEdges(W)) { h += `<i style="position:absolute;top:0;bottom:0;left:${e.L}px;width:2px;background:${e.left}"></i>`; if (e.right) h += `<i style="position:absolute;top:0;bottom:0;left:${e.R - 2}px;width:2px;background:${e.right}"></i>`; } return h; }
+function partRulerEdges(W) { let h = ''; for (const e of partEdges(W)) { h += `<i style="position:absolute;top:0;bottom:0;left:${e.L - (e.join ? 1 : 0)}px;width:2px;background:${e.left}"></i>`; if (e.right) h += `<i style="position:absolute;top:0;bottom:0;left:${e.R - 2}px;width:2px;background:${e.right}"></i>`; } return h; }
 function partTints(g, W, H) { if (!S.info || !S.warp) return; const ps = partsNow(); g.save();
   ps.forEach((p, i) => { if (!p.name) return; const gs = partGuess(p); if (gs) return;  /* Andy 08:02 Dec 15: the app's guesses are only a small label under the warp strip, no wash */ const a = beatToX(p.b, W), z = i + 1 < ps.length ? beatToX(ps[i + 1].b, W) : partEndX(W); if (z < 0 || a > W) return;
     g.globalAlpha = gs ? 0.09 : (typeof viewFar === 'function' && viewFar(W) ? 0.16 : 0.1);  /* Andy 2026-12-15 15:58: a faint wash (full colour lives in the strip with the part's name); zoomed out it's a little stronger (was solid, Andy 07:02) */ g.fillStyle = PARTC[p.name] || '#ccc'; g.fillRect(Math.max(0, a), WARP_LANE, Math.min(W, z) - Math.max(0, a), H - WARP_LANE);
