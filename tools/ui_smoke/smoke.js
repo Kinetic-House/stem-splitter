@@ -142,8 +142,18 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   const agree = await p.evaluate(() => { const c = statusCounts(); return { learned: [c.learned, learnCounts().done], toExport: [c.toExport, exportRels().length], homeRows: [c.n, libShown.call ? (S.tab = 'home', libShown().length) : -1] }; });
   await p.evaluate(() => { S.tab = 'learn'; });
   ok('G2 every count agrees (Learn ring, Export, Home list)', Object.values(agree).every(([a, b]) => a === b), agree);
-  ok('G3 no page errors', errs.length === 0, errs.slice(0, 5));
   await shot('g-learn');
+
+  // ---- H. Remove song from the question box (Andy 2026-12-16 05:29): Skip song > Remove song moves it out, Learn goes on
+  if (s.song && (await p.$('#rlhint [data-rl=skip]'))) {
+    const gone = s.song;
+    await p.click('#rlhint [data-rl=skip]'); await wait(300);
+    ok('H1 Skip song menu offers Remove song', !!(await p.$('#rlskipm [data-rlw=remove]')));
+    await p.click('#rlskipm [data-rlw=remove]'); await wait(3000); s = await st();
+    const inLib = await p.evaluate((r) => (S.lib || []).some((d) => d.rel === r), gone);
+    ok('H2 the song leaves the library and Learn moves on', !inLib && s.song !== gone && s.tab === 'learn', { gone, s });
+  } else ok('H1 Skip song menu offers Remove song (no song left to learn)', false, s);
+  ok('G3 no page errors', errs.length === 0, errs.slice(0, 5));
   await b.close();
   const bad = results.filter((r) => !r[1]).length;
   console.log(`\n${results.length - bad}/${results.length} passed`);

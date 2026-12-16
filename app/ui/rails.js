@@ -299,10 +299,15 @@ function rlKeyPick(j) { const o = ((M().key_check || {}).options || [])[j]; if (
 
 // ---------- Skip asks why ----------
 function rlSkipMenu(btn) { let m = $('#rlskipm'); if (m) { m.remove(); return; } m = document.createElement('div'); m.id = 'rlskipm'; m.setAttribute('role', 'menu');
-  m.innerHTML = '<button class="on" data-rlw="later" role="menuitem">Not now <small>to the end of the list · Enter</small></button><button data-rlw="bad" role="menuitem">Bad file <small>goes to Problems</small></button><button data-rlw="nobeat" role="menuitem">No beat <small>clips start at the first sound</small></button>';
+  m.innerHTML = '<button class="on" data-rlw="later" role="menuitem">Not now <small>to the end of the list · Enter</small></button><button data-rlw="bad" role="menuitem">Bad file <small>goes to Problems</small></button><button data-rlw="nobeat" role="menuitem">No beat <small>clips start at the first sound</small></button><button data-rlw="remove" role="menuitem" style="color:var(--bad)">Remove song… <small>song + stems to Removed songs · Undo</small></button>';
   const r = btn.getBoundingClientRect(); m.style.left = Math.max(4, r.right - 230) + 'px'; m.style.top = r.bottom + 4 + 'px'; document.body.appendChild(m);
   m.addEventListener('click', (e) => { const b = e.target.closest('[data-rlw]'); if (b) rlSkip(b.dataset.rlw); }); }
 async function rlSkip(why) { const m = $('#rlskipm'); if (m) m.remove(); const rel = S.song; if (!rel) return;
+  if (why === 'remove') {  // Andy 2026-12-16 05:29: delete a song straight from the question box (the library's Remove, then the next song)
+    const nx = rlNext(rel); rlEndPlay(true); stop(); rlStopChord();
+    if (!(await removeSongs(rel))) return;
+    const p = rlPos(); delete p[rel]; localStorage.setItem('stemapp.railsPos', JSON.stringify(p));
+    if (nx && nx !== rel) rlOpen(nx); return; }
   if (why === 'nobeat' && !confirm('No beat in this song? Every clip will start at the first sound and the song leaves Learn.')) return;
   rlEndPlay(true); stop(); rlStopChord();
   if (S.dirty && !isLocked() && why === 'later') await saveSong(true, false, false, true);  // his answers so far are kept
