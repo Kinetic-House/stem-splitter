@@ -182,11 +182,12 @@ function gridSteps(a, z, step) { // beats from a to z every step; after a Restar
 }
 const onOne = (b) => { const p = bpos(b); return p < 1e-6 || barLen() - p < 1e-6; };
 const barNo = (b) => { const n = barIdx(b); return n >= 0 ? n + 1 : n; };
-// Andy 2026-12-16 05:56: the playhead / play-from readout counts from the start of the part it sits in ("Chorus 1 3.2.1");
+// Andy 2026-12-16 05:56: the playhead / play-from readout counts from the start of the part it sits in ("3.2" in a part = bar 3, beat 2);
 // outside any part it counts from the Groove (1.1.1), as before
 function partBeat(b) { const ps = partsNow(), labs = partLabels(ps); let i = -1; ps.forEach((p, k) => { if (p.name && p.b <= b + 1e-6) i = k; });
-  if (i < 0) return fmtBeat(b); const r = b - ps[i].b, bl = barLen(), bar = Math.floor(r / bl + 1e-9) + 1, beat = Math.floor((r % bl) + 1e-9) + 1, s16 = Math.floor((((r % 1) + 1) % 1) * 4 + 1e-9) + 1;
-  return `${labs[i]} ${bar}.${beat}.${s16}`; }
+  // Andy 05:59: just bar.beat ("4.1" = bar 4, beat 1), no part name, no sixteenth
+  if (i < 0) return fmtBeat(b).split('.').slice(0, 2).join('.'); const r = b - ps[i].b, bl = barLen(), bar = Math.floor(r / bl + 1e-9) + 1, beat = Math.floor((r % bl) + 1e-9) + 1;
+  return `${bar}.${beat}`; }
 const fmtBeat = (b) => { const bar = barNo(b), beat = Math.floor(bpos(b) + 1e-9) + 1, s16 = Math.floor((((b % 1) + 1) % 1) * 4) + 1; return `${bar}.${beat}.${s16}`; };
 function buildTrack() {
   $('#track').classList.remove('loading');
