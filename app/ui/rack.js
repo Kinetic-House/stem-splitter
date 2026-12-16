@@ -69,6 +69,9 @@ function rkFit() {  // exact squares, as big as the panel allows
   g.style.gridTemplateColumns = `repeat(4,${s}px)`; g.style.gridAutoRows = s + 'px';
 }
 addEventListener('resize', () => setTimeout(rkFit, 80));
+/* Andy 06:39 Dec 16: the lower panel (waveform + Song rack) hugs the 4x4 pads at their full-width size, with little padding */
+function rkLowH() { const rp = $('#rpanel'); if (!rp || !rp.clientWidth) return 0; const hd = $('#rpbot .rkhd'), s = Math.max(30, Math.floor((rp.clientWidth - 24 - 24) / 4));
+  return (hd ? hd.offsetHeight : 42) + 4 * s + 3 * 8 + 4 + 12; }
 
 let rkSaveT = null;
 function rkSave() {

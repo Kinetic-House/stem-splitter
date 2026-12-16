@@ -811,3 +811,6 @@ body.shell #songbar.ubar>#tstat{flex:0 0 auto}
 /* Andy 06:16 Dec 16: resize a part from either edge of its name block */
 #wavewrap>#partsband .pt>b.edgeL{box-shadow:inset 3px 0 0 var(--grey-0)}
 #wavewrap>#partsband .pt>b.edgeR{box-shadow:inset -3px 0 0 var(--grey-0)}
+
+/* Andy 06:39 Dec 16: less padding around the Song rack pads */
+.rkwrap{padding:4px 12px 12px}.rkhd{padding:8px 12px 4px}

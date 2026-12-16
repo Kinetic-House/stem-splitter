@@ -57,6 +57,7 @@ function shellInit() {
   const rp = document.createElement('aside'); rp.id = 'rpanel'; rp.setAttribute('aria-label', 'Home, Export and the song rack');
   rp.innerHTML = `<div id="rphd"><span class="rptabs" role="tablist"><button data-rp="home" role="tab">Home</button><button data-rp="export" role="tab">Export</button></span><span style="flex:1"></span><button id="rpgo" class="go"></button></div><div id="rptop"></div><div id="rpbot"></div>`;
   frame.append(lcol, rp);
+  if (typeof applySizes === 'function') requestAnimationFrame(applySizes);  // Andy 06:37 Dec 16: the lower panel fits the rack's 2 rows (needs the panel's width)
   // the path heads the song list (it was moved into the left panel)
   const cr = $('#crumbs'), tl = tb.querySelector('#tleft'); if (cr && tl) tl.append(cr);  // Andy 22:22 Dec 15: one top bar, the path on its left
   // the bottom: one bar, then the tab's panel (Learn shows the waveform instead)
