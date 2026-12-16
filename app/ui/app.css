@@ -811,3 +811,8 @@ body.shell #songbar.ubar>#tstat{flex:0 0 auto}
 /* Andy 06:16 Dec 16: resize a part from either edge of its name block */
 #wavewrap>#partsband .pt>b.edgeL{box-shadow:inset 3px 0 0 var(--grey-0)}
 #wavewrap>#partsband .pt>b.edgeR{box-shadow:inset -3px 0 0 var(--grey-0)}
+/* Audit Dec 16 (Andy 06:43 UTC): the song bar's buttons sit in one fixed spot on every song; the name gets "…" instead of pushing them */
+body.shell #songbar .sbside.left{flex:1 1 0;min-width:0}
+body.shell #songbar .nm{flex:0 1 auto;min-width:0;max-width:100%}
+body.shell #songbar #sbmid{margin:0}
+body.shell #songbar.ubar>#tstat{flex:1 1 0;min-width:max-content}
