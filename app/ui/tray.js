@@ -19,7 +19,12 @@ function libMatch(d, words) { // every word must match somewhere; a key-shaped w
   const hay = fold([d.artist, d.title, (d.tags || []).join(' ')].join(' ')), key = fold(d.key), toks = hay.split(/[^a-z0-9#]+/);
   return words.every((w) => /^[a-g][#b]?m?$/.test(w) ? key === w || toks.includes(w) : hay.includes(w) || key === w); }
 function libShown() { if (typeof testsOnly === 'function' && testsOnly()) return [];  // Tests: the run's songs are listed in the Tests panel only (Andy 17:19 Dec 16)
-  const lib = S.lib || [], words = fold(S.lq).split(/\s+/).filter(Boolean); return words.length ? lib.filter((d) => libMatch(d, words)) : lib; }  // the Settings button lives in the song list's toolbar
+  let lib = S.lib || []; const words = fold(S.lq).split(/\s+/).filter(Boolean);
+  if (S.tab === 'learn' && typeof learnAll === 'function') { const L = learnSet(lib); lib = lib.filter((d) => L.has(d.rel) || d.rel === S.song); }  // Andy 21:44 Dec 16: Learn lists only the songs that still need Learn
+  return words.length ? lib.filter((d) => libMatch(d, words)) : lib; }
+function learnSet(lib) { const c = S.learnSetC, now = Date.now();  // trainRows sorts the whole folder: keep it for a moment while the list redraws
+  if (c && c.lib === lib && c.train === S.train && c.tray === S.tray && now - c.at < 3000) return c.set;
+  const set = new Set(learnAll(lib).map((d) => d.rel)); S.learnSetC = { lib, train: S.train, tray: S.tray, at: now, set }; return set; }  // the Settings button lives in the song list's toolbar
 tray.addEventListener('dragover', (e) => { e.preventDefault(); tray.classList.add('over'); });
 tray.addEventListener('dragleave', () => tray.classList.remove('over'));
 tray.addEventListener('drop', async (e) => {
@@ -55,6 +60,30 @@ function stepColCell(d) { const k = stepKeyOf(d.rel), x = trayOf(d.rel), r = (S.
 // Andy 2026-12-15 16:13 (thread "Grill the app's balance and layout"): the row's mini waveform and the Step words go;
 // each row has a play button (from The One) and four segments, Listen, Start, Parts, Export, with no words (hover says).
 const PV_PLAY_SVG = '<svg width="10" height="10" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5v11l9.5-5.5z" fill="currentColor"/></svg>';
+// ---------- the stage icon (Andy 22:08-22:17 Dec 16): one line icon per song, yellow = done, grey = not yet ----------
+// grey clock = waiting for the scan · grey bulb = to learn (click: Learn just this song) · yellow lock = set, not
+// training · yellow bulb = set and training · yellow arrow = exported. A click flips the yellow lock and bulb.
+const STAGE_SVG = {
+  wait: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  bulb: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/>',
+  out: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M12 3v12M7 8l5-5 5 5"/>',
+  bad: '<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/>' };
+function stageOf(d) { const k = stepKeyOf(d.rel), x = trayOf(d.rel);
+  if (k === 'problems') return ['bad', 'bad', 'A problem: see Problems'];
+  if (d.locked) { const left = (d.lanes_left || []).length ? ` · still to learn: ${(d.lanes_left || []).map((i) => ({ 1: 'Drums', 4: 'Chords', 5: 'Vocals' })[i]).join(', ')}` : '';
+    if (x && x.exported) return ['out', 'on', 'Exported to Live' + left];
+    return d.train ? ['bulb', 'on', 'Set and training the app · click: stop training on it' + left] : ['lock', 'on', 'Set, not training the app · click: send it to training' + left]; }
+  if (k === 'listen') return ['wait', 'off', 'Waiting for the scan'];
+  return ['bulb', 'off', 'To learn · click: Learn just this song']; }
+function stageIcon(d) { const [ic, st, tip] = stageOf(d);
+  return `<button class="stg ${st} ${ic}" data-stage="${esc(d.rel)}" title="${esc(tip)}" aria-label="${esc(tip)}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${STAGE_SVG[ic]}</svg></button>`; }
+async function stageClick(rel) { const d = (S.lib || []).find((y) => y.rel === rel); if (!d) return; const [ic, st] = stageOf(d);
+  if (st === 'off' && ic === 'bulb') { S.learnOnly = rel; return openInLearn(rel); }  // Andy 22:17: a grey bulb = Learn just this song
+  if (ic === 'lock' || ic === 'bulb' || ic === 'out') { if (!d.locked) return;
+    try { const r = await api('/api/song/train', { rel, on: !d.train }); d.train = r.train; renderTray(); if (S.song === rel && typeof showLock === 'function') showLock(); toast(r.train ? 'Training the app with this song' : 'Not training the app with this song', 1800); }
+    catch (y) { toast(y.message, 3000); } } }
+addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-stage]'); if (!b) return; e.preventDefault(); e.stopPropagation(); stageClick(b.dataset.stage); }, true);
 function stepBar(d) { const k = stepKeyOf(d.rel), x = trayOf(d.rel), r = (S.train && S.train.songs && S.train.songs[d.rel]) || {}, dn = r.done || [];
   const sc = document.createElement('span'); sc.innerHTML = stepColCell(d); const words = sc.textContent.replace(/^[★\s]+/, '').trim(), tip = (sc.firstElementChild || {}).title || '';
   const listened = !['listen', 'problems'].includes(k), ready = k === 'ready', exported = !!(x && x.exported);
@@ -116,7 +145,7 @@ const LIB_VIRT = 300, LIB_RH = 38, LIB_BUF = 40;  // LIB_RH = .lrow min-height (
 // Andy 2026-12-15 16:03: no tint on the step's songs; one "Rest of the folder" line under them instead
 function restFirst(rel) { if (!S.inStep || !S.inStep.size || S.inStep.has(rel)) return false; const rs = S.rowRels || [], i = rs.indexOf(rel); return i > 0 && S.inStep.has(rs[i - 1]); }
 function libRowHtml(d, tick) { const x = trayOf(d.rel);
-  return `<div class="lrow ${restFirst(d.rel) ? 'prest' : ''} ${S.song === d.rel ? 'cur' : ''} ${S.libRel === d.rel ? 'lsel' : ''} ${S.pv && S.pv.rel === d.rel ? 'pvrow' : ''} ${tick.has(d.rel) ? 'picked' : ''}" role="option" aria-selected="${S.libRel === d.rel}" data-rel="${esc(d.rel)}" title="${esc(d.name)}"><span class="pkmark" aria-hidden="true"></span><span class="pvc"><button class="pvplay" data-pvplay="${esc(d.rel)}" aria-label="Play ${esc(d.title)} from the Groove" title="Play from the Groove · 1 / 2: previous / next part · Space or Esc stops">${PV_PLAY_SVG}</button>${stepBar(d)}</span><span class="lkcell">${d.locked ? `<span class="settag on sm" title="${LOCK_ON_T}">✓ Set</span>` : typeof inTestRun === 'function' && inTestRun(d.rel) ? `<span class="tbulb" title="In the test run: Learn asks about it next">${ICON.bulb}</span>` : ''}</span><span title="${esc(d.artist)}">${esc(d.artist)}</span><span title="${esc(d.title)}">${esc(d.title)}</span><span>${d.key ? `<span class="key">${esc(d.key)}</span>` : ''}</span><span class="bpm">${d.bpm ? (+d.bpm).toFixed(1) : ''}</span><span class="mut" title="How the song starts">${esc(START_TYPES[x && x.opening] || '')}</span><span class="mut" title="The feel the grid is set up for">${esc(FEELS[x && x.feel] || '')}</span>${stepColCell(d)}<span class="tags" title="${esc((d.tags || []).join(', '))}">${d.relearned ? `<span class="relrn" title="Lesson ${d.relearned} redid this song's markers (see 🕘 History)">↻ relearned</span> ` : ''}${esc((d.tags || []).join(' · '))}</span></div>`;  }
+  return `<div class="lrow ${restFirst(d.rel) ? 'prest' : ''} ${S.song === d.rel ? 'cur' : ''} ${S.libRel === d.rel ? 'lsel' : ''} ${S.pv && S.pv.rel === d.rel ? 'pvrow' : ''} ${tick.has(d.rel) ? 'picked' : ''}" role="option" aria-selected="${S.libRel === d.rel}" data-rel="${esc(d.rel)}" title="${esc(d.name)}"><span class="pkmark" aria-hidden="true"></span><span class="pvc"><button class="pvplay" data-pvplay="${esc(d.rel)}" aria-label="Play ${esc(d.title)} from the Groove" title="Play from the Groove · 1 / 2: previous / next part · Space or Esc stops">${PV_PLAY_SVG}</button></span><span class="lkcell">${stageIcon(d)}</span><span title="${esc(d.artist)}">${esc(d.artist)}</span><span title="${esc(d.title)}">${esc(d.title)}</span><span>${d.key ? `<span class="key">${esc(d.key)}</span>` : ''}</span><span class="bpm">${d.bpm ? (+d.bpm).toFixed(1) : ''}</span><span class="mut" title="How the song starts">${esc(START_TYPES[x && x.opening] || '')}</span><span class="mut" title="The feel the grid is set up for">${esc(FEELS[x && x.feel] || '')}</span><span class="tags" title="${esc((d.tags || []).join(', '))}">${d.relearned ? `<span class="relrn" title="Lesson ${d.relearned} redid this song's markers (see 🕘 History)">↻ relearned</span> ` : ''}${esc((d.tags || []).join(' · '))}</span></div>`;  }
 function libWindow(n) { const b = tray.querySelector('.lbody'), top = b ? b.scrollTop : (S.vTop || 0), h = b ? b.clientHeight : 800;
   const s0 = Math.max(0, Math.floor(top / LIB_RH) - LIB_BUF); return [s0, Math.min(n, s0 + Math.ceil(h / LIB_RH) + 2 * LIB_BUF)]; }
 function libRowsHtml(rows, tick) { S.rowRels = rows.map((d) => d.rel); S.rowData = rows; S.rowTick = tick;
@@ -198,7 +227,7 @@ function renderTray() {
     <span id="actgrp" style="display:none"><button class="tb" id="startbtn" ${run || !nStart ? 'disabled' : ''} title="${nTicked ? 'Runs the picked songs that are waiting' : 'Runs every waiting song in this folder (subfolders too)'}">Start extracting${nStart ? ' (' + nStart + ')' : ''}</button>
 </span></div>
     <div class="lbody" tabindex="0" role="listbox" aria-label="Songs: ↑ ↓ to move, Enter to open" style="flex:1 1 auto;overflow:auto;--cols:${cols};--minw:${colMin(cw)}px">
-    <div class="lrow lhead"><span></span><span class="pvh sh" data-sort="step" title="Play from the Groove (1 / 2: previous / next part, Space stops) and where the song is: Listen, Start, Parts, Export. Click to sort.">Step${S.lsort && S.lsort[0] === 'step' ? (S.lsort[1] > 0 ? ' ▲' : ' ▼') : ''}</span><span></span>${hd('artist', 'Artist')}${hd('title', 'Title')}${hd('key', 'Key')}${hd('bpm', 'BPM')}${hd('start', 'Start')}${hd('feel', 'Feel')}<span class="sh" data-sort="step" title="Where the song is: Listen, Quick check, Train (steps done of 4), Export or Problems. Click to sort.">Step${S.lsort && S.lsort[0] === 'step' ? (S.lsort[1] > 0 ? ' ▲' : ' ▼') : ''}</span><span style="position:relative">Tags<i class="colgrip" data-col="tags" title="Drag to resize"></i></span></div>
+    <div class="lrow lhead"><span></span><span class="pvh" title="Play from the Groove (1 / 2: previous / next part, Space stops)"></span><span class="sh" data-sort="step" title="Where the song is: waiting for the scan, to learn, set, training, exported. Click to sort.">${S.lsort && S.lsort[0] === 'step' ? (S.lsort[1] > 0 ? '▲' : '▼') : ''}</span>${hd('artist', 'Artist')}${hd('title', 'Title')}${hd('key', 'Key')}${hd('bpm', 'BPM')}${hd('start', 'Start')}${hd('feel', 'Feel')}<span style="position:relative">Tags<i class="colgrip" data-col="tags" title="Drag to resize"></i></span></div>
     ${S.libLoading ? '<div class="empty">Loading…</div>' : S.folder == null ? '<div class="empty">Pick a folder on the left. Then scan it in Listen (the headphones icon).</div>' : !rows.length ? (typeof testsOnly === 'function' && testsOnly() ? '<div class="empty">The test\'s songs are listed in the Tests panel on the right.</div>' : S.lq && S.lq.trim() ? `<div class="empty">No songs match "${esc(S.lq.trim())}" in this folder <button class="tb" id="lsclear">Clear</button></div>` : `<div class="empty">${F === 'all' ? 'No songs in this folder.' : F === 'listen' ? (scanned ? 'All songs scanned.' : 'No songs waiting.') : !scanned && cnt.listen ? 'Nothing yet: Start scan on the Listen tab.' : 'No songs waiting on this step.'}</div>`) : libRowsHtml(rows, tick)}</div>`;
   tray.querySelectorAll('canvas.mini').forEach((c) => { const o = oldMini[c.dataset.mini]; if (o) { c.replaceWith(o); delete oldMini[c.dataset.mini]; } });
   for (const k in oldMini) miniIO.unobserve(oldMini[k]);
@@ -217,13 +246,13 @@ function markCurRow() {
   if (S.trayCur === S.song) return; const row = (rel) => rel ? tray.querySelector(`.lrow[data-rel="${CSS.escape(rel)}"]`) : null;
   for (const rel of [S.trayCur, S.song]) { const r = row(rel); if (r) { r.classList.toggle('cur', rel === S.song); } }
   S.trayCur = S.song; }
-function colMin(c) { return 26 + Math.min(90, c.artist) + Math.min(140, c.title) + c.key + c.bpm + c.start + c.feel + 24 + 300 + 82 + Math.min(40, c.tags) + STEPS_W + S.reasonW + 12 * 10 + 16; }
+function colMin(c) { return 26 + Math.min(90, c.artist) + Math.min(140, c.title) + c.key + c.bpm + c.start + c.feel + 24 + PVC_W + STAGE_W + Math.min(40, c.tags) + S.reasonW + 12 * 10 + 16; }
 // Andy 23:55: the preview strip takes the spare width and shrinks first (to 180 px); then Tags, Steps, BPM, Key hide in that order
 const HIDE_ORDER = ['tags', 'start', 'feel', 'bpm', 'key', 'steps'];  // Andy 23:03: the step columns are the status now, so they hide last
 function colHidden() { return S.colHide || []; }
 function fitCols() {
   const body = tray.querySelector('.lbody'); if (!body) return; const c = colW(), W = body.clientWidth;
-  const need = (h) => 26 + PVC_W + 82 + Math.min(90, c.artist) + Math.min(140, c.title) + (h.includes('key') ? 0 : c.key) + (h.includes('bpm') ? 0 : c.bpm) + (h.includes('start') ? 0 : c.start + 12) + (h.includes('feel') ? 0 : c.feel + 12) + (h.includes('tags') ? 0 : Math.min(40, c.tags)) + (h.includes('steps') ? 0 : STEPS_W + 12 * 4) + S.reasonW + 12 * 9 + 16;
+  const need = (h) => 26 + PVC_W + STAGE_W + Math.min(90, c.artist) + Math.min(140, c.title) + (h.includes('key') ? 0 : c.key) + (h.includes('bpm') ? 0 : c.bpm) + (h.includes('start') ? 0 : c.start + 12) + (h.includes('feel') ? 0 : c.feel + 12) + (h.includes('tags') ? 0 : Math.min(40, c.tags)) + S.reasonW + 12 * 9 + 16;
   // UX audit Dec 15: Start, Feel and Tags hide when no song in the folder has one yet (before a scan they were blank columns)
   const rows = S.rowData || S.lib || [], has = (f) => rows.some(f);
   let h = [['start', (d) => { const x = trayOf(d.rel); return !!(x && START_TYPES[x.opening]); }], ['feel', (d) => { const x = trayOf(d.rel); return !!(x && FEELS[x.feel]); }], ['tags', (d) => (d.tags || []).length || d.relearned]].filter(([, f]) => !has(f)).map(([k]) => k);
@@ -233,8 +262,9 @@ function fitCols() {
   for (const k of HIDE_ORDER) body.classList.toggle('h-' + k, h.includes(k));
   body.style.setProperty('--cols', colsFor(c)); body.style.setProperty('--minw', need(h) + 'px');
 }
-const PVC_W = 112;  // ▶ + the four-segment step bar (was a 180 px+ mini waveform taking all spare width)
-function colsFor(c) { const h = colHidden(); return ['6px', PVC_W + 'px', '82px', `minmax(${Math.min(90, c.artist)}px,${c.artist}px)`, `minmax(${Math.min(140, c.title)}px,1fr)`, h.includes('key') ? '' : c.key + 'px', h.includes('bpm') ? '' : c.bpm + 'px', h.includes('start') ? '' : c.start + 'px', h.includes('feel') ? '' : c.feel + 'px', h.includes('steps') ? '' : STEP_COLS.join(' '), h.includes('tags') ? '' : `minmax(${Math.min(40, c.tags)}px,${c.tags}px)`].filter(Boolean).join(' '); }
+const PVC_W = 30;  // ▶ only: the step bar went (Andy 22:17 Dec 16, the top-right panel shows the song's steps)
+const STAGE_W = 28;  // the stage icon (Andy 22:08-22:17 Dec 16)
+function colsFor(c) { const h = colHidden(); return ['6px', PVC_W + 'px', STAGE_W + 'px', `minmax(${Math.min(90, c.artist)}px,${c.artist}px)`, `minmax(${Math.min(140, c.title)}px,1fr)`, h.includes('key') ? '' : c.key + 'px', h.includes('bpm') ? '' : c.bpm + 'px', h.includes('start') ? '' : c.start + 'px', h.includes('feel') ? '' : c.feel + 'px', h.includes('tags') ? '' : `minmax(${Math.min(40, c.tags)}px,${c.tags}px)`].filter(Boolean).join(' '); }
 // Short wording for the one-line Reason column; the full text is on hover
 function shortFlags(f) { return (f || []).map((t) => oneTxt(t)
   .replace(/^tempo: tempo mismatch: beat this ([\d.]+) vs name ([\d.]+).*/i, (m, a, b) => `BPM ${(+a).toFixed(1)}, name ${(+b).toFixed(1)}`)

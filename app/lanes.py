@@ -634,7 +634,7 @@ def song_score(rel: str) -> dict:
     s = E.rel_to_path(rel)
     m = E.mark_of(s)
     rec = train._read()["songs"].get(rel) or {}
-    done = list(rec.get("done") or []) + [False] * 6
+    done = list(rec.get("done") or []) + [False] * 7
     is_set = bool(m.get("confirmed"))
     g = m.get("app_guess") or {}
     bm = E._beat_map(s)
@@ -674,7 +674,7 @@ def song_score(rel: str) -> dict:
         stem = LANE_OF[i]
         has = E.stem_path(s, stem) is not None
         b = _lane_boxes(rel, stem, drafts=True) if has else []
-        steps.append({"step": i, "name": nm, "boxes": b, "done": bool(done[i]), "none": not b})
+        steps.append({"step": i, "name": nm, "boxes": b, "done": bool(done[6] if i == 1 else done[i]), "none": not b})
     return {"rel": rel, "steps": steps, "set": is_set, "train": is_set and m.get("train", True) is not False}
 
 
