@@ -330,6 +330,7 @@ def _grid_candidate(rows, need: int = 3) -> list:
     fixes are the answers: scoreboard.grid_truth). Picks the share that gets most of his bars' 1s right."""
     import scoreboard as SB
     use = [t for t in rows if t.get("grid")]
+    print(f"    grid: {len(use)} songs with your grid fixes", flush=True)
     if len(use) < need:
         return []
     b = SB.check(markers=("grid",), rows=copy.deepcopy(use))
@@ -369,6 +370,7 @@ def _names_candidate(rows, need: int = MIN_SONGS) -> list:
         except Exception:  # noqa: BLE001
             continue
     if len(songs) < need:
+        print(f"    names: only {len(songs)} songs with named parts (need {need})", flush=True)
         return []
 
     def score(w):
@@ -392,6 +394,7 @@ def _names_candidate(rows, need: int = MIN_SONGS) -> list:
                 sc = score(cand)
                 if sc > best_s:
                     best, best_s, w = dict(cand), sc, dict(cand)
+    print(f"    names: {len(songs)} songs, today {now} right, best {best_s}", flush=True)
     if not best:
         return []
     na = copy.deepcopy(extra())
@@ -419,6 +422,7 @@ def _intro_candidate(rows, need: int = MIN_SONGS) -> list:
         except Exception:  # noqa: BLE001
             continue
     if len(songs) < need:
+        print(f"    intro: only {len(songs)} songs (need {need})", flush=True)
         return []
 
     def score(p):
@@ -443,6 +447,7 @@ def _intro_candidate(rows, need: int = MIN_SONGS) -> list:
         sc = score(cand)
         if sc > best_s:
             best, best_s = cand, sc
+    print(f"    intro: {len(songs)} songs, today {now} points, best {best_s} {best}", flush=True)
     if not best:
         return []
     na = copy.deepcopy(extra())
@@ -780,9 +785,12 @@ def main(argv):
     elif argv[:1] == ["try"]:  # Andy 23:55 Dec 15: score new lessons before and after, write nothing
         t0 = time.time()
         L = lesson(lambda s: print(f"{time.time() - t0:5.0f}s  {s}", flush=True), only=argv[1:] or None, save=False)
-        print(json.dumps({"before": L["before"], "after": L["after"]}, indent=1, default=str)[:6000])
+        for mk, v in L["before"].items():
+            a = L["after"].get(mk, {})
+            print(f"{v.get('name', mk):20s} songs-units {v.get('of', 0):6}  right {v.get('right', 0):6} -> {a.get('right', 0):6}  extra {v.get('extra', 0):4} -> {a.get('extra', 0):4}  best finder: {v.get('best')} ({v.get('best_right')})")
         for r in L["results"]:
-            print(f"{VERDICT[r['verdict']]:16s} {r['label']}: {r['said']}  (fit on training piles: {r['fit']})")
+            g = r.get("gate") or {}
+            print(f"{VERDICT[r['verdict']]:16s} {r['label']}: {r['said']}  (fit on all songs: {r['fit'][0]} -> {r['fit'][1]} on {r['fit'][2]} songs; held-out {g.get('before', {}).get(r['marker'])} -> {g.get('after', {}).get(r['marker'])})")
         print("nothing to try" if not L["results"] else f"would use: {L['use']}")
     elif argv[:1] == ["show"]:
         print(json.dumps(overview(), indent=1, default=str))
@@ -791,4 +799,7 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    # the finders import "learner" by name: make that THIS module, or the numbers a lesson tries (trying()) are
+    # never seen by them and every candidate scores the same as today (found 2026-12-16 on the Mac try run)
+    sys.modules.setdefault("learner", sys.modules[__name__])
     main(sys.argv[1:])
