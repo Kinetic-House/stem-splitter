@@ -1,0 +1,123 @@
+"""Lane steps in Learn (Andy 21:35-22:17 UTC Dec 16): drafts until the step is saved, Enter per section, drum
+names filling every part with the same pattern, chords heard again favouring his picks, the song's score boxes,
+the training switch and the Lane Learn buttons."""
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+APP = Path(__file__).resolve().parents[1] / "app"
+if str(APP) not in sys.path:
+    sys.path.insert(0, str(APP))
+import chords as CH  # noqa: E402
+import engine as E  # noqa: E402
+import lanes  # noqa: E402
+
+
+def chroma_of(spec, step=0.1):
+    """[(chord label or mix dict, seconds)] -> bass, treble, times (one frame per step)."""
+    labs, T = CH._templates()
+    row = {l: T[i] for i, l in reversed(list(enumerate(labs)))}
+    B, TR, t, x = [], [], [], 0.0
+    for c, d in spec:
+        mix = c if isinstance(c, dict) else {c: 1.0}
+        v = sum(w * row[l] for l, w in mix.items())
+        for _ in range(int(round(d / step))):
+            B.append(v[:12] / CH.BASS_W)
+            TR.append(v[12:])
+            t.append(round(x, 3))
+            x += step
+    return np.array(B), np.array(TR), np.array(t)
+
+
+@pytest.fixture
+def song(tmp_path, monkeypatch):
+    """120 BPM (2 s bars), Verse 0-16 beats, Verse 16-32. First verse plainly Am; the second verse sounds halfway
+    between Am and C, so the app reads it either way."""
+    s, ton, drm, vox = (tmp_path / f"Band - Song{x}.flac" for x in ("", " (ton)", " (drm)", " (vox)"))
+    for f in (s, ton, drm, vox):
+        f.write_bytes(b"x")
+    marks = {"parts": [{"b": 0, "name": "Verse", "by": "andy"}, {"b": 16, "name": "Verse", "by": "andy"}], "parts_by_andy": True}
+    monkeypatch.setattr(E, "mark_of", lambda p: dict(marks))
+    monkeypatch.setattr(E, "save_mark", lambda p, **kw: marks.update(kw))
+    monkeypatch.setattr(E, "rel_to_path", lambda r: s)
+    monkeypatch.setattr(E, "stem_path", lambda p, t: {"ton": ton, "drm": drm, "vox": vox}.get(t))
+    monkeypatch.setattr(E, "read_asd", lambda p: {"markers": [[0, 0.0], [64, 32.0]]})
+    monkeypatch.setattr(E, "song_parts", lambda rel, again=False: {"parts": marks["parts"]})
+    monkeypatch.setattr(E, "settings", lambda folder=None: {})
+    b, tr, t = chroma_of([("Am", 8), ({"Am": 0.5, "C": 0.52}, 8)])
+    monkeypatch.setattr(lanes, "_chroma", lambda p: (b, tr, t))
+    ch = CH.decode(b, tr)
+    monkeypatch.setattr(E, "_chord_frames", lambda p: (ch, t))
+    import soundfile  # noqa: F401
+    monkeypatch.setattr("soundfile.info", lambda p: type("I", (), {"duration": 16.0})())
+    lanes._CACHE.clear()
+    lanes._CH_CACHE.clear()
+    return marks
+
+
+def test_chords_heard_again_favouring_his_pick_in_the_same_named_part(song):
+    before = lanes.chord_lane("x")["blocks"]
+    first = [x["chord"] for x in before if x["b0"] < 16]
+    assert first == ["Am"]
+    lanes.set_chord("x", 0, "C", b1=16, draft=True)
+    lanes.section_done("x", "ton", 0, draft=True)
+    after = lanes.chord_lane("x")["blocks"]
+    assert [x["chord"] for x in after if x["b0"] < 16] == ["C"] and after[0]["by"] == "andy" and after[0]["app"] == "Am"
+    assert {x["chord"] for x in after if x["b0"] >= 16} == {"C"}  # the repeat favours his chord, by the app
+    assert all(x["by"] == "app" for x in after if x["b0"] >= 16)
+
+
+def test_drafts_until_the_step_is_saved(song):
+    lanes.set_chord("x", 0, "Dm", b1=16, draft=True)
+    lanes.section_done("x", "ton", 0, draft=True)
+    assert "chord_fix" not in song or not song["chord_fix"]  # not his answer yet
+    assert lanes.lane("x", "ton")["draft"] and lanes.lane("x", "ton")["ok"] == ["0"]
+    lanes.commit("x", "ton")
+    assert song["chord_fix"]["0"]["c"] == "Dm" and song["lane_ok"]["ton"] == ["0"] and not song.get("lane_draft")
+    lanes.set_chord("x", 0, None, draft=True)  # back to the app's, as a draft
+    assert lanes.chord_lane("x")["blocks"][0]["by"] == "app" and song["chord_fix"]["0"]["c"] == "Dm"
+
+
+def test_drum_name_fills_every_part_with_the_same_pattern(song, monkeypatch):
+    v1, v2 = np.r_[np.ones(4), np.zeros(44)], np.r_[np.zeros(44), np.ones(4)]
+    raw = [{"b0": 0.0, "b1": 8.0, "name": "Backbeat", "vec": v1}, {"b0": 8.0, "b1": 16.0, "name": "Backbeat", "vec": v2},
+           {"b0": 16.0, "b1": 24.0, "name": "Backbeat", "vec": v1}]
+    monkeypatch.setattr(lanes, "_cached", lambda rel, kind, fn: [dict(x) for x in raw] if kind == "drums" else [])
+    out = lanes.set_drum("x", 0, "Funk")["blocks"]
+    assert [x["name"] for x in out] == ["Funk", "Backbeat", "Funk"]
+    assert [x["by"] for x in out] == ["andy", "app", "andy"] and out[0]["app"] == "Backbeat A"
+
+
+def test_song_score_boxes_say_what_moved(song, monkeypatch):
+    monkeypatch.setattr(lanes, "_cached", lambda rel, kind, fn: [])
+    import train
+    monkeypatch.setattr(train, "_read", lambda: {"songs": {"x": {"done": [True, False, True, False, True, False]}}})
+    song.update(drop=10.0, app_guess={"drop": 14.0, "parts": [{"b": 0, "name": "Verse"}, {"b": 20, "name": "Chorus"}]})
+    lanes.set_chord("x", 0, "C", b1=16)
+    lanes.section_done("x", "ton", 0, draft=False)
+    sc = {s["name"]: s for s in lanes.song_score("x")["steps"]}
+    assert sc["Start"]["boxes"][0]["s"] == "fix" and "earlier" in sc["Start"]["boxes"][0]["tip"]
+    assert [b["s"] for b in sc["Parts"]["boxes"]] == ["ok", "fix"] and "moved bar 6 → 5" in sc["Parts"]["boxes"][1]["tip"]
+    ch = sc["Chords"]["boxes"]
+    assert ch[0]["s"] == "fix" and "Am → C" in ch[0]["tip"] and all(b["s"] == "todo" for b in ch[1:])
+
+
+def test_vocals_learn_keeps_only_a_better_threshold(song, monkeypatch):
+    raw = [{"b0": float(i * 4), "b1": float(i * 4 + 4), "f0": f, "poly": 0.1} for i, f in enumerate([230, 235, 240, 300, 310, 200])]
+    monkeypatch.setattr(lanes, "_cached", lambda rel, kind, fn: [dict(x) for x in raw] if kind == "vocals" else [])
+    monkeypatch.setattr(E, "answer_key", lambda all_songs=False: {"x": {}})
+    saved = {}
+    monkeypatch.setattr(E, "save_settings", lambda d: saved.update(d))
+    song["parts"] = [{"b": float(i * 4), "name": "Verse", "by": "andy"} for i in range(6)]
+    song["vocal_fix"] = {"0": "Female", "4": "Female", "8": "Female"}  # 230-240 Hz are her
+    song["lane_ok"] = {"vox": [lanes._k(i * 4) for i in range(6)]}
+    r = lanes.learn("vocals")
+    assert r["kept"] and r["after"] > r["before"] and saved["lane_learned"]["vocals"]["hz"] <= 230
+    assert lanes.learn("drums")["kept"] is False  # nothing to learn from
+
+
+def test_training_switch_only_on_a_set_song(song):
+    with pytest.raises(ValueError):
+        E.set_train("x", True)

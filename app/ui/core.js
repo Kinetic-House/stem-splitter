@@ -30,10 +30,10 @@ const api0 = async (path, body) => {
 let toastT = 0;
 function toast(msg, ms = 4000) { if (S.partNo && !/^Intro is always/.test(msg)) return;  /* a refused part change: the caller toast stays quiet */ const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toastT); ms = Math.min(ms, 3000);  /* Andy 2026-12-16: notes sit top right and fade sooner */ toastT = setTimeout(() => (t.style.display = 'none'), ms); }
 
-const LABC = { drop: '#111111', intro: '#f0f0f0', pickup: '#6e6e6e', section: '#efe3a0' }; // warp marker label colours (Andy 2026-12-11)
+const LABC = { drop: '#111111', intro: '#d2b48c', pickup: '#6e6e6e', section: '#efe3a0' }; // warp marker label colours (Andy 2026-12-11)
 // song parts (Andy 2026-12-13 18:23-18:58): every part start gets a named tab; the part after The One is the Section
 const PART_NAMES = ['Intro', 'Verse', 'Pre', 'Chorus', 'Post', 'Bridge', 'Instrumental', 'Break'];  // Andy 2026-12-14: 8 types (old Post-chorus = Post, Build-up = Pre, Breakdown = Break, Groove A/B/C = Instrumental, Outro = Chorus)
-const PARTC = { Intro: '#ffffff', Verse: '#00d5ff', 'Pre': '#8f66ff', Chorus: '#ff1fa0', Post: '#ff8c00', Bridge: '#00e0a8', Instrumental: '#d8b8ff', Break: '#7a7a7a' };  /* Andy 07:23 Dec 15: neighbours far apart (Verse cyan / Pre violet, Chorus magenta / Post orange, Instrumental pale lavender / Break grey) */  // DESIGN.md §1 (ADR 0085): all read with black text, none next to a stem colour
+const PARTC = { Intro: '#d2b48c', Verse: '#00d5ff', 'Pre': '#8f66ff', Chorus: '#ff1fa0', Post: '#ff8c00', Bridge: '#00e0a8', Instrumental: '#d8b8ff', Break: '#7a7a7a' };  /* Andy 07:23 Dec 15: neighbours far apart (Verse cyan / Pre violet, Chorus magenta / Post orange, Instrumental pale lavender / Break grey) */  // DESIGN.md §1 (ADR 0085): all read with black text, none next to a stem colour  /* Andy 08:13 Dec 16: Intro is tan (was white) so it never looks like the white picked edge */
 const inkOn = (hex) => { const n = parseInt(String(hex || '#888').slice(1), 16), l = 0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255); return l < 110 ? '#fff' : '#111'; };
 function partMenuItems(at) { // a part's menu: its name, move/remove its start, or start a new part on the nearest 1
   const ps = partsNow(), labs = partLabels(ps), bl = barLen(), b1 = Math.round(at / bl) * bl, items = [];
@@ -46,15 +46,69 @@ function partMenuItems(at) { // a part's menu: its name, move/remove its start, 
     items.push(null); }
   if (!ps.some((p) => Math.abs(p.b - b1) < 0.01)) { items.push([`Start a new part here (${fmtBeat(b1)})`, () => setParts(ps.concat([{ b: b1, name: (ps[i] || {}).name || 'Verse', by: 'andy' }]))]);
     if (i >= 0 && ps[i].b !== 0) items.push([`Move the start of ${esc(labs[i])} here (${fmtBeat(b1)})`, () => setParts(ps.map((p, j) => (j === i ? { ...p, b: b1, by: 'andy' } : p)))]); }
+  if (i >= 0 && S.chords && S.chords.rel === S.song) { const c = chordOf(ps[i]);  // Andy 19:38 Dec 16: right-click a part to fix its chords
+    items.push([`Chords: ${c && c.letters.length ? esc(c.letters.join(' ')) : 'none heard'}${c && c.by === 'andy' ? ' (yours)' : ''} · type to fix…`, () => chordBox(ps[i].b, labs[i])]); }
   items.push(null); return items;
 }
+// ---- chords on each part (Andy 19:34-19:38 Dec 16: letters in the app, a part in another key shows its key) ----
+function loadChords(rel) { return api('/api/song/chords', { rel }).then((r) => { if (S.song !== rel) return; S.chords = Object.assign({ rel }, r); draw(); }).catch(() => {}); }
+function chordOf(p) { return S.chords && S.chords.rel === S.song ? (S.chords.parts || []).find((q) => Math.abs(q.b - p.b) < 0.01) : null; }
+function chordTxt(p) { const c = chordOf(p); if (!c || !c.letters.length) return '';
+  const ls = c.letters.length > 6 ? c.letters.slice(0, 6).join(' ') + ' …' : c.letters.join(' ');
+  return `<span class="pch">${c.key ? ` (${esc(c.key)})` : ''} · ${esc(ls)}</span>`; }
+function chordBox(b, lab) { let el = $('#chordbox'); if (!el) { el = document.createElement('div'); el.id = 'chordbox'; document.body.appendChild(el); }
+  const c = chordOf({ b }) || { letters: [] }, rel = S.song;
+  el.innerHTML = `<label>Chords of ${esc(lab || 'this part')}<input type="text" spellcheck="false" placeholder="e.g. Am F C G" value="${esc(c.by === 'andy' ? c.letters.join(' ') : '')}"></label><small>Type them in order, one per change. Enter saves, Esc cancels. Empty + Enter goes back to the app's.</small>`;
+  const r = $('#partsband').getBoundingClientRect(); el.style.display = 'block'; el.style.left = Math.max(8, Math.min(r.left + 40, innerWidth - 340)) + 'px'; el.style.top = (r.top + 30) + 'px';
+  const inp = el.querySelector('input'); inp.focus(); inp.select();
+  const close = () => { el.style.display = 'none'; document.removeEventListener('pointerdown', out, true); };
+  const out = (e) => { if (!el.contains(e.target)) close(); };
+  document.addEventListener('pointerdown', out, true);
+  inp.onkeydown = (k) => { k.stopPropagation(); if (k.key === 'Escape') { k.preventDefault(); close(); }
+    if (k.key === 'Enter') { k.preventDefault(); api('/api/song/part-chords', { rel, b, chords: inp.value }).then((r2) => { close(); if (S.song !== rel) return; S.chords = Object.assign({ rel }, r2); draw(); toast(inp.value.trim() ? 'Chords saved' : "Back to the app's chords", 1000); }).catch((x) => toast(x.message, 2000)); } }; }
+// ---- the parts bar follows the picked stem (Andy 21:04-21:15 UTC Dec 16) ----
+// Full: parts as always. Tonal: every chord where it changes. Drums: groove name + letter per part. Vocals: Male /
+// Female / Group per part. Blocks take their part's colour; where the stem is silent there is no block.
+const SB = { ton: null, busy: {} };
+// Andy 21:55 Dec 16: in Learn a Lane fix is a draft until the step is saved; outside Learn it saves at once
+const laneDraft = () => typeof railsOn === 'function' && railsOn();
+function sbPut(k, rel, r) { SB[k] = { rel, v: r.blocks, names: r.names, ok: r.ok || [], sections: r.sections || [], draft: !!r.draft }; if (S.song === rel) { draw(); if (typeof rlLaneChanged === 'function') rlLaneChanged(k); if (typeof scoreTop === 'function') scoreTop(); } return SB[k]; }
+function stemBarKind() { return S.warp && ['ton', 'drm', 'vox'].includes(S.clip) ? S.clip : null; }
+function stemBarLoad(k, rel = S.song) { return api('/api/song/lane', { rel, stem: k }).then((r) => sbPut(k, rel, r)); }
+function stemBarData(k) { const d = SB[k]; if (d && d.rel === S.song) return d.v;
+  if (!SB.busy[k + S.song]) { const rel = S.song; SB.busy[k + rel] = 1; stemBarLoad(k, rel).catch(() => {}).finally(() => { delete SB.busy[k + rel]; }); }
+  return null; }
+const sbOk = (k, b0) => { const d = SB[k]; return !!(d && d.rel === S.song && (d.ok || []).some((o) => Math.abs(+o - b0) < 1e-6)); };
+const sbSection = (k, b) => { const d = SB[k]; return d && d.rel === S.song ? (d.sections || []).find((p) => p.b0 <= b + 1e-6 && b < p.b1 - 1e-6) || null : null; };
+function partAtBeat(ps, b) { let p = null; for (const q of ps) if (q.b <= b + 1e-6) p = q; return p; }
+function stemBarDraw(W) { const pb = $('#partsband'), k = stemBarKind(); if (!pb) return; pb.classList.toggle('stembar', !!k); if (!k) return;
+  pb.querySelectorAll('.pt').forEach((el) => el.remove()); const v = stemBarData(k), ps = partsNow(); if (!v) return;
+  let h = ''; v.forEach((x, i) => { const a = beatToX(x.b0, W), z = beatToX(x.b1, W); if (z < 0 || a > W) return; const p = partAtBeat(ps, x.b0), w = Math.max(2, Math.round(z - a));
+    const lab = k === 'ton' ? x.chord : x.label, guess = k !== 'ton' && x.by !== 'andy', sec = sbSection(k, x.b0), done = !!(sec && sbOk(k, sec.b0));
+    h += `<span class="sb${x.by === 'andy' ? ' mine' : ''}${guess && !done ? ' guess' : ''}${done ? ' done' : ''}" data-i="${i}" title="${esc(lab)}${x.by === 'andy' ? ` (yours${x.app && x.app !== lab ? `, the Scan said ${esc(x.app)}` : ''})` : guess ? ' (the app\'s guess)' : ''}${done ? ' · section checked' : ''} · right-click to ${k === 'vox' ? 'switch Male / Female / Group' : 'change'}" style="left:${Math.round(a)}px;width:${w}px;background:${p && p.name ? PARTC[p.name] || '#ccc' : '#bbb'}">${w >= 14 ? esc(lab) : ''}</span>`; });
+  pb.insertAdjacentHTML('afterbegin', h); }
+function stemBarMenu(e) { const k = stemBarKind(); if (!k) return false; const el = e.target.closest('.sb'); if (!el) return true; const v = stemBarData(k); const x = v && v[+el.dataset.i]; if (!x) return true;
+  const rel = S.song, draft = laneDraft(), sec = sbSection(k, x.b0);
+  const secItem = () => (!draft && sec && !sbOk(k, sec.b0) ? [null, [`✓ ${esc(sec.name || 'This section')} is right`, () => api('/api/song/lane-section', { rel, stem: k, b0: sec.b0, draft: false }).then((r) => sbPut(k, rel, r)).catch((er) => toast(er.message, 2000))]] : []);
+  if (k === 'ton') { const set = (c) => api('/api/song/chord-block', { rel, b0: x.b0, b1: x.b1, chord: c, draft }).then((r) => sbPut('ton', rel, r)).catch((er) => toast(er.message, 2000));
+    const items = [[`<b>${esc(x.chord)}</b> at ${fmtBeat(x.b0)} is a…`, () => {}]].concat(x.guesses.map((c) => [(c === x.chord ? '● ' : '○ ') + esc(c), () => set(c)]));
+    items.push([`Type another chord…`, () => { const c = prompt('Chord (e.g. Am7, F#, Bbmaj7):', x.chord); if (c && c.trim()) set(c.trim()); }]);
+    if (x.by === 'andy') items.push(null, ["Back to the app's chord", () => set(null)]);
+    showCtx(items.concat(secItem()), e); }
+  if (k === 'drm') { const set = (n) => api('/api/song/lane-fix', { rel, stem: 'drm', b0: x.b0, name: n, draft }).then((r) => sbPut('drm', rel, r)).catch((er) => toast(er.message, 2000));
+    const items = [[`<b>${esc(x.label)}</b> is a… <span class="mut">(parts with the same beat change too)</span>`, () => {}]].concat((SB.drm.names || []).map((n) => [(n === x.name ? '● ' : '○ ') + esc(n), () => set(n)]));
+    if (x.by === 'andy') items.push(null, ["Back to the app's guess", () => set(null)]);
+    showCtx(items.concat(secItem()), e); }
+  if (k === 'vox') { api('/api/song/lane-fix', { rel, stem: 'vox', b0: x.b0, draft }).then((r) => { sbPut('vox', rel, r); const y = r.blocks.find((q) => q.b0 === x.b0); if (y) toast(y.label, 700); }).catch((er) => toast(er.message, 2000)); }
+  return true; }
 function showCtx(items, e) { while (items.length && !items[items.length - 1]) items.pop(); const mnu = $('#ctx'); mnu.innerHTML = items.map((it, i) => it ? `<button data-i="${i}">${it[0]}</button>` : '<hr>').join('');
   mnu.style.display = 'block'; mnu.style.left = Math.min(e.clientX, innerWidth - 240) + 'px'; mnu.style.top = Math.max(4, Math.min(e.clientY, innerHeight - mnu.offsetHeight - 8)) + 'px';
   mnu.onclick = (ev) => { const b = ev.target.closest('button'); if (!b) return; mnu.style.display = 'none'; items[+b.dataset.i][1](); }; }
 function partsNow() { const p = (S.edit && S.edit.parts) || (S.info && S.info.mark && S.info.mark.parts) || []; return p.slice().sort((a, b) => a.b - b.b); }
 // Andy 2026-12-13 18:00 local: no separate Intro marker; the Intro PART's start is the Intro (clip "From: Intro", grid pin,
 // Intro? question). An Intro part before The One sets it; no such part = no Intro.
-function syncIntro(ps) { if (!S.warp) return; const ip = ps.find((p) => p.name === 'Intro' && p.b < 0.01), m = M();  // Andy 06:34 Dec 16: an Intro ON the Groove counts (a part that starts on the beat)
+function syncIntro(ps) { return;  // Andy 07:36 Dec 16: the Intro part no longer writes an Intro mark (clips start from sections; old intro_time stays as training data)
+  if (!S.warp) return; const ip = ps.find((p) => p.name === 'Intro' && p.b < 0.01), m = M();  // Andy 06:34 Dec 16: an Intro ON the Groove counts (a part that starts on the beat)
   if (ip) { const t = +secAt(ip.b).toFixed(4); if (m.intro_time == null || m.intro === 'none' || m.intro === 'pickup' || Math.abs(+m.intro_time - t) > 0.005) { S.edit.intro = 'downbeat'; S.edit.intro_time = t; } }
   else if (m.intro && m.intro !== 'none' && m.intro !== 'pickup' && m.intro_time != null) { S.edit.intro = 'none'; S.edit.intro_time = null; } }
 /* Andy 21:15: stem icons on each part: lit = that stem starts at this part; click to tick/untick (replaces the Start/End rows) */
@@ -122,17 +176,38 @@ function partUndo() { if (S.info) { const n = snapNow(); if (S.undo[S.undo.lengt
 // the name sits top-left, a start moves by dragging its colour line in the bottom half (or highlight + its number), double-click picks a part.
 const partGuess = (p) => !!p && !(S.info && S.info.mark && S.info.mark.parts_by_andy) && p.by !== 'andy' && !(typeof isSet === 'function' && isSet());
 const partEndX = (W) => (soundBeats() ? beatToX(soundBeats()[3], W) : W + 20);  // the last part ends where the sound ends
+// Andy 07:45-07:51 Dec 16: each set part gets a 2 px border in its own colour around the whole part, growing inward, running up over
+// the warp strip and the bar numbers. Where two parts meet there is ONE shared line: the colour of the picked part, else the part
+// that's playing, else the part that starts there.
+function partEdges(W) { if (!S.info || !S.warp) return []; const ps = partsNow(), set = (k) => k >= 0 && k < ps.length && ps[k].name && !partGuess(ps[k]);
+  let act = S.sel === 'part' && S.selPart != null ? S.selPart : -1;
+  if (act < 0 && S.playing && S.playBeat != null) ps.forEach((p, k) => { if (p.b <= S.playBeat + 1e-6) act = k; });
+  const col = (k) => PARTC[ps[k].name] || '#ccc', out = [];
+  ps.forEach((p, i) => { if (!set(i)) return; const a = beatToX(p.b, W), z = i + 1 < ps.length ? beatToX(ps[i + 1].b, W) : partEndX(W); if (z < 0 || a > W) return;
+    const L = Math.round(a), R = Math.round(z), shared = set(i + 1);
+    out.push({ L, R, c: col(i), picked: S.sel === 'part' && S.selPart === i, nextJoin: shared, join: set(i - 1), left: set(i - 1) && act === i - 1 ? col(i - 1) : col(i), right: shared ? null : col(i) }); });
+  return out; }
+function partBorders(g, W, H) { const es = partEdges(W); if (!es.length) return; g.save();
+  for (const e of es) { g.fillStyle = e.c; g.fillRect(e.L, H - 2, e.R - e.L, 2); if (e.right) { g.fillStyle = e.right; g.fillRect(e.R - 2, 0, 2, H); } }
+  for (const e of es) { g.fillStyle = e.left; g.fillRect(e.L - (e.join ? 1 : 0), 0, 2, H); }  // a shared line sits centred on the join (Andy 07:56)
+  for (const e of es) if (e.picked) { const k = pickedBox(e);  /* Andy 07:59 Dec 16: picked part = white outline down its whole height, its colour line just inside */
+    g.fillStyle = '#ffffff'; g.fillRect(k.l, 0, 2, H); g.fillRect(k.r, 0, 2, H); g.fillRect(k.l, H - 2, k.r - k.l + 2, 2);
+    g.fillStyle = e.c; g.fillRect(k.l + 2, 0, 2, H - 2); g.fillRect(k.r - 2, 0, 2, H - 2); g.fillRect(k.l + 2, H - 4, k.r - k.l - 2, 2); }
+  g.restore(); }
+function pickedBox(e) { return { l: e.L - (e.join ? 1 : 0), r: e.nextJoin ? e.R - 1 : e.R - 2 }; }
+function partRulerEdges(W) { let h = '', top = ''; for (const e of partEdges(W)) { h += `<i style="position:absolute;top:0;bottom:0;left:${e.L - (e.join ? 1 : 0)}px;width:2px;background:${e.left}"></i>`; if (e.right) h += `<i style="position:absolute;top:0;bottom:0;left:${e.R - 2}px;width:2px;background:${e.right}"></i>`;
+    if (e.picked) { const k = pickedBox(e); for (const [x, c] of [[k.l, '#fff'], [k.r, '#fff'], [k.l + 2, e.c], [k.r - 2, e.c]]) top += `<i style="position:absolute;top:0;bottom:0;left:${x}px;width:2px;background:${c}"></i>`; } } return h + top; }  // picked outline last, on top
 function partTints(g, W, H) { if (!S.info || !S.warp) return; const ps = partsNow(); g.save();
   ps.forEach((p, i) => { if (!p.name) return; const gs = partGuess(p); if (gs) return;  /* Andy 08:02 Dec 15: the app's guesses are only a small label under the warp strip, no wash */ const a = beatToX(p.b, W), z = i + 1 < ps.length ? beatToX(ps[i + 1].b, W) : partEndX(W); if (z < 0 || a > W) return;
-    g.globalAlpha = gs ? 0.09 : (typeof viewFar === 'function' && viewFar(W) ? 0.16 : 0.1);  /* Andy 2026-12-15 15:58: a faint wash (full colour lives in the strip with the part's name); zoomed out it's a little stronger (was solid, Andy 07:02) */ g.fillStyle = PARTC[p.name] || '#ccc'; g.fillRect(Math.max(0, a), WARP_LANE, Math.min(W, z) - Math.max(0, a), H - WARP_LANE);
-    if (a >= 0 && a <= W) { g.globalAlpha = gs ? 0.3 : 0.9; g.fillStyle = '#111'; g.fillRect(a, WARP_LANE, 3, H - WARP_LANE); } });  /* Andy 07:27 Dec 15: section border a little thicker (3 px, inward from its start) */
+    g.globalAlpha = gs ? 0.09 : S.sel === 'part' && S.selPart === i ? 0.3 : (typeof viewFar === 'function' && viewFar(W) ? 0.16 : 0.1);  /* Andy 08:06 Dec 16: the picked part is a stronger wash of its own colour (no lines in the waveform) */  /* Andy 2026-12-15 15:58: a faint wash (full colour lives in the strip with the part's name); zoomed out it's a little stronger (was solid, Andy 07:02) */ g.fillStyle = PARTC[p.name] || '#ccc'; g.fillRect(Math.max(0, a), WARP_LANE, Math.min(W, z) - Math.max(0, a), H - WARP_LANE);
+    });  /* Andy 07:42 Dec 16: a part's start line is 2 px in the part's own colour (was 3 px near-black, too dark on a warp marker) */
   g.restore(); }
 // Andy 06:28 Dec 15: each part's length, large, in a box in the bottom half of the part (just the number, Andy 06:29)
 function partLens(g, W, H) { if (!S.info || !S.warp) return; const ps = partsNow(), endB = S.full ? beatAt(S.full.dur) : S.p0 + S.span; g.save();
   ps.forEach((p, i) => { if (!p.name) return; const gs = partGuess(p); if (gs) return; const e = i + 1 < ps.length ? ps[i + 1].b : endB, a = beatToX(p.b, W), z = beatToX(e, W);
     const l = Math.max(0, a), r = Math.min(W, z); if (z - a < 50) return; const n = barsBeats(e - p.b).split(' ')[0];
     /* Andy 2026-12-15 15:59 (thread "Grill the app's balance and layout"): small, at the bottom edge of the part, so the middle of the wave stays clear */
-    const fs = 11, y = H - 4 - fs * 0.65; g.font = `600 ${fs}px system-ui`; g.textBaseline = 'middle'; g.textAlign = 'left';  // measured in the font it's drawn in (Andy 06:53: number clipped by its box)
+    const fs = 16, y = H - 4 - fs * 0.65;  /* Andy 08:12 Dec 16: larger bar count (was 11) */ g.font = `600 ${fs}px system-ui`; g.textBaseline = 'middle'; g.textAlign = 'left';  // measured in the font it's drawn in (Andy 06:53: number clipped by its box)
     const nw = g.measureText(n).width, pad = 4, bw = nw + pad * 2, tot = bw;  // Andy 06:29: just the number
     const x = Math.max(l, a) + 6; if (x + tot > r - 2 || x > W) return; g.globalAlpha = gs ? 0.35 : 1;
     g.fillStyle = 'rgba(20,20,20,.7)'; g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1; g.beginPath(); g.roundRect(x, y - fs * 0.65, bw, fs * 1.3, 3); g.fill(); g.stroke();

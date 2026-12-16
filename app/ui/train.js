@@ -4,15 +4,26 @@
 // markers; the drum groove is saved on the song with its tags. App guesses are dashed in the flag's own colour,
 // G hides/shows them on every step. Enter = next step, Shift+Enter = back. Mouse and keys only (no Push).
 // Loaded before the other screens so its keys come first; it hooks the others once they have loaded.
-const TSTEPS = [['start', 'Start'], ['drums', 'Drums'], ['parts', 'Parts'], ['loops', 'Fills']];  // 'Loops + fills' until loop1/loop2 went (Andy 2026-12-15)  /* ids 0-3 stay as saved */
+const TSTEPS = [['start', 'Start'], ['drums', 'Drums'], ['parts', 'Parts'], ['loops', 'Fills'], ['chords', 'Chords'], ['vocals', 'Vocals']];  /* 4-5: Andy 21:30-21:42 Dec 16 */  // 'Loops + fills' until loop1/loop2 went (Andy 2026-12-15)  /* ids 0-3 stay as saved */
 /* Andy 01:35 Dec 15 (card): the order he works in = what the others rely on first: Start, Parts, Loops + fills, Drums */
-const TORDER = [0, 2, 1];  /* Andy 09:11 Dec 15 (card): Fills folded into Parts as a line; step 3 is never its own step now */
+const TORDER = [0, 2, 1, 4, 5];  /* Andy 21:42 Dec 16 (card): Start, Parts, Drums, Chords, Vocals */
+// Andy 21:30-21:33 Dec 16: every Learn step plays its stem up front (full volume and height), the others at half
+// volume as one faint outline at half height. Start is on the drums; Parts on the full song (all loud).
+const STEP_STEM = { 0: 'drm', 2: 'ful', 1: 'drm', 4: 'ton', 5: 'vox' };
+const LANE_STEP = { 1: 'drm', 4: 'ton', 5: 'vox' };  // the steps checked in the Lane, section by section
+const tStemOk = (t) => !!(S.info && (S.info.stems || []).some((x) => x.tag === t && !x.silent));
+const tSetSong = () => typeof isSet === 'function' && isSet();  /* Andy 09:11 Dec 15 (card): Fills folded into Parts as a line; step 3 is never its own step now */
 // no-drum songs skip the Drums step; a confirmed song whose fills/loops still wait (the old Fills / Loops tabs, folded into
 // Train by Andy 2026-12-15 03:31) only has Loops + fills left
 const tRegionsOnly = () => { const x = S.song && typeof trayOf === 'function' ? trayOf(S.song) : null; return !!(x && x.reviewed && (x.fills_open || x.loops_open)); };
 // Andy 04:46 (tapped): the Drums part only when the app asks for it (songs Claude loaded for the drum reader, lab grooves)
 const tDrumsAsked = () => { const r = trec(S.song); return !!((r.added || r.lab) && r.done && r.done[1] === false) || !!(S.tg && S.tg.lab && S.tg.lab.groove); };
-const tSkip = (i) => i === 3 || (i === 1 && ((S.info && S.info.mark && S.info.mark.no_drums) || !tDrumsAsked())) || (i !== 2 && tRegionsOnly());
+// Andy 21:37 Dec 16: set songs are reopened for the Lane steps only; their Start / Parts / tap-in answers are kept
+const tSkip = (i) => i === 3 || (tSetSong() && (i === 0 || i === 2)) || (i !== 2 && tRegionsOnly())
+  || (i === 1 && (!tStemOk('drm') || !!(S.info && S.info.mark && S.info.mark.no_drums) || (tSetSong() && !!trec(S.song).done[6])))
+  || (i === 4 && (!tStemOk('ton') || (tSetSong() && !!trec(S.song).done[4])))
+  || (i === 5 && (!tStemOk('vox') || (tSetSong() && !!trec(S.song).done[5])));
+const tTapIn = () => tDrumsAsked() && !tSetSong() && !trec(S.song).done[1];  // the Drums step's tap-in, after the names (Andy 21:34)
 // ---------- Learn (Andy 04:42-04:43): Quick check + Train in one step. A checklist line comes PRE-TICKED when the app is
 // sure of it: The One / Intro / Pickup / tempo / key when the song doesn't ask (the scoreboard's 8 of the last 10 songs of
 // that kind, spot checks always ask), parts and fills when that finder is quiet for the kind, loops when the song is sure.
@@ -42,7 +53,7 @@ function trainOn() { return learnActive(); }  /* rules: view.js */  // UX audit 
 // would save The One on bar 1 and teach the app a made-up answer.
 function tScanned(rel) { if (!rel || typeof stepKeyOf !== 'function') return true; const k = stepKeyOf(rel); return k !== 'listen' && k !== 'problems'; }
 const tSong = () => trainOn() && tScanned(S.song);
-function trec(rel) { return (S.train && S.train.songs && S.train.songs[rel]) || { step: 0, done: [false, false, false, false] }; }
+function trec(rel) { const r = (S.train && S.train.songs && S.train.songs[rel]) || { step: 0, done: [] }; while (r.done.length < 7) r.done.push(false); return r; }
 function trecSet(rel, x) { if (!S.train) S.train = { songs: {} }; S.train.songs[rel] = Object.assign(trec(rel), x); }
 async function trainLoad() { if (S.folder == null) return; if (!S.tuning && typeof loadTuning === 'function') loadTuning(); try { S.train = await api('/api/train?prefix=' + encodeURIComponent(qPrefix())); } catch (x) { S.train = S.train || { songs: {} }; } if (typeof procRender === 'function') procRender(true); }
 
@@ -50,7 +61,8 @@ async function trainLoad() { if (S.folder == null) return; if (!S.tuning && type
 function trainRows(lib, sub = S.tsub) {
   const T = (S.train && S.train.songs) || {}, open = sub === 'open';
   if (sub === 'bulk') { const B = S.bulkSet || new Set(); return lib.filter((d) => B.has(d.rel)); }  // Andy 06:32: Confirm tab = songs passed with Confirm all
-  const pick = lib.filter((d) => { const r = T[d.rel] || {}; if (open) return !!r.left_open; if (r.left_open) return false; const x = trayOf(d.rel); if (r.confirmed_at && !(x && (x.fills_open || x.loops_open))) return false; return stepKeyOf(d.rel) === 'answer'; });  // Andy 2026-12-15: Check types, Fills, Loops fold in
+  const laneLeft = (d) => !!(d.locked && (d.lanes_left || []).length);  // Andy 21:37: set songs come back for the new Drums / Chords / Vocals steps only
+  const pick = lib.filter((d) => { const r = T[d.rel] || {}; if (open) return !!r.left_open; if (r.left_open) return false; if (laneLeft(d)) return true; const x = trayOf(d.rel); if (r.confirmed_at && !(x && (x.fills_open || x.loops_open))) return false; return stepKeyOf(d.rel) === 'answer'; });  // Andy 2026-12-15: Check types, Fills, Loops fold in
   const ix = Object.fromEntries(((S.qs && S.qs.order) || []).map((r, i) => [r, i])), by = {};
   for (const d of pick) { const k = kindOf(trayOf(d.rel)); (by[k] = by[k] || []).push(d); }
   const qs = Object.values(by).map((a) => a.sort((p, q) => (ix[p.rel] ?? 1e9) - (ix[q.rel] ?? 1e9)));
@@ -67,7 +79,8 @@ function trainRows(lib, sub = S.tsub) {
    songs passed with Confirm all (dimmer, Bring back). The panel shows the three counts side by side; a count jumps there. */
 function learnAll(lib) { const seen = new Set(), out = []; for (const sub of ['open', 'todo', 'bulk']) for (const d of trainRows(lib, sub)) if (!seen.has(d.rel)) { seen.add(d.rel); out.push(d); } return out; }
 function learnGroup(rel) { const T = (S.train && S.train.songs) || {}; if ((T[rel] || {}).left_open) return 'open'; if (S.bulkSet && S.bulkSet.has(rel)) return 'bulk'; return 'todo'; }
-function trainNextAfter(cur) { const lib = S.lib || [], rows = trainRows(lib, 'open').concat(trainRows(lib, 'todo')).map((d) => d.rel).filter((r) => r !== cur); return rows[0] || null; }
+function trainNextAfter(cur) { if (typeof testsOnly === 'function' && testsOnly()) return testNextRel(cur);  // Tests: down the run's list (Andy 17:37)
+  const lib = S.lib || [], rows = trainRows(lib, 'open').concat(typeof testFirst === 'function' ? testFirst(trainRows(lib, 'todo')) : trainRows(lib, 'todo')).map((d) => d.rel).filter((r) => r !== cur && (typeof testsKeep !== 'function' || testsKeep(r))); return rows[0] || null; }
 function kindWords(x) { const o = x && x.opening, f = x && x.feel; return [typeof START_TYPES !== 'undefined' && START_TYPES[o] ? START_TYPES[o] : o, typeof FEELS !== 'undefined' && FEELS[f] ? FEELS[f] : f].filter(Boolean).join(' · ') || 'other'; }
 // the 4 step dots + kind of song replace the Grid..Export columns while training (Andy 23:43)
 function trainCell(x, k) {
@@ -124,7 +137,7 @@ function drumsPanel() {
    step = orange, to come = grey. Click a ring to go to that step (the current one opens its score per kind of song).
    Each checklist line keeps its how-to behind a ? (hover). The step's question and its button (Next / Set this song)
    sit in the song bar above the waveform. */
-const TQUESTION = { 0: 'Are Groove, Intro, tempo and key right?', 2: 'Are the parts and fills right?', 1: 'Is the groove right?' };
+const TQUESTION = { 0: 'Are Groove, Intro, tempo and key right?', 2: 'Are the parts and fills right?', 1: 'Are the drum grooves right?', 4: 'Are the chords right?', 5: 'Are the voices right?' };
 const THINT = {
   hear: 'Space plays. [ ] app guesses, \\ takes one, G hides them.',
   one: '1 = Groove at the play line. Right-click = set the Groove / Intro. Drag the flag; ⌥← → nudges.',
@@ -143,7 +156,9 @@ const TKEYS = 'Enter next · ⇧Enter back · O leave open · ⌘Enter set now �
    done. Done steps stay clickable to go back. Clicking the step you're on still opens its score per kind of song. */
 const TICON = { 0: '<path d="M17 13v20M17 14h12l-3 4 3 4H17" fill="C" fill-opacity=".9" stroke="C" stroke-width="1.8" stroke-linejoin="round"/>',
   2: '<rect x="12" y="16" width="6" height="14" rx="1" fill="C"/><rect x="20" y="16" width="6" height="14" rx="1" fill="C" fill-opacity=".7"/><rect x="28" y="16" width="6" height="14" rx="1" fill="C" fill-opacity=".45"/>',
-  1: '<g fill="none" stroke="C" stroke-width="1.8"><ellipse cx="23" cy="19" rx="10" ry="3.5"/><path d="M13 19v9c0 2 4.5 3.5 10 3.5s10-1.5 10-3.5v-9"/><path d="M16 11l5 6M30 11l-5 6"/></g>' };
+  1: '<g fill="none" stroke="C" stroke-width="1.8"><ellipse cx="23" cy="19" rx="10" ry="3.5"/><path d="M13 19v9c0 2 4.5 3.5 10 3.5s10-1.5 10-3.5v-9"/><path d="M16 11l5 6M30 11l-5 6"/></g>',
+  4: '<g fill="none" stroke="C" stroke-width="1.8"><circle cx="17" cy="28" r="3"/><circle cx="29" cy="25" r="3"/><path d="M20 28V14l12-3v14"/></g>',
+  5: '<g fill="none" stroke="C" stroke-width="1.8"><rect x="19" y="11" width="8" height="14" rx="4"/><path d="M15 22a8 8 0 0 0 16 0M23 30v4"/></g>' };
 const TLOCK = '<g fill="none" stroke="#777" stroke-width="1.8"><rect x="16" y="22" width="14" height="11" rx="2" fill="#777" fill-opacity=".25"/><path d="M19 22v-4a4 4 0 0 1 8 0v4"/></g>';
 function tProg(i, st) { if (st === 'done') return 1; if (st !== 'cur') return 0; const it = stepItems(i); return it.length ? it.filter(([k]) => tchk(k)).length / it.length : 0; }
 function tRing(i, pos, st) {
@@ -203,10 +218,11 @@ function trainPanelChange(e) { const t = e.target.closest('[data-tg]'); if (!t) 
 
 // ---------- steps ----------
 async function trainGo(i) {
-  if (!S.song || !S.info) return; i = Math.max(0, Math.min(3, i)); if (i === 3) i = 2; if (S.tstep === 1 && i !== 1) await saveGroove();
-  S.tstep = i; trecSet(S.song, { step: i }); api('/api/train/step', { rel: S.song, step: i }).catch(() => {}); S.selRange = null;
-  if (i === 1 && typeof S.info.stems !== 'undefined' && S.stemAudio && S.stemAudio.drm) { S.clip = 'drm'; renderStemCol(); if (!S.click) toggleClick(); }  // Drums: the drum stem with the click (my pick)
-  else if (S.clip === 'drm' && i !== 1) { S.clip = 'ful'; renderStemCol(); }
+  if (!S.song || !S.info) return; i = [0, 1, 2, 4, 5].includes(+i) ? +i : i === 3 ? 2 : 0; if (S.tstep === 1 && i !== 1) await saveGroove();
+  if (typeof RL !== 'undefined' && typeof railsOn === 'function' && railsOn() && RL.rel === S.song && RL.step !== i) { if (typeof stop === 'function') stop(); RL.step = i; RL.qs = [{ k: 'wait' }]; RL.i = 0; RL.review = null; if (typeof rlBar === 'function') rlBar(); }  // Enter while the next step loads must not act on the last step's questions
+  S.tstep = i; trecSet(S.song, { step: i }); if (typeof scoreTop === 'function') scoreTop(); api('/api/train/step', { rel: S.song, step: i }).catch(() => {}); S.selRange = null;
+  { const st = STEP_STEM[i]; S.clip = st !== 'ful' && tStemOk(st) ? st : 'ful'; S.mix = 'front'; renderStemCol(); if (i === 1 && !S.click) toggleClick(); }  // each step's stem up front
+  if (LANE_STEP[i] && typeof stemBarLoad === 'function') await stemBarLoad(LANE_STEP[i]).catch(() => {});
   if (i !== 0) await tRedo(); tZoom(i); trainPanel(); renderTray(); tNeedDrums(S.song);  // the list's key sees the Step cells: no full rebuild (audit Dec 15)
 }
 // Andy 02:03 Dec 15: "make the analysation adjust as we go through steps so the ones that depend on the previous step get
@@ -225,10 +241,11 @@ async function tRedo() { const rel = S.song, sig = tSig(); if (!rel || sig == nu
   tDrumGuess(); S.tRedoSig = tSig(); draw(); toast('Updated from your answers: ' + said.join(', '), 2200); }
 async function trainEnter(btn) { if (!S.song) return; const i = S.tstep || 0;
   /* Andy 08:51 Dec 15: the Next step button never moves to another song: if the steps left changed since the panel was drawn, it just shows Confirm */
+  if (LANE_STEP[i]) { const st = LANE_STEP[i], rel0 = S.song; try { const r = await api('/api/song/lane-commit', { rel: rel0, stem: st }); if (typeof sbPut === 'function') sbPut(st, rel0, r); } catch (y) { return toast('Not saved: ' + y.message, 3000); } }  // Andy 21:55: the step's drafts become his answers
   if (tNext(i) == null) { if (btn) { trainPanel(); return toast('Last step. Confirm when happy.', 2500); } return trainConfirm(); }
-  if (i === 1) { if (!(await saveGroove())) return; }
+  if (i === 1 && tTapIn()) { if (!(await saveGroove())) return; }
   /* Andy 07:44 Dec 15: Enter saves this step's edits on the song (not a Confirm: no padlock, no scoring) */ if (S.dirty && !isLocked()) { const rel = S.song; if (!(await saveSong(true, false, false, true))) return; if (S.song !== rel) return; toast('Saved', 700); }
-  const r = trec(S.song); r.done[i] = true; if (i === 2) r.done[3] = true; trecSet(S.song, { done: r.done }); const n = tNext(i); if (tSkip(1)) r.done[1] = true; api('/api/train/step', { rel: S.song, step: i, done: true, at: n }).catch(() => {});
+  const r = trec(S.song); r.done[i] = true; if (i === 2) r.done[3] = true; if (i === 1) { r.done[6] = true; api('/api/train/step', { rel: S.song, step: 6, done: true, at: i }).catch(() => {}); } trecSet(S.song, { done: r.done }); const n = tNext(i); api('/api/train/step', { rel: S.song, step: i, done: true, at: n }).catch(() => {});
   trainGo(n);
 }
 async function trainConfirm() { const rel = S.song; if (!rel) return; if (S.tstep === 1) await saveGroove();
@@ -297,7 +314,6 @@ function tTake(f) { if (!f || isLocked()) return isLocked() && toast(VER_MSG, 30
     S.cursor = 0; S.sel = 'w' + S.warp.findIndex((m) => m[0] === 0); draw(); updateHdr(); trainPanel(); ttick('one'); }
   else if (f.k === 'pickup') { S.edit.pickup_time = +f.t.toFixed(4); S.dirty = true; ttick('pickup'); }
   else if (f.k === 'intro') { const b = f.exact ? Math.round(beatAt(f.t) * 1000) / 1000 : Math.round(beatAt(f.t) * 2) / 2;  // Andy 02:45 Dec 15: beat or &, ⌥ = exact
-    if (b > 0.01) return toast('The Intro starts on the Groove or before it.', 3500);  // Andy 06:34 Dec 16: on the Groove is fine
     const b0 = Math.abs(b) < 0.01 ? 0 : b, ps = partsNow().filter((p) => p.name !== 'Intro' && Math.abs(p.b - b0) >= 0.01); setParts([{ b: b0, name: 'Intro', by: 'andy' }].concat(ps)); ttick('intro'); }
   else if (f.k === 'part') { const ps = partsNow().filter((p) => Math.abs(p.b - f.b) >= 0.3); setParts(ps.concat([{ b: f.b, name: f.name, by: 'andy' }]).sort((a, c) => a.b - c.b)); ttick('starts'); }
   draw(); updateHdr(); trainPanel(); }
@@ -503,7 +519,9 @@ document.addEventListener('contextmenu', (e) => { const r = e.target.closest && 
   showCtx([[x.added || x.left_open ? 'Back into training' : 'Add to training', async () => { try { await api('/api/train/add', { rels: [rel], on: true }); trecSet(rel, { added: true, left_open: false, confirmed_at: null }); toast('Added to training (4 Train).'); listChanged(); renderTray(); } catch (y) { toast(y.message); } }],
     x.added ? ['Take out of training', async () => { try { await api('/api/train/add', { rels: [rel], on: false }); trecSet(rel, { added: false }); listChanged(); renderTray(); } catch (y) { toast(y.message); } }] : null,
     // Remove (was in the ⋯ menu; Andy 23:40 Dec 15): a picked song removes every picked song, any other just this one
-    null, [(n => `<span style="color:var(--bad)">Remove ${n > 1 ? n + ' songs' : 'this song'}…</span>`)(S.ticked && S.ticked.has(rel) ? S.ticked.size : 1), () => (typeof railsOn === 'function' && railsOn() && rel === S.song && !(S.ticked && S.ticked.has(rel)) ? rlSkip('remove') : removeSongs(S.ticked && S.ticked.has(rel) ? null : rel))]], e); }, true);  // the song being learned: Learn moves on after
+    // Andy 08:09 Dec 16: Rescan from scratch, for this song or every picked song (set songs too; backed up, undo from the folder's right-click)
+    null, [(n => `Rescan ${n > 1 ? n + ' songs' : 'this song'} from scratch…`)(S.ticked && S.ticked.has(rel) ? S.ticked.size : 1), () => rescanSongs(S.ticked && S.ticked.has(rel) ? [...S.ticked] : [rel])],
+    [(n => `<span style="color:var(--bad)">Remove ${n > 1 ? n + ' songs' : 'this song'}…</span>`)(S.ticked && S.ticked.has(rel) ? S.ticked.size : 1), () => (typeof railsOn === 'function' && railsOn() && rel === S.song && !(S.ticked && S.ticked.has(rel)) ? rlSkip('remove') : removeSongs(S.ticked && S.ticked.has(rel) ? null : rel))]], e); }, true);  // the song being learned: Learn moves on after
 // Andy 00:48 Dec 15: in the Start step a right-click anywhere on the waveform sets The One, the Intro or the Pickup there
 // (only those 3 in the menu). Near the play-from line (10 px) it sets it ON that line, else on a transient / warp marker within 8 px,
 // else at the click, snapped like a click (Cmd = free).

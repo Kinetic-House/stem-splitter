@@ -16,9 +16,16 @@ const SEARCH = (() => { const w = document.createElement('span'); w.id = 'lsearc
   x.style.visibility = 'hidden'; return w; })();
 addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && (e.key === 'f' || e.key === 'F')) { const q = SEARCH.querySelector('input'); if (!q.isConnected) return; e.preventDefault(); e.stopImmediatePropagation(); q.focus(); q.select(); } }, true);
 function libMatch(d, words) { // every word must match somewhere; a key-shaped word (Am, C#m, Bb) matches the Key exactly or a whole word
-  const hay = fold([d.artist, d.title, (d.tags || []).join(' ')].join(' ')), key = fold(d.key), toks = hay.split(/[^a-z0-9#]+/);
-  return words.every((w) => /^[a-g][#b]?m?$/.test(w) ? key === w || toks.includes(w) : hay.includes(w) || key === w); }
-function libShown() { const lib = S.lib || [], words = fold(S.lq).split(/\s+/).filter(Boolean); return words.length ? lib.filter((d) => libMatch(d, words)) : lib; }  // the Settings button lives in the song list's toolbar
+  const keys = [d.key].concat(d.keys || []).filter(Boolean).map(fold), x = trayOf(d.rel);
+  const hay = fold([d.artist, d.title, (d.tags || []).join(' '), d.chords, d.family, d.drums, d.vocals, d.era, FEELS[x && x.feel], (d.inst || []).join(' '), (d.inst_all || []).join(' ')].filter(Boolean).join(' ')), toks = hay.split(/[^a-z0-9#-]+/);
+  return words.every((w) => /^[a-g][#b]?m?$/.test(w) ? keys.includes(w) || toks.includes(w) : hay.includes(w) || keys.includes(w)); }  // Dec 16: chords, drums, instruments, vocals, era and every key a song uses
+function libShown() { if (typeof testsOnly === 'function' && testsOnly()) return [];  // Tests: the run's songs are listed in the Tests panel only (Andy 17:19 Dec 16)
+  let lib = S.lib || []; const words = fold(S.lq).split(/\s+/).filter(Boolean);
+  if (S.tab === 'learn' && typeof learnAll === 'function') { const L = learnSet(lib); lib = lib.filter((d) => L.has(d.rel) || d.rel === S.song); }  // Andy 21:44 Dec 16: Learn lists only the songs that still need Learn
+  return words.length ? lib.filter((d) => libMatch(d, words)) : lib; }
+function learnSet(lib) { const c = S.learnSetC, now = Date.now();  // trainRows sorts the whole folder: keep it for a moment while the list redraws
+  if (c && c.lib === lib && c.train === S.train && c.tray === S.tray && now - c.at < 3000) return c.set;
+  const set = new Set(learnAll(lib).map((d) => d.rel)); S.learnSetC = { lib, train: S.train, tray: S.tray, at: now, set }; return set; }  // the Settings button lives in the song list's toolbar
 tray.addEventListener('dragover', (e) => { e.preventDefault(); tray.classList.add('over'); });
 tray.addEventListener('dragleave', () => tray.classList.remove('over'));
 tray.addEventListener('drop', async (e) => {
@@ -54,6 +61,30 @@ function stepColCell(d) { const k = stepKeyOf(d.rel), x = trayOf(d.rel), r = (S.
 // Andy 2026-12-15 16:13 (thread "Grill the app's balance and layout"): the row's mini waveform and the Step words go;
 // each row has a play button (from The One) and four segments, Listen, Start, Parts, Export, with no words (hover says).
 const PV_PLAY_SVG = '<svg width="10" height="10" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5v11l9.5-5.5z" fill="currentColor"/></svg>';
+// ---------- the stage icon (Andy 22:08-22:17 Dec 16): one line icon per song, yellow = done, grey = not yet ----------
+// grey clock = waiting for the scan · grey bulb = to learn (click: Learn just this song) · yellow lock = set, not
+// training · yellow bulb = set and training · yellow arrow = exported. A click flips the yellow lock and bulb.
+const STAGE_SVG = {
+  wait: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  bulb: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/>',
+  out: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M12 3v12M7 8l5-5 5 5"/>',
+  bad: '<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/>' };
+function stageOf(d) { const k = stepKeyOf(d.rel), x = trayOf(d.rel);
+  if (k === 'problems') return ['bad', 'bad', 'A problem: see Problems'];
+  if (d.locked) { const left = (d.lanes_left || []).length ? ` · still to learn: ${(d.lanes_left || []).map((i) => ({ 1: 'Drums', 4: 'Chords', 5: 'Vocals' })[i]).join(', ')}` : '';
+    if (x && x.exported) return ['out', 'on', 'Exported to Live' + left];
+    return d.train ? ['bulb', 'on', 'Set and training the app · click: stop training on it' + left] : ['lock', 'on', 'Set, not training the app · click: send it to training' + left]; }
+  if (k === 'listen') return ['wait', 'off', 'Waiting for the scan'];
+  return ['bulb', 'off', 'To learn · click: Learn just this song']; }
+function stageIcon(d) { const [ic, st, tip] = stageOf(d);
+  return `<button class="stg ${st} ${ic}" data-stage="${esc(d.rel)}" title="${esc(tip)}" aria-label="${esc(tip)}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${STAGE_SVG[ic]}</svg></button>`; }
+async function stageClick(rel) { const d = (S.lib || []).find((y) => y.rel === rel); if (!d) return; const [ic, st] = stageOf(d);
+  if (st === 'off' && ic === 'bulb') { S.learnOnly = rel; return openInLearn(rel); }  // Andy 22:17: a grey bulb = Learn just this song
+  if (ic === 'lock' || ic === 'bulb' || ic === 'out') { if (!d.locked) return;
+    try { const r = await api('/api/song/train', { rel, on: !d.train }); d.train = r.train; renderTray(); if (S.song === rel && typeof showLock === 'function') showLock(); toast(r.train ? 'Training the app with this song' : 'Not training the app with this song', 1800); }
+    catch (y) { toast(y.message, 3000); } } }
+addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-stage]'); if (!b) return; e.preventDefault(); e.stopPropagation(); stageClick(b.dataset.stage); }, true);
 function stepBar(d) { const k = stepKeyOf(d.rel), x = trayOf(d.rel), r = (S.train && S.train.songs && S.train.songs[d.rel]) || {}, dn = r.done || [];
   const sc = document.createElement('span'); sc.innerHTML = stepColCell(d); const words = sc.textContent.replace(/^[★\s]+/, '').trim(), tip = (sc.firstElementChild || {}).title || '';
   const listened = !['listen', 'problems'].includes(k), ready = k === 'ready', exported = !!(x && x.exported);
@@ -102,7 +133,7 @@ const pileWhy = (x) => oneTxt((x.pile_why && x.pile_why.length ? x.pile_why : x.
 // Andy 04:37 (tapped): each step's own order, the songs most useful to check or learn on top. A column sort is only a view;
 // clicking the step again puts this order back, and "next song" after a Confirm follows it.
 function stepOrder(k, rows, lib) {
-  if (k === 'answer' && typeof trainRows === 'function') { const t = typeof learnAll === 'function' ? learnAll(lib) : trainRows(lib, 'todo'),  /* one list: open, to learn, Confirm all (Andy 09:17 Dec 15) */ ts = new Set(t.map((d) => d.rel)); return t.concat(rows.filter((d) => !ts.has(d.rel))); }
+  if (k === 'answer' && typeof trainRows === 'function') { const t = typeof learnAll === 'function' ? learnAll(lib) : trainRows(lib, 'todo'),  /* one list: open, to learn, Confirm all (Andy 09:17 Dec 15) */ ts = new Set(t.map((d) => d.rel)), all = t.concat(rows.filter((d) => !ts.has(d.rel))); return typeof testFirst === 'function' ? testFirst(all) : all; }  // the open test run's songs on top (Andy 16:40 Dec 16)
   if (k === 'listen') { const by = {}, out = []; for (const d of rows) { const f = d.rel.split('/').slice(0, -1).join('/'); (by[f] = by[f] || []).push(d); }  // the kind of song isn't known before listening:
     const fs = Object.values(by); for (let i = 0; out.length < rows.length; i++) for (const a of fs) if (a[i]) out.push(a[i]); return out; }  // take turns across subfolders so every genre gets heard early
   if (k === 'ready') return rows.map((d, i) => [d, i]).sort((a, b) => ((trayOf(a[0].rel) || {}).reviewed_at || 0) - ((trayOf(b[0].rel) || {}).reviewed_at || 0) || a[1] - b[1]).map((p) => p[0]);  // oldest confirmed first
@@ -113,12 +144,34 @@ function stepOrder(k, rows, lib) {
 // spacers above and below; scrolling swaps them. S.rowRels is always the whole list in order.
 const LIB_VIRT = 300, LIB_RH = 38, LIB_BUF = 40;  // LIB_RH = .lrow min-height (38 px, border included)
 // Andy 2026-12-15 16:03: no tint on the step's songs; one "Rest of the folder" line under them instead
-function restFirst(rel) { if (!S.inStep || !S.inStep.size || S.inStep.has(rel)) return false; const rs = S.rowRels || [], i = rs.indexOf(rel); return i > 0 && S.inStep.has(rs[i - 1]); }
-function libRowHtml(d, tick) { const x = trayOf(d.rel);
-  return `<div class="lrow ${restFirst(d.rel) ? 'prest' : ''} ${S.song === d.rel ? 'cur' : ''} ${S.libRel === d.rel ? 'lsel' : ''} ${S.pv && S.pv.rel === d.rel ? 'pvrow' : ''} ${tick.has(d.rel) ? 'picked' : ''}" role="option" aria-selected="${S.libRel === d.rel}" data-rel="${esc(d.rel)}" title="${esc(d.name)}"><span class="pkmark" aria-hidden="true"></span><span class="pvc"><button class="pvplay" data-pvplay="${esc(d.rel)}" aria-label="Play ${esc(d.title)} from the Groove" title="Play from the Groove · 1 / 2: previous / next part · Space or Esc stops">${PV_PLAY_SVG}</button>${stepBar(d)}</span><span class="lkcell">${d.locked ? `<span class="settag on sm" title="${LOCK_ON_T}">✓ Set</span>` : ''}</span><span title="${esc(d.artist)}">${esc(d.artist)}</span><span title="${esc(d.title)}">${esc(d.title)}</span><span>${d.key ? `<span class="key">${esc(d.key)}</span>` : ''}</span><span class="bpm">${d.bpm ? (+d.bpm).toFixed(1) : ''}</span><span class="mut" title="How the song starts">${esc(START_TYPES[x && x.opening] || '')}</span><span class="mut" title="The feel the grid is set up for">${esc(FEELS[x && x.feel] || '')}</span>${stepColCell(d)}<span class="tags" title="${esc((d.tags || []).join(', '))}">${d.relearned ? `<span class="relrn" title="Lesson ${d.relearned} redid this song's markers (see 🕘 History)">↻ relearned</span> ` : ''}${esc((d.tags || []).join(' · '))}</span></div>`;  }
+function restFirst() { return false; }  // Dec 16: the stage headings replace the "Rest of the folder" line
+// Thread "Make the library song list easier to read" (Andy 20:18-22:27 UTC Dec 16): rows sit under foldable headings by
+// what needs doing; one Song column ("Title · Artist", artist first when sorted by artist); then BPM, Key (later keys
+// "G → Ab"), Chords (family on hover), Feel, Drums, Instruments (families, exact list on hover), Vocals, Era.
+// Start and Tags columns are gone; "relearned" is a small ↻ after the name. A column with nothing in it is hidden.
+const LIB_GROUPS = [['learn', 'To learn'], ['ready', 'Ready to export'], ['listen', 'Waiting to listen'], ['done', 'Done'], ['problems', 'Problems']];
+function libGroupOf(rel) { const k = stepKeyOf(rel), x = trayOf(rel); return k === 'answer' || k === 'easy' ? 'learn' : k === 'ready' ? (x && x.exported ? 'done' : 'ready') : k === 'listen' ? 'listen' : 'problems'; }
+function libFolded() { return S.lfold || (S.lfold = new Set(JSON.parse(localStorage.getItem('stemapp.lfold') || '["done","problems"]'))); }
+function libHeadHtml(h) { const shut = libFolded().has(h.head);
+  return `<div class="lrow lgh ${h.need ? 'need' : ''}" data-head="${h.head}" role="presentation" title="${shut ? 'Show' : 'Hide'} these songs"><span class="car">${shut ? '▸' : '▾'}</span><span class="ghn">${esc(h.label)}</span><span class="ghc">${h.n}</span></div>`; }
+const LIB_COLS = ['bpm', 'key', 'chords', 'feel', 'drums', 'inst', 'vocals', 'era'];
+function libRowHtml(d, tick) { if (d.head) return libHeadHtml(d); const x = trayOf(d.rel), byArtist = S.lsort && S.lsort[0] === 'artist';
+  const a = esc(d.artist || ''), t = esc(d.title || d.name), rl = d.relearned ? ` <span class="relrn" title="Lesson ${d.relearned} redid this song's markers (see 🕘 History)">↻</span>` : '';
+  const name = byArtist ? `<b>${a}</b>${t ? `<span class="sart"> · ${t}</span>` : ''}` : `<b>${t}</b>${a ? `<span class="sart"> · ${a}</span>` : ''}`;
+  const more = (d.keys || []).filter((k) => k && k !== d.key);
+  return `<div class="lrow ${S.song === d.rel ? 'cur' : ''} ${S.libRel === d.rel ? 'lsel' : ''} ${S.pv && S.pv.rel === d.rel ? 'pvrow' : ''} ${tick.has(d.rel) ? 'picked' : ''}" role="option" aria-selected="${S.libRel === d.rel}" data-rel="${esc(d.rel)}" title="${esc(d.name)}"><span class="pkmark" aria-hidden="true"></span><span class="pvc"><button class="pvplay" data-pvplay="${esc(d.rel)}" aria-label="Play ${esc(d.title)} from the Groove" title="Play from the Groove · 1 / 2: previous / next part · Space or Esc stops">${PV_PLAY_SVG}</button></span><span class="lkcell">${stageIcon(d)}</span>`
+    + `<span class="c-song">${name}${rl}</span>`
+    + `<span class="c-bpm bpm">${d.bpm ? Math.round(+d.bpm) : ''}</span>`
+    + `<span class="c-key" title="${more.length ? esc(`Changes key: ${[d.key].concat(more).join(' → ')}`) : ''}">${d.key ? `<span class="key">${esc(d.key)}</span>` : ''}${more.map((k) => ` <span class="kto">→ ${esc(k)}</span>`).join('')}</span>`
+    + `<span class="c-chords" title="${esc(d.family || '')}">${esc(d.chords || '')}</span>`
+    + `<span class="c-feel mut" title="The feel the grid is set up for">${esc(FEELS[x && x.feel] || '')}</span>`
+    + `<span class="c-drums">${esc(d.drums || '')}</span>`
+    + `<span class="c-inst" title="${esc((d.inst_all || []).join(', '))}">${esc((d.inst || []).join(' · '))}</span>`
+    + `<span class="c-vocals">${esc(d.vocals || '')}</span>`
+    + `<span class="c-era">${esc(d.era || '')}</span></div>`; }
 function libWindow(n) { const b = tray.querySelector('.lbody'), top = b ? b.scrollTop : (S.vTop || 0), h = b ? b.clientHeight : 800;
   const s0 = Math.max(0, Math.floor(top / LIB_RH) - LIB_BUF); return [s0, Math.min(n, s0 + Math.ceil(h / LIB_RH) + 2 * LIB_BUF)]; }
-function libRowsHtml(rows, tick) { S.rowRels = rows.map((d) => d.rel); S.rowData = rows; S.rowTick = tick;
+function libRowsHtml(rows, tick) { S.rowRels = rows.filter((d) => !d.head).map((d) => d.rel); S.rowData = rows; S.rowTick = tick;
   if (rows.length <= LIB_VIRT) { S.vWin = null; return rows.map((d) => libRowHtml(d, tick)).join(''); }
   const [a, b] = S.vWin = libWindow(rows.length);
   return `<div class="lvpad" style="height:${a * LIB_RH}px"></div><div class="lvrows">${rows.slice(a, b).map((d) => libRowHtml(d, tick)).join('')}</div><div class="lvpad" style="height:${(rows.length - b) * LIB_RH}px"></div>`; }
@@ -139,7 +192,7 @@ tray.addEventListener('scroll', (e) => { if (e.target.classList && e.target.clas
 function listRels() { return S.rowRels && tray.querySelector('.lbody') ? S.rowRels : [...tray.querySelectorAll('.lrow[data-rel]')].map((r) => r.dataset.rel); }
 // a song's row, scrolling the list so it is drawn first when it is off screen in a big folder
 function rowEl(rel) { if (!rel) return null; let r = tray.querySelector(`.lrow[data-rel="${CSS.escape(rel)}"]`); if (r || !S.vWin || !S.rowRels) return r;
-  const i = S.rowRels.indexOf(rel), body = tray.querySelector('.lbody'); if (i < 0 || !body) return null;
+  const i = (S.rowData || []).findIndex((d) => d.rel === rel && !d.head), body = tray.querySelector('.lbody'); if (i < 0 || !body) return null;
   body.scrollTop = Math.max(0, i * LIB_RH - body.clientHeight / 2); libShift(true); return tray.querySelector(`.lrow[data-rel="${CSS.escape(rel)}"]`); }
 function renderTray() {
   S.trayMap = Object.fromEntries(S.tray.map((x) => [x.rel, x]));
@@ -164,7 +217,13 @@ function renderTray() {
   S.inStep = new Set(topR.map((d) => d.rel)); S.stepTop = topR.length ? topR[0].rel : null;
   let rows = topR.concat(rest);
   const pileRank = (d) => { const x = trayOf(d.rel), p = pileOf(x); return p === 'hard' ? 0 : p === 'check' ? 1 : p === 'easy' ? 2 : x && x.reviewed ? 3 : 4; };  // Andy 2026-12-12 11:19: sort by pile
-  if (S.lsort) { const [k, dir] = S.lsort; const srt = (a, b) => { const sv = (d) => k === 'step' ? STEP_RANK[SK[d.rel]] : k === 'pile' ? pileRank(d) : k === 'start' ? START_TYPES[(trayOf(d.rel) || {}).opening] || '~' : k === 'feel' ? FEELS[(trayOf(d.rel) || {}).feel] || '~' : d[k] ?? '', va = sv(a), vb = sv(b); return (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) * dir; }; rows = topR.slice().sort(srt).concat(rest.slice().sort(srt)); }  // a header sort sorts within: the picked step's songs stay on top
+  if (S.lsort) { const [k, dir] = S.lsort; const srt = (a, b) => { const sv = (d) => k === 'step' ? STEP_RANK[SK[d.rel]] : k === 'pile' ? pileRank(d) : k === 'feel' ? FEELS[(trayOf(d.rel) || {}).feel] || '~' : k === 'bpm' ? (d.bpm ? +d.bpm : 1e9) : k === 'inst' ? (d.inst || []).join(' ') || '~' : k === 'title' ? fold(d.title || d.name) : k === 'artist' ? fold(d.artist) || '~' : d[k] ?? '~', va = sv(a), vb = sv(b); return (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) * dir; }; rows = topR.slice().sort(srt).concat(rest.slice().sort(srt)); }  // a header sort sorts within: the picked step's songs stay on top
+  { const by = {}; for (const d of rows) (by[libGroupOf(d.rel)] = by[libGroupOf(d.rel)] || []).push(d);
+    const fo = libFolded(), out = [];
+    for (const [g, label] of LIB_GROUPS) { const rs = by[g]; if (!rs || !rs.length) continue;
+      const rs2 = S.lsort ? rs : g === 'learn' ? stepOrder('answer', rs, lib) : g === 'listen' ? stepOrder('listen', rs, lib) : g === 'ready' ? stepOrder('ready', rs, lib) : g === 'problems' ? stepOrder('problems', rs, lib) : rs;
+      out.push({ head: g, label, n: rs.length, need: g === 'learn' }); if (!fo.has(g)) out.push(...rs2); }
+    rows = out; }
   const scanned = lib.some((d) => { const x = trayOf(d.rel); return x && ['done', 'failed'].includes(x.st); });
   const nStart = startRels().length, nTicked = lib.filter((d) => tick.has(d.rel)).length;
   /* DESIGN.md §8: real numbered step tabs. A finished step shows a grey ✓ for its number; the count is orange only when those songs need you; empty tabs stay put with a dim 0 */
@@ -173,7 +232,7 @@ function renderTray() {
   const tab = (k, label, cls = '') => { if (k === 'problems' && !cnt[k] && F !== k) return ''; const n = cnt[k] || 0, num = STEPN[k], done = !n && scanned && (k === 'listen' || (k === 'check' && !!S.checks));  // a tick only once a scan has run here (review 2026-12-14)
     return `<button title="${esc(TIP[k] || '')}${num ? ` (⌘${num})` : ''}" class="ltab ${cls} ${F === k ? 'on' : ''} ${done ? 'done' : ''}" data-f="${k}" aria-pressed="${F === k}">${num ? `<i class="sn">${done ? '✓' : num}</i>` : ''}${label}${done ? '' : `<b class="${!n ? 'z' : NEEDS[k] ? 'need' : ''}">${n}</b>`}</button>`; };
   const sep = '<span class="lsep" aria-hidden="true">›</span>', T = (S.qs && S.qs.types) || {}, nReady = Object.keys(T).filter((k) => T[k].status === 'result').length;
-  const key = JSON.stringify([S.fixOpen, S.lq, S.folder, F, S.lorder, S.lsort, S.qs && JSON.stringify([S.qs.busy, S.qs.order, S.easyScore]), JSON.stringify(cnt), scanned, rows.map((d) => d.rel), rows.map((d) => trayOf(d.rel)), rows.map((d) => [d.locked, d.key, d.bpm, d.tags, d.relearned, stepColCell(d)]), [...tick], run, S.libLoading]);
+  const key = JSON.stringify([S.fixOpen, S.lq, S.folder, F, S.lorder, S.lsort, S.qs && JSON.stringify([S.qs.busy, S.qs.order, S.easyScore]), JSON.stringify(cnt), scanned, rows.map((d) => d.head ? d.head + d.n : d.rel), rows.map((d) => d.head ? 0 : trayOf(d.rel)), rows.map((d) => d.head ? 0 : [d.locked, d.key, d.keys, d.bpm, d.chords, d.drums, d.inst, d.vocals, d.era, d.relearned, stepColCell(d)]), [...tick], run, S.libLoading]);
   // Audit Dec 15: opening a song used to rebuild every row (1.2 s on a 1,500-song folder); now only its row's look changes
   learnTray(); if (key === S.trayKey) { markCurRow(); return renderJob(); } S.trayKey = key; S.trayCur = S.song;
   const sc = tray.querySelector('.lbody'), top = sc ? sc.scrollTop : 0, oldMini = {};
@@ -181,7 +240,8 @@ function renderTray() {
   const why = (x) => { if (!x) return ''; if (isDamaged(x)) return '<span class="why bad" title="Can\'t decode the audio: find a fresh copy (Problems tab)">damaged file</span>'; if (x.st === 'failed') return `<span class="why bad">✕ ${esc(shortFlags(x.flags) || 'failed')}</span>`; if (x.pile === 'nobeat' && !x.reviewed) return `<span class="why" title="${esc((x.pile_why || [])[0] || '')}">no beat: set aside</span>`;
     const parts = []; { const fx = S.fixMap && S.fixMap[x.rel]; if (fx) parts.push(`<span class="why" style="color:#7fd17f" title="What Fix them would do">→ ${esc(fixMove(fx))}</span>`); }
     { const pl = pileOf(x); if (pl === 'hard' || pl === 'check') parts.push(`<span class="why"><span class="pdot ${pl}" title="${pl === 'hard' ? 'The app was very unsure' : 'The app was a little unsure'}"></span>${esc(qText(x))}</span>`); } if (x.auto) parts.push(`<span class="why fill" title="Re-fixed after you fixed ${esc(x.auto)}">auto</span>`); return parts.join(' '); };
-  const hd = (k, l) => `<span data-sort="${k}" style="position:relative">${l}${S.lsort && S.lsort[0] === k ? (S.lsort[1] > 0 ? ' ▲' : ' ▼') : ''}<i class="colgrip" data-col="${k}" title="Drag to resize"></i></span>`;
+  const ar = (k) => S.lsort && S.lsort[0] === k ? (S.lsort[1] > 0 ? ' ▲' : ' ▼') : '';
+  const hd = (k, l) => `<span class="c-${k}" data-sort="${k}" style="position:relative">${l}${ar(k)}<i class="colgrip" data-col="${k}" title="Drag to resize"></i></span>`;
   const allOn = rows.length && rows.every((d) => tick.has(d.rel));
   // Andy 2026-12-12: one line per song. Columns resize by dragging a header edge (saved); Reason is always as wide as its
   // longest text in this list, and Artist/Title shrink (with …) when space runs short.
@@ -197,8 +257,8 @@ function renderTray() {
     <span id="actgrp" style="display:none"><button class="tb" id="startbtn" ${run || !nStart ? 'disabled' : ''} title="${nTicked ? 'Runs the picked songs that are waiting' : 'Runs every waiting song in this folder (subfolders too)'}">Start extracting${nStart ? ' (' + nStart + ')' : ''}</button>
 </span></div>
     <div class="lbody" tabindex="0" role="listbox" aria-label="Songs: ↑ ↓ to move, Enter to open" style="flex:1 1 auto;overflow:auto;--cols:${cols};--minw:${colMin(cw)}px">
-    <div class="lrow lhead"><span></span><span class="pvh sh" data-sort="step" title="Play from the Groove (1 / 2: previous / next part, Space stops) and where the song is: Listen, Start, Parts, Export. Click to sort.">Step${S.lsort && S.lsort[0] === 'step' ? (S.lsort[1] > 0 ? ' ▲' : ' ▼') : ''}</span><span></span>${hd('artist', 'Artist')}${hd('title', 'Title')}${hd('key', 'Key')}${hd('bpm', 'BPM')}${hd('start', 'Start')}${hd('feel', 'Feel')}<span class="sh" data-sort="step" title="Where the song is: Listen, Quick check, Train (steps done of 4), Export or Problems. Click to sort.">Step${S.lsort && S.lsort[0] === 'step' ? (S.lsort[1] > 0 ? ' ▲' : ' ▼') : ''}</span><span style="position:relative">Tags<i class="colgrip" data-col="tags" title="Drag to resize"></i></span></div>
-    ${S.libLoading ? '<div class="empty">Loading…</div>' : S.folder == null ? '<div class="empty">Pick a folder on the left. Then scan it in Listen (the headphones icon).</div>' : !rows.length ? (S.lq && S.lq.trim() ? `<div class="empty">No songs match "${esc(S.lq.trim())}" in this folder <button class="tb" id="lsclear">Clear</button></div>` : `<div class="empty">${F === 'all' ? 'No songs in this folder.' : F === 'listen' ? (scanned ? 'All songs scanned.' : 'No songs waiting.') : !scanned && cnt.listen ? 'Nothing yet: Start scan on the Listen tab.' : 'No songs waiting on this step.'}</div>`) : libRowsHtml(rows, tick)}</div>`;
+    <div class="lrow lhead"><span></span><span class="pvh" title="Play from the Groove (1 / 2: previous / next part, Space stops)"></span><span title="Where the song is: waiting for the scan, to learn, set, training, exported"></span><span class="c-song" style="position:relative"><span data-sort="title" class="sh2">Song${ar('title')}</span> · <span data-sort="artist" class="sh2">Artist${ar('artist')}</span><i class="colgrip" data-col="song" title="Drag to resize"></i></span>${hd('bpm', 'BPM')}${hd('key', 'Key')}${hd('chords', 'Chords')}${hd('feel', 'Feel')}${hd('drums', 'Drums')}${hd('inst', 'Instruments')}${hd('vocals', 'Vocals')}${hd('era', 'Era')}</div>
+    ${S.libLoading ? '<div class="empty">Loading…</div>' : S.folder == null ? '<div class="empty">Pick a folder on the left. Then scan it in Listen (the headphones icon).</div>' : !rows.length ? (typeof testsOnly === 'function' && testsOnly() ? '<div class="empty">The test\'s songs are listed in the Tests panel on the right.</div>' : S.lq && S.lq.trim() ? `<div class="empty">No songs match "${esc(S.lq.trim())}" in this folder <button class="tb" id="lsclear">Clear</button></div>` : `<div class="empty">${F === 'all' ? 'No songs in this folder.' : F === 'listen' ? (scanned ? 'All songs scanned.' : 'No songs waiting.') : !scanned && cnt.listen ? 'Nothing yet: Start scan on the Listen tab.' : 'No songs waiting on this step.'}</div>`) : libRowsHtml(rows, tick)}</div>`;
   tray.querySelectorAll('canvas.mini').forEach((c) => { const o = oldMini[c.dataset.mini]; if (o) { c.replaceWith(o); delete oldMini[c.dataset.mini]; } });
   for (const k in oldMini) miniIO.unobserve(oldMini[k]);
   const nb = tray.querySelector('.lbody'); if (nb) nb.scrollTop = top;
@@ -216,24 +276,25 @@ function markCurRow() {
   if (S.trayCur === S.song) return; const row = (rel) => rel ? tray.querySelector(`.lrow[data-rel="${CSS.escape(rel)}"]`) : null;
   for (const rel of [S.trayCur, S.song]) { const r = row(rel); if (r) { r.classList.toggle('cur', rel === S.song); } }
   S.trayCur = S.song; }
-function colMin(c) { return 26 + Math.min(90, c.artist) + Math.min(140, c.title) + c.key + c.bpm + c.start + c.feel + 24 + 300 + 82 + Math.min(40, c.tags) + STEPS_W + S.reasonW + 12 * 10 + 16; }
+function colNeed(c, h) { return 26 + PVC_W + STAGE_W + Math.min(200, c.song) + LIB_COLS.filter((k) => !h.includes(k)).reduce((n, k) => n + c[k] + 6, 0) + 6 * 4 + 16; }
+function colMin(c) { return colNeed(c, colHidden()); }
 // Andy 23:55: the preview strip takes the spare width and shrinks first (to 180 px); then Tags, Steps, BPM, Key hide in that order
-const HIDE_ORDER = ['tags', 'start', 'feel', 'bpm', 'key', 'steps'];  // Andy 23:03: the step columns are the status now, so they hide last
+const HIDE_ORDER = ['era', 'vocals', 'inst', 'drums', 'feel', 'chords'];  // narrow window: these hide first; Song, BPM and Key always stay (Andy 22:24 Dec 16 order)
 function colHidden() { return S.colHide || []; }
 function fitCols() {
   const body = tray.querySelector('.lbody'); if (!body) return; const c = colW(), W = body.clientWidth;
-  const need = (h) => 26 + PVC_W + 82 + Math.min(90, c.artist) + Math.min(140, c.title) + (h.includes('key') ? 0 : c.key) + (h.includes('bpm') ? 0 : c.bpm) + (h.includes('start') ? 0 : c.start + 12) + (h.includes('feel') ? 0 : c.feel + 12) + (h.includes('tags') ? 0 : Math.min(40, c.tags)) + (h.includes('steps') ? 0 : STEPS_W + 12 * 4) + S.reasonW + 12 * 9 + 16;
-  // UX audit Dec 15: Start, Feel and Tags hide when no song in the folder has one yet (before a scan they were blank columns)
-  const rows = S.rowData || S.lib || [], has = (f) => rows.some(f);
-  let h = [['start', (d) => { const x = trayOf(d.rel); return !!(x && START_TYPES[x.opening]); }], ['feel', (d) => { const x = trayOf(d.rel); return !!(x && FEELS[x.feel]); }], ['tags', (d) => (d.tags || []).length || d.relearned]].filter(([, f]) => !has(f)).map(([k]) => k);
-  h = h.concat('steps');  /* Dec 15: the step bar in the first column replaces the Step words */
-  for (const k of HIDE_ORDER) { if (need(h) <= W) break; if (!h.includes(k)) h = h.concat(k); }
+  // a column with nothing in it in this folder is hidden (Andy 22:27 Dec 16: Drums, Instruments, Vocals appear once their listeners fill them)
+  const rows = (S.rowData || S.lib || []).filter((d) => !d.head), has = (f) => rows.some(f);
+  const HAS = { chords: (d) => !!d.chords, feel: (d) => { const x = trayOf(d.rel); return !!(x && FEELS[x.feel]); }, drums: (d) => !!d.drums, inst: (d) => (d.inst || []).length, vocals: (d) => !!d.vocals, era: (d) => !!d.era };
+  let h = Object.keys(HAS).filter((k) => !has(HAS[k]));
+  for (const k of HIDE_ORDER) { if (colNeed(c, h) <= W) break; if (!h.includes(k)) h = h.concat(k); }
   if (JSON.stringify(h) !== JSON.stringify(colHidden())) S.colHide = h;
-  for (const k of HIDE_ORDER) body.classList.toggle('h-' + k, h.includes(k));
-  body.style.setProperty('--cols', colsFor(c)); body.style.setProperty('--minw', need(h) + 'px');
+  for (const k of LIB_COLS) body.classList.toggle('h-' + k, h.includes(k));
+  body.style.setProperty('--cols', colsFor(c)); body.style.setProperty('--minw', colNeed(c, h) + 'px');
 }
-const PVC_W = 112;  // ▶ + the four-segment step bar (was a 180 px+ mini waveform taking all spare width)
-function colsFor(c) { const h = colHidden(); return ['6px', PVC_W + 'px', '82px', `minmax(${Math.min(90, c.artist)}px,${c.artist}px)`, `minmax(${Math.min(140, c.title)}px,1fr)`, h.includes('key') ? '' : c.key + 'px', h.includes('bpm') ? '' : c.bpm + 'px', h.includes('start') ? '' : c.start + 'px', h.includes('feel') ? '' : c.feel + 'px', h.includes('steps') ? '' : STEP_COLS.join(' '), h.includes('tags') ? '' : `minmax(${Math.min(40, c.tags)}px,${c.tags}px)`].filter(Boolean).join(' '); }
+const PVC_W = 30;  // ▶ only: the step bar went (Andy 22:17 Dec 16, the top-right panel shows the song's steps)
+const STAGE_W = 28;  // the stage icon (Andy 22:08-22:17 Dec 16)
+function colsFor(c) { const h = colHidden(); return ['6px', PVC_W + 'px', STAGE_W + 'px', `minmax(${Math.min(200, c.song)}px,${c.song}px)`].concat(LIB_COLS.filter((k) => !h.includes(k)).map((k) => c[k] + 'px'), ['minmax(0,1fr)']).join(' '); }  // spare width goes to the right end, so BPM and Key sit next to the name
 // Short wording for the one-line Reason column; the full text is on hover
 function shortFlags(f) { return (f || []).map((t) => oneTxt(t)
   .replace(/^tempo: tempo mismatch: beat this ([\d.]+) vs name ([\d.]+).*/i, (m, a, b) => `BPM ${(+a).toFixed(1)}, name ${(+b).toFixed(1)}`)
@@ -242,7 +303,7 @@ function shortFlags(f) { return (f || []).map((t) => oneTxt(t)
   .replace(/^key: MIK (\S+) vs Keysh (\S+).*/i, 'key $1 or $2?')
   .replace(/^can't decode the audio.*/i, "damaged: can't decode audio").replace(/["']?\/(Volumes|Users)\/[^"']*["']?/g, '…')
   .replace(/^(.{70}).+/, '$1…')).join(' · '); }
-function colW() { return Object.assign({ artist: 150, title: 230, key: 44, bpm: 54, start: 104, feel: 78, tags: 110 }, S.colW || (S.colW = JSON.parse(localStorage.getItem('colW') || '{}'))); }
+function colW() { return Object.assign({ song: 400, bpm: 44, key: 76, chords: 74, feel: 64, drums: 84, inst: 190, vocals: 58, era: 44 }, S.colW || (S.colW = JSON.parse(localStorage.getItem('colW') || '{}'))); }
 tray.addEventListener('pointerdown', (e) => {
   const g = e.target.closest('.colgrip'); if (!g) return; e.preventDefault(); e.stopPropagation();
   const k = g.dataset.col, x0 = e.clientX, w0 = colW()[k], body = tray.querySelector('.lbody');
@@ -288,6 +349,7 @@ tray.addEventListener('click', async (e) => {
   if (b && b.dataset.pv) { const row = b.closest('.lrow[data-rel]'); if (S.pv && S.pv.rel === row.dataset.rel && S.pv.tag === b.dataset.pv && !S.pv.a.paused) return pvStop(); return pvPlay(row.dataset.rel, b.dataset.pv); }
   if (b && b.dataset.f) { S.lfilter = b.dataset.f; listChanged(); return renderTray(); }
   if (e.target.closest('.colgrip') || Date.now() - (S.gripUp || 0) < 300) return;
+  { const gh = e.target.closest('.lgh[data-head]'); if (gh) { const f = libFolded(), k = gh.dataset.head; f.has(k) ? f.delete(k) : f.add(k); localStorage.setItem('stemapp.lfold', JSON.stringify([...f])); listChanged(); S.trayKey = null; return renderTray(); } }
   const so = e.target.closest('[data-sort]'); if (so) { const k = so.dataset.sort; S.lsort = S.lsort && S.lsort[0] === k ? (S.lsort[1] > 0 ? [k, -1] : null) : [k, 1]; listChanged(); return renderTray(); }
   if (id === 'untick') { S.ticked.clear(); listChanged(); return renderTray(); }
   if (id === 'startbtn') { S.startList = startRels(); return ask('start'); }
@@ -307,7 +369,7 @@ async function removeSongs(only) {  // Andy 07:12: song + its stems out of the l
 function exportRels() { // only the songs the Export tab lists, in the open folder (a bare export renamed every done song on the drive;
   // 2026-12-14: it also counted every scanned song, so Export (895) sat over a tab listing 4). Rule: status.js toExport.
   const pre = (S.folder || '').replace(/\/?$/, '/'); return S.tray.filter((x) => (!S.folder || x.rel.startsWith(pre)) && songStatus(x.rel).toExport).map((x) => x.rel); }
-const FEELS = { straight: 'Straight 4', swung: 'Swung', slow128: 'Triplet', in3: 'Triplet', nobeat: 'No beat' };  // Live tempo: its own switch (Tempo + feel menu, Learn key 4)  // Andy 02:13 Dec 15: In 3 + Slow 12/8 = Triplet
+const FEELS = { straight: 'Straight', swung: 'Shuffle', slow128: 'Triplet', in3: 'Triplet', nobeat: 'No beat' };  // Live tempo: its own switch (Tempo + feel menu, Learn key 4)  // Andy 02:13 Dec 15: In 3 + Slow 12/8 = Triplet
 const START_TYPES = { full: 'Band from the start', drums: 'Drum intro', band: 'Band intro', quiet: 'Quiet intro', nodrums: 'No drums' };
 // ADR 0084: more starts and feels, pickable as labels now (finders follow one at a time after an offline test)
 const START_MORE = { leadin: 'Pickup / lead-in', countin: 'Count-in', acappella: 'A cappella intro', fadein: 'Fade-in / live crowd', djintro: 'DJ intro', build: 'Build and drop', spoken: 'Spoken / skit intro', freetime: 'Free-time intro' };
@@ -392,7 +454,8 @@ function lessonList(T, curTk) { // ADR 0082 item 9: every lesson in the folder, 
 // ⋯); the song count + size is the empty search box's hint ("Search 479 songs · 65.2 GB").
 function topBarMerge() { const tb = tray.querySelector('#tbar'), tr = $('#tright'); if (!tb || !tr) return;
   const notes = [...tb.children].filter((el) => el.classList.contains('mut') && el.textContent.trim());
-  tr.replaceChildren(...notes, SEARCH); tb.classList.add('merged');
+  // Andy 20:15 Dec 16: the folder path in the top-left is gone; the search box takes its place, bigger
+  const tl = $('#tleft'); if (tl) { if (SEARCH.parentNode !== tl) tl.prepend(SEARCH); tr.replaceChildren(...notes); } else tr.replaceChildren(...notes, SEARCH); tb.classList.add('merged');
   const ls = libSize(), q = SEARCH.querySelector('input'); q.placeholder = ls ? 'Search ' + ls : 'Search…'; SEARCH.title = ls; }
 document.addEventListener('click', (e) => { const b = e.target.closest('#tright button'); if (!b) return;
   if (b.id === 'untick') { S.ticked.clear(); listChanged(); renderTray(); } });

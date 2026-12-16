@@ -14,10 +14,9 @@ const QS = {
 let A = { mode: 'start', i: 0, ans: {} };
 async function ask(mode) {
   A = { mode, i: 0, ans: JSON.parse(localStorage.getItem('ans-' + mode) || '{}') };
-  if (mode === 'start') {  // Andy 03:35: asked inside the learn tray's step 1, not in a pop-up
-    A.ans.from = 'all'; A.inTray = true;
-    try { S.preview = await api('/api/batch/preview', { rels: S.startList || [] }); } catch (x) { S.preview = null; }
-    S.learnKey = null; learnTray(); return renderAsk();
+  if (mode === 'start') {  // Audit Dec 16: was asked in the old process panel's tray (Andy 03:35 Dec 13), which the v21 layout hides, so Scan N new showed nothing: now the pop-up box
+    A.ans.from = 'all'; A.inTray = false;
+    try { S.preview = await api('/api/batch/preview', { rels: S.startList || [], rescan: !!S.startList && S.startList === S.rescanList ? (S.rescanAll ? 'all' : true) : false }); } catch (x) { S.preview = null; }
   }
   if (mode === 'export') { S.renPrev = null; api('/api/export/preview', { rels: exportRels().slice(0, 12), answers: A.ans }).then((r) => { S.renPrev = r.examples; if ($('#overlay').style.display === 'flex') renderAsk(); }).catch(() => {}); }
   $('#overlay').style.display = 'flex'; renderAsk();
@@ -36,7 +35,7 @@ function renderAsk() {
       ${v.stems ? `✓ ${v.stems} have stems: reused (no cloud cost)<br>` : ''}${v.warped && !v.redo ? `✓ ${v.warped} warped: warps kept<br>` : ''}
       ${v.damaged ? `<span style="color:#ff9b9b">✕ ${v.damaged} broken: skipped</span><br>` : ''}
       ${v.done ? `<span style="color:#ffd27a">${v.done} already done: left as they are (Re-run in Settings redoes them).</span><br>` : ''}
-      ${v.redo ? `<span style="color:#ffd27a">↻ ${v.redo} already warped: run again, old warps deleted (Keep finished songs is Off)</span><br>` : ''}
+      ${v.redo ? `<span style="color:#ffd27a">↻ ${v.redo} already warped: run again from scratch${v.rescan ? ' (backed up: right-click the folder › Undo last rescan)' : ', old warps deleted (Keep finished songs is Off)'}</span><br>` : ''}
       ${v.run === 0 ? '<b style="color:#ff9b9b">Nothing to run: all picked songs are done.</b><br>' : ''}
       ${v.split ? `${v.split} to split on Modal: about $${v.cost.toFixed(2)}<br>` : ''}
       <span class="mut">Every file is fully decoded first; broken ones are set aside under Replace these files.</span></div>`; })() : ''}
@@ -53,12 +52,12 @@ async function askClick(e) {
   const Q = QS[A.mode];
   if (b.dataset.v) { A.ans[Q[A.i][0]] = b.dataset.v; A.i++; return renderAsk(); }
   if (b.dataset.goto) { A.i = +b.dataset.goto; return renderAsk(); }
-  if (b.dataset.a === 'cancel') { $('#overlay').style.display = 'none'; if (A.inTray) { A.inTray = false; S.learnKey = null; learnTray(); } return; }
+  if (b.dataset.a === 'cancel') { S.rescanList = null; $('#overlay').style.display = 'none'; if (A.inTray) { A.inTray = false; S.learnKey = null; learnTray(); } return; }
   if (b.dataset.a === 'back') { A.i = Math.max(0, A.i - 1); return renderAsk(); }
   if (b.dataset.a === 'next') {
     if (A.i < Q.length) { A.ans[Q[A.i][0]] = A.ans[Q[A.i][0]] || Q[A.i][3][0][0]; A.i++; return renderAsk(); }
     localStorage.setItem('ans-' + A.mode, JSON.stringify(A.ans));
-    try { await api(A.mode === 'start' ? '/api/batch' : '/api/export', A.mode === 'start' ? { answers: A.ans, rels: S.startList, folder: S.folder } : { answers: A.ans, rels: exportRels() }); $('#overlay').style.display = 'none'; A.inTray = false; S.learnKey = null; refreshTray(); }
+    try { await api(A.mode === 'start' ? '/api/batch' : '/api/export', A.mode === 'start' ? { answers: A.ans, rels: S.startList, folder: S.startList && S.startList === S.rescanList && S.rescanFolder ? S.rescanFolder : S.folder, rescan: !!S.startList && S.startList === S.rescanList ? (S.rescanAll ? 'all' : true) : false } : { answers: A.ans, rels: exportRels() }); $('#overlay').style.display = 'none'; A.inTray = false; S.learnKey = null; if (S.rescanList) { S.rescanList = null; listChanged(); } refreshTray(); }
     catch (x) { toast(x.message, 7000); }
   }
 }
@@ -136,9 +135,7 @@ function renderSettings() {
       ${['drm', 'ton', 'vox'].map((t) => `<label><b style="color:${TXTC[t] || TAGC[t]}">(${t})</b><span>${num('start.' + t, pr.start[t], -60, -5)} dB</span></label>`).join('')}
       <label>Flag stems quieter than usual by${psel('settings.gainWarnDb', [20, 24, 30], Math.max(20, ps.gainWarnDb ?? 20))}</label><p>dB, vs the same stem in this folder's other songs (near-empty stems).</p></div>
     <div class="card" data-sec="clips"><h3>Clips</h3>
-      ${[['drm', 'Drum clips start', [['drop', 'On Groove'], ['intro', 'On the Intro'], ['first', 'First hit\'s bar']]],
-         ['vt', 'Vocal and tonal clips start', [['first', 'Their first note\'s bar'], ['drop', 'On Groove'], ['intro', 'On the Intro']]],
-         ...[['drm', 'Drums'], ['ton', 'Tonal'], ['vox', 'Vocals']].map(([t, nm]) => [`from_${t}`, `${nm} start at a part (overrides above)`, [['', 'No, use the rule above']].concat(['Intro', 'Verse 1', 'Pre 1', 'Chorus 1', 'Verse 2', 'Chorus 2', 'Bridge 1', 'Instrumental 1'].map((x) => [`part:${x}`, x]))]),
+      ${[
          ['feel', 'Felt tempo', [['auto', 'As it feels'], ['half', 'Always half time']]]].map(([k, l, o]) => `<label>${l}<select class="sel" data-p="settings.answers.${k}">${o.map(([v, t]) => `<option value="${v}" ${((ps.answers || {})[k] || o[0][0]) === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`).join('')}
       <label>Loop${psel('settings.loopOn', ['Off', 'On'], ps.loopOn || 'On')}</label>
       ${['ful', 'drm', 'ton', 'vox', 'fill'].map((t) => `<label><span>Launch <b style="color:${(TXTC[t] || TAGC[t] || COLORS[t])}">(${t})</b></span>${psel('settings.launch.' + t, LAUNCH, (ps.launch || {})[t] || (t === 'fill' ? 'Gate' : 'Trigger'))}</label>`).join('')}
@@ -218,7 +215,8 @@ function applySizes() { if (sizes.libFrac) sizes.libH = Math.max(110, Math.round
   // Andy 2026-12-15 15:55 (thread "Grill the app's balance and layout"): while learning, the song list shrinks to about
   // 3 rows and the waveform gets about 70% of the window (the list is locked in Learn anyway)
   if (typeof rkLowH === 'function' && rkLowH()) { const tb = $('#topbar'); sizes.libH = Math.max(sizes.libH, innerHeight - (tb ? tb.offsetHeight : 38) - rkLowH()); }
-  if (document.body.classList.contains('rails')) sizes.libH = Math.min(innerHeight - 220, Math.max(250, Math.round(innerHeight * 0.3)));
+  // Andy 20:09 Dec 16: the bottom panel is the same height on Home, Tests and Export (Home's), also while learning
+  // (replaces the Dec 15 15:55 smaller list in Learn)
   $('#panes').style.height = sizes.libH + 'px'; }
 localStorage.removeItem('sizes');  // the old dragged sizes are no longer used
 whenReady(fitWindow);

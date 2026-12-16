@@ -24,15 +24,19 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   // ---- A. first load opens Home; the lightbulb starts Learn with a question
   await p.goto(URL); await p.evaluate(() => localStorage.clear()); await p.reload(); await wait(4000);
   let s = await st();
-  ok('A1 right panel: Home | Export toggle + one orange button, no tabs on top', (await p.$$('#rphd [data-rp]')).length === 2 && !!(await p.$('#rpgo')) && (await p.$$('#ttabs .ttab')).length === 0);
+  ok('A1 right panel: Home | Tests | Export toggle + one orange button, no tabs on top', (await p.$$eval('#rphd [data-rp]', (b) => b.map((x) => x.textContent).join('|'))) === 'Home|Tests|Export' && !!(await p.$('#rpgo')) && (await p.$$('#ttabs .ttab')).length === 0);
+  ok('T0 Home has no corner button (the lightbulb lives on Tests)', await p.$eval('#rpgo', (e) => e.hidden));
   ok('A2 opens on Home', s.tab === 'home', s.tab);
   await shot('a-home');
+  await p.click('#rphd [data-rp=tests]'); await wait(1200);
+  ok('T1 Tests shows the lightbulb in the corner', await p.$eval('#rpgo', (e) => !e.hidden && e.dataset.sh === 'learn'));
   await p.click('#rpgo'); await wait(3000); s = await st();
   ok('A3 the lightbulb starts Learn with a song open', s.tab === 'learn' && !!s.song, s);
   ok('A4 the question bubble shows', !!s.hint, s.hint);
   ok('A5 the lightbulb is lit while learning', await p.$eval('#rpgo', (e) => e.classList.contains('lit')));
   ok('A6 old status line hidden', await p.$eval('#footbar', (e) => getComputedStyle(e).display === 'none'));
   await shot('a-learn');
+  ok('P1 in Learn, volume, metronome, Play/Stop and the bar count are not dimmed', await p.evaluate(() => ['#lvvol', '#lvmet', '#trslot', '#barctr'].every((q) => { const e = document.querySelector('#sbmid > ' + q); return !e || getComputedStyle(e).opacity === '1'; })));
   // ---- M. Audit Dec 16: a Learn song nobody touched shows no "1 change" tag; Esc closes Scores first
   { const fresh = await p.evaluate(() => ({ dirty: !!S.dirty, tag: ($('#lockbtn') || {}).textContent || '' }));
     ok('M1 a fresh Learn song has no change tag', !fresh.dirty && !/change/.test(fresh.tag), fresh);
@@ -61,7 +65,8 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
 
   // ---- C. Esc goes Home; Home lists the whole folder; volume + metronome sit in the song bar
   await p.keyboard.press('Escape'); await wait(1200); s = await st();
-  ok('C1 Esc goes Home', s.tab === 'home', s.tab);
+  ok('C1 Esc goes back to Tests (where the lightbulb is)', s.tab === 'tests', s.tab);
+  await p.click('#rphd [data-rp=home]'); await wait(1200); s = await st();
   ok('C2 no question bubble outside Learn', !(await p.$('#rlhint')));
   const hr = await homeRows(), nLib = await p.evaluate(() => (S.lib || []).length);
   ok('C3 Home lists the whole folder', hr.length > 0 && hr.length === nLib, { rows: hr.length, lib: nLib });
@@ -70,6 +75,12 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   ok('C5 volume and metronome sit in the song bar, left of play', await p.evaluate(() => { const v = document.querySelector('#songbar #volbtn'), m = document.querySelector('#songbar #metbtn'), pl = document.querySelector('#songbar #playbtn'); return !!(v && m && pl) && v.getBoundingClientRect().left < pl.getBoundingClientRect().left; }));
   ok('C6 the stem column is on the waveform\'s left edge', await p.evaluate(() => document.querySelector('#stemcol').getBoundingClientRect().left < document.querySelector('#cv').getBoundingClientRect().left));
   await shot('c-home');
+  { const L = await p.evaluate(() => ({ heads: [...document.querySelectorAll('#tray .lgh')].map((h) => h.dataset.head), hd: [...document.querySelectorAll('#tray .lhead > span')].map((x) => x.textContent.trim()).filter(Boolean),
+      song: (document.querySelector('#tray .lrow[data-rel] .c-song') || {}).textContent || '' }));
+    ok('W1 the song list has stage headings, one Song · Artist column, BPM before Key, no Start or Tags', L.heads.length > 0 && L.hd[0].startsWith('Song') && L.hd.indexOf('BPM') < L.hd.indexOf('Key') && !L.hd.some((h) => /^(Start|Tags)/.test(h)) && / · /.test(L.song), L); }
+  { const before = await p.$$eval('#tray .lrow[data-rel]', (r) => r.length), h = await p.$('#tray .lgh'); await h.click(); await wait(300);
+    const after = await p.$$eval('#tray .lrow[data-rel]', (r) => r.length); await (await p.$('#tray .lgh')).click(); await wait(300);
+    ok('W2 clicking a heading folds and unfolds its songs', after < before && (await p.$$eval('#tray .lrow[data-rel]', (r) => r.length)) === before, { before, after }); }
 
   // ---- D. a click opens the song in the waveform below (stays Home), Space plays and stops
   await p.click(`#tray .lrow[data-rel="${hr[0]}"] span:nth-of-type(4)`); await wait(2000); s = await st();
@@ -92,6 +103,15 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
     const on = await p.evaluate(() => S.playing); await wait(300); const still = await p.evaluate(() => S.playing);
     await p.mouse.click(pb.x + 20, pb.y + 20); await wait(300); const off = !(await p.evaluate(() => S.playing));
     ok('R4 clicking a pad plays its part, clicking it again stops', on && still && off, { on, still, off }); }
+  { await p.keyboard.press('Escape'); await p.click('#stemcol .stem[data-clip="ton"]'); await wait(6000);
+    const n = await p.$$eval('#partsband .sb', (e) => e.length), pts = await p.$$eval('#partsband .pt', (e) => e.length), warp = await p.evaluate(() => !!S.warp);
+    await shot('k-tonal-bar');
+    ok('C7 with Tonal picked the parts bar shows chord blocks instead of part names', !warp || (n > 0 && pts === 0), { n, pts, warp });
+    for (const st of ['drm', 'vox']) { await p.click(`#stemcol .stem[data-clip="${st}"]`); await wait(6000);
+      const r = await p.evaluate((st) => ({ n: document.querySelectorAll('#partsband .sb').length, pts: document.querySelectorAll('#partsband .pt').length, d: SB[st] && SB[st].rel === S.song }), st);
+      await shot('k-lane-' + st); ok(`C9 the Lane loads for ${st} (blocks or none, never part names)`, !warp || (r.d && r.pts === 0), r); }
+    await p.click('#stemcol .stem[data-clip="ful"]'); await wait(400);
+    ok('C8 back on Full the parts bar shows the parts', !warp || (await p.$$eval('#partsband .sb', (e) => e.length)) === 0); }
   await p.click('#stemcol .stem[data-clip="drm"]', { button: 'right' }); await wait(300);
   ok('R5 right-click a stem icon: Volume, High-pass, Warp, Play, Priority', (await p.$$('#rkstem [data-rs]')).length === 5);
   await shot('r-stem');
@@ -103,20 +123,23 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   await shot('r-rack');
 
   // ---- E. opening a finished song in Learn asks nothing
-  await p.evaluate((r) => openInLearn(r), hr[0]); await wait(2000); s = await st();
-  ok('E1 a finished song opens in Learn', s.tab === 'learn' && s.song === hr[0], s);
-  ok('E2 the list shows that row', await p.evaluate((r) => { const e = document.querySelector(`#tray .lrow[data-rel="${CSS.escape(r)}"]`); if (!e) return false; const a = e.getBoundingClientRect(), t = document.querySelector('#tray').getBoundingClientRect(); return a.top >= t.top - 2 && a.bottom <= t.bottom + 2; }, hr[0]));
+  // the library now groups rows by stage (To learn first, Dec 16), so pick a finished song by its status
+  const finRel = (await p.evaluate(() => (S.lib || []).map((d) => d.rel).find((r) => songStatus(r).finished))) || hr[0];
+  await p.evaluate((r) => openInLearn(r), finRel); await wait(2000); s = await st();
+  ok('E1 a finished song opens in Learn', s.tab === 'learn' && s.song === finRel, s);
+  ok('E2 the list shows that row', await p.evaluate((r) => { const e = document.querySelector(`#tray .lrow[data-rel="${CSS.escape(r)}"]`); if (!e) return false; const a = e.getBoundingClientRect(), t = document.querySelector('#tray').getBoundingClientRect(); return a.top >= t.top - 2 && a.bottom <= t.bottom + 2; }, finRel));
 
   const v = await p.evaluate(() => ({ filter: S.lfilter, order: S.lorder, asking: railsOn() }));
   ok('E3 Learn keeps its own list order for a finished song', v.filter === 'answer' && v.order === 'answer', v);
   ok('E4 Learn asks nothing about a finished song', !v.asking && !(await p.$('#rlhint .bq')), v);
   // ---- E5-E8 (Andy 00:07-00:18 Dec 16): no locks; the Set tag shows, an edit turns it orange, Enter sets it again
-  const tag = () => p.evaluate(() => { const b = document.querySelector('#lockbtn'); return b ? { cls: b.className, txt: b.textContent } : null; });
+  const tag = () => p.evaluate(() => { const b = document.querySelector('#lockbtn'); return b ? { cls: b.className, txt: b.textContent, aria: b.getAttribute('aria-label') || '' } : null; });
   let tg = await tag(); const setRel = await p.evaluate(() => S.song);
-  ok('E5 a set song shows the green ✓ Set tag (no padlock, no Save button)', !!tg && /\bon\b/.test(tg.cls) && /Set/.test(tg.txt) && !(await p.$('#savebtn')) && !(await p.$('.lkbtn')), tg);
+  ok('E5 a set song shows the yellow Set lock (Andy 22:08 Dec 16; no Save button)', !!tg && /\bon\b/.test(tg.cls) && /\blk\b/.test(tg.cls) && /Set/.test(tg.aria) && !(await p.$('#savebtn')) && !(await p.$('.lkbtn')), tg);
   await p.evaluate(() => { S.edit.parts = partsNow().map((q, i) => (i ? q : Object.assign({}, q, { name: q.name === 'Verse' ? 'Chorus' : 'Verse', by: 'andy' }))); S.dirty = true; updateHdr(); });
   tg = await tag();
-  ok('E6 editing a set song turns the tag orange "Set song ↵"', /\bchg\b/.test(tg.cls) && /Set song/.test(tg.txt), tg);
+  const tgi = await p.evaluate(() => { const b = document.getElementById('lockbtn'); return { svg: !!b.querySelector('svg'), title: b.title }; });
+  ok('E6 editing a set song turns the tag into one orange save icon, hover lists the change', /\bchg\b/.test(tg.cls) && tgi.svg && /Set song/.test(tgi.title) && /• /.test(tgi.title), { tg, tgi });
   let saved = null; const onReq = (r) => { if (r.method() === 'POST' && /\/api\/song\/save$/.test(r.url())) saved = JSON.parse(r.postData() || '{}'); }; p.on('request', onReq);
   await p.focus('#cv').catch(() => {}); await p.keyboard.press('Enter'); await wait(2500); p.off('request', onReq);
   const stillSet = await p.evaluate((r) => !!((S.lib || []).find((d) => d.rel === r) || {}).locked, setRel);
@@ -136,8 +159,8 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   await p.click('#rptop [data-sh=xset]'); await wait(800);
   ok('F6 Settings: folder, rack name, Live tags, missing part', !!(await p.$('[data-xs=rackFolder]')) && !!(await p.$('[data-xs=rackName]')) && (await p.$$('[data-xsv]')).length === 5);
   await shot('f-export');
-  const goBtn = await p.$('#rptop .rpft [data-sh=export]');  // the corner is always the Learn bulb (Andy 2026-12-16)
-  ok('F7 the export button is on', goBtn && !(await goBtn.isDisabled()));
+  const goBtn = await p.$('#rpgo[data-sh=export]');  // the corner is the Export button on Export (Andy 16:59 Dec 16)
+  ok('F7 the export button is on, an icon like the lightbulb', goBtn && !(await goBtn.isDisabled()) && (await p.evaluate(() => { const g = document.getElementById('rpgo'); return !!g.querySelector('svg') && !g.textContent.trim() && g.offsetWidth <= 34 && /Export \d+ rack/.test(g.title); })));
   let exp = null; p.on('response', async (r) => { if (/\/api\/rack\/export$/.test(r.url())) exp = await r.json().catch(() => null); });
   if (goBtn) { await goBtn.click(); for (let i = 0; i < 30 && !exp; i++) await wait(500); }
   await wait(800); s = await st();
@@ -145,7 +168,7 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   ok('F9 written songs left the tray', s.batch === 0, s.batch);
 
   // ---- G. Learn again: no stuck state, nothing thrown anywhere
-  await p.click('#rphd [data-rp=home]'); await wait(500); await p.click('#rpgo'); await wait(2000); s = await st();
+  await p.click('#rphd [data-rp=tests]'); await wait(500); await p.click('#rpgo'); await wait(2000); s = await st();
   ok('G1 Learn opens a song or says all learned', !!s.song || !!(await p.$('#ldone')), s);
   const agree = await p.evaluate(() => { const c = statusCounts(); return { learned: [c.learned, learnCounts().done], toExport: [c.toExport, exportRels().length], homeRows: [c.n, libShown.call ? (S.tab = 'home', libShown().length) : -1] }; });
   await p.evaluate(() => { S.tab = 'learn'; });
@@ -183,12 +206,18 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   ok('J2 a Triplet feel shows the triplet grid', !lv.skip && lv.trip === true && /T$|Off/.test(lv.grid), lv);
   // ---- K. No help text in the question box (Andy 2026-12-16 06:25: it made Next jump)
   ok('K1 no "Not right" help text in the question box', !(await p.$('#rlhint .rlfix, #rlhint .bfix')), 'fix line found');
-  // ---- L. In Learn the play-from readout sits left of the question box, never under it (Andy 2026-12-16 06:28)
-  const rd = await p.evaluate(() => { const bx = document.querySelector('#wavewrap>#rlhint.bubble'), cv = document.querySelector('#cv'); if (!bx || !cv || !S.warp) return { skip: 1 };
-    const L = bx.offsetLeft - cv.offsetLeft; S.lastPlayed = null; S.cursor = beatAt(secAt(S.p0 + S.span * ((L + 60) / cv.clientWidth))); draw();  // a play-from line under the box
-    const g = cv.getContext('2d'), fr = g.fillRect.bind(g), rr = g.roundRect.bind(g); let got = null; g.roundRect = (x, y, w, h, r) => { if (h === 14) got = [x, w]; return rr(x, y, w, h, r); }; draw(); g.roundRect = rr;
-    return { L, got }; });
-  ok('L1 the play-from readout stays left of the question box', !rd.skip && rd.got && rd.got[0] + rd.got[1] <= rd.L, rd);
+  // ---- L. One bar counter, toolbar only (Andy 2026-12-16 22:33-22:43): no tag on the line, no mouse tip
+  const rd = await p.evaluate(() => { const cv = document.querySelector('#cv'); if (!cv || !S.warp) return { skip: 1 };
+    S.lastPlayed = null; S.cursor = S.p0 + S.span / 2; const g = cv.getContext('2d'), rr = g.roundRect.bind(g); let tag = false; g.roundRect = (x, y, w, h, r) => { if (h === 14) tag = true; return rr(x, y, w, h, r); }; draw(); g.roundRect = rr;
+    const c = () => (document.querySelector('#barctr') || {}).textContent || '', bl = barLen(), was = [S.selRange, S.sel];
+    S.selRange = null; S.sel = 'cursor'; draw(); const idle = c();
+    S.selRange = [S.cursor, S.cursor + bl * 2 + 1]; draw(); const hl = c();
+    const x = S.cursor; S.selRange = null; S.playing = true; S.playT0 = secAt(x); S.playBeat = x + bl + 2; barCounter(); const run = c();
+    S.selRange = [x, x + bl * 4]; barCounter(); const inHl = c(); S.playing = false; S.playBeat = null;
+    S.selRange = was[0]; S.sel = was[1]; draw(); return { tag, idle, hl, run, inHl, bl, tip: !!document.querySelector('#dragctr') }; });
+  ok('L1 no bar.beat tag on the play line and no mouse tip; stopped with nothing picked the counter is empty', !rd.skip && !rd.tag && !rd.tip && rd.idle === '', rd);
+  ok('L4 playing counts how far since the line ("1.2 bars"), inside a 4-bar highlight "1.2 of 4 bars"', !rd.skip && (rd.bl !== 4 || (rd.run === '1.2 bars' && rd.inHl === '1.2 of 4 bars')), rd);
+  ok('L3 a highlight of 2 bars and 1 beat reads "2.1 bars" in the toolbar', !rd.skip && rd.hl === (rd.bl === 4 ? '2.1 bars' : rd.hl), rd);
   const ln = await p.evaluate(async () => { const bx = document.querySelector('#wavewrap>#rlhint.bubble'), cv = document.querySelector('#cv'); if (!bx || !cv) return { skip: 1 };
     stop(); const L = bx.offsetLeft - cv.offsetLeft, W = cv.clientWidth; S.cursor = S.p0 + S.span * ((L + 80) / W); draw(); await new Promise((r) => setTimeout(r, 100));
     return { L: bx.offsetLeft - cv.offsetLeft, x: beatToX(S.cursor, W) }; });
@@ -202,7 +231,7 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   const io = await p.evaluate(() => { if (!S.warp || typeof tTake !== 'function') return { skip: 1 }; const keep = JSON.stringify(S.edit.parts || null), ki = [S.edit.intro, S.edit.intro_time];
     tTake({ k: 'intro', t: secAt(0), exact: true }); const r = { ib: introBeat(), part: partsNow().find((p) => Math.abs(p.b) < 0.01), intro: S.edit.intro, t: S.edit.intro_time, g: secAt(0) };
     S.edit.parts = JSON.parse(keep); S.edit.intro = ki[0]; S.edit.intro_time = ki[1]; if (S.edit.parts == null) delete S.edit.parts; return r; });
-  ok('O1 the Intro can be set on the Groove', !io.skip && io.ib != null && Math.abs(io.ib) < 0.01 && io.part && io.part.name === 'Intro' && io.intro === 'downbeat', io);
+  ok('O1 the Intro is a part, set on the Groove, no Intro mark written', !io.skip && io.ib != null && Math.abs(io.ib) < 0.01 && io.part && io.part.name === 'Intro' && io.intro == null && io.t == null, io);
   // ---- N. Groove re-check songs come first in Learn (Andy 2026-12-16 06:37)
   const rc = await p.evaluate(() => { const T = S.train.songs || (S.train.songs = {}), rows = trainRows(S.lib || [], 'todo'); if (rows.length < 2) return { skip: rows.length };
     const last = rows[rows.length - 1].rel, was = T[last]; T[last] = { ...(was || {}), why: 'Groove re-check: yours vs new rule' };
@@ -219,6 +248,72 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
     rlIntroTap(); const r = { ib: introBeat(), p0: partsNow().find((p) => Math.abs(p.b) < 0.01) };
     S.edit.parts = JSON.parse(keep); S.edit.intro = ki[0]; S.edit.intro_time = ki[1]; if (S.edit.parts == null) delete S.edit.parts; return r; });
   ok('O2 ` on the Groove sets the Intro there', !io2.skip && io2.ib != null && Math.abs(io2.ib) < 0.01 && io2.p0 && io2.p0.name === 'Intro', io2);
+  // ---- S. Rescan from right-click (Andy 2026-12-16 08:07-08:09) + the scan setup shows (was drawn into the hidden docked tray)
+  await p.evaluate(() => document.querySelectorAll('#ctx').forEach((e) => e.style.display = 'none'));
+  await p.evaluate(() => { if (S.tab === 'learn') setTab('tests'); }); await p.click('#rphd [data-rp=home]'); await wait(800);
+  const fr = await p.$('#rptop .rptr[data-open]:not([data-open=""])');
+  let fm = ''; if (fr) { await fr.click({ button: 'right' }); await p.waitForTimeout(600); fm = await p.$eval('#ctx', (e) => e.innerText).catch(() => ''); await p.keyboard.press('Escape'); }
+  ok('S1 folder right-click has Rescan this folder, Rescan drive, Change folder, Problems', /Rescan this folder/.test(fm) && /Rescan drive/.test(fm) && /Change folder/.test(fm) && /Problems and scan log/.test(fm), fm);
+  ok('S4 no footer under the folder tree', !(await p.$('#rptop .rpbody + .rpft')));
+  await p.evaluate(() => { const r = document.querySelector('#tray .lrow[data-rel]'); if (r) { const b = r.getBoundingClientRect(); r.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: b.left + 40, clientY: b.top + 5 })); } });
+  await p.waitForTimeout(500); const sm = await p.$eval('#ctx', (e) => e.innerText).catch(() => ''); await p.keyboard.press('Escape');
+  ok('S2 song right-click has Rescan from scratch', /Rescan (this song|\d+ songs) from scratch/.test(sm), sm);
+  const sd = await p.evaluate(async () => { S.startList = [S.song]; ask('start'); await new Promise((r) => setTimeout(r, 800)); const d = document.getElementById('dialog'), o = document.getElementById('overlay');
+    const r = { shown: !!(o && getComputedStyle(o).display !== 'none' && d && d.offsetHeight > 50), txt: d && d.innerText.slice(0, 80) }; const c = d && d.querySelector('[data-a="cancel"]'); if (c) c.click(); S.startList = null; return r; });
+  ok('S3 the scan setup pop-up is visible', sd.shown, sd);
+  // ---- T. Tests tab (Andy 2026-12-16 16:30-17:00): make a run, its songs lead Learn with a lightbulb, the score is live
+  { await p.evaluate(() => { if (S.tab === 'learn') setTab('tests'); }); await p.click('#rphd [data-rp=tests]'); await wait(1200);
+    const mk = await p.$('#rptop [data-ts=next]'); if (mk) { await mk.click(); await wait(2000); }
+    const T = await p.evaluate(() => { const r = testRun(); return r && { n: r.rels.length, done: r.done.length, rels: r.rels, top: listRels().slice(0, r.rels.length - r.done.length) }; });
+    ok('T2 Make the next run lists songs with a score row', !!T && T.n > 0 && !!(await p.$('#rptop .tscore.big')), T);
+    await shot('t-tests');
+    if (T && T.n > T.done) {
+      const lib = await p.evaluate(() => ({ rows: document.querySelectorAll('#tray .lrow[data-rel]').length, note: (document.querySelector('#tray .empty') || {}).textContent || '', panel: document.querySelectorAll('#rptop .tsong').length }));
+      ok('T3 on Tests the run\'s songs are listed only in the panel (library empty)', lib.rows === 0 && /Tests panel/.test(lib.note) && lib.panel === T.n, lib);
+      await p.click('#rpgo'); await wait(2500); s = await st();
+      ok('T4 the lightbulb on Tests opens the TOP song of the Tests list in Learn', s.tab === 'learn' && s.song === T.rels[0], s);
+      { // Andy 20:44: moving the Groove rebuilds the grid in the background: saved, no reload, nothing left unsaved
+        const g = await p.evaluate(() => { window.__full = S.full; const t = +(dropTime() + 2 * barLen() * 60 / tempoNow()).toFixed(3); move111(t); return { t, busyAfterMove: !!S.autoT }; });
+        await wait(600); const mid = await p.evaluate(() => { const o = document.querySelector('#saveov'); return { busy: S.autoBusy, cover: !!o && /Rebuilding the grid/.test(o.textContent), bg: o && getComputedStyle(o).backgroundColor }; });
+        for (let i = 0; i < 30 && await p.evaluate(() => S.autoBusy || !!S.autoT); i++) await wait(300);
+        const v = await p.evaluate(() => ({ dirty: S.dirty, drop: (S.info.mark || {}).drop, sameAudio: S.full === window.__full, undo: S.gridUndo === S.song, moved: S.grooveMoved, cover: !!document.querySelector('#saveov') }));
+        ok('V1 moving the Groove rebuilds the grid in the background (saved, no reload, ⌘Z ready)', g.busyAfterMove && !v.dirty && Math.abs(v.drop - g.t) < 0.06 && v.sameAudio && v.undo && (!mid.busy || mid.cover) && !v.cover, { g, mid, v }); }
+      { // Andy 20:52: dragging the Groove shows the song as it would be from the held spot (audio stays under the pointer)
+        const st0 = await p.evaluate(() => { const cv = document.querySelector('#cv'), r = cv.getBoundingClientRect(), k = S.warp.findIndex((m) => m[0] === 0);
+          S.p0 = -4; S.span = 24; draw(); const x = r.left + beatToX(0, r.width), bl = barLen(), x2 = r.left + beatToX(3 * bl, r.width);
+          return { x, x2, y: r.top + 9, p0: S.p0, t2: secAt(3 * bl) }; });
+        await p.mouse.move(st0.x, st0.y); await p.mouse.down(); for (let i = 1; i <= 8; i++) { await p.mouse.move(st0.x + (st0.x2 - st0.x) * i / 8, st0.y); await wait(40); }
+        await wait(200); await shot('v2-drag-held');
+        const held = await p.evaluate((x2) => { const r = document.querySelector('#cv').getBoundingClientRect(); return { t: S.drag111 && S.drag111.t, beatAtHeld: S.drag111 ? beatAt(S.drag111.t) : null, underPointer: secAt(xToBeat(x2)), dirty: S.dirty }; }, st0.x2);
+        await p.mouse.up(); await wait(300); for (let i = 0; i < 30 && await p.evaluate(() => S.autoBusy || !!S.autoT); i++) await wait(300);
+        const after = await p.evaluate(() => ({ drop: (S.info.mark || {}).drop, dirty: S.dirty }));
+        ok('V2 dragging the Groove previews the song from the held spot, then keeps it on release', held.t != null && Math.abs(held.beatAtHeld) < 0.05 && Math.abs(held.underPointer - held.t) < 0.15 && Math.abs(after.drop - held.t) < 0.06 && !after.dirty, { st0, held, after }); }
+      const was = s.song; for (let i = 0; i < 40 && (await st()).song === was; i++) { await p.keyboard.press('Enter'); await wait(900); }
+      await wait(6000);
+      const T2 = await p.evaluate(() => { const r = testRun(null) || (S.tests.runs || [])[0]; return { done: r.done.length, panel: S.panel, txt: (document.querySelector('#rptop .trh') || {}).textContent || '' }; });
+      ok('T5 setting a run song counts it on the Tests panel', T2.done > T.done && T2.panel === 'tests', T2);
+      const fg = await p.evaluate(async () => { try { return await api('/api/song/feel-guess', { rel: S.song, drop: secAt(4 * barLen()) }); } catch (x) { return { err: x.message }; } });
+      ok('T8 a moved Groove gets its feel heard again from there', !!fg && !fg.err && 'feel' in fg && 'live' in fg, fg);
+      s = await st(); ok('T7 after setting a song Learn goes to the next song down the Tests list', s.song === T.rels[1], { song: s.song, want: T.rels[1] });
+      await shot('t-learn');
+      await p.click('#rphd [data-rp=home]'); await wait(1200);
+      const back = await p.evaluate(() => document.querySelectorAll('#tray .lrow[data-rel]').length);
+      ok('T6 Home shows the library again', back > 0, back); }
+  }
+  { await p.evaluate(() => { if (S.tab === 'learn') setTab('home'); }); await p.click('#rphd [data-rp=home]'); await wait(800);
+    const fh = await p.evaluate(() => { const f = document.getElementById('rpfold'); return { shown: !!f && !f.hidden && f.offsetWidth > 0, title: f && f.title, libH: document.getElementById('panes').offsetHeight }; });
+    ok('U1 Home header shows the set-folder icon, hover shows its path', fh.shown && /Library folder: \//.test(fh.title), fh);
+    await p.click('#rphd [data-rp=tests]'); await wait(800);
+    const th = await p.evaluate(() => ({ hid: document.getElementById('rpfold').hidden, libH: document.getElementById('panes').offsetHeight }));
+    await p.click('#rpgo'); await wait(2500);
+    const lh = await p.evaluate(() => ({ learn: S.tab === 'learn', libH: document.getElementById('panes').offsetHeight }));
+    await p.evaluate(() => { if (S.tab === 'learn') setTab('tests'); }); await p.click('#rphd [data-rp=export]'); await wait(800);
+    const xh = await p.evaluate(() => document.getElementById('panes').offsetHeight);
+    ok('U2 the bottom panel is Home\'s height on Tests, Export and while learning', th.hid && th.libH === fh.libH && lh.libH === fh.libH && xh === fh.libH, { home: fh.libH, tests: th.libH, learn: lh, exp: xh }); }
+  { const u3 = await p.evaluate(() => { const l = document.getElementById('lsearch'), c = document.getElementById('crumbs'), r = l && l.getBoundingClientRect();
+      return { inLeft: !!(l && l.closest('#tleft')), crumbsShown: !!(c && c.offsetWidth), w: r && Math.round(r.width), h: r && Math.round(r.height), x: r && Math.round(r.left) }; });
+    ok('U3 no folder path in the top bar; the search box sits top-left and larger', u3.inLeft && !u3.crumbsShown && u3.w >= 300 && u3.h >= 30 && u3.x < 40, u3);
+    await p.screenshot({ path: `${SHOTS}/u-topbar.png`, clip: { x: 0, y: 0, width: 1400, height: 44 } }); }
   ok('G3 no page errors', errs.length === 0, errs.slice(0, 5));
   await b.close();
   const bad = results.filter((r) => !r[1]).length;

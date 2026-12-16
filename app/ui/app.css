@@ -44,7 +44,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #libsize{position:absolute;left:50%;transform:translateX(-50%);color:var(--grey-350);white-space:nowrap;pointer-events:none;font-size:12px}#crumbs{position:relative;display:flex;align-items:center;gap:2px;padding:6px 10px;border-bottom:1px solid var(--line-panel);font-size:12px;flex-wrap:wrap}
 #crumbs button{border:0;background:transparent;color:var(--grey-350);padding:2px 4px;min-height:24px}
 #crumbs button:last-of-type{color:var(--grey-0)}
-#panes{display:flex;min-height:0;position:relative}.lbody.h-tags .lrow>:nth-child(11),.lbody.h-steps .lrow>:nth-child(10),.lbody.h-feel .lrow>:nth-child(9),.lbody.h-start .lrow>:nth-child(8),.lbody.h-bpm .lrow>:nth-child(7),.lbody.h-key .lrow>:nth-child(6){display:none}
+#panes{display:flex;min-height:0;position:relative}.lbody.h-chords .c-chords,.lbody.h-feel .c-feel,.lbody.h-drums .c-drums,.lbody.h-inst .c-inst,.lbody.h-vocals .c-vocals,.lbody.h-era .c-era{display:none}
 .vsplit{flex:0 0 6px;background:var(--grey-900);border-left:1px solid var(--line-panel)}  /* fixed panels: a plain divider, no dragging (Andy 14:44) */
 .hsplit{height:6px}
 .hsplit div{width:40px;height:3px;border-radius:var(--radius);background:var(--grey-600)}
@@ -380,7 +380,6 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 #songbar #histbtn{display:none}
 #songbar #barctr{font:600 12px/1 system-ui;padding:0 4px;background:none;min-width:0}  /* Andy 06:08 Dec 15: plain text like before, in the part colour */
 #songbar #barctr{font:400 14px/1 system-ui;padding:0 6px}  /* Andy 06:09 Dec 15: like the old "4 bars" readout */
-#dragctr{position:fixed;z-index:80;display:none;pointer-events:none;font:400 12px/1 system-ui;padding:3px 6px;border-radius:var(--radius);background:rgba(20,20,20,.88);white-space:nowrap}
 
 /* Andy 06:42 Dec 15: thinner bars/beats ruler */
 #ruler{height:15px}
@@ -825,3 +824,97 @@ body.shell #songbar .sbside.left{flex:1 1 0;min-width:0}
 body.shell #songbar .nm{flex:0 1 auto;min-width:0;max-width:100%}
 body.shell #songbar #sbmid{margin:0}
 body.shell #songbar.ubar>#tstat{flex:1 1 0;min-width:max-content}
+/* Andy 07:27 Dec 16: in Learn, volume, metronome, Play/Stop and the bar count look normal (not dimmed); key + tempo stay quiet unless asked */
+body.rails #songbar #sbmid > #lvvol,body.rails #songbar #sbmid > #lvmet,body.rails #songbar #sbmid > #trslot,body.rails #songbar #sbmid > #barctr{opacity:1}
+
+/* Andy 07:51 Dec 16: part name blocks fill their whole width (no dark 1 px gap); the shared part line sits on top */
+#wavewrap>#partsband .pt b{right:0}#partsband .pjoin{z-index:2;pointer-events:none}
+#wavewrap>#partsband{border-bottom:0}  /* Andy 07:56 Dec 16: no black edge under the section blocks */
+#wavewrap>#partsband .pt.picked b{box-shadow:inset 0 0 0 2px var(--grey-0);z-index:3}  /* Andy 08:10 Dec 16: the picked part's name block gets a 2 px white border all round, growing inward, above the join lines */
+/* Andy 08:06 Dec 16: part lines live only in the name strip, never down over the waves */
+#wavewrap>#partsband .pjoin{bottom:auto!important;height:18px}
+
+/* ---------- Tests tab (Andy 2026-12-16 16:30-17:00): the test run, its live score, earlier runs ---------- */
+#rpgo[hidden]{display:none}
+#rpgo.xp{width:auto;padding:0 10px;gap:6px;font-weight:600;font-size:var(--fs-body)}
+.trun{padding:4px 12px 10px;border-bottom:1px solid var(--line-row);display:flex;flex-direction:column;gap:8px;min-height:0}
+.trun.cur{flex:1 1 auto}
+.trh{display:flex;align-items:baseline;gap:8px}.trh b{font-size:var(--fs-title);color:var(--grey-0);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.trh .mut{font-size:var(--fs-body);font-variant-numeric:tabular-nums}
+.tbar{height:4px;background:var(--grey-700);border-radius:2px;overflow:hidden}.tbar i{display:block;height:100%;background:var(--ring-done)}
+.tscore{display:flex;gap:12px;flex-wrap:wrap;font-size:var(--fs-body);color:var(--text-quiet)}
+.tscore .tsc{display:inline-flex;align-items:baseline;gap:4px;white-space:nowrap}
+.tscore b{font-variant-numeric:tabular-nums}.tscore b.ok{color:var(--ring-done)}.tscore b.need{color:var(--needs)}.tscore b.mut{color:var(--grey-500)}
+.tscore small{color:var(--grey-500);font-size:var(--fs-label);font-variant-numeric:tabular-nums}
+.tscore.big{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.tscore.big .tsc{flex-direction:column;align-items:flex-start;gap:0;background:var(--grey-850);border-radius:var(--radius);padding:5px 8px;color:var(--grey-400);font-size:var(--fs-label);text-transform:uppercase;letter-spacing:.04em}
+.tscore.big .tsc b{font-size:16px;text-transform:none;letter-spacing:0}
+.tsongs{display:flex;flex-direction:column;overflow:auto;min-height:0;margin:0 -12px}
+.tsong{display:grid;grid-template-columns:18px 1fr;gap:6px;align-items:center;padding:3px 12px;font-size:var(--fs-body);color:var(--grey-200);cursor:pointer}
+.tsong:hover{background:var(--grey-750)}.tsong.cur{background:var(--grey-700);color:var(--grey-0)}
+.tsong i{font-style:normal;display:inline-flex;justify-content:center;color:var(--needs)}.tsong i svg{width:11px;height:12px}
+.tsong.done{color:var(--grey-500)}.tsong.done i{color:var(--ring-done)}
+.tsong span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tfoot{display:flex;justify-content:flex-end}
+.tpast{padding:8px 12px}.tph{font-size:var(--fs-label);text-transform:uppercase;letter-spacing:.06em;color:var(--grey-500);margin-bottom:4px}
+.trow{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:4px 0;border-bottom:1px solid var(--line-row);font-size:var(--fs-body)}
+.trow .nm{color:var(--grey-200)}.trow .mut{font-variant-numeric:tabular-nums}.trow .tscore{grid-column:1/-1;gap:10px}
+.tbulb{display:inline-flex;color:var(--needs)}.tbulb svg{width:11px;height:12px}
+
+/* Andy 20:09 Dec 16: Home's set-folder icon (grey, beside where the lightbulb sits) and the one-icon Set song */
+.rpico{width:32px;height:26px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line-box);border-radius:var(--radius);background:transparent;color:var(--grey-300);cursor:pointer}
+.rpico:hover{color:var(--grey-0);background:var(--grey-750)}.rpico[hidden]{display:none}
+.settag.ico{width:30px;padding:0;justify-content:center}
+
+/* chords on each part (Andy 19:34 Dec 16) */
+#wavewrap>#partsband .pt b .pch{font-weight:500;opacity:.8}
+#chordbox{position:fixed;z-index:60;display:none;width:320px;padding:10px;background:var(--grey-1,#2a2a2a);border:1px solid #000;border-radius:var(--radius);box-shadow:0 6px 18px rgba(0,0,0,.5);color:#eee;font:12px system-ui}
+#chordbox label{display:block;font-weight:600}
+#chordbox input{display:block;width:100%;box-sizing:border-box;margin:6px 0;padding:5px 7px;font:14px system-ui;background:#111;color:#fff;border:1px solid #555;border-radius:3px}
+#chordbox small{color:#aaa}
+/* Andy 20:15 Dec 16: no folder path in the top bar; the search box sits top-left, larger and easier to see */
+body.shell #tleft #crumbs{display:none}
+#tleft #lsearch{flex:0 1 380px;width:380px;max-width:100%;height:30px;padding:0 6px 0 10px;gap:8px;background:var(--grey-900);border:1px solid var(--grey-500);border-radius:6px;color:var(--grey-200)}
+#tleft #lsearch svg{width:14px;height:14px}
+#tleft #lsearch input{height:28px;font:14px system-ui;color:var(--grey-0)}
+#tleft #lsearch input::placeholder{color:var(--grey-400)}
+#tleft #lsearch:focus-within{border-color:var(--needs);box-shadow:0 0 0 2px color-mix(in srgb,var(--needs) 30%,transparent)}
+
+/* Andy 20:44 Dec 16: the grid is being rebuilt from a moved Groove (background, nothing else waits) */
+body.gridbusy #cv{cursor:progress}
+body.gridbusy #saveov{background:rgba(0,0,0,.88)}  /* Andy 20:50 Dec 16: black while the grid rebuilds */
+#gridwipe{position:absolute;inset:0;z-index:40;background:rgba(0,0,0,.88);pointer-events:none;animation:gridwipe .3s ease-out forwards}
+@keyframes gridwipe{from{clip-path:inset(0 0 0 0)}to{clip-path:inset(0 0 0 100%)}}
+@media (prefers-reduced-motion:reduce){#gridwipe{display:none}}
+
+/* the parts bar follows the picked stem (Andy 21:04 Dec 16) */
+#wavewrap>#partsband .sb{position:absolute;top:4px;height:16px;box-sizing:border-box;border:1px solid #111;border-radius:2px;color:#111;font:700 11px/14px system-ui;padding:0 3px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:context-menu;pointer-events:auto}
+#wavewrap>#partsband .sb.guess{opacity:.6}
+#wavewrap>#partsband .sb.mine{box-shadow:inset 0 -2px 0 #111}
+/* the stage icon (Andy 22:08-22:17 Dec 16): line icons, yellow = done, grey = not yet */
+.stg{display:inline-grid;place-items:center;width:24px;height:24px;padding:0;border:0;border-radius:var(--radius);background:transparent;cursor:pointer;color:var(--grey-500)}
+.stg:hover{background:var(--grey-700)}.stg.on{color:var(--lock,#ffd34d)}.stg.off{color:#6b6b6b}.stg.bad{color:var(--bad)}.stg.wait{cursor:default}
+/* the song bar's Set lock (Andy 22:08 Dec 16): yellow when set, grey open lock = click to set */
+.settag.lk{display:inline-grid;place-items:center;width:26px;padding:0;border-radius:var(--radius);background:transparent}
+.settag.lk.on{color:var(--lock)}.settag.lk.off{color:#6b6b6b;cursor:pointer}.settag.lk.off:hover{background:var(--grey-700);color:var(--grey-300)}
+body.rails .settag.lk.off{cursor:default}
+/* Learn: the selected song's score, top right (Andy 21:44-21:51 Dec 16) */
+.scsong{padding:12px 14px 10px}
+.scsong .schd{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#9a9a9a}
+.scsong .scname{font-size:15px;font-weight:700;color:#eee;margin:2px 0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scrow{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--line-row,#262626)}
+.scrow .scn{flex:0 0 22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;background:#3a3a3a;color:#999}
+.scrow.ok .scn{background:var(--ring-done);color:#111}.scrow.cur .scn{background:#ffa529;color:#111}
+.scrow .scl{flex:0 0 58px;font-size:13px;color:#bbb}.scrow.off .scl,.scrow.off .scn{opacity:.45}
+.scrow .scbx{flex:1;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:3px}
+.scb{display:inline-block;width:11px;height:11px;border-radius:2px;background:#3d3d3d}
+.scb.ok{background:var(--ring-done)}.scb.fix{background:#ffa529}.scb.todo{background:#3d3d3d}
+.scsong .sckey{display:flex;align-items:center;gap:5px;margin-top:8px;font-size:11px;color:#9a9a9a}.scsong .sckey .scb{margin-left:6px}
+.lanerow .rpct{min-width:96px}
+
+/* Library song list (thread "Make the library song list easier to read", Dec 16): stage headings, one Song column */
+.lrow.lgh{display:flex;align-items:center;gap:8px;min-height:30px!important;padding:0 10px;background:var(--grey-850);border-top:1px solid var(--line-panel);color:var(--grey-150);font-weight:600;cursor:pointer;position:sticky;top:22px;z-index:2}
+.lrow.lgh:hover{background:var(--grey-800)}.lgh .car{width:10px;color:var(--grey-400);font-size:10px}.lgh .ghc{color:var(--grey-350);font-weight:400}
+.lrow.lgh.need .ghn,.lrow.lgh.need .ghc{color:var(--needs)}
+.lrow .c-song b{font-weight:600;color:var(--grey-150)}.lrow .sart{color:var(--grey-350)}.lrow.cur .sart,.lrow.lsel .sart{color:var(--grey-200)}
+.lrow .kto{color:var(--grey-350);font-size:12px}.lrow .c-inst{font-size:12px;color:var(--grey-350)}.lrow .c-chords,.lrow .c-bpm{font-variant-numeric:tabular-nums}
+.lhead .sh2{cursor:pointer}.lhead .sh2:hover{color:var(--grey-200)}

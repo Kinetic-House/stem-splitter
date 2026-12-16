@@ -453,7 +453,9 @@ def straight_fit(y, sr, beats, t_drop, drm=None, tol=0.025):
     if len(pk) < 32:
         return 0.0, 0.0, 0.0
     on = pk * dt + 512 / sr
-    bpm0 = float(fp_mod().fit_tempo(beats))
+    b = np.asarray(beats, float)
+    b = b[b >= t_drop - 0.06] if int((b >= t_drop - 0.06).sum()) >= 8 else b  # Andy 07:34 Dec 16: the tempo from the Groove on
+    bpm0 = float(fp_mod().fit_tempo(b))
     if bpm0 <= 0:
         return 0.0, 0.0, 0.0
     k = 2 if bpm0 < 90 else 1  # felt half time: test the 16ths of the double
@@ -553,7 +555,7 @@ def live_markers(y, sr, beats, t_drop, bar, fixed_one=False, drm=None, win=0.06,
             nt = (i0 + int(np.argmax(seg))) * dt + 512 / sr
             if abs(nt - t) <= w:
                 times[k], hit[k] = nt, True
-    sm = smooth_beats(times, hit)
+    sm = np.r_[smooth_beats(times[:kd], hit[:kd]), smooth_beats(times[kd:], hit[kd:])]  # Andy 07:34 Dec 16: the intro's beats don't pull the Groove's
     out = []
     for k in range(len(rb)):
         if (k - kd) % bar and k not in (0, len(rb) - 1):
@@ -671,7 +673,8 @@ def warp_full(folder, drops_json=None, only=None, half=None, kick_bars=None, why
         ledger[p.name] = _sha(asd)
         _ledger_put(folder, p.name, ledger[p.name])
         back = fp.tool("read", asd)
-        tempo = fp.fit_tempo(beats)
+        _b = np.asarray(beats, float)
+        tempo = fp.fit_tempo(_b[_b >= t_drop - 0.06] if int((_b >= t_drop - 0.06).sum()) >= 8 else _b)  # from the Groove on
         print(f"{p.name}: 1.1.1 at {t_drop:.2f}s ({why}{'; ' + '; '.join(checks) if checks else ''}); "
               f"{len(back['markers'])} markers, first {back['markers'][0]}; tempo {tempo:.2f}; {note}")
         log[p.name] = {"song": p.name, "drop": t_drop, "why": why, "checks": checks, "markers": len(back["markers"]), "tempo": round(tempo, 2)}
@@ -788,7 +791,7 @@ def warp_stems(folder, only=None, drm_from="drop", vt_from="first", pickup="next
             bar = float(np.floor(b0 / 4) * 4)
             start = bar + 4 if (b0 - bar >= pickup_beats and (mark or {}).get("pickup", pickup) == "next") else bar
             m = mark or {}
-            it = m.get("intro_time")
+            it = None  # Andy 07:36 Dec 16: the Intro is just a part; clips start/end from sections, never from an Intro mark
             if m.get("intro") == "pickup":  # ADR 0083: an old-shape mark kept the Pickup in the Intro's slot
                 it = None
             # ADR 0083 rule 5: the Intro sits on its real first hit (any whole beat), not rounded to a bar
@@ -816,10 +819,8 @@ def warp_stems(folder, only=None, drm_from="drop", vt_from="first", pickup="next
                 pb = _part_beat(m, str(pf)[5:])
                 if pb is not None:
                     start = pb
-        # Andy's own Start/End markers from the track view win over the rules above (Live's clip markers)
         mm = mark or {}
-        if (mm.get("starts") or {}).get(typ) is not None:
-            start = float(mm["starts"][typ])
+        start = 0.0  # Andy 07:43 Dec 16: no per-stem start any more (racks take each section's region): every stem clip starts on the Groove; old from/starts/drums_from stay as data
         end = (mm.get("ends") or {}).get(typ, (mm.get("ends") or {}).get("ful"))
         end = float(end) if end is not None else float(bs[-1])
         fp.write_one(stem, mk, "Beats" if drums else "ComplexPro", start, max(end, start + 1), clip=clip_for(typ, base) if clip_for else None,

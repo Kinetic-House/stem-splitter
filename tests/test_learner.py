@@ -73,7 +73,10 @@ def test_padlock_is_confirm(tmp_path, monkeypatch):
     E.set_lock(rel, True)
     m = E.mark_of(s)
     assert m["locked"] and m["confirmed"]
-    assert rel in E.answer_key()  # a closed padlock is one of his answers
+    # Andy 22:04 Dec 16: the padlock only sets the song; it trains the app once its lightbulb is on
+    assert rel in E.answer_key(all_songs=True) and rel not in E.answer_key()
+    E.set_train(rel, True)
+    assert rel in E.answer_key() and E.mark_of(s)["train"] is True
     E.set_lock(rel, False)
     m = E.mark_of(s)
     assert not m["locked"] and not m["confirmed"]  # open = not confirmed until Confirm again

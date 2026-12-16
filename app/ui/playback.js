@@ -1,6 +1,6 @@
 'use strict';
 // ---------- playback (original audio; the grid follows the warp map) ----------
-let src = null, rafId = 0;
+let src = null, rafId = 0, mixSrcs = [];
 function selBeat() {
   if (S.sel.startsWith('w')) return S.warp[+S.sel.slice(1)][0];
   if (S.sel === 'cursor' || S.sel === 'ruler') return S.cursor;
@@ -20,17 +20,24 @@ function play(tag, at, loopSecs, pre) {  // pre: seconds of silence first (a cou
   const lr = loopRange(), sr = S.selRange && S.selRange[1] > S.selRange[0] ? S.selRange : null;
   const L = loopSecs ? loopSecs : S.sel === 'fill' && m.fill ? [m.fill[0], m.fill[1]] : sr ? [secAt(sr[0]), secAt(sr[1])] : null; // Andy 2026-12-12 06:10: playback loops only over a highlighted region (the loop button sets the clip's loop in Live)
   // Andy 07:21 Dec 16: play warped, like Live: one steady tempo, each stretch between warp markers sped up or slowed to fit
-  let pts = wpPts(), w = pts ? wpGet(a, pts) : null; const tok = ++playTok;
-  if (w && !w.ready && pre > 0) { pts = null; w = null; }  // a count-in (drum take) can't wait: the original plays this time
-  if (w && !w.ready) { // the warped copy is still being made (a second or so): play when it's ready, unless something else played or stopped
-    S.playWait = tok; w.p.then(() => { if (S.playWait === tok && playTok === tok) { S.playWait = null; play(tag, at, loopSecs, pre); } }); return; }
+  // up front (Andy 21:31): the other stems play along at 50%, warped the same way
+  const mixAs = tag === S.clip && tag !== 'ful' && typeof mixFront === 'function' && mixFront()
+    ? (S.info.stems || []).map((st) => st.tag !== tag && st.tag !== 'fill' && !st.silent && S.stemAudio[st.tag]).filter((b) => b && b.ab) : [];
+  let pts = wpPts(), w = pts ? wpGet(a, pts) : null, mw = pts ? mixAs.map((b) => wpGet(b, pts)) : []; const tok = ++playTok;
+  const allReady = () => (!w || w.ready) && mw.every((x) => x.ready);
+  if (pts && !allReady() && pre > 0) { pts = null; w = null; mw = []; }  // a count-in (drum take) can't wait: the original plays this time
+  if (pts && !allReady()) { // the warped copies are still being made (a second or so): play when ready, unless something else played or stopped
+    S.playWait = tok; Promise.all([w.p, ...mw.map((x) => x.p)]).then(() => { if (S.playWait === tok && playTok === tok) { S.playWait = null; play(tag, at, loopSecs, pre); } }); return; }
   const tl = w && w.tl && w.ab ? w.tl : null;
   // u = seconds of what's playing: the warped copy's own time, or the original's when it plays as it is
   S.pm = tl ? { u: tl.u, beat: tl.beat, ub: tl.uOfBeat, sig: w.sig } : { u: (x) => x, beat: (u) => beatAt(u), ub: (b) => secAt(b), sig: pts ? w.sig : null };
   const u0 = S.pm.u(t0), LU = L ? [S.pm.u(L[0]), S.pm.u(L[1])] : null;
   actx.resume(); src = actx.createBufferSource(); src.buffer = tl ? w.ab : a.ab; src.connect(outNode());
   if (LU) { src.loop = true; src.loopStart = LU[0]; src.loopEnd = LU[1]; }
-  const c0 = actx.currentTime + (pre > 0 ? pre : 0); src.start(c0, Math.max(0, u0)); S.playing = true; S.playT0 = t0; S.playU0 = u0; S.playC0 = c0; S.playL = L; S.playLU = LU; S.playTag = tag; S.playLoopArg = loopSecs;  /* the drum take reads exact times off these */ { const pb = document.getElementById('playbtn'); if (pb) pb.classList.add('on'); }
+  const c0 = actx.currentTime + (pre > 0 ? pre : 0); src.start(c0, Math.max(0, u0));
+  if (mixAs.length) { const g = actx.createGain(); g.gain.value = 0.5; g.connect(outNode());
+    mixAs.forEach((b, i) => { const o = actx.createBufferSource(); o.buffer = tl && mw[i] && mw[i].ab ? mw[i].ab : b.ab; o.connect(g); if (LU) { o.loop = true; o.loopStart = LU[0]; o.loopEnd = LU[1]; } o.start(c0, Math.max(0, u0)); mixSrcs.push(o); }); }
+  S.playing = true; S.playT0 = t0; S.playU0 = u0; S.playC0 = c0; S.playL = L; S.playLU = LU; S.playTag = tag; S.playLoopArg = loopSecs;  /* the drum take reads exact times off these */ { const pb = document.getElementById('playbtn'); if (pb) pb.classList.add('on'); }
   S.followPaused = false; // Play turns Follow back on after a manual scroll (Live)
   const tick = () => { if (!S.playing) return; let u = u0 + actx.currentTime - c0; if (LU && u >= LU[1]) u = LU[0] + ((u - LU[0]) % (LU[1] - LU[0])); S.playBeat = S.pm.beat(u);
     if (followOn() && !S.followPaused && !ptrDown && !creep) { const pb = S.playBeat; // ADR 0079 item 5: turn one page at the right edge, jump if off screen
@@ -326,7 +333,7 @@ $('#clickmenu').onclick = (e) => { e.stopPropagation(); const o = $('#clickpop')
 addEventListener('pointerdown', (e) => { if (!e.target.closest('#clickpop,#clickmenu')) { $('#clickpop').classList.remove('open'); $('#clickmenu').setAttribute('aria-expanded', 'false'); } });
 $('#clickvol').oninput = (e) => { S.clickVol = +e.target.value; localStorage.setItem('stemapp.clickVol', String(S.clickVol)); };
 showClick();
-function stop() { S.playWait = null; if (S.playing && S.playBeat != null) S.lastPlayed = S.playBeat;  /* Andy 01:27 Dec 15: the bar readout stays where the song last played */ stopClicks(); if (src) { try { src.stop(); } catch (x) {} src = null; } S.playing = false; S.solo = null; cancelAnimationFrame(rafId); { const pb = document.getElementById('playbtn'); if (pb) pb.classList.remove('on'); } }
+function stop() { S.playWait = null; if (S.playing && S.playBeat != null) S.lastPlayed = S.playBeat;  /* Andy 01:27 Dec 15: the bar readout stays where the song last played */ stopClicks(); if (src) { try { src.stop(); } catch (x) {} src = null; } mixSrcs.forEach((o) => { try { o.stop(); } catch (x) {} }); mixSrcs = []; S.playing = false; S.solo = null; cancelAnimationFrame(rafId); { const pb = document.getElementById('playbtn'); if (pb) pb.classList.remove('on'); } }
 const TR_A = $('#trA'), TR_B = $('#trB');
 $('#playbtn').onclick = () => play(); // Live: Play restarts from the play point; Stop stops
 $('#stopbtn').onclick = () => stop();

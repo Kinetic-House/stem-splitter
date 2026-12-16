@@ -21,8 +21,8 @@
 // - The waveform is always the bottom of the window; picking a song in the list opens it there in every mode.
 // S.tab is still the mode ('home' | 'export' | 'learn'); S.panel is which half of the toggle is showing.
 const TABS = [['home', 'Home'], ['learn', 'Learn'], ['export', 'Export']];
-S.panel = localStorage.getItem('stemapp.panel') === 'export' ? 'export' : 'home';
-S.tab = ['home', 'learn', 'export'].includes(localStorage.getItem('stemapp.tab')) ? localStorage.getItem('stemapp.tab') : 'home';  // Andy v21: the app opens on Home; the lightbulb starts Learn
+S.panel = ['export', 'tests'].includes(localStorage.getItem('stemapp.panel')) ? localStorage.getItem('stemapp.panel') : 'home';  // Andy 16:33 Dec 16: Home | Tests | Export
+S.tab = ['home', 'tests', 'learn', 'export'].includes(localStorage.getItem('stemapp.tab')) ? localStorage.getItem('stemapp.tab') : 'home';  // Andy v21: the app opens on Home; the lightbulb starts Learn
 S.batch = (() => { try { return JSON.parse(localStorage.getItem('stemapp.batch') || '[]'); } catch (x) { return []; } })();
 S.batchAll = localStorage.getItem('stemapp.batchAll') === '1';
 const homeRel = () => ((S.watch || {}).home || '');
@@ -39,6 +39,7 @@ const ICON = {
   play: '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5v11l9.5-5.5z" fill="currentColor"/></svg>',
   stop: '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="2.5" y="2.5" width="9" height="9" fill="currentColor"/></svg>',
   bulb: '<svg width="16" height="18" viewBox="0 0 16 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.2 12.2C3.4 11 2.3 9.1 2.3 7a5.7 5.7 0 0 1 11.4 0c0 2.1-1.1 4-2.9 5.2V14H5.2z"/><path d="M5.6 16.6h4.8"/></svg>',
+  fold: '<svg width="17" height="15" viewBox="0 0 17 15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 2.5h4.6l1.6 1.8h7.8v8.7H1.5z"/><path d="M1.5 6h14"/></svg>',
   exp: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 10V1.8M4.8 5 8 1.8 11.2 5"/><path d="M2.5 9v4.7h11V9"/></svg>',
   eye: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M1 8s2.5-5 7-5 7 5 7 5-2.5 5-7 5-7-5-7-5z"/><circle cx="8" cy="8" r="2.2"/></svg>',
 };
@@ -54,8 +55,8 @@ function shellInit() {
   // the frame: [top bar + list + waveform] | right panel (Andy v21)
   const frame = document.createElement('div'); frame.id = 'frame'; const lcol = document.createElement('div'); lcol.id = 'lcol';
   main.parentElement.insertBefore(frame, main); lcol.append(tb, main);
-  const rp = document.createElement('aside'); rp.id = 'rpanel'; rp.setAttribute('aria-label', 'Home, Export and the song rack');
-  rp.innerHTML = `<div id="rphd"><span class="rptabs" role="tablist"><button data-rp="home" role="tab">Home</button><button data-rp="export" role="tab">Export</button></span><span style="flex:1"></span><button id="rpgo" class="go"></button></div><div id="rptop"></div><div id="rpbot"></div>`;
+  const rp = document.createElement('aside'); rp.id = 'rpanel'; rp.setAttribute('aria-label', 'Home, Tests, Export and the song rack');
+  rp.innerHTML = `<div id="rphd"><span class="rptabs" role="tablist"><button data-rp="home" role="tab">Home</button><button data-rp="tests" role="tab">Tests</button><button data-rp="export" role="tab">Export</button></span><span style="flex:1"></span><button id="rpfold" class="rpico" data-sh="pick" hidden></button><button id="rpgo" class="go"></button></div><div id="rptop"></div><div id="rpbot"></div>`;
   frame.append(lcol, rp);
   if (typeof applySizes === 'function') requestAnimationFrame(applySizes);  // Andy 06:37 Dec 16: the lower panel fits the rack's 2 rows (needs the panel's width)
   // the path heads the song list (it was moved into the left panel)
@@ -79,6 +80,7 @@ function shellInit() {
   wrapHooks();
   if (S.tab !== 'learn') S.tab = S.panel;
   setTab(S.tab, true);
+  if (typeof testsInit === 'function') testsInit();
 }
 function rpFit() { const lib = $('#lib'), tb = $('#topbar'), hd = $('#rphd'), top = $('#rptop'); if (!lib || !tb || !hd || !top) return;
   hd.style.height = tb.offsetHeight + 'px'; top.style.height = Math.max(120, lib.offsetHeight) + 'px'; if (typeof rkFit === 'function') rkFit(); }
@@ -215,10 +217,19 @@ function rpRender(force) {
   const rp = $('#rpanel'); if (!rp) return; const run = S.job && S.job.running, learn = S.tab === 'learn';
   for (const b of rp.querySelectorAll('[data-rp]')) { const on = b.dataset.rp === S.panel; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
   const go = $('#rpgo');
-  // Andy 2026-12-16 05:24: the corner is always the Learn bulb (export only from the Export panel's own button)
-  go.innerHTML = ICON.bulb; go.dataset.sh = learn ? 'learnoff' : 'learn'; go.classList.toggle('lit', learn); go.disabled = false; go.setAttribute('aria-pressed', String(learn));
-  go.title = learn ? 'Learning: click to stop (Esc)' : 'Learn: the app asks about the songs it isn\'t sure of, one question at a time'; go.setAttribute('aria-label', learn ? 'Stop learning' : 'Learn');
-  const top = $('#rptop'), body = S.panel === 'home' ? homeHtml() : exportHtml();
+  // Andy 16:59 Dec 16: the corner button follows the tab: the lightbulb on Tests (lit while learning), Export on
+  // Export, none on Home
+  const xp = !learn && S.panel === 'export', bulb = learn || S.panel === 'tests';
+  // Andy 20:09 Dec 16: Home's header has a set-folder icon on the right; hovering shows the folder's path
+  const fd = $('#rpfold'); if (fd) { fd.hidden = learn || S.panel !== 'home'; const w = S.watch || {}, root = S.rootName || '', path = w.home ? root.replace(/\/$/, '') + '/' + w.home : root;
+    if (!fd.innerHTML) fd.innerHTML = ICON.fold; fd.title = `Library folder: ${path || 'not set'} · click to change`; fd.setAttribute('aria-label', 'Set the library folder'); }
+  go.hidden = !xp && !bulb; go.classList.toggle('lit', learn);
+  // Andy 20:09 Dec 16: on Export the button is an export icon, the same place and style as the lightbulb
+  if (xp) { const n = batchGoing().length, busy = S.rkBusy, lab = busy ? 'Exporting…' : `Export ${n} rack${n === 1 ? '' : 's'}`; go.innerHTML = ICON.exp; go.dataset.sh = 'export'; go.disabled = !!(run || !n || busy);
+    go.removeAttribute('aria-pressed'); go.title = `${lab}: writes each song's rack (.adg) into the export folder`; go.setAttribute('aria-label', lab); }
+  else { go.innerHTML = ICON.bulb; go.dataset.sh = learn ? 'learnoff' : 'learn'; go.disabled = false; go.setAttribute('aria-pressed', String(learn));
+    go.title = learn ? 'Learning: click to stop (Esc)' : testRun() ? `Learn: start ${testRun().name} (its songs first, one question at a time)` : 'Learn: the app asks about the songs it isn\'t sure of, one question at a time'; go.setAttribute('aria-label', learn ? 'Stop learning' : 'Learn'); }
+  const top = $('#rptop'), body = learn ? songScoreHtml() + (S.panel === 'tests' ? testsHtml() : '') : S.panel === 'home' ? homeHtml() : S.panel === 'tests' ? testsHtml() : exportHtml();
   if (!force && top.dataset.h === body) return; if (top.contains(document.activeElement) && document.activeElement.matches('input')) return;  // not while he types a setting
   top.dataset.h = body; top.innerHTML = body;
 }
@@ -240,21 +251,19 @@ function stepBar3([n, sc, le, ex]) { const seg = (v, t) => `<i class="${n && v >
 function homeHtml() {  // Andy v21: the folder tree with song counts and how many are set; problems behind their count
   if (typeof folderStats === 'function') folderStats();
   const home = homeRel(), cur = S.folder || '', homeName = home ? home.split('/').pop() : (S.rootName || '').split('/').pop() || 'Music Stems';
-  const kidsOf = (rel) => (S.tree || []).filter((f) => f.rel !== rel && (rel ? f.rel.startsWith(rel + '/') : f.rel) && !f.rel.slice(rel ? rel.length + 1 : 0).includes('/'));
+  const kidsOf = (rel) => (S.tree || []).filter((f) => f.rel !== rel && (rel ? f.rel.startsWith(rel + '/') : f.rel) && !f.rel.slice(rel ? rel.length + 1 : 0).includes('/') && !isTestFolder(f.name));  // test folders show only on Tests (Andy 16:34 Dec 16)
   const open = (rel) => rel === home || cur === rel || cur.startsWith(rel + '/');
   const row = (rel, name, d) => { const b = folderBars(rel), kids = kidsOf(rel), o = open(rel) && kids.length;
     return `<button class="rptr ${rel === cur ? 'cur' : ''}" data-open="${esc(rel)}" style="padding-left:${10 + d * 14}px" title="Open ${esc(name)}"><i>${kids.length ? (o ? '▾' : '▸') : ''}</i><span class="nm">${esc(name)}</span><span class="n">${b[0].toLocaleString()}</span><span class="st ${b[2] ? 'ok' : ''}">${b[2] ? b[2].toLocaleString() + ' set' : ''}</span></button>`
       + (o ? kids.map((k) => row(k.rel, k.name, d + 1)).join('') : ''); };
   // problems, grouped by what's wrong, one fix per group (Andy 17:01)
   const g = { failed: [], damaged: [], nobeat: [] }; for (const d of S.lib || []) { const x = trayOf(d.rel), s = songState(x); if (g[s]) g[s].push(d.rel); }
-  const run = S.job && S.job.running, N = g.failed.length + g.damaged.length + g.nobeat.length, n = startRels().length;
+  const run = S.job && S.job.running, N = g.failed.length + g.damaged.length + g.nobeat.length;
   const grp = (k, title, btn) => !g[k].length ? '' : `<div class="pgrp"><div class="pgh"><b>${title} · ${g[k].length}</b>${btn}</div>${g[k].slice(0, 8).map((r) => `<div class="pgs" data-brel="${esc(r)}" title="Double-click: open in Learn">${esc(shortName(r))}</div>`).join('')}${g[k].length > 8 ? `<div class="pgs mut">+${g[k].length - 8} more</div>` : ''}</div>`;
   const probs = `<div class="rpsub"><button class="tlink" data-sh="probs">‹ Folders</button><span style="flex:1"></span><button class="tlink" data-sh="log" title="What the last scan or export did, line by line">Scan log</button></div>${N ? grp('failed', 'Scan crashed', `<button class="tb" data-sh="retry" ${run ? 'disabled' : ''} title="Scan these songs again">Scan again</button>`)
     + grp('damaged', 'Damaged file', `<span><button class="tb" data-sh="reveal" title="Show the first one in Finder">Show in Finder</button> <button class="tb" data-sh="damaged" title="Damaged files to replace">List</button></span>`)
     + grp('nobeat', 'No steady beat', `<button class="tb" data-sh="nobeat" title="Open the first one in Learn to check it">Check in Learn</button>`) : '<div class="hnote">No problems here.</div>'}`;
-  const scan = run ? '<button class="tb" data-sh="pause" title="Pause the scan; Carry on scan picks it up later">Pause scan</button>' : n ? `<button class="tb amber" data-sh="scan" title="Asks a few setup questions, then listens to every waiting song here">Scan ${n.toLocaleString()} new</button>` : '';
-  return `<div class="rpbody">${S.showProb ? probs : row(home, homeName, 0)}</div>
-    <div class="rpft">${scan}<span style="flex:1"></span>${N ? `<button class="rpprob" data-sh="probs" title="Songs that failed, damaged files, songs with no steady beat">${N} problem${N === 1 ? '' : 's'}</button>` : ''}${rpMore([['pick', 'Change folder…', 'Pick the folder the app watches, with the Mac\'s folder picker'], ['rescan', 'Rescan drive', 'Look for new or renamed folders and songs on the drive'], ['probs', S.showProb ? 'Back to folders' : 'Problems and scan log', 'Songs that failed, damaged files, songs with no steady beat']], 'sh')}</div>`;
+  return `<div class="rpbody">${S.showProb ? probs : row(home, homeName, 0)}</div>`;
 }
 
 // ---------- Export: the batch ----------
@@ -287,7 +296,7 @@ function exportHtml() {  // Andy v21: the drop zone tray, Settings ▾, Export N
     <div class="rsr"><span>Live tags</span>${seg('rackTags', ['On', 'Off'])}</div>
     <div class="rsr"><span title="When a pad's part isn't in a song">Missing part</span>${seg('rackMissing', ['Empty', 'Next', 'Hide'])}</div></div>` : '';
   return `<div class="rpbody">${tray}${set}</div>
-    <div class="rpft"><button class="tlink" data-sh="xset" aria-expanded="${!!S.rpSetOpen}">Settings ${S.rpSetOpen ? '▴' : '▾'}</button>${b.length ? '<button class="tlink" data-sh="clear">Empty the tray</button>' : ''}<span style="flex:1"></span><button class="tb go" data-sh="export" ${run || !go || S.rkBusy ? 'disabled' : ''} title="Writes each song's rack (.adg) into the export folder">${S.rkBusy ? 'Exporting…' : `Export ${go} rack${go === 1 ? '' : 's'}`}</button></div>`;
+    <div class="rpft"><button class="tlink" data-sh="xset" aria-expanded="${!!S.rpSetOpen}">Settings ${S.rpSetOpen ? '▴' : '▾'}</button>${b.length ? '<button class="tlink" data-sh="clear">Empty the tray</button>' : ''}</div>`;  /* the Export button is the panel's corner button now (Andy 16:59 Dec 16) */
 }
 function rpChange(e) { const t = e.target; if (!t.dataset || !t.dataset.xs) return; const k = t.dataset.xs, v = t.value.trim(); if (!S.rkExp) S.rkExp = {}; S.rkExp[k] = v;
   api('/api/settings', { [k]: v }).catch((x) => toast(x.message, 4000)); S.namesKey = null; batchNames(); }
@@ -299,7 +308,8 @@ function scoresHtml() { return '<div class="cols1"><div class="col"><div class="
 async function panelClick(e) {
   const op = e.target.closest('[data-open]'); if (op) return openFolder(op.dataset.open);
   const pf = e.target.closest('[data-pref]'); if (pf) { S.prefSec = pf.dataset.pref; localStorage.setItem('prefSec', pf.dataset.pref); if (!S.settingsOpen) COG.onclick(); else if (typeof showPrefSec === 'function') showPrefSec(); return; }
-  const rpb = e.target.closest('[data-rp]'); if (rpb) { if (S.tab === 'learn' && rpb.dataset.rp === 'home') return; return setTab(rpb.dataset.rp); }
+  const rpb = e.target.closest('[data-rp]'); if (rpb) { if (S.tab === 'learn' && rpb.dataset.rp === S.panel) return; return setTab(rpb.dataset.rp); }
+  if (S.panel === 'tests' && typeof testsClick === 'function' && await testsClick(e)) return;
   const xv = e.target.closest('[data-xsv]'); if (xv) { const [k, v] = xv.dataset.xsv.split(':'); if (!S.rkExp) S.rkExp = {}; S.rkExp[k] = v; api('/api/settings', { [k]: v }).catch((x) => toast(x.message, 4000)); return shellRender(true); }
   const rm = e.target.closest('[data-xrm]'); if (rm) { S.batch = S.batch.filter((r) => r !== rm.dataset.xrm); saveBatch(); return shellRender(true); }
   const br = e.target.closest('.xbrow[data-brel]'); if (br && !e.target.closest('button')) { setLibSel(br.dataset.brel); openSong(br.dataset.brel); return shellRender(true); }
@@ -312,8 +322,8 @@ async function shAct(k) {
   if (k === 'stop') { pvStop(); return shellRender(true); }
   if (k === 'scan') { if (A.inTray) { A.inTray = false; return setDrop(null); } S.startList = startRels(); S.drop = null; return ask('start'); }
   if (k === 'pause') { try { const r = await api('/api/job/stop', {}); if (!r.ok) toast(r.why || 'Nothing to stop.', 4000); } catch (x) { toast(x.message, 4000); } return refreshTray(); }
-  if (k === 'scores') { S.scores = !S.scores; S.lhist = S.scores; if (S.scores && !S.tuning && typeof loadTuning === 'function') loadTuning(); procRender(true); return shellRender(true); }
-  if (k === 'learn') return setTab('learn');
+  if (k === 'scores') { S.scores = !S.scores; S.lhist = S.scores; if (S.scores) S.laneScores = null; if (S.scores && !S.tuning && typeof loadTuning === 'function') loadTuning(); procRender(true); return shellRender(true); }
+  if (k === 'learn') return S.panel === 'tests' && typeof testsLearn === 'function' ? testsLearn() : setTab('learn');
   if (k === 'learnoff') { if (typeof railsLeave === 'function' && typeof railsOn === 'function' && railsOn()) railsLeave(); return setTab(S.panel); }
   if (k === 'probs') { S.showProb = !S.showProb; return shellRender(true); }
   if (k === 'xset') { S.rpSetOpen = !S.rpSetOpen; return shellRender(true); }
@@ -356,7 +366,7 @@ function bubbleHtml(h) {  // the strip's parts, laid out as the box: question, c
   return `<div class="bq">${q ? q.innerHTML : ''}${fix ? `<div class="bfix">${fix.innerHTML}</div>` : ''}</div>${ch ? `<div class="bch">${ch.innerHTML}</div>` : ''}<div class="bf">${go ? go.innerHTML : ''}</div>`;
 }
 function bubbleBeat() { if (typeof rlQ !== 'function') return null; const q = rlQ(); if (!q) return null;
-  if (q.k === 'play' || q.k === 'drums' || q.k === 'done' || q.kind === 'none') return null;  // the play line shows where these are
+  if (q.k === 'play' || q.k === 'drums' || q.k === 'done' || q.k === 'wait' || q.kind === 'none') return null;  // the play line shows where these are
   if (q.b != null) return q.b; if (q.k === 'intro' && typeof introBeat === 'function') { const ib = introBeat(); return ib != null ? ib : 0; }
   return 0; }  // Groove, tempo and key: at the Groove
 // Andy 23:08 (thread "Simplify the Learn question box"): the box always sits top right of the waveform; it moves to the
@@ -373,7 +383,7 @@ function bubblePlace() {
   const lit = el.dataset.h === DONE_H ? null : bubbleLit();  // Andy 23:47: no dark overlay; only the flash below
   // Andy 23:44: on each new question the thing it asks about flashes 3 times: the line (The One, Intro, a part's start,
   // a warp flag) or the whole region (a fill)
-  const q = typeof rlQ === 'function' ? rlQ() : null, reg = q && q.kind === 'fill' && typeof rlFillNear === 'function' ? rlFillNear(q.b, 2 * barLen()) : null;
+  const q = typeof rlQ === 'function' ? rlQ() : null, reg = q && q.kind === 'fill' && typeof rlFillNear === 'function' ? rlFillNear(q.b, 2 * barLen()) : q && q.k === 'lane' ? { start: q.b, end: q.b1 } : null;
   let f = document.getElementById('rlflash'); if (!f) { f = document.createElement('div'); f.id = 'rlflash'; ww.append(f); }
   if (!lit || (!reg && !seen)) { f.style.display = 'none'; f.dataset.k = ''; return; }
   const a = reg ? Math.max(off, px(reg.start)) : x - 1.5, z = reg ? Math.min(off + W, px(reg.end)) : x + 1.5;
@@ -387,3 +397,51 @@ whenReady(shellInit);
 function scoresClose() { if (!S.scores) return; S.scores = false; S.lhist = false; procRender(true); shellRender(true); }
 addEventListener('keydown', (e) => { if (e.key !== 'Escape' || !S.scores || e.metaKey || e.ctrlKey || e.altKey || e.target.matches('input,select,textarea')) return;
   if (document.querySelector('#rlskipm') || ($('#ctx') && $('#ctx').style.display === 'block')) return; e.preventDefault(); e.stopImmediatePropagation(); scoresClose(); }, true);
+
+// Andy 2026-12-16 08:07: right-click a folder in the Home tree: Rescan this folder (from scratch, his set and answered
+// songs kept, with an undo), Undo last rescan, Rescan drive (was in the ⋯ menu).
+document.addEventListener('contextmenu', async (e) => { const row = e.target.closest && e.target.closest('#rptop .rptr[data-open]'); if (!row) return; e.preventDefault(); e.stopPropagation();
+  const rel = row.dataset.open, run = S.job && S.job.running, nP = probCount();
+  // Andy 08:15: the footer under the folder tree is gone; its buttons live here (Scan N new, Pause scan, problems, Change folder)
+  const tail = [null, ['Rescan drive', () => rescanDrive()], ['Change folder…', () => shAct('pick')], [`Problems and scan log${nP ? ` (${nP})` : ''}`, () => { S.showProb = true; shellRender(true); }]];
+  if (!rel) return showCtx((run ? [['Pause scan', () => shAct('pause')]] : []).concat(tail.slice(1)), e);
+  const name = row.querySelector('.nm') ? row.querySelector('.nm').textContent : rel; let plan = null;
+  try { plan = await api('/api/rescan/plan', { prefix: rel }); } catch (x) { return toast(x.message, 4000); }
+  const n = plan.redo.length + plan.new.length, last = plan.last && plan.last.stamp, items = [];
+  const nNew = rel === S.folder ? startRels().length : plan.new.length;  // the open folder counts like the old button (ticked songs, songs not listed yet)
+  if (run) items.push(['Pause scan', () => shAct('pause')]); else if (nNew) items.push([`Scan ${nNew.toLocaleString()} new…`, () => scanNew(rel)]);
+  items.push(run ? ['Rescan this folder (pause the scan first)', () => toast('Pause the scan first.', 2500)] : [n ? `Rescan this folder (${n.toLocaleString()} song${n === 1 ? '' : 's'})…` : 'Rescan this folder (nothing to rescan)', () => rescanFolder(rel, name, plan)]);
+  if (last) items.push([`Undo last rescan (${plan.last.n} song${plan.last.n === 1 ? '' : 's'})`, () => rescanUndo(last)]);
+  items.push(...tail);
+  showCtx(items, e); }, true);
+function probCount() { let n = 0; for (const d of S.lib || []) if (['failed', 'damaged', 'nobeat'].includes(songState(trayOf(d.rel)))) n++; return n; }
+async function scanNew(rel) { if (S.folder !== rel) await openFolder(rel); if (S.folder !== rel) return; S.rescanList = null; S.startList = startRels(); S.drop = null; ask('start'); }
+async function rescanFolder(rel, name, plan) { const n = plan.redo.length + plan.new.length; if (!n) return toast(plan.kept ? `Nothing to rescan: all ${plan.kept} songs here are set or answered by you.` : 'No scanned songs in this folder yet.', 4000);
+  if (!confirm(`Rescan "${name}" from scratch?\n\n${plan.redo.length} finished song${plan.redo.length === 1 ? '' : 's'}: grid, warp and the app's markers are done again.${plan.new.length ? `\n${plan.new.length} not scanned yet: scanned too.` : ''}\n${plan.kept ? `${plan.kept} song${plan.kept === 1 ? '' : 's'} you set or answered: kept as they are.` : ''}\n\nStems are reused (no splitting). Everything is backed up: right-click the folder > Undo last rescan.`)) return;
+  if (S.folder !== rel) await openFolder(rel); if (S.folder !== rel) return;  // unsaved changes: the leave pop-up asks first
+  S.rescanFolder = rel; S.startList = S.rescanList = plan.redo.concat(plan.new); S.rescanAll = false; S.drop = null; ask('start'); }
+async function rescanUndo(stamp) { if (!confirm('Put every song of the last rescan back as it was (grid, warp, markers)?')) return;
+  try { const r = await api('/api/rescan/undo', { stamp }); toast(`Put back ${r.n} song${r.n === 1 ? '' : 's'}.`, 4000); listChanged(); refreshTray(); if (S.song) openSong(S.song, true); } catch (x) { toast(x.message, 5000); } }
+async function rescanSongs(rels) { if (S.job && S.job.running) return toast('Pause the scan first.', 2500); rels = rels.filter((r) => { const x = trayOf(r); return !x || !['running', 'queued'].includes(x.st); }); if (!rels.length) return;
+  const set = rels.filter((r) => ((S.lib || []).find((d) => d.rel === r) || {}).locked).length, one = rels.length === 1 ? shortName(rels[0]) : `${rels.length} songs`;
+  if (!confirm(`Rescan ${one} from scratch?\n\nGrid, warp and markers are done again. Stems are reused (no splitting).${set ? `\n\n${set === rels.length && set === 1 ? 'This song is set' : `${set} of them are set`}: your markers on ${set === 1 ? 'it' : 'them'} are done again too (your answers stay saved for learning).` : ''}\n\nEverything is backed up: right-click the folder > Undo last rescan.`)) return;
+  if (railsOn && typeof railsOn === 'function' && railsOn() && rels.includes(S.song)) railsLeave();
+  const dirs = rels.map((r) => r.split('/').slice(0, -1)); let cd = dirs[0] || []; dirs.forEach((d) => { let i = 0; while (i < cd.length && cd[i] === d[i]) i++; cd = cd.slice(0, i); });
+  S.rescanFolder = cd.join('/');  // the songs' own folder: Start only runs inside one folder, without switching the library
+  S.startList = S.rescanList = rels; S.rescanAll = true; S.drop = null; ask('start'); }
+
+// ---------- Learn: the selected song's score, top right (Andy 21:44-21:51 Dec 16) ----------
+// One row per Learn step, one box per guess: green = the app was right, orange = he fixed it (hover says what moved),
+// grey = still to check. Lane fixes count as soon as the section is finished (drafts included).
+function scoreTop() { const rel = S.song; if (!rel || S.tab !== 'learn') return; clearTimeout(S.scoreT);
+  S.scoreT = setTimeout(() => api('/api/song/score', { rel }).then((r) => { S.scoreT = null; S.songScore = r; if (S.song === rel && S.tab === 'learn') rpRender(); }).catch(() => { S.scoreT = null; }), 250); }
+function songScoreHtml() { const rel = S.song; if (!rel) return '<div class="scsong"><div class="trsub">Pick a song to see its score.</div></div>';
+  const r = S.songScore && S.songScore.rel === rel ? S.songScore : null; if (!r && !S.scoreT) scoreTop();
+  const nm = rel.split('/').pop().replace(/\.[^.]+$/, '').replace(/^\S+_\S+\s+/, '').replace(/\s*\((ful|drm|ton|vox)\)$/, '');
+  let h = `<div class="scsong"><div class="schd">This song</div><div class="scname" title="${esc(rel)}">${esc(nm)}</div>`;
+  if (!r) return h + '<div class="trsub">Loading…</div></div>';
+  const order = typeof TORDER !== 'undefined' ? TORDER : [0, 2, 1, 4, 5];
+  order.forEach((i, n) => { const st = r.steps.find((x) => x.step === i); if (!st) return; const cur = S.tstep === i, cls = st.done ? 'ok' : cur ? 'cur' : st.none ? 'off' : '';
+    const bx = st.none ? '<span class="trsub">no stem</span>' : st.boxes.map((b) => `<i class="scb ${b.s}" title="${esc(b.tip)}"></i>`).join('');
+    h += `<div class="scrow ${cls}"><span class="scn">${n + 1}</span><span class="scl">${esc(st.name)}</span><span class="scbx">${bx}</span></div>`; });
+  return h + '<div class="sckey"><i class="scb ok"></i>Scan was right <i class="scb fix"></i>you fixed <i class="scb todo"></i>to check</div></div>'; }
