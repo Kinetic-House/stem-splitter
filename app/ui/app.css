@@ -651,3 +651,35 @@ body.shell #tleft #crumbs{border:0;background:none;box-shadow:none;padding:0 4px
 #tray .lbody{scroll-padding-top:24px}
 #tright #moretools{min-width:30px;min-height:26px;padding:0 8px}
 #tlev .tdiv{width:1px;height:18px;background:var(--grey-650);margin:0 2px}
+
+/* Polish pass (Andy 2026-12-16 "unify, hierarchy, balance padding"). Pulls the frame back onto DESIGN.md:
+   one bar height, one 12 px left edge, text 10/12/14, one bold (600), spacing 4/8/12, 1 px panel lines. */
+/* one bar: Learn's song bar matches Home/Export's (46 px tall, 12 px sides) */
+body.shell #songbar{height:46px;padding:0 12px;gap:8px}
+.ubar{gap:8px}
+/* one left edge: the path lines up with the bars and panels below at 12 px */
+#tleft{left:8px}
+/* panels meet on one 1 px line (the list/bottom gap was 3 px) */
+body.shell .hsplit{display:none}
+/* column heads read as labels, like the panel heads: 10 px caps */
+.lhead{font-size:var(--fs-label);font-weight:600;letter-spacing:.06em}
+/* three text sizes only: the 11 and 13 px left over go to 12 */
+.ttab{font-size:var(--fs-body)}
+.hnote{font-size:var(--fs-body);color:var(--grey-500)}
+.xname,.xbrow .fn{font-size:var(--fs-body)}
+.xlink{font-size:var(--fs-body)}
+#rlhint.bubble .bfix{font-size:var(--fs-body)}
+#wavewrap>#partsband .pt b{font-size:var(--fs-body);font-weight:600}
+/* one bold */
+#rlhint .bq{font-weight:600}
+/* list rows in the bottom panels share one height (Home folders, settings, Export batch) */
+.hfrow,.hset,.xbrow{padding:8px 0}
+.hwatch{padding-bottom:4px}.hnote{margin:0 0 12px}
+/* floating things share one corner: bubble, menus, pop-ups 6 px; controls keep 3 px */
+#wavewrap>#rlhint.bubble,#ldone{border-radius:6px;padding:12px}
+#rlhint.bubble .bch{gap:4px}#rlhint.bubble .rlchip{padding:4px 8px}
+.tb{padding:0 8px}
+/* nothing open: the bar says what to do in quiet text, so it doesn't read like a song title */
+.ubar .nm>.mut{font-weight:400;font-size:var(--fs-body);color:var(--grey-500)}
+/* "Rest of the folder" sits at the left, clear of the Start column */
+.lrow.prest::before{right:auto;left:12px}
