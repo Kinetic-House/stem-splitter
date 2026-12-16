@@ -169,3 +169,9 @@ def test_typed_chords_win_and_bad_chords_are_refused(song_lib):
     with pytest.raises(ValueError):
         E.set_part_chords("Band - Song", 0, "Am Hx")
     assert E.set_part_chords("Band - Song", 0, "")["parts"][0]["by"] == "app"
+
+
+def test_the_reader_never_names_6ths():
+    labs, _ = CH._templates()
+    assert not any(l.endswith("6") for l in labs)
+    assert CH.parse("D6") == (2, "6")  # typed 6ths still count

@@ -16,13 +16,16 @@ from collections import Counter
 
 import numpy as np
 
-VERSION = 2  # saved readings carry this; a different number means "read again"
+VERSION = 3  # saved readings carry this; a different number means "read again"
 NAMES = ["A", "Bb", "B", "C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab"]  # NNLSChroma bins start at A
 PC = {"C": 0, "B#": 0, "C#": 1, "Db": 1, "D": 2, "D#": 3, "Eb": 3, "E": 4, "Fb": 4, "F": 5, "E#": 5, "F#": 6, "Gb": 6,
       "G": 7, "G#": 8, "Ab": 8, "A": 9, "A#": 10, "Bb": 10, "B": 11, "Cb": 11}
 TYPES = {"": [0, 4, 7], "m": [0, 3, 7], "7": [0, 4, 7, 10], "maj7": [0, 4, 7, 11], "m7": [0, 3, 7, 10],
          "6": [0, 4, 7, 9], "m6": [0, 3, 7, 9], "dim": [0, 3, 6], "aug": [0, 4, 8]}
 MINORISH = {"m", "m7", "m6", "dim"}
+# Andy 20:48 UTC Dec 16 "drop 6ths": a 6th the reader hears is named as its plain chord (D6 -> D, Am6 -> Am). The
+# 6th shapes still listen (without them those notes read as the relative minor 7th: D6 -> Bm7). Andy can type 6ths.
+SAY = {"6": "", "m6": "m"}
 # Tuned on half the expert songs, checked on the other half (held out: 70% vs 72% on all).
 K, STAY, BASS_W = 3.0, 0.9995, 0.5
 LAST_W = 2  # the last chord counts as two part starts
@@ -37,7 +40,7 @@ def _templates():
             tr /= np.linalg.norm(tr)
             b = np.zeros(12)
             b[r] = 1
-            labs.append(NAMES[r] + q)
+            labs.append(NAMES[r] + SAY.get(q, q))
             T.append(np.r_[b * BASS_W, tr])
     return labs, np.array(T)
 
