@@ -4874,7 +4874,25 @@ def backbeat_bars(b, di, hits, R=GROOVE_RULE) -> list:
             gap = (b[k + 1] - b[k]) if k + 1 < len(b) else (b[k] - b[k - 1])
             i = int(np.searchsorted(sn, b[k]))
             return any(0 <= j < len(sn) and abs(sn[j] - b[k]) <= R["tol"] * gap for j in (i - 1, i))
-    return [k + 3 < len(b) and on(k + 1) and on(k + 3) for k in di]
+    shift = R.get("shift8") and hits.get("snare_beat") is None
+
+    def on8(k):  # the hit sits half a beat after the grid beat (grid off by an 8th)
+        if not shift or k + 1 >= len(b):
+            return False
+        gap = b[k + 1] - b[k]
+        i = int(np.searchsorted(sn, b[k] + gap / 2))
+        return any(0 <= j < len(sn) and abs(sn[j] - b[k] - gap / 2) <= R["tol"] * gap for j in (i - 1, i))
+
+    fns = (on, on8) if shift else (on,)
+    out = []
+    for i, k in enumerate(di):  # the bar's own length from the grid (a few grids count 3, 2 or 8 beats to the bar)
+        n = (di[i + 1] - k) if i + 1 < len(di) else 4
+        odd = tuple(range(1, n, 2)) or (1,)
+        even = tuple(range(0, n, 2))
+        sets = (odd, even) if R.get("phase13") else (odd,)  # 1 & 3: the grid's bar phase is half a bar off
+        out.append(k + n <= len(b) and any(all(f(k + j) for j in js) or (R.get("either") and any(f(k + j) for j in js))
+                                           for js in sets for f in fns))
+    return out
 
 
 def _singer_groove(s, b, di, R=GROOVE_RULE):

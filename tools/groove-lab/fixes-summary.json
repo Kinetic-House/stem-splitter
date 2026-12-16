@@ -1,0 +1,114 @@
+{
+ "base/4": {
+  "right": 39,
+  "near": 51,
+  "fixes": 11,
+  "breaks": 40,
+  "backbeat": 64
+ },
+ "base/3": {
+  "right": 41,
+  "near": 54,
+  "fixes": 9,
+  "breaks": 36,
+  "backbeat": 70
+ },
+ "tol1/4/4": {
+  "right": 39,
+  "near": 51,
+  "fixes": 10,
+  "breaks": 39,
+  "backbeat": 67
+ },
+ "tol1/4/3": {
+  "right": 41,
+  "near": 54,
+  "fixes": 8,
+  "breaks": 35,
+  "backbeat": 74
+ },
+ "phase13/4": {
+  "right": 39,
+  "near": 53,
+  "fixes": 11,
+  "breaks": 40,
+  "backbeat": 71
+ },
+ "phase13/3": {
+  "right": 41,
+  "near": 57,
+  "fixes": 9,
+  "breaks": 36,
+  "backbeat": 78
+ },
+ "2or4/4": {
+  "right": 33,
+  "near": 53,
+  "fixes": 7,
+  "breaks": 42,
+  "backbeat": 87
+ },
+ "2or4/3": {
+  "right": 34,
+  "near": 50,
+  "fixes": 7,
+  "breaks": 41,
+  "backbeat": 100
+ },
+ "shift8/4": {
+  "right": 36,
+  "near": 48,
+  "fixes": 9,
+  "breaks": 41,
+  "backbeat": 72
+ },
+ "shift8/3": {
+  "right": 41,
+  "near": 55,
+  "fixes": 9,
+  "breaks": 36,
+  "backbeat": 78
+ },
+ "snare+hat/4": {
+  "right": 30,
+  "near": 44,
+  "fixes": 6,
+  "breaks": 44,
+  "backbeat": 94
+ },
+ "snare+hat/3": {
+  "right": 32,
+  "near": 48,
+  "fixes": 4,
+  "breaks": 40,
+  "backbeat": 103
+ },
+ "phase13+shift8/4": {
+  "right": 37,
+  "near": 52,
+  "fixes": 8,
+  "breaks": 39,
+  "backbeat": 80
+ },
+ "phase13+shift8/3": {
+  "right": 40,
+  "near": 57,
+  "fixes": 8,
+  "breaks": 36,
+  "backbeat": 84
+ },
+ "phase13+shift8+tol1/4/4": {
+  "right": 41,
+  "near": 57,
+  "fixes": 10,
+  "breaks": 37,
+  "backbeat": 85
+ },
+ "phase13+shift8+tol1/4/3": {
+  "right": 42,
+  "near": 61,
+  "fixes": 11,
+  "breaks": 37,
+  "backbeat": 92
+ }
+}
