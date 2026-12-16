@@ -181,6 +181,10 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
     const g = cv.getContext('2d'), fr = g.fillRect.bind(g), rr = g.roundRect.bind(g); let got = null; g.roundRect = (x, y, w, h, r) => { if (h === 14) got = [x, w]; return rr(x, y, w, h, r); }; draw(); g.roundRect = rr;
     return { L, got }; });
   ok('L1 the play-from readout stays left of the question box', !rd.skip && rd.got && rd.got[0] + rd.got[1] <= rd.L, rd);
+  const ln = await p.evaluate(async () => { const bx = document.querySelector('#wavewrap>#rlhint.bubble'), cv = document.querySelector('#cv'); if (!bx || !cv) return { skip: 1 };
+    stop(); const L = bx.offsetLeft - cv.offsetLeft, W = cv.clientWidth; S.cursor = S.p0 + S.span * ((L + 80) / W); draw(); await new Promise((r) => setTimeout(r, 100));
+    return { L: bx.offsetLeft - cv.offsetLeft, x: beatToX(S.cursor, W) }; });
+  ok('L2 the play-from line stays left of the question box', !ln.skip && ln.x < ln.L, ln);
   ok('G3 no page errors', errs.length === 0, errs.slice(0, 5));
   await b.close();
   const bad = results.filter((r) => !r[1]).length;
