@@ -217,6 +217,7 @@ function applySizes() { if (sizes.libFrac) sizes.libH = Math.max(110, Math.round
   const minTop = Math.min(innerHeight - 220, Math.max(300, Math.round(innerHeight * 0.40))); if (sizes.libH < minTop) sizes.libH = minTop;
   // Andy 2026-12-15 15:55 (thread "Grill the app's balance and layout"): while learning, the song list shrinks to about
   // 3 rows and the waveform gets about 70% of the window (the list is locked in Learn anyway)
+  if (typeof rkLowH === 'function' && rkLowH()) { const tb = $('#topbar'); sizes.libH = Math.max(sizes.libH, innerHeight - (tb ? tb.offsetHeight : 38) - rkLowH()); }
   if (document.body.classList.contains('rails')) sizes.libH = Math.min(innerHeight - 220, Math.max(250, Math.round(innerHeight * 0.3)));
   $('#panes').style.height = sizes.libH + 'px'; }
 localStorage.removeItem('sizes');  // the old dragged sizes are no longer used
