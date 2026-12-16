@@ -421,7 +421,8 @@ function soundBeats() { if (!S.full) return null; const sp = soundSpan() || [0, 
 /* Andy 07:02 "zoomed out to 16-bar counting": a whole song fully zoomed out only counts every 4 bars, so the far look also
    comes on when the whole song is on screen (installer check 07:25) */
 function viewFar(W) { const sb = soundBeats(); return rulerStep(W) >= barLen() * 16 || !!(sb && S.span >= (sb[1] - sb[0]) * 0.98); }
-function clampView() { const sb = soundBeats(); if (!sb || !(S.span > 0)) return; const full = sb[1] - sb[0]; if (S.span >= full) { S.span = full; S.p0 = sb[0]; } else S.p0 = Math.max(sb[0], Math.min(sb[1] - S.span, S.p0)); }
+function clampView() { const sb = soundBeats(); if (!sb || !(S.span > 0)) return; const full = sb[1] - sb[0], room = typeof rlRoom === 'function' && typeof railsOn === 'function' && railsOn() ? rlRoom() : 1;  // Andy 06:30 Dec 16: in Learn the song ends left of the question box
+  if (S.span * room >= full) { S.span = full / room; S.p0 = sb[0]; } else S.p0 = Math.max(sb[0], Math.min(sb[1] - S.span * room, S.p0)); }
 function zoomTo(p0, span) { S.span = Math.max(0.125, Math.min(4000, span)); S.p0 = p0; draw(); }  /* draw() runs clampView */
 // ADR 0079 (Andy, Magic Mouse): calm scrolling. Slower by default (App-wide > Scroll speed), tiny wobbles ignored,
 // and no scrolling while a button is down or for 400 ms after a click or drag, so the song never slides under a marker you're setting.

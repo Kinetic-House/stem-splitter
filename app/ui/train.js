@@ -297,8 +297,8 @@ function tTake(f) { if (!f || isLocked()) return isLocked() && toast(VER_MSG, 30
     S.cursor = 0; S.sel = 'w' + S.warp.findIndex((m) => m[0] === 0); draw(); updateHdr(); trainPanel(); ttick('one'); }
   else if (f.k === 'pickup') { S.edit.pickup_time = +f.t.toFixed(4); S.dirty = true; ttick('pickup'); }
   else if (f.k === 'intro') { const b = f.exact ? Math.round(beatAt(f.t) * 1000) / 1000 : Math.round(beatAt(f.t) * 2) / 2;  // Andy 02:45 Dec 15: beat or &, ⌥ = exact
-    if (b > -0.01) return toast('The Intro must come before the Groove.', 3500);
-    const ps = partsNow().filter((p) => p.name !== 'Intro'); setParts([{ b, name: 'Intro' }].concat(ps)); ttick('intro'); }
+    if (b > 0.01) return toast('The Intro starts on the Groove or before it.', 3500);  // Andy 06:34 Dec 16: on the Groove is fine
+    const b0 = Math.abs(b) < 0.01 ? 0 : b, ps = partsNow().filter((p) => p.name !== 'Intro' && Math.abs(p.b - b0) >= 0.01); setParts([{ b: b0, name: 'Intro', by: 'andy' }].concat(ps)); ttick('intro'); }
   else if (f.k === 'part') { const ps = partsNow().filter((p) => Math.abs(p.b - f.b) >= 0.3); setParts(ps.concat([{ b: f.b, name: f.name, by: 'andy' }]).sort((a, c) => a.b - c.b)); ttick('starts'); }
   draw(); updateHdr(); trainPanel(); }
 function trainDraw() {
