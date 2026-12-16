@@ -223,6 +223,10 @@ function rpRender(force) {
 function procHold() { const pr = $('#proc'); if (pr) parkEl(pr); return pr; }
 function procIntoPanel() { const pr = $('#proc'), slot = $('#bbody .procslot'); if (pr && slot && pr.parentElement !== slot) slot.append(pr); }
 
+// ---------- a panel's ⋯ menu (Andy 2026-12-16: tidy the right panel; rare actions live here) ----------
+function rpMore(items, attr) { return `<details class="rpmore"><summary title="More" aria-label="More">⋯</summary><div class="rpmenu">${items.map(([k, l, t]) => `<button data-${attr}="${k}" title="${esc(t || '')}">${esc(l)}</button>`).join('')}</div></details>`; }
+document.addEventListener('click', (e) => { for (const d of document.querySelectorAll('details.rpmore[open]')) if (!d.contains(e.target) || e.target.closest('.rpmenu button')) d.open = false; });
+
 // ---------- Home ----------
 function folderBars(rel) {  // [songs, listened, learned, exported] under a folder, from the whole tray (rules: status.js)
   const pre = rel ? rel + '/' : ''; let n = 0, sc = 0, le = 0, ex = 0;
@@ -236,7 +240,7 @@ function homeHtml() {  // Andy v21: the folder tree with song counts and how man
   const kidsOf = (rel) => (S.tree || []).filter((f) => f.rel !== rel && (rel ? f.rel.startsWith(rel + '/') : f.rel) && !f.rel.slice(rel ? rel.length + 1 : 0).includes('/'));
   const open = (rel) => rel === home || cur === rel || cur.startsWith(rel + '/');
   const row = (rel, name, d) => { const b = folderBars(rel), kids = kidsOf(rel), o = open(rel) && kids.length;
-    return `<button class="rptr ${rel === cur ? 'cur' : ''}" data-open="${esc(rel)}" style="padding-left:${10 + d * 14}px" title="Open ${esc(name)}"><i>${kids.length ? (o ? '▾' : '▸') : ''}</i><span class="nm">${esc(name)}</span><span class="n">${b[0].toLocaleString()}</span><span class="st ${b[2] ? 'ok' : ''}">${b[2].toLocaleString()} set</span></button>`
+    return `<button class="rptr ${rel === cur ? 'cur' : ''}" data-open="${esc(rel)}" style="padding-left:${10 + d * 14}px" title="Open ${esc(name)}"><i>${kids.length ? (o ? '▾' : '▸') : ''}</i><span class="nm">${esc(name)}</span><span class="n">${b[0].toLocaleString()}</span><span class="st ${b[2] ? 'ok' : ''}">${b[2] ? b[2].toLocaleString() + ' set' : ''}</span></button>`
       + (o ? kids.map((k) => row(k.rel, k.name, d + 1)).join('') : ''); };
   // problems, grouped by what's wrong, one fix per group (Andy 17:01)
   const g = { failed: [], damaged: [], nobeat: [] }; for (const d of S.lib || []) { const x = trayOf(d.rel), s = songState(x); if (g[s]) g[s].push(d.rel); }
@@ -245,9 +249,9 @@ function homeHtml() {  // Andy v21: the folder tree with song counts and how man
   const probs = `<div class="rpsub"><button class="tlink" data-sh="probs">‹ Folders</button><span style="flex:1"></span><button class="tlink" data-sh="log" title="What the last scan or export did, line by line">Scan log</button></div>${N ? grp('failed', 'Scan crashed', `<button class="tb" data-sh="retry" ${run ? 'disabled' : ''} title="Scan these songs again">Scan again</button>`)
     + grp('damaged', 'Damaged file', `<span><button class="tb" data-sh="reveal" title="Show the first one in Finder">Show in Finder</button> <button class="tb" data-sh="damaged" title="Damaged files to replace">List</button></span>`)
     + grp('nobeat', 'No steady beat', `<button class="tb" data-sh="nobeat" title="Open the first one in Learn to check it">Check in Learn</button>`) : '<div class="hnote">No problems here.</div>'}`;
-  const scan = run ? '<button class="tb" data-sh="pause" title="Pause the scan; Carry on scan picks it up later">Pause scan</button>' : n ? `<button class="tb" data-sh="scan" title="Asks a few setup questions, then listens to every waiting song here">Scan ${n.toLocaleString()} new</button>` : '';
+  const scan = run ? '<button class="tb" data-sh="pause" title="Pause the scan; Carry on scan picks it up later">Pause scan</button>' : n ? `<button class="tb amber" data-sh="scan" title="Asks a few setup questions, then listens to every waiting song here">Scan ${n.toLocaleString()} new</button>` : '';
   return `<div class="rpbody">${S.showProb ? probs : row(home, homeName, 0)}</div>
-    <div class="rpft"><button class="tlink" data-sh="pick" title="Pick the folder the app watches, with the Mac's folder picker">Change folder…</button><button class="tlink" data-sh="rescan" title="Look for new or renamed folders and songs on the drive">Rescan drive</button><span style="flex:1"></span>${scan}<button class="tlink ${N ? 'bad' : ''}" data-sh="probs" title="Songs that failed, damaged files, songs with no steady beat">${N} problem${N === 1 ? '' : 's'}</button></div>`;
+    <div class="rpft">${scan}<span style="flex:1"></span>${N ? `<button class="rpprob" data-sh="probs" title="Songs that failed, damaged files, songs with no steady beat">${N} problem${N === 1 ? '' : 's'}</button>` : ''}${rpMore([['pick', 'Change folder…', 'Pick the folder the app watches, with the Mac\'s folder picker'], ['rescan', 'Rescan drive', 'Look for new or renamed folders and songs on the drive'], ['probs', S.showProb ? 'Back to folders' : 'Problems and scan log', 'Songs that failed, damaged files, songs with no steady beat']], 'sh')}</div>`;
 }
 
 // ---------- Export: the batch ----------

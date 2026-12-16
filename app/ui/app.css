@@ -759,3 +759,20 @@ body.shell .hsplit{display:none}
 .ubar .nm>.mut{font-weight:400;font-size:var(--fs-body);color:var(--grey-500)}
 /* "Rest of the folder" sits at the left, clear of the Start column */
 .lrow.prest::before{right:auto;left:12px}
+
+/* Right panel tidy (Andy 2026-12-16 05:10 "make this part cleaner"): one action row per section, rare actions in ⋯ */
+.rpft{gap:8px;padding:8px 12px;min-height:42px}
+.rpft .tb{min-height:26px}
+.rpprob{border:0;background:transparent;color:var(--bad);font-size:var(--fs-body);padding:0 4px;cursor:pointer}.rpprob:hover{color:var(--bad-hi)}
+.rpmore{position:relative}
+.rpmore>summary{list-style:none;width:28px;height:26px;display:inline-flex;align-items:center;justify-content:center;border-radius:var(--radius);color:var(--grey-350);cursor:pointer;font-size:16px;line-height:1}
+.rpmore>summary::-webkit-details-marker{display:none}
+.rpmore>summary:hover,.rpmore[open]>summary{background:var(--grey-700);color:var(--grey-0)}
+.rpmenu{position:absolute;right:0;bottom:100%;margin-bottom:4px;z-index:60;min-width:190px;display:flex;flex-direction:column;padding:4px;background:var(--grey-850);border:1px solid var(--grey-650);border-radius:6px;box-shadow:0 8px 20px rgba(0,0,0,.5)}
+.rkhd .rpmenu{bottom:auto;top:100%;margin:4px 0 0}
+.rpmenu button{border:0;background:transparent;color:var(--grey-200);text-align:left;padding:6px 8px;border-radius:var(--radius);font-size:var(--fs-body);cursor:pointer;white-space:nowrap}
+.rpmenu button:hover{background:var(--grey-700);color:var(--grey-0)}
+.rptr{font-size:var(--fs-body);padding:6px 12px}
+.rkhd{padding:12px 12px 8px;gap:8px}
+.rkhd .rkt{font-size:var(--fs-label);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--grey-400)}
+.rkseg button{padding:2px 10px!important;font-size:var(--fs-body)}
