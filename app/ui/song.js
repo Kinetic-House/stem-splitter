@@ -690,6 +690,9 @@ function onWavePointer(e) {
   const x0 = e.clientX, b0 = sn(xToBeat(e.clientX)); cv.setPointerCapture(e.pointerId);
   const mv = (m) => { if (Math.abs(m.clientX - x0) < 4) return; creepDrag(m, mv); const b1 = sn(xToBeat(m.clientX)); S.selRange = b1 === b0 ? null : [Math.min(b0, b1), Math.max(b0, b1)]; if (S.selRange) S.cursor = S.selRange[0]; draw(); updateHdr(); };
   const up = (u) => { cv.removeEventListener('pointermove', mv); cv.removeEventListener('pointerup', up);
+    /* Andy 08:14 Dec 16: a click (no drag) in the bottom half of the waveform picks that part and puts the play-from line on its start, so Space plays it from the beginning */
+    if (!S.selRange && Math.abs(u.clientX - x0) < 4 && !rh && y > WARP_LANE + (r.height - WARP_LANE) / 2 && S.warp) { const b = xToBeat(u.clientX), ps = partsNow(); let i = -1; ps.forEach((p, k) => { if (p.b <= b + 0.001) i = k; });
+      if (i >= 0 && ps[i].name && !partGuess(ps[i])) { S.selRegion = null; return pickPartAt(b); } }
     if (!S.selRange && Math.abs(u.clientX - x0) < 4 && rh && rh[1] === 2 && !nearWarp) { // a click on a region plays just it, cycling (item 17)
       S.sel = 'rg'; S.selRegion = rh[0].id; S.selRange = [rh[0].b0, rh[0].b1]; S.cursor = rh[0].b0; draw(); updateHdr(); return play(null, secAt(rh[0].b0)); }
     S.selRegion = null; if (S.playing && S.selRange) play(null, secAt(S.selRange[0])); }; // dragging a selection loops it right away
