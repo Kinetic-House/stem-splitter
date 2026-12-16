@@ -31,7 +31,7 @@ K, STAY, BASS_W = 3.0, 0.9995, 0.5
 LAST_W = 2  # the last chord counts as two part starts
 
 
-def _templates():
+def _templates(bass_w: float = BASS_W):
     labs, T = [], []
     for r in range(12):
         for q, iv in TYPES.items():
@@ -41,7 +41,7 @@ def _templates():
             b = np.zeros(12)
             b[r] = 1
             labs.append(NAMES[r] + SAY.get(q, q))
-            T.append(np.r_[b * BASS_W, tr])
+            T.append(np.r_[b * bass_w, tr])
     return labs, np.array(T)
 
 
@@ -66,18 +66,34 @@ def chroma(path, sr: int = 44100):
     return np.asarray(bass, float), np.asarray(treb, float), t
 
 
-def decode(bass, treb, k: float = K, stay: float = STAY, quiet: float = 0.03) -> list:
-    """The most likely chord per frame: template match, then a path that only changes chord when the music does."""
-    labs, T = _templates()
+def labels(bass_w: float = BASS_W) -> list:
+    """The decoder's chord labels in order (the last one, "N", = nothing playing)."""
+    return _templates(bass_w)[0] + ["N"]
+
+
+def decode(bass, treb, k: float = K, stay: float = STAY, quiet: float = 0.03, bass_w: float = BASS_W,
+           bonus=None, force=None) -> list:
+    """The most likely chord per frame: template match, then a path that only changes chord when the music does.
+    bonus: how much likelier each label is (a vector per label, or a frames x labels matrix), e.g. the chords Andy
+    picked elsewhere in the song (Andy 21:38 Dec 16: repeats are heard again favouring his chords). force: {frame:
+    label index} frames where he set the chord himself."""
+    labs, T = _templates(bass_w)
     if len(treb) == 0:
         return []
-    X = np.c_[bass * BASS_W, treb]
+    X = np.c_[bass * bass_w, treb]
     nrm = np.linalg.norm(X, axis=1, keepdims=True) + 1e-9
     S = (X / nrm) @ T.T
     E = np.exp(k * (S - S.max(1, keepdims=True)))
     loud = nrm[:, 0] / (np.percentile(nrm, 95) + 1e-9)
     E = np.c_[E, np.where(loud < quiet, 1.0, 1e-3)]
     E /= E.sum(1, keepdims=True)
+    if bonus is not None:
+        E = E * np.asarray(bonus, float)
+        E /= E.sum(1, keepdims=True)
+    for i, j in (force or {}).items():
+        if 0 <= i < len(E):
+            E[i] = 1e-6
+            E[i, j] = 1.0
     n = E.shape[1]
     lp = np.log(E + 1e-12)
     l_stay, l_move = np.log(stay), np.log((1 - stay) / (n - 1))

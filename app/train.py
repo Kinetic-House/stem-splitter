@@ -54,8 +54,29 @@ def _write(d: dict):
     tmp.replace(FILE)
 
 
+NSTEPS = 7  # 0 Start, 1 Drums (tap-in), 2 Parts, 3 Fills (folded into Parts), 4 Chords, 5 Vocals, 6 Drum names (Andy 21:30-21:42 Dec 16)
+
+
 def _rec(d: dict, rel: str) -> dict:
-    return d["songs"].setdefault(rel, {"step": 0, "done": [False] * 4})
+    x = d["songs"].setdefault(rel, {"step": 0, "done": [False] * NSTEPS})
+    x["done"] = list(x.get("done") or []) + [False] * (NSTEPS - len(x.get("done") or []))
+    return x
+
+
+def lanes_left(rel: str, rec: dict | None = None) -> list:
+    """Of the Lane steps (Drums names, Chords, Vocals), the ones a song still has to do (Andy 21:37 Dec 16: set songs
+    are reopened for them; their Start / Parts / tap-in answers are kept). A step with no stem is never asked."""
+    try:
+        s = E.rel_to_path(rel)
+    except ValueError:
+        return []
+    done = list((rec or {}).get("done") or []) + [False] * NSTEPS
+    out = []
+    for step, stem in ((1, "drm"), (4, "ton"), (5, "vox")):
+        flag = 6 if step == 1 else step
+        if not done[flag] and E.stem_path(s, stem) is not None:
+            out.append(step)
+    return out
 
 
 def view(prefix: str = "") -> dict:
@@ -68,9 +89,9 @@ def view(prefix: str = "") -> dict:
 
 
 def set_step(rel: str, step: int, done: bool | None = None, at: int | None = None) -> dict:
-    """He finished (or went back to) a step. step 0-3; at = the step he is on now."""
-    if not 0 <= int(step) < 4:
-        raise ValueError("step is 0-3")
+    """He finished (or went back to) a step. step 0-6; at = the step he is on now."""
+    if not 0 <= int(step) < NSTEPS:
+        raise ValueError("step is 0-6")
     with _LOCK:
         d = _read()
         x = _rec(d, rel)
@@ -88,9 +109,9 @@ def confirmed(rel: str) -> None:
     with _LOCK:
         d = _read()
         x = d["songs"].get(rel)
-        if not x or all(x.get("done") or []):
+        if not x or (len(x.get("done") or []) >= NSTEPS and all(x["done"])):
             return
-        x["done"] = [True] * 4
+        x["done"] = [True] * NSTEPS
         x.pop("left_open", None)
         x["confirmed_at"] = x["at"] = time.time()
         _write(d)
@@ -104,7 +125,7 @@ def finish(rel: str, how: str) -> dict:
         d = _read()
         x = _rec(d, rel)
         if how == "confirm":
-            x["done"] = [True] * 4
+            x["done"] = [True] * NSTEPS
             x.pop("left_open", None)
             x["confirmed_at"] = time.time()
         else:
