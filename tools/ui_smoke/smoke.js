@@ -75,6 +75,12 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   ok('C5 volume and metronome sit in the song bar, left of play', await p.evaluate(() => { const v = document.querySelector('#songbar #volbtn'), m = document.querySelector('#songbar #metbtn'), pl = document.querySelector('#songbar #playbtn'); return !!(v && m && pl) && v.getBoundingClientRect().left < pl.getBoundingClientRect().left; }));
   ok('C6 the stem column is on the waveform\'s left edge', await p.evaluate(() => document.querySelector('#stemcol').getBoundingClientRect().left < document.querySelector('#cv').getBoundingClientRect().left));
   await shot('c-home');
+  { const L = await p.evaluate(() => ({ heads: [...document.querySelectorAll('#tray .lgh')].map((h) => h.dataset.head), hd: [...document.querySelectorAll('#tray .lhead > span')].map((x) => x.textContent.trim()).filter(Boolean),
+      song: (document.querySelector('#tray .lrow[data-rel] .c-song') || {}).textContent || '' }));
+    ok('W1 the song list has stage headings, one Song · Artist column, BPM before Key, no Start or Tags', L.heads.length > 0 && L.hd[0].startsWith('Song') && L.hd.indexOf('BPM') < L.hd.indexOf('Key') && !L.hd.some((h) => /^(Start|Tags)/.test(h)) && / · /.test(L.song), L); }
+  { const before = await p.$$eval('#tray .lrow[data-rel]', (r) => r.length), h = await p.$('#tray .lgh'); await h.click(); await wait(300);
+    const after = await p.$$eval('#tray .lrow[data-rel]', (r) => r.length); await (await p.$('#tray .lgh')).click(); await wait(300);
+    ok('W2 clicking a heading folds and unfolds its songs', after < before && (await p.$$eval('#tray .lrow[data-rel]', (r) => r.length)) === before, { before, after }); }
 
   // ---- D. a click opens the song in the waveform below (stays Home), Space plays and stops
   await p.click(`#tray .lrow[data-rel="${hr[0]}"] span:nth-of-type(4)`); await wait(2000); s = await st();
@@ -117,9 +123,11 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   await shot('r-rack');
 
   // ---- E. opening a finished song in Learn asks nothing
-  await p.evaluate((r) => openInLearn(r), hr[0]); await wait(2000); s = await st();
-  ok('E1 a finished song opens in Learn', s.tab === 'learn' && s.song === hr[0], s);
-  ok('E2 the list shows that row', await p.evaluate((r) => { const e = document.querySelector(`#tray .lrow[data-rel="${CSS.escape(r)}"]`); if (!e) return false; const a = e.getBoundingClientRect(), t = document.querySelector('#tray').getBoundingClientRect(); return a.top >= t.top - 2 && a.bottom <= t.bottom + 2; }, hr[0]));
+  // the library now groups rows by stage (To learn first, Dec 16), so pick a finished song by its status
+  const finRel = (await p.evaluate(() => (S.lib || []).map((d) => d.rel).find((r) => songStatus(r).finished))) || hr[0];
+  await p.evaluate((r) => openInLearn(r), finRel); await wait(2000); s = await st();
+  ok('E1 a finished song opens in Learn', s.tab === 'learn' && s.song === finRel, s);
+  ok('E2 the list shows that row', await p.evaluate((r) => { const e = document.querySelector(`#tray .lrow[data-rel="${CSS.escape(r)}"]`); if (!e) return false; const a = e.getBoundingClientRect(), t = document.querySelector('#tray').getBoundingClientRect(); return a.top >= t.top - 2 && a.bottom <= t.bottom + 2; }, finRel));
 
   const v = await p.evaluate(() => ({ filter: S.lfilter, order: S.lorder, asking: railsOn() }));
   ok('E3 Learn keeps its own list order for a finished song', v.filter === 'answer' && v.order === 'answer', v);
