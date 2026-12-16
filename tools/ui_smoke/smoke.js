@@ -185,6 +185,11 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
     stop(); const L = bx.offsetLeft - cv.offsetLeft, W = cv.clientWidth; S.cursor = S.p0 + S.span * ((L + 80) / W); draw(); await new Promise((r) => setTimeout(r, 100));
     return { L: bx.offsetLeft - cv.offsetLeft, x: beatToX(S.cursor, W) }; });
   ok('L2 the play-from line stays left of the question box', !ln.skip && ln.x < ln.L, ln);
+  // ---- M. While something saves, the waveform greys out and says what (Andy 2026-12-16 06:33)
+  const so = await p.evaluate(async () => { const go = withSaving('Saving this step…', () => new Promise((r) => setTimeout(r, 500))); await new Promise((r) => setTimeout(r, 100));
+    const o = document.getElementById('saveov'), mid = o && { txt: o.textContent, pe: getComputedStyle(o).pointerEvents, cover: o.offsetWidth === document.getElementById('wavewrap').offsetWidth };
+    await go; return { mid, gone: !document.getElementById('saveov'), wrapped: /withSaving/.test(String(saveSong)) }; });
+  ok('M1 saving greys the waveform with what is saving, then clears', so.mid && so.mid.txt === 'Saving this step…' && so.mid.pe !== 'none' && so.mid.cover && so.gone && so.wrapped, so);
   ok('G3 no page errors', errs.length === 0, errs.slice(0, 5));
   await b.close();
   const bad = results.filter((r) => !r[1]).length;

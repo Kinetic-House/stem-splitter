@@ -6,7 +6,20 @@ const whenReady = (fn) => (document.readyState === 'loading' ? addEventListener(
 const STEPS = ['step'], STEP_COLS = ['124px'], STEPS_W = 124;  /* audit Dec 15: 96 px cut "Learn · 5 to check" */  // Andy 2026-12-15 03:34: one Step column replaces the 7 step columns  // Andy 23:03: the pipeline steps as columns
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const api = async (path, body) => {
+// Andy 06:33 Dec 16: while something saves, the waveform greys out (clicks blocked) and says what's saving; a failure shows briefly
+const SAVING = [];
+function savingSet() { const ww = document.getElementById('wavewrap'); if (!ww) return; let o = document.getElementById('saveov');
+  if (!SAVING.length) { if (o) o.remove(); return; } if (!o) { o = document.createElement('div'); o.id = 'saveov'; o.setAttribute('role', 'status'); ww.append(o); } o.textContent = SAVING[SAVING.length - 1]; }
+async function withSaving(label, fn) { SAVING.push(label); savingSet();
+  try { return await fn(); } catch (x) { toast(`${label.replace('…', '')} didn't work: ${x.message}`, 3000); throw x; } finally { SAVING.splice(SAVING.lastIndexOf(label), 1); savingSet(); } }
+function savingWrap(name, label) { const f = globalThis[name]; if (typeof f !== 'function') return; globalThis[name] = function (...a) { const l = label(...a); return l ? withSaving(l, () => f.apply(this, a)) : f.apply(this, a); }; }
+addEventListener('DOMContentLoaded', () => setTimeout(() => {
+  savingWrap('saveSong', (silent, auto, noReload, draft) => (auto ? null : draft ? 'Saving this step…' : 'Saving the song…'));  // not the quiet auto-save
+  savingWrap('saveGroove', () => (S.tgroove && S.tgDirty ? 'Saving the drum groove…' : null));
+  savingWrap('tfKeep', () => (S.tf ? 'Saving tempo + feel, redrawing the grid…' : null));
+  savingWrap('trainConfirm', () => 'Setting the song…'); }, 0));
+const api = (path, body) => (body && path === '/api/song/key' ? withSaving('Saving key…', () => api0(path, body)) : api0(path, body));
+const api0 = async (path, body) => {
   if (body !== undefined && body && body.rel && /^\/api\/song\/save/.test(path)) { if (rowInfo[body.rel]) rowInfo[body.rel].stale = true; delete pvInfo[body.rel]; }
   if (body !== undefined && !/^\/api\/(scan-rows|song\/save|questions\/answer|cut\/predict|sections|song\/key)/.test(path)) { for (const k in preInfo) delete preInfo[k]; for (const k in prePred) delete prePred[k]; for (const k in rowInfo) rowInfo[k].stale = true; for (const k in pvInfo) delete pvInfo[k]; } // a fix or setting may change other songs
   const r = await fetch(path, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Stem-App': '1' }, body: JSON.stringify(body) });
