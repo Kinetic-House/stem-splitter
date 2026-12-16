@@ -175,6 +175,12 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   ok('J2 a Triplet feel shows the triplet grid', !lv.skip && lv.trip === true && /T$|Off/.test(lv.grid), lv);
   // ---- K. No help text in the question box (Andy 2026-12-16 06:25: it made Next jump)
   ok('K1 no "Not right" help text in the question box', !(await p.$('#rlhint .rlfix, #rlhint .bfix')), 'fix line found');
+  // ---- L. In Learn the play-from readout sits left of the question box, never under it (Andy 2026-12-16 06:28)
+  const rd = await p.evaluate(() => { const bx = document.querySelector('#wavewrap>#rlhint.bubble'), cv = document.querySelector('#cv'); if (!bx || !cv || !S.warp) return { skip: 1 };
+    const L = bx.offsetLeft - cv.offsetLeft; S.lastPlayed = null; S.cursor = beatAt(secAt(S.p0 + S.span * ((L + 60) / cv.clientWidth))); draw();  // a play-from line under the box
+    const g = cv.getContext('2d'), fr = g.fillRect.bind(g), rr = g.roundRect.bind(g); let got = null; g.roundRect = (x, y, w, h, r) => { if (h === 14) got = [x, w]; return rr(x, y, w, h, r); }; draw(); g.roundRect = rr;
+    return { L, got }; });
+  ok('L1 the play-from readout stays left of the question box', !rd.skip && rd.got && rd.got[0] + rd.got[1] <= rd.L, rd);
   ok('G3 no page errors', errs.length === 0, errs.slice(0, 5));
   await b.close();
   const bad = results.filter((r) => !r[1]).length;
