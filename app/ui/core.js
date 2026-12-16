@@ -125,7 +125,7 @@ const partEndX = (W) => (soundBeats() ? beatToX(soundBeats()[3], W) : W + 20);  
 function partTints(g, W, H) { if (!S.info || !S.warp) return; const ps = partsNow(); g.save();
   ps.forEach((p, i) => { if (!p.name) return; const gs = partGuess(p); if (gs) return;  /* Andy 08:02 Dec 15: the app's guesses are only a small label under the warp strip, no wash */ const a = beatToX(p.b, W), z = i + 1 < ps.length ? beatToX(ps[i + 1].b, W) : partEndX(W); if (z < 0 || a > W) return;
     g.globalAlpha = gs ? 0.09 : (typeof viewFar === 'function' && viewFar(W) ? 0.16 : 0.1);  /* Andy 2026-12-15 15:58: a faint wash (full colour lives in the strip with the part's name); zoomed out it's a little stronger (was solid, Andy 07:02) */ g.fillStyle = PARTC[p.name] || '#ccc'; g.fillRect(Math.max(0, a), WARP_LANE, Math.min(W, z) - Math.max(0, a), H - WARP_LANE);
-    if (a >= 0 && a <= W) { g.globalAlpha = gs ? 0.3 : 0.9; g.fillStyle = '#111'; g.fillRect(a, WARP_LANE, 3, H - WARP_LANE); } });  /* Andy 07:27 Dec 15: section border a little thicker (3 px, inward from its start) */
+    if (a >= 0 && a <= W) { g.globalAlpha = 1; g.fillStyle = PARTC[p.name] || '#ccc'; g.fillRect(Math.round(a), WARP_LANE, 2, H - WARP_LANE); } });  /* Andy 07:42 Dec 16: a part's start line is 2 px in the part's own colour (was 3 px near-black, too dark on a warp marker) */
   g.restore(); }
 // Andy 06:28 Dec 15: each part's length, large, in a box in the bottom half of the part (just the number, Andy 06:29)
 function partLens(g, W, H) { if (!S.info || !S.warp) return; const ps = partsNow(), endB = S.full ? beatAt(S.full.dur) : S.p0 + S.span; g.save();

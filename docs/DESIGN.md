@@ -172,7 +172,7 @@ Andy, 2026-12-16 (thread "Unify the app's edge and line styles"). Every edge in 
 | needs you | 1 px orange | "N ready", highlighted rows. Only the Learn question bubble is 2 px |
 | empty / guess / drop here | 1 px dashed `--line-guess`, dashes 3 on 3 off | empty pads and parts, drop zones, the app's guesses. A guess with a stem colour is 2 px dashed in that colour |
 
-- Stem and part coloured edges are all 2 px.
+- Stem and part coloured edges are all 2 px. A part's start line on the waveform is 2 px in the part's own colour.
 - Every canvas dash is 3 on, 3 off.
 - Play lines, like Live: the **play-from line** is a thin solid white line through the waves only, with a small white point at the top of the warp strip. The **real-time playhead** is 2 px white, full height, drawn in front of everything.
 - Ruler: each bar number has a line from its top to the ruler's foot.
