@@ -46,8 +46,9 @@ function rkTitle(slots, reps) { const t = []; for (const x of reps.length ? reps
 function rkRender() {
   const el = $('#rpbot'); if (!el) return;
   const rack = rkCur(), parts = rkParts(), def = S.rkView === 'default';
-  const head = `<div class="rkhd"><b>Song rack</b><span class="rkhl">${!S.rk ? '' : def ? '<span class="mut">Songs without their own layout use this</span>' : `${S.rk.own ? '<button class="tlink" data-rk="reset" title="Drop this song\'s own layout: it follows the Default again">Reset</button>' : ''}<button class="tlink" data-rk="setdef" title="Songs without their own layout start from this one">Set as default</button>`}</span>
-    <span class="seg rkseg"><button data-rkv="song" class="${def ? '' : 'on'}" aria-pressed="${!def}">This song</button><button data-rkv="default" class="${def ? 'on' : ''}" aria-pressed="${def}">Default</button></span></div>`;
+  const menu = !S.rk || def ? '' : rpMore([['setdef', 'Set as default', 'Songs without their own layout start from this one']].concat(S.rk.own ? [['reset', 'Reset to default', 'Drop this song\'s own layout: it follows the Default again']] : []), 'rk');
+  const head = `<div class="rkhd"><span class="rkt">Song rack</span><span style="flex:1"></span>
+    <span class="seg rkseg"><button data-rkv="song" class="${def ? '' : 'on'}" aria-pressed="${!def}">This song</button><button data-rkv="default" class="${def ? 'on' : ''}" aria-pressed="${def}" title="Songs without their own layout use the Default">Default</button></span>${menu}</div>`;
   if (!rack) { const h = head + `<div class="rkempty">${S.song ? 'Loading…' : 'Open a song to build its rack'}</div>`; if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; } return; }
   const order = [12, 13, 14, 15, 8, 9, 10, 11, 4, 5, 6, 7, 0, 1, 2, 3];
   const pads = order.map((i) => {
