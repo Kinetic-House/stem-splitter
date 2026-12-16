@@ -154,10 +154,16 @@ function onPartsDown(e) { if (e.button !== 0 || !S.warp || S.locked) return; con
   if (i >= partsNow().length) return lastEdgeDrag(e);
   const host = e.currentTarget, ps0 = partsNow(), lo = i > 0 ? ps0[i - 1].b : -1e9, hi = i + 1 < ps0.length ? ps0[i + 1].b : Infinity, lab = partLabels(ps0)[i];
   e.preventDefault(); e.stopPropagation(); host.setPointerCapture(e.pointerId); let moved = false, nb = ps0[i].b;
-  const mv = (m) => { if (!moved && Math.abs(m.clientX - e.clientX) < 3) return; if (!moved) { partUndo(); moved = true; } else creepDrag(m, mv); S.ptDragAt = Date.now();
-    const raw = xToBeat(m.clientX, host), free = m.metaKey || m.ctrlKey || (lab === 'Intro' && m.altKey), b = free ? Math.round(raw * 1000) / 1000 : ps0[i].name === 'Intro' ? Math.round(raw * 2) / 2 : snapGrid(raw);  // Andy 02:45 Dec 15: the Intro locks to a beat or &, ⌥ = fine if (b <= lo + 0.01 || b >= hi - 0.01 || Math.abs(b - nb) < 0.001) return;
+  /* Andy 07:05 Dec 16 (smoother edges): the edge stops at its neighbours (that check had slipped into a comment, so an edge
+     could run past the next part), nothing redraws unless the snapped spot changed, and one redraw per screen frame */
+  let last = null, raf = 0; const step = () => { raf = 0; const m = last; if (!m) return;
+    const raw = xToBeat(m.clientX, host), free = m.metaKey || m.ctrlKey || (lab === 'Intro' && m.altKey);  // Andy 02:45 Dec 15: the Intro locks to a beat or &, ⌥ = fine
+    let b = free ? Math.round(raw * 1000) / 1000 : ps0[i].name === 'Intro' ? Math.round(raw * 2) / 2 : snapGrid(raw);
+    const g = Math.min(1, barLen() / 4); if (b <= lo + 0.01) b = lo + g; if (b >= hi - 0.01) b = hi - g; if (Math.abs(b - nb) < 0.001) return;
     nb = b; const ps = partsNow(); setParts(ps.map((p, j) => (j === i ? { ...p, b, by: 'andy' } : p))); S.sel = 'part'; S.selPart = i; draw(); updateHdr(); };
-  const up = () => { host.removeEventListener('pointermove', mv); host.removeEventListener('pointerup', up); if (moved) { S.ptDragAt = Date.now(); toast(`${lab} now starts at ${fmtBeat(nb)}`, 1200); } };
+  const mv = (m) => { if (!moved && Math.abs(m.clientX - e.clientX) < 3) return; if (!moved) { partUndo(); moved = true; } else creepDrag(m, mv); S.ptDragAt = Date.now();
+    last = m; if (!raf) raf = requestAnimationFrame(step); };
+  const up = () => { host.removeEventListener('pointermove', mv); host.removeEventListener('pointerup', up); if (raf) { cancelAnimationFrame(raf); step(); } if (moved) { S.ptDragAt = Date.now(); toast(`${lab} now starts at ${fmtBeat(nb)}`, 1200); } };
   host.addEventListener('pointermove', mv); host.addEventListener('pointerup', up); }
 /* Andy 08:53 Dec 15: drag the last part's right edge: a blank space starts there (what's after it doesn't count, like any blank);
    dragged back to the end of the sound, the blank goes again */
