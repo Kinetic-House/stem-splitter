@@ -215,7 +215,8 @@ function applySizes() { if (sizes.libFrac) sizes.libH = Math.max(110, Math.round
   // Andy 2026-12-15 15:55 (thread "Grill the app's balance and layout"): while learning, the song list shrinks to about
   // 3 rows and the waveform gets about 70% of the window (the list is locked in Learn anyway)
   if (typeof rkLowH === 'function' && rkLowH()) { const tb = $('#topbar'); sizes.libH = Math.max(sizes.libH, innerHeight - (tb ? tb.offsetHeight : 38) - rkLowH()); }
-  if (document.body.classList.contains('rails')) sizes.libH = Math.min(innerHeight - 220, Math.max(250, Math.round(innerHeight * 0.3)));
+  // Andy 20:09 Dec 16: the bottom panel is the same height on Home, Tests and Export (Home's), also while learning
+  // (replaces the Dec 15 15:55 smaller list in Learn)
   $('#panes').style.height = sizes.libH + 'px'; }
 localStorage.removeItem('sizes');  // the old dragged sizes are no longer used
 whenReady(fitWindow);

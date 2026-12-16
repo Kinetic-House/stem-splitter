@@ -859,3 +859,8 @@ body.rails #songbar #sbmid > #lvvol,body.rails #songbar #sbmid > #lvmet,body.rai
 .trow{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:4px 0;border-bottom:1px solid var(--line-row);font-size:var(--fs-body)}
 .trow .nm{color:var(--grey-200)}.trow .mut{font-variant-numeric:tabular-nums}.trow .tscore{grid-column:1/-1;gap:10px}
 .tbulb{display:inline-flex;color:var(--needs)}.tbulb svg{width:11px;height:12px}
+
+/* Andy 20:09 Dec 16: Home's set-folder icon (grey, beside where the lightbulb sits) and the one-icon Set song */
+.rpico{width:32px;height:26px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line-box);border-radius:var(--radius);background:transparent;color:var(--grey-300);cursor:pointer}
+.rpico:hover{color:var(--grey-0);background:var(--grey-750)}.rpico[hidden]{display:none}
+.settag.ico{width:30px;padding:0;justify-content:center}

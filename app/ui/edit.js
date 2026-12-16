@@ -19,14 +19,17 @@ async function autoGrid() {
 // ---------- Set tag (Andy 00:07-00:18 Dec 16, replaces the padlock of ADR 0089): no locks. A finished song shows a green "✓ Set" tag
 // (notebook "locked"/"confirmed" = Set). Editing it turns the tag orange "● N changes · Set song ↵"; nothing saves until he presses it
 // (or Enter). Right-click the tag: what changed + Revert. Only an earlier version (History) is read-only.
+const SAVE_ICON = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 2.5h8.7l2.3 2.3v8.7h-11z"/><path d="M5 2.5v3.6h5.5V2.5M5 13.5V9.5h6v4"/></svg>';
 const isLocked = () => !!S.version;  // read-only: just an earlier version being looked at
 const isSet = () => !!(S.info && S.infoRel === S.song && S.info.mark && S.info.mark.locked);
 const LOCK_ON_T = 'Set: finished in Learn', LOCK_OFF_T = 'Not set yet';  // the library row tag's hover text
 const VER_MSG = 'This is an earlier version. Click "Use this version" to edit it.';
 function showLock() { const b = $('#lockbtn'); if (!b) return; const ch = S.dirty ? changeList() : [], n = ch.length + (S.tf ? 1 : 0);
-  b.className = 'settag';
+  b.className = 'settag'; b.removeAttribute('aria-label');
   if (S.version) { b.classList.add('ver'); b.textContent = 'Earlier version · Use this version'; b.title = 'Make this earlier version the current one, to edit it'; }
-  else if (n) { b.classList.add('chg'); b.textContent = `● ${n} change${n === 1 ? '' : 's'} · Set song ↵`; b.title = 'Save: ' + ch.concat(S.tf ? ['tempo + feel'] : []).join(', ') + ' · right-click: what changed, Revert'; }
+  // Andy 20:09 Dec 16: one save icon instead of "● N changes · Set song ↵"; hovering it lists what changed
+  else if (n) { b.classList.add('chg', 'ico'); b.innerHTML = SAVE_ICON; b.setAttribute('aria-label', `Set song: ${n} change${n === 1 ? '' : 's'}`);
+    b.title = `Set song (Enter) · ${n} change${n === 1 ? '' : 's'}:\n` + ch.concat(S.tf ? ['tempo + feel'] : []).map((x) => '• ' + x).join('\n') + '\nRight-click: Revert'; }
   else if (isSet()) { b.classList.add('on'); b.textContent = '✓ Set'; b.title = 'Set: finished in Learn. Any change you make waits for "Set song ↵".'; }
   else { b.classList.add('off'); b.textContent = ''; b.title = ''; }
   const c = $('#chglist'); if (c) { if (!n) c.classList.remove('open'); else c.innerHTML = '<b>Not saved yet</b>' + ch.map((x) => `<div>• ${esc(x)}</div>`).join('') + (S.tf ? '<div>• tempo + feel</div>' : '') + '<button class="tb" id="revertbtn" title="Throw away the unsaved changes">Revert</button>'; } }

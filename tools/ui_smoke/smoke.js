@@ -121,7 +121,8 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   ok('E5 a set song shows the green ✓ Set tag (no padlock, no Save button)', !!tg && /\bon\b/.test(tg.cls) && /Set/.test(tg.txt) && !(await p.$('#savebtn')) && !(await p.$('.lkbtn')), tg);
   await p.evaluate(() => { S.edit.parts = partsNow().map((q, i) => (i ? q : Object.assign({}, q, { name: q.name === 'Verse' ? 'Chorus' : 'Verse', by: 'andy' }))); S.dirty = true; updateHdr(); });
   tg = await tag();
-  ok('E6 editing a set song turns the tag orange "Set song ↵"', /\bchg\b/.test(tg.cls) && /Set song/.test(tg.txt), tg);
+  const tgi = await p.evaluate(() => { const b = document.getElementById('lockbtn'); return { svg: !!b.querySelector('svg'), title: b.title }; });
+  ok('E6 editing a set song turns the tag into one orange save icon, hover lists the change', /\bchg\b/.test(tg.cls) && tgi.svg && /Set song/.test(tgi.title) && /• /.test(tgi.title), { tg, tgi });
   let saved = null; const onReq = (r) => { if (r.method() === 'POST' && /\/api\/song\/save$/.test(r.url())) saved = JSON.parse(r.postData() || '{}'); }; p.on('request', onReq);
   await p.focus('#cv').catch(() => {}); await p.keyboard.press('Enter'); await wait(2500); p.off('request', onReq);
   const stillSet = await p.evaluate((r) => !!((S.lib || []).find((d) => d.rel === r) || {}).locked, setRel);
@@ -142,7 +143,7 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   ok('F6 Settings: folder, rack name, Live tags, missing part', !!(await p.$('[data-xs=rackFolder]')) && !!(await p.$('[data-xs=rackName]')) && (await p.$$('[data-xsv]')).length === 5);
   await shot('f-export');
   const goBtn = await p.$('#rpgo[data-sh=export]');  // the corner is the Export button on Export (Andy 16:59 Dec 16)
-  ok('F7 the export button is on', goBtn && !(await goBtn.isDisabled()));
+  ok('F7 the export button is on, an icon like the lightbulb', goBtn && !(await goBtn.isDisabled()) && (await p.evaluate(() => { const g = document.getElementById('rpgo'); return !!g.querySelector('svg') && !g.textContent.trim() && g.offsetWidth <= 34 && /Export \d+ rack/.test(g.title); })));
   let exp = null; p.on('response', async (r) => { if (/\/api\/rack\/export$/.test(r.url())) exp = await r.json().catch(() => null); });
   if (goBtn) { await goBtn.click(); for (let i = 0; i < 30 && !exp; i++) await wait(500); }
   await wait(800); s = await st();
@@ -260,6 +261,16 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
       const back = await p.evaluate(() => document.querySelectorAll('#tray .lrow[data-rel]').length);
       ok('T6 Home shows the library again', back > 0, back); }
   }
+  { await p.evaluate(() => { if (S.tab === 'learn') setTab('home'); }); await p.click('#rphd [data-rp=home]'); await wait(800);
+    const fh = await p.evaluate(() => { const f = document.getElementById('rpfold'); return { shown: !!f && !f.hidden && f.offsetWidth > 0, title: f && f.title, libH: document.getElementById('panes').offsetHeight }; });
+    ok('U1 Home header shows the set-folder icon, hover shows its path', fh.shown && /Library folder: \//.test(fh.title), fh);
+    await p.click('#rphd [data-rp=tests]'); await wait(800);
+    const th = await p.evaluate(() => ({ hid: document.getElementById('rpfold').hidden, libH: document.getElementById('panes').offsetHeight }));
+    await p.click('#rpgo'); await wait(2500);
+    const lh = await p.evaluate(() => ({ learn: S.tab === 'learn', libH: document.getElementById('panes').offsetHeight }));
+    await p.evaluate(() => { if (S.tab === 'learn') setTab('tests'); }); await p.click('#rphd [data-rp=export]'); await wait(800);
+    const xh = await p.evaluate(() => document.getElementById('panes').offsetHeight);
+    ok('U2 the bottom panel is Home\'s height on Tests, Export and while learning', th.hid && th.libH === fh.libH && lh.libH === fh.libH && xh === fh.libH, { home: fh.libH, tests: th.libH, learn: lh, exp: xh }); }
   ok('G3 no page errors', errs.length === 0, errs.slice(0, 5));
   await b.close();
   const bad = results.filter((r) => !r[1]).length;
