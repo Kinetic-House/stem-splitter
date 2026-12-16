@@ -2054,15 +2054,40 @@ TEST_DROPS = {"Love and Happiness": 35.16, "Crosscut Saw": 0.74, "Nothing Is Eve
               "Every Day I Have the Blues": 1.64, "Sweet Little Angel": 1.06}
 
 
+_SAVE_LOCKS: dict = {}
+
+
 def save_song(rel: str, edit: dict, bulk: bool = False):
     """Saves, then (unless it's the instant grid rebuild or a bulk Easy confirm) keeps the song's markers as an
-    answer for tuning (Andy 2026-12-12 18:50)."""
-    out = _save_song(rel, edit)
-    if "drop" in edit:  # Andy 17:57 Dec 16: the feel clues follow the Groove he set
+    answer for tuning (Andy 2026-12-12 18:50).
+    Andy 20:51 Dec 16 ("as instant as possible"): the live Groove rebuild (grid_only + stems_later) answers once the
+    full-song grid is written; the stem copies and the feel clues follow in the background. One save per song at a
+    time: the next save waits for that background work."""
+    later = bool(edit.get("stems_later") and edit.get("grid_only"))
+    lk = _SAVE_LOCKS.setdefault(rel, threading.Lock())
+    lk.acquire()
+    try:
+        out = _save_song(rel, edit)
+    except BaseException:
+        lk.release()
+        raise
+
+    def after():
         try:
-            feel_from_groove(rel, keep=True)
+            if later:
+                song = rel_to_path(rel)
+                clips(song, folder_answers(song.parent))
+            if "drop" in edit:  # Andy 17:57 Dec 16: the feel clues follow the Groove he set
+                feel_from_groove(rel, keep=True)
         except Exception as e:  # noqa: BLE001
-            _log(f"{Path(rel).name}: feel not re-heard from the Groove ({e})")
+            _log(f"{Path(rel).name}: stems / feel after the Groove not redone ({e})")
+        finally:
+            lk.release()
+
+    if later:
+        threading.Thread(target=after, daemon=True).start()
+        return out
+    after()
     if not edit.get("grid_only") and not edit.get("draft") and not bulk:
         try:
             record_answer(rel)
@@ -2169,7 +2194,8 @@ def _save_song(rel: str, edit: dict):
             _log(f"{song.name}: parts didn't follow the new grid ({e})")
     if ("starts" in edit or "ends" in edit) and not (edit.get("markers") or edit.get("regrid") or "drop" in edit or "half" in edit):
         full_range(song)  # Start/End moved on the full song: same map, new clip range
-    clips(song, folder_answers(song.parent))
+    if not (edit.get("stems_later") and edit.get("grid_only")):  # the live Groove rebuild does these after answering (save_song)
+        clips(song, folder_answers(song.parent))
     if not edit.get("grid_only"):  # Andy 05:42: fill and tonA/tonB come after the grid is confirmed, never before
         if "fill" in edit:
             save_mark(song, fill_checked=True)  # Andy set or removed the fill himself: the finder leaves it alone
