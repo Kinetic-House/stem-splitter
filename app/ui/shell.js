@@ -247,14 +247,12 @@ function homeHtml() {  // Andy v21: the folder tree with song counts and how man
       + (o ? kids.map((k) => row(k.rel, k.name, d + 1)).join('') : ''); };
   // problems, grouped by what's wrong, one fix per group (Andy 17:01)
   const g = { failed: [], damaged: [], nobeat: [] }; for (const d of S.lib || []) { const x = trayOf(d.rel), s = songState(x); if (g[s]) g[s].push(d.rel); }
-  const run = S.job && S.job.running, N = g.failed.length + g.damaged.length + g.nobeat.length, n = startRels().length;
+  const run = S.job && S.job.running, N = g.failed.length + g.damaged.length + g.nobeat.length;
   const grp = (k, title, btn) => !g[k].length ? '' : `<div class="pgrp"><div class="pgh"><b>${title} · ${g[k].length}</b>${btn}</div>${g[k].slice(0, 8).map((r) => `<div class="pgs" data-brel="${esc(r)}" title="Double-click: open in Learn">${esc(shortName(r))}</div>`).join('')}${g[k].length > 8 ? `<div class="pgs mut">+${g[k].length - 8} more</div>` : ''}</div>`;
   const probs = `<div class="rpsub"><button class="tlink" data-sh="probs">‹ Folders</button><span style="flex:1"></span><button class="tlink" data-sh="log" title="What the last scan or export did, line by line">Scan log</button></div>${N ? grp('failed', 'Scan crashed', `<button class="tb" data-sh="retry" ${run ? 'disabled' : ''} title="Scan these songs again">Scan again</button>`)
     + grp('damaged', 'Damaged file', `<span><button class="tb" data-sh="reveal" title="Show the first one in Finder">Show in Finder</button> <button class="tb" data-sh="damaged" title="Damaged files to replace">List</button></span>`)
     + grp('nobeat', 'No steady beat', `<button class="tb" data-sh="nobeat" title="Open the first one in Learn to check it">Check in Learn</button>`) : '<div class="hnote">No problems here.</div>'}`;
-  const scan = run ? '<button class="tb" data-sh="pause" title="Pause the scan; Carry on scan picks it up later">Pause scan</button>' : n ? `<button class="tb amber" data-sh="scan" title="Asks a few setup questions, then listens to every waiting song here">Scan ${n.toLocaleString()} new</button>` : '';
-  return `<div class="rpbody">${S.showProb ? probs : row(home, homeName, 0)}</div>
-    <div class="rpft">${scan}<span style="flex:1"></span>${N ? `<button class="rpprob" data-sh="probs" title="Songs that failed, damaged files, songs with no steady beat">${N} problem${N === 1 ? '' : 's'}</button>` : ''}${rpMore([['pick', 'Change folder…', 'Pick the folder the app watches, with the Mac\'s folder picker'], ['rescan', 'Rescan drive', 'Look for new or renamed folders and songs on the drive'], ['probs', S.showProb ? 'Back to folders' : 'Problems and scan log', 'Songs that failed, damaged files, songs with no steady beat']], 'sh')}</div>`;
+  return `<div class="rpbody">${S.showProb ? probs : row(home, homeName, 0)}</div>`;
 }
 
 // ---------- Export: the batch ----------
@@ -387,3 +385,35 @@ whenReady(shellInit);
 function scoresClose() { if (!S.scores) return; S.scores = false; S.lhist = false; procRender(true); shellRender(true); }
 addEventListener('keydown', (e) => { if (e.key !== 'Escape' || !S.scores || e.metaKey || e.ctrlKey || e.altKey || e.target.matches('input,select,textarea')) return;
   if (document.querySelector('#rlskipm') || ($('#ctx') && $('#ctx').style.display === 'block')) return; e.preventDefault(); e.stopImmediatePropagation(); scoresClose(); }, true);
+
+// Andy 2026-12-16 08:07: right-click a folder in the Home tree: Rescan this folder (from scratch, his set and answered
+// songs kept, with an undo), Undo last rescan, Rescan drive (was in the ⋯ menu).
+document.addEventListener('contextmenu', async (e) => { const row = e.target.closest && e.target.closest('#rptop .rptr[data-open]'); if (!row) return; e.preventDefault(); e.stopPropagation();
+  const rel = row.dataset.open, run = S.job && S.job.running, nP = probCount();
+  // Andy 08:15: the footer under the folder tree is gone; its buttons live here (Scan N new, Pause scan, problems, Change folder)
+  const tail = [null, ['Rescan drive', () => rescanDrive()], ['Change folder…', () => shAct('pick')], [`Problems and scan log${nP ? ` (${nP})` : ''}`, () => { S.showProb = true; shellRender(true); }]];
+  if (!rel) return showCtx((run ? [['Pause scan', () => shAct('pause')]] : []).concat(tail.slice(1)), e);
+  const name = row.querySelector('.nm') ? row.querySelector('.nm').textContent : rel; let plan = null;
+  try { plan = await api('/api/rescan/plan', { prefix: rel }); } catch (x) { return toast(x.message, 4000); }
+  const n = plan.redo.length + plan.new.length, last = plan.last && plan.last.stamp, items = [];
+  const nNew = rel === S.folder ? startRels().length : plan.new.length;  // the open folder counts like the old button (ticked songs, songs not listed yet)
+  if (run) items.push(['Pause scan', () => shAct('pause')]); else if (nNew) items.push([`Scan ${nNew.toLocaleString()} new…`, () => scanNew(rel)]);
+  items.push(run ? ['Rescan this folder (pause the scan first)', () => toast('Pause the scan first.', 2500)] : [n ? `Rescan this folder (${n.toLocaleString()} song${n === 1 ? '' : 's'})…` : 'Rescan this folder (nothing to rescan)', () => rescanFolder(rel, name, plan)]);
+  if (last) items.push([`Undo last rescan (${plan.last.n} song${plan.last.n === 1 ? '' : 's'})`, () => rescanUndo(last)]);
+  items.push(...tail);
+  showCtx(items, e); }, true);
+function probCount() { let n = 0; for (const d of S.lib || []) if (['failed', 'damaged', 'nobeat'].includes(songState(trayOf(d.rel)))) n++; return n; }
+async function scanNew(rel) { if (S.folder !== rel) await openFolder(rel); if (S.folder !== rel) return; S.rescanList = null; S.startList = startRels(); S.drop = null; ask('start'); }
+async function rescanFolder(rel, name, plan) { const n = plan.redo.length + plan.new.length; if (!n) return toast(plan.kept ? `Nothing to rescan: all ${plan.kept} songs here are set or answered by you.` : 'No scanned songs in this folder yet.', 4000);
+  if (!confirm(`Rescan "${name}" from scratch?\n\n${plan.redo.length} finished song${plan.redo.length === 1 ? '' : 's'}: grid, warp and the app's markers are done again.${plan.new.length ? `\n${plan.new.length} not scanned yet: scanned too.` : ''}\n${plan.kept ? `${plan.kept} song${plan.kept === 1 ? '' : 's'} you set or answered: kept as they are.` : ''}\n\nStems are reused (no splitting). Everything is backed up: right-click the folder > Undo last rescan.`)) return;
+  if (S.folder !== rel) await openFolder(rel); if (S.folder !== rel) return;  // unsaved changes: the leave pop-up asks first
+  S.rescanFolder = rel; S.startList = S.rescanList = plan.redo.concat(plan.new); S.rescanAll = false; S.drop = null; ask('start'); }
+async function rescanUndo(stamp) { if (!confirm('Put every song of the last rescan back as it was (grid, warp, markers)?')) return;
+  try { const r = await api('/api/rescan/undo', { stamp }); toast(`Put back ${r.n} song${r.n === 1 ? '' : 's'}.`, 4000); listChanged(); refreshTray(); if (S.song) openSong(S.song, true); } catch (x) { toast(x.message, 5000); } }
+async function rescanSongs(rels) { if (S.job && S.job.running) return toast('Pause the scan first.', 2500); rels = rels.filter((r) => { const x = trayOf(r); return !x || !['running', 'queued'].includes(x.st); }); if (!rels.length) return;
+  const set = rels.filter((r) => ((S.lib || []).find((d) => d.rel === r) || {}).locked).length, one = rels.length === 1 ? shortName(rels[0]) : `${rels.length} songs`;
+  if (!confirm(`Rescan ${one} from scratch?\n\nGrid, warp and markers are done again. Stems are reused (no splitting).${set ? `\n\n${set === rels.length && set === 1 ? 'This song is set' : `${set} of them are set`}: your markers on ${set === 1 ? 'it' : 'them'} are done again too (your answers stay saved for learning).` : ''}\n\nEverything is backed up: right-click the folder > Undo last rescan.`)) return;
+  if (railsOn && typeof railsOn === 'function' && railsOn() && rels.includes(S.song)) railsLeave();
+  const dirs = rels.map((r) => r.split('/').slice(0, -1)); let cd = dirs[0] || []; dirs.forEach((d) => { let i = 0; while (i < cd.length && cd[i] === d[i]) i++; cd = cd.slice(0, i); });
+  S.rescanFolder = cd.join('/');  // the songs' own folder: Start only runs inside one folder, without switching the library
+  S.startList = S.rescanList = rels; S.rescanAll = true; S.drop = null; ask('start'); }
