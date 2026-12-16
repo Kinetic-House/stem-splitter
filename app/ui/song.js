@@ -688,6 +688,9 @@ function onWavePointer(e) {
   const x0 = e.clientX, b0 = sn(xToBeat(e.clientX)); cv.setPointerCapture(e.pointerId);
   const mv = (m) => { if (Math.abs(m.clientX - x0) < 4) return; creepDrag(m, mv); const b1 = sn(xToBeat(m.clientX)); S.selRange = b1 === b0 ? null : [Math.min(b0, b1), Math.max(b0, b1)]; if (S.selRange) S.cursor = S.selRange[0]; draw(); updateHdr(); };
   const up = (u) => { cv.removeEventListener('pointermove', mv); cv.removeEventListener('pointerup', up);
+    /* Andy 08:14 Dec 16: a click (no drag) in the bottom half of the waveform picks that part and puts the play-from line on its start, so Space plays it from the beginning */
+    if (!S.selRange && Math.abs(u.clientX - x0) < 4 && !rh && y > WARP_LANE + (r.height - WARP_LANE) / 2 && S.warp) { const b = xToBeat(u.clientX), ps = partsNow(); let i = -1; ps.forEach((p, k) => { if (p.b <= b + 0.001) i = k; });
+      if (i >= 0 && ps[i].name && !partGuess(ps[i])) { S.selRegion = null; return pickPartAt(b); } }
     if (!S.selRange && Math.abs(u.clientX - x0) < 4 && rh && rh[1] === 2 && !nearWarp) { // a click on a region plays just it, cycling (item 17)
       S.sel = 'rg'; S.selRegion = rh[0].id; S.selRange = [rh[0].b0, rh[0].b1]; S.cursor = rh[0].b0; draw(); updateHdr(); return play(null, secAt(rh[0].b0)); }
     S.selRegion = null; if (S.playing && S.selRange) play(null, secAt(S.selRange[0])); }; // dragging a selection loops it right away
@@ -1103,8 +1106,7 @@ function draw() {
     g.globalAlpha = 0.45; g.strokeStyle = '#ffd27a'; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); g.setLineDash([]);
     g.globalAlpha = 0.85; g.font = '600 10px system-ui'; const lb = '?', tw = g.measureText(lb).width + 10;  /* Andy 20:54 "what is this?": say it (click hears it, drag the marker there to take it) */
     g.fillStyle = '#ffd27a'; g.beginPath(); g.moveTo(x, 26); g.lineTo(x + tw, 26); g.lineTo(x + tw, 40); g.lineTo(x, 44); g.closePath(); g.fill(); g.fillStyle = '#111'; g.fillText(lb, x + 5, 37); g.globalAlpha = 1; }
-  { const ps = partsNow(); if (ps.length && S.warp) for (const p of ps) { const x = Math.round(beatToX(p.b, W)); if (x >= 0 && x <= W) { g.fillStyle = 'rgba(17,17,17,.35)'; g.fillRect(x, 25, 1, H - 25); } } }  // a faint line down from each part start
-  partLens(g, W, H);
+    partLens(g, W, H);
   // warp markers (yellow dots on the centre line) + stretch shading
   if (S.warp) {
     const w = S.warp, avg = (w[w.length - 1][1] - w[0][1]) / ((w[w.length - 1][0] - w[0][0]) || 1);
@@ -1122,6 +1124,7 @@ function draw() {
     g.fillStyle = 'rgba(60,60,60,.2)'; g.fillRect(0, 0, W, WARP_LANE);  /* Andy 06:14: see-through so the grid lines show */ g.fillStyle = '#2a2a2a'; g.fillRect(0, WARP_LANE, W, 1);  // Andy 06:12 Dec 15: like Live's warp strip (bar lines run through it, light hit ticks)
     { const bs = Math.max(gridNow(), S.span / W * 3); for (const b of gridSteps(S.p0, S.p0 + S.span, bs)) { const x = Math.round(beatToX(b, W)) + .5; g.strokeStyle = onOne(b) ? 'rgba(0,0,0,.35)' : 'rgba(0,0,0,.15)'; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, WARP_LANE); g.stroke(); } }
     g.fillStyle = '#c2c2c2'; { const tri = rulerStep(W) < barLen();  /* Live: small down-triangles once zoomed in to beats, tiny ticks further out */ const flagX = (S.warp || []).filter((m, k) => markLabel(k)).map((m) => beatToX(m[0], W)); for (const t of S.info.beats || []) { const x = beatToX(beatAt(t), W); if (x < 0 || x > W || flagX.some((f) => Math.abs(f - x) < 4)) continue;  /* no hit tick under a flag (Andy 07:26 Dec 16) */ if (tri) { g.beginPath(); g.moveTo(x - 3.5, 12); g.lineTo(x + 3.5, 12); g.lineTo(x, 16.5); g.closePath(); g.fill(); } else g.fillRect(Math.round(x), 14, 2, 3); } }
+    /* Andy 08:06 Dec 16: parts have NO lines in the waveform (or warp strip / bar numbers), just their colour wash */
     // play point and playhead go under the tabs and never above a tab's top edge (Andy 2026-12-11)
     // Andy 2026-12-16 06:53 (Live's look): the play-from line is a thin solid white line through the waves only (not the warp strip);
     // the real-time playhead is drawn last, full height, in front of everything (below)
@@ -1155,7 +1158,7 @@ function draw() {
   }
 
   if (S.selRange) { const a = beatToX(S.selRange[0], W), b = beatToX(S.selRange[1], W); g.fillStyle = 'rgba(120,175,200,.55)'; g.fillRect(a, 25, b - a, H - 25); }
-  else { const q = pickedSpan(); if (q) { const a = beatToX(q.a, W), b = beatToX(q.z, W); g.fillStyle = 'rgba(120,175,200,.35)'; g.fillRect(a, 25, b - a, H - 25); } }
+  else { const q = S.sel === 'part' ? null : pickedSpan(); if (q) { const a = beatToX(q.a, W), b = beatToX(q.z, W); g.fillStyle = 'rgba(120,175,200,.35)'; g.fillRect(a, 25, b - a, H - 25); } }
   // the selected clip's Start/End lines; only a loop that is on darkens the waveform outside them (Andy 2026-12-11)
   { const a = beatToX(clipStart(S.clip), W), b = beatToX(clipEnd(S.clip), W); g.fillStyle = '#d9d9d9'; g.fillRect(Math.round(a), 25, 1, H - 25); g.fillRect(Math.round(b) - 1, 25, 1, H - 25); } // lines sit inside Start/End, on the flags' straight edges
   // ruler
@@ -1170,11 +1173,11 @@ function draw() {
     pb.innerHTML = ps.map((p, i) => { const a = beatToX(p.b, W), z = i + 1 < ps.length ? beatToX(ps[i + 1].b, W) : partEndX(W); if (z < 0 || a > W) return '';
       const gs = partGuess(p), lab = labs[i] + (gs && p.name ? '?' : '');
       if (gs && S.tguessHide) return '';
-      return `<span class="pt${S.sel === 'part' && S.selPart === i ? ' picked' : ''}${p.name ? '' : ' blank'}${gs ? ' guess' : ''}" data-pi="${i}" style="left:${Math.round(a)}px;width:${Math.max(2, Math.round(z - a))}px"><b style="color:#111;background:${p.name ? PARTC[p.name] || '#ccc' : '#bbb'}">${esc(lab)}</b></span>${Math.abs(p.b) > 0.01 ? `<i class="pedge" data-pi="${i}" style="left:${Math.round(a) - 5}px" title="Drag to move where ${esc(labs[i])} starts"></i>` : ''}`; }).join('') + (() => { if (!ps.length || !ps[ps.length - 1].name) return ''; const x = partEndX(W); return x > 0 && x < W + 5 ? `<i class="pedge" data-pi="${ps.length}" style="left:${Math.round(x) - 5}px" title="Drag to end the last part earlier (what's after it doesn't count)"></i>` : ''; })(); } }  /* Andy 08:53 Dec 15: the last part's right edge drags too */
+      return `<span class="pt${S.sel === 'part' && S.selPart === i ? ' picked' : ''}${p.name ? '' : ' blank'}${gs ? ' guess' : ''}" data-pi="${i}" style="left:${Math.round(a)}px;width:${Math.max(2, Math.round(z - a))}px"><b style="color:#111;background:${p.name ? PARTC[p.name] || '#ccc' : '#bbb'}">${esc(lab)}</b></span>${Math.abs(p.b) > 0.01 ? `<i class="pedge" data-pi="${i}" style="left:${Math.round(a) - 5}px" title="Drag to move where ${esc(labs[i])} starts"></i>` : ''}`; }).join('') + (() => { if (!ps.length || !ps[ps.length - 1].name) return ''; const x = partEndX(W); return x > 0 && x < W + 5 ? `<i class="pedge" data-pi="${ps.length}" style="left:${Math.round(x) - 5}px" title="Drag to end the last part earlier (what's after it doesn't count)"></i>` : ''; })(); pb.insertAdjacentHTML('beforeend', partRulerEdges(W).replace(/<i style="/g, '<i class="pjoin" style="'));  /* the same shared part lines on the name strip (Andy 07:51 Dec 16) */ } }  /* Andy 08:53 Dec 15: the last part's right edge drags too */
   renderBands(W);  // again: Follow may have scrolled during this draw
   { const fb = $('#fillband'), cvh = $('#cv'); if (fb && cvh) { fb.style.top = (cvh.offsetTop + WARP_LANE) + 'px'; fb.style.height = Math.max(0, cvh.offsetHeight - WARP_LANE) + 'px';  /* Andy 07:41: his fills sit just above the part-name row; Andy 08:02: the app's guessed fills are small labels under the warp strip */ } }  // Andy 05:38 Dec 15: fills = small labels along the bottom of the wave
   layoutStemCol();
-  ru.innerHTML = html;  // Andy 00:21 Dec 16: no Grid chip; right-click the bar numbers for the grid (rulerMenu)
+  ru.innerHTML = html;  // part borders on top of the bar numbers (Andy 07:47 Dec 16)  // Andy 00:21 Dec 16: no Grid chip; right-click the bar numbers for the grid (rulerMenu)
   const flag = (t, end) => { const c = TAGC[t] || '#d9d9d9'; return `<svg width="13" height="16" viewBox="0 0 10 12"><path d="${end ? 'M9.25 .75v10.5L.75 6z' : 'M.75 .75v10.5L9.25 6z'}" fill="${t === S.clip ? c : 'none'}" stroke="${t === S.clip ? '#000' : c}" stroke-width="1.5"/></svg>`; };
   const plus = (o) => { const t = o.t, c = TAGC[t] || '#ddd', x = Math.round(beatToX(o.b, W)), at = fmtBeat(o.b);
     return `<div class="cmplus" style="left:${x}px;color:${c}"><b data-plus="end" data-t="${t}" data-b="${o.b}" title="Set ${t}'s End at ${at}"><svg width="13" height="16" viewBox="0 0 10 12"><path d="M9.25 .75v10.5L.75 6z" fill="none" stroke="${c}" stroke-width="1.5"/></svg></b><b data-plus="start" data-t="${t}" data-b="${o.b}" title="Set ${t}'s Start at ${at}"><svg width="13" height="16" viewBox="0 0 10 12"><path d="M.75 .75v10.5L9.25 6z" fill="none" stroke="${c}" stroke-width="1.5"/></svg></b></div>`; };
