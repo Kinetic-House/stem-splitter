@@ -246,9 +246,12 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
     if (T && T.n > T.done) {
       const lib = await p.evaluate(() => ({ rows: document.querySelectorAll('#tray .lrow[data-rel]').length, note: (document.querySelector('#tray .empty') || {}).textContent || '', panel: document.querySelectorAll('#rptop .tsong').length }));
       ok('T3 on Tests the run\'s songs are listed only in the panel (library empty)', lib.rows === 0 && /Tests panel/.test(lib.note) && lib.panel === T.n, lib);
+      const top0 = await p.$eval('#rptop .tsong:not(.done)', (e) => e.dataset.tsong);
       await p.click('#rpgo'); await wait(2500); s = await st();
-      ok('T4 the lightbulb on Tests opens a run song in Learn', s.tab === 'learn' && T.rels.includes(s.song), s);
+      ok('T4 the lightbulb on Tests opens the panel\'s top song in Learn', s.tab === 'learn' && s.song === top0, { s, top0 });
       const was = s.song; for (let i = 0; i < 40 && (await st()).song === was; i++) { await p.keyboard.press('Enter'); await wait(900); }
+      const nx = await p.evaluate((was) => ({ song: S.song, top: ([...document.querySelectorAll('#rptop .tsong')].map((e) => e.dataset.tsong).filter((r) => r !== was && inTestRun(r)))[0] }), was);
+      ok('T4b after setting a song Learn opens the next song down the panel', nx.song !== was && nx.song === nx.top, nx);
       await wait(6000);
       const T2 = await p.evaluate(() => { const r = testRun(null) || (S.tests.runs || [])[0]; return { done: r.done.length, panel: S.panel, txt: (document.querySelector('#rptop .trh') || {}).textContent || '' }; });
       ok('T5 setting a run song counts it on the Tests panel', T2.done > T.done && T2.panel === 'tests', T2);

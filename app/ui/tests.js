@@ -51,11 +51,16 @@ function testsHtml() {
   const rows = past.map((r) => `<div class="trow" title="Made ${esc(r.made || '')}"><span class="nm">${esc(r.name)}</span><span class="mut">${r.done.length}/${r.rels.length}</span>${testScoreHtml(r, false)}</div>`).join('');
   return `<div class="rpbody">${top}${rows ? `<div class="tpast"><div class="tph">Earlier runs</div>${rows}</div>` : ''}</div>`;
 }
-// the lightbulb on Tests: open the run's songs, then Learn (on the run's first song still to do)
+// Andy 17:37 Dec 16: "make the button start the tests and go down the list": Learn takes the Tests panel's list top
+// to bottom, so the lightbulb starts on the top song still to do and each Next is the one under it (skipped ones last)
+function testsNext(cur) { const run = testRun(); if (!run) return null; const T = (S.train && S.train.songs) || {};
+  const todo = testOrder(run).filter((r) => r !== cur && inTestRun(r));
+  return todo.find((r) => !(T[r] || {}).skipped_at) || todo[0] || null; }
+// the lightbulb on Tests: open the run's songs, then Learn on the panel's top song still to do
 async function testsLearn() {
   const run = testRun(); if (!run) return setTab('learn');
   const f = testFolder(run); if (S.folder !== f) await openFolder(f);
-  const first = run.rels.find((r) => inTestRun(r));
+  const first = testsNext(null);
   if (first) { S.autoOpenFor = S.folder; return openInLearn(first); }
   return setTab('learn');
 }
