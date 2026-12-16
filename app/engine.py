@@ -2428,29 +2428,22 @@ _CHORD_CACHE: dict = {}
 
 
 def _chord_frames(ton):
-    """Essentia chord labels every 2048 samples (~46 ms) of a tonal stem, and their times. Cached per file."""
+    """Chord labels (with 7ths, e.g. "A#m7"; "N" = none) every 2048 samples (~46 ms) of a tonal stem, and their
+    times (chords.read, Andy 2026-12-16: the 7ths reader won 34 of 35 expert-checked songs). Cached per file."""
     import numpy as np
-    import essentia.standard as es
+    import chords as CH
     key = (str(ton), Path(ton).stat().st_mtime if Path(ton).exists() else None)
     if key in _CHORD_CACHE:
         return _CHORD_CACHE[key]
-    seen = _saved(ton, "chords")
+    seen = _saved(ton, f"chords{CH.VERSION}")
     if seen is not None and "ch" in seen:
         _CHORD_CACHE.clear()
         _CHORD_CACHE[key] = ([str(c) for c in seen["ch"]], np.asarray(seen["t"], float))
         return _CHORD_CACHE[key]
-    y = es.MonoLoader(filename=str(ton), sampleRate=44100)()
-    win, spec = es.Windowing(type="blackmanharris62"), es.Spectrum()
-    peaks, hpcp = es.SpectralPeaks(minFrequency=40, maxFrequency=5000, maxPeaks=60, orderBy="magnitude"), es.HPCP(size=12)
-    H = []
-    for fr in es.FrameGenerator(y, frameSize=8192, hopSize=2048, startFromZero=True):
-        f, m = peaks(spec(win(fr)))
-        H.append(hpcp(f, m))
-    ch, _ = es.ChordsDetection(hopSize=2048, sampleRate=44100, windowSize=1)(np.array(H, dtype=np.float32))
-    t = np.arange(len(ch)) * 2048 / 44100 + 4096 / 44100
-    _save_heard(ton, "chords", {"ch": np.array([str(c) for c in ch]), "t": t})
+    ch, t = CH.read(ton)
+    _save_heard(ton, f"chords{CH.VERSION}", {"ch": np.array([str(c) for c in ch]), "t": np.asarray(t, float)})
     _CHORD_CACHE.clear()
-    _CHORD_CACHE[key] = (list(ch), t)
+    _CHORD_CACHE[key] = (list(ch), np.asarray(t, float))
     return _CHORD_CACHE[key]
 
 
@@ -2466,11 +2459,9 @@ def _chord_phase(song: Path, beats):
         ch, t = _chord_frames(ton)
     except Exception:  # noqa: BLE001
         return None
+    import chords as CH
     b = np.asarray(beats, float)
-    lab = []
-    for i in range(len(b) - 1):
-        sel = [c for c, x in zip(ch, t) if b[i] <= x < b[i + 1]]
-        lab.append(max(set(sel), key=sel.count) if sel else None)
+    lab = [CH.triad(CH.chord_at(ch, t, b[i], b[i + 1])) for i in range(len(b) - 1)]  # 7ths count as their triad
     votes = np.zeros(4)
     for i in range(1, len(lab) - 1):
         if lab[i] and lab[i - 1] and lab[i] != lab[i - 1] and lab[i + 1] == lab[i]:
@@ -2480,8 +2471,8 @@ def _chord_phase(song: Path, beats):
 
 
 def _chords_fn(song: Path):
-    """Essentia's chord reader on the tonal stem (Andy 2026-12-12 06:37): returns bar_t -> (n, 24) one-hot of each
-    bar's majority chord (root * 2 + minor). None when Essentia isn't installed or there's no tonal stem."""
+    """The chord reader on the tonal stem (Andy 2026-12-12 06:37; 7ths reader 2026-12-16): returns bar_t -> (n, 24)
+    one-hot of each bar's majority chord (root from A * 2 + minor; 7ths count as their major/minor triad). None when Essentia isn't installed or there's no tonal stem."""
     ton = stem_path(song, "ton")
     if not ton:
         return None
@@ -2492,20 +2483,14 @@ def _chords_fn(song: Path):
     import numpy as np
 
     def fn(bar_t):
+        import chords as CH
         ch, t = _chord_frames(ton)
-        names = ["A", "A#", "B", "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#"]
-        alias = {"Bb": "A#", "Db": "C#", "Eb": "D#", "Gb": "F#", "Ab": "G#"}
         bt = np.asarray(bar_t, float)
         out = np.zeros((len(bt) - 1, 24))
         for j in range(len(bt) - 1):
-            sel = [c for c, x in zip(ch, t) if bt[j] <= x < bt[j + 1]]
-            if not sel:
-                continue
-            c = max(set(sel), key=sel.count)
-            minor = c.endswith("m")
-            root = alias.get(c.rstrip("m"), c.rstrip("m"))
-            if root in names:
-                out[j, names.index(root) * 2 + minor] = 1
+            tr = CH.triad(CH.chord_at(ch, t, bt[j], bt[j + 1]))
+            if tr:  # same layout as before: (root counted from A) * 2 + minor
+                out[j, ((tr[0] - 9) % 12) * 2 + (tr[1] == "min")] = 1
         return out
     return fn
 
@@ -5026,3 +5011,103 @@ def undo_remove(stamp: str) -> dict:
                     tt.append(x["tray"]); _save_tray(tt)
     f.rename(f.with_name(f.name + ".undone"))
     return {"ok": True, "files": back, "songs": len(log["songs"])}
+
+
+_SONG_CHORDS: dict = {}
+
+
+def song_chords(rel: str) -> dict:
+    """Chords of each part (Andy 19:34-19:38 UTC Dec 16): letters for the app (Am F C G), the number loop and family
+    for Live tags (6-4-1-5, "Pop four"), and the part's own key when it leaves the song's key. Andy's typed chords for
+    a part (marks "part_chords", by the part's beat) win over what the app hears.
+    Returns {"key", "keys": every key the song uses, "parts": [{b, name, letters, numbers, family, key, by}]}."""
+    import numpy as np
+    import chords as CH
+    s = rel_to_path(rel)
+    m = mark_of(s)
+    key = m.get("key") if m.get("key_by_andy") else key_of(base_name(s))
+    fixed = m.get("part_chords") or {}
+    ps = song_parts(rel).get("parts") or []
+    ton = stem_path(s, "ton")
+    out = {"key": key, "keys": [key] if key else [], "parts": []}
+    if not ps:
+        return out
+    g = read_asd(s) or {}
+    mk = g.get("markers") or []
+    heard = None
+    if ton and len(mk) >= 2:
+        ck = (str(ton), Path(ton).stat().st_mtime, json.dumps(ps), json.dumps(mk))
+        if _SONG_CHORDS.get("k") == ck:
+            heard = _SONG_CHORDS["v"]
+        else:
+            try:
+                ch, t = _chord_frames(ton)
+                mb, ms = np.array([x[0] for x in mk], float), np.array([x[1] for x in mk], float)
+                spb = (ms[-1] - ms[0]) / max(1e-9, mb[-1] - mb[0])
+
+                def sec(b):  # beat -> seconds through the warp, straight on past the first/last marker
+                    if b < mb[0]:
+                        return float(ms[0] + (b - mb[0]) * spb)
+                    if b > mb[-1]:
+                        return float(ms[-1] + (b - mb[-1]) * spb)
+                    return float(np.interp(b, mb, ms))
+                N = bar_len(s)
+                end_b = mb[-1] + (float(t[-1]) - ms[-1]) / spb if len(t) else mb[-1]
+                heard = []
+                for i, p in enumerate(ps):
+                    b0 = float(p["b"])
+                    b1 = float(ps[i + 1]["b"]) if i + 1 < len(ps) else end_b
+                    edges = [sec(x) for x in np.arange(b0, b1 + 0.01, N)]
+                    heard.append(CH.bar_chords(ch, t, edges) if len(edges) > 1 else [])
+                _SONG_CHORDS.update(k=ck, v=heard)
+            except Exception as e:  # noqa: BLE001
+                _log(f"chords: {s.name}: {type(e).__name__}: {e}")
+                heard = None
+    for i, p in enumerate(ps):
+        mine = fixed.get(f"{float(p['b']):g}")
+        bars = mine.split() if mine else (heard[i] if heard else [])
+        pr = CH.part_progression(bars, key) if bars else {"letters": [], "loop": [], "numbers": "", "family": None}
+        pk = CH.part_key(bars, key)
+        if pk:  # numbers count from the part's own key
+            pr = CH.part_progression(bars, pk)
+            if pk not in out["keys"]:
+                out["keys"].append(pk)
+        out["parts"].append({"b": p["b"], "name": p.get("name"), "letters": pr["loop"], "heard": pr["letters"], "numbers": pr["numbers"],
+                             "family": pr["family"], "key": pk, "by": "andy" if mine else ("app" if heard else None)})
+    return out
+
+
+def set_part_chords(rel: str, b: float, text: str) -> dict:
+    """Andy types a part's chords (right-click a part, 19:38 UTC Dec 16), e.g. "Am F C G". Empty = back to the app's.
+    Kept in marks "part_chords" by the part's beat; also the answer key for scoring the chord reader."""
+    import chords as CH
+    s = rel_to_path(rel)
+    cur = dict(mark_of(s).get("part_chords") or {})
+    words = [w for w in str(text or "").replace(",", " ").replace("|", " ").split() if w]
+    bad = [w for w in words if not CH.parse(w)]
+    if bad:
+        raise ValueError(f"not a chord: {' '.join(bad)}")
+    k = f"{float(b):g}"
+    if words:
+        cur[k] = " ".join(CH.pretty(w) for w in words)
+    else:
+        cur.pop(k, None)
+    save_mark(s, part_chords=cur or None)
+    return song_chords(rel)
+
+
+def chord_tags(rel: str) -> list:
+    """Live tags for a song's chords (Andy 19:35-19:36 UTC Dec 16): Chords|6-4-1-5 per distinct loop, Chord family|Pop
+    four, and Key|X for every other key the song uses (the main key tag is written already)."""
+    try:
+        sc = song_chords(rel)
+    except Exception:  # noqa: BLE001
+        return []
+    out = []
+    for p in sc["parts"]:
+        if p["numbers"] and 2 <= p["numbers"].count("-") + 1 <= 8 and f"Chords|{p['numbers']}" not in out:
+            out.append(f"Chords|{p['numbers']}")
+        if p["family"] and f"Chord family|{p['family']}" not in out:
+            out.append(f"Chord family|{p['family']}")
+    out += [f"Key|{k}" for k in sc["keys"][1:]]
+    return out

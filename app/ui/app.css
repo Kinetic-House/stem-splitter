@@ -865,6 +865,12 @@ body.rails #songbar #sbmid > #lvvol,body.rails #songbar #sbmid > #lvmet,body.rai
 .rpico:hover{color:var(--grey-0);background:var(--grey-750)}.rpico[hidden]{display:none}
 .settag.ico{width:30px;padding:0;justify-content:center}
 
+/* chords on each part (Andy 19:34 Dec 16) */
+#wavewrap>#partsband .pt b .pch{font-weight:500;opacity:.8}
+#chordbox{position:fixed;z-index:60;display:none;width:320px;padding:10px;background:var(--grey-1,#2a2a2a);border:1px solid #000;border-radius:var(--radius);box-shadow:0 6px 18px rgba(0,0,0,.5);color:#eee;font:12px system-ui}
+#chordbox label{display:block;font-weight:600}
+#chordbox input{display:block;width:100%;box-sizing:border-box;margin:6px 0;padding:5px 7px;font:14px system-ui;background:#111;color:#fff;border:1px solid #555;border-radius:3px}
+#chordbox small{color:#aaa}
 /* Andy 20:15 Dec 16: no folder path in the top bar; the search box sits top-left, larger and easier to see */
 body.shell #tleft #crumbs{display:none}
 #tleft #lsearch{flex:0 1 380px;width:380px;max-width:100%;height:30px;padding:0 6px 0 10px;gap:8px;background:var(--grey-900);border:1px solid var(--grey-500);border-radius:6px;color:var(--grey-200)}
