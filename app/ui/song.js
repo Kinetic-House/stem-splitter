@@ -195,7 +195,7 @@ function buildTrack() {
   const keybar = '';  // the song's question lives in the footer row (Andy 22:24: no empty strip, no jump)
   pvlvPark();
   $('#track').innerHTML = `${keybar}<div id="songbar">
-    <span class="sbside left"><button class="tb" id="lockbtn" title="Confirm and lock this song (L)" aria-pressed="false">${lockSvg(false)}</button><button class="tb" id="histbtn" title="History: every change to this song (open an earlier version)" aria-label="History">▾</button><span class="nm" title="${esc(i.name)} · right-click: History">${esc(songTitle(i.name).replace(/ - /, ' – '))}</span><button class="tb" id="nextbtn" title="Confirm &amp; next: confirm this song (only this song) and open the next one (Enter)">Confirm ›</button><span id="trslot" class="grp"></span>
+    <span class="sbside left"><span style="position:relative;display:inline-flex"><button class="settag off" id="lockbtn"></button><div id="chglist"></div></span><button class="tb" id="histbtn" title="History: every change to this song (open an earlier version)" aria-label="History">▾</button><span class="nm" title="${esc(i.name)} · right-click: History">${esc(songTitle(i.name).replace(/ - /, ' – '))}</span><button class="tb" id="nextbtn" title="Confirm &amp; next: confirm this song (only this song) and open the next one (Enter)">Confirm ›</button><span id="trslot" class="grp"></span>
     <span class="grp">
       ${i.key ? `<span style="position:relative;display:inline-flex">${keypop}<button class="tb q ${keyAsk && !S.keyShut ? 'on' : ''}" id="keybtn" title="${kc ? 'Key used in names and tags. Click to see the key check and change it' : 'Key from Mixed In Key (no key check yet)'}" ${kc ? '' : 'disabled'}>${esc(i.key)}${mk.key_by_andy ? ' ✓' : ''}</button></span>` : ''}
       <span id="tempotxt" class="mut"></span>
@@ -207,7 +207,7 @@ function buildTrack() {
     <span id="qzone"><span id="qstrip" class="${S.q && S.q.rel === i.rel ? (S.q.answered ? 'done' : 'ask') : isCheckSong(i.rel) ? 'ask' : ''}"><span id="qslot">${qBarHtml()}</span></span></span>
     <span class="sbside right"><span id="xname" class="mut"></span>
     <span class="grp">
-      <span id="savewrap" style="position:relative;margin-left:6px"><button class="tb go" id="savebtn">Save</button><button class="tb go" id="savemenu" aria-expanded="false" title="What changed, and Revert">▾</button><div id="chglist"></div></span></span>
+      </span>
     ${i.beats_error ? `<span style="color:#ff9b9b">Beats: ${esc(i.beats_error)}</span>` : ''}</span>
     </div>
     <div id="tbody"><div id="stemcol"></div><div id="wavewrap"><div id="secrow" aria-hidden="true"></div><div id="ruler" title="Click to set the play point"></div><div id="partsband" title="Song parts. Click a part: pick it (Play starts there; while playing, the next Play does). Right-click: rename it, move or remove its start, or start a new part here."></div><div id="loopband" data-name="Loops" title="Loops. Each block is a loop on a part; the icons say which stems it is cut from (hover to add one). Right-click an empty spot to add a loop."></div><div id="fillband" data-name="Fills" title="Drum fills. Each block leads into the part it names. Right-click an empty spot to add a fill."></div><div id="clipm" title="Each clip's Start ▷ and End ◁, one row per stem. Click a flag to show and play that stem; drag to move (whole beats)."></div><canvas id="cv" tabindex="0" aria-label="Waveform. Double-click in the marker lane at the top adds a warp marker; drag an orange tab to warp; Delete removes it."></canvas></div></div>`;
@@ -396,13 +396,12 @@ $('#track').addEventListener('click', async (e) => {
 });
 async function onSongbar(e) {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.id === 'typebtn') return isLocked() ? toast('Locked. Press L to unlock.', 2500) : pickType(b);
+  if (b.id === 'typebtn') return isLocked() ? toast(VER_MSG, 3000) : pickType(b);
   if (b.id === 'feelbtn') return pickFeel(b);
   if (b.id === 'introkbtn') return pickIntroKind(b);
   if (b.id === 'notesbtn') return pickNotes(b);
   if (b.id === 'keybtn') { const open = !!$('#keypop'); S.keyOpen = !open; S.keyShut = open; buildTrack(); draw(); return; }
   if (b.id === 'keyshut') { S.keyOpen = false; S.keyShut = true; buildTrack(); draw(); return; }
-  if (b.id === 'savemenu') { const c = $('#chglist'), o = !c.classList.contains('open'); c.classList.toggle('open', o); b.setAttribute('aria-expanded', o); return; }
   if (b.id === 'zfit') { if (S.zoomDragged) { S.zoomDragged = false; return; } S.zoomStack = (S.zoomStack || []).concat([[S.p0, S.span]]);
     if (S.selRange) zoomTo(S.selRange[0], S.selRange[1] - S.selRange[0]); else zoomTo(-1e9, 1e9); }
   if (b.id === 'tfbtn') return tfMenu(b);
@@ -616,7 +615,7 @@ function clipMarks() { return [{ id: 'start', label: `Start (${S.clip})`, at: cl
 function qFlags() { const q = S.q; if (!q || q.rel !== S.song || q.answered || !(q.topic === 'drop' || q.topic === 'section')) return [];
   const at = qMarkT(q); return q.opts.slice(0, 2).map((t, k) => ['ABC'[k], +t]).filter(([, t]) => Math.abs(t - at) > 0.05); }
 function restartDrag(e) { // drag the pink Restart marker along the beats (Live-style); saved when let go
-  if (isLocked()) return toast('Locked. Press L to unlock.', 3000);
+  if (isLocked()) return toast(VER_MSG, 3000);
   const cv = $('#cv'), mv = (ev) => { creepDrag(ev, mv); const r = cv.getBoundingClientRect(); S.rstDrag = secAt(Math.round(xToBeat(ev.clientX))); draw(); };
   const up = async () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); const t = S.rstDrag; if (t == null) return;
     try { await api('/api/song/restart', { rel: S.song, t }); S.info.mark.restarts = [Math.round(t * 1e4) / 1e4]; } catch (x) { toast(x.message, 4000); } S.rstDrag = null; draw(); updateHdr(); };
@@ -788,7 +787,7 @@ function onWaveMenu(e) {
 }
 addEventListener('pointerdown', (e) => { const m = $('#ctx'); if (m && m.style.display === 'block' && !e.target.closest('#ctx')) m.style.display = 'none'; });
 addEventListener('keydown', (e) => { const m = $('#ctx'); if (e.key === 'Escape' && m && m.style.display === 'block') { m.style.display = 'none'; e.stopImmediatePropagation(); } }, true);  // Esc closes any right-click menu
-addEventListener('pointerdown', (e) => { const c = $('#chglist'); if (c && c.classList.contains('open') && !e.target.closest('#savewrap')) { c.classList.remove('open'); const b = $('#savemenu'); if (b) b.setAttribute('aria-expanded', false); } });
+addEventListener('pointerdown', (e) => { const c = $('#chglist'); if (c && c.classList.contains('open') && !e.target.closest('#chglist')) c.classList.remove('open'); });
 // Set The One Here: renumber the grid so this marker is the 1 (markers keep their audio; nothing re-detected)
 // labels sit on warp markers: The One is the marker at beat 0; the Intro/Pickup is the marker at its time
 function markLabel(k) {
@@ -947,8 +946,7 @@ function updateHdr() {
   const ch = S.dirty ? changeList() : [];
   const cx = trayOf(S.song), confirmOn = !!(cx && (unsure(cx) || cx.auto || isCheckSong(S.song)));  // ADR 0082 item 1: Confirm › on an unanswered song, Save on a confirmed one, never both
   if ($('#nextbtn')) $('#nextbtn').classList.toggle('on', confirmOn);
-  if ($('#savewrap')) { $('#savewrap').classList.toggle('on', !!ch.length && !confirmOn); $('#savewrap').style.display = confirmOn ? 'none' : ''; if (!ch.length) $('#chglist').classList.remove('open'); }
-  if (ch.length && $('#savebtn')) { $('#savebtn').textContent = `Save · ${ch.length}`; $('#savebtn').title = 'Save: ' + ch.join(', '); $('#chglist').innerHTML = '<b>Not saved yet</b>' + ch.map((c) => `<div>• ${esc(c)}</div>`).join('') + '<button class="tb" id="revertbtn" title="Throw away the unsaved changes">Revert</button>'; }
+  showLock();  // Andy 00:18 Dec 16: no Save button; the tag left of the name saves (right-click: what changed, Revert)
   $('#hdrinfo').textContent = '';
   hdrStep();
 }
@@ -1011,7 +1009,7 @@ function wfSet(x, b) { b = Math.round(b * 1000) / 1000; if (Math.abs(b - x.b) < 
 function warpFollow() {
   if (!S.info || !S.warp || S.version) { S.wf = null; return; }
   const sig = JSON.stringify(S.warp), f = S.wf;
-  if (f && f.song === S.song && f.edit === S.edit && f.pred === S.pred && f.info === S.info && f.sig !== sig && !S.wfSkip && !isLocked()) {  // a song switch (new guesses) never moves the old song's items
+  if (f && f.song === S.song && f.edit === S.edit && f.pred === S.pred && f.info === S.info && f.sig !== sig && !S.wfSkip && !isSet()) {  // a song switch (new guesses) never moves the old song's items
     S.wfMoved = S.wfMoved || new Set();
     for (const x of f.items) { const nb = beatAt(x.t); if (wfSet(x, nb)) S.wfMoved.add(x.k + ':' + x.i); }
     if (S.edit.parts) S.edit.parts.sort((a, c) => a.b - c.b);
@@ -1027,7 +1025,7 @@ addEventListener('keyup', () => { if (S.wfMoved && warpSnap()) draw(); });
 // bends the grid by itself; the Intro never moves.
 function introOff() { if (!S.info || !S.warp || S.version) return false; const b = introBeat(); if (b == null) return false;
   const p = bpos(b); return Math.min(p, barLen() - p) > 0.25; }
-async function introFix() { if (!introOff()) return; if (isLocked()) return toast('This song is locked. Unlock it (L) first.');
+async function introFix() { if (!introOff()) return; if (isLocked()) return toast(VER_MSG, 3000);
   undoBegin(); S.edit.fit_intro = true; const ok = await saveSong(false, true); delete S.edit.fit_intro; undoEnd(); if (!ok) toast('The grid could not be fitted to your Intro.', 4000); }
 function draw() {
   const cv = $('#cv'); if (!cv || !S.full) return; warpFollow(); clampView(); renderPads(); renderBands(cv.clientWidth);  // first: a band that grows changes the canvas height

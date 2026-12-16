@@ -45,7 +45,7 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   while (steps < 40 && sets < 2) { await p.keyboard.press('Enter'); await wait(900); steps++; s = await st(); if (s.song !== last) { sets++; last = s.song; seen.add(s.song); } }
   ok('B1 Enter walks to the next song (2 songs set)', sets >= 2, { steps, songs: seen.size });
   const lockedNow = await p.evaluate(() => (S.lib || []).filter((d) => d.locked).length);
-  ok('B2 set songs are locked', lockedNow >= 2, lockedNow);
+  ok('B2 set songs carry the Set flag', lockedNow >= 2, lockedNow);
   for (let i = 0; i < 10 && !s.hint; i++) { await wait(500); s = await st(); }  // the next song loads in the background
   ok('B3 the bubble follows to the new song', !!s.hint, s.hint);
 
@@ -56,8 +56,8 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   const hr = await homeRows();
   const fin = await p.evaluate((rs) => rs.filter((r) => isFinished(r)).length, hr);
   ok('C3 Home lists only finished songs', hr.length > 0 && fin === hr.length, { rows: hr.length, finished: fin });
-  const statFin = await p.$eval('#tstat', (e) => +((e.innerText.match(/(\d+)\s+of\s+\d+\s+finished/) || [])[1]));
-  ok('C4 "N of M finished" matches the Home list', statFin === hr.length, { stat: statFin, rows: hr.length });
+  const statFin = await p.$eval('#tstat', (e) => +((e.innerText.match(/(\d+)\s+of\s+\d+\s+set/) || [])[1]));
+  ok('C4 "N of M set" matches the Home list', statFin === hr.length, { stat: statFin, rows: hr.length });
   ok('C5 ■ is off while nothing plays', await p.$eval('#ubar [data-sh=stop]', (e) => e.disabled));
   await shot('c-home');
 
@@ -77,6 +77,17 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   const v = await p.evaluate(() => ({ filter: S.lfilter, order: S.lorder, asking: railsOn() }));
   ok('E3 Learn keeps its own list order for a finished song', v.filter === 'answer' && v.order === 'answer', v);
   ok('E4 Learn asks nothing about a finished song', !v.asking && !(await p.$('#rlhint .bq')), v);
+  // ---- E5-E8 (Andy 00:07-00:18 Dec 16): no locks; the Set tag shows, an edit turns it orange, Enter sets it again
+  const tag = () => p.evaluate(() => { const b = document.querySelector('#lockbtn'); return b ? { cls: b.className, txt: b.textContent } : null; });
+  let tg = await tag(); const setRel = await p.evaluate(() => S.song);
+  ok('E5 a set song shows the green ✓ Set tag (no padlock, no Save button)', !!tg && /\bon\b/.test(tg.cls) && /Set/.test(tg.txt) && !(await p.$('#savebtn')) && !(await p.$('.lkbtn')), tg);
+  await p.evaluate(() => { S.edit.parts = partsNow().map((q, i) => (i ? q : Object.assign({}, q, { name: q.name === 'Verse 1' ? 'Chorus 1' : 'Verse 1', by: 'andy' }))); S.dirty = true; updateHdr(); });
+  tg = await tag();
+  ok('E6 editing a set song turns the tag orange "Set song ↵"', /\bchg\b/.test(tg.cls) && /Set song/.test(tg.txt), tg);
+  let saved = null; const onReq = (r) => { if (r.method() === 'POST' && /\/api\/song\/save$/.test(r.url())) saved = JSON.parse(r.postData() || '{}'); }; p.on('request', onReq);
+  await p.focus('#cv').catch(() => {}); await p.keyboard.press('Enter'); await wait(2500); p.off('request', onReq);
+  const stillSet = await p.evaluate((r) => !!((S.lib || []).find((d) => d.rel === r) || {}).locked, setRel);
+  ok('E7 Enter saves the edit and the song stays Set', !!saved && saved.rel === setRel && !!(saved.edit || {}).parts && !saved.edit.draft && stillSet, { saved: !!saved, stillSet });
   // ---- F. Export: add all, server keeps the batch, export empties it
   await p.click('.ttab[data-tab=export]'); await wait(1500); s = await st();
   ok('F1 Export tab opens', s.tab === 'export');

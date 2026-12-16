@@ -252,15 +252,15 @@ function tLastSoundBeat() { const R = rowInfo[S.song], dur = S.full && S.full.ab
 // Andy 01:11 Dec 15: S splits the part under the play line there (same name; numbers rename it); Shift+Delete joins the
 // part under the play line (or the picked one) into the part before in one go; the Parts step has "Join tiny parts".
 function tPartAt(b) { const ps = partsNow(); let k = -1; ps.forEach((p, j) => { if (p.b <= b + 0.01) k = j; }); return k; }
-function tSplit() { if (isLocked()) return toast('This song is locked. Unlock it (L) first.'); const at = S.playing && S.playBeat != null ? Math.round(S.playBeat) : S.cursor; if (at == null) return toast('Click the waveform, then S splits there.');
+function tSplit() { if (isLocked()) return toast(VER_MSG, 3000); const at = S.playing && S.playBeat != null ? Math.round(S.playBeat) : S.cursor; if (at == null) return toast('Click the waveform, then S splits there.');
   const b = S.playing ? at : snapGrid(at), ps = partsNow(); if (ps.some((p) => Math.abs(p.b - b) < 0.01)) return toast('A part already starts here.', 1500);
   const k = tPartAt(b), nm = k >= 0 ? ps[k].name : 'Intro'; partUndo(); if (setParts(ps.concat([{ b, name: nm, by: 'andy' }]).sort((x, y) => x.b - y.b)) === false) return;
   S.sel = 'part'; S.selPart = partsNow().findIndex((p) => Math.abs(p.b - b) < 0.01); ttick('starts'); draw(); updateHdr(); toast(`Split at ${fmtBeat(b)}: press \` or 2-8 to name the new part`, 2000); }
-function tJoin(k) { const ps = partsNow(), p = ps[k]; if (!p) return; if (Math.abs(p.b) < 0.01) return toast("The One's part can't be joined.", 2000); if (isLocked()) return toast('This song is locked. Unlock it (L) first.');
+function tJoin(k) { const ps = partsNow(), p = ps[k]; if (!p) return; if (Math.abs(p.b) < 0.01) return toast("The One's part can't be joined.", 2000); if (isLocked()) return toast(VER_MSG, 3000);
   partUndo(); setParts(ps.filter((_, j) => j !== k)); S.sel = 'cursor'; S.selPart = null; ttick('starts'); draw(); updateHdr(); toast(`Removed ${p.name || 'blank'}: joined to the part before`, 1500); }
 function tJoinTiny() { const ps = partsNow(), bl = barLen(), end = tLastSoundBeat(), tiny = [];
   ps.forEach((p, j) => { const nx = j < ps.length - 1 ? ps[j + 1].b : end; if (nx - p.b < 2 * bl - 0.01 && Math.abs(p.b) >= 0.01) tiny.push(j); });
-  if (!tiny.length) return toast('No parts shorter than 2 bars.', 1500); if (isLocked()) return toast('This song is locked. Unlock it (L) first.');
+  if (!tiny.length) return toast('No parts shorter than 2 bars.', 1500); if (isLocked()) return toast(VER_MSG, 3000);
   partUndo(); setParts(ps.filter((_, j) => !tiny.includes(j))); ttick('starts'); draw(); updateHdr(); trainPanel(); toast(`Joined ${tiny.length} tiny part${tiny.length > 1 ? 's' : ''} (under 2 bars) · ⌘Z undoes`, 2500); }
 function tFirstRegionBeat() { const m = M(), bs = []; for (const l of m.loops || []) if (l && l.b != null) bs.push(+l.b); for (const k of ['secA', 'secB']) if (m[k]) bs.push(+m[k][0]); for (const f of m.fills || []) if (f && f.t && !f.removed) bs.push(beatAt(+f.t[0])); return bs.length ? Math.min(...bs) : 0; }
 /* Andy 01:37 Dec 15: a song whose drums come in after The One: the 2-bar loop starts on the first bar (counted from
@@ -289,7 +289,7 @@ function tHear(f) { S.tgCur = f; play(null, Math.max(0, f.t - 2)); if (f.k !== '
 function tStepGuess(d) { const gs = tAllGuesses(); if (!gs.length) return toast(S.tguessHide ? 'Guesses hidden (G shows).' : 'No app guesses on this song.', 1800);
   const c = S.tgCur ? S.tgCur.t : (S.cursor != null ? secAt(S.cursor) : -1); let f = d > 0 ? gs.find((g) => g.t > c + 0.01) : gs.slice().reverse().find((g) => g.t < c - 0.01); if (!f) f = d > 0 ? gs[0] : gs[gs.length - 1]; tHear(f); }
 function tTakeCur() { const gs = tAllGuesses(), f = S.tgCur && gs.find((g) => g.k === S.tgCur.k && Math.abs(g.t - S.tgCur.t) < 0.01); if (!f) return toast('Pick a guess first ([ ] or a dashed flag).', 2500); S.tgCur = null; tTake(f); toast(`Took ${tGuessName(f)}`, 1500); }
-function tTake(f) { if (!f || isLocked()) return isLocked() && toast('This song is locked. Unlock it (L) first.');
+function tTake(f) { if (!f || isLocked()) return isLocked() && toast(VER_MSG, 3000);
   if (f.k === 'drop') {  /* Andy 01:52 Dec 15: same as the app's Set The One: a warp marker at that spot becomes The One (its black flag shows at once); parts stay put */
     const t = +f.t, b = Math.round(beatAt(t) * 1000) / 1000; let k = S.warp.findIndex((m) => Math.abs(m[1] - t) < 0.002);
     if (k < 0) { S.warp = S.warp.concat([[b, t]]).sort((a, c) => a[0] - c[0]); k = S.warp.findIndex((m) => m[1] === t); }
@@ -348,7 +348,7 @@ function renderDrums() {
 function drumAt(e) { const c = e.target.closest('.dc'), row = e.target.closest('.drow'); if (!c || !row) return null; return { row: row.dataset.row, c: tCells()[+c.dataset.j], j: +c.dataset.j }; }
 function drumDown(e) {
   if (e.button !== 0) return; const h = drumAt(e); if (!h) return; e.preventDefault();
-  if (isLocked()) return toast('This song is locked. Unlock it (L) first.');
+  if (isLocked()) return toast(VER_MSG, 3000);
   if (e.shiftKey) { const q0 = h.c.q; S.tdSel = [q0, q0]; renderDrums(); const mv = (m) => { const t = document.elementFromPoint(m.clientX, m.clientY), c = t && t.closest && t.closest('.dc'); if (!c) return; const q = tCells()[+c.dataset.j].q; S.tdSel = [Math.min(q0, q), Math.max(q0, q)]; renderDrums(); };
     const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); }; addEventListener('pointermove', mv); addEventListener('pointerup', up); return; }
   S.tdSel = null; S.tdCol = h.c.q * 4 + h.c.p; S.tdColQ = [h.c.q, h.c.p]; const now = Date.now(), last = S.tdLast;
@@ -378,7 +378,7 @@ function tSnap(b) { const trip = new Set((S.tgroove && S.tgroove.triplets) || []
   if (trip.has(q)) { pos = Math.round(fr * 3); if (pos > 2) { q++; pos = 0; } } else { pos = Math.round(fr * 4); if (pos > 3) { q++; pos = 0; } } if (q < 0) q += 8; if (q > 7) q -= 8; return { bar: q >> 2, i: (q & 3) * 4 + pos }; }
 function tTakeNow() { const lat = (actx.outputLatency || 0) + (actx.baseLatency || 0), e = actx.currentTime - lat - S.playC0, tk = S.ttake, first = tk.L[0] - S.playT0, len = tk.L[1] - tk.L[0];
   if (e < first) return { pass: -1, b: beatAt(S.playT0 + e) - tk.b0 }; const k = Math.floor((e - first) / len); return { pass: k, b: beatAt(tk.L[0] + (e - first - k * len)) - tk.b0, left: (k + 1) * len - (e - first) }; }
-function tRecTake() { if (!S.tgroove || !S.warp || !S.full) return; if (isLocked()) return toast('This song is locked. Unlock it (L) first.');
+function tRecTake() { if (!S.tgroove || !S.warp || !S.full) return; if (isLocked()) return toast(VER_MSG, 3000);
   const b0 = tLoop0(), L = [secAt(b0), secAt(b0 + 2 * barLen())]; if (!(L[1] > L[0])) return;
   if (!S.click) toggleClick(); S.ttake = { b0, L, pass: -1, taps: [] }; S.tdSel = null; S.tdColQ = null;
   const c = secAt(b0 - barLen()); play('ful', Math.max(0, c), L, c < 0 ? -c : 0); renderDrums(); cancelAnimationFrame(S.ttakeRaf); tTakeLoop(); }
@@ -408,12 +408,12 @@ addEventListener('keydown', (e) => {
   if (S.tstep === 1 && S.tgroove && S.ttake && !S.ttake.done && !e.metaKey && !e.ctrlKey && !e.altKey && /^Digit[1-4]$/.test(e.code)) { stop(); if (!e.repeat) tTap(+e.code.slice(5)); return; }
   if (S.tstep === 1 && S.tgroove && !e.metaKey && !e.ctrlKey) {  // Andy 00:18: pick a step, then 1 kick, 2 snare, 3 clap, 4 other (5 hat); again = off; ← → move the step
     const ROWK = { 1: 'kick', 2: 'snare', 3: 'hat', 4: bbRow() }, cells = tCells(), dk = /^Digit[1-4]$/.test(e.code) ? e.code.slice(5) : null;  /* Andy 07:05: 1 kick 2 snare 3 hats 4 the 2-and-4 sound */
-    if (e.altKey && dk) { stop(); if (isLocked()) return toast('This song is locked. Unlock it (L) first.');  // Andy 01:02: Option+1-5 = accent on that row
+    if (e.altKey && dk) { stop(); if (isLocked()) return toast(VER_MSG, 3000);  // Andy 01:02: Option+1-5 = accent on that row
       const tgt = S.tdSel ? cells.filter((c) => c.q >= S.tdSel[0] && c.q <= S.tdSel[1]) : cells.filter((c) => S.tdColQ && c.q === S.tdColQ[0] && c.p === S.tdColQ[1]);
       if (!tgt.length) return toast('Click a step first, then ⌥1-4 accents it.', 2500);
       undoGroove(); const r = ROWK[dk], acc = tgt.every((c) => cellV(r, c) === '2'); for (const c of tgt) cellSet(r, c, acc ? '1' : '2'); ttick(r); renderDrums(); return; }
     if (e.altKey) { /* other Option keys: fall through to the app */ } else
-    if (ROWK[k]) { stop(); if (isLocked()) return toast('This song is locked. Unlock it (L) first.'); const tgt = S.tdSel ? cells.filter((c) => c.q >= S.tdSel[0] && c.q <= S.tdSel[1] && (!S.tdColQ || c.p === S.tdColQ[1] || S.tdSel[0] !== S.tdSel[1])) : cells.filter((c) => S.tdColQ && c.q === S.tdColQ[0] && c.p === S.tdColQ[1]);
+    if (ROWK[k]) { stop(); if (isLocked()) return toast(VER_MSG, 3000); const tgt = S.tdSel ? cells.filter((c) => c.q >= S.tdSel[0] && c.q <= S.tdSel[1] && (!S.tdColQ || c.p === S.tdColQ[1] || S.tdSel[0] !== S.tdSel[1])) : cells.filter((c) => S.tdColQ && c.q === S.tdColQ[0] && c.p === S.tdColQ[1]);
       if (!tgt.length) { tapTick(+k); if (!S.playing) toast('R plays it in. To fix one hit: click a step, then 1 kick · 2 snare · 3 hats · 4 ' + bbName() + '.', 3000); return; }
       undoGroove(); const r = ROWK[k], on = tgt.some((c) => cellV(r, c) === '0'); for (const c of tgt) cellSet(r, c, on ? '1' : '0'); ttick(r); renderDrums(); return; }
     if ((k === 'ArrowLeft' || k === 'ArrowRight') && !e.shiftKey && !e.altKey && S.tdColQ) { stop(); const i = cells.findIndex((c) => c.q === S.tdColQ[0] && c.p === S.tdColQ[1]), n = cells[(i + (k === 'ArrowRight' ? 1 : -1) + cells.length) % cells.length]; S.tdColQ = [n.q, n.p]; S.tdSel = null; renderDrums(); return; } }
@@ -432,7 +432,7 @@ addEventListener('keydown', (e) => {
 // Line up the 1 (Andy 23:18-23:19, keys 00:54 Dec 15): Cmd+Shift+arrows move the bar lines a beat FROM THE SELECTED FLAG onward
 // (none = whole song), kept as his "1 moved" answer (the Restart). Option+arrows nudge a selected The One / Pickup a little (10 ms).
 async function lineUpOne(d, fine) {
-  if (isLocked()) return toast('This song is locked. Unlock it (L) first.');
+  if (isLocked()) return toast(VER_MSG, 3000);
   const m = M(), sel = S.sel === 'pickup' ? 'pickup' : S.sel === 'intro' || S.sel === 'part' && (partsNow()[S.selPart] || {}).name === 'Intro' ? 'intro' : S.sel === 'drop' ? 'drop' : null;
   if (fine) { if (sel === 'pickup' && m.pickup_time != null) { S.edit.pickup_time = +(+m.pickup_time + d * 0.01).toFixed(4); S.dirty = true; }
     else if (sel === 'intro' && m.intro_time != null) { S.edit.intro_time = +(+m.intro_time + d * 0.01).toFixed(4); S.edit.intro = 'downbeat'; S.dirty = true; }  // Andy 02:45 Dec 15: fine adjust
@@ -463,7 +463,7 @@ async function trainOpened(rel) {
   if (S.song !== rel || !S.info) return; if (!S.train) await trainLoad();
   S.tstep = trec(rel).step || 0; if (S.tstep === 3) S.tstep = 2; if (tSkip(S.tstep)) S.tstep = TORDER.find((j) => !tSkip(j)) ?? 0; S.tRedoSig = null; await tLoadGuess(rel); if (S.song !== rel) return; tPrepGroove(rel); tDrumGuess(); tNeedDrums(rel); S.tRedoSig = tSig();
   const lab = (S.tg && S.tg.lab && S.tg.lab.one) || null; // (Dec 15: only on a song he hasn't answered: Drift's old pick kept replacing his One) an imported lab pick (Andy 23:25) is already placed: one Enter keeps it
-  if (lab && !isLocked() && !trec(rel).done[0] && !(S.info.mark || {}).confirmed && !(S.info.mark || {}).reviewed_at && Math.abs(lab.t - ((S.info.mark || {}).drop ?? dropTime())) > 0.05 && !(S.edit && S.edit.drop != null)) { S.edit.drop = +lab.t; S.edit.regrid = true; S.dirty = true; S.cursor = null; await autoGrid(); S.sel = 'drop'; toast(`Your lab pick for The One is placed (${lab.t.toFixed(2)} s). Enter keeps it.`, 4000); }
+  if (lab && !isSet() && !trec(rel).done[0] && !(S.info.mark || {}).confirmed && !(S.info.mark || {}).reviewed_at && Math.abs(lab.t - ((S.info.mark || {}).drop ?? dropTime())) > 0.05 && !(S.edit && S.edit.drop != null)) { S.edit.drop = +lab.t; S.edit.regrid = true; S.dirty = true; S.cursor = null; await autoGrid(); S.sel = 'drop'; toast(`Your lab pick for The One is placed (${lab.t.toFixed(2)} s). Enter keeps it.`, 4000); }
   trainGo(S.tstep);
 }
 addEventListener('DOMContentLoaded', trainInit);
@@ -476,7 +476,7 @@ document.addEventListener('pointerdown', (e) => {
   const near = (b) => b != null && Math.abs(beatToX(b, W) - x) < 7, m = M();
   const flag = near(0) ? 'drop' : m.pickup_time != null && near(beatAt(+m.pickup_time)) ? 'pickup' : near(introBeat()) ? 'intro' : null;
   const k = flag ? -1 : S.warp.findIndex((q) => near(q[0])); if (!flag && k < 0) return;
-  e.preventDefault(); e.stopImmediatePropagation(); if (isLocked()) return toast('This song is locked. Unlock it (L) first.');
+  e.preventDefault(); e.stopImmediatePropagation(); if (isLocked()) return toast(VER_MSG, 3000);
   cv.setPointerCapture(e.pointerId); const x0 = e.clientX; let moved = false;
   if (flag) { const fb = flag === 'drop' ? 0 : flag === 'pickup' ? beatAt(+m.pickup_time) : introBeat();
     const mv = (ev) => { if (Math.abs(ev.clientX - x0) < 3 && !moved) return; moved = true; S.tLine = { from: fb, to: fb + Math.round(xToBeat(ev.clientX) - xToBeat(x0)) }; draw(); };
@@ -510,7 +510,7 @@ document.addEventListener('contextmenu', (e) => { const r = e.target.closest && 
 document.addEventListener('contextmenu', (e) => {
   if (typeof S === 'undefined' || !tSong() || !S.info || !S.full || !e.target.closest || !e.target.closest('#cv')) return;  // every step (Andy 00:52)
   e.preventDefault(); e.stopImmediatePropagation();
-  if (isLocked()) return toast('This song is locked. Unlock it (L) first.');
+  if (isLocked()) return toast(VER_MSG, 3000);
   const cv = $('#cv'), r = cv.getBoundingClientRect(), x = e.clientX - r.left;
   // Andy 01:58 Dec 15: while playing, the line is the moving playhead (frozen where it is at the right-click); stopped = the play-from line.
   // The line wins over any hit within 16 px.

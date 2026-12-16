@@ -174,17 +174,17 @@ function counts() { const c = statusCounts(); return { n: c.n, fin: c.finished, 
 function statHtml() {
   const run = S.job && S.job.running, c = counts();
   if (S.tab === 'home') { const n = startRels().length;
-    return `<span><b>${c.fin.toLocaleString()}</b> of ${c.n.toLocaleString()} finished</span><span>${c.scanned.toLocaleString()} of ${c.n.toLocaleString()} scanned</span>${c.prob ? `<span class="bad">${c.prob} problem${c.prob === 1 ? '' : 's'}</span>` : ''}`
+    return `<span><b>${c.fin.toLocaleString()}</b> of ${c.n.toLocaleString()} set</span><span>${c.scanned.toLocaleString()} of ${c.n.toLocaleString()} scanned</span>${c.prob ? `<span class="bad">${c.prob} problem${c.prob === 1 ? '' : 's'}</span>` : ''}`
       + (run ? '<button class="tb go" data-sh="pause" title="Pause the scan; Carry on scan picks it up later">Pause scan</button>' : n ? `<button class="tb go" data-sh="scan" title="Asks a few setup questions, then listens to every waiting song here">${c.scanned ? 'Carry on scan' : 'Start scan'} (${n})</button>` : ''); }
   if (S.tab === 'learn') { const L = typeof learnCounts === 'function' ? learnCounts() : { done: 0 }, pc = (i) => { const [r, o] = typeof pSure === 'function' ? pSure(i) : [0, 0]; return o ? Math.round(100 * r / o) : null; }, col = (p) => (p == null ? '' : p >= 80 ? 'ok' : 'need');
     const s = pc(0), p = pc(2);
-    return `<span><b>${L.done}</b> learned</span>${s != null ? `<span>Start <b class="${col(s)}">${s}%</b></span>` : ''}${p != null ? `<span>Parts <b class="${col(p)}">${p}%</b></span>` : ''}<button class="tb ${S.scores ? 'on' : ''}" data-sh="scores" title="What the app has learned: its scores over time, lessons and the songs you taught">Scores ▸</button>`; }
+    return `<span><b>${L.done}</b> set</span>${s != null ? `<span>Start <b class="${col(s)}">${s}%</b></span>` : ''}${p != null ? `<span>Parts <b class="${col(p)}">${p}%</b></span>` : ''}<button class="tb ${S.scores ? 'on' : ''}" data-sh="scores" title="What the app has learned: its scores over time, lessons and the songs you taught">Scores ▸</button>`; }
   const b = batchView(), go = batchGoing().length, unc = b.filter((x) => x.st === 'unchecked').length;
-  return `<span><b>${b.length}</b> in the batch</span>${unc ? `<span class="mut">${unc} not checked</span>` : ''}<button class="tb go" data-sh="export" ${run || !go ? 'disabled' : ''} title="Writes the batch out for Live with the settings beside it">Export ${go} song${go === 1 ? '' : 's'}</button>`;
+  return `<span><b>${b.length}</b> in the batch</span>${unc ? `<span class="mut">${unc} not set</span>` : ''}<button class="tb go" data-sh="export" ${run || !go ? 'disabled' : ''} title="Writes the batch out for Live with the settings beside it">Export ${go} song${go === 1 ? '' : 's'}</button>`;
 }
 function ubarHtml() {  // Home / Export: the picked song
   const rel = (S.pv && S.pv.rel) || S.ubarRel || null, d = rel && (S.lib || []).find((x) => x.rel === rel), x = rel && trayOf(rel);
-  const lock = rel ? `<span class="ulock" title="${d && d.locked ? 'Set (padlock closed)' : 'Not set yet'}">${typeof lockSvg === 'function' ? lockSvg(!!(d && d.locked)) : ''}</span>` : '';
+  const lock = rel && d && d.locked ? '<span class="settag on" title="Set: finished in Learn">✓ Set</span>' : '';
   const feel = x && x.feel ? (FEELS[x.feel] || x.feel) : '';
   return `<span class="sbside left">${lock}<span class="nm">${rel ? esc(shortName(rel)) : `<span class="mut">${S.tab === 'home' ? 'Pick a finished song to listen' : 'Pick a song in the batch to listen'}</span>`}</span></span>
     <span id="umid"><button class="tp ${S.pv ? 'on' : ''}" data-sh="play" aria-label="Play" title="Play (Space)" ${rel ? '' : 'disabled'}>${ICON.play}</button><button class="tp" data-sh="stop" aria-label="Stop" title="Stop (Space)" ${S.pv ? '' : 'disabled'}>${ICON.stop}</button>${d && d.key ? `<span class="tb q">${esc(d.key)}</span>` : ''}${d && d.bpm ? `<span class="tb q">${esc(String(Math.round(+d.bpm * 10) / 10))}${feel ? ' · ' + esc(feel) : ''}</span>` : ''}</span>`;
@@ -261,7 +261,7 @@ function batchNames() {  // what each file will be called (the drum stem's name,
 function nameOf(rel) { const n = (S.names || {})[rel]; return n ? String(n).split('/').pop() : ''; }
 function exportHtml() {
   batchNames(); const b = batchView(), conf = exportRels().length, done = counts().ex;
-  const ST = { ready: ['ready', 'ok'], unchecked: ['not checked', 'need'], exported: ['exported', 'mut'] };
+  const ST = { ready: ['set', 'ok'], unchecked: ['not set', 'need'], exported: ['exported', 'mut'] };
   const rows = b.map((x) => `<div class="xbrow ${S.ubarRel === x.rel ? 'cur' : ''}" data-brel="${esc(x.rel)}" title="Click to listen · double-click: open in Learn"><span class="nm">${esc(shortName(x.rel))}</span><span class="${ST[x.st][1]}">${ST[x.st][0]}</span><span class="fn">${x.st === 'unchecked' && !S.batchAll ? '–' : esc(nameOf(x.rel) || '…')}</span><button class="xbx" data-xrm="${esc(x.rel)}" aria-label="Take out of the batch" title="Take out of the batch">✕</button></div>`).join('');
   const left = `<div class="ch"><span>Batch · ${b.length} song${b.length === 1 ? '' : 's'}</span></div>
     ${b.length ? `<div class="xbrow xbh"><span>Song</span><span>Status</span><span>Files will be named</span><span></span></div>${rows}` : ''}
@@ -314,10 +314,10 @@ addEventListener('keydown', (e) => { if (e.key !== ' ' || S.tab === 'learn' || e
 // ---------- Learn's bubble ----------
 const DONE_H = '<span class="rldone"></span>';
 function learnAllDone() { if (typeof trainRows !== 'function' || !(S.lib || []).length || S.libLoading) return false;
-  if (S.song && !isLocked() && typeof railsOn === 'function' && railsOn() && typeof rlQ === 'function' && rlQ()) return false;  // still asking about this song
+  if (S.song && !isSet() && typeof railsOn === 'function' && railsOn() && typeof rlQ === 'function' && rlQ()) return false;  // still asking about this song
   return !(typeof trainNextAfter === 'function' && trainNextAfter(S.song || null)); }  // and Learn has no next song to open
 function doneHtml() { const go = exportRels().length;
-  return `<div class="bq">Everything here is learned</div><div class="bk"><span>${go ? `${go} song${go === 1 ? '' : 's'} ready to export` : 'Nothing waiting to export'}</span><span>New songs show up once scanned</span></div><div class="bf">${go ? '<button class="tb go" data-sh="toexport">Go to Export</button>' : ''}<button class="tb" data-sh="tohome">Home</button><span style="flex:1"></span></div>`; }
+  return `<div class="bq">Everything here is set</div><div class="bk"><span>${go ? `${go} song${go === 1 ? '' : 's'} ready to export` : 'Nothing waiting to export'}</span><span>New songs show up once scanned</span></div><div class="bf">${go ? '<button class="tb go" data-sh="toexport">Go to Export</button>' : ''}<button class="tb" data-sh="tohome">Home</button><span style="flex:1"></span></div>`; }
 function bubbleHtml(h) {  // the strip's parts, laid out as the box: question, choices, fix line (hover), Next + Skip song
   if (h === DONE_H) return doneHtml();
   const d = document.createElement('div'); d.innerHTML = h;
