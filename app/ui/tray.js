@@ -294,20 +294,20 @@ tray.addEventListener('click', async (e) => {
   { const q = e.target.closest('[data-ask]'); if (q) { e.stopPropagation(); return learnAsk(q.dataset.rel, q.dataset.ask); } }
   if (b && b.classList.contains('ldbtn')) { const row = b.closest('.lrow[data-rel]'); if (row) openSong(row.dataset.rel); return; }  // Andy 23:41: a click only selects; Load or Enter opens
 });
-async function removeSongs(only) {  // Andy 07:12: song + its stems out of the library, after a confirm; Undo puts them back
+async function removeSongs(only) {  // Andy 07:12: song + its stems out of the library, after a confirm; Undo puts them back. Returns true when removed
   const tk = [...(S.ticked || [])], rels = only ? [only] : tk.length ? tk : S.libRel ? [S.libRel] : S.song ? [S.song] : [];
   if (!rels.length) return toast('Select a song first.');
   const names = rels.map((r) => qName(r)), list = names.slice(0, 8).map((n) => '• ' + n).join('\n') + (names.length > 8 ? `\n…and ${names.length - 8} more` : '');
-  if (!confirm(`Remove ${rels.length} song${rels.length === 1 ? '' : 's'} and ${rels.length === 1 ? 'its' : 'their'} stems from the library?\n\n${list}\n\nThey move to "Stem App/Removed songs" (not erased). Can undo.`)) return;
+  if (!confirm(`Remove ${rels.length} song${rels.length === 1 ? '' : 's'} and ${rels.length === 1 ? 'its' : 'their'} stems from the library?\n\n${list}\n\nThey move to "Stem App/Removed songs" (not erased). Can undo.`)) return false;
   try { const r = await api('/api/songs/remove', { rels });
     if (S.song && rels.includes(S.song)) S.song = null; S.ticked = new Set(); listChanged();
     const t = $('#toast'); t.innerHTML = `Removed ${r.songs} song${r.songs === 1 ? '' : 's'} (${r.files} files). <button class="tb" id="rmundo">Undo</button>`; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => (t.style.display = 'none'), 12000);
     $('#rmundo').onclick = async () => { try { const u = await api('/api/songs/remove/undo', { stamp: r.stamp }); toast(`Put back ${u.songs} song${u.songs === 1 ? '' : 's'}.`); await openFolder(S.folder); } catch (y) { toast(y.message); } };
-    await openFolder(S.folder); } catch (x) { toast(x.message, 6000); } }
+    await openFolder(S.folder); return true; } catch (x) { toast(x.message, 6000); return false; } }  // true: removed (Learn opens the next song)
 function exportRels() { // only the songs the Export tab lists, in the open folder (a bare export renamed every done song on the drive;
   // 2026-12-14: it also counted every scanned song, so Export (895) sat over a tab listing 4). Rule: status.js toExport.
   const pre = (S.folder || '').replace(/\/?$/, '/'); return S.tray.filter((x) => (!S.folder || x.rel.startsWith(pre)) && songStatus(x.rel).toExport).map((x) => x.rel); }
-const FEELS = { straight: 'Straight 4', swung: 'Swung', slow128: 'Triplet', in3: 'Triplet', live: 'Live tempo', nobeat: 'No beat' };  // Andy 02:13 Dec 15: In 3 + Slow 12/8 = Triplet
+const FEELS = { straight: 'Straight 4', swung: 'Swung', slow128: 'Triplet', in3: 'Triplet', nobeat: 'No beat' };  // Live tempo: its own switch (Tempo + feel menu, Learn key 4)  // Andy 02:13 Dec 15: In 3 + Slow 12/8 = Triplet
 const START_TYPES = { full: 'Band from the start', drums: 'Drum intro', band: 'Band intro', quiet: 'Quiet intro', nodrums: 'No drums' };
 // ADR 0084: more starts and feels, pickable as labels now (finders follow one at a time after an offline test)
 const START_MORE = { leadin: 'Pickup / lead-in', countin: 'Count-in', acappella: 'A cappella intro', fadein: 'Fade-in / live crowd', djintro: 'DJ intro', build: 'Build and drop', spoken: 'Spoken / skit intro', freetime: 'Free-time intro' };

@@ -441,7 +441,8 @@ def tray():
 
 # ADR 0082 items 12-16: a second label beside the start type. Feel sets up the grid; the start type sets the markers.
 NOBEAT = {"min_s": 45.0, "steady": 0.5}  # beats spanning under 45 s, or no drum stem and an unsteady beat
-FEELS = {"straight": "Straight 4", "swung": "Swung", "slow128": "Triplet", "live": "Live tempo", "nobeat": "No beat"}  # Andy 02:13 Dec 15: In 3 + Slow 12/8 = one Triplet feel (key kept as slow128)
+FEELS = {"straight": "Straight 4", "swung": "Swung", "slow128": "Triplet", "nobeat": "No beat"}  # Andy 02:13 Dec 15: In 3 + Slow 12/8 = one Triplet feel (key kept as slow128)
+# Andy 05:41 Dec 16: Live tempo is its own on/off (mark "live"), on top of the feel; an old feel "live" reads as Straight + Live
 # ADR 0084: more feels. Labels Andy can pick now; each gets its own finder/grid change only after an offline test.
 FEELS_MORE = {"mpc": "Loose swing (MPC)", "breakbeat": "Breakbeat", "halftime": "Half-time", "twostep": "2-step",
               "dtbreaks": "Double-time breaks", "four": "Four on the floor", "onedrop": "One-drop", "latin": "Latin / clave",
@@ -469,6 +470,8 @@ def song_feel(x: dict, m: dict | None = None) -> str | None:
         return "nobeat"
     if m.get("feel") == "in3":  # old In 3 pick = Triplet now
         return "slow128"
+    if m.get("feel") == "live":  # old Live tempo pick = Straight + the Live switch (song_live)
+        return "straight"
     if m.get("feel") in FEELS:
         return m["feel"]
     if m.get("meter") in ("12/8", "3"):
@@ -478,11 +481,22 @@ def song_feel(x: dict, m: dict | None = None) -> str | None:
         return None  # not heard yet, or no drums to judge by
     if bc.get("count") == "threes":
         return "slow128"
-    if float(ch.get("steady") or 1.0) < FEEL_NUM["steady"]:
-        return "live"
     if float(bc.get("swing") or 0.0) >= FEEL_NUM["swing"]:
         return "swung"
     return "straight"
+
+
+def song_live(x: dict, m: dict | None = None) -> bool:
+    """The Live tempo switch for the tray: his switch, an old feel "live", else a loose count with no feel picked."""
+    m = m or {}
+    if m.get("live") is not None:
+        return bool(m["live"])
+    if m.get("feel"):
+        return m["feel"] == "live"
+    if m.get("meter") in ("12/8", "3"):
+        return False
+    bc, ch = x.get("bar_count") or {}, x.get("count_health") or {}
+    return bool(bc.get("bpm")) and float(ch.get("steady") or 1.0) < FEEL_NUM["steady"]
 
 
 def check_songs(folder: str) -> list:
@@ -559,7 +573,7 @@ def tray_view():
             fr, _, name = x["rel"].rpartition("/")
             d, _ = _tray_folder(fr)
             mm = _marks_cached(d).get(Path(name).stem)
-            x["feel"] = song_feel(x, mm)
+            x["feel"], x["live"] = song_feel(x, mm), song_live(x, mm)
             x["fills_open"], x["loops_open"] = regions_open(mm or {})
             if x["fills_open"]:  # fills that have earned it for this kind of song don't ask (spot checks still do)
                 import earn
@@ -1856,6 +1870,8 @@ def song_is_live(song: Path) -> str:
     FEEL_NUM["steady"]); the grid tests a straight fit first for "auto" (Andy 15:50: the tracker can wander). "" = no."""
     try:
         m = mark_of(song)
+        if m.get("live") is not None:  # Andy 05:41 Dec 16: the Live switch, whatever the feel
+            return "pick" if m["live"] else ""
         if m.get("feel"):
             return "pick" if m["feel"] == "live" else ""
         if m.get("meter") in ("12/8", "3"):

@@ -142,8 +142,40 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   const agree = await p.evaluate(() => { const c = statusCounts(); return { learned: [c.learned, learnCounts().done], toExport: [c.toExport, exportRels().length], homeRows: [c.n, libShown.call ? (S.tab = 'home', libShown().length) : -1] }; });
   await p.evaluate(() => { S.tab = 'learn'; });
   ok('G2 every count agrees (Learn ring, Export, Home list)', Object.values(agree).every(([a, b]) => a === b), agree);
-  ok('G3 no page errors', errs.length === 0, errs.slice(0, 5));
   await shot('g-learn');
+
+  // ---- H. Remove the song being learned from its library row (Andy 2026-12-16 05:30): it shows lit in the list, right-click > Remove, Learn goes on
+  if (s.song) {
+    const gone = s.song, sel = `#tray .lrow.cur[data-rel="${gone}"]`;
+    const lit = await p.$eval(sel, (e) => +getComputedStyle(e).opacity).catch(() => 0);
+    ok('H1 the song being learned is lit in the library', lit === 1, lit);
+    const vis = await p.$eval(sel, (e) => { const r = e.getBoundingClientRect(), b = e.closest('.lbody').getBoundingClientRect(); return r.top >= b.top && r.bottom <= b.bottom; }).catch(() => false);
+    ok('H1b its row is scrolled into view', vis, vis);
+    await p.click(sel, { button: 'right', position: { x: 200, y: 8 } }).catch(() => {}); await wait(300);
+    const rm = await p.$$eval('#ctx button', (bs) => bs.findIndex((b) => /Remove/.test(b.textContent)));
+    ok('H2 right-click offers Remove', rm >= 0, rm);
+    if (rm >= 0) { await p.click(`#ctx button:nth-of-type(${rm + 1})`).catch(() => p.evaluate((i) => document.querySelectorAll('#ctx button')[i].click(), rm)); await wait(3000); }
+    s = await st();
+    const inLib = await p.evaluate((r) => (S.lib || []).some((d) => d.rel === r), gone);
+    ok('H3 the song leaves the library and Learn moves on', !inLib && s.song !== gone && s.tab === 'learn', { gone, s });
+  } else ok('H1 a song to learn (none left)', false, s);
+  // ---- I. A slow save shows "Saving…" on the button and dims the box, then clears (Andy 2026-12-16 05:38-05:39)
+  const sv = await p.evaluate(async () => { if (!S.song || !document.querySelector('#rlhint [data-rl=yes]')) return { skip: 'no question box' };
+    const go = rlSaving(() => new Promise((r) => setTimeout(r, 900))); await new Promise((r) => setTimeout(r, 400)); const btn = document.querySelector('#rlhint [data-rl=yes]');
+    const mid = { txt: btn && btn.textContent, busy: document.body.classList.contains('rlbusy'), op: +getComputedStyle(document.querySelector('#rlhint')).opacity };
+    await go; const b2 = document.querySelector('#rlhint [data-rl=yes]');
+    return { mid, after: { busy: document.body.classList.contains('rlbusy'), txt: b2 && b2.textContent } }; });
+  ok('I1 a slow save shows Saving… and dims the question box', sv.skip ? false : sv.mid.txt === 'Saving…' && sv.mid.busy && sv.mid.op < 1, sv);
+  ok('I2 it clears once the save is done', sv.skip ? false : !sv.after.busy && sv.after.txt !== 'Saving…', sv.after);
+  // ---- J. Live tempo is a switch on top of the feel; Triplet shows the triplet grid (Andy 2026-12-16 05:41, 05:46)
+  const lv = await p.evaluate(() => { if (!S.song || typeof tfPick !== 'function') return { skip: 1 }; const c = tfCur();
+    tfPick({ ...c, feel: 'slow128' }); tfPick({ ...tfCur(), live: !c.live }); clearTimeout(S.tfT); tfPreview(); stop();
+    const r = { feel: tfCur().feel, live: tfCur().live, was: c.live, trip: S.triplet, lab: tfLabel(tfCur()), grid: gridLabel() }; tfClear(); return r; });
+  ok('J1 Triplet + Live can both be on', !lv.skip && lv.feel === 'slow128' && lv.live === !lv.was, lv);
+  ok('J2 a Triplet feel shows the triplet grid', !lv.skip && lv.trip === true && /T$|Off/.test(lv.grid), lv);
+  // ---- K. No help text in the question box (Andy 2026-12-16 06:25: it made Next jump)
+  ok('K1 no "Not right" help text in the question box', !(await p.$('#rlhint .rlfix, #rlhint .bfix')), 'fix line found');
+  ok('G3 no page errors', errs.length === 0, errs.slice(0, 5));
   await b.close();
   const bad = results.filter((r) => !r[1]).length;
   console.log(`\n${results.length - bad}/${results.length} passed`);

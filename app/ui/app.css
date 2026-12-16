@@ -447,13 +447,16 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 
 /* Learn on rails (ADR 0093): focus mode, one question at a time, Skip asks why, the score check every 10 songs */
 /* audit Dec 15: only the song list is locked; #lib also held the left icons and the Learn panel, so its rings, buttons and the way out (other icons) were dead to the mouse */
-body.rails #tray{opacity:.35;pointer-events:none;transition:opacity .2s}
+body.rails #tray{pointer-events:none}body.rails #tray .lbody{pointer-events:auto}body.rails #tray .lrow{opacity:.35;pointer-events:none;transition:opacity .2s}/* the list still scrolls by wheel; rows stay dead */
+/* Andy 05:30 Dec 16: the song being learned stays lit in the list, and only it takes a right-click (Remove, training) */
+body.rails #tray .lrow.cur{opacity:1;pointer-events:auto}
 
 body.rails #sbmid > :not(#tqbar):not(.rlon):not(.rlup){opacity:.3}
 body.rails #sbmid .rlon{opacity:1;outline:1px solid var(--needs);outline-offset:1px;border-radius:var(--radius)}
 #tqbar .rlq{display:inline-flex;align-items:center;gap:8px}
 #tqbar .rlc{font-size:12px;color:var(--grey-350);border:1px solid var(--grey-600);border-radius:9px;padding:0 6px;line-height:16px}
 #rlhint{flex:0 0 auto;display:flex;align-items:center;justify-content:center;gap:6px;height:34px;padding:0 12px;background:var(--needs-wash);border-bottom:1px solid var(--grey-950);border-top:2px solid var(--needs);white-space:nowrap;overflow:hidden}
+body.rlbusy #rlhint{opacity:.55;pointer-events:none;transition:opacity .15s}body.rlbusy #rlhint .tb.go{opacity:1}
 #rlhint .rlhq{font-size:14px;color:var(--grey-0);margin-right:8px}#rlhint .rlhq b{color:var(--needs);font-weight:600}
 #rlhint .rlpk{font-size:12px;color:var(--grey-200);background:var(--grey-700);border-radius:var(--radius);padding:1px 6px}
 #rlhint .rlc{font-size:12px;color:var(--grey-350);border:1px solid var(--grey-500);border-radius:9px;padding:0 6px;line-height:16px}
@@ -619,7 +622,8 @@ body[data-tab="export"] #bbody #proc .pfoot,#bbody #proc .xfold[data-xf="songs"]
 #rlhint.bubble .bch{display:flex;flex-wrap:wrap;gap:5px}
 #rlhint.bubble .rlchip{border:0;background:var(--grey-700);color:var(--grey-150);border-radius:var(--radius);padding:3px 7px;font-size:12px;cursor:pointer}#rlhint.bubble .rlchip b{color:var(--grey-350);font-weight:400;margin-right:4px}
 #rlhint.bubble .rlchip:hover{background:var(--grey-600)}#rlhint.bubble .rlchip.on{background:var(--grey-0);color:var(--grey-950)}#rlhint.bubble .rlchip.on b{color:var(--grey-600)}
-#rlhint.bubble .bfix{display:none;font-size:11px;color:var(--grey-350);border-top:1px dashed var(--grey-650);padding-top:6px}#rlhint.bubble:hover .bfix{display:block}
+/* Andy 05:44 Dec 16: the "Not right: …" line shows only while the mouse is on the question, as a pop-up under it (no gap when hidden) */
+#rlhint.bubble .bq{position:relative}#rlhint.bubble .bfix{display:none;position:absolute;left:-4px;right:-4px;top:100%;z-index:3;margin-top:4px;font-size:11px;font-weight:400;color:var(--grey-200);background:var(--grey-950);border:1px solid var(--grey-650);border-radius:6px;padding:6px 8px;box-shadow:0 6px 18px rgba(0,0,0,.5)}#rlhint.bubble .bq:hover .bfix{display:block}
 #rlhint.bubble .bf .rlskip{border:0;background:transparent;color:var(--grey-500);font-size:12px;text-decoration:underline;text-underline-offset:2px;padding:0 2px;margin-left:6px;cursor:pointer}#rlhint.bubble .bf .rlskip:hover{color:var(--grey-200)}
 /* the thing asked about flashes 3 times on each new question (Andy 23:44) */
 #rlflash{position:absolute;z-index:24;pointer-events:none;background:var(--needs);opacity:0}#rlflash.reg{background:rgba(255,165,41,.35);border:2px solid var(--needs);box-sizing:border-box;border-radius:3px}
