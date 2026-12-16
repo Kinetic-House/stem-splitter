@@ -24,9 +24,12 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   // ---- A. first load opens Home; the lightbulb starts Learn with a question
   await p.goto(URL); await p.evaluate(() => localStorage.clear()); await p.reload(); await wait(4000);
   let s = await st();
-  ok('A1 right panel: Home | Export toggle + one orange button, no tabs on top', (await p.$$('#rphd [data-rp]')).length === 2 && !!(await p.$('#rpgo')) && (await p.$$('#ttabs .ttab')).length === 0);
+  ok('A1 right panel: Home | Tests | Export toggle + one orange button, no tabs on top', (await p.$$eval('#rphd [data-rp]', (b) => b.map((x) => x.textContent).join('|'))) === 'Home|Tests|Export' && !!(await p.$('#rpgo')) && (await p.$$('#ttabs .ttab')).length === 0);
+  ok('T0 Home has no corner button (the lightbulb lives on Tests)', await p.$eval('#rpgo', (e) => e.hidden));
   ok('A2 opens on Home', s.tab === 'home', s.tab);
   await shot('a-home');
+  await p.click('#rphd [data-rp=tests]'); await wait(1200);
+  ok('T1 Tests shows the lightbulb in the corner', await p.$eval('#rpgo', (e) => !e.hidden && e.dataset.sh === 'learn'));
   await p.click('#rpgo'); await wait(3000); s = await st();
   ok('A3 the lightbulb starts Learn with a song open', s.tab === 'learn' && !!s.song, s);
   ok('A4 the question bubble shows', !!s.hint, s.hint);
@@ -62,7 +65,8 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
 
   // ---- C. Esc goes Home; Home lists the whole folder; volume + metronome sit in the song bar
   await p.keyboard.press('Escape'); await wait(1200); s = await st();
-  ok('C1 Esc goes Home', s.tab === 'home', s.tab);
+  ok('C1 Esc goes back to Tests (where the lightbulb is)', s.tab === 'tests', s.tab);
+  await p.click('#rphd [data-rp=home]'); await wait(1200); s = await st();
   ok('C2 no question bubble outside Learn', !(await p.$('#rlhint')));
   const hr = await homeRows(), nLib = await p.evaluate(() => (S.lib || []).length);
   ok('C3 Home lists the whole folder', hr.length > 0 && hr.length === nLib, { rows: hr.length, lib: nLib });
@@ -137,7 +141,7 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   await p.click('#rptop [data-sh=xset]'); await wait(800);
   ok('F6 Settings: folder, rack name, Live tags, missing part', !!(await p.$('[data-xs=rackFolder]')) && !!(await p.$('[data-xs=rackName]')) && (await p.$$('[data-xsv]')).length === 5);
   await shot('f-export');
-  const goBtn = await p.$('#rptop .rpft [data-sh=export]');  // the corner is always the Learn bulb (Andy 2026-12-16)
+  const goBtn = await p.$('#rpgo[data-sh=export]');  // the corner is the Export button on Export (Andy 16:59 Dec 16)
   ok('F7 the export button is on', goBtn && !(await goBtn.isDisabled()));
   let exp = null; p.on('response', async (r) => { if (/\/api\/rack\/export$/.test(r.url())) exp = await r.json().catch(() => null); });
   if (goBtn) { await goBtn.click(); for (let i = 0; i < 30 && !exp; i++) await wait(500); }
@@ -146,7 +150,7 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   ok('F9 written songs left the tray', s.batch === 0, s.batch);
 
   // ---- G. Learn again: no stuck state, nothing thrown anywhere
-  await p.click('#rphd [data-rp=home]'); await wait(500); await p.click('#rpgo'); await wait(2000); s = await st();
+  await p.click('#rphd [data-rp=tests]'); await wait(500); await p.click('#rpgo'); await wait(2000); s = await st();
   ok('G1 Learn opens a song or says all learned', !!s.song || !!(await p.$('#ldone')), s);
   const agree = await p.evaluate(() => { const c = statusCounts(); return { learned: [c.learned, learnCounts().done], toExport: [c.toExport, exportRels().length], homeRows: [c.n, libShown.call ? (S.tab = 'home', libShown().length) : -1] }; });
   await p.evaluate(() => { S.tab = 'learn'; });
@@ -222,6 +226,7 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   ok('O2 ` on the Groove sets the Intro there', !io2.skip && io2.ib != null && Math.abs(io2.ib) < 0.01 && io2.p0 && io2.p0.name === 'Intro', io2);
   // ---- S. Rescan from right-click (Andy 2026-12-16 08:07-08:09) + the scan setup shows (was drawn into the hidden docked tray)
   await p.evaluate(() => document.querySelectorAll('#ctx').forEach((e) => e.style.display = 'none'));
+  await p.evaluate(() => { if (S.tab === 'learn') setTab('tests'); }); await p.click('#rphd [data-rp=home]'); await wait(800);
   const fr = await p.$('#rptop .rptr[data-open]:not([data-open=""])');
   let fm = ''; if (fr) { await fr.click({ button: 'right' }); await p.waitForTimeout(600); fm = await p.$eval('#ctx', (e) => e.innerText).catch(() => ''); await p.keyboard.press('Escape'); }
   ok('S1 folder right-click has Rescan this folder, Rescan drive, Change folder, Problems', /Rescan this folder/.test(fm) && /Rescan drive/.test(fm) && /Change folder/.test(fm) && /Problems and scan log/.test(fm), fm);
@@ -232,6 +237,26 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   const sd = await p.evaluate(async () => { S.startList = [S.song]; ask('start'); await new Promise((r) => setTimeout(r, 800)); const d = document.getElementById('dialog'), o = document.getElementById('overlay');
     const r = { shown: !!(o && getComputedStyle(o).display !== 'none' && d && d.offsetHeight > 50), txt: d && d.innerText.slice(0, 80) }; const c = d && d.querySelector('[data-a="cancel"]'); if (c) c.click(); S.startList = null; return r; });
   ok('S3 the scan setup pop-up is visible', sd.shown, sd);
+  // ---- T. Tests tab (Andy 2026-12-16 16:30-17:00): make a run, its songs lead Learn with a lightbulb, the score is live
+  { await p.evaluate(() => { if (S.tab === 'learn') setTab('tests'); }); await p.click('#rphd [data-rp=tests]'); await wait(1200);
+    const mk = await p.$('#rptop [data-ts=next]'); if (mk) { await mk.click(); await wait(2000); }
+    const T = await p.evaluate(() => { const r = testRun(); return r && { n: r.rels.length, done: r.done.length, rels: r.rels, top: listRels().slice(0, r.rels.length - r.done.length) }; });
+    ok('T2 Make the next run lists songs with a score row', !!T && T.n > 0 && !!(await p.$('#rptop .tscore.big')), T);
+    await shot('t-tests');
+    if (T && T.n > T.done) {
+      const lib = await p.evaluate(() => ({ rows: document.querySelectorAll('#tray .lrow[data-rel]').length, note: (document.querySelector('#tray .empty') || {}).textContent || '', panel: document.querySelectorAll('#rptop .tsong').length }));
+      ok('T3 on Tests the run\'s songs are listed only in the panel (library empty)', lib.rows === 0 && /Tests panel/.test(lib.note) && lib.panel === T.n, lib);
+      await p.click('#rpgo'); await wait(2500); s = await st();
+      ok('T4 the lightbulb on Tests opens a run song in Learn', s.tab === 'learn' && T.rels.includes(s.song), s);
+      const was = s.song; for (let i = 0; i < 40 && (await st()).song === was; i++) { await p.keyboard.press('Enter'); await wait(900); }
+      await wait(6000);
+      const T2 = await p.evaluate(() => { const r = testRun(null) || (S.tests.runs || [])[0]; return { done: r.done.length, panel: S.panel, txt: (document.querySelector('#rptop .trh') || {}).textContent || '' }; });
+      ok('T5 setting a run song counts it on the Tests panel', T2.done > T.done && T2.panel === 'tests', T2);
+      await shot('t-learn');
+      await p.click('#rphd [data-rp=home]'); await wait(1200);
+      const back = await p.evaluate(() => document.querySelectorAll('#tray .lrow[data-rel]').length);
+      ok('T6 Home shows the library again', back > 0, back); }
+  }
   ok('G3 no page errors', errs.length === 0, errs.slice(0, 5));
   await b.close();
   const bad = results.filter((r) => !r[1]).length;

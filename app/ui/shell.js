@@ -21,8 +21,8 @@
 // - The waveform is always the bottom of the window; picking a song in the list opens it there in every mode.
 // S.tab is still the mode ('home' | 'export' | 'learn'); S.panel is which half of the toggle is showing.
 const TABS = [['home', 'Home'], ['learn', 'Learn'], ['export', 'Export']];
-S.panel = localStorage.getItem('stemapp.panel') === 'export' ? 'export' : 'home';
-S.tab = ['home', 'learn', 'export'].includes(localStorage.getItem('stemapp.tab')) ? localStorage.getItem('stemapp.tab') : 'home';  // Andy v21: the app opens on Home; the lightbulb starts Learn
+S.panel = ['export', 'tests'].includes(localStorage.getItem('stemapp.panel')) ? localStorage.getItem('stemapp.panel') : 'home';  // Andy 16:33 Dec 16: Home | Tests | Export
+S.tab = ['home', 'tests', 'learn', 'export'].includes(localStorage.getItem('stemapp.tab')) ? localStorage.getItem('stemapp.tab') : 'home';  // Andy v21: the app opens on Home; the lightbulb starts Learn
 S.batch = (() => { try { return JSON.parse(localStorage.getItem('stemapp.batch') || '[]'); } catch (x) { return []; } })();
 S.batchAll = localStorage.getItem('stemapp.batchAll') === '1';
 const homeRel = () => ((S.watch || {}).home || '');
@@ -54,8 +54,8 @@ function shellInit() {
   // the frame: [top bar + list + waveform] | right panel (Andy v21)
   const frame = document.createElement('div'); frame.id = 'frame'; const lcol = document.createElement('div'); lcol.id = 'lcol';
   main.parentElement.insertBefore(frame, main); lcol.append(tb, main);
-  const rp = document.createElement('aside'); rp.id = 'rpanel'; rp.setAttribute('aria-label', 'Home, Export and the song rack');
-  rp.innerHTML = `<div id="rphd"><span class="rptabs" role="tablist"><button data-rp="home" role="tab">Home</button><button data-rp="export" role="tab">Export</button></span><span style="flex:1"></span><button id="rpgo" class="go"></button></div><div id="rptop"></div><div id="rpbot"></div>`;
+  const rp = document.createElement('aside'); rp.id = 'rpanel'; rp.setAttribute('aria-label', 'Home, Tests, Export and the song rack');
+  rp.innerHTML = `<div id="rphd"><span class="rptabs" role="tablist"><button data-rp="home" role="tab">Home</button><button data-rp="tests" role="tab">Tests</button><button data-rp="export" role="tab">Export</button></span><span style="flex:1"></span><button id="rpgo" class="go"></button></div><div id="rptop"></div><div id="rpbot"></div>`;
   frame.append(lcol, rp);
   if (typeof applySizes === 'function') requestAnimationFrame(applySizes);  // Andy 06:37 Dec 16: the lower panel fits the rack's 2 rows (needs the panel's width)
   // the path heads the song list (it was moved into the left panel)
@@ -79,6 +79,7 @@ function shellInit() {
   wrapHooks();
   if (S.tab !== 'learn') S.tab = S.panel;
   setTab(S.tab, true);
+  if (typeof testsInit === 'function') testsInit();
 }
 function rpFit() { const lib = $('#lib'), tb = $('#topbar'), hd = $('#rphd'), top = $('#rptop'); if (!lib || !tb || !hd || !top) return;
   hd.style.height = tb.offsetHeight + 'px'; top.style.height = Math.max(120, lib.offsetHeight) + 'px'; if (typeof rkFit === 'function') rkFit(); }
@@ -215,10 +216,15 @@ function rpRender(force) {
   const rp = $('#rpanel'); if (!rp) return; const run = S.job && S.job.running, learn = S.tab === 'learn';
   for (const b of rp.querySelectorAll('[data-rp]')) { const on = b.dataset.rp === S.panel; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
   const go = $('#rpgo');
-  // Andy 2026-12-16 05:24: the corner is always the Learn bulb (export only from the Export panel's own button)
-  go.innerHTML = ICON.bulb; go.dataset.sh = learn ? 'learnoff' : 'learn'; go.classList.toggle('lit', learn); go.disabled = false; go.setAttribute('aria-pressed', String(learn));
-  go.title = learn ? 'Learning: click to stop (Esc)' : 'Learn: the app asks about the songs it isn\'t sure of, one question at a time'; go.setAttribute('aria-label', learn ? 'Stop learning' : 'Learn');
-  const top = $('#rptop'), body = S.panel === 'home' ? homeHtml() : exportHtml();
+  // Andy 16:59 Dec 16: the corner button follows the tab: the lightbulb on Tests (lit while learning), Export on
+  // Export, none on Home
+  const xp = !learn && S.panel === 'export', bulb = learn || S.panel === 'tests';
+  go.hidden = !xp && !bulb; go.classList.toggle('lit', learn); go.classList.toggle('xp', xp);
+  if (xp) { const n = batchGoing().length, busy = S.rkBusy; go.innerHTML = `${ICON.exp}<span>${busy ? 'Exporting…' : `Export ${n} rack${n === 1 ? '' : 's'}`}</span>`; go.dataset.sh = 'export'; go.disabled = !!(run || !n || busy);
+    go.removeAttribute('aria-pressed'); go.title = 'Writes each song\'s rack (.adg) into the export folder'; go.setAttribute('aria-label', go.textContent); }
+  else { go.innerHTML = ICON.bulb; go.dataset.sh = learn ? 'learnoff' : 'learn'; go.disabled = false; go.setAttribute('aria-pressed', String(learn));
+    go.title = learn ? 'Learning: click to stop (Esc)' : testRun() ? `Learn: start ${testRun().name} (its songs first, one question at a time)` : 'Learn: the app asks about the songs it isn\'t sure of, one question at a time'; go.setAttribute('aria-label', learn ? 'Stop learning' : 'Learn'); }
+  const top = $('#rptop'), body = S.panel === 'home' ? homeHtml() : S.panel === 'tests' ? testsHtml() : exportHtml();
   if (!force && top.dataset.h === body) return; if (top.contains(document.activeElement) && document.activeElement.matches('input')) return;  // not while he types a setting
   top.dataset.h = body; top.innerHTML = body;
 }
@@ -240,7 +246,7 @@ function stepBar3([n, sc, le, ex]) { const seg = (v, t) => `<i class="${n && v >
 function homeHtml() {  // Andy v21: the folder tree with song counts and how many are set; problems behind their count
   if (typeof folderStats === 'function') folderStats();
   const home = homeRel(), cur = S.folder || '', homeName = home ? home.split('/').pop() : (S.rootName || '').split('/').pop() || 'Music Stems';
-  const kidsOf = (rel) => (S.tree || []).filter((f) => f.rel !== rel && (rel ? f.rel.startsWith(rel + '/') : f.rel) && !f.rel.slice(rel ? rel.length + 1 : 0).includes('/'));
+  const kidsOf = (rel) => (S.tree || []).filter((f) => f.rel !== rel && (rel ? f.rel.startsWith(rel + '/') : f.rel) && !f.rel.slice(rel ? rel.length + 1 : 0).includes('/') && !isTestFolder(f.name));  // test folders show only on Tests (Andy 16:34 Dec 16)
   const open = (rel) => rel === home || cur === rel || cur.startsWith(rel + '/');
   const row = (rel, name, d) => { const b = folderBars(rel), kids = kidsOf(rel), o = open(rel) && kids.length;
     return `<button class="rptr ${rel === cur ? 'cur' : ''}" data-open="${esc(rel)}" style="padding-left:${10 + d * 14}px" title="Open ${esc(name)}"><i>${kids.length ? (o ? '▾' : '▸') : ''}</i><span class="nm">${esc(name)}</span><span class="n">${b[0].toLocaleString()}</span><span class="st ${b[2] ? 'ok' : ''}">${b[2] ? b[2].toLocaleString() + ' set' : ''}</span></button>`
@@ -285,7 +291,7 @@ function exportHtml() {  // Andy v21: the drop zone tray, Settings ▾, Export N
     <div class="rsr"><span>Live tags</span>${seg('rackTags', ['On', 'Off'])}</div>
     <div class="rsr"><span title="When a pad's part isn't in a song">Missing part</span>${seg('rackMissing', ['Empty', 'Next', 'Hide'])}</div></div>` : '';
   return `<div class="rpbody">${tray}${set}</div>
-    <div class="rpft"><button class="tlink" data-sh="xset" aria-expanded="${!!S.rpSetOpen}">Settings ${S.rpSetOpen ? '▴' : '▾'}</button>${b.length ? '<button class="tlink" data-sh="clear">Empty the tray</button>' : ''}<span style="flex:1"></span><button class="tb go" data-sh="export" ${run || !go || S.rkBusy ? 'disabled' : ''} title="Writes each song's rack (.adg) into the export folder">${S.rkBusy ? 'Exporting…' : `Export ${go} rack${go === 1 ? '' : 's'}`}</button></div>`;
+    <div class="rpft"><button class="tlink" data-sh="xset" aria-expanded="${!!S.rpSetOpen}">Settings ${S.rpSetOpen ? '▴' : '▾'}</button>${b.length ? '<button class="tlink" data-sh="clear">Empty the tray</button>' : ''}</div>`;  /* the Export button is the panel's corner button now (Andy 16:59 Dec 16) */
 }
 function rpChange(e) { const t = e.target; if (!t.dataset || !t.dataset.xs) return; const k = t.dataset.xs, v = t.value.trim(); if (!S.rkExp) S.rkExp = {}; S.rkExp[k] = v;
   api('/api/settings', { [k]: v }).catch((x) => toast(x.message, 4000)); S.namesKey = null; batchNames(); }
@@ -297,7 +303,8 @@ function scoresHtml() { return '<div class="cols1"><div class="col"><div class="
 async function panelClick(e) {
   const op = e.target.closest('[data-open]'); if (op) return openFolder(op.dataset.open);
   const pf = e.target.closest('[data-pref]'); if (pf) { S.prefSec = pf.dataset.pref; localStorage.setItem('prefSec', pf.dataset.pref); if (!S.settingsOpen) COG.onclick(); else if (typeof showPrefSec === 'function') showPrefSec(); return; }
-  const rpb = e.target.closest('[data-rp]'); if (rpb) { if (S.tab === 'learn' && rpb.dataset.rp === 'home') return; return setTab(rpb.dataset.rp); }
+  const rpb = e.target.closest('[data-rp]'); if (rpb) { if (S.tab === 'learn' && rpb.dataset.rp === S.panel) return; return setTab(rpb.dataset.rp); }
+  if (S.panel === 'tests' && typeof testsClick === 'function' && await testsClick(e)) return;
   const xv = e.target.closest('[data-xsv]'); if (xv) { const [k, v] = xv.dataset.xsv.split(':'); if (!S.rkExp) S.rkExp = {}; S.rkExp[k] = v; api('/api/settings', { [k]: v }).catch((x) => toast(x.message, 4000)); return shellRender(true); }
   const rm = e.target.closest('[data-xrm]'); if (rm) { S.batch = S.batch.filter((r) => r !== rm.dataset.xrm); saveBatch(); return shellRender(true); }
   const br = e.target.closest('.xbrow[data-brel]'); if (br && !e.target.closest('button')) { setLibSel(br.dataset.brel); openSong(br.dataset.brel); return shellRender(true); }
@@ -311,7 +318,7 @@ async function shAct(k) {
   if (k === 'scan') { if (A.inTray) { A.inTray = false; return setDrop(null); } S.startList = startRels(); S.drop = null; return ask('start'); }
   if (k === 'pause') { try { const r = await api('/api/job/stop', {}); if (!r.ok) toast(r.why || 'Nothing to stop.', 4000); } catch (x) { toast(x.message, 4000); } return refreshTray(); }
   if (k === 'scores') { S.scores = !S.scores; S.lhist = S.scores; if (S.scores && !S.tuning && typeof loadTuning === 'function') loadTuning(); procRender(true); return shellRender(true); }
-  if (k === 'learn') return setTab('learn');
+  if (k === 'learn') return S.panel === 'tests' && typeof testsLearn === 'function' ? testsLearn() : setTab('learn');
   if (k === 'learnoff') { if (typeof railsLeave === 'function' && typeof railsOn === 'function' && railsOn()) railsLeave(); return setTab(S.panel); }
   if (k === 'probs') { S.showProb = !S.showProb; return shellRender(true); }
   if (k === 'xset') { S.rpSetOpen = !S.rpSetOpen; return shellRender(true); }

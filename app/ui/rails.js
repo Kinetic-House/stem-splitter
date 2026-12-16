@@ -335,16 +335,19 @@ async function rlSkip(why) { const m = $('#rlskipm'); if (m) m.remove(); const r
 const rlRecheck = (rel) => /^Groove re-check/.test((((S.train && S.train.songs) || {})[rel] || {}).why || '');
 function rlOrder(rows) { const T = (S.train && S.train.songs) || {}, sk = (d) => (T[d.rel] || {}).skipped_at || 0, un = rows.filter((d) => !sk(d));
   return un.filter((d) => rlRecheck(d.rel)).concat(un.filter((d) => !rlRecheck(d.rel)), rows.filter((d) => sk(d)).sort((a, b) => sk(a) - sk(b))); }
-function rlNext(cur) { const lib = S.lib || [], open = trainRows(lib, 'open').map((d) => d.rel).filter((r) => r !== cur), todo = trainRows(lib, 'todo').filter((d) => d.rel !== cur);
+function rlNext(cur) { const lib = typeof testsOnly === 'function' && testsOnly() ? testsLib() : S.lib || [], open = trainRows(lib, 'open').map((d) => d.rel).filter((r) => r !== cur), todo = trainRows(lib, 'todo').filter((d) => d.rel !== cur);
   if (open.length) return open[0];
   const rc = todo.find((x) => rlRecheck(x.rel) && !((S.train.songs || {})[x.rel] || {}).skipped_at); if (rc) return rc.rel;
+  // Andy 16:36 Dec 16: the open test run's songs next, in order, until the run is done
+  const tr = typeof inTestRun === 'function' && todo.find((x) => inTestRun(x.rel) && !((S.train.songs || {})[x.rel] || {}).skipped_at); if (tr) return tr.rel;
   const run = S.railsRun; if (run && run.n < 5) { const d = todo.find((x) => kindOf(trayOf(x.rel)) === run.kind && !((S.train.songs || {})[x.rel] || {}).skipped_at); if (d) return d.rel; }
   return (todo[0] || {}).rel || null; }
 // Andy 06:40 Dec 16: before Learn moves on to another batch (the Groove re-check songs, a group loaded with a reason,
 // a run of one kind of song), it asks: Continue (Enter) or Stay (Esc: the batch he was on, if any of it is left).
 function rlBatch(rel) { const why = (((S.train && S.train.songs) || {})[rel] || {}).why || '';
-  return rlRecheck(rel) ? 'recheck' : why ? 'why:' + why : 'kind:' + kindOf(trayOf(rel)); }
+  return rlRecheck(rel) ? 'recheck' : typeof inTestRun === 'function' && inTestRun(rel) ? 'test' : why ? 'why:' + why : 'kind:' + kindOf(trayOf(rel)); }
 function rlBatchName(rel) { const b = rlBatch(rel), n = trainRows(S.lib || [], 'todo').filter((d) => rlBatch(d.rel) === b).length, s = n === 1 ? '' : 's';
+  if (b === 'test') { const r = testRun(), left = r ? testTodo().size : n; return `${r ? r.name : 'the test run'}: ${left} song${left === 1 ? '' : 's'} to go`; }
   return b === 'recheck' ? `${n} Groove re-check song${s} (yours vs the new rule)` : b.startsWith('why:') ? `${n} song${s} loaded for: ${b.slice(4)}` : `${n} ${kindWords(trayOf(rel))} song${s}`; }
 function rlBatchAsk(rel, cur) { let el = $('#rlbatch'); const ww = $('#wavewrap'); if (!ww) return; if (!el) { el = document.createElement('div'); el.id = 'rlbatch'; el.setAttribute('role', 'dialog'); ww.append(el); }
   el.innerHTML = `<div class="bq">Next: ${esc(rlBatchName(rel))}</div><div class="bf"><button class="tb go" data-rlb="go">Continue ↵</button><button class="tb" data-rlb="stay">Stay <small>Esc</small></button></div>`;
