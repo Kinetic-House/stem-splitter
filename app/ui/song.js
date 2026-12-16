@@ -1127,7 +1127,10 @@ function draw() {
     { // Andy 2026-12-12 07:03: a bar.beat.sixteenth readout on the playhead (the play point when stopped), as in Live
       const pb = S.playing && S.playBeat != null ? S.playBeat : (S.lastPlayed ?? S.cursor);  /* Andy 01:27 Dec 15: stopped = where it last played */
       if (pb != null && S.warp) { const x = Math.round(beatToX(pb, W)), txt = partBeat(pb); g.font = '10px ui-monospace, Menlo, monospace';
-        const tw = g.measureText(txt).width + 8, lx = x + 4 + tw > W ? x - 4 - tw : x + 4;
+        const tw = g.measureText(txt).width + 8; let lx = x + 4 + tw > W ? x - 4 - tw : x + 4;
+        // Andy 06:28 Dec 16: in Learn the readout never sits under the question box: left of it (right of it if the box is on the left)
+        const bx = document.body.classList.contains('rails') && $('#wavewrap>#rlhint.bubble'), cv0 = $('#cv');
+        if (bx && cv0) { const L = bx.offsetLeft - cv0.offsetLeft, R = L + bx.offsetWidth; if (lx + tw > L - 4 && lx < R + 4) lx = L - 4 - tw >= 0 ? L - 4 - tw : R + 4; }
         g.fillStyle = 'rgba(20,20,20,.85)'; g.beginPath(); g.roundRect(lx, WARP_LANE + 22, tw, 14, 3); g.fill();  /* below the part name tags (they overlapped) */
         g.fillStyle = S.playing ? '#ffffff' : '#e6e6e6'; g.fillText(txt, lx + 4, WARP_LANE + 32); } }
     const farOut = viewFar(W);  // Andy 07:02: zoomed out that far, plain warp tabs hide (Groove / Intro flags stay)
