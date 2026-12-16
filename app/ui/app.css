@@ -864,3 +864,11 @@ body.rails #songbar #sbmid > #lvvol,body.rails #songbar #sbmid > #lvmet,body.rai
 .rpico{width:32px;height:26px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line-box);border-radius:var(--radius);background:transparent;color:var(--grey-300);cursor:pointer}
 .rpico:hover{color:var(--grey-0);background:var(--grey-750)}.rpico[hidden]{display:none}
 .settag.ico{width:30px;padding:0;justify-content:center}
+
+/* Andy 20:15 Dec 16: no folder path in the top bar; the search box sits top-left, larger and easier to see */
+body.shell #tleft #crumbs{display:none}
+#tleft #lsearch{flex:0 1 380px;width:380px;max-width:100%;height:30px;padding:0 6px 0 10px;gap:8px;background:var(--grey-900);border:1px solid var(--grey-500);border-radius:6px;color:var(--grey-200)}
+#tleft #lsearch svg{width:14px;height:14px}
+#tleft #lsearch input{height:28px;font:14px system-ui;color:var(--grey-0)}
+#tleft #lsearch input::placeholder{color:var(--grey-400)}
+#tleft #lsearch:focus-within{border-color:var(--needs);box-shadow:0 0 0 2px color-mix(in srgb,var(--needs) 30%,transparent)}
