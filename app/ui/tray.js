@@ -393,7 +393,8 @@ function lessonList(T, curTk) { // ADR 0082 item 9: every lesson in the folder, 
 // ⋯); the song count + size is the empty search box's hint ("Search 479 songs · 65.2 GB").
 function topBarMerge() { const tb = tray.querySelector('#tbar'), tr = $('#tright'); if (!tb || !tr) return;
   const notes = [...tb.children].filter((el) => el.classList.contains('mut') && el.textContent.trim());
-  tr.replaceChildren(...notes, SEARCH); tb.classList.add('merged');
+  tr.replaceChildren(...notes); tb.classList.add('merged');
+  const tl = $('#tleft'); if (tl && SEARCH.parentElement !== tl) tl.append(SEARCH);  // Andy 20:15 Dec 16: search takes the path's place, top left
   const ls = libSize(), q = SEARCH.querySelector('input'); q.placeholder = ls ? 'Search ' + ls : 'Search…'; SEARCH.title = ls; }
 document.addEventListener('click', (e) => { const b = e.target.closest('#tright button'); if (!b) return;
   if (b.id === 'untick') { S.ticked.clear(); listChanged(); renderTray(); } });

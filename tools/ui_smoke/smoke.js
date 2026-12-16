@@ -25,6 +25,7 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   await p.goto(URL); await p.evaluate(() => localStorage.clear()); await p.reload(); await wait(4000);
   let s = await st();
   ok('A1 right panel: Home | Tests | Export toggle + one orange button, no tabs on top', (await p.$$eval('#rphd [data-rp]', (b) => b.map((x) => x.textContent).join('|'))) === 'Home|Tests|Export' && !!(await p.$('#rpgo')) && (await p.$$('#ttabs .ttab')).length === 0);
+  ok('U0 no folder path in the top bar; the search box sits top left, 400+ px wide', await p.evaluate(() => { const c = document.querySelector('#crumbs'), s = document.querySelector('#lsearch'), r = s && s.getBoundingClientRect(); return (!c || !c.offsetParent) && !!s && s.parentElement.id === 'tleft' && r.width >= 400 && r.left < 40; }));
   ok('T0 Home has no corner button (the lightbulb lives on Tests)', await p.$eval('#rpgo', (e) => e.hidden));
   ok('A2 opens on Home', s.tab === 'home', s.tab);
   await shot('a-home');
