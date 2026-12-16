@@ -982,7 +982,10 @@ function barCounter() { let el = $('#barctr'); const mid = $('#sbmid'); if (!mid
   const BLUE = '#9fd0e6', bl = barLen(), unit = (s) => `${s} bar${s === '1' ? '' : 's'}`;
   const sr = S.selRange && S.selRange[1] - S.selRange[0] > 0.01 ? S.selRange : null;
   let span = null; // what is picked: [start, end, colour, name]
-  if (sr) span = [sr[0], sr[1], BLUE, 'the highlight'];
+  if (sr) { // a highlight that is exactly one part (clicking a part's name highlights it) counts as that part, in its colour
+    const ps = partsNow(), labs = partLabels(ps), sb = soundBeats(), endB = sb ? sb[3] : beatAt(S.full.dur);
+    const k = ps.findIndex((p, j) => Math.abs(p.b - sr[0]) < 0.02 && Math.abs((j + 1 < ps.length ? ps[j + 1].b : endB) - sr[1]) < 0.02);
+    span = k >= 0 && ps[k].name ? [sr[0], sr[1], PARTC[ps[k].name] || BLUE, labs[k] || 'the part'] : [sr[0], sr[1], BLUE, 'the highlight']; }
   else { const q = pickedSpan(); if (q) { const p = S.sel === 'part' ? partsNow()[S.selPart] : null; span = [q.a, q.z, p && p.name ? PARTC[p.name] || BLUE : BLUE, q.lab || 'the pick']; } }
   let txt = '', col = BLUE, tip = '';
   const pb = S.playing && S.playBeat != null ? S.playBeat : null;
