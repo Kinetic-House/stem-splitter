@@ -13,11 +13,13 @@
   --needs:#ffa529;--needs-soft:#ffd27a;
   --needs-wash:color-mix(in srgb,var(--needs) 10%,var(--grey-850));--needs-wash-hi:color-mix(in srgb,var(--needs) 16%,var(--grey-850));--needs-line:color-mix(in srgb,var(--needs) 40%,var(--grey-850));
   /* something went wrong (one red, kept apart from the drm stem red) */
-  --bad:#ff8a7a;--bad-hi:#ffb0a5;--bad-fill:#e05a4a;--bad-wash:#7a2b2b;
+  --bad:#ff7a90;/* rose, Andy's pick 2026-12-15: 45deg from --needs, off drm red */--bad-hi:#ffb0a5;--bad-fill:#e05a4a;--bad-wash:#7a2b2b;
   /* stems */
   --ful:#2f86ff;--drm:#ff2b2b;--ton:#ffd500;--vox:#22e05a;--drm-soft:#ff9a9a;--drm-pale:#ffd0d0;--fill-label:#ff7aa2;
   /* Andy's later picks (Dec 15) that DESIGN.md doesn't list yet: closed padlock yellow, ring key green for finished */
   --lock:#ffd500;--lock-hi:#ffe866;--ring-done:#5fbf6a;
+  /* names used in DESIGN.md */
+  --accent:var(--needs);--danger:var(--bad);--row-hover:var(--grey-800);
   /* shape and type */
   --radius:3px;--fs-label:10px;--fs-body:12px;--fs-title:14px;
 }
@@ -29,6 +31,7 @@ button{cursor:pointer}
 button:disabled{cursor:default;opacity:.45}
 :focus-visible{outline:2px solid var(--grey-0);outline-offset:1px}
 .tb{border:0;background:var(--grey-650);color:var(--grey-150);min-height:26px;min-width:28px;padding:0 9px;border-radius:var(--radius)}
+.tb:hover:not(:disabled):not(.on):not(.primary):not(.go):not(.amber){background:var(--btn-hover)}
 .tb.on{background:var(--grey-400);color:var(--grey-950)}.ico{vertical-align:-2px;flex:none}
 .tb.primary{background:var(--needs);color:var(--grey-950);font-weight:600}
 .tb.go{background:var(--needs);color:var(--grey-950);font-weight:600}.tb.amber{border:1px solid var(--needs);color:var(--needs);background:transparent}#fixtray:has(>.trwrap){display:flex;flex-direction:column}.trwrap{flex:1 0 auto;display:flex;flex-direction:column}
@@ -63,7 +66,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .flag{color:var(--needs);font-size:10px}
 /* one song list (Andy 2026-12-12): Artist | Title | Key | BPM | Tags | 5 steps | Reason */
 .lrow{display:grid;grid-template-columns:var(--cols);align-items:center;width:100%;border:0;border-top:1px solid var(--line-row);background:transparent;color:var(--grey-150);text-align:left;padding:0 8px 0 5px;min-height:26px;font-size:12px;cursor:pointer;column-gap:6px;min-width:var(--minw,0)}
-.lrow:hover{background:var(--grey-800)}.lrow{position:relative}.lrow.lsel,.lrow.lsel>.pvc,.lrow.lsel:hover>.pvc{background:var(--grey-650)}.lrow:not(.lhead){min-height:38px}.ldbtn{min-height:20px;padding:0 8px;font-size:12px;cursor:pointer;transition:background .08s}.ldbtn:hover{background:var(--needs);color:var(--grey-950)}.ldbtn:active{background:var(--needs);transform:translateY(1px)}.lkcell{display:flex;gap:4px;align-items:center}.lrow.cur{background:var(--grey-700)}.relrn{color:var(--grey-350)}#histpop{position:fixed;z-index:60;background:var(--grey-850);border:1px solid var(--line-box);max-height:60vh;overflow:auto;min-width:300px;padding:4px 0;box-shadow:var(--shadow-pop)}#histpop .hrow{padding:4px 10px;cursor:pointer;display:flex;gap:8px}#histpop .hrow:hover{background:var(--grey-700)}#histpop .hrow.now{cursor:default;color:var(--grey-350)}#histpop .hat{color:var(--grey-350);min-width:84px}#histpop .hby{min-width:52px}#verbar{display:flex;gap:8px;align-items:center;background:var(--needs-wash-hi);color:var(--needs-soft);padding:3px 10px;font-size:12px}
+.lrow:hover{background:var(--grey-800)}.lrow{position:relative}.lrow.lsel,.lrow.lsel>.pvc,.lrow.lsel:hover>.pvc{background:var(--grey-650)}.lrow:not(.lhead){min-height:38px}.ldbtn{min-height:20px;padding:0 8px;font-size:12px;cursor:pointer;transition:background .08s}.ldbtn:hover{background:var(--btn-hover)}.ldbtn:active{transform:translateY(1px)}.lkcell{display:flex;gap:4px;align-items:center}.lrow.cur{background:var(--grey-700)}.relrn{color:var(--grey-350)}#histpop{position:fixed;z-index:60;background:var(--grey-850);border:1px solid var(--line-box);max-height:60vh;overflow:auto;min-width:300px;padding:4px 0;box-shadow:var(--shadow-pop)}#histpop .hrow{padding:4px 10px;cursor:pointer;display:flex;gap:8px}#histpop .hrow:hover{background:var(--grey-700)}#histpop .hrow.now{cursor:default;color:var(--grey-350)}#histpop .hat{color:var(--grey-350);min-width:84px}#histpop .hby{min-width:52px}#verbar{display:flex;gap:8px;align-items:center;background:var(--needs-wash-hi);color:var(--needs-soft);padding:3px 10px;font-size:12px}
 .lrow>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lhead{cursor:default;min-height:22px;font-size:12px;color:var(--grey-350);text-transform:uppercase;letter-spacing:.04em;border-top:0;position:sticky;top:0;background:var(--grey-850);z-index:3}.lhead:hover{background:var(--grey-850)}
 .lhead [data-sort]{cursor:pointer}.lhead [data-sort]:hover{color:var(--grey-200)}
