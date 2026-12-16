@@ -89,7 +89,7 @@ def test_history_version_and_use_it(tmp_path, monkeypatch):
     E.save_mark(s, drop=2.0, relearned=1)
     E._WHO.v = "app"
     H = E.song_history(rel)
-    assert H["rows"][0]["by"] == "learner" and "The One" in H["rows"][0]["what"]
+    assert H["rows"][0]["by"] == "learner" and "Groove" in H["rows"][0]["what"]
     first = H["rows"][-1]["i"]
     V = E.song_version(rel, first)
     assert V["mark"]["drop"] == 1.0 and "section" not in V["mark"]

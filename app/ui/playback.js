@@ -146,7 +146,7 @@ function miniPk(R) { if (R._pk || !R.pk) return R._pk; const b = atob(R.pk), a =
 const secTime = (v) => (Array.isArray(v) ? (v[1] != null ? +v[1] : null) : v != null ? +v : null);
 function miniMarks(R) {
   const m = miniM(R), mk = R.mark || {}, out = [], sec = (b) => pvSec(m, +b);
-  if (m.length >= 2) out.push(['drop', 'The One', LABC.drop, sec(0)]); else if (mk.drop != null) out.push(['drop', 'The One', LABC.drop, +mk.drop]); // no grid yet: the suggested The One, as the song view shows
+  if (m.length >= 2) out.push(['drop', 'Groove', LABC.drop, sec(0)]); else if (mk.drop != null) out.push(['drop', 'Groove', LABC.drop, +mk.drop]); // no grid yet: the suggested the Groove, as the song view shows
   // (Section dropped from view: the parts band shows where the next part starts) // at its time (beats move when a grid is rebuilt)
   if ((mk.restarts || []).length) out.push(['restart', 'Restart', '#ff6fb5', +mk.restarts[0]]);
   const pd = R.pred || {}, guess = (x) => x.concat([true]); // the app's own guesses: drawn dashed, as in the song view
@@ -173,7 +173,7 @@ function drawMini(cv) {
   const [t0, t1] = miniRange(R), X = (t) => ((t - t0) / (t1 - t0)) * W, hop = R.hop || 0.1, m = miniM(R), bar = miniBar(R), mid = H / 2 + 1 * dpr;
   cv._range = [t0, t1];
   for (const [id, , c, a, b, gs] of miniMarks(R)) if (b != null) { g.fillStyle = c + (gs ? '22' : '40'); g.fillRect(X(a), 0, Math.max(1, X(b) - X(a)), H);
-    if (gs) { g.strokeStyle = c; g.lineWidth = dpr; g.setLineDash([3 * dpr, 2 * dpr]); g.strokeRect(X(a) + .5, .5, Math.max(1, X(b) - X(a)) - 1, H - 1); g.setLineDash([]); } }
+    if (gs) { g.strokeStyle = c; g.lineWidth = dpr; g.setLineDash([3 * dpr, 3 * dpr]); g.strokeRect(X(a) + .5, .5, Math.max(1, X(b) - X(a)) - 1, H - 1); g.setLineDash([]); } }
   if (m.length >= 2) { const b0 = Math.ceil(pvBeat(m, t0) / bar) * bar, b1 = pvBeat(m, t1); if ((X(pvSec(m, b0 + bar)) - X(pvSec(m, b0))) > 3 * dpr) { g.fillStyle = '#ffffff1c'; for (let b = b0; b <= b1; b += bar) g.fillRect(Math.round(X(pvSec(m, b))), 0, 1, H); } }
   if (pk) { g.fillStyle = '#2f86ff'; const amp = (H / 2 - 1.5 * dpr); for (let x = 0; x < W; x++) { const a = Math.floor((t0 + (x / W) * (t1 - t0)) / hop), z = Math.max(a + 1, Math.floor((t0 + ((x + 1) / W) * (t1 - t0)) / hop)); let v = 0; for (let i = a; i < z && i < pk.length; i++) v = Math.max(v, pk[i]); const h = (v / 255) * amp; g.fillRect(x, mid - h, 1, Math.max(1, 2 * h)); } }
   for (const [id, , c, a, b] of miniMarks(R)) { if (b != null) continue; const x = Math.round(X(a)); g.fillStyle = c; g.fillRect(x - dpr, 0, 2 * dpr, H); g.fillRect(x - dpr, 0, 6 * dpr, 4 * dpr); g.strokeStyle = '#cfcfcf'; g.lineWidth = 1; g.strokeRect(x - dpr + 0.5, 0.5, 6 * dpr, 4 * dpr); }
@@ -248,7 +248,7 @@ addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey || e.target.matches('input,select,textarea')) return;
   if (!['ArrowUp', 'ArrowDown'].includes(e.key) && !(e.key === ' ' && S.pv)) return;  /* only ↑↓ (and stopping an old preview) belong to the list now */
   const inList = !!(document.activeElement && document.activeElement.closest && document.activeElement.closest('#tray .lbody'));  // UX audit Dec 15: focus in the song list = ↑ ↓ move in the list
-  if (wavePicked() && !S.libNav && !inList && !(S.pv && !S.pv.a.paused)) return;  // audit Dec 15: S.libNav = still stepping through the list (a song it loads can pre-pick The One, which used to swallow the next ↑ ↓)
+  if (wavePicked() && !S.libNav && !inList && !(S.pv && !S.pv.a.paused)) return;  // audit Dec 15: S.libNav = still stepping through the list (a song it loads can pre-pick the Groove, which used to swallow the next ↑ ↓)
   const rel = libRel(); if (!rel) { const f = e.key !== ' ' && typeof listRels === 'function' && listRels()[0]; if (f) { e.preventDefault(); setLibSel(f); } return; }  // UX audit Dec 15: ↑ ↓ with nothing picked picks the first song
   if (e.key === ' ' && S.pv && !S.pv.a.paused) { e.preventDefault(); e.stopImmediatePropagation(); pvStop(); return; }  /* Andy 07:37 Dec 15: no playing from the library; Space plays the open song */
   if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !(S.pv && !S.pv.a.paused)) { const r = listRels(), i = r.indexOf(rel), n = r[i < 0 ? 0 : i + (e.key === 'ArrowDown' ? 1 : -1)]; e.preventDefault(); e.stopImmediatePropagation(); if (n) { S.libNav = true; setLibSel(n); libLoad(n, 250); } return; }

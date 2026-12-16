@@ -34,6 +34,17 @@ MIN_BARS, MAX_BARS, WINDOW = 4, 32, 16  # Dec 13 lab: 2-bar parts over-cut (88 o
 ODD_RULE = True  # an odd part length only where something clearly changes (a bar-count preference; see tools/next_board.py)
 SUNG = 0.3   # vocal level (of its own groove level) that counts as singing in a bar
 ALIKE = 0.92  # two parts sound alike at this similarity (drum pattern + chords + level shape)
+# Andy 23:55 Dec 15: the naming numbers, learned from the part names he marks (learner "names"); these are the
+# defaults the rules were written with
+NAME_W = {"alike": ALIKE, "sung": SUNG, "sung_share": 0.5, "break_db": 6.0, "outro_db": 2.0, "pre_max": 8, "post_max": 4}
+
+
+def name_w() -> dict:
+    try:
+        import learner
+        return {**NAME_W, **((learner.extra().get("names")) or {})}
+    except Exception:  # noqa: BLE001
+        return dict(NAME_W)
 
 
 def _db(x):
@@ -211,9 +222,12 @@ def _sig(B: dict, a: int, b: int) -> np.ndarray:
     return x / (np.linalg.norm(x) + 1e-9)
 
 
-def name(B: dict, st: list, intro_bar: int | None = None) -> list:
+def name(B: dict, st: list, intro_bar: int | None = None, w: dict | None = None, merge: bool = True) -> list:
     """[{bar, end, name}] for parts starting at the bars in st (st[0] = 1.1.1), plus the Intro before it.
-    Rules from Andy's definitions (auto-markers.md 18:44-18:54)."""
+    Rules from Andy's definitions (auto-markers.md 18:44-18:54). w = the naming numbers (name_w()); merge=False
+    keeps one part per start (to score names on his own starts)."""
+    w = {**NAME_W, **(w if w is not None else name_w())}
+    ALIKE, SUNG, SH = float(w["alike"]), float(w["sung"]), float(w["sung_share"])
     end = _song_end(B)
     d = st[0]
     segs = [(a, b) for a, b in zip(st, st[1:] + [end]) if b > a]
@@ -225,7 +239,7 @@ def name(B: dict, st: list, intro_bar: int | None = None) -> list:
     sig = [_sig(B, a, b) for a, b in segs]
     n = len(segs)
     names = [None] * n
-    vocal_song = sum(1 for s, (a, b) in zip(share, segs) if s >= 0.5 and b - a > 4) >= 2
+    vocal_song = sum(1 for s, (a, b) in zip(share, segs) if s >= SH and b - a > 4) >= 2
     if not vocal_song:  # Groove A/B/C (and Build-up, Breakdown, Outro)
         pat_all = B["pat"][d:end].mean(axis=0)
         for i, (a, b) in enumerate(segs):
@@ -242,7 +256,7 @@ def name(B: dict, st: list, intro_bar: int | None = None) -> list:
             else:
                 names[i] = "Groove B" if en[i] >= med else "Groove A"
     else:
-        sung_i = [i for i in range(n) if share[i] >= 0.5]
+        sung_i = [i for i in range(n) if share[i] >= SH]
         # which sung parts come back (alike): groups of parts
         grp = list(range(n))
         for i in sung_i:
@@ -260,23 +274,23 @@ def name(B: dict, st: list, intro_bar: int | None = None) -> list:
         n_ch = 0
         for i, (a, b) in enumerate(segs):
             L = b - a
-            if last_ch is not None and i > last_ch and (i == n - 1 or en[i] < med - 2):
+            if last_ch is not None and i > last_ch and (i == n - 1 or en[i] < med - float(w["outro_db"])):
                 names[i] = "Outro"
             elif i in chorus:
                 names[i] = "Chorus"
                 n_ch += 1
-            elif share[i] >= 0.5:
+            elif share[i] >= SH:
                 if n_ch >= 2 and len(reps.get(grp[i], [])) == 1 and L > 4:
                     names[i] = "Bridge"  # a new sung part, once, after the 2nd chorus
-                elif i + 1 < n and (i + 1) in chorus and L <= 8:
+                elif i + 1 < n and (i + 1) in chorus and L <= int(w["pre_max"]):
                     names[i] = "Pre"
-                elif i > 0 and names[i - 1] == "Chorus" and L <= 4:
+                elif i > 0 and names[i - 1] == "Chorus" and L <= int(w["post_max"]):
                     names[i] = "Post-chorus"
                 else:
                     names[i] = "Verse"
             elif L <= 4 and i > 0:
                 names[i] = names[i - 1]  # 4 bars or less without vocals stays part of its neighbour
-            elif en[i] < med - 6:
+            elif en[i] < med - float(w["break_db"]):
                 names[i] = "Breakdown"
             else:
                 names[i] = "Instrumental"
@@ -288,13 +302,13 @@ def name(B: dict, st: list, intro_bar: int | None = None) -> list:
         late = segs[k][0] >= d + 0.66 * (end - d) if k < n else False
         for i in range(n):
             if names[i] == "Outro" and (i < k or not late):
-                names[i] = "Verse" if share[i] >= 0.5 else ("Instrumental" if vocal_song else ("Groove B" if en[i] >= med else "Groove A"))
+                names[i] = "Verse" if share[i] >= SH else ("Instrumental" if vocal_song else ("Groove B" if en[i] >= med else "Groove A"))
     parts = []
     first = intro_bar if intro_bar is not None else 0
     if d - first >= 2:  # an Intro needs 2+ bars before the 1.1.1 (Andy 06:17); 1 bar is a fill or pickup
         parts.append({"bar": int(first), "end": int(d), "name": "Intro"})
     for i, ((a, b), nm) in enumerate(zip(segs, names)):
-        if parts and parts[-1]["name"] == nm and parts[-1]["end"] == a and parts[-1]["bar"] >= d and i > 1 and b - parts[-1]["bar"] <= 32 and (
+        if merge and parts and parts[-1]["name"] == nm and parts[-1]["end"] == a and parts[-1]["bar"] >= d and i > 1 and b - parts[-1]["bar"] <= 32 and (
                 nm == "Outro" or float(sig[i] @ _sig(B, parts[-1]["bar"], parts[-1]["end"])) >= ALIKE):  # never the part after 1.1.1 (it pins the grid)
             parts[-1]["end"] = int(b)  # the same part carrying on (e.g. one long verse, not 13)
             continue
@@ -303,7 +317,7 @@ def name(B: dict, st: list, intro_bar: int | None = None) -> list:
     fixed = []
     for p in parts:
         L = p["end"] - p["bar"]
-        if p["name"] == "Chorus" and L not in (4, 8, 16):
+        if merge and p["name"] == "Chorus" and L not in (4, 8, 16):
             core = max((c for c in (4, 8, 16) if c < L), default=None)
             if core and L - core <= 4:
                 fixed += [{**p, "end": p["bar"] + core}, {"bar": p["bar"] + core, "end": p["end"], "name": "Post-chorus"}]

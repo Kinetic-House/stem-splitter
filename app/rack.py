@@ -1,0 +1,402 @@
+"""Song Drum Racks for Ableton Live 13 (Andy 2026-12-16, thread "Export each song as a Drum Rack", mockup v21).
+
+Racks are the app's only export. Each song has its own rack layout (16 pads, Live's order: pad 0 = bottom left,
+note 36); songs without one start from the Default rack. A pad holds up to 4 slots; a slot is a part name
+("Chorus" = every Chorus in the song), one repeat ("Chorus 2"), "Fills" (every fill) or one fill ("Fill 2").
+
+In Live each pad is Andy's own pad (app/rack_template.adg, saved from his Live 13 beta):
+  pad > Instrument Rack (knobs) > which-one rack (one chain per repeat) > stem rack (Full, Drums, Tonal, Vocal) > Simpler
+Knob 1 is named by the section type and picks the repeat (only when the pad has more than one); the last knob is
+Stems (1-127 across the four stems). Unused macro knobs are hidden. Every Simpler starts on its repeat's 1 and runs
+on to the end of the song (Gate: hold to play).
+Stem settings (per rack, one set for all pads): volume dB, high-pass Hz (Clean circuit, 24 dB, 0 = off), warp mode,
+Gate/Trigger and Priority (a priority stem gets a bigger share of the Stems knob and hard edges, no crossfade).
+"""
+import copy
+import gzip
+import json
+import re
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+import engine as E
+
+TEMPLATE = Path(__file__).resolve().parent / "rack_template.adg"
+STEMS = ["ful", "drm", "ton", "vox"]
+CHAIN = {"Full": "ful", "Drums": "drm", "Tonal": "ton", "Vocal": "vox"}
+WARP = {"Beats": 0, "Tones": 1, "Texture": 2, "Re-Pitch": 3, "Complex": 4, "Complex Pro": 6}
+PADS = 16
+MAX_SLOTS = 4
+FADE = 18  # Stems knob crossfade width between two stems that aren't priority (Andy's template: 16-22)
+DEFAULT_STEM = {"vol": -12.0, "hp": 0, "warp": "Complex Pro", "play": "Gate", "prio": False}
+DEFAULT_RACK = {
+    "pads": [["Intro", "Outro"], ["Verse"], ["Pre"], ["Chorus"], ["Post"], ["Bridge"], ["Break", "Instrumental"], ["Fills"]]
+    + [[] for _ in range(8)],
+    "stems": {"ful": dict(DEFAULT_STEM, prio=True), "drm": dict(DEFAULT_STEM, warp="Beats"), "ton": dict(DEFAULT_STEM), "vox": dict(DEFAULT_STEM)},
+}
+DEFAULT_EXPORT = {"rackFolder": "", "rackName": "{bpm}_{key} {artist} - {title}", "rackTags": "On", "rackMissing": "Empty"}
+
+
+# ---------- layouts ----------
+def clean(rack: dict | None) -> dict:
+    """A rack as the page sends it, made safe: 16 pads of at most 4 text slots, all 4 stems' settings."""
+    rack = rack if isinstance(rack, dict) else {}
+    pads = list(rack.get("pads") or [])[:PADS]
+    pads = [[str(s)[:40] for s in (p or [])[:MAX_SLOTS] if str(s).strip()] for p in pads] + [[] for _ in range(PADS - len(pads))]
+    st = {}
+    for t in STEMS:
+        o = dict(DEFAULT_RACK["stems"][t]); o.update((rack.get("stems") or {}).get(t) or {})
+        o["vol"] = max(-70.0, min(6.0, float(o.get("vol") or 0)))
+        o["hp"] = max(0, min(2000, int(float(o.get("hp") or 0))))
+        o["warp"] = o["warp"] if o.get("warp") in WARP else DEFAULT_STEM["warp"]
+        o["play"] = "Trigger" if o.get("play") == "Trigger" else "Gate"
+        o["prio"] = bool(o.get("prio"))
+        st[t] = o
+    return {"pads": pads, "stems": st}
+
+
+def default_rack() -> dict:
+    return clean(E.settings().get("rackDefault") or DEFAULT_RACK)
+
+
+def rack_of(rel: str) -> dict:
+    """{"rack": this song's rack, "own": True if the song has its own, "default": the Default rack}"""
+    d = default_rack()
+    own = E.mark_of(E.rel_to_path(rel)).get("rack")
+    return {"rack": clean(own) if own else d, "own": bool(own), "default": d}
+
+
+def save_rack(rel: str | None, rack: dict | None, as_default: bool = False, reset: bool = False) -> dict:
+    """as_default: the rack becomes the Default (songs without their own follow it). Otherwise it is the song's own
+    rack; reset drops the song's own rack so it follows the Default again."""
+    if as_default:
+        E.save_settings({"rackDefault": clean(rack)})
+    elif rel:
+        E.save_mark(E.rel_to_path(rel), rack=None if reset else clean(rack))
+    return rack_of(rel) if rel else {"default": default_rack()}
+
+
+def export_settings() -> dict:
+    s = E.settings()
+    out = {k: s.get(k) or v for k, v in DEFAULT_EXPORT.items()}
+    if not out["rackFolder"]:
+        out["rackFolder"] = str(E.ROOT.parent / "Stem Racks")
+    return out
+
+
+# ---------- a song's parts and what each pad holds ----------
+def song_parts(mark: dict, beat_at=None) -> list:
+    """[(label, name, beat from The One)] in song order: parts as partLabels() names them, then fills."""
+    out, n = [], {}
+    for p in sorted([p for p in (mark.get("parts") or []) if isinstance(p, dict) and p.get("name")], key=lambda p: p["b"]):
+        nm = p["name"]; n[nm] = n.get(nm, 0) + 1
+        out.append((nm if nm == "Intro" else f"{nm} {n[nm]}", nm, float(p["b"])))
+    fills = sorted([f for f in (mark.get("fills") or []) if isinstance(f, dict) and not f.get("removed") and f.get("t")], key=lambda f: f["t"][0])
+    for i, f in enumerate(fills):
+        b = beat_at(float(f["t"][0])) if beat_at else None
+        out.append((f"Fill {i + 1}", "Fills", b))
+    return out
+
+
+def resolve(rack: dict, parts: list, missing: str = "Empty") -> list:
+    """Each pad's repeats [(label, beat)], from its slots. missing: Empty (pad left empty), Next (an empty pad takes
+    the next part in song order that no pad holds), Hide (pads close up so no gap is left)."""
+    by_label = {lb: (lb, b) for lb, nm, b in parts}
+    out = []
+    for slots in rack["pads"]:
+        got = []
+        for s in slots:
+            hits = [(lb, b) for lb, nm, b in parts if nm == s] if s in {nm for _, nm, _ in parts} else ([by_label[s]] if s in by_label else [])
+            got += [h for h in hits if h not in got]
+        out.append(got)
+    if missing == "Next":
+        used = {lb for g in out for lb, _ in g}
+        spare = [(lb, b) for lb, nm, b in parts if lb not in used and nm != "Fills"]
+        for i, slots in enumerate(rack["pads"]):
+            if slots and not out[i] and spare:
+                out[i] = [spare.pop(0)]
+    if missing == "Hide":
+        full = [g for g in out if g]
+        out = full + [[] for _ in range(PADS - len(full))]
+    return out
+
+
+def zones(stems: dict) -> dict:
+    """The Stems knob's zone per stem, Full Drums Tonal Vocal left to right: (Min, Max, CrossfadeMin, CrossfadeMax).
+    A priority stem gets 1.5x the share and a hard edge; two other stems side by side crossfade (FADE wide)."""
+    w = [1.5 if stems[t]["prio"] else 1.0 for t in STEMS]
+    edges = [0]
+    for x in w:
+        edges.append(edges[-1] + 128 * x / sum(w))
+    edges = [round(e) for e in edges]
+    out = {}
+    for i, t in enumerate(STEMS):
+        lo, hi = edges[i], edges[i + 1] - 1
+        fi = fo = 0
+        if i > 0 and not stems[t]["prio"] and not stems[STEMS[i - 1]]["prio"]:
+            fi = FADE // 2
+        if i < 3 and not stems[t]["prio"] and not stems[STEMS[i + 1]]["prio"]:
+            fo = FADE // 2
+        mn, mx = max(0, lo - fi), min(127, hi + fo)
+        out[t] = (mn, mx, min(mx, lo + fi), max(mn, hi - fo))
+    return out
+
+
+# ---------- the .adg ----------
+def _audio_info(p: Path):
+    try:
+        import soundfile as sf
+        i = sf.info(str(p)); return int(i.samplerate), int(i.frames)
+    except Exception:  # noqa: BLE001  (FLAC header: sample rate + frames)
+        si = open(p, "rb").read(42)[8:42]; v = int.from_bytes(si[10:18], "big")
+        return v >> 44, v & ((1 << 36) - 1)
+
+
+def _interp(m, x, a, b):
+    m = sorted(m, key=lambda q: q[a])
+    for p0, p1 in zip(m, m[1:]):
+        if p0[a] <= x <= p1[a]:
+            return p0[b] + (x - p0[a]) * (p1[b] - p0[b]) / ((p1[a] - p0[a]) or 1e-9)
+    p0, p1 = (m[0], m[1]) if x < m[0][a] else (m[-2], m[-1])
+    return p0[b] + (x - p0[a]) * (p1[b] - p0[b]) / ((p1[a] - p0[a]) or 1e-9)
+
+
+def _set(el, path, v):
+    x = el.find(path)
+    if x is not None:
+        x.set("Value", str(v))
+
+
+def _macros(dev, names: list, keymidi: dict | None = None):
+    """Name the knobs in use, show only those, every knob back to 0; keymidi {knob: parent knob} re-points a mapping."""
+    for k in range(16):
+        nm = dev.find(f"MacroDisplayNames.{k}")
+        if nm is not None:
+            nm.set("Value", names[k] if k < len(names) else f"Macro {k + 1}")
+        _set(dev, f"MacroControls/MacroControls.{k}/Manual", 0)
+    for k, parent in (keymidi or {}).items():
+        _set(dev, f"MacroControls/MacroControls.{k}/KeyMidi/NoteOrController", parent)
+    _set(dev, "NumVisibleMacroControls", max(1, len(names)))
+    _set(dev, "ChainSelector/Timeable/Manual", 0)
+
+
+def _simpler(adp, f: Path, info, beat: float, st: dict):
+    sr, frames, mk = info
+    s0 = max(0, int(round(_interp(mk, beat, 0, 1) * sr))); end = frames - 1
+    sim = adp.find(".//OriginalSimpler")
+    part = sim.find(".//MultiSamplePart")
+    _set(part, "Name", f.stem)
+    _set(part, "SampleStart", s0); _set(part, "SampleEnd", end)
+    for lp in ("SustainLoop", "ReleaseLoop"):
+        _set(part, lp + "/Start", s0); _set(part, lp + "/End", end)
+    ref = part.find("SampleRef")
+    for fr in ref.iter("FileRef"):
+        _set(fr, "Path", str(f)); _set(fr, "OriginalFileSize", f.stat().st_size); _set(fr, "OriginalCrc", 0)
+        _set(fr, "RelativePath", ""); _set(fr, "RelativePathType", 0)
+    for bc in ref.iter("BrowserContentPath"):
+        bc.set("Value", "")
+    _set(ref, "LastModDate", int(f.stat().st_mtime)); _set(ref, "DefaultDuration", frames); _set(ref, "DefaultSampleRate", sr)
+    wp = part.find("SampleWarpProperties")
+    _set(wp, "WarpMode", WARP[st["warp"]]); _set(wp, "IsWarped", "true")
+    wm = wp.find("WarpMarkers"); keep = copy.deepcopy(wm.find("WarpMarker"))
+    for w in list(wm):
+        wm.remove(w)
+    shift = -min(b for b, _ in mk) if min(b for b, _ in mk) < 0 else 0
+    for j, (b, s) in enumerate(sorted(mk)):
+        w = copy.deepcopy(keep); w.set("Id", str(j)); w.set("SecTime", repr(float(s))); w.set("BeatTime", repr(float(b) + shift)); wm.append(w)
+    _set(sim, "VolumeAndPan/Volume/Manual", st["vol"])
+    flt = sim.find("Filter/Slot/Value/SimplerFilter")
+    if flt is not None:
+        hp = st["hp"] > 0
+        _set(flt, "Type/Manual", 1 if hp else 0); _set(flt, "CircuitLpHp/Manual", 0); _set(flt, "Slope/Manual", "true")
+        _set(flt, "Freq/Manual", st["hp"] if hp else 22000)
+    # Gate = Classic (plays while held); Trigger = One-Shot that plays on after the pad is let go
+    _set(sim, "Globals/PlaybackMode", 1 if st["play"] == "Trigger" else 0)
+    _set(sim, "VolumeAndPan/OneShotEnvelope/SustainMode/Manual", 0 if st["play"] == "Trigger" else 1)
+
+
+def _stem_files(rel: str):
+    song = E.rel_to_path(rel)
+    files = {"ful": song}
+    for t in STEMS[1:]:
+        f = E.stem_path(song, t)
+        if f:
+            files[t] = f
+    return song, files
+
+
+def build(rel: str, rack: dict | None = None, missing: str = "Empty") -> tuple[bytes, list]:
+    """The song's rack as .adg bytes, plus a report line per pad."""
+    song, files = _stem_files(rel)
+    mark = E.mark_of(song)
+    rack = clean(rack or rack_of(rel)["rack"])
+    info = {}
+    for t, f in files.items():
+        g = E.read_asd(f) or {}
+        mk = [tuple(m[:2]) for m in (g.get("markers") or [])]
+        if len(mk) < 2:
+            if t == "ful":
+                raise ValueError(f"{song.name}: no warp yet (set the song in Learn first)")
+            continue
+        sr, frames = _audio_info(f)
+        info[t] = (sr, frames, mk)
+    full_mk = info["ful"][2]
+    pads = resolve(rack, song_parts(mark, lambda s: _interp(full_mk, s, 1, 0)), missing)
+    if not any(pads):
+        raise ValueError(f"{song.name}: no parts on any pad (mark the parts in Learn, or drag them onto pads)")
+    zn = zones(rack["stems"])
+
+    root = ET.parse(gzip.open(TEMPLATE)).getroot()
+    top = root.find("GroupDevicePreset"); bp = top.find("BranchPresets")
+    PAD = bp.find("DrumBranchPreset"); bp.remove(PAD)
+    for b in list(bp):
+        bp.remove(b)
+    name = rack_name(rel)
+    _set(top, "Device/DrumGroupDevice/UserName", name)
+    _set(top, "Device/DrumGroupDevice/NumVisibleMacroControls", 1)
+    wrap0 = PAD.find("DevicePresets/GroupDevicePreset")
+    REP = wrap0.find("BranchPresets/InstrumentBranchPreset/DevicePresets/GroupDevicePreset/BranchPresets/InstrumentBranchPreset")
+    report = []
+    for i, reps in enumerate(pads):
+        if not reps:
+            continue
+        slots = rack["pads"][i]
+        types = []
+        for lb, _ in reps:
+            ty = re.sub(r" \d+$", "", lb)
+            if ty not in types:
+                types.append(ty)
+        title = " or ".join(types)
+        pad = copy.deepcopy(PAD); pad.set("Id", str(len(bp)))
+        _set(pad, "Name", title if len(reps) == 1 else f"{title} x{len(reps)}")
+        _set(pad, "ZoneSettings/ReceivingNote", 128 - (36 + i))  # Live stores the pad's note as 128 - note
+        wrap = pad.find("DevicePresets/GroupDevicePreset"); wdev = wrap.find("Device/InstrumentGroupDevice")
+        which = wrap.find("BranchPresets/InstrumentBranchPreset/DevicePresets/GroupDevicePreset")
+        wh = which.find("Device/InstrumentGroupDevice"); wbp = which.find("BranchPresets")
+        for b in list(wbp):
+            wbp.remove(b)
+        many = len(reps) > 1
+        if many:  # knob 1 = which repeat (named by the section type), knob 2 = Stems
+            _macros(wdev, [title, "Stems"]); _macros(wh, [title, "Stems"], {0: 0, 1: 1})
+            sk = 1
+        else:  # one repeat: Stems only, on knob 1
+            _macros(wdev, ["Stems"]); _macros(wh, ["Stems"], {0: 0, 1: 0})
+            sk = 1  # the stem racks follow the which rack's knob 2, which now follows the pad's knob 1
+        n = len(reps)
+        for j, (lb, beat) in enumerate(reps):
+            ch = copy.deepcopy(REP); ch.set("Id", str(j)); _set(ch, "Name", lb)
+            lo, hi = j * 128 // n, (j + 1) * 128 // n - 1
+            for k, v in (("Min", lo), ("Max", hi), ("CrossfadeMin", lo), ("CrossfadeMax", hi)):
+                _set(ch, f"BranchSelectorRange/{k}", v)
+            stem = ch.find("DevicePresets/GroupDevicePreset"); sdev = stem.find("Device/InstrumentGroupDevice")
+            _macros(sdev, ["Stems"], {0: sk})
+            sbp = stem.find("BranchPresets")
+            for sb in list(sbp):
+                t = CHAIN.get(sb.find("Name").get("Value"))
+                if t not in info:  # no such stem file (silent/missing): the chain goes
+                    sbp.remove(sb); continue
+                z = zn[t]
+                for k, v in zip(("Min", "Max", "CrossfadeMin", "CrossfadeMax"), z):
+                    _set(sb, f"BranchSelectorRange/{k}", v)
+                _simpler(sb.find("DevicePresets/AbletonDevicePreset"), files[t], info[t], beat, rack["stems"][t])
+            wbp.append(ch)
+        bp.append(pad)
+        report.append(f"pad {i + 1}: {', '.join(lb for lb, _ in reps)}")
+    xml = b'<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(root, encoding="unicode").encode("utf-8")
+    return gzip.compress(xml), report
+
+
+# ---------- names, tags, export ----------
+def _tempo(rel: str):
+    g = E.read_asd(E.rel_to_path(rel)) or {}
+    mk = g.get("markers") or []
+    if len(mk) >= 2:
+        return 60 * (mk[-1][0] - mk[0][0]) / max(1e-6, mk[-1][1] - mk[0][1])
+    return None
+
+
+def rack_name(rel: str, fmt: str | None = None) -> str:
+    import export as X
+    song = E.rel_to_path(rel)
+    key, artist, title = X._parse_full(song.stem)
+    mk = E.mark_of(song)
+    key = (mk.get("key") if mk.get("key_by_andy") else None) or key or mk.get("key") or "x"
+    bpm = _tempo(rel)
+    bpm_s = (f"{bpm:.0f}" if abs(bpm - round(bpm)) < 0.05 else f"{bpm:.1f}") if bpm else "x"
+    fmt = fmt or export_settings()["rackName"]
+    out = fmt.replace("{bpm}", bpm_s).replace("{key}", key).replace("{artist}", artist).replace("{title}", title or song.stem)
+    out = re.sub(r"[/:]", " ", out).strip() or song.stem
+    return re.sub(r"\s+", " ", out)
+
+
+def out_path(rel: str, st: dict | None = None) -> Path:
+    st = st or export_settings()
+    sub = Path(rel).parent
+    return Path(st["rackFolder"]) / sub / (rack_name(rel, st["rackName"]) + ".adg")
+
+
+def tags_of(rel: str) -> list:
+    song = E.rel_to_path(rel)
+    mk = E.mark_of(song)
+    kw = []
+    key = mk.get("key") if mk.get("key_by_andy") else None
+    import export as X
+    key = key or X._parse_full(song.stem)[0] or mk.get("key")
+    if key:
+        kw.append(f"Key|{key}")
+    bpm = _tempo(rel)
+    if bpm:
+        lo = int(bpm // 10 * 10); kw.append(f"Tempo|{lo}-{lo + 9}")
+    x = next((t for t in E.tray() if t.get("rel") == rel), {})
+    feel = E.song_feel(x, mk)
+    if feel and feel in E.FEELS:
+        kw.append(f"Rhythm|{E.FEELS[feel]}")
+    for m in mk.get("mood") or []:
+        kw.append(f"Mood|{m}")
+    for nm in sorted({p.get("name") for p in mk.get("parts") or [] if isinstance(p, dict) and p.get("name")}):
+        kw.append(f"Parts|{nm}")
+    return kw
+
+
+def export_racks(rels: list, st: dict | None = None) -> dict:
+    """Write each song's rack into the export folder (same decade/genre folders as Music Stems). Live tags after,
+    only with Live closed."""
+    st = dict(export_settings(), **(st or {}))
+    done, failed, tagged = [], [], []
+    for rel in rels or []:
+        try:
+            data, rep = build(rel, None, st.get("rackMissing") or "Empty")
+            p = out_path(rel, st)
+            p.parent.mkdir(parents=True, exist_ok=True)
+            tmp = p.with_name(p.name + ".tmp"); tmp.write_bytes(data); tmp.replace(p)
+            done.append({"rel": rel, "path": str(p), "pads": rep})
+            E._log(f"rack: {p}")
+        except Exception as e:  # noqa: BLE001  (one song's problem doesn't stop the rest)
+            failed.append({"rel": rel, "why": f"{e}"})
+    note = ""
+    if done and st.get("rackTags") == "On":
+        import export as X
+        if X.live_running():
+            note = "Live tags not written: Live is open. Close Live and export again to tag."
+        else:
+            try:
+                _tag(done)
+                tagged = [d["rel"] for d in done]
+            except Exception as e:  # noqa: BLE001
+                note = f"Live tags not written ({e})"
+    for d in done:
+        E.save_mark(E.rel_to_path(d["rel"]), rack_exported=d["path"])
+    return {"done": done, "failed": failed, "tagged": len(tagged), "note": note}
+
+
+def _tag(done: list):
+    import tempfile
+    by_folder = {}
+    for d in done:
+        p = Path(d["path"])
+        by_folder.setdefault(str(p.parent), []).append({"file": p.name, "keywords": tags_of(d["rel"])})
+    for folder, assigns in by_folder.items():
+        with tempfile.TemporaryDirectory() as td:
+            jp = Path(td) / "tags.json"
+            jp.write_text(json.dumps({"folder": folder, "assignments": assigns}, ensure_ascii=False))
+            E._fp().tool("tags", jp)

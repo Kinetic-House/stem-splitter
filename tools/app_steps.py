@@ -435,11 +435,8 @@ def smooth_beats(times, hit, half=6, min_hits=4):
     return out
 
 
-def straight_share(y, sr, beats, t_drop, drm=None, tol=0.025):
-    """Andy 15:50 Dec 15 (Night and Morning): the beat tracker can wander on a syncopated, programmed groove that is
-    really dead steady. Before Live tempo turns on by itself, test a straight grid: the share of the drum stem's
-    strong hits within +-25 ms of a 16th of the best straight tempo (searched +-8% around the tracker's fit,
-    phase from The One +-20 ms). A steady song scores ~0.9+, a live drummer far lower."""
+def straight_fit(y, sr, beats, t_drop, drm=None, tol=0.025):
+    """The straight grid that puts the most drum-stem hits on a 16th: (share, bpm of the felt beat, phase s)."""
     src = y
     if drm is not None:
         try:
@@ -454,21 +451,78 @@ def straight_share(y, sr, beats, t_drop, drm=None, tol=0.025):
     loc = _sw(np.pad(env, r, mode="edge"), 2 * r + 1).max(axis=1)
     pk = np.where((env >= loc) & (env >= 0.3 * np.percentile(env, 99.5)))[0]
     if len(pk) < 32:
-        return 0.0
+        return 0.0, 0.0, 0.0
     on = pk * dt + 512 / sr
     bpm0 = float(fp_mod().fit_tempo(beats))
     if bpm0 <= 0:
-        return 0.0
-    if bpm0 < 90:
-        bpm0 *= 2  # felt half time: test the 16ths of the double
-    best = 0.0
+        return 0.0, 0.0, 0.0
+    k = 2 if bpm0 < 90 else 1  # felt half time: test the 16ths of the double
+    best = (0.0, bpm0, 0.0)
     for f in np.linspace(-0.08, 0.08, 641):  # the tracker's tempo can be a few % off when it wanders
-        step = 60.0 / (bpm0 * (1 + f)) / 4
+        step = 60.0 / (bpm0 * k * (1 + f)) / 4
         for ph in np.arange(-0.02, 0.0201, 0.005):
-            r = np.mod(on - (t_drop + ph), step)
-            share = float(np.mean(np.minimum(r, step - r) <= tol))
-            best = max(best, share)
+            q = np.mod(on - (t_drop + ph), step)
+            share = float(np.mean(np.minimum(q, step - q) <= tol))
+            if share > best[0]:
+                best = (share, bpm0 * (1 + f), float(ph))
     return best
+
+
+def straight_share(y, sr, beats, t_drop, drm=None, tol=0.025):
+    """Andy 15:50 Dec 15 (Night and Morning): the share of the drum stem's strong hits within +-25 ms of a 16th of
+    the best straight grid (tempo searched +-8% around the tracker's fit, phase from The One +-20 ms). A steady
+    song scores ~0.9+, a live drummer far lower."""
+    return straight_fit(y, sr, beats, t_drop, drm, tol)[0]
+
+
+def straight_markers(t_drop, bpm, n_before, n_after, fixed_one=False, ph=0.0):
+    """A straight grid from The One: markers on the first bar line, The One and the last bar line."""
+    spb = 60.0 / bpm
+    t0 = t_drop if fixed_one else t_drop + ph
+    mk = [[0.0, round(t0, 4)]]
+    if n_before > 0:
+        mk.insert(0, [-float(n_before), round(t0 - n_before * spb, 4)])
+    if n_after > 0:
+        mk.append([float(n_after), round(t0 + n_after * spb, 4)])
+    return mk
+
+
+def grid_markers(y, sr, beats, downs, t_drop, fixed_one, half, checks=None, straight=None, live=None):
+    """The full song's warp markers (everything warp_full writes except kick mode), so the scoreboard can score
+    the grid without writing it. straight = the learned share above which a straight grid fitted to the drums wins
+    over the beat tracker (Andy 23:55 Dec 15: learn from his grid fixes); None = the app setting STRAIGHT_FIT."""
+    checks = checks if checks is not None else []
+    fp = fp_mod()
+    straight = STRAIGHT_FIT if straight is None else straight
+    live = LIVE_BAR if live is None else live
+    if not half and straight and straight < 1.0:
+        sh, bpm, ph = straight_fit(y, sr, beats, t_drop, drm=LIVE_DRM)
+        if sh >= straight and bpm > 0:
+            spb, dur = 60.0 / bpm, len(y) / sr
+            k = 4 if live == 0 else int(live)
+            mk = straight_markers(t_drop, bpm, int(t_drop / spb / k) * k, int((dur - t_drop) / spb / k) * k, fixed_one, ph)
+            checks.append(f"straight grid fitted to the drums: {bpm:.3f} BPM, {sh:.0%} of hits on a 16th")
+            return mk
+    mk = fp.full_song_markers(beats, downs, t_drop, every=32, tol=DRIFT_TOL)
+    if MARKER_EVERY and not half:
+        mk, skipped = regular_markers(y, sr, beats, t_drop, int(MARKER_EVERY), mk, fixed_one=fixed_one)
+        checks.append(f"marker every {int(MARKER_EVERY) // 4} bars ({len(mk)} markers{', ' + str(skipped) + ' skipped: no clear hit' if skipped else ''})")
+    on = bool(live) and not half
+    if on and LIVE_AUTO:
+        sh = straight_share(y, sr, beats, t_drop, drm=LIVE_DRM)
+        if sh >= 0.8:
+            on = False
+            checks.append(f"Live tempo skipped: the drums fit a straight grid ({sh:.0%} of hits within 25 ms)")
+    if on:
+        mk, hits = live_markers(y, sr, beats, t_drop, int(live), fixed_one=fixed_one, drm=LIVE_DRM)
+        checks.append(f"Live tempo: a smoothed marker on every bar's 1 following the drums ({len(mk)} markers, {hits} beats with a drum hit)")
+        return mk
+    # Faint-drum genres (Andy 22:27, You Send Me "a little early"): every marker snaps to the strongest
+    # full-mix onset within 30 ms, so the 1 sits on the attack you hear, not on Beat This's 20 ms frame grid.
+    mk, shifts = onset_snap(y, sr, mk, fixed=(0.0,) if fixed_one else ())  # Andy's 1 isn't moved
+    if shifts:
+        checks.append(f"1.1.1 snapped {shifts.get(0.0, 0) * 1000:+.0f} ms to the onset; {len(shifts)} markers snapped")
+    return mk
 
 
 def live_markers(y, sr, beats, t_drop, bar, fixed_one=False, drm=None, win=0.06, min_rise=1.5):
@@ -592,19 +646,6 @@ def warp_full(folder, drops_json=None, only=None, half=None, kick_bars=None, why
             k1 = int(np.argmin(abs(b - t_drop)))
             beats = b[k1 % 2::2]
             checks.append("felt half time")
-        mk = fp.full_song_markers(beats, downs, t_drop, every=32, tol=DRIFT_TOL)
-        if MARKER_EVERY and not (half is True):
-            mk, skipped = regular_markers(y, sr, beats, t_drop, int(MARKER_EVERY), mk, fixed_one=key is not None)
-            checks.append(f"marker every {int(MARKER_EVERY) // 4} bars ({len(mk)} markers{', ' + str(skipped) + ' skipped: no clear hit' if skipped else ''})")
-        live = bool(LIVE_BAR) and not (half is True)
-        if live and LIVE_AUTO:
-            sh = straight_share(y, sr, beats, t_drop, drm=LIVE_DRM)
-            if sh >= 0.8:
-                live = False
-                checks.append(f"Live tempo skipped: the drums fit a straight grid ({sh:.0%} of hits within 25 ms)")
-        if live:
-            mk, hits = live_markers(y, sr, beats, t_drop, int(LIVE_BAR), fixed_one=key is not None, drm=LIVE_DRM)
-            checks.append(f"Live tempo: a smoothed marker on every bar's 1 following the drums ({len(mk)} markers, {hits} beats with a drum hit)")
         kick_mode = bool(kick_bars and any(h.strip().lower() in p.name.lower() for h in kick_bars.split(",")))
         if kick_mode:
             # Heavily swung songs (Andy 23:32, Lucille): a marker on the kick every 4 beats instead of the
@@ -622,11 +663,8 @@ def warp_full(folder, drops_json=None, only=None, half=None, kick_bars=None, why
                         t = float(kicks[j])
                 mk.append([float(k - kd), round(t, 4)])
             checks.append(f"kick marker every 4 beats ({len(mk)} markers)")
-        # Faint-drum genres (Andy 22:27, You Send Me "a little early"): every marker snaps to the strongest
-        # full-mix onset within 30 ms, so the 1 sits on the attack you hear, not on Beat This's 20 ms frame grid.
-        mk, shifts = (mk, {}) if kick_mode or live else onset_snap(y, sr, mk, fixed=(0.0,) if key is not None else ())  # Andy's 1 isn't moved
-        if shifts:
-            checks.append(f"1.1.1 snapped {shifts.get(0.0, 0) * 1000:+.0f} ms to the onset; {len(shifts)} markers snapped")
+        if not kick_mode:  # tracker grid, Live tempo or a straight grid fitted to the drums (grid_markers)
+            mk = grid_markers(y, sr, beats, downs, t_drop, key is not None, half is True, checks)
         # Clip start on 1.1.1 (Andy 22:27 + warp-start-point rule): a drag from the browser starts on the 1; the
         # audio before it stays in the file and the warp markers before it are kept.
         fp.write_one(p, mk, "ComplexPro", 0.0, mk[-1][0], clip=CLIP_FOR("ful", p.stem) if CLIP_FOR else None)
@@ -645,6 +683,7 @@ MARKER_EVERY = 0  # app hook (Grid setting): 0 = drift markers only (8-bar max);
 LIVE_BAR = 0  # app hook (Andy 15:17 Dec 15, feel Live tempo): beats per bar; a warp marker on EVERY bar's 1 that follows the drummer
 LIVE_AUTO = False  # app hook: Live tempo came from a loose count, not Andy's pick, so test a straight grid first
 LIVE_DRM = None  # app hook: the drum stem's path, so Live tempo markers land on the drum attack
+STRAIGHT_FIT = 0.0  # app hook (learned, Andy 23:55 Dec 15): share of drum hits on a straight 16th grid above which the grid is straight from The One; 0 = off
 CLIP_FOR = None  # app hook: fn(stem type, song stem) -> clip settings for the .asd (loop brace, launch)
 PICKUP_BEATS = 3.0  # a first sound this many beats or more into a bar is a pickup: the clip starts on the next 1 (tunable)
 START_DB = {"drm": -20.0, "fill": -20.0, "perc": -20.0, "vox": -40.0, "ton": -40.0}  # Preset 1 [stems].start_db

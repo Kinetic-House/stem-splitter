@@ -70,7 +70,7 @@ No part colour may sit next to a stem colour.
 | The One | black tab |
 | Pickup | mid-grey tab `#6e6e6e` |
 | moving playhead | solid white (replaces teal `#4fc8d6`) |
-| play-from line | thin dashed light grey |
+| play-from line | thin solid white, waves only, with a point at the top (see section 8) |
 | note dot on a marker | white (replaces teal) |
 | focus ring | white |
 | greys | window `#1b1b1b`, panel `#2b2b2b`, row `#262626`, button `#444`, button on `#9a9a9a`, text `#d6d6d6`, quiet text `#a3a3a3` |
@@ -166,12 +166,31 @@ The Push buttons follow the same colour rule as the app:
 
 ![buttons](design-img/design-q11-push-buttons.png)
 
+## 8. Lines and edges
+
+Andy, 2026-12-16 (thread "Unify the app's edge and line styles"). Every edge in the app is one of five kinds, each with one job. Tokens are in the `:root` block of `app/ui/app.css`.
+
+| kind | look | where |
+|---|---|---|
+| divider, panel | 1 px `--line-panel` (darkest grey) | between panels, bars, the ruler |
+| divider, row | 1 px `--line-row` (faint) | between rows in a list (library, settings, drum rows) |
+| box edge | 1 px `--line-box` (mid grey) | buttons, search box, menus, popups. Floating boxes add one shadow, `--shadow-pop` |
+| picked | 2 px white | the picked part, pad or marker; also the drop spot under the mouse while dragging. The open library song has **no** white bar, only the lighter row |
+| needs you | 1 px orange | "N ready", highlighted rows. Only the Learn question bubble is 2 px |
+| empty / guess / drop here | 1 px dashed `--line-guess`, dashes 3 on 3 off | empty pads and parts, drop zones, the app's guesses. A guess with a stem colour is 2 px dashed in that colour |
+
+- Stem and part coloured edges are all 2 px.
+- Every canvas dash is 3 on, 3 off.
+- Play lines, like Live: the **play-from line** is a thin solid white line through the waves only, with a small white point at the top of the warp strip. The **real-time playhead** is 2 px white, full height, drawn in front of everything.
+- Ruler: each bar number has a line from its top to the ruler's foot.
+- Keyboard focus: 2 px white outline.
+
 ## Shape
 
 - **Radius `--radius` 3px** on every button, field, pane, key chip, pad and preview, as in Live (§3).
 - **Pill 15px** (12px on the small library tabs) only on the library step tabs, so they read as tabs, not buttons.
 - **Round** (50%) only on status dots.
-- Separation is **flat**: 1px dark lines (`#111`, `#1a1a1a`) between areas, no shadows except menus, pop-ups and the song-list toolbar.
+- Separation is **flat**: the line kinds in §8, no shadows except floating boxes (`--shadow-pop`) and the song-list toolbar.
 
 ## Spacing
 
@@ -187,7 +206,7 @@ All derived from the tokens above; no state adds a new colour.
 - **Hover:** one step lighter grey. Everyday button `--btn` #444 goes to `--btn-hover` #555; list rows go from transparent to `--panel` #2b2b2b; library tabs to `--grey-750` #333. Quiet text goes to `--text` or white. Hover never turns a control orange, because orange means "needs you". (The song-list Listen button does today; it moves to the grey hover.)
 - **Pressed:** 1px down (`translateY(1px)`). The next-step button darkens to `#d98a1a` while held.
 - **On (switched on):** `--btn-on` #9a9a9a with dark `--window` text (§1, §3).
-- **Picked:** white, as in §1: `--row-picked` #3d3d3d, 3px white left bar, 2px white outline on blocks.
+- **Picked:** white, as in §8: the lighter row `--row-picked` #3d3d3d (no white bar on the open library song), 2px white outline on parts, pads and markers.
 - **Focus:** `--focus` white 2px outline, 1px offset, on keyboard focus only (`:focus-visible`).
 - **Disabled:** 45% opacity and the normal arrow cursor. It keeps its colour, so a disabled next-step button is a faded orange.
 - **Locked song:** the waveform drops to 25% saturation and 90% brightness.

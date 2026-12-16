@@ -441,7 +441,8 @@ def tray():
 
 # ADR 0082 items 12-16: a second label beside the start type. Feel sets up the grid; the start type sets the markers.
 NOBEAT = {"min_s": 45.0, "steady": 0.5}  # beats spanning under 45 s, or no drum stem and an unsteady beat
-FEELS = {"straight": "Straight 4", "swung": "Swung", "slow128": "Triplet", "live": "Live tempo", "nobeat": "No beat"}  # Andy 02:13 Dec 15: In 3 + Slow 12/8 = one Triplet feel (key kept as slow128)
+FEELS = {"straight": "Straight 4", "swung": "Swung", "slow128": "Triplet", "nobeat": "No beat"}  # Andy 02:13 Dec 15: In 3 + Slow 12/8 = one Triplet feel (key kept as slow128)
+# Andy 05:41 Dec 16: Live tempo is its own on/off (mark "live"), on top of the feel; an old feel "live" reads as Straight + Live
 # ADR 0084: more feels. Labels Andy can pick now; each gets its own finder/grid change only after an offline test.
 FEELS_MORE = {"mpc": "Loose swing (MPC)", "breakbeat": "Breakbeat", "halftime": "Half-time", "twostep": "2-step",
               "dtbreaks": "Double-time breaks", "four": "Four on the floor", "onedrop": "One-drop", "latin": "Latin / clave",
@@ -469,6 +470,8 @@ def song_feel(x: dict, m: dict | None = None) -> str | None:
         return "nobeat"
     if m.get("feel") == "in3":  # old In 3 pick = Triplet now
         return "slow128"
+    if m.get("feel") == "live":  # old Live tempo pick = Straight + the Live switch (song_live)
+        return "straight"
     if m.get("feel") in FEELS:
         return m["feel"]
     if m.get("meter") in ("12/8", "3"):
@@ -478,11 +481,22 @@ def song_feel(x: dict, m: dict | None = None) -> str | None:
         return None  # not heard yet, or no drums to judge by
     if bc.get("count") == "threes":
         return "slow128"
-    if float(ch.get("steady") or 1.0) < FEEL_NUM["steady"]:
-        return "live"
     if float(bc.get("swing") or 0.0) >= FEEL_NUM["swing"]:
         return "swung"
     return "straight"
+
+
+def song_live(x: dict, m: dict | None = None) -> bool:
+    """The Live tempo switch for the tray: his switch, an old feel "live", else a loose count with no feel picked."""
+    m = m or {}
+    if m.get("live") is not None:
+        return bool(m["live"])
+    if m.get("feel"):
+        return m["feel"] == "live"
+    if m.get("meter") in ("12/8", "3"):
+        return False
+    bc, ch = x.get("bar_count") or {}, x.get("count_health") or {}
+    return bool(bc.get("bpm")) and float(ch.get("steady") or 1.0) < FEEL_NUM["steady"]
 
 
 def check_songs(folder: str) -> list:
@@ -559,7 +573,7 @@ def tray_view():
             fr, _, name = x["rel"].rpartition("/")
             d, _ = _tray_folder(fr)
             mm = _marks_cached(d).get(Path(name).stem)
-            x["feel"] = song_feel(x, mm)
+            x["feel"], x["live"] = song_feel(x, mm), song_live(x, mm)
             x["fills_open"], x["loops_open"] = regions_open(mm or {})
             if x["fills_open"]:  # fills that have earned it for this kind of song don't ask (spot checks still do)
                 import earn
@@ -1440,18 +1454,18 @@ def drop_pile(song: Path, beats, t: float, how: str, flags: list, section) -> di
     except Exception:  # noqa: BLE001
         restart = None
     if how.startswith("first downbeat"):
-        worse(2, "The One is a guess (no stems)")
+        worse(2, "Groove is a guess (no stems)")
     elif health["healthy"] and groove_t is not None and _same(float(groove_t), t, tol):
         pass  # ADR 0075 item 7 (Andy 20:55): a healthy count with the groove finder on this Drop is Easy
     elif len(got) >= 2 and agree == len(got):
         if not health["healthy"]:
             worse(1, health["why"])  # agreement alone can't make an unhealthy count Easy
     elif agree >= 2:
-        worse(1, f"The One: {agree} of {len(got)} finders agree")
+        worse(1, f"Groove: {agree} of {len(got)} finders agree")
     elif len(got) >= 2:
-        worse(2, "The One: the finders all disagree")
+        worse(2, "Groove: the finders all disagree")
     else:
-        worse(1, "The One: only one finder heard it")
+        worse(1, "Groove: only one finder heard it")
     sec_choices = []
     if section is None:
         worse(1, "Section not found")
@@ -1566,7 +1580,7 @@ def set_lock(rel: str, on: bool) -> dict:
     return {"rel": rel, "locked": bool(on), "confirmed": bool(on)}
 
 
-WHAT_WORDS = {"drop": "The One", "section": "Next part", "parts": "Parts", "fills": "Fills", "secA": "Loops", "secB": "Loops",
+WHAT_WORDS = {"drop": "Groove", "section": "Next part", "parts": "Parts", "fills": "Fills", "secA": "Loops", "secB": "Loops",
               "loops": "Loops", "intro": "Intro", "intro_time": "Intro", "intro_beat": "Intro", "pickup_time": "Pickup",
               "pickup_beat": "Pickup", "confirmed": "Confirmed", "locked": "Confirmed", "meter": "Feel", "restarts": "1 moved",
               "notes": "Notes", "type": "Start type", "from": "Stem starts"}
@@ -1842,11 +1856,22 @@ def _ledger_mark(song: Path, rel_name: str, target: Path):
     aps._ledger_put(song.parent, rel_name, aps._sha(target))
 
 
+def straight_fit_learned() -> float:
+    """The learner's straight-grid share (0 = off until a lesson shows it helps on his set songs)."""
+    try:
+        import learner
+        return float(((learner.extra().get("grid") or {}).get("straight")) or 0.0)
+    except Exception:  # noqa: BLE001
+        return 0.0
+
+
 def song_is_live(song: Path) -> str:
     """Is the song's feel Live tempo? "pick" when Andy picked it, "auto" for a loose count (steady below
     FEEL_NUM["steady"]); the grid tests a straight fit first for "auto" (Andy 15:50: the tracker can wander). "" = no."""
     try:
         m = mark_of(song)
+        if m.get("live") is not None:  # Andy 05:41 Dec 16: the Live switch, whatever the feel
+            return "pick" if m["live"] else ""
         if m.get("feel"):
             return "pick" if m["feel"] == "live" else ""
         if m.get("meter") in ("12/8", "3"):
@@ -1868,8 +1893,9 @@ def write_full_warp(song: Path, drop_t: float | None, half: bool, why: str = "th
     aps.MARKER_EVERY = {"Every bar": 1, "Every 2 bars": 2, "Every 8 bars": 8}.get(st.get("markerEvery", "Every 2 bars"), 0) * bar_len(song)
     aps.DRIFT_TOL = float(st.get("driftMs", 30)) / 1000
     live = song_is_live(song)  # Andy 15:17 Dec 15: Live tempo = a marker on every bar's 1, following the drummer
-    aps.LIVE_BAR, aps.LIVE_DRM = (bar_len(song), stem_path(song, "drm")) if live else (0, None)
+    aps.LIVE_BAR, aps.LIVE_DRM = (bar_len(song) if live else 0), stem_path(song, "drm")
     aps.LIVE_AUTO = live == "auto"
+    aps.STRAIGHT_FIT = 0.0 if live == "pick" else straight_fit_learned()  # Andy 23:55 Dec 15: learned from his grid fixes
     dj = None
     if drop_t is not None:
         dj = aps.undo_dir(song.parent) / f"drop-{abs(hash(song.name))}.json"
@@ -1881,7 +1907,7 @@ def write_full_warp(song: Path, drop_t: float | None, half: bool, why: str = "th
         aps.warp_full(song.parent, dj, only=[song.name], half=bool(half), why_given=why)
     finally:
         fp.song_beats = orig
-        aps.LIVE_BAR, aps.LIVE_DRM, aps.LIVE_AUTO = 0, None, False
+        aps.LIVE_BAR, aps.LIVE_DRM, aps.LIVE_AUTO, aps.STRAIGHT_FIT = 0, None, False, 0.0
         if dj and dj.exists():
             dj.unlink()
 
@@ -2307,11 +2333,11 @@ def cut_predict(rel: str, store: bool = True) -> dict:
             _, dd, _ = beats_for(song)
             out["fill"] = tuning.predict_fill({"fill": tuning._drum16(drm, dd), "downs": list(dd)}, tuning.current(song), float(m["drop"]))
             if not out["fill"]:
-                out["why"].append("no fill: no bar ends busier than the groove (before The One or later)")
+                out["why"].append("no fill: no bar ends busier than the groove (before the Groove or later)")
         except Exception as e:  # noqa: BLE001
             out["why"].append(f"fill finder: {e}")
     else:
-        out["why"].append("fill finder needs the drum stem and The One")
+        out["why"].append("fill finder needs the drum stem and the Groove")
     g = read_asd(song)
     if LOOP12 and stem_path(song, "ton") and g and len(g.get("markers") or []) >= 2:
         try:
@@ -3008,7 +3034,7 @@ def judge_piles(rels=None, par=None, prefix=None, force=False):
         DROP_SEEN[str(p)] = seen
         # Drop flags from the older finders ("no clear 1.1.1", "finders disagree on the 1.1.1") are replaced by today's
         # finders' verdict above; tempo, key and stem flags still count
-        old = [f for f in (x.get("flags") or []) if "drop" not in f.lower() and "1.1.1" not in f and "the one" not in f.lower()]
+        old = [f for f in (x.get("flags") or []) if "drop" not in f.lower() and "1.1.1" not in f and "the one" not in f.lower() and "groove" not in f.lower()]
         # Andy 2026-12-12 13:20: judge with TODAY's finders only. The vote's pick is choice A; the saved warp's Drop
         # (from an older finder) is not a vote. When it sits elsewhere it's shown as a choice and noted.
         saved = float(m["drop"])
@@ -3022,7 +3048,7 @@ def judge_piles(rels=None, par=None, prefix=None, force=False):
             if all(abs(saved - c) > 0.5 * beat for c in pile["choices"]):
                 pile["choices"] = (pile["choices"][:2] + [round(saved, 3)])[:3]
             nb = max(1, round(abs(saved - t) / beat))
-            pile["pile_why"] = list(pile["pile_why"]) + [f"saved warp's One is {nb} beat{'s' if nb != 1 else ''} from today's pick"]
+            pile["pile_why"] = list(pile["pile_why"]) + [f"saved warp's Groove is {nb} beat{'s' if nb != 1 else ''} from today's pick"]
             pile["saved_off"] = round(saved - t, 3)
             if pile["pile"] == "easy":
                 pile["pile"] = "check"
@@ -3737,7 +3763,7 @@ def _drop_and_clips(s, r, marks, answers, pre=None, writer=None):
     pre = pre or {}
     t0 = time.time()
     if True:
-        JOB.update(step="The One + warp", song=s.name)
+        JOB.update(step="Groove + warp", song=s.name)
         asd = s.with_name(s.name + ".asd")
         flags = []
         if pre.get("new_beats"):
@@ -3787,9 +3813,9 @@ def _drop_and_clips(s, r, marks, answers, pre=None, writer=None):
                     b, d = sb
                     import feel
                     if "TEMPO JUMP" in note and feel.level_jump(b) is None:
-                        note = "tempo ok (intro gridded straight back from The One)"
+                        note = "tempo ok (intro gridded straight back from the Groove)"
                     else:
-                        note = note + "; intro gridded straight back from The One"
+                        note = note + "; intro gridded straight back from the Groove"
                     store_beats(s, b, d, note)
                     _log(f"{s.name}: intro gridded straight back from the 1.1.1 (the beat finder wandered there)")
             except Exception as e:  # noqa: BLE001
@@ -3876,7 +3902,7 @@ def _after_clips(s, r, answers, pre, flags, b, pile_in, note, t0, t1, took):
             if pile_in and not pile_in[3]:
                 pile = drop_pile(s, b, pile_in[0], pile_in[1], flags, pile_in[2])
             else:
-                pile = {"pile": "hard" if any("drop" in f.lower() or "1.1.1" in f or "the one" in f.lower() or f.lower().startswith("tempo") for f in flags)
+                pile = {"pile": "hard" if any("drop" in f.lower() or "1.1.1" in f or "the one" in f.lower() or "groove" in f.lower() or f.lower().startswith("tempo") for f in flags)
                         else "check" if flags else "easy", "pile_why": list(flags), "choices": []}
         except Exception as e:  # noqa: BLE001
             _log(f"{s.name}: pile skipped ({e})")
@@ -3900,9 +3926,9 @@ def _drop_flags(s, beats, downs, t, how, flat, pc=None):
     pc = pc or {}
     flags = []
     if flat:
-        flags.append("no clear One")
+        flags.append("no clear Groove")
     if how.startswith("first downbeat"):
-        flags.append("The One is a guess")
+        flags.append("Groove is a guess")
     try:
         ig = pc.get("intro_g")
         if ig is not None and abs(ig["t"] - float(t)) < 1e-6:
@@ -3919,7 +3945,7 @@ def _drop_flags(s, beats, downs, t, how, flat, pc=None):
             # Andy 2026-12-11: an intro that already grooves (groove finder earlier than the band entry) becomes the
             # Intro marker and is not a problem; only a groove point AFTER the Drop is a real disagreement.
             if g > t + bar_s * 1.1:  # an earlier groove is an intro: the Intro finder below places it (ADR 0083)
-                flags.append("finders disagree on The One")
+                flags.append("finders disagree on the Groove")
     except Exception:
         pass
     try:
@@ -4368,6 +4394,15 @@ def _noisy(f, t, secs=1.0, thr=0.35):
     return bool(loud.any() and float(np.median(flat[loud])) >= thr)
 
 
+def intro_numbers() -> dict:
+    """INTRO with the learner's numbers on top (min_bars, db = level offset for "an instrument has come in")."""
+    try:
+        import learner
+        return {**INTRO, "db": 0.0, **((learner.extra().get("intro")) or {})}
+    except Exception:  # noqa: BLE001
+        return {**INTRO, "db": 0.0}
+
+
 def _intro_spot(s, beats, drop_t, downs=None):
     """ADR 0083 as Andy refined it (06:54-06:55): the Intro goes where the first INSTRUMENT comes in, any instrument
     (a pad counts); a voice alone (a cappella) or noisy, non-musical sound (crowd, crackle, noise) doesn't. On its
@@ -4380,12 +4415,13 @@ def _intro_spot(s, beats, drop_t, downs=None):
     i0 = int(np.argmin(abs(bt - drop_t)))
     P = float(np.median(np.diff(bt[i0:i0 + 9]))) if len(bt) > i0 + 2 else float(np.median(np.diff(bt)))
     aps = _aps()
+    IN = intro_numbers()  # Andy 23:55 Dec 15: learned from the Intros he marks
     starts = []
     for typ in ("drm", "ton"):  # instruments only: the vocal stem alone never starts an Intro
         f = stem_path(s, typ)
         if not f or "Silent stems" in str(f.parent):
             continue
-        on = _hear().peak50(f) >= 10 ** (aps.START_DB.get(typ, -40.0) / 20)
+        on = _hear().peak50(f) >= 10 ** ((aps.START_DB.get(typ, -40.0) + float(IN.get("db", 0.0))) / 20)
         k, z = 0, min(len(on), int(drop_t / 0.05) + 1)
         while k < z:
             if on[k] and on[k:k + 10].sum() >= 3:
@@ -4400,7 +4436,7 @@ def _intro_spot(s, beats, drop_t, downs=None):
     if not starts:
         return None
     t0 = min(starts)
-    if drop_t - t0 < INTRO["min_bars"] * 4 * P - 0.5 * P:
+    if drop_t - t0 < IN["min_bars"] * 4 * P - 0.5 * P:
         return None
     j = int(np.argmin(abs(bt - t0)))
     if abs(bt[j] - t0) <= 0.12 and j < i0:  # on a beat: its real hit, counted in whole beats from the Drop
@@ -4457,7 +4493,7 @@ def _auto_pickup(s, beats, drop_t):
     except Exception as e:  # noqa: BLE001
         _log(f"{s.name}: pickup pin skipped ({e})")
     where = {-1.5: "the & of 3", -1.0: "beat 4", -0.5: "the & of 4"}.get(hb, f"{hb} beats")
-    _log(f"{s.name}: Pickup on {where} before the {'Intro' if off else 'The One'}")
+    _log(f"{s.name}: Pickup on {where} before the {'Intro' if off else 'Groove'}")
 
 
 def pickup_spot(s, beats, drop_t, m=None):

@@ -42,6 +42,7 @@ EVERY = 5          # Andy 09:02: a lesson after every 5 confirmed songs
 # judged on songs it did not learn from. His answers are dealt into FOLDS piles; each pile is scored with numbers
 # fitted on the other piles only. It switches by itself only when that held-out score is up by MARGIN or more.
 FOLDS = 4
+ALL_KEY = {"next": "section_w", "loops": "loop", "fills": "fill", "grid": "grid", "names": "names", "intro": "intro"}
 MIN_SONGS = 8      # answers of a kind before its numbers are fitted at all (was 3 to 5)
 MARGIN = 2         # held-out gain needed to count as Helping (was 1, on the same songs it learned from)
 STORE = E.STATE / "learned.json"
@@ -202,7 +203,7 @@ def _one_candidates(rows, need: int = MIN_SONGS) -> list:
             nk = copy.deepcopy(K)
             nk.setdefault(op, {})["drop"] = {k: float(v) for k, v in best.items()}
             out.append({"id": f"one:{op}", "marker": "one", "kind": op,
-                        "label": f"The One on {E.OPENINGS_ALL.get(op, op).lower()} songs", "fit": [r0, r1, len(data)],
+                        "label": f"Groove on {E.OPENINGS_ALL.get(op, op).lower()} songs", "fit": [r0, r1, len(data)],
                         "kinds": nk})
     return out
 
@@ -323,6 +324,138 @@ def _fills_candidate(rows, need: int = MIN_SONGS) -> list:
     return [{"id": "fills", "marker": "fills", "label": "Fills", "fit": [now, best_s, len(songs)], "all": na}]
 
 
+# ---------- Andy 23:55 Dec 15: grid, part names and Intro learn from his marks too ----------
+def _grid_candidate(rows, need: int = 3) -> list:
+    """The share of drum hits on a straight grid above which the grid is drawn straight from The One (his grid
+    fixes are the answers: scoreboard.grid_truth). Picks the share that gets most of his bars' 1s right."""
+    import scoreboard as SB
+    use = [t for t in rows if t.get("grid")]
+    print(f"    grid: {len(use)} songs with your grid fixes", flush=True)
+    if len(use) < need:
+        return []
+    b = SB.check(markers=("grid",), rows=copy.deepcopy(use))
+    F = b["markers"]["grid"]["finders"]
+    if not F:
+        return []
+    now = F.get("today", {}).get("right", 0)
+    best = max((k for k in F if k.startswith("straight at")), key=lambda k: (F[k]["right"], int(k.split()[-1][:-1])), default=None)
+    if best is None or F[best]["right"] <= now:
+        return []
+    thr = int(best.split()[-1][:-1]) / 100
+    na = copy.deepcopy(extra())
+    na["grid"] = {"straight": thr}
+    return [{"id": "grid", "marker": "grid", "label": f"Grid: straight from the drums when {int(thr * 100)}%+ of hits fit",
+             "fit": [now, F[best]["right"], len(use)], "all": na}]
+
+
+NAME_TRY = {"alike": (0.86, 0.89, 0.92, 0.95), "sung": (0.2, 0.3, 0.45), "sung_share": (0.35, 0.5, 0.65),
+            "break_db": (4.0, 6.0, 9.0), "pre_max": (4, 8), "post_max": (2, 4, 8)}
+
+
+def _names_candidate(rows, need: int = MIN_SONGS) -> list:
+    """The part-naming numbers (parts.NAME_W) that name most of his marked parts right, on his own starts."""
+    import numpy as np
+    import parts as PT
+    import scoreboard as SB
+    songs = []
+    for t in rows:
+        if not t.get("parts") or t.get("gone"):
+            continue
+        try:
+            s = E.rel_to_path(t["rel"])
+            b, d, _ = E.beats_for(s)
+            B = PT.bar_features(s, np.asarray(b, float), t["one"])
+            if B is not None:
+                songs.append((s, np.asarray(b, float), np.asarray(d, float), t, B))
+        except Exception:  # noqa: BLE001
+            continue
+    if len(songs) < need:
+        print(f"    names: only {len(songs)} songs with named parts (need {need})", flush=True)
+        return []
+
+    def score(w):
+        ok = 0
+        with trying(None, {**extra(), "names": w}):
+            for s, b, d, t, _ in songs:
+                try:
+                    g = SB._names_finders(s, b, d, t)["today"]
+                    ok += SB.score_song("names", t, g, b, E.bar_len(s))[1]
+                except Exception:  # noqa: BLE001
+                    continue
+        return ok
+    cur = {**PT.NAME_W, **(extra().get("names") or {})}
+    now = score(cur)
+    best, best_s = None, now
+    w = dict(cur)  # one number at a time, twice over (a full grid is too slow for every pile)
+    for _ in range(2):
+        for k, vals in NAME_TRY.items():
+            for v in vals:
+                cand = {**w, k: v}
+                sc = score(cand)
+                if sc > best_s:
+                    best, best_s, w = dict(cand), sc, dict(cand)
+    print(f"    names: {len(songs)} songs, today {now} right, best {best_s}", flush=True)
+    if not best:
+        return []
+    na = copy.deepcopy(extra())
+    na["names"] = best
+    return [{"id": "names", "marker": "names", "label": "Part names", "fit": [now, best_s, len(songs)], "all": na}]
+
+
+INTRO_TRY = {"min_bars": (1, 2, 3, 4), "db": (-6.0, -3.0, 0.0, 3.0, 6.0)}
+
+
+def _intro_candidate(rows, need: int = MIN_SONGS) -> list:
+    """The Intro finder's numbers (how many bars before The One at least, how loud an instrument must be to count)
+    that put it on most of his Intros without adding ones he doesn't have."""
+    import itertools
+    import numpy as np
+    import scoreboard as SB
+    songs = []
+    for t in rows:
+        if not SB.wants(t, "intro") or t.get("gone"):
+            continue
+        try:
+            s = E.rel_to_path(t["rel"])
+            b, d, _ = E.beats_for(s)
+            songs.append((s, np.asarray(b, float), np.asarray(d, float), t))
+        except Exception:  # noqa: BLE001
+            continue
+    if len(songs) < need:
+        print(f"    intro: only {len(songs)} songs (need {need})", flush=True)
+        return []
+
+    def score(p):
+        pts = 0
+        with trying(None, {**extra(), "intro": p}):
+            for s, b, d, t in songs:
+                try:
+                    sp = E._intro_spot(s, b, t["one"], d)
+                    g = sp[0] if sp and sp[1] < 0 else None
+                    u, r, near, x = SB.score_song("intro", t, g, b, E.bar_len(s))
+                    pts += r - x
+                except Exception:  # noqa: BLE001
+                    continue
+        return pts
+    cur = {"min_bars": E.INTRO["min_bars"], "db": 0.0, **(extra().get("intro") or {})}
+    now = score(cur)
+    best, best_s = None, now
+    for mb, db in itertools.product(INTRO_TRY["min_bars"], INTRO_TRY["db"]):
+        cand = {"min_bars": mb, "db": db}
+        if cand == {k: cur[k] for k in cand}:
+            continue
+        sc = score(cand)
+        if sc > best_s:
+            best, best_s = cand, sc
+    print(f"    intro: {len(songs)} songs, today {now} points, best {best_s} {best}", flush=True)
+    if not best:
+        return []
+    na = copy.deepcopy(extra())
+    na["intro"] = best
+    return [{"id": "intro", "marker": "intro", "label": f"Intro finder: {best['min_bars']}+ bars, level {best['db']:+.0f} dB",
+             "fit": [now, best_s, len(songs)], "all": na}]
+
+
 def _fold(rel: str) -> int:
     """Which pile a song is dealt into: the same pile every lesson, whatever else is in the library."""
     return int(hashlib.sha1(rel.encode()).hexdigest(), 16) % FOLDS
@@ -372,7 +505,7 @@ def _say(g: dict, marker: str) -> str:
     return ", ".join(bits)
 
 
-def lesson(progress=print) -> dict:
+def lesson(progress=print, only=None, save=True) -> dict:
     """Try every fit on Andy's answers and score each on the scoreboard, before and after. Writes nothing to songs."""
     import scoreboard as SB
     d = load()
@@ -383,7 +516,10 @@ def lesson(progress=print) -> dict:
     progress(f"{len(rows)} songs: scoring today's finders")
     before = SB.check(rows=copy.deepcopy(rows))
     cands, held = [], {}
-    for fn in (_one_candidates, _next_candidate, _loops_candidate, _fills_candidate):
+    fns = (_one_candidates, _next_candidate, _loops_candidate, _fills_candidate, _grid_candidate, _names_candidate, _intro_candidate)
+    if only:  # learner.py try grid names intro: only these, nothing written
+        fns = [f for f in fns if any(o in f.__name__ for o in only)]
+    for fn in fns:
         try:
             progress(f"fitting: {fn.__name__.strip('_').replace('_candidates', '').replace('_candidate', '')}")
             with SB.ghosts():  # answers whose audio is gone are learned from too (their saved listening)
@@ -407,7 +543,7 @@ def lesson(progress=print) -> dict:
             if r.get("kinds"):
                 K[r["kind"]] = r["kinds"][r["kind"]]
             if r.get("all"):
-                key = {"next": "section_w", "loops": "loop", "fills": "fill"}[r["marker"]]
+                key = ALL_KEY[r["marker"]]
                 A[key] = r["all"][key]
         progress("checking the helping ones together")
         with trying(K, A):
@@ -428,7 +564,8 @@ def lesson(progress=print) -> dict:
     out = {"id": lid, "at": time.strftime("%Y-%m-%d %H:%M:%S"), "confirms": n_conf, "songs": len(rows),
            "before": SB.summary(before), "after": SB.summary(board), "results": results,
            "use": [r["id"] for r in use], "applied": False, "changes": []}
-    SB.save(board)
+    if save:
+        SB.save(board)
     return out
 
 
@@ -497,7 +634,7 @@ def apply(lid: int) -> dict:
         if r.get("kinds"):
             d.setdefault("kinds", {})[r["kind"]] = r["kinds"][r["kind"]]
         if r.get("all"):
-            key = {"next": "section_w", "loops": "loop", "fills": "fill"}[r["marker"]]
+            key = ALL_KEY[r["marker"]]
             d.setdefault("all", {})[key] = r["all"][key]
     d["confirms"] = L["confirms"]
     d["next_lesson"] = lid + 1
@@ -645,11 +782,24 @@ def main(argv):
         for r in L["results"]:
             print(f"{VERDICT[r['verdict']]:16s} {r['label']}: {r['said']}")
         print("nothing to try" if not L["results"] else f"use: {L['use']}")
+    elif argv[:1] == ["try"]:  # Andy 23:55 Dec 15: score new lessons before and after, write nothing
+        t0 = time.time()
+        L = lesson(lambda s: print(f"{time.time() - t0:5.0f}s  {s}", flush=True), only=argv[1:] or None, save=False)
+        for mk, v in L["before"].items():
+            a = L["after"].get(mk, {})
+            print(f"{v.get('name', mk):20s} songs-units {v.get('of', 0):6}  right {v.get('right', 0):6} -> {a.get('right', 0):6}  extra {v.get('extra', 0):4} -> {a.get('extra', 0):4}  best finder: {v.get('best')} ({v.get('best_right')})")
+        for r in L["results"]:
+            g = r.get("gate") or {}
+            print(f"{VERDICT[r['verdict']]:16s} {r['label']}: {r['said']}  (fit on all songs: {r['fit'][0]} -> {r['fit'][1]} on {r['fit'][2]} songs; held-out {g.get('before', {}).get(r['marker'])} -> {g.get('after', {}).get(r['marker'])})")
+        print("nothing to try" if not L["results"] else f"would use: {L['use']}")
     elif argv[:1] == ["show"]:
         print(json.dumps(overview(), indent=1, default=str))
     else:
-        print("usage: learner.py lesson | show")
+        print("usage: learner.py lesson | try [grid names intro] | show")
 
 
 if __name__ == "__main__":
+    # the finders import "learner" by name: make that THIS module, or the numbers a lesson tries (trying()) are
+    # never seen by them and every candidate scores the same as today (found 2026-12-16 on the Mac try run)
+    sys.modules.setdefault("learner", sys.modules[__name__])
     main(sys.argv[1:])
