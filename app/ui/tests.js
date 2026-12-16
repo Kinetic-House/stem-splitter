@@ -30,9 +30,12 @@ const testFirst = (rows) => rows.filter((d) => inTestRun(d.rel)).concat(rows.fil
 // where a run's songs live: the deepest folder holding them all (Test Mixed 4 for the first run, the library for a mixed one)
 function testFolder(run) { const dirs = run.rels.map((r) => r.split('/').slice(0, -1)); if (!dirs.length) return '';
   const out = []; for (let i = 0; dirs.every((d) => i < d.length && d[i] === dirs[0][i]); i++) out.push(dirs[0][i]); return out.join('/'); }
-// the panel lists the run in the order Learn will ask (the library's order), the songs he has set at the bottom
-function testOrder(run) { const dn = new Set(run.done), ix = {}; testFirst(trainRows(testsLib(), 'todo')).forEach((d, i) => { ix[d.rel] = i; });
-  return run.rels.map((r, i) => [r, i]).sort((a, b) => dn.has(a[0]) - dn.has(b[0]) || (ix[a[0]] ?? 1e6 + a[1]) - (ix[b[0]] ?? 1e6 + b[1])).map((x) => x[0]); }
+// Andy 17:37 Dec 16: "make the button start the tests and go down the list": the panel's list keeps one fixed order
+// (set songs stay in place with a ✓) and Learn walks it top to bottom; a song skipped "for now" comes after the rest
+function testOrder(run) { return run.rels; }
+function testNextRel(cur) { const run = testsShownRun(); if (!run) return null; const T = (S.train && S.train.songs) || {};
+  const left = run.rels.filter((r) => r !== cur && inTestRun(r)), sk = (r) => (T[r] || {}).skipped_at || 0;
+  return left.find((r) => !sk(r)) || left.sort((a, b) => sk(a) - sk(b))[0] || null; }
 function testPct([r, o]) { return o ? Math.round(100 * r / o) : null; }
 function testScoreHtml(run, big) {
   const cells = TEST_SCORE.map(([k, l]) => { const v = run.score[k] || [0, 0], p = testPct(v);
@@ -55,7 +58,7 @@ function testsHtml() {
 async function testsLearn() {
   const run = testRun(); if (!run) return setTab('learn');
   const f = testFolder(run); if (S.folder !== f) await openFolder(f);
-  const first = run.rels.find((r) => inTestRun(r));
+  const first = testNextRel(null);
   if (first) { S.autoOpenFor = S.folder; return openInLearn(first); }
   return setTab('learn');
 }
