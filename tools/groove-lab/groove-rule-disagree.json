@@ -1,0 +1,899 @@
+{
+ "winner": "adtof3",
+ "summary": {
+  "today": {
+   "right": 68,
+   "near": 90,
+   "of": 125,
+   "sec_per_song": 0.04
+  },
+  "adtof4": {
+   "right": 40,
+   "near": 51,
+   "of": 125,
+   "fixes": 11,
+   "breaks": 39,
+   "paths": {
+    "backbeat": 63,
+    "singer": 60,
+    "none": 2
+   },
+   "errors": 0,
+   "sec_per_song": 4.52
+  },
+  "adtof3": {
+   "right": 42,
+   "near": 55,
+   "of": 125,
+   "fixes": 9,
+   "breaks": 35,
+   "paths": {
+    "backbeat": 68,
+    "singer": 55,
+    "none": 2
+   },
+   "errors": 0,
+   "sec_per_song": 4.52
+  },
+  "sorter4": {
+   "right": 22,
+   "near": 32,
+   "of": 125,
+   "fixes": 9,
+   "breaks": 55,
+   "paths": {
+    "backbeat": 80,
+    "singer": 43,
+    "none": 2
+   },
+   "errors": 0,
+   "sec_per_song": 1.3
+  },
+  "sorter3": {
+   "right": 24,
+   "near": 38,
+   "of": 125,
+   "fixes": 9,
+   "breaks": 53,
+   "paths": {
+    "backbeat": 92,
+    "singer": 31,
+    "none": 2
+   },
+   "errors": 0,
+   "sec_per_song": 1.3
+  }
+ },
+ "songs": [
+  {
+   "rel": "_App reference songs/App test 20 Motown 2026-12-12/B.B. King - You Done Lost Your Good Thing Now - Am (ful).flac",
+   "andy": 76.48,
+   "rule": 75.04,
+   "bars_apart": -0.44,
+   "reason": "backbeat",
+   "today_right": false,
+   "backbeat_bars": 70,
+   "gone": true
+  },
+  {
+   "rel": "Test Mixed 3/Em - 110.93 - Billy Squier - Like I'm Lovin' You.flac",
+   "andy": 41.86,
+   "rule": 40.76,
+   "bars_apart": -0.49,
+   "reason": "backbeat",
+   "today_right": false,
+   "backbeat_bars": 37,
+   "gone": true
+  },
+  {
+   "rel": "_App reference songs/App test 10 Motown v2/Annette Thomas - Nothing Is Everlasting - D# (ful).flac",
+   "andy": 0.9,
+   "rule": 1.88,
+   "bars_apart": 0.51,
+   "reason": "backbeat",
+   "today_right": true,
+   "backbeat_bars": 70,
+   "gone": true
+  },
+  {
+   "rel": "Test Motown 20 E/Margie Joseph - One More Chance - F.flac",
+   "andy": 1.96,
+   "rule": 0.88,
+   "bars_apart": -0.52,
+   "reason": "backbeat",
+   "today_right": true,
+   "backbeat_bars": 71,
+   "gone": true
+  },
+  {
+   "rel": "Classic Rock & Pop/60's/Pop/A - 112.49 - Sagittarius - The Keeper of the Games.flac",
+   "andy": 17.68,
+   "rule": 15.54,
+   "bars_apart": -0.99,
+   "reason": "backbeat",
+   "today_right": false,
+   "backbeat_bars": 34,
+   "gone": false
+  },
+  {
+   "rel": "Test Motown 20 E/John KaSandra - Ain't I Good - G#.flac",
+   "andy": 12.08,
+   "rule": 9.12,
+   "bars_apart": -1.0,
+   "reason": "backbeat",
+   "today_right": false,
+   "backbeat_bars": 9,
+   "gone": true
+  },
+  {
+   "rel": "Test Motown 20 E/Frederick Knight - This Is My Song of Love to You - C.flac",
+   "andy": 0.98,
+   "rule": 4.22,
+   "bars_apart": 1.01,
+   "reason": "backbeat",
+   "today_right": true,
+   "backbeat_bars": 45,
+   "gone": true
+  },
+  {
+   "rel": "_App reference songs/App test 10 Motown v2/Albert King - Crosscut Saw - Bm (ful).flac",
+   "andy": 0.74,
+   "rule": 3.02,
+   "bars_apart": 1.02,
+   "reason": "backbeat",
+   "today_right": true,
+   "backbeat_bars": 69,
+   "gone": true
+  },
+  {
+   "rel": "Classic Rock & Pop/60's/Pop/Am - 129.00 - Love - Your Mind and We Belong V2.flac",
+   "andy": 11.83,
+   "rule": 15.52,
+   "bars_apart": 1.84,
+   "reason": "backbeat",
+   "today_right": false,
+   "backbeat_bars": 36,
+   "gone": false
+  },
+  {
+   "rel": "Classic Rock & Pop/80's/Pop/G - 79.35 - The Cars - Think It Over.flac",
+   "andy": 18.38,
+   "rule": 12.72,
+   "bars_apart": -1.86,
+   "reason": "backbeat",
+   "today_right": false,
+   "backbeat_bars": 86,
+   "gone": false
+  },
+  {
+   "rel": "Test Motown 20 E/George Benson - Living in High Definition - G#m.flac",
+   "andy": 9.26,
+   "rule": 4.64,
+   "bars_apart": -1.99,
+   "reason": "backbeat",
+   "today_right": true,
+   "backbeat_bars": 190,
+   "gone": true
+  },
+  {
+   "rel": "_App reference songs/App test 20 Motown 2026-12-12/Rose Royce - Car Wash - Dm (ful).flac",
+   "andy": 47.17,
+   "rule": 42.96,
+   "bars_apart": -2.02,
+   "reason": "backbeat",
+   "today_right": true,
+   "backbeat_bars": 74,
+   "gone": true
+  },
+  {
+   "rel": "Classic Rock & Pop/80's/Pop/F#m - 109.00 - Cocteau Twins - Persephone.flac",
+   "andy": 13.4,
+   "rule": 1.02,
+   "bars_apart": -3.77,
+   "reason": "backbeat",
+   "today_right": false,
+   "backbeat_bars": 64,
+   "gone": false
+  },
+  {
+   "rel": "_App reference songs/App test 10 Motown v2/Barry White - Can't Get Enough of Your Love, Babe - F (ful).flac",
+   "andy": 39.37,
+   "rule": 30.78,
+   "bars_apart": -3.98,
+   "reason": "backbeat",
+   "today_right": true,
+   "backbeat_bars": 73,
+   "gone": true
+  },
+  {
+   "rel": "Test Mixed 3/D# - 99.00 - Ariana Grande - Popular Song.flac",
+   "andy": 10.01,
+   "rule": 0.32,
+   "bars_apart": -4.04,
+   "reason": "backbeat",
+   "today_right": false,
+   "backbeat_bars": 69,
+   "gone": true
+  },
+  {
+   "rel": "Test Motown 20 E/Hot Sauce - Good Woman Turning Bad - Am.flac",
+   "andy": 9.64,
+   "rule": 0.36,
+   "bars_apart": -4.14,
+   "reason": "backbeat",
+   "today_right": false,
+   "backbeat_bars": 69,
+   "gone": true
+  },
+  {
+   "rel": "Classic Rock & Pop/60's/Hard Rock/A - 106.68 - Jefferson Airplane - White Rabbit.flac",
+   "andy": 29.16,
+   "rule": 17.56,
+   "bars_apart": -5.0,
+   "reason": "backbeat",
+   "today_right": true,
+   "backbeat_bars": 46,
+   "gone": false
+  },
+  {
+   "rel": "Test New RnB 20/A# - 80.00 - Mariah Carey - O Little Town of Bethlehem Little Drummer Boy.flac",
+   "andy": 8.98,
+   "rule": 26.26,
+   "bars_apart": 6.64,
+   "reason": "backbeat",
+   "today_right": false,
+   "backbeat_bars": 17,
+   "gone": true
+  },
+  {
+   "rel": "_App reference songs/App test 20 Motown 2026-12-12/Barry White - Sho' You Right - G#m (ful).flac",
+   "andy": 17.47,
+   "rule": 3.0,
+   "bars_apart": -7.87,
+   "reason": "backbeat",
+   "today_right": true,
+   "backbeat_bars": 186,
+   "gone": true
+  },
+  {
+   "rel": "Test New RnB 20/Cm - 150.00 - Ariana Grande - Bang Bang.flac",
+   "andy": 27.62,
+   "rule": 1.98,
+   "bars_apart": -7.93,
+   "reason": "backbeat",
+   "today_right": false,
+   "backbeat_bars": 17,
+   "gone": true
+  },
+  {
+   "rel": "R&B/New R&B/Alina Baraz/A# - 83.51 - Alina Baraz - Off the Grid.flac",
+   "andy": 11.7,
+   "rule": 34.72,
+   "bars_apart": 7.99,
+   "reason": "backbeat",
+   "today_right": true,
+   "backbeat_bars": 34,
+   "gone": false
+  },
+  {
+   "rel": "Motown/Barry White - Dark and Lovely - Gm (ful).flac",
+   "andy": 71.38,
+   "rule": 99.78,
+   "bars_apart": 8.07,
+   "reason": "backbeat",
+   "today_right": true,
+   "backbeat_bars": 68,
+   "gone": false
+  },
+  {
+   "rel": "Classic Rock & Pop/70's/Hard Rock/A - 120.44 - Free - All Right Now Single Version.flac",
+   "andy": 16.56,
+   "rule": 0.36,
+   "bars_apart": -8.1,
+   "reason": "backbeat",
+   "today_right": false,
+   "backbeat_bars": 113,
+   "gone": false
+  },
+  {
+   "rel": "Classic Rock & Pop/70's/Hard Rock/Em - 109.89 - Sweet - Ballroom Blitz.flac",
+   "andy": 20.41,
+   "rule": 0.69,
+   "bars_apart": -8.94,
+   "reason": "backbeat",
+   "today_right": true,
+   "backbeat_bars": 60,
+   "gone": false
+  },
+  {
+   "rel": "_App reference songs/App test 20 Motown 2026-12-12/Barbara Lewis - Ask the Lonely - G# (ful).flac",
+   "andy": 2.28,
+   "rule": 25.24,
+   "bars_apart": 8.97,
+   "reason": "backbeat",
+   "today_right": false,
+   "backbeat_bars": 53,
+   "gone": true
+  },
+  {
+   "rel": "Classic Rock & Pop/60's/Hard Rock/G# - 105.78 - Jefferson Airplane - How Do You Feel.flac",
+   "andy": 16.04,
+   "rule": 37.74,
+   "bars_apart": 9.63,
+   "reason": "backbeat",
+   "today_right": true,
+   "backbeat_bars": 62,
+   "gone": false
+  },
+  {
+   "rel": "Test Motown 20 E/Mavis Staples - You're Driving Me - G.flac",
+   "andy": 1.06,
+   "rule": 31.16,
+   "bars_apart": 10.75,
+   "reason": "backbeat",
+   "today_right": false,
+   "backbeat_bars": 12,
+   "gone": true
+  },
+  {
+   "rel": "Classic Rock & Pop/60's/Pop/G#m - 112.91 - The Mamas & the Papas - Monday, Monday.flac",
+   "andy": 8.57,
+   "rule": 38.98,
+   "bars_apart": 14.08,
+   "reason": "backbeat",
+   "today_right": true,
+   "backbeat_bars": 54,
+   "gone": false
+  },
+  {
+   "rel": "Classic Rock & Pop/60's/Pop/Am - 119.23 - Love - Laughing Stock Single B Side.flac",
+   "andy": 57.3,
+   "rule": 86.23,
+   "bars_apart": 14.32,
+   "reason": "backbeat",
+   "today_right": false,
+   "backbeat_bars": 12,
+   "gone": false
+  },
+  {
+   "rel": "Classic Rock & Pop/70's/Hard Rock/Em - 142.73 - Deep Purple - Never Before.flac",
+   "andy": 3.8,
+   "rule": 30.82,
+   "bars_apart": 16.08,
+   "reason": "backbeat",
+   "today_right": true,
+   "backbeat_bars": 80,
+   "gone": false
+  },
+  {
+   "rel": "R&B/New R&B/Ariana Grande/Cm - 85.00 - Ariana Grande - Break Up With Your Girlfriend I'm Bored.flac",
+   "andy": 0.2,
+   "rule": 45.4,
+   "bars_apart": 16.14,
+   "reason": "backbeat",
+   "today_right": true,
+   "backbeat_bars": 21,
+   "gone": false
+  },
+  {
+   "rel": "Test Mixed 3/D - 120.00 - Janet Jackson - Shoulda Known Better.flac",
+   "andy": 16.01,
+   "rule": 48.52,
+   "bars_apart": 16.25,
+   "reason": "backbeat",
+   "today_right": false,
+   "backbeat_bars": 38,
+   "gone": true
+  },
+  {
+   "rel": "Motown/Albert King - Flat Tire - Gm (ful).flac",
+   "andy": 36.46,
+   "rule": 0.96,
+   "bars_apart": -16.44,
+   "reason": "backbeat",
+   "today_right": false,
+   "backbeat_bars": 123,
+   "gone": false
+  },
+  {
+   "rel": "Motown/Barry White - All Because of You - C (ful).flac",
+   "andy": 149.74,
+   "rule": 87.7,
+   "bars_apart": -19.88,
+   "reason": "backbeat",
+   "today_right": false,
+   "backbeat_bars": 58,
+   "gone": false
+  },
+  {
+   "rel": "Classic Rock & Pop/60's/Hard Rock/D - 125.73 - Jefferson Airplane - D.C.B.A. 25.flac",
+   "andy": 9.18,
+   "rule": 48.84,
+   "bars_apart": 20.33,
+   "reason": "backbeat",
+   "today_right": false,
+   "backbeat_bars": 15,
+   "gone": false
+  },
+  {
+   "rel": "Test Mixed 3/Am - 82.50 - Billie Eilish - &burn.flac",
+   "andy": 11.66,
+   "rule": 87.28,
+   "bars_apart": 26.26,
+   "reason": "backbeat",
+   "today_right": false,
+   "backbeat_bars": 21,
+   "gone": true
+  },
+  {
+   "rel": "Classic Rock & Pop/60's/Hard Rock/Am - 95.18 - Cream - Take It Back Stereo Mix.flac",
+   "andy": 7.96,
+   "rule": 60.42,
+   "bars_apart": 26.58,
+   "reason": "backbeat",
+   "today_right": false,
+   "backbeat_bars": 19,
+   "gone": false
+  },
+  {
+   "rel": "Classic Rock & Pop/60's/Pop/E - 83.36 - The Beach Boys - I'm Waiting for the Day.flac",
+   "andy": 6.02,
+   "rule": 98.32,
+   "bars_apart": 32.05,
+   "reason": "backbeat",
+   "today_right": false,
+   "backbeat_bars": 7,
+   "gone": false
+  },
+  {
+   "rel": "_App reference songs/App test 10 Motown v2/B.B. King - Every Day I Have The Blues - Gm (ful).flac",
+   "andy": 1.64,
+   "rule": 82.66,
+   "bars_apart": 34.92,
+   "reason": "backbeat",
+   "today_right": false,
+   "backbeat_bars": 15,
+   "gone": true
+  },
+  {
+   "rel": "Classic Rock & Pop/60's/Pop/A - 113.08 - Nancy Sinatra - Greenwich Village Folk Song Salesman.flac",
+   "andy": 8.88,
+   "rule": 108.45,
+   "bars_apart": 46.11,
+   "reason": "backbeat",
+   "today_right": true,
+   "backbeat_bars": 26,
+   "gone": false
+  },
+  {
+   "rel": "_App reference songs/App test 20 Motown 2026-12-12/B.B. King - Woke Up This Morning - Am (ful).flac",
+   "andy": 1.61,
+   "rule": 78.04,
+   "bars_apart": 47.77,
+   "reason": "backbeat",
+   "today_right": true,
+   "backbeat_bars": 23,
+   "gone": true
+  },
+  {
+   "rel": "Classic Rock & Pop/60's/Hard Rock/Dm - 115.32 - Cream - Sunshine of Your Love.flac",
+   "andy": 17.06,
+   "rule": 213.3,
+   "bars_apart": 93.9,
+   "reason": "backbeat",
+   "today_right": false,
+   "backbeat_bars": 10,
+   "gone": false
+  },
+  {
+   "rel": "Classic Rock & Pop/70's/Hard Rock/Bm - 126.52 - Sweet - Set Me Free.flac",
+   "andy": 22.26,
+   "rule": 219.7,
+   "bars_apart": 102.83,
+   "reason": "backbeat",
+   "today_right": false,
+   "backbeat_bars": 12,
+   "gone": false
+  },
+  {
+   "rel": "Classic Rock & Pop/60's/Pop/Bm - 119.64 - Tony Toni Tone - Still a Man.flac",
+   "andy": 4.66,
+   "rule": 271.06,
+   "bars_apart": 133.2,
+   "reason": "backbeat",
+   "today_right": true,
+   "backbeat_bars": 4,
+   "gone": false
+  },
+  {
+   "rel": "Classic Rock & Pop/60's/Pop/Am - 132.80 - Love - Your Mind and We Belong.flac",
+   "andy": 40.04,
+   "rule": 400.6,
+   "bars_apart": 145.39,
+   "reason": "backbeat",
+   "today_right": false,
+   "backbeat_bars": 29,
+   "gone": false
+  },
+  {
+   "rel": "Classic Rock & Pop/60's/Pop/Am - 89.15 - The Beach Boys - Let's Go Away.flac",
+   "andy": 0.46,
+   "rule": null,
+   "bars_apart": null,
+   "reason": "none",
+   "today_right": true,
+   "backbeat_bars": 0,
+   "gone": false
+  },
+  {
+   "rel": "Classic Rock & Pop/60's/Pop/Am - 89.19 - The Beach Boys - Let's Go Away for Awhile.flac",
+   "andy": 0.7,
+   "rule": null,
+   "bars_apart": null,
+   "reason": "none",
+   "today_right": true,
+   "backbeat_bars": 0,
+   "gone": false
+  },
+  {
+   "rel": "Classic Rock & Pop/60's/Hard Rock/G - 79.60 - Cream - Blue Condition Stereo Mix.flac",
+   "andy": 4.86,
+   "rule": 3.34,
+   "bars_apart": -0.51,
+   "reason": "singer",
+   "today_right": true,
+   "backbeat_bars": 2,
+   "gone": false
+  },
+  {
+   "rel": "_App reference songs/App test 20 Motown 2026-12-12/Aretha Franklin - Do Right Woman, Do Right Man - A (ful).flac",
+   "andy": 8.98,
+   "rule": 6.54,
+   "bars_apart": -0.68,
+   "reason": "singer",
+   "today_right": false,
+   "backbeat_bars": 1,
+   "gone": true
+  },
+  {
+   "rel": "Test Motown 20 E/Jimmy Lewis - Stop Half Loving These Women - C.flac",
+   "andy": 0.45,
+   "rule": 2.55,
+   "bars_apart": 0.96,
+   "reason": "singer",
+   "today_right": true,
+   "backbeat_bars": 0,
+   "gone": true
+  },
+  {
+   "rel": "Classic Rock & Pop/60's/Hard Rock/Dm - 123.38 - Jefferson Airplane - Today.flac",
+   "andy": 23.18,
+   "rule": 25.85,
+   "bars_apart": 1.0,
+   "reason": "singer",
+   "today_right": false,
+   "backbeat_bars": 0,
+   "gone": false
+  },
+  {
+   "rel": "R&B/New R&B/Alina Baraz/Bm - 90.00 - Alina Baraz - My Whole Life.flac",
+   "andy": 44.8,
+   "rule": 42.12,
+   "bars_apart": -1.02,
+   "reason": "singer",
+   "today_right": true,
+   "backbeat_bars": 0,
+   "gone": false
+  },
+  {
+   "rel": "Test Motown 20 E/Isaac Hayes - The Mistletoe and Me - Am.flac",
+   "andy": 30.14,
+   "rule": 32.86,
+   "bars_apart": 1.06,
+   "reason": "singer",
+   "today_right": false,
+   "backbeat_bars": 3,
+   "gone": true
+  },
+  {
+   "rel": "Test Motown 20 E/Sam Cooke - Good News - G.flac",
+   "andy": 2.24,
+   "rule": 4.8,
+   "bars_apart": 1.23,
+   "reason": "singer",
+   "today_right": false,
+   "backbeat_bars": 0,
+   "gone": true
+  },
+  {
+   "rel": "Motown/Barry White - Don't Let 'em Blow Your Mind - C# (ful).flac",
+   "andy": 50.2,
+   "rule": 47.52,
+   "bars_apart": -1.24,
+   "reason": "singer",
+   "today_right": false,
+   "backbeat_bars": 0,
+   "gone": false
+  },
+  {
+   "rel": "Test New RnB 20/F#m - 103.97 - Janet Jackson - Play Selection.flac",
+   "andy": 0.0,
+   "rule": 3.94,
+   "bars_apart": 1.82,
+   "reason": "singer",
+   "today_right": false,
+   "backbeat_bars": 0,
+   "gone": true
+  },
+  {
+   "rel": "Classic Rock & Pop/60's/Pop/Am - 113.65 - The Moody Blues - The Afternoon Tuesday Afternoon.flac",
+   "andy": 25.57,
+   "rule": 21.58,
+   "bars_apart": -1.89,
+   "reason": "singer",
+   "today_right": false,
+   "backbeat_bars": 1,
+   "gone": false
+  },
+  {
+   "rel": "Test New RnB 20/F - 118.00 - Sabrina Claudio - Frozen.flac",
+   "andy": 12.26,
+   "rule": 16.3,
+   "bars_apart": 1.94,
+   "reason": "singer",
+   "today_right": true,
+   "backbeat_bars": 0,
+   "gone": true
+  },
+  {
+   "rel": "Test Mixed 3/Dm - 111.37 - Joy Denalane - Ho chste Zeit.flac",
+   "andy": 12.55,
+   "rule": 18.58,
+   "bars_apart": 2.04,
+   "reason": "singer",
+   "today_right": false,
+   "backbeat_bars": 0,
+   "gone": true
+  },
+  {
+   "rel": "Classic Rock & Pop/60's/Pop/B - 88.71 - The Beach Boys - You Still Believe in Me.flac",
+   "andy": 12.28,
+   "rule": 6.3,
+   "bars_apart": -2.2,
+   "reason": "singer",
+   "today_right": false,
+   "backbeat_bars": 0,
+   "gone": false
+  },
+  {
+   "rel": "Test Mixed 3/C#m - 99.90 - Bilal - Sorrow, Tears & Blood.flac",
+   "andy": 44.94,
+   "rule": 50.34,
+   "bars_apart": 2.25,
+   "reason": "singer",
+   "today_right": false,
+   "backbeat_bars": 3,
+   "gone": true
+  },
+  {
+   "rel": "Test Mixed 3/Cm - 110.15 - Mariah Carey - You're So Cold.flac",
+   "andy": 56.64,
+   "rule": 51.78,
+   "bars_apart": -2.25,
+   "reason": "singer",
+   "today_right": false,
+   "backbeat_bars": 0,
+   "gone": true
+  },
+  {
+   "rel": "_App reference songs/App test 10 Motown v2/B.B. King - Sweet Little Angel - C# (ful).flac",
+   "andy": 1.06,
+   "rule": 10.82,
+   "bars_apart": 2.84,
+   "reason": "singer",
+   "today_right": true,
+   "backbeat_bars": 0,
+   "gone": true
+  },
+  {
+   "rel": "Test New RnB 20/D#m - 138.00 - Ariana Grande - Bad Idea.flac",
+   "andy": 21.08,
+   "rule": 7.59,
+   "bars_apart": -3.87,
+   "reason": "singer",
+   "today_right": false,
+   "backbeat_bars": 0,
+   "gone": true
+  },
+  {
+   "rel": "R&B/New R&B/Alina Baraz/G#m - 102.00 - Alina Baraz - Gimme the Wheel.flac",
+   "andy": 1.38,
+   "rule": 10.78,
+   "bars_apart": 4.05,
+   "reason": "singer",
+   "today_right": true,
+   "backbeat_bars": 0,
+   "gone": false
+  },
+  {
+   "rel": "Test Motown 20 E/Paul Thompson - What I Don't Know Won't Hurt Me - A#.flac",
+   "andy": 36.54,
+   "rule": 28.54,
+   "bars_apart": -5.0,
+   "reason": "singer",
+   "today_right": true,
+   "backbeat_bars": 2,
+   "gone": true
+  },
+  {
+   "rel": "Classic Rock & Pop/60's/Hard Rock/Bm - 95.06 - Jefferson Airplane - She Has Funny Cars.flac",
+   "andy": 12.04,
+   "rule": 25.22,
+   "bars_apart": 5.23,
+   "reason": "singer",
+   "today_right": true,
+   "backbeat_bars": 0,
+   "gone": false
+  },
+  {
+   "rel": "Test Mixed 3/Am - 104.50 - Janet Jackson - Son Of A Gun.flac",
+   "andy": 13.94,
+   "rule": 0.12,
+   "bars_apart": -5.96,
+   "reason": "singer",
+   "today_right": true,
+   "backbeat_bars": 4,
+   "gone": true
+  },
+  {
+   "rel": "Test Mixed 3/Cm - 120.00 - Billie Eilish - Ilomilo.flac",
+   "andy": 8.04,
+   "rule": 22.04,
+   "bars_apart": 7.0,
+   "reason": "singer",
+   "today_right": false,
+   "backbeat_bars": 0,
+   "gone": true
+  },
+  {
+   "rel": "Classic Rock & Pop/60's/Pop/Am - 127.98 - The Millennium - I Just Want.flac",
+   "andy": 8.0,
+   "rule": 22.24,
+   "bars_apart": 7.48,
+   "reason": "singer",
+   "today_right": false,
+   "backbeat_bars": 3,
+   "gone": false
+  },
+  {
+   "rel": "R&B/New R&B/Alina Baraz/Am - 87.00 - Alina Baraz - Drift.flac",
+   "andy": 85.51,
+   "rule": 72.24,
+   "bars_apart": -7.83,
+   "reason": "singer",
+   "today_right": false,
+   "backbeat_bars": 0,
+   "gone": false
+  },
+  {
+   "rel": "_App reference songs/App test 20 Motown 2026-12-12/B.B. King - Please Love Me - D# (ful).flac",
+   "andy": 10.47,
+   "rule": 29.9,
+   "bars_apart": 8.38,
+   "reason": "singer",
+   "today_right": false,
+   "backbeat_bars": 0,
+   "gone": true
+  },
+  {
+   "rel": "R&B/New R&B/Ariana Grande/G - 134.00 - Ariana Grande - Dangerous Woman.flac",
+   "andy": 1.53,
+   "rule": 31.98,
+   "bars_apart": 8.46,
+   "reason": "singer",
+   "today_right": false,
+   "backbeat_bars": 1,
+   "gone": false
+  },
+  {
+   "rel": "Test New RnB 20/D#m - 80.00 - FKA twigs - Numbers.flac",
+   "andy": 24.19,
+   "rule": 60.6,
+   "bars_apart": 10.18,
+   "reason": "singer",
+   "today_right": true,
+   "backbeat_bars": 3,
+   "gone": true
+  },
+  {
+   "rel": "Test New RnB 20/G# - 127.77 - Mariah Carey - One Sweet Day V2.flac",
+   "andy": 3.26,
+   "rule": 24.78,
+   "bars_apart": 11.21,
+   "reason": "singer",
+   "today_right": true,
+   "backbeat_bars": 5,
+   "gone": true
+  },
+  {
+   "rel": "Test New RnB 20/Cm - 148.01 - FKA twigs - Mothercreep.flac",
+   "andy": 9.92,
+   "rule": 48.24,
+   "bars_apart": 12.0,
+   "reason": "singer",
+   "today_right": false,
+   "backbeat_bars": 0,
+   "gone": true
+  },
+  {
+   "rel": "Test Motown 20 E/Curtis Mayfield - Only You Babe - F#.flac",
+   "andy": 1.71,
+   "rule": 27.77,
+   "bars_apart": 12.2,
+   "reason": "singer",
+   "today_right": true,
+   "backbeat_bars": 0,
+   "gone": true
+  },
+  {
+   "rel": "Test Mixed 3/C#m - 130.01 - Ginuwine - I'll Do Anything I'm Sorry.flac",
+   "andy": 29.66,
+   "rule": 5.68,
+   "bars_apart": -13.03,
+   "reason": "singer",
+   "today_right": false,
+   "backbeat_bars": 0,
+   "gone": true
+  },
+  {
+   "rel": "_App reference songs/App test 20 Motown 2026-12-12/Aretha Franklin - A Change Is Gonna Come - A# (ful).flac",
+   "andy": 29.57,
+   "rule": 66.48,
+   "bars_apart": 20.06,
+   "reason": "singer",
+   "today_right": false,
+   "backbeat_bars": 16,
+   "gone": true
+  },
+  {
+   "rel": "_App reference songs/App test 10 Motown v2/Aretha Franklin - Dr. Feelgood - C (ful).flac",
+   "andy": 1.32,
+   "rule": 38.82,
+   "bars_apart": 22.32,
+   "reason": "singer",
+   "today_right": true,
+   "backbeat_bars": 8,
+   "gone": true
+  },
+  {
+   "rel": "Test Mixed 3/D - 122.50 - Ariana Grande - Almost Is Never Enough.flac",
+   "andy": 15.38,
+   "rule": 133.99,
+   "bars_apart": 30.4,
+   "reason": "singer",
+   "today_right": false,
+   "backbeat_bars": 0,
+   "gone": true
+  },
+  {
+   "rel": "Test New RnB 20/C#m - 115.00 - Billie Eilish - Not My Responsibility.flac",
+   "andy": 31.52,
+   "rule": 99.4,
+   "bars_apart": 32.63,
+   "reason": "singer",
+   "today_right": false,
+   "backbeat_bars": 0,
+   "gone": true
+  },
+  {
+   "rel": "R&B/New R&B/Alina Baraz/Gm - 120.00 - Alina Baraz - Maybe.flac",
+   "andy": 32.0,
+   "rule": 139.5,
+   "bars_apart": 50.71,
+   "reason": "singer",
+   "today_right": true,
+   "backbeat_bars": 1,
+   "gone": false
+  }
+ ]
+}

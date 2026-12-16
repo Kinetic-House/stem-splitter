@@ -4838,3 +4838,112 @@ def undo_remove(stamp: str) -> dict:
                     tt.append(x["tray"]); _save_tray(tt)
     f.rename(f.with_name(f.name + ".undone"))
     return {"ok": True, "files": back, "songs": len(log["songs"])}
+
+
+# ---------- Groove by Andy's 16 Dec rule (lab: scored next to today's finder, not used by the batch) ----------
+GROOVE_RULE = {"bars": 4, "need": 4, "tol": 0.125, "on": 0.5, "tempo": 0.05, "steady": 0.15, "time": 0.75, "vox_on": 0.4, "pulse": 0.5}
+
+
+def _in_tempo(b, k, n, T, R=GROOVE_RULE) -> bool:
+    """Beats k..k+n keep time near the song's main tempo: median gap within 5% of the main beat (or half or double
+    it), and 75% of the gaps within 15% of their own median."""
+    import numpy as np
+    g = np.diff(b[k:k + n + 1])
+    if len(g) < n:
+        return False
+    p = float(np.median(g))
+    if not any(abs(p / (T * q) - 1) <= R["tempo"] for q in (0.5, 1.0, 2.0)):
+        return False
+    return float(np.mean(np.abs(g / p - 1) <= R["steady"])) >= 0.75
+
+
+def backbeat_bars(b, di, hits, R=GROOVE_RULE) -> list:
+    """Per bar (di = the beat index of each bar's 1): a snare or clap on beat 2 AND on beat 4. hits: {"snare": [s]}
+    (hit times, each within 1/8 beat of the beat) or {"snare_beat": [strength per beat]} (>= R["on"])."""
+    import numpy as np
+    b = np.asarray(b, float)
+    if hits.get("snare_beat") is not None:
+        S = np.asarray(hits["snare_beat"], float)
+        on = lambda k: k < len(S) and S[k] >= R["on"]  # noqa: E731
+    else:
+        sn = np.sort(np.asarray(hits.get("snare") or [], float))
+
+        def on(k):
+            if not len(sn) or k >= len(b):
+                return False
+            gap = (b[k + 1] - b[k]) if k + 1 < len(b) else (b[k] - b[k - 1])
+            i = int(np.searchsorted(sn, b[k]))
+            return any(0 <= j < len(sn) and abs(sn[j] - b[k]) <= R["tol"] * gap for j in (i - 1, i))
+    return [k + 3 < len(b) and on(k + 1) and on(k + 3) for k in di]
+
+
+def _singer_groove(s, b, di, R=GROOVE_RULE):
+    """No backbeat anywhere: the first 1 where the LEAD singer is really singing (held notes, not talk, shouts or
+    oohs) over something keeping time (drums, or a pumping bass / keys / guitar) for 4+ bars near the song's tempo."""
+    import numpy as np
+    vf = stem_path(s, "vox")
+    if not vf or "Silent stems" in str(vf):
+        return None
+    try:
+        v = vocal_drop(s, b, b[di])
+    except Exception:  # noqa: BLE001
+        v = None
+    if v is None:
+        return None
+    N, n = 4, 4 * R["bars"]
+    T = float(np.median(np.diff(b)))
+    L = _beat_levels(s, b)
+    K, D, B, O = (np.asarray(L[k], float) for k in ("kick", "drm", "bass", "other"))
+    V = np.clip(_hear().levels(vf, b), 0, 3)
+    dn = b[di]
+    lvb = np.clip(_hear().levels(vf, dn), 0, 3)
+
+    def keeps_time(k):
+        if k + n > len(K):
+            return False
+        if float(np.mean(K[k:k + n] >= R["vox_on"])) >= R["time"] or float(np.mean(D[k:k + n] >= R["vox_on"])) >= R["time"]:
+            return True
+        for lv, band in ((B, (20, 150)), (O, (150, 8000))):
+            f = stem_path(s, "ton")
+            if f and float(np.mean(lv[k:k + n] >= R["vox_on"])) >= R["time"] and _pulse_share(f, b, k, n, band) >= R["pulse"]:
+                return True
+        return False
+
+    def sung(bi):
+        try:
+            held = _held_share(vf, dn, bi, bi + 4)
+        except Exception:  # noqa: BLE001
+            return True  # never measured on a gone stem: can't tell, so don't rule it out
+        return held is None or not _talking(lvb, held, bi)
+    for bi, k0 in enumerate(di):
+        if b[k0] < v - 0.05:
+            continue
+        if k0 + N <= len(V) and float(np.mean(V[k0:k0 + N] >= R["vox_on"])) >= 0.5 and keeps_time(k0) \
+                and _in_tempo(b, k0, n, T) and sung(bi):
+            return float(b[k0])
+    return None
+
+
+def groove_by_rule(s, b, d, hits, need=None, why=None, R=GROOVE_RULE):
+    """Andy 2026-12-16 04:41-04:56: the Groove is the first bar 1 where a BACKBEAT groove (snare, claps, snaps or
+    tambourine on beats 2 and 4) kicks in and holds 4+ bars; a riff or bass line without a backbeat stays Intro, and
+    a fill leading in lands the Groove on the 1 it lands on. A song with no backbeat anywhere: the first 1 where the
+    lead singer really sings over something keeping time for 4+ bars near the song's tempo. The grid is fixed first;
+    this never moves a bar line. need: backbeat bars among the 4 (4, or 3 with bar 1 one of them). Writes nothing."""
+    import numpy as np
+    b = np.asarray(b, float)
+    need = R["need"] if need is None else need
+    di = sorted({int(np.argmin(abs(b - x))) for x in d})
+    bb = backbeat_bars(b, di, hits, R)
+    nb = R["bars"]
+    k = next((i for i in range(len(di) - nb + 1) if bb[i] and sum(bb[i:i + nb]) >= need), None)
+    if why is not None:
+        why.update(backbeat_bars=int(sum(bb)), n_bars=len(bb))
+    if k is not None:
+        if why is not None:
+            why["path"] = "backbeat"
+        return float(b[di[k]])
+    t = _singer_groove(s, b, di, R)
+    if why is not None:
+        why["path"] = "singer" if t is not None else "none"
+    return t
