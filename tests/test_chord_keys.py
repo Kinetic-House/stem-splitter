@@ -175,3 +175,46 @@ def test_the_reader_never_names_6ths():
     labs, _ = CH._templates()
     assert not any(l.endswith("6") for l in labs)
     assert CH.parse("D6") == (2, "6")  # typed 6ths still count
+
+
+def test_chord_blocks_every_change_with_guesses_and_fix(song_lib):
+    E = keys.E
+    bl = E.chord_blocks("Band - Song")["blocks"]
+    assert [x["chord"] for x in bl[:4]] == ["Am", "F", "C", "G"]
+    assert (bl[0]["b0"], bl[0]["b1"]) == (0, 4) and bl[1]["b0"] == 4  # 2 s = 4 beats at 120 BPM
+    assert bl[0]["guesses"][0] == "Am" and "C" in bl[0]["guesses"]  # the relative is offered
+    bl2 = E.set_chord_block("Band - Song", 4, "Dm7")["blocks"]
+    assert bl2[1]["chord"] == "Dm7" and bl2[1]["by"] == "andy"
+    assert E.set_chord_block("Band - Song", 4, None)["blocks"][1]["chord"] == "F"
+
+
+def _pat(steps):
+    import numpy as np
+    v = np.zeros(16)
+    v[list(steps)] = 1.0
+    return v
+
+
+def test_groove_names_from_patterns():
+    import lanes
+    hats8 = _pat(range(0, 16, 2))
+    assert lanes.groove_name(_pat([0, 8]), _pat([4, 12]), hats8, 110, False) == "Backbeat"
+    assert lanes.groove_name(_pat([0, 4, 8, 12]), _pat([4, 12]), _pat([2, 6, 10, 14]), 120, False) == "Disco"
+    assert lanes.groove_name(_pat([0, 4, 8, 12]), _pat([4, 12]), hats8, 124, False) == "Four on the floor"
+    assert lanes.groove_name(_pat([0]), _pat([8]), hats8, 80, False) == "Half-time"
+    assert lanes.groove_name(_pat([8]), _pat([8]), hats8, 75, False) == "One drop"
+    assert lanes.groove_name(_pat([0, 8]), _pat([0, 4, 8, 12]), hats8, 120, False) == "Motown"
+    assert lanes.groove_name(_pat([0, 8]), _pat([4, 12]), hats8, 96, True) == "Shuffle"
+    assert lanes.groove_name(_pat([0, 3, 6, 10]), _pat([4, 7, 9, 12, 15]), hats8, 105, False) == "Funk"
+
+
+def test_letters_and_voice_kinds():
+    import numpy as np
+    import lanes
+    a, b = np.r_[_pat([0, 8]), _pat([4, 12])], np.r_[_pat([0, 6, 10]), _pat([4, 12])]
+    bl = [{"name": "Backbeat", "vec": a}, {"name": "Backbeat", "vec": b}, {"name": "Backbeat", "vec": a}, {"name": "Funk", "vec": b}]
+    lanes._letters(bl)
+    assert [x["letter"] for x in bl] == ["A", "B", "A", "A"]
+    assert lanes.voice_kind(np.array([150.0, 180, 200]), 0.1) == "Male"
+    assert lanes.voice_kind(np.array([330.0, 400, 440]), 0.1) == "Female"
+    assert lanes.voice_kind(np.array([200.0]), 0.6) == "Group"

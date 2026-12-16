@@ -5137,3 +5137,97 @@ def chord_tags(rel: str) -> list:
             out.append(f"Chord family|{p['family']}")
     out += [f"Key|{k}" for k in sc["keys"][1:]]
     return out
+
+
+def _beat_map(s: Path):
+    """(seconds -> beats, beats -> seconds) through the full song's warp, straight on past the ends; None without."""
+    import numpy as np
+    mk = (read_asd(s) or {}).get("markers") or []
+    if len(mk) < 2:
+        return None
+    mb, ms = np.array([x[0] for x in mk], float), np.array([x[1] for x in mk], float)
+    spb = (ms[-1] - ms[0]) / max(1e-9, mb[-1] - mb[0])
+
+    def to_b(t):
+        t = np.asarray(t, float)
+        return np.where(t < ms[0], mb[0] + (t - ms[0]) / spb, np.where(t > ms[-1], mb[-1] + (t - ms[-1]) / spb, np.interp(t, ms, mb)))
+
+    def to_s(b):
+        b = np.asarray(b, float)
+        return np.where(b < mb[0], ms[0] + (b - mb[0]) * spb, np.where(b > mb[-1], ms[-1] + (b - mb[-1]) * spb, np.interp(b, mb, ms)))
+    return to_b, to_s
+
+
+def chord_blocks(rel: str) -> dict:
+    """Every chord as a block where it changes (Andy 21:04-21:15 UTC Dec 16, the bar under the bar numbers with the
+    tonal stem picked): [{b0, b1 (beats from 1.1.1), chord, guesses: [best first], by}]. Beats where nothing plays
+    get no block. Andy's picks (marks "chord_fix", by the block's start beat) win."""
+    import numpy as np
+    from collections import Counter
+    import chords as CH
+    s = rel_to_path(rel)
+    ton = stem_path(s, "ton")
+    bm = _beat_map(s)
+    if not ton or not bm:
+        return {"blocks": []}
+    to_b, _ = bm
+    ch, t = _chord_frames(ton)
+    if not len(t):
+        return {"blocks": []}
+    fb = to_b(t)
+    b_lo, b_hi = int(np.floor(fb[0])), int(np.ceil(fb[-1]))
+    idx = np.floor(fb).astype(int)
+    per = {}
+    for c, i in zip(ch, idx):
+        per.setdefault(int(i), []).append(c)
+    beats = []
+    for b in range(b_lo, b_hi):
+        cs = [c for c in per.get(b, []) if c != "N"]
+        heard = len(cs) >= 0.5 * max(1, len(per.get(b, [])))
+        beats.append((b, Counter(cs).most_common(1)[0][0] if cs and heard else None))
+    lab = [c for _, c in beats]
+    for i in range(1, len(lab) - 1):  # a one-beat blip between the same chord is a passing sound
+        if lab[i - 1] is not None and lab[i - 1] == lab[i + 1] and lab[i] != lab[i - 1]:
+            lab[i] = lab[i - 1]
+    merged = []
+    for (b, _), c in zip(beats, lab):
+        if c is None:
+            continue
+        if merged and merged[-1]["chord"] == c and merged[-1]["b1"] == b:
+            merged[-1]["b1"] = b + 1
+        else:
+            merged.append({"b0": b, "b1": b + 1, "chord": c})
+    fix = mark_of(s).get("chord_fix") or {}
+    for x in merged:
+        sel = [c for c, i in zip(ch, idx) if x["b0"] <= i < x["b1"] and c != "N"]
+        cnt = Counter(sel)
+        g = [CH.pretty(c) for c, _ in cnt.most_common(4)]
+        for c in list(g):  # its plain major/minor too, and the relative (same notes, other root)
+            p = CH.triad(c)
+            if p:
+                for alt in (CH.key_name(*p), CH.key_name((p[0] + 9) % 12, "min") if p[1] == "maj" else CH.key_name((p[0] + 3) % 12, "maj")):
+                    if alt not in g:
+                        g.append(alt)
+        x["chord"] = CH.pretty(x["chord"])
+        mine = fix.get(f"{x['b0']:g}")
+        x["by"] = "andy" if mine else "app"
+        if mine:
+            x["chord"] = mine
+        x["guesses"] = g[:6]
+    return {"blocks": merged}
+
+
+def set_chord_block(rel: str, b0: float, chord: str | None) -> dict:
+    """Andy picks a chord block's chord (right-click, best guesses first). None/"" = back to the app's."""
+    import chords as CH
+    s = rel_to_path(rel)
+    cur = dict(mark_of(s).get("chord_fix") or {})
+    k = f"{float(b0):g}"
+    if chord:
+        if not CH.parse(chord):
+            raise ValueError(f"not a chord: {chord}")
+        cur[k] = CH.pretty(chord)
+    else:
+        cur.pop(k, None)
+    save_mark(s, chord_fix=cur or None)
+    return chord_blocks(rel)

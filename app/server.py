@@ -320,6 +320,19 @@ class H(BaseHTTPRequestHandler):
                 self._json(E.song_parts(body["rel"], bool(body.get("again"))))
             elif u.path == "/api/song/chords":  # Andy 19:34 Dec 16: chords on each part (letters), keys the song uses
                 self._json(E.song_chords(body["rel"]))
+            elif u.path == "/api/song/lane":  # Andy 21:04 Dec 16: the Lane for the drum / vocal stem
+                import lanes
+                self._json(lanes.drum_lane(body["rel"]) if body.get("stem") == "drm" else lanes.vocal_lane(body["rel"]))
+            elif u.path == "/api/song/lane-fix":
+                import lanes
+                if body.get("stem") == "drm":
+                    self._json(lanes.set_drum(body["rel"], float(body["b0"]), body.get("name")))
+                else:
+                    self._json(lanes.cycle_vocal(body["rel"], float(body["b0"])))
+            elif u.path == "/api/song/chord-blocks":  # Andy 21:04 Dec 16: the bar shows every chord with Tonal picked
+                self._json(E.chord_blocks(body["rel"]))
+            elif u.path == "/api/song/chord-block":
+                self._json(E.set_chord_block(body["rel"], float(body["b0"]), body.get("chord")))
             elif u.path == "/api/song/part-chords":  # Andy 19:38 Dec 16: right-click a part, type its chords
                 self._json(E.set_part_chords(body["rel"], float(body["b"]), body.get("chords", "")))
             elif u.path == "/api/song/checked":
