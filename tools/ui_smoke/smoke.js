@@ -173,12 +173,8 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
     const r = { feel: tfCur().feel, live: tfCur().live, was: c.live, trip: S.triplet, lab: tfLabel(tfCur()), grid: gridLabel() }; tfClear(); return r; });
   ok('J1 Triplet + Live can both be on', !lv.skip && lv.feel === 'slow128' && lv.live === !lv.was, lv);
   ok('J2 a Triplet feel shows the triplet grid', !lv.skip && lv.trip === true && /T$|Off/.test(lv.grid), lv);
-  // ---- K. The "Not right: …" line shows only while the mouse is on the question (Andy 2026-12-16 05:44)
-  const hasFix = await p.$('#rlhint.bubble .bq .bfix');
-  if (hasFix) { await p.hover('#rlhint.bubble .bf'); const off = await p.$eval('#rlhint.bubble .bfix', (e) => getComputedStyle(e).display);
-    await p.hover('#rlhint.bubble .bq'); const on = await p.$eval('#rlhint.bubble .bfix', (e) => getComputedStyle(e).display);
-    ok('K1 the fix line pops up over the question only', off === 'none' && on === 'block', { off, on }); }
-  else ok('K1 a question with a fix line (none showing)', !!(await p.$('#rlhint.bubble')) && !(await p.$('#rlhint.bubble .bfix')), 'no bubble');
+  // ---- K. No help text in the question box (Andy 2026-12-16 06:25: it made Next jump)
+  ok('K1 no "Not right" help text in the question box', !(await p.$('#rlhint .rlfix, #rlhint .bfix')), 'fix line found');
   ok('G3 no page errors', errs.length === 0, errs.slice(0, 5));
   await b.close();
   const bad = results.filter((r) => !r[1]).length;
