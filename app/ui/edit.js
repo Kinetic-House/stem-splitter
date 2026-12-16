@@ -41,7 +41,7 @@ addEventListener('keydown', (e) => {  // Enter on a Set song with edits = Set so
 async function saveSong(silent, auto, noReload, draft) {  // draft: a Learn step's save (Andy 07:44 Dec 15): kept on the song, not confirmed, not locked, not scored  // returns true when saved (noReload: Confirm opens the next song, so don't reload this one)
   if (!S.song) return false;
   if (isLocked()) { if (!silent && !auto) toast(VER_MSG, 3000); return false; }
-  if (!auto && !draft) { S.answeredHere = (S.answeredHere || []).filter((r) => r !== S.song).concat([S.song]); const t0 = openTopics(trayOf(S.song))[0]; if (t0) (S.answeredQ = S.answeredQ || {})[S.song] = { drop: 'The One', section: 'Section', intro: 'Intro', pickup: 'Pickup', tempo: 'Tempo', meter: 'Feel', restart: '1 moved', key: 'Key' }[t0] || ''; }  // ticked in the Analyze tray's answer list
+  if (!auto && !draft) { S.answeredHere = (S.answeredHere || []).filter((r) => r !== S.song).concat([S.song]); const t0 = openTopics(trayOf(S.song))[0]; if (t0) (S.answeredQ = S.answeredQ || {})[S.song] = { drop: 'Groove', section: 'Section', intro: 'Intro', pickup: 'Pickup', tempo: 'Tempo', meter: 'Feel', restart: '1 moved', key: 'Key' }[t0] || ''; }  // ticked in the Analyze tray's answer list
   const edit = Object.assign({}, S.edit);
   if (auto) { edit.grid_only = true; edit.snapshot = true; } if (draft) edit.draft = true;
   // the Intro is a warp marker too: pin its hit to its whole beat before the Drop (counted on the screen's grid)
@@ -64,13 +64,13 @@ async function saveSong(silent, auto, noReload, draft) {  // draft: a Learn step
   const rel = S.song;
   try { const sv = await api('/api/song/save', { rel, edit }); const z = auto ? ' ⌘Z undoes it.' : ''; if (noReload && draft) { if (S.song === rel) S.dirty = false; return true; } if (noReload) { const d0 = (S.lib || []).find((x) => x.rel === rel); if (d0) d0.locked = true; if (S.song === rel && S.info) { S.info.mark = S.info.mark || {}; S.info.mark.locked = true; S.dirty = false; } return true; }  // Confirm saves in the background: the next song may already be open
     if (auto) S.gridUndo = S.song; if (!auto && !draft && S.info) { S.info.mark = S.info.mark || {}; S.info.mark.locked = true; const d0 = (S.lib || []).find((x) => x.rel === S.song); if (d0) d0.locked = true; listChanged(); setTimeout(showLock, 0); }
-    if (sv && sv.refit) toast((edit.anchor ? 'Grid rebuilt from your One and the next part: ' : (edit.fit_intro ? 'Intro and The One now both on a 1: ' : 'Grid rebuilt to fit your Pickup and The One: ')) + sv.refit.replace(/ \[marks\]$/, '') + z, 7000); else if (auto) toast((edit.anchor ? 'Grid rebuilt from your One and Section.' : 'Grid rebuilt from your 1.1.1.') + z, 5000); else if (!silent) toast('Saved. Stems use the new warp.'); S.dirty = false; if (noReload) return true; await openSong(S.song, true); if (shift) { S.p0 -= shift; draw(); } refreshTray(); return true; }
+    if (sv && sv.refit) toast((edit.anchor ? 'Grid rebuilt from your Groove and the next part: ' : (edit.fit_intro ? 'Intro and the Groove now both on a 1: ' : 'Grid rebuilt to fit your Pickup and the Groove: ')) + sv.refit.replace(/ \[marks\]$/, '') + z, 7000); else if (auto) toast((edit.anchor ? 'Grid rebuilt from your Groove and Section.' : 'Grid rebuilt from your 1.1.1.') + z, 5000); else if (!silent) toast('Saved. Stems use the new warp.'); S.dirty = false; if (noReload) return true; await openSong(S.song, true); if (shift) { S.p0 -= shift; draw(); } refreshTray(); return true; }
   catch (x) { toast('Not saved: ' + x.message, 8000); return false; }
 }
 // what the unsaved edits change, in plain words (shown on hover over Save and in the Save confirm)
 function changeList() {
   const e = S.edit, o = (S.info && S.info.mark) || {}, out = [], sec = (t) => (t == null ? '–' : (+t).toFixed(2) + ' s');
-  if (e.drop !== undefined && Math.abs((e.drop || 0) - (o.drop || 0)) > 0.005) out.push(`The One moved ${sec(o.drop)} → ${sec(e.drop)}`);
+  if (e.drop !== undefined && Math.abs((e.drop || 0) - (o.drop || 0)) > 0.005) out.push(`Groove moved ${sec(o.drop)} → ${sec(e.drop)}`);
   if (e.markers && S.info) { const a = (S.info.warp && S.info.warp.markers) || [], b = S.warp || [], key = (m) => m[1].toFixed(3);
     const at = new Set(a.map(key)), bt = new Set(b.map(key)), add = b.filter((m) => !at.has(key(m))).length, del = a.filter((m) => !bt.has(key(m))).length;
     const ab = new Map(a.map((m) => [key(m), m[0]])), mv = b.filter((m) => ab.has(key(m)) && Math.abs(ab.get(key(m)) - m[0]) > 0.0005).length;
@@ -216,7 +216,7 @@ addEventListener('keydown', (e) => {
   else if ((e.key === 'Delete' || e.key === 'Backspace') && S.sel === 'rg' && S.selRegion) { const g = [...((S.bandItems || {}).loops || []), ...((S.bandItems || {}).fills || [])].find((x) => x.id === S.selRegion); partUndo(); setRegion(S.selRegion, null); S.selRegion = null; S.selRange = null; S.sel = 'cursor'; unloopPlay(); draw(); updateHdr(); toast(`Removed ${g ? g.label : 'it'}`, 1200); }
   else if ((e.key === 'Delete' || e.key === 'Backspace') && (S.sel === 'fill' || S.sel === 'intro' || S.sel === 'pickup')) removeMarker(S.sel);
   else if ((e.key === 'Delete' || e.key === 'Backspace') && S.sel.startsWith('w')) {
-    const k = +S.sel.slice(1); if (S.warp.length <= 2 || S.warp[k][0] === 0) return toast('The One marker and the last two markers stay.');
+    const k = +S.sel.slice(1); if (S.warp.length <= 2 || S.warp[k][0] === 0) return toast('Groove marker and the last two markers stay.');
     S.warp = S.warp.filter((_, i) => i !== k); S.edit.markers = true; S.dirty = true; S.sel = 'drop'; draw();
   } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && isSet()) setSong();
 });

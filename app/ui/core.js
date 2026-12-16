@@ -153,15 +153,15 @@ function lastEdgeDrag(e) { const host = e.currentTarget, ps0 = partsNow().filter
 function partBodyDrag(e) { const el = e.target.closest('.pt'); if (!el || el.classList.contains('blank')) return; const i = +el.dataset.pi, host = e.currentTarget;
   let moved = false, over = null; const hl = (t) => { if (over) over.classList.remove('dropok'); over = t; if (over) over.classList.add('dropok'); };
   const under = (m) => { const b = document.elementsFromPoint(m.clientX, m.clientY).map((t) => t.closest && t.closest('#partsband .pt')).find(Boolean); return b && +b.dataset.pi !== i ? b : null; };
-  const mv = (m) => { if (!moved && Math.abs(m.clientX - e.clientX) < 6) return; if (!moved) { moved = true; host.setPointerCapture(e.pointerId); host.style.cursor = 'grabbing'; } hl(under(m)); };
-  const up = (m) => { host.removeEventListener('pointermove', mv); host.removeEventListener('pointerup', up); host.style.cursor = ''; if (!moved) return; S.ptDragAt = Date.now(); const t = under(m); hl(null);
+  const mv = (m) => { if (!moved && Math.abs(m.clientX - e.clientX) < 6) return; if (!moved) { moved = true; host.setPointerCapture(e.pointerId); host.style.cursor = 'grabbing'; } if (typeof rkDragHover === 'function' && rkDragHover(m)) return hl(null); hl(under(m)); };  // Andy 2026-12-16: or onto a Song rack pad
+  const up = (m) => { host.removeEventListener('pointermove', mv); host.removeEventListener('pointerup', up); host.style.cursor = ''; if (!moved) return; S.ptDragAt = Date.now(); if (typeof rkDropAt === 'function' && rkDropAt(m, partLabels(partsNow())[i])) return hl(null); const t = under(m); hl(null);
     if (!t) return; const j = +t.dataset.pi, ps = partsNow(), nm = ps[i].name, was = ps[j].name, copy = m.altKey; if (nm === was) return;
     partUndo(); if (setParts(ps.map((p, k) => (k === j ? { ...p, name: nm, by: 'andy' } : k === i && !copy ? { ...p, name: was, by: 'andy' } : p))) === false) return;
     S.sel = 'part'; S.selPart = j; S.cursor = ps[j].b; draw(); updateHdr();
     toast(copy ? `${nm} copied to ${fmtBeat(ps[j].b)}` : was ? `${nm} and ${was} swapped` : `${nm} moved to ${fmtBeat(ps[j].b)} (old spot left blank)`, 1800); };
   host.addEventListener('pointermove', mv); host.addEventListener('pointerup', up); }
 function nudgePart(i, d) { const ps = partsNow(), p = ps[i]; if (!p || !S.warp) return false; if (S.locked) return toast(VER_MSG, 3000), true;
-  if (Math.abs(p.b) < 0.01) return toast("The One's part moves with The One."), true;  const b = Math.round((p.b + d) * 1000) / 1000, lo = i > 0 ? ps[i - 1].b : -1e9, hi = i + 1 < ps.length ? ps[i + 1].b : Infinity;
+  if (Math.abs(p.b) < 0.01) return toast("Groove's part moves with the Groove."), true;  const b = Math.round((p.b + d) * 1000) / 1000, lo = i > 0 ? ps[i - 1].b : -1e9, hi = i + 1 < ps.length ? ps[i + 1].b : Infinity;
   if (b <= lo + 0.01 || b >= hi - 0.01) return toast(`${partLabels(ps)[i]} can't pass the next part.`, 1200), true;
   partUndo(); setParts(ps.map((q, j) => (j === i ? { ...q, b, by: 'andy' } : q))); S.cursor = b; if (S.playing) play(null, secAt(b)); draw(); updateHdr(); toast(`${partLabels(partsNow())[i]} now starts at ${fmtBeat(b)}`, 900); return true; }
 function onPartsDbl(e) { if (!S.warp || e.target.closest('.si[data-st]')) return; e.preventDefault(); if (S.locked) return toast(VER_MSG, 3000);
@@ -190,12 +190,12 @@ function nameRow(b, x, y) { let el = $('#namerow'); if (!el) { el = document.cre
 // with the name it had there). Otherwise it works at the play line: renames a part starting there, else starts one there.
 // The question's guesses moved to the A / B keys (Andy 00:30; while a question is up, A no longer plays the loop1 pad).
 function selToPart(a, b, nm) {
-  /* Andy 08:35 Dec 15: highlight the intro and press ` : the highlight is the Intro, and where it ends is The One.
-     So a highlight ending after The One moves The One to its end (as 1 does), then the Intro fills the highlight. */
+  /* Andy 08:35 Dec 15: highlight the intro and press ` : the highlight is the Intro, and where it ends is the Groove.
+     So a highlight ending after the Groove moves the Groove to its end (as 1 does), then the Intro fills the highlight. */
   if (nm === 'Intro' && b > 0.01) { if (typeof tTake !== 'function') return; const ta = secAt(a), tb = secAt(b); partUndo(); tTake({ k: 'drop', t: tb });
     a = Math.round(beatAt(ta) * 2) / 2; b = 0; if (a > -0.01) return toast('Highlight from where the intro starts.'); }
   const ps0 = partsNow(), bl = barLen();
-  if (a < -0.01 && b > 0.01) return toast("A part can't cover The One: start the selection at The One or end it there.");
+  if (a < -0.01 && b > 0.01) return toast("A part can't cover the Groove: start the selection at the Groove or end it there.");
   const atEnd = ps0.filter((p) => p.b <= b + 0.01).pop(), keep = ps0.filter((p) => (p.b < a - 0.01 && nm !== 'Intro') || p.b > b + 0.01 || Math.abs(p.b) < 0.01 && Math.abs(a) > 0.01 && Math.abs(b) > 0.01);  // the Intro is first: parts before it go
   const out = keep.filter((p) => Math.abs(p.b - a) > 0.01 && Math.abs(p.b - b) > 0.01).concat([{ b: a, name: nm, by: 'andy' }]);
   const endP = ps0.find((p) => Math.abs(p.b - b) < 0.01);
@@ -215,7 +215,7 @@ addEventListener('keydown', (e) => {
   // Andy 00:42: a number always works at the PLAY LINE (a part starting there is renamed, else a new part starts there).
   // Clicking a part parks the line on its start, so click + number still renames it; while playing it's where you are now.
   const at = S.playing && S.playBeat != null ? Math.round(S.playBeat) : S.cursor; if (at == null) return toast('Set the play line or select bars first.');
-  const b = S.playing ? at : snapGrid(at), ps = partsNow().filter((p) => nm !== 'Intro' || p.name !== 'Intro' || Math.abs(p.b - b) < 0.01), k = ps.findIndex((p) => Math.abs(p.b - b) < 0.01); partUndo();  // ` moves the one Intro to the line, like 1 moves The One
+  const b = S.playing ? at : snapGrid(at), ps = partsNow().filter((p) => nm !== 'Intro' || p.name !== 'Intro' || Math.abs(p.b - b) < 0.01), k = ps.findIndex((p) => Math.abs(p.b - b) < 0.01); partUndo();  // ` moves the one Intro to the line, like 1 moves the Groove
   if (setParts(k >= 0 ? ps.map((p, j) => (j === k ? { ...p, name: nm, by: 'andy' } : p)) : ps.concat([{ b, name: nm, by: 'andy' }])) === false) return;
   const i = partsNow().findIndex((p) => Math.abs(p.b - b) < 0.01); S.sel = 'part'; S.selPart = i; draw(); updateHdr();
   toast(k >= 0 ? `${partLabels(partsNow())[i]}` : `${nm} starts at ${fmtBeat(b)}`, 1200);
@@ -233,7 +233,7 @@ addEventListener('keydown', (e) => {
 // Andy 2026-12-14 00:43 local: click a part, loop or fill in the bands, then Delete (or right-click > Remove) takes it out.
 function removePicked() { if (!S.warp) return false; if (S.locked) { toast(VER_MSG, 3000); return true; }
   if (S.sel === 'part' && S.selPart != null) { const ps = partsNow(), p = ps[S.selPart]; if (!p) return false;
-    if (Math.abs(p.b) < 0.01 && !p.name) { toast("The One's part can't be joined away: name it with ` or 2-8, or move The One."); return true; }  // Andy 00:48: it can be blanked, though
+    if (Math.abs(p.b) < 0.01 && !p.name) { toast("Groove's part can't be joined away: name it with ` or 2-8, or move the Groove."); return true; }  // Andy 00:48: it can be blanked, though
     const lab = partLabels(ps)[S.selPart]; partUndo();
     if (p.name) { setParts(ps.map((q, j) => (j === S.selPart ? { ...q, name: '', by: 'andy' } : q))); draw(); updateHdr(); toast(`Removed ${lab}: \` or 2-8 names the gap, Delete joins it`, 3000); return true; }  // Andy 00:44: a removed part leaves a blank space
     setParts(ps.filter((_, j) => j !== S.selPart)); S.selPart = null; S.sel = 'cursor'; draw(); updateHdr(); toast('Blank space joined to the part before', 1500); return true; }
@@ -247,7 +247,7 @@ function onBandMenu(e) { e.preventDefault(); if (!S.info || !S.warp) return; con
   if (isLoop) { const k = partAt(b); if (k >= 0) { const end = k + 1 < ps.length ? ps[k + 1].b : beatAt(S.full.dur), len = (end - ps[k].b) / bl, bars = len >= 8 ? 8 : len >= 4 ? 4 : Math.max(1, Math.round(len)), st = S.clip || 'ful';
       items.push([`Add a ${st} loop on ${labs[k]} (${bars} bar${bars === 1 ? '' : 's'})`, () => { const ls = loopsNow().concat([{ b: ps[k].b, bars, stem: st, part: labs[k], by: 'andy' }]); if (setLoops(ls, ls.length - 1) === false) return; draw(); updateHdr(); }]); } }
   else { const k = partAfter(b); if (k > 0) { const a1 = ps[k].b, a0 = a1 - bl; items.push([`Add a fill into ${labs[k]} (last bar before it)`, () => { S.selRegion = setRegion('fnew', a0, a1); S.sel = 'rg'; draw(); updateHdr(); }]); } }
-  if (!items.length) items.push([isLoop ? 'Set The One and parts first' : 'No part after this point', () => {}]);
+  if (!items.length) items.push([isLoop ? 'Set Groove and parts first' : 'No part after this point', () => {}]);
   showCtx(items, e); }
 function toggleStemStart(t, lab) { if (isLocked()) return toast(VER_MSG, 3000); const ps = partsNow(), labs = partLabels(ps), i = labs.indexOf(lab); if (i < 0) return;
   const on = Math.abs(clipStart(t) - ps[i].b) < 0.01,  /* the page's pointer undo already records this click */ fr = Object.assign({}, M().from || {}), st = Object.assign({}, M().starts || {});
@@ -259,7 +259,7 @@ function setParts(ps) { ps = ps.slice().sort((a, b) => a.b - b.b);
   ps = ps.reduce((o, p) => { const q = o[o.length - 1]; if (q && Math.abs(q.b - p.b) < 0.01) { if (!!p.name >= !!q.name) o[o.length - 1] = p; } else o.push(p); return o; }, []);  // Dec 15: one part per beat (a blank left on a named start stacked up), named wins
   if (ps.some((p, i) => p.name === 'Intro' && i > 0)) { toast('The Intro is always the first part.', 2200); S.partNo = true; setTimeout(() => { S.partNo = false; }, 0); if (S.undo && S.undo.length) S.undo.pop(); return false; }  // Andy 2026-12-14 00:34 local
   S.edit.parts = ps; delete S.edit.parts_follow; S.dirty = true; syncIntro(ps);
-  const nx = ps.find((p) => p.b > 0); if (nx && S.warp) { const cur = M().section; if (!cur || Math.abs(+cur[0] - nx.b) > 0.01) S.edit.section = [nx.b, secAt(nx.b)]; }  // the part after The One pins the grid (old Section)
+  const nx = ps.find((p) => p.b > 0); if (nx && S.warp) { const cur = M().section; if (!cur || Math.abs(+cur[0] - nx.b) > 0.01) S.edit.section = [nx.b, secAt(nx.b)]; }  // the part after the Groove pins the grid (old Section)
   draw(); updateHdr(); }
 const COLORS = { ful: '#0a0a0a', drm: '#ff2b2b', ton: '#ffd500', vox: '#22e05a', fill: '#ff2b2b' }; // vox green (Andy 2026-12-11)
 const TXTC = { ful: '#6aa6ff', drm: '#ff8080' }; // text tints of the stem colours, 4.5:1 on the dark greys (Impeccable check 2026-12-12)

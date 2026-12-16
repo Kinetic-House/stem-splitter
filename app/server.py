@@ -198,6 +198,31 @@ class H(BaseHTTPRequestHandler):
                 self._json({"ok": True})
             elif u.path == "/api/job/stop":
                 self._json(E.stop_job())
+            elif u.path == "/api/rack":  # Song rack (Andy 2026-12-16 v21): the song's pads + the Default + export settings
+                import rack as RK
+                out_ = RK.rack_of(body["rel"]) if body.get("rel") else {"default": RK.default_rack()}
+                out_["export"] = RK.export_settings()
+                if body.get("rel"):
+                    out_["name"] = RK.rack_name(body["rel"])
+                self._json(out_)
+            elif u.path == "/api/rack/save":
+                import rack as RK
+                self._json(RK.save_rack(body.get("rel"), body.get("rack"), bool(body.get("default")), bool(body.get("reset"))))
+            elif u.path == "/api/rack/names":  # the export tray: what each song's rack will be called
+                import rack as RK
+                st_ = dict(RK.export_settings(), **(body.get("settings") or {}))
+                names_ = {}
+                for r_ in (body.get("rels") or [])[:60]:
+                    try:
+                        names_[r_] = RK.rack_name(r_, st_["rackName"])
+                    except Exception:  # noqa: BLE001
+                        names_[r_] = ""
+                self._json({"names": names_})
+            elif u.path == "/api/rack/export":  # racks are the app's only export now
+                import rack as RK
+                if E.JOB.get("running"):
+                    raise RuntimeError("Wait for the scan to finish first")
+                self._json(RK.export_racks(body.get("rels") or [], body.get("settings")))
             elif u.path == "/api/export":
                 import export
                 export.start_export(body.get("answers", {}), body.get("rels"))  # refuses without songs (the guard)

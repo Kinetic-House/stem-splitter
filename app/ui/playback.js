@@ -146,7 +146,7 @@ function miniPk(R) { if (R._pk || !R.pk) return R._pk; const b = atob(R.pk), a =
 const secTime = (v) => (Array.isArray(v) ? (v[1] != null ? +v[1] : null) : v != null ? +v : null);
 function miniMarks(R) {
   const m = miniM(R), mk = R.mark || {}, out = [], sec = (b) => pvSec(m, +b);
-  if (m.length >= 2) out.push(['drop', 'The One', LABC.drop, sec(0)]); else if (mk.drop != null) out.push(['drop', 'The One', LABC.drop, +mk.drop]); // no grid yet: the suggested The One, as the song view shows
+  if (m.length >= 2) out.push(['drop', 'Groove', LABC.drop, sec(0)]); else if (mk.drop != null) out.push(['drop', 'Groove', LABC.drop, +mk.drop]); // no grid yet: the suggested the Groove, as the song view shows
   // (Section dropped from view: the parts band shows where the next part starts) // at its time (beats move when a grid is rebuilt)
   if ((mk.restarts || []).length) out.push(['restart', 'Restart', '#ff6fb5', +mk.restarts[0]]);
   const pd = R.pred || {}, guess = (x) => x.concat([true]); // the app's own guesses: drawn dashed, as in the song view
@@ -248,7 +248,7 @@ addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey || e.target.matches('input,select,textarea')) return;
   if (!['ArrowUp', 'ArrowDown'].includes(e.key) && !(e.key === ' ' && S.pv)) return;  /* only ↑↓ (and stopping an old preview) belong to the list now */
   const inList = !!(document.activeElement && document.activeElement.closest && document.activeElement.closest('#tray .lbody'));  // UX audit Dec 15: focus in the song list = ↑ ↓ move in the list
-  if (wavePicked() && !S.libNav && !inList && !(S.pv && !S.pv.a.paused)) return;  // audit Dec 15: S.libNav = still stepping through the list (a song it loads can pre-pick The One, which used to swallow the next ↑ ↓)
+  if (wavePicked() && !S.libNav && !inList && !(S.pv && !S.pv.a.paused)) return;  // audit Dec 15: S.libNav = still stepping through the list (a song it loads can pre-pick the Groove, which used to swallow the next ↑ ↓)
   const rel = libRel(); if (!rel) { const f = e.key !== ' ' && typeof listRels === 'function' && listRels()[0]; if (f) { e.preventDefault(); setLibSel(f); } return; }  // UX audit Dec 15: ↑ ↓ with nothing picked picks the first song
   if (e.key === ' ' && S.pv && !S.pv.a.paused) { e.preventDefault(); e.stopImmediatePropagation(); pvStop(); return; }  /* Andy 07:37 Dec 15: no playing from the library; Space plays the open song */
   if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !(S.pv && !S.pv.a.paused)) { const r = listRels(), i = r.indexOf(rel), n = r[i < 0 ? 0 : i + (e.key === 'ArrowDown' ? 1 : -1)]; e.preventDefault(); e.stopImmediatePropagation(); if (n) { S.libNav = true; setLibSel(n); libLoad(n, 250); } return; }
