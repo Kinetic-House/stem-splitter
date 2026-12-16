@@ -56,7 +56,6 @@ function shellInit() {
   bp.addEventListener('dragleave', (e) => { const z = e.target.closest && e.target.closest('#xbatch'); if (z && !z.contains(e.relatedTarget)) z.classList.remove('over'); });
   bp.addEventListener('drop', batchDrop);
   batchLoad(); addEventListener('focus', batchLoad);
-  bp.addEventListener('change', (e) => { if (e.target.id === 'xall') { S.batchAll = e.target.checked; localStorage.setItem('stemapp.batchAll', S.batchAll ? '1' : '0'); shellRender(true); } });
   bp.addEventListener('dblclick', (e) => { const r = e.target.closest('[data-brel]'); if (r) openInLearn(r.dataset.brel); });
   wrapHooks();
   setTab(S.tab, true);
@@ -264,10 +263,10 @@ function exportHtml() {
   batchNames(); const b = batchView(), conf = exportRels().length, done = counts().ex;
   const ST = { ready: ['ready', 'ok'], unchecked: ['not checked', 'need'], exported: ['exported', 'mut'] };
   const rows = b.map((x) => `<div class="xbrow ${S.ubarRel === x.rel ? 'cur' : ''}" data-brel="${esc(x.rel)}" title="Click to listen · double-click: open in Learn"><span class="nm">${esc(shortName(x.rel))}</span><span class="${ST[x.st][1]}">${ST[x.st][0]}</span><span class="fn">${x.st === 'unchecked' && !S.batchAll ? '–' : esc(nameOf(x.rel) || '…')}</span><button class="xbx" data-xrm="${esc(x.rel)}" aria-label="Take out of the batch" title="Take out of the batch">✕</button></div>`).join('');
-  const left = `<div class="ch"><span>Batch · ${b.length} song${b.length === 1 ? '' : 's'}</span><label class="xall"><input type="checkbox" id="xall" ${S.batchAll ? 'checked' : ''}> Export unchecked too</label></div>
+  const left = `<div class="ch"><span>Batch · ${b.length} song${b.length === 1 ? '' : 's'}</span></div>
     ${b.length ? `<div class="xbrow xbh"><span>Song</span><span>Status</span><span>Files will be named</span><span></span></div>${rows}` : ''}
     <div id="xbatch" class="${b.length ? 'more' : 'empty'}">${b.length ? 'Drag more songs here' : `<b>Drag songs here from the list</b><span>${conf ? `${conf} confirmed, not exported yet · <button class="tlink" data-sh="addall">Add all ${conf}</button>` : 'Every confirmed song here is exported'}${done ? ` · ${done} already exported` : ''}</span>`}</div>
-    <div class="xlinks">${b.length ? '<button class="tlink" data-sh="clear">Empty the batch</button>' : ''}${toolCounts().clear && !(S.job && S.job.running) ? `<button class="tlink" data-sh="cleardone" title="Take finished, unflagged songs off the run list (files aren't touched)">Clear done songs from the list (${toolCounts().clear})</button>` : ''}${done ? '<button class="tlink" data-sh="undoexp" title="Put the last export\'s file names back: stems, .asd and (ful)">Undo the last export\'s names</button>' : ''}</div>`;
+    <div class="xlinks">${b.length ? '<button class="tlink" data-sh="clear">Empty the batch</button>' : ''}${done ? '<button class="tlink" data-sh="undoexp" title="Put the last export\'s file names back: stems, .asd and (ful)">Undo the last export\'s names</button>' : ''}</div>`;
   return `<div class="cols2"><div class="col xleft">${left}</div><div class="col xright"><div class="ch"><span>Export settings</span></div><div class="procslot"></div></div></div>`;
 }
 // ---------- Learn: scores (Scores ▸ swaps the waveform for the scoreboard) ----------
@@ -295,7 +294,6 @@ async function shAct(k) {
   if (k === 'addall') { S.batch = S.batch.concat(exportRels().filter((r) => !S.batch.includes(r))); saveBatch(); S.namesKey = null; return shellRender(true); }
   if (k === 'clear') { if (!confirm(`Take all ${S.batch.length} songs out of the batch? (Songs don't change.)`)) return; S.batch = []; saveBatch(); return shellRender(true); }
   if (k === 'rescan') return rescanDrive();
-  if (k === 'cleardone') return clearDone();
   if (k === 'pick') { toast('Pick the folder in the Mac window…', 4000);
     try { const r = await api('/api/home/pick', {}); if (r.cancelled) return toast('No change.', 1200); S.watch = r; S.watchKey = null; toast(`Watching ${r.home ? r.home.split('/').pop() : 'the whole library'}: new songs are scanned by themselves.`, 4000); return openFolder(r.home || ''); }
     catch (x) { return toast(x.message, 5000); } }

@@ -190,7 +190,7 @@ function renderTray() {
   const cols = colsFor(cw);
   const lsq = SEARCH.querySelector('input'), lsFocus = document.activeElement === lsq, lsSel = [lsq.selectionStart, lsq.selectionEnd];
   tray.innerHTML = `<div id="tbar" style="display:flex;align-items:center;gap:10px;padding:9px 12px;flex-wrap:nowrap;position:relative">
-    <span id="lsslot"></span><span class="mut" style="font-size:12px;white-space:nowrap" title="The whole folder is shown. Songs waiting on this step come first.">${O !== 'all' && PSTEP_NAME[O] ? (S.inStep.size ? `<span style="color:#ccc">${esc(PSTEP_NAME[O])} songs on top (${S.inStep.size})${S.lsort ? ` · <button class="ltab" id="lorderback" style="padding:0 4px" title="Put back the ${esc(PSTEP_NAME[O])} order (most useful on top)">${esc(PSTEP_NAME[O])} order</button>` : ''}</span>` : `<span>No ${esc(PSTEP_NAME[O])} songs here</span>`) : F === 'fix' ? 'Songs Fix similar would change on top' : ''}</span>${S.qs && S.qs.busy && S.qs.busy.running ? `<span class="mut" style="font-size:12px">${esc(S.qs.busy.step || 'Working')}${S.qs.busy.total ? ` (${S.qs.busy.done}/${S.qs.busy.total})` : ''}…</span>` : ''}
+    <span id="lsslot"></span><span class="mut" style="font-size:12px;white-space:nowrap">${""/* Andy 00:23 Dec 16: no "Learn songs on top (N)" / "No Export songs here" notes; only the put-back-order button */}${O !== 'all' && PSTEP_NAME[O] && S.inStep.size && S.lsort ? `<button class="ltab" id="lorderback" style="padding:0 4px" title="Put back the ${esc(PSTEP_NAME[O])} order (most useful on top)">${esc(PSTEP_NAME[O])} order</button>` : F === 'fix' ? 'Songs Fix similar would change on top' : ''}</span>${S.qs && S.qs.busy && S.qs.busy.running ? `<span class="mut" style="font-size:12px">${esc(S.qs.busy.step || 'Working')}${S.qs.busy.total ? ` (${S.qs.busy.done}/${S.qs.busy.total})` : ''}…</span>` : ''}
     <span id="libsize">${libSize()}</span><div style="flex:1"></div>
     ${nTicked ? `<span class="mut" style="font-size:12px">${nTicked} picked · <button class="ltab" id="untick" style="padding:0 4px" title="Unpick all (Esc)">clear</button></span>` : ''}
     
@@ -270,16 +270,12 @@ async function replaceSaved() { if (!confirm("Redo these songs with today's find
 const inFolder = (x) => x.rel.startsWith(S.folder ? S.folder.replace(/\/?$/, '/') : '');
 function toolCounts() { const tr = S.tray || [];
   return { run: !!(S.job && S.job.running), old: tr.filter((x) => x.saved_off && !x.reviewed && inFolder(x)).length, fin: tr.filter((x) => x.st === 'done' && inFolder(x)).length,
-    unsorted: tr.filter((x) => x.st === 'done' && !x.reviewed && !x.pile && inFolder(x)).length, clear: tr.filter((x) => x.st === 'done' && !unsure(x) && !x.auto && inFolder(x)).length }; }
+    unsorted: tr.filter((x) => x.st === 'done' && !x.reviewed && !x.pile && inFolder(x)).length }; }
 async function checkKeys() { if (!confirm('Check keys of this folder\'s finished songs? ~5 s a song; names change only at Export.')) return;
   try { const rels = (S.tray || []).filter((x) => x.st === 'done' && inFolder(x)).map((x) => x.rel); if (!rels.length) return toast('No finished songs in this folder.');
     const r = await api('/api/keycheck', { rels });  /* audit Dec 15: only the open folder (it ran every finished song on the drive) */ toast(`Checking ${r.songs} keys. Unsure ones get ⚑.`, 5000); refreshTray(); } catch (x) { toast(x.message); } }
 async function sortPiles() { const n = toolCounts().unsorted; if (!confirm(`Sort ${n} songs finished before the piles into Easy / Check / Hard? Warps and markers don't change.`)) return;
   try { const r = await api('/api/judge-piles', S.folder ? { prefix: S.folder.replace(/\/?$/, '/') } : {}); toast(`Sorting ${r.n} songs.`, 4000); refreshTray(); } catch (x) { toast(x.message); } }
-async function clearDone() { const rels = (S.tray || []).filter((x) => x.st === 'done' && !unsure(x) && !x.auto && inFolder(x)).map((x) => x.rel);  /* audit Dec 15: this folder only */
-  if (!rels.length) return toast('No finished, unflagged songs to clear.');
-  if (!confirm(`Clear ${rels.length} finished song${rels.length === 1 ? '' : 's'} with no flags from the run list?\n\nFlagged and waiting songs stay. Files aren't touched.`)) return;
-  const r = await api('/api/tray/remove', { rels }); S.tray = r.tray; listChanged(); renderTray(); }
 document.addEventListener('input', (e) => { const k = e.target.dataset.lv; if (!k) return; S[k] = +e.target.value; localStorage.setItem('stemapp.' + k, S[k]);
   if (k === 'pvVol' && S.pv && S.pv.a.volume > 0) S.pv.a.volume = pvLevel(); });
 tray.addEventListener('change', (e) => {

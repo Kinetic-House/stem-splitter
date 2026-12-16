@@ -63,6 +63,7 @@ async function procClick(e) {
   if (e.target.closest('.tuning')) { await tuneClick(e); if (typeof trainPanel === 'function') trainPanel(); return procRender(true); }
   const lh = e.target.closest('[data-lhist]'); if (lh) { S.lhist = lh.dataset.lhist === '1'; if (S.lhist && !S.tuning && typeof loadTuning === 'function') loadTuning(); return procRender(true); }
   if (e.target.closest('#lnnow')) { await learnerClick(e); return procRender(true); }
+  const xa = e.target.closest('[data-xall]'); if (xa) { S.batchAll = xa.dataset.xall === '1'; localStorage.setItem('stemapp.batchAll', S.batchAll ? '1' : '0'); procRender(true); return shellRender(true); }
   const xs = e.target.closest('[data-xp][data-v]'); if (xs) return xpSet(xs.dataset.xp, xs.dataset.v);
   if (e.target.closest('#xpexport')) return xpExport();
 }
@@ -104,7 +105,7 @@ function procExport() {
     : S.xpPrev.length ? S.xpPrev.slice(0, 3).map((e) => `<div class="xname" title="${esc(e.from)}">${esc(String(e.to).split('/').pop())}</div>`).join('') : '<div class="trsub">These songs already have their final names.</div>';
   const lab = (o, v) => ((o.find((x) => String(x[0]) === String(v)) || [])[1] || v);
   const fold = (k, title, sum, inner) => `<details class="xfold" data-xf="${k}" ${(S.xpOpen || new Set()).has(k) ? 'open' : ''}><summary><b>${title}</b><span class="xsum">${sum}</span></summary><div class="xfb">${inner}</div></details>`;
-  const sumSongs = S.tab === 'export' ? `Live tags ${ans.live === 'yes' ? 'on' : 'off'}` : `${(g('settings.export.which') || 'all') === 'ticked' ? `Picked only (${nT})` : `All ${all} confirmed`} · Live tags ${ans.live === 'yes' ? 'on' : 'off'}`;
+  const sumSongs = S.tab === 'export' ? `Live tags ${ans.live === 'yes' ? 'on' : 'off'} · ${S.batchAll ? 'All songs' : 'Set songs only'}` : `${(g('settings.export.which') || 'all') === 'ticked' ? `Picked only (${nT})` : `All ${all} confirmed`} · Live tags ${ans.live === 'yes' ? 'on' : 'off'}`;
   const sumClips = `drm ${lab(DRM, A.drm || 'drop')} · ton/vox ${lab(VT, A.vt || 'first')} · Quantize ${g('settings.quant') || 'Global'}`;
   const sumLv = ['drm', 'ton', 'vox'].map((t) => `${t} ${st[t] ?? (t === 'drm' ? -20 : -40)}`).join(' · ') + ' dB';
   const sumLf = `Loop ${(g('settings.loopOn') || 'On') === 'On' ? 'on' : 'off'} · Cut fills ${ans.cut === 'yes' ? 'on' : 'off'}`;
@@ -112,7 +113,8 @@ function procExport() {
   // Andy 16:05 Dec 15 (layout grill Q10): settings fold into one-line groups so the Export button never hides them
   return `<div class="xp">
     ${fold('songs', 'Songs', sumSongs, `
-    <div class="xrow"><span>Which</span>${seg('settings.export.which', [['all', `All ${all} confirmed`], ['ticked', `Picked only (${nT})`]], g('settings.export.which') || 'all')}</div>
+    ${S.tab === 'export' ? `<div class="xrow"><span title="Songs in the batch that aren't Set yet export too when this is All">Which songs export</span><span class="pseg" role="group">${[['1', 'All'], ['0', 'Set only']].map(([v, l]) => `<button class="${(S.batchAll ? '1' : '0') === v ? 'on' : ''}" data-xall="${v}" aria-pressed="${(S.batchAll ? '1' : '0') === v}">${l}</button>`).join('')}</span></div>` /* Andy 00:25 Dec 16: was the "Export unchecked too" tick box above the batch */
+      : `<div class="xrow"><span>Which</span>${seg('settings.export.which', [['all', `All ${all} confirmed`], ['ticked', `Picked only (${nT})`]], g('settings.export.which') || 'all')}</div>`}
     <div class="xrow"><span title="Close Live first. Tags (Key, stem type) go on after the rename.">Live browser tags</span>${seg('settings.export.live', [['yes', 'On'], ['no', 'Off']], ans.live)}</div>
     `)}
     ${fold('clips', 'Clips', sumClips, `
