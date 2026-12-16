@@ -251,10 +251,10 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
       ok('T4 the lightbulb on Tests opens the TOP song of the Tests list in Learn', s.tab === 'learn' && s.song === T.rels[0], s);
       { // Andy 20:44: moving the Groove rebuilds the grid in the background: saved, no reload, nothing left unsaved
         const g = await p.evaluate(() => { window.__full = S.full; const t = +(dropTime() + 2 * barLen() * 60 / tempoNow()).toFixed(3); move111(t); return { t, busyAfterMove: !!S.autoT }; });
-        await wait(600); const mid = await p.evaluate(() => document.body.classList.contains('gridbusy') || S.autoBusy);
+        await wait(600); const mid = await p.evaluate(() => { const o = document.querySelector('#saveov'); return { busy: S.autoBusy, cover: !!o && /Rebuilding the grid/.test(o.textContent), bg: o && getComputedStyle(o).backgroundColor }; });
         for (let i = 0; i < 30 && await p.evaluate(() => S.autoBusy || !!S.autoT); i++) await wait(300);
-        const v = await p.evaluate(() => ({ dirty: S.dirty, drop: (S.info.mark || {}).drop, sameAudio: S.full === window.__full, undo: S.gridUndo === S.song, moved: S.grooveMoved }));
-        ok('V1 moving the Groove rebuilds the grid in the background (saved, no reload, ⌘Z ready)', g.busyAfterMove && !v.dirty && Math.abs(v.drop - g.t) < 0.06 && v.sameAudio && v.undo, { g, mid, v }); }
+        const v = await p.evaluate(() => ({ dirty: S.dirty, drop: (S.info.mark || {}).drop, sameAudio: S.full === window.__full, undo: S.gridUndo === S.song, moved: S.grooveMoved, cover: !!document.querySelector('#saveov') }));
+        ok('V1 moving the Groove rebuilds the grid in the background (saved, no reload, ⌘Z ready)', g.busyAfterMove && !v.dirty && Math.abs(v.drop - g.t) < 0.06 && v.sameAudio && v.undo && (!mid.busy || mid.cover) && !v.cover, { g, mid, v }); }
       const was = s.song; for (let i = 0; i < 40 && (await st()).song === was; i++) { await p.keyboard.press('Enter'); await wait(900); }
       await wait(6000);
       const T2 = await p.evaluate(() => { const r = testRun(null) || (S.tests.runs || [])[0]; return { done: r.done.length, panel: S.panel, txt: (document.querySelector('#rptop .trh') || {}).textContent || '' }; });

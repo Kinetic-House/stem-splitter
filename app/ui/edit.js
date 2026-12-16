@@ -22,6 +22,8 @@ async function gridRebuild() {
   S.autoT = null; if (S.autoBusy) { S.autoAgain = true; return; }
   const rel = S.song, gen = S.autoGen, drop = S.edit.drop; if (!rel) return;
   S.autoBusy = true; document.body.classList.add('gridbusy');
+  // Andy 20:50 Dec 16: any wait shows a black cover over the waveform (only past 150 ms, so a quick rebuild doesn't flash)
+  const GL = 'Rebuilding the grid from your Groove…', cov = setTimeout(() => { SAVING.push(GL); savingSet(); }, 150);
   try {
     if (!(await saveSong(true, true, true, true)) || S.song !== rel) return;
     const info = await api('/api/song?fast=1&rel=' + encodeURIComponent(rel)); if (S.song !== rel) return;
@@ -31,7 +33,7 @@ async function gridRebuild() {
     S.info.mark = info.mark; S.info.warp = info.warp; if (info.warp && info.warp.markers) S.warp = info.warp.markers.map((m) => [m[0], m[1]]);
     buildTrack(); draw(); updateHdr();
   } catch (x) { toast('Grid not rebuilt: ' + x.message, 5000); }
-  finally { S.autoBusy = false; document.body.classList.remove('gridbusy'); if (S.autoAgain) { S.autoAgain = false; gridRebuild(); } }
+  finally { clearTimeout(cov); const k = SAVING.lastIndexOf(GL); if (k >= 0) { SAVING.splice(k, 1); savingSet(); } S.autoBusy = false; document.body.classList.remove('gridbusy'); if (S.autoAgain) { S.autoAgain = false; gridRebuild(); } }
 }
 // Learn's Next after the Groove waits for a rebuild that is due or running, so the next question has the new grid
 async function gridSettled() { if (S.autoT) { clearTimeout(S.autoT); await gridRebuild(); } for (let i = 0; i < 100 && (S.autoBusy || S.autoT); i++) await new Promise((r) => setTimeout(r, 100)); }

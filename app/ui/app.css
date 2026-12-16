@@ -881,3 +881,4 @@ body.shell #tleft #crumbs{display:none}
 
 /* Andy 20:44 Dec 16: the grid is being rebuilt from a moved Groove (background, nothing else waits) */
 body.gridbusy #cv{cursor:progress}
+body.gridbusy #saveov{background:rgba(0,0,0,.88)}  /* Andy 20:50 Dec 16: black while the grid rebuilds */
