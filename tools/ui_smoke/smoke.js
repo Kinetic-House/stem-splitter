@@ -189,6 +189,20 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
     const g = cv.getContext('2d'), fr = g.fillRect.bind(g), rr = g.roundRect.bind(g); let got = null; g.roundRect = (x, y, w, h, r) => { if (h === 14) got = [x, w]; return rr(x, y, w, h, r); }; draw(); g.roundRect = rr;
     return { L, got }; });
   ok('L1 the play-from readout stays left of the question box', !rd.skip && rd.got && rd.got[0] + rd.got[1] <= rd.L, rd);
+  const ln = await p.evaluate(async () => { const bx = document.querySelector('#wavewrap>#rlhint.bubble'), cv = document.querySelector('#cv'); if (!bx || !cv) return { skip: 1 };
+    stop(); const L = bx.offsetLeft - cv.offsetLeft, W = cv.clientWidth; S.cursor = S.p0 + S.span * ((L + 80) / W); draw(); await new Promise((r) => setTimeout(r, 100));
+    return { L: bx.offsetLeft - cv.offsetLeft, x: beatToX(S.cursor, W) }; });
+  ok('L2 the play-from line stays left of the question box', !ln.skip && ln.x < ln.L, ln);
+  // ---- M. While something saves, the waveform greys out and says what (Andy 2026-12-16 06:33)
+  const so = await p.evaluate(async () => { const go = withSaving('Saving this step…', () => new Promise((r) => setTimeout(r, 500))); await new Promise((r) => setTimeout(r, 100));
+    const o = document.getElementById('saveov'), mid = o && { txt: o.textContent, pe: getComputedStyle(o).pointerEvents, cover: o.offsetWidth === document.getElementById('wavewrap').offsetWidth };
+    await go; return { mid, gone: !document.getElementById('saveov'), wrapped: /withSaving/.test(String(saveSong)) }; });
+  ok('M1 saving greys the waveform with what is saving, then clears', so.mid && so.mid.txt === 'Saving this step…' && so.mid.pe !== 'none' && so.mid.cover && so.gone && so.wrapped, so);
+  // ---- O. The Intro can start ON the Groove (Andy 2026-12-16 06:34)
+  const io = await p.evaluate(() => { if (!S.warp || typeof tTake !== 'function') return { skip: 1 }; const keep = JSON.stringify(S.edit.parts || null), ki = [S.edit.intro, S.edit.intro_time];
+    tTake({ k: 'intro', t: secAt(0), exact: true }); const r = { ib: introBeat(), part: partsNow().find((p) => Math.abs(p.b) < 0.01), intro: S.edit.intro, t: S.edit.intro_time, g: secAt(0) };
+    S.edit.parts = JSON.parse(keep); S.edit.intro = ki[0]; S.edit.intro_time = ki[1]; if (S.edit.parts == null) delete S.edit.parts; return r; });
+  ok('O1 the Intro can be set on the Groove', !io.skip && io.ib != null && Math.abs(io.ib) < 0.01 && io.part && io.part.name === 'Intro' && io.intro === 'downbeat', io);
   ok('G3 no page errors', errs.length === 0, errs.slice(0, 5));
   await b.close();
   const bad = results.filter((r) => !r[1]).length;

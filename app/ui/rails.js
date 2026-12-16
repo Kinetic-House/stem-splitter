@@ -73,7 +73,14 @@ function rlSpotOf(q) { const bl = barLen();
   return { at: 0, a: -2 * bl, b: 2 * bl }; }
 function rlLoop() { const q = rlQ(); if (!railsOn() || RL.play || !q || !S.full || !S.info) return; const s = rlSpotOf(q), dur = S.full.ab ? S.full.ab.duration : 1e9;
   const a = Math.max(0, secAt(s.a)), b = Math.min(dur, secAt(s.b)); if (!(b > a + 0.2)) return;
-  zoomTo(s.a - barLen(), s.b - s.a + 2 * barLen()); S.cursor = s.at; RL.sig = rlSig(); play(null, a, [a, b]); }
+  zoomTo(s.a - barLen(), (s.b - s.a + 2 * barLen()) / rlRoom()); S.cursor = s.at; RL.sig = rlSig(); play(null, a, [a, b]); }
+// Andy 06:28-06:30 Dec 16: in Learn the play-from line always sits left of the question box. rlRoom = the share of the
+// waveform left of the box (the loop fits there); rlKeepLeft scrolls the view when the line lands under the box.
+function rlBox() { const bx = $('#wavewrap>#rlhint.bubble'), cv = $('#cv'); if (!bx || !cv || !cv.clientWidth) return null; const L = bx.offsetLeft - cv.offsetLeft;
+  return L > cv.clientWidth / 2 ? { L, W: cv.clientWidth } : null; }  // a box on the left edge leaves the line alone
+function rlRoom() { const b = rlBox(); return b ? Math.max(0.3, (b.L - 40) / b.W) : 1; }
+function rlKeepLeft() { if (!railsOn() || S.playing || S.cursor == null || !S.span) return; const b = rlBox(); if (!b) return;
+  const x = beatToX(S.cursor, b.W); if (x <= b.L - 16 || RL.keeping) return; RL.keeping = true; try { S.p0 += ((x - (b.L - 40)) / b.W) * S.span; draw(); } finally { RL.keeping = false; } }  // once: draw's clamp at the song's end can undo it
 function rlSig() { const q = rlQ(); if (!q || !S.info) return null;
   if (q.k === 'one' || q.k === 'count' || q.k === 'key') return (+secAt(0)).toFixed(3);
   if (q.k === 'intro') return String(introBeat()) + '|' + partsNow().map((p) => p.b + p.name).join(',');
@@ -426,7 +433,7 @@ function railsInit() {
   onAfter('openSong', 'rails', 40, () => setTimeout(rlShowRow, 0));
   if (typeof tfPreview === 'function') onAfter('tfPreview', 'rails', 40, () => { if (railsOn() && rlQ() && rlQ().k === 'count') { rlLoop(); rlBar(); } });
   if (typeof tfTap === 'function') onAfter('tfTap', 'rails', 40, () => rlTapCheck());
-  onAfter('draw', 'rails', 40, () => { if (railsOn()) { rlWatch(); rlDrawTicks(); rlDrawStretch(); rlDrawFollow(); } });
+  onAfter('draw', 'rails', 40, () => { if (railsOn()) { rlKeepLeft(); rlWatch(); rlDrawTicks(); rlDrawStretch(); rlDrawFollow(); } });
   onAfter('stop', 'rails', 40, () => { if (RL.play && S.playBeat != null && S.full && S.playBeat >= beatAt(S.full.ab.duration) - 0.5) setTimeout(() => { if (RL.play) rlEndPlay(); }, 0); });  // the song ran out: the review starts
   S.railsBoard0 = null; if (typeof loadTuning === 'function' && S.folder) loadTuning().then(() => { S.railsBoard0 = rlBoard(); }).catch(() => {});
   rlBody();
