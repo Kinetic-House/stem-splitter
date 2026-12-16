@@ -173,7 +173,7 @@ function drawMini(cv) {
   const [t0, t1] = miniRange(R), X = (t) => ((t - t0) / (t1 - t0)) * W, hop = R.hop || 0.1, m = miniM(R), bar = miniBar(R), mid = H / 2 + 1 * dpr;
   cv._range = [t0, t1];
   for (const [id, , c, a, b, gs] of miniMarks(R)) if (b != null) { g.fillStyle = c + (gs ? '22' : '40'); g.fillRect(X(a), 0, Math.max(1, X(b) - X(a)), H);
-    if (gs) { g.strokeStyle = c; g.lineWidth = dpr; g.setLineDash([3 * dpr, 2 * dpr]); g.strokeRect(X(a) + .5, .5, Math.max(1, X(b) - X(a)) - 1, H - 1); g.setLineDash([]); } }
+    if (gs) { g.strokeStyle = c; g.lineWidth = dpr; g.setLineDash([3 * dpr, 3 * dpr]); g.strokeRect(X(a) + .5, .5, Math.max(1, X(b) - X(a)) - 1, H - 1); g.setLineDash([]); } }
   if (m.length >= 2) { const b0 = Math.ceil(pvBeat(m, t0) / bar) * bar, b1 = pvBeat(m, t1); if ((X(pvSec(m, b0 + bar)) - X(pvSec(m, b0))) > 3 * dpr) { g.fillStyle = '#ffffff1c'; for (let b = b0; b <= b1; b += bar) g.fillRect(Math.round(X(pvSec(m, b))), 0, 1, H); } }
   if (pk) { g.fillStyle = '#2f86ff'; const amp = (H / 2 - 1.5 * dpr); for (let x = 0; x < W; x++) { const a = Math.floor((t0 + (x / W) * (t1 - t0)) / hop), z = Math.max(a + 1, Math.floor((t0 + ((x + 1) / W) * (t1 - t0)) / hop)); let v = 0; for (let i = a; i < z && i < pk.length; i++) v = Math.max(v, pk[i]); const h = (v / 255) * amp; g.fillRect(x, mid - h, 1, Math.max(1, 2 * h)); } }
   for (const [id, , c, a, b] of miniMarks(R)) { if (b != null) continue; const x = Math.round(X(a)); g.fillStyle = c; g.fillRect(x - dpr, 0, 2 * dpr, H); g.fillRect(x - dpr, 0, 6 * dpr, 4 * dpr); g.strokeStyle = '#cfcfcf'; g.lineWidth = 1; g.strokeRect(x - dpr + 0.5, 0.5, 6 * dpr, 4 * dpr); }

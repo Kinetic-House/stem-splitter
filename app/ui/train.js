@@ -304,10 +304,10 @@ function tTake(f) { if (!f || isLocked()) return isLocked() && toast(VER_MSG, 30
 function trainDraw() {
   if (!tSong() || !S.info || !S.warp) return; const cv = $('#cv'); if (!cv) return; const g = cv.getContext('2d'), W = cv.clientWidth, H = cv.clientHeight;
   tGuessFlags().forEach((f) => { const on = S.tgCur && S.tgCur.k === f.k && Math.abs(S.tgCur.t - f.t) < 0.01; const x = Math.round(beatToX(beatAt(f.t), W)) + .5; if (x < 0 || x > W) return; const c = LABC[f.k] || '#fff';
-    g.save(); g.strokeStyle = c; g.lineWidth = on ? 3 : 2; g.setLineDash([5, 4]); g.beginPath(); g.moveTo(x, 24); g.lineTo(x, H); g.stroke(); g.setLineDash([]);
-    g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(x + 2, 26, 64, 14); g.strokeStyle = c; g.setLineDash([2, 2]); g.strokeRect(x + 2.5, 26.5, 63, 13); g.setLineDash([]); g.fillStyle = '#fff'; g.font = '10px sans-serif'; g.fillText(`app ${{ drop: 'Groove', intro: 'Intro', pickup: 'Pickup' }[f.k]}`, x + 5, 37); g.restore(); });
+    g.save(); g.strokeStyle = c; g.lineWidth = on ? 3 : 2; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(x, 24); g.lineTo(x, H); g.stroke(); g.setLineDash([]);
+    g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(x + 2, 26, 64, 14); g.strokeStyle = c; g.setLineDash([3, 3]); g.strokeRect(x + 2.5, 26.5, 63, 13); g.setLineDash([]); g.fillStyle = '#fff'; g.font = '10px sans-serif'; g.fillText(`app ${{ drop: 'Groove', intro: 'Intro', pickup: 'Pickup' }[f.k]}`, x + 5, 37); g.restore(); });
   if (!S.tguessHide && S.tg && S.tg.marks && S.tg.marks.parts) for (const p of S.tg.marks.parts) { const b = p.b != null ? +p.b : beatAt(+p.t); if (partsNow().some((q) => Math.abs(q.b - b) < 0.3)) continue; const x = Math.round(beatToX(b, W)) + .5;
-    g.save(); g.strokeStyle = '#e6e6e6'; g.setLineDash([5, 4]); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); g.setLineDash([]); g.fillStyle = '#e6e6e6'; g.font = '10px sans-serif'; g.fillText('app: ' + (p.name || 'part'), x + 3, 12); g.restore(); }
+    g.save(); g.strokeStyle = '#e6e6e6'; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); g.setLineDash([]); g.fillStyle = '#e6e6e6'; g.font = '10px sans-serif'; g.fillText('app: ' + (p.name || 'part'), x + 3, 12); g.restore(); }
   if (S.tLine) { const x = Math.round(beatToX(S.tLine.to, W)) + .5; g.save(); g.strokeStyle = '#111'; g.lineWidth = 2; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); g.setLineDash([]); g.fillStyle = 'rgba(0,0,0,.7)'; g.fillRect(x + 3, 26, 120, 14); g.fillStyle = '#fff'; g.font = '10px sans-serif'; const d = S.tLine.to - S.tLine.from; g.fillText(`line up the 1: ${d > 0 ? '+' : ''}${d} beat${Math.abs(d) === 1 ? '' : 's'}`, x + 6, 37); g.restore(); }
   renderDrums();
 }

@@ -275,7 +275,7 @@ function rlStraight() { if (isLocked()) return; const f = rlStraightFit(); if (!
 const rlManyFlags = () => S.warp && S.info && S.warp.length > 0.5 * ((S.info.beats || []).length / barLen());
 const rlIsLive = () => typeof tfCur === 'function' && !!tfCur().live;
 function rlDrawFollow() { const f = RL.follow; if (!f || f.rel !== S.song || !S.warp) return; const cv = $('#cv'); if (!cv) return; const g = cv.getContext('2d'), Wd = cv.clientWidth, H = cv.clientHeight, bl = barLen();
-  const b0 = Math.floor(((S.p0 || 0) - 16) / bl) * bl, b1 = b0 + 2000 * bl; g.save(); g.strokeStyle = 'rgba(255,165,41,.45)'; g.lineWidth = 1; g.setLineDash([3, 4]);
+  const b0 = Math.floor(((S.p0 || 0) - 16) / bl) * bl, b1 = b0 + 2000 * bl; g.save(); g.strokeStyle = 'rgba(255,165,41,.45)'; g.lineWidth = 1; g.setLineDash([3, 3]);
   for (let b = b0; b <= b1; b += bl) { const x = Math.round(beatToX(beatAt(secAt(b, f.old)), Wd)) + .5; if (x < 0) continue; if (x > Wd) break; g.beginPath(); g.moveTo(x, WARP_LANE); g.lineTo(x, H); g.stroke(); }
   g.restore(); }
 // the stretch around each D flag: the grid before (faint dashed lines) and the tempo either side, old → new
@@ -283,7 +283,7 @@ function rlBpm(W, b0, b1) { const t0 = secAt(b0, W), t1 = secAt(b1, W); return t
 function rlDrawStretch() { const L = RL.stretch; if (!L || !L.length || !S.warp) return; const cv = $('#cv'); if (!cv) return; const g = cv.getContext('2d'), Wd = cv.clientWidth, H = cv.clientHeight, q = rlQ();
   for (const st of L) { if (beatToX(st.B, Wd) < -200 || beatToX(st.B, Wd) > Wd + 200) continue; const k = S.warp.findIndex((m) => Math.abs(m[0] - st.B) < 0.01); if (k < 0) continue;
     const a = k > 0 ? S.warp[k - 1][0] : st.B - 8, b = k < S.warp.length - 1 ? S.warp[k + 1][0] : st.B + 8, on = q && q.kind === 'drift' && Math.abs(q.b - st.B) < 0.01;
-    g.save(); g.strokeStyle = on ? 'rgba(255,165,41,.85)' : 'rgba(255,165,41,.6)'; g.lineWidth = 1; g.setLineDash([3, 4]);
+    g.save(); g.strokeStyle = on ? 'rgba(255,165,41,.85)' : 'rgba(255,165,41,.6)'; g.lineWidth = 1; g.setLineDash([3, 3]);
     for (let x0 = Math.ceil(a); x0 <= b; x0++) { const x = Math.round(beatToX(beatAt(secAt(x0, st.old)), Wd)) + .5; if (x < 0 || x > Wd) continue; g.beginPath(); g.moveTo(x, WARP_LANE); g.lineTo(x, H); g.stroke(); }  // where each beat sat before
     g.setLineDash([]); g.font = '600 11px system-ui'; g.textBaseline = 'top';
     const lab = (x, s0, s1) => { const o = rlBpm(st.old, s0, s1), n = rlBpm(S.warp, s0, s1); if (!o || !n) return; const tx = `${o.toFixed(1)} → ${n.toFixed(1)} BPM`, w = g.measureText(tx).width + 10;
