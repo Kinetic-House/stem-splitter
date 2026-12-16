@@ -278,7 +278,7 @@ function exportHtml() {  // Andy v21: the drop zone tray, Settings ▾, Export N
   rkExpLoad(); batchNames(); const b = batchView(), conf = exportRels().filter((r) => !S.batch.includes(r)).length, go = batchGoing().length, run = S.job && S.job.running, X = S.rkExp || {};
   const ST = { ready: ['set', 'ok'], unchecked: ['not set', 'need'], exported: ['exported', 'mut'] };
   const rows = b.map((x) => `<div class="xbrow ${S.song === x.rel ? 'cur' : ''}" data-brel="${esc(x.rel)}" title="${esc(nameOf(x.rel) ? nameOf(x.rel) + '.adg' : shortName(x.rel))} · click: open it below"><span class="nm">${esc(shortName(x.rel))}</span><span class="${ST[x.st][1]}">${ST[x.st][0]}</span><button class="xbx" data-xrm="${esc(x.rel)}" aria-label="Take out of the tray" title="Take out of the tray">✕</button></div>`).join('');
-  const tray = `<div id="xbatch" class="${b.length ? 'has' : 'empty'}">${b.length ? rows : `<b>Drop songs here</b><span>Drag them from the list${conf ? ` · <button class="tlink" data-sh="addall">Add all ${conf} set songs</button>` : ''}</span>`}</div>`;
+  const tray = `<div id="xbatch" class="${b.length ? 'has' : 'empty'}">${b.length ? rows : `<b>Drop songs here</b><span>Drag them from the list${conf ? ` · <button class="tlink" data-sh="addall">${conf === 1 ? 'Add the 1 set song' : `Add all ${conf} set songs`}</button>` : ''}</span>`}</div>`;
   const seg = (k, opts) => `<span class="seg">${opts.map((o) => `<button data-xsv="${k}:${o}" class="${(X[k] || opts[0]) === o ? 'on' : ''}">${o}</button>`).join('')}</span>`;
   const ex = S.batch.length && nameOf(S.batch[0]) ? nameOf(S.batch[0]) + '.adg' : '';
   const set = S.rpSetOpen ? `<div class="rpset">
@@ -382,3 +382,8 @@ function bubblePlace() {
   if (f.dataset.k !== k) { f.dataset.k = k; f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); }
 }
 whenReady(shellInit);
+
+// audit Dec 16: Esc closes Scores and brings the waveform back (same as ‹ Learn). In Learn, rails.js does this before Esc leaves Learn.
+function scoresClose() { if (!S.scores) return; S.scores = false; S.lhist = false; procRender(true); shellRender(true); }
+addEventListener('keydown', (e) => { if (e.key !== 'Escape' || !S.scores || e.metaKey || e.ctrlKey || e.altKey || e.target.matches('input,select,textarea')) return;
+  if (document.querySelector('#rlskipm') || ($('#ctx') && $('#ctx').style.display === 'block')) return; e.preventDefault(); e.stopImmediatePropagation(); scoresClose(); }, true);

@@ -816,3 +816,8 @@ body.shell #songbar.ubar>#tstat{flex:0 0 auto}
 
 /* Andy 06:39 Dec 16: less padding around the Song rack pads */
 .rkwrap{padding:4px 12px 12px}.rkhd{padding:8px 12px 4px}
+/* Audit Dec 16 (Andy 06:43 UTC): the song bar's buttons sit in one fixed spot on every song; the name gets "…" instead of pushing them */
+body.shell #songbar .sbside.left{flex:1 1 0;min-width:0}
+body.shell #songbar .nm{flex:0 1 auto;min-width:0;max-width:100%}
+body.shell #songbar #sbmid{margin:0}
+body.shell #songbar.ubar>#tstat{flex:1 1 0;min-width:max-content}
