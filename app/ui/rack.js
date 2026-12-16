@@ -6,7 +6,7 @@
 // - Drag a part from the waveform's part strip onto a pad. A pad holds up to 4 slots: a part name ("Chorus" = every
 //   Chorus), one repeat ("Chorus 2") or "Fills". Right-click a pad to move, remove or add slots.
 // - The corner "1/3 ›" steps through the pad's repeats (only when it has more than one).
-// - Hold a pad to hear it (gate): the open song plays from that repeat's 1 on the stem picked in the stem column.
+// - Click a pad to play its part, click again to stop (like Space, for that part); a key (z x c v ...) plays while held.
 //   Z X C V / A S D F / Q W E R play the bottom three rows too (not while learning: Learn keeps its own keys).
 // - Right-click a stem icon: Volume, High-pass, Warp, Play (Gate/Trigger) and Priority stem for that stem in Live.
 //   No knobs in the app; the exported racks get a section knob (more than 1 repeat) and a Stems knob.
@@ -53,8 +53,8 @@ function rkRender() {
   const pads = order.map((i) => {
     const slots = rack.pads[i] || [], reps = rkResolve(slots, parts), n = reps.length, c = Math.min(S.rkCyc[i] || 0, Math.max(0, n - 1));
     const title = rkTitle(slots, reps), col = RK_COL[rkType(reps.length ? reps[0].lb : slots[0] || '')] || '#9a9a9a';
-    const cls = !slots.length ? 'off' : !n ? 'miss' : '', on = S.rkLit === i ? ' lit' : '', key = RK_KEYS[i] ? RK_KEYS[i].toUpperCase() : '';
-    const tip = !slots.length ? `Pad ${i + 1}: empty. Drag a part here from the part strip` : !n ? `${title}: not in this song (right-click to change)` : `${reps.map((r) => r.lb).join(', ')} · hold to hear${key ? ` (${key})` : ''} · right-click: change`;
+    const cls = !slots.length ? 'off' : !n ? 'miss' : '', on = S.rkLit === i && S.playing ? ' lit' : '', key = RK_KEYS[i] ? RK_KEYS[i].toUpperCase() : '';
+    const tip = !slots.length ? `Pad ${i + 1}: empty. Drag a part here from the part strip` : !n ? `${title}: not in this song (right-click to change)` : `${reps.map((r) => r.lb).join(', ')} · click to play/stop${key ? ` (hold ${key})` : ''} · right-click: change`;
     return `<div class="rkpad ${cls}${on}" data-pad="${i}" title="${esc(tip)}" style="${n ? `background:${col}` : ''}">${n > 1 ? `<button class="rkcy" data-cy="${i}" title="Next repeat (${esc(reps[c].lb)} now)">${c + 1}/${n} ›</button>` : ''}<b>${esc(n ? (n > 1 ? reps[c].lb : title) : title)}</b></div>`;
   }).join('');
   const h = head + `<div class="rkwrap"><div class="rkgrid">${pads}</div></div>`;
@@ -101,9 +101,8 @@ function rkRelease(i) { if (S.rkLit !== i) return; S.rkLit = null; if (S.playing
 document.addEventListener('pointerdown', (e) => {
   const cy = e.target.closest && e.target.closest('#rpbot .rkcy'); if (cy) return;
   const p = e.target.closest && e.target.closest('#rpbot .rkpad'); if (!p || e.button !== 0) return; e.preventDefault();
-  const i = +p.dataset.pad; rkPlay(i);
-  const up = () => { removeEventListener('pointerup', up); removeEventListener('pointercancel', up); rkRelease(i); };
-  addEventListener('pointerup', up); addEventListener('pointercancel', up);
+  // Andy 05:08 Dec 16: a mouse/trackpad click TOGGLES the pad (like Space, but for that part); keys still play while held
+  const i = +p.dataset.pad; if (S.rkLit === i && S.playing) rkRelease(i); else rkPlay(i);
 });
 document.addEventListener('click', (e) => {
   const cy = e.target.closest && e.target.closest('#rpbot .rkcy'); if (cy) { const i = +cy.dataset.cy, n = rkResolve(rkCur().pads[i], rkParts()).length; S.rkCyc[i] = ((S.rkCyc[i] || 0) + 1) % Math.max(1, n); return rkRender(); }
