@@ -133,9 +133,9 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   ok('E3 Learn keeps its own list order for a finished song', v.filter === 'answer' && v.order === 'answer', v);
   ok('E4 Learn asks nothing about a finished song', !v.asking && !(await p.$('#rlhint .bq')), v);
   // ---- E5-E8 (Andy 00:07-00:18 Dec 16): no locks; the Set tag shows, an edit turns it orange, Enter sets it again
-  const tag = () => p.evaluate(() => { const b = document.querySelector('#lockbtn'); return b ? { cls: b.className, txt: b.textContent } : null; });
+  const tag = () => p.evaluate(() => { const b = document.querySelector('#lockbtn'); return b ? { cls: b.className, txt: b.textContent, aria: b.getAttribute('aria-label') || '' } : null; });
   let tg = await tag(); const setRel = await p.evaluate(() => S.song);
-  ok('E5 a set song shows the green ✓ Set tag (no padlock, no Save button)', !!tg && /\bon\b/.test(tg.cls) && /Set/.test(tg.txt) && !(await p.$('#savebtn')) && !(await p.$('.lkbtn')), tg);
+  ok('E5 a set song shows the yellow Set lock (Andy 22:08 Dec 16; no Save button)', !!tg && /\bon\b/.test(tg.cls) && /\blk\b/.test(tg.cls) && /Set/.test(tg.aria) && !(await p.$('#savebtn')) && !(await p.$('.lkbtn')), tg);
   await p.evaluate(() => { S.edit.parts = partsNow().map((q, i) => (i ? q : Object.assign({}, q, { name: q.name === 'Verse' ? 'Chorus' : 'Verse', by: 'andy' }))); S.dirty = true; updateHdr(); });
   tg = await tag();
   const tgi = await p.evaluate(() => { const b = document.getElementById('lockbtn'); return { svg: !!b.querySelector('svg'), title: b.title }; });

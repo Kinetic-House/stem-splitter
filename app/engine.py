@@ -437,6 +437,11 @@ def library(rel: str):
                 gsong[r] = [x.strip() for x in t["group"].split(" · ") if x.strip()]
     bpms = {}
     out = []
+    try:
+        import train
+        T = train._read()["songs"]
+    except Exception:  # noqa: BLE001
+        train, T = None, {}
     for r in rels:
         p = rel_to_path(r)
         if p.parent not in bpms:
@@ -447,7 +452,7 @@ def library(rel: str):
         mk = mark_of(p)
         inst = ["Instrumental"] if mk.get("instrumental") else []
         cs = mk.get("chord_sum") or {}
-        out.append({"rel": r, "name": p.name, **d, "bpm": bpm, "tags": gsong.get(r, []) + inst, **list_cols(r, mk, cs), "fill": bool(mk.get("fill")), "secA": bool(mk.get("secA")), "secB": bool(mk.get("secB")), "locked": bool(mk.get("locked")), "relearned": mk.get("relearned") if not mk.get("confirmed") else None})
+        out.append({"rel": r, "name": p.name, **d, "bpm": bpm, "tags": gsong.get(r, []) + inst, **list_cols(r, mk, cs), "fill": bool(mk.get("fill")), "secA": bool(mk.get("secA")), "secB": bool(mk.get("secB")), "locked": bool(mk.get("locked")), "train": bool(mk.get("locked")) and mk.get("train", True) is not False, "lanes_left": train.lanes_left(r, T.get(r)) if train and mk.get("locked") else [], "relearned": mk.get("relearned") if not mk.get("confirmed") else None})
     return {"rel": rel, "songs": out, "bytes": folder_bytes(rel)}
 
 
@@ -1605,13 +1610,17 @@ def song_info(rel: str, compute_beats: bool = True):
     return out
 
 
-def set_lock(rel: str, on: bool) -> dict:
+def set_lock(rel: str, on: bool, train: bool | None = None) -> dict:
     """The padlock (Andy 23:51) IS Confirm since 2026-12-14 08:59 (ADR 0089): closed = confirmed and locked (no app
-    fixes, no edits, it teaches the learner as one of his answers); opening it to edit un-confirms the song until he
-    presses Confirm again."""
+    fixes, no edits); opening it to edit un-confirms the song until he presses Confirm again.
+    Andy 22:04 Dec 16: the padlock only SETS the song; it does not train the app. Training is the library's
+    lightbulb (set_train); Set song in Learn turns it on. train=None keeps the song's training switch as it is,
+    else off for a song never set before."""
     song = rel_to_path(rel)
     if on:
-        save_mark(song, locked=True, confirmed=True)
+        m0 = mark_of(song)
+        tr = bool(train) if train is not None else m0.get("train", False if not m0.get("confirmed") else True)
+        save_mark(song, locked=True, confirmed=True, train=tr)
         tray_flags_clear(rel)
         try:
             record_answer(rel, source="padlock")
@@ -2040,11 +2049,44 @@ def clips(song: Path, answers: dict):
 ANSWERS = STATE / "answer-key.json"
 
 
-def answer_key() -> dict:
+def answer_key(all_songs: bool = False) -> dict:
     """Andy 2026-12-12 18:50: the songs whose markers count as correct answers for tuning: only songs he touched
     (moved a marker, tapped a choice, or opened and confirmed one by one), never bulk 'Confirm all Easy' songs,
-    plus his marked test songs. rel -> {drop, section, intro_time, intro, source, at}."""
-    return _nb().answers(path_to_rel)
+    plus his marked test songs. rel -> {drop, section, intro_time, intro, source, at}.
+    Andy 22:04 Dec 16: only songs whose lightbulb is on train the app (an answer saved with "train": False is
+    left out unless all_songs)."""
+    a = _nb().answers(path_to_rel)
+    return a if all_songs else {r: x for r, x in a.items() if x.get("train", True) is not False}
+
+
+def _train_on_set(rel: str, before: dict) -> bool:
+    """Andy 22:04 Dec 16: Set song in Learn turns the song's lightbulb on (it trains the app); setting it anywhere
+    else doesn't. A song set before keeps its switch (songs set before the switch existed were set in Learn: on)."""
+    try:
+        import train
+        r = train._read()["songs"].get(rel) or {}
+        if r.get("confirmed_at") and time.time() - float(r["confirmed_at"]) < 300:
+            return True
+    except Exception:  # noqa: BLE001
+        pass
+    if before.get("confirmed"):
+        return before.get("train", True) is not False
+    return False
+
+
+def set_train(rel: str, on: bool) -> dict:
+    """The library's lightbulb on a set song: it trains the app (on) or not (off)."""
+    song = rel_to_path(rel)
+    m = mark_of(song)
+    if on and not m.get("confirmed"):
+        raise ValueError("Set the song first: only a set song can train the app.")
+    save_mark(song, train=bool(on))
+    try:
+        record_answer(rel, source="padlock")
+    except Exception as e:  # noqa: BLE001
+        _log(f"{song.name}: answer not kept ({e})")
+    tray_update(rel, train=bool(on))
+    return {"rel": rel, "train": bool(on)}
 
 
 def record_answer(rel: str, source="touched"):
@@ -2071,6 +2113,7 @@ def record_answer(rel: str, source="touched"):
                   "intro": m.get("intro"), "intro_time": m.get("intro_time"), "source": source,
                   "pickup": m.get("pickup_time"),  # ADR 0082 item 4; own slot since ADR 0083
                   "intro_kind": m.get("intro_kind"), "intro_note": m.get("intro_note"), "notes": m.get("notes"), "note_tags": m.get("note_tags"),
+                  "train": m.get("train", True) is not False,
                   "type": m.get("type"), "bpm": bpm,
                   "at": time.strftime("%Y-%m-%d %H:%M")}, by=who())
 
@@ -2171,6 +2214,7 @@ def _save_song(rel: str, edit: dict):
     if not edit.get("grid_only") and not edit.get("draft"):  # Andy 05:25: the instant grid rebuild after a Drop/Section move doesn't confirm; a Learn step save (Andy 07:44 Dec 15) doesn't either
         fields["confirmed"] = True
         fields["locked"] = True  # Andy 23:52: Confirm also locks
+        fields["train"] = _train_on_set(rel, before)
     mark = save_mark(song, **fields)
     if asd.exists() and (edit.get("markers") or edit.get("regrid") or "drop" in edit or "half" in edit):
         backup = _aps().undo_dir(song.parent) / "asd-history"  # every warp edit keeps the old map
@@ -5210,75 +5254,12 @@ def _beat_map(s: Path):
 
 
 def chord_blocks(rel: str) -> dict:
-    """Every chord as a block where it changes (Andy 21:04-21:15 UTC Dec 16, the bar under the bar numbers with the
-    tonal stem picked): [{b0, b1 (beats from 1.1.1), chord, guesses: [best first], by}]. Beats where nothing plays
-    get no block. Andy's picks (marks "chord_fix", by the block's start beat) win."""
-    import numpy as np
-    from collections import Counter
-    import chords as CH
-    s = rel_to_path(rel)
-    ton = stem_path(s, "ton")
-    bm = _beat_map(s)
-    if not ton or not bm:
-        return {"blocks": []}
-    to_b, _ = bm
-    ch, t = _chord_frames(ton)
-    if not len(t):
-        return {"blocks": []}
-    fb = to_b(t)
-    b_lo, b_hi = int(np.floor(fb[0])), int(np.ceil(fb[-1]))
-    idx = np.floor(fb).astype(int)
-    per = {}
-    for c, i in zip(ch, idx):
-        per.setdefault(int(i), []).append(c)
-    beats = []
-    for b in range(b_lo, b_hi):
-        cs = [c for c in per.get(b, []) if c != "N"]
-        heard = len(cs) >= 0.5 * max(1, len(per.get(b, [])))
-        beats.append((b, Counter(cs).most_common(1)[0][0] if cs and heard else None))
-    lab = [c for _, c in beats]
-    for i in range(1, len(lab) - 1):  # a one-beat blip between the same chord is a passing sound
-        if lab[i - 1] is not None and lab[i - 1] == lab[i + 1] and lab[i] != lab[i - 1]:
-            lab[i] = lab[i - 1]
-    merged = []
-    for (b, _), c in zip(beats, lab):
-        if c is None:
-            continue
-        if merged and merged[-1]["chord"] == c and merged[-1]["b1"] == b:
-            merged[-1]["b1"] = b + 1
-        else:
-            merged.append({"b0": b, "b1": b + 1, "chord": c})
-    fix = mark_of(s).get("chord_fix") or {}
-    for x in merged:
-        sel = [c for c, i in zip(ch, idx) if x["b0"] <= i < x["b1"] and c != "N"]
-        cnt = Counter(sel)
-        g = [CH.pretty(c) for c, _ in cnt.most_common(4)]
-        for c in list(g):  # its plain major/minor too, and the relative (same notes, other root)
-            p = CH.triad(c)
-            if p:
-                for alt in (CH.key_name(*p), CH.key_name((p[0] + 9) % 12, "min") if p[1] == "maj" else CH.key_name((p[0] + 3) % 12, "maj")):
-                    if alt not in g:
-                        g.append(alt)
-        x["chord"] = CH.pretty(x["chord"])
-        mine = fix.get(f"{x['b0']:g}")
-        x["by"] = "andy" if mine else "app"
-        if mine:
-            x["chord"] = mine
-        x["guesses"] = g[:6]
-    return {"blocks": merged}
+    """Every chord as a block where it changes (the Tonal Lane): see lanes.chord_lane."""
+    import lanes
+    return lanes.lane(rel, "ton")
 
 
-def set_chord_block(rel: str, b0: float, chord: str | None) -> dict:
+def set_chord_block(rel: str, b0: float, chord: str | None, b1: float | None = None, draft: bool = False) -> dict:
     """Andy picks a chord block's chord (right-click, best guesses first). None/"" = back to the app's."""
-    import chords as CH
-    s = rel_to_path(rel)
-    cur = dict(mark_of(s).get("chord_fix") or {})
-    k = f"{float(b0):g}"
-    if chord:
-        if not CH.parse(chord):
-            raise ValueError(f"not a chord: {chord}")
-        cur[k] = CH.pretty(chord)
-    else:
-        cur.pop(k, None)
-    save_mark(s, chord_fix=cur or None)
-    return chord_blocks(rel)
+    import lanes
+    return lanes.set_chord(rel, b0, chord, b1, draft)

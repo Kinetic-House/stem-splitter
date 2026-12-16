@@ -229,7 +229,7 @@ function rpRender(force) {
     go.removeAttribute('aria-pressed'); go.title = `${lab}: writes each song's rack (.adg) into the export folder`; go.setAttribute('aria-label', lab); }
   else { go.innerHTML = ICON.bulb; go.dataset.sh = learn ? 'learnoff' : 'learn'; go.disabled = false; go.setAttribute('aria-pressed', String(learn));
     go.title = learn ? 'Learning: click to stop (Esc)' : testRun() ? `Learn: start ${testRun().name} (its songs first, one question at a time)` : 'Learn: the app asks about the songs it isn\'t sure of, one question at a time'; go.setAttribute('aria-label', learn ? 'Stop learning' : 'Learn'); }
-  const top = $('#rptop'), body = S.panel === 'home' ? homeHtml() : S.panel === 'tests' ? testsHtml() : exportHtml();
+  const top = $('#rptop'), body = learn ? songScoreHtml() + (S.panel === 'tests' ? testsHtml() : '') : S.panel === 'home' ? homeHtml() : S.panel === 'tests' ? testsHtml() : exportHtml();
   if (!force && top.dataset.h === body) return; if (top.contains(document.activeElement) && document.activeElement.matches('input')) return;  // not while he types a setting
   top.dataset.h = body; top.innerHTML = body;
 }
@@ -322,7 +322,7 @@ async function shAct(k) {
   if (k === 'stop') { pvStop(); return shellRender(true); }
   if (k === 'scan') { if (A.inTray) { A.inTray = false; return setDrop(null); } S.startList = startRels(); S.drop = null; return ask('start'); }
   if (k === 'pause') { try { const r = await api('/api/job/stop', {}); if (!r.ok) toast(r.why || 'Nothing to stop.', 4000); } catch (x) { toast(x.message, 4000); } return refreshTray(); }
-  if (k === 'scores') { S.scores = !S.scores; S.lhist = S.scores; if (S.scores && !S.tuning && typeof loadTuning === 'function') loadTuning(); procRender(true); return shellRender(true); }
+  if (k === 'scores') { S.scores = !S.scores; S.lhist = S.scores; if (S.scores) S.laneScores = null; if (S.scores && !S.tuning && typeof loadTuning === 'function') loadTuning(); procRender(true); return shellRender(true); }
   if (k === 'learn') return S.panel === 'tests' && typeof testsLearn === 'function' ? testsLearn() : setTab('learn');
   if (k === 'learnoff') { if (typeof railsLeave === 'function' && typeof railsOn === 'function' && railsOn()) railsLeave(); return setTab(S.panel); }
   if (k === 'probs') { S.showProb = !S.showProb; return shellRender(true); }
@@ -366,7 +366,7 @@ function bubbleHtml(h) {  // the strip's parts, laid out as the box: question, c
   return `<div class="bq">${q ? q.innerHTML : ''}${fix ? `<div class="bfix">${fix.innerHTML}</div>` : ''}</div>${ch ? `<div class="bch">${ch.innerHTML}</div>` : ''}<div class="bf">${go ? go.innerHTML : ''}</div>`;
 }
 function bubbleBeat() { if (typeof rlQ !== 'function') return null; const q = rlQ(); if (!q) return null;
-  if (q.k === 'play' || q.k === 'drums' || q.k === 'done' || q.kind === 'none') return null;  // the play line shows where these are
+  if (q.k === 'play' || q.k === 'drums' || q.k === 'done' || q.k === 'wait' || q.kind === 'none') return null;  // the play line shows where these are
   if (q.b != null) return q.b; if (q.k === 'intro' && typeof introBeat === 'function') { const ib = introBeat(); return ib != null ? ib : 0; }
   return 0; }  // Groove, tempo and key: at the Groove
 // Andy 23:08 (thread "Simplify the Learn question box"): the box always sits top right of the waveform; it moves to the
@@ -383,7 +383,7 @@ function bubblePlace() {
   const lit = el.dataset.h === DONE_H ? null : bubbleLit();  // Andy 23:47: no dark overlay; only the flash below
   // Andy 23:44: on each new question the thing it asks about flashes 3 times: the line (The One, Intro, a part's start,
   // a warp flag) or the whole region (a fill)
-  const q = typeof rlQ === 'function' ? rlQ() : null, reg = q && q.kind === 'fill' && typeof rlFillNear === 'function' ? rlFillNear(q.b, 2 * barLen()) : null;
+  const q = typeof rlQ === 'function' ? rlQ() : null, reg = q && q.kind === 'fill' && typeof rlFillNear === 'function' ? rlFillNear(q.b, 2 * barLen()) : q && q.k === 'lane' ? { start: q.b, end: q.b1 } : null;
   let f = document.getElementById('rlflash'); if (!f) { f = document.createElement('div'); f.id = 'rlflash'; ww.append(f); }
   if (!lit || (!reg && !seen)) { f.style.display = 'none'; f.dataset.k = ''; return; }
   const a = reg ? Math.max(off, px(reg.start)) : x - 1.5, z = reg ? Math.min(off + W, px(reg.end)) : x + 1.5;
@@ -429,3 +429,19 @@ async function rescanSongs(rels) { if (S.job && S.job.running) return toast('Pau
   const dirs = rels.map((r) => r.split('/').slice(0, -1)); let cd = dirs[0] || []; dirs.forEach((d) => { let i = 0; while (i < cd.length && cd[i] === d[i]) i++; cd = cd.slice(0, i); });
   S.rescanFolder = cd.join('/');  // the songs' own folder: Start only runs inside one folder, without switching the library
   S.startList = S.rescanList = rels; S.rescanAll = true; S.drop = null; ask('start'); }
+
+// ---------- Learn: the selected song's score, top right (Andy 21:44-21:51 Dec 16) ----------
+// One row per Learn step, one box per guess: green = the app was right, orange = he fixed it (hover says what moved),
+// grey = still to check. Lane fixes count as soon as the section is finished (drafts included).
+function scoreTop() { const rel = S.song; if (!rel || S.tab !== 'learn') return; clearTimeout(S.scoreT);
+  S.scoreT = setTimeout(() => api('/api/song/score', { rel }).then((r) => { S.scoreT = null; S.songScore = r; if (S.song === rel && S.tab === 'learn') rpRender(); }).catch(() => { S.scoreT = null; }), 250); }
+function songScoreHtml() { const rel = S.song; if (!rel) return '<div class="scsong"><div class="trsub">Pick a song to see its score.</div></div>';
+  const r = S.songScore && S.songScore.rel === rel ? S.songScore : null; if (!r && !S.scoreT) scoreTop();
+  const nm = rel.split('/').pop().replace(/\.[^.]+$/, '').replace(/^\S+_\S+\s+/, '').replace(/\s*\((ful|drm|ton|vox)\)$/, '');
+  let h = `<div class="scsong"><div class="schd">This song</div><div class="scname" title="${esc(rel)}">${esc(nm)}</div>`;
+  if (!r) return h + '<div class="trsub">Loading…</div></div>';
+  const order = typeof TORDER !== 'undefined' ? TORDER : [0, 2, 1, 4, 5];
+  order.forEach((i, n) => { const st = r.steps.find((x) => x.step === i); if (!st) return; const cur = S.tstep === i, cls = st.done ? 'ok' : cur ? 'cur' : st.none ? 'off' : '';
+    const bx = st.none ? '<span class="trsub">no stem</span>' : st.boxes.map((b) => `<i class="scb ${b.s}" title="${esc(b.tip)}"></i>`).join('');
+    h += `<div class="scrow ${cls}"><span class="scn">${n + 1}</span><span class="scl">${esc(st.name)}</span><span class="scbx">${bx}</span></div>`; });
+  return h + '<div class="sckey"><i class="scb ok"></i>Scan was right <i class="scb fix"></i>you fixed <i class="scb todo"></i>to check</div></div>'; }

@@ -1,6 +1,6 @@
 'use strict';
 // ---------- playback (original audio; the grid follows the warp map) ----------
-let src = null, rafId = 0;
+let src = null, rafId = 0, mixSrcs = [];
 function selBeat() {
   if (S.sel.startsWith('w')) return S.warp[+S.sel.slice(1)][0];
   if (S.sel === 'cursor' || S.sel === 'ruler') return S.cursor;
@@ -20,7 +20,11 @@ function play(tag, at, loopSecs, pre) {  // pre: seconds of silence first (a cou
   const lr = loopRange(), sr = S.selRange && S.selRange[1] > S.selRange[0] ? S.selRange : null;
   const L = loopSecs ? loopSecs : S.sel === 'fill' && m.fill ? [m.fill[0], m.fill[1]] : sr ? [secAt(sr[0]), secAt(sr[1])] : null; // Andy 2026-12-12 06:10: playback loops only over a highlighted region (the loop button sets the clip's loop in Live)
   if (L) { src.loop = true; src.loopStart = L[0]; src.loopEnd = L[1]; }
-  const c0 = actx.currentTime + (pre > 0 ? pre : 0); src.start(c0, t0); S.playing = true; S.playT0 = t0; S.playC0 = c0; S.playL = L;  /* the drum take reads exact times off these */ { const pb = document.getElementById('playbtn'); if (pb) pb.classList.add('on'); }
+  const c0 = actx.currentTime + (pre > 0 ? pre : 0); src.start(c0, t0);
+  if (tag === S.clip && tag !== 'ful' && typeof mixFront === 'function' && mixFront()) {  // up front: the other stems play along at 50% (Andy 21:31)
+    const g = actx.createGain(); g.gain.value = 0.5; g.connect(outNode());
+    for (const st of (S.info.stems || [])) { const b = st.tag !== tag && st.tag !== 'fill' && !st.silent && S.stemAudio[st.tag]; if (!b || !b.ab) continue;
+      const o = actx.createBufferSource(); o.buffer = b.ab; o.connect(g); if (L) { o.loop = true; o.loopStart = L[0]; o.loopEnd = L[1]; } o.start(c0, t0); mixSrcs.push(o); } } S.playing = true; S.playT0 = t0; S.playC0 = c0; S.playL = L;  /* the drum take reads exact times off these */ { const pb = document.getElementById('playbtn'); if (pb) pb.classList.add('on'); }
   S.followPaused = false; // Play turns Follow back on after a manual scroll (Live)
   const tick = () => { if (!S.playing) return; let t = t0 + actx.currentTime - c0; if (L && t >= L[1]) t = L[0] + ((t - L[0]) % (L[1] - L[0])); S.playBeat = beatAt(t);
     if (followOn() && !S.followPaused && !ptrDown && !creep) { const pb = S.playBeat; // ADR 0079 item 5: turn one page at the right edge, jump if off screen
@@ -304,7 +308,7 @@ $('#clickmenu').onclick = (e) => { e.stopPropagation(); const o = $('#clickpop')
 addEventListener('pointerdown', (e) => { if (!e.target.closest('#clickpop,#clickmenu')) { $('#clickpop').classList.remove('open'); $('#clickmenu').setAttribute('aria-expanded', 'false'); } });
 $('#clickvol').oninput = (e) => { S.clickVol = +e.target.value; localStorage.setItem('stemapp.clickVol', String(S.clickVol)); };
 showClick();
-function stop() { if (S.playing && S.playBeat != null) S.lastPlayed = S.playBeat;  /* Andy 01:27 Dec 15: the bar readout stays where the song last played */ stopClicks(); if (src) { try { src.stop(); } catch (x) {} src = null; } S.playing = false; S.solo = null; cancelAnimationFrame(rafId); { const pb = document.getElementById('playbtn'); if (pb) pb.classList.remove('on'); } }
+function stop() { if (S.playing && S.playBeat != null) S.lastPlayed = S.playBeat;  /* Andy 01:27 Dec 15: the bar readout stays where the song last played */ stopClicks(); if (src) { try { src.stop(); } catch (x) {} src = null; } mixSrcs.forEach((o) => { try { o.stop(); } catch (x) {} }); mixSrcs = []; S.playing = false; S.solo = null; cancelAnimationFrame(rafId); { const pb = document.getElementById('playbtn'); if (pb) pb.classList.remove('on'); } }
 const TR_A = $('#trA'), TR_B = $('#trB');
 $('#playbtn').onclick = () => play(); // Live: Play restarts from the play point; Stop stops
 $('#stopbtn').onclick = () => stop();

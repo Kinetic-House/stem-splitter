@@ -155,7 +155,11 @@ def due() -> int:
 
 
 def on_confirm():
-    """Every Confirm: after 5 new confirmed songs, a lesson starts by itself (not during a scan)."""
+    """Every Confirm: after 5 new confirmed songs, a lesson starts by itself (not during a scan).
+    Andy 21:59 Dec 16: the app does NOT relearn by itself any more; lessons run from the Learn buttons in Scores.
+    The old behaviour stays behind the setting "autoLessons"."""
+    if not E.settings().get("autoLessons"):
+        return
     try:
         if due() >= EVERY and not RUN["running"] and not (E.job() or {}).get("running"):
             start()

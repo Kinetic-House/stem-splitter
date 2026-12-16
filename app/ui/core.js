@@ -70,29 +70,36 @@ function chordBox(b, lab) { let el = $('#chordbox'); if (!el) { el = document.cr
 // Full: parts as always. Tonal: every chord where it changes. Drums: groove name + letter per part. Vocals: Male /
 // Female / Group per part. Blocks take their part's colour; where the stem is silent there is no block.
 const SB = { ton: null, busy: {} };
+// Andy 21:55 Dec 16: in Learn a Lane fix is a draft until the step is saved; outside Learn it saves at once
+const laneDraft = () => typeof railsOn === 'function' && railsOn();
+function sbPut(k, rel, r) { SB[k] = { rel, v: r.blocks, names: r.names, ok: r.ok || [], sections: r.sections || [], draft: !!r.draft }; if (S.song === rel) { draw(); if (typeof rlLaneChanged === 'function') rlLaneChanged(k); if (typeof scoreTop === 'function') scoreTop(); } return SB[k]; }
 function stemBarKind() { return S.warp && ['ton', 'drm', 'vox'].includes(S.clip) ? S.clip : null; }
+function stemBarLoad(k, rel = S.song) { return api('/api/song/lane', { rel, stem: k }).then((r) => sbPut(k, rel, r)); }
 function stemBarData(k) { const d = SB[k]; if (d && d.rel === S.song) return d.v;
-  if (!SB.busy[k + S.song]) { const rel = S.song; SB.busy[k + rel] = 1;
-    (k === 'ton' ? api('/api/song/chord-blocks', { rel }) : api('/api/song/lane', { rel, stem: k })).then((r) => { SB[k] = { rel, v: r.blocks, names: r.names }; if (S.song === rel) draw(); }).catch(() => {}).finally(() => { delete SB.busy[k + rel]; }); }
+  if (!SB.busy[k + S.song]) { const rel = S.song; SB.busy[k + rel] = 1; stemBarLoad(k, rel).catch(() => {}).finally(() => { delete SB.busy[k + rel]; }); }
   return null; }
+const sbOk = (k, b0) => { const d = SB[k]; return !!(d && d.rel === S.song && (d.ok || []).some((o) => Math.abs(+o - b0) < 1e-6)); };
+const sbSection = (k, b) => { const d = SB[k]; return d && d.rel === S.song ? (d.sections || []).find((p) => p.b0 <= b + 1e-6 && b < p.b1 - 1e-6) || null : null; };
 function partAtBeat(ps, b) { let p = null; for (const q of ps) if (q.b <= b + 1e-6) p = q; return p; }
 function stemBarDraw(W) { const pb = $('#partsband'), k = stemBarKind(); if (!pb) return; pb.classList.toggle('stembar', !!k); if (!k) return;
   pb.querySelectorAll('.pt').forEach((el) => el.remove()); const v = stemBarData(k), ps = partsNow(); if (!v) return;
   let h = ''; v.forEach((x, i) => { const a = beatToX(x.b0, W), z = beatToX(x.b1, W); if (z < 0 || a > W) return; const p = partAtBeat(ps, x.b0), w = Math.max(2, Math.round(z - a));
-    const lab = k === 'ton' ? x.chord : x.label, guess = k !== 'ton' && x.by !== 'andy';
-    h += `<span class="sb${x.by === 'andy' ? ' mine' : ''}${guess ? ' guess' : ''}" data-i="${i}" title="${esc(lab)}${x.by === 'andy' ? ' (yours)' : guess ? ' (the app\'s guess)' : ''} · right-click to ${k === 'vox' ? 'switch Male / Female / Group' : 'change'}" style="left:${Math.round(a)}px;width:${w}px;background:${p && p.name ? PARTC[p.name] || '#ccc' : '#bbb'}">${w >= 14 ? esc(lab) : ''}</span>`; });
+    const lab = k === 'ton' ? x.chord : x.label, guess = k !== 'ton' && x.by !== 'andy', sec = sbSection(k, x.b0), done = !!(sec && sbOk(k, sec.b0));
+    h += `<span class="sb${x.by === 'andy' ? ' mine' : ''}${guess && !done ? ' guess' : ''}${done ? ' done' : ''}" data-i="${i}" title="${esc(lab)}${x.by === 'andy' ? ` (yours${x.app && x.app !== lab ? `, the Scan said ${esc(x.app)}` : ''})` : guess ? ' (the app\'s guess)' : ''}${done ? ' · section checked' : ''} · right-click to ${k === 'vox' ? 'switch Male / Female / Group' : 'change'}" style="left:${Math.round(a)}px;width:${w}px;background:${p && p.name ? PARTC[p.name] || '#ccc' : '#bbb'}">${w >= 14 ? esc(lab) : ''}</span>`; });
   pb.insertAdjacentHTML('afterbegin', h); }
 function stemBarMenu(e) { const k = stemBarKind(); if (!k) return false; const el = e.target.closest('.sb'); if (!el) return true; const v = stemBarData(k); const x = v && v[+el.dataset.i]; if (!x) return true;
-  if (k === 'ton') { const rel = S.song, set = (c) => api('/api/song/chord-block', { rel, b0: x.b0, chord: c }).then((r) => { SB.ton = { rel, v: r.blocks }; draw(); }).catch((er) => toast(er.message, 2000));
+  const rel = S.song, draft = laneDraft(), sec = sbSection(k, x.b0);
+  const secItem = () => (!draft && sec && !sbOk(k, sec.b0) ? [null, [`✓ ${esc(sec.name || 'This section')} is right`, () => api('/api/song/lane-section', { rel, stem: k, b0: sec.b0, draft: false }).then((r) => sbPut(k, rel, r)).catch((er) => toast(er.message, 2000))]] : []);
+  if (k === 'ton') { const set = (c) => api('/api/song/chord-block', { rel, b0: x.b0, b1: x.b1, chord: c, draft }).then((r) => sbPut('ton', rel, r)).catch((er) => toast(er.message, 2000));
     const items = [[`<b>${esc(x.chord)}</b> at ${fmtBeat(x.b0)} is a…`, () => {}]].concat(x.guesses.map((c) => [(c === x.chord ? '● ' : '○ ') + esc(c), () => set(c)]));
     items.push([`Type another chord…`, () => { const c = prompt('Chord (e.g. Am7, F#, Bbmaj7):', x.chord); if (c && c.trim()) set(c.trim()); }]);
     if (x.by === 'andy') items.push(null, ["Back to the app's chord", () => set(null)]);
-    showCtx(items, e); }
-  if (k === 'drm') { const rel = S.song, set = (n) => api('/api/song/lane-fix', { rel, stem: 'drm', b0: x.b0, name: n }).then((r) => { SB.drm = { rel, v: r.blocks, names: r.names }; draw(); }).catch((er) => toast(er.message, 2000));
-    const items = [[`<b>${esc(x.label)}</b> is a…`, () => {}]].concat((SB.drm.names || []).map((n) => [(n === x.name ? '● ' : '○ ') + esc(n), () => set(n)]));
+    showCtx(items.concat(secItem()), e); }
+  if (k === 'drm') { const set = (n) => api('/api/song/lane-fix', { rel, stem: 'drm', b0: x.b0, name: n, draft }).then((r) => sbPut('drm', rel, r)).catch((er) => toast(er.message, 2000));
+    const items = [[`<b>${esc(x.label)}</b> is a… <span class="mut">(parts with the same beat change too)</span>`, () => {}]].concat((SB.drm.names || []).map((n) => [(n === x.name ? '● ' : '○ ') + esc(n), () => set(n)]));
     if (x.by === 'andy') items.push(null, ["Back to the app's guess", () => set(null)]);
-    showCtx(items, e); }
-  if (k === 'vox') { const rel = S.song; api('/api/song/lane-fix', { rel, stem: 'vox', b0: x.b0 }).then((r) => { SB.vox = { rel, v: r.blocks, names: r.names }; draw(); const y = r.blocks.find((q) => q.b0 === x.b0); if (y) toast(y.label, 700); }).catch((er) => toast(er.message, 2000)); }
+    showCtx(items.concat(secItem()), e); }
+  if (k === 'vox') { api('/api/song/lane-fix', { rel, stem: 'vox', b0: x.b0, draft }).then((r) => { sbPut('vox', rel, r); const y = r.blocks.find((q) => q.b0 === x.b0); if (y) toast(y.label, 700); }).catch((er) => toast(er.message, 2000)); }
   return true; }
 function showCtx(items, e) { while (items.length && !items[items.length - 1]) items.pop(); const mnu = $('#ctx'); mnu.innerHTML = items.map((it, i) => it ? `<button data-i="${i}">${it[0]}</button>` : '<hr>').join('');
   mnu.style.display = 'block'; mnu.style.left = Math.min(e.clientX, innerWidth - 240) + 'px'; mnu.style.top = Math.max(4, Math.min(e.clientY, innerHeight - mnu.offsetHeight - 8)) + 'px';

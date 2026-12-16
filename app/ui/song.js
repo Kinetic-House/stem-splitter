@@ -291,7 +291,7 @@ function renderStemCol() {
     const show = st.tag === 'ful' ? S.view === 'Full' || S.view === 'Lanes' : S.view !== 'Full';
     const db = ((m.start_db || {})[st.tag] ?? (S.settings.startDb || {})[st.tag] ?? (st.tag === 'drm' ? -20 : -40));
     return `<div class="stem ${S.clip === st.tag ? 'on' : ''}" data-clip="${st.tag}" title="${({ ful: 'Full song', drm: 'Drums', ton: 'Tonal', vox: 'Vocals', fill: 'Fills' })[st.tag] || st.tag} · click: show and hear it · right-click: its settings" style="border-right-color:${TAGC[st.tag] || COLORS[st.tag]};opacity:${show ? 1 : .55}">
-      <div class="h"><b style="color:${TXTC[st.tag] || TAGC[st.tag] || COLORS[st.tag]};display:inline-flex;align-items:center;gap:4px">${STEM_SVG[st.tag] ? `<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="${TAGC[st.tag]}" stroke-width="1.5" stroke-linecap="round" style="color:${TAGC[st.tag]}">${STEM_SVG[st.tag].replace('class="k"', `fill="${TAGC[st.tag]}" stroke="none"`)}</svg>` : ''}${st.tag}</b>${st.silent ? '<span class="flag" title="Moved to Stem App/Silent stems">silent</span>' : ''}
+      <div class="h"><b style="color:${TXTC[st.tag] || TAGC[st.tag] || COLORS[st.tag]};display:inline-flex;align-items:center;gap:4px">${STEM_SVG[st.tag] ? `<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="${TAGC[st.tag]}" stroke-width="1.5" stroke-linecap="round" style="color:${TAGC[st.tag]}">${STEM_SVG[st.tag].replace('class="k"', `fill="${TAGC[st.tag]}" stroke="none"`)}</svg>` : ''}${st.tag}</b>${S.clip === st.tag && S.mix === 'solo' && st.tag !== 'ful' ? '<span class="flag" title="Only this stem plays · click it again: the others back at half">solo</span>' : ''}${st.silent ? '<span class="flag" title="Moved to Stem App/Silent stems">silent</span>' : ''}
       ${(i.flags || []).some((f) => f.startsWith(st.tag + ' low')) ? '<span class="flag">⚠ low</span>' : ''}
       <div style="flex:1"></div><button class="sgear ${S.stemSet === st.tag ? 'on' : ''}" data-sset="${st.tag}" title="${st.tag} settings" aria-label="${st.tag} settings" aria-expanded="${S.stemSet === st.tag}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 4h8M13 4h1M2 8h2M7 8h7M2 12h6M11 12h3"/><circle cx="11.5" cy="4" r="1.5"/><circle cx="5.5" cy="8" r="1.5"/><circle cx="9.5" cy="12" r="1.5"/></svg></button></div>
       <div class="ssum">${esc(stemSummary(st, m, db))}</div>
@@ -323,7 +323,7 @@ function renderStemCol() {
     const g = e.target.closest('[data-sset]'); if (g) { S.stemSet = S.stemSet === g.dataset.sset ? null : g.dataset.sset; renderStemCol(); return; }  // Andy 2026-12-15 03:49: settings behind a button
     if (e.target.closest('.sset')) return;
     const row = e.target.closest('.stem');
-    if (row && !e.target.closest('select,button,label') && row.dataset.clip !== 'fill') { S.clip = row.dataset.clip; S.sel = 'start'; renderStemCol(); draw(); if (S.playing) play(null, secAt(S.playBeat)); return; } // switching stems keeps playing from the same spot
+    if (row && !e.target.closest('select,button,label') && row.dataset.clip !== 'fill') { mixClick(row.dataset.clip); S.sel = 'start'; renderStemCol(); draw(); if (S.playing) play(null, secAt(S.playBeat)); return; } // switching stems keeps playing from the same spot
   };
 }
 localStorage.removeItem('stemapp.hidden'); // the old eye (hide this waveform) button is gone (Andy 2026-12-12): clear what it saved
@@ -476,6 +476,11 @@ function onClipMenu(e) {
   mnu.onclick = (ev) => { const bt = ev.target.closest('button'); if (!bt) return; const t = bt.dataset.t, o = Object.assign({}, M().starts || {});
     if (clipStart(t) === b) delete o[t]; else o[t] = b; S.edit.starts = o; S.dirty = true; renderStemCol(); draw(); render(); };
 }
+// Andy 21:31-21:33 Dec 16: a stem's icon puts it UP FRONT (full volume and height; the other stems at 50% volume, drawn as one
+// faint outline at half height). The same icon again = solo (only it plays); again = up front again. Full = everything loud.
+function mixClick(tag) { if (S.clip !== tag) { S.clip = tag; S.mix = 'front'; } else if (tag !== 'ful') S.mix = S.mix === 'solo' ? 'front' : 'solo';
+  if (tag !== 'ful') toast(S.mix === 'solo' ? `${({ drm: 'Drums', ton: 'Tonal', vox: 'Vocals' })[tag] || tag} alone · click again: the others back at half` : `${({ drm: 'Drums', ton: 'Tonal', vox: 'Vocals' })[tag] || tag} up front · click again: alone`, 1400); }
+const mixFront = () => S.mix !== 'solo' && S.clip && S.clip !== 'ful';
 function pickClip(tag) { // show and play this stem (as clicking it on the right)
   if (S.clip === tag) return; S.clip = tag;
   renderStemCol(); draw(); if (S.playing) play(null, secAt(S.playBeat));
@@ -1082,6 +1087,9 @@ function draw() {
   }
   if (lanes && lanes.length) { const lh = H / lanes.length; lanes.forEach(([t, a], k) => { drawWave(a, COLORS[t], k * lh, lh, t === S.clip ? .95 : .35); g.fillStyle = '#111'; g.fillRect(0, (k + 1) * lh - 1, W, 1); }); }
   else if (lanes) {}
+  if (!lanes && (S.view === 'Full' || S.view === 'Layers') && mixFront() && S.stemAudio[S.clip]) {  // the other stems: one faint outline at half height behind
+    const hh = (H - 25) / 2, y = 25 + hh / 2; for (const st of S.info.stems) if (st.tag !== S.clip && st.tag !== 'fill' && !st.silent && S.stemAudio[st.tag]) drawWave(S.stemAudio[st.tag], '#111', y, hh, .28); }
+  if (lanes) {}
   else if (S.view === 'Full') { const a = S.clip !== 'ful' && S.stemAudio[S.clip] || S.full; drawStereo(a, a === S.full ? COLORS.ful : COLORS[S.clip]); } // Full shows the stem selected on the right
   else if (S.view === 'Layers') { const a = S.clip !== 'ful' && S.stemAudio[S.clip] || S.full; drawStereo(a, a === S.full ? COLORS.ful : COLORS[S.clip]); }  // Andy 23:31: one stem's waveform at a time (the selected one); its flags and the other stems' flag rows stay
   else { // (old) Layers: the selected stem is drawn last and strongest, the rest faint behind it

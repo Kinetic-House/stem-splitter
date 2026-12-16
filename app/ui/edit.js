@@ -53,13 +53,16 @@ function showLock() { const b = $('#lockbtn'); if (!b) return; const ch = S.dirt
   // Andy 20:09 Dec 16: one save icon instead of "● N changes · Set song ↵"; hovering it lists what changed
   else if (n) { b.classList.add('chg', 'ico'); b.innerHTML = SAVE_ICON; b.setAttribute('aria-label', `Set song: ${n} change${n === 1 ? '' : 's'}`);
     b.title = `Set song (Enter) · ${n} change${n === 1 ? '' : 's'}:\n` + ch.concat(S.tf ? ['tempo + feel'] : []).map((x) => '• ' + x).join('\n') + '\nRight-click: Revert'; }
-  else if (isSet()) { b.classList.add('on'); b.textContent = '✓ Set'; b.title = 'Set: finished in Learn. Any change you make waits for "Set song ↵".'; }
-  else { b.classList.add('off'); b.textContent = ''; b.title = ''; }
+  // Andy 22:08 Dec 16: Set is a lock icon, yellow when set, grey (open) when not; clicking the grey lock sets the song.
+  // Setting it here doesn't train the app: the library's lightbulb does (Andy 22:04).
+  else if (isSet()) { b.classList.add('on', 'ico', 'lk'); b.innerHTML = LOCK_SVG(true); b.setAttribute('aria-label', 'Set'); b.title = 'Set. Any change you make waits for the save icon (Enter).' + (S.info.mark.train === false ? '\nNot training the app: the lightbulb in the library sends it to training.' : ''); }
+  else { b.classList.add('off', 'ico', 'lk'); b.innerHTML = LOCK_SVG(false); b.setAttribute('aria-label', 'Set this song'); b.title = 'Not set · click: set this song (it won\'t train the app until you light its bulb in the library)'; }
   const c = $('#chglist'); if (c) { if (!n) c.classList.remove('open'); else c.innerHTML = '<b>Not saved yet</b>' + ch.map((x) => `<div>• ${esc(x)}</div>`).join('') + (S.tf ? '<div>• tempo + feel</div>' : '') + '<button class="tb" id="revertbtn" title="Throw away the unsaved changes">Revert</button>'; } }
-async function setSong() {  // the orange tag / Enter: save the edits and mark the song Set
-  if (!S.song || S.version) return; if (S.tf) await tfKeep(); if (!S.dirty) return showLock();
+const LOCK_SVG = (on) => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="${on ? 'M8 11V7a4 4 0 0 1 8 0v4' : 'M8 11V7a4 4 0 0 1 7.5-2'}"/></svg>`;
+async function setSong(force) {  // the orange tag / Enter: save the edits and mark the song Set (force: the grey lock, nothing changed)
+  if (!S.song || S.version) return; if (S.tf) await tfKeep(); if (!S.dirty && !force) return showLock();
   const ok = await saveSong(true); if (ok) toast('Set', 1600); }
-addEventListener('click', (e) => { if (!e.target.closest('#lockbtn')) return; if (S.version) return useVersion(false); if ($('#lockbtn').classList.contains('chg')) setSong(); });
+addEventListener('click', (e) => { if (!e.target.closest('#lockbtn')) return; if (S.version) return useVersion(false); const b = $('#lockbtn'); if (b.classList.contains('chg')) setSong(); else if (b.classList.contains('off') && S.song && !(typeof railsOn === 'function' && railsOn())) setSong(true); });
 addEventListener('contextmenu', (e) => { if (!e.target.closest || !e.target.closest('#lockbtn')) return; e.preventDefault(); e.stopPropagation(); const c = $('#chglist'); if (c && $('#lockbtn').classList.contains('chg')) c.classList.toggle('open'); }, true);
 addEventListener('keydown', (e) => {  // Enter on a Set song with edits = Set song (not Confirm & next)
   if (e.key !== 'Enter' || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || !S.song || !isSet() || !(S.dirty || S.tf) || S.leave || e.target.matches('input,select,textarea')) return;
@@ -192,8 +195,9 @@ document.addEventListener('click', async (e) => {
       nx = order.find((r) => pool.includes(r)) || pool[0] || null; if (!nx) { toast('Done: no more songs like this.', 6000); S.learnRun = null; } } }
   if (!nx && !regList && S.lfilter === 'answer' && typeof trainNextAfter === 'function') nx = trainNextAfter(cur);  // 4 Train: next song in the training list
   if (!nx && !regList) { const order = (S.qs && S.qs.order) || [], i = order.indexOf(cur); nx = order.slice(i + 1).concat(order.slice(0, Math.max(0, i))).find((r) => r !== cur && unsure(trayOf(r))) || null; }
+  const only = S.learnOnly === cur; if (only) { nx = null; S.learnOnly = null; }  // Andy 22:17: a grey bulb was Learn for just this song: back to the library after it
   const head = locked ? 'Already confirmed (locked), nothing saved' : '✓ Confirmed';
-  if (nx) { toast(`${head} · next: ${name(nx)}`, 4000); openSong(nx, false, true); } else toast(`${head}. That was the last one.`, 5000);
+  if (only) { toast(`${head} · back to the library`, 3000); setTimeout(() => { if (S.tab === 'learn') setTab(S.panel && S.panel !== 'learn' ? S.panel : 'home'); }, 400); } else if (nx) { toast(`${head} · next: ${name(nx)}`, 4000); openSong(nx, false, true); } else toast(`${head}. That was the last one.`, 5000);
   const ok = await save;
   if (ok && viaTrain) { for (const w of ['fills', 'loops']) await api('/api/song/checked', { rel: cur, what: w }).catch(() => {}); }
   if (!ok) { S.answeredHere = (S.answeredHere || []).filter((r) => r !== cur); S.learnKey = null; learnTray(); toast(`${name(cur)} was NOT saved. Open it and Confirm again.`, 10000); return; }

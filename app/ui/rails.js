@@ -45,13 +45,27 @@ function rlBuild(step) {
     const kc = (S.info.mark || {}).key_check; if (kc && (kc.options || []).length > 1 && rlAsk(rel, 'key')) qs.push({ k: 'key' });
   } else if (step === 2) {
     if (['starts', 'names', 'fills'].some((k) => rlAsk(rel, k)) || (RL.introInParts && rlAsk(rel, 'intro'))) qs.push({ k: 'play' });
-  } else if (step === 1) qs.push({ k: 'drums' });
+  } else if (LANE_STEP[step]) {  // Drums / Chords / Vocals: one question per section of the Lane (Andy 21:34-21:35)
+    const st = LANE_STEP[step], d = SB[st];
+    if (tStemOk(st)) {
+      if (!d || d.rel !== rel) { stemBarLoad(st, rel).then(() => { if (railsOn() && S.song === rel && RL.step === step && RL.qs.some((q) => q.k === 'wait')) rlStart(step); }).catch(() => {}); return [{ k: 'wait' }]; }
+      const v = d.v || [];
+      for (const sec of d.sections || []) { if (!v.some((x) => x.b0 < sec.b1 - 1e-6 && x.b1 > sec.b0 + 1e-6)) continue;  // nothing playing there: no block, nothing to check
+        qs.push({ k: 'lane', st, b: sec.b0, b1: sec.b1, name: sec.name, done: sbOk(st, sec.b0) }); }
+      const open = qs.findIndex((q) => !q.done); if (open > 0) RL.laneFrom = open;
+    }
+    if (step === 1 && tTapIn()) qs.push({ k: 'drums' });
+  }
   return qs;
 }
-function rlStart(step, at) { if (!railsOn() || !S.song || !S.info) return; rlStopChord(); rlEndPlay(true); clearTimeout(RL.sigT); RL.sig = null;
+// the Lane changed (a fix, or a section finished): the open lane question keeps its place, the text follows
+function rlLaneChanged(k) { const q = rlQ(); if (!railsOn() || !q || q.k !== 'lane' || q.st !== k) return; for (const x of RL.qs) if (x.k === 'lane') x.done = sbOk(k, x.b); rlBar(); }
+const LANE_Q = { drm: 'Drum groove right?', ton: 'Chords right?', vox: 'Voices right?' };
+function rlStart(step, at) { if (!railsOn() || !S.song || !S.info) return; rlStopChord(); rlEndPlay(true); clearTimeout(RL.sigT); RL.sig = null; RL.laneFrom = null;
   RL.rel = S.song; RL.step = step; RL.qs = rlBuild(step); RL.review = null;
   const sv = rlPos()[S.song], resume = at != null ? at : sv && sv.step === step ? sv.i : 0;
   RL.i = Math.max(0, Math.min(resume || 0, Math.max(0, RL.qs.length - 1)));
+  if (RL.laneFrom != null) { if (!(sv && sv.step === step)) RL.i = RL.laneFrom; RL.laneFrom = null; }  // a song coming back starts on its first unfinished section
   if (!RL.qs.length) { const nm = TSTEPS[step][1];  // the last step never sets the song by itself: Enter does
     if (tNext(step) == null) { RL.qs = [{ k: 'done' }]; RL.i = 0; return rlGo(); }
     return setTimeout(() => { if (railsOn() && RL.rel === S.song && RL.step === step) rlSaving(trainEnter); }, 0); }  // Andy 05:39 Dec 16: on at once (was a 900 ms wait)
@@ -63,12 +77,14 @@ function rlGo() { const q = rlQ(); if (!q || !railsOn() || S.railsPause) return 
   if (q.k === 'count' && rlIsLive() && (((S.info && S.info.mark) || {}).live === true || ((S.info && S.info.mark) || {}).feel === 'live') && (!RL.follow || RL.follow.rel !== S.song) && S.warp && S.warp.length < 0.5 * ((S.info.beats || []).length / barLen())) rlFollow(true);  // a song he set to Live tempo opens following the drummer (a guessed Live tempo is tested on the server first: Andy 15:50)
   if (q.k === 'drums') { rlBar(); return setTimeout(() => { if (railsOn() && rlQ() === q && S.tstep === 1 && !S.ttake) tRecTake(); }, 400); }
   if (q.k === 'play') return rlPlayThrough();
+  if (q.k === 'wait') { stop(); return rlBar(); }
   if (q.k === 'done') { stop(); return rlBar(); }
   rlLoop(); rlBar(); }
 // where a question sits (beats) and what it loops
 function rlSpotOf(q) { const bl = barLen();
   if (q.k === 'one' || q.k === 'count' || q.k === 'key') return { at: 0, a: -2 * bl, b: 2 * bl };
   if (q.k === 'intro') { const f = Math.floor(tFirstSoundBeat() / bl) * bl; return { at: introBeat() ?? f, a: f, b: bl }; }  // the opening, up to a bar after the Groove
+  if (q.k === 'lane') return { at: q.b, a: q.b, b: Math.min(q.b1, q.b + 8 * bl) };  // the section from its start, at most 8 bars
   if (q.b != null) return { at: q.b, a: q.b - 2 * bl, b: q.b + 2 * bl };
   return { at: 0, a: -2 * bl, b: 2 * bl }; }
 function rlLoop() { const q = rlQ(); if (!railsOn() || RL.play || !q || !S.full || !S.info) return; const s = rlSpotOf(q), dur = S.full.ab ? S.full.ab.duration : 1e9;
@@ -117,6 +133,9 @@ function rlText(q) { const m = S.info ? M() : {};  // [question, fix line, chips
   if (q.kind === 'drift') return ['Grid on the drums?', 'Not right: drag the warp flag onto the hit (dashed = old grid)', []];
   if (q.kind === 'none') return ['Nothing tapped', 'Next keeps no parts · Shift+Enter plays it again', []];
   if (q.k === 'done') return ['All right?', 'Shift+Enter goes back', []];
+  if (q.k === 'wait') return ['Listening…', '', []];
+  if (q.k === 'lane') { const n = RL.qs.filter((x) => x.k === 'lane'), j = n.indexOf(q);
+    return [`${esc(q.name || 'Part')}: ${LANE_Q[q.st] || 'Right?'}${q.done ? ' ✓' : ''} <span class="mut">${j + 1} of ${n.length}</span>`, 'Not right: right-click a block in the Lane', []]; }
   if (q.k === 'drums') return ['Play the groove', 'R starts a new take', [rlChip('1', 'Kick'), rlChip('2', 'Snare'), rlChip('3', 'Hats'), rlChip('4', esc(typeof bbName === 'function' ? bbName() : 'Clap')), rlChip('r', 'New take')]];
   return ['', '', []]; }
 // the question gets its own strip (the shell turns it into the box on the waveform)
@@ -152,6 +171,9 @@ async function rlYes_() { const q = rlQ(); if (!q) return await trainEnter();
     if (q.k === 'intro') ttick('intro');
     if (q.k === 'key') { const o = ((M().key_check || {}).options || [])[RL.keyIdx]; rlStopChord(); if (o && RL.keyPick && RL.keyPick !== S.info.key) { try { const m = await api('/api/song/key', { rel: S.song, key: o.key }); S.info.mark = m; S.info.key = m.key; buildTrack(); draw(); toast(`Key set to ${m.key}`, 1500); } catch (x) { toast(x.message); } } RL.keyPick = null; ttick('key'); }
     if (q.k === 'play') { if (RL.play) return rlEndPlay(); return rlPlayThrough(); }
+    if (q.k === 'wait') return;
+    if (q.k === 'lane') { const rel = S.song;  // Enter finishes the section: its untouched blocks count as right; the rest of the song is heard again with his fixes
+      try { const r = await api('/api/song/lane-section', { rel, stem: q.st, b0: q.b, draft: true }); q.done = true; if (S.song === rel) sbPut(q.st, rel, r); } catch (x) { return toast('Not saved: ' + x.message, 3000); } }
     if (RL.review) { if (RL.review.i < RL.review.items.length - 1) { RL.review.i++; return rlGo(); } RL.review = null; ['starts', 'names', 'fills'].forEach((k) => ttick(k)); stop(); return await trainEnter(); }
     if (RL.i < RL.qs.length - 1) { RL.i++; return rlGo(); }
     stop(); return await trainEnter();

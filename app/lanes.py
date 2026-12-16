@@ -7,6 +7,7 @@ kept in the song's marks ("drum_fix", "vocal_fix", by the part's beat) and win f
 """
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import numpy as np
@@ -16,8 +17,114 @@ import engine as E
 GROOVES = ["Backbeat", "Funk", "Disco", "Four on the floor", "Half-time", "Shuffle", "Motown", "Boom bap",
            "Breakbeat", "One drop", "Bossa", "Afrobeat", "Two-step"]  # the library list's names (Andy 20:34)
 VOCALS = ["Male", "Female", "Group"]
-VERSION = 1
+VERSION = 2  # 2: vocal blocks keep their pitch + poly (for Learn)
 _CACHE: dict = {}
+FIX_KEY = {"ton": "chord_fix", "drm": "drum_fix", "vox": "vocal_fix"}
+STEM_OF = {"chords": "ton", "drums": "drm", "vocals": "vox"}
+
+
+# ---------- his fixes, drafts and finished sections (Andy 21:35-21:59 UTC Dec 16) ----------
+# In Learn a fix is a DRAFT (marks "lane_draft"[stem]["fix"]) until he saves the whole step; outside Learn it saves
+# at once. A section he finishes with Enter goes in "lane_draft"[stem]["ok"] in Learn, "lane_ok"[stem] once saved:
+# the blocks in it he didn't touch count as right. Only saved fixes and sections are scored or learned from.
+def _k(b) -> str:
+    return f"{float(b):g}"
+
+
+def fixes(m: dict, stem: str, drafts: bool = True) -> dict:
+    """His picks for a stem's Lane by block start (draft picks on top). A draft "" = back to the app's guess."""
+    f = dict(m.get(FIX_KEY[stem]) or {})
+    if drafts:
+        for k, v in (((m.get("lane_draft") or {}).get(stem) or {}).get("fix") or {}).items():
+            if v in (None, ""):
+                f.pop(k, None)
+            else:
+                f[k] = v
+    return f
+
+
+def ok_sections(m: dict, stem: str, drafts: bool = True) -> set:
+    ok = set((m.get("lane_ok") or {}).get(stem) or [])
+    if drafts:
+        ok |= set(((m.get("lane_draft") or {}).get(stem) or {}).get("ok") or [])
+    return ok
+
+
+def _put(rel: str, stem: str, updates: dict, draft: bool):
+    """updates: {block start key: value or None}."""
+    s = E.rel_to_path(rel)
+    m = E.mark_of(s)
+    if draft:
+        d = dict(m.get("lane_draft") or {})
+        x = dict(d.get(stem) or {})
+        fx = dict(x.get("fix") or {})
+        for k, v in updates.items():
+            fx[k] = v if v not in (None, "") else ""
+        x["fix"] = fx
+        d[stem] = x
+        E.save_mark(s, lane_draft=d)
+    else:
+        cur = dict(m.get(FIX_KEY[stem]) or {})
+        for k, v in updates.items():
+            if v in (None, ""):
+                cur.pop(k, None)
+            else:
+                cur[k] = v
+        E.save_mark(s, **{FIX_KEY[stem]: cur or None})
+
+
+def section_done(rel: str, stem: str, b0: float, draft: bool = True) -> dict:
+    """Enter on a section (Andy 21:35): it is finished; its untouched blocks count as right."""
+    s = E.rel_to_path(rel)
+    m = E.mark_of(s)
+    if draft:
+        d = dict(m.get("lane_draft") or {})
+        x = dict(d.get(stem) or {})
+        x["ok"] = sorted(set(x.get("ok") or []) | {_k(b0)}, key=float)
+        d[stem] = x
+        E.save_mark(s, lane_draft=d)
+    else:
+        ok = dict(m.get("lane_ok") or {})
+        ok[stem] = sorted(set(ok.get(stem) or []) | {_k(b0)}, key=float)
+        E.save_mark(s, lane_ok=ok)
+    return lane(rel, stem)
+
+
+def commit(rel: str, stem: str) -> dict:
+    """He saved the step: the drafts become his answers."""
+    s = E.rel_to_path(rel)
+    m = E.mark_of(s)
+    d = dict(m.get("lane_draft") or {})
+    x = d.pop(stem, None) or {}
+    upd = {}
+    cur = dict(m.get(FIX_KEY[stem]) or {})
+    for k, v in (x.get("fix") or {}).items():
+        if v in (None, ""):
+            cur.pop(k, None)
+        else:
+            cur[k] = v
+    upd[FIX_KEY[stem]] = cur or None
+    ok = dict(m.get("lane_ok") or {})
+    if x.get("ok"):
+        ok[stem] = sorted(set(ok.get(stem) or []) | set(x["ok"]), key=float)
+    upd["lane_ok"] = ok or None
+    upd["lane_draft"] = d or None
+    E.save_mark(s, **upd)
+    return lane(rel, stem)
+
+
+def lane(rel: str, stem: str) -> dict:
+    out = chord_lane(rel) if stem == "ton" else drum_lane(rel) if stem == "drm" else vocal_lane(rel)
+    m = E.mark_of(E.rel_to_path(rel))
+    out["ok"] = sorted(ok_sections(m, stem), key=float)
+    out["sections"] = [{"b0": b0, "b1": b1, "name": nm} for b0, b1, _, _, nm in _parts(rel)]
+    out["draft"] = bool(((m.get("lane_draft") or {}).get(stem) or {}))
+    return out
+
+
+def learned() -> dict:
+    """What the Lane Learn buttons kept (only when it scored better on his checked sections)."""
+    return dict((E.settings().get("lane_learned") or {}))
 
 
 # ---------- parts in seconds ----------
@@ -148,14 +255,28 @@ def _letters(blocks, key="name"):
         x["letter"] = "ABCDEFGH"[min(hit, 7)]
 
 
+def _app_drums(rel: str) -> list:
+    """The app's own drum blocks (learned renames applied), each with its name + letter."""
+    ren = learned().get("drums") or {}
+    out = []
+    for x in _cached(rel, "drums", _drums):
+        y = dict(x)
+        y["name"] = ren.get(y["name"], y["name"])
+        out.append(y)
+    _letters(out)
+    return out
+
+
 def drum_lane(rel: str) -> dict:
     s = E.rel_to_path(rel)
-    raw = _cached(rel, "drums", _drums)
-    fix = E.mark_of(s).get("drum_fix") or {}
+    app = _app_drums(rel)
+    fix = fixes(E.mark_of(s), "drm")
     out = []
-    for x in raw:
+    for x in app:
         y = dict(x)
-        mine = fix.get(f"{x['b0']:g}")
+        y["app"] = f"{x['name']} {x['letter']}"
+        y["app_name"] = x["name"]
+        mine = fix.get(_k(x["b0"]))
         y["by"] = "andy" if mine else "app"
         if mine:
             y["name"] = mine
@@ -167,26 +288,32 @@ def drum_lane(rel: str) -> dict:
     return {"blocks": out, "names": GROOVES}
 
 
-def set_drum(rel: str, b0: float, name: str | None) -> dict:
-    s = E.rel_to_path(rel)
+def set_drum(rel: str, b0: float, name: str | None, draft: bool = False) -> dict:
+    """He names a part's groove. Every part with the same pattern (the app's same name + letter) takes it too
+    (Andy 21:39 Dec 16)."""
     if name and name not in GROOVES:
         raise ValueError(f"unknown groove: {name}")
-    cur = dict(E.mark_of(s).get("drum_fix") or {})
-    k = f"{float(b0):g}"
-    if name:
-        cur[k] = name
-    else:
-        cur.pop(k, None)
-    E.save_mark(s, drum_fix=cur or None)
-    return drum_lane(rel)
+    app = _app_drums(rel)
+    me = next((x for x in app if abs(x["b0"] - float(b0)) < 1e-6), None)
+    grp = [x for x in app if me and x["name"] == me["name"] and x["letter"] == me["letter"]] or ([me] if me else [])
+    keys = [_k(x["b0"]) for x in grp] or [_k(b0)]
+    _put(rel, "drm", {k: name for k in keys}, draft)
+    return lane(rel, "drm")
 
 
 # ---------- vocals ----------
-def voice_kind(f0: np.ndarray, poly: float) -> str:
-    """Male / Female / Group from a part's sung pitches (Hz, voiced frames) and how often 2+ notes sound at once."""
-    if poly >= 0.45:
+HZ, POLY = 255.0, 0.45  # Female from this median pitch up; Group from this share of 2+ notes at once
+
+
+def voice_kind(f0, poly: float, hz: float | None = None, poly_at: float | None = None) -> str:
+    """Male / Female / Group from a part's sung pitches (Hz, voiced frames, or their median) and how often 2+ notes
+    sound at once. The thresholds can be re-tuned by the Vocals Learn button."""
+    L = learned().get("vocals") or {}
+    hz = float(hz if hz is not None else L.get("hz", HZ))
+    poly_at = float(poly_at if poly_at is not None else L.get("poly", POLY))
+    if poly >= poly_at:
         return "Group"
-    return "Female" if float(np.median(f0)) >= 255 else "Male"
+    return "Female" if float(np.median(f0)) >= hz else "Male"
 
 
 def _vocals(s: Path, vox: Path, parts):
@@ -223,7 +350,7 @@ def _vocals(s: Path, vox: Path, parts):
         if vo.sum() < 10:
             continue
         poly = float(np.mean(P[on] >= 2))
-        out.append({"b0": b0, "b1": b1, "label": voice_kind(F[vo], poly)})
+        out.append({"b0": b0, "b1": b1, "f0": float(np.median(F[vo])), "poly": poly})
     return out
 
 
@@ -234,11 +361,13 @@ def vocal_lane(rel: str) -> dict:
     except Exception as e:  # noqa: BLE001
         E._log(f"vocal lane: {s.name}: {type(e).__name__}: {e}")
         raw = []
-    fix = E.mark_of(s).get("vocal_fix") or {}
+    fix = fixes(E.mark_of(s), "vox")
     out = []
     for x in raw:
-        y = dict(x)
-        mine = fix.get(f"{x['b0']:g}")
+        y = {k: v for k, v in x.items() if k not in ("f0", "poly")}
+        y["app"] = voice_kind([x["f0"]], x["poly"]) if "f0" in x else x.get("label", "Male")
+        y["label"] = y["app"]
+        mine = fix.get(_k(x["b0"]))
         y["by"] = "andy" if mine else "app"
         if mine:
             y["label"] = mine
@@ -246,17 +375,14 @@ def vocal_lane(rel: str) -> dict:
     return {"blocks": out, "names": VOCALS}
 
 
-def cycle_vocal(rel: str, b0: float) -> dict:
+def cycle_vocal(rel: str, b0: float, draft: bool = False) -> dict:
     """Right-click a vocal block: Male -> Female -> Group -> Male (Andy 21:15 UTC Dec 16)."""
-    s = E.rel_to_path(rel)
     cur = next((x for x in vocal_lane(rel)["blocks"] if abs(x["b0"] - float(b0)) < 1e-6), None)
     if not cur:
         raise ValueError("no vocal block there")
     nxt = VOCALS[(VOCALS.index(cur["label"]) + 1) % len(VOCALS)] if cur["label"] in VOCALS else VOCALS[0]
-    fix = dict(E.mark_of(s).get("vocal_fix") or {})
-    fix[f"{float(b0):g}"] = nxt
-    E.save_mark(s, vocal_fix=fix)
-    return vocal_lane(rel)
+    _put(rel, "vox", {_k(b0): nxt}, draft)
+    return lane(rel, "vox")
 
 
 def summary(rel: str) -> dict:
@@ -270,3 +396,447 @@ def summary(rel: str) -> dict:
     d = main(drum_lane(rel)["blocks"], "name") if E.stem_path(s, "drm") else None
     v = main(vocal_lane(rel)["blocks"], "label") if E.stem_path(s, "vox") else None
     return {"drums": d or "No drums", "vocals": v or "None"}
+
+
+# ---------- chords (the Tonal Lane) ----------
+_CH_CACHE: dict = {}
+
+
+def _chroma(ton: Path):
+    """Bass + treble chroma and frame times of a tonal stem, saved beside the other listening results."""
+    import chords as CH
+    seen = E._saved(ton, f"chroma{CH.VERSION}")
+    if seen is not None and "tr" in seen:
+        return np.asarray(seen["b"], float), np.asarray(seen["tr"], float), np.asarray(seen["t"], float)
+    b, tr, t = CH.chroma(ton)
+    E._save_heard(ton, f"chroma{CH.VERSION}", {"b": b, "tr": tr, "t": t})
+    return b, tr, t
+
+
+def _chord_params() -> dict:
+    import chords as CH
+    p = learned().get("chords") or {}
+    return {"k": float(p.get("k", CH.K)), "stay": float(p.get("stay", CH.STAY)), "bass_w": float(p.get("bass_w", CH.BASS_W))}
+
+
+def _frames(ton: Path, params: dict, bonus=None, force=None):
+    """Chord label per frame (and frame times): the saved reading when nothing is learned, favoured or forced."""
+    import chords as CH
+    if bonus is None and not force and params == _chord_params() and not learned().get("chords"):
+        return E._chord_frames(ton)
+    b, tr, t = _chroma(ton)
+    return CH.decode(b, tr, k=params["k"], stay=params["stay"], bass_w=params["bass_w"], bonus=bonus, force=force), t
+
+
+def _per_beat(ch, fb):
+    """Majority chord per whole beat (None where nothing plays), a one-beat blip between the same chord folded in."""
+    from collections import Counter
+    if not len(fb):
+        return [], 0
+    b_lo, b_hi = int(np.floor(fb[0])), int(np.ceil(fb[-1]))
+    idx = np.floor(fb).astype(int)
+    per: dict = {}
+    for c, i in zip(ch, idx):
+        per.setdefault(int(i), []).append(c)
+    lab = []
+    for b in range(b_lo, b_hi):
+        cs = [c for c in per.get(b, []) if c != "N"]
+        heard = len(cs) >= 0.5 * max(1, len(per.get(b, [])))
+        lab.append(Counter(cs).most_common(1)[0][0] if cs and heard else None)
+    for i in range(1, len(lab) - 1):
+        if lab[i - 1] is not None and lab[i - 1] == lab[i + 1] and lab[i] != lab[i - 1]:
+            lab[i] = lab[i - 1]
+    return lab, b_lo
+
+
+def _fix_span(v, b0: float, app_blocks) -> tuple:
+    """A chord fix is "Am7" (old: the app block starting there) or {"c": "Am7", "b1": 12}."""
+    if isinstance(v, dict):
+        return v.get("c"), float(v.get("b1", b0 + 1))
+    hit = next((x for x in app_blocks if abs(x["b0"] - b0) < 1e-6), None)
+    return v, float(hit["b1"]) if hit else b0 + 1
+
+
+def _merge(lab, b_lo, by=None, app=None):
+    out = []
+    for i, c in enumerate(lab):
+        if c is None:
+            continue
+        b = b_lo + i
+        w = by[i] if by else "app"
+        if out and out[-1]["chord"] == c and out[-1]["b1"] == b and out[-1]["by"] == w:
+            out[-1]["b1"] = b + 1
+        else:
+            out.append({"b0": b, "b1": b + 1, "chord": c, "by": w, "app": app[i] if app else c})
+    return out
+
+
+def chord_lane(rel: str) -> dict:
+    """Every chord as a block where it changes (Andy 21:04-21:15 UTC Dec 16): [{b0, b1, chord, guesses, by, app}].
+    Once he has picked chords, the rest of the song is heard again FAVOURING them (Andy 21:35-21:38): chords he
+    picked anywhere count a little likelier everywhere, and much likelier in parts of the same name as a part he
+    finished. Finished parts keep what he saw when he pressed Enter."""
+    from collections import Counter
+    import chords as CH
+    s = E.rel_to_path(rel)
+    ton = E.stem_path(s, "ton")
+    bm = E._beat_map(s)
+    if not ton or not bm:
+        return {"blocks": []}
+    to_b, to_s = bm
+    P = _chord_params()
+    ch0, t = _frames(ton, P)
+    if not len(t):
+        return {"blocks": []}
+    fb = to_b(t)
+    lab0, b_lo = _per_beat(ch0, fb)
+    pretty0 = [CH.pretty(c) if c else None for c in lab0]
+    app_blocks = _merge(pretty0, b_lo)
+    m = E.mark_of(s)
+    fx = fixes(m, "ton")
+    ok = ok_sections(m, "ton")
+    parts = _parts(rel)
+    spans = {k: _fix_span(v, float(k), app_blocks) for k, v in fx.items()}
+    final = list(pretty0)
+    if spans or ok:
+        labs = CH.labels(P["bass_w"])
+        ix: dict = {}
+        for j, l in enumerate(labs):
+            ix.setdefault(CH.pretty(l) if l != "N" else "N", []).append(j)
+        n = len(labs)
+        mine = {c for c, _ in spans.values() if c}
+        bonus = np.ones((len(t), n))
+        for c in mine:
+            bonus[:, ix.get(c, [])] *= 2.0
+        sec_of = lambda b: next((p for p in parts if p[0] <= b < p[1]), None)  # noqa: E731
+        # chords of each finished part (after his fixes) make the same-named parts favour them
+        by_name: dict = {}
+        cur = list(pretty0)
+        for k, (c, b1) in spans.items():
+            for b in range(int(np.floor(float(k))), int(np.ceil(b1))):
+                if 0 <= b - b_lo < len(cur) and c:
+                    cur[b - b_lo] = c
+        for p in parts:
+            if _k(p[0]) in ok and p[4]:
+                for b in range(int(p[0]), int(p[1])):
+                    if 0 <= b - b_lo < len(cur) and cur[b - b_lo]:
+                        by_name.setdefault(p[4], set()).add(cur[b - b_lo])
+        fbi = np.floor(fb).astype(int)
+        for i, b in enumerate(fbi):
+            p = sec_of(b)
+            if p and p[4] in by_name and _k(p[0]) not in ok:
+                for c in by_name[p[4]]:
+                    bonus[i, ix.get(c, [])] *= 2.5
+        force = {}
+        for k, (c, b1) in spans.items():
+            js = ix.get(c) if c else None
+            if js:
+                for i in np.where((fb >= float(k)) & (fb < b1))[0]:
+                    force[int(i)] = js[0]
+        key = (str(ton), json.dumps(sorted((k, c, b1) for k, (c, b1) in spans.items())), json.dumps(sorted(ok)), json.dumps(P))
+        if _CH_CACHE.get(rel, {}).get("k") == key:
+            fav = _CH_CACHE[rel]["v"]
+        else:
+            try:
+                chf, _ = _frames(ton, P, bonus=bonus, force=force)
+                fav, _ = _per_beat(chf, fb)
+                fav = [CH.pretty(c) if c else None for c in fav]
+            except Exception as e:  # noqa: BLE001  can't hear it again (no Essentia, unreadable stem): his picks still show
+                E._log(f"chord lane: {s.name}: not heard again ({type(e).__name__}: {e})")
+                fav = list(pretty0)
+            _CH_CACHE[rel] = {"k": key, "v": fav}
+        for i in range(len(final)):
+            p = sec_of(b_lo + i)
+            if not (p and _k(p[0]) in ok):
+                final[i] = fav[i] if i < len(fav) else final[i]
+    by = ["app"] * len(final)
+    for k, (c, b1) in spans.items():
+        for b in range(int(np.floor(float(k))), int(np.ceil(b1))):
+            i = b - b_lo
+            if 0 <= i < len(final) and c:
+                final[i] = c
+                by[i] = "andy"
+    blocks = _merge(final, b_lo, by, pretty0)
+    idx = np.floor(fb).astype(int)
+    for x in blocks:
+        sel = [c for c, i in zip(ch0, idx) if x["b0"] <= i < x["b1"] and c != "N"]
+        g = [CH.pretty(c) for c, _ in Counter(sel).most_common(4)]
+        for c in list(g):  # its plain major/minor too, and the relative (same notes, other root)
+            p = CH.triad(c)
+            if p:
+                for alt in (CH.key_name(*p), CH.key_name((p[0] + 9) % 12, "min") if p[1] == "maj" else CH.key_name((p[0] + 3) % 12, "maj")):
+                    if alt not in g:
+                        g.append(alt)
+        g = g[:6]
+        if x["app"] and x["app"] not in g:
+            g.append(x["app"])  # the app's first reading stays one click away
+        x["guesses"] = g
+    return {"blocks": blocks}
+
+
+def set_chord(rel: str, b0: float, chord: str | None, b1: float | None = None, draft: bool = False) -> dict:
+    """He picks a chord block's chord (right-click, best guesses first). None/"" = back to the app's."""
+    import chords as CH
+    if chord:
+        if not CH.parse(chord):
+            raise ValueError(f"not a chord: {chord}")
+        v = {"c": CH.pretty(chord), "b1": float(b1)} if b1 is not None else CH.pretty(chord)
+    else:
+        v = None
+    _put(rel, "ton", {_k(b0): v}, draft)
+    return lane(rel, "ton")
+
+
+# ---------- the score: this song (top right) and every training song (Scores rows) ----------
+STEPS = [(0, "Start"), (2, "Parts"), (1, "Drums"), (4, "Chords"), (5, "Vocals")]  # Andy 21:42: Start, Parts, Drums, Chords, Vocals
+LANE_OF = {1: "drm", 4: "ton", 5: "vox"}
+WORD = {"drm": "Drums", "ton": "Chord", "vox": "Vocal"}
+
+
+def _bar_word(beats: float) -> str:
+    n = abs(beats) / 4
+    if n < 0.2:
+        return f"{abs(beats):g} beat{'s' if abs(beats) != 1 else ''} {'later' if beats > 0 else 'earlier'}"
+    return f"{n:.0f} bar{'s' if round(n) != 1 else ''} {'later' if beats > 0 else 'earlier'}" if abs(n - round(n)) < 0.13 else f"{n:.1f} bars {'later' if beats > 0 else 'earlier'}"
+
+
+def _lane_boxes(rel: str, stem: str, drafts: bool = False) -> list:
+    """One box per block: ok = the app was right (an untouched block in a finished section), fix = he changed it,
+    todo = not checked yet. Each box says what moved."""
+    try:
+        L = lane(rel, stem)
+    except Exception:  # noqa: BLE001
+        return []
+    m = E.mark_of(E.rel_to_path(rel))
+    ok = ok_sections(m, stem, drafts)
+    secs = L.get("sections") or []
+    out = []
+    for x in L.get("blocks") or []:
+        sec = next((p for p in secs if p["b0"] <= x["b0"] < p["b1"]), None)
+        done = bool(sec and _k(sec["b0"]) in ok)
+        now = x.get("chord") or x.get("label")
+        was = x.get("app") or now
+        bar = int(x["b0"] // 4) + 1
+        where = f"{sec['name']} · bar {bar}" if sec and sec.get("name") else f"bar {bar}"
+        if not done:
+            out.append({"s": "todo", "tip": f"{where}: {now} (to check)"})
+        elif x.get("by") == "andy" and was != now:
+            out.append({"s": "fix", "tip": f"{where}: {WORD[stem]} {was} → {now}"})
+        else:
+            out.append({"s": "ok", "tip": f"{where}: {now} (Scan right)"})
+    return out
+
+
+def song_score(rel: str) -> dict:
+    """The selected song's score for the top-right panel (Andy 21:44-21:51 Dec 16): per Learn step, one box per guess:
+    green = the app was right, orange = he fixed it (hover says what moved), grey = still to check."""
+    import train
+    s = E.rel_to_path(rel)
+    m = E.mark_of(s)
+    rec = train._read()["songs"].get(rel) or {}
+    done = list(rec.get("done") or []) + [False] * 7
+    is_set = bool(m.get("confirmed"))
+    g = m.get("app_guess") or {}
+    bm = E._beat_map(s)
+    steps = []
+    # Start: The Groove
+    box = []
+    if g.get("drop") is not None and m.get("drop") is not None and (done[0] or is_set):
+        d = float(m["drop"]) - float(g["drop"])
+        if abs(d) <= 0.15:
+            box.append({"s": "ok", "tip": "Groove: Scan right"})
+        else:
+            db = float(bm[0](float(m["drop"])) - bm[0](float(g["drop"]))) if bm else d * 2
+            box.append({"s": "fix", "tip": f"Groove: moved {_bar_word(round(db * 4) / 4)}"})
+    else:
+        box.append({"s": "todo", "tip": "Groove: to check"})
+    steps.append({"step": 0, "name": "Start", "boxes": box, "done": bool(done[0] or is_set)})
+    # Parts: each part he marked
+    box = []
+    if m.get("parts_by_andy") and (done[2] or is_set):
+        his, _ = E.parts_marked(m.get("parts") or [])
+        app = [{"b": float(p["b"]), "name": p.get("name")} for p in (g.get("parts") or []) if p.get("b") is not None]
+        for p in his:
+            bar = int(p["b"] // 4) + 1
+            near = min(app, key=lambda q: abs(q["b"] - p["b"]), default=None)
+            if near and abs(near["b"] - p["b"]) <= 0.25 and near["name"] == p["name"]:
+                box.append({"s": "ok", "tip": f"{p['name']} · bar {bar}: Scan right"})
+            elif near and abs(near["b"] - p["b"]) <= 0.25:
+                box.append({"s": "fix", "tip": f"Bar {bar}: {near['name'] or 'part'} → {p['name']}"})
+            elif near and abs(near["b"] - p["b"]) <= 8:
+                box.append({"s": "fix", "tip": f"{p['name']}: moved bar {int(near['b'] // 4) + 1} → {bar}"})
+            else:
+                box.append({"s": "fix", "tip": f"{p['name']}: added at bar {bar}"})
+    if not box:
+        box.append({"s": "todo", "tip": "Parts: to check"})
+    steps.append({"step": 2, "name": "Parts", "boxes": box, "done": bool(done[2] or (is_set and m.get("parts_by_andy")))})
+    for i, nm in ((1, "Drums"), (4, "Chords"), (5, "Vocals")):
+        stem = LANE_OF[i]
+        has = E.stem_path(s, stem) is not None
+        b = _lane_boxes(rel, stem, drafts=True) if has else []
+        steps.append({"step": i, "name": nm, "boxes": b, "done": bool(done[6] if i == 1 else done[i]), "none": not b})
+    return {"rel": rel, "steps": steps, "set": is_set, "train": is_set and m.get("train", True) is not False}
+
+
+def _training_rels(stem: str) -> list:
+    out = []
+    for rel in E.answer_key():
+        try:
+            m = E.mark_of(E.rel_to_path(rel))
+        except Exception:  # noqa: BLE001
+            continue
+        if (m.get("lane_ok") or {}).get(stem):
+            out.append(rel)
+    return out
+
+
+def scores() -> dict:
+    """Scores rows per Lane (Andy 21:42): right N of M over the training songs' finished sections."""
+    out = {}
+    for name, stem in STEM_OF.items():
+        r = n = 0
+        rels = _training_rels(stem)
+        for rel in rels:
+            for b in _lane_boxes(rel, stem):
+                if b["s"] == "todo":
+                    continue
+                n += 1
+                r += b["s"] == "ok"
+        out[name] = {"right": r, "of": n, "songs": len(rels), "learned": bool(learned().get(name))}
+    return out
+
+
+# ---------- Learn buttons (Andy 21:40: only kept when it scores better on his checked sections) ----------
+def _truth_blocks(stem: str) -> list:
+    """(rel, block) for every block in a finished section of a training song: his answer is the block's value."""
+    out = []
+    for rel in _training_rels(stem):
+        try:
+            L = lane(rel, stem)
+        except Exception:  # noqa: BLE001
+            continue
+        ok = set(L.get("ok") or [])
+        for x in L.get("blocks") or []:
+            sec = next((p for p in L.get("sections") or [] if p["b0"] <= x["b0"] < p["b1"]), None)
+            if sec and _k(sec["b0"]) in ok:
+                out.append((rel, x))
+    return out
+
+
+def _save_learned(name: str, v):
+    L = learned()
+    if v is None:
+        L.pop(name, None)
+    else:
+        L[name] = v
+    E.save_settings({"lane_learned": L})
+
+
+def learn(name: str) -> dict:
+    if name == "chords":
+        return _learn_chords()
+    if name == "drums":
+        return _learn_drums()
+    if name == "vocals":
+        return _learn_vocals()
+    raise ValueError("lane is chords, drums or vocals")
+
+
+def _learn_vocals() -> dict:
+    s_raw = []
+    for rel, x in _truth_blocks("vox"):
+        raw = next((r for r in _cached(rel, "vocals", _vocals) if abs(r["b0"] - x["b0"]) < 1e-6 and "f0" in r), None)
+        if raw:
+            s_raw.append((raw["f0"], raw["poly"], x["label"]))
+    if len(s_raw) < 5:
+        return {"lane": "vocals", "kept": False, "n": len(s_raw), "why": "Finish at least 5 vocal parts on training songs first."}
+    L = learned().get("vocals") or {}
+    cur = (float(L.get("hz", HZ)), float(L.get("poly", POLY)))
+    acc = lambda hz, pl: sum(voice_kind([f], p, hz, pl) == t for f, p, t in s_raw) / len(s_raw)  # noqa: E731
+    before = acc(*cur)
+    best = max(((acc(hz, pl), -abs(hz - cur[0]) / 100 - abs(pl - cur[1]), hz, pl) for hz in range(190, 331, 5)
+                for pl in np.arange(0.25, 0.71, 0.05)))
+    after, hz, pl = best[0], float(best[2]), round(float(best[3]), 2)
+    kept = after > before
+    if kept:
+        _save_learned("vocals", {"hz": hz, "poly": pl, "n": len(s_raw), "before": round(before, 3), "after": round(after, 3)})
+    return {"lane": "vocals", "kept": kept, "n": len(s_raw), "before": round(before, 3), "after": round(after if kept else before, 3)}
+
+
+def _learn_drums() -> dict:
+    from collections import Counter
+    old = learned().get("drums") or {}
+    raw_rows = []  # (the app's raw name before any rename it learned, his name)
+    for rel in _training_rels("drm"):
+        L = lane(rel, "drm")
+        ok = set(L.get("ok") or [])
+        raw = {_k(r["b0"]): r["name"] for r in _cached(rel, "drums", _drums)}
+        for x in L["blocks"]:
+            sec = next((p for p in L["sections"] if p["b0"] <= x["b0"] < p["b1"]), None)
+            if sec and _k(sec["b0"]) in ok and _k(x["b0"]) in raw:
+                raw_rows.append((raw[_k(x["b0"])], x["name"]))
+    if len(raw_rows) < 5:
+        return {"lane": "drums", "kept": False, "n": len(raw_rows), "why": "Finish at least 5 drum parts on training songs first."}
+    acc = lambda ren: sum(ren.get(a, a) == t for a, t in raw_rows) / len(raw_rows)  # noqa: E731
+    before = acc(old)
+    ren = {}
+    for a in {a for a, _ in raw_rows}:
+        c = Counter(t for x, t in raw_rows if x == a)
+        t, k = c.most_common(1)[0]
+        if t != a and k >= 3 and k / sum(c.values()) >= 0.6:
+            ren[a] = t
+    after = acc(ren)
+    kept = after > before
+    if kept:
+        _save_learned("drums", ren)
+    return {"lane": "drums", "kept": kept, "n": len(raw_rows), "before": round(before, 3), "after": round(after if kept else before, 3), "renames": ren if kept else old}
+
+
+def _learn_chords() -> dict:
+    import chords as CH
+    data = []
+    for rel in _training_rels("ton")[:40]:
+        s = E.rel_to_path(rel)
+        ton, bm = E.stem_path(s, "ton"), E._beat_map(s)
+        if not ton or not bm:
+            continue
+        L = lane(rel, "ton")
+        ok = set(L.get("ok") or [])
+        truth = {}
+        for x in L["blocks"]:
+            sec = next((p for p in L["sections"] if p["b0"] <= x["b0"] < p["b1"]), None)
+            if sec and _k(sec["b0"]) in ok:
+                for b in range(int(x["b0"]), int(x["b1"])):
+                    truth[b] = x["chord"]
+        if truth:
+            b, tr, t = _chroma(ton)
+            data.append((b, tr, bm[0](t), truth))
+    if sum(len(d[3]) for d in data) < 32:
+        return {"lane": "chords", "kept": False, "n": len(data), "why": "Finish more chord parts on training songs first."}
+
+    def acc(P):
+        r = n = 0
+        for b, tr, fb, truth in data:
+            lab, b_lo = _per_beat(CH.decode(b, tr, k=P["k"], stay=P["stay"], bass_w=P["bass_w"]), fb)
+            for beat, c in truth.items():
+                i = beat - b_lo
+                n += 1
+                r += 0 <= i < len(lab) and lab[i] is not None and CH.pretty(lab[i]) == c
+        return r / max(1, n)
+    cur = _chord_params()
+    before = acc(cur)
+    best, after = cur, before
+    for k in (2.0, 3.0, 4.0, 5.0):
+        for stay in (0.999, 0.9995, 0.9998):
+            for bw in (0.3, 0.5, 0.8):
+                P = {"k": k, "stay": stay, "bass_w": bw}
+                if P == cur:
+                    continue
+                a = acc(P)
+                if a > after + 1e-9:
+                    best, after = P, a
+    kept = after > before
+    if kept:
+        _save_learned("chords", {**best, "before": round(before, 3), "after": round(after, 3)})
+        _CH_CACHE.clear()
+    return {"lane": "chords", "kept": kept, "n": len(data), "before": round(before, 3), "after": round(after, 3)}

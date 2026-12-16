@@ -276,7 +276,7 @@ class H(BaseHTTPRequestHandler):
             elif u.path == "/api/batch/preview":
                 self._json(E.batch_preview(body.get("rels") or [], bool(body.get("rescan"))))
             elif u.path == "/api/song/lock":  # ADR 0089: the padlock is Confirm (closed = confirmed)
-                out = E.set_lock(body["rel"], body.get("on", True))
+                out = E.set_lock(body["rel"], body.get("on", True), body.get("train"))
                 if body.get("on", True):
                     import questions
                     try:
@@ -322,17 +322,36 @@ class H(BaseHTTPRequestHandler):
                 self._json(E.song_chords(body["rel"]))
             elif u.path == "/api/song/lane":  # Andy 21:04 Dec 16: the Lane for the drum / vocal stem
                 import lanes
-                self._json(lanes.drum_lane(body["rel"]) if body.get("stem") == "drm" else lanes.vocal_lane(body["rel"]))
-            elif u.path == "/api/song/lane-fix":
+                self._json(lanes.lane(body["rel"], body.get("stem") or "drm"))
+            elif u.path == "/api/song/lane-fix":  # draft: true in Learn (Andy 21:55: drafts until the step is saved)
                 import lanes
+                dr = bool(body.get("draft"))
                 if body.get("stem") == "drm":
-                    self._json(lanes.set_drum(body["rel"], float(body["b0"]), body.get("name")))
+                    self._json(lanes.set_drum(body["rel"], float(body["b0"]), body.get("name"), dr))
                 else:
-                    self._json(lanes.cycle_vocal(body["rel"], float(body["b0"])))
+                    self._json(lanes.cycle_vocal(body["rel"], float(body["b0"]), dr))
+            elif u.path == "/api/song/lane-section":  # Enter on a section in a Lane step (Andy 21:35)
+                import lanes
+                self._json(lanes.section_done(body["rel"], body["stem"], float(body["b0"]), bool(body.get("draft", True))))
+            elif u.path == "/api/song/lane-commit":  # the step is saved: drafts become his answers
+                import lanes
+                self._json(lanes.commit(body["rel"], body["stem"]))
+            elif u.path == "/api/lanes/scores":  # Scores: a row per Lane (Andy 21:42)
+                import lanes
+                self._json(lanes.scores())
+            elif u.path == "/api/song/lane-learn":  # Scores: a Lane's Learn button (keeps it only if it scores better)
+                import lanes
+                self._json(lanes.learn(body["lane"]))
+            elif u.path == "/api/song/score":  # the selected song's score, top right (Andy 21:44-21:51)
+                import lanes
+                self._json(lanes.song_score(body["rel"]))
+            elif u.path == "/api/song/train":  # the library's lightbulb: this set song trains the app or not (Andy 22:04)
+                self._json(E.set_train(body["rel"], bool(body.get("on", True))))
             elif u.path == "/api/song/chord-blocks":  # Andy 21:04 Dec 16: the bar shows every chord with Tonal picked
                 self._json(E.chord_blocks(body["rel"]))
             elif u.path == "/api/song/chord-block":
-                self._json(E.set_chord_block(body["rel"], float(body["b0"]), body.get("chord")))
+                b1 = body.get("b1")
+                self._json(E.set_chord_block(body["rel"], float(body["b0"]), body.get("chord"), None if b1 is None else float(b1), bool(body.get("draft"))))
             elif u.path == "/api/song/part-chords":  # Andy 19:38 Dec 16: right-click a part, type its chords
                 self._json(E.set_part_chords(body["rel"], float(body["b"]), body.get("chords", "")))
             elif u.path == "/api/song/checked":
