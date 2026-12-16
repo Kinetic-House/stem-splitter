@@ -163,7 +163,7 @@ function rlLikely() {  // where the song probably changes (beats): the app's own
 function rlPlayThrough() { if (!S.full || !S.info) return; const q = rlQ(); if (!q || q.k !== 'play') return;
   const ps = partsNow(), mine = ps.some((p) => p.by === 'andy' && p.b > 0.01);
   RL.appParts = ps.filter((p) => p.by !== 'andy').map((p) => ({ b: p.b, name: p.name }));
-  if (!mine && !isLocked()) { const keep = ps.filter((p) => p.b < -0.01 || (p.by === 'andy') || (Math.abs(p.b) < 0.01 && p.name === 'Intro'));  // the app's own parts go: only what he taps counts (Andy 06:55)
+  if (!mine && !isSet()) { const keep = ps.filter((p) => p.b < -0.01 || (p.by === 'andy') || (Math.abs(p.b) < 0.01 && p.name === 'Intro'));  // the app's own parts go: only what he taps counts (Andy 06:55)
     if (keep.length !== ps.length) { partUndo(); S.edit.parts = keep; S.dirty = true; } }
   RL.likely = rlLikely(); RL.taps = []; RL.drift = []; RL.stretch = []; RL.fills0 = rlFills().map((f) => f.end);
   RL.guessWas = S.tguessHide; if (!rlTicksOn()) S.tguessHide = true;  // the app's guesses could sway his taps (his choice in Settings)
@@ -181,12 +181,12 @@ function rlEndPlay(quiet) { if (!RL.play) return; RL.play = null; stop(); S.tgue
   RL.review = { items, i: 0 }; rlGo(); }
 function rlReview(i) { const ps = partsNow(), items = ps.filter((p) => p.by === 'andy' && p.name).map((p) => ({ kind: 'part', b: p.b }));
   if (!items.length) return rlGo(); RL.review = { items, i: Math.min(i || 0, items.length - 1) }; rlGo(); }
-function rlTapPart(nm) { if (isLocked()) return toast('Locked. Press L to unlock.'); const at = S.playing && S.playBeat != null ? S.playBeat : S.cursor; if (at == null) return;
+function rlTapPart(nm) { if (isLocked()) return toast(VER_MSG, 3000); const at = S.playing && S.playBeat != null ? S.playBeat : S.cursor; if (at == null) return;
   let b = rlLean(at); if (nm === 'Intro') { if (b > 4 * barLen() || !RL.introInParts && partsNow().some((p) => p.name === 'Intro' && p.b < -0.01)) return toast('The Intro is always the first part.', 1500); b = Math.min(b, 0); }
   const ps = partsNow().filter((p) => nm !== 'Intro' || p.name !== 'Intro'), k = ps.findIndex((p) => Math.abs(p.b - b) < 0.01); partUndo();
   if (setParts(k >= 0 ? ps.map((p, j) => (j === k ? { ...p, name: nm, by: 'andy' } : p)) : ps.concat([{ b, name: nm, by: 'andy' }])) === false) return;
   RL.taps.push(b); draw(); updateHdr(); toast(`${nm} · bar ${barNo(b)}`, 900); }
-function rlTapFill() { if (isLocked()) return toast('Locked. Press L to unlock.'); const at = S.playing && S.playBeat != null ? S.playBeat : S.cursor; if (at == null) return;
+function rlTapFill() { if (isLocked()) return toast(VER_MSG, 3000); const at = S.playing && S.playBeat != null ? S.playBeat : S.cursor; if (at == null) return;
   const T = rlLean(at), a = rlFillStart(T); partUndo(); setRegion('fnew', a, T); draw(); updateHdr(); toast(`Fill into bar ${barNo(T)}`, 900); }
 // where the fill starts: the drum stem in the bar before the 1 it leads into, compared with the same spots a bar earlier
 function rlFillStart(T) { const A = S.stemAudio && S.stemAudio.drm, bl = barLen(), fb = T - 1; if (!A || !A.mx) return fb;
@@ -200,7 +200,7 @@ function rlDrumHit(t, win = 0.15) { const A = S.stemAudio && S.stemAudio.drm; if
   const i0 = Math.max(2, Math.floor((t - win) / per)), i1 = Math.min(A.mx.length - 1, Math.ceil((t + win) / per)); let best = -1, bi = -1, top = 0;
   for (let i = i0; i <= i1; i++) { top = Math.max(top, pk(i)); const r = pk(i) - pk(i - 2); if (r > best) { best = r; bi = i; } }
   return bi >= 0 && best > 0.25 * top && top > 0.02 ? (bi - 1) * per : null; }
-function rlDrift() { const at = S.playing && S.playBeat != null ? S.playBeat : S.cursor; if (at == null) return; if (!S.warp) return toast('This song has no grid yet, so the drift can\'t be fixed here.', 2000); if (isLocked()) return toast('Locked. Press L to unlock.');
+function rlDrift() { const at = S.playing && S.playBeat != null ? S.playBeat : S.cursor; if (at == null) return; if (!S.warp) return toast('This song has no grid yet, so the drift can\'t be fixed here.', 2000); if (isLocked()) return toast(VER_MSG, 3000);
   // never further than under half a 16th, so a hat or ghost note next to the 1 can't win (install check: ±130 ms jumps)
   const B = rlLean(at), t = secAt(B), win = Math.min(0.15, 0.45 * (secAt(B + 0.25) - t));
   let beat = null, d = win; for (const h of (S.info.beats || [])) { const e = Math.abs(h - t); if (e < d) { d = e; beat = h; } }
@@ -241,7 +241,7 @@ function rlFollowMarks() { const bs = (S.info && S.info.beats) || [], W = S.warp
     let sxy = 0, sxx = 0; use.forEach((i) => { sxy += (i - mx) * (T[i] - my); sxx += (i - mx) * (i - mx); });
     const t = sxx ? my + sxy / sxx * (k - mx) : T[k]; if (t >= 0) mk.push([B, +t.toFixed(4)]); }
   mk.sort((a, b) => a[0] - b[0]); return { mk, nHit, nBeat: mk.length, nNone: 0 }; }
-function rlFollow(quiet) { if (!S.warp || !S.info) return; if (isLocked()) return quiet ? null : toast('Locked. Press L to unlock.');
+function rlFollow(quiet) { if (!S.warp || !S.info) return; if (isLocked()) return quiet ? null : toast(VER_MSG, 3000);
   const r = rlFollowMarks(); if (!r || r.mk.length < 4) return quiet ? null : toast('Not enough beats heard to follow the drummer here.', 2000);
   const old = S.warp.map((m) => m.slice()); partUndo(); RL.follow = { rel: S.song, old, kind: 'live' }; S.warp = r.mk; S.edit.markers = true; S.dirty = true; RL.stretch = []; draw(); updateHdr();
   toast(`Live tempo: a warp flag on every bar's 1 (${r.mk.length}), following ${r.nHit} drum hits, smoothed so the click stays steady. Dashed lines = the old grid.`, 4000); }
@@ -342,7 +342,7 @@ function rlFocus(q) { document.querySelectorAll('#songbar .rlon, #songbar .rlup'
 function rlBody() { const on = railsOn(), was = RL.wasOn; RL.wasOn = on; document.body.classList.toggle('rails', on); if (on !== !!was && typeof applySizes === 'function') { applySizes(); if (typeof draw === 'function' && S.full) requestAnimationFrame(() => draw()); } if (!on) rlHint(null); if (!on && RL.play) rlEndPlay(true); else if (!on && was && S.playing) stop(); }
 function railsLeave() { rlSavePos(); rlEndPlay(true); rlStopChord(); clearTimeout(RL.sigT); clearTimeout(S.tfT); stop(); const rel = S.song;  // pending loop restarts die too (Night and Morning: the loop kept playing after Esc)
   if (S.dirty && !isLocked() && rel) saveSong(true, false, false, true).catch(() => {});  // keep his answers (a draft, not a Confirm)
-  S.railsOff = true; setCorner('folders', 'show'); rlBody(); setTimeout(() => { if (!railsOn() && S.playing && S.playL) stop(); }, 0); toast('Left Learn. The Learn tab brings you back to this song and question.', 3000); }
+  S.railsOff = true; rlBody(); setTimeout(() => { if (!railsOn() && S.playing && S.playL) stop(); }, 0); toast('Left Learn. The Learn tab brings you back to this song and question.', 3000); }
 
 // ---------- keys (window, capture, registered before train.js and core.js so these come first) ----------
 addEventListener('keydown', (e) => {
@@ -367,12 +367,12 @@ addEventListener('keydown', (e) => {
     return; }
   if (RL.review && q.kind === 'part' && (/^[2-8]$/.test(k) || k === '`') && !e.shiftKey) { stop2(); return rlRename(k === '`' ? 'Intro' : PART_NAMES[+k - 1]); }
 }, true);
-function rlIntroTap() { if (isLocked()) return toast('Locked. Press L to unlock.'); const at = S.playing && S.playBeat != null ? S.playBeat : S.cursor; if (at == null) return;
+function rlIntroTap() { if (isLocked()) return toast(VER_MSG, 3000); const at = S.playing && S.playBeat != null ? S.playBeat : S.cursor; if (at == null) return;
   const b = rlLean(at); if (b >= -0.01) { const ps = partsNow().filter((p) => p.name !== 'Intro' || Math.abs(p.b) < 0.01), k = ps.findIndex((p) => Math.abs(p.b) < 0.01); partUndo();  // Andy 10:18: the Intro can start on The One
     setParts(k >= 0 ? ps.map((p, j) => (j === k ? { ...p, name: 'Intro', by: 'andy' } : p)) : ps.concat([{ b: 0, name: 'Intro', by: 'andy' }])); toast('Intro starts on The One', 1200); }
   else { tTake({ k: 'intro', t: secAt(b), exact: true }); toast(`Intro starts at bar ${barNo(b)}`, 1200); }
   ttick('intro'); RL.sig = null; setTimeout(() => { if (railsOn() && rlQ() && rlQ().k === 'intro') { rlLoop(); rlBar(); } }, 150); }
-function rlRename(nm) { const q = rlQ(), ps = partsNow(), j = ps.findIndex((p) => Math.abs(p.b - q.b) < 0.6); if (j < 0) return; if (isLocked()) return toast('Locked. Press L to unlock.');
+function rlRename(nm) { const q = rlQ(), ps = partsNow(), j = ps.findIndex((p) => Math.abs(p.b - q.b) < 0.6); if (j < 0) return; if (isLocked()) return toast(VER_MSG, 3000);
   partUndo(); if (setParts(ps.map((p, i) => (i === j ? { ...p, name: nm, by: 'andy' } : p))) === false) return; draw(); updateHdr(); rlBar(); toast(partLabels(partsNow())[j] || nm, 900); }
 
 // ---------- hooks into the other screens (after every screen has loaded and hooked its own) ----------
@@ -386,10 +386,9 @@ function railsInit() {
       else if (!kind && rlManyFlags()) rlStraight(); } });
   onAfter('trainGo', 'rails', 40, () => { if (railsOn()) { const back = RL.backTo; RL.backTo = null; rlStart(S.tstep || 0, back === 'last' ? 99 : null); } });
   /* the Next lives in the question strip only (Andy 2026-12-15 15:56) */
-  if (typeof learnFootHtml === 'function') onBefore('learnFootHtml', 'rails', 40, () => (railsOn() && RL.panelQ && RL.rel === S.song && S.info ? { skip: true, value: '' } : null));
   // the step's own question would replace the buttons under his mouse
   onBefore('tBar', 'rails', 40, () => { if (!(railsOn() && S.song && RL.rel === S.song && S.info && S.infoRel === S.song && $('#tqbar'))) return null;
-    if (typeof learnFoot === 'function') learnFoot(); rlBar(); return { skip: true }; });
+    rlBar(); return { skip: true }; });
   onAfter('tBar', 'rails', 40, () => { rlBody(); if (railsOn()) { rlBar(); rlFocus(rlQ()); } });
   onBefore('trainConfirm', 'rails', 40, () => { const on = railsOn(); RL.confirming = { rel: S.song, on }; if (on) { rlEndPlay(true); rlStopChord(); S.railsNavUntil = Date.now() + 6000; } });
   onAfter('trainConfirm', 'rails', 40, () => { const c = RL.confirming || {}; RL.confirming = null;
@@ -398,12 +397,6 @@ function railsInit() {
   onFilter('trainRows', 'rails', 40, (r, lib, sub) => (sub === 'todo' || (sub == null && S.tsub !== 'open' && S.tsub !== 'bulk') ? rlOrder(r) : r));
   onBefore('openSong', 'rails', 40, (rel, keepView, force) => {
     if (railsOn() && S.song && rel && rel !== S.song && !force && !(S.railsNavUntil > Date.now())) { toast('Set or Skip this song to move on (Esc leaves Learn).', 2500); return { skip: true }; } });
-  onBefore('pickStep', 'rails', 40, (k) => { S.railsNavUntil = Date.now() + 3000; if (k !== 'answer') return; S.railsOff = false; const last = rlLast();
-    if (last) { viewList(k); renderTray(); procRender(true); setTimeout(() => (last === S.song ? rlResume() : rlOpen(last)), 0); return { skip: true }; } });  // the song he left, even when it's still open (install check B1)
-  onAfter('pickStep', 'rails', 40, () => setTimeout(rlResume, 0));
-  onBefore('setCorner', 'rails', 40, (k, how) => { RL.cornerWas = S.railsOff; if (k === 'process' && how !== 'init') S.railsOff = false; });
-  onAfter('setCorner', 'rails', 40, () => { const was = RL.cornerWas; if (S.corner !== 'process' || S.cornerFold) { rlEndPlay(true); rlStopChord(); } rlBody();
-    if (was && !S.railsOff && railsOn()) { const last = rlLast(); if (last && last !== S.song) rlOpen(last); else setTimeout(rlResume, 0); } });
   if (typeof tfPreview === 'function') onAfter('tfPreview', 'rails', 40, () => { if (railsOn() && rlQ() && rlQ().k === 'count') { rlLoop(); rlBar(); } });
   if (typeof tfTap === 'function') onAfter('tfTap', 'rails', 40, () => rlTapCheck());
   onAfter('draw', 'rails', 40, () => { if (railsOn()) { rlWatch(); rlDrawTicks(); rlDrawStretch(); rlDrawFollow(); } });

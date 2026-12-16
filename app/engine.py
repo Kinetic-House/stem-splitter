@@ -1580,7 +1580,7 @@ def _what(e: dict) -> list:
     for k in keys:
         w = WHAT_WORDS.get(k)
         if k in ("confirmed", "locked"):  # the padlock is Confirm: say which way it went
-            w = "Unlocked" if (was.get("confirmed") or was.get("locked")) else "Confirmed"
+            w = "Un-set" if (was.get("confirmed") or was.get("locked")) else "Set"
         if w and w not in out:
             out.append(w)
     if e.get("grid_was") is not None and "Grid" not in out:
@@ -1651,10 +1651,8 @@ def song_use_version(rel: str, i: int) -> dict:
 
 
 def set_restart(rel: str, t) -> dict:
-    """ADR 0078 item 5: Andy dragged the pink Restart marker (or removed it with t None). Locked songs refuse."""
+    """ADR 0078 item 5: Andy dragged the pink Restart marker (or removed it with t None)."""
     song = rel_to_path(rel)
-    if (mark_of(song) or {}).get("locked"):
-        raise ValueError("This song is locked. Unlock it first (padlock or L).")
     save_mark(song, restarts=[] if t is None else [round(float(t), 4)])
     return {"rel": rel, "restarts": [] if t is None else [round(float(t), 4)]}
 
@@ -2025,8 +2023,7 @@ def _save_song(rel: str, edit: dict):
     if "intro" in edit and edit["intro"] in (None, "none"):
         fields.update(intro_time=None, intro_beat=None)
     before = mark_of(song)
-    if before.get("locked"):  # Andy 23:51: a locked song can't change at all until he unlocks it
-        raise ValueError("This song is locked. Unlock it first (padlock or L).")
+    # Andy 00:07 Dec 16: no locks. A Set song ("locked" in the notebook = Set) can be edited; the page only saves on "Set song ↵".
     if edit.get("snapshot"):
         grid_snapshot(song)
     if "drop" in edit:

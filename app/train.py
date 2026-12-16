@@ -162,8 +162,6 @@ def _tags(g: dict) -> dict:
 def save_groove(rel: str, g: dict) -> dict:
     """The Drums step's answer: kept on the song (notebook mark "groove") with its library tags ("drum_tags")."""
     song = E.rel_to_path(rel)
-    if (E.mark_of(song) or {}).get("locked"):
-        raise ValueError("This song is locked. Unlock it first (padlock or L).")
     rows = {}
     for r in DRUM_ROWS:
         bars = [str(b)[:16].ljust(16, "0") for b in ((g.get("rows") or {}).get(r) or [])][:2]

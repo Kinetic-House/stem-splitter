@@ -41,14 +41,12 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #libsize{position:absolute;left:50%;transform:translateX(-50%);color:var(--grey-350);white-space:nowrap;pointer-events:none;font-size:12px}#crumbs{position:relative;display:flex;align-items:center;gap:2px;padding:6px 10px;border-bottom:1px solid var(--grey-950);font-size:12px;flex-wrap:wrap}
 #crumbs button{border:0;background:transparent;color:var(--grey-350);padding:2px 4px;min-height:24px}
 #crumbs button:last-of-type{color:var(--grey-0)}
-#panes{display:flex;min-height:0;position:relative}#treebtn{display:none;flex:0 0 28px;min-width:28px;border-radius:0;padding:0;background:var(--grey-800);align-items:flex-start;padding-top:8px}.narrow #treebtn{display:flex;justify-content:center}.narrow #tree{display:none}.narrow #tree.open{display:block;position:absolute;left:28px;top:0;bottom:0;width:240px;z-index:30;background:var(--grey-850);box-shadow:6px 0 18px rgba(0,0,0,.5)}.narrow #panes>.vsplit[data-k=treeW]{display:none}.lbody.h-tags .lrow>:nth-child(11),.lbody.h-steps .lrow>:nth-child(10),.lbody.h-feel .lrow>:nth-child(9),.lbody.h-start .lrow>:nth-child(8),.lbody.h-bpm .lrow>:nth-child(7),.lbody.h-key .lrow>:nth-child(6){display:none}
+#panes{display:flex;min-height:0;position:relative}.lbody.h-tags .lrow>:nth-child(11),.lbody.h-steps .lrow>:nth-child(10),.lbody.h-feel .lrow>:nth-child(9),.lbody.h-start .lrow>:nth-child(8),.lbody.h-bpm .lrow>:nth-child(7),.lbody.h-key .lrow>:nth-child(6){display:none}
 .vsplit{flex:0 0 6px;background:var(--grey-900);border-left:1px solid var(--grey-750)}  /* fixed panels: a plain divider, no dragging (Andy 14:44) */
 .hsplit{height:6px}
 .hsplit div{width:40px;height:3px;border-radius:var(--radius);background:var(--grey-600)}
-#tree,#files,#tray{overflow:auto;min-width:0}
-.frow{display:flex;align-items:center;gap:6px;width:100%;border:0;background:transparent;color:var(--grey-200);text-align:left;padding:4px 8px;min-height:26px;font-size:12px;cursor:grab}
-.frow.cur{background:var(--grey-700)}
-.frow svg{flex:0 0 auto}
+#files,#tray{overflow:auto;min-width:0}
+
 .file{display:flex;align-items:center;gap:8px;padding:3px 10px;min-height:28px;border-top:1px solid var(--grey-850);cursor:grab;user-select:none}
 .file.picked{background:var(--grey-700);box-shadow:inset 3px 0 0 var(--grey-0)}
 .file.open{background:var(--grey-700)}
@@ -62,7 +60,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .flag{color:var(--needs);font-size:10px}
 /* one song list (Andy 2026-12-12): Artist | Title | Key | BPM | Tags | 5 steps | Reason */
 .lrow{display:grid;grid-template-columns:var(--cols);align-items:center;width:100%;border:0;border-top:1px solid var(--grey-850);border-left:3px solid transparent;background:transparent;color:var(--grey-150);text-align:left;padding:0 8px 0 5px;min-height:26px;font-size:12px;cursor:pointer;column-gap:6px;min-width:var(--minw,0)}
-.lrow:hover{background:var(--grey-800)}.lrow{position:relative}.lrow.lsel,.lrow.lsel>.pvc,.lrow.lsel:hover>.pvc{background:var(--grey-650)}.lrow:not(.lhead){min-height:38px}.ldbtn{min-height:20px;padding:0 8px;font-size:12px;cursor:pointer;transition:background .08s}.ldbtn:hover{background:var(--needs);color:var(--grey-950)}.ldbtn:active{background:var(--needs);transform:translateY(1px)}.lkcell{display:flex;gap:4px;align-items:center}.lkbtn{border:0;background:none;color:var(--grey-500);cursor:pointer;padding:0 3px;line-height:0;display:inline-flex;align-items:center}.lkbtn:hover{color:var(--grey-350)}.lkbtn.on{color:var(--needs)}.lkbtn.on:hover{color:var(--needs-soft)}#lockbtn{line-height:0;color:var(--grey-350)}#lockbtn.on{background:var(--needs);color:var(--grey-950)}#wavewrap.locked canvas{filter:saturate(.25) brightness(.9)}.lrow.cur{background:var(--grey-700);border-left-color:var(--grey-0)}.relrn{color:var(--grey-350)}#histpop{position:fixed;z-index:60;background:var(--grey-850);border:1px solid var(--grey-650);max-height:60vh;overflow:auto;min-width:300px;padding:4px 0;box-shadow:0 6px 18px #0008}#histpop .hrow{padding:4px 10px;cursor:pointer;display:flex;gap:8px}#histpop .hrow:hover{background:var(--grey-700)}#histpop .hrow.now{cursor:default;color:var(--grey-350)}#histpop .hat{color:var(--grey-350);min-width:84px}#histpop .hby{min-width:52px}#verbar{display:flex;gap:8px;align-items:center;background:var(--needs-wash-hi);color:var(--needs-soft);padding:3px 10px;font-size:12px}
+.lrow:hover{background:var(--grey-800)}.lrow{position:relative}.lrow.lsel,.lrow.lsel>.pvc,.lrow.lsel:hover>.pvc{background:var(--grey-650)}.lrow:not(.lhead){min-height:38px}.ldbtn{min-height:20px;padding:0 8px;font-size:12px;cursor:pointer;transition:background .08s}.ldbtn:hover{background:var(--needs);color:var(--grey-950)}.ldbtn:active{background:var(--needs);transform:translateY(1px)}.lkcell{display:flex;gap:4px;align-items:center}.lrow.cur{background:var(--grey-700);border-left-color:var(--grey-0)}.relrn{color:var(--grey-350)}#histpop{position:fixed;z-index:60;background:var(--grey-850);border:1px solid var(--grey-650);max-height:60vh;overflow:auto;min-width:300px;padding:4px 0;box-shadow:0 6px 18px #0008}#histpop .hrow{padding:4px 10px;cursor:pointer;display:flex;gap:8px}#histpop .hrow:hover{background:var(--grey-700)}#histpop .hrow.now{cursor:default;color:var(--grey-350)}#histpop .hat{color:var(--grey-350);min-width:84px}#histpop .hby{min-width:52px}#verbar{display:flex;gap:8px;align-items:center;background:var(--needs-wash-hi);color:var(--needs-soft);padding:3px 10px;font-size:12px}
 .lrow>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lhead{cursor:default;min-height:22px;font-size:12px;color:var(--grey-350);text-transform:uppercase;letter-spacing:.04em;border-top:0;position:sticky;top:0;background:var(--grey-850);z-index:3}.lhead:hover{background:var(--grey-850)}
 .lhead [data-sort]{cursor:pointer}.lhead [data-sort]:hover{color:var(--grey-200)}
@@ -107,7 +105,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #wavewrap{flex:1 1 auto;order:1;position:relative;min-width:0;display:flex;flex-direction:column}
 #chglist{display:none;position:absolute;right:0;top:30px;z-index:50;background:var(--grey-800);border:1px solid var(--grey-600);border-radius:var(--radius);padding:8px 10px;min-width:240px;font-size:12px;color:var(--grey-200);white-space:nowrap;box-shadow:0 4px 14px #0008}
 #chglist.open{display:block}#chglist div{padding:2px 0}#chglist b{display:block;margin-bottom:4px;color:var(--grey-0)}
-#savewrap{display:inline-flex;visibility:hidden}#savewrap.on{visibility:visible}#nextbtn{display:none;margin-left:0}#songbar>#qstrip{flex:0 0 auto;margin:0 8px}#feelbtn,#typebtn,#introkbtn,#notesbtn,.sbside.left>span:has(#typebtn),#trslot{flex:0 0 auto}#songbar .sbside.left>.mut{flex:0 0 auto}#qstrip{display:inline-flex;align-items:center;gap:0;border-radius:var(--radius);border:1px solid transparent;padding:2px 3px;min-width:0}#qstrip.ask{background:var(--needs-wash);border-color:var(--needs-line)}#qstrip.done{background:var(--grey-800);border-color:var(--grey-650)}#qslot:not(:empty)+#nextbtn.on{margin-left:8px;position:relative}#qslot:not(:empty)+#nextbtn.on::before{content:'';position:absolute;left:-5px;top:3px;bottom:3px;width:1px;background:var(--needs-line)}.qof{color:var(--grey-350)}.qask.done{color:var(--grey-350)}.qask.done b{color:var(--grey-200)}#nextbtn.on{display:inline-block;background:transparent;color:var(--needs);box-shadow:inset 0 0 0 1px var(--needs)}#nextbtn.on:hover{background:rgba(255,165,41,.14)}#savewrap #savebtn{border-radius:var(--radius) 0 0 4px}#savewrap #savemenu{border-radius:0 4px 4px 0;margin-left:1px;padding:0 5px}
+#nextbtn{display:none;margin-left:0}#songbar>#qstrip{flex:0 0 auto;margin:0 8px}#feelbtn,#typebtn,#introkbtn,#notesbtn,.sbside.left>span:has(#typebtn),#trslot{flex:0 0 auto}#songbar .sbside.left>.mut{flex:0 0 auto}#qstrip{display:inline-flex;align-items:center;gap:0;border-radius:var(--radius);border:1px solid transparent;padding:2px 3px;min-width:0}#qstrip.ask{background:var(--needs-wash);border-color:var(--needs-line)}#qstrip.done{background:var(--grey-800);border-color:var(--grey-650)}#qslot:not(:empty)+#nextbtn.on{margin-left:8px;position:relative}#qslot:not(:empty)+#nextbtn.on::before{content:'';position:absolute;left:-5px;top:3px;bottom:3px;width:1px;background:var(--needs-line)}.qof{color:var(--grey-350)}.qask.done{color:var(--grey-350)}.qask.done b{color:var(--grey-200)}#nextbtn.on{display:inline-block;background:transparent;color:var(--needs);box-shadow:inset 0 0 0 1px var(--needs)}#nextbtn.on:hover{background:rgba(255,165,41,.14)}#savewrap #savebtn{border-radius:var(--radius) 0 0 4px}#savewrap #savemenu{border-radius:0 4px 4px 0;margin-left:1px;padding:0 5px}
 #chglist #revertbtn{margin-top:8px;width:100%}
 /* transport in Live 12's style: plain white glyphs on the grey bar, Play lights green while playing */
 .transport{display:inline-flex;gap:2px;background:none;padding:0;border-radius:var(--radius)}
@@ -115,7 +113,6 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .tp:hover{background:var(--grey-600)}.tp.on{color:var(--grey-150)}#clickbtn.on{background:var(--grey-400);color:var(--grey-950)}
 #clickpop{display:none;position:absolute;top:32px;left:0;z-index:60;background:var(--grey-800);border:1px solid var(--grey-600);border-radius:var(--radius);padding:8px 10px;font-size:12px;color:var(--grey-200);white-space:nowrap}
 #clickpop input{accent-color:var(--grey-400)}#clickpop label{display:flex;flex-direction:column;gap:6px}#clickpop.open{display:block}
-#gridtxt{position:absolute;right:4px;top:2px;font-size:12px;color:var(--grey-150);background:var(--grey-600);padding:0 4px;border-radius:var(--radius)}
 #ruler{height:20px;position:relative;background:var(--grey-500);color:var(--grey-0);border-bottom:1px solid var(--grey-950);overflow:hidden;cursor:pointer}
 .pop{position:absolute;z-index:20;background:var(--grey-800);border:1px solid var(--grey-650);border-radius:var(--radius);box-shadow:0 8px 20px rgba(0,0,0,.5);padding:8px;display:grid;gap:6px;min-width:220px}
 .pop label{display:grid;grid-template-columns:80px minmax(0,1fr);align-items:center;gap:6px;font-size:12px;color:var(--grey-350)}
@@ -152,7 +149,6 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .prog{height:3px;background:var(--grey-700);border-radius:var(--radius);margin-top:8px}
 .prog div{height:3px;background:var(--needs);border-radius:var(--radius)}
 #settings .tipi{color:var(--grey-350);font-size:12px;margin:0 6px 0 4px;cursor:help}#settings .tipi:hover{color:var(--needs-soft)}#tipbox{position:fixed;z-index:99;max-width:280px;padding:8px 10px;background:var(--grey-950);color:var(--grey-200);border:1px solid var(--grey-650);border-radius:var(--radius);font-size:12px;line-height:1.45;white-space:pre-line;pointer-events:none;display:none;box-shadow:0 6px 18px rgba(0,0,0,.5)}#settings{position:absolute;left:0;right:0;top:0;z-index:30;max-height:72vh;overflow:auto;background:rgba(38,38,38,.98);border-bottom:1px solid var(--grey-950);box-shadow:0 12px 28px rgba(0,0,0,.55);display:none}
-
 
 #tuner .card label{display:grid;grid-template-columns:96px 1fr 44px;gap:6px;align-items:center;font-size:12px;margin:4px 0}
 #tuner .card label span.v{text-align:right;font-variant-numeric:tabular-nums;color:var(--needs-soft)}
@@ -193,7 +189,6 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 
 /* UI audit items 5-6: compact Analyze tray (fixed Dec 15 audit: this comment was left unclosed and hid the rules below, so the sureness rows lost their layout) */
 
-
 .turow{display:grid;grid-template-columns:12px minmax(0,1fr) 70px 64px;gap:6px;align-items:center;padding:5px 0;border-top:1px solid var(--grey-750);cursor:pointer}.turow:hover{background:var(--grey-800)}.tuarr{color:var(--grey-350)}.tulab{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--grey-200)}
 .tubar{display:block;height:6px;background:var(--grey-700);border-radius:var(--radius);overflow:hidden}.tubar>i{display:block;height:100%}
 .tust{font-size:12px;text-align:right}.tust.q{color:var(--grey-150)}.tust.a{color:var(--needs)}.tust.l{color:var(--grey-350)}
@@ -222,16 +217,8 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .qlr{color:var(--needs);font-size:12px;border:1px solid var(--needs-line);border-radius:8px;padding:0 5px}
 #tbar #lsearch{flex:0 1 150px;min-width:100px}#tbar .ltab{padding:3px 6px}#tbar .ltabs{gap:0}
 
-/* Andy 23:17-23:23: pads pane in the folder corner (Folders | Pads), big square pads with full words, a press lights its square */
-#lcorner{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--grey-850)}#lctabs{display:flex;gap:2px;padding:5px 6px 3px;flex:0 0 auto}
 .lct{flex:1;border:0;background:transparent;color:var(--grey-350);font:600 12px system-ui;padding:3px 0;border-radius:10px;cursor:pointer}.lct:hover{color:var(--grey-150);background:var(--grey-750)}.lct.on{background:var(--grey-650);color:var(--grey-0)}
-#lcorner #tree{flex:1 1 auto;min-height:0;overflow:auto}#lcorner.pads #tree{display:none}#lcorner:not(.pads) #pads{display:none}
-#lcorner.pads #pads{display:flex!important;flex-direction:column}#lcorner #pads{position:static;transform:none;visibility:visible;transition:none;box-shadow:none;border:0;width:auto;flex:1 1 auto;min-height:0;overflow:hidden;padding:4px 6px 6px;background:transparent}
-#lcorner #pads .pgrid{grid-template-columns:repeat(8,var(--pc,34px));grid-auto-rows:var(--pc,34px);gap:3px;justify-content:center}
-#lcorner #pads .pc{font:600 max(7.5px, min(calc(var(--pc,34px) * .28), calc((var(--pc,34px) - 6px) / (var(--wl) * .66))))/1.1 system-ui;letter-spacing:-.01em;padding:0 2px;word-break:normal;overflow-wrap:normal;border-radius:var(--radius)}#lcorner #pads .pc.long{font-size:max(9px, calc(var(--pc,34px) * .2))}
-#lcorner #pads .pc.hit{background:var(--grey-0)!important;color:var(--grey-950)!important;filter:none!important}
-#lcorner #pads .phd{margin-bottom:6px}
-.narrow #lcorner{flex:0 0 0px!important;overflow:visible}.narrow #lctabs,.narrow #lcorner #pads{display:none!important}.narrow #lcorner #tree.open{display:block}
+
 #cdown{display:none;position:fixed;z-index:59;background:rgba(0,0,0,.55);flex-direction:column;align-items:center;justify-content:center;pointer-events:none;color:var(--grey-0);text-align:center}#cdown .cd-what{font-size:14px}#cdown .cd-n{font-size:72px;font-weight:700;line-height:1.1;margin:6px 0}#cdown .cd-hint{font-size:12px;color:var(--grey-350)}
 #leaveask{display:none;position:fixed;z-index:60;background:rgba(0,0,0,.78);align-items:center;justify-content:center}#leaveask .la-box{background:var(--grey-800);border:1px solid var(--grey-400);border-radius:var(--radius);padding:16px 18px;box-shadow:0 8px 30px #000a;font-size:14px}#leaveask .la-q{margin-bottom:12px}#leaveask .la-b{display:flex;gap:8px}
 
@@ -284,21 +271,8 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 .ttr{display:inline-block;width:28px;height:5px;background:var(--grey-700);border-radius:var(--radius);overflow:hidden;vertical-align:1px;margin-right:4px}.ttr i{display:block;height:100%;background:var(--grey-150)}.sc.tkind b{color:var(--grey-200);font-weight:600;margin-right:4px}
 .twhy{color:var(--needs-soft)}
 
-/* Process panel + icon strip (Andy 2026-12-15 03:13-03:43, thread "Unify training mode and library tabs") */
-#lstrip{flex:0 0 36px;display:flex;flex-direction:column;align-items:center;gap:6px;padding-top:8px;background:var(--grey-900);border-right:1px solid var(--grey-950)}
-.lsi{width:28px;height:28px;display:flex;align-items:center;justify-content:center;border:0;border-radius:var(--radius);background:transparent;color:var(--grey-350);cursor:pointer;padding:0}
-.lsi:hover{color:var(--grey-200);background:var(--grey-800)}.lsi.on{color:var(--grey-0);background:var(--grey-700)}
-#lctabs{display:none!important}#lcorner #pads{display:none!important}
-#lcorner.fold{display:none!important}
-#lcorner #proc{display:none}#lcorner.proc #proc{display:block;flex:1 1 auto;min-height:0;overflow:auto;padding:8px 10px 10px}#lcorner.proc #tree{display:none!important}
-.narrow #lstrip{display:none}
 .pcap{font:600 10px/1.4 system-ui;letter-spacing:.08em;text-transform:uppercase;color:var(--grey-350);margin:2px 2px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
-
-
-
-
-.ptools{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px 22px}.ptools .trsub{flex:1 0 100%}
 .ptslot{margin:4px 0 8px 6px}.ptslot #trainpanel{display:flex;flex-direction:column;gap:8px}
 .psep{border-top:1px solid var(--grey-700);margin:12px 0 8px}
 .pdock #traycol.docked{position:static!important;display:none;width:auto!important;max-width:none!important;max-height:none!important;box-shadow:none;border:1px solid var(--grey-650);border-radius:var(--radius);margin:10px 0 0;flex:none}
@@ -321,23 +295,9 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 #stembox .sset{display:none}#stembox .sset.open{display:block;position:fixed;z-index:60;width:230px;background:var(--grey-800);border:1px solid var(--grey-650);border-radius:var(--radius);box-shadow:0 10px 30px rgba(0,0,0,.55);padding:8px 10px}
 #stembox .sset .ssh{font:600 12px/1.4 system-ui;text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px}#stembox .sset .lr{margin-top:3px}
 
-/* Process steps as tabs across the top (Andy 04:03) */
-.ptabs{display:flex;gap:2px;border-bottom:1px solid var(--grey-700);margin:0 -2px 8px}
-.ptab{flex:1 1 auto;min-width:0;display:flex;align-items:baseline;justify-content:center;gap:5px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--grey-350);padding:6px 4px 5px;font:12px system-ui;cursor:pointer;white-space:nowrap}
-.ptab:hover{color:var(--grey-150);background:var(--grey-800)}.ptab.cur{color:var(--grey-0);border-bottom-color:var(--needs);background:var(--needs-wash)}
-.ptab b{font-weight:400;color:var(--grey-350);font-size:12px}.ptab b.need{color:var(--needs);font-weight:600}.ptab.bad,.ptab.bad b{color:var(--bad)}.ptab.bad{flex:0 0 auto}
 .pdesc{font:12px/1.45 system-ui;color:var(--grey-350);margin:2px 2px 8px}.pdesc b{color:var(--grey-200);font-weight:600}
 
-/* folder path heads the left panel; the old top bar is gone (Andy 04:07) */
-#lcorner{display:flex;flex-direction:column}
-#lcorner #crumbs{flex:0 0 auto;padding:6px 8px 5px;border-bottom:1px solid var(--grey-750);gap:0;row-gap:0;font-size:12px}
-#lcorner #crumbs button{padding:1px 3px;min-height:20px}#lcorner #crumbs .cwatch{color:var(--grey-200);margin-left:6px;font-size:12px}
-#lcorner.fold #crumbs{display:none}
 #tbar #libsize{position:absolute;left:50%;transform:translateX(-50%);color:var(--grey-350);white-space:nowrap;pointer-events:none;font-size:12px}
-
-/* lightbulb panel: just the open folder's name as its header (Andy 04:10); the full path stays in the Folders panel */
-#lcorner.proc #crumbs{display:none}
-.phead{font:600 14px/1.3 system-ui;color:var(--grey-0);margin:0 2px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* review fixes (Andy 04:14, impeccable critique) */
 .tlists.tline1{display:flex;gap:12px;grid-template-columns:none;margin:0 2px 6px}
@@ -346,13 +306,6 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 .stepc.tr{color:var(--grey-200)}.stepc.tr .star{color:var(--needs)}
 .tphk{display:flex;align-items:baseline;gap:8px}.tphk .thint{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tphk .tlists.tline1{margin:0;gap:8px;flex:0 0 auto}.tphk .tlists.tline1 .tb{font-size:12px}
 
-/* step tabs = big numbers (Andy 04:27) */
-.ptabs{display:flex;gap:2px;border-bottom:0;margin:0 -2px 8px}
-.ptab{flex:1 1 auto;min-width:0;display:block;text-align:left;border:0;border-radius:var(--radius);background:transparent;color:var(--grey-350);padding:3px 4px 5px;font:11px system-ui;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ptab .pnum{display:block;font:300 22px/1.05 system-ui;color:var(--grey-500);margin-bottom:1px}.ptab.done .pnum{color:var(--grey-350)}
-.ptab:hover{background:var(--grey-800);color:var(--grey-200)}.ptab:hover .pnum{color:var(--grey-350)}
-.ptab.cur{background:var(--grey-750);color:var(--grey-0);border:0}.ptab.cur .pnum{color:var(--grey-0);font-weight:500}
-.ptab b{font-weight:400;color:var(--grey-500)}.ptab b.need{color:var(--needs);font-weight:600}.ptab.bad,.ptab.bad .pnum,.ptab.bad b{color:var(--bad)}.ptab.bad{flex:0 0 auto}
 /* Learn: pre-ticked lines (the app is sure) show a hollow grey tick, so his own ticks stay the green ones (Andy 04:42) */
 .titem.pre .tbox{background:transparent;border-color:var(--grey-150);color:var(--grey-150)}
 .stepc.tr.sure{color:var(--grey-350)}
@@ -420,7 +373,7 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 #songbar #tfprev,#songbar #tfnext{display:none!important}
 #songbar #barctr{font:600 14px/1 ui-monospace,Menlo,monospace;padding:5px 10px;border-radius:var(--radius);background:var(--grey-900);min-width:120px;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}#songbar #barctr:empty{display:none}#songbar #spantxt{display:none!important}
 /* Andy 06:05 Dec 15: History = a small arrow joined to the lock (like the metronome's settings arrow) */
-#songbar #lockbtn{border-top-right-radius:0;border-bottom-right-radius:0}#songbar #histbtn{margin-left:-8px;width:16px;padding:0;border-top-left-radius:0;border-bottom-left-radius:0;border-left:1px solid var(--grey-900);font-size:10px;color:var(--grey-350)}
+#songbar #histbtn{display:none}
 #songbar #barctr{font:600 12px/1 system-ui;padding:0 4px;background:none;min-width:0}  /* Andy 06:08 Dec 15: plain text like before, in the part colour */
 #songbar #barctr{font:400 14px/1 system-ui;padding:0 6px}  /* Andy 06:09 Dec 15: like the old "4 bars" readout */
 #dragctr{position:fixed;z-index:80;display:none;pointer-events:none;font:400 12px/1 system-ui;padding:3px 6px;border-radius:var(--radius);background:rgba(20,20,20,.88);white-space:nowrap}
@@ -439,7 +392,8 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 #wavewrap>#partsband .pt b{pointer-events:auto;cursor:pointer}
 
 /* Andy 07:36 Dec 15: locked = yellow */
-#lockbtn.on{background:var(--lock);color:var(--grey-950)}.lkbtn.on{color:var(--lock)}.lkbtn.on:hover{color:var(--lock-hi)}
+/* Andy 00:07-00:18 Dec 16: the Set tag (no locks, no Save button) */
+.settag{display:inline-flex;align-items:center;height:24px;padding:0 10px;border:0;border-radius:12px;font:600 12px system-ui;white-space:nowrap;cursor:default;background:none}.settag.off{display:none}.settag.on{color:var(--ring-done);background:color-mix(in srgb,var(--ring-done) 16%,transparent)}.settag.chg{color:var(--needs);background:color-mix(in srgb,var(--needs) 16%,transparent);cursor:pointer}.settag.chg:hover{background:color-mix(in srgb,var(--needs) 26%,transparent)}.settag.ver{color:var(--needs-soft);border:1px solid var(--needs-line);cursor:pointer}.settag.sm{height:18px;padding:0 7px;font-size:11px}#songbar #chglist{left:0;right:auto}
 
 /* Andy 08:02 Dec 15: the app's guesses are small labels just under the warp strip, no wash over the waveform.
    Guessed parts on the first row, guessed fills on the second; his own parts and fills stay as they are. */
@@ -449,8 +403,6 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 #wavewrap>#fillband .pt.guess b.fl{background:var(--fill-label);font:600 10px/14px system-ui;border-radius:0 0 2px 2px}
 #footclick{cursor:pointer;color:var(--grey-350);border-radius:var(--radius)}#footclick:hover{color:var(--grey-200)}#footclick.on{color:var(--grey-400)}  /* Andy 08:17: click the metronome icon to turn it on/off; orange = on */
 /* Andy 08:38 Dec 15: the grid size reads as a setting, not a bar number: outlined chip, smaller, muted, with a "Grid" tag */
-#gridtxt{top:1px;font:600 10px/13px system-ui;letter-spacing:.02em;color:var(--grey-200);background:var(--grey-850);border:1px solid var(--grey-500);border-radius:7px;padding:0 6px}
-#gridtxt::before{content:'Grid ';color:var(--grey-350);font-weight:500}
 /* Andy 08:56 Dec 15 (card): the song's checklist ends with "Set this song"; Confirm leaves the song bar (padlock, ⌘Enter and Push Select still set the song) */
 #songbar #nextbtn,#songbar #nextbtn.on{display:none!important}
 .tpipe.tset .tstep{cursor:pointer}.tpipe.tset.next .tsn{background:var(--needs);color:var(--grey-950);border-color:var(--needs)}.tpipe.tset.next .tsl{color:var(--needs);font-weight:700}
@@ -479,39 +431,24 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 .tcntx{text-align:right;margin-top:3px}
 .tgtag{font-size:10px;padding:0 6px;border-radius:8px;background:var(--grey-750);color:var(--grey-350)}.tgtag.open{background:var(--needs-wash);color:var(--needs)}
 .lrow.tflash{background:var(--needs-wash)!important;transition:background .3s}
-/* Listen / Learn / Export / Problems icons on the left strip (Andy 09:21 Dec 15) */
-.lsi{position:relative}.lprob{color:var(--bad)}.lprob:hover{color:var(--bad-hi)}.lprob.on{color:var(--bad)}
-.lbadge{position:absolute;right:-3px;top:-3px;min-width:14px;height:14px;border-radius:7px;background:var(--bad-fill);color:var(--grey-0);font:600 10px/14px system-ui;text-align:center;padding:0 3px}
-.lbadge:empty{display:none}
+
 /* one look for every left panel (Andy 2026-12-15 09:27-09:52): coloured ring + key, list, one orange button pinned at the bottom */
-#lcorner.proc #proc{display:flex!important;flex-direction:column}#proc>*{flex:0 0 auto}#proc .pbody{flex:1 0 auto;display:flex;flex-direction:column}
-.phead .phf{font-weight:400;color:var(--grey-350);font-size:12px}
-.bring{display:flex;justify-content:center;margin:2px 0 6px}.bring[data-lhist]{cursor:pointer;border-radius:50%}.bring[data-lhist]:hover circle:first-child{stroke:var(--grey-700)}.bring:focus-visible{outline:1px solid var(--needs);outline-offset:2px}
-.bring .brt{font:700 26px -apple-system,Helvetica,Arial,sans-serif;fill:var(--grey-0)}.bring .brs{font:11px -apple-system,Helvetica,Arial,sans-serif;fill:var(--grey-350)}
-.rkey{display:flex;flex-direction:column;margin:0 0 4px}
-.rk{display:flex;align-items:center;width:100%;height:24px;background:none;border:0;color:var(--grey-200);font-size:12px;padding:0 2px;cursor:pointer;text-align:left;border-radius:var(--radius)}
-.rk i{flex:0 0 8px;height:8px;border-radius:50%;margin-right:8px}.rk span{text-decoration:underline;text-underline-offset:2px;text-decoration-color:var(--grey-500)}.rk b{margin-left:auto;color:var(--grey-0);font-weight:600}
-.rk.static{cursor:default}.rk.static span{text-decoration:none}.rk:not(.static):hover{background:var(--grey-800)}.rk:not(.static):hover span{color:var(--grey-0)}.rk:focus-visible{outline:1px solid var(--needs)}
+#proc>*{flex:0 0 auto}#proc .pbody{flex:1 0 auto;display:flex;flex-direction:column}
+
 .rcap{font:600 10px/1.4 system-ui;letter-spacing:.08em;text-transform:uppercase;color:var(--grey-350);margin:10px 2px 4px}
-.rnote{font-size:12px;color:var(--grey-350);margin:2px 2px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rrow{display:flex;justify-content:space-between;gap:8px;width:100%;height:22px;align-items:center;background:none;border:0;color:var(--grey-200);font-size:12px;padding:0 2px;cursor:pointer;text-align:left}
-.rrow span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rrow b{font-weight:400;font-size:12px;color:var(--grey-350);white-space:nowrap}.rrow:hover{background:var(--grey-800)}
-.rlinks{display:flex;flex-wrap:wrap;gap:4px 12px;margin:2px 2px 4px}.tlink.amber{color:var(--needs)}.rset{margin:8px 2px 0;align-self:flex-start}
+
+.tlink.amber{color:var(--needs)}
 .rhd{display:flex;align-items:center;gap:10px;margin:0 2px 6px;color:var(--grey-150);font-size:12px}.rhd2{display:flex;align-items:center;justify-content:space-between}.rhd2 .rcap{margin-left:2px}
 .rsc{display:flex;align-items:center;gap:8px}.rsc .tulab{flex:0 0 78px}.rsc .rpct{margin-left:auto;font-size:12px;color:var(--grey-200);width:38px;text-align:right}.rsc .rof{font-size:12px;color:var(--grey-350);width:52px;text-align:right}
 #proc .bdsong{cursor:pointer;padding:2px 2px;font-size:12px;color:var(--grey-200)}#proc .bdsong:hover{color:var(--grey-0)}
 .pfoot{position:sticky;bottom:-10px;margin-top:auto;padding:10px 0 10px;background:var(--grey-850);z-index:2}.pfoot .tb.go{width:100%;min-height:32px;justify-content:center;font-size:12px}.pfoot .tb.go:disabled{opacity:.45}
 .ptslot{flex:0 0 auto}#trainpanel .trings{padding-top:2px}
 .tring.lock{cursor:not-allowed}.tring.lock .trn{color:var(--grey-350)}.tring.later .trn{color:var(--grey-350)}.tring.done .trn{color:var(--grey-200)}.tring.cur .trn{color:var(--grey-0)}
-/* Folders */
-#fhead{flex:0 0 auto;padding:8px 10px 0}#ffoot{flex:0 0 auto;padding:0 10px}#ffoot .pfoot{position:static}
-#lcorner.proc #fhead,#lcorner.proc #ffoot,#lcorner.fold #fhead,#lcorner.fold #ffoot{display:none}
-#tree .frow{display:flex;align-items:center;gap:6px;width:100%}#tree .frow .fcnt{margin-left:auto;font-size:12px;color:var(--grey-350);white-space:nowrap;padding-right:8px}#tree .frow.cur .fcnt{color:var(--needs)}
 
 /* Learn on rails (ADR 0093): focus mode, one question at a time, Skip asks why, the score check every 10 songs */
 /* audit Dec 15: only the song list is locked; #lib also held the left icons and the Learn panel, so its rings, buttons and the way out (other icons) were dead to the mouse */
 body.rails #tray{opacity:.35;pointer-events:none;transition:opacity .2s}
-body.rails #lstrip .lsi:not([data-pstep="answer"]):not([data-corner="process"]){opacity:.3}
+
 body.rails #sbmid > :not(#tqbar):not(.rlon):not(.rlup){opacity:.3}
 body.rails #sbmid .rlon{opacity:1;outline:1px solid var(--needs);outline-offset:1px;border-radius:var(--radius)}
 #tqbar .rlq{display:inline-flex;align-items:center;gap:8px}
@@ -548,21 +485,14 @@ body:has(#trask) .pfoot:has(#plstart){display:none}
 .sbar{display:inline-flex;gap:2px;flex:1 1 auto;min-width:56px;max-width:76px;align-items:center}
 .sbar i{flex:1;height:6px;border-radius:1px;background:var(--grey-600)}.lrow.lsel .sbar i,.lrow.cur .sbar i,.lrow.pvrow .sbar i{background:var(--grey-500)}
 .sbar i.ok,.lrow .sbar i.ok{background:var(--ring-done)}.sbar i.cur,.lrow .sbar i.cur{background:var(--needs)}.sbar i.bad,.lrow .sbar i.bad{background:var(--bad)}
-/* the panels' progress: one thin bar (was a 132 px ring), Andy 2026-12-15 15:57 */
-.bring.bbar{display:block;margin:2px 2px 10px}.bring.bbar[data-lhist]{border-radius:var(--radius)}.bring.bbar[data-lhist]:hover .bbtrack{outline:1px solid var(--grey-500)}
-.bbar .bbt{display:flex;align-items:baseline;gap:6px;margin-bottom:5px;white-space:nowrap;overflow:hidden}
-.bbar .brt{font:600 var(--fs-title)/1 -apple-system,Helvetica,Arial,sans-serif;color:var(--grey-0)}.bbar .brs{font-size:var(--fs-body);color:var(--grey-350)}
-.bbtrack{display:flex;gap:2px;height:6px;border-radius:3px;background:var(--grey-750);overflow:hidden}.bbtrack i{min-width:2px}
-/* Rescan drive: a small grey button under the folder tree (Andy 2026-12-15 16:02; orange = your next step only) */
-#ffoot .pfoot{padding:6px 0 8px;background:transparent}#frescan{min-height:22px;font-size:var(--fs-body);padding:0 10px}
+
 /* one orange Next, in the question strip (Andy 2026-12-15 15:56) */
 #rlhint .rlgo{display:inline-flex;align-items:center;gap:6px;margin-left:14px}#rlhint .rlgo .tb.go{min-height:24px;min-width:96px;justify-content:center;font-weight:600}
 #rlhint .rlskip{background:transparent;color:var(--grey-350);min-height:24px}#rlhint .rlskip:hover{color:var(--grey-0)}
-#proc .pfoot[data-pf="answer"]:empty{display:none}
+
 /* Learn with the short top half: the counts under the bar give their room to the steps and checklist; Save is grey
    (the question strip's Next is the one orange button, and it saves too) */
-body.rails #proc .rkey{display:none}
-body.rails #savewrap .tb.go{background:var(--grey-700);color:var(--grey-0);border:1px solid var(--grey-500)}
+
 /* Andy 2026-12-15 15:58 (thread "Grill the app's balance and layout"): each part = a full-colour strip along the top of
    the waveform with its name on it; the wave itself only gets a faint wash (core.js partTints) */
 #wavewrap>#partsband .pt b{top:0;bottom:auto;left:0;right:1px;max-width:none;transform:none;border-radius:0;font:700 11px/16px system-ui;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -593,7 +523,7 @@ body.rails #savewrap .tb.go{background:var(--grey-700);color:var(--grey-0);borde
 /* ---------- the frame (shell.js; Andy 2026-12-15 16:53-17:47, thread "Make the bottom panel follow the left bar") ----------
    No left rail or panel: tabs centred on top, the song list full width, one bar heading the bottom panel, thin 1 px lines
    between panels (they no longer drag). */
-body.shell #lstrip,body.shell #lcorner,body.shell .vsplit[data-k="treeW"],body.shell #treebtn{display:none!important}
+
 body.shell main{padding:0;gap:1px;background:var(--grey-950)}
 body.shell .pane{border:0;border-radius:0}
 body.shell .hsplit{height:1px;background:var(--grey-950);pointer-events:none}
@@ -647,7 +577,6 @@ body.shell:not([data-tab="learn"]) #track{display:none}
 .ubar .tp.on{background:var(--grey-400);color:var(--grey-950)}
 .ubar .tp[disabled]{opacity:.4}
 .ubar .tb.q{min-height:24px;padding:0 7px;background:transparent;border:1px solid var(--grey-700);color:var(--grey-200);display:inline-flex;align-items:center;border-radius:var(--radius)}
-.ulock{display:inline-flex;color:var(--grey-200)}
 body.shell #songbar.ubar>.sbside.right{flex:0 0 auto}
 body.shell #songbar.ubar>#tstat{flex:1 1 0}
 body.shell #songbar #histbtn,body.shell #songbar #nextbtn{display:none}
@@ -673,7 +602,6 @@ body.shell #songbar #qzone:has(#qstrip:empty),body.shell #songbar #qzone:not(:ha
 .hset{display:grid;grid-template-columns:130px 1fr;gap:10px;width:100%;text-align:left;background:transparent;border:0;border-bottom:1px solid var(--grey-850);padding:8px 2px;color:var(--grey-150);cursor:pointer}
 .hset:hover{background:var(--grey-750)}
 /* Export batch */
-.xall{display:inline-flex;align-items:center;gap:5px;cursor:pointer;text-transform:none;letter-spacing:0;font-size:11px}
 .xbrow{display:grid;grid-template-columns:minmax(120px,1.2fr) 90px 2fr 24px;gap:10px;align-items:center;padding:6px 2px;border-bottom:1px solid var(--grey-850);color:var(--grey-150);cursor:default}
 .xbrow.cur{background:var(--grey-700)}
 .xbrow.xbh{color:var(--grey-400);font-size:10px;letter-spacing:.06em;text-transform:uppercase}
@@ -684,7 +612,7 @@ body.shell #songbar #qzone:has(#qstrip:empty),body.shell #songbar #qzone:not(:ha
 #xbatch{margin:10px 0;border:1.5px dashed var(--grey-600);border-radius:6px;color:var(--grey-400);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center}
 #xbatch.more{height:44px}#xbatch.empty{height:120px}#xbatch.empty b{color:var(--grey-200)}
 #xbatch.ready{border-color:var(--grey-200)}#xbatch.over{border-color:var(--needs);background:var(--needs-wash);color:var(--grey-150)}
-body[data-tab="export"] #bbody #proc .pfoot,#bbody #proc .bring,#bbody #proc .rkey,#bbody #proc .phead,#bbody #proc .xfold[data-xf="songs"] .xrow:first-child{display:none}
+body[data-tab="export"] #bbody #proc .pfoot,#bbody #proc .xfold[data-xf="songs"] .xrow:first-child{display:none}
 #bbody #proc{display:block;overflow:visible}
 /* Learn: the question bubble, pointing at what it asks about */
 #wavewrap>#rlhint.bubble{position:absolute;z-index:25;width:340px;background:var(--grey-850);border:1.5px solid var(--needs);border-radius:8px;padding:12px 14px;box-shadow:0 8px 26px rgba(0,0,0,.55);color:var(--grey-150);display:flex;flex-direction:column;gap:8px}

@@ -56,10 +56,7 @@ function shellInit() {
   bp.addEventListener('dragleave', (e) => { const z = e.target.closest && e.target.closest('#xbatch'); if (z && !z.contains(e.relatedTarget)) z.classList.remove('over'); });
   bp.addEventListener('drop', batchDrop);
   batchLoad(); addEventListener('focus', batchLoad);
-  bp.addEventListener('change', (e) => { if (e.target.id === 'xall') { S.batchAll = e.target.checked; localStorage.setItem('stemapp.batchAll', S.batchAll ? '1' : '0'); shellRender(true); } });
   bp.addEventListener('dblclick', (e) => { const r = e.target.closest('[data-brel]'); if (r) openInLearn(r.dataset.brel); });
-  // the old left panel stays alive but hidden, open on its step, so Learn's questions and Export's settings work
-  S.corner = 'process'; S.cornerFold = false;
   wrapHooks();
   setTab(S.tab, true);
 }
@@ -79,7 +76,7 @@ function wrapHooks() {
   // picking a row in Home/Export doesn't load the song into Learn's waveform (only a double-click opens it there)
   onBefore('libLoad', 'shell', 30, () => (S.tab !== 'learn' ? { skip: true } : null));
   // Esc in Learn used to fold over to the Folders panel: now it goes Home
-  onAfter('setCorner', 'shell', 30, (r, k) => { if (k === 'folders' && S.tab === 'learn') setTimeout(() => setTab('home'), 0); });
+  onAfter('railsLeave', 'shell', 30, () => { if (S.tab === 'learn') setTimeout(() => setTab('home'), 0); });
   onAfter('procRender', 'shell', 30, () => { if (S.scores && !S.lhist) shellRender(true); else procIntoPanel(); });
   // the old status line along the bottom shows only while a scan or export runs (or stopped with an error); Log and
   // Undo rename moved into Home's Problems and the Export batch (Andy 18:45)
@@ -120,9 +117,9 @@ function setTab(k, init) {
   viewList(TAB_LIST[k][0], TAB_LIST[k][1]);
   if (k !== 'learn' && typeof rlHint === 'function') rlHint(null);
   renderTray(); procRender(true);
-  // the hidden old panel stays on its step list; Learn's questions come back where he left them
-  if (!init && S.corner !== 'process') setCorner('process', 'show');
-  else if (!init) { if (typeof rlBody === 'function') rlBody(); if (k === 'learn' && typeof rlResume === 'function') setTimeout(rlResume, 0); }
+  // Learn's questions come back where he left them (Esc set them aside: railsLeave)
+  if (!init && typeof rlBody === 'function') { const was = S.railsOff; S.railsOff = false; rlBody();
+    if (k === 'learn') { const last = was && rlLast(); if (last && last !== S.song) rlOpen(last); else setTimeout(rlResume, 0); } }
   if (k === 'learn' && !init && !S.song && S.stepTop) openSong(S.stepTop);
   if (k === 'learn' && S.song) { const sh = (n) => { const row = rowEl(S.song); if (row) row.scrollIntoView({ block: 'nearest' }); else if (n < 20) setTimeout(() => sh(n + 1), 150); }; setTimeout(() => { sh(0); if (S.full && typeof draw === 'function') draw(); }, 0); }
   shellRender(true);
@@ -177,17 +174,17 @@ function counts() { const c = statusCounts(); return { n: c.n, fin: c.finished, 
 function statHtml() {
   const run = S.job && S.job.running, c = counts();
   if (S.tab === 'home') { const n = startRels().length;
-    return `<span><b>${c.fin.toLocaleString()}</b> of ${c.n.toLocaleString()} finished</span><span>${c.scanned.toLocaleString()} of ${c.n.toLocaleString()} scanned</span>${c.prob ? `<span class="bad">${c.prob} problem${c.prob === 1 ? '' : 's'}</span>` : ''}`
+    return `<span><b>${c.fin.toLocaleString()}</b> of ${c.n.toLocaleString()} set</span><span>${c.scanned.toLocaleString()} of ${c.n.toLocaleString()} scanned</span>${c.prob ? `<span class="bad">${c.prob} problem${c.prob === 1 ? '' : 's'}</span>` : ''}`
       + (run ? '<button class="tb go" data-sh="pause" title="Pause the scan; Carry on scan picks it up later">Pause scan</button>' : n ? `<button class="tb go" data-sh="scan" title="Asks a few setup questions, then listens to every waiting song here">${c.scanned ? 'Carry on scan' : 'Start scan'} (${n})</button>` : ''); }
   if (S.tab === 'learn') { const L = typeof learnCounts === 'function' ? learnCounts() : { done: 0 }, pc = (i) => { const [r, o] = typeof pSure === 'function' ? pSure(i) : [0, 0]; return o ? Math.round(100 * r / o) : null; }, col = (p) => (p == null ? '' : p >= 80 ? 'ok' : 'need');
     const s = pc(0), p = pc(2);
-    return `<span><b>${L.done}</b> learned</span>${s != null ? `<span>Start <b class="${col(s)}">${s}%</b></span>` : ''}${p != null ? `<span>Parts <b class="${col(p)}">${p}%</b></span>` : ''}<button class="tb ${S.scores ? 'on' : ''}" data-sh="scores" title="What the app has learned: its scores over time, lessons and the songs you taught">Scores ▸</button>`; }
+    return `<span><b>${L.done}</b> set</span>${s != null ? `<span>Start <b class="${col(s)}">${s}%</b></span>` : ''}${p != null ? `<span>Parts <b class="${col(p)}">${p}%</b></span>` : ''}<button class="tb ${S.scores ? 'on' : ''}" data-sh="scores" title="What the app has learned: its scores over time, lessons and the songs you taught">Scores ▸</button>`; }
   const b = batchView(), go = batchGoing().length, unc = b.filter((x) => x.st === 'unchecked').length;
-  return `<span><b>${b.length}</b> in the batch</span>${unc ? `<span class="mut">${unc} not checked</span>` : ''}<button class="tb go" data-sh="export" ${run || !go ? 'disabled' : ''} title="Writes the batch out for Live with the settings beside it">Export ${go} song${go === 1 ? '' : 's'}</button>`;
+  return `<span><b>${b.length}</b> in the batch</span>${unc ? `<span class="mut">${unc} not set</span>` : ''}<button class="tb go" data-sh="export" ${run || !go ? 'disabled' : ''} title="Writes the batch out for Live with the settings beside it">Export ${go} song${go === 1 ? '' : 's'}</button>`;
 }
 function ubarHtml() {  // Home / Export: the picked song
   const rel = (S.pv && S.pv.rel) || S.ubarRel || null, d = rel && (S.lib || []).find((x) => x.rel === rel), x = rel && trayOf(rel);
-  const lock = rel ? `<span class="ulock" title="${d && d.locked ? 'Set (padlock closed)' : 'Not set yet'}">${typeof lockSvg === 'function' ? lockSvg(!!(d && d.locked)) : ''}</span>` : '';
+  const lock = rel && d && d.locked ? '<span class="settag on" title="Set: finished in Learn">✓ Set</span>' : '';
   const feel = x && x.feel ? (FEELS[x.feel] || x.feel) : '';
   return `<span class="sbside left">${lock}<span class="nm">${rel ? esc(shortName(rel)) : `<span class="mut">${S.tab === 'home' ? 'Pick a finished song to listen' : 'Pick a song in the batch to listen'}</span>`}</span></span>
     <span id="umid"><button class="tp ${S.pv ? 'on' : ''}" data-sh="play" aria-label="Play" title="Play (Space)" ${rel ? '' : 'disabled'}>${ICON.play}</button><button class="tp" data-sh="stop" aria-label="Stop" title="Stop (Space)" ${S.pv ? '' : 'disabled'}>${ICON.stop}</button>${d && d.key ? `<span class="tb q">${esc(d.key)}</span>` : ''}${d && d.bpm ? `<span class="tb q">${esc(String(Math.round(+d.bpm * 10) / 10))}${feel ? ' · ' + esc(feel) : ''}</span>` : ''}</span>`;
@@ -213,8 +210,8 @@ function shellRender(force) {
   const bb = $('#bbody'); if (!force && bb.dataset.h === body) return procIntoPanel(); bb.dataset.h = body;
   const hold = procHold(); bb.innerHTML = body; procIntoPanel(hold);
 }
-// the old panel's live element (#proc: Export settings, scoreboard) is moved between its hidden home and the bottom panel
-function procHold() { const pr = $('#proc'), lc = $('#lcorner'); if (pr && lc && pr.parentElement !== lc) lc.append(pr); return pr; }
+// #proc (Export settings, scoreboard: process.js) is moved between its hidden holder and the bottom panel's slot
+function procHold() { const pr = $('#proc'); if (pr) parkEl(pr); return pr; }
 function procIntoPanel() { const pr = $('#proc'), slot = $('#bbody .procslot'); if (pr && slot && pr.parentElement !== slot) slot.append(pr); }
 
 // ---------- Home ----------
@@ -230,7 +227,7 @@ function homeHtml() {
   const kids = (S.tree || []).filter((f) => f.rel !== cur && (cur ? f.rel.startsWith(cur + '/') : f.rel) && !f.rel.slice(cur ? cur.length + 1 : 0).includes('/'));
   const curName = cur ? cur.split('/').pop() : homeName;
   const col1 = `<div class="hwatch"><span class="mut">${ICON.eye}</span><span class="mut">Watching</span><b title="${esc(home || homeName)}">${esc(homeName)}</b><span style="flex:1"></span><button class="tb" data-sh="pick" title="Pick the folder the app watches, with the Mac's folder picker">Change folder…</button></div>
-    <div class="hnote">New songs here are scanned by themselves.</div>
+    <div class="hnote">New songs here are scanned by themselves. <button class="tlink" data-sh="rescan" title="Look for new or renamed folders and songs on the drive">Rescan drive</button></div>
     <div class="ch"><span>${esc(curName)} folders</span><span>songs</span></div>
     ${kids.length ? kids.map((f) => { const b = folderBars(f.rel); return `<button class="hfrow" data-open="${esc(f.rel)}" title="Open ${esc(f.name)}"><span class="nm">${esc(f.name)}</span><span class="mut">${b[0].toLocaleString()}</span>${stepBar3(b)}</button>`; }).join('') : `<div class="hnote">No folders inside ${esc(curName)}.</div>`}
     ${cur !== home ? `<button class="tlink" data-open="${esc(home)}">‹ Back to ${esc(homeName)}</button>` : ''}`;
@@ -264,9 +261,9 @@ function batchNames() {  // what each file will be called (the drum stem's name,
 function nameOf(rel) { const n = (S.names || {})[rel]; return n ? String(n).split('/').pop() : ''; }
 function exportHtml() {
   batchNames(); const b = batchView(), conf = exportRels().length, done = counts().ex;
-  const ST = { ready: ['ready', 'ok'], unchecked: ['not checked', 'need'], exported: ['exported', 'mut'] };
+  const ST = { ready: ['set', 'ok'], unchecked: ['not set', 'need'], exported: ['exported', 'mut'] };
   const rows = b.map((x) => `<div class="xbrow ${S.ubarRel === x.rel ? 'cur' : ''}" data-brel="${esc(x.rel)}" title="Click to listen · double-click: open in Learn"><span class="nm">${esc(shortName(x.rel))}</span><span class="${ST[x.st][1]}">${ST[x.st][0]}</span><span class="fn">${x.st === 'unchecked' && !S.batchAll ? '–' : esc(nameOf(x.rel) || '…')}</span><button class="xbx" data-xrm="${esc(x.rel)}" aria-label="Take out of the batch" title="Take out of the batch">✕</button></div>`).join('');
-  const left = `<div class="ch"><span>Batch · ${b.length} song${b.length === 1 ? '' : 's'}</span><label class="xall"><input type="checkbox" id="xall" ${S.batchAll ? 'checked' : ''}> Export unchecked too</label></div>
+  const left = `<div class="ch"><span>Batch · ${b.length} song${b.length === 1 ? '' : 's'}</span></div>
     ${b.length ? `<div class="xbrow xbh"><span>Song</span><span>Status</span><span>Files will be named</span><span></span></div>${rows}` : ''}
     <div id="xbatch" class="${b.length ? 'more' : 'empty'}">${b.length ? 'Drag more songs here' : `<b>Drag songs here from the list</b><span>${conf ? `${conf} confirmed, not exported yet · <button class="tlink" data-sh="addall">Add all ${conf}</button>` : 'Every confirmed song here is exported'}${done ? ` · ${done} already exported` : ''}</span>`}</div>
     <div class="xlinks">${b.length ? '<button class="tlink" data-sh="clear">Empty the batch</button>' : ''}${done ? '<button class="tlink" data-sh="undoexp" title="Put the last export\'s file names back: stems, .asd and (ful)">Undo the last export\'s names</button>' : ''}</div>`;
@@ -296,6 +293,7 @@ async function shAct(k) {
     try { await api('/api/export', { answers: ans, rels }); toast(`Exporting ${rels.length} song${rels.length === 1 ? '' : 's'}… each leaves the batch when done.`, 4000); } catch (x) { toast(x.message, 7000); } return refreshTray(); }
   if (k === 'addall') { S.batch = S.batch.concat(exportRels().filter((r) => !S.batch.includes(r))); saveBatch(); S.namesKey = null; return shellRender(true); }
   if (k === 'clear') { if (!confirm(`Take all ${S.batch.length} songs out of the batch? (Songs don't change.)`)) return; S.batch = []; saveBatch(); return shellRender(true); }
+  if (k === 'rescan') return rescanDrive();
   if (k === 'pick') { toast('Pick the folder in the Mac window…', 4000);
     try { const r = await api('/api/home/pick', {}); if (r.cancelled) return toast('No change.', 1200); S.watch = r; S.watchKey = null; toast(`Watching ${r.home ? r.home.split('/').pop() : 'the whole library'}: new songs are scanned by themselves.`, 4000); return openFolder(r.home || ''); }
     catch (x) { return toast(x.message, 5000); } }
@@ -316,10 +314,10 @@ addEventListener('keydown', (e) => { if (e.key !== ' ' || S.tab === 'learn' || e
 // ---------- Learn's bubble ----------
 const DONE_H = '<span class="rldone"></span>';
 function learnAllDone() { if (typeof trainRows !== 'function' || !(S.lib || []).length || S.libLoading) return false;
-  if (S.song && !isLocked() && typeof railsOn === 'function' && railsOn() && typeof rlQ === 'function' && rlQ()) return false;  // still asking about this song
+  if (S.song && !isSet() && typeof railsOn === 'function' && railsOn() && typeof rlQ === 'function' && rlQ()) return false;  // still asking about this song
   return !(typeof trainNextAfter === 'function' && trainNextAfter(S.song || null)); }  // and Learn has no next song to open
 function doneHtml() { const go = exportRels().length;
-  return `<div class="bq">Everything here is learned</div><div class="bk"><span>${go ? `${go} song${go === 1 ? '' : 's'} ready to export` : 'Nothing waiting to export'}</span><span>New songs show up once scanned</span></div><div class="bf">${go ? '<button class="tb go" data-sh="toexport">Go to Export</button>' : ''}<button class="tb" data-sh="tohome">Home</button><span style="flex:1"></span></div>`; }
+  return `<div class="bq">Everything here is set</div><div class="bk"><span>${go ? `${go} song${go === 1 ? '' : 's'} ready to export` : 'Nothing waiting to export'}</span><span>New songs show up once scanned</span></div><div class="bf">${go ? '<button class="tb go" data-sh="toexport">Go to Export</button>' : ''}<button class="tb" data-sh="tohome">Home</button><span style="flex:1"></span></div>`; }
 function bubbleHtml(h) {  // the strip's parts, laid out as the box: question, choices, fix line (hover), Next + Skip song
   if (h === DONE_H) return doneHtml();
   const d = document.createElement('div'); d.innerHTML = h;

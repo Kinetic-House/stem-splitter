@@ -16,41 +16,31 @@ async function autoGrid() {
   if (!(S.edit.drop !== undefined || (S.edit.section && S.edit.section.length) || movedSection())) return;
   S.autoBusy = true; try { await saveSong(true, true); } finally { S.autoBusy = false; }
 }
-// ---------- lock (Andy 23:51-23:52): a locked song can't change at all (no app fixes, no edits) until unlocked; Confirm locks it
-// ADR 0089 (Andy 08:59): the padlock IS Confirm. Closed = confirmed; opening it un-confirms the song until Confirm again.
-const LOCK_ON_T = 'Confirmed and locked. Click or L to unlock (un-confirms it)';
-const LOCK_OFF_T = 'Confirm and lock this song (L)';
-const isLocked = () => !!(S.version || (S.info && S.infoRel === S.song && S.info.mark && S.info.mark.locked));  // never the song that was open before
-// Andy 2026-12-13: a drawn padlock (no emoji): grey outline on every song, filled orange only when locked
-/* Andy 07:36 Dec 15: unlocked = an OPEN padlock (shackle up, swung free), locked = closed and yellow */
-const lockSvg = (on) => `<svg viewBox="0 0 16 14" width="15" height="13" aria-hidden="true"><path d="${on ? 'M3.4 6.2V4.3a2.6 2.6 0 0 1 5.2 0v1.9' : 'M8.6 6.2V2.9a2.6 2.6 0 0 1 5.2 0v1.6'}" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="1.4" y="6.2" width="9.2" height="6.9" rx="1.3" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.3"/></svg>`;
-function showLock() { const b = $('#lockbtn'); if (b) { const on = isLocked(); b.innerHTML = lockSvg(on); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.title = S.version ? 'Earlier version. Click or L to edit it (it becomes current)' : on ? LOCK_ON_T : LOCK_OFF_T; }
-  const w = $('#wavewrap'); if (w) w.classList.toggle('locked', isLocked()); }
-function lockShow(rel, on) {  // the padlocks change at once; no list redraw (Andy 23:57: it was slow)
-  const d = (S.lib || []).find((x) => x.rel === rel); if (d) d.locked = on;
-  if (rel === S.song && S.info) { S.info.mark = S.info.mark || {}; S.info.mark.locked = on; }
-  if (rowInfo[rel] && rowInfo[rel].mark) rowInfo[rel].mark.locked = on;
-  const b = tray.querySelector(`.lkbtn[data-lock="${CSS.escape(rel)}"]`); if (b) { b.classList.toggle('on', on); b.innerHTML = lockSvg(on); b.title = on ? LOCK_ON_T : LOCK_OFF_T; }
-  showLock();
-}
-async function toggleLock(rel) {
-  if (!rel) return; const d = (S.lib || []).find((x) => x.rel === rel), cur = rel === S.song ? isLocked() : !!(d && d.locked);
-  /* Andy 20:43 (card): locking the open song with unsaved changes saves them first (Confirm locks too), never throws them away */
-  if (!cur && rel === S.song && (S.dirty || S.tf)) { lockSnap = true; try { if (S.tf) await tfKeep(); const ok = await saveSong(true); if (!ok) return toast('Not saved, so not locked.', 3000); lockShow(rel, true); refreshTray(); return toast('Saved and locked', 2200); } finally { lockSnap = false; } }
-  if (S.version && rel === S.song) return useVersion(true);  // an earlier version: unlocking makes it the current one, to edit
-  lockShow(rel, !cur); const nm = d ? (d.title || d.name || '') : ''; toast((!cur ? 'Confirmed and locked' : 'Unlocked (not confirmed)') + (nm ? ': ' + nm : ''), 2600);
-  try { await api('/api/song/lock', { rel, on: !cur }); } catch (x) { lockShow(rel, cur); return toast(x.message); }
-}
-addEventListener('click', (e) => { if (e.target.closest('#lockbtn')) toggleLock(S.song); });
-addEventListener('keydown', (e) => { if ((e.key !== 'l' && e.key !== 'L') || e.metaKey || e.ctrlKey || e.altKey || e.target.matches('input,select,textarea')) return;
-  e.preventDefault(); e.stopImmediatePropagation(); toggleLock(S.libActive ? libRel() : S.song); }, true);
-// an edit on a locked song snaps back (the server refuses it anyway)
-let lockSnap = false;
-const lockCheck = () => setTimeout(() => { if (isLocked() && S.dirty && !lockSnap) { lockSnap = true; toast('Locked. Press L to unlock.', 3000); S.dirty = false; openSong(S.song, true).finally(() => { lockSnap = false; }); } }, 30);
-addEventListener('pointerup', lockCheck, true); addEventListener('keyup', lockCheck, true);
+// ---------- Set tag (Andy 00:07-00:18 Dec 16, replaces the padlock of ADR 0089): no locks. A finished song shows a green "✓ Set" tag
+// (notebook "locked"/"confirmed" = Set). Editing it turns the tag orange "● N changes · Set song ↵"; nothing saves until he presses it
+// (or Enter). Right-click the tag: what changed + Revert. Only an earlier version (History) is read-only.
+const isLocked = () => !!S.version;  // read-only: just an earlier version being looked at
+const isSet = () => !!(S.info && S.infoRel === S.song && S.info.mark && S.info.mark.locked);
+const LOCK_ON_T = 'Set: finished in Learn', LOCK_OFF_T = 'Not set yet';  // the library row tag's hover text
+const VER_MSG = 'This is an earlier version. Click "Use this version" to edit it.';
+function showLock() { const b = $('#lockbtn'); if (!b) return; const ch = S.dirty ? changeList() : [], n = ch.length + (S.tf ? 1 : 0);
+  b.className = 'settag';
+  if (S.version) { b.classList.add('ver'); b.textContent = 'Earlier version · Use this version'; b.title = 'Make this earlier version the current one, to edit it'; }
+  else if (n) { b.classList.add('chg'); b.textContent = `● ${n} change${n === 1 ? '' : 's'} · Set song ↵`; b.title = 'Save: ' + ch.concat(S.tf ? ['tempo + feel'] : []).join(', ') + ' · right-click: what changed, Revert'; }
+  else if (isSet()) { b.classList.add('on'); b.textContent = '✓ Set'; b.title = 'Set: finished in Learn. Any change you make waits for "Set song ↵".'; }
+  else { b.classList.add('off'); b.textContent = ''; b.title = ''; }
+  const c = $('#chglist'); if (c) { if (!n) c.classList.remove('open'); else c.innerHTML = '<b>Not saved yet</b>' + ch.map((x) => `<div>• ${esc(x)}</div>`).join('') + (S.tf ? '<div>• tempo + feel</div>' : '') + '<button class="tb" id="revertbtn" title="Throw away the unsaved changes">Revert</button>'; } }
+async function setSong() {  // the orange tag / Enter: save the edits and mark the song Set
+  if (!S.song || S.version) return; if (S.tf) await tfKeep(); if (!S.dirty) return showLock();
+  const ok = await saveSong(true); if (ok) toast('Set', 1600); }
+addEventListener('click', (e) => { if (!e.target.closest('#lockbtn')) return; if (S.version) return useVersion(false); if ($('#lockbtn').classList.contains('chg')) setSong(); });
+addEventListener('contextmenu', (e) => { if (!e.target.closest || !e.target.closest('#lockbtn')) return; e.preventDefault(); e.stopPropagation(); const c = $('#chglist'); if (c && $('#lockbtn').classList.contains('chg')) c.classList.toggle('open'); }, true);
+addEventListener('keydown', (e) => {  // Enter on a Set song with edits = Set song (not Confirm & next)
+  if (e.key !== 'Enter' || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || !S.song || !isSet() || !(S.dirty || S.tf) || S.leave || e.target.matches('input,select,textarea')) return;
+  e.preventDefault(); e.stopImmediatePropagation(); setSong(); }, true);
 async function saveSong(silent, auto, noReload, draft) {  // draft: a Learn step's save (Andy 07:44 Dec 15): kept on the song, not confirmed, not locked, not scored  // returns true when saved (noReload: Confirm opens the next song, so don't reload this one)
   if (!S.song) return false;
-  if (isLocked()) { if (!silent && !auto) toast('Locked. Press L to unlock.', 3000); return false; }
+  if (isLocked()) { if (!silent && !auto) toast(VER_MSG, 3000); return false; }
   if (!auto && !draft) { S.answeredHere = (S.answeredHere || []).filter((r) => r !== S.song).concat([S.song]); const t0 = openTopics(trayOf(S.song))[0]; if (t0) (S.answeredQ = S.answeredQ || {})[S.song] = { drop: 'The One', section: 'Section', intro: 'Intro', pickup: 'Pickup', tempo: 'Tempo', meter: 'Feel', restart: '1 moved', key: 'Key' }[t0] || ''; }  // ticked in the Analyze tray's answer list
   const edit = Object.assign({}, S.edit);
   if (auto) { edit.grid_only = true; edit.snapshot = true; } if (draft) edit.draft = true;
@@ -71,13 +61,11 @@ async function saveSong(silent, auto, noReload, draft) {  // draft: a Learn step
   // a new Drop with a Section already on the song: rebuild from both (the Section keeps its hit; its bar is counted from the new Drop)
   { const sc = (S.info.mark || {}).section; if (!edit.anchor && edit.drop !== undefined && sc && edit.section !== null) { const kb = Math.round((beatAt(sc[1]) - beatAt(edit.drop)) / barLen()) * barLen(); if (kb >= barLen()) edit.anchor = edit.section = [kb, sc[1]]; } }
   if (edit.regrid && edit.markers) delete edit.markers; // a new One or tempo rebuilds the grid
-  if ($('#savebtn')) $('#savebtn').disabled = true;
   const rel = S.song;
   try { const sv = await api('/api/song/save', { rel, edit }); const z = auto ? ' ⌘Z undoes it.' : ''; if (noReload && draft) { if (S.song === rel) S.dirty = false; return true; } if (noReload) { const d0 = (S.lib || []).find((x) => x.rel === rel); if (d0) d0.locked = true; if (S.song === rel && S.info) { S.info.mark = S.info.mark || {}; S.info.mark.locked = true; S.dirty = false; } return true; }  // Confirm saves in the background: the next song may already be open
     if (auto) S.gridUndo = S.song; if (!auto && !draft && S.info) { S.info.mark = S.info.mark || {}; S.info.mark.locked = true; const d0 = (S.lib || []).find((x) => x.rel === S.song); if (d0) d0.locked = true; listChanged(); setTimeout(showLock, 0); }
     if (sv && sv.refit) toast((edit.anchor ? 'Grid rebuilt from your One and the next part: ' : (edit.fit_intro ? 'Intro and The One now both on a 1: ' : 'Grid rebuilt to fit your Pickup and The One: ')) + sv.refit.replace(/ \[marks\]$/, '') + z, 7000); else if (auto) toast((edit.anchor ? 'Grid rebuilt from your One and Section.' : 'Grid rebuilt from your 1.1.1.') + z, 5000); else if (!silent) toast('Saved. Stems use the new warp.'); S.dirty = false; if (noReload) return true; await openSong(S.song, true); if (shift) { S.p0 -= shift; draw(); } refreshTray(); return true; }
-  catch (x) { toast('Not saved: ' + x.message, 8000); if ($('#savebtn')) $('#savebtn').disabled = false; return false; }
-  finally { if ($('#savebtn')) $('#savebtn').disabled = false; }
+  catch (x) { toast('Not saved: ' + x.message, 8000); return false; }
 }
 // what the unsaved edits change, in plain words (shown on hover over Save and in the Save confirm)
 function changeList() {
@@ -105,7 +93,6 @@ function changeList() {
   if (!out.length && S.dirty) out.push('Other edits');
   return out;
 }
-function confirmSave() { const ch = changeList(); if (S.song && ch.length && confirm('Save these changes to the song and all its stems?\n\n' + ch.map((c) => '• ' + c).join('\n'))) saveSong(); }
 addEventListener('click', (ev) => { if (ev.target.closest('#revertbtn')) revertSong(); });
 // ---------- Tempo + feel (Andy 2026-12-13 18:29-18:42, tempo-feel-unify) ----------
 // One control for ÷2 / ×2 and the feel. Picking an option TRIES IT ON: the name shows at once (amber, "?"), ~1.5 s after the
@@ -155,7 +142,6 @@ addEventListener('keydown', (e) => { if (e.key !== 't' || e.metaKey || e.ctrlKey
 function revertSong() { if (!S.tf && !S.dirty) return toast('Nothing to revert.'); if (S.tf) { tfClear(); buildTrack(); draw(); updateHdr(); if (typeof PUSH !== 'undefined') PUSH.leds(); return toast('Back to ' + tfLabel(tfBase())); } if (!S.song) return; /* walkthrough: no browser dialog (the Push can't answer it); press Revert again within 3 s to throw the changes away */
   if (S.revArm && Date.now() - S.revArm < 3000) { S.revArm = 0; S.dirty = false; openSong(S.song, true); return toast('Changes thrown away.'); }
   S.revArm = Date.now(); toast('Press Revert again to throw away your changes.', 3000); };
-addEventListener('click', (ev) => { if (ev.target.closest('#savebtn')) confirmSave(); });
 document.addEventListener('click', async (e) => {
   const btn = e.target.closest('#nextbtn'); if (!btn || !S.song) return;
   if (S.tf) await tfKeep();  // Andy 18:40: Confirm (Push Select) keeps a tried-on tempo + feel
@@ -163,7 +149,7 @@ document.addEventListener('click', async (e) => {
   // Andy 07:23: Confirm shows it's working (Saving… → ✓ Confirmed), ticks the tray, then opens the next song with a line saying so
   // Andy 07:34: tick at once, save in the background, open the next song straight away
   const tempoChanged = !!(S.edit.double || S.edit.half !== undefined);  // read before saveSong clears the edits
-  const locked = isLocked(), save = locked ? Promise.resolve(true) : saveSong(true, false, true);  // saveSong reads the song's edits before its first await
+  const locked = isLocked() || (isSet() && !S.dirty), save = locked ? Promise.resolve(true) : saveSong(true, false, true);  // saveSong reads the song's edits before its first await
   S.learnKey = null; learnTray();  // the tray ticks this song now (saveSong marked it answered)
   let nx = null;  // a check song leads to the next check song; otherwise the next song in To answer (ADR 0077: biggest song type first)
   if (wasCheck) nx = ((S.checks || []).find((c) => c.status === 'todo' && c.rel !== cur) || {}).rel || null;
@@ -232,7 +218,7 @@ addEventListener('keydown', (e) => {
   else if ((e.key === 'Delete' || e.key === 'Backspace') && S.sel.startsWith('w')) {
     const k = +S.sel.slice(1); if (S.warp.length <= 2 || S.warp[k][0] === 0) return toast('The One marker and the last two markers stay.');
     S.warp = S.warp.filter((_, i) => i !== k); S.edit.markers = true; S.dirty = true; S.sel = 'drop'; draw();
-  } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) confirmSave();
+  } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && isSet()) setSong();
 });
 addEventListener('beforeunload', (e) => { if (S.dirty) { e.preventDefault(); e.returnValue = ''; } });
 
@@ -241,7 +227,7 @@ addEventListener('beforeunload', (e) => { if (S.dirty) { e.preventDefault(); e.r
   try { S.settings = await api('/api/settings'); renderSettings(); } catch (x) {}
   try { S.tune = await api('/api/tuning'); } catch (x) {}
   await refreshTray();
-  try { await loadTree(); } catch (x) { $('#tree').innerHTML = `<div class="empty">${esc(x.message)}</div>`; }
+  try { await loadTree(); } catch (x) { $('#crumbs').innerHTML = `<span class="empty">${esc(x.message)}</span>`; }
   pvlvPark(); $('#trhold').append(TR_A, TR_B); $('#track').innerHTML = '<div class="empty">Click a song to see its waveform.</div>';
 })();
 addEventListener('resize', () => placeLoopsBtn());

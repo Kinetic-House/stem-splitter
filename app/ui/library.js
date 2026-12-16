@@ -3,13 +3,11 @@
 async function loadTree() {
   const t = await api('/api/tree');
   S.tree = t.folders; S.online = t.online; S.rootName = t.root;
-  if (!t.online) { $('#tree').innerHTML = '<div class="empty">The drive isn\'t connected:<br>' + esc(t.root) + '</div>'; return; }
+  if (!t.online) { $('#crumbs').innerHTML = '<span class="empty">The drive isn\'t connected: ' + esc(t.root) + '</span>'; return; }
   if (!S.tree.some((f) => f.rel === S.folder)) S.folder = '';
   renderTree(); await openFolder(S.folder);
 }
-const FOLDER_SVG = (c) => `<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="${c}"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>`;
 function renderTree() {
-  $('#tree').innerHTML = S.tree.map((f) => `<button class="frow ${f.rel === S.folder ? 'cur' : ''}" draggable="true" data-rel="${esc(f.rel)}" title="Show this folder's songs (subfolders included)" style="padding-left:${8 + f.depth * 14}px">${FOLDER_SVG(f.rel === S.folder ? '#e0e0e0' : '#8a8a8a')}<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(f.name)}</span></button>`).join('');
   const parts = S.folder ? S.folder.split('/') : [];
   const crumbs = [['Volumes', null], [S.rootName.split('/').slice(-2, -1)[0] || '', null], [S.rootName.split('/').pop(), '']].concat(parts.map((p, i) => [p, parts.slice(0, i + 1).join('/')]));
   const W = (S.watch || {}).folders || [], on = W.includes(S.folder);
@@ -49,9 +47,7 @@ function renderFiles() {
       <button class="tb add" data-rel="${esc(f.rel)}" aria-label="Add to the prep tray" ${t ? 'disabled' : ''} style="min-height:22px">${t ? '✓' : '+'}</button></div>`;
   }).join('') : '<div class="empty">No FLAC or WAV songs in this folder.</div>');
 }
-$('#tree').addEventListener('click', (e) => { const b = e.target.closest('[data-rel]'); if (b) openFolder(b.dataset.rel); });
  $('#crumbs').addEventListener('click', (e) => { const b = e.target.closest('[data-rel]'); if (b) openFolder(b.dataset.rel); });
-$('#tree').addEventListener('dragstart', (e) => { const b = e.target.closest('[data-rel]'); if (b) e.dataTransfer.setData('text/plain', JSON.stringify({ folder: b.dataset.rel })); });
 $('#files').addEventListener('dragstart', (e) => {
   const r = e.target.closest('.file'); if (!r) return;
   const rels = S.picked.includes(r.dataset.rel) ? S.picked : [r.dataset.rel];

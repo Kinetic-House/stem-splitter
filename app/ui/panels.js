@@ -90,7 +90,8 @@ const TUNE_HINTS = { drop: 'Where the whole band kicks in (vocals ignored): each
 const tuneFmt = (fam, k, v) => fam === 'fill' && (k === 'shortest' || k === 'longest') ? `${v} beat${v == 1 ? '' : 's'}` : k === 'run' ? `${Math.round(v)} bars` : k === 'spread' ? `±${Math.round(v * 100)}%` : `${Math.round(v * 100)}%`;
 // ADR 0089: the old teach-5-songs-per-group tuner panel (openTuner, spot checks, Apply to a group) was removed; the one learner learns from Confirms.
 // ---------- one settings panel (ADR 0072): the shown preset's Beat finder numbers + Grid, Stems, Clips; Names app-wide ----------
-const curFolder = () => (S.song ? S.song.split('/').slice(0, -1).join('/') : S.folder) || '';
+// the folder the settings are for: Learn = the open song's folder; Home and Export = the folder on screen (Home says "<folder> settings")
+const curFolder = () => (S.song && S.tab === 'learn' ? S.song.split('/').slice(0, -1).join('/') : S.folder) || '';
 async function openPanel(name) {
   S.pre = await api('/api/preset', name === undefined ? { folder: curFolder() } : { name, folder: curFolder() }); renderSettings();
 }
@@ -208,9 +209,9 @@ COG.onclick = async () => { S.settingsOpen = !S.settingsOpen; if (S.settingsOpen
 // ---------- resizable panes ----------
 // Andy 14:44 Dec 15: the panels have fixed sizes, no drag handles: the left panel is the same width for Folders and
 // Process, and the top half (left panel + library) keeps 45% of the window (at least 380 px)
-const sizes = { treeW: 300, padsW: 360, procW: 300, filesW: 320, libH: 380, libFrac: 0.45 };
+const sizes = { padsW: 360, filesW: 320, libH: 380, libFrac: 0.45 };
 // Andy 23:56: the library and the waveform keep the same share of the window as it's resized
-function applySizes() { $('#lcorner').style.flexBasis = (S.padsOpen ? sizes.padsW : S.corner === 'process' ? sizes.procW : sizes.treeW) + 'px';  /* Process gets its own width (Andy 2026-12-15) */ if (typeof fitPads === 'function') setTimeout(fitPads, 0); if (sizes.libFrac) sizes.libH = Math.max(110, Math.round(sizes.libFrac * innerHeight));
+function applySizes() { if (sizes.libFrac) sizes.libH = Math.max(110, Math.round(sizes.libFrac * innerHeight));
   // Andy 04:54 Dec 15: the waveform can't grow so tall that the left panel and library get squashed: the top half keeps
   // at least 45% of the window (380 px on small screens), also when the window is resized
   const minTop = Math.min(innerHeight - 220, Math.max(380, Math.round(innerHeight * 0.45))); if (sizes.libH < minTop) sizes.libH = minTop;
@@ -220,9 +221,7 @@ function applySizes() { $('#lcorner').style.flexBasis = (S.padsOpen ? sizes.pads
   $('#panes').style.height = sizes.libH + 'px'; }
 localStorage.removeItem('sizes');  // the old dragged sizes are no longer used
 whenReady(fitWindow);
-// Andy 23:55: below ~1100 px the folder list folds into a thin bar; its button slides it out, picking a folder folds it back
-function fitWindow() { document.body.classList.toggle('narrow', innerWidth < 1100); if (innerWidth >= 1100) $('#tree').classList.remove('open'); applySizes(); fitCols(); }
+// below ~1100 px the page tightens up (body.narrow)
+function fitWindow() { document.body.classList.toggle('narrow', innerWidth < 1100); applySizes(); fitCols(); }
 addEventListener('resize', () => { clearTimeout(fitWindow.t); fitWindow.t = setTimeout(() => { fitWindow(); draw(); drawMinis(); }, 60); });
-addEventListener('click', (e) => { if (e.target.closest('#treebtn')) { $('#tree').classList.toggle('open'); return; }
-  if (document.body.classList.contains('narrow') && $('#tree').classList.contains('open') && (e.target.closest('#tree [data-rel]') || !e.target.closest('#tree'))) $('#tree').classList.remove('open'); });
 

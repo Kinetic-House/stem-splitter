@@ -126,7 +126,7 @@ const PUSH = (() => {
     24: (on) => on && answer(0), 25: (on) => on && answer(1), 26: (on) => on && answer(2), 27: (on) => on && answer(3),
     // the row above the screen: ÷2, ×2, Feel ◀, Feel ▶, Lock, WARP, Revert
 
-    60: (on) => on && S.song && toggleLock(S.song),  // Andy 20:17: Lock = Mute (left side, RGB so it can be yellow); the screen button is free
+    60: (on) => on && S.song && setSong(),  // Andy 00:07 Dec 16: no locks; Mute = Set song (saves the edits)  // Andy 20:17: Lock = Mute (left side, RGB so it can be yellow); the screen button is free
     107: (on) => { if (!on || !S.warp) return; if (P.held.rec) { undoMark(); return warpAtPlayhead(false); } const k = nearestWarp(); if (k < 0) return;
       if (P.held.del) { if (S.warp.length <= 2 || S.warp[k][0] === 0) return toast('The One marker and the last two markers stay.'); undoMark(); S.warp = S.warp.filter((_, i) => i !== k); S.edit.markers = true; S.dirty = true; S.sel = 'cursor'; draw(); return toast('Warp marker removed', 1200); }
       S.sel = 'w' + k; draw(); updateHdr(); toast(`Warp marker at ${fmtBeat(S.warp[k][0])} picked: knob 6 nudges, knob 5 next`, 1800); },
@@ -265,7 +265,7 @@ const PUSH = (() => {
       116: W_(false, song), 117: W_(false, song), 3: W_(false, song), 111: 20,
       20: C('#ffffff', song ? 'dim' : 'off'), 21: C('#ffffff', song ? 'dim' : 'off'),
       102: 0, 103: 0, 104: 0, 105: 0,  // Andy 18:39: ÷2 / ×2 / Feel ◀▶ freed (Tap Tempo does tempo + feel)
-      106: 0, 60: C('#ffffff', !song ? 'off' : isLocked() ? 'lit' : 'dim'),  // Lock on Mute: bright white = locked, dim = unlocked (DESIGN.md §7)
+      106: 0, 60: C('#ffffff', !song ? 'off' : (S.dirty || S.tf) ? 'lit' : 'dim'),  // Set song on Mute: bright = unsaved edits to set, dim = nothing to save
       107: C('#efe3a0', song ? 'dim' : 'off'),  // WARP pale cream, like the warp markers (DESIGN.md §7)
       108: C('#ffffff', song && (S.dirty || S.tf) ? 'dim' : 'off') };  // Revert: white, lit only when there's something to revert
     [24, 25, 26, 27].forEach((cc) => { btn[cc] = qOpen ? { st: 'blink', v: palIdx('#ffa529', false) } : C('#ffa529', 'off'); });  // answers blink while a question waits
