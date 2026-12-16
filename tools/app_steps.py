@@ -453,7 +453,9 @@ def straight_fit(y, sr, beats, t_drop, drm=None, tol=0.025):
     if len(pk) < 32:
         return 0.0, 0.0, 0.0
     on = pk * dt + 512 / sr
-    bpm0 = float(fp_mod().fit_tempo(beats))
+    b = np.asarray(beats, float)
+    b = b[b >= t_drop - 0.06] if int((b >= t_drop - 0.06).sum()) >= 8 else b  # Andy 07:34 Dec 16: the tempo from the Groove on
+    bpm0 = float(fp_mod().fit_tempo(b))
     if bpm0 <= 0:
         return 0.0, 0.0, 0.0
     k = 2 if bpm0 < 90 else 1  # felt half time: test the 16ths of the double
@@ -553,7 +555,7 @@ def live_markers(y, sr, beats, t_drop, bar, fixed_one=False, drm=None, win=0.06,
             nt = (i0 + int(np.argmax(seg))) * dt + 512 / sr
             if abs(nt - t) <= w:
                 times[k], hit[k] = nt, True
-    sm = smooth_beats(times, hit)
+    sm = np.r_[smooth_beats(times[:kd], hit[:kd]), smooth_beats(times[kd:], hit[kd:])]  # Andy 07:34 Dec 16: the intro's beats don't pull the Groove's
     out = []
     for k in range(len(rb)):
         if (k - kd) % bar and k not in (0, len(rb) - 1):
@@ -671,7 +673,8 @@ def warp_full(folder, drops_json=None, only=None, half=None, kick_bars=None, why
         ledger[p.name] = _sha(asd)
         _ledger_put(folder, p.name, ledger[p.name])
         back = fp.tool("read", asd)
-        tempo = fp.fit_tempo(beats)
+        _b = np.asarray(beats, float)
+        tempo = fp.fit_tempo(_b[_b >= t_drop - 0.06] if int((_b >= t_drop - 0.06).sum()) >= 8 else _b)  # from the Groove on
         print(f"{p.name}: 1.1.1 at {t_drop:.2f}s ({why}{'; ' + '; '.join(checks) if checks else ''}); "
               f"{len(back['markers'])} markers, first {back['markers'][0]}; tempo {tempo:.2f}; {note}")
         log[p.name] = {"song": p.name, "drop": t_drop, "why": why, "checks": checks, "markers": len(back["markers"]), "tempo": round(tempo, 2)}

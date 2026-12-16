@@ -364,7 +364,7 @@ def _tempo_finders(s, b, d, t):
         if h.get("grid_was"):
             g0 = h["grid_was"]
             break
-    bb = np.asarray(g0["beats"] if g0 else b, float)
+    bb = E.from_groove(g0["beats"] if g0 else b, drop=t.get("one"))  # Andy 07:34 Dec 16: from the Groove on
     return {"today": round(60 / float(np.median(np.diff(bb))), 2) if len(bb) > 2 else None}
 
 

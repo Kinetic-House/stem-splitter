@@ -364,6 +364,21 @@ def parse_song_name(stem: str):
     return {"artist": a if t else "", "title": t or s, "key": key_of(stem)}
 
 
+def from_groove(beats, downs=None, drop=None, keep: int = 8):
+    """Andy 07:34 Dec 16: beats and warp markers before the Groove never count toward the song's tempo (an intro can
+    be free time). The beats (and downbeats) from the Groove on; all of them when there is no Groove or too few after it."""
+    import numpy as np
+    b = np.asarray(beats, float)
+    if drop is None or len(b) == 0:
+        return (b, downs) if downs is not None else b
+    cut = float(drop) - 0.06  # the Groove's own beat stays in, give or take the tracker's frame
+    nb = b[b >= cut] if int((b >= cut).sum()) >= keep else b
+    if downs is None:
+        return nb
+    d = np.asarray(downs, float)
+    return nb, (d[d >= cut] if len(nb) < len(b) else d)
+
+
 def _folder_bpms(folder: Path):
     """Tempo per song from its notebook's grid (straight-line fit), cached until any notebook changes."""
     mt = _nb().stamp()
@@ -376,7 +391,7 @@ def _folder_bpms(folder: Path):
         fit = _fp().fit_tempo
         for name, (b, _d) in cache.items():
             try:
-                out[name] = round(float(fit(b)), 2)
+                out[name] = round(float(fit(from_groove(b, drop=mark_of(folder / name).get("drop")))), 2)
             except Exception:  # noqa: BLE001
                 pass
     except Exception:  # noqa: BLE001
@@ -1879,7 +1894,8 @@ def song_is_live(song: Path) -> str:
         cb = _cached_beats(song)
         if not cb or len(cb[0]) < 16 or cb[1] is None or len(cb[1]) < 4:
             return ""  # too few beats to judge (count_health would say steady 0)
-        ch = count_health(cb[0], cb[1], cb[2], bar_len(song))
+        b, d = from_groove(cb[0], cb[1], m.get("drop"))  # a free intro isn't a loose count
+        ch = count_health(b, d, cb[2], bar_len(song))
         return "auto" if float(ch.get("steady") or 1.0) < FEEL_NUM["steady"] else ""
     except Exception:  # noqa: BLE001
         return ""
@@ -1992,7 +2008,7 @@ def record_answer(rel: str, source="touched"):
     bpm = None
     try:  # the tempo he left the grid at, so tempo answers can be scored too
         import numpy as np
-        bb = np.asarray(beats_for(song)[0], float)
+        bb = from_groove(beats_for(song)[0], drop=m.get("drop"))
         bpm = round(60 / float(np.median(np.diff(bb))), 2) if len(bb) > 2 else None
     except Exception:  # noqa: BLE001
         pass
