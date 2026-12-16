@@ -1842,6 +1842,15 @@ def _ledger_mark(song: Path, rel_name: str, target: Path):
     aps._ledger_put(song.parent, rel_name, aps._sha(target))
 
 
+def straight_fit_learned() -> float:
+    """The learner's straight-grid share (0 = off until a lesson shows it helps on his set songs)."""
+    try:
+        import learner
+        return float(((learner.extra().get("grid") or {}).get("straight")) or 0.0)
+    except Exception:  # noqa: BLE001
+        return 0.0
+
+
 def song_is_live(song: Path) -> str:
     """Is the song's feel Live tempo? "pick" when Andy picked it, "auto" for a loose count (steady below
     FEEL_NUM["steady"]); the grid tests a straight fit first for "auto" (Andy 15:50: the tracker can wander). "" = no."""
@@ -1868,8 +1877,9 @@ def write_full_warp(song: Path, drop_t: float | None, half: bool, why: str = "th
     aps.MARKER_EVERY = {"Every bar": 1, "Every 2 bars": 2, "Every 8 bars": 8}.get(st.get("markerEvery", "Every 2 bars"), 0) * bar_len(song)
     aps.DRIFT_TOL = float(st.get("driftMs", 30)) / 1000
     live = song_is_live(song)  # Andy 15:17 Dec 15: Live tempo = a marker on every bar's 1, following the drummer
-    aps.LIVE_BAR, aps.LIVE_DRM = (bar_len(song), stem_path(song, "drm")) if live else (0, None)
+    aps.LIVE_BAR, aps.LIVE_DRM = (bar_len(song) if live else 0), stem_path(song, "drm")
     aps.LIVE_AUTO = live == "auto"
+    aps.STRAIGHT_FIT = 0.0 if live == "pick" else straight_fit_learned()  # Andy 23:55 Dec 15: learned from his grid fixes
     dj = None
     if drop_t is not None:
         dj = aps.undo_dir(song.parent) / f"drop-{abs(hash(song.name))}.json"
@@ -1881,7 +1891,7 @@ def write_full_warp(song: Path, drop_t: float | None, half: bool, why: str = "th
         aps.warp_full(song.parent, dj, only=[song.name], half=bool(half), why_given=why)
     finally:
         fp.song_beats = orig
-        aps.LIVE_BAR, aps.LIVE_DRM, aps.LIVE_AUTO = 0, None, False
+        aps.LIVE_BAR, aps.LIVE_DRM, aps.LIVE_AUTO, aps.STRAIGHT_FIT = 0, None, False, 0.0
         if dj and dj.exists():
             dj.unlink()
 
@@ -4368,6 +4378,15 @@ def _noisy(f, t, secs=1.0, thr=0.35):
     return bool(loud.any() and float(np.median(flat[loud])) >= thr)
 
 
+def intro_numbers() -> dict:
+    """INTRO with the learner's numbers on top (min_bars, db = level offset for "an instrument has come in")."""
+    try:
+        import learner
+        return {**INTRO, "db": 0.0, **((learner.extra().get("intro")) or {})}
+    except Exception:  # noqa: BLE001
+        return {**INTRO, "db": 0.0}
+
+
 def _intro_spot(s, beats, drop_t, downs=None):
     """ADR 0083 as Andy refined it (06:54-06:55): the Intro goes where the first INSTRUMENT comes in, any instrument
     (a pad counts); a voice alone (a cappella) or noisy, non-musical sound (crowd, crackle, noise) doesn't. On its
@@ -4380,12 +4399,13 @@ def _intro_spot(s, beats, drop_t, downs=None):
     i0 = int(np.argmin(abs(bt - drop_t)))
     P = float(np.median(np.diff(bt[i0:i0 + 9]))) if len(bt) > i0 + 2 else float(np.median(np.diff(bt)))
     aps = _aps()
+    IN = intro_numbers()  # Andy 23:55 Dec 15: learned from the Intros he marks
     starts = []
     for typ in ("drm", "ton"):  # instruments only: the vocal stem alone never starts an Intro
         f = stem_path(s, typ)
         if not f or "Silent stems" in str(f.parent):
             continue
-        on = _hear().peak50(f) >= 10 ** (aps.START_DB.get(typ, -40.0) / 20)
+        on = _hear().peak50(f) >= 10 ** ((aps.START_DB.get(typ, -40.0) + float(IN.get("db", 0.0))) / 20)
         k, z = 0, min(len(on), int(drop_t / 0.05) + 1)
         while k < z:
             if on[k] and on[k:k + 10].sum() >= 3:
@@ -4400,7 +4420,7 @@ def _intro_spot(s, beats, drop_t, downs=None):
     if not starts:
         return None
     t0 = min(starts)
-    if drop_t - t0 < INTRO["min_bars"] * 4 * P - 0.5 * P:
+    if drop_t - t0 < IN["min_bars"] * 4 * P - 0.5 * P:
         return None
     j = int(np.argmin(abs(bt - t0)))
     if abs(bt[j] - t0) <= 0.12 and j < i0:  # on a beat: its real hit, counted in whole beats from the Drop

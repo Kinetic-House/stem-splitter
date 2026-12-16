@@ -39,9 +39,10 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import engine as E  # noqa: E402
 
-MARKERS = ("one", "next", "intro", "pickup", "tempo", "parts", "fills", "loops")
+MARKERS = ("one", "next", "intro", "pickup", "tempo", "parts", "fills", "loops", "names", "grid")
 NAMES = {"one": "The One", "next": "Next part", "intro": "Intro", "pickup": "Pickup", "tempo": "Tempo",
-         "parts": "Parts", "fills": "Fills", "loops": "Loops"}
+         "parts": "Parts", "fills": "Fills", "loops": "Loops", "names": "Part names", "grid": "Grid on the drums"}
+GRID_TOL = 0.03  # a bar's 1 within 30 ms of his saved grid counts as right
 DIR = E.STATE / "scoreboard"
 
 
@@ -240,8 +241,32 @@ def truths(limit: int | None = None, only: str | None = None) -> list[dict]:
         lp += [float(x["b"]) for x in loops]
         if lp:
             t["loops"] = sorted(set(lp))
+    for t in out.values():  # Andy 23:55 Dec 15: his grid fixes are the grid's answers
+        if t.get("gone"):
+            continue
+        try:
+            g = grid_truth(E.rel_to_path(t["rel"]))
+        except Exception:  # noqa: BLE001
+            g = None
+        if g:
+            t["grid"] = g
     rows = sorted(out.values(), key=lambda x: x["rel"])
     return rows[:limit] if limit else rows
+
+
+def grid_truth(s: Path):
+    """His grid for a song he set: the saved warp markers, when the song is confirmed (or locked) AND he changed its
+    grid himself (an older map is kept in asd-history, or the saved map has a marker he dragged in: a D flag or a
+    straight fix). A grid he only accepted is left out: it is the app's own and would teach nothing."""
+    m = E.mark_of(s)
+    if not (m.get("confirmed") or m.get("locked")):
+        return None
+    hist = E._aps().undo_dir(s.parent) / "asd-history"
+    edited = hist.is_dir() and any(hist.glob(f"{s.name}.*.asd"))
+    if not edited:
+        return None
+    w = (E.read_asd(s) or {}).get("markers") or []
+    return [[float(b), float(t)] for b, t in w] if len(w) >= 2 else None
 
 
 # ---------- the finders, per marker ----------
@@ -343,7 +368,56 @@ def _tempo_finders(s, b, d, t):
     return {"today": round(60 / float(np.median(np.diff(bb))), 2) if len(bb) > 2 else None}
 
 
-FINDERS = {"one": _one_finders, "next": _next_finders, "intro": _intro_finders, "pickup": _pickup_finders,
+STRAIGHT_TRY = (0.95, 0.9, 0.85, 0.8, 0.7)
+
+
+def _grid_finders(s, b, d, t):
+    """Today's grid (the tracker, or Live tempo, or straight when the learned share says so) and the straight grid
+    fitted to the drums at other shares. The grid is built from HIS One, as the app does once he set it."""
+    import soundfile as sf
+    aps = E._aps()
+    st = E.settings(s.parent)
+    aps.MARKER_EVERY = {"Every bar": 1, "Every 2 bars": 2, "Every 8 bars": 8}.get(st.get("markerEvery", "Every 2 bars"), 0) * E.bar_len(s)
+    aps.DRIFT_TOL = float(st.get("driftMs", 30)) / 1000
+    live = E.song_is_live(s)
+    aps.LIVE_BAR, aps.LIVE_DRM, aps.LIVE_AUTO = (E.bar_len(s) if live else 0), E.stem_path(s, "drm"), live == "auto"
+    y, sr = sf.read(str(s), always_2d=True)
+    one = float(t["one"])
+    tracker = aps.grid_markers(y, sr, b, d, one, True, False, straight=1.0)  # 1.0 = never straight
+    sh, bpm, ph = aps.straight_fit(y, sr, b, one, drm=aps.LIVE_DRM)
+    N = E.bar_len(s)
+    if bpm > 0:
+        spb, dur = 60.0 / bpm, len(y) / sr
+        flat = aps.straight_markers(one, bpm, int(one / spb / N) * N, int((dur - one) / spb / N) * N, True, ph)
+    else:
+        flat = None
+    thr = 0.0 if live == "pick" else E.straight_fit_learned()
+    out = {"today": flat if (thr and sh >= thr and flat) else tracker, "tracker": tracker}
+    for x in STRAIGHT_TRY:
+        out[f"straight at {int(x * 100)}%"] = flat if (flat and sh >= x) else tracker
+    t.setdefault("_share", sh)
+    return out
+
+
+def _names_finders(s, b, d, t):
+    """Part names on HIS part starts (so only the naming is scored, not where parts start)."""
+    import parts as PT
+    B = PT.bar_features(s, b, t["one"])
+    if B is None:
+        return {"today": None}
+    N = E.bar_len(s)
+    d0 = int(B["drop"])
+    ps = sorted(t["parts"], key=lambda p: p["b"])
+    st = sorted({d0 + int(round(p["b"] / N)) for p in ps if p["name"] != "Intro" and p["b"] >= -0.01})
+    st = [x for x in st if 0 <= x < len(B["t"]) - 1]
+    if not st or st[0] != d0:
+        st = [d0] + [x for x in st if x > d0]
+    ib = next((d0 + int(round(p["b"] / N)) for p in ps if p["name"] == "Intro"), None)
+    got = PT.name(B, st, ib if ib is not None and ib < d0 else None, merge=False)
+    return {"today": [{"b": float((p["bar"] - d0) * N), "name": p["name"]} for p in got]}
+
+
+FINDERS = {"names": _names_finders, "grid": _grid_finders, "one": _one_finders, "next": _next_finders, "intro": _intro_finders, "pickup": _pickup_finders,
            "tempo": _tempo_finders, "parts": _parts_finders, "fills": _fills_finders, "loops": _loops_finders}
 
 
@@ -357,6 +431,10 @@ def wants(t: dict, mk: str) -> bool:
         return not t.get("no_key") and not t.get("old_rules")  # touched songs: none is an answer too ("extra" when a finder adds one)
     if mk == "tempo":
         return t.get("bpm") is not None and not t.get("gone")  # its first-tracked grid is not kept
+    if mk == "names":
+        return bool(t.get("parts"))
+    if mk == "grid":
+        return bool(t.get("grid"))
     return bool(t.get(mk)) or (mk == "fills" and "fills" in t)
 
 
@@ -408,6 +486,23 @@ def _score_parts(truth: list, guess: list, n: int):
     return len(truth), right, near, len(left)
 
 
+def _score_grid(truth, guess, n):
+    """Every bar's 1 of his grid: right within 30 ms of the guess grid, near within 60 ms."""
+    if not guess or len(guess) < 2:
+        return 0, 0, 0, 0
+    T, G = np.asarray(truth, float), np.asarray(guess, float)
+    bars = np.arange(np.ceil(T[0, 0] / n) * n, T[-1, 0] + 1e-6, n)
+    if not len(bars):
+        return 0, 0, 0, 0
+    tt = np.interp(bars, T[:, 0], T[:, 1])
+    gb, gt = G[:, 0], G[:, 1]
+    sl0 = (gt[1] - gt[0]) / (gb[1] - gb[0]) if gb[1] != gb[0] else 0.0
+    sl1 = (gt[-1] - gt[-2]) / (gb[-1] - gb[-2]) if gb[-1] != gb[-2] else 0.0
+    tg = np.where(bars < gb[0], gt[0] + (bars - gb[0]) * sl0, np.where(bars > gb[-1], gt[-1] + (bars - gb[-1]) * sl1, np.interp(bars, gb, gt)))
+    e = np.abs(tg - tt)
+    return len(bars), int((e <= GRID_TOL).sum()), int((e <= 2 * GRID_TOL).sum()), 0
+
+
 def score_song(mk: str, t: dict, guess, b, n: int):
     if mk == "one":
         return _score_time(mk, t["one"], guess, b, n)
@@ -418,6 +513,12 @@ def score_song(mk: str, t: dict, guess, b, n: int):
             return 1, 0, 0, 0
         ok = abs(float(guess) / float(t["bpm"]) - 1) <= 0.03
         return 1, int(ok), int(ok), 0
+    if mk == "names":  # his parts with the same name on the same bar (starts are his, so only names can miss)
+        g = {round(q["b"]): q["name"] for q in (guess or [])}
+        ok = sum(1 for p in t["parts"] if g.get(round(p["b"])) == p["name"])
+        return len(t["parts"]), ok, ok, 0
+    if mk == "grid":
+        return _score_grid(t["grid"], guess, n)
     if mk == "parts":
         sk = t.get("parts_skip") or []
         return _score_parts(t["parts"], [q for q in (guess or []) if not E.in_skip(q["b"], sk)], n)  # a guess where he marked nothing isn't wrong
@@ -491,7 +592,7 @@ def check(markers=MARKERS, limit: int | None = None, only: str | None = None, pr
 
 
 def _truth_of(t, mk):
-    return t.get("bpm") if mk == "tempo" else t.get(mk)
+    return t.get("bpm") if mk == "tempo" else t.get("parts") if mk == "names" else t.get(mk)
 
 
 def _plain(x):
