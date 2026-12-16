@@ -203,7 +203,7 @@ def _one_candidates(rows, need: int = MIN_SONGS) -> list:
             nk = copy.deepcopy(K)
             nk.setdefault(op, {})["drop"] = {k: float(v) for k, v in best.items()}
             out.append({"id": f"one:{op}", "marker": "one", "kind": op,
-                        "label": f"The One on {E.OPENINGS_ALL.get(op, op).lower()} songs", "fit": [r0, r1, len(data)],
+                        "label": f"Groove on {E.OPENINGS_ALL.get(op, op).lower()} songs", "fit": [r0, r1, len(data)],
                         "kinds": nk})
     return out
 

@@ -40,7 +40,7 @@ function learnHist() { const T = S.tuning, B = T && T.board, L = T && T.learner,
   // Fix songs (was in the ⋯ menu; Andy 23:35 Dec 15: inside Scores)
   const tc = toolCounts(), pl = (n) => `${n} song${n === 1 ? '' : 's'}`;
   h += rcap('Fix songs') + `<div class="fixtools">`
-    + `<button class="tlink" data-fix="update" ${tc.run || !tc.old ? 'disabled' : ''} title="Songs saved with older finders get today's One, parts and warp (old warps are kept; confirmed songs never change)">Update ${pl(tc.old)} to today's One</button>`
+    + `<button class="tlink" data-fix="update" ${tc.run || !tc.old ? 'disabled' : ''} title="Songs saved with older finders get today's Groove, parts and warp (old warps are kept; confirmed songs never change)">Update ${pl(tc.old)} to today's Groove</button>`
     + `<button class="tlink" data-fix="keys" ${tc.run || !tc.fin ? 'disabled' : ''} title="Read the keys again (names change only at Export)">Check keys (${pl(tc.fin)})</button>`
     + `<button class="tlink" data-fix="piles" ${tc.run || !tc.unsorted ? 'disabled' : ''} title="Songs finished before the piles go into Easy / Check / Hard">Sort ${pl(tc.unsorted)} into piles</button></div>`;
   const run = L && L.run && L.run.running;
