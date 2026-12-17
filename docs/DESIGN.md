@@ -246,7 +246,7 @@ All derived from the tokens above; no state adds a new colour.
 - **On (switched on):** `--btn-on` #9a9a9a with dark `--window` text (§1, §3).
 - **Picked:** white, as in §8: the lighter row `--row-picked` #3d3d3d (no white bar on the open library song), 2px white outline on parts, pads and markers.
 - **Focus:** `--focus` white 2px outline, 1px offset, on keyboard focus only (`:focus-visible`).
-- **Disabled:** 45% opacity and the normal arrow cursor. It keeps its colour, so a disabled next-step button is a faded orange.
+- **Disabled:** 45% opacity and the normal arrow cursor. A next-step (orange) button that can't be pressed yet is **grey** (`--btn` with faint text), never faded orange, and turns orange once it's ready (Andy, 2026-12-17, UI audit; replaces "a disabled next-step button is a faded orange").
 - **Locked song:** the waveform drops to 25% saturation and 90% brightness.
 
 ## Status and badges
