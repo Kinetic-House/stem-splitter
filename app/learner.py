@@ -169,7 +169,7 @@ def on_confirm():
 
 # ---------- a lesson (own process) ----------
 def _opening(rel: str) -> str | None:
-    x = next((y for y in E.tray() if y["rel"] == rel), None)
+    x = E.tray_row(rel)
     return (x or {}).get("opening")
 
 

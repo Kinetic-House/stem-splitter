@@ -70,16 +70,16 @@ const PV_PLAY_SVG = ic('play', 10);
 // grey clock = waiting for the scan · grey bulb = to learn (click: Learn just this song) · yellow lock = set, not
 // training · yellow bulb = set and training · yellow arrow = exported. A click flips the yellow lock and bulb.
 const STAGE_SVG = { wait: IC.clock, lock: IC.save, bulb: IC.bulb, out: IC.exp, bad: IC.alert };  // icons.js (Live style)
-function stageOf(d) { const k = stepKeyOf(d.rel), x = trayOf(d.rel);
+function stageMark(d) { const k = stepKeyOf(d.rel), x = trayOf(d.rel);
   if (k === 'problems') return ['bad', 'bad', 'A problem: see Problems'];
   if (d.locked) { const left = (d.lanes_left || []).length ? ` · still to learn: ${(d.lanes_left || []).map((i) => ({ 1: 'Drums', 4: 'Chords', 5: 'Vocals' })[i]).join(', ')}` : '';
     if (x && x.exported) return ['out', 'on', 'Exported to Live' + left];
     return d.train ? ['bulb', 'on', 'Set, Scan learns from it · click: stop Scan learning from it' + left] : ['lock', 'on', 'Set, Scan doesn\'t learn from it · click: Scan learns from it' + left]; }
   if (k === 'listen') return ['wait', 'off', 'Waiting for the scan'];
   return ['bulb', 'off', 'To check · click: Check just this song']; }
-function stageIcon(d) { const [ic, st, tip] = stageOf(d);
+function stageIcon(d) { const [ic, st, tip] = stageMark(d);
   return `<button class="stg ${st} ${ic}" data-stage="${esc(d.rel)}" title="${esc(tip)}" aria-label="${esc(tip)}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" ${IC_ATTR} aria-hidden="true">${STAGE_SVG[ic]}</svg></button>`; }
-async function stageClick(rel) { const d = (S.lib || []).find((y) => y.rel === rel); if (!d) return; const [ic, st] = stageOf(d);
+async function stageClick(rel) { const d = (S.lib || []).find((y) => y.rel === rel); if (!d) return; const [ic, st] = stageMark(d);
   if (st === 'off' && ic === 'bulb') { S.learnOnly = rel; return openInLearn(rel); }  // Andy 22:17: a grey bulb = Learn just this song
   if (ic === 'lock' || ic === 'bulb' || ic === 'out') { if (!d.locked) return;
     try { const r = await api('/api/song/train', { rel, on: !d.train }); d.train = r.train; renderTray(); if (S.song === rel && typeof showLock === 'function') showLock(); toast(r.train ? 'Scan learns from this song' : 'Scan no longer learns from this song', 1800); }

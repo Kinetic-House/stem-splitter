@@ -232,7 +232,7 @@ def _other(xs: list, tol: float, *cands):
 def question(rel: str, prefix: str | None = None) -> dict | None:
     """The song's first open question (ADR 0077: any unsure song, not only 5 picked per type)."""
     prefix = _prefix_of(rel, prefix)
-    x = next((y for y in E.tray() if y["rel"] == rel), None)
+    x = E.tray_row(rel)
     if not x or not _unsure(x, ""):
         return None
     ts = open_topics(x)
@@ -240,7 +240,7 @@ def question(rel: str, prefix: str | None = None) -> dict | None:
         return None
     if x.get("opening") not in E.OPENINGS:
         opening_of(x)
-        x = next((y for y in E.tray() if y["rel"] == rel), x)
+        x = E.tray_row(rel, x)
     topic = ts[0]
     tk = _tk(x, topic)
     t = (_load().get(prefix) or {}).get(tk) or {}
@@ -308,7 +308,7 @@ def answer_confirmed(rel: str, prefix: str | None = None, tempo_changed: bool = 
     """Andy 08:25: pressing Confirm answers the song's open Drop / Section / Tempo questions with what is on the song
     (kept = A, one of the app's other guesses = B/C, anywhere else = drag), so his answers reach the lessons. Count,
     1-moved and key questions need a pick and are left open."""
-    x = next((y for y in E.tray() if y["rel"] == rel), None)
+    x = E.tray_row(rel)
     if not x:
         return {"ok": True, "answered": [], "learning": None}
     s = E.rel_to_path(rel)
@@ -363,7 +363,7 @@ def answer(rel: str, pick: str, value=None, prefix: str | None = None, topic: st
     key). The marker itself was already moved by the song view; this keeps the answer, counts it for the song's type
     (ADR 0077: every answer counts), and at every 5th answer of a type works out what it learned."""
     prefix = _prefix_of(rel, prefix)
-    x = next((y for y in E.tray() if y["rel"] == rel), None)
+    x = E.tray_row(rel)
     if not x:
         return {"error": "not in the list"}
     ts = open_topics(x)
@@ -372,7 +372,7 @@ def answer(rel: str, pick: str, value=None, prefix: str | None = None, topic: st
         return {"ok": True, "left": [], "learning": None}
     if x.get("opening") not in E.OPENINGS:
         opening_of(x)
-        x = next((y for y in E.tray() if y["rel"] == rel), x)
+        x = E.tray_row(rel, x)
     tk = _tk(x, topic)
     with QLOCK:
         q = _load()
@@ -413,7 +413,7 @@ def answer(rel: str, pick: str, value=None, prefix: str | None = None, topic: st
             E._log(f"{Path(rel).name}: answer not kept ({e})")
     if due:
         learn(prefix, tk)
-    x = next((y for y in E.tray() if y["rel"] == rel), x)
+    x = E.tray_row(rel, x)
     return {"ok": True, "left": open_topics(x), "learning": tk if due else None}
 
 
@@ -566,8 +566,9 @@ def _learn_drop(prefix: str, tk: str) -> dict:
         if m.get("drop") is not None:
             ans[r] = {"drop": float(m["drop"])}  # the Drop as it stands after his answer (or drag)
     # his other answers on songs of the same opening count too (marked test songs, songs he fixed by hand)
+    tm = E.tray_map()  # read once: the answer key can hold hundreds of songs
     for r, a in E.answer_key().items():
-        x = next((y for y in E.tray() if y["rel"] == r), None)
+        x = tm.get(r)
         if r not in ans and a.get("drop") is not None and x and x.get("opening") == op:
             ans[r] = {"drop": float(a["drop"])}
     BUSY.update(step="Reading what the finders heard", total=len(ans))
@@ -683,7 +684,7 @@ def _rerestart(rel: str, how: str) -> bool:
     m = _mark(s)
     if m.get("confirmed") or m.get("locked"):
         return False
-    x = next((y for y in E.tray() if y["rel"] == rel), {})
+    x = E.tray_row(rel, {})
     rt = x.get("restart")
     E.save_mark(s, restarts=[round(float(rt), 4)] if how == "yes" and rt is not None else [])
     E.tray_update(rel, asked=sorted(set(x.get("asked") or []) | {"restart"}))
@@ -752,7 +753,8 @@ def use(prefix: str, tk: str) -> dict:
     elif res.get("new", 0) <= res.get("now", 0):
         todo = []  # nothing better learned: the type is just marked as asked
     if topic in ("tempo", "meter", "restart"):  # only the songs unsure about it
-        todo = [r for r in todo if topic in open_topics(next(y for y in E.tray() if y["rel"] == r))]
+        tm = E.tray_map()
+        todo = [r for r in todo if topic in open_topics(tm[r])]
     E.JOB.update(running=True, kind="retune", step=f"Using what {type_label(tk)} learned", song="", done=0,
                  total=len(todo), error=None)
 
@@ -824,7 +826,7 @@ def _retempo(rel: str) -> bool:
         bk.mkdir(exist_ok=True)
         shutil.copy2(asd, bk / f"{s.name}.{int(time.time())}.asd")
     E.write_full_warp(s, float(m["drop"]), half)
-    x = next((y for y in E.tray() if y["rel"] == rel), {})
+    x = E.tray_row(rel, {})
     E.tray_update(rel, flags=[f for f in x.get("flags") or [] if "tempo" not in f.lower()])
     return True
 
@@ -848,7 +850,7 @@ def _remeter(rel: str, how: str, force: bool = False) -> bool:
     E.store_beats(s, fb, fd, f"tempo ok (slow 12/8, felt beat {60 / float(np.median(np.diff(fb))):.2f}; was {note})")
     E.save_mark(s, drop=round(drop, 3), meter="12/8", **({"feel": "slow128"} if m.get("feel") == "in3" else {}))
     E.write_full_warp(s, drop, False)
-    x = next((y for y in E.tray() if y["rel"] == rel), {})
+    x = E.tray_row(rel, {})
     E.tray_update(rel, pile_why=[w for w in x.get("pile_why") or [] if "12/8" not in w])
     return True
 

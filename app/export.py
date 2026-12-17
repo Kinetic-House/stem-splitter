@@ -170,7 +170,7 @@ def _move_song(song: Path, new: Path, undo: Path) -> Path | None:
         for x in t:
             if x["rel"] == old_rel:
                 x["rel"], x["name"] = new_rel, new.name
-        E._write(E.STATE / "tray.json", t)
+        E._save_tray(t)
         st = E.settings()
         if str(song) in (st.get("teach") or []):
             E.save_settings({"teach": [str(new) if p == str(song) else p for p in st["teach"]]})
@@ -181,6 +181,10 @@ def _move_song(song: Path, new: Path, undo: Path) -> Path | None:
             for gg in (v.get("groups") or {}).values():
                 gg["recommend"] = [new_rel if r == old_rel else r for r in gg.get("recommend", [])]
         E._write(E.STATE / "groups.json", g)
+    import testruns
+    import train
+    train.rename(old_rel, new_rel)  # the song's Learn progress and its test-run place follow the new name
+    testruns.rename(old_rel, new_rel)
     return new
 
 
@@ -223,7 +227,7 @@ def _run_export(rels, answers):
             except Exception as e:  # noqa: BLE001
                 E._log(f"{s.name}: clip settings not refreshed ({e})")
             if answers.get("cut") == "yes":
-                x = next((t for t in E.tray() if t["rel"] == r), {})
+                x = E.tray_row(r, {})
                 m = E.mark_of(s)
                 if not x.get("fills_open") and (m.get("fills") or m.get("loops")):
                     E.JOB.update(step="Cutting fills and loops")
@@ -336,7 +340,7 @@ def undo_export(stamp: str) -> dict:
         t = E.tray()
         for x in t:
             x["exported"] = False if x.get("exported") else x.get("exported", False)
-        E._write(E.STATE / "tray.json", t)
+        E._save_tray(t)
     E._log(f"Export {stamp} undone: {back_ful} full songs and {back} stem/.asd files put back")
     return {"full_songs": back_ful, "files": back}
 
