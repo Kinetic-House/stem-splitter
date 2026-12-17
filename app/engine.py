@@ -4704,7 +4704,8 @@ _SONG_CHORDS: dict = {}
 def song_chords(rel: str) -> dict:
     """Chords of each part (Andy 19:34-19:38 UTC Dec 16): letters for the app (Am F C G), the number loop and family
     for Live tags (6-4-1-5, "Pop four"), and the part's own key when it leaves the song's key. Andy's typed chords for
-    a part (marks "part_chords", by the part's beat) win over what the app hears.
+    a part (marks "part_chords", by the part's beat) win over what the app hears, and his chords on the Tonal bar
+    (lanes.andy_chords) win over both, bar by bar.
     Returns {"key", "keys": every key the song uses, "parts": [{b, name, letters, numbers, family, key, by}]}."""
     import numpy as np
     import chords as CH
@@ -4744,9 +4745,24 @@ def song_chords(rel: str) -> dict:
             except Exception as e:  # noqa: BLE001
                 _log(f"chords: {s.name}: {type(e).__name__}: {e}")
                 heard = None
+    try:  # his chords on the Tonal bar (right-click / ⌘R there, Andy 23:25 UTC Dec 17) win bar by bar
+        import lanes
+        tonal = lanes.andy_chords(m)
+    except Exception as e:  # noqa: BLE001
+        _log(f"chords: {s.name}: Tonal bar answers not read ({type(e).__name__}: {e})")
+        tonal = []
+    N = bar_len(s) if tonal else 4
     for i, p in enumerate(ps):
-        mine = fixed.get(f"{float(p['b']):g}")
+        b0 = float(p["b"])
+        nxt = float(ps[i + 1]["b"]) if i + 1 < len(ps) else max([b0] + [z for _, z, _ in tonal])
+        mine = fixed.get(f"{b0:g}")
         bars = mine.split() if mine else (heard[i] if heard else [])
+        his = _tonal_bars(tonal, b0, nxt, N, len(heard[i]) if heard else 0)
+        if any(his):  # the Tonal bar's chords replace what was heard in those bars (and any older typed progression)
+            base = list(heard[i]) if heard else []
+            base += ["N"] * (len(his) - len(base))
+            bars = [h or c for h, c in zip(his, base)] + base[len(his):]
+            mine = True
         pr = CH.part_progression(bars, key) if bars else {"letters": [], "loop": [], "numbers": "", "family": None}
         pk = CH.part_key(bars, key)
         if pk:  # numbers count from the part's own key
@@ -4756,6 +4772,22 @@ def song_chords(rel: str) -> dict:
         out["parts"].append({"b": p["b"], "name": p.get("name"), "letters": pr["loop"], "heard": pr["letters"], "numbers": pr["numbers"],
                              "family": pr["family"], "key": pk, "by": "andy" if mine else ("app" if heard else None)})
     _save_chord_sum(s, m, out)
+    return out
+
+
+def _tonal_bars(tonal: list, b0: float, b1: float, N: float, n_heard: int = 0) -> list:
+    """One entry per bar of the part from b0 to b1: his Tonal-bar chord that fills most of the bar (half or more), else None."""
+    import math
+    n = max(n_heard, math.ceil((b1 - b0) / N - 1e-6) if b1 > b0 else 0)
+    out = []
+    for j in range(n):
+        a, z = b0 + j * N, b0 + (j + 1) * N
+        best, cov = None, 0.0
+        for x0, x1, c in tonal:
+            o = min(z, x1) - max(a, x0)
+            if o > cov:
+                best, cov = c, o
+        out.append(best if cov >= N / 2 - 1e-6 else None)
     return out
 
 

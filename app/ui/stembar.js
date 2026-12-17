@@ -56,6 +56,23 @@ function sbDrumGroups(b) { const r = sbRanked('drm', b), ng = Math.min(3, ((sbSc
 function sbNames(k, b) { if (k === 'drm') return (SB.drm && SB.drm.names) || []; if (k === 'vox') return ['Male', 'Female', 'Group'];
   const at = b != null ? b : S.sbPick && S.sbPick.b, x = sbBlocks('ton').find((y) => at != null && Math.abs(y.b0 - at) < 1e-3); return (x && x.guesses) || []; }
 
+// ---- chords on the Tonal bar (Andy 23:25 UTC Dec 17: "give chord fixing a way back in, same as every other stem") ----
+// Right-click or ⌘R on a Tonal block is the same type box as every bar: Scan's chords for that spot first, then the
+// chords of the song's key, and any chord he types (Am7, Bb, F#m...) is offered first, spelled like the app (sharps).
+// What he sets here is his chord for those bars: the parts' chords and the Live tags read it (engine.song_chords).
+const TON_ROOTS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const TON_PC = { C: 0, 'B#': 0, 'C#': 1, Db: 1, D: 2, 'D#': 3, Eb: 3, E: 4, Fb: 4, F: 5, 'E#': 5, 'F#': 6, Gb: 6, G: 7, 'G#': 8, Ab: 8, A: 9, 'A#': 10, Bb: 10, B: 11, Cb: 11 };
+const TON_Q = { '': '', m: 'm', min: 'm', '-': 'm', 7: '7', maj7: 'maj7', M7: 'maj7', m7: 'm7', min7: 'm7', '-7': 'm7', 6: '6', m6: 'm6', dim: 'dim', o: 'dim', aug: 'aug', '+': 'aug' };
+// "bbm7" -> "A#m7", "F#" -> "F#", junk -> null (the kinds app/chords.py knows)
+function tonChord(q) { const m = /^([a-g])([#b]?)(.*)$/i.exec(String(q || '').trim()); if (!m) return null; const r = m[1].toUpperCase() + m[2];
+  if (!(r in TON_PC)) return null; const t = m[3] in TON_Q ? TON_Q[m[3]] : TON_Q[m[3].toLowerCase()]; return t === undefined ? null : TON_ROOTS[TON_PC[r]] + t; }
+// the chords that belong to the song's key, home chord first (major: I IV V vi ii iii; minor: i iv v VI III VII V)
+function tonKeyChords() { const k = tonChord((S.chords && S.chords.rel === S.song && S.chords.key) || (S.info && S.info.key) || ''); if (!k) return [];
+  const minor = k.endsWith('m') && !k.endsWith('dim'), pc = TON_PC[k.replace(/m$/, '')];
+  const deg = minor ? [[0, 'm'], [5, 'm'], [7, 'm'], [8, ''], [3, ''], [10, ''], [7, '']] : [[0, ''], [5, ''], [7, ''], [9, 'm'], [2, 'm'], [4, 'm']];
+  return deg.map(([d, q]) => TON_ROOTS[(pc + d) % 12] + q); }
+function tonSuggest(b) { return [...new Set([...sbNames('ton', b), ...tonKeyChords()])]; }
+
 // ---- mouse ----
 function sbHover(e) { if (e.buttons) return; const ed = !S.locked && sbEdgeAt(e), el = e.target.closest('.sb'); e.currentTarget.style.cursor = ed ? 'ew-resize' : el ? 'grab' : '';
   // the same white bar on the grabbed edge as Full's parts (one bar for every stem, Andy 22:57 Dec 17)
