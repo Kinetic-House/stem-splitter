@@ -12,7 +12,7 @@ function renderTree() {
   const crumbs = [['Volumes', null], [S.rootName.split('/').slice(-2, -1)[0] || '', null], [S.rootName.split('/').pop(), '']].concat(parts.map((p, i) => [p, parts.slice(0, i + 1).join('/')]));
   const W = (S.watch || {}).folders || [], on = W.includes(S.folder);
   $('#crumbs').innerHTML = crumbs.map(([n, rel], i) => `<button ${rel === null ? 'disabled' : `data-rel="${esc(rel)}"`}>${esc(n)}</button>${i < crumbs.length - 1 ? '<span style="color:#666">›</span>' : ''}`).join('')
-    + (on ? '<span class="cwatch" title="Watching this folder: new songs dropped in start by themselves (⋯ menu to stop)">◉</span>' : '');
+    + (on ? '<span class="cwatch" title="Watching this folder: new songs dropped in start by themselves (⋯ menu to stop)">' + ic('eye', 12) + '</span>' : '');
 }
 // Rescan + Watch folder moved from the top bar into the library's ⋯ menu (Andy 04:07)
 async function rescanDrive() { toast('Scanning the drive…', 2000); const keep = S.folder; await loadTree(); toast(keep && keep !== S.folder ? 'Rescanned. The open folder was moved or renamed.' : 'Rescanned the drive.'); }
@@ -44,7 +44,7 @@ function renderFiles() {
     return `<div class="file ${S.picked.includes(f.rel) && S.picked.length > 1 ? 'picked' : ''} ${S.song === f.rel ? 'open' : ''}" draggable="true" data-rel="${esc(f.rel)}" title="Click to open · Shift-click or ⌘-click to pick several">
       <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#9a9a9a" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
       <span class="nm">${esc(f.name)}</span><span class="tag ${f.status ? 'ok' : ''}">${esc(f.status || (t ? 'in tray' : ''))}</span>
-      <button class="tb add" data-rel="${esc(f.rel)}" aria-label="Add to the prep tray" ${t ? 'disabled' : ''} style="min-height:22px">${t ? '✓' : '+'}</button></div>`;
+      <button class="tb add" data-rel="${esc(f.rel)}" aria-label="Add to the prep tray" ${t ? 'disabled' : ''} style="min-height:22px">${ic(t ? 'check' : 'plus', 12)}</button></div>`;
   }).join('') : '<div class="empty">No FLAC or WAV songs in this folder.</div>');
 }
  $('#crumbs').addEventListener('click', (e) => { const b = e.target.closest('[data-rel]'); if (b) openFolder(b.dataset.rel); });

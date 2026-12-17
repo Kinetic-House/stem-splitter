@@ -124,7 +124,7 @@ document.addEventListener('contextmenu', (e) => {
     items.push([`<b>${k + 1}. ${esc(s)}</b>${rkResolve([s], parts).length ? '' : ' <span class="mut">(not in this song)</span>'}`, () => {}]);
     if (k > 0) items.push(['&nbsp;&nbsp;&nbsp;↑ Move up', () => { sl.splice(k - 1, 0, sl.splice(k, 1)[0]); rkSave(); }]);
     if (k < sl.length - 1) items.push(['&nbsp;&nbsp;&nbsp;↓ Move down', () => { sl.splice(k + 1, 0, sl.splice(k, 1)[0]); rkSave(); }]);
-    items.push(['&nbsp;&nbsp;&nbsp;✕ Remove', () => { sl.splice(k, 1); S.rkCyc[i] = 0; rkSave(); }]);
+    items.push(['&nbsp;&nbsp;&nbsp;' + ic('trash', 12) + ' Remove', () => { sl.splice(k, 1); S.rkCyc[i] = 0; rkSave(); }]);
   });
   if (sl.length) items.push(null);
   if (sl.length < RK_SLOTS) {
