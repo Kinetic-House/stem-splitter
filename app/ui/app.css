@@ -1097,3 +1097,5 @@ body.rkdrag .rkpad.miss,body.rkdrag .rkpad.off{border:1px dashed var(--line-gues
    thin dark line (bars, the waveform's single-point guesses via guessLine(), the "app 0:12" times in the Check list) */
 .tguess{border:0;box-shadow:inset 0 0 0 1px var(--block-line);padding:0 5px;color:var(--guess-text)}
 #wavewrap>#partsband .pt.guess>b,#wavewrap>#partsband .sb.guess,#wavewrap>#fillband.onbar .pt.guess b.fl{color:var(--guess-text)!important}
+/* Andy 23:21 Dec 17 ("why is instrumental and chorus different text types?"): a guess that starts on Bar 1 uses the same words as every other guess (the old 60% dimming is gone) */
+#wavewrap>#partsband .pt.at1.guess>b{color:var(--guess-text)!important}
