@@ -1111,14 +1111,14 @@ function draw() {
     if (rt != null) { const x = Math.round(beatToX(Math.round(beatAt(rt)), W)) + .5, guess = restartT() == null; if (x > -10 && x < W + 10) {
       g.strokeStyle = '#ff6fb5'; if (guess) g.setLineDash([3, 3]); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); g.setLineDash([]);
       g.fillStyle = '#ff6fb5'; g.beginPath(); g.moveTo(x, 26); g.lineTo(x + 16, 26); g.lineTo(x + 16, 40); g.lineTo(x, 44); g.closePath(); g.fill();
-      g.fillStyle = '#111'; g.font = '700 11px system-ui'; g.fillText('R', x + 4, 38); } } }
+      g.fillStyle = '#111'; g.font = `700 11px ${FONT}`; g.fillText('R', x + 4, 38); } } }
   { const fx = S.fixMap && S.fixMap[S.song]; if (fx && typeof fx.new === 'number' && fx.unit !== 'BPM') { const x = Math.round(beatToX(beatAt(fx.new), W)) + .5; // Andy 02:03: where Fix them would put it
     if (x > -10 && x < W + 10) { g.strokeStyle = '#e0e0e0'; g.setLineDash([3, 3]); g.lineWidth = 2; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); g.setLineDash([]); g.lineWidth = 1;
-      g.font = '700 11px system-ui'; const tw = g.measureText('Fixed').width + 10; g.fillStyle = '#e0e0e0'; g.beginPath(); g.moveTo(x, 26); g.lineTo(x + tw, 26); g.lineTo(x + tw, 40); g.lineTo(x, 44); g.closePath(); g.fill(); g.fillStyle = '#111'; g.fillText('Fixed', x + 5, 38); } } }
+      g.font = `700 11px ${FONT}`; const tw = g.measureText('Fixed').width + 10; g.fillStyle = '#e0e0e0'; g.beginPath(); g.moveTo(x, 26); g.lineTo(x + tw, 26); g.lineTo(x + tw, 40); g.lineTo(x, 44); g.closePath(); g.fill(); g.fillStyle = '#111'; g.fillText('Fixed', x + 5, 38); } } }
   // the open question's guesses as lettered flags on the wave (Andy 22:43): A, B (and C after Neither)
   for (const [k, t] of qFlags()) { const x = Math.round(beatToX(beatAt(t), W)) + .5; if (x < -10 || x > W + 10) continue;
     g.globalAlpha = 0.45; g.strokeStyle = '#ffd27a'; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); g.setLineDash([]);
-    g.globalAlpha = 0.85; g.font = '600 10px system-ui'; const lb = '?', tw = g.measureText(lb).width + 10;  /* Andy 20:54 "what is this?": say it (click hears it, drag the marker there to take it) */
+    g.globalAlpha = 0.85; g.font = `600 10px ${FONT}`; const lb = '?', tw = g.measureText(lb).width + 10;  /* Andy 20:54 "what is this?": say it (click hears it, drag the marker there to take it) */
     g.fillStyle = '#ffd27a'; g.beginPath(); g.moveTo(x, 26); g.lineTo(x + tw, 26); g.lineTo(x + tw, 40); g.lineTo(x, 44); g.closePath(); g.fill(); g.fillStyle = '#111'; g.fillText(lb, x + 5, 37); g.globalAlpha = 1; }
     partLens(g, W, H);
   // warp markers (yellow dots on the centre line) + stretch shading
@@ -1127,7 +1127,7 @@ function draw() {
     const wk = S.dragWarpK ?? S.hoverWarp ?? -1;
     for (let k = 0; k < w.length - 1; k++) { if (wk < 0 || (k !== wk && k !== wk - 1)) continue; // ADR 0079: only either side of the marker you're on
       const spb = (w[k + 1][1] - w[k][1]) / ((w[k + 1][0] - w[k][0]) || 1), r = avg / spb;
-      if (Math.abs(r - 1) > 0.004) { const a = beatToX(w[k][0], W), b = beatToX(w[k + 1][0], W); g.fillStyle = r < 1 ? 'rgba(80,140,255,.10)' : 'rgba(255,150,60,.10)'; g.fillRect(a, H - 14, b - a, 14); if (b - a > 50) { g.fillStyle = r < 1 ? '#2f86ff' : '#ffb27a'; g.font = '10px system-ui'; g.fillText((r > 1 ? '+' : '') + ((r - 1) * 100).toFixed(1) + '%', (a + b) / 2 - 16, H - 4); } }
+      if (Math.abs(r - 1) > 0.004) { const a = beatToX(w[k][0], W), b = beatToX(w[k + 1][0], W); g.fillStyle = r < 1 ? 'rgba(80,140,255,.10)' : 'rgba(255,150,60,.10)'; g.fillRect(a, H - 14, b - a, 14); if (b - a > 50) { g.fillStyle = r < 1 ? '#2f86ff' : '#ffb27a'; g.font = `10px ${FONT}`; g.fillText((r > 1 ? '+' : '') + ((r - 1) * 100).toFixed(1) + '%', (a + b) / 2 - 16, H - 4); } }
     }
     // Live's look: orange tabs on their own strip, a line down through the wave when selected
     w.forEach((mk, k) => { const x = beatToX(mk[0], W); if (x < -8 || x > W + 8) return; const on = S.sel === 'w' + k, dr = S.dragWarpK === k;

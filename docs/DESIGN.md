@@ -79,7 +79,7 @@ Remove from the page: green `#5fb85f`, `#8fd18f` and `#4cd964` used as "done/go"
 
 ## 2. Text (typography)
 
-**Family:** the Mac system font (San Francisco), on purpose: it is what Live and macOS use, so the app reads as part of the same desk. It loads from the system stack `-apple-system, BlinkMacSystemFont, "Inter", system-ui, sans-serif`, with no web font to fetch. Inter is only a fallback where Inter is installed. Logs and the job line use `ui-monospace, Menlo, monospace`. Numbers in columns (BPM, counts) use tabular figures.
+**Family:** the Mac system font (San Francisco), on purpose: it is what Live and macOS use, so the app reads as part of the same desk. Andy kept it on 2026-12-17 over IBM Plex Sans, Geist and DM Sans (picture `app-mockups/design-system-2026-12-16/g4-fonts.png`). One token holds it: `--font` (`-apple-system, BlinkMacSystemFont, system-ui, sans-serif`) in the app.css `:root`; every `font:` rule uses `var(--font)` and canvas text uses `FONT` (core.js, read from the token). No web font, nothing to bundle. `--font-mono` (`ui-monospace, SFMono-Regular, Menlo, monospace`) is only for logs, file names and the job line. Numbers in columns (BPM, counts) use tabular figures. Weights 400 and 600 only; sizes 10 / 12 / 14 (canvas labels on the waveform may stay at their own sizes, they are measured to fit).
 
 There are only three sizes:
 
@@ -216,6 +216,8 @@ Andy, 2026-12-17 (design-system grill, picture `g1-done-colour.png` in project f
 **Orange keeps one job** (Andy, same day, picture `g3-tab-underline.png`): the open Home / Tests / Export tab has a **white** underline, like Live, and the search box's focus edge is white. Orange stays on the next-step button, the lightbulb, question marks, "N ready", the Learn bubble and the step you are on.
 
 **Two weights only:** 400 for reading, 600 for titles, names and buttons (the old 500 and 700 moved to 600). The 72px countdown keeps its own size.
+
+- **Font (Andy 2026-12-17):** keep the Mac system font. All text now names one token, `--font` (was ~45 separate font lists); the last 700 weights and 11 px shorthands went to 600 / 12.
 
 ## Shape
 
