@@ -341,6 +341,7 @@ Andy (thread "Make the parts bar work the same for every stem"): on Drums, Tonal
 - **One colour per stem:** blocks wear `--drm-soft`, `--ton` or `--vox` (`SBCOL` in bars.js); Scan's guesses keep the edges-only guess look (section 11).
 - **Waits for Set, like the parts (Andy, Dec 17 19:43):** an edit shows on the save icon ("Drums bar changed"), Revert throws it away, and ⌘Z / ⇧⌘Z walk one history for every bar. Set writes one list per stem to the song's marks, `lane_cuts` (in Check a draft until the step is saved).
 - **One editor:** Full and the stem bars share app/ui/bars.js (each bar is a small description: its names, colour, what can't move); the list rule (one start per beat, named wins) is app/starts.py on the server.
+- **Type box (right-click = ⌘R):** right-click a block, or pick it and press ⌘R: a box opens with "Type a part / groove / chord / voice…" and the list (Scan's guess first, tagged; on Full then what usually follows the part before; number keys on the right). Typing narrows it (start of a name, then start of any word), Enter sets it, Esc closes. Nothing else is in the box (Andy, Dec 17): Delete removes, double-click adds, dragging moves. Right-click past the last block starts a new one there.
 
 ## 16. Audit picks, afternoon (2026-12-17)
 Andy (thread "Audit every panel of the app's UI"), one card each:

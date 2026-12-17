@@ -29,6 +29,13 @@ let pass = 0, fail = 0; const ok = (n, c, x) => { if (c) pass++; else fail++; co
     await key('Meta+z'); await key('Meta+z'); }
   { const txt = await ev(() => barMenuItems(BAR_FUL, 20).filter(Boolean).map((x) => x[0].replace(/<[^>]+>/g, '')).join('|'));
     ok('U1 Full\'s right-click menu: names with keys, new / move / remove', /^Chorus 1\|/.test(txt) && /Rename…⌘R/.test(txt) && /Chorus4/.test(txt) && /Start a new part here/.test(txt) && /Move the start here/.test(txt) && /Remove Chorus 1/.test(txt), txt); }
+  { await ev(() => { const h = $('#partsband'), r = h.getBoundingClientRect(); h.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + beatToX(21, r.width), clientY: r.top + 10 })); });
+    const t = await ev(() => ({ open: $('#renbox').style.display === 'block', focus: document.activeElement === $('#renbox input'), rows: [...document.querySelectorAll('#renbox .rl button')].length, extra: document.querySelectorAll('#renbox .ac, #ctx button').length && $('#ctx').style.display === 'block', parts: partsNow().map((q) => [q.b, q.name]) }));
+    ok('U3 right-click opens the same type box as ⌘R, only the types', t.open && t.focus && t.rows >= 9 && !t.extra, t);
+    await p.keyboard.type('bri'); await key('Enter');
+    const pb = t.parts.filter((q) => q[0] <= 21).pop()[0];
+    ok('U4 typing "bri" + Enter makes that part a Bridge', await ev((pb) => (partsNow().find((q) => Math.abs(q.b - pb) < 0.01) || {}).name === 'Bridge', pb), await ev(() => partsNow()));
+    await key('Meta+z'); }
   // ---- Drums bar
   await ev(() => pickClip('drm')); await p.waitForTimeout(2500);
   await ev((rel) => { const bl = [{ b0: 0, b1: 16, name: 'Backbeat', letter: 'A', label: 'Backbeat A', by: 'app' }, { b0: 16, b1: 40, name: 'Funk', letter: 'A', label: 'Funk A', by: 'app' }];

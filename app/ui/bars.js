@@ -111,10 +111,11 @@ function barRemove(bar) { const b = bar.picked(); if (b == null) return false; i
   else { list.splice(i, 1); barUndoMark(); if (bar.put(list)) { bar.unpick(); toast(`Blank space joined to the ${bar.word} before`, 1500); } }
   draw(); updateHdr(); return true; }
 // double-click: a new start on the nearest grid line with the name of the block it splits, then the name row
-function barAdd(bar, b, x, y) { if (barLocked()) return; const list = bar.list();
+function barAdd(bar, b, x, y, name) { if (barLocked()) return; const list = bar.list();
   if (barAt(list, b) < 0) { const prev = list.filter((c) => c.b < b).pop(), after = list.some((c) => c.b > b);
     if ((!prev && !list.length) || (prev && !prev.n && !after)) list.push({ b: b + barLen() * 4, n: '', by: 'andy' });  // in empty space: a 4-bar block
     list.push({ ...bar.fresh(prev), b, by: 'andy' }); barUndoMark(); if (!bar.put(barTidy(list))) return; }
+  if (name) { barRename(bar, b, name); barPickAt(bar, b); return; }
   barPickAt(bar, b); if (typeof draw === "function") draw(); barNameRow(bar, b, x, barBlockRect(bar, b).y); }  // y: under the label strip, not the band's foot
 function barRename(bar, b, n, l) { if (barLocked()) return false; let list = bar.list(); const i = barAt(list, b); if (i < 0) return false;
   list = bar.rename ? bar.rename(list, i, n, l) : list.map((c, j) => (j === i ? { ...c, n, by: 'andy' } : c));
@@ -196,32 +197,44 @@ function barMenuItems(bar, at, e) { const list = bar.list(), i = list.reduce((ac
   if (c && (c.n || !bar.pinned(c))) items.push([c.n ? `Remove ${esc(lab)}` : `Join to the ${bar.word} before`, () => { bar.pick(c.b); barRemove(bar); }]);
   if (bar.menuTail) { const t = bar.menuTail(list, i, e); if (t.length) items.push(null, ...t); }
   return items; }
-function barMenu(bar, e) { const at = xToBeat(e.clientX, $('#partsband')); showCtx(barMenuItems(bar, at, e).filter((x, j, a) => x || (j && a[j - 1])), e); draw(); updateHdr(); return true; }
-
-// ---- ⌘R: rename the picked block, like Live (Andy 2:40 PM Dec 17) ----
+// Andy 3:20 PM Dec 17: right-click and ⌘R are the SAME box: type to pick what kind of part (groove, chord, voice) it is.
+// 3:21 PM: nothing else in it (no rename/chords/new/move/remove/note rows): Delete removes, double-click adds, drag moves.
+function barMenu(bar, e) { const at = xToBeat(e.clientX, $('#partsband')); barTypeBox(bar, at, e); draw(); updateHdr(); return true; }
+// ---- the type box: ⌘R on a picked block or a right-click (Andy 2:40 / 3:20 PM Dec 17) ----
 // A box at the block: type to filter the suggestions (the bar's own order: Scan's guesses first where it has them,
 // then its names), ↑ ↓ move, Enter takes the lit one, Esc cancels. Tonal also takes any chord you type.
 // Under the block's own label strip (the parts band itself runs to the foot of the page, so its bottom is no use)
 function barBlockRect(bar, b) { const r = $('#partsband').getBoundingClientRect(), x = r.left + Math.max(0, beatToX(b, r.width));
   const el = [...document.querySelectorAll('#partsband ' + bar.blockSel)].map((n) => n.getBoundingClientRect()).find((q) => q.width && q.left <= x + 2 && q.right > x + 1);
   return { x, y: el ? Math.min(el.bottom, r.top + 40) : r.top + 22 }; }
-function barRenameBox(bar, b) { if (barLocked()) return; let el = $('#renbox'); if (!el) { el = document.createElement('div'); el.id = 'renbox'; document.body.appendChild(el); }
-  const list = bar.list(), cur = (list[barAt(list, b)] || {}).n || '', sug = barSuggest(bar, b), free = bar.k === 'ton', tags = new Map((bar.nameGroups ? bar.nameGroups(b).flat() : []).filter((x) => x.tag).map((x) => [x.n, x.tag])); let hi = 0, shown = sug;
-  el.innerHTML = `<input type="text" spellcheck="false" autocomplete="off" aria-label="Rename" placeholder="${esc(cur || 'Name')}"><div class="rl" role="listbox"></div>`;
-  const inp = el.querySelector('input'), rl = el.querySelector('.rl'), at = barBlockRect(bar, b);
-  const paint = () => { rl.innerHTML = shown.map((n, i) => `<button data-i="${i}" role="option" class="${i === hi ? 'hi' : ''}${n === cur ? ' on' : ''}">${bar.k === 'ful' ? barSw(bar.color(n)) : ''}${esc(n)}${tags.has(n) ? ` <span class="tg">${esc(tags.get(n))}</span>` : ''}</button>`).join('') || `<div class="mut">${free ? 'Enter: use this chord' : 'No name matches'}</div>`; };
+function barTypeBox(bar, at, e) { if (barLocked()) return; let el = $('#renbox'); if (!el) { el = document.createElement('div'); el.id = 'renbox'; document.body.appendChild(el); }
+  const list = bar.list(), i = list.reduce((acc, c, j) => (c.b <= at + 1e-6 ? j : acc), -1), c0 = i >= 0 ? list[i] : null;
+  // right-click past the last block (or before the first) starts a new one at the nearest line; on a block it sets that block
+  const nb = bar.menuSnap ? bar.menuSnap(at) : snapGrid(at), onEnd = !c0 || (!c0.n && i === list.length - 1), b = onEnd ? nb : c0.b;
+  if (!onEnd) bar.pick(b);
+  const cur = onEnd ? '' : c0.n || '', all = bar.names(b), sug = barSuggest(bar, b), free = bar.k === 'ton', swOn = new Set(all.map((n) => bar.color(n))).size > 1;
+  const tags = new Map((bar.nameGroups ? bar.nameGroups(b).flat() : []).filter((x) => x.tag).map((x) => [x.n, x.tag]));
+  let hi = Math.max(0, sug.indexOf(cur)), shown = sug;
+  el.innerHTML = `<input type="text" spellcheck="false" autocomplete="off" aria-label="Type a ${bar.word}" placeholder="Type a ${bar.word}…"><div class="rl" role="listbox"></div>`;
+  const inp = el.querySelector('input'), rl = el.querySelector('.rl'), pos = e ? { x: e.clientX, y: e.clientY } : barBlockRect(bar, b);
+  const paint = () => { rl.innerHTML = shown.map((n, j) => { const k = bar.keyOf ? bar.keyOf(all.indexOf(n)) : '';
+    return `<button data-i="${j}" role="option" aria-selected="${n === cur}" class="${j === hi ? 'hi' : ''}${n === cur ? ' on' : ''}"><span class="tk">${n === cur ? ic('check', 12) : ''}</span>${swOn ? barSw(bar.color(n)) : ''}${esc(n)}${tags.has(n) ? ` <span class="tg">${esc(tags.get(n))}</span>` : ''}${k && all.indexOf(n) >= 0 ? `<span class="ky">${k}</span>` : ''}</button>`; }).join('')
+      || `<div class="mut">${free ? 'Enter: use this chord' : 'Nothing matches'}</div>`;
+    const lit = rl.querySelector('.hi'); if (lit) lit.scrollIntoView({ block: 'nearest' }); };
   const filt = () => { const q = inp.value.trim().toLowerCase(); shown = !q ? sug : sug.filter((n) => n.toLowerCase().startsWith(q)).concat(sug.filter((n) => !n.toLowerCase().startsWith(q) && n.toLowerCase().split(/[\s-]+/).some((w) => w.startsWith(q)))); hi = 0; paint(); };
   const close = () => { el.style.display = 'none'; document.removeEventListener('pointerdown', out, true); };
-  const take = (n) => { close(); if (n && n !== cur && barRename(bar, b, n)) toast(`${n} at ${fmtBeat(b)}`, 1000); };
+  const take = (n) => { close(); if (!n || n === cur) return; if (onEnd) { barAdd(bar, b, 0, 0, n); toast(`${n} starts at ${fmtBeat(b)}`, 1000); } else if (barRename(bar, b, n)) toast(`${n} at ${fmtBeat(b)}`, 1000); };
   const out = (p) => { if (!el.contains(p.target)) close(); };
   inp.oninput = filt;
   inp.onkeydown = (k) => { k.stopPropagation();
     if (k.key === 'Escape') { k.preventDefault(); return close(); }
     if (k.key === 'ArrowDown' || k.key === 'ArrowUp') { k.preventDefault(); hi = Math.max(0, Math.min(shown.length - 1, hi + (k.key === 'ArrowDown' ? 1 : -1))); paint(); return; }
     if (k.key === 'Enter') { k.preventDefault(); return take(shown[hi] || (free && inp.value.trim()) || null); } };
-  rl.onclick = (c) => { const bt = c.target.closest('button[data-i]'); if (bt) take(shown[+bt.dataset.i]); };
-  paint(); el.style.display = 'block'; el.style.left = Math.max(8, Math.min(at.x, innerWidth - 248)) + 'px'; const h = el.offsetHeight; el.style.top = (at.y + 4 + h > innerHeight - 8 ? Math.max(8, at.y - h - 26) : at.y + 4) + 'px';
+  el.onclick = (c) => { const bt = c.target.closest('button[data-i]'); if (bt) return take(shown[+bt.dataset.i]); };
+  paint(); el.style.display = 'block'; const w = el.offsetWidth, h = el.offsetHeight;
+  el.style.left = Math.max(8, Math.min(pos.x, innerWidth - w - 8)) + 'px'; el.style.top = Math.max(8, Math.min(pos.y + 4, innerHeight - h - 8)) + 'px';
   inp.focus(); setTimeout(() => document.addEventListener('pointerdown', out, true), 0); }
+const barRenameBox = (bar, b) => barTypeBox(bar, b, null);  // ⌘R: the same box, at the picked block
 // ⌘R only while a block is picked (otherwise the browser reloads the page as usual)
 addEventListener('keydown', (e) => { if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey || (e.key !== 'r' && e.key !== 'R') || !S.info || e.target.matches('input,select,textarea')) return;
   const bar = barNow(), b = bar ? bar.picked() : null; if (b == null) return; e.preventDefault(); e.stopImmediatePropagation(); barRenameBox(bar, b); }, true);
