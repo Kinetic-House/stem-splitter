@@ -239,7 +239,7 @@ function buildTrack() {
   cv.addEventListener('pointerleave', () => { if (S.ghost || S.hoverWarp >= 0 || S.hoverRg) { S.ghost = null; S.hoverWarp = -1; S.hoverRg = null; draw(); } });
   cv.addEventListener('contextmenu', onWaveMenu);
   cv.addEventListener('wheel', onWheel, { passive: false });
-  $('#partsband').addEventListener('contextmenu', (e) => { e.preventDefault(); if (stemBarMenu(e)) return; const at = xToBeat(e.clientX, $('#partsband')); showCtx(partMenuItems(at).concat([songNoteItem(e)]).filter((x, j, a) => x || (j && a[j - 1])), e); });
+  $('#partsband').addEventListener('contextmenu', (e) => { e.preventDefault(); if (!S.info || !S.warp) return; barMenu(barNow(), e); });  // one menu for every bar's blocks (bars.js)
   $('#partsband').addEventListener('click', (e) => { const sc = e.target.closest('.si[data-st]'); if (sc && Date.now() - (S.ptDragAt || 0) < 300) return; if (sc) { e.stopPropagation(); return; } /* Andy 07:43 Dec 16: no stem starts on parts */ const lc = S.ptLastClick, now = Date.now(); S.ptLastClick = { t: now, x: e.clientX };  // the first click re-renders the band, so Chrome never sends dblclick: count it here
     if (lc && now - lc.t < 400 && Math.abs(e.clientX - lc.x) < 6 && now - (S.ptDragAt || 0) > 400) { S.ptLastClick = null; if (stemBarKind()) return sbDbl(e); return onPartsDbl(e); }
     if (stemBarKind()) return;  /* Andy 07:15 Dec 17: a stem's bar handles its own clicks (stembar.js) */

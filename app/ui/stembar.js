@@ -72,19 +72,14 @@ function sbNumber(bar, i) { if (barLocked()) return; const ts = tapSpot(); if (!
   if (!list.some((q) => q.b > b) && (!prev || !prev.n)) list.push({ b: b + barLen() * 4, n: '', by: 'andy' });
   list.push(c); barUndoMark(); if (!bar.put(barTidy(list))) return; bar.pick(b); draw(); updateHdr(); toast(`${n} starts at ${fmtBeat(b)}`, 1200); }
 
-// ---- right-click: names, start a new one here, remove, back to Scan's ----
-function sbMenu(e, k) { const el = e.target.closest('.sb'), v = sbBlocks(k), x = el ? v[+el.dataset.i] : null, bar = barStem(k);
-  const rel = S.song, draft = laneDraft(), sec = x ? sbSection(k, x.b0) : null, items = [];
-  const newHere = ['Start a new one here', () => sbDbl({ preventDefault() {}, clientX: e.clientX, metaKey: false, ctrlKey: false })];
+// ---- right-click: the one bar menu (bars.js barMenuItems); what only a stem bar adds ----
+function sbMenuExtra(k, list, i) { const c = list[i], out = [];
+  if (k === 'ton') out.push(['Type another chord…', () => { const v = prompt('Chord (e.g. Am7, F#, Bbmaj7):', c.n); if (v && v.trim()) sbRename(k, c.b, v.trim()); }]);
+  if (k === 'drm') { const l0 = c.l || 'A'; out.push(['Letter: ' + ['A', 'B', 'C', 'D'].map((l) => (l === l0 ? `<b>${l}</b>` : l)).join(' '), () => {}]);
+    ['A', 'B', 'C', 'D'].filter((l) => l !== l0).forEach((l) => out.push([`${esc(c.n)} ${l} <span class="mut">(only this block)</span>`, () => sbRename(k, c.b, c.n, l)])); }
+  return out; }
+function sbMenuTail(k, list, i) { const rel = S.song, c = i >= 0 ? list[i] : null, sec = c && c.n ? sbSection(k, c.b) : null, out = [];
+  if (!laneDraft() && sec && !sbOk(k, sec.b0)) out.push([`✓ ${esc(sec.name || 'This section')} is right`, () => api('/api/song/lane-section', { rel, stem: k, b0: sec.b0, draft: false }).then((r) => sbPut(k, rel, r)).catch((er) => toast(er.message, 2000))]);
   const mine = sbEditCuts(k) !== undefined ? sbEditCuts(k) : SB[k] && SB[k].cuts;
-  const reset = mine ? [null, ["Back to Scan's blocks", () => { if (barLocked()) return; barUndoMark(); sbEdit(k, null); }]] : [];
-  if (!x) { showCtx([newHere].concat(reset), e); return true; }
-  sbPick(k, x.b0);
-  if (k === 'ton') { items.push([`<b>${esc(x.chord)}</b> at ${fmtBeat(x.b0)} is a…`, () => {}]); (x.guesses || []).forEach((c) => items.push([ic(c === x.chord ? 'dot' : 'circle', 12) + ' ' + esc(c), () => sbRename(k, x.b0, c)]));
-    items.push(['Type another chord…', () => { const c = prompt('Chord (e.g. Am7, F#, Bbmaj7):', x.chord); if (c && c.trim()) sbRename(k, x.b0, c.trim()); }]); }
-  if (k === 'drm') { items.push([`<b>${esc(x.label)}</b> is a… <span class="mut">(blocks with the same groove change too)</span>`, () => {}]); sbNames(k).forEach((n) => items.push([ic(n === x.name ? 'dot' : 'circle', 12) + ' ' + esc(n), () => sbRename(k, x.b0, n)]));
-    items.push(null, ['Letter: ' + ['A', 'B', 'C', 'D'].map((l) => (l === x.letter ? `<b>${l}</b>` : l)).join(' '), () => {}]); ['A', 'B', 'C', 'D'].filter((l) => l !== x.letter).forEach((l) => items.push([`${esc(x.name)} ${l} <span class="mut">(only this block)</span>`, () => sbRename(k, x.b0, x.name, l)])); }
-  if (k === 'vox') { items.push([`<b>${esc(x.label)}</b> is…`, () => {}]); sbNames(k).forEach((n) => items.push([ic(n === x.label ? 'dot' : 'circle', 12) + ' ' + esc(n), () => sbRename(k, x.b0, n)])); }
-  items.push(null, newHere, [`Remove ${esc(sbLab(k, x))}`, () => { sbPick(k, x.b0); barRemove(bar); }]);
-  if (!draft && sec && !sbOk(k, sec.b0)) items.push(null, [`✓ ${esc(sec.name || 'This section')} is right`, () => api('/api/song/lane-section', { rel, stem: k, b0: sec.b0, draft: false }).then((r) => sbPut(k, rel, r)).catch((er) => toast(er.message, 2000))]);
-  showCtx(items.concat(reset), e); return true; }
+  if (mine) out.push(["Back to Scan's blocks", () => { if (barLocked()) return; barUndoMark(); sbEdit(k, null); }]);
+  return out; }

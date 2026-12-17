@@ -38,6 +38,13 @@ const BAR_FUL = {
   pick: (b) => { const i = barAt(partsNow(), b); S.sel = 'part'; S.selPart = i < 0 ? null : i; },
   unpick: () => { S.selPart = null; S.sel = 'cursor'; },
   blockSel: '.pt', blockB: (el) => { const p = partsNow()[+el.dataset.pi]; return p ? p.b : null; },
+  menuSnap: (at) => Math.round(at / barLen()) * barLen(),  // a new part starts on the nearest 1
+  menuExtra: (list, i) => { const c = list[i], lab = BAR_FUL.label(list, i), out = [];
+    if (c.n === 'Intro' && c.b < -0.01 && introOff()) out.push(['↔ Put the Intro on a 1 (⌘Z undoes)', introFix]);  // Andy 03:00 Dec 15
+    if (S.chords && S.chords.rel === S.song) { const h = chordOf(c);  // Andy 19:38 Dec 16: right-click a part to fix its chords
+      out.push([`Chords: ${h && h.letters.length ? esc(h.letters.join(' ')) : 'none heard'}${h && h.by === 'andy' ? ' (yours)' : ''} · type to fix…`, () => chordBox(c.b, lab)]); }
+    return out; },
+  menuTail: (list, i, e) => (e && typeof songNoteItem === 'function' ? [songNoteItem(e)] : []),
 };
 // Drums / Tonal / Vocals: the stem's own starts (S.edit.lane_cuts[stem] until Set; saved to marks "lane_cuts")
 const SBCOL = { drm: 'var(--drm-soft)', ton: 'var(--ton)', vox: 'var(--vox)' };
@@ -60,6 +67,9 @@ function barStem(k) { return {
   pick: (b) => { S.sel = 'sb'; S.sbPick = { k, b, rel: S.song }; S.selPart = null; },
   unpick: () => { S.sel = 'cursor'; S.sbPick = null; S.selRange = null; },
   blockSel: '.sb', blockB: (el) => { const x = (stemBarData(k) || [])[+el.dataset.i]; return x ? x.b0 : null; },
+  renameNote: k === 'drm' ? 'blocks with the same groove change too' : '',
+  menuExtra: (list, i) => sbMenuExtra(k, list, i),
+  menuTail: (list, i) => sbMenuTail(k, list, i),
 }; }
 // the bar on screen: a stem's while its clip is picked, else Full's
 function barNow() { const k = stemBarKind(); return k ? barStem(k) : S.warp ? BAR_FUL : null; }
@@ -146,3 +156,24 @@ function barBodyDrag(e, bar, opts = {}) { const el = e.target.closest(bar.blockS
     if (!moved) return opts.click && opts.click(m, b0); S.ptDragAt = Date.now(); if (opts.out && opts.out(m, b0)) return hl(null);
     const t = under(m); hl(null); if (!t) return; const b1 = bar.blockB(t); if (b1 != null) barSwap(bar, b0, b1, m.altKey); };
   host.addEventListener('pointermove', mv); host.addEventListener('pointerup', up); }
+
+// ---- one right-click menu for every bar's blocks (Andy 2:37 PM Chicago, Dec 17) ----
+// Same order on every bar: "<name> is a…" with the bar's names (swatch, its key on the right), what only this bar has
+// (drum letter, chords, Intro fix), then the same edits: start a new one here, move this start here, remove / join,
+// then the bar's tail (section is right, back to Scan's, song note). A bar can group its names (nameGroups) and tag them.
+const barSw = (c) => `<span class="sw" style="background:${c}"></span>`;
+function barMenuItems(bar, at, e) { const list = bar.list(), i = list.reduce((acc, c, j) => (c.b <= at + 1e-6 ? j : acc), -1), c = i >= 0 ? list[i] : null, items = [];
+  const nb = bar.menuSnap ? bar.menuSnap(at) : snapGrid(at), lab = c ? bar.label(list, i) : '';
+  if (c && c.n) { bar.pick(c.b); items.push([`<b>${esc(lab)}</b> is a…${bar.renameNote ? ` <span class="mut">(${bar.renameNote})</span>` : ''}`, () => {}]);
+    const groups = bar.nameGroups ? bar.nameGroups(c.b) : [bar.names(c.b).map((n) => ({ n }))], all = bar.names(c.b), swOn = new Set(all.map((n) => bar.color(n))).size > 1;  // a swatch only where names have their own colours
+    groups.forEach((g, gi) => { if (gi && g.length) items.push(null); g.forEach(({ n, tag }) => { const k = bar.keyOf ? bar.keyOf(all.indexOf(n)) : '';
+      items.push([ic(n === c.n ? 'dot' : 'circle', 12) + ' ' + (swOn ? barSw(bar.color(n)) : '') + esc(n) + (tag ? ` <span class="mut">${esc(tag)}</span>` : '') + (k ? `<span class="ky">${k}</span>` : ''), () => barRename(bar, c.b, n)]); }); });
+    if (bar.menuExtra) { const x = bar.menuExtra(list, i); if (x.length) items.push(null, ...x); }
+    items.push(null); }
+  else if (c) { bar.pick(c.b); items.push([`<b>A blank space</b> at ${fmtBeat(c.b)}: nothing set here`, () => {}], null); }
+  if (barAt(list, nb) < 0) { items.push([`Start a new ${bar.word} here (${fmtBeat(nb)})`, () => { const r = $('#partsband').getBoundingClientRect(); barAdd(bar, nb, r.left + beatToX(nb, r.width), r.bottom); }]);
+    if (c && !bar.pinned(c)) items.push([`Move the start of ${esc(lab)} here (${fmtBeat(nb)})`, () => { if (barMove(bar, c.b, nb)) { barPickAt(bar, nb); toast(`${cap(lab)} now starts at ${fmtBeat(nb)}`, 1200); } }]); }
+  if (c && (c.n || !bar.pinned(c))) items.push([c.n ? `Remove ${esc(lab)} (leaves a blank space)` : `Join this blank space to the ${bar.word} before`, () => { bar.pick(c.b); barRemove(bar); }]);
+  if (bar.menuTail) { const t = bar.menuTail(list, i, e); if (t.length) items.push(null, ...t); }
+  return items; }
+function barMenu(bar, e) { const at = xToBeat(e.clientX, $('#partsband')); showCtx(barMenuItems(bar, at, e).filter((x, j, a) => x || (j && a[j - 1])), e); draw(); updateHdr(); return true; }
