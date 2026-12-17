@@ -766,8 +766,8 @@ body.shell #songbar.ubar>#tstat{flex:0 0 auto}
 .fixtools{display:flex;flex-wrap:wrap;gap:8px 16px}
 
 /* Andy 06:16 Dec 16: resize a part from either edge of its name block */
-#wavewrap>#partsband .pt>b.edgeL{box-shadow:inset 3px 0 0 var(--grey-0)}
-#wavewrap>#partsband .pt>b.edgeR{box-shadow:inset -3px 0 0 var(--grey-0)}
+#wavewrap>#partsband .pt>b.edgeL,#wavewrap>#partsband .sb.edgeL{box-shadow:inset 3px 0 0 var(--grey-0)}
+#wavewrap>#partsband .pt>b.edgeR,#wavewrap>#partsband .sb.edgeR{box-shadow:inset -3px 0 0 var(--grey-0)}
 
 /* Andy 06:39 Dec 16: less padding around the Song rack pads */
 .rkwrap{padding:4px 12px 12px}.rkhd{padding:8px 12px 4px}
@@ -1077,3 +1077,23 @@ body.rkdrag .rkpad.miss,body.rkdrag .rkpad.off{border:1px dashed var(--line-gues
 /* Andy 22:34 Dec 17: two blocks that touch share ONE edge line, as thin as the rest of the outline: each block reaches 1px
    past its end, so its right edge sits under the next block's left edge (Full's parts, stem blocks, Scan's guesses) */
 #wavewrap>#partsband .pt>b{right:-1px!important}
+
+/* 21. One bar for every stem (Andy 22:49-22:57 Dec 17, thread "Unify block borders on every parts bar"): Full, Drums, Tonal
+   and Vocals are the same bar, only the kinds of block differ. Every block (his set ones, Scan's guesses, fills) has Full's
+   shape: the strip's full height, square corners, 12px name at the left. Set blocks are filled with their colour, Scan's
+   guesses are empty; both have the SAME thin line all the way around (--block-line). The picked block's line turns white. */
+:root{--block-line:#111;--block-pick:var(--grey-0);--block-pick-w:2px}
+#wavewrap>#partsband .pt>b,#wavewrap>#partsband .sb,#wavewrap>#fillband.onbar .pt{top:0!important;bottom:auto!important;height:18px!important;box-sizing:border-box;border:0!important;border-radius:0!important;outline:0!important;box-shadow:inset 0 0 0 1px var(--block-line)!important}
+#wavewrap>#partsband .pt>b,#wavewrap>#partsband .sb,#wavewrap>#fillband.onbar .pt b.fl{font:400 var(--fs-body)/18px var(--font)!important;padding:0 6px}
+#wavewrap>#partsband .sb.mine{box-shadow:inset 0 0 0 1px var(--block-line)!important}
+#wavewrap>#partsband .pt.guess>b,#wavewrap>#partsband .sb.guess,#wavewrap>#fillband.onbar .pt.guess{background:none!important}
+#wavewrap>#fillband.onbar .pt.guess b.fl{background:none!important;border:0!important}
+#wavewrap>#partsband .pt.picked>b,#wavewrap>#partsband .sb.picked,#wavewrap>#fillband.onbar .pt.picked{box-shadow:inset 0 0 0 var(--block-pick-w) var(--block-pick)!important;z-index:4}
+#wavewrap>#partsband .pt>b.edgeL,#wavewrap>#partsband .sb.edgeL{box-shadow:inset 3px 0 0 var(--grey-0),inset 0 0 0 1px var(--block-line)!important}
+#wavewrap>#partsband .pt>b.edgeR,#wavewrap>#partsband .sb.edgeR{box-shadow:inset -3px 0 0 var(--grey-0),inset 0 0 0 1px var(--block-line)!important}
+#wavewrap>#partsband .pt.picked>b.edgeL,#wavewrap>#partsband .sb.picked.edgeL{box-shadow:inset 3px 0 0 var(--grey-0),inset 0 0 0 var(--block-pick-w) var(--block-pick)!important}
+#wavewrap>#partsband .pt.picked>b.edgeR,#wavewrap>#partsband .sb.picked.edgeR{box-shadow:inset -3px 0 0 var(--grey-0),inset 0 0 0 var(--block-pick-w) var(--block-pick)!important}
+/* Andy 23:00 Dec 17 "unify the app guesses look": a guess anywhere = its name in grey words inside an empty box with the same
+   thin dark line (bars, the waveform's single-point guesses via guessLine(), the "app 0:12" times in the Check list) */
+.tguess{border:0;box-shadow:inset 0 0 0 1px var(--block-line);padding:0 5px;color:var(--guess-text)}
+#wavewrap>#partsband .pt.guess>b,#wavewrap>#partsband .sb.guess,#wavewrap>#fillband.onbar .pt.guess b.fl{color:var(--guess-text)!important}

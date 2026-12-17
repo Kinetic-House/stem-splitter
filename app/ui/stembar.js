@@ -57,7 +57,10 @@ function sbNames(k, b) { if (k === 'drm') return (SB.drm && SB.drm.names) || [];
   const at = b != null ? b : S.sbPick && S.sbPick.b, x = sbBlocks('ton').find((y) => at != null && Math.abs(y.b0 - at) < 1e-3); return (x && x.guesses) || []; }
 
 // ---- mouse ----
-function sbHover(e) { if (e.buttons) return; const ed = !S.locked && sbEdgeAt(e); e.currentTarget.style.cursor = ed ? 'ew-resize' : e.target.closest('.sb') ? 'grab' : ''; }
+function sbHover(e) { if (e.buttons) return; const ed = !S.locked && sbEdgeAt(e), el = e.target.closest('.sb'); e.currentTarget.style.cursor = ed ? 'ew-resize' : el ? 'grab' : '';
+  // the same white bar on the grabbed edge as Full's parts (one bar for every stem, Andy 22:57 Dec 17)
+  document.querySelectorAll('#partsband .sb.edgeL,#partsband .sb.edgeR').forEach((x) => x.classList.remove('edgeL', 'edgeR'));
+  if (ed && el) el.classList.add(e.clientX - el.getBoundingClientRect().left < 7 ? 'edgeL' : 'edgeR'); }
 function sbDown(e) { const k = stemBarKind(); if (!k || e.button !== 0 || !S.warp) return; const ed = sbEdgeAt(e); if (!e.target.closest('.sb')) return;
   e.preventDefault(); e.stopPropagation(); if (S.locked) return; const bar = barStem(k);
   if (ed) return barEdgeDrag(e, bar, ed.b);
