@@ -2346,19 +2346,11 @@ def pin_marks(song: Path, mark: dict):
 def parts_follow_audio(song: Path, edit: dict):
     """Andy 2026-12-15 01:27-01:29: parts and loops warp with the audio. The page sends each start's time ("t"); once the
     new grid is written, each start goes back onto the same spot in the audio, on the nearest beat (always: Andy 02:33 Dec 15)."""
-    import numpy as np
-    g = read_asd(song)
-    if not g or not g.get("markers") or len(g["markers"]) < 2:
+    from warpmap import WarpMap
+    wm = WarpMap.of(song)
+    if wm is None:
         return
-    mk = sorted(g["markers"])
-    bs = np.array([m[0] for m in mk], float); ts = np.array([m[1] for m in mk], float)
-
-    def beat_at(t):
-        if t <= ts[0]:
-            return bs[0] + (t - ts[0]) * (bs[1] - bs[0]) / (ts[1] - ts[0])
-        if t >= ts[-1]:
-            return bs[-1] + (t - ts[-1]) * (bs[-1] - bs[-2]) / (ts[-1] - ts[-2])
-        return float(np.interp(t, ts, bs))
+    beat_at = wm.beat
     out = {}
     for k in ("parts", "loops"):
         items = edit.get(k)
@@ -2384,26 +2376,13 @@ def parts_follow_audio(song: Path, edit: dict):
 def fill_span(song: Path, fill):
     """The fill clip's Start and End in beats (Andy 2026-12-11 21:13): Start on the Fill box's start (16ths), End 4
     beats after the downbeat the fill lands on (normally the Drop), so it plays into the 1 and one bar past it."""
-    import numpy as np
+    from warpmap import WarpMap
     g = read_asd(song)
-    if not g or "markers" not in g:
+    if not g or len(g.get("markers") or []) < 2:
         return None
     mk = g["markers"]
-    bs = np.array([m[0] for m in mk], float); ts = np.array([m[1] for m in mk], float)
-
-    def beat_at(t):
-        if t <= ts[0]:
-            return bs[0] + (t - ts[0]) * (bs[1] - bs[0]) / (ts[1] - ts[0])
-        if t >= ts[-1]:
-            return bs[-1] + (t - ts[-1]) * (bs[-1] - bs[-2]) / (ts[-1] - ts[-2])
-        return float(np.interp(t, ts, bs))
-
-    def time_at(b):
-        if b <= bs[0]:
-            return ts[0] + (b - bs[0]) * (ts[1] - ts[0]) / (bs[1] - bs[0])
-        if b >= bs[-1]:
-            return ts[-1] + (b - bs[-1]) * (ts[-1] - ts[-2]) / (bs[-1] - bs[-2])
-        return float(np.interp(b, bs, ts))
+    wm = WarpMap(mk)
+    beat_at, time_at = wm.beat, wm.time
     start = round(beat_at(float(fill[0])) * 4) / 4
     down = round(beat_at(float(fill[1])) / 4) * 4
     if down <= start:
@@ -2633,29 +2612,21 @@ def parts_match(guess, answer, old_ending: bool = False) -> bool:
 def intro_part_t(song: Path, m: dict | None = None):
     """Andy 07:36 Dec 16: the Intro is just a part. Its start in seconds (before or after the Groove), from his parts
     and the full song's warp; None when the song has no Intro part."""
-    import numpy as np
+    from warpmap import WarpMap
     m = mark_of(song) if m is None else m
     ip = next((p for p in (m.get("parts") or []) if p.get("name") == "Intro"), None)
-    mk = (read_asd(song) or {}).get("markers") or []
-    if ip is None or len(mk) < 2:
-        return None
-    mb, ms = np.array([x[0] for x in mk], float), np.array([x[1] for x in mk], float)
-    b = float(ip["b"])
-    if b < mb[0]:
-        return float(ms[0] + (b - mb[0]) * (ms[1] - ms[0]) / (mb[1] - mb[0]))
-    return float(np.interp(b, mb, ms))
+    wm = WarpMap.of(song) if ip is not None else None
+    return wm.time(float(ip["b"])) if wm else None
 
 
 def part_times(song: Path) -> list | None:
     """The song's part starts in seconds (from its parts and the full song's warp), or None when it has no parts."""
-    import numpy as np
+    from warpmap import WarpMap
     ps = mark_of(song).get("parts")
-    g = read_asd(song) or {}
-    mk = g.get("markers") or []
-    if not ps or len(mk) < 2:
+    wm = WarpMap.of(song) if ps else None
+    if wm is None:
         return None
-    mb, ms = np.array([x[0] for x in mk], float), np.array([x[1] for x in mk], float)
-    return [float(np.interp(float(p["b"]), mb, ms)) for p in ps if float(p["b"]) > 0]
+    return [wm.time(float(p["b"])) for p in ps if float(p["b"]) > 0]
 
 
 def song_parts(rel: str, again: bool = False) -> dict:
@@ -2719,14 +2690,8 @@ def cut_part_loops(song: Path) -> list:
     if not g or len(g.get("markers") or []) < 2 or not m.get("confirmed"):
         return []
     mk_full = g["markers"]
-    bs = np.array([x[0] for x in mk_full], float); ts = np.array([x[1] for x in mk_full], float)
-
-    def time_at(b):
-        if b <= bs[0]:
-            return ts[0] + (b - bs[0]) * (ts[1] - ts[0]) / (bs[1] - bs[0])
-        if b >= bs[-1]:
-            return ts[-1] + (b - bs[-1]) * (ts[-1] - ts[-2]) / (bs[-1] - bs[-2])
-        return float(np.interp(b, bs, ts))
+    from warpmap import WarpMap
+    time_at = WarpMap(mk_full).time
     made, keep = [], set()
     for lp in m.get("loops") or []:
         typ = lp.get("stem")
@@ -4828,12 +4793,8 @@ def song_chords(rel: str) -> dict:
                 mb, ms = np.array([x[0] for x in mk], float), np.array([x[1] for x in mk], float)
                 spb = (ms[-1] - ms[0]) / max(1e-9, mb[-1] - mb[0])
 
-                def sec(b):  # beat -> seconds through the warp, straight on past the first/last marker
-                    if b < mb[0]:
-                        return float(ms[0] + (b - mb[0]) * spb)
-                    if b > mb[-1]:
-                        return float(ms[-1] + (b - mb[-1]) * spb)
-                    return float(np.interp(b, mb, ms))
+                from warpmap import WarpMap
+                sec = WarpMap(mk).time  # beat -> seconds through the warp, on past the first/last marker
                 N = bar_len(s)
                 end_b = mb[-1] + (float(t[-1]) - ms[-1]) / spb if len(t) else mb[-1]
                 heard = []
@@ -4923,21 +4884,9 @@ def chord_tags(rel: str) -> list:
 
 def _beat_map(s: Path):
     """(seconds -> beats, beats -> seconds) through the full song's warp, straight on past the ends; None without."""
-    import numpy as np
-    mk = (read_asd(s) or {}).get("markers") or []
-    if len(mk) < 2:
-        return None
-    mb, ms = np.array([x[0] for x in mk], float), np.array([x[1] for x in mk], float)
-    spb = (ms[-1] - ms[0]) / max(1e-9, mb[-1] - mb[0])
-
-    def to_b(t):
-        t = np.asarray(t, float)
-        return np.where(t < ms[0], mb[0] + (t - ms[0]) / spb, np.where(t > ms[-1], mb[-1] + (t - ms[-1]) / spb, np.interp(t, ms, mb)))
-
-    def to_s(b):
-        b = np.asarray(b, float)
-        return np.where(b < mb[0], ms[0] + (b - mb[0]) * spb, np.where(b > mb[-1], ms[-1] + (b - mb[-1]) * spb, np.interp(b, mb, ms)))
-    return to_b, to_s
+    from warpmap import WarpMap
+    wm = WarpMap.of(s)
+    return (wm.beat, wm.time) if wm else None
 
 
 def set_chord_block(rel: str, b0: float, chord: str | None, b1: float | None = None, draft: bool = False) -> dict:
