@@ -41,6 +41,15 @@ function sbSpan() { const p = sbPicked(); if (!p) return null; const x = sbBlock
 const sbWord = BAR_WORD;
 function sbEdgeAt(e) { const el = e.target.closest('.sb'); if (!el) return null; const r = el.getBoundingClientRect(), x = sbBlocks(stemBarKind())[+el.dataset.i]; if (!x) return null;
   return e.clientX - r.left < 7 ? { b: x.b0 } : r.right - e.clientX < 7 ? { b: x.b1 } : null; }
+// Drums: Scan's block under a beat says which beat it heard (twin: same pattern = same number) and its rhythm names
+// closest first (guesses). The right-click menu lists every name in that order (Andy 19:56 Dec 17).
+function sbScanAt(k, b) { return sbScan(k).find((x) => x.b0 - 1e-6 <= b && b < x.b1 - 1e-6); }
+function sbTwin(k, b) { const u = sbScanAt(k, b); return u && u.twin !== undefined ? u.twin : undefined; }
+// Order: Scan's three closest, then the sampling essentials (Andy 20:28 Dec 17: how a loop sits on a 4/4 grid), then the rest.
+const SB_ESSENTIAL = ['Shuffle', 'Swing', 'Half-time shuffle', 'Half-time', 'Four on the floor', 'Two-step', 'Breakbeat', 'Funk', 'Hip-hop'];
+function sbRanked(k, b) { const all = sbNames(k, b), u = sbScanAt(k, b), g = ((u && u.guesses) || []).filter((n) => all.includes(n)).slice(0, 3);
+  const ess = SB_ESSENTIAL.filter((n) => all.includes(n) && !g.includes(n));
+  return [...g, ...ess, ...all.filter((n) => !g.includes(n) && !ess.includes(n))]; }
 function sbNames(k, b) { if (k === 'drm') return (SB.drm && SB.drm.names) || []; if (k === 'vox') return ['Male', 'Female', 'Group'];
   const at = b != null ? b : S.sbPick && S.sbPick.b, x = sbBlocks('ton').find((y) => at != null && Math.abs(y.b0 - at) < 1e-3); return (x && x.guesses) || []; }
 
@@ -82,7 +91,8 @@ function sbMenu(e, k) { const el = e.target.closest('.sb'), v = sbBlocks(k), x =
   sbPick(k, x.b0);
   if (k === 'ton') { items.push([`<b>${esc(x.chord)}</b> at ${fmtBeat(x.b0)} is a…`, () => {}]); (x.guesses || []).forEach((c) => items.push([ic(c === x.chord ? 'dot' : 'circle', 12) + ' ' + esc(c), () => sbRename(k, x.b0, c)]));
     items.push(['Type another chord…', () => { const c = prompt('Chord (e.g. Am7, F#, Bbmaj7):', x.chord); if (c && c.trim()) sbRename(k, x.b0, c.trim()); }]); }
-  if (k === 'drm') { items.push([`<b>${esc(x.label)}</b> is a… <span class="mut">(blocks with the same groove change too)</span>`, () => {}]); sbNames(k).forEach((n) => items.push([ic(n === x.name ? 'dot' : 'circle', 12) + ' ' + esc(n), () => sbRename(k, x.b0, n)]));
+  if (k === 'drm') { items.push([`<b>${esc(x.label)}</b> is a… <span class="mut">(every part playing this beat changes too)</span>`, () => {}]); const rk = sbRanked(k, x.b0), ng = Math.min(3, ((sbScanAt(k, x.b0) || {}).guesses || []).length), ne = rk.filter((n, j) => j >= ng && SB_ESSENTIAL.includes(n)).length;
+    rk.forEach((n, j) => { if (j && (j === ng || j === ng + ne)) items.push(null); items.push([ic(n === x.name ? 'dot' : 'circle', 12) + ' ' + esc(n) + (j < ng ? ' <span class="mut">Scan</span>' : ''), () => sbRename(k, x.b0, n)]); });
     items.push(null, ['Letter: ' + ['A', 'B', 'C', 'D'].map((l) => (l === x.letter ? `<b>${l}</b>` : l)).join(' '), () => {}]); ['A', 'B', 'C', 'D'].filter((l) => l !== x.letter).forEach((l) => items.push([`${esc(x.name)} ${l} <span class="mut">(only this block)</span>`, () => sbRename(k, x.b0, x.name, l)])); }
   if (k === 'vox') { items.push([`<b>${esc(x.label)}</b> is…`, () => {}]); sbNames(k).forEach((n) => items.push([ic(n === x.label ? 'dot' : 'circle', 12) + ' ' + esc(n), () => sbRename(k, x.b0, n)])); }
   items.push(null, newHere, [`Remove ${esc(sbLab(k, x))}`, () => { sbPick(k, x.b0); barRemove(bar); }]);

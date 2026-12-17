@@ -81,13 +81,30 @@ def test_drafts_until_the_step_is_saved(song):
 
 
 def test_drum_name_fills_every_part_with_the_same_pattern(song, monkeypatch):
-    v1, v2 = np.r_[np.ones(4), np.zeros(44)], np.r_[np.zeros(44), np.ones(4)]
-    raw = [{"b0": 0.0, "b1": 8.0, "name": "Backbeat", "vec": v1}, {"b0": 8.0, "b1": 16.0, "name": "Backbeat", "vec": v2},
-           {"b0": 16.0, "b1": 24.0, "name": "Backbeat", "vec": v1}]
+    """Andy 19:56 Dec 17: one rhythm set fills it in wherever else that beat plays, whatever Scan called it,
+    but never over a part he named himself."""
+    rock = np.r_[[1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0], [1, 0] * 8]
+    four = np.r_[[1, 0, 0, 0] * 4, [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0], [0, 0, 1, 0] * 4]
+    raw = [{"b0": float(i * 8), "b1": float(i * 8 + 8), "vec": v, "bpm": 120.0, "swung": False}
+           for i, v in enumerate([rock, four, rock, rock])]
     monkeypatch.setattr(lanes, "_cached", lambda rel, kind, fn: [dict(x) for x in raw] if kind == "drums" else [])
+    assert [x["name"] for x in lanes.drum_lane("x")["blocks"]] == ["Rock", "Four on the floor", "Rock", "Rock"]
+    song["drum_fix"] = {"24": "Motown"}  # he named the last one himself earlier
     out = lanes.set_drum("x", 0, "Funk")["blocks"]
-    assert [x["name"] for x in out] == ["Funk", "Backbeat", "Funk"]
-    assert [x["by"] for x in out] == ["andy", "app", "andy"] and out[0]["app"] == "Backbeat A"
+    assert [x["name"] for x in out] == ["Funk", "Four on the floor", "Funk", "Motown"]
+    assert [x["by"] for x in out] == ["andy", "app", "andy", "andy"] and out[0]["app"] == "Rock A"
+    assert out[1]["guesses"][0] == "Four on the floor" and len(out[1]["guesses"]) == 19
+    assert out[0]["twin"] == out[2]["twin"] != out[1]["twin"]
+
+
+def test_old_drum_names_in_saved_picks_read_as_new(song, monkeypatch):
+    rock = np.r_[[1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0], [1, 0] * 8]
+    monkeypatch.setattr(lanes, "_cached", lambda rel, kind, fn: [{"b0": 0.0, "b1": 8.0, "vec": rock}] if kind == "drums" else [])
+    song["drum_fix"] = {"0": "Boom bap"}
+    assert lanes.drum_lane("x")["blocks"][0]["name"] == "Hip-hop"
+    song["lane_cuts"] = {"drm": [{"b": 0, "n": "One drop", "l": "A", "by": "andy"}, {"b": 8, "n": ""}]}
+    assert lanes.lane("x", "drm")["blocks"][0]["name"] == "Reggae"
+    assert lanes.set_cuts("x", "drm", [{"b": 0, "n": "Disco"}, {"b": 8, "n": ""}])["blocks"][0]["name"] == "Four on the floor"
 
 
 def test_song_score_boxes_say_what_moved(song, monkeypatch):

@@ -53,8 +53,10 @@ function barStem(k) { return {
   pinned: () => false,
   snap: (raw, c, e) => (e && (e.metaKey || e.ctrlKey) ? barFine(raw) : snapGrid(raw)),
   fresh: (prev) => { const c = { n: (prev && prev.n) || sbNames(k)[0] || '' }; if (k === 'drm') c.l = (prev && prev.l) || 'A'; return c; },
-  // Drums: every block with the same groove and letter takes the new name too (Andy 21:39 Dec 16); a letter is only this block
-  rename: (list, i, n, l) => { const was = list[i], same = (c) => k === 'drm' && was.n && c.n === was.n && (c.l || 'A') === (was.l || 'A');
+  // Drums: every block with the same groove and letter takes the new name too (Andy 21:39 Dec 16), and so does every
+  // block Scan heard playing the same beat that he hasn't named himself (Andy 19:56 Dec 17); a letter is only this block
+  rename: (list, i, n, l) => { const was = list[i], tw = sbTwin(k, was.b),
+      same = (c) => k === 'drm' && c.by !== 'andy' && ((was.n && c.n === was.n && (c.l || 'A') === (was.l || 'A')) || (tw !== undefined && sbTwin(k, c.b) === tw));
     return list.map((c, j) => (j === i || (l === undefined && same(c)) ? { ...c, n, by: 'andy', ...(k === 'drm' ? { l: l || c.l || 'A' } : {}) } : c)); },
   picked: () => { const p = S.sel === 'sb' && S.sbPick && S.sbPick.rel === S.song && S.sbPick.k === k ? S.sbPick : null; return p ? p.b : null; },
   pick: (b) => { S.sel = 'sb'; S.sbPick = { k, b, rel: S.song }; S.selPart = null; },

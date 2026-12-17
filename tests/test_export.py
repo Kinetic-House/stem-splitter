@@ -94,3 +94,47 @@ def test_export_then_undo_puts_everything_back(lib):
     assert E.renamed() == {}
     assert E._read(E.STATE / "test-runs.json", {})["runs"][0]["rels"] == rels  # undo puts the names back too
     assert set(E._read(E.STATE / "train.json", {})["songs"]) == set(rels)
+
+
+def test_export_writes_drum_midi_and_undo_removes_it(lib, monkeypatch):
+    """Andy 20:10 UTC Dec 17: each song's drums saved as MIDI next to the drum stem; undo takes it away again."""
+    E, X, folder, rels = lib
+    import drummidi
+    monkeypatch.setattr(drummidi, "song_midi", lambda rel: (drummidi.midi_bytes([(0, "kick")], 120, [(0, "Bar 1")]), 1))
+    before = files(folder)
+    run(E, X, rels[:1])
+    mids = [f for f in files(folder) if f.endswith(".mid")]
+    assert mids == ["Stems/x_E Marvin Gaye - What's Going On (drm).mid"]
+    stamp = sorted((E.STATE / "exports").glob("export-*.json"))[0].stem.split("-", 1)[1][:15]
+    X.undo_export(stamp)
+    assert files(folder) == before
+
+
+def test_groove_tags_one_per_rhythm(monkeypatch):
+    import export as X
+    import lanes
+    monkeypatch.setattr(lanes, "lane", lambda rel, stem: {"blocks": [{"name": "Rock"}, {"name": "Funk"}, {"name": "Rock"}, {"name": ""}]})
+    assert X.groove_tags("x") == ["Groove|Rock", "Groove|Funk"]
+
+
+def test_rhythm_tags_time_feel_groove_tempo(monkeypatch):
+    """Andy 20:28 UTC Dec 17: Time + Tempo on every stem; Feel + every Groove too on the drums and the full song."""
+    import export as X
+    import rack
+    import lanes
+    marks = {"meter": "12/8"}
+    monkeypatch.setattr(E_mod(), "rel_to_path", lambda r: Path("/x/Band - Song.flac"))
+    monkeypatch.setattr(E_mod(), "mark_of", lambda p: dict(marks))
+    monkeypatch.setattr(E_mod(), "tray_row", lambda rel, d=None: {"feel": "slow128"})
+    monkeypatch.setattr(rack, "_tempo", lambda rel: 64.4)
+    monkeypatch.setattr(lanes, "lane", lambda rel, stem: {"blocks": [{"name": "Shuffle"}, {"name": "Half-time shuffle"}]})
+    stems, drums = X.rhythm_tags("x")
+    assert stems == ["Time|12/8", "Tempo|60-69"]
+    assert drums == ["Time|12/8", "Tempo|60-69", "Feel|Triplet", "Groove|Shuffle", "Groove|Half-time shuffle"]
+    marks["time"] = "6/8"  # his pick wins
+    assert X.rhythm_tags("x")[0][0] == "Time|6/8"
+
+
+def E_mod():
+    import engine
+    return engine
