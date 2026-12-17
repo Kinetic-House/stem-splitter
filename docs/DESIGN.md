@@ -256,6 +256,10 @@ The tokens live in the `:root` block at the top of `app/ui/app.css`: one grey ra
 
 **One colour table.** Every stem, part and warp-marker colour is a token there too: `--ful`, `--drm`, `--ton`, `--vox`, `--ful-ink` (the black main waveform), `--ful-text`, `--drm-text`, `--part-intro` … `--part-break`, `--mark-drop` … `--mark-section`. `app/ui/core.js` reads them with `tok('name')` to build `TAGC`, `COLORS`, `TXTC`, `PARTC` and `LABC` for the canvas drawing and the Push LEDs, and `rings.js` reads `--ring-done` and `--needs`. To change a stem or part colour, change the token in `app.css` only.
 
+## Design kit
+
+`docs/kit.html` shows every colour token, text size, button, panel, line kind, song row, part, stem, pad, status mark, gap and corner, drawn with `app/ui/app.css` itself. Open it in a browser from the repo; it updates whenever app.css changes.
+
 ## Before and after
 
 The after picture is the live :8770 app restyled in a preview tab, not a drawing.
