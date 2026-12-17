@@ -142,7 +142,7 @@ function stepOrder(k, rows, lib) {
 // audit Dec 15 (Andy picked "build all 6"): a big folder used to put every row in the page (60k+ elements at 1,500
 // songs: 2 s to open, slow scrolling). Past LIB_VIRT songs only the rows near the scroll position are drawn, with
 // spacers above and below; scrolling swaps them. S.rowRels is always the whole list in order.
-const LIB_VIRT = 300, LIB_RH = 38, LIB_BUF = 40;  // LIB_RH = .lrow min-height (38 px, border included)
+const LIB_VIRT = 300, LIB_RH = 30, LIB_BUF = 40;  // LIB_RH = .lrow min-height (--row-h in app.css, 30 px, border included; Andy 2026-12-17 "Medium")
 // Andy 2026-12-15 16:03: no tint on the step's songs; one "Rest of the folder" line under them instead
 function restFirst() { return false; }  // Dec 16: the stage headings replace the "Rest of the folder" line
 // Thread "Make the library song list easier to read" (Andy 20:18-22:27 UTC Dec 16): rows sit under foldable headings by
