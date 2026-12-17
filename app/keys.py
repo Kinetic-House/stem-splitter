@@ -247,7 +247,7 @@ def run_folder(rels):
                 if d is None:
                     E._log("Key check: Keysh isn't installed (pip install keysh in the app's Python)")
                     break
-                x = next((t for t in E.tray() if t["rel"] == r), None)
+                x = E.tray_row(r)
                 if x is not None:
                     fl = [f for f in x.get("flags", []) if not f.startswith("key:")] + flag(d)
                     E.tray_update(r, flags=fl, **({"reviewed": False} if d["unsure"] else {}))

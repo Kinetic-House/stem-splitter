@@ -346,7 +346,7 @@ def tags_of(rel: str) -> list:
     bpm = _tempo(rel)
     if bpm:
         lo = int(bpm // 10 * 10); kw.append(f"Tempo|{lo}-{lo + 9}")
-    x = next((t for t in E.tray() if t.get("rel") == rel), {})
+    x = E.tray_row(rel, {})
     feel = E.song_feel(x, mk)
     if feel and feel in E.FEELS:
         kw.append(f"Rhythm|{E.FEELS[feel]}")

@@ -15,6 +15,7 @@ import threading
 import time
 
 import engine as E
+import status
 import train
 
 FILE = E.STATE / "test-runs.json"
@@ -36,6 +37,19 @@ def _write(d: dict):
     tmp = FILE.with_suffix(".tmp")
     tmp.write_text(json.dumps(d, indent=1))
     tmp.replace(FILE)
+
+
+def rename(old_rel: str, new_rel: str):
+    """A song renamed by Export (or its undo) keeps its place in every run."""
+    with _LOCK:
+        d = _read()
+        hit = False
+        for run in d["runs"]:
+            if old_rel in run.get("rels", []):
+                run["rels"] = [new_rel if r == old_rel else r for r in run["rels"]]
+                hit = True
+        if hit:
+            _write(d)
 
 
 def _tag(rels: list, run_id: int):
@@ -61,7 +75,9 @@ def _seed(d: dict, tray: list) -> bool:
 
 
 def _done(x: dict | None, rec: dict) -> bool:
-    return bool(rec.get("confirmed_at") or (x and x.get("reviewed")))
+    """Set, by the same rule as the page (status.py = ui/status.js): a song reopened (Left open, or Scan learns from
+    it again) is not done until it is set again (Andy, Dec 17)."""
+    return status.status_of(x, rec)["finished"]
 
 
 def view() -> dict:

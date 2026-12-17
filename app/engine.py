@@ -481,6 +481,16 @@ def tray():
     return _read(STATE / "tray.json", [])
 
 
+def tray_map() -> dict:
+    """The run list read once, keyed by song rel (for loops that look up many songs)."""
+    return {x["rel"]: x for x in tray()}
+
+
+def tray_row(rel: str, default=None):
+    """One song's run-list row (a fresh copy each call), or default when the song isn't on the list."""
+    return next((x for x in tray() if x["rel"] == rel), default)
+
+
 # ADR 0082 items 12-16: a second label beside the start type. Feel sets up the grid; the start type sets the markers.
 NOBEAT = {"min_s": 45.0, "steady": 0.5}  # beats spanning under 45 s, or no drum stem and an unsteady beat
 FEELS = {"straight": "Straight 4", "swung": "Swung", "slow128": "Triplet", "nobeat": "No beat"}  # Andy 02:13 Dec 15: In 3 + Slow 12/8 = one Triplet feel (key kept as slow128)
@@ -2233,7 +2243,7 @@ def _save_song(rel: str, edit: dict):
             questions.count_regions(rel, before, edit)
         except Exception as e:  # noqa: BLE001
             _log(f"{song.name}: region learning skipped ({e})")
-    ent = next((x for x in tray() if x["rel"] == rel), {})
+    ent = tray_row(rel, {})
     flags_before = ent.get("flags") or []
     if not edit.get("grid_only") and not edit.get("draft"):  # an instant grid rebuild isn't a confirm: the song stays in its pile
         tray_flags_clear(rel)  # audit Dec 15: nor is a Learn draft (Enter on a step, Esc, Skip, Leave open): it marked the song reviewed, so it left Learn for Export
@@ -2827,7 +2837,7 @@ def set_checked(rel: str, what: str, on: bool = True) -> dict:
         try:
             import earn
             import numpy as np
-            x = next((y for y in tray() if y["rel"] == rel), {"rel": rel})
+            x = tray_row(rel, {"rel": rel})
             b, _, _ = beats_for(s)
             earn.score_fills(x, s, float(np.median(np.diff(b))) if len(b) > 2 else 0.5)
         except Exception as e:  # noqa: BLE001
@@ -3494,7 +3504,7 @@ def _run_batch(rels, answers):
         RESUME.unlink(missing_ok=True)  # a real error is not resumed by itself; Start again after looking at it
     finally:
         for r in rels:  # songs not reached go back to waiting, so Start picks them up again
-            if next((x for x in tray() if x["rel"] == r and x["st"] in ("queued", "running")), None):
+            if (tray_row(r) or {}).get("st") in ("queued", "running"):
                 tray_update(r, st="waiting")
         JOB["running"] = False
         JOB["teach"] = None

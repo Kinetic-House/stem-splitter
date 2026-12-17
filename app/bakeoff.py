@@ -172,7 +172,7 @@ def redecide(rel: str) -> bool:
         sec = E.find_section(s, b, d, t)
     except Exception:  # noqa: BLE001
         sec = None
-    flags = [f for f in (next((y for y in E.tray() if y["rel"] == rel), {}).get("flags") or [])
+    flags = [f for f in (E.tray_row(rel, {}).get("flags") or [])
              if "drop" not in f.lower()]
     pile = E.drop_pile(s, b, t, "finders' vote", flags, sec)
     E.tray_update(rel, saved_off=0.0, **pile)
