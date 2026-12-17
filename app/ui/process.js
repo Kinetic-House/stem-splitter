@@ -109,7 +109,7 @@ function procExport() {
   const sumClips = `Whole stems on the Groove · Quantize ${g('settings.quant') || 'Global'}`;
   const sumLv = ['drm', 'ton', 'vox'].map((t) => `${t} ${st[t] ?? (t === 'drm' ? -20 : -40)}`).join(' · ') + ' dB';
   const sumLf = `Loop ${(g('settings.loopOn') || 'On') === 'On' ? 'on' : 'off'} · Cut fills ${ans.cut === 'yes' ? 'on' : 'off'}`;
-  const sumNames = rels.length && (S.xpPrev || []).length ? esc(String(S.xpPrev[0].to).split('/').pop()) : 'Naming rule in ⚙ › Names';
+  const sumNames = rels.length && (S.xpPrev || []).length ? esc(String(S.xpPrev[0].to).split('/').pop()) : 'Naming rule in Settings › Names';
   // Andy 16:05 Dec 15 (layout grill Q10): settings fold into one-line groups so the Export button never hides them
   return `<div class="xp">
     ${fold('songs', 'Songs', sumSongs, `
@@ -132,8 +132,8 @@ function procExport() {
     <div class="xrow"><span title="Cuts checked fills and part loops before renaming">Cut fills</span>${seg('settings.export.cut', [['yes', 'On'], ['no', 'Off']], ans.cut)}</div>
     `)}
     ${fold('names', 'Names', sumNames, `<div class="xsub">Names${rels.length && (S.xpPrev || []).length ? ` <span class="xsame">first ${Math.min(3, S.xpPrev.length)} files</span>` : ''}</div>${names}
-    <button class="xlink" data-xpnames title="Same naming for every folder">Naming rule (every folder) in ⚙ › Names</button>
-    <div class="trsub">⚙ keeps the finder and grid settings: they change the markers, not the files.</div>`)}</div>`
+    <button class="xlink" data-xpnames title="Same naming for every folder">Naming rule (every folder) in ${ic('gear', 12)} › Names</button>
+    <div class="trsub">${ic('gear', 12)} Settings keep the finder and grid settings: they change the markers, not the files.</div>`)}</div>`
     + pfoot(`<button class="tb go" id="xpexport" ${run || !rels.length ? 'disabled' : ''}>Export ${rels.length} song${rels.length === 1 ? '' : 's'}</button>`);
 }
 async function xpExport() {

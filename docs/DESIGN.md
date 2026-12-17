@@ -103,6 +103,9 @@ There are no green buttons. Every corner has one small rounding of 3 px. Spacing
 ## 4. Icons
 
 - Use **one set of thin line icons**, drawn as white or grey strokes at one size (about 14 px).
+- The set is **Lucide** (Andy, 17 Dec 2026), the line icons that 21st.dev and shadcn parts use. They live in `app/ui/icons.js`; call `ic('name', size)` for an `<svg>`. Add a new icon there from lucide-static, never draw one by hand or use an emoji. Play, stop and record are filled; the rest are 2px strokes in `currentColor`.
+- Stem icons: ful = audio-lines, drm = a simple snare with sticks (drawn in Lucide's style, in icons.js), ton = music (a note), vox = mic.
+- Keyboard hints (⌘ ⇧ ⌥ ← →) and the · separator stay as text: they are type, not icons.
 - They replace the emoji: 🧠 Tuning, 🗑 bin, 📁 folders, ⚙ settings, ⋯ more, ↻ rescan, lock, ✂ cut, search and pads.
 - Big actions keep their word: Confirm, Fix similar, Use it, Tuning.
 

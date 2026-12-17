@@ -32,16 +32,9 @@ function batchLoad() { api('/api/export-batch', {}).then((r) => { const srv = (r
   if (JSON.stringify(srv) !== JSON.stringify(S.batch)) { S.batch = srv; localStorage.setItem('stemapp.batch', JSON.stringify(srv)); S.namesKey = null; shellRender(true); } }).catch(() => {}); }
 const isFinished = (rel) => songStatus(rel).finished;  // rules: status.js
 const shortName = (rel) => String(rel || '').split('/').pop().replace(/\.(flac|wav)$/i, '').replace(/ \(ful\)$/, '').replace(/ - [A-G][#b]?m?$/, '').replace(/ - /, ' – ');
-const ICON = {
-  vol: '<svg width="16" height="14" viewBox="0 0 16 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M2 5h3l4-3v10L5 9H2z"/><path d="M11.5 4.5a3.5 3.5 0 0 1 0 5M13.5 2.5a6.5 6.5 0 0 1 0 9" stroke-linecap="round"/></svg>',
-  mute: '<svg width="16" height="14" viewBox="0 0 16 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M2 5h3l4-3v10L5 9H2z"/><path d="M11.5 5l3.5 4M15 5l-3.5 4" stroke-linecap="round"/></svg>',
-  met: '<svg width="14" height="16" viewBox="0 0 14 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 1.5h5L13 15H1z"/><path d="M7 11l4-7" stroke-linecap="round"/></svg>',
-  play: '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5v11l9.5-5.5z" fill="currentColor"/></svg>',
-  stop: '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="2.5" y="2.5" width="9" height="9" fill="currentColor"/></svg>',
-  bulb: '<svg width="16" height="18" viewBox="0 0 16 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.2 12.2C3.4 11 2.3 9.1 2.3 7a5.7 5.7 0 0 1 11.4 0c0 2.1-1.1 4-2.9 5.2V14H5.2z"/><path d="M5.6 16.6h4.8"/></svg>',
-  fold: '<svg width="17" height="15" viewBox="0 0 17 15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 2.5h4.6l1.6 1.8h7.8v8.7H1.5z"/><path d="M1.5 6h14"/></svg>',
-  exp: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 10V1.8M4.8 5 8 1.8 11.2 5"/><path d="M2.5 9v4.7h11V9"/></svg>',
-  eye: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M1 8s2.5-5 7-5 7 5 7 5-2.5 5-7 5-7-5-7-5z"/><circle cx="8" cy="8" r="2.2"/></svg>',
+const ICON = {  // Lucide (icons.js), Andy 2026-12-17
+  vol: ic('vol', 16), mute: ic('mute', 16), met: ic('met', 16), play: ic('play', 14), stop: ic('stop', 14),
+  bulb: ic('bulb', 16), fold: ic('fold', 16), exp: ic('exp', 16), eye: ic('eye', 16),
 };
 
 // ---------- the frame ----------
@@ -181,7 +174,7 @@ function crumbsHome() {
   const crumbs = [[homeName, base]].concat(parts.map((p, i) => [p, (base ? base + '/' : '') + parts.slice(0, i + 1).join('/')]));
   const kids = (S.tree || []).filter((f) => f.rel !== cur && (cur ? f.rel.startsWith(cur + '/') : f.rel) && !f.rel.slice(cur ? cur.length + 1 : 0).includes('/'));
   cr.innerHTML = crumbs.map(([n, rel], i) => `<button data-rel="${esc(rel)}" class="${i === crumbs.length - 1 ? 'cur' : ''}">${esc(n)}</button>${i < crumbs.length - 1 ? '<span class="csep">›</span>' : ''}`).join('')
-    + (kids.length ? `<span class="cdrop"><button id="cdropbtn" aria-label="Subfolders" title="Open a subfolder" aria-expanded="false">▾</button><span id="cdmenu" role="menu">${kids.map((f) => `<button data-rel="${esc(f.rel)}" role="menuitem">${esc(f.name)}</button>`).join('')}</span></span>` : '');
+    + (kids.length ? `<span class="cdrop"><button id="cdropbtn" aria-label="Subfolders" title="Open a subfolder" aria-expanded="false">${ic('down', 14)}</button><span id="cdmenu" role="menu">${kids.map((f) => `<button data-rel="${esc(f.rel)}" role="menuitem">${esc(f.name)}</button>`).join('')}</span></span>` : '');
 }
 document.addEventListener('click', (e) => { const b = e.target.closest('#cdropbtn'); const m = $('#cdmenu'); if (b && m) { const on = !m.classList.contains('open'); m.classList.toggle('open', on); b.setAttribute('aria-expanded', String(on)); e.stopPropagation(); return; } if (m && !e.target.closest('#cdmenu')) m.classList.remove('open'); }, true);
 
@@ -202,7 +195,7 @@ function counts() { const c = statusCounts(); return { n: c.n, fin: c.finished, 
 function statHtml() {
   const L = typeof learnCounts === 'function' ? learnCounts() : { done: 0 }, pc = (i) => { const [r, o] = typeof pSure === 'function' ? pSure(i) : [0, 0]; return o ? Math.round(100 * r / o) : null; }, col = (p) => (p == null ? '' : p >= 80 ? 'ok' : 'need');
   const s = pc(0), p = pc(2);
-  return `<span><b>${L.done}</b> set</span>${s != null ? `<span>Start <b class="${col(s)}">${s}%</b></span>` : ''}${p != null ? `<span>Parts <b class="${col(p)}">${p}%</b></span>` : ''}<button class="tb ${S.scores ? 'on' : ''}" data-sh="scores" title="What the app has learned: its scores over time, lessons and the songs you taught">Scores ▸</button>`;
+  return `<span><b>${L.done}</b> set</span>${s != null ? `<span>Start <b class="${col(s)}">${s}%</b></span>` : ''}${p != null ? `<span>Parts <b class="${col(p)}">${p}%</b></span>` : ''}<button class="tb ${S.scores ? 'on' : ''}" data-sh="scores" title="What the app has learned: its scores over time, lessons and the songs you taught">Scores ${ic('right', 12)}</button>`;
 }
 function placeStat() { const el = S.tstatEl; if (!el) return; const host = $('#songbar'); if (host && el.parentElement !== host) host.append(el); }
 function counts() { const c = statusCounts(); return { n: c.n, fin: c.finished, scanned: c.scanned, wait: c.waiting, now: c.running, prob: c.problems, ex: c.exported }; }
@@ -241,7 +234,7 @@ function procHold() { const pr = $('#proc'); if (pr) parkEl(pr); return pr; }
 function procIntoPanel() { const pr = $('#proc'), slot = $('#bbody .procslot'); if (pr && slot && pr.parentElement !== slot) slot.append(pr); }
 
 // ---------- a panel's ⋯ menu (Andy 2026-12-16: tidy the right panel; rare actions live here) ----------
-function rpMore(items, attr) { return `<details class="rpmore"><summary title="More" aria-label="More">⋯</summary><div class="rpmenu">${items.map(([k, l, t]) => `<button data-${attr}="${k}" title="${esc(t || '')}">${esc(l)}</button>`).join('')}</div></details>`; }
+function rpMore(items, attr) { return `<details class="rpmore"><summary title="More" aria-label="More">${ic('more', 16)}</summary><div class="rpmenu">${items.map(([k, l, t]) => `<button data-${attr}="${k}" title="${esc(t || '')}">${esc(l)}</button>`).join('')}</div></details>`; }
 document.addEventListener('click', (e) => { for (const d of document.querySelectorAll('details.rpmore[open]')) if (!d.contains(e.target) || e.target.closest('.rpmenu button')) d.open = false; });
 
 // ---------- Home ----------
@@ -257,7 +250,7 @@ function homeHtml() {  // Andy v21: the folder tree with song counts and how man
   const kidsOf = (rel) => (S.tree || []).filter((f) => f.rel !== rel && (rel ? f.rel.startsWith(rel + '/') : f.rel) && !f.rel.slice(rel ? rel.length + 1 : 0).includes('/') && !isTestFolder(f.name));  // test folders show only on Tests (Andy 16:34 Dec 16)
   const open = (rel) => rel === home || cur === rel || cur.startsWith(rel + '/');
   const row = (rel, name, d) => { const b = folderBars(rel), kids = kidsOf(rel), o = open(rel) && kids.length;
-    return `<button class="rptr ${rel === cur ? 'cur' : ''}" data-open="${esc(rel)}" style="padding-left:${10 + d * 14}px" title="Open ${esc(name)}"><i>${kids.length ? (o ? '▾' : '▸') : ''}</i><span class="nm">${esc(name)}</span><span class="n">${b[0].toLocaleString()}</span><span class="st ${b[2] ? 'ok' : ''}">${b[2] ? b[2].toLocaleString() + ' set' : ''}</span></button>`
+    return `<button class="rptr ${rel === cur ? 'cur' : ''}" data-open="${esc(rel)}" style="padding-left:${10 + d * 14}px" title="Open ${esc(name)}"><i>${kids.length ? ic(o ? 'down' : 'right', 12) : ''}</i><span class="nm">${esc(name)}</span><span class="n">${b[0].toLocaleString()}</span><span class="st ${b[2] ? 'ok' : ''}">${b[2] ? b[2].toLocaleString() + ' set' : ''}</span></button>`
       + (o ? kids.map((k) => row(k.rel, k.name, d + 1)).join('') : ''); };
   // problems, grouped by what's wrong, one fix per group (Andy 17:01)
   const g = { failed: [], damaged: [], nobeat: [] }; for (const d of S.lib || []) { const x = trayOf(d.rel), s = songState(x); if (g[s]) g[s].push(d.rel); }
@@ -289,7 +282,7 @@ function rkExpLoad() { if (S.rkExp) return; S.rkExp = {}; api('/api/rack', {}).t
 function exportHtml() {  // Andy v21: the drop zone tray, Settings ▾, Export N racks
   rkExpLoad(); batchNames(); const b = batchView(), conf = exportRels().filter((r) => !S.batch.includes(r)).length, go = batchGoing().length, run = S.job && S.job.running, X = S.rkExp || {};
   const ST = { ready: ['set', 'ok'], unchecked: ['not set', 'need'], exported: ['exported', 'mut'] };
-  const rows = b.map((x) => `<div class="xbrow ${S.song === x.rel ? 'cur' : ''}" data-brel="${esc(x.rel)}" title="${esc(nameOf(x.rel) ? nameOf(x.rel) + '.adg' : shortName(x.rel))} · click: open it below"><span class="nm">${esc(shortName(x.rel))}</span><span class="${ST[x.st][1]}">${ST[x.st][0]}</span><button class="xbx" data-xrm="${esc(x.rel)}" aria-label="Take out of the tray" title="Take out of the tray">✕</button></div>`).join('');
+  const rows = b.map((x) => `<div class="xbrow ${S.song === x.rel ? 'cur' : ''}" data-brel="${esc(x.rel)}" title="${esc(nameOf(x.rel) ? nameOf(x.rel) + '.adg' : shortName(x.rel))} · click: open it below"><span class="nm">${esc(shortName(x.rel))}</span><span class="${ST[x.st][1]}">${ST[x.st][0]}</span><button class="xbx" data-xrm="${esc(x.rel)}" aria-label="Take out of the tray" title="Take out of the tray">${ic('x')}</button></div>`).join('');
   const tray = `<div id="xbatch" class="${b.length ? 'has' : 'empty'}">${b.length ? rows : `<b>Drop songs here</b><span>Drag them from the list${conf ? ` · <button class="tlink" data-sh="addall">${conf === 1 ? 'Add the 1 set song' : `Add all ${conf} set songs`}</button>` : ''}</span>`}</div>`;
   const seg = (k, opts) => `<span class="seg">${opts.map((o) => `<button data-xsv="${k}:${o}" class="${(X[k] || opts[0]) === o ? 'on' : ''}">${o}</button>`).join('')}</span>`;
   const ex = S.batch.length && nameOf(S.batch[0]) ? nameOf(S.batch[0]) + '.adg' : '';
@@ -299,7 +292,7 @@ function exportHtml() {  // Andy v21: the drop zone tray, Settings ▾, Export N
     <div class="rsr"><span>Live tags</span>${seg('rackTags', ['On', 'Off'])}</div>
     <div class="rsr"><span title="When a pad's part isn't in a song">Missing part</span>${seg('rackMissing', ['Empty', 'Next', 'Hide'])}</div></div>` : '';
   return `<div class="rpbody">${tray}${set}</div>
-    <div class="rpft"><button class="tlink" data-sh="xset" aria-expanded="${!!S.rpSetOpen}">Settings ${S.rpSetOpen ? '▴' : '▾'}</button>${b.length ? '<button class="tlink" data-sh="clear">Empty the tray</button>' : ''}</div>`;  /* the Export button is the panel's corner button now (Andy 16:59 Dec 16) */
+    <div class="rpft"><button class="tlink" data-sh="xset" aria-expanded="${!!S.rpSetOpen}">Settings ${ic(S.rpSetOpen ? 'up' : 'down', 12)}</button>${b.length ? '<button class="tlink" data-sh="clear">Empty the tray</button>' : ''}</div>`;  /* the Export button is the panel's corner button now (Andy 16:59 Dec 16) */
 }
 function rpChange(e) { const t = e.target; if (!t.dataset || !t.dataset.xs) return; const k = t.dataset.xs, v = t.value.trim(); if (!S.rkExp) S.rkExp = {}; S.rkExp[k] = v;
   api('/api/settings', { [k]: v }).catch((x) => toast(x.message, 4000)); S.namesKey = null; batchNames(); }
