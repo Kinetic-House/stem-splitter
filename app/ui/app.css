@@ -993,3 +993,11 @@ body.shell #songbar{background:var(--tool-strip)}
 #rpanel{flex:0 0 auto;width:clamp(300px,30vw,420px)}
 /* Andy 15:24 Dec 17 (audit 11): the rack name is the stems' Names rule, shown as an example name */
 .rsname{font-size:12px;color:var(--grey-200);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+/* Thread "Tidy the app's lines, edges and order" (Andy 2026-12-17 16:21-16:23), DESIGN.md section 17 */
+#rpbot{background:var(--panel)}  /* every panel the same grey */
+#rpbot .rkhd{height:32px;box-sizing:border-box;padding:0 12px;background:var(--tool-strip);border-bottom:1px solid var(--line-panel)}  /* same strip as the song bar beside it */
+#rpbot .rkpad.off{background:var(--grey-850)}  /* empty pads stay visible on the panel grey */
+#tleft #lsearch{border-color:transparent}#tleft #lsearch:focus-within{border-color:var(--grey-200)}  /* search: no outline at rest, like Live */
+.rpbody .rptr{border-top:1px solid var(--line-row)}  /* folders get the same faint row line as songs */
+.lrow:not(:hover):not(.cur):not(.pvrow) .pvplay{visibility:hidden}  /* play button only on the row under the mouse, the picked row, or the one playing */
+.trh b,.trh .n,.trun b{font-weight:400}  /* one weight (DESIGN s13): Test run title and counts were 700 */
