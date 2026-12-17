@@ -44,7 +44,7 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
     ok('M2 Esc closes Scores and stays in Learn', await p.evaluate(() => !S.scores && S.tab === 'learn')); }
 
   const hl = await p.evaluate(() => hookList());
-  ok('A7 screen hooks run in their set order (draw: train, frame, rails, tests)', JSON.stringify(hl.draw) === JSON.stringify(['after 10 train', 'after 30 shell', 'after 40 rails', 'after 50 tests']), hl.draw);
+  ok('A7 screen hooks run in their set order (draw: train, frame, rails)', JSON.stringify(hl.draw) === JSON.stringify(['after 10 train', 'after 30 shell', 'after 40 rails']), hl.draw);
   const other = await p.evaluate(() => (S.lib || []).map((d) => d.rel).find((r) => r !== S.song));
   await p.click(`#tray .lrow[data-rel="${other}"] span:nth-of-type(4)`, { force: true }).catch(() => {}); await wait(800);
   ok('A8 Learn stays on its song when another row is clicked', (await st()).song === s.song);

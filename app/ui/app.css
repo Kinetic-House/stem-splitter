@@ -1021,8 +1021,8 @@ body.shell #songbar{background:var(--tool-strip)}
 #songbar #wvsw .tb{height:20px;min-height:20px;width:26px;padding:0;border:0;border-radius:0;box-shadow:none;background:var(--tool-cell);color:var(--grey-200);display:inline-flex;align-items:center;justify-content:center}
 #songbar #wvsw .tb:first-child{border-radius:var(--radius) 0 0 var(--radius)}#songbar #wvsw .tb:last-child{border-radius:0 var(--radius) var(--radius) 0}
 #songbar #wvsw .tb:hover{background:var(--tool-cell-hover);color:var(--grey-0)}#songbar #wvsw .tb.on,#songbar #wvsw .tb.on:hover{background:var(--btn-on);color:var(--ink)}
-#resview{position:absolute;left:0;right:0;bottom:0;z-index:5;overflow:auto;box-sizing:border-box;padding:var(--sp-2) var(--sp-3);background:var(--grey-850);color:var(--grey-200);font-size:var(--fs-body)}
-#resview[hidden]{display:none}
+#resview{position:absolute;inset:0;z-index:5;overflow:auto;box-sizing:border-box;padding:var(--sp-2) var(--sp-3);background:var(--grey-850);color:var(--grey-200);font-size:var(--fs-body)}
+#resview[hidden]{display:none}body.wvres #stemcol{visibility:hidden}
 #resview .wvh{display:flex;align-items:baseline;gap:var(--sp-2);margin-bottom:var(--sp-2)}#resview .wvh b{font-size:var(--fs-title);font-weight:400;color:var(--grey-150)}#resview .wvh span,#resview .wvnote{color:var(--grey-350)}
 #resview .wvr{display:grid;grid-template-columns:90px 110px 1fr;align-items:start;gap:var(--sp-2);padding:7px 0;border-top:1px solid var(--line-row)}
 #resview .n{color:var(--grey-150)}#resview .v{font-variant-numeric:tabular-nums}#resview .ok{color:var(--ring-done)}#resview .fx{color:var(--needs)}#resview .td{color:var(--grey-500)}
