@@ -64,7 +64,7 @@ function shellInit() {
   // the bottom: one bar, then the tab's panel (Learn shows the waveform instead)
   const tr = $('#track'), bp = document.createElement('section'); bp.id = 'bpanel'; bp.className = 'pane'; bp.setAttribute('aria-label', 'Panel');
   bp.innerHTML = '<div id="ubar" class="ubar"></div><div id="bbody"></div>'; tr.after(bp);
-  const st = document.createElement('span'); st.id = 'tstat'; S.tstatEl = st;
+  const st = document.createElement('span'); st.id = 'tstat'; st.setAttribute('aria-hidden', 'true'); S.tstatEl = st;
   // levels: one value each, shared with the song and the list preview
   for (const inp of tb.querySelectorAll('[data-shlv]')) { inp.value = S[inp.dataset.shlv]; inp.addEventListener('input', () => lvSet(inp.dataset.shlv, +inp.value)); }
   lvShow(); S.lvEls = [$('#lvvol'), $('#lvmet')];
@@ -196,7 +196,10 @@ function songBarShape() {
 }
 function placeStat() { const el = S.tstatEl; if (!el) return; const host = S.tab === 'learn' ? $('#songbar') : $('#ubar'); if (host && el.parentElement !== host) host.append(el); }
 function counts() { const c = statusCounts(); return { n: c.n, fin: c.finished, scanned: c.scanned, wait: c.waiting, now: c.running, prob: c.problems, ex: c.exported }; }
-function statHtml() {  // the song bar's right end, in every mode: songs set here, the learner's scores, Scores ▸
+// Andy 01:28 Dec 17 ("can we put them into the test panel somehow?"): songs set, the learner's scores and Scores ▸
+// moved from the song bar's right end into the Tests panel (tests.js); #tstat stays in the song bar as an empty spacer
+// so the transport stays centred
+function statHtml() {
   const L = typeof learnCounts === 'function' ? learnCounts() : { done: 0 }, pc = (i) => { const [r, o] = typeof pSure === 'function' ? pSure(i) : [0, 0]; return o ? Math.round(100 * r / o) : null; }, col = (p) => (p == null ? '' : p >= 80 ? 'ok' : 'need');
   const s = pc(0), p = pc(2);
   return `<span><b>${L.done}</b> set</span>${s != null ? `<span>Start <b class="${col(s)}">${s}%</b></span>` : ''}${p != null ? `<span>Parts <b class="${col(p)}">${p}%</b></span>` : ''}<button class="tb ${S.scores ? 'on' : ''}" data-sh="scores" title="What the app has learned: its scores over time, lessons and the songs you taught">Scores ▸</button>`;
@@ -206,7 +209,7 @@ function counts() { const c = statusCounts(); return { n: c.n, fin: c.finished, 
 function shellRender(force) {
   if (!$('#topbar')) return; if (S.scores && !S.lhist) S.scores = false;  // ‹ Learn in the scoreboard goes back to the waveform
   document.body.classList.toggle('scores', !!S.scores);
-  const sh = statHtml(); if (S.tstatEl.innerHTML !== sh) S.tstatEl.innerHTML = sh; placeStat();
+  placeStat();
   if (!S.scores && !S.song) { const em = $('#track > .empty'); if (em) { const dn = S.tab === 'learn' && learnAllDone(), h = dn ? `<div id="ldone">${doneHtml()}</div>` : 'Click a song to see its waveform.'; if (em.dataset.h !== h) { em.dataset.h = h; em.innerHTML = h; } } }
   if (S.tab === 'learn' && !S.scores) { const hn = $('#rlhint'); if ((!hn || hn.dataset.h === DONE_H) && typeof rlHint === 'function') rlHint(null); }
   rpRender(force);
@@ -315,7 +318,7 @@ async function panelClick(e) {
   const br = e.target.closest('.xbrow[data-brel]'); if (br && !e.target.closest('button')) { setLibSel(br.dataset.brel); openSong(br.dataset.brel); return shellRender(true); }
   const b = e.target.closest('[data-sh]'); if (b) return shAct(b.dataset.sh);
 }
-document.addEventListener('click', (e) => { const b = e.target.closest('#tstat [data-sh], #rlhint [data-sh], #ldone [data-sh]'); if (b) { e.stopPropagation(); shAct(b.dataset.sh); } }, true);
+document.addEventListener('click', (e) => { const b = e.target.closest('.tall [data-sh], #rlhint [data-sh], #ldone [data-sh]'); if (b) { e.stopPropagation(); shAct(b.dataset.sh); } }, true);
 async function shAct(k) {
   const run = S.job && S.job.running;
   if (k === 'play') { const rel = (S.pv && S.pv.rel) || S.ubarRel; if (rel) return pvPlay(rel, 'ful'); return; }
