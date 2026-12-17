@@ -44,7 +44,7 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
     ok('M2 Esc closes Scores and stays in Learn', await p.evaluate(() => !S.scores && S.tab === 'learn')); }
 
   const hl = await p.evaluate(() => hookList());
-  ok('A7 screen hooks run in their set order (draw: train, frame, rails)', JSON.stringify(hl.draw) === JSON.stringify(['after 10 train', 'after 30 shell', 'after 40 rails']), hl.draw);
+  ok('A7 screen hooks run in their set order (draw: train, frame, rails, tests)', JSON.stringify(hl.draw) === JSON.stringify(['after 10 train', 'after 30 shell', 'after 40 rails', 'after 50 tests']), hl.draw);
   const other = await p.evaluate(() => (S.lib || []).map((d) => d.rel).find((r) => r !== S.song));
   await p.click(`#tray .lrow[data-rel="${other}"] span:nth-of-type(4)`, { force: true }).catch(() => {}); await wait(800);
   ok('A8 Learn stays on its song when another row is clicked', (await st()).song === s.song);
@@ -272,8 +272,15 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
     if (T && T.n > T.done) {
       const lib = await p.evaluate(() => ({ rels: [...document.querySelectorAll('#tray .lrow[data-rel]')].map((r) => r.dataset.rel), heads: document.querySelectorAll('#tray .lrow.lgh').length }));
       ok('T3 on Tests the library lists the run\'s songs in run order, no To check / Ready to export headings', lib.heads === 0 && JSON.stringify(lib.rels) === JSON.stringify(T.rels), { lib, want: T.rels });
-      const tp = await p.evaluate(() => ({ tsongs: document.querySelectorAll('#rptop .tsong').length, steps: document.querySelectorAll('#rptop .scsong').length }));
-      ok('T8 the Tests panel lists no songs and shows the picked song\'s steps (This song)', tp.tsongs === 0 && tp.steps === 1, tp);
+      // Andy 16:59 Dec 17: the song's steps moved to the Results view over the waveform; the panel keeps the test results at its bottom
+      const tp = await p.evaluate(() => { const b = document.querySelector('#rptop .rpbody.tbot'), r = document.querySelector('#resview'), sw = document.querySelector('#wvsw');
+        return { tsongs: document.querySelectorAll('#rptop .tsong').length, steps: document.querySelectorAll('#rptop .scsong').length, bottom: !!b && Math.abs(b.lastElementChild.getBoundingClientRect().bottom - b.getBoundingClientRect().bottom) < 12,
+          sw: !!sw && getComputedStyle(sw).display !== 'none', res: !!r && !r.hidden && r.querySelectorAll('.wvr').length >= 2 }; });
+      ok('T8 Tests: no songs or steps in the panel, test results at its bottom, the song\'s scan results over the waveform with the switch', tp.tsongs === 0 && tp.steps === 0 && tp.bottom && tp.sw && tp.res, tp);
+      await p.click('#wvsw [data-wv=wave]'); await wait(300);
+      const wv = await p.evaluate(() => ({ res: !!document.querySelector('#resview:not([hidden])'), mem: localStorage.getItem('stemapp.wview') }));
+      ok('T9 the switch flips back to the waveform and remembers it', !wv.res && wv.mem === 'wave', wv);
+      await p.click('#wvsw [data-wv=res]'); await wait(300);
       await p.click('#rpgo'); await wait(2500); s = await st();
       ok('T4 the lightbulb on Tests opens the TOP song of the Tests list in Learn', s.tab === 'learn' && s.song === T.rels[0], s);
       { // Andy 20:44: moving the Groove rebuilds the grid in the background: saved, no reload, nothing left unsaved

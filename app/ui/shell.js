@@ -250,7 +250,10 @@ function rpRender(force) {
     go.setAttribute('aria-pressed', String(!!S.rpSetOpen)); go.title = S.rpSetOpen ? 'Back to the tray' : `Export settings (then ${lab.toLowerCase()})`; go.setAttribute('aria-label', 'Export settings'); }
   else { go.innerHTML = ICON.bulb; go.dataset.sh = learn ? 'learnoff' : 'learn'; go.disabled = false; go.setAttribute('aria-pressed', String(learn));
     go.title = learn ? 'Checking: click to stop (Esc)' : testRun() ? `Check: start ${testRun().name} (its songs first, one question at a time)` : S.panel === 'tests' && S.tests ? 'Check: make the next test run and start it' : 'Check: go through the songs Scan isn\'t sure of, one question at a time'; go.setAttribute('aria-label', learn ? 'Stop checking' : 'Check'); }
-  const top = $('#rptop'), body = learn || S.panel === 'tests' ? songScoreHtml() + (S.panel === 'tests' ? testsHtml() : '') : S.panel === 'home' ? homeHtml() : exportHtml();  // Andy 06:11 Dec 17: Tests shows the picked song's steps, as in Check
+  // Andy 16:59 Dec 17: on Tests the song's steps moved to the Results view over the waveform (tests.js wvRender); the panel
+  // keeps the test results, pinned to its bottom. While checking, the steps list stays on top as before.
+  const top = $('#rptop'), body = learn ? songScoreHtml() + (S.panel === 'tests' ? testsHtml() : '') : S.panel === 'tests' ? testsHtml() : S.panel === 'home' ? homeHtml() : exportHtml();
+  if (typeof wvRender === 'function') wvRender();
   if (!force && top.dataset.h === body) return; if (top.contains(document.activeElement) && document.activeElement.matches('input')) return;  // not while he types a setting
   top.dataset.h = body; top.innerHTML = body;
 }
@@ -455,7 +458,7 @@ async function rescanSongs(rels) { if (S.job && S.job.running) return toast('Pau
 // One row per Learn step, one box per guess: green = the app was right, orange = he fixed it (hover says what moved),
 // grey = still to check. Lane fixes count as soon as the section is finished (drafts included).
 function scoreTop() { const rel = S.song; const on = () => S.tab === 'learn' || S.panel === 'tests'; if (!rel || !on()) return; clearTimeout(S.scoreT);
-  S.scoreT = setTimeout(() => api('/api/song/score', { rel }).then((r) => { S.scoreT = null; S.songScore = r; if (S.song === rel && on()) rpRender(); }).catch(() => { S.scoreT = null; }), 250); }
+  S.scoreT = setTimeout(() => api('/api/song/score', { rel }).then((r) => { S.scoreT = null; S.songScore = r; if (S.song === rel && on()) { rpRender(); if (typeof wvRender === 'function') wvRender(true); } }).catch(() => { S.scoreT = null; }), 250); }
 function songScoreHtml() { const rel = S.song; if (!rel) return '<div class="scsong"><div class="trsub">Pick a song to see its score.</div></div>';
   const r = S.songScore && S.songScore.rel === rel ? S.songScore : null; if (!r && !S.scoreT) scoreTop();
   const nm = songTitle(rel.split('/').pop()).replace(/\s*\((ful|drm|ton|vox)\)$/, '').replace(/ - /, ' – ');  // same name as the song bar (UI audit Dec 17)

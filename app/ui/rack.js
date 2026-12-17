@@ -49,7 +49,7 @@ function rkRender() {
   const rack = rkCur(), parts = rkParts(), def = S.rkView === 'default';
   // Andy 16:43 Dec 17: no "Song rack" label and no ⋯ here: the song's save icon and name sit on the left of the joined
   // bar (shell.js sbIntoRack), the pad-layout choices moved to Preferences > Song rack
-  const head = `<div class="rkhd"><span id="rksong"></span></div>`;
+  const head = `<div class="rkhd"><span id="rksong"></span>${typeof wvSwitchHtml === 'function' ? wvSwitchHtml() : ''}</div>`;  // Waveform | Results at the pads header's right end (Andy 17:19 Dec 17)
   if (!rack) { const h = head + `<div class="rkempty">${S.song ? 'Loading…' : 'Open a song to build its rack'}</div>`; if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; } return; }
   const order = [12, 13, 14, 15, 8, 9, 10, 11, 4, 5, 6, 7, 0, 1, 2, 3];
   const pads = order.map((i) => {
@@ -57,11 +57,26 @@ function rkRender() {
     const title = rkTitle(slots, reps), col = RK_COL[rkType(reps.length ? reps[0].lb : slots[0] || '')] || '#9a9a9a';
     const cls = !slots.length ? 'off' : !n ? 'miss' : '', on = S.rkLit === i && S.playing ? ' lit' : '', key = RK_KEYS[i] ? RK_KEYS[i].toUpperCase() : '';
     const tip = !slots.length ? `Pad ${i + 1}: empty. Drag a part here from the part strip` : !n ? `${title}: not in this song (right-click to change)` : `${reps.map((r) => r.lb).join(', ')} · click to play/stop${key ? ` (hold ${key})` : ''} · right-click: change`;
-    return `<div class="rkpad ${cls}${on}" data-pad="${i}" title="${esc(tip)}" style="${n ? `background:${col}` : ''}">${n > 1 ? `<button class="rkcy" data-cy="${i}" title="Next repeat (${esc(reps[c].lb)} now)">${c + 1}/${n} ›</button>` : ''}<b>${esc(n ? (n > 1 ? reps[c].lb : title) : title)}</b></div>`;
+    const vs = n ? rkVsScan(reps) : null, vc = vs ? ` sc${vs.s}` : '', vt = vs ? ` · ${vs.tip}` : '';
+    return `<div class="rkpad ${cls}${on}${vc}" data-pad="${i}" title="${esc(tip + vt)}" style="${n ? `background:${col}` : ''}">${vs && vs.s === 'fix' ? `<small class="rkscan">Scan: ${esc(vs.scan)}</small>` : ''}${n > 1 ? `<button class="rkcy" data-cy="${i}" title="Next repeat (${esc(reps[c].lb)} now)">${c + 1}/${n} ›</button>` : ''}<b>${esc(n ? (n > 1 ? reps[c].lb : title) : title)}</b></div>`;
   }).join('');
   const h = head + `<div class="rkwrap"><div class="rkgrid">${pads}</div></div>`;
   if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; }
   rkFit(); if (typeof PUSH !== 'undefined') PUSH.leds();
+}
+// Andy 17:22 Dec 17 (card): on Results (Tests) the pads keep his parts, marked against Scan's guess at the same spot:
+// orange edge + "Scan: Chorus" where Scan guessed another part (or none), green edge where Scan was right.
+// Only for songs whose parts he set; fills aren't marked.
+function rkVsScan(reps) {
+  if (!document.body.classList.contains('wvres') || !S.info) return null; const m = S.info.mark || {}, g = ((m.app_guess || {}).parts || []).filter((p) => p.b != null);
+  if (!g.length || !(typeof wvMine === 'function' ? wvMine() : m.parts_by_andy)) return null;  // marks as soon as he changes a part (Andy 17:28)
+  let ok = 0, fix = null;
+  const mine = new Set(partsNow().filter((p) => m.parts_by_andy || p.by === 'andy').map((p) => p.b));  // before Set: only the parts he changed
+  for (const r of reps) { if (r.b == null || r.nm === 'Fills' || !mine.has(r.b)) continue;
+    const near = g.reduce((a, p) => (!a || Math.abs(p.b - r.b) < Math.abs(a.b - r.b) ? p : a), null), here = near && Math.abs(near.b - r.b) <= 0.25 ? near : null;
+    if (here && here.name === r.nm) ok++; else if (!fix) fix = { r, scan: here ? here.name : 'nothing here' }; }
+  if (fix) return { s: 'fix', scan: fix.scan, tip: `${fix.r.lb}: Scan guessed ${fix.scan}` };
+  return ok ? { s: 'ok', tip: 'Scan was right' } : null;
 }
 function rkFit() {  // exact squares, as big as the panel allows
   const w = $('#rpbot .rkwrap'), g = $('#rpbot .rkgrid'); if (!w || !g) return;

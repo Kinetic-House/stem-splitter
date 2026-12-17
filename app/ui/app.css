@@ -27,7 +27,7 @@
   /* warp-marker labels */
   --mark-drop:#111111;--mark-intro:#d2b48c;--mark-section:#efe3a0;
   /* Andy's later picks (Dec 15) that DESIGN.md doesn't list yet: closed padlock yellow, ring key green for finished */
-  --lock:var(--ring-done);--lock-hi:#8fd897;/* Set = done green (Andy 2026-12-17) */--ring-done:#5fbf6a;
+  --lock:#fcf15e;/* Set = yellow (Andy 17:36 Dec 17, from THE ABLETON COLOR PALETTE row 2; was done green) */--lock-hi:#f7f48d;--ring-done:#5fbf6a;
   /* names used in DESIGN.md */
   --accent:var(--needs);--danger:var(--bad);--row-hover:var(--grey-800);
   /* shape and type */
@@ -845,7 +845,7 @@ body.gridbusy #saveov{background:rgba(0,0,0,.88)}  /* Andy 20:50 Dec 16: black w
 .stg:hover{background:var(--grey-700)}.stg.on{color:var(--lock)}.stg.off{color:#6b6b6b}.stg.bad{color:var(--bad)}.stg.wait{cursor:default}
 /* the song bar's Set lock (Andy 22:08 Dec 16): yellow when set, grey open lock = click to set */
 .settag.lk{display:inline-grid;place-items:center;width:26px;padding:0;border-radius:var(--radius);background:transparent}
-.settag.lk.on{color:var(--lock)}.settag.lk.off{color:#6b6b6b;cursor:pointer}.settag.lk.off:hover{background:var(--grey-700);color:var(--grey-300)}
+.settag.lk.on{color:var(--lock)}.settag.lk.off{color:#6b6b6b;cursor:pointer}.settag.lk.off:hover{color:var(--grey-300)}.settag.lk,.settag.lk:hover{background:none;box-shadow:none}/* line icon, no box (Andy 17:36 Dec 17) */
 body.rails .settag.lk.off{cursor:default}
 /* Learn: the selected song's score, top right (Andy 21:44-21:51 Dec 16) */
 .scsong{padding:12px 14px 10px}
@@ -1016,3 +1016,21 @@ body.shell #songbar{background:var(--tool-strip)}
 /* Andy 16:46 Dec 17 (bar grill Q1): the bar counter is the bar's centre point (sbCentre in shell.js), so it keeps a
    fixed-width cell even when blank and the transport never shifts as the numbers change */
 #songbar #barctr,#songbar #barctr:empty{display:inline-block;min-width:calc(var(--sp-3) * 6);box-sizing:border-box;text-align:center}
+/* Waveform | Results switch and the song's scan results on Tests (Andy 16:52-16:59 Dec 17; DESIGN.md §19) */
+#wvsw{display:none;gap:1px;flex:0 0 auto}body.wvsw #wvsw{display:inline-flex}
+#wvsw .tb{height:20px;min-height:20px;width:26px;padding:0;border:0;border-radius:0;box-shadow:none;background:var(--tool-cell);color:var(--grey-200);display:inline-flex;align-items:center;justify-content:center}
+#wvsw .tb:first-child{border-radius:var(--radius) 0 0 var(--radius)}#wvsw .tb:last-child{border-radius:0 var(--radius) var(--radius) 0}
+#wvsw .tb:hover{background:var(--tool-cell-hover);color:var(--grey-0)}#wvsw .tb.on,#wvsw .tb.on:hover{background:var(--btn-on);color:var(--ink)}
+#resview{position:absolute;inset:0;z-index:5;overflow:auto;box-sizing:border-box;padding:var(--sp-2) var(--sp-3);background:var(--grey-850);color:var(--grey-200);font-size:var(--fs-body)}
+#resview[hidden]{display:none}body.wvres #stemcol{visibility:hidden}
+#resview .wvh{display:flex;align-items:baseline;gap:var(--sp-2);margin-bottom:var(--sp-2)}#resview .wvh b{font-size:var(--fs-title);font-weight:400;color:var(--grey-150)}#resview .wvh span,#resview .wvnote{color:var(--grey-350)}
+#resview .wvr{display:grid;grid-template-columns:90px 110px 1fr;align-items:start;gap:var(--sp-2);padding:7px 0;border-top:1px solid var(--line-row)}
+#resview .n{color:var(--grey-150)}#resview .v{font-variant-numeric:tabular-nums}#resview .ok{color:var(--ring-done)}#resview .fx{color:var(--needs)}#resview .td{color:var(--grey-500)}
+#resview .c{display:flex;flex-wrap:wrap;gap:var(--sp-1)}#resview .c i{font-style:normal;padding:2px 6px;border-radius:var(--radius);background:var(--tool-cell);white-space:nowrap;color:var(--grey-200)}
+#resview .c i.ok{box-shadow:inset 2px 0 var(--ring-done)}#resview .c i.fix{box-shadow:inset 2px 0 var(--needs)}#resview .c i.todo{color:var(--grey-350)}
+#resview .wvk{margin-top:var(--sp-2);display:flex;gap:var(--sp-3);color:var(--grey-350)}#resview .wvk i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:var(--sp-1);vertical-align:-1px;background:var(--grey-500)}#resview .wvk i.ok{background:var(--ring-done)}#resview .wvk i.fix{background:var(--needs)}
+/* Tests panel: the test results sit at the panel's bottom (Andy 16:59 Dec 17) */
+#rptop .rpbody.tbot{display:flex;flex-direction:column}#rptop .rpbody.tbot>:first-child{margin-top:auto}#rptop .rpbody.tbot>.trun.cur{flex:0 0 auto}
+/* Results: pads marked against Scan's guess (Andy 17:22 Dec 17) */
+#rpbot .rkpad.scfix{box-shadow:inset 0 0 0 2px var(--needs)}#rpbot .rkpad.scok{box-shadow:inset 0 0 0 2px var(--ring-done)}
+#rpbot .rkpad{position:relative}#rpbot .rkpad .rkscan{position:absolute;left:8px;right:6px;top:7px;font-size:var(--fs-label);line-height:1.2;color:var(--part-ink);opacity:.75;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

@@ -15,7 +15,7 @@ const IC = {
   exp: '<path d="M12 3v12" /><path d="m7 8 5-5 5 5" /><path d="M4 15v5h16v-5" />',  // square up-arrow (Andy 05:55)
   eye: '<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z" /><circle cx="12" cy="12" r="2.5" />',
   clock: '<circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />',
-  save: '<path d="M4 4h13l3 3v13H4z" /><path d="M8 4v5h8V4M7 20v-6h10v6" />',  // floppy: Set (Andy 05:56, replaces the padlock)
+  save: '<path d="M12 4v11" /><path d="m7 10 5 5 5-5" /><path d="M5 20h14" />',  // Set: a line icon, no box (Andy 17:36 Dec 17; was a floppy): arrow down onto a line, grey = not set, yellow = set
   alert: '<circle cx="12" cy="12" r="9" /><path d="M12 7.5v5.5M12 16v.5" />',
   ful: '<path d="M3 5h18v14H3z" /><path d="M7 10v4M9.5 8v8M12 11v2M14.5 7v10M17 10v4" />',  // audio clip
   drm: '<ellipse cx="12" cy="8" rx="8" ry="3" /><path d="M4 8v8M20 8v8" /><path d="M4 16a8 3 0 0 0 16 0" />',  // snare drum
@@ -49,6 +49,8 @@ const IC = {
   scissors: '<circle cx="6" cy="6" r="2.5" /><circle cx="6" cy="18" r="2.5" /><path d="M8 7.5 20 18M8 16.5 20 6" />',
   undo: '<path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />',
   plus: '<path d="M5 12h14M12 5v14" />',
+  list: '<path d="M4 6h2M9 6h11M4 12h2M9 12h11M4 18h2M9 18h11" />',  // scan results: Live-style list rows, one per step (Andy 17:36 Dec 17)
+  wave: '<path d="M3 12h1M7 9v6M10 5v14M13 8v8M16 10v4M19 7v10M21 12h0" />',  // waveform view: Live's clip waveform, open bars, no box (Andy 17:36 Dec 17)
 };
 IC.lock = IC.save; IC.unlock = IC.save;  // the old padlock names still work: Set is the floppy now
 const IC_FILL = new Set(['play', 'stop', 'record']);
