@@ -2,194 +2,227 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stem app design kit</title>
-<!-- The kit reads the app's own style file, so it always shows what the app uses. Open this file in a browser from the repo
-     (docs/kit.html). Rules: docs/DESIGN.md. Every colour, size and corner here is a token from the :root block of app.css. -->
+<!-- The kit reads the app's own style file, so it always shows what the app uses. Open docs/kit.html in a browser from the repo.
+     Rules: docs/DESIGN.md. Every colour, size and corner here is a token from the :root block of app/ui/app.css. -->
 <link rel="stylesheet" href="../app/ui/app.css">
 <style>
-  html,body{height:auto;overflow:auto}
-  body{padding:var(--panel-gap)}
-  .kit{display:flex;flex-direction:column;gap:var(--panel-gap);max-width:1180px;margin:0 auto}
-  .ksec{background:var(--panel);border-radius:var(--radius-panel);padding:var(--sp-3) var(--sp-3) 16px}
-  .ksec>h2{margin:0 0 var(--sp-1);font-size:var(--fs-title);color:var(--grey-0)}
-  .ksec>p{margin:0 0 var(--sp-3);color:var(--text-quiet);max-width:760px}
-  .krow{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:center;margin-bottom:var(--sp-3)}
-  .kgrp{margin-bottom:var(--sp-3)}
-  .kgrp>.cap{display:block;margin-bottom:var(--sp-1)}
-  .sw{width:132px;border-radius:var(--radius);overflow:hidden;border:1px solid var(--line-box);background:var(--grey-900)}
-  .sw i{display:block;height:40px}
-  .sw div{padding:var(--sp-1) 6px;font-size:var(--fs-label);line-height:1.3}
-  .sw b{display:block;font-weight:600;color:var(--text);word-break:break-all}
-  .sw span{color:var(--text-quiet)}
-  .note{color:var(--text-quiet);font-size:var(--fs-label);text-transform:uppercase;letter-spacing:.06em}
-  .lab{min-width:120px}
-  .demo-frame{display:grid;grid-template-columns:2fr 1fr;grid-template-rows:28px 90px 110px;gap:var(--panel-gap);background:var(--gap);padding:var(--panel-gap);border-radius:var(--radius-panel);width:520px}
-  .demo-frame>div{background:var(--grey-850);border-radius:var(--radius-panel);padding:6px 8px;color:var(--text-quiet);font-size:var(--fs-label);text-transform:uppercase;letter-spacing:.06em}
-  .demo-frame>.top{background:var(--grey-800)}
-  .line{width:220px;height:28px;display:flex;align-items:center;justify-content:center;color:var(--text-quiet);background:var(--grey-850)}
-  .part{height:22px;min-width:110px;padding:0 8px;display:flex;align-items:center;border-radius:var(--radius);color:var(--ink);font-weight:600}
-  .pad{width:84px;height:84px;position:relative;font-weight:600;color:var(--ink)}
-  .sp{background:var(--needs);height:16px;border-radius:1px}
-  .rad{width:64px;height:40px;background:var(--grey-650);display:flex;align-items:center;justify-content:center;font-size:var(--fs-label);color:var(--text)}
-  .stat{display:flex;align-items:center;gap:6px;min-width:170px}
-  .stat i{width:10px;height:10px;border-radius:50%;display:inline-block}
-  .songrows{width:640px;background:var(--panel);border-radius:var(--radius-panel);overflow:hidden}
-  .songrows .lrow{--cols:28px 1fr 60px 60px}
+  html,body{height:auto;overflow:auto;background:var(--gap)}
+  .k{display:grid;grid-template-columns:200px minmax(0,1fr);gap:var(--panel-gap);padding:var(--panel-gap);min-height:100vh}
+  .knav{position:sticky;top:var(--panel-gap);align-self:start;background:var(--grey-850);border-radius:var(--radius-panel);padding:var(--sp-3) 0}
+  .knav b{display:block;padding:0 var(--sp-3) var(--sp-3);font-size:var(--fs-title);color:var(--grey-0)}
+  .knav a{display:block;padding:6px var(--sp-3);color:var(--text-quiet);text-decoration:none;border-left:2px solid transparent}
+  .knav a:hover{color:var(--grey-0);background:var(--grey-800)}
+  .knav a.on{color:var(--grey-0);border-left-color:var(--grey-0);background:var(--grey-800)}
+  .knav small{display:block;padding:var(--sp-3) var(--sp-3) 0;color:var(--text-faint);font-size:var(--fs-label);line-height:1.5}
+  .kmain{display:flex;flex-direction:column;gap:var(--panel-gap);min-width:0}
+  .ks{background:var(--panel);border-radius:var(--radius-panel);display:grid;grid-template-columns:220px minmax(0,1fr);scroll-margin-top:var(--panel-gap)}
+  .ks>.kh{padding:16px var(--sp-3);border-right:1px solid var(--line-panel)}
+  .ks>.kh h2{margin:0 0 6px;font-size:var(--fs-title);font-weight:600;color:var(--grey-0)}
+  .ks>.kh p{margin:0;color:var(--text-quiet);line-height:1.5}
+  .ks>.body{padding:16px var(--sp-3);min-width:0}
+  .hero{background:var(--panel);border-radius:var(--radius-panel);overflow:hidden}
+  .hero .ht{display:flex;align-items:baseline;gap:var(--sp-3);padding:16px var(--sp-3) var(--sp-3);flex-wrap:wrap}
+  .hero h1{margin:0;font-size:22px;font-weight:600;color:var(--grey-0);max-width:none}
+  .hero .ht span{color:var(--text-quiet)}
+  .hero img{display:block;width:100%;border-top:1px solid var(--line-panel)}
+  .rules{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line-panel)}
+  .rules div{padding:var(--sp-3);border-right:1px solid var(--line-panel)}.rules div:last-child{border-right:0}
+  .rules b{display:block;color:var(--grey-0);margin-bottom:4px}.rules span{color:var(--text-quiet);line-height:1.5}
+  .cap{display:block;margin:0 0 var(--sp-2)}
+  .grp+.grp{margin-top:16px;padding-top:var(--sp-3);border-top:1px solid var(--line-row)}
+  .sws{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:2px var(--sp-3)}
+  .sw{display:flex;align-items:center;gap:var(--sp-2);padding:4px 0;min-width:0}
+  .sw i{flex:none;width:28px;height:28px;border-radius:var(--radius);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+  .sw div{min-width:0;line-height:1.3}
+  .sw b{display:block;font-weight:500;color:var(--text);font-size:var(--fs-body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sw span{font-size:var(--fs-label);color:var(--text-faint);font-family:ui-monospace,Menlo,monospace}
+  .ramp{display:flex;height:40px;border-radius:var(--radius);overflow:hidden;margin-bottom:var(--sp-2)}
+  .ramp i{flex:1}
+  .spec{width:100%;border-collapse:collapse}
+  .spec td,.spec th{padding:10px 0;border-top:1px solid var(--line-row);vertical-align:middle;text-align:left}
+  .spec tr:first-child td,.spec tr:first-child th{border-top:0}
+  .spec th{width:140px;font-weight:400;color:var(--text-faint);font-size:var(--fs-label);text-transform:uppercase;letter-spacing:.06em}
+  .spec td.m{width:120px;color:var(--text-faint);font-family:ui-monospace,Menlo,monospace;font-size:var(--fs-label);text-align:right}
+  .mx{display:grid;grid-template-columns:140px repeat(3,minmax(0,1fr));align-items:center}
+  .mx>*{padding:10px 0;border-top:1px solid var(--line-row)}
+  .mx>.h{border-top:0;padding-top:0;color:var(--text-faint);font-size:var(--fs-label);text-transform:uppercase;letter-spacing:.06em}
+  .mx>.n{color:var(--text-faint);font-size:var(--fs-label);text-transform:uppercase;letter-spacing:.06em}
+  .tb.hov{background:var(--btn-hover)}
+  .frame{display:grid;grid-template-columns:2fr 1fr;grid-template-rows:26px 80px 100px;gap:var(--panel-gap);background:var(--gap);padding:var(--panel-gap);border-radius:var(--radius-panel);max-width:520px}
+  .frame div{background:var(--grey-850);border-radius:var(--radius-panel);padding:6px 8px;color:var(--text-faint);font-size:var(--fs-label);text-transform:uppercase;letter-spacing:.06em}
+  .frame .t{background:var(--grey-800)}
+  .lines{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:var(--sp-3)}
+  .ln{height:44px;display:flex;align-items:center;justify-content:center;color:var(--text-quiet);background:var(--grey-850);border-radius:var(--radius)}
+  .lnc{margin-top:6px;color:var(--text-faint);font-size:var(--fs-label)}
+  .rows{border-radius:var(--radius-panel);overflow:hidden;background:var(--panel);box-shadow:0 0 0 1px var(--line-panel);max-width:640px}
+  .rows .lrow{--cols:28px minmax(0,1fr) 56px 56px}
+  .chips{display:flex;flex-wrap:wrap;gap:var(--sp-1)}
+  .part{height:22px;padding:0 10px;display:inline-flex;align-items:center;border-radius:var(--radius);color:var(--ink);font-weight:600}
+  .pads{display:grid;grid-template-columns:repeat(6,72px);gap:var(--sp-2)}
+  .pd{position:relative;width:72px;height:72px;border-radius:var(--radius)}
+  .pd b{position:absolute;left:7px;bottom:6px;color:var(--ink);font-weight:600}
+  .pdc{color:var(--text-faint);font-size:var(--fs-label);margin-top:6px;text-align:center}
+  .st{display:flex;flex-wrap:wrap;gap:var(--sp-3) 24px}
+  .st span{display:inline-flex;align-items:center;gap:var(--sp-2)}
+  .st i{width:8px;height:8px;border-radius:50%}
+  .bars{display:flex;align-items:flex-end;gap:24px}
+  .bars div{text-align:center;color:var(--text-faint);font-size:var(--fs-label)}
+  .bars i{display:block;height:24px;background:var(--needs);margin:0 auto 6px;border-radius:1px}
+  .rd{width:72px;height:44px;background:var(--grey-650);display:flex;align-items:center;justify-content:center;color:var(--text);font-size:var(--fs-label)}
+  @media (max-width:900px){.k{grid-template-columns:1fr}.knav{display:none}.ks{grid-template-columns:1fr}.ks>.kh{border-right:0;border-bottom:1px solid var(--line-panel)}.rules{grid-template-columns:1fr}.rules div{border-right:0;border-bottom:1px solid var(--line-panel)}}
 </style>
 </head>
 <body>
-<div class="kit">
+<div class="k">
+<nav class="knav" id="nav">
+  <b>Design kit</b>
+  <a href="#overview">Overview</a><a href="#colour">Colour</a><a href="#type">Type</a><a href="#buttons">Buttons</a><a href="#panels">Panels</a>
+  <a href="#lines">Lines</a><a href="#rows">Song rows</a><a href="#parts">Parts and stems</a><a href="#pads">Pads</a><a href="#status">Status</a><a href="#space">Space and corners</a>
+  <small>Drawn with app/ui/app.css. Rules in docs/DESIGN.md.</small>
+</nav>
+<main class="kmain">
 
-<section class="ksec">
-  <h2>Stem app design kit</h2>
-  <p>Every piece the app is built from, drawn with the app's own style file. Colour only means something: stems, part types, and orange for "this needs you". Everything else is grey or white, like Live 12. Rules and reasons: DESIGN.md.</p>
-</section>
-
-<section class="ksec">
-  <h2>Colours</h2>
-  <p>Read live from the top of app.css. Change a colour there and it changes here, on the page, on the waveform and on the Push.</p>
-  <div id="colours"></div>
-</section>
-
-<section class="ksec">
-  <h2>Text</h2>
-  <p>Three sizes only. The 72 countdown is the one exception.</p>
-  <div class="krow"><span class="lab note">10 label</span><span class="cap">Song · Artist</span></div>
-  <div class="krow"><span class="lab note">12 everyday</span><span style="font-size:var(--fs-body)">Getting Older · Billie Eilish</span></div>
-  <div class="krow"><span class="lab note">14 song title</span><span style="font-size:var(--fs-title);font-weight:600;color:var(--grey-0)">Alina Baraz – Electric Khalid</span></div>
-  <div class="krow"><span class="lab note">quiet</span><span style="color:var(--text-quiet)">No test runs yet.</span><span class="lab note" style="margin-left:24px">numbers</span><span style="font-variant-numeric:tabular-nums">100 · 118 · 92</span></div>
-</section>
-
-<section class="ksec">
-  <h2>Buttons</h2>
-  <p>Grey every day, light grey when on, solid orange for the one next step, orange outline for "N ready". No green buttons.</p>
-  <div class="krow">
-    <button class="tb">Scores ▸</button>
-    <button class="tb on">This song</button>
-    <button class="tb primary">Next ↵</button>
-    <button class="tb amber">Fix similar · 3 ready</button>
-    <button class="tb" disabled>Disabled</button>
-    <button class="tb primary" disabled>Next ↵</button>
-    <select class="sel"><option>100 · Straight</option></select>
-  </div>
-  <div class="krow">
-    <span class="settag on">✓ Set</span>
-    <span class="key" style="background:var(--grey-700);border-radius:var(--radius);padding:0 5px">A#m</span>
-    <span class="flag">? needs you</span>
+<section class="hero" id="overview">
+  <div class="ht"><h1>Stem app design kit</h1><span>A dark, dense studio tool that sits next to Ableton Live 12.</span></div>
+  <img src="design-img/live12-app.jpg" alt="The app in Learn: library, song view, Tests panel and Song rack">
+  <div class="rules">
+    <div><b>Colour means something</b><span>Only stems, part types and orange for "needs you". Everything else is grey or white.</span></div>
+    <div><b>Live 12 calm</b><span>Lighter greys, floating panels, 30 tall rows. Nothing competes with the waveform.</span></div>
+    <div><b>One source</b><span>Every value is a token in app.css. The page, the waveform and the Push all read it.</span></div>
   </div>
 </section>
 
-<section class="ksec">
-  <h2>Panels</h2>
-  <p>Each area is its own rounded panel on a darker page, 4 apart, like Live 12.</p>
-  <div class="demo-frame"><div class="top">Top bar</div><div class="top">Home · Tests · Export</div><div>Library</div><div>Home panel</div><div>Song view</div><div>Song rack</div></div>
+<section class="ks" id="colour">
+  <div class="kh"><h2>Colour</h2><p>Read live from app.css. Change a token there and it changes everywhere.</p></div>
+  <div class="body" id="colours"></div>
 </section>
 
-<section class="ksec">
-  <h2>Lines</h2>
-  <p>Five kinds, one job each.</p>
-  <div class="krow">
-    <div class="line" style="border:1px solid var(--line-panel)">Divider, panel</div>
-    <div class="line" style="border-bottom:1px solid var(--line-row)">Divider, row</div>
-    <div class="line" style="border:1px solid var(--line-box);border-radius:var(--radius)">Box edge</div>
-  </div>
-  <div class="krow">
-    <div class="line" style="border:2px solid var(--grey-0);border-radius:var(--radius)">Picked</div>
-    <div class="line" style="border:1px solid var(--needs);border-radius:var(--radius)">Needs you</div>
-    <div class="line" style="border:1px dashed var(--line-guess);border-radius:var(--radius)">Empty / guess / drop here</div>
-  </div>
-  <div class="krow"><div class="line" style="border:1px solid var(--line-box);border-radius:var(--radius-panel);box-shadow:var(--shadow-pop);background:var(--grey-900)">Pop-up: edge + one shadow</div></div>
+<section class="ks" id="type">
+  <div class="kh"><h2>Type</h2><p>Mac system font. Three sizes. The 72 countdown is the one exception.</p></div>
+  <div class="body"><table class="spec">
+    <tr><th>Song title</th><td style="font-size:var(--fs-title);font-weight:600;color:var(--grey-0)">Alina Baraz – Electric Khalid</td><td class="m">14 · 600</td></tr>
+    <tr><th>Everyday</th><td>Getting Older · Billie Eilish</td><td class="m">12 · 400</td></tr>
+    <tr><th>Quiet</th><td style="color:var(--text-quiet)">No test runs yet.</td><td class="m">12 · quiet</td></tr>
+    <tr><th>Label</th><td><span class="cap" style="margin:0">Song · Artist</span></td><td class="m">10 · caps</td></tr>
+    <tr><th>Numbers</th><td style="font-variant-numeric:tabular-nums">100 · 118 · 92 · 1.1.1</td><td class="m">tabular</td></tr>
+  </table></div>
 </section>
 
-<section class="ksec">
-  <h2>Song rows</h2>
-  <p>30 tall. The open song is a lighter row, with no white bar.</p>
-  <div class="songrows">
+<section class="ks" id="buttons">
+  <div class="kh"><h2>Buttons</h2><p>Grey every day, light grey when on, solid orange for the one next step, orange outline for "N ready". Hover is never orange.</p></div>
+  <div class="body"><div class="mx">
+    <span class="h"></span><span class="h">Rest</span><span class="h">Hover</span><span class="h">Disabled</span>
+    <span class="n">Everyday</span><span><button class="tb">Scores ▸</button></span><span><button class="tb hov">Scores ▸</button></span><span><button class="tb" disabled>Scores ▸</button></span>
+    <span class="n">On</span><span><button class="tb on">This song</button></span><span><button class="tb on">This song</button></span><span><button class="tb on" disabled>This song</button></span>
+    <span class="n">Next step</span><span><button class="tb primary">Next ↵</button></span><span><button class="tb primary">Next ↵</button></span><span><button class="tb primary" disabled>Next ↵</button></span>
+    <span class="n">Ready</span><span><button class="tb amber">Fix similar · 3</button></span><span><button class="tb amber">Fix similar · 3</button></span><span><button class="tb amber" disabled>Fix similar · 3</button></span>
+    <span class="n">Field</span><span><select class="sel"><option>100 · Straight</option></select></span><span></span><span></span>
+    <span class="n">Tags</span><span class="chips"><span class="settag on">✓ Set</span><span class="key" style="background:var(--grey-700);border-radius:var(--radius);padding:0 5px">A#m</span></span><span></span><span></span>
+  </div></div>
+</section>
+
+<section class="ks" id="panels">
+  <div class="kh"><h2>Panels</h2><p>Each area is its own rounded panel, 4 apart on a darker page, like Live 12.</p></div>
+  <div class="body"><div class="frame"><div class="t">Top bar</div><div class="t">Home · Tests · Export</div><div>Library</div><div>Home panel</div><div>Song view</div><div>Song rack</div></div></div>
+</section>
+
+<section class="ks" id="lines">
+  <div class="kh"><h2>Lines</h2><p>Five kinds, one job each. Dashes are always 3 on, 3 off.</p></div>
+  <div class="body"><div class="lines">
+    <div><div class="ln" style="box-shadow:inset 0 0 0 1px var(--line-panel)">Panel</div><div class="lnc">Divider between panels and bars</div></div>
+    <div><div class="ln" style="border-radius:0;border-bottom:1px solid var(--line-row)">Row</div><div class="lnc">Faint line between list rows</div></div>
+    <div><div class="ln" style="box-shadow:inset 0 0 0 1px var(--line-box)">Box edge</div><div class="lnc">Buttons, fields, menus</div></div>
+    <div><div class="ln" style="box-shadow:inset 0 0 0 2px var(--grey-0)">Picked</div><div class="lnc">Picked part, pad or marker</div></div>
+    <div><div class="ln" style="box-shadow:inset 0 0 0 1px var(--needs)">Needs you</div><div class="lnc">Orange, 1 (Learn bubble 2)</div></div>
+    <div><div class="ln" style="border:1px dashed var(--line-guess)">Empty / guess</div><div class="lnc">Empty slots, drop zones, guesses</div></div>
+    <div><div class="ln" style="box-shadow:inset 0 0 0 1px var(--line-box),var(--shadow-pop);background:var(--grey-900)">Pop-up</div><div class="lnc">Box edge plus one soft shadow</div></div>
+  </div></div>
+</section>
+
+<section class="ks" id="rows">
+  <div class="kh"><h2>Song rows</h2><p>30 tall. The open song is a lighter row with no white bar.</p></div>
+  <div class="body"><div class="rows">
     <div class="lrow lhead"><span></span><span>Song · Artist</span><span>BPM</span><span>Key</span></div>
     <div class="lrow"><span>▶</span><span><b>Night and Morning</b> · Alina Baraz</span><span class="bpm">100</span><span><span class="key">A#m</span></span></div>
     <div class="lrow cur"><span>▶</span><span><b>Electric Khalid</b> · Alina Baraz</span><span class="bpm">100</span><span><span class="key">A#m</span></span></div>
     <div class="lrow"><span>▶</span><span><b>Getting Older</b> · Billie Eilish</span><span class="bpm">100</span><span><span class="key">G</span></span></div>
+  </div></div>
+</section>
+
+<section class="ks" id="parts">
+  <div class="kh"><h2>Parts and stems</h2><p>Part blocks read with black text. Loops wear their part's colour; fills the colour of the part they lead into.</p></div>
+  <div class="body">
+    <div class="grp"><span class="cap">Parts</span><div class="chips" id="partchips"></div></div>
+    <div class="grp"><span class="cap">Loops, fills, empty</span><div class="chips"><span class="part" style="background:var(--part-chorus)">Chorus 1 loop</span><span class="part" style="background:var(--part-verse)">Fill → Verse 2</span><span class="part" style="background:transparent;border:1px dashed var(--line-guess);color:var(--text-quiet);font-weight:400">Empty part</span></div></div>
+    <div class="grp"><span class="cap">Stems</span><div class="chips" id="stemchips"></div></div>
   </div>
 </section>
 
-<section class="ksec">
-  <h2>Parts, loops and fills</h2>
-  <p>Part colours, all read with black text. Loops wear their part's colour, fills the colour of the part they lead into.</p>
-  <div class="krow" id="parts"></div>
-  <div class="krow"><span class="part" style="background:var(--part-chorus)">Chorus 1 loop</span><span class="part" style="background:var(--part-verse)">Fill → Verse 2</span><span class="part" style="background:transparent;border:1px dashed var(--line-guess);color:var(--text-quiet)">Empty part</span></div>
+<section class="ks" id="pads">
+  <div class="kh"><h2>Pads</h2><p>Song rack and Push 2: part colour when set, white outline when picked, dashed when empty, faint when unused.</p></div>
+  <div class="body"><div class="pads">
+    <div><div class="pd" style="background:var(--part-intro)"><b>Intro</b></div><div class="pdc">set</div></div>
+    <div><div class="pd" style="background:var(--part-verse);box-shadow:0 0 0 2px var(--grey-0)"><b>Verse</b></div><div class="pdc">picked</div></div>
+    <div><div class="pd" style="background:var(--part-pre)"><b>Pre</b></div><div class="pdc">set</div></div>
+    <div><div class="pd" style="background:var(--part-chorus)"><b>Chorus</b></div><div class="pdc">set</div></div>
+    <div><div class="pd" style="border:1px dashed var(--line-guess)"><b style="color:var(--text-quiet);font-weight:400">Bridge</b></div><div class="pdc">empty</div></div>
+    <div><div class="pd" style="background:var(--grey-750)"></div><div class="pdc">unused</div></div>
+  </div></div>
 </section>
 
-<section class="ksec">
-  <h2>Stems</h2>
-  <p>The only other colours on the page: ful, drm, ton, vox.</p>
-  <div class="krow" id="stems"></div>
+<section class="ks" id="status">
+  <div class="kh"><h2>Status</h2><p>Small dots, not colour fills. Only "needs you" and "failed" carry colour.</p></div>
+  <div class="body"><div class="st">
+    <span><i style="background:var(--done)"></i>Done</span><span><i style="background:var(--text-quiet)"></i>Running</span>
+    <span style="color:var(--needs)"><i style="background:var(--needs)"></i>Needs you</span><span style="color:var(--bad)"><i style="background:var(--bad)"></i>Failed</span>
+    <span style="color:var(--text-faint)"><i style="background:var(--text-faint)"></i>Not started</span>
+  </div></div>
 </section>
 
-<section class="ksec">
-  <h2>Pads</h2>
-  <p>Song rack and Push pads: filled in the part colour when set, dashed when empty, white outline when picked.</p>
-  <div class="krow">
-    <div class="rkpad pad" style="background:var(--part-intro)"><b style="position:absolute;left:8px;bottom:6px">Intro</b></div>
-    <div class="rkpad pad" style="background:var(--part-verse);border-color:var(--grey-0)"><b style="position:absolute;left:8px;bottom:6px">Verse</b></div>
-    <div class="rkpad pad" style="background:var(--part-pre)"><b style="position:absolute;left:8px;bottom:6px">Pre</b></div>
-    <div class="rkpad pad" style="background:var(--part-chorus)"><b style="position:absolute;left:8px;bottom:6px">Chorus</b></div>
-    <div class="rkpad off pad" style="color:var(--text-quiet);border:1px dashed var(--line-guess);background:transparent"><b style="position:absolute;left:8px;bottom:6px;color:var(--text-quiet)">Bridge</b></div>
-    <div class="rkpad pad" style="color:var(--text-quiet)"></div>
-  </div>
+<section class="ks" id="space">
+  <div class="kh"><h2>Space and corners</h2><p>Gaps 4, 8, 12. Corners 3 on controls, 5 on panels and pop-ups.</p></div>
+  <div class="body"><div class="bars">
+    <div><i style="width:var(--sp-1)"></i>4</div><div><i style="width:var(--sp-2)"></i>8</div><div><i style="width:var(--sp-3)"></i>12</div><div><i style="width:var(--panel-gap);background:var(--grey-0)"></i>panel gap</div>
+    <div style="width:16px"></div>
+    <div><div class="rd" style="border-radius:var(--radius)">3</div></div><div><div class="rd" style="border-radius:var(--radius-panel)">5</div></div><div><div class="rd" style="border-radius:12px">pill</div></div>
+  </div></div>
 </section>
 
-<section class="ksec">
-  <h2>Status</h2>
-  <div class="krow">
-    <span class="stat"><i style="background:var(--done)"></i>done</span>
-    <span class="stat"><i style="background:var(--text-quiet)"></i>running</span>
-    <span class="stat"><i style="background:var(--needs)"></i><span style="color:var(--needs)">needs you</span></span>
-    <span class="stat"><i style="background:var(--bad)"></i><span style="color:var(--bad)">failed / damaged</span></span>
-    <span class="stat"><i style="background:var(--text-faint)"></i>not started</span>
-  </div>
-</section>
-
-<section class="ksec">
-  <h2>Spacing and corners</h2>
-  <p>Gaps 4, 8, 12 (2 inside tight icon groups, 16 between big blocks). Corners 3 on controls, 5 on panels and pop-ups.</p>
-  <div class="krow" style="align-items:flex-end">
-    <div><div class="sp" style="width:var(--sp-1)"></div><span class="note">4</span></div>
-    <div><div class="sp" style="width:var(--sp-2)"></div><span class="note">8</span></div>
-    <div><div class="sp" style="width:var(--sp-3)"></div><span class="note">12</span></div>
-    <div style="width:32px"></div>
-    <div class="rad" style="border-radius:var(--radius)">3</div>
-    <div class="rad" style="border-radius:var(--radius-panel)">5</div>
-    <div class="rad" style="border-radius:12px">pill</div>
-  </div>
-</section>
-
+</main>
 </div>
 <script>
-// Colour swatches: every colour token in the app's :root block, grouped by name.
-(() => {
+{
+  // Colour tokens: every colour in the app's :root block, grouped. From a file:// page the rules may be hidden; the computed style still lists them.
   const css = [...document.styleSheets].flatMap((s) => { try { return [...s.cssRules]; } catch (e) { return []; } });
   const root = css.find((r) => r.selectorText === ':root'), cs = getComputedStyle(document.documentElement);
-  // From a file:// page the browser may hide the style rules; the computed style still lists every token.
   const names = root ? [...root.style].filter((n) => n.startsWith('--')) : [...cs].filter((n) => n.startsWith('--'));
   const val = (n) => (root && root.style.getPropertyValue(n).trim()) || cs.getPropertyValue(n).trim();
+  const hex = (n) => cs.getPropertyValue(n).trim();
   const isColour = (v) => /^(#|rgb|hsl|color-mix)/.test(v);
-  const groups = [['Greys', /^--grey-/], ['Roles', /^--(window|panel|row|btn|text|ink|done|accent|danger|row-)/], ['Lines', /^--(line-|gap)/],
-    ['Needs you and errors', /^--(needs|bad)/], ['Stems', /^--(ful|drm|ton|vox|fill-label)/], ['Part types', /^--part-/], ['Warp markers', /^--mark-/], ['Other', /./]];
   const order = ['intro', 'verse', 'pre', 'chorus', 'post', 'bridge', 'instrumental', 'break'];
   const rank = (n) => { const g = n.match(/^--grey-(\d+)$/); if (g) return -+g[1]; const p = order.indexOf(n.replace('--part-', '')); return p >= 0 ? p : 0; };
   names.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
-  const used = new Set(), out = document.getElementById('colours');
+  const groups = [['Stems', /^--(ful|drm|ton|vox|fill-label)/], ['Part types', /^--part-/], ['Needs you and errors', /^--(needs|bad|accent|danger)/],
+    ['Roles', /^--(window|panel|row|btn|text|ink|done)/], ['Lines', /^--(line-|gap)/], ['Warp markers', /^--mark-/], ['Other', /^--(?!grey-)/]];
+  const greys = names.filter((n) => /^--grey-/.test(n));
+  let html = `<div class="grp"><span class="cap">Grey ramp</span><div class="ramp">${greys.map((n) => `<i style="background:var(${n})" title="${n} ${hex(n)}"></i>`).join('')}</div>`
+    + `<div class="sws">${greys.map((n) => `<div class="sw"><i style="background:var(${n})"></i><div><b>${n.slice(2)}</b><span>${hex(n)}</span></div></div>`).join('')}</div></div>`;
+  const used = new Set(greys);
   for (const [title, re] of groups) {
-    const list = names.filter((n) => !used.has(n) && re.test(n) && isColour(cs.getPropertyValue(n).trim())); if (!list.length) continue;
+    const list = names.filter((n) => !used.has(n) && re.test(n) && isColour(hex(n))); if (!list.length) continue;
     list.forEach((n) => used.add(n));
-    const g = document.createElement('div'); g.className = 'kgrp';
-    g.innerHTML = `<span class="cap">${title}</span><div class="krow">` + list.map((n) => `<div class="sw"><i style="background:var(${n})"></i><div><b>${n}</b><span>${val(n)}</span></div></div>`).join('') + '</div>';
-    out.appendChild(g);
+    html += `<div class="grp"><span class="cap">${title}</span><div class="sws">` + list.map((n) => { const v = val(n), short = v.startsWith('color-mix') ? 'mix' : hex(n); return `<div class="sw"><i style="background:var(${n})"></i><div><b>${n.slice(2)}</b><span>${short}</span></div></div>`; }).join('') + '</div></div>';
   }
-  const parts = names.filter((n) => n.startsWith('--part-'));
-  document.getElementById('parts').innerHTML = parts.map((n) => `<span class="part" style="background:var(${n})">${n.slice(7).replace(/^./, (c) => c.toUpperCase())}</span>`).join('');
-  document.getElementById('stems').innerHTML = ['ful', 'drm', 'ton', 'vox'].map((s) => `<span class="part" style="background:var(--${s})">${s}</span>`).join('');
-})();
+  document.getElementById('colours').innerHTML = html;
+  document.getElementById('partchips').innerHTML = names.filter((n) => n.startsWith('--part-')).map((n) => `<span class="part" style="background:var(${n})">${n.slice(7).replace(/^./, (c) => c.toUpperCase())}</span>`).join('');
+  document.getElementById('stemchips').innerHTML = ['ful', 'drm', 'ton', 'vox'].map((s) => `<span class="part" style="background:var(--${s})">${s}</span>`).join('');
+  // Side menu follows the section on screen.
+  const links = [...document.querySelectorAll('#nav a')], secs = links.map((a) => document.querySelector(a.getAttribute('href')));
+  const spy = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) links.forEach((a, i) => a.classList.toggle('on', secs[i] === e.target)); }, { rootMargin: '-20% 0px -70% 0px' });
+  secs.forEach((s) => s && spy.observe(s));
+}
 </script>
 </body>
 </html>
