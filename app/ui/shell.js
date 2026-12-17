@@ -220,10 +220,10 @@ function rpRender(force) {
   // Andy 20:09 Dec 16: Home's header has a set-folder icon on the right; hovering shows the folder's path
   const fd = $('#rpfold'); if (fd) { fd.hidden = learn || S.panel !== 'home'; const w = S.watch || {}, root = S.rootName || '', path = w.home ? root.replace(/\/$/, '') + '/' + w.home : root;
     if (!fd.innerHTML) fd.innerHTML = ICON.fold; fd.title = `Library folder: ${path || 'not set'} · click to change`; fd.setAttribute('aria-label', 'Set the library folder'); }
-  go.hidden = !xp && !bulb; go.classList.toggle('lit', learn);
+  go.hidden = !xp && !bulb; go.classList.toggle('lit', learn);  // on Export, 'lit' = settings open (set below)
   // Andy 20:09 Dec 16: on Export the button is an export icon, the same place and style as the lightbulb
-  if (xp) { const n = batchGoing().length, busy = S.rkBusy, lab = busy ? 'Exporting…' : `Export ${n} rack${n === 1 ? '' : 's'}`; go.innerHTML = ICON.exp; go.dataset.sh = 'export'; go.disabled = !!(run || !n || busy);
-    go.removeAttribute('aria-pressed'); go.title = `${lab}: writes each song's rack (.adg) into the export folder`; go.setAttribute('aria-label', lab); }
+  if (xp) { const n = batchGoing().length, busy = S.rkBusy, lab = busy ? 'Exporting…' : `Export ${n} rack${n === 1 ? '' : 's'}`; go.innerHTML = ICON.exp; go.dataset.sh = 'xset'; go.disabled = false; go.classList.toggle('lit', !!S.rpSetOpen);
+    go.setAttribute('aria-pressed', String(!!S.rpSetOpen)); go.title = S.rpSetOpen ? 'Back to the tray' : `Export settings (then ${lab.toLowerCase()})`; go.setAttribute('aria-label', 'Export settings'); }
   else { go.innerHTML = ICON.bulb; go.dataset.sh = learn ? 'learnoff' : 'learn'; go.disabled = false; go.setAttribute('aria-pressed', String(learn));
     go.title = learn ? 'Checking: click to stop (Esc)' : testRun() ? `Check: start ${testRun().name} (its songs first, one question at a time)` : S.panel === 'tests' && S.tests ? 'Check: make the next test run and start it' : 'Check: go through the songs Scan isn\'t sure of, one question at a time'; go.setAttribute('aria-label', learn ? 'Stop checking' : 'Check'); }
   const top = $('#rptop'), body = learn || S.panel === 'tests' ? songScoreHtml() + (S.panel === 'tests' ? testsHtml() : '') : S.panel === 'home' ? homeHtml() : exportHtml();  // Andy 06:11 Dec 17: Tests shows the picked song's steps, as in Check
@@ -286,13 +286,13 @@ function exportHtml() {  // Andy v21: the drop zone tray, Settings ▾, Export N
   const tray = `<div id="xbatch" class="${b.length ? 'has' : 'empty'}">${b.length ? rows : `<b>Drop songs here</b><span>Drag them from the list${conf ? ` · <button class="tlink" data-sh="addall">${conf === 1 ? 'Add the 1 set song' : `Add all ${conf} set songs`}</button>` : ''}</span>`}</div>`;
   const seg = (k, opts) => `<span class="seg">${opts.map((o) => `<button data-xsv="${k}:${o}" class="${(X[k] || opts[0]) === o ? 'on' : ''}">${o}</button>`).join('')}</span>`;
   const ex = S.batch.length && nameOf(S.batch[0]) ? nameOf(S.batch[0]) + '.adg' : '';
-  const set = S.rpSetOpen ? `<div class="rpset">
+  const set = `<div class="rpset">
     <label class="rsr"><span>Folder</span><input data-xs="rackFolder" value="${esc(X.rackFolder || '')}" spellcheck="false" title="Racks go here, in the same decade/genre folders as Music Stems"></label>
     <label class="rsr"><span>Rack name</span><input data-xs="rackName" value="${esc(X.rackName || '')}" spellcheck="false" title="{bpm} {key} {artist} {title}"></label>${ex ? `<div class="rsx mut">${esc(ex)}</div>` : ''}
     <div class="rsr"><span>Live tags</span>${seg('rackTags', ['On', 'Off'])}</div>
-    <div class="rsr"><span title="When a pad's part isn't in a song">Missing part</span>${seg('rackMissing', ['Empty', 'Next', 'Hide'])}</div></div>` : '';
-  return `<div class="rpbody">${tray}${set}</div>
-    <div class="rpft"><button class="tlink" data-sh="xset" aria-expanded="${!!S.rpSetOpen}">Settings ${ic(S.rpSetOpen ? 'up' : 'down', 12)}</button>${b.length ? '<button class="tlink" data-sh="clear">Empty the tray</button>' : ''}</div>`;  /* the Export button is the panel's corner button now (Andy 16:59 Dec 16) */
+    <div class="rsr"><span title="When a pad's part isn't in a song">Missing part</span>${seg('rackMissing', ['Empty', 'Next', 'Hide'])}</div>
+    <div class="rsgo"><button class="xgo" data-sh="export" ${!go || run || S.rkBusy ? 'disabled' : ''}>${ICON.exp} ${S.rkBusy ? 'Exporting…' : `Export ${go} rack${go === 1 ? '' : 's'}`}</button><button class="tb" data-sh="xset">Back to tray</button></div></div>`;
+  return `<div class="rpbody">${S.rpSetOpen ? set : tray}</div>`;  /* Andy 06:58 Dec 17: the corner export arrow opens these settings in place of the tray; the export runs from the button under them. No footer (Settings toggle + Empty the tray gone) */
 }
 function rpChange(e) { const t = e.target; if (!t.dataset || !t.dataset.xs) return; const k = t.dataset.xs, v = t.value.trim(); if (!S.rkExp) S.rkExp = {}; S.rkExp[k] = v;
   api('/api/settings', { [k]: v }).catch((x) => toast(x.message, 4000)); S.namesKey = null; batchNames(); }
@@ -326,12 +326,11 @@ async function shAct(k) {
   if (k === 'export') { const rels = batchGoing(); if (!rels.length || run || S.rkBusy) return;  // Andy v21: racks are the only export
     S.rkBusy = true; shellRender(true);
     try { const r = await api('/api/rack/export', { rels, settings: S.rkExp || {} }), ok = (r.done || []).map((d) => d.rel);
-      S.batch = S.batch.filter((x) => !ok.includes(x)); saveBatch();
+      S.batch = S.batch.filter((x) => !ok.includes(x)); saveBatch(); if (ok.length) S.rpSetOpen = false;  // back to the tray once racks are written
       const f = r.failed || []; toast(`${ok.length} rack${ok.length === 1 ? '' : 's'} written${f.length ? ` · ${f.length} not: ${shortName(f[0].rel)}: ${f[0].why}` : ''}${r.note ? ' · ' + r.note : ''}`, f.length || r.note ? 9000 : 4000); }
     catch (x) { toast(x.message, 7000); }
     S.rkBusy = false; return shellRender(true); }
   if (k === 'addall') { S.batch = S.batch.concat(exportRels().filter((r) => !S.batch.includes(r))); saveBatch(); S.namesKey = null; return shellRender(true); }
-  if (k === 'clear') { if (!confirm(`Take all ${S.batch.length} songs out of the tray? (Songs don't change.)`)) return; S.batch = []; saveBatch(); return shellRender(true); }
   if (k === 'rescan') return rescanDrive();
   if (k === 'pick') { toast('Pick the folder in the Mac window…', 4000);
     try { const r = await api('/api/home/pick', {}); if (r.cancelled) return toast('No change.', 1200); S.watch = r; S.watchKey = null; toast(`Watching ${r.home ? r.home.split('/').pop() : 'the whole library'}: new songs are scanned by themselves.`, 4000); return openFolder(r.home || ''); }

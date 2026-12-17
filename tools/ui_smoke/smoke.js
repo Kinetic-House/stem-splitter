@@ -156,16 +156,17 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   ok('F4 the server has the same tray', (srv.rels || []).length === s.batch, srv.rels && srv.rels.length);
   await p.reload(); await wait(3500); s = await st();
   ok('F5 after a reload: still on Export with the tray', s.tab === 'export' && s.batch === ready, s);
-  await p.click('#rptop [data-sh=xset]'); await wait(800);
-  ok('F6 Settings: folder, rack name, Live tags, missing part', !!(await p.$('[data-xs=rackFolder]')) && !!(await p.$('[data-xs=rackName]')) && (await p.$$('[data-xsv]')).length === 5);
+  ok('F6a no footer on Export: no Settings toggle, no Empty the tray', !(await p.$('#rptop .rpft')) && !(await p.$('#rptop [data-sh=clear]')) && !(await p.$('#rptop .rpbody [data-sh=xset]')));
+  await p.click('#rpgo'); await wait(800);  // Andy 06:58 Dec 17: the corner export arrow opens the settings in place of the tray
+  ok('F6 the export arrow opens Settings (folder, rack name, Live tags, missing part) in place of the tray', !!(await p.$('[data-xs=rackFolder]')) && !!(await p.$('[data-xs=rackName]')) && (await p.$$('[data-xsv]')).length === 5 && !(await p.$('#xbatch')) && await p.evaluate(() => document.getElementById('rpgo').classList.contains('lit')));
   await shot('f-export');
-  const goBtn = await p.$('#rpgo[data-sh=export]');  // the corner is the Export button on Export (Andy 16:59 Dec 16)
-  ok('F7 the export button is on, an icon like the lightbulb', goBtn && !(await goBtn.isDisabled()) && (await p.evaluate(() => { const g = document.getElementById('rpgo'); return !!g.querySelector('svg') && !g.textContent.trim() && g.offsetWidth <= 34 && /Export \d+ rack/.test(g.title); })));
+  const goBtn = await p.$('#rptop .xgo[data-sh=export]');
+  ok('F7 the Export N racks button under the settings is on', goBtn && !(await goBtn.isDisabled()) && /Export \d+ rack/.test(await goBtn.textContent()));
   let exp = null; p.on('response', async (r) => { if (/\/api\/rack\/export$/.test(r.url())) exp = await r.json().catch(() => null); });
-  if (goBtn) { await goBtn.click(); for (let i = 0; i < 30 && !exp; i++) await wait(500); }
+  if (goBtn && !(await goBtn.isDisabled())) { await goBtn.click(); for (let i = 0; i < 30 && !exp; i++) await wait(500); }
   await wait(800); s = await st();
   ok('F8 racks written (.adg in the export folder)', exp && exp.done.length === ready && exp.done.every((d) => /\.adg$/.test(d.path)), exp && { done: exp.done.length, failed: exp.failed });
-  ok('F9 written songs left the tray', s.batch === 0, s.batch);
+  ok('F9 written songs left the tray, and the panel is back on the tray', s.batch === 0 && !!(await p.$('#xbatch')), s.batch);
 
   // ---- G. Learn again: no stuck state, nothing thrown anywhere
   await p.click('#rphd [data-rp=tests]'); await wait(500); await p.click('#rpgo'); await wait(2000); s = await st();
