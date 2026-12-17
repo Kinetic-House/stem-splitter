@@ -942,6 +942,14 @@ html,body,#app,#frame{background:var(--gap)}
 #rpanel{display:flex;flex-direction:column;gap:var(--panel-gap)}
 #rphd,#rptop,#rpbot{border:0;border-radius:var(--radius-panel);overflow:hidden}
 #rpbot{background:var(--grey-850)}
+/* Joined top bars (Andy 2026-12-17 01:30, thread "Join the search bar to the library"): no gap line under the top
+   bars. The search bar and the song list are one panel (search on top, then the column headers); the Home | Tests |
+   Export tabs and the panel under them are one panel too. The gaps between the other panels stay. */
+#lcol>main{padding-top:0}
+#topbar{border-radius:var(--radius-panel) var(--radius-panel) 0 0}
+#lib{border-radius:0 0 var(--radius-panel) var(--radius-panel)}
+#rphd{border-radius:var(--radius-panel) var(--radius-panel) 0 0}
+#rphd+#rptop{margin-top:calc(-1 * var(--panel-gap));border-radius:0 0 var(--radius-panel) var(--radius-panel)}
 
 /* One icon set (Andy 2026-12-17, thread "Find UI parts on 21st.dev"): Lucide line icons from icons.js, see DESIGN.md §4 */
 svg.ic{flex:none;display:inline-block;vertical-align:-2px}
