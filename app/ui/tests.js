@@ -51,7 +51,7 @@ function testsHtml() {
       <div class="tbar" aria-hidden="true"><i style="width:${n ? Math.round(100 * d / n) : 0}%"></i></div>${testScoreHtml(cur, true)}
       <div class="tsongs">${testOrder(cur).map((r) => `<div class="tsong ${dn.has(r) ? 'done' : ''} ${S.song === r ? 'cur' : ''}" data-tsong="${esc(r)}" title="${dn.has(r) ? 'Set' : 'To do'} · click: open it below · double-click: open in Learn"><i>${dn.has(r) ? '✓' : ICON.bulb}</i><span>${esc(shortName(r))}</span></div>`).join('')}</div></div>`; }
   // Andy 01:49 Dec 17: "wouldnt make the next run and the lightbulb icon do the same thing?": one button, the lightbulb
-  else top = `<div class="trun cur"><div class="trh"><b>No test running</b></div><div class="hnote">${(T.runs || []).length ? 'The last run is finished.' : 'No test runs yet.'} The lightbulb makes the next run (${T.size} songs the app is least sure of, a mix of kinds) and starts it.</div></div>`;
+  else top = `<div class="qempty" title="${T.size} songs the app is least sure of, a mix of kinds">${(T.runs || []).length ? 'Last run finished.' : 'No test runs yet.'} Start learning makes the next one.</div>`;  // one quiet look for empty spots (Andy 02:09 Dec 17)
   const rows = past.map((r) => `<div class="trow" title="Made ${esc(r.made || '')}"><span class="nm">${esc(r.name)}</span><span class="mut">${r.done.length}/${r.rels.length}</span>${testScoreHtml(r, false)}</div>`).join('');
   // the learner's overall score on all his answers, with Scores ▸ (was the song bar's right end; Andy 01:28 Dec 17)
   const all = `<div class="tall" title="All the songs you've set, not just this run"><span class="tph">All songs</span>${statHtml()}</div>`;

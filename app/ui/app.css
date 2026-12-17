@@ -963,3 +963,40 @@ svg.ic{flex:none;display:inline-block;vertical-align:-2px}
 #topbar{border-bottom:1px solid var(--line-panel)}/* Andy 02:18: the line under search comes back */
 .lhead,.lhead:hover{background:var(--grey-800)}.lhead+.lrow,.lhead+*>.lrow:first-child{border-top-color:transparent}
 .lhead>*{background:var(--grey-800)!important}
+
+/* ---------- Unify every panel (Andy 2026-12-17, thread "Unify the look of every panel"; DESIGN.md section 11) ---------- */
+/* 1 five control looks: underlined words become grey buttons; text boxes use the app font, not the code font */
+.tlink,.xlink{display:inline-flex;align-items:center;gap:var(--sp-1);min-height:24px;padding:0 8px;border:0;border-radius:var(--radius);background:var(--btn);color:var(--grey-150);font:600 var(--fs-body) var(--font);text-decoration:none;cursor:pointer;white-space:nowrap}
+.tlink:hover:not(:disabled),.xlink:hover:not(:disabled){background:var(--btn-hover);color:var(--grey-0)}
+.tlink:disabled,.xlink:disabled{opacity:.45;cursor:default}
+.tlink.amber{background:var(--btn);color:var(--needs)}
+.rsr input[data-xs]{font:var(--fs-body) var(--font)}
+/* 4 every panel's top row: 38px, the name in small grey capitals, controls on the right */
+.rpname{margin-left:var(--sp-2);font-size:var(--fs-label);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text-quiet);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rpname small{margin-left:var(--sp-2);font-size:var(--fs-body);font-weight:400;letter-spacing:0;text-transform:none;color:var(--text-faint)}
+.rkhd{height:38px;box-sizing:border-box;padding:0 12px;gap:var(--sp-2)}
+body.shell #songbar{height:38px;padding:0 12px}
+/* 5 Home / Tests / Export keep their buttons in one bar along the panel's bottom: grey on the left, orange next step on the right */
+#rpview{flex:1 1 auto;display:flex;flex-direction:column;min-height:0}
+.rpbar{flex:0 0 38px;display:flex;align-items:center;gap:var(--sp-2);padding:0 12px;box-sizing:border-box;border-top:1px solid var(--line-row);white-space:nowrap}
+.rpbar .sp{flex:1}
+.rpbar .tb,.rpbar #rpgo{display:inline-flex;align-items:center;gap:6px;width:auto;height:26px;min-height:26px;padding:0 10px;font:600 var(--fs-body) var(--font)}
+.rpbar #rpgo.go{background:var(--needs);color:var(--grey-950);box-shadow:none}
+.rpbar #rpgo.lit{background:var(--btn);color:var(--grey-150);box-shadow:none}.rpbar #rpgo.lit .ic{color:var(--needs)}
+.rpbar #rpgo[hidden]{display:none}
+.rpft{display:none}
+/* 3 every list row is 30px with the thin row line */
+.rptr{min-height:var(--row-h);padding-top:0;padding-bottom:0;border-bottom:1px solid var(--line-row)}
+.tstep{min-height:var(--row-h);padding-top:0;padding-bottom:0}
+.tpipe .tstep,.tsong,.trow{border-bottom:1px solid var(--line-row)}
+.tsong,.trow{min-height:var(--row-h);box-sizing:border-box}
+.rpset .rsr{min-height:var(--row-h);border-bottom:1px solid var(--line-row)}
+#rptop .xbrow{min-height:var(--row-h);padding-top:0;padding-bottom:0;box-sizing:border-box}
+/* 2 one quiet look for empty spots: faint grey box, one short grey line; dashed only while something is dragged over it */
+#xbatch,#rptop #xbatch{border:1px solid transparent}
+#rptop #xbatch.empty{background:var(--grey-750);color:var(--text-faint);gap:var(--sp-2)}
+#rptop #xbatch.has{background:transparent}
+#xbatch.over,#xbatch.ready,#rptop #xbatch.over,#rptop #xbatch.ready{border:1px dashed var(--grey-200);background:var(--grey-750)}
+.rkpad.miss{background:var(--grey-750);border:1px solid transparent}.rkpad.miss .rkn,.rkpad.miss b{color:var(--text-faint)}
+body.rkdrag .rkpad.miss{border:1px dashed var(--line-guess)}
+.qempty{margin:8px 12px;padding:24px 12px;border-radius:var(--radius-panel);background:var(--grey-750);color:var(--text-faint);font-size:var(--fs-body);text-align:center}

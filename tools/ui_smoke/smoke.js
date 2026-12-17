@@ -25,6 +25,7 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   await p.goto(URL); await p.evaluate(() => localStorage.clear()); await p.reload(); await wait(4000);
   let s = await st();
   ok('A1 right panel: Home | Tests | Export icon tabs + one orange button, no tabs on top', (await p.$$eval('#rphd [data-rp]', (b) => b.map((x) => x.getAttribute('aria-label')).join('|'))) === 'Home|Tests|Export' && !!(await p.$('#rpgo')) && (await p.$$('#ttabs .ttab')).length === 0);
+  ok('V1 the panel name sits on the tab row; Home keeps Change folder in the bottom bar; folder rows 30px', await p.evaluate(() => document.getElementById('rpname').textContent === 'Folders' && !!document.querySelector('#rpbar #rpfold[data-sh=pick]') && [...document.querySelectorAll('#rptop .rptr')].every((r) => r.offsetHeight >= 30) && document.querySelector('#rpbar').offsetHeight === 38));
   ok('T0 Home has no corner button (the lightbulb lives on Tests)', await p.$eval('#rpgo', (e) => e.hidden));
   ok('A2 opens on Home', s.tab === 'home', s.tab);
   await shot('a-home');
@@ -159,8 +160,9 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   await p.click('#rptop [data-sh=xset]'); await wait(800);
   ok('F6 Settings: folder, rack name, Live tags, missing part', !!(await p.$('[data-xs=rackFolder]')) && !!(await p.$('[data-xs=rackName]')) && (await p.$$('[data-xsv]')).length === 5);
   await shot('f-export');
-  const goBtn = await p.$('#rpgo[data-sh=export]');  // the corner is the Export button on Export (Andy 16:59 Dec 16)
-  ok('F7 the export button is on, an icon like the lightbulb', goBtn && !(await goBtn.isDisabled()) && (await p.evaluate(() => { const g = document.getElementById('rpgo'); return !!g.querySelector('svg') && !g.textContent.trim() && g.offsetWidth <= 34 && /Export \d+ rack/.test(g.title); })));
+  const goBtn = await p.$('#rpbar #rpgo[data-sh=export]');  // Export N racks: orange, worded, in the panel's bottom bar (Andy 02:22 Dec 17)
+  ok('F7 the export button is on, orange and worded in the bottom bar', goBtn && !(await goBtn.isDisabled()) && (await p.evaluate(() => { const g = document.getElementById('rpgo'); return !!g.querySelector('svg') && /Export \d+ rack/.test(g.textContent) && g.classList.contains('go'); })));
+  ok('V2 Export: Settings in the bottom bar, no underlined words, rows 30px', await p.evaluate(() => !!document.querySelector('#rpbar [data-sh=xset]') && ![...document.querySelectorAll('#rpanel button')].some((b) => getComputedStyle(b).textDecorationLine === 'underline') && [...document.querySelectorAll('.rpset .rsr')].every((r) => r.offsetHeight >= 30)));
   let exp = null; p.on('response', async (r) => { if (/\/api\/rack\/export$/.test(r.url())) exp = await r.json().catch(() => null); });
   if (goBtn) { await goBtn.click(); for (let i = 0; i < 30 && !exp; i++) await wait(500); }
   await wait(800); s = await st();
@@ -303,9 +305,9 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   }
   { await p.evaluate(() => { if (S.tab === 'learn') setTab('home'); }); await p.click('#rphd [data-rp=home]'); await wait(800);
     const fh = await p.evaluate(() => { const f = document.getElementById('rpfold'); return { shown: !!f && !f.hidden && f.offsetWidth > 0, title: f && f.title, libH: document.getElementById('panes').offsetHeight }; });
-    ok('U1 Home header shows the set-folder icon, hover shows its path', fh.shown && /Library folder: \//.test(fh.title), fh);
+    ok('U1 the Home bottom bar has Change folder, hover shows its path', fh.shown && /Library folder: \//.test(fh.title), fh);
     await p.click('#rphd [data-rp=tests]'); await wait(800);
-    const th = await p.evaluate(() => ({ hid: document.getElementById('rpfold').hidden, libH: document.getElementById('panes').offsetHeight }));
+    const th = await p.evaluate(() => ({ hid: !document.getElementById('rpfold'), libH: document.getElementById('panes').offsetHeight }));
     await p.click('#rpgo'); await wait(2500);
     const lh = await p.evaluate(() => ({ learn: S.tab === 'learn', libH: document.getElementById('panes').offsetHeight }));
     await p.evaluate(() => { if (S.tab === 'learn') setTab('tests'); }); await p.click('#rphd [data-rp=export]'); await wait(800);

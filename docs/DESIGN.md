@@ -223,6 +223,16 @@ Andy, 2026-12-17 (design-system grill, picture `g1-done-colour.png` in project f
 
 - **Font (Andy 2026-12-17):** keep the Mac system font. All text now names one token, `--font` (was ~45 separate font lists); the last 700 weights and 11 px shorthands went to 600 / 12.
 
+## 11. Every panel the same (2026-12-17)
+
+Andy, 2026-12-17 (thread "Unify the look of every panel"). Pictures in project files `app-mockups/panel-unify-2026-12-17/`.
+
+- **Five control looks, nothing else:** grey button, one orange "do this next" button, icon button, switch (`.seg`), value box (key, tempo, Export's text boxes). Underlined words (`.tlink`, `.xlink`) are drawn as grey buttons. Text boxes use `--font`; `--font-mono` stays for file names and logs only.
+- **One quiet look for empty spots:** a faint `--grey-750` box with one short `--text-faint` line (`.qempty`, the empty Export drop box, missing-part rack pads). A dashed edge shows only while something is dragged over it.
+- **Every list row is `--row-h` (30px) with the `--line-row` line:** songs, folders, Tests steps, test songs, Export's tray and its settings.
+- **Every panel has one 38px top row:** its name in 10px grey capitals on the left, its own controls on the right (Song rack: This song | Default, ⋯). On the right-hand panel the name (`#rpname`: Folders, Tests, Export · N songs, Learning) sits on the tab-icon row. The song bar is 38px too, so its edge lines up with the Song rack's.
+- **Home, Tests and Export keep their buttons in a 38px bar along the bottom** (`#rpbar`): grey buttons on the left, the orange next-step button on the right. Home: Change folder, N problems (only if any), Refresh folders. Tests: Start learning (Stop learning, grey with an orange bulb, while learning). Export: Settings, Empty the tray, Export N racks. This replaces the corner button of Dec 16.
+
 ## Shape
 
 - **Radius `--radius` 3px** on every button, field, pane, key chip, pad and preview, as in Live (§3).

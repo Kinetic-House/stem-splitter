@@ -49,7 +49,7 @@ function shellInit() {
   const frame = document.createElement('div'); frame.id = 'frame'; const lcol = document.createElement('div'); lcol.id = 'lcol';
   main.parentElement.insertBefore(frame, main); lcol.append(tb, main);
   const rp = document.createElement('aside'); rp.id = 'rpanel'; rp.setAttribute('aria-label', 'Home, Tests, Export and the song rack');
-  rp.innerHTML = `<div id="rphd"><span class="rptabs" role="tablist">${[['home', 'Home', 'home'], ['tests', 'Tests', 'tests'], ['export', 'Export', 'exp']].map(([k, l, i]) => `<button data-rp="${k}" role="tab" title="${l}" aria-label="${l}">${ic(i, 16)}</button>`).join('')}</span><span style="flex:1"></span><button id="rpfold" class="rpico" data-sh="pick" hidden></button><button id="rpgo" class="go"></button></div><div id="rptop"></div><div id="rpbot"></div>`;
+  rp.innerHTML = `<div id="rphd"><span class="rptabs" role="tablist">${[['home', 'Home', 'home'], ['tests', 'Tests', 'tests'], ['export', 'Export', 'exp']].map(([k, l, i]) => `<button data-rp="${k}" role="tab" title="${l}" aria-label="${l}">${ic(i, 16)}</button>`).join('')}</span><span id="rpname" class="rpname"></span></div><div id="rptop"><div id="rpview"></div><div id="rpbar" class="rpbar" role="toolbar" aria-label="Panel buttons"></div></div><div id="rpbot"></div>`;
   frame.append(lcol, rp);
   if (typeof applySizes === 'function') requestAnimationFrame(applySizes);  // Andy 06:37 Dec 16: the lower panel fits the rack's 2 rows (needs the panel's width)
   // the path heads the song list (it was moved into the left panel)
@@ -212,20 +212,24 @@ function shellRender(force) {
 function rpRender(force) {
   const rp = $('#rpanel'); if (!rp) return; const run = S.job && S.job.running, learn = S.tab === 'learn';
   for (const b of rp.querySelectorAll('[data-rp]')) { const on = b.dataset.rp === S.panel; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
-  const go = $('#rpgo');
-  // Andy 16:59 Dec 16: the corner button follows the tab: the lightbulb on Tests (lit while learning), Export on
-  // Export, none on Home
-  const xp = !learn && S.panel === 'export', bulb = learn || S.panel === 'tests';
-  // Andy 20:09 Dec 16: Home's header has a set-folder icon on the right; hovering shows the folder's path
-  const fd = $('#rpfold'); if (fd) { fd.hidden = learn || S.panel !== 'home'; const w = S.watch || {}, root = S.rootName || '', path = w.home ? root.replace(/\/$/, '') + '/' + w.home : root;
-    if (!fd.innerHTML) fd.innerHTML = ICON.fold; fd.title = `Library folder: ${path || 'not set'} · click to change`; fd.setAttribute('aria-label', 'Set the library folder'); }
-  go.hidden = !xp && !bulb; go.classList.toggle('lit', learn);
-  // Andy 20:09 Dec 16: on Export the button is an export icon, the same place and style as the lightbulb
-  if (xp) { const n = batchGoing().length, busy = S.rkBusy, lab = busy ? 'Exporting…' : `Export ${n} rack${n === 1 ? '' : 's'}`; go.innerHTML = ICON.exp; go.dataset.sh = 'export'; go.disabled = !!(run || !n || busy);
-    go.removeAttribute('aria-pressed'); go.title = `${lab}: writes each song's rack (.adg) into the export folder`; go.setAttribute('aria-label', lab); }
-  else { go.innerHTML = ICON.bulb; go.dataset.sh = learn ? 'learnoff' : 'learn'; go.disabled = false; go.setAttribute('aria-pressed', String(learn));
-    go.title = learn ? 'Learning: click to stop (Esc)' : testRun() ? `Learn: start ${testRun().name} (its songs first, one question at a time)` : S.panel === 'tests' && S.tests ? 'Learn: make the next test run and start it' : 'Learn: the app asks about the songs it isn\'t sure of, one question at a time'; go.setAttribute('aria-label', learn ? 'Stop learning' : 'Learn'); }
-  const top = $('#rptop'), body = learn ? songScoreHtml() + (S.panel === 'tests' ? testsHtml() : '') : S.panel === 'home' ? homeHtml() : S.panel === 'tests' ? testsHtml() : exportHtml();
+  // Andy 02:22 Dec 17 (thread "Unify the look of every panel"): the top row is the tab icons + the panel's name; the panel's
+  // own buttons sit in a bar along its bottom, grey on the left, the orange next-step button on the right
+  const xp = !learn && S.panel === 'export', nb = S.batch.length, ngo = batchGoing().length, busy = S.rkBusy;
+  const nm = $('#rpname'); if (nm) { const t = learn ? 'Learning' : { home: 'Folders', tests: 'Tests', export: 'Export' }[S.panel] || '', sub = xp && nb ? `${nb} song${nb === 1 ? '' : 's'}` : '';
+    const h = `${t}${sub ? `<small>${sub}</small>` : ''}`; if (nm.innerHTML !== h) nm.innerHTML = h; }
+  const w = S.watch || {}, root = S.rootName || '', path = w.home ? root.replace(/\/$/, '') + '/' + w.home : root;
+  let left = '', right = '';
+  if (learn) right = `<button id="rpgo" class="tb lit" data-sh="learnoff" aria-pressed="true" title="Learning: click to stop (Esc)" aria-label="Stop learning">${ic('bulb', 14)}Stop learning</button>`;
+  else if (S.panel === 'home') { const np = probCount();
+    left = `<button id="rpfold" class="tb" data-sh="pick" title="Library folder: ${esc(path || 'not set')} · click to change" aria-label="Change the library folder">${ic('fold', 14)}Change folder</button>${np ? `<button class="tb" data-sh="probs" title="Songs that need fixing">${np} problem${np === 1 ? '' : 's'}</button>` : ''}`;
+    right = `<button class="tb" data-sh="rescan" title="Look for new and removed songs in the folders">Refresh folders</button><button id="rpgo" hidden></button>`; }
+  else if (xp) { const lab = busy ? 'Exporting…' : `Export ${ngo} rack${ngo === 1 ? '' : 's'}`;
+    left = `<button class="tb ${S.rpSetOpen ? 'on' : ''}" data-sh="xset" aria-expanded="${!!S.rpSetOpen}">Settings</button>${nb ? '<button class="tb" data-sh="clear">Empty the tray</button>' : ''}`;
+    right = `<button id="rpgo" class="go" data-sh="export" ${run || !ngo || busy ? 'disabled' : ''} title="${lab}: writes each song's rack (.adg) into the export folder" aria-label="${lab}">${ic('exp', 14)}${lab}</button>`; }
+  else { const t = testRun(), tip = t ? `Learn: start ${t.name} (its songs first, one question at a time)` : 'Learn: makes the next test run if none is open, then asks about its songs one at a time';
+    right = `<button id="rpgo" class="go" data-sh="learn" aria-pressed="false" title="${esc(tip)}" aria-label="Start learning">${ic('bulb', 14)}Start learning</button>`; }
+  const bar = $('#rpbar'), bh = `${left}<span class="sp"></span>${right}`; if (bar && bar.dataset.h !== bh) { bar.dataset.h = bh; bar.innerHTML = bh; }
+  const top = $('#rpview'), body = learn ? songScoreHtml() + (S.panel === 'tests' ? testsHtml() : '') : S.panel === 'home' ? homeHtml() : S.panel === 'tests' ? testsHtml() : exportHtml();
   if (!force && top.dataset.h === body) return; if (top.contains(document.activeElement) && document.activeElement.matches('input')) return;  // not while he types a setting
   top.dataset.h = body; top.innerHTML = body;
 }
@@ -244,6 +248,7 @@ function folderBars(rel) {  // [songs, listened, learned, exported] under a fold
   const f = (S.tree || []).find((t) => t.rel === rel), all = Math.max(n, f ? (S.fstats && S.fstats[rel] ? S.fstats[rel].n : 0) : 0);
   return [all || n, sc, le, ex]; }
 function stepBar3([n, sc, le, ex]) { const seg = (v, t) => `<i class="${n && v >= n ? 'full' : v ? 'part' : ''}" title="${t}: ${v.toLocaleString()} of ${n.toLocaleString()}"></i>`; return `<span class="sb3">${seg(sc, 'Listened')}${seg(le, 'Learned')}${seg(ex, 'Exported')}</span>`; }
+function probCount() { let n = 0; for (const d of S.lib || []) { const st = songState(trayOf(d.rel)); if (st === 'failed' || st === 'damaged' || st === 'nobeat') n++; } return n; }
 function homeHtml() {  // Andy v21: the folder tree with song counts and how many are set; problems behind their count
   if (typeof folderStats === 'function') folderStats();
   const home = homeRel(), cur = S.folder || '', homeName = home ? home.split('/').pop() : (S.rootName || '').split('/').pop() || 'Music Stems';
@@ -256,7 +261,7 @@ function homeHtml() {  // Andy v21: the folder tree with song counts and how man
   const g = { failed: [], damaged: [], nobeat: [] }; for (const d of S.lib || []) { const x = trayOf(d.rel), s = songState(x); if (g[s]) g[s].push(d.rel); }
   const run = S.job && S.job.running, N = g.failed.length + g.damaged.length + g.nobeat.length;
   const grp = (k, title, btn) => !g[k].length ? '' : `<div class="pgrp"><div class="pgh"><b>${title} · ${g[k].length}</b>${btn}</div>${g[k].slice(0, 8).map((r) => `<div class="pgs" data-brel="${esc(r)}" title="Double-click: open in Learn">${esc(shortName(r))}</div>`).join('')}${g[k].length > 8 ? `<div class="pgs mut">+${g[k].length - 8} more</div>` : ''}</div>`;
-  const probs = `<div class="rpsub"><button class="tlink" data-sh="probs">‹ Folders</button><span style="flex:1"></span><button class="tlink" data-sh="log" title="What the last scan or export did, line by line">Scan log</button></div>${N ? grp('failed', 'Scan crashed', `<button class="tb" data-sh="retry" ${run ? 'disabled' : ''} title="Scan these songs again">Scan again</button>`)
+  const probs = `<div class="rpsub"><button class="tb" data-sh="probs">‹ Folders</button><span style="flex:1"></span><button class="tb" data-sh="log" title="What the last scan or export did, line by line">Scan log</button></div>${N ? grp('failed', 'Scan crashed', `<button class="tb" data-sh="retry" ${run ? 'disabled' : ''} title="Scan these songs again">Scan again</button>`)
     + grp('damaged', 'Damaged file', `<span><button class="tb" data-sh="reveal" title="Show the first one in Finder">Show in Finder</button> <button class="tb" data-sh="damaged" title="Damaged files to replace">List</button></span>`)
     + grp('nobeat', 'No steady beat', `<button class="tb" data-sh="nobeat" title="Open the first one in Learn to check it">Check in Learn</button>`) : '<div class="hnote">No problems here.</div>'}`;
   return `<div class="rpbody">${S.showProb ? probs : row(home, homeName, 0)}</div>`;
@@ -283,7 +288,7 @@ function exportHtml() {  // Andy v21: the drop zone tray, Settings ▾, Export N
   rkExpLoad(); batchNames(); const b = batchView(), conf = exportRels().filter((r) => !S.batch.includes(r)).length, go = batchGoing().length, run = S.job && S.job.running, X = S.rkExp || {};
   const ST = { ready: ['set', 'ok'], unchecked: ['not set', 'need'], exported: ['exported', 'mut'] };
   const rows = b.map((x) => `<div class="xbrow ${S.song === x.rel ? 'cur' : ''}" data-brel="${esc(x.rel)}" title="${esc(nameOf(x.rel) ? nameOf(x.rel) + '.adg' : shortName(x.rel))} · click: open it below"><span class="nm">${esc(shortName(x.rel))}</span><span class="${ST[x.st][1]}">${ST[x.st][0]}</span><button class="xbx" data-xrm="${esc(x.rel)}" aria-label="Take out of the tray" title="Take out of the tray">${ic('x')}</button></div>`).join('');
-  const tray = `<div id="xbatch" class="${b.length ? 'has' : 'empty'}">${b.length ? rows : `<b>Drop songs here</b><span>Drag them from the list${conf ? ` · <button class="tlink" data-sh="addall">${conf === 1 ? 'Add the 1 set song' : `Add all ${conf} set songs`}</button>` : ''}</span>`}</div>`;
+  const tray = `<div id="xbatch" class="${b.length ? 'has' : 'empty'}">${b.length ? rows : `<span>Drop songs here</span>${conf ? `<button class="tb" data-sh="addall">${conf === 1 ? 'Add the 1 set song' : `Add all ${conf} set songs`}</button>` : ''}`}</div>`;
   const seg = (k, opts) => `<span class="seg">${opts.map((o) => `<button data-xsv="${k}:${o}" class="${(X[k] || opts[0]) === o ? 'on' : ''}">${o}</button>`).join('')}</span>`;
   const ex = S.batch.length && nameOf(S.batch[0]) ? nameOf(S.batch[0]) + '.adg' : '';
   const set = S.rpSetOpen ? `<div class="rpset">
@@ -291,8 +296,7 @@ function exportHtml() {  // Andy v21: the drop zone tray, Settings ▾, Export N
     <label class="rsr"><span>Rack name</span><input data-xs="rackName" value="${esc(X.rackName || '')}" spellcheck="false" title="{bpm} {key} {artist} {title}"></label>${ex ? `<div class="rsx mut">${esc(ex)}</div>` : ''}
     <div class="rsr"><span>Live tags</span>${seg('rackTags', ['On', 'Off'])}</div>
     <div class="rsr"><span title="When a pad's part isn't in a song">Missing part</span>${seg('rackMissing', ['Empty', 'Next', 'Hide'])}</div></div>` : '';
-  return `<div class="rpbody">${tray}${set}</div>
-    <div class="rpft"><button class="tlink" data-sh="xset" aria-expanded="${!!S.rpSetOpen}">Settings ${ic(S.rpSetOpen ? 'up' : 'down', 12)}</button>${b.length ? '<button class="tlink" data-sh="clear">Empty the tray</button>' : ''}</div>`;  /* the Export button is the panel's corner button now (Andy 16:59 Dec 16) */
+  return `<div class="rpbody">${tray}${set}</div>`;  /* Settings, Empty the tray and Export N racks live in the panel's bottom bar (Andy 02:22 Dec 17) */
 }
 function rpChange(e) { const t = e.target; if (!t.dataset || !t.dataset.xs) return; const k = t.dataset.xs, v = t.value.trim(); if (!S.rkExp) S.rkExp = {}; S.rkExp[k] = v;
   api('/api/settings', { [k]: v }).catch((x) => toast(x.message, 4000)); S.namesKey = null; batchNames(); }
