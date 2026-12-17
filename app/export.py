@@ -113,7 +113,7 @@ def export_plan(rels, answers):
         _m = E.mark_of(song)  # Andy's pick wins; else Mixed In Key (the priority, Andy 2026-12-12)
         key = (_m.get("key") if _m.get("key_by_andy") else None) or key or _m.get("key")
         bpm = _bpm(song)
-        items = [(E.stem_path(song, t), t) for t in E.TYPES + (("loop1", "loop2") if E.LOOP12 else ())]  # loop1/loop2 off (Andy 2026-12-15)
+        items = [(E.stem_path(song, t), t) for t in E.TYPES]
         if answers.get("full") == "yes":
             items.append((song, "ful"))
         for f, tag in items:
@@ -151,7 +151,7 @@ def _move_song(song: Path, new: Path, undo: Path) -> Path | None:
         E._log(f"skip (name taken or gone): {new.name}")
         return None
     with E.LOCK:
-        aps = E._aps(); ud = aps.undo_dir(song.parent)
+        aps = E._aps()
         song.rename(new)
         moved = [[str(song), str(new)]]
         a, b = song.with_name(song.name + ".asd"), new.with_name(new.name + ".asd")
@@ -225,7 +225,7 @@ def _run_export(rels, answers):
             if answers.get("cut") == "yes":
                 x = next((t for t in E.tray() if t["rel"] == r), {})
                 m = E.mark_of(s)
-                if not x.get("fills_open") and not x.get("loops_open") and (m.get("fills") or m.get("loops") or (E.LOOP12 and (m.get("secA") or m.get("secB")))):
+                if not x.get("fills_open") and (m.get("fills") or m.get("loops")):
                     E.JOB.update(step="Cutting fills and loops")
                     try:
                         E.cut_regions(s)

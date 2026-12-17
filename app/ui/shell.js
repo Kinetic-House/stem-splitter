@@ -20,7 +20,6 @@
 //   drop zone tray + Settings ▾ + Export N racks. Its bottom half: the open song's rack (rack.js).
 // - The waveform is always the bottom of the window; picking a song in the list opens it there in every mode.
 // S.tab is still the mode ('home' | 'export' | 'learn'); S.panel is which half of the toggle is showing.
-const TABS = [['home', 'Home'], ['learn', 'Learn'], ['export', 'Export']];
 S.panel = ['export', 'tests'].includes(localStorage.getItem('stemapp.panel')) ? localStorage.getItem('stemapp.panel') : 'home';  // Andy 16:33 Dec 16: Home | Tests | Export
 S.tab = ['home', 'tests', 'learn', 'export'].includes(localStorage.getItem('stemapp.tab')) ? localStorage.getItem('stemapp.tab') : 'home';  // Andy v21: the app opens on Home; the lightbulb starts Learn
 S.batch = (() => { try { return JSON.parse(localStorage.getItem('stemapp.batch') || '[]'); } catch (x) { return []; } })();
@@ -243,7 +242,6 @@ function folderBars(rel) {  // [songs, listened, learned, exported] under a fold
   for (const x of S.tray || []) { if (pre && !x.rel.startsWith(pre)) continue; n++; const s = songStatus(x.rel); if (x.st === 'done') sc++; if (s.exported) ex++; if (x.st === 'done' && s.learned) le++; }
   const f = (S.tree || []).find((t) => t.rel === rel), all = Math.max(n, f ? (S.fstats && S.fstats[rel] ? S.fstats[rel].n : 0) : 0);
   return [all || n, sc, le, ex]; }
-function stepBar3([n, sc, le, ex]) { const seg = (v, t) => `<i class="${n && v >= n ? 'full' : v ? 'part' : ''}" title="${t}: ${v.toLocaleString()} of ${n.toLocaleString()}"></i>`; return `<span class="sb3">${seg(sc, 'Listened')}${seg(le, 'Learned')}${seg(ex, 'Exported')}</span>`; }
 function homeHtml() {  // Andy v21: the folder tree with song counts and how many are set; problems behind their count
   if (typeof folderStats === 'function') folderStats();
   const home = homeRel(), cur = S.folder || '', homeName = home ? home.split('/').pop() : (S.rootName || '').split('/').pop() || 'Music Stems';

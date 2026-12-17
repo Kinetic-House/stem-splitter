@@ -1,10 +1,10 @@
 """The scoreboard: every marker finder scored on Andy's own answers (ADR 0087, Andy 2026-12-14 05:32-05:38).
 
 One place answers "how good is the app at placing each marker?". For every marker Andy has set by hand (The One,
-the next part, Intro, Pickup, tempo, part starts and names, fills, loops) it runs every finder the app has for that
+the next part, Intro, tempo, part starts and names, fills) it runs every finder the app has for that
 marker on the songs where he set it, and counts:
 
-  right      the finder put it on the same beat as Andy (same bar and name for parts, same bars for loops,
+  right      the finder put it on the same beat as Andy (same bar and name for parts,
              the same tempo and not half or double for tempo)
   bar        within a bar of his (a second number, never the score)
   extra      the finder added one where he has none (Intro, Pickup, fills, parts): counts against it
@@ -39,9 +39,9 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import engine as E  # noqa: E402
 
-MARKERS = ("one", "next", "intro", "pickup", "tempo", "parts", "fills", "loops", "names", "grid")
-NAMES = {"one": "Groove", "next": "Next part", "intro": "Intro", "pickup": "Pickup", "tempo": "Tempo",
-         "parts": "Parts", "fills": "Fills", "loops": "Loops", "names": "Part names", "grid": "Grid on the drums"}
+MARKERS = ("one", "next", "intro", "tempo", "parts", "fills", "names", "grid")
+NAMES = {"one": "Groove", "next": "Next part", "intro": "Intro", "tempo": "Tempo",
+         "parts": "Parts", "fills": "Fills", "names": "Part names", "grid": "Grid on the drums"}
 GRID_TOL = 0.03  # a bar's 1 within 30 ms of his saved grid counts as right
 DIR = E.STATE / "scoreboard"
 
@@ -174,10 +174,9 @@ def _none(v) -> bool:
 def truths(limit: int | None = None, only: str | None = None) -> list[dict]:
     """Every song where Andy set at least one marker by hand, with what he set. A song whose audio is gone (a
     trashed test copy) still counts for The One and the next part when its saved listening and old grid are kept;
-    its Intro and Pickup count only if answered since they became separate markers (OLD_RULES), never its tempo.
-    The One, next part, Intro, Pickup and tempo come from his answer key (songs he touched one by one, never bulk
-    Confirm all); parts, fills and loops from his own edits in the song's notebook (parts_by_andy, fill_checked,
-    sec_by_andy or loops marked by him)."""
+    its Intro counts only if answered since they became separate markers (OLD_RULES), never its tempo.
+    The One, next part, Intro and tempo come from his answer key (songs he touched one by one, never bulk
+    Confirm all); parts and fills from his own edits in the song's notebook (parts_by_andy, fill_checked)."""
     out, gone = {}, []
     for rel, a in E.answer_key().items():
         try:
@@ -198,9 +197,8 @@ def truths(limit: int | None = None, only: str | None = None) -> list[dict]:
                 intro = E.intro_part_t(s, m)
         except Exception:  # noqa: BLE001
             pass
-        pick = a.get("pickup", a.get("pickup_time"))
         out[rel] = {"rel": rel, "one": float(a["drop"]), "next": _sec_t(a.get("section")),
-                    "intro": intro, "pickup": pick, "bpm": a.get("bpm"), "src": a.get("source")}
+                    "intro": intro, "bpm": a.get("bpm"), "src": a.get("source")}
     # answers whose audio is gone: scored from what the app heard, unless the same song is answered on disk too
     # (a test copy of a library song: one answer per song, the one he can still open) or twice among the gone
     have = {_title(r) for r in out}
@@ -210,7 +208,7 @@ def truths(limit: int | None = None, only: str | None = None) -> list[dict]:
         have.add(_title(rel))
         intro = None if _none(a.get("intro")) or a.get("intro") == "pickup" else a.get("intro_time")
         out[rel] = {"rel": rel, "one": float(a["drop"]), "next": _sec_t(a.get("section")), "intro": intro,
-                    "pickup": a.get("pickup", a.get("pickup_time")), "bpm": a.get("bpm"), "src": a.get("source"),
+                    "bpm": a.get("bpm"), "src": a.get("source"),
                     "gone": True, "old_rules": str(a.get("at") or "") < OLD_RULES}
     nb = E._nb()
     for f in sorted((nb.home() / "songs").glob("*/*.json")):
@@ -219,8 +217,7 @@ def truths(limit: int | None = None, only: str | None = None) -> list[dict]:
         except Exception:  # noqa: BLE001
             continue
         m = d.get("marks") or {}
-        loops = [x for x in (m.get("loops") or []) if x.get("by") == "andy"]
-        has = m.get("parts_by_andy") or m.get("fill_checked") or m.get("sec_by_andy") or loops
+        has = m.get("parts_by_andy") or m.get("fill_checked")
         if not has or m.get("drop") is None:
             continue
         ps = [p for p in nb.paths_of(d["id"]) if p.exists()]
@@ -232,7 +229,7 @@ def truths(limit: int | None = None, only: str | None = None) -> list[dict]:
             continue
         if only and only not in rel:
             continue
-        t = out.setdefault(rel, {"rel": rel, "one": float(m["drop"]), "next": None, "intro": None, "pickup": None,
+        t = out.setdefault(rel, {"rel": rel, "one": float(m["drop"]), "next": None, "intro": None,
                                  "bpm": None, "src": "notebook", "no_key": True})
         if m.get("parts_by_andy") and m.get("parts"):
             t["parts"], t["parts_skip"] = E.parts_marked(m["parts"])  # only the parts he marked; blanks and parts he left alone don't count (Andy 06:55 Dec 15)
@@ -240,13 +237,6 @@ def truths(limit: int | None = None, only: str | None = None) -> list[dict]:
             t["intro_t"] = m.get("intro_time") if not _none(m.get("intro")) else None
         if m.get("fill_checked"):
             t["fills"] = [float(x["t"][0]) for x in (m.get("fills") or []) if not x.get("removed")]
-            t["pickup_t"] = m.get("pickup_time")
-        lp = []
-        if m.get("sec_by_andy"):
-            lp += [float(m[k][0]) for k in ("secA", "secB") if m.get(k)]
-        lp += [float(x["b"]) for x in loops]
-        if lp:
-            t["loops"] = sorted(set(lp))
     for t in out.values():  # Andy 23:55 Dec 15: his grid fixes are the grid's answers
         if t.get("gone"):
             continue
@@ -322,11 +312,6 @@ def _intro_finders(s, b, d, t):
     return out
 
 
-def _pickup_finders(s, b, d, t):
-    up = E.pickup_spot(s, b, t["one"])  # leads into The One, as the batch does (_auto_pickup)
-    return {"today": up[0] if up else None}
-
-
 def _parts_finders(s, b, d, t):
     import parts as PT
     P = PT.find(s, b, t["one"], section_t=t.get("next_t"), intro_t=t.get("intro_t"))
@@ -336,31 +321,8 @@ def _parts_finders(s, b, d, t):
 
 def _fills_finders(s, b, d, t):
     import fills as FL
-    got = FL.find(s, b, d, t["one"], pickup_t=t.get("pickup_t"), part_starts=E.part_times(s))
+    got = FL.find(s, b, d, t["one"], part_starts=E.part_times(s))
     return {"today": [float(x["t"][0]) for x in got]}
-
-
-def _loops_finders(s, b, d, t):
-    g = E.read_asd(s) or {}
-    bars = max(1, int(E.settings(s.parent).get("sectionBars", 8) or 8))
-    out = {}
-    r = E.find_loops(s, g.get("markers") or [], bars) if len(g.get("markers") or []) >= 2 else {}
-    out["today"] = [float(r["a"][0])] + ([float(r["b"][0])] if r.get("b") else []) if r.get("sure") else []
-    m = E.mark_of(s)
-    try:
-        import parts as PT
-        ka, kb = PT.loops_from_parts(s, b, t["one"], m.get("parts") or [], bars) if m.get("parts") else (None, None)
-        out["parts"] = [x for x in (ka, kb) if x is not None]
-    except Exception:  # noqa: BLE001
-        out["parts"] = []
-    try:
-        import loops
-        w = loops.current(s)
-        r = loops.find(s, g.get("markers") or [], bars, w)
-        out["learned"] = [float(r["a"][0])] + ([float(r["b"][0])] if r.get("b") else []) if r.get("sure") else []
-    except Exception:  # noqa: BLE001
-        out["learned"] = []
-    return out
 
 
 def _tempo_finders(s, b, d, t):
@@ -423,8 +385,8 @@ def _names_finders(s, b, d, t):
     return {"today": [{"b": float((p["bar"] - d0) * N), "name": p["name"]} for p in got]}
 
 
-FINDERS = {"names": _names_finders, "grid": _grid_finders, "one": _one_finders, "next": _next_finders, "intro": _intro_finders, "pickup": _pickup_finders,
-           "tempo": _tempo_finders, "parts": _parts_finders, "fills": _fills_finders, "loops": _loops_finders}
+FINDERS = {"names": _names_finders, "grid": _grid_finders, "one": _one_finders, "next": _next_finders, "intro": _intro_finders,
+           "tempo": _tempo_finders, "parts": _parts_finders, "fills": _fills_finders}
 
 
 def wants(t: dict, mk: str) -> bool:
@@ -433,7 +395,7 @@ def wants(t: dict, mk: str) -> bool:
         return not t.get("no_key")
     if mk == "next":
         return t.get("next") is not None
-    if mk in ("intro", "pickup"):
+    if mk == "intro":
         return not t.get("no_key") and not t.get("old_rules")  # touched songs: none is an answer too ("extra" when a finder adds one)
     if mk == "tempo":
         return t.get("bpm") is not None and not t.get("gone")  # its first-tracked grid is not kept
@@ -512,7 +474,7 @@ def _score_grid(truth, guess, n):
 def score_song(mk: str, t: dict, guess, b, n: int):
     if mk == "one":
         return _score_time(mk, t["one"], guess, b, n)
-    if mk in ("next", "intro", "pickup"):
+    if mk in ("next", "intro"):
         return _score_time(mk, t.get(mk), guess, b, n)
     if mk == "tempo":
         if guess is None:
@@ -531,9 +493,6 @@ def score_song(mk: str, t: dict, guess, b, n: int):
     beat = float(np.median(np.diff(b)))
     if mk == "fills":
         return _score_list(t["fills"], guess or [], _tol(b), beat * n * 1.05)
-    if mk == "loops":
-        u, r, near, _ = _score_list(t["loops"], guess or [], 0.5, n * 1.05)
-        return u, r, near, 0  # a second good loop he didn't pick isn't wrong (his loops are just good ones)
     raise KeyError(mk)
 
 
