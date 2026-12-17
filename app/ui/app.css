@@ -868,6 +868,10 @@ body.rails #songbar #sbmid > #lvvol,body.rails #songbar #sbmid > #lvmet,body.rai
 .trow{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:4px 0;border-bottom:1px solid var(--line-row);font-size:var(--fs-body)}
 .trow .nm{color:var(--grey-200)}.trow .mut{font-variant-numeric:tabular-nums}.trow .tscore{grid-column:1/-1;gap:var(--sp-3)}
 .tbulb{display:inline-flex;color:var(--needs)}.tbulb svg{width:11px;height:12px}
+/* Andy 01:28 Dec 17: the learner's overall score (songs set, Start, Parts, Scores ▸) moved here from the song bar */
+.tall{display:flex;align-items:center;gap:var(--sp-3);padding:6px 12px;border-top:1px solid var(--line-row);font-size:var(--fs-body);color:var(--text-quiet);white-space:nowrap}
+.tall .tph{margin:0;flex:1}
+.tall b{color:var(--grey-150);font-variant-numeric:tabular-nums}.tall b.ok{color:var(--ring-done)}.tall b.need{color:var(--needs)}
 
 /* Andy 20:09 Dec 16: Home's set-folder icon (grey, beside where the lightbulb sits) and the one-icon Set song */
 .rpico{width:32px;height:26px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line-box);border-radius:var(--radius);background:transparent;color:var(--grey-300);cursor:pointer}
@@ -937,8 +941,24 @@ html,body,#app,#frame{background:var(--gap)}
 #rpanel{display:flex;flex-direction:column;gap:var(--panel-gap)}
 #rphd,#rptop,#rpbot{border:0;border-radius:var(--radius-panel);overflow:hidden}
 #rpbot{background:var(--grey-850)}
+/* Joined top bars (Andy 2026-12-17 01:30, thread "Join the search bar to the library"): no gap line under the top
+   bars. The search bar and the song list are one panel (search on top, then the column headers); the Home | Tests |
+   Export tabs and the panel under them are one panel too. The gaps between the other panels stay. */
+#lcol>main{padding-top:0}
+#topbar{border-radius:var(--radius-panel) var(--radius-panel) 0 0}
+#lib{border-radius:0 0 var(--radius-panel) var(--radius-panel)}
+#rphd{border-radius:var(--radius-panel) var(--radius-panel) 0 0}
+#rphd+#rptop{margin-top:calc(-1 * var(--panel-gap));border-radius:0 0 var(--radius-panel) var(--radius-panel)}
 
 /* One icon set (Andy 2026-12-17, thread "Find UI parts on 21st.dev"): Lucide line icons from icons.js, see DESIGN.md §4 */
 svg.ic{flex:none;display:inline-block;vertical-align:-2px}
 .ctx button svg.ic,#ctx button svg.ic{margin-right:2px;color:var(--grey-350)}
 .tipi svg.ic{vertical-align:-2px}
+/* Andy 2026-12-17 01:55: Home | Tests | Export are icons only; the search bar and the tabs have no header shade or
+   line: they sit in their panel's own colour, and the library's column names have no line under them */
+.rptabs button{display:inline-flex;align-items:center;justify-content:center;padding:0 9px}
+.rptabs button.on::after{left:7px;right:7px}
+#topbar,#rphd{background:var(--grey-800);border-bottom:0}
+#topbar{border-bottom:1px solid var(--line-panel)}/* Andy 02:18: the line under search comes back */
+.lhead,.lhead:hover{background:var(--grey-800)}.lhead+.lrow,.lhead+*>.lrow:first-child{border-top-color:transparent}
+.lhead>*{background:var(--grey-800)!important}
