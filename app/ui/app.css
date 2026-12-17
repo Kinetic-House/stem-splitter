@@ -1018,9 +1018,9 @@ body.shell #songbar{background:var(--tool-strip)}
 #songbar #barctr,#songbar #barctr:empty{display:inline-block;min-width:calc(var(--sp-3) * 6);box-sizing:border-box;text-align:center}
 /* Waveform | Results switch and the song's scan results on Tests (Andy 16:52-16:59 Dec 17; DESIGN.md §19) */
 #wvsw{display:none;gap:1px;flex:0 0 auto}body.wvsw #wvsw{display:inline-flex}
-#songbar #wvsw .tb{height:20px;min-height:20px;width:26px;padding:0;border:0;border-radius:0;box-shadow:none;background:var(--tool-cell);color:var(--grey-200);display:inline-flex;align-items:center;justify-content:center}
-#songbar #wvsw .tb:first-child{border-radius:var(--radius) 0 0 var(--radius)}#songbar #wvsw .tb:last-child{border-radius:0 var(--radius) var(--radius) 0}
-#songbar #wvsw .tb:hover{background:var(--tool-cell-hover);color:var(--grey-0)}#songbar #wvsw .tb.on,#songbar #wvsw .tb.on:hover{background:var(--btn-on);color:var(--ink)}
+#wvsw .tb{height:20px;min-height:20px;width:26px;padding:0;border:0;border-radius:0;box-shadow:none;background:var(--tool-cell);color:var(--grey-200);display:inline-flex;align-items:center;justify-content:center}
+#wvsw .tb:first-child{border-radius:var(--radius) 0 0 var(--radius)}#wvsw .tb:last-child{border-radius:0 var(--radius) var(--radius) 0}
+#wvsw .tb:hover{background:var(--tool-cell-hover);color:var(--grey-0)}#wvsw .tb.on,#wvsw .tb.on:hover{background:var(--btn-on);color:var(--ink)}
 #resview{position:absolute;inset:0;z-index:5;overflow:auto;box-sizing:border-box;padding:var(--sp-2) var(--sp-3);background:var(--grey-850);color:var(--grey-200);font-size:var(--fs-body)}
 #resview[hidden]{display:none}body.wvres #stemcol{visibility:hidden}
 #resview .wvh{display:flex;align-items:baseline;gap:var(--sp-2);margin-bottom:var(--sp-2)}#resview .wvh b{font-size:var(--fs-title);font-weight:400;color:var(--grey-150)}#resview .wvh span,#resview .wvnote{color:var(--grey-350)}

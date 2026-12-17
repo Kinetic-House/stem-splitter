@@ -49,7 +49,7 @@ function rkRender() {
   const rack = rkCur(), parts = rkParts(), def = S.rkView === 'default';
   // Andy 16:43 Dec 17: no "Song rack" label and no ⋯ here: the song's save icon and name sit on the left of the joined
   // bar (shell.js sbIntoRack), the pad-layout choices moved to Preferences > Song rack
-  const head = `<div class="rkhd"><span id="rksong"></span></div>`;
+  const head = `<div class="rkhd"><span id="rksong"></span>${typeof wvSwitchHtml === 'function' ? wvSwitchHtml() : ''}</div>`;  // Waveform | Results at the pads header's right end (Andy 17:19 Dec 17)
   if (!rack) { const h = head + `<div class="rkempty">${S.song ? 'Loading…' : 'Open a song to build its rack'}</div>`; if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; } return; }
   const order = [12, 13, 14, 15, 8, 9, 10, 11, 4, 5, 6, 7, 0, 1, 2, 3];
   const pads = order.map((i) => {

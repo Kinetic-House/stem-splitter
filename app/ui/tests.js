@@ -85,7 +85,7 @@ function testsInit() {
 
 // ---------- the picked song's scan results, where the waveform is (Andy 16:52-16:59 Dec 17, thread "Show song scan results in the waveform area") ----------
 // - Only on the Tests tab, with a song picked and not while checking (Check always shows the waveform).
-// - A two-icon switch at the left end of the waveform header, where it meets the pads' header: Waveform | Results.
+// - A two-icon switch at the right end of the pads' header (Andy 17:19 Dec 17; was the waveform header's left end): Waveform | Results.
 //   The pick is remembered; Tests opens on Results the first time.
 // - Results fill the whole bottom right under the header (Andy 17:15 Dec 17, replaces "parts bar stays on top"): one row per Check step, what Scan guessed and
 //   whether he kept it (green), fixed it (orange) or hasn't checked it yet (grey). Data: /api/song/score (lanes.song_score).
@@ -93,7 +93,7 @@ S.wview = localStorage.getItem('stemapp.wview') === 'wave' ? 'wave' : 'res';
 const wvShown = () => S.panel === 'tests' && S.tab !== 'learn' && !S.scores && !!S.song;
 function wvSwitchHtml() {
   return `<span id="wvsw" role="tablist" aria-label="Waveform or scan results">${[['wave', 'ful', 'Waveform'], ['res', 'list', "Results: Scan's guesses against your answers"]].map(([k, i, t]) =>
-    `<button class="tb" data-wv="${k}" role="tab" title="${t}" aria-label="${t.split(':')[0]}">${ic(i, 16)}</button>`).join('')}</span>`; }
+    `<button class="tb ${k === S.wview ? 'on' : ''}" data-wv="${k}" role="tab" aria-selected="${k === S.wview}" title="${t}" aria-label="${t.split(':')[0]}">${ic(i, 16)}</button>`).join('')}</span>`; }
 const WV_STEP = { Start: 'Bar 1' };
 function wvHtml(r) {
   const rel = S.song; if (!r) return `<div class="wvh"><b>Scan's guesses vs your answers</b></div><div class="wvnote">Loading…</div>`;
