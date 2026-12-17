@@ -37,7 +37,7 @@ function toast(msg, ms = 4000) { if (S.partNo && !/^Intro is always/.test(msg)) 
 const tok = (n) => getComputedStyle(document.documentElement).getPropertyValue('--' + n).trim();
 const FONT = tok('font') || 'system-ui';
 const LANE_A = tok('lane-a') || '#4d4d4d', LANE_B = tok('lane-b') || '#464646', PICKED = tok('picked') || '#748890';  /* waveform bars (Live 12 clip view) */  /* --font in app.css: the Mac's own font (Andy 2026-12-17) */
-/* One look for every single-point Scan guess on the wave (Groove, Intro, Restart, a part start, a question's other
+/* One look for every single-point Scan guess on the wave (Groove, Intro, a part start, a question's other
    guess): a faint dashed ink line and its name in an empty thin-lined box, no colour, no "?" (Andy 2026-12-17). on = the one picked (white line). */
 function guessLine(g, x, H, name, on, y0) { g.save(); g.strokeStyle = tok('ink') || '#1e1e1e'; g.lineWidth = 1; g.globalAlpha = on ? 1 : 0.6; g.setLineDash([3, 3]);
   g.beginPath(); g.moveTo(x, y0 || 0); g.lineTo(x, H); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;

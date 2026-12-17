@@ -69,7 +69,7 @@ addEventListener('keydown', (e) => {  // Enter on a Set song with edits = Set so
 async function saveSong(silent, auto, noReload, draft) {  // draft: a Learn step's save (Andy 07:44 Dec 15): kept on the song, not confirmed, not locked, not scored  // returns true when saved (noReload: Confirm opens the next song, so don't reload this one)
   if (!S.song) return false;
   if (isLocked()) { if (!silent && !auto) toast(VER_MSG, 3000); return false; }
-  if (!auto && !draft) { S.answeredHere = (S.answeredHere || []).filter((r) => r !== S.song).concat([S.song]); const t0 = openTopics(trayOf(S.song))[0]; if (t0) (S.answeredQ = S.answeredQ || {})[S.song] = { drop: 'Bar 1', section: 'Section', intro: 'Intro', tempo: 'Tempo', meter: 'Feel', restart: '1 moved', key: 'Key' }[t0] || ''; }  // ticked in the Analyze tray's answer list
+  if (!auto && !draft) { S.answeredHere = (S.answeredHere || []).filter((r) => r !== S.song).concat([S.song]); const t0 = openTopics(trayOf(S.song))[0]; if (t0) (S.answeredQ = S.answeredQ || {})[S.song] = { drop: 'Bar 1', section: 'Section', intro: 'Intro', tempo: 'Tempo', meter: 'Feel', key: 'Key' }[t0] || ''; }  // ticked in the Analyze tray's answer list
   const edit = Object.assign({}, S.edit);
   if (auto) { edit.grid_only = true; edit.snapshot = true; } if (draft) edit.draft = true;
   // the Intro is a warp marker too: pin its hit to its whole beat before the Drop (counted on the screen's grid)

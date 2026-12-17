@@ -1331,53 +1331,6 @@ def bar_count(song: Path, beats, downs=None, t0: float | None = None) -> dict:
     return out
 
 
-RESTART = {"before": 4, "after": 4, "agree": 0.08, "steady": 0.15}  # bars the old/new 1 must hold; how much kick+bass must favour it
-
-
-def find_restart(song: Path, beats, downs, n: int = 4):
-    """ADR 0078 items 4-5: where the 1 moves partway through (a beat added or dropped). Judged in TIME, not by beat
-    count (gate 2026-12-13: counting Beat This's beats flagged 135 Motown songs where the tracker had only gained or
-    missed a beat while the 1s stayed evenly spaced). A restart = 4+ bars whose 1s are n beats apart, then ONE bar
-    n-1 or n+1 beats long, then 4+ bars n beats apart again; AND the kick + bass land harder on the new 1s after it
-    than on where the old count's 1s would have fallen. Returns the time of the first new 1, or None. Never applied
-    silently: it becomes the "1 moved?" question."""
-    import numpy as np
-    b = np.asarray(beats, float)
-    if downs is None or len(b) < 8 * n:
-        return None
-    d = np.asarray(downs, float)
-    if len(d) < 10:
-        return None
-    T = float(np.median(np.diff(b)))
-    g = np.diff(d) / T  # each bar's length in beats, from time
-    near = lambda x, k: abs(x - k) <= 0.25  # noqa: E731
-    try:
-        L = _beat_levels(song, b)
-        lv = np.asarray(L["kick"], float) + np.asarray(L["bass"], float)
-    except Exception:  # noqa: BLE001
-        return None
-
-    def at(t):  # kick+bass on the beat nearest time t
-        i = int(np.argmin(abs(b - t)))
-        return float(lv[i]) if i < len(lv) and abs(b[i] - t) <= 0.3 * T else 0.0
-    A, B = RESTART["before"], RESTART["after"]
-    for k in range(A, len(g) - B):
-        odd = g[k]
-        if not (near(odd, n - 1) or near(odd, n + 1)):
-            continue
-        if not all(near(x, n) for x in g[k - A:k]) or not all(near(x, n) for x in g[k + 1:k + 1 + B]):
-            continue
-        around = b[(b >= d[k - 1] - 0.1 * T) & (b <= d[k + 2] + 0.1 * T)]  # gate 2026-12-13: rubato ballads and split beats
-        if len(around) < 3 or np.any(np.abs(np.diff(around) / T - 1) > RESTART["steady"]):  # tripped it; the beats around a real
-            continue  # restart stay steady (all within 15% of the song's beat)
-        t_new = float(d[k + 1])
-        new1 = [at(t) for t in d[k + 1:k + 1 + B]]
-        old1 = [at(d[k] + n * T * (j + 1)) for j in range(B)]  # where the old count's 1s would fall
-        if float(np.mean(new1)) - float(np.mean(old1)) >= RESTART["agree"]:
-            return t_new
-    return None
-
-
 def felt_grid(song: Path, beats, downs, drop_t: float):
     """A song Andy says is a slow 12/8: the felt beat is every 3rd tracked beat (Andy 2026-12-12 02:37: one steady
     grid at the felt beat, triplets on Live's 1/4T). Which of the 3 is the beat: Beat This's 1s when it counted in 3,
@@ -1473,15 +1426,6 @@ def drop_pile(song: Path, beats, t: float, how: str, flags: list, section) -> di
     if cnt.get("count") == "threes":
         health = dict(health, healthy=False)
         worse(1, "Count: straight, shuffle or triplet (12/8 / waltz)?")  # ADR 0078 item 2: one question, three answers, any speed
-    restart = None
-    try:  # ADR 0078 item 5: "1 moved?" is asked, never silent; a song with a restart can't be Easy until answered
-        m0 = mark_of(song)
-        if "restarts" not in m0 and cnt.get("count") != "threes":
-            restart = find_restart(song, b, cb[1] if cb else None, bl)
-            if restart is not None:
-                worse(1, f"1 moved? (at {restart:.1f} s)")
-    except Exception:  # noqa: BLE001
-        restart = None
     if how.startswith("first downbeat"):
         worse(2, "Groove is a guess (no stems)")
     elif health["healthy"] and groove_t is not None and _same(float(groove_t), t, tol):
@@ -1524,12 +1468,12 @@ def drop_pile(song: Path, beats, t: float, how: str, flags: list, section) -> di
         no_drums = stem_path(song, "drm") is None or "Silent stems" in str(stem_path(song, "drm").parent)
         if span < NOBEAT["min_s"] or (no_drums and float(health.get("steady") or 0) < NOBEAT["steady"]):
             return {"pile": "nobeat", "pile_why": [f"No beat: {'only ' + format(span, '.0f') + ' s long' if span < NOBEAT['min_s'] else 'no drums and no steady beat'} (interlude?)"],
-                    "choices": choices[:3], "sec_choices": [], "opening": None, "count_health": health, "bar_count": cnt, "restart": None}
+                    "choices": choices[:3], "sec_choices": [], "opening": None, "count_health": health, "bar_count": cnt}
     except Exception:  # noqa: BLE001
         pass
     return {"pile": ["easy", "check", "hard"][level], "pile_why": why, "choices": choices[:3],
             "sec_choices": sec_choices[:3], "opening": opening, "count_health": health,
-            "bar_count": cnt, "restart": restart}
+            "bar_count": cnt}
 
 
 # ---------- song view ----------
@@ -1695,13 +1639,6 @@ def song_use_version(rel: str, i: int) -> dict:
     return {"rel": rel, "locked": bool(m.get("locked")), "confirmed": bool(m.get("confirmed"))}
 
 
-def set_restart(rel: str, t) -> dict:
-    """ADR 0078 item 5: Andy dragged the pink Restart marker (or removed it with t None)."""
-    song = rel_to_path(rel)
-    save_mark(song, restarts=[] if t is None else [round(float(t), 4)])
-    return {"rel": rel, "restarts": [] if t is None else [round(float(t), 4)]}
-
-
 _ASD_MEMO: dict = {}
 
 
@@ -1748,7 +1685,7 @@ def scan_rows(rels: list) -> dict:
                 pred_todo.append(rel)
             out[rel] = {"dur": o and o["dur"], "hop": o and o["hop"], "pk": o and o["pk"], "warp": w.get("markers"), "start": w.get("start"),
                         "pred": pv, "pred_pending": need,
-                        "stems": stems, "mark": {k: mk.get(k) for k in ("drop", "intro", "intro_time", "pickup_time", "section", "fills", "fill", "secA", "secB", "meter", "time", "restarts", "confirmed", "locked", "parts") if k in mk}}
+                        "stems": stems, "mark": {k: mk.get(k) for k in ("drop", "intro", "intro_time", "pickup_time", "section", "fills", "fill", "secA", "secB", "meter", "time", "confirmed", "locked", "parts") if k in mk}}
         except Exception as e:  # noqa: BLE001
             out[rel] = {"error": str(e)}
     if todo:

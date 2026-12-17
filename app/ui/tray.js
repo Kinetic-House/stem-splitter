@@ -356,7 +356,7 @@ async function pickType(b) { const x = trayOf(S.song), cur = x && x.opening, m =
   const r = b.getBoundingClientRect(); m.style.left = r.left + 'px'; m.style.top = r.bottom + 4 + 'px'; m.style.display = 'block';
   m.onclick = async (e) => { const t = e.target.closest('[data-ty]'); if (!t) return; m.style.display = 'none'; m.onclick = null;
     try { await api('/api/song/type', { rel: S.song, type: t.dataset.ty }); b.textContent = START_TYPES[t.dataset.ty]; if (x) x.opening = t.dataset.ty; toast(`Start type: ${START_TYPES[t.dataset.ty]}. Scan learns that kind from its markers.`); refreshQs().then(() => { S.learnKey = null; learnTray(); }); } catch (y) { toast(y.message); } }; }
-const TOPIC_WHAT = { drop: 'where Bar 1 is', section: 'where the next part starts', tempo: 'the tempo', feel: 'the tempo', count: 'the count', meter: 'the count', restart: 'where the 1 moves', key: 'the key' };
+const TOPIC_WHAT = { drop: 'where Bar 1 is', section: 'where the next part starts', tempo: 'the tempo', feel: 'the tempo', count: 'the count', meter: 'the count', key: 'the key' };
 const KIND_WORDS = { full: 'songs where the band plays from the start', drums: 'songs that start with drums', band: 'songs that start with the band, no drums', quiet: 'songs with a quiet intro', nodrums: 'songs with no drums' };
 function lessonWhat(tk) { const tp = String(tk).split(':')[1]; return TOPIC_WHAT[tp] || tp; }
 function lessonKind(tk) { const op = String(tk).split(':')[0], y = S.qs && S.qs.types && S.qs.types[tk]; return KIND_WORDS[op] || (y ? String(y.label).split(' · ')[0].toLowerCase() : op + ' songs'); }
@@ -364,7 +364,7 @@ function lessonList(T, curTk) { // ADR 0082 item 9: every lesson in the folder, 
   const ks = Object.keys(T || {}).filter((k) => !/^regions:/.test(k) && !/:key$/.test(k) && ((T[k].size || 0) + (T[k].answered || 0)) > 0);
   if (ks.length < 2) return ''; const per = 5, done = (y) => !(y.size || 0) && (y.answered || 0) > 0;
   ks.sort((a, b) => (done(T[a]) - done(T[b])) || ((T[b].size || 0) - (T[a].size || 0)));
-  const left = ks.filter((k) => !done(T[k])).length, tp = (k) => ({ drop: 'Bar 1', section: 'Next part', intro: 'Intro', pickup: 'Pickup', tempo: 'Tempo', feel: 'Tempo', count: 'Count', meter: 'Count', restart: '1 moved' }[k.split(':')[1]] || k.split(':')[1]);
+  const left = ks.filter((k) => !done(T[k])).length, tp = (k) => ({ drop: 'Bar 1', section: 'Next part', intro: 'Intro', pickup: 'Pickup', tempo: 'Tempo', feel: 'Tempo', count: 'Count', meter: 'Count' }[k.split(':')[1]] || k.split(':')[1]);
   const ty = (k) => START_TYPES[k.split(':')[0]] || String(T[k].label).split(' · ')[0].replace(/ songs?$/i, '');
   return `<div class="trlab">${left} more to learn</div>` + ks.map((k) => { const y = T[k], got = Math.max(0, Math.min(per, (y.answered || 0) - ((y.next_at || per) - per)));
     return `<div class="trpick" style="${k === curTk ? 'color:#eee' : 'color:#888'}">${done(y) ? ic('check', 12) : k === curTk ? ic('right', 12) : '&nbsp;&nbsp;'} ${esc(tp(k))} · ${esc(ty(k).toLowerCase())}${done(y) ? '' : ` <span class="mut">${got} of ${per}</span>`}</div>`; }).join(''); }
@@ -412,12 +412,12 @@ $('#jobline').addEventListener('click', async (e) => {
 const qPrefix = () => (S.folder ? S.folder.replace(/\/?$/, '/') : '');
 async function refreshQs() { try { S.qs = await api('/api/questions?prefix=' + encodeURIComponent(qPrefix())); S.checks = S.folder ? (await api('/api/checksongs?folder=' + encodeURIComponent(S.folder))).check : []; if ((S.lfilter || 'all') === 'easy') S.easyScore = await api('/api/easy-score?prefix=' + encodeURIComponent(qPrefix())); qNotes(); } catch (x) { /* older server */ } }
 const qName = (r) => r.split('/').pop().replace(/\.(flac|wav)$/i, '').replace(/ - [A-G][#b]?m?( \(ful\))?$/, '');
-const TOPICS_JS = ['meter', 'restart', 'tempo', 'drop', 'section', 'intro', 'key'];
+const TOPICS_JS = ['meter', 'tempo', 'drop', 'section', 'intro', 'key'];
 function openTopics(x) { // same reading as the server's topics_of, minus what he already answered
   const so = x && S.qs && S.qs.open && S.qs.open[x.rel]; if (so) return so.filter((t) => !(x.asked || []).includes(t));  // the server's list knows which markers earned it (Andy 18:14)
   const got = new Set();
   for (let w of (x.pile_why || []).concat(x.flags || [])) { w = w.toLowerCase();
-    if (w.includes('12/8') || w.includes('in 4 or in 3')) got.add('meter'); else if (w.startsWith('1 moved')) got.add('restart'); else if (w.startsWith('key')) got.add('key');
+    if (w.includes('12/8') || w.includes('in 4 or in 3')) got.add('meter'); else if (w.startsWith('key')) got.add('key');
     else if (w.includes('tempo') || w.includes('70 or 140') || (w.includes('half') && w.includes('double'))) got.add('tempo');
     else if (w.startsWith('section')) got.add('section'); else if (w.includes('drop') || w.includes('1.1.1') || w.includes('the one') || w.includes('groove') || w.startsWith('count')) got.add('drop'); }
   return TOPICS_JS.filter((t) => got.has(t) && !(x.asked || []).includes(t));
@@ -425,7 +425,7 @@ function openTopics(x) { // same reading as the server's topics_of, minus what h
 function qText(x) { // the Question column: the song's first open question in plain words, "+N" for the rest
   const ts = openTopics(x); if (!ts.length) return pileWhy(x);
   const t = ts[0], d = (S.lib || []).find((y) => y.rel === x.rel) || {}, bpm = +d.bpm || 0;  // ADR 0081: the same words as the song view's strip
-  const txt = t === 'meter' ? 'Feel: straight, shuffle, 12/8 or 3?' : t === 'restart' ? '1 moved?'
+  const txt = t === 'meter' ? 'Feel: straight, shuffle, 12/8 or 3?'
     : t === 'tempo' ? (bpm ? `Tempo: ${Math.round(bpm)} or ${Math.round(bpm >= 100 ? bpm / 2 : bpm * 2)}?` : 'Tempo?')
     : t === 'drop' ? 'Bar 1?' : t === 'section' ? 'Next part?' : t === 'intro' ? 'Intro?' : 'Key?';
   return (ts.length > 1 ? `1 of ${ts.length} · ` : '') + txt;
@@ -444,7 +444,7 @@ async function loadQ(rel) { S.qHeard = null;
 function qSlot() { const el = $('#qslot'); if (!el) return; el.innerHTML = qBarHtml(); const st = $('#qstrip'); if (st) { st.classList.toggle('ask', !!(S.q && S.q.rel === S.song && !S.q.answered)); st.classList.toggle('done', !!(S.q && S.q.rel === S.song && S.q.answered)); } }
 // ADR 0081: one strip with Confirm. "1 of 2", the question, answers that say what they are; Drop/Section have no
 // buttons (the marker is the answer, the other guess a faint flag). Amber while a question waits, grey once answered.
-function qPos(q) { const x = trayOf(q.rel), done = ((x && x.asked) || []).filter((t) => t !== q.topic && ['drop', 'section', 'tempo', 'meter', 'restart', 'key'].includes(t)).length, tot = done + 1 + (q.left || 0);
+function qPos(q) { const x = trayOf(q.rel), done = ((x && x.asked) || []).filter((t) => t !== q.topic && ['drop', 'section', 'tempo', 'meter', 'key'].includes(t)).length, tot = done + 1 + (q.left || 0);
   return tot > 1 ? `<span class="qof">${done + 1} of ${tot}</span>` : ''; }
 async function qPlaceGuess() { // ADR 0081 item 6: a Section question opens with the marker on the app's best guess
   const q = S.q; if (!q || q.answered || q.topic !== 'section' || !S.full || q.rel !== S.song || qMarkT(q) != null || !(q.opts || []).length) return;
@@ -456,7 +456,7 @@ function qBarHtml() {
   const q = S.q;
   if ((!q || q.rel !== S.song) && isCheckSong(S.song)) return `<span class="qask" title="A check song tests the default for its type. Play it with the click, fix what's wrong, then Enter."><b>Check:</b><span class="mut">Bar 1, parts and tempo right? Drag what's wrong, then Set</span></span>`;
   if (!q || q.rel !== S.song) return '';
-  const short = q.topic === 'drop' ? 'Bar 1?' : q.topic === 'section' ? 'Next part?' : q.topic === 'intro' ? 'Intro?' : q.topic === 'tempo' ? 'Tempo?' : q.topic === 'meter' ? 'Feel?' : q.topic === 'restart' ? '1 moved?' : 'Key?';
+  const short = q.topic === 'drop' ? 'Bar 1?' : q.topic === 'section' ? 'Next part?' : q.topic === 'intro' ? 'Intro?' : q.topic === 'tempo' ? 'Tempo?' : q.topic === 'meter' ? 'Feel?' : 'Key?';
   const tip = `${q.q}\nKeys 1 2${q.topic === 'drop' || q.topic === 'section' ? ' hear the marker and the other guess' : ' 3 hear, ⌘1 ⌘2 pick'} · Enter: ${q.left ? `next question (${q.left} more)` : 'set and open the next song'}`;
   if (q.answered) return `<span class="qask done"><b>${esc(q.answered.what || short.replace('?', ''))}</b><span>${esc(q.answered.say || q.answered.pick)} ✓</span></span>`;
   const L = 'ABCD', btn = (k, t, label, extra, tip) => `<button class="tb qpick ${S.qHeard === k ? 'on' : ''}" data-k="${k}" data-t="${t}" ${extra || ''} title="${tip}. Click${L.indexOf(k) < 2 ? ' or ' + k : ''} to hear it, ⌘-click or ⌘${L.indexOf(k) + 1} to pick it">${label}</button>`;
@@ -467,9 +467,6 @@ function qBarHtml() {
     body = btn('A', q.opts[0], 'Straight', 'data-rate="1"', `Straight 4 at ${q.bpm.toFixed(0)} BPM, bars of 4`)
       + btn('D', q.opts[0], 'Shuffle', 'data-rate="1"', `In 4 at ${q.bpm.toFixed(0)} BPM with a shuffle (same grid, labelled Swung)`)
       + btn('B', q.opts[0], 'Triplet', `data-rate="${1 / 3}"`, `Triplet feel (slow 12/8 or waltz): beat every 3rd click (${q.felt.toFixed(0)} BPM), 4/4 with triplets`);
-  } else if (q.topic === 'restart') {
-    body = btn('A', q.opts[0], 'Yes', 'data-rate="1"', `Yes: the count starts again at ${(+q.restart).toFixed(1)} s (drag the pink R to fix)`)
-      + btn('B', q.opts[0], 'No', 'data-rate="1"', 'No: the count runs straight through');
   } else if (q.topic === 'tempo') {
     const alt = q.alt === 'half' ? q.bpm / 2 : q.bpm * 2, ra = q.alt === 'half' ? 0.5 : 2;
     body = btn('A', q.opts[0], q.bpm.toFixed(0), 'data-rate="1"', `${q.bpm.toFixed(0)} BPM`) + btn('B', q.opts[0], alt.toFixed(0), `data-rate="${ra}"`, `${alt.toFixed(0)} BPM`);
@@ -488,16 +485,16 @@ async function qAnswer(pick, value, q = S.q, say) {
   const r = await api('/api/questions/answer', { rel: q.rel, pick, value, prefix: qPrefix(), topic: q.topic });
   if (r.error) return toast(r.error, 5000);
   if (!q.answered && q.topic !== 'key') q.answered_in_type = (q.answered_in_type || 0) + 1; // the dots fill at once
-  q.answered = { pick, say: say || qSay(q, pick), what: { drop: 'Bar 1', section: 'Next part', intro: 'Intro', pickup: 'Pickup', tempo: 'Tempo', meter: 'Feel', restart: '1 moved', key: 'Key' }[q.topic] }; q.left = (r.left || []).length; if (S.song === q.rel) { S.qSeq = (S.qSeq || 0) + 1; S.q = q; } // a reload still on its way would show the old question again
+  q.answered = { pick, say: say || qSay(q, pick), what: { drop: 'Bar 1', section: 'Next part', intro: 'Intro', pickup: 'Pickup', tempo: 'Tempo', meter: 'Feel', key: 'Key' }[q.topic] }; q.left = (r.left || []).length; if (S.song === q.rel) { S.qSeq = (S.qSeq || 0) + 1; S.q = q; } // a reload still on its way would show the old question again
   const x = trayOf(q.rel); if (x) x.asked = [...new Set([...(x.asked || []), q.topic])];
   if (r.learning) S.qLearning = r.learning;
-  if (((q.topic === 'meter' && pick !== 'A') || q.topic === 'restart') && S.song === q.rel) await openSong(q.rel, true);  // re-gridded at the felt beat, or re-found in 3
+  if (q.topic === 'meter' && pick !== 'A' && S.song === q.rel) await openSong(q.rel, true);  // re-gridded at the felt beat, or re-found in 3
   qSlot(); listChanged(); renderTray();
 }
 function qSay(q, pick) {
   if (q.topic === 'tempo') return (pick === 'B' ? (q.alt === 'half' ? q.bpm / 2 : q.bpm * 2) : q.bpm).toFixed(0) + ' BPM';
   if (q.topic === 'meter') return { A: 'straight 4', B: 'triplet', C: 'triplet', D: 'shuffle' }[pick] || pick;
-  if (q.topic === 'restart') return pick === 'A' ? 'yes' : 'no'; return pick; }
+  return pick; }
 async function qEnter() { // Enter: no pick yet = A (the app's guess); then the song's next question, or confirm + next song
   const q = S.q; if (!q) return;
   if (!q.answered && (q.topic === 'drop' || q.topic === 'section')) { // ADR 0081 item 6: whatever is on the song is the answer
@@ -699,9 +696,9 @@ document.addEventListener('click', async (e) => {
   else if (q0.topic === 'section') { const d = dropTime(), kb = Math.round((beatAt(v) - beatAt(d)) / barLen()) * barLen(); if (kb < barLen()) return toast('That spot is less than a bar after Bar 1.');
     S.edit.section = [kb, v]; S.dirty = true; draw(); updateHdr(); await autoGrid(); }
   else if (q0.topic === 'tempo' && k === 'B') { S.edit.half = q0.alt === 'half'; S.edit.regrid = true; S.dirty = true; await saveSong(true, true); }  // re-grid only: answering never confirms
-  await qAnswer(k, q0.topic === 'tempo' || q0.topic === 'meter' ? k : q0.topic === 'restart' ? q0.restart : v, q0);
+  await qAnswer(k, q0.topic === 'tempo' || q0.topic === 'meter' ? k : v, q0);
   if (q0.topic === 'drop' || q0.topic === 'section') reviewPlay(v);
-  else if (pk.dataset.rate && !(q0.topic === 'meter' && k !== 'A') && q0.topic !== 'restart') { S.clickBar = +(pk.dataset.bar || 4); qPlay(v, +pk.dataset.rate); }
+  else if (pk.dataset.rate && !(q0.topic === 'meter' && k !== 'A')) { S.clickBar = +(pk.dataset.bar || 4); qPlay(v, +pk.dataset.rate); }
 });
 
 // Keypress answering (speed review + ADR 0077): an unsure song opens already playing, with the click, from 1 bar before
