@@ -78,7 +78,7 @@ async function showHistory() {
     + (rows.length ? rows.map((r) => `<div class="hrow ${r.i === H.now ? 'now' : ''}" data-hi="${r.i}"><span class="hat">${esc((r.at || '').slice(5, 16))}</span><span class="hby">${esc(WHO_WORD[r.by] || r.by)}</span><span>${esc((r.what || []).join(', ') || 'changed')}${r.i === H.now ? ' · now' : ''}${S.version && S.version.i === r.i ? ' · open' : ''}</span></div>`).join('')
       : '<div class="trsub" style="padding:4px 10px">No changes yet.</div>');
   document.body.appendChild(el);
-  const b = ($('#histbtn') && $('#histbtn').offsetParent ? $('#lockbtn') : $('#songbar .nm')).getBoundingClientRect(); Object.assign(el.style, { left: b.left + 'px', top: (b.bottom + 4) + 'px' });
+  const b = ($('#histbtn') && $('#histbtn').offsetParent ? $('#lockbtn') : $('#rksong .nm, #songbar .nm')).getBoundingClientRect(); Object.assign(el.style, { left: b.left + 'px', top: (b.bottom + 4) + 'px' });
 }
 async function openVersion(i) {
   const rel = S.song; let V;
@@ -1001,7 +1001,7 @@ function updateHdr() {
 }
 // Andy 05:49-05:57 Dec 15 (grill): the toolbar shows only what this step needs. Always: lock, name, Confirm (Learn), Play, Stop, key, tempo/feel.
 // Learn · Start adds Tap; Parts/Fills add what's picked; Export adds the file name it will write. A question lights its own tool amber with "?".
-document.addEventListener('contextmenu', (e) => { if (!e.target.closest || !e.target.closest('#songbar .nm')) return; e.preventDefault(); e.stopPropagation(); return $('#histpop') ? $('#histpop').remove() : showHistory(); });  // History moved off the bar (Andy 05:53 Dec 15)
+document.addEventListener('contextmenu', (e) => { if (!e.target.closest || !e.target.closest('#songbar .nm, #rksong .nm')) return; e.preventDefault(); e.stopPropagation(); return $('#histpop') ? $('#histpop').remove() : showHistory(); });  // History moved off the bar (Andy 05:53 Dec 15)
 // Andy 22:33-22:43 Dec 16 (grill "Unify the bar and beat counters"): ONE counter, toolbar only (no tag on the line, no mouse tip).
 // Highlight = its length (light blue) · picked part = its length (part colour) · playing = how far since the line, from 0 ·
 // playing a highlight/picked part = "1.2 of 4 bars" (a highlight restarts each loop; past a part's end = plain count) · else nothing.
