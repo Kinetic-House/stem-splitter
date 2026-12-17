@@ -960,5 +960,6 @@ svg.ic{flex:none;display:inline-block;vertical-align:-2px}
 .rptabs button{display:inline-flex;align-items:center;justify-content:center;padding:0 9px}
 .rptabs button.on::after{left:7px;right:7px}
 #topbar,#rphd{background:var(--grey-800);border-bottom:0}
+#topbar{border-bottom:1px solid var(--line-panel)}/* Andy 02:18: the line under search comes back */
 .lhead,.lhead:hover{background:var(--grey-800)}.lhead+.lrow,.lhead+*>.lrow:first-child{border-top-color:transparent}
 .lhead>*{background:var(--grey-800)!important}
