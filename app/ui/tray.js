@@ -342,56 +342,15 @@ async function pickFeel(b) { const x = trayOf(S.song), cur = x && x.feel, m = $(
     try { const r = await api('/api/song/feel', { rel: S.song, feel: t.dataset.fe }); b.textContent = FEELS[t.dataset.fe]; if (x) x.feel = t.dataset.fe; toast(t.dataset.fe === 'nobeat' ? `No beat: clips start at the first sound (${r.song && r.song.first_sound != null ? r.song.first_sound.toFixed(2) + ' s' : ''}). Set.` : r.recount ? `Feel: ${FEELS[t.dataset.fe]}. Grid re-counted that way.` : `Feel: ${FEELS[t.dataset.fe]}.`); if (t.dataset.fe === 'nobeat') { refreshTray(); refreshQs(); } listChanged(); if (r.recount) openSong(S.song); } catch (y) { toast(y.message); } }; }
 const INTRO_KINDS = { musical: 'Musical', loose: 'Loose (no beat)', odd: 'Odd timing', pickup: 'Just a pickup', none: 'No intro' };
 function introKindBtn() { if (!S.info || !S.info.mark) return ''; const m = S.info.mark, k = m.intro_kind;
-  return `<span class="mut" style="margin:0 2px">·</span><button class="tb q" id="introkbtn" title="What kind of intro this song has, with an optional note (Scan learns Intros from it)${m.intro_note ? ': ' + esc(m.intro_note) : ''}">${k ? 'Intro: ' + INTRO_KINDS[k] : 'Intro?'}${m.intro_note ? ' ✎' : ''}</button>`; }
+  return `<span class="mut" style="margin:0 2px">·</span><button class="tb q" id="introkbtn" title="What kind of intro this song has (Scan learns Intros from it)">${k ? 'Intro: ' + INTRO_KINDS[k] : 'Intro?'}</button>`; }
 async function pickIntroKind(b) { if (isLocked()) return toast(VER_MSG, 3000); const mk = S.info.mark || (S.info.mark = {}), cur = mk.intro_kind, m = $('#ctx'), rel = S.song;
-  m.innerHTML = '<div class="ctxh">What kind of intro?</div>' + Object.entries(INTRO_KINDS).map(([k, l]) => `<button data-ik="${k}">${k === cur ? ic('check', 12) + ' ' : ''}${esc(l)}</button>`).join('')
-    + `<div style="padding:6px 8px 4px"><input id="iknote" placeholder="Note (optional), e.g. sax riff, then drums at bar 5" value="${esc(mk.intro_note || '')}" style="width:260px;background:#1e1e1e;color:#eee;border:1px solid var(--line-box);border-radius:3px;padding:3px 5px"></div><button data-ik="__note">Save note</button>`;
+  m.innerHTML = '<div class="ctxh">What kind of intro?</div>' + Object.entries(INTRO_KINDS).map(([k, l]) => `<button data-ik="${k}">${k === cur ? ic('check', 12) + ' ' : ''}${esc(l)}</button>`).join('');  // Andy 22:17 Dec 17: no note box
   const r = b.getBoundingClientRect(); m.style.left = r.left + 'px'; m.style.top = r.bottom + 4 + 'px'; m.style.display = 'block';
-  const inp = $('#iknote'); inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') m.querySelector('[data-ik="__note"]').click(); if (e.key === 'Escape') { m.style.display = 'none'; } });
-  m.onclick = async (e) => { const t = e.target.closest('[data-ik]'); if (!t) return; const note = inp.value; m.style.display = 'none'; m.onclick = null;
-    const body = { rel, note }; if (t.dataset.ik !== '__note') body.kind = t.dataset.ik;
-    try { await api('/api/song/intro', body); if (body.kind) mk.intro_kind = body.kind; mk.intro_note = note.trim() || null;
+  m.onclick = async (e) => { const t = e.target.closest('[data-ik]'); if (!t) return; m.style.display = 'none'; m.onclick = null;
+    const body = { rel, kind: t.dataset.ik };
+    try { await api('/api/song/intro', body); mk.intro_kind = body.kind;
       if (S.song === rel) b.outerHTML = introKindBtn().replace(/^<span[^>]*>·<\/span>/, '');
-      toast(body.kind ? `Intro: ${INTRO_KINDS[body.kind]}${mk.intro_note ? ' (note saved)' : ''}` : 'Note saved'); } catch (y) { toast(y.message); } }; }
-// Andy 07:14: a note on the song, or on any marker it has (kept with his answers, so the finders can learn from them)
-function notesBtn() { if (!S.info) return ''; const n = (S.info.mark || {}).notes || {}, k = Object.keys(n).length;
-  return `<button class="tb q" id="notesbtn" title="${k ? esc(Object.entries(n).map(([a, v]) => a + ': ' + v).join('\n')) : 'Add a note about the song or any marker'}">${ic('pencil', 12)} Notes${k ? ' (' + k + ')' : ''}</button>`; }
-function noteTargets() { const m = M(), t = [['song', 'Song']]; t.push(['drop', 'Bar 1']);
-  if (introBeat() != null) t.push(['intro', 'Intro']);
-  for (const g of regions()) t.push([g.id, g.id[0] === 'f' ? 'Fill ' + g.id.slice(1) : g.id]);
-  const n = m.notes || {}; for (const k of Object.keys(n)) if (!t.some((x) => x[0] === k)) t.push([k, k]); return t; }
-// Andy 08:33-08:36: notes live in each marker's right-click menu as one-tap tags + a text box (they only record, for training)
-const MARKER_TAGS = ['Odd bar (extra or missing beats)', 'Time signature change', 'Drum fill', 'Tempo change', 'Break / stop', 'Key change', 'New section', 'Pickup / lead-in'];
-const FILL_TAGS = ['Snare roll', 'Tom fill', 'Full-kit fill', 'Break / stop', 'Pickup into the Drop', 'Cymbal swell'];
-const LOOP_TAGS = ['Verse', 'Pre', 'Chorus', 'Post', 'Bridge', 'Groove loop', 'Instrumental', 'Break', 'Has vocals bleeding']; // what part it is
-const LOOP_WHY = ['Strong groove', 'Nice chords', 'Catchy riff / hook', 'Clean, no vocal', 'Loops smoothly', 'Unique sound'];  // Andy 11:02: why it's a good loop
-const SONG_TAGS = ['Live recording', 'Tempo drifts', 'No real Drop', 'Interlude / skit', 'Odd time signature', 'Fades in or out'];
-function warpNoteKey(k) { const lab = markLabel(k); return lab || ('w:' + (Math.round(S.warp[k][0] * 100) / 100)); }  // a plain marker is kept by its beat, which stays put when it's dragged
-function noteOf(key) { const m = M(), t = ((m.note_tags || {})[key]) || [], n = ((m.notes || {})[key]) || ''; return { tags: t, text: n }; }
-function noteHint(key) { const o = noteOf(key); return [o.tags.join(', '), o.text].filter(Boolean).join(' · '); }
-function notePanel(key, title, tags, cx, cy, top = []) {  // top: the marker's own menu items (label, Remove) above the note
-  const mk = S.info.mark || (S.info.mark = {}), rel = S.song, cur = noteOf(key), on = new Set(cur.tags), m = $('#ctx');
-  m.innerHTML = top.map((it, i) => `<button data-ti="${i}">${it[0]}</button>`).join('') + (top.length ? '<hr>' : '') + `<div class="ctxh">${esc(title)}</div>` + tags.map((t) => `<button data-tag="${esc(t)}">${ic(on.has(t) ? 'checked' : 'box', 12)} ${esc(t)}</button>`).join('') +
-    `<div style="padding:4px 8px"><input data-ntext style="width:260px;background:#1e1e1e;color:#eee;border:1px solid var(--line-box);border-radius:3px;padding:3px 5px" value="${esc(cur.text)}" placeholder="anything else (optional)"></div><button data-nsave="1">Save note</button>`;
-  m.style.display = 'block'; m.style.left = Math.min(cx, innerWidth - 300) + 'px'; m.style.top = Math.max(4, Math.min(cy, innerHeight - m.offsetHeight - 8)) + 'px';
-  const inp = m.querySelector('[data-ntext]');
-  const save = async () => { m.style.display = 'none'; m.onclick = null;
-    try { const res = await api('/api/song/notes', { rel, notes: { [key]: inp.value }, tags: { [key]: [...on] } }); if (S.song === rel) { mk.notes = res.notes; mk.note_tags = res.tags; draw(); } toast(on.size || inp.value.trim() ? 'Note saved' : 'Note removed'); } catch (y) { toast(y.message); } };
-  inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') save(); if (e.key === 'Escape') m.style.display = 'none'; });
-  m.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; e.stopPropagation();
-    if (b.dataset.ti != null) { m.style.display = 'none'; m.onclick = null; return top[+b.dataset.ti][1](); }
-    if (b.dataset.tag) { const t = b.dataset.tag; if (on.has(t)) on.delete(t); else on.add(t); b.innerHTML = ic(on.has(t) ? 'checked' : 'box', 12) + ' ' + esc(t); inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); return; }  // keep typing ready; Enter saves tags + text
-    if (b.dataset.nsave) save(); };
-  inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
-function pickNotes(b) { const mk = S.info.mark || (S.info.mark = {}), n = mk.notes || {}, m = $('#ctx'), rel = S.song;
-  const inp = 'style="width:280px;background:#1e1e1e;color:#eee;border:1px solid var(--line-box);border-radius:3px;padding:3px 5px"';
-  m.innerHTML = '<div class="ctxh">Notes</div>' + noteTargets().map(([k, l]) => `<label style="display:flex;gap:8px;align-items:center;padding:3px 8px"><span style="width:64px;color:#aaa">${esc(l)}</span><input data-nk="${esc(k)}" ${inp} value="${esc(n[k] || '')}" placeholder="${k === 'song' ? 'anything about the song' : 'about this marker'}"></label>`).join('') + '<button data-nsave="1">Save notes</button>';
-  const r = b.getBoundingClientRect(); m.style.left = Math.min(r.left, innerWidth - 400) + 'px'; m.style.top = r.bottom + 4 + 'px'; m.style.display = 'block';
-  const save = async () => { const notes = {}; m.querySelectorAll('[data-nk]').forEach((i) => { notes[i.dataset.nk] = i.value; }); m.style.display = 'none'; m.onclick = null;
-    try { const res = await api('/api/song/notes', { rel, notes }); mk.notes = res.notes; if (S.song === rel) { const nb = $('#notesbtn'); if (nb) nb.outerHTML = notesBtn(); } toast('Notes saved'); } catch (y) { toast(y.message); } };
-  m.querySelectorAll('[data-nk]').forEach((i) => i.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') save(); if (e.key === 'Escape') m.style.display = 'none'; }));
-  const first = m.querySelector('[data-nk]'); if (first) first.focus();
-  m.onclick = (e) => { if (e.target.closest('[data-nsave]')) save(); }; }
+      toast(`Intro: ${INTRO_KINDS[body.kind]}`); } catch (y) { toast(y.message); } }; }
 async function pickType(b) { const x = trayOf(S.song), cur = x && x.opening, m = $('#ctx');
   m.innerHTML = '<div class="ctxh">How does it start?</div>' + Object.entries(START_TYPES).map(([k, l]) => (k === Object.keys(START_MORE)[0] ? moreHead : '') + `<button data-ty="${k}">${k === cur ? ic('check', 12) + ' ' : ''}${esc(l)}</button>`).join('');
   const r = b.getBoundingClientRect(); m.style.left = r.left + 'px'; m.style.top = r.bottom + 4 + 'px'; m.style.display = 'block';
