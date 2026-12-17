@@ -207,23 +207,29 @@ function barMenu(bar, e) { const at = xToBeat(e.clientX, $('#partsband')); barTy
 function barBlockRect(bar, b) { const r = $('#partsband').getBoundingClientRect(), x = r.left + Math.max(0, beatToX(b, r.width));
   const el = [...document.querySelectorAll('#partsband ' + bar.blockSel)].map((n) => n.getBoundingClientRect()).find((q) => q.width && q.left <= x + 2 && q.right > x + 1);
   return { x, y: el ? Math.min(el.bottom, r.top + 40) : r.top + 22 }; }
-function barTypeBox(bar, at, e) { if (barLocked()) return; let el = $('#renbox'); if (!el) { el = document.createElement('div'); el.id = 'renbox'; document.body.appendChild(el); }
+// a waveform selection becomes one block from its start to its end; the block after keeps the name it had there
+function barSelTo(bar, a, b, n) { if (bar.k === 'ful') return selToPart(a, b, n) !== false;
+  const list = bar.list(), atEnd = list.filter((c) => c.b <= b + BAR_SAME).pop(), out = list.filter((c) => c.b < a - BAR_SAME || c.b > b + BAR_SAME);
+  out.push({ ...bar.fresh(list.filter((c) => c.b < a - BAR_SAME).pop()), n, b: a, by: 'andy' });
+  if (!list.some((c) => Math.abs(c.b - b) < BAR_SAME)) out.push(atEnd && atEnd.n ? { ...atEnd, b, by: 'andy' } : { b, n: '', by: 'andy' });
+  barUndoMark(); if (!bar.put(barTidy(out))) return false; S.selRange = null; barPickAt(bar, a); draw(); updateHdr(); toast(`${n}: ${fmtBeat(a)} to ${fmtBeat(b)}`, 1200); return true; }
+function barTypeBox(bar, at, e, sel) { if (barLocked()) return; let el = $('#renbox'); if (!el) { el = document.createElement('div'); el.id = 'renbox'; document.body.appendChild(el); }
   const list = bar.list(), i = list.reduce((acc, c, j) => (c.b <= at + 1e-6 ? j : acc), -1), c0 = i >= 0 ? list[i] : null;
   // right-click past the last block (or before the first) starts a new one at the nearest line; on a block it sets that block
-  const nb = bar.menuSnap ? bar.menuSnap(at) : snapGrid(at), onEnd = !c0 || (!c0.n && i === list.length - 1), b = onEnd ? nb : c0.b;
-  if (!onEnd) bar.pick(b);
-  const cur = onEnd ? '' : c0.n || '', all = bar.names(b), sug = barSuggest(bar, b), free = bar.k === 'ton', swOn = new Set(all.map((n) => bar.color(n))).size > 1;
+  const nb = bar.menuSnap ? bar.menuSnap(at) : snapGrid(at), onEnd = !sel && (!c0 || (!c0.n && i === list.length - 1)), b = sel ? sel[0] : onEnd ? nb : c0.b;
+  if (!onEnd && !sel) bar.pick(b);
+  const cur = onEnd || (sel && barAt(list, sel[0]) < 0) ? '' : (list[barAt(list, b)] || c0 || {}).n || '', all = bar.names(b), sug = barSuggest(bar, b), free = bar.k === 'ton', swOn = new Set(all.map((n) => bar.color(n))).size > 1;
   const tags = new Map((bar.nameGroups ? bar.nameGroups(b).flat() : []).filter((x) => x.tag).map((x) => [x.n, x.tag]));
   let hi = Math.max(0, sug.indexOf(cur)), shown = sug;
   el.innerHTML = `<input type="text" spellcheck="false" autocomplete="off" aria-label="Type a ${bar.word}" placeholder="Type a ${bar.word}…"><div class="rl" role="listbox"></div>`;
-  const inp = el.querySelector('input'), rl = el.querySelector('.rl'), pos = e ? { x: e.clientX, y: e.clientY } : barBlockRect(bar, b);
+  const inp = el.querySelector('input'), rl = el.querySelector('.rl'), pos = e ? { x: e.clientX, y: e.clientY } : sel ? (() => { const r = $('#partsband').getBoundingClientRect(); return { x: r.left + Math.max(0, beatToX(sel[0], r.width)), y: r.top + 22 }; })() : barBlockRect(bar, b);
   const paint = () => { rl.innerHTML = shown.map((n, j) => { const k = bar.keyOf ? bar.keyOf(all.indexOf(n)) : '';
     return `<button data-i="${j}" role="option" aria-selected="${n === cur}" class="${j === hi ? 'hi' : ''}${n === cur ? ' on' : ''}"><span class="tk">${n === cur ? ic('check', 12) : ''}</span>${swOn ? barSw(bar.color(n)) : ''}${esc(n)}${tags.has(n) ? ` <span class="tg">${esc(tags.get(n))}</span>` : ''}${k && all.indexOf(n) >= 0 ? `<span class="ky">${k}</span>` : ''}</button>`; }).join('')
       || `<div class="mut">${free ? 'Enter: use this chord' : 'Nothing matches'}</div>`;
     const lit = rl.querySelector('.hi'); if (lit) lit.scrollIntoView({ block: 'nearest' }); };
   const filt = () => { const q = inp.value.trim().toLowerCase(); shown = !q ? sug : sug.filter((n) => n.toLowerCase().startsWith(q)).concat(sug.filter((n) => !n.toLowerCase().startsWith(q) && n.toLowerCase().split(/[\s-]+/).some((w) => w.startsWith(q)))); hi = 0; paint(); };
   const close = () => { el.style.display = 'none'; document.removeEventListener('pointerdown', out, true); };
-  const take = (n) => { close(); if (!n || n === cur) return; if (onEnd) { barAdd(bar, b, 0, 0, n); toast(`${n} starts at ${fmtBeat(b)}`, 1000); } else if (barRename(bar, b, n)) toast(`${n} at ${fmtBeat(b)}`, 1000); };
+  const take = (n) => { close(); if (!n) return; if (sel) { barSelTo(bar, sel[0], sel[1], n); return; } if (n === cur) return; if (onEnd) { barAdd(bar, b, 0, 0, n); toast(`${n} starts at ${fmtBeat(b)}`, 1000); } else if (barRename(bar, b, n)) toast(`${n} at ${fmtBeat(b)}`, 1000); };
   const out = (p) => { if (!el.contains(p.target)) close(); };
   inp.oninput = filt;
   inp.onkeydown = (k) => { k.stopPropagation();
@@ -235,6 +241,8 @@ function barTypeBox(bar, at, e) { if (barLocked()) return; let el = $('#renbox')
   el.style.left = Math.max(8, Math.min(pos.x, innerWidth - w - 8)) + 'px'; el.style.top = Math.max(8, Math.min(pos.y + 4, innerHeight - h - 8)) + 'px';
   inp.focus(); setTimeout(() => document.addEventListener('pointerdown', out, true), 0); }
 const barRenameBox = (bar, b) => barTypeBox(bar, b, null);  // ⌘R: the same box, at the picked block
-// ⌘R only while a block is picked (otherwise the browser reloads the page as usual)
+// ⌘R only while a block is picked or bars are selected (otherwise the browser reloads the page as usual)
 addEventListener('keydown', (e) => { if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey || (e.key !== 'r' && e.key !== 'R') || !S.info || e.target.matches('input,select,textarea')) return;
-  const bar = barNow(), b = bar ? bar.picked() : null; if (b == null) return; e.preventDefault(); e.stopImmediatePropagation(); barRenameBox(bar, b); }, true);
+  const bar = barNow(); if (!bar || !S.warp) return; const sr = S.selRange && S.selRange[1] - S.selRange[0] > 0.01 ? S.selRange.slice() : null, b = bar.picked();
+  if (!sr && b == null) return; e.preventDefault(); e.stopImmediatePropagation();
+  if (sr) barTypeBox(bar, sr[0], null, sr); else barRenameBox(bar, b); }, true);  // Andy 3:23 PM: a waveform selection + ⌘R = type what that stretch is
