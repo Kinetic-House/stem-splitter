@@ -971,3 +971,17 @@ body.shell #songbar{background:var(--tool-strip)}
 #songbar #sbmid #trB .tp,#songbar #sbmid #trB .tp:hover{background:none}#songbar #sbmid #trB .tp:hover{color:var(--grey-0)}
 #songbar #sbmid #barctr{background:var(--tool-cell);border-radius:var(--radius)}
 #songbar #sbmid #trB #playbtn.on,#songbar #sbmid #trB #playbtn.on:hover{color:var(--play-on)}
+/* Andy 07:01 Dec 17: the stem column is just its coloured lines until hovered; on hover it pops out over the waveform */
+#tbody{position:relative}
+#stemhd{display:none}  /* Andy 07:06 Dec 17: no header boxes; the bars, parts and warp lanes continue to the edge */
+/* Andy 07:08-07:11 Dec 17: while the stems are popped out, an empty corner above them in the song strip's grey, so it reads as one header with the strip */
+#tbody::after{content:'';position:absolute;top:0;right:0;width:0;height:var(--corner-h,0);background:var(--tool-strip);box-sizing:border-box;z-index:31;pointer-events:none;transition:width .12s ease-out}
+#tbody:has(#stemcol:hover)::after,#tbody:has(#stemcol:focus-within)::after,#tbody:has(.sset.open)::after{width:64px;border-left:1px solid var(--line-panel);transition-delay:.08s}  /* Andy 07:11: only while the stems are popped out */
+@media (prefers-reduced-motion:reduce){#tbody::after{transition:none}}
+#stemcol{position:absolute;top:0;right:0;bottom:0;width:5px;z-index:30;transition:width .12s ease-out;transition-delay:0s}
+#stemcol:hover,#stemcol:focus-within,#stemcol:has(.sset.open){width:64px;transition-delay:.08s;box-shadow:var(--shadow-pop)}
+#stemcol:not(:hover):not(:focus-within):not(:has(.sset.open)) #stembox .stem{border-left-width:4px}
+#stemcol:not(:hover):not(:focus-within):not(:has(.sset.open)) #stembox .stem:not(.on){opacity:.45!important}
+#stemcol:not(:hover):not(:focus-within):not(:has(.sset.open)) #stembox .stem .h{visibility:hidden}
+#stemcol:not(:hover):not(:focus-within):not(:has(.sset.open)) #stembox .stem.on{box-shadow:none}
+@media (prefers-reduced-motion:reduce){#stemcol{transition:none}}
