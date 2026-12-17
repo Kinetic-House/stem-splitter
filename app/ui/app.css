@@ -973,7 +973,7 @@ body.shell #songbar{background:var(--tool-strip)}
 #songbar #sbmid #trB #playbtn.on,#songbar #sbmid #trB #playbtn.on:hover{color:var(--play-on)}
 /* Andy 07:01 Dec 17: the stem column is just its coloured lines until hovered; on hover it pops out over the waveform */
 #tbody{position:relative}
-#wavewrap{margin-right:5px}
+#stemhd{display:none}  /* Andy 07:06 Dec 17: no header boxes; the bars, parts and warp lanes continue to the edge */
 #stemcol{position:absolute;top:0;right:0;bottom:0;width:5px;z-index:30;transition:width .12s ease-out;transition-delay:0s}
 #stemcol:hover,#stemcol:focus-within,#stemcol:has(.sset.open){width:64px;transition-delay:.08s;box-shadow:var(--shadow-pop)}
 #stemcol:not(:hover):not(:focus-within):not(:has(.sset.open)) #stembox .stem{border-left-width:4px}

@@ -283,6 +283,7 @@ document.addEventListener('pointerdown', (e) => { if (!S.stemSet || !e.target.cl
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.stemSet) { S.stemSet = null; if (S.info) renderStemCol(); } });
 function layoutStemCol() { const hd = $('#stemhd'), bx = $('#stembox'), cv = $('#cv'); if (!hd || !bx || !cv) return;
   for (const d of [...hd.children, ...(($('#stemft') || {}).children || [])]) { if (d.dataset.b === 'warplane') { d.style.height = WARP_LANE + 'px'; continue; } const el = document.getElementById(d.dataset.b), h = el && el.offsetParent ? el.offsetHeight : 0; d.style.height = h + 'px'; d.style.display = h ? '' : 'none'; }
+  const sc = $('#stemcol'); if (sc) sc.style.top = (cv.offsetTop + WARP_LANE) + 'px';  // Andy 07:06 Dec 17: the column starts at the Full stem's top edge; the ruler, parts and warp lanes run on to the edge above it
   const avail = cv.offsetHeight, key = avail + ':' + S.clip + ':' + bx.children.length + ':' + S.view; if (S.colKey === key) return; S.colKey = key;
   bx.style.height = Math.max(0, avail - WARP_LANE) + 'px'; [...bx.children].forEach((b) => { b.classList.remove('fold'); b.style.flex = ''; }); bx.classList.remove('folded'); placeStemSet(); }
 function renderStemCol() {
