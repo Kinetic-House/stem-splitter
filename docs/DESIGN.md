@@ -185,6 +185,28 @@ Andy, 2026-12-16 (thread "Unify the app's edge and line styles"). Every edge in 
 - Ruler: each bar number has a line from its top to the ruler's foot.
 - Keyboard focus: 2 px white outline.
 
+## 9. Live 12 feel (2026-12-17)
+
+Andy, 2026-12-17 (thread "Build a design system for the app"). Pictures: `design-img/live12-before-after.png`.
+
+- **Greys are Live 12's**, a step lighter than before. The ramp in `app.css` is now `--grey-950` #1e1e1e, `--grey-900` #2a2a2a, `--grey-850` #323232, `--grey-800` #363636, `--grey-750` #3e3e3e, `--grey-700` #474747, `--grey-650` #4e4e4e, `--grey-600` #5a5a5a, `--grey-500` #7a7a7a, `--grey-400` #a8a8a8, `--grey-350` #9e9e9e, `--grey-200` #cfcfcf, `--grey-150` #dcdcdc. Every role token (window, panel, button, text) sits on this ramp, so the hex values in section 1's greys row are now these.
+- **Floating panels.** The top bar, library, song view, right-panel header, Home/Tests/Export panel and Song rack are separate rounded panels (`--radius-panel` 5px) on a darker page (`--gap` #141414), `--panel-gap` 4px apart. Inside a panel the line kinds of section 8 still apply.
+- **Song rows are 30px** (`--row-h`, was 38). `LIB_RH` in `app/ui/tray.js` must equal it, because the long-list scroller counts rows by that height. The row preview waveform is 24px tall.
+- **Text stays 12** for everyday reading (Andy kept it over Live's 11). Only 10, 12 and 14 are used in `app.css`; the 72px countdown is the one exception.
+- **Corners:** `--radius` 3px on controls, `--radius-panel` 5px on panels and on floating boxes (menus, pop-ups, the Learn bubble). Pills (9, 12, 15px) and round dots stay.
+- **Gaps** in `app.css` are on the scale: `--sp-1` 4, `--sp-2` 8, `--sp-3` 12 (plus 2px inside tight icon clusters and 16px between big blocks). The library row keeps `column-gap:6px` because `colNeed()` in `tray.js` counts it.
+
+### Sizes the code depends on
+
+Change these only together with the JavaScript that measures them:
+
+| size | in CSS | in JS |
+|---|---|---|
+| song row 30px | `--row-h` | `LIB_RH` in `tray.js` |
+| library column gap 6px | `.lrow` `column-gap` | `colNeed()` in `tray.js` |
+| warp strip 18px | song view bands | `WARP_LANE` in `song.js` |
+| Song rack pad gap 8px | `.rkgrid` `gap` | `rkFit()` / `rkLowH()` in `rack.js` |
+
 ## Shape
 
 - **Radius `--radius` 3px** on every button, field, pane, key chip, pad and preview, as in Live (§3).
@@ -230,7 +252,9 @@ Library step columns, the job line and tray counts. Ratios are WCAG contrast on 
 
 ## Tokens in code
 
-The CSS tokens live in the `:root` block at the top of `app/ui/app.css`: one grey ramp (`--grey-950` … `--grey-0`), role names on top of it (`--window`, `--panel`, `--btn`, `--text`, `--needs`, `--bad` and the rest), and `--accent` / `--danger` as aliases for `--needs` / `--bad`. `--bad-hi`, `--bad-fill` and `--bad-wash` were tuned for the old red and should follow `--bad` to rose when next touched. The stem and part tables (`TAGC`, `COLORS`, `PARTC`) are in `app/ui/core.js` for the canvas and the Push. §1's "one table for everything" is still to do: until then a change to a stem or part colour is made in both places.
+The tokens live in the `:root` block at the top of `app/ui/app.css`: one grey ramp (`--grey-950` … `--grey-0`), role names on top of it (`--window`, `--panel`, `--btn`, `--text`, `--needs`, `--bad` and the rest), `--accent` / `--danger` as aliases, spacing `--sp-1/2/3`, `--panel-gap`, `--row-h`, `--radius`, `--radius-panel`.
+
+**One colour table.** Every stem, part and warp-marker colour is a token there too: `--ful`, `--drm`, `--ton`, `--vox`, `--ful-ink` (the black main waveform), `--ful-text`, `--drm-text`, `--part-intro` … `--part-break`, `--mark-drop` … `--mark-section`. `app/ui/core.js` reads them with `tok('name')` to build `TAGC`, `COLORS`, `TXTC`, `PARTC` and `LABC` for the canvas drawing and the Push LEDs, and `rings.js` reads `--ring-done` and `--needs`. To change a stem or part colour, change the token in `app.css` only.
 
 ## Before and after
 

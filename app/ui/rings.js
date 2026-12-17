@@ -1,7 +1,7 @@
 'use strict';
 // Shared bits of the bottom panels: song counts per folder (Home's step bars) and Learn › Scores ("What the app has
 // learned"). The left panels' rings, keys and pinned buttons that used to live here went with the left panel (ADR 0095).
-const RC = { green: '#5fbf6a', orange: '#ffa529', blue: '#4aa3e0', grey: '#5a5a5a', red: '#e05a4a', amber: '#e0904a', purple: '#9a7fd0' };
+const RC = { green: tok('ring-done'), orange: tok('needs'), blue: '#4aa3e0', grey: '#5a5a5a', red: '#e05a4a', amber: '#e0904a', purple: '#9a7fd0' };
 const pfoot = (inner, k = '') => `<div class="pfoot" ${k ? `data-pf="${k}"` : ''}>${inner}</div>`;
 const rcap = (t) => `<div class="rcap">${t}</div>`;
 const songName = (rel) => esc(String(rel).split('/').pop().replace(/\.(flac|wav)$/i, '').replace(/ \(ful\)$/, ''));
