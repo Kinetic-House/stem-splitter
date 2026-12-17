@@ -49,6 +49,7 @@ const IC = {
   scissors: '<circle cx="6" cy="6" r="2.5" /><circle cx="6" cy="18" r="2.5" /><path d="M8 7.5 20 18M8 16.5 20 6" />',
   undo: '<path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />',
   plus: '<path d="M5 12h14M12 5v14" />',
+  list: '<path d="M4 6h3v3H4zM4 15h3v3H4z" /><path d="M10 7.5h10M10 16.5h10" />',  // scan results: a box and a line per step (Andy 16:59 Dec 17)
 };
 IC.lock = IC.save; IC.unlock = IC.save;  // the old padlock names still work: Set is the floppy now
 const IC_FILL = new Set(['play', 'stop', 'record']);
