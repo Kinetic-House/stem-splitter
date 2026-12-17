@@ -65,7 +65,7 @@ function sbDown(e) { const k = stemBarKind(); if (!k || e.button !== 0 || !S.war
     if (lc && now - lc.t < 400 && Math.abs(m.clientX - lc.x) < 6) { S.sbLastClick = null; return sbDbl(m); }
     sbPick(k, b); } }); }  // a click picks it (and parks the play line on its start, like a part)
 function sbDbl(e) { const k = stemBarKind(); if (!k || !S.warp) return false; e.preventDefault(); if (barLocked()) return true;
-  const host = $('#partsband'), raw = xToBeat(e.clientX, host); barAdd(barStem(k), e.metaKey || e.ctrlKey ? barFine(raw) : snapGrid(raw), e.clientX, host.getBoundingClientRect().bottom); return true; }
+  const host = $('#partsband'), raw = xToBeat(e.clientX, host); barAdd(barStem(k), barBeat(raw), e.clientX, host.getBoundingClientRect().bottom); return true; }
 function sbRename(k, b, n, l) { barRename(barStem(k), b, n, l); }
 
 // ---- keys: ← → nudge, Delete, and the numbers name blocks from this bar's names (Andy 19:46 Dec 17) ----

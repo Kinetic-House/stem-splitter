@@ -626,10 +626,10 @@ function onWavePointer(e) {
   const rh = regionAtY(x, w, y, r.height), nearWarp = S.warp && S.warp.some((m) => m[0] !== 0 && Math.abs(beatToX(m[0], w) - x) < 7 && y < WARP_LANE);
   if (rh && e.button === 0 && !nearWarp) { // an edge, or the name tab (moves it)
     const [g, edge] = rh, loop = g.id[0] !== 'f', bl = barLen(), start = xToBeat(e.clientX); let id = g.id;
-    const sn = (b) => loop ? Math.round(b / bl) * bl : (e.metaKey || e.ctrlKey ? b : snapGrid(b)), minLen = loop ? bl : 0.25;
+    const sn = (b) => loop ? Math.round(b / bl) * bl : Math.round(b * 2) / 2, minLen = loop ? bl : 0.5;  // fills: half a beat (Andy 22:14 Dec 17)
     S.sel = 'rg'; S.selRegion = id; e.preventDefault(); cv.setPointerCapture(e.pointerId);
     const mv = (m) => { if (moved) creepDrag(m, mv); const b = xToBeat(m.clientX); let n = [g.b0, g.b1];
-      if (edge === 0) n[0] = Math.min(sn(b), g.b1 - minLen); else if (edge === 1) n[1] = Math.max(sn(b), g.b0 + minLen); else { const d = loop ? Math.round((b - start) / bl) * bl : snapGrid(b - start); n = [g.b0 + d, g.b1 + d]; }
+      if (edge === 0) n[0] = Math.min(sn(b), g.b1 - minLen); else if (edge === 1) n[1] = Math.max(sn(b), g.b0 + minLen); else { const d = loop ? Math.round((b - start) / bl) * bl : Math.round((b - start) * 2) / 2; n = [g.b0 + d, g.b1 + d]; }
       if (Math.abs(m.clientX - e.clientX) < 3 && !moved) return; moved = true;
       id = setRegion(id, n[0], n[1]); S.selRegion = id; draw(); updateHdr(); };
     let moved = false;
@@ -655,8 +655,8 @@ function onWavePointer(e) {
   const sn = (b) => (e.metaKey || e.ctrlKey ? b : snapGrid(b));
   S.sel = 'cursor'; S.cursor = sn(xToBeat(e.clientX)); S.selRange = null; S.tapClick = S.playing ? S.cursor : null; draw(); updateHdr();
   if (S.playing) play();
-  const x0 = e.clientX, b0 = sn(xToBeat(e.clientX)); cv.setPointerCapture(e.pointerId);
-  const mv = (m) => { if (Math.abs(m.clientX - x0) < 4) return; creepDrag(m, mv); const b1 = sn(xToBeat(m.clientX)); S.selRange = b1 === b0 ? null : [Math.min(b0, b1), Math.max(b0, b1)]; if (S.selRange) S.cursor = S.selRange[0]; draw(); updateHdr(); };
+  const x0 = e.clientX, b0 = Math.round(xToBeat(e.clientX)); cv.setPointerCapture(e.pointerId);  // Andy 22:14 Dec 17: a selection snaps only to beats
+  const mv = (m) => { if (Math.abs(m.clientX - x0) < 4) return; creepDrag(m, mv); const b1 = Math.round(xToBeat(m.clientX)); S.selRange = b1 === b0 ? null : [Math.min(b0, b1), Math.max(b0, b1)]; if (S.selRange) S.cursor = S.selRange[0]; draw(); updateHdr(); };
   const up = (u) => { cv.removeEventListener('pointermove', mv); cv.removeEventListener('pointerup', up);
     /* Andy 08:14 Dec 16: a click (no drag) in the bottom half of the waveform picks that part and puts the play-from line on its start, so Space plays it from the beginning */
     if (!S.selRange && Math.abs(u.clientX - x0) < 4 && !rh && y > WARP_LANE + (r.height - WARP_LANE) / 2 && S.warp) { const b = xToBeat(u.clientX), ps = partsNow(); let i = -1; ps.forEach((p, k) => { if (p.b <= b + 0.001) i = k; });
@@ -1208,12 +1208,12 @@ function draw() {
     pb.innerHTML = ps.map((p, i) => { const a = beatToX(p.b, W), z = i + 1 < ps.length ? beatToX(ps[i + 1].b, W) : partEndX(W); if (z < 0 || a > W) return '';
       const gs = partGuess(p), lab = labs[i];  /* no "?": the thin edges say it's Scan's guess (Andy 2026-12-17) */
       if (gs && S.tguessHide) return '';
-      return `<span class="pt${S.sel === 'part' && S.selPart === i ? ' picked' : ''}${p.name ? '' : ' blank'}${gs ? ' guess' : ''}${Math.abs(p.b) < 0.01 ? ' at1' : ''}" data-pi="${i}" style="left:${Math.round(a)}px;width:${Math.max(2, Math.round(z - a))}px"><b${chordTitle(p, lab) ? ` title="${esc(chordTitle(p, lab))}"` : ''} style="${a < 0 ? `padding-left:${Math.round(6 - a)}px;` : ''}color:#111;background:${p.name ? PARTC[p.name] || '#ccc' : '#bbb'};--pc:${p.name ? PARTC[p.name] || '#ccc' : '#bbb'}">${esc(lab)}</b></span>${Math.abs(p.b) > 0.01 ? `<i class="pedge" data-pi="${i}" style="left:${Math.round(a) - 5}px" title="Drag to move where ${esc(labs[i])} starts"></i>` : ''}`; }).join('') + (() => { if (!ps.length || !ps[ps.length - 1].name) return ''; const x = partEndX(W); return x > 0 && x < W + 5 ? `<i class="pedge" data-pi="${ps.length}" style="left:${Math.round(x) - 5}px" title="Drag to end the last part earlier (what's after it doesn't count)"></i>` : ''; })(); pb.insertAdjacentHTML('beforeend', partRulerEdges(W).replace(/<i style="/g, '<i class="pjoin" style="'));
+      return `<span class="pt${S.sel === 'part' && S.selPart === i ? ' picked' : ''}${p.name ? '' : ' blank'}${gs ? ' guess' : ''}${Math.abs(p.b) < 0.01 ? ' at1' : ''}" data-pi="${i}" style="left:${Math.round(a)}px;width:${Math.max(2, Math.round(z) - Math.round(a))}px"><b${chordTitle(p, lab) ? ` title="${esc(chordTitle(p, lab))}"` : ''} style="${a < 0 ? `padding-left:${Math.round(6 - a)}px;` : ''}color:#111;background:${p.name ? PARTC[p.name] || '#ccc' : '#bbb'};--pc:${p.name ? PARTC[p.name] || '#ccc' : '#bbb'}">${esc(lab)}</b></span>${Math.abs(p.b) > 0.01 ? `<i class="pedge" data-pi="${i}" style="left:${Math.round(a) - 5}px" title="Drag to move where ${esc(labs[i])} starts"></i>` : ''}`; }).join('') + (() => { if (!ps.length || !ps[ps.length - 1].name) return ''; const x = partEndX(W); return x > 0 && x < W + 5 ? `<i class="pedge" data-pi="${ps.length}" style="left:${Math.round(x) - 5}px" title="Drag to end the last part earlier (what's after it doesn't count)"></i>` : ''; })(); pb.insertAdjacentHTML('beforeend', partRulerEdges(W).replace(/<i style="/g, '<i class="pjoin" style="'));
     /* Andy 2026-12-17: while he taps the parts in Check, Scan's own parts stay on the section bar in the guess look
        (name between thin edges), so he sees what Scan heard; only his taps count. */
     if (typeof RL !== 'undefined' && RL.play && RL.cleared === S.song) { const ap = ((S.info.mark || {}).parts || []).filter((x) => x.name && x.by !== 'andy').sort((x, y) => x.b - y.b), apl = partLabels(ap), mineAt = (b) => ps.some((q) => q.by === 'andy' && Math.abs(q.b - b) < 0.3);
       pb.insertAdjacentHTML('beforeend', ap.map((x, i) => { if (mineAt(x.b)) return ''; const a = beatToX(x.b, W), z = i + 1 < ap.length ? beatToX(ap[i + 1].b, W) : partEndX(W); if (z < 0 || a > W) return '';
-        return `<span class="pt guess scanpart${Math.abs(x.b) < 0.01 ? ' at1' : ''}" style="left:${Math.round(a)}px;width:${Math.max(2, Math.round(z - a))}px"><b>${esc(apl[i])}</b></span>`; }).join('')); }  /* the same shared part lines on the name strip (Andy 07:51 Dec 16) */ } }  /* Andy 08:53 Dec 15: the last part's right edge drags too */
+        return `<span class="pt guess scanpart${Math.abs(x.b) < 0.01 ? ' at1' : ''}" style="left:${Math.round(a)}px;width:${Math.max(2, Math.round(z) - Math.round(a))}px"><b>${esc(apl[i])}</b></span>`; }).join('')); }  /* the same shared part lines on the name strip (Andy 07:51 Dec 16) */ } }  /* Andy 08:53 Dec 15: the last part's right edge drags too */
   renderBands(W);  // again: Follow may have scrolled during this draw
   stemBarDraw(W);  // Andy 21:04 Dec 16: the parts bar shows chords / drums / vocals for the picked stem
   { const fb = $('#fillband'), cvh = $('#cv'), sr = $('#secrow'); if (fb && cvh) { const onBar = stemBarKind() === 'drm' && !!sr, t0 = onBar ? sr.offsetTop : cvh.offsetTop + WARP_LANE;  /* Andy 04:20 Dec 17: Scan's fill guesses sit on the parts bar, only while the drum stem is open (never inside the waveform) */
