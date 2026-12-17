@@ -1123,7 +1123,7 @@ function draw() {
     L.filter((l) => l[0] !== S.clip).forEach(([t, a, c]) => drawWave(a, '#8a8a8a', 0, H, .13)); // other stems: a faint grey shadow (fainter 2026-12-12 so the picked wave stands out) (Andy 2026-12-11)
     L.filter((l) => l[0] === S.clip).forEach(([t, a, c]) => drawWave(a, c, 0, H, 1)); }
   // stem clip starts
-  if (S.view !== 'Full') for (const s of S.info.stems)  /* Andy 03:40 Dec 17: no stem Start tick on Bar 1 (it showed as a green-yellow line under the 1); only a stem starting elsewhere gets one */ if (s.tag !== 'fill' && Math.abs(clipStart(s.tag)) > 1e-6) { const x = Math.round(beatToX(clipStart(s.tag), W)); if (x >= 0 && x <= W) { g.fillStyle = COLORS[s.tag]; g.fillRect(x, 0, 2, 10); } }
+  // Andy 03:41 Dec 17: no stem Start ticks on the warp strip at all (a stem's start is a setting in its stem settings)
   // fill box
   const m = Object.assign({}, S.info.mark || {}, S.edit);
   /* Andy 20:54: loops and fills are a BAR along the bottom (like Live's loop brace), start to end with the name inside;
