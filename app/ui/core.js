@@ -33,6 +33,7 @@ function toast(msg, ms = 4000) { if (S.partNo && !/^Intro is always/.test(msg)) 
 // One colour table (DESIGN.md section 1): every stem, part and marker colour is a token in the :root block of app.css.
 // The page uses them as var(--x); the canvas drawing and the Push LEDs read the same values here. Change a colour there, never here.
 const tok = (n) => getComputedStyle(document.documentElement).getPropertyValue('--' + n).trim();
+const FONT = tok('font') || 'system-ui';  /* --font in app.css: the Mac's own font (Andy 2026-12-17) */
 const LABC = { drop: tok('mark-drop'), intro: tok('mark-intro'), pickup: tok('mark-pickup'), section: tok('mark-section') }; // warp marker label colours (Andy 2026-12-11)
 // song parts (Andy 2026-12-13 18:23-18:58): every part start gets a named tab; the part after The One is the Section
 const PART_NAMES = ['Intro', 'Verse', 'Pre', 'Chorus', 'Post', 'Bridge', 'Instrumental', 'Break'];  // Andy 2026-12-14: 8 types (old Post-chorus = Post, Build-up = Pre, Breakdown = Break, Groove A/B/C = Instrumental, Outro = Chorus)
@@ -134,7 +135,7 @@ function bandItems() { const ps = partsNow(), labs = partLabels(ps), out = { loo
   return out; }
 /* Andy 22:13: stem icons show only where the full name fits beside them; otherwise only on hover */
 const iconsFar = () => S.span > barLen() * 16;  // Andy 22:15 (card): more than 16 bars on screen = no stem icons at all; zoom in to see and tick them
-const nameW = (t) => { const c = nameW.c || (nameW.c = document.createElement('canvas').getContext('2d')); c.font = '600 12px system-ui'; return c.measureText(t).width; };
+const nameW = (t) => { const c = nameW.c || (nameW.c = document.createElement('canvas').getContext('2d')); c.font = `600 12px ${FONT}`; return c.measureText(t).width; };
 function renderBands(W) { const lb = $('#loopband'), fb = $('#fillband'); if (!lb || !fb) return;
   const it = S.warp && S.info ? bandItems() : { loops: [], fills: [] }; S.bandItems = it;
   const blk = (g, k) => { const a = beatToX(g.b0, W), z = beatToX(g.b1, W); if (z < 0 || a > W) return '';
@@ -210,11 +211,11 @@ function partLens(g, W, H) { if (!S.info || !S.warp) return; const ps = partsNow
   ps.forEach((p, i) => { if (!p.name) return; const gs = partGuess(p); if (gs) return; const e = i + 1 < ps.length ? ps[i + 1].b : endB, a = beatToX(p.b, W), z = beatToX(e, W);
     const l = Math.max(0, a), r = Math.min(W, z); if (z - a < 50) return; const n = barsBeats(e - p.b).split(' ')[0];
     /* Andy 2026-12-15 15:59 (thread "Grill the app's balance and layout"): small, at the bottom edge of the part, so the middle of the wave stays clear */
-    const fs = 16, y = H - 4 - fs * 0.65;  /* Andy 08:12 Dec 16: larger bar count (was 11) */ g.font = `600 ${fs}px system-ui`; g.textBaseline = 'middle'; g.textAlign = 'left';  // measured in the font it's drawn in (Andy 06:53: number clipped by its box)
+    const fs = 16, y = H - 4 - fs * 0.65;  /* Andy 08:12 Dec 16: larger bar count (was 11) */ g.font = `600 ${fs}px ${FONT}`; g.textBaseline = 'middle'; g.textAlign = 'left';  // measured in the font it's drawn in (Andy 06:53: number clipped by its box)
     const nw = g.measureText(n).width, pad = 4, bw = nw + pad * 2, tot = bw;  // Andy 06:29: just the number
     const x = Math.max(l, a) + 6; if (x + tot > r - 2 || x > W) return; g.globalAlpha = gs ? 0.35 : 1;
     g.fillStyle = 'rgba(20,20,20,.7)'; g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1; g.beginPath(); g.roundRect(x, y - fs * 0.65, bw, fs * 1.3, 3); g.fill(); g.stroke();
-    g.fillStyle = '#fff'; g.font = `600 ${fs}px system-ui`; g.textBaseline = 'alphabetic'; g.fillText(n, x + pad, y + fs * 0.36); });
+    g.fillStyle = '#fff'; g.font = `600 ${fs}px ${FONT}`; g.textBaseline = 'alphabetic'; g.fillText(n, x + pad, y + fs * 0.36); });
   g.restore(); }
 function pickPartAt(b) { const ps = partsNow(); let i = -1; ps.forEach((p, k) => { if (p.b <= b + 0.001) i = k; }); if (i < 0) return;
   S.sel = 'part'; S.selPart = i; S.cursor = ps[i].b;  /* Andy 08:17 Dec 15: while playing, picking a part only selects it; playback carries on */ draw(); updateHdr(); }
