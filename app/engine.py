@@ -626,6 +626,7 @@ def tray_view():
             d, _ = _tray_folder(fr)
             mm = _marks_cached(d).get(Path(name).stem)
             x["feel"], x["live"] = song_feel(x, mm), song_live(x, mm)
+            x["set"] = bool(mm and (mm.get("locked") or mm.get("confirmed")))  # audit Dec 17b: the Set button is what makes a song set
             x["fills_open"] = regions_open(mm or {})
             if x["fills_open"]:  # fills that have earned it for this kind of song don't ask (spot checks still do)
                 import earn

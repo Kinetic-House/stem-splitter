@@ -31,8 +31,14 @@ CASES = [  # (name, tray row, Learn record, check song)
     ("fills to check", {**DONE, "fills_open": True}, {}, False),
     ("first of its kind", DONE, {}, True),
     ("exported", {**DONE, "exported": True}, {}, False),
+    ("Set button on, Check never finished (audit Dec 17b)", {"st": "done", "pile": "hard", "set": True}, {}, False),
     ("exported, left open", {**DONE, "exported": True}, {"left_open": True}, False),
 ]
+
+
+def test_set_button_wins():  # Andy 15:04 UTC Dec 17 (card): a song with the Set button on counts as set everywhere
+    assert status.status_of({"st": "done", "pile": "hard", "set": True})["finished"]
+    assert not status.status_of({"st": "done", "pile": "hard"})["finished"]
 
 
 def test_reopened_song_is_not_done():

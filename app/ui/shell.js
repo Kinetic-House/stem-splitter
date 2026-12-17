@@ -48,7 +48,7 @@ function shellInit() {
   const frame = document.createElement('div'); frame.id = 'frame'; const lcol = document.createElement('div'); lcol.id = 'lcol';
   main.parentElement.insertBefore(frame, main); lcol.append(tb, main);
   const rp = document.createElement('aside'); rp.id = 'rpanel'; rp.setAttribute('aria-label', 'Home, Tests, Export and the song rack');
-  rp.innerHTML = `<div id="rphd"><span class="rptabs" role="tablist">${[['home', 'Home', 'home'], ['tests', 'Tests', 'tests'], ['export', 'Export', 'exp']].map(([k, l, i]) => `<button data-rp="${k}" role="tab" title="${l}" aria-label="${l}">${ic(i, 16)}</button>`).join('')}</span><span style="flex:1"></span><button id="rpfold" class="rpico" data-sh="pick" hidden></button><button id="rpgo" class="go"></button></div><div id="rptop"></div><div id="rpbot"></div>`;
+  rp.innerHTML = `<div id="rphd"><span class="rptabs" role="tablist">${[['home', 'Home', 'home'], ['tests', 'Tests', 'tests'], ['export', 'Export', 'exp']].map(([k, l, i]) => `<button data-rp="${k}" role="tab" title="${l}" aria-label="${l}">${ic(i, 16)}</button>`).join('')}</span><span style="flex:1"></span><button id="rppref" class="rpico" title="Preferences (⌘,)" aria-label="Preferences">${ic('gear', 16)}</button><button id="rpfold" class="rpico" data-sh="pick" hidden></button><button id="rpgo" class="go"></button></div><div id="rptop"></div><div id="rpbot"></div>`;
   frame.append(rp, lcol);
   if (typeof applySizes === 'function') requestAnimationFrame(applySizes);  // Andy 06:37 Dec 16: the lower panel fits the rack's 2 rows (needs the panel's width)
   // the path heads the song list (it was moved into the left panel)
@@ -136,7 +136,11 @@ function setTab(k, init) {
   if (k !== 'learn' && typeof rlHint === 'function') rlHint(null);
   renderTray(); procRender(true);
   // Andy 02:47 Dec 17: the library lists the test run's songs on Tests, so open the folder that holds them when it isn't open
-  if (k === 'tests' && typeof testsShownRun === 'function') { const run = testsShownRun(), f = run && run.rels.length ? testFolder(run) : null; if (f != null && !(S.lib || []).some((d) => run.rels.includes(d.rel))) openFolder(f); }
+  if (k === 'tests' && typeof testsShownRun === 'function') { const run = testsShownRun(), f = run && run.rels.length ? testFolder(run) : null; if (f != null && !(S.lib || []).some((d) => run.rels.includes(d.rel))) openFolder(f).then(() => { if (S.tab !== 'tests' || S.song) return; const r = (S.libRel && run.rels.includes(S.libRel)) ? S.libRel : run.rels.find((x) => (S.lib || []).some((d) => d.rel === x)); if (r && typeof openSong === 'function') { setLibSel(r); openSong(r); } }); }  // audit Dec 17b: a lit row with nothing open; open it (no play)
+  // audit Dec 17b: Tests may have opened a test folder, which Home's tree hides; back on Home the library returns to the folder he was in
+  let backHome = false;
+  if (k === 'home' && !init && S.folder != null && typeof isTestFolder === 'function' && isTestFolder(String(S.folder).split('/').pop())) { const hf = S.homeFolder ?? localStorage.getItem('stemapp.homeFolder'); if (hf != null && hf !== S.folder) { openFolder(hf); backHome = true; } }
+  if (!init && !backHome && k !== 'learn' && k !== 'tests' && !S.song && S.libRel && (S.lib || []).some((d) => d.rel === S.libRel) && typeof openSong === 'function') openSong(S.libRel);  // audit Dec 17b: never a lit row with nothing open
   // Learn's questions come back where he left them (Esc set them aside: railsLeave)
   if (!init && typeof rlBody === 'function') { const was = S.railsOff; S.railsOff = false; rlBody();
     if (k === 'learn') { const last = was && rlLast(); if (last && last !== S.song) rlOpen(last); else setTimeout(rlResume, 0); } }
@@ -241,8 +245,10 @@ document.addEventListener('click', (e) => { for (const d of document.querySelect
 // ---------- Home ----------
 function folderBars(rel) {  // [songs, listened, learned, exported] under a folder, from the whole tray (rules: status.js)
   const pre = rel ? rel + '/' : ''; let n = 0, sc = 0, le = 0, ex = 0;
-  for (const x of S.tray || []) { if (pre && !x.rel.startsWith(pre)) continue; n++; const s = songStatus(x.rel); if (x.st === 'done') sc++; if (s.exported) ex++; if (x.st === 'done' && s.learned) le++; }
-  const f = (S.tree || []).find((t) => t.rel === rel), all = Math.max(n, f ? (S.fstats && S.fstats[rel] ? S.fstats[rel].n : 0) : 0);
+  for (const x of S.tray || []) { if (pre && !x.rel.startsWith(pre)) continue; n++; const s = songStatus(x.rel); if (x.st === 'done') sc++; if (s.exported) ex++; if (x.st === 'done' && x.set) le++; }  // "N set" = songs with the Set button on, the same rule as the row icon (audit Dec 17b; was the Check progress, which moved with the open folder)
+  const f = (S.tree || []).find((t) => t.rel === rel); let all = Math.max(n, f ? (S.fstats && S.fstats[rel] ? S.fstats[rel].n : 0) : 0);
+  if (rel != null) { const kids = (S.tree || []).filter((t) => t.rel !== rel && (rel ? t.rel.startsWith(rel + '/') : t.rel) && !t.rel.slice(rel ? rel.length + 1 : 0).includes('/') && !isTestFolder(t.name));  // a folder holds at least what its subfolders hold (audit Dec 17b: R&B said 789, Old R&B alone 789)
+    if (kids.length) all = Math.max(all, kids.reduce((a, k) => a + folderBars(k.rel)[0], 0)); }
   return [all || n, sc, le, ex]; }
 function homeHtml() {  // Andy v21: the folder tree with song counts and how many are set; problems behind their count
   if (typeof folderStats === 'function') folderStats();
@@ -440,3 +446,7 @@ function songScoreHtml() { const rel = S.song; if (!rel) return '<div class="scs
     const bx = st.none ? '<span class="trsub">no stem</span>' : st.boxes.map((b) => `<i class="scb ${b.s}" title="${esc(b.tip)}"></i>`).join('');
     h += `<div class="scrow ${cls}"><span class="scn">${n + 1}</span><span class="scl">${esc(st.name)}</span><span class="scbx">${bx}</span></div>`; });
   return h + '<div class="sckey"><i class="scb ok"></i>Scan was right <i class="scb fix"></i>you fixed <i class="scb todo"></i>to check</div></div>'; }
+
+// audit Dec 17b: the Preferences window had no way in once the gear left the top bar; it lives in the panel header now (⌘, too)
+document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#rppref') && typeof COG !== 'undefined') COG.onclick(); });
+addEventListener('keydown', (e) => { if (e.key === ',' && (e.metaKey || e.ctrlKey) && !e.altKey && typeof COG !== 'undefined') { e.preventDefault(); COG.onclick(); } });

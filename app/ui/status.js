@@ -12,7 +12,7 @@
 //   problem              failed | damaged | nobeat, or null
 //   leftOpen             left open mid-Learn (Learn's "Left open" list)
 
-const PILE_OF = (x) => x && x.st === 'done' && !x.reviewed ? (x.pile || ((x.flags || []).length ? 'check' : 'easy')) : null;
+const PILE_OF = (x) => x && x.st === 'done' && !x.reviewed && !x.set ?  /* x.set = the Set button was pressed (audit Dec 17b: one rule for "set") */ (x.pile || ((x.flags || []).length ? 'check' : 'easy')) : null;
 const DAMAGED = (x) => !!(x && x.st === 'failed' && (x.flags || []).some((f) => /damaged|can't decode|can't read/.test(f)));
 
 // x: the song's tray row (or null), rec: its Learn record (or {}), check: is it a "first song of its kind" check song

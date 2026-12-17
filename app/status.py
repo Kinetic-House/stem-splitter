@@ -12,7 +12,7 @@ _DAMAGED = re.compile(r"damaged|can't decode|can't read")
 
 
 def pile_of(x: dict | None) -> str | None:
-    if x and x.get("st") == "done" and not x.get("reviewed"):
+    if x and x.get("st") == "done" and not x.get("reviewed") and not x.get("set"):  # set = Set button pressed (audit Dec 17b)
         return x.get("pile") or ("check" if x.get("flags") else "easy")
     return None
 

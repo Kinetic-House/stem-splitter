@@ -681,8 +681,8 @@ body.shell #tleft #crumbs{border:0;background:none;box-shadow:none;padding:0 4px
 #rkstem .rsc{display:flex;gap:var(--sp-2);align-items:center;margin-top:4px;color:var(--grey-150);font-size:12px;cursor:pointer}
 /* the waveform is always the bottom; Scores ▸ swaps it for the scoreboard */
 body.shell:not([data-tab="learn"]) #track{display:flex}
-body.shell #bpanel,body.shell[data-tab="learn"].scores #bpanel{display:none}
-body.shell.scores #bpanel{display:flex}body.shell.scores #track #tbody{display:none}body.shell.scores #track{flex:0 0 auto;min-height:0}
+body.shell #bpanel{display:none}
+body.shell.scores #bpanel,body.shell[data-tab="learn"].scores #bpanel{display:flex}  /* audit Dec 17b: Scores during Check showed nothing */body.shell.scores #track #tbody{display:none}body.shell.scores #track{flex:0 0 auto;min-height:0}
 #ubar{display:none!important}
 #tlev .tdiv{display:none}
 /* volume + metronome in the song bar, left of play/stop (the old metronome button goes) */
