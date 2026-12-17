@@ -11,4 +11,9 @@ pkill -f sandbox_server.py 2>/dev/null; sleep 0.5; rm -rf "$SB"; tar xzf "$BASE"
   cd "$HERE/../../app" && exec python3 "$HERE/sandbox_server.py" > "$SB/server.log" 2>&1 ) &
 for i in $(seq 40); do curl -s -o /dev/null "localhost:$PORT/" && break; sleep 0.5; done
 node "$HERE/smoke.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}"; rc=$?
+pkill -f sandbox_server.py; sleep 0.5; rm -rf "$SB"; tar xzf "$BASE" -C "$(dirname "$SB")"  # a fresh library for the bar editor checks
+( export STEMAPP_ROOT="$SB/Music Stems" STEMAPP_STATE="$SB/state" STEMAPP_HOME="$SB/Stem App" STEMAPP_NOTEBOOKS="$SB/nb" STEMAPP_PORT=$PORT
+  cd "$HERE/../../app" && exec python3 "$HERE/sandbox_server.py" > "$SB/server.log" 2>&1 ) &
+for i in $(seq 40); do curl -s -o /dev/null "localhost:$PORT/" && break; sleep 0.5; done
+node "$HERE/bars.test.js" "http://localhost:$PORT/" || rc=1
 pkill -f sandbox_server.py; exit $rc

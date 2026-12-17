@@ -27,7 +27,7 @@ const BAR_FUL = {
   list: () => partsNow().map((p) => ({ ...p, n: p.name || '' })),
   put: (list) => setParts(list.map(({ n, ...p }) => ({ ...p, name: n }))) !== false,
   names: () => PART_NAMES,
-  keyOf: (i) => (i === 0 ? '`' : String(i + 1)),  // ` = Intro, 2-8, 9 = Outro (1 is Bar 1)
+  keyOf: (i) => (PART_TYPES[i] || {}).key || '',  // the part table's keys: ` Intro, 2-8, 9 Outro (1 is Bar 1)
   color: (n) => PARTC[n] || '#ccc',
   label: (list, i) => partLabels(list.map((c) => ({ ...c, name: c.n })))[i] || 'the blank space',
   pinned: (c) => Math.abs(c.b) < BAR_SAME,  // Bar 1's part moves with Bar 1
@@ -126,14 +126,15 @@ function barNameRow(bar, b, x, y) { let el = $('#namerow'); if (!el) { el = docu
 function barEdgeDrag(e, bar, b0) { if (barLocked()) return; const host = e.currentTarget, list0 = bar.list(); let j = barAt(list0, b0); const endDrag = j < 0;
   if (endDrag) { list0.push({ b: b0, n: '', by: 'andy' }); list0.sort((a, b) => a.b - b.b); j = barAt(list0, b0); }
   if (bar.pinned(list0[j])) return; const lo = j > 0 ? list0[j - 1].b : -1e9, hi = j + 1 < list0.length ? list0[j + 1].b : Infinity, sb = soundBeats(), endB = sb ? sb[3] : Infinity;
-  const lab = endDrag ? bar.label(list0, j - 1) : bar.label(list0, j), wasPicked = bar.picked() != null && Math.abs(bar.picked() - b0) < BAR_SAME;
+  const tail = endDrag || (!list0[j].n && j === list0.length - 1);  // the blank that marks where the last block ends
+  const lab = tail ? bar.label(list0, j - 1) : bar.label(list0, j), wasPicked = bar.picked() != null && Math.abs(bar.picked() - b0) < BAR_SAME;
   e.preventDefault(); e.stopPropagation(); host.setPointerCapture(e.pointerId); let moved = false, nb = b0;
-  const at = (b) => { const l = list0.map((c, i) => (i === j ? { ...c, b, by: 'andy' } : c)); if (endDrag && b >= endB - 0.25) l.splice(j, 1); return l; };
+  const at = (b) => { const l = list0.map((c, i) => (i === j ? { ...c, b, by: 'andy' } : c)); if (tail && b >= endB - 0.25) l.splice(j, 1); return l; };
   const mv = (m) => { if (!moved && Math.abs(m.clientX - e.clientX) < 3) return; if (!moved) { barUndoMark(); moved = true; } else creepDrag(m, mv); S.ptDragAt = Date.now();
     const b = bar.snap(xToBeat(m.clientX, host), list0[j], m); if (b <= lo + BAR_SAME || b >= hi - BAR_SAME || Math.abs(b - nb) < 0.001) return; nb = b;
-    if (!bar.put(at(b))) return; if (!endDrag && (wasPicked || bar.k === 'ful')) bar.pick(b); draw(); updateHdr(); };
+    if (!bar.put(at(b))) return; if (!tail && (wasPicked || bar.k === 'ful')) bar.pick(b); draw(); updateHdr(); };
   const up = () => { host.removeEventListener('pointermove', mv); host.removeEventListener('pointerup', up); if (!moved) return; S.ptDragAt = Date.now();
-    toast(endDrag ? (nb >= endB - 0.25 ? `${cap(lab)} runs to the end` : `${cap(lab)} now ends at ${fmtBeat(nb)}`) : `${cap(lab)} now starts at ${fmtBeat(nb)}`, 1200); };
+    toast(tail ? (nb >= endB - 0.25 ? `${cap(lab)} runs to the end` : `${cap(lab)} now ends at ${fmtBeat(nb)}`) : `${cap(lab)} now starts at ${fmtBeat(nb)}`, 1200); };
   host.addEventListener('pointermove', mv); host.addEventListener('pointerup', up); }
 // drag a block by its middle onto another (swap, ⌥ copy). Full's parts can also be dropped on a Song rack pad (out()).
 // A plain click (no move) calls click(m) — the click re-renders the bar, so the browser's own click/dblclick never comes.

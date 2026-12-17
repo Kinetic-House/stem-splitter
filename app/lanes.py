@@ -158,6 +158,14 @@ def _clean_cuts(stem: str, cuts) -> list | None:
     return starts.tidy(out, "n")  # one per beat, named wins, two blanks at the end -> the first is the end
 
 
+def check_cuts(by_stem: dict) -> None:
+    """Raises on any stem or name a save can't take, so a Set writes all of it or none of it."""
+    for stem, cuts in (by_stem or {}).items():
+        if stem not in FIX_KEY:
+            raise ValueError(f"no bar for {stem}")
+        _clean_cuts(stem, cuts)
+
+
 def set_cuts(rel: str, stem: str, cuts, draft: bool = False) -> dict:
     """His whole list of starts for a stem (None = back to Scan's blocks)."""
     if stem not in FIX_KEY:
@@ -214,6 +222,7 @@ def lane(rel: str, stem: str) -> dict:
             raise
         E._log(f"lane {stem}: {rel}: Scan's blocks not read ({type(e).__name__}: {e})")
         out = {"blocks": [], "names": GROOVES if stem == "drm" else VOCALS if stem == "vox" else []}
+    out["scan"] = out.get("blocks") or []  # Scan's own blocks, for "Back to Scan's blocks" before Set
     if cuts is not None:
         out["blocks"] = _apply_cuts(stem, out.get("blocks") or [], cuts)
         out["cuts"] = cuts

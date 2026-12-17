@@ -87,10 +87,10 @@ function chordBox(b, lab) { let el = $('#chordbox'); if (!el) { el = document.cr
 const SB = { ton: null, busy: {} };
 // Andy 21:55 Dec 16: in Learn a Lane fix is a draft until the step is saved; outside Learn it saves at once
 const laneDraft = () => typeof railsOn === 'function' && railsOn();
-function sbPut(k, rel, r) { SB[k] = { rel, v: r.blocks, names: r.names, ok: r.ok || [], sections: r.sections || [], draft: !!r.draft, cuts: r.cuts || null }; if (S.song === rel) { draw(); if (typeof rlLaneChanged === 'function') rlLaneChanged(k); if (typeof scoreTop === 'function') scoreTop(); } return SB[k]; }
+function sbPut(k, rel, r) { SB[k] = { rel, v: r.blocks, scan: r.scan || null, names: r.names, ok: r.ok || [], sections: r.sections || [], draft: !!r.draft, cuts: r.cuts || null }; if (S.song === rel) { draw(); if (typeof rlLaneChanged === 'function') rlLaneChanged(k); if (typeof scoreTop === 'function') scoreTop(); } return SB[k]; }
 function stemBarKind() { return S.warp && ['ton', 'drm', 'vox'].includes(S.clip) ? S.clip : null; }
 function stemBarLoad(k, rel = S.song) { return api('/api/song/lane', { rel, stem: k }).then((r) => sbPut(k, rel, r)); }
-function stemBarData(k) { const d = SB[k]; if (d && d.rel === S.song) return d.v;
+function stemBarData(k) { const d = SB[k]; if (d && d.rel === S.song) return typeof sbView === 'function' ? sbView(k, d) : d.v;  // his unsaved starts first (stembar.js)
   if (!SB.busy[k + S.song]) { const rel = S.song; SB.busy[k + rel] = 1; stemBarLoad(k, rel).catch(() => {}).finally(() => { delete SB.busy[k + rel]; }); }
   return null; }
 const sbOk = (k, b0) => { const d = SB[k]; return !!(d && d.rel === S.song && (d.ok || []).some((o) => Math.abs(+o - b0) < 1e-6)); };
@@ -229,61 +229,17 @@ function onPartsHover(e) { if (e.buttons) return; const k = S.warp && !S.locked 
   e.currentTarget.style.cursor = k >= 0 ? 'ew-resize' : '';
   document.querySelectorAll('#partsband .pt>b.edgeL,#partsband .pt>b.edgeR').forEach((b) => { b.classList.remove('edgeL', 'edgeR'); b.style.cursor = ''; });
   if (lab && k >= 0) { lab.style.cursor = 'ew-resize'; lab.classList.add(k === +el.dataset.pi ? 'edgeL' : 'edgeR'); } }
-function onPartsDown(e) { if (e.button !== 0 || !S.warp || S.locked) return; const ed = e.target.closest('.pedge'), i = ed ? +ed.dataset.pi : partEdgeAt(e); if (i < 0) return partBodyDrag(e);
-  if (i >= partsNow().length) return lastEdgeDrag(e);
-  const host = e.currentTarget, ps0 = partsNow(), lo = i > 0 ? ps0[i - 1].b : -1e9, hi = i + 1 < ps0.length ? ps0[i + 1].b : Infinity, lab = partLabels(ps0)[i];
-  e.preventDefault(); e.stopPropagation(); host.setPointerCapture(e.pointerId); let moved = false, nb = ps0[i].b;
-  const mv = (m) => { if (!moved && Math.abs(m.clientX - e.clientX) < 3) return; if (!moved) { partUndo(); moved = true; } else creepDrag(m, mv); S.ptDragAt = Date.now();
-    const raw = xToBeat(m.clientX, host), free = m.metaKey || m.ctrlKey || (lab === 'Intro' && m.altKey), b = free ? Math.round(raw * 1000) / 1000 : ps0[i].name === 'Intro' ? Math.round(raw * 2) / 2 : snapGrid(raw);  // Andy 02:45 Dec 15: the Intro locks to a beat or &, ⌥ = fine if (b <= lo + 0.01 || b >= hi - 0.01 || Math.abs(b - nb) < 0.001) return;
-    nb = b; const ps = partsNow(); setParts(ps.map((p, j) => (j === i ? { ...p, b, by: 'andy' } : p))); S.sel = 'part'; S.selPart = i; draw(); updateHdr(); };
-  const up = () => { host.removeEventListener('pointermove', mv); host.removeEventListener('pointerup', up); if (moved) { S.ptDragAt = Date.now(); toast(`${lab} now starts at ${fmtBeat(nb)}`, 1200); } };
-  host.addEventListener('pointermove', mv); host.addEventListener('pointerup', up); }
-/* Andy 08:53 Dec 15: drag the last part's right edge: a blank space starts there (what's after it doesn't count, like any blank);
-   dragged back to the end of the sound, the blank goes again */
-function lastEdgeDrag(e) { const host = e.currentTarget, ps0 = partsNow().filter((p) => p.name || p !== partsNow()[partsNow().length - 1]), last = ps0[ps0.length - 1], sb = soundBeats(), endB = sb ? sb[3] : Infinity;
-  e.preventDefault(); e.stopPropagation(); host.setPointerCapture(e.pointerId); let moved = false, nb = null;
-  const mv = (m) => { if (!moved && Math.abs(m.clientX - e.clientX) < 3) return; if (!moved) { partUndo(); moved = true; } S.ptDragAt = Date.now();
-    const b = snapGrid(xToBeat(m.clientX, host)); if (!last || b <= last.b + 0.01 || b === nb) return; nb = b;
-    setParts(b >= endB - 0.25 ? ps0 : ps0.concat([{ b, name: '', by: 'andy' }])); S.sel = 'part'; S.selPart = ps0.length - 1; draw(); updateHdr(); };
-  const up = () => { host.removeEventListener('pointermove', mv); host.removeEventListener('pointerup', up); if (moved && nb != null) { S.ptDragAt = Date.now(); toast(nb >= endB - 0.25 ? `${partLabels(ps0)[ps0.length - 1]} runs to the end` : `${partLabels(ps0)[ps0.length - 1]} now ends at ${fmtBeat(nb)}`, 1200); } };
-  host.addEventListener('pointermove', mv); host.addEventListener('pointerup', up); }
-// Andy 01:29-01:31: drag any part block onto another space. The spaces keep their starts and lengths; only names move.
-// Onto a blank: the part moves there and leaves a blank. Onto another part: the two swap. ⌥ copies instead (the dragged part stays).
-function partBodyDrag(e) { const el = e.target.closest('.pt'); if (!el || el.classList.contains('blank')) return; const i = +el.dataset.pi, host = e.currentTarget;
-  let moved = false, over = null; const hl = (t) => { if (over) over.classList.remove('dropok'); over = t; if (over) over.classList.add('dropok'); };
-  const under = (m) => { const b = document.elementsFromPoint(m.clientX, m.clientY).map((t) => t.closest && t.closest('#partsband .pt')).find(Boolean); return b && +b.dataset.pi !== i ? b : null; };
-  const mv = (m) => { if (!moved && Math.abs(m.clientX - e.clientX) < 6) return; if (!moved) { moved = true; host.setPointerCapture(e.pointerId); host.style.cursor = 'grabbing'; } if (typeof rkDragHover === 'function' && rkDragHover(m)) return hl(null); hl(under(m)); };  // Andy 2026-12-16: or onto a Song rack pad
-  const up = (m) => { host.removeEventListener('pointermove', mv); host.removeEventListener('pointerup', up); host.style.cursor = ''; if (!moved) return; S.ptDragAt = Date.now(); if (typeof rkDropAt === 'function' && rkDropAt(m, partLabels(partsNow())[i])) return hl(null); const t = under(m); hl(null);
-    if (!t) return; const j = +t.dataset.pi, ps = partsNow(), nm = ps[i].name, was = ps[j].name, copy = m.altKey; if (nm === was) return;
-    partUndo(); if (setParts(ps.map((p, k) => (k === j ? { ...p, name: nm, by: 'andy' } : k === i && !copy ? { ...p, name: was, by: 'andy' } : p))) === false) return;
-    S.sel = 'part'; S.selPart = j; S.cursor = ps[j].b; draw(); updateHdr();
-    toast(copy ? `${nm} copied to ${fmtBeat(ps[j].b)}` : was ? `${nm} and ${was} swapped` : `${nm} moved to ${fmtBeat(ps[j].b)} (old spot left blank)`, 1800); };
-  host.addEventListener('pointermove', mv); host.addEventListener('pointerup', up); }
-function nudgePart(i, d) { const ps = partsNow(), p = ps[i]; if (!p || !S.warp) return false; if (S.locked) return toast(VER_MSG, 3000), true;
-  if (Math.abs(p.b) < 0.01) return toast("Bar 1's part moves with Bar 1."), true;  const b = Math.round((p.b + d) * 1000) / 1000, lo = i > 0 ? ps[i - 1].b : -1e9, hi = i + 1 < ps.length ? ps[i + 1].b : Infinity;
-  if (b <= lo + 0.01 || b >= hi - 0.01) return toast(`${partLabels(ps)[i]} can't pass the next part.`, 1200), true;
-  partUndo(); setParts(ps.map((q, j) => (j === i ? { ...q, b, by: 'andy' } : q))); S.cursor = b; if (S.playing) play(null, secAt(b)); draw(); updateHdr(); toast(`${partLabels(partsNow())[i]} now starts at ${fmtBeat(b)}`, 900); return true; }
+// Full's parts bar on the shared bar editor (bars.js): edge drags, the last part's end, body drags, ← →, double-click, name row
+function onPartsDown(e) { if (e.button !== 0 || !S.warp || S.locked) return; const ed = e.target.closest('.pedge'), i = ed ? +ed.dataset.pi : partEdgeAt(e);
+  if (i < 0) return barBodyDrag(e, BAR_FUL, { overOut: (m) => typeof rkDragHover === 'function' && rkDragHover(m),  // Andy 2026-12-16: or onto a Song rack pad
+    out: (m, b) => { const ps = partsNow(), k = barAt(ps, b); return typeof rkDropAt === 'function' && k >= 0 && rkDropAt(m, partLabels(ps)[k]); } });
+  const ps = partsNow(); if (i < ps.length) return barEdgeDrag(e, BAR_FUL, ps[i].b);
+  /* Andy 08:53 Dec 15: drag the last part's right edge: a blank space starts there; dragged back to the end of the sound, it goes */
+  const last = ps.filter((p) => p.name).pop(); if (last) barEdgeDrag(e, BAR_FUL, barEndBeat(ps, barAt(ps, last.b))); }
+function nudgePart(i, d) { const p = partsNow()[i]; if (!p || !S.warp) return false; BAR_FUL.pick(p.b); return barNudge(BAR_FUL, d); }
 function onPartsDbl(e) { if (!S.warp || e.target.closest('.si[data-st]')) return; e.preventDefault(); if (S.locked) return toast(VER_MSG, 3000);
-  const host = $('#partsband'), raw = xToBeat(e.clientX, host), b = e.metaKey || e.ctrlKey ? Math.round(raw * 1000) / 1000 : snapGrid(raw), ps = partsNow();
-  if (ps.some((p) => Math.abs(p.b - b) < 0.01)) { const k = ps.findIndex((p) => Math.abs(p.b - b) < 0.01); S.sel = 'part'; S.selPart = k; draw(); return nameRow(b, e.clientX, host.getBoundingClientRect().bottom); }
-  partUndo(); const prev = ps.filter((p) => p.b < b).pop(); setParts(ps.concat([{ b, name: (prev || {}).name || 'Verse', by: 'andy' }]));
-  S.sel = 'part'; S.selPart = partsNow().findIndex((p) => Math.abs(p.b - b) < 0.01); S.cursor = b; draw(); updateHdr(); nameRow(b, e.clientX, host.getBoundingClientRect().bottom); }
-function nameRow(b, x, y) { let el = $('#namerow'); if (!el) { el = document.createElement('div'); el.id = 'namerow'; document.body.appendChild(el); }
-  const cur = (partsNow().find((p) => Math.abs(p.b - b) < 0.01) || {}).name; let typed = '', hi = -1, tmo = 0;
-  el.innerHTML = PART_NAMES.map((n, i) => `<button data-i="${i}" class="${n === cur ? 'on' : ''}" style="border-left:4px solid ${PARTC[n] || '#ccc'}">${esc(n)}</button>`).join('');
-  el.style.display = 'flex'; el.style.left = Math.max(8, Math.min(x - 20, innerWidth - el.offsetWidth - 8)) + 'px'; el.style.top = (y + 4) + 'px';
-  const close = () => { el.style.display = 'none'; document.removeEventListener('keydown', key, true); document.removeEventListener('pointerdown', out, true); };
-  const pick = (n) => { close(); const ps = partsNow(), k = ps.findIndex((p) => Math.abs(p.b - b) < 0.01); if (k < 0) return;
-    setParts(ps.map((p, j) => (j === k ? { ...p, name: n, by: 'andy' } : p))); S.sel = 'part'; S.selPart = k; draw(); updateHdr(); toast(`${n} starts at ${fmtBeat(b)}`, 1200); };
-  const show = () => el.querySelectorAll('button').forEach((bt, i) => bt.classList.toggle('hi', i === hi));
-  const key = (k) => { if (k.key === 'Escape') { k.preventDefault(); k.stopImmediatePropagation(); return close(); }
-    if (k.key === 'Enter') { k.preventDefault(); k.stopImmediatePropagation(); return hi >= 0 ? pick(PART_NAMES[hi]) : close(); }
-    if (k.key.length === 1 && /[a-z -]/i.test(k.key) && !k.metaKey && !k.ctrlKey) { k.preventDefault(); k.stopImmediatePropagation(); clearTimeout(tmo); typed += k.key.toLowerCase(); tmo = setTimeout(() => { typed = ''; }, 1200);
-      const m = PART_NAMES.map((n, i) => [n, i]).filter(([n]) => n.toLowerCase().startsWith(typed)); if (m.length === 1) return pick(m[0][0]); hi = m.length ? m[0][1] : hi; show(); return; }
-    close(); };
-  const out = (p) => { if (!el.contains(p.target)) close(); };
-  el.onclick = (c) => { const bt = c.target.closest('button[data-i]'); if (bt) pick(PART_NAMES[+bt.dataset.i]); };
-  setTimeout(() => { document.addEventListener('keydown', key, true); document.addEventListener('pointerdown', out, true); }, 0); }
+  const host = $('#partsband'), raw = xToBeat(e.clientX, host); barAdd(BAR_FUL, e.metaKey || e.ctrlKey ? barFine(raw) : snapGrid(raw), e.clientX, host.getBoundingClientRect().bottom); }
+function nameRow(b, x, y) { barNameRow(BAR_FUL, b, x, y); }
 // Andy 2026-12-14 00:27-00:29 local (cards): number keys 1-8 = the part types in name-row order (4 = Chorus).
 // With a selection: the selection becomes that part (its start AND end; the part after it starts at the selection's end
 // with the name it had there). Otherwise it works at the play line: renames a part starting there, else starts one there.
@@ -309,6 +265,7 @@ addEventListener('keydown', () => { S.ptLastClick = null; }, true);  // a key be
 addEventListener('keydown', (e) => {
   if (!/^[1-9`]$/.test(e.key) || e.metaKey || e.ctrlKey || e.altKey || !S.info || !S.warp || S.pv || S.libActive || e.target.matches('input,select,textarea') || $('#overlay').style.display === 'flex') return;
   if (typeof trainOn === 'function' && trainOn() && S.tstep === 1 && /^[1-5]$/.test(e.key)) return;  // the Drums step keeps 1-5 for its rows
+  if (stemBarKind()) return;  // Andy 19:46 Dec 17: on a Drums / Tonal / Vocals bar the numbers are that bar's names (stembar.js)
   // Andy 05:41 Dec 15: ` = Intro, 1 = The One (on the play line), 2-8 = Verse, Pre, Chorus, Post, Bridge, Instrumental, Break, 9 = Outro (Andy 2026-12-17)
   if (e.key === '1') { e.preventDefault(); e.stopImmediatePropagation(); if (S.locked) return toast(VER_MSG, 3000);
     const ts = tapSpot(); if (!ts) return toast('Set the play line first.'); const at = ts.b; return tTake({ k: 'drop', t: Math.max(0, secAt(at)) }); }
@@ -335,11 +292,7 @@ addEventListener('keydown', (e) => {
 }, true);
 // Andy 2026-12-14 00:43 local: click a part, loop or fill in the bands, then Delete (or right-click > Remove) takes it out.
 function removePicked() { if (!S.warp) return false; if (S.locked) { toast(VER_MSG, 3000); return true; }
-  if (S.sel === 'part' && S.selPart != null) { const ps = partsNow(), p = ps[S.selPart]; if (!p) return false;
-    if (Math.abs(p.b) < 0.01 && !p.name) { toast("Bar 1's part can't be joined away: name it with ` or 2-9, or move the Groove."); return true; }  // Andy 00:48: it can be blanked, though
-    const lab = partLabels(ps)[S.selPart]; partUndo();
-    if (p.name) { setParts(ps.map((q, j) => (j === S.selPart ? { ...q, name: '', by: 'andy' } : q))); draw(); updateHdr(); toast(`Removed ${lab}: \` or 2-9 names the gap, Delete joins it`, 3000); return true; }  // Andy 00:44: a removed part leaves a blank space
-    setParts(ps.filter((_, j) => j !== S.selPart)); S.selPart = null; S.sel = 'cursor'; draw(); updateHdr(); toast('Blank space joined to the part before', 1500); return true; }
+  if (S.sel === 'part' && S.selPart != null) return partsNow()[S.selPart] ? barRemove(BAR_FUL) : false;  // Andy 00:44: a removed part leaves a blank space; Delete on a blank joins it
   if (S.sel === 'rg' && S.selRegion && S.selRegion[0] === 'L') { const g = ((S.bandItems || {}).loops || []).find((x) => x.id === S.selRegion && x.idx);
     if (!g) return false; partUndo(); setLoops(loopsNow().filter((_, i) => !g.idx.includes(i))); S.selRegion = null; S.selRange = null; S.sel = 'cursor'; unloopPlay(); draw(); updateHdr(); toast(`Removed ${g.label} loop${g.idx.length > 1 ? 's' : ''}`, 1200); return true; }
   return false; }
