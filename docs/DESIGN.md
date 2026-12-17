@@ -19,7 +19,7 @@ The two signal tokens are the accent `--needs` #ffa529 (needs you) and danger `-
 
 Everything else is grey or white, as in Live. That covers buttons, selection, ticks, the playhead, markers and folder icons.
 
-Put every colour in **one table at the top of `app/index.html`**. The page, the canvas drawing and the Push LED code all read from that table. Today the colours live in `COLORS`, `TAGC`, `TXTC`, `PARTC`, `LABC` and about 150 inline hex values.
+Every colour is a token in **one table: the `:root` block at the top of `app/ui/app.css`**. The page uses them as `var(--x)`; the canvas drawing and the Push LED code read the same values through `tok()` in `app/ui/core.js` (see Tokens in code).
 
 ### Stems
 
@@ -79,7 +79,7 @@ Remove from the page: green `#5fb85f`, `#8fd18f` and `#4cd964` used as "done/go"
 
 ## 2. Text (typography)
 
-**Family:** the Mac system font (San Francisco), on purpose: it is what Live and macOS use, so the app reads as part of the same desk. It loads from the system stack `-apple-system, BlinkMacSystemFont, "Inter", system-ui, sans-serif`, with no web font to fetch. Inter is only a fallback where Inter is installed. Logs and the job line use `ui-monospace, Menlo, monospace`. Numbers in columns (BPM, counts) use tabular figures.
+**Family:** the Mac system font (San Francisco), on purpose: it is what Live and macOS use, so the app reads as part of the same desk. Andy kept it on 2026-12-17 over IBM Plex Sans, Geist and DM Sans (picture `app-mockups/design-system-2026-12-16/g4-fonts.png`). One token holds it: `--font` (`-apple-system, BlinkMacSystemFont, system-ui, sans-serif`) in the app.css `:root`; every `font:` rule uses `var(--font)` and canvas text uses `FONT` (core.js, read from the token). No web font, nothing to bundle. `--font-mono` (`ui-monospace, SFMono-Regular, Menlo, monospace`) is only for logs, file names and the job line. Numbers in columns (BPM, counts) use tabular figures. Weights 400 and 600 only; sizes 10 / 12 / 14 (canvas labels on the waveform may stay at their own sizes, they are measured to fit).
 
 There are only three sizes:
 
@@ -207,6 +207,18 @@ Change these only together with the JavaScript that measures them:
 | warp strip 18px | song view bands | `WARP_LANE` in `song.js` |
 | Song rack pad gap 8px | `.rkgrid` `gap` | `rkFit()` / `rkLowH()` in `rack.js` |
 
+## 10. Done green, Set green, one job for orange (2026-12-17)
+
+Andy, 2026-12-17 (design-system grill, picture `g1-done-colour.png` in project files): **soft green `--ring-done` #5fbf6a is official** and is the fourth colour with a meaning: **done / Scan got it right**. It marks finished Learn steps, "Scan was right", good scores and the ✓ Set tag. It is soft on purpose so it never reads as the bright vox green #22e05a. This replaces section 1's "done ticks are light grey (no green)".
+
+**Set is green too** (Andy, same day, picture `g2-set-colour.png`): the padlock, the library stage icons when on (lock, lit bulb, exported arrow) and the ✓ Set tag use `--ring-done`. `--lock` is now an alias of it. Yellow means only the ton stem.
+
+**Orange keeps one job** (Andy, same day, picture `g3-tab-underline.png`): the open Home / Tests / Export tab has a **white** underline, like Live, and the search box's focus edge is white. Orange stays on the next-step button, the lightbulb, question marks, "N ready", the Learn bubble and the step you are on.
+
+**Two weights only:** 400 for reading, 600 for titles, names and buttons (the old 500 and 700 moved to 600). The 72px countdown keeps its own size.
+
+- **Font (Andy 2026-12-17):** keep the Mac system font. All text now names one token, `--font` (was ~45 separate font lists); the last 700 weights and 11 px shorthands went to 600 / 12.
+
 ## Shape
 
 - **Radius `--radius` 3px** on every button, field, pane, key chip, pad and preview, as in Live (§3).
@@ -256,7 +268,11 @@ The tokens live in the `:root` block at the top of `app/ui/app.css`: one grey ra
 
 **One colour table.** Every stem, part and warp-marker colour is a token there too: `--ful`, `--drm`, `--ton`, `--vox`, `--ful-ink` (the black main waveform), `--ful-text`, `--drm-text`, `--part-intro` … `--part-break`, `--mark-drop` … `--mark-section`. `app/ui/core.js` reads them with `tok('name')` to build `TAGC`, `COLORS`, `TXTC`, `PARTC` and `LABC` for the canvas drawing and the Push LEDs, and `rings.js` reads `--ring-done` and `--needs`. To change a stem or part colour, change the token in `app.css` only.
 
-## 10. Library step tabs
+## Design kit
+
+`docs/kit.html` shows every colour token, text size, button, panel, line kind, song row, part, stem, pad, status mark, gap and corner, drawn with `app/ui/app.css` itself. Open it in a browser from the repo; it updates whenever app.css changes.
+
+## 11. Library step tabs
 
 Picked by Andy, 2026-12-14. Today's row ("All > ✓ Listen > ✓ Check types > Skim easy > ...") reads like a Finder path. It becomes a row of real tabs.
 
@@ -264,7 +280,7 @@ Picked by Andy, 2026-12-14. Today's row ("All > ✓ Listen > ✓ Check types > S
 - **Renames:** Skim easy → Quick check. To answer → Answer. Fills to check → Fills. Loops to check → Loops. Ready to export → Export.
 - **Search** (ADR 0080) stays at the very left, before All: a narrow box with a line-icon magnifier that widens while typing. ⌘F focuses it. Typing keeps you on the open tab, and every bubble shrinks to the matching songs; orange still means they need you, and a tab with no matches shows a dim 0. Clicking another tab keeps the words and searches that tab. Esc or ✕ clears.
 - **All** sits left, after search, with a 1px divider after it, because it's a view of every song, not a step.
-- **Numbers:** each step shows a quiet grey number before its name. Once a step is finished, a grey ✓ replaces the number and the name goes quiet grey.
+- **Numbers:** each step shows a quiet grey number before its name. Once a step is finished, a ✓ replaces the number and the name goes quiet grey. Since section 10 (2026-12-17), done ticks are soft green `--ring-done`.
 - **Count bubbles:** orange (#ffa529, black text) only when those songs need Andy (Quick check, Answer, Fills, Loops). Otherwise grey #555. Export's count is grey.
 - **Empty tabs:** a tab is never hidden. It shows a dim 0, so positions never move.
 - **Open tab:** the picked look, with background #3d3d3d, white text and a 2px white underline.
@@ -283,7 +299,7 @@ Picked by Andy, 2026-12-14. Today's row ("All > ✓ Listen > ✓ Check types > S
 
 ![step tabs](design-img/library-steps-final.png)
 
-## 11. Stem settings column
+## 12. Stem settings column
 
 Picked by Andy, 2026-12-14.
 
