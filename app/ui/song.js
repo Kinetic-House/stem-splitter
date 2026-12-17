@@ -1122,8 +1122,6 @@ function draw() {
     const L = [layer('ful', S.full, S.clip === 'ful' ? COLORS.ful : '#5a5a5a')].concat(S.info.stems.filter((s) => S.stemAudio[s.tag] && !s.silent).map((s) => layer(s.tag, S.stemAudio[s.tag], COLORS[s.tag])));
     L.filter((l) => l[0] !== S.clip).forEach(([t, a, c]) => drawWave(a, '#8a8a8a', 0, H, .13)); // other stems: a faint grey shadow (fainter 2026-12-12 so the picked wave stands out) (Andy 2026-12-11)
     L.filter((l) => l[0] === S.clip).forEach(([t, a, c]) => drawWave(a, c, 0, H, 1)); }
-  // stem clip starts
-  if (S.view !== 'Full') for (const s of S.info.stems) if (s.tag !== 'fill') { const x = Math.round(beatToX(clipStart(s.tag), W)); if (x >= 0 && x <= W) { g.fillStyle = COLORS[s.tag]; g.fillRect(x, 0, 2, 10); } }
   // fill box
   const m = Object.assign({}, S.info.mark || {}, S.edit);
   /* Andy 20:54: loops and fills are a BAR along the bottom (like Live's loop brace), start to end with the name inside;
