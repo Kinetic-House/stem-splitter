@@ -190,9 +190,6 @@ document.addEventListener('click', async (e) => {
   if (regList && regX && regX[regList + '_open']) { regX[regList + '_open'] = false; api('/api/song/checked', { rel: cur, what: regList }).then(() => refreshTray()).catch((x) => toast(x.message)); nx = (libShown().find((d) => d.rel !== cur && (trayOf(d.rel) || {})[regList + '_open']) || {}).rel || null; }
   else if (regList) nx = null;
   const viaTrain = !regList && S.lfilter === 'answer' && S.tLoopsDone === cur;  // Train's Loops + fills step checks them (Fills / Loops tabs folded into Train, Andy 2026-12-15)
-  if (S.learnRun && !wasCheck) { const LR = S.learnRun; if (!LR.done.includes(cur)) LR.done.push(cur);
-    if (!nx) { const order = (S.qs && S.qs.order) || [], pool = likeThis(LR.kind, LR.topic).map((d) => d.rel).filter((r) => r !== cur && !(S.answeredHere || []).includes(r));
-      nx = order.find((r) => pool.includes(r)) || pool[0] || null; if (!nx) { toast('Done: no more songs like this.', 6000); S.learnRun = null; } } }
   if (!nx && !regList && S.lfilter === 'answer' && typeof trainNextAfter === 'function') nx = trainNextAfter(cur);  // 4 Train: next song in the training list
   if (!nx && !regList) { const order = (S.qs && S.qs.order) || [], i = order.indexOf(cur); nx = order.slice(i + 1).concat(order.slice(0, Math.max(0, i))).find((r) => r !== cur && unsure(trayOf(r))) || null; }
   const only = S.learnOnly === cur; if (only) { nx = null; S.learnOnly = null; }  // Andy 22:17: a grey bulb was Learn for just this song: back to the library after it

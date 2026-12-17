@@ -227,9 +227,8 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #fixtray{max-height:inherit}.trtop .trtitle{text-transform:none;letter-spacing:0;font-size:12px;color:var(--grey-200);font-weight:600}
 .sc.ask{color:var(--grey-950);background:var(--needs);border-radius:50%;width:17px;height:17px;line-height:17px;font-weight:600;cursor:pointer;font-size:12px}.sc.ask:hover{box-shadow:0 0 0 2px var(--needs-soft)}.sc.fix{color:var(--grey-200);font-weight:600}
 .lsep{color:var(--grey-500);font-size:12px;margin:0 -1px}.ltab.done{color:var(--grey-350)}.ltab.done:not(.on){font-size:12px}
-.lnq{font-size:14px;color:var(--needs);font-weight:600;margin:2px 0}.lnbar{position:relative;height:18px;border-radius:9px;background:var(--grey-750);overflow:hidden;margin:6px 0 4px}.lnbar i{position:absolute;left:0;top:0;bottom:0}.lnbar span{position:relative;font-size:12px;line-height:18px;padding-left:8px;color:var(--grey-0);text-shadow:0 1px 2px var(--grey-950)}
 .tukind.hl{outline:1px solid var(--needs);border-radius:var(--radius)}
-.qlr{color:var(--needs);font-size:12px;border:1px solid var(--needs);border-radius:var(--radius-panel);padding:0 5px}
+
 #tbar #lsearch{flex:0 1 150px;min-width:100px}#tbar .ltab{padding:3px 6px}#tbar .ltabs{gap:0}
 
 .lct{flex:1;border:0;background:transparent;color:var(--grey-350);font:600 12px var(--font);padding:3px 0;border-radius:10px;cursor:pointer}.lct:hover{color:var(--grey-150);background:var(--grey-750)}.lct.on{background:var(--grey-650);color:var(--grey-0)}
@@ -270,7 +269,6 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .tctl input.sel{height:22px;padding:0 4px}
 .tscore{border-top:1px solid var(--line-row);padding-top:6px}.tsrow{display:grid;grid-template-columns:62px minmax(0,1fr) 40px;gap:var(--sp-2);align-items:center;font-size:12px;color:var(--grey-350);margin-top:3px}
 .tsbar{height:6px;background:var(--grey-750);border-radius:var(--radius);overflow:hidden}.tsbar i{display:block;height:100%;background:var(--grey-150)}
-.sc.tdot{color:var(--grey-500)}.sc.tdot.ok{color:var(--grey-150)}.sc.tdot.cur{color:var(--needs)}.sc.tkind{color:var(--grey-350);white-space:nowrap;overflow:visible;font-size:12px;text-align:left;justify-self:start}
 body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{display:none}
 #tsub{display:inline-flex;gap:2px;margin-left:6px}#tsub .tb{min-height:22px;font-size:12px}
 #drumrows{flex:0 0 auto;order:9;background:var(--grey-900);border-top:1px solid var(--line-panel);user-select:none}

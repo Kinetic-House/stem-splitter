@@ -82,13 +82,6 @@ function learnGroup(rel) { const T = (S.train && S.train.songs) || {}; if ((T[re
 function trainNextAfter(cur) { if (typeof testsOnly === 'function' && testsOnly()) return testNextRel(cur);  // Tests: down the run's list (Andy 17:37)
   const lib = S.lib || [], rows = trainRows(lib, 'open').concat(typeof testFirst === 'function' ? testFirst(trainRows(lib, 'todo')) : trainRows(lib, 'todo')).map((d) => d.rel).filter((r) => r !== cur && (typeof testsKeep !== 'function' || testsKeep(r))); return rows[0] || null; }
 function kindWords(x) { const o = x && x.opening, f = x && x.feel; return [typeof START_TYPES !== 'undefined' && START_TYPES[o] ? START_TYPES[o] : o, typeof FEELS !== 'undefined' && FEELS[f] ? FEELS[f] : f].filter(Boolean).join(' · ') || 'other'; }
-// the 4 step dots + kind of song replace the Grid..Export columns while training (Andy 23:43)
-function trainCell(x, k) {
-  const c = STEPS.indexOf(k), r = trec(x.rel), i = c >= 0 && c < 4 ? TORDER[c] : c;
-  if (c >= 0 && c < 4) { const done = r.done[i], cur = S.song === x.rel && S.tstep === i; return `<span class="sc tdot ${done ? 'ok' : ''} ${cur ? 'cur' : ''}" title="${TSTEPS[i][1]}: ${done ? 'done' : 'not yet'}">${done ? '●' : '○'}</span>`; }
-  if (i === 4) { const n = TORDER.filter((j) => r.done[j]).length, N = TORDER.length; return `<span class="sc tkind" title="Trained: ${n} of ${N} steps done · ${esc(kindWords(x))}"><span class="ttr"><i style="width:${Math.round(100 * n / N)}%"></i></span><b>${n}/${N}</b> ${learnGroup(x.rel) === 'open' ? '<span class="tgtag open">open</span> ' : learnGroup(x.rel) === 'bulk' ? '<span class="tgtag">confirm all</span> ' : ''}${r.why ? `<span class="twhy">${esc(r.why)}</span> · ` : ''}${esc(kindWords(x))}</span>`; }
-  return '<span class="sc"></span>';
-}
 function trainAfterTray() {
   const on = trainOn(); document.body.classList.toggle('training', on); if (!on) { $('#trainpanel') && ($('#trainpanel').innerHTML = '', $('#trainpanel').dataset.h = ''); tBar(); return; }
   if (!S.train) { trainLoad().then(() => { listChanged(); renderTray(); }); }
@@ -465,8 +458,6 @@ function trainInit() {
   S.tsrc = localStorage.getItem('stemapp.trainSrc') || 'adtof';
   // hooks into the other screens (hooks.js; train.js runs first, order 10)
   onAfter('renderTray', 'train', 10, () => trainAfterTray());
-  onBefore('stepCell2', 'train', 10, (x, k) => (trainOn() && x ? { skip: true, value: trainCell(x, k) } : null));
-  if (typeof stepCell === 'function') onBefore('stepCell', 'train', 10, (x, k, raw) => (trainOn() && x && !raw ? { skip: true, value: trainCell(x, k) } : null));
   onAfter('updateHdr', 'train', 10, () => { if (trainOn() && !S.tpBusy) { S.tpBusy = true; try { trainPanel(); } finally { S.tpBusy = false; } } });
   onAfter('play', 'train', 10, () => { if (tSong() && S.song) { const k = S.tstep === 0 || S.tstep === 1 ? 'hear' : null; if (k && !tchk(k)) ttick(k); } });
   onAfter('draw', 'train', 10, () => trainDraw());

@@ -88,38 +88,7 @@ function stepBar(d) { const k = stepKeyOf(d.rel), x = trayOf(d.rel), r = (S.trai
   const cls = (i) => k === 'problems' && i === 0 ? 'bad' : seg[i][1] ? 'ok' : i === cur ? 'cur' : '';
   const all = tip && tip !== words ? `${words} · ${tip}` : words;
   return `<span class="sbar" role="img" aria-label="${esc(all)}" title="${esc(all)}">${seg.map(([n, ok], i) => `<i class="${cls(i)}" title="${n}: ${k === 'problems' && i === 0 ? 'problem' : ok ? 'done' : i === cur ? 'now' : 'not yet'} · ${esc(all)}"></i>`).join('')}</span>`; }
-const STEP_NAME = { grid: 'Grid', stems: 'Stems', parts: 'Parts', one: 'Groove', fills: 'Fills', loops: 'Loops', export: 'Export' };
 const TOPIC_COL = { tempo: 'grid', meter: 'grid', restart: 'grid', key: 'export', drop: 'one', section: 'parts', intro: 'parts', pickup: 'parts' };
-function stepCell2(x, k) {
-  const c = (cls, txt, tip, ask) => `<span class="sc ${cls}" title="${esc(tip)}"${ask ? ` data-ask="${ask}" data-rel="${esc(x.rel)}" role="button" tabindex="0"` : ''}>${txt}</span>`, nm = STEP_NAME[k];
-  if (!x) return c('', '·', nm + ': not started');
-  const st = songState(x), v = x.steps || {}, done = x.st === 'done';
-  if (st === 'damaged') return k === 'grid' ? c('bad', ic('x', 12), "Damaged: can't decode the audio") : c('', '', '');
-  if (st === 'nobeat') return k === 'grid' ? c('bad', ic('x', 12), 'No beat: set aside, no questions') : c('', '', '');
-  if (st === 'failed') { const f = { grid: 'grid', stems: 'split', one: 'drop' }[k]; return (f && v[f] === 'failed') || (k === 'grid' && !['grid', 'split', 'drop'].some((q) => v[q] === 'failed')) ? c('bad', ic('x', 12), nm + ' failed: ' + (shortFlags(x.flags) || '')) : c('', '·', nm); }
-  if (x.st === 'running') { const now = { grid: 'grid', stems: 'split', one: 'drop' }; const cur = ['grid', 'split', 'drop', 'clips'].find((q) => v[q] !== 'ok'); return now[k] === cur ? c('run', '●', nm + ': running now') : now[k] && v[now[k]] === 'ok' ? c('ok', ic('check', 12), nm + ': done') : c('', '·', nm + ': not yet'); }
-  if (!done) return c('', '·', nm + ': not yet');
-  const ts = x.reviewed ? [] : openTopics(x), mine = ts.filter((t) => TOPIC_COL[t] === k);
-  if (k === 'one' && S.fixMap && S.fixMap[x.rel]) return c('fix', '→', 'Fix similar would: ' + fixMove(S.fixMap[x.rel]));
-  if (mine.length) return c('ask', '?', qText(x) + ' · click to learn this kind', mine[0]);
-  if (k === 'one' && isCheckSong(x.rel)) return c('ask', '?', 'Check song: Confirm if the Groove, parts and tempo are right · click to learn', 'drop');
-  if (k === 'fills') return x.fills_open ? c('ask', '?', 'Fills to check: keep, drag or delete · click to learn', 'fills') : x.reviewed ? c('ok', ic('check', 12), 'Fills checked') : c('', '·', 'Fills: after you confirm');
-  if (k === 'loops') return x.loops_open ? c('ask', '?', 'Loops to check', 'loops') : x.reviewed ? c('ok', ic('check', 12), 'Loops checked') : c('', '·', 'Loops: after you confirm');
-  if (k === 'export') return x.exported ? c('ok', ic('check', 12), 'Exported with final names') : c('', '·', 'Not exported yet');
-  if (k === 'stems') return v.split === 'ok' || done ? c('ok', ic('check', 12), 'Stems made') : c('', '·', 'Stems: not yet');
-  return c('ok', ic('check', 12), nm + ': done' + (x.reviewed ? '' : ' (the app is sure)'));
-}
-function stepCell(x, k, raw) {
-  const c = (cls, txt, tip) => raw ? [cls, txt, tip] : `<span class="sc ${cls}" title="${tip}">${txt}</span>`, name = { grid: 'Grid', split: 'Split', drop: 'Groove', clips: 'Clips', name: 'Name' }[k];
-  if (!x) return c('', '·', name + ': not started');
-  const v = (x.steps || {})[k];
-  if (k === 'drop' && x.st === 'done' && !x.reviewed && openTopics(x).some((t) => t === 'drop' || t === 'section')) return c('chk', 'CHECK', 'Groove or next part: needs your answer'); // only when the question is about it
-  if (k === 'name') return x.exported ? c('ok', ic('check', 12), 'Exported') : c('', '·', 'Not exported yet');
-  if (v === 'ok') return c('ok', ic('check', 12), name + ': done');
-  if (v === 'failed' || (x.st === 'failed' && !v && k === 'grid')) return c('bad', ic('x', 12), name + ': failed');
-  if (x.st === 'running' && ['grid', 'split', 'drop', 'clips'].find((s) => (x.steps || {})[s] !== 'ok') === k) return c('run', '●', name + ': running now');  // only the step it's on now
-  return c('', '·', name + ': not yet');
-}
 // Andy 2026-12-12 08:23-08:28: after the batch every song sits in Easy / Check / Hard (replaces ⚑ Unsure); saving moves it on
 const pileOf = PILE_OF;
 const unsure = (x) => ['hard', 'check'].includes(pileOf(x));
@@ -348,7 +317,6 @@ tray.addEventListener('click', async (e) => {
   const so = e.target.closest('[data-sort]'); if (so) { const k = so.dataset.sort; S.lsort = S.lsort && S.lsort[0] === k ? (S.lsort[1] > 0 ? [k, -1] : null) : [k, 1]; listChanged(); return renderTray(); }
   if (id === 'untick') { S.ticked.clear(); listChanged(); return renderTray(); }
   if (id === 'startbtn') { S.startList = startRels(); return ask('start'); }
-  { const q = e.target.closest('[data-ask]'); if (q) { e.stopPropagation(); return learnAsk(q.dataset.rel, q.dataset.ask); } }
   if (b && b.classList.contains('ldbtn')) { const row = b.closest('.lrow[data-rel]'); if (row) openSong(row.dataset.rel); return; }  // Andy 23:41: a click only selects; Load or Enter opens
 });
 async function removeSongs(only) {  // Andy 07:12: song + its stems out of the library, after a confirm; Undo puts them back. Returns true when removed
@@ -553,9 +521,8 @@ function qBarHtml() {
   } else body = (q.keys || []).map((k) => `<button class="tb qkey" data-qkey="${esc(k)}" title="${q.happy ? (/m$/.test(k) ? 'moody (minor)' : 'happy (major)') : esc(k)}">${esc(k)}</button>`).join('');
   // Andy 23:03: "Also teaches" lives here now (the right panel is gone); a learning run shows its count
   const tk = S.qs && S.qs.tk && S.qs.tk[q.rel], also = !tk || /:key$/.test(tk) ? '' : /:section$/.test(tk) ? 'Next part kept for a later lesson' : `Also teaches: ${lessonWhat(tk)} on ${lessonKind(tk)}`;
-  const LR = S.learnRun, lr = LR ? `<span class="qlr" title="Learning run: ${esc(TOPIC_WORD[LR.topic] || LR.topic)} on ${esc(kindName(LR.kind))} songs. Confirm opens the next one like this.">${ic('bulb', 12)} ${LR.done.length + 1}</span>` : '';
   const full = [tip, how, also].filter(Boolean).join('\n');
-  return `<span class="qask" title="${esc(full)}">${qPos(q)}<b style="cursor:help">${esc(short)}</b>${body}${lr}</span>`;
+  return `<span class="qask" title="${esc(full)}">${qPos(q)}<b style="cursor:help">${esc(short)}</b>${body}</span>`;
 }
 function qPlay(t, rate) {
   clearTimeout(S.qTimer); const was = S.click; S.clickRate = rate || 1; if (rate) S.click = true;
@@ -696,32 +663,11 @@ async function tuneClick(e) {
       loadTuning(); refreshQs(); } catch (y) { toast(y.message); } }
 }
 // Andy 2026-12-13 23:03 (library-unify.md): no right panel. One drop-down over the list: Listen (setup questions / progress),
-// 🧠 Tuning, a learning panel (from a song's amber ?), the lesson list, or a Fix similar box.
-const TOPIC_MK = { drop: 'drop', section: 'section', intro: 'intro', pickup: 'pickup', fills: 'fills' };
-const TOPIC_WORD = { drop: 'Groove', section: 'next part', intro: 'Intro', pickup: 'Pickup', tempo: 'tempo', meter: 'feel', restart: 'moved 1', key: 'key', fills: 'fills', loops: 'loops' };
+// Tuning, the lesson list, or a Fix similar box.
 const kindOf = (x) => `${(x && x.opening) || 'other'}|${(x && x.feel) || 'straight'}`;
-const likeThis = (kind, topic) => (S.lib || []).filter((d) => { const x = trayOf(d.rel); return x && kindOf(x) === kind && (topic === 'fills' ? x.fills_open : topic === 'loops' ? x.loops_open : songState(x) === 'answer' && openTopics(x).includes(topic)); });
 function dropOpen() { return !!(S.fixOpen || S.drop || (A.inTray && A.mode === 'start')); }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && dropOpen() && !S.fixOpen && !(e.target.matches && e.target.matches('input,textarea'))) { if (A.inTray) A.inTray = false; setDrop(null); } });
 function setDrop(v) { S.drop = v; if (!v && A.inTray) { A.inTray = false; } S.learnKey = null; learnTray(); listChanged(); renderTray(); }
-function learnHtml() {
-  const L = S.learnFor || {}, x = trayOf(L.rel) || {}, kind = L.kind || kindOf(x), mk = TOPIC_MK[L.topic], word = TOPIC_WORD[L.topic] || L.topic, T = S.tuning;
-  if (mk && !T) { loadTuning(); return '<div class="trsub">Loading…</div>'; }
-  const row = mk && T && T.rows ? T.rows.find((r) => r.kind === kind && r.marker === mk) : null, need = (T && T.need) || 8, last = (T && T.last) || 10;
-  const n = likeThis(kind, L.topic).length, run = S.learnRun && S.learnRun.kind === kind && S.learnRun.topic === L.topic;
-  const right = row ? row.right : 0, of = row ? row.of : 0, pct = Math.round(100 * right / last), learned = row && (row.quiet || (of >= last && right >= need));
-  const ready = Object.keys((S.qs && S.qs.types) || {}).filter((k) => S.qs.types[k].status === 'result');
-  let h = `<div class="trsub">${esc(qName(L.rel))}</div><div class="lnq">${esc(L.topic === 'fills' ? 'Fills to check: keep, drag or delete' : L.topic === 'loops' ? 'Loops to check' : ({ drop: 'Groove?', section: 'Next part?', intro: 'Intro?', pickup: 'Pickup?', tempo: 'Tempo?', meter: 'Feel?', restart: '1 moved?', key: 'Key?' })[L.topic] || 'Needs you')}</div>`
-    + `<div style="margin:8px 0 2px"><b>${esc(word.replace(/^./, (c) => c.toUpperCase()))}</b> on <b>${esc(kindName(kind))}</b> songs</div>`;
-  h += mk ? `<div class="lnbar"><i style="width:${pct}%;background:${learned ? '#e0e0e0' : '#ffa529'}"></i><span>${right} of ${last} right${of < last ? ` (${of} answered)` : ''}</span></div>` : `<div class="trsub">No score for the ${esc(word)} yet: it asks when unsure.</div>`;
-  h += `<div class="trsub">${n} song${n === 1 ? '' : 's'} like this still to answer${learned ? ' · this kind has learned it' : ` · it goes quiet at ${need} of ${last}`}</div>`;
-  if (run) h += `<div class="trsub" style="color:#ffa529;margin-top:6px">Learning run on: ${S.learnRun.done.length} answered. Confirm opens the next one.</div>`;
-  if (mk && right >= need && of >= need) h += `<div class="trsub" style="color:var(--needs);margin-top:6px">${right} of ${last} right: ready to fix the rest of this kind.</div>`;
-  h += `<div class="trbtns" style="margin-top:10px">${run ? '<button class="tb" id="lnstop">Stop the run</button>' : `<button class="tb primary" id="lnstart" ${n ? '' : 'disabled'} title="Opens this and the other ${esc(kindName(kind))} songs with this question, in turn">Start learning this</button>`}`
-    + (mk && mk !== 'fills' ? `<button class="tb" id="lntune" title="The Tuning panel, at this row">See tuning</button>` : '')
-    + (ready.length ? `<button class="tb amber" id="lnfix">Fix similar · ${ready.length} ready</button>` : '') + `</div>`;
-  return h;
-}
 function listenHtml(lib, run) {
   if (A.inTray && A.mode === 'start') return '<div id="trask"></div>';
   const st = lib.map((d) => songState(trayOf(d.rel))), n = (k) => st.filter((y) => y === k).length;
@@ -735,10 +681,9 @@ function learnTray() {
   if (A.inTray && A.mode === 'start' && $('#trask')) return;  // the before-run questions are on screen: don't redraw under them
   if (!dropOpen()) { if (o.innerHTML) { o.innerHTML = ''; S.learnKey = null; } return; }
   const lib = S.lib || [], run = S.job && S.job.running, D = A.inTray && A.mode === 'start' ? 'listen' : S.drop;
-  const title = { listen: A.inTray && A.mode === 'start' ? 'Scan setup' : 'Listen to the folder', tuning: 'Tuning', learn: 'Learn this', lessons: 'Fix similar songs' }[D] || '';
+  const title = { listen: A.inTray && A.mode === 'start' ? 'Scan setup' : 'Listen to the folder', tuning: 'Tuning', lessons: 'Fix similar songs' }[D] || '';
   let h = `<div class="trtop"><span class="trtitle">${title}</span><button class="tb" id="trclose" title="Close (Esc)" aria-label="Close">${ic('x')}</button></div>`;
   if (D === 'tuning') h += '<div class="tuning">' + tuningHtml() + '</div>';
-  else if (D === 'learn') h += learnHtml();
   else if (D === 'listen') h += listenHtml(lib, run);
   else if (D === 'lessons') { const T = (S.qs && S.qs.types) || {}; h += lessonList(T, null) || '<div class="trsub">No lessons yet: move the same marker on 2 songs of a kind.</div>'; }
   h = `<div class="trwrap">${h}</div>`;
@@ -749,17 +694,10 @@ function learnTray() {
     if (e.target.closest('.tuning')) return tuneClick(e);
     const a = e.target.closest('.trsong'); if (a) { e.preventDefault(); if (S.pv) pvStop(); setLibSel(a.dataset.rel); return openSong(a.dataset.rel); }
     if (e.target.closest('#trstart')) { S.startList = startRels(); return ask('start'); }
-    if (e.target.closest('#lnstart')) { const L = S.learnFor, x = trayOf(L.rel); S.learnRun = { kind: L.kind || kindOf(x), topic: L.topic, done: [] };
-      if (['fills', 'loops'].includes(L.topic)) S.lfilter = L.topic; else if (songState(x) === 'answer') S.lfilter = 'answer'; listChanged(); renderTray(); S.learnKey = null; learnTray(); setLibSel(L.rel); return openSong(L.rel); }
-    if (e.target.closest('#lnstop')) { S.learnRun = null; S.learnKey = null; return learnTray(); }
-    if (e.target.closest('#lntune')) { const mk = TOPIC_MK[S.learnFor.topic]; S.tuneOpen = Object.assign({}, S.tuneOpen, { [mk]: true }); S.tuneAt = (S.learnFor.kind || kindOf(trayOf(S.learnFor.rel))) + '|' + mk; S.drop = 'tuning'; S.learnKey = null; learnTray(); renderTray();
-      const el = $('#fixtray [data-tuask="' + CSS.escape(S.tuneAt) + '"]') || $('#fixtray [data-tureset="' + CSS.escape(S.tuneAt) + '"]'); if (el) { const k = el.closest('.tukind'); k.classList.add('hl'); k.scrollIntoView({ block: 'center' }); } return; }
-    if (e.target.closest('#lnfix')) return openFix();
     if (e.target.closest('#trseefix')) { e.preventDefault(); const k = S.fixHidden; S.fixHidden = null; return fixBox(k); } };
 }
 function openFix() { const T = (S.qs && S.qs.types) || {}, k = Object.keys(T).find((x) => T[x].status === 'result'); localStorage.setItem(`used:${S.folder}:fix`, '1');
   if (k) { S.fixHidden = null; S.drop = null; return fixBox(k); } setDrop(S.drop === 'lessons' ? null : 'lessons'); }
-function learnAsk(rel, topic) { const x = trayOf(rel); if (!x) return; S.learnFor = { rel, topic, kind: kindOf(x) }; if (S.fixOpen) fixClose(); S.tuning = null; setDrop('learn'); }
 function fixClose() { const o = $('#fixtray'); o.onclick = null; S.fixOpen = null; S.learnKey = null; S.fixMap = null; if (S.lfilter === 'fix') S.lfilter = S.lfilterPrev || 'answer'; listChanged(); renderTray(); learnTray(); fitCols(); drawMinis(); if (S.full) draw(); }
 function fixBox(tk, then) {
   const y = S.qs.types[tk], x = y.result || {}, unit = (v) => v == null ? '–' : typeof v === 'number' && x.topic !== 'tempo' ? v.toFixed(2) + ' s' : v + (x.topic === 'tempo' ? ' BPM' : '');
