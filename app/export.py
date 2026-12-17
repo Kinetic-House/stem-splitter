@@ -263,7 +263,8 @@ def _run_export(rels, answers):
         if answers.get("live") == "yes":
             E.JOB.update(step="Live tags", song="")
             _tags(plan, answers)
-        _drum_midi(rels, undo.with_name(undo.stem + "-mid.json"))
+        if DRUM_MIDI:
+            _drum_midi(rels, undo.with_name(undo.stem + "-mid.json"))
         ful_undo = undo.with_name(undo.stem + "-ful.json")
         for r in rels:
             E.tray_update(r, exported=True)
@@ -336,6 +337,10 @@ def groove_tags(rel: str) -> list:
     except Exception:  # noqa: BLE001  no drum stem or it can't be read
         return []
     return list(dict.fromkeys(f"Groove|{n}" for n in names if n))
+
+
+# Andy 21:54 UTC Dec 17: "lets not build exporting midi yet": the drum .mid next to the drum stem stays off until he asks
+DRUM_MIDI = False
 
 
 def _drum_midi(rels, log: Path):

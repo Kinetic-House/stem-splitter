@@ -100,6 +100,7 @@ def test_export_writes_drum_midi_and_undo_removes_it(lib, monkeypatch):
     """Andy 20:10 UTC Dec 17: each song's drums saved as MIDI next to the drum stem; undo takes it away again."""
     E, X, folder, rels = lib
     import drummidi
+    monkeypatch.setattr(X, "DRUM_MIDI", True)  # off for now (Andy 21:54 Dec 17); the switch still works
     monkeypatch.setattr(drummidi, "song_midi", lambda rel: (drummidi.midi_bytes([(0, "kick")], 120, [(0, "Bar 1")]), 1))
     before = files(folder)
     run(E, X, rels[:1])
@@ -108,6 +109,13 @@ def test_export_writes_drum_midi_and_undo_removes_it(lib, monkeypatch):
     stamp = sorted((E.STATE / "exports").glob("export-*.json"))[0].stem.split("-", 1)[1][:15]
     X.undo_export(stamp)
     assert files(folder) == before
+
+
+def test_export_writes_no_drum_midi_for_now(lib):
+    """Andy 21:54 UTC Dec 17: "lets not build exporting midi yet"."""
+    E, X, folder, rels = lib
+    run(E, X, rels[:1])
+    assert not [f for f in files(folder) if f.endswith(".mid")]
 
 
 def test_groove_tags_one_per_rhythm(monkeypatch):
