@@ -288,7 +288,7 @@ function homeHtml() {  // Andy v21: the folder tree with song counts and how man
   const probs = `<div class="rpsub"><button class="tlink" data-sh="probs">‹ Folders</button><span style="flex:1"></span><button class="tlink" data-sh="log" title="What the last scan or export did, line by line">Scan log</button></div>${N ? grp('failed', 'Scan crashed', `<button class="tb" data-sh="retry" ${run ? 'disabled' : ''} title="Scan these songs again">Scan again</button>`)
     + grp('damaged', 'Damaged file', `<span><button class="tb" data-sh="reveal" title="Show the first one in Finder">Show in Finder</button> <button class="tb" data-sh="damaged" title="Damaged files to replace">List</button></span>`)
     + grp('nobeat', 'No steady beat', `<button class="tb" data-sh="nobeat" title="Open the first one in Check">Check it</button>`) : '<div class="hnote">No problems here.</div>'}`;
-  return `<div class="rpbody">${S.showProb ? probs : row(home, homeName, 0)}</div>`;
+  return `<div class="rpbody">${S.showProb ? probs : '<div class="rptr rphead"><i></i><span class="nm">Folder</span><span class="n">Songs</span><span class="st"></span></div>' + row(home, homeName, 0)}</div>`;  // FOLDER heading lines folder rows up with song rows (Andy 2026-12-17)
 }
 
 // ---------- Export: the batch ----------
