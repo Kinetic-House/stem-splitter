@@ -24,7 +24,6 @@ function inTestRun(rel) { if (!S.testTodoKey || S.testTodoKey !== S.testsAt) { S
 // replaced Andy 02:47 Dec 17 ("make the test songs show in the library"): with Tests open the library lists the run's songs (libShown in tray.js)
 function testsOnly() { return S.panel === 'tests' && !!(S.tests && (testRun() || (S.tests.runs || [])[0])); }
 function testsShownRun() { return testRun() || ((S.tests && S.tests.runs) || [])[0] || null; }
-function testsLib() { const r = testsShownRun(), set = new Set(r ? r.rels : []); return (S.lib || []).filter((d) => set.has(d.rel)); }
 const testsKeep = (rel) => !rel || !testsOnly() || testsShownRun().rels.includes(rel);
 const testFirst = (rows) => rows.filter((d) => inTestRun(d.rel)).concat(rows.filter((d) => !inTestRun(d.rel)));
 // where a run's songs live: the deepest folder holding them all (Test Mixed 4 for the first run, the library for a mixed one)
