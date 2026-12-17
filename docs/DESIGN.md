@@ -19,7 +19,7 @@ The two signal tokens are the accent `--needs` #ffa529 (needs you) and danger `-
 
 Everything else is grey or white, as in Live. That covers buttons, selection, ticks, the playhead, markers and folder icons.
 
-Put every colour in **one table at the top of `app/index.html`**. The page, the canvas drawing and the Push LED code all read from that table. Today the colours live in `COLORS`, `TAGC`, `TXTC`, `PARTC`, `LABC` and about 150 inline hex values.
+Every colour is a token in **one table: the `:root` block at the top of `app/ui/app.css`**. The page uses them as `var(--x)`; the canvas drawing and the Push LED code read the same values through `tok()` in `app/ui/core.js` (see Tokens in code).
 
 ### Stems
 
