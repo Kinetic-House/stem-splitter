@@ -84,7 +84,7 @@ function chordBox(b, lab) { let el = $('#chordbox'); if (!el) { el = document.cr
 const SB = { ton: null, busy: {} };
 // Andy 21:55 Dec 16: in Learn a Lane fix is a draft until the step is saved; outside Learn it saves at once
 const laneDraft = () => typeof railsOn === 'function' && railsOn();
-function sbPut(k, rel, r) { SB[k] = { rel, v: r.blocks, names: r.names, ok: r.ok || [], sections: r.sections || [], draft: !!r.draft }; if (S.song === rel) { draw(); if (typeof rlLaneChanged === 'function') rlLaneChanged(k); if (typeof scoreTop === 'function') scoreTop(); } return SB[k]; }
+function sbPut(k, rel, r) { SB[k] = { rel, v: r.blocks, names: r.names, ok: r.ok || [], sections: r.sections || [], draft: !!r.draft, cuts: r.cuts || null }; if (S.song === rel) { draw(); if (typeof rlLaneChanged === 'function') rlLaneChanged(k); if (typeof scoreTop === 'function') scoreTop(); } return SB[k]; }
 function stemBarKind() { return S.warp && ['ton', 'drm', 'vox'].includes(S.clip) ? S.clip : null; }
 function stemBarLoad(k, rel = S.song) { return api('/api/song/lane', { rel, stem: k }).then((r) => sbPut(k, rel, r)); }
 function stemBarData(k) { const d = SB[k]; if (d && d.rel === S.song) return d.v;
@@ -97,9 +97,10 @@ function stemBarDraw(W) { const pb = $('#partsband'), k = stemBarKind(); if (!pb
   pb.querySelectorAll('.pt').forEach((el) => el.remove()); const v = stemBarData(k), ps = partsNow(); if (!v) return;
   let h = ''; v.forEach((x, i) => { const a = beatToX(x.b0, W), z = beatToX(x.b1, W); if (z < 0 || a > W) return; const p = partAtBeat(ps, x.b0), w = Math.max(2, Math.round(z - a));
     const lab = k === 'ton' ? x.chord : x.label, guess = x.by !== 'andy'  /* chords too: every stem's Scan guesses share the one guess look (Andy 2026-12-17) */, sec = sbSection(k, x.b0), done = !!(sec && sbOk(k, sec.b0));
-    h += `<span class="sb${x.by === 'andy' ? ' mine' : ''}${guess && !done ? ' guess' : ''}${done ? ' done' : ''}" data-i="${i}" title="${esc(lab)}${x.by === 'andy' ? ` (yours${x.app && x.app !== lab ? `, the Scan said ${esc(x.app)}` : ''})` : guess ? ' (the app\'s guess)' : ''}${done ? ' · section checked' : ''} · right-click to ${k === 'vox' ? 'switch Male / Female / Group' : 'change'}" style="left:${Math.round(a)}px;width:${w}px;background:${p && p.name ? PARTC[p.name] || '#ccc' : '#bbb'}">${w >= 14 ? esc(lab) : ''}</span>`; });
+    const pk = typeof sbPicked === 'function' && sbPicked(), on = !!(pk && Math.abs(pk.b - x.b0) < 1e-3);  /* Andy 07:23 Dec 17: one colour per stem */
+    h += `<span class="sb${x.by === 'andy' ? ' mine' : ''}${guess && !done && !on ? ' guess' : ''}${done ? ' done' : ''}${on ? ' picked' : ''}" data-i="${i}" title="${esc(lab)}${x.by === 'andy' ? ` (yours${x.app && x.app !== lab ? `, the Scan said ${esc(x.app)}` : ''})` : guess ? ' (the app\'s guess)' : ''}${done ? ' · section checked' : ''} · click to pick, drag an edge to move it, double-click to start a new one, right-click to change" style="left:${Math.round(a)}px;width:${w}px;background:${typeof SBCOL !== 'undefined' ? SBCOL[k] : '#bbb'}">${w >= 14 ? esc(lab) : ''}</span>`; });
   pb.insertAdjacentHTML('afterbegin', h); }
-function stemBarMenu(e) { const k = stemBarKind(); if (!k) return false; const el = e.target.closest('.sb'); if (!el) return true; const v = stemBarData(k); const x = v && v[+el.dataset.i]; if (!x) return true;
+function stemBarMenu(e) { const k = stemBarKind(); if (!k) return false; if (typeof sbMenu === 'function') return sbMenu(e, k); const el = e.target.closest('.sb'); if (!el) return true; const v = stemBarData(k); const x = v && v[+el.dataset.i]; if (!x) return true;
   const rel = S.song, draft = laneDraft(), sec = sbSection(k, x.b0);
   const secItem = () => (!draft && sec && !sbOk(k, sec.b0) ? [null, [`✓ ${esc(sec.name || 'This section')} is right`, () => api('/api/song/lane-section', { rel, stem: k, b0: sec.b0, draft: false }).then((r) => sbPut(k, rel, r)).catch((er) => toast(er.message, 2000))]] : []);
   if (k === 'ton') { const set = (c) => api('/api/song/chord-block', { rel, b0: x.b0, b1: x.b1, chord: c, draft }).then((r) => sbPut('ton', rel, r)).catch((er) => toast(er.message, 2000));

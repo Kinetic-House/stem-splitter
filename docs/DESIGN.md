@@ -333,3 +333,10 @@ Andy asked for the strip above the waveform to be more minimal, combining Live's
 - **Tempo and feel are two boxes** (Andy picked these over the one tempo + feel grid). Tempo shows two decimals like Live (100.00) and opens a short plain list: half, as is, double. Feel opens Straight, Shuffle, Triplet and Live tempo. Lists are Live's plain dark menu, with the current pick in `--picked` blue-grey. A pick is still tried on first: Set keeps it, Revert goes back.
 
 ![song strip](design-img/song-strip-live.png)
+
+## 15. Every stem's bar works like Full's parts bar (2026-12-17)
+Andy (thread "Make the parts bar work the same for every stem"): on Drums, Tonal and Vocals the bar above the waveform edits the same way as Full's parts.
+- **Own starts per stem:** click a block to pick it (white outline, play line on its start, Space plays it), drag an edge to move where it starts, double-click to start a new one (it copies the block it splits, then shows that stem's names), drag a block onto another to swap names (⌥ copies), ← → nudge a bar (⇧ a beat), Delete leaves nothing set there, ⌘Z undoes. Right-click: the stem's names (drums also a letter A-D for this block only), start a new one, remove, back to Scan's blocks.
+- **Song parts don't move them:** moving a part on Full leaves every stem's starts where they are.
+- **One colour per stem:** blocks wear `--drm-soft`, `--ton` or `--vox` (`SBCOL` in stembar.js); Scan's guesses keep the edges-only guess look (section 11).
+- Saved as one list per stem in the song's marks, `lane_cuts` (in Check a draft until the step is saved). POST /api/song/lane-cuts.

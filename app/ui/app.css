@@ -836,6 +836,10 @@ body.gridbusy #saveov{background:rgba(0,0,0,.88)}  /* Andy 20:50 Dec 16: black w
 /* the parts bar follows the picked stem (Andy 21:04 Dec 16) */
 #wavewrap>#partsband .sb{position:absolute;top:4px;height:16px;box-sizing:border-box;border:1px solid #111;border-radius:var(--radius);color:#111;font:400 12px/14px var(--font);padding:0 3px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:context-menu;pointer-events:auto}
 #wavewrap>#partsband .sb.mine{box-shadow:inset 0 -2px 0 #111}
+/* Andy 07:15-07:23 Dec 17: each stem's bar works like Full's: blocks in the stem's colour, click picks (white outline like a picked part),
+   the edges drag (resize cursor), the middle drags onto another block to swap */
+#wavewrap>#partsband.stembar .sb{cursor:grab}#wavewrap>#partsband .sb.picked{outline:2px solid var(--grey-0);outline-offset:-2px;z-index:2}
+#wavewrap>#partsband .sb.dropok{outline:2px dashed var(--grey-0);outline-offset:-2px}
 /* the stage icon (Andy 22:08-22:17 Dec 16): line icons, yellow = done, grey = not yet */
 .stg{display:inline-grid;place-items:center;width:24px;height:24px;padding:0;border:0;border-radius:var(--radius);background:transparent;cursor:pointer;color:var(--grey-500)}
 .stg:hover{background:var(--grey-700)}.stg.on{color:var(--lock)}.stg.off{color:#6b6b6b}.stg.bad{color:var(--bad)}.stg.wait{cursor:default}

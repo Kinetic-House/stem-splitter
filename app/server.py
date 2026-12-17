@@ -328,6 +328,9 @@ class H(BaseHTTPRequestHandler):
                     self._json(lanes.set_drum(body["rel"], float(body["b0"]), body.get("name"), dr))
                 else:
                     self._json(lanes.cycle_vocal(body["rel"], float(body["b0"]), dr))
+            elif u.path == "/api/song/lane-cuts":  # Andy 07:19 Dec 17: a stem's own starts (drag/add/remove like Full)
+                import lanes
+                self._json(lanes.set_cuts(body["rel"], body["stem"], body.get("cuts"), bool(body.get("draft"))))
             elif u.path == "/api/song/lane-section":  # Enter on a section in a Lane step (Andy 21:35)
                 import lanes
                 self._json(lanes.section_done(body["rel"], body["stem"], float(body["b0"]), bool(body.get("draft", True))))
