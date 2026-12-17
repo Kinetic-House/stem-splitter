@@ -74,6 +74,7 @@ function barStem(k) { return {
   ...(k === 'drm' ? { suggest: (b) => sbRanked('drm', b),  // the ⌘R box: all 19, same order
     // "Funk B" typed in the box sets the letter too (coordinator, Dec 17: no "Different beat" row); A-H as Scan uses
     letterOf: (q) => { const m = /^(.*\S)\s+([a-h])$/i.exec(q); return m ? [m[1], m[2].toUpperCase()] : null; } } : {}),
+  ...(k === 'ton' ? { suggest: (b) => tonSuggest(b), typed: (q) => tonChord(q) } : {}),  // Andy 23:25 Dec 17: chord fixing
   keyOf: (i) => (i < 9 ? String(i + 1) : ''),
   color: () => SBCOL[k],
   label: (list, i) => (!list[i] || !list[i].n ? 'the blank space' : k === 'drm' ? `${list[i].n} ${list[i].l || 'A'}` : list[i].n),
@@ -236,10 +237,12 @@ function barTypeBox(bar, at, e, sel) { if (barLocked()) return; let el = $('#ren
   const inp = el.querySelector('input'), rl = el.querySelector('.rl'), pos = e ? { x: e.clientX, y: e.clientY } : sel ? (() => { const r = $('#partsband').getBoundingClientRect(); return { x: r.left + Math.max(0, beatToX(sel[0], r.width)), y: r.top + 22 }; })() : barBlockRect(bar, b);
   const paint = () => { rl.innerHTML = shown.map((n, j) => { const k = bar.keyOf ? bar.keyOf(all.indexOf(n)) : '';
     return `<button data-i="${j}" role="option" aria-selected="${n === cur}" class="${j === hi ? 'hi' : ''}${n === cur ? ' on' : ''}"><span class="tk">${n === cur ? ic('check', 12) : ''}</span>${swOn ? barSw(bar.color(n)) : ''}${esc(L ? `${n} ${L}` : n)}${tags.has(n) ? ` <span class="tg">${esc(tags.get(n))}</span>` : ''}${k && all.indexOf(n) >= 0 ? `<span class="ky">${k}</span>` : ''}</button>`; }).join('')
-      || `<div class="mut">${free ? 'Enter: use this chord' : 'Nothing matches'}</div>`;
+      || `<div class="mut">${free ? 'Not a chord (e.g. Am7, F#, Bbmaj7)' : 'Nothing matches'}</div>`;
     const lit = rl.querySelector('.hi'); if (lit) lit.scrollIntoView({ block: 'nearest' }); };
   const filt = () => { let q = inp.value.trim().toLowerCase(); const sp = bar.letterOf && bar.letterOf(q); L = null;
-    if (sp && sug.some((n) => n.toLowerCase().startsWith(sp[0]))) { q = sp[0]; L = sp[1]; } shown = !q ? sug : sug.filter((n) => n.toLowerCase().startsWith(q)).concat(sug.filter((n) => !n.toLowerCase().startsWith(q) && n.toLowerCase().split(/[\s-]+/).some((w) => w.startsWith(q)))); hi = 0; paint(); };
+    if (sp && sug.some((n) => n.toLowerCase().startsWith(sp[0]))) { q = sp[0]; L = sp[1]; } shown = !q ? sug : sug.filter((n) => n.toLowerCase().startsWith(q)).concat(sug.filter((n) => !n.toLowerCase().startsWith(q) && n.toLowerCase().split(/[\s-]+/).some((w) => w.startsWith(q)))); hi = 0;
+    // Tonal: the chord he typed comes first (lit), so "A" takes A, not the Am7 it starts
+    const t = q && bar.typed && bar.typed(inp.value); if (t) { shown = [t, ...shown.filter((n) => n !== t)]; } paint(); };
   const close = () => { el.style.display = 'none'; document.removeEventListener('pointerdown', out, true); };
   const take = (n) => { close(); if (!n) return; if (bar.k === 'drm' && n === 'Fill') return barFillAt(at, sel); const l = L || undefined, nm = l ? `${n} ${l}` : n;
     if (sel) { barSelTo(bar, sel[0], sel[1], n, l); return; } if (n === cur && !l) return;
@@ -249,7 +252,7 @@ function barTypeBox(bar, at, e, sel) { if (barLocked()) return; let el = $('#ren
   inp.onkeydown = (k) => { k.stopPropagation();
     if (k.key === 'Escape') { k.preventDefault(); return close(); }
     if (k.key === 'ArrowDown' || k.key === 'ArrowUp') { k.preventDefault(); hi = Math.max(0, Math.min(shown.length - 1, hi + (k.key === 'ArrowDown' ? 1 : -1))); paint(); return; }
-    if (k.key === 'Enter') { k.preventDefault(); return take(shown[hi] || (free && inp.value.trim()) || null); } };
+    if (k.key === 'Enter') { k.preventDefault(); return take(shown[hi] || null); } };
   el.onclick = (c) => { const bt = c.target.closest('button[data-i]'); if (bt) return take(shown[+bt.dataset.i]); };
   paint(); el.style.display = 'block'; const w = el.offsetWidth, h = el.offsetHeight;
   el.style.left = Math.max(8, Math.min(pos.x, innerWidth - w - 8)) + 'px'; el.style.top = Math.max(8, Math.min(pos.y + 4, innerHeight - h - 8)) + 'px';
