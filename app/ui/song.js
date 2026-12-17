@@ -170,18 +170,10 @@ const secAt = (beat, pts = mapPts()) => interp(beat, pts, 0, 1);
 const beatAt = (sec, pts = mapPts()) => interp(sec, pts, 1, 0);
 function tempoNow() { let p = mapPts(); const g = p.findIndex((q) => q[0] >= 0); if (g > 0 && g < p.length - 1) p = p.slice(g);  // Andy 07:34 Dec 16: markers before the Groove never count
   return 60 * (p[p.length - 1][0] - p[0][0]) / ((p[p.length - 1][1] - p[0][1]) || 1); }
-// ADR 0078 item 4: after a Restart (the 1 moved: a beat added or dropped) the count starts again on the new 1;
-// the tempo stays steady, so only bar numbers and where the 1s fall change
-const restartT = () => (S.rstDrag != null ? S.rstDrag : S.info && S.infoRel === S.song && ((S.info.mark || {}).restarts || [])[0]);
-function rstBeat() { const t = restartT(); return t == null || !S.warp ? null : Math.round(beatAt(t)); }
-function bpos(b) { const bl = barLen(), R = rstBeat(), o = R != null && b >= R - 1e-6 ? R : 0; return (((b - o) % bl) + bl) % bl; }
-function barIdx(b) { const bl = barLen(), R = rstBeat(); return R == null || b < R - 1e-6 ? Math.floor(b / bl) : Math.floor((R - 1e-6) / bl) + 1 + Math.floor((b - R + 1e-6) / bl); }
-function gridSteps(a, z, step) { // beats from a to z every step; after a Restart, counted from the new 1
-  const R = step >= 1 ? rstBeat() : null, out = [];
-  for (let n = Math.ceil(a / step); n * step < z && (R == null || n * step < R - 1e-6); n++) out.push(n * step);
-  if (R != null) for (let n = Math.max(0, Math.ceil((a - R) / step)); R + n * step < z; n++) out.push(R + n * step);
-  return out;
-}
+// The count runs straight on from Bar 1 (Restart removed Dec 17: warp + beat-snapped parts made it unneeded)
+function bpos(b) { const bl = barLen(); return ((b % bl) + bl) % bl; }
+function barIdx(b) { return Math.floor(b / barLen()); }
+function gridSteps(a, z, step) { const out = []; for (let n = Math.ceil(a / step); n * step < z; n++) out.push(n * step); return out; }  // beats from a to z every step
 const onOne = (b) => { const p = bpos(b); return p < 1e-6 || barLen() - p < 1e-6; };
 const barNo = (b) => { const n = barIdx(b); return n >= 0 ? n + 1 : n; };
 // Andy 2026-12-16 05:56: the playhead / play-from readout counts from the start of the part it sits in ("3.2" in a part = bar 3, beat 2);
@@ -610,16 +602,8 @@ function clipMarks() { return [{ id: 'start', label: `Start (${S.clip})`, at: cl
 }
 function qFlags() { const q = S.q; if (!q || q.rel !== S.song || q.answered || !(q.topic === 'drop' || q.topic === 'section')) return [];
   const at = qMarkT(q); return q.opts.slice(0, 2).map((t, k) => ['ABC'[k], +t]).filter(([, t]) => Math.abs(t - at) > 0.05); }
-function restartDrag(e) { // drag the pink Restart marker along the beats (Live-style); saved when let go
-  if (isLocked()) return toast(VER_MSG, 3000);
-  const cv = $('#cv'), mv = (ev) => { creepDrag(ev, mv); const r = cv.getBoundingClientRect(); S.rstDrag = secAt(Math.round(xToBeat(ev.clientX))); draw(); };
-  const up = async () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); const t = S.rstDrag; if (t == null) return;
-    try { await api('/api/song/restart', { rel: S.song, t }); S.info.mark.restarts = [Math.round(t * 1e4) / 1e4]; } catch (x) { toast(x.message, 4000); } S.rstDrag = null; draw(); updateHdr(); };
-  addEventListener('pointermove', mv); addEventListener('pointerup', up);
-}
 function onWavePointer(e) {
   const cv = $('#cv'), r = cv.getBoundingClientRect(), w = r.width, x = e.clientX - r.left, y = e.clientY - r.top;
-  { const rt = restartT(); if (e.button === 0 && rt != null && y >= WARP_LANE && y <= WARP_LANE + 22 && Math.abs(x - beatToX(Math.round(beatAt(rt)), w) - 8) <= 10) { e.preventDefault(); return restartDrag(e); } }
   { const f = e.button === 0 && y >= WARP_LANE && y <= WARP_LANE + 22 && qFlags().find(([, t]) => x >= beatToX(beatAt(t), w) - 2 && x <= beatToX(beatAt(t), w) + 20);
     if (f) { e.preventDefault(); return reviewPlay(f[1]); } } // the faint other guess: a click hears it (drag the marker there to take it)
   const rh = regionAtY(x, w, y, r.height), nearWarp = S.warp && S.warp.some((m) => m[0] !== 0 && Math.abs(beatToX(m[0], w) - x) < 7 && y < WARP_LANE);
@@ -1011,7 +995,7 @@ function hdrStep() { const bar = $('#songbar'); if (!bar || !S.song) return;
   const st = S.lfilter === 'answer' ? (typeof S.tstep === 'number' && S.tstep !== 0 ? 'learn' : 'start') : S.lfilter === 'ready' ? 'export' : 'listen';
   bar.dataset.step = st;
   const q = S.q && S.q.rel === S.song && !S.q.answered ? S.q.topic : null;
-  const tq = ['tempo', 'meter', 'restart', 'count'].includes(q), kq = q === 'key';
+  const tq = ['tempo', 'meter', 'count'].includes(q), kq = q === 'key';
   ['#tfbtn', '#feelbox'].forEach((q) => { const tf = $(q); if (!tf) return; tf.classList.toggle('ask', tq); if (tq) tf.title = 'The app is asking: ' + (S.q.q || 'which tempo / feel?') + ' Click for the choices.'; });
   const kb = $('#keybtn'); if (kb) { kb.classList.toggle('ask', kq); if (kq && !/\?$/.test(kb.textContent)) kb.textContent += ' ?'; }
   const xn = $('#xname'); if (xn) { if (st !== 'export') { xn.textContent = ''; S.xnFor = null; } else if (S.xnFor !== S.song) { S.xnFor = S.song; const rel = S.song; xn.textContent = ''; if (typeof xpAnswers !== 'function') return;
@@ -1119,12 +1103,6 @@ function draw() {
   /* Andy 20:54: loops and fills are a BAR along the bottom (like Live's loop brace), start to end with the name inside;
      the full-height edge lines show only while picked or hovered. Overlapping ones stack upward. App guesses = outlined, yours = filled. */
   /* Andy 21:06: loops/fills look like the parts band (solid colour block, black 2 px edges, small bold black name), just at the bottom; app guesses dimmer + "?" */
-  { const rt = restartT() ?? (S.q && S.q.rel === S.song && S.q.topic === 'restart' && !S.q.answered ? S.q.restart : null);  // ADR 0078: pink Restart marker
-    if (rt != null) { const x = Math.round(beatToX(Math.round(beatAt(rt)), W)) + .5, guess = restartT() == null; if (x > -10 && x < W + 10) {
-      if (guess) guessLine(g, x, H, 'Restart'); else {  // Scan's guess: the one guess look; his own Restart stays pink
-      g.strokeStyle = '#ff6fb5'; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke();
-      g.fillStyle = '#ff6fb5'; g.beginPath(); g.moveTo(x, 26); g.lineTo(x + 16, 26); g.lineTo(x + 16, 40); g.lineTo(x, 44); g.closePath(); g.fill();
-      g.fillStyle = '#111'; g.font = `400 12px ${FONT}`; g.fillText('R', x + 4, 38); } } } }
   { const fx = S.fixMap && S.fixMap[S.song]; if (fx && typeof fx.new === 'number' && fx.unit !== 'BPM') { const x = Math.round(beatToX(beatAt(fx.new), W)) + .5; // Andy 02:03: where Fix them would put it
     if (x > -10 && x < W + 10) { g.strokeStyle = '#e0e0e0'; g.setLineDash([3, 3]); g.lineWidth = 2; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); g.setLineDash([]); g.lineWidth = 1;
       g.font = `400 12px ${FONT}`; const tw = g.measureText('Fixed').width + 10; g.fillStyle = '#e0e0e0'; g.beginPath(); g.moveTo(x, 26); g.lineTo(x + tw, 26); g.lineTo(x + tw, 40); g.lineTo(x, 44); g.closePath(); g.fill(); g.fillStyle = '#111'; g.fillText('Fixed', x + 5, 38); } } }
