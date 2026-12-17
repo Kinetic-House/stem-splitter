@@ -233,6 +233,7 @@ def truths(limit: int | None = None, only: str | None = None) -> list[dict]:
                                  "bpm": None, "src": "notebook", "no_key": True})
         if m.get("parts_by_andy") and m.get("parts"):
             t["parts"], t["parts_skip"] = E.parts_marked(m["parts"])  # only the parts he marked; blanks and parts he left alone don't count (Andy 06:55 Dec 15)
+            t["parts"], t["parts_skip"] = old_ending(d, t["parts"], t["parts_skip"])
             t["next_t"] = _sec_t(m.get("section"))
             t["intro_t"] = m.get("intro_time") if not _none(m.get("intro")) else None
         if m.get("fill_checked"):
@@ -438,11 +439,27 @@ def _score_list(truth: list, guess: list, tol: float, bar: float):
     return len(truth), right, near, len(left)
 
 
+# Andy 2026-12-17 16:02 UTC (thread "Add Outro as a song part"): Outro is a part type again. Songs whose parts he set while
+# there was no Outro (2026-12-14 to its return) end on a Chorus or Instrumental that may really be an Outro, so that last part
+# counts neither for nor against Scan: it is left out of his answers and Scan's guesses there don't count. Local Mac time.
+OUTRO_BACK = "2026-12-17 12:00:00"
+
+
+def old_ending(d: dict, his: list, skip: list) -> tuple:
+    """(his parts, skip spans) with the last part dropped when it was set before Outro came back and isn't an Outro."""
+    if not his or his[-1]["name"] not in ("Chorus", "Instrumental"):
+        return his, skip
+    at = [str(e.get("at") or "") for e in d.get("history") or [] if e.get("by") == "andy" and ("parts" in (e.get("new_keys") or []) or "parts" in (e.get("was") or {}))]
+    if at and max(at) >= OUTRO_BACK:
+        return his, skip
+    return his[:-1], list(skip) + [(float(his[-1]["b"]), 1e9)]
+
+
 def _score_parts(truth: list, guess: list, n: int):
     right = near = 0
     left = list(guess)
     for p in truth:
-        c = [q for q in left if q["name"] == p["name"] or (p["name"] == "Outro" and q["name"] in ("Chorus", "Instrumental"))]  # an old Outro answer (no Outro type since 2026-12-14)
+        c = [q for q in left if q["name"] == p["name"]]
         if not c:
             continue
         q = min(c, key=lambda q: abs(q["b"] - p["b"]))

@@ -135,7 +135,7 @@ const THINT = {
   intro: '` = Intro at the highlight or play line. Right-click it > Put the Intro on a 1.',
   count: 'Tempo button = feel grid. ⌘⇧← → shifts the 1 by a beat from the selected flag (none = whole song).',
   key: 'Key button = pick another key.',
-  starts: 'Highlight + 2-8 names a part; press again to move its start. Drag the colour line to adjust. S splits, ⇧Delete joins.',
+  starts: 'Highlight + 2-9 names a part; press again to move its start. Drag the colour line to adjust. S splits, ⇧Delete joins.',
   names: 'Double-click a part, then a number renames it. Delete blanks it.',
   fills: 'F = fill on the highlight (or play line to next 1). Pick a fill: F re-sets, Delete removes.',
   loops: 'Your part loops. Pick to hear; Delete removes.',
@@ -263,7 +263,7 @@ function tPartAt(b) { const ps = partsNow(); let k = -1; ps.forEach((p, j) => { 
 function tSplit() { if (isLocked()) return toast(VER_MSG, 3000); const at = S.playing && S.playBeat != null ? Math.round(S.playBeat) : S.cursor; if (at == null) return toast('Click the waveform, then S splits there.');
   const b = S.playing ? at : snapGrid(at), ps = partsNow(); if (ps.some((p) => Math.abs(p.b - b) < 0.01)) return toast('A part already starts here.', 1500);
   const k = tPartAt(b), nm = k >= 0 ? ps[k].name : 'Intro'; partUndo(); if (setParts(ps.concat([{ b, name: nm, by: 'andy' }]).sort((x, y) => x.b - y.b)) === false) return;
-  S.sel = 'part'; S.selPart = partsNow().findIndex((p) => Math.abs(p.b - b) < 0.01); ttick('starts'); draw(); updateHdr(); toast(`Split at ${fmtBeat(b)}: press \` or 2-8 to name the new part`, 2000); }
+  S.sel = 'part'; S.selPart = partsNow().findIndex((p) => Math.abs(p.b - b) < 0.01); ttick('starts'); draw(); updateHdr(); toast(`Split at ${fmtBeat(b)}: press \` or 2-9 to name the new part`, 2000); }
 function tJoin(k) { const ps = partsNow(), p = ps[k]; if (!p) return; if (Math.abs(p.b) < 0.01) return toast("Bar 1's part can't be joined.", 2000); if (isLocked()) return toast(VER_MSG, 3000);
   partUndo(); setParts(ps.filter((_, j) => j !== k)); S.sel = 'cursor'; S.selPart = null; ttick('starts'); draw(); updateHdr(); toast(`Removed ${p.name || 'blank'}: joined to the part before`, 1500); }
 function tJoinTiny() { const ps = partsNow(), bl = barLen(), end = tLastSoundBeat(), tiny = [];

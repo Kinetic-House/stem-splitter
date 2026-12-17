@@ -557,8 +557,8 @@ def _first_sight(song: Path, d: dict):
 
 
 # ---------- old answers read the new way (each rule change is converted here, once) ----------
-# Andy 2026-12-14 00:19 local: 8 part types (Intro, Verse, Pre, Chorus, Post, Bridge, Instrumental, Break); an old Outro is renamed by
-# engine.song_parts when the song opens (Chorus if sung, else Instrumental: it needs the audio).
+# Andy 2026-12-14 00:19 local: 8 part types (Intro, Verse, Pre, Chorus, Post, Bridge, Instrumental, Break); Andy 2026-12-17: Outro is
+# back as a 9th, so an Outro reads as Outro again.
 OLD_PART_NAMES = (("Pre-chorus", "Pre"), ("Post-chorus", "Post"), ("Build-up", "Pre"), ("Breakdown", "Break"), ("Groove A", "Instrumental"),
                   ("Groove B", "Instrumental"), ("Groove C", "Instrumental"))
 
