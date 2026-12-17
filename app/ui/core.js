@@ -44,7 +44,7 @@ function partMenuItems(at) { // a part's menu: its name, move/remove its start, 
   const i = ps.reduce((acc, p, j) => (p.b <= at + 1e-6 ? j : acc), -1);
   const sw = (c) => `<span style="display:inline-block;width:9px;height:9px;margin:0 6px 0 2px;background:${c};border:1px solid #000;vertical-align:-1px"></span>`;
   if (i >= 0) { items.push([`<b>${esc(labs[i])}</b> is a…`, () => {}]);
-    for (const nm of PART_NAMES) items.push([(ps[i].name === nm ? '● ' : '○ ') + sw(PARTC[nm]) + nm, () => setParts(ps.map((p, j) => (j === i ? { ...p, name: nm, by: 'andy' } : p)))]);
+    for (const nm of PART_NAMES) items.push([ic(ps[i].name === nm ? 'dot' : 'circle', 12) + ' ' + sw(PARTC[nm]) + nm, () => setParts(ps.map((p, j) => (j === i ? { ...p, name: nm, by: 'andy' } : p)))]);
     if (Math.abs(ps[i].b) > 0.01 || ps[i].name) items.push([ps[i].name ? `Remove ${esc(labs[i])} (leaves a blank space)` : 'Join this blank space to the part before', () => { S.sel = 'part'; S.selPart = i; removePicked(); }]);
     if (ps[i].name === 'Intro' && ps[i].b < -0.01 && introOff()) items.push(['↔ Put the Intro on a 1 (⌘Z undoes)', introFix]);  // Andy 03:00 Dec 15
     items.push(null); }
@@ -95,12 +95,12 @@ function stemBarMenu(e) { const k = stemBarKind(); if (!k) return false; const e
   const rel = S.song, draft = laneDraft(), sec = sbSection(k, x.b0);
   const secItem = () => (!draft && sec && !sbOk(k, sec.b0) ? [null, [`✓ ${esc(sec.name || 'This section')} is right`, () => api('/api/song/lane-section', { rel, stem: k, b0: sec.b0, draft: false }).then((r) => sbPut(k, rel, r)).catch((er) => toast(er.message, 2000))]] : []);
   if (k === 'ton') { const set = (c) => api('/api/song/chord-block', { rel, b0: x.b0, b1: x.b1, chord: c, draft }).then((r) => sbPut('ton', rel, r)).catch((er) => toast(er.message, 2000));
-    const items = [[`<b>${esc(x.chord)}</b> at ${fmtBeat(x.b0)} is a…`, () => {}]].concat(x.guesses.map((c) => [(c === x.chord ? '● ' : '○ ') + esc(c), () => set(c)]));
+    const items = [[`<b>${esc(x.chord)}</b> at ${fmtBeat(x.b0)} is a…`, () => {}]].concat(x.guesses.map((c) => [ic(c === x.chord ? 'dot' : 'circle', 12) + ' ' + esc(c), () => set(c)]));
     items.push([`Type another chord…`, () => { const c = prompt('Chord (e.g. Am7, F#, Bbmaj7):', x.chord); if (c && c.trim()) set(c.trim()); }]);
     if (x.by === 'andy') items.push(null, ["Back to the app's chord", () => set(null)]);
     showCtx(items.concat(secItem()), e); }
   if (k === 'drm') { const set = (n) => api('/api/song/lane-fix', { rel, stem: 'drm', b0: x.b0, name: n, draft }).then((r) => sbPut('drm', rel, r)).catch((er) => toast(er.message, 2000));
-    const items = [[`<b>${esc(x.label)}</b> is a… <span class="mut">(parts with the same beat change too)</span>`, () => {}]].concat((SB.drm.names || []).map((n) => [(n === x.name ? '● ' : '○ ') + esc(n), () => set(n)]));
+    const items = [[`<b>${esc(x.label)}</b> is a… <span class="mut">(parts with the same beat change too)</span>`, () => {}]].concat((SB.drm.names || []).map((n) => [ic(n === x.name ? 'dot' : 'circle', 12) + ' ' + esc(n), () => set(n)]));
     if (x.by === 'andy') items.push(null, ["Back to the app's guess", () => set(null)]);
     showCtx(items.concat(secItem()), e); }
   if (k === 'vox') { api('/api/song/lane-fix', { rel, stem: 'vox', b0: x.b0, draft }).then((r) => { sbPut('vox', rel, r); const y = r.blocks.find((q) => q.b0 === x.b0); if (y) toast(y.label, 700); }).catch((er) => toast(er.message, 2000)); }
@@ -117,9 +117,8 @@ function syncIntro(ps) { return;  // Andy 07:36 Dec 16: the Intro part no longer
   else if (m.intro && m.intro !== 'none' && m.intro !== 'pickup' && m.intro_time != null) { S.edit.intro = 'none'; S.edit.intro_time = null; } }
 /* Andy 21:15: stem icons on each part: lit = that stem starts at this part; click to tick/untick (replaces the Start/End rows) */
 /* DESIGN.md §5: stem icons (waveform, drum, keyboard, mic), see-through, at the right edge of parts / loops / fills blocks */
-const STEM_SVG = { ful: '<path d="M2 7v0M4.5 4.5v5M7 2v10M9.5 4v6M12 6v2"/>', drm: '<ellipse cx="7" cy="4.5" rx="5" ry="2"/><path d="M2 4.5v5c0 1.1 2.2 2 5 2s5-.9 5-2v-5"/>',
-  ton: '<rect x="1.5" y="2.5" width="11" height="9" rx="1"/><path d="M4.25 2.5v9M7 2.5v9M9.75 2.5v9"/><path class="k" d="M3.3 2.5h1.9v5H3.3zM6.05 2.5h1.9v5H6.05zM8.8 2.5h1.9v5H8.8z"/>', vox: '<rect x="4.75" y="1.5" width="4.5" height="7" rx="2.25"/><path d="M3 7a4 4 0 0 0 8 0M7 11v2"/>' };
-function stemIcon(t, cls, title, data) { return `<i class="si ${cls}" ${data || ''} title="${esc(title || t)}"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">${STEM_SVG[t] || ''}</svg></i>`; }
+const STEM_SVG = { ful: IC.ful, drm: IC.drm, ton: IC.ton, vox: IC.vox };  // Lucide: audio-lines, snare with sticks, music, mic (Andy 2026-12-17: simpler)
+function stemIcon(t, cls, title, data) { return `<i class="si ${cls}" ${data || ''} title="${esc(title || t)}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${STEM_SVG[t] || ''}</svg></i>`; }
 function stemIcons(lit, mk) { const tags = ['ful', 'drm', 'ton', 'vox'].filter((t) => clipTags().includes(t)); return '<span class="sis">' + tags.map((t) => { const on = lit.has(t), d = mk(t, on); return d === null ? '' : stemIcon(t, on ? 'on' : 'ghost', d.title, d.data); }).join('') + '</span>'; }
 function partAt(b) { const ps = partsNow(); let k = -1; ps.forEach((p, i) => { if (p.b <= b + 0.01) k = i; }); return k; }
 function partAfter(b) { const ps = partsNow(); return ps.findIndex((p) => p.b >= b - 0.01); }

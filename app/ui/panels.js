@@ -8,7 +8,7 @@ const QS = {
   ],
   export: [
     ['live', 'Write Live browser tags?', 'Close Live first. Tags (Key, e.g. Key|A#m, and stem type) go on after the rename.', [['yes', 'Yes'], ['no', 'No']]],
-    ['flagged', 'Songs still flagged ⚑ unsure?', '', [['hold', 'Hold them back'], ['export', 'Export them anyway']]],
+    ['flagged', 'Songs still flagged unsure?', '', [['hold', 'Hold them back'], ['export', 'Export them anyway']]],
   ],
 };
 let A = { mode: 'start', i: 0, ans: {} };
@@ -32,10 +32,10 @@ function renderAsk() {
     <div class="help">${esc(last ? (A.mode === 'start' ? 'The scan runs by itself and suggests the Groove for every song. Afterwards Learn (the lightbulb) walks you through each song, one question at a time. Every 5 songs you set, the app learns from them and shows whether that is helping.' : 'Renames the stems with their .asd, adds (ful) to the end of each full song\'s name, then writes tags. Nothing changes the warp. Undo rename puts every name back.') : cur[2])}</div>
     ${last && A.mode === 'export' ? `<div class="help" style="line-height:1.6;color:#ddd">${(S.renPrev || []).map((e) => `${esc(e.from)}<br><span class="mut">→</span> <b>${esc(e.to)}</b>`).join('<br>') || '<span class="mut">Working out the new names…</span>'}</div>` : ''}
     ${last && A.mode === 'start' && S.preview ? (() => { const v = S.preview; return `<div class="help" style="line-height:1.7;color:#ddd">${v.songs} song${v.songs === 1 ? '' : 's'}<br>
-      ${v.stems ? `✓ ${v.stems} have stems: reused (no cloud cost)<br>` : ''}${v.warped && !v.redo ? `✓ ${v.warped} warped: warps kept<br>` : ''}
-      ${v.damaged ? `<span style="color:#ff9b9b">✕ ${v.damaged} broken: skipped</span><br>` : ''}
+      ${v.stems ? `${ic('check', 12)} ${v.stems} have stems: reused (no cloud cost)<br>` : ''}${v.warped && !v.redo ? `${ic('check', 12)} ${v.warped} warped: warps kept<br>` : ''}
+      ${v.damaged ? `<span style="color:#ff9b9b">${ic('xc', 12)} ${v.damaged} broken: skipped</span><br>` : ''}
       ${v.done ? `<span style="color:#ffd27a">${v.done} already done: left as they are (Re-run in Settings redoes them).</span><br>` : ''}
-      ${v.redo ? `<span style="color:#ffd27a">↻ ${v.redo} already warped: run again from scratch${v.rescan ? ' (backed up: right-click the folder › Undo last rescan)' : ', old warps deleted (Keep finished songs is Off)'}</span><br>` : ''}
+      ${v.redo ? `<span style="color:#ffd27a">${ic('redo', 12)} ${v.redo} already warped: run again from scratch${v.rescan ? ' (backed up: right-click the folder › Undo last rescan)' : ', old warps deleted (Keep finished songs is Off)'}</span><br>` : ''}
       ${v.run === 0 ? '<b style="color:#ff9b9b">Nothing to run: all picked songs are done.</b><br>' : ''}
       ${v.split ? `${v.split} to split on Modal: about $${v.cost.toFixed(2)}<br>` : ''}
       <span class="mut">Every file is fully decoded first; broken ones are set aside under Replace these files.</span></div>`; })() : ''}
@@ -122,7 +122,7 @@ function renderSettings() {
       <span class="mut" style="font-size:12px">${P.name && !P.name.startsWith('Folder: ') ? 'Saved preset' : P.name ? 'Used by ' + (P.folders.length ? P.folders.map(esc).join(', ') : 'no folder yet') : 'Used by folders without their own preset'}</span>
       <div style="flex:1"></div>
       ${P.rerun ? `<button class="tb go" id="prerun" title="Re-run this folder's unconfirmed songs with this preset. Confirmed songs and other folders aren't touched; old warps go to History.">Re-run ${P.rerun} unconfirmed song${P.rerun === 1 ? '' : 's'} in ${esc((P.folder || '').split('/').pop())}</button>` : ''}
-      <button class="tb" id="setclose" aria-label="Close">✕</button></div>
+      <button class="tb" id="setclose" aria-label="Close">${ic('x')}</button></div>
     <div class="prefs"><nav class="pnav" aria-label="Preferences sections">${PREF_SECS.map(([k, l], i) => (k === 'names' ? '<div class="pscope">App-wide</div>' : i === 0 ? '<div class="pscope">This folder</div>' : '') + `<button class="pnb ${prefSec() === k ? 'on' : ''}" data-psec="${k}">${l}</button>`).join('')}</nav><div class="pbody">
     <div class="card" data-sec="beat"><h3>Beat finder</h3><p>Finds Groove, Intro and fills. Tunes itself from your Confirms.</p>
       <p class="keep">Every 5 Confirms it tries better numbers and keeps only what scores better. Lessons and Undo: Tuning › Learning.</p></div>
@@ -159,7 +159,7 @@ function renderSettings() {
     let t = p.previousElementSibling; while (t && !/^(LABEL|H3|H4)$/.test(t.tagName)) t = t.previousElementSibling;
     if (!t) return;
     let i = t.querySelector('.tipi');
-    if (!i) { i = document.createElement('span'); i.className = 'tipi'; i.textContent = 'ⓘ'; i.dataset.tip = '';
+    if (!i) { i = document.createElement('span'); i.className = 'tipi'; i.innerHTML = ic('info', 12); i.dataset.tip = '';
       if (t.tagName === 'LABEL') {  // keep the label's text and its ⓘ together as the label's first flex item
         const w = document.createElement('span'), first = t.firstChild;
         if (first && first.nodeType === 3) { t.insertBefore(w, first); w.appendChild(first); } else if (first && first.tagName === 'SPAN' && !first.querySelector('input,select')) { t.insertBefore(w, first); w.appendChild(first); } else t.insertBefore(w, first);
