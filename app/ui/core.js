@@ -137,11 +137,11 @@ function onBandDown(e) { if (e.button !== 0) return; const hit = bandHit(e); if 
   const edge = bandEdge(e, el), loop = g.kind !== 'fill', bl = barLen(), start = xToBeat(e.clientX, host);
   // Andy 01:49: a loop must be able to start on a part that starts mid-bar: loops snap to the nearest bar line OR part start (⌘ = the grid)
   const snLoop = (b) => { if (e.metaKey || e.ctrlKey) return snapGrid(b); const c = [Math.round(b / bl) * bl, ...partsNow().filter((p) => p.name).map((p) => p.b)]; return c.reduce((x, y) => (Math.abs(y - b) < Math.abs(x - b) ? y : x)); };
-  const sn = (b) => loop ? snLoop(b) : (e.metaKey || e.ctrlKey ? b : snapGrid(b)), minLen = loop ? bl : 0.25, wb = (n) => Math.max(1, Math.round(n / bl)) * bl;
+  const half = (b) => Math.round(b * 2) / 2, sn = (b) => loop ? snLoop(b) : half(b), minLen = loop ? bl : 0.5,  /* Andy 22:14 Dec 17: fills move and resize only by half a beat */ wb = (n) => Math.max(1, Math.round(n / bl)) * bl;
   S.sel = 'rg'; S.selRegion = g.id; host.setPointerCapture(e.pointerId); let moved = false, id = g.id;
   const mv = (m) => { if (moved) creepDrag(m, mv); const b = xToBeat(m.clientX, host); let n = [g.b0, g.b1];
     if (loop) { if (edge === 0) { const a = sn(b); n = [a, a + wb(g.b1 - a)]; } else if (edge === 1) n[1] = g.b0 + wb(b - g.b0); else { const a = sn(g.b0 + b - start); n = [a, a + (g.b1 - g.b0)]; } }  // loops stay whole bars long
-    else if (edge === 0) n[0] = Math.min(sn(b), g.b1 - minLen); else if (edge === 1) n[1] = Math.max(sn(b), g.b0 + minLen); else { const d = snapGrid(b - start); n = [g.b0 + d, g.b1 + d]; }
+    else if (edge === 0) n[0] = Math.min(sn(b), g.b1 - minLen); else if (edge === 1) n[1] = Math.max(sn(b), g.b0 + minLen); else { const d = loop ? snapGrid(b - start) : half(b - start); n = [g.b0 + d, g.b1 + d]; }
     if (Math.abs(m.clientX - e.clientX) < 3 && !moved) return; moved = true;
     id = moveItem(Object.assign({}, g, { id }), n[0], n[1]); S.selRegion = id; S.selRange = null; draw(); updateHdr(); };
   const up = () => { host.removeEventListener('pointermove', mv); host.removeEventListener('pointerup', up);
@@ -210,7 +210,7 @@ function onPartsDown(e) { if (e.button !== 0 || !S.warp || S.locked) return; con
   const last = ps.filter((p) => p.name).pop(); if (last) barEdgeDrag(e, BAR_FUL, barEndBeat(ps, barAt(ps, last.b))); }
 function nudgePart(i, d) { const p = partsNow()[i]; if (!p || !S.warp) return false; BAR_FUL.pick(p.b); return barNudge(BAR_FUL, d); }
 function onPartsDbl(e) { if (!S.warp || e.target.closest('.si[data-st]')) return; e.preventDefault(); if (S.locked) return toast(VER_MSG, 3000);
-  const host = $('#partsband'), raw = xToBeat(e.clientX, host); barAdd(BAR_FUL, e.metaKey || e.ctrlKey ? barFine(raw) : snapGrid(raw), e.clientX, host.getBoundingClientRect().bottom); }
+  const host = $('#partsband'), raw = xToBeat(e.clientX, host); barAdd(BAR_FUL, barBeat(raw), e.clientX, host.getBoundingClientRect().bottom); }
 function nameRow(b, x, y) { barNameRow(BAR_FUL, b, x, y); }
 // Andy 2026-12-14 00:27-00:29 local (cards): number keys 1-8 = the part types in name-row order (4 = Chorus).
 // With a selection: the selection becomes that part (its start AND end; the part after it starts at the selection's end

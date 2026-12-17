@@ -17,6 +17,7 @@ function barTidy(list) { const rank = (c) => (c.n ? 2 : 0) + (c.by === 'andy' ? 
   return out; }
 const barAt = (list, b) => list.findIndex((c) => Math.abs(c.b - b) < BAR_SAME);
 const barFine = (raw) => Math.round(raw * 1000) / 1000;
+const barBeat = (raw) => Math.round(raw);  // Andy 22:14 Dec 17: every bar's blocks start and end on a beat, at any zoom
 function barLocked() { if (S.locked) { toast(VER_MSG, 3000); return true; } return false; }
 function barUndoMark() { partUndo(); }  // one history for every bar: S.undo holds the song's whole edit (parts and stem starts)
 
@@ -32,7 +33,7 @@ const BAR_FUL = {
   label: (list, i) => partLabels(list.map((c) => ({ ...c, name: c.n })))[i] || 'the blank space',
   pinned: (c) => Math.abs(c.b) < BAR_SAME,  // Bar 1's part moves with Bar 1
   pinnedMsg: "Bar 1's part moves with Bar 1.",
-  snap: (raw, c, e) => (e && (e.metaKey || e.ctrlKey || (c && c.n === 'Intro' && e.altKey)) ? barFine(raw) : c && c.n === 'Intro' ? Math.round(raw * 2) / 2 : snapGrid(raw)),  // the Intro locks to a beat or & (Andy 02:45 Dec 15)
+  snap: (raw) => barBeat(raw),  // Andy 22:14 Dec 17: parts move only by the beat (replaces the Intro's beat-or-&)
   fresh: (prev) => ({ n: (prev && prev.n) || 'Verse' }),
   picked: () => { const p = S.sel === 'part' && S.selPart != null ? partsNow()[S.selPart] : null; return p ? p.b : null; },
   pick: (b) => { const i = barAt(partsNow(), b); S.sel = 'part'; S.selPart = i < 0 ? null : i; },
@@ -79,7 +80,7 @@ function barStem(k) { return {
   color: () => SBCOL[k],
   label: (list, i) => (!list[i] || !list[i].n ? 'the blank space' : k === 'drm' ? `${list[i].n} ${list[i].l || 'A'}` : list[i].n),
   pinned: () => false,
-  snap: (raw, c, e) => (e && (e.metaKey || e.ctrlKey) ? barFine(raw) : snapGrid(raw)),
+  snap: (raw) => barBeat(raw),  // Andy 22:14 Dec 17: Drums, Tonal and Vocals blocks move only by the beat
   fresh: (prev) => { const c = { n: (prev && prev.n) || sbNames(k)[0] || '' }; if (k === 'drm') c.l = (prev && prev.l) || 'A'; return c; },
   // Drums: every block with the same groove and letter takes the new name too (Andy 21:39 Dec 16), and so does every
   // block Scan heard playing the same beat that he hasn't named himself (Andy 19:56 Dec 17); a letter is only this block
@@ -220,12 +221,17 @@ function barSelTo(bar, a, b, n, l) { if (bar.k === 'ful') return selToPart(a, b,
   out.push({ ...bar.fresh(list.filter((c) => c.b < a - BAR_SAME).pop()), n, b: a, by: 'andy', ...(l ? { l } : {}) });
   if (!list.some((c) => Math.abs(c.b - b) < BAR_SAME)) out.push(atEnd && atEnd.n ? { ...atEnd, b, by: 'andy' } : { b, n: '', by: 'andy' });
   barUndoMark(); if (!bar.put(barTidy(out))) return false; S.selRange = null; barPickAt(bar, a); draw(); updateHdr(); toast(`${n}: ${fmtBeat(a)} to ${fmtBeat(b)}`, 1200); return true; }
+// Andy 22:16 Dec 17: "Fill" in the Drums type box adds a fill: the highlight if there is one, else one bar from the beat
+// under the mouse, stopping where the next drum block starts. Fills then move and resize by half a beat (core.js onBandDown).
+function barFillAt(at, sel) { if (barLocked()) return; const a = sel ? Math.round(sel[0] * 2) / 2 : Math.round(at), nx = barStem('drm').list().find((c) => c.b > a + 0.25);
+  const z = sel ? Math.round(sel[1] * 2) / 2 : Math.min(a + barLen(), nx ? nx.b : Infinity); if (!(z > a)) return toast('No room for a fill here.', 1500);
+  barUndoMark(); const id = setFill('new', a, z); S.sel = 'rg'; S.selRegion = id; draw(); updateHdr(); toast(`Fill at ${fmtBeat(a)}`, 1200); }
 function barTypeBox(bar, at, e, sel) { if (barLocked()) return; let el = $('#renbox'); if (!el) { el = document.createElement('div'); el.id = 'renbox'; document.body.appendChild(el); }
   const list = bar.list(), i = list.reduce((acc, c, j) => (c.b <= at + 1e-6 ? j : acc), -1), c0 = i >= 0 ? list[i] : null;
   // right-click past the last block (or before the first) starts a new one at the nearest line; on a block it sets that block
   const nb = bar.menuSnap ? bar.menuSnap(at) : snapGrid(at), onEnd = !sel && (!c0 || (!c0.n && i === list.length - 1)), b = sel ? sel[0] : onEnd ? nb : c0.b;
   if (!onEnd && !sel) bar.pick(b);
-  const cur = onEnd || (sel && barAt(list, sel[0]) < 0) ? '' : (list[barAt(list, b)] || c0 || {}).n || '', all = bar.names(b), sug = barSuggest(bar, b), free = bar.k === 'ton', swOn = new Set(all.map((n) => bar.color(n))).size > 1;
+  const cur = onEnd || (sel && barAt(list, sel[0]) < 0) ? '' : (list[barAt(list, b)] || c0 || {}).n || '', all = bar.names(b), sug = barSuggest(bar, b).concat(bar.k === 'drm' ? ['Fill'] : []), free = bar.k === 'ton', swOn = new Set(all.map((n) => bar.color(n))).size > 1;
   const tags = new Map((bar.nameGroups ? bar.nameGroups(b).flat() : []).filter((x) => x.tag).map((x) => [x.n, x.tag]));
   let hi = Math.max(0, sug.indexOf(cur)), shown = sug, L = null;  // L: a letter typed after the name ("Funk B")
   el.innerHTML = `<input type="text" spellcheck="false" autocomplete="off" aria-label="Type a ${bar.word}" placeholder="Type a ${bar.word}…"><div class="rl" role="listbox"></div>`;
@@ -237,7 +243,7 @@ function barTypeBox(bar, at, e, sel) { if (barLocked()) return; let el = $('#ren
   const filt = () => { let q = inp.value.trim().toLowerCase(); const sp = bar.letterOf && bar.letterOf(q); L = null;
     if (sp && sug.some((n) => n.toLowerCase().startsWith(sp[0]))) { q = sp[0]; L = sp[1]; } shown = !q ? sug : sug.filter((n) => n.toLowerCase().startsWith(q)).concat(sug.filter((n) => !n.toLowerCase().startsWith(q) && n.toLowerCase().split(/[\s-]+/).some((w) => w.startsWith(q)))); hi = 0; paint(); };
   const close = () => { el.style.display = 'none'; document.removeEventListener('pointerdown', out, true); };
-  const take = (n) => { close(); if (!n) return; const l = L || undefined, nm = l ? `${n} ${l}` : n;
+  const take = (n) => { close(); if (!n) return; if (bar.k === 'drm' && n === 'Fill') return barFillAt(at, sel); const l = L || undefined, nm = l ? `${n} ${l}` : n;
     if (sel) { barSelTo(bar, sel[0], sel[1], n, l); return; } if (n === cur && !l) return;
     if (onEnd) { barAdd(bar, b, 0, 0, n, l); toast(`${nm} starts at ${fmtBeat(b)}`, 1000); } else if (barRename(bar, b, n, l)) toast(`${nm} at ${fmtBeat(b)}`, 1000); };
   const out = (p) => { if (!el.contains(p.target)) close(); };
