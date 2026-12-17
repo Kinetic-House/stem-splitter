@@ -30,11 +30,10 @@ function statusOf(x, rec, check) {
   else if (check) stage = 'check';
   else if (state === 'easy' || state === 'answer') stage = state;
   else if (x.fills_open) stage = 'fills';
-  else if (x.loops_open) stage = 'loops';
   else stage = 'ready';
   let step;
   if (stage === 'listen' || stage === 'problems') step = stage;
-  else if (rec.left_open || ['check', 'answer', 'fills', 'loops', 'easy'].includes(stage) || (rec.added && !rec.confirmed_at)) step = 'answer';
+  else if (rec.left_open || ['check', 'answer', 'fills', 'easy'].includes(stage) || (rec.added && !rec.confirmed_at)) step = 'answer';
   else step = 'ready';
   const exported = !!(x && x.exported), learned = step === 'ready';
   return {

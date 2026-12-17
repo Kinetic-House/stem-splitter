@@ -22,7 +22,7 @@ import numpy as np
 import engine as E
 
 QFILE = E.STATE / "questions.json"
-TOPICS = ("meter", "restart", "tempo", "drop", "section", "intro", "pickup", "key")  # ADR 0078: "1 moved?" after the count, before the Drop  # ADR 0075: "in 4 or slow 12/8?" before anything else  # Andy 19:3x (speed review): "70 or 140?" before the Drop question
+TOPICS = ("meter", "restart", "tempo", "drop", "section", "intro", "key")  # ADR 0078: "1 moved?" after the count, before the Drop  # ADR 0075: "in 4 or slow 12/8?" before anything else  # Andy 19:3x (speed review): "70 or 140?" before the Drop question
 TOPIC_NAME = {"meter": "Count (4, 12/8 or 3)", "restart": "1 moved?", "drop": "Groove", "section": "Next part", "intro": "Intro", "pickup": "Pickup", "tempo": "Tempo feel", "key": "Key"}
 LEARN_KEY = {"meter": "meter", "restart": "restart", "drop": "drop", "section": "section", "intro": "intro", "pickup": "pickup", "tempo": "feel", "key": "key"}
 PER_ROUND = 5
@@ -55,9 +55,8 @@ def topics_of(x: dict) -> list:
     # stops asking, except on spot checks (about 1 in 10 songs, sure ones too), which ask about every marker
     if earn.spot(x["rel"]) and x.get("pile") == "easy":
         got |= {"drop", "section"}
-    for mk in ("intro", "pickup") if E.PICKUP else ("intro",):  # no Pickup any more (Andy 2026-12-15)
-        if earn.asks(x, mk) and (x.get("pile") in ("hard", "check") or earn.spot(x["rel"])):
-            got.add(mk)
+    if earn.asks(x, "intro") and (x.get("pile") in ("hard", "check") or earn.spot(x["rel"])):
+        got.add("intro")
     for mk in ("drop", "section"):
         if mk in got and not earn.asks(x, mk):
             got.discard(mk)
@@ -273,9 +272,9 @@ def question(rel: str, prefix: str | None = None) -> dict | None:
         i0 = int(np.argmin(abs(b - dr)))
         _other(opts, 0.5 * beat, *(b[i] for i in (i0 + 32, i0 + 16, i0 + 64) if i < len(b)))
         out.update(q="Where does the Section start? (the singer comes in or the band changes)", opts=opts[:3])
-    elif topic in ("intro", "pickup"):  # Andy 18:16: "Intro? drag if wrong" (Confirm keeps what's on the song)
-        now = m.get("intro_time") if topic == "intro" and m.get("intro") not in (None, "none", "pickup") else m.get("pickup_time") if topic == "pickup" else None
-        what = "Intro" if topic == "intro" else "Pickup"
+    elif topic == "intro":  # Andy 18:16: "Intro? drag if wrong" (Confirm keeps what's on the song)
+        now = m.get("intro_time") if m.get("intro") not in (None, "none", "pickup") else None
+        what = "Intro"
         out.update(q=(f"{what} right? Drag it if it's wrong, delete it if there's none." if now is not None
                       else f"No {what} placed. Add one if the song has one (right-click a marker)."),
                    opts=[round(float(now if now is not None else (m.get("drop") or b[0])), 3)])
@@ -330,8 +329,8 @@ def answer_confirmed(rel: str, prefix: str | None = None, tempo_changed: bool = 
     g = m.get("app_guess") or {}
     done, learning = [], None
     for topic in open_topics(x):
-        if topic in ("intro", "pickup"):  # kept = A (within a quarter beat of the app's guess), else drag
-            now = m.get("intro_time") if topic == "intro" and m.get("intro") not in (None, "none", "pickup") else m.get("pickup_time") if topic == "pickup" else None
+        if topic == "intro":  # kept = A (within a quarter beat of the app's guess), else drag
+            now = m.get("intro_time") if m.get("intro") not in (None, "none", "pickup") else None
             was = g.get(topic)
             same = (now is None and was is None) or (now is not None and was is not None and abs(float(now) - float(was)) <= tol / 2)
             r = answer(rel, "A" if same else "drag", None if now is None else float(now), prefix, topic)
@@ -390,7 +389,7 @@ def answer(rel: str, pick: str, value=None, prefix: str | None = None, topic: st
         # ADR 0082 item 3 (default first): a lesson only runs once he has moved the answer on 2 songs of the type
         # ADR 0089: The One and the next part learn in the one learner (every 5 confirmed songs); only the
         # answer-count lessons (tempo feel, meter, 1 moved?) still run here
-        due = topic not in ("key", "intro", "pickup", "drop", "section") and t.get("status", "asking") == "asking" and len(t["answers"]) >= t["next_at"] \
+        due = topic not in ("key", "intro", "drop", "section") and t.get("status", "asking") == "asking" and len(t["answers"]) >= t["next_at"] \
             and moved >= MOVED_TO_LEARN
         if due:
             t["status"] = "learning"
@@ -728,7 +727,7 @@ def use(prefix: str, tk: str) -> dict:
     if not t or not t.get("result"):
         return {"error": "nothing learned yet"}
     if tk in (REGION_TK, LOOP_TK):
-        out = _use_fill(prefix, t) if tk == REGION_TK else _use_loop(prefix, t)
+        out = _use_fill(prefix, t)
         with QLOCK:
             q = _load()
             q[prefix][tk].update(status="asking", result=None, used=time.strftime("%Y-%m-%d %H:%M"),
@@ -896,9 +895,6 @@ def count_regions(rel: str, before: dict, edit: dict):
             same = any(abs(float(o["t"][0]) - float(f["t"][0])) <= 0.03 and abs(float(o["t"][1]) - float(f["t"][1])) <= 0.03 and o.get("by") == "andy" for o in old)
             if f.get("removed") or not same:
                 n += 1
-    nl = sum(1 for k in ("secA", "secB") if k in edit and edit[k] != before.get(k))
-    if nl:
-        _count_loops(rel, (rel.split("/", 1)[0] + "/") if "/" in rel else "", nl, before)  # loops are counted per top folder (taste, not genre)
     if not n:
         return
     with QLOCK:
@@ -918,159 +914,10 @@ def count_regions(rel: str, before: dict, edit: dict):
     del FL
 
 
-def _count_loops(rel: str, prefix: str, n: int, before: dict):
-    s = E.rel_to_path(rel)
-    if not _mark(s).get("sec_app"):  # the app's own guess before he first moved it: what the old finder scored
-        app = {k: before.get(k) for k in ("secA", "secB")} if before.get("secA") and not before.get("sec_by_andy") else None
-        if app is None:
-            try:
-                v, _ = E.pred_for(s, before)
-                app = {k: (v or {}).get(k) for k in ("secA", "secB")} if v else None
-            except Exception:  # noqa: BLE001
-                app = None
-        if app:
-            E.save_mark(s, sec_app=app)
-    with QLOCK:
-        q = _load()
-        t = q.setdefault(prefix, {}).setdefault(LOOP_TK, {"rels": [], "answers": {}, "status": "asking",
-                                                          "next_at": PER_ROUND, "result": None, "regions": 0})
-        t["regions"] = t.get("regions", 0) + n
-        t["answers"][rel] = {"pick": "region", "at": time.strftime("%Y-%m-%d %H:%M")}
-        if rel not in t["rels"]:
-            t["rels"].append(rel)
-        due = False  # ADR 0089: loops learn in the one learner
-        if due:
-            t["status"] = "learning"
-        _save(q)
-    if due:
-        threading.Thread(target=_learn_loop, args=(prefix,), daemon=True).start()
-
-
-def _loop_truths(prefix: str) -> list:
-    """Songs in the folder whose loops Andy set or kept: moved by him, or on a song he confirmed."""
-    out = []
-    for r in E.songs_under(prefix.rstrip("/")):
-        s = E.rel_to_path(r)
-        m = _mark(s)
-        if m.get("secA") and (m.get("sec_by_andy") or m.get("locked") or m.get("confirmed")):
-            out.append(r)
-    return out
-
-
-def _learn_loop(prefix: str):
-    """Every 5 loop regions: would other clue weights have found his loops? (loops.fit, same bar = right)"""
-    import loops as LP
-    BUSY.update(running=True, step="Learning from your loop regions", done=0, total=0, error=None)
-    res = {}
-    try:
-        rels = _loop_truths(prefix)
-        items, olds, kept = [], {}, []
-        BUSY["total"] = len(rels)
-        for i, r in enumerate(rels):
-            BUSY["done"] = i
-            s = E.rel_to_path(r)
-            m = _mark(s)
-            bars = max(1, int(E.settings(s.parent).get("sectionBars", 8) or 8))
-            try:
-                F = LP.features(s, None, bars)
-            except Exception:  # noqa: BLE001
-                F = None
-            if not F:
-                continue
-            good = {int(round(float(m[k][0]) / 4)) for k in ("secA", "secB") if m.get(k)}  # in no order (Andy 11:02)
-            items.append((F, good))
-            kept.append(r)
-            olds[r] = m.get("sec_app") or {k: m.get(k) for k in ("secA", "secB")}  # never moved: he kept the app's guess
-        if len(items) < 3:
-            raise ValueError(f"only {len(items)} songs with loops and stems to learn from")
-        cur = LP.current(E.rel_to_path(rels[0]))
-        n = sum(len(g) for _, g in items)
-        if cur.get("on"):
-            now = LP.score(items, cur)
-        else:  # the old finder's picks on these songs, when the app kept them; else count it as missing them
-            now = 0
-            for (F, good), r in zip(items, kept):
-                p = olds.get(r) or {}
-                ka, kb = (int(round(float(p[k][0]) / 4)) if p.get(k) else None for k in ("secA", "secB"))
-                now += sum(LP._hits(ka, kb, good))
-        best, new = LP.fit(items, cur)
-        res = {"topic": "loop", "n": n, "now": now, "new": new, "tuning": best, "was": cur}
-        if new > now:
-            words = []
-            a, b = best["a"], best["b"]
-            if a["vocal"] < 0:
-                words.append("loop1 leaves out the lead vocal")
-            elif a["vocal"] > 0:
-                words.append("loop1 keeps the vocal in")
-            if b["vocal"] < 0:
-                words.append("loop2 leaves out the lead vocal")
-            if a["change"] + b["change"] >= 2 or a["pattern"] + b["pattern"] >= 1.5:
-                words.append("loops start where a stem or the drum pattern changes")
-            if a["chords"] + b["chords"] >= 1.5:
-                words.append("a new chord loop starts a loop")
-            if a["repeat"] >= 1:
-                words.append("loop1 must repeat somewhere else")
-            if a["phrase"] + b["phrase"] >= 1:
-                words.append("loops start on a 4-bar phrase")
-            res["said"] = f"From your {len(items)} songs with loops: " + ("; ".join(words) or "the loop finder gets new weights") + "."
-            ch = []
-            for x in E.tray():
-                if x.get("st") != "done" or not x["rel"].startswith(prefix) or x["rel"] in rels:
-                    continue
-                s = E.rel_to_path(x["rel"])
-                m = _mark(s)
-                if m.get("confirmed") or m.get("locked") or m.get("sec_by_andy") or not m.get("secA"):
-                    continue
-                try:
-                    bars = max(1, int(E.settings(s.parent).get("sectionBars", 8) or 8))
-                    ka, kb = LP.pick(LP.features(s, None, bars), best)
-                except Exception:  # noqa: BLE001
-                    continue
-                if ka is None:
-                    continue
-                oa = int(round(float(m["secA"][0]) / 4))
-                ob = int(round(float(m["secB"][0]) / 4)) if m.get("secB") else None
-                if (ka, kb) != (oa, ob):
-                    ch.append({"rel": x["rel"], "old": f"loop1 bar {oa + 1}" + (f", loop2 bar {ob + 1}" if ob is not None else ""),
-                               "new": f"loop1 bar {ka + 1}" + (f", loop2 bar {kb + 1}" if kb is not None else ""),
-                               "secA": [ka * 4.0, (ka + bars) * 4.0], "secB": [kb * 4.0, (kb + bars) * 4.0] if kb is not None else None})
-            res["changes"] = ch
-    except Exception as e:  # noqa: BLE001
-        res = {"error": str(e)}
-        BUSY["error"] = str(e)
-    finally:
-        BUSY.update(running=False, step="")
-    with QLOCK:
-        q = _load()
-        t = q[prefix][LOOP_TK]
-        if res.get("tuning") and res.get("new", 0) > res.get("now", 0):
-            t.update(result=res, status="result", note=None)
-        else:
-            t.update(result=None, status="asking", next_at=t.get("regions", 0) + PER_ROUND,
-                     note=f"Your {t.get('regions', 0)} loop regions kept the current loop finder" + (f" ({res['error']})" if res.get("error") else "") + ".")
-        _save(q)
-
-
 def _save_tuning_key(prefix: str, key: str, val):
     """Learned finder weights go in the one learner's store (ADR 0089), for every folder."""
     import learner
     learner.set_extra(key, val)
-
-
-def _use_loop(prefix: str, t: dict) -> dict:
-    """Use it for loops: keep the weights (folder preset, else app-wide) and move the unconfirmed songs' loop guesses."""
-    import learner
-    res = t["result"]
-    learner.set_extra("loop", res["tuning"])
-    n = 0
-    for c in res.get("changes") or []:
-        s = E.rel_to_path(c["rel"])
-        m = _mark(s)
-        if m.get("confirmed") or m.get("locked") or m.get("sec_by_andy"):
-            continue
-        E.save_mark(s, secA=c["secA"], secB=c["secB"])
-        n += 1
-    return {"n": n}
 
 
 def _fill_score(rels: list, prm: dict) -> int:
@@ -1088,8 +935,7 @@ def _fill_score(rels: list, prm: dict) -> int:
         b, d = _beats(s)
         p = tuning.current(s)
         p["fill"] = {**p["fill"], **prm}
-        got = {str(f["kind"]): f for f in FL.find(s, b, d, float(m["drop"]), prm=p["fill"],
-                                                    pickup_t=m.get("pickup_time") if E.PICKUP else None)}
+        got = {str(f["kind"]): f for f in FL.find(s, b, d, float(m["drop"]), prm=p["fill"])}
         six = 60.0 / max(1e-6, float(np.median(np.diff(b)))) / 4
         for f in mine:
             g = got.get(str(f["kind"]))

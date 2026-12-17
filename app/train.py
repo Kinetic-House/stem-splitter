@@ -9,7 +9,7 @@ What lives where:
   whether he left it open or added it by hand, and lab answers waiting to be taken.
 - App guesses for the steps are pluggable (guess()): drum hits from any source folder holding "<song>.json" files
   of {"kick": [s, ...], "snare": [...], "hat": [...], "clap": [...], ...}; new-rule markers from
-  STATE/train-guess/<song>.json ({"one": s, "intro": s, "pickup": s, "parts": [{"t": s, "name": "Verse"}]}).
+  STATE/train-guess/<song>.json ({"one": s, "intro": s, "parts": [{"t": s, "name": "Verse"}]}).
 """
 from __future__ import annotations
 
@@ -325,18 +325,16 @@ def guess(rel: str, source: str = "adtof", drums: bool = False) -> dict:
 def redo(rel: str, a: dict) -> dict:
     """Andy 02:03 Dec 15: "make the analysation adjust as we go through steps so the ones that depend on the previous
     step get fixed". Works out again, from HIS answers so far (not saved yet), every guess a later step leans on:
-    parts from his One + Intro; loop1/loop2 from his parts (else the parts guess); fills from his One, Pickup and
-    part starts. a = {drop: s, intro: s|None, pickup: s|None, parts: [{b, t, name}] (his, may be empty)}.
-    Nothing is saved. Parts and loops come back in beats from his One (bars counted straight from it)."""
+    parts from his One + Intro; fills from his One and part starts. a = {drop: s, intro: s|None, parts: [{b, t, name}]
+    (his, may be empty)}. Nothing is saved. Parts come back in beats from his One (bars counted straight from it)."""
     song = E.rel_to_path(rel)
-    out = {"parts": None, "secA": None, "secB": None, "fills": None, "why": []}
+    out = {"parts": None, "fills": None, "why": []}
     drop = a.get("drop")
     if drop is None:
         out["why"].append("no One yet")
         return out
     drop = float(drop)
     intro = float(a["intro"]) if a.get("intro") is not None else None
-    pickup = float(a["pickup"]) if a.get("pickup") is not None and E.PICKUP else None
     try:
         b, d, _ = E.beats_for(song)
     except Exception as e:  # noqa: BLE001
@@ -349,22 +347,11 @@ def redo(rel: str, a: dict) -> dict:
         out["parts"] = [{"b": float(p["rel_bar"] * N), "name": p["name"]} for p in P]
     except Exception as e:  # noqa: BLE001
         out["why"].append(f"parts: {e}")
-    his = [{"b": float(p["b"]), "name": p.get("name") or "Verse"} for p in (a.get("parts") or []) if p.get("b") is not None]
-    use = his or out["parts"] or []
-    try:
-        bars = max(1, int(E.settings(song.parent).get("sectionBars", 8) or 8))
-        ka, kb = PT.loops_from_parts(song, b, drop, use, bars) if use and E.LOOP12 else (None, None)  # loop1/loop2 off (Andy 2026-12-15)
-        if ka is not None:
-            out["secA"] = [float(ka), float(ka) + N * bars]
-        if kb is not None:
-            out["secB"] = [float(kb), float(kb) + N * bars]
-    except Exception as e:  # noqa: BLE001
-        out["why"].append(f"loops: {e}")
     if E.stem_path(song, "drm"):
         try:
             import fills as FL
             starts = [float(p["t"]) for p in (a.get("parts") or []) if p.get("t") is not None and float(p["t"]) > drop + 0.05] or None
-            out["fills"] = FL.find(song, b, d, drop, pickup_t=pickup, part_starts=starts)
+            out["fills"] = FL.find(song, b, d, drop, part_starts=starts)
         except Exception as e:  # noqa: BLE001
             out["why"].append(f"fills: {e}")
     return out
@@ -373,7 +360,7 @@ def redo(rel: str, a: dict) -> dict:
 # ---------- score: the app's guess vs his answer, on the songs he trained ----------
 def score(songs: dict) -> dict:
     tol = 0.15
-    out = {k: [0, 0] for k in ("one", "intro", "pickup", "parts", "drums")}
+    out = {k: [0, 0] for k in ("one", "intro", "parts", "drums")}
     for rel, x in songs.items():
         if not x.get("confirmed_at"):
             continue
@@ -383,8 +370,7 @@ def score(songs: dict) -> dict:
             continue
         g = m.get("app_guess") or {}
         intro = E.intro_part_t(E.rel_to_path(rel), m) if any(p.get("name") == "Intro" for p in m.get("parts") or []) else (m.get("intro_time") if m.get("intro") not in (None, "none", "pickup") else None)  # Andy 07:36 Dec 16: the Intro part
-        for k, a, b in (("one", g.get("drop"), m.get("drop")), ("intro", g.get("intro"), intro),
-                        ("pickup", g.get("pickup"), m.get("pickup_time"))):
+        for k, a, b in (("one", g.get("drop"), m.get("drop")), ("intro", g.get("intro"), intro)):
             if "drop" not in g and k == "one":
                 continue
             out[k][1] += 1

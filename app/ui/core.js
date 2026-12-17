@@ -2,8 +2,6 @@
 // The page is split into several script files (ui/*.js). Start-up work that needs functions from a later file waits for
 // all of them with whenReady (a setTimeout 0 can run between two script files).
 const whenReady = (fn) => (document.readyState === 'loading' ? addEventListener('DOMContentLoaded', fn) : setTimeout(fn, 0));
-// Andy 2026-12-13: Steps back as their own labelled columns (Grid Split Drop Clips Name, like before); Tags sit last, far right
-const STEPS = ['step'], STEP_COLS = ['124px'], STEPS_W = 124;  /* audit Dec 15: 96 px cut "Learn · 5 to check" */  // Andy 2026-12-15 03:34: one Step column replaces the 7 step columns  // Andy 23:03: the pipeline steps as columns
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // Andy 06:33 Dec 16: while something saves, the waveform greys out (clicks blocked) and says what's saving; a failure shows briefly
@@ -34,12 +32,12 @@ function toast(msg, ms = 4000) { if (S.partNo && !/^Intro is always/.test(msg)) 
 // The page uses them as var(--x); the canvas drawing and the Push LEDs read the same values here. Change a colour there, never here.
 const tok = (n) => getComputedStyle(document.documentElement).getPropertyValue('--' + n).trim();
 const FONT = tok('font') || 'system-ui';  /* --font in app.css: the Mac's own font (Andy 2026-12-17) */
-/* One look for every single-point Scan guess on the wave (Groove, Intro, Pickup, Restart, a part start, a question's other
+/* One look for every single-point Scan guess on the wave (Groove, Intro, Restart, a part start, a question's other
    guess): a faint dashed ink line and the name beside it, no colour, no flag, no "?" (Andy 2026-12-17). on = the one picked. */
 function guessLine(g, x, H, name, on, y0) { g.save(); g.strokeStyle = tok('ink') || '#1e1e1e'; g.lineWidth = 1; g.globalAlpha = on ? 1 : 0.6; g.setLineDash([3, 3]);
   g.beginPath(); g.moveTo(x, y0 || 0); g.lineTo(x, H); g.stroke(); g.setLineDash([]); g.globalAlpha = on ? 1 : 0.85; g.fillStyle = tok('ink') || '#1e1e1e';
   g.font = `600 10px ${FONT}`; g.fillText(name, x + 4, 37); g.restore(); }
-const LABC = { drop: tok('mark-drop'), intro: tok('mark-intro'), pickup: tok('mark-pickup'), section: tok('mark-section') }; // warp marker label colours (Andy 2026-12-11)
+const LABC = { drop: tok('mark-drop'), intro: tok('mark-intro'), section: tok('mark-section') }; // warp marker label colours (Andy 2026-12-11)
 // song parts (Andy 2026-12-13 18:23-18:58): every part start gets a named tab; the part after The One is the Section
 const PART_NAMES = ['Intro', 'Verse', 'Pre', 'Chorus', 'Post', 'Bridge', 'Instrumental', 'Break'];  // Andy 2026-12-14: 8 types (old Post-chorus = Post, Build-up = Pre, Breakdown = Break, Groove A/B/C = Instrumental, Outro = Chorus)
 const PARTC = Object.fromEntries(PART_NAMES.map((n) => [n, tok('part-' + n.toLowerCase())]));  /* Andy 07:23 Dec 15: neighbours far apart (Verse cyan / Pre violet, Chorus magenta / Post orange, Instrumental pale lavender / Break grey) */  // DESIGN.md §1 (ADR 0085): all read with black text, none next to a stem colour  /* Andy 08:13 Dec 16: Intro is tan (was white) so it never looks like the white picked edge */
@@ -93,7 +91,7 @@ function partAtBeat(ps, b) { let p = null; for (const q of ps) if (q.b <= b + 1e
 function stemBarDraw(W) { const pb = $('#partsband'), k = stemBarKind(); if (!pb) return; pb.classList.toggle('stembar', !!k); if (!k) return;
   pb.querySelectorAll('.pt').forEach((el) => el.remove()); const v = stemBarData(k), ps = partsNow(); if (!v) return;
   let h = ''; v.forEach((x, i) => { const a = beatToX(x.b0, W), z = beatToX(x.b1, W); if (z < 0 || a > W) return; const p = partAtBeat(ps, x.b0), w = Math.max(2, Math.round(z - a));
-    const lab = k === 'ton' ? x.chord : x.label, guess = k !== 'ton' && x.by !== 'andy', sec = sbSection(k, x.b0), done = !!(sec && sbOk(k, sec.b0));
+    const lab = k === 'ton' ? x.chord : x.label, guess = x.by !== 'andy'  /* chords too: every stem's Scan guesses share the one guess look (Andy 2026-12-17) */, sec = sbSection(k, x.b0), done = !!(sec && sbOk(k, sec.b0));
     h += `<span class="sb${x.by === 'andy' ? ' mine' : ''}${guess && !done ? ' guess' : ''}${done ? ' done' : ''}" data-i="${i}" title="${esc(lab)}${x.by === 'andy' ? ` (yours${x.app && x.app !== lab ? `, the Scan said ${esc(x.app)}` : ''})` : guess ? ' (the app\'s guess)' : ''}${done ? ' · section checked' : ''} · right-click to ${k === 'vox' ? 'switch Male / Female / Group' : 'change'}" style="left:${Math.round(a)}px;width:${w}px;background:${p && p.name ? PARTC[p.name] || '#ccc' : '#bbb'}">${w >= 14 ? esc(lab) : ''}</span>`; });
   pb.insertAdjacentHTML('afterbegin', h); }
 function stemBarMenu(e) { const k = stemBarKind(); if (!k) return false; const el = e.target.closest('.sb'); if (!el) return true; const v = stemBarData(k); const x = v && v[+el.dataset.i]; if (!x) return true;
@@ -131,10 +129,8 @@ function partAfter(b) { const ps = partsNow(); return ps.findIndex((p) => p.b >=
 function bandItems() { const ps = partsNow(), labs = partLabels(ps), out = { loops: [], fills: [] }, col = (k) => (k >= 0 ? PARTC[ps[k].name] : null) || '#a0a0a0';
   const bl = barLen(), groups = {};
   loopsNow().forEach((l, i) => { const k = l.b + ':' + (+l.bars || 8); (groups[k] = groups[k] || { kind: 'loop', idx: [], b0: +l.b, b1: +l.b + bl * (+l.bars || 8), stems: new Set(), part: l.part }).idx.push(i); groups[k].stems.add(l.stem || 'ful'); });
-  const secs = []; for (const g of Object.values(groups)) { const k = partAt(g.b0); g.c = col(k); g.label = g.part || (k >= 0 ? labs[k] : 'Loop'); g.id = 'L' + g.idx[0]; out.loops.push(g); }
-  for (const rg of regions()) { if (rg.id === 'secA' || rg.id === 'secB') { const k = partAt(rg.b0); secs.push({ kind: 'sec', id: rg.id, b0: rg.b0, b1: rg.b1, stems: new Set(['ton']), c: col(k), label: (k >= 0 ? labs[k] : 'Loop') + (rg.id === 'secA' ? ' · loop1' : ' · loop2'), guess: rg.guess }); }
-    else if (rg.id[0] === 'f') { const k = partAfter(rg.b1); out.fills.push({ kind: 'fill', id: rg.id, b0: rg.b0, b1: rg.b1, stems: new Set(['drm']), c: col(k), label: 'Fill → ' + (k >= 0 ? labs[k] : 'end'), guess: rg.guess }); } }
-  out.loops = secs.concat(out.loops);  // old loop1/loop2 sit under the part loops
+  for (const g of Object.values(groups)) { const k = partAt(g.b0); g.c = col(k); g.label = g.part || (k >= 0 ? labs[k] : 'Loop'); g.id = 'L' + g.idx[0]; out.loops.push(g); }
+  for (const rg of regions()) { if (rg.id[0] === 'f') { const k = partAfter(rg.b1); out.fills.push({ kind: 'fill', id: rg.id, b0: rg.b0, b1: rg.b1, stems: new Set(['drm']), c: col(k), label: 'Fill → ' + (k >= 0 ? labs[k] : 'end'), guess: rg.guess }); } }
   for (const k of ['loops', 'fills']) out[k] = out[k].filter((g) => g.b0 != null && g.b1 != null && isFinite(g.b0) && isFinite(g.b1));
   return out; }
 /* Andy 22:13: stem icons show only where the full name fits beside them; otherwise only on hover */
@@ -143,11 +139,11 @@ const nameW = (t) => { const c = nameW.c || (nameW.c = document.createElement('c
 function renderBands(W) { const lb = $('#loopband'), fb = $('#fillband'); if (!lb || !fb) return;
   const it = S.warp && S.info ? bandItems() : { loops: [], fills: [] }; S.bandItems = it;
   const blk = (g, k) => { const a = beatToX(g.b0, W), z = beatToX(g.b1, W); if (z < 0 || a > W) return '';
-    const icons = stemIcons(g.stems, (t, on) => g.kind !== 'loop' ? (on ? { title: g.kind === 'fill' ? 'Fills are cut from the drums' : 'loop1/loop2 are cut from ton' } : null)
+    const icons = stemIcons(g.stems, (t, on) => g.kind !== 'loop' ? (on ? { title: 'Fills are cut from the drums' } : null)
       : { title: on ? `Cut from ${t} · click to drop ${t}` : `Click: also cut this loop from ${t}`, data: `data-st="${t}"` });
     const wd = Math.max(4, Math.round(z - a)), ni = g.kind === 'loop' ? Math.max(g.stems.size, 1) : 1, vis = Math.min(z, W) - Math.max(a, 0), showI = vis > nameW(g.label) + 14 + ni * 18, padL = Math.max(4, Math.round(-a) + 4);  /* name and icons stay in view when a block runs off either side */
-    return `<span class="pt${S.selRegion === g.id ? ' picked' : ''}${g.guess ? ' guess' : ''}${iconsFar() ? ' far' : showI ? '' : ' tight'}" data-k="${k}" style="left:${Math.round(a)}px;width:${wd}px;top:${g.lane * 22}px;height:22px;bottom:auto;padding-left:${padL}px;padding-right:${(showI && !iconsFar() ? ni * 18 + 6 : 4) + Math.max(0, Math.round(z) - W)}px;background:${g.c}" title="${esc(g.label)} · ${fmtBeat(g.b0)}. Click: play it. Drag: move. Edges: resize. Right-click: note or remove."><b class="fl">${esc(g.kind === 'sec' && vis < nameW(g.label) + 14 ? g.label.split(' · ').pop() : g.label)}</b>${icons.replace('<span class="sis"', `<span class="sis" style="right:${Math.max(0, Math.round(z) - W) + 3}px"`)}</span>`; };
-  /* blocks that overlap (loops of different stems, or old loop1/loop2 under a part loop) stack into extra rows; the band grows to fit */
+    return `<span class="pt${S.selRegion === g.id ? ' picked' : ''}${g.guess ? ' guess' : ''}${iconsFar() ? ' far' : showI ? '' : ' tight'}" data-k="${k}" style="left:${Math.round(a)}px;width:${wd}px;top:${g.lane * 22}px;height:22px;bottom:auto;padding-left:${padL}px;padding-right:${(showI && !iconsFar() ? ni * 18 + 6 : 4) + Math.max(0, Math.round(z) - W)}px;background:${g.c}" title="${esc(g.label)} · ${fmtBeat(g.b0)}. Click: play it. Drag: move. Edges: resize. Right-click: note or remove."><b class="fl">${esc(g.label)}</b>${icons.replace('<span class="sis"', `<span class="sis" style="right:${Math.max(0, Math.round(z) - W) + 3}px"`)}</span>`; };
+  /* blocks that overlap (loops of different stems) stack into extra rows; the band grows to fit */
   const lanes = (list) => { const ends = []; for (const g of list.slice().sort((p, q) => p.b0 - q.b0)) { let l = ends.findIndex((e) => e <= g.b0 + 1e-6); if (l < 0) { l = ends.length; ends.push(0); } ends[l] = g.b1; g.lane = l; } return Math.max(1, ends.length); };
   lb.style.height = lanes(it.loops) * 22 + 'px'; lanes(it.fills);  // the fill band's size is set in draw (full wave height)
   const put = (el, h) => { if (el._h !== h) { el._h = h; el.innerHTML = h; } };  // only when it changed, so a block under the mouse isn't swapped mid-click
@@ -195,13 +191,6 @@ function partEdges(W) { if (!S.info || !S.warp) return []; const ps = partsNow()
     const L = Math.round(a), R = Math.round(z), shared = set(i + 1);
     out.push({ L, R, c: col(i), picked: S.sel === 'part' && S.selPart === i, nextJoin: shared, join: set(i - 1), left: set(i - 1) && act === i - 1 ? col(i - 1) : col(i), right: shared ? null : col(i) }); });
   return out; }
-function partBorders(g, W, H) { const es = partEdges(W); if (!es.length) return; g.save();
-  for (const e of es) { g.fillStyle = e.c; g.fillRect(e.L, H - 2, e.R - e.L, 2); if (e.right) { g.fillStyle = e.right; g.fillRect(e.R - 2, 0, 2, H); } }
-  for (const e of es) { g.fillStyle = e.left; g.fillRect(e.L - (e.join ? 1 : 0), 0, 2, H); }  // a shared line sits centred on the join (Andy 07:56)
-  for (const e of es) if (e.picked) { const k = pickedBox(e);  /* Andy 07:59 Dec 16: picked part = white outline down its whole height, its colour line just inside */
-    g.fillStyle = '#ffffff'; g.fillRect(k.l, 0, 2, H); g.fillRect(k.r, 0, 2, H); g.fillRect(k.l, H - 2, k.r - k.l + 2, 2);
-    g.fillStyle = e.c; g.fillRect(k.l + 2, 0, 2, H - 2); g.fillRect(k.r - 2, 0, 2, H - 2); g.fillRect(k.l + 2, H - 4, k.r - k.l - 2, 2); }
-  g.restore(); }
 function pickedBox(e) { return { l: e.L - (e.join ? 1 : 0), r: e.nextJoin ? e.R - 1 : e.R - 2 }; }
 function partRulerEdges(W) { let h = '', top = ''; for (const e of partEdges(W)) { h += `<i style="position:absolute;top:0;bottom:0;left:${e.L - (e.join ? 1 : 0)}px;width:2px;background:${e.left}"></i>`; if (e.right) h += `<i style="position:absolute;top:0;bottom:0;left:${e.R - 2}px;width:2px;background:${e.right}"></i>`;
     if (e.picked) { const k = pickedBox(e); for (const [x, c] of [[k.l, '#fff'], [k.r, '#fff'], [k.l + 2, e.c], [k.r - 2, e.c]]) top += `<i style="position:absolute;top:0;bottom:0;left:${x}px;width:2px;background:${c}"></i>`; } } return h + top; }  // picked outline last, on top
@@ -356,10 +345,6 @@ function onBandMenu(e) { e.preventDefault(); if (!S.info || !S.warp) return; con
   else { const k = partAfter(b); if (k > 0) { const a1 = ps[k].b, a0 = a1 - bl; items.push([`Add a fill into ${labs[k]} (last bar before it)`, () => { S.selRegion = setRegion('fnew', a0, a1); S.sel = 'rg'; draw(); updateHdr(); }]); } }
   if (!items.length) items.push([isLoop ? 'Set Groove and parts first' : 'No part after this point', () => {}]);
   showCtx(items, e); }
-function toggleStemStart(t, lab) { if (isLocked()) return toast(VER_MSG, 3000); const ps = partsNow(), labs = partLabels(ps), i = labs.indexOf(lab); if (i < 0) return;
-  const on = Math.abs(clipStart(t) - ps[i].b) < 0.01,  /* the page's pointer undo already records this click */ fr = Object.assign({}, M().from || {}), st = Object.assign({}, M().starts || {});
-  if (on) { delete fr[t]; delete st[t]; toast(`${t} back to its default start`, 1500); } else { fr[t] = 'part:' + lab; st[t] = ps[i].b; toast(`${t} starts at ${lab}`, 1500); }
-  S.edit.from = fr; S.edit.starts = st; S.dirty = true; draw(); renderStemCol(); updateHdr(); }
 function partLabels(ps) { const n = {}; return ps.map((p) => { if (!p.name) return ''; n[p.name] = (n[p.name] || 0) + 1; return p.name === 'Intro' ? p.name : `${p.name} ${n[p.name]}`; }); }
 function setParts(ps) { ps = ps.slice().sort((a, b) => a.b - b.b);
   { const b0 = S.warp && S.full ? beatAt(0) : null; if (b0 != null) ps = ps.map((p, i) => (i === 0 && p.b < b0 - 0.001 ? { ...p, b: Math.ceil(b0 * 2 - 1e-6) / 2 } : p)); }  // Dec 15: no part (the Intro) starts before the file does

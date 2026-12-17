@@ -330,11 +330,6 @@ localStorage.removeItem('stemapp.hidden'); // the old eye (hide this waveform) b
 const LAUNCH = ['Trigger', 'Gate', 'Toggle', 'Repeat'];
 const QUANT = ['Global', 'None', '8 Bars', '4 Bars', '2 Bars', '1 Bar', '1/2', '1/2T', '1/4', '1/4T', '1/8', '1/8T', '1/16', '1/16T', '1/32'];
 const M = () => Object.assign({}, S.info.mark || {}, S.edit);
-// Andy 2026-12-15 05:16: loop1/loop2 aren't needed any more: hidden everywhere (their saved spots stay as training data)
-const LOOP12 = false;
-// Andy 2026-12-15 05:22 (card): no Pickup marker any more, just the Intro's 1 and The One (saved pickup_time values stay
-// in the notebooks as training data; the page no longer shows, sets or plays them)
-const SEC_BOX = LOOP12 ? [['secA', 'loop1'], ['secB', 'loop2']] : [];
 // ADR 0076: Fill, tonA and tonB are highlighted regions on the waveform itself, the same on every stem. The app's
 // guesses are dashed; drag an edge (snaps like a warp marker), drag the name tab to move it, click to hear it looped,
 // Delete removes it, right-click a selection to mark one. Every region showing is cut on Confirm.
@@ -348,8 +343,6 @@ function regions() {
   if (S.info && S.info.warp) loadPred();
   const m = M(), out = [], p = S.pred && S.pred.rel === S.song ? S.pred : {};
   { const fs = fillsNow(); fs.forEach((f, i) => { if (!f.removed) out.push({ id: fillId(fs, i), kind: f.kind, b0: beatAt(+f.t[0]), b1: beatAt(+f.t[1]), c: '#ff7aa2', label: fillTag(f.kind), guess: f.by !== 'andy' }); }); }
-  for (const [k, lab] of SEC_BOX) { const v = m[k] !== undefined ? m[k] : p[k], mine = S.edit[k] !== undefined || m.sec_by_andy;
-    if (v) out.push({ id: k, b0: +v[0], b1: +v[1], c: k === 'secA' ? '#ffa400' : '#ffe36a', label: lab, guess: !mine && m[k] == null }); }
   loopsNow().forEach((l, i) => out.push({ id: 'L' + i, b0: +l.b, b1: +l.b + barLen() * (+l.bars || 8), c: TAGC[l.stem] || '#ccc', label: `${l.stem} ${l.part || 'loop'}` }));  // a loop per part per stem (Push 2 design)
   return out;
 }
@@ -552,7 +545,6 @@ function removeMarker(id) {
 // spot on every song, keys laid out like the grid. A tap jumps the waveform there and plays; Fill/tonA/tonB play just
 // that part, cycling. Each pad shows its name and bar in its waveform colour; missing ones are greyed.
 const PADS = [['intro', 'Intro'], ['drop', 'Groove'], ['nextpart', 'Next part'], ['f1', 'fill1'], ['f2', 'fill2'], ['f3', 'fill3'], ['f4', 'fill4'], ['foff', 'fill16'], [null, '']];
-const PAD_KEYS = [];  /* Andy 01:15 Dec 15: pad keys removed everywhere */
 function padTarget(id) {
   if (!id || !S.info) return null; const m = M();
   if (id === 'drop') return { b0: S.warp && !S.dispPts ? 0 : beatAt(dropTime()), c: LABC.drop };
@@ -565,13 +557,6 @@ function padHit(id) {
   S.pad = id; zoomTo(t.b0 - S.span * 0.2, S.span);
   if (t.region) { S.sel = 'rg'; S.selRegion = id; S.selRange = [t.b0, t.b1]; } else { S.sel = 'cursor'; S.selRegion = null; S.selRange = null; }
   S.cursor = t.b0; draw(); updateHdr(); play(null, secAt(t.b0));
-}
-function padsHtml() {
-  const bar = (b) => { const bl = barLen(); return 'bar ' + (Math.floor(b / bl) + (b >= 0 ? 1 : 0)); };
-  return PADS.map(([id, lab], k) => { const t = padTarget(id), key = '';
-    if (!id) return '<div class="pad off" aria-hidden="true"></div>';
-    const dark = t && /^#1/i.test(t.c) ? '#fff' : '#111';
-    return `<button class="pad ${t ? '' : 'off'} ${S.pad === id ? 'hit' : ''}" data-pad="${id}" ${t ? '' : 'aria-disabled="true"'} title="${lab}${t ? ' · ' + bar(t.b0) + ' (' + fmtBeat(t.b0) + ')' : ' · not in this song'} · click jumps there" style="${t ? `background:${t.c};color:${dark}` : ''}"><b>${lab}</b></button>`; }).join('');
 }
 // ⌘⌥-click a pad sets that marker at the play point, or that loop/fill from the selection (Andy 23:12)
 function padSet(id) {
@@ -765,7 +750,7 @@ function onWaveHover(e) {
     cv.style.cursor = rh && rh[1] < 2 ? 'ew-resize' : '';  /* Andy 21:02: resize arrow on a loop/fill bar's edge */
     S.hoverNote = k >= 0 ? noteHint(warpNoteKey(k)) : rh ? noteHint(rh[0].id) : ''; } // ADR 0079: what would move lights up (no special cursors)
   if (S.warp && e.buttons === 0) { const k = y < WARP_LANE ? S.warp.findIndex((m) => Math.abs(beatToX(m[0], r.width) - x) < 7) : -1, lb = k >= 0 ? markLabel(k) : null;
-    cv.title = [lb ? { drop: 'Groove', intro: 'Intro', pickup: 'Pickup', section: 'Warp marker' }[lb] + ' · ' + fmtBeat(S.warp[k][0]) : '', S.hoverNote ? 'Note: ' + S.hoverNote : ''].filter(Boolean).join('\n'); }  // Andy 08:36: hover shows the marker's note
+    cv.title = [lb ? { drop: 'Groove', intro: 'Intro', section: 'Warp marker' }[lb] + ' · ' + fmtBeat(S.warp[k][0]) : '', S.hoverNote ? 'Note: ' + S.hoverNote : ''].filter(Boolean).join('\n'); }  // Andy 08:36: hover shows the marker's note
   // Andy 2026-12-11: with the transport stopped, hovering the marker strip over the play point shows a + that adds a warp marker exactly there
   if (S.warp && e.buttons === 0 && y < WARP_LANE && !S.playing && S.cursor != null && Math.abs(beatToX(S.cursor, r.width) - x) < 7
     && !S.warp.some((m) => Math.abs(m[0] - S.cursor) < 0.05)) g = { t: secAt(S.cursor), plus: true };
@@ -780,18 +765,18 @@ function onWaveMenu(e) {
     const lab = markLabel(k), dot = (v) => ic(lab === v ? 'dot' : 'circle', 12) + ' ';
     const none = () => { if (lab === 'drop') return toast('Make another marker the Groove first.'); if (lab === 'section') { S.edit.section = null; S.dirty = true; draw(); updateHdr(); return; } if (lab) { S.edit.intro = 'none'; S.edit.intro_time = null; S.dirty = true; draw(); updateHdr(); } };
     const sw = (c) => `<span style="display:inline-block;width:9px;height:9px;margin:0 6px 0 2px;background:${c};border:1px solid #000;vertical-align:-1px"></span>`;
-    items.push([dot(null) + sw('#f5a142') + 'None (regular warp marker)', none], [dot('drop') + sw(LABC.drop) + 'Groove', () => { set111(k); autoGrid(); }], [ic('pencil', 12) + (noteHint(warpNoteKey(k)) ? ' Edit note…' : ' Note…'), () => { const key = warpNoteKey(k), lab = markLabel(k); setTimeout(() => notePanel(key, 'Note on ' + (lab ? ({ drop: 'Groove', intro: 'the Intro', pickup: 'the Pickup', section: 'the next part start' })[lab] : 'this warp marker'), MARKER_TAGS, e.clientX, e.clientY), 0); }]);
+    items.push([dot(null) + sw('#f5a142') + 'None (regular warp marker)', none], [dot('drop') + sw(LABC.drop) + 'Groove', () => { set111(k); autoGrid(); }], [ic('pencil', 12) + (noteHint(warpNoteKey(k)) ? ' Edit note…' : ' Note…'), () => { const key = warpNoteKey(k), lab = markLabel(k); setTimeout(() => notePanel(key, 'Note on ' + (lab ? ({ drop: 'Groove', intro: 'the Intro', section: 'the next part start' })[lab] : 'this warp marker'), MARKER_TAGS, e.clientX, e.clientY), 0); }]);
     if (M().intro_time != null && Math.abs(S.warp[k][1] - +M().intro_time) < 0.005 && introOff()) items.splice(items.length - 1, 0, ['↔ Put the Intro on a 1 (⌘Z undoes)', introFix]);
     items.pop();  // Andy 08:41: right-click opens the note box straight away (typing ready, Enter saves); the label picks sit above it
-    { const key = warpNoteKey(k); notePanel(key, 'Note on ' + (lab ? ({ drop: 'Groove', intro: 'the Intro', pickup: 'the Pickup', section: 'the next part start' })[lab] : 'this warp marker'), MARKER_TAGS, e.clientX, e.clientY, items); }
+    { const key = warpNoteKey(k); notePanel(key, 'Note on ' + (lab ? ({ drop: 'Groove', intro: 'the Intro', section: 'the next part start' })[lab] : 'this warp marker'), MARKER_TAGS, e.clientX, e.clientY, items); }
     return;
   }
   { const b = xToBeat(e.clientX), sr = S.selRange, rh = regionAtY(x, r.width, e.clientY - r.top, r.height), bl = barLen(); // ADR 0076 item 20: mark a region from a selection on any stem
     const mark = (id) => () => { let a0 = sr[0], a1 = sr[1]; if (id !== 'fill') { a0 = Math.round(a0 / bl) * bl; a1 = Math.max(a0 + bl, Math.round(a1 / bl) * bl); }
       const nid = id === 'fill' ? setRegion('fnew', a0, a1) : setRegion(id, a0, a1); S.sel = 'rg'; S.selRegion = nid; S.selRange = null; draw(); updateHdr();
-      toast((id === 'fill' ? `Marked as (${fillTag(fillKind(a0))}). It's cut when you Set.` : `Marked as ${id === 'secA' ? 'loop1' : 'loop2'}. It's cut when you Set.`) + ' Right-click its bar to add a note.', 5000); };
+      toast(`Marked as (${fillTag(fillKind(a0))}). It's cut when you Confirm.` + ' Right-click its bar to add a note.', 5000); };
     if (rh) return /* a right-click on a loop/fill bar always opens that bar's menu (walkthrough) */ notePanel(rh[0].id, 'Note on ' + rh[0].label, rh[0].id[0] === 'f' ? FILL_TAGS : LOOP_TAGS.concat(LOOP_WHY), e.clientX, e.clientY, [[`Remove ${rh[0].label}`, () => { setRegion(rh[0].id, null); S.selRegion = null; draw(); updateHdr(); }]]);
-    if (sr && b >= sr[0] && b <= sr[1]) items.push(['Mark as Fill', mark('fill')], ...(LOOP12 ? [['Mark as loop1', mark('secA')], ['Mark as loop2', mark('secB')]] : []), ['Loop Selection  ⌘L', loopSelection], null); }  // Andy 08:41
+    if (sr && b >= sr[0] && b <= sr[1]) items.push(['Mark as Fill', mark('fill')], ['Loop Selection  ⌘L', loopSelection], null); }  // Andy 08:41
   if (k < 0 && S.warp && partsNow().length) items.push(...partMenuItems(xToBeat(e.clientX)));
   if (k < 0) items.push([ic('pencil', 12) + (noteHint('song') ? ' Edit song note…' : ' Song note…'), () => setTimeout(() => notePanel('song', 'Note on the whole song', SONG_TAGS, e.clientX, e.clientY), 0)], null);  // Andy 08:35
   if (k < 0 && S.warp) { const b = xToBeat(e.clientX), t = secAt(b);
@@ -1017,7 +1002,6 @@ function wfItems() { const out = [], m = M();
   const ls = (S.edit && S.edit.loops) || (S.info.mark && S.info.mark.loops) || []; ls.forEach((l, i) => l && l.b != null && out.push({ k: 'loops', i, b: +l.b }));
   for (const k of ['secA', 'secB']) if (Array.isArray(m[k])) { out.push({ k, i: 0, b: +m[k][0] }); out.push({ k, i: 1, b: +m[k][1] }); }
   const g = S.tg && S.tg.marks && S.tg.marks.parts; if (g) g.forEach((p, i) => p.b != null && out.push({ k: 'gparts', i, b: +p.b }));
-  const pd = S.pred && S.pred.rel === S.song ? S.pred : null; if (pd) for (const k of ['secA', 'secB']) if (Array.isArray(pd[k]) && m[k] == null) { out.push({ k: 'p' + k, i: 0, b: +pd[k][0] }); out.push({ k: 'p' + k, i: 1, b: +pd[k][1] }); }
   for (const x of out) x.t = secAt(x.b); return out; }
 function wfSet(x, b) { b = Math.round(b * 1000) / 1000; if (Math.abs(b - x.b) < 1e-4) return false;
   if (x.k === 'parts') { if (!S.edit.parts) { S.edit.parts = ((S.info.mark && S.info.mark.parts) || []).map((p) => Object.assign({}, p)); S.edit.parts_follow = true; } S.edit.parts[x.i].b = b; }
@@ -1178,7 +1162,12 @@ function draw() {
     pb.innerHTML = ps.map((p, i) => { const a = beatToX(p.b, W), z = i + 1 < ps.length ? beatToX(ps[i + 1].b, W) : partEndX(W); if (z < 0 || a > W) return '';
       const gs = partGuess(p), lab = labs[i];  /* no "?": the thin edges say it's Scan's guess (Andy 2026-12-17) */
       if (gs && S.tguessHide) return '';
-      return `<span class="pt${S.sel === 'part' && S.selPart === i ? ' picked' : ''}${p.name ? '' : ' blank'}${gs ? ' guess' : ''}" data-pi="${i}" style="left:${Math.round(a)}px;width:${Math.max(2, Math.round(z - a))}px"><b style="color:#111;background:${p.name ? PARTC[p.name] || '#ccc' : '#bbb'}">${esc(lab)}${chordTxt(p)}</b></span>${Math.abs(p.b) > 0.01 ? `<i class="pedge" data-pi="${i}" style="left:${Math.round(a) - 5}px" title="Drag to move where ${esc(labs[i])} starts"></i>` : ''}`; }).join('') + (() => { if (!ps.length || !ps[ps.length - 1].name) return ''; const x = partEndX(W); return x > 0 && x < W + 5 ? `<i class="pedge" data-pi="${ps.length}" style="left:${Math.round(x) - 5}px" title="Drag to end the last part earlier (what's after it doesn't count)"></i>` : ''; })(); pb.insertAdjacentHTML('beforeend', partRulerEdges(W).replace(/<i style="/g, '<i class="pjoin" style="'));  /* the same shared part lines on the name strip (Andy 07:51 Dec 16) */ } }  /* Andy 08:53 Dec 15: the last part's right edge drags too */
+      return `<span class="pt${S.sel === 'part' && S.selPart === i ? ' picked' : ''}${p.name ? '' : ' blank'}${gs ? ' guess' : ''}" data-pi="${i}" style="left:${Math.round(a)}px;width:${Math.max(2, Math.round(z - a))}px"><b style="color:#111;background:${p.name ? PARTC[p.name] || '#ccc' : '#bbb'}">${esc(lab)}${chordTxt(p)}</b></span>${Math.abs(p.b) > 0.01 ? `<i class="pedge" data-pi="${i}" style="left:${Math.round(a) - 5}px" title="Drag to move where ${esc(labs[i])} starts"></i>` : ''}`; }).join('') + (() => { if (!ps.length || !ps[ps.length - 1].name) return ''; const x = partEndX(W); return x > 0 && x < W + 5 ? `<i class="pedge" data-pi="${ps.length}" style="left:${Math.round(x) - 5}px" title="Drag to end the last part earlier (what's after it doesn't count)"></i>` : ''; })(); pb.insertAdjacentHTML('beforeend', partRulerEdges(W).replace(/<i style="/g, '<i class="pjoin" style="'));
+    /* Andy 2026-12-17: while he taps the parts in Check, Scan's own parts stay on the section bar in the guess look
+       (name between thin edges), so he sees what Scan heard; only his taps count. */
+    if (typeof RL !== 'undefined' && RL.play && RL.cleared === S.song) { const ap = ((S.info.mark || {}).parts || []).filter((x) => x.name && x.by !== 'andy').sort((x, y) => x.b - y.b), apl = partLabels(ap), mineAt = (b) => ps.some((q) => q.by === 'andy' && Math.abs(q.b - b) < 0.3);
+      pb.insertAdjacentHTML('beforeend', ap.map((x, i) => { if (mineAt(x.b)) return ''; const a = beatToX(x.b, W), z = i + 1 < ap.length ? beatToX(ap[i + 1].b, W) : partEndX(W); if (z < 0 || a > W) return '';
+        return `<span class="pt guess scanpart" style="left:${Math.round(a)}px;width:${Math.max(2, Math.round(z - a))}px"><b>${esc(apl[i])}</b></span>`; }).join('')); }  /* the same shared part lines on the name strip (Andy 07:51 Dec 16) */ } }  /* Andy 08:53 Dec 15: the last part's right edge drags too */
   renderBands(W);  // again: Follow may have scrolled during this draw
   stemBarDraw(W);  // Andy 21:04 Dec 16: the parts bar shows chords / drums / vocals for the picked stem
   { const fb = $('#fillband'), cvh = $('#cv'); if (fb && cvh) { fb.style.top = (cvh.offsetTop + WARP_LANE) + 'px'; fb.style.height = Math.max(0, cvh.offsetHeight - WARP_LANE) + 'px';  /* Andy 07:41: his fills sit just above the part-name row; Andy 08:02: the app's guessed fills are small labels under the warp strip */ } }  // Andy 05:38 Dec 15: fills = small labels along the bottom of the wave

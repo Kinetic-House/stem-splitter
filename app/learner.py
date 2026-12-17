@@ -42,7 +42,7 @@ EVERY = 5          # Andy 09:02: a lesson after every 5 confirmed songs
 # judged on songs it did not learn from. His answers are dealt into FOLDS piles; each pile is scored with numbers
 # fitted on the other piles only. It switches by itself only when that held-out score is up by MARGIN or more.
 FOLDS = 4
-ALL_KEY = {"next": "section_w", "loops": "loop", "fills": "fill", "grid": "grid", "names": "names", "intro": "intro"}
+ALL_KEY = {"next": "section_w", "fills": "fill", "grid": "grid", "names": "names", "intro": "intro"}
 MIN_SONGS = 8      # answers of a kind before its numbers are fitted at all (was 3 to 5)
 MARGIN = 2         # held-out gain needed to count as Helping (was 1, on the same songs it learned from)
 STORE = E.STATE / "learned.json"
@@ -245,36 +245,6 @@ def _next_candidate(rows, need: int = MIN_SONGS) -> list:
     return [{"id": "next", "marker": "next", "label": "Next part", "fit": [now, new, len(items)], "all": na}]
 
 
-def _loops_candidate(rows, need: int = MIN_SONGS) -> list:
-    import loops as LP
-    items = []
-    for t in rows:
-        if not t.get("loops"):
-            continue
-        s = E.rel_to_path(t["rel"])
-        try:
-            F = LP.features(s, None, max(1, int(E.settings(s.parent).get("sectionBars", 8) or 8)))
-        except Exception:  # noqa: BLE001
-            F = None
-        if F:
-            items.append((F, {int(round(float(b) / 4)) for b in t["loops"]}))
-    if len(items) < need:
-        return []
-    A = extra()
-    cur = json.loads(json.dumps(LP.DEFAULT))
-    got = A.get("loop") or {}
-    for k in ("a", "b"):
-        cur[k].update(got.get(k) or {})
-    cur["on"] = 1
-    now = LP.score(items, cur)
-    best, new = LP.fit(items, cur)
-    if new <= now:
-        return []
-    na = copy.deepcopy(A)
-    na["loop"] = {**best, "on": 1}
-    return [{"id": "loops", "marker": "loops", "label": "Loops", "fit": [now, new, len(items)], "all": na}]
-
-
 def _fills_candidate(rows, need: int = MIN_SONGS) -> list:
     """The fill finder's numbers (how much busier, shortest, longest) that find most of his checked fills."""
     import itertools
@@ -300,7 +270,7 @@ def _fills_candidate(rows, need: int = MIN_SONGS) -> list:
         ok = 0
         for s, b, d, t in songs:
             try:
-                got = FL.find(s, b, d, t["one"], prm={**cur, **prm}, pickup_t=t.get("pickup_t") if E.PICKUP else None, part_starts=E.part_times(s))
+                got = FL.find(s, b, d, t["one"], prm={**cur, **prm}, part_starts=E.part_times(s))
             except Exception:  # noqa: BLE001
                 continue
             tol = min(0.15, 0.33 * float(np.median(np.diff(b))))
@@ -520,7 +490,7 @@ def lesson(progress=print, only=None, save=True) -> dict:
     progress(f"{len(rows)} songs: scoring today's finders")
     before = SB.check(rows=copy.deepcopy(rows))
     cands, held = [], {}
-    fns = (_one_candidates, _next_candidate, _loops_candidate, _fills_candidate, _grid_candidate, _names_candidate, _intro_candidate)
+    fns = (_one_candidates, _next_candidate, _fills_candidate, _grid_candidate, _names_candidate, _intro_candidate)
     if only:  # learner.py try grid names intro: only these, nothing written
         fns = [f for f in fns if any(o in f.__name__ for o in only)]
     for fn in fns:
@@ -700,20 +670,10 @@ def _redo(L: dict, use: list):
                         moved = bool(B.redecide(rel))
                     elif r["marker"] == "next":
                         moved = bool(Q._resection(rel))
-                    elif r["marker"] == "loops" and not m.get("sec_by_andy"):
-                        import loops as LP
-                        bars = max(1, int(E.settings(s.parent).get("sectionBars", 8) or 8))
-                        ka, kb = LP.pick(LP.features(s, None, bars), LP.current(s))
-                        if ka is not None:
-                            new = {"secA": [ka * 4.0, (ka + bars) * 4.0], "secB": [kb * 4.0, (kb + bars) * 4.0] if kb is not None else None}
-                            if [m.get("secA"), m.get("secB")] != [new["secA"], new["secB"]]:
-                                E.save_mark(s, **new)
-                                moved = True
                     elif r["marker"] == "fills" and m.get("drop") is not None and not m.get("fill_checked"):
                         import fills as FL
                         b, d, _ = E.beats_for(s)
-                        got = FL.find(s, np.asarray(b, float), np.asarray(d, float), float(m["drop"]),
-                                      pickup_t=m.get("pickup_time") if E.PICKUP else None, part_starts=E.part_times(s))
+                        got = FL.find(s, np.asarray(b, float), np.asarray(d, float), float(m["drop"]), part_starts=E.part_times(s))
                         mine = [f for f in (m.get("fills") or []) if f.get("by") == "andy"]
                         old = [f for f in (m.get("fills") or []) if f.get("by") != "andy" and not f.get("removed")]
                         sig = lambda fs: sorted(round(float(f["t"][0]), 1) for f in fs)  # noqa: E731

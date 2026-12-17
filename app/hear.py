@@ -177,7 +177,7 @@ def levels(f, bars, band=None):
     stem's own groove level (median of its louder half of spans). Same answer as app_steps.stem_bar_levels,
     from the saved energy instead of a fresh decode."""
     d = _load(Path(f), band)
-    c, sr = d[_bkey(band)], float(d["sr"])
+    c = d[_bkey(band)]
     edges = d["edges"]
     t = np.asarray(bars, float)
     i = np.clip(np.round(t / HOP).astype(int), 0, len(c) - 1)
