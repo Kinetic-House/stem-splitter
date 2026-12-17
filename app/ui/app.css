@@ -955,3 +955,10 @@ html,body,#app,#frame{background:var(--gap)}
 svg.ic{flex:none;display:inline-block;vertical-align:-2px}
 .ctx button svg.ic,#ctx button svg.ic{margin-right:2px;color:var(--grey-350)}
 .tipi svg.ic{vertical-align:-2px}
+/* Andy 2026-12-17 01:55: Home | Tests | Export are icons only; the search bar and the tabs have no header shade or
+   line: they sit in their panel's own colour, and the library's column names have no line under them */
+.rptabs button{display:inline-flex;align-items:center;justify-content:center;padding:0 9px}
+.rptabs button.on::after{left:7px;right:7px}
+#topbar,#rphd{background:var(--grey-800);border-bottom:0}
+.lhead,.lhead:hover{background:var(--grey-800)}.lhead+.lrow,.lhead+*>.lrow:first-child{border-top-color:transparent}
+.lhead>*{background:var(--grey-800)!important}
