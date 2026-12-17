@@ -24,9 +24,10 @@ from pathlib import Path
 import numpy as np
 
 import engine as E
+import parttypes as PT
 import section_learn as SL
 
-NAMES = ("Intro", "Verse", "Pre", "Chorus", "Post", "Bridge", "Instrumental", "Break", "Outro")
+from parttypes import NAMES  # noqa: E402  (the part-type table)
 _NEW = {"Post-chorus": "Post", "Build-up": "Pre", "Breakdown": "Break", "Groove A": "Instrumental", "Groove B": "Instrumental",
         "Groove C": "Instrumental"}  # the finder's inner names (kept so part starts and merges don't move) -> the 9 types
 FEAT_DIR = E.STATE / "part-features"
@@ -327,10 +328,9 @@ def name(B: dict, st: list, intro_bar: int | None = None, w: dict | None = None,
         fixed.append(p)
     for p in fixed:  # the inner names -> the 9 types
         p["name"] = _NEW.get(p["name"], p["name"])
-    count = {}
-    for p in fixed:  # numbered: Verse 1, Chorus 2 ...
-        count[p["name"]] = count.get(p["name"], 0) + 1
-        p["label"] = p["name"] if p["name"] in ("Intro", "Outro") else f"{p['name']} {count[p['name']]}"
+    labs = PT.labels([p["name"] for p in fixed])  # numbered: Verse 1, Chorus 2 ... (parttypes.py)
+    for p, lab in zip(fixed, labs):
+        p["label"] = lab
         p["t"] = float(B["t"][p["bar"]])
         p["rel_bar"] = int(p["bar"] - d)  # bars from 1.1.1
     return fixed
