@@ -99,6 +99,9 @@ class H(BaseHTTPRequestHandler):
                 import learner
                 import scoreboard
                 self._json({**earn.overview(q.get("prefix", "")), "board": scoreboard.overview(), "learner": learner.overview()})
+            elif u.path == "/api/tests":  # the Tests tab: test runs, done counts, live scores
+                import testruns
+                self._json(testruns.view())
             elif u.path == "/api/train":  # the 4-step training (replaces To answer)
                 import train
                 self._json(train.view(q.get("prefix", "")))
@@ -194,8 +197,12 @@ class H(BaseHTTPRequestHandler):
                 fo, rels = (body.get("folder") or "").strip("/"), body.get("rels") or []
                 if not fo or not rels or any(not r.startswith(fo + "/") for r in rels):  # Andy 05:23: only the folder open in the library runs
                     raise ValueError("Open the folder in the library first; Start only runs the open folder's songs")
-                E.start_batch(body.get("answers", {}), rels)
+                E.start_batch(body.get("answers", {}), rels, "all" if body.get("rescan") == "all" else bool(body.get("rescan")))
                 self._json({"ok": True})
+            elif u.path == "/api/rescan/plan":  # Andy 2026-12-16 08:07: right-click a folder > Rescan this folder
+                self._json(dict(E.rescan_plan(body.get("prefix") or ""), last=E.rescan_last()))
+            elif u.path == "/api/rescan/undo":
+                self._json(E.undo_rescan(str(body.get("stamp") or "")))
             elif u.path == "/api/job/stop":
                 self._json(E.stop_job())
             elif u.path == "/api/rack":  # Song rack (Andy 2026-12-16 v21): the song's pads + the Default + export settings
@@ -267,9 +274,9 @@ class H(BaseHTTPRequestHandler):
             elif u.path == "/api/preset/rerun":
                 self._json(TU.preset_rerun(body.get("name") or "", body.get("folder") or ""))
             elif u.path == "/api/batch/preview":
-                self._json(E.batch_preview(body.get("rels") or []))
+                self._json(E.batch_preview(body.get("rels") or [], bool(body.get("rescan"))))
             elif u.path == "/api/song/lock":  # ADR 0089: the padlock is Confirm (closed = confirmed)
-                out = E.set_lock(body["rel"], body.get("on", True))
+                out = E.set_lock(body["rel"], body.get("on", True), body.get("train"))
                 if body.get("on", True):
                     import questions
                     try:
@@ -277,6 +284,9 @@ class H(BaseHTTPRequestHandler):
                     except Exception as e:  # noqa: BLE001
                         E._log(f"padlock: questions not answered ({e})")
                 self._json(out)
+            elif u.path == "/api/tests/next":  # the Tests tab: make the next test run
+                import testruns
+                self._json(testruns.next_run(int(body.get("n") or testruns.RUN_SIZE)))
             elif u.path.startswith("/api/train/"):  # the 4-step training
                 import train
                 act = u.path.rsplit("/", 1)[1]
@@ -308,6 +318,42 @@ class H(BaseHTTPRequestHandler):
                 self._json(learner.undo(int(body["id"])))
             elif u.path == "/api/song/parts":
                 self._json(E.song_parts(body["rel"], bool(body.get("again"))))
+            elif u.path == "/api/song/chords":  # Andy 19:34 Dec 16: chords on each part (letters), keys the song uses
+                self._json(E.song_chords(body["rel"]))
+            elif u.path == "/api/song/lane":  # Andy 21:04 Dec 16: the Lane for the drum / vocal stem
+                import lanes
+                self._json(lanes.lane(body["rel"], body.get("stem") or "drm"))
+            elif u.path == "/api/song/lane-fix":  # draft: true in Learn (Andy 21:55: drafts until the step is saved)
+                import lanes
+                dr = bool(body.get("draft"))
+                if body.get("stem") == "drm":
+                    self._json(lanes.set_drum(body["rel"], float(body["b0"]), body.get("name"), dr))
+                else:
+                    self._json(lanes.cycle_vocal(body["rel"], float(body["b0"]), dr))
+            elif u.path == "/api/song/lane-section":  # Enter on a section in a Lane step (Andy 21:35)
+                import lanes
+                self._json(lanes.section_done(body["rel"], body["stem"], float(body["b0"]), bool(body.get("draft", True))))
+            elif u.path == "/api/song/lane-commit":  # the step is saved: drafts become his answers
+                import lanes
+                self._json(lanes.commit(body["rel"], body["stem"]))
+            elif u.path == "/api/lanes/scores":  # Scores: a row per Lane (Andy 21:42)
+                import lanes
+                self._json(lanes.scores())
+            elif u.path == "/api/song/lane-learn":  # Scores: a Lane's Learn button (keeps it only if it scores better)
+                import lanes
+                self._json(lanes.learn(body["lane"]))
+            elif u.path == "/api/song/score":  # the selected song's score, top right (Andy 21:44-21:51)
+                import lanes
+                self._json(lanes.song_score(body["rel"]))
+            elif u.path == "/api/song/train":  # the library's lightbulb: this set song trains the app or not (Andy 22:04)
+                self._json(E.set_train(body["rel"], bool(body.get("on", True))))
+            elif u.path == "/api/song/chord-blocks":  # Andy 21:04 Dec 16: the bar shows every chord with Tonal picked
+                self._json(E.chord_blocks(body["rel"]))
+            elif u.path == "/api/song/chord-block":
+                b1 = body.get("b1")
+                self._json(E.set_chord_block(body["rel"], float(body["b0"]), body.get("chord"), None if b1 is None else float(b1), bool(body.get("draft"))))
+            elif u.path == "/api/song/part-chords":  # Andy 19:38 Dec 16: right-click a part, type its chords
+                self._json(E.set_part_chords(body["rel"], float(body["b"]), body.get("chords", "")))
             elif u.path == "/api/song/checked":
                 self._json(E.set_checked(body["rel"], body.get("what", "fills"), body.get("on", True)))
             elif u.path == "/api/scoreboard/check":  # ADR 0087: Check now (its own process; writes nothing to songs)
@@ -358,6 +404,8 @@ class H(BaseHTTPRequestHandler):
                     raise ValueError("unknown song type")
                 E.save_mark(s_, type=t_); E.tray_update(body["rel"], opening=None)
                 self._json({"ok": True, "types": E.OPENINGS})
+            elif u.path == "/api/song/feel-guess":  # Andy 17:57 Dec 16: the feel heard again from a moved Groove (nothing saved)
+                self._json(E.feel_from_groove(body["rel"], body.get("drop")))
             elif u.path == "/api/song/feel":  # ADR 0082 item 15: Andy picks the feel; the grid is redone on Confirm
                 s_ = E.rel_to_path(body["rel"]); f_ = body.get("feel") or None
                 f_ = "slow128" if f_ == "in3" else f_  # Andy 02:13 Dec 15: In 3 = Triplet
@@ -414,6 +462,15 @@ class H(BaseHTTPRequestHandler):
             elif u.path == "/api/song/key":
                 import keys
                 self._json(keys.pick(body["rel"], body["key"]))
+            elif u.path == "/api/keys/changes":  # Andy 19:33 UTC Dec 16: songs whose key the chords switched, to OK
+                import keys
+                self._json({"songs": keys.changes(set(body["rels"]) if body.get("rels") else None)})
+            elif u.path == "/api/keys/accept":
+                import keys
+                self._json({"accepted": keys.accept(body["rels"])})
+            elif u.path == "/api/keys/undo":
+                import keys
+                self._json(keys.undo(body["rel"]))
             elif u.path == "/api/keycheck":
                 import keys
                 self._json(keys.start(body.get("rels")))

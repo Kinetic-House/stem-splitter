@@ -1,7 +1,7 @@
 'use strict';
 // Shared bits of the bottom panels: song counts per folder (Home's step bars) and Learn › Scores ("What the app has
 // learned"). The left panels' rings, keys and pinned buttons that used to live here went with the left panel (ADR 0095).
-const RC = { green: '#5fbf6a', orange: '#ffa529', blue: '#4aa3e0', grey: '#5a5a5a', red: '#e05a4a', amber: '#e0904a', purple: '#9a7fd0' };
+const RC = { green: tok('ring-done'), orange: tok('needs'), blue: '#4aa3e0', grey: '#5a5a5a', red: '#e05a4a', amber: '#e0904a', purple: '#9a7fd0' };
 const pfoot = (inner, k = '') => `<div class="pfoot" ${k ? `data-pf="${k}"` : ''}>${inner}</div>`;
 const rcap = (t) => `<div class="rcap">${t}</div>`;
 const songName = (rel) => esc(String(rel).split('/').pop().replace(/\.(flac|wav)$/i, '').replace(/ \(ful\)$/, ''));
@@ -34,6 +34,7 @@ function learnHist() { const T = S.tuning, B = T && T.board, L = T && T.learner,
     for (const mk of BOARD_ORDER) { const x = (B.markers || {})[mk]; if (!x) continue; const pct = x.of ? Math.round(100 * x.right / x.of) : null, col = pct == null ? '#777' : pct >= 80 ? RC.green : pct >= 40 ? RC.orange : RC.red, open = (S.boardOpen || {})[mk], wrong = x.wrong || [];
       h += `<div class="turow rsc" data-bdmk="${mk}" title="${x.of ? `${x.right} right of ${x.of} · ${x.bar} within a bar` : 'no answers yet'}${wrong.length ? ' · click for the songs it gets wrong' : ''}"><span class="tulab">${esc(x.name)}</span>${spark(((B.trend || {})[mk]) || [], col)}<span class="rpct">${pct == null ? '–' : pct + '%'}</span><span class="rof">${x.of ? `${x.right}/${x.of}` : ''}</span></div>`;
       if (open && wrong.length) h += `<div class="tukind">${wrong.map((r) => `<div class="bdsong" data-bdrel="${esc(r)}">${songName(r)}</div>`).join('')}</div>`; } }
+  h += laneRowsHtml();
   if (L) h += rcap('Lessons') + learnerHtml(L).replace(/<button class="tb" id="lnnow"[^>]*>[^<]*<\/button>/, '');
   const pre = (S.folder || '').replace(/\/?$/, '/'), bulk = S.bulkSet || new Set(), taught = (S.tray || []).filter((x) => x.reviewed && x.reviewed_at && x.rel.startsWith(pre) && !bulk.has(x.rel)).sort((a, b) => b.reviewed_at - a.reviewed_at);
   if (taught.length) h += rcap('Songs you taught') + taught.slice(0, S.taughtAll ? 400 : 6).map((x) => `<div class="bdsong" data-bdrel="${esc(x.rel)}">${songName(x.rel)}</div>`).join('') + (taught.length > 6 && !S.taughtAll ? `<button class="tlink" data-taughtall>Show all ${taught.length}</button>` : '');
@@ -47,3 +48,21 @@ function learnHist() { const T = S.tuning, B = T && T.board, L = T && T.learner,
   return h + '</div>' + pfoot(`<button class="tb go" id="lnnow" ${run ? 'disabled' : ''} title="Learn from all your answers now (checks every change on the scoreboard; only the ones that help go in)">${run ? 'Learning…' : 'Learn now'}</button>`); }
 document.addEventListener('click', (e) => { const t = e.target.closest('[data-taughtall]'); if (t) { S.taughtAll = true; procRender(true); } });
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-fix]'); if (!b || b.disabled) return; const k = b.dataset.fix; if (k === 'update') replaceSaved(); else if (k === 'keys') checkKeys(); else if (k === 'piles') sortPiles(); });
+
+// ---------- Lanes (Andy 21:40-21:42 Dec 16): a row per Lane, "right N of M" on his finished sections, and its own Learn
+// button. Learn re-tunes that Lane's reader on his checked sections and keeps it only if it scores better. Nothing learns
+// by itself (a Set song or a lock never re-tunes anything).
+const LANE_ROWS = [['chords', 'Chords'], ['drums', 'Drums'], ['vocals', 'Vocals']];
+function laneRowsHtml() { const X = S.laneScores;
+  if (!X && !S.laneScoresBusy) { S.laneScoresBusy = true; api('/api/lanes/scores').then((r) => { S.laneScores = r; }).catch(() => { S.laneScores = {}; }).finally(() => { S.laneScoresBusy = false; if (S.lhist) procRender(true); }); }
+  let h = rcap('Lanes');
+  for (const [k, nm] of LANE_ROWS) { const x = (X || {})[k] || {}, pct = x.of ? Math.round(100 * x.right / x.of) : null, col = pct == null ? '#777' : pct >= 80 ? RC.green : pct >= 40 ? RC.orange : RC.red, busy = (S.laneLearning || {})[k], last = (S.laneLearnt || {})[k];
+    h += `<div class="turow rsc lanerow" title="${x.of ? `Scan was right on ${x.right} of ${x.of} ${nm.toLowerCase()} blocks in the parts you finished (${x.songs} training song${x.songs === 1 ? '' : 's'})` : 'Finish parts in the Learn steps first'}"><span class="tulab">${nm}</span><span class="rpct" style="color:${col}">${x.of ? `Scan right ${x.right} of ${x.of}` : '–'}</span>${last ? `<span class="trsub">${esc(last)}</span>` : ''}<span style="flex:1"></span><button class="tlink" data-lanelearn="${k}" ${busy || !x.of ? 'disabled' : ''} title="Re-tunes the ${nm.toLowerCase()} reader on your finished parts; kept only if it scores better">${busy ? 'Learning…' : 'Learn'}</button></div>`; }
+  return h; }
+document.addEventListener('click', async (e) => { const b = e.target.closest('[data-lanelearn]'); if (!b || b.disabled) return; e.preventDefault(); e.stopPropagation(); const k = b.dataset.lanelearn;
+  S.laneLearning = Object.assign({}, S.laneLearning, { [k]: true }); procRender(true);
+  try { const r = await api('/api/song/lane-learn', { lane: k }), pc = (v) => Math.round(100 * v) + '%';
+    const msg = r.why ? r.why : r.kept ? `Kept: ${pc(r.before)} → ${pc(r.after)} right` : `Not kept: no better than ${pc(r.before)}`;
+    S.laneLearnt = Object.assign({}, S.laneLearnt, { [k]: msg }); toast(msg, 3500); if (r.kept) { S.laneScores = null; if (typeof SB !== 'undefined') { SB.ton = SB.drm = SB.vox = null; } } }
+  catch (y) { toast(y.message, 3000); }
+  finally { S.laneLearning = Object.assign({}, S.laneLearning, { [k]: false }); procRender(true); } }, true);

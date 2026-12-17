@@ -3,7 +3,7 @@
 // from 7 files; Learn being on was read off the old list filter, so opening a finished song from Home flipped the list
 // to Export order inside the Learn tab. Now the tab owns the list: setTab() (shell.js) calls viewList(), and any other
 // write is put back by viewSync() before the list draws. Learn asks only about a song that still needs learning.
-const TAB_LIST = { home: ['ready', 'all'], learn: ['answer', 'answer'], export: ['ready', 'ready'] };  // [filter, order]
+const TAB_LIST = { home: ['ready', 'all'], tests: ['answer', 'answer'], learn: ['answer', 'answer'], export: ['ready', 'ready'] };  // Tests shows Learn's order: the test run on top  // [filter, order]
 function viewList(filter, order, sort) { S.lfilter = filter; S.lorder = order === undefined ? filter : order; S.lsort = sort || null; S.trayKey = null; }
 function listChanged() { S.trayKey = null; }  // the list's rows or order changed: draw it again
 function viewSync() {  // true when it had to put the tab's list back

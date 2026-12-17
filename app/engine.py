@@ -364,6 +364,21 @@ def parse_song_name(stem: str):
     return {"artist": a if t else "", "title": t or s, "key": key_of(stem)}
 
 
+def from_groove(beats, downs=None, drop=None, keep: int = 8):
+    """Andy 07:34 Dec 16: beats and warp markers before the Groove never count toward the song's tempo (an intro can
+    be free time). The beats (and downbeats) from the Groove on; all of them when there is no Groove or too few after it."""
+    import numpy as np
+    b = np.asarray(beats, float)
+    if drop is None or len(b) == 0:
+        return (b, downs) if downs is not None else b
+    cut = float(drop) - 0.06  # the Groove's own beat stays in, give or take the tracker's frame
+    nb = b[b >= cut] if int((b >= cut).sum()) >= keep else b
+    if downs is None:
+        return nb
+    d = np.asarray(downs, float)
+    return nb, (d[d >= cut] if len(nb) < len(b) else d)
+
+
 def _folder_bpms(folder: Path):
     """Tempo per song from its notebook's grid (straight-line fit), cached until any notebook changes."""
     mt = _nb().stamp()
@@ -376,13 +391,38 @@ def _folder_bpms(folder: Path):
         fit = _fp().fit_tempo
         for name, (b, _d) in cache.items():
             try:
-                out[name] = round(float(fit(b)), 2)
+                out[name] = round(float(fit(from_groove(b, drop=mark_of(folder / name).get("drop")))), 2)
             except Exception:  # noqa: BLE001
                 pass
     except Exception:  # noqa: BLE001
         return {}
     _LIB_BPM[str(folder)] = (mt, out)
     return out
+
+
+def song_era(rel: str):
+    """The decade folder a song sits in ("70s"), from its path (Andy 20:34 UTC Dec 16: Era column, no online lookup)."""
+    import re
+    for part in reversed(Path(rel).parts[:-1]):
+        m = re.search(r"\b(?:19|20)?(\d0)'?s\b", part)
+        if m:
+            return m.group(1) + "s"
+    return None
+
+
+def list_cols(rel: str, mk: dict, cs: dict) -> dict:
+    """The library's per-song columns (thread "Make the library song list easier to read", Dec 16): Era from the folder,
+    Chords/family/keys from the last song_chords summary, and Vocals / Drums / Instruments once their listeners write
+    them to the song's marks ("vocals": Male|Female|Group|None, "drums": groove name, "instruments": [[family, exact]..])."""
+    ins = mk.get("instruments") or []
+    fams = []
+    for x in ins:
+        f = x[0] if isinstance(x, (list, tuple)) else x
+        if f and f not in fams:
+            fams.append(f)
+    return {"era": song_era(rel), "chords": cs.get("numbers") or None, "family": cs.get("family") or None,
+            "keys": cs.get("keys") or [], "vocals": mk.get("vocals") or None, "drums": mk.get("drums") or None,
+            "inst": fams, "inst_all": [x[1] if isinstance(x, (list, tuple)) and len(x) > 1 else x for x in ins]}
 
 
 def library(rel: str):
@@ -397,6 +437,11 @@ def library(rel: str):
                 gsong[r] = [x.strip() for x in t["group"].split(" · ") if x.strip()]
     bpms = {}
     out = []
+    try:
+        import train
+        T = train._read()["songs"]
+    except Exception:  # noqa: BLE001
+        train, T = None, {}
     for r in rels:
         p = rel_to_path(r)
         if p.parent not in bpms:
@@ -406,7 +451,8 @@ def library(rel: str):
         d.pop("bpm_name", None)
         mk = mark_of(p)
         inst = ["Instrumental"] if mk.get("instrumental") else []
-        out.append({"rel": r, "name": p.name, **d, "bpm": bpm, "tags": gsong.get(r, []) + inst, "fill": bool(mk.get("fill")), "secA": bool(mk.get("secA")), "secB": bool(mk.get("secB")), "locked": bool(mk.get("locked")), "relearned": mk.get("relearned") if not mk.get("confirmed") else None})
+        cs = mk.get("chord_sum") or {}
+        out.append({"rel": r, "name": p.name, **d, "bpm": bpm, "tags": gsong.get(r, []) + inst, **list_cols(r, mk, cs), "fill": bool(mk.get("fill")), "secA": bool(mk.get("secA")), "secB": bool(mk.get("secB")), "locked": bool(mk.get("locked")), "train": bool(mk.get("locked")) and mk.get("train", True) is not False, "lanes_left": train.lanes_left(r, T.get(r)) if train and mk.get("locked") else [], "relearned": mk.get("relearned") if not mk.get("confirmed") else None})
     return {"rel": rel, "songs": out, "bytes": folder_bytes(rel)}
 
 
@@ -842,7 +888,7 @@ def refit_from_marks(song: Path, mark: dict, fit_intro: bool = False):
     Andy 2026-12-15 02:32: an Intro off the 1 is never fixed by itself; only his one-click Fix (fit_intro) re-tracks the
     grid with the smallest tempo change that puts both the Intro and The One on a 1 (whole bars apart)."""
     import feel
-    has_intro = mark.get("intro") not in (None, "none") and mark.get("intro_time") is not None
+    has_intro = False  # Andy 07:36 Dec 16: the Intro is just a part; it never re-tracks or pins the grid
     if has_intro and not fit_intro:
         return None
     t0 = mark.get("intro_time") if has_intro else (mark.get("pickup_time") if PICKUP else None)
@@ -1275,7 +1321,7 @@ def _ac(x, lag: int) -> float:
     return float((x[:-lag] * x[lag:]).sum()) / den
 
 
-def bar_count(song: Path, beats, downs=None) -> dict:
+def bar_count(song: Path, beats, downs=None, t0: float | None = None) -> dict:
     """ADR 0075 item 2: does the drum part repeat in threes (every 3 and 6 beats: a slow 12/8 tracked at the triplet)
     or in fours (every 2 and 4)? From the saved hearing (cheap). Swing (hits on the thirds of a beat) is a label only:
     a shuffle stays in 4. Prototype: tools/marker_lab/count.py (threes on 6 marked 12/8 songs, fours on all 14 in 4)."""
@@ -1292,6 +1338,8 @@ def bar_count(song: Path, beats, downs=None) -> dict:
     four = float(np.mean([_ac(L[k], 2) + _ac(L[k], 4) for k in ("snare", "kick", "drm")]))
     try:
         e = _hear().env(drm)
+        if t0 is not None and t0 > 0 and len(e) > int(t0 / 0.01) + 400:  # Andy 17:57 Dec 16: swing heard from the Groove on
+            e = e[int(t0 / 0.01):]
         e = e / (e.max() + 1e-9)
         lag = lambda m: int(round(m * T / 0.01))  # noqa: E731
         swing = max(_ac(e, lag(1 / 3)), _ac(e, lag(2 / 3))) - _ac(e, lag(1 / 2))
@@ -1562,13 +1610,17 @@ def song_info(rel: str, compute_beats: bool = True):
     return out
 
 
-def set_lock(rel: str, on: bool) -> dict:
+def set_lock(rel: str, on: bool, train: bool | None = None) -> dict:
     """The padlock (Andy 23:51) IS Confirm since 2026-12-14 08:59 (ADR 0089): closed = confirmed and locked (no app
-    fixes, no edits, it teaches the learner as one of his answers); opening it to edit un-confirms the song until he
-    presses Confirm again."""
+    fixes, no edits); opening it to edit un-confirms the song until he presses Confirm again.
+    Andy 22:04 Dec 16: the padlock only SETS the song; it does not train the app. Training is the library's
+    lightbulb (set_train); Set song in Learn turns it on. train=None keeps the song's training switch as it is,
+    else off for a song never set before."""
     song = rel_to_path(rel)
     if on:
-        save_mark(song, locked=True, confirmed=True)
+        m0 = mark_of(song)
+        tr = bool(train) if train is not None else m0.get("train", False if not m0.get("confirmed") else True)
+        save_mark(song, locked=True, confirmed=True, train=tr)
         tray_flags_clear(rel)
         try:
             record_answer(rel, source="padlock")
@@ -1865,6 +1917,32 @@ def straight_fit_learned() -> float:
         return 0.0
 
 
+def feel_from_groove(rel: str, drop: float | None = None, keep: bool = False) -> dict:
+    """Andy 17:57 Dec 16: "when I fix the Groove, update the next feel question". The feel clues (repeats in threes,
+    swing, how steady the count is) heard again from the Groove on, so an intro before it can't sway them. His own
+    feel or Live pick still wins (song_feel / song_live). keep=True writes the clues to the tray (after a save)."""
+    song = rel_to_path(rel)
+    m = mark_of(song)
+    if drop is None:
+        drop = m.get("drop")
+    x = next((r for r in tray() if r["rel"] == rel), None) or {}
+    cb = _cached_beats(song)
+    if not cb or len(cb[0]) < 16:
+        return {"feel": song_feel(x, m), "live": song_live(x, m), "same": True}
+    b, d = from_groove(cb[0], cb[1], drop)
+    bc = bar_count(song, b, t0=float(drop) if drop is not None else None)
+    try:
+        ch = count_health(b, d, cb[2], bar_len(song)) if d is not None and len(d) >= 4 else (x.get("count_health") or {})
+    except Exception:  # noqa: BLE001
+        ch = x.get("count_health") or {}
+    y = {**x, "bar_count": bc, "count_health": ch}
+    out = {"feel": song_feel(y, m), "live": song_live(y, m)}
+    out["same"] = out["feel"] == song_feel(x, m) and out["live"] == song_live(x, m)
+    if keep:
+        tray_update(rel, bar_count=bc, count_health=ch)
+    return out
+
+
 def song_is_live(song: Path) -> str:
     """Is the song's feel Live tempo? "pick" when Andy picked it, "auto" for a loose count (steady below
     FEEL_NUM["steady"]); the grid tests a straight fit first for "auto" (Andy 15:50: the tracker can wander). "" = no."""
@@ -1879,7 +1957,8 @@ def song_is_live(song: Path) -> str:
         cb = _cached_beats(song)
         if not cb or len(cb[0]) < 16 or cb[1] is None or len(cb[1]) < 4:
             return ""  # too few beats to judge (count_health would say steady 0)
-        ch = count_health(cb[0], cb[1], cb[2], bar_len(song))
+        b, d = from_groove(cb[0], cb[1], m.get("drop"))  # a free intro isn't a loose count
+        ch = count_health(b, d, cb[2], bar_len(song))
         return "auto" if float(ch.get("steady") or 1.0) < FEEL_NUM["steady"] else ""
     except Exception:  # noqa: BLE001
         return ""
@@ -1920,7 +1999,7 @@ def folder_answers(folder: Path, base: dict | None = None) -> dict:
     return a
 
 
-def batch_preview(rels: list) -> dict:
+def batch_preview(rels: list, rescan: bool = False) -> dict:
     """What the app finds before a batch (Andy 2026-12-12: one summary screen, safe choices, no extra questions)."""
     n = stems = warped = damaged = done = 0
     tr = {x["rel"]: x for x in tray()}
@@ -1938,11 +2017,11 @@ def batch_preview(rels: list) -> dict:
             stems += 1
         if has_warp(p):
             warped += 1
-            if st and x.get("st") not in ("waiting", "queued", "failed") and settings().get("keepDone", "On") != "Off":
+            if st and x.get("st") not in ("waiting", "queued", "failed") and settings().get("keepDone", "On") != "Off" and not rescan:
                 done += 1  # stems and a warp already: Start leaves it alone (tray_add counts it as done)
     split = n - stems - damaged
     return {"songs": n, "stems": stems, "warped": warped, "damaged": damaged, "split": split, "cost": round(split * 0.016, 2),
-            "done": done, "run": n - damaged - done, "redo": warped if settings().get("keepDone", "On") == "Off" else 0}
+            "done": done, "run": n - damaged - done, "redo": warped if settings().get("keepDone", "On") == "Off" or rescan else 0, "rescan": rescan}
 
 
 def clips(song: Path, answers: dict):
@@ -1970,11 +2049,44 @@ def clips(song: Path, answers: dict):
 ANSWERS = STATE / "answer-key.json"
 
 
-def answer_key() -> dict:
+def answer_key(all_songs: bool = False) -> dict:
     """Andy 2026-12-12 18:50: the songs whose markers count as correct answers for tuning: only songs he touched
     (moved a marker, tapped a choice, or opened and confirmed one by one), never bulk 'Confirm all Easy' songs,
-    plus his marked test songs. rel -> {drop, section, intro_time, intro, source, at}."""
-    return _nb().answers(path_to_rel)
+    plus his marked test songs. rel -> {drop, section, intro_time, intro, source, at}.
+    Andy 22:04 Dec 16: only songs whose lightbulb is on train the app (an answer saved with "train": False is
+    left out unless all_songs)."""
+    a = _nb().answers(path_to_rel)
+    return a if all_songs else {r: x for r, x in a.items() if x.get("train", True) is not False}
+
+
+def _train_on_set(rel: str, before: dict) -> bool:
+    """Andy 22:04 Dec 16: Set song in Learn turns the song's lightbulb on (it trains the app); setting it anywhere
+    else doesn't. A song set before keeps its switch (songs set before the switch existed were set in Learn: on)."""
+    try:
+        import train
+        r = train._read()["songs"].get(rel) or {}
+        if r.get("confirmed_at") and time.time() - float(r["confirmed_at"]) < 300:
+            return True
+    except Exception:  # noqa: BLE001
+        pass
+    if before.get("confirmed"):
+        return before.get("train", True) is not False
+    return False
+
+
+def set_train(rel: str, on: bool) -> dict:
+    """The library's lightbulb on a set song: it trains the app (on) or not (off)."""
+    song = rel_to_path(rel)
+    m = mark_of(song)
+    if on and not m.get("confirmed"):
+        raise ValueError("Set the song first: only a set song can train the app.")
+    save_mark(song, train=bool(on))
+    try:
+        record_answer(rel, source="padlock")
+    except Exception as e:  # noqa: BLE001
+        _log(f"{song.name}: answer not kept ({e})")
+    tray_update(rel, train=bool(on))
+    return {"rel": rel, "train": bool(on)}
 
 
 def record_answer(rel: str, source="touched"):
@@ -1992,7 +2104,7 @@ def record_answer(rel: str, source="touched"):
     bpm = None
     try:  # the tempo he left the grid at, so tempo answers can be scored too
         import numpy as np
-        bb = np.asarray(beats_for(song)[0], float)
+        bb = from_groove(beats_for(song)[0], drop=m.get("drop"))
         bpm = round(60 / float(np.median(np.diff(bb))), 2) if len(bb) > 2 else None
     except Exception:  # noqa: BLE001
         pass
@@ -2001,6 +2113,7 @@ def record_answer(rel: str, source="touched"):
                   "intro": m.get("intro"), "intro_time": m.get("intro_time"), "source": source,
                   "pickup": m.get("pickup_time"),  # ADR 0082 item 4; own slot since ADR 0083
                   "intro_kind": m.get("intro_kind"), "intro_note": m.get("intro_note"), "notes": m.get("notes"), "note_tags": m.get("note_tags"),
+                  "train": m.get("train", True) is not False,
                   "type": m.get("type"), "bpm": bpm,
                   "at": time.strftime("%Y-%m-%d %H:%M")}, by=who())
 
@@ -2010,10 +2123,40 @@ TEST_DROPS = {"Love and Happiness": 35.16, "Crosscut Saw": 0.74, "Nothing Is Eve
               "Every Day I Have the Blues": 1.64, "Sweet Little Angel": 1.06}
 
 
+_SAVE_LOCKS: dict = {}
+
+
 def save_song(rel: str, edit: dict, bulk: bool = False):
     """Saves, then (unless it's the instant grid rebuild or a bulk Easy confirm) keeps the song's markers as an
-    answer for tuning (Andy 2026-12-12 18:50)."""
-    out = _save_song(rel, edit)
+    answer for tuning (Andy 2026-12-12 18:50).
+    Andy 20:51 Dec 16 ("as instant as possible"): the live Groove rebuild (grid_only + stems_later) answers once the
+    full-song grid is written; the stem copies and the feel clues follow in the background. One save per song at a
+    time: the next save waits for that background work."""
+    later = bool(edit.get("stems_later") and edit.get("grid_only"))
+    lk = _SAVE_LOCKS.setdefault(rel, threading.Lock())
+    lk.acquire()
+    try:
+        out = _save_song(rel, edit)
+    except BaseException:
+        lk.release()
+        raise
+
+    def after():
+        try:
+            if later:
+                song = rel_to_path(rel)
+                clips(song, folder_answers(song.parent))
+            if "drop" in edit:  # Andy 17:57 Dec 16: the feel clues follow the Groove he set
+                feel_from_groove(rel, keep=True)
+        except Exception as e:  # noqa: BLE001
+            _log(f"{Path(rel).name}: stems / feel after the Groove not redone ({e})")
+        finally:
+            lk.release()
+
+    if later:
+        threading.Thread(target=after, daemon=True).start()
+        return out
+    after()
     if not edit.get("grid_only") and not edit.get("draft") and not bulk:
         try:
             record_answer(rel)
@@ -2071,6 +2214,7 @@ def _save_song(rel: str, edit: dict):
     if not edit.get("grid_only") and not edit.get("draft"):  # Andy 05:25: the instant grid rebuild after a Drop/Section move doesn't confirm; a Learn step save (Andy 07:44 Dec 15) doesn't either
         fields["confirmed"] = True
         fields["locked"] = True  # Andy 23:52: Confirm also locks
+        fields["train"] = _train_on_set(rel, before)
     mark = save_mark(song, **fields)
     if asd.exists() and (edit.get("markers") or edit.get("regrid") or "drop" in edit or "half" in edit):
         backup = _aps().undo_dir(song.parent) / "asd-history"  # every warp edit keeps the old map
@@ -2120,7 +2264,8 @@ def _save_song(rel: str, edit: dict):
             _log(f"{song.name}: parts didn't follow the new grid ({e})")
     if ("starts" in edit or "ends" in edit) and not (edit.get("markers") or edit.get("regrid") or "drop" in edit or "half" in edit):
         full_range(song)  # Start/End moved on the full song: same map, new clip range
-    clips(song, folder_answers(song.parent))
+    if not (edit.get("stems_later") and edit.get("grid_only")):  # the live Groove rebuild does these after answering (save_song)
+        clips(song, folder_answers(song.parent))
     if not edit.get("grid_only"):  # Andy 05:42: fill and tonA/tonB come after the grid is confirmed, never before
         if "fill" in edit:
             save_mark(song, fill_checked=True)  # Andy set or removed the fill himself: the finder leaves it alone
@@ -2222,7 +2367,7 @@ def pin_intro(song: Path, beat: float, t: float):
 
 def pin_marks(song: Path, mark: dict):
     """ADR 0083: the Intro and the Pickup are both pinned warp markers (Pickup before Intro before Drop)."""
-    for t, b in ((mark.get("intro_time"), mark.get("intro_beat")) if mark.get("intro") not in (None, "none") else (None, None),
+    for t, b in ((None, None),  # Andy 07:36 Dec 16: the Intro no longer pins a warp marker
                  (mark.get("pickup_time"), mark.get("pickup_beat"))):
         if t is not None and b is not None:
             try:
@@ -2379,29 +2524,22 @@ _CHORD_CACHE: dict = {}
 
 
 def _chord_frames(ton):
-    """Essentia chord labels every 2048 samples (~46 ms) of a tonal stem, and their times. Cached per file."""
+    """Chord labels (with 7ths, e.g. "A#m7"; "N" = none) every 2048 samples (~46 ms) of a tonal stem, and their
+    times (chords.read, Andy 2026-12-16: the 7ths reader won 34 of 35 expert-checked songs). Cached per file."""
     import numpy as np
-    import essentia.standard as es
+    import chords as CH
     key = (str(ton), Path(ton).stat().st_mtime if Path(ton).exists() else None)
     if key in _CHORD_CACHE:
         return _CHORD_CACHE[key]
-    seen = _saved(ton, "chords")
+    seen = _saved(ton, f"chords{CH.VERSION}")
     if seen is not None and "ch" in seen:
         _CHORD_CACHE.clear()
         _CHORD_CACHE[key] = ([str(c) for c in seen["ch"]], np.asarray(seen["t"], float))
         return _CHORD_CACHE[key]
-    y = es.MonoLoader(filename=str(ton), sampleRate=44100)()
-    win, spec = es.Windowing(type="blackmanharris62"), es.Spectrum()
-    peaks, hpcp = es.SpectralPeaks(minFrequency=40, maxFrequency=5000, maxPeaks=60, orderBy="magnitude"), es.HPCP(size=12)
-    H = []
-    for fr in es.FrameGenerator(y, frameSize=8192, hopSize=2048, startFromZero=True):
-        f, m = peaks(spec(win(fr)))
-        H.append(hpcp(f, m))
-    ch, _ = es.ChordsDetection(hopSize=2048, sampleRate=44100, windowSize=1)(np.array(H, dtype=np.float32))
-    t = np.arange(len(ch)) * 2048 / 44100 + 4096 / 44100
-    _save_heard(ton, "chords", {"ch": np.array([str(c) for c in ch]), "t": t})
+    ch, t = CH.read(ton)
+    _save_heard(ton, f"chords{CH.VERSION}", {"ch": np.array([str(c) for c in ch]), "t": np.asarray(t, float)})
     _CHORD_CACHE.clear()
-    _CHORD_CACHE[key] = (list(ch), t)
+    _CHORD_CACHE[key] = (list(ch), np.asarray(t, float))
     return _CHORD_CACHE[key]
 
 
@@ -2417,11 +2555,9 @@ def _chord_phase(song: Path, beats):
         ch, t = _chord_frames(ton)
     except Exception:  # noqa: BLE001
         return None
+    import chords as CH
     b = np.asarray(beats, float)
-    lab = []
-    for i in range(len(b) - 1):
-        sel = [c for c, x in zip(ch, t) if b[i] <= x < b[i + 1]]
-        lab.append(max(set(sel), key=sel.count) if sel else None)
+    lab = [CH.triad(CH.chord_at(ch, t, b[i], b[i + 1])) for i in range(len(b) - 1)]  # 7ths count as their triad
     votes = np.zeros(4)
     for i in range(1, len(lab) - 1):
         if lab[i] and lab[i - 1] and lab[i] != lab[i - 1] and lab[i + 1] == lab[i]:
@@ -2431,8 +2567,8 @@ def _chord_phase(song: Path, beats):
 
 
 def _chords_fn(song: Path):
-    """Essentia's chord reader on the tonal stem (Andy 2026-12-12 06:37): returns bar_t -> (n, 24) one-hot of each
-    bar's majority chord (root * 2 + minor). None when Essentia isn't installed or there's no tonal stem."""
+    """The chord reader on the tonal stem (Andy 2026-12-12 06:37; 7ths reader 2026-12-16): returns bar_t -> (n, 24)
+    one-hot of each bar's majority chord (root from A * 2 + minor; 7ths count as their major/minor triad). None when Essentia isn't installed or there's no tonal stem."""
     ton = stem_path(song, "ton")
     if not ton:
         return None
@@ -2443,20 +2579,14 @@ def _chords_fn(song: Path):
     import numpy as np
 
     def fn(bar_t):
+        import chords as CH
         ch, t = _chord_frames(ton)
-        names = ["A", "A#", "B", "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#"]
-        alias = {"Bb": "A#", "Db": "C#", "Eb": "D#", "Gb": "F#", "Ab": "G#"}
         bt = np.asarray(bar_t, float)
         out = np.zeros((len(bt) - 1, 24))
         for j in range(len(bt) - 1):
-            sel = [c for c, x in zip(ch, t) if bt[j] <= x < bt[j + 1]]
-            if not sel:
-                continue
-            c = max(set(sel), key=sel.count)
-            minor = c.endswith("m")
-            root = alias.get(c.rstrip("m"), c.rstrip("m"))
-            if root in names:
-                out[j, names.index(root) * 2 + minor] = 1
+            tr = CH.triad(CH.chord_at(ch, t, bt[j], bt[j + 1]))
+            if tr:  # same layout as before: (root counted from A) * 2 + minor
+                out[j, ((tr[0] - 9) % 12) * 2 + (tr[1] == "min")] = 1
         return out
     return fn
 
@@ -2548,6 +2678,22 @@ def parts_match(guess, answer) -> bool:
     his, skip = parts_marked(answer)
     g = sorted([{"b": float(p["b"]), "name": p.get("name")} for p in (guess or []) if p.get("b") is not None and not in_skip(p["b"], skip)], key=lambda p: p["b"])
     return len(g) == len(his) and all(abs(p["b"] - q["b"]) <= 0.25 and p["name"] == q["name"] for p, q in zip(g, his))
+
+
+def intro_part_t(song: Path, m: dict | None = None):
+    """Andy 07:36 Dec 16: the Intro is just a part. Its start in seconds (before or after the Groove), from his parts
+    and the full song's warp; None when the song has no Intro part."""
+    import numpy as np
+    m = mark_of(song) if m is None else m
+    ip = next((p for p in (m.get("parts") or []) if p.get("name") == "Intro"), None)
+    mk = (read_asd(song) or {}).get("markers") or []
+    if ip is None or len(mk) < 2:
+        return None
+    mb, ms = np.array([x[0] for x in mk], float), np.array([x[1] for x in mk], float)
+    b = float(ip["b"])
+    if b < mb[0]:
+        return float(ms[0] + (b - mb[0]) * (ms[1] - ms[0]) / (mb[1] - mb[0]))
+    return float(np.interp(b, mb, ms))
 
 
 def part_times(song: Path) -> list | None:
@@ -3340,8 +3486,11 @@ def recover():
     threading.Thread(target=later, daemon=True).start()
 
 
-def start_batch(answers: dict, only=None):
-    """only: the songs to run (Andy 2026-12-12: Start runs the open folder's waiting songs, or the ticked ones)."""
+def start_batch(answers: dict, only=None, rescan=False):
+    """only: the songs to run (Andy 2026-12-12: Start runs the open folder's waiting songs, or the ticked ones).
+    rescan: 'Rescan this folder' (Andy 2026-12-16): finished songs that aren't his are reset first (with an undo)."""
+    if only and rescan and not JOB["running"]:
+        rescan_start(only, his_too=rescan == "all")
     if only and settings().get("keepDone", "On") == "Off" and not JOB["running"]:
         redo_done(only)  # Andy 2026-12-12: setting to re-run songs that are already done
     if only:
@@ -3389,6 +3538,110 @@ def redo_done(rels):
         if r in tr:
             tray_update(r, st="waiting", steps={}, flags=[], reviewed=False, auto=None)
         _log(f"Re-running {p.name} (old warp removed)")
+
+
+RESCAN_UNDO = "rescan"
+
+
+def _his_work(rel: str, m: dict, x: dict, ans: dict) -> bool:
+    """Andy 2026-12-16 08:07: 'Rescan this folder' never touches a song he set or answered."""
+    return bool(m.get("locked") or m.get("confirmed") or m.get("parts_by_andy") or m.get("sec_by_andy")
+                or m.get("fill_checked") or x.get("reviewed") or rel in ans)
+
+
+def rescan_plan(prefix: str) -> dict:
+    """The songs under a folder (and its subfolders) that 'Rescan this folder' would run again, and the ones it keeps."""
+    pre = prefix.strip("/") + "/" if prefix.strip("/") else ""
+    ans, redo, new, kept = answer_key(), [], [], []
+    for x in tray():
+        r = x["rel"]
+        if not r.startswith(pre) or x.get("st") in ("running", "queued"):
+            continue
+        if x.get("st") in ("waiting", "failed"):
+            new.append(r)
+            continue
+        p = rel_to_path(r)
+        if not p.exists():
+            continue
+        (kept if _his_work(r, mark_of(p), x, ans) else redo).append(r)
+    return {"redo": redo, "new": new, "kept": len(kept)}
+
+
+def rescan_start(rels, his_too: bool = False) -> str | None:
+    """Andy 2026-12-16 08:07: 'Rescan this folder' (right-click a folder). Each picked finished song that isn't his
+    (see _his_work) loses its grid, warp and the app's markers so the scan does it from scratch. Everything is
+    backed up first (marks, grid, the song's and stems' .asd, its tray row): undo_rescan puts it all back."""
+    plan_redo = set()
+    tr = {x["rel"]: x for x in tray()}
+    ans = answer_key()
+    for r in rels:
+        x = tr.get(r) or {}
+        p = rel_to_path(r)
+        if x.get("st") in ("waiting", "queued", "failed", "running") or not p.exists() or (not his_too and _his_work(r, mark_of(p), x, ans)):
+            continue  # his_too: songs he picked by hand in the list (Andy 08:09) are redone even if set
+        plan_redo.add(r)
+    if not plan_redo:
+        return None
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    udir = STATE / "undo" / RESCAN_UNDO / stamp
+    udir.mkdir(parents=True, exist_ok=True)
+    back = []
+    for i, r in enumerate(sorted(plan_redo)):
+        p = rel_to_path(r)
+        g = _nb().grid(p)
+        files = []
+        for f in [p] + [stem_path(p, t) for t in ("drm", "ton", "vox")]:
+            a = f.with_name(f.name + ".asd") if f else None
+            if a and a.exists():
+                c = udir / f"{i}-{len(files)}.asd"
+                shutil.copy2(a, c)
+                files.append([str(a), c.name])
+        back.append({"rel": r, "marks": mark_of(p), "grid": [list(map(float, g[0])), list(map(float, g[1])), g[2]] if g else None,
+                     "files": files, "tray": tr.get(r)})
+        main = p.with_name(p.name + ".asd")
+        if main.exists():
+            main.unlink()
+        _nb().put(p, {k: v for k, v in mark_of(p).items() if k in ("notes", "note_tags")}, by=who(), why="rescan this folder")
+        forget_beats(p)
+        tray_update(r, st="waiting", steps={}, flags=[], reviewed=False, auto=None, pile=None)
+    _write(udir / "songs.json", back)
+    _write(STATE / "undo" / RESCAN_UNDO / "last.json", {"stamp": stamp, "n": len(back), "at": time.time()})
+    _log(f"Rescan: {len(back)} song{'s' if len(back) != 1 else ''} reset for a fresh scan (undo {stamp})")
+    return stamp
+
+
+def rescan_last() -> dict:
+    return _read(STATE / "undo" / RESCAN_UNDO / "last.json", {}) or {}
+
+
+def undo_rescan(stamp: str) -> dict:
+    """Puts every song of one 'Rescan this folder' back exactly as it was (marks, grid, .asd files, tray row)."""
+    if JOB["running"]:
+        raise RuntimeError("Pause the scan first, then undo the rescan")
+    if not re.fullmatch(r"[0-9-]+", stamp or ""):
+        raise ValueError("bad undo stamp")
+    udir = STATE / "undo" / RESCAN_UNDO / stamp
+    back = _read(udir / "songs.json", None)
+    if back is None:
+        raise ValueError("nothing to undo for " + stamp)
+    for b in back:
+        p = rel_to_path(b["rel"])
+        if not p.exists():
+            continue
+        _nb().put(p, b["marks"] or {}, by=who(), why="undo rescan")
+        if b.get("grid"):
+            store_beats(p, b["grid"][0], b["grid"][1], b["grid"][2] or "")
+        for dst, name in b.get("files") or []:
+            if (udir / name).exists():
+                shutil.copy2(udir / name, dst)
+        if b.get("tray"):
+            row = {k: v for k, v in b["tray"].items() if k != "rel"}
+            tray_update(b["rel"], **row)
+    last = rescan_last()
+    if last.get("stamp") == stamp:
+        (STATE / "undo" / RESCAN_UNDO / "last.json").unlink(missing_ok=True)
+    _log(f"Undid rescan {stamp}: {len(back)} song{'s' if len(back) != 1 else ''} put back")
+    return {"n": len(back), "undone": stamp}
 
 
 def _run_batch(rels, answers):
@@ -4854,3 +5107,159 @@ def undo_remove(stamp: str) -> dict:
                     tt.append(x["tray"]); _save_tray(tt)
     f.rename(f.with_name(f.name + ".undone"))
     return {"ok": True, "files": back, "songs": len(log["songs"])}
+
+
+_SONG_CHORDS: dict = {}
+
+
+def song_chords(rel: str) -> dict:
+    """Chords of each part (Andy 19:34-19:38 UTC Dec 16): letters for the app (Am F C G), the number loop and family
+    for Live tags (6-4-1-5, "Pop four"), and the part's own key when it leaves the song's key. Andy's typed chords for
+    a part (marks "part_chords", by the part's beat) win over what the app hears.
+    Returns {"key", "keys": every key the song uses, "parts": [{b, name, letters, numbers, family, key, by}]}."""
+    import numpy as np
+    import chords as CH
+    s = rel_to_path(rel)
+    m = mark_of(s)
+    key = m.get("key") if m.get("key_by_andy") else key_of(base_name(s))
+    fixed = m.get("part_chords") or {}
+    ps = song_parts(rel).get("parts") or []
+    ton = stem_path(s, "ton")
+    out = {"key": key, "keys": [key] if key else [], "parts": []}
+    if not ps:
+        return out
+    g = read_asd(s) or {}
+    mk = g.get("markers") or []
+    heard = None
+    if ton and len(mk) >= 2:
+        ck = (str(ton), Path(ton).stat().st_mtime, json.dumps(ps), json.dumps(mk))
+        if _SONG_CHORDS.get("k") == ck:
+            heard = _SONG_CHORDS["v"]
+        else:
+            try:
+                ch, t = _chord_frames(ton)
+                mb, ms = np.array([x[0] for x in mk], float), np.array([x[1] for x in mk], float)
+                spb = (ms[-1] - ms[0]) / max(1e-9, mb[-1] - mb[0])
+
+                def sec(b):  # beat -> seconds through the warp, straight on past the first/last marker
+                    if b < mb[0]:
+                        return float(ms[0] + (b - mb[0]) * spb)
+                    if b > mb[-1]:
+                        return float(ms[-1] + (b - mb[-1]) * spb)
+                    return float(np.interp(b, mb, ms))
+                N = bar_len(s)
+                end_b = mb[-1] + (float(t[-1]) - ms[-1]) / spb if len(t) else mb[-1]
+                heard = []
+                for i, p in enumerate(ps):
+                    b0 = float(p["b"])
+                    b1 = float(ps[i + 1]["b"]) if i + 1 < len(ps) else end_b
+                    edges = [sec(x) for x in np.arange(b0, b1 + 0.01, N)]
+                    heard.append(CH.bar_chords(ch, t, edges) if len(edges) > 1 else [])
+                _SONG_CHORDS.update(k=ck, v=heard)
+            except Exception as e:  # noqa: BLE001
+                _log(f"chords: {s.name}: {type(e).__name__}: {e}")
+                heard = None
+    for i, p in enumerate(ps):
+        mine = fixed.get(f"{float(p['b']):g}")
+        bars = mine.split() if mine else (heard[i] if heard else [])
+        pr = CH.part_progression(bars, key) if bars else {"letters": [], "loop": [], "numbers": "", "family": None}
+        pk = CH.part_key(bars, key)
+        if pk:  # numbers count from the part's own key
+            pr = CH.part_progression(bars, pk)
+            if pk not in out["keys"]:
+                out["keys"].append(pk)
+        out["parts"].append({"b": p["b"], "name": p.get("name"), "letters": pr["loop"], "heard": pr["letters"], "numbers": pr["numbers"],
+                             "family": pr["family"], "key": pk, "by": "andy" if mine else ("app" if heard else None)})
+    _save_chord_sum(s, m, out)
+    return out
+
+
+def _chord_sum(sc: dict) -> dict:
+    """One line per song for the library: the loop most parts play (ties: the earlier part), its family, every key."""
+    from collections import Counter
+    nums = [p["numbers"] for p in sc.get("parts") or [] if p.get("numbers")]
+    if not nums:
+        return {"keys": sc.get("keys") or []} if len(sc.get("keys") or []) > 1 else {}
+    c = Counter(nums)
+    top = max(nums, key=lambda n: (c[n], -nums.index(n)))
+    fam = next((p["family"] for p in sc["parts"] if p.get("numbers") == top and p.get("family")), None)
+    out = {"numbers": top, "keys": sc.get("keys") or []}
+    if fam:
+        out["family"] = fam
+    return out
+
+
+def _save_chord_sum(s: Path, m: dict, sc: dict) -> None:
+    try:
+        cs = _chord_sum(sc)
+        if cs != (m.get("chord_sum") or {}):
+            save_mark(s, chord_sum=cs or None)
+    except Exception as e:  # noqa: BLE001
+        _log(f"chord_sum: {s.name}: {type(e).__name__}: {e}")
+
+
+def set_part_chords(rel: str, b: float, text: str) -> dict:
+    """Andy types a part's chords (right-click a part, 19:38 UTC Dec 16), e.g. "Am F C G". Empty = back to the app's.
+    Kept in marks "part_chords" by the part's beat; also the answer key for scoring the chord reader."""
+    import chords as CH
+    s = rel_to_path(rel)
+    cur = dict(mark_of(s).get("part_chords") or {})
+    words = [w for w in str(text or "").replace(",", " ").replace("|", " ").split() if w]
+    bad = [w for w in words if not CH.parse(w)]
+    if bad:
+        raise ValueError(f"not a chord: {' '.join(bad)}")
+    k = f"{float(b):g}"
+    if words:
+        cur[k] = " ".join(CH.pretty(w) for w in words)
+    else:
+        cur.pop(k, None)
+    save_mark(s, part_chords=cur or None)
+    return song_chords(rel)
+
+
+def chord_tags(rel: str) -> list:
+    """Live tags for a song's chords (Andy 19:35-19:36 UTC Dec 16): Chords|6-4-1-5 per distinct loop, Chord family|Pop
+    four, and Key|X for every other key the song uses (the main key tag is written already)."""
+    try:
+        sc = song_chords(rel)
+    except Exception:  # noqa: BLE001
+        return []
+    out = []
+    for p in sc["parts"]:
+        if p["numbers"] and 2 <= p["numbers"].count("-") + 1 <= 8 and f"Chords|{p['numbers']}" not in out:
+            out.append(f"Chords|{p['numbers']}")
+        if p["family"] and f"Chord family|{p['family']}" not in out:
+            out.append(f"Chord family|{p['family']}")
+    out += [f"Key|{k}" for k in sc["keys"][1:]]
+    return out
+
+
+def _beat_map(s: Path):
+    """(seconds -> beats, beats -> seconds) through the full song's warp, straight on past the ends; None without."""
+    import numpy as np
+    mk = (read_asd(s) or {}).get("markers") or []
+    if len(mk) < 2:
+        return None
+    mb, ms = np.array([x[0] for x in mk], float), np.array([x[1] for x in mk], float)
+    spb = (ms[-1] - ms[0]) / max(1e-9, mb[-1] - mb[0])
+
+    def to_b(t):
+        t = np.asarray(t, float)
+        return np.where(t < ms[0], mb[0] + (t - ms[0]) / spb, np.where(t > ms[-1], mb[-1] + (t - ms[-1]) / spb, np.interp(t, ms, mb)))
+
+    def to_s(b):
+        b = np.asarray(b, float)
+        return np.where(b < mb[0], ms[0] + (b - mb[0]) * spb, np.where(b > mb[-1], ms[-1] + (b - mb[-1]) * spb, np.interp(b, mb, ms)))
+    return to_b, to_s
+
+
+def chord_blocks(rel: str) -> dict:
+    """Every chord as a block where it changes (the Tonal Lane): see lanes.chord_lane."""
+    import lanes
+    return lanes.lane(rel, "ton")
+
+
+def set_chord_block(rel: str, b0: float, chord: str | None, b1: float | None = None, draft: bool = False) -> dict:
+    """Andy picks a chord block's chord (right-click, best guesses first). None/"" = back to the app's."""
+    import lanes
+    return lanes.set_chord(rel, b0, chord, b1, draft)
