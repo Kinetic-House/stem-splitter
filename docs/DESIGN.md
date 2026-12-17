@@ -179,7 +179,7 @@ Andy, 2026-12-16 (thread "Unify the app's edge and line styles"). Every edge in 
 | divider, row | 1 px `--line-row` (faint) | between rows in a list (library, settings, drum rows) |
 | box edge | 1 px `--line-box` (mid grey) | buttons, search box, menus, popups. Floating boxes add one shadow, `--shadow-pop` |
 | picked | 2 px white | the picked part, pad or marker; also the drop spot under the mouse while dragging. The open library song has **no** white bar, only the lighter row |
-| needs you | 1 px orange | "N ready", highlighted rows. Only the Learn question bubble is 2 px |
+| needs you | 1 px orange | "N ready", highlighted rows. The question bubble has a 1px grey box edge (Andy 2026-12-17, UI audit; it was 2px orange) |
 | empty / guess / drop here | 1 px dashed `--line-guess`, dashes 3 on 3 off | empty pads and parts, drop zones, the app's guesses. A guess with a stem colour is 2 px dashed in that colour |
 
 - Stem and part coloured edges are all 2 px. A part's start line on the waveform is 2 px in the part's own colour.
@@ -291,3 +291,13 @@ Andy, thread "Make Scan's guesses minimal and matching".
 - Single-point guesses (Groove, Intro, Pickup, Restart, a part start in Check, a question's other guess) are a faint dashed ink line with the name beside it, drawn by `guessLine()` in core.js. The question's other guess is no longer yellow.
 - Once Andy checks or sets something it gets its full colour back, as before.
 - In Check, the section bar shows Scan's guesses for the stem that is open: parts while he taps the Parts step (Scan's own parts, guess look, only his taps count), drum names on drums, chords on tonal, voices on vocals.
+
+## 12. Tidy-up (2026-12-17)
+
+Andy, UI audit (thread "Audit the app's UI and design system"):
+
+- **Every click spot is at least 24px** tall and wide (row play buttons, the This song / Default switch, the search clear button).
+- **No underlined words as buttons:** Skip song, Settings, Empty the tray and the Scan scores links are grey buttons (`.tlink`, `.xlink`).
+- **A button that can't be pressed yet is grey**, never faded orange (see States).
+- Empty Song rack pad names are `--grey-200` so they can be read.
+- **Calmer Check** (same day): the question box has a 1px grey edge, and "you fixed" in the score key is white. Next, the step you're on and the bulb stay orange.

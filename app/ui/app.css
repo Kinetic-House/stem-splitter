@@ -579,7 +579,7 @@ body.shell #songbar #qzone:has(#qstrip:empty),body.shell #songbar #qzone:not(:ha
 body[data-tab="export"] #bbody #proc .pfoot,#bbody #proc .xfold[data-xf="songs"] .xrow:first-child{display:none}
 #bbody #proc{display:block;overflow:visible}
 /* Learn: the question bubble, pointing at what it asks about */
-#wavewrap>#rlhint.bubble{position:absolute;z-index:25;width:340px;background:var(--grey-850);border:2px solid var(--needs);border-radius:var(--radius-panel);padding:12px 14px;box-shadow:var(--shadow-pop);color:var(--grey-150);display:flex;flex-direction:column;gap:var(--sp-2)}
+#wavewrap>#rlhint.bubble{position:absolute;z-index:25;width:340px;background:var(--grey-850);border:1px solid var(--line-box);border-radius:var(--radius-panel);padding:12px 14px;box-shadow:var(--shadow-pop);color:var(--grey-150);display:flex;flex-direction:column;gap:var(--sp-2)}
 #rlhint.bubble .bch{display:flex;flex-wrap:wrap;gap:var(--sp-1)}
 #rlhint.bubble .rlchip{border:0;background:var(--grey-700);color:var(--grey-150);border-radius:var(--radius);padding:3px 7px;font-size:12px;cursor:pointer}#rlhint.bubble .rlchip b{color:var(--grey-350);font-weight:400;margin-right:4px}
 #rlhint.bubble .rlchip:hover{background:var(--grey-600)}#rlhint.bubble .rlchip.on{background:var(--grey-0);color:var(--grey-950)}#rlhint.bubble .rlchip.on b{color:var(--grey-600)}
@@ -593,7 +593,7 @@ body[data-tab="export"] #bbody #proc .pfoot,#bbody #proc .xfold[data-xf="songs"]
 #rlhint .bf{display:flex;align-items:center;gap:var(--sp-2)}
 body.shell #rlhint:not(.bubble){display:none}
 body.shell[data-tab="learn"] #ubar{display:none}
-#wavewrap>#rlhint.bubble{height:auto;overflow:visible;white-space:normal;align-items:stretch;justify-content:flex-start;border-top:2px solid var(--needs);border-bottom:2px solid var(--needs)}
+#wavewrap>#rlhint.bubble{height:auto;overflow:visible;white-space:normal;align-items:stretch;justify-content:flex-start;border-top:1px solid var(--line-box);border-bottom:1px solid var(--line-box)}  /* Andy 2026-12-17 UI audit Q4: calmer, Next is the one orange thing */
 #rlhint.bubble .bf .tb.go{min-height:26px;min-width:84px;justify-content:center;font-weight:600}
 body.shell[data-tab="learn"].scores #track{flex:0 0 auto;min-height:0}
 #bbody #proc .pfoot .tb{width:auto;padding:0 18px}
@@ -859,7 +859,7 @@ body.rails .settag.lk.off{cursor:default}
 .scrow .scl{flex:0 0 58px;font-size:12px;color:#bbb}.scrow.off .scl,.scrow.off .scn{opacity:.45}
 .scrow .scbx{flex:1;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--sp-1)}
 .scb{display:inline-block;width:11px;height:11px;border-radius:var(--radius);background:#3d3d3d}
-.scb.ok{background:var(--ring-done)}.scb.fix{background:#ffa529}.scb.todo{background:#3d3d3d}
+.scb.ok{background:var(--ring-done)}.scb.fix{background:var(--grey-150)}.scb.todo{background:#3d3d3d}
 .scsong .sckey{display:flex;align-items:center;gap:var(--sp-1);margin-top:8px;font-size:12px;color:#9a9a9a}.scsong .sckey .scb{margin-left:6px}
 .lanerow .rpct{min-width:96px}
 
@@ -907,3 +907,12 @@ svg.ic{flex:none;display:inline-block;vertical-align:-2px}
 #ruler .bar1 i{position:absolute;left:1px;top:1px;bottom:-3px;border-left:1px solid var(--grey-150)}
 #ruler .bar1 b{display:inline-block;margin:1px 0 0 1px;padding:0 4px;font-size:11px;line-height:13px;font-weight:700;color:var(--grey-0);background:var(--mark-drop);border-radius:var(--radius);white-space:nowrap}
 #ruler .bar1:hover b{outline:1px solid var(--grey-0)}
+/* Andy 2026-12-17 (UI audit Q3, "tidy all of it"): every click spot at least 24px; underlined words are grey buttons */
+.tlink,.xlink,#rlhint.bubble .bf .rlskip{display:inline-flex;align-items:center;gap:var(--sp-1);background:var(--btn);color:var(--text);border:0;border-radius:var(--radius);padding:0 10px;min-height:24px;font-size:12px;text-decoration:none;cursor:pointer}
+.tlink:hover:not(:disabled),.xlink:hover,#rlhint.bubble .bf .rlskip:hover{background:var(--btn-hover);color:var(--grey-0);text-decoration:none}
+#rlhint.bubble .bf .rlskip{min-height:26px;margin-left:8px}
+.tlink.amber{color:var(--needs)}
+#rpanel .seg button{padding:5px 12px}
+.pvplay{width:24px;height:24px}
+#lsx{min-width:24px;min-height:24px;display:inline-flex;align-items:center;justify-content:center}
+.rkpad.miss b{color:var(--grey-200)}
