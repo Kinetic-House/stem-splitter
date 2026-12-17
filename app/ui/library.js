@@ -15,7 +15,7 @@ function renderTree() {
     + (on ? '<span class="cwatch" title="Watching this folder: new songs dropped in start by themselves (⋯ menu to stop)">' + ic('eye', 12) + '</span>' : '');
 }
 // Rescan + Watch folder moved from the top bar into the library's ⋯ menu (Andy 04:07)
-async function rescanDrive() { toast('Scanning the drive…', 2000); const keep = S.folder; await loadTree(); toast(keep && keep !== S.folder ? 'Rescanned. The open folder was moved or renamed.' : 'Rescanned the drive.'); }
+async function rescanDrive() { toast('Refreshing folders…', 2000); const keep = S.folder; await loadTree(); toast(keep && keep !== S.folder ? 'Folders refreshed. The open folder was moved or renamed.' : 'Folders refreshed.'); }
 async function toggleWatch() { const on = !((S.watch || {}).folders || []).includes(S.folder); S.watch = await api('/api/watch', { rel: S.folder, on }); S.watchKey = null; renderTree(); toast(on ? `Watching ${S.folder}: new songs are scanned by themselves.` : `Stopped watching ${S.folder}.`); }
 async function openFolder(rel) {
   if (S.song && !songInFolder(S.song, rel)) { if (S.dirty && S.info && !isLocked()) { leaveAsk(null); S.leave.folder = rel; return; } closeSong(); }

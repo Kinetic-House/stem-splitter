@@ -4,7 +4,7 @@ const QS = {
   start: [  // Andy 03:34: no preset question; a new folder starts from everything learned so far (answers.from = 'all')
   ],
   _old: [
-    ['from', 'Start from which preset?', 'A preset holds clip starts, pickup, felt tempo, grid and Beat finder numbers. This folder gets its own copy. The closest folder is pre-selected.', [['default', 'Default']]],
+    ['from', 'Start from which preset?', 'A preset holds clip starts, pickup, felt tempo, grid and Scan’s beat numbers. This folder gets its own copy. The closest folder is pre-selected.', [['default', 'Default']]],
   ],
   export: [
     ['live', 'Write Live browser tags?', 'Close Live first. Tags (Key, e.g. Key|A#m, and stem type) go on after the rename.', [['yes', 'Yes'], ['no', 'No']]],
@@ -29,7 +29,7 @@ function renderAsk() {
   box.innerHTML = `<div class="cap">${A.mode === 'start' ? 'Before listening' : 'Rename the files'} · ${n} song${n === 1 ? '' : 's'} · ${Math.min(A.i + 1, Q.length + 1)} of ${Q.length + 1}</div>
     <div class="prog"><div style="width:${Math.round((A.i + 1) / (Q.length + 1) * 100)}%"></div></div>
     <div class="q">${esc(last ? (A.mode === 'start' ? 'Ready to run' : 'Rename the files?') : cur[1])}</div>
-    <div class="help">${esc(last ? (A.mode === 'start' ? 'The scan runs by itself and suggests the Groove for every song. Afterwards Learn (the lightbulb) walks you through each song, one question at a time. Every 5 songs you set, the app learns from them and shows whether that is helping.' : 'Renames the stems with their .asd, adds (ful) to the end of each full song\'s name, then writes tags. Nothing changes the warp. Undo rename puts every name back.') : cur[2])}</div>
+    <div class="help">${esc(last ? (A.mode === 'start' ? 'The scan runs by itself and suggests the Groove for every song. Afterwards Check (the lightbulb) walks you through each song, one question at a time. Every 5 songs you set, Scan learns from them and shows whether that is helping.' : 'Renames the stems with their .asd, adds (ful) to the end of each full song\'s name, then writes tags. Nothing changes the warp. Undo rename puts every name back.') : cur[2])}</div>
     ${last && A.mode === 'export' ? `<div class="help" style="line-height:1.6;color:#ddd">${(S.renPrev || []).map((e) => `${esc(e.from)}<br><span class="mut">→</span> <b>${esc(e.to)}</b>`).join('<br>') || '<span class="mut">Working out the new names…</span>'}</div>` : ''}
     ${last && A.mode === 'start' && S.preview ? (() => { const v = S.preview; return `<div class="help" style="line-height:1.7;color:#ddd">${v.songs} song${v.songs === 1 ? '' : 's'}<br>
       ${v.stems ? `${ic('check', 12)} ${v.stems} have stems: reused (no cloud cost)<br>` : ''}${v.warped && !v.redo ? `${ic('check', 12)} ${v.warped} warped: warps kept<br>` : ''}
@@ -88,7 +88,7 @@ const TUNE_HINTS = { drop: 'Where the whole band kicks in (vocals ignored): each
 // how a Beat finder number reads to a musician: % of the groove, bars, or ± tempo
 const tuneFmt = (fam, k, v) => fam === 'fill' && (k === 'shortest' || k === 'longest') ? `${v} beat${v == 1 ? '' : 's'}` : k === 'run' ? `${Math.round(v)} bars` : k === 'spread' ? `±${Math.round(v * 100)}%` : `${Math.round(v * 100)}%`;
 // ADR 0089: the old teach-5-songs-per-group tuner panel (openTuner, spot checks, Apply to a group) was removed; the one learner learns from Confirms.
-// ---------- one settings panel (ADR 0072): the shown preset's Beat finder numbers + Grid, Stems, Clips; Names app-wide ----------
+// ---------- one settings panel (ADR 0072): the shown preset's Scan's beat numbers + Grid, Stems, Clips; Names app-wide ----------
 // the folder the settings are for: Learn = the open song's folder; Home and Export = the folder on screen (Home says "<folder> settings")
 const curFolder = () => (S.song && S.tab === 'learn' ? S.song.split('/').slice(0, -1).join('/') : S.folder) || '';
 async function openPanel(name) {
@@ -97,7 +97,7 @@ async function openPanel(name) {
 let preT = 0;
 function presetLater() { clearTimeout(preT); preT = setTimeout(async () => { const n = S.pre.name; const r = await api('/api/preset/save', { name: n, params: S.pre.params, folder: curFolder() }); if (S.pre && S.pre.name === n) { S.pre.score = r.score; S.pre.rerun = r.rerun; renderSettings(); } }, 400); }
 // UI audit item 8 (Andy 20:52): a Live-style Preferences window, one section at a time, tabs on the left
-const PREF_SECS = [['beat', 'Beat finder'], ['grid', 'Grid'], ['clips', 'Clips'], ['stems', 'Stems'], ['names', 'Names'], ['folders', 'Folders']];
+const PREF_SECS = [['beat', 'Scan: beats'], ['grid', 'Grid'], ['clips', 'Clips'], ['stems', 'Stems'], ['names', 'Names'], ['folders', 'Folders']];
 const prefSec = () => { const k = S.prefSec || localStorage.getItem('prefSec') || 'beat'; return k === 'pickup' ? 'clips' : k; };  // the Pickup section went with the Pickup (Andy 2026-12-15)
 function showPrefSec() { const k = prefSec(); $('#settings').querySelectorAll('.pbody>.card').forEach((c) => c.classList.toggle('on', c.dataset.sec === k)); $('#settings').querySelectorAll('.pnb').forEach((b) => b.classList.toggle('on', b.dataset.psec === k)); }
 function renderSettings() {
@@ -121,11 +121,11 @@ function renderSettings() {
       ${P.folder != null && P.name !== 'Folder: ' + (P.folder || 'Music Stems') ? `<button class="tb go" id="preuse" title="Give ${esc((P.folder || 'Music Stems').split('/').pop())} a copy of this preset. Done songs change only when re-run.">Use for ${esc((P.folder || 'Music Stems').split('/').pop())}</button>` : ''}
       <span class="mut" style="font-size:12px">${P.name && !P.name.startsWith('Folder: ') ? 'Saved preset' : P.name ? 'Used by ' + (P.folders.length ? P.folders.map(esc).join(', ') : 'no folder yet') : 'Used by folders without their own preset'}</span>
       <div style="flex:1"></div>
-      ${P.rerun ? `<button class="tb go" id="prerun" title="Re-run this folder's unconfirmed songs with this preset. Confirmed songs and other folders aren't touched; old warps go to History.">Re-run ${P.rerun} unconfirmed song${P.rerun === 1 ? '' : 's'} in ${esc((P.folder || '').split('/').pop())}</button>` : ''}
+      ${P.rerun ? `<button class="tb go" id="prerun" title="Re-run this folder's unset songs with this preset. Set songs and other folders aren't touched; old warps go to History.">Re-run ${P.rerun} unconfirmed song${P.rerun === 1 ? '' : 's'} in ${esc((P.folder || '').split('/').pop())}</button>` : ''}
       <button class="tb" id="setclose" aria-label="Close">${ic('x')}</button></div>
     <div class="prefs"><nav class="pnav" aria-label="Preferences sections">${PREF_SECS.map(([k, l], i) => (k === 'names' ? '<div class="pscope">App-wide</div>' : i === 0 ? '<div class="pscope">This folder</div>' : '') + `<button class="pnb ${prefSec() === k ? 'on' : ''}" data-psec="${k}">${l}</button>`).join('')}</nav><div class="pbody">
-    <div class="card" data-sec="beat"><h3>Beat finder</h3><p>Finds Groove, Intro and fills. Tunes itself from your Confirms.</p>
-      <p class="keep">Every 5 Confirms it tries better numbers and keeps only what scores better. Lessons and Undo: Tuning › Learning.</p></div>
+    <div class="card" data-sec="beat"><h3>Scan: beats</h3><p>Finds Groove, Intro and fills. Tunes itself from your Confirms.</p>
+      <p class="keep">Every 5 songs you set, Scan tries better numbers and keeps only what scores better. See and undo it in What Scan learned.</p></div>
     <div class="card" data-sec="grid"><h3>Grid</h3><p>Finds beats and tempo. The backbeat (snare on 2 and 4) decides 70 vs 140 BPM and swing.</p>
       <label>Warp markers${psel('settings.markerEvery', ['Drift only', 'Every 2 bars', 'Every bar', 'Every 8 bars'], ps.markerEvery || 'Every 2 bars')}</label><p>On the kick of the 1. Bars with no clear hit are skipped.</p>
       <label>Let the band drift up to<span>${num('settings.driftMs', ps.driftMs ?? 30, 5, 100)} ms</span></label><p>Past that, the bar's 1 gets a warp marker (for live drummers).</p>
@@ -198,7 +198,7 @@ $('#settings').addEventListener('click', async (e) => {
   if (b.dataset.psec) { S.prefSec = b.dataset.psec; localStorage.setItem('prefSec', S.prefSec); return showPrefSec(); }
   if (b.id === 'setclose') return COG.click();
   if (b.dataset.open) return openSong(b.dataset.open);
-  if (b.id === 'prerun') { if (!confirm(`Re-run ${S.pre.rerun} unconfirmed song(s) with these settings? Confirmed songs aren't touched; old warps go to History.`)) return;
+  if (b.id === 'prerun') { if (!confirm(`Re-run ${S.pre.rerun} unset song(s) with these settings? Set songs aren't touched; old warps go to History.`)) return;
     try { const r = await api('/api/preset/rerun', { name: S.pre.name, folder: curFolder() }); toast(`${r.rerun} song(s) re-running.`); refreshTray(); openPanel(S.pre.name); } catch (x) { toast(x.message); } }
 });
 COG.onclick = async () => { S.settingsOpen = !S.settingsOpen; if (S.settingsOpen) await openPanel(); $('#settings').style.display = S.settingsOpen ? 'flex' : 'none'; COG.classList.toggle('on', S.settingsOpen); };

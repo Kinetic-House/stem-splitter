@@ -754,7 +754,7 @@ def _learn_vocals() -> dict:
         if raw:
             s_raw.append((raw["f0"], raw["poly"], x["label"]))
     if len(s_raw) < 5:
-        return {"lane": "vocals", "kept": False, "n": len(s_raw), "why": "Finish at least 5 vocal parts on training songs first."}
+        return {"lane": "vocals", "kept": False, "n": len(s_raw), "why": "Finish at least 5 vocal parts on songs Scan learns from first."}
     L = learned().get("vocals") or {}
     cur = (float(L.get("hz", HZ)), float(L.get("poly", POLY)))
     acc = lambda hz, pl: sum(voice_kind([f], p, hz, pl) == t for f, p, t in s_raw) / len(s_raw)  # noqa: E731
@@ -781,7 +781,7 @@ def _learn_drums() -> dict:
             if sec and _k(sec["b0"]) in ok and _k(x["b0"]) in raw:
                 raw_rows.append((raw[_k(x["b0"])], x["name"]))
     if len(raw_rows) < 5:
-        return {"lane": "drums", "kept": False, "n": len(raw_rows), "why": "Finish at least 5 drum parts on training songs first."}
+        return {"lane": "drums", "kept": False, "n": len(raw_rows), "why": "Finish at least 5 drum parts on songs Scan learns from first."}
     acc = lambda ren: sum(ren.get(a, a) == t for a, t in raw_rows) / len(raw_rows)  # noqa: E731
     before = acc(old)
     ren = {}
@@ -817,7 +817,7 @@ def _learn_chords() -> dict:
             b, tr, t = _chroma(ton)
             data.append((b, tr, bm[0](t), truth))
     if sum(len(d[3]) for d in data) < 32:
-        return {"lane": "chords", "kept": False, "n": len(data), "why": "Finish more chord parts on training songs first."}
+        return {"lane": "chords", "kept": False, "n": len(data), "why": "Finish more chord parts on songs Scan learns from first."}
 
     def acc(P):
         r = n = 0
