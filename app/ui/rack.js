@@ -197,7 +197,7 @@ function rkStemMenu(tag, row) {
     <label class="rsr"><span>Play</span><select data-rs="play">${['Gate', 'Trigger'].map((w) => `<option ${st.play === w ? 'selected' : ''}>${w}</option>`).join('')}</select></label>
     <label class="rsc"><input type="checkbox" data-rs="prio" ${st.prio ? 'checked' : ''}><span>Priority stem</span></label>`;
   const b = row.getBoundingClientRect(); el.style.display = 'block'; el.classList.remove('in'); void el.offsetWidth; el.classList.add('in');
-  el.style.left = (b.right + 4) + 'px'; el.style.top = Math.max(8, Math.min(innerHeight - el.offsetHeight - 8, b.top)) + 'px';
+  const w = el.offsetWidth; el.style.left = (b.right + 4 + w <= innerWidth - 8 ? b.right + 4 : Math.max(8, b.left - w - 4)) + 'px'; el.style.top = Math.max(8, Math.min(innerHeight - el.offsetHeight - 8, b.top)) + 'px';
   const set = (t) => { const k = t.dataset.rs; if (!k) return; st[k] = k === 'prio' ? t.checked : k === 'vol' || k === 'hp' ? +t.value : t.value;
     const i = t.parentElement.querySelector('i'); if (i) i.textContent = k === 'vol' ? `${st.vol} dB` : hp(st.hp); };
   el.oninput = (ev) => set(ev.target); el.onchange = (ev) => { set(ev.target); rkSave(); };

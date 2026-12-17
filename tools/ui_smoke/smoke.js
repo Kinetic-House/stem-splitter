@@ -73,7 +73,8 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   const treeSet = await p.$eval('#rptop .rptr .st', (e) => +e.textContent.replace(/\D/g, '')), fin = await p.evaluate(() => statusCounts().finished);
   ok('C4 the folder tree\'s "N set" matches', treeSet === fin, { tree: treeSet, finished: fin });
   ok('C5 volume and metronome sit in the song bar, left of play', await p.evaluate(() => { const v = document.querySelector('#songbar #volbtn'), m = document.querySelector('#songbar #metbtn'), pl = document.querySelector('#songbar #playbtn'); return !!(v && m && pl) && v.getBoundingClientRect().left < pl.getBoundingClientRect().left; }));
-  ok('C6 the stem column is on the waveform\'s left edge', await p.evaluate(() => document.querySelector('#stemcol').getBoundingClientRect().left < document.querySelector('#cv').getBoundingClientRect().left));
+  ok('C6 the stem column is on the waveform\'s right edge', await p.evaluate(() => document.querySelector('#stemcol').getBoundingClientRect().left >= document.querySelector('#cv').getBoundingClientRect().right - 1));
+  ok('C6b mirrored: Home/Tests/Export + pads on the left, list + waveform on the right', await p.evaluate(() => document.querySelector('#rpanel').getBoundingClientRect().right <= document.querySelector('#lcol').getBoundingClientRect().left + 1));
   await shot('c-home');
   { const L = await p.evaluate(() => ({ heads: [...document.querySelectorAll('#tray .lgh')].map((h) => h.dataset.head), hd: [...document.querySelectorAll('#tray .lhead > span')].map((x) => x.textContent.trim()).filter(Boolean),
       song: (document.querySelector('#tray .lrow[data-rel] .c-song') || {}).textContent || '' }));
