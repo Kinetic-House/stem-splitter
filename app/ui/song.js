@@ -120,7 +120,7 @@ async function openSong(rel, keepView, force) {
   if (!force && S.dirty && S.song && rel !== S.song && S.info && !isLocked()) return leaveAsk(rel);
   stop(); if (S.pv) pvStop();  // a library preview never keeps playing under the opened song
   S.version = null; $('#histpop') && $('#histpop').remove();  // ADR 0089: an earlier version is only ever shown until the song is opened again
-  clearTimeout(S.tfT); S.tf = null; S.tfOrig = null; S.tfTrip = null; S.tfMeter = null; S.song = rel; S.keyOpen = false; S.keyShut = false; S.selRange = null; S.edit = {}; S.dispPts = null; S.clip = 'ful'; S.dirty = false; S.undo = []; S.redo = []; renderFiles(); renderTray();
+  clearTimeout(S.tfT); S.tf = null; S.tfOrig = null; S.tfTrip = null; S.tfMeter = null; S.song = rel; S.keyOpen = false; S.keyShut = false; S.selRange = null; S.edit = {}; S.wmulti = []; S.dispPts = null; S.clip = 'ful'; S.dirty = false; S.undo = []; S.redo = []; renderFiles(); renderTray();
   setLibSel(rel);  // audit 2026-12-13: the library selection follows the opened song, so L locks the song you see
   { const tr = $('#track'); if (tr.querySelector('#cv')) tr.classList.add('loading'); else tr.innerHTML = '<div class="empty">Loading the song…</div>'; }
   try {
@@ -635,11 +635,13 @@ function onWavePointer(e) {
   }
   if (S.warp) {
     const k = S.warp.findIndex((m) => Math.abs(beatToX(m[0], w) - x) < 7 && y < WARP_LANE);
-    if (k >= 0 && (e.metaKey || e.ctrlKey)) { e.preventDefault(); return removeMarker('w' + k); }
+    if (k >= 0 && (e.metaKey || e.ctrlKey)) { e.preventDefault(); wSelToggle(k); draw(); updateHdr(); return; }  // Andy 02:54 Dec 17 (Live): ⌘-click picks several markers (double-click or Delete removes)
+    if (k < 0 || !wSelSet().has(k)) S.wmulti = [];  // a plain click on anything else drops the multi-pick
     if (k >= 0 && S.warp[k][0] !== 0) return dragWarp(e, k);
     if (k < 0 && S.ghost && e.button === 0) { // grab the hover marker: it becomes a warp marker and drags (Live)
       const nb = Math.round(beatAt(S.ghost.t) * 1000) / 1000;
       if (!S.warp.some((m) => Math.abs(m[0] - nb) < 0.01)) { S.warp = S.warp.concat([[nb, S.ghost.t]]).sort((a, c) => a[0] - c[0]); S.edit.markers = true; S.dirty = true; }
+      if ((e.metaKey || e.ctrlKey) && !S.ghost.plus) wPinNeighbours(S.ghost.t);  // Andy 02:54 Dec 17 (Live): ⌘ also pins the hits either side, so only this hit moves
       S.ghost = null; S.madeAt = Date.now(); return dragWarp(e, S.warp.findIndex((m) => Math.abs(m[0] - nb) < 0.01));
     }
     if (k >= 0 && !e.shiftKey) { // Live: Groove moves over the still waveform (snapping to a hit); on release that hit becomes the Groove
@@ -694,7 +696,7 @@ function onWavePointer(e) {
 }
 // Live: a warp marker moves along the timeline and its audio comes with it (beat changes, time stays)
 function dragWarp(e, k) {
-  const cv = $('#cv'); S.sel = 'w' + k; e.preventDefault(); cv.setPointerCapture(e.pointerId);
+  const cv = $('#cv'); { const ws = wSelSet(); if (ws.size > 1 && ws.has(k)) S.wmulti = [...ws].filter((i) => i !== k).map((i) => S.warp[i][1]); } S.sel = 'w' + k;  // grabbing one of several picked keeps them all picked e.preventDefault(); cv.setPointerCapture(e.pointerId);
   const base = S.warp.map((m) => [m[0], m[1]]), lo = k > 0 ? base[k - 1][0] + 0.05 : -1e9, hi = k < base.length - 1 ? base[k + 1][0] - 0.05 : 1e9;
   if (e.shiftKey) { // Live: Shift-drag moves the waveform under the marker (its beat stays)
     const t0 = base[k][1], x0 = e.clientX, w = cv.getBoundingClientRect().width, spp = (secAt(S.p0 + S.span) - secAt(S.p0)) / w;
@@ -704,11 +706,36 @@ function dragWarp(e, k) {
     cv.addEventListener('pointermove', mv2); cv.addEventListener('pointerup', up2); draw(); return;
   }
   S.dragWarpK = k;
+  const grp = [...wSelSet()].filter((i) => base[i][0] !== 0);
+  if (grp.length > 1 && grp.includes(k)) { // several picked (⌘-click): they all move by the same amount, the Groove stays (Live)
+    const [dlo, dhi] = wGroupRange(base, grp), x0b = xToBeat(e.clientX);
+    const mv = (m) => { creepDrag(m, mv); let d = (m.altKey ? xToBeat(m.clientX) : snapGrid(xToBeat(m.clientX))) - (m.altKey ? x0b : snapGrid(x0b)); d = Math.max(dlo, Math.min(dhi, d));
+      const nw = base.map((q) => [q[0], q[1]]); for (const i of grp) nw[i][0] = Math.round((base[i][0] + d) * 1000) / 1000; S.warp = nw; S.edit.markers = true; S.dirty = true; draw(); updateHdr(); };
+    const up = () => { cv.removeEventListener('pointermove', mv); cv.removeEventListener('pointerup', up); S.dragWarpK = null; autoGrid(); };
+    cv.addEventListener('pointermove', mv); cv.addEventListener('pointerup', up); draw(); updateHdr(); return;
+  }
   const it0 = M().intro_time, isIntro = it0 != null && M().intro !== 'none' && Math.abs(base[k][1] - +it0) < 0.005;  // Andy 02:45 Dec 15: the Intro locks to a beat or & (half beat); ⌥ = fine, no snap
   const mv = (m) => { creepDrag(m, mv); const b = Math.max(lo, Math.min(hi, m.altKey ? xToBeat(m.clientX) : isIntro ? Math.round(xToBeat(m.clientX) * 2) / 2 : snapGrid(xToBeat(m.clientX)))); const nw = base.map((q) => [q[0], q[1]]); nw[k][0] = Math.round(b * 1000) / 1000; S.warp = nw; S.edit.markers = true; S.dirty = true; draw(); updateHdr(); };
   const up = () => { cv.removeEventListener('pointermove', mv); cv.removeEventListener('pointerup', up); S.dragWarpK = null; autoGrid(); };
   cv.addEventListener('pointermove', mv); cv.addEventListener('pointerup', up); draw(); updateHdr();
 }
+// ---------- several warp markers picked at once (Andy 02:54 Dec 17, Live: ⌘-click). S.wmulti holds the extra picks by
+// their audio time, so they stay right when markers are added or removed; S.sel is still the main pick.
+function wSelSet() { const out = new Set(); if (!S.warp || !S.sel || !S.sel.startsWith('w')) return out; const k0 = +S.sel.slice(1); if (S.warp[k0]) out.add(k0);
+  for (const t of S.wmulti || []) { const i = S.warp.findIndex((m) => Math.abs(m[1] - t) < 0.0005); if (i >= 0) out.add(i); } return out; }
+function wSelToggle(k) { const cur = wSelSet(), t = S.warp[k][1];
+  if (!cur.size) { S.sel = 'w' + k; S.wmulti = []; return; }
+  if (cur.has(k)) { const rest = [...cur].filter((i) => i !== k); S.wmulti = rest.slice(1).map((i) => S.warp[i][1]); S.sel = rest.length ? 'w' + rest[0] : 'cursor'; return; }
+  S.wmulti = (S.wmulti || []).concat([t]); }
+// how far a group can move (in beats) before it touches a marker that isn't moving
+function wGroupRange(base, grp) { const G = new Set(grp); let lo = -1e9, hi = 1e9;
+  for (const i of grp) { let j = i - 1; while (j >= 0 && G.has(j)) j--; if (j >= 0) lo = Math.max(lo, base[j][0] + 0.05 - base[i][0]);
+    j = i + 1; while (j < base.length && G.has(j)) j++; if (j < base.length) hi = Math.min(hi, base[j][0] - 0.05 - base[i][0]); }
+  return [lo, hi]; }
+// Live: ⌘ while grabbing a grey hit marker also makes markers on the hits just before and after it, where they sit now
+function wPinNeighbours(t) { const hits = (S.info.beats || []).slice().sort((a, b) => a - b), i = hits.findIndex((h) => Math.abs(h - t) < 0.0005); if (i < 0) return;
+  const add = [hits[i - 1], hits[i + 1]].filter((h) => h != null).map((h) => [Math.round(beatAt(h) * 1000) / 1000, h]).filter(([b, h]) => !S.warp.some((m) => Math.abs(m[0] - b) < 0.01 || Math.abs(m[1] - h) < 0.002));
+  if (add.length) { S.warp = S.warp.concat(add).sort((a, c) => a[0] - c[0]); S.edit.markers = true; S.dirty = true; } }
 // grid: adaptive to the zoom unless fixed; Cmd+1 narrower, Cmd+2 wider, Cmd+4 snap on/off
 // Live 12: Adaptive Grid Widest..Narrowest (default Narrow), Fixed Grid 8 Bars..1/32, Triplet Cmd+3; the grid in use shows top right
 const GRIDS = [32, 16, 8, 4, 2, 1, 0.5, 0.25, 0.125];
@@ -860,6 +887,8 @@ function arrowKey(e) {
   if (S.sel === 'part' && horiz && S.selPart != null) return nudgePart(S.selPart, dir * ((PART_NUDGE_SHIFT_BAR ? !e.shiftKey : e.shiftKey) ? 1 : barLen()));
   if (S.sel.startsWith('w') && horiz && S.warp[+S.sel.slice(1)] && S.warp[+S.sel.slice(1)][0] === 0) { // Andy 03:21: nudge the Groove: ← → by the grid, ⌥ ← → by 10 ms
     const t0 = S.warp[+S.sel.slice(1)][1], t = e.altKey ? Math.round((t0 + dir * 0.01) * 1000) / 1000 : secAt(snapGrid(dir * g)); if (t > 0 && t < S.full.dur) move111(t); return true; }
+  if (S.sel.startsWith('w') && horiz && wSelSet().size > 1) { const grp = [...wSelSet()].filter((i) => S.warp[i][0] !== 0), [lo, hi] = wGroupRange(S.warp, grp), d = dir * g; if (!grp.length || d < lo || d > hi) return true;
+    S.warp = S.warp.map((m, i) => (grp.includes(i) ? [Math.round((m[0] + d) * 1000) / 1000, m[1]] : m)); S.edit.markers = true; S.dirty = true; draw(); updateHdr(); return true; }
   if (S.sel.startsWith('w') && horiz) { const k = +S.sel.slice(1), w = S.warp; if (w[k][0] === 0) return false;
     const nb = w[k][0] + dir * g; if ((k > 0 && nb <= w[k - 1][0]) || (k < w.length - 1 && nb >= w[k + 1][0])) return true;
     S.warp = w.map((m, i) => (i === k ? [nb, m[1]] : m)); S.edit.markers = true; S.dirty = true; draw(); updateHdr(); return true; }
@@ -1033,7 +1062,7 @@ function introOff() { return false;  // Andy 07:36 Dec 16: the Intro no longer p
 async function introFix() { if (!introOff()) return; if (isLocked()) return toast(VER_MSG, 3000);
   undoBegin(); S.edit.fit_intro = true; const ok = await saveSong(false, true); delete S.edit.fit_intro; undoEnd(); if (!ok) toast('The grid could not be fitted to your Intro.', 4000); }
 function draw() {
-  const cv = $('#cv'); if (!cv || !S.full) return; warpFollow(); clampView(); renderPads(); renderBands(cv.clientWidth);  // first: a band that grows changes the canvas height
+  const cv = $('#cv'); if (!cv || !S.full) return; warpFollow(); if (typeof wpPrewarm === 'function' && !S.playing) wpPrewarm(); clampView(); renderPads(); renderBands(cv.clientWidth);  // first: a band that grows changes the canvas height
   barCounter();
   const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
   if (cv.width !== W * dpr || cv.height !== H * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
@@ -1113,7 +1142,7 @@ function draw() {
       if (Math.abs(r - 1) > 0.004) { const a = beatToX(w[k][0], W), b = beatToX(w[k + 1][0], W); g.fillStyle = r < 1 ? 'rgba(80,140,255,.10)' : 'rgba(255,150,60,.10)'; g.fillRect(a, H - 14, b - a, 14); if (b - a > 50) { g.fillStyle = r < 1 ? '#2f86ff' : '#ffb27a'; g.font = `10px ${FONT}`; g.fillText((r > 1 ? '+' : '') + ((r - 1) * 100).toFixed(1) + '%', (a + b) / 2 - 16, H - 4); } }
     }
     // Live's look: orange tabs on their own strip, a line down through the wave when selected
-    w.forEach((mk, k) => { const x = beatToX(mk[0], W); if (x < -8 || x > W + 8) return; const on = S.sel === 'w' + k, dr = S.dragWarpK === k;
+    const wsl = wSelSet(); w.forEach((mk, k) => { const x = beatToX(mk[0], W); if (x < -8 || x > W + 8) return; const on = wsl.has(k), dr = S.dragWarpK === k;
       if (!on && !dr) return;  // Andy 06:45 Dec 15: a marker's line shows only while it's picked or being set
       g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(Math.round(x), WARP_LANE, 1, H - WARP_LANE); });
   }
@@ -1129,14 +1158,14 @@ function draw() {
       if (!(S.warp || []).some((m, k) => markLabel(k) && Math.abs(beatToX(m[0], W) - x) < 8)) { g.beginPath(); g.moveTo(x - 5, 0); g.lineTo(x + 6, 0); g.lineTo(x + .5, 7); g.closePath(); g.fill(); } }  // no point under a flag (Andy 07:26 Dec 16)  // a point at the top, like Live's play-from marker (Andy 06:54)
     // the bar.beat tag on the line is gone: one counter, in the toolbar (Andy 22:36 Dec 16)
     const farOut = viewFar(W);  // Andy 07:02: zoomed out that far, plain warp tabs hide (Groove / Intro flags stay)
-    (S.warp || []).forEach((mk, k) => { const dr = S.drag111 && S.sel === 'w' + k; if (farOut && !markLabel(k) && S.sel !== 'w' + k) return; const x = dr ? beatToX(beatAt(S.drag111.t), W) : beatToX(mk[0], W); if (x < -8 || x > W + 8) return; const on = S.sel === 'w' + k;
+    const wsl2 = wSelSet(); (S.warp || []).forEach((mk, k) => { const dr = S.drag111 && S.sel === 'w' + k; if (farOut && !markLabel(k) && !wsl2.has(k)) return; const x = dr ? beatToX(beatAt(S.drag111.t), W) : beatToX(mk[0], W); if (x < -8 || x > W + 8) return; const on = wsl2.has(k);
       if (dr) { g.fillStyle = '#111'; g.fillRect(Math.round(x), WARP_LANE, 1, H - WARP_LANE); } // ADR 0082 item 2: Groove flag itself moves while dragged
       const hv = S.hoverWarp === k || S.dragWarpK === k, lab = markLabel(k) === 'section' ? null : markLabel(k);  /* Andy 06:41: the Next part flag is hidden (a plain warp tab; the grid still pins to that part) */ g.fillStyle = LABC[lab] || (hv ? '#ffc27a' : '#f5a142'); g.strokeStyle = on || hv ? (markLabel(k) === 'drop' && !hv ? '#ffffff' : '#fff') : '#1a1a1a'; g.lineWidth = on || hv ? 1.5 : 1;
       g.beginPath();
       if (lab) { const X = Math.round(x); g.fillStyle = on || hv ? '#ffffff' : (LABC[lab] || '#111'); g.fillRect(X, 0, 1, WARP_LANE); g.moveTo(X + 1, 1); g.lineTo(X + 12, 5.5); g.lineTo(X + 1, 10); g.closePath(); }  // Andy 07:26 Dec 16: crisp 1 px pole (no outline), pennant only gets the edge // Andy 22:11: Groove / Intro / Pickup = a pennant on a pole, colour only (black, white, grey); name on hover
       else { const X = Math.round(x) + .5; g.moveTo(X - 6, 1); g.lineTo(X + 6, 1); g.lineTo(X + 6, 11); g.lineTo(X, 17); g.lineTo(X - 6, 11); g.closePath(); }  // Andy 22:16: Live's tab with a point at the bottom on its grid line
       if (lab === 'drop' && !(on || hv)) g.strokeStyle = '#c8c8c8';  // a light edge so the black pennant reads on the dark strip
-      if (lab) { g.fillStyle = LABC[lab] || '#111'; g.lineWidth = 1; g.fill(); g.stroke(); }  // picked keeps its own colour (Groove stays black, unlike the white Intro); white edge + pole show it's picked else { g.fill(); g.stroke(); } g.lineWidth = 1;
+      if (lab) { g.fillStyle = LABC[lab] || '#111'; g.lineWidth = 1; g.fill(); g.stroke(); }  /* picked keeps its own colour (Groove stays black, unlike the white Intro); white edge + pole show it's picked */ else { g.fill(); g.stroke(); } g.lineWidth = 1;  // Dec 17: the else had slipped into the comment, so plain orange warp tabs weren't drawn
       
       if (noteHint(warpNoteKey(k))) { g.fillStyle = '#ffffff'; g.strokeStyle = '#111'; g.beginPath(); g.arc(x + 6, 3, 2.5, 0, 7); g.fill(); g.stroke(); } });  // Andy 08:36: a noted marker gets a dot; hover shows the note
     // labels are shown by tab colour only (Andy 2026-12-11): The One black, Intro white, Pickup grey; the name shows on hover

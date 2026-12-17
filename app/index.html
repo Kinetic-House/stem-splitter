@@ -12,7 +12,7 @@
   <h1 id="title">Stem app</h1>
   <span id="hdrinfo" style="color:var(--text-quiet)"></span>
   <!-- transport (Live 12 order: metronome, Play, Stop, Loop) lives in the waveform header; it is moved there when a song opens -->
-  <div id="trhold" style="display:none"><span class="transport" id="trA" style="position:relative"><button class="tp" id="clickbtn" aria-pressed="false" aria-label="Metronome" title="Metronome (K)"><svg width="18" height="10" viewBox="0 0 18 10" aria-hidden="true"><circle cx="4.5" cy="5" r="3.5" fill="currentColor"/><circle cx="13.5" cy="5" r="3" fill="none" stroke="currentColor" stroke-width="1.3"/></svg></button><button class="tp" id="clickmenu" style="width:16px" aria-label="Metronome settings" aria-expanded="false" title="Metronome volume"><svg width="9" height="7" viewBox="0 0 8 6" aria-hidden="true"><path d="M0 0h8L4 5z" fill="currentColor"/></svg></button><div id="clickpop"><label>Metronome volume<input type="range" id="clickvol" min="0" max="100" value="60" aria-label="Metronome volume"></label></div></span>
+  <div id="trhold" style="display:none"><span class="transport" id="trA" style="position:relative"><button class="tp" id="warpplaybtn" aria-pressed="true" aria-label="Warp playback" title="Warp: play at one steady tempo, stretched between warp markers (like Live). Off = the original recording">Warp</button><button class="tp" id="clickbtn" aria-pressed="false" aria-label="Metronome" title="Metronome (K)"><svg width="18" height="10" viewBox="0 0 18 10" aria-hidden="true"><circle cx="4.5" cy="5" r="3.5" fill="currentColor"/><circle cx="13.5" cy="5" r="3" fill="none" stroke="currentColor" stroke-width="1.3"/></svg></button><button class="tp" id="clickmenu" style="width:16px" aria-label="Metronome settings" aria-expanded="false" title="Metronome volume"><svg width="9" height="7" viewBox="0 0 8 6" aria-hidden="true"><path d="M0 0h8L4 5z" fill="currentColor"/></svg></button><div id="clickpop"><label>Metronome volume<input type="range" id="clickvol" min="0" max="100" value="60" aria-label="Metronome volume"></label></div></span>
   <span class="transport" id="trB"><button class="tp" id="playbtn" title="Play (Space)" aria-label="Play"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5v11l9.5-5.5z" fill="currentColor"/></svg></button><button class="tp" id="stopbtn" title="Stop (Space)" aria-label="Stop"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="2.5" y="2.5" width="9" height="9" fill="currentColor"/></svg></button></span></div>
   <div style="flex:1 1 20px"></div>
 </header>
@@ -47,6 +47,7 @@
 <script src="ui/tray.js"></script>
 <script src="ui/panels.js"></script>
 <script src="ui/song.js"></script>
+<script src="ui/warp.js"></script>
 <script src="ui/playback.js"></script>
 <script src="ui/edit.js"></script>
 <script src="ui/push.js"></script>

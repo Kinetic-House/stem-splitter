@@ -244,8 +244,9 @@ addEventListener('keydown', (e) => {
   else if ((e.key === 'Delete' || e.key === 'Backspace') && S.sel === 'rg' && S.selRegion) { const g = [...((S.bandItems || {}).loops || []), ...((S.bandItems || {}).fills || [])].find((x) => x.id === S.selRegion); partUndo(); setRegion(S.selRegion, null); S.selRegion = null; S.selRange = null; S.sel = 'cursor'; unloopPlay(); draw(); updateHdr(); toast(`Removed ${g ? g.label : 'it'}`, 1200); }
   else if ((e.key === 'Delete' || e.key === 'Backspace') && (S.sel === 'fill' || S.sel === 'intro')) removeMarker(S.sel);
   else if ((e.key === 'Delete' || e.key === 'Backspace') && S.sel.startsWith('w')) {
-    const k = +S.sel.slice(1); if (S.warp.length <= 2 || S.warp[k][0] === 0) return toast('Groove marker and the last two markers stay.');
-    S.warp = S.warp.filter((_, i) => i !== k); S.edit.markers = true; S.dirty = true; S.sel = 'drop'; draw();
+    const gone = new Set([...wSelSet()].filter((i) => S.warp[i][0] !== 0)), keep = S.warp.length - gone.size;  // all the ⌘-picked markers go (Live)
+    if (!gone.size || keep < 2) return toast('Groove marker and the last two markers stay.');
+    S.warp = S.warp.filter((_, i) => !gone.has(i)); S.wmulti = []; S.edit.markers = true; S.dirty = true; S.sel = 'drop'; draw(); if (gone.size > 1) toast(`Removed ${gone.size} warp markers`, 1400);
   } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && isSet()) setSong();
 });
 addEventListener('beforeunload', (e) => { if (S.dirty) { e.preventDefault(); e.returnValue = ''; } });
