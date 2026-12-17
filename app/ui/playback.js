@@ -30,7 +30,7 @@ function play(tag, at, loopSecs, pre) {  // pre: seconds of silence first (a cou
     S.playWait = tok; Promise.all([w.p, ...mw.map((x) => x.p)]).then(() => { if (S.playWait === tok && playTok === tok) { S.playWait = null; play(tag, at, loopSecs, pre); } }); return; }
   const tl = w && w.tl && w.ab ? w.tl : null;
   // u = seconds of what's playing: the warped copy's own time, or the original's when it plays as it is
-  S.pm = tl ? { u: tl.u, beat: tl.beat, ub: tl.uOfBeat, sig: w.sig } : { u: (x) => x, beat: (u) => beatAt(u), ub: (b) => secAt(b), sig: pts ? w.sig : null };
+  S.pm = tl ? { u: tl.u, beat: tl.beat, ub: tl.uOfBeat, sig: wpSig(pts) } : { u: (x) => x, beat: (u) => beatAt(u), ub: (b) => secAt(b), sig: pts ? wpSig(pts) : null };  // sig: the warp map it was made for
   const u0 = S.pm.u(t0), LU = L ? [S.pm.u(L[0]), S.pm.u(L[1])] : null;
   actx.resume(); src = actx.createBufferSource(); src.buffer = tl ? w.ab : a.ab; src.connect(outNode());
   if (LU) { src.loop = true; src.loopStart = LU[0]; src.loopEnd = LU[1]; }

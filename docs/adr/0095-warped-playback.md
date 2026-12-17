@@ -22,3 +22,14 @@ represent each other, if a song is warped speed or slow the playback")
 - The drum take's count-in never waits for a copy: if one isn't ready yet, that take plays the original.
 
 Not changed: the library list preview (plays the original), exports, the .asd files.
+
+## Added 2026-12-17 (Andy picked 1-3 from the Live 12 manual comparison, section 9.2)
+
+1. **⌘-click picks several warp markers** (Live). Dragging one of them, or the arrow keys, moves them all by the same
+   amount; the Groove stays put. Delete removes them all. ⌘-click no longer deletes a marker (double-click or Delete does).
+2. **The drum stem warps like Live's Beats mode** (Preserve: Transients, Loop Forward): the audio is cut at each hit and
+   every hit plays untouched where the grid puts it. Sped up = cut short with a 4 ms fade; slowed = the piece's second
+   half repeats, crossfaded, until the next hit. Full song, tonal and vocal stems keep the smooth stretch.
+3. **⌘ while grabbing a grey hit marker** also pins the hits just before and after it, so only that hit moves (Live).
+
+Also fixed: plain orange warp tabs weren't drawn since bbc291d (an `else` had slipped into a comment).
