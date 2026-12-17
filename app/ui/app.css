@@ -1058,3 +1058,7 @@ body.rkdrag .rkpad.miss,body.rkdrag .rkpad.off{border:1px dashed var(--line-gues
 #rptop #xbatch.empty{border:1px solid transparent;background:var(--grey-850)}
 #rptop #xbatch.empty.ready{border:1px dashed var(--line-guess)}
 #rptop #xbatch.over{border:1px solid var(--needs)}
+/* Q4 (Andy 2026-12-17): panels join on one thin line, square corners, no outer margin, like Live's main window (replaces the floating panels) */
+:root{--panel-gap:1px}
+#frame{padding:0}
+#topbar,#lib,#track,#rphd,#rptop,#rphd+#rptop,#rpbot{border-radius:0}
