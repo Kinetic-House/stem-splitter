@@ -31,7 +31,7 @@ function batchLoad() { api('/api/export-batch', {}).then((r) => { const srv = (r
   if (JSON.stringify(srv) !== JSON.stringify(S.batch)) { S.batch = srv; localStorage.setItem('stemapp.batch', JSON.stringify(srv)); S.namesKey = null; shellRender(true); } }).catch(() => {}); }
 const isFinished = (rel) => songStatus(rel).finished;  // rules: status.js
 const shortName = (rel) => String(rel || '').split('/').pop().replace(/\.(flac|wav)$/i, '').replace(/ \(ful\)$/, '').replace(/ - [A-G][#b]?m?$/, '').replace(/ - /, ' – ');
-const ICON = {  // Lucide (icons.js), Andy 2026-12-17
+const ICON = {  // icons.js (Live style, Andy 2026-12-17)
   vol: ic('vol', 16), mute: ic('mute', 16), met: ic('met', 16), play: ic('play', 14), stop: ic('stop', 14),
   bulb: ic('bulb', 16), fold: ic('fold', 16), exp: ic('exp', 16), eye: ic('eye', 16),
 };
