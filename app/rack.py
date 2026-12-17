@@ -87,10 +87,9 @@ def export_settings() -> dict:
 # ---------- a song's parts and what each pad holds ----------
 def song_parts(mark: dict, beat_at=None) -> list:
     """[(label, name, beat from The One)] in song order: parts as partLabels() names them, then fills."""
-    out, n = [], {}
-    for p in sorted([p for p in (mark.get("parts") or []) if isinstance(p, dict) and p.get("name")], key=lambda p: p["b"]):
-        nm = p["name"]; n[nm] = n.get(nm, 0) + 1
-        out.append((nm if nm == "Intro" else f"{nm} {n[nm]}", nm, float(p["b"])))
+    import parttypes
+    ps = sorted([p for p in (mark.get("parts") or []) if isinstance(p, dict) and p.get("name")], key=lambda p: p["b"])
+    out = [(lab, p["name"], float(p["b"])) for p, lab in zip(ps, parttypes.labels([p["name"] for p in ps]))]  # Outro unnumbered too
     fills = sorted([f for f in (mark.get("fills") or []) if isinstance(f, dict) and not f.get("removed") and f.get("t")], key=lambda f: f["t"][0])
     for i, f in enumerate(fills):
         b = beat_at(float(f["t"][0])) if beat_at else None
