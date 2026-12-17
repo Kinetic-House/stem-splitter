@@ -161,6 +161,20 @@ function tfMenu(b) { const m = $('#ctx'), cur = tfCur(), base = tfBase(), l = tf
   const r = b.getBoundingClientRect(); m.style.left = r.left + 'px'; m.style.top = r.bottom + 4 + 'px'; m.style.display = 'block';
   m.onclick = (e) => { if (e.target.closest('[data-tflive]')) { m.style.display = 'none'; m.onclick = null; return tfPick({ ...cur, live: !cur.live }); }
     const t = e.target.closest('[data-tf]'); if (!t) return; m.style.display = 'none'; m.onclick = null; const [mu, f] = t.dataset.tf.split('|'); tfPick({ mult: +mu, feel: f, live: cur.live }); }; }
+function tfBpm(o) { return tfRaw() / (S.edit.half ? 0.5 : S.edit.double ? 2 : 1) * o.mult; }
+/* Andy 05:11 Dec 17: tempo and feel are two boxes, each opening a short plain list like Live's key menu (the grid menu above is kept for the Push/More path) */
+function tfList2(b, items) { let m = $('#lvlist'); if (m && m.dataset.for === b.id) return m.remove();  // a second click on the box closes it, as in Live
+  if (m) m.remove(); m = document.createElement('div'); m.id = 'lvlist'; m.dataset.for = b.id; m.setAttribute('role', 'listbox');
+  m.innerHTML = items.map((x, i) => `<button data-i="${i}" role="option" aria-selected="${!!x.on}" class="${x.on ? 'on' : ''}">${esc(x.t)}</button>`).join('');
+  const r = b.getBoundingClientRect(); Object.assign(m.style, { left: r.left + 'px', top: r.bottom + 'px', minWidth: r.width + 'px' }); document.body.append(m);
+  m.onclick = (e) => { const t = e.target.closest('[data-i]'); if (!t) return; m.remove(); items[+t.dataset.i].go(); }; }
+addEventListener('pointerdown', (e) => { const m = $('#lvlist'); if (m && !e.target.closest('#lvlist') && !e.target.closest('#' + m.dataset.for)) m.remove(); });
+addEventListener('keydown', (e) => { const m = $('#lvlist'); if (e.key === 'Escape' && m) { m.remove(); e.stopImmediatePropagation(); } }, true);
+function tfMenuTempo(b) { const cur = tfCur(), base = tfBase();
+  tfList2(b, [0.5, 1, 2].map((x) => x * base.mult).map((mu) => ({ t: tfBpm({ mult: mu }).toFixed(2), on: mu === cur.mult, go: () => tfPick({ ...cur, mult: mu }) }))); }
+function tfMenuFeel(b) { const cur = tfCur();
+  tfList2(b, TF_FEELS.map((f) => ({ t: FEELS[f] || f, on: f === cur.feel, go: () => tfPick({ ...cur, feel: f }) }))
+    .concat([{ t: (cur.live ? '✓ ' : '') + 'Live tempo', on: false, go: () => tfPick({ ...cur, live: !cur.live }) }])); }
 let tfTaps = [];
 function tfTap() { if (!S.info) return; const t = performance.now(); if (tfTaps.length && t - tfTaps[tfTaps.length - 1] > 2000) tfTaps = []; tfTaps = tfTaps.slice(-8).concat([t]);  /* a 2 s gap starts over, so slow half-time taps count */ if (tfTaps.length < 4) return toast(`Tap ${tfTaps.length}…`, 800);
   const bpm = 60000 / ((tfTaps[tfTaps.length - 1] - tfTaps[0]) / (tfTaps.length - 1)), b = tfBase(), raw = tfRaw() / b.mult;

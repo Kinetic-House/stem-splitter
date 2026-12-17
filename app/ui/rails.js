@@ -408,7 +408,7 @@ function rlPauseEnd(go) { const el = $('#rlpause'); if (el) el.style.display = '
 // ---------- focus mode ----------
 function rlFocus(q) { document.querySelectorAll('#songbar .rlon, #songbar .rlup').forEach((x) => x.classList.remove('rlon', 'rlup'));
   const on = (sel) => { const x = $(sel); if (!x) return; x.classList.add('rlon'); for (let p = x.parentElement; p && p.id !== 'sbmid'; p = p.parentElement) p.classList.add('rlup'); };
-  if (q && q.k === 'count') ['#tfbtn', '#tfprev', '#tfnext', '#tftap', '#tempotxt'].forEach(on); if (q && q.k === 'key') on('#keybtn'); }
+  if (q && q.k === 'count') ['#tfbtn', '#feelbox', '#tfprev', '#tfnext', '#tftap', '#tempotxt'].forEach(on); if (q && q.k === 'key') on('#keybtn'); }
 // UX audit Dec 15: leaving Learn (another left icon, Esc, folding the panel) stops its loop too; only the Parts
 // play-through was stopped, so a question's 2-bar loop kept playing under Folders and Export.
 function rlBody() { const on = railsOn(), was = RL.wasOn; RL.wasOn = on; document.body.classList.toggle('rails', on); if (on !== !!was && typeof applySizes === 'function') { applySizes(); if (typeof draw === 'function' && S.full) requestAnimationFrame(() => draw()); } if (!on) rlHint(null); if (!on && RL.play) rlEndPlay(true); else if (!on && was && S.playing) stop(); }
