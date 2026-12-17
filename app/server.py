@@ -413,6 +413,14 @@ class H(BaseHTTPRequestHandler):
                 self._json({"ok": True, "types": E.OPENINGS})
             elif u.path == "/api/song/feel-guess":  # Andy 17:57 Dec 16: the feel heard again from a moved Groove (nothing saved)
                 self._json(E.feel_from_groove(body["rel"], body.get("drop")))
+            elif u.path == "/api/song/time":  # Andy 20:28 Dec 17: beats in a bar, a tag only (the grid stays 4/4)
+                import grooves as G
+                t_ = body.get("time") or None
+                if t_ is not None and t_ not in G.TIMES:
+                    raise ValueError("time is 4/4, 3/4, 6/8 or 12/8")
+                s_ = E.rel_to_path(body["rel"])
+                E.save_mark(s_, time=t_)
+                self._json({"ok": True, "time": G.time_sig(E.mark_of(s_))})
             elif u.path == "/api/song/feel":  # ADR 0082 item 15: Andy picks the feel; the grid is redone on Confirm
                 s_ = E.rel_to_path(body["rel"]); f_ = body.get("feel") or None
                 f_ = "slow128" if f_ == "in3" else f_  # Andy 02:13 Dec 15: In 3 = Triplet

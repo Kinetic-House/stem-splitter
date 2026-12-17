@@ -966,6 +966,7 @@ body.shell #songbar .nm{max-width:100%;line-height:20px}
 #lvlist{position:fixed;z-index:60;background:var(--grey-950);border:1px solid var(--gap);padding:2px 0;box-shadow:var(--shadow-pop)}
 #lvlist button{display:block;width:100%;text-align:left;background:none;border:0;color:var(--grey-200);font:400 var(--fs-body)/18px var(--font);padding:1px var(--sp-2) 1px var(--sp-2);cursor:pointer;white-space:nowrap}
 #lvlist button:hover{background:var(--grey-700);color:var(--grey-0)}#lvlist button.on{background:var(--picked);color:var(--picked-ink)}
+#lvlist .lvsep{height:1px;margin:2px 0;background:var(--gap)}
 /* Andy 05:33 Dec 17: the bar count keeps one width, so changing numbers never shift the controls (blank when stopped, space kept) */
 #songbar #sbmid #barctr{display:inline-block;flex:0 0 auto;width:84px;min-width:84px;padding:0;text-align:center;font:400 var(--fs-body)/20px var(--font);font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #songbar #sbmid #barctr:empty{display:inline-block;visibility:hidden}

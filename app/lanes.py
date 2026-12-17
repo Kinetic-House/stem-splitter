@@ -1,7 +1,7 @@
 """The Lane for the drum and vocal stems (Andy 21:04-21:20 UTC Dec 16): one block per song part.
 
-Drums: a groove name from the library's list plus a letter, so the same beat coming back shows the same letter
-("Backbeat A", "Backbeat B"). Vocals: Male / Female / Group. A part where the stem is silent gets no block. Both are
+Drums: a rhythm name (grooves.py) plus a letter, so the same beat coming back shows the same letter
+("Rock A", "Rock B"); Scan ranks every name for each block (closest first, for the right-click menu). Vocals: Male / Female / Group. A part where the stem is silent gets no block. Both are
 guesses (shown faint) until Andy fixes them: drums by picking a name, vocals by right-click cycling. His picks are
 kept in the song's marks ("drum_fix", "vocal_fix", by the part's beat) and win from then on.
 """
@@ -13,12 +13,12 @@ from pathlib import Path
 import numpy as np
 
 import engine as E
+import grooves as G
 import starts
 
-GROOVES = ["Backbeat", "Funk", "Disco", "Four on the floor", "Half-time", "Shuffle", "Motown", "Boom bap",
-           "Breakbeat", "One drop", "Bossa", "Afrobeat", "Two-step"]  # the library list's names (Andy 20:34)
+GROOVES = G.NAMES  # the rhythm names (grooves.py, Andy 20:04-20:11 UTC Dec 17)
 VOCALS = ["Male", "Female", "Group"]
-VERSION = 2  # 2: vocal blocks keep their pitch + poly (for Learn)
+VERSION = 3  # 2: vocal blocks keep their pitch + poly (for Learn); 3: drum blocks rank the Dec 17 rhythm names, keep hits
 _CACHE: dict = {}
 FIX_KEY = {"ton": "chord_fix", "drm": "drum_fix", "vox": "vocal_fix"}
 STEM_OF = {"chords": "ton", "drums": "drm", "vocals": "vox"}
@@ -124,7 +124,10 @@ def _save(rel: str, stem: str, kind: str, value, draft: bool):
 
 def fixes(m: dict, stem: str, drafts: bool = True) -> dict:
     """His picks for a stem's Lane by block start (draft picks on top). A draft "" = back to the app's guess."""
-    return Answers(m, stem).get("fix", drafts)
+    f = Answers(m, stem).get("fix", drafts)
+    if stem == "drm":  # old groove names read as the new ones (rhythm names, PR 221)
+        f = {k: G.new_name(v) for k, v in f.items()}
+    return f
 
 
 def ok_sections(m: dict, stem: str, drafts: bool = True) -> set:
@@ -156,7 +159,10 @@ def commit(rel: str, stem: str) -> dict:
 # A block runs to the next start; the last entry is a blank that marks where the last block ends. Moving a song
 # part never moves these (Andy 07:21). With no list, the stem shows Scan's blocks plus his renames as before.
 def cuts_of(m: dict, stem: str, drafts: bool = True):
-    return Answers(m, stem).get("cuts", drafts)
+    c = Answers(m, stem).get("cuts", drafts)
+    if stem == "drm" and c:  # old groove names read as the new ones (rhythm names, PR 221)
+        c = [{**x, "n": G.new_name(x.get("n"))} for x in c]
+    return c
 
 
 def _clean_cuts(stem: str, cuts) -> list | None:
@@ -166,6 +172,8 @@ def _clean_cuts(stem: str, cuts) -> list | None:
     for c in sorted(cuts, key=lambda c: float(c["b"])):
         b = round(float(c["b"]), 4)
         n = str(c.get("n") or "").strip()
+        if stem == "drm":
+            n = G.new_name(n)
         if stem == "drm" and n and n not in GROOVES:
             raise ValueError(f"unknown groove: {n}")
         if stem == "vox" and n and n not in VOCALS:
@@ -293,43 +301,21 @@ def _cached(rel: str, kind: str, fn):
 def _grid16(hits, s0, s1, bar_s, start):
     """Share of bars with a hit on each 16th step (16 steps), counted from `start` on bars of bar_s seconds."""
     nb = max(1, int(round((s1 - s0) / bar_s)))
-    G = np.zeros(16)
+    grid = np.zeros(16)
     for t in hits:
         if s0 - 0.03 <= t < s1:
             ph = ((t - start) / bar_s) % 1.0
-            G[int(round(ph * 16)) % 16] += 1
-    return np.clip(G / nb, 0, 1)
+            grid[int(round(ph * 16)) % 16] += 1
+    return np.clip(grid / nb, 0, 1)
+
+
+def groove_rank(K, S, H, bpm: float, swung: bool, mine: list | None = None) -> list:
+    """Every rhythm name for one part's 16-step kick / snare / hat pattern, closest first (grooves.rank)."""
+    return [n for n, _ in G.rank(np.r_[K, S, H], bpm, swung, mine)]
 
 
 def groove_name(K, S, H, bpm: float, swung: bool) -> str:
-    """A name from the library list for one part's 16-step kick / snare / hat pattern (rules; Andy fixes misses)."""
-    q, eighths_off = [0, 4, 8, 12], [2, 6, 10, 14]
-    four = min(K[q]) >= 0.6
-    back = (S[4] + S[12]) / 2 >= 0.5
-    half = S[8] >= 0.5 and (S[4] + S[12]) / 2 < 0.35
-    all4 = min(S[q]) >= 0.5
-    sync_k = sum(K[i] >= 0.4 for i in range(16) if i not in q)
-    ghost = sum(S[i] >= 0.3 for i in range(16) if i not in (4, 12))
-    off_hat = np.mean(H[eighths_off]) >= 0.5 and np.mean(H[q]) < 0.4
-    if half:
-        return "One drop" if K[8] >= 0.5 and K[0] < 0.3 else "Half-time"
-    if four and off_hat:
-        return "Disco"
-    if four:
-        return "Four on the floor"
-    if all4:
-        return "Motown"
-    if swung and back:
-        return "Shuffle"
-    if back and (sync_k >= 3 or ghost >= 3):
-        if bpm and bpm < 100:
-            return "Boom bap" if ghost < 3 else "Funk"
-        return "Funk" if ghost >= 3 else "Breakbeat"
-    if back:
-        return "Backbeat"
-    if sync_k >= 3 and S[4] + S[12] < 0.5:
-        return "Afrobeat" if bpm and bpm >= 100 else "Bossa"
-    return "Backbeat" if S.sum() >= 1 else "Two-step"
+    return groove_rank(K, S, H, bpm, swung)[0]
 
 
 def _drums(s: Path, drm: Path, parts):
@@ -353,8 +339,13 @@ def _drums(s: Path, drm: Path, parts):
         if not h or (len(h["kick"]) + len(h["snare"])) / bars < 1.5:
             continue  # no drums here: no block
         K, S_, H = (_grid16(h[k], s0, s1, bar_s, start) for k in ("kick", "snare", "hat"))
-        out.append({"b0": b0, "b1": b1, "name": groove_name(K, S_, H, bpm, swung), "vec": np.r_[K, S_, H]})
+        out.append({"b0": b0, "b1": b1, "vec": np.r_[K, S_, H], "bpm": bpm, "swung": swung,
+                    "hits": {k: [round(float(t), 4) for t in h[k] if s0 - 0.03 <= t < s1] for k in ("kick", "snare", "hat")}})
     return out
+
+
+def _same_pattern(u, v) -> bool:
+    return u is not None and v is not None and float(np.dot(u, v) / (np.linalg.norm(u) * np.linalg.norm(v) + 1e-9)) >= 0.85
 
 
 def _letters(blocks, key="name"):
@@ -363,26 +354,38 @@ def _letters(blocks, key="name"):
     for x in blocks:
         grp = seen.setdefault(x[key], [])
         v = x.get("vec")
-        hit = None
-        for j, u in enumerate(grp):
-            if v is None or u is None or float(np.dot(u, v) / (np.linalg.norm(u) * np.linalg.norm(v) + 1e-9)) >= 0.85:
-                hit = j
-                break
+        hit = next((j for j, u in enumerate(grp) if v is None or u is None or _same_pattern(u, v)), None)
         if hit is None:
             grp.append(v)
             hit = len(grp) - 1
         x["letter"] = "ABCDEFGH"[min(hit, 7)]
 
 
+def _twins(blocks):
+    """Blocks whose drums play the same pattern share a "twin" number, whatever they're named: setting one rhythm
+    fills it in wherever else that beat plays in the song (Andy 19:56 UTC Dec 17)."""
+    seen: list = []
+    for x in blocks:
+        v = x.get("vec")
+        j = next((i for i, u in enumerate(seen) if _same_pattern(u, v)), None)
+        if j is None:
+            seen.append(v)
+            j = len(seen) - 1
+        x["twin"] = j
+
+
 def _app_drums(rel: str) -> list:
-    """The app's own drum blocks (learned renames applied), each with its name + letter."""
-    ren = learned().get("drums") or {}
+    """Scan's drum blocks, each with its rhythm names closest first ("guesses"), its top name and a letter.
+    Ranked here (not cached) so the parts Andy has set on learned songs count at once."""
+    mine = drum_examples()
     out = []
     for x in _cached(rel, "drums", _drums):
         y = dict(x)
-        y["name"] = ren.get(y["name"], y["name"])
+        y["guesses"] = [n for n, _ in G.rank(x["vec"], x.get("bpm"), x.get("swung"), mine)]
+        y["name"] = y["guesses"][0]
         out.append(y)
     _letters(out)
+    _twins(out)
     return out
 
 
@@ -403,18 +406,21 @@ def drum_lane(rel: str) -> dict:
     _letters(out)
     for y in out:
         y["label"] = f"{y['name']} {y['letter']}"
-        y.pop("vec", None)
+        for k in ("vec", "hits", "bpm", "swung"):
+            y.pop(k, None)
     return {"blocks": out, "names": GROOVES}
 
 
 def set_drum(rel: str, b0: float, name: str | None, draft: bool = False) -> dict:
-    """He names a part's groove. Every part with the same pattern (the app's same name + letter) takes it too
-    (Andy 21:39 Dec 16)."""
+    """He names a part's groove. Every part playing the same pattern that he hasn't named himself takes it too
+    (Andy 21:39 Dec 16, 19:56 Dec 17)."""
+    name = G.new_name(name)
     if name and name not in GROOVES:
         raise ValueError(f"unknown groove: {name}")
     app = _app_drums(rel)
+    mine = fixes(E.mark_of(E.rel_to_path(rel)), "drm")
     me = next((x for x in app if abs(x["b0"] - float(b0)) < 1e-6), None)
-    grp = [x for x in app if me and x["name"] == me["name"] and x["letter"] == me["letter"]] or ([me] if me else [])
+    grp = [x for x in app if me and x["twin"] == me["twin"] and (x is me or _k(x["b0"]) not in mine)] or ([me] if me else [])
     keys = [_k(x["b0"]) for x in grp] or [_k(b0)]
     _put(rel, "drm", {k: name for k in keys}, draft)
     return lane(rel, "drm")
@@ -885,33 +891,41 @@ def _learn_vocals() -> dict:
     return {"lane": "vocals", "kept": kept, "n": len(s_raw), "before": round(before, 3), "after": round(after if kept else before, 3)}
 
 
+def drum_examples() -> list:
+    """The drum parts Andy has set on songs Scan learns from, as [(name, 48-step pattern)] (kept by Learn)."""
+    return [(x["name"], x["v"]) for x in (learned().get("drum_examples") or [])]
+
+
 def _learn_drums() -> dict:
-    from collections import Counter
-    old = learned().get("drums") or {}
-    raw_rows = []  # (the app's raw name before any rename it learned, his name)
+    """His set drum parts become example grooves (Andy 20:10 UTC Dec 17: learn from MIDI beats + his songs). Kept
+    when Scan, using each song's examples from his OTHER songs only, names his parts at least as well as without."""
+    rows = []  # (rel, his name, Scan's raw block)
     for rel in _training_rels("drm"):
         L = lane(rel, "drm")
         ok = set(L.get("ok") or [])
-        raw = {_k(r["b0"]): r["name"] for r in _cached(rel, "drums", _drums)}
+        raw = _cached(rel, "drums", _drums)
         for x in L["blocks"]:
             sec = next((p for p in L["sections"] if p["b0"] <= x["b0"] < p["b1"]), None)
-            if sec and _k(sec["b0"]) in ok and _k(x["b0"]) in raw:
-                raw_rows.append((raw[_k(x["b0"])], x["name"]))
-    if len(raw_rows) < 5:
-        return {"lane": "drums", "kept": False, "n": len(raw_rows), "why": "Finish at least 5 drum parts on songs Scan learns from first."}
-    acc = lambda ren: sum(ren.get(a, a) == t for a, t in raw_rows) / len(raw_rows)  # noqa: E731
-    before = acc(old)
-    ren = {}
-    for a in {a for a, _ in raw_rows}:
-        c = Counter(t for x, t in raw_rows if x == a)
-        t, k = c.most_common(1)[0]
-        if t != a and k >= 3 and k / sum(c.values()) >= 0.6:
-            ren[a] = t
-    after = acc(ren)
-    kept = after > before
+            r = next((r for r in raw if r["b0"] - 1e-6 <= x["b0"] < r["b1"] - 1e-6), None)
+            if sec and _k(sec["b0"]) in ok and r is not None and x.get("name"):
+                rows.append((rel, x["name"], r))
+    if len(rows) < 5:
+        return {"lane": "drums", "kept": False, "n": len(rows), "why": "Finish at least 5 drum parts on songs Scan learns from first."}
+    top = lambda r, mine: G.rank(r["vec"], r.get("bpm"), r.get("swung"), mine)[0][0]  # noqa: E731
+    before = sum(top(r, None) == n for _, n, r in rows) / len(rows)
+    after = sum(top(r, [(n2, r2["vec"]) for rel2, n2, r2 in rows if rel2 != rel]) == n for rel, n, r in rows) / len(rows)
+    per: dict = {}  # per rhythm: [Scan right without his examples, with them, his parts]
+    for rel, n, r in rows:
+        x = per.setdefault(n, [0, 0, 0])
+        x[0] += top(r, None) == n
+        x[1] += top(r, [(n2, r2["vec"]) for rel2, n2, r2 in rows if rel2 != rel]) == n
+        x[2] += 1
+    kept = after >= before
     if kept:
-        _save_learned("drums", ren)
-    return {"lane": "drums", "kept": kept, "n": len(raw_rows), "before": round(before, 3), "after": round(after if kept else before, 3), "renames": ren if kept else old}
+        _save_learned("drum_examples", [{"name": n, "v": [round(float(v), 3) for v in r["vec"]]} for _, n, r in rows])
+        _save_learned("drums", None)  # the old rename table (names before Dec 17)
+    return {"lane": "drums", "kept": kept, "n": len(rows), "before": round(before, 3), "after": round(after if kept else before, 3),
+            "per": {n: {"right": a, "right_with_yours": w, "of": k} for n, (a, w, k) in sorted(per.items())}}
 
 
 def _learn_chords() -> dict:
