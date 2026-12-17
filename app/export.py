@@ -98,8 +98,10 @@ def _offset(stem_f: Path, song: Path):
     g = E.read_asd(song)
     if not e or e.get("first_sound") is None or not g or "markers" not in g:
         return ""
-    bs = np.array([m[0] for m in g["markers"]]); ts = np.array([m[1] for m in g["markers"]])
-    b1 = float(np.interp(e["first_sound"], ts, bs)) % 4
+    if len(g["markers"]) < 2:
+        return ""
+    from warpmap import WarpMap
+    b1 = WarpMap(g["markers"]).beat(float(e["first_sound"])) % 4
     b1 = round(b1 * 2) / 2 % 4
     return E._fp().offset_tag(b1)
 

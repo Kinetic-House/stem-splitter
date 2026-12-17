@@ -377,3 +377,10 @@ Andy (thread "Tidy the app's lines, edges and order"), one card each:
 - Andy 17:22 (card): on Results the pads keep his set parts, each marked against Scan's guess at the same spot: `--needs` 2px inner edge + "Scan: Chorus" (10px, `--part-ink`) where Scan guessed another part, `--ring-done` edge where it was right. Only songs whose parts he set; fills unmarked. The switch moved to the right end of the pads' header (17:19), and Results cover the whole bottom right under the header (17:15).
 - Andy 17:28: his own part edits update Results at once (before Set): the page sends his current parts to `/api/song/score` and the Parts row and pad marks (`rkVsScan`) show what the server judged with the one parts rule (`app/partscore.py`); the other rows refresh after a save.
 - Andy 17:36: the Set (save) icon is a line icon with no box: an arrow down onto a line (`save` in icons.js), grey #6b6b6b = not set, yellow `--lock` #fcf15e (THE ABLETON COLOR PALETTE row 2) = set; no hover box. The switch icons are redrawn in Live style: `wave` (open waveform bars) and `list` (three list rows).
+
+## 20. Sleeker edges (2026-12-17)
+Andy (thread "Make the app's panel edges sleeker"), one card each:
+- **Small buttons and fields have no outline:** the gear, folder and Export corner buttons, Preferences dropdowns and fields, the option buttons and help circles are filled cells (`--tool-cell`, hover `--tool-cell-hover`) like the song bar's Live toolbar cells. A field shows a white edge only while you type in it. Menus and pop-ups keep their box edge and shadow (section 8).
+- **Folder rows line up with song rows:** a line under the Home / Tests / Export tabs, then a 22px FOLDER · SONGS heading like the song list's, so the first folder row and first song row start at the same height and every row line runs straight across. Folder rows are 30px (`--row-h`).
+- **Empty spots are plain darker boxes** (`--grey-850`, no edge): empty Song rack pads and Export's "Drop songs here" box. The dashed edge shows only while something is dragged over them.
+- The page behind every panel is one grey, `--gap` (the song-list column was darker).
