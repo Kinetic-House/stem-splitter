@@ -7,7 +7,7 @@
   --gap:#2e2e2e;/* page behind the floating panels */
   --picked:#748890;--picked-ink:#111;--picked-quiet:#2a2f31;--picked-box:#8a9ea6;/* picked row: Live's blue-grey with dark words (Andy 2026-12-17) */
   --lane-a:#4d4d4d;--lane-b:#464646;
-  --tool-cell:var(--grey-900);--tool-cell-hover:var(--grey-850);--play-on:#00cc82;/* song strip controls: Live's toolbar cells, play green measured from Andy's Live 13 recording (2026-12-17) *//* waveform bars, alternating per bar, as in Live's clip view (Andy 2026-12-17) */
+  --part-ink:#111;/* words on part blocks and on Scan's part guesses */--tool-cell:var(--grey-900);--tool-cell-hover:var(--grey-850);--play-on:#00cc82;/* song strip controls: Live's toolbar cells, play green measured from Andy's Live 13 recording (2026-12-17) *//* waveform bars, alternating per bar, as in Live's clip view (Andy 2026-12-17) */
   /* roles (DESIGN.md "Signals and greys") */
   --window:var(--grey-900);--panel:var(--grey-800);--row:var(--grey-850);--row-picked:var(--grey-700);--btn:var(--grey-650);--btn-hover:var(--grey-600);
   --btn-on:var(--grey-400);--text:var(--grey-200);--text-quiet:var(--grey-350);--text-faint:var(--grey-500);--ink:var(--grey-950);--done:var(--grey-150);
@@ -971,3 +971,5 @@ body.shell #songbar .nm{max-width:100%;line-height:20px}
 /* Andy 05:33 Dec 17: the bar count keeps one width, so changing numbers never shift the controls (blank when stopped, space kept) */
 #songbar #sbmid #barctr{display:inline-block;flex:0 0 auto;width:84px;min-width:84px;padding:0;text-align:center;font:400 var(--fs-body)/20px var(--font);font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #songbar #sbmid #barctr:empty{display:inline-block;visibility:hidden}
+/* Andy 05:39 Dec 17: Scan's guessed part names use the same thin black words as his own parts (edges still say "guess") */
+#wavewrap>#partsband .pt.guess{opacity:1}#wavewrap>#partsband .pt.guess b,#wavewrap>#partsband .pt.at1.guess b{color:var(--part-ink)!important;font:400 var(--fs-body)/14px var(--font)}

@@ -325,6 +325,7 @@ Andy also looked at light panels with black words (like Live's Mid Light theme) 
 Andy asked for the strip above the waveform to be more minimal, combining Live's clip title (name on the left) with Live's top toolbar for the controls (thread "Make the waveform header minimal like Live").
 
 - **One thin strip, 32px** (20px controls with 6px above and below), panel grey, like Live's clip title bar. Song name on the left (not the file name), nothing in grey after it.
+- **Scan's guessed part names** on the parts bar use the same thin black words (`--part-ink` #111, 12px, weight 400) as Andy's own parts; only the thin left and right edges and no fill say it is a guess (Andy 05:39).
 - **Song title only** on the left (no artist; the full name is in the tooltip). The bar count between the transport and key is a fixed 84px cell showing numbers only (1.2, or 1.2 of 4 inside a picked part), blank when stopped, so changing numbers never move the controls (Andy 05:33).
 - **Controls in the middle**, like the Sample and Envelopes tabs in Live's clip title: sound and click, play and stop, then key, tempo and feel.
 - **Live toolbar cells:** each group is dark cells (`--tool-cell`, hover `--tool-cell-hover`) 1px apart, rounded only on the group's outer corners, no outlines. Play turns Live's green (`--play-on` #00cc82) while playing.
