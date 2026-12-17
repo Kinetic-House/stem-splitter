@@ -1093,17 +1093,16 @@ function draw() {
   /* Andy 21:06: loops/fills look like the parts band (solid colour block, black 2 px edges, small bold black name), just at the bottom; app guesses dimmer + "?" */
   { const rt = restartT() ?? (S.q && S.q.rel === S.song && S.q.topic === 'restart' && !S.q.answered ? S.q.restart : null);  // ADR 0078: pink Restart marker
     if (rt != null) { const x = Math.round(beatToX(Math.round(beatAt(rt)), W)) + .5, guess = restartT() == null; if (x > -10 && x < W + 10) {
-      g.strokeStyle = '#ff6fb5'; if (guess) g.setLineDash([3, 3]); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); g.setLineDash([]);
+      if (guess) guessLine(g, x, H, 'Restart'); else {  // Scan's guess: the one guess look; his own Restart stays pink
+      g.strokeStyle = '#ff6fb5'; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke();
       g.fillStyle = '#ff6fb5'; g.beginPath(); g.moveTo(x, 26); g.lineTo(x + 16, 26); g.lineTo(x + 16, 40); g.lineTo(x, 44); g.closePath(); g.fill();
-      g.fillStyle = '#111'; g.font = `700 11px ${FONT}`; g.fillText('R', x + 4, 38); } } }
+      g.fillStyle = '#111'; g.font = `700 11px ${FONT}`; g.fillText('R', x + 4, 38); } } } }
   { const fx = S.fixMap && S.fixMap[S.song]; if (fx && typeof fx.new === 'number' && fx.unit !== 'BPM') { const x = Math.round(beatToX(beatAt(fx.new), W)) + .5; // Andy 02:03: where Fix them would put it
     if (x > -10 && x < W + 10) { g.strokeStyle = '#e0e0e0'; g.setLineDash([3, 3]); g.lineWidth = 2; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); g.setLineDash([]); g.lineWidth = 1;
       g.font = `700 11px ${FONT}`; const tw = g.measureText('Fixed').width + 10; g.fillStyle = '#e0e0e0'; g.beginPath(); g.moveTo(x, 26); g.lineTo(x + tw, 26); g.lineTo(x + tw, 40); g.lineTo(x, 44); g.closePath(); g.fill(); g.fillStyle = '#111'; g.fillText('Fixed', x + 5, 38); } } }
   // the open question's guesses as lettered flags on the wave (Andy 22:43): A, B (and C after Neither)
-  for (const [k, t] of qFlags()) { const x = Math.round(beatToX(beatAt(t), W)) + .5; if (x < -10 || x > W + 10) continue;
-    g.globalAlpha = 0.45; g.strokeStyle = '#ffd27a'; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); g.setLineDash([]);
-    g.globalAlpha = 0.85; g.font = `600 10px ${FONT}`; const lb = '?', tw = g.measureText(lb).width + 10;  /* Andy 20:54 "what is this?": say it (click hears it, drag the marker there to take it) */
-    g.fillStyle = '#ffd27a'; g.beginPath(); g.moveTo(x, 26); g.lineTo(x + tw, 26); g.lineTo(x + tw, 40); g.lineTo(x, 44); g.closePath(); g.fill(); g.fillStyle = '#111'; g.fillText(lb, x + 5, 37); g.globalAlpha = 1; }
+  // (Andy 2026-12-17: the same guess look as every Scan guess, named, no yellow; click hears it, drag the marker there to take it)
+  { const nm = S.q && S.q.topic === 'section' ? 'Next part' : 'Groove'; for (const [, t] of qFlags()) { const x = Math.round(beatToX(beatAt(t), W)) + .5; if (x < -10 || x > W + 10) continue; guessLine(g, x, H, nm); } }
     partLens(g, W, H);
   // warp markers (yellow dots on the centre line) + stretch shading
   if (S.warp) {
@@ -1161,9 +1160,14 @@ function draw() {
   if (S.playing && S.playBeat != null) { const x = Math.round(beatToX(S.playBeat, W)); g.fillStyle = '#ffffff'; g.fillRect(x - 1, 0, 2, H); }  // real-time playhead: full height, in front (Andy 06:53 Dec 16)
   { const pb = $('#partsband'); if (pb) { const ps = S.warp ? partsNow() : [], labs = partLabels(ps);  // UI audit item 3: parts under the bar numbers, like Live's locators
     pb.innerHTML = ps.map((p, i) => { const a = beatToX(p.b, W), z = i + 1 < ps.length ? beatToX(ps[i + 1].b, W) : partEndX(W); if (z < 0 || a > W) return '';
-      const gs = partGuess(p), lab = labs[i] + (gs && p.name ? '?' : '');
+      const gs = partGuess(p), lab = labs[i];  /* no "?": the thin edges say it's Scan's guess (Andy 2026-12-17) */
       if (gs && S.tguessHide) return '';
-      return `<span class="pt${S.sel === 'part' && S.selPart === i ? ' picked' : ''}${p.name ? '' : ' blank'}${gs ? ' guess' : ''}" data-pi="${i}" style="left:${Math.round(a)}px;width:${Math.max(2, Math.round(z - a))}px"><b style="color:#111;background:${p.name ? PARTC[p.name] || '#ccc' : '#bbb'}">${esc(lab)}${chordTxt(p)}</b></span>${Math.abs(p.b) > 0.01 ? `<i class="pedge" data-pi="${i}" style="left:${Math.round(a) - 5}px" title="Drag to move where ${esc(labs[i])} starts"></i>` : ''}`; }).join('') + (() => { if (!ps.length || !ps[ps.length - 1].name) return ''; const x = partEndX(W); return x > 0 && x < W + 5 ? `<i class="pedge" data-pi="${ps.length}" style="left:${Math.round(x) - 5}px" title="Drag to end the last part earlier (what's after it doesn't count)"></i>` : ''; })(); pb.insertAdjacentHTML('beforeend', partRulerEdges(W).replace(/<i style="/g, '<i class="pjoin" style="'));  /* the same shared part lines on the name strip (Andy 07:51 Dec 16) */ } }  /* Andy 08:53 Dec 15: the last part's right edge drags too */
+      return `<span class="pt${S.sel === 'part' && S.selPart === i ? ' picked' : ''}${p.name ? '' : ' blank'}${gs ? ' guess' : ''}" data-pi="${i}" style="left:${Math.round(a)}px;width:${Math.max(2, Math.round(z - a))}px"><b style="color:#111;background:${p.name ? PARTC[p.name] || '#ccc' : '#bbb'}">${esc(lab)}${chordTxt(p)}</b></span>${Math.abs(p.b) > 0.01 ? `<i class="pedge" data-pi="${i}" style="left:${Math.round(a) - 5}px" title="Drag to move where ${esc(labs[i])} starts"></i>` : ''}`; }).join('') + (() => { if (!ps.length || !ps[ps.length - 1].name) return ''; const x = partEndX(W); return x > 0 && x < W + 5 ? `<i class="pedge" data-pi="${ps.length}" style="left:${Math.round(x) - 5}px" title="Drag to end the last part earlier (what's after it doesn't count)"></i>` : ''; })(); pb.insertAdjacentHTML('beforeend', partRulerEdges(W).replace(/<i style="/g, '<i class="pjoin" style="'));
+    /* Andy 2026-12-17: while he taps the parts in Check, Scan's own parts stay on the section bar in the guess look
+       (name between thin edges), so he sees what Scan heard; only his taps count. */
+    if (typeof RL !== 'undefined' && RL.play && RL.cleared === S.song) { const ap = ((S.info.mark || {}).parts || []).filter((x) => x.name && x.by !== 'andy').sort((x, y) => x.b - y.b), apl = partLabels(ap), mineAt = (b) => ps.some((q) => q.by === 'andy' && Math.abs(q.b - b) < 0.3);
+      pb.insertAdjacentHTML('beforeend', ap.map((x, i) => { if (mineAt(x.b)) return ''; const a = beatToX(x.b, W), z = i + 1 < ap.length ? beatToX(ap[i + 1].b, W) : partEndX(W); if (z < 0 || a > W) return '';
+        return `<span class="pt guess scanpart" style="left:${Math.round(a)}px;width:${Math.max(2, Math.round(z - a))}px"><b>${esc(apl[i])}</b></span>`; }).join('')); }  /* the same shared part lines on the name strip (Andy 07:51 Dec 16) */ } }  /* Andy 08:53 Dec 15: the last part's right edge drags too */
   renderBands(W);  // again: Follow may have scrolled during this draw
   stemBarDraw(W);  // Andy 21:04 Dec 16: the parts bar shows chords / drums / vocals for the picked stem
   { const fb = $('#fillband'), cvh = $('#cv'); if (fb && cvh) { fb.style.top = (cvh.offsetTop + WARP_LANE) + 'px'; fb.style.height = Math.max(0, cvh.offsetHeight - WARP_LANE) + 'px';  /* Andy 07:41: his fills sit just above the part-name row; Andy 08:02: the app's guessed fills are small labels under the warp strip */ } }  // Andy 05:38 Dec 15: fills = small labels along the bottom of the wave
