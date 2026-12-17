@@ -946,7 +946,7 @@ svg.ic{flex:none;display:inline-block;vertical-align:-2px}
 
 /* Song strip like Live's clip title (Andy 2026-12-17, thread "Make the waveform header minimal like Live", DESIGN.md section 14):
    one thin strip, name left, the controls in the middle as Live toolbar cells (dark, no outlines, 1px apart). */
-body.shell #songbar{height:28px;padding:0 var(--sp-2);gap:var(--sp-2);background:var(--panel)}
+body.shell #songbar{height:32px;padding:0 var(--sp-2);gap:var(--sp-2);background:var(--panel)}
 body.shell #songbar .sbside.left,body.shell #songbar .sbside.right{flex:1 1 0;min-width:0}
 body.shell #songbar #sbmid{flex:0 0 auto;margin:0;gap:6px}
 body.shell #songbar .nm{max-width:100%;line-height:20px}

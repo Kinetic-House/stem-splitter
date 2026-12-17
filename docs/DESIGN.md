@@ -324,7 +324,7 @@ Andy also looked at light panels with black words (like Live's Mid Light theme) 
 
 Andy asked for the strip above the waveform to be more minimal, combining Live's clip title (name on the left) with Live's top toolbar for the controls (thread "Make the waveform header minimal like Live").
 
-- **One thin strip, 28px**, panel grey, like Live's clip title bar. Song name on the left (not the file name), nothing in grey after it.
+- **One thin strip, 32px** (20px controls with 6px above and below), panel grey, like Live's clip title bar. Song name on the left (not the file name), nothing in grey after it.
 - **Controls in the middle**, like the Sample and Envelopes tabs in Live's clip title: sound and click, play and stop, then key, tempo and feel.
 - **Live toolbar cells:** each group is dark cells (`--tool-cell`, hover `--tool-cell-hover`) 1px apart, rounded only on the group's outer corners, no outlines. Play turns Live's green (`--play-on` #00cc82) while playing.
 - **Tempo and feel are two boxes** (Andy picked these over the one tempo + feel grid). Tempo shows two decimals like Live (100.00) and opens a short plain list: half, as is, double. Feel opens Straight, Shuffle, Triplet and Live tempo. Lists are Live's plain dark menu, with the current pick in `--picked` blue-grey. A pick is still tried on first: Set keeps it, Revert goes back.
