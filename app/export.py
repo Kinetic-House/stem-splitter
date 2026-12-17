@@ -263,6 +263,8 @@ def _run_export(rels, answers):
         if answers.get("live") == "yes":
             E.JOB.update(step="Live tags", song="")
             _tags(plan, answers)
+        if DRUM_MIDI:
+            _drum_midi(rels, undo.with_name(undo.stem + "-mid.json"))
         ful_undo = undo.with_name(undo.stem + "-ful.json")
         for r in rels:
             E.tray_update(r, exported=True)
@@ -286,7 +288,7 @@ def _tags(plan, answers):
     import tempfile
     if live_running():
         raise RuntimeError("Live was opened during the export; tags not written. Close Live and export again.")
-    by_folder, chord_kw = {}, {}
+    by_folder, chord_kw, groove_kw = {}, {}, {}
     for e in plan:
         to = Path(e["to"])
         kw = []
@@ -297,6 +299,10 @@ def _tags(plan, answers):
             if e["song"] not in chord_kw:
                 chord_kw[e["song"]] = E.chord_tags(e["song"])
             kw += [k for k in chord_kw[e["song"]] if k not in kw]
+        if e.get("song") and e["tag"] != "fill":  # Time / Feel / Groove / Tempo (Andy 20:28 Dec 17, grooves.py)
+            if e["song"] not in groove_kw:
+                groove_kw[e["song"]] = rhythm_tags(e["song"])
+            kw += [k for k in groove_kw[e["song"]][e["tag"] in ("drm", "ful")] if k not in kw]
         by_folder.setdefault(str(to.parent), []).append({"file": to.name, "keywords": kw})
     for folder, assigns in by_folder.items():
         with tempfile.TemporaryDirectory() as td:
@@ -304,6 +310,60 @@ def _tags(plan, answers):
             jp.write_text(json.dumps({"folder": folder, "assignments": assigns}, ensure_ascii=False))
             res = E._fp().tool("tags", jp)
         E._log(f"tagged {res.get('files_tagged')} files in {Path(folder).name}")
+
+
+def rhythm_tags(rel: str) -> tuple[list, list]:
+    """(tags for the tonal and vocal stems, tags for the drum stem and the full song): Time + Tempo on every stem;
+    Feel and one Groove per rhythm on the drums and the full song too (Andy 20:28 UTC Dec 17)."""
+    import grooves as G
+    import rack
+    song = E.rel_to_path(rel)
+    m = E.mark_of(song)
+    feel = E.song_feel(E.tray_row(rel, {}) or {}, m)
+    try:
+        tempo = G.tempo_tag(rack._tempo(rel))
+    except Exception:  # noqa: BLE001
+        tempo = None
+    common = [f"Time|{G.time_sig(m, feel)}"] + ([tempo] if tempo else [])
+    fw = G.feel_word(feel)
+    return common, common + ([f"Feel|{fw}"] if fw else []) + groove_tags(rel)
+
+
+def groove_tags(rel: str) -> list:
+    """Groove|<name> for every rhythm on the song's Drums bar (his names, else Scan's), in order of first use."""
+    import lanes as LN
+    try:
+        names = [x.get("name") for x in LN.lane(rel, "drm").get("blocks") or []]
+    except Exception:  # noqa: BLE001  no drum stem or it can't be read
+        return []
+    return list(dict.fromkeys(f"Groove|{n}" for n in names if n))
+
+
+# Andy 21:54 UTC Dec 17: "lets not build exporting midi yet": the drum .mid next to the drum stem stays off until he asks
+DRUM_MIDI = False
+
+
+def _drum_midi(rels, log: Path):
+    """Each song's drums as MIDI next to its drum stem (drummidi.py); the files made go in the export's log so its
+    undo removes them."""
+    import drummidi
+    made = []
+    for r in rels:
+        song = E.rel_to_path(r)
+        st = E.stem_path(song, "drm")
+        if not st:
+            continue
+        E.JOB.update(step="Drum MIDI", song=song.name)
+        try:
+            out = drummidi.write_for(r, st)
+        except Exception as e:  # noqa: BLE001
+            E._log(f"{song.name}: drum MIDI not written ({type(e).__name__}: {e})")
+            continue
+        if out:
+            made.append(str(out))
+            E._write(log, made)
+    if made:
+        E._log(f"wrote {len(made)} drum MIDI files")
 
 
 def undo_export(stamp: str) -> dict:
@@ -314,6 +374,12 @@ def undo_export(stamp: str) -> dict:
     if not main.exists():
         raise RuntimeError(f"no export log {main.name}")
     back_ful = 0
+    mid = d / f"export-{stamp}-mid.json"
+    if mid.exists():  # the drum MIDI files this export made (only those)
+        for f in E._read(mid, []):
+            if f.endswith(".mid") and Path(f).exists():
+                Path(f).unlink()
+        mid.rename(mid.with_suffix(".undone"))
     if ful.exists():
         relog = d / f"export-{stamp}-ful.undo.json"
         for a, b in reversed(E._read(ful, [])):

@@ -38,22 +38,24 @@ let pass = 0, fail = 0; const ok = (n, c, x) => { if (c) pass++; else fail++; co
     await key('Meta+z'); }
   // ---- Drums bar
   await ev(() => pickClip('drm')); await p.waitForTimeout(2500);
-  await ev((rel) => { const bl = [{ b0: 0, b1: 16, name: 'Backbeat', letter: 'A', label: 'Backbeat A', by: 'app' }, { b0: 16, b1: 40, name: 'Funk', letter: 'A', label: 'Funk A', by: 'app' }];
-    sbPut('drm', rel, { blocks: bl, scan: bl, names: ['Backbeat', 'Funk', 'Disco', 'Four on the floor', 'Half-time', 'Shuffle', 'Motown', 'Boom bap', 'Breakbeat', 'One drop'], cuts: null }); }, rel);
+  const NAMES = ['Rock', 'Motown', 'Funk', 'Four on the floor', 'Hip-hop', 'Half-time', 'Shuffle', 'Two-step', 'Reggae', 'Reggaeton', 'Breakbeat', 'Half-time shuffle', 'Swing', 'Train beat', 'Second line', 'Bossa nova', 'Samba', 'Cuban', 'Afrobeat'];
+  await ev(([rel, NAMES]) => { const bl = [{ b0: 0, b1: 16, name: 'Rock', letter: 'A', label: 'Rock A', by: 'app', twin: 0, guesses: ['Rock', 'Motown', 'Funk'] }, { b0: 16, b1: 40, name: 'Funk', letter: 'A', label: 'Funk A', by: 'app', twin: 1, guesses: ['Funk', 'Breakbeat', 'Rock'] }];
+    sbPut('drm', rel, { blocks: bl, scan: bl, names: NAMES, cuts: null }); }, [rel, NAMES]);
+  ok('D0 right-click lists every rhythm: Scan\'s closest, then the sampling essentials, then the rest', await ev((NAMES) => { const r = sbRanked('drm', 20); return r.length === 19 && r.slice(0, 12).join() === 'Funk,Breakbeat,Rock,Shuffle,Swing,Half-time,Half-time shuffle,Four on the floor,Two-step,Hip-hop,Motown,Reggae' && NAMES.every((n) => r.includes(n)); }, NAMES));
   const u0 = await ev(() => S.undo.length);
   await ev(() => sbPick('drm', 16)); await key('ArrowRight');
   let st = await ev(() => ({ cuts: (S.edit.lane_cuts || {}).drm, blocks: stemBarData('drm').map((x) => [x.b0, x.b1, x.label]), dirty: S.dirty, ch: changeList() }));
   ok('D1 → moves the drum start, unsaved', st.cuts && st.cuts.some((c) => c.b === 20 && c.n === 'Funk') && st.dirty, st);
-  ok('D2 the bar draws it', JSON.stringify(st.blocks) === JSON.stringify([[0, 20, 'Backbeat A'], [20, 40, 'Funk A']]), st.blocks);
+  ok('D2 the bar draws it', JSON.stringify(st.blocks) === JSON.stringify([[0, 20, 'Rock A'], [20, 40, 'Funk A']]), st.blocks);
   ok('D3 the save icon lists it', st.ch.includes('Drums bar changed'), st.ch);
   await key('Meta+z'); st = await ev(() => ({ ec: sbEditCuts('drm'), blocks: stemBarData('drm').map((x) => [x.b0, x.label]) }));
   ok('D4 ⌘Z on the Drums bar uses the same history', st.ec === undefined && st.blocks[1][0] === 16, st);
   await key('Meta+Shift+z'); ok('D5 ⇧⌘Z redoes it', await ev(() => stemBarData('drm')[1].b0 === 20));
   await ev(() => sbPick('drm', 20)); await key('Delete'); ok('D6 Delete leaves a blank', await ev(() => stemBarData('drm').length === 1 && sbCuts('drm').some((c) => c.b === 20 && !c.n)), await ev(() => sbCuts('drm')));
   await key('Delete'); ok('D7 Delete again joins it', await ev(() => !sbCuts('drm').some((c) => c.b === 20)), await ev(() => sbCuts('drm')));
-  await ev(() => { S.cursor = 0; S.sel = 'cursor'; }); await key('3'); ok('D8 3 names the block at the play line Disco', await ev(() => stemBarData('drm')[0].name === 'Disco'), await ev(() => stemBarData('drm')));
+  await ev(() => { S.cursor = 0; S.sel = 'cursor'; }); await key('3'); ok('D8 3 names the block at the play line Funk', await ev(() => stemBarData('drm')[0].name === 'Funk'), await ev(() => stemBarData('drm')));
   ok('D9 …and every same groove changes too / parts untouched', await ev(() => !partsNow().some((q) => q.b === 0 && q.name === 'Breakbeat')));
-  await ev(() => { S.cursor = 8; S.sel = 'cursor'; }); await key('2'); ok('D10 2 starts a Funk block at the play line', await ev(() => stemBarData('drm').some((x) => x.b0 === 8 && x.name === 'Funk')), await ev(() => stemBarData('drm')));
+  await ev(() => { S.cursor = 8; S.sel = 'cursor'; }); await key('2'); ok('D10 2 starts a Motown block at the play line', await ev(() => stemBarData('drm').some((x) => x.b0 === 8 && x.name === 'Motown')), await ev(() => stemBarData('drm')));
   await ev(() => { const r = $('#partsband').getBoundingClientRect(); barNameRow(barStem('drm'), 8, r.left + 300, r.bottom); });
   ok('D11 the name row shows 1-9', await ev(() => [...document.querySelectorAll('#namerow .nk')].map((x) => x.textContent).join('') === '123456789'));
   await key('4'); ok('D12 a number in the open name row picks it', await ev(() => stemBarData('drm').some((x) => x.b0 === 8 && x.name === 'Four on the floor')));
@@ -67,12 +69,16 @@ let pass = 0, fail = 0; const ok = (n, c, x) => { if (c) pass++; else fail++; co
   // ---- Back to Scan's + Revert
   await ev(() => { barUndoMark(); sbEdit('drm', null); }); ok('R1 back to Scan\'s shows Scan\'s blocks before Set', await ev(() => sbEditCuts('drm') === null));
   { const txt = await ev(() => barMenuItems(barStem('drm'), 9).filter(Boolean).map((x) => x[0].replace(/<[^>]+>/g, '')).join('|'));
-    ok('U2 the Drums bar gets the same menu, its own names and letter', /Backbeat1/.test(txt) && /Different beat/.test(txt) && /Start a new groove here/.test(txt) && /Remove /.test(txt), txt); }
+    ok('U2 the Drums bar gets the same menu, its own names and letter', /Scan/.test(txt) && /Shuffle/.test(txt) && /More…/.test(txt) && /Different beat/.test(txt) && /Start a new groove here/.test(txt) && /Remove /.test(txt), txt); }
   { await ev(() => pickClip('drm')); await p.waitForTimeout(300); const kb = await ev(() => stemBarData('drm')[1].b0); await ev((kb) => sbPick('drm', kb), kb); await key('Meta+r');
     ok('K1 ⌘R on a picked block opens the rename box (and the page stays)', await ev(() => $('#renbox').style.display === 'block' && document.activeElement === $('#renbox input')));
     ok('K3 the rename box sits on screen, under the bar\'s labels', await ev(() => { const r = $('#renbox').getBoundingClientRect(), h = $('#partsband').getBoundingClientRect(); return r.bottom <= innerHeight && r.top >= h.top && r.top < h.top + 80; }), await ev(() => [$('#renbox').getBoundingClientRect().top, innerHeight]));
     await p.keyboard.type('half'); await key('Enter');
     ok('K2 typing filters, Enter renames', await ev((kb) => stemBarData('drm').some((x) => x.b0 === kb && x.name === 'Half-time'), kb), await ev(() => stemBarData('drm')));
+    await ev((kb) => sbPick('drm', kb), kb); await key('Meta+r'); await p.keyboard.type('funk b');
+    const lit = await ev(() => ($('#renbox .rl button.hi') || {}).textContent || ''); await key('Enter');
+    ok('K7 typing "Funk B" shows and sets the groove with its letter', /^Funk B/.test(lit) && await ev((kb) => stemBarData('drm').some((x) => x.b0 === kb && x.name === 'Funk' && x.letter === 'B'), kb), [lit, await ev(() => stemBarData('drm').map((x) => [x.b0, x.label]))]);
+    await key('Meta+z');
     await ev(() => { S.sel = 'cursor'; S.sbPick = null; S.selRange = [24, 32]; draw(); }); await key('Meta+r'); await p.keyboard.type('shu'); await key('Enter');
     ok('K6 on Drums too: a selection + ⌘R makes that stretch the groove typed', await ev(() => { const d = stemBarData('drm'); return d.some((x) => x.b0 === 24 && x.b1 === 32 && x.name === 'Shuffle') && d.some((x) => x.b0 === 32); }), await ev(() => stemBarData('drm').map((x) => [x.b0, x.b1, x.name])));
     await key('Meta+z'); await ev(() => { S.sel = 'cursor'; S.sbPick = null; S.selRange = null; }); }
@@ -98,5 +104,11 @@ let pass = 0, fail = 0; const ok = (n, c, x) => { if (c) pass++; else fail++; co
   await ev(() => saveSong(true, false, false, true)); await p.waitForTimeout(1500);
   const rd = await ev((rel) => api('/api/song/lane', { rel, stem: 'drm' }), rel);
   ok('C1 a draft save keeps the drum starts as a draft', rd.draft && (rd.cuts || []).some((c) => c.b === 28), rd);
+  // ---- naming one block fills every block Scan heard playing the same beat, never one he named (Andy 19:56 Dec 17)
+  await ev(([rel, NAMES]) => { S.edit = {}; S.dirty = false; const bl = [0, 8, 16, 24].map((b0, i) => ({ b0, b1: b0 + 8, name: i === 1 ? 'Funk' : 'Rock', letter: 'A', label: (i === 1 ? 'Funk' : 'Rock') + ' A', by: i === 3 ? 'andy' : 'app', twin: i === 1 ? 1 : 0 }));
+    bl[2].name = 'Shuffle'; bl[2].label = 'Shuffle A'; sbPut('drm', rel, { blocks: bl, scan: bl, names: NAMES, cuts: null }); draw(); }, [rel, NAMES]);
+  await ev(() => sbRename('drm', 0, 'Motown'));
+  const tw = await ev(() => stemBarData('drm').map((x) => x.name));
+  ok('T1 one rhythm set fills the same beat elsewhere (not his own, not a different beat)', JSON.stringify(tw) === JSON.stringify(['Motown', 'Funk', 'Motown', 'Rock']), tw);
   ok('G1 no page errors', !p.errs.length, p.errs);
   console.log(`${pass}/${pass + fail} bar editor checks passed`); await b.close(); process.exit(fail ? 1 : 0); })();
