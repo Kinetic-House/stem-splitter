@@ -289,7 +289,7 @@ function tGuessFlags() { if (S.tguessHide || !S.tg || !S.info || !S.warp) return
   if (lab && lab.new != null) add('drop', +lab.new, 'new rule'); add('drop', mk.one, 'new rule'); add('intro', mk.intro, 'new rule');
   return out.sort((a, b) => a.t - b.t); }
 // every dashed app guess on the song (markers + parts), for [ ] \ and the mouse (Andy 00:41-00:52 Dec 15: same in every step)
-function tAllGuesses() { const out = tGuessFlags().slice();
+function tAllGuesses() { const out = tGuessFlags().filter((f) => f.k !== 'drop');  // Andy 21:59 Dec 17: no dashed Bar 1 guess on the waveform; the ruler's 1 is Bar 1's only mark
   if (!S.tguessHide && S.tg && S.tg.marks && S.tg.marks.parts && S.warp) for (const p of S.tg.marks.parts) { const b = p.b != null ? +p.b : beatAt(+p.t); if (partsNow().some((q) => Math.abs(q.b - b) < 0.3)) continue; out.push({ k: 'part', t: secAt(b), b, name: p.name || 'Verse', by: 'new rule' }); }
   return out.sort((a, b) => a.t - b.t); }
 const tGuessName = (f) => (f.k === 'part' ? 'app ' + f.name : 'app ' + { drop: 'Bar 1', intro: 'Intro' }[f.k]);
@@ -309,8 +309,8 @@ function tTake(f) { if (!f || isLocked()) return isLocked() && toast(VER_MSG, 30
   draw(); updateHdr(); trainPanel(); }
 function trainDraw() {
   if (!tSong() || !S.info || !S.warp) return; const cv = $('#cv'); if (!cv) return; const g = cv.getContext('2d'), W = cv.clientWidth, H = cv.clientHeight;
-  tGuessFlags().forEach((f) => { const on = S.tgCur && S.tgCur.k === f.k && Math.abs(S.tgCur.t - f.t) < 0.01; const x = Math.round(beatToX(beatAt(f.t), W)) + .5; if (x < 0 || x > W) return;
-    guessLine(g, x, H, { drop: 'Bar 1', intro: 'Intro' }[f.k], on, 24); });  // one guess look (Andy 2026-12-17)
+  tGuessFlags().filter((f) => f.k !== 'drop').forEach((f) => { const on = S.tgCur && S.tgCur.k === f.k && Math.abs(S.tgCur.t - f.t) < 0.01; const x = Math.round(beatToX(beatAt(f.t), W)) + .5; if (x < 0 || x > W) return;
+    guessLine(g, x, H, 'Intro', on, 24); });  // one guess look (Andy 2026-12-17)
   if (!S.tguessHide && S.tg && S.tg.marks && S.tg.marks.parts) for (const p of S.tg.marks.parts) { const b = p.b != null ? +p.b : beatAt(+p.t); if (partsNow().some((q) => Math.abs(q.b - b) < 0.3)) continue; const x = Math.round(beatToX(b, W)) + .5;
     guessLine(g, x, H, p.name || 'Part'); }
   if (S.tLine) { const x = Math.round(beatToX(S.tLine.to, W)) + .5; g.save(); g.strokeStyle = '#111'; g.lineWidth = 2; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); g.setLineDash([]); g.fillStyle = 'rgba(0,0,0,.7)'; g.fillRect(x + 3, 26, 120, 14); g.fillStyle = '#fff'; g.font = '10px sans-serif'; const d = S.tLine.to - S.tLine.from; g.fillText(`line up the 1: ${d > 0 ? '+' : ''}${d} beat${Math.abs(d) === 1 ? '' : 's'}`, x + 6, 37); g.restore(); }
