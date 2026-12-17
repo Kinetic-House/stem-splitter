@@ -24,7 +24,7 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   // ---- A. first load opens Home; the lightbulb starts Learn with a question
   await p.goto(URL); await p.evaluate(() => localStorage.clear()); await p.reload(); await wait(4000);
   let s = await st();
-  ok('A1 right panel: Home | Tests | Export toggle + one orange button, no tabs on top', (await p.$$eval('#rphd [data-rp]', (b) => b.map((x) => x.textContent).join('|'))) === 'Home|Tests|Export' && !!(await p.$('#rpgo')) && (await p.$$('#ttabs .ttab')).length === 0);
+  ok('A1 right panel: Home | Tests | Export icon tabs + one orange button, no tabs on top', (await p.$$eval('#rphd [data-rp]', (b) => b.map((x) => x.getAttribute('aria-label')).join('|'))) === 'Home|Tests|Export' && !!(await p.$('#rpgo')) && (await p.$$('#ttabs .ttab')).length === 0);
   ok('T0 Home has no corner button (the lightbulb lives on Tests)', await p.$eval('#rpgo', (e) => e.hidden));
   ok('A2 opens on Home', s.tab === 'home', s.tab);
   await shot('a-home');
@@ -263,9 +263,10 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   ok('S3 the scan setup pop-up is visible', sd.shown, sd);
   // ---- T. Tests tab (Andy 2026-12-16 16:30-17:00): make a run, its songs lead Learn with a lightbulb, the score is live
   { await p.evaluate(() => { if (S.tab === 'learn') setTab('tests'); }); await p.click('#rphd [data-rp=tests]'); await wait(1200);
-    const mk = await p.$('#rptop [data-ts=next]'); if (mk) { await mk.click(); await wait(2000); }
+    // Andy 01:49 Dec 17: no "Make the next run" button; the lightbulb makes the run when none is open (A3 already did)
+    ok('T6 no Make the next run button (the lightbulb does it)', !(await p.$('#rptop [data-ts=next]')));
     const T = await p.evaluate(() => { const r = testRun(); return r && { n: r.rels.length, done: r.done.length, rels: r.rels, top: listRels().slice(0, r.rels.length - r.done.length) }; });
-    ok('T2 Make the next run lists songs with a score row', !!T && T.n > 0 && !!(await p.$('#rptop .tscore.big')), T);
+    ok('T2 the lightbulb made a run that lists songs with a score row', !!T && T.n > 0 && !!(await p.$('#rptop .tscore.big')), T);
     await shot('t-tests');
     if (T && T.n > T.done) {
       const lib = await p.evaluate(() => ({ rows: document.querySelectorAll('#tray .lrow[data-rel]').length, note: (document.querySelector('#tray .empty') || {}).textContent || '', panel: document.querySelectorAll('#rptop .tsong').length }));
