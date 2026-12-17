@@ -196,11 +196,10 @@ function songBarShape() {
 }
 function placeStat() { const el = S.tstatEl; if (!el) return; const host = S.tab === 'learn' ? $('#songbar') : $('#ubar'); if (host && el.parentElement !== host) host.append(el); }
 function counts() { const c = statusCounts(); return { n: c.n, fin: c.finished, scanned: c.scanned, wait: c.waiting, now: c.running, prob: c.problems, ex: c.exported }; }
-function statHtml() {  // the song bar's right end, in every mode: songs set here, the learner's scores, Scores ▸
-  const L = typeof learnCounts === 'function' ? learnCounts() : { done: 0 }, pc = (i) => { const [r, o] = typeof pSure === 'function' ? pSure(i) : [0, 0]; return o ? Math.round(100 * r / o) : null; }, col = (p) => (p == null ? '' : p >= 80 ? 'ok' : 'need');
-  const s = pc(0), p = pc(2);
-  return `<span><b>${L.done}</b> set</span>${s != null ? `<span>Start <b class="${col(s)}">${s}%</b></span>` : ''}${p != null ? `<span>Parts <b class="${col(p)}">${p}%</b></span>` : ''}<button class="tb ${S.scores ? 'on' : ''}" data-sh="scores" title="What the app has learned: its scores over time, lessons and the songs you taught">Scores ▸</button>`;
-}
+// Andy 01:28 Dec 17 ("can we put them into the test panel somehow?"): the song bar's right end no longer shows
+// "N set · Start · Parts · Scores ▸"; they live in the Tests panel (testsAllHtml in tests.js). The empty span stays as
+// the bar's right spacer so the transport stays centred.
+function statHtml() { return ''; }
 function placeStat() { const el = S.tstatEl; if (!el) return; const host = $('#songbar'); if (host && el.parentElement !== host) host.append(el); }
 function counts() { const c = statusCounts(); return { n: c.n, fin: c.finished, scanned: c.scanned, wait: c.waiting, now: c.running, prob: c.problems, ex: c.exported }; }
 function shellRender(force) {
@@ -315,7 +314,7 @@ async function panelClick(e) {
   const br = e.target.closest('.xbrow[data-brel]'); if (br && !e.target.closest('button')) { setLibSel(br.dataset.brel); openSong(br.dataset.brel); return shellRender(true); }
   const b = e.target.closest('[data-sh]'); if (b) return shAct(b.dataset.sh);
 }
-document.addEventListener('click', (e) => { const b = e.target.closest('#tstat [data-sh], #rlhint [data-sh], #ldone [data-sh]'); if (b) { e.stopPropagation(); shAct(b.dataset.sh); } }, true);
+document.addEventListener('click', (e) => { const b = e.target.closest('#tstat [data-sh], #rlhint [data-sh], #ldone [data-sh], #rpanel [data-sh]'); if (b) { e.stopPropagation(); shAct(b.dataset.sh); } }, true);
 async function shAct(k) {
   const run = S.job && S.job.running;
   if (k === 'play') { const rel = (S.pv && S.pv.rel) || S.ubarRel; if (rel) return pvPlay(rel, 'ful'); return; }

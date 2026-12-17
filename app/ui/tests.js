@@ -41,6 +41,12 @@ function testScoreHtml(run, big) {
   const cells = TEST_SCORE.map(([k, l]) => { const v = run.score[k] || [0, 0], p = testPct(v);
     return `<span class="tsc" title="${l}: the app's guess was right on ${v[0]} of ${v[1]} songs you set">${l} <b class="${p == null ? 'mut' : p >= 80 ? 'ok' : 'need'}">${p == null ? '–' : p + '%'}</b>${big && v[1] ? `<small>${v[0]}/${v[1]}</small>` : ''}</span>`; }).join('');
   return `<div class="tscore ${big ? 'big' : ''}">${cells}</div>`; }
+// the whole library's score (was on the song bar's right end until Dec 17): Groove and Parts over every song he set,
+// and Scores ▸, which opens "What the app has learned" in the big panel
+function testsAllHtml() {
+  const pc = (i) => (typeof pSure === 'function' ? testPct(pSure(i)) : null), col = (p) => (p == null ? 'mut' : p >= 80 ? 'ok' : 'need');
+  const g = pc(0), p = pc(2), cell = (l, v) => `<span class="tsc">${l} <b class="${col(v)}">${v == null ? '–' : v + '%'}</b></span>`;
+  return `<div class="tall"><div class="tph">All set songs</div><div class="tallrow"><div class="tscore">${cell('Groove', g)}${cell('Parts', p)}</div><button class="tb ${S.scores ? 'on' : ''}" data-sh="scores" title="What the app has learned: its scores over time, lessons and the songs you taught">Scores ▸</button></div></div>`; }
 function testsHtml() {
   testsLoad();
   const T = S.tests; if (!T) return '<div class="rpbody"><div class="hnote">Loading the tests…</div></div>';
@@ -52,7 +58,7 @@ function testsHtml() {
       <div class="tsongs">${testOrder(cur).map((r) => `<div class="tsong ${dn.has(r) ? 'done' : ''} ${S.song === r ? 'cur' : ''}" data-tsong="${esc(r)}" title="${dn.has(r) ? 'Set' : 'To do'} · click: open it below · double-click: open in Learn"><i>${dn.has(r) ? '✓' : ICON.bulb}</i><span>${esc(shortName(r))}</span></div>`).join('')}</div></div>`; }
   else top = `<div class="trun cur"><div class="trh"><b>No test running</b></div><div class="hnote">${(T.runs || []).length ? 'The last run is finished.' : 'No test runs yet.'} The next run takes ${T.size} songs the app is least sure of, a mix of kinds.</div><div class="tfoot"><button class="tb go" data-ts="next">Make the next run</button></div></div>`;
   const rows = past.map((r) => `<div class="trow" title="Made ${esc(r.made || '')}"><span class="nm">${esc(r.name)}</span><span class="mut">${r.done.length}/${r.rels.length}</span>${testScoreHtml(r, false)}</div>`).join('');
-  return `<div class="rpbody">${top}${rows ? `<div class="tpast"><div class="tph">Earlier runs</div>${rows}</div>` : ''}</div>`;
+  return `<div class="rpbody">${top}${testsAllHtml()}${rows ? `<div class="tpast"><div class="tph">Earlier runs</div>${rows}</div>` : ''}</div>`;
 }
 // the lightbulb on Tests: open the run's songs, then Learn (on the run's first song still to do)
 async function testsLearn() {

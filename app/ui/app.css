@@ -866,6 +866,7 @@ body.rails #songbar #sbmid > #lvvol,body.rails #songbar #sbmid > #lvmet,body.rai
 .tsong.done{color:var(--grey-500)}.tsong.done i{color:var(--ring-done)}
 .tsong span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tfoot{display:flex;justify-content:flex-end}
+.tall{padding:8px 12px;border-bottom:1px solid var(--line-row)}.tallrow{display:flex;align-items:center;gap:var(--sp-2)}.tallrow .tscore{flex:1;min-width:0;border-top:0;padding-top:0}
 .tpast{padding:8px 12px}.tph{font-size:var(--fs-label);text-transform:uppercase;letter-spacing:.06em;color:var(--grey-500);margin-bottom:4px}
 .trow{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:4px 0;border-bottom:1px solid var(--line-row);font-size:var(--fs-body)}
 .trow .nm{color:var(--grey-200)}.trow .mut{font-variant-numeric:tabular-nums}.trow .tscore{grid-column:1/-1;gap:var(--sp-3)}
