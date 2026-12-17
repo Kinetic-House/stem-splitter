@@ -271,6 +271,8 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
     if (T && T.n > T.done) {
       const lib = await p.evaluate(() => ({ rels: [...document.querySelectorAll('#tray .lrow[data-rel]')].map((r) => r.dataset.rel), heads: document.querySelectorAll('#tray .lrow.lgh').length }));
       ok('T3 on Tests the library lists the run\'s songs in run order, no To check / Ready to export headings', lib.heads === 0 && JSON.stringify(lib.rels) === JSON.stringify(T.rels), { lib, want: T.rels });
+      const tp = await p.evaluate(() => ({ tsongs: document.querySelectorAll('#rptop .tsong').length, steps: document.querySelectorAll('#rptop .scsong').length }));
+      ok('T8 the Tests panel lists no songs and shows the picked song\'s steps (This song)', tp.tsongs === 0 && tp.steps === 1, tp);
       await p.click('#rpgo'); await wait(2500); s = await st();
       ok('T4 the lightbulb on Tests opens the TOP song of the Tests list in Learn', s.tab === 'learn' && s.song === T.rels[0], s);
       { // Andy 20:44: moving the Groove rebuilds the grid in the background: saved, no reload, nothing left unsaved
