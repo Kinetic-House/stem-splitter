@@ -929,3 +929,16 @@ svg.ic{flex:none;display:inline-block;vertical-align:-2px}
 #wavewrap>#partsband .pt.picked{box-shadow:none}
 #wavewrap>#partsband .pt:not(.guess) b{box-shadow:inset 0 0 0 1px var(--picked-ink)}
 #wavewrap>#partsband .pt.picked:not(.guess) b{box-shadow:inset 0 0 0 2px var(--picked-box)}
+/* Andy 2026-12-17 04:20: Scan's fill guesses live on the parts bar, and only while the drum stem is open; his own fills stay at the bottom of the wave */
+#wavewrap>#fillband:not(.onbar) .pt.guess{display:none}
+#wavewrap>#fillband.onbar .pt.guess{top:4px!important;height:16px!important;background:var(--grey-850)!important;border-left:1px solid var(--guess-edge);border-right:1px solid var(--guess-edge);z-index:3}
+#wavewrap>#fillband.onbar .pt.guess b.fl{position:absolute;right:-1px;top:0;color:var(--guess-text);background:var(--grey-850);border-right:1px solid var(--guess-edge);font:400 10px/16px var(--font);white-space:nowrap}/* the name runs left from the fill's end, so it never covers the next drum part's name */
+/* Andy 2026-12-17 04:27: a part that starts on Bar 1 has a black left edge, in line with the black Bar 1 box above it */
+/* Andy 2026-12-17 04:30-04:31 (Live screenshot): HIS part blocks are solid like Live's arrangement clips (part colour, dark regular name
+   at the left, thin dark outline, no coloured join lines); Scan's guesses stay a skeleton (edges and name only) */
+#wavewrap>#partsband .pt:not(.guess) b{color:var(--picked-ink);font:400 12px/18px var(--font);padding:0 6px}
+#wavewrap>#partsband .pjoin{display:none}
+#wavewrap>#partsband .pt.at1.guess b{border-left-color:var(--mark-drop)!important}
+#wavewrap>#partsband .pt.at1.scanpart b{border-left-color:var(--mark-drop)!important}
+#wavewrap>#partsband .pt.guess:has(+ .pt.at1) b,#wavewrap>#partsband .pt.guess:has(+ .pedge + .pt.at1) b{border-right-color:transparent!important}  /* no grey line beside the black Bar 1 edge */
+#wavewrap>#partsband .pt.at1.guess{opacity:1}#wavewrap>#partsband .pt.at1.guess b{color:color-mix(in srgb,var(--guess-text) 60%,transparent)!important;border-right-color:color-mix(in srgb,var(--guess-edge) 60%,transparent)!important}  /* full-strength black edge; the rest looks like the other guesses */
