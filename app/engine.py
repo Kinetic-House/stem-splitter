@@ -2521,23 +2521,73 @@ def _stem_levels_fn(song: Path):
 
 
 _CHORD_CACHE: dict = {}
+_CHART: dict = {"mtime": None, "data": {}}
+CHART_INFO: dict = {}  # str(ton) -> the chart's fit for the last reading (chords.chart_bonus info + "key")
 
 
-def _chord_frames(ton):
+def chart_of(song) -> str | None:
+    """The Chordonomicon chart (chord text with section tags) for a song, or None. Only songs whose Spotify preview
+    lined up with Andy's file are in STATE/chordonomicon.json (tools/chordonomicon_import.py builds it)."""
+    f = STATE / "chordonomicon.json"
+    try:
+        mt = f.stat().st_mtime
+    except OSError:
+        return None
+    if _CHART["mtime"] != mt:
+        try:
+            _CHART.update(mtime=mt, data=json.loads(f.read_text()))
+        except Exception:  # noqa: BLE001
+            _CHART.update(mtime=mt, data={})
+    if song is None:
+        return None
+    try:
+        rel = path_to_rel(Path(song))
+    except Exception:  # noqa: BLE001
+        return None
+    e = _CHART["data"].get(rel)
+    return (e or {}).get("chords") or None
+
+
+def _song_of_ton(ton):
+    """The full song next to a tonal stem ("X (ton).flac" -> "X.flac" or "X (ful).flac"), or None."""
+    p = Path(ton)
+    b = p.name[:-len(" (ton).flac")] if p.name.endswith(" (ton).flac") else None
+    if not b:
+        return None
+    for d in (p.parent, p.parent.parent):
+        for n in (f"{b}.flac", f"{b}.wav", f"{b} (ful).flac"):
+            if (d / n).exists():
+                return d / n
+    return None
+
+
+def _chord_frames(ton, song=None):
     """Chord labels (with 7ths, e.g. "A#m7"; "N" = none) every 2048 samples (~46 ms) of a tonal stem, and their
     times (chords.read, Andy 2026-12-16: the 7ths reader won 34 of 35 expert-checked songs). Cached per file."""
     import numpy as np
     import chords as CH
-    key = (str(ton), Path(ton).stat().st_mtime if Path(ton).exists() else None)
+    chart = chart_of(song if song is not None else _song_of_ton(ton))
+    key = (str(ton), Path(ton).stat().st_mtime if Path(ton).exists() else None, chart)
     if key in _CHORD_CACHE:
         return _CHORD_CACHE[key]
-    seen = _saved(ton, f"chords{CH.VERSION}")
-    if seen is not None and "ch" in seen:
+    # a song with a Chordonomicon chart is read favouring the chart's chords (chords.read_with_chart); the saved
+    # reading carries the chart so a new or changed chart reads again
+    name = f"chords{CH.VERSION}" + ("c" if chart else "")
+    seen = _saved(ton, name)
+    if seen is not None and "ch" in seen and (not chart or str(seen.get("chart", "")) == chart):
         _CHORD_CACHE.clear()
         _CHORD_CACHE[key] = ([str(c) for c in seen["ch"]], np.asarray(seen["t"], float))
+        if chart and "info" in seen:
+            CHART_INFO[str(ton)] = json.loads(str(seen["info"]))
         return _CHORD_CACHE[key]
-    ch, t = CH.read(ton)
-    _save_heard(ton, f"chords{CH.VERSION}", {"ch": np.array([str(c) for c in ch]), "t": np.asarray(t, float)})
+    if chart:
+        ch, t, info = CH.read_with_chart(ton, chart)
+        CHART_INFO[str(ton)] = info
+        _save_heard(ton, name, {"ch": np.array([str(c) for c in ch]), "t": np.asarray(t, float),
+                                "chart": np.array(chart), "info": np.array(json.dumps(info))})
+    else:
+        ch, t = CH.read(ton)
+        _save_heard(ton, name, {"ch": np.array([str(c) for c in ch]), "t": np.asarray(t, float)})
     _CHORD_CACHE.clear()
     _CHORD_CACHE[key] = (list(ch), np.asarray(t, float))
     return _CHORD_CACHE[key]
