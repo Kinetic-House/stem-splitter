@@ -31,12 +31,13 @@ function toast(msg, ms = 4000) { if (S.partNo && !/^Intro is always/.test(msg)) 
 // One colour table (DESIGN.md section 1): every stem, part and marker colour is a token in the :root block of app.css.
 // The page uses them as var(--x); the canvas drawing and the Push LEDs read the same values here. Change a colour there, never here.
 const tok = (n) => getComputedStyle(document.documentElement).getPropertyValue('--' + n).trim();
-const FONT = tok('font') || 'system-ui';  /* --font in app.css: the Mac's own font (Andy 2026-12-17) */
+const FONT = tok('font') || 'system-ui';
+const LANE_A = tok('lane-a') || '#4d4d4d', LANE_B = tok('lane-b') || '#464646', PICKED = tok('picked') || '#748890';  /* waveform bars (Live 12 clip view) */  /* --font in app.css: the Mac's own font (Andy 2026-12-17) */
 /* One look for every single-point Scan guess on the wave (Groove, Intro, Restart, a part start, a question's other
    guess): a faint dashed ink line and the name beside it, no colour, no flag, no "?" (Andy 2026-12-17). on = the one picked. */
 function guessLine(g, x, H, name, on, y0) { g.save(); g.strokeStyle = tok('ink') || '#1e1e1e'; g.lineWidth = 1; g.globalAlpha = on ? 1 : 0.6; g.setLineDash([3, 3]);
   g.beginPath(); g.moveTo(x, y0 || 0); g.lineTo(x, H); g.stroke(); g.setLineDash([]); g.globalAlpha = on ? 1 : 0.85; g.fillStyle = tok('ink') || '#1e1e1e';
-  g.font = `600 10px ${FONT}`; g.fillText(name, x + 4, 37); g.restore(); }
+  g.font = `400 10px ${FONT}`; g.fillText(name, x + 4, 37); g.restore(); }
 const LABC = { drop: tok('mark-drop'), intro: tok('mark-intro'), section: tok('mark-section') }; // warp marker label colours (Andy 2026-12-11)
 // song parts (Andy 2026-12-13 18:23-18:58): every part start gets a named tab; the part after The One is the Section
 const PART_NAMES = ['Intro', 'Verse', 'Pre', 'Chorus', 'Post', 'Bridge', 'Instrumental', 'Break'];  // Andy 2026-12-14: 8 types (old Post-chorus = Post, Build-up = Pre, Breakdown = Break, Groove A/B/C = Instrumental, Outro = Chorus)
@@ -135,7 +136,7 @@ function bandItems() { const ps = partsNow(), labs = partLabels(ps), out = { loo
   return out; }
 /* Andy 22:13: stem icons show only where the full name fits beside them; otherwise only on hover */
 const iconsFar = () => S.span > barLen() * 16;  // Andy 22:15 (card): more than 16 bars on screen = no stem icons at all; zoom in to see and tick them
-const nameW = (t) => { const c = nameW.c || (nameW.c = document.createElement('canvas').getContext('2d')); c.font = `600 12px ${FONT}`; return c.measureText(t).width; };
+const nameW = (t) => { const c = nameW.c || (nameW.c = document.createElement('canvas').getContext('2d')); c.font = `400 12px ${FONT}`; return c.measureText(t).width; };
 function renderBands(W) { const lb = $('#loopband'), fb = $('#fillband'); if (!lb || !fb) return;
   const it = S.warp && S.info ? bandItems() : { loops: [], fills: [] }; S.bandItems = it;
   const blk = (g, k) => { const a = beatToX(g.b0, W), z = beatToX(g.b1, W); if (z < 0 || a > W) return '';
@@ -194,11 +195,9 @@ function partEdges(W) { if (!S.info || !S.warp) return []; const ps = partsNow()
 function pickedBox(e) { return { l: e.L - (e.join ? 1 : 0), r: e.nextJoin ? e.R - 1 : e.R - 2 }; }
 function partRulerEdges(W) { let h = '', top = ''; for (const e of partEdges(W)) { h += `<i style="position:absolute;top:0;bottom:0;left:${e.L - (e.join ? 1 : 0)}px;width:2px;background:${e.left}"></i>`; if (e.right) h += `<i style="position:absolute;top:0;bottom:0;left:${e.R - 2}px;width:2px;background:${e.right}"></i>`;
     if (e.picked) { const k = pickedBox(e); for (const [x, c] of [[k.l, '#fff'], [k.r, '#fff'], [k.l + 2, e.c], [k.r - 2, e.c]]) top += `<i style="position:absolute;top:0;bottom:0;left:${x}px;width:2px;background:${c}"></i>`; } } return h + top; }  // picked outline last, on top
-function partTints(g, W, H) { if (!S.info || !S.warp) return; const ps = partsNow(); g.save();
-  ps.forEach((p, i) => { if (!p.name) return; const gs = partGuess(p); if (gs) return;  /* Andy 08:02 Dec 15: the app's guesses are only a small label under the warp strip, no wash */ const a = beatToX(p.b, W), z = i + 1 < ps.length ? beatToX(ps[i + 1].b, W) : partEndX(W); if (z < 0 || a > W) return;
-    g.globalAlpha = gs ? 0.09 : S.sel === 'part' && S.selPart === i ? 0.3 : (typeof viewFar === 'function' && viewFar(W) ? 0.16 : 0.1);  /* Andy 08:06 Dec 16: the picked part is a stronger wash of its own colour (no lines in the waveform) */  /* Andy 2026-12-15 15:58: a faint wash (full colour lives in the strip with the part's name); zoomed out it's a little stronger (was solid, Andy 07:02) */ g.fillStyle = PARTC[p.name] || '#ccc'; g.fillRect(Math.max(0, a), WARP_LANE, Math.min(W, z) - Math.max(0, a), H - WARP_LANE);
-    });  /* Andy 07:42 Dec 16: a part's start line is 2 px in the part's own colour (was 3 px near-black, too dark on a warp marker) */
-  g.restore(); }
+function partTints(g, W, H) { if (!S.info || !S.warp) return;  /* Andy 04:08 Dec 17: like Live 12, no colour wash on the waveform; only the picked part is highlighted, Live's blue-grey behind the dark wave */
+  const q = S.sel === 'part' && typeof pickedSpan === 'function' ? pickedSpan() : null; if (!q) return;
+  const a = beatToX(q.a, W), z = beatToX(q.z, W); if (z < 0 || a > W) return; g.save(); g.fillStyle = PICKED; g.fillRect(Math.max(0, a), WARP_LANE, Math.min(W, z) - Math.max(0, a), H - WARP_LANE); g.restore(); }
 // Andy 06:28 Dec 15: each part's length, large, in a box in the bottom half of the part (just the number, Andy 06:29)
 function partLens(g, W, H) { if (!S.info || !S.warp) return; const ps = partsNow(), endB = S.full ? beatAt(S.full.dur) : S.p0 + S.span; g.save();
   ps.forEach((p, i) => { if (!p.name) return; const gs = partGuess(p); if (gs) return; const e = i + 1 < ps.length ? ps[i + 1].b : endB, a = beatToX(p.b, W), z = beatToX(e, W);

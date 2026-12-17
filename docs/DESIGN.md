@@ -301,3 +301,20 @@ Andy, UI audit (thread "Audit the app's UI and design system"):
 - **A button that can't be pressed yet is grey**, never faded orange (see States).
 - Empty Song rack pad names are `--grey-200` so they can be read.
 - **Calmer Check** (same day): the question box has a 1px grey edge, and "you fixed" in the score key is white. Next, the step you're on and the bulb stay orange.
+
+## 13. Live 12 default skin (2026-12-17)
+
+Andy sent a screenshot of Live 12's default skin and asked for the app to look "as close to this as possible" (thread "Match the app to Live 12's default skin"). Values were measured from that screenshot. These rules replace the older ones where they differ.
+
+- **Greys:** panels `--grey-800` #434343, rows #3e3e3e, window #383838, picked/hover steps #4b4b4b and #575757, buttons #5a5a5a, words `--grey-200` #d3d3d3. The gaps between panels and the panel lines (`--gap`, `--line-panel`) are #2e2e2e, not near-black.
+- **One weight:** every word is regular (400), as in Live. This replaces "two weights only" in section 2.
+- **Waveform bars:** dark like Live's clip view, alternating `--lane-a` #4d4d4d and `--lane-b` #464646 per bar (read by `LANE_A`/`LANE_B` in core.js). This replaces the Dec 12 lighter bars. The ruler sits on `--lane-a` with light numbers.
+- **Picked song or folder:** Live's blue-grey row `--picked` #748890 with dark words (`--picked-ink`, `--picked-quiet` for the artist, `--picked-box` for the key chip). This is the one colour that doesn't mean a stem, a part or "needs you": it means "picked", as in Live's browser.
+- **Waveform lanes, top to bottom:** bar.beat ruler, parts bar, warp strip (Andy, same evening). The stem column's labels follow the same order (Bars, Parts, Warp).
+
+Andy also looked at light panels with black words (like Live's Mid Light theme) and chose the default skin instead.
+
+![Live 12 default skin](design-img/live12-default-skin.png)
+- **Waveform like Live (Andy 04:08-04:09, from his Live 13 screenshots):** no part-colour wash on the waveform. The picked part (and a dragged highlight) is Live's blue-grey `--picked` behind the dark wave. Each block on the parts bar has a thin black outline; the picked block's edge is the lighter `--picked-box`, with no outline running down the waveform. Warp markers are Live's small orange square on their grid line (was a tab with a point). Andy's Live is version 13; "Live 12" above means the same default skin.
+
+![waveform like Live](design-img/live-waveform.png)

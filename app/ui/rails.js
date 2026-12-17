@@ -323,7 +323,7 @@ function rlDrawStretch() { const L = RL.stretch; if (!L || !L.length || !S.warp)
     const a = k > 0 ? S.warp[k - 1][0] : st.B - 8, b = k < S.warp.length - 1 ? S.warp[k + 1][0] : st.B + 8, on = q && q.kind === 'drift' && Math.abs(q.b - st.B) < 0.01;
     g.save(); g.strokeStyle = on ? 'rgba(255,165,41,.85)' : 'rgba(255,165,41,.6)'; g.lineWidth = 1; g.setLineDash([3, 3]);
     for (let x0 = Math.ceil(a); x0 <= b; x0++) { const x = Math.round(beatToX(beatAt(secAt(x0, st.old)), Wd)) + .5; if (x < 0 || x > Wd) continue; g.beginPath(); g.moveTo(x, WARP_LANE); g.lineTo(x, H); g.stroke(); }  // where each beat sat before
-    g.setLineDash([]); g.font = `600 11px ${FONT}`; g.textBaseline = 'top';
+    g.setLineDash([]); g.font = `400 12px ${FONT}`; g.textBaseline = 'top';
     const lab = (x, s0, s1) => { const o = rlBpm(st.old, s0, s1), n = rlBpm(S.warp, s0, s1); if (!o || !n) return; const tx = `${o.toFixed(1)} → ${n.toFixed(1)} BPM`, w = g.measureText(tx).width + 10;
       g.fillStyle = 'rgba(20,20,20,.8)'; g.fillRect(x - w / 2, WARP_LANE + 4, w, 17); g.fillStyle = on ? '#ffa529' : '#ddd'; g.fillText(tx, x - w / 2 + 5, WARP_LANE + 7); };
     lab(beatToX(Math.max((a + st.B) / 2, st.B - 3), Wd), a, st.B); lab(beatToX(Math.min((st.B + b) / 2, st.B + 3), Wd), st.B, b); g.restore(); } }  // labels beside the flag, so they show when zoomed in
