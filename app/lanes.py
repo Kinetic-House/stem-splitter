@@ -13,6 +13,7 @@ from pathlib import Path
 import numpy as np
 
 import engine as E
+import starts
 
 GROOVES = ["Backbeat", "Funk", "Disco", "Four on the floor", "Half-time", "Shuffle", "Motown", "Boom bap",
            "Breakbeat", "One drop", "Bossa", "Afrobeat", "Two-step"]  # the library list's names (Andy 20:34)
@@ -177,13 +178,16 @@ def _clean_cuts(stem: str, cuts) -> list | None:
         y = {"b": b, "n": n, "by": "andy" if c.get("by") == "andy" else "app"}
         if stem == "drm" and n:
             y["l"] = str(c.get("l") or "A")[:1].upper()
-        if out and abs(out[-1]["b"] - b) < 1e-3:
-            out[-1] = y
-        else:
-            out.append(y)
-    while len(out) > 1 and not out[-1]["n"] and not out[-2]["n"]:
-        out.pop()  # two blanks at the end: the first one is the end
-    return out
+        out.append(y)
+    return starts.tidy(out, "n")  # one per beat, named wins, two blanks at the end -> the first is the end
+
+
+def check_cuts(by_stem: dict) -> None:
+    """Raises on any stem or name a save can't take, so a Set writes all of it or none of it."""
+    for stem, cuts in (by_stem or {}).items():
+        if stem not in FIX_KEY:
+            raise ValueError(f"no bar for {stem}")
+        _clean_cuts(stem, cuts)
 
 
 def set_cuts(rel: str, stem: str, cuts, draft: bool = False) -> dict:
@@ -200,13 +204,7 @@ def _apply_cuts(stem: str, app_blocks: list, cuts: list) -> list:
         return next((x for x in app_blocks if x["b0"] - 1e-6 <= b < x["b1"] - 1e-6), None)
     end = max([x["b1"] for x in app_blocks] or [0])
     out = []
-    for i, c in enumerate(cuts):
-        if not c.get("n"):
-            continue
-        b0 = float(c["b"])
-        b1 = float(cuts[i + 1]["b"]) if i + 1 < len(cuts) else max(end, b0 + 4)
-        if b1 <= b0:
-            continue
+    for c, b0, b1 in starts.spans(cuts, end, "n", 4):
         u = under(b0) or {}
         y = {"b0": b0, "b1": b1, "by": c.get("by") or "andy"}
         if stem == "drm":
@@ -233,6 +231,7 @@ def lane(rel: str, stem: str) -> dict:
             raise
         E._log(f"lane {stem}: {rel}: Scan's blocks not read ({type(e).__name__}: {e})")
         out = {"blocks": [], "names": GROOVES if stem == "drm" else VOCALS if stem == "vox" else []}
+    out["scan"] = out.get("blocks") or []  # Scan's own blocks, for "Back to Scan's blocks" before Set
     if cuts is not None:
         out["blocks"] = _apply_cuts(stem, out.get("blocks") or [], cuts)
         out["cuts"] = cuts
