@@ -269,8 +269,8 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
     ok('T2 the lightbulb made a run that lists songs with a score row', !!T && T.n > 0 && !!(await p.$('#rptop .tscore.big')), T);
     await shot('t-tests');
     if (T && T.n > T.done) {
-      const lib = await p.evaluate(() => ({ rows: document.querySelectorAll('#tray .lrow[data-rel]').length, note: (document.querySelector('#tray .empty') || {}).textContent || '', panel: document.querySelectorAll('#rptop .tsong').length }));
-      ok('T3 on Tests the run\'s songs are listed only in the panel (library empty)', lib.rows === 0 && /Tests panel/.test(lib.note) && lib.panel === T.n, lib);
+      const lib = await p.evaluate(() => ({ rels: [...document.querySelectorAll('#tray .lrow[data-rel]')].map((r) => r.dataset.rel), heads: document.querySelectorAll('#tray .lrow.lgh').length }));
+      ok('T3 on Tests the library lists the run\'s songs in run order, no To check / Ready to export headings', lib.heads === 0 && JSON.stringify(lib.rels) === JSON.stringify(T.rels), { lib, want: T.rels });
       await p.click('#rpgo'); await wait(2500); s = await st();
       ok('T4 the lightbulb on Tests opens the TOP song of the Tests list in Learn', s.tab === 'learn' && s.song === T.rels[0], s);
       { // Andy 20:44: moving the Groove rebuilds the grid in the background: saved, no reload, nothing left unsaved
