@@ -433,7 +433,7 @@ function scoreTop() { const rel = S.song; if (!rel || S.tab !== 'learn') return;
   S.scoreT = setTimeout(() => api('/api/song/score', { rel }).then((r) => { S.scoreT = null; S.songScore = r; if (S.song === rel && S.tab === 'learn') rpRender(); }).catch(() => { S.scoreT = null; }), 250); }
 function songScoreHtml() { const rel = S.song; if (!rel) return '<div class="scsong"><div class="trsub">Pick a song to see its score.</div></div>';
   const r = S.songScore && S.songScore.rel === rel ? S.songScore : null; if (!r && !S.scoreT) scoreTop();
-  const nm = rel.split('/').pop().replace(/\.[^.]+$/, '').replace(/^\S+_\S+\s+/, '').replace(/\s*\((ful|drm|ton|vox)\)$/, '');
+  const nm = songTitle(rel.split('/').pop()).replace(/\s*\((ful|drm|ton|vox)\)$/, '').replace(/ - /, ' – ');  // same name as the song bar (UI audit Dec 17)
   let h = `<div class="scsong"><div class="schd">This song</div><div class="scname" title="${esc(rel)}">${esc(nm)}</div>`;
   if (!r) return h + '<div class="trsub">Loading…</div></div>';
   const order = typeof TORDER !== 'undefined' ? TORDER : [0, 2, 1, 4, 5];
