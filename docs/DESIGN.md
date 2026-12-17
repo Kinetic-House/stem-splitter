@@ -281,3 +281,12 @@ The tokens live in the `:root` block at the top of `app/ui/app.css`: one grey ra
 The after picture is the live :8770 app restyled in a preview tab, not a drawing.
 
 ![before/after](design-img/design-hifi-before-after.png)
+
+## 11. Scan's guesses: one minimal look (2026-12-17)
+
+Andy, thread "Make Scan's guesses minimal and matching".
+
+- **Every Scan guess is only its name between two thin edges.** No colour, no box, no "?". Tokens `--guess-edge` and `--guess-text` in app.css.
+- Parts and the drum / singer names sit on the dark parts row in grey; fills and loops sit just under the warp strip in ink, on every stem.
+- Single-point guesses (Groove, Intro, Pickup, Restart, a part start in Check, a question's other guess) are a faint dashed ink line with the name beside it, drawn by `guessLine()` in core.js. The question's other guess is no longer yellow.
+- Once Andy checks or sets something it gets its full colour back, as before.

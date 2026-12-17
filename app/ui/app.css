@@ -9,7 +9,7 @@
   --window:var(--grey-900);--panel:var(--grey-800);--row:var(--grey-850);--row-picked:var(--grey-700);--btn:var(--grey-650);--btn-hover:var(--grey-600);
   --btn-on:var(--grey-400);--text:var(--grey-200);--text-quiet:var(--grey-350);--text-faint:var(--grey-500);--ink:var(--grey-950);--done:var(--grey-150);
   /* line kinds (Andy 2026-12-16, thread "Unify the app's edge and line styles"): every edge is one of these */
-  --line-panel:var(--grey-950);--line-row:var(--grey-750);--line-box:var(--grey-600);--line-guess:var(--grey-500);
+  --line-panel:var(--grey-950);--line-row:var(--grey-750);--line-box:var(--grey-600);--line-guess:var(--grey-500);--guess-edge:var(--grey-500);--guess-text:var(--grey-350);
   --shadow-pop:0 8px 20px rgba(0,0,0,.5);
   /* needs you */
   --needs:#ffa529;--needs-soft:#ffd27a;
@@ -262,7 +262,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .titem.ok{color:var(--grey-350)}
 .tbox{flex:0 0 13px;height:13px;border:1px solid var(--line-box);border-radius:var(--radius);display:inline-flex;align-items:center;justify-content:center;font-size:10px;color:var(--grey-950);transform:translateY(2px)}
 .titem.ok .tbox{background:var(--grey-150);border-color:var(--grey-150)}
-.tguess{color:var(--needs-soft);font-size:12px;border:1px dashed var(--needs-soft);border-radius:var(--radius);padding:0 3px;margin-left:3px}
+.tguess{color:var(--guess-text);font-size:12px;border-left:1px solid var(--guess-edge);border-right:1px solid var(--guess-edge);padding:0 4px;margin-left:3px}
 .tbtns{display:flex;gap:var(--sp-2);flex-wrap:wrap;margin-top:8px}.tbtns .tb{flex:1 1 auto}
 .tctl{display:flex;flex-direction:column;gap:var(--sp-1);margin-top:8px;border-top:1px solid var(--line-row);padding-top:8px}
 .tctl label{display:grid;grid-template-columns:88px minmax(0,1fr);align-items:center;gap:var(--sp-2);font-size:12px;color:var(--grey-350)}
@@ -353,7 +353,6 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 #wavewrap>#partsband{position:absolute;left:0;right:0;height:auto;background:none;border:0;pointer-events:none;overflow:hidden;z-index:2}
 #wavewrap>#partsband .pt{top:0;bottom:0;background:none;border-left:0;padding:0;pointer-events:none;overflow:visible}
 #wavewrap>#partsband .pt b{position:absolute;top:4px;left:5px;max-width:calc(100% - 10px);overflow:hidden;text-overflow:ellipsis;font:600 12px/16px var(--font);padding:0 5px;border-radius:var(--radius);background:rgba(17,17,17,.78)}
-#wavewrap>#partsband .pt.guess b{opacity:.75;font-weight:600}
 #wavewrap>#partsband .pt.picked{box-shadow:inset 0 0 0 2px var(--grey-0)}
 #wavewrap>#partsband .pedge{position:absolute;top:50%;bottom:0;width:10px;pointer-events:auto;cursor:ew-resize}
 #wavewrap>#partsband .pedge:hover::after{content:'';position:absolute;left:4px;top:0;bottom:0;width:2px;background:var(--grey-0)}
@@ -363,7 +362,6 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 #wavewrap>#fillband .pt{overflow:visible!important;top:auto!important;bottom:0!important;height:16px!important;background:none!important;border-left:0;border-bottom:2px solid var(--fill-label);pointer-events:auto;padding:0 0 0 2px!important;color:var(--grey-950)}
 #wavewrap>#fillband .pt b.fl{display:inline-block;background:var(--fill-label);color:var(--grey-950);padding:0 4px;border-radius:var(--radius) 2px 0 0;font:600 10px/14px var(--font);white-space:nowrap;vertical-align:top}
 #wavewrap>#fillband .pt .sis{display:none}
-#wavewrap>#fillband .pt.guess{border-bottom-style:dashed}#wavewrap>#fillband .pt.guess b.fl{background:rgba(255,122,162,.45)}
 #wavewrap>#fillband .pt.picked{box-shadow:none;border-bottom-color:var(--grey-0)}
 /* Andy 05:45-05:46 Dec 15: the stem column is just big centred icons (name on hover); click = show + hear that stem, right-click = its settings */
 #stemcol{flex:0 0 64px}#stemhd>div{font-size:0!important;padding:0!important}
@@ -395,7 +393,6 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 
 /* Andy 06:49 Dec 15: part name = solid block in its colour, centred in the part on the waveform */
 #wavewrap>#partsband .pt b{top:50%;left:50%;transform:translate(-50%,-50%);font:600 12px/20px var(--font);padding:0 9px;border-radius:var(--radius)}
-#wavewrap>#partsband .pt.guess b{opacity:.55}
 /* Andy 06:52 Dec 15: name block at the very bottom, hugging the part's left edge */
 #wavewrap>#partsband .pt b{top:auto;bottom:0;left:0;transform:none;border-radius:0 3px 0 0}
 .stepc{max-width:100%;min-width:0}  /* Dec 15 cleanup: long Step text no longer runs into the Tags column */
@@ -407,12 +404,16 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 /* Andy 00:07-00:18 Dec 16: the Set tag (no locks, no Save button) */
 .settag{display:inline-flex;align-items:center;height:24px;padding:0 10px;border:0;border-radius:12px;font:600 12px var(--font);white-space:nowrap;cursor:default;background:none}.settag.off{display:none}.settag.on{color:var(--ring-done);background:color-mix(in srgb,var(--ring-done) 16%,transparent)}.settag.chg{color:var(--needs);background:color-mix(in srgb,var(--needs) 16%,transparent);cursor:pointer}.settag.chg:hover{background:color-mix(in srgb,var(--needs) 26%,transparent)}.settag.ver{color:var(--needs-soft);border:1px solid var(--needs);cursor:pointer}.settag.sm{height:18px;padding:0 7px;font-size:12px}#songbar #chglist{left:0;right:auto}
 
-/* Andy 08:02 Dec 15: the app's guesses are small labels just under the warp strip, no wash over the waveform.
-   Guessed parts on the first row, guessed fills on the second; his own parts and fills stay as they are. */
-#wavewrap>#partsband .pt.guess b{top:0;bottom:auto;left:0;transform:none;opacity:1;font:600 10px/14px var(--font);padding:0 4px;border-radius:0 0 2px 0;max-width:calc(100% - 4px);box-shadow:inset 1px 0 0 var(--grey-950)}
+/* Scan's guesses: ONE look everywhere (Andy 2026-12-17, thread "Make Scan's guesses minimal and matching").
+   A guess is only its name between two thin edges: no colour, no box, no "?". Parts and the drum / singer names sit on
+   the dark parts row (grey); fills and loops sit just under the warp strip on the wave (ink). Checked or set = full colour.
+   Single-point guesses (Groove, Restart, a question's other guess) are drawn on the canvas by guessLine() in core.js. */
+#wavewrap>#partsband .pt.guess b,#wavewrap>#partsband .sb.guess{background:none!important;color:var(--guess-text)!important;opacity:1;box-shadow:none;border:0;border-left:1px solid var(--guess-edge);border-right:1px solid var(--guess-edge);border-radius:0;font:600 10px/14px var(--font);padding:0 4px}
+#wavewrap>#partsband .pt.guess b{top:0;bottom:auto;left:0;right:0;transform:none;max-width:none;box-sizing:border-box}
 #wavewrap>#fillband .pt{bottom:21px!important}
-#wavewrap>#fillband .pt.guess{top:15px!important;bottom:auto!important;height:14px!important;border-bottom:0}
-#wavewrap>#fillband .pt.guess b.fl{background:var(--fill-label);font:600 10px/14px var(--font);border-radius:0 0 2px 2px}
+#wavewrap>#fillband .pt.guess{top:15px!important;bottom:auto!important;height:14px!important;background:none!important;border:0;border-left:1px solid var(--ink);border-right:1px solid var(--ink);border-radius:0}
+#wavewrap>#fillband .pt.guess b.fl{background:none;color:var(--ink);font:600 10px/14px var(--font);border-radius:0;padding:0 3px}
+#wavewrap>#fillband .pt.guess .sis{display:none}
 #footclick{cursor:pointer;color:var(--grey-350);border-radius:var(--radius)}#footclick:hover{color:var(--grey-200)}#footclick.on{color:var(--grey-400)}  /* Andy 08:17: click the metronome icon to turn it on/off; orange = on */
 /* Andy 08:38 Dec 15: the grid size reads as a setting, not a bar number: outlined chip, smaller, muted, with a "Grid" tag */
 /* Andy 08:56 Dec 15 (card): the song's checklist ends with "Set this song"; Confirm leaves the song bar (padlock, ⌘Enter and Push Select still set the song) */
@@ -513,7 +514,6 @@ body:has(#trask) .pfoot:has(#plstart){display:none}
 /* Andy 2026-12-15 15:58 (thread "Grill the app's balance and layout"): each part = a full-colour strip along the top of
    the waveform with its name on it; the wave itself only gets a faint wash (core.js partTints) */
 #wavewrap>#partsband .pt b{top:0;bottom:auto;left:0;right:1px;max-width:none;transform:none;border-radius:0;font:600 12px/16px var(--font);padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#wavewrap>#partsband .pt.guess b{opacity:.5;font-weight:600}
 #wavewrap>#partsband .pt.picked{box-shadow:inset 0 0 0 2px var(--grey-0)}
 /* Andy 2026-12-15 16:10: the stem you're hearing is lit (light tile, full colour), the other three dim */
 #stembox .stem.on{background:var(--grey-700);box-shadow:inset 0 0 0 1px var(--grey-400)}
@@ -901,7 +901,6 @@ body.gridbusy #saveov{background:rgba(0,0,0,.88)}  /* Andy 20:50 Dec 16: black w
 
 /* the parts bar follows the picked stem (Andy 21:04 Dec 16) */
 #wavewrap>#partsband .sb{position:absolute;top:4px;height:16px;box-sizing:border-box;border:1px solid #111;border-radius:var(--radius);color:#111;font:600 12px/14px var(--font);padding:0 3px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:context-menu;pointer-events:auto}
-#wavewrap>#partsband .sb.guess{opacity:.6}
 #wavewrap>#partsband .sb.mine{box-shadow:inset 0 -2px 0 #111}
 /* the stage icon (Andy 22:08-22:17 Dec 16): line icons, yellow = done, grey = not yet */
 .stg{display:inline-grid;place-items:center;width:24px;height:24px;padding:0;border:0;border-radius:var(--radius);background:transparent;cursor:pointer;color:var(--grey-500)}
