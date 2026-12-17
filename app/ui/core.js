@@ -26,7 +26,11 @@ const api0 = async (path, body) => {
   return j;
 };
 let toastT = 0;
-function toast(msg, ms = 4000) { if (S.partNo && !/^Intro is always/.test(msg)) return;  /* a refused part change: the caller toast stays quiet */ const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toastT); ms = Math.min(ms, 3000);  /* Andy 2026-12-16: notes sit top right and fade sooner */ toastT = setTimeout(() => (t.style.display = 'none'), ms); }
+// Andy 07:18 Dec 17: every helper note shows at the lower centre of the waveform (bottom centre of the window when no song is open)
+function toastShow(t) { t.style.display = 'block'; const cv = $('#cv'), r = cv && cv.offsetParent ? cv.getBoundingClientRect() : null;
+  if (r && r.width > 0) { t.style.left = (r.left + r.width / 2) + 'px'; t.style.top = 'auto'; t.style.bottom = Math.max(8, innerHeight - r.bottom + 16) + 'px'; }
+  else { t.style.left = '50%'; t.style.top = 'auto'; t.style.bottom = '16px'; } }
+function toast(msg, ms = 4000) { if (S.partNo && !/^Intro is always/.test(msg)) return;  /* a refused part change: the caller toast stays quiet */ const t = $('#toast'); t.textContent = msg; toastShow(t); clearTimeout(toastT); ms = Math.min(ms, 3000);  /* Andy 2026-12-16: notes sit top right and fade sooner */ toastT = setTimeout(() => (t.style.display = 'none'), ms); }
 
 // One colour table (DESIGN.md section 1): every stem, part and marker colour is a token in the :root block of app.css.
 // The page uses them as var(--x); the canvas drawing and the Push LEDs read the same values here. Change a colour there, never here.

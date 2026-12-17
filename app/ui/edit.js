@@ -286,7 +286,7 @@ document.addEventListener('click', async (e) => {
   try { const d = await api('/api/easy-redo', { prefix: qPrefix(), dry: true }); if (!d.n) return toast('No Set-all songs here.');
     if (!confirm(`Bring ${d.n} song${d.n === 1 ? '' : 's'} you passed with Set all back into Check?\n\nThey unlock for one-by-one checks. Nothing changes until you Set them. Undo is available.`)) return;
     const r = await api('/api/easy-redo', { prefix: qPrefix() }); listChanged(); S.bulkFor = null;
-    const t = $('#toast'); t.innerHTML = `${r.n} song${r.n === 1 ? '' : 's'} back in Check. <button class="tb" id="redoundo">Undo</button>`; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => (t.style.display = 'none'), 12000);
+    const t = $('#toast'); t.innerHTML = `${r.n} song${r.n === 1 ? '' : 's'} back in Check. <button class="tb" id="redoundo">Undo</button>`; toastShow(t); clearTimeout(toastT); toastT = setTimeout(() => (t.style.display = 'none'), 12000);
     $('#redoundo').onclick = async () => { try { const u = await api('/api/easy-redo', { undo: r.stamp }); toast(`Put ${u.n} back as set.`); listChanged(); S.bulkFor = null; await refreshTray(); } catch (y) { toast(y.message); } };
     await refreshTray(); } catch (x) { toast(x.message, 6000); }
 });

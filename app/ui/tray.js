@@ -322,7 +322,7 @@ async function removeSongs(only) {  // Andy 07:12: song + its stems out of the l
   if (!confirm(`Remove ${rels.length} song${rels.length === 1 ? '' : 's'} and ${rels.length === 1 ? 'its' : 'their'} stems from the library?\n\n${list}\n\nThey move to "Stem App/Removed songs" (not erased). Can undo.`)) return false;
   try { const r = await api('/api/songs/remove', { rels });
     if (S.song && rels.includes(S.song)) S.song = null; S.ticked = new Set(); listChanged();
-    const t = $('#toast'); t.innerHTML = `Removed ${r.songs} song${r.songs === 1 ? '' : 's'} (${r.files} files). <button class="tb" id="rmundo">Undo</button>`; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => (t.style.display = 'none'), 12000);
+    const t = $('#toast'); t.innerHTML = `Removed ${r.songs} song${r.songs === 1 ? '' : 's'} (${r.files} files). <button class="tb" id="rmundo">Undo</button>`; toastShow(t); clearTimeout(toastT); toastT = setTimeout(() => (t.style.display = 'none'), 12000);
     $('#rmundo').onclick = async () => { try { const u = await api('/api/songs/remove/undo', { stamp: r.stamp }); toast(`Put back ${u.songs} song${u.songs === 1 ? '' : 's'}.`); await openFolder(S.folder); } catch (y) { toast(y.message); } };
     await openFolder(S.folder); return true; } catch (x) { toast(x.message, 6000); return false; } }  // true: removed (Learn opens the next song)
 function exportRels() { // only the songs the Export tab lists, in the open folder (a bare export renamed every done song on the drive;
@@ -652,7 +652,7 @@ async function tuneClick(e) {
   const z = e.target.closest('[data-tureset]'); if (z) { const [o, f, mk] = z.dataset.tureset.split('|'), lab = (TUNE_ROWS.find((t) => t[0] === mk) || [])[1];
     if (!confirm(`Reset what Scan learned about the ${lab} on "${kindName(o + '|' + f)}" songs?\n\nIts score and settings go back to default so it asks again. Set songs don't change. Can undo.`)) return;
     try { const x = await api('/api/tuning/reset', { prefix: qPrefix(), kind: o + '|' + f, marker: mk });
-      const t = $('#toast'); t.innerHTML = `Reset the ${esc(lab)} for ${esc(kindName(o + '|' + f))}. <button class="tb" id="tuundo">Undo</button>`; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => (t.style.display = 'none'), 12000);
+      const t = $('#toast'); t.innerHTML = `Reset the ${esc(lab)} for ${esc(kindName(o + '|' + f))}. <button class="tb" id="tuundo">Undo</button>`; toastShow(t); clearTimeout(toastT); toastT = setTimeout(() => (t.style.display = 'none'), 12000);
       $('#tuundo').onclick = async () => { try { await api('/api/tuning/undo', { stamp: x.undo }); toast('Put back.'); loadTuning(); refreshQs(); } catch (y) { toast(y.message); } };
       loadTuning(); refreshQs(); } catch (y) { toast(y.message); } }
 }

@@ -755,8 +755,8 @@ body.shell #songbar.ubar>#tstat{flex:0 0 auto}
 .rptabs button:hover{color:var(--grey-150)}
 .rptabs button.on{color:var(--grey-0)}
 .rptabs button.on::after{content:'';position:absolute;left:10px;right:10px;bottom:6px;height:2px;border-radius:1px;background:var(--grey-0)}/* white like Live (Andy 2026-12-17): orange only means needs you */
-/* 6 notes sit top right under the top bar, off the waveform */
-#toast{top:46px;bottom:auto;left:auto;right:12px;transform:none;max-width:420px}
+/* 6 notes sit at the lower centre of the waveform (Andy 07:18 Dec 17; was top right); toastShow() in core.js places them */
+#toast{top:auto;bottom:16px;left:50%;right:auto;transform:translateX(-50%);max-width:420px}
 /* 7 the open song's key keeps its box */
 .lrow.cur .key,.lrow.lsel .key{background:var(--grey-600)}
 /* 9 Scores › Fix songs: the links get their gaps */
