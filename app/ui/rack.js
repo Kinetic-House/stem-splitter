@@ -2,27 +2,28 @@
 // ---------- Song rack: the open song's 4x4 pads, and each stem's Live settings ----------
 // Andy 2026-12-16 03:09-04:34 (thread "Export each song as a Drum Rack", mockup export-panel-v21, "ok build this"):
 // - The right panel's bottom half is the open song's rack: 16 exact-square pads in Live's order (bottom left = pad 1).
-// - This song | Default: each song has its own layout; songs without one follow the Default.
+// - Each song has its own layout; songs without one follow the Default (⋯ menu: Set as default / Reset to default).
 // - Drag a part from the waveform's part strip onto a pad. A pad holds up to 4 slots: a part name ("Chorus" = every
 //   Chorus), one repeat ("Chorus 2") or "Fills". Right-click a pad to move, remove or add slots.
 // - The corner "1/3 ›" steps through the pad's repeats (only when it has more than one).
 // - Click a pad to play its part, click again to stop (like Space, for that part); a key (z x c v ...) plays while held.
 //   Z X C V / A S D F / Q W E R play the bottom three rows too (not while learning: Learn keeps its own keys).
 // - Right-click a stem icon: Volume, High-pass, Warp, Play (Gate/Trigger) and Priority stem for that stem in Live.
-//   No knobs in the app; the exported racks get a section knob (more than 1 repeat) and a Stems knob.
+//   The exported racks get a section knob (more than 1 repeat) and a Stems knob. No knobs on screen: Push 2 turns them
+//   (Andy 2026-12-17: the pads on the Push with the two knobs as in Live), and pads play through them (Stems 0 = Full).
 // The server writes the racks (app/rack.py).
 const RK_SLOTS = 4;
 const RK_KEYS = ['z', 'x', 'c', 'v', 'a', 's', 'd', 'f', 'q', 'w', 'e', 'r'];
 const RK_STEMS = ['ful', 'drm', 'ton', 'vox'];
 const RK_WARP = ['Beats', 'Tones', 'Texture', 'Re-Pitch', 'Complex', 'Complex Pro'];
 const RK_COL = Object.assign({}, typeof PARTC !== 'undefined' ? PARTC : {}, { Intro: '#a6a6a6', Outro: '#a6a6a6', Fills: '#f0474f', Break: '#8c8c8c' });
-S.rk = null; S.rkView = 'song'; S.rkCyc = {};
+S.rk = null; S.rkView = 'song'; S.rkCyc = {}; S.rkKnob = {}; S.rkPick = null;
 
 async function rkLoad(force) {
   const rel = S.song || null;
   if (!rel) { S.rk = null; return rkRender(); }
   if (!force && S.rk && S.rk.rel === rel) return rkRender();
-  try { const r = await api('/api/rack', { rel }); if ((S.song || null) !== rel) return; S.rk = Object.assign(r, { rel }); S.rkCyc = {}; if (r.export) S.rkExp = r.export; }
+  try { const r = await api('/api/rack', { rel }); if ((S.song || null) !== rel) return; S.rk = Object.assign(r, { rel }); S.rkCyc = {}; S.rkKnob = {}; S.rkPick = null; if (r.export) S.rkExp = r.export; }
   catch (x) { S.rk = null; }
   rkRender();
 }
@@ -48,7 +49,7 @@ function rkRender() {
   const rack = rkCur(), parts = rkParts(), def = S.rkView === 'default';
   const menu = !S.rk || def ? '' : rpMore([['setdef', 'Set as default', 'Songs without their own layout start from this one']].concat(S.rk.own ? [['reset', 'Reset to default', 'Drop this song\'s own layout: it follows the Default again']] : []), 'rk');
   const head = `<div class="rkhd"><span class="rkt">Song rack</span><span style="flex:1"></span>
-    <span class="seg rkseg"><button data-rkv="song" class="${def ? '' : 'on'}" aria-pressed="${!def}">This song</button><button data-rkv="default" class="${def ? 'on' : ''}" aria-pressed="${def}" title="Songs without their own layout use the Default">Default</button></span>${menu}</div>`;
+    ${menu}</div>`;  /* Andy 06:15 Dec 17: no This song | Default buttons on the pads (the ⋯ menu keeps Set as default / Reset to default) */
   if (!rack) { const h = head + `<div class="rkempty">${S.song ? 'Loading…' : 'Open a song to build its rack'}</div>`; if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; } return; }
   const order = [12, 13, 14, 15, 8, 9, 10, 11, 4, 5, 6, 7, 0, 1, 2, 3];
   const pads = order.map((i) => {
@@ -60,7 +61,7 @@ function rkRender() {
   }).join('');
   const h = head + `<div class="rkwrap"><div class="rkgrid">${pads}</div></div>`;
   if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; }
-  rkFit();
+  rkFit(); if (typeof PUSH !== 'undefined') PUSH.leds();
 }
 function rkFit() {  // exact squares, as big as the panel allows
   const w = $('#rpbot .rkwrap'), g = $('#rpbot .rkgrid'); if (!w || !g) return;
@@ -99,7 +100,47 @@ function rkPlay(i) {
   const rack = rkCur(); if (!rack || !S.full || !S.warp) return;
   const reps = rkResolve(rack.pads[i], rkParts()); if (!reps.length) return;
   const r = reps[Math.min(S.rkCyc[i] || 0, reps.length - 1)]; if (r.b == null) return;
-  S.rkLit = i; S.cursor = r.b; play(null, Math.max(0, secAt(r.b))); rkRender();
+  S.rkLit = i; S.rkPick = i; S.cursor = r.b; play(null, Math.max(0, secAt(r.b)), null, 0, rkMixFor(i)); rkRender();
+}
+
+// ----- the pad's knobs, as in the exported rack (rack.py): knob 1 picks the repeat (named by the part, only when the
+// pad has more than one), the last knob is Stems. Each pad has its own knobs; both start at 0 like the export
+// (Stems 0 = Full). Push 2 turns the last-hit pad's knobs, as Live's Push does with a Drum Rack pad's macros.
+const RK_FADE = 18;
+function rkZones(stems) {  // the Stems knob's zone per file, Full Drums Tonal Vocal left to right (rack.py zones)
+  const w = RK_STEMS.map((t) => (stems[t] && stems[t].prio ? 1.5 : 1)), tot = w.reduce((a, b) => a + b, 0), e = [0];
+  w.forEach((x) => e.push(e[e.length - 1] + 128 * x / tot)); const E = e.map((x) => Math.round(x)), out = {};
+  RK_STEMS.forEach((t, i) => { const lo = E[i], hi = E[i + 1] - 1, pr = (k) => !!(stems[RK_STEMS[k]] || {}).prio;
+    const fi = i > 0 && !pr(i) && !pr(i - 1) ? RK_FADE / 2 : 0, fo = i < 3 && !pr(i) && !pr(i + 1) ? RK_FADE / 2 : 0;
+    const mn = Math.max(0, lo - fi), mx = Math.min(127, hi + fo); out[t] = [mn, mx, Math.min(mx, lo + fi), Math.max(mn, hi - fo)]; });
+  return out;
+}
+function rkLevels(v) {  // Stems knob value -> each file's level (0..1), Live's chain fade: up across Min..CrossfadeMin, down across CrossfadeMax..Max
+  const rack = rkCur(), st = (rack && rack.stems) || {}, z = rkZones(st), out = {};
+  for (const t of RK_STEMS) { const [mn, mx, cmn, cmx] = z[t]; let g = v < mn || v > mx ? 0 : v < cmn ? (v - mn + 1) / (cmn - mn + 1) : v > cmx ? (mx - v + 1) / (mx - cmx + 1) : 1;
+    out[t] = { g: g * Math.pow(10, (((st[t] || {}).vol ?? -12) + 12) / 20), hp: +((st[t] || {}).hp || 0) }; }  // levels relative to the rack's -12 dB default
+  return out;
+}
+const rkK = (i) => (S.rkKnob[i] = S.rkKnob[i] || { rep: 0, stems: 0 });
+const rkMixFor = (i) => rkLevels(rkK(i).stems);
+function rkStemsName(v) {  // what the Stems knob is on: "Drums", or "Drums > Tonal" in a crossfade
+  const lv = rkLevels(v), nm = { ful: 'Full', drm: 'Drums', ton: 'Tonal', vox: 'Vocals' }, on = RK_STEMS.filter((t) => lv[t].g > 0.001);
+  return on.map((t) => nm[t]).join(' > ') || 'Off';
+}
+function rkKnobs(i) {  // the pad's knob names, as Live shows them
+  const rack = rkCur(); if (!rack) return []; const slots = rack.pads[i] || [], reps = rkResolve(slots, rkParts());
+  if (!reps.length) return []; return reps.length > 1 ? [rkTitle(slots, reps), 'Stems'] : ['Stems'];
+}
+function rkTurn(n, d) {  // a Push knob turned (n = 0 for knob 1), d = steps (+ right)
+  if (!S.rk) return toast('Open a song first.');
+  const i = S.rkPick != null ? S.rkPick : null; if (i == null) return toast('Hit a rack pad first: the knobs follow the last pad hit.', 1800);
+  const names = rkKnobs(i), nm = names[n]; if (!nm) return;
+  const k = rkK(i), reps = rkResolve(rkCur().pads[i], rkParts());
+  if (nm === 'Stems') { k.stems = Math.max(0, Math.min(127, k.stems + d)); if (S.rkLit === i && S.playing) mixLevels(rkMixFor(i));
+    return toast(`Pad ${i + 1} · Stems ${k.stems}: ${rkStemsName(k.stems)}`, 1200); }
+  const n2 = reps.length; k.rep = Math.max(0, Math.min(127, k.rep + d)); const c = Math.min(n2 - 1, Math.floor(k.rep * n2 / 128));
+  if (c !== (S.rkCyc[i] || 0)) { S.rkCyc[i] = c; rkRender(); }
+  toast(`Pad ${i + 1} · ${nm}: ${reps[c].lb} (${c + 1} of ${n2}), plays on the next hit`, 1200);
 }
 function rkRelease(i) { if (S.rkLit !== i) return; S.rkLit = null; if (S.playing) stop(); rkRender(); if (typeof draw === 'function' && S.full) draw(); }
 document.addEventListener('pointerdown', (e) => {
@@ -109,8 +150,7 @@ document.addEventListener('pointerdown', (e) => {
   const i = +p.dataset.pad; if (S.rkLit === i && S.playing) rkRelease(i); else rkPlay(i);
 });
 document.addEventListener('click', (e) => {
-  const cy = e.target.closest && e.target.closest('#rpbot .rkcy'); if (cy) { const i = +cy.dataset.cy, n = rkResolve(rkCur().pads[i], rkParts()).length; S.rkCyc[i] = ((S.rkCyc[i] || 0) + 1) % Math.max(1, n); return rkRender(); }
-  const v = e.target.closest && e.target.closest('#rpbot [data-rkv]'); if (v) { S.rkView = v.dataset.rkv; S.rkCyc = {}; return rkRender(); }
+  const cy = e.target.closest && e.target.closest('#rpbot .rkcy'); if (cy) { const i = +cy.dataset.cy, n = rkResolve(rkCur().pads[i], rkParts()).length; S.rkCyc[i] = ((S.rkCyc[i] || 0) + 1) % Math.max(1, n); rkK(i).rep = Math.ceil(S.rkCyc[i] * 128 / Math.max(1, n)); return rkRender(); }
   const a = e.target.closest && e.target.closest('#rpbot [data-rk]'); if (!a || !S.rk) return;
   if (a.dataset.rk === 'setdef') { S.rk.default = JSON.parse(JSON.stringify(S.rk.rack)); api('/api/rack/save', { rel: S.rk.rel, rack: S.rk.default, default: true }).then(() => toast('This layout is the Default now: songs without their own use it.', 2500)).catch((x) => toast(x.message, 4000)); return rkRender(); }
   if (a.dataset.rk === 'reset') { if (!confirm('Drop this song\'s own pad layout and stem settings? It follows the Default again.')) return;

@@ -117,9 +117,8 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   await shot('r-stem');
   await p.check('#rkstem [data-rs="prio"]'); await wait(800);
   { const r = await api(p, '/api/rack', { rel: hr[0] }); ok('R6 Priority stem is saved with the song\'s rack', r.rack.stems.drm.prio === true); }
-  await p.keyboard.press('Escape'); await p.click('#rpbot [data-rkv="default"]'); await wait(300);
-  ok('R7 Default shows the Default layout', await p.$$eval('#rpbot .rkpad', (ps) => ps.length === 16) && await p.evaluate(() => rkCur() === S.rk.default));
-  await p.click('#rpbot [data-rkv="song"]'); await wait(200);
+  await p.keyboard.press('Escape'); await wait(200);
+  ok('R7 no This song | Default buttons on the pads (Andy Dec 17)', !(await p.$('#rpbot [data-rkv]')) && await p.$$eval('#rpbot .rkpad', (ps) => ps.length === 16));
   await shot('r-rack');
 
   // ---- E. opening a finished song in Learn asks nothing
