@@ -44,12 +44,12 @@ function shellInit() {
   tb.innerHTML = `<div id="tleft"></div>
     <div id="tlev"><span id="tright"></span><i class="tdiv" aria-hidden="true"></i><span class="lvb" id="lvvol"><button class="tb" id="volbtn" aria-label="Volume: click to mute" title="Volume (click: mute)">${ICON.vol}</button><span class="lvpop"><b class="lvv"></b><input type="range" min="0" max="100" orient="vertical" data-shlv="pvVol" aria-label="Volume"></span></span>
     <span class="lvb" id="lvmet"><button class="tb" id="metbtn" aria-label="Metronome on or off (K)" aria-pressed="false" title="Metronome (K)">${ICON.met}</button><span class="lvpop"><b class="lvv"></b><input type="range" min="0" max="100" orient="vertical" data-shlv="pvClick" aria-label="Metronome level"></span></span></div>`;
-  // the frame: [top bar + list + waveform] | right panel (Andy v21)
+  // the frame: right panel | [top bar + list + waveform] (Andy v21; mirrored 06:38 Dec 17: Home/Tests/Export + pads on the left edge)
   const frame = document.createElement('div'); frame.id = 'frame'; const lcol = document.createElement('div'); lcol.id = 'lcol';
   main.parentElement.insertBefore(frame, main); lcol.append(tb, main);
   const rp = document.createElement('aside'); rp.id = 'rpanel'; rp.setAttribute('aria-label', 'Home, Tests, Export and the song rack');
   rp.innerHTML = `<div id="rphd"><span class="rptabs" role="tablist">${[['home', 'Home', 'home'], ['tests', 'Tests', 'tests'], ['export', 'Export', 'exp']].map(([k, l, i]) => `<button data-rp="${k}" role="tab" title="${l}" aria-label="${l}">${ic(i, 16)}</button>`).join('')}</span><span style="flex:1"></span><button id="rpfold" class="rpico" data-sh="pick" hidden></button><button id="rpgo" class="go"></button></div><div id="rptop"></div><div id="rpbot"></div>`;
-  frame.append(lcol, rp);
+  frame.append(rp, lcol);
   if (typeof applySizes === 'function') requestAnimationFrame(applySizes);  // Andy 06:37 Dec 16: the lower panel fits the rack's 2 rows (needs the panel's width)
   // the path heads the song list (it was moved into the left panel)
   const cr = $('#crumbs'), tl = tb.querySelector('#tleft'); if (cr && tl) tl.append(cr);  // Andy 22:22 Dec 15: one top bar, the path on its left
@@ -372,10 +372,10 @@ function bubbleLit() { if (typeof rlQ !== 'function' || typeof RL === 'undefined
   return [at - bl / 2, at + bl / 2]; }
 function bubblePlace() {
   const el = $('#rlhint'), cv = $('#cv'), ww = $('#wavewrap'); if (!el || !cv || !ww || S.p0 == null || !S.span) return;
-  const W = cv.clientWidth, off = cv.offsetLeft, top = cv.offsetTop, bw = el.offsetWidth || 340, px = (b) => off + ((b - S.p0) / S.span) * W;
+  const W = cv.clientWidth, off = cv.offsetLeft, top = cv.offsetTop, px = (b) => off + ((b - S.p0) / S.span) * W;
   const b = el.dataset.h === DONE_H ? null : bubbleBeat(), x = b == null ? null : px(b), seen = x != null && x >= off && x <= off + W;
-  const right = off + W - bw - 12, left = off + 12, onLeft = seen && x >= right - 24;
-  el.style.left = (onLeft ? left : right) + 'px'; el.style.top = (top + 16) + 'px';
+  // Andy 06:44 Dec 17 (mirrored layout): the box ALWAYS sits top left; the view keeps Bar 1 to its right
+  el.style.left = (off + 12) + 'px'; el.style.top = (top + 16) + 'px';
   const lit = el.dataset.h === DONE_H ? null : bubbleLit();  // Andy 23:47: no dark overlay; only the flash below
   // Andy 23:44: on each new question the thing it asks about flashes 3 times: the line (The One, Intro, a part's start,
   // a warp flag) or the whole region (a fill)
