@@ -211,7 +211,7 @@ function trainPanelChange(e) { const t = e.target.closest('[data-tg]'); if (!t) 
 async function trainGo(i) {
   if (!S.song || !S.info) return; i = [0, 1, 2, 4, 5].includes(+i) ? +i : i === 3 ? 2 : 0; if (S.tstep === 1 && i !== 1) await saveGroove();
   if (typeof RL !== 'undefined' && typeof railsOn === 'function' && railsOn() && RL.rel === S.song && RL.step !== i) { if (typeof stop === 'function') stop(); RL.step = i; RL.qs = [{ k: 'wait' }]; RL.i = 0; RL.review = null; if (typeof rlBar === 'function') rlBar(); }  // Enter while the next step loads must not act on the last step's questions
-  S.tstep = i; trecSet(S.song, { step: i }); if (typeof scoreTop === 'function') scoreTop(); api('/api/train/step', { rel: S.song, step: i }).catch(() => {}); S.selRange = null;
+  S.tstep = i; trecSet(S.song, { step: i }); RES.load(); api('/api/train/step', { rel: S.song, step: i }).catch(() => {}); S.selRange = null;
   { const st = STEP_STEM[i]; S.clip = st !== 'ful' && tStemOk(st) ? st : 'ful'; S.mix = 'front'; renderStemCol(); if (i === 1 && !S.click) toggleClick(); }  // each step's stem up front
   if (LANE_STEP[i] && typeof stemBarLoad === 'function') await stemBarLoad(LANE_STEP[i]).catch(() => {});
   if (i !== 0) await tRedo(); tZoom(i); trainPanel(); renderTray(); tNeedDrums(S.song);  // the list's key sees the Step cells: no full rebuild (audit Dec 15)
