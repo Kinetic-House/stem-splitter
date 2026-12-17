@@ -902,3 +902,12 @@ svg.ic{flex:none;display:inline-block;vertical-align:-2px}
 #topbar{border-bottom:1px solid var(--line-panel)}/* Andy 02:18: the line under search comes back */
 .lhead,.lhead:hover{background:var(--grey-800)}.lhead+.lrow,.lhead+*>.lrow:first-child{border-top-color:transparent}
 .lhead>*{background:var(--grey-800)!important}
+/* Andy 2026-12-17 (UI audit Q3, "tidy all of it"): every click spot at least 24px; underlined words are grey buttons */
+.tlink,.xlink,#rlhint.bubble .bf .rlskip{display:inline-flex;align-items:center;gap:var(--sp-1);background:var(--btn);color:var(--text);border:0;border-radius:var(--radius);padding:0 10px;min-height:24px;font-size:12px;text-decoration:none;cursor:pointer}
+.tlink:hover:not(:disabled),.xlink:hover,#rlhint.bubble .bf .rlskip:hover{background:var(--btn-hover);color:var(--grey-0);text-decoration:none}
+#rlhint.bubble .bf .rlskip{min-height:26px;margin-left:8px}
+.tlink.amber{color:var(--needs)}
+#rpanel .seg button{padding:5px 12px}
+.pvplay{width:24px;height:24px}
+#lsx{min-width:24px;min-height:24px;display:inline-flex;align-items:center;justify-content:center}
+.rkpad.miss b{color:var(--grey-200)}
