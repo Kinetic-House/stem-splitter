@@ -47,6 +47,7 @@ Architecture decisions live in `docs/adr/`.
 - **Drum start**: Where the drum stem's clip starts, chosen per song: the Intro or 1.1.1 (ADR 0067).
 - **Review page**: `tools/review/server.py`: one song at a time, suggested Drop, nudge by beat/bar or click, set Intro (none/downbeat/pickup), play from the Drop with a click, confirm; Apply rewrites the warps from the marks.
 - **Downbeat**: Beat 1 of a bar.
+- **Rhythm (groove name)** (Andy 2026-12-17): what a drum part plays, from one list of 19 drummers' groove names (app/grooves.py). Scan ranks them by comparing the part's kick/snare/hat pattern with example grooves (written patterns, the Groove MIDI Dataset, and his own set parts); exported as the Live tag Groove|<name> on the drum stem and the full song.
 - **First downbeat**: The first downbeat of the song's main groove. A fill or pickup before it does not count.
 - **1.1.1**: Bar 1, beat 1 in Ableton. For existing stems (ADR 0033/0034) each stem has its own. For new folders, stems follow the full track's grid (see Stem 1.1.1 below).
 - **Trusted / shaky stem**: Trusted when the detected tempo fits the filename BPM (allowing half, double or dotted time) and the drums need a marker on at most half the bars; otherwise shaky (ADR 0033).

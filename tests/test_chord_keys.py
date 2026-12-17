@@ -134,24 +134,41 @@ def _pat(steps):
     return v
 
 
+def _bar(s):
+    import numpy as np
+    return np.array([1.0 if c == "x" else 0.0 for c in s.replace(" ", "")])
+
+
 def test_groove_names_from_patterns():
+    """Scan ranks the drummers' groove names (Dec 17); clear textbook beats come out on top."""
     import lanes
-    hats8 = _pat(range(0, 16, 2))
-    assert lanes.groove_name(_pat([0, 8]), _pat([4, 12]), hats8, 110, False) == "Backbeat"
-    assert lanes.groove_name(_pat([0, 4, 8, 12]), _pat([4, 12]), _pat([2, 6, 10, 14]), 120, False) == "Disco"
-    assert lanes.groove_name(_pat([0, 4, 8, 12]), _pat([4, 12]), hats8, 124, False) == "Four on the floor"
-    assert lanes.groove_name(_pat([0]), _pat([8]), hats8, 80, False) == "Half-time"
-    assert lanes.groove_name(_pat([8]), _pat([8]), hats8, 75, False) == "One drop"
-    assert lanes.groove_name(_pat([0, 8]), _pat([0, 4, 8, 12]), hats8, 120, False) == "Motown"
-    assert lanes.groove_name(_pat([0, 8]), _pat([4, 12]), hats8, 96, True) == "Shuffle"
-    assert lanes.groove_name(_pat([0, 3, 6, 10]), _pat([4, 7, 9, 12, 15]), hats8, 105, False) == "Funk"
+    h8 = _bar("x.x. x.x. x.x. x.x.")
+    four, back = _bar("x... x... x... x..."), _bar(".... x... .... x...")
+    assert lanes.groove_name(_bar("x... .... x.x. ...."), back, h8, 110, False) == "Rock"
+    assert lanes.groove_name(four, back, _bar("..x. ..x. ..x. ..x."), 122, False) == "Four on the floor"
+    assert lanes.groove_name(_bar("x... .... ..x. ...."), _bar(".... .... x... ...."), h8, 80, False) == "Half-time"
+    assert lanes.groove_name(_bar(".... .... x... ...."), _bar(".... .... x... ...."), h8, 75, False) == "Reggae"
+    assert lanes.groove_name(_bar("x... ..x. x... ...."), four, h8, 120, False) == "Motown"
+    assert lanes.groove_name(_bar("x... .... x... ...."), back, _bar("x..x x..x x..x x..x"), 96, True) == "Shuffle"
+    assert lanes.groove_name(_bar("x.x. .... ..xx ...."), _bar(".... x..x .x.. x..x"), h8, 165, False) == "Breakbeat"
+    assert lanes.groove_name(_bar("x..x ..x. ..x. .x.."), _bar(".... x..x .x.x x..x"), _bar("x" * 16), 105, False) == "Funk"
+    assert lanes.groove_name(_bar("x... .... ..x. .x.."), back, _bar("..x. ..x. ..xx ..x."), 132, False) == "Two-step"
+    assert lanes.groove_name(four, _bar("...x ..x. ...x ..x."), h8, 95, False) == "Reggaeton"
+    r = lanes.groove_rank(four, back, h8, 124, False)
+    assert len(r) == 19 and r[0] == "Four on the floor"  # every name, closest first (the right-click menu)
+
+
+def test_old_groove_names_still_read():
+    import grooves
+    assert grooves.new_name("Backbeat") == "Rock" and grooves.new_name("One drop") == "Reggae"
+    assert grooves.new_name("Funk") == "Funk" and grooves.new_name(None) is None
 
 
 def test_letters_and_voice_kinds():
     import numpy as np
     import lanes
     a, b = np.r_[_pat([0, 8]), _pat([4, 12])], np.r_[_pat([0, 6, 10]), _pat([4, 12])]
-    bl = [{"name": "Backbeat", "vec": a}, {"name": "Backbeat", "vec": b}, {"name": "Backbeat", "vec": a}, {"name": "Funk", "vec": b}]
+    bl = [{"name": "Rock", "vec": a}, {"name": "Rock", "vec": b}, {"name": "Rock", "vec": a}, {"name": "Funk", "vec": b}]
     lanes._letters(bl)
     assert [x["letter"] for x in bl] == ["A", "B", "A", "A"]
     assert lanes.voice_kind(np.array([150.0, 180, 200]), 0.1) == "Male"

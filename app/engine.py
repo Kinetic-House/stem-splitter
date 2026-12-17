@@ -1748,7 +1748,7 @@ def scan_rows(rels: list) -> dict:
                 pred_todo.append(rel)
             out[rel] = {"dur": o and o["dur"], "hop": o and o["hop"], "pk": o and o["pk"], "warp": w.get("markers"), "start": w.get("start"),
                         "pred": pv, "pred_pending": need,
-                        "stems": stems, "mark": {k: mk.get(k) for k in ("drop", "intro", "intro_time", "pickup_time", "section", "fills", "fill", "secA", "secB", "meter", "restarts", "confirmed", "locked", "parts") if k in mk}}
+                        "stems": stems, "mark": {k: mk.get(k) for k in ("drop", "intro", "intro_time", "pickup_time", "section", "fills", "fill", "secA", "secB", "meter", "time", "restarts", "confirmed", "locked", "parts") if k in mk}}
         except Exception as e:  # noqa: BLE001
             out[rel] = {"error": str(e)}
     if todo:

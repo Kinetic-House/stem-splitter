@@ -41,6 +41,18 @@ function sbSpan() { const p = sbPicked(); if (!p) return null; const x = sbBlock
 const sbWord = BAR_WORD;
 function sbEdgeAt(e) { const el = e.target.closest('.sb'); if (!el) return null; const r = el.getBoundingClientRect(), x = sbBlocks(stemBarKind())[+el.dataset.i]; if (!x) return null;
   return e.clientX - r.left < 7 ? { b: x.b0 } : r.right - e.clientX < 7 ? { b: x.b1 } : null; }
+// Drums: Scan's block under a beat says which beat it heard (twin: same pattern = same number) and its rhythm names
+// closest first (guesses). The right-click menu lists every name in that order (Andy 19:56 Dec 17).
+function sbScanAt(k, b) { return sbScan(k).find((x) => x.b0 - 1e-6 <= b && b < x.b1 - 1e-6); }
+function sbTwin(k, b) { const u = sbScanAt(k, b); return u && u.twin !== undefined ? u.twin : undefined; }
+// Order: Scan's three closest, then the sampling essentials (Andy 20:28 Dec 17: how a loop sits on a 4/4 grid), then the rest.
+const SB_ESSENTIAL = ['Shuffle', 'Swing', 'Half-time', 'Half-time shuffle', 'Four on the floor', 'Two-step', 'Breakbeat', 'Funk', 'Hip-hop'];
+function sbRanked(k, b) { const all = sbNames(k, b), u = sbScanAt(k, b), g = ((u && u.guesses) || []).filter((n) => all.includes(n)).slice(0, 3);
+  const ess = SB_ESSENTIAL.filter((n) => all.includes(n) && !g.includes(n));
+  return [...g, ...ess, ...all.filter((n) => !g.includes(n) && !ess.includes(n))]; }
+function sbDrumGroups(b) { const r = sbRanked('drm', b), ng = Math.min(3, ((sbScanAt('drm', b) || {}).guesses || []).length);
+  const ess = r.slice(ng).filter((n) => SB_ESSENTIAL.includes(n));
+  return [r.slice(0, ng).map((n) => ({ n, tag: 'Scan' })), ess.map((n) => ({ n }))].filter((g) => g.length); }
 function sbNames(k, b) { if (k === 'drm') return (SB.drm && SB.drm.names) || []; if (k === 'vox') return ['Male', 'Female', 'Group'];
   const at = b != null ? b : S.sbPick && S.sbPick.b, x = sbBlocks('ton').find((y) => at != null && Math.abs(y.b0 - at) < 1e-3); return (x && x.guesses) || []; }
 

@@ -342,13 +342,7 @@ def tags_of(rel: str) -> list:
     key = key or X._parse_full(song.stem)[0] or mk.get("key")
     if key:
         kw.append(f"Key|{key}")
-    bpm = _tempo(rel)
-    if bpm:
-        lo = int(bpm // 10 * 10); kw.append(f"Tempo|{lo}-{lo + 9}")
-    x = E.tray_row(rel, {})
-    feel = E.song_feel(x, mk)
-    if feel and feel in E.FEELS:
-        kw.append(f"Rhythm|{E.FEELS[feel]}")
+    kw += [k for k in X.rhythm_tags(rel)[1] if k not in kw]  # Time, Tempo, Feel, Groove (same as the full song, Dec 17)
     for m in mk.get("mood") or []:
         kw.append(f"Mood|{m}")
     for nm in sorted({p.get("name") for p in mk.get("parts") or [] if isinstance(p, dict) and p.get("name")}):
