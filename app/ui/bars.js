@@ -72,7 +72,9 @@ function barStem(k) { return {
     const all = sbNames(k, b), u = sbScan(k).find((x) => x.b0 - 1e-6 <= b && b < x.b1 - 1e-6), sc = u && (k === 'drm' ? u.name : sbLab(k, u));
     const rest = all.filter((n) => n !== sc).slice(0, sc ? 7 : 8).map((n) => ({ n }));  // the rest stay behind "More… ⌘R"
     return sc && all.includes(sc) ? [[{ n: sc, tag: 'Scan' }], rest] : [rest]; },
-  ...(k === 'drm' ? { suggest: (b) => sbRanked('drm', b) } : {}),  // the ⌘R box: all 19, same order
+  ...(k === 'drm' ? { suggest: (b) => sbRanked('drm', b),  // the ⌘R box: all 19, same order
+    // "Funk B" typed in the box sets the letter too (coordinator, Dec 17: no "Different beat" row); A-H as Scan uses
+    letterOf: (q) => { const m = /^(.*\S)\s+([a-h])$/i.exec(q); return m ? [m[1], m[2].toUpperCase()] : null; } } : {}),
   keyOf: (i) => (i < 9 ? String(i + 1) : ''),
   color: () => SBCOL[k],
   label: (list, i) => (!list[i] || !list[i].n ? 'the blank space' : k === 'drm' ? `${list[i].n} ${list[i].l || 'A'}` : list[i].n),
@@ -116,11 +118,11 @@ function barRemove(bar) { const b = bar.picked(); if (b == null) return false; i
   else { list.splice(i, 1); barUndoMark(); if (bar.put(list)) { bar.unpick(); toast(`Blank space joined to the ${bar.word} before`, 1500); } }
   draw(); updateHdr(); return true; }
 // double-click: a new start on the nearest grid line with the name of the block it splits, then the name row
-function barAdd(bar, b, x, y, name) { if (barLocked()) return; const list = bar.list();
+function barAdd(bar, b, x, y, name, l) { if (barLocked()) return; const list = bar.list();
   if (barAt(list, b) < 0) { const prev = list.filter((c) => c.b < b).pop(), after = list.some((c) => c.b > b);
     if ((!prev && !list.length) || (prev && !prev.n && !after)) list.push({ b: b + barLen() * 4, n: '', by: 'andy' });  // in empty space: a 4-bar block
     list.push({ ...bar.fresh(prev), b, by: 'andy' }); barUndoMark(); if (!bar.put(barTidy(list))) return; }
-  if (name) { barRename(bar, b, name); barPickAt(bar, b); return; }
+  if (name) { barRename(bar, b, name, l); barPickAt(bar, b); return; }
   barPickAt(bar, b); if (typeof draw === "function") draw(); barNameRow(bar, b, x, barBlockRect(bar, b).y); }  // y: under the label strip, not the band's foot
 function barRename(bar, b, n, l) { if (barLocked()) return false; let list = bar.list(); const i = barAt(list, b); if (i < 0) return false;
   list = bar.rename ? bar.rename(list, i, n, l) : list.map((c, j) => (j === i ? { ...c, n, by: 'andy' } : c));
@@ -213,9 +215,9 @@ function barBlockRect(bar, b) { const r = $('#partsband').getBoundingClientRect(
   const el = [...document.querySelectorAll('#partsband ' + bar.blockSel)].map((n) => n.getBoundingClientRect()).find((q) => q.width && q.left <= x + 2 && q.right > x + 1);
   return { x, y: el ? Math.min(el.bottom, r.top + 40) : r.top + 22 }; }
 // a waveform selection becomes one block from its start to its end; the block after keeps the name it had there
-function barSelTo(bar, a, b, n) { if (bar.k === 'ful') return selToPart(a, b, n) !== false;
+function barSelTo(bar, a, b, n, l) { if (bar.k === 'ful') return selToPart(a, b, n) !== false;
   const list = bar.list(), atEnd = list.filter((c) => c.b <= b + BAR_SAME).pop(), out = list.filter((c) => c.b < a - BAR_SAME || c.b > b + BAR_SAME);
-  out.push({ ...bar.fresh(list.filter((c) => c.b < a - BAR_SAME).pop()), n, b: a, by: 'andy' });
+  out.push({ ...bar.fresh(list.filter((c) => c.b < a - BAR_SAME).pop()), n, b: a, by: 'andy', ...(l ? { l } : {}) });
   if (!list.some((c) => Math.abs(c.b - b) < BAR_SAME)) out.push(atEnd && atEnd.n ? { ...atEnd, b, by: 'andy' } : { b, n: '', by: 'andy' });
   barUndoMark(); if (!bar.put(barTidy(out))) return false; S.selRange = null; barPickAt(bar, a); draw(); updateHdr(); toast(`${n}: ${fmtBeat(a)} to ${fmtBeat(b)}`, 1200); return true; }
 function barTypeBox(bar, at, e, sel) { if (barLocked()) return; let el = $('#renbox'); if (!el) { el = document.createElement('div'); el.id = 'renbox'; document.body.appendChild(el); }
@@ -225,16 +227,19 @@ function barTypeBox(bar, at, e, sel) { if (barLocked()) return; let el = $('#ren
   if (!onEnd && !sel) bar.pick(b);
   const cur = onEnd || (sel && barAt(list, sel[0]) < 0) ? '' : (list[barAt(list, b)] || c0 || {}).n || '', all = bar.names(b), sug = barSuggest(bar, b), free = bar.k === 'ton', swOn = new Set(all.map((n) => bar.color(n))).size > 1;
   const tags = new Map((bar.nameGroups ? bar.nameGroups(b).flat() : []).filter((x) => x.tag).map((x) => [x.n, x.tag]));
-  let hi = Math.max(0, sug.indexOf(cur)), shown = sug;
+  let hi = Math.max(0, sug.indexOf(cur)), shown = sug, L = null;  // L: a letter typed after the name ("Funk B")
   el.innerHTML = `<input type="text" spellcheck="false" autocomplete="off" aria-label="Type a ${bar.word}" placeholder="Type a ${bar.word}…"><div class="rl" role="listbox"></div>`;
   const inp = el.querySelector('input'), rl = el.querySelector('.rl'), pos = e ? { x: e.clientX, y: e.clientY } : sel ? (() => { const r = $('#partsband').getBoundingClientRect(); return { x: r.left + Math.max(0, beatToX(sel[0], r.width)), y: r.top + 22 }; })() : barBlockRect(bar, b);
   const paint = () => { rl.innerHTML = shown.map((n, j) => { const k = bar.keyOf ? bar.keyOf(all.indexOf(n)) : '';
-    return `<button data-i="${j}" role="option" aria-selected="${n === cur}" class="${j === hi ? 'hi' : ''}${n === cur ? ' on' : ''}"><span class="tk">${n === cur ? ic('check', 12) : ''}</span>${swOn ? barSw(bar.color(n)) : ''}${esc(n)}${tags.has(n) ? ` <span class="tg">${esc(tags.get(n))}</span>` : ''}${k && all.indexOf(n) >= 0 ? `<span class="ky">${k}</span>` : ''}</button>`; }).join('')
+    return `<button data-i="${j}" role="option" aria-selected="${n === cur}" class="${j === hi ? 'hi' : ''}${n === cur ? ' on' : ''}"><span class="tk">${n === cur ? ic('check', 12) : ''}</span>${swOn ? barSw(bar.color(n)) : ''}${esc(L ? `${n} ${L}` : n)}${tags.has(n) ? ` <span class="tg">${esc(tags.get(n))}</span>` : ''}${k && all.indexOf(n) >= 0 ? `<span class="ky">${k}</span>` : ''}</button>`; }).join('')
       || `<div class="mut">${free ? 'Enter: use this chord' : 'Nothing matches'}</div>`;
     const lit = rl.querySelector('.hi'); if (lit) lit.scrollIntoView({ block: 'nearest' }); };
-  const filt = () => { const q = inp.value.trim().toLowerCase(); shown = !q ? sug : sug.filter((n) => n.toLowerCase().startsWith(q)).concat(sug.filter((n) => !n.toLowerCase().startsWith(q) && n.toLowerCase().split(/[\s-]+/).some((w) => w.startsWith(q)))); hi = 0; paint(); };
+  const filt = () => { let q = inp.value.trim().toLowerCase(); const sp = bar.letterOf && bar.letterOf(q); L = null;
+    if (sp && sug.some((n) => n.toLowerCase().startsWith(sp[0]))) { q = sp[0]; L = sp[1]; } shown = !q ? sug : sug.filter((n) => n.toLowerCase().startsWith(q)).concat(sug.filter((n) => !n.toLowerCase().startsWith(q) && n.toLowerCase().split(/[\s-]+/).some((w) => w.startsWith(q)))); hi = 0; paint(); };
   const close = () => { el.style.display = 'none'; document.removeEventListener('pointerdown', out, true); };
-  const take = (n) => { close(); if (!n) return; if (sel) { barSelTo(bar, sel[0], sel[1], n); return; } if (n === cur) return; if (onEnd) { barAdd(bar, b, 0, 0, n); toast(`${n} starts at ${fmtBeat(b)}`, 1000); } else if (barRename(bar, b, n)) toast(`${n} at ${fmtBeat(b)}`, 1000); };
+  const take = (n) => { close(); if (!n) return; const l = L || undefined, nm = l ? `${n} ${l}` : n;
+    if (sel) { barSelTo(bar, sel[0], sel[1], n, l); return; } if (n === cur && !l) return;
+    if (onEnd) { barAdd(bar, b, 0, 0, n, l); toast(`${nm} starts at ${fmtBeat(b)}`, 1000); } else if (barRename(bar, b, n, l)) toast(`${nm} at ${fmtBeat(b)}`, 1000); };
   const out = (p) => { if (!el.contains(p.target)) close(); };
   inp.oninput = filt;
   inp.onkeydown = (k) => { k.stopPropagation();

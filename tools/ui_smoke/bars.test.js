@@ -75,6 +75,10 @@ let pass = 0, fail = 0; const ok = (n, c, x) => { if (c) pass++; else fail++; co
     ok('K3 the rename box sits on screen, under the bar\'s labels', await ev(() => { const r = $('#renbox').getBoundingClientRect(), h = $('#partsband').getBoundingClientRect(); return r.bottom <= innerHeight && r.top >= h.top && r.top < h.top + 80; }), await ev(() => [$('#renbox').getBoundingClientRect().top, innerHeight]));
     await p.keyboard.type('half'); await key('Enter');
     ok('K2 typing filters, Enter renames', await ev((kb) => stemBarData('drm').some((x) => x.b0 === kb && x.name === 'Half-time'), kb), await ev(() => stemBarData('drm')));
+    await ev((kb) => sbPick('drm', kb), kb); await key('Meta+r'); await p.keyboard.type('funk b');
+    const lit = await ev(() => ($('#renbox .rl button.hi') || {}).textContent || ''); await key('Enter');
+    ok('K7 typing "Funk B" shows and sets the groove with its letter', /^Funk B/.test(lit) && await ev((kb) => stemBarData('drm').some((x) => x.b0 === kb && x.name === 'Funk' && x.letter === 'B'), kb), [lit, await ev(() => stemBarData('drm').map((x) => [x.b0, x.label]))]);
+    await key('Meta+z');
     await ev(() => { S.sel = 'cursor'; S.sbPick = null; S.selRange = [24, 32]; draw(); }); await key('Meta+r'); await p.keyboard.type('shu'); await key('Enter');
     ok('K6 on Drums too: a selection + ⌘R makes that stretch the groove typed', await ev(() => { const d = stemBarData('drm'); return d.some((x) => x.b0 === 24 && x.b1 === 32 && x.name === 'Shuffle') && d.some((x) => x.b0 === 32); }), await ev(() => stemBarData('drm').map((x) => [x.b0, x.b1, x.name])));
     await key('Meta+z'); await ev(() => { S.sel = 'cursor'; S.sbPick = null; S.selRange = null; }); }
