@@ -32,94 +32,123 @@ def _k(b) -> str:
     return f"{float(b):g}"
 
 
+class Answers:
+    """One stem's answers in one song, draft or set, in one place (Dec 17 architecture review idea 5).
+    Three kinds: "fix" (his picks by block start; "" = back to Scan's guess), "ok" (sections he finished) and "cuts"
+    (his whole list of starts; None = back to Scan's blocks). Set answers live in marks drum_fix/vocal_fix/chord_fix,
+    lane_ok[stem] and lane_cuts[stem]; drafts in lane_draft[stem][kind] until the step is saved.
+    Pure: put()/commit() return the marks to save, so it is tested on plain dicts."""
+    KINDS = ("fix", "ok", "cuts")
+
+    def __init__(self, m: dict, stem: str):
+        if stem not in FIX_KEY:
+            raise ValueError(f"no bar for {stem}")
+        self.m, self.stem = m, stem
+
+    def _draft(self) -> dict:
+        return ((self.m.get("lane_draft") or {}).get(self.stem) or {})
+
+    def get(self, kind: str, drafts: bool = True):
+        d = self._draft() if drafts else {}
+        if kind == "fix":
+            f = dict(self.m.get(FIX_KEY[self.stem]) or {})
+            for k, v in (d.get("fix") or {}).items():
+                if v in (None, ""):
+                    f.pop(k, None)
+                else:
+                    f[k] = v
+            return f
+        if kind == "ok":
+            return set((self.m.get("lane_ok") or {}).get(self.stem) or []) | set(d.get("ok") or [])
+        if kind == "cuts":
+            return d["cuts"] if "cuts" in d else (self.m.get("lane_cuts") or {}).get(self.stem)
+        raise KeyError(kind)
+
+    def _set(self, kind: str, value) -> dict:
+        """Marks to save to put value straight into the set answers."""
+        if kind == "fix":
+            cur = dict(self.m.get(FIX_KEY[self.stem]) or {})
+            for k, v in value.items():
+                if v in (None, ""):
+                    cur.pop(k, None)
+                else:
+                    cur[k] = v
+            return {FIX_KEY[self.stem]: cur or None}
+        if kind == "ok":
+            ok = dict(self.m.get("lane_ok") or {})
+            ok[self.stem] = sorted(set(ok.get(self.stem) or []) | set(value), key=float)
+            return {"lane_ok": ok or None}
+        lc = dict(self.m.get("lane_cuts") or {})
+        if value is None:
+            lc.pop(self.stem, None)
+        else:
+            lc[self.stem] = value
+        return {"lane_cuts": lc or None}
+
+    def put(self, kind: str, value, draft: bool) -> dict:
+        """Marks to save. fix: {block start: name or None}; ok: section starts finished; cuts: the whole list or None."""
+        if kind not in self.KINDS:
+            raise KeyError(kind)
+        if not draft:
+            return self._set(kind, value)
+        d = dict(self.m.get("lane_draft") or {})
+        x = dict(d.get(self.stem) or {})
+        if kind == "fix":
+            x["fix"] = {**(x.get("fix") or {}), **{k: (v if v not in (None, "") else "") for k, v in value.items()}}
+        elif kind == "ok":
+            x["ok"] = sorted(set(x.get("ok") or []) | set(value), key=float)
+        else:
+            x["cuts"] = value
+        d[self.stem] = x
+        return {"lane_draft": d}
+
+    def commit(self) -> dict:
+        """He saved the step: every draft becomes his answer, and the stem's drafts go."""
+        upd = {}
+        x = self._draft()
+        for kind in self.KINDS:
+            if kind in x and (kind != "ok" or x["ok"]):
+                upd.update(self._set(kind, x[kind]))
+        upd.setdefault(FIX_KEY[self.stem], dict(self.m.get(FIX_KEY[self.stem]) or {}) or None)
+        upd.setdefault("lane_ok", dict(self.m.get("lane_ok") or {}) or None)
+        d = dict(self.m.get("lane_draft") or {})
+        d.pop(self.stem, None)
+        upd["lane_draft"] = d or None
+        return upd
+
+
+def _save(rel: str, stem: str, kind: str, value, draft: bool):
+    s = E.rel_to_path(rel)
+    E.save_mark(s, **Answers(E.mark_of(s), stem).put(kind, value, draft))
+
+
 def fixes(m: dict, stem: str, drafts: bool = True) -> dict:
     """His picks for a stem's Lane by block start (draft picks on top). A draft "" = back to the app's guess."""
-    f = dict(m.get(FIX_KEY[stem]) or {})
-    if drafts:
-        for k, v in (((m.get("lane_draft") or {}).get(stem) or {}).get("fix") or {}).items():
-            if v in (None, ""):
-                f.pop(k, None)
-            else:
-                f[k] = v
-    if stem == "drm":
+    f = Answers(m, stem).get("fix", drafts)
+    if stem == "drm":  # old groove names read as the new ones (rhythm names, PR 221)
         f = {k: G.new_name(v) for k, v in f.items()}
     return f
 
 
 def ok_sections(m: dict, stem: str, drafts: bool = True) -> set:
-    ok = set((m.get("lane_ok") or {}).get(stem) or [])
-    if drafts:
-        ok |= set(((m.get("lane_draft") or {}).get(stem) or {}).get("ok") or [])
-    return ok
+    return Answers(m, stem).get("ok", drafts)
 
 
 def _put(rel: str, stem: str, updates: dict, draft: bool):
     """updates: {block start key: value or None}."""
-    s = E.rel_to_path(rel)
-    m = E.mark_of(s)
-    if draft:
-        d = dict(m.get("lane_draft") or {})
-        x = dict(d.get(stem) or {})
-        fx = dict(x.get("fix") or {})
-        for k, v in updates.items():
-            fx[k] = v if v not in (None, "") else ""
-        x["fix"] = fx
-        d[stem] = x
-        E.save_mark(s, lane_draft=d)
-    else:
-        cur = dict(m.get(FIX_KEY[stem]) or {})
-        for k, v in updates.items():
-            if v in (None, ""):
-                cur.pop(k, None)
-            else:
-                cur[k] = v
-        E.save_mark(s, **{FIX_KEY[stem]: cur or None})
+    _save(rel, stem, "fix", updates, draft)
 
 
 def section_done(rel: str, stem: str, b0: float, draft: bool = True) -> dict:
     """Enter on a section (Andy 21:35): it is finished; its untouched blocks count as right."""
-    s = E.rel_to_path(rel)
-    m = E.mark_of(s)
-    if draft:
-        d = dict(m.get("lane_draft") or {})
-        x = dict(d.get(stem) or {})
-        x["ok"] = sorted(set(x.get("ok") or []) | {_k(b0)}, key=float)
-        d[stem] = x
-        E.save_mark(s, lane_draft=d)
-    else:
-        ok = dict(m.get("lane_ok") or {})
-        ok[stem] = sorted(set(ok.get(stem) or []) | {_k(b0)}, key=float)
-        E.save_mark(s, lane_ok=ok)
+    _save(rel, stem, "ok", [_k(b0)], draft)
     return lane(rel, stem)
 
 
 def commit(rel: str, stem: str) -> dict:
     """He saved the step: the drafts become his answers."""
     s = E.rel_to_path(rel)
-    m = E.mark_of(s)
-    d = dict(m.get("lane_draft") or {})
-    x = d.pop(stem, None) or {}
-    upd = {}
-    cur = dict(m.get(FIX_KEY[stem]) or {})
-    for k, v in (x.get("fix") or {}).items():
-        if v in (None, ""):
-            cur.pop(k, None)
-        else:
-            cur[k] = v
-    upd[FIX_KEY[stem]] = cur or None
-    if "cuts" in x:
-        lc = dict(m.get("lane_cuts") or {})
-        if x["cuts"] is None:
-            lc.pop(stem, None)
-        else:
-            lc[stem] = x["cuts"]
-        upd["lane_cuts"] = lc or None
-    ok = dict(m.get("lane_ok") or {})
-    if x.get("ok"):
-        ok[stem] = sorted(set(ok.get(stem) or []) | set(x["ok"]), key=float)
-    upd["lane_ok"] = ok or None
-    upd["lane_draft"] = d or None
-    E.save_mark(s, **upd)
+    E.save_mark(s, **Answers(E.mark_of(s), stem).commit())
     return lane(rel, stem)
 
 
@@ -130,10 +159,8 @@ def commit(rel: str, stem: str) -> dict:
 # A block runs to the next start; the last entry is a blank that marks where the last block ends. Moving a song
 # part never moves these (Andy 07:21). With no list, the stem shows Scan's blocks plus his renames as before.
 def cuts_of(m: dict, stem: str, drafts: bool = True):
-    c = None
-    d = ((m.get("lane_draft") or {}).get(stem) or {}) if drafts else {}
-    c = d["cuts"] if "cuts" in d else (m.get("lane_cuts") or {}).get(stem)
-    if stem == "drm" and c:
+    c = Answers(m, stem).get("cuts", drafts)
+    if stem == "drm" and c:  # old groove names read as the new ones (rhythm names, PR 221)
         c = [{**x, "n": G.new_name(x.get("n"))} for x in c]
     return c
 
@@ -175,22 +202,7 @@ def set_cuts(rel: str, stem: str, cuts, draft: bool = False) -> dict:
     """His whole list of starts for a stem (None = back to Scan's blocks)."""
     if stem not in FIX_KEY:
         raise ValueError(f"no bar for {stem}")
-    cl = _clean_cuts(stem, cuts)
-    s = E.rel_to_path(rel)
-    m = E.mark_of(s)
-    if draft:
-        d = dict(m.get("lane_draft") or {})
-        x = dict(d.get(stem) or {})
-        x["cuts"] = cl
-        d[stem] = x
-        E.save_mark(s, lane_draft=d)
-    else:
-        lc = dict(m.get("lane_cuts") or {})
-        if cl is None:
-            lc.pop(stem, None)
-        else:
-            lc[stem] = cl
-        E.save_mark(s, lane_cuts=lc or None)
+    _save(rel, stem, "cuts", _clean_cuts(stem, cuts), draft)
     return lane(rel, stem)
 
 
