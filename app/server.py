@@ -215,11 +215,10 @@ class H(BaseHTTPRequestHandler):
                 self._json(RK.save_rack(body.get("rel"), body.get("rack"), bool(body.get("default")), bool(body.get("reset"))))
             elif u.path == "/api/rack/names":  # the export tray: what each song's rack will be called
                 import rack as RK
-                st_ = dict(RK.export_settings(), **(body.get("settings") or {}))
                 names_ = {}
                 for r_ in (body.get("rels") or [])[:60]:
                     try:
-                        names_[r_] = RK.rack_name(r_, st_["rackName"])
+                        names_[r_] = RK.rack_name(r_)
                     except Exception:  # noqa: BLE001
                         names_[r_] = ""
                 self._json({"names": names_})

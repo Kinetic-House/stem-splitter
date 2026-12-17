@@ -34,7 +34,7 @@ DEFAULT_RACK = {
     + [[] for _ in range(8)],
     "stems": {"ful": dict(DEFAULT_STEM, prio=True), "drm": dict(DEFAULT_STEM, warp="Beats"), "ton": dict(DEFAULT_STEM), "vox": dict(DEFAULT_STEM)},
 }
-DEFAULT_EXPORT = {"rackFolder": "", "rackName": "{bpm}_{key} {artist} - {title}", "rackTags": "On", "rackMissing": "Empty"}
+DEFAULT_EXPORT = {"rackFolder": "", "rackTags": "On", "rackMissing": "Empty"}
 
 
 # ---------- layouts ----------
@@ -314,16 +314,16 @@ def _tempo(rel: str):
     return None
 
 
-def rack_name(rel: str, fmt: str | None = None) -> str:
+def rack_name(rel: str) -> str:
+    """The rack's file name follows Preferences > Names, the same rule as its stems, without the (drm) tag
+    (Andy 15:24 Dec 17, audit 11: one naming rule for racks and stems)."""
     import export as X
     song = E.rel_to_path(rel)
     key, artist, title = X._parse_full(song.stem)
     mk = E.mark_of(song)
-    key = (mk.get("key") if mk.get("key_by_andy") else None) or key or mk.get("key") or "x"
-    bpm = _tempo(rel)
-    bpm_s = (f"{bpm:.0f}" if abs(bpm - round(bpm)) < 0.05 else f"{bpm:.1f}") if bpm else "x"
-    fmt = fmt or export_settings()["rackName"]
-    out = fmt.replace("{bpm}", bpm_s).replace("{key}", key).replace("{artist}", artist).replace("{title}", title or song.stem)
+    key = (mk.get("key") if mk.get("key_by_andy") else None) or key or mk.get("key")
+    out = X.format_name(key, _tempo(rel), artist, title or song.stem, "x")
+    out = re.sub(r" \(x\)$", "", out)
     out = re.sub(r"[/:]", " ", out).strip() or song.stem
     return re.sub(r"\s+", " ", out)
 
@@ -331,7 +331,7 @@ def rack_name(rel: str, fmt: str | None = None) -> str:
 def out_path(rel: str, st: dict | None = None) -> Path:
     st = st or export_settings()
     sub = Path(rel).parent
-    return Path(st["rackFolder"]) / sub / (rack_name(rel, st["rackName"]) + ".adg")
+    return Path(st["rackFolder"]) / sub / (rack_name(rel) + ".adg")
 
 
 def tags_of(rel: str) -> list:

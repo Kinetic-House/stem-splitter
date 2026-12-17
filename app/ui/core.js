@@ -65,9 +65,8 @@ function partMenuItems(at) { // a part's menu: its name, move/remove its start, 
 // ---- chords on each part (Andy 19:34-19:38 Dec 16: letters in the app, a part in another key shows its key) ----
 function loadChords(rel) { return api('/api/song/chords', { rel }).then((r) => { if (S.song !== rel) return; S.chords = Object.assign({ rel }, r); draw(); }).catch(() => {}); }
 function chordOf(p) { return S.chords && S.chords.rel === S.song ? (S.chords.parts || []).find((q) => Math.abs(q.b - p.b) < 0.01) : null; }
-function chordTxt(p) { const c = chordOf(p); if (!c || !c.letters.length) return '';
-  const ls = c.letters.length > 6 ? c.letters.slice(0, 6).join(' ') + ' …' : c.letters.join(' ');
-  return `<span class="pch">${c.key ? ` (${esc(c.key)})` : ''} · ${esc(ls)}</span>`; }
+// Andy 15:27 Dec 17 (audit 13): part blocks show only their name; the full chord list shows on hover
+function chordTitle(p, lab) { const c = chordOf(p); return c && c.letters.length ? `${lab}${c.key ? ` (${c.key})` : ''} · ${c.letters.join(' ')}` : ''; }
 function chordBox(b, lab) { let el = $('#chordbox'); if (!el) { el = document.createElement('div'); el.id = 'chordbox'; document.body.appendChild(el); }
   const c = chordOf({ b }) || { letters: [] }, rel = S.song;
   el.innerHTML = `<label>Chords of ${esc(lab || 'this part')}<input type="text" spellcheck="false" placeholder="e.g. Am F C G" value="${esc(c.by === 'andy' ? c.letters.join(' ') : '')}"></label><small>Type them in order, one per change. Enter saves, Esc cancels. Empty + Enter goes back to the app's.</small>`;

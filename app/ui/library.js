@@ -29,7 +29,11 @@ async function openFolder(rel) {
   S.files = r.files; renderFiles();
   if (rel != null) { try { const L = await api('/api/library?rel=' + encodeURIComponent(rel)); if (S.folder === rel) { S.lib = L.songs; S.libBytes = L.bytes; } } catch (x) { toast(x.message); } }
   S.libLoading = false; listChanged(); renderTray();
+  if (S.folder === rel) setTimeout(openTopSong, 0);  // after the start-up reopen of his last song (shell.js), which wins
 }
+// Andy 15:21 Dec 17 (audit 9): the bottom half is never empty: open the lit row, else the top song of the list, without playing it
+function openTopSong() { if (S.song || S.tab === 'learn' || typeof openSong !== 'function') return; const rr = (S.rowRels || []).filter((x) => (S.lib || []).some((d) => d.rel === x));  // rows of THIS folder's list only
+  const r = S.libRel && rr.includes(S.libRel) ? S.libRel : rr[0]; if (r) { setLibSel(r); openSong(r); } }
 // audit Dec 15: while a scan runs, each finished song used to call openFolder, which wiped the list (blank flash),
 // the sort/filter and the ticked songs. This only refetches the rows and keeps everything else.
 let libReloading = false;

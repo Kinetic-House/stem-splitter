@@ -136,11 +136,11 @@ function setTab(k, init) {
   if (k !== 'learn' && typeof rlHint === 'function') rlHint(null);
   renderTray(); procRender(true);
   // Andy 02:47 Dec 17: the library lists the test run's songs on Tests, so open the folder that holds them when it isn't open
-  if (k === 'tests' && typeof testsShownRun === 'function') { const run = testsShownRun(), f = run && run.rels.length ? testFolder(run) : null; if (f != null && !(S.lib || []).some((d) => run.rels.includes(d.rel))) openFolder(f).then(() => { if (S.tab !== 'tests' || S.song) return; const r = (S.libRel && run.rels.includes(S.libRel)) ? S.libRel : run.rels.find((x) => (S.lib || []).some((d) => d.rel === x)); if (r && typeof openSong === 'function') { setLibSel(r); openSong(r); } }); }  // audit Dec 17b: a lit row with nothing open; open it (no play)
+  if (k === 'tests' && typeof testsShownRun === 'function') { const run = testsShownRun(), f = run && run.rels.length ? testFolder(run) : null; if (f != null && !(S.lib || []).some((d) => run.rels.includes(d.rel))) openFolder(f); else if (!init) openTopSong(); }  // audit Dec 17b: a lit row with nothing open; open it (no play)
   // audit Dec 17b: Tests may have opened a test folder, which Home's tree hides; back on Home the library returns to the folder he was in
   let backHome = false;
   if (k === 'home' && !init && S.folder != null && typeof isTestFolder === 'function' && isTestFolder(String(S.folder).split('/').pop())) { const hf = S.homeFolder ?? localStorage.getItem('stemapp.homeFolder'); if (hf != null && hf !== S.folder) { openFolder(hf); backHome = true; } }
-  if (!init && !backHome && k !== 'learn' && k !== 'tests' && !S.song && S.libRel && (S.lib || []).some((d) => d.rel === S.libRel) && typeof openSong === 'function') openSong(S.libRel);  // audit Dec 17b: never a lit row with nothing open
+  if (!init && !backHome && k !== 'learn' && k !== 'tests') openTopSong();  // audit Dec 17b + Andy 15:21 Dec 17: never a lit row, or an empty bottom half, with nothing open
   // Learn's questions come back where he left them (Esc set them aside: railsLeave)
   if (!init && typeof rlBody === 'function') { const was = S.railsOff; S.railsOff = false; rlBody();
     if (k === 'learn') { const last = was && rlLast(); if (last && last !== S.song) rlOpen(last); else setTimeout(rlResume, 0); } }
@@ -226,7 +226,7 @@ function rpRender(force) {
     if (!fd.innerHTML) fd.innerHTML = ICON.fold; fd.title = `Library folder: ${path || 'not set'} · click to change`; fd.setAttribute('aria-label', 'Set the library folder'); }
   go.hidden = !xp && !bulb; go.classList.toggle('lit', learn);  // on Export, 'lit' = settings open (set below)
   // Andy 20:09 Dec 16: on Export the button is an export icon, the same place and style as the lightbulb
-  if (xp) { const n = batchGoing().length, busy = S.rkBusy, lab = busy ? 'Exporting…' : `Export ${n} rack${n === 1 ? '' : 's'}`; go.innerHTML = ICON.exp; go.dataset.sh = 'xset'; go.disabled = false; go.classList.toggle('lit', !!S.rpSetOpen);
+  if (xp) { const n = batchGoing().length, busy = S.rkBusy, lab = busy ? 'Exporting…' : `Export ${n} rack${n === 1 ? '' : 's'}`; go.innerHTML = ICON.exp; go.dataset.sh = 'xset'; go.disabled = !n && !S.rpSetOpen && !busy;  /* Andy 15:29 Dec 17 (audit 16): grey until the tray has songs */ go.classList.toggle('lit', !!S.rpSetOpen);
     go.setAttribute('aria-pressed', String(!!S.rpSetOpen)); go.title = S.rpSetOpen ? 'Back to the tray' : `Export settings (then ${lab.toLowerCase()})`; go.setAttribute('aria-label', 'Export settings'); }
   else { go.innerHTML = ICON.bulb; go.dataset.sh = learn ? 'learnoff' : 'learn'; go.disabled = false; go.setAttribute('aria-pressed', String(learn));
     go.title = learn ? 'Checking: click to stop (Esc)' : testRun() ? `Check: start ${testRun().name} (its songs first, one question at a time)` : S.panel === 'tests' && S.tests ? 'Check: make the next test run and start it' : 'Check: go through the songs Scan isn\'t sure of, one question at a time'; go.setAttribute('aria-label', learn ? 'Stop checking' : 'Check'); }
@@ -280,9 +280,9 @@ function batchDrop(e) {
   if (!rels.length) return toast('Those songs are already in the batch.', 1500);
   S.batch = S.batch.concat(rels); saveBatch(); S.namesKey = null; shellRender(true);
   const unc = rels.filter((r) => stepKeyOf(r) !== 'ready').length; toast(`${rels.length} song${rels.length === 1 ? '' : 's'} in the batch${unc ? ` · ${unc} not checked yet` : ''}`, 2000); }
-function batchNames() {  // what each song's rack will be called (the Rack name setting)
-  const rels = S.batch.slice(0, 60), key = JSON.stringify([rels, (S.rkExp || {}).rackName]); if (S.namesKey === key) return; S.namesKey = key; if (!rels.length) return;
-  api('/api/rack/names', { rels, settings: S.rkExp || {} }).then((r) => { S.names = r.names || {}; shellRender(true); }).catch(() => { S.names = {}; }); }
+function batchNames() {  // what each song's rack will be called (Preferences > Names, the stems' rule)
+  const rels = S.batch.slice(0, 60), key = JSON.stringify([rels, S.settings && [S.settings.nOrder, S.settings.nKey, S.settings.nBpm, S.settings.nOff, S.settings.nClash, S.settings.nArt]]); if (S.namesKey === key) return; S.namesKey = key; if (!rels.length) return;
+  api('/api/rack/names', { rels }).then((r) => { S.names = r.names || {}; shellRender(true); }).catch(() => { S.names = {}; }); }
 function nameOf(rel) { const n = (S.names || {})[rel]; return n ? String(n).split('/').pop() : ''; }
 function rkExpLoad() { if (S.rkExp) return; S.rkExp = {}; api('/api/rack', {}).then((r) => { S.rkExp = r.export || {}; S.namesKey = null; shellRender(true); }).catch(() => {}); }
 function exportHtml() {  // Andy v21: the drop zone tray, Settings ▾, Export N racks
@@ -294,7 +294,7 @@ function exportHtml() {  // Andy v21: the drop zone tray, Settings ▾, Export N
   const ex = S.batch.length && nameOf(S.batch[0]) ? nameOf(S.batch[0]) + '.adg' : '';
   const set = `<div class="rpset">
     <label class="rsr"><span>Folder</span><input data-xs="rackFolder" value="${esc(X.rackFolder || '')}" spellcheck="false" title="Racks go here, in the same decade/genre folders as Music Stems"></label>
-    <label class="rsr"><span>Rack name</span><input data-xs="rackName" value="${esc(X.rackName || '')}" spellcheck="false" title="{bpm} {key} {artist} {title}"></label>${ex ? `<div class="rsx mut">${esc(ex)}</div>` : ''}
+    <div class="rsr"><span>Rack name</span><span class="rsname" title="${esc(ex)}">${esc(ex || 'Same rule as the stems')}</span></div><div class="rsx"><button class="xlink" data-xpnames title="One naming rule for racks and stems (Andy 15:24 Dec 17)">Naming rule in ${ic('gear', 12)} › Names</button></div>
     <div class="rsr"><span>Live tags</span>${seg('rackTags', ['On', 'Off'])}</div>
     <div class="rsr"><span title="When a pad's part isn't in a song">Missing part</span>${seg('rackMissing', ['Empty', 'Next', 'Hide'])}</div>
     <div class="rsgo"><button class="xgo" data-sh="export" ${!go || run || S.rkBusy ? 'disabled' : ''}>${ICON.exp} ${S.rkBusy ? 'Exporting…' : `Export ${go} rack${go === 1 ? '' : 's'}`}</button><button class="tb" data-sh="xset">Back to tray</button></div></div>`;

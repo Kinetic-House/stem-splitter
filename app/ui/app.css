@@ -3,7 +3,7 @@
 :root{--font:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;--font-mono:ui-monospace,SFMono-Regular,Menlo,monospace;
   /* grey ramp: Live 12 DEFAULT skin, measured from Andy's screenshot (Andy 2026-12-17, thread "Match the app to Live 12's default skin"): panels #434343, gaps #2e2e2e, words #d3d3d3 */
   --grey-950:#1e1e1e;--grey-900:#383838;--grey-850:#3e3e3e;--grey-800:#434343;--grey-750:#4b4b4b;--grey-700:#575757;
-  --grey-650:#5a5a5a;--grey-600:#666666;--grey-500:#7a7a7a;--grey-400:#a8a8a8;--grey-350:#9e9e9e;--grey-200:#d3d3d3;--grey-150:#dcdcdc;--grey-0:#fff;
+  --grey-650:#5a5a5a;--grey-600:#666666;--grey-500:#7a7a7a;--grey-400:#a8a8a8;--grey-350:#9e9e9e;--grey-300:#b4b4b4;/* small labels: 4.5:1 or more on panels and rows (audit 15, Andy 2026-12-17) */--grey-200:#d3d3d3;--grey-150:#dcdcdc;--grey-0:#fff;
   --gap:#2e2e2e;/* page behind the floating panels */
   --picked:#748890;--picked-ink:#111;--picked-quiet:#2a2f31;--picked-box:#8a9ea6;/* picked row: Live's blue-grey with dark words (Andy 2026-12-17) */
   --lane-a:#4d4d4d;--lane-b:#464646;
@@ -813,7 +813,7 @@ body.rails #songbar #sbmid > #lvvol,body.rails #songbar #sbmid > #lvmet,body.rai
 .settag.ico{width:30px;padding:0;justify-content:center}
 
 /* chords on each part (Andy 19:34 Dec 16) */
-#wavewrap>#partsband .pt b .pch{font-weight:400;opacity:.8}
+
 #chordbox{position:fixed;z-index:60;display:none;width:320px;padding:10px;background:var(--grey-1,#2a2a2a);border:1px solid #000;border-radius:var(--radius);box-shadow:0 6px 18px rgba(0,0,0,.5);color:#eee;font:12px var(--font)}
 #chordbox label{display:block;font-weight:400}
 #chordbox input{display:block;width:100%;box-sizing:border-box;margin:6px 0;padding:5px 7px;font:14px var(--font);background:#111;color:#fff;border:1px solid #555;border-radius:var(--radius)}
@@ -987,3 +987,9 @@ body.shell #songbar{background:var(--tool-strip)}
 #stemcol:not(:hover):not(:focus-within):not(:has(.sset.open)) #stembox .stem .h{visibility:hidden}
 #stemcol:not(:hover):not(:focus-within):not(:has(.sset.open)) #stembox .stem.on{box-shadow:none}
 @media (prefers-reduced-motion:reduce){#stemcol{transition:none}}
+/* Andy 15:28 Dec 17 (audit 15): faint small labels one grey step brighter, same size, still quieter than song names */
+.lhead,.rkhd .rkt,.cap,.tph,.scsong .schd,.sc:not(.ok):not(.bad){color:var(--grey-300)}
+/* Andy 15:27 Dec 17 (audit 14): in a smaller window the left side (folders + Song rack) shrinks first, down to 300px, so the song list and waveform keep their room. rkFit()/rkLowH() in rack.js size the pads from this width. */
+#rpanel{flex:0 0 auto;width:clamp(300px,30vw,420px)}
+/* Andy 15:24 Dec 17 (audit 11): the rack name is the stems' Names rule, shown as an example name */
+.rsname{font-size:12px;color:var(--grey-200);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
