@@ -31,12 +31,13 @@ function toast(msg, ms = 4000) { if (S.partNo && !/^Intro is always/.test(msg)) 
 // One colour table (DESIGN.md section 1): every stem, part and marker colour is a token in the :root block of app.css.
 // The page uses them as var(--x); the canvas drawing and the Push LEDs read the same values here. Change a colour there, never here.
 const tok = (n) => getComputedStyle(document.documentElement).getPropertyValue('--' + n).trim();
-const FONT = tok('font') || 'system-ui';  /* --font in app.css: the Mac's own font (Andy 2026-12-17) */
+const FONT = tok('font') || 'system-ui';
+const LANE_A = tok('lane-a') || '#4d4d4d', LANE_B = tok('lane-b') || '#464646';  /* waveform bars (Live 12 clip view) */  /* --font in app.css: the Mac's own font (Andy 2026-12-17) */
 /* One look for every single-point Scan guess on the wave (Groove, Intro, Restart, a part start, a question's other
    guess): a faint dashed ink line and the name beside it, no colour, no flag, no "?" (Andy 2026-12-17). on = the one picked. */
 function guessLine(g, x, H, name, on, y0) { g.save(); g.strokeStyle = tok('ink') || '#1e1e1e'; g.lineWidth = 1; g.globalAlpha = on ? 1 : 0.6; g.setLineDash([3, 3]);
   g.beginPath(); g.moveTo(x, y0 || 0); g.lineTo(x, H); g.stroke(); g.setLineDash([]); g.globalAlpha = on ? 1 : 0.85; g.fillStyle = tok('ink') || '#1e1e1e';
-  g.font = `600 10px ${FONT}`; g.fillText(name, x + 4, 37); g.restore(); }
+  g.font = `400 10px ${FONT}`; g.fillText(name, x + 4, 37); g.restore(); }
 const LABC = { drop: tok('mark-drop'), intro: tok('mark-intro'), section: tok('mark-section') }; // warp marker label colours (Andy 2026-12-11)
 // song parts (Andy 2026-12-13 18:23-18:58): every part start gets a named tab; the part after The One is the Section
 const PART_NAMES = ['Intro', 'Verse', 'Pre', 'Chorus', 'Post', 'Bridge', 'Instrumental', 'Break'];  // Andy 2026-12-14: 8 types (old Post-chorus = Post, Build-up = Pre, Breakdown = Break, Groove A/B/C = Instrumental, Outro = Chorus)
@@ -135,7 +136,7 @@ function bandItems() { const ps = partsNow(), labs = partLabels(ps), out = { loo
   return out; }
 /* Andy 22:13: stem icons show only where the full name fits beside them; otherwise only on hover */
 const iconsFar = () => S.span > barLen() * 16;  // Andy 22:15 (card): more than 16 bars on screen = no stem icons at all; zoom in to see and tick them
-const nameW = (t) => { const c = nameW.c || (nameW.c = document.createElement('canvas').getContext('2d')); c.font = `600 12px ${FONT}`; return c.measureText(t).width; };
+const nameW = (t) => { const c = nameW.c || (nameW.c = document.createElement('canvas').getContext('2d')); c.font = `400 12px ${FONT}`; return c.measureText(t).width; };
 function renderBands(W) { const lb = $('#loopband'), fb = $('#fillband'); if (!lb || !fb) return;
   const it = S.warp && S.info ? bandItems() : { loops: [], fills: [] }; S.bandItems = it;
   const blk = (g, k) => { const a = beatToX(g.b0, W), z = beatToX(g.b1, W); if (z < 0 || a > W) return '';
