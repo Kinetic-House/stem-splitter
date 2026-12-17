@@ -24,7 +24,7 @@
   /* warp-marker labels */
   --mark-drop:#111111;--mark-intro:#d2b48c;--mark-pickup:#6e6e6e;--mark-section:#efe3a0;
   /* Andy's later picks (Dec 15) that DESIGN.md doesn't list yet: closed padlock yellow, ring key green for finished */
-  --lock:#ffd500;--lock-hi:#ffe866;--ring-done:#5fbf6a;
+  --lock:var(--ring-done);--lock-hi:#8fd897;/* Set = done green (Andy 2026-12-17) */--ring-done:#5fbf6a;
   /* names used in DESIGN.md */
   --accent:var(--needs);--danger:var(--bad);--row-hover:var(--grey-800);
   /* shape and type */
@@ -97,8 +97,8 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .sc{font-size:12px;text-align:center;color:var(--grey-500);align-self:center;justify-self:center}.lhead>.sh{text-align:center;justify-self:center;letter-spacing:0}.sc.ok{color:var(--grey-200)}.sc.chk{color:var(--needs);font-size:10px;font-weight:600}.sc.bad{color:var(--bad)}.sc.run{color:var(--grey-350)}
 .ltabs{display:flex;gap:2px;align-items:center}/* Andy 2026-12-12: the song-list toolbar is the first thing to notice: a lighter band, bigger tabs and buttons */
 #tbar{background:var(--grey-750);border-bottom:1px solid var(--line-panel);box-shadow:0 2px 6px rgba(0,0,0,.35);z-index:3}
-#tbar .ltab{font-size:12px;min-height:30px;padding:4px 10px;border-radius:15px;color:var(--grey-200)}#tbar .ltab.on{background:var(--grey-600);color:var(--grey-0)}#tbar .ltab b{font-weight:700}
-#tbar .tb{min-height:32px;font-size:12px;padding:0 12px;border-radius:var(--radius)}#tbar #startbtn{font-weight:700;padding:0 16px;box-shadow:0 2px 8px rgba(255,165,41,.25)}#tbar #moretools{min-width:36px}
+#tbar .ltab{font-size:12px;min-height:30px;padding:4px 10px;border-radius:15px;color:var(--grey-200)}#tbar .ltab.on{background:var(--grey-600);color:var(--grey-0)}#tbar .ltab b{font-weight:600}
+#tbar .tb{min-height:32px;font-size:12px;padding:0 12px;border-radius:var(--radius)}#tbar #startbtn{font-weight:600;padding:0 16px;box-shadow:0 2px 8px rgba(255,165,41,.25)}#tbar #moretools{min-width:36px}
 .ltab{border:0;background:transparent;color:var(--grey-350);padding:3px 9px;border-radius:12px;font-size:12px;min-height:24px;cursor:pointer}
 .ltab:hover{background:var(--grey-750);color:var(--grey-150)}.ltab.on{background:var(--grey-650);color:var(--grey-0)}.ltab b{font-weight:600;color:var(--grey-200);margin-left:3px;font-variant-numeric:tabular-nums}.ltab.bad b{color:var(--bad)}.ltab.fill b{color:var(--grey-350)}
 .st{font-size:10px;color:var(--grey-500)}
@@ -225,7 +225,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 /* Andy 2026-12-13 23:03: the right Analyze panel is gone; Tuning, Listen, learning and Fix similar drop down over the list from the bar's right end */
 #traycol{display:none;position:fixed;top:44px;right:10px;width:400px;max-width:calc(100% - 20px);max-height:calc(100% - 56px);z-index:30;border:1px solid var(--line-box);border-radius:var(--radius-panel);box-shadow:var(--shadow-pop);overflow:hidden;flex:none}#traycol.open{display:flex}.ltabs{flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none}.ltabs::-webkit-scrollbar{display:none}.ltab{flex:0 0 auto;white-space:nowrap}
 #fixtray{max-height:inherit}.trtop .trtitle{text-transform:none;letter-spacing:0;font-size:12px;color:var(--grey-200);font-weight:600}
-.sc.ask{color:var(--grey-950);background:var(--needs);border-radius:50%;width:17px;height:17px;line-height:17px;font-weight:700;cursor:pointer;font-size:12px}.sc.ask:hover{box-shadow:0 0 0 2px var(--needs-soft)}.sc.fix{color:var(--grey-200);font-weight:700}
+.sc.ask{color:var(--grey-950);background:var(--needs);border-radius:50%;width:17px;height:17px;line-height:17px;font-weight:600;cursor:pointer;font-size:12px}.sc.ask:hover{box-shadow:0 0 0 2px var(--needs-soft)}.sc.fix{color:var(--grey-200);font-weight:600}
 .lsep{color:var(--grey-500);font-size:12px;margin:0 -1px}.ltab.done{color:var(--grey-350)}.ltab.done:not(.on){font-size:12px}
 .lnq{font-size:14px;color:var(--needs);font-weight:600;margin:2px 0}.lnbar{position:relative;height:18px;border-radius:9px;background:var(--grey-750);overflow:hidden;margin:6px 0 4px}.lnbar i{position:absolute;left:0;top:0;bottom:0}.lnbar span{position:relative;font-size:12px;line-height:18px;padding-left:8px;color:var(--grey-0);text-shadow:0 1px 2px var(--grey-950)}
 .tukind.hl{outline:1px solid var(--needs);border-radius:var(--radius)}
@@ -234,11 +234,11 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 
 .lct{flex:1;border:0;background:transparent;color:var(--grey-350);font:600 12px system-ui;padding:3px 0;border-radius:10px;cursor:pointer}.lct:hover{color:var(--grey-150);background:var(--grey-750)}.lct.on{background:var(--grey-650);color:var(--grey-0)}
 
-#cdown{display:none;position:fixed;z-index:59;background:rgba(0,0,0,.55);flex-direction:column;align-items:center;justify-content:center;pointer-events:none;color:var(--grey-0);text-align:center}#cdown .cd-what{font-size:14px}#cdown .cd-n{font-size:72px;font-weight:700;line-height:1.1;margin:6px 0}#cdown .cd-hint{font-size:12px;color:var(--grey-350)}
+#cdown{display:none;position:fixed;z-index:59;background:rgba(0,0,0,.55);flex-direction:column;align-items:center;justify-content:center;pointer-events:none;color:var(--grey-0);text-align:center}#cdown .cd-what{font-size:14px}#cdown .cd-n{font-size:72px;font-weight:600;line-height:1.1;margin:6px 0}#cdown .cd-hint{font-size:12px;color:var(--grey-350)}
 #leaveask{display:none;position:fixed;z-index:60;background:rgba(0,0,0,.78);align-items:center;justify-content:center}#leaveask .la-box{background:var(--grey-800);border:1px solid var(--line-box);border-radius:var(--radius);padding:16px 18px;box-shadow:var(--shadow-pop);font-size:14px}#leaveask .la-q{margin-bottom:12px}#leaveask .la-b{display:flex;gap:var(--sp-2)}
 
 /* DESIGN.md §8: library step tabs */
-#tbar .ltab{border-radius:0;padding:0 10px;min-height:30px;color:var(--grey-200);display:inline-flex;align-items:center;gap:0}#tbar .ltab:hover{background:var(--grey-800)}#tbar .ltab.on{background:var(--grey-700);color:var(--grey-0);box-shadow:inset 0 -2px 0 var(--grey-0)}#tbar .ltab .sn{font-style:normal;color:var(--grey-350);margin-right:5px;font-variant-numeric:tabular-nums}#tbar .ltab.done{color:var(--grey-350)}#tbar .ltab b{background:var(--grey-600);color:var(--grey-0);border-radius:9px;padding:0 6px;margin-left:6px;font-size:10px;line-height:16px;font-weight:700}#tbar .ltab b.need{background:var(--needs);color:var(--grey-950)}#tbar .ltab b.z{background:transparent;color:var(--grey-500);padding:0 2px}#tbar .ltab.bad b{background:transparent;color:var(--bad)}#tbar .lsep{display:inline-block;width:1px;height:18px;background:var(--grey-600);margin:0 6px;flex:none}
+#tbar .ltab{border-radius:0;padding:0 10px;min-height:30px;color:var(--grey-200);display:inline-flex;align-items:center;gap:0}#tbar .ltab:hover{background:var(--grey-800)}#tbar .ltab.on{background:var(--grey-700);color:var(--grey-0);box-shadow:inset 0 -2px 0 var(--grey-0)}#tbar .ltab .sn{font-style:normal;color:var(--grey-350);margin-right:5px;font-variant-numeric:tabular-nums}#tbar .ltab.done{color:var(--grey-350)}#tbar .ltab b{background:var(--grey-600);color:var(--grey-0);border-radius:9px;padding:0 6px;margin-left:6px;font-size:10px;line-height:16px;font-weight:600}#tbar .ltab b.need{background:var(--needs);color:var(--grey-950)}#tbar .ltab b.z{background:transparent;color:var(--grey-500);padding:0 2px}#tbar .ltab.bad b{background:transparent;color:var(--bad)}#tbar .lsep{display:inline-block;width:1px;height:18px;background:var(--grey-600);margin:0 6px;flex:none}
 
 /* the step tabs squeeze before they would scroll out of sight (tray.js adds .tight, then .tighter) */
 #tbar.tight{gap:var(--sp-2)!important;padding-left:8px!important;padding-right:8px!important}#tbar.tight .ltab{padding:0 6px}#tbar.tight .ltab b{margin-left:4px}#tbar.tight #lsearch input{width:110px}
@@ -254,7 +254,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .tpipe.later{opacity:.45}
 .tstep{display:flex;align-items:center;gap:var(--sp-2);width:100%;border:0;background:transparent;color:var(--grey-200);text-align:left;padding:6px 8px;min-height:30px}
 .tsn{flex:0 0 18px;height:18px;border-radius:50%;background:var(--grey-650);color:var(--grey-150);display:flex;align-items:center;justify-content:center;font-size:12px}
-.tpipe.cur .tsn{background:var(--needs);color:var(--grey-950);font-weight:700}.tpipe.done .tsn{background:var(--grey-600);color:var(--grey-200)}
+.tpipe.cur .tsn{background:var(--needs);color:var(--grey-950);font-weight:600}.tpipe.done .tsn{background:var(--grey-600);color:var(--grey-200)}
 .tsl{font-weight:600}.tpipe.done .tsl{color:var(--grey-350);font-weight:400}
 .tsr{margin-left:auto;color:var(--grey-350);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px}
 .tbodyp{padding:2px 10px 10px 34px;display:flex;flex-direction:column;gap:var(--sp-1)}
@@ -419,7 +419,7 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 /* Andy 08:38 Dec 15: the grid size reads as a setting, not a bar number: outlined chip, smaller, muted, with a "Grid" tag */
 /* Andy 08:56 Dec 15 (card): the song's checklist ends with "Set this song"; Confirm leaves the song bar (padlock, ⌘Enter and Push Select still set the song) */
 #songbar #nextbtn,#songbar #nextbtn.on{display:none!important}
-.tpipe.tset .tstep{cursor:pointer}.tpipe.tset.next .tsn{background:var(--needs);color:var(--grey-950);border-color:var(--needs)}.tpipe.tset.next .tsl{color:var(--needs);font-weight:700}
+.tpipe.tset .tstep{cursor:pointer}.tpipe.tset.next .tsn{background:var(--needs);color:var(--grey-950);border-color:var(--needs)}.tpipe.tset.next .tsl{color:var(--needs);font-weight:600}
 /* Learn panel (Andy 09:02-09:15 Dec 15): rings with the score in %, one step at a time, hints behind ?, question in the song bar */
 .trings{display:flex;align-items:flex-start;padding:6px 2px 2px}
 .tring{display:flex;flex-direction:column;align-items:center;gap:var(--sp-1);border:0;background:transparent;padding:0;cursor:pointer;flex:0 0 64px;color:var(--grey-350)}
@@ -552,7 +552,7 @@ body.shell .hsplit div{display:none}
 .ttab{position:relative;background:transparent;border:0;color:var(--grey-400);font-weight:600;font-size:12px;padding:0 20px;display:flex;align-items:center;gap:var(--sp-1);cursor:pointer}
 .ttab:hover{color:var(--grey-150)}
 .ttab.on{color:var(--grey-0);background:var(--grey-750)}
-.ttab .tbad{color:var(--bad);font-size:10px;font-weight:700}
+.ttab .tbad{color:var(--bad);font-size:10px;font-weight:600}
 .ttab .tpl{position:absolute;left:14px;right:14px;bottom:6px;height:2px;background:var(--grey-650);border-radius:1px;overflow:hidden}
 .ttab .tpl i{display:block;height:2px;width:0}
 #tlev{position:absolute;right:10px;top:0;bottom:0;display:flex;align-items:center;gap:var(--sp-2)}
@@ -644,7 +644,7 @@ body[data-tab="export"] #bbody #proc .pfoot,#bbody #proc .xfold[data-xf="songs"]
 /* the thing asked about flashes 3 times on each new question (Andy 23:44) */
 #rlflash{position:absolute;z-index:24;pointer-events:none;background:var(--needs);opacity:0}#rlflash.reg{background:rgba(255,165,41,.35);border:1px solid var(--needs);box-sizing:border-box;border-radius:var(--radius)}
 #rlflash.go{animation:rlflash 1.5s ease-in-out 1 forwards}@keyframes rlflash{0%,33%,66%{opacity:0}16%,50%,83%{opacity:1}100%{opacity:0}}
-#rlhint .bq{font-weight:700;font-size:14px}
+#rlhint .bq{font-weight:600;font-size:14px}
 #rlhint .bf{display:flex;align-items:center;gap:var(--sp-2)}
 body.shell #rlhint:not(.bubble){display:none}
 body.shell[data-tab="learn"] #ubar{display:none}
@@ -719,17 +719,17 @@ body.shell #tleft #crumbs{border:0;background:none;box-shadow:none;padding:0 4px
 .rkpad.off{background:transparent;border:1px dashed var(--line-guess)}
 .rkpad.miss{background:var(--grey-800);border:1px dashed var(--line-guess)}
 .rkpad b{position:absolute;left:7px;bottom:6px;right:6px;font-size:12px;font-weight:600;color:#111;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
-.rkpad.off b{display:none}.rkpad.miss b{color:var(--grey-400);font-weight:500}
+.rkpad.off b{display:none}.rkpad.miss b{color:var(--grey-400);font-weight:600}
 .rkpad:not(.off):not(.miss):hover{filter:brightness(1.08)}
 .rkpad.lit{border-color:var(--grey-0);filter:brightness(1.2)}
 .rkpad.dropok{outline:2px solid var(--grey-0);outline-offset:1px;background:var(--needs-wash)}
-.rkcy{position:absolute;top:4px;right:4px;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:10px;font-weight:700;border-radius:var(--radius);padding:1px 5px;cursor:pointer}
+.rkcy{position:absolute;top:4px;right:4px;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:10px;font-weight:600;border-radius:var(--radius);padding:1px 5px;cursor:pointer}
 .rkcy:hover{background:rgba(0,0,0,.8)}
 .rkempty{color:var(--grey-500);padding:24px 12px;text-align:center}
 #rkstem{display:none;position:fixed;z-index:80;width:236px;background:var(--grey-850);border:1px solid var(--line-box);border-radius:var(--radius-panel);box-shadow:var(--shadow-pop);padding:8px 10px 10px}
 #rkstem.in{animation:rkslide .14s ease-out}
 @keyframes rkslide{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:none}}
-#rkstem .rsh{font-weight:700;margin-bottom:8px}
+#rkstem .rsh{font-weight:600;margin-bottom:8px}
 #rkstem .rsr{grid-template-columns:62px 1fr 50px;margin-bottom:6px}
 #rkstem .rsr select{grid-column:2 / 4;height:22px;background:var(--grey-900);color:var(--grey-100);border:1px solid var(--line-box);border-radius:var(--radius);font-size:12px}
 #rkstem .rsr input[type=range]{accent-color:var(--grey-200);min-width:0}
@@ -816,7 +816,7 @@ body.shell #songbar.ubar>#tstat{flex:0 0 auto}
 .rptabs button{border:0;background:transparent;color:var(--grey-400);font-weight:600;font-size:var(--fs-body);padding:0 10px;position:relative;cursor:pointer}
 .rptabs button:hover{color:var(--grey-150)}
 .rptabs button.on{color:var(--grey-0)}
-.rptabs button.on::after{content:'';position:absolute;left:10px;right:10px;bottom:6px;height:2px;border-radius:1px;background:var(--needs)}
+.rptabs button.on::after{content:'';position:absolute;left:10px;right:10px;bottom:6px;height:2px;border-radius:1px;background:var(--grey-0)}/* white like Live (Andy 2026-12-17): orange only means needs you */
 /* 6 notes sit top right under the top bar, off the waveform */
 #toast{top:46px;bottom:auto;left:auto;right:12px;transform:none;max-width:420px}
 /* 7 the open song's key keeps its box */
@@ -877,7 +877,7 @@ body.rails #songbar #sbmid > #lvvol,body.rails #songbar #sbmid > #lvmet,body.rai
 .settag.ico{width:30px;padding:0;justify-content:center}
 
 /* chords on each part (Andy 19:34 Dec 16) */
-#wavewrap>#partsband .pt b .pch{font-weight:500;opacity:.8}
+#wavewrap>#partsband .pt b .pch{font-weight:600;opacity:.8}
 #chordbox{position:fixed;z-index:60;display:none;width:320px;padding:10px;background:var(--grey-1,#2a2a2a);border:1px solid #000;border-radius:var(--radius);box-shadow:0 6px 18px rgba(0,0,0,.5);color:#eee;font:12px system-ui}
 #chordbox label{display:block;font-weight:600}
 #chordbox input{display:block;width:100%;box-sizing:border-box;margin:6px 0;padding:5px 7px;font:14px system-ui;background:#111;color:#fff;border:1px solid #555;border-radius:var(--radius)}
@@ -888,7 +888,7 @@ body.shell #tleft #crumbs{display:none}
 #tleft #lsearch svg{width:14px;height:14px}
 #tleft #lsearch input{height:28px;font:14px system-ui;color:var(--grey-0)}
 #tleft #lsearch input::placeholder{color:var(--grey-400)}
-#tleft #lsearch:focus-within{border-color:var(--needs);box-shadow:0 0 0 2px color-mix(in srgb,var(--needs) 30%,transparent)}
+#tleft #lsearch:focus-within{border-color:var(--grey-0);box-shadow:0 0 0 2px color-mix(in srgb,var(--grey-0) 20%,transparent)}
 
 /* Andy 20:44 Dec 16: the grid is being rebuilt from a moved Groove (background, nothing else waits) */
 body.gridbusy #cv{cursor:progress}
@@ -903,7 +903,7 @@ body.gridbusy #saveov{background:rgba(0,0,0,.88)}  /* Andy 20:50 Dec 16: black w
 #wavewrap>#partsband .sb.mine{box-shadow:inset 0 -2px 0 #111}
 /* the stage icon (Andy 22:08-22:17 Dec 16): line icons, yellow = done, grey = not yet */
 .stg{display:inline-grid;place-items:center;width:24px;height:24px;padding:0;border:0;border-radius:var(--radius);background:transparent;cursor:pointer;color:var(--grey-500)}
-.stg:hover{background:var(--grey-700)}.stg.on{color:var(--lock,#ffd34d)}.stg.off{color:#6b6b6b}.stg.bad{color:var(--bad)}.stg.wait{cursor:default}
+.stg:hover{background:var(--grey-700)}.stg.on{color:var(--lock)}.stg.off{color:#6b6b6b}.stg.bad{color:var(--bad)}.stg.wait{cursor:default}
 /* the song bar's Set lock (Andy 22:08 Dec 16): yellow when set, grey open lock = click to set */
 .settag.lk{display:inline-grid;place-items:center;width:26px;padding:0;border-radius:var(--radius);background:transparent}
 .settag.lk.on{color:var(--lock)}.settag.lk.off{color:#6b6b6b;cursor:pointer}.settag.lk.off:hover{background:var(--grey-700);color:var(--grey-300)}
@@ -911,9 +911,9 @@ body.rails .settag.lk.off{cursor:default}
 /* Learn: the selected song's score, top right (Andy 21:44-21:51 Dec 16) */
 .scsong{padding:12px 14px 10px}
 .scsong .schd{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#9a9a9a}
-.scsong .scname{font-size:14px;font-weight:700;color:#eee;margin:2px 0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scsong .scname{font-size:14px;font-weight:600;color:#eee;margin:2px 0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .scrow{display:flex;align-items:center;gap:var(--sp-3);padding:6px 0;border-bottom:1px solid var(--line-row,#262626)}
-.scrow .scn{flex:0 0 22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;background:#3a3a3a;color:#999}
+.scrow .scn{flex:0 0 22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:600;background:#3a3a3a;color:#999}
 .scrow.ok .scn{background:var(--ring-done);color:#111}.scrow.cur .scn{background:#ffa529;color:#111}
 .scrow .scl{flex:0 0 58px;font-size:12px;color:#bbb}.scrow.off .scl,.scrow.off .scn{opacity:.45}
 .scrow .scbx{flex:1;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--sp-1)}

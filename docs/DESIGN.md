@@ -207,6 +207,16 @@ Change these only together with the JavaScript that measures them:
 | warp strip 18px | song view bands | `WARP_LANE` in `song.js` |
 | Song rack pad gap 8px | `.rkgrid` `gap` | `rkFit()` / `rkLowH()` in `rack.js` |
 
+## 10. Done green, Set green, one job for orange (2026-12-17)
+
+Andy, 2026-12-17 (design-system grill, picture `g1-done-colour.png` in project files): **soft green `--ring-done` #5fbf6a is official** and is the fourth colour with a meaning: **done / Scan got it right**. It marks finished Learn steps, "Scan was right", good scores and the ✓ Set tag. It is soft on purpose so it never reads as the bright vox green #22e05a. This replaces section 1's "done ticks are light grey (no green)".
+
+**Set is green too** (Andy, same day, picture `g2-set-colour.png`): the padlock, the library stage icons when on (lock, lit bulb, exported arrow) and the ✓ Set tag use `--ring-done`. `--lock` is now an alias of it. Yellow means only the ton stem.
+
+**Orange keeps one job** (Andy, same day, picture `g3-tab-underline.png`): the open Home / Tests / Export tab has a **white** underline, like Live, and the search box's focus edge is white. Orange stays on the next-step button, the lightbulb, question marks, "N ready", the Learn bubble and the step you are on.
+
+**Two weights only:** 400 for reading, 600 for titles, names and buttons (the old 500 and 700 moved to 600). The 72px countdown keeps its own size.
+
 ## Shape
 
 - **Radius `--radius` 3px** on every button, field, pane, key chip, pad and preview, as in Live (§3).
