@@ -38,6 +38,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import engine as E  # noqa: E402
+import partscore as PS  # noqa: E402
 
 MARKERS = ("one", "next", "intro", "tempo", "parts", "fills", "names", "grid")
 NAMES = {"one": "Groove", "next": "Next part", "intro": "Intro", "tempo": "Tempo",
@@ -232,8 +233,7 @@ def truths(limit: int | None = None, only: str | None = None) -> list[dict]:
         t = out.setdefault(rel, {"rel": rel, "one": float(m["drop"]), "next": None, "intro": None,
                                  "bpm": None, "src": "notebook", "no_key": True})
         if m.get("parts_by_andy") and m.get("parts"):
-            t["parts"], t["parts_skip"] = E.parts_marked(m["parts"])  # only the parts he marked; blanks and parts he left alone don't count (Andy 06:55 Dec 15)
-            t["parts"], t["parts_skip"] = old_ending(d, t["parts"], t["parts_skip"])
+            t["parts"], t["parts_skip"], _ = PS.marked(m["parts"], PS.set_before_outro(d.get("history")))  # his parts only, old endings left out (partscore.py)
             t["next_t"] = _sec_t(m.get("section"))
             t["intro_t"] = m.get("intro_time") if not _none(m.get("intro")) else None
         if m.get("fill_checked"):
@@ -439,36 +439,12 @@ def _score_list(truth: list, guess: list, tol: float, bar: float):
     return len(truth), right, near, len(left)
 
 
-# Andy 2026-12-17 16:02 UTC (thread "Add Outro as a song part"): Outro is a part type again. Songs whose parts he set while
-# there was no Outro (2026-12-14 to its return) end on a Chorus or Instrumental that may really be an Outro, so that last part
-# counts neither for nor against Scan: it is left out of his answers and Scan's guesses there don't count. Local Mac time.
-OUTRO_BACK = "2026-12-17 12:00:00"
-
-
-def old_ending(d: dict, his: list, skip: list) -> tuple:
-    """(his parts, skip spans) with the last part dropped when it was set before Outro came back and isn't an Outro."""
-    if not his or his[-1]["name"] not in ("Chorus", "Instrumental"):
-        return his, skip
-    at = [str(e.get("at") or "") for e in d.get("history") or [] if e.get("by") == "andy" and ("parts" in (e.get("new_keys") or []) or "parts" in (e.get("was") or {}))]
-    if at and max(at) >= OUTRO_BACK:
-        return his, skip
-    return his[:-1], list(skip) + [(float(his[-1]["b"]), 1e9)]
-
-
-def _score_parts(truth: list, guess: list, n: int):
-    right = near = 0
-    left = list(guess)
-    for p in truth:
-        c = [q for q in left if q["name"] == p["name"]]
-        if not c:
-            continue
-        q = min(c, key=lambda q: abs(q["b"] - p["b"]))
-        e = abs(q["b"] - p["b"])
-        if e <= n:
-            near += 1
-            right += e < 0.5
-            left.remove(q)
-    return len(truth), right, near, len(left)
+def _score_parts(truth: list, skip: list, guess: list, n: int):
+    """(his parts, right, near, Scan's parts not matched by name within n beats), from partscore's one rule."""
+    boxes = PS.match(truth, skip, guess, n)
+    near = sum(1 for x in boxes if x["kind"] != "extra" and x["scan"] == x["name"] and x["d"] is not None and x["d"] <= n)
+    shown = sum(1 for q in (guess or []) if q.get("b") is not None and not PS.in_skip(q["b"], skip))
+    return len(truth), sum(x["s"] == "ok" for x in boxes), near, shown - near
 
 
 def _score_grid(truth, guess, n):
@@ -505,8 +481,7 @@ def score_song(mk: str, t: dict, guess, b, n: int):
     if mk == "grid":
         return _score_grid(t["grid"], guess, n)
     if mk == "parts":
-        sk = t.get("parts_skip") or []
-        return _score_parts(t["parts"], [q for q in (guess or []) if not E.in_skip(q["b"], sk)], n)  # a guess where he marked nothing isn't wrong
+        return _score_parts(t["parts"], t.get("parts_skip") or [], guess, n)  # a guess where he marked nothing isn't wrong
     beat = float(np.median(np.diff(b)))
     if mk == "fills":
         return _score_list(t["fills"], guess or [], _tol(b), beat * n * 1.05)

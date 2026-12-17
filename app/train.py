@@ -388,7 +388,8 @@ def score(songs: dict) -> dict:
         if g.get("parts") is not None and m.get("parts") is not None:
             pa, pb = g["parts"], m["parts"]
             out["parts"][1] += 1
-            out["parts"][0] += int(E.parts_match(pa, pb))  # only the parts he marked count (Andy 06:55 Dec 15)
+            import partscore
+            out["parts"][0] += int(partscore.for_song(E.rel_to_path(rel), pb, pa)["all_right"])  # one rule for parts (partscore.py)
         gr = m.get("groove") or {}
         if gr.get("guess_rows"):
             same = all(gr["guess_rows"].get(r) == gr["rows"].get(r) for r in ("kick", "snare", "hat"))

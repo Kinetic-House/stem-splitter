@@ -458,7 +458,7 @@ async function rescanSongs(rels) { if (S.job && S.job.running) return toast('Pau
 // One row per Learn step, one box per guess: green = the app was right, orange = he fixed it (hover says what moved),
 // grey = still to check. Lane fixes count as soon as the section is finished (drafts included).
 function scoreTop() { const rel = S.song; const on = () => S.tab === 'learn' || S.panel === 'tests'; if (!rel || !on()) return; clearTimeout(S.scoreT);
-  S.scoreT = setTimeout(() => api('/api/song/score', { rel }).then((r) => { S.scoreT = null; S.songScore = r; if (S.song === rel && on()) { rpRender(); if (typeof wvRender === 'function') wvRender(true); } }).catch(() => { S.scoreT = null; }), 250); }
+  S.scoreT = setTimeout(() => api('/api/song/score', { rel, parts: S.info && S.song === rel ? partsNow() : undefined }).then((r) => { S.scoreT = null; S.songScore = r; if (S.song === rel && on()) { rpRender(); if (typeof wvRender === 'function') wvRender(true); if (typeof rkRender === 'function') rkRender(); } }).catch(() => { S.scoreT = null; }), 250); }
 function songScoreHtml() { const rel = S.song; if (!rel) return '<div class="scsong"><div class="trsub">Pick a song to see its score.</div></div>';
   const r = S.songScore && S.songScore.rel === rel ? S.songScore : null; if (!r && !S.scoreT) scoreTop();
   const nm = songTitle(rel.split('/').pop()).replace(/\s*\((ful|drm|ton|vox)\)$/, '').replace(/ - /, ' – ');  // same name as the song bar (UI audit Dec 17)
