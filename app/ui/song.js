@@ -1123,7 +1123,7 @@ function draw() {
     L.filter((l) => l[0] !== S.clip).forEach(([t, a, c]) => drawWave(a, '#8a8a8a', 0, H, .13)); // other stems: a faint grey shadow (fainter 2026-12-12 so the picked wave stands out) (Andy 2026-12-11)
     L.filter((l) => l[0] === S.clip).forEach(([t, a, c]) => drawWave(a, c, 0, H, 1)); }
   // stem clip starts
-  if (S.view !== 'Full') for (const s of S.info.stems) if (s.tag !== 'fill') { const x = Math.round(beatToX(clipStart(s.tag), W)); if (x >= 0 && x <= W) { g.fillStyle = COLORS[s.tag]; g.fillRect(x, 0, 2, 10); } }
+  // Andy 03:41 Dec 17: no stem Start ticks on the warp strip at all (a stem's start is a setting in its stem settings)
   // fill box
   const m = Object.assign({}, S.info.mark || {}, S.edit);
   /* Andy 20:54: loops and fills are a BAR along the bottom (like Live's loop brace), start to end with the name inside;
@@ -1158,7 +1158,7 @@ function draw() {
   { // warp strip + transient ticks (drawn over the top of the waves)
     g.fillStyle = 'rgba(60,60,60,.2)'; g.fillRect(0, 0, W, WARP_LANE);  /* Andy 06:14: see-through so the grid lines show */ g.fillStyle = '#2a2a2a'; g.fillRect(0, WARP_LANE, W, 1);  // Andy 06:12 Dec 15: like Live's warp strip (bar lines run through it, light hit ticks)
     { const bs = Math.max(gridNow(), S.span / W * 3); for (const b of gridSteps(S.p0, S.p0 + S.span, bs)) { const x = Math.round(beatToX(b, W)) + .5; g.strokeStyle = onOne(b) ? 'rgba(0,0,0,.35)' : 'rgba(0,0,0,.15)'; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, WARP_LANE); g.stroke(); } }
-    g.fillStyle = '#c2c2c2'; { const tri = rulerStep(W) < barLen();  /* Live: small down-triangles once zoomed in to beats, tiny ticks further out */ const flagX = (S.warp || []).filter((m, k) => markLabel(k)).map((m) => beatToX(m[0], W)); for (const t of S.info.beats || []) { const x = beatToX(beatAt(t), W); if (x < 0 || x > W || flagX.some((f) => Math.abs(f - x) < 4)) continue;  /* no hit tick under a flag (Andy 07:26 Dec 16) */ if (tri) { g.beginPath(); g.moveTo(x - 3.5, 12); g.lineTo(x + 3.5, 12); g.lineTo(x, 16.5); g.closePath(); g.fill(); } else g.fillRect(Math.round(x), 14, 2, 3); } }
+    g.fillStyle = '#c2c2c2'; { const tri = rulerStep(W) < barLen();  /* Live: small down-triangles once zoomed in to beats, tiny ticks further out */ const flagX = (S.warp || []).filter((m, k) => markLabel(k)).map((m) => beatToX(m[0], W)); if (tri) for (const t of S.info.beats || []) { const x = beatToX(beatAt(t), W);  /* Andy 03:42 Dec 17: hit marks only when zoomed in to beats */ if (x < 0 || x > W || flagX.some((f) => Math.abs(f - x) < 4)) continue;  /* no hit tick under a flag (Andy 07:26 Dec 16) */ if (tri) { g.beginPath(); g.moveTo(x - 3.5, 12); g.lineTo(x + 3.5, 12); g.lineTo(x, 16.5); g.closePath(); g.fill(); } else g.fillRect(Math.round(x), 14, 2, 3); } }
     /* Andy 08:06 Dec 16: parts have NO lines in the waveform (or warp strip / bar numbers), just their colour wash */
     // play point and playhead go under the tabs and never above a tab's top edge (Andy 2026-12-11)
     // Andy 2026-12-16 06:53 (Live's look): the play-from line is a thin solid white line through the waves only (not the warp strip);
