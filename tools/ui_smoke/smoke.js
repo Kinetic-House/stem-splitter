@@ -157,8 +157,11 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   await p.reload(); await wait(3500); s = await st();
   ok('F5 after a reload: still on Export with the tray', s.tab === 'export' && s.batch === ready, s);
   ok('F6a no footer on Export: no Settings toggle, no Empty the tray', !(await p.$('#rptop .rpft')) && !(await p.$('#rptop [data-sh=clear]')) && !(await p.$('#rptop .rpbody [data-sh=xset]')));
-  await p.click('#rpgo'); await wait(800);  // Andy 06:58 Dec 17: the corner export arrow opens the settings in place of the tray
-  ok('F6 the export arrow opens Settings (folder, rack name, Live tags, missing part) in place of the tray', !!(await p.$('[data-xs=rackFolder]')) && !!(await p.$('[data-xs=rackName]')) && (await p.$$('[data-xsv]')).length === 5 && !(await p.$('#xbatch')) && await p.evaluate(() => document.getElementById('rpgo').classList.contains('lit')));
+  // Andy 15:29 Dec 17 (audit 16): the corner arrow is grey (disabled) while the tray is empty, orange once it has songs
+  const goOff = await p.$eval('#rpgo', (b) => b.disabled);
+  ok('F6b the corner export arrow is grey with an empty tray, on with songs', goOff === !s.batch, { disabled: goOff, batch: s.batch });
+  if (goOff) await p.evaluate(() => { S.rpSetOpen = true; rpRender(true); }); else await p.click('#rpgo'); await wait(800);  // Andy 06:58 Dec 17: the corner export arrow opens the settings in place of the tray
+  ok('F6 the export arrow opens Settings (folder, rack name, Live tags, missing part) in place of the tray', !!(await p.$('[data-xs=rackFolder]')) && !!(await p.$('.rsname')) && (await p.$$('[data-xsv]')).length === 5 && !(await p.$('#xbatch')) && await p.evaluate(() => document.getElementById('rpgo').classList.contains('lit')));
   await shot('f-export');
   const goBtn = await p.$('#rptop .xgo[data-sh=export]');
   ok('F7 the Export N racks button under the settings is on', goBtn && !(await goBtn.isDisabled()) && /Export \d+ rack/.test(await goBtn.textContent()));

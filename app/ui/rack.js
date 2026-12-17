@@ -2,7 +2,7 @@
 // ---------- Song rack: the open song's 4x4 pads, and each stem's Live settings ----------
 // Andy 2026-12-16 03:09-04:34 (thread "Export each song as a Drum Rack", mockup export-panel-v21, "ok build this"):
 // - The right panel's bottom half is the open song's rack: 16 exact-square pads in Live's order (bottom left = pad 1).
-// - Each song has its own layout; songs without one follow the Default (⋯ menu: Set as default / Reset to default).
+// - Each song has its own layout; songs without one follow the Default (⋯ menu: Use this pad layout for all songs / Go back to the shared layout).
 // - Drag a part from the waveform's part strip onto a pad. A pad holds up to 4 slots: a part name ("Chorus" = every
 //   Chorus), one repeat ("Chorus 2") or "Fills". Right-click a pad to move, remove or add slots.
 // - The corner "1/3 ›" steps through the pad's repeats (only when it has more than one).
@@ -47,7 +47,7 @@ function rkTitle(slots, reps) { const t = []; for (const x of reps.length ? reps
 function rkRender() {
   const el = $('#rpbot'); if (!el) return;
   const rack = rkCur(), parts = rkParts(), def = S.rkView === 'default';
-  const menu = !S.rk || def ? '' : rpMore([['setdef', 'Set as default', 'Songs without their own layout start from this one']].concat(S.rk.own ? [['reset', 'Reset to default', 'Drop this song\'s own layout: it follows the Default again']] : []), 'rk');
+  const menu = !S.rk || def ? '' : rpMore([['setdef', 'Use this pad layout for all songs', 'Songs without their own layout start from this one']].concat(S.rk.own ? [['reset', 'Go back to the shared layout', 'Drop this song\'s own layout: it follows the shared one again']] : []), 'rk')  /* Andy 15:30 Dec 17 (audit 17): plain words */;
   const head = `<div class="rkhd"><span class="rkt">Song rack</span><span style="flex:1"></span>
     ${menu}</div>`;  /* Andy 06:15 Dec 17: no This song | Default buttons on the pads (the ⋯ menu keeps Set as default / Reset to default) */
   if (!rack) { const h = head + `<div class="rkempty">${S.song ? 'Loading…' : 'Open a song to build its rack'}</div>`; if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; } return; }

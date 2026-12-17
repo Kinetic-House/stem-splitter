@@ -340,3 +340,15 @@ Andy (thread "Make the parts bar work the same for every stem"): on Drums, Tonal
 - **Song parts don't move them:** moving a part on Full leaves every stem's starts where they are.
 - **One colour per stem:** blocks wear `--drm-soft`, `--ton` or `--vox` (`SBCOL` in stembar.js); Scan's guesses keep the edges-only guess look (section 11).
 - Saved as one list per stem in the song's marks, `lane_cuts` (in Check a draft until the step is saved). POST /api/song/lane-cuts.
+
+## 16. Audit picks, afternoon (2026-12-17)
+Andy (thread "Audit every panel of the app's UI"), one card each:
+- **Never an empty bottom half:** opening a folder, or switching tab with nothing open, opens the lit row or else the top song of the list, without playing (`openTopSong()` in library.js). His last song still reopens at start-up.
+- **Song rack keeps all 16 pads** on screen, empty rows too, so it mirrors the Push.
+- **One naming rule:** racks follow Preferences > Names, the stems' rule, without the stem tag ("64_G#m Albert King - Angel of Mercy.adg"). The Export settings show the example name and a link to Names; no separate Rack name pattern.
+- **Two right-click menus:** the coloured part blocks hold part things (type, remove, new part, chords, song note); the waveform holds warp, Bar 1, Warp from here, zoom and Quantize.
+- **Part blocks show only their name.** The chords show when the block is hovered.
+- **Smaller windows shrink the left side first:** the Home/Tests/Export + Song rack column is `clamp(300px, 30vw, 420px)`; the pads size from it.
+- **Small labels are `--grey-300`** (#b4b4b4, at least 4.5:1 on panels and rows): list headings, "Song rack", the Check panel's small headings, empty score boxes. Still quieter than song names.
+- **The Export corner arrow is grey while the tray is empty** (section "States": grey until ready).
+- **Song rack ⋯ menu in plain words:** "Use this pad layout for all songs" / "Go back to the shared layout".

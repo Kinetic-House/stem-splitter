@@ -239,7 +239,7 @@ function buildTrack() {
   cv.addEventListener('pointerleave', () => { if (S.ghost || S.hoverWarp >= 0 || S.hoverRg) { S.ghost = null; S.hoverWarp = -1; S.hoverRg = null; draw(); } });
   cv.addEventListener('contextmenu', onWaveMenu);
   cv.addEventListener('wheel', onWheel, { passive: false });
-  $('#partsband').addEventListener('contextmenu', (e) => { e.preventDefault(); if (stemBarMenu(e)) return; const at = xToBeat(e.clientX, $('#partsband')); showCtx(partMenuItems(at).filter((x, j, a) => x || (j && a[j - 1])), e); });
+  $('#partsband').addEventListener('contextmenu', (e) => { e.preventDefault(); if (stemBarMenu(e)) return; const at = xToBeat(e.clientX, $('#partsband')); showCtx(partMenuItems(at).concat([songNoteItem(e)]).filter((x, j, a) => x || (j && a[j - 1])), e); });
   $('#partsband').addEventListener('click', (e) => { const sc = e.target.closest('.si[data-st]'); if (sc && Date.now() - (S.ptDragAt || 0) < 300) return; if (sc) { e.stopPropagation(); return; } /* Andy 07:43 Dec 16: no stem starts on parts */ const lc = S.ptLastClick, now = Date.now(); S.ptLastClick = { t: now, x: e.clientX };  // the first click re-renders the band, so Chrome never sends dblclick: count it here
     if (lc && now - lc.t < 400 && Math.abs(e.clientX - lc.x) < 6 && now - (S.ptDragAt || 0) > 400) { S.ptLastClick = null; if (stemBarKind()) return sbDbl(e); return onPartsDbl(e); }
     if (stemBarKind()) return;  /* Andy 07:15 Dec 17: a stem's bar handles its own clicks (stembar.js) */
@@ -796,6 +796,7 @@ function onWaveHover(e) {
   if ((g && g.t) !== (S.ghost && S.ghost.t) || !!(g && g.plus) !== !!(S.ghost && S.ghost.plus)) { S.ghost = g; if (g && g.plus) cv.title = 'Add a warp marker at the play point'; draw(); }
 }
 // right-click a warp marker (or the waveform): Live's warp menu
+function songNoteItem(e) { return [ic('pencil', 12) + (noteHint('song') ? ' Edit song note…' : ' Song note…'), () => setTimeout(() => notePanel('song', 'Note on the whole song', SONG_TAGS, e.clientX, e.clientY), 0)]; }  // Andy 08:35 Dec 13
 function onWaveMenu(e) {
   e.preventDefault(); const cv = $('#cv'), r = cv.getBoundingClientRect(), x = e.clientX - r.left;
   const k = S.warp ? S.warp.findIndex((m) => m[0] !== 0 && Math.abs(beatToX(m[0], r.width) - x) < 7) : -1;
@@ -816,8 +817,7 @@ function onWaveMenu(e) {
       toast(`Marked as (${fillTag(fillKind(a0))}). It's cut when you Set.` + ' Right-click its bar to add a note.', 5000); };
     if (rh) return /* a right-click on a loop/fill bar always opens that bar's menu (walkthrough) */ notePanel(rh[0].id, 'Note on ' + rh[0].label, rh[0].id[0] === 'f' ? FILL_TAGS : LOOP_TAGS.concat(LOOP_WHY), e.clientX, e.clientY, [[`Remove ${rh[0].label}`, () => { setRegion(rh[0].id, null); S.selRegion = null; draw(); updateHdr(); }]]);
     if (sr && b >= sr[0] && b <= sr[1]) items.push(['Mark as Fill', mark('fill')], ['Loop Selection  ⌘L', loopSelection], null); }  // Andy 08:41
-  if (k < 0 && S.warp && partsNow().length) items.push(...partMenuItems(xToBeat(e.clientX)));
-  if (k < 0) items.push([ic('pencil', 12) + (noteHint('song') ? ' Edit song note…' : ' Song note…'), () => setTimeout(() => notePanel('song', 'Note on the whole song', SONG_TAGS, e.clientX, e.clientY), 0)], null);  // Andy 08:35
+  // Andy 15:25 Dec 17 (audit 12): part things (type, remove, new part, chords, song note) live on the parts bar's menu; the waveform keeps warp, Bar 1, zoom and Quantize
   if (k < 0 && S.warp) { const b = xToBeat(e.clientX), t = secAt(b);
     const mk = () => { addWarpAt(b); return S.warp.findIndex((m) => Math.abs(m[1] - t) < 0.002); };
     items.push(['Add Warp Marker at Playhead  ⌘I', () => warpAtPlayhead(false)], ['Set Bar 1 Here', () => { const i = mk(); if (i >= 0) set111(i); }], ['Warp From Here', () => { const i = mk(); if (i >= 0) warpFromHere(i); }], null); }
@@ -1208,7 +1208,7 @@ function draw() {
     pb.innerHTML = ps.map((p, i) => { const a = beatToX(p.b, W), z = i + 1 < ps.length ? beatToX(ps[i + 1].b, W) : partEndX(W); if (z < 0 || a > W) return '';
       const gs = partGuess(p), lab = labs[i];  /* no "?": the thin edges say it's Scan's guess (Andy 2026-12-17) */
       if (gs && S.tguessHide) return '';
-      return `<span class="pt${S.sel === 'part' && S.selPart === i ? ' picked' : ''}${p.name ? '' : ' blank'}${gs ? ' guess' : ''}${Math.abs(p.b) < 0.01 ? ' at1' : ''}" data-pi="${i}" style="left:${Math.round(a)}px;width:${Math.max(2, Math.round(z - a))}px"><b style="${a < 0 ? `padding-left:${Math.round(6 - a)}px;` : ''}color:#111;background:${p.name ? PARTC[p.name] || '#ccc' : '#bbb'};--pc:${p.name ? PARTC[p.name] || '#ccc' : '#bbb'}">${esc(lab)}${chordTxt(p)}</b></span>${Math.abs(p.b) > 0.01 ? `<i class="pedge" data-pi="${i}" style="left:${Math.round(a) - 5}px" title="Drag to move where ${esc(labs[i])} starts"></i>` : ''}`; }).join('') + (() => { if (!ps.length || !ps[ps.length - 1].name) return ''; const x = partEndX(W); return x > 0 && x < W + 5 ? `<i class="pedge" data-pi="${ps.length}" style="left:${Math.round(x) - 5}px" title="Drag to end the last part earlier (what's after it doesn't count)"></i>` : ''; })(); pb.insertAdjacentHTML('beforeend', partRulerEdges(W).replace(/<i style="/g, '<i class="pjoin" style="'));
+      return `<span class="pt${S.sel === 'part' && S.selPart === i ? ' picked' : ''}${p.name ? '' : ' blank'}${gs ? ' guess' : ''}${Math.abs(p.b) < 0.01 ? ' at1' : ''}" data-pi="${i}" style="left:${Math.round(a)}px;width:${Math.max(2, Math.round(z - a))}px"><b${chordTitle(p, lab) ? ` title="${esc(chordTitle(p, lab))}"` : ''} style="${a < 0 ? `padding-left:${Math.round(6 - a)}px;` : ''}color:#111;background:${p.name ? PARTC[p.name] || '#ccc' : '#bbb'};--pc:${p.name ? PARTC[p.name] || '#ccc' : '#bbb'}">${esc(lab)}</b></span>${Math.abs(p.b) > 0.01 ? `<i class="pedge" data-pi="${i}" style="left:${Math.round(a) - 5}px" title="Drag to move where ${esc(labs[i])} starts"></i>` : ''}`; }).join('') + (() => { if (!ps.length || !ps[ps.length - 1].name) return ''; const x = partEndX(W); return x > 0 && x < W + 5 ? `<i class="pedge" data-pi="${ps.length}" style="left:${Math.round(x) - 5}px" title="Drag to end the last part earlier (what's after it doesn't count)"></i>` : ''; })(); pb.insertAdjacentHTML('beforeend', partRulerEdges(W).replace(/<i style="/g, '<i class="pjoin" style="'));
     /* Andy 2026-12-17: while he taps the parts in Check, Scan's own parts stay on the section bar in the guess look
        (name between thin edges), so he sees what Scan heard; only his taps count. */
     if (typeof RL !== 'undefined' && RL.play && RL.cleared === S.song) { const ap = ((S.info.mark || {}).parts || []).filter((x) => x.name && x.by !== 'andy').sort((x, y) => x.b - y.b), apl = partLabels(ap), mineAt = (b) => ps.some((q) => q.by === 'andy' && Math.abs(q.b - b) < 0.3);
