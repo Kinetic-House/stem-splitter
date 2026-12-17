@@ -462,6 +462,7 @@ function rlRename(nm) { const q = rlQ(), ps = partsNow(), j = ps.findIndex((p) =
 
 // ---------- hooks into the other screens (after every screen has loaded and hooked its own) ----------
 function railsInit() {
+  onAfter('sbPut', 'rails', 40, (r, k, rel) => { if (S.song === rel) rlLaneChanged(k); });  // a stem's answers changed: its lane question ticks
   // hooks into the other screens (hooks.js; order 40: rails runs after train, process and the frame)
   onBefore('tfPick', 'rails', 40, () => { RL.feelWas = tfCur().feel; RL.liveWas = !!tfCur().live; });
   onAfter('tfPick', 'rails', 40, (r, o) => { if (!railsOn() || !S.song || !o) return; const kind = RL.follow && RL.follow.rel === S.song ? RL.follow.kind : null;

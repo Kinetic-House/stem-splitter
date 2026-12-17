@@ -55,8 +55,7 @@ const BAR_FUL = {
 const FUL_NEXT = { Intro: ['Verse', 'Chorus'], Verse: ['Pre', 'Chorus', 'Verse'], Pre: ['Chorus'], Chorus: ['Post', 'Verse', 'Bridge', 'Outro'],
   Post: ['Verse', 'Bridge', 'Chorus'], Bridge: ['Chorus', 'Break', 'Instrumental'], Instrumental: ['Verse', 'Chorus', 'Bridge'], Break: ['Chorus', 'Verse'] };
 // Scan's own name for the part starting at b: from the judged test-song boxes, else a part Scan placed that he hasn't touched
-function fulScanAt(b) { const r = S.songScore && S.songScore.rel === S.song ? S.songScore : null, st = r && (r.steps || []).find((x) => x.step === 2);
-  const bx = st && (st.boxes || []).find((x) => x.b != null && Math.abs(x.b - b) < BAR_SAME && x.scan); if (bx) return bx.scan;
+function fulScanAt(b) { const bx = RES.box(2, b, BAR_SAME); if (bx && bx.scan) return bx.scan;
   const p = partsNow().find((q) => Math.abs(q.b - b) < BAR_SAME); return p && p.name && p.by && p.by !== 'andy' ? p.name : null; }
 // Drums / Tonal / Vocals: the stem's own starts (S.edit.lane_cuts[stem] until Set; saved to marks "lane_cuts")
 const SBCOL = { drm: 'var(--drm-soft)', ton: 'var(--ton)', vox: 'var(--vox)' };

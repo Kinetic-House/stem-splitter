@@ -49,7 +49,7 @@ function rkRender() {
   const rack = rkCur(), parts = rkParts(), def = S.rkView === 'default';
   // Andy 16:43 Dec 17: no "Song rack" label and no ⋯ here: the song's save icon and name sit on the left of the joined
   // bar (shell.js sbIntoRack), the pad-layout choices moved to Preferences > Song rack
-  const head = `<div class="rkhd"><span id="rksong"></span>${typeof wvSwitchHtml === 'function' ? wvSwitchHtml() : ''}</div>`;  // Waveform | Results at the pads header's right end (Andy 17:19 Dec 17)
+  const head = `<div class="rkhd"><span id="rksong"></span>${RES.switchHtml()}</div>`;  // Waveform | Results at the pads header's right end (Andy 17:19 Dec 17)
   if (!rack) { const h = head + `<div class="rkempty">${S.song ? 'Loading…' : 'Open a song to build its rack'}</div>`; if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; } return; }
   const order = [12, 13, 14, 15, 8, 9, 10, 11, 4, 5, 6, 7, 0, 1, 2, 3];
   const pads = order.map((i) => {
@@ -68,10 +68,9 @@ function rkRender() {
 // orange edge + "Scan: Chorus" where Scan guessed another part (or none), green edge where Scan was right.
 // Only for songs whose parts he set; fills aren't marked.
 function rkVsScan(reps) {  // reads the Parts boxes the server judged (partscore.py), so pads, Results and Scores agree
-  if (!document.body.classList.contains('wvres') || !S.info || !wvMine()) return null;
-  const r = S.songScore && S.songScore.rel === S.song ? S.songScore : null, st = r && r.steps.find((x) => x.step === 2); if (!st) return null;
+  if (!RES.marking()) return null;
   let ok = 0, fix = null;
-  for (const x of reps) { if (x.b == null || x.nm === 'Fills') continue; const bx = st.boxes.find((b) => b.b != null && Math.abs(b.b - x.b) < 0.01); if (!bx) continue;
+  for (const x of reps) { if (x.b == null || x.nm === 'Fills') continue; const bx = RES.box(2, x.b); if (!bx) continue;
     if (bx.s === 'ok') ok++; else if (bx.s === 'fix' && bx.kind !== 'extra' && !fix) fix = { r: x, scan: bx.kind === 'renamed' ? (bx.scan || 'a blank') : 'nothing here' }; }
   if (fix) return { s: 'fix', scan: fix.scan, tip: `${fix.r.lb}: Scan guessed ${fix.scan}` };
   return ok ? { s: 'ok', tip: 'Scan was right' } : null;
