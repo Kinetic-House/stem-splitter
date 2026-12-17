@@ -1001,3 +1001,9 @@ body.shell #songbar{background:var(--tool-strip)}
 .rpbody .rptr{border-top:1px solid var(--line-row)}  /* folders get the same faint row line as songs */
 .lrow:not(:hover):not(.cur):not(.pvrow) .pvplay{visibility:hidden}  /* play button only on the row under the mouse, the picked row, or the one playing */
 .trh b,.trh .n,.trun b{font-weight:400}  /* one weight (DESIGN s13): Test run title and counts were 700 */
+/* Andy 16:33 Dec 17: the Song rack and the waveform are ONE panel with ONE header bar. The rack runs on over the gap
+   to the waveform (square inner corners); the rack's "Song rack" strip and the song bar read as one 32px strip; a thin
+   panel line under the strip divides the pads from the waveform. */
+#rpbot{position:relative;z-index:1;margin-right:calc(-1 * var(--panel-gap));border-radius:var(--radius-panel) 0 0 var(--radius-panel)}
+#track{border-radius:0 var(--radius-panel) var(--radius-panel) 0}
+#rpbot .rkwrap{border-right:1px solid var(--line-panel)}
