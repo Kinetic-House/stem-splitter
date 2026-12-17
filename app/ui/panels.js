@@ -29,7 +29,7 @@ function renderAsk() {
   box.innerHTML = `<div class="cap">${A.mode === 'start' ? 'Before listening' : 'Rename the files'} · ${n} song${n === 1 ? '' : 's'} · ${Math.min(A.i + 1, Q.length + 1)} of ${Q.length + 1}</div>
     <div class="prog"><div style="width:${Math.round((A.i + 1) / (Q.length + 1) * 100)}%"></div></div>
     <div class="q">${esc(last ? (A.mode === 'start' ? 'Ready to run' : 'Rename the files?') : cur[1])}</div>
-    <div class="help">${esc(last ? (A.mode === 'start' ? 'The scan runs by itself and suggests the Groove for every song. Afterwards Check (the lightbulb) walks you through each song, one question at a time. Every 5 songs you set, Scan learns from them and shows whether that is helping.' : 'Renames the stems with their .asd, adds (ful) to the end of each full song\'s name, then writes tags. Nothing changes the warp. Undo rename puts every name back.') : cur[2])}</div>
+    <div class="help">${esc(last ? (A.mode === 'start' ? 'The scan runs by itself and suggests Bar 1 for every song. Afterwards Check (the lightbulb) walks you through each song, one question at a time. Every 5 songs you set, Scan learns from them and shows whether that is helping.' : 'Renames the stems with their .asd, adds (ful) to the end of each full song\'s name, then writes tags. Nothing changes the warp. Undo rename puts every name back.') : cur[2])}</div>
     ${last && A.mode === 'export' ? `<div class="help" style="line-height:1.6;color:#ddd">${(S.renPrev || []).map((e) => `${esc(e.from)}<br><span class="mut">→</span> <b>${esc(e.to)}</b>`).join('<br>') || '<span class="mut">Working out the new names…</span>'}</div>` : ''}
     ${last && A.mode === 'start' && S.preview ? (() => { const v = S.preview; return `<div class="help" style="line-height:1.7;color:#ddd">${v.songs} song${v.songs === 1 ? '' : 's'}<br>
       ${v.stems ? `${ic('check', 12)} ${v.stems} have stems: reused (no cloud cost)<br>` : ''}${v.warped && !v.redo ? `${ic('check', 12)} ${v.warped} warped: warps kept<br>` : ''}
@@ -78,13 +78,13 @@ function nameExample(s) {
   return [one('drm', ''), one('vox', (s.nOff || '').startsWith('On') ? ' +1' : ''), one('ton', ''), one('ton', clash)].join('\n');
 }
 // ---------- Beat finder: tunable numbers, scored live against the songs Andy teaches it with ----------
-const TUNE_LABELS = { drop: ['Groove', { kick: 'Kick', bass: 'Bass', other: 'Keys, guitars, horns', drm: 'Whole kit', dens: 'Whole band' }],
+const TUNE_LABELS = { drop: ['Bar 1', { kick: 'Kick', bass: 'Bass', other: 'Keys, guitars, horns', drm: 'Whole kit', dens: 'Whole band' }],
   intro: ['Groove intro', { sim: 'Sounds like the groove', run: 'Lasts at least', loud: 'Loud enough', spread: 'Tempo steady within' }],
   start: ['Clip Starts', { drm: 'Drums level dB', ton: 'Tonal level dB', vox: 'Vocal level dB' }],
   fill: ['Drum fill', { on: 'Find drum fills', ratio: 'Busier than a normal bar by', shortest: 'Fill is at least', longest: 'Fill is at most' }] };
 const TUNE_HINTS = { drop: 'Where the whole band kicks in (vocals ignored): each part\'s level vs the main groove. Ones too early? Turn up. Too late? Turn down.',
   intro: 'A grooving intro (drum break, bass riff) gets an Intro marker. Turn up for fewer Intros.',
-  fill: 'The fill into the Groove (or the strongest later one) gets its own (fill) clip. False fills? Turn "busier by" up. Missed fills? Turn it down.' };
+  fill: 'The fill into Bar 1 (or the strongest later one) gets its own (fill) clip. False fills? Turn "busier by" up. Missed fills? Turn it down.' };
 // how a Beat finder number reads to a musician: % of the groove, bars, or ± tempo
 const tuneFmt = (fam, k, v) => fam === 'fill' && (k === 'shortest' || k === 'longest') ? `${v} beat${v == 1 ? '' : 's'}` : k === 'run' ? `${Math.round(v)} bars` : k === 'spread' ? `±${Math.round(v * 100)}%` : `${Math.round(v * 100)}%`;
 // ADR 0089: the old teach-5-songs-per-group tuner panel (openTuner, spot checks, Apply to a group) was removed; the one learner learns from Confirms.
@@ -124,7 +124,7 @@ function renderSettings() {
       ${P.rerun ? `<button class="tb go" id="prerun" title="Re-run this folder's unset songs with this preset. Set songs and other folders aren't touched; old warps go to History.">Re-run ${P.rerun} unconfirmed song${P.rerun === 1 ? '' : 's'} in ${esc((P.folder || '').split('/').pop())}</button>` : ''}
       <button class="tb" id="setclose" aria-label="Close">${ic('x')}</button></div>
     <div class="prefs"><nav class="pnav" aria-label="Preferences sections">${PREF_SECS.map(([k, l], i) => (k === 'names' ? '<div class="pscope">App-wide</div>' : i === 0 ? '<div class="pscope">This folder</div>' : '') + `<button class="pnb ${prefSec() === k ? 'on' : ''}" data-psec="${k}">${l}</button>`).join('')}</nav><div class="pbody">
-    <div class="card" data-sec="beat"><h3>Scan: beats</h3><p>Finds Groove, Intro and fills. Tunes itself from your Confirms.</p>
+    <div class="card" data-sec="beat"><h3>Scan: beats</h3><p>Finds Bar 1, Intro and fills. Tunes itself from your Confirms.</p>
       <p class="keep">Every 5 songs you set, Scan tries better numbers and keeps only what scores better. See and undo it in What Scan learned.</p></div>
     <div class="card" data-sec="grid"><h3>Grid</h3><p>Finds beats and tempo. The backbeat (snare on 2 and 4) decides 70 vs 140 BPM and swing.</p>
       <label>Warp markers${psel('settings.markerEvery', ['Drift only', 'Every 2 bars', 'Every bar', 'Every 8 bars'], ps.markerEvery || 'Every 2 bars')}</label><p>On the kick of the 1. Bars with no clear hit are skipped.</p>
@@ -149,7 +149,7 @@ function renderSettings() {
       <label>Scroll speed${sel('scrollSpeed', ['Slow', 'Medium', 'Fast'], s.scrollSpeed || 'Slow')}</label><p>How far a mouse or trackpad swipe moves the waveform.</p>
       <label>Songs at once${sel('parallel', ['1', '2', '3', '4'], String(s.parallel || 2))}</label><p>Songs scanned side by side. Each needs ~1.5 GB; the app waits if memory runs low. 2 is safe on 16 GB with Live open.</p>
       <label>Split as songs land${sel('streamSplit', ['On', 'Off'], s.streamSplit === true || s.streamSplit === 'On' ? 'On' : 'Off')}</label><p>On: each song is split as soon as it passes Check, and scanned when its stems are back. Off: songs go up in groups of 20.</p>
-      <label>Keep finished songs${sel('keepDone', ['On', 'Off'], s.keepDone || 'On')}</label><p>On: Start skips songs with stems and a warp. Off: Start redoes them, deleting their warp and the Groove (no backup).</p>
+      <label>Keep finished songs${sel('keepDone', ['On', 'Off'], s.keepDone || 'On')}</label><p>On: Start skips songs with stems and a warp. Off: Start redoes them, deleting their warp and Bar 1 (no backup).</p>
       <h4>Learn</h4>
       <label>→ skips to likely changes${sel('railsSkip', ['On', 'Off'], s.railsSkip || 'On')}</label><p>While you tap parts, → jumps to 2 bars before the next likely change.</p>
       <label>Show likely-change marks${sel('railsTicks', ['Off', 'On'], s.railsTicks || 'Off')}</label><p>Orange ticks at likely changes while you tap parts. Off so they don't sway you.</p></div>

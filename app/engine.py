@@ -1600,7 +1600,7 @@ def set_lock(rel: str, on: bool, train: bool | None = None) -> dict:
     return {"rel": rel, "locked": bool(on), "confirmed": bool(on)}
 
 
-WHAT_WORDS = {"drop": "Groove", "section": "Next part", "parts": "Parts", "fills": "Fills", "secA": "Loops", "secB": "Loops",
+WHAT_WORDS = {"drop": "Bar 1", "section": "Next part", "parts": "Parts", "fills": "Fills", "secA": "Loops", "secB": "Loops",
               "loops": "Loops", "intro": "Intro", "intro_time": "Intro", "intro_beat": "Intro", "pickup_time": "Pickup",
               "pickup_beat": "Pickup", "confirmed": "Confirmed", "locked": "Confirmed", "meter": "Feel", "restarts": "1 moved",
               "notes": "Notes", "type": "Start type", "from": "Stem starts"}

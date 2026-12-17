@@ -7,7 +7,7 @@
 //   songs first, in order; they sit on top of the library with a lightbulb mark.
 // - Test folders (a folder named "Test …", like Test Mixed 4) show only here, not in Home's folder tree.
 S.tests = null;
-const TEST_SCORE = [['one', 'Groove'], ['intro', 'Intro'], ['parts', 'Parts'], ['drums', 'Drums']];
+const TEST_SCORE = [['one', 'Bar 1'], ['intro', 'Intro'], ['parts', 'Parts'], ['drums', 'Drums']];
 const isTestFolder = (name) => /^Test\b/i.test(String(name || ''));
 function testsLoad(force) {
   if (S.testsBusy || (!force && S.testsAt && Date.now() - S.testsAt < 4000)) return;
