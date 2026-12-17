@@ -15,6 +15,7 @@ import threading
 import time
 
 import engine as E
+import status
 import train
 
 FILE = E.STATE / "test-runs.json"
@@ -74,7 +75,9 @@ def _seed(d: dict, tray: list) -> bool:
 
 
 def _done(x: dict | None, rec: dict) -> bool:
-    return bool(rec.get("confirmed_at") or (x and x.get("reviewed")))
+    """Set, by the same rule as the page (status.py = ui/status.js): a song reopened (Left open, or Scan learns from
+    it again) is not done until it is set again (Andy, Dec 17)."""
+    return status.status_of(x, rec)["finished"]
 
 
 def view() -> dict:
