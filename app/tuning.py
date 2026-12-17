@@ -192,9 +192,6 @@ GROUPS = E.STATE / "groups.json"
 OPENINGS = {"pickup": "Pickup start", "cold": "Cold start", "drums": "Drum intro", "groove": "Grooving intro", "quiet": "Quiet intro", "nodrums": "No drums", "full": "Band from the start", "band": "Band intro"}
 
 
-REFIX_LOG = E.STATE / "refix-log.json"
-
-
 def folder_preset_name(folder_rel: str) -> str:
     return f"Folder: {folder_rel or 'Music Stems'}"
 

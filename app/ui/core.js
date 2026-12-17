@@ -2,8 +2,6 @@
 // The page is split into several script files (ui/*.js). Start-up work that needs functions from a later file waits for
 // all of them with whenReady (a setTimeout 0 can run between two script files).
 const whenReady = (fn) => (document.readyState === 'loading' ? addEventListener('DOMContentLoaded', fn) : setTimeout(fn, 0));
-// Andy 2026-12-13: Steps back as their own labelled columns (Grid Split Drop Clips Name, like before); Tags sit last, far right
-const STEPS = ['step'], STEP_COLS = ['124px'], STEPS_W = 124;  /* audit Dec 15: 96 px cut "Learn · 5 to check" */  // Andy 2026-12-15 03:34: one Step column replaces the 7 step columns  // Andy 23:03: the pipeline steps as columns
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // Andy 06:33 Dec 16: while something saves, the waveform greys out (clicks blocked) and says what's saving; a failure shows briefly
@@ -190,13 +188,6 @@ function partEdges(W) { if (!S.info || !S.warp) return []; const ps = partsNow()
     const L = Math.round(a), R = Math.round(z), shared = set(i + 1);
     out.push({ L, R, c: col(i), picked: S.sel === 'part' && S.selPart === i, nextJoin: shared, join: set(i - 1), left: set(i - 1) && act === i - 1 ? col(i - 1) : col(i), right: shared ? null : col(i) }); });
   return out; }
-function partBorders(g, W, H) { const es = partEdges(W); if (!es.length) return; g.save();
-  for (const e of es) { g.fillStyle = e.c; g.fillRect(e.L, H - 2, e.R - e.L, 2); if (e.right) { g.fillStyle = e.right; g.fillRect(e.R - 2, 0, 2, H); } }
-  for (const e of es) { g.fillStyle = e.left; g.fillRect(e.L - (e.join ? 1 : 0), 0, 2, H); }  // a shared line sits centred on the join (Andy 07:56)
-  for (const e of es) if (e.picked) { const k = pickedBox(e);  /* Andy 07:59 Dec 16: picked part = white outline down its whole height, its colour line just inside */
-    g.fillStyle = '#ffffff'; g.fillRect(k.l, 0, 2, H); g.fillRect(k.r, 0, 2, H); g.fillRect(k.l, H - 2, k.r - k.l + 2, 2);
-    g.fillStyle = e.c; g.fillRect(k.l + 2, 0, 2, H - 2); g.fillRect(k.r - 2, 0, 2, H - 2); g.fillRect(k.l + 2, H - 4, k.r - k.l - 2, 2); }
-  g.restore(); }
 function pickedBox(e) { return { l: e.L - (e.join ? 1 : 0), r: e.nextJoin ? e.R - 1 : e.R - 2 }; }
 function partRulerEdges(W) { let h = '', top = ''; for (const e of partEdges(W)) { h += `<i style="position:absolute;top:0;bottom:0;left:${e.L - (e.join ? 1 : 0)}px;width:2px;background:${e.left}"></i>`; if (e.right) h += `<i style="position:absolute;top:0;bottom:0;left:${e.R - 2}px;width:2px;background:${e.right}"></i>`;
     if (e.picked) { const k = pickedBox(e); for (const [x, c] of [[k.l, '#fff'], [k.r, '#fff'], [k.l + 2, e.c], [k.r - 2, e.c]]) top += `<i style="position:absolute;top:0;bottom:0;left:${x}px;width:2px;background:${c}"></i>`; } } return h + top; }  // picked outline last, on top
@@ -351,10 +342,6 @@ function onBandMenu(e) { e.preventDefault(); if (!S.info || !S.warp) return; con
   else { const k = partAfter(b); if (k > 0) { const a1 = ps[k].b, a0 = a1 - bl; items.push([`Add a fill into ${labs[k]} (last bar before it)`, () => { S.selRegion = setRegion('fnew', a0, a1); S.sel = 'rg'; draw(); updateHdr(); }]); } }
   if (!items.length) items.push([isLoop ? 'Set Groove and parts first' : 'No part after this point', () => {}]);
   showCtx(items, e); }
-function toggleStemStart(t, lab) { if (isLocked()) return toast(VER_MSG, 3000); const ps = partsNow(), labs = partLabels(ps), i = labs.indexOf(lab); if (i < 0) return;
-  const on = Math.abs(clipStart(t) - ps[i].b) < 0.01,  /* the page's pointer undo already records this click */ fr = Object.assign({}, M().from || {}), st = Object.assign({}, M().starts || {});
-  if (on) { delete fr[t]; delete st[t]; toast(`${t} back to its default start`, 1500); } else { fr[t] = 'part:' + lab; st[t] = ps[i].b; toast(`${t} starts at ${lab}`, 1500); }
-  S.edit.from = fr; S.edit.starts = st; S.dirty = true; draw(); renderStemCol(); updateHdr(); }
 function partLabels(ps) { const n = {}; return ps.map((p) => { if (!p.name) return ''; n[p.name] = (n[p.name] || 0) + 1; return p.name === 'Intro' ? p.name : `${p.name} ${n[p.name]}`; }); }
 function setParts(ps) { ps = ps.slice().sort((a, b) => a.b - b.b);
   { const b0 = S.warp && S.full ? beatAt(0) : null; if (b0 != null) ps = ps.map((p, i) => (i === 0 && p.b < b0 - 0.001 ? { ...p, b: Math.ceil(b0 * 2 - 1e-6) / 2 } : p)); }  // Dec 15: no part (the Intro) starts before the file does

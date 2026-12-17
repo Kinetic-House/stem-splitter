@@ -217,9 +217,6 @@ def unforce(rel: str):
             E._write(ASK_FILE, d)
 
 
-TOPIC_OF = {"drop": "drop", "section": "section", "intro": "intro", "pickup": "pickup"}
-
-
 def reset(prefix: str, kind: str, marker: str) -> dict:
     """Reset learnings: this kind's score for the marker is cleared (so it asks again) and what its start type learned
     for that marker goes back to the default tuning. Confirmed songs never change. Undo puts both back."""

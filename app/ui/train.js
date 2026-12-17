@@ -78,7 +78,6 @@ function trainRows(lib, sub = S.tsub) {
 /* Andy 09:15-09:17 Dec 15: Confirm | Learn | Open become ONE list: left-open songs first, then the songs to learn, then the
    songs passed with Confirm all (dimmer, Bring back). The panel shows the three counts side by side; a count jumps there. */
 function learnAll(lib) { const seen = new Set(), out = []; for (const sub of ['open', 'todo', 'bulk']) for (const d of trainRows(lib, sub)) if (!seen.has(d.rel)) { seen.add(d.rel); out.push(d); } return out; }
-function learnGroup(rel) { const T = (S.train && S.train.songs) || {}; if ((T[rel] || {}).left_open) return 'open'; if (S.bulkSet && S.bulkSet.has(rel)) return 'bulk'; return 'todo'; }
 function trainNextAfter(cur) { if (typeof testsOnly === 'function' && testsOnly()) return testNextRel(cur);  // Tests: down the run's list (Andy 17:37)
   const lib = S.lib || [], rows = trainRows(lib, 'open').concat(typeof testFirst === 'function' ? testFirst(trainRows(lib, 'todo')) : trainRows(lib, 'todo')).map((d) => d.rel).filter((r) => r !== cur && (typeof testsKeep !== 'function' || testsKeep(r))); return rows[0] || null; }
 function kindWords(x) { const o = x && x.opening, f = x && x.feel; return [typeof START_TYPES !== 'undefined' && START_TYPES[o] ? START_TYPES[o] : o, typeof FEELS !== 'undefined' && FEELS[f] ? FEELS[f] : f].filter(Boolean).join(' · ') || 'other'; }
@@ -113,7 +112,6 @@ function stepItems(i) {
   if (i === 2) return (tRegionsOnly() ? [] : [['starts', `Part starts · ${partsNow().length} parts`], ['names', 'Part names']]).concat(fl);
   return [...((mk.loops || []).length ? [['loops', `Part loops · ${mk.loops.length}`]] : []), ['fills', `Fills · ${(mk.fills || []).filter((f) => !f.removed).length}`]];
 }
-function stepResult(i) { const m = S.info ? M() : {}; if (i === 0) return `Groove ${fmtT(m.drop != null ? m.drop : dropTime())}`; if (i === 1) { const t = (S.info && S.info.mark && S.info.mark.drum_tags) || {}; return (S.info && S.info.mark && S.info.mark.no_drums) ? 'No drums' : t.backbeat ? `2 & 4: ${t.backbeat}` : 'groove saved'; } if (i === 2) return `${partsNow().length} parts`; return ''; }
 function drumsPanel() {
   const g = S.tgroove || {}, L = (S.train && S.train.lists) || { other: [], kit: [], feel: [] }, src = (S.train && S.train.sources) || [];
   const opt = (a, v) => a.map((x) => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('');

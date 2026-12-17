@@ -552,7 +552,6 @@ function removeMarker(id) {
 // spot on every song, keys laid out like the grid. A tap jumps the waveform there and plays; Fill/tonA/tonB play just
 // that part, cycling. Each pad shows its name and bar in its waveform colour; missing ones are greyed.
 const PADS = [['intro', 'Intro'], ['drop', 'Groove'], ['nextpart', 'Next part'], ['f1', 'fill1'], ['f2', 'fill2'], ['f3', 'fill3'], ['f4', 'fill4'], ['foff', 'fill16'], [null, '']];
-const PAD_KEYS = [];  /* Andy 01:15 Dec 15: pad keys removed everywhere */
 function padTarget(id) {
   if (!id || !S.info) return null; const m = M();
   if (id === 'drop') return { b0: S.warp && !S.dispPts ? 0 : beatAt(dropTime()), c: LABC.drop };
@@ -565,13 +564,6 @@ function padHit(id) {
   S.pad = id; zoomTo(t.b0 - S.span * 0.2, S.span);
   if (t.region) { S.sel = 'rg'; S.selRegion = id; S.selRange = [t.b0, t.b1]; } else { S.sel = 'cursor'; S.selRegion = null; S.selRange = null; }
   S.cursor = t.b0; draw(); updateHdr(); play(null, secAt(t.b0));
-}
-function padsHtml() {
-  const bar = (b) => { const bl = barLen(); return 'bar ' + (Math.floor(b / bl) + (b >= 0 ? 1 : 0)); };
-  return PADS.map(([id, lab], k) => { const t = padTarget(id), key = '';
-    if (!id) return '<div class="pad off" aria-hidden="true"></div>';
-    const dark = t && /^#1/i.test(t.c) ? '#fff' : '#111';
-    return `<button class="pad ${t ? '' : 'off'} ${S.pad === id ? 'hit' : ''}" data-pad="${id}" ${t ? '' : 'aria-disabled="true"'} title="${lab}${t ? ' · ' + bar(t.b0) + ' (' + fmtBeat(t.b0) + ')' : ' · not in this song'} · click jumps there" style="${t ? `background:${t.c};color:${dark}` : ''}"><b>${lab}</b></button>`; }).join('');
 }
 // ⌘⌥-click a pad sets that marker at the play point, or that loop/fill from the selection (Andy 23:12)
 function padSet(id) {

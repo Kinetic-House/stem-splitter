@@ -76,7 +76,6 @@ def _model():
 def analyze(song: Path) -> dict:
     """Keysh over the whole song in 30 s windows. Returns the majority key and the evidence."""
     import keysh
-    import soundfile as sf
     from keysh import model as km
     k = _model()
     whole = k.analyze(str(song), tuning=False)

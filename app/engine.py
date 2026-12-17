@@ -522,7 +522,7 @@ def song_feel(x: dict, m: dict | None = None) -> str | None:
         return m["feel"]
     if m.get("meter") in ("12/8", "3"):
         return "slow128"
-    bc, ch = x.get("bar_count") or {}, x.get("count_health") or {}
+    bc = x.get("bar_count") or {}
     if not bc.get("bpm"):
         return None  # not heard yet, or no drums to judge by
     if bc.get("count") == "threes":
@@ -941,7 +941,6 @@ def _drop_parts(song: Path, beats, downs):
     """Per-bar levels of the parts the Drop rule listens to, each relative to its own groove level:
     drums, kick (drm < 150 Hz), bass (ton < 150 Hz), other instruments (ton 150 Hz-8 kHz), vocals."""
     import numpy as np
-    aps = _aps()
     ph = int(np.argmin(abs(beats - downs[len(downs) // 2]))) % 4 if len(downs) else 0
     if DROP_PHASE_FIX:
         ph = _entry_phase(song, beats, ph)
@@ -967,7 +966,6 @@ def _refine_drop(song, beats, t, reach=4):
     on 3 of the next 4 beats at >= half their groove level, with a kick hit on that beat itself. A pickup before it
     (bass on the up, a drum lead-in) doesn't count, since the kick and bass aren't both in and staying yet."""
     import numpy as np
-    aps = _aps()
     drm, ton = stem_path(song, "drm"), stem_path(song, "ton")
     if not drm or not ton:
         return t
@@ -989,7 +987,6 @@ def _entry_phase(song, beats, ph0):
     """Which beat is the 1: parts come in and sections change on the 1, so the right phase is where the stems' level
     steps up the most (summed rises of drums, kick, bass and other from one beat to the next). Ties keep ph0."""
     import numpy as np
-    aps = _aps()
     rise = np.zeros(4)
     for tag, band in (("drm", None), ("drm", (20, 150)), ("ton", (20, 150)), ("ton", (150, 8000))):
         f = stem_path(song, tag)
@@ -1039,7 +1036,6 @@ DROP_GROOVE = True      # Andy 2026-12-12 06:26: the Drop = the first downbeat w
 def _beat_levels(song, beats):
     """Per-beat levels (beat i -> i+1), each relative to its stem's groove level: kick, snare, drums, bass, other."""
     import numpy as np
-    aps = _aps()
     out = {}
     for key, tag, band in (("kick", "drm", (20, 150)), ("snare", "drm", (1500, 6000)), ("drm", "drm", None),
                            ("bass", "ton", (20, 150)), ("other", "ton", (150, 8000))):
@@ -1747,7 +1743,7 @@ def scan_rows(rels: list) -> dict:
     """What each library row's strip needs, for many songs in one go (Andy 2026-12-12 23:26): the waveform outline,
     the full song's warp, the stems' starts and the markers. Outlines not made yet are queued and come back null."""
     import outline as OL
-    out, todo, marks, pred_todo = {}, [], {}, []
+    out, todo, pred_todo = {}, [], []
     for rel in rels[:400]:
         try:
             song = rel_to_path(rel)
@@ -2459,8 +2455,6 @@ PICKUP = False
 def cut_predict(rel: str, store: bool = True) -> dict:
     """Cut mode (Andy 2026-12-12 04:27): what the app itself would pick for this song's Fill and tonA/tonB right now,
     with the current numbers. Nothing is saved; the page shows these as dashed guesses until Andy keeps or moves them."""
-    import soundfile as sf
-    import sections
     import tuning
     song = rel_to_path(rel)
     m = mark_of(song)
@@ -2920,41 +2914,6 @@ def set_checked(rel: str, what: str, on: bool = True) -> dict:
     return {"ok": True}
 
 
-def cut_start(prefix: str = "") -> dict:
-    """The one button: cut fill and loop files for every confirmed song in the folder whose fills and loops are
-    checked (or it has none). Background job like the key check."""
-    if JOB["running"]:
-        raise RuntimeError("a run is already going")
-    rels = []
-    for x in tray_view():
-        if x.get("st") != "done" or (prefix and not x["rel"].startswith(prefix)):
-            continue
-        s = rel_to_path(x["rel"])
-        m = mark_of(s)
-        if m.get("confirmed") and not x.get("fills_open") and not x.get("loops_open") and (m.get("fills") or m.get("loops") or (LOOP12 and (m.get("secA") or m.get("secB")))):
-            rels.append(x["rel"])
-
-    def run():
-        JOB.update(running=True, log=[], step="Cutting fills and loops", song="", done=0, total=len(rels), error=None, kind="cut", stop=False)
-        try:
-            for r in rels:
-                if JOB.get("stop"):
-                    _log("Cutting stopped by you")
-                    break
-                s = rel_to_path(r)
-                JOB.update(song=s.name)
-                try:
-                    cut_regions(s)
-                except Exception as e:  # noqa: BLE001
-                    _log(f"{s.name}: not cut ({e})")
-                JOB["done"] += 1
-            _log(f"Cut fills and loops for {JOB['done']} songs")
-        finally:
-            JOB.update(running=False, stop=False)
-    threading.Thread(target=run, daemon=True).start()
-    return {"songs": len(rels)}
-
-
 def cut_fills(song: Path, fills: list) -> list:
     """One short drum-stem file per fill type (ADR 0076): Start on the region's start (16ths), End one beat-bar past
     the 1 it lands on, with the full song's map cut to the piece. A type no longer showing loses its file. Old plain
@@ -3035,7 +2994,6 @@ def cut_sections(song: Path, moved: bool = False, find_only: bool = False, keep_
     file gets the full song's map cut to the piece and the (ton) clip settings, looping its N bars. Boxes Andy moved
     (marks secA/secB, in beats from the 1.1.1, sec_by_andy) are kept. Too-alike parts: no cut, one flag."""
     import soundfile as sf
-    import sections
     s = settings(song.parent)
     ton = stem_path(song, "ton")
     g = read_asd(song)
@@ -3338,7 +3296,6 @@ def job():
 
 RESUME = STATE / "job-resume.json"
 _AWAKE = {"p": None}
-TEACH_MIN = 20  # groups smaller than this run on the folder's numbers without waiting to be taught
 SPLIT_CHUNK = 20  # songs per Modal run, so splitting starts as soon as the first songs pass Check
 WATCHDOG_S = 6 * 60  # no new stem and no Modal output for this long -> restart the split (old runner's rule)
 
@@ -3896,8 +3853,7 @@ def _parallel_listen(folder: Path, pending: list, answers: dict, par: int, split
     vocal entry and key; this process writes everything (marks, warps, tray) one song at a time, so no two
     songs ever write the same file together. A song whose worker fails is done the old way, one at a time.
     Returns the songs left for the one-at-a-time loop (none, unless the workers broke)."""
-    import multiprocessing as mp
-    from concurrent.futures import ProcessPoolExecutor, wait, FIRST_COMPLETED
+    from concurrent.futures import wait, FIRST_COMPLETED
     from concurrent.futures.process import BrokenProcessPool
     from concurrent.futures import ThreadPoolExecutor
     pending = list(pending)
@@ -4084,7 +4040,7 @@ def _drop_and_clips(s, r, marks, answers, pre=None, writer=None):
                 shutil.copy2(asd, bk / f"{s.name}.{int(time.time())}.analysis.asd")
                 asd.unlink()
             m = marks.get(s.stem, {})
-            band_bar1, sec = False, None
+            sec = None
             if m.get("confirmed") and m.get("drop") is not None:
                 t, how, flat = float(m["drop"]), "marked by Andy", False
             else:
@@ -4095,7 +4051,6 @@ def _drop_and_clips(s, r, marks, answers, pre=None, writer=None):
                     _log(f"{s.name}: verse 1 holds steady from {one['verse1']:.2f}s -> Drop (pick was {one['voted']:.2f}s)")
                 for w in one["skipped"]:
                     _log(f"{s.name}: {w}")
-                band_bar1 = False
                 flat = False  # Andy 2026-12-12 06:00: the band grooving from the start IS the Drop; no "no clear 1.1.1" flag
                 if "t" in pre:
                     sec = pre.get("sec")
@@ -4287,7 +4242,6 @@ def grid_off_drums_ms(s, pre_env=None):
     """Median distance (ms) from the full song's warp markers (from the Drop on) to the nearest clear drum hit
     within 80 ms, from the drum stem. None when there's no drum stem or too few markers with a hit near them."""
     import numpy as np
-    import soundfile as sf
     g, drm = read_asd(s), stem_path(s, "drm")
     if not g or "markers" not in g or not drm or "Silent stems" in str(drm.parent):
         return None
@@ -5301,12 +5255,6 @@ def _beat_map(s: Path):
         b = np.asarray(b, float)
         return np.where(b < mb[0], ms[0] + (b - mb[0]) * spb, np.where(b > mb[-1], ms[-1] + (b - mb[-1]) * spb, np.interp(b, mb, ms)))
     return to_b, to_s
-
-
-def chord_blocks(rel: str) -> dict:
-    """Every chord as a block where it changes (the Tonal Lane): see lanes.chord_lane."""
-    import lanes
-    return lanes.lane(rel, "ton")
 
 
 def set_chord_block(rel: str, b0: float, chord: str | None, b1: float | None = None, draft: bool = False) -> dict:

@@ -80,15 +80,6 @@ async function stageClick(rel) { const d = (S.lib || []).find((y) => y.rel === r
     try { const r = await api('/api/song/train', { rel, on: !d.train }); d.train = r.train; renderTray(); if (S.song === rel && typeof showLock === 'function') showLock(); toast(r.train ? 'Training the app with this song' : 'Not training the app with this song', 1800); }
     catch (y) { toast(y.message, 3000); } } }
 addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-stage]'); if (!b) return; e.preventDefault(); e.stopPropagation(); stageClick(b.dataset.stage); }, true);
-function stepBar(d) { const k = stepKeyOf(d.rel), x = trayOf(d.rel), r = (S.train && S.train.songs && S.train.songs[d.rel]) || {}, dn = r.done || [];
-  const sc = document.createElement('span'); sc.innerHTML = stepColCell(d); const words = sc.textContent.replace(/^[★\s]+/, '').trim(), tip = (sc.firstElementChild || {}).title || '';
-  const listened = !['listen', 'problems'].includes(k), ready = k === 'ready', exported = !!(x && x.exported);
-  const seg = [['Listen', listened], ['Start', ready || !!dn[0]], ['Parts', ready || !!dn[2]], ['Export', exported]];
-  const cur = k === 'problems' ? 0 : seg.findIndex(([, ok]) => !ok);
-  const cls = (i) => k === 'problems' && i === 0 ? 'bad' : seg[i][1] ? 'ok' : i === cur ? 'cur' : '';
-  const all = tip && tip !== words ? `${words} · ${tip}` : words;
-  return `<span class="sbar" role="img" aria-label="${esc(all)}" title="${esc(all)}">${seg.map(([n, ok], i) => `<i class="${cls(i)}" title="${n}: ${k === 'problems' && i === 0 ? 'problem' : ok ? 'done' : i === cur ? 'now' : 'not yet'} · ${esc(all)}"></i>`).join('')}</span>`; }
-const TOPIC_COL = { tempo: 'grid', meter: 'grid', restart: 'grid', key: 'export', drop: 'one', section: 'parts', intro: 'parts', pickup: 'parts' };
 // Andy 2026-12-12 08:23-08:28: after the batch every song sits in Easy / Check / Hard (replaces ⚑ Unsure); saving moves it on
 const pileOf = PILE_OF;
 const unsure = (x) => ['hard', 'check'].includes(pileOf(x));
@@ -107,8 +98,6 @@ function stepOrder(k, rows, lib) {
 // songs: 2 s to open, slow scrolling). Past LIB_VIRT songs only the rows near the scroll position are drawn, with
 // spacers above and below; scrolling swaps them. S.rowRels is always the whole list in order.
 const LIB_VIRT = 300, LIB_RH = 30, LIB_BUF = 40;  // LIB_RH = .lrow min-height (--row-h in app.css, 30 px, border included; Andy 2026-12-17 "Medium")
-// Andy 2026-12-15 16:03: no tint on the step's songs; one "Rest of the folder" line under them instead
-function restFirst() { return false; }  // Dec 16: the stage headings replace the "Rest of the folder" line
 // Thread "Make the library song list easier to read" (Andy 20:18-22:27 UTC Dec 16): rows sit under foldable headings by
 // what needs doing; one Song column ("Title · Artist", artist first when sorted by artist); then BPM, Key (later keys
 // "G → Ab"), Chords (family on hover), Feel, Drums, Instruments (families, exact list on hover), Vocals, Era.
@@ -565,8 +554,6 @@ function fixMove(c) { const what = c.topic === 'section' ? 'Next part' : 'Groove
   const b = Math.abs(c.bars), n = b < 1 ? 'less than a bar' : `${Math.round(b)} bar${Math.round(b) === 1 ? '' : 's'}`; return `${what} ${n} ${c.bars > 0 ? 'later' : 'earlier'}`; }
 // ADR 0081: the learn tray is always open. Folder status on top; then what to answer next, the type being learned and
 // what it has noticed so far. At 5 answers of a type it becomes the Fix them box (fixBox). Song names open the song.
-async function cutRegions() { const pf = S.folder ? S.folder.replace(/\/?$/, '/') : ''; if (!confirm('Cut checked fills and loops of every confirmed song here?')) return;
-  try { const r = await api('/api/cut-regions', { prefix: pf }); toast(`Cutting fills and loops for ${r.songs} songs.`, 4000); refreshTray(); } catch (x) { toast(x.message); } }
 // UI audit item 6 (Andy 20:44-20:47): the Tuning tab, every finder's score per kind of song, with Ask 5 more / Reset learnings
 const TUNE_ROWS = [['drop', 'Groove'], ['parts', 'Parts (starts and names)'], ['section', 'Next part after the Groove'], ['intro', 'Intro'], ['fills', 'Fills']];  // no Pickup row (Andy 2026-12-15)
 const kindName = (k) => { const [o, f] = k.split('|'); return `${START_TYPES[o] || (o === 'other' ? 'Other start' : o)} · ${FEELS[f] || f}`; };
@@ -696,8 +683,6 @@ function learnTray() {
     if (e.target.closest('#trstart')) { S.startList = startRels(); return ask('start'); }
     if (e.target.closest('#trseefix')) { e.preventDefault(); const k = S.fixHidden; S.fixHidden = null; return fixBox(k); } };
 }
-function openFix() { const T = (S.qs && S.qs.types) || {}, k = Object.keys(T).find((x) => T[x].status === 'result'); localStorage.setItem(`used:${S.folder}:fix`, '1');
-  if (k) { S.fixHidden = null; S.drop = null; return fixBox(k); } setDrop(S.drop === 'lessons' ? null : 'lessons'); }
 function fixClose() { const o = $('#fixtray'); o.onclick = null; S.fixOpen = null; S.learnKey = null; S.fixMap = null; if (S.lfilter === 'fix') S.lfilter = S.lfilterPrev || 'answer'; listChanged(); renderTray(); learnTray(); fitCols(); drawMinis(); if (S.full) draw(); }
 function fixBox(tk, then) {
   const y = S.qs.types[tk], x = y.result || {}, unit = (v) => v == null ? '–' : typeof v === 'number' && x.topic !== 'tempo' ? v.toFixed(2) + ' s' : v + (x.topic === 'tempo' ? ' BPM' : '');

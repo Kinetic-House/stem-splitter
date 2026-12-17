@@ -45,7 +45,6 @@ async function gridSettled() { if (S.autoT) { clearTimeout(S.autoT); await gridR
 const SAVE_ICON = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 2.5h8.7l2.3 2.3v8.7h-11z"/><path d="M5 2.5v3.6h5.5V2.5M5 13.5V9.5h6v4"/></svg>';
 const isLocked = () => !!S.version;  // read-only: just an earlier version being looked at
 const isSet = () => !!(S.info && S.infoRel === S.song && S.info.mark && S.info.mark.locked);
-const LOCK_ON_T = 'Set: finished in Learn', LOCK_OFF_T = 'Not set yet';  // the library row tag's hover text
 const VER_MSG = 'This is an earlier version. Click "Use this version" to edit it.';
 function showLock() { const b = $('#lockbtn'); if (!b) return; const ch = S.dirty ? changeList() : [], n = ch.length + (S.tf ? 1 : 0);
   b.className = 'settag'; b.removeAttribute('aria-label');

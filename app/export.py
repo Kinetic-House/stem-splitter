@@ -151,7 +151,7 @@ def _move_song(song: Path, new: Path, undo: Path) -> Path | None:
         E._log(f"skip (name taken or gone): {new.name}")
         return None
     with E.LOCK:
-        aps = E._aps(); ud = aps.undo_dir(song.parent)
+        aps = E._aps()
         song.rename(new)
         moved = [[str(song), str(new)]]
         a, b = song.with_name(song.name + ".asd"), new.with_name(new.name + ".asd")

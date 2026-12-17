@@ -11,7 +11,7 @@
 // - Right-click a stem icon: Volume, High-pass, Warp, Play (Gate/Trigger) and Priority stem for that stem in Live.
 //   No knobs in the app; the exported racks get a section knob (more than 1 repeat) and a Stems knob.
 // The server writes the racks (app/rack.py).
-const RK_PADS = 16, RK_SLOTS = 4;
+const RK_SLOTS = 4;
 const RK_KEYS = ['z', 'x', 'c', 'v', 'a', 's', 'd', 'f', 'q', 'w', 'e', 'r'];
 const RK_STEMS = ['ful', 'drm', 'ton', 'vox'];
 const RK_WARP = ['Beats', 'Tones', 'Texture', 'Re-Pitch', 'Complex', 'Complex Pro'];

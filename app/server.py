@@ -191,8 +191,6 @@ class H(BaseHTTPRequestHandler):
                 self._json(E.remove_songs(list(body.get("rels") or [])))
             elif u.path == "/api/songs/remove/undo":
                 self._json(E.undo_remove(str(body["stamp"])))
-            elif u.path == "/api/tray/remove":
-                self._json({"tray": E.tray_remove(body.get("rels", []))})
             elif u.path == "/api/batch":
                 fo, rels = (body.get("folder") or "").strip("/"), body.get("rels") or []
                 if not fo or not rels or any(not r.startswith(fo + "/") for r in rels):  # Andy 05:23: only the folder open in the library runs
@@ -347,8 +345,6 @@ class H(BaseHTTPRequestHandler):
                 self._json(lanes.song_score(body["rel"]))
             elif u.path == "/api/song/train":  # the library's lightbulb: this set song trains the app or not (Andy 22:04)
                 self._json(E.set_train(body["rel"], bool(body.get("on", True))))
-            elif u.path == "/api/song/chord-blocks":  # Andy 21:04 Dec 16: the bar shows every chord with Tonal picked
-                self._json(E.chord_blocks(body["rel"]))
             elif u.path == "/api/song/chord-block":
                 b1 = body.get("b1")
                 self._json(E.set_chord_block(body["rel"], float(body["b0"]), body.get("chord"), None if b1 is None else float(b1), bool(body.get("draft"))))
@@ -368,8 +364,6 @@ class H(BaseHTTPRequestHandler):
             elif u.path == "/api/tuning/undo":
                 import earn
                 self._json(earn.reset_undo(body["stamp"]))
-            elif u.path == "/api/cut-regions":
-                self._json(E.cut_start(body.get("prefix", "")))
             elif u.path == "/api/song/restart":
                 self._json(E.set_restart(body["rel"], body.get("t")))
             elif u.path == "/api/scan-rows":

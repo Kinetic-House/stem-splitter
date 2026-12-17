@@ -178,8 +178,9 @@ def test_the_reader_never_names_6ths():
 
 
 def test_chord_blocks_every_change_with_guesses_and_fix(song_lib):
+    import lanes
     E = keys.E
-    bl = E.chord_blocks("Band - Song")["blocks"]
+    bl = lanes.lane("Band - Song", "ton")["blocks"]
     assert [x["chord"] for x in bl[:4]] == ["Am", "F", "C", "G"]
     assert (bl[0]["b0"], bl[0]["b1"]) == (0, 4) and bl[1]["b0"] == 4  # 2 s = 4 beats at 120 BPM
     assert bl[0]["guesses"][0] == "Am" and "C" in bl[0]["guesses"]  # the relative is offered
