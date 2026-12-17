@@ -103,10 +103,11 @@ There are no green buttons. Every corner has one small rounding of 3 px. Spacing
 ## 4. Icons
 
 - Use **one set of thin line icons**, drawn as white or grey strokes at one size (about 14 px).
-- The set is **Lucide** (Andy, 17 Dec 2026), the line icons that 21st.dev and shadcn parts use. They live in `app/ui/icons.js`; call `ic('name', size)` for an `<svg>`. Add a new icon there from lucide-static, never draw one by hand or use an emoji. Play, stop and record are filled; the rest are 2px strokes in `currentColor`.
-- Stem icons: ful = audio-lines, drm = a simple snare with sticks (drawn in Lucide's style, in icons.js), ton = music (a note), vox = mic.
+- The set is drawn in **Ableton Live's style** (Andy, 17 Dec 2026, thread "Use Live's icons in the app"): thin 1.5 px lines with square ends and corners, mostly straight lines on a 24 px grid. They are our own drawings, made to sit beside Live 13; never copy Ableton's artwork in. They live in `app/ui/icons.js`; call `ic('name', size)` for an `<svg>`, and use `IC_ATTR` for the stroke on any hand-built `<svg>`. A new icon is drawn there in the same style; never use an emoji. Play, stop and record are filled; the rest are strokes in `currentColor`.
+- Stem icons: ful = an audio clip (box with wave bars), drm = a snare drum, ton = piano keys, vox = a mic.
+- Set = a **floppy disk** (`save`), green (`--lock`) when the song is set, grey when not; it replaced the padlock (and the lock stage icon in the library). Tabs: Home = house, Tests = squared flask (not a tick box: ticks mean Check), Export = square up-arrow. The metronome stays two dots like Live's transport button.
 - Keyboard hints (⌘ ⇧ ⌥ ← →) and the · separator stay as text: they are type, not icons.
-- They replace the emoji: 🧠 Tuning, 🗑 bin, 📁 folders, ⚙ settings, ⋯ more, ↻ rescan, lock, ✂ cut, search and pads.
+- They replace the emoji: 🧠 Tuning, 🗑 bin, 📁 folders, ⚙ settings, ⋯ more, ↻ rescan, ✂ cut, search and pads.
 - Big actions keep their word: Confirm, Fix similar, Use it, Tuning.
 
 ## 5. Song view bands
@@ -215,7 +216,7 @@ Change these only together with the JavaScript that measures them:
 
 Andy, 2026-12-17 (design-system grill, picture `g1-done-colour.png` in project files): **soft green `--ring-done` #5fbf6a is official** and is the fourth colour with a meaning: **done / Scan got it right**. It marks finished Learn steps, "Scan was right", good scores and the ✓ Set tag. It is soft on purpose so it never reads as the bright vox green #22e05a. This replaces section 1's "done ticks are light grey (no green)".
 
-**Set is green too** (Andy, same day, picture `g2-set-colour.png`): the padlock, the library stage icons when on (lock, lit bulb, exported arrow) and the ✓ Set tag use `--ring-done`. `--lock` is now an alias of it. Yellow means only the ton stem.
+**Set is green too** (Andy, same day, picture `g2-set-colour.png`): the Set icon (a floppy since Dec 17), the library stage icons when on (floppy, lit bulb, exported arrow) and the ✓ Set tag use `--ring-done`. `--lock` is now an alias of it. Yellow means only the ton stem.
 
 **Orange keeps one job** (Andy, same day, picture `g3-tab-underline.png`): the open Home / Tests / Export tab has a **white** underline, like Live, and the search box's focus edge is white. Orange stays on the next-step button, the lightbulb, question marks, "N ready", the Learn bubble and the step you are on.
 

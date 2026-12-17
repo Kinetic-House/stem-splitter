@@ -31,7 +31,6 @@ function testFolder(run) { const dirs = run.rels.map((r) => r.split('/').slice(0
   const out = []; for (let i = 0; dirs.every((d) => i < d.length && d[i] === dirs[0][i]); i++) out.push(dirs[0][i]); return out.join('/'); }
 // Andy 17:37 Dec 16: "make the button start the tests and go down the list": the panel's list keeps one fixed order
 // (set songs stay in place with a ✓) and Learn walks it top to bottom; a song skipped "for now" comes after the rest
-function testOrder(run) { return run.rels; }
 function testNextRel(cur) { const run = testsShownRun(); if (!run) return null; const T = (S.train && S.train.songs) || {};
   const left = run.rels.filter((r) => r !== cur && inTestRun(r)), sk = (r) => (T[r] || {}).skipped_at || 0;
   return left.find((r) => !sk(r)) || left.sort((a, b) => sk(a) - sk(b))[0] || null; }
@@ -45,10 +44,10 @@ function testsHtml() {
   const T = S.tests; if (!T) return '<div class="rpbody"><div class="hnote">Loading the tests…</div></div>';
   const cur = testRun(), past = (T.runs || []).filter((r) => r !== cur);
   let top;
-  if (cur) { const n = cur.rels.length, d = cur.done.length, dn = new Set(cur.done);
+  if (cur) { const n = cur.rels.length, d = cur.done.length;
     top = `<div class="trun cur"><div class="trh"><b>${esc(cur.name)}</b><span class="mut">${d} of ${n} done</span></div>
       <div class="tbar" aria-hidden="true"><i style="width:${n ? Math.round(100 * d / n) : 0}%"></i></div>${testScoreHtml(cur, true)}
-      <div class="tsongs">${testOrder(cur).map((r) => `<div class="tsong ${dn.has(r) ? 'done' : ''} ${S.song === r ? 'cur' : ''}" data-tsong="${esc(r)}" title="${dn.has(r) ? 'Set' : 'To do'} · click: open it below · double-click: open in Check"><i>${dn.has(r) ? '✓' : ICON.bulb}</i><span>${esc(shortName(r))}</span></div>`).join('')}</div></div>`; }
+</div>`; }  // Andy 06:11 Dec 17: the run's songs are listed in the library only, not here
   // Andy 01:49 Dec 17: "wouldnt make the next run and the lightbulb icon do the same thing?": one button, the lightbulb
   else top = `<div class="trun cur"><div class="trh"><b>No test running</b></div><div class="hnote">${(T.runs || []).length ? 'The last run is finished.' : 'No test runs yet.'} The lightbulb makes the next run (${T.size} songs the app is least sure of, a mix of kinds) and starts it.</div></div>`;
   const rows = past.map((r) => `<div class="trow" title="Made ${esc(r.made || '')}"><span class="nm">${esc(r.name)}</span><span class="mut">${r.done.length}/${r.rels.length}</span>${testScoreHtml(r, false)}</div>`).join('');
@@ -69,9 +68,6 @@ async function testsLearn() {
   return setTab('learn');
 }
 async function testsClick(e) {
-  const s = e.target.closest('[data-tsong]'); if (s) { const rel = s.dataset.tsong, run = testRun(), f = run ? testFolder(run) : null;
-    if (f != null && S.folder !== f && !(S.folder != null && rel.startsWith(S.folder ? S.folder + '/' : ''))) await openFolder(f);
-    setLibSel(rel); openSong(rel); return true; }
   const b = e.target.closest('[data-ts]'); if (!b) return false;
   if (b.dataset.ts === 'next') { b.disabled = true;
     try { S.tests = await api('/api/tests/next', {}); S.testsAt = Date.now(); const r = testRun(); toast(r ? `${r.name}: ${r.rels.length} songs ready. The lightbulb starts it.` : 'Made.', 3500); listChanged(); renderTray(); }
@@ -84,5 +80,4 @@ function testsInit() {
   // live: the done count and score follow every song he sets
   setInterval(() => { if (S.panel === 'tests' || S.tab === 'learn') testsLoad(); }, 5000);
   onAfter('saveSong', 'tests', 40, () => setTimeout(() => testsLoad(true), 400));
-  $('#rpanel').addEventListener('dblclick', (e) => { const s = e.target.closest('[data-tsong]'); if (s) openInLearn(s.dataset.tsong); });
 }

@@ -57,7 +57,7 @@ function showLock() { const b = $('#lockbtn'); if (!b) return; const ch = S.dirt
   else if (isSet()) { b.classList.add('on', 'ico', 'lk'); b.innerHTML = LOCK_SVG(true); b.setAttribute('aria-label', 'Set'); b.title = 'Set. Any change you make waits for the save icon (Enter).' + (S.info.mark.train === false ? '\nScan doesn\'t learn from it: light its bulb in the library so Scan learns from it.' : ''); }
   else { b.classList.add('off', 'ico', 'lk'); b.innerHTML = LOCK_SVG(false); b.setAttribute('aria-label', 'Set this song'); b.title = 'Not set · click: set this song (Scan only learns from it once you light its bulb in the library)'; }
   const c = $('#chglist'); if (c) { if (!n) c.classList.remove('open'); else c.innerHTML = '<b>Not saved yet</b>' + ch.map((x) => `<div>• ${esc(x)}</div>`).join('') + (S.tf ? '<div>• tempo + feel</div>' : '') + '<button class="tb" id="revertbtn" title="Throw away the unsaved changes">Revert</button>'; } }
-const LOCK_SVG = (on) => ic(on ? 'lock' : 'unlock', 16);  // Lucide (icons.js)
+const LOCK_SVG = () => ic('save', 16);  // Set = the floppy, green when set, grey when not (Andy 2026-12-17)
 async function setSong(force) {  // the orange tag / Enter: save the edits and mark the song Set (force: the grey lock, nothing changed)
   if (!S.song || S.version) return; if (S.tf) await tfKeep(); if (!S.dirty && !force) return showLock();
   const ok = await saveSong(true); if (ok) toast('Set', 1600); }

@@ -19,7 +19,10 @@ function libMatch(d, words) { // every word must match somewhere; a key-shaped w
   const keys = [d.key].concat(d.keys || []).filter(Boolean).map(fold), x = trayOf(d.rel);
   const hay = fold([d.artist, d.title, (d.tags || []).join(' '), d.chords, d.family, d.drums, d.vocals, d.era, FEELS[x && x.feel], (d.inst || []).join(' '), (d.inst_all || []).join(' ')].filter(Boolean).join(' ')), toks = hay.split(/[^a-z0-9#-]+/);
   return words.every((w) => /^[a-g][#b]?m?$/.test(w) ? keys.includes(w) || toks.includes(w) : hay.includes(w) || keys.includes(w)); }  // Dec 16: chords, drums, instruments, vocals, era and every key a song uses
+const exportOnly = () => S.panel === 'export' && S.tab !== 'learn';  // Andy 06:18 Dec 17: "when export tab open the library shows the songs that are set"
+const plainLib = () => (typeof testsOnly === 'function' && testsOnly()) || exportOnly();  // one plain list, no To check / Ready to export headings
 function libShown() { const words = fold(S.lq).split(/\s+/).filter(Boolean); let lib = S.lib || [];
+  if (exportOnly()) { lib = lib.filter((d) => isFinished(d.rel)); return words.length ? lib.filter((d) => libMatch(d, words)) : lib; }
   if (typeof testsOnly === 'function' && testsOnly()) {  // Andy 02:47 Dec 17: "make the test songs show in the library" (replaces 17:19 Dec 16 empty library): the run's songs, in the run's order
     const by = new Map(lib.map((d) => [d.rel, d])); lib = testsShownRun().rels.map((r) => by.get(r)).filter(Boolean);
     return words.length ? lib.filter((d) => libMatch(d, words)) : lib; }
@@ -66,7 +69,7 @@ const PV_PLAY_SVG = ic('play', 10);
 // ---------- the stage icon (Andy 22:08-22:17 Dec 16): one line icon per song, yellow = done, grey = not yet ----------
 // grey clock = waiting for the scan · grey bulb = to learn (click: Learn just this song) · yellow lock = set, not
 // training · yellow bulb = set and training · yellow arrow = exported. A click flips the yellow lock and bulb.
-const STAGE_SVG = { wait: IC.clock, lock: IC.lock, bulb: IC.bulb, out: IC.exp, bad: IC.alert };  // Lucide (icons.js)
+const STAGE_SVG = { wait: IC.clock, lock: IC.save, bulb: IC.bulb, out: IC.exp, bad: IC.alert };  // icons.js (Live style)
 function stageOf(d) { const k = stepKeyOf(d.rel), x = trayOf(d.rel);
   if (k === 'problems') return ['bad', 'bad', 'A problem: see Problems'];
   if (d.locked) { const left = (d.lanes_left || []).length ? ` · still to learn: ${(d.lanes_left || []).map((i) => ({ 1: 'Drums', 4: 'Chords', 5: 'Vocals' })[i]).join(', ')}` : '';
@@ -75,7 +78,7 @@ function stageOf(d) { const k = stepKeyOf(d.rel), x = trayOf(d.rel);
   if (k === 'listen') return ['wait', 'off', 'Waiting for the scan'];
   return ['bulb', 'off', 'To check · click: Check just this song']; }
 function stageIcon(d) { const [ic, st, tip] = stageOf(d);
-  return `<button class="stg ${st} ${ic}" data-stage="${esc(d.rel)}" title="${esc(tip)}" aria-label="${esc(tip)}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${STAGE_SVG[ic]}</svg></button>`; }
+  return `<button class="stg ${st} ${ic}" data-stage="${esc(d.rel)}" title="${esc(tip)}" aria-label="${esc(tip)}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" ${IC_ATTR} aria-hidden="true">${STAGE_SVG[ic]}</svg></button>`; }
 async function stageClick(rel) { const d = (S.lib || []).find((y) => y.rel === rel); if (!d) return; const [ic, st] = stageOf(d);
   if (st === 'off' && ic === 'bulb') { S.learnOnly = rel; return openInLearn(rel); }  // Andy 22:17: a grey bulb = Learn just this song
   if (ic === 'lock' || ic === 'bulb' || ic === 'out') { if (!d.locked) return;
@@ -172,8 +175,10 @@ function renderTray() {
   S.inStep = new Set(topR.map((d) => d.rel)); S.stepTop = topR.length ? topR[0].rel : null;
   let rows = topR.concat(rest);
   const pileRank = (d) => { const x = trayOf(d.rel), p = pileOf(x); return p === 'hard' ? 0 : p === 'check' ? 1 : p === 'easy' ? 2 : x && x.reviewed ? 3 : 4; };  // Andy 2026-12-12 11:19: sort by pile
-  if (S.lsort) { const [k, dir] = S.lsort; const srt = (a, b) => { const sv = (d) => k === 'step' ? STEP_RANK[SK[d.rel]] : k === 'pile' ? pileRank(d) : k === 'feel' ? FEELS[(trayOf(d.rel) || {}).feel] || '~' : k === 'bpm' ? (d.bpm ? +d.bpm : 1e9) : k === 'inst' ? (d.inst || []).join(' ') || '~' : k === 'title' ? fold(d.title || d.name) : k === 'artist' ? fold(d.artist) || '~' : d[k] ?? '~', va = sv(a), vb = sv(b); return (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) * dir; }; rows = topR.slice().sort(srt).concat(rest.slice().sort(srt)); }  // a header sort sorts within: the picked step's songs stay on top
-  { const by = {}; for (const d of rows) (by[libGroupOf(d.rel)] = by[libGroupOf(d.rel)] || []).push(d);
+  if (S.lsort) { const [k, dir] = S.lsort; const srt = (a, b) => { const sv = (d) => k === 'step' ? STEP_RANK[SK[d.rel]] : k === 'pile' ? pileRank(d) : k === 'feel' ? FEELS[(trayOf(d.rel) || {}).feel] || '~' : k === 'bpm' ? (d.bpm ? +d.bpm : 1e9) : k === 'inst' ? (d.inst || []).join(' ') || '~' : k === 'title' ? fold(d.title || d.name) : k === 'artist' ? fold(d.artist) || '~' : d[k] ?? '~', va = sv(a), vb = sv(b); return (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) * dir; }; rows = plainLib() ? lib.slice().sort(srt) : topR.slice().sort(srt).concat(rest.slice().sort(srt)); }  // a header sort sorts within: the picked step's songs stay on top
+  const plainTests = plainLib();  // Andy 06:01 Dec 17: on Tests the run's songs are one plain list in run order, no To check / Ready to export headings
+  if (plainTests) { if (!S.lsort) rows = lib.slice(); }
+  else { const by = {}; for (const d of rows) (by[libGroupOf(d.rel)] = by[libGroupOf(d.rel)] || []).push(d);
     const fo = libFolded(), out = [];
     for (const [g, label] of LIB_GROUPS) { const rs = by[g]; if (!rs || !rs.length) continue;
       const rs2 = S.lsort ? rs : g === 'learn' ? stepOrder('answer', rs, lib) : g === 'listen' ? stepOrder('listen', rs, lib) : g === 'ready' ? stepOrder('ready', rs, lib) : g === 'problems' ? stepOrder('problems', rs, lib) : rs;
@@ -213,7 +218,7 @@ function renderTray() {
 </span></div>
     <div class="lbody" tabindex="0" role="listbox" aria-label="Songs: ↑ ↓ to move, Enter to open" style="flex:1 1 auto;overflow:auto;--cols:${cols};--minw:${colMin(cw)}px">
     <div class="lrow lhead"><span></span><span class="pvh" title="Play from Bar 1 (1 / 2: previous / next part, Space stops)"></span><span title="Where the song is: waiting for the scan, to check, set, Scan learns from it, exported"></span><span class="c-song" style="position:relative"><span data-sort="title" class="sh2">Song${ar('title')}</span> · <span data-sort="artist" class="sh2">Artist${ar('artist')}</span><i class="colgrip" data-col="song" title="Drag to resize"></i></span>${hd('bpm', 'BPM')}${hd('key', 'Key')}${hd('chords', 'Chords')}${hd('feel', 'Feel')}${hd('drums', 'Drums')}${hd('inst', 'Instruments')}${hd('vocals', 'Vocals')}${hd('era', 'Era')}</div>
-    ${S.libLoading ? '<div class="empty">Loading…</div>' : S.folder == null ? '<div class="empty">Pick a folder on the left. Then right-click it > Scan new.</div>' : !rows.length ? (typeof testsOnly === 'function' && testsOnly() ? (S.lq && S.lq.trim() ? `<div class="empty">No test songs match "${esc(S.lq.trim())}" <button class="tb" id="lsclear">Clear</button></div>` : '<div class="empty">This test run\'s songs aren\'t in the library.</div>') : S.lq && S.lq.trim() ? `<div class="empty">No songs match "${esc(S.lq.trim())}" in this folder <button class="tb" id="lsclear">Clear</button></div>` : `<div class="empty">${F === 'all' ? 'No songs in this folder.' : F === 'listen' ? (scanned ? 'All songs scanned.' : 'No songs waiting.') : !scanned && cnt.listen ? 'Nothing yet: right-click the folder > Scan new.' : 'No songs waiting on this step.'}</div>`) : libRowsHtml(rows, tick)}</div>`;
+    ${S.libLoading ? '<div class="empty">Loading…</div>' : S.folder == null ? '<div class="empty">Pick a folder on the left. Then right-click it > Scan new.</div>' : !rows.length ? (exportOnly() ? (S.lq && S.lq.trim() ? `<div class="empty">No set songs match "${esc(S.lq.trim())}" <button class="tb" id="lsclear">Clear</button></div>` : '<div class="empty">No set songs in this folder yet.</div>') : typeof testsOnly === 'function' && testsOnly() ? (S.lq && S.lq.trim() ? `<div class="empty">No test songs match "${esc(S.lq.trim())}" <button class="tb" id="lsclear">Clear</button></div>` : '<div class="empty">This test run\'s songs aren\'t in the library.</div>') : S.lq && S.lq.trim() ? `<div class="empty">No songs match "${esc(S.lq.trim())}" in this folder <button class="tb" id="lsclear">Clear</button></div>` : `<div class="empty">${F === 'all' ? 'No songs in this folder.' : F === 'listen' ? (scanned ? 'All songs scanned.' : 'No songs waiting.') : !scanned && cnt.listen ? 'Nothing yet: right-click the folder > Scan new.' : 'No songs waiting on this step.'}</div>`) : libRowsHtml(rows, tick)}</div>`;
   tray.querySelectorAll('canvas.mini').forEach((c) => { const o = oldMini[c.dataset.mini]; if (o) { c.replaceWith(o); delete oldMini[c.dataset.mini]; } });
   for (const k in oldMini) miniIO.unobserve(oldMini[k]);
   const nb = tray.querySelector('.lbody'); if (nb) nb.scrollTop = top;

@@ -31,7 +31,7 @@ function batchLoad() { api('/api/export-batch', {}).then((r) => { const srv = (r
   if (JSON.stringify(srv) !== JSON.stringify(S.batch)) { S.batch = srv; localStorage.setItem('stemapp.batch', JSON.stringify(srv)); S.namesKey = null; shellRender(true); } }).catch(() => {}); }
 const isFinished = (rel) => songStatus(rel).finished;  // rules: status.js
 const shortName = (rel) => String(rel || '').split('/').pop().replace(/\.(flac|wav)$/i, '').replace(/ \(ful\)$/, '').replace(/ - [A-G][#b]?m?$/, '').replace(/ - /, ' – ');
-const ICON = {  // Lucide (icons.js), Andy 2026-12-17
+const ICON = {  // icons.js (Live style, Andy 2026-12-17)
   vol: ic('vol', 16), mute: ic('mute', 16), met: ic('met', 16), play: ic('play', 14), stop: ic('stop', 14),
   bulb: ic('bulb', 16), fold: ic('fold', 16), exp: ic('exp', 16), eye: ic('eye', 16),
 };
@@ -226,7 +226,7 @@ function rpRender(force) {
     go.removeAttribute('aria-pressed'); go.title = `${lab}: writes each song's rack (.adg) into the export folder`; go.setAttribute('aria-label', lab); }
   else { go.innerHTML = ICON.bulb; go.dataset.sh = learn ? 'learnoff' : 'learn'; go.disabled = false; go.setAttribute('aria-pressed', String(learn));
     go.title = learn ? 'Checking: click to stop (Esc)' : testRun() ? `Check: start ${testRun().name} (its songs first, one question at a time)` : S.panel === 'tests' && S.tests ? 'Check: make the next test run and start it' : 'Check: go through the songs Scan isn\'t sure of, one question at a time'; go.setAttribute('aria-label', learn ? 'Stop checking' : 'Check'); }
-  const top = $('#rptop'), body = learn ? songScoreHtml() + (S.panel === 'tests' ? testsHtml() : '') : S.panel === 'home' ? homeHtml() : S.panel === 'tests' ? testsHtml() : exportHtml();
+  const top = $('#rptop'), body = learn || S.panel === 'tests' ? songScoreHtml() + (S.panel === 'tests' ? testsHtml() : '') : S.panel === 'home' ? homeHtml() : exportHtml();  // Andy 06:11 Dec 17: Tests shows the picked song's steps, as in Check
   if (!force && top.dataset.h === body) return; if (top.contains(document.activeElement) && document.activeElement.matches('input')) return;  // not while he types a setting
   top.dataset.h = body; top.innerHTML = body;
 }
@@ -429,8 +429,8 @@ async function rescanSongs(rels) { if (S.job && S.job.running) return toast('Pau
 // ---------- Learn: the selected song's score, top right (Andy 21:44-21:51 Dec 16) ----------
 // One row per Learn step, one box per guess: green = the app was right, orange = he fixed it (hover says what moved),
 // grey = still to check. Lane fixes count as soon as the section is finished (drafts included).
-function scoreTop() { const rel = S.song; if (!rel || S.tab !== 'learn') return; clearTimeout(S.scoreT);
-  S.scoreT = setTimeout(() => api('/api/song/score', { rel }).then((r) => { S.scoreT = null; S.songScore = r; if (S.song === rel && S.tab === 'learn') rpRender(); }).catch(() => { S.scoreT = null; }), 250); }
+function scoreTop() { const rel = S.song; const on = () => S.tab === 'learn' || S.panel === 'tests'; if (!rel || !on()) return; clearTimeout(S.scoreT);
+  S.scoreT = setTimeout(() => api('/api/song/score', { rel }).then((r) => { S.scoreT = null; S.songScore = r; if (S.song === rel && on()) rpRender(); }).catch(() => { S.scoreT = null; }), 250); }
 function songScoreHtml() { const rel = S.song; if (!rel) return '<div class="scsong"><div class="trsub">Pick a song to see its score.</div></div>';
   const r = S.songScore && S.songScore.rel === rel ? S.songScore : null; if (!r && !S.scoreT) scoreTop();
   const nm = songTitle(rel.split('/').pop()).replace(/\s*\((ful|drm|ton|vox)\)$/, '').replace(/ - /, ' – ');  // same name as the song bar (UI audit Dec 17)
