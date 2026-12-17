@@ -2,9 +2,13 @@
 // ---------- Push 2 control (Andy 2026-12-13 22:40, app-specs/midi-push2-spec.md) ----------
 // Web MIDI (Chrome) with Push 2 in User mode. Rows from the top: 1-2 part names, 3 spare, 4 this song's parts (7 a page),
 // 5-8 the ful/drm/ton/vox rows (col 1 picks the stem, cols 2-8 = that stem's loop on each part; drm also holds fills).
+// Andy 2026-12-17 (thread "Play the song rack pads from Push 2"): two pad layouts, switched like Live's Push:
+//   Note = the open song's rack (its 16 pads bottom-left, pad 1 = bottom-left, as a Drum Rack sits on Push in Live);
+//   knob 1 and 2 are the last-hit pad's own knobs, as in the exported rack (rack.js rkTurn).
+//   Session = the part layout below. Every button works the same in both.
 // The ▦ Pads pop-out shows the same grid (click = tap, ⇧-click = Shift + tap (drop on the line), ⌥-click = Delete + tap (remove)).
 const PUSH = (() => {
-  const ROWS = ['ful', 'drm', 'ton', 'vox'], NAMES = PART_NAMES, P = { out: null, in: null, held: {}, partHeld: null, page: 0, selUsed: false, touch6: false };
+  const ROWS = ['ful', 'drm', 'ton', 'vox'], NAMES = PART_NAMES, P = { out: null, in: null, held: {}, partHeld: null, page: 0, selUsed: false, touch6: false, mode: localStorage.getItem('stemapp.pushMode') === 'parts' ? 'parts' : 'rack' };
   const SWAP = (c) => (c >= 20 && c <= 27 ? c + 82 : c >= 102 && c <= 109 ? c - 82 : c);  // Andy 18:23: the rows above and below the screen swapped (jobs stay keyed by their old CCs)
   const note = (r, c) => 36 + (7 - r) * 8 + c;  // Push 2: bottom-left pad is note 36, top-right 99
   const at = () => (S.playing && S.playBeat != null ? S.playBeat : S.cursor ?? 0);
@@ -19,7 +23,18 @@ const PUSH = (() => {
   const undoMark = () => { if (S.info) { S.undo.push(snapNow()); S.redo = []; } };
   const redraw = () => { S.dirty = true; draw(); updateHdr(); renderStemCol(); };
   const playFrom = (b) => { S.sel = 'cursor'; S.cursor = b; play(null, secAt(b)); draw(); };
+  const rackPad = (r, c) => (r >= 4 && c < 4 ? (7 - r) * 4 + c : -1);  // Note layout: the song rack's 4x4, bottom-left like Live
+  function rackCell(r, c) { const i = rackPad(r, c), rack = i >= 0 && typeof rkCur === 'function' ? rkCur() : null; if (!rack) return null;
+    const slots = rack.pads[i] || [], reps = rkResolve(slots, rkParts());
+    if (!slots.length) return { lab: '', col: '#2a2a2a', lit: false, off: true, tip: `Pad ${i + 1}: empty (drag a part onto it in the Song rack)` };
+    if (!reps.length) return { lab: rkTitle(slots, reps), col: '#444', lit: false, off: true, tip: `${rkTitle(slots, reps)}: not in this song` };
+    const cy = Math.min(S.rkCyc[i] || 0, reps.length - 1);
+    return { lab: reps.length > 1 ? reps[cy].lb : rkTitle(slots, reps), col: RK_COL[rkType(reps[0].lb)] || '#9a9a9a', lit: true, sel: S.rkPick === i, now: S.rkLit === i && S.playing,
+      tip: `Pad ${i + 1}: hold to play · knobs: ${rkKnobs(i).join(', ')}` }; }
+  function setMode(m) { if (P.mode === m) return; P.mode = m; localStorage.setItem('stemapp.pushMode', m); P.down = new Set(); P.partHeld = null; P.laneHeld = null;
+    toast(m === 'rack' ? 'Push: song rack pads (knob 1 and 2 = the pad\'s knobs)' : 'Push: parts layout', 1600); renderPads(); }
   function cell(r, c) {  // what each pad shows: {lab, col, lit, ring, now, tip}
+    if (P.mode === 'rack') return rackCell(r, c);
     if (r <= 1) { const nm = NAMES[r * 8 + c]; return nm ? { lab: nm, col: PARTC[nm], lit: true, tip: `${nm}: tap = a ${nm} starts on the 1 nearest the playhead · hold a part + tap = rename it` } : null; }
     if (r === 2) return null;
     const pp = pageParts();
@@ -44,6 +59,7 @@ const PUSH = (() => {
   // ----- pad taps -----
   function press(r, c, mods = {}) {
     if (!S.info || !S.warp) return toast('Open a song first.');
+    if (P.mode === 'rack') { const i = rackPad(r, c); if (i >= 0 && rackCell(r, c) && !rackCell(r, c).off) rkPlay(i); return; }
     // Andy 23:37: Shift + tap a loop/fill pad (right of the stem pads) deletes it (Push Shift, or ⇧-click on screen)
     // Andy 19:36-19:38 (unify): Shift + tap = drop it on the line now (also while playing, no jump); Delete + tap = remove; Record no longer needed
     const drop = r >= 3 && c > 0 && (mods.shift ?? P.held.shift), rec = false, del = !drop && (mods.del ?? P.held.del), sel = !!mods.sel;  /* Andy 19:38: Select is never a modifier on the Push (only ⌘-click on screen picks without playing) */
@@ -81,7 +97,8 @@ const PUSH = (() => {
     setLoops(loopsNow().concat([{ b: pb, bars, stem, part: labs[x.i], by: 'andy' }]).sort((p, q) => p.b - q.b || ROWS.indexOf(p.stem) - ROWS.indexOf(q.stem)));
     redraw(); toast(`${stem} loop on ${labs[x.i]} (${bars} bar${bars === 1 ? '' : 's'})`);
   }
-  function release(r, c) { if (r === 3 && P.gate != null && pageParts()[c - 1] && pageParts()[c - 1].i === P.gate) { P.gate = null; if (S.playing) stop(); } if (r === 3) P.partHeld = null; if (r >= 4) P.laneHeld = null; }
+  function release(r, c) { if (P.mode === 'rack') { const i = rackPad(r, c); if (i >= 0) rkRelease(i); return; }
+    if (r === 3 && P.gate != null && pageParts()[c - 1] && pageParts()[c - 1].i === P.gate) { P.gate = null; if (S.playing) stop(); } if (r === 3) P.partHeld = null; if (r >= 4) P.laneHeld = null; }
   // ----- buttons (Push 2 CC numbers) -----
   const songs = () => { const r = listRels(); return r.length ? r : libShown().map((d) => d.rel); };  // the rows on screen (the open tab, its order), not the whole folder
   const goSong = (rel) => { if (rel) { setLibSel(rel); openSong(rel); } };
@@ -106,6 +123,7 @@ const PUSH = (() => {
     3: (on) => { if (!on) return; return P.held.shift ? tfStep(1) : tfTap(); },  // Andy 18:38: Tap Tempo = tap; Shift + Tap = next tempo + feel option
     116: (on) => on && quantizeMarkers(),
     117: (on) => { if (!on) return; const x = selected(), h = P.laneHeld; /* walkthrough: also works while holding a loop pad */ const i = h && h.li >= 0 ? h.li : x && x.kind === 'region' && x.id[0] === 'L' ? +x.id.slice(1) : -1; if (i < 0 || !loopsNow()[i]) return toast('Hold a loop pad, then Double Loop.'); const was = +loopsNow()[i].bars || 8, ls = loopsNow().slice(); ls[i] = { ...ls[i], bars: was * 2 }; const f = fitLoop(ls, i); if (!f || f.bars === was) return toast(`Can't double: the next loop starts right after it.`); undoMark(); const r = setLoops(ls, i); redraw(); toast(`Loop is ${r.bars} bars${r.clamped ? ' (stops at the next loop)' : ''}`); },
+    50: (on) => on && setMode('rack'), 51: (on) => on && setMode('parts'),  // Note = rack pads, Session = parts (as Live's Push)
     111: (on) => { if (!on) return; const l = $('#lib'); if (l) l.style.display = l.style.display === 'none' ? '' : 'none'; },
     // the row under the screen: The One, (free), -, -, answer 1, 2, 3, Neither
     // Andy 23:51: hold The One and turn knob 1/2 to move it by a bar/beat (knob 6 nudges its exact time); a plain tap still plays from it
@@ -172,6 +190,7 @@ const PUSH = (() => {
       clearTimeout(replayT); replayT = setTimeout(() => play(null, secAt(-barLen())), 250); return; }
     if (P.held.one && n <= 1) return;  // nothing else on knobs 1-2 while the Groove is held
     if (P.held.one && n === 5) P.oneUsed = true;
+    if (P.mode === 'rack' && n <= 1) return rkTurn(n, d);  // knob 1 and 2 = the last-hit rack pad's own knobs
     if (n === 0) return moveSel(d * bl);
     if (n === 1) return moveSel(d);
     if (n === 2) { const x = selected(); if (!x || x.id == null || x.id[0] !== 'L') return toast('Pick a loop first.'); const i = +x.id.slice(1), ls = loopsNow().slice(); undoMark(); ls[i] = { ...ls[i], bars: Math.max(1, (+ls[i].bars || 8) + Math.sign(d)) }; const r = setLoops(ls, i); const nb = r && r.bars || ls[i].bars; S.selRange = [+ls[i].b, +ls[i].b + bl * nb]; redraw(); return; }
@@ -194,6 +213,7 @@ const PUSH = (() => {
     if (!P.safe) { P.safe = true; clearTimeout(P.helloT); pulse(); return; }  /* a pad or button heard from the Push also proves the link; that first press only wakes it */
     if ((k === 0x90 || k === 0x80) && a >= 36 && a <= 99) { const on = k === 0x90 && b > 0, i = a - 36, r = 7 - Math.floor(i / 8), c = i % 8; padDown(r, c, on); if (on) press(r, c); else release(r, c); renderPads(); return; }
     if ((k === 0x90 || k === 0x80) && a === 12) { P.tsTouch = k === 0x90 && b > 0; P.tsLast = null; P.tsScr = null; return; }  // Andy 18:19: the strip springs back to the centre on release; only a touched strip moves anything
+    if (k === 0x90 && a <= 1 && b > 0 && P.mode === 'rack' && !P.held.one) return rkTurn(a, 0);  // touching knob 1 or 2 shows where it is
     if (k === 0x90 && a === 5 && b > 0) { const n = nearestWarp(); if (n >= 0) { S.sel = 'w' + n; draw(); } return; }  // touching knob 6 grabs the nearest warp marker
     if (k === 0xb0 && a === 59 && b > 0) return palRestore();  // User pressed: the Push goes back to Live, so Live's colours go back too
     if (k === 0xb0) { if (a >= 71 && a <= 78) return knob(a - 71, b); if (a === 79) return master(b); const f = ACT[SWAP(a)]; if (f) { f(b > 0); renderPads(); } return; }
@@ -253,7 +273,7 @@ const PUSH = (() => {
       48: canConfirm || S.leave || S.tf ? { st: 'blink', v: 127 } : W_(false, song),  // Select = Confirm: blinks when there's something to confirm
       119: W_(false, song && ((S.undo && S.undo.length) || S.dirty)),
       44: W_(false, song), 45: W_(false, song), 46: 20, 47: 20, 62: W_(false, song), 63: W_(false, song), 54: 20, 55: 20,
-      116: W_(false, song), 117: W_(false, song), 3: W_(false, song), 111: 20,
+      116: W_(false, song), 117: W_(false, song), 3: W_(false, song), 111: 20, 50: W_(P.mode === 'rack'), 51: W_(P.mode !== 'rack'),
       20: C('#ffffff', song ? 'dim' : 'off'), 21: C('#ffffff', song ? 'dim' : 'off'),
       102: 0, 103: 0, 104: 0, 105: 0,  // Andy 18:39: ÷2 / ×2 / Feel ◀▶ freed (Tap Tempo does tempo + feel)
       106: 0, 60: C('#ffffff', !song ? 'off' : (S.dirty || S.tf) ? 'lit' : 'dim'),  // Set song on Mute: bright = unsaved edits to set, dim = nothing to save

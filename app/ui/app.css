@@ -736,7 +736,6 @@ body.shell .hsplit{display:none}
 .rptr{font-size:var(--fs-body);padding:6px 12px}
 .rkhd{padding:12px 12px 8px;gap:var(--sp-2)}
 .rkhd .rkt{font-size:var(--fs-label);font-weight:400;letter-spacing:.06em;text-transform:uppercase;color:var(--grey-400)}
-.rkseg button{padding:2px 10px!important;font-size:var(--fs-body)}
 
 /* Audit round 2 (Andy 2026-12-16 05:21-05:26 UTC): balance, hierarchy, smoothness */
 /* 1 empty rack pads are a faint flat square; the dashed outline only shows while a part is dragged over the rack */
