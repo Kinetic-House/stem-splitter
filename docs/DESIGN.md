@@ -387,3 +387,10 @@ Andy (thread "Make the app's panel edges sleeker"), one card each:
 - **Empty spots are plain darker boxes** (`--grey-850`, no edge): empty Song rack pads and Export's "Drop songs here" box. The dashed edge shows only while something is dragged over them.
 - The page behind every panel is one grey, `--gap` (the song-list column was darker).
 - **Panels join on thin lines** (Andy 20:04, from his screenshot of the four-panel corner; replaces section 9's floating panels): `--panel-gap` is 1px, the window has no outer margin, and the library, song list, Home/Tests/Export and pads + waveform panels have square corners, so every panel edge is one straight `--gap` line, like Live's main window. Menus, pop-ups and the Check bubble keep `--radius-panel`.
+
+## 21. One bar for every stem, one guess look (2026-12-17)
+Andy (thread "Unify block borders on every parts bar"): Full, Drums, Tonal and Vocals are the same bar; only the kinds of block on it differ.
+- **Shape:** every block (his parts, his stem blocks, fills on the Drums bar, Scan's guesses) is Full's block: the strip's full 18px height, square corners, 12px regular name at the left.
+- **One line all the way round:** set blocks are filled with their colour, Scan's guesses are empty with grey words (`--guess-text`); both have the same thin dark line (`--block-line`, #111) on all four sides. Two touching blocks share one line.
+- **Picked = white:** the picked block's line turns into a 2px white line (`--block-pick`, `--block-pick-w`) on every bar. Grabbing an edge shows the same white bar on that side on every bar.
+- **Guesses anywhere** (pending Andy's card): a single-point guess on the waveform (Restart, a question's Bar 1 / Next part, Intro or part starts in Check) is a dashed line with its name in the same empty thin-lined box; the Check list's "app 0:12" times use the same box.
