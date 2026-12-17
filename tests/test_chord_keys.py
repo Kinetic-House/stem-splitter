@@ -51,84 +51,22 @@ def test_numbers_and_families():
 KS = {"key": "C", "runner_up": "G"}
 
 
-def vote(key, n=5, share=0.8, margin=3, clear=True):
-    return {"key": key, "n": n, "share": share, "margin": margin, "clear": clear, "votes": {key: n}}
+def vote(key, n=5, share=0.8, margin=3):
+    return {"key": key, "n": n, "share": share, "margin": margin, "votes": {key: n}}
 
 
-def test_relative_clear_vote_switches_major_minor():
-    d = keys.with_chords(keys.decide("C", KS), "C", KS, switch=True, v=vote("Am"))
-    assert d["key"] == "Am" and not d["unsure"]
-
-
-def test_relative_close_vote_flags():
-    d = keys.with_chords(keys.decide("C", KS), "C", KS, switch=True, v=vote("Am", clear=False))
-    assert d["key"] == "C" and d["unsure"] and any(o["key"] == "Am" for o in d["options"])
-
-
-def test_fifth_apart_keeps_mik_and_agreement_is_noted():
-    d = keys.with_chords(keys.decide("C", KS), "C", KS, switch=True, v=vote("G"))
-    assert d["key"] == "C" and not d["unsure"]
-    d = keys.with_chords(keys.decide("C", KS), "C", KS, switch=True, v=vote("C"))
-    assert d["key"] == "C" and "chords agree" in d["why"]
-
-
-def test_clear_vote_settles_a_clash_but_only_for_an_option():
+def test_vote_is_only_a_note():
+    for k in ("Am", "G", "E"):
+        d = keys.with_chords(keys.decide("C", KS), vote(k))
+        assert d["key"] == "C" and not d["unsure"] and f"chords say {k}" in d["why"]
     ks = {"key": "E", "runner_up": "Em"}
     d0 = keys.decide("C", ks)
-    assert d0["unsure"]
-    assert keys.with_chords(d0, "C", ks, switch=True, v=vote("E"))["key"] == "E"
-    assert not keys.with_chords(d0, "C", ks, switch=True, v=vote("E"))["unsure"]
-    assert keys.with_chords(d0, "C", ks, switch=True, v=vote("F#"))["unsure"]  # not one of the options: Andy still picks
-    assert keys.with_chords(d0, "C", ks, switch=True, v=vote("E", clear=False))["unsure"]
+    assert keys.with_chords(d0, vote("E"))["unsure"]  # a real clash stays Andy's pick
 
 
 def test_no_vote_changes_nothing():
     d0 = keys.decide("C", KS)
-    assert keys.with_chords(d0, "C", KS, None) == d0
-
-
-@pytest.fixture
-def lib(tmp_path, monkeypatch):
-    E = keys.E
-    marks = {}
-    s = tmp_path / "C - 100 - Band - Song.flac"
-    monkeypatch.setattr(E, "mark_of", lambda p: dict(marks.get(str(p), {})))
-    monkeypatch.setattr(E, "save_mark", lambda p, **kw: marks.setdefault(str(p), {}).update(kw))
-    monkeypatch.setattr(E, "rel_to_path", lambda r: s)
-    monkeypatch.setattr(E, "key_of", lambda name: "C")
-    monkeypatch.setattr(E, "base_name", lambda p: p.name)
-    monkeypatch.setattr(E, "tray", lambda: [{"rel": "Band - Song", "flags": []}])
-    monkeypatch.setattr(E, "tray_update", lambda rel, **kw: None)
-    monkeypatch.setattr(keys, "chord_vote", lambda p: vote("Am"))
-    monkeypatch.setattr(keys, "SWITCH", True)
-    return s, marks
-
-
-def test_check_switches_lists_undoes_and_never_touches_andys_pick(lib):
-    s, marks = lib
-    d = keys.check(s, dict(KS, sure=0.9))
-    assert d["key"] == "Am" and marks[str(s)]["key"] == "Am"
-    assert [c["to"] for c in keys.changes()] == ["Am"]
-    keys.undo("Band - Song")
-    assert marks[str(s)]["key"] is None and keys.changes() == []
-    keys.check(s, dict(KS, sure=0.9))  # an undone song stays on MIK's key when checked again
-    assert marks[str(s)]["key"] is None
-    keys.pick("Band - Song", "C")
-    keys.check(s, dict(KS, sure=0.9))
-    assert marks[str(s)]["key"] == "C" and keys.changes() == []
-
-
-def test_accept_makes_the_switch_andys_pick(lib):
-    s, marks = lib
-    keys.check(s, dict(KS, sure=0.9))
-    assert keys.accept(["Band - Song"]) == 1
-    assert marks[str(s)]["key"] == "Am" and marks[str(s)]["key_by_andy"]
-
-
-def test_vote_is_only_noted_while_switching_is_off():
-    assert keys.SWITCH is False
-    d = keys.with_chords(keys.decide("C", KS), "C", KS, vote("Am"))
-    assert d["key"] == "C" and not d["unsure"] and "chords say Am" in d["why"]
+    assert keys.with_chords(d0, None) == d0
 
 
 @pytest.fixture
@@ -178,8 +116,9 @@ def test_the_reader_never_names_6ths():
 
 
 def test_chord_blocks_every_change_with_guesses_and_fix(song_lib):
+    import lanes
     E = keys.E
-    bl = E.chord_blocks("Band - Song")["blocks"]
+    bl = lanes.lane("Band - Song", "ton")["blocks"]
     assert [x["chord"] for x in bl[:4]] == ["Am", "F", "C", "G"]
     assert (bl[0]["b0"], bl[0]["b1"]) == (0, 4) and bl[1]["b0"] == 4  # 2 s = 4 beats at 120 BPM
     assert bl[0]["guesses"][0] == "Am" and "C" in bl[0]["guesses"]  # the relative is offered
@@ -218,3 +157,38 @@ def test_letters_and_voice_kinds():
     assert lanes.voice_kind(np.array([150.0, 180, 200]), 0.1) == "Male"
     assert lanes.voice_kind(np.array([330.0, 400, 440]), 0.1) == "Female"
     assert lanes.voice_kind(np.array([200.0]), 0.6) == "Group"
+
+
+# ---- Chordonomicon chart hint (Andy 00:13 UTC Dec 17) ------------------------------------------------------------
+CHART = "<intro_1> Amin <verse_1> Amin F C G <chorus_1> F G Amin <outro_1> Amin"
+
+
+def test_chart_triads_and_key():
+    assert CH.chart_triads("<verse_1> Fs7 Bbmin C/E Cmaj7")[:3] == [(6, "maj"), (10, "min"), (0, "maj")]
+    assert CH.chart_key(CHART) == "Am"
+    assert CH.chart_key(CHART, 2) == "Bm"  # written for a capo: shifted to what's heard
+
+
+def test_chart_fit_finds_the_capo_shift():
+    ch, _ = frames([("Bm", 4), ("G", 4), ("D", 4), ("A", 4)])
+    k, o = CH.chart_fit(CHART, ch)
+    assert k == 2 and o > 0.8
+
+
+def test_chart_bonus_favours_chart_chords_and_skips_a_poor_fit():
+    ch, _ = frames([("Am", 4), ("F", 4), ("C", 4), ("G", 4)])
+    b, info = CH.chart_bonus(CHART, ch)
+    labs = CH.labels()
+    assert info["used"] and b[labs.index("Am")] == 1 + CH.CHART_W and b[labs.index("Am7")] == 1 + CH.CHART_W
+    assert b[labs.index("Bb")] == 1.0 and b[-1] == 1.0
+    b2, info2 = CH.chart_bonus(CHART, frames([("E", 4), ("B7", 4)])[0])
+    assert b2 is None and not info2["used"]
+
+
+def test_chart_key_is_only_a_note():
+    v = vote("C")
+    v["chart"] = "Am"
+    d = keys.with_chords(keys.decide("C", KS), v)
+    assert d["key"] == "C" and "chart says Am" in d["why"]
+    d2 = keys.with_chords(keys.decide("C", KS), {"key": None, "chart": "Am", "votes": {}, "n": 0})
+    assert d2["key"] == "C" and "chart says Am" in d2["why"]

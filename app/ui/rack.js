@@ -11,7 +11,7 @@
 // - Right-click a stem icon: Volume, High-pass, Warp, Play (Gate/Trigger) and Priority stem for that stem in Live.
 //   No knobs in the app; the exported racks get a section knob (more than 1 repeat) and a Stems knob.
 // The server writes the racks (app/rack.py).
-const RK_PADS = 16, RK_SLOTS = 4;
+const RK_SLOTS = 4;
 const RK_KEYS = ['z', 'x', 'c', 'v', 'a', 's', 'd', 'f', 'q', 'w', 'e', 'r'];
 const RK_STEMS = ['ful', 'drm', 'ton', 'vox'];
 const RK_WARP = ['Beats', 'Tones', 'Texture', 'Re-Pitch', 'Complex', 'Complex Pro'];
@@ -124,7 +124,7 @@ document.addEventListener('contextmenu', (e) => {
     items.push([`<b>${k + 1}. ${esc(s)}</b>${rkResolve([s], parts).length ? '' : ' <span class="mut">(not in this song)</span>'}`, () => {}]);
     if (k > 0) items.push(['&nbsp;&nbsp;&nbsp;↑ Move up', () => { sl.splice(k - 1, 0, sl.splice(k, 1)[0]); rkSave(); }]);
     if (k < sl.length - 1) items.push(['&nbsp;&nbsp;&nbsp;↓ Move down', () => { sl.splice(k + 1, 0, sl.splice(k, 1)[0]); rkSave(); }]);
-    items.push(['&nbsp;&nbsp;&nbsp;✕ Remove', () => { sl.splice(k, 1); S.rkCyc[i] = 0; rkSave(); }]);
+    items.push(['&nbsp;&nbsp;&nbsp;' + ic('trash', 12) + ' Remove', () => { sl.splice(k, 1); S.rkCyc[i] = 0; rkSave(); }]);
   });
   if (sl.length) items.push(null);
   if (sl.length < RK_SLOTS) {

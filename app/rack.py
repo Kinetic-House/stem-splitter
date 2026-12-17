@@ -260,7 +260,6 @@ def build(rel: str, rack: dict | None = None, missing: str = "Empty") -> tuple[b
     for i, reps in enumerate(pads):
         if not reps:
             continue
-        slots = rack["pads"][i]
         types = []
         for lb, _ in reps:
             ty = re.sub(r" \d+$", "", lb)

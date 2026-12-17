@@ -8,9 +8,8 @@
   (A vs Am) are flagged ⚑ and Andy picks from multiple-choice options in the song view. His pick is the key used for
   names and tags; MIK's name key stays otherwise.
 - Chord vote (Andy 2026-12-16 19:14-19:28 UTC): the first-1 chord of every part (his parts, else the app's guess) plus
-  the last chord vote for the home chord (chords.vote). It settles clashes AND relative major vs minor (Am vs C), which
-  used to keep MIK's key silently. A CLEAR vote switches the key itself (the song's mark; file names only change when
-  Andy OKs the list in changes()); a CLOSE vote raises the ⚑ instead. His own picks never change.
+  the last chord vote for the home chord (chords.vote). It is only a hint in the key check ("chords say X"): scored
+  2026-12-16 it lost to today's rules, so the switch that changed keys by it was removed (Andy 2026-12-17).
 """
 from __future__ import annotations
 
@@ -76,7 +75,6 @@ def _model():
 def analyze(song: Path) -> dict:
     """Keysh over the whole song in 30 s windows. Returns the majority key and the evidence."""
     import keysh
-    import soundfile as sf
     from keysh import model as km
     k = _model()
     whole = k.analyze(str(song), tuning=False)
@@ -127,14 +125,6 @@ def decide(mik: str, ks: dict) -> dict:
     return out
 
 
-CLEAR_SHARE, CLEAR_MARGIN, MIN_VOTES = 0.4, 2, 3
-# Scored 2026-12-16 before shipping (Andy: ship only if it beats today): expert keys 21 songs, today 19 right, with the
-# vote 18 + 1 flag; Andy's 6 picked keys: the vote would have switched 4 blues songs in minor keys to major (their I7
-# chords read as major) and fixed neither of his 2 changes. So the vote is OFF: it is worked out and shown with the
-# key check ("chords say ..."), and switches nothing until it scores better.
-SWITCH = False
-
-
 def _part_starts(song: Path) -> tuple[list, float]:
     """Seconds where each part starts (his parts, else the app's guess), and one bar's length in seconds. Without
     parts, every 8th bar from the Groove stands in for a part start."""
@@ -178,39 +168,27 @@ def chord_vote(song: Path) -> dict | None:
         return None
     starts, bar_s = _part_starts(song)
     v = CH.vote(ch, t, starts, bar_s)
+    info = E.CHART_INFO.get(str(ton)) or {}
+    chart_key = info.get("key") if info.get("used") else None
     if v["home"] is None:
-        return None
+        return {"key": None, "chart": chart_key, "votes": {}, "n": 0} if chart_key else None
+    v["chart"] = chart_key
     v["key"] = CH.key_name(*v["home"])
-    v["clear"] = v["n"] >= MIN_VOTES and v["share"] >= CLEAR_SHARE and v["margin"] >= CLEAR_MARGIN
     v.pop("home")
     return v
 
 
-def with_chords(d: dict, mik: str, ks: dict, v: dict | None, switch: bool | None = None) -> dict:
-    """Apply the chord vote to decide()'s answer (see the module note). Returns a new dict. With switch off (SWITCH)
-    the vote is only noted."""
+def with_chords(d: dict, v: dict | None) -> dict:
+    """Note the chord vote (and a same-recording chart's key) in decide()'s answer. Returns a new dict; the key itself
+    never changes."""
     out = dict(d)
     if not v:
         return out
     out["chords"] = v
-    if not (SWITCH if switch is None else switch):
+    if v.get("chart"):  # Chordonomicon chart (same recording): a note only, like the chord vote (Andy 00:13 Dec 17)
+        out["why"] += f"; chart says {v['chart']}" if out["why"] else f"chart says {v['chart']}"
+    if v.get("key"):
         out["why"] += f"; chords say {v['key']}" if out["why"] else f"chords say {v['key']}"
-        return out
-    home = v["key"]
-    same = lambda a, b: bool(a) and bool(b) and parse(a) == parse(b)  # noqa: E731
-    if out["unsure"]:  # a real clash (or no MIK key): the chords settle it when they clearly back one of the options
-        if v["clear"] and (same(home, mik) or any(same(home, o["key"]) for o in out["options"])):
-            out.update(key=home, unsure=False, why=f"chords say {home} ({out['why']})")
-        return out
-    if same(home, out["key"]):
-        out["why"] += f"; chords agree ({home})"
-        return out
-    if relation(out["key"], home) == "relative":  # Am vs C: the chords decide major vs minor
-        if v["clear"]:
-            out.update(key=home, why=f"chords say {home}, not {out['key']} (relative keys)")
-        else:
-            opts = out["options"] + ([] if any(same(home, o["key"]) for o in out["options"]) else [{"key": home, "label": "chords"}])
-            out.update(unsure=True, options=opts, why=f"{out['key']} or {home}? the chords are close")
     return out
 
 
@@ -225,14 +203,12 @@ def check(song: Path, ks: dict | None = None) -> dict | None:
     mik = E.key_of(E.base_name(song))
     d = decide(mik, ks)
     m = E.mark_of(song)
-    undone = bool((m.get("key_check") or {}).get("undone"))
-    if not undone:  # Andy undid an earlier chord switch: the old rules stand for this song
-        try:
-            d = with_chords(d, mik, ks, chord_vote(song))
-        except Exception:  # noqa: BLE001  the vote is a helper: without it the old rules stand
-            pass
+    try:
+        d = with_chords(d, chord_vote(song))
+    except Exception:  # noqa: BLE001  the vote is a helper: without it the old rules stand
+        pass
     kw = {"key_check": {**ks, "mik": mik, **{k: d[k] for k in ("why", "relation", "options", "unsure")},
-                        "chords": d.get("chords"), "undone": undone or None}}
+                        "chords": d.get("chords")}}
     if not m.get("key_by_andy"):
         kw["key"] = d["key"] if d["key"] != mik else None
     E.save_mark(song, **kw)
@@ -253,40 +229,6 @@ def pick(rel: str, key: str):
         if x["rel"] == rel:
             E.tray_update(rel, flags=[f for f in x.get("flags", []) if not f.startswith("key:")])
     return E.mark_of(song)
-
-
-def changes(rels=None) -> list:
-    """Songs whose key the app switched (chord vote) away from the key in their file name, for Andy to OK before any
-    rename (Andy 19:33 UTC Dec 16: show me the list first). His own picks are never listed."""
-    out = []
-    for x in E.tray():
-        if rels and x["rel"] not in rels:
-            continue
-        s = E.rel_to_path(x["rel"])
-        m = E.mark_of(s)
-        k, mik = m.get("key"), E.key_of(E.base_name(s))
-        if k and not m.get("key_by_andy") and parse(k) != parse(mik):
-            out.append({"rel": x["rel"], "name": s.name, "from": mik, "to": k, "why": (m.get("key_check") or {}).get("why", "")})
-    return out
-
-
-def undo(rel: str) -> dict:
-    """Undo the app's own key switch: back to MIK's key, and the chord vote leaves this song alone from now on."""
-    song = E.rel_to_path(rel)
-    m = E.mark_of(song)
-    if m.get("key_by_andy"):
-        raise ValueError("this key is Andy's own pick")
-    E.save_mark(song, key=None, key_check={**(m.get("key_check") or {}), "undone": True})
-    return E.mark_of(song)
-
-
-def accept(rels: list) -> int:
-    """Andy OKs switched keys from changes(): each becomes his pick, so names and tags use it from now on."""
-    n = 0
-    for c in changes(set(rels)):
-        pick(c["rel"], c["to"])
-        n += 1
-    return n
 
 
 def run_folder(rels):

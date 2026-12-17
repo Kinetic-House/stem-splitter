@@ -20,7 +20,6 @@
 //   drop zone tray + Settings ▾ + Export N racks. Its bottom half: the open song's rack (rack.js).
 // - The waveform is always the bottom of the window; picking a song in the list opens it there in every mode.
 // S.tab is still the mode ('home' | 'export' | 'learn'); S.panel is which half of the toggle is showing.
-const TABS = [['home', 'Home'], ['learn', 'Learn'], ['export', 'Export']];
 S.panel = ['export', 'tests'].includes(localStorage.getItem('stemapp.panel')) ? localStorage.getItem('stemapp.panel') : 'home';  // Andy 16:33 Dec 16: Home | Tests | Export
 S.tab = ['home', 'tests', 'learn', 'export'].includes(localStorage.getItem('stemapp.tab')) ? localStorage.getItem('stemapp.tab') : 'home';  // Andy v21: the app opens on Home; the lightbulb starts Learn
 S.batch = (() => { try { return JSON.parse(localStorage.getItem('stemapp.batch') || '[]'); } catch (x) { return []; } })();
@@ -32,16 +31,9 @@ function batchLoad() { api('/api/export-batch', {}).then((r) => { const srv = (r
   if (JSON.stringify(srv) !== JSON.stringify(S.batch)) { S.batch = srv; localStorage.setItem('stemapp.batch', JSON.stringify(srv)); S.namesKey = null; shellRender(true); } }).catch(() => {}); }
 const isFinished = (rel) => songStatus(rel).finished;  // rules: status.js
 const shortName = (rel) => String(rel || '').split('/').pop().replace(/\.(flac|wav)$/i, '').replace(/ \(ful\)$/, '').replace(/ - [A-G][#b]?m?$/, '').replace(/ - /, ' – ');
-const ICON = {
-  vol: '<svg width="16" height="14" viewBox="0 0 16 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M2 5h3l4-3v10L5 9H2z"/><path d="M11.5 4.5a3.5 3.5 0 0 1 0 5M13.5 2.5a6.5 6.5 0 0 1 0 9" stroke-linecap="round"/></svg>',
-  mute: '<svg width="16" height="14" viewBox="0 0 16 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M2 5h3l4-3v10L5 9H2z"/><path d="M11.5 5l3.5 4M15 5l-3.5 4" stroke-linecap="round"/></svg>',
-  met: '<svg width="14" height="16" viewBox="0 0 14 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 1.5h5L13 15H1z"/><path d="M7 11l4-7" stroke-linecap="round"/></svg>',
-  play: '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5v11l9.5-5.5z" fill="currentColor"/></svg>',
-  stop: '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="2.5" y="2.5" width="9" height="9" fill="currentColor"/></svg>',
-  bulb: '<svg width="16" height="18" viewBox="0 0 16 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.2 12.2C3.4 11 2.3 9.1 2.3 7a5.7 5.7 0 0 1 11.4 0c0 2.1-1.1 4-2.9 5.2V14H5.2z"/><path d="M5.6 16.6h4.8"/></svg>',
-  fold: '<svg width="17" height="15" viewBox="0 0 17 15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 2.5h4.6l1.6 1.8h7.8v8.7H1.5z"/><path d="M1.5 6h14"/></svg>',
-  exp: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 10V1.8M4.8 5 8 1.8 11.2 5"/><path d="M2.5 9v4.7h11V9"/></svg>',
-  eye: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M1 8s2.5-5 7-5 7 5 7 5-2.5 5-7 5-7-5-7-5z"/><circle cx="8" cy="8" r="2.2"/></svg>',
+const ICON = {  // Lucide (icons.js), Andy 2026-12-17
+  vol: ic('vol', 16), mute: ic('mute', 16), met: ic('met', 16), play: ic('play', 14), stop: ic('stop', 14),
+  bulb: ic('bulb', 16), fold: ic('fold', 16), exp: ic('exp', 16), eye: ic('eye', 16),
 };
 
 // ---------- the frame ----------
@@ -56,7 +48,7 @@ function shellInit() {
   const frame = document.createElement('div'); frame.id = 'frame'; const lcol = document.createElement('div'); lcol.id = 'lcol';
   main.parentElement.insertBefore(frame, main); lcol.append(tb, main);
   const rp = document.createElement('aside'); rp.id = 'rpanel'; rp.setAttribute('aria-label', 'Home, Tests, Export and the song rack');
-  rp.innerHTML = `<div id="rphd"><span class="rptabs" role="tablist"><button data-rp="home" role="tab">Home</button><button data-rp="tests" role="tab">Tests</button><button data-rp="export" role="tab">Export</button></span><span style="flex:1"></span><button id="rpfold" class="rpico" data-sh="pick" hidden></button><button id="rpgo" class="go"></button></div><div id="rptop"></div><div id="rpbot"></div>`;
+  rp.innerHTML = `<div id="rphd"><span class="rptabs" role="tablist">${[['home', 'Home', 'home'], ['tests', 'Tests', 'tests'], ['export', 'Export', 'exp']].map(([k, l, i]) => `<button data-rp="${k}" role="tab" title="${l}" aria-label="${l}">${ic(i, 16)}</button>`).join('')}</span><span style="flex:1"></span><button id="rpfold" class="rpico" data-sh="pick" hidden></button><button id="rpgo" class="go"></button></div><div id="rptop"></div><div id="rpbot"></div>`;
   frame.append(lcol, rp);
   if (typeof applySizes === 'function') requestAnimationFrame(applySizes);  // Andy 06:37 Dec 16: the lower panel fits the rack's 2 rows (needs the panel's width)
   // the path heads the song list (it was moved into the left panel)
@@ -64,7 +56,7 @@ function shellInit() {
   // the bottom: one bar, then the tab's panel (Learn shows the waveform instead)
   const tr = $('#track'), bp = document.createElement('section'); bp.id = 'bpanel'; bp.className = 'pane'; bp.setAttribute('aria-label', 'Panel');
   bp.innerHTML = '<div id="ubar" class="ubar"></div><div id="bbody"></div>'; tr.after(bp);
-  const st = document.createElement('span'); st.id = 'tstat'; S.tstatEl = st;
+  const st = document.createElement('span'); st.id = 'tstat'; st.setAttribute('aria-hidden', 'true'); S.tstatEl = st;
   // levels: one value each, shared with the song and the list preview
   for (const inp of tb.querySelectorAll('[data-shlv]')) { inp.value = S[inp.dataset.shlv]; inp.addEventListener('input', () => lvSet(inp.dataset.shlv, +inp.value)); }
   lvShow(); S.lvEls = [$('#lvvol'), $('#lvmet')];
@@ -181,7 +173,7 @@ function crumbsHome() {
   const crumbs = [[homeName, base]].concat(parts.map((p, i) => [p, (base ? base + '/' : '') + parts.slice(0, i + 1).join('/')]));
   const kids = (S.tree || []).filter((f) => f.rel !== cur && (cur ? f.rel.startsWith(cur + '/') : f.rel) && !f.rel.slice(cur ? cur.length + 1 : 0).includes('/'));
   cr.innerHTML = crumbs.map(([n, rel], i) => `<button data-rel="${esc(rel)}" class="${i === crumbs.length - 1 ? 'cur' : ''}">${esc(n)}</button>${i < crumbs.length - 1 ? '<span class="csep">›</span>' : ''}`).join('')
-    + (kids.length ? `<span class="cdrop"><button id="cdropbtn" aria-label="Subfolders" title="Open a subfolder" aria-expanded="false">▾</button><span id="cdmenu" role="menu">${kids.map((f) => `<button data-rel="${esc(f.rel)}" role="menuitem">${esc(f.name)}</button>`).join('')}</span></span>` : '');
+    + (kids.length ? `<span class="cdrop"><button id="cdropbtn" aria-label="Subfolders" title="Open a subfolder" aria-expanded="false">${ic('down', 14)}</button><span id="cdmenu" role="menu">${kids.map((f) => `<button data-rel="${esc(f.rel)}" role="menuitem">${esc(f.name)}</button>`).join('')}</span></span>` : '');
 }
 document.addEventListener('click', (e) => { const b = e.target.closest('#cdropbtn'); const m = $('#cdmenu'); if (b && m) { const on = !m.classList.contains('open'); m.classList.toggle('open', on); b.setAttribute('aria-expanded', String(on)); e.stopPropagation(); return; } if (m && !e.target.closest('#cdmenu')) m.classList.remove('open'); }, true);
 
@@ -196,17 +188,20 @@ function songBarShape() {
 }
 function placeStat() { const el = S.tstatEl; if (!el) return; const host = S.tab === 'learn' ? $('#songbar') : $('#ubar'); if (host && el.parentElement !== host) host.append(el); }
 function counts() { const c = statusCounts(); return { n: c.n, fin: c.finished, scanned: c.scanned, wait: c.waiting, now: c.running, prob: c.problems, ex: c.exported }; }
-function statHtml() {  // the song bar's right end, in every mode: songs set here, the learner's scores, Scores ▸
+// Andy 01:28 Dec 17 ("can we put them into the test panel somehow?"): songs set, the learner's scores and Scores ▸
+// moved from the song bar's right end into the Tests panel (tests.js); #tstat stays in the song bar as an empty spacer
+// so the transport stays centred
+function statHtml() {
   const L = typeof learnCounts === 'function' ? learnCounts() : { done: 0 }, pc = (i) => { const [r, o] = typeof pSure === 'function' ? pSure(i) : [0, 0]; return o ? Math.round(100 * r / o) : null; }, col = (p) => (p == null ? '' : p >= 80 ? 'ok' : 'need');
   const s = pc(0), p = pc(2);
-  return `<span><b>${L.done}</b> set</span>${s != null ? `<span>Start <b class="${col(s)}">${s}%</b></span>` : ''}${p != null ? `<span>Parts <b class="${col(p)}">${p}%</b></span>` : ''}<button class="tb ${S.scores ? 'on' : ''}" data-sh="scores" title="What the app has learned: its scores over time, lessons and the songs you taught">Scores ▸</button>`;
+  return `<span><b>${L.done}</b> set</span>${s != null ? `<span>Start <b class="${col(s)}">${s}%</b></span>` : ''}${p != null ? `<span>Parts <b class="${col(p)}">${p}%</b></span>` : ''}<button class="tb ${S.scores ? 'on' : ''}" data-sh="scores" title="What the app has learned: its scores over time, lessons and the songs you taught">Scores ${ic('right', 12)}</button>`;
 }
 function placeStat() { const el = S.tstatEl; if (!el) return; const host = $('#songbar'); if (host && el.parentElement !== host) host.append(el); }
 function counts() { const c = statusCounts(); return { n: c.n, fin: c.finished, scanned: c.scanned, wait: c.waiting, now: c.running, prob: c.problems, ex: c.exported }; }
 function shellRender(force) {
   if (!$('#topbar')) return; if (S.scores && !S.lhist) S.scores = false;  // ‹ Learn in the scoreboard goes back to the waveform
   document.body.classList.toggle('scores', !!S.scores);
-  const sh = statHtml(); if (S.tstatEl.innerHTML !== sh) S.tstatEl.innerHTML = sh; placeStat();
+  placeStat();
   if (!S.scores && !S.song) { const em = $('#track > .empty'); if (em) { const dn = S.tab === 'learn' && learnAllDone(), h = dn ? `<div id="ldone">${doneHtml()}</div>` : 'Click a song to see its waveform.'; if (em.dataset.h !== h) { em.dataset.h = h; em.innerHTML = h; } } }
   if (S.tab === 'learn' && !S.scores) { const hn = $('#rlhint'); if ((!hn || hn.dataset.h === DONE_H) && typeof rlHint === 'function') rlHint(null); }
   rpRender(force);
@@ -228,7 +223,7 @@ function rpRender(force) {
   if (xp) { const n = batchGoing().length, busy = S.rkBusy, lab = busy ? 'Exporting…' : `Export ${n} rack${n === 1 ? '' : 's'}`; go.innerHTML = ICON.exp; go.dataset.sh = 'export'; go.disabled = !!(run || !n || busy);
     go.removeAttribute('aria-pressed'); go.title = `${lab}: writes each song's rack (.adg) into the export folder`; go.setAttribute('aria-label', lab); }
   else { go.innerHTML = ICON.bulb; go.dataset.sh = learn ? 'learnoff' : 'learn'; go.disabled = false; go.setAttribute('aria-pressed', String(learn));
-    go.title = learn ? 'Learning: click to stop (Esc)' : testRun() ? `Learn: start ${testRun().name} (its songs first, one question at a time)` : 'Learn: the app asks about the songs it isn\'t sure of, one question at a time'; go.setAttribute('aria-label', learn ? 'Stop learning' : 'Learn'); }
+    go.title = learn ? 'Learning: click to stop (Esc)' : testRun() ? `Learn: start ${testRun().name} (its songs first, one question at a time)` : S.panel === 'tests' && S.tests ? 'Learn: make the next test run and start it' : 'Learn: the app asks about the songs it isn\'t sure of, one question at a time'; go.setAttribute('aria-label', learn ? 'Stop learning' : 'Learn'); }
   const top = $('#rptop'), body = learn ? songScoreHtml() + (S.panel === 'tests' ? testsHtml() : '') : S.panel === 'home' ? homeHtml() : S.panel === 'tests' ? testsHtml() : exportHtml();
   if (!force && top.dataset.h === body) return; if (top.contains(document.activeElement) && document.activeElement.matches('input')) return;  // not while he types a setting
   top.dataset.h = body; top.innerHTML = body;
@@ -238,7 +233,7 @@ function procHold() { const pr = $('#proc'); if (pr) parkEl(pr); return pr; }
 function procIntoPanel() { const pr = $('#proc'), slot = $('#bbody .procslot'); if (pr && slot && pr.parentElement !== slot) slot.append(pr); }
 
 // ---------- a panel's ⋯ menu (Andy 2026-12-16: tidy the right panel; rare actions live here) ----------
-function rpMore(items, attr) { return `<details class="rpmore"><summary title="More" aria-label="More">⋯</summary><div class="rpmenu">${items.map(([k, l, t]) => `<button data-${attr}="${k}" title="${esc(t || '')}">${esc(l)}</button>`).join('')}</div></details>`; }
+function rpMore(items, attr) { return `<details class="rpmore"><summary title="More" aria-label="More">${ic('more', 16)}</summary><div class="rpmenu">${items.map(([k, l, t]) => `<button data-${attr}="${k}" title="${esc(t || '')}">${esc(l)}</button>`).join('')}</div></details>`; }
 document.addEventListener('click', (e) => { for (const d of document.querySelectorAll('details.rpmore[open]')) if (!d.contains(e.target) || e.target.closest('.rpmenu button')) d.open = false; });
 
 // ---------- Home ----------
@@ -247,14 +242,13 @@ function folderBars(rel) {  // [songs, listened, learned, exported] under a fold
   for (const x of S.tray || []) { if (pre && !x.rel.startsWith(pre)) continue; n++; const s = songStatus(x.rel); if (x.st === 'done') sc++; if (s.exported) ex++; if (x.st === 'done' && s.learned) le++; }
   const f = (S.tree || []).find((t) => t.rel === rel), all = Math.max(n, f ? (S.fstats && S.fstats[rel] ? S.fstats[rel].n : 0) : 0);
   return [all || n, sc, le, ex]; }
-function stepBar3([n, sc, le, ex]) { const seg = (v, t) => `<i class="${n && v >= n ? 'full' : v ? 'part' : ''}" title="${t}: ${v.toLocaleString()} of ${n.toLocaleString()}"></i>`; return `<span class="sb3">${seg(sc, 'Listened')}${seg(le, 'Learned')}${seg(ex, 'Exported')}</span>`; }
 function homeHtml() {  // Andy v21: the folder tree with song counts and how many are set; problems behind their count
   if (typeof folderStats === 'function') folderStats();
   const home = homeRel(), cur = S.folder || '', homeName = home ? home.split('/').pop() : (S.rootName || '').split('/').pop() || 'Music Stems';
   const kidsOf = (rel) => (S.tree || []).filter((f) => f.rel !== rel && (rel ? f.rel.startsWith(rel + '/') : f.rel) && !f.rel.slice(rel ? rel.length + 1 : 0).includes('/') && !isTestFolder(f.name));  // test folders show only on Tests (Andy 16:34 Dec 16)
   const open = (rel) => rel === home || cur === rel || cur.startsWith(rel + '/');
   const row = (rel, name, d) => { const b = folderBars(rel), kids = kidsOf(rel), o = open(rel) && kids.length;
-    return `<button class="rptr ${rel === cur ? 'cur' : ''}" data-open="${esc(rel)}" style="padding-left:${10 + d * 14}px" title="Open ${esc(name)}"><i>${kids.length ? (o ? '▾' : '▸') : ''}</i><span class="nm">${esc(name)}</span><span class="n">${b[0].toLocaleString()}</span><span class="st ${b[2] ? 'ok' : ''}">${b[2] ? b[2].toLocaleString() + ' set' : ''}</span></button>`
+    return `<button class="rptr ${rel === cur ? 'cur' : ''}" data-open="${esc(rel)}" style="padding-left:${10 + d * 14}px" title="Open ${esc(name)}"><i>${kids.length ? ic(o ? 'down' : 'right', 12) : ''}</i><span class="nm">${esc(name)}</span><span class="n">${b[0].toLocaleString()}</span><span class="st ${b[2] ? 'ok' : ''}">${b[2] ? b[2].toLocaleString() + ' set' : ''}</span></button>`
       + (o ? kids.map((k) => row(k.rel, k.name, d + 1)).join('') : ''); };
   // problems, grouped by what's wrong, one fix per group (Andy 17:01)
   const g = { failed: [], damaged: [], nobeat: [] }; for (const d of S.lib || []) { const x = trayOf(d.rel), s = songState(x); if (g[s]) g[s].push(d.rel); }
@@ -286,7 +280,7 @@ function rkExpLoad() { if (S.rkExp) return; S.rkExp = {}; api('/api/rack', {}).t
 function exportHtml() {  // Andy v21: the drop zone tray, Settings ▾, Export N racks
   rkExpLoad(); batchNames(); const b = batchView(), conf = exportRels().filter((r) => !S.batch.includes(r)).length, go = batchGoing().length, run = S.job && S.job.running, X = S.rkExp || {};
   const ST = { ready: ['set', 'ok'], unchecked: ['not set', 'need'], exported: ['exported', 'mut'] };
-  const rows = b.map((x) => `<div class="xbrow ${S.song === x.rel ? 'cur' : ''}" data-brel="${esc(x.rel)}" title="${esc(nameOf(x.rel) ? nameOf(x.rel) + '.adg' : shortName(x.rel))} · click: open it below"><span class="nm">${esc(shortName(x.rel))}</span><span class="${ST[x.st][1]}">${ST[x.st][0]}</span><button class="xbx" data-xrm="${esc(x.rel)}" aria-label="Take out of the tray" title="Take out of the tray">✕</button></div>`).join('');
+  const rows = b.map((x) => `<div class="xbrow ${S.song === x.rel ? 'cur' : ''}" data-brel="${esc(x.rel)}" title="${esc(nameOf(x.rel) ? nameOf(x.rel) + '.adg' : shortName(x.rel))} · click: open it below"><span class="nm">${esc(shortName(x.rel))}</span><span class="${ST[x.st][1]}">${ST[x.st][0]}</span><button class="xbx" data-xrm="${esc(x.rel)}" aria-label="Take out of the tray" title="Take out of the tray">${ic('x')}</button></div>`).join('');
   const tray = `<div id="xbatch" class="${b.length ? 'has' : 'empty'}">${b.length ? rows : `<b>Drop songs here</b><span>Drag them from the list${conf ? ` · <button class="tlink" data-sh="addall">${conf === 1 ? 'Add the 1 set song' : `Add all ${conf} set songs`}</button>` : ''}</span>`}</div>`;
   const seg = (k, opts) => `<span class="seg">${opts.map((o) => `<button data-xsv="${k}:${o}" class="${(X[k] || opts[0]) === o ? 'on' : ''}">${o}</button>`).join('')}</span>`;
   const ex = S.batch.length && nameOf(S.batch[0]) ? nameOf(S.batch[0]) + '.adg' : '';
@@ -296,7 +290,7 @@ function exportHtml() {  // Andy v21: the drop zone tray, Settings ▾, Export N
     <div class="rsr"><span>Live tags</span>${seg('rackTags', ['On', 'Off'])}</div>
     <div class="rsr"><span title="When a pad's part isn't in a song">Missing part</span>${seg('rackMissing', ['Empty', 'Next', 'Hide'])}</div></div>` : '';
   return `<div class="rpbody">${tray}${set}</div>
-    <div class="rpft"><button class="tlink" data-sh="xset" aria-expanded="${!!S.rpSetOpen}">Settings ${S.rpSetOpen ? '▴' : '▾'}</button>${b.length ? '<button class="tlink" data-sh="clear">Empty the tray</button>' : ''}</div>`;  /* the Export button is the panel's corner button now (Andy 16:59 Dec 16) */
+    <div class="rpft"><button class="tlink" data-sh="xset" aria-expanded="${!!S.rpSetOpen}">Settings ${ic(S.rpSetOpen ? 'up' : 'down', 12)}</button>${b.length ? '<button class="tlink" data-sh="clear">Empty the tray</button>' : ''}</div>`;  /* the Export button is the panel's corner button now (Andy 16:59 Dec 16) */
 }
 function rpChange(e) { const t = e.target; if (!t.dataset || !t.dataset.xs) return; const k = t.dataset.xs, v = t.value.trim(); if (!S.rkExp) S.rkExp = {}; S.rkExp[k] = v;
   api('/api/settings', { [k]: v }).catch((x) => toast(x.message, 4000)); S.namesKey = null; batchNames(); }
@@ -315,7 +309,7 @@ async function panelClick(e) {
   const br = e.target.closest('.xbrow[data-brel]'); if (br && !e.target.closest('button')) { setLibSel(br.dataset.brel); openSong(br.dataset.brel); return shellRender(true); }
   const b = e.target.closest('[data-sh]'); if (b) return shAct(b.dataset.sh);
 }
-document.addEventListener('click', (e) => { const b = e.target.closest('#tstat [data-sh], #rlhint [data-sh], #ldone [data-sh]'); if (b) { e.stopPropagation(); shAct(b.dataset.sh); } }, true);
+document.addEventListener('click', (e) => { const b = e.target.closest('.tall [data-sh], #rlhint [data-sh], #ldone [data-sh]'); if (b) { e.stopPropagation(); shAct(b.dataset.sh); } }, true);
 async function shAct(k) {
   const run = S.job && S.job.running;
   if (k === 'play') { const rel = (S.pv && S.pv.rel) || S.ubarRel; if (rel) return pvPlay(rel, 'ful'); return; }

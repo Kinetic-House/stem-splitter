@@ -16,7 +16,7 @@ import threading
 
 import engine as E
 
-MARKERS = ("drop", "section", "intro", "pickup", "fills", "parts")
+MARKERS = ("drop", "section", "intro", "fills", "parts")
 LAST, NEED = 10, 8
 FILE = E.STATE / "earn.json"
 _LOCK = threading.Lock()
@@ -41,7 +41,7 @@ def _load() -> dict:
     return E._read(FILE, {})
 
 
-BOARD_MK = {"drop": "one", "section": "next", "intro": "intro", "pickup": "pickup", "fills": "fills", "parts": "parts"}
+BOARD_MK = {"drop": "one", "section": "next", "intro": "intro", "fills": "fills", "parts": "parts"}
 _BOARD = {"at": None, "hist": {}}
 
 
@@ -96,7 +96,6 @@ def guess_now(song) -> dict:
     m = E.mark_of(song)
     return {"drop": m.get("drop"), "section": (m["section"][1] if isinstance(m.get("section"), list) else m.get("section")),
             "intro": m.get("intro_time") if m.get("intro") not in (None, "none", "pickup") else None,
-            "pickup": m.get("pickup_time"),
             "fills": [_fill_start(f) for f in (m.get("fills") or []) if f.get("by") != "andy" and not f.get("removed") and f.get("t") is not None]}
 
 
@@ -119,7 +118,7 @@ def _right(a, b, tol) -> bool:
     return abs(float(a) - float(b)) <= tol
 
 
-def score_confirm(x: dict, song, beat: float, choices=None, sec_choices=None, markers=("drop", "section", "intro", "pickup")) -> dict:
+def score_confirm(x: dict, song, beat: float, choices=None, sec_choices=None, markers=("drop", "section", "intro")) -> dict:
     """On Confirm: each marker the app guessed (or he added) scores right or wrong once per song."""
     m = E.mark_of(song)
     g = m.get("app_guess") or {}
@@ -217,9 +216,6 @@ def unforce(rel: str):
             E._write(ASK_FILE, d)
 
 
-TOPIC_OF = {"drop": "drop", "section": "section", "intro": "intro", "pickup": "pickup"}
-
-
 def reset(prefix: str, kind: str, marker: str) -> dict:
     """Reset learnings: this kind's score for the marker is cleared (so it asks again) and what its start type learned
     for that marker goes back to the default tuning. Confirmed songs never change. Undo puts both back."""
@@ -232,7 +228,7 @@ def reset(prefix: str, kind: str, marker: str) -> dict:
         if old_hist is not None:
             d[kind].pop(marker, None)
             E._write(FILE, d)
-    key = {"drop": "drop", "section": "section", "intro": "intro", "pickup": "pickup"}.get(marker)
+    key = {"drop": "drop", "section": "section", "intro": "intro"}.get(marker)
     if key:  # ADR 0089: what the kind learned is in the one learner's store
         import learner
         got = (learner.kinds().get(op) or {}).get(key)

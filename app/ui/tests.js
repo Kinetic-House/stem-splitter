@@ -24,7 +24,6 @@ function inTestRun(rel) { if (!S.testTodoKey || S.testTodoKey !== S.testsAt) { S
 // with Tests open (and while learning from it) the run's songs are listed only in the panel; the library is empty
 function testsOnly() { return S.panel === 'tests' && !!(S.tests && (testRun() || (S.tests.runs || [])[0])); }
 function testsShownRun() { return testRun() || ((S.tests && S.tests.runs) || [])[0] || null; }
-function testsLib() { const r = testsShownRun(), set = new Set(r ? r.rels : []); return (S.lib || []).filter((d) => set.has(d.rel)); }
 const testsKeep = (rel) => !rel || !testsOnly() || testsShownRun().rels.includes(rel);
 const testFirst = (rows) => rows.filter((d) => inTestRun(d.rel)).concat(rows.filter((d) => !inTestRun(d.rel)));
 // where a run's songs live: the deepest folder holding them all (Test Mixed 4 for the first run, the library for a mixed one)
@@ -50,13 +49,20 @@ function testsHtml() {
     top = `<div class="trun cur"><div class="trh"><b>${esc(cur.name)}</b><span class="mut">${d} of ${n} done</span></div>
       <div class="tbar" aria-hidden="true"><i style="width:${n ? Math.round(100 * d / n) : 0}%"></i></div>${testScoreHtml(cur, true)}
       <div class="tsongs">${testOrder(cur).map((r) => `<div class="tsong ${dn.has(r) ? 'done' : ''} ${S.song === r ? 'cur' : ''}" data-tsong="${esc(r)}" title="${dn.has(r) ? 'Set' : 'To do'} · click: open it below · double-click: open in Learn"><i>${dn.has(r) ? '✓' : ICON.bulb}</i><span>${esc(shortName(r))}</span></div>`).join('')}</div></div>`; }
-  else top = `<div class="trun cur"><div class="trh"><b>No test running</b></div><div class="hnote">${(T.runs || []).length ? 'The last run is finished.' : 'No test runs yet.'} The next run takes ${T.size} songs the app is least sure of, a mix of kinds.</div><div class="tfoot"><button class="tb go" data-ts="next">Make the next run</button></div></div>`;
+  // Andy 01:49 Dec 17: "wouldnt make the next run and the lightbulb icon do the same thing?": one button, the lightbulb
+  else top = `<div class="trun cur"><div class="trh"><b>No test running</b></div><div class="hnote">${(T.runs || []).length ? 'The last run is finished.' : 'No test runs yet.'} The lightbulb makes the next run (${T.size} songs the app is least sure of, a mix of kinds) and starts it.</div></div>`;
   const rows = past.map((r) => `<div class="trow" title="Made ${esc(r.made || '')}"><span class="nm">${esc(r.name)}</span><span class="mut">${r.done.length}/${r.rels.length}</span>${testScoreHtml(r, false)}</div>`).join('');
-  return `<div class="rpbody">${top}${rows ? `<div class="tpast"><div class="tph">Earlier runs</div>${rows}</div>` : ''}</div>`;
+  // the learner's overall score on all his answers, with Scores ▸ (was the song bar's right end; Andy 01:28 Dec 17)
+  const all = `<div class="tall" title="All the songs you've set, not just this run"><span class="tph">All songs</span>${statHtml()}</div>`;
+  return `<div class="rpbody">${top}${rows ? `<div class="tpast"><div class="tph">Earlier runs</div>${rows}</div>` : ''}${all}</div>`;
 }
 // the lightbulb on Tests: open the run's songs, then Learn (on the run's first song still to do)
 async function testsLearn() {
-  const run = testRun(); if (!run) return setTab('learn');
+  let run = testRun();
+  if (!run && S.tests) { if (S.testsMaking) return; S.testsMaking = true;  // no run open: make the next one, then start it
+    try { S.tests = await api('/api/tests/next', {}); S.testsAt = Date.now(); run = testRun(); if (run) toast(`${run.name}: ${run.rels.length} songs`, 3000); listChanged(); renderTray(); }
+    catch (x) { toast(x.message, 5000); } finally { S.testsMaking = false; } shellRender(true); }
+  if (!run) return setTab('learn');
   const f = testFolder(run); if (S.folder !== f) await openFolder(f);
   const first = testNextRel(null);
   if (first) { S.autoOpenFor = S.folder; return openInLearn(first); }

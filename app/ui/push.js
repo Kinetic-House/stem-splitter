@@ -16,9 +16,6 @@ const PUSH = (() => {
   // Andy 17:57: a fill shows on the drm pad of the part it leads into (first part starting at or after its end), else the last part
   const fillPart = (f) => { const ps = parts(), e = beatAt(+f.t[1]), k = ps.findIndex((p) => p.b >= e - 1.01); return k >= 0 ? k : ps.length - 1; };
   const fillOn = (i) => (parts()[i] ? fillsNow().find((f) => !f.removed && fillPart(f) === i) || null : null);
-  // ...and the waveform's loop1/loop2 (secA/secB, Andy's or the app's guess) show on the ton pad of the part they start in
-  const secOn = (stem, i) => { if (stem !== 'ton' || !parts()[i]) return null; const a = parts()[i].b, e = partEnd(i), ps = parts();
-    return regions().find((g) => (g.id === 'secA' || g.id === 'secB') && (i === 0 && g.b0 < a ? true : g.b0 >= a - 0.01 && (g.b0 < e - 0.01 || i === ps.length - 1))) || null; };
   const undoMark = () => { if (S.info) { S.undo.push(snapNow()); S.redo = []; } };
   const redraw = () => { S.dirty = true; draw(); updateHdr(); renderStemCol(); };
   const playFrom = (b) => { S.sel = 'cursor'; S.cursor = b; play(null, secAt(b)); draw(); };
@@ -36,8 +33,6 @@ const PUSH = (() => {
     const li = loopOn(stem, x.i), fl = stem === 'drm' ? fillOn(x.i) : null, labs = partLabels(parts());
     if (li >= 0) return { lab: (fl ? 'loop+fill' : 'loop'), col: fl ? '#ff2b2b' : TAGC[stem], lit: true, tip: `${stem} loop on ${labs[x.i]}: tap = play it · hold + ◀▶ = move · Shift + tap = drop it on the line · Delete + tap = remove` };
     if (fl) return { lab: 'fill', col: '#f2a0a0', lit: true, tip: `Fill into ${labs[x.i]}: tap = play it · hold + ◀▶ = move · Shift + tap = drop it on the line · Delete + tap = remove` };
-    const sg = secOn(stem, x.i);
-    if (sg) return { lab: sg.label, col: sg.c, lit: !sg.guess, tip: `${sg.label}${sg.guess ? " (the app's guess)" : ''} on ${labs[x.i]}: tap = play it · Shift + tap = drop it on the line · Delete + tap = remove` };
     return { lab: '', col: '#2a2a2a', lit: true, off: true, tip: stem === 'drm' ? `Empty: tap = a drum loop on ${labs[x.i]} · Shift + tap = a fill into it` : `Empty: tap = a ${stem} loop on ${labs[x.i]} · fills come from the drums (Shift + an empty drm pad)` };
   }
   function html() {
@@ -69,10 +64,6 @@ const PUSH = (() => {
     if (c === 0) { S.clip = stem; renderStemCol(); if (S.playing && S.playBeat != null) play(stem, secAt(S.playBeat)); draw(); return renderPads(); }  // Andy 23:31: a stem pad switches what you hear right away, also while a part pad is held
     const x = pp[c - 1]; if (!x) return;
     const li = loopOn(stem, x.i), fl = stem === 'drm' ? fillOn(x.i) : null, bl = barLen();
-    const sg = li < 0 && !fl ? secOn(stem, x.i) : null;
-    if (sg) { if (del) { undoMark(); setRegion(sg.id, null); redraw(); return toast(`Removed ${sg.label}`); }
-      if (drop) { const ln = sg.b1 - sg.b0, a = nearest1(at()); undoMark(); setRegion(sg.id, a, a + ln); redraw(); return toast(`${sg.label} moved to ${fmtBeat(a)}`); }
-      S.sel = 'rg'; S.selRegion = sg.id; S.selRange = [sg.b0, sg.b1]; if (!sel) playFrom(sg.b0); else { S.cursor = sg.b0; draw(); } updateHdr(); return; }
     if (drop && li < 0 && !fl) { if (stem !== 'drm') return toast('Fills come from the drums: Shift + an empty drm pad.'); undoMark(); const h = at(), pb = x.p.b, a = h < pb && h >= pb - 2 * bl ? Math.max(pb - 2 * bl, Math.floor(h * 2) / 2) : pb - bl;  // Andy 18:00: Shift + empty pad = a drum fill into this part (from the playhead when it's in the 2 bars before, else the last bar)
       S.edit.fills = fillsNow().filter((f) => !(fillPart(f) === x.i && f.by !== 'andy')).concat([{ kind: fillKind(a), t: [+secAt(a).toFixed(4), +secAt(pb).toFixed(4)], by: 'andy', many: 1 }]).sort((p, q) => p.t[0] - q.t[0]);
       redraw(); return toast(`Fill into ${labs[x.i]} from ${fmtBeat(a)}`); }

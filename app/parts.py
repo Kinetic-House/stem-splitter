@@ -347,36 +347,3 @@ def find(song: Path, beats, drop_t: float, section_t: float | None = None, intro
     return name(B, st, ib if ib is not None and ib < st[0] else None)
 
 
-LOOP_PREF = ("Chorus", "Verse", "Instrumental", "Pre", "Bridge", "Intro", "Break", "Post")
-
-
-def loops_from_parts(song: Path, beats, drop_t: float, parts: list, bars: int = 8) -> tuple:
-    """Andy 18:57: loop1 and loop2 from TWO DIFFERENT parts, each on its part's first 1; when those two parts sound
-    very alike, the Bridge or the Intro instead. Parts as [{b (beats from 1.1.1), name}]. Returns (a, b) start beats
-    (b may be None for a one-part song) or (None, None)."""
-    B = bar_features(song, beats, drop_t)
-    if B is None or not parts:
-        return None, None
-    N, d = int(B["N"]), int(B["drop"])
-    ps = sorted(parts, key=lambda p: p["b"])
-    end_b = (_song_end(B) - d) * N
-    spans = [(p["b"], (ps[i + 1]["b"] if i + 1 < len(ps) else end_b), p["name"]) for i, p in enumerate(ps)]
-    ok = [x for x in spans if x[1] - x[0] >= bars * N]  # (no Outro type since 2026-12-14; endings may hold loops)
-    if not ok:
-        ok = [x for x in spans if x[1] - x[0] >= bars * N]
-    if not ok:
-        return None, None
-    rank = lambda x: (LOOP_PREF.index(x[2]) if x[2] in LOOP_PREF else 99, x[0])
-    ok.sort(key=rank)
-    a = ok[0]
-    j = lambda x: (d + int(x[0] // N), d + int(x[0] // N) + bars)
-    others = [x for x in ok if x[2] != a[2]]
-    if not others:
-        return a[0], None
-    b = others[0]
-    sa = _sig(B, *j(a))
-    if float(sa @ _sig(B, *j(b))) >= ALIKE:  # too alike: the Bridge or the Intro instead
-        alt = [x for x in ok if x[2] in ("Bridge", "Intro") and x[2] != a[2]]
-        if alt:
-            b = alt[0]
-    return a[0], b[0]

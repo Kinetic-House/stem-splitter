@@ -1,5 +1,7 @@
 # Stem app design system
 
+Character: a dark, dense studio tool for one producer working long sessions, built to feel like Ableton Live 12's Clip View so moving between the app and Live costs nothing.
+
 Settled with Andy on 2026-12-14 (thread "Unify the stem app's design system"). Reference look: Ableton Live 12 Clip View.
 The decision record is [ADR 0085](adr/0085-design-system.md). Pictures are in `docs/design-img/`.
 
@@ -13,9 +15,11 @@ Colour **only means something**. Only three things carry colour:
 2. **Part types**: Intro, Verse, Chorus and the rest. Loops and fills use part colours too.
 3. **Orange `#ffa529` = "this needs you"**: questions (the `?` badges), the next-step button and "N ready" counts.
 
+The two signal tokens are the accent `--needs` #ffa529 (needs you) and danger `--bad` #ff7a90 (failed, damaged, wrong), 45° apart in hue so they are never mixed up at a glance.
+
 Everything else is grey or white, as in Live. That covers buttons, selection, ticks, the playhead, markers and folder icons.
 
-Put every colour in **one table at the top of `app/index.html`**. The page, the canvas drawing and the Push LED code all read from that table. Today the colours live in `COLORS`, `TAGC`, `TXTC`, `PARTC`, `LABC` and about 150 inline hex values.
+Every colour is a token in **one table: the `:root` block at the top of `app/ui/app.css`**. The page uses them as `var(--x)`; the canvas drawing and the Push LED code read the same values through `tok()` in `app/ui/core.js` (see Tokens in code).
 
 ### Stems
 
@@ -57,7 +61,8 @@ No part colour may sit next to a stem colour.
 
 | what | look |
 |---|---|
-| needs you | orange `#ffa529`: `?` badges, next-step button, "To answer / Fills to check / Loops to check" counts |
+| accent (needs you) `--needs` | orange `#ffa529`: `?` badges, next-step button, "To answer / Fills to check / Loops to check" counts |
+| danger (failed, damaged, wrong) `--bad` | rose `#ff7a90`, text and small marks only, never a fill or a button. It replaces the earlier reds for "bad" (`#ff6b6b`, `#ff5f5f`, `#ff7b7b`, `#ff8b8b`, then `#ff8a7a`), which sat 28-35° from orange and near drm red's hue; the rose is 45° from orange (Andy picked it, 2026-12-15). |
 | picked (selected) | **white**: lighter grey row `#3d3d3d` with a 3 px white left bar; a picked part, loop, fill or marker gets a 2 px white outline |
 | switched on (Follow, click, toggles) | light grey button `#9a9a9a` with dark text |
 | done ticks | white/light grey `#e0e0e0` (no green) |
@@ -72,7 +77,9 @@ No part colour may sit next to a stem colour.
 
 Remove from the page: green `#5fb85f`, `#8fd18f` and `#4cd964` used as "done/go", teal `#4fc8d6`, the selection blue `#2b4466`, and every other one-off shade.
 
-## 2. Text
+## 2. Text (typography)
+
+**Family:** the Mac system font (San Francisco), on purpose: it is what Live and macOS use, so the app reads as part of the same desk. Andy kept it on 2026-12-17 over IBM Plex Sans, Geist and DM Sans (picture `app-mockups/design-system-2026-12-16/g4-fonts.png`). One token holds it: `--font` (`-apple-system, BlinkMacSystemFont, system-ui, sans-serif`) in the app.css `:root`; every `font:` rule uses `var(--font)` and canvas text uses `FONT` (core.js, read from the token). No web font, nothing to bundle. `--font-mono` (`ui-monospace, SFMono-Regular, Menlo, monospace`) is only for logs, file names and the job line. Numbers in columns (BPM, counts) use tabular figures. Weights 400 and 600 only; sizes 10 / 12 / 14 (canvas labels on the waveform may stay at their own sizes, they are measured to fit).
 
 There are only three sizes:
 
@@ -96,6 +103,9 @@ There are no green buttons. Every corner has one small rounding of 3 px. Spacing
 ## 4. Icons
 
 - Use **one set of thin line icons**, drawn as white or grey strokes at one size (about 14 px).
+- The set is **Lucide** (Andy, 17 Dec 2026), the line icons that 21st.dev and shadcn parts use. They live in `app/ui/icons.js`; call `ic('name', size)` for an `<svg>`. Add a new icon there from lucide-static, never draw one by hand or use an emoji. Play, stop and record are filled; the rest are 2px strokes in `currentColor`.
+- Stem icons: ful = audio-lines, drm = a simple snare with sticks (drawn in Lucide's style, in icons.js), ton = music (a note), vox = mic.
+- Keyboard hints (⌘ ⇧ ⌥ ← →) and the · separator stay as text: they are type, not icons.
 - They replace the emoji: 🧠 Tuning, 🗑 bin, 📁 folders, ⚙ settings, ⋯ more, ↻ rescan, lock, ✂ cut, search and pads.
 - Big actions keep their word: Confirm, Fix similar, Use it, Tuning.
 
@@ -178,8 +188,106 @@ Andy, 2026-12-16 (thread "Unify the app's edge and line styles"). Every edge in 
 - Ruler: each bar number has a line from its top to the ruler's foot.
 - Keyboard focus: 2 px white outline.
 
+## 9. Live 12 feel (2026-12-17)
+
+Andy, 2026-12-17 (thread "Build a design system for the app"). Pictures: `design-img/live12-before-after.png`.
+
+- **Greys are Live 12's**, a step lighter than before. The ramp in `app.css` is now `--grey-950` #1e1e1e, `--grey-900` #2a2a2a, `--grey-850` #323232, `--grey-800` #363636, `--grey-750` #3e3e3e, `--grey-700` #474747, `--grey-650` #4e4e4e, `--grey-600` #5a5a5a, `--grey-500` #7a7a7a, `--grey-400` #a8a8a8, `--grey-350` #9e9e9e, `--grey-200` #cfcfcf, `--grey-150` #dcdcdc. Every role token (window, panel, button, text) sits on this ramp, so the hex values in section 1's greys row are now these.
+- **Floating panels.** The library, song view, Home/Tests/Export panel and Song rack are separate rounded panels (`--radius-panel` 5px) on a darker page (`--gap` #141414), `--panel-gap` 4px apart. Inside a panel the line kinds of section 8 still apply.
+- **Top bars join their panel** (Andy 2026-12-17): no gap under a top bar. The search bar is the top of the library panel (search, then the column headers), and the Home | Tests | Export tabs are the top of the panel under them. Only the outer corners are rounded.
+- **Song rows are 30px** (`--row-h`, was 38). `LIB_RH` in `app/ui/tray.js` must equal it, because the long-list scroller counts rows by that height. The row preview waveform is 24px tall.
+- **Text stays 12** for everyday reading (Andy kept it over Live's 11). Only 10, 12 and 14 are used in `app.css`; the 72px countdown is the one exception.
+- **Corners:** `--radius` 3px on controls, `--radius-panel` 5px on panels and on floating boxes (menus, pop-ups, the Learn bubble). Pills (9, 12, 15px) and round dots stay.
+- **Gaps** in `app.css` are on the scale: `--sp-1` 4, `--sp-2` 8, `--sp-3` 12 (plus 2px inside tight icon clusters and 16px between big blocks). The library row keeps `column-gap:6px` because `colNeed()` in `tray.js` counts it.
+
+### Sizes the code depends on
+
+Change these only together with the JavaScript that measures them:
+
+| size | in CSS | in JS |
+|---|---|---|
+| song row 30px | `--row-h` | `LIB_RH` in `tray.js` |
+| library column gap 6px | `.lrow` `column-gap` | `colNeed()` in `tray.js` |
+| warp strip 18px | song view bands | `WARP_LANE` in `song.js` |
+| Song rack pad gap 8px | `.rkgrid` `gap` | `rkFit()` / `rkLowH()` in `rack.js` |
+
+## 10. Done green, Set green, one job for orange (2026-12-17)
+
+Andy, 2026-12-17 (design-system grill, picture `g1-done-colour.png` in project files): **soft green `--ring-done` #5fbf6a is official** and is the fourth colour with a meaning: **done / Scan got it right**. It marks finished Learn steps, "Scan was right", good scores and the ✓ Set tag. It is soft on purpose so it never reads as the bright vox green #22e05a. This replaces section 1's "done ticks are light grey (no green)".
+
+**Set is green too** (Andy, same day, picture `g2-set-colour.png`): the padlock, the library stage icons when on (lock, lit bulb, exported arrow) and the ✓ Set tag use `--ring-done`. `--lock` is now an alias of it. Yellow means only the ton stem.
+
+**Orange keeps one job** (Andy, same day, picture `g3-tab-underline.png`): the open Home / Tests / Export tab has a **white** underline, like Live, and the search box's focus edge is white. Orange stays on the next-step button, the lightbulb, question marks, "N ready", the Learn bubble and the step you are on.
+
+**Two weights only:** 400 for reading, 600 for titles, names and buttons (the old 500 and 700 moved to 600). The 72px countdown keeps its own size.
+
+- **Font (Andy 2026-12-17):** keep the Mac system font. All text now names one token, `--font` (was ~45 separate font lists); the last 700 weights and 11 px shorthands went to 600 / 12.
+
+## Shape
+
+- **Radius `--radius` 3px** on every button, field, pane, key chip, pad and preview, as in Live (§3).
+- **Pill 15px** (12px on the small library tabs) only on the library step tabs, so they read as tabs, not buttons.
+- **Round** (50%) only on status dots.
+- Separation is **flat**: the line kinds in §8, no shadows except floating boxes (`--shadow-pop`) and the song-list toolbar.
+
+## Spacing
+
+- **Base unit 4px; scale 4 / 8 / 12px** (`--sp-1`, `--sp-2`, `--sp-3`), as settled in §3. 16px is allowed between big blocks.
+- Dense, like Live: tight inside a group (4px between icons and chips), 8px between controls, 12px around a pane's contents.
+- Rows are 26px (folders, list heads) and 38px (songs); bands are 22px (§5).
+- Today's code still has 2, 3, 5, 6, 9 and 10px gaps. They move to the nearest step when that area is next touched.
+
+## States
+
+All derived from the tokens above; no state adds a new colour.
+
+- **Hover:** one step lighter grey. Everyday button `--btn` #444 goes to `--btn-hover` #555; list rows go from transparent to `--panel` #2b2b2b; library tabs to `--grey-750` #333. Quiet text goes to `--text` or white. Hover never turns a control orange, because orange means "needs you". (The song-list Listen button does today; it moves to the grey hover.)
+- **Pressed:** 1px down (`translateY(1px)`). The next-step button darkens to `#d98a1a` while held.
+- **On (switched on):** `--btn-on` #9a9a9a with dark `--window` text (§1, §3).
+- **Picked:** white, as in §8: the lighter row `--row-picked` #3d3d3d (no white bar on the open library song), 2px white outline on parts, pads and markers.
+- **Focus:** `--focus` white 2px outline, 1px offset, on keyboard focus only (`:focus-visible`).
+- **Disabled:** 45% opacity and the normal arrow cursor. It keeps its colour, so a disabled next-step button is a faded orange.
+- **Locked song:** the waveform drops to 25% saturation and 90% brightness.
+
+## Status and badges
+
+Library step columns, the job line and tray counts. Ratios are WCAG contrast on the song list's `--panel` #2b2b2b (the 26px row background is the same panel showing through).
+
+| status | text / mark | ratio on #2b2b2b | look |
+|---|---|---|---|
+| done | `--done` #e0e0e0 | 10.7:1 | ✓ or a filled step |
+| running | `--text-quiet` #a3a3a3 | 5.6:1 | ⋯ or a mid-grey step |
+| needs you (to answer, to check) | `--needs` #ffa529 | 7.2:1 | `?`, orange step, orange count |
+| failed / damaged | `--bad` #ff7a90 | 5.7:1 (4.8:1 on the step-tab bar #363636) | ✗, rose step |
+| not started | `#6f6f6f` | 3.0:1 | faint dot only. It carries no words, the column head says what the step is; below 4.5:1 on purpose so empty steps stay quiet |
+
+- Step-tab counts are small 9px-round pills: grey `#555` with white text normally, solid `--needs` with dark text (`#111`, 9.6:1) when they need you, and plain `--bad` text with no pill when something failed.
+- On a picked row (`#3d3d3d`) running drops to 4.3:1 and failed to 4.4:1. Picked rows show the step marks only, the reason text stays on the panel.
+- The next-step button is `--window` #1b1b1b text on orange: 8.8:1. The on button is #1b1b1b on #9a9a9a: 6.1:1. Everyday buttons are #eee on #444: 8.4:1.
+- Off-system today, to fold in when touched: `#ffb84d` (flags, question dots) becomes `--needs`; the key pop-up's light blue heading `#7fd1ff` and the tag blue `#9fb4c8` become `--text-quiet`.
+
+## Tokens in code
+
+The tokens live in the `:root` block at the top of `app/ui/app.css`: one grey ramp (`--grey-950` … `--grey-0`), role names on top of it (`--window`, `--panel`, `--btn`, `--text`, `--needs`, `--bad` and the rest), `--accent` / `--danger` as aliases, spacing `--sp-1/2/3`, `--panel-gap`, `--row-h`, `--radius`, `--radius-panel`.
+
+**One colour table.** Every stem, part and warp-marker colour is a token there too: `--ful`, `--drm`, `--ton`, `--vox`, `--ful-ink` (the black main waveform), `--ful-text`, `--drm-text`, `--part-intro` … `--part-break`, `--mark-drop` … `--mark-section`. `app/ui/core.js` reads them with `tok('name')` to build `TAGC`, `COLORS`, `TXTC`, `PARTC` and `LABC` for the canvas drawing and the Push LEDs, and `rings.js` reads `--ring-done` and `--needs`. To change a stem or part colour, change the token in `app.css` only.
+
+## Design kit
+
+`docs/kit.html` shows every colour token, text size, button, panel, line kind, song row, part, stem, pad, status mark, gap and corner, drawn with `app/ui/app.css` itself. Open it in a browser from the repo; it updates whenever app.css changes.
+
 ## Before and after
 
 The after picture is the live :8770 app restyled in a preview tab, not a drawing.
 
 ![before/after](design-img/design-hifi-before-after.png)
+
+## 11. Scan's guesses: one minimal look (2026-12-17)
+
+Andy, thread "Make Scan's guesses minimal and matching".
+
+- **Every Scan guess is only its name between two thin edges.** No colour, no box, no "?". Tokens `--guess-edge` and `--guess-text` in app.css.
+- Parts and the drum / singer names sit on the dark parts row in grey; fills and loops sit just under the warp strip in ink, on every stem.
+- Single-point guesses (Groove, Intro, Pickup, Restart, a part start in Check, a question's other guess) are a faint dashed ink line with the name beside it, drawn by `guessLine()` in core.js. The question's other guess is no longer yellow.
+- Once Andy checks or sets something it gets its full colour back, as before.
+- In Check, the section bar shows Scan's guesses for the stem that is open: parts while he taps the Parts step (Scan's own parts, guess look, only his taps count), drum names on drums, chords on tonal, voices on vocals.

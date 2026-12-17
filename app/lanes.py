@@ -425,6 +425,11 @@ def _frames(ton: Path, params: dict, bonus=None, force=None):
     if bonus is None and not force and params == _chord_params() and not learned().get("chords"):
         return E._chord_frames(ton)
     b, tr, t = _chroma(ton)
+    chart = E.chart_of(E._song_of_ton(ton))
+    if chart:  # the Chordonomicon chart's hint stays on when Andy's own chords are favoured too (chords.chart_bonus)
+        cb, _ = CH.chart_bonus(chart, E._chord_frames(ton)[0], bass_w=params["bass_w"])
+        if cb is not None:
+            bonus = cb if bonus is None else np.asarray(bonus, float) * cb
     return CH.decode(b, tr, k=params["k"], stay=params["stay"], bass_w=params["bass_w"], bonus=bonus, force=force), t
 
 
