@@ -362,3 +362,4 @@ Andy (thread "Tidy the app's lines, edges and order"), one card each:
 - **Part lengths under the waveform** are plain light numbers (`--grey-200`, 16px, regular), no box or edge.
 - **One flat song list per tab:** no "To check / Ready to export / Done" headings. Home keeps the stage order (to check first, then ready, waiting, done, problems); the stage icon on each row says where it is.
 - Test run titles and counts are regular weight (section 13's one weight).
+- **Song rack + waveform are one panel** (Andy 16:33 Dec 17): one 32px header strip across both ("Song rack ⋯" on the left, the song bar on the right), square inner corners, a thin panel line between pads and waveform under the strip.
