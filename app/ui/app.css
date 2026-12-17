@@ -932,6 +932,15 @@ svg.ic{flex:none;display:inline-block;vertical-align:-2px}
 #wavewrap>#fillband:not(.onbar) .pt.guess{display:none}
 #wavewrap>#fillband.onbar .pt.guess{top:4px!important;height:16px!important;background:var(--grey-850)!important;border-left:1px solid var(--guess-edge);border-right:1px solid var(--guess-edge);z-index:3}
 #wavewrap>#fillband.onbar .pt.guess b.fl{position:absolute;right:-1px;top:0;color:var(--guess-text);background:var(--grey-850);border-right:1px solid var(--guess-edge);font:400 10px/16px var(--font);white-space:nowrap}/* the name runs left from the fill's end, so it never covers the next drum part's name */
+/* Andy 2026-12-17 22:05: with the drum stem open, every fill (his and Scan's) sits on the parts bar as a block like any other drum part:
+   his = a solid block in the Drums colour, name "Fill" at the left; Scan's = the same skeleton as Scan's drum guesses */
+#wavewrap>#fillband.onbar .pt{top:4px!important;bottom:auto!important;height:16px!important;box-sizing:border-box;padding:0!important;overflow:hidden!important;z-index:3}
+#wavewrap>#fillband.onbar .pt:not(.guess){background:var(--drm-soft)!important;border:1px solid #111;border-radius:var(--radius)}
+#wavewrap>#fillband.onbar .pt:not(.guess).picked{outline:2px solid var(--grey-0);outline-offset:-2px}
+#wavewrap>#fillband.onbar .pt b.fl,#wavewrap>#fillband.onbar .pt.guess b.fl{position:static;display:block;background:none;border:0;border-radius:0;color:#111;font:400 12px/14px var(--font);padding:0 3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#wavewrap>#fillband.onbar .pt.guess{background:var(--grey-850)!important;border:0;border-left:1px solid var(--guess-edge);border-right:1px solid var(--guess-edge);border-radius:0}
+#wavewrap>#fillband.onbar .pt.guess b.fl{color:var(--guess-text);font:400 10px/16px var(--font);padding:0 4px}
+#wavewrap>#fillband.onbar .pt .sis{display:none}
 /* Andy 2026-12-17 04:27: a part that starts on Bar 1 has a black left edge, in line with the black Bar 1 box above it */
 /* Andy 2026-12-17 04:30-04:31 (Live screenshot): HIS part blocks are solid like Live's arrangement clips (part colour, dark regular name
    at the left, thin dark outline, no coloured join lines); Scan's guesses stay a skeleton (edges and name only) */
