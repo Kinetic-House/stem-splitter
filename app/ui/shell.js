@@ -48,7 +48,7 @@ function shellInit() {
   const frame = document.createElement('div'); frame.id = 'frame'; const lcol = document.createElement('div'); lcol.id = 'lcol';
   main.parentElement.insertBefore(frame, main); lcol.append(tb, main);
   const rp = document.createElement('aside'); rp.id = 'rpanel'; rp.setAttribute('aria-label', 'Home, Tests, Export and the song rack');
-  rp.innerHTML = `<div id="rphd"><span class="rptabs" role="tablist">${[['home', 'Home', 'home'], ['tests', 'Tests', 'tests'], ['export', 'Export', 'exp']].map(([k, l, i]) => `<button data-rp="${k}" role="tab" title="${l}" aria-label="${l}">${ic(i, 16)}</button>`).join('')}</span><span style="flex:1"></span><button id="rppref" class="rpico" title="Preferences (⌘,)" aria-label="Preferences">${ic('gear', 16)}</button><button id="rpfold" class="rpico" data-sh="pick" hidden></button><button id="rpgo" class="go"></button></div><div id="rptop"></div><div id="rpbot"></div>`;
+  rp.innerHTML = `<div id="rphd"><span class="rptabs" role="tablist">${[['home', 'Home', 'home'], ['tests', 'Tests', 'tests'], ['export', 'Export', 'exp']].map(([k, l, i]) => `<button data-rp="${k}" role="tab" title="${l}" aria-label="${l}">${ic(i, 16)}</button>`).join('')}</span><span style="flex:1"></span><button id="rppref" class="rpico" title="More: watched folder, Preferences (⌘,)" aria-label="More" aria-haspopup="menu" aria-expanded="false">${ic('more', 16)}</button><button id="rpgo" class="go"></button></div><div id="rptop"></div><div id="rpbot"></div>`;
   frame.append(rp, lcol);
   const fb = $('#footbar'); if (fb) frame.after(fb);  // Andy 23:44 Dec 17: app-wide notes + scan progress in a thin footer the full width of the window, like Live's status bar
   if (typeof applySizes === 'function') requestAnimationFrame(applySizes);  // Andy 06:37 Dec 16: the lower panel fits the rack's 2 rows (needs the panel's width)
@@ -243,9 +243,6 @@ function rpRender(force) {
   // Andy 16:59 Dec 16: the corner button follows the tab: the lightbulb on Tests (lit while learning), Export on
   // Export, none on Home
   const xp = !learn && S.panel === 'export', bulb = learn || S.panel === 'tests';
-  // Andy 20:09 Dec 16: Home's header has a set-folder icon on the right; hovering shows the folder's path
-  const fd = $('#rpfold'); if (fd) { fd.hidden = learn || S.panel !== 'home'; const w = S.watch || {}, root = S.rootName || '', path = w.home ? root.replace(/\/$/, '') + '/' + w.home : root;
-    if (!fd.innerHTML) fd.innerHTML = ICON.fold; fd.title = `Library folder: ${path || 'not set'} · click to change`; fd.setAttribute('aria-label', 'Set the library folder'); }
   go.hidden = !xp && !bulb; go.classList.toggle('lit', learn);  // on Export, 'lit' = settings open (set below)
   // Andy 20:09 Dec 16: on Export the button is an export icon, the same place and style as the lightbulb
   if (xp) { const n = batchGoing().length, busy = S.rkBusy, lab = busy ? 'Exporting…' : `Export ${n} rack${n === 1 ? '' : 's'}`; go.innerHTML = ICON.exp; go.dataset.sh = 'xset'; go.disabled = !n && !S.rpSetOpen && !busy;  /* Andy 15:29 Dec 17 (audit 16): grey until the tray has songs */ go.classList.toggle('lit', !!S.rpSetOpen);
@@ -470,6 +467,23 @@ function songScoreHtml() { const rel = S.song; if (!rel) return '<div class="scs
     h += `<div class="scrow ${cls}"><span class="scn">${n + 1}</span><span class="scl">${esc(st.name)}</span><span class="scbx">${bx}</span></div>`; });
   return h + '<div class="sckey"><i class="scb ok"></i>Scan was right <i class="scb fix"></i>you fixed <i class="scb todo"></i>to check</div></div>'; }
 
-// audit Dec 17b: the Preferences window had no way in once the gear left the top bar; it lives in the panel header now (⌘, too)
-document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#rppref') && typeof COG !== 'undefined') COG.onclick(); });
+// Andy 23:30 Dec 17: the panel header's gear became ⋯, one menu holding the watched-folder settings and Preferences
+// (it replaces the set-folder icon that sat next to it on Home, and Preferences > Folders' "Watched folders start").
+// ⌘, still opens Preferences straight away.
+function moreMenu(btn) {
+  const w = S.watch || {}, root = (S.rootName || '').replace(/\/$/, ''), path = w.home ? root + '/' + w.home : root, on = (S.settings || {}).watchStart !== 'Off';
+  const tk = (i) => `<span class="tk">${i ? ic(i, 12) : ''}</span>`, short = path.split('/').filter(Boolean).slice(-2).join(' › ') || 'not set';
+  const items = [
+    [`${tk('fold')}Watched folder <span class="mut" title="${esc(path)}">${esc(short)}</span>`, () => shAct('pick')],
+    [`${tk(on ? 'check' : '')}New songs start by themselves`, async () => { if (!S.settings) return;
+      S.settings.watchStart = on ? 'Off' : 'On'; try { S.settings = await api('/api/settings', S.settings); if (typeof renderSettings === 'function') renderSettings(); } catch (x) { return toast(x.message, 4000); }
+      toast(on ? 'New songs in the watched folder now wait for you to start them.' : 'New songs in the watched folder are scanned by themselves.', 3500); }],
+    [`${tk('')}Refresh folders`, () => rescanDrive()],
+    null,
+    [`${tk('')}Preferences…<span class="ky">⌘,</span>`, () => { if (!S.settingsOpen && typeof COG !== 'undefined') COG.onclick(); }]];
+  const r = btn.getBoundingClientRect(), m = $('#ctx'); showCtx(items, { clientX: r.left, clientY: r.bottom + 4 }); m.style.left = Math.max(4, r.right - m.offsetWidth) + 'px';  // opens under ⋯, right edges lined up
+}
+let moreWasOpen = false;  // a second click on ⋯ closes its menu (the pointerdown that closes menus runs first)
+document.addEventListener('pointerdown', (e) => { if (e.target.closest && e.target.closest('#rppref')) moreWasOpen = $('#ctx').style.display === 'block'; }, true);
+document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('#rppref'); if (!b) return; if (moreWasOpen) { moreWasOpen = false; $('#ctx').style.display = 'none'; return; } moreMenu(b); });
 addEventListener('keydown', (e) => { if (e.key === ',' && (e.metaKey || e.ctrlKey) && !e.altKey && typeof COG !== 'undefined') { e.preventDefault(); COG.onclick(); } });

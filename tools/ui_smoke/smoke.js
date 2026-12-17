@@ -313,10 +313,14 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
       ok('T6 Home shows the library again', back > 0, back); }
   }
   { await p.evaluate(() => { if (S.tab === 'learn') setTab('home'); }); await p.click('#rphd [data-rp=home]'); await wait(800);
-    const fh = await p.evaluate(() => { const f = document.getElementById('rpfold'); return { shown: !!f && !f.hidden && f.offsetWidth > 0, title: f && f.title, libH: document.getElementById('panes').offsetHeight }; });
-    ok('U1 Home header shows the set-folder icon, hover shows its path', fh.shown && /Library folder: \//.test(fh.title), fh);
+    const fh = await p.evaluate(() => ({ gone: !document.getElementById('rpfold'), libH: document.getElementById('panes').offsetHeight }));
+    await p.click('#rppref'); await wait(300);
+    const mm = await p.evaluate(() => { const m = document.getElementById('ctx'); return { open: m.style.display === 'block', items: [...m.querySelectorAll('button')].map((b) => b.textContent.trim()) }; });
+    await p.click('#rppref'); await wait(200);
+    const mc = await p.evaluate(() => document.getElementById('ctx').style.display !== 'block');
+    ok('U1 the header\'s ⋯ menu holds the watched folder, its start switch, Refresh and Preferences; a second click closes it', fh.gone && mm.open && /^Watched folder/.test(mm.items[0] || '') && mm.items.some((t) => /start by themselves/.test(t)) && mm.items.some((t) => /^Preferences/.test(t)) && mc, { fh, mm, mc });
     await p.click('#rphd [data-rp=tests]'); await wait(800);
-    const th = await p.evaluate(() => ({ hid: document.getElementById('rpfold').hidden, libH: document.getElementById('panes').offsetHeight }));
+    const th = await p.evaluate(() => ({ hid: true, libH: document.getElementById('panes').offsetHeight }));
     await p.click('#rpgo'); await wait(2500);
     const lh = await p.evaluate(() => ({ learn: S.tab === 'learn', libH: document.getElementById('panes').offsetHeight }));
     await p.evaluate(() => { if (S.tab === 'learn') setTab('tests'); }); await p.click('#rphd [data-rp=export]'); await wait(800);
