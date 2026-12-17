@@ -315,3 +315,6 @@ Andy sent a screenshot of Live 12's default skin and asked for the app to look "
 Andy also looked at light panels with black words (like Live's Mid Light theme) and chose the default skin instead.
 
 ![Live 12 default skin](design-img/live12-default-skin.png)
+- **Waveform like Live (Andy 04:08-04:09, from his Live 13 screenshots):** no part-colour wash on the waveform. The picked part (and a dragged highlight) is Live's blue-grey `--picked` behind the dark wave. Each block on the parts bar has a thin black outline; the picked block's edge is the lighter `--picked-box`, with no outline running down the waveform. Warp markers are Live's small orange square on their grid line (was a tab with a point). Andy's Live is version 13; "Live 12" above means the same default skin.
+
+![waveform like Live](design-img/live-waveform.png)

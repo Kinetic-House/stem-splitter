@@ -925,3 +925,7 @@ svg.ic{flex:none;display:inline-block;vertical-align:-2px}
 #tray .lrow.cur .sart,#tray .lrow.lsel .sart,.rptr.cur .n,.rptr.cur i{color:var(--picked-quiet)}
 .lrow.cur .key,.lrow.lsel .key{background:var(--picked-box)}
 #ruler{background:var(--lane-a);color:var(--grey-200)}
+/* parts bar like Live 12 (Andy 04:09 Dec 17): each part block has a thin black outline; the picked one's edge is Live's lighter highlight colour; no outline down the waveform */
+#wavewrap>#partsband .pt.picked{box-shadow:none}
+#wavewrap>#partsband .pt:not(.guess) b{box-shadow:inset 0 0 0 1px var(--picked-ink)}
+#wavewrap>#partsband .pt.picked:not(.guess) b{box-shadow:inset 0 0 0 2px var(--picked-box)}

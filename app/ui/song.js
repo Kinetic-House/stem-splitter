@@ -1173,7 +1173,7 @@ function draw() {
       const hv = S.hoverWarp === k || S.dragWarpK === k, lab = markLabel(k) === 'section' ? null : markLabel(k);  /* Andy 06:41: the Next part flag is hidden (a plain warp tab; the grid still pins to that part) */ g.fillStyle = LABC[lab] || (hv ? '#ffc27a' : '#f5a142'); g.strokeStyle = on || hv ? (markLabel(k) === 'drop' && !hv ? '#ffffff' : '#fff') : '#1a1a1a'; g.lineWidth = on || hv ? 1.5 : 1;
       g.beginPath();
       if (lab) { const X = Math.round(x); g.fillStyle = on || hv ? '#ffffff' : (LABC[lab] || '#111'); g.fillRect(X, 0, 1, WARP_LANE); g.moveTo(X + 1, 1); g.lineTo(X + 12, 5.5); g.lineTo(X + 1, 10); g.closePath(); }  // Andy 07:26 Dec 16: crisp 1 px pole (no outline), pennant only gets the edge // Andy 22:11: Groove / Intro / Pickup = a pennant on a pole, colour only (black, white, grey); name on hover
-      else { const X = Math.round(x) + .5; g.moveTo(X - 6, 1); g.lineTo(X + 6, 1); g.lineTo(X + 6, 11); g.lineTo(X, 17); g.lineTo(X - 6, 11); g.closePath(); }  // Andy 22:16: Live's tab with a point at the bottom on its grid line
+      else { const X = Math.round(x) + .5, Y = Math.round(WARP_LANE / 2 - 5.5) + .5; g.rect(X - 5.5, Y, 11, 11); }  // Andy 04:08 Dec 17: Live 12's warp marker, a small orange square on its grid line
       if (lab === 'drop' && !(on || hv)) g.strokeStyle = '#c8c8c8';  // a light edge so the black pennant reads on the dark strip
       if (lab) { g.fillStyle = LABC[lab] || '#111'; g.lineWidth = 1; g.fill(); g.stroke(); }  /* picked keeps its own colour (Groove stays black, unlike the white Intro); white edge + pole show it's picked */ else { g.fill(); g.stroke(); } g.lineWidth = 1;  // Dec 17: the else had slipped into the comment, so plain orange warp tabs weren't drawn
       
@@ -1185,8 +1185,8 @@ function draw() {
       g.fillStyle = '#ddd'; g.beginPath(); g.moveTo(x - 9, 9.5); g.lineTo(x - 13, 6.5); g.lineTo(x - 13, 12.5); g.fill(); g.beginPath(); g.moveTo(x + 9, 9.5); g.lineTo(x + 13, 6.5); g.lineTo(x + 13, 12.5); g.fill(); }
   }
 
-  if (S.selRange) { const a = beatToX(S.selRange[0], W), b = beatToX(S.selRange[1], W); g.fillStyle = 'rgba(120,175,200,.55)'; g.fillRect(a, 25, b - a, H - 25); }
-  else { const q = S.sel === 'part' ? null : pickedSpan(); if (q) { const a = beatToX(q.a, W), b = beatToX(q.z, W); g.fillStyle = 'rgba(120,175,200,.35)'; g.fillRect(a, 25, b - a, H - 25); } }
+  if (S.selRange) { const a = beatToX(S.selRange[0], W), b = beatToX(S.selRange[1], W); g.fillStyle = PICKED; g.globalAlpha = .55; g.fillRect(a, WARP_LANE, b - a, H - WARP_LANE); g.globalAlpha = 1; }  /* Live's highlight blue-grey (Andy 2026-12-17) */
+  else { const q = S.sel === 'part' ? null : pickedSpan(); if (q) { const a = beatToX(q.a, W), b = beatToX(q.z, W); g.fillStyle = PICKED; g.globalAlpha = .45; g.fillRect(a, WARP_LANE, b - a, H - WARP_LANE); g.globalAlpha = 1; } }
   // the selected clip's Start/End lines; only a loop that is on darkens the waveform outside them (Andy 2026-12-11)
   // Andy 03:44 Dec 17: no stem Start/End lines through the waves (a stem's start is a setting in its stem settings)
   // ruler
