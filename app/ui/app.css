@@ -1007,3 +1007,12 @@ body.shell #songbar{background:var(--tool-strip)}
 #rpbot{position:relative;z-index:1;margin-right:calc(-1 * var(--panel-gap));border-radius:var(--radius-panel) 0 0 var(--radius-panel)}
 #track{border-radius:0 var(--radius-panel) var(--radius-panel) 0}
 #rpbot .rkwrap{border-right:1px solid var(--line-panel)}
+/* Andy 16:43 Dec 17: the song's save icon and name sit on the left of the joined bar, over the pads; no "Song rack" label or ⋯ */
+#rksong{display:flex;align-items:center;gap:var(--sp-2);min-width:0;flex:1 1 auto}
+#rksong #lockbtn{height:20px}
+#rksong .nm{font-size:var(--fs-body);font-weight:400;color:var(--grey-150);line-height:20px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.rkprefs{display:flex;flex-direction:column;align-items:flex-start;gap:var(--sp-2);margin:var(--sp-2) 0}
+
+/* Andy 16:46 Dec 17 (bar grill Q1): the bar counter is the bar's centre point (sbCentre in shell.js), so it keeps a
+   fixed-width cell even when blank and the transport never shifts as the numbers change */
+#songbar #barctr,#songbar #barctr:empty{display:inline-block;min-width:calc(var(--sp-3) * 6);box-sizing:border-box;text-align:center}

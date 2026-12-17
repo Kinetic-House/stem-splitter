@@ -2,7 +2,7 @@
 // ---------- Song rack: the open song's 4x4 pads, and each stem's Live settings ----------
 // Andy 2026-12-16 03:09-04:34 (thread "Export each song as a Drum Rack", mockup export-panel-v21, "ok build this"):
 // - The right panel's bottom half is the open song's rack: 16 exact-square pads in Live's order (bottom left = pad 1).
-// - Each song has its own layout; songs without one follow the Default (⋯ menu: Use this pad layout for all songs / Go back to the shared layout).
+// - Each song has its own layout; songs without one follow the Default (Preferences > Song rack: Use this song's pad layout for all songs / Put this song back on the shared layout).
 // - Drag a part from the waveform's part strip onto a pad. A pad holds up to 4 slots: a part name ("Chorus" = every
 //   Chorus), one repeat ("Chorus 2") or "Fills". Right-click a pad to move, remove or add slots.
 // - The corner "1/3 ›" steps through the pad's repeats (only when it has more than one).
@@ -47,9 +47,9 @@ function rkTitle(slots, reps) { const t = []; for (const x of reps.length ? reps
 function rkRender() {
   const el = $('#rpbot'); if (!el) return;
   const rack = rkCur(), parts = rkParts(), def = S.rkView === 'default';
-  const menu = !S.rk || def ? '' : rpMore([['setdef', 'Use this pad layout for all songs', 'Songs without their own layout start from this one']].concat(S.rk.own ? [['reset', 'Go back to the shared layout', 'Drop this song\'s own layout: it follows the shared one again']] : []), 'rk')  /* Andy 15:30 Dec 17 (audit 17): plain words */;
-  const head = `<div class="rkhd"><span class="rkt">Song rack</span><span style="flex:1"></span>
-    ${menu}</div>`;  /* Andy 06:15 Dec 17: no This song | Default buttons on the pads (the ⋯ menu keeps Set as default / Reset to default) */
+  // Andy 16:43 Dec 17: no "Song rack" label and no ⋯ here: the song's save icon and name sit on the left of the joined
+  // bar (shell.js sbIntoRack), the pad-layout choices moved to Preferences > Song rack
+  const head = `<div class="rkhd"><span id="rksong"></span></div>`;
   if (!rack) { const h = head + `<div class="rkempty">${S.song ? 'Loading…' : 'Open a song to build its rack'}</div>`; if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; } return; }
   const order = [12, 13, 14, 15, 8, 9, 10, 11, 4, 5, 6, 7, 0, 1, 2, 3];
   const pads = order.map((i) => {
@@ -151,10 +151,10 @@ document.addEventListener('pointerdown', (e) => {
 });
 document.addEventListener('click', (e) => {
   const cy = e.target.closest && e.target.closest('#rpbot .rkcy'); if (cy) { const i = +cy.dataset.cy, n = rkResolve(rkCur().pads[i], rkParts()).length; S.rkCyc[i] = ((S.rkCyc[i] || 0) + 1) % Math.max(1, n); rkK(i).rep = Math.ceil(S.rkCyc[i] * 128 / Math.max(1, n)); return rkRender(); }
-  const a = e.target.closest && e.target.closest('#rpbot [data-rk]'); if (!a || !S.rk) return;
-  if (a.dataset.rk === 'setdef') { S.rk.default = JSON.parse(JSON.stringify(S.rk.rack)); api('/api/rack/save', { rel: S.rk.rel, rack: S.rk.default, default: true }).then(() => toast('This layout is the Default now: songs without their own use it.', 2500)).catch((x) => toast(x.message, 4000)); return rkRender(); }
-  if (a.dataset.rk === 'reset') { if (!confirm('Drop this song\'s own pad layout and stem settings? It follows the Default again.')) return;
-    api('/api/rack/save', { rel: S.rk.rel, reset: true }).then((r) => { if (S.rk && r.rack) { S.rk.rack = r.rack; S.rk.own = false; S.rkCyc = {}; rkRender(); } }).catch((x) => toast(x.message, 4000)); }
+  const a = e.target.closest && e.target.closest('[data-rk]'); if (!a || !S.rk || a.disabled) return;
+  if (a.dataset.rk === 'setdef') { S.rk.default = JSON.parse(JSON.stringify(S.rk.rack)); api('/api/rack/save', { rel: S.rk.rel, rack: S.rk.default, default: true }).then(() => toast('Songs without their own pad layout use this one now.', 2500)).catch((x) => toast(x.message, 4000)); return rkRender(); }
+  if (a.dataset.rk === 'reset') { if (!confirm('Drop this song\'s own pad layout and stem settings? It goes back to the shared layout.')) return;
+    api('/api/rack/save', { rel: S.rk.rel, reset: true }).then((r) => { if (S.rk && r.rack) { S.rk.rack = r.rack; S.rk.own = false; S.rkCyc = {}; rkRender(); if (typeof renderSettings === 'function') renderSettings(); } }).catch((x) => toast(x.message, 4000)); }
 });
 document.addEventListener('contextmenu', (e) => {
   const p = e.target.closest && e.target.closest('#rpbot .rkpad'); if (!p) return; e.preventDefault();

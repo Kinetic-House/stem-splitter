@@ -68,7 +68,7 @@ function shellInit() {
   batchLoad(); addEventListener('focus', batchLoad);
   rp.addEventListener('dblclick', (e) => { const r = e.target.closest('[data-brel]'); if (r) openInLearn(r.dataset.brel); });
   // the panel's top half ends level with the library/waveform split
-  if (window.ResizeObserver) new ResizeObserver(rpFit).observe($('#lib')); addEventListener('resize', () => setTimeout(rpFit, 70));
+  if (window.ResizeObserver) new ResizeObserver(rpFit).observe($('#lib')); addEventListener('resize', () => setTimeout(() => { rpFit(); sbCentre(); }, 70));
   wrapHooks();
   if (S.tab !== 'learn') S.tab = S.panel;
   setTab(S.tab, true);
@@ -88,7 +88,8 @@ function wrapHooks() {
   onAfter('renderTray', 'shell', 31, () => { if (S.reopened || S.song || S.tab === 'learn' || S.libLoading || !(S.lib || []).length) return; S.reopened = true;
     const last = localStorage.getItem('stemapp.lastSong'), rels = listRels(), rel = last && (S.lib || []).some((d) => d.rel === last) ? last : rels[0]; if (rel) setTimeout(() => { if (!S.song) openSong(rel); }, 0); });
   onAfter('renderTree', 'shell', 30, () => crumbsHome());
-  onAfter('buildTrack', 'shell', 30, () => { if (S.song) localStorage.setItem('stemapp.lastSong', S.song); songBarShape(); lvIntoSongbar(); if (typeof rkLoad === 'function') rkLoad(); if (S.tab === 'learn') setTimeout(() => { if (!$('#rlhint') && typeof rlHint === 'function') rlHint(null); }, 300); });  // a rebuilt waveform takes the done note with it
+  onAfter('rkRender', 'shell', 30, () => sbIntoRack());  // Andy 16:43 Dec 17: save icon + song name on the left of the joined bar
+  onAfter('buildTrack', 'shell', 30, () => { if (S.song) localStorage.setItem('stemapp.lastSong', S.song); songBarShape(); sbIntoRack(); lvIntoSongbar(); sbCentre(); if (typeof rkLoad === 'function') rkLoad(); if (S.tab === 'learn') setTimeout(() => { if (!$('#rlhint') && typeof rlHint === 'function') rlHint(null); }, 300); });  // a rebuilt waveform takes the done note with it
   onAfter('updateHdr', 'shell', 30, () => placeStat());
   onAfter('draw', 'shell', 30, () => { if (S.info) bubblePlace(); });
   // Esc in Learn used to fold over to the Folders panel: now it goes Home
@@ -186,6 +187,25 @@ document.addEventListener('click', (e) => { const b = e.target.closest('#cdropbt
 // ---------- the one bar ----------
 // Learn: the song bar is shaped into it (padlock + name left, transport/key/feel centred, counts right).
 // Home and Export: the same bar, playing the picked row (Home: finished songs, Export: the batch).
+// Andy 16:43 Dec 17: the Song rack and waveform share one header bar; the song's save icon (padlock / Set tag) and its
+// name sit on its left end, over the pads. Kept by reference: rkRender rebuilds the rack's strip, buildTrack the song bar.
+function sbIntoRack() {
+  const sb = $('#songbar'), lk = sb && sb.querySelector('#lockbtn'), nm = sb && sb.querySelector('.nm');
+  if (lk && nm) S.sbEls = [lk.parentElement, nm]; else if (!sb) S.sbEls = null;
+  const slot = $('#rksong'); if (!slot) return;
+  if (!S.sbEls) { slot.textContent = ''; return; }
+  if (S.sbEls.some((e, i) => slot.children[i] !== e) || slot.children.length !== S.sbEls.length) slot.replaceChildren(...S.sbEls);
+}
+// Andy 16:46 Dec 17 (bar grill Q1 + "center it from the bar counter"): the transport group is placed so the bar
+// counter sits at the middle of the whole page, not of the waveform; it never slides under the song bar's left edge.
+function sbCentre() {
+  const sb = $('#songbar'), mid = $('#sbmid'), bc = $('#barctr'); if (!sb || !mid) return;
+  if (!sb._ro && window.ResizeObserver) { sb._ro = new ResizeObserver(() => sbCentre()); sb._ro.observe(sb); }  // the pads panel's width moves the bar
+  mid.style.transform = ''; const anchor = bc && bc.offsetParent ? bc : mid, a = anchor.getBoundingClientRect(), m = mid.getBoundingClientRect(), r = sb.getBoundingClientRect();
+  const pad = parseFloat(getComputedStyle(sb).paddingLeft) || 0;
+  let dx = innerWidth / 2 - (a.left + a.width / 2); dx = Math.max(dx, r.left + pad - m.left); dx = Math.min(dx, r.right - pad - m.right);
+  if (Math.abs(dx) >= 1) mid.style.transform = `translateX(${Math.round(dx)}px)`;
+}
 function songBarShape() {
   const sb = $('#songbar'); if (!sb) return; sb.classList.add('ubar');
   const left = sb.querySelector('.sbside.left'), mid = $('#sbmid');

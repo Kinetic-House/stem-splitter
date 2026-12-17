@@ -97,7 +97,7 @@ async function openPanel(name) {
 let preT = 0;
 function presetLater() { clearTimeout(preT); preT = setTimeout(async () => { const n = S.pre.name; const r = await api('/api/preset/save', { name: n, params: S.pre.params, folder: curFolder() }); if (S.pre && S.pre.name === n) { S.pre.score = r.score; S.pre.rerun = r.rerun; renderSettings(); } }, 400); }
 // UI audit item 8 (Andy 20:52): a Live-style Preferences window, one section at a time, tabs on the left
-const PREF_SECS = [['beat', 'Scan: beats'], ['grid', 'Grid'], ['clips', 'Clips'], ['stems', 'Stems'], ['names', 'Names'], ['folders', 'Folders']];
+const PREF_SECS = [['beat', 'Scan: beats'], ['grid', 'Grid'], ['clips', 'Clips'], ['stems', 'Stems'], ['names', 'Names'], ['rack', 'Song rack'], ['folders', 'Folders']];
 const prefSec = () => { const k = S.prefSec || localStorage.getItem('prefSec') || 'beat'; return k === 'pickup' ? 'clips' : k; };  // the Pickup section went with the Pickup (Andy 2026-12-15)
 function showPrefSec() { const k = prefSec(); $('#settings').querySelectorAll('.pbody>.card').forEach((c) => c.classList.toggle('on', c.dataset.sec === k)); $('#settings').querySelectorAll('.pnb').forEach((b) => b.classList.toggle('on', b.dataset.psec === k)); }
 function renderSettings() {
@@ -143,6 +143,10 @@ function renderSettings() {
     </div>
     <div class="card" data-sec="names"><h3>Names <span class="mut" style="font-size:12px;font-weight:400">same for every folder</span></h3><p>Applied at Export. .asd files move with the audio.</p>${NAME_Q.map(([k, l, o]) => `<label>${l}${sel(k, o, s[k])}</label>`).join('')}<div class="ex">${esc(nameExample(s))}</div>      <h4>Folders</h4>
     </div>
+    <div class="card" data-sec="rack"><h3>Song rack <span class="mut" style="font-size:12px;font-weight:400">pad layouts</span></h3><p>Each song can have its own pad layout. Songs without one use the shared layout.</p>
+      <div class="rkprefs"><button class="tb" data-rk="setdef" ${S.rk && S.rk.rack ? '' : 'disabled'} title="Songs without their own layout start from this one">Use this song's pad layout for all songs</button>
+      <button class="tb" data-rk="reset" ${S.rk && S.rk.own ? '' : 'disabled'} title="Drop this song's own layout: it follows the shared one again">Put this song back on the shared layout</button></div>
+      <p>${S.rk ? (S.rk.own ? 'This song has its own layout.' : 'This song uses the shared layout.') : 'Open a song to change its layout.'}</p></div>
     <div class="card" data-sec="folders"><h3>Folders <span class="mut" style="font-size:12px;font-weight:400">same for every folder</span></h3>
       <label>Watched folders start${sel('watchStart', ['On', 'Off'], s.watchStart || 'On')}</label>
       <label>Pick up after a restart${sel('autoResume', ['On', 'Off'], s.autoResume || 'On')}</label>

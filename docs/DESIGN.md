@@ -363,3 +363,8 @@ Andy (thread "Tidy the app's lines, edges and order"), one card each:
 - **One flat song list per tab:** no "To check / Ready to export / Done" headings. Home keeps the stage order (to check first, then ready, waiting, done, problems); the stage icon on each row says where it is.
 - Test run titles and counts are regular weight (section 13's one weight).
 - **Song rack + waveform are one panel** (Andy 16:33 Dec 17): one 32px header strip across both ("Song rack ⋯" on the left, the song bar on the right), square inner corners, a thin panel line between pads and waveform under the strip.
+
+## 18. One header bar, balanced (2026-12-17)
+- Andy 16:43: the song's save icon (padlock / Set tag) and name sit at the left end of the joined Song rack + waveform header bar, over the pads (`#rksong`, moved there by `sbIntoRack` in shell.js). The "Song rack" label and its ⋯ menu are gone; its two actions live in Preferences > Song rack.
+- Bar grill 16:46: the bar counter (`#barctr`) is the bar's centre point. `sbCentre` (shell.js) shifts `#sbmid` so the counter's cell sits on the middle of the page, never past the bar's edges; it reruns on resize and when the bar's width changes. The counter keeps a fixed-width cell (6 × `--sp-3`) even when blank so the transport never shifts.
+- Bar grill 16:48: sound, metronome, play and stop stay left of the counter; key, tempo and feel stay right of it. The bar's right end stays empty.
