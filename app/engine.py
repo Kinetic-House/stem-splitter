@@ -2914,7 +2914,7 @@ def confirm_easy(rels):
                 tray_update(r, bulk=True)  # remembered so these can be sent back to Skim easy (Andy 2026-12-14)
                 n += 1
             except Exception as e:  # noqa: BLE001
-                _log(f"Confirm all Easy: {Path(r).name} skipped ({e})")
+                _log(f"Set all Easy: {Path(r).name} skipped ({e})")
         _log(f"Confirmed {n} Easy song{'s' if n != 1 else ''}")
     threading.Thread(target=run, daemon=True).start()
     return {"n": len(rels)}
@@ -2949,7 +2949,7 @@ def easy_redo(prefix: str = "", dry: bool = False, undo: str | None = None) -> d
             set_lock(r, False)
         except Exception as e:  # noqa: BLE001
             _log(f"{Path(r).name}: not unlocked ({e})")
-    _log(f"Sent {len(rels)} Confirm-all song{'s' if len(rels) != 1 else ''} back to Skim easy (undo {stamp})")
+    _log(f"Sent {len(rels)} Set-all song{'s' if len(rels) != 1 else ''} back to Skim easy (undo {stamp})")
     return {"n": len(rels), "stamp": stamp}
 
 
@@ -3539,7 +3539,7 @@ def damaged_csv() -> str:
 def teach_continue():
     """Andy's 'Continue without teaching' while the batch waits on the Teach step."""
     JOB["teach_go"] = True
-    _log("Teach: continuing with the current numbers for the groups not taught yet.")
+    _log("Continuing with the current numbers for the groups Scan hasn't learned yet.")
     return job()
 
 
@@ -3849,7 +3849,7 @@ def _drop_and_clips(s, r, marks, answers, pre=None, writer=None):
         if len(b) < 4:  # overnight scan 2026-12-13: 4 songs with no beat at all crashed here ("warp failed")
             save_mark(s, feel="nobeat")
             tray_update(r, st="done", flags=[], pile="nobeat", reviewed=True, done_at=time.time(),
-                        pile_why=["No beat: the beat finder found no beat (voice, ambient or spoken track?). No warp written."])
+                        pile_why=["No beat: Scan found no beat (voice, ambient or spoken track?). No warp written."])
             _log(f"{s.name}: no beat found; set aside as No beat (no warp written)")
             return None
         if not has_warp(s):

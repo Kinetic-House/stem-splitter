@@ -148,7 +148,7 @@ function rlBar() { const el = $('#tqbar'); if (!el || !railsOn() || !S.song || R
   RL.panelQ = { btn: set ? 'Set song' : 'Next', set };
   if (typeof learnFoot === 'function') learnFoot();
   // Andy 22:57: Next everywhere, Set song on the last (it saves the song); 22:58: Skip = a small grey link
-  const h = `<button class="tb go" data-rl="yes" title="${set ? 'Saves this song, locks it, teaches the app, opens the next song' : 'Next question'} (Enter)">${document.body.classList.contains('rlbusy') ? 'Saving…' : `${set ? 'Set song' : 'Next'} ↵`}</button><button class="rlskip" data-rl="skip" title="Not now, Bad file or No beat">Skip song</button>`;
+  const h = `<button class="tb go" data-rl="yes" title="${set ? 'Saves and sets this song, Scan learns from it, opens the next song' : 'Next question'} (Enter)">${document.body.classList.contains('rlbusy') ? 'Saving…' : `${set ? 'Set song' : 'Next'} ↵`}</button><button class="rlskip" data-rl="skip" title="Not now, Bad file or No beat">Skip song</button>`;
   const ch = chips.map(([k, l, on]) => `<button class="rlchip${on ? ' on' : ''}" data-rlpress="${esc(k)}" title="Press ${k === '`' ? '`' : k.toUpperCase()}"><b>${k === '`' ? '`' : esc(k.toUpperCase())}</b>${l}</button>`).join('');
   /* Andy 06:25 Dec 16: no "Not right: …" help text in the question box (it made Next jump) */ rlHint(`<span class="rlhq">${t}</span>${ch ? `<span class="rlch">${ch}</span>` : ''}<span class="rlgo">${h}</span>`);
   if (el.innerHTML !== '') el.innerHTML = ''; }
@@ -351,15 +351,15 @@ async function rlSkip(why) { const m = $('#rlskipm'); if (m) m.remove(); const r
     if (!(await removeSongs(rel))) return;
     const p = rlPos(); delete p[rel]; localStorage.setItem('stemapp.railsPos', JSON.stringify(p));
     if (nx && nx !== rel) rlOpen(nx); return; }
-  if (why === 'nobeat' && !confirm('No beat in this song? Every clip will start at the first sound and the song leaves Learn.')) return;
+  if (why === 'nobeat' && !confirm('No beat in this song? Every clip will start at the first sound and the song leaves Check.')) return;
   rlEndPlay(true); stop(); rlStopChord();
   if (why === 'later') rlKeepAppParts(); if (S.dirty && !isLocked() && why === 'later') await saveSong(true, false, false, true);  // his answers so far are kept
   try { const x = await api('/api/train/skip', { rel, why }); trecSet(rel, x.rec || {}); } catch (y) { return toast(y.message, 4000); }
-  if (why === 'bad') { const t = trayOf(rel); if (t) { t.st = 'failed'; t.flags = ['damaged file? Andy marked it a bad file in Learn'].concat(t.flags || []); } }
+  if (why === 'bad') { const t = trayOf(rel); if (t) { t.st = 'failed'; t.flags = ['damaged file? Andy marked it a bad file in Check'].concat(t.flags || []); } }
   const p = rlPos(); delete p[rel]; localStorage.setItem('stemapp.railsPos', JSON.stringify(p));
   const nx = rlNext(rel); listChanged(); renderTray(); refreshTray();
   const said = { later: 'Skipped for now (it comes back at the end)', bad: 'Moved to Problems as a bad file', nobeat: 'Marked No beat' }[why];
-  if (nx) { toast(`${said} · next: ${rlName(nx)}`, 3000); rlOpen(nx); } else toast(`${said}. No more songs to learn here.`, 4000); }
+  if (nx) { toast(`${said} · next: ${rlName(nx)}`, 3000); rlOpen(nx); } else toast(`${said}. No more songs to check here.`, 4000); }
 
 // ---------- the order: runs of 5 songs of one kind, skipped songs at the end ----------
 // Andy 06:37 Dec 16: songs loaded for a Groove re-check (train "why" starts "Groove re-check") come first in Learn
@@ -421,7 +421,7 @@ function rlShowRow() { if (!railsOn() || !S.song) { RL.rowFor = null; return; } 
 function rlKeepAppParts() { if (RL.cleared !== S.song) return; RL.cleared = null; if (S.dirty || !S.edit || !S.edit.parts) return; delete S.edit.parts; if (typeof draw === 'function' && S.full) draw(); if (typeof updateHdr === 'function') updateHdr(); }
 function railsLeave() { rlSavePos(); rlEndPlay(true); rlStopChord(); clearTimeout(RL.sigT); clearTimeout(S.tfT); stop(); const rel = S.song;  // pending loop restarts die too (Night and Morning: the loop kept playing after Esc)
   rlKeepAppParts(); if (S.dirty && !isLocked() && rel) saveSong(true, false, false, true).catch(() => {});  // keep his answers (a draft, not a Confirm)
-  S.railsOff = true; rlBody(); setTimeout(() => { if (!railsOn() && S.playing && S.playL) stop(); }, 0); toast('Left Learn. The lightbulb brings you back to this song and question.', 3000); }
+  S.railsOff = true; rlBody(); setTimeout(() => { if (!railsOn() && S.playing && S.playL) stop(); }, 0); toast('Left Check. The lightbulb brings you back to this song and question.', 3000); }
 
 // ---------- keys (window, capture, registered before train.js and core.js so these come first) ----------
 // Andy 06:10 Dec 16: the number pad sets parts too. Numpad keys can arrive as Clear/PageDown/End (Num Lock off), so
@@ -485,7 +485,7 @@ function railsInit() {
     if (!railsOn() || !force || !cur || !rel || rel === cur || RL.batchOk === rel || rlBatch(rel) === rlBatch(cur)) { if (RL.batchOk === rel) RL.batchOk = null; return null; }
     rlBatchAsk(rel, cur); return { skip: true }; });
   onBefore('openSong', 'rails', 40, (rel, keepView, force) => {
-    if (railsOn() && S.song && rel && rel !== S.song && !force && !(S.railsNavUntil > Date.now())) { toast('Set or Skip this song to move on (Esc leaves Learn).', 2500); return { skip: true }; } });
+    if (railsOn() && S.song && rel && rel !== S.song && !force && !(S.railsNavUntil > Date.now())) { toast('Set or Skip this song to move on (Esc leaves Check).', 2500); return { skip: true }; } });
   onAfter('renderTray', 'rails', 40, () => rlShowRow());  // the Learn song's library row, also on first entry and in long (drawn-in-view) lists
   onAfter('openSong', 'rails', 40, () => setTimeout(rlShowRow, 0));
   if (typeof tfPreview === 'function') onAfter('tfPreview', 'rails', 40, () => { if (railsOn() && rlQ() && rlQ().k === 'count') { rlLoop(); rlBar(); } });

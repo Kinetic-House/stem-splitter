@@ -569,7 +569,7 @@ def overview() -> dict:
 def start() -> dict:
     """Run a lesson now: score in its own process, then (here, in the server) put the helping changes in."""
     if RUN["running"]:
-        return {"started": False, "why": "a lesson is running"}
+        return {"started": False, "why": "Scan is already learning"}
     if (E.job() or {}).get("running"):
         return {"started": False, "why": "a scan is running; it learns when the scan is done"}
     DIR.mkdir(parents=True, exist_ok=True)
@@ -648,7 +648,7 @@ def _redo(L: dict, use: list):
             plan += [(rel, r) for rel in _todo(r["kind"])]
         else:
             plan += [(rel, r) for rel in _todo()]
-    E.JOB.update(running=True, kind="relearn", step=f"Lesson {L['id']}: redoing unconfirmed songs", song="", done=0,
+    E.JOB.update(running=True, kind="relearn", step=f"Scan learned #{L['id']}: redoing unconfirmed songs", song="", done=0,
                  total=len(plan), error=None, stop=False)
     changes = []
 
@@ -688,7 +688,7 @@ def _redo(L: dict, use: list):
                     E._log(f"{s.name}: not redone ({e})")
                 finally:
                     E.JOB["done"] += 1
-            E._log(f"Lesson {L['id']}: {len(changes)} unconfirmed song{'s' if len(changes) != 1 else ''} relearned")
+            E._log(f"Scan learned #{L['id']}: {len(changes)} unset song{'s' if len(changes) != 1 else ''} redone")
         finally:
             E.JOB.update(running=False, step="", song="")
             L["changes"] = changes

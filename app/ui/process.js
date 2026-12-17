@@ -105,7 +105,7 @@ function procExport() {
     : S.xpPrev.length ? S.xpPrev.slice(0, 3).map((e) => `<div class="xname" title="${esc(e.from)}">${esc(String(e.to).split('/').pop())}</div>`).join('') : '<div class="trsub">These songs already have their final names.</div>';
   const lab = (o, v) => ((o.find((x) => String(x[0]) === String(v)) || [])[1] || v);
   const fold = (k, title, sum, inner) => `<details class="xfold" data-xf="${k}" ${(S.xpOpen || new Set()).has(k) ? 'open' : ''}><summary><b>${title}</b><span class="xsum">${sum}</span></summary><div class="xfb">${inner}</div></details>`;
-  const sumSongs = S.tab === 'export' ? `Live tags ${ans.live === 'yes' ? 'on' : 'off'} · ${S.batchAll ? 'All songs' : 'Set songs only'}` : `${(g('settings.export.which') || 'all') === 'ticked' ? `Picked only (${nT})` : `All ${all} confirmed`} · Live tags ${ans.live === 'yes' ? 'on' : 'off'}`;
+  const sumSongs = S.tab === 'export' ? `Live tags ${ans.live === 'yes' ? 'on' : 'off'} · ${S.batchAll ? 'All songs' : 'Set songs only'}` : `${(g('settings.export.which') || 'all') === 'ticked' ? `Picked only (${nT})` : `All ${all} set`} · Live tags ${ans.live === 'yes' ? 'on' : 'off'}`;
   const sumClips = `Whole stems on the Groove · Quantize ${g('settings.quant') || 'Global'}`;
   const sumLv = ['drm', 'ton', 'vox'].map((t) => `${t} ${st[t] ?? (t === 'drm' ? -20 : -40)}`).join(' · ') + ' dB';
   const sumLf = `Loop ${(g('settings.loopOn') || 'On') === 'On' ? 'on' : 'off'} · Cut fills ${ans.cut === 'yes' ? 'on' : 'off'}`;
@@ -114,7 +114,7 @@ function procExport() {
   return `<div class="xp">
     ${fold('songs', 'Songs', sumSongs, `
     ${S.tab === 'export' ? `<div class="xrow"><span title="Songs in the batch that aren't Set yet export too when this is All">Which songs export</span><span class="pseg" role="group">${[['1', 'All'], ['0', 'Set only']].map(([v, l]) => `<button class="${(S.batchAll ? '1' : '0') === v ? 'on' : ''}" data-xall="${v}" aria-pressed="${(S.batchAll ? '1' : '0') === v}">${l}</button>`).join('')}</span></div>` /* Andy 00:25 Dec 16: was the "Export unchecked too" tick box above the batch */
-      : `<div class="xrow"><span>Which</span>${seg('settings.export.which', [['all', `All ${all} confirmed`], ['ticked', `Picked only (${nT})`]], g('settings.export.which') || 'all')}</div>`}
+      : `<div class="xrow"><span>Which</span>${seg('settings.export.which', [['all', `All ${all} set`], ['ticked', `Picked only (${nT})`]], g('settings.export.which') || 'all')}</div>`}
     <div class="xrow"><span title="Close Live first. Tags (Key, stem type) go on after the rename.">Live browser tags</span>${seg('settings.export.live', [['yes', 'On'], ['no', 'Off']], ans.live)}</div>
     `)}
     ${fold('clips', 'Clips', sumClips, `
@@ -133,7 +133,7 @@ function procExport() {
     `)}
     ${fold('names', 'Names', sumNames, `<div class="xsub">Names${rels.length && (S.xpPrev || []).length ? ` <span class="xsame">first ${Math.min(3, S.xpPrev.length)} files</span>` : ''}</div>${names}
     <button class="xlink" data-xpnames title="Same naming for every folder">Naming rule (every folder) in ${ic('gear', 12)} › Names</button>
-    <div class="trsub">${ic('gear', 12)} Settings keep the finder and grid settings: they change the markers, not the files.</div>`)}</div>`
+    <div class="trsub">${ic('gear', 12)} Settings keep Scan’s settings: they change the markers, not the files.</div>`)}</div>`
     + pfoot(`<button class="tb go" id="xpexport" ${run || !rels.length ? 'disabled' : ''}>Export ${rels.length} song${rels.length === 1 ? '' : 's'}</button>`);
 }
 async function xpExport() {

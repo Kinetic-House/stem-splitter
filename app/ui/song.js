@@ -55,13 +55,13 @@ function songInFolder(song, folder) { return !folder || song === folder || song.
 // Andy 18:04: leaving a song with changes asks first: Select (Push) / Enter = Confirm it, Shift = leave without saving, Esc = stay
 function leaveAsk(rel) { S.leave = { to: rel }; let el = $('#leaveask'); if (!el) { el = document.createElement('div'); el.id = 'leaveask'; document.body.appendChild(el); }
   const d = (S.lib || []).find((y) => y.rel === S.song), nm = d && d.artist ? `${d.artist} – ${d.title}` : qName(S.song).replace(/^[A-G][#b]?m? - [\d.]+ - /, "").replace(/^[\d.]+_[A-G#bmx]+ /, "");
-  el.innerHTML = `<div class="la-box"><div class="la-q">Confirm your changes to <b>${esc(nm)}</b>?<div class="mut" style="font-size:12px;margin-top:4px">Confirm keeps them and locks the song.</div></div><div class="la-b"><button class="tb" id="la-yes">Confirm <span class="mut">(Select · ⌘Enter)</span></button><button class="tb" id="la-no">Throw them away <span class="mut">(Shift)</span></button><button class="tb on" id="la-stay">Stay <span class="mut">(Enter · Esc)</span></button></div></div>`;
+  el.innerHTML = `<div class="la-box"><div class="la-q">Set your changes to <b>${esc(nm)}</b>?<div class="mut" style="font-size:12px;margin-top:4px">Set keeps them and locks the song.</div></div><div class="la-b"><button class="tb" id="la-yes">Set <span class="mut">(Select · ⌘Enter)</span></button><button class="tb" id="la-no">Throw them away <span class="mut">(Shift)</span></button><button class="tb on" id="la-stay">Stay <span class="mut">(Enter · Esc)</span></button></div></div>`;
   const w = ($('#track') || document.body).getBoundingClientRect(); Object.assign(el.style, { left: w.left + 'px', top: w.top + 'px', width: w.width + 'px', height: w.height + 'px', display: 'flex' }); /* Andy 18:05: over the whole waveform, blacked out */ if (typeof PUSH !== 'undefined') PUSH.leds(); }
 function leaveDone() { S.leave = null; const el = $('#leaveask'); if (el) el.style.display = 'none'; if (typeof PUSH !== 'undefined') PUSH.leds(); }
 async function leaveAnswer(k) { const L = S.leave; if (!L) return; leaveDone(); if (k === 'stay') return;
   const go = L.folder != null ? () => { closeSong(); openFolder(L.folder); } : () => openSong(L.to, false, true);  // Andy 00:33 Dec 15: a folder switch asks too
   if (k === 'yes') { const cur = S.song, save = isLocked() ? Promise.resolve(true) : saveSong(true, false, true); S.learnKey = null; learnTray(); go();
-    if (!(await save)) toast(`${cur.split('/').pop()} was NOT saved. Open it and press Confirm again.`, 10000); else toast('✓ Confirmed'); return; }
+    if (!(await save)) toast(`${cur.split('/').pop()} was NOT saved. Open it and press Set again.`, 10000); else toast('✓ Set'); return; }
   S.dirty = false; go(); }
 document.addEventListener('click', (e) => { const b = e.target.closest('#leaveask button'); if (b) leaveAnswer(b.id === 'la-yes' ? 'yes' : b.id === 'la-no' ? 'no' : 'stay'); });
 addEventListener('keydown', (e) => { if (!S.leave) return; const k = e.key === 'Enter' ? ((e.metaKey || e.ctrlKey) ? 'yes' : 'stay') :  /* audit Dec 15: a plain Enter (often meant for Learn's next question) no longer confirms + locks */ e.key === 'Shift' ? 'no' : e.key === 'Escape' ? 'stay' : null; if (!k) return; e.preventDefault(); e.stopImmediatePropagation(); leaveAnswer(k); }, true);
@@ -74,7 +74,7 @@ async function showHistory() {
   $('#histpop') && $('#histpop').remove();
   const el = document.createElement('div'); el.id = 'histpop'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'History');
   const rows = H.rows || [];
-  el.innerHTML = `<div class="trsub" style="padding:2px 10px 6px">History${H.relearned ? ` · relearned in lesson ${H.relearned}` : ''} · click a line to open that version (locked)</div>`
+  el.innerHTML = `<div class="trsub" style="padding:2px 10px 6px">History${H.relearned ? ` · redone when Scan learned (#${H.relearned})` : ''} · click a line to open that version (locked)</div>`
     + (rows.length ? rows.map((r) => `<div class="hrow ${r.i === H.now ? 'now' : ''}" data-hi="${r.i}"><span class="hat">${esc((r.at || '').slice(5, 16))}</span><span class="hby">${esc(WHO_WORD[r.by] || r.by)}</span><span>${esc((r.what || []).join(', ') || 'changed')}${r.i === H.now ? ' · now' : ''}${S.version && S.version.i === r.i ? ' · open' : ''}</span></div>`).join('')
       : '<div class="trsub" style="padding:4px 10px">No changes yet.</div>');
   document.body.appendChild(el);
@@ -106,7 +106,7 @@ async function useVersion(unlock) {
   try { await api('/api/song/version/use', { rel: v.rel, i: v.i }); if (unlock) await api('/api/song/lock', { rel: v.rel, on: false }); }
   catch (x) { return toast(x.message); }
   S.version = null; await openSong(v.rel, true, true); refreshTray();
-  toast(unlock ? 'That version is now current, unlocked. Confirm locks it.' : 'That version is now current (later ones stay in History).', 5000);
+  toast(unlock ? 'That version is now current, not set. Set locks it.' : 'That version is now current (later ones stay in History).', 5000);
 }
 function backToNow() { const rel = S.version ? S.version.rel : S.song; S.version = null; openSong(rel, true, true); }
 document.addEventListener('click', (e) => {
@@ -199,11 +199,11 @@ function buildTrack() {
   const keybar = '';  // the song's question lives in the footer row (Andy 22:24: no empty strip, no jump)
   pvlvPark();
   $('#track').innerHTML = `${keybar}<div id="songbar">
-    <span class="sbside left"><span style="position:relative;display:inline-flex"><button class="settag off" id="lockbtn"></button><div id="chglist"></div></span><button class="tb" id="histbtn" title="History: every change to this song (open an earlier version)" aria-label="History">${ic('history')}</button><span class="nm" title="${esc(i.name)} · right-click: History">${esc(songTitle(i.name).replace(/ - /, ' – '))}</span><button class="tb" id="nextbtn" title="Confirm &amp; next: confirm this song (only this song) and open the next one (Enter)">Confirm ›</button><span id="trslot" class="grp"></span>
+    <span class="sbside left"><span style="position:relative;display:inline-flex"><button class="settag off" id="lockbtn"></button><div id="chglist"></div></span><button class="tb" id="histbtn" title="History: every change to this song (open an earlier version)" aria-label="History">${ic('history')}</button><span class="nm" title="${esc(i.name)} · right-click: History">${esc(songTitle(i.name).replace(/ - /, ' – '))}</span><button class="tb" id="nextbtn" title="Set &amp; next: set this song (only this song) and open the next one (Enter)">Set ›</button><span id="trslot" class="grp"></span>
     <span class="grp">
       ${i.key ? `<span style="position:relative;display:inline-flex">${keypop}<button class="tb q ${keyAsk && !S.keyShut ? 'on' : ''}" id="keybtn" title="${kc ? 'Key used in names and tags. Click to see the key check and change it' : 'Key from Mixed In Key (no key check yet)'}" ${kc ? '' : 'disabled'}>${esc(i.key)}${mk.key_by_andy ? ' ✓' : ''}</button></span>` : ''}
       <span id="tempotxt" class="mut"></span>
-      <span class="seg"><button class="tb q" id="tfprev" title="Previous tempo + feel option" aria-label="Previous option">${ic('left', 12)}</button><button class="tb q" id="tfbtn" title="Tempo + feel: how this song counts. Click for every option; ◀ ▶ step through the likely ones. A new pick is tried on (grid redraws in a moment); Confirm keeps it, Revert goes back">–</button><button class="tb q" id="tfnext" title="Next tempo + feel option" aria-label="Next option">${ic('right', 12)}</button><button class="tb q" id="tftap" title="Tap the beat (or T, 4+ taps): the closest tempo is tried on">Tap</button></span>
+      <span class="seg"><button class="tb q" id="tfprev" title="Previous tempo + feel option" aria-label="Previous option">${ic('left', 12)}</button><button class="tb q" id="tfbtn" title="Tempo + feel: how this song counts. Click for every option; ◀ ▶ step through the likely ones. A new pick is tried on (grid redraws in a moment); Set keeps it, Revert goes back">–</button><button class="tb q" id="tfnext" title="Next tempo + feel option" aria-label="Next option">${ic('right', 12)}</button><button class="tb q" id="tftap" title="Tap the beat (or T, 4+ taps): the closest tempo is tried on">Tap</button></span>
       <span class="sep"></span>
       <span id="spantxt" class="mut"></span>
     </span>
@@ -801,7 +801,7 @@ function onWaveMenu(e) {
   { const b = xToBeat(e.clientX), sr = S.selRange, rh = regionAtY(x, r.width, e.clientY - r.top, r.height), bl = barLen(); // ADR 0076 item 20: mark a region from a selection on any stem
     const mark = (id) => () => { let a0 = sr[0], a1 = sr[1]; if (id !== 'fill') { a0 = Math.round(a0 / bl) * bl; a1 = Math.max(a0 + bl, Math.round(a1 / bl) * bl); }
       const nid = id === 'fill' ? setRegion('fnew', a0, a1) : setRegion(id, a0, a1); S.sel = 'rg'; S.selRegion = nid; S.selRange = null; draw(); updateHdr();
-      toast(`Marked as (${fillTag(fillKind(a0))}). It's cut when you Confirm.` + ' Right-click its bar to add a note.', 5000); };
+      toast(`Marked as (${fillTag(fillKind(a0))}). It's cut when you Set.` + ' Right-click its bar to add a note.', 5000); };
     if (rh) return /* a right-click on a loop/fill bar always opens that bar's menu (walkthrough) */ notePanel(rh[0].id, 'Note on ' + rh[0].label, rh[0].id[0] === 'f' ? FILL_TAGS : LOOP_TAGS.concat(LOOP_WHY), e.clientX, e.clientY, [[`Remove ${rh[0].label}`, () => { setRegion(rh[0].id, null); S.selRegion = null; draw(); updateHdr(); }]]);
     if (sr && b >= sr[0] && b <= sr[1]) items.push(['Mark as Fill', mark('fill')], ['Loop Selection  ⌘L', loopSelection], null); }  // Andy 08:41
   if (k < 0 && S.warp && partsNow().length) items.push(...partMenuItems(xToBeat(e.clientX)));
@@ -1020,8 +1020,8 @@ function hdrStep() { const bar = $('#songbar'); if (!bar || !S.song) return;
         // UX audit Dec 15: Export takes the tempo from the song's warp, which Learn writes; before that the name had an "x"
         // where the BPM goes, which looked like a naming bug next to the list's BPM
         const noTempo = nm && /^x_|^[^_ ]+_x /.test(nm); if (noTempo) nm = nm.replace(/^x_/, 'BPM_').replace(/^([^_ ]+)_x /, '$1_BPM ');
-        $('#xname').textContent = nm ? '→ ' + nm + (noTempo ? ' (tempo after Learn)' : '') : 'Already has its final name'; $('#xname').classList.toggle('mut', !!noTempo);
-        $('#xname').title = nm ? (noTempo ? 'Export file name. BPM comes from the warp once set in Learn.' : 'The file name Export will write') : ''; } }).catch(() => {}); } } }
+        $('#xname').textContent = nm ? '→ ' + nm + (noTempo ? ' (tempo after Check)' : '') : 'Already has its final name'; $('#xname').classList.toggle('mut', !!noTempo);
+        $('#xname').title = nm ? (noTempo ? 'Export file name. BPM comes from the warp once the song is set.' : 'The file name Export will write') : ''; } }).catch(() => {}); } } }
 // Andy 02:26-02:41 Dec 15 (plan "warping, The One, Intro, Pickup and parts playing nice"): when the grid changes (a warp
 // marker moves, a half/double try-on) everything stored in beats MOVES WITH THE MUSIC (parts, part loops, loop1/loop2 and
 // the app's dashed guesses stay on the sound they start on), live while dragging; on release each moved start snaps to the

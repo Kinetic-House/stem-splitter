@@ -194,7 +194,7 @@ function counts() { const c = statusCounts(); return { n: c.n, fin: c.finished, 
 function statHtml() {
   const L = typeof learnCounts === 'function' ? learnCounts() : { done: 0 }, pc = (i) => { const [r, o] = typeof pSure === 'function' ? pSure(i) : [0, 0]; return o ? Math.round(100 * r / o) : null; }, col = (p) => (p == null ? '' : p >= 80 ? 'ok' : 'need');
   const s = pc(0), p = pc(2);
-  return `<span><b>${L.done}</b> set</span>${s != null ? `<span>Start <b class="${col(s)}">${s}%</b></span>` : ''}${p != null ? `<span>Parts <b class="${col(p)}">${p}%</b></span>` : ''}<button class="tb ${S.scores ? 'on' : ''}" data-sh="scores" title="What the app has learned: its scores over time, lessons and the songs you taught">Scores ${ic('right', 12)}</button>`;
+  return `<span><b>${L.done}</b> set</span>${s != null ? `<span>Start <b class="${col(s)}">${s}%</b></span>` : ''}${p != null ? `<span>Parts <b class="${col(p)}">${p}%</b></span>` : ''}<button class="tb ${S.scores ? 'on' : ''}" data-sh="scores" title="What Scan learned: its scores over time and the songs it learned from">Scores ${ic('right', 12)}</button>`;
 }
 function placeStat() { const el = S.tstatEl; if (!el) return; const host = $('#songbar'); if (host && el.parentElement !== host) host.append(el); }
 function counts() { const c = statusCounts(); return { n: c.n, fin: c.finished, scanned: c.scanned, wait: c.waiting, now: c.running, prob: c.problems, ex: c.exported }; }
@@ -223,7 +223,7 @@ function rpRender(force) {
   if (xp) { const n = batchGoing().length, busy = S.rkBusy, lab = busy ? 'Exporting…' : `Export ${n} rack${n === 1 ? '' : 's'}`; go.innerHTML = ICON.exp; go.dataset.sh = 'export'; go.disabled = !!(run || !n || busy);
     go.removeAttribute('aria-pressed'); go.title = `${lab}: writes each song's rack (.adg) into the export folder`; go.setAttribute('aria-label', lab); }
   else { go.innerHTML = ICON.bulb; go.dataset.sh = learn ? 'learnoff' : 'learn'; go.disabled = false; go.setAttribute('aria-pressed', String(learn));
-    go.title = learn ? 'Learning: click to stop (Esc)' : testRun() ? `Learn: start ${testRun().name} (its songs first, one question at a time)` : S.panel === 'tests' && S.tests ? 'Learn: make the next test run and start it' : 'Learn: the app asks about the songs it isn\'t sure of, one question at a time'; go.setAttribute('aria-label', learn ? 'Stop learning' : 'Learn'); }
+    go.title = learn ? 'Checking: click to stop (Esc)' : testRun() ? `Check: start ${testRun().name} (its songs first, one question at a time)` : S.panel === 'tests' && S.tests ? 'Check: make the next test run and start it' : 'Check: go through the songs Scan isn\'t sure of, one question at a time'; go.setAttribute('aria-label', learn ? 'Stop checking' : 'Check'); }
   const top = $('#rptop'), body = learn ? songScoreHtml() + (S.panel === 'tests' ? testsHtml() : '') : S.panel === 'home' ? homeHtml() : S.panel === 'tests' ? testsHtml() : exportHtml();
   if (!force && top.dataset.h === body) return; if (top.contains(document.activeElement) && document.activeElement.matches('input')) return;  // not while he types a setting
   top.dataset.h = body; top.innerHTML = body;
@@ -253,10 +253,10 @@ function homeHtml() {  // Andy v21: the folder tree with song counts and how man
   // problems, grouped by what's wrong, one fix per group (Andy 17:01)
   const g = { failed: [], damaged: [], nobeat: [] }; for (const d of S.lib || []) { const x = trayOf(d.rel), s = songState(x); if (g[s]) g[s].push(d.rel); }
   const run = S.job && S.job.running, N = g.failed.length + g.damaged.length + g.nobeat.length;
-  const grp = (k, title, btn) => !g[k].length ? '' : `<div class="pgrp"><div class="pgh"><b>${title} · ${g[k].length}</b>${btn}</div>${g[k].slice(0, 8).map((r) => `<div class="pgs" data-brel="${esc(r)}" title="Double-click: open in Learn">${esc(shortName(r))}</div>`).join('')}${g[k].length > 8 ? `<div class="pgs mut">+${g[k].length - 8} more</div>` : ''}</div>`;
+  const grp = (k, title, btn) => !g[k].length ? '' : `<div class="pgrp"><div class="pgh"><b>${title} · ${g[k].length}</b>${btn}</div>${g[k].slice(0, 8).map((r) => `<div class="pgs" data-brel="${esc(r)}" title="Double-click: open in Check">${esc(shortName(r))}</div>`).join('')}${g[k].length > 8 ? `<div class="pgs mut">+${g[k].length - 8} more</div>` : ''}</div>`;
   const probs = `<div class="rpsub"><button class="tlink" data-sh="probs">‹ Folders</button><span style="flex:1"></span><button class="tlink" data-sh="log" title="What the last scan or export did, line by line">Scan log</button></div>${N ? grp('failed', 'Scan crashed', `<button class="tb" data-sh="retry" ${run ? 'disabled' : ''} title="Scan these songs again">Scan again</button>`)
     + grp('damaged', 'Damaged file', `<span><button class="tb" data-sh="reveal" title="Show the first one in Finder">Show in Finder</button> <button class="tb" data-sh="damaged" title="Damaged files to replace">List</button></span>`)
-    + grp('nobeat', 'No steady beat', `<button class="tb" data-sh="nobeat" title="Open the first one in Learn to check it">Check in Learn</button>`) : '<div class="hnote">No problems here.</div>'}`;
+    + grp('nobeat', 'No steady beat', `<button class="tb" data-sh="nobeat" title="Open the first one in Check">Check it</button>`) : '<div class="hnote">No problems here.</div>'}`;
   return `<div class="rpbody">${S.showProb ? probs : row(home, homeName, 0)}</div>`;
 }
 
@@ -397,7 +397,7 @@ addEventListener('keydown', (e) => { if (e.key !== 'Escape' || !S.scores || e.me
 document.addEventListener('contextmenu', async (e) => { const row = e.target.closest && e.target.closest('#rptop .rptr[data-open]'); if (!row) return; e.preventDefault(); e.stopPropagation();
   const rel = row.dataset.open, run = S.job && S.job.running, nP = probCount();
   // Andy 08:15: the footer under the folder tree is gone; its buttons live here (Scan N new, Pause scan, problems, Change folder)
-  const tail = [null, ['Rescan drive', () => rescanDrive()], ['Change folder…', () => shAct('pick')], [`Problems and scan log${nP ? ` (${nP})` : ''}`, () => { S.showProb = true; shellRender(true); }]];
+  const tail = [null, ['Refresh folders', () => rescanDrive()], ['Change folder…', () => shAct('pick')], [`Problems and scan log${nP ? ` (${nP})` : ''}`, () => { S.showProb = true; shellRender(true); }]];
   if (!rel) return showCtx((run ? [['Pause scan', () => shAct('pause')]] : []).concat(tail.slice(1)), e);
   const name = row.querySelector('.nm') ? row.querySelector('.nm').textContent : rel; let plan = null;
   try { plan = await api('/api/rescan/plan', { prefix: rel }); } catch (x) { return toast(x.message, 4000); }
@@ -418,7 +418,7 @@ async function rescanUndo(stamp) { if (!confirm('Put every song of the last resc
   try { const r = await api('/api/rescan/undo', { stamp }); toast(`Put back ${r.n} song${r.n === 1 ? '' : 's'}.`, 4000); listChanged(); refreshTray(); if (S.song) openSong(S.song, true); } catch (x) { toast(x.message, 5000); } }
 async function rescanSongs(rels) { if (S.job && S.job.running) return toast('Pause the scan first.', 2500); rels = rels.filter((r) => { const x = trayOf(r); return !x || !['running', 'queued'].includes(x.st); }); if (!rels.length) return;
   const set = rels.filter((r) => ((S.lib || []).find((d) => d.rel === r) || {}).locked).length, one = rels.length === 1 ? shortName(rels[0]) : `${rels.length} songs`;
-  if (!confirm(`Rescan ${one} from scratch?\n\nGrid, warp and markers are done again. Stems are reused (no splitting).${set ? `\n\n${set === rels.length && set === 1 ? 'This song is set' : `${set} of them are set`}: your markers on ${set === 1 ? 'it' : 'them'} are done again too (your answers stay saved for learning).` : ''}\n\nEverything is backed up: right-click the folder > Undo last rescan.`)) return;
+  if (!confirm(`Rescan ${one} from scratch?\n\nGrid, warp and markers are done again. Stems are reused (no splitting).${set ? `\n\n${set === rels.length && set === 1 ? 'This song is set' : `${set} of them are set`}: your markers on ${set === 1 ? 'it' : 'them'} are done again too (your answers stay saved, so Scan keeps learning from them).` : ''}\n\nEverything is backed up: right-click the folder > Undo last rescan.`)) return;
   if (railsOn && typeof railsOn === 'function' && railsOn() && rels.includes(S.song)) railsLeave();
   const dirs = rels.map((r) => r.split('/').slice(0, -1)); let cd = dirs[0] || []; dirs.forEach((d) => { let i = 0; while (i < cd.length && cd[i] === d[i]) i++; cd = cd.slice(0, i); });
   S.rescanFolder = cd.join('/');  // the songs' own folder: Start only runs inside one folder, without switching the library
