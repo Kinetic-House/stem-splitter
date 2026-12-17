@@ -79,50 +79,5 @@ function testsInit() {
   testsLoad(true);
   // live: the done count and score follow every song he sets
   setInterval(() => { if (S.panel === 'tests' || S.tab === 'learn') testsLoad(); }, 5000);
-  onAfter('buildTrack', 'tests', 50, () => wvRender(true));  // a new song: its results, and the switch's lit icon
-  // his part edits show at once on Results: the Parts row and the pads (checked on draw, only when the parts changed)
-  onAfter('draw', 'tests', 50, () => { if (!document.body.classList.contains('wvres')) return; const k = JSON.stringify(partsNow());
-    if (k !== S.wvPartsKey) { S.wvPartsKey = k; scoreTop(); } });
-  onAfter('saveSong', 'tests', 45, () => { if (wvShown()) setTimeout(scoreTop, 300); });  // the other rows follow a save
   onAfter('saveSong', 'tests', 40, () => setTimeout(() => testsLoad(true), 400));
 }
-
-// ---------- the picked song's scan results, where the waveform is (Andy 16:52-16:59 Dec 17, thread "Show song scan results in the waveform area") ----------
-// - Only on the Tests tab, with a song picked and not while checking (Check always shows the waveform).
-// - A two-icon switch at the right end of the pads' header (Andy 17:19 Dec 17; was the waveform header's left end): Waveform | Results.
-//   The pick is remembered; Tests opens on Results the first time.
-// - Results fill the whole bottom right under the header (Andy 17:15 Dec 17, replaces "parts bar stays on top"): one row per Check step, what Scan guessed and
-//   whether he kept it (green), fixed it (orange) or hasn't checked it yet (grey). Data: /api/song/score (lanes.song_score).
-S.wview = localStorage.getItem('stemapp.wview') === 'wave' ? 'wave' : 'res';
-const wvShown = () => S.panel === 'tests' && S.tab !== 'learn' && !S.scores && !!S.song;
-function wvSwitchHtml() {
-  return `<span id="wvsw" role="tablist" aria-label="Waveform or scan results">${[['wave', 'wave', 'Waveform'], ['res', 'list', "Results: Scan's guesses against your answers"]].map(([k, i, t]) =>
-    `<button class="tb ${k === S.wview ? 'on' : ''}" data-wv="${k}" role="tab" aria-selected="${k === S.wview}" title="${t}" aria-label="${t.split(':')[0]}">${ic(i, 16)}</button>`).join('')}</span>`; }
-const WV_STEP = { Start: 'Bar 1' };
-function wvHtml(r) {
-  const rel = S.song; if (!r) return `<div class="wvh"><b>Scan's guesses vs your answers</b></div><div class="wvnote">Loading…</div>`;
-  let h = `<div class="wvh"><b>Scan's guesses vs your answers</b><span>${r.set ? 'Set' : 'Not set yet'}</span></div>`;
-  const order = typeof TORDER !== 'undefined' ? TORDER : [0, 2, 1, 4, 5];
-  order.forEach((i) => { let st = r.steps.find((x) => x.step === i); if (!st) return;     const ok = st.boxes.filter((b) => b.s === 'ok').length, fx = st.boxes.filter((b) => b.s === 'fix').length;
-    const sum = st.none ? '<span class="td">no stem</span>' : ok + fx ? `<span class="${fx ? 'fx' : 'ok'}">${ok} of ${ok + fx} right</span>` : '<span class="td">to check</span>';
-    const chips = st.none ? '' : st.boxes.map((b) => `<i class="${b.s}">${esc(b.tip.replace(/ \(to check\)$/, '').replace(/: Scan right$/, ''))}</i>`).join('');
-    h += `<div class="wvr"><span class="n">${esc(WV_STEP[st.name] || st.name)}</span><span class="v">${sum}</span><span class="c">${chips}</span></div>`; });
-  return h + '<div class="wvk"><span><i class="ok"></i>Scan was right</span><span><i class="fix"></i>you fixed it</span><span><i class="todo"></i>to check</span></div>';
-}
-// Andy 17:28 Dec 17: "whatever I update myself that would go on a pad updates the scan": the Parts row and the pads
-// follow his part edits as he makes them (before Set). The server judges them (partscore.py, the one rule): scoreTop
-// sends the parts as they are now.
-const wvMine = () => { const m = (S.info && S.info.mark) || {}; return !!m.parts_by_andy || partsNow().some((p) => p.by === 'andy'); };
-function wvRender(force) {
-  document.body.classList.toggle('wvsw', S.panel === 'tests' && S.tab !== 'learn' && !S.scores);
-  for (const b of document.querySelectorAll('#wvsw [data-wv]')) { const on = b.dataset.wv === S.wview; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
-  const on = wvShown() && S.wview === 'res', tb = $('#tbody'); if (document.body.classList.contains('wvres') !== on) { document.body.classList.toggle('wvres', on); if (typeof rkRender === 'function') rkRender(); }  // pads mark Scan's guesses on Results
-  let el = $('#resview'); if (!on || !tb) { if (el) el.hidden = true; return; }
-  if (!el || el.parentElement !== tb) { el = document.createElement('div'); el.id = 'resview'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', 'Scan results'); tb.append(el); }
-  el.hidden = false;
-  const r = S.songScore && S.songScore.rel === S.song ? S.songScore : null; if (!r && !S.scoreT) scoreTop();
-  const h = wvHtml(r); if (force || el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; }
-}
-document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('#wvsw [data-wv]'); if (!b) return; e.stopPropagation();
-  S.wview = b.dataset.wv; localStorage.setItem('stemapp.wview', S.wview); wvRender(true); if (S.wview === 'wave' && typeof draw === 'function') draw(); }, true);
-addEventListener('resize', () => wvRender());
