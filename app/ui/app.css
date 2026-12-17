@@ -1073,3 +1073,7 @@ body.rkdrag .rkpad.miss,body.rkdrag .rkpad.off{border:1px dashed var(--line-gues
 :root{--panel-gap:1px}
 #frame{padding:0}
 #topbar,#lib,#track,#rphd,#rptop,#rphd+#rptop,#rpbot{border-radius:0}
+
+/* Andy 22:34 Dec 17: two blocks that touch share ONE edge line, as thin as the rest of the outline: each block reaches 1px
+   past its end, so its right edge sits under the next block's left edge (Full's parts, stem blocks, Scan's guesses) */
+#wavewrap>#partsband .pt>b{right:-1px!important}
