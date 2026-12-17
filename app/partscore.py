@@ -16,6 +16,8 @@ Pure: no audio, no notebook. for_song() is the one helper that reads a song's no
 """
 from __future__ import annotations
 
+import starts
+
 # Local Mac time Outro came back (PR 210). Parts he set before it may end on a Chorus that is really an Outro.
 OUTRO_BACK = "2026-12-17 12:00:00"
 NEAR = 0.25   # beats: "on the same beat"
@@ -24,18 +26,8 @@ OLD_END_NAMES = ("Chorus", "Instrumental")
 
 
 def dedupe_parts(parts) -> list:
-    """Parts in beat order, one per beat: where two share a beat (a blank left on a named part's start, Dec 15),
-    a named one wins over a blank, then his over the app's, then the later one."""
-    out = []
-    for p in sorted([p for p in (parts or []) if p.get("b") is not None], key=lambda p: float(p["b"])):
-        if out and abs(float(out[-1]["b"]) - float(p["b"])) < 0.01:
-            q = out[-1]
-            rank = lambda r: (bool(r.get("name")), r.get("by") == "andy")  # noqa: E731
-            if rank(p) >= rank(q):
-                out[-1] = p
-            continue
-        out.append(p)
-    return out
+    """Parts in beat order, one per beat (named wins, then his, then the later one): the one rule in starts.py."""
+    return starts.tidy(parts, "name")
 
 
 def parts_marked(parts) -> tuple:
