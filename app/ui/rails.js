@@ -127,7 +127,7 @@ function rlText(q) { const m = S.info ? M() : {};  // [question, fix line, chips
   if (q.k === 'key') { const o = ((m.key_check || {}).options || []), cur = RL.keyPick != null ? RL.keyPick : S.info.key;
     return [`Key: ${o.map((x) => esc(x.key)).join(' or ')}?`, 'A key plays its chord over the loop', o.map((x, j) => rlChip(String(j + 1), esc(x.key), x.key === cur))]; }
   if (q.k === 'play') return ['Tap each part', rlSkipOn() ? '→ skips ahead' : '',
-    [...PART_NAMES.slice(1).map((n, j) => rlChip(String(j + 2), n === 'Instrumental' ? 'Instr' : n)), ...(RL.introInParts ? [rlChip('`', 'Intro')] : []), rlChip('f', 'Fill'), rlChip('d', 'Drift')]];
+    [...PART_TYPES.slice(1).map((t) => rlChip(t.key, t.short)), ...(RL.introInParts ? [rlChip('`', 'Intro')] : []), rlChip('f', 'Fill'), rlChip('d', 'Drift')]];
   if (q.kind === 'part') { const ps = partsNow(), j = ps.findIndex((p) => Math.abs(p.b - q.b) < 0.6), lab = j >= 0 ? partLabels(ps)[j] || 'Blank' : 'Part'; return [`${esc(lab)} here?`, 'Not right: drag its edge, or a number renames it', []]; }
   if (q.kind === 'fill') return ['Fill right?', 'Not right: drag its edges, highlight + F to re-set it, or Delete', []];
   if (q.kind === 'drift') return ['Grid on the drums?', 'Not right: drag the warp flag onto the hit (dashed = old grid)', []];
@@ -443,14 +443,14 @@ addEventListener('keydown', (e) => {
   if (q.k === 'intro' && k === '`') { stop2(); return rlIntroTap(); }
   if (q.k === 'one' && k === '`') { stop2(); return toast('The Intro is a part now: tap ` while the parts play.', 2500); }  // Andy 07:36 Dec 16
   if (q.k === 'play' && RL.play) {
-    if (/^[2-9]$/.test(k) && !e.shiftKey) { stop2(); return rlTapPart(PART_NAMES[+k - 1]); }
+    if (/^[2-9]$/.test(k) && !e.shiftKey) { stop2(); return rlTapPart(partForKey(k)); }
     if (k === '`') { stop2(); return rlTapPart('Intro'); }
     if (k === '1') { stop2(); return toast('Bar 1 is set in Start (Shift+Enter goes back).', 1800); }
     if ((k === 'f' || k === 'F') && !e.shiftKey) { stop2(); return rlTapFill(); }
     if ((k === 'd' || k === 'D') && !e.shiftKey) { stop2(); return rlDrift(); }
     if (k === 'ArrowRight' && !e.shiftKey && rlSkipOn()) { stop2(); return rlSkipAhead(); }
     return; }
-  if (RL.review && q.kind === 'part' && (/^[2-9]$/.test(k) || k === '`') && !e.shiftKey) { stop2(); return rlRename(k === '`' ? 'Intro' : PART_NAMES[+k - 1]); }
+  if (RL.review && q.kind === 'part' && (/^[2-9]$/.test(k) || k === '`') && !e.shiftKey) { stop2(); return rlRename(partForKey(k)); }
 }, true);
 function rlIntroTap() { if (isLocked()) return toast(VER_MSG, 3000); const at = S.playing && S.playBeat != null ? S.playBeat : S.cursor; if (at == null) return;
   const b = rlLean(at); if (b >= -0.01) { const ps = partsNow().filter((p) => p.name !== 'Intro' || Math.abs(p.b) < 0.01), k = ps.findIndex((p) => Math.abs(p.b) < 0.01); partUndo();  // Andy 10:18: the Intro can start on the Groove

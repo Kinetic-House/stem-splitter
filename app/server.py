@@ -62,7 +62,9 @@ class H(BaseHTTPRequestHandler):
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
         try:
             if u.path in ("/", "/index.html"):
-                b = (HERE / "index.html").read_bytes()
+                import parttypes
+                b = (HERE / "index.html").read_bytes().replace(b'<script src="ui/icons.js">',  # the part-type table, before any screen reads it
+                    b"<script>const PART_TYPES = " + json.dumps(parttypes.for_page()).encode() + b';</script>\n<script src="ui/icons.js">', 1)
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Cache-Control", "no-store")
