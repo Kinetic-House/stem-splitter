@@ -203,7 +203,7 @@ function buildTrack() {
     <span class="grp">
       ${i.key ? `<span style="position:relative;display:inline-flex">${keypop}<button class="tb q ${keyAsk && !S.keyShut ? 'on' : ''}" id="keybtn" title="${kc ? 'Key used in names and tags. Click to see the key check and change it' : 'Key from Mixed In Key (no key check yet)'}" ${kc ? '' : 'disabled'}>${esc(i.key)}${mk.key_by_andy ? ' ✓' : ''}</button></span>` : ''}
       <span id="tempotxt" class="mut"></span>
-      <span class="seg"><button class="tb q" id="tfprev" title="Previous tempo + feel option" aria-label="Previous option">${ic('left', 12)}</button><button class="tb q" id="tfbtn" title="Tempo + feel: how this song counts. Click for every option; ◀ ▶ step through the likely ones. A new pick is tried on (grid redraws in a moment); Set keeps it, Revert goes back">–</button><button class="tb q" id="tfnext" title="Next tempo + feel option" aria-label="Next option">${ic('right', 12)}</button><button class="tb q" id="tftap" title="Tap the beat (or T, 4+ taps): the closest tempo is tried on">Tap</button></span>
+      <span class="seg"><button class="tb q" id="tfprev" title="Previous tempo + feel option" aria-label="Previous option">${ic('left', 12)}</button><button class="tb q" id="tfbtn" title="Tempo: click for half, as is or double. A new pick is tried on (grid redraws in a moment); Set keeps it, Revert goes back">–</button><button class="tb q" id="feelbox" title="Feel: Straight, Shuffle or Triplet, and Live tempo. A new pick is tried on; Set keeps it, Revert goes back">–</button><button class="tb q" id="tfnext" title="Next tempo + feel option" aria-label="Next option">${ic('right', 12)}</button><button class="tb q" id="tftap" title="Tap the beat (or T, 4+ taps): the closest tempo is tried on">Tap</button></span>
       <span class="sep"></span>
       <span id="spantxt" class="mut"></span>
     </span>
@@ -400,7 +400,8 @@ async function onSongbar(e) {
   if (b.id === 'keyshut') { S.keyOpen = false; S.keyShut = true; buildTrack(); draw(); return; }
   if (b.id === 'zfit') { if (S.zoomDragged) { S.zoomDragged = false; return; } S.zoomStack = (S.zoomStack || []).concat([[S.p0, S.span]]);
     if (S.selRange) zoomTo(S.selRange[0], S.selRange[1] - S.selRange[0]); else zoomTo(-1e9, 1e9); }
-  if (b.id === 'tfbtn') return tfMenu(b);
+  if (b.id === 'tfbtn') return tfMenuTempo(b);
+  if (b.id === 'feelbox') return tfMenuFeel(b);
   if (b.id === 'tfprev') return tfStep(-1);
   if (b.id === 'tfnext') return tfStep(1);
   if (b.id === 'tftap') return tfTap();
@@ -974,7 +975,9 @@ function updateHdr() {
   const has = S.selRange && S.sel === 'cursor';
   sb.textContent = has ? '' : sel;
   $('#tempotxt').textContent = tempoNow().toFixed(2) + ' BPM' + (S.edit.half ? ' → ½ on save' : S.edit.half === false ? ' → ×1 on save' : '');
-  { const t = $('#tfbtn'); if (t) { const o = tfCur(); t.textContent = tfLabel(o) + (S.tf ? ' ?' : ''); t.classList.toggle('on', !!S.tf); } }
+  { const t = $('#tfbtn'), f = $('#feelbox'), o = tfCur(), b0 = tfBase();  // Andy 05:11 Dec 17: tempo and feel are two Live-style boxes
+    if (t) { t.textContent = tfBpm(o).toFixed(2); t.classList.toggle('on', !!S.tf && o.mult !== b0.mult); }
+    if (f) { f.textContent = (FEELS[o.feel] || o.feel) + (o.live ? ' · Live' : ''); f.classList.toggle('on', !!S.tf && (o.feel !== b0.feel || !!o.live !== b0.live)); } }
   // one readout (Andy 2026-12-11): the selection's length in beats when there is one, else how much is in view
   const st = $('#spantxt');
   if (has) {
@@ -1022,7 +1025,7 @@ function hdrStep() { const bar = $('#songbar'); if (!bar || !S.song) return;
   bar.dataset.step = st;
   const q = S.q && S.q.rel === S.song && !S.q.answered ? S.q.topic : null;
   const tq = ['tempo', 'meter', 'restart', 'count'].includes(q), kq = q === 'key';
-  const tf = $('#tfbtn'); if (tf) { tf.classList.toggle('ask', tq); if (tq && !/\?$/.test(tf.textContent)) tf.textContent += ' ?'; tf.title = tq ? 'The app is asking: ' + (S.q.q || 'which tempo / feel?') + ' Click for the choices; ◀ ▶ try them on.' : tf.title; }
+  ['#tfbtn', '#feelbox'].forEach((q) => { const tf = $(q); if (!tf) return; tf.classList.toggle('ask', tq); if (tq) tf.title = 'The app is asking: ' + (S.q.q || 'which tempo / feel?') + ' Click for the choices.'; });
   const kb = $('#keybtn'); if (kb) { kb.classList.toggle('ask', kq); if (kq && !/\?$/.test(kb.textContent)) kb.textContent += ' ?'; }
   const xn = $('#xname'); if (xn) { if (st !== 'export') { xn.textContent = ''; S.xnFor = null; } else if (S.xnFor !== S.song) { S.xnFor = S.song; const rel = S.song; xn.textContent = ''; if (typeof xpAnswers !== 'function') return;
     api('/api/export/preview', { rels: [rel], answers: (() => { try { return xpAnswers(); } catch (y) { return {}; } })() }).then((r) => { const e = (r.examples || []).find((x) => /\(ful\)|\.(flac|wav)$/i.test(x.to)) || (r.examples || [])[0]; if (S.song === rel && $('#xname')) { let nm = e ? String(e.to).split('/').pop().replace(/\.(flac|wav)$/i, '').replace(/ \((ful|drm|ton|vox|fill)\)$/, '') : null;

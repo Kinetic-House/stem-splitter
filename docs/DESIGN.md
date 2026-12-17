@@ -319,3 +319,14 @@ Andy also looked at light panels with black words (like Live's Mid Light theme) 
 
 ![waveform like Live](design-img/live-waveform.png)
 - **Part colours from Live's clip palette (Andy 04:16, "use the most cohesive yet contrasting"):** all from the palette's bright top row, so they share one brightness, with the hues spread round the wheel and kept off the stem colours and the needs-you orange. Intro `#c49b40` ochre, Verse `#8dfce8` aqua, Pre `#96a6f9` periwinkle, Chorus `#d45d9e` rose, Post `#cbf94f` lime, Bridge `#79fbaf` mint, Instrumental `#ca72de` orchid, Break `#a9a9a9` grey (from the palette's grey column). These replace the part table in section 1. They all read with black words. The Song rack still shows Intro and Break in its own greys (`RK_COL` in rack.js).
+
+## 14. Song strip like Live's clip title (2026-12-17)
+
+Andy asked for the strip above the waveform to be more minimal, combining Live's clip title (name on the left) with Live's top toolbar for the controls (thread "Make the waveform header minimal like Live").
+
+- **One thin strip, 28px**, panel grey, like Live's clip title bar. Song name on the left (not the file name), nothing in grey after it.
+- **Controls in the middle**, like the Sample and Envelopes tabs in Live's clip title: sound and click, play and stop, then key, tempo and feel.
+- **Live toolbar cells:** each group is dark cells (`--tool-cell`, hover `--tool-cell-hover`) 1px apart, rounded only on the group's outer corners, no outlines. Play turns Live's green (`--play-on` #00cc82) while playing.
+- **Tempo and feel are two boxes** (Andy picked these over the one tempo + feel grid). Tempo shows two decimals like Live (100.00) and opens a short plain list: half, as is, double. Feel opens Straight, Shuffle, Triplet and Live tempo. Lists are Live's plain dark menu, with the current pick in `--picked` blue-grey. A pick is still tried on first: Set keeps it, Revert goes back.
+
+![song strip](design-img/song-strip-live.png)
