@@ -104,6 +104,13 @@ def commit(rel: str, stem: str) -> dict:
         else:
             cur[k] = v
     upd[FIX_KEY[stem]] = cur or None
+    if "cuts" in x:
+        lc = dict(m.get("lane_cuts") or {})
+        if x["cuts"] is None:
+            lc.pop(stem, None)
+        else:
+            lc[stem] = x["cuts"]
+        upd["lane_cuts"] = lc or None
     ok = dict(m.get("lane_ok") or {})
     if x.get("ok"):
         ok[stem] = sorted(set(ok.get(stem) or []) | set(x["ok"]), key=float)
@@ -113,9 +120,113 @@ def commit(rel: str, stem: str) -> dict:
     return lane(rel, stem)
 
 
+# ---------- his own starts per stem (Andy 07:19-07:23 UTC Dec 17) ----------
+# Each stem's bar works like Full's parts bar: he drags, adds, removes and renames its blocks anywhere. Once he has
+# changed a stem's starts, the whole list is kept in marks "lane_cuts"[stem] (in Check: "lane_draft"[stem]["cuts"]
+# until the step is saved): [{"b": start beat, "n": name ("" = nothing there), "l": drum letter, "by": "andy"|"app"}].
+# A block runs to the next start; the last entry is a blank that marks where the last block ends. Moving a song
+# part never moves these (Andy 07:21). With no list, the stem shows Scan's blocks plus his renames as before.
+def cuts_of(m: dict, stem: str, drafts: bool = True):
+    if drafts:
+        d = ((m.get("lane_draft") or {}).get(stem) or {})
+        if "cuts" in d:
+            return d["cuts"]
+    return (m.get("lane_cuts") or {}).get(stem)
+
+
+def _clean_cuts(stem: str, cuts) -> list | None:
+    if cuts is None:
+        return None
+    out = []
+    for c in sorted(cuts, key=lambda c: float(c["b"])):
+        b = round(float(c["b"]), 4)
+        n = str(c.get("n") or "").strip()
+        if stem == "drm" and n and n not in GROOVES:
+            raise ValueError(f"unknown groove: {n}")
+        if stem == "vox" and n and n not in VOCALS:
+            raise ValueError(f"not a voice: {n}")
+        if stem == "ton" and n:
+            import chords as CH
+            if not CH.parse(n):
+                raise ValueError(f"not a chord: {n}")
+            n = CH.pretty(n)
+        y = {"b": b, "n": n, "by": "andy" if c.get("by") == "andy" else "app"}
+        if stem == "drm" and n:
+            y["l"] = str(c.get("l") or "A")[:1].upper()
+        if out and abs(out[-1]["b"] - b) < 1e-3:
+            out[-1] = y
+        else:
+            out.append(y)
+    while len(out) > 1 and not out[-1]["n"] and not out[-2]["n"]:
+        out.pop()  # two blanks at the end: the first one is the end
+    return out
+
+
+def set_cuts(rel: str, stem: str, cuts, draft: bool = False) -> dict:
+    """His whole list of starts for a stem (None = back to Scan's blocks)."""
+    if stem not in FIX_KEY:
+        raise ValueError(f"no bar for {stem}")
+    cl = _clean_cuts(stem, cuts)
+    s = E.rel_to_path(rel)
+    m = E.mark_of(s)
+    if draft:
+        d = dict(m.get("lane_draft") or {})
+        x = dict(d.get(stem) or {})
+        x["cuts"] = cl
+        d[stem] = x
+        E.save_mark(s, lane_draft=d)
+    else:
+        lc = dict(m.get("lane_cuts") or {})
+        if cl is None:
+            lc.pop(stem, None)
+        else:
+            lc[stem] = cl
+        E.save_mark(s, lane_cuts=lc or None)
+    return lane(rel, stem)
+
+
+def _apply_cuts(stem: str, app_blocks: list, cuts: list) -> list:
+    """His starts as blocks, each knowing what Scan said where it starts (for the score)."""
+    def under(b):
+        return next((x for x in app_blocks if x["b0"] - 1e-6 <= b < x["b1"] - 1e-6), None)
+    end = max([x["b1"] for x in app_blocks] or [0])
+    out = []
+    for i, c in enumerate(cuts):
+        if not c.get("n"):
+            continue
+        b0 = float(c["b"])
+        b1 = float(cuts[i + 1]["b"]) if i + 1 < len(cuts) else max(end, b0 + 4)
+        if b1 <= b0:
+            continue
+        u = under(b0) or {}
+        y = {"b0": b0, "b1": b1, "by": c.get("by") or "andy"}
+        if stem == "drm":
+            y.update(name=c["n"], letter=c.get("l") or "A", label=f"{c['n']} {c.get('l') or 'A'}",
+                     app=u.get("app") or (f"{u['name']} {u['letter']}" if u.get("name") else ""), app_name=u.get("app_name") or u.get("name"))
+        elif stem == "vox":
+            y.update(label=c["n"], app=u.get("app") or u.get("label") or "")
+        else:
+            g = list(u.get("guesses") or [])
+            if c["n"] not in g:
+                g.insert(0, c["n"])
+            y.update(chord=c["n"], app=u.get("app") or u.get("chord") or "", guesses=g[:7])
+        out.append(y)
+    return out
+
+
 def lane(rel: str, stem: str) -> dict:
-    out = chord_lane(rel) if stem == "ton" else drum_lane(rel) if stem == "drm" else vocal_lane(rel)
     m = E.mark_of(E.rel_to_path(rel))
+    cuts = cuts_of(m, stem)
+    try:
+        out = chord_lane(rel) if stem == "ton" else drum_lane(rel) if stem == "drm" else vocal_lane(rel)
+    except Exception as e:  # noqa: BLE001  can't hear the stem: his own blocks still show
+        if cuts is None:
+            raise
+        E._log(f"lane {stem}: {rel}: Scan's blocks not read ({type(e).__name__}: {e})")
+        out = {"blocks": [], "names": GROOVES if stem == "drm" else VOCALS if stem == "vox" else []}
+    if cuts is not None:
+        out["blocks"] = _apply_cuts(stem, out.get("blocks") or [], cuts)
+        out["cuts"] = cuts
     out["ok"] = sorted(ok_sections(m, stem), key=float)
     out["sections"] = [{"b0": b0, "b1": b1, "name": nm} for b0, b1, _, _, nm in _parts(rel)]
     out["draft"] = bool(((m.get("lane_draft") or {}).get(stem) or {}))

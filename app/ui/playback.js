@@ -4,7 +4,8 @@ let src = null, rafId = 0, mixSrcs = [];
 function selBeat() {
   if (S.sel.startsWith('w')) return S.warp[+S.sel.slice(1)][0];
   if (S.sel === 'cursor' || S.sel === 'ruler') return S.cursor;
-  if (S.sel === 'part' && S.selPart != null) { const p = partsNow()[S.selPart]; if (p) return p.b; }  // Andy 01:29: a picked part plays from its own start
+  if (S.sel === 'part' && S.selPart != null) { const p = partsNow()[S.selPart]; if (p) return p.b; }
+  if (S.sel === 'sb') { const q = typeof sbSpan === 'function' && sbSpan(); if (q) return q.a; }  // a picked stem block plays from its start  // Andy 01:29: a picked part plays from its own start
   const m = markerList().concat(clipMarks()).find((x) => x.id === S.sel); return m ? m.at : 0;
 }
 // Andy 2026-12-15 17:34: one volume button (top right) sets the song's level too, not just the list preview's
