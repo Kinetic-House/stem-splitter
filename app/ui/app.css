@@ -929,3 +929,7 @@ svg.ic{flex:none;display:inline-block;vertical-align:-2px}
 #wavewrap>#partsband .pt.picked{box-shadow:none}
 #wavewrap>#partsband .pt:not(.guess) b{box-shadow:inset 0 0 0 1px var(--picked-ink)}
 #wavewrap>#partsband .pt.picked:not(.guess) b{box-shadow:inset 0 0 0 2px var(--picked-box)}
+/* Andy 2026-12-17 04:20: Scan's fill guesses live on the parts bar, and only while the drum stem is open; his own fills stay at the bottom of the wave */
+#wavewrap>#fillband:not(.onbar) .pt.guess{display:none}
+#wavewrap>#fillband.onbar .pt.guess{top:4px!important;height:16px!important;background:var(--grey-850)!important;border-left:1px solid var(--guess-edge);border-right:1px solid var(--guess-edge);z-index:3}
+#wavewrap>#fillband.onbar .pt.guess b.fl{position:absolute;right:-1px;top:0;color:var(--guess-text);background:var(--grey-850);border-right:1px solid var(--guess-edge);font:400 10px/16px var(--font);white-space:nowrap}/* the name runs left from the fill's end, so it never covers the next drum part's name */
