@@ -218,3 +218,38 @@ def test_letters_and_voice_kinds():
     assert lanes.voice_kind(np.array([150.0, 180, 200]), 0.1) == "Male"
     assert lanes.voice_kind(np.array([330.0, 400, 440]), 0.1) == "Female"
     assert lanes.voice_kind(np.array([200.0]), 0.6) == "Group"
+
+
+# ---- Chordonomicon chart hint (Andy 00:13 UTC Dec 17) ------------------------------------------------------------
+CHART = "<intro_1> Amin <verse_1> Amin F C G <chorus_1> F G Amin <outro_1> Amin"
+
+
+def test_chart_triads_and_key():
+    assert CH.chart_triads("<verse_1> Fs7 Bbmin C/E Cmaj7")[:3] == [(6, "maj"), (10, "min"), (0, "maj")]
+    assert CH.chart_key(CHART) == "Am"
+    assert CH.chart_key(CHART, 2) == "Bm"  # written for a capo: shifted to what's heard
+
+
+def test_chart_fit_finds_the_capo_shift():
+    ch, _ = frames([("Bm", 4), ("G", 4), ("D", 4), ("A", 4)])
+    k, o = CH.chart_fit(CHART, ch)
+    assert k == 2 and o > 0.8
+
+
+def test_chart_bonus_favours_chart_chords_and_skips_a_poor_fit():
+    ch, _ = frames([("Am", 4), ("F", 4), ("C", 4), ("G", 4)])
+    b, info = CH.chart_bonus(CHART, ch)
+    labs = CH.labels()
+    assert info["used"] and b[labs.index("Am")] == 1 + CH.CHART_W and b[labs.index("Am7")] == 1 + CH.CHART_W
+    assert b[labs.index("Bb")] == 1.0 and b[-1] == 1.0
+    b2, info2 = CH.chart_bonus(CHART, frames([("E", 4), ("B7", 4)])[0])
+    assert b2 is None and not info2["used"]
+
+
+def test_chart_key_is_only_a_note():
+    v = vote("C")
+    v["chart"] = "Am"
+    d = keys.with_chords(keys.decide("C", KS), "C", KS, v=v)
+    assert d["key"] == "C" and "chart says Am" in d["why"]
+    d2 = keys.with_chords(keys.decide("C", KS), "C", KS, v={"key": None, "chart": "Am", "clear": False, "votes": {}, "n": 0})
+    assert d2["key"] == "C" and "chart says Am" in d2["why"]

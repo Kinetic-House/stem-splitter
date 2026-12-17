@@ -117,6 +117,92 @@ def read(path) -> tuple[list, np.ndarray]:
     return decode(b, tr), t
 
 
+
+# ---- Chordonomicon chart as a second opinion (Andy 00:13 UTC Dec 17, thread "Match my songs to Chordonomicon via
+# Spotify") ------------------------------------------------------------------------------------------------------
+# Chordonomicon is fan-made guitar charts (Ultimate Guitar) with section names and no timings. A song only gets one
+# when its Spotify preview lined up with Andy's file (same recording). The chart is a HINT, never an answer: chords on
+# the chart are made twice as likely for the reader, after shifting the chart to the key the reader hears (charts
+# are often written for a capo). A chart that shares less than half its chords with what the reader hears is ignored.
+# Tested on 13 files with expert chords (Billboard, Isophonics, USPop): maj/min right 74.5% -> 79.7%, 9 better,
+# 1 worse (Heart Magic Man 90 -> 87), La Grange skipped by the 0.5 rule (its chart would have wrecked it: 61 -> 3).
+CHART_W = 1.0
+CHART_MIN_OVERLAP = 0.5
+_CHART_TOK = re.compile(r"^([A-G])(s|b)?(.*)$")
+
+
+def chart_triads(chart: str) -> list:
+    """Chordonomicon chord text ('<verse_1> C Amin Fs7/E ...') -> [(pc, 'maj'|'min'), ...] (section tags skipped)."""
+    out = []
+    for tok in str(chart or "").split():
+        if tok.startswith("<"):
+            continue
+        m = _CHART_TOK.match(tok.split("/")[0])
+        if not m:
+            continue
+        q = m.group(3)
+        minor = q.startswith("min") or (q.startswith("m") and not q.startswith("maj")) or q.startswith("dim")
+        out.append(((PC[m.group(1)] + {"s": 1, "b": -1}.get(m.group(2), 0)) % 12, "min" if minor else "maj"))
+    return out
+
+
+def chart_fit(chart: str, ch: list) -> tuple[int, float]:
+    """(shift, overlap): the semitone shift that best lines the chart's chords up with the reader's chords ch, and
+    how much they share there (0-1, chord shares compared like two histograms)."""
+    cs = Counter(chart_triads(chart))
+    heard = Counter(x for x in (triad(c) for c in ch) if x)
+    if not cs or not heard:
+        return 0, 0.0
+    n_c, n_h = sum(cs.values()), sum(heard.values())
+
+    def ov(k):
+        return sum(min(v / n_c, heard[((r + k) % 12, m)] / n_h) for (r, m), v in cs.items())
+    k = max(range(12), key=lambda k: (ov(k), k == 0))
+    return k, round(ov(k), 3)
+
+
+def chart_bonus(chart: str, ch: list, bass_w: float = BASS_W):
+    """(bonus vector for decode(), info) or (None, info) when the chart doesn't fit what's heard."""
+    k, o = chart_fit(chart, ch)
+    info = {"shift": k, "overlap": o, "used": o >= CHART_MIN_OVERLAP}
+    if not info["used"]:
+        return None, info
+    keep = {((r + k) % 12, m) for r, m in chart_triads(chart)}
+    labs = _templates(bass_w)[0]
+    return np.array([1.0 + CHART_W if triad(l) in keep else 1.0 for l in labs] + [1.0]), info
+
+
+def chart_key(chart: str, shift: int = 0) -> str | None:
+    """The chart's home key, voted like vote(): the first chord of every section, plus the last chord (LAST_W)."""
+    votes: Counter = Counter()
+    first, last = True, None
+    for tok in str(chart or "").split():
+        if tok.startswith("<"):
+            first = True
+            continue
+        t = chart_triads(tok)
+        if not t:
+            continue
+        c = ((t[0][0] + shift) % 12, t[0][1])
+        if first:
+            votes[c] += 1
+            first = False
+        last = c
+    if last:
+        votes[last] += LAST_W
+    return key_name(*votes.most_common(1)[0][0]) if votes else None
+
+
+def read_with_chart(path, chart: str) -> tuple[list, np.ndarray, dict]:
+    """read(), then read again favouring the chart's chords when the chart fits. Returns (ch, t, info)."""
+    b, tr, t = chroma(path)
+    ch = decode(b, tr)
+    bonus, info = chart_bonus(chart, ch)
+    if bonus is not None:
+        ch = decode(b, tr, bonus=bonus)
+    info["key"] = chart_key(chart, info["shift"])
+    return ch, t, info
+
 def parse(label: str):
     """'Bbm7' -> (10, 'm7'); 'C' -> (0, ''); 'N' or junk -> None. Takes old Essentia labels too ('A#m')."""
     if not label or label == "N":

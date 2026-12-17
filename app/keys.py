@@ -178,8 +178,11 @@ def chord_vote(song: Path) -> dict | None:
         return None
     starts, bar_s = _part_starts(song)
     v = CH.vote(ch, t, starts, bar_s)
+    info = E.CHART_INFO.get(str(ton)) or {}
+    chart_key = info.get("key") if info.get("used") else None
     if v["home"] is None:
-        return None
+        return {"key": None, "chart": chart_key, "clear": False, "votes": {}, "n": 0} if chart_key else None
+    v["chart"] = chart_key
     v["key"] = CH.key_name(*v["home"])
     v["clear"] = v["n"] >= MIN_VOTES and v["share"] >= CLEAR_SHARE and v["margin"] >= CLEAR_MARGIN
     v.pop("home")
@@ -193,6 +196,10 @@ def with_chords(d: dict, mik: str, ks: dict, v: dict | None, switch: bool | None
     if not v:
         return out
     out["chords"] = v
+    if v.get("chart"):  # Chordonomicon chart (same recording): a note only, like the chord vote (Andy 00:13 Dec 17)
+        out["why"] += f"; chart says {v['chart']}" if out["why"] else f"chart says {v['chart']}"
+    if not v.get("key"):
+        return out
     if not (SWITCH if switch is None else switch):
         out["why"] += f"; chords say {v['key']}" if out["why"] else f"chords say {v['key']}"
         return out
