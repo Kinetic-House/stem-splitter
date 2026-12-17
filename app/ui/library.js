@@ -41,7 +41,7 @@ function renderFiles() {
   $('#files').innerHTML = `<div class="cap" style="padding:6px 10px">${esc(cap)}</div>` + (S.files.length ? S.files.map((f) => {
     const t = inTray(f.rel);
     return `<div class="file ${S.picked.includes(f.rel) && S.picked.length > 1 ? 'picked' : ''} ${S.song === f.rel ? 'open' : ''}" draggable="true" data-rel="${esc(f.rel)}" title="Click to open · Shift-click or ⌘-click to pick several">
-      <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#9a9a9a" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+      <span style="color:#9a9a9a;display:inline-flex">${ic('ful', 12)}</span>
       <span class="nm">${esc(f.name)}</span><span class="tag ${f.status ? 'ok' : ''}">${esc(f.status || (t ? 'in tray' : ''))}</span>
       <button class="tb add" data-rel="${esc(f.rel)}" aria-label="Add to the prep tray" ${t ? 'disabled' : ''} style="min-height:22px">${ic(t ? 'check' : 'plus', 12)}</button></div>`;
   }).join('') : '<div class="empty">No FLAC or WAV songs in this folder.</div>');
