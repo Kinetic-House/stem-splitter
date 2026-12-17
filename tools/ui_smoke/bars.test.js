@@ -110,5 +110,26 @@ let pass = 0, fail = 0; const ok = (n, c, x) => { if (c) pass++; else fail++; co
   await ev(() => sbRename('drm', 0, 'Motown'));
   const tw = await ev(() => stemBarData('drm').map((x) => x.name));
   ok('T1 one rhythm set fills the same beat elsewhere (not his own, not a different beat)', JSON.stringify(tw) === JSON.stringify(['Motown', 'Funk', 'Motown', 'Rock']), tw);
+  // ---- Tonal bar: chord fixing is the same type box (Andy 23:25 UTC Dec 17) and his chords become the parts' chords
+  await ev((rel) => { S.edit = {}; S.dirty = false; pickClip('ton'); S.info.key = 'C'; S.chords = null;
+    const bl = [{ b0: 0, b1: 8, chord: 'Am7', guesses: ['Am7', 'C', 'Am'], by: 'app', app: 'Am7' }, { b0: 8, b1: 16, chord: 'F', guesses: ['F', 'Dm'], by: 'app', app: 'F' }];
+    sbPut('ton', rel, { blocks: bl, scan: bl, cuts: null }); S.p0 = -4; S.span = 30; draw(); }, rel); await p.waitForTimeout(300);
+  { const at = await ev(() => { const i = stemBarData('ton').findIndex((x) => x.b0 === 0), r = document.querySelector(`#partsband .sb[data-i="${i}"]`).getBoundingClientRect(); return { x: r.left + 10, y: r.top + r.height / 2 }; });
+    await p.mouse.click(at.x, at.y, { button: 'right' }); await p.waitForTimeout(250);
+    const lst = await ev(() => [...document.querySelectorAll('#renbox .rl button')].map((x) => x.textContent));
+    ok('C1 right-click a chord: the type box, Scan\'s chord first, then the song key\'s chords', /^Am7\s*Scan/.test(lst[0] || '') && lst.includes('G') && lst.includes('Em'), lst);
+    await p.keyboard.type('a'); const lit = await ev(() => ($('#renbox .rl button.hi') || {}).textContent || ''); await key('Enter');
+    ok('C2 typing "a" offers plain A first, Enter sets it', /^A$/.test(lit.trim()) && await ev(() => stemBarData('ton')[0].chord === 'A'), [lit, await ev(() => stemBarData('ton').map((x) => [x.b0, x.chord]))]);
+    await ev(() => sbPick('ton', 8)); await key('Meta+r'); await p.keyboard.type('bbm7'); await key('Enter');
+    ok('C3 ⌘R + any chord typed (spelled with sharps like the app)', await ev(() => stemBarData('ton').some((x) => x.b0 === 8 && x.chord === 'A#m7')), await ev(() => stemBarData('ton').map((x) => [x.b0, x.chord])));
+    await ev(() => sbPick('ton', 8)); await key('Meta+r'); await p.keyboard.type('xyz');
+    ok('C4 junk is not a chord', await ev(() => /Not a chord/.test($('#renbox .rl').textContent)));
+    await key('Escape');
+    await ev(() => setSong()); await p.waitForTimeout(2500);
+    const sc = await ev((rel) => api('/api/song/chords', { rel }), rel);
+    const p0 = (sc.parts || []).filter((q) => q.b <= 0.01).pop() || {};
+    ok('C5 after Set the parts read his Tonal chords (tags too)', p0.by === 'andy' && (p0.heard || []).join(' ').startsWith('A A#m7'), sc.parts);
+    ok('C6 the page reloads the parts\' chords', await ev(() => !!(S.chords && S.chords.parts && S.chords.parts.some((q) => q.by === 'andy'))));
+  }
   ok('G1 no page errors', !p.errs.length, p.errs);
   console.log(`${pass}/${pass + fail} bar editor checks passed`); await b.close(); process.exit(fail ? 1 : 0); })();
