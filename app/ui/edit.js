@@ -58,7 +58,7 @@ function showLock() { const b = $('#lockbtn'); if (!b) return; const ch = S.dirt
   else if (isSet()) { b.classList.add('on', 'ico', 'lk'); b.innerHTML = LOCK_SVG(true); b.setAttribute('aria-label', 'Set'); b.title = 'Set. Any change you make waits for the save icon (Enter).' + (S.info.mark.train === false ? '\nNot training the app: the lightbulb in the library sends it to training.' : ''); }
   else { b.classList.add('off', 'ico', 'lk'); b.innerHTML = LOCK_SVG(false); b.setAttribute('aria-label', 'Set this song'); b.title = 'Not set · click: set this song (it won\'t train the app until you light its bulb in the library)'; }
   const c = $('#chglist'); if (c) { if (!n) c.classList.remove('open'); else c.innerHTML = '<b>Not saved yet</b>' + ch.map((x) => `<div>• ${esc(x)}</div>`).join('') + (S.tf ? '<div>• tempo + feel</div>' : '') + '<button class="tb" id="revertbtn" title="Throw away the unsaved changes">Revert</button>'; } }
-const LOCK_SVG = (on) => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="${on ? 'M8 11V7a4 4 0 0 1 8 0v4' : 'M8 11V7a4 4 0 0 1 7.5-2'}"/></svg>`;
+const LOCK_SVG = (on) => ic(on ? 'lock' : 'unlock', 16);  // Lucide (icons.js)
 async function setSong(force) {  // the orange tag / Enter: save the edits and mark the song Set (force: the grey lock, nothing changed)
   if (!S.song || S.version) return; if (S.tf) await tfKeep(); if (!S.dirty && !force) return showLock();
   const ok = await saveSong(true); if (ok) toast('Set', 1600); }
@@ -160,7 +160,7 @@ function tfMenu(b) { const m = $('#ctx'), cur = tfCur(), base = tfBase(), l = tf
     return `<button data-tf="${mu}|${f}" class="tfc${on ? ' on' : ''}${now ? ' now' : ''}${lik ? '' : ' dim'}" title="${esc(tfLabel(o))}${now ? ' (saved now)' : ''}">${bpm(mu)}</button>`; };
   m.innerHTML = '<div class="ctxh">Tempo + feel <span style="text-transform:none;letter-spacing:0;font-weight:400">· click to try, Confirm keeps it</span></div><div class="tfg">'
     + TF_FEELS.map((f) => `<span class="tff">${esc(FEELS[f] || f)}</span>` + mus.map((mu) => cell(mu, f)).join('')).join('') + '</div>'
-    + `<button data-tflive class="${cur.live ? 'on' : ''}" title="The grid follows the drummer, a flag on every bar's 1, on top of the feel">${cur.live ? '✓ ' : ''}Live tempo</button>`;
+    + `<button data-tflive class="${cur.live ? 'on' : ''}" title="The grid follows the drummer, a flag on every bar's 1, on top of the feel">${cur.live ? ic('check', 12) + ' ' : ''}Live tempo</button>`;
   const r = b.getBoundingClientRect(); m.style.left = r.left + 'px'; m.style.top = r.bottom + 4 + 'px'; m.style.display = 'block';
   m.onclick = (e) => { if (e.target.closest('[data-tflive]')) { m.style.display = 'none'; m.onclick = null; return tfPick({ ...cur, live: !cur.live }); }
     const t = e.target.closest('[data-tf]'); if (!t) return; m.style.display = 'none'; m.onclick = null; const [mu, f] = t.dataset.tf.split('|'); tfPick({ mult: +mu, feel: f, live: cur.live }); }; }
@@ -190,9 +190,6 @@ document.addEventListener('click', async (e) => {
   if (regList && regX && regX[regList + '_open']) { regX[regList + '_open'] = false; api('/api/song/checked', { rel: cur, what: regList }).then(() => refreshTray()).catch((x) => toast(x.message)); nx = (libShown().find((d) => d.rel !== cur && (trayOf(d.rel) || {})[regList + '_open']) || {}).rel || null; }
   else if (regList) nx = null;
   const viaTrain = !regList && S.lfilter === 'answer' && S.tLoopsDone === cur;  // Train's Loops + fills step checks them (Fills / Loops tabs folded into Train, Andy 2026-12-15)
-  if (S.learnRun && !wasCheck) { const LR = S.learnRun; if (!LR.done.includes(cur)) LR.done.push(cur);
-    if (!nx) { const order = (S.qs && S.qs.order) || [], pool = likeThis(LR.kind, LR.topic).map((d) => d.rel).filter((r) => r !== cur && !(S.answeredHere || []).includes(r));
-      nx = order.find((r) => pool.includes(r)) || pool[0] || null; if (!nx) { toast('Done: no more songs like this.', 6000); S.learnRun = null; } } }
   if (!nx && !regList && S.lfilter === 'answer' && typeof trainNextAfter === 'function') nx = trainNextAfter(cur);  // 4 Train: next song in the training list
   if (!nx && !regList) { const order = (S.qs && S.qs.order) || [], i = order.indexOf(cur); nx = order.slice(i + 1).concat(order.slice(0, Math.max(0, i))).find((r) => r !== cur && unsure(trayOf(r))) || null; }
   const only = S.learnOnly === cur; if (only) { nx = null; S.learnOnly = null; }  // Andy 22:17: a grey bulb was Learn for just this song: back to the library after it

@@ -82,13 +82,6 @@ function learnGroup(rel) { const T = (S.train && S.train.songs) || {}; if ((T[re
 function trainNextAfter(cur) { if (typeof testsOnly === 'function' && testsOnly()) return testNextRel(cur);  // Tests: down the run's list (Andy 17:37)
   const lib = S.lib || [], rows = trainRows(lib, 'open').concat(typeof testFirst === 'function' ? testFirst(trainRows(lib, 'todo')) : trainRows(lib, 'todo')).map((d) => d.rel).filter((r) => r !== cur && (typeof testsKeep !== 'function' || testsKeep(r))); return rows[0] || null; }
 function kindWords(x) { const o = x && x.opening, f = x && x.feel; return [typeof START_TYPES !== 'undefined' && START_TYPES[o] ? START_TYPES[o] : o, typeof FEELS !== 'undefined' && FEELS[f] ? FEELS[f] : f].filter(Boolean).join(' · ') || 'other'; }
-// the 4 step dots + kind of song replace the Grid..Export columns while training (Andy 23:43)
-function trainCell(x, k) {
-  const c = STEPS.indexOf(k), r = trec(x.rel), i = c >= 0 && c < 4 ? TORDER[c] : c;
-  if (c >= 0 && c < 4) { const done = r.done[i], cur = S.song === x.rel && S.tstep === i; return `<span class="sc tdot ${done ? 'ok' : ''} ${cur ? 'cur' : ''}" title="${TSTEPS[i][1]}: ${done ? 'done' : 'not yet'}">${done ? '●' : '○'}</span>`; }
-  if (i === 4) { const n = TORDER.filter((j) => r.done[j]).length, N = TORDER.length; return `<span class="sc tkind" title="Trained: ${n} of ${N} steps done · ${esc(kindWords(x))}"><span class="ttr"><i style="width:${Math.round(100 * n / N)}%"></i></span><b>${n}/${N}</b> ${learnGroup(x.rel) === 'open' ? '<span class="tgtag open">open</span> ' : learnGroup(x.rel) === 'bulk' ? '<span class="tgtag">confirm all</span> ' : ''}${r.why ? `<span class="twhy">${esc(r.why)}</span> · ` : ''}${esc(kindWords(x))}</span>`; }
-  return '<span class="sc"></span>';
-}
 function trainAfterTray() {
   const on = trainOn(); document.body.classList.toggle('training', on); if (!on) { $('#trainpanel') && ($('#trainpanel').innerHTML = '', $('#trainpanel').dataset.h = ''); tBar(); return; }
   if (!S.train) { trainLoad().then(() => { listChanged(); renderTray(); }); }
@@ -129,7 +122,7 @@ function drumsPanel() {
     <label>Kit<select class="sel" data-tg="kit"><option value="">pick…</option>${opt(L.kit, g.kit)}</select></label>
     <label>Feel<select class="sel" data-tg="feel"><option value="">pick…</option>${opt(L.feel, (g.feel || [])[0])}</select></label>
     <label>Note<input class="sel" data-tg="note" value="${esc(g.note || '')}" placeholder="anything odd about the groove"></label>
-    <div class="tbtns"><button class="tb go" data-ta="take" title="Play the groove in: 1 count-in bar, a 2-bar practice pass, then 2 bars recorded (R)">● Record (R)</button><button class="tb" data-ta="loopprev" title="Move the loop a bar earlier">◀ bar</button><button class="tb" data-ta="loopnext" title="Move the loop a bar later">bar ▶</button><button class="tb" data-ta="useguess" title="Copy the app's guess into the rows again (the grid starts with it)">Use guess</button><button class="tb" data-ta="nodrums" title="This song has no drums: skip this step">No drums</button></div>
+    <div class="tbtns"><button class="tb go" data-ta="take" title="Play the groove in: 1 count-in bar, a 2-bar practice pass, then 2 bars recorded (R)">${ic('record', 12)} Record (R)</button><button class="tb" data-ta="loopprev" title="Move the loop a bar earlier">◀ bar</button><button class="tb" data-ta="loopnext" title="Move the loop a bar later">bar ▶</button><button class="tb" data-ta="useguess" title="Copy the app's guess into the rows again (the grid starts with it)">Use guess</button><button class="tb" data-ta="nodrums" title="This song has no drums: skip this step">No drums</button></div>
     <div class="tfoot"><span class="tq" tabindex="0" data-tip="R plays it in: 1 count-in bar, 2 bars to practise, then 2 bars recorded on 1 kick · 2 snare · 3 hats · 4 the sound on 2 and 4. Hits snap to the grid; your real timing is kept. Fix one hit: click a box (or pick a step, then 1-4) · double-click: accent · drag along a row: paint · Shift+drag: select, right-click for triplets">?</span><span class="tkeys">How to play it in</span></div></div>`;
 }
 /* Andy 09:02-09:15 Dec 15 (Learn panel grill): one step at a time under a row of big rings joined by a line. Each ring holds
@@ -465,8 +458,6 @@ function trainInit() {
   S.tsrc = localStorage.getItem('stemapp.trainSrc') || 'adtof';
   // hooks into the other screens (hooks.js; train.js runs first, order 10)
   onAfter('renderTray', 'train', 10, () => trainAfterTray());
-  onBefore('stepCell2', 'train', 10, (x, k) => (trainOn() && x ? { skip: true, value: trainCell(x, k) } : null));
-  if (typeof stepCell === 'function') onBefore('stepCell', 'train', 10, (x, k, raw) => (trainOn() && x && !raw ? { skip: true, value: trainCell(x, k) } : null));
   onAfter('updateHdr', 'train', 10, () => { if (trainOn() && !S.tpBusy) { S.tpBusy = true; try { trainPanel(); } finally { S.tpBusy = false; } } });
   onAfter('play', 'train', 10, () => { if (tSong() && S.song) { const k = S.tstep === 0 || S.tstep === 1 ? 'hear' : null; if (k && !tchk(k)) ttick(k); } });
   onAfter('draw', 'train', 10, () => trainDraw());
