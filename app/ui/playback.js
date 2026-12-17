@@ -34,7 +34,7 @@ function play(tag, at, loopSecs, pre) {  // pre: seconds of silence first (a cou
   startClicks(t0, c0, L);
 }
 // ---------- song-list preview (Andy 2026-12-12): stems like Live's browser, with the metronome on the song's grid ----------
-const PV_TAGS = ['ful', 'drm', 'ton', 'vox', 'fill', 'tonA', 'tonB'];
+const PV_TAGS = ['ful', 'drm', 'ton', 'vox', 'fill'];
 S.pvVol = +(localStorage.getItem('stemapp.pvVol') || 80); S.pvClick = +(localStorage.getItem('stemapp.pvClick') || 70);
 document.querySelectorAll('[data-lv]').forEach((x) => { x.value = S[x.dataset.lv]; });
 const pvLevel = () => S.pvVol / 100;
@@ -47,7 +47,6 @@ async function pvLoad(rel) {
   const src = { ful: { rel, start: w.start } };
   (i.stems || []).forEach((st) => { if (['drm', 'ton', 'vox'].includes(st.tag)) src[st.tag] = { rel: st.rel, start: st.start_beat, m: (st.markers || []).map((x) => [+x[0], +x[1]]).sort((a, b) => a[0] - b[0]) }; });
   const fl = (i.mark || {}).fill; if (fl && src.drm) src.fill = { rel: src.drm.rel, m: src.drm.m, fill: fl.map(Number) };  // the Fill box on the drum stem
-  for (const [tg, k] of [['tonA', 'secA'], ['tonB', 'secB']]) { const sp = (i.mark || {})[k]; if (sp && src.ton) src[tg] = { rel: src.ton.rel, m: src.ton.m, loop: sp.map(Number) }; }  // the A/B boxes on the tonal stem, looped
   const I = (pvInfo[rel] = { m, src, mark: i.mark || {} });
   // no grid yet (the batch hasn't reached this song): find the beats in the background and click on them once found
   if (m.length < 2) api('/api/song?rel=' + encodeURIComponent(rel)).then((i2) => pvFromBeats(I, i2)).catch(() => {});
@@ -83,10 +82,8 @@ async function pvPlay(rel, tag, at) {
     if (bf != null) { const bl = 4, b1 = Math.floor(bf / bl + 1e-6) * bl; t = pvSec(G, b1); fillEnd = pvSec(G, Math.ceil(pvBeat(G, fe) / bl - 1e-6) * bl + bl);
       if (fs - t > 0.01) { a.volume = 0; a.addEventListener('playing', () => { pvFillT = setTimeout(() => { a.volume = pvLevel(); }, Math.max(0, (fs - a.currentTime) * 1000)); }, { once: true }); } }
     else t = fs; }
-  let loop = null;
-  if (I.src[tag].loop) { const G = pvGrid(I, tag), [b0, b1] = I.src[tag].loop; loop = [pvSec(G, b0), pvSec(G, b1)]; if (at == null) t = loop[0]; }  // tonA/tonB: their bars, looped like the clip
   if (a.dataset.url !== url) { a.src = url; a.dataset.url = url; }
-  S.pv = { rel, tag, a, I, end: fillEnd, loop };
+  S.pv = { rel, tag, a, I, end: fillEnd };
   const go = () => { try { a.currentTime = Math.min(t, (a.duration || t + 1) - 0.05); } catch (x) {} a.play().catch(() => {}); pvClicks(true); };
   if (a.readyState >= 1) go(); else a.addEventListener('loadedmetadata', go, { once: true });
   pvMark(); pvRow(rel);
@@ -103,17 +100,16 @@ function pvClicks(on) { clearInterval(pvT); clickNodes.forEach((o) => { try { o.
   const step = () => { const P = S.pv; if (!P || P.a.paused || pvGrid(P.I, P.tag).length < 2) return; const now = P.a.currentTime, until = now + 0.25;
     if (P.end && now >= P.end) { P.a.pause(); pvClicks(false); return; }
     if (P.tour && now >= P.tour.stops[P.tour.i].t1) { if (++P.tour.i >= P.tour.stops.length) { pvStop(); return; } const st = P.tour.stops[P.tour.i]; P.a.currentTime = st.t0; pvDone = st.t0; pvLastB = -1e9; toast(st.label, 1500); return; }
-    if (P.loop && now >= P.loop[1] - 0.005) { P.a.currentTime = P.loop[0] + (now - P.loop[1]); pvDone = P.a.currentTime; pvLastB = -1e9; return; }
     if (pvDone < now - 0.5 || pvDone > until + 0.5) { pvDone = now; pvLastB = -1e9; }  // jumped
     const G = pvGrid(P.I, P.tag), pvBl = 4;
     let b = Math.max(pvLastB + 1, Math.ceil(pvBeat(G, Math.max(pvDone, now) - 0.06) - 1e-6));
     for (let t = pvSec(G, b); t < (P.end ? Math.min(until, P.end) : until); b++, t = pvSec(G, b)) if (t >= now - 0.06) { clickAt(actx.currentTime + Math.max(0, t - now), ((b % pvBl) + pvBl) % pvBl === 0, S.pvClick); pvLastB = b; }
     pvDone = until; };
   pvT = setInterval(step, 60); S.pv.a.addEventListener('playing', step, { once: true }); }
-function pvJump(d) { if (['fill', 'tonA', 'tonB'].includes(S.pv.tag)) return pvPlay(S.pv.rel, S.pv.tag); const a = S.pv.a; a.currentTime = Math.max(0, Math.min((a.duration || 0) - 0.1, a.currentTime + d)); if (a.paused) a.play().catch(() => {}); pvClicks(true); }
+function pvJump(d) { if (S.pv.tag === 'fill') return pvPlay(S.pv.rel, S.pv.tag); const a = S.pv.a; a.currentTime = Math.max(0, Math.min((a.duration || 0) - 0.1, a.currentTime + d)); if (a.paused) a.play().catch(() => {}); pvClicks(true); }
 // the song's part starts in seconds (parts are beats from The One on the full song's grid); none set = 30 s jumps
 function pvPart(dir) { const P = S.pv, ps = ((P.I.mark || {}).parts || []).map((p) => pvSec(P.I.m, +p.b)).filter((t) => t != null && isFinite(t)).sort((a, b) => a - b);
-  if (['fill', 'tonA', 'tonB'].includes(P.tag) || !ps.length) return pvJump(30 * dir);
+  if (P.tag === 'fill' || !ps.length) return pvJump(30 * dir);
   const now = P.a.currentTime, t = dir > 0 ? ps.find((x) => x > now + 0.25) : [...ps].reverse().find((x) => x < now - 1.5);
   if (t == null) { if (dir > 0) return toast('That was the last part', 1500); }
   const a = P.a; a.currentTime = Math.max(0, t == null ? Math.min(ps[0], now) : t); if (a.paused) a.play().catch(() => {}); pvClicks(true); }
@@ -155,17 +151,15 @@ function miniMarks(R) {
   if ((mk.restarts || []).length) out.push(['restart', 'Restart', '#ff6fb5', +mk.restarts[0]]);
   const pd = R.pred || {}, guess = (x) => x.concat([true]); // the app's own guesses: drawn dashed, as in the song view
   if (!mk.fills && !mk.fill) for (const f of pd.fills || []) if (f && f.t && !f.removed) out.push(guess(['f' + f.kind, fillTag(f.kind), '#ff7aa2', +f.t[0], +f.t[1]]));
-  if (m.length >= 2 && LOOP12) for (const [k, lab, c] of [['secA', 'loop1', '#ffa400'], ['secB', 'loop2', '#ffe36a']]) if (mk[k] == null && pd[k]) out.push(guess([k, lab, c, sec(pd[k][0]), sec(pd[k][1])]));
   const fl = mk.fills || (mk.fill ? [{ t: mk.fill, kind: m.length >= 2 ? String(((Math.floor(pvBeat(m, +mk.fill[0]) + 1e-6) % miniBar(R)) + miniBar(R)) % miniBar(R) + 1) : '4' }] : []);
   for (const f of fl) if (f && f.t && !f.removed) out.push(['f' + f.kind, fillTag(f.kind), '#ff7aa2', +f.t[0], +f.t[1]]);
-  if (m.length >= 2 && LOOP12) for (const [k, lab, c] of [['secA', 'loop1', '#ffa400'], ['secB', 'loop2', '#ffe36a']]) if (mk[k]) out.push([k, lab, c, sec(mk[k][0]), sec(mk[k][1])]);
   return out.filter((x) => x[3] != null && isFinite(x[3]));
 }
 function miniRange(R) {
   const pk = miniPk(R), hop = R.hop || 0.1, dur = R.dur || (pk ? pk.length * hop : 0), m = miniM(R), bar = miniBar(R);
   let t0 = 0; if (pk) { let mx = 0; for (const v of pk) mx = Math.max(mx, v); const i = pk.findIndex((v) => v > mx * 0.12); t0 = Math.max(0, i * hop - 0.5); }
-  const mk = R.mark || {}, pd = R.pred || {}, ends = []; for (const k of ['secA', 'secB']) { const v = mk[k] || pd[k]; if (v && m.length >= 2) ends.push(pvSec(m, +v[1] + bar)); }
-  let t1 = ends.length ? Math.max(...ends) : m.length >= 2 ? pvSec(m, secTime(mk.section) != null ? pvBeat(m, secTime(mk.section)) + 8 * bar : 16 * bar) : Math.min(dur, t0 + 45);
+  const mk = R.mark || {};
+  let t1 = m.length >= 2 ? pvSec(m, secTime(mk.section) != null ? pvBeat(m, secTime(mk.section)) + 8 * bar : 16 * bar) : Math.min(dur, t0 + 45);
   const ms = miniMarks(R); if (ms.length) t0 = Math.min(t0, Math.max(0, Math.min(...ms.map((x) => x[3])) - 1));
   t1 = Math.min(dur || t1, Math.max(t1, t0 + 8)); return [t0, t1];
 }
@@ -242,10 +236,10 @@ async function pvTour(rel) {
     if (id === 'drop' || id === 'section') return { label: lab, t0: BS(a, -1), t1: BS(a, 2) };
     if (id[0] === 'f') { const fb = m.length >= 2 ? Math.floor(pvBeat(m, a) / bar + 1e-6) * bar : null; return { label: lab, t0: fb != null ? pvSec(m, fb) : a, t1: fb != null ? pvSec(m, Math.ceil(pvBeat(m, b) / bar - 1e-6) * bar + bar) : b + 1 }; }
     if (b != null) return { label: lab, t0: a, t1: Math.min(b, BS(a, 2)) };
-    return { label: lab, t0: id === 'pickup' ? BS(a, -1) : a, t1: BS(a, 2) };
+    return { label: lab, t0: a, t1: BS(a, 2) };
   }).filter((x) => x.t1 > x.t0);
   if (!stops.length) return toast('No markers on this song yet');
-  setLibSel(rel); await pvPlay(rel, 'ful', Math.max(0, stops[0].t0)); if (S.pv) { S.pv.tour = { stops, i: 0 }; S.pv.loop = null; S.pv.end = null; } toast(stops[0].label, 1500);
+  setLibSel(rel); await pvPlay(rel, 'ful', Math.max(0, stops[0].t0)); if (S.pv) { S.pv.tour = { stops, i: 0 }; S.pv.end = null; } toast(stops[0].label, 1500);
 }
 const libRel = () => S.libRel || (S.pv && S.pv.rel) || S.song;
 addEventListener('keydown', (e) => {

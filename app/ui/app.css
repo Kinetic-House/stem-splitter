@@ -22,7 +22,7 @@
   /* part types (DESIGN.md section 1): parts, loops, fills, pads and Push pads; all read with black text */
   --part-intro:#d2b48c;--part-verse:#00d5ff;--part-pre:#8f66ff;--part-chorus:#ff1fa0;--part-post:#ff8c00;--part-bridge:#00e0a8;--part-instrumental:#d8b8ff;--part-break:#7a7a7a;
   /* warp-marker labels */
-  --mark-drop:#111111;--mark-intro:#d2b48c;--mark-pickup:#6e6e6e;--mark-section:#efe3a0;
+  --mark-drop:#111111;--mark-intro:#d2b48c;--mark-section:#efe3a0;
   /* Andy's later picks (Dec 15) that DESIGN.md doesn't list yet: closed padlock yellow, ring key green for finished */
   --lock:var(--ring-done);--lock-hi:#8fd897;/* Set = done green (Andy 2026-12-17) */--ring-done:#5fbf6a;
   /* names used in DESIGN.md */

@@ -19,7 +19,7 @@ import engine as E
 DEFAULTS = {
     "drop": {"dens": 0.7, "drm": 0.2, "kick": 0.3, "bass": 0.3, "other": 0.3},
     "intro": {"sim": 0.7, "run": 16, "loud": 0.3, "spread": 0.06},
-    "start": {"drm": -20.0, "ton": -40.0, "vox": -40.0, "pickup": 3.0},
+    "start": {"drm": -20.0, "ton": -40.0, "vox": -40.0},
     "fill": {"on": 1, "ratio": 0.8, "longest": 4, "shortest": 1},
 }
 RANGES = {  # slider ranges and fit grids
@@ -45,8 +45,6 @@ def current(song: Path | None = None) -> dict:
     got = learner.extra()
     if isinstance(got.get("fill"), dict):
         p["fill"].update(got["fill"])
-    if isinstance(got.get("loop"), dict):  # the learned loop finder's weights (loops.py)
-        p["loop"] = got["loop"]
     if isinstance(got.get("section_w"), dict):  # the learned Section finder's weights (section_learn.py)
         p["section_w"] = got["section_w"]
     return p

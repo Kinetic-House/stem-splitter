@@ -59,9 +59,9 @@ def _clean(song: Path, t0: float, t1: float) -> float:
 PART_GATE = (-0.1, 1.1, 1.5)
 
 
-def find(song: Path, beats, downs, drop_t, prm=None, pickup_t=None, part_starts=None) -> list:
-    """Every fill the drums play, one per type (the cleanest). Returns [{t: [start, landing 1], kind, dev, clean,
-    pickup}] sorted by time. prm = the fill finder's numbers (tuning.current(song)["fill"])."""
+def find(song: Path, beats, downs, drop_t, prm=None, part_starts=None) -> list:
+    """Every fill the drums play, one per type (the cleanest). Returns [{t: [start, landing 1], kind, dev, clean}]
+    sorted by time. prm = the fill finder's numbers (tuning.current(song)["fill"])."""
     if prm is None:
         import tuning
         prm = tuning.current(song)["fill"]
@@ -106,20 +106,12 @@ def find(song: Path, beats, downs, drop_t, prm=None, pickup_t=None, part_starts=
         if r:
             dev, j = r
             t0 = float(d[k - 1] + (d[k] - d[k - 1]) * j / 16)
-            cands.append({"t": [round(t0, 3), round(float(d[k]), 3)], "kind": kind_of(j), "dev": round(dev, 3), "pickup": False})
-    # a drum pickup into the Drop with more than one hit is a fill too, however short (items 1-2)
-    if pickup_t is not None and 0 < k_drop < len(R) + 1 and pickup_t < drop_t:
-        row = R[k_drop - 1]
-        a, b = float(d[k_drop - 1]), float(d[k_drop])
-        j0 = int(np.clip(round((pickup_t - a) / max(b - a, 1e-6) * 16), 0, 15))
-        hits = int(np.sum(row[j0:] >= 0.5 * np.max(ref)))
-        if hits >= 2 and not any(abs(c["t"][1] - b) < 0.05 for c in cands):
-            cands.append({"t": [round(float(pickup_t), 3), round(b, 3)], "kind": kind_of(j0), "dev": 0.0, "pickup": True})
+            cands.append({"t": [round(t0, 3), round(float(d[k]), 3)], "kind": kind_of(j), "dev": round(dev, 3)})
     if part_starts:  # Andy 18:55: fills mainly in the 2 bars just before each new part; elsewhere only if it really stands out
         ps = np.asarray(sorted(part_starts), float)
         bar = float(np.median(np.diff(d))) if len(d) > 1 else 2.0
         lo_b, hi_b, big = PART_GATE
-        cands = [c for c in cands if c.get("pickup") or c["dev"] >= big * ratio
+        cands = [c for c in cands if c["dev"] >= big * ratio
                  or np.any((ps - float(c["t"][1]) >= lo_b * bar) & (ps - float(c["t"][1]) <= hi_b * bar))]
     for c in cands:
         try:
@@ -135,7 +127,7 @@ def find(song: Path, beats, downs, drop_t, prm=None, pickup_t=None, part_starts=
 
 def lands_on(fills: list, t: float, tol: float) -> bool:
     """A clear fill lands on this 1 (one more vote for the Drop, item 6)."""
-    return any(abs(float(f["t"][1]) - float(t)) <= tol and not f.get("pickup") for f in fills or [])
+    return any(abs(float(f["t"][1]) - float(t)) <= tol and not f.get("pickup") for f in fills or [])  # old saved fills may be a pickup
 
 
 def merge(found: list, mine: list) -> list:
@@ -179,9 +171,9 @@ def _onset_near(song: Path, t: float, reach: float = 0.06):
     return float((i0 + k) * 0.01) if rise[k] > 0 else t
 
 
-def pins(song: Path, fills: list, loops: dict) -> list:
+def pins(song: Path, fills: list) -> list:
     """Warp markers to add on the full song: each kept fill's first hit on the closest beat (or 16th for an
-    off-beat fill), and the 1 at both ends of each tonA/tonB loop. Returns [[beat, time]]."""
+    off-beat fill). Returns [[beat, time]]."""
     g = E.read_asd(song)
     if not g or len(g.get("markers") or []) < 2:
         return []
@@ -190,19 +182,11 @@ def pins(song: Path, fills: list, loops: dict) -> list:
     ts = np.array([x[1] for x in mk], float)
     beat_at = lambda t: float(np.interp(t, ts, bs, left=bs[0] + (t - ts[0]) * (bs[1] - bs[0]) / (ts[1] - ts[0]),  # noqa: E731
                                         right=bs[-1] + (t - ts[-1]) * (bs[-1] - bs[-2]) / (ts[-1] - ts[-2])))
-    time_at = lambda b: float(np.interp(b, bs, ts, left=ts[0] + (b - bs[0]) * (ts[1] - ts[0]) / (bs[1] - bs[0]),  # noqa: E731
-                                        right=ts[-1] + (b - bs[-1]) * (ts[-1] - ts[-2]) / (bs[-1] - bs[-2])))
     out = []
     for f in fills or []:
         hit = _onset_near(song, float(f["t"][0]))
         step = 4 if str(f.get("kind")) == "off" else 1  # 16ths for an off-beat fill, else the beat
         out.append([round(beat_at(hit) * step) / step, round(hit, 4)])
-    for v in (loops or {}).values():
-        if not v:
-            continue
-        for b in (float(v[0]), float(v[1])):
-            b = round(b / 4) * 4
-            out.append([b, round(_onset_near(song, time_at(b), 0.04), 4)])
     return out
 
 

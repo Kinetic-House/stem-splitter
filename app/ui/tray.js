@@ -152,7 +152,7 @@ function renderTray() {
   const lib = libShown(), run = S.job.running, tick = S.ticked || (S.ticked = new Set());
   const cnt = { all: lib.length, waiting: 0, answer: 0, easy: 0, ready: 0, failed: 0, damaged: 0, nobeat: 0, running: 0, auto: 0, problems: 0 };
   cnt.fix = S.fixMap ? lib.filter((d) => S.fixMap[d.rel]).length : 0; if (!S.fixMap && S.lfilter === 'fix') S.lfilter = S.lfilterPrev || 'answer';
-  Object.assign(cnt, { listen: 0, check: 0, fills: 0, loops: 0 }); cnt.ready = 0; cnt.easy = 0; cnt.answer = 0;
+  Object.assign(cnt, { listen: 0, check: 0, fills: 0 }); cnt.ready = 0; cnt.easy = 0; cnt.answer = 0;
   lib.forEach((d) => { cnt[stageOf(trayOf(d.rel))]++; }); if (typeof trainRows === 'function') cnt.answer = trainRows(lib, 'todo').length;  // one tab per song: the tab numbers add up to All
   lib.forEach((d) => { const x = trayOf(d.rel); const ss = songState(x); if (!['easy', 'answer', 'ready'].includes(ss)) cnt[ss]++; if (x && x.auto) cnt.auto++; if (x && x.teachq) cnt.teachq++; if (x && x.cut_ready) cnt.cut = (cnt.cut || 0) + 1; });
   if (['hard', 'questions', 'check', 'fills', 'loops'].includes(S.lfilter)) S.lfilter = 'answer';  // Check types, Fills, Loops fold into Train (Andy 03:31-03:32)
@@ -180,8 +180,8 @@ function renderTray() {
   const scanned = lib.some((d) => { const x = trayOf(d.rel); return x && ['done', 'failed'].includes(x.st); });
   const nStart = startRels().length, nTicked = lib.filter((d) => tick.has(d.rel)).length;
   /* DESIGN.md §8: real numbered step tabs. A finished step shows a grey ✓ for its number; the count is orange only when those songs need you; empty tabs stay put with a dim 0 */
-  const STEPN = { listen: 1, check: 2, easy: 3, answer: 4, fills: 5, loops: 6, ready: 7 }, NEEDS = { easy: 1, answer: 1, fills: 1, loops: 1 };
-  const TIP = { all: 'All: every song in this folder', listen: 'Listen: songs waiting to be scanned', check: 'Check types: one song per kind to check first', easy: 'Quick check: songs the app is sure of, then Confirm all', answer: 'Train: unsure songs, step by step', fills: 'Fills: check before cutting', loops: 'Loops: check before cutting', ready: 'Export: finished songs waiting', problems: 'Problems: damaged, failed or no beat' };
+  const STEPN = { listen: 1, check: 2, easy: 3, answer: 4, fills: 5, ready: 7 }, NEEDS = { easy: 1, answer: 1, fills: 1 };
+  const TIP = { all: 'All: every song in this folder', listen: 'Listen: songs waiting to be scanned', check: 'Check types: one song per kind to check first', easy: 'Quick check: songs the app is sure of, then Confirm all', answer: 'Train: unsure songs, step by step', fills: 'Fills: check before cutting', ready: 'Export: finished songs waiting', problems: 'Problems: damaged, failed or no beat' };
   const tab = (k, label, cls = '') => { if (k === 'problems' && !cnt[k] && F !== k) return ''; const n = cnt[k] || 0, num = STEPN[k], done = !n && scanned && (k === 'listen' || (k === 'check' && !!S.checks));  // a tick only once a scan has run here (review 2026-12-14)
     return `<button title="${esc(TIP[k] || '')}${num ? ` (⌘${num})` : ''}" class="ltab ${cls} ${F === k ? 'on' : ''} ${done ? 'done' : ''}" data-f="${k}" aria-pressed="${F === k}">${num ? `<i class="sn">${done ? ic('check', 10) : num}</i>` : ''}${label}${done ? '' : `<b class="${!n ? 'z' : NEEDS[k] ? 'need' : ''}">${n}</b>`}</button>`; };
   const sep = '<span class="lsep" aria-hidden="true">›</span>', T = (S.qs && S.qs.types) || {}, nReady = Object.keys(T).filter((k) => T[k].status === 'result').length;
@@ -351,7 +351,7 @@ function notesBtn() { if (!S.info) return ''; const n = (S.info.mark || {}).note
   return `<button class="tb q" id="notesbtn" title="${k ? esc(Object.entries(n).map(([a, v]) => a + ': ' + v).join('\n')) : 'Add a note about the song or any marker'}">${ic('pencil', 12)} Notes${k ? ' (' + k + ')' : ''}</button>`; }
 function noteTargets() { const m = M(), t = [['song', 'Song']]; t.push(['drop', 'Groove']);
   if (introBeat() != null) t.push(['intro', 'Intro']);
-  for (const g of regions()) t.push([g.id, ({ secA: 'loop1', secB: 'loop2' })[g.id] || (g.id[0] === 'f' ? 'Fill ' + g.id.slice(1) : g.id)]);
+  for (const g of regions()) t.push([g.id, g.id[0] === 'f' ? 'Fill ' + g.id.slice(1) : g.id]);
   const n = m.notes || {}; for (const k of Object.keys(n)) if (!t.some((x) => x[0] === k)) t.push([k, k]); return t; }
 // Andy 08:33-08:36: notes live in each marker's right-click menu as one-tap tags + a text box (they only record, for training)
 const MARKER_TAGS = ['Odd bar (extra or missing beats)', 'Time signature change', 'Drum fill', 'Tempo change', 'Break / stop', 'Key change', 'New section', 'Pickup / lead-in'];
@@ -446,7 +446,7 @@ $('#jobline').addEventListener('click', async (e) => {
 const qPrefix = () => (S.folder ? S.folder.replace(/\/?$/, '/') : '');
 async function refreshQs() { try { S.qs = await api('/api/questions?prefix=' + encodeURIComponent(qPrefix())); S.checks = S.folder ? (await api('/api/checksongs?folder=' + encodeURIComponent(S.folder))).check : []; if ((S.lfilter || 'all') === 'easy') S.easyScore = await api('/api/easy-score?prefix=' + encodeURIComponent(qPrefix())); qNotes(); } catch (x) { /* older server */ } }
 const qName = (r) => r.split('/').pop().replace(/\.(flac|wav)$/i, '').replace(/ - [A-G][#b]?m?( \(ful\))?$/, '');
-const TOPICS_JS = ['meter', 'restart', 'tempo', 'drop', 'section', 'intro', 'pickup', 'key'];
+const TOPICS_JS = ['meter', 'restart', 'tempo', 'drop', 'section', 'intro', 'key'];
 function openTopics(x) { // same reading as the server's topics_of, minus what he already answered
   const so = x && S.qs && S.qs.open && S.qs.open[x.rel]; if (so) return so.filter((t) => !(x.asked || []).includes(t));  // the server's list knows which markers earned it (Andy 18:14)
   const got = new Set();
@@ -461,7 +461,7 @@ function qText(x) { // the Question column: the song's first open question in pl
   const t = ts[0], d = (S.lib || []).find((y) => y.rel === x.rel) || {}, bpm = +d.bpm || 0;  // ADR 0081: the same words as the song view's strip
   const txt = t === 'meter' ? 'Feel: straight, shuffle, 12/8 or 3?' : t === 'restart' ? '1 moved?'
     : t === 'tempo' ? (bpm ? `Tempo: ${Math.round(bpm)} or ${Math.round(bpm >= 100 ? bpm / 2 : bpm * 2)}?` : 'Tempo?')
-    : t === 'drop' ? 'Groove?' : t === 'section' ? 'Next part?' : t === 'intro' ? 'Intro?' : t === 'pickup' ? 'Pickup?' : 'Key?';
+    : t === 'drop' ? 'Groove?' : t === 'section' ? 'Next part?' : t === 'intro' ? 'Intro?' : 'Key?';
   return (ts.length > 1 ? `1 of ${ts.length} · ` : '') + txt;
 }
 function qNotes() { // "your answers kept the current settings": said once, no stop
@@ -490,7 +490,7 @@ function qBarHtml() {
   const q = S.q;
   if ((!q || q.rel !== S.song) && isCheckSong(S.song)) return `<span class="qask" title="A check song tests the default for its type. Play it with the click, fix what's wrong, then Enter."><b>Check:</b><span class="mut">Groove, parts and tempo right? Drag what's wrong, then Confirm</span></span>`;
   if (!q || q.rel !== S.song) return '';
-  const short = q.topic === 'drop' ? 'Groove?' : q.topic === 'section' ? 'Next part?' : q.topic === 'intro' ? 'Intro?' : q.topic === 'pickup' ? 'Pickup?' : q.topic === 'tempo' ? 'Tempo?' : q.topic === 'meter' ? 'Feel?' : q.topic === 'restart' ? '1 moved?' : 'Key?';
+  const short = q.topic === 'drop' ? 'Groove?' : q.topic === 'section' ? 'Next part?' : q.topic === 'intro' ? 'Intro?' : q.topic === 'tempo' ? 'Tempo?' : q.topic === 'meter' ? 'Feel?' : q.topic === 'restart' ? '1 moved?' : 'Key?';
   const tip = `${q.q}\nKeys 1 2${q.topic === 'drop' || q.topic === 'section' ? ' hear the marker and the other guess' : ' 3 hear, ⌘1 ⌘2 pick'} · Enter: ${q.left ? `next question (${q.left} more)` : 'confirm and open the next song'}`;
   if (q.answered) return `<span class="qask done"><b>${esc(q.answered.what || short.replace('?', ''))}</b><span>${esc(q.answered.say || q.answered.pick)} ✓</span></span>`;
   const L = 'ABCD', btn = (k, t, label, extra, tip) => `<button class="tb qpick ${S.qHeard === k ? 'on' : ''}" data-k="${k}" data-t="${t}" ${extra || ''} title="${tip}. Click${L.indexOf(k) < 2 ? ' or ' + k : ''} to hear it, ⌘-click or ⌘${L.indexOf(k) + 1} to pick it">${label}</button>`;
@@ -538,7 +538,7 @@ async function qEnter() { // Enter: no pick yet = A (the app's guess); then the 
     const v = qMarkT(q), i = (q.opts || []).findIndex((t) => Math.abs(+t - v) < 0.05), d = (beatAt(v) - beatAt(+q.opts[0])) / barLen(), nb = Math.round(Math.abs(d));
     const say = Math.abs(d) < 0.25 ? 'kept' : `moved ${Math.abs(d) < 1 ? 'less than a bar' : nb + ' bar' + (nb === 1 ? '' : 's')} ${d > 0 ? 'later' : 'earlier'}`;
     await qAnswer(i >= 0 ? 'ABC'[i] : 'drag', v, q, say); }
-  else if (!q.answered && (q.topic === 'intro' || q.topic === 'pickup')) await qAnswer('A', null, q, 'checked');  // what's on the song is the answer; Confirm scores it
+  else if (!q.answered && q.topic === 'intro') await qAnswer('A', null, q, 'checked');  // what's on the song is the answer; Confirm scores it
   else if (!q.answered) { const b = document.querySelector('.qpick[data-k="A"]'), k = document.querySelector('.qkey'); if (b) { b._pick = true; b.click(); await new Promise((r) => setTimeout(r, 400)); } else if (k) return toast('Pick the key first.'); }
   if (S.q && S.q.left) { await loadQ(q.rel); return reviewStart(q.rel); }
   $('#nextbtn') && $('#nextbtn').click();

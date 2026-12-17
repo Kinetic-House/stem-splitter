@@ -240,10 +240,6 @@ def stem_path(song: Path, typ: str) -> Path | None:
         f = d / f"{base_name(song)} ({typ}).flac"
         if f.exists():
             return f
-        if typ in OLD_LOOP_TAG:  # a loop file cut before the rename
-            f = d / f"{base_name(song)} ({OLD_LOOP_TAG[typ]}).flac"
-            if f.exists():
-                return f
     return None
 
 
@@ -452,7 +448,7 @@ def library(rel: str):
         mk = mark_of(p)
         inst = ["Instrumental"] if mk.get("instrumental") else []
         cs = mk.get("chord_sum") or {}
-        out.append({"rel": r, "name": p.name, **d, "bpm": bpm, "tags": gsong.get(r, []) + inst, **list_cols(r, mk, cs), "fill": bool(mk.get("fill")), "secA": bool(mk.get("secA")), "secB": bool(mk.get("secB")), "locked": bool(mk.get("locked")), "train": bool(mk.get("locked")) and mk.get("train", True) is not False, "lanes_left": train.lanes_left(r, T.get(r)) if train and mk.get("locked") else [], "relearned": mk.get("relearned") if not mk.get("confirmed") else None})
+        out.append({"rel": r, "name": p.name, **d, "bpm": bpm, "tags": gsong.get(r, []) + inst, **list_cols(r, mk, cs), "fill": bool(mk.get("fill")), "locked": bool(mk.get("locked")), "train": bool(mk.get("locked")) and mk.get("train", True) is not False, "lanes_left": train.lanes_left(r, T.get(r)) if train and mk.get("locked") else [], "relearned": mk.get("relearned") if not mk.get("confirmed") else None})
     return {"rel": rel, "songs": out, "bytes": folder_bytes(rel)}
 
 
@@ -620,12 +616,12 @@ def tray_view():
             d, _ = _tray_folder(fr)
             mm = _marks_cached(d).get(Path(name).stem)
             x["feel"], x["live"] = song_feel(x, mm), song_live(x, mm)
-            x["fills_open"], x["loops_open"] = regions_open(mm or {})
+            x["fills_open"] = regions_open(mm or {})
             if x["fills_open"]:  # fills that have earned it for this kind of song don't ask (spot checks still do)
                 import earn
                 x["fills_open"] = earn.asks(x, "fills", mm)
-            x["cut_ready"] = bool(mm and mm.get("confirmed") and not (x["fills_open"] or x["loops_open"])
-                                  and (mm.get("fills") or mm.get("secA") or mm.get("secB") or mm.get("loops")) and not mm.get("cut_at"))
+            x["cut_ready"] = bool(mm and mm.get("confirmed") and not x["fills_open"]
+                                  and (mm.get("fills") or mm.get("loops")) and not mm.get("cut_at"))
         except Exception:  # noqa: BLE001
             x["feel"] = None
     _TRAY_VIEW.update(key=key, t=t, v=_TRAY_VIEW.get("v", 0) + 1)
@@ -881,28 +877,6 @@ def _analyze_song_(sp: str, need_drop: bool, keys_too: bool = True) -> dict:
 def store_beats(song: Path, b, d, note: str):
     with LOCK:
         _nb().set_grid(song, b, d, note, by=who(), why="grid")
-
-
-def refit_from_marks(song: Path, mark: dict, fit_intro: bool = False):
-    """Andy 2026-12-12 03:44: when his Pickup and Drop don't fit the grid, re-track it from them.
-    Andy 2026-12-15 02:32: an Intro off the 1 is never fixed by itself; only his one-click Fix (fit_intro) re-tracks the
-    grid with the smallest tempo change that puts both the Intro and The One on a 1 (whole bars apart)."""
-    import feel
-    has_intro = False  # Andy 07:36 Dec 16: the Intro is just a part; it never re-tracks or pins the grid
-    if has_intro and not fit_intro:
-        return None
-    t0 = mark.get("intro_time") if has_intro else (mark.get("pickup_time") if PICKUP else None)
-    if mark.get("drop") is None or t0 is None:
-        return None
-    b, d, _ = beats_for(song)
-    out = feel.fit_marks(song, b, float(t0), float(mark["drop"]), is_bar=has_intro, whole_beats=False,
-                         drm_path=stem_path(song, "drm"))
-    if not out:
-        return None
-    nb, nd, note = out
-    store_beats(song, nb, nd, note)
-    _log(f"{song.name}: {note}")
-    return note
 
 
 def refit_from_anchor(song: Path, drop_t: float, anchor):
@@ -1598,8 +1572,6 @@ def song_info(rel: str, compute_beats: bool = True):
         out["stems"].append({"tag": typ, "rel": path_to_rel(f), "silent": "Silent stems" in str(f.parent) or app_home() / "Silent stems" in f.parents,
                              "start_beat": (a or {}).get("start"), "markers": (a or {}).get("markers"), "first_sound": e.get("first_sound"),
                              "match": e.get("markers_match")})
-    mk = out["mark"]
-    out["sections"] = {tag: {"rel": path_to_rel(f), "span": mk.get(k)} for k, tag in SEC_TAGS.items() if (f := stem_path(song, tag))}
     for x in tray():
         if x["rel"] == rel:
             out["flags"] = x.get("flags", [])
@@ -1797,8 +1769,8 @@ def _pred_key(song: Path, mk: dict) -> str:
 
 
 def pred_for(song: Path, mk: dict):
-    """(guesses, still to work out). Nothing to guess when the song has no Drop or already keeps its own fills and loops."""
-    if mk.get("drop") is None or (mk.get("fills") is not None and mk.get("secA") is not None and mk.get("secB") is not None):
+    """(guesses, still to work out). Nothing to guess when the song has no Drop or already keeps its own fills."""
+    if mk.get("drop") is None or mk.get("fills") is not None:
         return None, False
     with _PLOCK:
         if _PRED["mem"] is None:
@@ -1815,7 +1787,7 @@ def pred_store(rel: str, v: dict):
     with _PLOCK:
         if _PRED["mem"] is None:
             _PRED["mem"] = _read(PRED_FILE, {})
-        _PRED["mem"][rel] = {"key": _pred_key(song, mk), "v": {k: v.get(k) for k in ("fills", "secA", "secB")}}
+        _PRED["mem"][rel] = {"key": _pred_key(song, mk), "v": {k: v.get(k) for k in ("fills",)}}
         _PRED["dirty"] += 1
         if _PRED["dirty"] >= 10 or not _PRED["q"]:
             _write(PRED_FILE, _PRED["mem"])
@@ -1885,7 +1857,7 @@ def _pred_worker():
                 if ex is not None:
                     _stop_pool(ex)
                     ex = None
-                pred_store(rel, {"fills": [], "secA": None, "secB": None, "error": str(e)[:80]})
+                pred_store(rel, {"fills": [], "error": str(e)[:80]})
             with _PLOCK:
                 _PRED["busy"].discard(rel)
     finally:
@@ -2035,7 +2007,7 @@ def clips(song: Path, answers: dict):
     sdb = dict(aps.START_DB)
     sdb.update({k: float(tp["start"][k]) for k in ("drm", "ton", "vox")}); sdb["fill"] = sdb["drm"]
     aps.warp_stems(song.parent, drm_from=answers.get("drm", "drop"), vt_from=answers.get("vt", "first"),
-                   pickup=answers.get("pick", "next") if PICKUP else "next", files=files,
+                   pickup="next", files=files,
                    from_parts={t: pre_name(answers.get("from_" + t)) for t in ("drm", "ton", "vox") if answers.get("from_" + t)},
                    clip_for=lambda typ, base: clip_settings(song.parent, song.stem, typ),
                    pickup_beats=PICKUP_FROM,  # Andy 2026-12-12 05:20: the app picks the pickup itself (no setting)
@@ -2107,7 +2079,6 @@ def record_answer(rel: str, source="touched"):
     with LOCK:
         _nb().set_answer(song, {"drop": float(m["drop"]), "section": (sec[1] if isinstance(sec, list) else sec),
                   "intro": m.get("intro"), "intro_time": m.get("intro_time"), "source": source,
-                  "pickup": m.get("pickup_time"),  # ADR 0082 item 4; own slot since ADR 0083
                   "intro_kind": m.get("intro_kind"), "intro_note": m.get("intro_note"), "notes": m.get("notes"), "note_tags": m.get("note_tags"),
                   "train": m.get("train", True) is not False,
                   "type": m.get("type"), "bpm": bpm,
@@ -2217,16 +2188,6 @@ def _save_song(rel: str, edit: dict):
         backup.mkdir(exist_ok=True)
         shutil.copy2(asd, backup / f"{song.name}.{int(time.time())}.asd")
     refit = None
-    if (edit.get("fit_intro") or any(k in edit for k in ("drop", "intro", "intro_time", "pickup_time", "pickup_beat"))) and not edit.get("markers"):
-        try:
-            refit = refit_from_marks(song, mark, fit_intro=bool(edit.get("fit_intro")))
-        except Exception as e:  # noqa: BLE001
-            _log(f"{song.name}: re-track from marks skipped ({e})")
-        if refit:
-            edit = {**edit, "regrid": True}
-            if asd.exists():  # the old map is kept, as for every warp edit
-                (_aps().undo_dir(song.parent) / "asd-history").mkdir(exist_ok=True)
-                shutil.copy2(asd, _aps().undo_dir(song.parent) / "asd-history" / f"{song.name}.{int(time.time())}.asd")
     if edit.get("anchor") and mark.get("drop") is not None:  # Drop + one marker on a later 1 (Andy 05:09)
         try:
             refit = refit_from_anchor(song, float(mark["drop"]), edit["anchor"]) or refit
@@ -2265,9 +2226,8 @@ def _save_song(rel: str, edit: dict):
     if not edit.get("grid_only"):  # Andy 05:42: fill and tonA/tonB come after the grid is confirmed, never before
         if "fill" in edit:
             save_mark(song, fill_checked=True)  # Andy set or removed the fill himself: the finder leaves it alone
-        warp_changed = bool(edit.get("markers") or edit.get("regrid") or "drop" in edit or "half" in edit)
-        find_after_confirm(song, moved="secA" in edit or "secB" in edit, recut=warp_changed or "fill" in edit or "fills" in edit)
-    if "fills" in edit or "secA" in edit or "secB" in edit:  # ADR 0076 item 19: every 5 dragged regions, the app learns
+        find_after_confirm(song)
+    if "fills" in edit:  # ADR 0076 item 19: every 5 dragged regions, the app learns
         try:
             import questions
             questions.count_regions(rel, before, edit)
@@ -2441,29 +2401,20 @@ def fill_span(song: Path, fill):
     return start, end, time_at(start), time_at(end), mk
 
 
-SEC_TAGS = {"secA": "loop1", "secB": "loop2"}  # Andy 05:53: (tonA)/(tonB) renamed (loop1)/(loop2), files too
-OLD_LOOP_TAG = {"loop1": "tonA", "loop2": "tonB"}
-# Andy 2026-12-15 05:16-05:17: loop1/loop2 aren't needed any more. Off everywhere: no finding, no checking, no cutting,
-# no names. Saved secA/secB stay in the marks (training data); turn this back on to bring them back.
-LOOP12 = False
-# Andy 2026-12-15 05:22 (card): no Pickup marker any more, just the Intro's 1 and The One. Nothing places, asks about or
-# uses a Pickup (clips start on the next 1, fills come from the fill finder alone, the grid fits from the Intro + One).
-# Saved pickup_time values stay in the marks (training data).
-PICKUP = False
 
 
 def cut_predict(rel: str, store: bool = True) -> dict:
-    """Cut mode (Andy 2026-12-12 04:27): what the app itself would pick for this song's Fill and tonA/tonB right now,
+    """Cut mode (Andy 2026-12-12 04:27): what the app itself would pick for this song's Fill right now,
     with the current numbers. Nothing is saved; the page shows these as dashed guesses until Andy keeps or moves them."""
     import tuning
     song = rel_to_path(rel)
     m = mark_of(song)
-    out = {"fill": None, "fills": [], "secA": None, "secB": None, "why": []}
+    out = {"fill": None, "fills": [], "why": []}
     if m.get("drop") is not None and stem_path(song, "drm") and m.get("fills") is None:  # ADR 0076: every fill type, as guesses
         try:
             import fills as FL
             b0, d0, _ = beats_for(song)
-            out["fills"] = FL.find(song, b0, d0, float(m["drop"]), pickup_t=m.get("pickup_time") if PICKUP else None, part_starts=part_times(song))
+            out["fills"] = FL.find(song, b0, d0, float(m["drop"]), part_starts=part_times(song))
         except Exception as e:  # noqa: BLE001
             out["why"].append(f"fills: {e}")
     drm = stem_path(song, "drm")
@@ -2477,20 +2428,6 @@ def cut_predict(rel: str, store: bool = True) -> dict:
             out["why"].append(f"fill finder: {e}")
     else:
         out["why"].append("fill finder needs the drum stem and the Groove")
-    g = read_asd(song)
-    if LOOP12 and stem_path(song, "ton") and g and len(g.get("markers") or []) >= 2:
-        try:
-            bars = max(1, int(settings(song.parent).get("sectionBars", 8) or 8))
-            r = find_loops(song, g["markers"], bars)
-            if r.get("sure"):
-                out["secA"] = [r["a"][0], r["a"][0] + 4 * bars]
-                out["secB"] = [r["b"][0], r["b"][0] + 4 * bars] if r.get("b") else None
-                if r.get("how"):
-                    out["why"].append("loop1/loop2: " + r["why"])
-            else:
-                out["why"].append("loop1/loop2: " + str(r.get("why")))
-        except Exception as e:  # noqa: BLE001
-            out["why"].append(f"section finder: {e}")
     if store:
         try:
             pred_store(rel, out)
@@ -2635,21 +2572,13 @@ def _chords_fn(song: Path):
     return fn
 
 
-def find_after_confirm(song: Path, moved: bool = False, recut: bool = True) -> list:
-    """On Confirm (ADR 0076 items 8-11): re-check the fills on the final grid (Andy's own regions win), find or keep
-    tonA/tonB, pin each kept fill's first hit and both ends of each loop on the full song's warp (stems inherit it),
-    then cut every region showing: one file per fill type, named by fills.fill_tag, and the two loops. Returns flags."""
+def find_after_confirm(song: Path) -> None:
+    """On Confirm (ADR 0076 items 8-11): re-check the fills on the final grid (Andy's own regions win) and pin each
+    kept fill's first hit on the full song's warp (stems inherit it)."""
     import fills as FL
     m = mark_of(song)
     if not m.get("confirmed"):
-        return []
-    flags = []
-    try:  # the loops first: their ends are pins too
-        if LOOP12:
-            flags = cut_sections(song, moved=moved, find_only=True)
-    except Exception as e:  # noqa: BLE001
-        _log(f"{song.name}: loop1/loop2 skipped ({e})")
-    m = mark_of(song)
+        return
     found = []
     try:
         if m.get("drop") is not None and stem_path(song, "drm"):
@@ -2659,22 +2588,21 @@ def find_after_confirm(song: Path, moved: bool = False, recut: bool = True) -> l
                 except Exception as e:  # noqa: BLE001
                     _log(f"{song.name}: parts not found ({e})")
             b, d, _ = beats_for(song)
-            found = FL.find(song, b, d, float(m["drop"]), pickup_t=m.get("pickup_time") if PICKUP else None, part_starts=part_times(song))
+            found = FL.find(song, b, d, float(m["drop"]), part_starts=part_times(song))
     except Exception as e:  # noqa: BLE001
         _log(f"{song.name}: fill finder skipped ({e})")
     mine = [f for f in (m.get("fills") or []) if f.get("by") == "andy"]
     keep = FL.merge([dict(f, by="app") for f in found], mine)
     save_mark(song, fills=keep + [f for f in mine if f.get("removed")], fill_checked=True)
     try:
-        n = FL.add_pins(song, FL.pins(song, keep, {k: m.get(k) for k in SEC_TAGS}))
+        n = FL.add_pins(song, FL.pins(song, keep))
         if n:
-            _log(f"{song.name}: {n} warp marker{'s' if n != 1 else ''} pinned on fills/loops")
+            _log(f"{song.name}: {n} warp marker{'s' if n != 1 else ''} pinned on fills")
             clips(song, folder_answers(song.parent))  # the stems take the full song's new map
     except Exception as e:  # noqa: BLE001
-        _log(f"{song.name}: fill/loop pins skipped ({e})")
+        _log(f"{song.name}: fill pins skipped ({e})")
     if CUT_ON_CONFIRM:
         cut_regions(song)
-    return flags
 
 
 # Andy 2026-12-13 18:19 (auto-markers.md): NO fill or loop files are cut on Confirm any more. Confirmed songs with the
@@ -2808,18 +2736,13 @@ def song_parts(rel: str, again: bool = False) -> dict:
 
 
 def cut_regions(song: Path) -> None:
-    """Cut the song's fill files and loop1/loop2 files from its kept regions (what Confirm used to do)."""
+    """Cut the song's fill files and part loops from its kept regions (what Confirm used to do)."""
     m = mark_of(song)
     keep = [f for f in (m.get("fills") or []) if not f.get("removed")]
     try:
         cut_fills(song, keep)
     except Exception as e:  # noqa: BLE001
         _log(f"{song.name}: fill cuts skipped ({e})")
-    try:
-        if LOOP12:
-            cut_sections(song, keep_spans=True)
-    except Exception as e:  # noqa: BLE001
-        _log(f"{song.name}: loop1/loop2 cut skipped ({e})")
     try:
         cut_part_loops(song)
     except Exception as e:  # noqa: BLE001
@@ -2887,13 +2810,11 @@ def cut_part_loops(song: Path) -> list:
     return made
 
 
-def regions_open(m: dict) -> tuple:
-    """(fills still to check, loops still to check) for a confirmed song."""
+def regions_open(m: dict) -> bool:
+    """Fills still to check on a confirmed song."""
     if not m or not m.get("confirmed"):
-        return False, False
-    fo = any(f.get("by") != "andy" and not f.get("removed") for f in (m.get("fills") or [])) and not m.get("fills_ok")
-    lo = LOOP12 and bool(m.get("secA") or m.get("secB")) and not m.get("loops_ok") and not m.get("sec_by_andy")
-    return fo, lo
+        return False
+    return any(f.get("by") != "andy" and not f.get("removed") for f in (m.get("fills") or [])) and not m.get("fills_ok")
 
 
 def set_checked(rel: str, what: str, on: bool = True) -> dict:
@@ -2958,109 +2879,6 @@ def cut_fills(song: Path, fills: list) -> list:
         out.append(dest)
     tray_update(path_to_rel(song), fill_pending=False)
     return out
-
-
-def find_loops(song: Path, markers, bars: int) -> dict:
-    """loop1/loop2 starts: the learned finder (loops.py) once Andy has used a loop lesson, else the old one."""
-    import loops
-    m = mark_of(song)
-    if m.get("parts") and m.get("drop") is not None:  # Andy 18:57: loops from two different parts
-        try:
-            import parts as PT
-            b, _, _ = beats_for(song)
-            ka, kb = PT.loops_from_parts(song, b, float(m["drop"]), m["parts"], bars)
-            if ka is not None:
-                return {"sure": True, "gap": 0.0, "a": (ka, ka + 4.0 * bars), "b": (kb, kb + 4.0 * bars) if kb is not None else None,
-                        "how": "parts", "why": "from two different parts"}
-        except Exception as e:  # noqa: BLE001
-            _log(f"{song.name}: loops from parts skipped ({e})")
-    w = loops.current(song)
-    if w.get("on"):
-        try:
-            r = loops.find(song, markers, bars, w)
-            if r.get("sure"):
-                return r
-        except Exception as e:  # noqa: BLE001
-            _log(f"{song.name}: learned loop finder skipped ({e})")
-    import soundfile as sf
-    import sections
-    y, sr = sf.read(str(song), always_2d=True)
-    return sections.find(y, sr, markers, bars, stem_levels=_stem_levels_fn(song), chords=_chords_fn(song))
-
-
-def cut_sections(song: Path, moved: bool = False, find_only: bool = False, keep_spans: bool = False) -> list:
-    """(tonA)/(tonB) loop files (ADR 0073, Andy 2026-12-12): N bars (setting sectionBars, default 8) of the tonal stem
-    from the song's calmer and busiest sections, found from the full song (sections.find) on its warp map. Each
-    file gets the full song's map cut to the piece and the (ton) clip settings, looping its N bars. Boxes Andy moved
-    (marks secA/secB, in beats from the 1.1.1, sec_by_andy) are kept. Too-alike parts: no cut, one flag."""
-    import soundfile as sf
-    s = settings(song.parent)
-    ton = stem_path(song, "ton")
-    g = read_asd(song)
-    if s.get("sections", "On") != "On" or not ton or not g or len(g.get("markers") or []) < 2:
-        return []
-    bars = max(1, int(s.get("sectionBars", 8) or 8))
-    m = mark_of(song)
-    mk_full = g["markers"]
-    if moved or keep_spans or m.get("sec_by_andy"):
-        spans = {k: m.get(k) for k in SEC_TAGS}
-        if moved:
-            save_mark(song, sec_by_andy=True)
-        flag = []
-    else:
-        r = find_loops(song, mk_full, bars)
-        if not r.get("sure"):
-            for k, tag in SEC_TAGS.items():  # an earlier cut would now disagree with the flag: take it away
-                old = stem_path(song, tag)
-                for f in ([old, old.with_name(old.name + ".asd")] if old else []):
-                    if f.exists():
-                        f.unlink()
-            save_mark(song, secA=None, secB=None, sec_gap=r.get("gap"))
-            return [f"loop1/loop2: {r['why']}"] if r.get("gap") is not None else []  # flag only too-alike parts, not short songs
-        spans = {"secA": [r["a"][0], r["a"][0] + 4 * bars], "secB": [r["b"][0], r["b"][0] + 4 * bars] if r.get("b") else None}
-        save_mark(song, **spans, sec_gap=r["gap"])
-        flag = []
-    if find_only or not mark_of(song).get("confirmed"):
-        return flag  # Andy 2026-12-12 03:17: files are cut only once the song's grid is confirmed (Save/Confirm)
-    import numpy as np
-    bs = np.array([x[0] for x in mk_full], float); ts = np.array([x[1] for x in mk_full], float)
-
-    def time_at(b):
-        if b <= bs[0]:
-            return ts[0] + (b - bs[0]) * (ts[1] - ts[0]) / (bs[1] - bs[0])
-        if b >= bs[-1]:
-            return ts[-1] + (b - bs[-1]) * (ts[-1] - ts[-2]) / (bs[-1] - bs[-2])
-        return float(np.interp(b, bs, ts))
-    info = sf.info(str(ton))
-    for k, tag in SEC_TAGS.items():
-        sp = spans.get(k)
-        if not sp:
-            old = stem_path(song, tag)  # Andy removed the box in teach mode: take the old cut away
-            for f in ([old, old.with_name(old.name + ".asd")] if old else []):
-                if f.exists():
-                    f.unlink()
-            continue
-        b0 = float(sp[0])  # always whole bars, so it loops; a box Andy stretched keeps its own length (teach mode)
-        b1 = b0 + (max(4.0, round((float(sp[1]) - b0) / 4) * 4) if len(sp) > 1 and sp[1] is not None else 4 * bars)
-        a, b = time_at(b0), time_at(b1)
-        if a < 0 or b > info.duration + 0.05:
-            continue
-        y, sr = sf.read(str(ton), start=int(a * info.samplerate), stop=int(b * info.samplerate), always_2d=True)
-        dest = ton.parent / f"{base_name(song)} ({tag}).flac"  # next to the (ton) it's cut from
-        sf.write(str(dest), y, sr, subtype="PCM_24", format="FLAC")
-        asd = dest.with_name(dest.name + ".asd")
-        if asd.exists():
-            asd.unlink()
-        mk, _ = _fp().derive_markers(mk_full, a, b, a)
-        clip = {**clip_settings(song.parent, song.stem, "ton"), "loop_on": True,
-                "loop_start_beat": mk[0][0], "loop_end_beat": mk[-1][0]}
-        _fp().write_one(dest, mk, "ComplexPro", mk[0][0], mk[-1][0], clip=clip)
-        _ledger_mark(song, str(dest.relative_to(song.parent)), asd)
-        oldf = ton.parent / f"{base_name(song)} ({OLD_LOOP_TAG[tag]}).flac"  # the same loop cut before the rename
-        for f in (oldf, oldf.with_name(oldf.name + ".asd")):
-            if f.exists():
-                f.unlink()
-    return flag
 
 
 def easy_score(prefix: str = "") -> dict:
@@ -4132,8 +3950,7 @@ def place_one(s, b, d, pre=None) -> dict:
     except Exception as e:  # noqa: BLE001
         skipped.append(f"verse-1 check skipped ({e})")
     # The one-part pickup step (lone_pickup moving The One onto where the band lands) is gone from here (scoreboard
-    # 2026-12-14: The One scores the same 23/44 without it, and the upbeat Pickup finder alone gets 3/6 right with 13
-    # added vs 2/6 with 24). The Pickup is placed only by pickup_spot in _drop_flags.
+    # 2026-12-14: The One scores the same 23/44 without it).
     out.update(t=float(t), how=how, flat=flat)
     return out
 
@@ -4143,7 +3960,7 @@ def _after_clips(s, r, answers, pre, flags, b, pile_in, note, t0, t1, took):
     if True:
         t2 = time.time()
         mk = mark_of(s) or {}
-        # Andy 2026-12-12 05:42: the fill and tonA/tonB are found only AFTER the grid is confirmed (they rely on a
+        # Andy 2026-12-12 05:42: the fill is found only AFTER the grid is confirmed (they rely on a
         # correct grid), so the batch doesn't guess them. A song confirmed earlier still gets its files here.
         if mk.get("confirmed"):
             find_after_confirm(s)
@@ -4210,19 +4027,6 @@ def _drop_flags(s, beats, downs, t, how, flat, pc=None):
         _auto_intro(s, beats, t, downs)
     except Exception as e:  # noqa: BLE001
         _log(f"{s.name}: intro finder skipped ({e})")
-    mk = mark_of(s)
-    if PICKUP and mk.get("pickup_how") == "one part leads in" and mk.get("pickup_time") is not None:
-        if mk.get("intro") not in (None, "none") and mk.get("intro_time") is not None:
-            save_mark(s, pickup_time=None, pickup_beat=None, pickup_how=None)  # inside an intro: that part IS the intro
-        else:
-            try:
-                pin_intro(s, float(mk["pickup_beat"]), float(mk["pickup_time"]))
-            except Exception as e:  # noqa: BLE001
-                _log(f"{s.name}: pickup pin skipped ({e})")
-    try:
-        _auto_pickup(s, beats, t)
-    except Exception as e:  # noqa: BLE001
-        _log(f"{s.name}: pickup finder skipped ({e})")
     # Andy 2026-12-12 (ADR 0071): drift and a tempo change at the Drop aren't flags: the warp markers follow the band
     # (1.1.1 always has its own marker on the hit). The grid is flagged only when its markers miss the drum hits.
     off = grid_off_drums_ms(s, pc.get("drm_env"))
@@ -4725,79 +4529,7 @@ def _auto_intro(s, beats, drop_t, downs=None):
     _log(f"{s.name}: Intro at {t:.2f}s ({ib:+g} beats), {how}")
 
 
-PICKUP_FROM = 2.5  # a first sound from the & of 3 on is a pickup (Andy 2026-12-12 05:20)
-
-
-def _auto_pickup(s, beats, drop_t):
-    """Andy 2026-12-12 05:17-05:21: a pickup can sit on an upbeat; the app picks where (the & of 3, beat 4 or the & of
-    4) and he drags it when it's wrong. Skipped when the song already has a Pickup. See pickup_spot. It always leads
-    into The One, even when the song has an Intro (scoreboard 2026-12-14: 5 of his 6 Pickups right, was 3 when it
-    led into the Intro's 1; 11 added where he has none, was 13)."""
-    # Andy 05:23 Dec 15: no Pickup marker, but the app still remembers that a song comes in with a pickup (a lead-in
-    # before The One): it is found and saved quietly, shown as "· pickup" in the library's Start column, never pinned
-    m = mark_of(s)
-    if m.get("pickup_time") is not None:
-        return
-    spot = pickup_spot(s, beats, drop_t)  # scoreboard 2026-12-14: his Pickups lead into The One, also after an Intro (5/6 vs 3/6)
-    if not spot:
-        return
-    t, beat, hb, off = spot
-    save_mark(s, pickup_time=round(t, 4), pickup_beat=beat, pickup_how="pickup finder")
-    if not PICKUP:
-        return
-    try:
-        pin_intro(s, beat, t)
-    except Exception as e:  # noqa: BLE001
-        _log(f"{s.name}: pickup pin skipped ({e})")
-    where = {-1.5: "the & of 3", -1.0: "beat 4", -0.5: "the & of 4"}.get(hb, f"{hb} beats")
-    _log(f"{s.name}: Pickup on {where} before the {'Intro' if off else 'Groove'}")
-
-
-def pickup_spot(s, beats, drop_t, m=None):
-    """The upbeat Pickup finder, writing nothing. Only the bar before the Drop is heard, so a loose, off-grid intro
-    earlier on doesn't count: a part that is quiet in that bar and comes in from the & of 3 on is a pickup. The
-    earliest such entry (drums, tonal or vocal), snapped to the nearest half beat. ADR 0083: the Pickup leads into the
-    Intro's 1 when there is one (m = the song's marks), else the Drop. Returns (time, beat, half-beats before, intro
-    offset) or None."""
-    import numpy as np
-    m = m or {}
-    aps = _aps()
-    bt = np.asarray(beats, float)
-    off = 0.0
-    if m.get("intro") not in (None, "none") and m.get("intro_time") is not None and m.get("intro_beat") is not None:
-        if m.get("intro_how") == "first sound":
-            return None  # nothing plays before a loose intro's first sound
-        off, drop_t = float(m["intro_beat"]), float(m["intro_time"])
-    i0 = int(np.argmin(abs(bt - drop_t)))
-    idx = np.arange(len(bt)) - i0
-    P = float(np.median(np.diff(bt[i0:i0 + 9]))) if len(bt) > i0 + 2 else 0.5
-    # the bar before the Drop, extrapolated at the groove's beat when the song starts less than a bar before it
-    tb = lambda b: float(np.interp(b, idx, bt)) if i0 + b >= 0 else float(bt[i0] + b * P)  # noqa: E731
-    beat_s = P
-    bar0, lo, hi = tb(-4), tb(-(4 - PICKUP_FROM)) - 0.25 * beat_s, tb(-0.25)
-    ent = []
-    for typ in ("drm", "ton", "vox"):
-        f = stem_path(s, typ)
-        if not f or "Silent stems" in str(f.parent):
-            continue
-        pk = _hear().peak50(f)
-        thr = 10 ** (aps.START_DB.get(typ, -40.0) / 20)
-        on = pk >= thr
-        a, z = int(max(0.0, bar0) / 0.05), int(hi / 0.05)
-        for k in range(max(a, int(lo / 0.05)), min(z + 1, len(on))):
-            if on[k]:
-                if not on[a:k].any() and on[k:k + 10].sum() >= 2:  # quiet in the bar until here, then really in
-                    ent.append(k * 0.05 + 0.03)  # 50 ms frames: the hit sits just after the frame start
-                break
-    if not ent:
-        return None
-    te = min(ent)
-    b = float(np.interp(te, bt, idx)) if te >= bt[0] else float((te - bt[i0]) / P)
-    hb = min(-0.5, max(-(4 - PICKUP_FROM), round(b * 2) / 2))
-    t = tb(hb)
-    if t < 0.02 or te < 0.1:  # before the file starts, or just the song's own first sound
-        return None
-    return t, hb + off, hb, off
+PICKUP_FROM = 2.5  # a stem's first sound from the & of 3 on starts its clip on the next 1 (Andy 2026-12-12 05:20)
 
 
 def _stem_flags(s, levels=None):

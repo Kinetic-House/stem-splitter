@@ -4,7 +4,7 @@ const QS = {
   start: [  // Andy 03:34: no preset question; a new folder starts from everything learned so far (answers.from = 'all')
   ],
   _old: [
-    ['from', 'Start from which preset?', 'A preset holds clip starts, pickup, felt tempo, grid and Beat finder numbers. This folder gets its own copy. The closest folder is pre-selected.', [['default', 'Default']]],
+    ['from', 'Start from which preset?', 'A preset holds clip starts, felt tempo, grid and Beat finder numbers. This folder gets its own copy. The closest folder is pre-selected.', [['default', 'Default']]],
   ],
   export: [
     ['live', 'Write Live browser tags?', 'Close Live first. Tags (Key, e.g. Key|A#m, and stem type) go on after the rename.', [['yes', 'Yes'], ['no', 'No']]],
@@ -106,7 +106,7 @@ function renderSettings() {
   const sel = (k, opts, v) => `<select class="sel" data-k="${k}">${opts.map((o) => `<option ${String(o) === String(v) ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
   const psel = (k, opts, v) => `<select class="sel" data-p="${k}">${opts.map((o) => `<option ${String(o) === String(v) ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
   const num = (k, v, lo, hi) => `<input class="sel" type="number" min="${lo}" max="${hi}" step="1" data-p="${k}" value="${v}" style="width:58px">`;
-  const slider = (fam, k) => { const rg = (P.ranges[fam] || {})[k] || [0, 1], lo = Math.min(...rg), hi = Math.max(...rg), st = fam === 'intro' && k === 'run' ? 1 : fam === 'start' && k !== 'pickup' ? 1 : (hi - lo) / 40;
+  const slider = (fam, k) => { const rg = (P.ranges[fam] || {})[k] || [0, 1], lo = Math.min(...rg), hi = Math.max(...rg), st = fam === 'intro' && k === 'run' ? 1 : fam === 'start' ? 1 : (hi - lo) / 40;
     if (fam === 'fill' && k === 'on') return `<label>${TUNE_LABELS[fam][1][k]}<input type="checkbox" data-p="${fam}.${k}" ${pr[fam][k] ? 'checked' : ''}></label>`;
     if (fam === 'fill' && (k === 'shortest' || k === 'longest')) return `<label>${TUNE_LABELS[fam][1][k]}<select class="sel" data-p="${fam}.${k}">${[1, 2, 4].map((n) => `<option value="${n}" ${+(pr[fam][k] ?? (k === 'longest' ? 4 : 1)) === n ? 'selected' : ''}>${tuneFmt('fill', k, n)}</option>`).join('')}</select></label>`;
     return `<label title="${esc(fam + '.' + k)}">${TUNE_LABELS[fam][1][k]}<span style="display:flex;gap:4px;align-items:center"><input type="range" min="${lo}" max="${hi}" step="${st}" value="${pr[fam][k]}" data-p="${fam}.${k}" style="flex:1;min-width:0"><span class="v" data-fmt="${fam}.${k}" style="width:44px;text-align:right">${tuneFmt(fam, k, +pr[fam][k])}</span></span></label>`; };
