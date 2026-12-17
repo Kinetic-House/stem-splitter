@@ -1005,7 +1005,7 @@ document.addEventListener('contextmenu', (e) => { if (!e.target.closest || !e.ta
 function bbText(n, floor) { const bl = barLen(), b = Math.max(0, floor ? Math.floor(n + 1e-6) : Math.round(n)), br = Math.floor(b / bl), bt = b % bl;
   return bt ? `${br}.${bt}` : String(br); }
 function barCounter() { let el = $('#barctr'); const mid = $('#sbmid'); if (!mid || !S.info) return; if (!el) { el = document.createElement('span'); el.id = 'barctr'; const tr = $('#trslot'); tr ? tr.after(el) : mid.append(el); }
-  const BLUE = '#9fd0e6', bl = barLen(), unit = (s) => `${s} bar${s === '1' ? '' : 's'}`;
+  const BLUE = '#9fd0e6', bl = barLen(), unit = (s) => s;  // Andy 05:35 Dec 17: just the numbers, no "bars" (tooltips say what they count)
   const sr = S.selRange && S.selRange[1] - S.selRange[0] > 0.01 ? S.selRange : null;
   let span = null; // what is picked: [start, end, colour, name]
   if (sr) { // a highlight that is exactly one part (clicking a part's name highlights it) counts as that part, in its colour
@@ -1016,9 +1016,9 @@ function barCounter() { let el = $('#barctr'); const mid = $('#sbmid'); if (!mid
   let txt = '', col = BLUE, tip = '';
   const pb = S.playing && S.playBeat != null ? S.playBeat : null;
   if (pb != null) { const len = span ? bbText(span[1] - span[0]) : '';
-    if (span && pb >= span[0] - 1e-6 && pb < span[1] - 1e-6) { txt = `${bbText(pb - span[0], true)} of ${unit(len)}`; col = span[2]; tip = `How far into ${span[3]}`; }
-    else { const from = beatAt(S.playT0 || 0); txt = unit(bbText(pb - from, true)); tip = 'How far it has played since the line'; } }
-  else if (span) { txt = unit(bbText(span[1] - span[0])); col = span[2]; tip = `Length of ${span[3]} (bars.beats)`; }
+    if (span && pb >= span[0] - 1e-6 && pb < span[1] - 1e-6) { txt = `${bbText(pb - span[0], true)} of ${unit(len)}`; col = span[2]; tip = `How far into ${span[3]}, in bars.beats, of its length`; }
+    else { const from = beatAt(S.playT0 || 0); txt = unit(bbText(pb - from, true)); tip = 'How far it has played since the line, in bars.beats'; } }
+  else if (span) { txt = unit(bbText(span[1] - span[0])); col = span[2]; tip = `Length of ${span[3]} in bars.beats`; }
   if (el._t !== txt + col) { el._t = txt + col; el.textContent = txt; el.style.color = `color-mix(in srgb, ${col} 70%, #fff)`; el.title = tip; } }
 function hdrStep() { const bar = $('#songbar'); if (!bar || !S.song) return;
   const st = S.lfilter === 'answer' ? (typeof S.tstep === 'number' && S.tstep !== 0 ? 'learn' : 'start') : S.lfilter === 'ready' ? 'export' : 'listen';
