@@ -69,9 +69,10 @@ function rkRender() {
 // Only for songs whose parts he set; fills aren't marked.
 function rkVsScan(reps) {
   if (!document.body.classList.contains('wvres') || !S.info) return null; const m = S.info.mark || {}, g = ((m.app_guess || {}).parts || []).filter((p) => p.b != null);
-  if (!m.parts_by_andy || !g.length) return null;
+  if (!g.length || !(typeof wvMine === 'function' ? wvMine() : m.parts_by_andy)) return null;  // marks as soon as he changes a part (Andy 17:28)
   let ok = 0, fix = null;
-  for (const r of reps) { if (r.b == null || r.nm === 'Fills') continue;
+  const mine = new Set(partsNow().filter((p) => m.parts_by_andy || p.by === 'andy').map((p) => p.b));  // before Set: only the parts he changed
+  for (const r of reps) { if (r.b == null || r.nm === 'Fills' || !mine.has(r.b)) continue;
     const near = g.reduce((a, p) => (!a || Math.abs(p.b - r.b) < Math.abs(a.b - r.b) ? p : a), null), here = near && Math.abs(near.b - r.b) <= 0.25 ? near : null;
     if (here && here.name === r.nm) ok++; else if (!fix) fix = { r, scan: here ? here.name : 'nothing here' }; }
   if (fix) return { s: 'fix', scan: fix.scan, tip: `${fix.r.lb}: Scan guessed ${fix.scan}` };
