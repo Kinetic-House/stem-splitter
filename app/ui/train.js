@@ -32,7 +32,7 @@ function quietRow(x, mk) { const T = S.tuning; if (!T || !T.rows || typeof kindO
 function learnSure(rel, k) { const x = typeof trayOf === 'function' ? trayOf(rel) : null; if (!x || x.st !== 'done') return false;
   const tp = (typeof openTopics === 'function' && openTopics(x)) || [];
   if (k === 'one') return !tp.includes('drop'); if (k === 'intro') return !tp.includes('intro');
-  if (k === 'count') return !tp.some((t) => ['tempo', 'meter', 'restart'].includes(t)); if (k === 'key') return !tp.includes('key');
+  if (k === 'count') return !tp.some((t) => ['tempo', 'meter'].includes(t)); if (k === 'key') return !tp.includes('key');
   if (k === 'starts' || k === 'names') return !tp.includes('section') && quietRow(x, 'parts');
   if (k === 'fills') return !x.fills_open && quietRow(x, 'fills');
   if (k === 'loops') return true;  // loop1/loop2 are gone (Andy 05:16); part loops are his own, nothing to check
@@ -434,17 +434,16 @@ addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && e.shiftKey && (k === 'ArrowLeft' || k === 'ArrowRight')) { stop(); return lineUpOne(k === 'ArrowRight' ? 1 : -1, false); }  // Andy 00:54
   if (e.altKey && !e.metaKey && !e.ctrlKey && (k === 'ArrowLeft' || k === 'ArrowRight') && (S.sel === 'drop' || S.sel === 'intro')) { stop(); return lineUpOne(k === 'ArrowRight' ? 1 : -1, true); }
 }, true);
-// Line up the 1 (Andy 23:18-23:19, keys 00:54 Dec 15): Cmd+Shift+arrows move the bar lines a beat FROM THE SELECTED FLAG onward
-// (none = whole song), kept as his "1 moved" answer (the Restart). Option+arrows nudge a selected The One / Intro a little (10 ms).
+// Line up the 1 (Andy 23:18-23:19, keys 00:54 Dec 15): Cmd+Shift+arrows move Bar 1 a beat, and the whole grid with it
+// (Restart removed Dec 17: the count runs straight on from Bar 1). Option+arrows nudge a selected Bar 1 / Intro a little (10 ms).
 async function lineUpOne(d, fine) {
   if (isLocked()) return toast(VER_MSG, 3000);
   const m = M(), sel = S.sel === 'intro' || S.sel === 'part' && (partsNow()[S.selPart] || {}).name === 'Intro' ? 'intro' : S.sel === 'drop' ? 'drop' : null;
   if (fine) { if (sel === 'intro' && m.intro_time != null) { S.edit.intro_time = +(+m.intro_time + d * 0.01).toFixed(4); S.edit.intro = 'downbeat'; S.dirty = true; }  // Andy 02:45 Dec 15: fine adjust
     else { S.edit.drop = +((m.drop != null ? +m.drop : dropTime()) + d * 0.01).toFixed(4); S.edit.regrid = true; S.dirty = true; S.cursor = null; await autoGrid(); S.cursor = 0; S.sel = 'drop'; }
     ttick('count'); draw(); updateHdr(); return; }
-  const F = sel === 'intro' ? introBeat() : sel === 'drop' ? 0 : null, R = rstBeat();
-  const base = R != null ? R : F != null ? F : Math.floor(beatAt(0)), nb = base + d, t = +secAt(nb).toFixed(4);
-  try { await api('/api/song/restart', { rel: S.song, t }); S.info.mark.restarts = [t]; toast(`The 1 moved ${Math.abs(d) === 1 ? 'a beat' : Math.abs(d) + ' beats'} ${d > 0 ? 'later' : 'earlier'} from ${F != null ? 'the selected flag' : 'the start'} (saved as "1 moved")`, 2500); } catch (x) { return toast(x.message, 4000); }
+  S.edit.drop = +secAt(d).toFixed(4); S.edit.regrid = true; S.dirty = true; S.cursor = null; await autoGrid(); S.cursor = 0; S.sel = 'drop';
+  toast(`Bar 1 moved ${Math.abs(d) === 1 ? 'a beat' : Math.abs(d) + ' beats'} ${d > 0 ? 'later' : 'earlier'}`, 2500);
   ttick('count'); draw(); updateHdr();
 }
 

@@ -183,7 +183,6 @@ function miniMarks(R) {
   const m = miniM(R), mk = R.mark || {}, out = [], sec = (b) => pvSec(m, +b);
   if (m.length >= 2) out.push(['drop', 'Bar 1', LABC.drop, sec(0)]); else if (mk.drop != null) out.push(['drop', 'Bar 1', LABC.drop, +mk.drop]); // no grid yet: the suggested the Groove, as the song view shows
   // (Section dropped from view: the parts band shows where the next part starts) // at its time (beats move when a grid is rebuilt)
-  if ((mk.restarts || []).length) out.push(['restart', 'Restart', '#ff6fb5', +mk.restarts[0]]);
   const pd = R.pred || {}, guess = (x) => x.concat([true]); // the app's own guesses: drawn dashed, as in the song view
   if (!mk.fills && !mk.fill) for (const f of pd.fills || []) if (f && f.t && !f.removed) out.push(guess(['f' + f.kind, fillTag(f.kind), '#ff7aa2', +f.t[0], +f.t[1]]));
   const fl = mk.fills || (mk.fill ? [{ t: mk.fill, kind: m.length >= 2 ? String(((Math.floor(pvBeat(m, +mk.fill[0]) + 1e-6) % miniBar(R)) + miniBar(R)) % miniBar(R) + 1) : '4' }] : []);

@@ -391,7 +391,7 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 /* Scan's guesses: ONE look everywhere (Andy 2026-12-17, thread "Make Scan's guesses minimal and matching").
    A guess is only its name between two thin edges: no colour, no box, no "?". Parts and the drum / singer names sit on
    the dark parts row (grey); fills and loops sit just under the warp strip on the wave (ink). Checked or set = full colour.
-   Single-point guesses (Groove, Restart, a question's other guess) are drawn on the canvas by guessLine() in core.js. */
+   Single-point guesses (Groove, a question's other guess) are drawn on the canvas by guessLine() in core.js. */
 #wavewrap>#partsband .pt.guess b,#wavewrap>#partsband .sb.guess{background:none!important;color:var(--guess-text)!important;opacity:1;box-shadow:none;border:0;border-left:1px solid var(--guess-edge);border-right:1px solid var(--guess-edge);border-radius:0;font:400 10px/14px var(--font);padding:0 4px}
 #wavewrap>#partsband .pt.guess b{top:0;bottom:auto;left:0;right:0;transform:none;max-width:none;box-sizing:border-box}
 #wavewrap>#fillband .pt{bottom:21px!important}
