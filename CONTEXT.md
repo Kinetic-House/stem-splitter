@@ -70,10 +70,21 @@ Architecture decisions live in `docs/adr/`.
 - **Replace list**: Damaged files set aside by the health check before a batch. They aren't flags (ADR 0071).
 - **Song notebook**: Everything the app knows about one recording (marks, grid, tuning answer, every change with its date), in `Stem App/Notebooks` on the 4TB. Found by the song's sound, so Finder moves and renames keep it; identical copies share one (ADR 0086).
 
+### App words (Andy, 2026-12-16 23:04-23:10 UTC)
+
+One word per idea, used in every label, tooltip and message.
+
+- **Stages**: Import > Split > Scan > Export. Import adds a song to the library (name, Mixed In Key key/BPM, damaged check). Split makes the 4 stems. Scan makes the app's guesses. Export sends set songs to Live.
+- **Scan**: Both the stage and the app's own guessing code (the old "finders", "guesses", "tuning"). "Scan guessed the Drop", "Scan right 3 of 4". **Rescan** runs it again on songs that are already split.
+- **Check**: Andy going through Scan's guesses song by song (the old "Learn" steps and "Train"). "To check", "Check · 5 songs".
+- **Set**: Finishing a checked song (the old "Confirm"/"Confirmed"). The padlock is its icon. Scan never changes a set song.
+- **Learn**: Only Scan getting better from set songs (the old "training", "teach", "lessons", "tuning"). A lit bulb means Scan learns from that song. "Scan learned from 12 songs", "Learn now".
+- **Refresh folders**: Re-read the drive's folder list (the old "Rescan drive"). Nothing is analysed.
+
 ### App screens (ADR 0094)
 
-- **Song status**: Where a song is, from one rule set (`app/ui/status.js`): its step (Listen, Learn, Export or Problems), and whether it is learned, exported, or ready to export.
-- **View**: The open tab (Home, Learn or Export) and how its song list is ordered (`app/ui/view.js`). The tab owns the list.
+- **Song status**: Where a song is, from one rule set (`app/ui/status.js`): its step (Waiting, Check, Export or Problems), and whether it is set, exported, or ready to export.
+- **View**: The open tab (Home, Check or Export) and how its song list is ordered (`app/ui/view.js`). The tab owns the list.
 - **Screen hook**: A named, ordered handler that one screen adds before, around or after another screen's function (`app/ui/hooks.js`). It replaces wrapping the function.
 
 ## Scope

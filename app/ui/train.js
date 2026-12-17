@@ -171,14 +171,14 @@ function tBar() { const mid = $('#sbmid'); let el = $('#tqbar'); const on = tSon
   if (!on) { if (el) el.remove(); return; } if (!mid) return;
   if (!el) { el = document.createElement('span'); el.id = 'tqbar'; mid.prepend(el); el.addEventListener('click', (e) => { const b = e.target.closest('[data-ta]'); if (!b) return; if (b.dataset.ta === 'next') trainEnter(true); else trainConfirm(); }); }
   const si = S.tstep || 0, last = tNext(si) == null, q = tRegionsOnly() ? 'Are the fills right?' : (TQUESTION[si] || 'Is this step right?');
-  const h = `<span class="tqq">${q}</span><button class="tb go" data-ta="${last ? 'confirm' : 'next'}" title="${last ? 'Set this song: saves everything you set, closes the padlock, teaches the app, opens the next song (Enter)' : 'Next step (Enter)'}">${last ? 'Set this song' : 'Next'} ↵</button>`;
+  const h = `<span class="tqq">${q}</span><button class="tb go" data-ta="${last ? 'confirm' : 'next'}" title="${last ? 'Set this song: saves everything, closes the padlock, Scan learns from it, opens the next song (Enter)' : 'Next step (Enter)'}">${last ? 'Set this song' : 'Next'} ↵</button>`;
   if (el.innerHTML !== h) el.innerHTML = h; }
 // audit Dec 15: the sureness rows opened under the fold of a short Learn panel (behind Next), so the click looked dead
 function tShowRows(n = 0) { const e = document.querySelector('#trainpanel .psrows'); if (!e || !e.textContent.trim()) { if (n < 10 && (S.psOpen || {})[S.tstep || 0]) setTimeout(() => tShowRows(n + 1), 150); return; } e.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
 function trainPanel() {
   if (!trainOn()) { tBar(); return; } const p = tpanelEl(), rel = S.song, ok = !!(S.info && S.infoRel === rel), r = trec(rel); tBar();
   if (!rel || !ok) { p.dataset.h = ''; p.innerHTML = `${tRings(null, null)}<div class="thint tempty">${rel ? 'Opening ' + esc(rel.split('/').pop().replace(/\.[^.]+$/, '')) + '…' : 'No song open.'}</div>`; return; }
-  if (!tScanned(rel)) { p.dataset.h = ''; p.innerHTML = `${tRings(null, null)}<div class="thint tempty">${stepKeyOf(rel) === 'problems' ? 'This song failed its scan, so there is nothing to check yet. It is in Problems.' : 'This song hasn\'t been scanned yet, so the app has nothing to ask about it. Scan it in Listen first.'}</div>`; return; }
+  if (!tScanned(rel)) { p.dataset.h = ''; p.innerHTML = `${tRings(null, null)}<div class="thint tempty">${stepKeyOf(rel) === 'problems' ? 'This song failed its scan, so there is nothing to check yet. It is in Problems.' : 'This song hasn\'t been scanned yet, so there is nothing to check yet. Scan it first (right-click its folder > Scan new).'}</div>`; return; }
   const si = S.tstep || 0;
   const body = `${stepItems(si).map(tLine).join('')}${si === 1 ? drumsPanel() : ''}${si === 2 && !tRegionsOnly() ? '<div class="tbtns"><button class="tb" data-ta="jointiny" title="Join every part shorter than 2 bars into the part before (⌘Z undoes)">Join tiny parts</button></div>' : ''}`;
   const h = `${tRings(si, r)}<div class="tbodyp">${body}</div>
@@ -194,7 +194,7 @@ async function trainPanelClick(e) {
   const s = e.target.closest('[data-tstep]'); if (s) return trainGo(+s.dataset.tstep);
   const rg = e.target.closest('[data-tring]'); if (rg) { const i = +rg.dataset.tring; if (!S.song || !S.info) return; if (rg.classList.contains('lock')) return toast(rg.title, 1800); if (i === (S.tstep || 0)) { S.psOpen = Object.assign({}, S.psOpen, { [i]: !(S.psOpen || {})[i] }); if (!S.tuning && typeof loadTuning === 'function') loadTuning(); trainPanel(); return tShowRows(); } return trainGo(i); }
   const a = e.target.closest('[data-ta]'); if (!a) return; const k = a.dataset.ta, g = S.tgroove;
-  if (k === 'opennext') { const nx = trainNextAfter(null); if (nx) openSong(nx, false, true); else toast('No songs to learn in this folder.', 3000); return; }
+  if (k === 'opennext') { const nx = trainNextAfter(null); if (nx) openSong(nx, false, true); else toast('No songs to check in this folder.', 3000); return; }
   if (k === 'jointiny') return tJoinTiny();
   if (k === 'next') return trainEnter(true); if (k === 'confirm') return trainConfirm(); if (k === 'leave') return trainLeave();
   if (k === 'loopprev' || k === 'loopnext') { g.start_bar = (g.start_bar || 0) + (k === 'loopnext' ? 1 : -1); S.tgDirty = true; tZoom(1); tDrumGuess(); return trainPanel(); }
@@ -233,7 +233,7 @@ async function tRedo() { const rel = S.song, sig = tSig(); if (!rel || sig == nu
 async function trainEnter(btn) { if (!S.song) return; const i = S.tstep || 0;
   /* Andy 08:51 Dec 15: the Next step button never moves to another song: if the steps left changed since the panel was drawn, it just shows Confirm */
   if (LANE_STEP[i]) { const st = LANE_STEP[i], rel0 = S.song; try { const r = await api('/api/song/lane-commit', { rel: rel0, stem: st }); if (typeof sbPut === 'function') sbPut(st, rel0, r); } catch (y) { return toast('Not saved: ' + y.message, 3000); } }  // Andy 21:55: the step's drafts become his answers
-  if (tNext(i) == null) { if (btn) { trainPanel(); return toast('Last step. Confirm when happy.', 2500); } return trainConfirm(); }
+  if (tNext(i) == null) { if (btn) { trainPanel(); return toast('Last step. Set it when happy.', 2500); } return trainConfirm(); }
   if (i === 1 && tTapIn()) { if (!(await saveGroove())) return; }
   /* Andy 07:44 Dec 15: Enter saves this step's edits on the song (not a Confirm: no padlock, no scoring) */ if (S.dirty && !isLocked()) { const rel = S.song; if (!(await saveSong(true, false, false, true))) return; if (S.song !== rel) return; toast('Saved', 700); }
   const r = trec(S.song); r.done[i] = true; if (i === 2) r.done[3] = true; if (i === 1) { r.done[6] = true; api('/api/train/step', { rel: S.song, step: 6, done: true, at: i }).catch(() => {}); } trecSet(S.song, { done: r.done }); const n = tNext(i); api('/api/train/step', { rel: S.song, step: i, done: true, at: n }).catch(() => {});
@@ -381,8 +381,8 @@ function tapTick(n) { if (typeof actx === 'undefined') return; actx.resume(); co
   o.type = 'square'; o.frequency.value = f; o.connect(g); g.connect(actx.destination); g.gain.setValueAtTime(0, w); g.gain.linearRampToValueAtTime(0.5, w + 0.001); g.gain.exponentialRampToValueAtTime(0.0001, w + 0.035); o.start(w); o.stop(w + 0.05); }
 function tSnap(b) { const trip = new Set((S.tgroove && S.tgroove.triplets) || []); b = ((b % 8) + 8) % 8; let q = Math.floor(b + 0.125), fr = b - q, pos;
   if (trip.has(q)) { pos = Math.round(fr * 3); if (pos > 2) { q++; pos = 0; } } else { pos = Math.round(fr * 4); if (pos > 3) { q++; pos = 0; } } if (q < 0) q += 8; if (q > 7) q -= 8; return { bar: q >> 2, i: (q & 3) * 4 + pos }; }
-function tTakeNow() { const lat = (actx.outputLatency || 0) + (actx.baseLatency || 0), e = actx.currentTime - lat - S.playC0, tk = S.ttake, first = tk.L[0] - S.playT0, len = tk.L[1] - tk.L[0];
-  if (e < first) return { pass: -1, b: beatAt(S.playT0 + e) - tk.b0 }; const k = Math.floor((e - first) / len); return { pass: k, b: beatAt(tk.L[0] + (e - first - k * len)) - tk.b0, left: (k + 1) * len - (e - first) }; }
+function tTakeNow() { const lat = (actx.outputLatency || 0) + (actx.baseLatency || 0), e = actx.currentTime - lat - S.playC0, tk = S.ttake, LU = S.playLU || tk.L, u0 = S.playU0 ?? S.playT0, bt = S.pm ? S.pm.beat : beatAt, first = LU[0] - u0, len = LU[1] - LU[0];  /* in playback seconds: warped playback runs on its own clock */
+  if (e < first) return { pass: -1, b: bt(u0 + e) - tk.b0 }; const k = Math.floor((e - first) / len); return { pass: k, b: bt(LU[0] + (e - first - k * len)) - tk.b0, left: (k + 1) * len - (e - first) }; }
 function tRecTake() { if (!S.tgroove || !S.warp || !S.full) return; if (isLocked()) return toast(VER_MSG, 3000);
   const b0 = tLoop0(), L = [secAt(b0), secAt(b0 + 2 * barLen())]; if (!(L[1] > L[0])) return;
   if (!S.click) toggleClick(); S.ttake = { b0, L, pass: -1, taps: [] }; S.tdSel = null; S.tdColQ = null;
@@ -398,7 +398,7 @@ function tTakeLoop() { const tk = S.ttake; if (!tk) return; if (!S.playing || S.
   S.ttakeRaf = requestAnimationFrame(tTakeLoop); }
 function tPut(r, b) { const c = tSnap(b), a = S.tgroove.rows[r], s = a[c.bar]; a[c.bar] = s.slice(0, c.i) + '1' + s.slice(c.i + 1); }
 function tTap(n) { tapTick(n); const tk = S.ttake; if (!tk || tk.done || !S.playing) return; const r = { 1: 'kick', 2: 'snare', 3: 'hat', 4: bbRow() }[n], now = tTakeNow();
-  const early = now.pass === 0 && now.left != null && (now.left / ((tk.L[1] - tk.L[0]) / 8)) < 0.125;  // a hit just before the take's first 1 counts as that 1
+  const early = now.pass === 0 && now.left != null && (now.left / (((S.playLU || tk.L)[1] - (S.playLU || tk.L)[0]) / 8)) < 0.125;  // a hit just before the take's first 1 counts as that 1
   if (now.pass === 1 || early) { const b = early ? now.b - 8 : now.b; tk.taps.push([r, b]); if (early) (tk.early = tk.early || []).push([r, b]); else { tPut(r, b); renderDrums(); } } }
 
 // ---------- keys (only while training, with the song framed) ----------
@@ -502,8 +502,8 @@ document.addEventListener('pointerdown', (e) => { if (!tSong() || S.tstep !== 1 
   if (best) { S.tdColQ = [best.q, best.p]; S.tdSel = null; setTimeout(renderDrums, 0); } }, true);
 // right-click a song in the list > Add to training (Andy 23:16)
 document.addEventListener('contextmenu', (e) => { const r = e.target.closest && e.target.closest('#tray .lrow[data-rel]'); if (!r || e.target.closest('canvas.mini,input,button')) return; e.preventDefault(); const rel = r.dataset.rel, x = trec(rel);
-  showCtx([[x.added || x.left_open ? 'Back into training' : 'Add to training', async () => { try { await api('/api/train/add', { rels: [rel], on: true }); trecSet(rel, { added: true, left_open: false, confirmed_at: null }); toast('Added to training (4 Train).'); listChanged(); renderTray(); } catch (y) { toast(y.message); } }],
-    x.added ? ['Take out of training', async () => { try { await api('/api/train/add', { rels: [rel], on: false }); trecSet(rel, { added: false }); listChanged(); renderTray(); } catch (y) { toast(y.message); } }] : null,
+  showCtx([[x.added || x.left_open ? 'Scan learns from it again' : 'Scan learns from it', async () => { try { await api('/api/train/add', { rels: [rel], on: true }); trecSet(rel, { added: true, left_open: false, confirmed_at: null }); toast('Added: Scan learns from it.'); listChanged(); renderTray(); } catch (y) { toast(y.message); } }],
+    x.added ? ['Scan stops learning from it', async () => { try { await api('/api/train/add', { rels: [rel], on: false }); trecSet(rel, { added: false }); listChanged(); renderTray(); } catch (y) { toast(y.message); } }] : null,
     // Remove (was in the ⋯ menu; Andy 23:40 Dec 15): a picked song removes every picked song, any other just this one
     // Andy 08:09 Dec 16: Rescan from scratch, for this song or every picked song (set songs too; backed up, undo from the folder's right-click)
     null, [(n => `Rescan ${n > 1 ? n + ' songs' : 'this song'} from scratch…`)(S.ticked && S.ticked.has(rel) ? S.ticked.size : 1), () => rescanSongs(S.ticked && S.ticked.has(rel) ? [...S.ticked] : [rel])],
