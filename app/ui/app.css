@@ -902,3 +902,8 @@ svg.ic{flex:none;display:inline-block;vertical-align:-2px}
 #topbar{border-bottom:1px solid var(--line-panel)}/* Andy 02:18: the line under search comes back */
 .lhead,.lhead:hover{background:var(--grey-800)}.lhead+.lrow,.lhead+*>.lrow:first-child{border-top-color:transparent}
 .lhead>*{background:var(--grey-800)!important}
+/* Bar 1 (was the Groove, Andy 03:16-03:22 Dec 17): the outlined 1 on the bar numbers is its only handle; drag it */
+#ruler .bar1{position:absolute;top:0;bottom:0;z-index:1;cursor:ew-resize;padding:0 6px 0 0;margin-left:-1px}
+#ruler .bar1 i{position:absolute;left:1px;top:1px;bottom:-3px;border-left:1px solid var(--grey-150)}
+#ruler .bar1 b{display:inline-block;margin:1px 0 0 1px;padding:0 4px;font-size:11px;line-height:13px;font-weight:700;color:var(--grey-0);background:var(--mark-drop);border-radius:var(--radius);white-space:nowrap}
+#ruler .bar1:hover b{outline:1px solid var(--grey-0)}

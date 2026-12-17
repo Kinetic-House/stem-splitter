@@ -95,7 +95,7 @@ function procExport() {
   const seg = (path, opts, v) => `<span class="pseg" role="group">${opts.map(([val, l]) => `<button class="${String(v) === String(val) ? 'on' : ''}" data-xp="${path}" data-v="${val}" aria-pressed="${String(v) === String(val)}">${l}</button>`).join('')}</span>`;
   const sel = (path, opts, v, title = '') => `<select class="sel xsel" data-xp="${path}" title="${esc(title)}">${opts.map((o) => { const [val, l] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(val)}" ${String(v) === String(val) ? 'selected' : ''}>${esc(l)}</option>`; }).join('')}</select>`;
   const A = g('settings.answers') || {}, la = g('settings.launch') || {}, st = g('start') || {};
-  const DRM = [['drop', 'On Groove'], ['intro', 'On the Intro'], ['first', 'First hit\'s bar']], VT = [['first', 'First note\'s bar'], ['drop', 'On Groove'], ['intro', 'On the Intro']];
+  const DRM = [['drop', 'On Bar 1'], ['intro', 'On the Intro'], ['first', 'First hit\'s bar']], VT = [['first', 'First note\'s bar'], ['drop', 'On Bar 1'], ['intro', 'On the Intro']];
   const PARTS = [['', 'no']].concat(['Intro', 'Verse 1', 'Pre 1', 'Chorus 1', 'Verse 2', 'Chorus 2', 'Bridge 1', 'Instrumental 1'].map((x) => [`part:${x}`, x]));
   const tc = (t) => `<b class="xt" style="color:${(typeof TXTC !== 'undefined' && TXTC[t]) || (typeof COLORS !== 'undefined' && COLORS[t]) || '#ccc'}">${t}</b>`;
   const row = (t, start) => `${tc(t)}${start}${sel('settings.launch.' + t, LAUNCH, la[t] || (t === 'fill' ? 'Gate' : 'Trigger'), 'How the clip launches in Live')}`;
@@ -106,7 +106,7 @@ function procExport() {
   const lab = (o, v) => ((o.find((x) => String(x[0]) === String(v)) || [])[1] || v);
   const fold = (k, title, sum, inner) => `<details class="xfold" data-xf="${k}" ${(S.xpOpen || new Set()).has(k) ? 'open' : ''}><summary><b>${title}</b><span class="xsum">${sum}</span></summary><div class="xfb">${inner}</div></details>`;
   const sumSongs = S.tab === 'export' ? `Live tags ${ans.live === 'yes' ? 'on' : 'off'} · ${S.batchAll ? 'All songs' : 'Set songs only'}` : `${(g('settings.export.which') || 'all') === 'ticked' ? `Picked only (${nT})` : `All ${all} set`} · Live tags ${ans.live === 'yes' ? 'on' : 'off'}`;
-  const sumClips = `Whole stems on the Groove · Quantize ${g('settings.quant') || 'Global'}`;
+  const sumClips = `Whole stems on Bar 1 · Quantize ${g('settings.quant') || 'Global'}`;
   const sumLv = ['drm', 'ton', 'vox'].map((t) => `${t} ${st[t] ?? (t === 'drm' ? -20 : -40)}`).join(' · ') + ' dB';
   const sumLf = `Loop ${(g('settings.loopOn') || 'On') === 'On' ? 'on' : 'off'} · Cut fills ${ans.cut === 'yes' ? 'on' : 'off'}`;
   const sumNames = rels.length && (S.xpPrev || []).length ? esc(String(S.xpPrev[0].to).split('/').pop()) : 'Naming rule in Settings › Names';

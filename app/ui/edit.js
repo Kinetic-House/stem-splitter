@@ -23,7 +23,7 @@ async function gridRebuild() {
   const rel = S.song, gen = S.autoGen, drop = S.edit.drop; if (!rel) return;
   S.autoBusy = true; document.body.classList.add('gridbusy');
   // Andy 20:50 Dec 16: any wait shows a black cover over the waveform (only past 150 ms, so a quick rebuild doesn't flash)
-  const GL = 'Rebuilding the grid from your Groove…', cov = setTimeout(() => { SAVING.push(GL); savingSet(); }, 150);
+  const GL = 'Rebuilding the grid from your Bar 1…', cov = setTimeout(() => { SAVING.push(GL); savingSet(); }, 150);
   try {
     S.edit.stems_later = true;  // the server answers once the song's grid is written; the stems follow (Andy 20:51)
     S.lastSaved = null; const ok = await saveSong(true, true, true, true); delete S.edit.stems_later; if (!ok || S.song !== rel) return;
@@ -69,7 +69,7 @@ addEventListener('keydown', (e) => {  // Enter on a Set song with edits = Set so
 async function saveSong(silent, auto, noReload, draft) {  // draft: a Learn step's save (Andy 07:44 Dec 15): kept on the song, not confirmed, not locked, not scored  // returns true when saved (noReload: Confirm opens the next song, so don't reload this one)
   if (!S.song) return false;
   if (isLocked()) { if (!silent && !auto) toast(VER_MSG, 3000); return false; }
-  if (!auto && !draft) { S.answeredHere = (S.answeredHere || []).filter((r) => r !== S.song).concat([S.song]); const t0 = openTopics(trayOf(S.song))[0]; if (t0) (S.answeredQ = S.answeredQ || {})[S.song] = { drop: 'Groove', section: 'Section', intro: 'Intro', tempo: 'Tempo', meter: 'Feel', restart: '1 moved', key: 'Key' }[t0] || ''; }  // ticked in the Analyze tray's answer list
+  if (!auto && !draft) { S.answeredHere = (S.answeredHere || []).filter((r) => r !== S.song).concat([S.song]); const t0 = openTopics(trayOf(S.song))[0]; if (t0) (S.answeredQ = S.answeredQ || {})[S.song] = { drop: 'Bar 1', section: 'Section', intro: 'Intro', tempo: 'Tempo', meter: 'Feel', restart: '1 moved', key: 'Key' }[t0] || ''; }  // ticked in the Analyze tray's answer list
   const edit = Object.assign({}, S.edit);
   if (auto) { edit.grid_only = true; edit.snapshot = true; } if (draft) edit.draft = true;
   // the Intro is a warp marker too: pin its hit to its whole beat before the Drop (counted on the screen's grid)
@@ -92,13 +92,13 @@ async function saveSong(silent, auto, noReload, draft) {  // draft: a Learn step
   const rel = S.song;
   try { const sv = await api('/api/song/save', { rel, edit }); S.lastSaved = sv; const z = auto ? ' ⌘Z undoes it.' : ''; if (noReload && draft) { if (S.song === rel) S.dirty = false; return true; } if (noReload) { const d0 = (S.lib || []).find((x) => x.rel === rel); if (d0) d0.locked = true; if (S.song === rel && S.info) { S.info.mark = S.info.mark || {}; S.info.mark.locked = true; S.dirty = false; } return true; }  // Confirm saves in the background: the next song may already be open
     if (auto) S.gridUndo = S.song; if (!auto && !draft && S.info) { S.info.mark = S.info.mark || {}; S.info.mark.locked = true; const d0 = (S.lib || []).find((x) => x.rel === S.song); if (d0) d0.locked = true; listChanged(); setTimeout(showLock, 0); }
-    if (sv && sv.refit) toast((edit.anchor ? 'Grid rebuilt from your Groove and the next part: ' : (edit.fit_intro ? 'Intro and the Groove now both on a 1: ' : 'Grid rebuilt to fit your Pickup and the Groove: ')) + sv.refit.replace(/ \[marks\]$/, '') + z, 7000); else if (auto) toast((edit.anchor ? 'Grid rebuilt from your Groove and Section.' : 'Grid rebuilt from your 1.1.1.') + z, 5000); else if (!silent) toast('Saved. Stems use the new warp.'); S.dirty = false; if (noReload) return true; await openSong(S.song, true); if (shift) { S.p0 -= shift; draw(); } refreshTray(); return true; }
+    if (sv && sv.refit) toast((edit.anchor ? 'Grid rebuilt from your Bar 1 and the next part: ' : (edit.fit_intro ? 'Intro and Bar 1 now both on a 1: ' : 'Grid rebuilt to fit your Pickup and Bar 1: ')) + sv.refit.replace(/ \[marks\]$/, '') + z, 7000); else if (auto) toast((edit.anchor ? 'Grid rebuilt from your Bar 1 and Section.' : 'Grid rebuilt from your 1.1.1.') + z, 5000); else if (!silent) toast('Saved. Stems use the new warp.'); S.dirty = false; if (noReload) return true; await openSong(S.song, true); if (shift) { S.p0 -= shift; draw(); } refreshTray(); return true; }
   catch (x) { toast('Not saved: ' + x.message, 8000); return false; }
 }
 // what the unsaved edits change, in plain words (shown on hover over Save and in the Save confirm)
 function changeList() {
   const e = S.edit, o = (S.info && S.info.mark) || {}, out = [], sec = (t) => (t == null ? '–' : (+t).toFixed(2) + ' s');
-  if (e.drop !== undefined && Math.abs((e.drop || 0) - (o.drop || 0)) > 0.005) out.push(`Groove moved ${sec(o.drop)} → ${sec(e.drop)}`);
+  if (e.drop !== undefined && Math.abs((e.drop || 0) - (o.drop || 0)) > 0.005) out.push(`Bar 1 moved ${sec(o.drop)} → ${sec(e.drop)}`);
   if (e.markers && S.info) { const a = (S.info.warp && S.info.warp.markers) || [], b = S.warp || [], key = (m) => m[1].toFixed(3);
     const at = new Set(a.map(key)), bt = new Set(b.map(key)), add = b.filter((m) => !at.has(key(m))).length, del = a.filter((m) => !bt.has(key(m))).length;
     const ab = new Map(a.map((m) => [key(m), m[0]])), mv = b.filter((m) => ab.has(key(m)) && Math.abs(ab.get(key(m)) - m[0]) > 0.0005).length;
@@ -245,7 +245,7 @@ addEventListener('keydown', (e) => {
   else if ((e.key === 'Delete' || e.key === 'Backspace') && (S.sel === 'fill' || S.sel === 'intro')) removeMarker(S.sel);
   else if ((e.key === 'Delete' || e.key === 'Backspace') && S.sel.startsWith('w')) {
     const gone = new Set([...wSelSet()].filter((i) => S.warp[i][0] !== 0)), keep = S.warp.length - gone.size;  // all the ⌘-picked markers go (Live)
-    if (!gone.size || keep < 2) return toast('Groove marker and the last two markers stay.');
+    if (!gone.size || keep < 2) return toast('Bar 1 marker and the last two markers stay.');
     S.warp = S.warp.filter((_, i) => !gone.has(i)); S.wmulti = []; S.edit.markers = true; S.dirty = true; S.sel = 'drop'; draw(); if (gone.size > 1) toast(`Removed ${gone.size} warp markers`, 1400);
   } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && isSet()) setSong();
 });

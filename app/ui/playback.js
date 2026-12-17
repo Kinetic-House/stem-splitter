@@ -169,7 +169,7 @@ function miniPk(R) { if (R._pk || !R.pk) return R._pk; const b = atob(R.pk), a =
 const secTime = (v) => (Array.isArray(v) ? (v[1] != null ? +v[1] : null) : v != null ? +v : null);
 function miniMarks(R) {
   const m = miniM(R), mk = R.mark || {}, out = [], sec = (b) => pvSec(m, +b);
-  if (m.length >= 2) out.push(['drop', 'Groove', LABC.drop, sec(0)]); else if (mk.drop != null) out.push(['drop', 'Groove', LABC.drop, +mk.drop]); // no grid yet: the suggested the Groove, as the song view shows
+  if (m.length >= 2) out.push(['drop', 'Bar 1', LABC.drop, sec(0)]); else if (mk.drop != null) out.push(['drop', 'Bar 1', LABC.drop, +mk.drop]); // no grid yet: the suggested the Groove, as the song view shows
   // (Section dropped from view: the parts band shows where the next part starts) // at its time (beats move when a grid is rebuilt)
   if ((mk.restarts || []).length) out.push(['restart', 'Restart', '#ff6fb5', +mk.restarts[0]]);
   const pd = R.pred || {}, guess = (x) => x.concat([true]); // the app's own guesses: drawn dashed, as in the song view

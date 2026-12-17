@@ -649,12 +649,12 @@ def song_score(rel: str) -> dict:
     if g.get("drop") is not None and m.get("drop") is not None and (done[0] or is_set):
         d = float(m["drop"]) - float(g["drop"])
         if abs(d) <= 0.15:
-            box.append({"s": "ok", "tip": "Groove: Scan right"})
+            box.append({"s": "ok", "tip": "Bar 1: Scan right"})
         else:
             db = float(bm[0](float(m["drop"])) - bm[0](float(g["drop"]))) if bm else d * 2
-            box.append({"s": "fix", "tip": f"Groove: moved {_bar_word(round(db * 4) / 4)}"})
+            box.append({"s": "fix", "tip": f"Bar 1: moved {_bar_word(round(db * 4) / 4)}"})
     else:
-        box.append({"s": "todo", "tip": "Groove: to check"})
+        box.append({"s": "todo", "tip": "Bar 1: to check"})
     steps.append({"step": 0, "name": "Start", "boxes": box, "done": bool(done[0] or is_set)})
     # Parts: each part he marked
     box = []
