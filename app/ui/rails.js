@@ -10,7 +10,7 @@
 // - Start: The One, then tempo + feel (1 Straight, 2 Shuffle, 3 Triplet change the click; T taps), then the Intro (the
 //   opening plays, ` where the Intro starts, Enter = none; it can start on The One), then the key only when unsure
 //   (1 / 2 play each key's chord over the loop).
-// - Parts: one play-through of the whole song from The One with the click on: 2-8 tap parts, F a fill into the 1,
+// - Parts: one play-through of the whole song from The One with the click on: 2-9 tap parts, F a fill into the 1,
 //   D where the click drifts off; → jumps to 2 bars before the next likely change; Enter stops early. Taps lean back:
 //   1 beat early to 2 beats late (a close call too) lands on that bar's 1. Then a review loops each tap, fill and drift
 //   mark: a number renames, drag moves, Enter next.
@@ -443,14 +443,14 @@ addEventListener('keydown', (e) => {
   if (q.k === 'intro' && k === '`') { stop2(); return rlIntroTap(); }
   if (q.k === 'one' && k === '`') { stop2(); return toast('The Intro is a part now: tap ` while the parts play.', 2500); }  // Andy 07:36 Dec 16
   if (q.k === 'play' && RL.play) {
-    if (/^[2-8]$/.test(k) && !e.shiftKey) { stop2(); return rlTapPart(PART_NAMES[+k - 1]); }
+    if (/^[2-9]$/.test(k) && !e.shiftKey) { stop2(); return rlTapPart(PART_NAMES[+k - 1]); }
     if (k === '`') { stop2(); return rlTapPart('Intro'); }
     if (k === '1') { stop2(); return toast('Bar 1 is set in Start (Shift+Enter goes back).', 1800); }
     if ((k === 'f' || k === 'F') && !e.shiftKey) { stop2(); return rlTapFill(); }
     if ((k === 'd' || k === 'D') && !e.shiftKey) { stop2(); return rlDrift(); }
     if (k === 'ArrowRight' && !e.shiftKey && rlSkipOn()) { stop2(); return rlSkipAhead(); }
     return; }
-  if (RL.review && q.kind === 'part' && (/^[2-8]$/.test(k) || k === '`') && !e.shiftKey) { stop2(); return rlRename(k === '`' ? 'Intro' : PART_NAMES[+k - 1]); }
+  if (RL.review && q.kind === 'part' && (/^[2-9]$/.test(k) || k === '`') && !e.shiftKey) { stop2(); return rlRename(k === '`' ? 'Intro' : PART_NAMES[+k - 1]); }
 }, true);
 function rlIntroTap() { if (isLocked()) return toast(VER_MSG, 3000); const at = S.playing && S.playBeat != null ? S.playBeat : S.cursor; if (at == null) return;
   const b = rlLean(at); if (b >= -0.01) { const ps = partsNow().filter((p) => p.name !== 'Intro' || Math.abs(p.b) < 0.01), k = ps.findIndex((p) => Math.abs(p.b) < 0.01); partUndo();  // Andy 10:18: the Intro can start on the Groove

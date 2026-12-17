@@ -44,7 +44,7 @@ function guessLine(g, x, H, name, on, y0) { g.save(); g.strokeStyle = tok('ink')
   g.font = `400 10px ${FONT}`; g.fillText(name, x + 4, 37); g.restore(); }
 const LABC = { drop: tok('mark-drop'), intro: tok('mark-intro'), section: tok('mark-section') }; // warp marker label colours (Andy 2026-12-11)
 // song parts (Andy 2026-12-13 18:23-18:58): every part start gets a named tab; the part after The One is the Section
-const PART_NAMES = ['Intro', 'Verse', 'Pre', 'Chorus', 'Post', 'Bridge', 'Instrumental', 'Break'];  // Andy 2026-12-14: 8 types (old Post-chorus = Post, Build-up = Pre, Breakdown = Break, Groove A/B/C = Instrumental, Outro = Chorus)
+const PART_NAMES = ['Intro', 'Verse', 'Pre', 'Chorus', 'Post', 'Bridge', 'Instrumental', 'Break', 'Outro'];  // Andy 2026-12-14: 8 types (old Post-chorus = Post, Build-up = Pre, Breakdown = Break, Groove A/B/C = Instrumental); Andy 2026-12-17: Outro is back, on key 9
 const PARTC = Object.fromEntries(PART_NAMES.map((n) => [n, tok('part-' + n.toLowerCase())]));  /* Andy 07:23 Dec 15: neighbours far apart (Verse cyan / Pre violet, Chorus magenta / Post orange, Instrumental pale lavender / Break grey) */  // DESIGN.md §1 (ADR 0085): all read with black text, none next to a stem colour  /* Andy 08:13 Dec 16: Intro is tan (was white) so it never looks like the white picked edge */
 const inkOn = (hex) => { const n = parseInt(String(hex || '#888').slice(1), 16), l = 0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255); return l < 110 ? '#fff' : '#111'; };
 function partMenuItems(at) { // a part's menu: its name, move/remove its start, or start a new part on the nearest 1
@@ -305,7 +305,7 @@ addEventListener('keydown', () => { S.ptLastClick = null; }, true);  // a key be
 addEventListener('keydown', (e) => {
   if (!/^[1-9`]$/.test(e.key) || e.metaKey || e.ctrlKey || e.altKey || !S.info || !S.warp || S.pv || S.libActive || e.target.matches('input,select,textarea') || $('#overlay').style.display === 'flex') return;
   if (typeof trainOn === 'function' && trainOn() && S.tstep === 1 && /^[1-5]$/.test(e.key)) return;  // the Drums step keeps 1-5 for its rows
-  // Andy 05:41 Dec 15: ` = Intro, 1 = The One (on the play line), 2-8 = Verse, Pre, Chorus, Post, Bridge, Instrumental, Break (9 spare)
+  // Andy 05:41 Dec 15: ` = Intro, 1 = The One (on the play line), 2-8 = Verse, Pre, Chorus, Post, Bridge, Instrumental, Break, 9 = Outro (Andy 2026-12-17)
   if (e.key === '1') { e.preventDefault(); e.stopImmediatePropagation(); if (S.locked) return toast(VER_MSG, 3000);
     const ts = tapSpot(); if (!ts) return toast('Set the play line first.'); const at = ts.b; return tTake({ k: 'drop', t: Math.max(0, secAt(at)) }); }
   const nm = PART_NAMES[e.key === '`' ? 0 : +e.key - 1], sr = S.selRange && S.selRange[1] - S.selRange[0] > 0.01 ? S.selRange : null; if (!nm) return;
@@ -332,9 +332,9 @@ addEventListener('keydown', (e) => {
 // Andy 2026-12-14 00:43 local: click a part, loop or fill in the bands, then Delete (or right-click > Remove) takes it out.
 function removePicked() { if (!S.warp) return false; if (S.locked) { toast(VER_MSG, 3000); return true; }
   if (S.sel === 'part' && S.selPart != null) { const ps = partsNow(), p = ps[S.selPart]; if (!p) return false;
-    if (Math.abs(p.b) < 0.01 && !p.name) { toast("Bar 1's part can't be joined away: name it with ` or 2-8, or move the Groove."); return true; }  // Andy 00:48: it can be blanked, though
+    if (Math.abs(p.b) < 0.01 && !p.name) { toast("Bar 1's part can't be joined away: name it with ` or 2-9, or move the Groove."); return true; }  // Andy 00:48: it can be blanked, though
     const lab = partLabels(ps)[S.selPart]; partUndo();
-    if (p.name) { setParts(ps.map((q, j) => (j === S.selPart ? { ...q, name: '', by: 'andy' } : q))); draw(); updateHdr(); toast(`Removed ${lab}: \` or 2-8 names the gap, Delete joins it`, 3000); return true; }  // Andy 00:44: a removed part leaves a blank space
+    if (p.name) { setParts(ps.map((q, j) => (j === S.selPart ? { ...q, name: '', by: 'andy' } : q))); draw(); updateHdr(); toast(`Removed ${lab}: \` or 2-9 names the gap, Delete joins it`, 3000); return true; }  // Andy 00:44: a removed part leaves a blank space
     setParts(ps.filter((_, j) => j !== S.selPart)); S.selPart = null; S.sel = 'cursor'; draw(); updateHdr(); toast('Blank space joined to the part before', 1500); return true; }
   if (S.sel === 'rg' && S.selRegion && S.selRegion[0] === 'L') { const g = ((S.bandItems || {}).loops || []).find((x) => x.id === S.selRegion && x.idx);
     if (!g) return false; partUndo(); setLoops(loopsNow().filter((_, i) => !g.idx.includes(i))); S.selRegion = null; S.selRange = null; S.sel = 'cursor'; unloopPlay(); draw(); updateHdr(); toast(`Removed ${g.label} loop${g.idx.length > 1 ? 's' : ''}`, 1200); return true; }
@@ -348,10 +348,11 @@ function onBandMenu(e) { e.preventDefault(); if (!S.info || !S.warp) return; con
   else { const k = partAfter(b); if (k > 0) { const a1 = ps[k].b, a0 = a1 - bl; items.push([`Add a fill into ${labs[k]} (last bar before it)`, () => { S.selRegion = setRegion('fnew', a0, a1); S.sel = 'rg'; draw(); updateHdr(); }]); } }
   if (!items.length) items.push([isLoop ? 'Set Bar 1 and parts first' : 'No part after this point', () => {}]);
   showCtx(items, e); }
-function partLabels(ps) { const n = {}; return ps.map((p) => { if (!p.name) return ''; n[p.name] = (n[p.name] || 0) + 1; return p.name === 'Intro' ? p.name : `${p.name} ${n[p.name]}`; }); }
+function partLabels(ps) { const n = {}; return ps.map((p) => { if (!p.name) return ''; n[p.name] = (n[p.name] || 0) + 1; return p.name === 'Intro' || p.name === 'Outro' ? p.name : `${p.name} ${n[p.name]}`; }); }
 function setParts(ps) { ps = ps.slice().sort((a, b) => a.b - b.b);
   { const b0 = S.warp && S.full ? beatAt(0) : null; if (b0 != null) ps = ps.map((p, i) => (i === 0 && p.b < b0 - 0.001 ? { ...p, b: Math.ceil(b0 * 2 - 1e-6) / 2 } : p)); }  // Dec 15: no part (the Intro) starts before the file does
   ps = ps.reduce((o, p) => { const q = o[o.length - 1]; if (q && Math.abs(q.b - p.b) < 0.01) { if (!!p.name >= !!q.name) o[o.length - 1] = p; } else o.push(p); return o; }, []);  // Dec 15: one part per beat (a blank left on a named start stacked up), named wins
+  if (ps.some((p, i) => p.name === 'Outro' && ps.slice(i + 1).some((q) => q.name))) { toast('Outro is always the last part: press 9 on the last part.', 2600); S.partNo = true; setTimeout(() => { S.partNo = false; }, 0); if (S.undo && S.undo.length) S.undo.pop(); return false; }  // Andy 2026-12-17: Outro is always the last part, as Intro is the first
   if (ps.some((p, i) => p.name === 'Intro' && i > 0)) { toast('The Intro is always the first part.', 2200); S.partNo = true; setTimeout(() => { S.partNo = false; }, 0); if (S.undo && S.undo.length) S.undo.pop(); return false; }  // Andy 2026-12-14 00:34 local
   S.edit.parts = ps; delete S.edit.parts_follow; S.dirty = true; syncIntro(ps);
   const nx = ps.find((p) => p.b > 0); if (nx && S.warp) { const cur = M().section; if (!cur || Math.abs(+cur[0] - nx.b) > 0.01) S.edit.section = [nx.b, secAt(nx.b)]; }  // the part after the Groove pins the grid (old Section)
