@@ -45,7 +45,6 @@ const BAR_FUL = {
     if (S.chords && S.chords.rel === S.song) { const h = chordOf(c);  // Andy 19:38 Dec 16: right-click a part to fix its chords
       out.push([`Chords: ${h && h.letters.length ? esc(h.letters.join(' ')) : 'none heard'}${h && h.by === 'andy' ? ' (yours)' : ''} · type to fix…`, () => chordBox(c.b, lab)]); }
     return out; },
-  menuTail: (list, i, e) => (e && typeof songNoteItem === 'function' ? [songNoteItem(e)] : []),
   // Scan's guess for this spot first (tagged), then every part type in key order
   nameGroups: (b) => { const sc = fulScanAt(b); return sc ? [[{ n: sc, tag: 'Scan' }], PART_NAMES.filter((n) => n !== sc).map((n) => ({ n }))] : [PART_NAMES.map((n) => ({ n }))]; },
   // the ⌘R box: Scan's guess, then what usually follows the part before (Verse -> Pre, Chorus...), then the rest
