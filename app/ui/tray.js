@@ -553,7 +553,7 @@ function qBarHtml() {
   } else body = (q.keys || []).map((k) => `<button class="tb qkey" data-qkey="${esc(k)}" title="${q.happy ? (/m$/.test(k) ? 'moody (minor)' : 'happy (major)') : esc(k)}">${esc(k)}</button>`).join('');
   // Andy 23:03: "Also teaches" lives here now (the right panel is gone); a learning run shows its count
   const tk = S.qs && S.qs.tk && S.qs.tk[q.rel], also = !tk || /:key$/.test(tk) ? '' : /:section$/.test(tk) ? 'Next part kept for a later lesson' : `Also teaches: ${lessonWhat(tk)} on ${lessonKind(tk)}`;
-  const LR = S.learnRun, lr = LR ? `<span class="qlr" title="Learning run: ${esc(TOPIC_WORD[LR.topic] || LR.topic)} on ${esc(kindName(LR.kind))} songs. Confirm opens the next one like this.">${ic('brain', 12)} ${LR.done.length + 1}</span>` : '';
+  const LR = S.learnRun, lr = LR ? `<span class="qlr" title="Learning run: ${esc(TOPIC_WORD[LR.topic] || LR.topic)} on ${esc(kindName(LR.kind))} songs. Confirm opens the next one like this.">${ic('bulb', 12)} ${LR.done.length + 1}</span>` : '';
   const full = [tip, how, also].filter(Boolean).join('\n');
   return `<span class="qask" title="${esc(full)}">${qPos(q)}<b style="cursor:help">${esc(short)}</b>${body}${lr}</span>`;
 }
