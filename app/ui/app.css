@@ -800,12 +800,6 @@ body.rails #songbar #sbmid > #lvvol,body.rails #songbar #sbmid > #lvmet,body.rai
 .tscore.big{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--sp-2)}
 .tscore.big .tsc{flex-direction:column;align-items:flex-start;gap:0;background:var(--grey-850);border-radius:var(--radius);padding:5px 8px;color:var(--grey-400);font-size:var(--fs-label);text-transform:uppercase;letter-spacing:.04em}
 .tscore.big .tsc b{font-size:14px;text-transform:none;letter-spacing:0}
-.tsongs{display:flex;flex-direction:column;overflow:auto;min-height:0;margin:0 -12px}
-.tsong{display:grid;grid-template-columns:18px 1fr;gap:var(--sp-2);align-items:center;padding:3px 12px;font-size:var(--fs-body);color:var(--grey-200);cursor:pointer}
-.tsong:hover{background:var(--grey-750)}.tsong.cur{background:var(--grey-700);color:var(--grey-0)}
-.tsong i{font-style:normal;display:inline-flex;justify-content:center;color:var(--needs)}.tsong i svg{width:11px;height:12px}
-.tsong.done{color:var(--grey-500)}.tsong.done i{color:var(--ring-done)}
-.tsong span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tfoot{display:flex;justify-content:flex-end}
 .tpast{padding:8px 12px}.tph{font-size:var(--fs-label);text-transform:uppercase;letter-spacing:.06em;color:var(--grey-500);margin-bottom:4px}
 .trow{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:4px 0;border-bottom:1px solid var(--line-row);font-size:var(--fs-body)}
