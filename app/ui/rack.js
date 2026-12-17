@@ -98,7 +98,7 @@ function rkSave() {
 function rkAddSlot(i, lb) {
   const rack = rkCur(); if (!rack) return false; const sl = rack.pads[i] = rack.pads[i] || [];
   if (sl.includes(lb)) return toast(`${lb} is already on that pad.`, 1400), false;
-  if (sl.length >= RK_SLOTS) return toast(`A pad holds up to ${RK_SLOTS} parts. Right-click it to make room.`, 2200), false;
+  if (sl.length >= RK_SLOTS) return toast(`A pad holds up to ${RK_SLOTS} parts`, 2200, 'Right-click it to make room.'), false;
   sl.push(lb); rkSave(); toast(`${lb} → pad ${i + 1}${S.rkView === 'default' ? ' (Default)' : ''}`, 1200); return true;
 }
 
@@ -145,14 +145,14 @@ function rkKnobs(i) {  // the pad's knob names, as Live shows them
 }
 function rkTurn(n, d) {  // a Push knob turned (n = 0 for knob 1), d = steps (+ right)
   if (!S.rk) return toast('Open a song first.');
-  const i = S.rkPick != null ? S.rkPick : null; if (i == null) return toast('Hit a rack pad first: the knobs follow the last pad hit.', 1800);
+  const i = S.rkPick != null ? S.rkPick : null; if (i == null) return toast('Hit a rack pad first', 1800, 'The knobs follow the last pad hit.');
   const names = rkKnobs(i), nm = names[n]; if (!nm) return;
   const k = rkK(i), reps = rkResolve(rkCur().pads[i], rkParts());
   if (nm === 'Stems') { k.stems = Math.max(0, Math.min(127, k.stems + d)); if (S.rkLit === i && S.playing) mixLevels(rkMixFor(i));
     return toast(`Pad ${i + 1} · Stems ${k.stems}: ${rkStemsName(k.stems)}`, 1200); }
   const n2 = reps.length; k.rep = Math.max(0, Math.min(127, k.rep + d)); const c = Math.min(n2 - 1, Math.floor(k.rep * n2 / 128));
   if (c !== (S.rkCyc[i] || 0)) { S.rkCyc[i] = c; rkRender(); }
-  toast(`Pad ${i + 1} · ${nm}: ${reps[c].lb} (${c + 1} of ${n2}), plays on the next hit`, 1200);
+  toast(`Pad ${i + 1} · ${nm}: ${reps[c].lb} (${c + 1} of ${n2})`, 1200, 'Plays on the next hit');
 }
 function rkRelease(i) { if (S.rkLit !== i) return; S.rkLit = null; if (S.playing) stop(); rkRender(); if (typeof draw === 'function' && S.full) draw(); }
 document.addEventListener('pointerdown', (e) => {
@@ -164,9 +164,9 @@ document.addEventListener('pointerdown', (e) => {
 document.addEventListener('click', (e) => {
   const cy = e.target.closest && e.target.closest('#rpbot .rkcy'); if (cy) { const i = +cy.dataset.cy, n = rkResolve(rkCur().pads[i], rkParts()).length; S.rkCyc[i] = ((S.rkCyc[i] || 0) + 1) % Math.max(1, n); rkK(i).rep = Math.ceil(S.rkCyc[i] * 128 / Math.max(1, n)); return rkRender(); }
   const a = e.target.closest && e.target.closest('[data-rk]'); if (!a || !S.rk || a.disabled) return;
-  if (a.dataset.rk === 'setdef') { S.rk.default = JSON.parse(JSON.stringify(S.rk.rack)); api('/api/rack/save', { rel: S.rk.rel, rack: S.rk.default, default: true }).then(() => toast('Songs without their own pad layout use this one now.', 2500)).catch((x) => toast(x.message, 4000)); return rkRender(); }
+  if (a.dataset.rk === 'setdef') { S.rk.default = JSON.parse(JSON.stringify(S.rk.rack)); api('/api/rack/save', { rel: S.rk.rel, rack: S.rk.default, default: true }).then(() => status('Songs without their own pad layout use this one now.', 2500)).catch((x) => status(x.message, 4000)); return rkRender(); }
   if (a.dataset.rk === 'reset') { if (!confirm('Drop this song\'s own pad layout and stem settings? It goes back to the shared layout.')) return;
-    api('/api/rack/save', { rel: S.rk.rel, reset: true }).then((r) => { if (S.rk && r.rack) { S.rk.rack = r.rack; S.rk.own = false; S.rkCyc = {}; rkRender(); if (typeof renderSettings === 'function') renderSettings(); } }).catch((x) => toast(x.message, 4000)); }
+    api('/api/rack/save', { rel: S.rk.rel, reset: true }).then((r) => { if (S.rk && r.rack) { S.rk.rack = r.rack; S.rk.own = false; S.rkCyc = {}; rkRender(); if (typeof renderSettings === 'function') renderSettings(); } }).catch((x) => status(x.message, 4000)); }
 });
 document.addEventListener('contextmenu', (e) => {
   const p = e.target.closest && e.target.closest('#rpbot .rkpad'); if (!p) return; e.preventDefault();

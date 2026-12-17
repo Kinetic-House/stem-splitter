@@ -30,7 +30,17 @@ let toastT = 0;
 function toastShow(t) { t.style.display = 'block'; const cv = $('#cv'), r = cv && cv.offsetParent ? cv.getBoundingClientRect() : null;
   if (r && r.width > 0) { t.style.left = (r.left + r.width / 2) + 'px'; t.style.top = 'auto'; t.style.bottom = Math.max(8, innerHeight - r.bottom + 16) + 'px'; }
   else { t.style.left = '50%'; t.style.top = 'auto'; t.style.bottom = '16px'; } }
-function toast(msg, ms = 4000) { if (S.partNo && !/^Intro is always/.test(msg)) return;  /* a refused part change: the caller toast stays quiet */ const t = $('#toast'); t.textContent = msg; toastShow(t); clearTimeout(toastT); ms = Math.min(ms, 3000);  /* Andy 2026-12-16: notes sit top right and fade sooner */ toastT = setTimeout(() => (t.style.display = 'none'), ms); }
+// Andy 2026-12-17 23:43: two kinds of note. A note about the open song = toast(): a dark note over the waveform,
+// white words, its tip (3rd argument) only shows while the mouse is on the note, and it stays a little longer (2.5-6 s, held while hovered).
+// An app-wide note (folders, scans, export, Push, presets) = status(): the strip along the bottom, like Live's status bar.
+function toastHide() { $('#toast').style.display = 'none'; }
+function toastTime(ms) { clearTimeout(toastT); toastT = setTimeout(() => { if ($('#toast').matches(':hover')) return toastTime(1200); toastHide(); }, ms); }
+function toast(msg, ms = 4000, tip = '') { if (S.partNo && !/^Intro is always/.test(msg)) return;  /* a refused part change: the caller toast stays quiet */
+  const t = $('#toast'); t.textContent = msg; t.classList.toggle('hastip', !!tip); if (tip) { const i = document.createElement('span'); i.className = 'tip'; i.textContent = tip; t.append(i); }
+  toastShow(t); toastTime(Math.max(2500, Math.min(6000, ms * 1.5))); }
+function status(msg, ms) { const s = $('#statusmsg'); if (!s) return toast(msg, ms); s.textContent = msg; statusShow(); }
+function statusHtml(html) { const s = $('#statusmsg'); s.innerHTML = html; statusShow(); return s; }
+function statusShow() { const s = $('#statusmsg'); s.classList.remove('fresh'); void s.offsetWidth; s.classList.add('fresh'); document.body.classList.add('stat'); }
 
 // One colour table (DESIGN.md section 1): every stem, part and marker colour is a token in the :root block of app.css.
 // The page uses them as var(--x); the canvas drawing and the Push LEDs read the same values here. Change a colour there, never here.
@@ -213,7 +223,7 @@ function onPartsDown(e) { if (e.button !== 0 || !S.warp || S.locked) return; con
   /* Andy 08:53 Dec 15: drag the last part's right edge: a blank space starts there; dragged back to the end of the sound, it goes */
   const last = ps.filter((p) => p.name).pop(); if (last) barEdgeDrag(e, BAR_FUL, barEndBeat(ps, barAt(ps, last.b))); }
 function nudgePart(i, d) { const p = partsNow()[i]; if (!p || !S.warp) return false; BAR_FUL.pick(p.b); return barNudge(BAR_FUL, d); }
-function onPartsDbl(e) { if (!S.warp || e.target.closest('.si[data-st]')) return; e.preventDefault(); if (S.locked) return toast(VER_MSG, 3000);
+function onPartsDbl(e) { if (!S.warp || e.target.closest('.si[data-st]')) return; e.preventDefault(); if (S.locked) return toast(VER_MSG, 3000, VER_TIP);
   const host = $('#partsband'), raw = xToBeat(e.clientX, host); barAdd(BAR_FUL, barBeat(raw), e.clientX, host.getBoundingClientRect().bottom); }
 function nameRow(b, x, y) { barNameRow(BAR_FUL, b, x, y); }
 // Andy 2026-12-14 00:27-00:29 local (cards): number keys 1-8 = the part types in name-row order (4 = Chorus).
@@ -226,7 +236,7 @@ function selToPart(a, b, nm) {
   if (nm === 'Intro' && b > 0.01) { if (typeof tTake !== 'function') return; const ta = secAt(a), tb = secAt(b); partUndo(); tTake({ k: 'drop', t: tb });
     a = Math.round(beatAt(ta) * 2) / 2; b = 0; if (a > -0.01) return toast('Highlight from where the intro starts.'); }
   const ps0 = partsNow(), bl = barLen();
-  if (a < -0.01 && b > 0.01) return toast("A part can't cover Bar 1: start the selection at Bar 1 or end it there.");
+  if (a < -0.01 && b > 0.01) return toast("A part can't cover Bar 1", 3000, 'Start the selection at Bar 1 or end it there.');
   const atEnd = ps0.filter((p) => p.b <= b + 0.01).pop(), keep = ps0.filter((p) => (p.b < a - 0.01 && nm !== 'Intro') || p.b > b + 0.01 || Math.abs(p.b) < 0.01 && Math.abs(a) > 0.01 && Math.abs(b) > 0.01);  // the Intro is first: parts before it go
   const out = keep.filter((p) => Math.abs(p.b - a) > 0.01 && Math.abs(p.b - b) > 0.01).concat([{ b: a, name: nm, by: 'andy' }]);
   const endP = ps0.find((p) => Math.abs(p.b - b) < 0.01);
@@ -243,10 +253,10 @@ addEventListener('keydown', (e) => {
   if (typeof trainOn === 'function' && trainOn() && S.tstep === 1 && /^[1-5]$/.test(e.key)) return;  // the Drums step keeps 1-5 for its rows
   if (stemBarKind()) return;  // Andy 19:46 Dec 17: on a Drums / Tonal / Vocals bar the numbers are that bar's names (stembar.js)
   // Andy 05:41 Dec 15: ` = Intro, 1 = The One (on the play line), 2-8 = Verse, Pre, Chorus, Post, Bridge, Instrumental, Break, 9 = Outro (Andy 2026-12-17)
-  if (e.key === '1') { e.preventDefault(); e.stopImmediatePropagation(); if (S.locked) return toast(VER_MSG, 3000);
+  if (e.key === '1') { e.preventDefault(); e.stopImmediatePropagation(); if (S.locked) return toast(VER_MSG, 3000, VER_TIP);
     const ts = tapSpot(); if (!ts) return toast('Set the play line first.'); const at = ts.b; return tTake({ k: 'drop', t: Math.max(0, secAt(at)) }); }
   const nm = partForKey(e.key), sr = S.selRange && S.selRange[1] - S.selRange[0] > 0.01 ? S.selRange : null; if (!nm) return;
-  e.preventDefault(); e.stopImmediatePropagation(); if (S.locked) return toast(VER_MSG, 3000);
+  e.preventDefault(); e.stopImmediatePropagation(); if (S.locked) return toast(VER_MSG, 3000, VER_TIP);
   if (sr) return selToPart(sr[0], sr[1], nm);
   // Andy 00:42: a number always works at the PLAY LINE (a part starting there is renamed, else a new part starts there).
   // Clicking a part parks the line on its start, so click + number still renames it; while playing it's where you are now.
@@ -260,14 +270,14 @@ addEventListener('keydown', (e) => {
    re-set to the highlight); no highlight = a fill from the play line to the next bar's 1 (playing: where you are now). */
 addEventListener('keydown', (e) => {
   if ((e.key !== 'f' && e.key !== 'F') || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || !S.info || !S.warp || S.pv || e.target.matches('input,select,textarea') || $('#overlay').style.display === 'flex') return;
-  e.preventDefault(); e.stopImmediatePropagation(); if (isLocked()) return toast(VER_MSG, 3000);
+  e.preventDefault(); e.stopImmediatePropagation(); if (isLocked()) return toast(VER_MSG, 3000, VER_TIP);
   const bl = barLen(), sr = S.selRange && S.selRange[1] - S.selRange[0] > 0.01 ? S.selRange : null, picked = S.sel === 'rg' && S.selRegion && S.selRegion[0] === 'f' ? S.selRegion : null;
-  let a0, a1; if (sr) { a0 = sr[0]; a1 = sr[1]; } else { const at = S.playing && S.playBeat != null ? S.playBeat : S.cursor; if (at == null) return toast('Highlight the fill (drag on the waveform) or set the play line, then F.'); a0 = snapGrid(at); a1 = (Math.floor(a0 / bl + 1e-6) + 1) * bl; }
+  let a0, a1; if (sr) { a0 = sr[0]; a1 = sr[1]; } else { const at = S.playing && S.playBeat != null ? S.playBeat : S.cursor; if (at == null) return toast('Highlight the fill or set the play line first', 3000, 'Drag on the waveform or click it, then press F.'); a0 = snapGrid(at); a1 = (Math.floor(a0 / bl + 1e-6) + 1) * bl; }
   partUndo(); const nid = setRegion(picked || 'fnew', a0, a1); S.sel = 'rg'; S.selRegion = nid; S.selRange = null; draw(); updateHdr();
   toast(`${picked ? 'Fill moved' : 'Fill'}: ${fmtBeat(a0)} to ${fmtBeat(a1)}`, 1400);
 }, true);
 // Andy 2026-12-14 00:43 local: click a part, loop or fill in the bands, then Delete (or right-click > Remove) takes it out.
-function removePicked() { if (!S.warp) return false; if (S.locked) { toast(VER_MSG, 3000); return true; }
+function removePicked() { if (!S.warp) return false; if (S.locked) { toast(VER_MSG, 3000, VER_TIP); return true; }
   if (S.sel === 'part' && S.selPart != null) return partsNow()[S.selPart] ? barRemove(BAR_FUL) : false;  // Andy 00:44: a removed part leaves a blank space; Delete on a blank joins it
   if (S.sel === 'rg' && S.selRegion && S.selRegion[0] === 'L') { const g = ((S.bandItems || {}).loops || []).find((x) => x.id === S.selRegion && x.idx);
     if (!g) return false; partUndo(); setLoops(loopsNow().filter((_, i) => !g.idx.includes(i))); S.selRegion = null; S.selRange = null; S.sel = 'cursor'; unloopPlay(); draw(); updateHdr(); toast(`Removed ${g.label} loop${g.idx.length > 1 ? 's' : ''}`, 1200); return true; }
@@ -286,7 +296,7 @@ function setParts(ps) { ps = ps.slice().sort((a, b) => a.b - b.b);
   { const b0 = S.warp && S.full ? beatAt(0) : null; if (b0 != null) ps = ps.map((p, i) => (i === 0 && p.b < b0 - 0.001 ? { ...p, b: Math.ceil(b0 * 2 - 1e-6) / 2 } : p)); }  // Dec 15: no part (the Intro) starts before the file does
   ps = ps.reduce((o, p) => { const q = o[o.length - 1]; if (q && Math.abs(q.b - p.b) < 0.01) { if (!!p.name >= !!q.name) o[o.length - 1] = p; } else o.push(p); return o; }, []);  // Dec 15: one part per beat (a blank left on a named start stacked up), named wins
   { const bad = ps.find((p, i) => { const t = PART_TYPE[p.name]; return !!t && (t.place === 'first' ? i > 0 : t.place === 'last' && ps.slice(i + 1).some((q) => q.name)); });  // Intro always first (Andy 2026-12-14), Outro always last (2026-12-17): parttypes.misplaced
-    if (bad) { const t = PART_TYPE[bad.name]; toast(t.place === 'last' ? `${t.name} is always the last part: press ${t.key} on the last part.` : `The ${t.name} is always the first part.`, 2600); S.partNo = true; setTimeout(() => { S.partNo = false; }, 0); if (S.undo && S.undo.length) S.undo.pop(); return false; } }
+    if (bad) { const t = PART_TYPE[bad.name]; toast(t.place === 'last' ? `${t.name} is always the last part` : `The ${t.name} is always the first part`, 2600, t.place === 'last' ? `Press ${t.key} on the last part.` : ''); S.partNo = true; setTimeout(() => { S.partNo = false; }, 0); if (S.undo && S.undo.length) S.undo.pop(); return false; } }
   S.edit.parts = ps; delete S.edit.parts_follow; S.dirty = true; syncIntro(ps);
   const nx = ps.find((p) => p.b > 0); if (nx && S.warp) { const cur = M().section; if (!cur || Math.abs(+cur[0] - nx.b) > 0.01) S.edit.section = [nx.b, secAt(nx.b)]; }  // the part after the Groove pins the grid (old Section)
   draw(); updateHdr(); }

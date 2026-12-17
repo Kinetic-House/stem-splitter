@@ -40,8 +40,8 @@ tray.addEventListener('drop', async (e) => {
   else if (d.rels) trayAdd(d.rels);
 });
 async function trayAdd(rels) {
-  if (!rels.length) return toast('No songs in that folder.');
-  const r = await api('/api/tray/add', { rels }); S.tray = r.tray; renderTray(); renderFiles(); toast(`${rels.length} song${rels.length > 1 ? 's' : ''} in the tray`);
+  if (!rels.length) return status('No songs in that folder.');
+  const r = await api('/api/tray/add', { rels }); S.tray = r.tray; renderTray(); renderFiles(); status(`${rels.length} song${rels.length > 1 ? 's' : ''} in the tray`);
 }
 function trayOf(rel) { return S.trayMap ? S.trayMap[rel] : S.tray.find((x) => x.rel === rel); }
 const isDamaged = (x) => DAMAGED(x);
@@ -284,7 +284,7 @@ function placeLoopsBtn() { // the preview moved to the left (Andy 23:43): the lo
     g.style.marginRight = Math.max(0, gr - (r.left + r.width / 2 + gw / 2), gr - sl + 10) + 'px';
     const gb = g.getBoundingClientRect(); btn.style.top = (gb.top + gb.height / 2 - bar.top) + 'px'; } }  // same line as Start, even when the toolbar wraps
 async function replaceSaved() { if (!confirm("Redo these songs with today's Scan? Old warps are kept; set songs don't change.")) return;
-  const r = await api('/api/replace-saved', S.folder ? { prefix: S.folder.replace(/\/?$/, '/') } : {}); if (r.error) return toast(r.error, 5000); toast(`Updating ${r.n} songs…`, 5000); listChanged(); return refreshTray(); }
+  const r = await api('/api/replace-saved', S.folder ? { prefix: S.folder.replace(/\/?$/, '/') } : {}); if (r.error) return status(r.error, 5000); status(`Updating ${r.n} songs…`, 5000); listChanged(); return refreshTray(); }
 // The ⋯ menu's tools, now in the panels where they're used (Andy 23:35-23:40 Dec 15): Learn › Scores has the Fix songs
 // group (Update to today's One, Check keys, Sort into piles), Export has Clear done songs, Home has Rescan drive and
 // Watch, and Remove songs is on a picked song's right-click menu.
@@ -293,10 +293,10 @@ function toolCounts() { const tr = S.tray || [];
   return { run: !!(S.job && S.job.running), old: tr.filter((x) => x.saved_off && !x.reviewed && inFolder(x)).length, fin: tr.filter((x) => x.st === 'done' && inFolder(x)).length,
     unsorted: tr.filter((x) => x.st === 'done' && !x.reviewed && !x.pile && inFolder(x)).length }; }
 async function checkKeys() { if (!confirm('Check keys of this folder\'s finished songs? ~5 s a song; names change only at Export.')) return;
-  try { const rels = (S.tray || []).filter((x) => x.st === 'done' && inFolder(x)).map((x) => x.rel); if (!rels.length) return toast('No finished songs in this folder.');
-    const r = await api('/api/keycheck', { rels });  /* audit Dec 15: only the open folder (it ran every finished song on the drive) */ toast(`Checking ${r.songs} keys. Unsure ones get flagged.`, 5000); refreshTray(); } catch (x) { toast(x.message); } }
+  try { const rels = (S.tray || []).filter((x) => x.st === 'done' && inFolder(x)).map((x) => x.rel); if (!rels.length) return status('No finished songs in this folder.');
+    const r = await api('/api/keycheck', { rels });  /* audit Dec 15: only the open folder (it ran every finished song on the drive) */ status(`Checking ${r.songs} keys. Unsure ones get flagged.`, 5000); refreshTray(); } catch (x) { status(x.message); } }
 async function sortPiles() { const n = toolCounts().unsorted; if (!confirm(`Sort ${n} songs finished before the piles into Easy / Check / Hard? Warps and markers don't change.`)) return;
-  try { const r = await api('/api/judge-piles', S.folder ? { prefix: S.folder.replace(/\/?$/, '/') } : {}); toast(`Sorting ${r.n} songs.`, 4000); refreshTray(); } catch (x) { toast(x.message); } }
+  try { const r = await api('/api/judge-piles', S.folder ? { prefix: S.folder.replace(/\/?$/, '/') } : {}); status(`Sorting ${r.n} songs.`, 4000); refreshTray(); } catch (x) { status(x.message); } }
 document.addEventListener('input', (e) => { const k = e.target.dataset.lv; if (!k) return; S[k] = +e.target.value; localStorage.setItem('stemapp.' + k, S[k]);
   if (k === 'pvVol' && S.pv && S.pv.a.volume > 0) S.pv.a.volume = pvLevel(); });
 tray.addEventListener('change', (e) => {
@@ -317,14 +317,14 @@ tray.addEventListener('click', async (e) => {
 });
 async function removeSongs(only) {  // Andy 07:12: song + its stems out of the library, after a confirm; Undo puts them back. Returns true when removed
   const tk = [...(S.ticked || [])], rels = only ? [only] : tk.length ? tk : S.libRel ? [S.libRel] : S.song ? [S.song] : [];
-  if (!rels.length) return toast('Select a song first.');
+  if (!rels.length) return status('Select a song first.');
   const names = rels.map((r) => qName(r)), list = names.slice(0, 8).map((n) => '• ' + n).join('\n') + (names.length > 8 ? `\n…and ${names.length - 8} more` : '');
   if (!confirm(`Remove ${rels.length} song${rels.length === 1 ? '' : 's'} and ${rels.length === 1 ? 'its' : 'their'} stems from the library?\n\n${list}\n\nThey move to "Stem App/Removed songs" (not erased). Can undo.`)) return false;
   try { const r = await api('/api/songs/remove', { rels });
     if (S.song && rels.includes(S.song)) S.song = null; S.ticked = new Set(); listChanged();
-    const t = $('#toast'); t.innerHTML = `Removed ${r.songs} song${r.songs === 1 ? '' : 's'} (${r.files} files). <button class="tb" id="rmundo">Undo</button>`; toastShow(t); clearTimeout(toastT); toastT = setTimeout(() => (t.style.display = 'none'), 12000);
-    $('#rmundo').onclick = async () => { try { const u = await api('/api/songs/remove/undo', { stamp: r.stamp }); toast(`Put back ${u.songs} song${u.songs === 1 ? '' : 's'}.`); await openFolder(S.folder); } catch (y) { toast(y.message); } };
-    await openFolder(S.folder); return true; } catch (x) { toast(x.message, 6000); return false; } }  // true: removed (Learn opens the next song)
+    const t = statusHtml(`Removed ${r.songs} song${r.songs === 1 ? '' : 's'} (${r.files} files). <button class="tb" id="rmundo">Undo</button>`); setTimeout(() => { const u = t.querySelector('#rmundo'); if (u) u.remove(); }, 12000);
+    $('#rmundo').onclick = async () => { try { const u = await api('/api/songs/remove/undo', { stamp: r.stamp }); status(`Put back ${u.songs} song${u.songs === 1 ? '' : 's'}.`); await openFolder(S.folder); } catch (y) { status(y.message); } };
+    await openFolder(S.folder); return true; } catch (x) { status(x.message, 6000); return false; } }  // true: removed (Learn opens the next song)
 function exportRels() { // only the songs the Export tab lists, in the open folder (a bare export renamed every done song on the drive;
   // 2026-12-14: it also counted every scanned song, so Export (895) sat over a tab listing 4). Rule: status.js toExport.
   const pre = (S.folder || '').replace(/\/?$/, '/'); return S.tray.filter((x) => (!S.folder || x.rel.startsWith(pre)) && songStatus(x.rel).toExport).map((x) => x.rel); }
@@ -343,7 +343,7 @@ async function pickFeel(b) { const x = trayOf(S.song), cur = x && x.feel, m = $(
 const INTRO_KINDS = { musical: 'Musical', loose: 'Loose (no beat)', odd: 'Odd timing', pickup: 'Just a pickup', none: 'No intro' };
 function introKindBtn() { if (!S.info || !S.info.mark) return ''; const m = S.info.mark, k = m.intro_kind;
   return `<span class="mut" style="margin:0 2px">·</span><button class="tb q" id="introkbtn" title="What kind of intro this song has (Scan learns Intros from it)">${k ? 'Intro: ' + INTRO_KINDS[k] : 'Intro?'}</button>`; }
-async function pickIntroKind(b) { if (isLocked()) return toast(VER_MSG, 3000); const mk = S.info.mark || (S.info.mark = {}), cur = mk.intro_kind, m = $('#ctx'), rel = S.song;
+async function pickIntroKind(b) { if (isLocked()) return toast(VER_MSG, 3000, VER_TIP); const mk = S.info.mark || (S.info.mark = {}), cur = mk.intro_kind, m = $('#ctx'), rel = S.song;
   m.innerHTML = '<div class="ctxh">What kind of intro?</div>' + Object.entries(INTRO_KINDS).map(([k, l]) => `<button data-ik="${k}">${k === cur ? ic('check', 12) + ' ' : ''}${esc(l)}</button>`).join('');  // Andy 22:17 Dec 17: no note box
   const r = b.getBoundingClientRect(); m.style.left = r.left + 'px'; m.style.top = r.bottom + 4 + 'px'; m.style.display = 'block';
   m.onclick = async (e) => { const t = e.target.closest('[data-ik]'); if (!t) return; m.style.display = 'none'; m.onclick = null;
@@ -396,12 +396,12 @@ function renderJob() {
 }
 $('#jobline').addEventListener('click', async (e) => {
   if (e.target.id === 'openflag') return openSong(e.target.dataset.rel);
-  if (e.target.closest('#jobstop')) { e.target.closest('#jobstop').disabled = true; try { const r = await api('/api/job/stop', {}); if (!r.ok) toast(r.why || 'Nothing to stop.', 4000); } catch (x) { toast(x.message, 4000); } return refreshTray(); }
+  if (e.target.closest('#jobstop')) { e.target.closest('#jobstop').disabled = true; try { const r = await api('/api/job/stop', {}); if (!r.ok) status(r.why || 'Nothing to stop.', 4000); } catch (x) { status(x.message, 4000); } return refreshTray(); }
   if (e.target.id === 'logbtn') { const l = $('#log'); l.style.display = l.style.display === 'block' ? 'none' : 'block'; l.scrollTop = 1e9; }
   if (e.target.id === 'jobprob') { S.lfilter = 'problems'; listChanged(); return renderTray(); }
   if (e.target.id === 'jobopen') { openFolder(e.target.dataset.fo); return; }
   if (e.target.id === 'teachgo') { if (confirm('Run untaught groups with the current numbers?')) { await api('/api/batch/continue', {}); refreshTray(); } return; }
-  if (e.target.id === 'undobtn') { try { const r = await api('/api/undo-export', {}); toast(`Put back ${r.restored} names.`); refreshTray(); } catch (x) { toast(x.message); } }
+  if (e.target.id === 'undobtn') { try { const r = await api('/api/undo-export', {}); status(`Put back ${r.restored} names.`); refreshTray(); } catch (x) { status(x.message); } }
 });
 
 // One "To answer" list (ADR 0077, Andy 2026-12-12 20:20-20:25, "build it" 22:03): every unsure song (old Hard and
@@ -433,7 +433,7 @@ function qText(x) { // the Question column: the song's first open question in pl
 function qNotes() { // "your answers kept the current settings": said once, no stop
   const T = (S.qs && S.qs.types) || {}, fresh = !S.qSeen;  // UI audit item 9: notes from before this page load don't toast again
   if (fresh) { try { S.qSeen = JSON.parse(localStorage.getItem('qSeen') || '{}'); } catch (x) { S.qSeen = {}; } }
-  for (const [k, y] of Object.entries(T)) if (y.note && S.qSeen[k] !== y.note) { S.qSeen[k] = y.note; if (!fresh) toast(y.note, 5000); }
+  for (const [k, y] of Object.entries(T)) if (y.note && S.qSeen[k] !== y.note) { S.qSeen[k] = y.note; if (!fresh) status(y.note, 5000); }
   try { localStorage.setItem('qSeen', JSON.stringify(S.qSeen)); } catch (x) { /* full */ }
 }
 async function loadQ(rel) { S.qHeard = null;
@@ -483,7 +483,7 @@ function qPlay(t, rate) {
 }
 async function qAnswer(pick, value, q = S.q, say) {
   const r = await api('/api/questions/answer', { rel: q.rel, pick, value, prefix: qPrefix(), topic: q.topic });
-  if (r.error) return toast(r.error, 5000);
+  if (r.error) return status(r.error, 5000);
   if (!q.answered && q.topic !== 'key') q.answered_in_type = (q.answered_in_type || 0) + 1; // the dots fill at once
   q.answered = { pick, say: say || qSay(q, pick), what: { drop: 'Bar 1', section: 'Next part', intro: 'Intro', pickup: 'Pickup', tempo: 'Tempo', meter: 'Feel', key: 'Key' }[q.topic] }; q.left = (r.left || []).length; if (S.song === q.rel) { S.qSeq = (S.qSeq || 0) + 1; S.q = q; } // a reload still on its way would show the old question again
   const x = trayOf(q.rel); if (x) x.asked = [...new Set([...(x.asked || []), q.topic])];
@@ -508,7 +508,7 @@ async function qEnter() { // Enter: no pick yet = A (the app's guess); then the 
 }
 // The fix box (ADR 0077 point 5): stops before the next song opens
 async function fixWait() {
-  for (let i = 0; i < 60; i++) { await refreshQs(); const T = (S.qs && S.qs.types) || {}; if (!Object.values(T).some((y) => y.status === 'learning')) break; if (i === 0) toast('Scan is learning from your answers…', 3000); await new Promise((r) => setTimeout(r, 1000)); }
+  for (let i = 0; i < 60; i++) { await refreshQs(); const T = (S.qs && S.qs.types) || {}; if (!Object.values(T).some((y) => y.status === 'learning')) break; if (i === 0) status('Scan is learning from your answers…', 3000); await new Promise((r) => setTimeout(r, 1000)); }
   S.qLearning = null; return S.qs && S.qs.fix;
 }
 // what Fix them would do to one song, in bars (Andy 01:55)
@@ -566,9 +566,9 @@ function learnerHtml(L) {
   return h + '<div style="height:10px"></div>';
 }
 async function learnerClick(e) {
-  if (e.target.closest('#lnnow')) { try { const x = await api('/api/learner/start', {}); toast(x.started ? 'Scan is learning from your answers (only changes that help go in).' : `Not started: ${x.why}`, 5000); } catch (y) { toast(y.message); } setTimeout(loadTuning, 1500); return true; }
+  if (e.target.closest('#lnnow')) { try { const x = await api('/api/learner/start', {}); status(x.started ? 'Scan is learning from your answers (only changes that help go in).' : `Not started: ${x.why}`, 5000); } catch (y) { status(y.message); } setTimeout(loadTuning, 1500); return true; }
   const u = e.target.closest('[data-lnundo]'); if (u) { if (!confirm('Undo what Scan learned here? Its numbers and the songs it changed go back (unless you\'ve edited them since).')) return true;
-    try { const x = await api('/api/learner/undo', { id: +u.dataset.lnundo }); toast(`Undone: ${x.back} song${x.back === 1 ? '' : 's'} put back${x.left ? `, ${x.left} left as you made them` : ''}.`, 6000); refreshTray(); } catch (y) { toast(y.message); } loadTuning(); return true; }
+    try { const x = await api('/api/learner/undo', { id: +u.dataset.lnundo }); status(`Undone: ${x.back} song${x.back === 1 ? '' : 's'} put back${x.left ? `, ${x.left} left as you made them` : ''}.`, 6000); refreshTray(); } catch (y) { status(y.message); } loadTuning(); return true; }
   const r = e.target.closest('[data-lnid]'); if (r) { S.lessonOpen = Object.assign({}, S.lessonOpen, { [r.dataset.lnid]: !(S.lessonOpen || {})[r.dataset.lnid] }); S.learnKey = null; learnTray(); return true; }
   return false;
 }
@@ -594,7 +594,7 @@ function boardHtml(B) {
   return h + '<div style="height:10px"></div>';
 }
 async function boardClick(e) {
-  const c = e.target.closest('#bdcheck'); if (c) { try { const x = await api('/api/scoreboard/check', {}); toast(x.started ? 'Checking Scan against your answers (songs don\'t change).' : `Not started: ${x.why}`, 5000); } catch (y) { toast(y.message); } setTimeout(loadTuning, 1500); return true; }
+  const c = e.target.closest('#bdcheck'); if (c) { try { const x = await api('/api/scoreboard/check', {}); status(x.started ? 'Checking Scan against your answers (songs don\'t change).' : `Not started: ${x.why}`, 5000); } catch (y) { status(y.message); } setTimeout(loadTuning, 1500); return true; }
   const r = e.target.closest('[data-bdmk]'); if (r) { S.boardOpen = Object.assign({}, S.boardOpen, { [r.dataset.bdmk]: !(S.boardOpen || {})[r.dataset.bdmk] }); S.learnKey = null; learnTray(); return true; }
   const o = e.target.closest('[data-bdrel]'); if (o) { openSong(o.dataset.bdrel); return true; }
   return false;
@@ -604,13 +604,13 @@ async function tuneClick(e) {
   if (await boardClick(e)) return;
   const r = e.target.closest('.turow'); if (r) { S.tuneOpen = Object.assign({}, S.tuneOpen, { [r.dataset.tmk]: !(S.tuneOpen || {})[r.dataset.tmk] }); S.learnKey = null; return learnTray(); }
   const a = e.target.closest('[data-tuask]'); if (a) { const [o, f, mk] = a.dataset.tuask.split('|');
-    try { const x = await api('/api/tuning/ask', { prefix: qPrefix(), kind: o + '|' + f, marker: mk }); toast(x.songs.length ? `${x.songs.length} song${x.songs.length === 1 ? '' : 's'} added to the top of Check.` : 'No unconfirmed songs of this kind left.', 5000); await refreshQs(); listChanged(); renderTray(); loadTuning(); } catch (y) { toast(y.message); } return; }
+    try { const x = await api('/api/tuning/ask', { prefix: qPrefix(), kind: o + '|' + f, marker: mk }); status(x.songs.length ? `${x.songs.length} song${x.songs.length === 1 ? '' : 's'} added to the top of Check.` : 'No unconfirmed songs of this kind left.', 5000); await refreshQs(); listChanged(); renderTray(); loadTuning(); } catch (y) { status(y.message); } return; }
   const z = e.target.closest('[data-tureset]'); if (z) { const [o, f, mk] = z.dataset.tureset.split('|'), lab = (TUNE_ROWS.find((t) => t[0] === mk) || [])[1];
     if (!confirm(`Reset what Scan learned about the ${lab} on "${kindName(o + '|' + f)}" songs?\n\nIts score and settings go back to default so it asks again. Set songs don't change. Can undo.`)) return;
     try { const x = await api('/api/tuning/reset', { prefix: qPrefix(), kind: o + '|' + f, marker: mk });
-      const t = $('#toast'); t.innerHTML = `Reset the ${esc(lab)} for ${esc(kindName(o + '|' + f))}. <button class="tb" id="tuundo">Undo</button>`; toastShow(t); clearTimeout(toastT); toastT = setTimeout(() => (t.style.display = 'none'), 12000);
-      $('#tuundo').onclick = async () => { try { await api('/api/tuning/undo', { stamp: x.undo }); toast('Put back.'); loadTuning(); refreshQs(); } catch (y) { toast(y.message); } };
-      loadTuning(); refreshQs(); } catch (y) { toast(y.message); } }
+      const t = statusHtml(`Reset the ${esc(lab)} for ${esc(kindName(o + '|' + f))}. <button class="tb" id="tuundo">Undo</button>`); setTimeout(() => { const u = t.querySelector('#tuundo'); if (u) u.remove(); }, 12000);
+      $('#tuundo').onclick = async () => { try { await api('/api/tuning/undo', { stamp: x.undo }); status('Put back.'); loadTuning(); refreshQs(); } catch (y) { status(y.message); } };
+      loadTuning(); refreshQs(); } catch (y) { status(y.message); } }
 }
 // Andy 2026-12-13 23:03 (library-unify.md): no right panel. One drop-down over the list: Listen (setup questions / progress),
 // Tuning, the lesson list, or a Fix similar box.
@@ -679,7 +679,7 @@ function fixBox(tk, then) {
     if (e.target.closest('#fxhide')) { S.fixHidden = tk; return fixClose(); }
     const use = e.target.closest('#fxuse'), keep = e.target.closest('#fxkeep'); if (!use && !keep) return;
     if (S.pv) pvStop();
-    try { const r = await api('/api/questions/' + (use ? 'use' : 'keep'), { prefix: qPrefix(), key: tk }); if (r.error) toast(r.error, 5000); else if (use) toast(`Fixing ${r.n} songs…`, 4000); } catch (x) { toast(x.message || String(x), 5000); }
+    try { const r = await api('/api/questions/' + (use ? 'use' : 'keep'), { prefix: qPrefix(), key: tk }); if (r.error) status(r.error, 5000); else if (use) status(`Fixing ${r.n} songs…`, 4000); } catch (x) { status(x.message || String(x), 5000); }
     fixClose(); await refreshTray(); if (then) then();
   };
   renderTray(); fitCols(); drawMinis(); if (S.full) draw();
@@ -735,7 +735,7 @@ addEventListener('keydown', async (e) => {
   if (ci >= 0 && c.length) {
     e.preventDefault(); e.stopImmediatePropagation(); const t = c[ci]; if (t == null) return toast(`There's no guess ${'AB'[ci]} on this song.`);
     if (Math.abs(t - dropTime()) > 0.02) { S.edit.drop = t; S.edit.regrid = true; S.dirty = true; S.cursor = null; await autoGrid(); S.cursor = 0; S.sel = 'drop'; draw(); updateHdr(); }
-    reviewPlay(t); toast(`Bar 1 on guess ${'AB'[ci]}. Enter sets it, opens the next.`, 2500);
+    reviewPlay(t); toast(`Bar 1 on guess ${'AB'[ci]}`, 2500, 'Enter sets it and opens the next song.');
   }
 }, true);
 let wasRunning = false, trayBusy = false;
@@ -756,7 +756,7 @@ async function refreshTray(poll) {
     else if (r.job.running) { const fin = new Set(S.tray.filter((x) => x.st === 'done' || x.st === 'failed').map((x) => x.rel)), prev = S.finSeen;
       if (prev) { const fresh = [...fin].filter((rel) => !prev.has(rel) && (trayOf(rel) || {}).st === 'done'); if ([...fin].some((rel) => !prev.has(rel))) reloadLib(); if (fresh.length) {  /* audit Dec 15: a failed song isn't "ready to check" */
         if (S.song && fresh.includes(S.song) && !S.dirty) openSong(S.song, true);
-        toast(`${fresh.length === 1 ? fresh[0].split('/').pop().replace(/\.(flac|wav)$/i, '') + ' is' : fresh.length + ' songs are'} ready to check while the rest run.`, 4000); } }
+        status(`${fresh.length === 1 ? fresh[0].split('/').pop().replace(/\.(flac|wav)$/i, '') + ' is' : fresh.length + ' songs are'} ready to check while the rest run.`, 4000); } }
       S.finSeen = fin; }
     wasRunning = r.job.running; if (!r.job.running) S.finSeen = null;
   } catch (x) { /* server restarting */ } finally { trayBusy = false; }

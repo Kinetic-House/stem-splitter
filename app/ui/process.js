@@ -76,7 +76,7 @@ addEventListener('keydown', (e) => { if (!(e.metaKey || e.ctrlKey) || e.altKey |
 // batch. A song's own choice from the waveform (say a Gate launch on its drums) still wins. The .asd files are written
 // again from these settings when Export runs, so a change after a Confirm still lands in Live.
 function xpLoad() { if (S.xpLoading === S.folder) return; S.xpLoading = S.folder;
-  api('/api/preset', { folder: S.folder || '' }).then((r) => { S.xpre = r; S.xpreFolder = S.folder; S.xpLoading = null; procRender(true); }).catch((x) => { S.xpLoading = null; toast(x.message, 4000); }); }
+  api('/api/preset', { folder: S.folder || '' }).then((r) => { S.xpre = r; S.xpreFolder = S.folder; S.xpLoading = null; procRender(true); }).catch((x) => { S.xpLoading = null; status(x.message, 4000); }); }
 function xpGet(path) { let o = S.xpre && S.xpre.params;  /* the settings may not have loaded yet (Export opened straight after a reload) */ for (const k of path.split('.')) { if (o == null) return undefined; o = o[k]; } return o; }
 async function xpSet(path, v) {
   if (!S.xpre) return; if (/^-?\d+(\.\d+)?$/.test(String(v)) && !/launch|quant|sectionBars/.test(path)) v = +v;
@@ -84,8 +84,8 @@ async function xpSet(path, v) {
   S.xpPrevKey = null; procRender(true); clearTimeout(S.xpT);
   S.xpT = setTimeout(async () => { try {
     if (!S.xpre.name && S.folder) { const own = await api('/api/preset/use', { name: '', folder: S.folder }); S.xpre.name = own.name; }  // "save for this folder": the folder gets its own copy first
-    const r = await api('/api/preset/save', { name: S.xpre.name, params: S.xpre.params, folder: S.folder || '' }); S.xpre.name = r.name; toast('Saved for this folder', 1200);
-  } catch (x) { toast('Not saved: ' + x.message, 4000); } }, 400);
+    const r = await api('/api/preset/save', { name: S.xpre.name, params: S.xpre.params, folder: S.folder || '' }); S.xpre.name = r.name; status('Saved for this folder', 1200);
+  } catch (x) { status('Not saved: ' + x.message, 4000); } }, 400);
 }
 function xpRels() { const all = exportRels(), tk = S.ticked || new Set(); return xpGet('settings.export.which') === 'ticked' ? all.filter((r) => tk.has(r)) : all; }
 function xpAnswers() { return { live: xpGet('settings.export.live') || 'no', cut: xpGet('settings.export.cut') || 'yes' }; }
@@ -140,7 +140,7 @@ async function xpExport() {
   const rels = xpRels(), ans = xpAnswers(); if (!rels.length) return;
   if (!confirm(`Export ${rels.length} song${rels.length === 1 ? '' : 's'}? Writes clip settings, ${ans.cut === 'yes' ? 'cuts fills and loops, ' : ''}then renames${ans.live === 'yes' ? ' and tags (close Live first)' : ''}. Undo rename puts names back.`)) return;
   localStorage.setItem('ans-export', JSON.stringify(Object.assign(JSON.parse(localStorage.getItem('ans-export') || '{}'), ans)));
-  try { await api('/api/export', { answers: ans, rels }); toast(`Exporting ${rels.length} song${rels.length === 1 ? '' : 's'}…`, 4000); } catch (x) { toast(x.message, 7000); } refreshTray();
+  try { await api('/api/export', { answers: ans, rels }); status(`Exporting ${rels.length} song${rels.length === 1 ? '' : 's'}…`, 4000); } catch (x) { status(x.message, 7000); } refreshTray();
 }
 document.addEventListener('change', (e) => { const el = e.target.closest && e.target.closest('#proc [data-xp]'); if (!el || el.dataset.v != null) return; xpSet(el.dataset.xp, el.value); });
 document.addEventListener('click', (e) => { if (!e.target.closest('[data-xpnames]')) return; S.prefSec = 'names'; localStorage.setItem('prefSec', 'names'); if (!S.settingsOpen && typeof COG !== 'undefined') COG.onclick(); else if (typeof showPrefSec === 'function') showPrefSec(); });

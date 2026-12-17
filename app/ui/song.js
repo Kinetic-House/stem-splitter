@@ -386,7 +386,7 @@ $('#track').addEventListener('click', async (e) => {
 });
 async function onSongbar(e) {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.id === 'typebtn') return isLocked() ? toast(VER_MSG, 3000) : pickType(b);
+  if (b.id === 'typebtn') return isLocked() ? toast(VER_MSG, 3000, VER_TIP) : pickType(b);
   if (b.id === 'feelbtn') return pickFeel(b);
   if (b.id === 'introkbtn') return pickIntroKind(b);
   if (b.id === 'keybtn') { const open = !!$('#keypop'); S.keyOpen = !open; S.keyShut = open; buildTrack(); draw(); return; }
@@ -467,7 +467,7 @@ function onClipMenu(e) {
 // Andy 21:31-21:33 Dec 16: a stem's icon puts it UP FRONT (full volume and height; the other stems at 50% volume, drawn as one
 // faint outline at half height). The same icon again = solo (only it plays); again = up front again. Full = everything loud.
 function mixClick(tag) { if (S.clip !== tag) { S.clip = tag; S.mix = 'front'; } else if (tag !== 'ful') S.mix = S.mix === 'solo' ? 'front' : 'solo';
-  if (tag !== 'ful') toast(S.mix === 'solo' ? `${({ drm: 'Drums', ton: 'Tonal', vox: 'Vocals' })[tag] || tag} alone · click again: the others back at half` : `${({ drm: 'Drums', ton: 'Tonal', vox: 'Vocals' })[tag] || tag} up front · click again: alone`, 1400); }
+  if (tag !== 'ful') toast(`${({ drm: 'Drums', ton: 'Tonal', vox: 'Vocals' })[tag] || tag} ${S.mix === 'solo' ? 'alone' : 'up front'}`, 1400, S.mix === 'solo' ? 'Click again: the others come back at half' : 'Click again: alone'); }
 const mixFront = () => S.mix !== 'solo' && S.clip && S.clip !== 'ful';
 function pickClip(tag) { // show and play this stem (as clicking it on the right)
   if (S.clip === tag) return; S.clip = tag;
@@ -526,7 +526,7 @@ function onClipPointer(e) {
 }
 // Cmd-click (or Delete): remove a marker. The One stays: drag it, or double-click an Intro to make it The One.
 function removeMarker(id) {
-  if (id === 'drop') return toast('Bar 1 stays. Drag it, or make another marker Bar 1.');
+  if (id === 'drop') return toast('Bar 1 stays', 3000, 'Drag it, or make another marker Bar 1.');
   if (id === 'intro') { S.edit.intro = 'none'; S.edit.intro_time = null; }
   else if (id === 'fill') S.edit.fill = null;
   else if (id.startsWith('w')) {
@@ -558,7 +558,7 @@ function padSet(id) {
   if (!id || !S.warp) return; const lab = PADS.find((p) => p[0] === id)[1], bl = barLen(), sr = S.selRange && S.selRange[1] > S.selRange[0] ? S.selRange : null;
   const at = S.playing && S.playBeat != null ? S.playBeat : (S.cursor ?? S.p0 + S.span / 2);
   if (id === 'nextpart') { const b = Math.round(at / bl) * bl, ps = partsNow(); if (ps.some((p) => Math.abs(p.b - b) < 0.01)) return toast(`A part already starts at ${fmtBeat(b)}.`);
-    const prev = ps.filter((p) => p.b < b).pop(); setParts(ps.concat([{ b, name: (prev || {}).name || 'Verse', by: 'andy' }])); return toast(`New part starts at ${fmtBeat(b)}: right-click to name it`); }
+    const prev = ps.filter((p) => p.b < b).pop(); setParts(ps.concat([{ b, name: (prev || {}).name || 'Verse', by: 'andy' }])); return toast(`New part starts at ${fmtBeat(b)}`, 3000, 'Right-click to name it'); }
   if (['intro', 'drop', 'section'].includes(id)) {
     let b = Math.round(at); if (id === 'section') b = Math.round(b / bl) * bl;
     let k = S.warp.findIndex((m) => Math.abs(m[0] - b) < 0.05); if (k < 0) { addWarpAt(b); k = S.warp.findIndex((m) => Math.abs(m[0] - b) < 0.05); } if (k < 0) return;
@@ -654,7 +654,7 @@ function onWavePointer(e) {
    Shift slides the audio under it instead. A click without a drag puts the play-from line on bar 1. */
 function dragBar1(e) {
   const el = $('#ruler'), r = $('#cv').getBoundingClientRect(), w = r.width, k = S.warp.findIndex((m) => m[0] === 0); if (k < 0) return;
-  if (isLocked()) return toast(VER_MSG, 3000);
+  if (isLocked()) return toast(VER_MSG, 3000, VER_TIP);
   { const x0c = e.clientX; el.addEventListener('pointerup', function cl(u) { el.removeEventListener('pointerup', cl); if (Math.abs(u.clientX - x0c) < 3) { S.sel = 'w' + k; S.cursor = 0; S.selRange = null; if (S.playing) play(); draw(); updateHdr(); } }); }
   if (!e.shiftKey) { // Live: Groove moves over the still waveform (snapping to a hit); on release that hit becomes the Groove
       S.sel = 'w' + k; e.preventDefault(); el.setPointerCapture(e.pointerId); const x0 = e.clientX; S.drag111 = null;
@@ -813,7 +813,7 @@ function markLabel(k) {
 function labelSection(k) {
   // Andy 2026-12-13: a marker he put on bar 9 by ear sits a little off the counted 1; take the nearest 1 (within half a beat)
   const b0 = S.warp[k][0], p = bpos(b0), b = Math.round((p <= barLen() / 2 ? b0 - p : b0 + barLen() - p) * 1000) / 1000;
-  if (b < barLen() || Math.abs(b - b0) > 0.5) return toast(`A Section goes on a 1 after Bar 1. This marker is at ${fmtBeat(b0)}: drag it onto a 1 first.`, 5000);
+  if (b < barLen() || Math.abs(b - b0) > 0.5) return toast('A Section goes on a 1 after Bar 1', 5000, `This marker is at ${fmtBeat(b0)}: drag it onto a 1 first.`);
   if (b !== b0) { S.warp[k][0] = b; S.edit.markers = true; }
   S.edit.section = [b, S.warp[k][1]]; S.dirty = true; S.sel = 'w' + k; draw(); updateHdr(); autoGrid();
 }
@@ -889,7 +889,7 @@ function loopSelection() { // Cmd+L: loop the selection; again (same section, lo
     S.edit.starts = Object.assign({}, M().starts || {}, { [t]: sr[0] }); S.edit.ends = Object.assign({}, M().ends || {}, { [t]: sr[1] });
     S.edit.loop_on = true; S.selRange = null; S.cursor = sr[0]; renderStemCol();
   } else S.edit.loop_on = !on;
-  S.dirty = true; draw(); updateHdr(); toast((loopOn() ? `${S.clip} Start..End set to ${fmtBeat(loopRange()[0])} to ${fmtBeat(loopRange()[1])}, loop on in Live` : 'Clip loop off in Live') + ' · ⌘Z undoes it');
+  S.dirty = true; draw(); updateHdr(); toast((loopOn() ? `${S.clip} Start..End set to ${fmtBeat(loopRange()[0])} to ${fmtBeat(loopRange()[1])}, loop on in Live` : 'Clip loop off in Live') , 4000, '⌘Z undoes it');
 }
 async function onWaveDbl(e) {
   if (S.warp) { const r = $('#cv').getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
@@ -910,7 +910,7 @@ async function onWaveDbl(e) {
 }
 // Insert Warp Marker (Cmd+I, as Live): at the playhead while playing, else at the play point; snaps to the nearest detected hit unless Alt
 function warpAtPlayhead(raw) {
-  const b0 = S.playing && S.playBeat != null ? S.playBeat : S.cursor; if (b0 == null) return toast('Click the waveform to set the play point first.');
+  const b0 = S.playing && S.playBeat != null ? S.playBeat : S.cursor; if (b0 == null) return toast('Set the play line first', 3000, 'Click the waveform.');
   let b = b0; if (!raw) { const t0 = secAt(b0); let best = 0.08, bt = null; for (const t of S.info.beats || []) { const d = Math.abs(t - t0); if (d < best) { best = d; bt = t; } } if (bt != null) b = beatAt(bt); }
   addWarpAt(b);
 }
@@ -1042,7 +1042,7 @@ addEventListener('keyup', () => { if (S.wfMoved && warpSnap()) draw(); });
 function introOff() { return false;  // Andy 07:36 Dec 16: the Intro no longer pins the grid
   if (!S.info || !S.warp || S.version) return false; const b = introBeat(); if (b == null) return false;
   const p = bpos(b); return Math.min(p, barLen() - p) > 0.25; }
-async function introFix() { if (!introOff()) return; if (isLocked()) return toast(VER_MSG, 3000);
+async function introFix() { if (!introOff()) return; if (isLocked()) return toast(VER_MSG, 3000, VER_TIP);
   undoBegin(); S.edit.fit_intro = true; const ok = await saveSong(false, true); delete S.edit.fit_intro; undoEnd(); if (!ok) toast('The grid could not be fitted to your Intro.', 4000); }
 function draw() {
   const cv = $('#cv'); if (!cv || !S.full) return; warpFollow(); if (typeof wpPrewarm === 'function' && !S.playing) wpPrewarm(); clampView(); renderPads(); renderBands(cv.clientWidth);  // first: a band that grows changes the canvas height

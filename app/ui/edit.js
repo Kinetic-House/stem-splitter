@@ -45,7 +45,7 @@ async function gridSettled() { if (S.autoT) { clearTimeout(S.autoT); await gridR
 const SAVE_ICON = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 2.5h8.7l2.3 2.3v8.7h-11z"/><path d="M5 2.5v3.6h5.5V2.5M5 13.5V9.5h6v4"/></svg>';
 const isLocked = () => !!S.version;  // read-only: just an earlier version being looked at
 const isSet = () => !!(S.info && S.infoRel === S.song && S.info.mark && S.info.mark.locked);
-const VER_MSG = 'This is an earlier version. Click "Use this version" to edit it.';
+const VER_MSG = 'This is an earlier version', VER_TIP = 'Click "Use this version" to edit it.';
 function showLock() { const b = $('#lockbtn'); if (!b) return; const ch = S.dirty ? changeList() : [], n = ch.length + (S.tf ? 1 : 0);
   b.className = 'settag'; b.removeAttribute('aria-label');
   if (S.version) { b.classList.add('ver'); b.textContent = 'Earlier version · Use this version'; b.title = 'Make this earlier version the current one, to edit it'; }
@@ -68,7 +68,7 @@ addEventListener('keydown', (e) => {  // Enter on a Set song with edits = Set so
   e.preventDefault(); e.stopImmediatePropagation(); setSong(); }, true);
 async function saveSong(silent, auto, noReload, draft) {  // draft: a Learn step's save (Andy 07:44 Dec 15): kept on the song, not confirmed, not locked, not scored  // returns true when saved (noReload: Confirm opens the next song, so don't reload this one)
   if (!S.song) return false;
-  if (isLocked()) { if (!silent && !auto) toast(VER_MSG, 3000); return false; }
+  if (isLocked()) { if (!silent && !auto) toast(VER_MSG, 3000, VER_TIP); return false; }
   if (!auto && !draft) { S.answeredHere = (S.answeredHere || []).filter((r) => r !== S.song).concat([S.song]); const t0 = openTopics(trayOf(S.song))[0]; if (t0) (S.answeredQ = S.answeredQ || {})[S.song] = { drop: 'Bar 1', section: 'Section', intro: 'Intro', tempo: 'Tempo', meter: 'Feel', key: 'Key' }[t0] || ''; }  // ticked in the Analyze tray's answer list
   const edit = Object.assign({}, S.edit);
   if (auto) { edit.grid_only = true; edit.snapshot = true; } if (draft) edit.draft = true;
@@ -137,7 +137,7 @@ function tfList() {  // the likely ones, best first (scan's pick, its other temp
   const slow = [b.mult, alt].find((m) => raw * m >= 45 && raw * m <= 85); if (slow != null) out.push({ mult: slow, feel: 'slow128', live: b.live });
   return out.filter((o, i) => out.findIndex((y) => tfSame(y, o)) === i); }
 function tfPick(o) { S.tf = tfSame(o, tfBase()) ? null : o; updateHdr(); if (typeof PUSH !== 'undefined') PUSH.leds();
-  toast((S.tf ? 'Trying ' : 'Back to ') + tfLabel(o) + (S.tf ? ' · Set keeps it, Revert goes back' : ''), 2500); clearTimeout(S.tfT); S.tfT = setTimeout(tfPreview, 1500); }
+  toast((S.tf ? 'Trying ' : 'Back to ') + tfLabel(o), 2500, S.tf ? 'Set keeps it, Revert goes back' : ''); clearTimeout(S.tfT); S.tfT = setTimeout(tfPreview, 1500); }
 function tfStep(d) { if (!S.info) return; const l = tfList(), i = l.findIndex((o) => tfSame(o, tfCur())); tfPick(l[((i < 0 ? 0 : i) + d + l.length) % l.length]); }
 function tfUndoView() { if (S.tfOrig) { S.warp = S.tfOrig; S.tfOrig = null; } if (S.tfTrip != null) { S.triplet = S.tfTrip; S.tfTrip = null; } S.tfMeter = null; }
 function tfPreview() { if (!S.info || !S.warp) return; tfUndoView(); const o = S.tf;
@@ -182,7 +182,7 @@ const TIMES = ['4/4', '3/4', '6/8', '12/8'];
 function timeNow() { const mk = (S.info && S.info.mark) || {}, x = trayOf(S.song); if (TIMES.includes(mk.time)) return mk.time; if (mk.meter === '3') return '3/4';
   return mk.meter === '12/8' || (x && ['slow128', 'in3'].includes(x.feel)) ? '12/8' : '4/4'; }
 async function timePick(t) { if (!S.info) return; try { const r = await api('/api/song/time', { rel: S.song, time: t }); S.info.mark = { ...(S.info.mark || {}), time: t };
-  toast(`Time ${r.time}: a tag for Live's browser (the grid stays 4/4)`, 2200); updateHdr(); } catch (y) { toast(y.message); } }
+  toast(`Time: ${r.time}`, 2200, "A tag for Live's browser. The grid stays 4/4."); updateHdr(); } catch (y) { toast(y.message); } }
 let tfTaps = [];
 function tfTap() { if (!S.info) return; const t = performance.now(); if (tfTaps.length && t - tfTaps[tfTaps.length - 1] > 2000) tfTaps = []; tfTaps = tfTaps.slice(-8).concat([t]);  /* a 2 s gap starts over, so slow half-time taps count */ if (tfTaps.length < 4) return toast(`Tap ${tfTaps.length}…`, 800);
   const bpm = 60000 / ((tfTaps[tfTaps.length - 1] - tfTaps[0]) / (tfTaps.length - 1)), b = tfBase(), raw = tfRaw() / b.mult;
@@ -291,12 +291,12 @@ async function loadPred() { if (!S.song || S.predBusy === S.song || (S.pred && S
 // Andy 2026-12-14 20:10: send songs passed with Confirm all back to Skim easy, to check one by one (each Confirm teaches)
 document.addEventListener('click', async (e) => {
   if (!e.target.closest('#easyredo')) return;
-  try { const d = await api('/api/easy-redo', { prefix: qPrefix(), dry: true }); if (!d.n) return toast('No Set-all songs here.');
+  try { const d = await api('/api/easy-redo', { prefix: qPrefix(), dry: true }); if (!d.n) return status('No Set-all songs here.');
     if (!confirm(`Bring ${d.n} song${d.n === 1 ? '' : 's'} you passed with Set all back into Check?\n\nThey unlock for one-by-one checks. Nothing changes until you Set them. Undo is available.`)) return;
     const r = await api('/api/easy-redo', { prefix: qPrefix() }); listChanged(); S.bulkFor = null;
-    const t = $('#toast'); t.innerHTML = `${r.n} song${r.n === 1 ? '' : 's'} back in Check. <button class="tb" id="redoundo">Undo</button>`; toastShow(t); clearTimeout(toastT); toastT = setTimeout(() => (t.style.display = 'none'), 12000);
-    $('#redoundo').onclick = async () => { try { const u = await api('/api/easy-redo', { undo: r.stamp }); toast(`Put ${u.n} back as set.`); listChanged(); S.bulkFor = null; await refreshTray(); } catch (y) { toast(y.message); } };
-    await refreshTray(); } catch (x) { toast(x.message, 6000); }
+    const t = statusHtml(`${r.n} song${r.n === 1 ? '' : 's'} back in Check. <button class="tb" id="redoundo">Undo</button>`); setTimeout(() => { const u = t.querySelector('#redoundo'); if (u) u.remove(); }, 12000);
+    $('#redoundo').onclick = async () => { try { const u = await api('/api/easy-redo', { undo: r.stamp }); status(`Put ${u.n} back as set.`); listChanged(); S.bulkFor = null; await refreshTray(); } catch (y) { status(y.message); } };
+    await refreshTray(); } catch (x) { status(x.message, 6000); }
 });
 // Confirm every Easy song in the list at once
 document.addEventListener('click', async (e) => {
@@ -305,7 +305,7 @@ document.addEventListener('click', async (e) => {
   if (!rels.length) return;
   if (!confirm(`Set all ${rels.length} Easy song${rels.length === 1 ? '' : 's'}? Their fills get cut.`)) return;
   b.disabled = true; await api('/api/confirm-easy', { rels });
-  toast(`Confirming ${rels.length} Easy song${rels.length === 1 ? '' : 's'} in the background…`, 6000);
+  status(`Confirming ${rels.length} Easy song${rels.length === 1 ? '' : 's'} in the background…`, 6000);
   setTimeout(refreshTray, 4000);
 });
 
