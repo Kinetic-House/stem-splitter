@@ -27,7 +27,7 @@
   /* warp-marker labels */
   --mark-drop:#111111;--mark-intro:#d2b48c;--mark-section:#efe3a0;
   /* Andy's later picks (Dec 15) that DESIGN.md doesn't list yet: closed padlock yellow, ring key green for finished */
-  --lock:var(--ring-done);--lock-hi:#8fd897;/* Set = done green (Andy 2026-12-17) */--ring-done:#5fbf6a;
+  --lock:#fcf15e;/* Set = yellow (Andy 17:36 Dec 17, from THE ABLETON COLOR PALETTE row 2; was done green) */--lock-hi:#f7f48d;--ring-done:#5fbf6a;
   /* names used in DESIGN.md */
   --accent:var(--needs);--danger:var(--bad);--row-hover:var(--grey-800);
   /* shape and type */
@@ -845,7 +845,7 @@ body.gridbusy #saveov{background:rgba(0,0,0,.88)}  /* Andy 20:50 Dec 16: black w
 .stg:hover{background:var(--grey-700)}.stg.on{color:var(--lock)}.stg.off{color:#6b6b6b}.stg.bad{color:var(--bad)}.stg.wait{cursor:default}
 /* the song bar's Set lock (Andy 22:08 Dec 16): yellow when set, grey open lock = click to set */
 .settag.lk{display:inline-grid;place-items:center;width:26px;padding:0;border-radius:var(--radius);background:transparent}
-.settag.lk.on{color:var(--lock)}.settag.lk.off{color:#6b6b6b;cursor:pointer}.settag.lk.off:hover{background:var(--grey-700);color:var(--grey-300)}
+.settag.lk.on{color:var(--lock)}.settag.lk.off{color:#6b6b6b;cursor:pointer}.settag.lk.off:hover{color:var(--grey-300)}.settag.lk,.settag.lk:hover{background:none;box-shadow:none}/* line icon, no box (Andy 17:36 Dec 17) */
 body.rails .settag.lk.off{cursor:default}
 /* Learn: the selected song's score, top right (Andy 21:44-21:51 Dec 16) */
 .scsong{padding:12px 14px 10px}

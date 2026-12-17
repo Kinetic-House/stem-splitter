@@ -96,7 +96,7 @@ function testsInit() {
 S.wview = localStorage.getItem('stemapp.wview') === 'wave' ? 'wave' : 'res';
 const wvShown = () => S.panel === 'tests' && S.tab !== 'learn' && !S.scores && !!S.song;
 function wvSwitchHtml() {
-  return `<span id="wvsw" role="tablist" aria-label="Waveform or scan results">${[['wave', 'ful', 'Waveform'], ['res', 'list', "Results: Scan's guesses against your answers"]].map(([k, i, t]) =>
+  return `<span id="wvsw" role="tablist" aria-label="Waveform or scan results">${[['wave', 'wave', 'Waveform'], ['res', 'list', "Results: Scan's guesses against your answers"]].map(([k, i, t]) =>
     `<button class="tb ${k === S.wview ? 'on' : ''}" data-wv="${k}" role="tab" aria-selected="${k === S.wview}" title="${t}" aria-label="${t.split(':')[0]}">${ic(i, 16)}</button>`).join('')}</span>`; }
 const WV_STEP = { Start: 'Bar 1' };
 function wvHtml(r) {
