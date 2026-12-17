@@ -903,10 +903,10 @@ svg.ic{flex:none;display:inline-block;vertical-align:-2px}
 .lhead,.lhead:hover{background:var(--grey-800)}.lhead+.lrow,.lhead+*>.lrow:first-child{border-top-color:transparent}
 .lhead>*{background:var(--grey-800)!important}
 /* Bar 1 (was the Groove, Andy 03:16-03:22 Dec 17): the outlined 1 on the bar numbers is its only handle; drag it */
-#ruler .bar1{position:absolute;top:0;bottom:0;z-index:1;cursor:ew-resize;padding:0 6px 0 0;margin-left:-1px}
-#ruler .bar1 i{position:absolute;left:1px;top:1px;bottom:-3px;border-left:1px solid var(--grey-150)}
-#ruler .bar1 b{display:inline-block;margin:1px 0 0 1px;padding:0 4px;font-size:11px;line-height:13px;font-weight:700;color:var(--grey-0);background:var(--mark-drop);border-radius:var(--radius);white-space:nowrap}
-#ruler .bar1:hover b{outline:1px solid var(--grey-0)}
+#ruler .bar1{position:absolute;top:0;bottom:0;z-index:1;cursor:ew-resize;background:var(--mark-drop);padding:0 5px 0 3px}  /* Andy 03:37 Dec 17: dark box the ruler's full height */
+#ruler .bar1 i{display:none}
+#ruler .bar1 b{display:block;margin-top:1px;font-size:11px;line-height:13px;font-weight:400;color:var(--grey-0);white-space:nowrap}  /* same size and weight as the other bar numbers */
+#ruler .bar1:hover{background:var(--grey-700)}
 /* Andy 2026-12-17 (UI audit Q3, "tidy all of it"): every click spot at least 24px; underlined words are grey buttons */
 .tlink,.xlink,#rlhint.bubble .bf .rlskip{display:inline-flex;align-items:center;gap:var(--sp-1);background:var(--btn);color:var(--text);border:0;border-radius:var(--radius);padding:0 10px;min-height:24px;font-size:12px;text-decoration:none;cursor:pointer}
 .tlink:hover:not(:disabled),.xlink:hover,#rlhint.bubble .bf .rlskip:hover{background:var(--btn-hover);color:var(--grey-0);text-decoration:none}
