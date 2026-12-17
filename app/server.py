@@ -344,7 +344,7 @@ class H(BaseHTTPRequestHandler):
                 self._json(lanes.learn(body["lane"]))
             elif u.path == "/api/song/score":  # the selected song's score, top right (Andy 21:44-21:51)
                 import lanes
-                self._json(lanes.song_score(body["rel"]))
+                self._json(lanes.song_score(body["rel"], body.get("parts")))
             elif u.path == "/api/song/train":  # the library's lightbulb: this set song trains the app or not (Andy 22:04)
                 self._json(E.set_train(body["rel"], bool(body.get("on", True))))
             elif u.path == "/api/song/chord-block":

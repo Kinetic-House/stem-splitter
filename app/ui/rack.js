@@ -67,14 +67,12 @@ function rkRender() {
 // Andy 17:22 Dec 17 (card): on Results (Tests) the pads keep his parts, marked against Scan's guess at the same spot:
 // orange edge + "Scan: Chorus" where Scan guessed another part (or none), green edge where Scan was right.
 // Only for songs whose parts he set; fills aren't marked.
-function rkVsScan(reps) {
-  if (!document.body.classList.contains('wvres') || !S.info) return null; const m = S.info.mark || {}, g = ((m.app_guess || {}).parts || []).filter((p) => p.b != null);
-  if (!g.length || !(typeof wvMine === 'function' ? wvMine() : m.parts_by_andy)) return null;  // marks as soon as he changes a part (Andy 17:28)
+function rkVsScan(reps) {  // reads the Parts boxes the server judged (partscore.py), so pads, Results and Scores agree
+  if (!document.body.classList.contains('wvres') || !S.info || !wvMine()) return null;
+  const r = S.songScore && S.songScore.rel === S.song ? S.songScore : null, st = r && r.steps.find((x) => x.step === 2); if (!st) return null;
   let ok = 0, fix = null;
-  const mine = new Set(partsNow().filter((p) => m.parts_by_andy || p.by === 'andy').map((p) => p.b));  // before Set: only the parts he changed
-  for (const r of reps) { if (r.b == null || r.nm === 'Fills' || !mine.has(r.b)) continue;
-    const near = g.reduce((a, p) => (!a || Math.abs(p.b - r.b) < Math.abs(a.b - r.b) ? p : a), null), here = near && Math.abs(near.b - r.b) <= 0.25 ? near : null;
-    if (here && here.name === r.nm) ok++; else if (!fix) fix = { r, scan: here ? here.name : 'nothing here' }; }
+  for (const x of reps) { if (x.b == null || x.nm === 'Fills') continue; const bx = st.boxes.find((b) => b.b != null && Math.abs(b.b - x.b) < 0.01); if (!bx) continue;
+    if (bx.s === 'ok') ok++; else if (bx.s === 'fix' && bx.kind !== 'extra' && !fix) fix = { r: x, scan: bx.kind === 'renamed' ? (bx.scan || 'a blank') : 'nothing here' }; }
   if (fix) return { s: 'fix', scan: fix.scan, tip: `${fix.r.lb}: Scan guessed ${fix.scan}` };
   return ok ? { s: 'ok', tip: 'Scan was right' } : null;
 }

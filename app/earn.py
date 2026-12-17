@@ -139,7 +139,8 @@ def score_confirm(x: dict, song, beat: float, choices=None, sec_choices=None, ma
         out[mk] = r
         done.add(mk)
     if "parts" not in done and g.get("parts") is not None and m.get("parts") is not None:  # part starts and names (Andy 18:36)
-        r = E.parts_match(g["parts"], m["parts"])  # only the parts he marked count (Andy 06:55 Dec 15)
+        import partscore
+        r = partscore.for_song(song, m["parts"], g["parts"])["all_right"]  # one rule for parts (partscore.py)
         record(kind, "parts", r)
         out["parts"] = r
         done.add("parts")

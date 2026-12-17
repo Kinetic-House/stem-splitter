@@ -82,7 +82,7 @@ function testsInit() {
   onAfter('buildTrack', 'tests', 50, () => wvRender(true));  // a new song: its results, and the switch's lit icon
   // his part edits show at once on Results: the Parts row and the pads (checked on draw, only when the parts changed)
   onAfter('draw', 'tests', 50, () => { if (!document.body.classList.contains('wvres')) return; const k = JSON.stringify(partsNow());
-    if (k !== S.wvPartsKey) { S.wvPartsKey = k; rkRender(); wvRender(); } });
+    if (k !== S.wvPartsKey) { S.wvPartsKey = k; scoreTop(); } });
   onAfter('saveSong', 'tests', 45, () => { if (wvShown()) setTimeout(scoreTop, 300); });  // the other rows follow a save
   onAfter('saveSong', 'tests', 40, () => setTimeout(() => testsLoad(true), 400));
 }
@@ -103,29 +103,16 @@ function wvHtml(r) {
   const rel = S.song; if (!r) return `<div class="wvh"><b>Scan's guesses vs your answers</b></div><div class="wvnote">Loading…</div>`;
   let h = `<div class="wvh"><b>Scan's guesses vs your answers</b><span>${r.set ? 'Set' : 'Not set yet'}</span></div>`;
   const order = typeof TORDER !== 'undefined' ? TORDER : [0, 2, 1, 4, 5];
-  order.forEach((i) => { let st = r.steps.find((x) => x.step === i); if (!st) return; if (i === 2) st = wvPartsStep(st);
-    const ok = st.boxes.filter((b) => b.s === 'ok').length, fx = st.boxes.filter((b) => b.s === 'fix').length;
+  order.forEach((i) => { let st = r.steps.find((x) => x.step === i); if (!st) return;     const ok = st.boxes.filter((b) => b.s === 'ok').length, fx = st.boxes.filter((b) => b.s === 'fix').length;
     const sum = st.none ? '<span class="td">no stem</span>' : ok + fx ? `<span class="${fx ? 'fx' : 'ok'}">${ok} of ${ok + fx} right</span>` : '<span class="td">to check</span>';
     const chips = st.none ? '' : st.boxes.map((b) => `<i class="${b.s}">${esc(b.tip.replace(/ \(to check\)$/, '').replace(/: Scan right$/, ''))}</i>`).join('');
     h += `<div class="wvr"><span class="n">${esc(WV_STEP[st.name] || st.name)}</span><span class="v">${sum}</span><span class="c">${chips}</span></div>`; });
   return h + '<div class="wvk"><span><i class="ok"></i>Scan was right</span><span><i class="fix"></i>you fixed it</span><span><i class="todo"></i>to check</span></div>';
 }
 // Andy 17:28 Dec 17: "whatever I update myself that would go on a pad updates the scan": the Parts row and the pads
-// follow his part edits as he makes them (before Set), compared with Scan's guess the way lanes.song_score does.
+// follow his part edits as he makes them (before Set). The server judges them (partscore.py, the one rule): scoreTop
+// sends the parts as they are now.
 const wvMine = () => { const m = (S.info && S.info.mark) || {}; return !!m.parts_by_andy || partsNow().some((p) => p.by === 'andy'); };
-function wvPartsStep(st) {
-  const m = (S.info && S.info.mark) || {}, g = ((m.app_guess || {}).parts || []).filter((p) => p.b != null);
-  if (!S.info || !g.length || !wvMine()) return st;
-  const all = !!m.parts_by_andy, bar = (b) => Math.floor(b / 4) + 1, boxes = [];
-  for (const p of partsNow().filter((q) => q.name)) {
-    if (!all && p.by !== 'andy') { boxes.push({ s: 'todo', tip: `${p.name} · bar ${bar(p.b)}` }); continue; }
-    const near = g.reduce((a, q) => (!a || Math.abs(q.b - p.b) < Math.abs(a.b - p.b) ? q : a), null), d = near ? Math.abs(near.b - p.b) : 1e9;
-    if (d <= 0.25 && near.name === p.name) boxes.push({ s: 'ok', tip: `${p.name} · bar ${bar(p.b)}` });
-    else if (d <= 0.25) boxes.push({ s: 'fix', tip: `Bar ${bar(p.b)}: ${near.name || 'part'} → ${p.name}` });
-    else if (d <= 8) boxes.push({ s: 'fix', tip: `${p.name}: moved bar ${bar(near.b)} → ${bar(p.b)}` });
-    else boxes.push({ s: 'fix', tip: `${p.name}: added at bar ${bar(p.b)}` }); }
-  return boxes.length ? Object.assign({}, st, { boxes }) : st;
-}
 function wvRender(force) {
   document.body.classList.toggle('wvsw', S.panel === 'tests' && S.tab !== 'learn' && !S.scores);
   for (const b of document.querySelectorAll('#wvsw [data-wv]')) { const on = b.dataset.wv === S.wview; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }

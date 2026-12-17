@@ -743,9 +743,10 @@ def _lane_boxes(rel: str, stem: str, drafts: bool = False) -> list:
     return out
 
 
-def song_score(rel: str) -> dict:
+def song_score(rel: str, parts: list | None = None) -> dict:
     """The selected song's score for the top-right panel (Andy 21:44-21:51 Dec 16): per Learn step, one box per guess:
-    green = the app was right, orange = he fixed it (hover says what moved), grey = still to check."""
+    green = the app was right, orange = he fixed it (hover says what moved), grey = still to check.
+    parts: the parts as he is editing them (unsaved), so Results and the pads follow his edits at once."""
     import train
     s = E.rel_to_path(rel)
     m = E.mark_of(s)
@@ -767,22 +768,19 @@ def song_score(rel: str) -> dict:
     else:
         box.append({"s": "todo", "tip": "Bar 1: to check"})
     steps.append({"step": 0, "name": "Start", "boxes": box, "done": bool(done[0] or is_set)})
-    # Parts: each part he marked
+    # Parts: each part he marked, and each part Scan guessed that he took out (partscore.py, the one rule)
     box = []
-    if m.get("parts_by_andy") and (done[2] or is_set):
-        his, _ = E.parts_marked(m.get("parts") or [])
-        app = [{"b": float(p["b"]), "name": p.get("name")} for p in (g.get("parts") or []) if p.get("b") is not None]
-        for p in his:
-            bar = int(p["b"] // 4) + 1
-            near = min(app, key=lambda q: abs(q["b"] - p["b"]), default=None)
-            if near and abs(near["b"] - p["b"]) <= 0.25 and near["name"] == p["name"]:
-                box.append({"s": "ok", "tip": f"{p['name']} · bar {bar}: Scan right"})
-            elif near and abs(near["b"] - p["b"]) <= 0.25:
-                box.append({"s": "fix", "tip": f"Bar {bar}: {near['name'] or 'part'} → {p['name']}"})
-            elif near and abs(near["b"] - p["b"]) <= 8:
-                box.append({"s": "fix", "tip": f"{p['name']}: moved bar {int(near['b'] // 4) + 1} → {bar}"})
-            else:
-                box.append({"s": "fix", "tip": f"{p['name']}: added at bar {bar}"})
+    ps = m.get("parts") or [] if parts is None else parts
+    mine = bool(m.get("parts_by_andy")) and (done[2] or is_set)
+    if mine or (parts is not None and any(p.get("by") == "andy" for p in ps)):  # his edits show at once, before Set (Andy 17:28)
+        import partscore
+        r = partscore.for_song(s, ps)
+        box = [{"s": b["s"], "tip": b["tip"] + (": Scan right" if b["s"] == "ok" else ""), "b": b["b"], "scan": b["scan"], "kind": b["kind"]} for b in r["boxes"]]
+        if not m.get("parts_by_andy"):  # before Set: Scan's parts he hasn't touched are still to check
+            his = {round(float(p["b"]), 2) for p in ps if p.get("by") == "andy"}
+            box += [{"s": "todo", "tip": f"{p['name']} · bar {int(float(p['b']) // E.bar_len(s)) + 1}", "b": float(p["b"]), "scan": None, "kind": "todo"}
+                    for p in partscore.dedupe_parts(ps) if p.get("name") and round(float(p["b"]), 2) not in his]
+            box.sort(key=lambda b: b["b"])
     if not box:
         box.append({"s": "todo", "tip": "Parts: to check"})
     steps.append({"step": 2, "name": "Parts", "boxes": box, "done": bool(done[2] or (is_set and m.get("parts_by_andy")))})

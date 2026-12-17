@@ -2621,46 +2621,13 @@ def find_after_confirm(song: Path) -> None:
 CUT_ON_CONFIRM = False
 
 
-def dedupe_parts(parts) -> list:
-    """Parts in beat order, one per beat: where two share a beat (a blank left on a named part's start, Dec 15),
-    a named one wins over a blank, then his over the app's, then the later one."""
-    out = []
-    for p in sorted([p for p in (parts or []) if p.get("b") is not None], key=lambda p: float(p["b"])):
-        if out and abs(float(out[-1]["b"]) - float(p["b"])) < 0.01:
-            q = out[-1]
-            rank = lambda r: (bool(r.get("name")), r.get("by") == "andy")  # noqa: E731
-            if rank(p) >= rank(q):
-                out[-1] = p
-            continue
-        out.append(p)
-    return out
+from partscore import dedupe_parts, in_skip, parts_marked  # noqa: E402,F401  (part rules live in partscore.py)
 
 
-def parts_marked(parts) -> tuple:
-    """Andy 06:55 Dec 15: in Learn, only the parts he marks matter. Returns (his parts, spans that don't count).
-    His = named parts he set (by "andy"; old answers saved before parts carried "by" count whole). Blank spaces,
-    the app's parts he left alone, and anything before his first part are "not important": a finder's guess
-    there is neither right nor wrong."""
-    ps = dedupe_parts(parts)
-    old = not any("by" in p for p in ps)
-    mine = lambda p: bool(p.get("name")) and (old or p.get("by") == "andy")  # noqa: E731
-    his = [{"b": float(p["b"]), "name": p["name"]} for p in ps if mine(p)]
-    skip = [(-1e9, float(his[0]["b"]) if his else 1e9)]
-    for i, p in enumerate(ps):
-        if not mine(p):
-            skip.append((float(p["b"]), float(ps[i + 1]["b"]) if i + 1 < len(ps) else 1e9))
-    return his, skip
-
-
-def in_skip(b: float, skip) -> bool:
-    return any(a - 0.01 <= float(b) < z - 0.01 for a, z in skip)
-
-
-def parts_match(guess, answer) -> bool:
-    """The app's parts are right when they match every part he marked, ignoring what it put where he marked nothing."""
-    his, skip = parts_marked(answer)
-    g = sorted([{"b": float(p["b"]), "name": p.get("name")} for p in (guess or []) if p.get("b") is not None and not in_skip(p["b"], skip)], key=lambda p: p["b"])
-    return len(g) == len(his) and all(abs(p["b"] - q["b"]) <= 0.25 and p["name"] == q["name"] for p, q in zip(g, his))
+def parts_match(guess, answer, old_ending: bool = False) -> bool:
+    """Scan's parts are right when they match every part he marked and he took none out (partscore.compare)."""
+    import partscore
+    return partscore.compare(answer, guess, old_ending)["all_right"]
 
 
 def intro_part_t(song: Path, m: dict | None = None):
