@@ -109,7 +109,7 @@ function wvHtml(r) {
 function wvRender(force) {
   document.body.classList.toggle('wvsw', S.panel === 'tests' && S.tab !== 'learn' && !S.scores);
   for (const b of document.querySelectorAll('#wvsw [data-wv]')) { const on = b.dataset.wv === S.wview; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
-  const on = wvShown() && S.wview === 'res', tb = $('#tbody'); document.body.classList.toggle('wvres', on);
+  const on = wvShown() && S.wview === 'res', tb = $('#tbody'); if (document.body.classList.contains('wvres') !== on) { document.body.classList.toggle('wvres', on); if (typeof rkRender === 'function') rkRender(); }  // pads mark Scan's guesses on Results
   let el = $('#resview'); if (!on || !tb) { if (el) el.hidden = true; return; }
   if (!el || el.parentElement !== tb) { el = document.createElement('div'); el.id = 'resview'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', 'Scan results'); tb.append(el); }
   el.hidden = false;

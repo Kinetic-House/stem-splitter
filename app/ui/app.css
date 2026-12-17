@@ -1031,3 +1031,6 @@ body.shell #songbar{background:var(--tool-strip)}
 #resview .wvk{margin-top:var(--sp-2);display:flex;gap:var(--sp-3);color:var(--grey-350)}#resview .wvk i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:var(--sp-1);vertical-align:-1px;background:var(--grey-500)}#resview .wvk i.ok{background:var(--ring-done)}#resview .wvk i.fix{background:var(--needs)}
 /* Tests panel: the test results sit at the panel's bottom (Andy 16:59 Dec 17) */
 #rptop .rpbody.tbot{display:flex;flex-direction:column}#rptop .rpbody.tbot>:first-child{margin-top:auto}#rptop .rpbody.tbot>.trun.cur{flex:0 0 auto}
+/* Results: pads marked against Scan's guess (Andy 17:22 Dec 17) */
+#rpbot .rkpad.scfix{box-shadow:inset 0 0 0 2px var(--needs)}#rpbot .rkpad.scok{box-shadow:inset 0 0 0 2px var(--ring-done)}
+#rpbot .rkpad{position:relative}#rpbot .rkpad .rkscan{position:absolute;left:8px;right:6px;top:7px;font-size:var(--fs-label);line-height:1.2;color:var(--part-ink);opacity:.75;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
