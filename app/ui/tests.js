@@ -21,7 +21,7 @@ function testRun(id) { const T = S.tests; if (!T) return null; const k = id == n
 function testTodo() { const r = testRun(); if (!r) return new Set(); const d = new Set(r.done); return new Set(r.rels.filter((x) => !d.has(x) && !isFinished(x))); }
 function inTestRun(rel) { if (!S.testTodoKey || S.testTodoKey !== S.testsAt) { S.testTodoKey = S.testsAt; S.testTodoSet = testTodo(); } return S.testTodoSet.has(rel); }
 // Andy 17:19 Dec 16: "just show the songs that are in test in test panel, when in test dont show songs in the library":
-// with Tests open (and while learning from it) the run's songs are listed only in the panel; the library is empty
+// replaced Andy 02:47 Dec 17 ("make the test songs show in the library"): with Tests open the library lists the run's songs (libShown in tray.js)
 function testsOnly() { return S.panel === 'tests' && !!(S.tests && (testRun() || (S.tests.runs || [])[0])); }
 function testsShownRun() { return testRun() || ((S.tests && S.tests.runs) || [])[0] || null; }
 function testsLib() { const r = testsShownRun(), set = new Set(r ? r.rels : []); return (S.lib || []).filter((d) => set.has(d.rel)); }
