@@ -93,7 +93,7 @@ function partAtBeat(ps, b) { let p = null; for (const q of ps) if (q.b <= b + 1e
 function stemBarDraw(W) { const pb = $('#partsband'), k = stemBarKind(); if (!pb) return; pb.classList.toggle('stembar', !!k); if (!k) return;
   pb.querySelectorAll('.pt').forEach((el) => el.remove()); const v = stemBarData(k), ps = partsNow(); if (!v) return;
   let h = ''; v.forEach((x, i) => { const a = beatToX(x.b0, W), z = beatToX(x.b1, W); if (z < 0 || a > W) return; const p = partAtBeat(ps, x.b0), w = Math.max(2, Math.round(z - a));
-    const lab = k === 'ton' ? x.chord : x.label, guess = k !== 'ton' && x.by !== 'andy', sec = sbSection(k, x.b0), done = !!(sec && sbOk(k, sec.b0));
+    const lab = k === 'ton' ? x.chord : x.label, guess = x.by !== 'andy'  /* chords too: every stem's Scan guesses share the one guess look (Andy 2026-12-17) */, sec = sbSection(k, x.b0), done = !!(sec && sbOk(k, sec.b0));
     h += `<span class="sb${x.by === 'andy' ? ' mine' : ''}${guess && !done ? ' guess' : ''}${done ? ' done' : ''}" data-i="${i}" title="${esc(lab)}${x.by === 'andy' ? ` (yours${x.app && x.app !== lab ? `, the Scan said ${esc(x.app)}` : ''})` : guess ? ' (the app\'s guess)' : ''}${done ? ' · section checked' : ''} · right-click to ${k === 'vox' ? 'switch Male / Female / Group' : 'change'}" style="left:${Math.round(a)}px;width:${w}px;background:${p && p.name ? PARTC[p.name] || '#ccc' : '#bbb'}">${w >= 14 ? esc(lab) : ''}</span>`; });
   pb.insertAdjacentHTML('afterbegin', h); }
 function stemBarMenu(e) { const k = stemBarKind(); if (!k) return false; const el = e.target.closest('.sb'); if (!el) return true; const v = stemBarData(k); const x = v && v[+el.dataset.i]; if (!x) return true;

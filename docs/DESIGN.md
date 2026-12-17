@@ -290,3 +290,4 @@ Andy, thread "Make Scan's guesses minimal and matching".
 - Parts and the drum / singer names sit on the dark parts row in grey; fills and loops sit just under the warp strip in ink, on every stem.
 - Single-point guesses (Groove, Intro, Pickup, Restart, a part start in Check, a question's other guess) are a faint dashed ink line with the name beside it, drawn by `guessLine()` in core.js. The question's other guess is no longer yellow.
 - Once Andy checks or sets something it gets its full colour back, as before.
+- In Check, the section bar shows Scan's guesses for the stem that is open: parts while he taps the Parts step (Scan's own parts, guess look, only his taps count), drum names on drums, chords on tonal, voices on vocals.
