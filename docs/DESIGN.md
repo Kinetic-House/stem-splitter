@@ -352,3 +352,13 @@ Andy (thread "Audit every panel of the app's UI"), one card each:
 - **Small labels are `--grey-300`** (#b4b4b4, at least 4.5:1 on panels and rows): list headings, "Song rack", the Check panel's small headings, empty score boxes. Still quieter than song names.
 - **The Export corner arrow is grey while the tray is empty** (section "States": grey until ready).
 - **Song rack ⋯ menu in plain words:** "Use this pad layout for all songs" / "Go back to the shared layout".
+
+## 17. Lines, edges and order (2026-12-17)
+Andy (thread "Tidy the app's lines, edges and order"), one card each:
+- **Song rack top strip:** the same 32px dark strip (`--tool-strip`, line under it) as the song bar beside it, so one edge runs across the bottom half. The rack panel is the same `--panel` grey as every other panel; empty pads are `--grey-850` so they still show.
+- **Search box has no outline at rest**, like Live's; the white edge shows only while typing.
+- **Row lines in both lists:** the folder list gets the same faint `--line-row` as the song list.
+- **Song-row play button** shows only on the row under the mouse, the picked row and the one playing. Its space stays, so nothing moves.
+- **Part lengths under the waveform** are plain light numbers (`--grey-200`, 16px, regular), no box or edge.
+- **One flat song list per tab:** no "To check / Ready to export / Done" headings. Home keeps the stage order (to check first, then ready, waiting, done, problems); the stage icon on each row says where it is.
+- Test run titles and counts are regular weight (section 13's one weight).

@@ -78,10 +78,7 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   await shot('c-home');
   { const L = await p.evaluate(() => ({ heads: [...document.querySelectorAll('#tray .lgh')].map((h) => h.dataset.head), hd: [...document.querySelectorAll('#tray .lhead > span')].map((x) => x.textContent.trim()).filter(Boolean),
       song: (document.querySelector('#tray .lrow[data-rel] .c-song') || {}).textContent || '' }));
-    ok('W1 the song list has stage headings, one Song · Artist column, BPM before Key, no Start or Tags', L.heads.length > 0 && L.hd[0].startsWith('Song') && L.hd.indexOf('BPM') < L.hd.indexOf('Key') && !L.hd.some((h) => /^(Start|Tags)/.test(h)) && / · /.test(L.song), L); }
-  { const before = await p.$$eval('#tray .lrow[data-rel]', (r) => r.length), h = await p.$('#tray .lgh'); await h.click(); await wait(300);
-    const after = await p.$$eval('#tray .lrow[data-rel]', (r) => r.length); await (await p.$('#tray .lgh')).click(); await wait(300);
-    ok('W2 clicking a heading folds and unfolds its songs', after < before && (await p.$$eval('#tray .lrow[data-rel]', (r) => r.length)) === before, { before, after }); }
+    ok('W1 the song list is one flat list (no stage headings), one Song · Artist column, BPM before Key, no Start or Tags', L.heads.length === 0 && L.hd[0].startsWith('Song') && L.hd.indexOf('BPM') < L.hd.indexOf('Key') && !L.hd.some((h) => /^(Start|Tags)/.test(h)) && / · /.test(L.song), L); }
 
   // ---- D. a click opens the song in the waveform below (stays Home), Space plays and stops
   await p.click(`#tray .lrow[data-rel="${hr[0]}"] span:nth-of-type(4)`); await wait(2000); s = await st();

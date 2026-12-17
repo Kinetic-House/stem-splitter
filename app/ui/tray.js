@@ -182,7 +182,7 @@ function renderTray() {
     const fo = libFolded(), out = [];
     for (const [g, label] of LIB_GROUPS) { const rs = by[g]; if (!rs || !rs.length) continue;
       const rs2 = S.lsort ? rs : g === 'learn' ? stepOrder('answer', rs, lib) : g === 'listen' ? stepOrder('listen', rs, lib) : g === 'ready' ? stepOrder('ready', rs, lib) : g === 'problems' ? stepOrder('problems', rs, lib) : rs;
-      out.push({ head: g, label, n: rs.length, need: g === 'learn' }); if (!fo.has(g)) out.push(...rs2); }
+      out.push(...rs2); }  /* Andy 16:23 Dec 17 (thread "Tidy the app's lines, edges and order"): no To check / Ready headings; one flat list per tab, stage order kept, the stage icon tells each song's stage */
     rows = out; }
   const scanned = lib.some((d) => { const x = trayOf(d.rel); return x && ['done', 'failed'].includes(x.st); });
   const nStart = startRels().length, nTicked = lib.filter((d) => tick.has(d.rel)).length;
