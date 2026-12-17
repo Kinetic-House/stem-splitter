@@ -206,6 +206,21 @@ def set_cuts(rel: str, stem: str, cuts, draft: bool = False) -> dict:
     return lane(rel, stem)
 
 
+def andy_chords(m: dict, drafts: bool = False) -> list:
+    """His own chords on the Tonal bar as [(b0, b1, chord)]: chord fixing is the Tonal bar's type box, like every
+    other bar (Andy 23:25 UTC Dec 17). His starts list wins; without one, his single-block picks (Learn's chord_fix).
+    Song parts read these for their chords, numbers and Live tags (engine.song_chords)."""
+    cuts = cuts_of(m, "ton", drafts)
+    if cuts:
+        return [(b0, b1, c["n"]) for c, b0, b1 in starts.spans(cuts, 0, "n", 4) if c.get("by") == "andy"]
+    out = []
+    for k, v in fixes(m, "ton", drafts).items():
+        c, b1 = (v.get("c"), float(v.get("b1", float(k) + 1))) if isinstance(v, dict) else (v, float(k) + 1)
+        if c and b1 > float(k):
+            out.append((float(k), b1, c))
+    return sorted(out)
+
+
 def _apply_cuts(stem: str, app_blocks: list, cuts: list) -> list:
     """His starts as blocks, each knowing what Scan said where it starts (for the score)."""
     def under(b):
