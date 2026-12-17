@@ -178,10 +178,8 @@ def pins(song: Path, fills: list) -> list:
     if not g or len(g.get("markers") or []) < 2:
         return []
     mk = g["markers"]
-    bs = np.array([x[0] for x in mk], float)
-    ts = np.array([x[1] for x in mk], float)
-    beat_at = lambda t: float(np.interp(t, ts, bs, left=bs[0] + (t - ts[0]) * (bs[1] - bs[0]) / (ts[1] - ts[0]),  # noqa: E731
-                                        right=bs[-1] + (t - ts[-1]) * (bs[-1] - bs[-2]) / (ts[-1] - ts[-2])))
+    from warpmap import WarpMap
+    beat_at = WarpMap(mk).beat
     out = []
     for f in fills or []:
         hit = _onset_near(song, float(f["t"][0]))

@@ -134,11 +134,10 @@ def _part_starts(song: Path) -> tuple[list, float]:
         ps = m.get("parts")
         if ps is None and m.get("drop") is not None and E.has_warp(song):
             ps = E.song_parts(E.path_to_rel(song)).get("parts")
-        g = E.read_asd(song) or {}
-        mk = g.get("markers") or []
-        if ps and len(mk) >= 2:
-            mb, ms = np.array([x[0] for x in mk], float), np.array([x[1] for x in mk], float)
-            starts = [float(np.interp(float(p["b"]), mb, ms)) for p in ps]
+        from warpmap import WarpMap
+        wm = WarpMap.of(song) if ps else None
+        if wm:
+            starts = [wm.time(float(p["b"])) for p in ps]  # an Intro before the first marker carries on at its tempo
     except Exception:  # noqa: BLE001
         starts = []
     bar_s = 2.0

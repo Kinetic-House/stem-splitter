@@ -85,6 +85,7 @@ One word per idea, used in every label, tooltip and message.
 
 - **Song status**: Where a song is, from one rule set (`app/ui/status.js`): its step (Waiting, Check, Export or Problems), and whether it is set, exported, or ready to export.
 - **View**: The open tab (Home, Check or Export) and how its song list is ordered (`app/ui/view.js`). The tab owns the list.
+- **Warp map**: Beats <-> seconds through a song's warp markers (`app/warpmap.py`). Past the first or last marker it carries on at that stretch's tempo, as Live does.
 - **Part type**: One of Intro, Verse, Pre, Chorus, Post, Bridge, Instrumental, Break, Outro. Their order, number keys (` Intro, 2-9), short names, numbering (Intro and Outro never numbered) and place (Intro first, Outro last) live in one table, `app/parttypes.py`, which the page reads as `PART_TYPES`.
 - **Parts rule**: The one rule for whether Scan got a part right (`app/partscore.py`), read by Results, the rack pads, Scores, test runs and earn. Only parts Andy marked count; same name on the same beat is right; renamed, moved (up to 2 bars) or added is a fix; a part Scan added that he took out is a miss; a Chorus or Instrumental ending set before Outro came back counts neither way.
 - **Screen hook**: A named, ordered handler that one screen adds before, around or after another screen's function (`app/ui/hooks.js`). It replaces wrapping the function.
