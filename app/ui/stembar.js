@@ -74,9 +74,8 @@ function sbNumber(bar, i) { if (barLocked()) return; const ts = tapSpot(); if (!
 
 // ---- right-click: the one bar menu (bars.js barMenuItems); what only a stem bar adds ----
 function sbMenuExtra(k, list, i) { const c = list[i], out = [];
-  if (k === 'ton') out.push(['Type another chord…', () => { const v = prompt('Chord (e.g. Am7, F#, Bbmaj7):', c.n); if (v && v.trim()) sbRename(k, c.b, v.trim()); }]);
-  if (k === 'drm') { const l0 = c.l || 'A'; out.push(['Letter: ' + ['A', 'B', 'C', 'D'].map((l) => (l === l0 ? `<b>${l}</b>` : l)).join(' '), () => {}]);
-    ['A', 'B', 'C', 'D'].filter((l) => l !== l0).forEach((l) => out.push([`${esc(c.n)} ${l} <span class="mut">(only this block)</span>`, () => sbRename(k, c.b, c.n, l)])); }
+  if (k === 'drm') { const used = new Set(list.filter((q) => q.n === c.n).map((q) => q.l || 'A')), nx = 'ABCDEFGH'.split('').find((l) => !used.has(l));  // Andy 2:40 PM: one row, not four
+    if (nx) out.push([`Different beat (${esc(c.n)} ${nx})`, () => sbRename(k, c.b, c.n, nx)]); }
   return out; }
 function sbMenuTail(k, list, i) { const rel = S.song, c = i >= 0 ? list[i] : null, sec = c && c.n ? sbSection(k, c.b) : null, out = [];
   if (!laneDraft() && sec && !sbOk(k, sec.b0)) out.push([`✓ ${esc(sec.name || 'This section')} is right`, () => api('/api/song/lane-section', { rel, stem: k, b0: sec.b0, draft: false }).then((r) => sbPut(k, rel, r)).catch((er) => toast(er.message, 2000))]);

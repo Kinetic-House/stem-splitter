@@ -45,7 +45,19 @@ const BAR_FUL = {
       out.push([`Chords: ${h && h.letters.length ? esc(h.letters.join(' ')) : 'none heard'}${h && h.by === 'andy' ? ' (yours)' : ''} · type to fix…`, () => chordBox(c.b, lab)]); }
     return out; },
   menuTail: (list, i, e) => (e && typeof songNoteItem === 'function' ? [songNoteItem(e)] : []),
+  // Scan's guess for this spot first (tagged), then every part type in key order
+  nameGroups: (b) => { const sc = fulScanAt(b); return sc ? [[{ n: sc, tag: 'Scan' }], PART_NAMES.filter((n) => n !== sc).map((n) => ({ n }))] : [PART_NAMES.map((n) => ({ n }))]; },
+  // the ⌘R box: Scan's guess, then what usually follows the part before (Verse -> Pre, Chorus...), then the rest
+  suggest: (b) => { const list = BAR_FUL.list(), prev = list.filter((c) => c.b < b - BAR_SAME && c.n).pop(), sc = fulScanAt(b);
+    return [...new Set([sc, ...((prev && FUL_NEXT[prev.n]) || []), ...PART_NAMES].filter((n) => n && PART_NAMES.includes(n)))]; },
 };
+// What usually comes next in a song (pop/soul/funk forms), for ⌘R's order only; keys and the name row never reorder
+const FUL_NEXT = { Intro: ['Verse', 'Chorus'], Verse: ['Pre', 'Chorus', 'Verse'], Pre: ['Chorus'], Chorus: ['Post', 'Verse', 'Bridge', 'Outro'],
+  Post: ['Verse', 'Bridge', 'Chorus'], Bridge: ['Chorus', 'Break', 'Instrumental'], Instrumental: ['Verse', 'Chorus', 'Bridge'], Break: ['Chorus', 'Verse'] };
+// Scan's own name for the part starting at b: from the judged test-song boxes, else a part Scan placed that he hasn't touched
+function fulScanAt(b) { const r = S.songScore && S.songScore.rel === S.song ? S.songScore : null, st = r && (r.steps || []).find((x) => x.step === 2);
+  const bx = st && (st.boxes || []).find((x) => x.b != null && Math.abs(x.b - b) < BAR_SAME && x.scan); if (bx) return bx.scan;
+  const p = partsNow().find((q) => Math.abs(q.b - b) < BAR_SAME); return p && p.name && p.by && p.by !== 'andy' ? p.name : null; }
 // Drums / Tonal / Vocals: the stem's own starts (S.edit.lane_cuts[stem] until Set; saved to marks "lane_cuts")
 const SBCOL = { drm: 'var(--drm-soft)', ton: 'var(--ton)', vox: 'var(--vox)' };
 const BAR_WORD = { drm: 'groove', ton: 'chord', vox: 'voice' };
@@ -54,6 +66,10 @@ function barStem(k) { return {
   list: () => sbCuts(k),
   put: (list) => { sbEdit(k, barTidy(list)); return true; },
   names: (b) => sbNames(k, b),
+  // Scan's own name for this spot first (tagged), then the rest in name-row order (the rhythm work can rank Drums' further)
+  nameGroups: (b) => { const all = sbNames(k, b), u = sbScan(k).find((x) => x.b0 - 1e-6 <= b && b < x.b1 - 1e-6), sc = u && (k === 'drm' ? u.name : sbLab(k, u));
+    const rest = all.filter((n) => n !== sc).slice(0, sc ? 7 : 8).map((n) => ({ n }));  // the rest stay behind "More… ⌘R"
+    return sc && all.includes(sc) ? [[{ n: sc, tag: 'Scan' }], rest] : [rest]; },
   keyOf: (i) => (i < 9 ? String(i + 1) : ''),
   color: () => SBCOL[k],
   label: (list, i) => (!list[i] || !list[i].n ? 'the blank space' : k === 'drm' ? `${list[i].n} ${list[i].l || 'A'}` : list[i].n),
@@ -99,7 +115,7 @@ function barAdd(bar, b, x, y) { if (barLocked()) return; const list = bar.list()
   if (barAt(list, b) < 0) { const prev = list.filter((c) => c.b < b).pop(), after = list.some((c) => c.b > b);
     if ((!prev && !list.length) || (prev && !prev.n && !after)) list.push({ b: b + barLen() * 4, n: '', by: 'andy' });  // in empty space: a 4-bar block
     list.push({ ...bar.fresh(prev), b, by: 'andy' }); barUndoMark(); if (!bar.put(barTidy(list))) return; }
-  barPickAt(bar, b); barNameRow(bar, b, x, y); }
+  barPickAt(bar, b); if (typeof draw === "function") draw(); barNameRow(bar, b, x, barBlockRect(bar, b).y); }  // y: under the label strip, not the band's foot
 function barRename(bar, b, n, l) { if (barLocked()) return false; let list = bar.list(); const i = barAt(list, b); if (i < 0) return false;
   list = bar.rename ? bar.rename(list, i, n, l) : list.map((c, j) => (j === i ? { ...c, n, by: 'andy' } : c));
   barUndoMark(); if (!bar.put(list)) return false; bar.pick(b); draw(); updateHdr(); return true; }
@@ -157,23 +173,55 @@ function barBodyDrag(e, bar, opts = {}) { const el = e.target.closest(bar.blockS
     const t = under(m); hl(null); if (!t) return; const b1 = bar.blockB(t); if (b1 != null) barSwap(bar, b0, b1, m.altKey); };
   host.addEventListener('pointermove', mv); host.addEventListener('pointerup', up); }
 
-// ---- one right-click menu for every bar's blocks (Andy 2:37 PM Chicago, Dec 17) ----
-// Same order on every bar: "<name> is a…" with the bar's names (swatch, its key on the right), what only this bar has
-// (drum letter, chords, Intro fix), then the same edits: start a new one here, move this start here, remove / join,
-// then the bar's tail (section is right, back to Scan's, song note). A bar can group its names (nameGroups) and tag them.
+// ---- one right-click menu for every bar's blocks (Andy 2:37 PM Chicago, Dec 17; shorter at 2:40 PM) ----
+// Same on every bar: the block's name, its quick names (only the current one ticked; a bar can group them with
+// nameGroups(b) -> [[{n, tag}]] and anything left out sits behind "More…"), "Rename… ⌘R", what only this bar has
+// (menuExtra), then the same edits: start a new one here, move this start here, remove / join; then menuTail.
 const barSw = (c) => `<span class="sw" style="background:${c}"></span>`;
+function barSuggest(bar, b) { const all = bar.names(b), g = bar.suggest ? bar.suggest(b) : bar.nameGroups ? bar.nameGroups(b).flat().map((x) => x.n) : []; return [...new Set(g.concat(all))]; }
 function barMenuItems(bar, at, e) { const list = bar.list(), i = list.reduce((acc, c, j) => (c.b <= at + 1e-6 ? j : acc), -1), c = i >= 0 ? list[i] : null, items = [];
   const nb = bar.menuSnap ? bar.menuSnap(at) : snapGrid(at), lab = c ? bar.label(list, i) : '';
-  if (c && c.n) { bar.pick(c.b); items.push([`<b>${esc(lab)}</b> is a…${bar.renameNote ? ` <span class="mut">(${bar.renameNote})</span>` : ''}`, () => {}]);
-    const groups = bar.nameGroups ? bar.nameGroups(c.b) : [bar.names(c.b).map((n) => ({ n }))], all = bar.names(c.b), swOn = new Set(all.map((n) => bar.color(n))).size > 1;  // a swatch only where names have their own colours
+  if (c && c.n) { bar.pick(c.b); items.push([`<b>${esc(lab)}</b>`, () => {}]);
+    const all = bar.names(c.b), groups = bar.nameGroups ? bar.nameGroups(c.b) : [all.map((n) => ({ n }))]; if (!groups.flat().some((x) => x.n === c.n)) groups.unshift([{ n: c.n }]);  // the current name is always there, ticked
+    const shown = new Set(groups.flat().map((x) => x.n)), swOn = new Set(all.map((n) => bar.color(n))).size > 1;  // a swatch only where names have their own colours
     groups.forEach((g, gi) => { if (gi && g.length) items.push(null); g.forEach(({ n, tag }) => { const k = bar.keyOf ? bar.keyOf(all.indexOf(n)) : '';
-      items.push([ic(n === c.n ? 'dot' : 'circle', 12) + ' ' + (swOn ? barSw(bar.color(n)) : '') + esc(n) + (tag ? ` <span class="mut">${esc(tag)}</span>` : '') + (k ? `<span class="ky">${k}</span>` : ''), () => barRename(bar, c.b, n)]); }); });
+      items.push([`<span class="tk">${n === c.n ? ic('check', 12) : ''}</span>` + (swOn ? barSw(bar.color(n)) : '') + esc(n) + (tag ? ` <span class="mut">${esc(tag)}</span>` : '') + (k ? `<span class="ky">${k}</span>` : ''), () => barRename(bar, c.b, n)]); }); });
+    const rest = all.filter((n) => !shown.has(n)).length;
+    items.push(null, [`<span class="tk"></span>${rest ? 'More…' : 'Rename…'}<span class="ky">⌘R</span>`, () => barRenameBox(bar, c.b)]);
     if (bar.menuExtra) { const x = bar.menuExtra(list, i); if (x.length) items.push(null, ...x); }
     items.push(null); }
-  else if (c) { bar.pick(c.b); items.push([`<b>A blank space</b> at ${fmtBeat(c.b)}: nothing set here`, () => {}], null); }
-  if (barAt(list, nb) < 0) { items.push([`Start a new ${bar.word} here (${fmtBeat(nb)})`, () => { const r = $('#partsband').getBoundingClientRect(); barAdd(bar, nb, r.left + beatToX(nb, r.width), r.bottom); }]);
-    if (c && !bar.pinned(c)) items.push([`Move the start of ${esc(lab)} here (${fmtBeat(nb)})`, () => { if (barMove(bar, c.b, nb)) { barPickAt(bar, nb); toast(`${cap(lab)} now starts at ${fmtBeat(nb)}`, 1200); } }]); }
-  if (c && (c.n || !bar.pinned(c))) items.push([c.n ? `Remove ${esc(lab)} (leaves a blank space)` : `Join this blank space to the ${bar.word} before`, () => { bar.pick(c.b); barRemove(bar); }]);
+  else if (c) { bar.pick(c.b); items.push([`<b>A blank space</b> at ${fmtBeat(c.b)}`, () => {}], [`<span class="tk"></span>Name it…<span class="ky">⌘R</span>`, () => barRenameBox(bar, c.b)], null); }
+  if (barAt(list, nb) < 0) { items.push([`Start a new ${bar.word} here (${fmtBeat(nb)})`, () => { const q = barBlockRect(bar, nb); barAdd(bar, nb, q.x, q.y); }]);
+    if (c && !bar.pinned(c)) items.push([`Move the start here (${fmtBeat(nb)})`, () => { if (barMove(bar, c.b, nb)) { barPickAt(bar, nb); toast(`${cap(lab)} now starts at ${fmtBeat(nb)}`, 1200); } }]); }
+  if (c && (c.n || !bar.pinned(c))) items.push([c.n ? `Remove ${esc(lab)}` : `Join to the ${bar.word} before`, () => { bar.pick(c.b); barRemove(bar); }]);
   if (bar.menuTail) { const t = bar.menuTail(list, i, e); if (t.length) items.push(null, ...t); }
   return items; }
 function barMenu(bar, e) { const at = xToBeat(e.clientX, $('#partsband')); showCtx(barMenuItems(bar, at, e).filter((x, j, a) => x || (j && a[j - 1])), e); draw(); updateHdr(); return true; }
+
+// ---- ⌘R: rename the picked block, like Live (Andy 2:40 PM Dec 17) ----
+// A box at the block: type to filter the suggestions (the bar's own order: Scan's guesses first where it has them,
+// then its names), ↑ ↓ move, Enter takes the lit one, Esc cancels. Tonal also takes any chord you type.
+// Under the block's own label strip (the parts band itself runs to the foot of the page, so its bottom is no use)
+function barBlockRect(bar, b) { const r = $('#partsband').getBoundingClientRect(), x = r.left + Math.max(0, beatToX(b, r.width));
+  const el = [...document.querySelectorAll('#partsband ' + bar.blockSel)].map((n) => n.getBoundingClientRect()).find((q) => q.width && q.left <= x + 2 && q.right > x + 1);
+  return { x, y: el ? Math.min(el.bottom, r.top + 40) : r.top + 22 }; }
+function barRenameBox(bar, b) { if (barLocked()) return; let el = $('#renbox'); if (!el) { el = document.createElement('div'); el.id = 'renbox'; document.body.appendChild(el); }
+  const list = bar.list(), cur = (list[barAt(list, b)] || {}).n || '', sug = barSuggest(bar, b), free = bar.k === 'ton', tags = new Map((bar.nameGroups ? bar.nameGroups(b).flat() : []).filter((x) => x.tag).map((x) => [x.n, x.tag])); let hi = 0, shown = sug;
+  el.innerHTML = `<input type="text" spellcheck="false" autocomplete="off" aria-label="Rename" placeholder="${esc(cur || 'Name')}"><div class="rl" role="listbox"></div>`;
+  const inp = el.querySelector('input'), rl = el.querySelector('.rl'), at = barBlockRect(bar, b);
+  const paint = () => { rl.innerHTML = shown.map((n, i) => `<button data-i="${i}" role="option" class="${i === hi ? 'hi' : ''}${n === cur ? ' on' : ''}">${bar.k === 'ful' ? barSw(bar.color(n)) : ''}${esc(n)}${tags.has(n) ? ` <span class="tg">${esc(tags.get(n))}</span>` : ''}</button>`).join('') || `<div class="mut">${free ? 'Enter: use this chord' : 'No name matches'}</div>`; };
+  const filt = () => { const q = inp.value.trim().toLowerCase(); shown = !q ? sug : sug.filter((n) => n.toLowerCase().startsWith(q)).concat(sug.filter((n) => !n.toLowerCase().startsWith(q) && n.toLowerCase().split(/[\s-]+/).some((w) => w.startsWith(q)))); hi = 0; paint(); };
+  const close = () => { el.style.display = 'none'; document.removeEventListener('pointerdown', out, true); };
+  const take = (n) => { close(); if (n && n !== cur && barRename(bar, b, n)) toast(`${n} at ${fmtBeat(b)}`, 1000); };
+  const out = (p) => { if (!el.contains(p.target)) close(); };
+  inp.oninput = filt;
+  inp.onkeydown = (k) => { k.stopPropagation();
+    if (k.key === 'Escape') { k.preventDefault(); return close(); }
+    if (k.key === 'ArrowDown' || k.key === 'ArrowUp') { k.preventDefault(); hi = Math.max(0, Math.min(shown.length - 1, hi + (k.key === 'ArrowDown' ? 1 : -1))); paint(); return; }
+    if (k.key === 'Enter') { k.preventDefault(); return take(shown[hi] || (free && inp.value.trim()) || null); } };
+  rl.onclick = (c) => { const bt = c.target.closest('button[data-i]'); if (bt) take(shown[+bt.dataset.i]); };
+  paint(); el.style.display = 'block'; el.style.left = Math.max(8, Math.min(at.x, innerWidth - 248)) + 'px'; const h = el.offsetHeight; el.style.top = (at.y + 4 + h > innerHeight - 8 ? Math.max(8, at.y - h - 26) : at.y + 4) + 'px';
+  inp.focus(); setTimeout(() => document.addEventListener('pointerdown', out, true), 0); }
+// ⌘R only while a block is picked (otherwise the browser reloads the page as usual)
+addEventListener('keydown', (e) => { if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey || (e.key !== 'r' && e.key !== 'R') || !S.info || e.target.matches('input,select,textarea')) return;
+  const bar = barNow(), b = bar ? bar.picked() : null; if (b == null) return; e.preventDefault(); e.stopImmediatePropagation(); barRenameBox(bar, b); }, true);
