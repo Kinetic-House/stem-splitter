@@ -27,12 +27,14 @@ let pass = 0, fail = 0; const ok = (n, c, x) => { if (c) pass++; else fail++; co
     await ev(() => barSwap(BAR_FUL, 20, 0, false));
     ok('F8 dragging a part onto another swaps them', await ev(() => partsNow().find((q) => q.b === 0).name === 'Chorus' && partsNow().find((q) => Math.abs(q.b - 20) < 0.01).name === 'Pre'), await ev(() => partsNow()));
     await key('Meta+z'); await key('Meta+z'); }
+  { const txt = await ev(() => barMenuItems(BAR_FUL, 20).filter(Boolean).map((x) => x[0].replace(/<[^>]+>/g, '')).join('|'));
+    ok('U1 Full\'s right-click menu: names with keys, new / move / remove', /^Chorus 1\|/.test(txt) && /Rename…⌘R/.test(txt) && /Chorus4/.test(txt) && /Start a new part here/.test(txt) && /Move the start here/.test(txt) && /Remove Chorus 1/.test(txt), txt); }
   // ---- Drums bar
   await ev(() => pickClip('drm')); await p.waitForTimeout(2500);
   const NAMES = ['Rock', 'Motown', 'Funk', 'Four on the floor', 'Hip-hop', 'Half-time', 'Shuffle', 'Two-step', 'Reggae', 'Reggaeton', 'Breakbeat', 'Half-time shuffle', 'Swing', 'Train beat', 'Second line', 'Bossa nova', 'Samba', 'Cuban', 'Afrobeat'];
   await ev(([rel, NAMES]) => { const bl = [{ b0: 0, b1: 16, name: 'Rock', letter: 'A', label: 'Rock A', by: 'app', twin: 0, guesses: ['Rock', 'Motown', 'Funk'] }, { b0: 16, b1: 40, name: 'Funk', letter: 'A', label: 'Funk A', by: 'app', twin: 1, guesses: ['Funk', 'Breakbeat', 'Rock'] }];
     sbPut('drm', rel, { blocks: bl, scan: bl, names: NAMES, cuts: null }); }, [rel, NAMES]);
-  ok('D0 right-click lists every rhythm: Scan\'s closest, then the sampling essentials, then the rest', await ev((NAMES) => { const r = sbRanked('drm', 20); return r.length === 19 && r.slice(0, 12).join() === 'Funk,Breakbeat,Rock,Shuffle,Swing,Half-time shuffle,Half-time,Four on the floor,Two-step,Hip-hop,Motown,Reggae' && NAMES.every((n) => r.includes(n)); }, NAMES));
+  ok('D0 right-click lists every rhythm: Scan\'s closest, then the sampling essentials, then the rest', await ev((NAMES) => { const r = sbRanked('drm', 20); return r.length === 19 && r.slice(0, 12).join() === 'Funk,Breakbeat,Rock,Shuffle,Swing,Half-time,Half-time shuffle,Four on the floor,Two-step,Hip-hop,Motown,Reggae' && NAMES.every((n) => r.includes(n)); }, NAMES));
   const u0 = await ev(() => S.undo.length);
   await ev(() => sbPick('drm', 16)); await key('ArrowRight');
   let st = await ev(() => ({ cuts: (S.edit.lane_cuts || {}).drm, blocks: stemBarData('drm').map((x) => [x.b0, x.b1, x.label]), dirty: S.dirty, ch: changeList() }));
@@ -59,6 +61,18 @@ let pass = 0, fail = 0; const ok = (n, c, x) => { if (c) pass++; else fail++; co
   ok('S3 the bar shows the saved starts', await ev(() => stemBarData('drm').some((x) => x.b0 === 8 && x.name === 'Four on the floor')));
   // ---- Back to Scan's + Revert
   await ev(() => { barUndoMark(); sbEdit('drm', null); }); ok('R1 back to Scan\'s shows Scan\'s blocks before Set', await ev(() => sbEditCuts('drm') === null));
+  { const txt = await ev(() => barMenuItems(barStem('drm'), 9).filter(Boolean).map((x) => x[0].replace(/<[^>]+>/g, '')).join('|'));
+    ok('U2 the Drums bar gets the same menu, its own names and letter', /Scan/.test(txt) && /Shuffle/.test(txt) && /More…/.test(txt) && /Different beat/.test(txt) && /Start a new groove here/.test(txt) && /Remove /.test(txt), txt); }
+  { await ev(() => pickClip('drm')); await p.waitForTimeout(300); const kb = await ev(() => stemBarData('drm')[1].b0); await ev((kb) => sbPick('drm', kb), kb); await key('Meta+r');
+    ok('K1 ⌘R on a picked block opens the rename box (and the page stays)', await ev(() => $('#renbox').style.display === 'block' && document.activeElement === $('#renbox input')));
+    ok('K3 the rename box sits on screen, under the bar\'s labels', await ev(() => { const r = $('#renbox').getBoundingClientRect(), h = $('#partsband').getBoundingClientRect(); return r.bottom <= innerHeight && r.top >= h.top && r.top < h.top + 80; }), await ev(() => [$('#renbox').getBoundingClientRect().top, innerHeight]));
+    await p.keyboard.type('half'); await key('Enter');
+    ok('K2 typing filters, Enter renames', await ev((kb) => stemBarData('drm').some((x) => x.b0 === kb && x.name === 'Half-time'), kb), await ev(() => stemBarData('drm')));
+    await ev(() => { S.sel = 'cursor'; S.sbPick = null; }); }
+  { await ev(() => { pickClip('ful'); const ps = partsNow(); S.edit.parts = ps.map((q, i) => (i === 2 ? { ...q, name: 'Bridge', by: 'app' } : q)); S.sel = 'part'; S.selPart = 2; draw(); }); await key('Meta+r');
+    const lst = await ev(() => [...document.querySelectorAll('#renbox .rl button')].map((x) => x.textContent));
+    ok('K4 Full ⌘R lists Scan\'s guess first, then what usually comes next', /^Bridge\s*Scan/.test(lst[0] || '') && lst.length >= 9, lst);
+    await key('Escape'); await ev(() => { S.sel = 'cursor'; S.selPart = null; }); }
   // ---- mouse on the Drums bar: drag an edge, double-click
   await ev(() => { pickClip('drm'); S.edit = {}; S.dirty = false; S.p0 = -4; S.span = 30; draw(); }); await p.waitForTimeout(300);
   const box = async (b0) => ev((b0) => { const i = stemBarData('drm').findIndex((x) => Math.abs(x.b0 - b0) < 1e-3), el = document.querySelector(`#partsband .sb[data-i="${i}"]`); const r = el.getBoundingClientRect(); return { x: r.left, y: r.top + r.height / 2, w: r.width }; }, b0);

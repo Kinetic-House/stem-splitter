@@ -51,21 +51,7 @@ const PART_TYPE = Object.fromEntries(PART_TYPES.map((t) => [t.name, t]));
 const partForKey = (k) => (PART_TYPES.find((t) => t.key === k) || {}).name;
 const PARTC = Object.fromEntries(PART_NAMES.map((n) => [n, tok('part-' + n.toLowerCase())]));  /* Andy 07:23 Dec 15: neighbours far apart (Verse cyan / Pre violet, Chorus magenta / Post orange, Instrumental pale lavender / Break grey) */  // DESIGN.md §1 (ADR 0085): all read with black text, none next to a stem colour  /* Andy 08:13 Dec 16: Intro is tan (was white) so it never looks like the white picked edge */
 const inkOn = (hex) => { const n = parseInt(String(hex || '#888').slice(1), 16), l = 0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255); return l < 110 ? '#fff' : '#111'; };
-function partMenuItems(at) { // a part's menu: its name, move/remove its start, or start a new part on the nearest 1
-  const ps = partsNow(), labs = partLabels(ps), bl = barLen(), b1 = Math.round(at / bl) * bl, items = [];
-  const i = ps.reduce((acc, p, j) => (p.b <= at + 1e-6 ? j : acc), -1);
-  const sw = (c) => `<span style="display:inline-block;width:9px;height:9px;margin:0 6px 0 2px;background:${c};border:1px solid #000;vertical-align:-1px"></span>`;
-  if (i >= 0) { items.push([`<b>${esc(labs[i])}</b> is a…`, () => {}]);
-    for (const nm of PART_NAMES) items.push([ic(ps[i].name === nm ? 'dot' : 'circle', 12) + ' ' + sw(PARTC[nm]) + nm, () => setParts(ps.map((p, j) => (j === i ? { ...p, name: nm, by: 'andy' } : p)))]);
-    if (Math.abs(ps[i].b) > 0.01 || ps[i].name) items.push([ps[i].name ? `Remove ${esc(labs[i])} (leaves a blank space)` : 'Join this blank space to the part before', () => { S.sel = 'part'; S.selPart = i; removePicked(); }]);
-    if (ps[i].name === 'Intro' && ps[i].b < -0.01 && introOff()) items.push(['↔ Put the Intro on a 1 (⌘Z undoes)', introFix]);  // Andy 03:00 Dec 15
-    items.push(null); }
-  if (!ps.some((p) => Math.abs(p.b - b1) < 0.01)) { items.push([`Start a new part here (${fmtBeat(b1)})`, () => setParts(ps.concat([{ b: b1, name: (ps[i] || {}).name || 'Verse', by: 'andy' }]))]);
-    if (i >= 0 && ps[i].b !== 0) items.push([`Move the start of ${esc(labs[i])} here (${fmtBeat(b1)})`, () => setParts(ps.map((p, j) => (j === i ? { ...p, b: b1, by: 'andy' } : p)))]); }
-  if (i >= 0 && S.chords && S.chords.rel === S.song) { const c = chordOf(ps[i]);  // Andy 19:38 Dec 16: right-click a part to fix its chords
-    items.push([`Chords: ${c && c.letters.length ? esc(c.letters.join(' ')) : 'none heard'}${c && c.by === 'andy' ? ' (yours)' : ''} · type to fix…`, () => chordBox(ps[i].b, labs[i])]); }
-  items.push(null); return items;
-}
+function partMenuItems(at, e) { return barMenuItems(BAR_FUL, at, e); }  // one menu for every bar (bars.js, Andy 2:37 PM Dec 17)
 // ---- chords on each part (Andy 19:34-19:38 Dec 16: letters in the app, a part in another key shows its key) ----
 function loadChords(rel) { return api('/api/song/chords', { rel }).then((r) => { if (S.song !== rel) return; S.chords = Object.assign({ rel }, r); draw(); }).catch(() => {}); }
 function chordOf(p) { return S.chords && S.chords.rel === S.song ? (S.chords.parts || []).find((q) => Math.abs(q.b - p.b) < 0.01) : null; }
@@ -103,20 +89,6 @@ function stemBarDraw(W) { const pb = $('#partsband'), k = stemBarKind(); if (!pb
     const pk = typeof sbPicked === 'function' && sbPicked(), on = !!(pk && Math.abs(pk.b - x.b0) < 1e-3);  /* Andy 07:23 Dec 17: one colour per stem */
     h += `<span class="sb${x.by === 'andy' ? ' mine' : ''}${guess && !done && !on ? ' guess' : ''}${done ? ' done' : ''}${on ? ' picked' : ''}" data-i="${i}" title="${esc(lab)}${x.by === 'andy' ? ` (yours${x.app && x.app !== lab ? `, the Scan said ${esc(x.app)}` : ''})` : guess ? ' (the app\'s guess)' : ''}${done ? ' · section checked' : ''} · click to pick, drag an edge to move it, double-click to start a new one, right-click to change" style="left:${Math.round(a)}px;width:${w}px;${a < 0 ? `padding-left:${Math.round(3 - a)}px;` : ''}background:${typeof SBCOL !== 'undefined' ? SBCOL[k] : '#bbb'}">${w >= 14 ? esc(lab) : ''}</span>`; });
   pb.insertAdjacentHTML('afterbegin', h); }
-function stemBarMenu(e) { const k = stemBarKind(); if (!k) return false; if (typeof sbMenu === 'function') return sbMenu(e, k); const el = e.target.closest('.sb'); if (!el) return true; const v = stemBarData(k); const x = v && v[+el.dataset.i]; if (!x) return true;
-  const rel = S.song, draft = laneDraft(), sec = sbSection(k, x.b0);
-  const secItem = () => (!draft && sec && !sbOk(k, sec.b0) ? [null, [`✓ ${esc(sec.name || 'This section')} is right`, () => api('/api/song/lane-section', { rel, stem: k, b0: sec.b0, draft: false }).then((r) => sbPut(k, rel, r)).catch((er) => toast(er.message, 2000))]] : []);
-  if (k === 'ton') { const set = (c) => api('/api/song/chord-block', { rel, b0: x.b0, b1: x.b1, chord: c, draft }).then((r) => sbPut('ton', rel, r)).catch((er) => toast(er.message, 2000));
-    const items = [[`<b>${esc(x.chord)}</b> at ${fmtBeat(x.b0)} is a…`, () => {}]].concat(x.guesses.map((c) => [ic(c === x.chord ? 'dot' : 'circle', 12) + ' ' + esc(c), () => set(c)]));
-    items.push([`Type another chord…`, () => { const c = prompt('Chord (e.g. Am7, F#, Bbmaj7):', x.chord); if (c && c.trim()) set(c.trim()); }]);
-    if (x.by === 'andy') items.push(null, ["Back to the app's chord", () => set(null)]);
-    showCtx(items.concat(secItem()), e); }
-  if (k === 'drm') { const set = (n) => api('/api/song/lane-fix', { rel, stem: 'drm', b0: x.b0, name: n, draft }).then((r) => sbPut('drm', rel, r)).catch((er) => toast(er.message, 2000));
-    const items = [[`<b>${esc(x.label)}</b> is a… <span class="mut">(parts with the same beat change too)</span>`, () => {}]].concat((SB.drm.names || []).map((n) => [ic(n === x.name ? 'dot' : 'circle', 12) + ' ' + esc(n), () => set(n)]));
-    if (x.by === 'andy') items.push(null, ["Back to the app's guess", () => set(null)]);
-    showCtx(items.concat(secItem()), e); }
-  if (k === 'vox') { api('/api/song/lane-fix', { rel, stem: 'vox', b0: x.b0, draft }).then((r) => { sbPut('vox', rel, r); const y = r.blocks.find((q) => q.b0 === x.b0); if (y) toast(y.label, 700); }).catch((er) => toast(er.message, 2000)); }
-  return true; }
 function showCtx(items, e) { while (items.length && !items[items.length - 1]) items.pop(); const mnu = $('#ctx'); mnu.innerHTML = items.map((it, i) => it ? `<button data-i="${i}">${it[0]}</button>` : '<hr>').join('');
   mnu.style.display = 'block'; mnu.style.left = Math.min(e.clientX, innerWidth - 240) + 'px'; mnu.style.top = Math.max(4, Math.min(e.clientY, innerHeight - mnu.offsetHeight - 8)) + 'px';
   mnu.onclick = (ev) => { const b = ev.target.closest('button'); if (!b) return; mnu.style.display = 'none'; items[+b.dataset.i][1](); }; }

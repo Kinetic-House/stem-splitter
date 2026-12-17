@@ -45,7 +45,7 @@ W = np.r_[np.full(16, 1.0), np.full(16, 1.2), np.full(16, 0.6)]  # kick, snare (
 # Drums and the full song get all four; tonal and vocal stems get Time and Tempo only.
 TIMES = ["4/4", "3/4", "6/8", "12/8"]
 # the sampling essentials (how a loop sits on a 4/4 grid), next in the right-click menu after Scan's closest
-ESSENTIAL = ["Shuffle", "Swing", "Half-time shuffle", "Half-time", "Four on the floor", "Two-step", "Breakbeat", "Funk",
+ESSENTIAL = ["Shuffle", "Swing", "Half-time", "Half-time shuffle", "Four on the floor", "Two-step", "Breakbeat", "Funk",
              "Hip-hop"]
 FEEL_TAG = {"straight": "Straight", "swung": "Shuffle", "slow128": "Triplet", "in3": "Triplet", "mpc": "Shuffle",
             "twostep": "Shuffle"}  # the app's feels -> the three tag words (the rest of the extra feels read as Straight)
