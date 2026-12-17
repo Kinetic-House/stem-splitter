@@ -32,6 +32,10 @@ def lib(tmp_path, monkeypatch):
     monkeypatch.setattr(app_steps, "STATE", tmp_path / "undo")
     import export
     importlib.reload(export)
+    import testruns
+    import train
+    monkeypatch.setattr(train, "FILE", tmp_path / "state" / "train.json")
+    monkeypatch.setattr(testruns, "FILE", tmp_path / "state" / "test-runs.json")
     songs = []
     for i, name in enumerate(("Marvin Gaye - What's Going On - E", "Al Green - Love and Happiness - G#m")):
         s = write(folder / f"{name}.flac", song_audio(i, secs=4))
@@ -40,6 +44,8 @@ def lib(tmp_path, monkeypatch):
         songs.append(s)
     rels = [E.path_to_rel(s) for s in songs]
     E._write(E.STATE / "tray.json", [{"rel": r, "name": Path(r).name, "st": "done", "steps": {}} for r in rels])
+    E._write(E.STATE / "test-runs.json", {"runs": [{"id": 1, "name": "Run", "rels": list(rels)}]})
+    E._write(E.STATE / "train.json", {"songs": {r: {"step": 2} for r in rels}})
     return E, export, folder, rels
 
 
@@ -78,8 +84,13 @@ def test_export_then_undo_puts_everything_back(lib):
     t = {x["rel"]: x for x in E.tray()}
     ful_rel = rels[0].replace(" - E.flac", " - E (ful).flac")
     assert t[ful_rel]["exported"] and not t[rels[1]].get("exported")
+    assert E.tray_row(ful_rel)["exported"] and E.tray_row(rels[0]) is None
+    assert E._read(E.STATE / "test-runs.json", {})["runs"][0]["rels"] == [ful_rel, rels[1]]  # keeps its place in the run
+    assert set(E._read(E.STATE / "train.json", {})["songs"]) == {ful_rel, rels[1]}  # and its Learn progress
     stamp = sorted((E.STATE / "exports").glob("export-*.json"))[0].stem.split("-", 1)[1][:15]
     r = X.undo_export(stamp)
     assert r == {"full_songs": 1, "files": 3}
     assert files(folder) == before
     assert E.renamed() == {}
+    assert E._read(E.STATE / "test-runs.json", {})["runs"][0]["rels"] == rels  # undo puts the names back too
+    assert set(E._read(E.STATE / "train.json", {})["songs"]) == set(rels)

@@ -38,6 +38,19 @@ def _write(d: dict):
     tmp.replace(FILE)
 
 
+def rename(old_rel: str, new_rel: str):
+    """A song renamed by Export (or its undo) keeps its place in every run."""
+    with _LOCK:
+        d = _read()
+        hit = False
+        for run in d["runs"]:
+            if old_rel in run.get("rels", []):
+                run["rels"] = [new_rel if r == old_rel else r for r in run["rels"]]
+                hit = True
+        if hit:
+            _write(d)
+
+
 def _tag(rels: list, run_id: int):
     """Give each song a Learn record that names its run. Records he already has keep their answers and progress."""
     with train._LOCK:

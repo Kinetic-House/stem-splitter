@@ -57,6 +57,15 @@ def _write(d: dict):
 NSTEPS = 7  # 0 Start, 1 Drums (tap-in), 2 Parts, 3 Fills (folded into Parts), 4 Chords, 5 Vocals, 6 Drum names (Andy 21:30-21:42 Dec 16)
 
 
+def rename(old_rel: str, new_rel: str):
+    """A song renamed by Export (or its undo): its Learn record moves to the new name."""
+    with _LOCK:
+        d = _read()
+        if old_rel in d["songs"] and new_rel not in d["songs"]:
+            d["songs"][new_rel] = d["songs"].pop(old_rel)
+            _write(d)
+
+
 def _rec(d: dict, rel: str) -> dict:
     x = d["songs"].setdefault(rel, {"step": 0, "done": [False] * NSTEPS})
     x["done"] = list(x.get("done") or []) + [False] * (NSTEPS - len(x.get("done") or []))
@@ -220,7 +229,7 @@ def skip(rel: str, why: str, note: str | None = None) -> dict:
         raise ValueError("why is " + ", ".join(SKIP_WHY))
     out: dict = {}
     if why == "bad":
-        x = next((t for t in E.tray() if t.get("rel") == rel), None)
+        x = E.tray_row(rel)
         E.tray_update(rel, st="failed", st_before=(x or {}).get("st"),
                       flags=["damaged file? Andy marked it a bad file in Learn"] + list((x or {}).get("flags") or []))
     elif why == "nobeat":
