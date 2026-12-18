@@ -4516,7 +4516,49 @@ def music_bar1(s, beats, groove_t, tol=0.12, downs=None, mode=None):
     k = ig
     while k - 4 >= 0 and bt[k - 4] >= t0 - tol:
         k -= 4
-    return float(bt[k]) if k != ig else groove_t
+    out = float(bt[k]) if k != ig else groove_t
+    return bar1_on_music(s, out, bt)
+
+
+def _music_start(h, bar, need):
+    """The first hit that has `need` more hits within the next bar (a stem starting to play), or None."""
+    for i in range(len(h) - need):
+        if h[i + need] - h[i] < bar:
+            return float(h[i])
+    return None
+
+
+def bar1_on_music(s, t, beats, w=0.07):
+    """Andy 18:41 + 18:44 Dec 18: Bar 1 should have the Drums or a musical Tonal playing in it. When neither stem plays in
+    the bar from t, Bar 1 moves to whichever starts first after t: where the Drums stem starts, or where the Tonal starts
+    playing music (3+ hits within a bar); on the beat nearest that start. Without hits for either stem, t stays."""
+    import numpy as np
+    bt = np.asarray(beats, float)
+    if t is None or len(bt) < 8:
+        return t
+    i = int(np.argmin(abs(bt - t)))
+    spb = float(np.median(np.diff(bt[max(0, i - 4):i + 5])))
+    bar = 4 * spb
+    starts, any_hits = [], False
+    for tag, need in (("drm", 1), ("ton", 2)):
+        try:
+            h = stem_hits(s, tag)
+        except Exception:  # noqa: BLE001
+            h = None
+        if not h:
+            continue
+        any_hits = True
+        h = np.asarray(sorted(h), float)
+        if int(((h >= t - w) & (h < t + bar - w)).sum()) >= 2:
+            return t  # this stem plays in Bar 1: keep it
+        later = h[h >= t + bar - w]
+        st = _music_start(later, bar, need)
+        if st is not None:
+            starts.append(st)
+    if not any_hits or not starts:
+        return t
+    m = min(starts)
+    return float(bt[int(np.argmin(abs(bt - m)))]) if abs(bt - m).min() <= 0.5 * spb else m
 
 
 def find_pickup(s, beats, bar1_t, lo=0.75, hi=0.2):
