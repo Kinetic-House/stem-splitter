@@ -1186,3 +1186,9 @@ body.shell #songbar{z-index:var(--z-bar)}  /* above the ruler + slide-outs so th
 .sptest:hover{background:var(--grey-750)}.sptest.on .nm{color:var(--grey-0)}.sptest .mut{font-size:var(--fs-label)}.sptest>span:last-child{text-align:right}
 .spnext{margin:var(--sp-1) 0 var(--sp-2)}
 #wavewrap>#rlhint.bubble.dock{position:fixed}  /* Andy 05:31 Dec 18: docked bottom left of the library, above the waveform toolbar */
+/* Andy 16:19 Dec 18: while checking, the question box sits in the left panel under the step it asks about, and the
+   "Next: … Continue / Stay" box takes the Checking button's place (shell.js hintPlace / batchPlace) */
+#rptop #rlhint.bubble.inpanel{position:static;width:auto;height:auto;margin:6px 0 8px 34px;padding:10px 12px;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:var(--sp-2);background:var(--grey-850);border:1px solid var(--line-box);border-radius:var(--radius-panel);box-shadow:none;white-space:normal;overflow:visible;color:var(--grey-150)}
+#rptop #rlbatch.inpanel{position:static;transform:none;margin-top:8px;border:1px solid var(--line-box);box-shadow:none;padding:10px 12px}
+#rptop #rlbatch.inpanel .bq{font-size:14px;color:var(--grey-0)}
+body[data-tab=learn] #rptop{overflow-y:auto}  /* the question box can push the test box below the fold: scroll, never cut */

@@ -389,10 +389,10 @@ function rlBatch(rel) { const why = (((S.train && S.train.songs) || {})[rel] || 
 function rlBatchName(rel) { const b = rlBatch(rel), n = trainRows(S.lib || [], 'todo').filter((d) => rlBatch(d.rel) === b).length, s = n === 1 ? '' : 's';
   if (b === 'test') { const r = testRun(), left = r ? testTodo().size : n; return `${r ? r.name : 'the test run'}: ${left} song${left === 1 ? '' : 's'} to go`; }
   return b === 'recheck' ? `${n} Bar 1 re-check song${s} (yours vs the new rule)` : b.startsWith('why:') ? `${n} song${s} loaded for: ${b.slice(4)}` : `${n} ${kindWords(trayOf(rel))} song${s}`; }
-function rlBatchAsk(rel, cur) { let el = $('#rlbatch'); const ww = $('#wavewrap'); if (!ww) return; if (!el) { el = document.createElement('div'); el.id = 'rlbatch'; el.setAttribute('role', 'dialog'); ww.append(el); }
+function rlBatchAsk(rel, cur) { let el = $('#rlbatch'); const ww = $('#wavewrap'); if (!ww) return; if (!el) { el = document.createElement('div'); el.id = 'rlbatch'; el.setAttribute('role', 'dialog'); }
   el.innerHTML = `<div class="bq">Next: ${esc(rlBatchName(rel))}</div><div class="bf"><button class="tb go" data-rlb="go">Continue ↵</button><button class="tb" data-rlb="stay">Stay <small>Esc</small></button></div>`;
-  RL.batchAsk = { rel, cur }; el.style.display = 'flex'; el.querySelector('[data-rlb=go]').focus(); }
-function rlBatchEnd(go) { const a = RL.batchAsk, el = $('#rlbatch'); if (el) el.style.display = 'none'; RL.batchAsk = null; if (!a) return;
+  RL.batchAsk = { rel, cur }; batchPlace(el); el.style.display = 'flex'; el.querySelector('[data-rlb=go]').focus(); }
+function rlBatchEnd(go) { const a = RL.batchAsk, el = $('#rlbatch'), t = $('#rptop .tcheck'); if (el) el.style.display = 'none'; if (t) t.style.display = ''; RL.batchAsk = null; if (!a) return;
   if (go) { RL.batchOk = a.rel; return rlOpen(a.rel); }
   const same = a.cur && trainRows(S.lib || [], 'todo').find((d) => d.rel !== a.cur && rlBatch(d.rel) === rlBatch(a.cur));
   if (same) { RL.batchOk = same.rel; return rlOpen(same.rel); }
