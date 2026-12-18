@@ -141,12 +141,29 @@ def trying(kinds_=None, all_=None):
 
 
 # ---------- when ----------
-def _confirms() -> int:
-    """Songs Andy confirmed or set one by one (the answer key; bulk Confirm all never counts)."""
+def _checked() -> dict:
+    """rel -> the Check steps he walked on it (train.checked_steps)."""
     try:
-        return len(E.answer_key())
+        import train
+        return train.checked_steps()
     except Exception:  # noqa: BLE001
-        return 0
+        return {}
+
+
+def _confirms() -> int:
+    """Songs Andy checked in Check (Andy 19:09 Dec 18: only checked steps teach; a Set elsewhere doesn't count)."""
+    return len(_checked())
+
+
+# which Check step each fit learns from (train.TSTEPS ids): 0 Beats, 7 Bar 1, 2 Parts (fills are checked with them)
+TOPIC = {"_one_candidates": 7, "_grid_candidate": 0, "_next_candidate": 2, "_names_candidate": 2,
+         "_intro_candidate": 2, "_fills_candidate": 2}
+
+
+def ready() -> dict:
+    """How many checked songs each Check step has to teach with: {beats, bar1, parts}."""
+    ck = _checked()
+    return {k: sum(1 for v in ck.values() if i in v) for k, i in (("beats", 0), ("bar1", 7), ("parts", 2))}
 
 
 def due() -> int:
@@ -487,7 +504,29 @@ def lesson(progress=print, only=None, save=True) -> dict:
     n_conf = _confirms()
     progress("reading your answers")
     rows = SB.truths()
-    progress(f"{len(rows)} songs: scoring today's finders")
+    ck = _checked()
+    have = {t["rel"] for t in rows}
+    for rel, steps in ck.items():  # Andy 19:10 Dec 18: a Beats + Bar 1 test check counts too (a draft, not set)
+        if rel in have or not (steps & {0, 7}):
+            continue
+        try:
+            s = E.rel_to_path(rel)
+            m = E.mark_of(s)
+        except Exception:  # noqa: BLE001
+            continue
+        if m.get("drop") is None or not s.is_file():
+            continue
+        t = {"rel": rel, "one": float(m["drop"]), "next": None, "intro": None, "bpm": None, "src": "check", "no_key": True}
+        if 0 in steps:
+            try:
+                g = SB.grid_truth(s, checked=True)
+            except Exception:  # noqa: BLE001
+                g = None
+            if g:
+                t["grid"] = g
+        rows.append(t)
+    rows = [t for t in rows if t["rel"] in ck]  # only songs he checked teach (and only the steps he checked, below)
+    progress(f"{len(rows)} checked songs: scoring today's finders")
     before = SB.check(rows=copy.deepcopy(rows))
     cands, held = [], {}
     fns = (_one_candidates, _next_candidate, _fills_candidate, _grid_candidate, _names_candidate, _intro_candidate)
@@ -496,16 +535,24 @@ def lesson(progress=print, only=None, save=True) -> dict:
     for fn in fns:
         try:
             progress(f"fitting: {fn.__name__.strip('_').replace('_candidates', '').replace('_candidate', '')}")
+            step = TOPIC.get(fn.__name__)
+            frows = [t for t in rows if step is None or step in ck.get(t["rel"], ())]
+            if not frows:
+                progress("  no checked songs for this step yet")
+                continue
             with SB.ghosts():  # answers whose audio is gone are learned from too (their saved listening)
-                got = fn(rows)
+                got = fn(frows)
                 if got:
-                    held.update(_held_out(fn, rows, got, before, progress))
+                    held.update(_held_out(fn, frows, got, before, progress))
+                    sub = SB.only(before, {t["rel"] for t in frows})
+                    for c in got:
+                        c["before"] = sub
             cands += got
         except Exception as e:  # noqa: BLE001
             progress(f"{fn.__name__} skipped ({e})")
     results = []
     for c in cands:
-        g = SB.gate(before, held[c["id"]], c["marker"])  # judged on songs the numbers were not fitted to
+        g = SB.gate(c.get("before") or before, held[c["id"]], c["marker"])  # judged on songs the numbers were not fitted to (the same checked songs)
         results.append({"id": c["id"], "label": c["label"], "marker": c["marker"], "kind": c.get("kind"),
                         "verdict": _verdict(g, c["marker"]), "said": _say(g, c["marker"]), "gate": g, "fit": c["fit"],
                         "held_out": True, "kinds": c.get("kinds"), "all": c.get("all")})
@@ -563,7 +610,7 @@ def lessons() -> list:
 
 
 def overview() -> dict:
-    return {"due": due(), "every": EVERY, "run": dict(RUN), "lessons": lessons()[:10]}
+    return {"due": due(), "every": EVERY, "run": dict(RUN), "lessons": lessons()[:10], "ready": ready()}
 
 
 def start() -> dict:
