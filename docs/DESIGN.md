@@ -79,7 +79,7 @@ Remove from the page: green `#5fb85f`, `#8fd18f` and `#4cd964` used as "done/go"
 
 ## 2. Text (typography)
 
-**Family:** the Mac system font (San Francisco), on purpose: it is what Live and macOS use, so the app reads as part of the same desk. Andy kept it on 2026-12-17 over IBM Plex Sans, Geist and DM Sans (picture `app-mockups/design-system-2026-12-16/g4-fonts.png`). One token holds it: `--font` (`-apple-system, BlinkMacSystemFont, system-ui, sans-serif`) in the app.css `:root`; every `font:` rule uses `var(--font)` and canvas text uses `FONT` (core.js, read from the token). No web font, nothing to bundle. `--font-mono` (`ui-monospace, SFMono-Regular, Menlo, monospace`) is only for logs, file names and the job line. Numbers in columns (BPM, counts) use tabular figures. Weights 400 and 600 only; sizes 10 / 12 / 14 (canvas labels on the waveform may stay at their own sizes, they are measured to fit).
+**Family:** **DM Sans** (Andy picked it 2026-12-18 over Live's own Ableton Sans and the Mac system font; pictures `app-mockups/font-2026-12-18/`). It is the closest free font to Live's Ableton Sans, which is all rights reserved and must never go in the repo. DM Sans (SIL OFL, `app/ui/dm-sans-OFL.txt`) is bundled in `app/ui/` as woff2, so it works offline; the Mac system font is the fallback. One token holds it: `--font` in the app.css `:root`; every `font:` rule uses `var(--font)` and canvas text uses `FONT` (core.js, read from the token, redrawn once the font loads). `--font-mono` (`ui-monospace, SFMono-Regular, Menlo, monospace`) is only for logs, file names and the job line. Numbers in columns (BPM, counts) use tabular figures. Weights 400 and 600 only; sizes 10 / 12 / 14 (canvas labels on the waveform may stay at their own sizes, they are measured to fit).
 
 There are only three sizes:
 
@@ -222,7 +222,7 @@ Andy, 2026-12-17 (design-system grill, picture `g1-done-colour.png` in project f
 
 **Two weights only:** 400 for reading, 600 for titles, names and buttons (the old 500 and 700 moved to 600). The 72px countdown keeps its own size.
 
-- **Font (Andy 2026-12-17):** keep the Mac system font. All text now names one token, `--font` (was ~45 separate font lists); the last 700 weights and 11 px shorthands went to 600 / 12.
+- **Font (Andy 2026-12-18):** DM Sans, bundled (was the Mac system font, 2026-12-17). All text now names one token, `--font` (was ~45 separate font lists); the last 700 weights and 11 px shorthands went to 600 / 12.
 
 ## Shape
 
