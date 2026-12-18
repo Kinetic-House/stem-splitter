@@ -4,7 +4,8 @@ Andy's rule: Bar 1 goes on the first bar line where the Drums or Tonal stem play
 (engine.music_bar1). He chose to move his set songs too ("Also move set songs"). Only which bar is 1 changes:
 counted back from his Bar 1 in whole bars, so his old Bar 1 still lands on a 1, every warp marker stays at the same
 spot in the audio (renumbered), and everything he placed in beats (parts, Section, loop 1/2, Intro, Pickup, notes on
-markers) keeps its spot in the music. Each moved song is saved as Set again, so its rack goes to Live again.
+markers) keeps its spot in the music. Each moved song is saved as Set again, but its rack is NOT sent to Live
+(Andy 07:15 Dec 18: "dont do each rack goes to live again").
 
     python tools/bar1_music_move.py              # dry run: the list, writes nothing
     python tools/bar1_music_move.py --write      # move them (then restart the app)
@@ -111,7 +112,15 @@ def set_songs():
             yield rel, song, m
 
 
+def _no_send():
+    """Andy 07:15 Dec 18: moving Bar 1 here sends no rack to Live (Set would)."""
+    import rack
+    rack.send_on_set = lambda rel: None
+
+
 def run(write: bool):
+    if write:
+        _no_send()
     done, kept = [], []
     for rel, song, m in set_songs():
         try:
@@ -152,6 +161,7 @@ def run(write: bool):
 
 
 def undo(f: str):
+    _no_send()
     for x in json.loads(Path(f).read_text()):
         song = E.rel_to_path(x["rel"])
         o = x["old"]
