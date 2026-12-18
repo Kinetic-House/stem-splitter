@@ -78,18 +78,18 @@ def test_live_drummer_drift_is_not_a_tempo_change():
     assert main_tempo(_markers(beats)) is None
 
 
-def test_loose_intro_plays_at_the_groove_tempo():
+def test_nonmusical_intro_plays_at_the_groove_tempo():
     """Andy 06:06 Dec 18: a free-time intro gets no warp markers before Bar 1; a steady intro keeps them."""
     import app_steps as A
     rng = np.random.default_rng(1)
     free = np.cumsum(rng.uniform(0.45, 0.85, 16))  # rubato: beats all over the place
     groove = free[-1] + 0.6 + np.arange(128) * 0.6
     beats = np.r_[free, groove]
-    assert A.loose_intro(beats, groove[0])
+    assert A.nonmusical_intro(beats, groove[0])
     steady = _song((100, 16), (100, 128), noise=0.004)
-    assert not A.loose_intro(steady, steady[16])
+    assert not A.nonmusical_intro(steady, steady[16])
     other = _song((80, 16), (100, 128), noise=0.004)  # a steady intro at another tempo keeps following its beats
-    assert not A.loose_intro(other, other[16])
+    assert not A.nonmusical_intro(other, other[16])
 
 
 def _stem(path, sr, parts):
@@ -102,7 +102,7 @@ def _stem(path, sr, parts):
 
 
 def test_intro_has_music(tmp_path, monkeypatch):
-    """Andy 06:30 Dec 18: loose = no music and no pattern. Drums or keys in the intro = music; talking only = loose."""
+    """Andy 06:30 + 06:38 Dec 18: a non-musical intro has no music and no pattern. Drums or Tonal in the intro = music; talking only = non-musical."""
     import engine as E
     sr = 8000
     quiet = {"drm": _stem(tmp_path / "d1.wav", sr, [(8, 0.0001), (25, 0.2)]),

@@ -1896,7 +1896,7 @@ def write_full_warp(song: Path, drop_t: float | None, half: bool, why: str = "th
     aps.LIVE_BAR, aps.LIVE_DRM = (bar_len(song) if live else 0), stem_path(song, "drm")
     aps.LIVE_AUTO = live == "auto"
     aps.STRAIGHT_FIT = 0.0 if live == "pick" else straight_fit_learned()  # Andy 23:55 Dec 15: learned from his grid fixes
-    aps.INTRO_MUSIC = lambda p, t: intro_has_music(Path(p), t)  # Andy 06:30 Dec 18: loose intro = no music, no pattern
+    aps.INTRO_MUSIC = lambda p, t: intro_has_music(Path(p), t)  # Andy 06:30 Dec 18: non-musical intro = no music, no pattern
     dj = None
     if drop_t is not None:
         dj = aps.undo_dir(song.parent) / f"drop-{abs(hash(song.name))}.json"
@@ -3738,7 +3738,7 @@ def _drop_and_clips(s, r, marks, answers, pre=None, writer=None):
             try:  # Andy 2026-12-12 05:38: a sparse intro that throws the beat finder is gridded straight back from the Drop
                 sb = straight_before_drop(b, t)
                 if sb is not None and intro_has_music(s, t):
-                    sb = None  # Andy 06:30 Dec 18: an intro with music follows its own beats; only a loose one goes straight
+                    sb = None  # Andy 06:30 Dec 18: an intro with music follows its own beats; only a non-musical one goes straight
                     _log(f"{s.name}: intro has music, so it keeps its own beats (not gridded straight)")
                 if sb is not None:
                     b, d = sb
@@ -4146,7 +4146,7 @@ def _auto_section(s, beats, drop_t, sec_t):
 
 
 def intro_has_music(song: Path, drop_t: float, gap_db: float = 25.0, share: float = 0.4):
-    """Andy 06:30 Dec 18: a loose intro is one with no music and no pattern of any kind (talking, rain, noise).
+    """Andy 06:30 Dec 18: a non-musical intro is one with no music and no pattern of any kind (talking, rain, noise).
     True when the drum or tonal stem plays in the intro: at least 40% of its 50 ms frames, from the first sound to
     Bar 1, are within 25 dB of that stem's typical level over the 20 s after Bar 1. None without stems (no way to
     tell, so callers keep their old rule)."""

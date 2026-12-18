@@ -489,8 +489,8 @@ def straight_markers(t_drop, bpm, n_before, n_after, fixed_one=False, ph=0.0):
     return mk
 
 
-def loose_intro(beats, t_drop, min_beats=4, match=0.7, wobble=0.05) -> bool:
-    """Andy 06:06 Dec 18: "if its a looser intro it warps to the bpm of the next section". An intro (the beats walked
+def nonmusical_intro(beats, t_drop, min_beats=4, match=0.7, wobble=0.05) -> bool:
+    """Andy 06:06 Dec 18: "if its a looser intro it warps to the bpm of the next section" (06:38: call them non-musical intros). An intro (the beats walked
     back from Bar 1, at least a bar of them) is loose when Beat This finds no steady beat in it: under 70% of the
     walked beats have a Beat This beat within 10% of a beat, or its gaps wander more than 5% (typical deviation).
     A steady intro, even at another tempo, keeps following its beats."""
@@ -699,13 +699,13 @@ def warp_full(folder, drops_json=None, only=None, half=None, kick_bars=None, why
             checks.append(f"kick marker every 4 beats ({len(mk)} markers)")
         if not kick_mode:  # tracker grid, Live tempo or a straight grid fitted to the drums (grid_markers)
             mk = grid_markers(y, sr, beats, downs, t_drop, key is not None, half is True, checks)
-            # Andy 06:06 + 06:30 Dec 18: a loose intro (no music, no pattern of any kind: talking, rain, noise) plays
+            # Andy 06:06 + 06:30 Dec 18: a non-musical intro (no music, no pattern of any kind: talking, rain, noise) plays
             # at the next section's tempo. An intro with music keeps following its own beats. Without stems to tell,
-            # an intro with no steady beat at all counts as loose.
+            # an intro with no steady beat at all counts as non-musical.
             music = INTRO_MUSIC(p, t_drop) if INTRO_MUSIC is not None else None
-            if music is False or (music is None and loose_intro(beats, t_drop)):
+            if music is False or (music is None and nonmusical_intro(beats, t_drop)):
                 mk = [m for m in mk if m[0] >= 0]
-                checks.append("loose intro: no warp markers before Bar 1 (it plays at the groove's tempo)")
+                checks.append("non-musical intro: no warp markers before Bar 1 (it plays at the groove's tempo)")
         # Clip start on 1.1.1 (Andy 22:27 + warp-start-point rule): a drag from the browser starts on the 1; the
         # audio before it stays in the file and the warp markers before it are kept.
         fp.write_one(p, mk, "ComplexPro", 0.0, mk[-1][0], clip=CLIP_FOR("ful", p.stem) if CLIP_FOR else None)
