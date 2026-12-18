@@ -4928,65 +4928,188 @@ def _song_files(song: Path) -> list:
     return out + [f.with_name("._" + f.name) for f in out if f.with_name("._" + f.name).exists()]
 
 
+def trash_dir(f: Path) -> Path:
+    """Where a file goes when Andy deletes a song (Andy 05:42 Dec 18: "delete it from everywhere", files to the Trash).
+    macOS keeps one Trash per drive: ~/.Trash for the Mac's own disk, /Volumes/<drive>/.Trashes/<uid> for the 4TB.
+    STEMAPP_TRASH (tests, other systems) puts everything in one folder. Nothing is erased: Undo moves it all back."""
+    if os.environ.get("STEMAPP_TRASH"):
+        return Path(os.environ["STEMAPP_TRASH"])
+    parts = Path(f).resolve().parts
+    if len(parts) > 2 and parts[1] == "Volumes":
+        return Path("/", "Volumes", parts[2], ".Trashes", str(os.getuid()))
+    return Path.home() / ".Trash"
+
+
+def _to_trash(f: Path, stamp: str) -> Path:
+    """Move one file into its drive's Trash (a name already there gets the stamp). If that Trash can't be used,
+    the file goes to "Stem App/Removed songs" instead, so a delete never stops half way."""
+    for d in (trash_dir(f), app_home() / "Removed songs" / stamp):
+        try:
+            d.mkdir(parents=True, exist_ok=True)
+            to = d / f.name
+            if to.exists():
+                to = d / f"{f.stem} {stamp}{f.suffix}"
+            shutil.move(str(f), str(to))
+            return to
+        except OSError as e:
+            _log(f"delete: {f.name} not moved to {d} ({e})")
+    raise OSError(f"couldn't move {f.name} anywhere")
+
+
+def _rack_files(song: Path, rel: str) -> list:
+    """The song's rack in Live's folder (Set sends it there), from its mark and from the rack-sent list."""
+    out = []
+    ex = mark_of(song).get("rack_exported")
+    if ex:
+        out.append(Path(ex))
+    try:
+        import rack as R
+        out += [Path(x["path"]) for x in R.sent() if x.get("rel") == rel and x.get("path")]
+        out.append(R.out_path(rel))
+    except Exception:  # noqa: BLE001  (no rack settings yet, a name it can't read)
+        pass
+    return [p for p in dict.fromkeys(out) if p.suffix == ".adg" and p.exists()]
+
+
+def remove_preview(rels: list) -> dict:
+    """What a delete takes, per song, for the confirm box: stems, rack, answers, tests."""
+    import train
+    import testruns
+    T = train._read()["songs"]
+    runs = testruns._read()["runs"]
+    out = []
+    for rel in rels:
+        try:
+            song = rel_to_path(rel)
+        except ValueError:
+            continue
+        if not song.exists():
+            continue
+        files = _song_files(song)
+        stems = [f for f in files if f != song and f.suffix.lower() in (".flac", ".wav") and not f.name.startswith("._")]
+        out.append({"rel": rel, "stems": len(stems), "rack": len(_rack_files(song, rel)),
+                    "set": bool(mark_of(song).get("confirmed")), "checked": rel in T,
+                    "tests": [r["name"] for r in runs if rel in r.get("rels", [])]})
+    return {"songs": out, "trash": str(trash_dir(rel_to_path(out[0]["rel"]))) if out else ""}
+
+
 def remove_songs(rels: list) -> dict:
-    """Andy 07:12: remove a song and its stems from the library, after he confirms. Nothing is erased: the files move to
-    "Stem App/Removed songs/<same folders>", and the song's marks and run-list row are kept in a log for Undo."""
+    """Andy 07:12 Dec 15, then 05:42 Dec 18 ("delete it from everywhere" + "both"): a song leaves the library, its
+    test runs, its Check record and Scan's answers, and its files (full song, stems, .asd, its rack in Live's folder)
+    go to the Trash, after he confirms. Everything taken out is kept in a log so Undo puts it all back."""
+    import train
+    import testruns
     if JOB.get("running") and any(x.get("st") == "running" and x["rel"] in set(rels) for x in tray()):
         raise ValueError("A song you picked is being worked on right now. Stop the run first.")
     stamp = time.strftime("%Y%m%d-%H%M%S")
-    dest_root = app_home() / "Removed songs"
-    log = {"stamp": stamp, "songs": []}
+    log = {"stamp": stamp, "songs": [], "trash": True}
     t = {x["rel"]: x for x in tray()}
     for rel in rels:
         song = rel_to_path(rel)
         if not song.exists():
             continue
-        moved = []
-        for f in _song_files(song):
+        entry = {"rel": rel, "moved": [], "mark": None, "tray": t.get(rel), "answer": None, "train": None, "runs": [], "sent": []}
+        try:  # Scan's answer for this recording: out of answers.json (the notebook keeps it in its history)
+            d = _nb().doc(song)
+            if d and d.get("answer"):
+                entry["answer"] = d["answer"]
+                _nb().set_answer(song, None)
+        except Exception as e:  # noqa: BLE001
+            _log(f"delete: {song.name}: answer not taken out ({e})")
+        with train._LOCK:
+            T = train._read()
+            if rel in T["songs"]:
+                entry["train"] = T["songs"].pop(rel)
+                train._write(T)
+        with testruns._LOCK:
+            R = testruns._read()
+            for run in R["runs"]:
+                if rel in run.get("rels", []):
+                    entry["runs"].append([run["id"], run["rels"].index(rel)])
+                    run["rels"].remove(rel)
+            if entry["runs"]:
+                testruns._write(R)
+        files = _song_files(song) + _rack_files(song, rel)
+        try:
+            import rack as RK
+            with RK._SEND_LOCK:
+                rows = RK.sent()
+                entry["sent"] = [x for x in rows if x.get("rel") == rel]
+                if entry["sent"]:
+                    RK._save_sent([x for x in rows if x.get("rel") != rel])
+                if rel in RK._SEND["queue"]:
+                    RK._SEND["queue"].remove(rel)
+        except Exception:  # noqa: BLE001
+            pass
+        for f in files:
             if not f.exists():  # a ._ sidecar that moved with its file (exFAT 4TB)
                 continue
-            to = dest_root / path_to_rel(f.parent).lstrip("@") / f.name
-            to.parent.mkdir(parents=True, exist_ok=True)
-            if to.exists():
-                to = to.with_name(f"{to.stem} {stamp}{to.suffix}")
             try:
-                shutil.move(str(f), str(to))
-                moved.append([str(f), str(to)])
+                to = _to_trash(f, stamp)
+                entry["moved"].append([str(f), str(to)])
                 if f == song:
                     _nb().moved(f, to)  # its notebook stays; Undo brings the song back to it
             except OSError as e:  # keep going so the log (and Undo) still covers what did move
-                _log(f"remove: couldn't move {f.name} ({e})")
-        mark = None  # the notebook is found by sound, so nothing to take out or put back
-        log["songs"].append({"rel": rel, "moved": moved, "mark": mark, "tray": t.get(rel)})
+                _log(f"delete: couldn't move {f.name} ({e})")
+        log["songs"].append(entry)
     tray_remove([x["rel"] for x in log["songs"]])
     d = STATE / "removed"; d.mkdir(exist_ok=True)
     _write(d / f"removed-{stamp}.json", log)
-    _log(f"Removed {len(log['songs'])} song(s) and their stems to {dest_root} (undo: removed-{stamp}.json)")
-    return {"ok": True, "stamp": stamp, "songs": len(log["songs"]), "files": sum(len(x["moved"]) for x in log["songs"]), "to": str(dest_root)}
+    _log(f"Deleted {len(log['songs'])} song(s): files to the Trash, out of tests and answers (undo: removed-{stamp}.json)")
+    return {"ok": True, "stamp": stamp, "songs": len(log["songs"]), "files": sum(len(x["moved"]) for x in log["songs"]), "to": "Trash"}
 
 
 def undo_remove(stamp: str) -> dict:
+    import train
+    import testruns
     f = STATE / "removed" / f"removed-{stamp}.json"
     log = _read(f, None)
     if not log:
         raise ValueError("Nothing to undo for that removal")
-    back = 0
+    back, missing = 0, 0
     for x in log["songs"]:
         for a, b in reversed(x["moved"]):
             if Path(b).exists() and not Path(a).exists():
                 Path(a).parent.mkdir(parents=True, exist_ok=True)
                 shutil.move(b, a); back += 1
                 _nb().moved(Path(b), Path(a))
+            elif not Path(a).exists():
+                missing += 1  # the Trash was emptied
         song = rel_to_path(x["rel"])
         if x.get("mark") is not None:
             save_mark(song, **x["mark"])
+        if x.get("answer") and song.exists():
+            try:
+                _nb().set_answer(song, x["answer"])
+            except Exception as e:  # noqa: BLE001
+                _log(f"undo delete: {song.name}: answer not put back ({e})")
+        if x.get("train"):
+            with train._LOCK:
+                T = train._read()
+                T["songs"].setdefault(x["rel"], x["train"])
+                train._write(T)
+        if x.get("runs"):
+            with testruns._LOCK:
+                R = testruns._read()
+                for rid, i in x["runs"]:
+                    for run in R["runs"]:
+                        if run["id"] == rid and x["rel"] not in run["rels"]:
+                            run["rels"].insert(min(i, len(run["rels"])), x["rel"])
+                testruns._write(R)
+        if x.get("sent"):
+            try:
+                import rack as RK
+                with RK._SEND_LOCK:
+                    RK._save_sent(RK.sent() + [r for r in x["sent"] if Path(r["path"]).exists()])
+            except Exception:  # noqa: BLE001
+                pass
         if x.get("tray"):
             with LOCK:
                 tt = tray()
                 if not any(y["rel"] == x["rel"] for y in tt):
                     tt.append(x["tray"]); _save_tray(tt)
     f.rename(f.with_name(f.name + ".undone"))
-    return {"ok": True, "files": back, "songs": len(log["songs"])}
+    return {"ok": True, "files": back, "songs": len(log["songs"]), "missing": missing}
 
 
 _SONG_CHORDS: dict = {}
