@@ -187,7 +187,7 @@ Andy, 2026-12-16 (thread "Unify the app's edge and line styles"). Every edge in 
 - Every canvas dash is 3 on, 3 off.
 - Play lines, like Live: the **play-from line** is a thin solid white line through the waves only, with a small white point at the top of the warp strip. The **real-time playhead** is 2 px white, full height, drawn in front of everything.
 - Ruler: each bar number has a line from its top to the ruler's foot.
-- Keyboard focus: 2 px white outline.
+- Keyboard focus: 2 px white outline. Exception: the Home / Tests / Export tabs show focus as a white icon (on a slightly lighter cell if it isn't the open tab), no outline (Andy, Dec 18).
 
 ## 9. Live 12 feel (2026-12-17)
 
