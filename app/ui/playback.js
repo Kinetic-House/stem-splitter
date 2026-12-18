@@ -19,7 +19,7 @@ function play(tag, at, loopSecs, pre, mix) {  // pre: seconds of silence first (
   stop(); if (!S.full) return; tag = tag || S.clip; // the stem selected on the right is the one that plays
   const a = tag && tag !== 'ful' ? S.stemAudio[tag] : S.full; if (!a) return toast('That stem is still loading.');
   const t0 = Math.max(0, at != null ? at : secAt(selBeat())); const m = Object.assign({}, S.info.mark || {}, S.edit);
-  // a Fill always loops; otherwise the loop brace loops when it is on (as Live plays a looped clip)
+  // a Fill always loops; a highlighted stretch loops while it plays
   const sr = S.selRange && S.selRange[1] > S.selRange[0] ? S.selRange : null;
   const L = loopSecs ? loopSecs : S.sel === 'fill' && m.fill ? [m.fill[0], m.fill[1]] : sr ? [secAt(sr[0]), secAt(sr[1])] : null; // Andy 2026-12-12 06:10: playback loops only over a highlighted region (the loop button sets the clip's loop in Live)
   // Andy 07:21 Dec 16: play warped, like Live: one steady tempo, each stretch between warp markers sped up or slowed to fit

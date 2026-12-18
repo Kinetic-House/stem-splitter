@@ -104,7 +104,7 @@ function procExport() {
   const fold = (k, title, sum, inner) => `<details class="xfold" data-xf="${k}" ${(S.xpOpen || new Set()).has(k) ? 'open' : ''}><summary><b>${title}</b><span class="xsum">${sum}</span></summary><div class="xfb">${inner}</div></details>`;
   const sumSongs = S.tab === 'export' ? `Live tags ${ans.live === 'yes' ? 'on' : 'off'} · ${S.batchAll ? 'All songs' : 'Set songs only'}` : `${(g('settings.export.which') || 'all') === 'ticked' ? `Picked only (${nT})` : `All ${all} set`} · Live tags ${ans.live === 'yes' ? 'on' : 'off'}`;
   const sumClips = `Quantize ${g('settings.quant') || 'Global'}`;
-  const sumLf = `Loop ${(g('settings.loopOn') || 'On') === 'On' ? 'on' : 'off'} · Cut fills ${ans.cut === 'yes' ? 'on' : 'off'}`;
+  const sumLf = `Cut fills ${ans.cut === 'yes' ? 'on' : 'off'}`;
   const sumNames = rels.length && (S.xpPrev || []).length ? esc(String(S.xpPrev[0].to).split('/').pop()) : 'Naming rule in Settings › Names';
   // Andy 16:05 Dec 15 (layout grill Q10): settings fold into one-line groups so the Export button never hides them
   return `<div class="xp">
@@ -119,7 +119,6 @@ function procExport() {
     <div class="xrow"><span>Quantize</span>${sel('settings.quant', QUANT, g('settings.quant') || 'Global')}</div>
     `)}
     ${fold('lf', 'Loops + fills', sumLf, `
-    <div class="xrow"><span>Loop</span>${seg('settings.loopOn', [['On', 'On'], ['Off', 'Off']], g('settings.loopOn') || 'On')}</div>
     <div class="xrow"><span title="Cuts checked fills and part loops before renaming">Cut fills</span>${seg('settings.export.cut', [['yes', 'On'], ['no', 'Off']], ans.cut)}</div>
     `)}
     ${fold('names', 'Names', sumNames, `<div class="xsub">Names${rels.length && (S.xpPrev || []).length ? ` <span class="xsame">first ${Math.min(3, S.xpPrev.length)} files</span>` : ''}</div>${names}

@@ -162,7 +162,6 @@ function renderSettings() {
       <h4>Launch</h4>
       ${['ful', 'drm', 'ton', 'vox', 'fill'].map((t) => `<label><span>${stemB(t)}</span>${psel('settings.launch.' + t, LAUNCH, (ps.launch || {})[t] || (t === 'fill' ? 'Gate' : 'Trigger'))}</label>`).join('')}
       <h4>Playing</h4>
-      <label>Loop${psel('settings.loopOn', ['On', 'Off'], ps.loopOn || 'On')}</label>
       <label>Quantize${psel('settings.quant', QUANT, ps.quant || 'Global')}</label>
       <label>Velocity${pct('settings.velocity', ps.velocity ?? 0)}</label><p>How much a hit's strength changes the clip's volume in Live. A song's own Velocity from the song view still wins.</p>
       <h4>Fills</h4>

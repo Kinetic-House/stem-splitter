@@ -1,5 +1,6 @@
-"""No clip starts (Andy 06:26 UTC Dec 18): every stem clip and the full song start on Bar 1 in Live, whatever old
-start settings a song's marks still hold (from/starts/drums_from/vt_from/start_db)."""
+"""No clip starts, ends or loops (Andy 06:26 + 06:51 UTC Dec 18): the full song and every stem clip run whole, from
+Bar 1 to the last marker, and never loop; only the rack pads cut and loop sections. Old settings in a song's marks
+(from/starts/ends/loop_on/drums_from/vt_from/start_db) are ignored."""
 import sys
 import types
 from pathlib import Path
@@ -11,10 +12,10 @@ import app_steps as aps  # noqa: E402
 
 MK = [[-4.0, 0.0], [0.0, 2.0], [64.0, 34.0]]
 OLD = {"parts": [{"b": 0, "name": "Verse"}, {"b": 32, "name": "Chorus"}], "from": {"vox": "part:Chorus 1"},
-       "starts": {"vox": 16, "ful": 8}, "drums_from": "first", "vt_from": "first", "start_db": {"vox": -10}}
+       "starts": {"vox": 16, "ful": 8}, "ends": {"vox": 40, "ful": 40}, "loop_on": True, "drums_from": "first", "vt_from": "first", "start_db": {"vox": -10}}
 
 
-def test_stems_start_on_bar_1_whatever_the_marks_say(tmp_path, monkeypatch):
+def test_stems_run_whole_from_bar_1(tmp_path, monkeypatch):
     folder = tmp_path / "Motown"
     (folder / "Stems").mkdir(parents=True)
     full = folder / "Song.flac"
@@ -30,7 +31,6 @@ def test_stems_start_on_bar_1_whatever_the_marks_say(tmp_path, monkeypatch):
         write_one=lambda p, mk, mode, start, end, clip=None, detect=None: written.__setitem__(Path(p).name, (start, end)),
     )
     monkeypatch.setitem(sys.modules, "format_proof", fake)
-    monkeypatch.setattr(aps, "_song_marks", lambda *a: dict(OLD))
     monkeypatch.setattr(aps, "undo_dir", lambda f: tmp_path)
     monkeypatch.setattr(aps, "_sha", lambda p: "x")
     seen = {}
@@ -41,9 +41,15 @@ def test_stems_start_on_bar_1_whatever_the_marks_say(tmp_path, monkeypatch):
     assert seen["Song (vox).flac"] == aps.START_DB["vox"]
 
 
-def test_full_song_starts_on_bar_1_and_keeps_its_end(monkeypatch):
+def test_full_song_runs_whole_from_bar_1():
     import engine as E
-    monkeypatch.setattr(E, "mark_of", lambda song: {"starts": {"ful": 8}, "ends": {"ful": 40}})
-    assert E.ful_range(Path("x.flac"), MK) == (0.0, 40.0)
-    monkeypatch.setattr(E, "mark_of", lambda song: dict(OLD))
     assert E.ful_range(Path("x.flac"), MK) == (0.0, 64.0)
+
+
+def test_no_clip_loops_whatever_the_marks_say(tmp_path, monkeypatch):
+    import engine as E
+    (tmp_path / "Song.flac").write_bytes(b"")
+    monkeypatch.setattr(E, "settings", lambda folder=None: {"loopOn": "On"})
+    monkeypatch.setattr(E, "mark_of", lambda song: dict(OLD))
+    for t in ("ful", "drm", "ton", "vox", "fill"):
+        assert E.clip_settings(tmp_path, "Song", t)["loop_on"] is False

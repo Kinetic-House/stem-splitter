@@ -354,7 +354,6 @@ function setRegion(id, b0, b1) { if (id[0] === 'f') return setFill(id.slice(1), 
 function regionAtY() { return null; } // loops/fills are HTML bands now (DESIGN.md §5)
 function launchOf(tag) { return (M().launch || {})[tag] || ((S.settings.launch || {})[tag]) || (tag === 'fill' ? 'Gate' : 'Trigger'); }
 function launchSel(tag) { return `<label class="lr">Launch<select class="sel" data-launch="${tag}">${LAUNCH.map((v) => `<option ${launchOf(tag) === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`; }
-function loopOn() { const m = M(); return 'loop_on' in m ? !!m.loop_on : (S.settings.loopOn || 'On') === 'On'; } // on by default (Andy 2026-12-12)
 // the full song's row also holds the song-wide launch Quantize and Velocity (Andy 2026-12-11: out of the header)
 function songLaunchRows() {
   const m = M(), q = m.quant_all || S.settings.quant || 'Global', v = m.velocity ?? S.settings.velocity ?? 0;
@@ -422,9 +421,6 @@ function creepDrag(m, fn) {
 function stopCreep() { if (creep) { cancelAnimationFrame(creep.raf); creep = null; } }
 const xToBeat = (x, el = $('#cv')) => { const r = el.getBoundingClientRect(); return S.p0 + (x - r.left) / r.width * S.span; };
 const beatToX = (b, w) => (b - S.p0) / S.span * w;
-// a clip's End in Live (every clip starts on Bar 1: no clip starts, Andy 06:26 Dec 18)
-function lastBeat() { return S.warp ? S.warp[S.warp.length - 1][0] : Math.floor(beatAt(S.full.dur)); }
-function clipEnd(tag) { const e = M().ends || {}; return e[tag] ?? e.ful ?? lastBeat(); }
 // Andy 21:31-21:33 Dec 16: a stem's icon puts it UP FRONT (full volume and height; the other stems at 50% volume, drawn as one
 // faint outline at half height). The same icon again = solo (only it plays); again = up front again. Full = everything loud.
 function mixClick(tag) { if (S.clip !== tag) { S.clip = tag; S.mix = 'front'; } else if (tag !== 'ful') S.mix = S.mix === 'solo' ? 'front' : 'solo';
@@ -540,7 +536,7 @@ function onWavePointer(e) {
       S.ghost = null; S.madeAt = Date.now(); return dragWarp(e, S.warp.findIndex((m) => Math.abs(m[0] - nb) < 0.01));
     }
   }
-  // click: play point; click-drag: select a section (snaps to the grid), as in Live. Cmd+L loops it.
+  // click: play point; click-drag: select a section (snaps to the grid), as in Live; playback loops over it.
   if (e.button !== 0) return;
   // Andy 2026-12-11: the play point snaps to the grid in use; hold Cmd to place it freely
   const sn = (b) => (e.metaKey || e.ctrlKey ? b : snapGrid(b));
@@ -704,7 +700,7 @@ function onWaveMenu(e) {
     return showCtx(items, e);  // Andy 22:17 Dec 17: no notes on warp markers
   }
   // Andy 22:20 Dec 17: no waveform menu. A right-click is the ⌘R type box for the stem's bar under the mouse;
-  // inside a selection it names that whole stretch (select + ⌘R). Keys still do the rest: ⌘L ⌘I ⌘U = - 0, Delete
+  // inside a selection it names that whole stretch (select + ⌘R). Keys still do the rest: ⌘I ⌘U = - 0, Delete
   { const bar = barNow(); if (!bar || !S.warp) return; const at = xToBeat(e.clientX), sr = S.selRange && S.selRange[1] - S.selRange[0] > 0.01 ? S.selRange.slice() : null;
     if (sr && at >= sr[0] && at <= sr[1]) barTypeBox(bar, sr[0], e, sr); else barTypeBox(bar, at, e);
     draw(); updateHdr(); }
@@ -753,7 +749,6 @@ function renumberFrom(d, k) { S.wfSkip = true;  /* its own shift of parts/loops 
   if (!d || !S.warp) return; const r3 = (x) => Math.round((x - d) * 1000) / 1000;
   S.warp = S.warp.map((m, i) => [i === k ? 0 : r3(m[0]), m[1]]);
   const mm = M(), sh = (o) => Object.fromEntries(Object.entries(o || {}).map(([t, b]) => [t, b - d]));
-  if (mm.starts) { S.edit.starts = sh(mm.starts); delete S.edit.starts.ful; } /* Live moves the Start to the new One */ if (mm.ends) S.edit.ends = sh(mm.ends); if (mm.loop) S.edit.loop = [mm.loop[0] - d, mm.loop[1] - d];
   /* Andy 01:48 Dec 15: the part (and loop) that started on the Groove moves with it, unless another part start lies between */
   const lo = Math.min(0, d), hi = Math.max(0, d), between = (mm.parts || []).some((q) => Math.abs(q.b) > 0.01 && q.b >= lo - 0.01 && q.b <= hi + 0.01);  /* a part start between, or on the new spot */
   const onOne = (q) => Math.abs(q.b) < 0.01 && !between;
@@ -763,8 +758,7 @@ function renumberFrom(d, k) { S.wfSkip = true;  /* its own shift of parts/loops 
   for (const id of ['secA', 'secB']) if (Array.isArray(mm[id]) && mm[id].length === 2) S.edit[id] = [r3(mm[id][0]), r3(mm[id][1])];
   S.p0 -= d; if (S.cursor != null) S.cursor = Math.abs(S.cursor) < 0.01 ? 0 : r3(S.cursor);  /* Andy 01:49: a play-from line on the Groove moves with it */ if (S.lastPlayed != null) S.lastPlayed = r3(S.lastPlayed); if (S.selRange) S.selRange = [r3(S.selRange[0]), r3(S.selRange[1])];
 }
-// Live's arrow keys: a warp marker or Start/End moves by the grid; the loop brace nudges by the grid,
-// up/down shifts it by its own length, Cmd+left/right resizes it, Cmd+up/down doubles/halves it
+// Live's arrow keys: a warp marker moves by the grid
 function arrowKey(e) {
   const g = gridNow(), dir = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : -1, horiz = e.key === 'ArrowLeft' || e.key === 'ArrowRight';
   if (S.sel === 'part' && horiz && S.selPart != null) return nudgePart(S.selPart, dir * ((PART_NUDGE_SHIFT_BAR ? !e.shiftKey : e.shiftKey) ? 1 : barLen()));
@@ -776,11 +770,6 @@ function arrowKey(e) {
     const nb = w[k][0] + dir * g; if ((k > 0 && nb <= w[k - 1][0]) || (k < w.length - 1 && nb >= w[k + 1][0])) return true;
     S.warp = w.map((m, i) => (i === k ? [nb, m[1]] : m)); S.edit.markers = true; S.dirty = true; draw(); updateHdr(); return true; }
   return false;
-}
-function loopSelection() { // Cmd+L: the clips' loop in Live on or off (no clip starts any more, Andy 06:26 Dec 18)
-  S.undo.push(snapNow()); S.redo = []; // Andy 2026-12-12 06:17: ⌘Z undoes an accidental ⌘L
-  S.edit.loop_on = !loopOn();
-  S.dirty = true; draw(); updateHdr(); toast(loopOn() ? 'Clip loop on in Live' : 'Clip loop off in Live', 4000, '⌘Z undoes it');
 }
 async function onWaveDbl(e) {
   if (S.warp) { const r = $('#cv').getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
@@ -849,7 +838,7 @@ function updateHdr() {
   if (has) {
     const n = Math.round((S.selRange[1] - S.selRange[0]) * 100) / 100;
     st.textContent = barsBeats(n); st.style.color = '#9fd0e6';
-    st.title = `${fmtBeat(S.selRange[0])} to ${fmtBeat(S.selRange[1])}, ${(secAt(S.selRange[1]) - secAt(S.selRange[0])).toFixed(3)} s · = zooms to it, ⌘L loops it`;
+    st.title = `${fmtBeat(S.selRange[0])} to ${fmtBeat(S.selRange[1])}, ${(secAt(S.selRange[1]) - secAt(S.selRange[0])).toFixed(3)} s · = zooms to it`;
   } else if (pickedSpan()) { const q = pickedSpan();
     st.textContent = `${q.lab ? q.lab + ' · ' : ''}${barsBeats(q.z - q.a)}`; st.style.color = '#9fd0e6'; st.title = `${fmtBeat(q.a)} to ${fmtBeat(q.z)}`;
   } else {

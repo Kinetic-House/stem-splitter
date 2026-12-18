@@ -27,17 +27,6 @@ STATE = Path(os.environ["STEMAPP_UNDO"]) if os.environ.get("STEMAPP_UNDO") else 
 SILENT_DIR = None  # set by the app: where a song folder's silent stems go (Stem App/Silent stems/...)
 
 
-def _song_marks(full, folder, base):
-    """The full song's marks from its notebook (ADR 0086), or None. The app sets where the notebooks are."""
-    try:
-        import notebook
-        f = full if full is not None else next((folder / (base + x) for x in (".flac", ".wav", ".aif", ".aiff")
-                                                if (folder / (base + x)).exists()), None)
-        return (notebook.read(f) or None) if f is not None else None
-    except Exception:  # noqa: BLE001  no notebooks set up (stand-alone use): no marks
-        return None
-
-
 def undo_dir(folder):
     import hashlib
     folder = Path(folder).resolve()
@@ -793,7 +782,6 @@ def warp_stems(folder, only=None, bases=None, files=None, clip_for=None, start_d
         if sasd.exists() and fp.live_saved(sasd) and ledger.get("Stems/" + stem.name) != _sha(sasd):
             print(f"keep hand-saved warp: {stem.name}")
             continue
-        mark = _song_marks(full, folder, base)
         g = fp.tool("read", fasd)
         mk = g["markers"]
         bs, ts = np.array([m[0] for m in mk], float), np.array([m[1] for m in mk], float)
@@ -810,10 +798,8 @@ def warp_stems(folder, only=None, bases=None, files=None, clip_for=None, start_d
             print(f"{stem.name}: no sound over {thr:g} dB -> {dest}")
             log.append({"stem": stem.name, "silent": True})
             continue
-        mm = mark or {}
-        start = 0.0  # every stem clip starts on Bar 1 (old from/starts/drums_from/start_db in a song's marks are ignored)
-        end = (mm.get("ends") or {}).get(typ, (mm.get("ends") or {}).get("ful"))
-        end = float(end) if end is not None else float(bs[-1])
+        start = 0.0  # every stem clip starts on Bar 1 (old from/starts/ends/drums_from/start_db in a song's marks are ignored)
+        end = float(bs[-1])  # the whole stem to the last marker: no clip end either (Andy 06:51 Dec 18)
         fp.write_one(stem, mk, "Beats" if drums else "ComplexPro", start, max(end, start + 1), clip=clip_for(typ, base) if clip_for else None,
                      detect={"delta": 0.005, "gap_ms": 20.0, "k": 4} if drums else None)
         ledger["Stems/" + stem.name] = _sha(sasd)
