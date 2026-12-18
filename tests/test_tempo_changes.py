@@ -76,3 +76,48 @@ def test_short_wobble_is_not_a_tempo_change():
 def test_live_drummer_drift_is_not_a_tempo_change():
     beats = np.cumsum(60 / np.linspace(100, 105, 300))
     assert main_tempo(_markers(beats)) is None
+
+
+def test_nonmusical_intro_plays_at_the_groove_tempo():
+    """Andy 06:06 Dec 18: a free-time intro gets no warp markers before Bar 1; a steady intro keeps them."""
+    import app_steps as A
+    rng = np.random.default_rng(1)
+    free = np.cumsum(rng.uniform(0.45, 0.85, 16))  # rubato: beats all over the place
+    groove = free[-1] + 0.6 + np.arange(128) * 0.6
+    beats = np.r_[free, groove]
+    assert A.nonmusical_intro(beats, groove[0])
+    steady = _song((100, 16), (100, 128), noise=0.004)
+    assert not A.nonmusical_intro(steady, steady[16])
+    other = _song((80, 16), (100, 128), noise=0.004)  # a steady intro at another tempo keeps following its beats
+    assert not A.nonmusical_intro(other, other[16])
+
+
+def _stem(path, sr, parts):
+    """A stem made of (seconds, level) pieces of noise."""
+    import soundfile as sf
+    rng = np.random.default_rng(2)
+    y = np.concatenate([rng.normal(0, lvl, int(sec * sr)) for sec, lvl in parts]).astype("float32")
+    sf.write(str(path), y, sr)
+    return path
+
+
+def test_intro_has_music(tmp_path, monkeypatch):
+    """Andy 06:30 + 06:38 Dec 18: a non-musical intro has no music and no pattern. Drums or Tonal in the intro = music; talking only = non-musical."""
+    import engine as E
+    sr = 8000
+    quiet = {"drm": _stem(tmp_path / "d1.wav", sr, [(8, 0.0001), (25, 0.2)]),
+             "ton": _stem(tmp_path / "t1.wav", sr, [(8, 0.0001), (25, 0.2)])}
+    keys = {"drm": _stem(tmp_path / "d2.wav", sr, [(8, 0.0001), (25, 0.2)]),
+            "ton": _stem(tmp_path / "t2.wav", sr, [(8, 0.05), (25, 0.2)])}
+    for stems, want in ((quiet, False), (keys, True), ({}, None)):
+        monkeypatch.setattr(E, "stem_path", lambda song, typ, st=stems: st.get(typ))
+        assert E.intro_has_music(tmp_path / "song.flac", 8.0) is want
+
+
+def test_rack_simpler_named_by_section_tempo():
+    """Andy 06:47 Dec 18: a section more than 10 BPM off the song's tempo names its Simplers e.g. "110"."""
+    import rack
+    mk = _markers(_song((96, 128), (110, 64), (96, 64), (100, 64), noise=0))
+    assert rack.section_bpm_name(mk, 10) == ""        # the song's own tempo (96)
+    assert rack.section_bpm_name(mk, 140) == "110"    # 14 BPM faster
+    assert rack.section_bpm_name(mk, 270) == ""       # 100 is within 10 of 96

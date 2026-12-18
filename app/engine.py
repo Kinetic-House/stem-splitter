@@ -1896,6 +1896,7 @@ def write_full_warp(song: Path, drop_t: float | None, half: bool, why: str = "th
     aps.LIVE_BAR, aps.LIVE_DRM = (bar_len(song) if live else 0), stem_path(song, "drm")
     aps.LIVE_AUTO = live == "auto"
     aps.STRAIGHT_FIT = 0.0 if live == "pick" else straight_fit_learned()  # Andy 23:55 Dec 15: learned from his grid fixes
+    aps.INTRO_MUSIC = lambda p, t: intro_has_music(Path(p), t)  # Andy 06:30 Dec 18: non-musical intro = no music, no pattern
     dj = None
     if drop_t is not None:
         dj = aps.undo_dir(song.parent) / f"drop-{abs(hash(song.name))}.json"
@@ -1907,7 +1908,7 @@ def write_full_warp(song: Path, drop_t: float | None, half: bool, why: str = "th
         aps.warp_full(song.parent, dj, only=[song.name], half=bool(half), why_given=why)
     finally:
         fp.song_beats = orig
-        aps.LIVE_BAR, aps.LIVE_DRM, aps.LIVE_AUTO, aps.STRAIGHT_FIT = 0, None, False, 0.0
+        aps.LIVE_BAR, aps.LIVE_DRM, aps.LIVE_AUTO, aps.STRAIGHT_FIT, aps.INTRO_MUSIC = 0, None, False, 0.0, None
         if dj and dj.exists():
             dj.unlink()
 
@@ -3727,6 +3728,9 @@ def _drop_and_clips(s, r, marks, answers, pre=None, writer=None):
                 _save_fill_guesses(s, pre.get("fills"))
             try:  # Andy 2026-12-12 05:38: a sparse intro that throws the beat finder is gridded straight back from the Drop
                 sb = straight_before_drop(b, t)
+                if sb is not None and intro_has_music(s, t):
+                    sb = None  # Andy 06:30 Dec 18: an intro with music follows its own beats; only a non-musical one goes straight
+                    _log(f"{s.name}: intro has music, so it keeps its own beats (not gridded straight)")
                 if sb is not None:
                     b, d = sb
                     import feel
@@ -4130,6 +4134,42 @@ def _auto_section(s, beats, drop_t, sec_t):
     if kb >= N:
         save_mark(s, section=[float(kb), round(float(sec_t), 4)])
         _log(f"{s.name}: Section at the first vocal line ({kb // N} bars after the Drop)")
+
+
+def intro_has_music(song: Path, drop_t: float, gap_db: float = 25.0, share: float = 0.4):
+    """Andy 06:30 Dec 18: a non-musical intro is one with no music and no pattern of any kind (talking, rain, noise).
+    True when the drum or tonal stem plays in the intro: at least 40% of its 50 ms frames, from the first sound to
+    Bar 1, are within 25 dB of that stem's typical level over the 20 s after Bar 1. None without stems (no way to
+    tell, so callers keep their old rule)."""
+    import numpy as np
+    import soundfile as sf
+    if drop_t is None or drop_t < 1.0:
+        return None
+    seen = False
+    for typ in ("drm", "ton"):
+        p = stem_path(song, typ)
+        if not p or not Path(p).exists():
+            continue
+        try:
+            sr = sf.info(str(p)).samplerate
+            y, _ = sf.read(str(p), start=0, stop=int((drop_t + 20) * sr), always_2d=True, dtype="float32")
+        except Exception:  # noqa: BLE001
+            continue
+        seen = True
+        hop = int(0.05 * sr)
+        n = len(y) // hop
+        if n < 4:
+            continue
+        lvl = 20 * np.log10(np.sqrt((y[: n * hop].mean(axis=1) ** 2).reshape(n, hop).mean(axis=1)) + 1e-9)
+        k = int(drop_t / 0.05)
+        after, before = lvl[k:], lvl[:k]
+        if len(after) < 20 or len(before) < 4:
+            continue
+        on = before >= float(np.median(after)) - gap_db
+        first = int(np.argmax(on)) if on.any() else len(on)
+        if len(on) - first >= 4 and float(on[first:].mean()) >= share:
+            return True
+    return False if seen else None
 
 
 def straight_before_drop(beats, drop_t, tol=0.2):
