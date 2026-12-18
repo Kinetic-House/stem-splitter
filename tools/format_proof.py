@@ -559,7 +559,7 @@ def plan_anchor(full_path, drum_path, tonal_path=None, threshold_db=-20.0):
             first = int(np.argmin(abs(beats - downs[0])))
             return {"anchor": first, "beats": beats, "why": "intro grooves (steady + rhythmic)", "drum_offset": off}
         why += f"; intro loose (beat-gap spread {np.std(ibi) / np.mean(ibi):.1%})"
-    return {"anchor": entry, "beats": beats, "why": why, "drum_offset": off, "loose_intro": entry > 0}
+    return {"anchor": entry, "beats": beats, "why": why, "drum_offset": off, "nonmusical_intro": entry > 0}
 
 
 def offset_tag(b1):
@@ -634,7 +634,7 @@ def regrid(proof, song_substring):
             print(f"  skip {p.name}: too few markers after offset {off:.2f}s")
             continue
         start_beat = 0.0
-        if p != full and stem_type(p.name) != "drums" and plan.get("loose_intro"):
+        if p != full and stem_type(p.name) != "drums" and plan.get("nonmusical_intro"):
             # ADR 0059: vox/ton in a loose-intro song. Marker 1 at the stem's first sound above -40 dBFS, on the beat
             # nearest to it counted back from the drop at the first section's tempo; marker 2 on the drop's downbeat.
             # Bars keep their place, so the first sound may sit on beat 2, 3 or 4 of bar 1.

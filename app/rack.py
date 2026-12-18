@@ -214,6 +214,20 @@ def _simpler(adp, f: Path, info, beat: float, st: dict):
     _set(sim, "VolumeAndPan/OneShotEnvelope/SustainMode/Manual", 0 if st["play"] == "Trigger" else 1)
 
 
+def section_bpm_name(full_mk, beat: float, gap: float = 10.0) -> str:
+    """Andy 06:47 Dec 18: when the section a pad plays sits more than 10 BPM away from the song's tempo, every Simpler
+    in it is named that section's tempo, rounded ("110"). The warp already plays it at the song's tempo in Live; the
+    name says how fast it really goes. "" = the section plays at the song's tempo (Simpler keeps no name)."""
+    from warpmap import song_tempo, tempo_sections
+    song = song_tempo(full_mk)
+    if not song:
+        return ""
+    for sec in tempo_sections(full_mk):
+        if sec["beats"] >= 16 and sec["b0"] - 1e-6 <= beat < sec["b1"] - 1e-6:
+            return str(int(round(sec["bpm"]))) if abs(sec["bpm"] - song) > gap else ""
+    return ""
+
+
 def _stem_files(rel: str):
     song = E.rel_to_path(rel)
     files = {"ful": song}
@@ -283,6 +297,7 @@ def build(rel: str, rack: dict | None = None, missing: str = "Empty") -> tuple[b
         n = len(reps)
         for j, (lb, beat) in enumerate(reps):
             ch = copy.deepcopy(REP); ch.set("Id", str(j)); _set(ch, "Name", lb)
+            sec_name = section_bpm_name(full_mk, beat)  # Andy 06:47 Dec 18: "110" on a section 10+ BPM off the song
             lo, hi = j * 128 // n, (j + 1) * 128 // n - 1
             for k, v in (("Min", lo), ("Max", hi), ("CrossfadeMin", lo), ("CrossfadeMax", hi)):
                 _set(ch, f"BranchSelectorRange/{k}", v)
@@ -297,6 +312,7 @@ def build(rel: str, rack: dict | None = None, missing: str = "Empty") -> tuple[b
                 for k, v in zip(("Min", "Max", "CrossfadeMin", "CrossfadeMax"), z):
                     _set(sb, f"BranchSelectorRange/{k}", v)
                 _simpler(sb.find("DevicePresets/AbletonDevicePreset"), files[t], info[t], beat, rack["stems"][t])
+                _set(sb, "DevicePresets/AbletonDevicePreset/Device/OriginalSimpler/UserName", sec_name)
             wbp.append(ch)
         bp.append(pad)
         report.append(f"pad {i + 1}: {', '.join(lb for lb, _ in reps)}")
