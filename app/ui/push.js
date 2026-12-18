@@ -107,10 +107,10 @@ const PUSH = (() => {
     if (x.kind === 'part') { const ps = parts(); if (Math.abs(ps[x.i].b) < 0.01) return; setParts(ps.map((p, j) => (j === x.i ? { ...p, b: p.b + d, by: 'andy' } : p))); return; }
     const g = regions().find((y) => y.id === x.id); if (!g) return; const id = setRegion(x.id, g.b0 + d, g.b1 + d); S.selRegion = id; S.selRange = [g.b0 + d, g.b1 + d]; redraw(); }
   const ACT = {
-    48: (on) => { if (S.leave) { if (on) leaveAnswer('yes'); return; } if (on && $('#nextbtn')) $('#nextbtn').click(); },  // Select = Confirm, on press; never a modifier (Andy 19:38)
+    48: (on) => { if (S.leave) return; if (on && $('#nextbtn')) $('#nextbtn').click(); },  // Select = Confirm, on press; never a modifier (Andy 19:38)
     85: (on) => { if (!on) return; if (P.gate != null && S.playing) { P.gate = null; return toast('Keeps playing: let go of the pad', 1200); }  /* Andy 19:21: Play while a part pad is held latches it */ if (S.playing) stop(); else { P.playFrom = S.cursor; play(); } },  // Play
     29: (on) => { if (!on) return; stop(); if (P.playFrom != null) { S.cursor = P.playFrom; draw(); updateHdr(); } },  // Stop Clip = Stop (back to where Play was pressed)
-    86: (on) => { P.held.rec = on; }, 49: (on) => { P.held.shift = on; if (on && S.leave) { P.held.shift = false; leaveAnswer('no'); } }, 118: (on) => { P.held.del = on; }, 110: (on) => { P.held.dev = on; },
+    86: (on) => { P.held.rec = on; }, 49: (on) => { P.held.shift = on; }, 118: (on) => { P.held.del = on; }, 110: (on) => { P.held.dev = on; },
     119: (on) => on && undoStep(!P.held.shift),  /* Andy 18:42: Shift + Undo = redo */ 9: (on) => on && toggleClick(),
     44: (on) => { if (!on) return; const ps = parts(), b = at(), p = ps.filter((q) => q.b < b - 0.01).pop(); if (p) { S.selPart = ps.indexOf(p); S.cursor = p.b; if (S.playing) play(null, secAt(p.b)); draw(); updateHdr(); } },
     45: (on) => { if (!on) return; const ps = parts(), b = at(), p = ps.find((q) => q.b > b + 0.01); if (p) { S.selPart = ps.indexOf(p); S.cursor = p.b; if (S.playing) play(null, secAt(p.b)); draw(); updateHdr(); } },

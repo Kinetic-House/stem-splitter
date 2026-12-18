@@ -110,7 +110,7 @@ function libGroupOf(rel) { const k = stepKeyOf(rel), x = trayOf(rel); return k =
 function libFolded() { return S.lfold || (S.lfold = new Set(JSON.parse(localStorage.getItem('stemapp.lfold') || '["done","problems"]'))); }
 function libHeadHtml(h) { const shut = libFolded().has(h.head);
   return `<div class="lrow lgh ${h.need ? 'need' : ''}" data-head="${h.head}" role="presentation" title="${shut ? 'Show' : 'Hide'} these songs"><span class="car">${ic(shut ? 'right' : 'down', 12)}</span><span class="ghn">${esc(h.label)}</span><span class="ghc">${h.n}</span></div>`; }
-const LIB_COLS = ['scan', 'bpm', 'key', 'chords', 'feel', 'drums', 'inst', 'vocals', 'era'];  // scan: on Tests only (tests.js scanCellHtml)
+const LIB_COLS = ['scan', 'bpm', 'key', 'chords', 'feel', 'drums', 'inst', 'vocals', 'era', 'date'];  // scan: on Tests only (tests.js scanCellHtml)
 function libRowHtml(d, tick) { if (d.head) return libHeadHtml(d); const x = trayOf(d.rel), byArtist = S.lsort && S.lsort[0] === 'artist';
   const a = esc(d.artist || ''), t = esc(d.title || d.name), rl = d.relearned ? ` <span class="relrn" title="Redone when Scan learned (#${d.relearned})'s markers (see History)">${ic('redo', 11)}</span>` : '';
   const name = byArtist ? `<b>${a}</b>${t ? `<span class="sart"> · ${t}</span>` : ''}` : `<b>${t}</b>${a ? `<span class="sart"> · ${a}</span>` : ''}`;
@@ -125,7 +125,13 @@ function libRowHtml(d, tick) { if (d.head) return libHeadHtml(d); const x = tray
     + `<span class="c-drums">${esc(d.drums || '')}</span>`
     + `<span class="c-inst" title="${esc((d.inst_all || []).join(', '))}">${esc((d.inst || []).join(' · '))}</span>`
     + `<span class="c-vocals">${esc(d.vocals || '')}</span>`
-    + `<span class="c-era">${esc(d.era || '')}</span></div>`; }
+    + `<span class="c-era">${esc(d.era || '')}</span>`
+    + `<span class="c-date mut" title="${d.mtime ? esc(new Date(d.mtime * 1000).toLocaleString()) : ''}">${esc(finderDate(d.mtime))}</span></div>`; }
+// Andy 16:16 Dec 18: "Date Modified" like Finder's: Today / Yesterday with the time, otherwise the date and time
+function finderDate(s, now = new Date()) { if (!s) return ''; const t = new Date(s * 1000), day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const dd = Math.round((day(now) - day(t)) / 864e5), hm = t.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  if (dd === 0) return `Today at ${hm}`; if (dd === 1) return `Yesterday at ${hm}`;
+  return `${t.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} at ${hm}`; }
 function libWindow(n) { const b = tray.querySelector('.lbody'), top = b ? b.scrollTop : (S.vTop || 0), h = b ? b.clientHeight : 800;
   const s0 = Math.max(0, Math.floor(top / LIB_RH) - LIB_BUF); return [s0, Math.min(n, s0 + Math.ceil(h / LIB_RH) + 2 * LIB_BUF)]; }
 function libRowsHtml(rows, tick) { S.rowRels = rows.filter((d) => !d.head).map((d) => d.rel); S.rowData = rows; S.rowTick = tick;
@@ -174,7 +180,7 @@ function renderTray() {
   S.inStep = new Set(topR.map((d) => d.rel)); S.stepTop = topR.length ? topR[0].rel : null;
   let rows = topR.concat(rest);
   const pileRank = (d) => { const x = trayOf(d.rel), p = pileOf(x); return p === 'hard' ? 0 : p === 'check' ? 1 : p === 'easy' ? 2 : x && x.reviewed ? 3 : 4; };  // Andy 2026-12-12 11:19: sort by pile
-  if (S.lsort) { const [k, dir] = S.lsort; const srt = (a, b) => { const sv = (d) => k === 'step' ? STEP_RANK[SK[d.rel]] : k === 'pile' ? pileRank(d) : k === 'feel' ? FEELS[(trayOf(d.rel) || {}).feel] || '~' : k === 'bpm' ? (d.bpm ? +d.bpm : 1e9) : k === 'scan' ? scanRank(d.rel) : k === 'inst' ? (d.inst || []).join(' ') || '~' : k === 'title' ? fold(d.title || d.name) : k === 'artist' ? fold(d.artist) || '~' : d[k] ?? '~', va = sv(a), vb = sv(b); return (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) * dir; }; rows = plainLib() ? lib.slice().sort(srt) : topR.slice().sort(srt).concat(rest.slice().sort(srt)); }  // a header sort sorts within: the picked step's songs stay on top
+  if (S.lsort) { const [k, dir] = S.lsort; const srt = (a, b) => { const sv = (d) => k === 'step' ? STEP_RANK[SK[d.rel]] : k === 'pile' ? pileRank(d) : k === 'feel' ? FEELS[(trayOf(d.rel) || {}).feel] || '~' : k === 'bpm' ? (d.bpm ? +d.bpm : 1e9) : k === 'date' ? -(d.mtime || 0) : k === 'scan' ? scanRank(d.rel) : k === 'inst' ? (d.inst || []).join(' ') || '~' : k === 'title' ? fold(d.title || d.name) : k === 'artist' ? fold(d.artist) || '~' : d[k] ?? '~', va = sv(a), vb = sv(b); return (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) * dir; }; rows = plainLib() ? lib.slice().sort(srt) : topR.slice().sort(srt).concat(rest.slice().sort(srt)); }  // a header sort sorts within: the picked step's songs stay on top
   const plainTests = plainLib();  // Andy 06:01 Dec 17: on Tests the run's songs are one plain list in run order, no To check / Ready to export headings
   if (plainTests) { if (!S.lsort) rows = lib.slice(); }
   else { const by = {}; for (const d of rows) (by[libGroupOf(d.rel)] = by[libGroupOf(d.rel)] || []).push(d);
@@ -191,7 +197,7 @@ function renderTray() {
   const tab = (k, label, cls = '') => { if (k === 'problems' && !cnt[k] && F !== k) return ''; const n = cnt[k] || 0, num = STEPN[k], done = !n && scanned && (k === 'listen' || (k === 'check' && !!S.checks));  // a tick only once a scan has run here (review 2026-12-14)
     return `<button title="${esc(TIP[k] || '')}${num ? ` (⌘${num})` : ''}" class="ltab ${cls} ${F === k ? 'on' : ''} ${done ? 'done' : ''}" data-f="${k}" aria-pressed="${F === k}">${num ? `<i class="sn">${done ? ic('check', 10) : num}</i>` : ''}${label}${done ? '' : `<b class="${!n ? 'z' : NEEDS[k] ? 'need' : ''}">${n}</b>`}</button>`; };
   const sep = '<span class="lsep" aria-hidden="true">›</span>', T = (S.qs && S.qs.types) || {}, nReady = Object.keys(T).filter((k) => T[k].status === 'result').length;
-  const key = JSON.stringify([S.fixOpen, S.lq, S.folder, F, S.lorder, S.lsort, S.qs && JSON.stringify([S.qs.busy, S.qs.order, S.easyScore]), JSON.stringify(cnt), scanned, rows.map((d) => d.head ? d.head + d.n : d.rel), rows.map((d) => d.head ? 0 : trayOf(d.rel)), rows.map((d) => d.head ? 0 : [d.locked, d.key, d.keys, d.bpm, d.chords, d.drums, d.inst, d.vocals, d.era, d.relearned, stepColCell(d)]), [...tick], run, S.libLoading]);
+  const key = JSON.stringify([S.fixOpen, S.lq, S.folder, F, S.lorder, S.lsort, S.qs && JSON.stringify([S.qs.busy, S.qs.order, S.easyScore]), JSON.stringify(cnt), scanned, rows.map((d) => d.head ? d.head + d.n : d.rel), rows.map((d) => d.head ? 0 : trayOf(d.rel)), rows.map((d) => d.head ? 0 : [d.locked, d.key, d.keys, d.bpm, d.chords, d.drums, d.inst, d.vocals, d.era, d.mtime, d.relearned, stepColCell(d)]), [...tick], run, S.libLoading]);
   // Audit Dec 15: opening a song used to rebuild every row (1.2 s on a 1,500-song folder); now only its row's look changes
   learnTray(); if (key === S.trayKey) { markCurRow(); return renderJob(); } S.trayKey = key; S.trayCur = S.song;
   const sc = tray.querySelector('.lbody'), top = sc ? sc.scrollTop : 0, oldMini = {};
@@ -199,7 +205,7 @@ function renderTray() {
   const why = (x) => { if (!x) return ''; if (isDamaged(x)) return '<span class="why bad" title="Can\'t decode the audio: find a fresh copy (Problems tab)">damaged file</span>'; if (x.st === 'failed') return `<span class="why bad">${ic('x', 12)} ${esc(shortFlags(x.flags) || 'failed')}</span>`; if (x.pile === 'nobeat' && !x.reviewed) return `<span class="why" title="${esc((x.pile_why || [])[0] || '')}">no beat: set aside</span>`;
     const parts = []; { const fx = S.fixMap && S.fixMap[x.rel]; if (fx) parts.push(`<span class="why" style="color:#7fd17f" title="What Fix them would do">→ ${esc(fixMove(fx))}</span>`); }
     { const pl = pileOf(x); if (pl === 'hard' || pl === 'check') parts.push(`<span class="why"><span class="pdot ${pl}" title="${pl === 'hard' ? 'The app was very unsure' : 'The app was a little unsure'}"></span>${esc(qText(x))}</span>`); } if (x.auto) parts.push(`<span class="why fill" title="Re-fixed after you fixed ${esc(x.auto)}">auto</span>`); return parts.join(' '); };
-  const ar = (k) => S.lsort && S.lsort[0] === k ? (S.lsort[1] > 0 ? ' ' + ic('up', 10) : ' ' + ic('down', 10)) : '';
+  const ar = (k) => S.lsort && S.lsort[0] === k ? ((S.lsort[1] > 0) !== (k === 'date') ? ' ' + ic('up', 10) : ' ' + ic('down', 10)) : '';  // Date: first click = newest first, arrow down like Finder
   const hd = (k, l) => `<span class="c-${k}" data-sort="${k}" style="position:relative">${l}${ar(k)}<i class="colgrip" data-col="${k}" title="Drag to resize"></i></span>`;
   const allOn = rows.length && rows.every((d) => tick.has(d.rel));
   // Andy 2026-12-12: one line per song. Columns resize by dragging a header edge (saved); Reason is always as wide as its
@@ -216,7 +222,7 @@ function renderTray() {
     <span id="actgrp" style="display:none"><button class="tb" id="startbtn" ${run || !nStart ? 'disabled' : ''} title="${nTicked ? 'Runs the picked songs that are waiting' : 'Runs every waiting song in this folder (subfolders too)'}">Start extracting${nStart ? ' (' + nStart + ')' : ''}</button>
 </span></div>
     <div class="lbody" tabindex="0" role="listbox" aria-label="Songs: ↑ ↓ to move, Enter to open" style="flex:1 1 auto;overflow:auto;--cols:${cols};--minw:${colMin(cw)}px">
-    <div class="lrow lhead"><span></span><span class="pvh" title="Play from Bar 1 (1 / 2: previous / next part, Space stops)"></span><span title="Where the song is: waiting for the scan, to check, set, Scan learns from it, exported"></span><span class="c-song" style="position:relative"><span data-sort="title" class="sh2">Song${ar('title')}</span> · <span data-sort="artist" class="sh2">Artist${ar('artist')}</span><i class="colgrip" data-col="song" title="Drag to resize"></i></span>${hd('scan', 'Scan')}${hd('bpm', 'BPM')}${hd('key', 'Key')}${hd('chords', 'Chords')}${hd('feel', 'Feel')}${hd('drums', 'Drums')}${hd('inst', 'Instruments')}${hd('vocals', 'Vocals')}${hd('era', 'Era')}</div>
+    <div class="lrow lhead"><span></span><span class="pvh" title="Play from Bar 1 (1 / 2: previous / next part, Space stops)"></span><span title="Where the song is: waiting for the scan, to check, set, Scan learns from it, exported"></span><span class="c-song" style="position:relative"><span data-sort="title" class="sh2">Song${ar('title')}</span> · <span data-sort="artist" class="sh2">Artist${ar('artist')}</span><i class="colgrip" data-col="song" title="Drag to resize"></i></span>${hd('scan', 'Scan')}${hd('bpm', 'BPM')}${hd('key', 'Key')}${hd('chords', 'Chords')}${hd('feel', 'Feel')}${hd('drums', 'Drums')}${hd('inst', 'Instruments')}${hd('vocals', 'Vocals')}${hd('era', 'Era')}${hd('date', 'Date Modified')}</div>
     ${S.libLoading ? '<div class="empty">Loading…</div>' : S.folder == null ? '<div class="empty">Pick a folder on the left. Then right-click it > Scan new.</div>' : !rows.length ? (exportOnly() ? (S.lq && S.lq.trim() ? `<div class="empty">No set songs match "${esc(S.lq.trim())}" <button class="tb" id="lsclear">Clear</button></div>` : '<div class="empty">No set songs in this folder yet.</div>') : typeof testsOnly === 'function' && testsOnly() ? (S.lq && S.lq.trim() ? `<div class="empty">No test songs match "${esc(S.lq.trim())}" <button class="tb" id="lsclear">Clear</button></div>` : '<div class="empty">This test run\'s songs aren\'t in the library.</div>') : S.lq && S.lq.trim() ? `<div class="empty">No songs match "${esc(S.lq.trim())}" in this folder <button class="tb" id="lsclear">Clear</button></div>` : `<div class="empty">${F === 'all' ? 'No songs in this folder.' : F === 'listen' ? (scanned ? 'All songs scanned.' : 'No songs waiting.') : !scanned && cnt.listen ? 'Nothing yet: right-click the folder > Scan new.' : 'No songs waiting on this step.'}</div>`) : libRowsHtml(rows, tick)}</div>`;
   tray.querySelectorAll('canvas.mini').forEach((c) => { const o = oldMini[c.dataset.mini]; if (o) { c.replaceWith(o); delete oldMini[c.dataset.mini]; } });
   for (const k in oldMini) miniIO.unobserve(oldMini[k]);
@@ -238,13 +244,13 @@ function markCurRow() {
 function colNeed(c, h) { return 26 + PVC_W + STAGE_W + Math.min(200, c.song) + LIB_COLS.filter((k) => !h.includes(k)).reduce((n, k) => n + c[k] + 6, 0) + 6 * 4 + 16; }
 function colMin(c) { return colNeed(c, colHidden()); }
 // Andy 23:55: the preview strip takes the spare width and shrinks first (to 180 px); then Tags, Steps, BPM, Key hide in that order
-const HIDE_ORDER = ['era', 'vocals', 'inst', 'drums', 'feel', 'chords'];  // narrow window: these hide first; Song, BPM and Key always stay (Andy 22:24 Dec 16 order)
+const HIDE_ORDER = ['era', 'vocals', 'date', 'inst', 'drums', 'feel', 'chords'];  // narrow window: these hide first; Song, BPM and Key always stay (Andy 22:24 Dec 16 order)
 function colHidden() { return S.colHide || []; }
 function fitCols() {
   const body = tray.querySelector('.lbody'); if (!body) return; const c = colW(), W = body.clientWidth;
   // a column with nothing in it in this folder is hidden (Andy 22:27 Dec 16: Drums, Instruments, Vocals appear once their listeners fill them)
   const rows = (S.rowData || S.lib || []).filter((d) => !d.head), has = (f) => rows.some(f);
-  const HAS = { scan: (d) => typeof scanMarks === 'function' && !!scanMarks(d.rel), chords: (d) => !!d.chords, feel: (d) => { const x = trayOf(d.rel); return !!(x && FEELS[x.feel]); }, drums: (d) => !!d.drums, inst: (d) => (d.inst || []).length, vocals: (d) => !!d.vocals, era: (d) => !!d.era };
+  const HAS = { scan: (d) => typeof scanMarks === 'function' && !!scanMarks(d.rel), chords: (d) => !!d.chords, feel: (d) => { const x = trayOf(d.rel); return !!(x && FEELS[x.feel]); }, drums: (d) => !!d.drums, inst: (d) => (d.inst || []).length, vocals: (d) => !!d.vocals, era: (d) => !!d.era, date: (d) => !!d.mtime };
   let h = Object.keys(HAS).filter((k) => !has(HAS[k]));
   for (const k of HIDE_ORDER) { if (colNeed(c, h) <= W) break; if (!h.includes(k)) h = h.concat(k); }
   if (JSON.stringify(h) !== JSON.stringify(colHidden())) S.colHide = h;
@@ -262,7 +268,7 @@ function shortFlags(f) { return (f || []).map((t) => oneTxt(t)
   .replace(/^key: MIK (\S+) vs Keysh (\S+).*/i, 'key $1 or $2?')
   .replace(/^can't decode the audio.*/i, "damaged: can't decode audio").replace(/["']?\/(Volumes|Users)\/[^"']*["']?/g, '…')
   .replace(/^(.{70}).+/, '$1…')).join(' · '); }
-function colW() { return Object.assign({ song: 400, scan: 76, bpm: 44, key: 76, chords: 74, feel: 64, drums: 84, inst: 190, vocals: 58, era: 44 }, S.colW || (S.colW = JSON.parse(localStorage.getItem('colW') || '{}'))); }
+function colW() { return Object.assign({ song: 400, scan: 76, bpm: 44, key: 76, chords: 74, feel: 64, drums: 84, inst: 190, vocals: 58, era: 44, date: 150 }, S.colW || (S.colW = JSON.parse(localStorage.getItem('colW') || '{}'))); }
 tray.addEventListener('pointerdown', (e) => {
   const g = e.target.closest('.colgrip'); if (!g) return; e.preventDefault(); e.stopPropagation();
   const k = g.dataset.col, x0 = e.clientX, w0 = colW()[k], body = tray.querySelector('.lbody');
@@ -408,11 +414,12 @@ function renderJob() {
   const teach = false;  // ADR 0089: a batch never waits to be taught
   const batt = j.running && j.battery ? '<span class="jwarn" title="The run stops if the battery dies; it picks up again when the app restarts">On battery: plug in the Mac</span>' : '';
   $('#jobline').innerHTML = teach ? `<span style="color:#7fd1ff">Waiting for you to mark songs so Scan can learn: ${Object.entries(j.teach.groups).map(([g, v]) => esc(g) + ' (' + v.count + ')').join(', ')}. Scan: beats › pick the group › mark 5 songs › Fit › Apply.</span>${batt}<div style="flex:1"></div><button class="tb" id="teachopen">Scan: beats</button><button class="tb" id="teachgo" title="Run these groups' Ones with the current numbers">Continue without it</button><button class="tb" id="logbtn">Log</button>`
-    : j.running ? `<span class="jtxt" title="${esc((j.folder ? j.folder.split('/').pop() + ' · ' : '') + j.step + ' · ' + j.song)}">${esc(jobLine(j))}</span>${j.folder && j.folder !== (S.folder || '').replace(/\/$/, '') ? `<button class="tb" id="jobopen" data-fo="${esc(j.folder)}" title="Open the folder this run is working on">Open folder</button>` : ''}${batt}<div class="bar"><div style="width:${pct}%"></div></div>${j.kind === 'export' ? '' : j.step === 'Stopping' ? '<span class="mut">Stopping…</span>' : '<button class="tb" id="jobstop" title="Stop now. Songs not finished go back to Waiting (nothing is left half written); Start picks them up." aria-label="Stop">' + ic('stop', 12) + '</button>'}<div style="flex:1"></div><button class="tb" id="logbtn">Log</button>`
+    : j.running ? `<div style="flex:1"></div><button class="tb" id="logbtn">Log</button>`  // Andy 18:44 Dec 18: a running job shows in the strip at the top of the left panel (shell.js stripHtml), not here
     : j.error ? `<span class="jwarn">Stopped: ${esc(j.error)}</span><div style="flex:1"></div><button class="tb" id="logbtn">Log</button>`
     : j.refix ? `<span>Re-fixed ${j.refix.n} song${j.refix.n === 1 ? '' : 's'} like ${esc(j.refix.lesson)}.</span><button class="tb" id="refixshow">Show</button><button class="tb" id="refixundo" title="Put those songs back as they were">Undo</button><div style="flex:1"></div><button class="tb" id="logbtn">Log</button>`
     : (j.log || []).length ? `<span${/\d+ failed|failed$/.test(plainLog(last)) ? ' class="jwarn"' : ''} title="${esc(last)}">${esc(plainLog(last))}</span>${/\d+ failed/.test(last) ? '<button class="tb" id="jobprob" title="Open the Problems tab: failed, damaged and no-beat songs">Show them</button>' : ''}<div style="flex:1"></div><button class="tb" id="logbtn">Log</button>${/undone|nothing to undo|Scan finished|Stopped\./.test((j.log || []).slice(-1)[0] || '') ? '' : '<button class="tb" id="undobtn" title="Put the last rename back: stems, .asd and (ful) names">Undo rename</button>'}` : idleLine();
   $('#log').textContent = (j.log || []).join('\n');
+  if (typeof stripRender === 'function') stripRender();
 }
 $('#jobline').addEventListener('click', async (e) => {
   if (e.target.id === 'openflag') return openSong(e.target.dataset.rel);

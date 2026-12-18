@@ -21,7 +21,11 @@ const tDrumsAsked = () => { const r = trec(S.song); return !!((r.added || r.lab)
 // Andy 21:37 Dec 16: set songs are reopened for the Lane steps only; their Start / Parts / tap-in answers are kept
 // Andy 05:04 Dec 18: a test song (in the open test) is a fair exam: every question is asked, Vocals isn't part of it
 const tTestSong = () => !!(S.song && typeof testRun === 'function' && testRun() && testRun().rels.includes(S.song));
-const tSkip = (i) => i === 3 || i === 6 || (tSetSong() && (i === 0 || i === 2 || i === 7)) || (i !== 2 && tRegionsOnly()) || (i === 5 && tTestSong())
+// Andy 16:33 Dec 18: warp first. On the open test's songs Check asks only Beats and Bar 1 for now (Parts, Drums and
+// Chords + key wait until Scan's warp is reliable); the last Enter keeps his answers and opens the next test song (no Set)
+const WARP_FIRST = true;
+const tWarpOnly = () => WARP_FIRST && tTestSong() && !tSetSong();
+const tSkip = (i) => i === 3 || i === 6 || (tWarpOnly() && (i === 1 || i === 2 || i === 4)) || (tSetSong() && (i === 0 || i === 2 || i === 7)) || (i !== 2 && tRegionsOnly()) || (i === 5 && tTestSong())
   || (i === 1 && (!tStemOk('drm') || !!(S.info && S.info.mark && S.info.mark.no_drums) || (tSetSong() && !!trec(S.song).done[6])))
   || (i === 4 && (!tStemOk('ton') || (tSetSong() && !!trec(S.song).done[4])))
   || (i === 5 && (!tStemOk('vox') || (tSetSong() && !!trec(S.song).done[5])));
@@ -112,7 +116,7 @@ function stepItems(i) {
   if (i === 0) return [['hear', 'Listen through the start'], ['count', 'Tempo, feel and count right (bars land on the 1s)'], ['end', 'Still on the beat at the end (warp markers where it drifts)']];
   if (i === 7) return [['one', `Bar 1 · ${fmtT(m.drop != null ? m.drop : dropTime())}${G('drop')}`], ['intro', `Intro · ${introBeat() == null ? 'none' : fmtT(secAt(introBeat()))}${G('intro')}`]];
   if (i === 4) return [['key', `Key · ${esc((S.info && S.info.key) || 'none')}`]];
-  if (i === 1) return [['hear', 'R: count-in, practice pass, then 2 bars record']].concat(DROWS()).concat([['tags', 'Kit + feel']]);
+  if (i === 1) return [['hear', 'R: count-in, practice pass, then 2 bars record']].concat(DROWS()).concat([['tags', 'Feel']]);
   const mk = S.info ? M() : {}, fl = [...((mk.loops || []).length ? [['loops', `Part loops · ${mk.loops.length}`]] : []), ['fills', `Fills · ${(mk.fills || []).filter((f) => !f.removed).length}`]];
   if (i === 2) return (tRegionsOnly() ? [] : [['starts', `Part starts · ${partsNow().length} parts`], ['names', 'Part names']]).concat(fl);
   return [...((mk.loops || []).length ? [['loops', `Part loops · ${mk.loops.length}`]] : []), ['fills', `Fills · ${(mk.fills || []).filter((f) => !f.removed).length}`]];
@@ -122,7 +126,6 @@ function drumsPanel() {
   const opt = (a, v) => a.map((x) => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('');
   return `<div class="tctl"><label>Starting guess<select class="sel" data-tg="source">${src.map((s) => `<option value="${s.id}" ${s.id === (S.tsrc || 'adtof') ? 'selected' : ''} ${s.ok ? '' : 'disabled'}>${esc(s.label)}${s.ok ? '' : ' (not here yet)'}</option>`).join('')}</select></label>
     <label>4 is<select class="sel" data-tg="bb" title="What plays on 2 and 4 besides the snare (key 4)">${opt(['Clap'].concat((L.other || []).filter((x) => x !== 'Clap')), bbName())}</select></label>
-    <label>Kit<select class="sel" data-tg="kit"><option value="">pick…</option>${opt(L.kit, g.kit)}</select></label>
     <label>Feel<select class="sel" data-tg="feel"><option value="">pick…</option>${opt(L.feel, (g.feel || [])[0])}</select></label>
     <label>Note<input class="sel" data-tg="note" value="${esc(g.note || '')}" placeholder="anything odd about the groove"></label>
     <div class="tbtns"><button class="tb go" data-ta="take" title="Play the groove in: 1 count-in bar, a 2-bar practice pass, then 2 bars recorded (R)">${ic('record', 12)} Record (R)</button><button class="tb" data-ta="loopprev" title="Move the loop a bar earlier">◀ bar</button><button class="tb" data-ta="loopnext" title="Move the loop a bar later">bar ▶</button><button class="tb" data-ta="useguess" title="Copy the app's guess into the rows again (the grid starts with it)">Use guess</button><button class="tb" data-ta="nodrums" title="This song has no drums: skip this step">No drums</button></div>
@@ -144,7 +147,7 @@ const THINT = {
   names: 'Double-click a part, then a number renames it. Delete blanks it.',
   fills: 'F = fill on the highlight (or play line to next 1). Pick a fill: F re-sets, Delete removes.',
   loops: 'Your part loops. Pick to hear; Delete removes.',
-  tags: 'Pick the kit and the feel below.',
+  tags: 'Pick the feel below.',  // Andy 08:03 Dec 18: no Kit
 };
 const TKEYS = 'Enter next · ⇧Enter back · O leave open · ⌘Enter set now · [ ] guesses · \\ take · G hide';
 /* Andy 09:40-09:44 Dec 15: each step has its own icon (flag = Start, part blocks = Parts, drum = Drums); the ring fills as
@@ -210,11 +213,11 @@ async function trainPanelClick(e) {
 function trainPanelChange(e) { const t = e.target.closest('[data-tg]'); if (!t) return; const k = t.dataset.tg, g = S.tgroove;
   if (k === 'source') { S.tsrc = t.value; localStorage.setItem('stemapp.trainSrc', t.value); return tLoadGuess(S.song, true).then(() => { tDrumGuess(); draw(); if (typeof renderDrums === 'function') renderDrums(); }); }
   if (k === 'bb') { undoGroove(); const from = bbRow(); if (t.value === 'Clap') g.bb = 'Clap'; else { g.bb = null; g.other_name = t.value; } const to = bbRow(); if (from !== to) { g.rows[to] = g.rows[from].slice(); g.rows[from] = ['0'.repeat(16), '0'.repeat(16)]; } S.tgDirty = true; ttick(to); renderDrums(); return trainPanel(); }
-  if (k === 'feel') g.feel = t.value ? [t.value] : []; else g[k] = t.value || null; S.tgDirty = true; if (k === 'kit' || k === 'feel') ttick('tags'); if (k === 'other_name') ttick('other'); }
+  if (k === 'feel') g.feel = t.value ? [t.value] : []; else g[k] = t.value || null; S.tgDirty = true; if (k === 'feel') ttick('tags'); if (k === 'other_name') ttick('other'); }
 
 // ---------- steps ----------
 async function trainGo(i) {
-  if (!S.song || !S.info) return; i = [0, 1, 2, 4, 5].includes(+i) ? +i : i === 3 ? 2 : 0; if (S.tstep === 1 && i !== 1) await saveGroove();
+  if (!S.song || !S.info) return; i = [0, 1, 2, 4, 5, 7].includes(+i) ? +i : i === 3 ? 2 : 0;  /* 7 = Bar 1 (PR 245 left it out, so Enter after Beats looped back to Beats) */ if (S.tstep === 1 && i !== 1) await saveGroove();
   if (typeof RL !== 'undefined' && typeof railsOn === 'function' && railsOn() && RL.rel === S.song && RL.step !== i) { if (typeof stop === 'function') stop(); RL.step = i; RL.qs = [{ k: 'wait' }]; RL.i = 0; RL.review = null; if (typeof rlBar === 'function') rlBar(); }  // Enter while the next step loads must not act on the last step's questions
   S.tstep = i; trecSet(S.song, { step: i }); RES.load(); api('/api/train/step', { rel: S.song, step: i }).catch(() => {}); S.selRange = null;
   { const st = STEP_STEM[i]; S.clip = st !== 'ful' && tStemOk(st) ? st : 'ful'; S.mix = 'front'; renderStemCol(); if (i === 1 && !S.click) toggleClick(); }  // each step's stem up front
@@ -238,12 +241,20 @@ async function tRedo() { const rel = S.song, sig = tSig(); if (!rel || sig == nu
 async function trainEnter(btn) { if (!S.song) return; const i = S.tstep || 0;
   /* Andy 08:51 Dec 15: the Next step button never moves to another song: if the steps left changed since the panel was drawn, it just shows Confirm */
   if (LANE_STEP[i]) { const st = LANE_STEP[i], rel0 = S.song; try { const r = await api('/api/song/lane-commit', { rel: rel0, stem: st }); if (typeof sbPut === 'function') sbPut(st, rel0, r); } catch (y) { return toast('Not saved: ' + y.message, 3000); } }  // Andy 21:55: the step's drafts become his answers
+  if (tNext(i) == null && tWarpOnly() && !btn) return trainWarpDone(i);
   if (tNext(i) == null) { if (btn) { trainPanel(); return toast('Last step. Set it when happy.', 2500); } return trainConfirm(); }
   if (i === 1 && tTapIn()) { if (!(await saveGroove())) return; }
   /* Andy 07:44 Dec 15: Enter saves this step's edits on the song (not a Confirm: no padlock, no scoring) */ if (S.dirty && !isLocked()) { const rel = S.song; if (!(await saveSong(true, false, false, true))) return; if (S.song !== rel) return; toast('Saved', 700); }
   const r = trec(S.song); r.done[i] = true; if (i === 2) r.done[3] = true; if (i === 1) { r.done[6] = true; api('/api/train/step', { rel: S.song, step: 6, done: true, at: i }).catch(() => {}); } trecSet(S.song, { done: r.done }); const n = tNext(i); api('/api/train/step', { rel: S.song, step: i, done: true, at: n }).catch(() => {});
   trainGo(n);
 }
+async function trainWarpDone(i) { const rel = S.song; if (!rel) return;  // warp first: keep Beats + Bar 1, open the next test song
+  if (S.dirty && !isLocked()) { if (!(await saveSong(true, false, false, true))) return; if (S.song !== rel) return; }
+  const r = trec(rel); r.done[0] = true; r.done[i] = true; trecSet(rel, { done: r.done });
+  try { await api('/api/train/step', { rel, step: i, done: true, at: 2 }); } catch (y) { return toast('Not saved: ' + y.message, 3000); }
+  const p = rlPos(); delete p[rel]; localStorage.setItem('stemapp.railsPos', JSON.stringify(p));
+  const nx = typeof rlNext === 'function' ? rlNext(rel) : null; listChanged(); renderTray();
+  if (nx && nx !== rel) { toast(`Beats and Bar 1 kept · next: ${rlName(nx)}`, 2200); rlOpen(nx); } else toast('Beats and Bar 1 kept. No more test songs to check.', 4000); }
 async function trainConfirm() { const rel = S.song; if (!rel) return; if (S.tstep === 1) await saveGroove();
   S.tLoopsDone = trec(rel).done[3] || trec(rel).done[2] || S.tstep === 2 || S.tstep === 3 ? rel : null;  // Loops + fills was looked at: Confirm checks them too
   try { const x = await api('/api/train/finish', { rel, how: 'confirm' }); trecSet(rel, x); } catch (y) { return toast(y.message); }
@@ -526,7 +537,7 @@ document.addEventListener('contextmenu', (e) => {
   const onLine = lineB != null && Math.abs(beatToX(lineB, r.width) - x) <= 16;
   // Andy 00:49: on a transient (the little tick marks / a warp marker) it sets right on that hit
   let hit = null, best = 8; for (const m of S.warp || []) { const d = Math.abs(beatToX(m[0], r.width) - x); if (d < best) { best = d; hit = m[1]; } }
-  if (hit == null) { best = 8; for (const h of S.info.beats || []) { const d = Math.abs(beatToX(beatAt(h), r.width) - x); if (d < best) { best = d; hit = h; } } }
+  if (hit == null) { best = 8; for (const h of (typeof hitList === 'function' ? hitList() : S.info.beats || [])) { const d = Math.abs(beatToX(beatAt(h), r.width) - x); if (d < best) { best = d; hit = h; } } }
   const t = Math.max(0, onLine ? secAt(lineB) : hit != null ? hit : secAt(e.metaKey || e.ctrlKey ? xToBeat(e.clientX) : snapGrid(xToBeat(e.clientX))));
   const sw = (c) => `<span style="display:inline-block;width:9px;height:9px;margin:0 6px 0 2px;background:${c};border:1px solid #000;vertical-align:-1px"></span>`;
   const where = onLine ? (S.playing ? ' (on the playhead)' : ' (on the play-from line)') : hit != null ? ' (on the hit)' : '';

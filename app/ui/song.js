@@ -29,13 +29,19 @@ function pruneAudio(keep) {
 }
 const decodeBusy = {};
 function decode(rel) {
-  if (audioCache[rel]) return Promise.resolve(audioCache[rel]);
-  if (!decodeBusy[rel]) decodeBusy[rel] = decode1(rel).finally(() => { delete decodeBusy[rel]; });
+  if (!decodeBusy[rel]) decodeBusy[rel] = (async () => {
+    const c = audioCache[rel];
+    if (c) { // the file may have been re-made since it was unpacked: the server's size + date must still match
+      try { const r = await fetch('/audio?rel=' + encodeURIComponent(rel), { headers: { Range: 'bytes=0-0' } });
+        if (r.headers.get('X-Audio-Sig') === c.sig) return c; } catch (x) { return c; }
+      delete audioCache[rel]; }
+    return decode1(rel);
+  })().finally(() => { delete decodeBusy[rel]; });
   return decodeBusy[rel];
 }
 async function decode1(rel) {
   actx = actx || new AudioContext();
-  const buf = await (await fetch('/audio?rel=' + encodeURIComponent(rel))).arrayBuffer();
+  const resp = await fetch('/audio?rel=' + encodeURIComponent(rel)), sig = resp.headers.get('X-Audio-Sig'), buf = await resp.arrayBuffer();
   const ab = await actx.decodeAudioData(buf);
   const ch = ab.numberOfChannels, n = ab.length, data = [];
   for (let c = 0; c < ch; c++) data.push(ab.getChannelData(c));
@@ -43,7 +49,7 @@ async function decode1(rel) {
   for (let i = 0; i < nb; i++) { let lo = 1, hi = -1; const a = i * B, z = Math.min(n, a + B); for (let c = 0; c < ch; c++) { const d = data[c]; for (let j = a; j < z; j++) { const v = d[j]; if (v < lo) lo = v; if (v > hi) hi = v; } } mn[i] = lo; mx[i] = hi; }
   const mnc = [], mxc = [];
   if (ch > 1) for (let c = 0; c < 2; c++) { const a0 = new Float32Array(nb), a1 = new Float32Array(nb), d = data[c]; for (let i = 0; i < nb; i++) { let lo = 1, hi = -1; const s0 = i * B, z = Math.min(n, s0 + B); for (let j = s0; j < z; j++) { const v = d[j]; if (v < lo) lo = v; if (v > hi) hi = v; } a0[i] = lo; a1[i] = hi; } mnc.push(a0); mxc.push(a1); }
-  const r = { ab, sr: ab.sampleRate, n, data, B, mn, mx, mnc: ch > 1 ? mnc : null, mxc: ch > 1 ? mxc : null, dur: ab.duration };
+  const r = { ab, sr: ab.sampleRate, n, data, B, mn, mx, mnc: ch > 1 ? mnc : null, mxc: ch > 1 ? mxc : null, dur: ab.duration, sig };
   if (!audioKeep.size || audioKeep.has(rel)) audioCache[rel] = r; return r;
 }
 // Andy 00:33 Dec 15 (card): switching to a folder the open song isn't in closes the song (empty waveform)
@@ -53,18 +59,21 @@ function closeSong() { if (!S.song) return; stop(); if (S.pv) pvStop(); clearTim
   renderFiles(); if (typeof PUSH !== 'undefined') PUSH.leds(); }
 function songInFolder(song, folder) { return !folder || song === folder || song.startsWith(folder + '/'); }
 // Andy 18:04: leaving a song with changes asks first: Select (Push) / Enter = Confirm it, Shift = leave without saving, Esc = stay
-function leaveAsk(rel) { S.leave = { to: rel }; let el = $('#leaveask'); if (!el) { el = document.createElement('div'); el.id = 'leaveask'; document.body.appendChild(el); }
+function leaveAsk(rel, opt) { S.leave = Object.assign({ to: rel }, opt || {}); let el = $('#leaveask'); if (!el) { el = document.createElement('div'); el.id = 'leaveask'; document.body.appendChild(el); }
   const d = (S.lib || []).find((y) => y.rel === S.song), nm = d && d.artist ? `${d.artist} – ${d.title}` : qName(S.song).replace(/^[A-G][#b]?m? - [\d.]+ - /, "").replace(/^[\d.]+_[A-G#bmx]+ /, "");
-  el.innerHTML = `<div class="la-box"><div class="la-q">Set your changes to <b>${esc(nm)}</b>?<div class="mut" style="font-size:12px;margin-top:4px">Set keeps them and locks the song.</div></div><div class="la-b"><button class="tb" id="la-yes">Set <span class="mut">(Select · ⌘Enter)</span></button><button class="tb" id="la-no">Throw them away <span class="mut">(Shift)</span></button><button class="tb on" id="la-stay">Stay <span class="mut">(Enter · Esc)</span></button></div></div>`;
+  // Andy Dec 18 (walkthrough): your moves are a draft; three cards say what each button does; nothing keeps by a key (Enter / Esc = keep editing)
+  const card = (id, t, dsc, cls) => `<button class="la-card ${cls || ''}" id="${id}"><b>${t}</b><span>${dsc}</span></button>`;
+  el.innerHTML = `<div class="la-box"><div class="la-q">You moved things in <b>${esc(nm)}</b></div><div class="la-b">${card('la-yes', 'Keep my moves', 'Saves them to the song.', 'pri')}${card('la-no', 'Throw away', 'Goes back to how it was.')}${card('la-stay', 'Keep editing', 'Stay on this song.')}</div><div class="mut la-hint">Click one. Enter and Esc also keep editing.</div></div>`;
   const w = ($('#track') || document.body).getBoundingClientRect(); Object.assign(el.style, { left: w.left + 'px', top: w.top + 'px', width: w.width + 'px', height: w.height + 'px', display: 'flex' }); /* Andy 18:05: over the whole waveform, blacked out */ if (typeof PUSH !== 'undefined') PUSH.leds(); }
 function leaveDone() { S.leave = null; const el = $('#leaveask'); if (el) el.style.display = 'none'; if (typeof PUSH !== 'undefined') PUSH.leds(); }
 async function leaveAnswer(k) { const L = S.leave; if (!L) return; leaveDone(); if (k === 'stay') return;
-  const go = L.folder != null ? () => { closeSong(); openFolder(L.folder); } : () => openSong(L.to, false, true);  // Andy 00:33 Dec 15: a folder switch asks too
-  if (k === 'yes') { const cur = S.song, save = isLocked() ? Promise.resolve(true) : saveSong(true, false, true); S.learnKey = null; learnTray(); go();
-    if (!(await save)) toast(`${cur.split('/').pop()} was NOT saved. Open it and press Set again.`, 10000); else toast('✓ Set'); return; }
-  S.dirty = false; go(); }
+  const cur = S.song;
+  const go = L.rails ? () => railsLeave(true) : L.folder != null ? () => { closeSong(); openFolder(L.folder); } : () => openSong(L.to, false, true);  // Andy 00:33 Dec 15: a folder switch asks too
+  if (k === 'yes') { const save = hasMoves() && S.dirty ? saveSong(true, false, true, true) : Promise.resolve(true); S.draft = null; go();
+    if (!(await save)) toast(`${cur.split('/').pop()} was NOT saved. Open it and press Keep again.`, 10000); else toast('Kept your moves'); return; }
+  S.dirty = false; S.edit = {}; try { await draftDiscard(cur); } catch (x) { toast('Could not put the song back: ' + x.message, 8000); } go(); toast('Thrown away: back to how it was'); }
 document.addEventListener('click', (e) => { const b = e.target.closest('#leaveask button'); if (b) leaveAnswer(b.id === 'la-yes' ? 'yes' : b.id === 'la-no' ? 'no' : 'stay'); });
-addEventListener('keydown', (e) => { if (!S.leave) return; const k = e.key === 'Enter' ? ((e.metaKey || e.ctrlKey) ? 'yes' : 'stay') :  /* audit Dec 15: a plain Enter (often meant for Learn's next question) no longer confirms + locks */ e.key === 'Shift' ? 'no' : e.key === 'Escape' ? 'stay' : null; if (!k) return; e.preventDefault(); e.stopImmediatePropagation(); leaveAnswer(k); }, true);
+addEventListener('keydown', (e) => { if (!S.leave) return; const k = e.key === 'Enter' || e.key === 'Escape' ? 'stay' : null; if (!k) return; e.preventDefault(); e.stopImmediatePropagation(); leaveAnswer(k); }, true);  // never a key that keeps or throws away
 // ---------- history (ADR 0089, Andy 08:50-08:59): every change to a song; an earlier version opens LOCKED to look at
 // and hear; Use this version (or unlocking it) makes it the current one, Back to now goes back
 const WHO_WORD = { andy: 'You', app: 'App', learner: 'Learner' };
@@ -117,7 +126,7 @@ document.addEventListener('click', (e) => {
   if ($('#histpop') && !e.target.closest('#histpop')) $('#histpop').remove();
 });
 async function openSong(rel, keepView, force) {
-  if (!force && S.dirty && S.song && rel !== S.song && S.info && !isLocked()) return leaveAsk(rel);
+  if (!force && hasMoves() && rel !== S.song && S.info) return leaveAsk(rel);
   stop(); if (S.pv) pvStop();  // a library preview never keeps playing under the opened song
   S.version = null; $('#histpop') && $('#histpop').remove();  // ADR 0089: an earlier version is only ever shown until the song is opened again
   clearTimeout(S.tfT); S.tf = null; S.tfOrig = null; S.tfTrip = null; S.tfMeter = null; S.song = rel; S.keyOpen = false; S.keyShut = false; S.selRange = null; S.edit = {}; S.wmulti = []; S.dispPts = null; S.clip = 'ful'; S.dirty = false; S.undo = []; S.redo = []; renderFiles(); renderTray();
@@ -141,8 +150,8 @@ async function openSong(rel, keepView, force) {
     S.chords = null; if (S.warp) loadChords(rel);  // Andy 19:34 Dec 16: chords on each part
     Promise.allSettled(info.stems.map((st) => decode(st.rel).then((a) => { if (S.song === rel) { S.stemAudio[st.tag] = a; draw(); } }))).then(() => preloadNext(rel));
     api('/api/song?rel=' + encodeURIComponent(rel)).then((i2) => { if (S.song !== rel || S.info !== info) return;
-      for (const k of ['beats', 'downs', 'suggested', 'tempo_note', 'beats_error']) if (i2[k] !== undefined) info[k] = i2[k];
-      if (pvInfo[rel] && i2.beats) pvFromBeats(pvInfo[rel], i2); draw(); }).catch(() => {});
+      for (const k of ['beats', 'downs', 'suggested', 'tempo_note', 'beats_error', 'drum_hits', 'drum_hits_error']) if (i2[k] !== undefined) info[k] = i2[k];
+      if (pvInfo[rel] && i2.beats) pvFromBeats(pvInfo[rel], i2); autoMarkers(); draw(); }).catch(() => {});
   } catch (x) { $('#trhold').append(TR_B); $('#track').classList.remove('loading'); $('#track').innerHTML = `<div class="empty">Couldn't open this song: ${esc(x.message)}</div>`; }
   $('#title').textContent = (S.info && S.info.name) || 'Stem app';
 }
@@ -169,7 +178,7 @@ function interp(x, pts, xi, yi) {
 const secAt = (beat, pts = mapPts()) => interp(beat, pts, 0, 1);
 const beatAt = (sec, pts = mapPts()) => interp(sec, pts, 1, 0);
 function tempoNow() { let p = mapPts(); const g = p.findIndex((q) => q[0] >= 0); if (g > 0 && g < p.length - 1) p = p.slice(g);  // Andy 07:34 Dec 16: markers before the Groove never count
-  return 60 * (p[p.length - 1][0] - p[0][0]) / ((p[p.length - 1][1] - p[0][1]) || 1); }
+  return wpSongTempo(p); }  // Andy 05:56 Dec 18: a song that changes tempo reads its most-used tempo
 // The count runs straight on from Bar 1 (Restart removed Dec 17: warp + beat-snapped parts made it unneeded)
 function bpos(b) { const bl = barLen(); return ((b % bl) + bl) % bl; }
 function barIdx(b) { return Math.floor(b / barLen()); }
@@ -205,7 +214,7 @@ function buildTrack() {
       </span>
     ${i.beats_error ? `<span style="color:#ff9b9b">Beats: ${esc(i.beats_error)}</span>` : ''}</span>
     </div>
-    <div id="tbody"><div id="stemcol"></div><div id="wavewrap"><div id="secrow" aria-hidden="true"></div><div id="ruler" title="Click to set the play point"></div><div id="partsband" title="Lane: shows what the picked stem does. Full: song parts (click a part to pick it; right-click to rename, move or remove its start, or start a new part). Tonal: every chord (right-click to change it). Drums: the groove. Vocals: who sings."></div><div id="loopband" data-name="Loops" title="Loops. Each block is a loop on a part; the icons say which stems it is cut from (hover to add one). Right-click an empty spot to add a loop."></div><div id="fillband" data-name="Fills" title="Drum fills. Each block leads into the part it names. Right-click an empty spot to add a fill."></div><div id="clipm" title="Each clip's Start ▷ and End ◁, one row per stem. Click a flag to show and play that stem; drag to move (whole beats)."></div><canvas id="cv" tabindex="0" aria-label="Waveform. Double-click in the marker lane at the top adds a warp marker; drag an orange tab to warp; Delete removes it."></canvas></div></div>`;
+    <div id="tbody"><div id="stemcol"></div><div id="wavewrap"><div id="secrow" aria-hidden="true"></div><div id="ruler" title="Click to set the play point"></div><div id="partsband" title="Lane: shows what the picked stem does. Full: song parts (click a part to pick it; right-click to rename, move or remove its start, or start a new part). Tonal: every chord (right-click to change it). Drums: the groove. Vocals: who sings."></div><div id="loopband" data-name="Loops" title="Loops. Each block is a loop on a part; the icons say which stems it is cut from (hover to add one). Right-click an empty spot to add a loop."></div><div id="fillband" data-name="Fills" title="Drum fills. Each block leads into the part it names. Right-click an empty spot to add a fill."></div><canvas id="cv" tabindex="0" aria-label="Waveform. Double-click in the marker lane at the top adds a warp marker; drag an orange tab to warp; Delete removes it."></canvas></div></div>`;
   $('#trslot').append(TR_B); // the transport sits in the waveform header (Andy, 2026-12-11)
   { const mid = document.createElement('span'); mid.id = 'sbmid'; const kg = $('#keybtn') ? $('#keybtn').closest('.grp') : $('#tfbtn').closest('.grp');  // Andy 05:58 Dec 15: Confirm and the tools sit in the middle of the bar
     mid.append($('#nextbtn'), $('#trslot'), kg, $('#seltxt')); $('#songbar .sbside.right').before(mid); }
@@ -239,6 +248,8 @@ function buildTrack() {
     S.sel = 'part'; S.selPart = +el.dataset.pi; S.cursor = p.b;  /* Andy 08:17 Dec 15: while playing, a click only selects the part; playback carries on */ draw(); updateHdr(); });
   $('#partsband').addEventListener('pointerdown', (e) => (stemBarKind() ? sbDown(e) : onPartsDown(e))); $('#partsband').addEventListener('pointermove', (e) => (stemBarKind() ? sbHover(e) : onPartsHover(e))); $('#partsband').addEventListener('pointerleave', () => document.querySelectorAll('#partsband .pt>b.edgeL,#partsband .pt>b.edgeR').forEach((b) => { b.classList.remove('edgeL', 'edgeR'); b.style.cursor = ''; }));
   $('#ruler').addEventListener('contextmenu', (e) => { e.preventDefault(); if (!S.info) return;  // Andy 00:21 Dec 16: the grid lives here (was the Grid chip)
+    if (S.warp && onBar1(e)) {  // Andy 21:30 Dec 18: right-click the 1 = redraw the grid from it (a plain drag only moves the 1)
+      return showCtx([['Regrid from this 1', () => { if (isLocked()) return toast(VER_MSG, 3000, VER_TIP); S.edit.drop = dropTime(); S.edit.regrid = true; S.edit.rebuild = true; S.dirty = true; autoGrid(); }]], e); }
     showCtx([[`<span style="opacity:.6">Grid now: ${esc(gridLabel())} (follows zoom)</span>`, () => {}], null,
       [`${S.triplet ? ic('check', 12) + ' ' : ''}Triplet grid &nbsp;<span style="opacity:.6">⌘3</span>`, () => { S.triplet = !S.triplet; draw(); }],
       [`${S.snap !== false ? ic('check', 12) + ' ' : ''}Snap to grid &nbsp;<span style="opacity:.6">⌘4</span>`, () => { S.snap = S.snap === false; draw(); }]], e); });
@@ -254,11 +265,6 @@ function buildTrack() {
     ru.addEventListener('pointermove', mv); ru.addEventListener('pointerup', up);
   });
   for (const id of ['#loopband', '#fillband']) { const el = $(id); el.addEventListener('pointerdown', onBandDown); el.addEventListener('pointermove', onBandHover); el.addEventListener('contextmenu', onBandMenu); }
-  $('#clipm').addEventListener('dblclick', onClipDbl);
-  $('#clipm').addEventListener('contextmenu', onClipMenu);
-  $('#clipm').addEventListener('pointerdown', onClipPointer);
-  $('#clipm').addEventListener('pointermove', onClipHover);
-  $('#clipm').addEventListener('pointerleave', () => { clearTimeout(cmHoverT); if (S.cmPlus) { S.cmPlus = null; draw(); } });
   new ResizeObserver(() => draw()).observe($('#wavewrap'));
 }
 /* DESIGN.md §9: the column lines up with the waveform. The corner names the bands beside it (Bars, Parts, Loops, Fills);
@@ -266,7 +272,7 @@ function buildTrack() {
 // Andy 2026-12-15 03:49: each stem's header sits beside the waveform itself, between the warp marker ticks (top lane)
 // and the Loops bar, all the same height; its settings open from the button on the header
 const WARP_LANE = 18;  // Andy 06:42 Dec 15: thinner warp strip (was 24)
-function stemSummary(st, m, db) { const L = ((m.launch || {})[st.tag]) || ((S.settings.launch || {})[st.tag]) || ''; if (st.tag === 'ful') return [S.warp ? S.warp.length + ' warp markers' : 'no warp yet', L].filter(Boolean).join(' · ');
+function stemSummary(st, m) { const L = ((m.launch || {})[st.tag]) || ((S.settings.launch || {})[st.tag]) || ''; if (st.tag === 'ful') return [S.warp ? S.warp.length + ' warp markers' : 'no warp yet', L].filter(Boolean).join(' · ');
   if (st.tag === 'fill') return 'Starts ' + (st.start_beat != null ? fmtBeat(st.start_beat) : '–'); return [L].filter(Boolean).join(' · '); }  // Andy 07:43 Dec 16: no stem start
 function placeStemSet() { const p = document.querySelector('#stembox .sset.open'); if (!p) return; const b = p.closest('.stem').getBoundingClientRect(), h = p.offsetHeight;
   const w = p.offsetWidth; p.style.left = (b.left - w - 6 >= 8 ? b.left - w - 6 : Math.min(innerWidth - w - 8, b.right + 6)) + 'px'; p.style.top = Math.max(8, Math.min(innerHeight - h - 8, b.top)) + 'px'; }
@@ -279,15 +285,14 @@ function layoutStemCol() { const hd = $('#stemhd'), bx = $('#stembox'), cv = $('
   bx.style.height = Math.max(0, avail - WARP_LANE) + 'px'; [...bx.children].forEach((b) => { b.classList.remove('fold'); b.style.flex = ''; }); bx.classList.remove('folded'); placeStemSet(); }
 function renderStemCol() {
   const i = S.info, m = Object.assign({}, i.mark || {}, S.edit);
-  const rows = [{ tag: 'ful', rel: i.rel }].concat(i.stems);
+  const rows = [{ tag: 'ful', rel: i.rel }].concat(i.stems.filter((st) => st.tag !== 'fill'));  // Andy 08:03 Dec 18: fills are rack pads cut from the drums, not a stem row
   $('#stemcol').innerHTML = '<div id="stemhd"><div data-b="ruler">Bars</div><div data-b="secrow" title="Song parts: click a name to pick the part">Parts</div><div data-b="warplane" title="The warp marker ticks along the top of the waveform">Warp</div></div><div id="stembox">' + rows.map((st) => {
     const show = st.tag === 'ful' ? S.view === 'Full' || S.view === 'Lanes' : S.view !== 'Full';
-    const db = ((m.start_db || {})[st.tag] ?? (S.settings.startDb || {})[st.tag] ?? (st.tag === 'drm' ? -20 : -40));
     return `<div class="stem ${S.clip === st.tag ? 'on' : ''}" data-clip="${st.tag}" title="${({ ful: 'Full song', drm: 'Drums', ton: 'Tonal', vox: 'Vocals', fill: 'Fills' })[st.tag] || st.tag} · click: show and hear it · right-click: its settings" style="border-left-color:${TAGC[st.tag] || COLORS[st.tag]};opacity:${show ? 1 : .55}">
       <div class="h"><b style="color:${TXTC[st.tag] || TAGC[st.tag] || COLORS[st.tag]};display:inline-flex;align-items:center;gap:4px">${STEM_SVG[st.tag] ? `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="${TAGC[st.tag]}" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter" style="color:${TAGC[st.tag]}">${STEM_SVG[st.tag]}</svg>` : ''}${st.tag}</b>${S.clip === st.tag && S.mix === 'solo' && st.tag !== 'ful' ? '<span class="flag" title="Only this stem plays · click it again: the others back at half">solo</span>' : ''}${st.silent ? '<span class="flag" title="Moved to Stem App/Silent stems">silent</span>' : ''}
       ${(i.flags || []).some((f) => f.startsWith(st.tag + ' low')) ? '<span class="flag">' + ic('warn', 12) + ' low</span>' : ''}
       <div style="flex:1"></div><button class="sgear ${S.stemSet === st.tag ? 'on' : ''}" data-sset="${st.tag}" title="${st.tag} settings" aria-label="${st.tag} settings" aria-expanded="${S.stemSet === st.tag}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 4h8M13 4h1M2 8h2M7 8h7M2 12h6M11 12h3"/><circle cx="11.5" cy="4" r="1.5"/><circle cx="5.5" cy="8" r="1.5"/><circle cx="9.5" cy="12" r="1.5"/></svg></button></div>
-      <div class="ssum">${esc(stemSummary(st, m, db))}</div>
+      <div class="ssum">${esc(stemSummary(st, m))}</div>
       <div class="sset ${S.stemSet === st.tag ? 'open' : ''}" data-sfor="${st.tag}"><div class="ssh" style="color:${TXTC[st.tag] || TAGC[st.tag] || COLORS[st.tag]}">${st.tag} settings</div>
       ${launchSel(st.tag)}${st.tag === 'ful' ? songLaunchRows() : ''}
       ${st.tag === 'fill' ? `<div class="lr">Starts<span style="color:#ddd">${st.start_beat != null ? fmtBeat(st.start_beat) : '–'}</span></div>` : st.tag === 'ful' ? `<div class="lr">Warp<span style="color:#ddd">${S.warp ? S.warp.length + ' markers' : 'none yet'}</span></div>` : `
@@ -296,19 +301,9 @@ function renderStemCol() {
   }).join('') + '</div><div id="stemft"></div>'; S.colKey = null; layoutStemCol(); placeStemSet();  // Andy 2026-12-15 03:43: Loops and Fills bars sit under the waveform
   $('#stemcol').onchange = (e) => {
     const t = e.target;
-    if (t.dataset.db) { S.edit.start_db = Object.assign({}, (S.info.mark || {}).start_db || {}, S.edit.start_db || {}, { [t.dataset.db]: +t.value }); }
     if (t.dataset.pl === 'quant') S.edit.quant_all = t.value;
     if (t.dataset.pl === 'vel') S.edit.velocity = +t.value;
     if (t.dataset.launch) { S.edit.launch = Object.assign({}, (S.info.mark || {}).launch || {}, S.edit.launch || {}, { [t.dataset.launch]: t.value }); }
-    if (t.dataset.from && t.value.startsWith('part:')) { // Andy 18:39: this stem starts at a named part (e.g. vocals at Chorus 1)
-      const ps = partsNow(), labs = partLabels(ps), i = labs.indexOf(t.value.slice(5)), tag = t.dataset.from;
-      if (i >= 0) { S.edit.from = Object.assign({}, M().from || {}, { [tag]: t.value }); S.edit.starts = Object.assign({}, M().starts || {}, { [tag]: ps[i].b }); draw(); renderStemCol(); }
-    } else if (t.dataset.from) { // From places the Start marker again: drop any hand-moved Start for those stems
-      if ((M().from || {})[t.dataset.from]) { const f = Object.assign({}, M().from || {}); delete f[t.dataset.from]; S.edit.from = f; }
-      const tags = t.dataset.from === 'drm' || t.dataset.from === 'fill' ? ['drm'] : ['ton', 'vox'];
-      if (tags[0] === 'drm') S.edit.drums_from = t.value; else S.edit.vt_from = t.value;
-      const st = Object.assign({}, M().starts || {}); tags.forEach((k) => delete st[k]); S.edit.starts = st; draw(); renderStemCol();
-    }
     S.dirty = true; updateHdr();
   };
   $('#stemcol').oncontextmenu = (e) => { const row = e.target.closest('.stem'); if (!row || e.target.closest('.sset')) return; e.preventDefault(); S.stemSet = row.dataset.clip; renderStemCol(); };  // Andy 05:46 Dec 15: icon-only column, settings on right-click
@@ -370,8 +365,6 @@ function setRegion(id, b0, b1) { if (id[0] === 'f') return setFill(id.slice(1), 
 function regionAtY() { return null; } // loops/fills are HTML bands now (DESIGN.md §5)
 function launchOf(tag) { return (M().launch || {})[tag] || ((S.settings.launch || {})[tag]) || (tag === 'fill' ? 'Gate' : 'Trigger'); }
 function launchSel(tag) { return `<label class="lr">Launch<select class="sel" data-launch="${tag}">${LAUNCH.map((v) => `<option ${launchOf(tag) === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`; }
-function loopRange() { return S.info ? [clipStart(S.clip), clipEnd(S.clip)] : null; } // the loop is the selected stem's Start..End (Andy 2026-12-11)
-function loopOn() { const m = M(); return 'loop_on' in m ? !!m.loop_on : (S.settings.loopOn || 'On') === 'On'; } // on by default (Andy 2026-12-12)
 // the full song's row also holds the song-wide launch Quantize and Velocity (Andy 2026-12-11: out of the header)
 function songLaunchRows() {
   const m = M(), q = m.quant_all || S.settings.quant || 'Global', v = m.velocity ?? S.settings.velocity ?? 0;
@@ -439,29 +432,6 @@ function creepDrag(m, fn) {
 function stopCreep() { if (creep) { cancelAnimationFrame(creep.raf); creep = null; } }
 const xToBeat = (x, el = $('#cv')) => { const r = el.getBoundingClientRect(); return S.p0 + (x - r.left) / r.width * S.span; };
 const beatToX = (b, w) => (b - S.p0) / S.span * w;
-// Live's own clip markers: one Start and one End per clip (the full song and each stem share the warp map)
-function lastBeat() { return S.warp ? S.warp[S.warp.length - 1][0] : Math.floor(beatAt(S.full.dur)); }
-function clipStart(tag) { const o = (M().starts || {})[tag]; if (o != null) return o; if (tag === 'ful') return 0; const st = (S.info.stems || []).find((x) => x.tag === tag); return st && st.start_beat != null ? st.start_beat : 0; }
-function clipEnd(tag) { const e = M().ends || {}; return e[tag] ?? e.ful ?? lastBeat(); }
-// double-click the empty start bar: the selected clip starts there
-function onClipDbl(e) {
-  if (e.target.closest('.cm')) return;
-  const row = e.target.closest('.cmrow'); if (row) S.clip = row.dataset.row; // double-click a stem's row: that stem starts there
-  const b = snapGrid(xToBeat(e.clientX, $('#clipm'))); S.edit.starts = Object.assign({}, M().starts || {}, { [S.clip]: Math.min(b, clipEnd(S.clip) - 1) });
-  S.sel = 'start'; S.dirty = true; renderStemCol(); draw(); updateHdr();
-}
-// right-click the start bar (or a Start): tick which stems start there
-function onClipMenu(e) {
-  e.preventDefault(); const el = e.target.closest('.cm[data-id=start]');
-  const b = el ? clipStart(el.dataset.tags.split(',')[0]) : snapGrid(xToBeat(e.clientX, $('#clipm')));
-  const mnu = $('#ctx');
-  const render = () => {
-    mnu.innerHTML = `<div style="padding:4px 14px;color:#999;font-size:12px">Start here (${fmtBeat(b)}):</div>` + clipTags().map((t) => `<button data-t="${t}">${ic(clipStart(t) === b ? 'checked' : 'box', 12)} ${t}</button>`).join('');
-  };
-  render(); mnu.style.display = 'block'; mnu.style.left = Math.min(e.clientX, innerWidth - 240) + 'px'; mnu.style.top = (e.clientY + 4) + 'px';
-  mnu.onclick = (ev) => { const bt = ev.target.closest('button'); if (!bt) return; const t = bt.dataset.t, o = Object.assign({}, M().starts || {});
-    if (clipStart(t) === b) delete o[t]; else o[t] = b; S.edit.starts = o; S.dirty = true; renderStemCol(); draw(); render(); };
-}
 // Andy 21:31-21:33 Dec 16: a stem's icon puts it UP FRONT (full volume and height; the other stems at 50% volume, drawn as one
 // faint outline at half height). The same icon again = solo (only it plays); again = up front again. Full = everything loud.
 function mixClick(tag) { if (S.clip !== tag) { S.clip = tag; S.mix = 'front'; } else if (tag !== 'ful') S.mix = S.mix === 'solo' ? 'front' : 'solo';
@@ -470,57 +440,6 @@ const mixFront = () => S.mix !== 'solo' && S.clip && S.clip !== 'ful';
 function pickClip(tag) { // show and play this stem (as clicking it on the right)
   if (S.clip === tag) return; S.clip = tag;
   renderStemCol(); draw(); if (S.playing) play(null, secAt(S.playBeat));
-}
-// the play point line runs through the strips above the waveform (Andy 2026-12-11)
-function ppl(W) { return S.cursor != null && S.info ? `<div class="ppl" style="left:${Math.round(beatToX(S.cursor, W))}px"></div>` : ''; }
-// stopped: hovering a stem's row over the play point shows +▷ (set Start) and ◁+ (set End) there
-// Andy 2026-12-11: resting on a row for a moment shows skeleton ◁ ▷ flags at the nearest grid beat (End left of it, Start right of it)
-let cmHoverT = 0;
-function onClipHover(e) {
-  const cm = $('#clipm'), r = cm.getBoundingClientRect(), row = e.target.closest('.cmrow'), x = e.clientX - r.left;
-  const set = (v) => { const k = (o) => (o ? o.t + '|' + o.b : ''); if (k(v) !== k(S.cmPlus)) { S.cmPlus = v; draw(); } };
-  clearTimeout(cmHoverT);
-  if (!row || e.buttons !== 0 || (e.target.closest('.cm') && !e.target.closest('.cmplus'))) return set(null);
-  if (e.target.closest('.cmplus')) return; // over a skeleton flag: keep it still so it can be clicked
-  const t = row.dataset.row;
-  lastClipHover = { target: e.target, clientX: e.clientX, buttons: 0 };
-  if (!(e.metaKey || e.ctrlKey)) return set(null); // Andy 2026-12-12: the ◁▷ set-here flags show only while ⌘ is held
-  if (!S.playing && S.cursor != null && Math.abs(beatToX(S.cursor, r.width) - x) < 16) return set({ t, b: S.cursor });
-  const b = e.altKey ? xToBeat(e.clientX, cm) : snapGrid(xToBeat(e.clientX, cm)); // ⌥ = no snap, as in Live
-  set({ t, b });
-}
-let lastClipHover = null;
-addEventListener('keydown', (e) => { if ((e.key === 'Meta' || e.key === 'Control') && lastClipHover && document.querySelector('#clipm:hover')) onClipHover(Object.assign({}, lastClipHover, { metaKey: true, altKey: e.altKey })); });
-addEventListener('keyup', (e) => { if ((e.key === 'Meta' || e.key === 'Control') && S.cmPlus) { S.cmPlus = null; draw(); } });
-addEventListener('blur', () => { if (S.cmPlus) { S.cmPlus = null; draw(); } });
-function onClipPointer(e) {
-  const pl = e.target.closest('[data-plus]');
-  if (pl && e.button === 0) { e.preventDefault(); const t = pl.dataset.t, b = Math.round(+pl.dataset.b * 1000) / 1000;
-    // a Start past the End pushes the End one bar later; an End before the Start pulls the Start one bar earlier (Andy 2026-12-11: no error)
-    if (pl.dataset.plus === 'start') { if (b >= clipEnd(t)) S.edit.ends = Object.assign({}, M().ends || {}, { [t]: b + 4 }); S.edit.starts = Object.assign({}, M().starts || {}, { [t]: b }); }
-    else { if (b <= clipStart(t)) S.edit.starts = Object.assign({}, M().starts || {}, { [t]: b - 4 }); S.edit.ends = Object.assign({}, M().ends || {}, { [t]: b }); }
-    S.sel = pl.dataset.plus; S.cmPlus = null; S.dirty = true; pickClip(t); renderStemCol(); draw(); updateHdr(); return; }
-  { const row = e.target.closest('.cmrow'); // Andy 2026-12-12: Shift-drag in a stem's row moves its whole Start..End range
-    if (row && e.shiftKey && e.button === 0) { e.preventDefault(); const t = row.dataset.row, s0 = clipStart(t), e0 = clipEnd(t), b0 = xToBeat(e.clientX, $('#clipm')); pickClip(t); S.cmPlus = null;
-      const mv = (m) => { const d = snapGrid(xToBeat(m.clientX, $('#clipm')) - b0); S.edit.starts = Object.assign({}, M().starts || {}, { [t]: s0 + d }); S.edit.ends = Object.assign({}, M().ends || {}, { [t]: e0 + d }); S.dirty = true; draw(); updateHdr(); };
-      const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); $('#clipm').style.cursor = ''; renderStemCol(); };
-      $('#clipm').style.cursor = 'grabbing'; addEventListener('pointermove', mv); addEventListener('pointerup', up); return; } }
-  const el = e.target.closest('.cm');
-  if (!el) { const row = e.target.closest('.cmrow'); if (row && e.button === 0) pickClip(row.dataset.row); return; } // clicking anywhere in a stem's row picks it
-  if (e.metaKey || e.ctrlKey) { // back to the rule's own place
-    const k = el.dataset.id === 'start' ? 'starts' : 'ends', o = Object.assign({}, M()[k] || {}); (el.dataset.tags ? el.dataset.tags.split(',') : [S.clip]).forEach((t) => delete o[t]); S.edit[k] = o; S.dirty = true; renderStemCol(); draw(); return;
-  }
-  if (e.button !== 0) return;
-  const id = el.dataset.id, tag = el.dataset.tags || S.clip, tags = [tag]; S.sel = id; e.preventDefault();
-  pickClip(tag); // clicking a stem's flag shows and plays that stem
-  const mv = (m) => { creepDrag(m, mv);
-    const b = snapGrid(xToBeat(m.clientX, $('#clipm')));
-    if (id === 'start') { const o = Object.assign({}, M().starts || {}); tags.forEach((t) => { o[t] = Math.min(b, clipEnd(t) - 1); }); S.edit.starts = o; }
-    else S.edit.ends = Object.assign({}, M().ends || {}, { [tag]: Math.max(b, clipStart(tag) + 1) });
-    S.dirty = true; draw(); updateHdr();
-  };
-  const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); renderStemCol(); };
-  addEventListener('pointermove', mv); addEventListener('pointerup', up); draw(); updateHdr();
 }
 // Cmd-click (or Delete): remove a marker. The One stays: drag it, or double-click an Intro to make it The One.
 function removeMarker(id) {
@@ -596,8 +515,6 @@ function markerList() {
   return out;
 }
 function clipTags() { return ['ful'].concat((S.info.stems || []).filter((s) => s.tag !== 'fill' && !s.silent).map((s) => s.tag)); }
-function clipMarks() { return [{ id: 'start', label: `Start (${S.clip})`, at: clipStart(S.clip) }, { id: 'end', label: `End (${S.clip})`, at: clipEnd(S.clip) }];
-}
 function qFlags() { const q = S.q; if (!q || q.rel !== S.song || q.answered || !(q.topic === 'drop' || q.topic === 'section')) return [];
   const at = qMarkT(q); return q.opts.slice(0, 2).map((t, k) => ['ABC'[k], +t]).filter(([, t]) => Math.abs(t - at) > 0.05); }
 function onWavePointer(e) {
@@ -630,7 +547,7 @@ function onWavePointer(e) {
       S.ghost = null; S.madeAt = Date.now(); return dragWarp(e, S.warp.findIndex((m) => Math.abs(m[0] - nb) < 0.01));
     }
   }
-  // click: play point; click-drag: select a section (snaps to the grid), as in Live. Cmd+L loops it.
+  // click: play point; click-drag: select a section (snaps to the grid), as in Live; playback loops over it.
   if (e.button !== 0) return;
   // Andy 2026-12-11: the play point snaps to the grid in use; hold Cmd to place it freely
   const sn = (b) => (e.metaKey || e.ctrlKey ? b : snapGrid(b));
@@ -639,9 +556,7 @@ function onWavePointer(e) {
   const x0 = e.clientX, b0 = Math.round(xToBeat(e.clientX)); cv.setPointerCapture(e.pointerId);  // Andy 22:14 Dec 17: a selection snaps only to beats
   const mv = (m) => { if (Math.abs(m.clientX - x0) < 4) return; creepDrag(m, mv); const b1 = Math.round(xToBeat(m.clientX)); S.selRange = b1 === b0 ? null : [Math.min(b0, b1), Math.max(b0, b1)]; if (S.selRange) S.cursor = S.selRange[0]; wSweep(m); draw(); updateHdr(); };
   const up = (u) => { cv.removeEventListener('pointermove', mv); cv.removeEventListener('pointerup', up);
-    /* Andy 08:14 Dec 16: a click (no drag) in the bottom half of the waveform picks that part and puts the play-from line on its start, so Space plays it from the beginning */
-    if (!S.selRange && Math.abs(u.clientX - x0) < 4 && !rh && y > WARP_LANE + (r.height - WARP_LANE) / 2 && S.warp) { const b = xToBeat(u.clientX), ps = partsNow(); let i = -1; ps.forEach((p, k) => { if (p.b <= b + 0.001) i = k; });
-      if (i >= 0 && ps[i].name && !partGuess(ps[i])) { S.selRegion = null; return pickPartAt(b); } }
+    // Andy 05:51 Dec 18: every plain click on the waveform just sets the play point, top or bottom (double-click still picks a part)
     if (!S.selRange && Math.abs(u.clientX - x0) < 4 && rh && rh[1] === 2 && !nearWarp) { // a click on a region plays just it, cycling (item 17)
       S.sel = 'rg'; S.selRegion = rh[0].id; S.selRange = [rh[0].b0, rh[0].b1]; S.cursor = rh[0].b0; draw(); updateHdr(); return play(null, secAt(rh[0].b0)); }
     S.selRegion = null; if (S.playing && S.selRange) play(null, secAt(S.selRange[0])); }; // dragging a selection loops it right away
@@ -650,6 +565,7 @@ function onWavePointer(e) {
 /* Andy 03:16-03:22 Dec 17: the Groove is now "Bar 1", and its only handle is the outlined 1 on the bar numbers (no flag,
    no warp tab under it). Dragging the 1 is what dragging the flag was: it snaps to a hit, the grid rebuilds as it moves,
    Shift slides the audio under it instead. A click without a drag puts the play-from line on bar 1. */
+function onBar1(e) { const h = $('#ruler [data-b1]'); if (!h) return false; const r = h.getBoundingClientRect(); return e.clientX >= r.left - 4 && e.clientX <= r.right + 4 && e.clientY >= r.top - 2 && e.clientY <= r.bottom + 2; }  // the 1's outlined handle (the ruler redraws under the pointer, so e.target is not reliable)
 function dragBar1(e) {
   const el = $('#ruler'), r = $('#cv').getBoundingClientRect(), w = r.width, k = S.warp.findIndex((m) => m[0] === 0); if (k < 0) return;
   if (isLocked()) return toast(VER_MSG, 3000, VER_TIP);
@@ -658,7 +574,7 @@ function dragBar1(e) {
       S.sel = 'w' + k; e.preventDefault(); el.setPointerCapture(e.pointerId); const x0 = e.clientX; S.drag111 = null;
       // Andy 03:21: fine control. A hit within 6 px wins, else the grid at this zoom (finer when zoomed in); ⌥ = no snap
       const hitNear = (cx, free) => { if (free) return Math.round(secAt(xToBeat(cx)) * 1000) / 1000; const px = cx - r.left; let best = 6, t = null;
-        for (const h of (S.info.beats || []).concat(S.warp.filter((q, j) => j !== k).map((q) => q[1]))) { const d = Math.abs(beatToX(beatAt(h), w) - px); if (d < best) { best = d; t = h; } }
+        for (const h of hitList().concat(S.warp.filter((q, j) => j !== k).map((q) => q[1]))) { const d = Math.abs(beatToX(beatAt(h), w) - px); if (d < best) { best = d; t = h; } }
         if (t != null) return t;
         /* Andy 01:44 Dec 15: zoomed in past the finest grid (a grid step wider than 40 px), Groove moves freely, to the ms */
         if (S.snap === false || gridNow() * w / S.span > 40) return Math.round(secAt(xToBeat(cx)) * 1000) / 1000;
@@ -671,10 +587,9 @@ function dragBar1(e) {
       const shiftOf = (t) => { const d = beatAt(t); return Math.abs(d) < 0.5 ? 0 : Math.abs(d - Math.round(d)) < 0.05 ? Math.round(d) : d; };
       let lastD = 0;
       const mv = (m) => { if (Math.abs(m.clientX - x0) < 3 && !S.drag111) return; creepDrag(m, mv); keep.p0 += S.p0 - (keep.p0 - lastD); back();  // keeps a creepDrag scroll
-        const t = hitNear(m.clientX, m.altKey), d = shiftOf(t); S.drag111 = { t }; lastD = d;
-        if (d) { S.edit = { ...keep.edit }; renumberFrom(d, -1); S.p0 = keep.p0 - d; } draw(); };
+        const t = hitNear(m.clientX, m.altKey); S.drag111 = { t }; lastD = 0; draw(); };  // Andy 17:06 Dec 18: only the 1 moves while held; the grid is rebuilt once on release
       const up = () => { el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); const dg = S.drag111; S.drag111 = null; keep.p0 += S.p0 - (keep.p0 - lastD); back();
-        if (!dg || Math.abs(dg.t - S.warp[k][1]) < 0.0005) return draw(); const d = shiftOf(dg.t); move111(dg.t); S.p0 = keep.p0 - d; draw(); };
+        if (!dg || Math.abs(dg.t - S.warp[k][1]) < 0.0005) return draw(); const zt = zeroSnap(dg.t), d = shiftOf(zt); move111(zt); S.p0 = keep.p0 - d; draw(); };
       el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); draw(); return;
     }
   { // Shift-drag the Groove: its beat stays 0, the audio slides under it (Live's Shift-drag)
@@ -732,7 +647,7 @@ function wGroupRange(base, grp) { const G = new Set(grp); let lo = -1e9, hi = 1e
     j = i + 1; while (j < base.length && G.has(j)) j++; if (j < base.length) hi = Math.min(hi, base[j][0] - 0.05 - base[i][0]); }
   return [lo, hi]; }
 // Live: ⌘ while grabbing a grey hit marker also makes markers on the hits just before and after it, where they sit now
-function wPinNeighbours(t) { const hits = (S.info.beats || []).slice().sort((a, b) => a - b), i = hits.findIndex((h) => Math.abs(h - t) < 0.0005); if (i < 0) return;
+function wPinNeighbours(t) { const hits = hitList().slice().sort((a, b) => a - b), i = hits.findIndex((h) => Math.abs(h - t) < 0.0005); if (i < 0) return;
   const add = [hits[i - 1], hits[i + 1]].filter((h) => h != null).map((h) => [Math.round(beatAt(h) * 1000) / 1000, h]).filter(([b, h]) => !S.warp.some((m) => Math.abs(m[0] - b) < 0.01 || Math.abs(m[1] - h) < 0.002));
   if (add.length) { S.warp = S.warp.concat(add).sort((a, c) => a[0] - c[0]); S.edit.markers = true; S.dirty = true; } }
 // grid: adaptive to the zoom unless fixed; Cmd+1 narrower, Cmd+2 wider, Cmd+4 snap on/off
@@ -765,11 +680,19 @@ function soundSpan() { const A = S.full; if (!A || !A.mx) return null; if (A._sn
 function zoomSound() { const sp = soundSpan(); if (!sp) return; if (S._zs && S._zs[0] === S.p0 && S._zs[1] === S.span && S._zs[2]) { const [p0, span] = S._zs[2]; S._zs = null; return zoomTo(p0, span); }  /* a second tap goes back */
   const back = [S.p0, S.span]; S.zoomStack = (S.zoomStack || []).concat([[S.p0, S.span]]); const a = beatAt(sp[0]), z = beatAt(sp[1]), m = Math.max(1, (z - a) * 0.02); S.followPaused = false; zoomTo(a - m, z - a + 2 * m); S._zs = [S.p0, S.span, back]; }
 function zoomWhole() { S.zoomStack = (S.zoomStack || []).concat([[S.p0, S.span]]); zoomTo(-1e9, 1e9); }  /* zoomTo caps it at the sound */
+// Andy 17:23 Dec 18: the hit marks on the warp strip (and what a marker snaps to). Where the Drums stem plays they are its hits
+// (drum_hits, heard from the stem); where nothing plays on the drums, Beat This's beats as before.
+function hitList() { const I = S.info; if (!I) return []; if (I._hl && I._hl.b === I.beats && I._hl.d === I.drum_hits) return I._hl.l;
+  const bt = I.beats || [], dh = (I.drum_hits || []).slice().sort((a, b) => a - b); let l = bt;
+  if (dh.length >= 8 && bt.length > 2) { const w = 2 * (bt[Math.min(bt.length - 1, 8)] - bt[7]) / 1 || 1;  // two beats' reach: a beat with no drum hit this near is outside the drums
+    const near = (t) => { let lo = 0, hi = dh.length; while (lo < hi) { const m = (lo + hi) >> 1; if (dh[m] < t) lo = m + 1; else hi = m; } return (lo < dh.length && dh[lo] - t < w) || (lo > 0 && t - dh[lo - 1] < w); };
+    l = dh.concat(bt.filter((t) => !near(t))).sort((a, b) => a - b); }
+  I._hl = { b: I.beats, d: I.drum_hits, l }; return l; }
 // hover marker: over the warp marker strip (as in Live), the nearest transient within a few pixels shows a ghost marker
 function onWaveHover(e) {
   const cv = $('#cv'), r = cv.getBoundingClientRect(), y = e.clientY - r.top, x = e.clientX - r.left; let g = null;
   if (S.warp && e.buttons === 0 && y < WARP_LANE && !(S.warp.some((m) => Math.abs(beatToX(m[0], r.width) - x) < 7))) {
-    let best = 11; for (const t of S.info.beats || []) { const d = Math.abs(beatToX(beatAt(t), r.width) - x); if (d < best) { best = d; g = { t }; } }
+    let best = 11; for (const t of hitList()) { const d = Math.abs(beatToX(beatAt(t), r.width) - x); if (d < best) { best = d; g = { t }; } }
   }
   if (e.buttons === 0) { const k = S.warp && y < WARP_LANE ? S.warp.findIndex((m) => m[0] !== 0 && Math.abs(beatToX(m[0], r.width) - x) < 7) : -1, rh = regionAtY(x, r.width, y, r.height), hr = rh ? rh[0].id + ':' + rh[1] : null;
     if (k !== S.hoverWarp || hr !== S.hoverRg) { S.hoverWarp = k; S.hoverRg = hr; draw(); }
@@ -796,9 +719,10 @@ function onWaveMenu(e) {
     return showCtx(items, e);  // Andy 22:17 Dec 17: no notes on warp markers
   }
   // Andy 22:20 Dec 17: no waveform menu. A right-click is the ⌘R type box for the stem's bar under the mouse;
-  // inside a selection it names that whole stretch (select + ⌘R). Keys still do the rest: ⌘L ⌘I ⌘U = - 0, Delete
+  // inside a selection it names that whole stretch (select + ⌘R). Keys still do the rest: ⌘I ⌘U = - 0, Delete
   { const bar = barNow(); if (!bar || !S.warp) return; const at = xToBeat(e.clientX), sr = S.selRange && S.selRange[1] - S.selRange[0] > 0.01 ? S.selRange.slice() : null;
-    if (sr && at >= sr[0] && at <= sr[1]) barTypeBox(bar, sr[0], e, sr); else barTypeBox(bar, at, e);
+    if (sr && at >= sr[0] && at <= sr[1]) return showCtx([['Fill (F)', () => makeFill()], ['Name it… (⌘R)', () => { barTypeBox(bar, sr[0], e, sr); draw(); updateHdr(); }]], e);  // Andy 08:03 Dec 18: highlight + right-click > Fill
+    barTypeBox(bar, at, e);
     draw(); updateHdr(); }
 }
 addEventListener('pointerdown', (e) => { const m = $('#ctx'); if (m && m.style.display === 'block' && !e.target.closest('#ctx')) m.style.display = 'none'; });
@@ -826,6 +750,22 @@ function labelMarker(k) {
   S.edit.intro_time = S.warp[k][1]; S.edit.intro = 'downbeat';  // the Pickup is gone (Andy 05:22 Dec 15): a label is the Intro
   S.dirty = true; S.sel = 'w' + k; draw(); updateHdr();
 }
+// Andy 20:24 Dec 18: Bar 1 nudges by under 1 ms to the spot where Full, Drums, Tonal and Vocals are all closest to the
+// zero line (each wave scaled by its own loudness around the 1), so no clip starts with a click. Same as Scan's zero_snap.
+function zeroSnap(t) {
+  const bufs = [S.full, ...['drm', 'ton', 'vox'].map((k) => S.stemAudio && S.stemAudio[k])].filter((a) => a && a.ab).map((a) => a.ab);
+  const ws = [];
+  for (const ab of bufs) { const sr = ab.sampleRate, a = Math.max(0, Math.floor((t - 0.005) * sr)), n = Math.min(ab.length - a, Math.floor(0.01 * sr)); if (n < 8) continue;
+    const y = new Float32Array(n), cs = []; for (let c = 0; c < ab.numberOfChannels; c++) cs.push(ab.getChannelData(c));
+    let sq = 0; for (let i = 0; i < n; i++) { let v = 0; for (const d of cs) v += d[a + i]; v /= cs.length; y[i] = v; sq += v * v; }
+    const sc = Math.sqrt(sq / n); if (sc < 1e-5) continue; ws.push({ y, sr, t0: a / sr, sc }); }
+  if (!ws.length) return t;
+  let best = t, bc = Infinity;
+  for (let k = -96; k <= 96; k++) { const c0 = t + k / 96000; let cost = 0;
+    for (const w of ws) { const x = (c0 - w.t0) * w.sr, i = Math.floor(x), f = x - i; if (i < 0 || i + 1 >= w.y.length) continue; cost += Math.abs(w.y[i] * (1 - f) + w.y[i + 1] * f) / w.sc; }
+    cost += 1e-4 * Math.abs(k) / 96; if (cost < bc) { bc = cost; best = c0; } }
+  return Math.round(best * 1e5) / 1e5;
+}
 function move111(t) { // Groove to time t: that spot becomes a warp marker and the new One
   let i = S.warp.findIndex((q) => Math.abs(q[1] - t) < 0.002);
   if (i < 0 && Math.abs(beatAt(t)) < 0.5) { const k = S.warp.findIndex((q) => q[0] === 0), lo = k > 0 ? S.warp[k - 1][1] : 0, hi = k < S.warp.length - 1 ? S.warp[k + 1][1] : S.full.dur; // a small nudge: Groove itself moves
@@ -845,7 +785,6 @@ function renumberFrom(d, k) { S.wfSkip = true;  /* its own shift of parts/loops 
   if (!d || !S.warp) return; const r3 = (x) => Math.round((x - d) * 1000) / 1000;
   S.warp = S.warp.map((m, i) => [i === k ? 0 : r3(m[0]), m[1]]);
   const mm = M(), sh = (o) => Object.fromEntries(Object.entries(o || {}).map(([t, b]) => [t, b - d]));
-  if (mm.starts) { S.edit.starts = sh(mm.starts); delete S.edit.starts.ful; } /* Live moves the Start to the new One */ if (mm.ends) S.edit.ends = sh(mm.ends); if (mm.loop) S.edit.loop = [mm.loop[0] - d, mm.loop[1] - d];
   /* Andy 01:48 Dec 15: the part (and loop) that started on the Groove moves with it, unless another part start lies between */
   const lo = Math.min(0, d), hi = Math.max(0, d), between = (mm.parts || []).some((q) => Math.abs(q.b) > 0.01 && q.b >= lo - 0.01 && q.b <= hi + 0.01);  /* a part start between, or on the new spot */
   const onOne = (q) => Math.abs(q.b) < 0.01 && !between;
@@ -855,8 +794,7 @@ function renumberFrom(d, k) { S.wfSkip = true;  /* its own shift of parts/loops 
   for (const id of ['secA', 'secB']) if (Array.isArray(mm[id]) && mm[id].length === 2) S.edit[id] = [r3(mm[id][0]), r3(mm[id][1])];
   S.p0 -= d; if (S.cursor != null) S.cursor = Math.abs(S.cursor) < 0.01 ? 0 : r3(S.cursor);  /* Andy 01:49: a play-from line on the Groove moves with it */ if (S.lastPlayed != null) S.lastPlayed = r3(S.lastPlayed); if (S.selRange) S.selRange = [r3(S.selRange[0]), r3(S.selRange[1])];
 }
-// Live's arrow keys: a warp marker or Start/End moves by the grid; the loop brace nudges by the grid,
-// up/down shifts it by its own length, Cmd+left/right resizes it, Cmd+up/down doubles/halves it
+// Live's arrow keys: a warp marker moves by the grid
 function arrowKey(e) {
   const g = gridNow(), dir = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : -1, horiz = e.key === 'ArrowLeft' || e.key === 'ArrowRight';
   if (S.sel === 'part' && horiz && S.selPart != null) return nudgePart(S.selPart, dir * ((PART_NUDGE_SHIFT_BAR ? !e.shiftKey : e.shiftKey) ? 1 : barLen()));
@@ -867,20 +805,7 @@ function arrowKey(e) {
   if (S.sel.startsWith('w') && horiz) { const k = +S.sel.slice(1), w = S.warp; if (w[k][0] === 0) return false;
     const nb = w[k][0] + dir * g; if ((k > 0 && nb <= w[k - 1][0]) || (k < w.length - 1 && nb >= w[k + 1][0])) return true;
     S.warp = w.map((m, i) => (i === k ? [nb, m[1]] : m)); S.edit.markers = true; S.dirty = true; draw(); updateHdr(); return true; }
-  if ((S.sel === 'start' || S.sel === 'end') && horiz) { const key = S.sel === 'start' ? 'starts' : 'ends', o = Object.assign({}, M()[key] || {});
-    const both = e.altKey, d = dir * g; if (both) { const so = Object.assign({}, M().starts || {}), eo = Object.assign({}, M().ends || {}); so[S.clip] = clipStart(S.clip) + d; eo[S.clip] = clipEnd(S.clip) + d; S.edit.starts = so; S.edit.ends = eo; }
-    else { o[S.clip] = (S.sel === 'start' ? clipStart(S.clip) : clipEnd(S.clip)) + d; S.edit[key] = o; }
-    S.dirty = true; renderStemCol(); draw(); updateHdr(); return true; }
   return false;
-}
-function loopSelection() { // Cmd+L: loop the selection; again (same section, loop on) turns the loop off
-  S.undo.push(snapNow()); S.redo = []; // Andy 2026-12-12 06:17: ⌘Z undoes an accidental ⌘L
-  const on = loopOn(), sr = S.selRange && S.selRange[1] > S.selRange[0] ? S.selRange : null, t = S.clip;
-  if (sr) { // Andy 2026-12-11: a selection becomes the selected stem's Start..End, loop on
-    S.edit.starts = Object.assign({}, M().starts || {}, { [t]: sr[0] }); S.edit.ends = Object.assign({}, M().ends || {}, { [t]: sr[1] });
-    S.edit.loop_on = true; S.selRange = null; S.cursor = sr[0]; renderStemCol();
-  } else S.edit.loop_on = !on;
-  S.dirty = true; draw(); updateHdr(); toast((loopOn() ? `${S.clip} Start..End set to ${fmtBeat(loopRange()[0])} to ${fmtBeat(loopRange()[1])}, loop on in Live` : 'Clip loop off in Live') , 4000, '⌘Z undoes it');
 }
 async function onWaveDbl(e) {
   if (S.warp) { const r = $('#cv').getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
@@ -897,13 +822,43 @@ async function onWaveDbl(e) {
   if (S.ghost) return addWarpAt(beatAt(S.ghost.t));
   if (Date.now() - (S.madeAt || 0) < 600) return;  // the first click already made a marker on the hit under the mouse: don't add a second on the grid
   if (e.clientY - r.top >= WARP_LANE) return; // Live 12: markers are added in the marker lane only; the waveform body selects
-  addWarpAt(snapGrid(xToBeat(e.clientX)));
+  addWarpAt(xToBeat(e.clientX));  // Andy 17:17 Dec 18: anywhere on the strip, exactly where he double-clicked (a hit within a few px is the ghost above); it used to snap to the grid
 }
 // Insert Warp Marker (Cmd+I, as Live): at the playhead while playing, else at the play point; snaps to the nearest detected hit unless Alt
 function warpAtPlayhead(raw) {
   const b0 = S.playing && S.playBeat != null ? S.playBeat : S.cursor; if (b0 == null) return toast('Set the play line first', 3000, 'Click the waveform.');
-  let b = b0; if (!raw) { const t0 = secAt(b0); let best = 0.08, bt = null; for (const t of S.info.beats || []) { const d = Math.abs(t - t0); if (d < best) { best = d; bt = t; } } if (bt != null) b = beatAt(bt); }
+  let b = b0; if (!raw) { const t0 = secAt(b0); let best = 0.08, bt = null; for (const t of hitList()) { const d = Math.abs(t - t0); if (d < best) { best = d; bt = t; } } if (bt != null) b = beatAt(bt); }
   addWarpAt(b);
+}
+// Andy 18:27 Dec 18 "auto markers": where the drums drift off the warp grid (Brain Damage's last 12 bars ran 20-60 ms ahead
+// with no marker), the bar's 1 gets a warp marker on the drums, bar by bar from Bar 1. A bar counts as drifted when the
+// median of its beats' nearest drum hits (each within a quarter of a beat) is further off than the "Let the band drift up
+// to" setting (30 ms). His own markers stay; set songs are never touched. One undo step removes them all.
+function driftBars(pts, hits, tol) {  // pure: the markers to add, [[beat, sec], ...], walking the map as it grows
+  if (!pts || pts.length < 2 || !hits || hits.length < 8) return [];
+  const H = hits.slice().sort((a, c) => a - c), near = (t, w) => { let lo = 0, hi = H.length; while (lo < hi) { const m = (lo + hi) >> 1; if (H[m] < t) lo = m + 1; else hi = m; }
+    let best = null, d = w; for (const j of [lo - 1, lo]) if (j >= 0 && j < H.length && Math.abs(H[j] - t) <= d) { d = Math.abs(H[j] - t); best = H[j]; } return best; };
+  let P = pts.map((m) => m.slice()).sort((a, c) => a[0] - c[0]); const add = [], bl = barLen();
+  const sec = (b) => wpInterp(b, P, 0, 1), last = P[P.length - 1][0];
+  for (let B = 0; B + bl <= last + 1e-6; B += bl) {
+    if (P.some((m) => Math.abs(m[0] - B) < 0.05)) continue;
+    const offs = []; let one = null;
+    for (let j = 0; j < bl; j++) { const t = sec(B + j), w = 0.25 * (sec(B + j + 1) - t), h = near(t, w); if (h != null) { offs.push(h - t); if (j === 0) one = h - t; } }
+    if (offs.length < 2) continue;
+    offs.sort((a, c) => a - c); const med = offs[offs.length >> 1];
+    if (Math.abs(med) <= tol) continue;
+    const off = one != null && Math.abs(one - med) <= 0.015 ? one : med, m = [B, +(sec(B) + off).toFixed(4)];
+    add.push(m); P = P.concat([m]).sort((a, c) => a[0] - c[0]);
+  }
+  return add;
+}
+function autoMarkers() {
+  if (!S.warp || !S.info || !S.info.drum_hits || S.locked || S.version || (typeof isSet === 'function' && isSet())) return;
+  S.autoMk = S.autoMk || new Set(); if (S.autoMk.has(S.song)) return; S.autoMk.add(S.song);  // once per song per visit: undoing them keeps them away
+  const ps = (S.pre && S.pre.params && S.pre.params.settings) || {}, tol = (+(ps.driftMs ?? 30) || 30) / 1000;
+  const add = driftBars(S.warp, S.info.drum_hits, tol); if (!add.length) return;
+  partUndo(); S.autoUndoAt = S.undo.length; S.warp = S.warp.concat(add).sort((a, c) => a[0] - c[0]); S.edit.markers = true; draw(); updateHdr();  /* the app's own draft: no 'changes' count and no leave question until he moves something himself (Andy Dec 18) */
+  toast(`Added ${add.length} warp marker${add.length > 1 ? 's' : ''} where the drums drift`, 2600, '⌘Z takes them away.');
 }
 function addWarpAt(b) {
   const t = secAt(b);
@@ -936,16 +891,20 @@ function updateHdr() {
   const sel = S.sel.startsWith('w') && S.warp[+S.sel.slice(1)] ? (S.drag111 || S.warp[+S.sel.slice(1)][0] === 0 ? 'Bar 1' : 'Warp marker ' + fmtBeat(S.warp[+S.sel.slice(1)][0])) : '';  // a selected marker is already labelled on the waveform
   const has = S.selRange && S.sel === 'cursor';
   sb.textContent = has ? '' : sel;
-  $('#tempotxt').textContent = tempoNow().toFixed(2) + ' BPM' + (S.edit.half ? ' → ½ on save' : S.edit.half === false ? ' → ×1 on save' : '');
+  $('#tempotxt').textContent = wpBpmTxt(tempoNow()) + ' BPM' + (S.edit.half ? ' → ½ on save' : S.edit.half === false ? ' → ×1 on save' : '');
   { const t = $('#tfbtn'), f = $('#feelbox'), o = tfCur(), b0 = tfBase();  // Andy 05:11 Dec 17: tempo and feel are two Live-style boxes
-    if (t) { t.textContent = tfBpm(o).toFixed(2); t.classList.toggle('on', !!S.tf && o.mult !== b0.mult); }
-    if (f) { f.textContent = (FEELS[o.feel] || o.feel) + (o.live ? ' · Live' : ''); f.classList.toggle('on', !!S.tf && (o.feel !== b0.feel || !!o.live !== b0.live)); } }
+    if (t) { t.textContent = wpBpmTxt(tfBpm(o)); t.classList.toggle('on', !!S.tf && o.mult !== b0.mult);
+      if (!t.dataset.tip) t.dataset.tip = t.title;  // Andy 05:56 Dec 18: a song that changes tempo lists its tempos on hover
+      const p = mapPts(), main = p.length > 2 ? wpMainTempo(p) : null;
+      t.title = main ? `This song changes tempo. It plays at ${Math.round(main)}, the tempo most of it is played at:\n`
+        + wpSections(p).filter((x) => x.beats >= 16).map((x) => `Bars ${barNo(x.b0)} to ${barNo(x.b1 - 1e-6)}: ${x.bpm.toFixed(1)}`).join('\n') + '\n\n' + t.dataset.tip : t.dataset.tip; }
+    if (f) { f.textContent = (FEELS[o.feel] || o.feel); f.classList.toggle('on', !!S.tf && (o.feel !== b0.feel || !!o.live !== b0.live)); } }
   // one readout (Andy 2026-12-11): the selection's length in beats when there is one, else how much is in view
   const st = $('#spantxt');
   if (has) {
     const n = Math.round((S.selRange[1] - S.selRange[0]) * 100) / 100;
     st.textContent = barsBeats(n); st.style.color = '#9fd0e6';
-    st.title = `${fmtBeat(S.selRange[0])} to ${fmtBeat(S.selRange[1])}, ${(secAt(S.selRange[1]) - secAt(S.selRange[0])).toFixed(3)} s · = zooms to it, ⌘L loops it`;
+    st.title = `${fmtBeat(S.selRange[0])} to ${fmtBeat(S.selRange[1])}, ${(secAt(S.selRange[1]) - secAt(S.selRange[0])).toFixed(3)} s · = zooms to it`;
   } else if (pickedSpan()) { const q = pickedSpan();
     st.textContent = `${q.lab ? q.lab + ' · ' : ''}${barsBeats(q.z - q.a)}`; st.style.color = '#9fd0e6'; st.title = `${fmtBeat(q.a)} to ${fmtBeat(q.z)}`;
   } else {
@@ -1056,12 +1015,15 @@ function draw() {
   const lanes = S.view === 'Lanes' ? [['ful', S.full]].concat(S.info.stems.filter((s) => S.stemAudio[s.tag]).map((s) => [s.tag, S.stemAudio[s.tag]])) : null;
   const drawWave = (a, color, y0, h, alpha, half) => {
     g.globalAlpha = alpha; g.fillStyle = color; g.strokeStyle = color;
-    const detail = (secAt(S.p0 + S.span) - secAt(S.p0)) * a.sr / W < 24;
-    if (detail) { g.beginPath(); for (let x = 0; x < W; x++) { const t = secAt(S.p0 + x * bpp), i = Math.floor(t * a.sr); const v = i >= 0 && i < a.n ? a.data[0][i] : 0; const yy = y0 + h / 2 - v * h / 2; x ? g.lineTo(x, yy) : g.moveTo(x, yy); } g.stroke(); }
-    else for (let x = 0; x < W; x++) {
-      const t0 = secAt(S.p0 + x * bpp), t1 = secAt(S.p0 + (x + 1) * bpp); if (t1 <= 0 || t0 * a.sr >= a.n) continue;  /* Andy 06:47: nothing before the file's start or after its end (was a solid block) */ let i0 = Math.max(0, Math.floor(t0 * a.sr / a.B)), i1 = Math.min(a.mn.length, Math.ceil(t1 * a.sr / a.B));
-      if (i1 <= i0) { if (i0 >= a.mn.length) continue; i1 = i0 + 1; }
-      let lo = 1, hi = -1; for (let i = i0; i < i1; i++) { if (a.mn[i] < lo) lo = a.mn[i]; if (a.mx[i] > hi) hi = a.mx[i]; }
+    const spp = (secAt(S.p0 + S.span) - secAt(S.p0)) * a.sr / W;  // samples per pixel
+    if (spp < 3) { g.beginPath(); for (let x = 0; x < W; x++) { const t = secAt(S.p0 + x * bpp), i = Math.floor(t * a.sr); let v = 0; if (i >= 0 && i < a.n) for (const d of a.data) if (Math.abs(d[i]) > Math.abs(v)) v = d[i]; const yy = y0 + h / 2 - v * h / 2; x ? g.lineTo(x, yy) : g.moveTo(x, yy); } g.stroke(); }
+    else for (let x = 0; x < W; x++) {  // every column = the file's real lowest and highest sample in its time span: whole summary steps inside, real samples at the two ragged edges (no overreach)
+      const t0 = secAt(S.p0 + x * bpp), t1 = secAt(S.p0 + (x + 1) * bpp); if (t1 <= 0 || t0 * a.sr >= a.n) continue;  /* Andy 06:47: nothing before the file's start or after its end (was a solid block) */
+      const s0 = Math.max(0, Math.floor(t0 * a.sr)), s1 = Math.min(a.n, Math.max(s0 + 1, Math.ceil(t1 * a.sr))), b0 = Math.ceil(s0 / a.B), b1 = Math.floor(s1 / a.B);
+      let lo = 1, hi = -1;
+      const raw = (u, v) => { for (const d of a.data) for (let i = u; i < v; i++) { const y = d[i]; if (y < lo) lo = y; if (y > hi) hi = y; } };
+      if (b1 <= b0) raw(s0, s1); else { raw(s0, b0 * a.B); raw(b1 * a.B, s1); for (let i = b0; i < b1; i++) { if (a.mn[i] < lo) lo = a.mn[i]; if (a.mx[i] > hi) hi = a.mx[i]; } }
+      if (hi < lo) continue;
       if (half) { const pk = Math.max(Math.abs(lo), Math.abs(hi)); g.fillRect(x, y0 + h - pk * h, 1, Math.max(1, pk * h)); }  /* one-sided: peaks grow up from the bottom */
       else g.fillRect(x, y0 + h / 2 - hi * h / 2, 1, Math.max(1, (hi - lo) * h / 2));
     }
@@ -1087,8 +1049,6 @@ function draw() {
     const L = [layer('ful', S.full, S.clip === 'ful' ? COLORS.ful : '#5a5a5a')].concat(S.info.stems.filter((s) => S.stemAudio[s.tag] && !s.silent).map((s) => layer(s.tag, S.stemAudio[s.tag], COLORS[s.tag])));
     L.filter((l) => l[0] !== S.clip).forEach(([t, a, c]) => drawWave(a, '#8a8a8a', 0, H, .13)); // other stems: a faint grey shadow (fainter 2026-12-12 so the picked wave stands out) (Andy 2026-12-11)
     L.filter((l) => l[0] === S.clip).forEach(([t, a, c]) => drawWave(a, c, 0, H, 1)); }
-  // stem clip starts
-  // Andy 03:41 Dec 17: no stem Start ticks on the warp strip at all (a stem's start is a setting in its stem settings)
   // fill box
   const m = Object.assign({}, S.info.mark || {}, S.edit);
   /* Andy 20:54: loops and fills are a BAR along the bottom (like Live's loop brace), start to end with the name inside;
@@ -1099,7 +1059,7 @@ function draw() {
       g.font = `400 12px ${FONT}`; const tw = g.measureText('Fixed').width + 10; g.fillStyle = '#e0e0e0'; g.beginPath(); g.moveTo(x, 26); g.lineTo(x + tw, 26); g.lineTo(x + tw, 40); g.lineTo(x, 44); g.closePath(); g.fill(); g.fillStyle = '#111'; g.fillText('Fixed', x + 5, 38); } } }
   // the open question's guesses as lettered flags on the wave (Andy 22:43): A, B (and C after Neither)
   // (Andy 2026-12-17: the same guess look as every Scan guess, named, no yellow; click hears it, drag the marker there to take it)
-  { const nm = S.q && S.q.topic === 'section' ? 'Next part' : 'Bar 1'; for (const [, t] of qFlags()) { const x = Math.round(beatToX(beatAt(t), W)) + .5; if (x < -10 || x > W + 10) continue; guessLine(g, x, H, nm); } }
+  { const nm = S.q && S.q.topic === 'section' ? 'Next part' : 'Bar 1'; for (const [, t] of qFlags()) { const x = Math.round(beatToX(beatAt(t), W)) + .5; if (x < -10 || x > W + 10) continue; guessLine(g, x, H, nm === 'Bar 1' ? '' : nm); } }
     partLens(g, W, H);
   // warp markers (yellow dots on the centre line) + stretch shading
   if (S.warp) {
@@ -1117,7 +1077,7 @@ function draw() {
   { // warp strip + transient ticks (drawn over the top of the waves)
     g.fillStyle = 'rgba(60,60,60,.2)'; g.fillRect(0, 0, W, WARP_LANE);  /* Andy 06:14: see-through so the grid lines show */ g.fillStyle = '#2a2a2a'; g.fillRect(0, WARP_LANE, W, 1);  // Andy 06:12 Dec 15: like Live's warp strip (bar lines run through it, light hit ticks)
     { const bs = Math.max(gridNow(), S.span / W * 3); for (const b of gridSteps(S.p0, S.p0 + S.span, bs)) { const x = Math.round(beatToX(b, W)) + .5; g.strokeStyle = onOne(b) ? 'rgba(0,0,0,.35)' : 'rgba(0,0,0,.15)'; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, WARP_LANE); g.stroke(); } }
-    g.fillStyle = '#7a7a7a'; { const tri = rulerStep(W) < barLen();  /* Live: small down-triangles once zoomed in to beats, tiny ticks further out */ const flagX = (S.warp || []).filter((m, k) => markLabel(k)).map((m) => beatToX(m[0], W)); if (tri) for (const t of S.info.beats || []) { const x = beatToX(beatAt(t), W);  /* Andy 03:42 Dec 17: hit marks only when zoomed in to beats */ if (x < 0 || x > W || flagX.some((f) => Math.abs(f - x) < 4)) continue;  /* no hit tick under a flag (Andy 07:26 Dec 16) */ if (tri) { g.beginPath(); g.moveTo(x - 3, 13); g.lineTo(x + 3, 13); g.lineTo(x, 16.5); g.closePath(); g.fill(); }  /* Live 13: small grey down-triangle at the foot of the strip */ else g.fillRect(Math.round(x), 14, 2, 3); } }
+    g.fillStyle = '#7a7a7a'; { const tri = rulerStep(W) < barLen();  /* Live: small down-triangles once zoomed in to beats, tiny ticks further out */ const flagX = (S.warp || []).filter((m, k) => markLabel(k)).map((m) => beatToX(m[0], W)); if (tri) for (const t of hitList()) { const x = beatToX(beatAt(t), W);  /* Andy 03:42 Dec 17: hit marks only when zoomed in to beats */ if (x < 0 || x > W || flagX.some((f) => Math.abs(f - x) < 4)) continue;  /* no hit tick under a flag (Andy 07:26 Dec 16) */ if (tri) { g.beginPath(); g.moveTo(x - 3, 13); g.lineTo(x + 3, 13); g.lineTo(x, 16.5); g.closePath(); g.fill(); }  /* Live 13: small grey down-triangle at the foot of the strip */ else g.fillRect(Math.round(x), 14, 2, 3); } }
     /* Andy 08:06 Dec 16: parts have NO lines in the waveform (or warp strip / bar numbers), just their colour wash */
     // play point and playhead go under the tabs and never above a tab's top edge (Andy 2026-12-11)
     // Andy 2026-12-16 06:53 (Live's look): the play-from line is a thin solid white line through the waves only (not the warp strip);
@@ -1152,8 +1112,13 @@ function draw() {
   const ru = $('#ruler'); const lstep = rulerStep(W); let html = '';
   for (const b of gridSteps(S.p0, S.p0 + S.span, lstep)) {  // like Live: every number has a line from its top to the ruler's foot (Andy 06:54 Dec 16)
     if (beatToX(b, W) > W - 30) continue;  // no number cut off at the right edge
-    if (Math.abs(b) < 1e-6 && S.warp) { html += `<span class="bar1" data-b1="1" style="left:${beatToX(b, W)}px" title="Bar 1. Drag to where the song's 1 is (snaps to a hit, ⌥ = free, Shift slides the audio). Click = play from here."><i></i><b>${rulerLabel(b, lstep)}</b></span>`; continue; }  // Andy 03:16-03:22 Dec 17: the outlined 1 is Bar 1's handle
+    if (Math.abs(b) < 1e-6 && S.warp && S.drag111) continue;  // held: the 1 is drawn at the held spot below
+    if (Math.abs(b) < 1e-6 && S.warp) { const fl = S.flash1 && S.flash1.rel === S.song && Date.now() < S.flash1.until;  // Andy Dec 18: after dropping the 1, flash it and leave a dashed "1 was here" at the old spot
+      if (fl && S.flash1.oldT != null) { const gx = beatToX(beatAt(S.flash1.oldT), W); if (gx > -10 && gx < W - 60) html += `<span class="bar1 ghost" style="left:${gx}px" title="Bar 1 was here"><b>1</b></span>`; }
+      html += `<span class="bar1${fl ? ' flash' : ''}" data-b1="1" style="left:${beatToX(b, W)}px" title="Bar 1. Drag to where the song's 1 is (snaps to a hit, ⌥ = free, Shift slides the audio). Click = play from here. Right-click = regrid from this 1."><i></i><b>${rulerLabel(b, lstep)}</b></span>`; continue; }  // Andy 03:16-03:22 Dec 17: the outlined 1 is Bar 1's handle
     html += `<span style="position:absolute;top:1px;left:${beatToX(b, W)}px;padding-left:3px;font-size:11px;line-height:13px;color:#fff;white-space:nowrap"><i style="position:absolute;left:0;top:1px;bottom:-3px;border-left:1px solid #d6d6d6"></i>${rulerLabel(b, lstep)}</span>`; }
+  if (S.drag111 && S.warp) html += `<span class="bar1" data-b1="1" style="left:${beatToX(beatAt(S.drag111.t), W)}px"><i></i><b>1</b></span>`;  // Andy 17:06 Dec 18: the held 1
+  if (S.q && S.q.topic === 'drop') for (const [, t] of qFlags()) { const bx = beatToX(beatAt(t), W); if (bx < -10 || bx > W - 30) continue; html += `<span class="bar1 guess" style="left:${Math.round(bx)}px" title="Scan's Bar 1 guess"><b>1</b></span>`; }  // Andy 16:52 Dec 18: the guess looks like Bar 1, outline only
   { const pb = $('#partsband'), cvh = $('#cv'); if (pb && cvh) { const sr = $('#secrow'), t0 = sr ? sr.offsetTop : cvh.offsetTop + WARP_LANE, lift = cvh.offsetTop + WARP_LANE - t0;  /* Andy 16:39 Dec 15: part names = a full-width bar above the bar numbers; the part spans reach down over the waveform */
     pb.style.top = t0 + 'px'; pb.style.height = Math.max(0, cvh.offsetHeight - WARP_LANE + lift) + 'px'; pb.style.setProperty('--lift', lift + 'px'); } }
   if (S.playing && S.playBeat != null) { const x = Math.round(beatToX(S.playBeat, W)); g.fillStyle = '#ffffff'; g.fillRect(x - 1, 0, 2, H); }  // real-time playhead: full height, in front (Andy 06:53 Dec 16)
@@ -1173,11 +1138,6 @@ function draw() {
     fb.classList.toggle('onbar', onBar); fb.style.top = t0 + 'px'; fb.style.height = Math.max(0, cvh.offsetTop + cvh.offsetHeight - t0) + 'px';  /* Andy 07:41: his fills sit just above the part-name row; Andy 08:02: the app's guessed fills are small labels under the warp strip */ } }  // Andy 05:38 Dec 15: fills = small labels along the bottom of the wave
   layoutStemCol();
   ru.innerHTML = html;  // part borders on top of the bar numbers (Andy 07:47 Dec 16)  // Andy 00:21 Dec 16: no Grid chip; right-click the bar numbers for the grid (rulerMenu)
-  const flag = (t, end) => { const c = TAGC[t] || '#d9d9d9'; return `<svg width="13" height="16" viewBox="0 0 10 12"><path d="${end ? 'M9.25 .75v10.5L.75 6z' : 'M.75 .75v10.5L9.25 6z'}" fill="${t === S.clip ? c : 'none'}" stroke="${t === S.clip ? '#000' : c}" stroke-width="1.5"/></svg>`; };
-  const plus = (o) => { const t = o.t, c = TAGC[t] || '#ddd', x = Math.round(beatToX(o.b, W)), at = fmtBeat(o.b);
-    return `<div class="cmplus" style="left:${x}px;color:${c}"><b data-plus="end" data-t="${t}" data-b="${o.b}" title="Set ${t}'s End at ${at}"><svg width="13" height="16" viewBox="0 0 10 12"><path d="M9.25 .75v10.5L.75 6z" fill="none" stroke="${c}" stroke-width="1.5"/></svg></b><b data-plus="start" data-t="${t}" data-b="${o.b}" title="Set ${t}'s Start at ${at}"><svg width="13" height="16" viewBox="0 0 10 12"><path d="M.75 .75v10.5L9.25 6z" fill="none" stroke="${c}" stroke-width="1.5"/></svg></b></div>`; };
-  const stemRows = clipTags().map((t) => `<div class="cmrow ${t === S.clip ? 'on' : ''}" data-row="${t}" style="background-color:${(TAGC[t] || '#888') + (t === S.clip ? '42' : '2a')}" title="${t}: click to show and play this stem"><div class="cmspan" style="left:${Math.round(beatToX(clipStart(t), W))}px;width:${Math.max(0, Math.round(beatToX(clipEnd(t), W)) - Math.round(beatToX(clipStart(t), W)))}px"></div><div class="cm ${t === S.clip && S.sel === 'start' ? 'picked' : ''}" data-id="start" data-tags="${t}" title="Start of ${t} · click to show and play ${t} · drag to move · Cmd-click resets" style="left:${Math.round(beatToX(clipStart(t), W))}px">${flag(t, false)}</div><div class="cm end ${t === S.clip && S.sel === 'end' ? 'picked' : ''}" data-id="end" data-tags="${t}" title="End of ${t} · click to show and play ${t} · drag to move · Cmd-click resets" style="left:${Math.round(beatToX(clipEnd(t), W))}px">${flag(t, true)}</div>${S.cmPlus && S.cmPlus.t === t ? plus(S.cmPlus) : ''}</div>`).join('');
-  $('#clipm').innerHTML = ppl(W) + stemRows;
   updateHdr();
 }
 

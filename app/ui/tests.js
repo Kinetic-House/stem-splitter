@@ -32,7 +32,11 @@ function testFolder(run) { const dirs = run.rels.map((r) => r.split('/').slice(0
 // Andy 17:37 Dec 16: "make the button start the tests and go down the list": the panel's list keeps one fixed order
 // (set songs stay in place with a ✓) and Learn walks it top to bottom; a song skipped "for now" comes after the rest
 function testNextRel(cur) { const run = testsShownRun(); if (!run) return null; const T = (S.train && S.train.songs) || {};
-  const left = run.rels.filter((r) => r !== cur && inTestRun(r)), sk = (r) => (T[r] || {}).skipped_at || 0;
+  // warp first (Andy 16:33 Dec 18): a song whose Bar 1 he checked is done for now, and a set song (padlock) has his
+  // Beats and Bar 1 already, so Check doesn't reopen it for Drums (Jimmy Lewis, 16:44 Dec 18)
+  const wf = typeof WARP_FIRST !== 'undefined' && WARP_FIRST, locked = (r) => !!((S.lib || []).find((d) => d.rel === r) || {}).locked;
+  const b1 = (r) => wf && (!!((T[r] || {}).done || [])[7] || locked(r));
+  const left = run.rels.filter((r) => r !== cur && inTestRun(r) && !b1(r)), sk = (r) => (T[r] || {}).skipped_at || 0;
   return left.find((r) => !sk(r)) || left.sort((a, b) => sk(a) - sk(b))[0] || null; }
 function testPct([r, o]) { return o ? Math.round(100 * r / o) : null; }
 function testScoreHtml(run, big) {
@@ -49,21 +53,69 @@ function testsHtml() {
   testsLoad();
   const T = S.tests; if (!T) return '<div class="rpbody"><div class="hnote">Loading the tests…</div></div>';
   const run = testsShownRun(), cur = testRun(), learn = S.tab === 'learn';
-  const name = `<button class="tname" data-sh="scores" title="Scan: this test's scores and your tests (switch, rename or make the next one)">${esc(run ? run.name : 'Tests')} ${ic('down', 12)}</button>`;
+  const name = `<button class="tname" data-sh="scores" title="${run ? esc((run.for || 'A scored Check') + ' Scores Scan.') : 'Scan: this test'}">Check: ${esc(run ? run.name : 'test')} ${ic('down', 12)}</button>`;  // Andy 18:42 Dec 18: one word, Check; a test is a scored Check
   const left = cur ? cur.rels.length - cur.done.length : 0;
-  const what = run && run.for ? `<div class="tfor">${esc(run.for)}</div>` : '';  // Andy 04:30 Dec 18: what the test is for
-  if (!run) return `<div class="rpbody tnew">${name}<div class="hnote">No tests yet. Check makes the first one: ${T.size} songs with stems, spread across your folders.</div>${checkBtnHtml(0)}</div>`;
+  const what = '';  // the "Scores Scan" note is the name's hover (below); the Lab tab is short on room  // Andy 18:42 Dec 18: says it is a scored Check
+  if (!run) return `${mineHtml()}<div class="rpbody tnew">${name}<div class="hnote">No test yet. Check makes the first one: ${T.size} songs with stems, spread across your folders.</div>${checkBtnHtml(0)}</div>`;
   const n = run.rels.length, d = run.done.length, bar = `<div class="tbar" aria-hidden="true"><i style="width:${n ? Math.round(100 * d / n) : 0}%"></i></div>`;
-  if (learn) return `<div class="rpbody tnew tsmall">${name}${what}<div class="tline"><span>${d} of ${n} songs done</span></div>${bar}${checkBtnHtml(left)}</div>`;  // while checking the song's steps take the room
+  if (learn) return `<div class="rpbody tnew tsmall">${name}${what}<div class="tline"><span>${d} of ${n} songs checked</span></div>${bar}${checkBtnHtml(left)}</div>`;  // while checking the song's steps take the room
+  if (S.stepOpen && STEP_INFO[S.stepOpen]) return stepHtml(S.stepOpen, run);  // Andy 20:00 Dec 18: a bar opens its details in this same panel, back arrow on top
   const rows = SCAN_ROWS.map(([k, l]) => { const v = run.score[k] || [0, 0], p = testPct(v), c = pctCls(p);
-    return `<div class="tsrow" title="${v[1] ? `Scan was right on ${v[0]} of ${v[1]} songs you set` : 'Nothing set yet'}"><span>${l}</span><span class="tsb"><i class="${c}" style="width:${p || 0}%"></i></span><b class="${c}">${p == null ? '–' : p + '%'}</b></div>`; }).join('');
-  return `<div class="rpbody tnew">${name}${what}<div class="tbig"><b>${d}</b><span class="of">of ${n}</span><span class="lb">songs done</span></div>${bar}
-    <div class="tlab">Scan right so far</div>${rows}${checkBtnHtml(run === cur ? left : 0)}</div>`;
+    return `<button class="tsrow" data-step="${k}" title="${v[1] ? `Scan was right on ${v[0]} of ${v[1]} songs you set. ` : 'Nothing set yet. '}Click to see how Scan finds ${l}"><span>${l}</span><span class="tsb"><i class="${c}" style="width:${p || 0}%"></i></span><b class="${c}">${p == null ? '–' : p + '%'}</b></button>`; }).join('');
+  return `${mineHtml()}<div class="rpbody tnew">${name}${what}<div class="tbig"><b>${d}</b><span class="of">of ${n}</span><span class="lb">songs checked</span></div>${bar}
+    <div class="tlab tlabrow"><span>Scan right so far</span><button class="tscores" data-sh="scores" title="How often Scan was right, your tests, and fixes for old songs">Scores and past tests ${ic('right', 12)}</button></div>${rows}${checkBtnHtml(run === cur ? left : 0)}</div>`;
 }
 // ---------- the Scan page (Andy 02:41-03:05 Dec 18: "unify what Scan learned and all tests"): opens over the waveform
 // like Scores did. Left: each score, this test next to all songs (with its trend). Right: the tests (click one to show
 // it, or make the next) and what Scan learned. No Learn now (thread "Merge the app's steps into fewer": every set song teaches).
+// Andy 20:00 Dec 18: click a score bar = what Scan has learned for that step and how its logic works (the order it decides
+// in, what it needs first). Plain words, from engine.place_one / intro / parts / drum code; the learned lines are the real lessons.
+const STEP_INFO = {
+  one: { name: 'Bar 1', after: 'the beat grid', needs: 'the beat grid and the Drums and Tonal stems', marks: ['one'],
+    steps: [['Find the groove', 'Three finders vote (drums getting busy, a steady groove, the singer); two within half a beat win. A quiet verse 1 with a steady groove moves it there.', 1],
+      ['Count back to the first music', 'Bar 1 goes on the first bar line where the Drums or Tonal stem plays, counting back from the groove in whole bars. A voice alone or crowd noise does not count.'],
+      ['Check the bar has music', 'If neither plays in that bar, it moves to where the Drums or Tonal start.'],
+      ['Snap to a hit', 'The marker moves onto the nearest drum hit, else a musical Tonal hit, else it stays.'],
+      ['Nudge to the zero line', 'Last, Bar 1 moves by less than a thousandth of a second to where the Full song, Drums, Tonal and Vocals are all closest to silent between waves, so no clip starts with a click. You get the same nudge when you drag the 1.']] },
+  intro: { name: 'Intro', after: 'Bar 1', needs: 'Bar 1 and the beat grid', marks: ['intro'],
+    steps: [['Everything before Bar 1', 'The Intro is the part before Bar 1, so it follows whatever Bar 1 says.'],
+      ['At least 2 bars', 'One bar before Bar 1 is a fill or a pickup, not an Intro.'], ['How loud counts as music', 'The loudness an instrument needs to count as having come in is learned from the songs you set.', 1]] },
+  parts: { name: 'Parts', after: 'Bar 1', needs: 'Bar 1 and the beat grid', marks: ['next', 'names'],
+    steps: [['Cut into bars', 'Bars are counted from Bar 1.'], ['Where each part starts', 'Twelve clues per bar (changes in the drums, bass, chords, voice and loudness, and the 4 or 8 bar phrase) score every bar for starting a part, one part after another from Bar 1.', 1],
+      ['Name each part', 'Verse, Pre, Chorus, Post, Bridge, Instrumental, Break or Outro, from how much the voice sings, the energy, the drum pattern and which parts sound alike. Outro is only a new ending.', 1]] },
+  drums: { name: 'Drums', after: 'Parts', needs: 'the parts and the Drums stem', marks: ['fills'],
+    steps: [['Read each part’s drums', 'Its kick, snare and hat pattern is compared with example grooves: written patterns, the Groove MIDI Dataset, and drum parts you set yourself.'],
+      ['Name the closest groove', 'Rock, Motown, Funk, Four on the floor and so on. The closest name is Scan’s guess.'],
+      ['Find fills', 'A fill is where the drums get busier for a bar or two before a part. How much busier, and how short or long, is learned.', 1]] }
+};
+
+function stepLearned(info) { const L = S.tuning && S.tuning.learner; if (!L) return '<div class="trsub">Loading…</div>';
+  const res = [], seen = new Set(); for (const ls of L.lessons || []) for (const r of ls.results || []) if (info.marks.includes(r.marker) && !seen.has(r.id)) { seen.add(r.id); res.push([ls, r]); }
+  if (!res.length) return `<div class="trsub">Nothing learned for ${info.name} yet. Scan uses its starting numbers.</div>`;
+  return res.slice(0, 4).map(([ls, r]) => { const v = VERDICT[r.verdict] || VERDICT.neutral;
+    return `<div class="trsub"><b style="color:${v[1]}">${v[0]}</b> · ${esc(r.label)}${r.said ? ': ' + esc(r.said) : ''} <span class="mut">${esc((ls.at || '').slice(5, 10))}${ls.undone ? ' · undone' : ''}</span></div>`; }).join(''); }
+function stepHtml(k, run) {
+  const info = STEP_INFO[k]; if (!S.tuning && typeof loadTuning === 'function' && !S.teachLoad) { S.teachLoad = 1; loadTuning().then(() => { shellRender(true); }); }
+  const v = (run && run.score[k]) || [0, 0], p = testPct(v), c = pctCls(p);
+  const steps = info.steps.map(([t, d, l], i) => `<div class="stp"><span class="stn">${i + 1}</span><div><div class="stt">${t}${l ? '<span class="stl" title="Learns from the songs you set">learns</span>' : ''}</div><div class="std">${d}</div></div></div>`).join('');
+  return `<div class="rpbody tnew tstep"><button class="tback" data-step="" title="Back to the scores">${ic('left', 12)}<span>Back</span></button>
+    <div class="tstitle"><b>${info.name}</b><span class="tsv ${c}">${p == null ? '–' : p + '%'}</span><span class="mut">${v[1] ? `${v[0]} of ${v[1]} right in ${esc(run.name)}` : 'nothing set yet'}</span></div>
+    <div class="stdep">Needs ${info.needs}.</div>
+    <div class="tlab">What Scan has learned</div>${stepLearned(info)}
+    <div class="tlab">How Scan decides, in order</div>${steps}</div>`; }
 const BOARD_NAME = { one: 'Bar 1', next: 'Next part', intro: 'Intro', tempo: 'Tempo', parts: 'Parts', fills: 'Fills' };
+// Andy 19:09-19:10 Dec 18: Scan learns from what he checked, only when he presses Teach Scan. A full Check teaches every
+// step; a Beats + Bar 1 test check teaches Beats and Bar 1. A song set elsewhere (padlock) teaches nothing.
+function teachHtml() {
+  const L = S.tuning && S.tuning.learner; if (!L) { if (!S.tuning && typeof loadTuning === 'function' && !S.teachLoad) { S.teachLoad = 1; loadTuning().then(() => procRender(true)); } return rcap('Teach Scan') + '<div class="trsub">Loading…</div>'; }
+  const run = L.run || {}, r = L.ready || {}, n = (r.beats || 0) + (r.bar1 || 0) + (r.parts || 0), last = (L.lessons || [])[0];
+  if (run.running && !S.teachPoll) S.teachPoll = setTimeout(() => { S.teachPoll = null; loadTuning().then(() => procRender(true)); }, 5000);
+  const what = `Checked songs to learn from: Beats ${r.beats || 0} · Bar 1 ${r.bar1 || 0} · Parts ${r.parts || 0}`;
+  return rcap('Teach Scan') + `<div class="trsub">${run.running ? esc(run.step || 'Scan is learning…') : what}</div>`
+    + (run.error ? `<div class="trsub" style="color:var(--needs)">Last time it stopped: ${esc(run.error)}</div>` : '')
+    + (last ? `<div class="trsub">Last taught ${esc((last.at || '').slice(5, 16))}: ${last.undone ? 'undone' : last.changed ? `changed ${last.changed} song${last.changed === 1 ? '' : 's'}` : 'nothing helped yet'}</div>` : '')
+    + `<button class="tlink spnext" data-teach ${run.running || !n ? 'disabled' : ''} title="Scan tries new numbers on the steps you checked, keeps only what gets more of your answers right, then redoes the songs you haven't set">Teach Scan</button>`;
+}
 function scanPageHtml() {
   const run = testsShownRun(), T = S.tests || { runs: [] };
   const pc = (v) => (v && v[1] ? Math.round(100 * v[0] / v[1]) : null);
@@ -71,7 +123,7 @@ function scanPageHtml() {
   // Andy 04:29 Dec 18 "hide the data in the test results we don't use any more": the Dec 18 plan scores the AI tools on
   // the test's own set songs, so the All songs column (older answers, some set under old rules), its trend, Next part,
   // Tempo, Fills, Check now, the lanes and what Scan learned in the app are hidden. Fix songs stays.
-  let left = `<div class="sph"><b>${esc(run ? run.name : 'Scan')}</b><span class="mut">how often Scan matched the songs you set</span><button class="tlink" data-lhist="0" title="Back to the waveform (Esc)">Close</button></div>`
+  let left = `<div class="sph"><b>Scores</b><span class="mut">how often Scan matched the songs you set${run ? ' · ' + esc(run.name) : ''}</span><button class="tlink" data-lhist="0" title="Back to the waveform (Esc)">Close</button></div>`
     + (run && run.for ? `<div class="spfor">${esc(run.for)}</div>` : '') + `<div class="spg">`;
   for (const k of ['one', 'intro', 'parts', 'drums']) { const tv = run && run.score[k];
     left += `<span class="spn">${BOARD_NAME[k] || 'Drums'}</span><span class="spv">${tv && tv[1] ? cell(tv, true) : '<span class="mu">–</span><small>nothing set yet</small>'}</span>`; }
@@ -82,6 +134,7 @@ function scanPageHtml() {
   const busy = S.testsMaking ? 'disabled' : '', unfinished = !!testRun();
   let right = rcap('Tests') + (runs || '<div class="trsub">No tests yet.</div>') + `<button class="tlink spnext" data-tnext ${busy} title="${T.size || 50} new songs with stems, spread across your folders (a mix of tempos, feels and openings)${unfinished ? '. The open test stays in the list' : ''}">+ Make the next test</button>`;
   const tc = toolCounts(), pl = (k) => `${k} song${k === 1 ? '' : 's'}`;
+  right += teachHtml();
   right += rcap('Fix songs') + `<div class="fixtools">`
     + `<button class="tlink" data-fix="update" ${tc.run || !tc.old ? 'disabled' : ''} title="Songs scanned by an older Scan get today's Bar 1, parts and warp (old warps are kept; set songs never change)">Update ${pl(tc.old)} to today's Bar 1</button>`
     + `<button class="tlink" data-fix="keys" ${tc.run || !tc.fin ? 'disabled' : ''} title="Read the keys again (names change only at Export)">Check keys (${pl(tc.fin)})</button>`
@@ -102,11 +155,21 @@ document.addEventListener('keydown', (e) => { const i = e.target.closest && e.ta
   if (e.key === 'Enter') { e.preventDefault(); testRenameSave(i); } else if (e.key === 'Escape') { e.preventDefault(); S.tRenaming = null; procRender(true); } }, true);
 document.addEventListener('focusout', (e) => { const i = e.target.closest && e.target.closest('.tren'); if (i && S.tRenaming === +i.dataset.tren) testRenameSave(i); });
 document.addEventListener('click', async (e) => {
+  if (e.target.closest('[data-teach]')) { try { const x = await api('/api/learner/start', {}); status(x.started ? 'Scan is learning from your checked songs…' : `Not started: ${x.why}`, 5000); } catch (y) { status(y.message, 4000); } setTimeout(() => loadTuning().then(() => procRender(true)), 1200); return; }
+  const st = e.target.closest('[data-step]'); if (st) { S.stepOpen = st.dataset.step || null; shellRender(true); if (typeof rpFit === 'function') rpFit(); return; }
   const tp = e.target.closest('[data-tpick]'); if (tp && tp.classList.contains('on')) return testRenameStart(+tp.dataset.tpick);  // click the shown test again to rename it (Andy 04:28 Dec 18)
   if (tp) { S.testPick = +tp.dataset.tpick; S.testTodoKey = null; listChanged(); renderTray(); shellRender(true); testsOpenRun(); return procRender(true); }
   const nx = e.target.closest('[data-tnext]'); if (!nx || nx.disabled) return; S.testsMaking = true; procRender(true);
   try { S.tests = await api('/api/tests/next', {}); S.testsAt = Date.now(); S.testPick = null; const r = testRun(); status(r ? `${r.name}: ${r.rels.length} songs ready` : 'Made', 3500); listChanged(); renderTray(); testsOpenRun(); }
   catch (x) { status(x.message, 5000); } finally { S.testsMaking = false; } shellRender(true); procRender(true); });
+// Andy 18:46 Dec 18: the Lab tab's top block, "Your songs": how many of his own songs Scan isn't sure of (not the test's), and a
+// Check button that walks them (shAct 'mine'). The scored test sits under it.
+function mineCount() { const t = new Set((testShown => testShown ? testShown.rels : [])(testsShownRun())); let n = 0;
+  for (const d of S.lib || []) if (!t.has(d.rel) && songStatus(d.rel).step === 'answer') n++; return n; }
+function mineHtml() { if (S.tab === 'learn') return ''; const wait = !!S.libLoading || !(S.lib || []).length, n = wait ? 0 : mineCount();  // no 0 flash while the folder loads (walkthrough Dec 18)
+  return `<div class="rpbody tnew tmine"><div class="tlab tlabrow" style="margin-top:0"><span>Your songs</span><span class="tmn">${wait ? '…' : n + ' to check'}</span></div>
+    <button class="tcheck grey ${n ? '' : 'quiet'}" data-sh="mine" ${n ? '' : 'disabled'} title="Go through the songs Scan isn't sure of, one question at a time">${ICON.bulb}<span class="nm">Check my own songs</span>${n ? '<span class="n">Set one and it goes to Live</span>' : ''}</button>
+</div>`; }
 // Andy 01:47 Dec 18: the Check button sits in the test box (was the corner lightbulb), naming the next song
 function checkBtnHtml(left) {
   const on = S.tab === 'learn', nx = !on && left ? testNextRel(null) : null, ld = nx && (S.lib || []).find((y) => y.rel === nx), nm = nx ? (ld && ld.title) || shortName(nx).split(' – ').pop() : '';

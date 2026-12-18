@@ -1,8 +1,9 @@
 // The one bar editor (app/ui/bars.js): Full's parts and the Drums bar edited the same way, one ⌘Z, saved on Set.
 // Usage: node tools/ui_smoke/bars.test.js http://localhost:8771/  (run.sh runs it on the pretend library)
 const { chromium } = require('playwright');
+const zoomMouse = require('./zoommouse');
 const URL = process.argv[2] || 'http://localhost:8771/';
-async function open() { const b = await chromium.launch(), p = await (await b.newContext({ viewport: { width: 1512, height: 900 } })).newPage();
+async function open() { const b = await chromium.launch(), p = await (await b.newContext({ viewport: { width: +(process.env.VW || 1440), height: +(process.env.VH || 780) } })).newPage(); zoomMouse(p);
   const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.errs = errs;
   await p.goto(URL); await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(3500);
   const rel = await p.evaluate(() => (S.lib || [])[0].rel); await p.evaluate((r) => openSong(r), rel); await p.waitForTimeout(2500); return { b, p, rel }; }
@@ -29,7 +30,7 @@ let pass = 0, fail = 0; const ok = (n, c, x) => { if (c) pass++; else fail++; co
     await key('Meta+z'); await key('Meta+z'); }
   { const txt = await ev(() => barMenuItems(BAR_FUL, 20).filter(Boolean).map((x) => x[0].replace(/<[^>]+>/g, '')).join('|'));
     ok('U1 Full\'s right-click menu: names with keys, new / move / remove', /^Chorus 1\|/.test(txt) && /Rename…⌘R/.test(txt) && /Chorus4/.test(txt) && /Start a new part here/.test(txt) && /Move the start here/.test(txt) && /Remove Chorus 1/.test(txt), txt); }
-  { await ev(() => { const h = $('#partsband'), r = h.getBoundingClientRect(); h.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + beatToX(21, r.width), clientY: r.top + 10 })); });
+  { await ev(() => { const h = $('#partsband'), r = h.getBoundingClientRect(); h.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: (r.left + beatToX(21, r.width)) * UIZ.z, clientY: (r.top + 10) * UIZ.z })); });
     const t = await ev(() => ({ open: $('#renbox').style.display === 'block', focus: document.activeElement === $('#renbox input'), rows: [...document.querySelectorAll('#renbox .rl button')].length, extra: document.querySelectorAll('#renbox .ac, #ctx button').length && $('#ctx').style.display === 'block', parts: partsNow().map((q) => [q.b, q.name]) }));
     ok('U3 right-click opens the same type box as ⌘R, only the types', t.open && t.focus && t.rows >= 9 && !t.extra, t);
     await p.keyboard.type('bri'); await key('Enter');

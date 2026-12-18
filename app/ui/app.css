@@ -66,7 +66,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #libsize{position:absolute;left:50%;transform:translateX(-50%);color:var(--grey-350);white-space:nowrap;pointer-events:none;font-size:12px}#crumbs{position:relative;display:flex;align-items:center;gap:2px;padding:6px 10px;border-bottom:1px solid var(--line-panel);font-size:12px;flex-wrap:wrap}
 #crumbs button{border:0;background:transparent;color:var(--grey-350);padding:2px 4px;min-height:24px}
 #crumbs button:last-of-type{color:var(--grey-0)}
-#panes{display:flex;min-height:0;position:relative}.lbody.h-scan .c-scan,.lbody.h-chords .c-chords,.lbody.h-feel .c-feel,.lbody.h-drums .c-drums,.lbody.h-inst .c-inst,.lbody.h-vocals .c-vocals,.lbody.h-era .c-era{display:none}
+#panes{display:flex;min-height:0;position:relative}.lbody.h-scan .c-scan,.lbody.h-chords .c-chords,.lbody.h-feel .c-feel,.lbody.h-drums .c-drums,.lbody.h-inst .c-inst,.lbody.h-vocals .c-vocals,.lbody.h-era .c-era,.lbody.h-date .c-date{display:none}
 .vsplit{flex:0 0 6px;background:var(--grey-900);border-left:1px solid var(--line-panel)}  /* fixed panels: a plain divider, no dragging (Andy 14:44) */
 .hsplit{height:6px}
 .hsplit div{width:40px;height:3px;border-radius:var(--radius);background:var(--grey-600)}
@@ -139,16 +139,8 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #ruler{height:20px;position:relative;background:var(--grey-500);color:var(--grey-0);border-bottom:1px solid var(--line-panel);overflow:hidden;cursor:pointer}
 .pop{position:absolute;background:var(--grey-800);border:1px solid var(--line-box);border-radius:var(--radius);box-shadow:var(--shadow-pop);padding:8px;display:grid;gap:var(--sp-2);min-width:220px}
 .pop label{display:grid;grid-template-columns:80px minmax(0,1fr);align-items:center;gap:var(--sp-2);font-size:12px;color:var(--grey-350)}
-#clipm{display:none;flex:0 0 auto;position:relative;background:var(--grey-600);border-bottom:1px solid var(--line-panel);overflow:hidden}
 /* one Start/End row per clip (Live's outline flags); the selected clip's row is lit and its flags brightest */
 /* rows stay grey like Live; each stem's Start..End bar is a subtle tint of its colour, stronger on the picked stem (Andy 2026-12-12) */
-.cmrow{position:relative;height:20px;border-bottom:1px solid var(--line-row);cursor:pointer}.cmspan{position:absolute;top:1px;bottom:1px;background:rgba(255,255,255,.07)}.cmrow.on .cmspan{background:rgba(255,255,255,.17)}.cmrow:hover .cmspan{background:rgba(255,255,255,.11)}.cmrow.on:hover .cmspan{background:rgba(255,255,255,.2)}
-.cmrow .cm svg{display:block}.cmrow .cm{position:absolute;top:2px;height:16px;background:none;padding:0;cursor:default;opacity:.55}.cmrow.on .cm{opacity:1}.cmrow .cm:hover{opacity:1;filter:drop-shadow(0 0 .6px var(--grey-0)) drop-shadow(0 0 .6px var(--grey-0))}
-.cmrow .cm.end{transform:translateX(-100%)}
-.ppl{position:absolute;top:0;bottom:0;width:1px;background:#ffffff88;pointer-events:none}
-.cmplus{position:absolute;top:2px;height:16px;display:flex;transform:translateX(-50%);z-index:3;cursor:default}.cmplus b{display:block;width:13px;height:16px;opacity:.6}.cmplus b:hover{opacity:1}.cmplus b:hover path{fill:currentColor;stroke:var(--grey-950)}.cmplus svg{display:block}
-.cm{position:absolute;top:1px;height:14px;font-size:10px;line-height:14px;color:var(--grey-350);cursor:default;white-space:nowrap;display:flex;align-items:center;gap:var(--sp-1);background:var(--grey-600);padding-right:4px;color:var(--grey-150)}
-.cm.end{transform:translateX(-100%);flex-direction:row-reverse}
 .stem.on{background:var(--grey-800)}
 #ctx{position:fixed;display:none;min-width:220px;background:var(--grey-800);border:1px solid var(--line-box);box-shadow:var(--shadow-pop);padding:4px 0}
 #ctx button{display:block;width:100%;text-align:left;background:none;border:0;color:var(--grey-200);font:12px var(--font);padding:4px 14px;cursor:pointer}
@@ -289,7 +281,7 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 .psrows{padding:0 8px 6px 20px}
 .stepc{justify-self:start!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--grey-350);font-size:12px}.stepc.tr{color:var(--needs)}.stepc.bad{color:var(--bad)}
 /* Andy 03:43: Loops and Fills bars under the waveform */
-#wavewrap>#ruler{order:-2}/* top to bottom: bar.beat ruler, parts bar, warp strip (Andy 2026-12-17) */#wavewrap>#partsband{order:1}#wavewrap>#clipm{order:2}#wavewrap>#cv{order:3}#wavewrap>#loopband{order:5;border-top:1px solid var(--line-panel)}#wavewrap>#fillband{order:6}
+#wavewrap>#ruler{order:-2}/* top to bottom: bar.beat ruler, parts bar, warp strip (Andy 2026-12-17) */#wavewrap>#partsband{order:1}#wavewrap>#cv{order:3}#wavewrap>#loopband{order:5;border-top:1px solid var(--line-panel)}#wavewrap>#fillband{order:6}
 #wavewrap>#drumrows{order:4;position:absolute;left:0;right:0;background:rgba(24,24,24,.86);border-top:1px solid var(--line-panel);box-shadow:0 -4px 12px rgba(0,0,0,.4);animation:drumup .16s ease-out}@keyframes drumup{from{transform:translateY(30%);opacity:0}to{transform:none;opacity:1}}
 #drumrows .dstat{height:20px;font:400 12px/20px var(--font);padding:0 8px;color:var(--grey-350);border-bottom:1px solid var(--line-row)}#drumrows .dstat.rec{color:var(--grey-0);background:var(--bad-wash)}#drumrows .dstat.prac{color:var(--grey-950);background:var(--needs)}#drumrows .dstat.cnt{color:var(--grey-950);background:var(--grey-200)}
 /* stem headers (Andy 2026-12-15 03:49): roomy, the waveform's height; settings behind the header button */
@@ -315,12 +307,11 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 .xrow{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-2);min-height:24px}
 .xrow[hidden]{display:none}
 .xrow>span:first-child{color:var(--grey-200);white-space:nowrap}
-.xgrid{display:grid;grid-template-columns:30px 1fr 86px;gap:4px 6px;align-items:center}
+.xgrid{display:grid;grid-template-columns:30px 86px;gap:4px 6px;align-items:center}
 .xh{font-size:10px;color:var(--grey-350)}.xt{font:400 12px var(--font)}
 .xsame{color:var(--grey-350);font-size:12px}
 
 .xsel{max-width:100%;min-width:0}
-.xnum{width:46px}
 .pseg{display:inline-flex;border:1px solid var(--line-box);border-radius:var(--radius);overflow:hidden;flex:none}
 .pseg button{background:transparent;border:0;color:var(--grey-350);font:12px var(--font);padding:2px 7px;cursor:pointer;white-space:nowrap}
 .pseg button+button{border-left:1px solid var(--line-panel)}
@@ -331,8 +322,6 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 .xlink{align-self:flex-start;background:none;border:0;padding:0;color:var(--grey-200);font:12px var(--font);cursor:pointer}
 .xlink:hover{text-decoration:underline}
 .xsub{color:var(--grey-200);margin-top:3px}
-.xtrio{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--sp-2)}
-.xcell{display:flex;align-items:center;gap:var(--sp-1);min-width:0}.xcell .xsel{flex:1;min-width:0}.xcell .xnum{flex:1;width:auto;min-width:0}
 
 /* Andy 05:33 Dec 15: parts live on the waveform. #partsband is a see-through layer over the wave: names top-left, colour lines grabbable in the bottom half */
 #wavewrap>#partsband{position:absolute;left:0;right:0;height:auto;background:none;border:0;pointer-events:none;overflow:hidden;z-index:2}
@@ -1196,3 +1185,83 @@ body.shell #songbar{z-index:var(--z-bar)}  /* above the ruler + slide-outs so th
 .sptest{display:grid;grid-template-columns:16px 1fr 70px 44px;gap:var(--sp-2);align-items:center;padding:5px 4px;border-radius:var(--radius);cursor:pointer}
 .sptest:hover{background:var(--grey-750)}.sptest.on .nm{color:var(--grey-0)}.sptest .mut{font-size:var(--fs-label)}.sptest>span:last-child{text-align:right}
 .spnext{margin:var(--sp-1) 0 var(--sp-2)}
+#wavewrap>#rlhint.bubble.dock{position:fixed}  /* Andy 05:31 Dec 18: docked bottom left of the library, above the waveform toolbar */
+/* Andy 16:19 Dec 18: while checking, the question box sits in the left panel under the step it asks about, and the
+   "Next: … Continue / Stay" box takes the Checking button's place (shell.js hintPlace / batchPlace) */
+#rptop #rlhint.bubble.inpanel{position:static;width:auto;height:auto;margin:0;padding:2px 0 10px 34px;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:var(--sp-2);background:none;border:0;border-bottom:1px solid var(--line-row,#262626);border-radius:0;box-shadow:none;white-space:normal;overflow:visible;color:var(--grey-150)}
+/* Andy 16:35 Dec 18 "make them look like part of the panel": no box edge, no own background; the question reads as
+   the open part of the step row, the Continue box as the test box's own line + button */
+#rptop #rlbatch.inpanel{position:static;transform:none;margin:var(--sp-1) 0 2px;padding:0;background:none;border:0;border-radius:0;box-shadow:none;gap:var(--sp-2)}
+#rptop #rlbatch.inpanel .bq{font-size:var(--fs-body);color:var(--grey-0)}
+#rptop #rlbatch.inpanel .bf .tb{height:28px}#rptop #rlbatch.inpanel .bf .tb.go{flex:1 1 auto;justify-content:center}
+body[data-tab=learn] #rptop{overflow-y:auto}  /* the question box can push the test box below the fold: scroll, never cut */
+#rptop .scrow.cur:has(+ #rlhint.inpanel){border-bottom:0}
+/* Andy 16:36 Dec 18 "check for balance and hierarchy" (questions in the panel):
+   - nothing in the scrolling panel squashes (the Checking button had shrunk to 22px)
+   - while checking, the question's Next is the one orange thing: the Checking button goes quiet grey (bulb stays orange)
+   - the test's "what it's for" text hides while checking (it shows again outside Check)
+   - when the Continue box asks, the question above it dims, so Continue is the one orange thing */
+body[data-tab=learn] #rptop>*,#rptop .rpbody>*{flex-shrink:0}
+.tnew.tsmall .tcheck.lit{background:var(--btn);color:var(--grey-150);box-shadow:none}.tnew.tsmall .tcheck.lit svg{color:var(--needs)}
+.tnew.tsmall .tcheck.lit:hover{background:var(--btn-hover);filter:none}
+.tnew.tsmall .tfor{display:none}
+#rptop:has(#rlbatch.inpanel[style*="flex"]) #rlhint.inpanel{opacity:.4;pointer-events:none}
+
+#ruler .bar1.guess{background:transparent;box-shadow:inset 0 0 0 1px var(--block-line);pointer-events:none;cursor:default}#ruler .bar1.guess b{color:var(--guess-text)}  /* Scan's Bar 1 guess = Bar 1's box, outline only (Andy 16:52 Dec 18) */
+/* Andy 16:46 Dec 18: while checking on Tests, the whole test sits on top (name, N of M, Checking / Continue) and
+   everything about this song (title, steps, the question) sits at the bottom of the panel */
+body[data-tab=learn] #rptop>.rpbody.tnew+.scsong{margin-top:auto;border-top:1px solid var(--line-row,#262626)}
+/* Andy 16:58 Dec 18: fit the MacBook Pro's panel (about 340px tall while checking): steps Check won't ask aren't
+   listed, the Checking button is 28px, and the song block drops its "This song" caps (its name says it) */
+#rptop .rpbody.tnew.tsmall{padding-bottom:8px}.tnew.tsmall .tcheck{height:28px}
+body[data-tab=learn] #rptop>.rpbody.tnew+.scsong{padding-top:8px}body[data-tab=learn] #rptop>.rpbody.tnew+.scsong .schd{display:none}
+/* Andy 18:44-18:50 Dec 18 (thread "Unify the Scan, Check and Test screens"): the status strip, the Lab tab's Your songs block, the Scores button */
+#rpstrip{display:flex;flex-direction:column;gap:var(--sp-1);padding:var(--sp-2) var(--sp-3) 0}
+#rpstrip[hidden]{display:none}
+.strow{position:relative;display:flex;align-items:center;gap:var(--sp-2);min-height:30px;padding:0 var(--sp-3);background:var(--grey-900);border-left:3px solid var(--needs);border-radius:var(--radius);color:var(--grey-200);font-size:var(--fs-body);overflow:hidden}
+.strow .stx{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.strow b{font-weight:500;color:var(--grey-150)}
+.strow .stbar{position:absolute;left:0;bottom:0;height:2px;background:var(--needs)}
+#rptop .rpbody.tmine{padding:var(--sp-3) 16px var(--sp-2);gap:var(--sp-1);border-bottom:1px solid var(--line-row)}
+.tlabrow{display:flex;align-items:center;justify-content:space-between}.tlabrow .tmn{color:var(--grey-200);font-size:var(--fs-body);letter-spacing:0;text-transform:none}
+.tmine .tcheck{height:30px;margin:0}.tmine .tcheck.quiet{background:var(--btn);color:var(--grey-350)}
+.tscores{display:inline-flex;align-items:center;gap:var(--sp-1);height:22px;padding:0;border:0;background:none;color:var(--grey-300);font-size:var(--fs-body);letter-spacing:0;text-transform:none}
+.tscores:hover{color:var(--grey-0)}
+body:not([data-tab=learn]) #rptop .rpbody.tnew:not(.tsmall):not(.tmine){padding-top:var(--sp-2);gap:var(--sp-1)}
+body:not([data-tab=learn]) .tnew:not(.tmine):not(.tsmall) .tbig b{font-size:40px}body:not([data-tab=learn]) .tnew:not(.tmine):not(.tsmall) .tbig .of{font-size:16px}
+body:not([data-tab=learn]) .tnew:not(.tmine):not(.tsmall) .tsrow{min-height:22px}body:not([data-tab=learn]) .tnew:not(.tmine):not(.tsmall) .tcheck{height:32px;margin-top:var(--sp-1)}
+body:not([data-tab=learn]) .tnew:not(.tmine):not(.tsmall) .tsrow{font-size:14px;padding:1px 0}
+
+/* click a score bar: its details open in the same left panel (Andy 20:00 Dec 18) */
+button.tsrow{width:100%;background:none;border:0;border-radius:var(--radius);padding:3px 4px;margin:0 -4px;cursor:pointer;text-align:left;font-family:inherit}
+button.tsrow:hover{background:var(--btn-hover)}
+.tback{align-self:flex-start;display:inline-flex;align-items:center;gap:var(--sp-1);background:none;border:0;padding:2px 0;color:var(--grey-300);font-size:var(--fs-body);cursor:pointer}.tback:hover{color:var(--grey-0)}
+.tstitle{display:flex;align-items:baseline;gap:var(--sp-3);margin:var(--sp-2) 0 var(--sp-1)}.tstitle b{font-weight:400;font-size:24px;color:var(--grey-150)}.tstitle .tsv{font-size:20px}
+.stdep,.tstep .std{color:var(--grey-350);font-size:var(--fs-body);line-height:1.4}
+.stp{display:flex;gap:var(--sp-3);padding:5px 0}.stp .stn{flex:none;width:20px;height:20px;border-radius:10px;background:var(--grey-700);color:var(--grey-200);display:flex;align-items:center;justify-content:center;font-size:var(--fs-label)}
+.stp .stt{color:var(--grey-150);font-size:var(--fs-body)}.stp .stl{margin-left:var(--sp-2);color:var(--lock);font-size:var(--fs-label)}
+.tstep{overflow:auto}
+.tstep{align-items:stretch;text-align:left;overflow-y:auto;min-height:0;gap:0}.tstep .tlab,.tstep .stdep,.tstep .trsub{text-align:left;align-self:stretch}
+.stp{align-items:flex-start}.stp>div{min-width:0;flex:1}.stp{padding:3px 0}.tstep .std{font-size:12px}
+/* Walkthrough fixes (Andy Dec 18) */
+.tmine .tcheck.grey{background:var(--btn);color:var(--grey-150)}.tmine .tcheck.grey:hover{background:var(--btn-hover,var(--grey-700))}
+#ruler .bar1.flash{box-shadow:inset 0 0 0 1px var(--grey-0)}  /* the new 1: the real Bar 1 box with a thin white edge */
+#ruler .bar1.ghost{background:transparent;box-shadow:inset 0 0 0 1px var(--grey-300);pointer-events:none;cursor:default}#ruler .bar1.ghost b{color:var(--grey-300)}  /* the old spot: the same box, skeleton only (outline + number) */
+#leaveask .la-b{gap:var(--sp-2)}
+#leaveask .la-card{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:150px;padding:10px 12px;text-align:left;border-radius:var(--radius);background:var(--btn);color:var(--grey-150);border:0;cursor:pointer}
+#leaveask .la-card b{font-size:14px;font-weight:600}#leaveask .la-card span{font-size:12px;opacity:.8;line-height:15px}
+#leaveask .la-card:hover{background:var(--btn-hover)}#leaveask .la-card.pri{background:var(--needs);color:var(--grey-950)}#leaveask .la-card.pri:hover{filter:brightness(1.08)}
+#leaveask .la-hint{margin-top:10px;font-size:12px}
+
+/* readable step pages that scale with the window (Andy 20:28 Dec 18: bigger monitor than the M1) */
+.tstep{font-size:13.5px;padding-bottom:28px;-webkit-mask-image:linear-gradient(#000 calc(100% - 28px),transparent);mask-image:linear-gradient(#000 calc(100% - 28px),transparent)}  /* fades the last line while there is more to scroll */
+.tstep .tback{font-size:1em}.tstep .tstitle b{font-size:1.9em}.tstep .tstitle .tsv{font-size:1.4em}.tstep .tstitle .mut{font-size:.95em}
+.tstep .stdep{font-size:.95em}.tstep .tlab{font-size:.72em;margin-top:1.1em}.tstep .trsub{font-size:.95em;line-height:1.45}
+.stp{padding:.3em 0;gap:.8em}.stp .stn{width:1.5em;height:1.5em;border-radius:50%;font-size:.75em;margin-top:.15em}
+.stp .stt{font-size:1.05em}.tstep .std{font-size:.92em;line-height:1.45;color:var(--grey-300)}.stp .stl{font-size:.72em}
+.stp .stl{white-space:nowrap}
+/* Andy 20:18 Dec 18: the status strip sits at the far left of the footer, plain words, no box */
+body.shell #footbar #rpstrip{display:flex;flex:0 0 auto;flex-direction:row;gap:var(--sp-3);padding:0;margin-right:var(--sp-3);align-self:stretch;align-items:center;max-width:55%}
+body.shell #footbar #rpstrip[hidden]{display:none}
+#footbar .strow{min-height:0;height:100%;padding:0;background:none;border-left:0;border-radius:0;font-size:13px;color:var(--grey-150);overflow:hidden}
+#footbar .strow .stbar{bottom:0;height:2px}
+#footbar .strow .tlink{flex:0 0 auto}

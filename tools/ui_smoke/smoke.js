@@ -10,7 +10,7 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
 
 (async () => {
   const b = await chromium.launch();
-  const ctx = await b.newContext({ viewport: { width: 1512, height: 900 } });
+  const ctx = await b.newContext({ viewport: { width: +(process.env.VW || 1440), height: +(process.env.VH || 780) } });
   const p = await ctx.newPage();
   const errs = [];
   p.on('dialog', (d) => d.accept());
@@ -24,13 +24,15 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   // ---- A. first load opens Home; the lightbulb starts Learn with a question
   await p.goto(URL); await p.evaluate(() => localStorage.clear()); await p.reload(); await wait(4000);
   let s = await st();
-  ok('A1 right panel: Home | Tests | Export icon tabs + one orange button, no tabs on top', (await p.$$eval('#rphd [data-rp]', (b) => b.map((x) => x.getAttribute('aria-label')).join('|'))) === 'Home|Tests|Export' && !!(await p.$('#rpgo')) && (await p.$$('#ttabs .ttab')).length === 0);
+  ok('A1 right panel: Home | Lab | Export icon tabs + one orange button, no tabs on top', (await p.$$eval('#rphd [data-rp]', (b) => b.map((x) => x.getAttribute('aria-label')).join('|'))) === 'Home|Lab|Export' && !!(await p.$('#rpgo')) && (await p.$$('#ttabs .ttab')).length === 0);
   ok('T0 Home has no corner button (the lightbulb lives on Tests)', await p.$eval('#rpgo', (e) => e.hidden));
   ok('A2 opens on Home', s.tab === 'home', s.tab);
   await shot('a-home');
   await p.click('#rphd [data-rp=tests]'); await wait(1200);
   ok('T1 Tests: no corner bulb; the Check button sits under the score bars (Andy 02:35 Dec 18)', await p.evaluate(() => document.getElementById('rpgo').hidden && !!document.querySelector('#rptop .rpbody .tcheck[data-sh=learn]')));
-  await p.click('.tcheck'); await wait(3000); s = await st();
+  const lab = await p.evaluate(() => ({ mine: !!document.querySelector('#rptop .tmine .tcheck[data-sh=mine]'), sc: !!document.querySelector('#rptop .tscores'), idle: document.getElementById('rpstrip').hidden, nm: (document.querySelector('#rptop .tname') || {}).textContent }));
+  ok('A1b Lab tab: Your songs block above the scored test, a status strip that is quiet when idle', lab.mine && lab.idle && /^Check: /i.test((lab.nm || '').trim()), lab);
+  await p.click('.tcheck:not([data-sh=mine])'); await wait(3000); s = await st();
   ok('A3 the lightbulb starts Learn with a song open', s.tab === 'learn' && !!s.song, s);
   ok('A4 the question bubble shows', !!s.hint, s.hint);
   ok('A5 the Check button is lit while checking', await p.$eval('.tcheck', (e) => e.classList.contains('lit') && e.dataset.sh === 'learnoff'));
@@ -52,7 +54,7 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   const n0 = await p.evaluate(() => ((S.info && S.info.mark && S.info.mark.parts) || []).length);
   await p.keyboard.press('Escape'); await wait(800);
   { const n = await p.evaluate(() => partsNow().length); ok('M3 Esc before any tap keeps the app\'s parts', n === n0, { n0, n }); }
-  await p.click('.tcheck'); await wait(1500);
+  await p.click('.tcheck:not([data-sh=mine])'); await wait(1500);
   const back = await st();
   ok('A9 Esc then the lightbulb comes back to the same song and question', back.song === s.song && !!back.hint, back);
   // ---- B. answer questions until two songs are set
@@ -164,7 +166,7 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   await p.click('#rpgo'); await wait(600);
 
   // ---- G. Learn again: no stuck state, nothing thrown anywhere
-  await p.click('#rphd [data-rp=tests]'); await wait(500); await p.click('.tcheck'); await wait(2000); s = await st();
+  await p.click('#rphd [data-rp=tests]'); await wait(500); await p.click('.tcheck:not([data-sh=mine])'); await wait(2000); s = await st();
   ok('G1 Learn opens a song or says all learned', !!s.song || !!(await p.$('#ldone')), s);
   const agree = await p.evaluate(() => { const c = statusCounts(); return { learned: [c.learned, learnCounts().done], toExport: [c.toExport, exportRels().length], homeRows: [c.n, libShown.call ? (S.tab = 'home', libShown().length) : -1] }; });
   await p.evaluate(() => { S.tab = 'learn'; });
@@ -196,11 +198,11 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
     return { mid, after: { busy: document.body.classList.contains('rlbusy'), txt: b2 && b2.textContent } }; });
   ok('I1 a slow save shows Saving… and dims the question box', sv.skip ? false : sv.mid.txt === 'Saving…' && sv.mid.busy && sv.mid.op < 1, sv);
   ok('I2 it clears once the save is done', sv.skip ? false : !sv.after.busy && sv.after.txt !== 'Saving…', sv.after);
-  // ---- J. Live tempo is a switch on top of the feel; Triplet shows the triplet grid (Andy 2026-12-16 05:41, 05:46)
+  // ---- J. No Live tempo (Andy 2026-12-18 08:27); Triplet shows the triplet grid (Andy 2026-12-16 05:46)
   const lv = await p.evaluate(() => { if (!S.song || typeof tfPick !== 'function') return { skip: 1 }; const c = tfCur();
-    tfPick({ ...c, feel: 'slow128' }); tfPick({ ...tfCur(), live: !c.live }); clearTimeout(S.tfT); tfPreview(); stop();
-    const r = { feel: tfCur().feel, live: tfCur().live, was: c.live, trip: S.triplet, lab: tfLabel(tfCur()), grid: gridLabel() }; tfClear(); return r; });
-  ok('J1 Triplet + Live can both be on', !lv.skip && lv.feel === 'slow128' && lv.live === !lv.was, lv);
+    tfPick({ ...c, feel: 'slow128' }); clearTimeout(S.tfT); tfPreview(); stop();
+    const r = { feel: tfCur().feel, base: tfBase().live, trip: S.triplet, lab: tfLabel(tfCur()), grid: gridLabel() }; tfClear(); return r; });
+  ok('J1 no Live tempo: the label has no Live', !lv.skip && lv.feel === 'slow128' && lv.base === false && !/Live/.test(lv.lab), lv);
   ok('J2 a Triplet feel shows the triplet grid', !lv.skip && lv.trip === true && /T$|Off/.test(lv.grid), lv);
   // ---- K. No help text in the question box (Andy 2026-12-16 06:25: it made Next jump)
   ok('K1 no "Not right" help text in the question box', !(await p.$('#rlhint .rlfix, #rlhint .bfix')), 'fix line found');
@@ -253,7 +255,7 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   let fm = ''; if (fr) { await fr.click({ button: 'right' }); await p.waitForTimeout(600); fm = await p.$eval('#ctx', (e) => e.innerText).catch(() => ''); await p.keyboard.press('Escape'); }
   ok('S1 folder right-click has Rescan this folder, Rescan drive, Change folder, Problems', /Rescan this folder/.test(fm) && /Rescan drive/.test(fm) && /Change folder/.test(fm) && /Problems and scan log/.test(fm), fm);
   ok('S4 no footer under the folder tree', !(await p.$('#rptop .rpbody + .rpft')));
-  await p.evaluate(() => { const r = document.querySelector('#tray .lrow[data-rel]'); if (r) { const b = r.getBoundingClientRect(); r.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: b.left + 40, clientY: b.top + 5 })); } });
+  await p.evaluate(() => { const r = document.querySelector('#tray .lrow[data-rel]'); if (r) { const b = r.getBoundingClientRect(); r.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: (b.left + 40) * UIZ.z, clientY: (b.top + 5) * UIZ.z })); } });
   await p.waitForTimeout(500); const sm = await p.$eval('#ctx', (e) => e.innerText).catch(() => ''); await p.keyboard.press('Escape');
   ok('S2 song right-click has Rescan from scratch', /Rescan (this song|\d+ songs) from scratch/.test(sm), sm);
   const sd = await p.evaluate(async () => { S.startList = [S.song]; ask('start'); await new Promise((r) => setTimeout(r, 800)); const d = document.getElementById('dialog'), o = document.getElementById('overlay');
@@ -266,11 +268,17 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
     const T = await p.evaluate(() => { const r = testRun(); return r && { n: r.rels.length, done: r.done.length, rels: r.rels, top: listRels().slice(0, r.rels.length - r.done.length) }; });
     ok('T2 Check made a run: big songs done number and 4 score bars', !!T && T.n > 0 && !!(await p.$('#rptop .tnew .tbig')) && (await p.$$('#rptop .tnew .tsrow')).length === 4, T);
     await shot('t-tests');
+    // Andy 20:00 Dec 18: a score bar opens how Scan finds that step in the same left panel; Back returns
+    { await p.click('#rptop .tsrow[data-step=one]'); await wait(400);
+      const o = await p.evaluate(() => ({ back: !!document.querySelector('#rptop .tback'), steps: document.querySelectorAll('#rptop .tstep .stp').length, bars: document.querySelectorAll('#rptop .tsrow').length }));
+      await p.click('#rptop .tback'); await wait(400);
+      const b = await p.evaluate(() => ({ bars: document.querySelectorAll('#rptop .tsrow').length, step: !!document.querySelector('#rptop .tstep') }));
+      ok('T10 clicking Bar 1 opens its steps in the left panel; Back returns to the 4 bars', o.back && o.steps >= 4 && o.bars === 0 && b.bars === 4 && !b.step, { o, b }); }
     if (T && T.n > T.done) {
       const lib = await p.evaluate(() => ({ rels: [...document.querySelectorAll('#tray .lrow[data-rel]')].map((r) => r.dataset.rel), heads: document.querySelectorAll('#tray .lrow.lgh').length }));
       ok('T3 on Tests the library lists the run\'s songs in run order, no To check / Ready to export headings', lib.heads === 0 && JSON.stringify(lib.rels) === JSON.stringify(T.rels), { lib, want: T.rels });
       // Andy 16:59 Dec 17: the song's steps moved to the Results view over the waveform; the panel keeps the test results at its bottom
-      const tp = await p.evaluate(() => { const b = document.querySelector('#rptop .rpbody.tnew'), r = document.querySelector('#resview'), sw = document.querySelector('#wvsw');
+      const tp = await p.evaluate(() => { const b = document.querySelector('#rptop .rpbody.tnew:not(.tmine)'), r = document.querySelector('#resview'), sw = document.querySelector('#wvsw');
         return { tsongs: document.querySelectorAll('#rptop .tsong').length, steps: document.querySelectorAll('#rptop .scsong').length, bottom: !!b && !!b.querySelector('.tbig'),
           sw: !!sw && getComputedStyle(sw).display !== 'none', res: !!r && !r.hidden && r.querySelectorAll('.wvr').length >= 2 }; });
       ok('T8 Tests: no songs or steps in the panel, test results in it, the song\'s scan results over the waveform with the switch', tp.tsongs === 0 && tp.steps === 0 && tp.bottom && tp.sw && tp.res, tp);
@@ -278,8 +286,9 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
       const wv = await p.evaluate(() => ({ res: !!document.querySelector('#resview:not([hidden])'), mem: localStorage.getItem('stemapp.wview') }));
       ok('T9 the switch flips back to the waveform and remembers it', !wv.res && wv.mem === 'wave', wv);
       await p.click('#wvsw [data-wv=res]'); await wait(300);
-      await p.click('.tcheck'); await wait(2500); s = await st();
-      ok('T4 the lightbulb on Tests opens the TOP song of the Tests list in Learn', s.tab === 'learn' && s.song === T.rels[0], s);
+      const top = await p.evaluate((rels) => rels.find((r) => !(((S.train && S.train.songs[r]) || {}).done || [])[7]) || rels[0], T.rels);  // warp first (Andy 16:33 Dec 18): a song whose Bar 1 he checked waits
+      await p.click('.tcheck:not([data-sh=mine])'); await wait(2500); s = await st();
+      ok('T4 the lightbulb on Tests opens the TOP song of the Tests list still to check in Learn', s.tab === 'learn' && s.song === top, { ...s, top });
       { // Andy 20:44: moving the Groove rebuilds the grid in the background: saved, no reload, nothing left unsaved
         const g = await p.evaluate(() => { window.__full = S.full; const t = +(dropTime() + 2 * barLen() * 60 / tempoNow()).toFixed(3); move111(t); return { t, busyAfterMove: !!S.autoT }; });
         await wait(600); const mid = await p.evaluate(() => { const o = document.querySelector('#saveov'); return { busy: S.autoBusy, cover: !!o && /Rebuilding the grid/.test(o.textContent), bg: o && getComputedStyle(o).backgroundColor }; });
@@ -317,7 +326,7 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
     ok('U1 the header\'s ⋯ menu holds the watched folder, its start switch, Refresh and Preferences; a second click closes it', fh.gone && mm.open && /^Watched folder/.test(mm.items[0] || '') && mm.items.some((t) => /start by themselves/.test(t)) && mm.items.some((t) => /^Preferences/.test(t)) && mc, { fh, mm, mc });
     await p.click('#rphd [data-rp=tests]'); await wait(800);
     const th = await p.evaluate(() => ({ hid: true, libH: document.getElementById('panes').offsetHeight }));
-    await p.click('.tcheck'); await wait(2500);
+    await p.click('.tcheck:not([data-sh=mine])'); await wait(2500);
     const lh = await p.evaluate(() => ({ learn: S.tab === 'learn', libH: document.getElementById('panes').offsetHeight }));
     await p.evaluate(() => { if (S.tab === 'learn') setTab('tests'); }); await p.click('#rphd [data-rp=export]'); await wait(800);
     const xh = await p.evaluate(() => document.getElementById('panes').offsetHeight);

@@ -179,9 +179,39 @@ def _macros(dev, names: list, keymidi: dict | None = None):
     _set(dev, "ChainSelector/Timeable/Manual", 0)
 
 
-def _simpler(adp, f: Path, info, beat: float, st: dict):
+def zero_offset(files: dict, info: dict, tags: list, beat: float, win=0.001, ctx=0.005) -> float:
+    """Andy 20:33 Dec 18: a pad's start nudges by under 1 ms (returned as seconds) to where the stems it plays are all closest
+    to the zero line, so a pad hit doesn't click. Each file is read at its own time for this beat and scaled by its own
+    loudness. The parts on screen stay on the beat; only the pad's start time in the rack moves. 0.0 when nothing is readable."""
+    import numpy as np
+    import soundfile as sf
+    ws = []
+    for t in tags:
+        try:
+            sr, _, mk = info[t]
+            t0 = _interp(mk, beat, 0, 1)
+            with sf.SoundFile(str(files[t])) as fh:
+                a = max(0, int((t0 - ctx) * sr)); fh.seek(a)
+                y = fh.read(int(2 * ctx * sr), always_2d=True)
+        except Exception:  # noqa: BLE001
+            continue
+        if not len(y):
+            continue
+        y = y.mean(axis=1); sc = float(np.sqrt(np.mean(y ** 2)))
+        if sc >= 1e-5:
+            ws.append((y / sc, sr, (a / sr) - t0))
+    if not ws:
+        return 0.0
+    cand = np.arange(-win, win + 1e-9, 1 / 96000)
+    cost = np.zeros(len(cand))
+    for y, sr, off in ws:
+        cost += np.abs(np.interp(cand, off + np.arange(len(y)) / sr, y))
+    return float(cand[int(np.argmin(cost + 1e-4 * np.abs(cand) / win))])
+
+
+def _simpler(adp, f: Path, info, beat: float, st: dict, dz: float = 0.0):
     sr, frames, mk = info
-    s0 = max(0, int(round(_interp(mk, beat, 0, 1) * sr))); end = frames - 1
+    s0 = max(0, int(round((_interp(mk, beat, 0, 1) + dz) * sr))); end = frames - 1
     sim = adp.find(".//OriginalSimpler")
     part = sim.find(".//MultiSamplePart")
     _set(part, "Name", f.stem)
@@ -212,6 +242,20 @@ def _simpler(adp, f: Path, info, beat: float, st: dict):
     # Gate = Classic (plays while held); Trigger = One-Shot that plays on after the pad is let go
     _set(sim, "Globals/PlaybackMode", 1 if st["play"] == "Trigger" else 0)
     _set(sim, "VolumeAndPan/OneShotEnvelope/SustainMode/Manual", 0 if st["play"] == "Trigger" else 1)
+
+
+def section_bpm_name(full_mk, beat: float, gap: float = 10.0) -> str:
+    """Andy 06:47 Dec 18: when the section a pad plays sits more than 10 BPM away from the song's tempo, every Simpler
+    in it is named that section's tempo, rounded ("110"). The warp already plays it at the song's tempo in Live; the
+    name says how fast it really goes. "" = the section plays at the song's tempo (Simpler keeps no name)."""
+    from warpmap import song_tempo, tempo_sections
+    song = song_tempo(full_mk)
+    if not song:
+        return ""
+    for sec in tempo_sections(full_mk):
+        if sec["beats"] >= 16 and sec["b0"] - 1e-6 <= beat < sec["b1"] - 1e-6:
+            return str(int(round(sec["bpm"]))) if abs(sec["bpm"] - song) > gap else ""
+    return ""
 
 
 def _stem_files(rel: str):
@@ -283,7 +327,10 @@ def build(rel: str, rack: dict | None = None, missing: str = "Empty") -> tuple[b
         n = len(reps)
         for j, (lb, beat) in enumerate(reps):
             ch = copy.deepcopy(REP); ch.set("Id", str(j)); _set(ch, "Name", lb)
+            sec_name = section_bpm_name(full_mk, beat)  # Andy 06:47 Dec 18: "110" on a section 10+ BPM off the song
             lo, hi = j * 128 // n, (j + 1) * 128 // n - 1
+            used = ["drm"] if (lb.startswith("Fill") and "drm" in info) else [t for t in info if t in CHAIN.values()]
+            dz = zero_offset(files, info, used, beat)  # Andy 20:33 Dec 18: pad start on the zero line, under 1 ms
             for k, v in (("Min", lo), ("Max", hi), ("CrossfadeMin", lo), ("CrossfadeMax", hi)):
                 _set(ch, f"BranchSelectorRange/{k}", v)
             stem = ch.find("DevicePresets/GroupDevicePreset"); sdev = stem.find("Device/InstrumentGroupDevice")
@@ -291,12 +338,15 @@ def build(rel: str, rack: dict | None = None, missing: str = "Empty") -> tuple[b
             sbp = stem.find("BranchPresets")
             for sb in list(sbp):
                 t = CHAIN.get(sb.find("Name").get("Value"))
-                if t not in info:  # no such stem file (silent/missing): the chain goes
+                fill = lb.startswith("Fill")  # Andy 08:03-08:05 Dec 18: a fill pad is the drum stem only, from its start, Gate
+                if t not in info or (fill and t != "drm"):  # no such stem file (silent/missing), or a fill's other stems: the chain goes
                     sbp.remove(sb); continue
-                z = zn[t]
+                z = (0, 127, 0, 127) if fill else zn[t]
                 for k, v in zip(("Min", "Max", "CrossfadeMin", "CrossfadeMax"), z):
                     _set(sb, f"BranchSelectorRange/{k}", v)
-                _simpler(sb.find("DevicePresets/AbletonDevicePreset"), files[t], info[t], beat, rack["stems"][t])
+                st = dict(rack["stems"][t], play="Gate") if fill else rack["stems"][t]
+                _simpler(sb.find("DevicePresets/AbletonDevicePreset"), files[t], info[t], beat, st, dz)
+                _set(sb, "DevicePresets/AbletonDevicePreset/Device/OriginalSimpler/UserName", sec_name)
             wbp.append(ch)
         bp.append(pad)
         report.append(f"pad {i + 1}: {', '.join(lb for lb, _ in reps)}")
@@ -306,11 +356,9 @@ def build(rel: str, rack: dict | None = None, missing: str = "Empty") -> tuple[b
 
 # ---------- names, tags, export ----------
 def _tempo(rel: str):
+    from warpmap import song_tempo  # the most-used tempo when the song changes tempo (Andy 05:56 Dec 18)
     g = E.read_asd(E.rel_to_path(rel)) or {}
-    mk = g.get("markers") or []
-    if len(mk) >= 2:
-        return 60 * (mk[-1][0] - mk[0][0]) / max(1e-6, mk[-1][1] - mk[0][1])
-    return None
+    return song_tempo(g.get("markers") or [])
 
 
 def rack_name(rel: str) -> str:
@@ -347,6 +395,10 @@ def tags_of(rel: str) -> list:
         kw.append(f"Mood|{m}")
     for nm in sorted({p.get("name") for p in mk.get("parts") or [] if isinstance(p, dict) and p.get("name")}):
         kw.append(f"Parts|{nm}")
+    try:  # chord tags too: every song, stem and rack gets every tag (Andy 08:03 UTC Dec 18)
+        kw += [k for k in E.chord_tags(rel) if k not in kw]
+    except Exception:  # noqa: BLE001  no tonal stem or chords yet
+        pass
     return kw
 
 
@@ -394,8 +446,8 @@ def _tag(done: list):
             E._fp().tool("tags", jp)
 
 
-# ---------- Set sends the song to Live (Andy 2026-12-18 02:56, thread "Merge the app's steps into fewer") ----------
-# Setting a song writes its rack straight away; no tray, no Export press. Live tags need Live closed, so a song set
+# ---------- Export tab sends songs to Live (Andy 2026-12-18 20:20: nothing goes to Live by itself, Set included) ----------
+# Only the Export tab's "Send N set songs" writes racks. Live tags need Live closed, so a song set
 # while Live is open gets its rack now and its tags the next time Live is closed (checked every 30 s).
 import threading
 import time
@@ -414,9 +466,7 @@ def _save_sent(rows: list):
 
 
 def send_on_set(rel: str):
-    """Called on every Set: queue the song's rack. Unset songs, and the 'autoSend Off' setting, send nothing."""
-    if E.settings().get("autoSend", "On") == "Off":
-        return
+    """Queue a song's rack. Only the Export tab's Send button calls this (/api/rack/send)."""
     with _SEND_LOCK:
         if rel not in _SEND["queue"]:
             _SEND["queue"].append(rel)

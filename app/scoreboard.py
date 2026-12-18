@@ -251,12 +251,12 @@ def truths(limit: int | None = None, only: str | None = None) -> list[dict]:
     return rows[:limit] if limit else rows
 
 
-def grid_truth(s: Path):
+def grid_truth(s: Path, checked: bool = False):
     """His grid for a song he set: the saved warp markers, when the song is confirmed (or locked) AND he changed its
     grid himself (an older map is kept in asd-history, or the saved map has a marker he dragged in: a D flag or a
     straight fix). A grid he only accepted is left out: it is the app's own and would teach nothing."""
     m = E.mark_of(s)
-    if not (m.get("confirmed") or m.get("locked")):
+    if not (checked or m.get("confirmed") or m.get("locked")):  # checked: he walked its Beats step in Check (Andy 19:10 Dec 18)
         return None
     hist = E._aps().undo_dir(s.parent) / "asd-history"
     edited = hist.is_dir() and any(hist.glob(f"{s.name}.*.asd"))

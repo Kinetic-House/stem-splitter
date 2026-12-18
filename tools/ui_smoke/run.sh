@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # UI smoke test: a pretend 6-song library on port 8771, then a headless click-through of Home, Learn and Export.
 # Usage: tools/ui_smoke/run.sh [--rebuild]   (needs python3 with the app's deps, node + playwright)
+# Window size: the tests use his M1 window, 1440x780 (VW and VH change it); monitor.test.js adds one 2560x1440 check.
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"; SB="${SB:-/tmp/stemapp-sandbox}"; BASE="$SB.base.tgz"; export SB
 PORT=8771
@@ -16,4 +17,6 @@ pkill -f sandbox_server.py; sleep 0.5; rm -rf "$SB"; tar xzf "$BASE" -C "$(dirna
   cd "$HERE/../../app" && exec python3 "$HERE/sandbox_server.py" > "$SB/server.log" 2>&1 ) &
 for i in $(seq 40); do curl -s -o /dev/null "localhost:$PORT/" && break; sleep 0.5; done
 node "$HERE/bars.test.js" "http://localhost:$PORT/" || rc=1
+node "$HERE/click.test.js" "http://localhost:$PORT/" || rc=1
+node "$HERE/monitor.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # the one big-monitor shot (Andy 2026-12-18)
 pkill -f sandbox_server.py; exit $rc

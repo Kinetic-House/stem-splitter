@@ -27,17 +27,6 @@ STATE = Path(os.environ["STEMAPP_UNDO"]) if os.environ.get("STEMAPP_UNDO") else 
 SILENT_DIR = None  # set by the app: where a song folder's silent stems go (Stem App/Silent stems/...)
 
 
-def _song_marks(full, folder, base):
-    """The full song's marks from its notebook (ADR 0086), or None. The app sets where the notebooks are."""
-    try:
-        import notebook
-        f = full if full is not None else next((folder / (base + x) for x in (".flac", ".wav", ".aif", ".aiff")
-                                                if (folder / (base + x)).exists()), None)
-        return (notebook.read(f) or None) if f is not None else None
-    except Exception:  # noqa: BLE001  no notebooks set up (stand-alone use): no marks
-        return None
-
-
 def undo_dir(folder):
     import hashlib
     folder = Path(folder).resolve()
@@ -383,14 +372,17 @@ def bass_entry(y, sr, beats, t_drop, max_bars=4, ratio_db=-6.0):
     return float(beats[kd + 4 * moved]), moved, prof
 
 
-def onset_envelope(y, sr, hop=256, n=1024):
-    """Spectral-flux onset envelope of the full mix (numpy only). Returns (env, seconds per frame)."""
+def onset_envelope(y, sr, hop=256, n=1024, fmax=None):
+    """Spectral-flux onset envelope of the full mix (numpy only); fmax = only the bins below fmax Hz (the low end).
+    Returns (env, seconds per frame)."""
     mono = y.mean(axis=1).astype(np.float32)
     frames = np.lib.stride_tricks.sliding_window_view(mono, n)[::hop] * np.hanning(n).astype(np.float32)
     env = np.empty(len(frames), np.float32)
     prev = None
     for i in range(0, len(frames), 4096):  # in chunks to keep memory down
         m = np.log1p(100 * np.abs(np.fft.rfft(frames[i:i + 4096], axis=1)))
+        if fmax:
+            m = m[:, : max(2, int(fmax * n / sr) + 1)]
         d = np.diff(m, axis=0, prepend=m[:1] if prev is None else prev[None])
         env[i:i + len(m)] = np.maximum(d, 0).sum(axis=1)
         prev = m[-1]
@@ -489,6 +481,35 @@ def straight_markers(t_drop, bpm, n_before, n_after, fixed_one=False, ph=0.0):
     return mk
 
 
+def nonmusical_intro(beats, t_drop, min_beats=4, match=0.7, wobble=0.05) -> bool:
+    """Andy 06:06 Dec 18: "if its a looser intro it warps to the bpm of the next section" (06:38: call them non-musical intros). An intro (the beats walked
+    back from Bar 1, at least a bar of them) is loose when Beat This finds no steady beat in it: under 70% of the
+    walked beats have a Beat This beat within 10% of a beat, or its gaps wander more than 5% (typical deviation).
+    A steady intro, even at another tempo, keeps following its beats."""
+    b = np.asarray(beats, float)
+    rb, kd = fp_mod().regular_beats(b, t_drop)
+    if kd < min_beats:
+        return False
+    intro = rb[:kd + 1]
+    spb = float(np.median(np.diff(rb[kd:kd + 17]))) if len(rb) > kd + 4 else float(np.median(np.diff(rb)))
+    hit = [float(np.min(np.abs(b - t))) <= 0.1 * spb for t in intro[:-1]]
+    if np.mean(hit) < match:
+        return True
+    bt = b[(b >= intro[0] - 0.1 * spb) & (b <= intro[-1] + 0.01)]
+    g = np.diff(bt)
+    if len(g) < 3:
+        return True
+    return float(np.median(np.abs(g / np.median(g) - 1))) > wobble
+
+
+def changes_tempo(beats, t_drop) -> bool:
+    """True when the walked beats show a real tempo section (4+ bars, 6%+ off the main tempo; warpmap.main_tempo)."""
+    sys.path.insert(0, str(Path(__file__).parents[1] / "app"))
+    from warpmap import main_tempo
+    rb, kd = fp_mod().regular_beats(beats, t_drop)
+    return main_tempo([[float(k - kd), float(rb[k])] for k in range(len(rb)) if (k - kd) % 4 == 0]) is not None
+
+
 def grid_markers(y, sr, beats, downs, t_drop, fixed_one, half, checks=None, straight=None, live=None):
     """The full song's warp markers (everything warp_full writes except kick mode), so the scoreboard can score
     the grid without writing it. straight = the learned share above which a straight grid fitted to the drums wins
@@ -497,6 +518,17 @@ def grid_markers(y, sr, beats, downs, t_drop, fixed_one, half, checks=None, stra
     fp = fp_mod()
     straight = STRAIGHT_FIT if straight is None else straight
     live = LIVE_BAR if live is None else live
+    if (not live or LIVE_AUTO) and (LIVE_DRM is not None or ANCHOR_TON is not None):  # Andy 08:03 Dec 18: markers wherever the music drifts
+        got = anchor_markers(beats, t_drop, LIVE_DRM, ANCHOR_TON, fixed_one=fixed_one, tol=DRIFT_TOL)
+        if got:
+            mk, label, share = got
+            checks.append(f"markers where the music drifts over {DRIFT_TOL * 1000:.0f} ms, timed from the {label} "
+                          f"({len(mk)} markers, an attack on {share:.0%} of the beats)")
+            return mk
+        checks.append("no pattern on the Drums or Tonal stem: markers from the beat tracker")
+    if not half and straight and straight < 1.0 and changes_tempo(beats, t_drop):
+        checks.append("no straight grid: the song changes tempo")  # Andy 05:56 Dec 18: one straight tempo would flatten it
+        straight = 0.0
     if not half and straight and straight < 1.0:
         sh, bpm, ph = straight_fit(y, sr, beats, t_drop, drm=LIVE_DRM)
         if sh >= straight and bpm > 0:
@@ -525,6 +557,124 @@ def grid_markers(y, sr, beats, downs, t_drop, fixed_one, half, checks=None, stra
     if shifts:
         checks.append(f"1.1.1 snapped {shifts.get(0.0, 0) * 1000:+.0f} ms to the onset; {len(shifts)} markers snapped")
     return mk
+
+
+def anchor_markers(beats, t_drop, drm=None, ton=None, fixed_one=False, tol=0.03, win=0.06, min_rise=1.5,
+                   min_share=0.35, low_hz=200.0):
+    """Andy 08:03 Dec 18: "warp markers placed wherever they need to to make the song align to the grid; if the song
+    has drums use the drum stem, if no drums use the lowest frequencies from the tonal stem".
+    The beats are walked along Beat This (regular_beats). Each beat takes the clear attack on the anchor (the Drums
+    stem; with no drums, the Tonal stem below low_hz) within +-60 ms (never more than under half a 16th); a light
+    smoothing (+-4 beats) keeps a humanised hit from pulling the grid. Then a warp marker goes on a bar's 1 only where
+    the music drifts more than tol (30 ms) off a straight line between markers (fewest markers, Douglas-Peucker),
+    plus Bar 1 and the first and last beats. A stem with an attack on under 35% of the beats from Bar 1 on has no
+    pattern to follow. Returns (markers, "drums" | "tonal low end", share) or None."""
+    fp = fp_mod()
+    rb, kd = fp.regular_beats(beats, t_drop)
+    if len(rb) - kd < 16:
+        return None
+    for path, label, fmax in ((drm, "drums", None), (ton, "tonal low end", low_hz)):
+        if path is None or "Silent stems" in str(path) or not Path(path).exists():
+            continue
+        try:
+            src, ssr = sf.read(str(path), always_2d=True, dtype="float32")
+        except Exception:  # noqa: BLE001
+            continue
+        env, dt = onset_envelope(src, ssr, fmax=fmax)
+        times, hit = [float(x) for x in rb], [False] * len(rb)
+        for k in range(len(rb)):
+            t = float(rb[k])
+            spb = float(rb[min(k + 1, len(rb) - 1)] - rb[max(k - 1, 0)]) / (2 if 0 < k < len(rb) - 1 else 1)
+            w = min(win, 0.45 * spb / 4)
+            i0, i1 = max(0, int((t - w) / dt)), min(len(env), int((t + w) / dt) + 1)
+            lo, hi = max(0, int((t - spb / 2) / dt)), min(len(env), int((t + spb / 2) / dt))
+            seg = env[i0:i1]
+            if len(seg) > 2 and seg.max() >= min_rise * (np.median(env[lo:hi]) + 1e-9):
+                nt = (i0 + int(np.argmax(seg))) * dt + 512 / ssr
+                if abs(nt - t) <= w:
+                    times[k], hit[k] = nt, True
+        share = float(np.mean(hit[kd:]))
+        if share < min_share:
+            continue  # no pattern on this stem: try the next one
+        sm = np.r_[smooth_beats(times[:kd], hit[:kd], half=4), smooth_beats(times[kd:], hit[kd:], half=4)]
+        if fixed_one:
+            sm[kd] = float(rb[kd])  # Andy's own Bar 1 stays where he put it
+        pts = [[float(k - kd), round(float(sm[k]), 4)] for k in range(len(rb)) if (k - kd) % 4 == 0]
+        if pts[0][0] != float(-kd):
+            pts.insert(0, [float(-kd), round(float(sm[0]), 4)])
+        last = [float(len(rb) - 1 - kd), round(float(sm[-1]), 4)]
+        if pts[-1] != last:
+            pts.append(last)
+        z = next(i for i, q in enumerate(pts) if q[0] == 0.0)
+        keep = (fp._dp(pts[:z + 1], tol)[:-1] if z else []) + fp._dp(pts[z:], tol)
+        return [[b, t] for b, t in keep], label, share
+    return None
+
+
+def snap_bar1(mk, hits_for, checks=None, win=0.07):
+    """Andy 18:41 Dec 18: "for Bar 1, if there are drums from the very beginning use the drum hit markers to line up the
+    one; if there are no drums, use the hit transients from the Tonal, only if it's musical". The Bar 1 warp marker moves
+    onto the nearest hit within win (never more than a fifth of a beat) of the Drums stem when the drums play in Bar 1
+    (2+ hits in its first bar), else of the Tonal stem when it plays music there (2+ hits in the bar), else stays.
+    hits_for(kind) -> sorted hit seconds or None. Returns the markers (Bar 1 moved, nothing else)."""
+    z = next((i for i, m in enumerate(mk) if abs(m[0]) < 1e-6), None)
+    if z is None:
+        return mk
+    t = float(mk[z][1])
+    nxt = next((m for m in mk[z + 1:] if m[0] > 0), None)
+    spb = (float(nxt[1]) - t) / float(nxt[0]) if nxt else 0.5
+    w, bar = min(win, 0.2 * spb), 4 * spb
+    for kind, label in (("drm", "Drums"), ("ton", "Tonal")):
+        try:
+            h = hits_for(kind)
+        except Exception:  # noqa: BLE001
+            h = None
+        if not h:
+            continue
+        h = np.asarray(h, float)
+        if int(((h >= t - w) & (h < t + bar - w)).sum()) < 2:
+            continue  # this stem doesn't play in Bar 1
+        j = int(np.argmin(abs(h - t)))
+        if abs(h[j] - t) > w:
+            continue
+        out = [list(m) for m in mk]
+        out[z][1] = round(float(h[j]), 4)
+        if checks is not None:
+            checks.append(f"Bar 1 on the {label} hit ({(h[j] - t) * 1000:+.0f} ms)")
+        return out
+    return mk
+
+
+def zero_snap(t, paths, win=0.001, ctx=0.005):
+    """Andy 20:24 Dec 18: after Bar 1 sits on its hit, nudge it by under 1 ms to the one time where Full, Drums, Tonal and
+    Vocals are all closest to the zero line, so no clip starts with a click. Each file's wave is scaled by its own loudness
+    around Bar 1, so a loud stem doesn't outvote a quiet one. paths = audio files; unreadable ones are skipped."""
+    waves = []
+    for f in paths:
+        try:
+            with sf.SoundFile(str(f)) as fh:
+                sr = fh.samplerate
+                a = max(0, int((t - ctx) * sr))
+                fh.seek(a)
+                y = fh.read(int(2 * ctx * sr), always_2d=True)
+        except Exception:  # noqa: BLE001
+            continue
+        if not len(y):
+            continue
+        y = y.mean(axis=1)
+        sc = float(np.sqrt(np.mean(y ** 2)))
+        if sc < 1e-5:
+            continue  # silent here: it can't click
+        waves.append((y / sc, sr, a / sr))
+    if not waves:
+        return t
+    cand = t + np.arange(-win, win + 1e-9, 1 / 96000)
+    cost = np.zeros(len(cand))
+    for y, sr, t0 in waves:
+        x = t0 + np.arange(len(y)) / sr
+        cost += np.abs(np.interp(cand, x, y))
+    j = int(np.argmin(cost + 1e-4 * np.abs(cand - t) / win))  # ties go to the smaller move
+    return round(float(cand[j]), 6)
 
 
 def live_markers(y, sr, beats, t_drop, bar, fixed_one=False, drm=None, win=0.06, min_rise=1.5):
@@ -667,6 +817,23 @@ def warp_full(folder, drops_json=None, only=None, half=None, kick_bars=None, why
             checks.append(f"kick marker every 4 beats ({len(mk)} markers)")
         if not kick_mode:  # tracker grid, Live tempo or a straight grid fitted to the drums (grid_markers)
             mk = grid_markers(y, sr, beats, downs, t_drop, key is not None, half is True, checks)
+            # Andy 06:06 + 06:30 Dec 18: a non-musical intro (no music, no pattern of any kind: talking, rain, noise) plays
+            # at the next section's tempo. An intro with music keeps following its own beats. Without stems to tell,
+            # an intro with no steady beat at all counts as non-musical.
+            music = INTRO_MUSIC(p, t_drop) if INTRO_MUSIC is not None else None
+            if music is False or (music is None and nonmusical_intro(beats, t_drop)):
+                mk = [m for m in mk if m[0] >= 0]
+                checks.append("non-musical intro: no warp markers before Bar 1 (it plays at the groove's tempo)")
+        if BAR1_HITS is not None:  # Andy 18:41 Dec 18: Bar 1 sits on the Drums' hit, else the Tonal's when it plays music there
+            mk = snap_bar1(mk, lambda kind: BAR1_HITS(p, kind), checks)
+        if BAR1_FILES is not None:  # Andy 20:24 Dec 18: then nudge it under 1 ms to the quietest point of all four waves
+            z = next((i for i, m in enumerate(mk) if abs(m[0]) < 1e-6), None)
+            if z is not None:
+                zt = zero_snap(float(mk[z][1]), BAR1_FILES(p))
+                if zt != mk[z][1]:
+                    checks.append(f"Bar 1 on the zero line ({(zt - mk[z][1]) * 1000:+.2f} ms)")
+                    mk = [list(m) for m in mk]
+                    mk[z][1] = zt
         # Clip start on 1.1.1 (Andy 22:27 + warp-start-point rule): a drag from the browser starts on the 1; the
         # audio before it stays in the file and the warp markers before it are kept.
         fp.write_one(p, mk, "ComplexPro", 0.0, mk[-1][0], clip=CLIP_FOR("ful", p.stem) if CLIP_FOR else None)
@@ -685,11 +852,14 @@ DRIFT_TOL = 0.03  # app hook (Grid setting driftMs): a bar's 1 gets a drift mark
 MARKER_EVERY = 0  # app hook (Grid setting): 0 = drift markers only (8-bar max); N = a marker on the 1 every N beats
 LIVE_BAR = 0  # app hook (Andy 15:17 Dec 15, feel Live tempo): beats per bar; a warp marker on EVERY bar's 1 that follows the drummer
 LIVE_AUTO = False  # app hook: Live tempo came from a loose count, not Andy's pick, so test a straight grid first
+BAR1_HITS = None  # app hook (Andy 18:41 Dec 18): fn(song, 'drm'|'ton') -> hit seconds; Bar 1 lands on the hit
+BAR1_FILES = None  # app hook (Andy 20:24 Dec 18): fn(song) -> Full + stem audio files, for the zero-line nudge
+INTRO_MUSIC = None  # app hook (Andy 06:30 Dec 18): fn(song, Bar 1 s) -> True/False/None, does the intro have music
 LIVE_DRM = None  # app hook: the drum stem's path, so Live tempo markers land on the drum attack
+ANCHOR_TON = None  # app hook (Andy 08:03 Dec 18): the tonal stem's path; its low end times the markers when there are no drums
 STRAIGHT_FIT = 0.0  # app hook (learned, Andy 23:55 Dec 15): share of drum hits on a straight 16th grid above which the grid is straight from The One; 0 = off
 CLIP_FOR = None  # app hook: fn(stem type, song stem) -> clip settings for the .asd (loop brace, launch)
-PICKUP_BEATS = 3.0  # a first sound this many beats or more into a bar is a pickup: the clip starts on the next 1 (tunable)
-START_DB = {"drm": -20.0, "fill": -20.0, "perc": -20.0, "vox": -40.0, "ton": -40.0}  # Preset 1 [stems].start_db
+START_DB = {"drm": -20.0, "fill": -20.0, "perc": -20.0, "vox": -40.0, "ton": -40.0}  # first-sound level per stem type (silent-stem check, name offset)
 
 
 def _peak50(path):
@@ -715,29 +885,17 @@ def stem_first_sound(stem, full, thr_db, min_s=None, bleed_db=20.0):
     return None
 
 
-def _part_beat(mark: dict, want: str):
-    """The start (beats from 1.1.1) of the part labelled `want` ("Chorus 1") in the song's parts, else None."""
-    n = {}
-    for p in sorted((mark or {}).get("parts") or [], key=lambda p: p["b"]):
-        n[p["name"]] = n.get(p["name"], 0) + 1
-        lab = p["name"] if p["name"] in ("Intro", "Outro") else f"{p['name']} {n[p['name']]}"
-        if lab == want:
-            return float(p["b"])
-    return None
-
-
-def warp_stems(folder, only=None, drm_from="drop", vt_from="first", pickup="next", bases=None, files=None, from_parts=None,
-               clip_for=None, pickup_beats=None, start_db=None):
+def warp_stems(folder, only=None, bases=None, files=None, clip_for=None, start_db=None):
     """Steps 6/7 (Andy 22:42): every stem in FOLDER/Stems is the WHOLE song split, so it takes the full song's
-    saved .asd markers unchanged. Its clip start (preview + drag) is the half beat nearest its first sound over the
-    stem type's level (drums -20 dB, vox/ton -40 dB), never after the first sound by more than 60 ms. Drums are
-    Beats mode with dense transients, vox/ton Complex Pro. Audio is not touched."""
+    saved .asd markers unchanged. Every stem clip starts on Bar 1 (1.1.1): there are no clip starts any more (Andy
+    06:26 Dec 18, the rack pads' clips start at their sections). The stem's first sound (over the stem type's level:
+    drums -20 dB, vox/ton -40 dB) is still found, only to set a stem with nothing but bleed aside and for the
+    name's beat offset. Drums are Beats mode with dense transients, vox/ton Complex Pro. Audio is not touched."""
     sys.path.insert(0, str(Path(__file__).parent))
     import format_proof as fp
     folder = Path(folder)
     # per-call settings (the batch writes several songs' clips at once on threads; module globals are the fallback)
     clip_for = clip_for if clip_for is not None else CLIP_FOR
-    pickup_beats = float(pickup_beats if pickup_beats is not None else PICKUP_BEATS)
     sdb = dict(start_db) if start_db is not None else START_DB
     ledger_f, ledger = _asd_ledger(folder)
     log = []
@@ -766,15 +924,11 @@ def warp_stems(folder, only=None, drm_from="drop", vt_from="first", pickup="next
         if sasd.exists() and fp.live_saved(sasd) and ledger.get("Stems/" + stem.name) != _sha(sasd):
             print(f"keep hand-saved warp: {stem.name}")
             continue
-        mark = _song_marks(full, folder, base)
         g = fp.tool("read", fasd)
         mk = g["markers"]
         bs, ts = np.array([m[0] for m in mk], float), np.array([m[1] for m in mk], float)
-        thr = float(((mark or {}).get("start_db") or {}).get(typ, sdb[typ]))
+        thr = float(sdb[typ])
         t0 = stem_first_sound(stem, full, thr)
-        # Clip start (Andy 23:22): always on a bar's 1. Drums: the 1 of the main groove (the song's 1.1.1), or the
-        # first bar after it if the drums only come in later. Vox/ton: the 1 of the bar holding the first sound; a
-        # pickup (first sound in the last beat of a bar) starts on the next 1. Audio before stays in the file.
         drums = typ in ("drm", "fill", "perc")
         if t0 is None:
             # nothing but bleed (Green Onions vox, Andy 00:24): set aside for a listen, never deleted
@@ -786,43 +940,8 @@ def warp_stems(folder, only=None, drm_from="drop", vt_from="first", pickup="next
             print(f"{stem.name}: no sound over {thr:g} dB -> {dest}")
             log.append({"stem": stem.name, "silent": True})
             continue
-        else:
-            b0 = float(np.interp(t0, ts, bs)) + 0.06 / max(1e-3, float(np.median(np.diff(ts) / np.diff(bs))))
-            bar = float(np.floor(b0 / 4) * 4)
-            start = bar + 4 if (b0 - bar >= pickup_beats and (mark or {}).get("pickup", pickup) == "next") else bar
-            m = mark or {}
-            it = None  # Andy 07:36 Dec 16: the Intro is just a part; clips start/end from sections, never from an Intro mark
-            if m.get("intro") == "pickup":  # ADR 0083: an old-shape mark kept the Pickup in the Intro's slot
-                it = None
-            # ADR 0083 rule 5: the Intro sits on its real first hit (any whole beat), not rounded to a bar
-            ib = float(round(float(np.interp(it, ts, bs)))) if it is not None and m.get("intro") not in (None, "none") else None
-            # Where clips start (ADR 0070): the batch answers, or the song's own setting from the app.
-            # drums: "drop" (default, the main groove's 1), "intro" (the Intro's bar) or "first" (first hit's bar).
-            # vox/ton: "first" (default, bar of the first sound), "drop" or "intro".
-            how = m.get("drums_from", drm_from) if drums else m.get("vt_from", vt_from)
-            if how == "drop":
-                start = 0.0
-            elif how == "intro":
-                start = ib if ib is not None else (0.0 if drums else max(start, 0.0))
-            elif not drums and mark:  # "first": the bar of the first sound; with an Intro marked, sound before it is bleed
-                kind = "none" if it is None else (mark.get("intro") or "none")
-                if kind == "none" or it is None:
-                    pass  # no Intro: the first sound decides (an unconfirmed batch mark must not pull it to 1.1.1)
-                elif start < 0:  # nothing of the stem starts before the Intro (earlier sound is bleed)
-                    ib2 = float(np.interp(it, ts, bs))
-                    start = max(start, round(ib2) if kind == "downbeat" else float(np.ceil((ib2 - 0.01) / 4) * 4))
-            start = max(start, float(np.ceil(bs[0] / 4) * 4) if bs[0] % 4 else float(bs[0]))
-            # Andy 18:39: a stem can start at a named part ("vocals start at Chorus 1"), the song's own pick first,
-            # then the folder's; a song without that part keeps the rule above
-            pf = (m.get("from") or {}).get(typ) or (from_parts or {}).get(typ)
-            if pf and str(pf).startswith("part:"):
-                pb = _part_beat(m, str(pf)[5:])
-                if pb is not None:
-                    start = pb
-        mm = mark or {}
-        start = 0.0  # Andy 07:43 Dec 16: no per-stem start any more (racks take each section's region): every stem clip starts on the Groove; old from/starts/drums_from stay as data
-        end = (mm.get("ends") or {}).get(typ, (mm.get("ends") or {}).get("ful"))
-        end = float(end) if end is not None else float(bs[-1])
+        start = 0.0  # every stem clip starts on Bar 1 (old from/starts/ends/drums_from/start_db in a song's marks are ignored)
+        end = float(bs[-1])  # the whole stem to the last marker: no clip end either (Andy 06:51 Dec 18)
         fp.write_one(stem, mk, "Beats" if drums else "ComplexPro", start, max(end, start + 1), clip=clip_for(typ, base) if clip_for else None,
                      detect={"delta": 0.005, "gap_ms": 20.0, "k": 4} if drums else None)
         ledger["Stems/" + stem.name] = _sha(sasd)

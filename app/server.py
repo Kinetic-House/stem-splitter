@@ -165,6 +165,7 @@ class H(BaseHTTPRequestHandler):
         self.send_response(206 if rng else 200)
         self.send_header("Content-Type", "audio/flac" if p.suffix.lower() == ".flac" else "audio/wav")
         self.send_header("Accept-Ranges", "bytes")
+        self.send_header("X-Audio-Sig", f"{size}-{int(p.stat().st_mtime)}")  # the page re-reads a cached song when this changes
         self.send_header("Content-Length", str(b - a + 1))
         if rng:
             self.send_header("Content-Range", f"bytes {a}-{b}/{size}")

@@ -47,10 +47,10 @@ function shellInit() {
   // the frame: right panel | [top bar + list + waveform] (Andy v21; mirrored 06:38 Dec 17: Home/Tests/Export + pads on the left edge)
   const frame = document.createElement('div'); frame.id = 'frame'; const lcol = document.createElement('div'); lcol.id = 'lcol';
   main.parentElement.insertBefore(frame, main); lcol.append(tb, main);
-  const rp = document.createElement('aside'); rp.id = 'rpanel'; rp.setAttribute('aria-label', 'Home, Tests, Export and the song rack');
-  rp.innerHTML = `<div id="rphd"><span class="rptabs" role="tablist">${[['home', 'Home', 'home'], ['tests', 'Tests', 'tests'], ['export', 'Export', 'exp']].map(([k, l, i]) => `<button data-rp="${k}" role="tab" title="${l}" aria-label="${l}">${ic(i, 16)}</button>`).join('')}</span><span style="flex:1"></span><button id="rppref" class="rpico" title="More: watched folder, Preferences (⌘,)" aria-label="More" aria-haspopup="menu" aria-expanded="false">${ic('more', 16)}</button><button id="rpgo" class="go"></button></div><div id="rptop"></div><div id="rpbot"></div>`;
+  const rp = document.createElement('aside'); rp.id = 'rpanel'; rp.setAttribute('aria-label', 'Home, Lab, Export and the song rack');
+  rp.innerHTML = `<div id="rphd"><span class="rptabs" role="tablist">${[['home', 'Home', 'home'], ['tests', 'Lab', 'tests'], ['export', 'Export', 'exp']].map(([k, l, i]) => `<button data-rp="${k}" role="tab" title="${l}" aria-label="${l}">${ic(i, 16)}</button>`).join('')}</span><span style="flex:1"></span><button id="rppref" class="rpico" title="More: watched folder, Preferences (⌘,)" aria-label="More" aria-haspopup="menu" aria-expanded="false">${ic('more', 16)}</button><button id="rpgo" class="go"></button></div><div id="rptop"></div><div id="rpbot"></div>`;
   frame.append(rp, lcol);
-  const fb = $('#footbar'); if (fb) frame.after(fb);  // Andy 23:44 Dec 17: app-wide notes + scan progress in a thin footer the full width of the window, like Live's status bar
+  const fb = $('#footbar'); if (fb) { frame.after(fb); const sp = document.createElement('div'); sp.id = 'rpstrip'; sp.hidden = true; fb.prepend(sp); }  /* Andy 20:18 Dec 18: the Checking / Scan strip lives at the far left of the footer */  // Andy 23:44 Dec 17: app-wide notes + scan progress in a thin footer the full width of the window, like Live's status bar
   if (typeof applySizes === 'function') requestAnimationFrame(applySizes);  // Andy 06:37 Dec 16: the lower panel fits the rack's 2 rows (needs the panel's width)
   // the path heads the song list (it was moved into the left panel)
   const cr = $('#crumbs'), tl = tb.querySelector('#tleft'); if (cr && tl) tl.append(cr);  // Andy 22:22 Dec 15: one top bar, the path on its left
@@ -77,15 +77,16 @@ function shellInit() {
   if (typeof testsInit === 'function') testsInit();
 }
 function rpFit() { const lib = $('#lib'), tb = $('#topbar'), hd = $('#rphd'), top = $('#rptop'); if (!lib || !tb || !hd || !top) return;
-  hd.style.height = tb.offsetHeight + 'px'; top.style.height = Math.max(120, lib.offsetHeight) + 'px'; if (typeof rkFit === 'function') rkFit(); }
+  const tall = S.stepOpen && S.panel === 'tests' && S.tab !== 'learn' && innerHeight >= 1000 ? Math.round(0.6 * innerHeight - $('#rphd').offsetHeight) : 0;  // Andy 20:28 Dec 18: a score bar's page gets a taller panel on a big monitor (the pads shrink)
+  hd.style.height = tb.offsetHeight + 'px'; top.style.height = Math.max(120, tall, lib.offsetHeight) + 'px'; if (typeof rkFit === 'function') rkFit(); }
 function wrapHooks() {
   // hooks into the other screens (hooks.js; the frame is order 30: after train and process, before rails)
   // Home lists only the finished songs (Andy 17:44: "home is where user can listen to everything that is confirmed")
   // (Andy v21: Home lists the whole folder; picking a song opens it in the waveform below)
   onBefore('renderTray', 'shell', 30, () => { viewSync(); });
   onAfter('renderTray', 'shell', 30, () => { batchTidy(); shellRender();
-    // Learn always has a song open (its list is locked while learning): the first one to learn, once the list is in
-    if (S.tab === 'learn' && !S.song && !S.libLoading && (S.lib || []).length && S.autoOpenFor !== S.folder) { S.autoOpenFor = S.folder; const first = S.stepTop || (typeof trainNextAfter === 'function' && trainNextAfter(null)) || listRels().find((r) => stepKeyOf(r) === 'answer'); if (first) setTimeout(() => { if (!S.song) { setLibSel(first); openSong(first, false, true); } }, 0); } });
+    // Learn always has a song open (its list is locked while learning): where he left off, once the list, the test and his ticks are in
+    if (S.tab === 'learn' && !S.song && !S.libLoading && (S.lib || []).length && S.autoOpenFor !== S.folder && S.train && (S.panel !== 'tests' || S.tests)) { S.autoOpenFor = S.folder; const first = checkResume(localStorage.getItem('stemapp.lastSong')); if (first) setTimeout(() => { if (!S.song) { setLibSel(first); openSong(first, false, true); } }, 0); } });
   // Andy 2026-12-16 05:26: the app reopens the last song he had (no autoplay); if it's gone, the first song in the list
   onAfter('renderTray', 'shell', 31, () => { if (S.reopened || S.song || S.tab === 'learn' || S.libLoading || !(S.lib || []).length) return; S.reopened = true;
     const last = localStorage.getItem('stemapp.lastSong'), rels = listRels(), rel = last && (S.lib || []).some((d) => d.rel === last) ? last : rels[0]; if (rel) setTimeout(() => { if (!S.song) openSong(rel); }, 0); });
@@ -126,8 +127,22 @@ function lvIntoSongbar() { if (!S.lvEls) S.lvEls = [$('#lvvol'), $('#lvmet')];  
 function shellHint(h) { let el = $('#rlhint'); const ww = $('#wavewrap');
   if (!h && ww && S.tab === 'learn' && learnAllDone()) h = DONE_H;  // nothing left to learn here: say so (Andy 18:45)
   if (!h || !ww || S.tab !== 'learn') { if (el) el.remove(); for (const id of ['#rlflash']) { const x = $(id); if (x) x.remove(); } return; }
-  if (!el || el.parentElement !== ww) { if (el) el.remove(); el = document.createElement('div'); el.id = 'rlhint'; el.className = 'bubble'; ww.append(el); }
+  if (!el || !el.classList.contains('bubble')) { if (el) el.remove(); el = document.createElement('div'); el.id = 'rlhint'; el.className = 'bubble'; }
+  hintPlace(el);
   if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = bubbleHtml(h); } bubblePlace(); }
+// Andy 16:19 Dec 18 (thread "Move the pop-up questions into the Tests panel"): while checking, the question box sits in
+// the left panel under the step it asks about (the "now" row of This song), and the "Next: … Continue / Stay" box takes
+// the Checking button's place. Without the steps list (no panel room) they fall back to floating over the waveform.
+function hintPlace(el) { const s = S.tab === 'learn' && $('#rptop .scsong'), ww = $('#wavewrap');
+  if (s) { const cur = s.querySelector('.scrow.cur'); el.classList.add('inpanel');
+    if (cur) { if (el.previousElementSibling !== cur) cur.after(el); } else if (el.parentElement !== s || el.nextElementSibling) s.append(el); return; }
+  el.classList.remove('inpanel'); if (ww && el.parentElement !== ww) ww.append(el); }
+function batchPlace(el) { const t = $('#rptop .tcheck'), ww = $('#wavewrap');
+  if (t) { t.style.display = 'none'; el.classList.add('inpanel'); if (el.previousElementSibling !== t) t.after(el); requestAnimationFrame(() => el.scrollIntoView({ block: 'nearest' })); return; }
+  el.classList.remove('inpanel'); if (ww && el.parentElement !== ww) ww.append(el); }
+// the left panel is rebuilt from HTML: the two boxes are lifted out first and put back after
+function panelBoxesKeep(top) { return ['#rlhint', '#rlbatch'].map((q) => $(q)).filter((x) => x && top.contains(x)).map((x) => (x.remove(), x)); }
+function panelBoxesBack(els) { for (const x of els) { if (x.id === 'rlhint') hintPlace(x); else if (RL.batchAsk) batchPlace(x); else ($('#wavewrap') || document.body).append(x); } }
 function setTab(k, init) {
   const prev = S.tab; S.tab = k; localStorage.setItem('stemapp.tab', k); document.body.dataset.tab = k;
   if (k !== 'learn') { S.panel = k; localStorage.setItem('stemapp.panel', k); }
@@ -148,6 +163,14 @@ function setTab(k, init) {
   if (k === 'learn' && !init && !S.song && S.stepTop) openSong(S.stepTop);
   if (k === 'learn' && S.song) { const sh = (n) => { const row = rowEl(S.song); if (row) row.scrollIntoView({ block: 'nearest' }); else if (n < 20) setTimeout(() => sh(n + 1), 150); }; setTimeout(() => { sh(0); if (S.full && typeof draw === 'function') draw(); }, 0); }
   shellRender(true);
+}
+// Andy 15:36 Dec 18: a reload in Check reopens the song he was on; if its Bar 1 is checked by now, the next one to check
+// (it opened the list's top song, a test song whose Bar 1 he had already checked)
+function checkResume(last) {
+  const tests = typeof testsOnly === 'function' && testsOnly(), rels = listRels();
+  const open = last && rels.includes(last) && (tests ? inTestRun(last) && !(((S.train.songs || {})[last] || {}).done || [])[7] : stepKeyOf(last) === 'answer');
+  if (open) return last;
+  return (tests ? testNextRel(null) : S.stepTop || trainNextAfter(null)) || rels.find((r) => stepKeyOf(r) === 'answer') || null;
 }
 function openInLearn(rel) {
   setTab('learn'); setLibSel(rel);
@@ -232,7 +255,7 @@ function shellRender(force) {
 }
 // the right panel's header and top half (the bottom half is the song rack: rack.js)
 function rpRender(force) {
-  const rp = $('#rpanel'); if (!rp) return; const run = S.job && S.job.running, learn = S.tab === 'learn';
+  const rp = $('#rpanel'); if (!rp) return; stripRender(); const run = S.job && S.job.running, learn = S.tab === 'learn';
   for (const b of rp.querySelectorAll('[data-rp]')) { const on = b.dataset.rp === S.panel; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
   const go = $('#rpgo');
   // Andy 16:59 Dec 16: the corner button follows the tab: the lightbulb on Tests (lit while learning), Export on
@@ -240,17 +263,32 @@ function rpRender(force) {
   const xp = !learn && S.panel === 'export', bulb = learn && S.panel !== 'tests';  // Andy 01:47 Dec 18: on Tests, Check is in the test box (tests.js checkBtnHtml); the corner bulb is only the stop button while checking elsewhere
   go.hidden = !xp && !bulb; go.classList.toggle('lit', learn);  // on Export, 'lit' = settings open (set below)
   // Andy 20:09 Dec 16: on Export the button is an export icon, the same place and style as the lightbulb
-  if (xp) { go.innerHTML = ICON.exp; go.dataset.sh = 'xset'; go.disabled = false;  /* Andy 02:56 Dec 18: Set sends to Live, so this only opens the settings */ go.classList.toggle('lit', !!S.rpSetOpen);
+  if (xp) { go.innerHTML = ICON.exp; go.dataset.sh = 'xset'; go.disabled = false;  /* Andy 02:56 Dec 18: Export settings */ go.classList.toggle('lit', !!S.rpSetOpen);
     go.setAttribute('aria-pressed', String(!!S.rpSetOpen)); go.title = S.rpSetOpen ? 'Back to the songs sent to Live' : 'Export settings'; go.setAttribute('aria-label', 'Export settings'); }
   else { go.innerHTML = ICON.bulb; go.dataset.sh = learn ? 'learnoff' : 'learn'; go.disabled = false; go.setAttribute('aria-pressed', String(learn));
     go.title = learn ? 'Checking: click to stop (Esc)' : testRun() ? `Check: start ${testRun().name} (its songs first, one question at a time)` : S.panel === 'tests' && S.tests ? 'Check: make the next test run and start it' : 'Check: go through the songs Scan isn\'t sure of, one question at a time'; go.setAttribute('aria-label', learn ? 'Stop checking' : 'Check'); }
   // Andy 16:59 Dec 17: on Tests the song's steps moved to the Results view over the waveform (results.js); the panel
   // keeps the test results, pinned to its bottom. While checking, the steps list stays on top as before.
-  const top = $('#rptop'), body = learn ? songScoreHtml() + (S.panel === 'tests' ? testsHtml() : '') : S.panel === 'tests' ? testsHtml() : S.panel === 'home' ? homeHtml() : exportHtml();
+  const top = $('#rptop'), body = learn ? (S.panel === 'tests' ? testsHtml() + songScoreHtml() : songScoreHtml()) :  // Andy 16:46 Dec 18: the whole test on top, this song (steps + question) at the bottom
+    S.panel === 'tests' ? testsHtml() : S.panel === 'home' ? homeHtml() : exportHtml();
   RES.render();
   if (!force && top.dataset.h === body) return; if (top.contains(document.activeElement) && document.activeElement.matches('input')) return;  // not while he types a setting
-  top.dataset.h = body; top.innerHTML = body;
+  const kept = panelBoxesKeep(top); top.dataset.h = body; top.innerHTML = body; panelBoxesBack(kept);
 }
+// Andy 18:44 Dec 18 (thread "Unify the Scan, Check and Test screens"): ONE strip at the top of the left panel, on every tab,
+// says what the app is doing now: "Scan is running: 3 of 6 · song" (Stop) and/or "Checking: AI tools test, song 3 of 36".
+// Quiet when nothing runs. The footer keeps only notes and problems.
+function stripHtml() {
+  const j = S.job || {}, rows = [];
+  if (j.running) { const own = !['export', 'group', 'keys', 'sections'].includes(j.kind), txt = jobLine(j), pct = j.total ? Math.round(100 * (j.done || 0) / j.total) : 0,
+      body = own ? `<b>Scan</b> is running: ${esc(txt.replace(/^\w+\s*/, ''))}` : esc(txt);
+    rows.push(`<div class="strow"><span class="stx" title="${esc((j.folder ? j.folder.split('/').pop() + ' · ' : '') + (j.step || '') + ' · ' + (j.song || ''))}">${body}</span>${j.folder && j.folder !== (S.folder || '').replace(/\/$/, '') ? `<button class="tlink" id="jobopen" data-fo="${esc(j.folder)}" title="Open the folder this run is working on">Open folder</button>` : ''}${j.kind === 'export' ? '' : j.step === 'Stopping' ? '<span class="mut">Stopping…</span>' : `<button class="tlink" data-sh="pause" title="Stop now. Songs not finished go back to Waiting (nothing is left half written); Start picks them up." aria-label="Stop">Stop</button>`}<i class="stbar" style="width:${pct}%"></i></div>`); }
+  if (S.tab === 'learn') { const r = S.panel === 'tests' && typeof testsShownRun === 'function' ? testsShownRun() : null;
+    rows.push(`<div class="strow"><span class="stx"><b>Checking</b>: ${r ? `${esc(r.name)}, song ${Math.min(r.rels.length, r.done.length + 1)} of ${r.rels.length}` : 'songs Scan isn\'t sure of'}</span></div>`); }
+  return rows.join('');
+}
+function stripRender() { const el = $('#rpstrip'); if (!el) return; const h = stripHtml(); if (el.dataset.h === h) return; el.dataset.h = h; el.innerHTML = h; el.hidden = !h; }
+document.addEventListener('click', (e) => { const o = e.target.closest('#rpstrip #jobopen'); if (o) openFolder(o.dataset.fo); });
 // #proc (the scoreboard: process.js) is moved between its hidden holder and the scores panel's slot
 function procHold() { const pr = $('#proc'); if (pr) parkEl(pr); return pr; }
 function procIntoPanel() { const pr = $('#proc'), slot = $('#bbody .procslot'); if (pr && slot && pr.parentElement !== slot) slot.append(pr); }
@@ -318,9 +356,9 @@ function exportHtml() {
   const rows = (V.queue || []).map((r) => row(r, 'sending…', 'q')).join('') + (V.sent || []).map((x) => row(x.rel, wait(x) ? (V.live_open ? 'tags wait: Live open' : 'tags next') : sentAgo(x.at))).join('');
   const nWait = (V.sent || []).filter(wait).length;
   return `<div class="rpbody"><div class="xshead">Sent to Live${(V.sent || []).length ? ` · ${(V.sent || []).length}` : ''}</div>
-    ${rows ? `<div class="xslist">${rows}</div>` : '<div class="xsnone">Nothing sent yet. A song goes to Live the moment you set it.</div>'}
-    <p class="xsnote">Setting a song writes its rack straight away.${nWait && V.live_open ? ` Live tags go on ${nWait === 1 ? 'that rack' : `those ${nWait} racks`} once Live is closed.` : ''}</p>
-    <div class="xsbtns">${un.length ? `<button class="tb" data-sh="sendold" title="Songs set before Set sent them to Live">Send ${un.length} set song${un.length === 1 ? '' : 's'}</button>` : ''}${(V.sent || []).length ? '<button class="tb" data-sh="undosent" title="Take the newest rack back out of Live\'s folder (the song stays set)">Undo last</button>' : ''}</div></div>`;
+    ${rows ? `<div class="xslist">${rows}</div>` : '<div class="xsnone">Nothing sent yet. Songs only go to Live from here.</div>'}
+    <p class="xsnote">Songs only go to Live when you press Send.${nWait && V.live_open ? ` Live tags go on ${nWait === 1 ? 'that rack' : `those ${nWait} racks`} once Live is closed.` : ''}</p>
+    <div class="xsbtns">${un.length ? `<button class="tb" data-sh="sendold" title="Write the racks of these set songs into Live\'s folder">Send ${un.length} set song${un.length === 1 ? '' : 's'}</button>` : ''}${(V.sent || []).length ? '<button class="tb" data-sh="undosent" title="Take the newest rack back out of Live\'s folder (the song stays set)">Undo last</button>' : ''}</div></div>`;
 }
 function rpChange(e) { const t = e.target; if (!t.dataset || !t.dataset.xs) return; const k = t.dataset.xs, v = t.value.trim(); if (!S.rkExp) S.rkExp = {}; S.rkExp[k] = v;
   api('/api/settings', { [k]: v }).catch((x) => status(x.message, 4000)); S.namesKey = null; batchNames(); }
@@ -348,7 +386,8 @@ async function shAct(k) {
   if (k === 'pause') { try { const r = await api('/api/job/stop', {}); if (!r.ok) status(r.why || 'Nothing to stop', 4000); } catch (x) { status(x.message, 4000); } return refreshTray(); }
   if (k === 'scores') { S.scores = !S.scores; S.lhist = S.scores; if (S.scores) S.laneScores = null; if (S.scores && !S.tuning && typeof loadTuning === 'function') loadTuning(); procRender(true); return shellRender(true); }
   if (k === 'learn') return S.panel === 'tests' && typeof testsLearn === 'function' ? testsLearn() : setTab('learn');
-  if (k === 'learnoff') { if (typeof railsLeave === 'function' && typeof railsOn === 'function' && railsOn()) railsLeave(); return setTab(S.panel); }
+  if (k === 'mine') { S.mineFrom = S.panel; S.panel = 'home'; return setTab('learn'); }  // Andy 18:46 Dec 18: the Lab tab's "Your songs" Check walks his own songs, not the test
+  if (k === 'learnoff') { const back = S.mineFrom; S.mineFrom = null; if (back) S.panel = back; if (typeof railsLeave === 'function' && typeof railsOn === 'function' && railsOn()) railsLeave(); return setTab(S.panel); }
   if (k === 'probs') { S.showProb = !S.showProb; return shellRender(true); }
   if (k === 'xset') { S.rpSetOpen = !S.rpSetOpen; return shellRender(true); }
   if (k === 'sendold') { const rels = unsentRels(); if (!rels.length) return; try { const r = await api('/api/rack/send', { rels }); status(`Sending ${r.queued} song${r.queued === 1 ? '' : 's'} to Live…`, 3000); } catch (x) { status(x.message, 6000); } return sentLoad(true); }
@@ -403,8 +442,12 @@ function bubblePlace() {
   const el = $('#rlhint'), cv = $('#cv'), ww = $('#wavewrap'); if (!el || !cv || !ww || S.p0 == null || !S.span) return;
   const W = cv.clientWidth, off = cv.offsetLeft, top = cv.offsetTop, px = (b) => off + ((b - S.p0) / S.span) * W;
   const b = el.dataset.h === DONE_H ? null : bubbleBeat(), x = b == null ? null : px(b), seen = x != null && x >= off && x <= off + W;
-  // Andy 06:44 Dec 17 (mirrored layout): the box ALWAYS sits top left; the view keeps Bar 1 to its right
-  el.style.left = (off + 12) + 'px'; el.style.top = (top + 16) + 'px';
+  // Andy 05:31 Dec 18: the box docks at the bottom left of the library panel, just above the waveform's toolbar, so it
+  // never covers the waveform (was top left over the waveform, Andy 06:44 Dec 17)
+  const tr = $('#tray'), sb = $('#songbar'), tl = tr && tr.offsetParent ? tr.getBoundingClientRect() : null, st = sb ? sb.getBoundingClientRect() : null;
+  if (el.classList.contains('inpanel')) { el.classList.remove('dock'); el.style.left = el.style.top = el.style.bottom = ''; }
+  else if (tl && st) { el.classList.add('dock'); el.style.left = (tl.left + 12) + 'px'; el.style.top = 'auto'; el.style.bottom = (innerHeight - st.top + 12) + 'px'; }
+  else { el.classList.remove('dock'); el.style.left = (off + 12) + 'px'; el.style.top = (top + 16) + 'px'; el.style.bottom = ''; }
   const lit = el.dataset.h === DONE_H ? null : bubbleLit();  // Andy 23:47: no dark overlay; only the flash below
   // Andy 23:44: on each new question the thing it asks about flashes 3 times: the line (The One, Intro, a part's start,
   // a warp flag) or the whole region (a fill)
@@ -466,7 +509,7 @@ function songScoreHtml() { const rel = S.song; if (!rel) return '<div class="scs
   const order = typeof TORDER !== 'undefined' ? TORDER : [0, 7, 2, 1, 4, 5];
   // Andy 01:59 Dec 18: one plain line per step, the same words as the song's Results view ("3 of 10 right"); the
   // one-box-per-marker detail lives only in Results (results.js)
-  order.forEach((i, n) => { const st = r.steps.find((x) => x.step === i); if (!st || (i === 5 && typeof tTestSong === 'function' && tTestSong())) return;  /* a test song has no Vocals step (Andy 05:04 Dec 18) */ const cur = S.tstep === i, cls = st.done ? 'ok' : cur ? 'cur' : st.none ? 'off' : '';
+  order.forEach((i, n) => { const st = r.steps.find((x) => x.step === i); if (!st || (i === 5 && typeof tTestSong === 'function' && tTestSong())) return; if (typeof tSkip === 'function' && tSkip(i) && !st.done && S.tstep !== i) return;  /* Andy 16:58 Dec 18 (compact panel): steps Check won't ask (warp first: only Beats + Bar 1 on test songs) aren't listed */  /* a test song has no Vocals step (Andy 05:04 Dec 18) */ const cur = S.tstep === i, cls = st.done ? 'ok' : cur ? 'cur' : st.none ? 'off' : '';
     const ok = st.boxes.filter((b) => b.s === 'ok').length, fx = st.boxes.filter((b) => b.s === 'fix').length;
     const sum = st.none ? '<span class="td">no stem</span>' : ok + fx ? `<span class="${fx ? 'fx' : 'ok'}">${ok} of ${ok + fx} right</span>` : st.done ? '<span class="ok">done</span>' : `<span class="td">${cur ? 'now' : 'to check'}</span>`;
     h += `<div class="scrow ${cls}"><span class="scn">${n + 1}</span><span class="scl">${esc(st.name === 'Start' ? 'Bar 1' : st.name)}</span><span class="scv">${sum}</span></div>`; });

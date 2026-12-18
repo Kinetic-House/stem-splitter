@@ -349,7 +349,7 @@ Andy (thread "Audit every panel of the app's UI"), one card each:
 - **Never an empty bottom half:** opening a folder, or switching tab with nothing open, opens the lit row or else the top song of the list, without playing (`openTopSong()` in library.js). His last song still reopens at start-up.
 - **Song rack keeps all 16 pads** on screen, empty rows too, so it mirrors the Push.
 - **One naming rule:** racks follow Preferences > Names, the stems' rule, without the stem tag ("64_G#m Albert King - Angel of Mercy.adg"). The Export settings show the example name and a link to Names; no separate Rack name pattern.
-- **Two right-click menus:** the coloured part blocks hold part things (type, remove, new part, chords, song note); the waveform holds warp, Bar 1, Warp from here, zoom and Quantize.
+- **Two right-click menus:** the coloured part blocks hold part things (type, remove, new part, chords); the waveform holds warp, Bar 1, Warp from here, zoom and Quantize.
 - **Part blocks show only their name.** The chords show when the block is hovered.
 - **Smaller windows shrink the left side first:** the Home/Tests/Export + Song rack column is `clamp(300px, 30vw, 420px)`; the pads size from it.
 - **Small labels are `--grey-300`** (#b4b4b4, at least 4.5:1 on panels and rows): list headings, "Song rack", the Check panel's small headings, empty score boxes. Still quieter than song names.
@@ -416,7 +416,7 @@ Andy picked one fixed stacking order for the whole app (pop-ups always on top of
 | Floating panels | `--z-panel` 20 | the Export tray |
 | Pop-ups and menus | `--z-pop` 30 | right-click menus, ⋯ menu, volume and metronome sliders, key and tempo lists, stem settings, history, Check batch box |
 | Pop-up from a pop-up | `--z-pop-2` 31 | type box (⌘R), name row, skip menu, chord box |
-| Notes and tips | `--z-note` 40 | song notes, hover tips |
+| Pop-ups and tips | `--z-note` 40 | waveform pop-ups, hover tips |
 | Windows | `--z-window` 50 | Preferences, the leave-this-song question, count-in, pause, the old ask window |
 | Tip on a window | `--z-window-tip` 51 | Preferences' ⓘ tip |
 
@@ -440,3 +440,24 @@ Andy picked one fixed stacking order for the whole app (pop-ups always on top of
 - Scan page (bottom right, where Scores opened; Esc / Close): left, one row per score (Bar 1, Intro, Parts, Drums, Next
   part, Tempo, Fills) with this test next to all songs and the trend line, then Lanes; right, Tests (click one to show it,
   "+ Make the next test" once the open one is finished), What Scan learned (no Learn now), songs learned from, Fix songs.
+
+## 24. Names for messages (2026-12-18)
+
+Andy: the dark note over the waveform about the open song (toast() in core.js) is called a **waveform pop-up**. App-wide messages sit in the **status line** (the footer). Notes Andy writes on a song no longer exist.
+
+## 25. Check's questions live in the left panel (2026-12-18)
+
+- **The question box sits under the step it asks** (Andy 16:24, card, thread "Move the pop-up questions into the Tests panel"): while checking, the box (question, choice buttons, Next, Skip song) opens inside the left panel right under the "now" row of This song (Beats, Bar 1, Parts…). The rows below move down. It no longer floats over the song list or the waveform; it falls back to floating only when the panel has no steps list.
+- **The "Next: … Continue / Stay" box takes the Checking button's place** in the test box, and the panel scrolls to show it. While checking, the left panel scrolls rather than cutting anything off.
+- Both are part of the panel, not boxes (Andy 16:35 "make them look like part of the panel"): no edge, no own background, no shadow. The question reads as the open part of its step row (indented to the step name, one row line under it); the Continue line sits in the test box with a full-width orange Continue like the Checking button, Stay grey beside it.
+- **Balance while checking** (Andy 16:36 "check for balance and hierarchy"): the question's Next is the one orange thing, so the Checking button goes quiet grey (bulb stays orange) and the question dims while the Continue line asks. The test's "what it's for" text hides while checking (shown outside Check). Nothing in the scrolling panel squashes.
+- **Whole test on top, this song at the bottom** (Andy 16:46): while checking on Tests the panel starts with the test (name, N of M, bar, Checking or the Continue line) and the song block (title, steps, the question under its step) sits at the panel's bottom, above a thin row line.
+- **Fits the MacBook Pro panel** (Andy 16:58: test on real sizes, about 1512x820 window, left panel ~340px while checking): steps Check won't ask aren't listed (warp first: Beats + Bar 1 on test songs), Checking and Continue are 28px, and the song block drops its "This song" caps (the song name says it).
+
+### 20c. Score bar details (Andy 20:00 Dec 18)
+- Each score bar (Bar 1, Intro, Parts, Drums) on the Lab tab is a button. It opens "how Scan finds it" in the same left panel, in place of the bars,
+  with a ‹ Back arrow on top. Order: title + this test's score · "Needs" · What Scan has learned (real lessons for that step, or "nothing learned yet")
+  · How Scan decides, in order (numbered steps; a yellow "learns" tag marks the ones that learn from your set songs). The panel scrolls when it is longer than the room.
+## Draft moves and the "Keep your moves" question (Andy, Dec 18 2026)
+Bar 1 moves, markers and auto markers are a draft: they show as they will look but nothing is confirmed until Next song / Set. Leaving a song (or Esc in Check) with moves opens `#leaveask`: three click-only cards, `Keep my moves` (orange, `--needs`), `Throw away`, `Keep editing` (grey, `--btn`). Enter and Esc = Keep editing; no key keeps or throws away. After the 1 is dropped, the new 1 gets a white outline for ~2.2 s and a dashed `1 was here` ghost marks the old spot (`.bar1.flash`, `.bar1.ghost`). One ⌘Z undoes the 1 and its auto markers together.
+- Size (Andy 20:28 Dec 18, bigger monitor): the page's text scales with the window (clamp(13px, min(.95vw, 1.7vh), 20px), everything else in em), and on windows 1000px or taller the left panel grows to 60% of the window height while a step page is open (the pads shrink). The last line fades while there is more to scroll. Checked at 1512x820, 1920x1080 and 2560x1440.
