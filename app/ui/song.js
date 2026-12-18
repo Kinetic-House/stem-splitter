@@ -991,7 +991,7 @@ function draw() {
       g.font = `400 12px ${FONT}`; const tw = g.measureText('Fixed').width + 10; g.fillStyle = '#e0e0e0'; g.beginPath(); g.moveTo(x, 26); g.lineTo(x + tw, 26); g.lineTo(x + tw, 40); g.lineTo(x, 44); g.closePath(); g.fill(); g.fillStyle = '#111'; g.fillText('Fixed', x + 5, 38); } } }
   // the open question's guesses as lettered flags on the wave (Andy 22:43): A, B (and C after Neither)
   // (Andy 2026-12-17: the same guess look as every Scan guess, named, no yellow; click hears it, drag the marker there to take it)
-  { const nm = S.q && S.q.topic === 'section' ? 'Next part' : 'Bar 1'; for (const [, t] of qFlags()) { const x = Math.round(beatToX(beatAt(t), W)) + .5; if (x < -10 || x > W + 10) continue; guessLine(g, x, H, nm); } }
+  { const nm = S.q && S.q.topic === 'section' ? 'Next part' : 'Bar 1'; for (const [, t] of qFlags()) { const x = Math.round(beatToX(beatAt(t), W)) + .5; if (x < -10 || x > W + 10) continue; guessLine(g, x, H, nm === 'Bar 1' ? '' : nm); } }
     partLens(g, W, H);
   // warp markers (yellow dots on the centre line) + stretch shading
   if (S.warp) {
@@ -1046,6 +1046,7 @@ function draw() {
     if (beatToX(b, W) > W - 30) continue;  // no number cut off at the right edge
     if (Math.abs(b) < 1e-6 && S.warp) { html += `<span class="bar1" data-b1="1" style="left:${beatToX(b, W)}px" title="Bar 1. Drag to where the song's 1 is (snaps to a hit, ⌥ = free, Shift slides the audio). Click = play from here."><i></i><b>${rulerLabel(b, lstep)}</b></span>`; continue; }  // Andy 03:16-03:22 Dec 17: the outlined 1 is Bar 1's handle
     html += `<span style="position:absolute;top:1px;left:${beatToX(b, W)}px;padding-left:3px;font-size:11px;line-height:13px;color:#fff;white-space:nowrap"><i style="position:absolute;left:0;top:1px;bottom:-3px;border-left:1px solid #d6d6d6"></i>${rulerLabel(b, lstep)}</span>`; }
+  if (S.q && S.q.topic === 'drop') for (const [, t] of qFlags()) { const bx = beatToX(beatAt(t), W); if (bx < -10 || bx > W - 30) continue; html += `<span class="bar1 guess" style="left:${Math.round(bx)}px" title="Scan's Bar 1 guess"><b>1</b></span>`; }  // Andy 16:52 Dec 18: the guess looks like Bar 1, outline only
   { const pb = $('#partsband'), cvh = $('#cv'); if (pb && cvh) { const sr = $('#secrow'), t0 = sr ? sr.offsetTop : cvh.offsetTop + WARP_LANE, lift = cvh.offsetTop + WARP_LANE - t0;  /* Andy 16:39 Dec 15: part names = a full-width bar above the bar numbers; the part spans reach down over the waveform */
     pb.style.top = t0 + 'px'; pb.style.height = Math.max(0, cvh.offsetHeight - WARP_LANE + lift) + 'px'; pb.style.setProperty('--lift', lift + 'px'); } }
   if (S.playing && S.playBeat != null) { const x = Math.round(beatToX(S.playBeat, W)); g.fillStyle = '#ffffff'; g.fillRect(x - 1, 0, 2, H); }  // real-time playhead: full height, in front (Andy 06:53 Dec 16)

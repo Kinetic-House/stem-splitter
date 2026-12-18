@@ -1206,6 +1206,8 @@ body[data-tab=learn] #rptop>*,#rptop .rpbody>*{flex-shrink:0}
 .tnew.tsmall .tcheck.lit:hover{background:var(--btn-hover);filter:none}
 .tnew.tsmall .tfor{display:none}
 #rptop:has(#rlbatch.inpanel[style*="flex"]) #rlhint.inpanel{opacity:.4;pointer-events:none}
+
+#ruler .bar1.guess{background:transparent;box-shadow:inset 0 0 0 1px var(--block-line);pointer-events:none;cursor:default}#ruler .bar1.guess b{color:var(--guess-text)}  /* Scan's Bar 1 guess = Bar 1's box, outline only (Andy 16:52 Dec 18) */
 /* Andy 16:46 Dec 18: while checking on Tests, the whole test sits on top (name, N of M, Checking / Continue) and
    everything about this song (title, steps, the question) sits at the bottom of the panel */
 body[data-tab=learn] #rptop>.rpbody.tnew+.scsong{margin-top:auto;border-top:1px solid var(--line-row,#262626)}

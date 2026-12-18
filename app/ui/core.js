@@ -53,6 +53,7 @@ const LANE_A = tok('lane-a') || '#4d4d4d', LANE_B = tok('lane-b') || '#464646', 
 function guessLine(g, x, H, name, on, y0) { g.save(); g.strokeStyle = tok('ink') || '#1e1e1e'; g.lineWidth = 1; g.globalAlpha = on ? 1 : 0.6; g.setLineDash([3, 3]);
   g.beginPath(); g.moveTo(x, y0 || 0); g.lineTo(x, H); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
   // its name sits in the same empty box as a guessed block on the parts bar: thin dark line all round, grey words (Andy 23:0x Dec 17)
+  if (!name) { g.restore(); return; }  // a Bar 1 guess has no name box: its outlined 1 sits on the ruler
   g.font = `400 12px ${FONT}`; const tw = Math.ceil(g.measureText(name).width) + 12, top = 26;
   g.strokeStyle = on ? (tok('block-pick') || '#fff') : (tok('block-line') || '#111'); g.lineWidth = on ? 2 : 1;
   if (on) g.strokeRect(x + 1, top + 1, tw - 2, 16); else g.strokeRect(x + 0.5 - (x % 1 ? 0 : 0), top + 0.5, tw - 1, 17);
