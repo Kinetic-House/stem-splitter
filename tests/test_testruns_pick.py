@@ -1,0 +1,61 @@
+"""The next test's picker (Andy 04:11 Dec 18, "Spread across your folders"): ~50 songs with stems, none of his set
+songs, shared out evenly across the genre folders, with a mix of openings, feels and tempos inside each folder."""
+import os
+import sys
+import tempfile
+from collections import Counter
+from pathlib import Path
+
+os.environ.setdefault("STEMAPP_STATE", tempfile.mkdtemp())
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
+import engine as E  # noqa: E402
+import testruns  # noqa: E402
+import train  # noqa: E402
+
+
+def _tray():
+    rows = []
+    sizes = {"Motown": 120, "Soul": 40, "Garage": 6, "Rock": 20, "Hip Hop": 15}
+    for f, n in sizes.items():
+        for i in range(n):
+            rows.append({"rel": f"{f}/Album/{90 + i % 50}_Am Artist - Song {i}.flac", "st": "done", "pile": "easy",
+                         "opening": ["full", "drums", "band"][i % 3], "feel": ["straight", "swung"][i % 2]})
+    rows.append({"rel": "Motown/Album/100_Am Set - Song.flac", "st": "done", "reviewed": True})
+    rows.append({"rel": "Motown/Album/100_Am Answered - Song.flac", "st": "done"})
+    rows.append({"rel": "Soul/Album/100_Am No Stems - Song.flac", "st": "done"})
+    rows.append({"rel": "Soul/Album/100_Am No Beat - Song.flac", "st": "done", "pile": "nobeat"})
+    return rows
+
+
+def _patch(monkeypatch):
+    monkeypatch.setattr(E, "tray", _tray)
+    monkeypatch.setattr(E, "answer_key", lambda *a, **k: {"Motown/Album/100_Am Answered - Song.flac": {}})
+    monkeypatch.setattr(E, "rel_to_path", lambda r: Path("/x") / r)
+    monkeypatch.setattr(E, "song_status", lambda p: "" if "No Stems" in str(p) else "stems ready")
+    monkeypatch.setattr(train, "_read", lambda: {"songs": {}})
+    monkeypatch.setattr(testruns, "_read", lambda: {"runs": [{"id": 1, "rels": ["Rock/Album/90_Am Artist - Song 0.flac"]}]})
+
+
+def test_fifty_spread_across_folders(monkeypatch):
+    _patch(monkeypatch)
+    got = testruns.pick()
+    assert len(got) == 50 == testruns.RUN_SIZE
+    by = Counter(testruns.folder_of(r) for r in got)
+    assert by["Garage"] == 6  # a small folder gives all it has
+    assert max(by.values()) - min(v for f, v in by.items() if f != "Garage") <= 1  # the rest share evenly
+    assert len(set(got)) == 50
+
+
+def test_never_set_answered_stemless_nobeat_or_taken(monkeypatch):
+    _patch(monkeypatch)
+    got = set(testruns.pick(500))
+    for bad in ("Set - Song", "Answered - Song", "No Stems", "No Beat", "Rock/Album/90_Am Artist - Song 0.flac"):
+        assert not any(bad in r for r in got), bad
+
+
+def test_mix_inside_a_folder(monkeypatch):
+    _patch(monkeypatch)
+    got = [r for r in testruns.pick() if r.startswith("Motown/")]
+    rows = {x["rel"]: x for x in _tray()}
+    kinds = {(rows[r]["opening"], rows[r]["feel"]) for r in got}
+    assert len(kinds) >= 4  # openings x feels are mixed, not one kind
