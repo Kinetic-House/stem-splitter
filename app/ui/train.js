@@ -21,7 +21,11 @@ const tDrumsAsked = () => { const r = trec(S.song); return !!((r.added || r.lab)
 // Andy 21:37 Dec 16: set songs are reopened for the Lane steps only; their Start / Parts / tap-in answers are kept
 // Andy 05:04 Dec 18: a test song (in the open test) is a fair exam: every question is asked, Vocals isn't part of it
 const tTestSong = () => !!(S.song && typeof testRun === 'function' && testRun() && testRun().rels.includes(S.song));
-const tSkip = (i) => i === 3 || i === 6 || (tSetSong() && (i === 0 || i === 2 || i === 7)) || (i !== 2 && tRegionsOnly()) || (i === 5 && tTestSong())
+// Andy 16:33 Dec 18: warp first. On the open test's songs Check asks only Beats and Bar 1 for now (Parts, Drums and
+// Chords + key wait until Scan's warp is reliable); the last Enter keeps his answers and opens the next test song (no Set)
+const WARP_FIRST = true;
+const tWarpOnly = () => WARP_FIRST && tTestSong() && !tSetSong();
+const tSkip = (i) => i === 3 || i === 6 || (tWarpOnly() && (i === 1 || i === 2 || i === 4)) || (tSetSong() && (i === 0 || i === 2 || i === 7)) || (i !== 2 && tRegionsOnly()) || (i === 5 && tTestSong())
   || (i === 1 && (!tStemOk('drm') || !!(S.info && S.info.mark && S.info.mark.no_drums) || (tSetSong() && !!trec(S.song).done[6])))
   || (i === 4 && (!tStemOk('ton') || (tSetSong() && !!trec(S.song).done[4])))
   || (i === 5 && (!tStemOk('vox') || (tSetSong() && !!trec(S.song).done[5])));
@@ -213,7 +217,7 @@ function trainPanelChange(e) { const t = e.target.closest('[data-tg]'); if (!t) 
 
 // ---------- steps ----------
 async function trainGo(i) {
-  if (!S.song || !S.info) return; i = [0, 1, 2, 4, 5].includes(+i) ? +i : i === 3 ? 2 : 0; if (S.tstep === 1 && i !== 1) await saveGroove();
+  if (!S.song || !S.info) return; i = [0, 1, 2, 4, 5, 7].includes(+i) ? +i : i === 3 ? 2 : 0;  /* 7 = Bar 1 (PR 245 left it out, so Enter after Beats looped back to Beats) */ if (S.tstep === 1 && i !== 1) await saveGroove();
   if (typeof RL !== 'undefined' && typeof railsOn === 'function' && railsOn() && RL.rel === S.song && RL.step !== i) { if (typeof stop === 'function') stop(); RL.step = i; RL.qs = [{ k: 'wait' }]; RL.i = 0; RL.review = null; if (typeof rlBar === 'function') rlBar(); }  // Enter while the next step loads must not act on the last step's questions
   S.tstep = i; trecSet(S.song, { step: i }); RES.load(); api('/api/train/step', { rel: S.song, step: i }).catch(() => {}); S.selRange = null;
   { const st = STEP_STEM[i]; S.clip = st !== 'ful' && tStemOk(st) ? st : 'ful'; S.mix = 'front'; renderStemCol(); if (i === 1 && !S.click) toggleClick(); }  // each step's stem up front
@@ -237,12 +241,20 @@ async function tRedo() { const rel = S.song, sig = tSig(); if (!rel || sig == nu
 async function trainEnter(btn) { if (!S.song) return; const i = S.tstep || 0;
   /* Andy 08:51 Dec 15: the Next step button never moves to another song: if the steps left changed since the panel was drawn, it just shows Confirm */
   if (LANE_STEP[i]) { const st = LANE_STEP[i], rel0 = S.song; try { const r = await api('/api/song/lane-commit', { rel: rel0, stem: st }); if (typeof sbPut === 'function') sbPut(st, rel0, r); } catch (y) { return toast('Not saved: ' + y.message, 3000); } }  // Andy 21:55: the step's drafts become his answers
+  if (tNext(i) == null && tWarpOnly() && !btn) return trainWarpDone(i);
   if (tNext(i) == null) { if (btn) { trainPanel(); return toast('Last step. Set it when happy.', 2500); } return trainConfirm(); }
   if (i === 1 && tTapIn()) { if (!(await saveGroove())) return; }
   /* Andy 07:44 Dec 15: Enter saves this step's edits on the song (not a Confirm: no padlock, no scoring) */ if (S.dirty && !isLocked()) { const rel = S.song; if (!(await saveSong(true, false, false, true))) return; if (S.song !== rel) return; toast('Saved', 700); }
   const r = trec(S.song); r.done[i] = true; if (i === 2) r.done[3] = true; if (i === 1) { r.done[6] = true; api('/api/train/step', { rel: S.song, step: 6, done: true, at: i }).catch(() => {}); } trecSet(S.song, { done: r.done }); const n = tNext(i); api('/api/train/step', { rel: S.song, step: i, done: true, at: n }).catch(() => {});
   trainGo(n);
 }
+async function trainWarpDone(i) { const rel = S.song; if (!rel) return;  // warp first: keep Beats + Bar 1, open the next test song
+  if (S.dirty && !isLocked()) { if (!(await saveSong(true, false, false, true))) return; if (S.song !== rel) return; }
+  const r = trec(rel); r.done[0] = true; r.done[i] = true; trecSet(rel, { done: r.done });
+  try { await api('/api/train/step', { rel, step: i, done: true, at: 2 }); } catch (y) { return toast('Not saved: ' + y.message, 3000); }
+  const p = rlPos(); delete p[rel]; localStorage.setItem('stemapp.railsPos', JSON.stringify(p));
+  const nx = typeof rlNext === 'function' ? rlNext(rel) : null; listChanged(); renderTray();
+  if (nx && nx !== rel) { toast(`Beats and Bar 1 kept · next: ${rlName(nx)}`, 2200); rlOpen(nx); } else toast('Beats and Bar 1 kept. No more test songs to check.', 4000); }
 async function trainConfirm() { const rel = S.song; if (!rel) return; if (S.tstep === 1) await saveGroove();
   S.tLoopsDone = trec(rel).done[3] || trec(rel).done[2] || S.tstep === 2 || S.tstep === 3 ? rel : null;  // Loops + fills was looked at: Confirm checks them too
   try { const x = await api('/api/train/finish', { rel, how: 'confirm' }); trecSet(rel, x); } catch (y) { return toast(y.message); }
