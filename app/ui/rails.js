@@ -94,7 +94,15 @@ function rlSpotOf(q) { const bl = barLen();
   return { at: 0, a: -2 * bl, b: 2 * bl }; }
 function rlLoop() { const q = rlQ(); if (!railsOn() || RL.play || !q || !S.full || !S.info) return; const s = rlSpotOf(q), dur = S.full.ab ? S.full.ab.duration : 1e9;
   const a = Math.max(0, secAt(s.a)), b = Math.min(dur, secAt(s.b)); if (!(b > a + 0.2)) return;
-  zoomTo(s.a - barLen(), (s.b - s.a + 2 * barLen()) / rlRoom()); S.cursor = s.at; RL.sig = rlSig(); play(null, a, [a, b]); }
+  zoomTo(s.a - barLen(), (s.b - s.a + 2 * barLen()) / rlRoom()); S.cursor = s.at; RL.sig = rlSig(); RL.loopArr = [a, b]; play(null, a, RL.loopArr); }
+// Andy 23:32 Dec 18: a fix (a warp marker moved, Bar 1 rebuilt) never pulls the playhead or the view back to the question's
+// spot. Playing inside the question's loop: the loop moves onto the new spot and carries on from the beat it was on.
+// Playing anywhere else (he clicked there): nothing changes.
+function rlLoopFollow() { const q = rlQ(); if (!railsOn() || RL.play || !q || !S.full || !S.playing || !RL.loopArr || S.playLoopArg !== RL.loopArr) return;
+  const s = rlSpotOf(q), dur = S.full.ab ? S.full.ab.duration : 1e9, a = Math.max(0, secAt(s.a)), b = Math.min(dur, secAt(s.b)); if (!(b > a + 0.2)) return;
+  if (Math.abs(a - RL.loopArr[0]) < 0.002 && Math.abs(b - RL.loopArr[1]) < 0.002) return;
+  let t = S.playBeat != null ? secAt(S.playBeat) : a; if (!(t >= a && t < b)) t = a + ((((t - a) % (b - a)) + (b - a)) % (b - a));
+  RL.loopArr = [a, b]; play(null, t, RL.loopArr); }
 // Andy 06:28-06:30 Dec 16: in Learn the play-from line always sits left of the question box. rlRoom = the share of the
 // waveform left of the box (the loop fits there); rlKeepLeft scrolls the view when the line lands under the box.
 function rlBox() { const bx = $('#wavewrap>#rlhint.bubble'), cv = $('#cv'); if (!bx || !cv || !cv.clientWidth || bx.classList.contains('dock')) return null; const L = bx.offsetLeft - cv.offsetLeft;
@@ -112,7 +120,7 @@ function rlSig() { const q = rlQ(); if (!q || !S.info) return null;
 // a fix moves the spot: the loop starts again on it once the mouse is up (the draw hook calls this)
 function rlWatch() { const q = rlQ(); if (!q || !railsOn() || RL.play || RL.sig == null || ptrDown || !S.playing) return; const s = rlSig(); if (s === RL.sig) return;
   RL.sig = s; if (q.kind === 'part') { const p = rlPartNear(q.b, 2 * barLen()); if (p) q.b = p.b; } else if (q.kind === 'fill') { const f = rlFillNear(q.b, 2 * barLen()); if (f) q.b = f.end; }
-  clearTimeout(RL.sigT); RL.sigT = setTimeout(() => { if (railsOn() && rlQ() === q) { rlLoop(); rlBar(); } }, 250); }
+  clearTimeout(RL.sigT); RL.sigT = setTimeout(() => { if (railsOn() && rlQ() === q) { rlLoopFollow(); rlBar(); } }, 250); }
 function rlPartNear(b, within = 0.6) { let best = null, d = within; for (const p of partsNow()) { const e = Math.abs(p.b - b); if (e <= d) { d = e; best = p; } } return best; }
 function rlFills() { return ((M().fills) || []).filter((f) => f && f.t && !f.removed).map((f) => ({ start: beatAt(+f.t[0]), end: beatAt(+f.t[1]) })); }
 function rlFillNear(b, within = 0.6) { let best = null, d = within; for (const f of rlFills()) { const e = Math.abs(f.end - b); if (e <= d) { d = e; best = f; } } return best; }
