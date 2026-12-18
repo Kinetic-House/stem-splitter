@@ -392,3 +392,145 @@ def _tag(done: list):
             jp = Path(td) / "tags.json"
             jp.write_text(json.dumps({"folder": folder, "assignments": assigns}, ensure_ascii=False))
             E._fp().tool("tags", jp)
+
+
+# ---------- Set sends the song to Live (Andy 2026-12-18 02:56, thread "Merge the app's steps into fewer") ----------
+# Setting a song writes its rack straight away; no tray, no Export press. Live tags need Live closed, so a song set
+# while Live is open gets its rack now and its tags the next time Live is closed (checked every 30 s).
+import threading
+import time
+
+SENT = E.STATE / "rack-sent.json"   # newest last: {rel, path, at, tagged}
+_SEND_LOCK = threading.Lock()
+_SEND = {"queue": [], "thread": None}
+
+
+def sent() -> list:
+    return [x for x in E._read(SENT, []) if isinstance(x, dict) and x.get("rel")]
+
+
+def _save_sent(rows: list):
+    E._write(SENT, rows[-500:])
+
+
+def send_on_set(rel: str):
+    """Called on every Set: queue the song's rack. Unset songs, and the 'autoSend Off' setting, send nothing."""
+    if E.settings().get("autoSend", "On") == "Off":
+        return
+    with _SEND_LOCK:
+        if rel not in _SEND["queue"]:
+            _SEND["queue"].append(rel)
+        if not (_SEND["thread"] and _SEND["thread"].is_alive()):
+            _SEND["thread"] = threading.Thread(target=_send_worker, daemon=True)
+            _SEND["thread"].start()
+
+
+def send_now(rels: list) -> dict:
+    """Send these set songs (the Export tab's 'Send N set songs' for songs set before Set sent them)."""
+    n = 0
+    for r in rels or []:
+        if E.mark_of(E.rel_to_path(r)).get("confirmed"):
+            send_on_set(r)
+            n += 1
+    return {"queued": n}
+
+
+def _send_worker():
+    time.sleep(1.5)  # the Set's own writes land first
+    while True:
+        with _SEND_LOCK:
+            if not _SEND["queue"]:
+                break
+            rel = _SEND["queue"].pop(0)
+        try:
+            if not E.mark_of(E.rel_to_path(rel)).get("confirmed"):
+                continue  # unset again before it went
+            st = dict(export_settings(), rackTags="Off")  # tags in their own step below (they need Live closed)
+            r = export_racks([rel], st)
+            if r["failed"]:
+                E._log(f"rack not sent: {Path(rel).stem}: {r['failed'][0]['why']}")
+                continue
+            d = r["done"][0]
+            with _SEND_LOCK:
+                rows = [x for x in sent() if x["rel"] != rel]
+                rows.append({"rel": rel, "path": d["path"], "at": time.time(), "tagged": export_settings().get("rackTags") != "On"})
+                _save_sent(rows)
+            E._log(f"sent to Live: {Path(d['path']).name}")
+        except Exception as e:  # noqa: BLE001
+            E._log(f"rack not sent: {Path(rel).stem}: {e}")
+    tag_waiting()
+
+
+def tag_waiting() -> int:
+    """Tag the sent racks still waiting for their Live tags, if Live is closed. Returns how many are still waiting."""
+    import export as X
+    with _SEND_LOCK:
+        rows = sent()
+    todo = [x for x in rows if not x.get("tagged") and Path(x["path"]).exists()]
+    if not todo:
+        return 0
+    if export_settings().get("rackTags") != "On":
+        for x in todo:
+            x["tagged"] = True
+    elif X.live_running():
+        return len(todo)
+    else:
+        try:
+            _tag([{"rel": x["rel"], "path": x["path"]} for x in todo])
+            for x in todo:
+                x["tagged"] = True
+            E._log(f"Live tags written on {len(todo)} rack{'s' if len(todo) != 1 else ''}")
+        except Exception as e:  # noqa: BLE001
+            if str(e) != _SEND.get("tag_err"):  # the loop retries every 30 s: say it once, not every time
+                E._log(f"Live tags not written ({e})")
+            _SEND["tag_err"] = str(e)
+            return len(todo)
+        _SEND["tag_err"] = None
+    with _SEND_LOCK:
+        cur = {x["rel"]: x for x in sent()}
+        for x in todo:
+            if x["rel"] in cur and cur[x["rel"]]["path"] == x["path"]:
+                cur[x["rel"]]["tagged"] = True
+        _save_sent(list(cur.values()))
+    return 0
+
+
+def _tag_loop():
+    while True:
+        time.sleep(30)
+        try:
+            tag_waiting()
+        except Exception as e:  # noqa: BLE001
+            E._log(f"Live tags: {e}")
+
+
+def start_tag_loop():
+    threading.Thread(target=_tag_loop, daemon=True).start()
+
+
+def sent_view(prefix: str = "") -> dict:
+    """The Export tab: songs sent to Live (newest first) and whether their tags are on."""
+    import export as X
+    rows = [x for x in reversed(sent()) if x["rel"].startswith(prefix) and Path(x["path"]).exists()]
+    with _SEND_LOCK:
+        q = list(_SEND["queue"])
+    return {"sent": rows[:200], "queue": q, "live_open": X.live_running(), "tags": export_settings().get("rackTags") == "On"}
+
+
+def undo_last_sent() -> dict:
+    """Take the newest sent rack out of Live's folder (the song stays set)."""
+    with _SEND_LOCK:
+        rows = sent()
+        if not rows:
+            raise RuntimeError("Nothing sent to undo")
+        x = rows.pop()
+        p = Path(x["path"])
+        if p.exists():
+            p.unlink()
+        _save_sent(rows)
+    try:
+        E.save_mark(E.rel_to_path(x["rel"]), rack_exported=None)
+    except Exception:  # noqa: BLE001
+        pass
+    E._log(f"rack taken back: {p.name}")
+    return {"rel": x["rel"], "path": str(p)}

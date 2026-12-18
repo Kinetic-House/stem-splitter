@@ -647,6 +647,15 @@ body.shell #tleft #crumbs{border:0;background:none;box-shadow:none;padding:0 4px
 #rptop .xbrow{grid-template-columns:1fr 62px 22px;gap:var(--sp-2);padding:5px 10px;cursor:pointer}
 #rptop .xbrow:hover{background:var(--grey-750)}#rptop .xbrow.cur{background:var(--grey-700)}
 #rptop .xbrow .ok{color:var(--ring-done)}#rptop .xbrow .need{color:var(--needs)}#rptop .xbrow .mut{color:var(--grey-500)}
+/* Export tab: songs sent to Live (Andy 02:56 Dec 18: Set sends the song to Live) */
+.xshead{padding:10px 12px 6px;font-size:var(--fs-label);letter-spacing:.06em;text-transform:uppercase;color:var(--text-quiet)}
+.xsrow{display:flex;align-items:center;gap:var(--sp-2);height:30px;font-size:var(--fs-body);padding:0 12px;border-bottom:1px solid var(--line-row);color:var(--text);cursor:pointer}
+.xsrow:hover{background:var(--grey-750)}.xsrow.cur{background:var(--row-picked)}
+.xsrow .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.xsrow .mut{color:var(--text-faint);white-space:nowrap}
+.xsa{display:inline-flex;color:var(--lock)}.xsa svg{width:14px;height:14px}.xsq{display:inline-flex;color:var(--text-faint)}
+.xsnone{padding:8px 12px;font-size:var(--fs-body);color:var(--text-quiet)}
+.xsnote{margin:0;padding:10px 12px 6px;font-size:var(--fs-body);color:var(--text-quiet);line-height:1.5}
+.xsbtns{display:flex;gap:var(--sp-2);padding:4px 12px}
 .rpset{padding:8px 12px;display:flex;flex-direction:column;gap:var(--sp-2)}
 .rsgo{display:flex;align-items:center;gap:var(--sp-2);padding:8px 0 0 94px}
 .xgo{height:28px;display:inline-flex;align-items:center;gap:var(--sp-2);padding:0 12px;border:0;border-radius:var(--radius);background:var(--needs);color:var(--grey-950);font-size:var(--fs-body);cursor:pointer}

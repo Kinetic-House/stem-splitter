@@ -448,7 +448,7 @@ def library(rel: str):
         mk = mark_of(p)
         inst = ["Instrumental"] if mk.get("instrumental") else []
         cs = mk.get("chord_sum") or {}
-        out.append({"rel": r, "name": p.name, **d, "bpm": bpm, "tags": gsong.get(r, []) + inst, **list_cols(r, mk, cs), "fill": bool(mk.get("fill")), "locked": bool(mk.get("locked")), "train": bool(mk.get("locked")) and mk.get("train", True) is not False, "lanes_left": train.lanes_left(r, T.get(r)) if train and mk.get("locked") else [], "relearned": mk.get("relearned") if not mk.get("confirmed") else None})
+        out.append({"rel": r, "name": p.name, **d, "bpm": bpm, "tags": gsong.get(r, []) + inst, **list_cols(r, mk, cs), "fill": bool(mk.get("fill")), "locked": bool(mk.get("locked")), "train": bool(mk.get("locked")), "lanes_left": train.lanes_left(r, T.get(r)) if train and mk.get("locked") else [], "relearned": mk.get("relearned") if not mk.get("confirmed") else None})
     return {"rel": rel, "songs": out, "bytes": folder_bytes(rel)}
 
 
@@ -1536,14 +1536,10 @@ def song_info(rel: str, compute_beats: bool = True):
 def set_lock(rel: str, on: bool, train: bool | None = None) -> dict:
     """The padlock (Andy 23:51) IS Confirm since 2026-12-14 08:59 (ADR 0089): closed = confirmed and locked (no app
     fixes, no edits); opening it to edit un-confirms the song until he presses Confirm again.
-    Andy 22:04 Dec 16: the padlock only SETS the song; it does not train the app. Training is the library's
-    lightbulb (set_train); Set song in Learn turns it on. train=None keeps the song's training switch as it is,
-    else off for a song never set before."""
+    Andy 03:01 Dec 18: every set song teaches Scan (train is kept for old callers and ignored)."""
     song = rel_to_path(rel)
     if on:
-        m0 = mark_of(song)
-        tr = bool(train) if train is not None else m0.get("train", False if not m0.get("confirmed") else True)
-        save_mark(song, locked=True, confirmed=True, train=tr)
+        save_mark(song, locked=True, confirmed=True, train=True)  # Andy 03:01 Dec 18: every set song teaches Scan
         tray_flags_clear(rel)
         try:
             record_answer(rel, source="padlock")
@@ -1969,25 +1965,10 @@ def answer_key(all_songs: bool = False) -> dict:
     """Andy 2026-12-12 18:50: the songs whose markers count as correct answers for tuning: only songs he touched
     (moved a marker, tapped a choice, or opened and confirmed one by one), never bulk 'Confirm all Easy' songs,
     plus his marked test songs. rel -> {drop, section, intro_time, intro, source, at}.
-    Andy 22:04 Dec 16: only songs whose lightbulb is on train the app (an answer saved with "train": False is
-    left out unless all_songs)."""
+    Andy 22:04 Dec 16 gave each song a lightbulb switch; Andy 03:01 Dec 18 took it away again: every set song
+    teaches Scan, so all_songs no longer changes anything."""
     a = _nb().answers(path_to_rel)
-    return a if all_songs else {r: x for r, x in a.items() if x.get("train", True) is not False}
-
-
-def _train_on_set(rel: str, before: dict) -> bool:
-    """Andy 22:04 Dec 16: Set song in Learn turns the song's lightbulb on (it trains the app); setting it anywhere
-    else doesn't. A song set before keeps its switch (songs set before the switch existed were set in Learn: on)."""
-    try:
-        import train
-        r = train._read()["songs"].get(rel) or {}
-        if r.get("confirmed_at") and time.time() - float(r["confirmed_at"]) < 300:
-            return True
-    except Exception:  # noqa: BLE001
-        pass
-    if before.get("confirmed"):
-        return before.get("train", True) is not False
-    return False
+    return a  # Andy 2026-12-18 03:01: every set song teaches Scan (the per-song lightbulb switch is gone)
 
 
 def set_train(rel: str, on: bool) -> dict:
@@ -2028,7 +2009,7 @@ def record_answer(rel: str, source="touched"):
         _nb().set_answer(song, {"drop": float(m["drop"]), "section": (sec[1] if isinstance(sec, list) else sec),
                   "intro": m.get("intro"), "intro_time": m.get("intro_time"), "source": source,
                   "intro_kind": m.get("intro_kind"), "intro_note": m.get("intro_note"), "notes": m.get("notes"), "note_tags": m.get("note_tags"),
-                  "train": m.get("train", True) is not False,
+                  "train": True,
                   "type": m.get("type"), "bpm": bpm,
                   "at": time.strftime("%Y-%m-%d %H:%M")}, by=who())
 
@@ -2129,7 +2110,7 @@ def _save_song(rel: str, edit: dict):
     if not edit.get("grid_only") and not edit.get("draft"):  # Andy 05:25: the instant grid rebuild after a Drop/Section move doesn't confirm; a Learn step save (Andy 07:44 Dec 15) doesn't either
         fields["confirmed"] = True
         fields["locked"] = True  # Andy 23:52: Confirm also locks
-        fields["train"] = _train_on_set(rel, before)
+        fields["train"] = True  # Andy 03:01 Dec 18: every set song teaches Scan
     mark = save_mark(song, **fields)
     if asd.exists() and (edit.get("markers") or edit.get("regrid") or "drop" in edit or "half" in edit):
         backup = _aps().undo_dir(song.parent) / "asd-history"  # every warp edit keeps the old map
@@ -2187,6 +2168,12 @@ def _save_song(rel: str, edit: dict):
         tray_flags_clear(rel)  # audit Dec 15: nor is a Learn draft (Enter on a step, Esc, Skip, Leave open): it marked the song reviewed, so it left Learn for Export
     # Andy 2026-12-12: Save and Confirm change only this song; the Teach button makes it a lesson (tuning.teach)
     tray_update(rel, auto=None, **({"fix_flags": flags_before} if flags_before else {}))
+    if fields.get("confirmed"):  # Andy 2026-12-18: Set sends the song to Live (again after an edit, so Live has the change)
+        try:
+            import rack
+            rack.send_on_set(rel)
+        except Exception as e:  # noqa: BLE001
+            _log(f"{song.name}: not sent to Live ({e})")
     out = song_info(rel, compute_beats=False)
     if refit:
         out["refit"] = refit
