@@ -403,8 +403,11 @@ function bubblePlace() {
   const el = $('#rlhint'), cv = $('#cv'), ww = $('#wavewrap'); if (!el || !cv || !ww || S.p0 == null || !S.span) return;
   const W = cv.clientWidth, off = cv.offsetLeft, top = cv.offsetTop, px = (b) => off + ((b - S.p0) / S.span) * W;
   const b = el.dataset.h === DONE_H ? null : bubbleBeat(), x = b == null ? null : px(b), seen = x != null && x >= off && x <= off + W;
-  // Andy 06:44 Dec 17 (mirrored layout): the box ALWAYS sits top left; the view keeps Bar 1 to its right
-  el.style.left = (off + 12) + 'px'; el.style.top = (top + 16) + 'px';
+  // Andy 05:31 Dec 18: the box docks at the bottom left of the library panel, just above the waveform's toolbar, so it
+  // never covers the waveform (was top left over the waveform, Andy 06:44 Dec 17)
+  const tr = $('#tray'), sb = $('#songbar'), tl = tr && tr.offsetParent ? tr.getBoundingClientRect() : null, st = sb ? sb.getBoundingClientRect() : null;
+  if (tl && st) { el.classList.add('dock'); el.style.left = (tl.left + 12) + 'px'; el.style.top = 'auto'; el.style.bottom = (innerHeight - st.top + 12) + 'px'; }
+  else { el.classList.remove('dock'); el.style.left = (off + 12) + 'px'; el.style.top = (top + 16) + 'px'; el.style.bottom = ''; }
   const lit = el.dataset.h === DONE_H ? null : bubbleLit();  // Andy 23:47: no dark overlay; only the flash below
   // Andy 23:44: on each new question the thing it asks about flashes 3 times: the line (The One, Intro, a part's start,
   // a warp flag) or the whole region (a fill)
