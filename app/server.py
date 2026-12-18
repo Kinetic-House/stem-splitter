@@ -194,8 +194,10 @@ class H(BaseHTTPRequestHandler):
         try:
             if u.path == "/api/tray/add":
                 self._json({"tray": E.tray_add(body.get("rels", []))})
-            elif u.path == "/api/songs/remove":  # Andy 07:12: song + stems out of the library (moved, with Undo)
+            elif u.path == "/api/songs/remove":  # Andy 05:42 Dec 18: delete from everywhere (files to the Trash, with Undo)
                 self._json(E.remove_songs(list(body.get("rels") or [])))
+            elif u.path == "/api/songs/remove/preview":  # Andy 05:42 Dec 18: the confirm box lists what goes
+                self._json(E.remove_preview(list(body.get("rels") or [])))
             elif u.path == "/api/songs/remove/undo":
                 self._json(E.undo_remove(str(body["stamp"])))
             elif u.path == "/api/batch":
