@@ -160,7 +160,7 @@ async function openSong(rel, keepView, force) {
     S.chords = null; if (S.warp) loadChords(rel);  // Andy 19:34 Dec 16: chords on each part
     Promise.allSettled(info.stems.map((st) => decode(st.rel).then((a) => { if (S.song === rel) { S.stemAudio[st.tag] = a; draw(); } }))).then(() => preloadNext(rel));
     api('/api/song?rel=' + encodeURIComponent(rel)).then((i2) => { if (S.song !== rel || S.info !== info) return;
-      for (const k of ['beats', 'downs', 'suggested', 'tempo_note', 'beats_error', 'drum_hits', 'drum_hits_error']) if (i2[k] !== undefined) info[k] = i2[k];
+      for (const k of ['beats', 'downs', 'suggested', 'tempo_note', 'beats_error', 'drum_hits', 'drum_hits_error', 'drift_markers']) if (i2[k] !== undefined) info[k] = i2[k];
       if (pvInfo[rel] && i2.beats) pvFromBeats(pvInfo[rel], i2); autoMarkers(); draw(); }).catch(() => {});
   } catch (x) { $('#trhold').append(TR_B); $('#track').classList.remove('loading'); $('#track').innerHTML = `<div class="empty">Couldn't open this song: ${esc(x.message)}</div>`; }
   $('#title').textContent = (S.info && S.info.name) || 'Stem app';
@@ -824,34 +824,14 @@ function warpAtPlayhead(raw) {
   let b = b0; if (!raw) { const t0 = secAt(b0); let best = 0.08, bt = null; for (const t of hitList()) { const d = Math.abs(t - t0); if (d < best) { best = d; bt = t; } } if (bt != null) b = beatAt(bt); }
   addWarpAt(b);
 }
-// Andy 18:27 Dec 18 "auto markers": where the drums drift off the warp grid (Brain Damage's last 12 bars ran 20-60 ms ahead
-// with no marker), the bar's 1 gets a warp marker on the drums, bar by bar from Bar 1. A bar counts as drifted when the
-// median of its beats' nearest drum hits (each within a quarter of a beat) is further off than the "Let the band drift up
-// to" setting (30 ms). His own markers stay; set songs are never touched. One undo step removes them all.
-function driftBars(pts, hits, tol) {  // pure: the markers to add, [[beat, sec], ...], walking the map as it grows
-  if (!pts || pts.length < 2 || !hits || hits.length < 8) return [];
-  const H = hits.slice().sort((a, c) => a - c), near = (t, w) => { let lo = 0, hi = H.length; while (lo < hi) { const m = (lo + hi) >> 1; if (H[m] < t) lo = m + 1; else hi = m; }
-    let best = null, d = w; for (const j of [lo - 1, lo]) if (j >= 0 && j < H.length && Math.abs(H[j] - t) <= d) { d = Math.abs(H[j] - t); best = H[j]; } return best; };
-  let P = pts.map((m) => m.slice()).sort((a, c) => a[0] - c[0]); const add = [], bl = barLen();
-  const sec = (b) => wpInterp(b, P, 0, 1), last = P[P.length - 1][0];
-  for (let B = 0; B + bl <= last + 1e-6; B += bl) {
-    if (P.some((m) => Math.abs(m[0] - B) < 0.05)) continue;
-    const offs = []; let one = null;
-    for (let j = 0; j < bl; j++) { const t = sec(B + j), w = 0.25 * (sec(B + j + 1) - t), h = near(t, w); if (h != null) { offs.push(h - t); if (j === 0) one = h - t; } }
-    if (offs.length < 2) continue;
-    offs.sort((a, c) => a - c); const med = offs[offs.length >> 1];
-    if (Math.abs(med) <= tol) continue;
-    const off = one != null && Math.abs(one - med) <= 0.015 ? one : med, m = [B, +(sec(B) + off).toFixed(4)];
-    add.push(m); P = P.concat([m]).sort((a, c) => a[0] - c[0]);
-  }
-  return add;
-}
+// Andy 18:27 Dec 18 "auto markers": where the drums drift off the warp grid, the bar's 1 gets a warp marker on the drums.
+// The server works out where (app/warpmap.py drift_bars, sent with the song as drift_markers); the page adds them as its
+// own draft. His own markers stay; set songs are never touched. One undo step removes them all.
 function autoMarkers() {
-  if (!S.warp || !S.info || !S.info.drum_hits || S.locked || S.version || (typeof isSet === 'function' && isSet())) return;
+  if (!S.warp || !S.info || !S.info.drift_markers || S.locked || S.version || (typeof isSet === 'function' && isSet())) return;
   S.autoMk = S.autoMk || new Set(); if (S.autoMk.has(S.song)) return; S.autoMk.add(S.song);  // once per song per visit: undoing them keeps them away
-  const ps = (S.pre && S.pre.params && S.pre.params.settings) || {}, tol = (+(ps.driftMs ?? 30) || 30) / 1000;
-  const add = driftBars(S.warp, S.info.drum_hits, tol); if (!add.length) return;
-  partUndo(); S.autoUndoAt = S.undo.length; S.warp = S.warp.concat(add).sort((a, c) => a[0] - c[0]); S.edit.markers = true; draw(); updateHdr();  /* the app's own draft: no 'changes' count and no leave question until he moves something himself (Andy Dec 18) */
+  const add = S.info.drift_markers.filter((m) => !S.warp.some((w) => Math.abs(w[0] - m[0]) < 0.05)); if (!add.length) return;
+  partUndo(); S.autoUndoAt = S.undo.length; S.warp = S.warp.concat(add.map((m) => [m[0], m[1]])).sort((a, c) => a[0] - c[0]); S.edit.markers = true; draw(); updateHdr();  /* the app's own draft: no 'changes' count and no leave question until he moves something himself (Andy Dec 18) */
   toast(`Added ${add.length} warp marker${add.length > 1 ? 's' : ''} where the drums drift`, 2600, '⌘Z takes them away.');
 }
 function addWarpAt(b) {

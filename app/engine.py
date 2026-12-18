@@ -1573,6 +1573,10 @@ def song_info(rel: str, compute_beats: bool = True):
                 dh = drum_hits(song)
                 if dh:
                     out["drum_hits"] = dh
+                    if full and len(full.get("markers") or []) >= 2:  # where the drums drift off the grid (warpmap.drift_bars)
+                        import warpmap as WM
+                        tol = float(settings(song.parent).get("driftMs", DEFAULT_SETTINGS["driftMs"])) / 1000
+                        out["drift_markers"] = WM.drift_bars(full["markers"], dh, tol, bar_len(song))
             except Exception as e:  # noqa: BLE001
                 out["drum_hits_error"] = f"{type(e).__name__}: {e}"
             if full is None or "markers" not in (full or {}):

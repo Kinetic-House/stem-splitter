@@ -13,7 +13,8 @@ function wpInterp(x, pts, xi, yi) {
   let k = 0; while (k < pts.length - 2 && pts[k + 1][xi] < x) k++;
   const a = pts[k], b = pts[k + 1]; return a[yi] + (x - a[xi]) * (b[yi] - a[yi]) / ((b[xi] - a[xi]) || 1e-9);
 }
-// Songs with tempo changes (Andy 05:56 Dec 18), the same rule as app/warpmap.py: the warp markers follow every
+// Songs with tempo changes (Andy 05:56 Dec 18), the same rule as app/warpmap.py song_tempo (tests/test_one_warp_rule.py
+// checks the two give the same tempo; change both together): the warp markers follow every
 // section's own beats, so the song plays at ONE tempo; that tempo is the one most of the song is played at, not the
 // average of first to last marker. A song without a real change (4+ bars, 6%+ off) keeps first-to-last as before.
 function wpSections(pts) {  // runs of marker-to-marker stretches within 4% of each other: [{b0, b1, beats, bpm}]

@@ -20,6 +20,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import engine as E
+from warpmap import WarpMap
 
 TEMPLATE = Path(__file__).resolve().parent / "rack_template.adg"
 STEMS = ["ful", "drm", "ton", "vox"]
@@ -151,15 +152,6 @@ def _audio_info(p: Path):
         return v >> 44, v & ((1 << 36) - 1)
 
 
-def _interp(m, x, a, b):
-    m = sorted(m, key=lambda q: q[a])
-    for p0, p1 in zip(m, m[1:]):
-        if p0[a] <= x <= p1[a]:
-            return p0[b] + (x - p0[a]) * (p1[b] - p0[b]) / ((p1[a] - p0[a]) or 1e-9)
-    p0, p1 = (m[0], m[1]) if x < m[0][a] else (m[-2], m[-1])
-    return p0[b] + (x - p0[a]) * (p1[b] - p0[b]) / ((p1[a] - p0[a]) or 1e-9)
-
-
 def _set(el, path, v):
     x = el.find(path)
     if x is not None:
@@ -187,7 +179,7 @@ def zero_offset(files: dict, info: dict, tags: list, beat: float) -> float:
     reads = []
     for t in tags:
         try:
-            reads.append((files[t], _interp(info[t][2], beat, 0, 1)))
+            reads.append((files[t], WarpMap(info[t][2]).time(beat)))
         except Exception:  # noqa: BLE001
             continue
     return bar1.zero_offset(reads)
@@ -195,7 +187,7 @@ def zero_offset(files: dict, info: dict, tags: list, beat: float) -> float:
 
 def _simpler(adp, f: Path, info, beat: float, st: dict, dz: float = 0.0):
     sr, frames, mk = info
-    s0 = max(0, int(round((_interp(mk, beat, 0, 1) + dz) * sr))); end = frames - 1
+    s0 = max(0, int(round((WarpMap(mk).time(beat) + dz) * sr))); end = frames - 1
     sim = adp.find(".//OriginalSimpler")
     part = sim.find(".//MultiSamplePart")
     _set(part, "Name", f.stem)
@@ -268,7 +260,7 @@ def build(rel: str, rack: dict | None = None, missing: str = "Empty") -> tuple[b
         sr, frames = _audio_info(f)
         info[t] = (sr, frames, mk)
     full_mk = info["ful"][2]
-    pads = resolve(rack, song_parts(mark, lambda s: _interp(full_mk, s, 1, 0)), missing)
+    pads = resolve(rack, song_parts(mark, WarpMap(full_mk).beat), missing)
     if not any(pads):
         raise ValueError(f"{song.name}: no parts on any pad (mark the parts in Learn, or drag them onto pads)")
     zn = zones(rack["stems"])
