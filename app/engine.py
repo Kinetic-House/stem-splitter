@@ -2152,6 +2152,11 @@ def _save_song(rel: str, edit: dict):
     elif edit.get("regrid") or "drop" in edit or "half" in edit:
         if asd.exists():
             asd.unlink()  # Andy asked for a new grid: drop the old map (a copy is kept in the history folder)
+        if "drop" in edit and not refit and mark.get("drop") is not None:
+            try:
+                grid_for_drop(song, float(mark["drop"]))
+            except Exception as e:  # noqa: BLE001
+                _log(f"{song.name}: grid not re-tracked for the new Bar 1 ({e})")
         write_full_warp(song, mark.get("drop"), bool(edit.get("half")), why="marked by Andy")
     if any(k in edit for k in ("intro_time", "intro_beat", "pickup_time", "pickup_beat", "markers", "regrid", "drop", "half")):
         pin_marks(song, mark)
@@ -4419,6 +4424,33 @@ def _grid_back(bt, t_from):
     n = int(max(0.0, bt[0] - t_from) // P) + 1
     pre = bt[0] - P * np.arange(n, 0, -1)
     return np.concatenate([pre[pre >= 0], bt])
+
+
+def grid_for_drop(song: Path, drop: float, fresh=None) -> str | None:
+    """Andy 17:00 Dec 18 (Brain Damage): he dragged Bar 1 half a beat earlier and nothing changed. The warp is built on
+    the song's cached grid, and app_steps.warp_full snaps his Bar 1 to its nearest beat. That grid had been re-tracked
+    from his earlier Bar 1, so a new Bar 1 between its beats snapped straight back. When the new Bar 1 is more than a
+    quarter beat off every cached beat: Beat This's own grid again if it has a beat there, else the cached grid moved
+    to start on his Bar 1. fresh: Beat This's (beats, downs, note) (tests). Returns what was done, or None."""
+    import numpy as np
+    g = beats_for(song)
+    b, d, note = np.asarray(g[0], float), np.asarray(g[1], float), g[2]
+    if len(b) < 4:
+        return None
+    P = float(np.median(np.diff(b[:17])))
+    if float(np.min(abs(_grid_back(b, drop - P) - drop))) <= P / 4:
+        return None
+    rb, rd, rn = fresh if fresh is not None else _fp().song_beats(song)
+    rb, rd = np.asarray(rb, float), np.asarray(rd, float)
+    if len(rb) >= 4 and float(np.min(abs(_grid_back(rb, drop - P) - drop))) <= P / 4:
+        store_beats(song, _grid_back(rb, drop - P), _grid_back(rd, drop - 4 * P), rn)
+        _log(f"{song.name}: Bar 1 at {drop:.2f}s sat between the grid's beats: Beat This's grid again")
+        return "beat this"
+    k = int(np.argmin(abs(b - drop)))
+    dt = drop - float(b[k])
+    store_beats(song, _grid_back(b + dt, drop - P), _grid_back(d + dt, drop - 4 * P), note)
+    _log(f"{song.name}: Bar 1 at {drop:.2f}s sat between the grid's beats: grid moved {dt:+.3f}s onto it")
+    return "moved"
 
 
 def music_bar1(s, beats, groove_t, tol=0.12, downs=None, mode=None):

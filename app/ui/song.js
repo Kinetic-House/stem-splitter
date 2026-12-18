@@ -575,8 +575,7 @@ function dragBar1(e) {
       const shiftOf = (t) => { const d = beatAt(t); return Math.abs(d) < 0.5 ? 0 : Math.abs(d - Math.round(d)) < 0.05 ? Math.round(d) : d; };
       let lastD = 0;
       const mv = (m) => { if (Math.abs(m.clientX - x0) < 3 && !S.drag111) return; creepDrag(m, mv); keep.p0 += S.p0 - (keep.p0 - lastD); back();  // keeps a creepDrag scroll
-        const t = hitNear(m.clientX, m.altKey), d = shiftOf(t); S.drag111 = { t }; lastD = d;
-        if (d) { S.edit = { ...keep.edit }; renumberFrom(d, -1); S.p0 = keep.p0 - d; } draw(); };
+        const t = hitNear(m.clientX, m.altKey); S.drag111 = { t }; lastD = 0; draw(); };  // Andy 17:06 Dec 18: only the 1 moves while held; the grid is rebuilt once on release
       const up = () => { el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); const dg = S.drag111; S.drag111 = null; keep.p0 += S.p0 - (keep.p0 - lastD); back();
         if (!dg || Math.abs(dg.t - S.warp[k][1]) < 0.0005) return draw(); const d = shiftOf(dg.t); move111(dg.t); S.p0 = keep.p0 - d; draw(); };
       el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); draw(); return;
@@ -1044,8 +1043,10 @@ function draw() {
   const ru = $('#ruler'); const lstep = rulerStep(W); let html = '';
   for (const b of gridSteps(S.p0, S.p0 + S.span, lstep)) {  // like Live: every number has a line from its top to the ruler's foot (Andy 06:54 Dec 16)
     if (beatToX(b, W) > W - 30) continue;  // no number cut off at the right edge
+    if (Math.abs(b) < 1e-6 && S.warp && S.drag111) continue;  // held: the 1 is drawn at the held spot below
     if (Math.abs(b) < 1e-6 && S.warp) { html += `<span class="bar1" data-b1="1" style="left:${beatToX(b, W)}px" title="Bar 1. Drag to where the song's 1 is (snaps to a hit, ⌥ = free, Shift slides the audio). Click = play from here."><i></i><b>${rulerLabel(b, lstep)}</b></span>`; continue; }  // Andy 03:16-03:22 Dec 17: the outlined 1 is Bar 1's handle
     html += `<span style="position:absolute;top:1px;left:${beatToX(b, W)}px;padding-left:3px;font-size:11px;line-height:13px;color:#fff;white-space:nowrap"><i style="position:absolute;left:0;top:1px;bottom:-3px;border-left:1px solid #d6d6d6"></i>${rulerLabel(b, lstep)}</span>`; }
+  if (S.drag111 && S.warp) html += `<span class="bar1" data-b1="1" style="left:${beatToX(beatAt(S.drag111.t), W)}px"><i></i><b>1</b></span>`;  // Andy 17:06 Dec 18: the held 1
   if (S.q && S.q.topic === 'drop') for (const [, t] of qFlags()) { const bx = beatToX(beatAt(t), W); if (bx < -10 || bx > W - 30) continue; html += `<span class="bar1 guess" style="left:${Math.round(bx)}px" title="Scan's Bar 1 guess"><b>1</b></span>`; }  // Andy 16:52 Dec 18: the guess looks like Bar 1, outline only
   { const pb = $('#partsband'), cvh = $('#cv'); if (pb && cvh) { const sr = $('#secrow'), t0 = sr ? sr.offsetTop : cvh.offsetTop + WARP_LANE, lift = cvh.offsetTop + WARP_LANE - t0;  /* Andy 16:39 Dec 15: part names = a full-width bar above the bar numbers; the part spans reach down over the waveform */
     pb.style.top = t0 + 'px'; pb.style.height = Math.max(0, cvh.offsetHeight - WARP_LANE + lift) + 'px'; pb.style.setProperty('--lift', lift + 'px'); } }
