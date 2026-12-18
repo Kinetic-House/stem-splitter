@@ -146,7 +146,7 @@ function scanPageHtml() {
 // open folder's songs. After making or picking a test, open the folder that holds all its songs (the whole library
 // when they sit in different genre folders), the same way switching to Tests does (shell.js).
 function testsOpenRun() { const run = testsShownRun(); if (!run || !run.rels.length) return;
-  const f = testFolder(run); if (!run.rels.every((r) => (S.lib || []).some((d) => d.rel === r)) && S.folder !== f) openFolder(f); }
+  const f = testFolder(run); if (!run.rels.every((r) => (S.lib || []).some((d) => d.rel === r)) && (S.folder !== f || S.libOnly)) openFolder(f); }
 function testRenameStart(id) { S.tRenaming = id; procRender(true); const i = document.querySelector('.tren'); if (i) { i.focus(); i.select(); } }
 async function testRenameSave(i) { const id = +i.dataset.tren, name = i.value.trim(); S.tRenaming = null;
   if (name) { try { S.tests = await api('/api/tests/rename', { id, name }); S.testsAt = Date.now(); } catch (x) { status(x.message, 4000); } }
@@ -166,7 +166,7 @@ document.addEventListener('click', async (e) => {
 // Check button that walks them (shAct 'mine'). The scored test sits under it.
 function mineCount() { const t = new Set((testShown => testShown ? testShown.rels : [])(testsShownRun())); let n = 0;
   for (const d of S.lib || []) if (!t.has(d.rel) && songStatus(d.rel).step === 'answer') n++; return n; }
-function mineHtml() { if (S.tab === 'learn') return ''; const wait = !!S.libLoading || !(S.lib || []).length, n = wait ? 0 : mineCount();  // no 0 flash while the folder loads (walkthrough Dec 18)
+function mineHtml() { if (S.tab === 'learn') return ''; const wait = !!S.libLoading || !!S.libOnly || !(S.lib || []).length, n = wait ? 0 : mineCount();  // no 0 flash while the folder loads (walkthrough Dec 18)
   return `<div class="rpbody tnew tmine"><div class="tlab tlabrow" style="margin-top:0"><span>Your songs</span><span class="tmn">${wait ? '…' : n + ' to check'}</span></div>
     <button class="tcheck grey ${n ? '' : 'quiet'}" data-sh="mine" ${n ? '' : 'disabled'} title="Go through the songs Scan isn't sure of, one question at a time">${ICON.bulb}<span class="nm">Check my own songs</span>${n ? '<span class="n">Set one and it goes to Live</span>' : ''}</button>
 </div>`; }

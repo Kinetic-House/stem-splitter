@@ -1,8 +1,9 @@
 // Waveform clicks: a plain click (top or bottom half) only sets the play point; double-click inside a part picks it.
 // Usage: node tools/ui_smoke/click.test.js http://localhost:8771/
 const { chromium } = require('playwright');
+const zoomMouse = require('./zoommouse');
 const URL = process.argv[2] || 'http://localhost:8771/';
-(async () => { const b = await chromium.launch(), p = await (await b.newContext({ viewport: { width: 1512, height: 900 } })).newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+(async () => { const b = await chromium.launch(), p = await (await b.newContext({ viewport: { width: +(process.env.VW || 1440), height: +(process.env.VH || 780) } })).newPage(); zoomMouse(p); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   await p.goto(URL); await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(3500);
   const rel = await p.evaluate(() => (S.lib || [])[0].rel); await p.evaluate((r) => openSong(r), rel); await p.waitForTimeout(2500);
   let pass = 0, fail = 0; const ok = (n, c, x) => { if (c) pass++; else fail++; console.log((c ? 'ok   ' : 'FAIL ') + n + (c ? '' : '  ' + JSON.stringify(x))); };

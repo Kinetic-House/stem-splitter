@@ -85,8 +85,8 @@ function wrapHooks() {
   // (Andy v21: Home lists the whole folder; picking a song opens it in the waveform below)
   onBefore('renderTray', 'shell', 30, () => { viewSync(); });
   onAfter('renderTray', 'shell', 30, () => { batchTidy(); shellRender();
-    // Learn always has a song open (its list is locked while learning): the first one to learn, once the list is in
-    if (S.tab === 'learn' && !S.song && !S.libLoading && (S.lib || []).length && S.autoOpenFor !== S.folder) { S.autoOpenFor = S.folder; const first = S.stepTop || (typeof trainNextAfter === 'function' && trainNextAfter(null)) || listRels().find((r) => stepKeyOf(r) === 'answer'); if (first) setTimeout(() => { if (!S.song) { setLibSel(first); openSong(first, false, true); } }, 0); } });
+    // Learn always has a song open (its list is locked while learning): where he left off, once the list, the test and his ticks are in
+    if (S.tab === 'learn' && !S.song && !S.libLoading && (S.lib || []).length && S.autoOpenFor !== S.folder && S.train && (S.panel !== 'tests' || S.tests)) { S.autoOpenFor = S.folder; const first = checkResume(localStorage.getItem('stemapp.lastSong')); if (first) setTimeout(() => { if (!S.song) { setLibSel(first); openSong(first, false, true); } }, 0); } });
   // Andy 2026-12-16 05:26: the app reopens the last song he had (no autoplay); if it's gone, the first song in the list
   onAfter('renderTray', 'shell', 31, () => { if (S.reopened || S.song || S.tab === 'learn' || S.libLoading || !(S.lib || []).length) return; S.reopened = true;
     const last = localStorage.getItem('stemapp.lastSong'), rels = listRels(), rel = last && (S.lib || []).some((d) => d.rel === last) ? last : rels[0]; if (rel) setTimeout(() => { if (!S.song) openSong(rel); }, 0); });
@@ -151,6 +151,7 @@ function setTab(k, init) {
   viewList(TAB_LIST[k][0], TAB_LIST[k][1]);
   if (k !== 'learn' && typeof rlHint === 'function') rlHint(null);
   renderTray(); procRender(true);
+  if (!init && k !== 'learn' && S.libOnly) reloadLib();  // Check read only its test's songs
   // Andy 02:47 Dec 17: the library lists the test run's songs on Tests, so open the folder that holds them when it isn't open
   if (k === 'tests' && typeof testsShownRun === 'function') { const run = testsShownRun(), f = run && run.rels.length ? testFolder(run) : null; if (f != null && !(S.lib || []).some((d) => run.rels.includes(d.rel))) openFolder(f); else if (!init) openTopSong(); }  // audit Dec 17b: a lit row with nothing open; open it (no play)
   // audit Dec 17b: Tests may have opened a test folder, which Home's tree hides; back on Home the library returns to the folder he was in
@@ -163,6 +164,14 @@ function setTab(k, init) {
   if (k === 'learn' && !init && !S.song && S.stepTop) openSong(S.stepTop);
   if (k === 'learn' && S.song) { const sh = (n) => { const row = rowEl(S.song); if (row) row.scrollIntoView({ block: 'nearest' }); else if (n < 20) setTimeout(() => sh(n + 1), 150); }; setTimeout(() => { sh(0); if (S.full && typeof draw === 'function') draw(); }, 0); }
   shellRender(true);
+}
+// Andy 15:36 Dec 18: a reload in Check reopens the song he was on; if its Bar 1 is checked by now, the next one to check
+// (it opened the list's top song, a test song whose Bar 1 he had already checked)
+function checkResume(last) {
+  const tests = typeof testsOnly === 'function' && testsOnly(), rels = listRels();
+  const open = last && rels.includes(last) && (tests ? inTestRun(last) && !(((S.train.songs || {})[last] || {}).done || [])[7] : stepKeyOf(last) === 'answer');
+  if (open) return last;
+  return (tests ? testNextRel(null) : S.stepTop || trainNextAfter(null)) || rels.find((r) => stepKeyOf(r) === 'answer') || null;
 }
 function openInLearn(rel) {
   setTab('learn'); setLibSel(rel);

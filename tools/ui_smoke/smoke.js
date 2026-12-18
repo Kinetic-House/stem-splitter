@@ -10,7 +10,7 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
 
 (async () => {
   const b = await chromium.launch();
-  const ctx = await b.newContext({ viewport: { width: 1512, height: 900 } });
+  const ctx = await b.newContext({ viewport: { width: +(process.env.VW || 1440), height: +(process.env.VH || 780) } });
   const p = await ctx.newPage();
   const errs = [];
   p.on('dialog', (d) => d.accept());
@@ -253,7 +253,7 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   let fm = ''; if (fr) { await fr.click({ button: 'right' }); await p.waitForTimeout(600); fm = await p.$eval('#ctx', (e) => e.innerText).catch(() => ''); await p.keyboard.press('Escape'); }
   ok('S1 folder right-click has Rescan this folder, Rescan drive, Change folder, Problems', /Rescan this folder/.test(fm) && /Rescan drive/.test(fm) && /Change folder/.test(fm) && /Problems and scan log/.test(fm), fm);
   ok('S4 no footer under the folder tree', !(await p.$('#rptop .rpbody + .rpft')));
-  await p.evaluate(() => { const r = document.querySelector('#tray .lrow[data-rel]'); if (r) { const b = r.getBoundingClientRect(); r.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: b.left + 40, clientY: b.top + 5 })); } });
+  await p.evaluate(() => { const r = document.querySelector('#tray .lrow[data-rel]'); if (r) { const b = r.getBoundingClientRect(); r.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: (b.left + 40) * UIZ.z, clientY: (b.top + 5) * UIZ.z })); } });
   await p.waitForTimeout(500); const sm = await p.$eval('#ctx', (e) => e.innerText).catch(() => ''); await p.keyboard.press('Escape');
   ok('S2 song right-click has Rescan from scratch', /Rescan (this song|\d+ songs) from scratch/.test(sm), sm);
   const sd = await p.evaluate(async () => { S.startList = [S.song]; ask('start'); await new Promise((r) => setTimeout(r, 800)); const d = document.getElementById('dialog'), o = document.getElementById('overlay');
