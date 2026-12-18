@@ -110,13 +110,14 @@ function libGroupOf(rel) { const k = stepKeyOf(rel), x = trayOf(rel); return k =
 function libFolded() { return S.lfold || (S.lfold = new Set(JSON.parse(localStorage.getItem('stemapp.lfold') || '["done","problems"]'))); }
 function libHeadHtml(h) { const shut = libFolded().has(h.head);
   return `<div class="lrow lgh ${h.need ? 'need' : ''}" data-head="${h.head}" role="presentation" title="${shut ? 'Show' : 'Hide'} these songs"><span class="car">${ic(shut ? 'right' : 'down', 12)}</span><span class="ghn">${esc(h.label)}</span><span class="ghc">${h.n}</span></div>`; }
-const LIB_COLS = ['bpm', 'key', 'chords', 'feel', 'drums', 'inst', 'vocals', 'era'];
+const LIB_COLS = ['scan', 'bpm', 'key', 'chords', 'feel', 'drums', 'inst', 'vocals', 'era'];  // scan: on Tests only (tests.js scanCellHtml)
 function libRowHtml(d, tick) { if (d.head) return libHeadHtml(d); const x = trayOf(d.rel), byArtist = S.lsort && S.lsort[0] === 'artist';
   const a = esc(d.artist || ''), t = esc(d.title || d.name), rl = d.relearned ? ` <span class="relrn" title="Redone when Scan learned (#${d.relearned})'s markers (see History)">${ic('redo', 11)}</span>` : '';
   const name = byArtist ? `<b>${a}</b>${t ? `<span class="sart"> · ${t}</span>` : ''}` : `<b>${t}</b>${a ? `<span class="sart"> · ${a}</span>` : ''}`;
   const more = (d.keys || []).filter((k) => k && k !== d.key);
   return `<div class="lrow ${S.song === d.rel ? 'cur' : ''} ${S.libRel === d.rel ? 'lsel' : ''} ${S.pv && S.pv.rel === d.rel ? 'pvrow' : ''} ${tick.has(d.rel) ? 'picked' : ''}" role="option" aria-selected="${S.libRel === d.rel}" data-rel="${esc(d.rel)}" title="${esc(d.name)}"><span class="pkmark" aria-hidden="true"></span><span class="pvc"><button class="pvplay" data-pvplay="${esc(d.rel)}" aria-label="Play ${esc(d.title)} from Bar 1" title="Play from Bar 1 · 1 / 2: previous / next part · Space or Esc stops">${PV_PLAY_SVG}</button></span><span class="lkcell">${stageIcon(d)}</span>`
     + `<span class="c-song">${name}${rl}</span>`
+    + `<span class="c-scan">${typeof scanCellHtml === 'function' ? scanCellHtml(d.rel) : ''}</span>`
     + `<span class="c-bpm bpm">${d.bpm ? Math.round(+d.bpm) : ''}</span>`
     + `<span class="c-key" title="${more.length ? esc(`Changes key: ${[d.key].concat(more).join(' → ')}`) : ''}">${d.key ? `<span class="key">${esc(d.key)}</span>` : ''}${more.map((k) => ` <span class="kto">→ ${esc(k)}</span>`).join('')}</span>`
     + `<span class="c-chords" title="${esc(d.family || '')}">${esc(d.chords || '')}</span>`
@@ -173,7 +174,7 @@ function renderTray() {
   S.inStep = new Set(topR.map((d) => d.rel)); S.stepTop = topR.length ? topR[0].rel : null;
   let rows = topR.concat(rest);
   const pileRank = (d) => { const x = trayOf(d.rel), p = pileOf(x); return p === 'hard' ? 0 : p === 'check' ? 1 : p === 'easy' ? 2 : x && x.reviewed ? 3 : 4; };  // Andy 2026-12-12 11:19: sort by pile
-  if (S.lsort) { const [k, dir] = S.lsort; const srt = (a, b) => { const sv = (d) => k === 'step' ? STEP_RANK[SK[d.rel]] : k === 'pile' ? pileRank(d) : k === 'feel' ? FEELS[(trayOf(d.rel) || {}).feel] || '~' : k === 'bpm' ? (d.bpm ? +d.bpm : 1e9) : k === 'inst' ? (d.inst || []).join(' ') || '~' : k === 'title' ? fold(d.title || d.name) : k === 'artist' ? fold(d.artist) || '~' : d[k] ?? '~', va = sv(a), vb = sv(b); return (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) * dir; }; rows = plainLib() ? lib.slice().sort(srt) : topR.slice().sort(srt).concat(rest.slice().sort(srt)); }  // a header sort sorts within: the picked step's songs stay on top
+  if (S.lsort) { const [k, dir] = S.lsort; const srt = (a, b) => { const sv = (d) => k === 'step' ? STEP_RANK[SK[d.rel]] : k === 'pile' ? pileRank(d) : k === 'feel' ? FEELS[(trayOf(d.rel) || {}).feel] || '~' : k === 'bpm' ? (d.bpm ? +d.bpm : 1e9) : k === 'scan' ? scanRank(d.rel) : k === 'inst' ? (d.inst || []).join(' ') || '~' : k === 'title' ? fold(d.title || d.name) : k === 'artist' ? fold(d.artist) || '~' : d[k] ?? '~', va = sv(a), vb = sv(b); return (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) * dir; }; rows = plainLib() ? lib.slice().sort(srt) : topR.slice().sort(srt).concat(rest.slice().sort(srt)); }  // a header sort sorts within: the picked step's songs stay on top
   const plainTests = plainLib();  // Andy 06:01 Dec 17: on Tests the run's songs are one plain list in run order, no To check / Ready to export headings
   if (plainTests) { if (!S.lsort) rows = lib.slice(); }
   else { const by = {}; for (const d of rows) (by[libGroupOf(d.rel)] = by[libGroupOf(d.rel)] || []).push(d);
@@ -215,7 +216,7 @@ function renderTray() {
     <span id="actgrp" style="display:none"><button class="tb" id="startbtn" ${run || !nStart ? 'disabled' : ''} title="${nTicked ? 'Runs the picked songs that are waiting' : 'Runs every waiting song in this folder (subfolders too)'}">Start extracting${nStart ? ' (' + nStart + ')' : ''}</button>
 </span></div>
     <div class="lbody" tabindex="0" role="listbox" aria-label="Songs: ↑ ↓ to move, Enter to open" style="flex:1 1 auto;overflow:auto;--cols:${cols};--minw:${colMin(cw)}px">
-    <div class="lrow lhead"><span></span><span class="pvh" title="Play from Bar 1 (1 / 2: previous / next part, Space stops)"></span><span title="Where the song is: waiting for the scan, to check, set, Scan learns from it, exported"></span><span class="c-song" style="position:relative"><span data-sort="title" class="sh2">Song${ar('title')}</span> · <span data-sort="artist" class="sh2">Artist${ar('artist')}</span><i class="colgrip" data-col="song" title="Drag to resize"></i></span>${hd('bpm', 'BPM')}${hd('key', 'Key')}${hd('chords', 'Chords')}${hd('feel', 'Feel')}${hd('drums', 'Drums')}${hd('inst', 'Instruments')}${hd('vocals', 'Vocals')}${hd('era', 'Era')}</div>
+    <div class="lrow lhead"><span></span><span class="pvh" title="Play from Bar 1 (1 / 2: previous / next part, Space stops)"></span><span title="Where the song is: waiting for the scan, to check, set, Scan learns from it, exported"></span><span class="c-song" style="position:relative"><span data-sort="title" class="sh2">Song${ar('title')}</span> · <span data-sort="artist" class="sh2">Artist${ar('artist')}</span><i class="colgrip" data-col="song" title="Drag to resize"></i></span>${hd('scan', 'Scan')}${hd('bpm', 'BPM')}${hd('key', 'Key')}${hd('chords', 'Chords')}${hd('feel', 'Feel')}${hd('drums', 'Drums')}${hd('inst', 'Instruments')}${hd('vocals', 'Vocals')}${hd('era', 'Era')}</div>
     ${S.libLoading ? '<div class="empty">Loading…</div>' : S.folder == null ? '<div class="empty">Pick a folder on the left. Then right-click it > Scan new.</div>' : !rows.length ? (exportOnly() ? (S.lq && S.lq.trim() ? `<div class="empty">No set songs match "${esc(S.lq.trim())}" <button class="tb" id="lsclear">Clear</button></div>` : '<div class="empty">No set songs in this folder yet.</div>') : typeof testsOnly === 'function' && testsOnly() ? (S.lq && S.lq.trim() ? `<div class="empty">No test songs match "${esc(S.lq.trim())}" <button class="tb" id="lsclear">Clear</button></div>` : '<div class="empty">This test run\'s songs aren\'t in the library.</div>') : S.lq && S.lq.trim() ? `<div class="empty">No songs match "${esc(S.lq.trim())}" in this folder <button class="tb" id="lsclear">Clear</button></div>` : `<div class="empty">${F === 'all' ? 'No songs in this folder.' : F === 'listen' ? (scanned ? 'All songs scanned.' : 'No songs waiting.') : !scanned && cnt.listen ? 'Nothing yet: right-click the folder > Scan new.' : 'No songs waiting on this step.'}</div>`) : libRowsHtml(rows, tick)}</div>`;
   tray.querySelectorAll('canvas.mini').forEach((c) => { const o = oldMini[c.dataset.mini]; if (o) { c.replaceWith(o); delete oldMini[c.dataset.mini]; } });
   for (const k in oldMini) miniIO.unobserve(oldMini[k]);
@@ -243,7 +244,7 @@ function fitCols() {
   const body = tray.querySelector('.lbody'); if (!body) return; const c = colW(), W = body.clientWidth;
   // a column with nothing in it in this folder is hidden (Andy 22:27 Dec 16: Drums, Instruments, Vocals appear once their listeners fill them)
   const rows = (S.rowData || S.lib || []).filter((d) => !d.head), has = (f) => rows.some(f);
-  const HAS = { chords: (d) => !!d.chords, feel: (d) => { const x = trayOf(d.rel); return !!(x && FEELS[x.feel]); }, drums: (d) => !!d.drums, inst: (d) => (d.inst || []).length, vocals: (d) => !!d.vocals, era: (d) => !!d.era };
+  const HAS = { scan: (d) => typeof scanMarks === 'function' && !!scanMarks(d.rel), chords: (d) => !!d.chords, feel: (d) => { const x = trayOf(d.rel); return !!(x && FEELS[x.feel]); }, drums: (d) => !!d.drums, inst: (d) => (d.inst || []).length, vocals: (d) => !!d.vocals, era: (d) => !!d.era };
   let h = Object.keys(HAS).filter((k) => !has(HAS[k]));
   for (const k of HIDE_ORDER) { if (colNeed(c, h) <= W) break; if (!h.includes(k)) h = h.concat(k); }
   if (JSON.stringify(h) !== JSON.stringify(colHidden())) S.colHide = h;
@@ -261,7 +262,7 @@ function shortFlags(f) { return (f || []).map((t) => oneTxt(t)
   .replace(/^key: MIK (\S+) vs Keysh (\S+).*/i, 'key $1 or $2?')
   .replace(/^can't decode the audio.*/i, "damaged: can't decode audio").replace(/["']?\/(Volumes|Users)\/[^"']*["']?/g, '…')
   .replace(/^(.{70}).+/, '$1…')).join(' · '); }
-function colW() { return Object.assign({ song: 400, bpm: 44, key: 76, chords: 74, feel: 64, drums: 84, inst: 190, vocals: 58, era: 44 }, S.colW || (S.colW = JSON.parse(localStorage.getItem('colW') || '{}'))); }
+function colW() { return Object.assign({ song: 400, scan: 76, bpm: 44, key: 76, chords: 74, feel: 64, drums: 84, inst: 190, vocals: 58, era: 44 }, S.colW || (S.colW = JSON.parse(localStorage.getItem('colW') || '{}'))); }
 tray.addEventListener('pointerdown', (e) => {
   const g = e.target.closest('.colgrip'); if (!g) return; e.preventDefault(); e.stopPropagation();
   const k = g.dataset.col, x0 = e.clientX, w0 = colW()[k], body = tray.querySelector('.lbody');
