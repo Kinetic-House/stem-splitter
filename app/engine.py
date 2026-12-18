@@ -2112,6 +2112,26 @@ def save_song(rel: str, edit: dict, bulk: bool = False):
     return out
 
 
+def move_bar1_markers(mk, drop: float):
+    """Andy 21:16 Dec 18 (Message to Michael): moving the 1 must not redraw warp markers that already sit on the music.
+    Only the Bar 1 marker moves to the new time, and every beat is renumbered when the 1 lands on another beat; the markers
+    keep their times, so the audio between stretches a little. mk: sorted [beat, seconds]. Returns the new markers,
+    or None when it can't be done (no markers, the 1 is outside them, or it would cross a neighbouring marker)."""
+    import numpy as np
+    mk = sorted([float(b), float(t)] for b, t in (mk or []))
+    if len(mk) < 3:
+        return None
+    bs, ts = np.array([m[0] for m in mk]), np.array([m[1] for m in mk])
+    if not (ts[0] < drop < ts[-1]):
+        return None
+    n = round(float(np.interp(drop, ts, bs)))  # which of the song's beats the new 1 is
+    out = [[b - n, t] for b, t in mk if abs(b - n) > 1e-6] + [[0.0, float(drop)]]
+    out.sort()
+    if any(out[i][1] >= out[i + 1][1] for i in range(len(out) - 1)):
+        return None
+    return out
+
+
 def _save_song(rel: str, edit: dict):
     """Andy's edits from the track view. The only path that rewrites an existing full-song warp (ADR 0069);
     the stems then get the new copy."""
@@ -2176,6 +2196,22 @@ def _save_song(rel: str, edit: dict):
         if refit:
             edit = {k: v for k, v in edit.items() if k != "markers"}
             edit["regrid"] = True
+    if ("drop" in edit and not refit and asd.exists() and mark.get("drop") is not None
+            and not any(edit.get(k) for k in ("markers", "regrid", "half", "double"))):
+        try:  # Andy 21:16 Dec 18: moving the 1 moves only the Bar 1 marker; the warp markers already on the music stay
+            mk1 = move_bar1_markers((read_asd(song) or {}).get("markers"), float(mark["drop"]))
+            if mk1:
+                aps = _aps()
+                try:
+                    mk1 = aps.snap_bar1(mk1, lambda kind: stem_hits(song, kind))
+                    z = next(i for i, m in enumerate(mk1) if abs(m[0]) < 1e-6)
+                    mk1[z][1] = aps.zero_snap(float(mk1[z][1]), [song] + [f for f in (stem_path(song, k) for k in ("drm", "ton", "vox")) if f])
+                except Exception as e:  # noqa: BLE001
+                    _log(f"{song.name}: Bar 1 not snapped to a hit ({e})")
+                edit = dict(edit, markers=mk1)
+                _log(f"{song.name}: Bar 1 moved to {float(mark['drop']):.3f}s; its warp markers kept")
+        except Exception as e:  # noqa: BLE001
+            _log(f"{song.name}: Bar 1 marker move skipped ({e})")
     clip_only = any(k in edit for k in ("launch", "quant", "quant_all", "velocity"))
     if edit.get("markers") or (clip_only and asd.exists() and not (edit.get("regrid") or "drop" in edit or "half" in edit)):
         if edit.get("markers"):
