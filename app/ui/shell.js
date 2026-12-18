@@ -48,9 +48,9 @@ function shellInit() {
   const frame = document.createElement('div'); frame.id = 'frame'; const lcol = document.createElement('div'); lcol.id = 'lcol';
   main.parentElement.insertBefore(frame, main); lcol.append(tb, main);
   const rp = document.createElement('aside'); rp.id = 'rpanel'; rp.setAttribute('aria-label', 'Home, Lab, Export and the song rack');
-  rp.innerHTML = `<div id="rphd"><span class="rptabs" role="tablist">${[['home', 'Home', 'home'], ['tests', 'Lab', 'tests'], ['export', 'Export', 'exp']].map(([k, l, i]) => `<button data-rp="${k}" role="tab" title="${l}" aria-label="${l}">${ic(i, 16)}</button>`).join('')}</span><span style="flex:1"></span><button id="rppref" class="rpico" title="More: watched folder, Preferences (⌘,)" aria-label="More" aria-haspopup="menu" aria-expanded="false">${ic('more', 16)}</button><button id="rpgo" class="go"></button></div><div id="rpstrip" hidden></div><div id="rptop"></div><div id="rpbot"></div>`;
+  rp.innerHTML = `<div id="rphd"><span class="rptabs" role="tablist">${[['home', 'Home', 'home'], ['tests', 'Lab', 'tests'], ['export', 'Export', 'exp']].map(([k, l, i]) => `<button data-rp="${k}" role="tab" title="${l}" aria-label="${l}">${ic(i, 16)}</button>`).join('')}</span><span style="flex:1"></span><button id="rppref" class="rpico" title="More: watched folder, Preferences (⌘,)" aria-label="More" aria-haspopup="menu" aria-expanded="false">${ic('more', 16)}</button><button id="rpgo" class="go"></button></div><div id="rptop"></div><div id="rpbot"></div>`;
   frame.append(rp, lcol);
-  const fb = $('#footbar'); if (fb) frame.after(fb);  // Andy 23:44 Dec 17: app-wide notes + scan progress in a thin footer the full width of the window, like Live's status bar
+  const fb = $('#footbar'); if (fb) { frame.after(fb); const sp = document.createElement('div'); sp.id = 'rpstrip'; sp.hidden = true; fb.prepend(sp); }  /* Andy 20:18 Dec 18: the Checking / Scan strip lives at the far left of the footer */  // Andy 23:44 Dec 17: app-wide notes + scan progress in a thin footer the full width of the window, like Live's status bar
   if (typeof applySizes === 'function') requestAnimationFrame(applySizes);  // Andy 06:37 Dec 16: the lower panel fits the rack's 2 rows (needs the panel's width)
   // the path heads the song list (it was moved into the left panel)
   const cr = $('#crumbs'), tl = tb.querySelector('#tleft'); if (cr && tl) tl.append(cr);  // Andy 22:22 Dec 15: one top bar, the path on its left
@@ -77,8 +77,8 @@ function shellInit() {
   if (typeof testsInit === 'function') testsInit();
 }
 function rpFit() { const lib = $('#lib'), tb = $('#topbar'), hd = $('#rphd'), top = $('#rptop'); if (!lib || !tb || !hd || !top) return;
-  hd.style.height = tb.offsetHeight + 'px'; const st = $('#rpstrip'); const tall = S.stepOpen && S.panel === 'tests' && S.tab !== 'learn' && innerHeight >= 1000 ? Math.round(0.6 * innerHeight - hd.offsetHeight) : 0;  // Andy 20:28 Dec 18: a score bar's page gets a taller panel on a big monitor (the pads shrink)
-  top.style.height = Math.max(120, tall, lib.offsetHeight - (st && !st.hidden ? st.offsetHeight : 0)) + 'px';  /* the status strip takes its room from the top half, so the song rack stays put */ if (typeof rkFit === 'function') rkFit(); }
+  const tall = S.stepOpen && S.panel === 'tests' && S.tab !== 'learn' && innerHeight >= 1000 ? Math.round(0.6 * innerHeight - $('#rphd').offsetHeight) : 0;  // Andy 20:28 Dec 18: a score bar's page gets a taller panel on a big monitor (the pads shrink)
+  hd.style.height = tb.offsetHeight + 'px'; top.style.height = Math.max(120, tall, lib.offsetHeight) + 'px'; if (typeof rkFit === 'function') rkFit(); }
 function wrapHooks() {
   // hooks into the other screens (hooks.js; the frame is order 30: after train and process, before rails)
   // Home lists only the finished songs (Andy 17:44: "home is where user can listen to everything that is confirmed")
@@ -279,7 +279,7 @@ function stripHtml() {
     rows.push(`<div class="strow"><span class="stx"><b>Checking</b>: ${r ? `${esc(r.name)}, song ${Math.min(r.rels.length, r.done.length + 1)} of ${r.rels.length}` : 'songs Scan isn\'t sure of'}</span></div>`); }
   return rows.join('');
 }
-function stripRender() { const el = $('#rpstrip'); if (!el) return; const h = stripHtml(); if (el.dataset.h === h) return; el.dataset.h = h; el.innerHTML = h; el.hidden = !h; if (typeof rpFit === 'function') rpFit(); }
+function stripRender() { const el = $('#rpstrip'); if (!el) return; const h = stripHtml(); if (el.dataset.h === h) return; el.dataset.h = h; el.innerHTML = h; el.hidden = !h; }
 document.addEventListener('click', (e) => { const o = e.target.closest('#rpstrip #jobopen'); if (o) openFolder(o.dataset.fo); });
 // #proc (the scoreboard: process.js) is moved between its hidden holder and the scores panel's slot
 function procHold() { const pr = $('#proc'); if (pr) parkEl(pr); return pr; }

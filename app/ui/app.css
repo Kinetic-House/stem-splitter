@@ -1259,3 +1259,9 @@ button.tsrow:hover{background:var(--btn-hover)}
 .stp{padding:.3em 0;gap:.8em}.stp .stn{width:1.5em;height:1.5em;border-radius:50%;font-size:.75em;margin-top:.15em}
 .stp .stt{font-size:1.05em}.tstep .std{font-size:.92em;line-height:1.45;color:var(--grey-300)}.stp .stl{font-size:.72em}
 .stp .stl{white-space:nowrap}
+/* Andy 20:18 Dec 18: the status strip sits at the far left of the footer, plain words, no box */
+body.shell #footbar #rpstrip{display:flex;flex:0 0 auto;flex-direction:row;gap:var(--sp-3);padding:0;margin-right:var(--sp-3);align-self:stretch;align-items:center;max-width:55%}
+body.shell #footbar #rpstrip[hidden]{display:none}
+#footbar .strow{min-height:0;height:100%;padding:0;background:none;border-left:0;border-radius:0;font-size:13px;color:var(--grey-150);overflow:hidden}
+#footbar .strow .stbar{bottom:0;height:2px}
+#footbar .strow .tlink{flex:0 0 auto}
