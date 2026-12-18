@@ -372,14 +372,17 @@ def bass_entry(y, sr, beats, t_drop, max_bars=4, ratio_db=-6.0):
     return float(beats[kd + 4 * moved]), moved, prof
 
 
-def onset_envelope(y, sr, hop=256, n=1024):
-    """Spectral-flux onset envelope of the full mix (numpy only). Returns (env, seconds per frame)."""
+def onset_envelope(y, sr, hop=256, n=1024, fmax=None):
+    """Spectral-flux onset envelope of the full mix (numpy only); fmax = only the bins below fmax Hz (the low end).
+    Returns (env, seconds per frame)."""
     mono = y.mean(axis=1).astype(np.float32)
     frames = np.lib.stride_tricks.sliding_window_view(mono, n)[::hop] * np.hanning(n).astype(np.float32)
     env = np.empty(len(frames), np.float32)
     prev = None
     for i in range(0, len(frames), 4096):  # in chunks to keep memory down
         m = np.log1p(100 * np.abs(np.fft.rfft(frames[i:i + 4096], axis=1)))
+        if fmax:
+            m = m[:, : max(2, int(fmax * n / sr) + 1)]
         d = np.diff(m, axis=0, prepend=m[:1] if prev is None else prev[None])
         env[i:i + len(m)] = np.maximum(d, 0).sum(axis=1)
         prev = m[-1]
@@ -515,6 +518,14 @@ def grid_markers(y, sr, beats, downs, t_drop, fixed_one, half, checks=None, stra
     fp = fp_mod()
     straight = STRAIGHT_FIT if straight is None else straight
     live = LIVE_BAR if live is None else live
+    if (not live or LIVE_AUTO) and (LIVE_DRM is not None or ANCHOR_TON is not None):  # Andy 08:03 Dec 18: markers wherever the music drifts
+        got = anchor_markers(beats, t_drop, LIVE_DRM, ANCHOR_TON, fixed_one=fixed_one, tol=DRIFT_TOL)
+        if got:
+            mk, label, share = got
+            checks.append(f"markers where the music drifts over {DRIFT_TOL * 1000:.0f} ms, timed from the {label} "
+                          f"({len(mk)} markers, an attack on {share:.0%} of the beats)")
+            return mk
+        checks.append("no pattern on the Drums or Tonal stem: markers from the beat tracker")
     if not half and straight and straight < 1.0 and changes_tempo(beats, t_drop):
         checks.append("no straight grid: the song changes tempo")  # Andy 05:56 Dec 18: one straight tempo would flatten it
         straight = 0.0
@@ -546,6 +557,58 @@ def grid_markers(y, sr, beats, downs, t_drop, fixed_one, half, checks=None, stra
     if shifts:
         checks.append(f"1.1.1 snapped {shifts.get(0.0, 0) * 1000:+.0f} ms to the onset; {len(shifts)} markers snapped")
     return mk
+
+
+def anchor_markers(beats, t_drop, drm=None, ton=None, fixed_one=False, tol=0.03, win=0.06, min_rise=1.5,
+                   min_share=0.35, low_hz=200.0):
+    """Andy 08:03 Dec 18: "warp markers placed wherever they need to to make the song align to the grid; if the song
+    has drums use the drum stem, if no drums use the lowest frequencies from the tonal stem".
+    The beats are walked along Beat This (regular_beats). Each beat takes the clear attack on the anchor (the Drums
+    stem; with no drums, the Tonal stem below low_hz) within +-60 ms (never more than under half a 16th); a light
+    smoothing (+-4 beats) keeps a humanised hit from pulling the grid. Then a warp marker goes on a bar's 1 only where
+    the music drifts more than tol (30 ms) off a straight line between markers (fewest markers, Douglas-Peucker),
+    plus Bar 1 and the first and last beats. A stem with an attack on under 35% of the beats from Bar 1 on has no
+    pattern to follow. Returns (markers, "drums" | "tonal low end", share) or None."""
+    fp = fp_mod()
+    rb, kd = fp.regular_beats(beats, t_drop)
+    if len(rb) - kd < 16:
+        return None
+    for path, label, fmax in ((drm, "drums", None), (ton, "tonal low end", low_hz)):
+        if path is None or "Silent stems" in str(path) or not Path(path).exists():
+            continue
+        try:
+            src, ssr = sf.read(str(path), always_2d=True, dtype="float32")
+        except Exception:  # noqa: BLE001
+            continue
+        env, dt = onset_envelope(src, ssr, fmax=fmax)
+        times, hit = [float(x) for x in rb], [False] * len(rb)
+        for k in range(len(rb)):
+            t = float(rb[k])
+            spb = float(rb[min(k + 1, len(rb) - 1)] - rb[max(k - 1, 0)]) / (2 if 0 < k < len(rb) - 1 else 1)
+            w = min(win, 0.45 * spb / 4)
+            i0, i1 = max(0, int((t - w) / dt)), min(len(env), int((t + w) / dt) + 1)
+            lo, hi = max(0, int((t - spb / 2) / dt)), min(len(env), int((t + spb / 2) / dt))
+            seg = env[i0:i1]
+            if len(seg) > 2 and seg.max() >= min_rise * (np.median(env[lo:hi]) + 1e-9):
+                nt = (i0 + int(np.argmax(seg))) * dt + 512 / ssr
+                if abs(nt - t) <= w:
+                    times[k], hit[k] = nt, True
+        share = float(np.mean(hit[kd:]))
+        if share < min_share:
+            continue  # no pattern on this stem: try the next one
+        sm = np.r_[smooth_beats(times[:kd], hit[:kd], half=4), smooth_beats(times[kd:], hit[kd:], half=4)]
+        if fixed_one:
+            sm[kd] = float(rb[kd])  # Andy's own Bar 1 stays where he put it
+        pts = [[float(k - kd), round(float(sm[k]), 4)] for k in range(len(rb)) if (k - kd) % 4 == 0]
+        if pts[0][0] != float(-kd):
+            pts.insert(0, [float(-kd), round(float(sm[0]), 4)])
+        last = [float(len(rb) - 1 - kd), round(float(sm[-1]), 4)]
+        if pts[-1] != last:
+            pts.append(last)
+        z = next(i for i, q in enumerate(pts) if q[0] == 0.0)
+        keep = (fp._dp(pts[:z + 1], tol)[:-1] if z else []) + fp._dp(pts[z:], tol)
+        return [[b, t] for b, t in keep], label, share
+    return None
 
 
 def live_markers(y, sr, beats, t_drop, bar, fixed_one=False, drm=None, win=0.06, min_rise=1.5):
@@ -715,6 +778,7 @@ LIVE_BAR = 0  # app hook (Andy 15:17 Dec 15, feel Live tempo): beats per bar; a 
 LIVE_AUTO = False  # app hook: Live tempo came from a loose count, not Andy's pick, so test a straight grid first
 INTRO_MUSIC = None  # app hook (Andy 06:30 Dec 18): fn(song, Bar 1 s) -> True/False/None, does the intro have music
 LIVE_DRM = None  # app hook: the drum stem's path, so Live tempo markers land on the drum attack
+ANCHOR_TON = None  # app hook (Andy 08:03 Dec 18): the tonal stem's path; its low end times the markers when there are no drums
 STRAIGHT_FIT = 0.0  # app hook (learned, Andy 23:55 Dec 15): share of drum hits on a straight 16th grid above which the grid is straight from The One; 0 = off
 CLIP_FOR = None  # app hook: fn(stem type, song stem) -> clip settings for the .asd (loop brace, launch)
 START_DB = {"drm": -20.0, "fill": -20.0, "perc": -20.0, "vox": -40.0, "ton": -40.0}  # first-sound level per stem type (silent-stem check, name offset)
