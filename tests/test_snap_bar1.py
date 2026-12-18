@@ -61,3 +61,17 @@ def test_zero_snap_moves_under_1ms_to_where_all_waves_cross_zero(tmp_path):
     t = A.zero_snap(0.5, [f1, f2])
     assert abs(t - 0.5004) < 0.0001 and abs(t - 0.5) <= 0.001
     assert A.zero_snap(0.5, [tmp_path / "nope.wav"]) == 0.5
+
+
+def test_dragged_bar1_zero_snap_in_the_page():
+    """song.js zeroSnap (the ruler drag) finds the same zero line as Scan's zero_snap, run in node."""
+    import re, shutil, subprocess
+    import pytest
+    if not shutil.which("node"):
+        pytest.skip("needs node")
+    src = (Path(__file__).resolve().parents[1] / "app/ui/song.js").read_text()
+    fn = re.search(r"function zeroSnap\(t\) \{.*?\n\}\n", src, re.S).group(0)
+    js = ("const S={};" + fn + "const sr=48000,n=sr,d=new Float32Array(n);for(let i=0;i<n;i++)d[i]=Math.sin(2*Math.PI*200*(i/sr-0.5004));"
+          "S.full={ab:{sampleRate:sr,length:n,numberOfChannels:1,getChannelData:()=>d}};S.stemAudio={};console.log(zeroSnap(0.5));")
+    out = subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout
+    assert abs(float(out) - 0.5004) < 0.0001
