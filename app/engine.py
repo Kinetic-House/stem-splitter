@@ -1725,12 +1725,12 @@ def scan_rows(rels: list) -> dict:
                     a = _asd_quick(f) or {}
                     stems[typ] = {"rel": path_to_rel(f), "start": a.get("start"), "markers": a.get("markers")}
             o = OL.cached(song)
-            if not OL.exact(o):  # none yet, or an older peak-only outline: (re)made in the background, the old one shows meanwhile
+            if o is None:
                 todo.append(song)
             pv, need = pred_for(song, mk)
             if need:
                 pred_todo.append(rel)
-            out[rel] = {"dur": o and o["dur"], "hop": o and o["hop"], "pk": o and o["pk"], "xhop": o and o.get("xhop"), "lo": o and o.get("lo"), "hi": o and o.get("hi"), "warp": w.get("markers"), "start": w.get("start"),
+            out[rel] = {"dur": o and o["dur"], "hop": o and o["hop"], "pk": o and o["pk"], "warp": w.get("markers"), "start": w.get("start"),
                         "pred": pv, "pred_pending": need,
                         "stems": stems, "mark": {k: mk.get(k) for k in ("drop", "intro", "intro_time", "pickup_time", "section", "fills", "fill", "secA", "secB", "meter", "time", "confirmed", "locked", "parts") if k in mk}}
         except Exception as e:  # noqa: BLE001
