@@ -3738,6 +3738,10 @@ def _drop_and_clips(s, r, marks, answers, pre=None, writer=None):
                     extra["pickup_how"] = "first sound on the and"
                 save_mark(s, drop=round(t, 4), drop_how=how, confirmed=False, **extra)
                 _save_fill_guesses(s, pre.get("fills"))
+                if len(b) and t < float(b[0]) - 0.05:  # Dec 18: Bar 1 on music that starts before Beat This's first beat
+                    b, d = _grid_back(b, t - 0.05), _grid_back(d, t - 0.05)  # carry the grid back so the warp has a beat there
+                    store_beats(s, b, d, note)
+                    _log(f"{s.name}: beat grid carried back to Bar 1 at {t:.2f}s (the beat finder started later)")
             try:  # Andy 2026-12-12 05:38: a sparse intro that throws the beat finder is gridded straight back from the Drop
                 sb = straight_before_drop(b, t)
                 if sb is not None and intro_has_music(s, t):
@@ -3808,7 +3812,7 @@ def place_one(s, b, d, pre=None) -> dict:
     except Exception as e:  # noqa: BLE001
         skipped.append(f"verse-1 check skipped ({e})")
     try:  # Andy 06:54 Dec 18: Bar 1 = the first bar line where the Drums or Tonal stem plays (after the groove is found)
-        m1 = music_bar1(s, b, t)
+        m1 = music_bar1(s, b, t, downs=d)
         if m1 is not None and m1 < t - 0.05:
             out["groove"] = float(t)
             t, how = m1, "first bar of music"
@@ -4395,18 +4399,48 @@ def first_instrument(s, until_t, kinds=("drm", "ton")):
     return min(starts) if starts else None
 
 
-def music_bar1(s, beats, groove_t, tol=0.12):
-    """Andy 06:28 + 06:54 Dec 18: Bar 1 goes on the first bar line where the Drums or Tonal stem plays. Runs after
-    whatever finds the groove: counts back from the groove in WHOLE bars to the first bar line at or after the first
-    instrument (an intro starting on an upbeat gets the next downbeat), so the groove stays on a 1 and the grid stays
-    the same. A non-musical intro (no Drums or Tonal before the groove) keeps Bar 1 at the groove. Returns seconds."""
+BAR1_MODE = "groove"  # "groove": count back from the groove (27 of 46 set songs); "downbeat": Beat This's bar lines (23 of 46, Dec 18 test)
+
+
+def _grid_back(bt, t_from):
+    """The beat list carried back to t_from at the opening's own beat length (Beat This often starts a beat or two
+    after the music does: The Cars' first beat 0.64 s, the music 0.28 s)."""
     import numpy as np
+    bt = np.asarray(bt, float)
+    if len(bt) < 3:
+        return bt
+    P = float(np.median(np.diff(bt[:9])))
+    if not P > 0:
+        return bt
+    n = int(max(0.0, bt[0] - t_from) // P) + 1
+    pre = bt[0] - P * np.arange(n, 0, -1)
+    return np.concatenate([pre[pre >= 0], bt])
+
+
+def music_bar1(s, beats, groove_t, tol=0.12, downs=None, mode=None):
+    """Andy 06:28 + 06:54 Dec 18: Bar 1 goes on the first bar line where the Drums or Tonal stem plays (an intro
+    starting on an upbeat gets the next downbeat). A non-musical intro (no Drums or Tonal before the groove) keeps
+    Bar 1 at the groove. Returns seconds.
+    mode "groove" (default): counts back from the groove in whole bars (the groove stays on a 1), the beat grid
+    carried back to the song's start (Beat This often starts a beat or two after the music).
+    mode "downbeat": the first of Beat This's bar lines at or after the first instrument. Tested Dec 18 on 46 set
+    songs: 23 right vs 27 for "groove" (Beat This's bar lines sit a beat off his bar on songs the groove gets right)."""
+    import numpy as np
+    mode = mode or BAR1_MODE
     bt = np.asarray(beats, float)
     if groove_t is None or len(bt) < 8:
         return groove_t
     t0 = first_instrument(s, groove_t)
     if t0 is None:
         return groove_t
+    if mode == "downbeat" and downs is not None and len(downs) >= 2:
+        dn = _grid_back(np.asarray(downs, float), t0 - 1.0)
+        after = dn[dn >= t0 - tol]
+        if not len(after) or after[0] >= groove_t - tol:
+            return groove_t
+        eb = _grid_back(bt, t0 - 1.0)
+        return float(eb[int(np.argmin(abs(eb - after[0])))])
+    bt = _grid_back(bt, t0 - 1.0)
     ig = int(np.argmin(abs(bt - groove_t)))
     k = ig
     while k - 4 >= 0 and bt[k - 4] >= t0 - tol:
