@@ -32,7 +32,11 @@ function testFolder(run) { const dirs = run.rels.map((r) => r.split('/').slice(0
 // Andy 17:37 Dec 16: "make the button start the tests and go down the list": the panel's list keeps one fixed order
 // (set songs stay in place with a ✓) and Learn walks it top to bottom; a song skipped "for now" comes after the rest
 function testNextRel(cur) { const run = testsShownRun(); if (!run) return null; const T = (S.train && S.train.songs) || {};
-  const left = run.rels.filter((r) => r !== cur && inTestRun(r)), sk = (r) => (T[r] || {}).skipped_at || 0;
+  // warp first (Andy 16:33 Dec 18): a song whose Bar 1 he checked is done for now, and a set song (padlock) has his
+  // Beats and Bar 1 already, so Check doesn't reopen it for Drums (Jimmy Lewis, 16:44 Dec 18)
+  const wf = typeof WARP_FIRST !== 'undefined' && WARP_FIRST, locked = (r) => !!((S.lib || []).find((d) => d.rel === r) || {}).locked;
+  const b1 = (r) => wf && (!!((T[r] || {}).done || [])[7] || locked(r));
+  const left = run.rels.filter((r) => r !== cur && inTestRun(r) && !b1(r)), sk = (r) => (T[r] || {}).skipped_at || 0;
   return left.find((r) => !sk(r)) || left.sort((a, b) => sk(a) - sk(b))[0] || null; }
 function testPct([r, o]) { return o ? Math.round(100 * r / o) : null; }
 function testScoreHtml(run, big) {

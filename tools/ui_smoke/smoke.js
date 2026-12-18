@@ -276,8 +276,9 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
       const wv = await p.evaluate(() => ({ res: !!document.querySelector('#resview:not([hidden])'), mem: localStorage.getItem('stemapp.wview') }));
       ok('T9 the switch flips back to the waveform and remembers it', !wv.res && wv.mem === 'wave', wv);
       await p.click('#wvsw [data-wv=res]'); await wait(300);
+      const top = await p.evaluate((rels) => rels.find((r) => !(((S.train && S.train.songs[r]) || {}).done || [])[7]) || rels[0], T.rels);  // warp first (Andy 16:33 Dec 18): a song whose Bar 1 he checked waits
       await p.click('.tcheck'); await wait(2500); s = await st();
-      ok('T4 the lightbulb on Tests opens the TOP song of the Tests list in Learn', s.tab === 'learn' && s.song === T.rels[0], s);
+      ok('T4 the lightbulb on Tests opens the TOP song of the Tests list still to check in Learn', s.tab === 'learn' && s.song === top, { ...s, top });
       { // Andy 20:44: moving the Groove rebuilds the grid in the background: saved, no reload, nothing left unsaved
         const g = await p.evaluate(() => { window.__full = S.full; const t = +(dropTime() + 2 * barLen() * 60 / tempoNow()).toFixed(3); move111(t); return { t, busyAfterMove: !!S.autoT }; });
         await wait(600); const mid = await p.evaluate(() => { const o = document.querySelector('#saveov'); return { busy: S.autoBusy, cover: !!o && /Rebuilding the grid/.test(o.textContent), bg: o && getComputedStyle(o).backgroundColor }; });

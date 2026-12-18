@@ -109,9 +109,17 @@ def view() -> dict:
         rels = [r for r in run["rels"] if r in by]  # a song removed from the library leaves its run
         done = [r for r in rels if _done(by.get(r), T.get(r) or {})]
         sc = train.score({r: {**(T.get(r) or {}), "confirmed_at": 1} for r in done})  # set any way (padlock, Confirm) counts
+        # Andy 16:33 Dec 18 (warp first): a song whose Bar 1 he checked counts for Bar 1 before it is set
+        b1 = [r for r in rels if r not in done and len((T.get(r) or {}).get("done") or []) > 7 and (T.get(r) or {})["done"][7]]
+        s1 = train.score({r: {k: v for k, v in (T.get(r) or {}).items() if k != "confirmed_at"} for r in b1})
+        sc["one"] = [sc["one"][0] + s1["one"][0], sc["one"][1] + s1["one"][1]]
+        marks = {r: _marks(r, T.get(r) or {}) for r in done}
+        for r in b1:
+            o = train.score({r: {k: v for k, v in (T.get(r) or {}).items() if k != "confirmed_at"}})["one"]
+            marks[r] = {"one": None if not o[1] else "ok" if o[0] == o[1] else "fix", "intro": None, "parts": None, "drums": None}
         out.append({"id": run["id"], "name": run["name"], "for": run.get("for", ""), "made": run.get("made"), "rels": rels,
-                    "done": done, "score": {k: sc[k] for k in ("one", "intro", "parts", "drums")},
-                    "marks": {r: _marks(r, T.get(r) or {}) for r in done}})
+                    "done": done, "bar1": b1, "score": {k: sc[k] for k in ("one", "intro", "parts", "drums")},
+                    "marks": marks})
     cur = next((r["id"] for r in out if len(r["done"]) < len(r["rels"])), None)
     return {"runs": out, "current": cur, "size": RUN_SIZE}
 
