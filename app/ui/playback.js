@@ -6,7 +6,7 @@ function selBeat() {
   if (S.sel === 'cursor' || S.sel === 'ruler') return S.cursor;
   if (S.sel === 'part' && S.selPart != null) { const p = partsNow()[S.selPart]; if (p) return p.b; }
   if (S.sel === 'sb') { const q = typeof sbSpan === 'function' && sbSpan(); if (q) return q.a; }  // a picked stem block plays from its start  // Andy 01:29: a picked part plays from its own start
-  const m = markerList().concat(clipMarks()).find((x) => x.id === S.sel); return m ? m.at : 0;
+  const m = markerList().find((x) => x.id === S.sel); return m ? m.at : 0;  // a stem just picked ('start') plays from Bar 1
 }
 // Andy 2026-12-15 17:34: one volume button (top right) sets the song's level too, not just the list preview's
 function outNode() { if (!S.outG || S.outG.context !== actx) { S.outG = actx.createGain(); S.outG.connect(actx.destination); } S.outG.gain.value = S.pvVol / 100; return S.outG; }
@@ -19,9 +19,8 @@ function play(tag, at, loopSecs, pre, mix) {  // pre: seconds of silence first (
   stop(); if (!S.full) return; tag = tag || S.clip; // the stem selected on the right is the one that plays
   const a = tag && tag !== 'ful' ? S.stemAudio[tag] : S.full; if (!a) return toast('That stem is still loading.');
   const t0 = Math.max(0, at != null ? at : secAt(selBeat())); const m = Object.assign({}, S.info.mark || {}, S.edit);
-  // a Fill always loops; otherwise the loop brace loops when it is on (as Live plays a looped clip)
-  // a drag selection always loops playback; otherwise the loop (the selected stem's Start..End) loops when it is on
-  const lr = loopRange(), sr = S.selRange && S.selRange[1] > S.selRange[0] ? S.selRange : null;
+  // a Fill always loops; a highlighted stretch loops while it plays
+  const sr = S.selRange && S.selRange[1] > S.selRange[0] ? S.selRange : null;
   const L = loopSecs ? loopSecs : S.sel === 'fill' && m.fill ? [m.fill[0], m.fill[1]] : sr ? [secAt(sr[0]), secAt(sr[1])] : null; // Andy 2026-12-12 06:10: playback loops only over a highlighted region (the loop button sets the clip's loop in Live)
   // Andy 07:21 Dec 16: play warped, like Live: one steady tempo, each stretch between warp markers sped up or slowed to fit
   // up front (Andy 21:31): the other stems play along at 50%, warped the same way
@@ -95,10 +94,10 @@ function pvFromBeats(I, i2) {
 // beat <-> seconds on the full song's warp markers (straight lines between them, extended past the ends)
 function pvSec(m, b) { if (m.length < 2) return null; let k = m.findIndex((x) => x[0] > b); k = k < 0 ? m.length - 1 : Math.max(1, k); const [b0, t0] = m[k - 1], [b1, t1] = m[k]; return t0 + (b - b0) * (t1 - t0) / (b1 - b0); }
 function pvBeat(m, t) { if (m.length < 2) return null; let k = m.findIndex((x) => x[1] > t); k = k < 0 ? m.length - 1 : Math.max(1, k); const [b0, t0] = m[k - 1], [b1, t1] = m[k]; return b0 + (t - t0) * (b1 - b0) / (t1 - t0); }
-// Andy 2026-12-12: the full song starts at the Drop (The One), each stem at its own clip Start, so one listen tells
-// whether the 1 and the Starts are right; switching stems restarts at that stem's Start. No grid yet = from 0:00.
+// Andy 2026-12-12: the preview starts at Bar 1, the full song and every stem alike (no clip starts, Andy 06:26 Dec 18).
+// No grid yet = from 0:00.
 const pvGrid = (I, tag) => { const m = (I.src[tag] || {}).m; return m && m.length >= 2 ? m : I.m; };  // that clip's own warp grid
-function pvStartSec(I, tag) { const st = tag === 'ful' ? 0 : (I.src[tag] || {}).start; const t = pvSec(pvGrid(I, tag), st != null ? +st : 0); return Math.max(0, t || 0); }
+function pvStartSec(I, tag) { const t = pvSec(pvGrid(I, tag), 0); return Math.max(0, t || 0); }
 async function pvPlay(rel, tag, at) {
   actx = actx || new AudioContext(); if (actx.state !== 'running') actx.resume();
   if (S.playing) stop();
@@ -151,7 +150,7 @@ addEventListener('keydown', (e) => {
   if (!S.pv || e.metaKey || e.ctrlKey || e.altKey || e.target.matches('input,select,textarea')) return;
   const P = S.pv, k = e.key; let used = true;
   if (k === '1') pvPart(-1); else if (k === '2') pvPart(1);
-  else if (k === 'ArrowLeft' || k === 'ArrowRight') { const have = PV_TAGS.filter((t) => P.I.src[t]); const i = have.indexOf(P.tag); const nt = have[(i + (k === 'ArrowRight' ? 1 : -1) + have.length) % have.length]; pvPlay(P.rel, nt); }  // Andy: a new stem restarts at its own clip Start
+  else if (k === 'ArrowLeft' || k === 'ArrowRight') { const have = PV_TAGS.filter((t) => P.I.src[t]); const i = have.indexOf(P.tag); const nt = have[(i + (k === 'ArrowRight' ? 1 : -1) + have.length) % have.length]; pvPlay(P.rel, nt); }  // Andy: a new stem restarts at Bar 1
   else if (k === 'ArrowUp' || k === 'ArrowDown') { const r = pvRows(), i = r.indexOf(P.rel), n = r[i + (k === 'ArrowDown' ? 1 : -1)]; if (n) { setLibSel(n); if (P.tour) pvTour(n); else pvPlay(n, P.tag); } }
   else if (k === ' ' || k === 'Escape') pvStop();
   else used = false;
