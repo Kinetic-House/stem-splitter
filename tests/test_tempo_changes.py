@@ -112,3 +112,12 @@ def test_intro_has_music(tmp_path, monkeypatch):
     for stems, want in ((quiet, False), (keys, True), ({}, None)):
         monkeypatch.setattr(E, "stem_path", lambda song, typ, st=stems: st.get(typ))
         assert E.intro_has_music(tmp_path / "song.flac", 8.0) is want
+
+
+def test_rack_simpler_named_by_section_tempo():
+    """Andy 06:47 Dec 18: a section more than 10 BPM off the song's tempo names its Simplers e.g. "110"."""
+    import rack
+    mk = _markers(_song((96, 128), (110, 64), (96, 64), (100, 64), noise=0))
+    assert rack.section_bpm_name(mk, 10) == ""        # the song's own tempo (96)
+    assert rack.section_bpm_name(mk, 140) == "110"    # 14 BPM faster
+    assert rack.section_bpm_name(mk, 270) == ""       # 100 is within 10 of 96
