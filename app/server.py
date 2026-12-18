@@ -224,6 +224,15 @@ class H(BaseHTTPRequestHandler):
                     except Exception:  # noqa: BLE001
                         names_[r_] = ""
                 self._json({"names": names_})
+            elif u.path == "/api/rack/sent":  # Andy 2026-12-18: Set sends to Live; the Export tab lists what went
+                import rack as RK
+                self._json(RK.sent_view(body.get("prefix") or ""))
+            elif u.path == "/api/rack/send":
+                import rack as RK
+                self._json(RK.send_now(body.get("rels") or []))
+            elif u.path == "/api/rack/undo-sent":
+                import rack as RK
+                self._json(RK.undo_last_sent())
             elif u.path == "/api/rack/export":  # racks are the app's only export now
                 import rack as RK
                 if E.JOB.get("running"):
@@ -465,5 +474,7 @@ if __name__ == "__main__":
     print(f"Stem app on http://localhost:{PORT}  (library: {E.ROOT})")
     srv = Server(("127.0.0.1", PORT), H)
     E.recover()  # songs left mid-run go back to waiting; an unfinished run starts again by itself
+    import rack as _RK
+    _RK.start_tag_loop()  # racks sent while Live was open get their tags once it's closed
     E.start_watch()  # watched folders: new songs join the tray and start by themselves
     srv.serve_forever()

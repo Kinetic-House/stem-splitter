@@ -808,7 +808,7 @@ def song_score(rel: str, parts: list | None = None) -> dict:
         has = E.stem_path(s, stem) is not None
         b = _lane_boxes(rel, stem, drafts=True) if has else []
         steps.append({"step": i, "name": nm, "boxes": b, "done": bool(done[6] if i == 1 else done[i]), "none": not b})
-    return {"rel": rel, "steps": steps, "set": is_set, "train": is_set and m.get("train", True) is not False}
+    return {"rel": rel, "steps": steps, "set": is_set, "train": is_set}
 
 
 def _training_rels(stem: str) -> list:

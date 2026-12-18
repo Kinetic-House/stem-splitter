@@ -240,8 +240,8 @@ function rpRender(force) {
   const xp = !learn && S.panel === 'export', bulb = learn || S.panel === 'tests';
   go.hidden = !xp && !bulb; go.classList.toggle('lit', learn);  // on Export, 'lit' = settings open (set below)
   // Andy 20:09 Dec 16: on Export the button is an export icon, the same place and style as the lightbulb
-  if (xp) { const n = batchGoing().length, busy = S.rkBusy, lab = busy ? 'Exporting…' : `Export ${n} rack${n === 1 ? '' : 's'}`; go.innerHTML = ICON.exp; go.dataset.sh = 'xset'; go.disabled = !n && !S.rpSetOpen && !busy;  /* Andy 15:29 Dec 17 (audit 16): grey until the tray has songs */ go.classList.toggle('lit', !!S.rpSetOpen);
-    go.setAttribute('aria-pressed', String(!!S.rpSetOpen)); go.title = S.rpSetOpen ? 'Back to the tray' : `Export settings (then ${lab.toLowerCase()})`; go.setAttribute('aria-label', 'Export settings'); }
+  if (xp) { go.innerHTML = ICON.exp; go.dataset.sh = 'xset'; go.disabled = false;  /* Andy 02:56 Dec 18: Set sends to Live, so this only opens the settings */ go.classList.toggle('lit', !!S.rpSetOpen);
+    go.setAttribute('aria-pressed', String(!!S.rpSetOpen)); go.title = S.rpSetOpen ? 'Back to the songs sent to Live' : 'Export settings'; go.setAttribute('aria-label', 'Export settings'); }
   else { go.innerHTML = ICON.bulb; go.dataset.sh = learn ? 'learnoff' : 'learn'; go.disabled = false; go.setAttribute('aria-pressed', String(learn));
     go.title = learn ? 'Checking: click to stop (Esc)' : testRun() ? `Check: start ${testRun().name} (its songs first, one question at a time)` : S.panel === 'tests' && S.tests ? 'Check: make the next test run and start it' : 'Check: go through the songs Scan isn\'t sure of, one question at a time'; go.setAttribute('aria-label', learn ? 'Stop checking' : 'Check'); }
   // Andy 16:59 Dec 17: on Tests the song's steps moved to the Results view over the waveform (results.js); the panel
@@ -298,20 +298,29 @@ function batchNames() {  // what each song's rack will be called (Preferences > 
   api('/api/rack/names', { rels }).then((r) => { S.names = r.names || {}; shellRender(true); }).catch(() => { S.names = {}; }); }
 function nameOf(rel) { const n = (S.names || {})[rel]; return n ? String(n).split('/').pop() : ''; }
 function rkExpLoad() { if (S.rkExp) return; S.rkExp = {}; api('/api/rack', {}).then((r) => { S.rkExp = r.export || {}; S.namesKey = null; shellRender(true); }).catch(() => {}); }
-function exportHtml() {  // Andy v21: the drop zone tray, Settings ▾, Export N racks
-  rkExpLoad(); batchNames(); const b = batchView(), conf = exportRels().filter((r) => !S.batch.includes(r)).length, go = batchGoing().length, run = S.job && S.job.running, X = S.rkExp || {};
-  const ST = { ready: ['set', 'ok'], unchecked: ['not set', 'need'], exported: ['exported', 'mut'] };
-  const rows = b.map((x) => `<div class="xbrow ${S.song === x.rel ? 'cur' : ''}" data-brel="${esc(x.rel)}" title="${esc(nameOf(x.rel) ? nameOf(x.rel) + '.adg' : shortName(x.rel))} · click: open it below"><span class="nm">${esc(shortName(x.rel))}</span><span class="${ST[x.st][1]}">${ST[x.st][0]}</span><button class="xbx" data-xrm="${esc(x.rel)}" aria-label="Take out of the tray" title="Take out of the tray">${ic('x')}</button></div>`).join('');
-  const tray = `<div id="xbatch" class="${b.length ? 'has' : 'empty'}">${b.length ? rows : `<b>Drop songs here</b><span>Drag them from the list${conf ? ` · <button class="tlink" data-sh="addall">${conf === 1 ? 'Add the 1 set song' : `Add all ${conf} set songs`}</button>` : ''}</span>`}</div>`;
+// Andy 02:56 Dec 18 (thread "Merge the app's steps into fewer"): Set sends the song to Live. No tray and no Export
+// press: this tab lists the racks that went (newest first), with Undo, and sends set songs from before this change.
+function sentLoad(force) { const now = Date.now(); if (!force && S.sentAt && now - S.sentAt < 4000) return; S.sentAt = now;
+  api('/api/rack/sent', { prefix: S.folder || '' }).then((r) => { const k = JSON.stringify(r); if (k !== S.sentKey) { S.sentKey = k; S.sentV = r; if (S.panel === 'export') shellRender(true); } }).catch(() => {}); }
+function sentAgo(t) { const d = new Date(t * 1000), m = Math.round((Date.now() - d) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : d.toDateString() === new Date().toDateString() ? d.toTimeString().slice(0, 5) : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); }
+function unsentRels() { const V = S.sentV || {}, done = new Set([...(V.sent || []).map((x) => x.rel), ...(V.queue || [])]); return (S.lib || []).filter((d) => d.locked && !done.has(d.rel)).map((d) => d.rel); }
+function exportHtml() {
+  rkExpLoad(); sentLoad(); const V = S.sentV || { sent: [], queue: [] }, X = S.rkExp || {}, un = unsentRels();
   const seg = (k, opts) => `<span class="seg">${opts.map((o) => `<button data-xsv="${k}:${o}" class="${(X[k] || opts[0]) === o ? 'on' : ''}">${o}</button>`).join('')}</span>`;
-  const ex = S.batch.length && nameOf(S.batch[0]) ? nameOf(S.batch[0]) + '.adg' : '';
-  const set = `<div class="rpset">
+  if (S.rpSetOpen) return `<div class="rpbody"><div class="rpset">
     <label class="rsr"><span>Folder</span><input data-xs="rackFolder" value="${esc(X.rackFolder || '')}" spellcheck="false" title="Racks go here, in the same decade/genre folders as Music Stems"></label>
-    <div class="rsr"><span>Rack name</span><span class="rsname" title="${esc(ex)}">${esc(ex || 'Same rule as the stems')}</span></div><div class="rsx"><button class="xlink" data-xpnames title="One naming rule for racks and stems (Andy 15:24 Dec 17)">Naming rule in ${ic('gear', 12)} › Names</button></div>
+    <div class="rsr"><span>Rack name</span><span class="rsname">Same rule as the stems</span></div><div class="rsx"><button class="xlink" data-xpnames title="One naming rule for racks and stems (Andy 15:24 Dec 17)">Naming rule in ${ic('gear', 12)} › Names</button></div>
     <div class="rsr"><span>Live tags</span>${seg('rackTags', ['On', 'Off'])}</div>
     <div class="rsr"><span title="When a pad's part isn't in a song">Missing part</span>${seg('rackMissing', ['Empty', 'Next', 'Hide'])}</div>
-    <div class="rsgo"><button class="xgo" data-sh="export" ${!go || run || S.rkBusy ? 'disabled' : ''}>${ICON.exp} ${S.rkBusy ? 'Exporting…' : `Export ${go} rack${go === 1 ? '' : 's'}`}</button><button class="tb" data-sh="xset">Back to tray</button></div></div>`;
-  return `<div class="rpbody">${S.rpSetOpen ? set : tray}</div>`;  /* Andy 06:58 Dec 17: the corner export arrow opens these settings in place of the tray; the export runs from the button under them. No footer (Settings toggle + Empty the tray gone) */
+    <div class="rsgo"><button class="tb" data-sh="xset">Done</button></div></div></div>`;
+  const wait = (x) => !x.tagged && V.tags;
+  const row = (rel, when, st) => `<div class="xsrow ${S.song === rel ? 'cur' : ''}" data-brel="${esc(rel)}" title="${esc(shortName(rel))} · click: open it below">${st === 'q' ? `<span class="xsq">${ic('clock', 14)}</span>` : `<span class="xsa">${ICON.exp}</span>`}<span class="nm">${esc(shortName(rel))}</span><span class="mut">${esc(when)}</span></div>`;
+  const rows = (V.queue || []).map((r) => row(r, 'sending…', 'q')).join('') + (V.sent || []).map((x) => row(x.rel, wait(x) ? (V.live_open ? 'tags wait: Live open' : 'tags next') : sentAgo(x.at))).join('');
+  const nWait = (V.sent || []).filter(wait).length;
+  return `<div class="rpbody"><div class="xshead">Sent to Live${(V.sent || []).length ? ` · ${(V.sent || []).length}` : ''}</div>
+    ${rows ? `<div class="xslist">${rows}</div>` : '<div class="xsnone">Nothing sent yet. A song goes to Live the moment you set it.</div>'}
+    <p class="xsnote">Setting a song writes its rack straight away.${nWait && V.live_open ? ` Live tags go on ${nWait === 1 ? 'that rack' : `those ${nWait} racks`} once Live is closed.` : ''}</p>
+    <div class="xsbtns">${un.length ? `<button class="tb" data-sh="sendold" title="Songs set before Set sent them to Live">Send ${un.length} set song${un.length === 1 ? '' : 's'}</button>` : ''}${(V.sent || []).length ? '<button class="tb" data-sh="undosent" title="Take the newest rack back out of Live\'s folder (the song stays set)">Undo last</button>' : ''}</div></div>`;
 }
 function rpChange(e) { const t = e.target; if (!t.dataset || !t.dataset.xs) return; const k = t.dataset.xs, v = t.value.trim(); if (!S.rkExp) S.rkExp = {}; S.rkExp[k] = v;
   api('/api/settings', { [k]: v }).catch((x) => status(x.message, 4000)); S.namesKey = null; batchNames(); }
@@ -327,7 +336,7 @@ async function panelClick(e) {
   if (S.panel === 'tests' && typeof testsClick === 'function' && await testsClick(e)) return;
   const xv = e.target.closest('[data-xsv]'); if (xv) { const [k, v] = xv.dataset.xsv.split(':'); if (!S.rkExp) S.rkExp = {}; S.rkExp[k] = v; api('/api/settings', { [k]: v }).catch((x) => status(x.message, 4000)); return shellRender(true); }
   const rm = e.target.closest('[data-xrm]'); if (rm) { S.batch = S.batch.filter((r) => r !== rm.dataset.xrm); saveBatch(); return shellRender(true); }
-  const br = e.target.closest('.xbrow[data-brel]'); if (br && !e.target.closest('button')) { setLibSel(br.dataset.brel); openSong(br.dataset.brel); return shellRender(true); }
+  const br = e.target.closest('.xbrow[data-brel], .xsrow[data-brel]'); if (br && !e.target.closest('button')) { setLibSel(br.dataset.brel); openSong(br.dataset.brel); return shellRender(true); }
   const b = e.target.closest('[data-sh]'); if (b) return shAct(b.dataset.sh);
 }
 document.addEventListener('click', (e) => { const b = e.target.closest('.tall [data-sh], #rlhint [data-sh], #ldone [data-sh]'); if (b) { e.stopPropagation(); shAct(b.dataset.sh); } }, true);
@@ -342,6 +351,8 @@ async function shAct(k) {
   if (k === 'learnoff') { if (typeof railsLeave === 'function' && typeof railsOn === 'function' && railsOn()) railsLeave(); return setTab(S.panel); }
   if (k === 'probs') { S.showProb = !S.showProb; return shellRender(true); }
   if (k === 'xset') { S.rpSetOpen = !S.rpSetOpen; return shellRender(true); }
+  if (k === 'sendold') { const rels = unsentRels(); if (!rels.length) return; try { const r = await api('/api/rack/send', { rels }); status(`Sending ${r.queued} song${r.queued === 1 ? '' : 's'} to Live…`, 3000); } catch (x) { status(x.message, 6000); } return sentLoad(true); }
+  if (k === 'undosent') { try { const r = await api('/api/rack/undo-sent', {}); status(`${shortName(r.rel)}: rack taken back out of Live's folder`, 4000); } catch (x) { status(x.message, 5000); } return sentLoad(true); }
   if (k === 'export') { const rels = batchGoing(); if (!rels.length || run || S.rkBusy) return;  // Andy v21: racks are the only export
     S.rkBusy = true; shellRender(true);
     try { const r = await api('/api/rack/export', { rels, settings: S.rkExp || {} }), ok = (r.done || []).map((d) => d.rel);
