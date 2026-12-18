@@ -1188,7 +1188,11 @@ body.shell #songbar{z-index:var(--z-bar)}  /* above the ruler + slide-outs so th
 #wavewrap>#rlhint.bubble.dock{position:fixed}  /* Andy 05:31 Dec 18: docked bottom left of the library, above the waveform toolbar */
 /* Andy 16:19 Dec 18: while checking, the question box sits in the left panel under the step it asks about, and the
    "Next: … Continue / Stay" box takes the Checking button's place (shell.js hintPlace / batchPlace) */
-#rptop #rlhint.bubble.inpanel{position:static;width:auto;height:auto;margin:6px 0 8px 34px;padding:10px 12px;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:var(--sp-2);background:var(--grey-850);border:1px solid var(--line-box);border-radius:var(--radius-panel);box-shadow:none;white-space:normal;overflow:visible;color:var(--grey-150)}
-#rptop #rlbatch.inpanel{position:static;transform:none;margin-top:8px;border:1px solid var(--line-box);box-shadow:none;padding:10px 12px}
-#rptop #rlbatch.inpanel .bq{font-size:14px;color:var(--grey-0)}
+#rptop #rlhint.bubble.inpanel{position:static;width:auto;height:auto;margin:0;padding:2px 0 10px 34px;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:var(--sp-2);background:none;border:0;border-bottom:1px solid var(--line-row,#262626);border-radius:0;box-shadow:none;white-space:normal;overflow:visible;color:var(--grey-150)}
+/* Andy 16:35 Dec 18 "make them look like part of the panel": no box edge, no own background; the question reads as
+   the open part of the step row, the Continue box as the test box's own line + button */
+#rptop #rlbatch.inpanel{position:static;transform:none;margin:var(--sp-1) 0 2px;padding:0;background:none;border:0;border-radius:0;box-shadow:none;gap:var(--sp-2)}
+#rptop #rlbatch.inpanel .bq{font-size:var(--fs-body);color:var(--grey-0)}
+#rptop #rlbatch.inpanel .bf .tb{height:32px}#rptop #rlbatch.inpanel .bf .tb.go{flex:1 1 auto;justify-content:center}
 body[data-tab=learn] #rptop{overflow-y:auto}  /* the question box can push the test box below the fold: scroll, never cut */
+#rptop .scrow.cur:has(+ #rlhint.inpanel){border-bottom:0}
