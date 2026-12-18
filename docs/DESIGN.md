@@ -402,3 +402,23 @@ Andy's picks (thread "Unify the Preferences menu"):
 - Scan = warp markers, drift, felt tempo + "Flag a song when" (grid misses drums, quiet stem). Clips = Launch per stem, then Loop and Quantize. The clips' start levels are gone (clips follow the marked parts). Clips also has Velocity and a Fills group (Fill quantize, Fill velocity), and Scan's ms/dB sit inside their dropdowns.
 - Song rack page holds the rack export settings (Racks folder, Live tags, Missing part) as well as the Export arrow; same settings, either place. Pad layout buttons under them.
 - No orange words in page titles; section words in 10px caps (h4) as everywhere else.
+
+## 23. Layers: one ladder (2026-12-18)
+
+Andy picked one fixed stacking order for the whole app (pop-ups always on top of what they came from) and one look for every floating box. Every `z-index` above 5 uses a token from `:root`; the ladder block sits at the end of app.css. Inside one panel (sticky headers, the parts bar's picked block, joins) use plain 1 to 5 only.
+
+| Rung | Token | What sits there |
+|---|---|---|
+| Covers | `--z-cover` 9 | a grey cover over one panel while it saves or rebuilds the grid |
+| Slide-outs | `--z-slide` 10 | pads drawer, drum rows, stem column |
+| Floating in the song | `--z-float` 12 | the Check question bubble and its flash, the active panel's outline |
+| Song strip | `--z-bar` 15 | the strip above the waveform, so the volume, metronome and key pop-ups hang over the ruler |
+| Floating panels | `--z-panel` 20 | the Export tray |
+| Pop-ups and menus | `--z-pop` 30 | right-click menus, ⋯ menu, volume and metronome sliders, key and tempo lists, stem settings, history, Check batch box |
+| Pop-up from a pop-up | `--z-pop-2` 31 | type box (⌘R), name row, skip menu, chord box |
+| Notes and tips | `--z-note` 40 | song notes, hover tips |
+| Windows | `--z-window` 50 | Preferences, the leave-this-song question, count-in, pause, the old ask window |
+| Tip on a window | `--z-window-tip` 51 | Preferences' ⓘ tip |
+
+- **Floating look:** every floating box has a 1px dark edge (`--line-float`) and one soft shadow (`--shadow-pop`). The Check batch box keeps its orange edge.
+- **Grey-out:** windows grey the app with one dim, `--dim` (black at 55%).
