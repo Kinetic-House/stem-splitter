@@ -28,46 +28,47 @@ function wpIsStraight(tl) {
   return true;
 }
 // WSOLA: channels (Float32Array[]) at sample rate sr, laid out on the warped timeline tl. Returns Float32Array[].
-// Frames of ~46 ms overlap by half (Hann windows sum to 1). Where the music needs no stretching the frames continue
-// seamlessly (an exact copy); elsewhere each frame is nudged (±6 ms, so hits stay on time) to the spot that best continues the last one.
+// Frames of ~46 ms overlap by 3/4 (Andy 04:44 Dec 18 "why does the full stem sound all crushed?": at 1/2 overlap with a ±6 ms
+// search, a full mix needed a poorly matched join about once a second, heard as a crunchy, grainy sound). Where the music
+// needs no stretching the frames continue seamlessly (an exact copy); elsewhere each frame goes to the spot within ±12 ms
+// of where the grid wants it that best continues what is already playing, pulled toward the grid so hits stay on time.
 function wpStretch(chans, sr, tl) {
-  const N = sr >= 88000 ? 4096 : 2048, H = N / 2, S = Math.round(sr * 0.006), D = 8;  // frame, hop, search reach, decimation
+  const N = 4 * Math.round(sr * 0.0115), H = N / 4, OL = N - H, S = Math.round(sr * 0.012), D = 8, PEN = 0.3;  // frame, hop, overlap, search reach, decimation, pull
   const nIn = chans[0].length, nOut = Math.max(1, Math.ceil(tl.len * sr)), C = chans.length;
-  const out = chans.map(() => new Float32Array(nOut + N)), win = new Float32Array(N);
-  for (let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N);  // periodic Hann: 50% overlap sums to 1
-  // a small mono copy (every D-th sample) for the search
-  const nd = Math.ceil(nIn / D), mono = new Float32Array(nd);
-  for (let j = 0; j < nd; j++) { let v = 0; for (let c = 0; c < C; c++) v += chans[c][j * D] || 0; mono[j] = v; }
-  const L = Math.floor(H / D), Sd = Math.ceil(S / D);
+  const out = chans.map(() => new Float32Array(nOut + N)), win = new Float32Array(N), wsum = new Float32Array(nOut + N);
+  for (let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N);  // periodic Hann: 3/4 overlap sums to 2
+  // a mono copy for the fine search, and a small one (the average of every D samples) for the coarse search
+  const mono = new Float32Array(nIn); for (let c = 0; c < C; c++) { const s = chans[c]; for (let i = 0; i < nIn; i++) mono[i] += s[i]; }
+  const nd = Math.floor(nIn / D), md = new Float32Array(nd), wd = new Float32Array(Math.floor(OL / D));
+  for (let j = 0; j < nd; j++) { let v = 0; for (let k = 0; k < D; k++) v += mono[j * D + k]; md[j] = v; }
+  for (let j = 0; j < wd.length; j++) wd[j] = win[j * D] * win[H + j * D];  // weight the overlap the way the two windows meet
+  const Ld = wd.length;
   let prev = null;
   for (let o = 0; o < nOut; o += H) {
-    // where this frame's centre sits in the original, then its start
-    const want = Math.round(tl.sec((o + H) / sr) * sr) - H;
+    const want = Math.round(tl.sec((o + N / 2) / sr) * sr) - N / 2;  // where this frame's centre sits in the original, then its start
     let pos = want;
     if (prev != null) {
-      const nat = prev + H;  // the seamless continuation of the last frame
-      if (Math.abs(nat - want) <= 48) pos = nat;
-      else { // best match to the continuation over the overlap, on the small copy, then refined at full rate
-        const nd0 = Math.floor(nat / D); let best = -Infinity, bd = 0;
-        const c0 = Math.floor(want / D);
-        for (let d = -Sd; d <= Sd; d++) { const s = c0 + d; if (s < 0 || s + L >= nd || nd0 < 0 || nd0 + L >= nd) continue;
-          let xy = 0, xx = 1e-9, yy = 1e-9; for (let j = 0; j < L; j++) { const x = mono[nd0 + j], y = mono[s + j]; xy += x * y; xx += x * x; yy += y * y; }
-          const sc = xy / Math.sqrt(xx * yy) - 0.3 * Math.abs(s * D - want) / S;  // pulled toward where the grid says, so it never drifts
-          if (sc > best) { best = sc; bd = s * D; } }
-        if (best === -Infinity) pos = want;
-        else { let b2 = -Infinity, bp = bd; const c = chans[0];
-          for (let d = -D; d <= D; d++) { const s = bd + d; if (s < 0 || s + H >= nIn || nat < 0 || nat + H >= nIn) continue;
-            let xy = 0, xx = 1e-9, yy = 1e-9; for (let j = 0; j < H; j += 4) { const x = c[nat + j], y = c[s + j]; xy += x * y; xx += x * x; yy += y * y; }
-            const sc = xy / Math.sqrt(xx * yy); if (sc > b2) { b2 = sc; bp = s; } }
-          pos = bp; }
+      const nat = prev + H;  // the seamless continuation of what is playing
+      if (Math.abs(nat - want) <= Math.round(sr * 0.001)) pos = nat;
+      else if (nat >= 0 && nat + OL < nIn) {
+        const n0 = Math.floor(nat / D); let best = -Infinity, bd = want;
+        if (n0 + Ld < nd) for (let s = Math.floor((want - S) / D); s <= Math.ceil((want + S) / D); s++) { if (s < 0 || s + Ld >= nd) continue;
+          let xy = 0, xx = 1e-9, yy = 1e-9; for (let j = 0; j < Ld; j++) { const w = wd[j], x = md[n0 + j] * w, y = md[s + j] * w; xy += x * y; xx += x * x; yy += y * y; }
+          const sc = xy / Math.sqrt(xx * yy) - PEN * Math.abs(s * D - want) / S; if (sc > best) { best = sc; bd = s * D; } }
+        let b2 = -Infinity, bp = bd;  // refined at full rate around the coarse pick
+        for (let s = bd - D; s <= bd + D; s++) { if (s < 0 || s + OL >= nIn) continue;
+          let xy = 0, xx = 1e-9, yy = 1e-9; for (let j = 0; j < OL; j += 2) { const x = mono[nat + j], y = mono[s + j]; xy += x * y; xx += x * x; yy += y * y; }
+          const sc = xy / Math.sqrt(xx * yy); if (sc > b2) { b2 = sc; bp = s; } }
+        pos = bp;
       }
     }
     for (let c = 0; c < C; c++) { const src = chans[c], dst = out[c];
       for (let i = 0; i < N; i++) { const k = pos + i; if (k >= 0 && k < nIn) dst[o + i] += src[k] * win[i]; } }
+    for (let i = 0; i < N; i++) wsum[o + i] += win[i];
     prev = pos;
   }
-  // the very first half-frame has only one window on it: undo the fade-in there
-  for (let c = 0; c < C; c++) { const d = out[c]; for (let i = 0; i < H && i < nOut; i++) { const w = win[i]; if (w > 0.05) d[i] /= w; else d[i] = 0; } }
+  // divide by how much window landed on each sample (2 everywhere but the very start)
+  for (let c = 0; c < C; c++) { const d = out[c]; for (let i = 0; i < nOut; i++) { const w = wsum[i]; d[i] = w > 0.05 ? d[i] / w : 0; } }
   return out.map((d) => d.subarray(0, nOut));
 }
 // Drums (Andy 02:54 Dec 17, like Live's Beats mode, Preserve: Transients, Loop Forward): the audio is cut at each hit and
