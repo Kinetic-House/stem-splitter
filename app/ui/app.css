@@ -1087,6 +1087,8 @@ body.rkdrag .rkpad.miss,body.rkdrag .rkpad.off{border:1px dashed var(--line-gues
 /* Andy 20:50 Dec 18 ("why does the app's Fill guess show uneven?"): an older .guess rule (4px down, 16px tall, side lines only) beat the shared block shape; a Fill guess is the same strip, same line, same words as any other guess */
 #wavewrap>#fillband.onbar .pt.guess{top:0!important;height:18px!important;border:0!important}
 #wavewrap>#fillband.onbar .pt.guess b.fl{font:400 var(--fs-body)/18px var(--font)!important;padding:0 6px!important}
+/* Andy 21:31 Dec 18 ("the horizontal line under the section bottom edge", shows after Space): the waveform's keyboard-focus ring (2px white, from :focus-visible) peeked out along its top edge; the waveform shows its own play line and picks, so it needs no ring */
+#wavewrap>#cv:focus-visible{outline:0}
 
 /* Pop-up notes (Andy 2026-12-17 23:4x, hints-unify-grill): a note about the open song = dark note over the waveform, white words, tip only on hover;
    an app-wide note = the thin footer along the whole window bottom, like Live's status bar (always there, the last note stays). */
