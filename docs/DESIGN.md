@@ -457,6 +457,7 @@ Andy: the dark note over the waveform about the open song (toast() in core.js) i
 ### 20c. Score bar details (Andy 20:00 Dec 18)
 - Each score bar (Bar 1, Intro, Parts, Drums) on the Lab tab is a button. It opens "how Scan finds it" in the same left panel, in place of the bars,
   with a ‹ Back arrow on top. Order: title + this test's score · "Needs" · What Scan has learned (real lessons for that step, or "nothing learned yet")
-  · How Scan decides, in order (numbered steps; "learns from your songs" marks the ones that learn). The panel scrolls when it is longer than the room.
+  · How Scan decides, in order (numbered steps; a yellow "learns" tag marks the ones that learn from your set songs). The panel scrolls when it is longer than the room.
 ## Draft moves and the "Keep your moves" question (Andy, Dec 18 2026)
 Bar 1 moves, markers and auto markers are a draft: they show as they will look but nothing is confirmed until Next song / Set. Leaving a song (or Esc in Check) with moves opens `#leaveask`: three click-only cards, `Keep my moves` (orange, `--needs`), `Throw away`, `Keep editing` (grey, `--btn`). Enter and Esc = Keep editing; no key keeps or throws away. After the 1 is dropped, the new 1 gets a white outline for ~2.2 s and a dashed `1 was here` ghost marks the old spot (`.bar1.flash`, `.bar1.ghost`). One ⌘Z undoes the 1 and its auto markers together.
+- Size (Andy 20:28 Dec 18, bigger monitor): the page's text scales with the window (clamp(13px, min(.95vw, 1.7vh), 20px), everything else in em), and on windows 1000px or taller the left panel grows to 60% of the window height while a step page is open (the pads shrink). The last line fades while there is more to scroll. Checked at 1512x820, 1920x1080 and 2560x1440.

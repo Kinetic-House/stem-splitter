@@ -1252,6 +1252,13 @@ button.tsrow:hover{background:var(--btn-hover)}
 #leaveask .la-card:hover{background:var(--btn-hover)}#leaveask .la-card.pri{background:var(--needs);color:var(--grey-950)}#leaveask .la-card.pri:hover{filter:brightness(1.08)}
 #leaveask .la-hint{margin-top:10px;font-size:12px}
 
+/* readable step pages that scale with the window (Andy 20:28 Dec 18: bigger monitor than the M1) */
+.tstep{font-size:clamp(13px,min(.95vw,1.7vh),20px);padding-bottom:28px;-webkit-mask-image:linear-gradient(#000 calc(100% - 28px),transparent);mask-image:linear-gradient(#000 calc(100% - 28px),transparent)}  /* fades the last line while there is more to scroll */
+.tstep .tback{font-size:1em}.tstep .tstitle b{font-size:1.9em}.tstep .tstitle .tsv{font-size:1.4em}.tstep .tstitle .mut{font-size:.95em}
+.tstep .stdep{font-size:.95em}.tstep .tlab{font-size:.72em;margin-top:1.1em}.tstep .trsub{font-size:.95em;line-height:1.45}
+.stp{padding:.3em 0;gap:.8em}.stp .stn{width:1.5em;height:1.5em;border-radius:50%;font-size:.75em;margin-top:.15em}
+.stp .stt{font-size:1.05em}.tstep .std{font-size:.92em;line-height:1.45;color:var(--grey-300)}.stp .stl{font-size:.72em}
+.stp .stl{white-space:nowrap}
 /* Andy 20:18 Dec 18: the status strip sits at the far left of the footer, plain words, no box */
 body.shell #footbar #rpstrip{display:flex;flex:0 0 auto;flex-direction:row;gap:var(--sp-3);padding:0;margin-right:var(--sp-3);align-self:stretch;align-items:center;max-width:55%}
 body.shell #footbar #rpstrip[hidden]{display:none}
