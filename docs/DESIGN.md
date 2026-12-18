@@ -349,7 +349,7 @@ Andy (thread "Audit every panel of the app's UI"), one card each:
 - **Never an empty bottom half:** opening a folder, or switching tab with nothing open, opens the lit row or else the top song of the list, without playing (`openTopSong()` in library.js). His last song still reopens at start-up.
 - **Song rack keeps all 16 pads** on screen, empty rows too, so it mirrors the Push.
 - **One naming rule:** racks follow Preferences > Names, the stems' rule, without the stem tag ("64_G#m Albert King - Angel of Mercy.adg"). The Export settings show the example name and a link to Names; no separate Rack name pattern.
-- **Two right-click menus:** the coloured part blocks hold part things (type, remove, new part, chords, song note); the waveform holds warp, Bar 1, Warp from here, zoom and Quantize.
+- **Two right-click menus:** the coloured part blocks hold part things (type, remove, new part, chords); the waveform holds warp, Bar 1, Warp from here, zoom and Quantize.
 - **Part blocks show only their name.** The chords show when the block is hovered.
 - **Smaller windows shrink the left side first:** the Home/Tests/Export + Song rack column is `clamp(300px, 30vw, 420px)`; the pads size from it.
 - **Small labels are `--grey-300`** (#b4b4b4, at least 4.5:1 on panels and rows): list headings, "Song rack", the Check panel's small headings, empty score boxes. Still quieter than song names.
@@ -416,7 +416,7 @@ Andy picked one fixed stacking order for the whole app (pop-ups always on top of
 | Floating panels | `--z-panel` 20 | the Export tray |
 | Pop-ups and menus | `--z-pop` 30 | right-click menus, ⋯ menu, volume and metronome sliders, key and tempo lists, stem settings, history, Check batch box |
 | Pop-up from a pop-up | `--z-pop-2` 31 | type box (⌘R), name row, skip menu, chord box |
-| Notes and tips | `--z-note` 40 | song notes, hover tips |
+| Pop-ups and tips | `--z-note` 40 | waveform pop-ups, hover tips |
 | Windows | `--z-window` 50 | Preferences, the leave-this-song question, count-in, pause, the old ask window |
 | Tip on a window | `--z-window-tip` 51 | Preferences' ⓘ tip |
 
@@ -440,3 +440,7 @@ Andy picked one fixed stacking order for the whole app (pop-ups always on top of
 - Scan page (bottom right, where Scores opened; Esc / Close): left, one row per score (Bar 1, Intro, Parts, Drums, Next
   part, Tempo, Fills) with this test next to all songs and the trend line, then Lanes; right, Tests (click one to show it,
   "+ Make the next test" once the open one is finished), What Scan learned (no Learn now), songs learned from, Fix songs.
+
+## 24. Names for messages (2026-12-18)
+
+Andy: the dark note over the waveform about the open song (toast() in core.js) is called a **waveform pop-up**. App-wide messages sit in the **status line** (the footer). Notes Andy writes on a song no longer exist.

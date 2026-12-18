@@ -274,7 +274,7 @@ function layoutStemCol() { const hd = $('#stemhd'), bx = $('#stembox'), cv = $('
   bx.style.height = Math.max(0, avail - WARP_LANE) + 'px'; [...bx.children].forEach((b) => { b.classList.remove('fold'); b.style.flex = ''; }); bx.classList.remove('folded'); placeStemSet(); }
 function renderStemCol() {
   const i = S.info, m = Object.assign({}, i.mark || {}, S.edit);
-  const rows = [{ tag: 'ful', rel: i.rel }].concat(i.stems);
+  const rows = [{ tag: 'ful', rel: i.rel }].concat(i.stems.filter((st) => st.tag !== 'fill'));  // Andy 08:03 Dec 18: fills are rack pads cut from the drums, not a stem row
   $('#stemcol').innerHTML = '<div id="stemhd"><div data-b="ruler">Bars</div><div data-b="secrow" title="Song parts: click a name to pick the part">Parts</div><div data-b="warplane" title="The warp marker ticks along the top of the waveform">Warp</div></div><div id="stembox">' + rows.map((st) => {
     const show = st.tag === 'ful' ? S.view === 'Full' || S.view === 'Lanes' : S.view !== 'Full';
     return `<div class="stem ${S.clip === st.tag ? 'on' : ''}" data-clip="${st.tag}" title="${({ ful: 'Full song', drm: 'Drums', ton: 'Tonal', vox: 'Vocals', fill: 'Fills' })[st.tag] || st.tag} · click: show and hear it · right-click: its settings" style="border-left-color:${TAGC[st.tag] || COLORS[st.tag]};opacity:${show ? 1 : .55}">
@@ -702,7 +702,8 @@ function onWaveMenu(e) {
   // Andy 22:20 Dec 17: no waveform menu. A right-click is the ⌘R type box for the stem's bar under the mouse;
   // inside a selection it names that whole stretch (select + ⌘R). Keys still do the rest: ⌘I ⌘U = - 0, Delete
   { const bar = barNow(); if (!bar || !S.warp) return; const at = xToBeat(e.clientX), sr = S.selRange && S.selRange[1] - S.selRange[0] > 0.01 ? S.selRange.slice() : null;
-    if (sr && at >= sr[0] && at <= sr[1]) barTypeBox(bar, sr[0], e, sr); else barTypeBox(bar, at, e);
+    if (sr && at >= sr[0] && at <= sr[1]) return showCtx([['Fill (F)', () => makeFill()], ['Name it… (⌘R)', () => { barTypeBox(bar, sr[0], e, sr); draw(); updateHdr(); }]], e);  // Andy 08:03 Dec 18: highlight + right-click > Fill
+    barTypeBox(bar, at, e);
     draw(); updateHdr(); }
 }
 addEventListener('pointerdown', (e) => { const m = $('#ctx'); if (m && m.style.display === 'block' && !e.target.closest('#ctx')) m.style.display = 'none'; });

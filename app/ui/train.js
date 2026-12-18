@@ -112,7 +112,7 @@ function stepItems(i) {
   if (i === 0) return [['hear', 'Listen through the start'], ['count', 'Tempo, feel and count right (bars land on the 1s)'], ['end', 'Still on the beat at the end (warp markers where it drifts)']];
   if (i === 7) return [['one', `Bar 1 · ${fmtT(m.drop != null ? m.drop : dropTime())}${G('drop')}`], ['intro', `Intro · ${introBeat() == null ? 'none' : fmtT(secAt(introBeat()))}${G('intro')}`]];
   if (i === 4) return [['key', `Key · ${esc((S.info && S.info.key) || 'none')}`]];
-  if (i === 1) return [['hear', 'R: count-in, practice pass, then 2 bars record']].concat(DROWS()).concat([['tags', 'Kit + feel']]);
+  if (i === 1) return [['hear', 'R: count-in, practice pass, then 2 bars record']].concat(DROWS()).concat([['tags', 'Feel']]);
   const mk = S.info ? M() : {}, fl = [...((mk.loops || []).length ? [['loops', `Part loops · ${mk.loops.length}`]] : []), ['fills', `Fills · ${(mk.fills || []).filter((f) => !f.removed).length}`]];
   if (i === 2) return (tRegionsOnly() ? [] : [['starts', `Part starts · ${partsNow().length} parts`], ['names', 'Part names']]).concat(fl);
   return [...((mk.loops || []).length ? [['loops', `Part loops · ${mk.loops.length}`]] : []), ['fills', `Fills · ${(mk.fills || []).filter((f) => !f.removed).length}`]];
@@ -122,7 +122,6 @@ function drumsPanel() {
   const opt = (a, v) => a.map((x) => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('');
   return `<div class="tctl"><label>Starting guess<select class="sel" data-tg="source">${src.map((s) => `<option value="${s.id}" ${s.id === (S.tsrc || 'adtof') ? 'selected' : ''} ${s.ok ? '' : 'disabled'}>${esc(s.label)}${s.ok ? '' : ' (not here yet)'}</option>`).join('')}</select></label>
     <label>4 is<select class="sel" data-tg="bb" title="What plays on 2 and 4 besides the snare (key 4)">${opt(['Clap'].concat((L.other || []).filter((x) => x !== 'Clap')), bbName())}</select></label>
-    <label>Kit<select class="sel" data-tg="kit"><option value="">pick…</option>${opt(L.kit, g.kit)}</select></label>
     <label>Feel<select class="sel" data-tg="feel"><option value="">pick…</option>${opt(L.feel, (g.feel || [])[0])}</select></label>
     <label>Note<input class="sel" data-tg="note" value="${esc(g.note || '')}" placeholder="anything odd about the groove"></label>
     <div class="tbtns"><button class="tb go" data-ta="take" title="Play the groove in: 1 count-in bar, a 2-bar practice pass, then 2 bars recorded (R)">${ic('record', 12)} Record (R)</button><button class="tb" data-ta="loopprev" title="Move the loop a bar earlier">◀ bar</button><button class="tb" data-ta="loopnext" title="Move the loop a bar later">bar ▶</button><button class="tb" data-ta="useguess" title="Copy the app's guess into the rows again (the grid starts with it)">Use guess</button><button class="tb" data-ta="nodrums" title="This song has no drums: skip this step">No drums</button></div>
@@ -144,7 +143,7 @@ const THINT = {
   names: 'Double-click a part, then a number renames it. Delete blanks it.',
   fills: 'F = fill on the highlight (or play line to next 1). Pick a fill: F re-sets, Delete removes.',
   loops: 'Your part loops. Pick to hear; Delete removes.',
-  tags: 'Pick the kit and the feel below.',
+  tags: 'Pick the feel below.',  // Andy 08:03 Dec 18: no Kit
 };
 const TKEYS = 'Enter next · ⇧Enter back · O leave open · ⌘Enter set now · [ ] guesses · \\ take · G hide';
 /* Andy 09:40-09:44 Dec 15: each step has its own icon (flag = Start, part blocks = Parts, drum = Drums); the ring fills as
@@ -210,7 +209,7 @@ async function trainPanelClick(e) {
 function trainPanelChange(e) { const t = e.target.closest('[data-tg]'); if (!t) return; const k = t.dataset.tg, g = S.tgroove;
   if (k === 'source') { S.tsrc = t.value; localStorage.setItem('stemapp.trainSrc', t.value); return tLoadGuess(S.song, true).then(() => { tDrumGuess(); draw(); if (typeof renderDrums === 'function') renderDrums(); }); }
   if (k === 'bb') { undoGroove(); const from = bbRow(); if (t.value === 'Clap') g.bb = 'Clap'; else { g.bb = null; g.other_name = t.value; } const to = bbRow(); if (from !== to) { g.rows[to] = g.rows[from].slice(); g.rows[from] = ['0'.repeat(16), '0'.repeat(16)]; } S.tgDirty = true; ttick(to); renderDrums(); return trainPanel(); }
-  if (k === 'feel') g.feel = t.value ? [t.value] : []; else g[k] = t.value || null; S.tgDirty = true; if (k === 'kit' || k === 'feel') ttick('tags'); if (k === 'other_name') ttick('other'); }
+  if (k === 'feel') g.feel = t.value ? [t.value] : []; else g[k] = t.value || null; S.tgDirty = true; if (k === 'feel') ttick('tags'); if (k === 'other_name') ttick('other'); }
 
 // ---------- steps ----------
 async function trainGo(i) {

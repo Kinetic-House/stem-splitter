@@ -306,12 +306,14 @@ def build(rel: str, rack: dict | None = None, missing: str = "Empty") -> tuple[b
             sbp = stem.find("BranchPresets")
             for sb in list(sbp):
                 t = CHAIN.get(sb.find("Name").get("Value"))
-                if t not in info:  # no such stem file (silent/missing): the chain goes
+                fill = lb.startswith("Fill")  # Andy 08:03-08:05 Dec 18: a fill pad is the drum stem only, from its start, Gate
+                if t not in info or (fill and t != "drm"):  # no such stem file (silent/missing), or a fill's other stems: the chain goes
                     sbp.remove(sb); continue
-                z = zn[t]
+                z = (0, 127, 0, 127) if fill else zn[t]
                 for k, v in zip(("Min", "Max", "CrossfadeMin", "CrossfadeMax"), z):
                     _set(sb, f"BranchSelectorRange/{k}", v)
-                _simpler(sb.find("DevicePresets/AbletonDevicePreset"), files[t], info[t], beat, rack["stems"][t])
+                st = dict(rack["stems"][t], play="Gate") if fill else rack["stems"][t]
+                _simpler(sb.find("DevicePresets/AbletonDevicePreset"), files[t], info[t], beat, st)
                 _set(sb, "DevicePresets/AbletonDevicePreset/Device/OriginalSimpler/UserName", sec_name)
             wbp.append(ch)
         bp.append(pad)
@@ -361,6 +363,10 @@ def tags_of(rel: str) -> list:
         kw.append(f"Mood|{m}")
     for nm in sorted({p.get("name") for p in mk.get("parts") or [] if isinstance(p, dict) and p.get("name")}):
         kw.append(f"Parts|{nm}")
+    try:  # chord tags too: every song, stem and rack gets every tag (Andy 08:03 UTC Dec 18)
+        kw += [k for k in E.chord_tags(rel) if k not in kw]
+    except Exception:  # noqa: BLE001  no tonal stem or chords yet
+        pass
     return kw
 
 
