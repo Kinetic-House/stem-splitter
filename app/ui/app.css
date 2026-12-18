@@ -66,7 +66,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #libsize{position:absolute;left:50%;transform:translateX(-50%);color:var(--grey-350);white-space:nowrap;pointer-events:none;font-size:12px}#crumbs{position:relative;display:flex;align-items:center;gap:2px;padding:6px 10px;border-bottom:1px solid var(--line-panel);font-size:12px;flex-wrap:wrap}
 #crumbs button{border:0;background:transparent;color:var(--grey-350);padding:2px 4px;min-height:24px}
 #crumbs button:last-of-type{color:var(--grey-0)}
-#panes{display:flex;min-height:0;position:relative}.lbody.h-scan .c-scan,.lbody.h-chords .c-chords,.lbody.h-feel .c-feel,.lbody.h-drums .c-drums,.lbody.h-inst .c-inst,.lbody.h-vocals .c-vocals,.lbody.h-era .c-era{display:none}
+#panes{display:flex;min-height:0;position:relative}.lbody.h-scan .c-scan,.lbody.h-chords .c-chords,.lbody.h-feel .c-feel,.lbody.h-drums .c-drums,.lbody.h-inst .c-inst,.lbody.h-vocals .c-vocals,.lbody.h-era .c-era,.lbody.h-date .c-date{display:none}
 .vsplit{flex:0 0 6px;background:var(--grey-900);border-left:1px solid var(--line-panel)}  /* fixed panels: a plain divider, no dragging (Andy 14:44) */
 .hsplit{height:6px}
 .hsplit div{width:40px;height:3px;border-radius:var(--radius);background:var(--grey-600)}
