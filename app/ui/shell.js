@@ -299,7 +299,7 @@ function batchTidy() {  // the batch empties as it goes (Andy 17:00): exported s
 function batchDrop(e) {
   if (S.tab !== 'export' || !e.target.closest('#xbatch')) return; e.preventDefault(); const z = $('#xbatch'); z.classList.remove('over', 'ready');
   let d; try { d = JSON.parse(e.dataTransfer.getData('text/plain') || '{}'); } catch (x) { return; } const rels = (d.batch || d.rels || []).filter((r) => !S.batch.includes(r));
-  if (!rels.length) return status('Those songs are already in the batch.', 1500);
+  if (!rels.length) return status('Already in the batch', 1500);
   S.batch = S.batch.concat(rels); saveBatch(); S.namesKey = null; shellRender(true);
   const unc = rels.filter((r) => stepKeyOf(r) !== 'ready').length; status(`${rels.length} song${rels.length === 1 ? '' : 's'} in the batch${unc ? ` · ${unc} not checked yet` : ''}`, 2000); }
 function batchNames() {  // what each song's rack will be called (Preferences > Names, the stems' rule)
@@ -345,7 +345,7 @@ async function shAct(k) {
   if (k === 'play') { const rel = (S.pv && S.pv.rel) || S.ubarRel; if (rel) return pvPlay(rel, 'ful'); return; }
   if (k === 'stop') { pvStop(); return shellRender(true); }
   if (k === 'scan') { if (A.inTray) { A.inTray = false; return setDrop(null); } S.startList = startRels(); S.drop = null; return ask('start'); }
-  if (k === 'pause') { try { const r = await api('/api/job/stop', {}); if (!r.ok) status(r.why || 'Nothing to stop.', 4000); } catch (x) { status(x.message, 4000); } return refreshTray(); }
+  if (k === 'pause') { try { const r = await api('/api/job/stop', {}); if (!r.ok) status(r.why || 'Nothing to stop', 4000); } catch (x) { status(x.message, 4000); } return refreshTray(); }
   if (k === 'scores') { S.scores = !S.scores; S.lhist = S.scores; if (S.scores) S.laneScores = null; if (S.scores && !S.tuning && typeof loadTuning === 'function') loadTuning(); procRender(true); return shellRender(true); }
   if (k === 'learn') return S.panel === 'tests' && typeof testsLearn === 'function' ? testsLearn() : setTab('learn');
   if (k === 'learnoff') { if (typeof railsLeave === 'function' && typeof railsOn === 'function' && railsOn()) railsLeave(); return setTab(S.panel); }
@@ -355,20 +355,20 @@ async function shAct(k) {
     S.rkBusy = true; shellRender(true);
     try { const r = await api('/api/rack/export', { rels, settings: S.rkExp || {} }), ok = (r.done || []).map((d) => d.rel);
       S.batch = S.batch.filter((x) => !ok.includes(x)); saveBatch(); if (ok.length) S.rpSetOpen = false;  // back to the tray once racks are written
-      const f = r.failed || []; status(`${ok.length} rack${ok.length === 1 ? '' : 's'} written${f.length ? ` · ${f.length} not: ${shortName(f[0].rel)}: ${f[0].why}` : ''}${r.note ? ' · ' + r.note : ''}`, f.length || r.note ? 9000 : 4000); }
+      const f = r.failed || []; status(`${ok.length} rack${ok.length === 1 ? '' : 's'} written${f.length ? ` · ${f.length} failed: ${shortName(f[0].rel).split(' – ').pop()}, ${f[0].why}` : ''}${r.note ? ' · ' + r.note : ''}`, f.length || r.note ? 9000 : 4000); }
     catch (x) { status(x.message, 7000); }
     S.rkBusy = false; return shellRender(true); }
   if (k === 'addall') { S.batch = S.batch.concat(exportRels().filter((r) => !S.batch.includes(r))); saveBatch(); S.namesKey = null; return shellRender(true); }
   if (k === 'rescan') return rescanDrive();
   if (k === 'pick') { status('Pick the folder in the Mac window…', 4000);
-    try { const r = await api('/api/home/pick', {}); if (r.cancelled) return status('No change.', 1200); S.watch = r; S.watchKey = null; status(`Watching ${r.home ? r.home.split('/').pop() : 'the whole library'}: new songs are scanned by themselves.`, 4000); return openFolder(r.home || ''); }
+    try { const r = await api('/api/home/pick', {}); if (r.cancelled) return status('No change.', 1200); S.watch = r; S.watchKey = null; status(`Watching ${r.home ? r.home.split('/').pop() : 'the whole library'}`, 4000); return openFolder(r.home || ''); }
     catch (x) { return status(x.message, 5000); } }
-  if (k === 'retry') { const rels = (S.lib || []).map((d) => d.rel).filter((r) => songState(trayOf(r)) === 'failed').filter(startable); if (!rels.length) return status('Nothing to scan again.', 2000); S.startList = rels; S.drop = null; return ask('start'); }
+  if (k === 'retry') { const rels = (S.lib || []).map((d) => d.rel).filter((r) => songState(trayOf(r)) === 'failed').filter(startable); if (!rels.length) return status('Nothing to scan again', 2000); S.startList = rels; S.drop = null; return ask('start'); }
   if (k === 'reveal') { const r = (S.lib || []).map((d) => d.rel).find((x) => songState(trayOf(x)) === 'damaged'); if (!r) return; try { await api('/api/reveal', { rel: r }); } catch (x) { status(x.message, 4000); } return; }
   if (k === 'toexport') return setTab('export');
   if (k === 'tohome') return setTab('home');
   if (k === 'log') { const l = $('#log'); l.style.display = l.style.display === 'block' ? 'none' : 'block'; l.scrollTop = 1e9; return; }
-  if (k === 'undoexp') { if (run) return status('Wait for the run to finish first.', 2500); if (!confirm('Undo the last export\'s renames? (Stems, .asd and (ful) names go back.)')) return;
+  if (k === 'undoexp') { if (run) return status('Wait for the run to finish', 2500); if (!confirm('Undo the last export\'s renames? (Stems, .asd and (ful) names go back.)')) return;
     try { const r = await api('/api/undo-export', {}); status(`Put back ${r.restored} names.`, 3000); } catch (x) { status(x.message, 5000); } return refreshTray(); }
   if (k === 'damaged') { location.href = '/api/damaged.csv'; return; }
   if (k === 'nobeat') { const r = (S.lib || []).map((d) => d.rel).find((x) => songState(trayOf(x)) === 'nobeat'); if (r) openInLearn(r); return; }
@@ -433,19 +433,19 @@ document.addEventListener('contextmenu', async (e) => { const row = e.target.clo
   const n = plan.redo.length + plan.new.length, last = plan.last && plan.last.stamp, items = [];
   const nNew = rel === S.folder ? startRels().length : plan.new.length;  // the open folder counts like the old button (ticked songs, songs not listed yet)
   if (run) items.push(['Pause scan', () => shAct('pause')]); else if (nNew) items.push([`Scan ${nNew.toLocaleString()} new…`, () => scanNew(rel)]);
-  items.push(run ? ['Rescan this folder (pause the scan first)', () => status('Pause the scan first.', 2500)] : [n ? `Rescan this folder (${n.toLocaleString()} song${n === 1 ? '' : 's'})…` : 'Rescan this folder (nothing to rescan)', () => rescanFolder(rel, name, plan)]);
+  items.push(run ? ['Rescan this folder (pause the scan first)', () => status('Pause the scan first', 2500)] : [n ? `Rescan this folder (${n.toLocaleString()} song${n === 1 ? '' : 's'})…` : 'Rescan this folder (nothing to rescan)', () => rescanFolder(rel, name, plan)]);
   if (last) items.push([`Undo last rescan (${plan.last.n} song${plan.last.n === 1 ? '' : 's'})`, () => rescanUndo(last)]);
   items.push(...tail);
   showCtx(items, e); }, true);
 function probCount() { let n = 0; for (const d of S.lib || []) if (['failed', 'damaged', 'nobeat'].includes(songState(trayOf(d.rel)))) n++; return n; }
 async function scanNew(rel) { if (S.folder !== rel) await openFolder(rel); if (S.folder !== rel) return; S.rescanList = null; S.startList = startRels(); S.drop = null; ask('start'); }
-async function rescanFolder(rel, name, plan) { const n = plan.redo.length + plan.new.length; if (!n) return status(plan.kept ? `Nothing to rescan: all ${plan.kept} songs here are set or answered by you.` : 'No scanned songs in this folder yet.', 4000);
+async function rescanFolder(rel, name, plan) { const n = plan.redo.length + plan.new.length; if (!n) return status(plan.kept ? `Nothing to rescan · all ${plan.kept} songs are set` : 'No scanned songs here yet', 4000);
   if (!confirm(`Rescan "${name}" from scratch?\n\n${plan.redo.length} finished song${plan.redo.length === 1 ? '' : 's'}: grid, warp and the app's markers are done again.${plan.new.length ? `\n${plan.new.length} not scanned yet: scanned too.` : ''}\n${plan.kept ? `${plan.kept} song${plan.kept === 1 ? '' : 's'} you set or answered: kept as they are.` : ''}\n\nStems are reused (no splitting). Everything is backed up: right-click the folder > Undo last rescan.`)) return;
   if (S.folder !== rel) await openFolder(rel); if (S.folder !== rel) return;  // unsaved changes: the leave pop-up asks first
   S.rescanFolder = rel; S.startList = S.rescanList = plan.redo.concat(plan.new); S.rescanAll = false; S.drop = null; ask('start'); }
 async function rescanUndo(stamp) { if (!confirm('Put every song of the last rescan back as it was (grid, warp, markers)?')) return;
   try { const r = await api('/api/rescan/undo', { stamp }); status(`Put back ${r.n} song${r.n === 1 ? '' : 's'}.`, 4000); listChanged(); refreshTray(); if (S.song) openSong(S.song, true); } catch (x) { status(x.message, 5000); } }
-async function rescanSongs(rels) { if (S.job && S.job.running) return status('Pause the scan first.', 2500); rels = rels.filter((r) => { const x = trayOf(r); return !x || !['running', 'queued'].includes(x.st); }); if (!rels.length) return;
+async function rescanSongs(rels) { if (S.job && S.job.running) return status('Pause the scan first', 2500); rels = rels.filter((r) => { const x = trayOf(r); return !x || !['running', 'queued'].includes(x.st); }); if (!rels.length) return;
   const set = rels.filter((r) => ((S.lib || []).find((d) => d.rel === r) || {}).locked).length, one = rels.length === 1 ? shortName(rels[0]) : `${rels.length} songs`;
   if (!confirm(`Rescan ${one} from scratch?\n\nGrid, warp and markers are done again. Stems are reused (no splitting).${set ? `\n\n${set === rels.length && set === 1 ? 'This song is set' : `${set} of them are set`}: your markers on ${set === 1 ? 'it' : 'them'} are done again too (your answers stay saved, so Scan keeps learning from them).` : ''}\n\nEverything is backed up: right-click the folder > Undo last rescan.`)) return;
   if (railsOn && typeof railsOn === 'function' && railsOn() && rels.includes(S.song)) railsLeave();
@@ -477,7 +477,7 @@ function moreMenu(btn) {
     [`${tk('fold')}Watched folder <span class="mut" title="${esc(path)}">${esc(short)}</span>`, () => shAct('pick')],
     [`${tk(on ? 'check' : '')}New songs start by themselves`, async () => { if (!S.settings) return;
       S.settings.watchStart = on ? 'Off' : 'On'; try { S.settings = await api('/api/settings', S.settings); if (typeof renderSettings === 'function') renderSettings(); } catch (x) { return status(x.message, 4000); }
-      status(on ? 'New songs in the watched folder now wait for you to start them.' : 'New songs in the watched folder are scanned by themselves.', 3500); }],
+      status(on ? 'New songs wait for you' : 'New songs start by themselves', 3500); }],
     [`${tk('')}Refresh folders`, () => rescanDrive()],
     null,
     [`${tk('')}Preferences…<span class="ky">⌘,</span>`, () => { if (!S.settingsOpen && typeof COG !== 'undefined') COG.onclick(); }]];

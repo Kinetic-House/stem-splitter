@@ -70,7 +70,7 @@ async function testsLearn() {
 async function testsClick(e) {
   const b = e.target.closest('[data-ts]'); if (!b) return false;
   if (b.dataset.ts === 'next') { b.disabled = true;
-    try { S.tests = await api('/api/tests/next', {}); S.testsAt = Date.now(); const r = testRun(); status(r ? `${r.name}: ${r.rels.length} songs ready. The lightbulb starts it.` : 'Made.', 3500); listChanged(); renderTray(); }
+    try { S.tests = await api('/api/tests/next', {}); S.testsAt = Date.now(); const r = testRun(); status(r ? `${r.name}: ${r.rels.length} songs ready` : 'Made', 3500); listChanged(); renderTray(); }
     catch (x) { status(x.message, 5000); }
     shellRender(true); }
   return true;

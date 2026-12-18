@@ -40,7 +40,7 @@ tray.addEventListener('drop', async (e) => {
   else if (d.rels) trayAdd(d.rels);
 });
 async function trayAdd(rels) {
-  if (!rels.length) return status('No songs in that folder.');
+  if (!rels.length) return status('No songs in that folder');
   const r = await api('/api/tray/add', { rels }); S.tray = r.tray; renderTray(); renderFiles(); status(`${rels.length} song${rels.length > 1 ? 's' : ''} in the tray`);
 }
 function trayOf(rel) { return S.trayMap ? S.trayMap[rel] : S.tray.find((x) => x.rel === rel); }
@@ -293,10 +293,10 @@ function toolCounts() { const tr = S.tray || [];
   return { run: !!(S.job && S.job.running), old: tr.filter((x) => x.saved_off && !x.reviewed && inFolder(x)).length, fin: tr.filter((x) => x.st === 'done' && inFolder(x)).length,
     unsorted: tr.filter((x) => x.st === 'done' && !x.reviewed && !x.pile && inFolder(x)).length }; }
 async function checkKeys() { if (!confirm('Check keys of this folder\'s finished songs? ~5 s a song; names change only at Export.')) return;
-  try { const rels = (S.tray || []).filter((x) => x.st === 'done' && inFolder(x)).map((x) => x.rel); if (!rels.length) return status('No finished songs in this folder.');
-    const r = await api('/api/keycheck', { rels });  /* audit Dec 15: only the open folder (it ran every finished song on the drive) */ status(`Checking ${r.songs} keys. Unsure ones get flagged.`, 5000); refreshTray(); } catch (x) { status(x.message); } }
+  try { const rels = (S.tray || []).filter((x) => x.st === 'done' && inFolder(x)).map((x) => x.rel); if (!rels.length) return status('No finished songs here');
+    const r = await api('/api/keycheck', { rels });  /* audit Dec 15: only the open folder (it ran every finished song on the drive) */ status(`Checking ${r.songs} keys…`, 5000); refreshTray(); } catch (x) { status(x.message); } }
 async function sortPiles() { const n = toolCounts().unsorted; if (!confirm(`Sort ${n} songs finished before the piles into Easy / Check / Hard? Warps and markers don't change.`)) return;
-  try { const r = await api('/api/judge-piles', S.folder ? { prefix: S.folder.replace(/\/?$/, '/') } : {}); status(`Sorting ${r.n} songs.`, 4000); refreshTray(); } catch (x) { status(x.message); } }
+  try { const r = await api('/api/judge-piles', S.folder ? { prefix: S.folder.replace(/\/?$/, '/') } : {}); status(`Sorting ${r.n} songs…`, 4000); refreshTray(); } catch (x) { status(x.message); } }
 document.addEventListener('input', (e) => { const k = e.target.dataset.lv; if (!k) return; S[k] = +e.target.value; localStorage.setItem('stemapp.' + k, S[k]);
   if (k === 'pvVol' && S.pv && S.pv.a.volume > 0) S.pv.a.volume = pvLevel(); });
 tray.addEventListener('change', (e) => {
@@ -317,7 +317,7 @@ tray.addEventListener('click', async (e) => {
 });
 async function removeSongs(only) {  // Andy 07:12: song + its stems out of the library, after a confirm; Undo puts them back. Returns true when removed
   const tk = [...(S.ticked || [])], rels = only ? [only] : tk.length ? tk : S.libRel ? [S.libRel] : S.song ? [S.song] : [];
-  if (!rels.length) return status('Select a song first.');
+  if (!rels.length) return status('Pick a song first');
   const names = rels.map((r) => qName(r)), list = names.slice(0, 8).map((n) => '• ' + n).join('\n') + (names.length > 8 ? `\n…and ${names.length - 8} more` : '');
   if (!confirm(`Remove ${rels.length} song${rels.length === 1 ? '' : 's'} and ${rels.length === 1 ? 'its' : 'their'} stems from the library?\n\n${list}\n\nThey move to "Stem App/Removed songs" (not erased). Can undo.`)) return false;
   try { const r = await api('/api/songs/remove', { rels });
@@ -409,7 +409,7 @@ function renderJob() {
 }
 $('#jobline').addEventListener('click', async (e) => {
   if (e.target.id === 'openflag') return openSong(e.target.dataset.rel);
-  if (e.target.closest('#jobstop')) { e.target.closest('#jobstop').disabled = true; try { const r = await api('/api/job/stop', {}); if (!r.ok) status(r.why || 'Nothing to stop.', 4000); } catch (x) { status(x.message, 4000); } return refreshTray(); }
+  if (e.target.closest('#jobstop')) { e.target.closest('#jobstop').disabled = true; try { const r = await api('/api/job/stop', {}); if (!r.ok) status(r.why || 'Nothing to stop', 4000); } catch (x) { status(x.message, 4000); } return refreshTray(); }
   if (e.target.id === 'logbtn') { const l = $('#log'); l.style.display = l.style.display === 'block' ? 'none' : 'block'; l.scrollTop = 1e9; }
   if (e.target.id === 'jobprob') { S.lfilter = 'problems'; listChanged(); return renderTray(); }
   if (e.target.id === 'jobopen') { openFolder(e.target.dataset.fo); return; }
@@ -521,7 +521,7 @@ async function qEnter() { // Enter: no pick yet = A (the app's guess); then the 
 }
 // The fix box (ADR 0077 point 5): stops before the next song opens
 async function fixWait() {
-  for (let i = 0; i < 60; i++) { await refreshQs(); const T = (S.qs && S.qs.types) || {}; if (!Object.values(T).some((y) => y.status === 'learning')) break; if (i === 0) status('Scan is learning from your answers…', 3000); await new Promise((r) => setTimeout(r, 1000)); }
+  for (let i = 0; i < 60; i++) { await refreshQs(); const T = (S.qs && S.qs.types) || {}; if (!Object.values(T).some((y) => y.status === 'learning')) break; if (i === 0) status('Scan is learning…', 3000); await new Promise((r) => setTimeout(r, 1000)); }
   S.qLearning = null; return S.qs && S.qs.fix;
 }
 // what Fix them would do to one song, in bars (Andy 01:55)
@@ -579,9 +579,9 @@ function learnerHtml(L) {
   return h + '<div style="height:10px"></div>';
 }
 async function learnerClick(e) {
-  if (e.target.closest('#lnnow')) { try { const x = await api('/api/learner/start', {}); status(x.started ? 'Scan is learning from your answers (only changes that help go in).' : `Not started: ${x.why}`, 5000); } catch (y) { status(y.message); } setTimeout(loadTuning, 1500); return true; }
+  if (e.target.closest('#lnnow')) { try { const x = await api('/api/learner/start', {}); status(x.started ? 'Scan is learning…' : `Not started: ${x.why}`, 5000); } catch (y) { status(y.message); } setTimeout(loadTuning, 1500); return true; }
   const u = e.target.closest('[data-lnundo]'); if (u) { if (!confirm('Undo what Scan learned here? Its numbers and the songs it changed go back (unless you\'ve edited them since).')) return true;
-    try { const x = await api('/api/learner/undo', { id: +u.dataset.lnundo }); status(`Undone: ${x.back} song${x.back === 1 ? '' : 's'} put back${x.left ? `, ${x.left} left as you made them` : ''}.`, 6000); refreshTray(); } catch (y) { status(y.message); } loadTuning(); return true; }
+    try { const x = await api('/api/learner/undo', { id: +u.dataset.lnundo }); status(`Put back ${x.back} song${x.back === 1 ? '' : 's'}${x.left ? ` · ${x.left} kept as you made them` : ''}`, 6000); refreshTray(); } catch (y) { status(y.message); } loadTuning(); return true; }
   const r = e.target.closest('[data-lnid]'); if (r) { S.lessonOpen = Object.assign({}, S.lessonOpen, { [r.dataset.lnid]: !(S.lessonOpen || {})[r.dataset.lnid] }); S.learnKey = null; learnTray(); return true; }
   return false;
 }
@@ -607,7 +607,7 @@ function boardHtml(B) {
   return h + '<div style="height:10px"></div>';
 }
 async function boardClick(e) {
-  const c = e.target.closest('#bdcheck'); if (c) { try { const x = await api('/api/scoreboard/check', {}); status(x.started ? 'Checking Scan against your answers (songs don\'t change).' : `Not started: ${x.why}`, 5000); } catch (y) { status(y.message); } setTimeout(loadTuning, 1500); return true; }
+  const c = e.target.closest('#bdcheck'); if (c) { try { const x = await api('/api/scoreboard/check', {}); status(x.started ? 'Checking Scan against your answers…' : `Not started: ${x.why}`, 5000); } catch (y) { status(y.message); } setTimeout(loadTuning, 1500); return true; }
   const r = e.target.closest('[data-bdmk]'); if (r) { S.boardOpen = Object.assign({}, S.boardOpen, { [r.dataset.bdmk]: !(S.boardOpen || {})[r.dataset.bdmk] }); S.learnKey = null; learnTray(); return true; }
   const o = e.target.closest('[data-bdrel]'); if (o) { openSong(o.dataset.bdrel); return true; }
   return false;
@@ -617,7 +617,7 @@ async function tuneClick(e) {
   if (await boardClick(e)) return;
   const r = e.target.closest('.turow'); if (r) { S.tuneOpen = Object.assign({}, S.tuneOpen, { [r.dataset.tmk]: !(S.tuneOpen || {})[r.dataset.tmk] }); S.learnKey = null; return learnTray(); }
   const a = e.target.closest('[data-tuask]'); if (a) { const [o, f, mk] = a.dataset.tuask.split('|');
-    try { const x = await api('/api/tuning/ask', { prefix: qPrefix(), kind: o + '|' + f, marker: mk }); status(x.songs.length ? `${x.songs.length} song${x.songs.length === 1 ? '' : 's'} added to the top of Check.` : 'No unconfirmed songs of this kind left.', 5000); await refreshQs(); listChanged(); renderTray(); loadTuning(); } catch (y) { status(y.message); } return; }
+    try { const x = await api('/api/tuning/ask', { prefix: qPrefix(), kind: o + '|' + f, marker: mk }); status(x.songs.length ? `${x.songs.length} song${x.songs.length === 1 ? '' : 's'} added to Check` : 'No unset songs of this kind left', 5000); await refreshQs(); listChanged(); renderTray(); loadTuning(); } catch (y) { status(y.message); } return; }
   const z = e.target.closest('[data-tureset]'); if (z) { const [o, f, mk] = z.dataset.tureset.split('|'), lab = (TUNE_ROWS.find((t) => t[0] === mk) || [])[1];
     if (!confirm(`Reset what Scan learned about the ${lab} on "${kindName(o + '|' + f)}" songs?\n\nIts score and settings go back to default so it asks again. Set songs don't change. Can undo.`)) return;
     try { const x = await api('/api/tuning/reset', { prefix: qPrefix(), kind: o + '|' + f, marker: mk });
@@ -769,7 +769,7 @@ async function refreshTray(poll) {
     else if (r.job.running) { const fin = new Set(S.tray.filter((x) => x.st === 'done' || x.st === 'failed').map((x) => x.rel)), prev = S.finSeen;
       if (prev) { const fresh = [...fin].filter((rel) => !prev.has(rel) && (trayOf(rel) || {}).st === 'done'); if ([...fin].some((rel) => !prev.has(rel))) reloadLib(); if (fresh.length) {  /* audit Dec 15: a failed song isn't "ready to check" */
         if (S.song && fresh.includes(S.song) && !S.dirty) openSong(S.song, true);
-        status(`${fresh.length === 1 ? fresh[0].split('/').pop().replace(/\.(flac|wav)$/i, '') + ' is' : fresh.length + ' songs are'} ready to check while the rest run.`, 4000); } }
+        status(`${fresh.length === 1 ? fresh[0].split('/').pop().replace(/\.(flac|wav)$/i, '') + ' is' : fresh.length + ' songs are'} ready to check`, 4000); } }
       S.finSeen = fin; }
     wasRunning = r.job.running; if (!r.job.running) S.finSeen = null;
   } catch (x) { /* server restarting */ } finally { trayBusy = false; }
