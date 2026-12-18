@@ -90,3 +90,25 @@ def test_loose_intro_plays_at_the_groove_tempo():
     assert not A.loose_intro(steady, steady[16])
     other = _song((80, 16), (100, 128), noise=0.004)  # a steady intro at another tempo keeps following its beats
     assert not A.loose_intro(other, other[16])
+
+
+def _stem(path, sr, parts):
+    """A stem made of (seconds, level) pieces of noise."""
+    import soundfile as sf
+    rng = np.random.default_rng(2)
+    y = np.concatenate([rng.normal(0, lvl, int(sec * sr)) for sec, lvl in parts]).astype("float32")
+    sf.write(str(path), y, sr)
+    return path
+
+
+def test_intro_has_music(tmp_path, monkeypatch):
+    """Andy 06:30 Dec 18: loose = no music and no pattern. Drums or keys in the intro = music; talking only = loose."""
+    import engine as E
+    sr = 8000
+    quiet = {"drm": _stem(tmp_path / "d1.wav", sr, [(8, 0.0001), (25, 0.2)]),
+             "ton": _stem(tmp_path / "t1.wav", sr, [(8, 0.0001), (25, 0.2)])}
+    keys = {"drm": _stem(tmp_path / "d2.wav", sr, [(8, 0.0001), (25, 0.2)]),
+            "ton": _stem(tmp_path / "t2.wav", sr, [(8, 0.05), (25, 0.2)])}
+    for stems, want in ((quiet, False), (keys, True), ({}, None)):
+        monkeypatch.setattr(E, "stem_path", lambda song, typ, st=stems: st.get(typ))
+        assert E.intro_has_music(tmp_path / "song.flac", 8.0) is want

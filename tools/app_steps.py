@@ -699,7 +699,11 @@ def warp_full(folder, drops_json=None, only=None, half=None, kick_bars=None, why
             checks.append(f"kick marker every 4 beats ({len(mk)} markers)")
         if not kick_mode:  # tracker grid, Live tempo or a straight grid fitted to the drums (grid_markers)
             mk = grid_markers(y, sr, beats, downs, t_drop, key is not None, half is True, checks)
-            if loose_intro(beats, t_drop):  # Andy 06:06 Dec 18: a loose intro plays at the next section's tempo
+            # Andy 06:06 + 06:30 Dec 18: a loose intro (no music, no pattern of any kind: talking, rain, noise) plays
+            # at the next section's tempo. An intro with music keeps following its own beats. Without stems to tell,
+            # an intro with no steady beat at all counts as loose.
+            music = INTRO_MUSIC(p, t_drop) if INTRO_MUSIC is not None else None
+            if music is False or (music is None and loose_intro(beats, t_drop)):
                 mk = [m for m in mk if m[0] >= 0]
                 checks.append("loose intro: no warp markers before Bar 1 (it plays at the groove's tempo)")
         # Clip start on 1.1.1 (Andy 22:27 + warp-start-point rule): a drag from the browser starts on the 1; the
@@ -720,6 +724,7 @@ DRIFT_TOL = 0.03  # app hook (Grid setting driftMs): a bar's 1 gets a drift mark
 MARKER_EVERY = 0  # app hook (Grid setting): 0 = drift markers only (8-bar max); N = a marker on the 1 every N beats
 LIVE_BAR = 0  # app hook (Andy 15:17 Dec 15, feel Live tempo): beats per bar; a warp marker on EVERY bar's 1 that follows the drummer
 LIVE_AUTO = False  # app hook: Live tempo came from a loose count, not Andy's pick, so test a straight grid first
+INTRO_MUSIC = None  # app hook (Andy 06:30 Dec 18): fn(song, Bar 1 s) -> True/False/None, does the intro have music
 LIVE_DRM = None  # app hook: the drum stem's path, so Live tempo markers land on the drum attack
 STRAIGHT_FIT = 0.0  # app hook (learned, Andy 23:55 Dec 15): share of drum hits on a straight 16th grid above which the grid is straight from The One; 0 = off
 CLIP_FOR = None  # app hook: fn(stem type, song stem) -> clip settings for the .asd (loop brace, launch)
