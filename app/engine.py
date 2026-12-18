@@ -2112,6 +2112,14 @@ def save_song(rel: str, edit: dict, bulk: bool = False):
     return out
 
 
+def bar1_move_only(edit: dict, refit=None) -> bool:
+    """True when the save is only a new Bar 1. The page always adds regrid=True to a dragged 1 (edit.js autoGrid), so
+    regrid alone doesn't mean a rebuild; a tempo change (half/double), the Fix button, an anchor, his own markers or
+    "Regrid from this 1" (right-click the ruler's 1, rebuild=True) do."""
+    return ("drop" in edit and edit.get("drop") is not None and not refit
+            and not any(edit.get(k) for k in ("markers", "half", "double", "anchor", "fit_intro", "rebuild")))
+
+
 def move_bar1_markers(mk, drop: float):
     """Andy 21:16 Dec 18 (Message to Michael): moving the 1 must not redraw warp markers that already sit on the music.
     Only the Bar 1 marker moves to the new time, and every beat is renumbered when the 1 lands on another beat; the markers
@@ -2196,8 +2204,7 @@ def _save_song(rel: str, edit: dict):
         if refit:
             edit = {k: v for k, v in edit.items() if k != "markers"}
             edit["regrid"] = True
-    if ("drop" in edit and not refit and asd.exists() and mark.get("drop") is not None
-            and not any(edit.get(k) for k in ("markers", "regrid", "half", "double"))):
+    if bar1_move_only(edit, refit) and asd.exists() and mark.get("drop") is not None:
         try:  # Andy 21:16 Dec 18: moving the 1 moves only the Bar 1 marker; the warp markers already on the music stay
             mk1 = move_bar1_markers((read_asd(song) or {}).get("markers"), float(mark["drop"]))
             if mk1:
@@ -2209,6 +2216,13 @@ def _save_song(rel: str, edit: dict):
                 except Exception as e:  # noqa: BLE001
                     _log(f"{song.name}: Bar 1 not snapped to a hit ({e})")
                 edit = dict(edit, markers=mk1)
+                sc = mark.get("section")
+                if isinstance(sc, list) and len(sc) == 2 and "section" not in edit:  # the Section is counted from Bar 1: renumber with the markers
+                    import numpy as np
+                    old_mk = (read_asd(song) or {}).get("markers") or []
+                    n = round(float(np.interp(float(mark["drop"]), [float(t) for _, t in sorted(old_mk, key=lambda m: m[1])], [float(b) for b, _ in sorted(old_mk, key=lambda m: m[1])])))
+                    if n:
+                        save_mark(song, section=[float(sc[0]) - n, sc[1]])
                 _log(f"{song.name}: Bar 1 moved to {float(mark['drop']):.3f}s; its warp markers kept")
         except Exception as e:  # noqa: BLE001
             _log(f"{song.name}: Bar 1 marker move skipped ({e})")

@@ -248,6 +248,8 @@ function buildTrack() {
     S.sel = 'part'; S.selPart = +el.dataset.pi; S.cursor = p.b;  /* Andy 08:17 Dec 15: while playing, a click only selects the part; playback carries on */ draw(); updateHdr(); });
   $('#partsband').addEventListener('pointerdown', (e) => (stemBarKind() ? sbDown(e) : onPartsDown(e))); $('#partsband').addEventListener('pointermove', (e) => (stemBarKind() ? sbHover(e) : onPartsHover(e))); $('#partsband').addEventListener('pointerleave', () => document.querySelectorAll('#partsband .pt>b.edgeL,#partsband .pt>b.edgeR').forEach((b) => { b.classList.remove('edgeL', 'edgeR'); b.style.cursor = ''; }));
   $('#ruler').addEventListener('contextmenu', (e) => { e.preventDefault(); if (!S.info) return;  // Andy 00:21 Dec 16: the grid lives here (was the Grid chip)
+    if (S.warp && onBar1(e)) {  // Andy 21:30 Dec 18: right-click the 1 = redraw the grid from it (a plain drag only moves the 1)
+      return showCtx([['Regrid from this 1', () => { if (isLocked()) return toast(VER_MSG, 3000, VER_TIP); S.edit.drop = dropTime(); S.edit.regrid = true; S.edit.rebuild = true; S.dirty = true; autoGrid(); }]], e); }
     showCtx([[`<span style="opacity:.6">Grid now: ${esc(gridLabel())} (follows zoom)</span>`, () => {}], null,
       [`${S.triplet ? ic('check', 12) + ' ' : ''}Triplet grid &nbsp;<span style="opacity:.6">⌘3</span>`, () => { S.triplet = !S.triplet; draw(); }],
       [`${S.snap !== false ? ic('check', 12) + ' ' : ''}Snap to grid &nbsp;<span style="opacity:.6">⌘4</span>`, () => { S.snap = S.snap === false; draw(); }]], e); });
@@ -563,6 +565,7 @@ function onWavePointer(e) {
 /* Andy 03:16-03:22 Dec 17: the Groove is now "Bar 1", and its only handle is the outlined 1 on the bar numbers (no flag,
    no warp tab under it). Dragging the 1 is what dragging the flag was: it snaps to a hit, the grid rebuilds as it moves,
    Shift slides the audio under it instead. A click without a drag puts the play-from line on bar 1. */
+function onBar1(e) { const h = $('#ruler [data-b1]'); if (!h) return false; const r = h.getBoundingClientRect(); return e.clientX >= r.left - 4 && e.clientX <= r.right + 4 && e.clientY >= r.top - 2 && e.clientY <= r.bottom + 2; }  // the 1's outlined handle (the ruler redraws under the pointer, so e.target is not reliable)
 function dragBar1(e) {
   const el = $('#ruler'), r = $('#cv').getBoundingClientRect(), w = r.width, k = S.warp.findIndex((m) => m[0] === 0); if (k < 0) return;
   if (isLocked()) return toast(VER_MSG, 3000, VER_TIP);
@@ -1112,7 +1115,7 @@ function draw() {
     if (Math.abs(b) < 1e-6 && S.warp && S.drag111) continue;  // held: the 1 is drawn at the held spot below
     if (Math.abs(b) < 1e-6 && S.warp) { const fl = S.flash1 && S.flash1.rel === S.song && Date.now() < S.flash1.until;  // Andy Dec 18: after dropping the 1, flash it and leave a dashed "1 was here" at the old spot
       if (fl && S.flash1.oldT != null) { const gx = beatToX(beatAt(S.flash1.oldT), W); if (gx > -10 && gx < W - 60) html += `<span class="bar1 ghost" style="left:${gx}px" title="Bar 1 was here"><b>1</b></span>`; }
-      html += `<span class="bar1${fl ? ' flash' : ''}" data-b1="1" style="left:${beatToX(b, W)}px" title="Bar 1. Drag to where the song's 1 is (snaps to a hit, ⌥ = free, Shift slides the audio). Click = play from here."><i></i><b>${rulerLabel(b, lstep)}</b></span>`; continue; }  // Andy 03:16-03:22 Dec 17: the outlined 1 is Bar 1's handle
+      html += `<span class="bar1${fl ? ' flash' : ''}" data-b1="1" style="left:${beatToX(b, W)}px" title="Bar 1. Drag to where the song's 1 is (snaps to a hit, ⌥ = free, Shift slides the audio). Click = play from here. Right-click = regrid from this 1."><i></i><b>${rulerLabel(b, lstep)}</b></span>`; continue; }  // Andy 03:16-03:22 Dec 17: the outlined 1 is Bar 1's handle
     html += `<span style="position:absolute;top:1px;left:${beatToX(b, W)}px;padding-left:3px;font-size:11px;line-height:13px;color:#fff;white-space:nowrap"><i style="position:absolute;left:0;top:1px;bottom:-3px;border-left:1px solid #d6d6d6"></i>${rulerLabel(b, lstep)}</span>`; }
   if (S.drag111 && S.warp) html += `<span class="bar1" data-b1="1" style="left:${beatToX(beatAt(S.drag111.t), W)}px"><i></i><b>1</b></span>`;  // Andy 17:06 Dec 18: the held 1
   if (S.q && S.q.topic === 'drop') for (const [, t] of qFlags()) { const bx = beatToX(beatAt(t), W); if (bx < -10 || bx > W - 30) continue; html += `<span class="bar1 guess" style="left:${Math.round(bx)}px" title="Scan's Bar 1 guess"><b>1</b></span>`; }  // Andy 16:52 Dec 18: the guess looks like Bar 1, outline only
