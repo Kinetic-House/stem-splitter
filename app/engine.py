@@ -4458,6 +4458,9 @@ def _grid_back(bt, t_from):
     return np.concatenate([pre[pre >= 0], bt])
 
 
+GRID_DROP_TOL = 0.03  # seconds: Beat This's 20 ms frames; a Bar 1 further off a beat than this moves the grid onto it
+
+
 def grid_for_drop(song: Path, drop: float, fresh=None) -> str | None:
     """Andy 17:00 Dec 18 (Brain Damage): he dragged Bar 1 half a beat earlier and nothing changed. The warp is built on
     the song's cached grid, and app_steps.warp_full snaps his Bar 1 to its nearest beat. That grid had been re-tracked
@@ -4470,11 +4473,12 @@ def grid_for_drop(song: Path, drop: float, fresh=None) -> str | None:
     if len(b) < 4:
         return None
     P = float(np.median(np.diff(b[:17])))
-    if float(np.min(abs(_grid_back(b, drop - P) - drop))) <= P / 4:
+    tol = min(GRID_DROP_TOL, P / 4)  # Andy 20:56 Dec 18 (Girl Gone Bad): a 1 dragged 0.16 s off a beat (under a quarter beat) snapped back
+    if float(np.min(abs(_grid_back(b, drop - P) - drop))) <= tol:
         return None
     rb, rd, rn = fresh if fresh is not None else _fp().song_beats(song)
     rb, rd = np.asarray(rb, float), np.asarray(rd, float)
-    if len(rb) >= 4 and float(np.min(abs(_grid_back(rb, drop - P) - drop))) <= P / 4:
+    if len(rb) >= 4 and float(np.min(abs(_grid_back(rb, drop - P) - drop))) <= tol:
         store_beats(song, _grid_back(rb, drop - P), _grid_back(rd, drop - 4 * P), rn)
         _log(f"{song.name}: Bar 1 at {drop:.2f}s sat between the grid's beats: Beat This's grid again")
         return "beat this"
