@@ -44,8 +44,7 @@ function learnHist() { const T = S.tuning, B = T && T.board, L = T && T.learner,
     + `<button class="tlink" data-fix="update" ${tc.run || !tc.old ? 'disabled' : ''} title="Songs scanned by an older Scan get today's Bar 1, parts and warp (old warps are kept; set songs never change)">Update ${pl(tc.old)} to today's Bar 1</button>`
     + `<button class="tlink" data-fix="keys" ${tc.run || !tc.fin ? 'disabled' : ''} title="Read the keys again (names change only at Export)">Check keys (${pl(tc.fin)})</button>`
     + `<button class="tlink" data-fix="piles" ${tc.run || !tc.unsorted ? 'disabled' : ''} title="Songs finished before the piles go into Easy / Check / Hard">Sort ${pl(tc.unsorted)} into piles</button></div>`;
-  const run = L && L.run && L.run.running;
-  return h + '</div>' + pfoot(`<button class="tb go" id="lnnow" ${run ? 'disabled' : ''} title="Learn from all your answers now (checks every change on the scoreboard; only the ones that help go in)">${run ? 'Learning…' : 'Learn now'}</button>`); }
+  return h + '</div>'; }  // no Learn now button (Andy 03:01 Dec 18): Scan learns by itself every few set songs
 document.addEventListener('click', (e) => { const t = e.target.closest('[data-taughtall]'); if (t) { S.taughtAll = true; procRender(true); } });
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-fix]'); if (!b || b.disabled) return; const k = b.dataset.fix; if (k === 'update') replaceSaved(); else if (k === 'keys') checkKeys(); else if (k === 'piles') sortPiles(); });
 
