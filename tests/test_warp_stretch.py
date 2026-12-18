@@ -95,9 +95,26 @@ for (const beats of [false, true]) {
 console.log(JSON.stringify(res));
 """
 
+# Andy 22:02 Dec 18 "the drums stutter when it crosses a warp marker": a slowed drum piece used to repeat its second half (a jump
+# back of 100 ms or more). The tail loop is now only the last 25-90 ms, at the spot where it matches the end of the piece.
+TAIL = r"""
+const W = require(process.argv[1]);
+const sr = 48000, n = sr, c = new Float32Array(n);
+for (let i = 0; i < n; i++) c[i] = Math.sin(2 * Math.PI * 200 * i / sr) * Math.exp(-i / 20000);  // a ringing tail
+const a = 0, b = Math.round(0.6 * sr), XF = Math.round(sr * 0.004), L0 = W.wpTailLoop(c, a, b, XF, sr);
+console.log(JSON.stringify({ back: (b - L0) / sr * 1000, half: (b - a) / 2 / sr * 1000 }));
+"""
+
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")
 def test_near_part_lands_on_grid():
     r = json.loads(subprocess.run(["node", "-e", NEAR, str(WARP_JS)], capture_output=True, text=True, check=True).stdout)
     for x in r.values():
         assert x["off"] < 8 and x["from"] < 0.1 and x["to"] > -0.01, r
+
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs node")
+def test_tail_loop_jumps_back_a_little_not_half_the_piece():
+    r = json.loads(subprocess.run(["node", "-e", TAIL, str(WARP_JS)], capture_output=True, text=True, check=True).stdout)
+    assert 25 <= r["back"] <= 90, r  # was half the piece (300 ms here)
