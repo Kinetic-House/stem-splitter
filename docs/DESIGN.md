@@ -394,3 +394,23 @@ Andy (thread "Unify block borders on every parts bar"): Full, Drums, Tonal and V
 - **One line all the way round:** set blocks are filled with their colour, Scan's guesses are empty with grey words (`--guess-text`); both have the same thin dark line (`--block-line`, #111) on all four sides. Two touching blocks share one line.
 - **Picked = white:** the picked block's line turns into a 2px white line (`--block-pick`, `--block-pick-w`) on every bar. Grabbing an edge shows the same white bar on that side on every bar.
 - **Guesses anywhere** (pending Andy's card): a single-point guess on the waveform (a question's Bar 1 / Next part, Intro or part starts in Check) is a dashed line with its name in the same empty thin-lined box; the Check list's "app 0:12" times use the same box.
+
+## 18. Layers: one ladder (2026-12-18)
+
+Andy picked one fixed stacking order for the whole app (pop-ups always on top of what they came from) and one look for every floating box. Every `z-index` above 5 uses a token from `:root`; the ladder block sits at the end of app.css. Inside one panel (sticky headers, the parts bar's picked block, joins) use plain 1 to 5 only.
+
+| Rung | Token | What sits there |
+|---|---|---|
+| Covers | `--z-cover` 9 | a grey cover over one panel while it saves or rebuilds the grid |
+| Slide-outs | `--z-slide` 10 | pads drawer, drum rows, stem column |
+| Floating in the song | `--z-float` 12 | the Check question bubble and its flash, the active panel's outline |
+| Song strip | `--z-bar` 15 | the strip above the waveform, so the volume, metronome and key pop-ups hang over the ruler |
+| Floating panels | `--z-panel` 20 | the Export tray |
+| Pop-ups and menus | `--z-pop` 30 | right-click menus, ⋯ menu, volume and metronome sliders, key and tempo lists, stem settings, history, Check batch box |
+| Pop-up from a pop-up | `--z-pop-2` 31 | type box (⌘R), name row, skip menu, chord box |
+| Notes and tips | `--z-note` 40 | song notes, hover tips |
+| Windows | `--z-window` 50 | Preferences, the leave-this-song question, count-in, pause, the old ask window |
+| Tip on a window | `--z-window-tip` 51 | Preferences' ⓘ tip |
+
+- **Floating look:** every floating box has a 1px dark edge (`--line-float`) and one soft shadow (`--shadow-pop`). The Check batch box keeps its orange edge.
+- **Grey-out:** windows grey the app with one dim, `--dim` (black at 55%).
