@@ -1153,3 +1153,31 @@ body.shell #songbar{z-index:var(--z-bar)}  /* above the ruler + slide-outs so th
 .scanm i{height:3px;border-radius:1px;background:var(--grey-700)}.scanm i.ok{background:var(--ring-done)}.scanm i.fix{background:var(--needs)}
 .scrow .scl{flex:1 1 auto}.scrow .scv{font-size:var(--fs-body);font-variant-numeric:tabular-nums;white-space:nowrap}
 .scrow .scv .ok{color:var(--ring-done)}.scrow .scv .fx{color:var(--needs)}.scrow .scv .td{color:var(--grey-500)}.scrow.cur .scv .td{color:var(--needs)}
+/* Tests redesign (Andy 02:29-03:05 Dec 18, DESIGN §20): concise and large. Name (opens the Scan page), big "2 of 36
+   songs done", one score as 4 bars, Check under it */
+#rptop .rpbody.tnew{display:flex;flex-direction:column;gap:var(--sp-2);padding:12px 16px 14px}
+.tname{align-self:flex-start;display:inline-flex;align-items:center;gap:var(--sp-1);background:none;border:0;padding:2px 0;color:var(--grey-150);font-size:var(--fs-label);letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
+.tname:hover{color:var(--grey-0)}
+.tbig{display:flex;align-items:baseline;gap:var(--sp-2);margin-top:2px}
+.tbig b{font-weight:400;font-size:56px;line-height:1;color:var(--grey-150);font-variant-numeric:tabular-nums}
+.tbig .of{font-size:20px;color:var(--grey-400)}.tbig .lb{margin-left:auto;font-size:14px;color:var(--grey-350)}
+.tnew .tbar{margin:2px 0 6px}
+.tlab{font-size:var(--fs-label);letter-spacing:.08em;text-transform:uppercase;color:var(--grey-400);margin-top:var(--sp-2)}
+.tsrow{display:grid;grid-template-columns:64px 1fr 48px;align-items:center;gap:var(--sp-3);font-size:15px;color:var(--grey-200);padding:3px 0}
+.tsrow .tsb{height:4px;border-radius:2px;background:var(--grey-700);overflow:hidden}.tsrow .tsb i{display:block;height:100%}
+.tsrow .tsb i.ok{background:var(--ring-done)}.tsrow .tsb i.no{background:var(--needs)}
+.tsrow b{font-weight:400;text-align:right;font-variant-numeric:tabular-nums}
+.tnew .ok,.scanpage .ok{color:var(--ring-done)}.tnew .no,.scanpage .no{color:var(--needs)}.tnew .mu,.scanpage .mu{color:var(--grey-500)}
+.tnew .tcheck{height:40px;font-size:15px;margin-top:var(--sp-3)}
+.tnew.tsmall .tline{font-size:var(--fs-body);color:var(--grey-300)}.tnew.tsmall .tcheck{height:32px;margin-top:var(--sp-1)}
+/* the Scan page (bottom right, where Scores opened) */
+.scanpage{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:28px;padding:12px 16px;color:var(--grey-200);font-size:var(--fs-body)}
+.sph{display:flex;align-items:baseline;gap:var(--sp-3);margin-bottom:var(--sp-2)}.sph b{font-weight:400;font-size:18px;color:var(--grey-150)}.sph .tlink{margin-left:auto}
+.spg{display:grid;grid-template-columns:90px 110px 110px 70px;gap:6px var(--sp-3);align-items:center}
+.spg .spc{font-size:var(--fs-label);letter-spacing:.08em;text-transform:uppercase;color:var(--grey-400);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spg .spn{font-size:14px}.spg .spv{display:flex;align-items:baseline;gap:6px;font-variant-numeric:tabular-nums}.spg .big{font-size:16px}
+.spg small{color:var(--grey-500);font-size:var(--fs-label)}
+.sph2{display:flex;justify-content:space-between;align-items:center;margin:var(--sp-2) 0}
+.sptest{display:grid;grid-template-columns:16px 1fr 70px 44px;gap:var(--sp-2);align-items:center;padding:5px 4px;border-radius:var(--radius);cursor:pointer}
+.sptest:hover{background:var(--grey-750)}.sptest.on .nm{color:var(--grey-0)}.sptest .mut{font-size:var(--fs-label)}.sptest>span:last-child{text-align:right}
+.spnext{margin:var(--sp-1) 0 var(--sp-2)}

@@ -43,7 +43,7 @@ function procRender(force) {
   if (S.lib && typeof stepKeyOf === 'function') { S.pcnt = { listen: 0, easy: 0, answer: 0, ready: 0, problems: 0 }; for (const d of S.lib) S.pcnt[stepKeyOf(d.rel)]++; }
   pCur();  // settles the step (S.lfilter) when none is picked yet
   // only what the bottom panel shows: the scoreboard (Learn › Scores) or Export's settings
-  const body = S.folder == null ? '' : S.lhist ? learnHist() : S.tab === 'export' ? procExport() : '';
+  const body = S.folder == null ? '' : S.lhist ? (typeof scanPageHtml === 'function' ? scanPageHtml() : learnHist()) : S.tab === 'export' ? procExport() : '';
   const h = `<div class="pdock"></div><div class="pbody">${body}</div>`;
   const key = h + '|' + JSON.stringify([S.psOpen || {}, S.lhist, S.boardOpen || {}, S.lessonOpen || {}]); if (!force && key === S.procKey) return procAttach(); S.procKey = key;
   const fo = document.activeElement && pr.contains(document.activeElement) && document.activeElement.dataset.xp;  // keep focus on an Export setting while it redraws

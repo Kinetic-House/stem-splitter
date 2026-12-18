@@ -432,3 +432,11 @@ Andy picked one fixed stacking order for the whole app (pop-ups always on top of
   orange = Scan missed, grey = not scored; empty for songs not set yet. Sorts most-right first.
 - While checking, the song's steps are one plain line each ("3 of 10 right", "done", "now", "to check", "no stem", same
   words as the Results view); the one-box-per-marker detail lives only in Results. The run's 4 score boxes hide while checking.
+
+### 20b. Tests redesign (Andy 02:29-03:05 Dec 18, "concise and large")
+- Panel: test name (small caps, ▾; click opens the Scan page) · big "2 of 36" (56px) + "songs done" · progress bar ·
+  "Scan right so far" with 4 bar rows (Bar 1 · Intro · Parts · Drums, 15px) · Check (40px) under them. No All songs row,
+  no earlier runs, no Scores button on the panel. While checking: steps on top, then name · "2 of 36 songs done" · bar · Check.
+- Scan page (bottom right, where Scores opened; Esc / Close): left, one row per score (Bar 1, Intro, Parts, Drums, Next
+  part, Tempo, Fills) with this test next to all songs and the trend line, then Lanes; right, Tests (click one to show it,
+  "+ Make the next test" once the open one is finished), What Scan learned (no Learn now), songs learned from, Fix songs.

@@ -29,7 +29,7 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   ok('A2 opens on Home', s.tab === 'home', s.tab);
   await shot('a-home');
   await p.click('#rphd [data-rp=tests]'); await wait(1200);
-  ok('T1 Tests: no corner bulb; the Check button sits in the test box (Andy 01:47 Dec 18)', await p.evaluate(() => document.getElementById('rpgo').hidden && !!document.querySelector('#rptop .trun.cur .tcheck[data-sh=learn]')));
+  ok('T1 Tests: no corner bulb; the Check button sits under the score bars (Andy 02:35 Dec 18)', await p.evaluate(() => document.getElementById('rpgo').hidden && !!document.querySelector('#rptop .rpbody .tcheck[data-sh=learn]')));
   await p.click('.tcheck'); await wait(3000); s = await st();
   ok('A3 the lightbulb starts Learn with a song open', s.tab === 'learn' && !!s.song, s);
   ok('A4 the question bubble shows', !!s.hint, s.hint);
@@ -268,16 +268,16 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
     // Andy 01:49 Dec 17: no "Make the next run" button; the lightbulb makes the run when none is open (A3 already did)
     ok('T6 no Make the next run button (the lightbulb does it)', !(await p.$('#rptop [data-ts=next]')));
     const T = await p.evaluate(() => { const r = testRun(); return r && { n: r.rels.length, done: r.done.length, rels: r.rels, top: listRels().slice(0, r.rels.length - r.done.length) }; });
-    ok('T2 the lightbulb made a run that lists songs with a score row', !!T && T.n > 0 && !!(await p.$('#rptop .tscore.big')), T);
+    ok('T2 Check made a run: big songs done number and 4 score bars', !!T && T.n > 0 && !!(await p.$('#rptop .tnew .tbig')) && (await p.$$('#rptop .tnew .tsrow')).length === 4, T);
     await shot('t-tests');
     if (T && T.n > T.done) {
       const lib = await p.evaluate(() => ({ rels: [...document.querySelectorAll('#tray .lrow[data-rel]')].map((r) => r.dataset.rel), heads: document.querySelectorAll('#tray .lrow.lgh').length }));
       ok('T3 on Tests the library lists the run\'s songs in run order, no To check / Ready to export headings', lib.heads === 0 && JSON.stringify(lib.rels) === JSON.stringify(T.rels), { lib, want: T.rels });
       // Andy 16:59 Dec 17: the song's steps moved to the Results view over the waveform; the panel keeps the test results at its bottom
-      const tp = await p.evaluate(() => { const b = document.querySelector('#rptop .rpbody.tbot'), r = document.querySelector('#resview'), sw = document.querySelector('#wvsw');
-        return { tsongs: document.querySelectorAll('#rptop .tsong').length, steps: document.querySelectorAll('#rptop .scsong').length, bottom: !!b && Math.abs(b.lastElementChild.getBoundingClientRect().bottom - b.getBoundingClientRect().bottom) < 12,
+      const tp = await p.evaluate(() => { const b = document.querySelector('#rptop .rpbody.tnew'), r = document.querySelector('#resview'), sw = document.querySelector('#wvsw');
+        return { tsongs: document.querySelectorAll('#rptop .tsong').length, steps: document.querySelectorAll('#rptop .scsong').length, bottom: !!b && !!b.querySelector('.tbig'),
           sw: !!sw && getComputedStyle(sw).display !== 'none', res: !!r && !r.hidden && r.querySelectorAll('.wvr').length >= 2 }; });
-      ok('T8 Tests: no songs or steps in the panel, test results at its bottom, the song\'s scan results over the waveform with the switch', tp.tsongs === 0 && tp.steps === 0 && tp.bottom && tp.sw && tp.res, tp);
+      ok('T8 Tests: no songs or steps in the panel, test results in it, the song\'s scan results over the waveform with the switch', tp.tsongs === 0 && tp.steps === 0 && tp.bottom && tp.sw && tp.res, tp);
       await p.click('#wvsw [data-wv=wave]'); await wait(300);
       const wv = await p.evaluate(() => ({ res: !!document.querySelector('#resview:not([hidden])'), mem: localStorage.getItem('stemapp.wview') }));
       ok('T9 the switch flips back to the waveform and remembers it', !wv.res && wv.mem === 'wave', wv);
