@@ -1360,7 +1360,7 @@ def _save_fill_guesses(song: Path, found):
         return
     mine = [f for f in (m.get("fills") or []) if f.get("by") == "andy"]
     import fills as FL
-    save_mark(song, fills=FL.merge([dict(f, by="app") for f in found], mine))
+    save_mark(song, fills=FL.merge([dict(f, by="app", src="fills") for f in found], mine))
 
 
 def drop_pile(song: Path, beats, t: float, how: str, flags: list, section) -> dict:
@@ -1502,6 +1502,8 @@ def song_info(rel: str, compute_beats: bool = True):
            "lesson": str(song) in (settings().get("teach") or [])}
     import fills as FL
     out["fill_names"] = dict(FL.FILL_NAMES)  # ADR 0076: the page names regions the same way as the files
+    import sources as SRC
+    out["sources"] = {"words": SRC.WORDS, "default": SRC.DEFAULT}  # what found each guess, shown on hover (Andy 05:24 Dec 18)
     full = read_asd(song)
     out["warp"] = full
     nb = re.match(r"^[A-G][#b]?m? - (\d+(?:\.\d+)?) - ", song.stem) or re.match(r"^(\d+(?:\.\d+)?)_", song.stem)
@@ -2506,7 +2508,7 @@ def find_after_confirm(song: Path) -> None:
     except Exception as e:  # noqa: BLE001
         _log(f"{song.name}: fill finder skipped ({e})")
     mine = [f for f in (m.get("fills") or []) if f.get("by") == "andy"]
-    keep = FL.merge([dict(f, by="app") for f in found], mine)
+    keep = FL.merge([dict(f, by="app", src="fills") for f in found], mine)
     save_mark(song, fills=keep + [f for f in mine if f.get("removed")], fill_checked=True)
     try:
         n = FL.add_pins(song, FL.pins(song, keep))
@@ -2574,6 +2576,9 @@ def song_parts(rel: str, again: bool = False) -> dict:
         nxt = next((p for p in out if p["b"] > 0), None)
         if nxt and abs(nxt["b"] - float(sec[0])) <= N:
             nxt["b"] = float(sec[0])
+    import sources as SRC
+    for p in out:  # what found it, for the hover (Andy 05:24 Dec 18)
+        p["src"] = SRC.part_src(p["b"])
     g = dict(m.get("app_guess") or {})
     g["parts"] = out
     with LOCK:  # the app's own guess, even when opening the song in the page asked for it (history said "andy")
