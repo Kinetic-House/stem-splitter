@@ -132,6 +132,11 @@ def run(write: bool):
             edit["parts_follow"] = True  # Scan's parts that only moved stay Scan's
         E.save_song(rel, edit)
         done.append(rel)
+    if write:  # Set sends each rack on a background thread: let it finish before the script ends
+        import rack
+        th = rack._SEND.get("thread")
+        if th is not None:
+            th.join()
     if write and kept:
         f = undo_dir() / f"{time.strftime('%Y%m%d-%H%M%S')}.json"
         f.write_text(json.dumps(kept, indent=1))
@@ -150,6 +155,10 @@ def undo(f: str):
         edit.update(drop=o["drop"], markers=o["markers"])
         E.save_song(x["rel"], edit)
         print(f"{song.stem}: Bar 1 back at {float(o['drop']):.2f}s")
+    import rack
+    th = rack._SEND.get("thread")
+    if th is not None:
+        th.join()
 
 
 if __name__ == "__main__":
