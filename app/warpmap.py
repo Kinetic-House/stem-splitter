@@ -98,9 +98,11 @@ def main_tempo(markers) -> float | None:
 
 def song_tempo(markers) -> float | None:
     """The tempo a warped song is named, tagged and played at: the most-used one for a song with tempo changes,
-    else first to last marker (as before)."""
+    else first to last marker, rounded to a whole number (Andy 06:48 Dec 18: "the app stretches the song to the
+    nearest whole number")."""
     mk = sorted((float(b), float(t)) for b, t in markers)
     if len(mk) < 2:
         return None
     m = main_tempo(mk)
-    return m if m is not None else 60 * (mk[-1][0] - mk[0][0]) / max(1e-6, mk[-1][1] - mk[0][1])
+    t = m if m is not None else 60 * (mk[-1][0] - mk[0][0]) / max(1e-6, mk[-1][1] - mk[0][1])
+    return float(round(t)) or t

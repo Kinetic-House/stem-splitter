@@ -934,12 +934,12 @@ function updateHdr() {
   const sel = S.sel.startsWith('w') && S.warp[+S.sel.slice(1)] ? (S.drag111 || S.warp[+S.sel.slice(1)][0] === 0 ? 'Bar 1' : 'Warp marker ' + fmtBeat(S.warp[+S.sel.slice(1)][0])) : '';  // a selected marker is already labelled on the waveform
   const has = S.selRange && S.sel === 'cursor';
   sb.textContent = has ? '' : sel;
-  $('#tempotxt').textContent = tempoNow().toFixed(2) + ' BPM' + (S.edit.half ? ' → ½ on save' : S.edit.half === false ? ' → ×1 on save' : '');
+  $('#tempotxt').textContent = wpBpmTxt(tempoNow()) + ' BPM' + (S.edit.half ? ' → ½ on save' : S.edit.half === false ? ' → ×1 on save' : '');
   { const t = $('#tfbtn'), f = $('#feelbox'), o = tfCur(), b0 = tfBase();  // Andy 05:11 Dec 17: tempo and feel are two Live-style boxes
-    if (t) { t.textContent = tfBpm(o).toFixed(2); t.classList.toggle('on', !!S.tf && o.mult !== b0.mult);
+    if (t) { t.textContent = wpBpmTxt(tfBpm(o)); t.classList.toggle('on', !!S.tf && o.mult !== b0.mult);
       if (!t.dataset.tip) t.dataset.tip = t.title;  // Andy 05:56 Dec 18: a song that changes tempo lists its tempos on hover
       const p = mapPts(), main = p.length > 2 ? wpMainTempo(p) : null;
-      t.title = main ? `This song changes tempo. It plays at ${main.toFixed(2)}, the tempo most of it is played at:\n`
+      t.title = main ? `This song changes tempo. It plays at ${Math.round(main)}, the tempo most of it is played at:\n`
         + wpSections(p).filter((x) => x.beats >= 16).map((x) => `Bars ${barNo(x.b0)} to ${barNo(x.b1 - 1e-6)}: ${x.bpm.toFixed(1)}`).join('\n') + '\n\n' + t.dataset.tip : t.dataset.tip; }
     if (f) { f.textContent = (FEELS[o.feel] || o.feel) + (o.live ? ' · Live' : ''); f.classList.toggle('on', !!S.tf && (o.feel !== b0.feel || !!o.live !== b0.live)); } }
   // one readout (Andy 2026-12-11): the selection's length in beats when there is one, else how much is in view

@@ -64,7 +64,12 @@ def test_steady_song_keeps_first_to_last_tempo():
     mk = _markers(_song((100, 200), noise=0.004))
     assert main_tempo(mk) is None
     avg = 60 * (mk[-1][0] - mk[0][0]) / (mk[-1][1] - mk[0][1])
-    assert song_tempo(mk) == pytest.approx(avg)
+    assert song_tempo(mk) == round(avg)  # Andy 06:48 Dec 18: a whole-number tempo
+
+
+def test_song_tempo_is_a_whole_number():
+    mk = [[0.0, 0.0], [32.0, 32 * 60 / 117.86]]
+    assert song_tempo(mk) == 118.0
 
 
 def test_short_wobble_is_not_a_tempo_change():

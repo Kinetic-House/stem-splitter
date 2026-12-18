@@ -23,10 +23,11 @@ const tl = W.wpTimeline(m, n / sr), out = W.wpStretch([L, R], sr, tl)[0];
 const off = m.slice(1, -1).map(([b]) => { const j = Math.round(tl.uOfBeat(b) * sr); let best = 0, at = 0;
   for (let d = -1200; d < 1200; d++) { const v = Math.abs(out[j + d] - out[j + d - 1]); if (v > best) { best = v; at = d; } } return Math.abs(at) / sr * 1000; });
 let peak = 0; for (const v of out) peak = Math.max(peak, Math.abs(v));
-// a straight map (no stretch anywhere) copies the audio exactly
-const st = W.wpTimeline([[0, 0.5], [40, 0.5 + 40 * 0.46]], n / sr), same = W.wpStretch([L, R], sr, st)[0];
+// a straight map at a whole-number tempo (120) needs no stretch, so it copies the audio exactly
+const st = W.wpTimeline([[0, 0.5], [40, 0.5 + 40 * 0.5]], n / sr), same = W.wpStretch([L, R], sr, st)[0];
 let diff = 0; for (let i = 480; i < Math.min(same.length, n); i++) diff = Math.max(diff, Math.abs(same[i] - L[i]));
-console.log(JSON.stringify({ off, peak, len: out.length / sr, want: tl.len, diff }));
+const odd = W.wpTimeline([[0, 0.5], [40, 0.5 + 40 * 0.46]], n / sr).bpm;  // 130.43 played -> stretched to 130
+console.log(JSON.stringify({ off, peak, len: out.length / sr, want: tl.len, diff, odd }));
 """
 
 
@@ -36,6 +37,7 @@ def test_stretch_stays_on_grid_and_clean():
     assert max(r["off"]) < 8, r["off"]  # every hit within 8 ms of its grid spot
     assert r["peak"] < 1.0  # the overlap never pushes the level up
     assert abs(r["len"] - r["want"]) < 0.01
+    assert r["odd"] == 130  # Andy 06:48 Dec 18: songs are stretched to a whole-number tempo
     assert r["diff"] < 1e-5  # no stretch needed = the original, sample for sample (past the first 10 ms fade-in)
 
 

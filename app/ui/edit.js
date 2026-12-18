@@ -162,7 +162,7 @@ function tfList2(b, items) { let m = $('#lvlist'); if (m && m.dataset.for === b.
 addEventListener('pointerdown', (e) => { const m = $('#lvlist'); if (m && !e.target.closest('#lvlist') && !e.target.closest('#' + m.dataset.for)) m.remove(); });
 addEventListener('keydown', (e) => { const m = $('#lvlist'); if (e.key === 'Escape' && m) { m.remove(); e.stopImmediatePropagation(); } }, true);
 function tfMenuTempo(b) { const cur = tfCur(), base = tfBase();
-  tfList2(b, [0.5, 1, 2].map((x) => x * base.mult).map((mu) => ({ t: tfBpm({ mult: mu }).toFixed(2), on: mu === cur.mult, go: () => tfPick({ ...cur, mult: mu }) }))); }
+  tfList2(b, [0.5, 1, 2].map((x) => x * base.mult).map((mu) => ({ t: wpBpmTxt(tfBpm({ mult: mu })), on: mu === cur.mult, go: () => tfPick({ ...cur, mult: mu }) }))); }
 function tfMenuFeel(b) { const cur = tfCur(), tm = timeNow();
   tfList2(b, TF_FEELS.map((f) => ({ t: FEELS[f] || f, on: f === cur.feel, go: () => tfPick({ ...cur, feel: f }) }))
     .concat([{ t: (cur.live ? '✓ ' : '') + 'Live tempo', on: false, go: () => tfPick({ ...cur, live: !cur.live }) }])
