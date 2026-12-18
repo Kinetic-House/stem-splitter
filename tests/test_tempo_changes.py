@@ -76,3 +76,17 @@ def test_short_wobble_is_not_a_tempo_change():
 def test_live_drummer_drift_is_not_a_tempo_change():
     beats = np.cumsum(60 / np.linspace(100, 105, 300))
     assert main_tempo(_markers(beats)) is None
+
+
+def test_loose_intro_plays_at_the_groove_tempo():
+    """Andy 06:06 Dec 18: a free-time intro gets no warp markers before Bar 1; a steady intro keeps them."""
+    import app_steps as A
+    rng = np.random.default_rng(1)
+    free = np.cumsum(rng.uniform(0.45, 0.85, 16))  # rubato: beats all over the place
+    groove = free[-1] + 0.6 + np.arange(128) * 0.6
+    beats = np.r_[free, groove]
+    assert A.loose_intro(beats, groove[0])
+    steady = _song((100, 16), (100, 128), noise=0.004)
+    assert not A.loose_intro(steady, steady[16])
+    other = _song((80, 16), (100, 128), noise=0.004)  # a steady intro at another tempo keeps following its beats
+    assert not A.loose_intro(other, other[16])

@@ -489,6 +489,27 @@ def straight_markers(t_drop, bpm, n_before, n_after, fixed_one=False, ph=0.0):
     return mk
 
 
+def loose_intro(beats, t_drop, min_beats=4, match=0.7, wobble=0.05) -> bool:
+    """Andy 06:06 Dec 18: "if its a looser intro it warps to the bpm of the next section". An intro (the beats walked
+    back from Bar 1, at least a bar of them) is loose when Beat This finds no steady beat in it: under 70% of the
+    walked beats have a Beat This beat within 10% of a beat, or its gaps wander more than 5% (typical deviation).
+    A steady intro, even at another tempo, keeps following its beats."""
+    b = np.asarray(beats, float)
+    rb, kd = fp_mod().regular_beats(b, t_drop)
+    if kd < min_beats:
+        return False
+    intro = rb[:kd + 1]
+    spb = float(np.median(np.diff(rb[kd:kd + 17]))) if len(rb) > kd + 4 else float(np.median(np.diff(rb)))
+    hit = [float(np.min(np.abs(b - t))) <= 0.1 * spb for t in intro[:-1]]
+    if np.mean(hit) < match:
+        return True
+    bt = b[(b >= intro[0] - 0.1 * spb) & (b <= intro[-1] + 0.01)]
+    g = np.diff(bt)
+    if len(g) < 3:
+        return True
+    return float(np.median(np.abs(g / np.median(g) - 1))) > wobble
+
+
 def changes_tempo(beats, t_drop) -> bool:
     """True when the walked beats show a real tempo section (4+ bars, 6%+ off the main tempo; warpmap.main_tempo)."""
     sys.path.insert(0, str(Path(__file__).parents[1] / "app"))
@@ -678,6 +699,9 @@ def warp_full(folder, drops_json=None, only=None, half=None, kick_bars=None, why
             checks.append(f"kick marker every 4 beats ({len(mk)} markers)")
         if not kick_mode:  # tracker grid, Live tempo or a straight grid fitted to the drums (grid_markers)
             mk = grid_markers(y, sr, beats, downs, t_drop, key is not None, half is True, checks)
+            if loose_intro(beats, t_drop):  # Andy 06:06 Dec 18: a loose intro plays at the next section's tempo
+                mk = [m for m in mk if m[0] >= 0]
+                checks.append("loose intro: no warp markers before Bar 1 (it plays at the groove's tempo)")
         # Clip start on 1.1.1 (Andy 22:27 + warp-start-point rule): a drag from the browser starts on the 1; the
         # audio before it stays in the file and the warp markers before it are kept.
         fp.write_one(p, mk, "ComplexPro", 0.0, mk[-1][0], clip=CLIP_FOR("ful", p.stem) if CLIP_FOR else None)
