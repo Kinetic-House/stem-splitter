@@ -1,0 +1,78 @@
+"""Songs with tempo changes (Andy 05:56 Dec 18): the grid follows each section's beats, and the song is named,
+tagged and played at the tempo most of it is played at."""
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "app"))
+
+import format_proof as fp  # noqa: E402
+from warpmap import main_tempo, song_tempo, tempo_sections  # noqa: E402
+
+
+def _song(*parts, noise=0.006, seed=0):
+    """Beat This-like beats for sections [(bpm, beats), ...] with a little jitter."""
+    t, out = 0.0, []
+    for bpm, n in parts:
+        for _ in range(n):
+            out.append(t)
+            t += 60 / bpm
+    return np.asarray(out) + np.random.default_rng(seed).normal(0, noise, len(out))
+
+
+@pytest.mark.parametrize("a,b", [(96, 120), (120, 96), (90, 140), (100, 108), (100, 90)])
+@pytest.mark.parametrize("drop", [8, 100])
+def test_walk_follows_a_tempo_change(a, b, drop):
+    beats = _song((a, 64), (b, 96))
+    rb, _ = fp.regular_beats(beats, beats[drop])
+    miss = [min(abs(beats - x)) for x in rb]
+    assert max(miss) < 0.03  # every walked beat is a real beat, on both sides of the change
+    assert len(rb) >= len(beats) - 1
+
+
+def test_walk_still_fixes_a_half_speed_intro():
+    """An intro Beat This tracked at half speed (Get Down) is a tracker slip, not a tempo change."""
+    beats = np.r_[np.arange(16) * 1.0, 16 + np.arange(96) * 0.5]
+    rb, kd = fp.regular_beats(beats, beats[20])
+    assert np.allclose(np.diff(rb), 0.5, atol=0.02)
+
+
+def test_walk_ignores_a_triplet_slip():
+    """Beat This hopping onto a shuffle's triplet pulse (3:2) for a while is not a tempo change (Sam Cooke, Summertime)."""
+    beats = _song((80, 32), (120, 24), (80, 64), noise=0.004)
+    rb, _ = fp.regular_beats(beats, beats[4])
+    assert np.allclose(np.diff(rb), 0.75, atol=0.05)
+
+
+def _markers(beats, every=8):
+    return [[float(i), float(t)] for i, t in enumerate(beats) if i % every == 0]
+
+
+def test_most_used_tempo_wins():
+    mk = _markers(_song((96, 128), (120, 64), (96, 64), noise=0))
+    assert main_tempo(mk) == pytest.approx(96, abs=0.05)
+    assert song_tempo(mk) == pytest.approx(96, abs=0.05)
+    secs = [s for s in tempo_sections(mk) if s["beats"] >= 16]
+    assert [round(s["bpm"]) for s in secs] == [96, 120, 96]
+
+
+def test_steady_song_keeps_first_to_last_tempo():
+    mk = _markers(_song((100, 200), noise=0.004))
+    assert main_tempo(mk) is None
+    avg = 60 * (mk[-1][0] - mk[0][0]) / (mk[-1][1] - mk[0][1])
+    assert song_tempo(mk) == pytest.approx(avg)
+
+
+def test_short_wobble_is_not_a_tempo_change():
+    """A free 2-bar lead-in or one bad stretch doesn't make a song 'change tempo'."""
+    mk = _markers(_song((70, 8), (100, 200), noise=0))
+    assert main_tempo(mk) is None
+
+
+def test_live_drummer_drift_is_not_a_tempo_change():
+    beats = np.cumsum(60 / np.linspace(100, 105, 300))
+    assert main_tempo(_markers(beats)) is None

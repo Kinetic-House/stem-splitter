@@ -306,11 +306,9 @@ def build(rel: str, rack: dict | None = None, missing: str = "Empty") -> tuple[b
 
 # ---------- names, tags, export ----------
 def _tempo(rel: str):
+    from warpmap import song_tempo  # the most-used tempo when the song changes tempo (Andy 05:56 Dec 18)
     g = E.read_asd(E.rel_to_path(rel)) or {}
-    mk = g.get("markers") or []
-    if len(mk) >= 2:
-        return 60 * (mk[-1][0] - mk[0][0]) / max(1e-6, mk[-1][1] - mk[0][1])
-    return None
+    return song_tempo(g.get("markers") or [])
 
 
 def rack_name(rel: str) -> str:

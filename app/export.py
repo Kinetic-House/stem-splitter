@@ -40,11 +40,9 @@ def _parse_full(stem: str):
 
 
 def _bpm(song: Path):
-    g = E.read_asd(song)
-    if g and "markers" in g and len(g["markers"]) >= 2:
-        mk = g["markers"]
-        return 60 * (mk[-1][0] - mk[0][0]) / max(1e-6, mk[-1][1] - mk[0][1])
-    return None
+    from warpmap import song_tempo  # the most-used tempo when the song changes tempo (Andy 05:56 Dec 18)
+    g = E.read_asd(song) or {}
+    return song_tempo(g.get("markers") or [])
 
 
 def format_name(key, bpm, artist, title, tag, s=None, offset="", clash=""):

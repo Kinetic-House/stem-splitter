@@ -169,7 +169,7 @@ function interp(x, pts, xi, yi) {
 const secAt = (beat, pts = mapPts()) => interp(beat, pts, 0, 1);
 const beatAt = (sec, pts = mapPts()) => interp(sec, pts, 1, 0);
 function tempoNow() { let p = mapPts(); const g = p.findIndex((q) => q[0] >= 0); if (g > 0 && g < p.length - 1) p = p.slice(g);  // Andy 07:34 Dec 16: markers before the Groove never count
-  return 60 * (p[p.length - 1][0] - p[0][0]) / ((p[p.length - 1][1] - p[0][1]) || 1); }
+  return wpSongTempo(p); }  // Andy 05:56 Dec 18: a song that changes tempo reads its most-used tempo
 // The count runs straight on from Bar 1 (Restart removed Dec 17: warp + beat-snapped parts made it unneeded)
 function bpos(b) { const bl = barLen(); return ((b % bl) + bl) % bl; }
 function barIdx(b) { return Math.floor(b / barLen()); }
@@ -938,7 +938,11 @@ function updateHdr() {
   sb.textContent = has ? '' : sel;
   $('#tempotxt').textContent = tempoNow().toFixed(2) + ' BPM' + (S.edit.half ? ' → ½ on save' : S.edit.half === false ? ' → ×1 on save' : '');
   { const t = $('#tfbtn'), f = $('#feelbox'), o = tfCur(), b0 = tfBase();  // Andy 05:11 Dec 17: tempo and feel are two Live-style boxes
-    if (t) { t.textContent = tfBpm(o).toFixed(2); t.classList.toggle('on', !!S.tf && o.mult !== b0.mult); }
+    if (t) { t.textContent = tfBpm(o).toFixed(2); t.classList.toggle('on', !!S.tf && o.mult !== b0.mult);
+      if (!t.dataset.tip) t.dataset.tip = t.title;  // Andy 05:56 Dec 18: a song that changes tempo lists its tempos on hover
+      const p = mapPts(), main = p.length > 2 ? wpMainTempo(p) : null;
+      t.title = main ? `This song changes tempo. It plays at ${main.toFixed(2)}, the tempo most of it is played at:\n`
+        + wpSections(p).filter((x) => x.beats >= 16).map((x) => `Bars ${barNo(x.b0)} to ${barNo(x.b1 - 1e-6)}: ${x.bpm.toFixed(1)}`).join('\n') + '\n\n' + t.dataset.tip : t.dataset.tip; }
     if (f) { f.textContent = (FEELS[o.feel] || o.feel) + (o.live ? ' · Live' : ''); f.classList.toggle('on', !!S.tf && (o.feel !== b0.feel || !!o.live !== b0.live)); } }
   // one readout (Andy 2026-12-11): the selection's length in beats when there is one, else how much is in view
   const st = $('#spantxt');

@@ -385,9 +385,16 @@ def _folder_bpms(folder: Path):
     try:
         cache = _nb().folder_grids(k for k in folder.iterdir() if is_full_song(k))
         fit = _fp().fit_tempo
+        from warpmap import main_tempo
         for name, (b, _d) in cache.items():
             try:
-                out[name] = round(float(fit(from_groove(b, drop=mark_of(folder / name).get("drop")))), 2)
+                bb = from_groove(b, drop=mark_of(folder / name).get("drop"))
+                # Andy 05:56 Dec 18: a song that changes tempo shows the tempo most of it is played at
+                m = None
+                if len(bb) > 8:  # on the same walked beats the warp markers sit on (a tracker slip can't fake a change)
+                    rb, _k = _fp().regular_beats(bb, float(bb[0]))
+                    m = main_tempo([[float(i), float(t)] for i, t in enumerate(rb) if i % 4 == 0])
+                out[name] = round(float(m if m is not None else fit(bb)), 2)
             except Exception:  # noqa: BLE001
                 pass
     except Exception:  # noqa: BLE001
