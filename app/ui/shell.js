@@ -48,9 +48,9 @@ function shellInit() {
   const frame = document.createElement('div'); frame.id = 'frame'; const lcol = document.createElement('div'); lcol.id = 'lcol';
   main.parentElement.insertBefore(frame, main); lcol.append(tb, main);
   const rp = document.createElement('aside'); rp.id = 'rpanel'; rp.setAttribute('aria-label', 'Home, Lab, Export and the song rack');
-  rp.innerHTML = `<div id="rphd"><span class="rptabs" role="tablist">${[['home', 'Home', 'home'], ['tests', 'Lab', 'tests'], ['export', 'Export', 'exp']].map(([k, l, i]) => `<button data-rp="${k}" role="tab" title="${l}" aria-label="${l}">${ic(i, 16)}</button>`).join('')}</span><span style="flex:1"></span><button id="rppref" class="rpico" title="More: watched folder, Preferences (⌘,)" aria-label="More" aria-haspopup="menu" aria-expanded="false">${ic('more', 16)}</button><button id="rpgo" class="go"></button></div><div id="rpstrip" hidden></div><div id="rptop"></div><div id="rpbot"></div>`;
+  rp.innerHTML = `<div id="rphd"><span class="rptabs" role="tablist">${[['home', 'Home', 'home'], ['tests', 'Lab', 'tests'], ['export', 'Export', 'exp']].map(([k, l, i]) => `<button data-rp="${k}" role="tab" title="${l}" aria-label="${l}">${ic(i, 16)}</button>`).join('')}</span><span style="flex:1"></span><button id="rppref" class="rpico" title="More: watched folder, Preferences (⌘,)" aria-label="More" aria-haspopup="menu" aria-expanded="false">${ic('more', 16)}</button><button id="rpgo" class="go"></button></div><div id="rptop"></div><div id="rpbot"></div>`;
   frame.append(rp, lcol);
-  const fb = $('#footbar'); if (fb) frame.after(fb);  // Andy 23:44 Dec 17: app-wide notes + scan progress in a thin footer the full width of the window, like Live's status bar
+  const fb = $('#footbar'); if (fb) { frame.after(fb); const sp = document.createElement('div'); sp.id = 'rpstrip'; sp.hidden = true; fb.prepend(sp); }  /* Andy 20:18 Dec 18: the Checking / Scan strip lives at the far left of the footer */  // Andy 23:44 Dec 17: app-wide notes + scan progress in a thin footer the full width of the window, like Live's status bar
   if (typeof applySizes === 'function') requestAnimationFrame(applySizes);  // Andy 06:37 Dec 16: the lower panel fits the rack's 2 rows (needs the panel's width)
   // the path heads the song list (it was moved into the left panel)
   const cr = $('#crumbs'), tl = tb.querySelector('#tleft'); if (cr && tl) tl.append(cr);  // Andy 22:22 Dec 15: one top bar, the path on its left
@@ -77,7 +77,7 @@ function shellInit() {
   if (typeof testsInit === 'function') testsInit();
 }
 function rpFit() { const lib = $('#lib'), tb = $('#topbar'), hd = $('#rphd'), top = $('#rptop'); if (!lib || !tb || !hd || !top) return;
-  hd.style.height = tb.offsetHeight + 'px'; const st = $('#rpstrip'); top.style.height = Math.max(120, lib.offsetHeight - (st && !st.hidden ? st.offsetHeight : 0)) + 'px';  /* the status strip takes its room from the top half, so the song rack stays put */ if (typeof rkFit === 'function') rkFit(); }
+  hd.style.height = tb.offsetHeight + 'px'; top.style.height = Math.max(120, lib.offsetHeight) + 'px'; if (typeof rkFit === 'function') rkFit(); }
 function wrapHooks() {
   // hooks into the other screens (hooks.js; the frame is order 30: after train and process, before rails)
   // Home lists only the finished songs (Andy 17:44: "home is where user can listen to everything that is confirmed")
@@ -254,7 +254,7 @@ function rpRender(force) {
   const xp = !learn && S.panel === 'export', bulb = learn && S.panel !== 'tests';  // Andy 01:47 Dec 18: on Tests, Check is in the test box (tests.js checkBtnHtml); the corner bulb is only the stop button while checking elsewhere
   go.hidden = !xp && !bulb; go.classList.toggle('lit', learn);  // on Export, 'lit' = settings open (set below)
   // Andy 20:09 Dec 16: on Export the button is an export icon, the same place and style as the lightbulb
-  if (xp) { go.innerHTML = ICON.exp; go.dataset.sh = 'xset'; go.disabled = false;  /* Andy 02:56 Dec 18: Set sends to Live, so this only opens the settings */ go.classList.toggle('lit', !!S.rpSetOpen);
+  if (xp) { go.innerHTML = ICON.exp; go.dataset.sh = 'xset'; go.disabled = false;  /* Andy 02:56 Dec 18: Export settings */ go.classList.toggle('lit', !!S.rpSetOpen);
     go.setAttribute('aria-pressed', String(!!S.rpSetOpen)); go.title = S.rpSetOpen ? 'Back to the songs sent to Live' : 'Export settings'; go.setAttribute('aria-label', 'Export settings'); }
   else { go.innerHTML = ICON.bulb; go.dataset.sh = learn ? 'learnoff' : 'learn'; go.disabled = false; go.setAttribute('aria-pressed', String(learn));
     go.title = learn ? 'Checking: click to stop (Esc)' : testRun() ? `Check: start ${testRun().name} (its songs first, one question at a time)` : S.panel === 'tests' && S.tests ? 'Check: make the next test run and start it' : 'Check: go through the songs Scan isn\'t sure of, one question at a time'; go.setAttribute('aria-label', learn ? 'Stop checking' : 'Check'); }
@@ -278,7 +278,7 @@ function stripHtml() {
     rows.push(`<div class="strow"><span class="stx"><b>Checking</b>: ${r ? `${esc(r.name)}, song ${Math.min(r.rels.length, r.done.length + 1)} of ${r.rels.length}` : 'songs Scan isn\'t sure of'}</span></div>`); }
   return rows.join('');
 }
-function stripRender() { const el = $('#rpstrip'); if (!el) return; const h = stripHtml(); if (el.dataset.h === h) return; el.dataset.h = h; el.innerHTML = h; el.hidden = !h; if (typeof rpFit === 'function') rpFit(); }
+function stripRender() { const el = $('#rpstrip'); if (!el) return; const h = stripHtml(); if (el.dataset.h === h) return; el.dataset.h = h; el.innerHTML = h; el.hidden = !h; }
 document.addEventListener('click', (e) => { const o = e.target.closest('#rpstrip #jobopen'); if (o) openFolder(o.dataset.fo); });
 // #proc (the scoreboard: process.js) is moved between its hidden holder and the scores panel's slot
 function procHold() { const pr = $('#proc'); if (pr) parkEl(pr); return pr; }
@@ -347,9 +347,9 @@ function exportHtml() {
   const rows = (V.queue || []).map((r) => row(r, 'sending…', 'q')).join('') + (V.sent || []).map((x) => row(x.rel, wait(x) ? (V.live_open ? 'tags wait: Live open' : 'tags next') : sentAgo(x.at))).join('');
   const nWait = (V.sent || []).filter(wait).length;
   return `<div class="rpbody"><div class="xshead">Sent to Live${(V.sent || []).length ? ` · ${(V.sent || []).length}` : ''}</div>
-    ${rows ? `<div class="xslist">${rows}</div>` : '<div class="xsnone">Nothing sent yet. A song goes to Live the moment you set it.</div>'}
-    <p class="xsnote">Setting a song writes its rack straight away.${nWait && V.live_open ? ` Live tags go on ${nWait === 1 ? 'that rack' : `those ${nWait} racks`} once Live is closed.` : ''}</p>
-    <div class="xsbtns">${un.length ? `<button class="tb" data-sh="sendold" title="Songs set before Set sent them to Live">Send ${un.length} set song${un.length === 1 ? '' : 's'}</button>` : ''}${(V.sent || []).length ? '<button class="tb" data-sh="undosent" title="Take the newest rack back out of Live\'s folder (the song stays set)">Undo last</button>' : ''}</div></div>`;
+    ${rows ? `<div class="xslist">${rows}</div>` : '<div class="xsnone">Nothing sent yet. Songs only go to Live from here.</div>'}
+    <p class="xsnote">Songs only go to Live when you press Send.${nWait && V.live_open ? ` Live tags go on ${nWait === 1 ? 'that rack' : `those ${nWait} racks`} once Live is closed.` : ''}</p>
+    <div class="xsbtns">${un.length ? `<button class="tb" data-sh="sendold" title="Write the racks of these set songs into Live\'s folder">Send ${un.length} set song${un.length === 1 ? '' : 's'}</button>` : ''}${(V.sent || []).length ? '<button class="tb" data-sh="undosent" title="Take the newest rack back out of Live\'s folder (the song stays set)">Undo last</button>' : ''}</div></div>`;
 }
 function rpChange(e) { const t = e.target; if (!t.dataset || !t.dataset.xs) return; const k = t.dataset.xs, v = t.value.trim(); if (!S.rkExp) S.rkExp = {}; S.rkExp[k] = v;
   api('/api/settings', { [k]: v }).catch((x) => status(x.message, 4000)); S.namesKey = null; batchNames(); }

@@ -446,8 +446,8 @@ def _tag(done: list):
             E._fp().tool("tags", jp)
 
 
-# ---------- Set sends the song to Live (Andy 2026-12-18 02:56, thread "Merge the app's steps into fewer") ----------
-# Setting a song writes its rack straight away; no tray, no Export press. Live tags need Live closed, so a song set
+# ---------- Export tab sends songs to Live (Andy 2026-12-18 20:20: nothing goes to Live by itself, Set included) ----------
+# Only the Export tab's "Send N set songs" writes racks. Live tags need Live closed, so a song set
 # while Live is open gets its rack now and its tags the next time Live is closed (checked every 30 s).
 import threading
 import time
@@ -466,9 +466,7 @@ def _save_sent(rows: list):
 
 
 def send_on_set(rel: str):
-    """Called on every Set: queue the song's rack. Unset songs, and the 'autoSend Off' setting, send nothing."""
-    if E.settings().get("autoSend", "On") == "Off":
-        return
+    """Queue a song's rack. Only the Export tab's Send button calls this (/api/rack/send)."""
     with _SEND_LOCK:
         if rel not in _SEND["queue"]:
             _SEND["queue"].append(rel)
