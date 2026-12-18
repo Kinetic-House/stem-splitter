@@ -373,15 +373,16 @@ def from_groove(beats, downs=None, drop=None, keep: int = 8):
     return nb, (d[d >= cut] if len(nb) < len(b) else d)
 
 
-def _folder_bpms(folder: Path):
-    """Tempo per song from its notebook's grid (straight-line fit), cached until any notebook changes."""
+def _folder_bpms(folder: Path, only=None):
+    """Tempo per song from its notebook's grid (straight-line fit), cached until any notebook changes.
+    only: just these file names (a test run), so one check doesn't refit every song in their folders."""
     mt = _nb().stamp()
     hit = _LIB_BPM.get(str(folder))
     if hit and hit[0] == mt:
         return hit[1]
     out = {}
     try:
-        cache = _nb().folder_grids(k for k in folder.iterdir() if is_full_song(k))
+        cache = _nb().folder_grids((folder / n for n in only) if only else (k for k in folder.iterdir() if is_full_song(k)))
         fit = _fp().fit_tempo
         from warpmap import main_tempo
         for name, (b, _d) in cache.items():
@@ -398,7 +399,8 @@ def _folder_bpms(folder: Path):
                 pass
     except Exception:  # noqa: BLE001
         return {}
-    _LIB_BPM[str(folder)] = (mt, out)
+    if not only:
+        _LIB_BPM[str(folder)] = (mt, out)
     return out
 
 
@@ -427,10 +429,16 @@ def list_cols(rel: str, mk: dict, cs: dict) -> dict:
             "inst": fams, "inst_all": [x[1] if isinstance(x, (list, tuple)) and len(x) > 1 else x for x in ins]}
 
 
-def library(rel: str):
-    """Andy 2026-12-12: one song list per folder (subfolders included) with artist, title, key, BPM and tags."""
+def library(rel: str, run: int | None = None):
+    """Andy 2026-12-12: one song list per folder (subfolders included) with artist, title, key, BPM and tags.
+    run: only that test run's songs (Andy 15:42 Dec 18, "load the 48": Check read all 4,068 to show them)."""
     import tuning
-    rels = songs_under(rel)
+    if run is None:
+        rels = songs_under(rel)
+    else:
+        import testruns
+        want = next((r["rels"] for r in testruns._read()["runs"] if r["id"] == run), [])
+        rels = [r for r in want if (not rel or r.startswith(rel + "/")) and rel_to_path(r).is_file()]
     gdata = _read(tuning.GROUPS, {})
     gsong = {}
     for v in gdata.values():
@@ -444,10 +452,14 @@ def library(rel: str):
         T = train._read()["songs"]
     except Exception:  # noqa: BLE001
         train, T = None, {}
+    names = {}
+    if run is not None:
+        for r in rels:
+            names.setdefault(rel_to_path(r).parent, []).append(rel_to_path(r).name)
     for r in rels:
         p = rel_to_path(r)
         if p.parent not in bpms:
-            bpms[p.parent] = _folder_bpms(p.parent)
+            bpms[p.parent] = _folder_bpms(p.parent, names.get(p.parent))
         d = parse_song_name(p.stem)
         bpm = bpms[p.parent].get(p.name) or d.pop("bpm_name", None)
         d.pop("bpm_name", None)
@@ -459,7 +471,7 @@ def library(rel: str):
         except OSError:
             mt = None
         out.append({"rel": r, "name": p.name, **d, "bpm": bpm, "mtime": mt, "tags": gsong.get(r, []) + inst, **list_cols(r, mk, cs), "fill": bool(mk.get("fill")), "locked": bool(mk.get("locked")), "train": bool(mk.get("locked")), "lanes_left": train.lanes_left(r, T.get(r)) if train and mk.get("locked") else [], "relearned": mk.get("relearned") if not mk.get("confirmed") else None})
-    return {"rel": rel, "songs": out, "bytes": folder_bytes(rel)}
+    return {"rel": rel, "songs": out, "bytes": folder_bytes(rel) if run is None else None}  # sizing walks the whole folder
 
 
 _FOLDER_BYTES: dict = {}

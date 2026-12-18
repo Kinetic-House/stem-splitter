@@ -151,6 +151,7 @@ function setTab(k, init) {
   viewList(TAB_LIST[k][0], TAB_LIST[k][1]);
   if (k !== 'learn' && typeof rlHint === 'function') rlHint(null);
   renderTray(); procRender(true);
+  if (!init && k !== 'learn' && S.libOnly) reloadLib();  // Check read only its test's songs
   // Andy 02:47 Dec 17: the library lists the test run's songs on Tests, so open the folder that holds them when it isn't open
   if (k === 'tests' && typeof testsShownRun === 'function') { const run = testsShownRun(), f = run && run.rels.length ? testFolder(run) : null; if (f != null && !(S.lib || []).some((d) => run.rels.includes(d.rel))) openFolder(f); else if (!init) openTopSong(); }  // audit Dec 17b: a lit row with nothing open; open it (no play)
   // audit Dec 17b: Tests may have opened a test folder, which Home's tree hides; back on Home the library returns to the folder he was in

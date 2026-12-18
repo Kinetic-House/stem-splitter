@@ -92,7 +92,7 @@ class H(BaseHTTPRequestHandler):
             elif u.path == "/api/ls":
                 self._json(E.ls(q.get("rel", "")))
             elif u.path == "/api/library":
-                self._json(E.library(q.get("rel", "")))
+                self._json(E.library(q.get("rel", ""), int(q["run"]) if q.get("run") else None))
             elif u.path == "/api/songs-under":
                 self._json({"rels": E.songs_under(q.get("rel", ""))})
             elif u.path == "/api/tray":

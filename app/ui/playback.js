@@ -29,19 +29,23 @@ function play(tag, at, loopSecs, pre, mix) {  // pre: seconds of silence first (
       ? (S.info.stems || []).filter((st) => st.tag !== tag && st.tag !== 'fill' && !st.silent && S.stemAudio[st.tag] && S.stemAudio[st.tag].ab).map((st) => st.tag) : [];
   const mixAs = mixT.map((t) => S.stemAudio[t]);
   let pts = wpPts(), w = pts ? wpGet(a, pts) : null, mw = pts ? mixAs.map((b) => wpGet(b, pts)) : []; const tok = ++playTok;
-  const allReady = () => (!w || w.ready) && mw.every((x) => x.ready);
+  // a copy can play once it is whole, or once the part around Bar 1 is there and playback starts (and loops) inside it
+  const usable = (x) => { if (!x || x.ready) return true; if (!x.near) return false; const u = x.tl.u(t0), end = L ? x.tl.u(L[1]) : u + 8;
+    return u >= x.near.u0 - 0.01 && end <= x.near.u1 && (!L || x.tl.u(L[0]) >= x.near.u0 - 0.01); };
+  const allReady = () => usable(w) && mw.every(usable);
   if (pts && !allReady() && pre > 0) { pts = null; w = null; mw = []; }  // a count-in (drum take) can't wait: the original plays this time
   if (pts && !allReady()) { // the warped copies are still being made (a second or so): play when ready, unless something else played or stopped
-    S.playWait = tok; Promise.all([w.p, ...mw.map((x) => x.p)]).then(() => { if (S.playWait === tok && playTok === tok) { S.playWait = null; play(tag, at, loopSecs, pre, mix); } }); return; }
-  const tl = w && w.tl && w.ab ? w.tl : null;
+    S.playWait = tok; Promise.all([w, ...mw].map((x) => (x.near || !x.pn ? x.p : x.pn))).then(() => { if (S.playWait === tok && playTok === tok) { S.playWait = null; play(tag, at, loopSecs, pre, mix); } }); return; }
+  const buf = (x) => (x && x.tl ? x.ab || (!x.ready && x.near && x.near.ab) || null : null);
+  const tl = buf(w) ? w.tl : null;
   // u = seconds of what's playing: the warped copy's own time, or the original's when it plays as it is
   S.pm = tl ? { u: tl.u, beat: tl.beat, ub: tl.uOfBeat, sig: wpSig(pts) } : { u: (x) => x, beat: (u) => beatAt(u), ub: (b) => secAt(b), sig: pts ? wpSig(pts) : null };  // sig: the warp map it was made for
   const u0 = S.pm.u(t0), LU = L ? [S.pm.u(L[0]), S.pm.u(L[1])] : null;
-  actx.resume(); src = actx.createBufferSource(); src.buffer = tl ? w.ab : a.ab; S.rkNodes = mix ? {} : null; src.connect(mix ? mixNode('ful', mix) : outNode());
+  actx.resume(); src = actx.createBufferSource(); src.buffer = tl ? buf(w) : a.ab; S.rkNodes = mix ? {} : null; src.connect(mix ? mixNode('ful', mix) : outNode());
   if (LU) { src.loop = true; src.loopStart = LU[0]; src.loopEnd = LU[1]; }
   const c0 = actx.currentTime + (pre > 0 ? pre : 0); src.start(c0, Math.max(0, u0));
   if (mixAs.length) { const g = mix ? null : actx.createGain(); if (g) { g.gain.value = 0.5; g.connect(outNode()); }
-    mixAs.forEach((b, i) => { const o = actx.createBufferSource(); o.buffer = tl && mw[i] && mw[i].ab ? mw[i].ab : b.ab; o.connect(g || mixNode(mixT[i], mix)); if (LU) { o.loop = true; o.loopStart = LU[0]; o.loopEnd = LU[1]; } o.start(c0, Math.max(0, u0)); mixSrcs.push(o); }); }
+    mixAs.forEach((b, i) => { const o = actx.createBufferSource(); o.buffer = (tl && buf(mw[i])) || b.ab; o.connect(g || mixNode(mixT[i], mix)); if (LU) { o.loop = true; o.loopStart = LU[0]; o.loopEnd = LU[1]; } o.start(c0, Math.max(0, u0)); mixSrcs.push(o); }); }
   S.playing = true; S.playT0 = t0; S.playU0 = u0; S.playC0 = c0; S.playL = L; S.playLU = LU; S.playTag = tag; S.playLoopArg = loopSecs; S.playMix = mix || null;  /* the drum take reads exact times off these */ { const pb = document.getElementById('playbtn'); if (pb) pb.classList.add('on'); }
   S.followPaused = false; // Play turns Follow back on after a manual scroll (Live)
   const tick = () => { if (!S.playing) return; let u = u0 + actx.currentTime - c0; if (LU && u >= LU[1]) u = LU[0] + ((u - LU[0]) % (LU[1] - LU[0])); S.playBeat = S.pm.beat(u);
@@ -50,6 +54,10 @@ function play(tag, at, loopSecs, pre, mix) {  // pre: seconds of silence first (
     wpFollowEdit(); draw(); rafId = requestAnimationFrame(tick); };
   const me = src; src.onended = () => { if (S.playing && src === me) stop(); }; tick(); // an old source ending must not stop the new one
   startClicks(u0, c0, LU);
+  // playing the part around Bar 1: move onto the whole copy, from where it is, as soon as that is made
+  const part = [w, ...mw].filter((x) => x && !x.ready);
+  if (tl && part.length) Promise.all(part.map((x) => x.p)).then(() => { if (playTok !== tok || !S.playing) return; let u = u0 + Math.max(0, actx.currentTime - c0); if (LU && u >= LU[1]) u = LU[0] + ((u - LU[0]) % (LU[1] - LU[0]));  // the clock, not the last drawn frame
+    play(tag, Math.max(0, secAt(S.pm.beat(u))), loopSecs, 0, mix); });
 }
 // one song file's way out when a rack pad plays: high-pass (24 dB, as the rack's Clean filter) > level > out. S.rkNodes[tag] is the level.
 function mixNode(tag, mix) { const m = mix[tag] || { g: 0 }, g = actx.createGain(); g.gain.value = m.g; g.connect(outNode()); let head = g;
@@ -63,7 +71,7 @@ function wpFollowEdit() {
   if (ptrDown || !S.pm || S.playWait || S.ttake) return; const pts = wpPts(), sig = pts ? wpSig(pts) : null; if (sig === S.pm.sig) return;
   const a = S.playTag && S.playTag !== 'ful' ? S.stemAudio[S.playTag] : S.full; if (!a) return;
   const tok = playTok, go = () => { if (playTok === tok && S.playing && S.playBeat != null) play(S.playTag, Math.max(0, secAt(S.playBeat)), S.playLoopArg, 0, S.playMix); };
-  if (!pts) return go(); const w = wpGet(a, pts); S.pm.sig = sig; if (w.ready) go(); else w.p.then(go);
+  if (!pts) return go(); const w = wpGet(a, pts); S.pm.sig = sig; if (w.ready) go(); else (w.pn || w.p).then(go);
 }
 // ---------- song-list preview (Andy 2026-12-12): stems like Live's browser, with the metronome on the song's grid ----------
 const PV_TAGS = ['ful', 'drm', 'ton', 'vox', 'fill'];

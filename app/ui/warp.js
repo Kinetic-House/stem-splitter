@@ -197,43 +197,71 @@ function wpBeatsPart(chans, sr, tl, oldTl, cuts) {
   const r0 = Math.max(0, Math.min(pcs[f][0], old[f][0])), r1 = Math.min(nOut, Math.max(pcs[t - 1][1], old[t - 1][1]));
   return { r0, out: wpBeatsRender(chans, sr, cuts, pcs, f, t, r0, r1), cuts };
 }
-if (typeof module !== 'undefined') module.exports = { wpInterp, wpTimeline, wpIsStraight, wpStretch, wpStretchPart, wpOnsets, wpBeats, wpBeatsPart, wpTailLoop };
+// Andy 15:45 Dec 18 "prioritize what's around the beat 1 first then populate outwards": only warped seconds u0..u1, made
+// first so Play can start there while the whole song is stretched. Returns { r0 (first sample), out }.
+function wpNear(chans, sr, tl, u0, u1, beats) {
+  const nOut = Math.max(1, Math.ceil(tl.len * sr));
+  let r0 = Math.max(0, Math.round(u0 * sr)), r1 = Math.min(nOut, Math.round(u1 * sr));
+  if (r1 <= r0) return null;
+  if (beats) {
+    const cuts = wpCuts(chans, sr), pcs = wpPieces(cuts, sr, tl, nOut);
+    let f = 0; while (f < pcs.length - 1 && pcs[f][1] <= r0) f++;
+    let t = f + 1; while (t < pcs.length && pcs[t][0] < r1) t++;
+    r0 = Math.max(0, Math.min(r0, pcs[f][0])); r1 = Math.min(nOut, Math.max(r1, pcs[t - 1][1]));
+    return { r0, out: wpBeatsRender(chans, sr, cuts, pcs, f, t, r0, r1) };
+  }
+  const P = wpPlan(chans, sr), H = P.H, k0 = Math.max(0, Math.floor(r0 / H) - 4), pos = new Int32Array(Math.min(Math.ceil(nOut / H), Math.ceil(r1 / H)));
+  let prev = null; for (let k = k0; k < pos.length; k++) { pos[k] = wpPick(P, prev, wpWant(P, tl, k * H)); prev = pos[k]; }
+  r0 = k0 ? (k0 + 3) * H : 0;  // a full overlap of picked frames lands on every sample from here
+  return { r0, out: wpRender(P, pos, r0, r1) };
+}
+if (typeof module !== 'undefined') module.exports = { wpInterp, wpTimeline, wpIsStraight, wpStretch, wpStretchPart, wpOnsets, wpBeats, wpBeatsPart, wpNear, wpTailLoop };
 
 // ---------- in the page: one warped copy per audio (full song or a stem), made in the background ----------
 if (typeof window !== 'undefined') {
-  var WP = { cache: new WeakMap(), worker: null, jobs: new Map(), seq: 0, preT: 0 };
+  var WP = { cache: new WeakMap(), workers: [], jobs: new Map(), seq: 0, preT: 0 };
   // playback is always warped (Andy 01:06 Dec 18: the hidden Warp on/off switch was removed)
 }
 const wpSig = (pts) => pts.map((p) => (+p[0]).toFixed(4) + ':' + (+p[1]).toFixed(5)).join(',');
 // the map playback warps to: the full song's warp markers (all stems share them), or none
 function wpPts() { if (!S.warp || S.warp.length < 2 || S.version) return null; const p = mapPts(); return p && p.length >= 2 ? p : null; }
+// Andy 15:44 Dec 18: after a regrid Play waited while one worker warped the song's files in turn: four now, one per file
 function wpWorker() {
-  if (WP.worker) return WP.worker;
-  const code = [wpInterp, wpSections, wpMainTempo, wpSongTempo, wpTimeline, wpPlan, wpPick, wpFit, wpRender, wpStretch, wpStretchPart, wpOnsets, wpCuts, wpTailLoop, wpBeatsRender, wpBeats, wpBeatsPart].map(String).join('\n') +
+  const i = WP.seq % 4;
+  if (WP.workers[i]) return WP.workers[i];
+  const code = [wpInterp, wpSections, wpMainTempo, wpSongTempo, wpTimeline, wpPlan, wpPick, wpFit, wpRender, wpStretch, wpStretchPart, wpOnsets, wpCuts, wpTailLoop, wpBeatsRender, wpBeats, wpBeatsPart, wpNear].map(String).join('\n') +
     '\nconst wpWant = ' + String(wpWant) + ', wpPieces = ' + String(wpPieces) + ';' +
     // a job: the whole stretch, or (old map + its saved state given) only the part that changed; null part = do the whole
-    '\nonmessage = (e) => { const { id, pts, oldPts, st, dur, sr, chans, mode } = e.data, tl = wpTimeline(pts, dur), beats = mode === "beats";' +
+    '\nonmessage = (e) => { const { id, pts, oldPts, st, dur, sr, chans, mode, near } = e.data, tl = wpTimeline(pts, dur), beats = mode === "beats";' +
     ' let part = oldPts && st ? (beats ? wpBeatsPart : wpStretchPart)(chans, sr, tl, wpTimeline(oldPts, dur), st) : null, r0 = 0, out, nst;' +
+    ' const nr = !part && near ? wpNear(chans, sr, tl, near[0], near[1], beats) : null; if (nr) postMessage({ id, near: true, out: nr.out, r0: nr.r0 }, nr.out.map((d) => d.buffer));' +
     ' if (part) { r0 = part.r0; out = part.out; nst = beats ? part.cuts : part.pos; }' +
     ' else { out = (beats ? wpBeats : wpStretch)(chans, sr, tl); nst = beats ? out.cuts : out.pos; out = out.map((d) => d.slice()); }' +
     ' postMessage({ id, out, r0, part: !!part, st: nst }, out.map((d) => d.buffer)); };';
-  WP.worker = new Worker(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
-  WP.worker.onmessage = (e) => { const j = WP.jobs.get(e.data.id); WP.jobs.delete(e.data.id); if (j) j(e.data); };
-  WP.worker.onerror = () => { for (const j of WP.jobs.values()) j(null); WP.jobs.clear(); WP.worker = null; };
-  return WP.worker;
+  const w = WP.workers[i] = new Worker(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
+  w.onmessage = (e) => { const j = WP.jobs.get(e.data.id); if (!e.data.near) WP.jobs.delete(e.data.id); if (j) j(e.data); };
+  w.onerror = () => { for (const j of WP.jobs.values()) j(null); WP.jobs.clear(); for (const x of WP.workers) if (x) x.terminate(); WP.workers = []; };
+  return w;
 }
-// {sig, tl, ab (null = play the original as it is), st (frame spots / drum cuts, to redo only a part next time), p (promise), ready}
-const wpMode = (a) => (S.stemAudio && a === S.stemAudio.drm ? 'beats' : 'tones');  // the drum stem warps like Live's Beats mode
-function wpGet(a, pts) {
-  const mode = wpMode(a), sig = mode + '|' + wpSig(pts), old = WP.cache.get(a); if (old && old.sig === sig) return old;
+// {sig, tl, ab (null = play the original as it is), st (frame spots / drum cuts, to redo only a part next time), p (promise), ready,
+//  near {ab, u0, u1} (the part around Bar 1, there first; the rest of ab is silent), pn (promise: near or all of it is there)}
+const wpModeOf = (tag) => (tag === 'drm' ? 'beats' : 'tones');
+const wpMode = (a) => wpModeOf(S.stemAudio && a === S.stemAudio.drm ? 'drm' : '');  // the drum stem warps like Live's Beats mode
+function wpGet(a, pts, mode = wpMode(a)) {  // mode: given for a song loaded ahead (not in S.stemAudio yet)
+  const sig = mode + '|' + wpSig(pts), old = WP.cache.get(a); if (old && old.sig === sig) return old;
   const tl = wpTimeline(pts.map((q) => [+q[0], +q[1]]), a.dur), c = { sig, tl, ab: null, st: null, ready: false };
   if (wpIsStraight(tl)) { c.ready = true; c.p = Promise.resolve(c); WP.cache.set(a, c); return c; }
   // build on the last finished copy of this audio (same mode, same length): only the stretch around the moved marker is redone
   const base = old && old.ready && old.ab && old.st && old.tl && old.sig.split('|')[0] === mode && old.ab.length === Math.max(1, Math.ceil(tl.len * a.sr)) ? old : (old && old.base) || null;
   c.base = base;  // kept until this copy is made, so a quick second move still builds on a finished copy
   const chans = a.data.map((d) => d.slice());  // a copy the worker can own (handed over, not copied again)
-  c.p = new Promise((res) => { const id = ++WP.seq; WP.jobs.set(id, res);
-    wpWorker().postMessage({ id, mode, pts: tl.pts, oldPts: base ? base.tl.pts : null, st: base ? base.st : null, dur: a.dur, sr: a.sr, chans }, chans.map((d) => d.buffer)); })
+  const near = [Math.max(0, tl.uOfBeat(-8)), Math.min(tl.len, tl.uOfBeat(48))];  // 2 bars before Bar 1 to 12 after
+  let gotNear; c.pn = new Promise((res) => { gotNear = res; });
+  c.p = new Promise((res) => { const id = ++WP.seq;
+    WP.jobs.set(id, (r) => { if (!r || !r.near) return res(r);
+      const ab = actx.createBuffer(r.out.length, Math.max(1, Math.ceil(tl.len * a.sr)), a.sr); r.out.forEach((d, k) => ab.copyToChannel(d, k, r.r0));
+      c.near = { ab, u0: r.r0 / a.sr, u1: (r.r0 + r.out[0].length) / a.sr }; gotNear(c); });
+    wpWorker().postMessage({ id, mode, near: base ? null : near, pts: tl.pts, oldPts: base ? base.tl.pts : null, st: base ? base.st : null, dur: a.dur, sr: a.sr, chans }, chans.map((d) => d.buffer)); })
     .then((r) => {
       const out = r && r.out;
       if (out && out.length) {
@@ -241,13 +269,14 @@ function wpGet(a, pts) {
         out.forEach((d, k) => { if (r.part) { const full = new Float32Array(n); base.ab.copyFromChannel(full, k); full.set(d.subarray(0, Math.max(0, Math.min(d.length, n - r.r0))), r.r0); ab.copyToChannel(full, k); } else ab.copyToChannel(d, k); });
         c.ab = ab; c.st = r.st;
       } else c.tl = null;
-      c.ready = true; c.base = null; return c; });
+      c.ready = true; c.base = null; c.near = null; gotNear(c); return c; });
   WP.cache.set(a, c); return c;
 }
-// make the selected stem's warped copy soon after the warp map settles, so Play starts at once
+// make the warped copies soon after the warp map settles (a regrid remakes them all), so Play starts at once: Play
+// waits for the full song and the stems that sound with it, not only the selected one
 function wpPrewarm() {
-  const pts = wpPts(); if (!pts) return; const a = (S.clip && S.clip !== 'ful' && S.stemAudio[S.clip]) || S.full; if (!a) return;
-  const c = WP.cache.get(a); if (c && c.sig === wpMode(a) + '|' + wpSig(pts)) return;
-  clearTimeout(WP.preT); const go = () => { if (ptrDown) { WP.preT = setTimeout(go, 250); return; } const p2 = wpPts(); if (p2 && !S.playing) wpGet(a, p2); };  // never while a marker is being dragged
+  const pts = wpPts(); if (!pts) return; const all = [S.full, ...Object.values(S.stemAudio || {})].filter(Boolean), sig = wpSig(pts);
+  if (all.every((a) => { const c = WP.cache.get(a); return c && c.sig === wpMode(a) + '|' + sig; })) return;
+  clearTimeout(WP.preT); const go = () => { if (ptrDown) { WP.preT = setTimeout(go, 250); return; } const p2 = wpPts(); if (p2 && !S.playing) for (const a of all) wpGet(a, p2); };  // never while a marker is being dragged
   WP.preT = setTimeout(go, 120);
 }
