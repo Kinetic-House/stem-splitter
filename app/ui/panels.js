@@ -116,7 +116,9 @@ function renderSettings() {
   const used = P.name && !P.name.startsWith('Folder: ') ? 'Saved preset' : P.name ? 'Used by ' + (P.folders.length ? P.folders.join(', ') : 'no folder yet') : 'Used by folders without their own preset';
   if (!S.rkExp) { S.rkExp = {}; api('/api/rack', {}).then((r) => { S.rkExp = r.export || {}; if (S.settingsOpen) renderSettings(); }).catch(() => {}); }
   const X = S.rkExp;
-  const rseg = (k, o) => `<span class="pseg" role="group">${o.map((v) => `<button class="${(X[k] || o[0]) === v ? 'on' : ''}" data-rkxv="${k}:${v}" aria-pressed="${(X[k] || o[0]) === v}">${v}</button>`).join('')}</span>`;
+  const rsel = (k, o) => `<select class="sel" data-rkx="${k}">${o.map((v) => `<option ${(X[k] || o[0]) === v ? 'selected' : ''}>${v}</option>`).join('')}</select>`;  // same dropdowns as every other page (Andy 01:34 Dec 18)
+  const usel = (k, opts, v, u) => { const o = opts.includes(+v) ? opts : opts.concat(+v).sort((a, b) => a - b); return `<select class="sel" data-p="${k}">${o.map((n) => `<option value="${n}" ${+v === n ? 'selected' : ''}>${n} ${u}</option>`).join('')}</select>`; };  // the unit sits inside the box (Andy 01:34 Dec 18)
+  const MS = [5, 10, 15, 20, 25, 30, 40, 50, 60, 80, 100];
   const stemB = (t) => `<b style="color:${TXTC[t] || TAGC[t] || COLORS[t]}">(${t})</b>`;
   $('#settings').innerHTML = `<div class="phead"><b>Preferences</b><span style="flex:1"></span><button class="tb" id="setclose" aria-label="Close">${ic('x')}</button></div>
     <div class="prefs"><nav class="pnav" aria-label="Preferences sections">${PREF_SECS.map(([k, l]) => (k === 'library' ? '<div class="pscope">App-wide</div>' : k === 'scan' ? `<div class="pscope" title="${fname}">This folder</div>` : '') + `<button class="pnb ${prefSec() === k ? 'on' : ''}" data-psec="${k}">${l}</button>`).join('')}</nav><div class="pbody">
@@ -143,19 +145,19 @@ function renderSettings() {
     <div class="card" data-sec="rack"><h3>Song rack</h3><p>The same settings as under the Export arrow: change either.</p>
       <label><span>Racks folder</span><input class="sel" data-rkx="rackFolder" value="${esc(X.rackFolder || '')}" spellcheck="false" placeholder="Stem App" style="width:100%"></label><p>Racks go here, in the same decade/genre folders as Music Stems.</p>
       <label><span>Rack name</span><span class="mut">Follows Names</span></label>
-      <label><span>Live tags</span>${rseg('rackTags', ['On', 'Off'])}</label>
-      <label><span>Missing part</span>${rseg('rackMissing', ['Empty', 'Next', 'Hide'])}</label><p>When a pad's part isn't in a song: leave the pad empty, use the next part, or hide the pad.</p>
+      <label><span>Live tags</span>${rsel('rackTags', ['On', 'Off'])}</label>
+      <label><span>Missing part</span>${rsel('rackMissing', ['Empty', 'Next', 'Hide'])}</label><p>When a pad's part isn't in a song: leave the pad empty, use the next part, or hide the pad.</p>
       <h4>Pad layout</h4><p>Each song can have its own pad layout. Songs without one use the shared layout.</p>
       <div class="rkprefs"><button class="tb" data-rk="setdef" ${S.rk && S.rk.rack ? '' : 'disabled'} title="Songs without their own layout start from this one">Use this song's pad layout for all songs</button>
       <button class="tb" data-rk="reset" ${S.rk && S.rk.own ? '' : 'disabled'} title="Drop this song's own layout: it follows the shared one again">Put this song back on the shared layout</button></div>
       <div class="mut" style="font-size:12px">${S.rk ? (S.rk.own ? 'This song has its own layout.' : 'This song uses the shared layout.') : 'Open a song to change its layout.'}</div></div>
     <div class="card" data-sec="scan"><h3>Scan</h3><p>Finds beats and tempo. The backbeat (snare on 2 and 4) decides 70 vs 140 BPM and swing. Every 5 songs you set, Scan tries better numbers and keeps only what scores better.</p>
       <label>Warp markers${psel('settings.markerEvery', ['Drift only', 'Every 2 bars', 'Every bar', 'Every 8 bars'], ps.markerEvery || 'Every 2 bars')}</label><p>On the kick of the 1. Bars with no clear hit are skipped.</p>
-      <label>Let the band drift up to<span>${num('settings.driftMs', ps.driftMs ?? 30, 5, 100)} ms</span></label><p>Past that, the bar's 1 gets a warp marker (for live drummers).</p>
+      <label>Let the band drift up to${usel('settings.driftMs', MS, ps.driftMs ?? 30, 'ms')}</label><p>Past that, the bar's 1 gets a warp marker (for live drummers).</p>
       <label>Felt tempo<select class="sel" data-p="settings.answers.feel">${[['auto', 'As it feels'], ['half', 'Always half time']].map(([v, t]) => `<option value="${v}" ${((ps.answers || {}).feel || 'auto') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       <h4>Flag a song when</h4>
-      <label>The grid misses the drums by<span>${num('settings.offDrumsMs', ps.offDrumsMs ?? 20, 5, 100)} ms</span></label><p>Catches songs that would flam against a click.</p>
-      <label>A stem is quieter than usual by<span>${psel('settings.gainWarnDb', [20, 24, 30], Math.max(20, ps.gainWarnDb ?? 20)).replace('class="sel"', 'class="sel" style="width:64px"')} dB</span></label><p>Vs the same stem in this folder's other songs (near-empty stems).</p></div>
+      <label>The grid misses the drums by${usel('settings.offDrumsMs', MS, ps.offDrumsMs ?? 20, 'ms')}</label><p>Catches songs that would flam against a click.</p>
+      <label>A stem is quieter than usual by${usel('settings.gainWarnDb', [20, 24, 30], Math.max(20, ps.gainWarnDb ?? 20), 'dB')}</label><p>Vs the same stem in this folder's other songs (near-empty stems).</p></div>
     <div class="card" data-sec="clips"><h3>Clips</h3><p>How each clip plays in Live. A song's own choice from the waveform still wins.</p>
       <h4>Launch</h4>
       ${['ful', 'drm', 'ton', 'vox', 'fill'].map((t) => `<label><span>${stemB(t)}</span>${psel('settings.launch.' + t, LAUNCH, (ps.launch || {})[t] || (t === 'fill' ? 'Gate' : 'Trigger'))}</label>`).join('')}
@@ -205,7 +207,6 @@ $('#settings').addEventListener('click', async (e) => {
     if (!confirm(`Use "${n ? n.replace(/^Folder: /, '') : 'Default'}" for ${fn}?\n\n${fn} gets its own copy, replacing its current settings. Done songs change only when re-run.`)) return;
     S.pre = await api('/api/preset/use', { name: n, folder: f }); renderSettings(); status(`${fn}: copy of "${n ? n.replace(/^Folder: /, '') : 'Default'}"`); return; }
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.rkxv) { const [k, v] = b.dataset.rkxv.split(':'); S.rkExp = Object.assign({}, S.rkExp, { [k]: v }); api('/api/settings', { [k]: v }).catch((x) => status(x.message, 4000)); renderSettings(); if (typeof shellRender === 'function') shellRender(true); return; }
   if (b.dataset.shpick != null) { if (typeof shAct === 'function') shAct('pick'); return; }
   if (b.dataset.psec) { S.prefSec = b.dataset.psec; localStorage.setItem('prefSec', S.prefSec); return showPrefSec(); }
   if (b.id === 'setclose') return COG.click();
