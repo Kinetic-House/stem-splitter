@@ -26,6 +26,19 @@ function renderAsk() {
   const n = A.mode === 'start' ? (S.startList || []).length : exportRels().length;
   const cur = Q[Math.min(A.i, Q.length - 1)];
   const box = A.mode === 'start' && A.inTray ? $('#trask') : $('#dialog'); if (!box) return;
+  if (A.mode === 'start' && last) {  // Andy 18:47 Dec 18 (thread "Unify the Scan, Check and Test screens"): a short box, warnings only when they apply
+    const v = S.preview, run = v && v.run != null ? v.run : n, none = !!v && v.run === 0, bits = [];
+    if (v) { if (v.stems) bits.push(`${v.stems} have stems`); if (v.split) bits.push(`${v.split} to split on Modal: about $${v.cost.toFixed(2)}`); else bits.push('no cloud cost'); }
+    box.innerHTML = `<div class="q">${none ? 'Nothing to scan' : `Scan ${run} song${run === 1 ? '' : 's'}?`}</div>
+      <div class="help">Scan guesses Bar 1, parts, drums, chords and key. Songs already scanned are skipped.</div>
+      ${none ? '' : `<div class="help mut">${esc(bits.concat('Check them afterwards in the Lab tab').join(' · '))}</div>`}
+      ${v && v.damaged ? `<div class="help" style="color:#ff9b9b">${ic('xc', 12)} ${v.damaged} broken: skipped</div>` : ''}
+      ${v && v.done ? `<div class="help" style="color:#ffd27a">${v.done} already done: left as they are (Re-run in Settings redoes them).</div>` : ''}
+      ${v && v.redo ? `<div class="help" style="color:#ffd27a">${ic('redo', 12)} ${v.redo} already warped: run again from scratch${v.rescan ? ' (backed up: right-click the folder › Undo last rescan)' : ', old warps deleted (Keep finished songs is Off)'}</div>` : ''}
+      <div style="display:flex;gap:8px;margin-top:14px;align-items:center"><div style="flex:1"></div><button class="tb" data-a="cancel">Cancel</button>
+      <button class="tb primary" data-a="next" style="min-height:30px;padding:0 14px" ${none ? 'disabled' : ''}>Scan</button></div>`;
+    box.querySelector('[data-a="next"]').focus(); return;
+  }
   box.innerHTML = `<div class="cap">${A.mode === 'start' ? 'Before listening' : 'Rename the files'} · ${n} song${n === 1 ? '' : 's'} · ${Math.min(A.i + 1, Q.length + 1)} of ${Q.length + 1}</div>
     <div class="prog"><div style="width:${Math.round((A.i + 1) / (Q.length + 1) * 100)}%"></div></div>
     <div class="q">${esc(last ? (A.mode === 'start' ? 'Ready to run' : 'Rename the files?') : cur[1])}</div>

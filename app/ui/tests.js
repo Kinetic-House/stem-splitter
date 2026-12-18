@@ -53,16 +53,16 @@ function testsHtml() {
   testsLoad();
   const T = S.tests; if (!T) return '<div class="rpbody"><div class="hnote">Loading the tests…</div></div>';
   const run = testsShownRun(), cur = testRun(), learn = S.tab === 'learn';
-  const name = `<button class="tname" data-sh="scores" title="Scan: this test's scores and your tests (switch, rename or make the next one)">${esc(run ? run.name : 'Tests')} ${ic('down', 12)}</button>`;
+  const name = `<button class="tname" data-sh="scores" title="${run ? esc((run.for || 'A scored Check') + ' Scores Scan; songs you set here still go to Live.') : 'Scan: this test'}">Check: ${esc(run ? run.name : 'test')} ${ic('down', 12)}</button>`;  // Andy 18:42 Dec 18: one word, Check; a test is a scored Check
   const left = cur ? cur.rels.length - cur.done.length : 0;
-  const what = run && run.for ? `<div class="tfor">${esc(run.for)}</div>` : '';  // Andy 04:30 Dec 18: what the test is for
-  if (!run) return `<div class="rpbody tnew">${name}<div class="hnote">No tests yet. Check makes the first one: ${T.size} songs with stems, spread across your folders.</div>${checkBtnHtml(0)}</div>`;
+  const what = '';  // the "Scores Scan" note is the name's hover (below); the Lab tab is short on room  // Andy 18:42 Dec 18: says it is a scored Check (a set song still goes to Live: rack.send_on_set runs on every Set)
+  if (!run) return `${mineHtml()}<div class="rpbody tnew">${name}<div class="hnote">No test yet. Check makes the first one: ${T.size} songs with stems, spread across your folders.</div>${checkBtnHtml(0)}</div>`;
   const n = run.rels.length, d = run.done.length, bar = `<div class="tbar" aria-hidden="true"><i style="width:${n ? Math.round(100 * d / n) : 0}%"></i></div>`;
-  if (learn) return `<div class="rpbody tnew tsmall">${name}${what}<div class="tline"><span>${d} of ${n} songs done</span></div>${bar}${checkBtnHtml(left)}</div>`;  // while checking the song's steps take the room
+  if (learn) return `<div class="rpbody tnew tsmall">${name}${what}<div class="tline"><span>${d} of ${n} songs checked</span></div>${bar}${checkBtnHtml(left)}</div>`;  // while checking the song's steps take the room
   const rows = SCAN_ROWS.map(([k, l]) => { const v = run.score[k] || [0, 0], p = testPct(v), c = pctCls(p);
     return `<div class="tsrow" title="${v[1] ? `Scan was right on ${v[0]} of ${v[1]} songs you set` : 'Nothing set yet'}"><span>${l}</span><span class="tsb"><i class="${c}" style="width:${p || 0}%"></i></span><b class="${c}">${p == null ? '–' : p + '%'}</b></div>`; }).join('');
-  return `<div class="rpbody tnew">${name}${what}<div class="tbig"><b>${d}</b><span class="of">of ${n}</span><span class="lb">songs done</span></div>${bar}
-    <div class="tlab">Scan right so far</div>${rows}${checkBtnHtml(run === cur ? left : 0)}</div>`;
+  return `${mineHtml()}<div class="rpbody tnew">${name}${what}<div class="tbig"><b>${d}</b><span class="of">of ${n}</span><span class="lb">songs checked</span></div>${bar}
+    <div class="tlab tlabrow"><span>Scan right so far</span><button class="tscores" data-sh="scores" title="How often Scan was right, your tests, and fixes for old songs">Scores and past tests ${ic('right', 12)}</button></div>${rows}${checkBtnHtml(run === cur ? left : 0)}</div>`;
 }
 // ---------- the Scan page (Andy 02:41-03:05 Dec 18: "unify what Scan learned and all tests"): opens over the waveform
 // like Scores did. Left: each score, this test next to all songs (with its trend). Right: the tests (click one to show
@@ -75,7 +75,7 @@ function scanPageHtml() {
   // Andy 04:29 Dec 18 "hide the data in the test results we don't use any more": the Dec 18 plan scores the AI tools on
   // the test's own set songs, so the All songs column (older answers, some set under old rules), its trend, Next part,
   // Tempo, Fills, Check now, the lanes and what Scan learned in the app are hidden. Fix songs stays.
-  let left = `<div class="sph"><b>${esc(run ? run.name : 'Scan')}</b><span class="mut">how often Scan matched the songs you set</span><button class="tlink" data-lhist="0" title="Back to the waveform (Esc)">Close</button></div>`
+  let left = `<div class="sph"><b>Scores</b><span class="mut">how often Scan matched the songs you set${run ? ' · ' + esc(run.name) : ''}</span><button class="tlink" data-lhist="0" title="Back to the waveform (Esc)">Close</button></div>`
     + (run && run.for ? `<div class="spfor">${esc(run.for)}</div>` : '') + `<div class="spg">`;
   for (const k of ['one', 'intro', 'parts', 'drums']) { const tv = run && run.score[k];
     left += `<span class="spn">${BOARD_NAME[k] || 'Drums'}</span><span class="spv">${tv && tv[1] ? cell(tv, true) : '<span class="mu">–</span><small>nothing set yet</small>'}</span>`; }
@@ -111,6 +111,14 @@ document.addEventListener('click', async (e) => {
   const nx = e.target.closest('[data-tnext]'); if (!nx || nx.disabled) return; S.testsMaking = true; procRender(true);
   try { S.tests = await api('/api/tests/next', {}); S.testsAt = Date.now(); S.testPick = null; const r = testRun(); status(r ? `${r.name}: ${r.rels.length} songs ready` : 'Made', 3500); listChanged(); renderTray(); testsOpenRun(); }
   catch (x) { status(x.message, 5000); } finally { S.testsMaking = false; } shellRender(true); procRender(true); });
+// Andy 18:46 Dec 18: the Lab tab's top block, "Your songs": how many of his own songs Scan isn't sure of (not the test's), and a
+// Check button that walks them (shAct 'mine'). The scored test sits under it.
+function mineCount() { const t = new Set((testShown => testShown ? testShown.rels : [])(testsShownRun())); let n = 0;
+  for (const d of S.lib || []) if (!t.has(d.rel) && songStatus(d.rel).step === 'answer') n++; return n; }
+function mineHtml() { if (S.tab === 'learn') return ''; const n = mineCount();
+  return `<div class="rpbody tnew tmine"><div class="tlab tlabrow" style="margin-top:0"><span>Your songs</span><span class="tmn">${n} to check</span></div>
+    <button class="tcheck ${n ? '' : 'quiet'}" data-sh="mine" ${n ? '' : 'disabled'} title="Go through the songs Scan isn't sure of, one question at a time">${ICON.bulb}<span class="nm">Check next song</span>${n ? '<span class="n">Set one and it goes to Live</span>' : ''}</button>
+</div>`; }
 // Andy 01:47 Dec 18: the Check button sits in the test box (was the corner lightbulb), naming the next song
 function checkBtnHtml(left) {
   const on = S.tab === 'learn', nx = !on && left ? testNextRel(null) : null, ld = nx && (S.lib || []).find((y) => y.rel === nx), nm = nx ? (ld && ld.title) || shortName(nx).split(' – ').pop() : '';
