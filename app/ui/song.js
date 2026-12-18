@@ -9,15 +9,25 @@ var prePred = {}; // rel -> the next song's fill/loop guesses
 var preInfo = {}; // rel -> the next song's quick details, fetched while Andy works on the current one
 // When a song with a question opens, quietly load the next song that needs an answer once this one is unpacked (Andy 23:18)
 async function preloadNext(cur) {
-  if (S.song !== cur || !unsure(trayOf(cur))) return;
-  if (!S.qs) await refreshQs().catch(() => {});
-  const order = (S.qs && S.qs.order) || [], i = order.indexOf(cur);
-  const nx = order.slice(i + 1).concat(order.slice(0, Math.max(0, i))).find((r) => r !== cur && unsure(trayOf(r)));
+  // Andy 15:43 Dec 18: in Check a song took a while to play: the next test song is loaded and warped ahead too
+  const check = S.tab === 'learn' && typeof testsOnly === 'function' && testsOnly();
+  if (S.song !== cur || (!check && !unsure(trayOf(cur)))) return;
+  let nx;
+  if (check) nx = testNextRel(cur);
+  else {
+    if (!S.qs) await refreshQs().catch(() => {});
+    const order = (S.qs && S.qs.order) || [], i = order.indexOf(cur);
+    nx = order.slice(i + 1).concat(order.slice(0, Math.max(0, i))).find((r) => r !== cur && unsure(trayOf(r)));
+  }
   if (!nx || S.song !== cur) return;
   try {
     const info = preInfo[nx] || (preInfo[nx] = await api('/api/song?fast=1&rel=' + encodeURIComponent(nx)));
     const files = [nx, ...info.stems.map((st) => st.rel)];
     for (const r of files) { if (S.song !== cur) return; audioKeep.add(r); await decode(r); }
+    // the open song's copies first, so its Play never waits behind the next song's
+    const open = wpPts(), ahead = info.warp && info.warp.markers;
+    if (open) for (const [tag, a] of [['ful', S.full], ...Object.entries(S.stemAudio)]) { if (S.song !== cur) return; await wpGet(a, open, wpModeOf(tag)).p; }
+    if (ahead && ahead.length >= 2) for (const r of files) { const a = await decode(r); if (S.song !== cur) return; await wpGet(a, ahead.map((m) => [m[0], m[1]]), wpModeOf((info.stems.find((st) => st.rel === r) || {}).tag)).p; }
     if (S.song === cur && !prePred[nx]) prePred[nx] = await api('/api/cut/predict', { rel: nx });
   } catch (x) { delete preInfo[nx]; }
 }
