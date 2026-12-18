@@ -64,32 +64,38 @@ def shift_marks(m: dict, n: float) -> dict:
     return out
 
 
-def plan(song: Path, m: dict):
-    """(bars earlier, new Bar 1 time, renumbered markers) or None when Bar 1 stays."""
+def plan(song: Path, m: dict, tol: float = 0.12):
+    """(bars earlier, new Bar 1 time, renumbered markers) or None when Bar 1 stays. Bars are counted on the song's
+    own warp map (what Live plays), back from his Bar 1 to the first bar line at or after the first Drums/Tonal
+    sound. Where the map starts after that sound, the count goes on along Beat This's beats."""
     drop = m.get("drop")
     if drop is None:
         return None
     drop = float(drop)
-    bt = np.asarray(E.beats_for(song)[0], float)
-    new = E.music_bar1(song, bt, drop)
-    if new is None or new >= drop - 0.05:
+    t0 = E.first_instrument(song, drop)
+    if t0 is None or t0 > drop - 1.0:
         return None
-    ig, k = int(np.argmin(abs(bt - drop))), int(np.argmin(abs(bt - new)))
-    bars = int(round((ig - k) / 4))
-    if bars < 1:
-        return None
-    n = 4.0 * bars
     mk = sorted([[float(b), float(t)] for b, t in ((E.read_asd(song) or {}).get("markers") or [])])
     if len(mk) < 2:
         return None
-    if mk[0][0] <= -n + 1e-6:  # the map reaches back that far: the new 1 sits exactly on it (same grid)
-        t1 = float(np.interp(-n, [q[0] for q in mk], [q[1] for q in mk]))
-    else:  # the map starts later: put a marker on that Beat This beat
-        t1 = float(bt[k])
-        mk = [[-n, t1]] + mk
+    mb, mt = [q[0] for q in mk], [q[1] for q in mk]
+    n, t1 = 0.0, drop
+    while -(n + 4) >= mb[0] - 1e-6:  # back along the map, a bar at a time
+        t = float(np.interp(-(n + 4), mb, mt))
+        if t < t0 - tol:
+            break
+        n, t1 = n + 4, t
+    else:  # the map ends before the music starts: go on along Beat This's beats
+        bt = np.asarray(E.beats_for(song)[0], float)
+        k = int(np.argmin(abs(bt - float(np.interp(-n, mb, mt)))))
+        while k - 4 >= 0 and bt[k - 4] >= t0 - tol:
+            k -= 4
+            n, t1 = n + 4, float(bt[k])
+    if n < 4:
+        return None
     if not any(abs(q[0] + n) < 1e-6 for q in mk):
         mk = sorted(mk + [[-n, round(t1, 4)]])
-    return bars, t1, [[round(b + n, 4), t] for b, t in mk]
+    return int(n // 4), t1, [[round(b + n, 4), t] for b, t in mk]
 
 
 def set_songs():
