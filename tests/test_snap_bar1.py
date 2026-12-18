@@ -48,3 +48,16 @@ def test_bar1_stays_when_a_soft_intro_plays_in_it(monkeypatch):
     monkeypatch.setattr(E, "stem_hits", lambda s, tag: {"drm": [17.4, 17.9, 18.4]}.get(tag))
     monkeypatch.setattr(E, "first_instrument", lambda s, until, kinds=None: 0.3)  # a flute, heard by level
     assert E.bar1_on_music(Path("s"), 1.0, beats) == 1.0
+
+
+def test_zero_snap_moves_under_1ms_to_where_all_waves_cross_zero(tmp_path):
+    import numpy as np
+    import soundfile as sf
+    sr = 48000
+    x = np.arange(sr) / sr
+    f1, f2 = tmp_path / "a.wav", tmp_path / "b.wav"
+    sf.write(f1, np.sin(2 * np.pi * 200 * (x - 0.5004)), sr)  # crosses zero 0.4 ms after 0.5 s
+    sf.write(f2, np.sin(2 * np.pi * 200 * (x - 0.5004)) * 0.1, sr)
+    t = A.zero_snap(0.5, [f1, f2])
+    assert abs(t - 0.5004) < 0.0001 and abs(t - 0.5) <= 0.001
+    assert A.zero_snap(0.5, [tmp_path / "nope.wav"]) == 0.5
