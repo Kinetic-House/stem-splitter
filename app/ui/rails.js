@@ -128,7 +128,7 @@ function rlText(q) { const m = S.info ? M() : {};  // [question, fix line, chips
     const fl = c ? (c.feel === 'in3' ? 'slow128' : c.feel) : null, nm = (RL_FEELS.find((f) => f[0] === fl) || [0, FEELS[fl] || fl || ''])[1];
     return [`${esc(bpm)} BPM, ${esc(nm)}${c && c.live ? ' + Live' : ''}?`, rlIsLive() ? 'Live: the grid follows the drummer, a flag on every bar\'s 1 (dashed = old grid)' : 'Not right: pick a feel (the click changes), or T to tap the beat',
       [...RL_FEELS.map((f, j) => rlChip(String(j + 1), f[1], f[0] === fl)), rlChip('4', 'Live', c && c.live), rlChip('t', 'Tap')]]; }
-  if (q.k === 'end') return ['Still on the beat at the end?', 'Not right: drag a warp flag onto the hit where it drifts (dashed = old grid)', []];
+  if (q.k === 'end') return ['Still on the beat at the end?', 'Not right: drag a warp flag onto the hit where it drifts. To clear flags: highlight the waveform, drag up into the flag strip, press Delete', []];
   if (q.k === 'intro') { const ib = introBeat(), on = partsNow().some((p) => Math.abs(p.b) < 0.01 && p.name === 'Intro'), has = ib != null || on;
     return [has ? 'Intro here?' : 'No Intro?', has ? 'Not right: press ` where it starts (near Bar 1 = on Bar 1)' : 'Not right: press ` where the Intro starts', [rlChip('`', 'Intro')]]; }
   if (q.k === 'key' && !((m.key_check || {}).options || []).length) return [`Key: ${esc(S.info.key || 'none')} right?`, 'Not right: click the key in the toolbar', []];  // a test song asks even when Scan had one key
