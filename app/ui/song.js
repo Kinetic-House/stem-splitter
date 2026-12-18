@@ -29,13 +29,19 @@ function pruneAudio(keep) {
 }
 const decodeBusy = {};
 function decode(rel) {
-  if (audioCache[rel]) return Promise.resolve(audioCache[rel]);
-  if (!decodeBusy[rel]) decodeBusy[rel] = decode1(rel).finally(() => { delete decodeBusy[rel]; });
+  if (!decodeBusy[rel]) decodeBusy[rel] = (async () => {
+    const c = audioCache[rel];
+    if (c) { // the file may have been re-made since it was unpacked: the server's size + date must still match
+      try { const r = await fetch('/audio?rel=' + encodeURIComponent(rel), { headers: { Range: 'bytes=0-0' } });
+        if (r.headers.get('X-Audio-Sig') === c.sig) return c; } catch (x) { return c; }
+      delete audioCache[rel]; }
+    return decode1(rel);
+  })().finally(() => { delete decodeBusy[rel]; });
   return decodeBusy[rel];
 }
 async function decode1(rel) {
   actx = actx || new AudioContext();
-  const buf = await (await fetch('/audio?rel=' + encodeURIComponent(rel))).arrayBuffer();
+  const resp = await fetch('/audio?rel=' + encodeURIComponent(rel)), sig = resp.headers.get('X-Audio-Sig'), buf = await resp.arrayBuffer();
   const ab = await actx.decodeAudioData(buf);
   const ch = ab.numberOfChannels, n = ab.length, data = [];
   for (let c = 0; c < ch; c++) data.push(ab.getChannelData(c));
@@ -43,7 +49,7 @@ async function decode1(rel) {
   for (let i = 0; i < nb; i++) { let lo = 1, hi = -1; const a = i * B, z = Math.min(n, a + B); for (let c = 0; c < ch; c++) { const d = data[c]; for (let j = a; j < z; j++) { const v = d[j]; if (v < lo) lo = v; if (v > hi) hi = v; } } mn[i] = lo; mx[i] = hi; }
   const mnc = [], mxc = [];
   if (ch > 1) for (let c = 0; c < 2; c++) { const a0 = new Float32Array(nb), a1 = new Float32Array(nb), d = data[c]; for (let i = 0; i < nb; i++) { let lo = 1, hi = -1; const s0 = i * B, z = Math.min(n, s0 + B); for (let j = s0; j < z; j++) { const v = d[j]; if (v < lo) lo = v; if (v > hi) hi = v; } a0[i] = lo; a1[i] = hi; } mnc.push(a0); mxc.push(a1); }
-  const r = { ab, sr: ab.sampleRate, n, data, B, mn, mx, mnc: ch > 1 ? mnc : null, mxc: ch > 1 ? mxc : null, dur: ab.duration };
+  const r = { ab, sr: ab.sampleRate, n, data, B, mn, mx, mnc: ch > 1 ? mnc : null, mxc: ch > 1 ? mxc : null, dur: ab.duration, sig };
   if (!audioKeep.size || audioKeep.has(rel)) audioCache[rel] = r; return r;
 }
 // Andy 00:33 Dec 15 (card): switching to a folder the open song isn't in closes the song (empty waveform)
@@ -987,8 +993,16 @@ function draw() {
   const lanes = S.view === 'Lanes' ? [['ful', S.full]].concat(S.info.stems.filter((s) => S.stemAudio[s.tag]).map((s) => [s.tag, S.stemAudio[s.tag]])) : null;
   const drawWave = (a, color, y0, h, alpha, half) => {
     g.globalAlpha = alpha; g.fillStyle = color; g.strokeStyle = color;
-    const detail = (secAt(S.p0 + S.span) - secAt(S.p0)) * a.sr / W < 24;
-    if (detail) { g.beginPath(); for (let x = 0; x < W; x++) { const t = secAt(S.p0 + x * bpp), i = Math.floor(t * a.sr); const v = i >= 0 && i < a.n ? a.data[0][i] : 0; const yy = y0 + h / 2 - v * h / 2; x ? g.lineTo(x, yy) : g.moveTo(x, yy); } g.stroke(); }
+    const spp = (secAt(S.p0 + S.span) - secAt(S.p0)) * a.sr / W;  // samples per pixel
+    if (spp < 3) { g.beginPath(); for (let x = 0; x < W; x++) { const t = secAt(S.p0 + x * bpp), i = Math.floor(t * a.sr); let v = 0; if (i >= 0 && i < a.n) for (const d of a.data) if (Math.abs(d[i]) > Math.abs(v)) v = d[i]; const yy = y0 + h / 2 - v * h / 2; x ? g.lineTo(x, yy) : g.moveTo(x, yy); } g.stroke(); }
+    else if (spp < a.B) for (let x = 0; x < W; x++) {  // closer than one summary step: read the real samples, every channel (a summary step smeared hits ~5 ms)
+      const t0 = secAt(S.p0 + x * bpp), t1 = secAt(S.p0 + (x + 1) * bpp); if (t1 <= 0 || t0 * a.sr >= a.n) continue;
+      const i0 = Math.max(0, Math.floor(t0 * a.sr)), i1 = Math.min(a.n, Math.max(i0 + 1, Math.ceil(t1 * a.sr)));
+      let lo = 1, hi = -1; for (const d of a.data) for (let i = i0; i < i1; i++) { const v = d[i]; if (v < lo) lo = v; if (v > hi) hi = v; }
+      if (hi < lo) continue;
+      if (half) { const pk = Math.max(Math.abs(lo), Math.abs(hi)); g.fillRect(x, y0 + h - pk * h, 1, Math.max(1, pk * h)); }
+      else g.fillRect(x, y0 + h / 2 - hi * h / 2, 1, Math.max(1, (hi - lo) * h / 2));
+    }
     else for (let x = 0; x < W; x++) {
       const t0 = secAt(S.p0 + x * bpp), t1 = secAt(S.p0 + (x + 1) * bpp); if (t1 <= 0 || t0 * a.sr >= a.n) continue;  /* Andy 06:47: nothing before the file's start or after its end (was a solid block) */ let i0 = Math.max(0, Math.floor(t0 * a.sr / a.B)), i1 = Math.min(a.mn.length, Math.ceil(t1 * a.sr / a.B));
       if (i1 <= i0) { if (i0 >= a.mn.length) continue; i1 = i0 + 1; }
