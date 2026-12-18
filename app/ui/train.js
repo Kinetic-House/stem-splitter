@@ -537,7 +537,7 @@ document.addEventListener('contextmenu', (e) => {
   const onLine = lineB != null && Math.abs(beatToX(lineB, r.width) - x) <= 16;
   // Andy 00:49: on a transient (the little tick marks / a warp marker) it sets right on that hit
   let hit = null, best = 8; for (const m of S.warp || []) { const d = Math.abs(beatToX(m[0], r.width) - x); if (d < best) { best = d; hit = m[1]; } }
-  if (hit == null) { best = 8; for (const h of S.info.beats || []) { const d = Math.abs(beatToX(beatAt(h), r.width) - x); if (d < best) { best = d; hit = h; } } }
+  if (hit == null) { best = 8; for (const h of (typeof hitList === 'function' ? hitList() : S.info.beats || [])) { const d = Math.abs(beatToX(beatAt(h), r.width) - x); if (d < best) { best = d; hit = h; } } }
   const t = Math.max(0, onLine ? secAt(lineB) : hit != null ? hit : secAt(e.metaKey || e.ctrlKey ? xToBeat(e.clientX) : snapGrid(xToBeat(e.clientX))));
   const sw = (c) => `<span style="display:inline-block;width:9px;height:9px;margin:0 6px 0 2px;background:${c};border:1px solid #000;vertical-align:-1px"></span>`;
   const where = onLine ? (S.playing ? ' (on the playhead)' : ' (on the play-from line)') : hit != null ? ' (on the hit)' : '';

@@ -562,7 +562,7 @@ function dragBar1(e) {
       S.sel = 'w' + k; e.preventDefault(); el.setPointerCapture(e.pointerId); const x0 = e.clientX; S.drag111 = null;
       // Andy 03:21: fine control. A hit within 6 px wins, else the grid at this zoom (finer when zoomed in); ⌥ = no snap
       const hitNear = (cx, free) => { if (free) return Math.round(secAt(xToBeat(cx)) * 1000) / 1000; const px = cx - r.left; let best = 6, t = null;
-        for (const h of (S.info.beats || []).concat(S.warp.filter((q, j) => j !== k).map((q) => q[1]))) { const d = Math.abs(beatToX(beatAt(h), w) - px); if (d < best) { best = d; t = h; } }
+        for (const h of hitList().concat(S.warp.filter((q, j) => j !== k).map((q) => q[1]))) { const d = Math.abs(beatToX(beatAt(h), w) - px); if (d < best) { best = d; t = h; } }
         if (t != null) return t;
         /* Andy 01:44 Dec 15: zoomed in past the finest grid (a grid step wider than 40 px), Groove moves freely, to the ms */
         if (S.snap === false || gridNow() * w / S.span > 40) return Math.round(secAt(xToBeat(cx)) * 1000) / 1000;
@@ -635,7 +635,7 @@ function wGroupRange(base, grp) { const G = new Set(grp); let lo = -1e9, hi = 1e
     j = i + 1; while (j < base.length && G.has(j)) j++; if (j < base.length) hi = Math.min(hi, base[j][0] - 0.05 - base[i][0]); }
   return [lo, hi]; }
 // Live: ⌘ while grabbing a grey hit marker also makes markers on the hits just before and after it, where they sit now
-function wPinNeighbours(t) { const hits = (S.info.beats || []).slice().sort((a, b) => a - b), i = hits.findIndex((h) => Math.abs(h - t) < 0.0005); if (i < 0) return;
+function wPinNeighbours(t) { const hits = hitList().slice().sort((a, b) => a - b), i = hits.findIndex((h) => Math.abs(h - t) < 0.0005); if (i < 0) return;
   const add = [hits[i - 1], hits[i + 1]].filter((h) => h != null).map((h) => [Math.round(beatAt(h) * 1000) / 1000, h]).filter(([b, h]) => !S.warp.some((m) => Math.abs(m[0] - b) < 0.01 || Math.abs(m[1] - h) < 0.002));
   if (add.length) { S.warp = S.warp.concat(add).sort((a, c) => a[0] - c[0]); S.edit.markers = true; S.dirty = true; } }
 // grid: adaptive to the zoom unless fixed; Cmd+1 narrower, Cmd+2 wider, Cmd+4 snap on/off
@@ -668,11 +668,19 @@ function soundSpan() { const A = S.full; if (!A || !A.mx) return null; if (A._sn
 function zoomSound() { const sp = soundSpan(); if (!sp) return; if (S._zs && S._zs[0] === S.p0 && S._zs[1] === S.span && S._zs[2]) { const [p0, span] = S._zs[2]; S._zs = null; return zoomTo(p0, span); }  /* a second tap goes back */
   const back = [S.p0, S.span]; S.zoomStack = (S.zoomStack || []).concat([[S.p0, S.span]]); const a = beatAt(sp[0]), z = beatAt(sp[1]), m = Math.max(1, (z - a) * 0.02); S.followPaused = false; zoomTo(a - m, z - a + 2 * m); S._zs = [S.p0, S.span, back]; }
 function zoomWhole() { S.zoomStack = (S.zoomStack || []).concat([[S.p0, S.span]]); zoomTo(-1e9, 1e9); }  /* zoomTo caps it at the sound */
+// Andy 17:23 Dec 18: the hit marks on the warp strip (and what a marker snaps to). Where the Drums stem plays they are its hits
+// (drum_hits, heard from the stem); where nothing plays on the drums, Beat This's beats as before.
+function hitList() { const I = S.info; if (!I) return []; if (I._hl && I._hl.b === I.beats && I._hl.d === I.drum_hits) return I._hl.l;
+  const bt = I.beats || [], dh = (I.drum_hits || []).slice().sort((a, b) => a - b); let l = bt;
+  if (dh.length >= 8 && bt.length > 2) { const w = 2 * (bt[Math.min(bt.length - 1, 8)] - bt[7]) / 1 || 1;  // two beats' reach: a beat with no drum hit this near is outside the drums
+    const near = (t) => { let lo = 0, hi = dh.length; while (lo < hi) { const m = (lo + hi) >> 1; if (dh[m] < t) lo = m + 1; else hi = m; } return (lo < dh.length && dh[lo] - t < w) || (lo > 0 && t - dh[lo - 1] < w); };
+    l = dh.concat(bt.filter((t) => !near(t))).sort((a, b) => a - b); }
+  I._hl = { b: I.beats, d: I.drum_hits, l }; return l; }
 // hover marker: over the warp marker strip (as in Live), the nearest transient within a few pixels shows a ghost marker
 function onWaveHover(e) {
   const cv = $('#cv'), r = cv.getBoundingClientRect(), y = e.clientY - r.top, x = e.clientX - r.left; let g = null;
   if (S.warp && e.buttons === 0 && y < WARP_LANE && !(S.warp.some((m) => Math.abs(beatToX(m[0], r.width) - x) < 7))) {
-    let best = 11; for (const t of S.info.beats || []) { const d = Math.abs(beatToX(beatAt(t), r.width) - x); if (d < best) { best = d; g = { t }; } }
+    let best = 11; for (const t of hitList()) { const d = Math.abs(beatToX(beatAt(t), r.width) - x); if (d < best) { best = d; g = { t }; } }
   }
   if (e.buttons === 0) { const k = S.warp && y < WARP_LANE ? S.warp.findIndex((m) => m[0] !== 0 && Math.abs(beatToX(m[0], r.width) - x) < 7) : -1, rh = regionAtY(x, r.width, y, r.height), hr = rh ? rh[0].id + ':' + rh[1] : null;
     if (k !== S.hoverWarp || hr !== S.hoverRg) { S.hoverWarp = k; S.hoverRg = hr; draw(); }
@@ -791,7 +799,7 @@ async function onWaveDbl(e) {
 // Insert Warp Marker (Cmd+I, as Live): at the playhead while playing, else at the play point; snaps to the nearest detected hit unless Alt
 function warpAtPlayhead(raw) {
   const b0 = S.playing && S.playBeat != null ? S.playBeat : S.cursor; if (b0 == null) return toast('Set the play line first', 3000, 'Click the waveform.');
-  let b = b0; if (!raw) { const t0 = secAt(b0); let best = 0.08, bt = null; for (const t of S.info.beats || []) { const d = Math.abs(t - t0); if (d < best) { best = d; bt = t; } } if (bt != null) b = beatAt(bt); }
+  let b = b0; if (!raw) { const t0 = secAt(b0); let best = 0.08, bt = null; for (const t of hitList()) { const d = Math.abs(t - t0); if (d < best) { best = d; bt = t; } } if (bt != null) b = beatAt(bt); }
   addWarpAt(b);
 }
 function addWarpAt(b) {
@@ -1008,7 +1016,7 @@ function draw() {
   { // warp strip + transient ticks (drawn over the top of the waves)
     g.fillStyle = 'rgba(60,60,60,.2)'; g.fillRect(0, 0, W, WARP_LANE);  /* Andy 06:14: see-through so the grid lines show */ g.fillStyle = '#2a2a2a'; g.fillRect(0, WARP_LANE, W, 1);  // Andy 06:12 Dec 15: like Live's warp strip (bar lines run through it, light hit ticks)
     { const bs = Math.max(gridNow(), S.span / W * 3); for (const b of gridSteps(S.p0, S.p0 + S.span, bs)) { const x = Math.round(beatToX(b, W)) + .5; g.strokeStyle = onOne(b) ? 'rgba(0,0,0,.35)' : 'rgba(0,0,0,.15)'; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, WARP_LANE); g.stroke(); } }
-    g.fillStyle = '#7a7a7a'; { const tri = rulerStep(W) < barLen();  /* Live: small down-triangles once zoomed in to beats, tiny ticks further out */ const flagX = (S.warp || []).filter((m, k) => markLabel(k)).map((m) => beatToX(m[0], W)); if (tri) for (const t of S.info.beats || []) { const x = beatToX(beatAt(t), W);  /* Andy 03:42 Dec 17: hit marks only when zoomed in to beats */ if (x < 0 || x > W || flagX.some((f) => Math.abs(f - x) < 4)) continue;  /* no hit tick under a flag (Andy 07:26 Dec 16) */ if (tri) { g.beginPath(); g.moveTo(x - 3, 13); g.lineTo(x + 3, 13); g.lineTo(x, 16.5); g.closePath(); g.fill(); }  /* Live 13: small grey down-triangle at the foot of the strip */ else g.fillRect(Math.round(x), 14, 2, 3); } }
+    g.fillStyle = '#7a7a7a'; { const tri = rulerStep(W) < barLen();  /* Live: small down-triangles once zoomed in to beats, tiny ticks further out */ const flagX = (S.warp || []).filter((m, k) => markLabel(k)).map((m) => beatToX(m[0], W)); if (tri) for (const t of hitList()) { const x = beatToX(beatAt(t), W);  /* Andy 03:42 Dec 17: hit marks only when zoomed in to beats */ if (x < 0 || x > W || flagX.some((f) => Math.abs(f - x) < 4)) continue;  /* no hit tick under a flag (Andy 07:26 Dec 16) */ if (tri) { g.beginPath(); g.moveTo(x - 3, 13); g.lineTo(x + 3, 13); g.lineTo(x, 16.5); g.closePath(); g.fill(); }  /* Live 13: small grey down-triangle at the foot of the strip */ else g.fillRect(Math.round(x), 14, 2, 3); } }
     /* Andy 08:06 Dec 16: parts have NO lines in the waveform (or warp strip / bar numbers), just their colour wash */
     // play point and playhead go under the tabs and never above a tab's top edge (Andy 2026-12-11)
     // Andy 2026-12-16 06:53 (Live's look): the play-from line is a thin solid white line through the waves only (not the warp strip);
