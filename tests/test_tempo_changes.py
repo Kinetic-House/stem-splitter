@@ -136,3 +136,16 @@ def test_bar1_goes_on_first_bar_line_of_music(monkeypatch):
     for first, want in ((0.0, 0.0), (2.0, 2.0), (2.75, 4.0), (8.3, 10.0), (None, 16.0), (15.9, 16.0)):
         monkeypatch.setattr(E, "first_instrument", lambda s, t, f=first: f)
         assert E.music_bar1(None, beats, 16.0) == want, first
+
+
+def test_set_song_marks_follow_an_earlier_bar1():
+    """tools/bar1_music_move: a Bar 1 8 beats earlier renumbers everything in beats; seconds stay."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+    import bar1_music_move as B
+    m = {"drop": 16.0, "intro_beat": -8, "pickup_beat": None, "secA": [96, 128], "section": [16, 24.0],
+         "parts": [{"b": -8, "name": "Intro"}, {"b": 0, "name": "Verse"}], "note_tags": {"w:-4": ["Drum fill"], "p:3": ["x"]}}
+    s = B.shift_marks(m, 8.0)
+    assert s["intro_beat"] == 0 and "pickup_beat" not in s
+    assert s["secA"] == [104, 136] and s["section"] == [24, 24.0]
+    assert [q["b"] for q in s["parts"]] == [0, 8]
+    assert s["note_tags"] == {"w:4": ["Drum fill"], "p:3": ["x"]}
