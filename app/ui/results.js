@@ -25,7 +25,7 @@ const RES = (() => {
 
   function load() { const rel = S.song; if (!rel || !scoring()) return; clearTimeout(timer);
     timer = setTimeout(() => api('/api/song/score', { rel, parts: S.info && S.song === rel ? partsNow() : undefined }).then((r) => { timer = null; cur = r;
-      if (S.song === rel && scoring()) { rpRender(); render(true); rkRender(); } }).catch(() => { timer = null; }), 250); }
+      if (S.song === rel && scoring()) { rpRender(); render(true); rkRender(); } }).catch(() => { timer = null; cur = { rel, none: true, steps: [] }; if (S.song === rel && scoring()) { rpRender(); render(true); rkRender(); } }), 250); }  // no score for this song: say so, never sit on Loading… (walkthrough Dec 18)
   function of() { const r = cur && cur.rel === S.song ? cur : null; if (!r && !timer) load(); return r; }
   function box(step, b, near = 0.01) { const r = cur && cur.rel === S.song ? cur : null, st = r && (r.steps || []).find((x) => x.step === step);
     return (st && (st.boxes || []).find((x) => x.b != null && Math.abs(x.b - b) < near)) || null; }
@@ -37,6 +37,7 @@ const RES = (() => {
   const STEP = { Start: 'Bar 1' };
   function html(r) {
     if (!r) return `<div class="wvh"><b>Scan's guesses vs your answers</b></div><div class="wvnote">Loading…</div>`;
+    if (r.none) return `<div class="wvh"><b>Scan's guesses vs your answers</b></div><div class="wvnote">No score for this song yet. Check it to see how Scan did.</div>`;
     let h = `<div class="wvh"><b>Scan's guesses vs your answers</b><span>${r.set ? 'Set' : 'Not set yet'}</span></div>`;
     const order = typeof TORDER !== 'undefined' ? TORDER : [0, 7, 2, 1, 4, 5];
     order.forEach((i) => { const st = r.steps.find((x) => x.step === i); if (!st || (i === 5 && typeof tTestSong === 'function' && tTestSong())) return;  /* a test song has no Vocals step (Andy 05:04 Dec 18) */ const ok = st.boxes.filter((b) => b.s === 'ok').length, fx = st.boxes.filter((b) => b.s === 'fix').length;
