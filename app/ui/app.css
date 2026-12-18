@@ -1102,6 +1102,8 @@ body.shell #jobline>.jtxt,body.shell #jobline>span:first-child{order:1}body.shel
 body.shell #footbar .tb{background:transparent;border:0;color:var(--grey-300);min-height:20px;height:20px;padding:0 8px;font-size:12px;border-radius:var(--radius)}
 body.shell #footbar .tb:hover{background:var(--grey-750);color:var(--grey-0)}
 body.shell #statusmsg:not(:empty)+#jobline:not(:empty){border-left:1px solid var(--grey-750);padding-left:var(--sp-3)}
+/* Andy 01:17 Dec 18: the volume slider + metronome pop-ups open below the strip; lift the strip above the ruler, pads and stem column so they aren't hidden under the timeline */
+body.shell #songbar{z-index:35}
 
 /* 22. One Preferences menu (Andy 01:19-01:21 Dec 18): App-wide pages first, the folder's preset row only on its pages */
 #settings .phead{display:flex;align-items:center;gap:var(--sp-2)}#settings .phead b{font-size:14px;font-weight:400;color:var(--grey-0)}
