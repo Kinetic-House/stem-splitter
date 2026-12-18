@@ -115,9 +115,9 @@ def test_song_score_boxes_say_what_moved(song, monkeypatch):
     lanes.set_chord("x", 0, "C", b1=16)
     lanes.section_done("x", "ton", 0, draft=False)
     sc = {s["name"]: s for s in lanes.song_score("x")["steps"]}
-    assert sc["Start"]["boxes"][0]["s"] == "fix" and "earlier" in sc["Start"]["boxes"][0]["tip"]
+    assert sc["Bar 1"]["boxes"][0]["s"] == "fix" and "earlier" in sc["Bar 1"]["boxes"][0]["tip"]  # Bar 1 is its own step (Andy 05:04 Dec 18)
     assert [b["s"] for b in sc["Parts"]["boxes"]] == ["ok", "fix"] and "moved bar 6 → 5" in sc["Parts"]["boxes"][1]["tip"]
-    ch = sc["Chords"]["boxes"]
+    ch = sc["Chords + key"]["boxes"]
     assert ch[0]["s"] == "fix" and "Am → C" in ch[0]["tip"] and all(b["s"] == "todo" for b in ch[1:])
 
 

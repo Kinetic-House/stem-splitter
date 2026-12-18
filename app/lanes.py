@@ -723,7 +723,7 @@ def set_chord(rel: str, b0: float, chord: str | None, b1: float | None = None, d
 
 
 # ---------- the score: this song (top right) and every training song (Scores rows) ----------
-STEPS = [(0, "Start"), (2, "Parts"), (1, "Drums"), (4, "Chords"), (5, "Vocals")]  # Andy 21:42: Start, Parts, Drums, Chords, Vocals
+STEPS = [(0, "Beats"), (7, "Bar 1"), (2, "Parts"), (1, "Drums"), (4, "Chords + key"), (5, "Vocals")]  # Andy 05:04 Dec 18 (was Start, Parts, Drums, Chords, Vocals)
 LANE_OF = {1: "drm", 4: "ton", 5: "vox"}
 WORD = {"drm": "Drums", "ton": "Chord", "vox": "Vocal"}
 
@@ -770,14 +770,19 @@ def song_score(rel: str, parts: list | None = None) -> dict:
     s = E.rel_to_path(rel)
     m = E.mark_of(s)
     rec = train._read()["songs"].get(rel) or {}
-    done = list(rec.get("done") or []) + [False] * 7
+    done = list(rec.get("done") or []) + [False] * 8
     is_set = bool(m.get("confirmed"))
     g = m.get("app_guess") or {}
     bm = E._beat_map(s)
     steps = []
-    # Start: The Groove
+    # Beats (Andy 05:04 Dec 18: the first step, before Bar 1): Scan keeps no tempo guess to score against, so the step
+    # shows done or to check; the beat test scores Beat This against his grids
+    steps.append({"step": 0, "name": "Beats", "boxes": [] if (done[0] or is_set) else [{"s": "todo", "tip": "Beats: to check"}],
+                  "done": bool(done[0] or is_set)})
+    # Bar 1 (step 7; songs checked before Dec 18 did it in step 0)
+    b1_done = bool(done[7] or done[0] or is_set)
     box = []
-    if g.get("drop") is not None and m.get("drop") is not None and (done[0] or is_set):
+    if g.get("drop") is not None and m.get("drop") is not None and b1_done:
         d = float(m["drop"]) - float(g["drop"])
         if abs(d) <= 0.15:
             box.append({"s": "ok", "tip": "Bar 1: Scan right"})
@@ -786,7 +791,7 @@ def song_score(rel: str, parts: list | None = None) -> dict:
             box.append({"s": "fix", "tip": f"Bar 1: moved {_bar_word(round(db * 4) / 4)}"})
     else:
         box.append({"s": "todo", "tip": "Bar 1: to check"})
-    steps.append({"step": 0, "name": "Start", "boxes": box, "done": bool(done[0] or is_set)})
+    steps.append({"step": 7, "name": "Bar 1", "boxes": box, "done": b1_done})
     # Parts: each part he marked, and each part Scan guessed that he took out (partscore.py, the one rule)
     box = []
     ps = m.get("parts") or [] if parts is None else parts
@@ -807,7 +812,7 @@ def song_score(rel: str, parts: list | None = None) -> dict:
         stem = LANE_OF[i]
         has = E.stem_path(s, stem) is not None
         b = _lane_boxes(rel, stem, drafts=True) if has else []
-        steps.append({"step": i, "name": nm, "boxes": b, "done": bool(done[6] if i == 1 else done[i]), "none": not b})
+        steps.append({"step": i, "name": "Chords + key" if i == 4 else nm, "boxes": b, "done": bool(done[6] if i == 1 else done[i]), "none": not b})
     return {"rel": rel, "steps": steps, "set": is_set, "train": is_set}
 
 

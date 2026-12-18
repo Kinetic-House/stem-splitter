@@ -38,9 +38,9 @@ const RES = (() => {
   function html(r) {
     if (!r) return `<div class="wvh"><b>Scan's guesses vs your answers</b></div><div class="wvnote">Loading…</div>`;
     let h = `<div class="wvh"><b>Scan's guesses vs your answers</b><span>${r.set ? 'Set' : 'Not set yet'}</span></div>`;
-    const order = typeof TORDER !== 'undefined' ? TORDER : [0, 2, 1, 4, 5];
-    order.forEach((i) => { const st = r.steps.find((x) => x.step === i); if (!st) return; const ok = st.boxes.filter((b) => b.s === 'ok').length, fx = st.boxes.filter((b) => b.s === 'fix').length;
-      const sum = st.none ? '<span class="td">no stem</span>' : ok + fx ? `<span class="${fx ? 'fx' : 'ok'}">${ok} of ${ok + fx} right</span>` : '<span class="td">to check</span>';
+    const order = typeof TORDER !== 'undefined' ? TORDER : [0, 7, 2, 1, 4, 5];
+    order.forEach((i) => { const st = r.steps.find((x) => x.step === i); if (!st || (i === 5 && typeof tTestSong === 'function' && tTestSong())) return;  /* a test song has no Vocals step (Andy 05:04 Dec 18) */ const ok = st.boxes.filter((b) => b.s === 'ok').length, fx = st.boxes.filter((b) => b.s === 'fix').length;
+      const sum = st.none ? '<span class="td">no stem</span>' : ok + fx ? `<span class="${fx ? 'fx' : 'ok'}">${ok} of ${ok + fx} right</span>` : st.done ? '<span class="ok">done</span>' : '<span class="td">to check</span>';
       const chips = st.none ? '' : st.boxes.map((b) => `<i class="${b.s}">${esc(b.tip.replace(/ \(to check\)$/, '').replace(/: Scan right$/, ''))}</i>`).join('');
       h += `<div class="wvr"><span class="n">${esc(STEP[st.name] || st.name)}</span><span class="v">${sum}</span><span class="c">${chips}</span></div>`; });
     return h + '<div class="wvk"><span><i class="ok"></i>Scan was right</span><span><i class="fix"></i>you fixed it</span><span><i class="todo"></i>to check</span></div>';

@@ -54,7 +54,7 @@ def _write(d: dict):
     tmp.replace(FILE)
 
 
-NSTEPS = 7  # 0 Start, 1 Drums (tap-in), 2 Parts, 3 Fills (folded into Parts), 4 Chords, 5 Vocals, 6 Drum names (Andy 21:30-21:42 Dec 16)
+NSTEPS = 8  # 0 Beats (was Start), 1 Drums (tap-in), 2 Parts, 3 Fills (folded into Parts), 4 Chords + key, 5 Vocals, 6 Drum names (Andy 21:30-21:42 Dec 16), 7 Bar 1 (Andy 05:04 Dec 18)
 
 
 def rename(old_rel: str, new_rel: str):
@@ -100,7 +100,7 @@ def view(prefix: str = "") -> dict:
 def set_step(rel: str, step: int, done: bool | None = None, at: int | None = None) -> dict:
     """He finished (or went back to) a step. step 0-6; at = the step he is on now."""
     if not 0 <= int(step) < NSTEPS:
-        raise ValueError("step is 0-6")
+        raise ValueError("step is 0-7")
     with _LOCK:
         d = _read()
         x = _rec(d, rel)
