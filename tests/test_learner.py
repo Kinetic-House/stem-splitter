@@ -207,3 +207,18 @@ def test_helping_needs_a_gain_of_two():
     import learner as L
     assert L._verdict({"ok": True, "down": [], "before": {"one": 23}, "after": {"one": 24}}, "one") == "neutral"
     assert L._verdict({"ok": True, "down": [], "before": {"one": 23}, "after": {"one": 25}}, "one") == "helping"
+
+
+def test_lessons_start_by_themselves(tmp_path, monkeypatch):
+    """Andy 03:01 Dec 18: every set song teaches Scan and Learn now is gone, so 5 set songs start a lesson unless
+    autoLessons is Off."""
+    root, nb, E, L = setup(tmp_path, monkeypatch)
+    started = []
+    monkeypatch.setattr(L, "start", lambda *a, **k: started.append(1))
+    monkeypatch.setattr(L, "due", lambda: L.EVERY)
+    monkeypatch.setattr(E, "job", lambda: {})
+    L.on_confirm()
+    assert started == [1]
+    E._write(E.STATE / "settings.json", {"autoLessons": "Off"})
+    L.on_confirm()
+    assert started == [1]
