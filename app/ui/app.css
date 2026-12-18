@@ -1112,3 +1112,16 @@ body.shell #songbar{z-index:35}
 #settings .pwatch{display:flex;align-items:center;justify-content:flex-end;gap:var(--sp-2);min-width:0}#settings .pwatch .mut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
 #settings .card label:has(.pwatch){grid-template-columns:minmax(0,1fr) auto}
 #settings .card>.mut{margin-top:var(--sp-1)}
+/* 22b. Preferences balance + readability (Andy 01:30 Dec 18): Live's panel grey with the dark value boxes, a darker
+   page list with Live's blue-grey picked row, 30px setting rows with the thin row line, and labels near their controls */
+#settings{background:var(--panel)}
+#settings .pnav{background:var(--grey-900)}
+#settings .pnb{color:var(--grey-200);min-height:var(--row-h);padding:0 14px}#settings .pnb:hover{background:var(--grey-750);color:var(--grey-0)}
+#settings .pnb.on{background:var(--picked);color:var(--picked-ink)}
+#settings .pscope{color:var(--grey-400)}
+#settings .pbody>.card,#settings .prow{max-width:460px}
+#settings .card label{min-height:var(--row-h);border-bottom:1px solid var(--line-row)}
+#settings .card h4{margin-top:16px;padding-top:0;border-top:0}
+#settings .card h3{margin-bottom:var(--sp-2)}
+#settings .card .ex{margin-top:var(--sp-2)}
+#settings .card label input.sel,#settings .card label select.sel{background:var(--grey-900)}
