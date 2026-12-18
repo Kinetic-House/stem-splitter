@@ -175,6 +175,30 @@ def _env_onsets(env, rise_db: float = 4.0, floor_db: float = -24.0, fps: int = 1
     return out
 
 
+def _env_hits(env, rise_db: float = 6.0, floor_db: float = -26.0, fps: int = 100, gap: int = 6) -> list:
+    """Hit times for the warp strip from a 100 fps loudness envelope. Steadier than _env_onsets: the level is smoothed over
+    3 frames (the 10 ms level jumps 10-15 dB frame to frame on hihats), a hit is the biggest rise within +-3 frames, and the
+    rise is measured against the quietest of the last 4 smoothed frames."""
+    e = np.asarray(env, float)
+    if len(e) < 12:
+        return []
+    p = e ** 2
+    sm = np.sqrt((np.roll(p, 1) + p + np.roll(p, -1)) / 3.0)
+    sm[0], sm[-1] = e[0], e[-1]
+    db = 20 * np.log10(sm + 1e-6)
+    ref = np.percentile(db, 95)
+    prev = np.minimum.reduce([np.roll(db, k) for k in (1, 2, 3, 4)])
+    rise = db - prev
+    rise[:4] = 0
+    lm = np.maximum.reduce([np.roll(rise, k) for k in (-3, -2, -1, 1, 2, 3)])
+    out, last = [], -10 ** 6
+    for i in range(4, len(db) - 3):
+        if rise[i] >= rise_db and rise[i] > lm[i] - 1e-9 and db[i:i + 4].max() >= ref + floor_db and i - last >= gap:
+            out.append((i - 1) / fps)  # the 3-frame smoothing sees a hit one frame early
+            last = i
+    return out
+
+
 # ---------- the cheap sorter (lab hits14 v1 + v2, on the window only) ----------
 SR, HOP = 22050, 256
 EDGES = np.geomspace(40, 11000, 17)

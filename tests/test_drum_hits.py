@@ -38,3 +38,13 @@ def test_none_without_a_heard_or_present_stem(monkeypatch):
     assert E.drum_hits(Path("s")) is None
     monkeypatch.setattr(E, "stem_path", lambda s, t: None)
     assert E.drum_hits(Path("s")) is None
+
+
+def test_jagged_quiet_floor_gives_no_false_hits():
+    from drums import _env_hits
+    rng = np.random.default_rng(1)
+    e = 0.003 * np.exp(rng.normal(0, 0.6, 3000))  # the 10 ms level jumps around on a noise floor
+    for t in np.arange(1, 29, 0.5):
+        e[int(t * 100):int(t * 100) + 8] = 0.5 * np.exp(-np.arange(8) * 0.3) + 0.003
+    hits = _env_hits(e)
+    assert len(hits) == 56 and abs(hits[0] - 1.0) < 0.015

@@ -715,8 +715,8 @@ def drum_hits(song: Path):
     h = _hear()
     if not h.heard(f):
         return None
-    from drums import _env_onsets
-    return [round(float(t), 3) for t in _env_onsets(h.env(f))]
+    from drums import _env_hits
+    return [round(float(t), 3) for t in _env_hits(h.env(f))]
 
 
 def beats_for(song: Path):
