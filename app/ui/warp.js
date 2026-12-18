@@ -195,7 +195,7 @@ const wpSig = (pts) => pts.map((p) => (+p[0]).toFixed(4) + ':' + (+p[1]).toFixed
 function wpPts() { if (!S.warp || S.warp.length < 2 || S.version) return null; const p = mapPts(); return p && p.length >= 2 ? p : null; }
 function wpWorker() {
   if (WP.worker) return WP.worker;
-  const code = [wpInterp, wpTimeline, wpPlan, wpPick, wpFit, wpRender, wpStretch, wpStretchPart, wpOnsets, wpCuts, wpBeatsRender, wpBeats, wpBeatsPart].map(String).join('\n') +
+  const code = [wpInterp, wpSections, wpMainTempo, wpSongTempo, wpTimeline, wpPlan, wpPick, wpFit, wpRender, wpStretch, wpStretchPart, wpOnsets, wpCuts, wpBeatsRender, wpBeats, wpBeatsPart].map(String).join('\n') +
     '\nconst wpWant = ' + String(wpWant) + ', wpPieces = ' + String(wpPieces) + ';' +
     // a job: the whole stretch, or (old map + its saved state given) only the part that changed; null part = do the whole
     '\nonmessage = (e) => { const { id, pts, oldPts, st, dur, sr, chans, mode } = e.data, tl = wpTimeline(pts, dur), beats = mode === "beats";' +
