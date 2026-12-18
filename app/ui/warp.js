@@ -209,9 +209,10 @@ function wpWorker() {
   return WP.worker;
 }
 // {sig, tl, ab (null = play the original as it is), st (frame spots / drum cuts, to redo only a part next time), p (promise), ready}
-const wpMode = (a) => (S.stemAudio && a === S.stemAudio.drm ? 'beats' : 'tones');  // the drum stem warps like Live's Beats mode
-function wpGet(a, pts) {
-  const mode = wpMode(a), sig = mode + '|' + wpSig(pts), old = WP.cache.get(a); if (old && old.sig === sig) return old;
+const wpModeOf = (tag) => (tag === 'drm' ? 'beats' : 'tones');
+const wpMode = (a) => wpModeOf(S.stemAudio && a === S.stemAudio.drm ? 'drm' : '');  // the drum stem warps like Live's Beats mode
+function wpGet(a, pts, mode = wpMode(a)) {  // mode: given for a song loaded ahead (not in S.stemAudio yet)
+  const sig = mode + '|' + wpSig(pts), old = WP.cache.get(a); if (old && old.sig === sig) return old;
   const tl = wpTimeline(pts.map((q) => [+q[0], +q[1]]), a.dur), c = { sig, tl, ab: null, st: null, ready: false };
   if (wpIsStraight(tl)) { c.ready = true; c.p = Promise.resolve(c); WP.cache.set(a, c); return c; }
   // build on the last finished copy of this audio (same mode, same length): only the stretch around the moved marker is redone
