@@ -153,10 +153,11 @@ function rlHint(h) { let el = $('#rlhint'); const sb = $('#songbar');
 function rlBar() { const el = $('#tqbar'); if (!el || !railsOn() || !S.song || RL.rel !== S.song) return rlHint(null);
   const q = rlQ(), [t, fix, chips] = rlText(q), last = !RL.review && RL.i >= RL.qs.length - 1 && typeof tNext === 'function' && tNext(S.tstep || 0) == null && !(q && q.k === 'play');
   const lastRev = RL.review && RL.review.i >= RL.review.items.length - 1 && tNext(S.tstep || 0) == null, set = !!(last || lastRev);
-  RL.panelQ = { btn: set ? 'Set song' : 'Next', set };
+  const wo = set && typeof tWarpOnly === 'function' && tWarpOnly();  // warp first (Andy 16:33 Dec 18): the last Enter opens the next test song, no Set
+  RL.panelQ = { btn: wo ? 'Next song' : set ? 'Set song' : 'Next', set };
   if (typeof learnFoot === 'function') learnFoot();
   // Andy 22:57: Next everywhere, Set song on the last (it saves the song); 22:58: Skip = a small grey link
-  const h = `<button class="tb go" data-rl="yes" title="${set ? 'Saves and sets this song, Scan learns from it, opens the next song' : 'Next question'} (Enter)">${document.body.classList.contains('rlbusy') ? 'Saving…' : `${set ? 'Set song' : 'Next'} ↵`}</button><button class="rlskip" data-rl="skip" title="Not now, Bad file or No beat">Skip song</button>`;
+  const h = `<button class="tb go" data-rl="yes" title="${wo ? 'Keeps your Beats and Bar 1 answers and opens the next test song' : set ? 'Saves and sets this song, Scan learns from it, opens the next song' : 'Next question'} (Enter)">${document.body.classList.contains('rlbusy') ? 'Saving…' : `${wo ? 'Next song' : set ? 'Set song' : 'Next'} ↵`}</button><button class="rlskip" data-rl="skip" title="Not now, Bad file or No beat">Skip song</button>`;
   const ch = chips.map(([k, l, on]) => `<button class="rlchip${on ? ' on' : ''}" data-rlpress="${esc(k)}" title="Press ${k === '`' ? '`' : k.toUpperCase()}"><b>${k === '`' ? '`' : esc(k.toUpperCase())}</b>${l}</button>`).join('');
   /* Andy 06:25 Dec 16: no "Not right: …" help text in the question box (it made Next jump) */ rlHint(`<span class="rlhq">${t}</span>${ch ? `<span class="rlch">${ch}</span>` : ''}<span class="rlgo">${h}</span>`);
   if (el.innerHTML !== '') el.innerHTML = ''; }

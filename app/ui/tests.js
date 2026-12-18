@@ -32,7 +32,8 @@ function testFolder(run) { const dirs = run.rels.map((r) => r.split('/').slice(0
 // Andy 17:37 Dec 16: "make the button start the tests and go down the list": the panel's list keeps one fixed order
 // (set songs stay in place with a ✓) and Learn walks it top to bottom; a song skipped "for now" comes after the rest
 function testNextRel(cur) { const run = testsShownRun(); if (!run) return null; const T = (S.train && S.train.songs) || {};
-  const left = run.rels.filter((r) => r !== cur && inTestRun(r)), sk = (r) => (T[r] || {}).skipped_at || 0;
+  const b1 = (r) => typeof WARP_FIRST !== 'undefined' && WARP_FIRST && !!((T[r] || {}).done || [])[7];  // warp first: a song whose Bar 1 he checked is done for now
+  const left = run.rels.filter((r) => r !== cur && inTestRun(r) && !b1(r)), sk = (r) => (T[r] || {}).skipped_at || 0;
   return left.find((r) => !sk(r)) || left.sort((a, b) => sk(a) - sk(b))[0] || null; }
 function testPct([r, o]) { return o ? Math.round(100 * r / o) : null; }
 function testScoreHtml(run, big) {

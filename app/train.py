@@ -371,7 +371,8 @@ def score(songs: dict) -> dict:
     tol = 0.15
     out = {k: [0, 0] for k in ("one", "intro", "parts", "drums")}
     for rel, x in songs.items():
-        if not x.get("confirmed_at"):
+        bar1_only = not x.get("confirmed_at") and len(x.get("done") or []) > 7 and bool(x["done"][7])
+        if not x.get("confirmed_at") and not bar1_only:  # Andy 16:33 Dec 18 (warp first): a checked Bar 1 counts unset
             continue
         try:
             m = E.mark_of(E.rel_to_path(rel)) or {}
@@ -380,11 +381,13 @@ def score(songs: dict) -> dict:
         g = m.get("app_guess") or {}
         intro = E.intro_part_t(E.rel_to_path(rel), m) if any(p.get("name") == "Intro" for p in m.get("parts") or []) else (m.get("intro_time") if m.get("intro") not in (None, "none", "pickup") else None)  # Andy 07:36 Dec 16: the Intro part
         for k, a, b in (("one", g.get("drop"), m.get("drop")), ("intro", g.get("intro"), intro)):
-            if "drop" not in g and k == "one":
+            if ("drop" not in g and k == "one") or (bar1_only and k != "one"):
                 continue
             out[k][1] += 1
             if (a is None and b is None) or (a is not None and b is not None and abs(float(a) - float(b)) <= tol):
                 out[k][0] += 1
+        if bar1_only:
+            continue
         if g.get("parts") is not None and m.get("parts") is not None:
             pa, pb = g["parts"], m["parts"]
             out["parts"][1] += 1
