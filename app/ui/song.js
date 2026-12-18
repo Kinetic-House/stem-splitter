@@ -833,7 +833,7 @@ function updateHdr() {
       const p = mapPts(), main = p.length > 2 ? wpMainTempo(p) : null;
       t.title = main ? `This song changes tempo. It plays at ${Math.round(main)}, the tempo most of it is played at:\n`
         + wpSections(p).filter((x) => x.beats >= 16).map((x) => `Bars ${barNo(x.b0)} to ${barNo(x.b1 - 1e-6)}: ${x.bpm.toFixed(1)}`).join('\n') + '\n\n' + t.dataset.tip : t.dataset.tip; }
-    if (f) { f.textContent = (FEELS[o.feel] || o.feel) + (o.live ? ' · Live' : ''); f.classList.toggle('on', !!S.tf && (o.feel !== b0.feel || !!o.live !== b0.live)); } }
+    if (f) { f.textContent = (FEELS[o.feel] || o.feel); f.classList.toggle('on', !!S.tf && (o.feel !== b0.feel || !!o.live !== b0.live)); } }
   // one readout (Andy 2026-12-11): the selection's length in beats when there is one, else how much is in view
   const st = $('#spantxt');
   if (has) {

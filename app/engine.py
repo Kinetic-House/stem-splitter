@@ -544,8 +544,14 @@ def song_feel(x: dict, m: dict | None = None) -> str | None:
     return "straight"
 
 
+LIVE_TEMPO = False  # Andy 08:27 Dec 18: "Drop Live tempo, Feel a tag"
+
+
 def song_live(x: dict, m: dict | None = None) -> bool:
-    """The Live tempo switch for the tray: his switch, an old feel "live", else a loose count with no feel picked."""
+    """The Live tempo switch for the tray: his switch, an old feel "live", else a loose count with no feel picked.
+    Always False since Live tempo was dropped (Andy 08:27 Dec 18)."""
+    if not LIVE_TEMPO:
+        return False
     m = m or {}
     if m.get("live") is not None:
         return bool(m["live"])
@@ -1864,8 +1870,10 @@ def feel_from_groove(rel: str, drop: float | None = None, keep: bool = False) ->
 
 
 def song_is_live(song: Path) -> str:
-    """Is the song's feel Live tempo? "pick" when Andy picked it, "auto" for a loose count (steady below
-    FEEL_NUM["steady"]); the grid tests a straight fit first for "auto" (Andy 15:50: the tracker can wander). "" = no."""
+    """Live tempo (a marker on every bar's 1) is gone (Andy 08:27 Dec 18 card): the warp markers already go wherever
+    the music drifts, timed from the drums (app_steps.anchor_markers). Always "" now; the old rule is kept below."""
+    if not LIVE_TEMPO:
+        return ""
     try:
         m = mark_of(song)
         if m.get("live") is not None:  # Andy 05:41 Dec 16: the Live switch, whatever the feel

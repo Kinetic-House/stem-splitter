@@ -19,7 +19,7 @@
 // Loaded BEFORE train.js so its keys come first; it hooks the other screens once they have all loaded.
 
 const RL = { qs: [], i: 0, step: null, rel: null, review: null, play: null, sig: null, sigT: 0, chord: null, keyPick: null, setN: 0 };
-const RL_FEELS = [['straight', 'Straight'], ['swung', 'Shuffle'], ['slow128', 'Triplet']];  // + key 4: the Live tempo switch (Andy 05:41 Dec 16)
+const RL_FEELS = [['straight', 'Straight'], ['swung', 'Shuffle'], ['slow128', 'Triplet']];  // Andy 08:27 Dec 18: the Live tempo switch is gone
 const rlName = (rel) => String(rel || '').split('/').pop().replace(/\.(flac|wav)$/i, '').replace(/ \(ful\)$/, '');
 function railsOn() { return learnActive() && !S.railsOff && tScanned(S.song); }
 function rlSet(k, dflt) { const v = (S.settings || {})[k]; return v == null ? dflt : v === true || v === 'On'; }
@@ -126,8 +126,8 @@ function rlText(q) { const m = S.info ? M() : {};  // [question, fix line, chips
   if (q.k === 'one') return ['Bar 1 right?', 'Not right: drag the 1 on the bar numbers, or press 1 on the beat', []];
   if (q.k === 'count') { const c = typeof tfCur === 'function' ? tfCur() : null, bpm = c ? String(tfLabel(c)).split(' · ')[0] : '';
     const fl = c ? (c.feel === 'in3' ? 'slow128' : c.feel) : null, nm = (RL_FEELS.find((f) => f[0] === fl) || [0, FEELS[fl] || fl || ''])[1];
-    return [`${esc(bpm)} BPM, ${esc(nm)}${c && c.live ? ' + Live' : ''}?`, rlIsLive() ? 'Live: the grid follows the drummer, a flag on every bar\'s 1 (dashed = old grid)' : 'Not right: pick a feel (the click changes), or T to tap the beat',
-      [...RL_FEELS.map((f, j) => rlChip(String(j + 1), f[1], f[0] === fl)), rlChip('4', 'Live', c && c.live), rlChip('t', 'Tap')]]; }
+    return [`${esc(bpm)} BPM, ${esc(nm)}?`, 'Not right: pick a feel (the click changes), or T to tap the beat',
+      [...RL_FEELS.map((f, j) => rlChip(String(j + 1), f[1], f[0] === fl)), rlChip('t', 'Tap')]]; }
   if (q.k === 'end') return ['Still on the beat at the end?', 'Not right: drag a warp flag onto the hit where it drifts. To clear flags: highlight the waveform, drag up into the flag strip, press Delete', []];
   if (q.k === 'intro') { const ib = introBeat(), on = partsNow().some((p) => Math.abs(p.b) < 0.01 && p.name === 'Intro'), has = ib != null || on;
     return [has ? 'Intro here?' : 'No Intro?', has ? 'Not right: press ` where it starts (near Bar 1 = on Bar 1)' : 'Not right: press ` where the Intro starts', [rlChip('`', 'Intro')]]; }
@@ -446,7 +446,7 @@ addEventListener('keydown', (e) => {
   if (k === 'Escape' && plain && !e.shiftKey) { const cm = $('#ctx'); if (cm && cm.style.display === 'block') return; if (S.selRange || S.sel === 'part' || S.sel === 'rg') return; stop2(); return railsLeave(); }
   if (k === 'Enter' && plain) { stop2(); if (e.repeat) return; return e.shiftKey ? rlBack() : rlYes(); }
   if (!q || !plain) return;
-  if (q.k === 'count' && /^[1-4]$/.test(k) && !e.shiftKey) { stop2(); const c = tfCur(); tfPick(k === '4' ? { ...c, live: !c.live } : { ...c, feel: RL_FEELS[+k - 1][0] }); return rlBar(); }
+  if (q.k === 'count' && /^[1-3]$/.test(k) && !e.shiftKey) { stop2(); const c = tfCur(); tfPick({ ...c, feel: RL_FEELS[+k - 1][0] }); return rlBar(); }  // Andy 08:27 Dec 18: no Live tempo (key 4 gone)
   if (q.k === 'key' && /^[1-9]$/.test(k) && !e.shiftKey) { stop2(); return rlKeyPick(+k - 1); }
   if (q.k === 'intro' && k === '`') { stop2(); return rlIntroTap(); }
   if (q.k === 'one' && k === '`') { stop2(); return toast('The Intro is a part now', 2500, 'Tap ` while the parts play.'); }  // Andy 07:36 Dec 16
