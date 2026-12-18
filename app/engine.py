@@ -2218,12 +2218,7 @@ def _save_song(rel: str, edit: dict):
         tray_flags_clear(rel)  # audit Dec 15: nor is a Learn draft (Enter on a step, Esc, Skip, Leave open): it marked the song reviewed, so it left Learn for Export
     # Andy 2026-12-12: Save and Confirm change only this song; the Teach button makes it a lesson (tuning.teach)
     tray_update(rel, auto=None, **({"fix_flags": flags_before} if flags_before else {}))
-    if fields.get("confirmed"):  # Andy 2026-12-18: Set sends the song to Live (again after an edit, so Live has the change)
-        try:
-            import rack
-            rack.send_on_set(rel)
-        except Exception as e:  # noqa: BLE001
-            _log(f"{song.name}: not sent to Live ({e})")
+    # Andy 2026-12-18 20:20: Set never sends to Live; only the Export tab does
     out = song_info(rel, compute_beats=False)
     if refit:
         out["refit"] = refit
