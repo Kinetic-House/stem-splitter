@@ -707,16 +707,26 @@ def tray_step(rel, step, val):
 
 # ---------- beats ----------
 def drum_hits(song: Path):
-    """Hit times (s) heard in the Drums stem, for the warp strip's hit marks and snapping. Only from a stem already
-    listened to (no new decode here); None when there is no drum stem or it hasn't been heard."""
+    """Hit times (s) heard in the Drums stem, for the warp strip's hit marks and snapping (spectral flux, so a hihat over a
+    steady bed of hats still shows). Found once per stem and saved in STATE/hits/ (rebuilt when the file changes); None
+    when there is no drum stem."""
     f = stem_path(song, "drm")
-    if not f or "Silent stems" in str(f.parent):
+    if not f or "Silent stems" in str(f.parent) or not Path(f).exists():
         return None
-    h = _hear()
-    if not h.heard(f):
-        return None
-    from drums import _env_onsets
-    return [round(float(t), 3) for t in _env_onsets(h.env(f))]
+    import hashlib
+    import json
+    st = Path(f).stat()
+    d = _hear()._dir().parent / "hits"
+    d.mkdir(parents=True, exist_ok=True)
+    cf = d / (hashlib.sha1(f"{f}|{st.st_size}|{int(st.st_mtime)}|v1".encode()).hexdigest()[:20] + ".json")
+    try:
+        return json.loads(cf.read_text())
+    except Exception:  # noqa: BLE001
+        pass
+    from drums import flux_hits
+    hits = flux_hits(f)
+    _write_bytes(cf, json.dumps(hits).encode())
+    return hits
 
 
 def beats_for(song: Path):

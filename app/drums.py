@@ -175,6 +175,50 @@ def _env_onsets(env, rise_db: float = 4.0, floor_db: float = -24.0, fps: int = 1
     return out
 
 
+def flux_hits(f, sr: int = 22050, hop: int = 128, delta: float = 0.07, back: int = 2, lead: int = 1024) -> list:
+    """Hit times (s) found by spectral flux on the Drums stem file, for the warp strip. Unlike a loudness envelope it sees a
+    hihat sitting on a bed of steady hats: a hit is a jump in how much NEW energy shows up across 48 sound bands.
+    Same recipe as librosa's onset_detect (normalised flux, picked where it is the local max and clearly over its
+    surroundings), each hit moved back to the start of its rise."""
+    import soundfile as sf
+    from scipy.signal import resample_poly, stft
+    x, r = sf.read(str(f), dtype="float32", always_2d=True)
+    x = x.mean(1)
+    if r != sr:
+        g = gcd(sr, int(r))
+        x = resample_poly(x, sr // g, int(r) // g).astype(np.float32)
+    if len(x) < 4096:
+        return []
+    fr, _, Z = stft(x, sr, nperseg=1024, noverlap=1024 - hop, boundary=None)
+    P = np.abs(Z) ** 2
+    edges = np.geomspace(60, 10000, 49)
+    B = np.array([P[(fr >= a) & (fr < b)].sum(0) for a, b in zip(edges[:-1], edges[1:])])
+    L = 10 * np.log10(B + 1e-10)
+    L = np.maximum(L, L.max() - 80)  # nothing below 80 dB under the loudest bit
+    fl = np.r_[0, np.maximum(L[:, 1:] - L[:, :-1], 0).mean(0)]
+    fl = fl - fl.min()
+    if fl.max() <= 0:
+        return []
+    fl = fl / fl.max()
+    fps = sr / hop
+    pm, pa, wait = int(0.03 * fps) + 1, int(0.1 * fps), int(0.03 * fps)
+    c = np.cumsum(np.r_[0, fl])
+    out, last = [], -10 ** 6
+    for i in range(1, len(fl)):
+        lo = max(0, i - pm)
+        if fl[i] < fl[lo:i + 1].max() - 1e-12:
+            continue
+        a, z = max(0, i - pa), min(len(fl), i + pa + 1)
+        if fl[i] < (c[z] - c[a]) / (z - a) + delta or i - last <= wait:
+            continue
+        j = i
+        while j > 0 and i - j < back and fl[j - 1] < fl[j]:  # back to where the rise began (a few frames at most)
+            j -= 1
+        out.append(j)
+        last = i
+    return [round((j * hop + lead) / sr, 3) for j in out]  # lead = the right edge of the frame window, where a hit first shows
+
+
 # ---------- the cheap sorter (lab hits14 v1 + v2, on the window only) ----------
 SR, HOP = 22050, 256
 EDGES = np.geomspace(40, 11000, 17)
