@@ -187,14 +187,16 @@ if (typeof module !== 'undefined') module.exports = { wpInterp, wpTimeline, wpIs
 
 // ---------- in the page: one warped copy per audio (full song or a stem), made in the background ----------
 if (typeof window !== 'undefined') {
-  var WP = { cache: new WeakMap(), worker: null, jobs: new Map(), seq: 0, preT: 0 };
+  var WP = { cache: new WeakMap(), workers: [], jobs: new Map(), seq: 0, preT: 0 };
   // playback is always warped (Andy 01:06 Dec 18: the hidden Warp on/off switch was removed)
 }
 const wpSig = (pts) => pts.map((p) => (+p[0]).toFixed(4) + ':' + (+p[1]).toFixed(5)).join(',');
 // the map playback warps to: the full song's warp markers (all stems share them), or none
 function wpPts() { if (!S.warp || S.warp.length < 2 || S.version) return null; const p = mapPts(); return p && p.length >= 2 ? p : null; }
+// Andy 15:44 Dec 18: after a regrid Play waited while one worker warped the song's files in turn: four now, one per file
 function wpWorker() {
-  if (WP.worker) return WP.worker;
+  const i = WP.seq % 4;
+  if (WP.workers[i]) return WP.workers[i];
   const code = [wpInterp, wpSections, wpMainTempo, wpSongTempo, wpTimeline, wpPlan, wpPick, wpFit, wpRender, wpStretch, wpStretchPart, wpOnsets, wpCuts, wpBeatsRender, wpBeats, wpBeatsPart].map(String).join('\n') +
     '\nconst wpWant = ' + String(wpWant) + ', wpPieces = ' + String(wpPieces) + ';' +
     // a job: the whole stretch, or (old map + its saved state given) only the part that changed; null part = do the whole
@@ -203,10 +205,10 @@ function wpWorker() {
     ' if (part) { r0 = part.r0; out = part.out; nst = beats ? part.cuts : part.pos; }' +
     ' else { out = (beats ? wpBeats : wpStretch)(chans, sr, tl); nst = beats ? out.cuts : out.pos; out = out.map((d) => d.slice()); }' +
     ' postMessage({ id, out, r0, part: !!part, st: nst }, out.map((d) => d.buffer)); };';
-  WP.worker = new Worker(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
-  WP.worker.onmessage = (e) => { const j = WP.jobs.get(e.data.id); WP.jobs.delete(e.data.id); if (j) j(e.data); };
-  WP.worker.onerror = () => { for (const j of WP.jobs.values()) j(null); WP.jobs.clear(); WP.worker = null; };
-  return WP.worker;
+  const w = WP.workers[i] = new Worker(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
+  w.onmessage = (e) => { const j = WP.jobs.get(e.data.id); WP.jobs.delete(e.data.id); if (j) j(e.data); };
+  w.onerror = () => { for (const j of WP.jobs.values()) j(null); WP.jobs.clear(); for (const x of WP.workers) if (x) x.terminate(); WP.workers = []; };
+  return w;
 }
 // {sig, tl, ab (null = play the original as it is), st (frame spots / drum cuts, to redo only a part next time), p (promise), ready}
 const wpModeOf = (tag) => (tag === 'drm' ? 'beats' : 'tones');
@@ -231,10 +233,11 @@ function wpGet(a, pts, mode = wpMode(a)) {  // mode: given for a song loaded ahe
       c.ready = true; c.base = null; return c; });
   WP.cache.set(a, c); return c;
 }
-// make the selected stem's warped copy soon after the warp map settles, so Play starts at once
+// make the warped copies soon after the warp map settles (a regrid remakes them all), so Play starts at once: Play
+// waits for the full song and the stems that sound with it, not only the selected one
 function wpPrewarm() {
-  const pts = wpPts(); if (!pts) return; const a = (S.clip && S.clip !== 'ful' && S.stemAudio[S.clip]) || S.full; if (!a) return;
-  const c = WP.cache.get(a); if (c && c.sig === wpMode(a) + '|' + wpSig(pts)) return;
-  clearTimeout(WP.preT); const go = () => { if (ptrDown) { WP.preT = setTimeout(go, 250); return; } const p2 = wpPts(); if (p2 && !S.playing) wpGet(a, p2); };  // never while a marker is being dragged
+  const pts = wpPts(); if (!pts) return; const all = [S.full, ...Object.values(S.stemAudio || {})].filter(Boolean), sig = wpSig(pts);
+  if (all.every((a) => { const c = WP.cache.get(a); return c && c.sig === wpMode(a) + '|' + sig; })) return;
+  clearTimeout(WP.preT); const go = () => { if (ptrDown) { WP.preT = setTimeout(go, 250); return; } const p2 = wpPts(); if (p2 && !S.playing) for (const a of all) wpGet(a, p2); };  // never while a marker is being dragged
   WP.preT = setTimeout(go, 120);
 }

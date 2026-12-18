@@ -24,7 +24,7 @@ async function preloadNext(cur) {
     const info = preInfo[nx] || (preInfo[nx] = await api('/api/song?fast=1&rel=' + encodeURIComponent(nx)));
     const files = [nx, ...info.stems.map((st) => st.rel)];
     for (const r of files) { if (S.song !== cur) return; audioKeep.add(r); await decode(r); }
-    // one warp worker: the open song's copies first, so its Play never waits behind the next song's
+    // the open song's copies first, so its Play never waits behind the next song's
     const open = wpPts(), ahead = info.warp && info.warp.markers;
     if (open) for (const [tag, a] of [['ful', S.full], ...Object.entries(S.stemAudio)]) { if (S.song !== cur) return; await wpGet(a, open, wpModeOf(tag)).p; }
     if (ahead && ahead.length >= 2) for (const r of files) { const a = await decode(r); if (S.song !== cur) return; await wpGet(a, ahead.map((m) => [m[0], m[1]]), wpModeOf((info.stems.find((st) => st.rel === r) || {}).tag)).p; }
