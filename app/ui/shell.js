@@ -476,8 +476,8 @@ function moreMenu(btn) {
   const items = [
     [`${tk('fold')}Watched folder <span class="mut" title="${esc(path)}">${esc(short)}</span>`, () => shAct('pick')],
     [`${tk(on ? 'check' : '')}New songs start by themselves`, async () => { if (!S.settings) return;
-      S.settings.watchStart = on ? 'Off' : 'On'; try { S.settings = await api('/api/settings', S.settings); if (typeof renderSettings === 'function') renderSettings(); } catch (x) { return toast(x.message, 4000); }
-      toast(on ? 'New songs in the watched folder now wait for you to start them.' : 'New songs in the watched folder are scanned by themselves.', 3500); }],
+      S.settings.watchStart = on ? 'Off' : 'On'; try { S.settings = await api('/api/settings', S.settings); if (typeof renderSettings === 'function') renderSettings(); } catch (x) { return status(x.message, 4000); }
+      status(on ? 'New songs in the watched folder now wait for you to start them.' : 'New songs in the watched folder are scanned by themselves.', 3500); }],
     [`${tk('')}Refresh folders`, () => rescanDrive()],
     null,
     [`${tk('')}Preferences…<span class="ky">⌘,</span>`, () => { if (!S.settingsOpen && typeof COG !== 'undefined') COG.onclick(); }]];
