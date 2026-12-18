@@ -44,3 +44,20 @@ def test_a_small_drag_under_a_quarter_beat_still_moves_the_grid(monkeypatch):
 def test_within_beat_this_frame_does_nothing(monkeypatch):
     saved = _setup(monkeypatch, 0.291 + 0.79 * np.arange(100))
     assert E.grid_for_drop(Path("x"), 0.291 + 0.79 * 8 + 0.02, fresh=([], [], "")) is None and not saved
+
+
+def test_moving_the_one_keeps_the_markers():
+    """Message to Michael: markers on the drums stay; only the 1's marker moves."""
+    mk = [[-2, 0.38], [0, 1.78], [8, 7.38], [16, 13.05], [32, 24.29]]
+    out = E.move_bar1_markers(mk, 1.63)
+    assert out == [[-2.0, 0.38], [0.0, 1.63], [8.0, 7.38], [16.0, 13.05], [32.0, 24.29]]
+
+
+def test_one_on_another_beat_renumbers():
+    mk = [[0, 1.78], [4, 4.5], [8, 7.38], [16, 13.05]]
+    out = E.move_bar1_markers(mk, 4.51)
+    assert out[0] == [-4.0, 1.78] and [0.0, 4.51] in out and [4.0, 7.38] in out
+
+
+def test_cannot_cross_a_neighbour():
+    assert E.move_bar1_markers([[-2, 0.38], [0, 1.78], [8, 7.38]], 0.30) is None
