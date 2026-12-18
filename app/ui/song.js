@@ -786,7 +786,7 @@ async function onWaveDbl(e) {
   if (S.ghost) return addWarpAt(beatAt(S.ghost.t));
   if (Date.now() - (S.madeAt || 0) < 600) return;  // the first click already made a marker on the hit under the mouse: don't add a second on the grid
   if (e.clientY - r.top >= WARP_LANE) return; // Live 12: markers are added in the marker lane only; the waveform body selects
-  addWarpAt(snapGrid(xToBeat(e.clientX)));
+  addWarpAt(xToBeat(e.clientX));  // Andy 17:17 Dec 18: anywhere on the strip, exactly where he double-clicked (a hit within a few px is the ghost above); it used to snap to the grid
 }
 // Insert Warp Marker (Cmd+I, as Live): at the playhead while playing, else at the play point; snaps to the nearest detected hit unless Alt
 function warpAtPlayhead(raw) {
