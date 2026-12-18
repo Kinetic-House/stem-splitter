@@ -1893,6 +1893,7 @@ def write_full_warp(song: Path, drop_t: float | None, half: bool, why: str = "th
     aps.DRIFT_TOL = float(st.get("driftMs", 30)) / 1000
     live = song_is_live(song)  # Andy 15:17 Dec 15: Live tempo = a marker on every bar's 1, following the drummer
     aps.LIVE_BAR, aps.LIVE_DRM = (bar_len(song) if live else 0), stem_path(song, "drm")
+    aps.ANCHOR_TON = stem_path(song, "ton")  # Andy 08:03 Dec 18: no drums -> the Tonal stem's low end times the markers
     aps.LIVE_AUTO = live == "auto"
     aps.STRAIGHT_FIT = 0.0 if live == "pick" else straight_fit_learned()  # Andy 23:55 Dec 15: learned from his grid fixes
     aps.INTRO_MUSIC = lambda p, t: intro_has_music(Path(p), t)  # Andy 06:30 Dec 18: non-musical intro = no music, no pattern
@@ -1908,6 +1909,7 @@ def write_full_warp(song: Path, drop_t: float | None, half: bool, why: str = "th
     finally:
         fp.song_beats = orig
         aps.LIVE_BAR, aps.LIVE_DRM, aps.LIVE_AUTO, aps.STRAIGHT_FIT, aps.INTRO_MUSIC = 0, None, False, 0.0, None
+        aps.ANCHOR_TON = None
         if dj and dj.exists():
             dj.unlink()
 
@@ -2552,9 +2554,23 @@ def song_parts(rel: str, again: bool = False) -> dict:
     sec = m.get("section")
     sec_t = sec[1] if isinstance(sec, list) else sec
     it = m.get("intro_time") if m.get("intro") not in (None, "none", "pickup") else None
-    P = PT.find(s, b, float(m["drop"]), section_t=sec_t, intro_t=it)
     N = bar_len(s)
-    out = [{"b": float(p["rel_bar"] * N), "name": p["name"]} for p in P]
+    ga, gb = m.get("groove_at"), 0.0
+    if ga is not None and float(ga) > float(m["drop"]) + 1.0:
+        # Andy 08:03 Dec 18: "Intro - always at the Bar 1, never numbered, always first": Bar 1 is the first bar of
+        # music, so the parts are found from where the groove kicks in and the Intro runs from Bar 1 to it
+        from warpmap import WarpMap
+        wm = WarpMap.of(s)
+        gb = float(round(wm.beat(float(ga)) / N) * N) if wm else 0.0
+    if gb >= 2 * N:
+        P = PT.find(s, b, float(ga), section_t=sec_t, intro_t=float(m["drop"]))
+        out = [{"b": max(0.0, float(p["rel_bar"] * N) + gb), "name": p["name"]} for p in P]
+        if not out or out[0]["name"] != "Intro":
+            out.insert(0, {"b": 0.0, "name": "Intro"})
+        out[0]["b"] = 0.0
+    else:
+        P = PT.find(s, b, float(m["drop"]), section_t=sec_t, intro_t=it)
+        out = [{"b": float(p["rel_bar"] * N), "name": p["name"]} for p in P]
     if isinstance(sec, list):  # the part after 1.1.1 sits exactly on his Section
         nxt = next((p for p in out if p["b"] > 0), None)
         if nxt and abs(nxt["b"] - float(sec[0])) <= N:
@@ -3708,7 +3724,11 @@ def _drop_and_clips(s, r, marks, answers, pre=None, writer=None):
                     except Exception as e:  # noqa: BLE001
                         sec = None
                         _log(f"{s.name}: section finder skipped ({e})")
-                save_mark(s, drop=round(t, 4), drop_how=how, confirmed=False)
+                # Andy 08:03 Dec 18: where the groove kicks in (the Intro runs from Bar 1 to it) and a pickup on the "and"
+                extra = {"groove_at": one.get("groove"), **(one.get("pickup") or {"pickup_time": None, "pickup_beat": None})}
+                if extra.get("pickup_time") is not None:
+                    extra["pickup_how"] = "first sound on the and"
+                save_mark(s, drop=round(t, 4), drop_how=how, confirmed=False, **extra)
                 _save_fill_guesses(s, pre.get("fills"))
             try:  # Andy 2026-12-12 05:38: a sparse intro that throws the beat finder is gridded straight back from the Drop
                 sb = straight_before_drop(b, t)
@@ -3786,6 +3806,10 @@ def place_one(s, b, d, pre=None) -> dict:
             t, how = m1, "first bar of music"
     except Exception as e:  # noqa: BLE001
         skipped.append(f"music start skipped ({e})")
+    try:
+        out["pickup"] = find_pickup(s, b, t)
+    except Exception as e:  # noqa: BLE001
+        skipped.append(f"pickup skipped ({e})")
     # The one-part pickup step (lone_pickup moving The One onto where the band lands) is gone from here (scoreboard
     # 2026-12-14: The One scores the same 23/44 without it).
     out.update(t=float(t), how=how, flat=flat)
@@ -4337,13 +4361,14 @@ def intro_numbers() -> dict:
         return {**INTRO, "db": 0.0}
 
 
-def first_instrument(s, until_t):
+def first_instrument(s, until_t, kinds=("drm", "ton")):
     """When the first INSTRUMENT comes in (the Drums or Tonal stem, a pad counts; the vocal stem alone never does;
-    noise such as crowd or crackle is skipped), looking up to until_t. Seconds, or None."""
+    noise such as crowd or crackle is skipped), looking up to until_t. kinds=("drm", "ton", "vox") also counts a
+    voice (a pickup can be sung). Seconds, or None."""
     aps = _aps()
     IN = intro_numbers()  # Andy 23:55 Dec 15: learned from the Intros he marks
     starts = []
-    for typ in ("drm", "ton"):  # instruments only: the vocal stem alone never starts an Intro
+    for typ in kinds:  # instruments only by default: the vocal stem alone never starts an Intro
         f = stem_path(s, typ)
         if not f or "Silent stems" in str(f.parent):
             continue
@@ -4379,6 +4404,22 @@ def music_bar1(s, beats, groove_t, tol=0.12):
     while k - 4 >= 0 and bt[k - 4] >= t0 - tol:
         k -= 4
     return float(bt[k]) if k != ig else groove_t
+
+
+def find_pickup(s, beats, bar1_t, lo=0.75, hi=0.2):
+    """Andy 08:03 Dec 18: a pickup is a lead-in that starts on the "and" just before Bar 1 (a bass going into the 1,
+    or a voice that starts the song). Scan's guess: the first sound on any stem (Drums, Tonal or Vocals) lands
+    between 3/4 and 1/5 of a beat before Bar 1. Returns {pickup_time, pickup_beat: -0.5} or None."""
+    import numpy as np
+    bt = np.asarray(beats, float)
+    if bar1_t is None or len(bt) < 4:
+        return None
+    i = int(np.argmin(abs(bt - bar1_t)))
+    spb = float(np.median(np.diff(bt[i:i + 9]))) if len(bt) > i + 2 else float(np.median(np.diff(bt)))
+    t0 = first_instrument(s, bar1_t, kinds=("drm", "ton", "vox"))
+    if t0 is None or not (bar1_t - lo * spb <= t0 <= bar1_t - hi * spb):
+        return None
+    return {"pickup_time": round(float(t0), 4), "pickup_beat": -0.5}
 
 
 def _intro_spot(s, beats, drop_t, downs=None):
