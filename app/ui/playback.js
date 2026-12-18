@@ -66,8 +66,6 @@ function wpFollowEdit() {
   const tok = playTok, go = () => { if (playTok === tok && S.playing && S.playBeat != null) play(S.playTag, Math.max(0, secAt(S.playBeat)), S.playLoopArg, 0, S.playMix); };
   if (!pts) return go(); const w = wpGet(a, pts); S.pm.sig = sig; if (w.ready) go(); else w.p.then(go);
 }
-function showWarpPlay() { const b = $('#warpplaybtn'); if (b) { b.classList.toggle('on', WP.on); b.setAttribute('aria-pressed', String(WP.on)); } }
-function toggleWarpPlay() { WP.on = !WP.on; localStorage.setItem('stemapp.warpPlay', WP.on ? '1' : '0'); showWarpPlay(); toast(WP.on ? 'Warp on' : 'Warp off', 2600, WP.on ? 'Plays at one steady tempo, stretched between warp markers (like Live)' : 'Plays the original audio as it was recorded'); if (S.playing && S.playBeat != null) play(S.playTag, Math.max(0, secAt(S.playBeat)), S.playLoopArg); }
 // ---------- song-list preview (Andy 2026-12-12): stems like Live's browser, with the metronome on the song's grid ----------
 const PV_TAGS = ['ful', 'drm', 'ton', 'vox', 'fill'];
 S.pvVol = +(localStorage.getItem('stemapp.pvVol') || 80); S.pvClick = +(localStorage.getItem('stemapp.pvClick') || 70);
@@ -292,7 +290,7 @@ addEventListener('keydown', (e) => {
 let clickTimer = 0, clickNodes = [];
 S.click = localStorage.getItem('stemapp.click') === '1';
 S.clickVol = +(localStorage.getItem('stemapp.clickVol') || 60);
-function showClick() { const b = $('#clickbtn'); b.classList.toggle('on', S.click); { const f = $('#footclick'); if (f) { f.classList.toggle('on', S.click); f.setAttribute('aria-pressed', String(S.click)); } } b.setAttribute('aria-pressed', String(S.click)); $('#clickvol').value = S.clickVol; }
+function showClick() {}  // the song bar's metronome button shows it (shell.js lvShow, hooked after this)
 function clickAt(when, accent, vol) {
   const o = actx.createOscillator(), g = actx.createGain(), v = ((vol ?? S.clickVol) / 100) * (accent ? 0.9 : 0.55);
   o.frequency.value = accent ? 1600 : 1000; o.connect(g); g.connect(actx.destination);
@@ -329,21 +327,11 @@ function startClicks(t0, c0, loop) {
 }
 function stopClicks() { clearInterval(clickTimer); clickTimer = 0; clickNodes.forEach((o) => { try { o.stop(); } catch (x) {} }); clickNodes = []; }
 function toggleClick() { S.click = !S.click; localStorage.setItem('stemapp.click', S.click ? '1' : '0'); showClick(); }
-$('#clickbtn').onclick = toggleClick;
-{ const b = $('#warpplaybtn'); if (b) b.onclick = toggleWarpPlay; showWarpPlay(); }
-{ const f = $('#footclick'); if (f) f.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); toggleClick(); }); }  // Andy 08:17 Dec 15: the metronome icon by its fader in the footer turns it on/off
 /* Andy 08:17: a removed loop/fill must not keep playback looping over its old span */
 function unloopPlay() { if (S.playing && S.playL && S.playBeat != null) play(null, secAt(S.playBeat)); }
-$('#clickmenu').onclick = (e) => { e.stopPropagation(); const o = $('#clickpop').classList.toggle('open'); $('#clickmenu').setAttribute('aria-expanded', String(o)); };
-addEventListener('pointerdown', (e) => { if (!e.target.closest('#clickpop,#clickmenu')) { $('#clickpop').classList.remove('open'); $('#clickmenu').setAttribute('aria-expanded', 'false'); } });
-$('#clickvol').oninput = (e) => { S.clickVol = +e.target.value; localStorage.setItem('stemapp.clickVol', String(S.clickVol)); };
 showClick();
 function stop() { S.playWait = null; if (S.playing && S.playBeat != null) S.lastPlayed = S.playBeat;  /* Andy 01:27 Dec 15: the bar readout stays where the song last played */ stopClicks(); if (src) { try { src.stop(); } catch (x) {} src = null; } mixSrcs.forEach((o) => { try { o.stop(); } catch (x) {} }); mixSrcs = []; S.rkNodes = null; S.playMix = null; S.playing = false; S.solo = null; cancelAnimationFrame(rafId); { const pb = document.getElementById('playbtn'); if (pb) pb.classList.remove('on'); } }
-const TR_A = $('#trA'), TR_B = $('#trB');
+const TR_B = $('#trB');
 $('#playbtn').onclick = () => play(); // Live: Play restarts from the play point; Stop stops
 $('#stopbtn').onclick = () => stop();
 
-// Andy 16:10 Dec 15 (layout grill Q15): the preview/click level sliders live at the right end of the song bar.
-// The song bar is rebuilt on every open, so park them in the footer first and move them back after.
-function pvlvPark() { const v = document.querySelector('.pvlv'), f = $('#footbar'); if (v && f && v.parentNode !== f) f.append(v); }
-function pvlvHome() { const v = document.querySelector('.pvlv'), r = $('#songbar .sbside.right'); if (v && r) r.append(v); }

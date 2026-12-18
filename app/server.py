@@ -331,16 +331,6 @@ class H(BaseHTTPRequestHandler):
             elif u.path == "/api/song/lane":  # Andy 21:04 Dec 16: the Lane for the drum / vocal stem
                 import lanes
                 self._json(lanes.lane(body["rel"], body.get("stem") or "drm"))
-            elif u.path == "/api/song/lane-fix":  # draft: true in Learn (Andy 21:55: drafts until the step is saved)
-                import lanes
-                dr = bool(body.get("draft"))
-                if body.get("stem") == "drm":
-                    self._json(lanes.set_drum(body["rel"], float(body["b0"]), body.get("name"), dr))
-                else:
-                    self._json(lanes.cycle_vocal(body["rel"], float(body["b0"]), dr))
-            elif u.path == "/api/song/lane-cuts":  # Andy 07:19 Dec 17: a stem's own starts (drag/add/remove like Full)
-                import lanes
-                self._json(lanes.set_cuts(body["rel"], body["stem"], body.get("cuts"), bool(body.get("draft"))))
             elif u.path == "/api/song/lane-section":  # Enter on a section in a Lane step (Andy 21:35)
                 import lanes
                 self._json(lanes.section_done(body["rel"], body["stem"], float(body["b0"]), bool(body.get("draft", True))))
@@ -358,9 +348,6 @@ class H(BaseHTTPRequestHandler):
                 self._json(lanes.song_score(body["rel"], body.get("parts")))
             elif u.path == "/api/song/train":  # the library's lightbulb: this set song trains the app or not (Andy 22:04)
                 self._json(E.set_train(body["rel"], bool(body.get("on", True))))
-            elif u.path == "/api/song/chord-block":
-                b1 = body.get("b1")
-                self._json(E.set_chord_block(body["rel"], float(body["b0"]), body.get("chord"), None if b1 is None else float(b1), bool(body.get("draft"))))
             elif u.path == "/api/song/part-chords":  # Andy 19:38 Dec 16: right-click a part, type its chords
                 self._json(E.set_part_chords(body["rel"], float(body["b"]), body.get("chords", "")))
             elif u.path == "/api/song/checked":
@@ -445,24 +432,6 @@ class H(BaseHTTPRequestHandler):
             elif u.path == "/api/convert-in3":  # Andy 02:15 Dec 15: every In 3 song onto the 4/4 Triplet grid, with undo
                 import questions as QU
                 self._json(QU.convert_in3())
-            elif u.path == "/api/song/notes":  # Andy 07:14: notes on the song or any marker, kept with his answers
-                s_ = E.rel_to_path(body["rel"])
-                cur = dict(E.mark_of(s_).get("notes") or {})
-                for k, v in (body.get("notes") or {}).items():
-                    v = (v or "").strip()[:500]
-                    if v:
-                        cur[str(k)[:20]] = v
-                    else:
-                        cur.pop(str(k)[:20], None)
-                tg = dict(E.mark_of(s_).get("note_tags") or {})
-                for k, v in (body.get("tags") or {}).items():  # Andy 08:33: one-tap tags per marker (they only record)
-                    v = [str(x)[:40] for x in (v or [])][:12]
-                    if v:
-                        tg[str(k)[:20]] = v
-                    else:
-                        tg.pop(str(k)[:20], None)
-                E.save_mark(s_, notes=cur or None, note_tags=tg or None)
-                self._json({"ok": True, "notes": cur, "tags": tg})
             elif u.path == "/api/song/intro":  # Andy 06:37: he notes what kind of intro a song has (and a free note)
                 s_ = E.rel_to_path(body["rel"]); k_ = body.get("kind")
                 if k_ is not None and k_ not in E.INTRO_KINDS:
@@ -478,8 +447,6 @@ class H(BaseHTTPRequestHandler):
             elif u.path == "/api/keycheck":
                 import keys
                 self._json(keys.start(body.get("rels")))
-            elif u.path == "/api/watch":
-                self._json(E.set_watch(body["rel"], bool(body.get("on"))))
             elif u.path == "/api/export-batch":
                 self._json(E.export_batch(body.get("rels")))
             elif u.path == "/api/home/pick":

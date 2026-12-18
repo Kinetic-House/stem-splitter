@@ -38,7 +38,6 @@ function sbView(k, d) { const ec = sbEditCuts(k); if (ec === undefined) return d
 const sbPicked = () => { const k = stemBarKind(), b = k ? barStem(k).picked() : null; return b == null ? null : S.sbPick; };
 function sbPick(k, b) { barPickAt(barStem(k), b, true); }
 function sbSpan() { const p = sbPicked(); if (!p) return null; const x = sbBlocks(p.k).find((y) => Math.abs(y.b0 - p.b) < 1e-3); return x ? { a: x.b0, z: x.b1, lab: sbLab(p.k, x) } : null; }
-const sbWord = BAR_WORD;
 function sbEdgeAt(e) { const el = e.target.closest('.sb'); if (!el) return null; const r = el.getBoundingClientRect(), x = sbBlocks(stemBarKind())[+el.dataset.i]; if (!x) return null;
   return e.clientX - r.left < 7 ? { b: x.b0 } : r.right - e.clientX < 7 ? { b: x.b1 } : null; }
 // Drums: Scan's block under a beat says which beat it heard (twin: same pattern = same number) and its rhythm names

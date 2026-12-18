@@ -93,7 +93,6 @@ def camelot(key):
 
 def _offset(stem_f: Path, song: Path):
     """Signed beat offset of a vox/ton stem's first sound from the nearest downbeat (ADR 0061)."""
-    import numpy as np
     e = {x["stem"]: x for x in E._read(E._aps().undo_dir(song.parent) / "warp-stems.json", [])}.get(stem_f.name)
     g = E.read_asd(song)
     if not e or e.get("first_sound") is None or not g or "markers" not in g:

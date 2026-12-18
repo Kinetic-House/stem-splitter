@@ -515,16 +515,6 @@ def vocal_lane(rel: str) -> dict:
     return {"blocks": out, "names": VOCALS}
 
 
-def cycle_vocal(rel: str, b0: float, draft: bool = False) -> dict:
-    """Right-click a vocal block: Male -> Female -> Group -> Male (Andy 21:15 UTC Dec 16)."""
-    cur = next((x for x in vocal_lane(rel)["blocks"] if abs(x["b0"] - float(b0)) < 1e-6), None)
-    if not cur:
-        raise ValueError("no vocal block there")
-    nxt = VOCALS[(VOCALS.index(cur["label"]) + 1) % len(VOCALS)] if cur["label"] in VOCALS else VOCALS[0]
-    _put(rel, "vox", {_k(b0): nxt}, draft)
-    return lane(rel, "vox")
-
-
 def summary(rel: str) -> dict:
     """The song's main drums / vocals (the label covering most beats), for the library list."""
     def main(blocks, key):

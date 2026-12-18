@@ -122,9 +122,9 @@ def test_chord_blocks_every_change_with_guesses_and_fix(song_lib):
     assert [x["chord"] for x in bl[:4]] == ["Am", "F", "C", "G"]
     assert (bl[0]["b0"], bl[0]["b1"]) == (0, 4) and bl[1]["b0"] == 4  # 2 s = 4 beats at 120 BPM
     assert bl[0]["guesses"][0] == "Am" and "C" in bl[0]["guesses"]  # the relative is offered
-    bl2 = E.set_chord_block("Band - Song", 4, "Dm7")["blocks"]
+    bl2 = lanes.set_chord("Band - Song", 4, "Dm7", None, False)["blocks"]
     assert bl2[1]["chord"] == "Dm7" and bl2[1]["by"] == "andy"
-    assert E.set_chord_block("Band - Song", 4, None)["blocks"][1]["chord"] == "F"
+    assert lanes.set_chord("Band - Song", 4, None, None, False)["blocks"][1]["chord"] == "F"
 
 
 def _pat(steps):

@@ -106,8 +106,6 @@ function wrapHooks() {
   onAfter('renderJob', 'shell', 30, () => { const j = S.job || {}; document.body.classList.toggle('jobon', !!(j.running || j.error || j.refix)); });
   // the bar's ▶ ■ follow a preview started anywhere (a row's ▶ too)
   if (typeof pvMark === 'function') onAfter('pvMark', 'shell', 30, () => { if (S.tab !== 'learn') shellRender(); });
-  // the sliders no longer move into the song bar
-  onBefore('pvlvPark', 'shell', 30, () => ({ skip: true })); onBefore('pvlvHome', 'shell', 30, () => ({ skip: true }));
   // Learn's question: a bubble pointing at what it asks about (Andy 17:24-17:25), not a strip above the song bar
   onBefore('rlHint', 'shell', 30, (h) => ({ skip: true, value: shellHint(h) }));
   // Export writes the batch, not every confirmed song (the old panel's own button is hidden)
@@ -159,12 +157,12 @@ function openInLearn(rel) {
 }
 function topClick(e) {
   if (e.target.closest('#volbtn')) { if (S.pvVol > 0) { S.volBefore = S.pvVol; lvSet('pvVol', 0); } else lvSet('pvVol', S.volBefore || 80); return; }
-  if (e.target.closest('#metbtn')) { const cb = $('#clickbtn'); if (cb && S.info) cb.click(); else { S.click = !S.click; if (typeof showClick === 'function') showClick(); } lvShow(); }
+  if (e.target.closest('#metbtn')) { toggleClick(); lvShow(); }
 }
 function lvSet(k, v) {
   S[k] = v; localStorage.setItem('stemapp.' + k, String(v));
   if (k === 'pvVol') { if (S.pv && S.pv.a) S.pv.a.volume = v / 100; if (S.outG) S.outG.gain.value = v / 100; }
-  if (k === 'pvClick') { S.clickVol = v; localStorage.setItem('stemapp.clickVol', String(v)); const cv = $('#clickvol'); if (cv) cv.value = v; }
+  if (k === 'pvClick') { S.clickVol = v; localStorage.setItem('stemapp.clickVol', String(v)); }
   document.querySelectorAll(`[data-lv="${k}"]`).forEach((x) => { x.value = v; });
   lvShow();
 }
@@ -214,8 +212,6 @@ function songBarShape() {
   if (left && mid && mid.parentElement === left) sb.insertBefore(mid, left.nextSibling);
   placeStat();
 }
-function placeStat() { const el = S.tstatEl; if (!el) return; const host = S.tab === 'learn' ? $('#songbar') : $('#ubar'); if (host && el.parentElement !== host) host.append(el); }
-function counts() { const c = statusCounts(); return { n: c.n, fin: c.finished, scanned: c.scanned, wait: c.waiting, now: c.running, prob: c.problems, ex: c.exported }; }
 // Andy 01:28 Dec 17 ("can we put them into the test panel somehow?"): songs set, the learner's scores and Scores ▸
 // moved from the song bar's right end into the Tests panel (tests.js); #tstat stays in the song bar as an empty spacer
 // so the transport stays centred
@@ -225,7 +221,6 @@ function statHtml() {
   return `<span><b>${L.done}</b> set</span>${s != null ? `<span>Start <b class="${col(s)}">${s}%</b></span>` : ''}${p != null ? `<span>Parts <b class="${col(p)}">${p}%</b></span>` : ''}<button class="tb ${S.scores ? 'on' : ''}" data-sh="scores" title="What Scan learned: its scores over time and the songs it learned from">Scores ${ic('right', 12)}</button>`;
 }
 function placeStat() { const el = S.tstatEl; if (!el) return; const host = $('#songbar'); if (host && el.parentElement !== host) host.append(el); }
-function counts() { const c = statusCounts(); return { n: c.n, fin: c.finished, scanned: c.scanned, wait: c.waiting, now: c.running, prob: c.problems, ex: c.exported }; }
 function shellRender(force) {
   if (!$('#topbar')) return; if (S.scores && !S.lhist) S.scores = false;  // ‹ Learn in the scoreboard goes back to the waveform
   document.body.classList.toggle('scores', !!S.scores);
@@ -259,10 +254,6 @@ function rpRender(force) {
 // #proc (the scoreboard: process.js) is moved between its hidden holder and the scores panel's slot
 function procHold() { const pr = $('#proc'); if (pr) parkEl(pr); return pr; }
 function procIntoPanel() { const pr = $('#proc'), slot = $('#bbody .procslot'); if (pr && slot && pr.parentElement !== slot) slot.append(pr); }
-
-// ---------- a panel's ⋯ menu (Andy 2026-12-16: tidy the right panel; rare actions live here) ----------
-function rpMore(items, attr) { return `<details class="rpmore"><summary title="More" aria-label="More">${ic('more', 16)}</summary><div class="rpmenu">${items.map(([k, l, t]) => `<button data-${attr}="${k}" title="${esc(t || '')}">${esc(l)}</button>`).join('')}</div></details>`; }
-document.addEventListener('click', (e) => { for (const d of document.querySelectorAll('details.rpmore[open]')) if (!d.contains(e.target) || e.target.closest('.rpmenu button')) d.open = false; });
 
 // ---------- Home ----------
 function folderBars(rel) {  // [songs, listened, learned, exported] under a folder, from the whole tray (rules: status.js)

@@ -109,12 +109,11 @@ if (typeof module !== 'undefined') module.exports = { wpInterp, wpTimeline, wpIs
 // ---------- in the page: one warped copy per audio (full song or a stem), made in the background ----------
 if (typeof window !== 'undefined') {
   var WP = { cache: new WeakMap(), worker: null, jobs: new Map(), seq: 0, preT: 0 };
-  // Live's clip Warp switch: on unless turned off (the W key in the song view)
-  WP.on = localStorage.getItem('stemapp.warpPlay') !== '0';
+  // playback is always warped (Andy 01:06 Dec 18: the hidden Warp on/off switch was removed)
 }
 const wpSig = (pts) => pts.map((p) => (+p[0]).toFixed(4) + ':' + (+p[1]).toFixed(5)).join(',');
 // the map playback warps to: the full song's warp markers (all stems share them), or none
-function wpPts() { if (!WP.on || !S.warp || S.warp.length < 2 || S.version) return null; const p = mapPts(); return p && p.length >= 2 ? p : null; }
+function wpPts() { if (!S.warp || S.warp.length < 2 || S.version) return null; const p = mapPts(); return p && p.length >= 2 ? p : null; }
 function wpWorker() {
   if (WP.worker) return WP.worker;
   const code = [wpInterp, wpTimeline, wpStretch, wpOnsets, wpBeats].map(String).join('\n') +
