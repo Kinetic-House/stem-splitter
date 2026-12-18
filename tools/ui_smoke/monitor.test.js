@@ -8,7 +8,7 @@ const URL = process.argv[2] || 'http://localhost:8771/', DIR = process.argv[3] |
   fs.mkdirSync(DIR, { recursive: true }); await p.screenshot({ path: `${DIR}/monitor-2560x1440.png` });
   const m = await p.evaluate(() => { const f = document.querySelector('#footbar').getBoundingClientRect(), cv = $('#cv').getBoundingClientRect(); return { z: UIZ.z, iw: innerWidth, scrollW: document.documentElement.scrollWidth, footW: f.width * UIZ.z, footBottom: f.bottom * UIZ.z, cvH: cv.height * UIZ.z }; });
   let fail = 0; const ok = (n, c, x) => { if (!c) fail++; console.log((c ? 'ok   ' : 'FAIL ') + n + (c ? '' : '  ' + JSON.stringify(x))); };
-  ok('M1 the page is scaled up (about 1.7x at 2560x1440)', m.z > 1.5 && m.z < 2, m);
+  ok('M1 the page is scaled up (1.25x at 2560x1440)', m.z > 1.2 && m.z < 1.3, m);
   ok('M2 nothing scrolls sideways', m.scrollW <= m.iw * m.z + 1, m);
   ok('M3 the footer fills the bottom of the window', Math.abs(m.footW - 2560) < 2 && Math.abs(m.footBottom - 1440) < 2, m);
   ok('M4 the waveform panel is on screen', m.cvH > 300, m);
