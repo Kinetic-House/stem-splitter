@@ -126,3 +126,13 @@ def test_rack_simpler_named_by_section_tempo():
     assert rack.section_bpm_name(mk, 10) == ""        # the song's own tempo (96)
     assert rack.section_bpm_name(mk, 140) == "110"    # 14 BPM faster
     assert rack.section_bpm_name(mk, 270) == ""       # 100 is within 10 of 96
+
+
+def test_bar1_goes_on_first_bar_line_of_music(monkeypatch):
+    """Andy 06:54 Dec 18: Bar 1 = the first bar line where the Drums or Tonal stem plays, counted back from the
+    groove in whole bars; an upbeat start gets the next downbeat; a non-musical intro keeps Bar 1 at the groove."""
+    import engine as E
+    beats = [0.5 * i for i in range(200)]  # 120 BPM, groove at beat 32 (16 s)
+    for first, want in ((0.0, 0.0), (2.0, 2.0), (2.75, 4.0), (8.3, 10.0), (None, 16.0), (15.9, 16.0)):
+        monkeypatch.setattr(E, "first_instrument", lambda s, t, f=first: f)
+        assert E.music_bar1(None, beats, 16.0) == want, first

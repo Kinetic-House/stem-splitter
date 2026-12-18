@@ -3805,6 +3805,13 @@ def place_one(s, b, d, pre=None) -> dict:
             t, how = v1, "verse 1"
     except Exception as e:  # noqa: BLE001
         skipped.append(f"verse-1 check skipped ({e})")
+    try:  # Andy 06:54 Dec 18: Bar 1 = the first bar line where the Drums or Tonal stem plays (after the groove is found)
+        m1 = music_bar1(s, b, t)
+        if m1 is not None and m1 < t - 0.05:
+            out["groove"] = float(t)
+            t, how = m1, "first bar of music"
+    except Exception as e:  # noqa: BLE001
+        skipped.append(f"music start skipped ({e})")
     # The one-part pickup step (lone_pickup moving The One onto where the band lands) is gone from here (scoreboard
     # 2026-12-14: The One scores the same 23/44 without it).
     out.update(t=float(t), how=how, flat=flat)
@@ -4356,6 +4363,50 @@ def intro_numbers() -> dict:
         return {**INTRO, "db": 0.0}
 
 
+def first_instrument(s, until_t):
+    """When the first INSTRUMENT comes in (the Drums or Tonal stem, a pad counts; the vocal stem alone never does;
+    noise such as crowd or crackle is skipped), looking up to until_t. Seconds, or None."""
+    aps = _aps()
+    IN = intro_numbers()  # Andy 23:55 Dec 15: learned from the Intros he marks
+    starts = []
+    for typ in ("drm", "ton"):  # instruments only: the vocal stem alone never starts an Intro
+        f = stem_path(s, typ)
+        if not f or "Silent stems" in str(f.parent):
+            continue
+        on = _hear().peak50(f) >= 10 ** ((aps.START_DB.get(typ, -40.0) + float(IN.get("db", 0.0))) / 20)
+        k, z = 0, min(len(on), int(until_t / 0.05) + 1)
+        while k < z:
+            if on[k] and on[k:k + 10].sum() >= 3:
+                if not _noisy(f, k * 0.05):
+                    starts.append(k * 0.05 + 0.03)  # 50 ms frames: the hit sits just after the frame start
+                    break
+                k += 20  # noise: look again a second later
+                while k < z and on[k]:
+                    k += 1
+                continue
+            k += 1
+    return min(starts) if starts else None
+
+
+def music_bar1(s, beats, groove_t, tol=0.12):
+    """Andy 06:28 + 06:54 Dec 18: Bar 1 goes on the first bar line where the Drums or Tonal stem plays. Runs after
+    whatever finds the groove: counts back from the groove in WHOLE bars to the first bar line at or after the first
+    instrument (an intro starting on an upbeat gets the next downbeat), so the groove stays on a 1 and the grid stays
+    the same. A non-musical intro (no Drums or Tonal before the groove) keeps Bar 1 at the groove. Returns seconds."""
+    import numpy as np
+    bt = np.asarray(beats, float)
+    if groove_t is None or len(bt) < 8:
+        return groove_t
+    t0 = first_instrument(s, groove_t)
+    if t0 is None:
+        return groove_t
+    ig = int(np.argmin(abs(bt - groove_t)))
+    k = ig
+    while k - 4 >= 0 and bt[k - 4] >= t0 - tol:
+        k -= 4
+    return float(bt[k]) if k != ig else groove_t
+
+
 def _intro_spot(s, beats, drop_t, downs=None):
     """ADR 0083 as Andy refined it (06:54-06:55): the Intro goes where the first INSTRUMENT comes in, any instrument
     (a pad counts); a voice alone (a cappella) or noisy, non-musical sound (crowd, crackle, noise) doesn't. On its
@@ -4367,28 +4418,10 @@ def _intro_spot(s, beats, drop_t, downs=None):
         return None
     i0 = int(np.argmin(abs(bt - drop_t)))
     P = float(np.median(np.diff(bt[i0:i0 + 9]))) if len(bt) > i0 + 2 else float(np.median(np.diff(bt)))
-    aps = _aps()
-    IN = intro_numbers()  # Andy 23:55 Dec 15: learned from the Intros he marks
-    starts = []
-    for typ in ("drm", "ton"):  # instruments only: the vocal stem alone never starts an Intro
-        f = stem_path(s, typ)
-        if not f or "Silent stems" in str(f.parent):
-            continue
-        on = _hear().peak50(f) >= 10 ** ((aps.START_DB.get(typ, -40.0) + float(IN.get("db", 0.0))) / 20)
-        k, z = 0, min(len(on), int(drop_t / 0.05) + 1)
-        while k < z:
-            if on[k] and on[k:k + 10].sum() >= 3:
-                if not _noisy(f, k * 0.05):
-                    starts.append(k * 0.05 + 0.03)  # 50 ms frames: the hit sits just after the frame start
-                    break
-                k += 20  # noise: look again a second later
-                while k < z and on[k]:
-                    k += 1
-                continue
-            k += 1
-    if not starts:
+    IN = intro_numbers()
+    t0 = first_instrument(s, drop_t)
+    if t0 is None:
         return None
-    t0 = min(starts)
     if drop_t - t0 < IN["min_bars"] * 4 * P - 0.5 * P:
         return None
     j = int(np.argmin(abs(bt - t0)))
