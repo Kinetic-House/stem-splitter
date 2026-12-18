@@ -174,8 +174,20 @@ def fit_marks(full_path, beats, t_intro, t_drop, is_bar=True, drm_path=None, k_b
     n = float(np.interp(t_drop, b, idx) - np.interp(t_intro, b, idx))
     span = t_drop - t_intro
     if k_beats:
-        if abs(n - k_beats) <= 0.05:
-            return None  # the grid already puts his marker on that beat
+        # Beat test Dec 18: Beat This's beats sat on the drums better than these re-tracks on 18 of 20 songs (81% vs 58%);
+        # the re-track drifted (Bang Bang 74.2 for 75, Off The Table 102 -> 75). So keep Beat This's beats whenever they
+        # count the same beats between his two marks: his marker then stays a plain warp marker on top of them.
+        if abs(n - k_beats) <= 0.5:
+            return None
+        r = float(k_beats) / n if n > 0 else 0.0
+        if abs(r - 2) <= 0.06 or abs(r - 0.5) <= 0.015:  # half or double time: Beat This's own hits, every other or in between
+            nb = np.sort(np.r_[b, (b[:-1] + b[1:]) / 2]) if r > 1 else b
+            if r < 1:
+                j0 = int(np.argmin(np.abs(b - t_drop)))
+                nb = b[(np.arange(len(b)) - j0) % 2 == 0]
+            j = int(np.argmin(np.abs(nb - (t_drop if down_at is None else down_at))))
+            down = nb[(np.arange(len(nb)) - j) % 4 == 0]
+            return nb, down, f"Beat This's beats at {'double' if r > 1 else 'half'} time to fit your 1.1.1 and warp marker [marks]"
         P = span / float(k_beats)
     else:
         unit = 1.0 if whole_beats else 4.0 if is_bar else 0.5  # a Pickup can be on an upbeat (half beats); ADR 0083: an Intro on any whole beat
@@ -205,8 +217,7 @@ def fit_marks(full_path, beats, t_intro, t_drop, is_bar=True, drm_path=None, k_b
             lo, hi = max(0, c - w), min(len(env), c + w + 1)
             if hi > lo and env[lo:hi].max() > 0:
                 g = (lo + int(np.argmax(env[lo:hi]))) * dt + N / 2 / sr
-            p = 0.9 * p + 0.1 * abs(g - t)
-            t = g
+            t = g  # the beat length stays the marks' own (it used to follow the hits and slid: Off The Table 102 -> 75)
             out.append(t)
         return out
     between = list(t_intro + P * np.arange(1, int(round(span / P))))  # straight between the two marks
