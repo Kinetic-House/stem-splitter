@@ -399,6 +399,6 @@ Andy (thread "Unify block borders on every parts bar"): Full, Drums, Tonal and V
 Andy's picks (thread "Unify the Preferences menu"):
 - Pages grouped by what they change. **App-wide**: Library (watched folder, new songs start by themselves, restart pickup, keep finished songs, songs at once, split as songs land), Waveform (scroll speed; "While you check" keys), Names, Song rack. **This folder**: Scan, Clips.
 - The folder's preset row ("<folder> uses [preset] · Save as… · Use for …") shows only on the folder pages, grey buttons. Orange only for "Re-run N unset songs" (the one next step).
-- Scan = warp markers, drift, felt tempo + "Flag a song when" (grid misses drums, quiet stem). Clips = Launch per stem, then Loop and Quantize. The clips' start levels are gone (clips follow the marked parts).
+- Scan = warp markers, drift, felt tempo + "Flag a song when" (grid misses drums, quiet stem). Clips = Launch per stem, then Loop and Quantize. The clips' start levels are gone (clips follow the marked parts). Clips also has Velocity and a Fills group (Fill quantize, Fill velocity), and Scan's ms/dB sit inside their dropdowns.
 - Song rack page holds the rack export settings (Racks folder, Live tags, Missing part) as well as the Export arrow; same settings, either place. Pad layout buttons under them.
 - No orange words in page titles; section words in 10px caps (h4) as everywhere else.

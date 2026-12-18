@@ -118,6 +118,7 @@ function renderSettings() {
   const X = S.rkExp;
   const rsel = (k, o) => `<select class="sel" data-rkx="${k}">${o.map((v) => `<option ${(X[k] || o[0]) === v ? 'selected' : ''}>${v}</option>`).join('')}</select>`;  // same dropdowns as every other page (Andy 01:34 Dec 18)
   const usel = (k, opts, v, u) => { const o = opts.includes(+v) ? opts : opts.concat(+v).sort((a, b) => a - b); return `<select class="sel" data-p="${k}">${o.map((n) => `<option value="${n}" ${+v === n ? 'selected' : ''}>${n} ${u}</option>`).join('')}</select>`; };  // the unit sits inside the box (Andy 01:34 Dec 18)
+  const pct = (k, v) => `<select class="sel" data-p="${k}">${[0, 25, 50, 75, 100].map((n) => `<option value="${n}" ${+v === n ? 'selected' : ''}>${n}%</option>`).join('')}</select>`;  // Andy 01:3x Dec 18: velocity defaults in the Clips page
   const MS = [5, 10, 15, 20, 25, 30, 40, 50, 60, 80, 100];
   const stemB = (t) => `<b style="color:${TXTC[t] || TAGC[t] || COLORS[t]}">(${t})</b>`;
   $('#settings').innerHTML = `<div class="phead"><b>Preferences</b><span style="flex:1"></span><button class="tb" id="setclose" aria-label="Close">${ic('x')}</button></div>
@@ -163,7 +164,11 @@ function renderSettings() {
       ${['ful', 'drm', 'ton', 'vox', 'fill'].map((t) => `<label><span>${stemB(t)}</span>${psel('settings.launch.' + t, LAUNCH, (ps.launch || {})[t] || (t === 'fill' ? 'Gate' : 'Trigger'))}</label>`).join('')}
       <h4>Playing</h4>
       <label>Loop${psel('settings.loopOn', ['On', 'Off'], ps.loopOn || 'On')}</label>
-      <label>Quantize${psel('settings.quant', QUANT, ps.quant || 'Global')}</label></div>
+      <label>Quantize${psel('settings.quant', QUANT, ps.quant || 'Global')}</label>
+      <label>Velocity${pct('settings.velocity', ps.velocity ?? 0)}</label><p>How much a hit's strength changes the clip's volume in Live. A song's own Velocity from the song view still wins.</p>
+      <h4>Fills</h4>
+      <label>Fill quantize${psel('settings.fillQuant', QUANT, ps.fillQuant || 'None')}</label>
+      <label>Fill velocity${pct('settings.fillVelocity', ps.fillVelocity ?? 100)}</label></div>
   </div></div>`;
   // help lines become an ⓘ on their setting (hover to read), so the panel shows only the settings (Andy 2026-12-12)
   $('#settings').querySelectorAll('.card p:not(.keep)').forEach((p) => {
