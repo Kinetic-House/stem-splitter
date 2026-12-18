@@ -67,23 +67,21 @@ function stepColCell(d) { const k = stepKeyOf(d.rel), x = trayOf(d.rel), r = (S.
 // each row has a play button (from The One) and four segments, Listen, Start, Parts, Export, with no words (hover says).
 const PV_PLAY_SVG = ic('play', 10);
 // ---------- the stage icon (Andy 22:08-22:17 Dec 16): one line icon per song, yellow = done, grey = not yet ----------
-// grey clock = waiting for the scan · grey bulb = to learn (click: Learn just this song) · yellow lock = set, not
-// training · yellow bulb = set and training · yellow arrow = exported. A click flips the yellow lock and bulb.
+// grey clock = waiting for the scan · grey bulb = to check (click: Check just this song) · yellow set icon = set
+// (Andy 03:01 Dec 18: every set song teaches Scan, so no per-song bulb switch) · yellow arrow = exported.
 const STAGE_SVG = { wait: IC.clock, lock: IC.save, bulb: IC.bulb, out: IC.exp, bad: IC.alert };  // icons.js (Live style)
 function stageMark(d) { const k = stepKeyOf(d.rel), x = trayOf(d.rel);
   if (k === 'problems') return ['bad', 'bad', 'A problem: see Problems'];
   if (d.locked) { const left = (d.lanes_left || []).length ? ` · still to learn: ${(d.lanes_left || []).map((i) => ({ 1: 'Drums', 4: 'Chords', 5: 'Vocals' })[i]).join(', ')}` : '';
     if (x && x.exported) return ['out', 'on', 'Exported to Live' + left];
-    return d.train ? ['bulb', 'on', 'Set, Scan learns from it · click: stop Scan learning from it' + left] : ['lock', 'on', 'Set, Scan doesn\'t learn from it · click: Scan learns from it' + left]; }
+    return ['lock', 'on', 'Set · Scan learns from it' + left]; }
   if (k === 'listen') return ['wait', 'off', 'Waiting for the scan'];
   return ['bulb', 'off', 'To check · click: Check just this song']; }
 function stageIcon(d) { const [ic, st, tip] = stageMark(d);
   return `<button class="stg ${st} ${ic}" data-stage="${esc(d.rel)}" title="${esc(tip)}" aria-label="${esc(tip)}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" ${IC_ATTR} aria-hidden="true">${STAGE_SVG[ic]}</svg></button>`; }
 async function stageClick(rel) { const d = (S.lib || []).find((y) => y.rel === rel); if (!d) return; const [ic, st] = stageMark(d);
   if (st === 'off' && ic === 'bulb') { S.learnOnly = rel; return openInLearn(rel); }  // Andy 22:17: a grey bulb = Learn just this song
-  if (ic === 'lock' || ic === 'bulb' || ic === 'out') { if (!d.locked) return;
-    try { const r = await api('/api/song/train', { rel, on: !d.train }); d.train = r.train; renderTray(); if (S.song === rel && typeof showLock === 'function') showLock(); toast(r.train ? 'Scan learns from this song' : 'Scan no longer learns from this song', 1800); }
-    catch (y) { toast(y.message, 3000); } } }
+  if (d.locked) { setLibSel(rel); openSong(rel); } }  // a set song: just open it (no training switch since Andy 03:01 Dec 18)
 addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-stage]'); if (!b) return; e.preventDefault(); e.stopPropagation(); stageClick(b.dataset.stage); }, true);
 // Andy 2026-12-12 08:23-08:28: after the batch every song sits in Easy / Check / Hard (replaces ⚑ Unsure); saving moves it on
 const pileOf = PILE_OF;
@@ -563,8 +561,7 @@ function learnerHtml(L) {
   if (!L) return '';
   const run = L.run || {};
   if (run.running && !S.learnPoll) S.learnPoll = setTimeout(() => { S.learnPoll = null; loadTuning(); }, 5000);
-  let h = `<div class="trhead" style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><b>Learning</b><span class="trsub">${run.running ? esc(run.step || 'Learning…') : `${Math.min(L.due, L.every)} of ${L.every} set songs until Scan learns again`}</span>`
-    + `<button class="tb" id="lnnow" style="margin-left:auto" ${run.running ? 'disabled' : ''} title="Learn from all your answers now (checks every change on the scoreboard; only Helping ones go in)">${run.running ? 'Learning…' : 'Learn now'}</button></div>`;
+  let h = `<div class="trhead" style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><b>Learning</b><span class="trsub">${run.running ? esc(run.step || 'Learning…') : `${Math.min(L.due, L.every)} of ${L.every} set songs until Scan learns again`}</span>` + '</div>';  // no Learn now (Andy 03:01 Dec 18): Scan learns by itself every few set songs
   if (run.error) h += `<div class="trsub" style="color:#ff8a7a">Last learning stopped: ${esc(run.error)}</div>`;
   if (!(L.lessons || []).length) h += `<div class="trsub" style="margin-bottom:6px">Scan hasn't learned yet. It learns after ${L.every} more songs are set.</div>`;
   for (const ls of (L.lessons || []).slice(0, 5)) {

@@ -73,9 +73,7 @@ def test_padlock_is_confirm(tmp_path, monkeypatch):
     E.set_lock(rel, True)
     m = E.mark_of(s)
     assert m["locked"] and m["confirmed"]
-    # Andy 22:04 Dec 16: the padlock only sets the song; it trains the app once its lightbulb is on
-    assert rel in E.answer_key(all_songs=True) and rel not in E.answer_key()
-    E.set_train(rel, True)
+    # Andy 03:01 Dec 18: every set song teaches Scan (no per-song lightbulb switch)
     assert rel in E.answer_key() and E.mark_of(s)["train"] is True
     E.set_lock(rel, False)
     m = E.mark_of(s)

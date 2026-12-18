@@ -142,32 +142,26 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   await p.focus('#cv').catch(() => {}); await p.keyboard.press('Enter'); await wait(2500); p.off('request', onReq);
   const stillSet = await p.evaluate((r) => !!((S.lib || []).find((d) => d.rel === r) || {}).locked, setRel);
   ok('E7 Enter saves the edit and the song stays Set', !!saved && saved.rel === setRel && !!(saved.edit || {}).parts && !saved.edit.draft && stillSet, { saved: !!saved, stillSet });
-  // ---- F. Export: add all, server keeps the batch, Export writes the racks and empties the tray
+  // ---- F. Export (Andy 02:56 Dec 18): Set sends the song to Live; the tab lists what went, with Undo last
   await p.click('#rphd [data-rp=export]'); await wait(1500); s = await st();
-  ok('F1 Export opens in the right panel', s.tab === 'export' && !!(await p.$('#rptop #xbatch')));
-  const dropTxt = await p.$eval('#xbatch', (e) => e.innerText).catch(() => '');
-  const ready = await p.evaluate(() => exportRels().length);
-  ok('F2 drop zone offers the set songs', new RegExp(`Add all ${ready} set`).test(dropTxt), { dropTxt, ready });
-  if (ready) await p.click('[data-sh=addall]'); await wait(1200); s = await st();
-  ok('F3 Add all fills the tray', s.batch === ready, { batch: s.batch, ready });
-  const srv = await api(p, '/api/export-batch', {});
-  ok('F4 the server has the same tray', (srv.rels || []).length === s.batch, srv.rels && srv.rels.length);
-  await p.reload(); await wait(3500); s = await st();
-  ok('F5 after a reload: still on Export with the tray', s.tab === 'export' && s.batch === ready, s);
+  ok('F1 Export opens on the Sent to Live list (no tray)', s.tab === 'export' && !!(await p.$('#rptop .xshead')) && !(await p.$('#rptop #xbatch')));
+  { const unsetRel = await p.evaluate(() => ((S.lib || []).find((d) => !d.locked) || {}).rel);
+    if (unsetRel) await api(p, '/api/song/lock', { rel: unsetRel, on: true });
+    let sv = null; for (let i = 0; i < 40; i++) { await wait(500); sv = await api(p, '/api/rack/sent', {}); if ((sv.sent || []).some((x) => x.rel === unsetRel)) break; }
+    const row = (sv.sent || []).find((x) => x.rel === unsetRel);
+    ok('F2 setting a song writes its rack by itself (.adg in the export folder)', !!row && /\.adg$/.test(row.path), sv && { sent: (sv.sent || []).length, queue: sv.queue });
+    await p.evaluate(() => sentLoad(true)); await wait(1200);
+    ok('F3 the Export tab lists it', await p.$$eval('#rptop .xsrow', (rs, r) => rs.some((x) => x.dataset.brel === r), unsetRel));
+    await shot('f-export');
+    if (row) { await p.click('#rptop [data-sh=undosent]'); await wait(1500); }
+    const after = await api(p, '/api/rack/sent', {});
+    ok('F4 Undo last takes the rack back out', !!row && !(after.sent || []).some((x) => x.rel === unsetRel));
+    if (unsetRel) { await api(p, '/api/song/lock', { rel: unsetRel, on: false }); await p.evaluate(() => refreshTray()); await wait(800); } }  // leave the library as the later checks expect
   ok('F6a no footer on Export: no Settings toggle, no Empty the tray', !(await p.$('#rptop .rpft')) && !(await p.$('#rptop [data-sh=clear]')) && !(await p.$('#rptop .rpbody [data-sh=xset]')));
-  // Andy 15:29 Dec 17 (audit 16): the corner arrow is grey (disabled) while the tray is empty, orange once it has songs
-  const goOff = await p.$eval('#rpgo', (b) => b.disabled);
-  ok('F6b the corner export arrow is grey with an empty tray, on with songs', goOff === !s.batch, { disabled: goOff, batch: s.batch });
-  if (goOff) await p.evaluate(() => { S.rpSetOpen = true; rpRender(true); }); else await p.click('#rpgo'); await wait(800);  // Andy 06:58 Dec 17: the corner export arrow opens the settings in place of the tray
-  ok('F6 the export arrow opens Settings (folder, rack name, Live tags, missing part) in place of the tray', !!(await p.$('[data-xs=rackFolder]')) && !!(await p.$('.rsname')) && (await p.$$('[data-xsv]')).length === 5 && !(await p.$('#xbatch')) && await p.evaluate(() => document.getElementById('rpgo').classList.contains('lit')));
-  await shot('f-export');
-  const goBtn = await p.$('#rptop .xgo[data-sh=export]');
-  ok('F7 the Export N racks button under the settings is on', goBtn && !(await goBtn.isDisabled()) && /Export \d+ rack/.test(await goBtn.textContent()));
-  let exp = null; p.on('response', async (r) => { if (/\/api\/rack\/export$/.test(r.url())) exp = await r.json().catch(() => null); });
-  if (goBtn && !(await goBtn.isDisabled())) { await goBtn.click(); for (let i = 0; i < 30 && !exp; i++) await wait(500); }
-  await wait(800); s = await st();
-  ok('F8 racks written (.adg in the export folder)', exp && exp.done.length === ready && exp.done.every((d) => /\.adg$/.test(d.path)), exp && { done: exp.done.length, failed: exp.failed });
-  ok('F9 written songs left the tray, and the panel is back on the tray', s.batch === 0 && !!(await p.$('#xbatch')), s.batch);
+  ok('F6b the corner export arrow is always on (it opens the settings)', !(await p.$eval('#rpgo', (b) => b.disabled)));
+  await p.click('#rpgo'); await wait(800);
+  ok('F6 the export arrow opens Settings (folder, rack name, Live tags, missing part) in place of the list', !!(await p.$('[data-xs=rackFolder]')) && !!(await p.$('.rsname')) && (await p.$$('[data-xsv]')).length === 5 && !(await p.$('#rptop .xshead')) && await p.evaluate(() => document.getElementById('rpgo').classList.contains('lit')));
+  await p.click('#rpgo'); await wait(600);
 
   // ---- G. Learn again: no stuck state, nothing thrown anywhere
   await p.click('#rphd [data-rp=tests]'); await wait(500); await p.click('.tcheck'); await wait(2000); s = await st();
