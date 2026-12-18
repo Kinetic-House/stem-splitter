@@ -994,7 +994,7 @@ def _use_fill(prefix: str, t: dict) -> dict:
         if m.get("confirmed") or m.get("locked"):
             continue
         mine = [f for f in (m.get("fills") or []) if f.get("by") == "andy"]
-        E.save_mark(s, fills=FL.merge([dict(f, by="app") for f in c.get("fills") or []], mine) + [f for f in mine if f.get("removed")])
+        E.save_mark(s, fills=FL.merge([dict(f, by="app", src="fills") for f in c.get("fills") or []], mine) + [f for f in mine if f.get("removed")])
         n += 1
     return {"n": n}
 

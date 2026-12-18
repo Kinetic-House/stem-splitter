@@ -415,6 +415,7 @@ def drum_lane(rel: str) -> dict:
         y["app_name"] = x["name"]
         mine = fix.get(_k(x["b0"]))
         y["by"] = "andy" if mine else "app"
+        y["src"] = "drums"  # what found it, for the hover (sources.py)
         if mine:
             y["name"] = mine
         out.append(y)
@@ -509,6 +510,7 @@ def vocal_lane(rel: str) -> dict:
         y["label"] = y["app"]
         mine = fix.get(_k(x["b0"]))
         y["by"] = "andy" if mine else "app"
+        y["src"] = "vocals"
         if mine:
             y["label"] = mine
         out.append(y)
@@ -706,6 +708,7 @@ def chord_lane(rel: str) -> dict:
         if x["app"] and x["app"] not in g:
             g.append(x["app"])  # the app's first reading stays one click away
         x["guesses"] = g
+        x["src"] = "chords"
     return {"blocks": blocks}
 
 
