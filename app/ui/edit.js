@@ -111,14 +111,14 @@ function changeList() {
   if (e.half === true) out.push('Tempo ÷2 (re-grid on save)'); else if (e.double) out.push('Tempo ×2 (re-grid on save)');
   else if (e.regrid) out.push('Grid rebuilt on save');
   const clipMoves = (k, w) => { if (!e[k]) return; const was = o[k] || {}; const t = Object.keys(e[k]).filter((x) => was[x] !== e[k][x]); if (t.length) out.push(`${w}: ${t.join(', ')}`); };
-  clipMoves('starts', 'Clip Start moved'); clipMoves('ends', 'Clip End moved');
+  clipMoves('ends', 'Clip End moved');
   if (e.loop) out.push(`Loop brace ${fmtBeat(e.loop[0])} to ${fmtBeat(e.loop[1])}`);
   if (e.loop_on !== undefined && e.loop_on !== !!o.loop_on) out.push('Loop ' + (e.loop_on ? 'on' : 'off'));
   if (e.fill !== undefined) out.push(e.fill ? `Fill box ${sec(e.fill[0])} to ${sec(e.fill[1])}` : 'Fill removed');
   if (e.parts) out.push('Parts changed');
   for (const k of Object.keys(e.lane_cuts || {})) out.push(`${{ drm: 'Drums', ton: 'Tonal', vox: 'Vocals' }[k] || k} bar ${e.lane_cuts[k] === null ? "back to Scan's" : 'changed'}`);  // Andy 19:43 Dec 17: stem bars wait for Set too
   if (e.launch) out.push('Launch settings'); if (e.velocity !== undefined) out.push('Velocity');
-  if (e.start_db) out.push('Stem start level'); if (e.drums_from || e.vt_from) out.push('Stem start rule (From)'); if (e.quant_all) out.push('Launch quantize for all');
+  if (e.quant_all) out.push('Launch quantize for all');
   if (!out.length && S.dirty) out.push('Other edits');
   return out;
 }

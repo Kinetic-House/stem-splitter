@@ -139,16 +139,8 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #ruler{height:20px;position:relative;background:var(--grey-500);color:var(--grey-0);border-bottom:1px solid var(--line-panel);overflow:hidden;cursor:pointer}
 .pop{position:absolute;background:var(--grey-800);border:1px solid var(--line-box);border-radius:var(--radius);box-shadow:var(--shadow-pop);padding:8px;display:grid;gap:var(--sp-2);min-width:220px}
 .pop label{display:grid;grid-template-columns:80px minmax(0,1fr);align-items:center;gap:var(--sp-2);font-size:12px;color:var(--grey-350)}
-#clipm{display:none;flex:0 0 auto;position:relative;background:var(--grey-600);border-bottom:1px solid var(--line-panel);overflow:hidden}
 /* one Start/End row per clip (Live's outline flags); the selected clip's row is lit and its flags brightest */
 /* rows stay grey like Live; each stem's Start..End bar is a subtle tint of its colour, stronger on the picked stem (Andy 2026-12-12) */
-.cmrow{position:relative;height:20px;border-bottom:1px solid var(--line-row);cursor:pointer}.cmspan{position:absolute;top:1px;bottom:1px;background:rgba(255,255,255,.07)}.cmrow.on .cmspan{background:rgba(255,255,255,.17)}.cmrow:hover .cmspan{background:rgba(255,255,255,.11)}.cmrow.on:hover .cmspan{background:rgba(255,255,255,.2)}
-.cmrow .cm svg{display:block}.cmrow .cm{position:absolute;top:2px;height:16px;background:none;padding:0;cursor:default;opacity:.55}.cmrow.on .cm{opacity:1}.cmrow .cm:hover{opacity:1;filter:drop-shadow(0 0 .6px var(--grey-0)) drop-shadow(0 0 .6px var(--grey-0))}
-.cmrow .cm.end{transform:translateX(-100%)}
-.ppl{position:absolute;top:0;bottom:0;width:1px;background:#ffffff88;pointer-events:none}
-.cmplus{position:absolute;top:2px;height:16px;display:flex;transform:translateX(-50%);z-index:3;cursor:default}.cmplus b{display:block;width:13px;height:16px;opacity:.6}.cmplus b:hover{opacity:1}.cmplus b:hover path{fill:currentColor;stroke:var(--grey-950)}.cmplus svg{display:block}
-.cm{position:absolute;top:1px;height:14px;font-size:10px;line-height:14px;color:var(--grey-350);cursor:default;white-space:nowrap;display:flex;align-items:center;gap:var(--sp-1);background:var(--grey-600);padding-right:4px;color:var(--grey-150)}
-.cm.end{transform:translateX(-100%);flex-direction:row-reverse}
 .stem.on{background:var(--grey-800)}
 #ctx{position:fixed;display:none;min-width:220px;background:var(--grey-800);border:1px solid var(--line-box);box-shadow:var(--shadow-pop);padding:4px 0}
 #ctx button{display:block;width:100%;text-align:left;background:none;border:0;color:var(--grey-200);font:12px var(--font);padding:4px 14px;cursor:pointer}
@@ -289,7 +281,7 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 .psrows{padding:0 8px 6px 20px}
 .stepc{justify-self:start!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--grey-350);font-size:12px}.stepc.tr{color:var(--needs)}.stepc.bad{color:var(--bad)}
 /* Andy 03:43: Loops and Fills bars under the waveform */
-#wavewrap>#ruler{order:-2}/* top to bottom: bar.beat ruler, parts bar, warp strip (Andy 2026-12-17) */#wavewrap>#partsband{order:1}#wavewrap>#clipm{order:2}#wavewrap>#cv{order:3}#wavewrap>#loopband{order:5;border-top:1px solid var(--line-panel)}#wavewrap>#fillband{order:6}
+#wavewrap>#ruler{order:-2}/* top to bottom: bar.beat ruler, parts bar, warp strip (Andy 2026-12-17) */#wavewrap>#partsband{order:1}#wavewrap>#cv{order:3}#wavewrap>#loopband{order:5;border-top:1px solid var(--line-panel)}#wavewrap>#fillband{order:6}
 #wavewrap>#drumrows{order:4;position:absolute;left:0;right:0;background:rgba(24,24,24,.86);border-top:1px solid var(--line-panel);box-shadow:0 -4px 12px rgba(0,0,0,.4);animation:drumup .16s ease-out}@keyframes drumup{from{transform:translateY(30%);opacity:0}to{transform:none;opacity:1}}
 #drumrows .dstat{height:20px;font:400 12px/20px var(--font);padding:0 8px;color:var(--grey-350);border-bottom:1px solid var(--line-row)}#drumrows .dstat.rec{color:var(--grey-0);background:var(--bad-wash)}#drumrows .dstat.prac{color:var(--grey-950);background:var(--needs)}#drumrows .dstat.cnt{color:var(--grey-950);background:var(--grey-200)}
 /* stem headers (Andy 2026-12-15 03:49): roomy, the waveform's height; settings behind the header button */
@@ -315,12 +307,11 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 .xrow{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-2);min-height:24px}
 .xrow[hidden]{display:none}
 .xrow>span:first-child{color:var(--grey-200);white-space:nowrap}
-.xgrid{display:grid;grid-template-columns:30px 1fr 86px;gap:4px 6px;align-items:center}
+.xgrid{display:grid;grid-template-columns:30px 86px;gap:4px 6px;align-items:center}
 .xh{font-size:10px;color:var(--grey-350)}.xt{font:400 12px var(--font)}
 .xsame{color:var(--grey-350);font-size:12px}
 
 .xsel{max-width:100%;min-width:0}
-.xnum{width:46px}
 .pseg{display:inline-flex;border:1px solid var(--line-box);border-radius:var(--radius);overflow:hidden;flex:none}
 .pseg button{background:transparent;border:0;color:var(--grey-350);font:12px var(--font);padding:2px 7px;cursor:pointer;white-space:nowrap}
 .pseg button+button{border-left:1px solid var(--line-panel)}
@@ -331,8 +322,6 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 .xlink{align-self:flex-start;background:none;border:0;padding:0;color:var(--grey-200);font:12px var(--font);cursor:pointer}
 .xlink:hover{text-decoration:underline}
 .xsub{color:var(--grey-200);margin-top:3px}
-.xtrio{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--sp-2)}
-.xcell{display:flex;align-items:center;gap:var(--sp-1);min-width:0}.xcell .xsel{flex:1;min-width:0}.xcell .xnum{flex:1;width:auto;min-width:0}
 
 /* Andy 05:33 Dec 15: parts live on the waveform. #partsband is a see-through layer over the wave: names top-left, colour lines grabbable in the bottom half */
 #wavewrap>#partsband{position:absolute;left:0;right:0;height:auto;background:none;border:0;pointer-events:none;overflow:hidden;z-index:2}
