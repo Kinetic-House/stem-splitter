@@ -1942,6 +1942,7 @@ def write_full_warp(song: Path, drop_t: float | None, half: bool, why: str = "th
     aps.LIVE_AUTO = live == "auto"
     aps.STRAIGHT_FIT = 0.0 if live == "pick" else straight_fit_learned()  # Andy 23:55 Dec 15: learned from his grid fixes
     aps.INTRO_MUSIC = lambda p, t: intro_has_music(Path(p), t)  # Andy 06:30 Dec 18: non-musical intro = no music, no pattern
+    aps.BAR1_FILES = lambda p: [Path(p)] + [f for f in (stem_path(Path(p), k) for k in ("drm", "ton", "vox")) if f and "Silent stems" not in str(f.parent)]
     aps.BAR1_HITS = lambda p, kind: stem_hits(Path(p), kind)  # Andy 18:41 Dec 18: Bar 1 on the Drums' hit, else the Tonal's
     dj = None
     if drop_t is not None:
@@ -1956,6 +1957,7 @@ def write_full_warp(song: Path, drop_t: float | None, half: bool, why: str = "th
         fp.song_beats = orig
         aps.LIVE_BAR, aps.LIVE_DRM, aps.LIVE_AUTO, aps.STRAIGHT_FIT, aps.INTRO_MUSIC = 0, None, False, 0.0, None
         aps.BAR1_HITS = None
+        aps.BAR1_FILES = None
         aps.ANCHOR_TON = None
         if dj and dj.exists():
             dj.unlink()
