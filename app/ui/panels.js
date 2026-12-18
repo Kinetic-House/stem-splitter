@@ -190,8 +190,10 @@ function setPre(path, v) { const ks = path.split('.'); let o = S.pre.params; ks.
 $('#settings').addEventListener('input', (e) => { const el = e.target; if (!el.dataset.p || el.type !== 'range') return; setPre(el.dataset.p, +el.value); const v = el.parentElement.querySelector('.v'); if (v) v.textContent = v.dataset.fmt ? tuneFmt(...v.dataset.fmt.split('.'), +el.value) : +(+el.value).toFixed(2); presetLater(); });
 $('#settings').addEventListener('toggle', (e) => { if (e.target.id === 'finetune') S.fineOpen = e.target.open; }, true);
 document.body.insertAdjacentHTML('beforeend', '<div id="tipbox"></div>');
-document.addEventListener('mouseover', (e) => { const i = e.target.closest && e.target.closest('.tipi'), b = $('#tipbox'); if (!i) { b.style.display = 'none'; return; }
-  b.textContent = i.dataset.tip; b.style.display = 'block'; const r = i.getBoundingClientRect(), w = b.offsetWidth, h = b.offsetHeight;
+document.addEventListener('pointerdown', () => { const b = $('#tipbox'); if (b) b.style.display = 'none'; }, true);  // a click or drag hides it
+/* the same tip box tells what found each of Scan's guess blocks (data-gtip, Andy 05:24 Dec 18), at once, under the block */
+document.addEventListener('mouseover', (e) => { const i = e.target.closest && e.target.closest('.tipi,[data-gtip]'), b = $('#tipbox'); if (!i) { b.style.display = 'none'; return; }
+  b.textContent = i.dataset.gtip || i.dataset.tip; b.style.display = 'block'; const r = (i.dataset.gtip ? e.target : i).getBoundingClientRect(), w = b.offsetWidth, h = b.offsetHeight;
   b.style.left = Math.max(6, Math.min(innerWidth - w - 6, r.left - 10)) + 'px'; b.style.top = (r.bottom + 6 + h > innerHeight ? r.top - h - 6 : r.bottom + 6) + 'px'; });
 $('#settings').addEventListener('change', async (e) => {
   const el = e.target;
