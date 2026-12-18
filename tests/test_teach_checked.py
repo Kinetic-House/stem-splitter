@@ -19,7 +19,7 @@ def test_checked_steps(monkeypatch, tmp_path):
     assert T.checked_steps()["b"] == {0, 7, 2, 1, 4}
     d["songs"]["c"] = {"step": 0, "done": [True] * T.NSTEPS, "confirmed_at": 1.0}  # set with the padlock: teaches nothing
     assert "c" not in T.checked_steps()
-    d["songs"]["e"] = {"step": 2, "done": [True, False, False, False, False, False, False, True]}  # before the list: a warp-first test song
-    assert T.checked_steps()["e"] == {0, 7}
+    d["songs"]["e"] = {"step": 2, "done": [True, False, False, False, False, False, False, True]}  # an older record: starts clean
+    assert "e" not in T.checked_steps()
     T.set_step("e", 2, True, 1)
-    assert T.checked_steps()["e"] == {0, 7, 2}
+    assert T.checked_steps()["e"] == {2}
