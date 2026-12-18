@@ -32,3 +32,15 @@ def test_between_beats_no_beat_this_moves_the_grid(monkeypatch):
     saved = _setup(monkeypatch, 0.291 + 0.49 * np.arange(100))
     assert E.grid_for_drop(Path("x"), 0.036, fresh=(0.291 + 0.49 * np.arange(100), [], "")) == "moved"
     assert abs(saved["b"][0] - 0.036) < 1e-6 and np.allclose(np.diff(saved["b"][:5]), 0.49)
+
+
+def test_a_small_drag_under_a_quarter_beat_still_moves_the_grid(monkeypatch):
+    """Girl Gone Bad (76 BPM): the 1 dragged 0.16 s (a fifth of a beat) onto the first drum hit snapped back."""
+    saved = _setup(monkeypatch, 0.291 + 0.79 * np.arange(100))
+    assert E.grid_for_drop(Path("x"), 0.291 + 0.79 * 8 + 0.16, fresh=(0.291 + 0.79 * np.arange(100), [], "")) == "moved"
+    assert abs(saved["b"][8] - (0.291 + 0.79 * 8 + 0.16)) < 1e-6
+
+
+def test_within_beat_this_frame_does_nothing(monkeypatch):
+    saved = _setup(monkeypatch, 0.291 + 0.79 * np.arange(100))
+    assert E.grid_for_drop(Path("x"), 0.291 + 0.79 * 8 + 0.02, fresh=([], [], "")) is None and not saved
