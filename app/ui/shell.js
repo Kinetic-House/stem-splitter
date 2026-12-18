@@ -260,7 +260,8 @@ function rpRender(force) {
     go.title = learn ? 'Checking: click to stop (Esc)' : testRun() ? `Check: start ${testRun().name} (its songs first, one question at a time)` : S.panel === 'tests' && S.tests ? 'Check: make the next test run and start it' : 'Check: go through the songs Scan isn\'t sure of, one question at a time'; go.setAttribute('aria-label', learn ? 'Stop checking' : 'Check'); }
   // Andy 16:59 Dec 17: on Tests the song's steps moved to the Results view over the waveform (results.js); the panel
   // keeps the test results, pinned to its bottom. While checking, the steps list stays on top as before.
-  const top = $('#rptop'), body = learn ? songScoreHtml() + (S.panel === 'tests' ? testsHtml() : '') : S.panel === 'tests' ? testsHtml() : S.panel === 'home' ? homeHtml() : exportHtml();
+  const top = $('#rptop'), body = learn ? (S.panel === 'tests' ? testsHtml() + songScoreHtml() : songScoreHtml()) :  // Andy 16:46 Dec 18: the whole test on top, this song (steps + question) at the bottom
+    S.panel === 'tests' ? testsHtml() : S.panel === 'home' ? homeHtml() : exportHtml();
   RES.render();
   if (!force && top.dataset.h === body) return; if (top.contains(document.activeElement) && document.activeElement.matches('input')) return;  // not while he types a setting
   const kept = panelBoxesKeep(top); top.dataset.h = body; top.innerHTML = body; panelBoxesBack(kept);
@@ -484,7 +485,7 @@ function songScoreHtml() { const rel = S.song; if (!rel) return '<div class="scs
   const order = typeof TORDER !== 'undefined' ? TORDER : [0, 7, 2, 1, 4, 5];
   // Andy 01:59 Dec 18: one plain line per step, the same words as the song's Results view ("3 of 10 right"); the
   // one-box-per-marker detail lives only in Results (results.js)
-  order.forEach((i, n) => { const st = r.steps.find((x) => x.step === i); if (!st || (i === 5 && typeof tTestSong === 'function' && tTestSong())) return;  /* a test song has no Vocals step (Andy 05:04 Dec 18) */ const cur = S.tstep === i, cls = st.done ? 'ok' : cur ? 'cur' : st.none ? 'off' : '';
+  order.forEach((i, n) => { const st = r.steps.find((x) => x.step === i); if (!st || (i === 5 && typeof tTestSong === 'function' && tTestSong())) return; if (typeof tSkip === 'function' && tSkip(i) && !st.done && S.tstep !== i) return;  /* Andy 16:58 Dec 18 (compact panel): steps Check won't ask (warp first: only Beats + Bar 1 on test songs) aren't listed */  /* a test song has no Vocals step (Andy 05:04 Dec 18) */ const cur = S.tstep === i, cls = st.done ? 'ok' : cur ? 'cur' : st.none ? 'off' : '';
     const ok = st.boxes.filter((b) => b.s === 'ok').length, fx = st.boxes.filter((b) => b.s === 'fix').length;
     const sum = st.none ? '<span class="td">no stem</span>' : ok + fx ? `<span class="${fx ? 'fx' : 'ok'}">${ok} of ${ok + fx} right</span>` : st.done ? '<span class="ok">done</span>' : `<span class="td">${cur ? 'now' : 'to check'}</span>`;
     h += `<div class="scrow ${cls}"><span class="scn">${n + 1}</span><span class="scl">${esc(st.name === 'Start' ? 'Bar 1' : st.name)}</span><span class="scv">${sum}</span></div>`; });
