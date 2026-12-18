@@ -318,11 +318,7 @@ def answer_confirmed(rel: str, prefix: str | None = None, tempo_changed: bool = 
         threading.Timer(2.0, learner.on_confirm).start()  # after this Confirm's answer is in the answer key
     except Exception as e:  # noqa: BLE001
         E._log(f"learner: {e}")
-    try:  # Andy 2026-12-18 02:56: Set sends the song to Live (its rack is written now; tags when Live is closed)
-        import rack
-        rack.send_on_set(rel)
-    except Exception as e:  # noqa: BLE001
-        E._log(f"{s.name}: not sent to Live ({e})")
+    # Andy 2026-12-18 20:20: Set never sends to Live; only the Export tab's "Send N set songs" does
     g = m.get("app_guess") or {}
     done, learning = [], None
     for topic in open_topics(x):
