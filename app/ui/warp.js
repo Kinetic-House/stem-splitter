@@ -13,9 +13,27 @@ function wpInterp(x, pts, xi, yi) {
   let k = 0; while (k < pts.length - 2 && pts[k + 1][xi] < x) k++;
   const a = pts[k], b = pts[k + 1]; return a[yi] + (x - a[xi]) * (b[yi] - a[yi]) / ((b[xi] - a[xi]) || 1e-9);
 }
-// the warped timeline for a map: the song's own tempo (first to last marker) and where beat B0 sits
+// Songs with tempo changes (Andy 05:56 Dec 18), the same rule as app/warpmap.py: the warp markers follow every
+// section's own beats, so the song plays at ONE tempo; that tempo is the one most of the song is played at, not the
+// average of first to last marker. A song without a real change (4+ bars, 6%+ off) keeps first-to-last as before.
+function wpSections(pts) {  // runs of marker-to-marker stretches within 4% of each other: [{b0, b1, beats, bpm}]
+  const out = [];
+  for (let k = 1; k < pts.length; k++) { const db = pts[k][0] - pts[k - 1][0], dt = pts[k][1] - pts[k - 1][1]; if (!(db > 1e-6 && dt > 1e-6)) continue;
+    const bpm = 60 * db / dt, c = out[out.length - 1];
+    if (c && Math.abs(bpm / c.bpm - 1) <= 0.04 && Math.abs(c.b1 - pts[k - 1][0]) < 1e-6) { c.beats += db; c.secs += dt; c.b1 = pts[k][0]; c.bpm = 60 * c.beats / c.secs; }
+    else out.push({ b0: pts[k - 1][0], b1: pts[k][0], beats: db, secs: dt, bpm }); }
+  return out;
+}
+function wpMainTempo(pts) {  // the most-used tempo, or null when the song doesn't really change tempo
+  const sc = wpSections(pts); let best = null, bestN = -1;
+  for (const s of sc) { const pile = sc.filter((x) => Math.abs(x.bpm / s.bpm - 1) <= 0.03), n = pile.reduce((a, x) => a + x.beats, 0);
+    if (n > bestN) { bestN = n; best = 60 * n / pile.reduce((a, x) => a + 60 * x.beats / x.bpm, 0); } }
+  return best && sc.some((s) => s.beats >= 16 && Math.abs(s.bpm / best - 1) > 0.06) ? best : null;
+}
+function wpSongTempo(pts) { const n = pts.length; return wpMainTempo(pts) || 60 * (pts[n - 1][0] - pts[0][0]) / ((pts[n - 1][1] - pts[0][1]) || 1); }
+// the warped timeline for a map: the song's own tempo (wpSongTempo) and where beat B0 sits
 function wpTimeline(pts, dur) {
-  const n = pts.length, bpm = 60 * (pts[n - 1][0] - pts[0][0]) / ((pts[n - 1][1] - pts[0][1]) || 1);
+  const bpm = wpSongTempo(pts);
   const B0 = wpInterp(0, pts, 1, 0), B1 = wpInterp(dur, pts, 1, 0), spb = 60 / bpm;
   return { pts, bpm, B0, B1, spb, len: (B1 - B0) * spb,
     u: (sec) => (wpInterp(sec, pts, 1, 0) - B0) * spb,  // original second -> warped second

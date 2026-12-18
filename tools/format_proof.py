@@ -746,7 +746,14 @@ def regular_beats(beats, t_drop):
             if (direction > 0 and want > limit) or (direction < 0 and want < limit):
                 return out
             j = int(np.argmin(abs(beats - want)))
-            got = float(beats[j]) if abs(beats[j] - want) <= 0.15 * spb else want
+            if abs(beats[j] - want) <= 0.15 * spb:
+                got = float(beats[j])
+            elif (g := _tempo_change(beats, t, direction, spb)) is not None:
+                got, gaps = t + direction * g, [g] * 8  # a new tempo section: follow Beat This's new beat length
+                j = int(np.argmin(abs(beats - got)))
+                got = float(beats[j]) if abs(beats[j] - got) <= 0.15 * g else got
+            else:
+                got = want
             gaps.append(abs(got - t))
             out.append(got)
             t = got
@@ -755,6 +762,27 @@ def regular_beats(beats, t_drop):
     back = walk(-1, float(beats[kd]), 0.0)
     fwd = walk(+1, float(beats[kd]), float(beats[-1]) + 0.15 * spb0)
     return np.array(back[::-1] + [float(beats[kd])] + fwd), len(back)
+
+
+def _tempo_change(beats, t, direction, spb, n=8):
+    """Andy 05:56 Dec 18 (songs with tempo changes): when the walk misses Beat This's beat, is it because the song
+    changes tempo here? Yes when Beat This's next n beats (from the one just after t) are steady (each gap within 6%
+    of their median), that median is more than 8% off the walk's beat length, and it isn't half or double it (those
+    are tracker slips, e.g. an intro tracked at half speed, which the walk keeps fixing; so are 3:2 and 4:3). Returns the new beat
+    length or None."""
+    b = beats[beats > t + 0.3 * spb] if direction > 0 else beats[beats < t - 0.3 * spb][::-1]
+    if len(b) < n + 1 or abs(b[0] - t) > 1.6 * spb:
+        return None
+    g = np.abs(np.diff(np.r_[t, b[:n]]))
+    m = float(np.median(g))
+    if m <= 0 or np.max(np.abs(g / m - 1)) > 0.06:
+        return None
+    r = m / spb
+    if abs(r - 1) <= 0.08 or abs(r - 0.5) <= 0.06 or abs(r - 2) <= 0.12:
+        return None
+    if any(abs(r / q - 1) <= 0.025 for q in (1.5, 2 / 3, 4 / 3, 0.75)):
+        return None  # 3:2 and 4:3 are Beat This slipping onto a shuffle's triplets or a dotted pulse (checked on 2,656 grids)
+    return m
 
 
 def _dp(points, tol):

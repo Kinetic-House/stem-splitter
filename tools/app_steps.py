@@ -489,6 +489,14 @@ def straight_markers(t_drop, bpm, n_before, n_after, fixed_one=False, ph=0.0):
     return mk
 
 
+def changes_tempo(beats, t_drop) -> bool:
+    """True when the walked beats show a real tempo section (4+ bars, 6%+ off the main tempo; warpmap.main_tempo)."""
+    sys.path.insert(0, str(Path(__file__).parents[1] / "app"))
+    from warpmap import main_tempo
+    rb, kd = fp_mod().regular_beats(beats, t_drop)
+    return main_tempo([[float(k - kd), float(rb[k])] for k in range(len(rb)) if (k - kd) % 4 == 0]) is not None
+
+
 def grid_markers(y, sr, beats, downs, t_drop, fixed_one, half, checks=None, straight=None, live=None):
     """The full song's warp markers (everything warp_full writes except kick mode), so the scoreboard can score
     the grid without writing it. straight = the learned share above which a straight grid fitted to the drums wins
@@ -497,6 +505,9 @@ def grid_markers(y, sr, beats, downs, t_drop, fixed_one, half, checks=None, stra
     fp = fp_mod()
     straight = STRAIGHT_FIT if straight is None else straight
     live = LIVE_BAR if live is None else live
+    if not half and straight and straight < 1.0 and changes_tempo(beats, t_drop):
+        checks.append("no straight grid: the song changes tempo")  # Andy 05:56 Dec 18: one straight tempo would flatten it
+        straight = 0.0
     if not half and straight and straight < 1.0:
         sh, bpm, ph = straight_fit(y, sr, beats, t_drop, drm=LIVE_DRM)
         if sh >= straight and bpm > 0:
