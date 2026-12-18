@@ -1206,3 +1206,6 @@ body[data-tab=learn] #rptop>*,#rptop .rpbody>*{flex-shrink:0}
 .tnew.tsmall .tcheck.lit:hover{background:var(--btn-hover);filter:none}
 .tnew.tsmall .tfor{display:none}
 #rptop:has(#rlbatch.inpanel[style*="flex"]) #rlhint.inpanel{opacity:.4;pointer-events:none}
+/* Andy 16:46 Dec 18: while checking on Tests, the whole test sits on top (name, N of M, Checking / Continue) and
+   everything about this song (title, steps, the question) sits at the bottom of the panel */
+body[data-tab=learn] #rptop>.rpbody.tnew+.scsong{margin-top:auto;border-top:1px solid var(--line-row,#262626)}

@@ -260,7 +260,8 @@ function rpRender(force) {
     go.title = learn ? 'Checking: click to stop (Esc)' : testRun() ? `Check: start ${testRun().name} (its songs first, one question at a time)` : S.panel === 'tests' && S.tests ? 'Check: make the next test run and start it' : 'Check: go through the songs Scan isn\'t sure of, one question at a time'; go.setAttribute('aria-label', learn ? 'Stop checking' : 'Check'); }
   // Andy 16:59 Dec 17: on Tests the song's steps moved to the Results view over the waveform (results.js); the panel
   // keeps the test results, pinned to its bottom. While checking, the steps list stays on top as before.
-  const top = $('#rptop'), body = learn ? songScoreHtml() + (S.panel === 'tests' ? testsHtml() : '') : S.panel === 'tests' ? testsHtml() : S.panel === 'home' ? homeHtml() : exportHtml();
+  const top = $('#rptop'), body = learn ? (S.panel === 'tests' ? testsHtml() + songScoreHtml() : songScoreHtml()) :  // Andy 16:46 Dec 18: the whole test on top, this song (steps + question) at the bottom
+    S.panel === 'tests' ? testsHtml() : S.panel === 'home' ? homeHtml() : exportHtml();
   RES.render();
   if (!force && top.dataset.h === body) return; if (top.contains(document.activeElement) && document.activeElement.matches('input')) return;  // not while he types a setting
   const kept = panelBoxesKeep(top); top.dataset.h = body; top.innerHTML = body; panelBoxesBack(kept);
