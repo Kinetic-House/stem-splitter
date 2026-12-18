@@ -1230,3 +1230,14 @@ body:not([data-tab=learn]) #rptop .rpbody.tnew:not(.tsmall):not(.tmine){padding-
 body:not([data-tab=learn]) .tnew:not(.tmine):not(.tsmall) .tbig b{font-size:40px}body:not([data-tab=learn]) .tnew:not(.tmine):not(.tsmall) .tbig .of{font-size:16px}
 body:not([data-tab=learn]) .tnew:not(.tmine):not(.tsmall) .tsrow{min-height:22px}body:not([data-tab=learn]) .tnew:not(.tmine):not(.tsmall) .tcheck{height:32px;margin-top:var(--sp-1)}
 body:not([data-tab=learn]) .tnew:not(.tmine):not(.tsmall) .tsrow{font-size:14px;padding:1px 0}
+
+/* Walkthrough fixes (Andy Dec 18) */
+.tmine .tcheck.grey{background:var(--btn);color:var(--grey-150)}.tmine .tcheck.grey:hover{background:var(--btn-hover,var(--grey-700))}
+#ruler .bar1.flash{box-shadow:0 0 0 2px #fff,0 0 10px 2px rgba(255,255,255,.55)}
+#ruler .bar1.flash::after{content:"";position:absolute;left:0;top:100%;height:600px;border-left:2px solid #fff;pointer-events:none}
+#ruler .bar1.ghost{background:transparent;box-shadow:inset 0 0 0 1px var(--grey-300);border:0;outline:1px dashed var(--grey-300);outline-offset:-1px;pointer-events:none;cursor:default}#ruler .bar1.ghost b{color:var(--grey-300);font-size:10px}
+#leaveask .la-b{gap:var(--sp-2)}
+#leaveask .la-card{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:150px;padding:10px 12px;text-align:left;border-radius:var(--radius);background:var(--btn);color:var(--grey-150);border:0;cursor:pointer}
+#leaveask .la-card b{font-size:14px;font-weight:600}#leaveask .la-card span{font-size:12px;opacity:.8;line-height:15px}
+#leaveask .la-card:hover{background:var(--btn-hover)}#leaveask .la-card.pri{background:var(--needs);color:var(--grey-950)}#leaveask .la-card.pri:hover{filter:brightness(1.08)}
+#leaveask .la-hint{margin-top:10px;font-size:12px}

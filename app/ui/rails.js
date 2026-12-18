@@ -428,8 +428,9 @@ function rlShowRow() { if (!railsOn() || !S.song) { RL.rowFor = null; return; } 
 // audit Dec 16: leaving (Esc, Not now) before tapping anything puts the app's parts back, so the song doesn't show
 // (or save) a part strip emptied by the play-through
 function rlKeepAppParts() { if (RL.cleared !== S.song) return; RL.cleared = null; if (S.dirty || !S.edit || !S.edit.parts) return; delete S.edit.parts; if (typeof draw === 'function' && S.full) draw(); if (typeof updateHdr === 'function') updateHdr(); }
-function railsLeave() { rlSavePos(); rlEndPlay(true); rlStopChord(); clearTimeout(RL.sigT); clearTimeout(S.tfT); stop(); const rel = S.song;  // pending loop restarts die too (Night and Morning: the loop kept playing after Esc)
-  rlKeepAppParts(); if (S.dirty && !isLocked() && rel) saveSong(true, false, false, true).catch(() => {});  // keep his answers (a draft, not a Confirm)
+function railsLeave(ok) { if (!ok && typeof hasMoves === 'function' && hasMoves() && !S.leave) return leaveAsk(null, { rails: true });  // moves are a draft: ask before leaving Check (Andy Dec 18)
+  rlSavePos(); rlEndPlay(true); rlStopChord(); clearTimeout(RL.sigT); clearTimeout(S.tfT); stop(); const rel = S.song;  // pending loop restarts die too (Night and Morning: the loop kept playing after Esc)
+  rlKeepAppParts();  // (his moves were kept or thrown away by the question above)
   S.railsOff = true; rlBody(); setTimeout(() => { if (!railsOn() && S.playing && S.playL) stop(); }, 0); toast('Left Check', 3000, 'The lightbulb brings you back to this song and question.'); }
 
 // ---------- keys (window, capture, registered before train.js and core.js so these come first) ----------

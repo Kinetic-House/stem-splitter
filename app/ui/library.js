@@ -17,7 +17,7 @@ function renderTree() {
 // Rescan + Watch folder moved from the top bar into the library's ⋯ menu (Andy 04:07)
 async function rescanDrive() { status('Refreshing folders…', 2000); const keep = S.folder; await loadTree(); status(keep && keep !== S.folder ? 'Folders refreshed · the open folder moved' : 'Folders refreshed'); }
 async function openFolder(rel) {
-  if (S.song && !songInFolder(S.song, rel)) { if (S.dirty && S.info && !isLocked()) { leaveAsk(null); S.leave.folder = rel; return; } closeSong(); }
+  if (S.song && !songInFolder(S.song, rel)) { if (hasMoves() && S.info) { leaveAsk(null); S.leave.folder = rel; return; } closeSong(); }
   S.folder = rel; localStorage.setItem('folder', rel); S.picked = []; S.anchor = null;
   if (rel != null && !(typeof isTestFolder === 'function' && isTestFolder(String(rel).split('/').pop()))) { S.homeFolder = rel; localStorage.setItem('stemapp.homeFolder', rel); }  // audit Dec 17b: Home goes back here after Tests opened a test folder
   // Andy 15:40 Dec 14: a Fix similar box or tray drop-down from the old folder stayed open (and stuck) after switching folders

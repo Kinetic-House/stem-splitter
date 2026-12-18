@@ -129,9 +129,9 @@ document.addEventListener('click', async (e) => {
 // Check button that walks them (shAct 'mine'). The scored test sits under it.
 function mineCount() { const t = new Set((testShown => testShown ? testShown.rels : [])(testsShownRun())); let n = 0;
   for (const d of S.lib || []) if (!t.has(d.rel) && songStatus(d.rel).step === 'answer') n++; return n; }
-function mineHtml() { if (S.tab === 'learn') return ''; const n = mineCount();
-  return `<div class="rpbody tnew tmine"><div class="tlab tlabrow" style="margin-top:0"><span>Your songs</span><span class="tmn">${n} to check</span></div>
-    <button class="tcheck ${n ? '' : 'quiet'}" data-sh="mine" ${n ? '' : 'disabled'} title="Go through the songs Scan isn't sure of, one question at a time">${ICON.bulb}<span class="nm">Check next song</span>${n ? '<span class="n">Set one and it goes to Live</span>' : ''}</button>
+function mineHtml() { if (S.tab === 'learn') return ''; const wait = !!S.libLoading || !(S.lib || []).length, n = wait ? 0 : mineCount();  // no 0 flash while the folder loads (walkthrough Dec 18)
+  return `<div class="rpbody tnew tmine"><div class="tlab tlabrow" style="margin-top:0"><span>Your songs</span><span class="tmn">${wait ? '…' : n + ' to check'}</span></div>
+    <button class="tcheck grey ${n ? '' : 'quiet'}" data-sh="mine" ${n ? '' : 'disabled'} title="Go through the songs Scan isn't sure of, one question at a time">${ICON.bulb}<span class="nm">Check my own songs</span>${n ? '<span class="n">Set one and it goes to Live</span>' : ''}</button>
 </div>`; }
 // Andy 01:47 Dec 18: the Check button sits in the test box (was the corner lightbulb), naming the next song
 function checkBtnHtml(left) {

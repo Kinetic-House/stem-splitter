@@ -53,18 +53,21 @@ function closeSong() { if (!S.song) return; stop(); if (S.pv) pvStop(); clearTim
   renderFiles(); if (typeof PUSH !== 'undefined') PUSH.leds(); }
 function songInFolder(song, folder) { return !folder || song === folder || song.startsWith(folder + '/'); }
 // Andy 18:04: leaving a song with changes asks first: Select (Push) / Enter = Confirm it, Shift = leave without saving, Esc = stay
-function leaveAsk(rel) { S.leave = { to: rel }; let el = $('#leaveask'); if (!el) { el = document.createElement('div'); el.id = 'leaveask'; document.body.appendChild(el); }
+function leaveAsk(rel, opt) { S.leave = Object.assign({ to: rel }, opt || {}); let el = $('#leaveask'); if (!el) { el = document.createElement('div'); el.id = 'leaveask'; document.body.appendChild(el); }
   const d = (S.lib || []).find((y) => y.rel === S.song), nm = d && d.artist ? `${d.artist} – ${d.title}` : qName(S.song).replace(/^[A-G][#b]?m? - [\d.]+ - /, "").replace(/^[\d.]+_[A-G#bmx]+ /, "");
-  el.innerHTML = `<div class="la-box"><div class="la-q">Set your changes to <b>${esc(nm)}</b>?<div class="mut" style="font-size:12px;margin-top:4px">Set keeps them and locks the song.</div></div><div class="la-b"><button class="tb" id="la-yes">Set <span class="mut">(Select · ⌘Enter)</span></button><button class="tb" id="la-no">Throw them away <span class="mut">(Shift)</span></button><button class="tb on" id="la-stay">Stay <span class="mut">(Enter · Esc)</span></button></div></div>`;
+  // Andy Dec 18 (walkthrough): your moves are a draft; three cards say what each button does; nothing keeps by a key (Enter / Esc = keep editing)
+  const card = (id, t, dsc, cls) => `<button class="la-card ${cls || ''}" id="${id}"><b>${t}</b><span>${dsc}</span></button>`;
+  el.innerHTML = `<div class="la-box"><div class="la-q">You moved things in <b>${esc(nm)}</b></div><div class="la-b">${card('la-yes', 'Keep my moves', 'Saves them to the song.', 'pri')}${card('la-no', 'Throw away', 'Goes back to how it was.')}${card('la-stay', 'Keep editing', 'Stay on this song.')}</div><div class="mut la-hint">Click one. Enter and Esc also keep editing.</div></div>`;
   const w = ($('#track') || document.body).getBoundingClientRect(); Object.assign(el.style, { left: w.left + 'px', top: w.top + 'px', width: w.width + 'px', height: w.height + 'px', display: 'flex' }); /* Andy 18:05: over the whole waveform, blacked out */ if (typeof PUSH !== 'undefined') PUSH.leds(); }
 function leaveDone() { S.leave = null; const el = $('#leaveask'); if (el) el.style.display = 'none'; if (typeof PUSH !== 'undefined') PUSH.leds(); }
 async function leaveAnswer(k) { const L = S.leave; if (!L) return; leaveDone(); if (k === 'stay') return;
-  const go = L.folder != null ? () => { closeSong(); openFolder(L.folder); } : () => openSong(L.to, false, true);  // Andy 00:33 Dec 15: a folder switch asks too
-  if (k === 'yes') { const cur = S.song, save = isLocked() ? Promise.resolve(true) : saveSong(true, false, true); S.learnKey = null; learnTray(); go();
-    if (!(await save)) toast(`${cur.split('/').pop()} was NOT saved. Open it and press Set again.`, 10000); else toast('✓ Set'); return; }
-  S.dirty = false; go(); }
+  const cur = S.song;
+  const go = L.rails ? () => railsLeave(true) : L.folder != null ? () => { closeSong(); openFolder(L.folder); } : () => openSong(L.to, false, true);  // Andy 00:33 Dec 15: a folder switch asks too
+  if (k === 'yes') { const save = hasMoves() && S.dirty ? saveSong(true, false, true, true) : Promise.resolve(true); S.draft = null; go();
+    if (!(await save)) toast(`${cur.split('/').pop()} was NOT saved. Open it and press Keep again.`, 10000); else toast('Kept your moves'); return; }
+  S.dirty = false; S.edit = {}; try { await draftDiscard(cur); } catch (x) { toast('Could not put the song back: ' + x.message, 8000); } go(); toast('Thrown away: back to how it was'); }
 document.addEventListener('click', (e) => { const b = e.target.closest('#leaveask button'); if (b) leaveAnswer(b.id === 'la-yes' ? 'yes' : b.id === 'la-no' ? 'no' : 'stay'); });
-addEventListener('keydown', (e) => { if (!S.leave) return; const k = e.key === 'Enter' ? ((e.metaKey || e.ctrlKey) ? 'yes' : 'stay') :  /* audit Dec 15: a plain Enter (often meant for Learn's next question) no longer confirms + locks */ e.key === 'Shift' ? 'no' : e.key === 'Escape' ? 'stay' : null; if (!k) return; e.preventDefault(); e.stopImmediatePropagation(); leaveAnswer(k); }, true);
+addEventListener('keydown', (e) => { if (!S.leave) return; const k = e.key === 'Enter' || e.key === 'Escape' ? 'stay' : null; if (!k) return; e.preventDefault(); e.stopImmediatePropagation(); leaveAnswer(k); }, true);  // never a key that keeps or throws away
 // ---------- history (ADR 0089, Andy 08:50-08:59): every change to a song; an earlier version opens LOCKED to look at
 // and hear; Use this version (or unlocking it) makes it the current one, Back to now goes back
 const WHO_WORD = { andy: 'You', app: 'App', learner: 'Learner' };
@@ -117,7 +120,7 @@ document.addEventListener('click', (e) => {
   if ($('#histpop') && !e.target.closest('#histpop')) $('#histpop').remove();
 });
 async function openSong(rel, keepView, force) {
-  if (!force && S.dirty && S.song && rel !== S.song && S.info && !isLocked()) return leaveAsk(rel);
+  if (!force && hasMoves() && rel !== S.song && S.info) return leaveAsk(rel);
   stop(); if (S.pv) pvStop();  // a library preview never keeps playing under the opened song
   S.version = null; $('#histpop') && $('#histpop').remove();  // ADR 0089: an earlier version is only ever shown until the song is opened again
   clearTimeout(S.tfT); S.tf = null; S.tfOrig = null; S.tfTrip = null; S.tfMeter = null; S.song = rel; S.keyOpen = false; S.keyShut = false; S.selRange = null; S.edit = {}; S.wmulti = []; S.dispPts = null; S.clip = 'ful'; S.dirty = false; S.undo = []; S.redo = []; renderFiles(); renderTray();
@@ -829,7 +832,7 @@ function autoMarkers() {
   S.autoMk = S.autoMk || new Set(); if (S.autoMk.has(S.song)) return; S.autoMk.add(S.song);  // once per song per visit: undoing them keeps them away
   const ps = (S.pre && S.pre.params && S.pre.params.settings) || {}, tol = (+(ps.driftMs ?? 30) || 30) / 1000;
   const add = driftBars(S.warp, S.info.drum_hits, tol); if (!add.length) return;
-  partUndo(); S.warp = S.warp.concat(add).sort((a, c) => a[0] - c[0]); S.edit.markers = true; S.dirty = true; draw(); updateHdr();
+  partUndo(); S.autoUndoAt = S.undo.length; S.warp = S.warp.concat(add).sort((a, c) => a[0] - c[0]); S.edit.markers = true; draw(); updateHdr();  /* the app's own draft: no 'changes' count and no leave question until he moves something himself (Andy Dec 18) */
   toast(`Added ${add.length} warp marker${add.length > 1 ? 's' : ''} where the drums drift`, 2600, '⌘Z takes them away.');
 }
 function addWarpAt(b) {
@@ -1082,7 +1085,9 @@ function draw() {
   for (const b of gridSteps(S.p0, S.p0 + S.span, lstep)) {  // like Live: every number has a line from its top to the ruler's foot (Andy 06:54 Dec 16)
     if (beatToX(b, W) > W - 30) continue;  // no number cut off at the right edge
     if (Math.abs(b) < 1e-6 && S.warp && S.drag111) continue;  // held: the 1 is drawn at the held spot below
-    if (Math.abs(b) < 1e-6 && S.warp) { html += `<span class="bar1" data-b1="1" style="left:${beatToX(b, W)}px" title="Bar 1. Drag to where the song's 1 is (snaps to a hit, ⌥ = free, Shift slides the audio). Click = play from here."><i></i><b>${rulerLabel(b, lstep)}</b></span>`; continue; }  // Andy 03:16-03:22 Dec 17: the outlined 1 is Bar 1's handle
+    if (Math.abs(b) < 1e-6 && S.warp) { const fl = S.flash1 && S.flash1.rel === S.song && Date.now() < S.flash1.until;  // Andy Dec 18: after dropping the 1, flash it and leave a dashed "1 was here" at the old spot
+      if (fl && S.flash1.oldT != null) { const gx = beatToX(beatAt(S.flash1.oldT), W); if (gx > -10 && gx < W - 60) html += `<span class="bar1 ghost" style="left:${gx}px"><b>1 was here</b></span>`; }
+      html += `<span class="bar1${fl ? ' flash' : ''}" data-b1="1" style="left:${beatToX(b, W)}px" title="Bar 1. Drag to where the song's 1 is (snaps to a hit, ⌥ = free, Shift slides the audio). Click = play from here."><i></i><b>${rulerLabel(b, lstep)}</b></span>`; continue; }  // Andy 03:16-03:22 Dec 17: the outlined 1 is Bar 1's handle
     html += `<span style="position:absolute;top:1px;left:${beatToX(b, W)}px;padding-left:3px;font-size:11px;line-height:13px;color:#fff;white-space:nowrap"><i style="position:absolute;left:0;top:1px;bottom:-3px;border-left:1px solid #d6d6d6"></i>${rulerLabel(b, lstep)}</span>`; }
   if (S.drag111 && S.warp) html += `<span class="bar1" data-b1="1" style="left:${beatToX(beatAt(S.drag111.t), W)}px"><i></i><b>1</b></span>`;  // Andy 17:06 Dec 18: the held 1
   if (S.q && S.q.topic === 'drop') for (const [, t] of qFlags()) { const bx = beatToX(beatAt(t), W); if (bx < -10 || bx > W - 30) continue; html += `<span class="bar1 guess" style="left:${Math.round(bx)}px" title="Scan's Bar 1 guess"><b>1</b></span>`; }  // Andy 16:52 Dec 18: the guess looks like Bar 1, outline only
