@@ -637,7 +637,7 @@ function onWavePointer(e) {
   S.sel = 'cursor'; S.cursor = sn(xToBeat(e.clientX)); S.selRange = null; S.tapClick = S.playing ? S.cursor : null; draw(); updateHdr();
   if (S.playing) play();
   const x0 = e.clientX, b0 = Math.round(xToBeat(e.clientX)); cv.setPointerCapture(e.pointerId);  // Andy 22:14 Dec 17: a selection snaps only to beats
-  const mv = (m) => { if (Math.abs(m.clientX - x0) < 4) return; creepDrag(m, mv); const b1 = Math.round(xToBeat(m.clientX)); S.selRange = b1 === b0 ? null : [Math.min(b0, b1), Math.max(b0, b1)]; if (S.selRange) S.cursor = S.selRange[0]; draw(); updateHdr(); };
+  const mv = (m) => { if (Math.abs(m.clientX - x0) < 4) return; creepDrag(m, mv); const b1 = Math.round(xToBeat(m.clientX)); S.selRange = b1 === b0 ? null : [Math.min(b0, b1), Math.max(b0, b1)]; if (S.selRange) S.cursor = S.selRange[0]; wSweep(m); draw(); updateHdr(); };
   const up = (u) => { cv.removeEventListener('pointermove', mv); cv.removeEventListener('pointerup', up);
     /* Andy 08:14 Dec 16: a click (no drag) in the bottom half of the waveform picks that part and puts the play-from line on its start, so Space plays it from the beginning */
     if (!S.selRange && Math.abs(u.clientX - x0) < 4 && !rh && y > WARP_LANE + (r.height - WARP_LANE) / 2 && S.warp) { const b = xToBeat(u.clientX), ps = partsNow(); let i = -1; ps.forEach((p, k) => { if (p.b <= b + 0.001) i = k; });
@@ -716,6 +716,12 @@ function dragWarp(e, k) {
 // their audio time, so they stay right when markers are added or removed; S.sel is still the main pick.
 function wSelSet() { const out = new Set(); if (!S.warp || !S.sel || !S.sel.startsWith('w')) return out; const k0 = +S.sel.slice(1); if (S.warp[k0]) out.add(k0);
   for (const t of S.wmulti || []) { const i = S.warp.findIndex((m) => Math.abs(m[1] - t) < 0.0005); if (i >= 0) out.add(i); } return out; }
+// Andy 05:22 Dec 18 (Live): highlight a stretch of waveform and drag up into the warp marker strip: every warp marker
+// inside it is picked (Bar 1's stays out), so Delete removes them all. Back down below the strip drops the pick.
+function wSweep(m) { const cv = $('#cv'); if (!cv || !S.warp) return; const up = m.clientY < cv.getBoundingClientRect().top + WARP_LANE;
+  if (up && S.selRange) { const [a, b] = S.selRange, ks = S.warp.map((w, k) => k).filter((k) => S.warp[k][0] >= a - 1e-6 && S.warp[k][0] <= b + 1e-6 && S.warp[k][0] !== 0);
+    if (ks.length) { S.sel = 'w' + ks[0]; S.wmulti = ks.slice(1).map((k) => S.warp[k][1]); S.wswept = true; return; } }
+  if (S.wswept) { S.sel = 'cursor'; S.wmulti = []; } S.wswept = false; }
 function wSelToggle(k) { const cur = wSelSet(), t = S.warp[k][1];
   if (!cur.size) { S.sel = 'w' + k; S.wmulti = []; return; }
   if (cur.has(k)) { const rest = [...cur].filter((i) => i !== k); S.wmulti = rest.slice(1).map((i) => S.warp[i][1]); S.sel = rest.length ? 'w' + rest[0] : 'cursor'; return; }
