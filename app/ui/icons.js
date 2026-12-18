@@ -49,6 +49,7 @@ const IC = {
   scissors: '<circle cx="6" cy="6" r="2.5" /><circle cx="6" cy="18" r="2.5" /><path d="M8 7.5 20 18M8 16.5 20 6" />',
   undo: '<path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />',
   plus: '<path d="M5 12h14M12 5v14" />',
+  rack: '<path d="M3 5h18v14H3z" /><path d="M6 8h3v3H6zM10.5 8h3v3h-3zM15 8h3v3h-3zM6 13h3v3H6zM10.5 13h3v3h-3zM15 13h3v3h-3z" />',  // Live's Drum Rack: a box of pads, 3 by 2 (Andy 02:58 Dec 18)
   list: '<path d="M4 6h2M9 6h11M4 12h2M9 12h11M4 18h2M9 18h11" />',  // scan results: Live-style list rows, one per step (Andy 17:36 Dec 17)
   wave: '<path d="M3 12h1M7 9v6M10 5v14M13 8v8M16 10v4M19 7v10M21 12h0" />',  // waveform view: Live's clip waveform, open bars, no box (Andy 17:36 Dec 17)
 };

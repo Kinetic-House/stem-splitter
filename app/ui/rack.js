@@ -49,7 +49,10 @@ function rkRender() {
   const rack = rkCur(), parts = rkParts(), def = S.rkView === 'default';
   // Andy 16:43 Dec 17: no "Song rack" label and no ⋯ here: the song's save icon and name sit on the left of the joined
   // bar (shell.js sbIntoRack), the pad-layout choices moved to Preferences > Song rack
-  const head = `<div class="rkhd"><span id="rksong"></span>${RES.switchHtml()}</div>`;  // Waveform | Results at the pads header's right end (Andy 17:19 Dec 17)
+  // Andy 02:58 Dec 18 (his screenshot of Live's browser): a "Drum Rack" button, Live's pads icon + the words, that writes
+  // this song's rack (.adg) into the rack folder now, without the Export tab
+  const dr = `<button id="rkdr" class="tb" data-rkdr="1"${S.song && !S.rkBusy ? '' : ' disabled'} title="Make this song's Drum Rack now: writes the .adg to your rack folder (Preferences > Song rack)">${ic('rack', 16)}<span>Drum Rack</span></button>`;
+  const head = `<div class="rkhd"><span id="rksong"></span>${dr}${RES.switchHtml()}</div>`;  // Waveform | Results at the pads header's right end (Andy 17:19 Dec 17)
   if (!rack) { const h = head + `<div class="rkempty">${S.song ? 'Loading…' : 'Open a song to build its rack'}</div>`; if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; } return; }
   const order = [12, 13, 14, 15, 8, 9, 10, 11, 4, 5, 6, 7, 0, 1, 2, 3];
   const pads = order.map((i) => {
@@ -222,3 +225,16 @@ document.addEventListener('contextmenu', (e) => {
 }, true);
 document.addEventListener('pointerdown', (e) => { if (!e.target.closest || !e.target.closest('#rkstem')) rkStemClose(); }, true);
 addEventListener('keydown', (e) => { if (e.key === 'Escape') rkStemClose(); });
+
+// ----- the Drum Rack button in the pads header: this song's rack, written now -----
+async function rkMakeNow() {
+  const rel = S.song; if (!rel || S.rkBusy) return;
+  if (S.job && S.job.running) return status('Wait for the scan to finish first', 3000);
+  S.rkBusy = true; rkRender();
+  try { const r = await api('/api/rack/export', { rels: [rel], settings: S.rkExp || {} }), d = (r.done || [])[0], f = (r.failed || [])[0];
+    if (d) status(`Drum Rack written: ${d.path.split('/').pop()}${r.note ? ' · ' + r.note : ''}`, r.note ? 9000 : 4000);
+    else status(`Drum Rack not written${f ? ': ' + f.why : ''}`, 7000); }
+  catch (x) { status(x.message, 7000); }
+  S.rkBusy = false; rkRender();
+}
+document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#rkdr')) { e.stopPropagation(); rkMakeNow(); } });

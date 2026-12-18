@@ -1143,3 +1143,8 @@ body.shell #songbar{z-index:var(--z-bar)}  /* above the ruler + slide-outs so th
 #settings .card label input.sel,#settings .card label select.sel{background:var(--grey-900)}
 /* Home / Tests / Export tabs: no white focus box (it showed as two white edges around a clicked tab, Andy 01:41 Dec 18); a focused tab brightens its icon instead, the white underline marks the open one */
 .rptabs button:focus-visible{outline:0;color:var(--grey-0)}.rptabs button:not(.on):focus-visible{background:var(--grey-750)}
+
+/* Andy 02:58 Dec 18: the Drum Rack button in the pads header, drawn like Live's browser row: pads icon + light words, no box until hover */
+#rkdr{height:20px;min-height:20px;padding:0 6px;gap:6px;border:0;box-shadow:none;background:transparent;color:var(--grey-150);display:inline-flex;align-items:center;flex:0 0 auto;font-size:var(--fs-body);font-weight:400;border-radius:var(--radius)}
+#rkdr:hover:not(:disabled){background:var(--tool-cell-hover);color:var(--grey-0)}
+#rkdr:disabled{opacity:.45;cursor:default}
