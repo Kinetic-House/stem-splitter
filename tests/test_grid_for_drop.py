@@ -61,3 +61,12 @@ def test_one_on_another_beat_renumbers():
 
 def test_cannot_cross_a_neighbour():
     assert E.move_bar1_markers([[-2, 0.38], [0, 1.78], [8, 7.38]], 0.30) is None
+
+
+def test_the_pages_dragged_one_counts_as_a_bar1_move():
+    """edit.js always sends regrid=True with a dragged 1: it must still keep the markers (PR 285 missed this)."""
+    assert E.bar1_move_only({"drop": 1.63, "regrid": True})
+    assert not E.bar1_move_only({"drop": 1.63, "regrid": True, "half": True})
+    assert not E.bar1_move_only({"drop": 1.63, "anchor": [8, 7.3]})
+    assert not E.bar1_move_only({"drop": 1.63}, refit="x")
+    assert not E.bar1_move_only({"regrid": True})
