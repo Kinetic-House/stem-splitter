@@ -1240,3 +1240,10 @@ body:not([data-tab=learn]) .tnew:not(.tmine):not(.tsmall) .tsrow{font-size:14px;
 #leaveask .la-card b{font-size:14px;font-weight:600}#leaveask .la-card span{font-size:12px;opacity:.8;line-height:15px}
 #leaveask .la-card:hover{background:var(--btn-hover)}#leaveask .la-card.pri{background:var(--needs);color:var(--grey-950)}#leaveask .la-card.pri:hover{filter:brightness(1.08)}
 #leaveask .la-hint{margin-top:10px;font-size:12px}
+
+/* Andy 20:18 Dec 18: the status strip sits at the far left of the footer, plain words, no box */
+body.shell #footbar #rpstrip{display:flex;flex:0 0 auto;flex-direction:row;gap:var(--sp-3);padding:0;margin-right:var(--sp-3);align-self:stretch;align-items:center;max-width:55%}
+body.shell #footbar #rpstrip[hidden]{display:none}
+#footbar .strow{min-height:0;height:100%;padding:0;background:none;border-left:0;border-radius:0;font-size:13px;color:var(--grey-150);overflow:hidden}
+#footbar .strow .stbar{bottom:0;height:2px}
+#footbar .strow .tlink{flex:0 0 auto}
