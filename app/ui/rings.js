@@ -63,6 +63,6 @@ document.addEventListener('click', async (e) => { const b = e.target.closest('[d
   S.laneLearning = Object.assign({}, S.laneLearning, { [k]: true }); procRender(true);
   try { const r = await api('/api/song/lane-learn', { lane: k }), pc = (v) => Math.round(100 * v) + '%';
     const msg = r.why ? r.why : r.kept ? `Kept: ${pc(r.before)} → ${pc(r.after)} right` : `Not kept: no better than ${pc(r.before)}`;
-    S.laneLearnt = Object.assign({}, S.laneLearnt, { [k]: msg }); toast(msg, 3500); if (r.kept) { S.laneScores = null; if (typeof SB !== 'undefined') { SB.ton = SB.drm = SB.vox = null; } } }
-  catch (y) { toast(y.message, 3000); }
+    S.laneLearnt = Object.assign({}, S.laneLearnt, { [k]: msg }); status(msg, 3500); if (r.kept) { S.laneScores = null; if (typeof SB !== 'undefined') { SB.ton = SB.drm = SB.vox = null; } } }
+  catch (y) { status(y.message, 3000); }
   finally { S.laneLearning = Object.assign({}, S.laneLearning, { [k]: false }); procRender(true); } }, true);

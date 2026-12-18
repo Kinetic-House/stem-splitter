@@ -67,7 +67,7 @@ function wpFollowEdit() {
   if (!pts) return go(); const w = wpGet(a, pts); S.pm.sig = sig; if (w.ready) go(); else w.p.then(go);
 }
 function showWarpPlay() { const b = $('#warpplaybtn'); if (b) { b.classList.toggle('on', WP.on); b.setAttribute('aria-pressed', String(WP.on)); } }
-function toggleWarpPlay() { WP.on = !WP.on; localStorage.setItem('stemapp.warpPlay', WP.on ? '1' : '0'); showWarpPlay(); toast(WP.on ? 'Warp on: plays at one steady tempo, stretched between warp markers (like Live)' : 'Warp off: plays the original audio as it was recorded', 2600); if (S.playing && S.playBeat != null) play(S.playTag, Math.max(0, secAt(S.playBeat)), S.playLoopArg); }
+function toggleWarpPlay() { WP.on = !WP.on; localStorage.setItem('stemapp.warpPlay', WP.on ? '1' : '0'); showWarpPlay(); toast(WP.on ? 'Warp on' : 'Warp off', 2600, WP.on ? 'Plays at one steady tempo, stretched between warp markers (like Live)' : 'Plays the original audio as it was recorded'); if (S.playing && S.playBeat != null) play(S.playTag, Math.max(0, secAt(S.playBeat)), S.playLoopArg); }
 // ---------- song-list preview (Andy 2026-12-12): stems like Live's browser, with the metronome on the song's grid ----------
 const PV_TAGS = ['ful', 'drm', 'ton', 'vox', 'fill'];
 S.pvVol = +(localStorage.getItem('stemapp.pvVol') || 80); S.pvClick = +(localStorage.getItem('stemapp.pvClick') || 70);

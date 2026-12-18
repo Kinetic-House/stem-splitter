@@ -34,7 +34,8 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   ok('A3 the lightbulb starts Learn with a song open', s.tab === 'learn' && !!s.song, s);
   ok('A4 the question bubble shows', !!s.hint, s.hint);
   ok('A5 the lightbulb is lit while learning', await p.$eval('#rpgo', (e) => e.classList.contains('lit')));
-  ok('A6 old status line hidden', await p.$eval('#footbar', (e) => getComputedStyle(e).display === 'none'));
+  ok('A6 the status footer runs the full width of the window, under everything (Andy 23:44 Dec 17)', await p.$eval('#footbar', (e) => { const r = e.getBoundingClientRect(); return getComputedStyle(e).display !== 'none' && r.left === 0 && Math.abs(r.width - innerWidth) < 1 && Math.abs(r.bottom - innerHeight) < 1; }));
+  ok('A6b a song note sits over the waveform; an app note goes in the footer', await p.evaluate(() => { toast('x', 1000, 'tip'); status('y'); const t = document.querySelector('#toast'); return t.style.display === 'block' && t.querySelector('.tip') && document.querySelector('#statusmsg').textContent === 'y'; }));
   await shot('a-learn');
   ok('P1 in Learn, volume, metronome, Play/Stop and the bar count are not dimmed', await p.evaluate(() => ['#lvvol', '#lvmet', '#trslot', '#barctr'].every((q) => { const e = document.querySelector('#sbmid > ' + q); return !e || getComputedStyle(e).opacity === '1'; })));
   // ---- M. Audit Dec 16: a Learn song nobody touched shows no "1 change" tag; Esc closes Scores first

@@ -58,7 +58,7 @@ async function askClick(e) {
     if (A.i < Q.length) { A.ans[Q[A.i][0]] = A.ans[Q[A.i][0]] || Q[A.i][3][0][0]; A.i++; return renderAsk(); }
     localStorage.setItem('ans-' + A.mode, JSON.stringify(A.ans));
     try { await api(A.mode === 'start' ? '/api/batch' : '/api/export', A.mode === 'start' ? { answers: A.ans, rels: S.startList, folder: S.startList && S.startList === S.rescanList && S.rescanFolder ? S.rescanFolder : S.folder, rescan: !!S.startList && S.startList === S.rescanList ? (S.rescanAll ? 'all' : true) : false } : { answers: A.ans, rels: exportRels() }); $('#overlay').style.display = 'none'; A.inTray = false; S.learnKey = null; if (S.rescanList) { S.rescanList = null; listChanged(); } refreshTray(); }
-    catch (x) { toast(x.message, 7000); }
+    catch (x) { status(x.message, 7000); }
   }
 }
 
@@ -191,18 +191,18 @@ $('#settings').addEventListener('change', async (e) => {
 $('#settings').addEventListener('click', async (e) => {
   if (e.target.closest('#presaveas')) { const n = prompt('Name this preset (e.g. Motown soul):', ''); if (!n || !n.trim()) return;
     if ((S.pre.options || []).some(([v]) => v === n.trim()) && !confirm(`"${n.trim()}" already exists. Replace it?`)) return;
-    try { S.pre = await api('/api/preset/saveas', { new: n.trim(), params: S.pre.params, folder: curFolder() }); renderSettings(); toast(`Saved preset "${n.trim()}".`); } catch (x) { toast(String(x.message || x), 5000); } return; }
+    try { S.pre = await api('/api/preset/saveas', { new: n.trim(), params: S.pre.params, folder: curFolder() }); renderSettings(); status(`Saved preset "${n.trim()}".`); } catch (x) { status(String(x.message || x), 5000); } return; }
   if (e.target.closest('#predel')) { const n = S.pre.name; if (!confirm(`Delete preset "${n}"? Folders keep their copies.`)) return;
-    S.pre = await api('/api/preset/delete', { name: n, folder: curFolder() }); renderSettings(); toast(`Deleted "${n}".`); return; }
+    S.pre = await api('/api/preset/delete', { name: n, folder: curFolder() }); renderSettings(); status(`Deleted "${n}".`); return; }
   if (e.target.closest('#preuse')) { const f = curFolder(), n = S.pre.name, fn = (f || 'Music Stems').split('/').pop();
     if (!confirm(`Use "${n ? n.replace(/^Folder: /, '') : 'Default'}" for ${fn}?\n\n${fn} gets its own copy, replacing its current settings. Done songs change only when re-run.`)) return;
-    S.pre = await api('/api/preset/use', { name: n, folder: f }); renderSettings(); toast(`${fn} now uses a copy of "${n ? n.replace(/^Folder: /, '') : 'Default'}".`); return; }
+    S.pre = await api('/api/preset/use', { name: n, folder: f }); renderSettings(); status(`${fn}: copy of "${n ? n.replace(/^Folder: /, '') : 'Default'}"`); return; }
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.psec) { S.prefSec = b.dataset.psec; localStorage.setItem('prefSec', S.prefSec); return showPrefSec(); }
   if (b.id === 'setclose') return COG.click();
   if (b.dataset.open) return openSong(b.dataset.open);
   if (b.id === 'prerun') { if (!confirm(`Re-run ${S.pre.rerun} unset song(s) with these settings? Set songs aren't touched; old warps go to History.`)) return;
-    try { const r = await api('/api/preset/rerun', { name: S.pre.name, folder: curFolder() }); toast(`${r.rerun} song(s) re-running.`); refreshTray(); openPanel(S.pre.name); } catch (x) { toast(x.message); } }
+    try { const r = await api('/api/preset/rerun', { name: S.pre.name, folder: curFolder() }); status(`Re-running ${r.rerun} song${r.rerun === 1 ? '' : 's'}…`); refreshTray(); openPanel(S.pre.name); } catch (x) { status(x.message); } }
 });
 COG.onclick = async () => { S.settingsOpen = !S.settingsOpen; if (S.settingsOpen) await openPanel(); $('#settings').style.display = S.settingsOpen ? 'flex' : 'none'; COG.classList.toggle('on', S.settingsOpen); };
 

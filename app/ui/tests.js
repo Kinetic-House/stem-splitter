@@ -59,8 +59,8 @@ function testsHtml() {
 async function testsLearn() {
   let run = testRun();
   if (!run && S.tests) { if (S.testsMaking) return; S.testsMaking = true;  // no run open: make the next one, then start it
-    try { S.tests = await api('/api/tests/next', {}); S.testsAt = Date.now(); run = testRun(); if (run) toast(`${run.name}: ${run.rels.length} songs`, 3000); listChanged(); renderTray(); }
-    catch (x) { toast(x.message, 5000); } finally { S.testsMaking = false; } shellRender(true); }
+    try { S.tests = await api('/api/tests/next', {}); S.testsAt = Date.now(); run = testRun(); if (run) status(`${run.name}: ${run.rels.length} songs`, 3000); listChanged(); renderTray(); }
+    catch (x) { status(x.message, 5000); } finally { S.testsMaking = false; } shellRender(true); }
   if (!run) return setTab('learn');
   const f = testFolder(run); if (S.folder !== f) await openFolder(f);
   const first = testNextRel(null);
@@ -70,8 +70,8 @@ async function testsLearn() {
 async function testsClick(e) {
   const b = e.target.closest('[data-ts]'); if (!b) return false;
   if (b.dataset.ts === 'next') { b.disabled = true;
-    try { S.tests = await api('/api/tests/next', {}); S.testsAt = Date.now(); const r = testRun(); toast(r ? `${r.name}: ${r.rels.length} songs ready. The lightbulb starts it.` : 'Made.', 3500); listChanged(); renderTray(); }
-    catch (x) { toast(x.message, 5000); }
+    try { S.tests = await api('/api/tests/next', {}); S.testsAt = Date.now(); const r = testRun(); status(r ? `${r.name}: ${r.rels.length} songs ready` : 'Made', 3500); listChanged(); renderTray(); }
+    catch (x) { status(x.message, 5000); }
     shellRender(true); }
   return true;
 }

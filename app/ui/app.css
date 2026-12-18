@@ -604,7 +604,7 @@ body.shell[data-tab="learn"] #ubar{display:none}
 body.shell[data-tab="learn"].scores #track{flex:0 0 auto;min-height:0}
 #bbody #proc .pfoot .tb{width:auto;padding:0 18px}
 /* workflow check fixes (Andy 2026-12-15 18:45) */
-body.shell:not(.jobon) #footbar{display:none}
+
 #bbody .ch .tlink{margin-left:auto;text-transform:none;letter-spacing:0}
 #ldone{display:inline-flex;flex-direction:column;gap:var(--sp-2);text-align:left;width:340px;background:var(--grey-850);border:2px solid var(--needs);border-radius:var(--radius-panel);padding:12px 14px;color:var(--grey-150)}
 #ldone .bq,#rlhint.bubble .bq{font-size:14px;color:var(--grey-0);font-weight:400}#ldone .bk,#rlhint.bubble .bk{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--grey-350)}#ldone .bf{display:flex;gap:var(--sp-2)}
@@ -1099,3 +1099,24 @@ body.rkdrag .rkpad.miss,body.rkdrag .rkpad.off{border:1px dashed var(--line-gues
 #wavewrap>#partsband .pt.guess>b,#wavewrap>#partsband .sb.guess,#wavewrap>#fillband.onbar .pt.guess b.fl{color:var(--guess-text)!important}
 /* Andy 23:21 Dec 17 ("why is instrumental and chorus different text types?"): a guess that starts on Bar 1 uses the same words as every other guess (the old 60% dimming is gone) */
 #wavewrap>#partsband .pt.at1.guess>b{color:var(--guess-text)!important}
+
+/* Pop-up notes (Andy 2026-12-17 23:4x, hints-unify-grill): a note about the open song = dark note over the waveform, white words, tip only on hover;
+   an app-wide note = the thin footer along the whole window bottom, like Live's status bar (always there, the last note stays). */
+#toast{top:auto;bottom:16px;left:50%;right:auto;transform:translateX(-50%);max-width:520px;background:var(--grey-950);border:0;color:var(--grey-0);font-size:var(--fs-title);line-height:1.35;padding:11px 18px;letter-spacing:.01em;border-radius:var(--radius-panel);box-shadow:var(--shadow-pop);pointer-events:auto;cursor:default;white-space:nowrap}
+#toast .tip{display:none;color:var(--grey-300);font-size:13px;margin-top:5px;white-space:normal}
+#toast.hastip:hover .tip{display:block}#toast.hastip{padding-right:30px}#toast.hastip::after{content:'?';position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:10px;color:var(--grey-500)}
+#toast.hastip:hover::after{display:none}#toast.hastip:hover{white-space:normal}
+body.shell #footbar{display:flex;flex:0 0 auto;height:28px;margin:0;padding:0 16px;gap:var(--sp-3);background:var(--grey-950);border-top:1px solid var(--gap);align-items:center}
+body.shell #footbar:has(#jobline:empty){display:flex}
+#statusmsg{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--grey-150);font-size:13px;letter-spacing:.01em}
+#statusmsg.fresh{animation:statfresh 1.2s ease-out}@keyframes statfresh{from{color:var(--grey-0)}to{color:var(--grey-150)}}
+#statusmsg .tb{min-height:20px;height:20px;padding:0 8px;margin-left:8px;font-size:11px}
+body.shell #jobline{padding:0;flex:1 1 auto;font-size:13px}body.shell #jobline:empty{display:none}
+@media (prefers-reduced-motion:reduce){#statusmsg.fresh{animation:none}}
+/* Footer, one look (Andy 00:09 Dec 18 "unify these"): every word in one grey, only a problem in amber; every button the same
+   plain text button on the right, Log always last; the bar is the only colour while a job runs. */
+body.shell #jobline{color:var(--grey-150)}body.shell #jobline .jtxt{color:var(--grey-150);flex:0 1 auto;max-width:none}body.shell #jobline .jwarn{color:var(--needs-soft)}
+body.shell #jobline>.jtxt,body.shell #jobline>span:first-child{order:1}body.shell #jobline>.bar{order:2}body.shell #jobline>div[style*="flex:1"]{order:3}body.shell #jobline>.tb,body.shell #jobline>.mut{order:4}body.shell #jobline>#logbtn{order:9}
+body.shell #footbar .tb{background:transparent;border:0;color:var(--grey-300);min-height:20px;height:20px;padding:0 8px;font-size:12px;border-radius:var(--radius)}
+body.shell #footbar .tb:hover{background:var(--grey-750);color:var(--grey-0)}
+body.shell #statusmsg:not(:empty)+#jobline:not(:empty){border-left:1px solid var(--grey-750);padding-left:var(--sp-3)}

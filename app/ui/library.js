@@ -15,7 +15,7 @@ function renderTree() {
     + (on ? '<span class="cwatch" title="Watching this folder: new songs dropped in start by themselves (⋯ menu to stop)">' + ic('eye', 12) + '</span>' : '');
 }
 // Rescan + Watch folder moved from the top bar into the library's ⋯ menu (Andy 04:07)
-async function rescanDrive() { toast('Refreshing folders…', 2000); const keep = S.folder; await loadTree(); toast(keep && keep !== S.folder ? 'Folders refreshed. The open folder was moved or renamed.' : 'Folders refreshed.'); }
+async function rescanDrive() { status('Refreshing folders…', 2000); const keep = S.folder; await loadTree(); status(keep && keep !== S.folder ? 'Folders refreshed · the open folder moved' : 'Folders refreshed'); }
 async function openFolder(rel) {
   if (S.song && !songInFolder(S.song, rel)) { if (S.dirty && S.info && !isLocked()) { leaveAsk(null); S.leave.folder = rel; return; } closeSong(); }
   S.folder = rel; localStorage.setItem('folder', rel); S.picked = []; S.anchor = null;
@@ -27,7 +27,7 @@ async function openFolder(rel) {
   S.lib = []; S.ticked = new Set(); S.libLoading = rel != null; listChanged(); renderTray();
   const r = await api('/api/ls?rel=' + encodeURIComponent(rel));
   S.files = r.files; renderFiles();
-  if (rel != null) { try { const L = await api('/api/library?rel=' + encodeURIComponent(rel)); if (S.folder === rel) { S.lib = L.songs; S.libBytes = L.bytes; } } catch (x) { toast(x.message); } }
+  if (rel != null) { try { const L = await api('/api/library?rel=' + encodeURIComponent(rel)); if (S.folder === rel) { S.lib = L.songs; S.libBytes = L.bytes; } } catch (x) { status(x.message); } }
   S.libLoading = false; listChanged(); renderTray();
   if (S.folder === rel) setTimeout(openTopSong, 0);  // after the start-up reopen of his last song (shell.js), which wins
 }

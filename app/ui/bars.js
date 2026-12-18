@@ -18,7 +18,7 @@ function barTidy(list) { const rank = (c) => (c.n ? 2 : 0) + (c.by === 'andy' ? 
 const barAt = (list, b) => list.findIndex((c) => Math.abs(c.b - b) < BAR_SAME);
 const barFine = (raw) => Math.round(raw * 1000) / 1000;
 const barBeat = (raw) => Math.round(raw);  // Andy 22:14 Dec 17: every bar's blocks start and end on a beat, at any zoom
-function barLocked() { if (S.locked) { toast(VER_MSG, 3000); return true; } return false; }
+function barLocked() { if (S.locked) { toast(VER_MSG, 3000, VER_TIP); return true; } return false; }
 function barUndoMark() { partUndo(); }  // one history for every bar: S.undo holds the song's whole edit (parts and stem starts)
 
 // ---- the bars ----
@@ -113,8 +113,8 @@ function barNudge(bar, d) { const b0 = bar.picked(); if (b0 == null) return fals
 // Delete: a named block leaves a blank space; Delete on a blank joins it to the block before (Andy 00:43-00:44 Dec 14)
 function barRemove(bar) { const b = bar.picked(); if (b == null) return false; if (barLocked()) return true; const list = bar.list(), i = barAt(list, b); if (i < 0) return true;
   const c = list[i], lab = bar.label(list, i);
-  if (c.n) { list[i] = { ...c, n: '', by: 'andy' }; barUndoMark(); if (bar.put(list)) toast(`Removed ${lab}: a number or double-click names the gap, Delete joins it`, 3000); }
-  else if (bar.pinned(c)) toast("Bar 1's part can't be joined away: name it with ` or 2-9, or move Bar 1.");
+  if (c.n) { list[i] = { ...c, n: '', by: 'andy' }; barUndoMark(); if (bar.put(list)) toast(`Removed ${lab}`, 3000, 'A number or double-click names the gap, Delete joins it'); }
+  else if (bar.pinned(c)) toast("Bar 1's part can't be joined away", 3000, 'Name it with ` or 2-9, or move Bar 1.');
   else { list.splice(i, 1); barUndoMark(); if (bar.put(list)) { bar.unpick(); toast(`Blank space joined to the ${bar.word} before`, 1500); } }
   draw(); updateHdr(); return true; }
 // double-click: a new start on the nearest grid line with the name of the block it splits, then the name row
