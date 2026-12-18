@@ -395,7 +395,15 @@ Andy (thread "Unify block borders on every parts bar"): Full, Drums, Tonal and V
 - **Picked = white:** the picked block's line turns into a 2px white line (`--block-pick`, `--block-pick-w`) on every bar. Grabbing an edge shows the same white bar on that side on every bar.
 - **Guesses anywhere** (pending Andy's card): a single-point guess on the waveform (a question's Bar 1 / Next part, Intro or part starts in Check) is a dashed line with its name in the same empty thin-lined box; the Check list's "app 0:12" times use the same box.
 
-## 18. Layers: one ladder (2026-12-18)
+## 22. One Preferences menu (2026-12-18)
+Andy's picks (thread "Unify the Preferences menu"):
+- Pages grouped by what they change. **App-wide**: Library (watched folder, new songs start by themselves, restart pickup, keep finished songs, songs at once, split as songs land), Waveform (scroll speed; "While you check" keys), Names, Song rack. **This folder**: Scan, Clips.
+- The folder's preset row ("<folder> uses [preset] · Save as… · Use for …") shows only on the folder pages, grey buttons. Orange only for "Re-run N unset songs" (the one next step).
+- Scan = warp markers, drift, felt tempo + "Flag a song when" (grid misses drums, quiet stem). Clips = Launch per stem, then Loop and Quantize. The clips' start levels are gone (clips follow the marked parts). Clips also has Velocity and a Fills group (Fill quantize, Fill velocity), and Scan's ms/dB sit inside their dropdowns.
+- Song rack page holds the rack export settings (Racks folder, Live tags, Missing part) as well as the Export arrow; same settings, either place. Pad layout buttons under them.
+- No orange words in page titles; section words in 10px caps (h4) as everywhere else.
+
+## 23. Layers: one ladder (2026-12-18)
 
 Andy picked one fixed stacking order for the whole app (pop-ups always on top of what they came from) and one look for every floating box. Every `z-index` above 5 uses a token from `:root`; the ladder block sits at the end of app.css. Inside one panel (sticky headers, the parts bar's picked block, joins) use plain 1 to 5 only.
 
