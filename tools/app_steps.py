@@ -645,6 +645,38 @@ def snap_bar1(mk, hits_for, checks=None, win=0.07):
     return mk
 
 
+def zero_snap(t, paths, win=0.001, ctx=0.005):
+    """Andy 20:24 Dec 18: after Bar 1 sits on its hit, nudge it by under 1 ms to the one time where Full, Drums, Tonal and
+    Vocals are all closest to the zero line, so no clip starts with a click. Each file's wave is scaled by its own loudness
+    around Bar 1, so a loud stem doesn't outvote a quiet one. paths = audio files; unreadable ones are skipped."""
+    waves = []
+    for f in paths:
+        try:
+            with sf.SoundFile(str(f)) as fh:
+                sr = fh.samplerate
+                a = max(0, int((t - ctx) * sr))
+                fh.seek(a)
+                y = fh.read(int(2 * ctx * sr), always_2d=True)
+        except Exception:  # noqa: BLE001
+            continue
+        if not len(y):
+            continue
+        y = y.mean(axis=1)
+        sc = float(np.sqrt(np.mean(y ** 2)))
+        if sc < 1e-5:
+            continue  # silent here: it can't click
+        waves.append((y / sc, sr, a / sr))
+    if not waves:
+        return t
+    cand = t + np.arange(-win, win + 1e-9, 1 / 96000)
+    cost = np.zeros(len(cand))
+    for y, sr, t0 in waves:
+        x = t0 + np.arange(len(y)) / sr
+        cost += np.abs(np.interp(cand, x, y))
+    j = int(np.argmin(cost + 1e-4 * np.abs(cand - t) / win))  # ties go to the smaller move
+    return round(float(cand[j]), 6)
+
+
 def live_markers(y, sr, beats, t_drop, bar, fixed_one=False, drm=None, win=0.06, min_rise=1.5):
     """Andy 15:17-15:40 Dec 15 (Live tempo feel): follow a live drummer's slide without a wobbling click. The beats
     are walked along Beat This (regular_beats); each beat with a clear drum attack within +-60 ms (never more than
@@ -794,6 +826,14 @@ def warp_full(folder, drops_json=None, only=None, half=None, kick_bars=None, why
                 checks.append("non-musical intro: no warp markers before Bar 1 (it plays at the groove's tempo)")
         if BAR1_HITS is not None:  # Andy 18:41 Dec 18: Bar 1 sits on the Drums' hit, else the Tonal's when it plays music there
             mk = snap_bar1(mk, lambda kind: BAR1_HITS(p, kind), checks)
+        if BAR1_FILES is not None:  # Andy 20:24 Dec 18: then nudge it under 1 ms to the quietest point of all four waves
+            z = next((i for i, m in enumerate(mk) if abs(m[0]) < 1e-6), None)
+            if z is not None:
+                zt = zero_snap(float(mk[z][1]), BAR1_FILES(p))
+                if zt != mk[z][1]:
+                    checks.append(f"Bar 1 on the zero line ({(zt - mk[z][1]) * 1000:+.2f} ms)")
+                    mk = [list(m) for m in mk]
+                    mk[z][1] = zt
         # Clip start on 1.1.1 (Andy 22:27 + warp-start-point rule): a drag from the browser starts on the 1; the
         # audio before it stays in the file and the warp markers before it are kept.
         fp.write_one(p, mk, "ComplexPro", 0.0, mk[-1][0], clip=CLIP_FOR("ful", p.stem) if CLIP_FOR else None)
@@ -813,6 +853,7 @@ MARKER_EVERY = 0  # app hook (Grid setting): 0 = drift markers only (8-bar max);
 LIVE_BAR = 0  # app hook (Andy 15:17 Dec 15, feel Live tempo): beats per bar; a warp marker on EVERY bar's 1 that follows the drummer
 LIVE_AUTO = False  # app hook: Live tempo came from a loose count, not Andy's pick, so test a straight grid first
 BAR1_HITS = None  # app hook (Andy 18:41 Dec 18): fn(song, 'drm'|'ton') -> hit seconds; Bar 1 lands on the hit
+BAR1_FILES = None  # app hook (Andy 20:24 Dec 18): fn(song) -> Full + stem audio files, for the zero-line nudge
 INTRO_MUSIC = None  # app hook (Andy 06:30 Dec 18): fn(song, Bar 1 s) -> True/False/None, does the intro have music
 LIVE_DRM = None  # app hook: the drum stem's path, so Live tempo markers land on the drum attack
 ANCHOR_TON = None  # app hook (Andy 08:03 Dec 18): the tonal stem's path; its low end times the markers when there are no drums

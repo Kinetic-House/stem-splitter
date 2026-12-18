@@ -53,9 +53,9 @@ function testsHtml() {
   testsLoad();
   const T = S.tests; if (!T) return '<div class="rpbody"><div class="hnote">Loading the tests…</div></div>';
   const run = testsShownRun(), cur = testRun(), learn = S.tab === 'learn';
-  const name = `<button class="tname" data-sh="scores" title="${run ? esc((run.for || 'A scored Check') + ' Scores Scan; songs you set here still go to Live.') : 'Scan: this test'}">Check: ${esc(run ? run.name : 'test')} ${ic('down', 12)}</button>`;  // Andy 18:42 Dec 18: one word, Check; a test is a scored Check
+  const name = `<button class="tname" data-sh="scores" title="${run ? esc((run.for || 'A scored Check') + ' Scores Scan.') : 'Scan: this test'}">Check: ${esc(run ? run.name : 'test')} ${ic('down', 12)}</button>`;  // Andy 18:42 Dec 18: one word, Check; a test is a scored Check
   const left = cur ? cur.rels.length - cur.done.length : 0;
-  const what = '';  // the "Scores Scan" note is the name's hover (below); the Lab tab is short on room  // Andy 18:42 Dec 18: says it is a scored Check (a set song still goes to Live: rack.send_on_set runs on every Set)
+  const what = '';  // the "Scores Scan" note is the name's hover (below); the Lab tab is short on room  // Andy 18:42 Dec 18: says it is a scored Check
   if (!run) return `${mineHtml()}<div class="rpbody tnew">${name}<div class="hnote">No test yet. Check makes the first one: ${T.size} songs with stems, spread across your folders.</div>${checkBtnHtml(0)}</div>`;
   const n = run.rels.length, d = run.done.length, bar = `<div class="tbar" aria-hidden="true"><i style="width:${n ? Math.round(100 * d / n) : 0}%"></i></div>`;
   if (learn) return `<div class="rpbody tnew tsmall">${name}${what}<div class="tline"><span>${d} of ${n} songs checked</span></div>${bar}${checkBtnHtml(left)}</div>`;  // while checking the song's steps take the room
@@ -75,7 +75,8 @@ const STEP_INFO = {
     steps: [['Find the groove', 'Three finders vote (drums getting busy, a steady groove, the singer); two within half a beat win. A quiet verse 1 with a steady groove moves it there.', 1],
       ['Count back to the first music', 'Bar 1 goes on the first bar line where the Drums or Tonal stem plays, counting back from the groove in whole bars. A voice alone or crowd noise does not count.'],
       ['Check the bar has music', 'If neither plays in that bar, it moves to where the Drums or Tonal start.'],
-      ['Snap to a hit', 'The marker moves onto the nearest drum hit, else a musical Tonal hit, else it stays.']] },
+      ['Snap to a hit', 'The marker moves onto the nearest drum hit, else a musical Tonal hit, else it stays.'],
+      ['Nudge to the zero line', 'Last, Bar 1 moves by less than a thousandth of a second to where the Full song, Drums, Tonal and Vocals are all closest to silent between waves, so no clip starts with a click. You get the same nudge when you drag the 1.']] },
   intro: { name: 'Intro', after: 'Bar 1', needs: 'Bar 1 and the beat grid', marks: ['intro'],
     steps: [['Everything before Bar 1', 'The Intro is the part before Bar 1, so it follows whatever Bar 1 says.'],
       ['At least 2 bars', 'One bar before Bar 1 is a fill or a pickup, not an Intro.'], ['How loud counts as music', 'The loudness an instrument needs to count as having come in is learned from the songs you set.', 1]] },

@@ -255,7 +255,7 @@ function rpRender(force) {
   const xp = !learn && S.panel === 'export', bulb = learn && S.panel !== 'tests';  // Andy 01:47 Dec 18: on Tests, Check is in the test box (tests.js checkBtnHtml); the corner bulb is only the stop button while checking elsewhere
   go.hidden = !xp && !bulb; go.classList.toggle('lit', learn);  // on Export, 'lit' = settings open (set below)
   // Andy 20:09 Dec 16: on Export the button is an export icon, the same place and style as the lightbulb
-  if (xp) { go.innerHTML = ICON.exp; go.dataset.sh = 'xset'; go.disabled = false;  /* Andy 02:56 Dec 18: Set sends to Live, so this only opens the settings */ go.classList.toggle('lit', !!S.rpSetOpen);
+  if (xp) { go.innerHTML = ICON.exp; go.dataset.sh = 'xset'; go.disabled = false;  /* Andy 02:56 Dec 18: Export settings */ go.classList.toggle('lit', !!S.rpSetOpen);
     go.setAttribute('aria-pressed', String(!!S.rpSetOpen)); go.title = S.rpSetOpen ? 'Back to the songs sent to Live' : 'Export settings'; go.setAttribute('aria-label', 'Export settings'); }
   else { go.innerHTML = ICON.bulb; go.dataset.sh = learn ? 'learnoff' : 'learn'; go.disabled = false; go.setAttribute('aria-pressed', String(learn));
     go.title = learn ? 'Checking: click to stop (Esc)' : testRun() ? `Check: start ${testRun().name} (its songs first, one question at a time)` : S.panel === 'tests' && S.tests ? 'Check: make the next test run and start it' : 'Check: go through the songs Scan isn\'t sure of, one question at a time'; go.setAttribute('aria-label', learn ? 'Stop checking' : 'Check'); }
@@ -348,9 +348,9 @@ function exportHtml() {
   const rows = (V.queue || []).map((r) => row(r, 'sending…', 'q')).join('') + (V.sent || []).map((x) => row(x.rel, wait(x) ? (V.live_open ? 'tags wait: Live open' : 'tags next') : sentAgo(x.at))).join('');
   const nWait = (V.sent || []).filter(wait).length;
   return `<div class="rpbody"><div class="xshead">Sent to Live${(V.sent || []).length ? ` · ${(V.sent || []).length}` : ''}</div>
-    ${rows ? `<div class="xslist">${rows}</div>` : '<div class="xsnone">Nothing sent yet. A song goes to Live the moment you set it.</div>'}
-    <p class="xsnote">Setting a song writes its rack straight away.${nWait && V.live_open ? ` Live tags go on ${nWait === 1 ? 'that rack' : `those ${nWait} racks`} once Live is closed.` : ''}</p>
-    <div class="xsbtns">${un.length ? `<button class="tb" data-sh="sendold" title="Songs set before Set sent them to Live">Send ${un.length} set song${un.length === 1 ? '' : 's'}</button>` : ''}${(V.sent || []).length ? '<button class="tb" data-sh="undosent" title="Take the newest rack back out of Live\'s folder (the song stays set)">Undo last</button>' : ''}</div></div>`;
+    ${rows ? `<div class="xslist">${rows}</div>` : '<div class="xsnone">Nothing sent yet. Songs only go to Live from here.</div>'}
+    <p class="xsnote">Songs only go to Live when you press Send.${nWait && V.live_open ? ` Live tags go on ${nWait === 1 ? 'that rack' : `those ${nWait} racks`} once Live is closed.` : ''}</p>
+    <div class="xsbtns">${un.length ? `<button class="tb" data-sh="sendold" title="Write the racks of these set songs into Live\'s folder">Send ${un.length} set song${un.length === 1 ? '' : 's'}</button>` : ''}${(V.sent || []).length ? '<button class="tb" data-sh="undosent" title="Take the newest rack back out of Live\'s folder (the song stays set)">Undo last</button>' : ''}</div></div>`;
 }
 function rpChange(e) { const t = e.target; if (!t.dataset || !t.dataset.xs) return; const k = t.dataset.xs, v = t.value.trim(); if (!S.rkExp) S.rkExp = {}; S.rkExp[k] = v;
   api('/api/settings', { [k]: v }).catch((x) => status(x.message, 4000)); S.namesKey = null; batchNames(); }
