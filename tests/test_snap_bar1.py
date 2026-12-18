@@ -75,3 +75,18 @@ def test_dragged_bar1_zero_snap_in_the_page():
           "S.full={ab:{sampleRate:sr,length:n,numberOfChannels:1,getChannelData:()=>d}};S.stemAudio={};console.log(zeroSnap(0.5));")
     out = subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout
     assert abs(float(out) - 0.5004) < 0.0001
+
+
+def test_rack_pad_start_nudges_to_the_zero_line(tmp_path):
+    import numpy as np
+    import soundfile as sf
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
+    import rack as R
+    sr = 48000
+    x = np.arange(sr) / sr
+    f = tmp_path / "f.wav"
+    sf.write(f, np.sin(2 * np.pi * 200 * (x - 0.5004)), sr)
+    info = {"ful": (sr, sr, [(0.0, 0.0), (4.0, 2.0)])}  # beat 1.0 = 0.5 s
+    d = R.zero_offset({"ful": f}, info, ["ful"], 1.0)
+    assert abs(d - 0.0004) < 0.0001
+    assert R.zero_offset({"ful": tmp_path / "no.wav"}, info, ["ful"], 1.0) == 0.0
