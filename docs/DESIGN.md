@@ -454,5 +454,9 @@ Andy: the dark note over the waveform about the open song (toast() in core.js) i
 - **Whole test on top, this song at the bottom** (Andy 16:46): while checking on Tests the panel starts with the test (name, N of M, bar, Checking or the Continue line) and the song block (title, steps, the question under its step) sits at the panel's bottom, above a thin row line.
 - **Fits the MacBook Pro panel** (Andy 16:58: test on real sizes, about 1512x820 window, left panel ~340px while checking): steps Check won't ask aren't listed (warp first: Beats + Bar 1 on test songs), Checking and Continue are 28px, and the song block drops its "This song" caps (the song name says it).
 
+### 20c. Score bar details (Andy 20:00 Dec 18)
+- Each score bar (Bar 1, Intro, Parts, Drums) on the Lab tab is a button. It opens "how Scan finds it" in the same left panel, in place of the bars,
+  with a ‹ Back arrow on top. Order: title + this test's score · "Needs" · What Scan has learned (real lessons for that step, or "nothing learned yet")
+  · How Scan decides, in order (numbered steps; "learns from your songs" marks the ones that learn). The panel scrolls when it is longer than the room.
 ## Draft moves and the "Keep your moves" question (Andy, Dec 18 2026)
 Bar 1 moves, markers and auto markers are a draft: they show as they will look but nothing is confirmed until Next song / Set. Leaving a song (or Esc in Check) with moves opens `#leaveask`: three click-only cards, `Keep my moves` (orange, `--needs`), `Throw away`, `Keep editing` (grey, `--btn`). Enter and Esc = Keep editing; no key keeps or throws away. After the 1 is dropped, the new 1 gets a white outline for ~2.2 s and a dashed `1 was here` ghost marks the old spot (`.bar1.flash`, `.bar1.ghost`). One ⌘Z undoes the 1 and its auto markers together.
