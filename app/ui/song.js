@@ -1095,7 +1095,7 @@ function draw() {
     if (beatToX(b, W) > W - 30) continue;  // no number cut off at the right edge
     if (Math.abs(b) < 1e-6 && S.warp && S.drag111) continue;  // held: the 1 is drawn at the held spot below
     if (Math.abs(b) < 1e-6 && S.warp) { const fl = S.flash1 && S.flash1.rel === S.song && Date.now() < S.flash1.until;  // Andy Dec 18: after dropping the 1, flash it and leave a dashed "1 was here" at the old spot
-      if (fl && S.flash1.oldT != null) { const gx = beatToX(beatAt(S.flash1.oldT), W); if (gx > -10 && gx < W - 60) html += `<span class="bar1 ghost" style="left:${gx}px"><b>1 was here</b></span>`; }
+      if (fl && S.flash1.oldT != null) { const gx = beatToX(beatAt(S.flash1.oldT), W); if (gx > -10 && gx < W - 60) html += `<span class="bar1 ghost" style="left:${gx}px" title="Bar 1 was here"><b>1</b></span>`; }
       html += `<span class="bar1${fl ? ' flash' : ''}" data-b1="1" style="left:${beatToX(b, W)}px" title="Bar 1. Drag to where the song's 1 is (snaps to a hit, ⌥ = free, Shift slides the audio). Click = play from here."><i></i><b>${rulerLabel(b, lstep)}</b></span>`; continue; }  // Andy 03:16-03:22 Dec 17: the outlined 1 is Bar 1's handle
     html += `<span style="position:absolute;top:1px;left:${beatToX(b, W)}px;padding-left:3px;font-size:11px;line-height:13px;color:#fff;white-space:nowrap"><i style="position:absolute;left:0;top:1px;bottom:-3px;border-left:1px solid #d6d6d6"></i>${rulerLabel(b, lstep)}</span>`; }
   if (S.drag111 && S.warp) html += `<span class="bar1" data-b1="1" style="left:${beatToX(beatAt(S.drag111.t), W)}px"><i></i><b>1</b></span>`;  // Andy 17:06 Dec 18: the held 1
