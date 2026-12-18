@@ -1102,3 +1102,11 @@ body.shell #jobline>.jtxt,body.shell #jobline>span:first-child{order:1}body.shel
 body.shell #footbar .tb{background:transparent;border:0;color:var(--grey-300);min-height:20px;height:20px;padding:0 8px;font-size:12px;border-radius:var(--radius)}
 body.shell #footbar .tb:hover{background:var(--grey-750);color:var(--grey-0)}
 body.shell #statusmsg:not(:empty)+#jobline:not(:empty){border-left:1px solid var(--grey-750);padding-left:var(--sp-3)}
+
+/* 22. One Preferences menu (Andy 01:19-01:21 Dec 18): App-wide pages first, the folder's preset row only on its pages */
+#settings .phead{display:flex;align-items:center;gap:var(--sp-2)}#settings .phead b{font-size:14px;font-weight:400;color:var(--grey-0)}
+#settings .prow{display:flex;align-items:center;gap:var(--sp-2);white-space:nowrap;max-width:560px;padding:0 0 12px;margin:0 0 12px;border-bottom:1px solid var(--line-panel);font-size:12px}
+#settings .prow .sel{width:auto;max-width:200px}
+#settings .pwatch{display:flex;align-items:center;justify-content:flex-end;gap:var(--sp-2);min-width:0}#settings .pwatch .mut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+#settings .card label:has(.pwatch){grid-template-columns:minmax(0,1fr) auto}
+#settings .card>.mut{margin-top:var(--sp-1)}

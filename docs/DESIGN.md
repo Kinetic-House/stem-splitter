@@ -394,3 +394,11 @@ Andy (thread "Unify block borders on every parts bar"): Full, Drums, Tonal and V
 - **One line all the way round:** set blocks are filled with their colour, Scan's guesses are empty with grey words (`--guess-text`); both have the same thin dark line (`--block-line`, #111) on all four sides. Two touching blocks share one line.
 - **Picked = white:** the picked block's line turns into a 2px white line (`--block-pick`, `--block-pick-w`) on every bar. Grabbing an edge shows the same white bar on that side on every bar.
 - **Guesses anywhere** (pending Andy's card): a single-point guess on the waveform (a question's Bar 1 / Next part, Intro or part starts in Check) is a dashed line with its name in the same empty thin-lined box; the Check list's "app 0:12" times use the same box.
+
+## 22. One Preferences menu (2026-12-18)
+Andy's picks (thread "Unify the Preferences menu"):
+- Pages grouped by what they change. **App-wide**: Library (watched folder, new songs start by themselves, restart pickup, keep finished songs, songs at once, split as songs land), Waveform (scroll speed; "While you check" keys), Names, Song rack. **This folder**: Scan, Clips.
+- The folder's preset row ("<folder> uses [preset] · Save as… · Use for …") shows only on the folder pages, grey buttons. Orange only for "Re-run N unset songs" (the one next step).
+- Scan = warp markers, drift, felt tempo + "Flag a song when" (grid misses drums, quiet stem). Clips = Launch per stem, then Loop and Quantize. The clips' start levels are gone (clips follow the marked parts).
+- Song rack page holds the rack export settings (Racks folder, Live tags, Missing part) as well as the Export arrow; same settings, either place. Pad layout buttons under them.
+- No orange words in page titles; section words in 10px caps (h4) as everywhere else.
