@@ -1,0 +1,34 @@
+"""Andy 17:00 Dec 18 (Brain Damage): a Bar 1 dragged between the cached grid's beats re-tracks the grid there."""
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
+import engine as E  # noqa: E402
+
+
+def _setup(monkeypatch, cached):
+    saved = {}
+    monkeypatch.setattr(E, "beats_for", lambda s: (cached, cached[::4], "n"))
+    monkeypatch.setattr(E, "store_beats", lambda s, b, d, n: saved.update(b=np.asarray(b), d=np.asarray(d)))
+    monkeypatch.setattr(E, "_log", lambda *a: None)
+    return saved
+
+
+def test_on_the_grid_does_nothing(monkeypatch):
+    saved = _setup(monkeypatch, 0.291 + 0.49 * np.arange(100))
+    assert E.grid_for_drop(Path("x"), 0.291 + 0.49 * 8, fresh=([], [], "")) is None and not saved
+
+
+def test_between_beats_takes_beat_this_again(monkeypatch):
+    saved = _setup(monkeypatch, 0.291 + 0.49 * np.arange(100))  # re-tracked from his old Bar 1 at 0.291
+    bt = 0.045 + 0.49 * np.arange(100)  # Beat This's own grid
+    assert E.grid_for_drop(Path("x"), 0.036, fresh=(bt, bt[::4], "bt")) == "beat this"
+    assert abs(saved["b"][0] - 0.045) < 1e-6
+
+
+def test_between_beats_no_beat_this_moves_the_grid(monkeypatch):
+    saved = _setup(monkeypatch, 0.291 + 0.49 * np.arange(100))
+    assert E.grid_for_drop(Path("x"), 0.036, fresh=(0.291 + 0.49 * np.arange(100), [], "")) == "moved"
+    assert abs(saved["b"][0] - 0.036) < 1e-6 and np.allclose(np.diff(saved["b"][:5]), 0.49)
