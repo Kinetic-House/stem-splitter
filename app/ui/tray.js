@@ -320,16 +320,24 @@ tray.addEventListener('click', async (e) => {
   if (id === 'startbtn') { S.startList = startRels(); return ask('start'); }
   if (b && b.classList.contains('ldbtn')) { const row = b.closest('.lrow[data-rel]'); if (row) openSong(row.dataset.rel); return; }  // Andy 23:41: a click only selects; Load or Enter opens
 });
-async function removeSongs(only) {  // Andy 07:12: song + its stems out of the library, after a confirm; Undo puts them back. Returns true when removed
+async function removeSongs(only) {  // Andy 05:42 Dec 18: "delete it from everywhere" ("both"): the song leaves the library, its tests,
+  // its Check record and Scan's answers, and its files (song, stems, rack in Live) go to the Trash. A confirm lists what goes; Undo puts it all back.
   const tk = [...(S.ticked || [])], rels = only ? [only] : tk.length ? tk : S.libRel ? [S.libRel] : S.song ? [S.song] : [];
   if (!rels.length) return status('Pick a song first');
-  const names = rels.map((r) => qName(r)), list = names.slice(0, 8).map((n) => '• ' + n).join('\n') + (names.length > 8 ? `\n…and ${names.length - 8} more` : '');
-  if (!confirm(`Remove ${rels.length} song${rels.length === 1 ? '' : 's'} and ${rels.length === 1 ? 'its' : 'their'} stems from the library?\n\n${list}\n\nThey move to "Stem App/Removed songs" (not erased). Can undo.`)) return false;
-  try { const r = await api('/api/songs/remove', { rels });
+  let pv = null; try { pv = await api('/api/songs/remove/preview', { rels }); } catch (x) { return status(x.message, 6000), false; }
+  const songs = pv.songs || []; if (!songs.length) return status('That song is already gone', 4000), false;
+  const pl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const line = (x) => { const bits = [x.stems ? pl(x.stems, 'stem') : 'no stems', x.rack ? 'rack in Live' : '', x.tests.length ? 'test ' + x.tests.join(', ') : '', x.set || x.checked ? 'your answers' : ''].filter(Boolean);
+    return `• ${qName(x.rel)}\n    ${bits.join(' · ')}`; };
+  const list = songs.slice(0, 6).map(line).join('\n') + (songs.length > 6 ? `\n…and ${songs.length - 6} more` : '');
+  const one = songs.length === 1;
+  if (!confirm(`Delete ${one ? 'this song' : songs.length + ' songs'} from everywhere?\n\n${list}\n\n${one ? 'Its' : 'Their'} files go to the Trash. ${one ? 'It leaves' : 'They leave'} the library, tests and Scan's answers. You can Undo.`)) return false;
+  try { const r = await api('/api/songs/remove', { rels: songs.map((x) => x.rel) });
     if (S.song && rels.includes(S.song)) S.song = null; S.ticked = new Set(); listChanged();
-    const t = statusHtml(`Removed ${r.songs} song${r.songs === 1 ? '' : 's'} (${r.files} files). <button class="tb" id="rmundo">Undo</button>`); setTimeout(() => { const u = t.querySelector('#rmundo'); if (u) u.remove(); }, 12000);
-    $('#rmundo').onclick = async () => { try { const u = await api('/api/songs/remove/undo', { stamp: r.stamp }); status(`Put back ${u.songs} song${u.songs === 1 ? '' : 's'}.`); await openFolder(S.folder); } catch (y) { status(y.message); } };
-    await openFolder(S.folder); return true; } catch (x) { status(x.message, 6000); return false; } }  // true: removed (Learn opens the next song)
+    const t = statusHtml(`Deleted ${pl(r.songs, 'song')} (${pl(r.files, 'file')} to the Trash). <button class="tb" id="rmundo">Undo</button>`); setTimeout(() => { const u = t.querySelector('#rmundo'); if (u) u.remove(); }, 30000);
+    $('#rmundo').onclick = async () => { try { const u = await api('/api/songs/remove/undo', { stamp: r.stamp }); status(`Put back ${pl(u.songs, 'song')}${u.missing ? ` (${pl(u.missing, 'file')} no longer in the Trash)` : ''}.`, 5000); if (typeof testsLoad === 'function') testsLoad(true); await openFolder(S.folder); } catch (y) { status(y.message); } };
+    if (typeof testsLoad === 'function') testsLoad(true);
+    await openFolder(S.folder); return true; } catch (x) { status(x.message, 6000); return false; } }  // true: deleted (Learn opens the next song)
 function exportRels() { // only the songs the Export tab lists, in the open folder (a bare export renamed every done song on the drive;
   // 2026-12-14: it also counted every scanned song, so Export (895) sat over a tab listing 4). Rule: status.js toExport.
   const pre = (S.folder || '').replace(/\/?$/, '/'); return S.tray.filter((x) => (!S.folder || x.rel.startsWith(pre)) && songStatus(x.rel).toExport).map((x) => x.rel); }

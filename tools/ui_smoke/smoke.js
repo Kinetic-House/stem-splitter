@@ -181,12 +181,14 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
     const vis = await p.$eval(sel, (e) => { const r = e.getBoundingClientRect(), b = e.closest('.lbody').getBoundingClientRect(); return r.top >= b.top && r.bottom <= b.bottom; }).catch(() => false);
     ok('H1b its row is scrolled into view', vis, vis);
     await p.click(sel, { button: 'right', position: { x: 200, y: 8 } }).catch(() => {}); await wait(300);
-    const rm = await p.$$eval('#ctx button', (bs) => bs.findIndex((b) => /Remove/.test(b.textContent)));
-    ok('H2 right-click offers Remove', rm >= 0, rm);
+    const rm = await p.$$eval('#ctx button', (bs) => bs.findIndex((b) => /Delete .* from everywhere/.test(b.textContent)));
+    ok('H2 right-click offers Delete from everywhere', rm >= 0, rm);
     if (rm >= 0) { await p.click(`#ctx button:nth-of-type(${rm + 1})`).catch(() => p.evaluate((i) => document.querySelectorAll('#ctx button')[i].click(), rm)); await wait(3000); }
     s = await st();
     const inLib = await p.evaluate((r) => (S.lib || []).some((d) => d.rel === r), gone);
     ok('H3 the song leaves the library and Learn moves on', !inLib && s.song !== gone && s.tab === 'learn', { gone, s });
+    const tr = process.env.STEMAPP_TRASH ? require('fs').readdirSync(process.env.STEMAPP_TRASH) : null, nm = gone.split('/').pop();
+    ok('H4 its files went to the Trash', !tr || tr.includes(nm), { tr });
   } else ok('H1 a song to learn (none left)', false, s);
   // ---- I. A slow save shows "Saving…" on the button and dims the box, then clears (Andy 2026-12-16 05:38-05:39)
   const sv = await p.evaluate(async () => { if (!S.song || !document.querySelector('#rlhint [data-rl=yes]')) return { skip: 'no question box' };
