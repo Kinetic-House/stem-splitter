@@ -103,9 +103,9 @@ async function saveSong(silent, auto, noReload, draft) {  // draft: a Learn step
   // Andy 2026-12-12 05:09: Drop + one warp marker dragged onto a later 1 → the app rebuilds the grid from those two
   { const ms = movedSection(); if (ms) { edit.anchor = ms; edit.section = ms; } }
   // a Section label (kept on the song) also anchors the grid: its marker's current beat and hit
-  if (!edit.anchor && edit.section && S.warp) { const w = S.warp.find((m) => m[0] === edit.section[0]); if (w) edit.anchor = edit.section = [w[0], w[1]]; }
-  // a new Drop with a Section already on the song: rebuild from both (the Section keeps its hit; its bar is counted from the new Drop)
-  { const sc = (S.info.mark || {}).section; if (!edit.anchor && edit.drop !== undefined && sc && edit.section !== null) { const kb = Math.round((beatAt(sc[1]) - beatAt(edit.drop)) / barLen()) * barLen(); if (kb >= barLen()) edit.anchor = edit.section = [kb, sc[1]]; } }
+  const secRenumbered = edit.drop !== undefined && M().section && edit.section && Math.abs(+M().section[1] - +edit.section[1]) < 0.001;  // Andy 21:22 Dec 18: moving the 1 only renumbers the Section (same hit); that is no reason to rebuild the grid
+  if (!edit.anchor && !secRenumbered && edit.section && S.warp) { const w = S.warp.find((m) => m[0] === edit.section[0]); if (w) edit.anchor = edit.section = [w[0], w[1]]; }
+  // Andy 21:22 Dec 18: moving the 1 on a song that has a Section only slides the audio under the 1; the Section triggers a rebuild only when he marks or moves it (above)
   if (edit.regrid && edit.markers) delete edit.markers; // a new One or tempo rebuilds the grid
   const rel = S.song;
   try { const sv = await api('/api/song/save', { rel, edit }); S.lastSaved = sv; if (edit.lane_cuts && typeof stemBarLoad === 'function') Object.keys(edit.lane_cuts).forEach((k) => stemBarLoad(k, rel).catch(() => {}));  // the stem bars' saved starts

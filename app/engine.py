@@ -2215,6 +2215,13 @@ def _save_song(rel: str, edit: dict):
                 except Exception as e:  # noqa: BLE001
                     _log(f"{song.name}: Bar 1 not snapped to a hit ({e})")
                 edit = dict(edit, markers=mk1)
+                sc = mark.get("section")
+                if isinstance(sc, list) and len(sc) == 2 and "section" not in edit:  # the Section is counted from Bar 1: renumber with the markers
+                    import numpy as np
+                    old_mk = (read_asd(song) or {}).get("markers") or []
+                    n = round(float(np.interp(float(mark["drop"]), [float(t) for _, t in sorted(old_mk, key=lambda m: m[1])], [float(b) for b, _ in sorted(old_mk, key=lambda m: m[1])])))
+                    if n:
+                        save_mark(song, section=[float(sc[0]) - n, sc[1]])
                 _log(f"{song.name}: Bar 1 moved to {float(mark['drop']):.3f}s; its warp markers kept")
         except Exception as e:  # noqa: BLE001
             _log(f"{song.name}: Bar 1 marker move skipped ({e})")
