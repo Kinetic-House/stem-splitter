@@ -75,7 +75,8 @@ const STEP_INFO = {
     steps: [['Find the groove', 'Three finders vote (drums getting busy, a steady groove, the singer); two within half a beat win. A quiet verse 1 with a steady groove moves it there.', 1],
       ['Count back to the first music', 'Bar 1 goes on the first bar line where the Drums or Tonal stem plays, counting back from the groove in whole bars. A voice alone or crowd noise does not count.'],
       ['Check the bar has music', 'If neither plays in that bar, it moves to where the Drums or Tonal start.'],
-      ['Snap to a hit', 'The marker moves onto the nearest drum hit, else a musical Tonal hit, else it stays.']] },
+      ['Snap to a hit', 'The marker moves onto the nearest drum hit, else a musical Tonal hit, else it stays.'],
+      ['Nudge to the zero line', 'Last, Bar 1 moves by less than a thousandth of a second to where the Full song, Drums, Tonal and Vocals are all closest to silent between waves, so no clip starts with a click. You get the same nudge when you drag the 1.']] },
   intro: { name: 'Intro', after: 'Bar 1', needs: 'Bar 1 and the beat grid', marks: ['intro'],
     steps: [['Everything before Bar 1', 'The Intro is the part before Bar 1, so it follows whatever Bar 1 says.'],
       ['At least 2 bars', 'One bar before Bar 1 is a fill or a pickup, not an Intro.'], ['How loud counts as music', 'The loudness an instrument needs to count as having come in is learned from the songs you set.', 1]] },
@@ -96,7 +97,7 @@ function stepLearned(info) { const L = S.tuning && S.tuning.learner; if (!L) ret
 function stepHtml(k, run) {
   const info = STEP_INFO[k]; if (!S.tuning && typeof loadTuning === 'function' && !S.teachLoad) { S.teachLoad = 1; loadTuning().then(() => { shellRender(true); }); }
   const v = (run && run.score[k]) || [0, 0], p = testPct(v), c = pctCls(p);
-  const steps = info.steps.map(([t, d, l], i) => `<div class="stp"><span class="stn">${i + 1}</span><div><div class="stt">${t}${l ? '<span class="stl">learns from your songs</span>' : ''}</div><div class="std">${d}</div></div></div>`).join('');
+  const steps = info.steps.map(([t, d, l], i) => `<div class="stp"><span class="stn">${i + 1}</span><div><div class="stt">${t}${l ? '<span class="stl" title="Learns from the songs you set">learns</span>' : ''}</div><div class="std">${d}</div></div></div>`).join('');
   return `<div class="rpbody tnew tstep"><button class="tback" data-step="" title="Back to the scores">${ic('left', 12)}<span>Back</span></button>
     <div class="tstitle"><b>${info.name}</b><span class="tsv ${c}">${p == null ? '–' : p + '%'}</span><span class="mut">${v[1] ? `${v[0]} of ${v[1]} right in ${esc(run.name)}` : 'nothing set yet'}</span></div>
     <div class="stdep">Needs ${info.needs}.</div>
@@ -155,7 +156,7 @@ document.addEventListener('keydown', (e) => { const i = e.target.closest && e.ta
 document.addEventListener('focusout', (e) => { const i = e.target.closest && e.target.closest('.tren'); if (i && S.tRenaming === +i.dataset.tren) testRenameSave(i); });
 document.addEventListener('click', async (e) => {
   if (e.target.closest('[data-teach]')) { try { const x = await api('/api/learner/start', {}); status(x.started ? 'Scan is learning from your checked songs…' : `Not started: ${x.why}`, 5000); } catch (y) { status(y.message, 4000); } setTimeout(() => loadTuning().then(() => procRender(true)), 1200); return; }
-  const st = e.target.closest('[data-step]'); if (st) { S.stepOpen = st.dataset.step || null; return shellRender(true); }
+  const st = e.target.closest('[data-step]'); if (st) { S.stepOpen = st.dataset.step || null; shellRender(true); if (typeof rpFit === 'function') rpFit(); return; }
   const tp = e.target.closest('[data-tpick]'); if (tp && tp.classList.contains('on')) return testRenameStart(+tp.dataset.tpick);  // click the shown test again to rename it (Andy 04:28 Dec 18)
   if (tp) { S.testPick = +tp.dataset.tpick; S.testTodoKey = null; listChanged(); renderTray(); shellRender(true); testsOpenRun(); return procRender(true); }
   const nx = e.target.closest('[data-tnext]'); if (!nx || nx.disabled) return; S.testsMaking = true; procRender(true);

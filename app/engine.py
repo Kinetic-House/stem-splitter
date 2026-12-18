@@ -1942,6 +1942,7 @@ def write_full_warp(song: Path, drop_t: float | None, half: bool, why: str = "th
     aps.LIVE_AUTO = live == "auto"
     aps.STRAIGHT_FIT = 0.0 if live == "pick" else straight_fit_learned()  # Andy 23:55 Dec 15: learned from his grid fixes
     aps.INTRO_MUSIC = lambda p, t: intro_has_music(Path(p), t)  # Andy 06:30 Dec 18: non-musical intro = no music, no pattern
+    aps.BAR1_FILES = lambda p: [Path(p)] + [f for f in (stem_path(Path(p), k) for k in ("drm", "ton", "vox")) if f and "Silent stems" not in str(f.parent)]
     aps.BAR1_HITS = lambda p, kind: stem_hits(Path(p), kind)  # Andy 18:41 Dec 18: Bar 1 on the Drums' hit, else the Tonal's
     dj = None
     if drop_t is not None:
@@ -1956,6 +1957,7 @@ def write_full_warp(song: Path, drop_t: float | None, half: bool, why: str = "th
         fp.song_beats = orig
         aps.LIVE_BAR, aps.LIVE_DRM, aps.LIVE_AUTO, aps.STRAIGHT_FIT, aps.INTRO_MUSIC = 0, None, False, 0.0, None
         aps.BAR1_HITS = None
+        aps.BAR1_FILES = None
         aps.ANCHOR_TON = None
         if dj and dj.exists():
             dj.unlink()
@@ -2110,6 +2112,34 @@ def save_song(rel: str, edit: dict, bulk: bool = False):
     return out
 
 
+def bar1_move_only(edit: dict, refit=None) -> bool:
+    """True when the save is only a new Bar 1. The page always adds regrid=True to a dragged 1 (edit.js autoGrid), so
+    regrid alone doesn't mean a rebuild; a tempo change (half/double), the Fix button, an anchor, his own markers or
+    "Regrid from this 1" (right-click the ruler's 1, rebuild=True) do."""
+    return ("drop" in edit and edit.get("drop") is not None and not refit
+            and not any(edit.get(k) for k in ("markers", "half", "double", "anchor", "fit_intro", "rebuild")))
+
+
+def move_bar1_markers(mk, drop: float):
+    """Andy 21:16 Dec 18 (Message to Michael): moving the 1 must not redraw warp markers that already sit on the music.
+    Only the Bar 1 marker moves to the new time, and every beat is renumbered when the 1 lands on another beat; the markers
+    keep their times, so the audio between stretches a little. mk: sorted [beat, seconds]. Returns the new markers,
+    or None when it can't be done (no markers, the 1 is outside them, or it would cross a neighbouring marker)."""
+    import numpy as np
+    mk = sorted([float(b), float(t)] for b, t in (mk or []))
+    if len(mk) < 3:
+        return None
+    bs, ts = np.array([m[0] for m in mk]), np.array([m[1] for m in mk])
+    if not (ts[0] < drop < ts[-1]):
+        return None
+    n = round(float(np.interp(drop, ts, bs)))  # which of the song's beats the new 1 is
+    out = [[b - n, t] for b, t in mk if abs(b - n) > 1e-6] + [[0.0, float(drop)]]
+    out.sort()
+    if any(out[i][1] >= out[i + 1][1] for i in range(len(out) - 1)):
+        return None
+    return out
+
+
 def _save_song(rel: str, edit: dict):
     """Andy's edits from the track view. The only path that rewrites an existing full-song warp (ADR 0069);
     the stems then get the new copy."""
@@ -2174,6 +2204,28 @@ def _save_song(rel: str, edit: dict):
         if refit:
             edit = {k: v for k, v in edit.items() if k != "markers"}
             edit["regrid"] = True
+    if bar1_move_only(edit, refit) and asd.exists() and mark.get("drop") is not None:
+        try:  # Andy 21:16 Dec 18: moving the 1 moves only the Bar 1 marker; the warp markers already on the music stay
+            mk1 = move_bar1_markers((read_asd(song) or {}).get("markers"), float(mark["drop"]))
+            if mk1:
+                aps = _aps()
+                try:
+                    mk1 = aps.snap_bar1(mk1, lambda kind: stem_hits(song, kind))
+                    z = next(i for i, m in enumerate(mk1) if abs(m[0]) < 1e-6)
+                    mk1[z][1] = aps.zero_snap(float(mk1[z][1]), [song] + [f for f in (stem_path(song, k) for k in ("drm", "ton", "vox")) if f])
+                except Exception as e:  # noqa: BLE001
+                    _log(f"{song.name}: Bar 1 not snapped to a hit ({e})")
+                edit = dict(edit, markers=mk1)
+                sc = mark.get("section")
+                if isinstance(sc, list) and len(sc) == 2 and "section" not in edit:  # the Section is counted from Bar 1: renumber with the markers
+                    import numpy as np
+                    old_mk = (read_asd(song) or {}).get("markers") or []
+                    n = round(float(np.interp(float(mark["drop"]), [float(t) for _, t in sorted(old_mk, key=lambda m: m[1])], [float(b) for b, _ in sorted(old_mk, key=lambda m: m[1])])))
+                    if n:
+                        save_mark(song, section=[float(sc[0]) - n, sc[1]])
+                _log(f"{song.name}: Bar 1 moved to {float(mark['drop']):.3f}s; its warp markers kept")
+        except Exception as e:  # noqa: BLE001
+            _log(f"{song.name}: Bar 1 marker move skipped ({e})")
     clip_only = any(k in edit for k in ("launch", "quant", "quant_all", "velocity"))
     if edit.get("markers") or (clip_only and asd.exists() and not (edit.get("regrid") or "drop" in edit or "half" in edit)):
         if edit.get("markers"):
@@ -4456,6 +4508,9 @@ def _grid_back(bt, t_from):
     return np.concatenate([pre[pre >= 0], bt])
 
 
+GRID_DROP_TOL = 0.03  # seconds: Beat This's 20 ms frames; a Bar 1 further off a beat than this moves the grid onto it
+
+
 def grid_for_drop(song: Path, drop: float, fresh=None) -> str | None:
     """Andy 17:00 Dec 18 (Brain Damage): he dragged Bar 1 half a beat earlier and nothing changed. The warp is built on
     the song's cached grid, and app_steps.warp_full snaps his Bar 1 to its nearest beat. That grid had been re-tracked
@@ -4468,11 +4523,12 @@ def grid_for_drop(song: Path, drop: float, fresh=None) -> str | None:
     if len(b) < 4:
         return None
     P = float(np.median(np.diff(b[:17])))
-    if float(np.min(abs(_grid_back(b, drop - P) - drop))) <= P / 4:
+    tol = min(GRID_DROP_TOL, P / 4)  # Andy 20:56 Dec 18 (Girl Gone Bad): a 1 dragged 0.16 s off a beat (under a quarter beat) snapped back
+    if float(np.min(abs(_grid_back(b, drop - P) - drop))) <= tol:
         return None
     rb, rd, rn = fresh if fresh is not None else _fp().song_beats(song)
     rb, rd = np.asarray(rb, float), np.asarray(rd, float)
-    if len(rb) >= 4 and float(np.min(abs(_grid_back(rb, drop - P) - drop))) <= P / 4:
+    if len(rb) >= 4 and float(np.min(abs(_grid_back(rb, drop - P) - drop))) <= tol:
         store_beats(song, _grid_back(rb, drop - P), _grid_back(rd, drop - 4 * P), rn)
         _log(f"{song.name}: Bar 1 at {drop:.2f}s sat between the grid's beats: Beat This's grid again")
         return "beat this"
