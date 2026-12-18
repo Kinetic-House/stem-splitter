@@ -233,7 +233,12 @@ function wpGet(a, pts) {
 // make the selected stem's warped copy soon after the warp map settles, so Play starts at once
 function wpPrewarm() {
   const pts = wpPts(); if (!pts) return; const a = (S.clip && S.clip !== 'ful' && S.stemAudio[S.clip]) || S.full; if (!a) return;
-  const c = WP.cache.get(a); if (c && c.sig === wpMode(a) + '|' + wpSig(pts)) return;
-  clearTimeout(WP.preT); const go = () => { if (ptrDown) { WP.preT = setTimeout(go, 250); return; } const p2 = wpPts(); if (p2 && !S.playing) wpGet(a, p2); };  // never while a marker is being dragged
+  // Andy 15:45 Dec 18 (Check: "once I load a song it takes a moment to play"): the stems that play along at 50% (mixFront, as play() picks
+  // them) need their own warped copies too; they were only made when Play was pressed, one after the other
+  const buf = [a];
+  if (S.clip && S.clip !== 'ful' && typeof mixFront === 'function' && mixFront()) for (const st of (S.info && S.info.stems) || []) { const b = S.stemAudio[st.tag]; if (st.tag !== S.clip && st.tag !== 'ful' && st.tag !== 'fill' && !st.silent && b && b.ab) buf.push(b); }
+  const sigOf = (x) => wpMode(x) + '|' + wpSig(pts), todo = buf.filter((x) => { const c = WP.cache.get(x); return !(c && c.sig === sigOf(x)); });
+  if (!todo.length) return;
+  clearTimeout(WP.preT); const go = () => { if (ptrDown) { WP.preT = setTimeout(go, 250); return; } const p2 = wpPts(); if (p2 && !S.playing) for (const x of todo) wpGet(x, p2); };  // never while a marker is being dragged
   WP.preT = setTimeout(go, 120);
 }
