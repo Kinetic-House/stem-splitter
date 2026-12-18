@@ -47,8 +47,8 @@ function shellInit() {
   // the frame: right panel | [top bar + list + waveform] (Andy v21; mirrored 06:38 Dec 17: Home/Tests/Export + pads on the left edge)
   const frame = document.createElement('div'); frame.id = 'frame'; const lcol = document.createElement('div'); lcol.id = 'lcol';
   main.parentElement.insertBefore(frame, main); lcol.append(tb, main);
-  const rp = document.createElement('aside'); rp.id = 'rpanel'; rp.setAttribute('aria-label', 'Home, Tests, Export and the song rack');
-  rp.innerHTML = `<div id="rphd"><span class="rptabs" role="tablist">${[['home', 'Home', 'home'], ['tests', 'Tests', 'tests'], ['export', 'Export', 'exp']].map(([k, l, i]) => `<button data-rp="${k}" role="tab" title="${l}" aria-label="${l}">${ic(i, 16)}</button>`).join('')}</span><span style="flex:1"></span><button id="rppref" class="rpico" title="More: watched folder, Preferences (⌘,)" aria-label="More" aria-haspopup="menu" aria-expanded="false">${ic('more', 16)}</button><button id="rpgo" class="go"></button></div><div id="rptop"></div><div id="rpbot"></div>`;
+  const rp = document.createElement('aside'); rp.id = 'rpanel'; rp.setAttribute('aria-label', 'Home, Lab, Export and the song rack');
+  rp.innerHTML = `<div id="rphd"><span class="rptabs" role="tablist">${[['home', 'Home', 'home'], ['tests', 'Lab', 'tests'], ['export', 'Export', 'exp']].map(([k, l, i]) => `<button data-rp="${k}" role="tab" title="${l}" aria-label="${l}">${ic(i, 16)}</button>`).join('')}</span><span style="flex:1"></span><button id="rppref" class="rpico" title="More: watched folder, Preferences (⌘,)" aria-label="More" aria-haspopup="menu" aria-expanded="false">${ic('more', 16)}</button><button id="rpgo" class="go"></button></div><div id="rpstrip" hidden></div><div id="rptop"></div><div id="rpbot"></div>`;
   frame.append(rp, lcol);
   const fb = $('#footbar'); if (fb) frame.after(fb);  // Andy 23:44 Dec 17: app-wide notes + scan progress in a thin footer the full width of the window, like Live's status bar
   if (typeof applySizes === 'function') requestAnimationFrame(applySizes);  // Andy 06:37 Dec 16: the lower panel fits the rack's 2 rows (needs the panel's width)
@@ -77,7 +77,7 @@ function shellInit() {
   if (typeof testsInit === 'function') testsInit();
 }
 function rpFit() { const lib = $('#lib'), tb = $('#topbar'), hd = $('#rphd'), top = $('#rptop'); if (!lib || !tb || !hd || !top) return;
-  hd.style.height = tb.offsetHeight + 'px'; top.style.height = Math.max(120, lib.offsetHeight) + 'px'; if (typeof rkFit === 'function') rkFit(); }
+  hd.style.height = tb.offsetHeight + 'px'; const st = $('#rpstrip'); top.style.height = Math.max(120, lib.offsetHeight - (st && !st.hidden ? st.offsetHeight : 0)) + 'px';  /* the status strip takes its room from the top half, so the song rack stays put */ if (typeof rkFit === 'function') rkFit(); }
 function wrapHooks() {
   // hooks into the other screens (hooks.js; the frame is order 30: after train and process, before rails)
   // Home lists only the finished songs (Andy 17:44: "home is where user can listen to everything that is confirmed")
@@ -246,7 +246,7 @@ function shellRender(force) {
 }
 // the right panel's header and top half (the bottom half is the song rack: rack.js)
 function rpRender(force) {
-  const rp = $('#rpanel'); if (!rp) return; const run = S.job && S.job.running, learn = S.tab === 'learn';
+  const rp = $('#rpanel'); if (!rp) return; stripRender(); const run = S.job && S.job.running, learn = S.tab === 'learn';
   for (const b of rp.querySelectorAll('[data-rp]')) { const on = b.dataset.rp === S.panel; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
   const go = $('#rpgo');
   // Andy 16:59 Dec 16: the corner button follows the tab: the lightbulb on Tests (lit while learning), Export on
@@ -266,6 +266,20 @@ function rpRender(force) {
   if (!force && top.dataset.h === body) return; if (top.contains(document.activeElement) && document.activeElement.matches('input')) return;  // not while he types a setting
   const kept = panelBoxesKeep(top); top.dataset.h = body; top.innerHTML = body; panelBoxesBack(kept);
 }
+// Andy 18:44 Dec 18 (thread "Unify the Scan, Check and Test screens"): ONE strip at the top of the left panel, on every tab,
+// says what the app is doing now: "Scan is running: 3 of 6 · song" (Stop) and/or "Checking: AI tools test, song 3 of 36".
+// Quiet when nothing runs. The footer keeps only notes and problems.
+function stripHtml() {
+  const j = S.job || {}, rows = [];
+  if (j.running) { const own = !['export', 'group', 'keys', 'sections'].includes(j.kind), txt = jobLine(j), pct = j.total ? Math.round(100 * (j.done || 0) / j.total) : 0,
+      body = own ? `<b>Scan</b> is running: ${esc(txt.replace(/^\w+\s*/, ''))}` : esc(txt);
+    rows.push(`<div class="strow"><span class="stx" title="${esc((j.folder ? j.folder.split('/').pop() + ' · ' : '') + (j.step || '') + ' · ' + (j.song || ''))}">${body}</span>${j.folder && j.folder !== (S.folder || '').replace(/\/$/, '') ? `<button class="tlink" id="jobopen" data-fo="${esc(j.folder)}" title="Open the folder this run is working on">Open folder</button>` : ''}${j.kind === 'export' ? '' : j.step === 'Stopping' ? '<span class="mut">Stopping…</span>' : `<button class="tlink" data-sh="pause" title="Stop now. Songs not finished go back to Waiting (nothing is left half written); Start picks them up." aria-label="Stop">Stop</button>`}<i class="stbar" style="width:${pct}%"></i></div>`); }
+  if (S.tab === 'learn') { const r = S.panel === 'tests' && typeof testsShownRun === 'function' ? testsShownRun() : null;
+    rows.push(`<div class="strow"><span class="stx"><b>Checking</b>: ${r ? `${esc(r.name)}, song ${Math.min(r.rels.length, r.done.length + 1)} of ${r.rels.length}` : 'songs Scan isn\'t sure of'}</span></div>`); }
+  return rows.join('');
+}
+function stripRender() { const el = $('#rpstrip'); if (!el) return; const h = stripHtml(); if (el.dataset.h === h) return; el.dataset.h = h; el.innerHTML = h; el.hidden = !h; if (typeof rpFit === 'function') rpFit(); }
+document.addEventListener('click', (e) => { const o = e.target.closest('#rpstrip #jobopen'); if (o) openFolder(o.dataset.fo); });
 // #proc (the scoreboard: process.js) is moved between its hidden holder and the scores panel's slot
 function procHold() { const pr = $('#proc'); if (pr) parkEl(pr); return pr; }
 function procIntoPanel() { const pr = $('#proc'), slot = $('#bbody .procslot'); if (pr && slot && pr.parentElement !== slot) slot.append(pr); }
@@ -363,7 +377,8 @@ async function shAct(k) {
   if (k === 'pause') { try { const r = await api('/api/job/stop', {}); if (!r.ok) status(r.why || 'Nothing to stop', 4000); } catch (x) { status(x.message, 4000); } return refreshTray(); }
   if (k === 'scores') { S.scores = !S.scores; S.lhist = S.scores; if (S.scores) S.laneScores = null; if (S.scores && !S.tuning && typeof loadTuning === 'function') loadTuning(); procRender(true); return shellRender(true); }
   if (k === 'learn') return S.panel === 'tests' && typeof testsLearn === 'function' ? testsLearn() : setTab('learn');
-  if (k === 'learnoff') { if (typeof railsLeave === 'function' && typeof railsOn === 'function' && railsOn()) railsLeave(); return setTab(S.panel); }
+  if (k === 'mine') { S.mineFrom = S.panel; S.panel = 'home'; return setTab('learn'); }  // Andy 18:46 Dec 18: the Lab tab's "Your songs" Check walks his own songs, not the test
+  if (k === 'learnoff') { const back = S.mineFrom; S.mineFrom = null; if (back) S.panel = back; if (typeof railsLeave === 'function' && typeof railsOn === 'function' && railsOn()) railsLeave(); return setTab(S.panel); }
   if (k === 'probs') { S.showProb = !S.showProb; return shellRender(true); }
   if (k === 'xset') { S.rpSetOpen = !S.rpSetOpen; return shellRender(true); }
   if (k === 'sendold') { const rels = unsentRels(); if (!rels.length) return; try { const r = await api('/api/rack/send', { rels }); status(`Sending ${r.queued} song${r.queued === 1 ? '' : 's'} to Live…`, 3000); } catch (x) { status(x.message, 6000); } return sentLoad(true); }

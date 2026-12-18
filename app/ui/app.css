@@ -1215,3 +1215,18 @@ body[data-tab=learn] #rptop>.rpbody.tnew+.scsong{margin-top:auto;border-top:1px 
    listed, the Checking button is 28px, and the song block drops its "This song" caps (its name says it) */
 #rptop .rpbody.tnew.tsmall{padding-bottom:8px}.tnew.tsmall .tcheck{height:28px}
 body[data-tab=learn] #rptop>.rpbody.tnew+.scsong{padding-top:8px}body[data-tab=learn] #rptop>.rpbody.tnew+.scsong .schd{display:none}
+/* Andy 18:44-18:50 Dec 18 (thread "Unify the Scan, Check and Test screens"): the status strip, the Lab tab's Your songs block, the Scores button */
+#rpstrip{display:flex;flex-direction:column;gap:var(--sp-1);padding:var(--sp-2) var(--sp-3) 0}
+#rpstrip[hidden]{display:none}
+.strow{position:relative;display:flex;align-items:center;gap:var(--sp-2);min-height:30px;padding:0 var(--sp-3);background:var(--grey-900);border-left:3px solid var(--needs);border-radius:var(--radius);color:var(--grey-200);font-size:var(--fs-body);overflow:hidden}
+.strow .stx{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.strow b{font-weight:500;color:var(--grey-150)}
+.strow .stbar{position:absolute;left:0;bottom:0;height:2px;background:var(--needs)}
+#rptop .rpbody.tmine{padding:var(--sp-3) 16px var(--sp-2);gap:var(--sp-1);border-bottom:1px solid var(--line-row)}
+.tlabrow{display:flex;align-items:center;justify-content:space-between}.tlabrow .tmn{color:var(--grey-200);font-size:var(--fs-body);letter-spacing:0;text-transform:none}
+.tmine .tcheck{height:30px;margin:0}.tmine .tcheck.quiet{background:var(--btn);color:var(--grey-350)}
+.tscores{display:inline-flex;align-items:center;gap:var(--sp-1);height:22px;padding:0;border:0;background:none;color:var(--grey-300);font-size:var(--fs-body);letter-spacing:0;text-transform:none}
+.tscores:hover{color:var(--grey-0)}
+body:not([data-tab=learn]) #rptop .rpbody.tnew:not(.tsmall):not(.tmine){padding-top:var(--sp-2);gap:var(--sp-1)}
+body:not([data-tab=learn]) .tnew:not(.tmine):not(.tsmall) .tbig b{font-size:40px}body:not([data-tab=learn]) .tnew:not(.tmine):not(.tsmall) .tbig .of{font-size:16px}
+body:not([data-tab=learn]) .tnew:not(.tmine):not(.tsmall) .tsrow{min-height:22px}body:not([data-tab=learn]) .tnew:not(.tmine):not(.tsmall) .tcheck{height:32px;margin-top:var(--sp-1)}
+body:not([data-tab=learn]) .tnew:not(.tmine):not(.tsmall) .tsrow{font-size:14px;padding:1px 0}

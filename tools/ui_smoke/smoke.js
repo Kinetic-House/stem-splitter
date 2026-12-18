@@ -24,13 +24,15 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   // ---- A. first load opens Home; the lightbulb starts Learn with a question
   await p.goto(URL); await p.evaluate(() => localStorage.clear()); await p.reload(); await wait(4000);
   let s = await st();
-  ok('A1 right panel: Home | Tests | Export icon tabs + one orange button, no tabs on top', (await p.$$eval('#rphd [data-rp]', (b) => b.map((x) => x.getAttribute('aria-label')).join('|'))) === 'Home|Tests|Export' && !!(await p.$('#rpgo')) && (await p.$$('#ttabs .ttab')).length === 0);
+  ok('A1 right panel: Home | Lab | Export icon tabs + one orange button, no tabs on top', (await p.$$eval('#rphd [data-rp]', (b) => b.map((x) => x.getAttribute('aria-label')).join('|'))) === 'Home|Lab|Export' && !!(await p.$('#rpgo')) && (await p.$$('#ttabs .ttab')).length === 0);
   ok('T0 Home has no corner button (the lightbulb lives on Tests)', await p.$eval('#rpgo', (e) => e.hidden));
   ok('A2 opens on Home', s.tab === 'home', s.tab);
   await shot('a-home');
   await p.click('#rphd [data-rp=tests]'); await wait(1200);
   ok('T1 Tests: no corner bulb; the Check button sits under the score bars (Andy 02:35 Dec 18)', await p.evaluate(() => document.getElementById('rpgo').hidden && !!document.querySelector('#rptop .rpbody .tcheck[data-sh=learn]')));
-  await p.click('.tcheck'); await wait(3000); s = await st();
+  const lab = await p.evaluate(() => ({ mine: !!document.querySelector('#rptop .tmine .tcheck[data-sh=mine]'), sc: !!document.querySelector('#rptop .tscores'), idle: document.getElementById('rpstrip').hidden, nm: (document.querySelector('#rptop .tname') || {}).textContent }));
+  ok('A1b Lab tab: Your songs block above the scored test, a status strip that is quiet when idle', lab.mine && lab.idle && /^Check: /i.test((lab.nm || '').trim()), lab);
+  await p.click('.tcheck:not([data-sh=mine])'); await wait(3000); s = await st();
   ok('A3 the lightbulb starts Learn with a song open', s.tab === 'learn' && !!s.song, s);
   ok('A4 the question bubble shows', !!s.hint, s.hint);
   ok('A5 the Check button is lit while checking', await p.$eval('.tcheck', (e) => e.classList.contains('lit') && e.dataset.sh === 'learnoff'));
@@ -52,7 +54,7 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   const n0 = await p.evaluate(() => ((S.info && S.info.mark && S.info.mark.parts) || []).length);
   await p.keyboard.press('Escape'); await wait(800);
   { const n = await p.evaluate(() => partsNow().length); ok('M3 Esc before any tap keeps the app\'s parts', n === n0, { n0, n }); }
-  await p.click('.tcheck'); await wait(1500);
+  await p.click('.tcheck:not([data-sh=mine])'); await wait(1500);
   const back = await st();
   ok('A9 Esc then the lightbulb comes back to the same song and question', back.song === s.song && !!back.hint, back);
   // ---- B. answer questions until two songs are set
@@ -164,7 +166,7 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   await p.click('#rpgo'); await wait(600);
 
   // ---- G. Learn again: no stuck state, nothing thrown anywhere
-  await p.click('#rphd [data-rp=tests]'); await wait(500); await p.click('.tcheck'); await wait(2000); s = await st();
+  await p.click('#rphd [data-rp=tests]'); await wait(500); await p.click('.tcheck:not([data-sh=mine])'); await wait(2000); s = await st();
   ok('G1 Learn opens a song or says all learned', !!s.song || !!(await p.$('#ldone')), s);
   const agree = await p.evaluate(() => { const c = statusCounts(); return { learned: [c.learned, learnCounts().done], toExport: [c.toExport, exportRels().length], homeRows: [c.n, libShown.call ? (S.tab = 'home', libShown().length) : -1] }; });
   await p.evaluate(() => { S.tab = 'learn'; });
@@ -268,7 +270,7 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
       const lib = await p.evaluate(() => ({ rels: [...document.querySelectorAll('#tray .lrow[data-rel]')].map((r) => r.dataset.rel), heads: document.querySelectorAll('#tray .lrow.lgh').length }));
       ok('T3 on Tests the library lists the run\'s songs in run order, no To check / Ready to export headings', lib.heads === 0 && JSON.stringify(lib.rels) === JSON.stringify(T.rels), { lib, want: T.rels });
       // Andy 16:59 Dec 17: the song's steps moved to the Results view over the waveform; the panel keeps the test results at its bottom
-      const tp = await p.evaluate(() => { const b = document.querySelector('#rptop .rpbody.tnew'), r = document.querySelector('#resview'), sw = document.querySelector('#wvsw');
+      const tp = await p.evaluate(() => { const b = document.querySelector('#rptop .rpbody.tnew:not(.tmine)'), r = document.querySelector('#resview'), sw = document.querySelector('#wvsw');
         return { tsongs: document.querySelectorAll('#rptop .tsong').length, steps: document.querySelectorAll('#rptop .scsong').length, bottom: !!b && !!b.querySelector('.tbig'),
           sw: !!sw && getComputedStyle(sw).display !== 'none', res: !!r && !r.hidden && r.querySelectorAll('.wvr').length >= 2 }; });
       ok('T8 Tests: no songs or steps in the panel, test results in it, the song\'s scan results over the waveform with the switch', tp.tsongs === 0 && tp.steps === 0 && tp.bottom && tp.sw && tp.res, tp);
@@ -277,7 +279,7 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
       ok('T9 the switch flips back to the waveform and remembers it', !wv.res && wv.mem === 'wave', wv);
       await p.click('#wvsw [data-wv=res]'); await wait(300);
       const top = await p.evaluate((rels) => rels.find((r) => !(((S.train && S.train.songs[r]) || {}).done || [])[7]) || rels[0], T.rels);  // warp first (Andy 16:33 Dec 18): a song whose Bar 1 he checked waits
-      await p.click('.tcheck'); await wait(2500); s = await st();
+      await p.click('.tcheck:not([data-sh=mine])'); await wait(2500); s = await st();
       ok('T4 the lightbulb on Tests opens the TOP song of the Tests list still to check in Learn', s.tab === 'learn' && s.song === top, { ...s, top });
       { // Andy 20:44: moving the Groove rebuilds the grid in the background: saved, no reload, nothing left unsaved
         const g = await p.evaluate(() => { window.__full = S.full; const t = +(dropTime() + 2 * barLen() * 60 / tempoNow()).toFixed(3); move111(t); return { t, busyAfterMove: !!S.autoT }; });
@@ -316,7 +318,7 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
     ok('U1 the header\'s ⋯ menu holds the watched folder, its start switch, Refresh and Preferences; a second click closes it', fh.gone && mm.open && /^Watched folder/.test(mm.items[0] || '') && mm.items.some((t) => /start by themselves/.test(t)) && mm.items.some((t) => /^Preferences/.test(t)) && mc, { fh, mm, mc });
     await p.click('#rphd [data-rp=tests]'); await wait(800);
     const th = await p.evaluate(() => ({ hid: true, libH: document.getElementById('panes').offsetHeight }));
-    await p.click('.tcheck'); await wait(2500);
+    await p.click('.tcheck:not([data-sh=mine])'); await wait(2500);
     const lh = await p.evaluate(() => ({ learn: S.tab === 'learn', libH: document.getElementById('panes').offsetHeight }));
     await p.evaluate(() => { if (S.tab === 'learn') setTab('tests'); }); await p.click('#rphd [data-rp=export]'); await wait(800);
     const xh = await p.evaluate(() => document.getElementById('panes').offsetHeight);
