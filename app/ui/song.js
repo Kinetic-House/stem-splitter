@@ -26,8 +26,9 @@ async function preloadNext(cur) {
     for (const r of files) { if (S.song !== cur) return; audioKeep.add(r); await decode(r); }
     // the open song's copies first, so its Play never waits behind the next song's
     const open = wpPts(), ahead = info.warp && info.warp.markers;
-    if (open) for (const [tag, a] of [['ful', S.full], ...Object.entries(S.stemAudio)]) { if (S.song !== cur) return; await wpGet(a, open, wpModeOf(tag)).p; }
-    if (ahead && ahead.length >= 2) for (const r of files) { const a = await decode(r); if (S.song !== cur) return; await wpGet(a, ahead.map((m) => [m[0], m[1]]), wpModeOf((info.stems.find((st) => st.rel === r) || {}).tag)).p; }
+    if (open) { await wpWarm(wpSongAudio(), open, true); if (S.song !== cur) return; }  // warp.js: the open song first, so its Play never waits
+    if (ahead && ahead.length >= 2) { const list = []; for (const r of files) { list.push([(info.stems.find((st) => st.rel === r) || {}).tag || 'ful', await decode(r)]); if (S.song !== cur) return; }
+      await wpWarm(list, ahead.map((m) => [m[0], m[1]]), true); }
     if (S.song === cur && !prePred[nx]) prePred[nx] = await api('/api/cut/predict', { rel: nx });
   } catch (x) { delete preInfo[nx]; }
 }

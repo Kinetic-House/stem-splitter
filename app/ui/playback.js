@@ -30,9 +30,7 @@ function play(tag, at, loopSecs, pre, mix) {  // pre: seconds of silence first (
   const mixAs = mixT.map((t) => S.stemAudio[t]);
   let pts = wpPts(), w = pts ? wpGet(a, pts) : null, mw = pts ? mixAs.map((b) => wpGet(b, pts)) : []; const tok = ++playTok;
   // a copy can play once it is whole, or once the part around Bar 1 is there and playback starts (and loops) inside it
-  const usable = (x) => { if (!x || x.ready) return true; if (!x.near) return false; const u = x.tl.u(t0), end = L ? x.tl.u(L[1]) : u + 8;
-    return u >= x.near.u0 - 0.01 && end <= x.near.u1 && (!L || x.tl.u(L[0]) >= x.near.u0 - 0.01); };
-  const allReady = () => usable(w) && mw.every(usable);
+  const allReady = () => [w, ...mw].every((x) => wpPlayable(x, t0, L));  // warp.js: when a copy can start
   if (pts && !allReady() && pre > 0) { pts = null; w = null; mw = []; }  // a count-in (drum take) can't wait: the original plays this time
   if (pts && !allReady()) { // the warped copies are still being made (a second or so): play when ready, unless something else played or stopped
     S.playWait = tok; Promise.all([w, ...mw].map((x) => (x.near || !x.pn ? x.p : x.pn))).then(() => { if (S.playWait === tok && playTok === tok) { S.playWait = null; play(tag, at, loopSecs, pre, mix); } }); return; }

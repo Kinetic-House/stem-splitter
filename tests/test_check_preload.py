@@ -13,7 +13,9 @@ SONG = Path(__file__).resolve().parents[1] / "app" / "ui" / "song.js"
 def test_preload_next_in_check():
     src = SONG.read_text()
     fn = src[src.index("async function preloadNext("):src.index("const audioKeep = new Set();")]
-    js = fn + """
+    wsrc = (SONG.parent / "warp.js").read_text()  # the warm-up itself (wpSongAudio, wpWarm), not a stand-in
+    warm = wsrc[wsrc.index("function wpSongAudio("):wsrc.index("function wpPlayable(")]
+    js = fn + warm + """
 const S = { tab: 'learn', song: 'a', full: 'A', stemAudio: { drm: 'Ad' } }, done = [], audioKeep = new Set(), preInfo = {}, prePred = { b: 1 };
 const testsOnly = () => true, testNextRel = () => 'b', decode = async (r) => r;
 const api = async () => ({ stems: [{ rel: 'b(drm)', tag: 'drm' }], warp: { markers: [[0, 0], [4, 2]] } });
@@ -22,3 +24,16 @@ const wpGet = (a, p, m) => { done.push(a + ' ' + m); return { p: Promise.resolve
 preloadNext('a').then(() => console.log(JSON.stringify(done)));"""
     out = subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout
     assert json.loads(out) == ["A tones", "Ad beats", "b tones", "b(drm) beats"]
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs node")
+def test_a_copy_plays_once_the_part_around_bar1_holds_the_play_point():
+    """warp.js wpPlayable: whole copies play; a part-made copy plays only inside the part around Bar 1."""
+    src = (SONG.parent / "warp.js").read_text()
+    fn = src[src.index("const WP_NEAR"):src.index("// make the warped copies soon")]
+    js = fn + """
+const tl = { u: (t) => t }, part = { ready: false, tl, near: { u0: 0, u1: 20 } };
+console.log(JSON.stringify([wpPlayable(null, 5), wpPlayable({ ready: true }, 5), wpPlayable({ ready: false, tl }, 5),
+  wpPlayable(part, 5), wpPlayable(part, 15), wpPlayable(part, 15, [15, 18]), wpPlayable(part, 15, [15, 25])]));"""
+    out = subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout
+    assert json.loads(out) == [True, True, False, True, False, True, False]
