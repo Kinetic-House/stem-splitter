@@ -77,3 +77,27 @@ def test_moved_marker_redoes_only_its_part():
         assert x["peak"] < 1.5, (name, x)
         assert x["region"] < 5, (name, x)  # only the two stretches beside the marker (plus the rejoin), not the whole song
         assert x["r0"] < x["moved"] < x["r0"] + x["region"], (name, x)
+
+
+# Andy 15:45 Dec 18 "prioritize what's around the beat 1 first": the part made first lands on the grid like the whole song.
+NEAR = r"""
+const W = require(process.argv[1]);
+const sr = 48000, n = sr * 60, L = new Float32Array(n);
+const m = []; let s = 0.5; for (let b = 0; s < 59; b++) { m.push([b, s]); s += 0.46 * (1 + 0.04 * Math.sin(b * 1.7)); }
+for (const [, t] of m) { const i = Math.round(t * sr); for (let k = 0; k < 48; k++) L[i + k] += 0.8 * Math.exp(-k / 8); }
+const tl = W.wpTimeline(m, n / sr), res = {};
+for (const beats of [false, true]) {
+  const p = W.wpNear([L], sr, tl, tl.uOfBeat(20), tl.uOfBeat(60), beats), y = p.out[0];
+  const off = []; for (let b = 21; b < 59; b++) { const j = Math.round(tl.uOfBeat(b) * sr) - p.r0; let best = 0, at = 0;
+    for (let d = -1200; d < 1200; d++) { const v = Math.abs((y[j + d] || 0) - (y[j + d - 1] || 0)); if (v > best) { best = v; at = d; } } off.push(Math.abs(at) / sr * 1000); }
+  res[beats ? 'beats' : 'tones'] = { off: Math.max(...off), from: p.r0 / sr - tl.uOfBeat(20), to: (p.r0 + y.length) / sr - tl.uOfBeat(60) };
+}
+console.log(JSON.stringify(res));
+"""
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs node")
+def test_near_part_lands_on_grid():
+    r = json.loads(subprocess.run(["node", "-e", NEAR, str(WARP_JS)], capture_output=True, text=True, check=True).stdout)
+    for x in r.values():
+        assert x["off"] < 8 and x["from"] < 0.1 and x["to"] > -0.01, r
