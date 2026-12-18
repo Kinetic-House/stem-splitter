@@ -175,7 +175,7 @@ def _env_onsets(env, rise_db: float = 4.0, floor_db: float = -24.0, fps: int = 1
     return out
 
 
-def flux_hits(f, sr: int = 22050, hop: int = 128, delta: float = 0.07) -> list:
+def flux_hits(f, sr: int = 22050, hop: int = 128, delta: float = 0.07, back: int = 2, lead: int = 1024) -> list:
     """Hit times (s) found by spectral flux on the Drums stem file, for the warp strip. Unlike a loudness envelope it sees a
     hihat sitting on a bed of steady hats: a hit is a jump in how much NEW energy shows up across 48 sound bands.
     Same recipe as librosa's onset_detect (normalised flux, picked where it is the local max and clearly over its
@@ -212,11 +212,11 @@ def flux_hits(f, sr: int = 22050, hop: int = 128, delta: float = 0.07) -> list:
         if fl[i] < (c[z] - c[a]) / (z - a) + delta or i - last <= wait:
             continue
         j = i
-        while j > 0 and fl[j - 1] < fl[j]:  # back to where the rise began
+        while j > 0 and i - j < back and fl[j - 1] < fl[j]:  # back to where the rise began (a few frames at most)
             j -= 1
         out.append(j)
         last = i
-    return [round((j * hop + 1024) / sr, 3) for j in out]  # +1024 = the right edge of the frame window, where a hit first shows
+    return [round((j * hop + lead) / sr, 3) for j in out]  # lead = the right edge of the frame window, where a hit first shows
 
 
 # ---------- the cheap sorter (lab hits14 v1 + v2, on the window only) ----------
