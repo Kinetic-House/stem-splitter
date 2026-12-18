@@ -4539,6 +4539,12 @@ def bar1_on_music(s, t, beats, w=0.07):
     i = int(np.argmin(abs(bt - t)))
     spb = float(np.median(np.diff(bt[max(0, i - 4):i + 5])))
     bar = 4 * spb
+    try:  # by level: a sustained pad or a soft flute gives few hits, but it is playing (Sledgehammer, dry run 18:5x)
+        fi = first_instrument(s, t + bar)
+    except Exception:  # noqa: BLE001
+        fi = None
+    if fi is not None and fi <= t + bar:
+        return t
     starts, any_hits = [], False
     for tag, need in (("drm", 1), ("ton", 2)):
         try:
