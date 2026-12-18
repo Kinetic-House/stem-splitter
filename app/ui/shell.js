@@ -169,7 +169,7 @@ function setTab(k, init) {
 // (it opened the list's top song, a test song whose Bar 1 he had already checked)
 function checkResume(last) {
   const tests = typeof testsOnly === 'function' && testsOnly(), rels = listRels();
-  const open = last && rels.includes(last) && (tests ? inTestRun(last) && !(((S.train.songs || {})[last] || {}).done || [])[7] : stepKeyOf(last) === 'answer');
+  const open = last && rels.includes(last) && (tests ? inTestRun(last) && !testDone(last) : stepKeyOf(last) === 'answer')  // the Check queue's own rule (tests.js);
   if (open) return last;
   return (tests ? testNextRel(null) : S.stepTop || trainNextAfter(null)) || rels.find((r) => stepKeyOf(r) === 'answer') || null;
 }

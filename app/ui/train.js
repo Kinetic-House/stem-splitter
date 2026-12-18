@@ -480,7 +480,7 @@ async function trainOpened(rel) {
   if (S.song !== rel || !S.info) return; if (!S.train) await trainLoad();
   S.tstep = trec(rel).step || 0; if (S.tstep === 3) S.tstep = 2; if (tSkip(S.tstep)) S.tstep = TORDER.find((j) => !tSkip(j)) ?? 0; S.tRedoSig = null; await tLoadGuess(rel); if (S.song !== rel) return; tPrepGroove(rel); tDrumGuess(); tNeedDrums(rel); S.tRedoSig = tSig();
   const lab = (S.tg && S.tg.lab && S.tg.lab.one) || null; // (Dec 15: only on a song he hasn't answered: Drift's old pick kept replacing his One) an imported lab pick (Andy 23:25) is already placed: one Enter keeps it
-  if (lab && !isSet() && !trec(rel).done[7] && !(S.info.mark || {}).confirmed && !(S.info.mark || {}).reviewed_at && Math.abs(lab.t - ((S.info.mark || {}).drop ?? dropTime())) > 0.05 && !(S.edit && S.edit.drop != null)) { S.edit.drop = +lab.t; S.edit.regrid = true; S.dirty = true; S.cursor = null; await autoGrid(); S.sel = 'drop'; toast(`Your lab pick for Bar 1 is placed (${lab.t.toFixed(2)} s)`, 4000, 'Enter keeps it.'); }
+  if (lab && !isSet() && !trec(rel).done[typeof DONE_BAR1 !== 'undefined' ? DONE_BAR1 : 7] && !(S.info.mark || {}).confirmed && !(S.info.mark || {}).reviewed_at && Math.abs(lab.t - ((S.info.mark || {}).drop ?? dropTime())) > 0.05 && !(S.edit && S.edit.drop != null)) { S.edit.drop = +lab.t; S.edit.regrid = true; S.dirty = true; S.cursor = null; await autoGrid(); S.sel = 'drop'; toast(`Your lab pick for Bar 1 is placed (${lab.t.toFixed(2)} s)`, 4000, 'Enter keeps it.'); }
   trainGo(S.tstep);
 }
 addEventListener('DOMContentLoaded', trainInit);

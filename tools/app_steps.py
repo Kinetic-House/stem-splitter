@@ -611,72 +611,6 @@ def anchor_markers(beats, t_drop, drm=None, ton=None, fixed_one=False, tol=0.03,
     return None
 
 
-def snap_bar1(mk, hits_for, checks=None, win=0.07):
-    """Andy 18:41 Dec 18: "for Bar 1, if there are drums from the very beginning use the drum hit markers to line up the
-    one; if there are no drums, use the hit transients from the Tonal, only if it's musical". The Bar 1 warp marker moves
-    onto the nearest hit within win (never more than a fifth of a beat) of the Drums stem when the drums play in Bar 1
-    (2+ hits in its first bar), else of the Tonal stem when it plays music there (2+ hits in the bar), else stays.
-    hits_for(kind) -> sorted hit seconds or None. Returns the markers (Bar 1 moved, nothing else)."""
-    z = next((i for i, m in enumerate(mk) if abs(m[0]) < 1e-6), None)
-    if z is None:
-        return mk
-    t = float(mk[z][1])
-    nxt = next((m for m in mk[z + 1:] if m[0] > 0), None)
-    spb = (float(nxt[1]) - t) / float(nxt[0]) if nxt else 0.5
-    w, bar = min(win, 0.2 * spb), 4 * spb
-    for kind, label in (("drm", "Drums"), ("ton", "Tonal")):
-        try:
-            h = hits_for(kind)
-        except Exception:  # noqa: BLE001
-            h = None
-        if not h:
-            continue
-        h = np.asarray(h, float)
-        if int(((h >= t - w) & (h < t + bar - w)).sum()) < 2:
-            continue  # this stem doesn't play in Bar 1
-        j = int(np.argmin(abs(h - t)))
-        if abs(h[j] - t) > w:
-            continue
-        out = [list(m) for m in mk]
-        out[z][1] = round(float(h[j]), 4)
-        if checks is not None:
-            checks.append(f"Bar 1 on the {label} hit ({(h[j] - t) * 1000:+.0f} ms)")
-        return out
-    return mk
-
-
-def zero_snap(t, paths, win=0.001, ctx=0.005):
-    """Andy 20:24 Dec 18: after Bar 1 sits on its hit, nudge it by under 1 ms to the one time where Full, Drums, Tonal and
-    Vocals are all closest to the zero line, so no clip starts with a click. Each file's wave is scaled by its own loudness
-    around Bar 1, so a loud stem doesn't outvote a quiet one. paths = audio files; unreadable ones are skipped."""
-    waves = []
-    for f in paths:
-        try:
-            with sf.SoundFile(str(f)) as fh:
-                sr = fh.samplerate
-                a = max(0, int((t - ctx) * sr))
-                fh.seek(a)
-                y = fh.read(int(2 * ctx * sr), always_2d=True)
-        except Exception:  # noqa: BLE001
-            continue
-        if not len(y):
-            continue
-        y = y.mean(axis=1)
-        sc = float(np.sqrt(np.mean(y ** 2)))
-        if sc < 1e-5:
-            continue  # silent here: it can't click
-        waves.append((y / sc, sr, a / sr))
-    if not waves:
-        return t
-    cand = t + np.arange(-win, win + 1e-9, 1 / 96000)
-    cost = np.zeros(len(cand))
-    for y, sr, t0 in waves:
-        x = t0 + np.arange(len(y)) / sr
-        cost += np.abs(np.interp(cand, x, y))
-    j = int(np.argmin(cost + 1e-4 * np.abs(cand - t) / win))  # ties go to the smaller move
-    return round(float(cand[j]), 6)
-
-
 def live_markers(y, sr, beats, t_drop, bar, fixed_one=False, drm=None, win=0.06, min_rise=1.5):
     """Andy 15:17-15:40 Dec 15 (Live tempo feel): follow a live drummer's slide without a wobbling click. The beats
     are walked along Beat This (regular_beats); each beat with a clear drum attack within +-60 ms (never more than
@@ -824,16 +758,8 @@ def warp_full(folder, drops_json=None, only=None, half=None, kick_bars=None, why
             if music is False or (music is None and nonmusical_intro(beats, t_drop)):
                 mk = [m for m in mk if m[0] >= 0]
                 checks.append("non-musical intro: no warp markers before Bar 1 (it plays at the groove's tempo)")
-        if BAR1_HITS is not None:  # Andy 18:41 Dec 18: Bar 1 sits on the Drums' hit, else the Tonal's when it plays music there
-            mk = snap_bar1(mk, lambda kind: BAR1_HITS(p, kind), checks)
-        if BAR1_FILES is not None:  # Andy 20:24 Dec 18: then nudge it under 1 ms to the quietest point of all four waves
-            z = next((i for i, m in enumerate(mk) if abs(m[0]) < 1e-6), None)
-            if z is not None:
-                zt = zero_snap(float(mk[z][1]), BAR1_FILES(p))
-                if zt != mk[z][1]:
-                    checks.append(f"Bar 1 on the zero line ({(zt - mk[z][1]) * 1000:+.2f} ms)")
-                    mk = [list(m) for m in mk]
-                    mk[z][1] = zt
+        if BAR1_PLACE is not None:  # Bar 1 on its hit (Scan's guess) and on the zero line: app/bar1.py
+            mk = BAR1_PLACE(p, mk, checks)
         # Clip start on 1.1.1 (Andy 22:27 + warp-start-point rule): a drag from the browser starts on the 1; the
         # audio before it stays in the file and the warp markers before it are kept.
         fp.write_one(p, mk, "ComplexPro", 0.0, mk[-1][0], clip=CLIP_FOR("ful", p.stem) if CLIP_FOR else None)
@@ -852,8 +778,7 @@ DRIFT_TOL = 0.03  # app hook (Grid setting driftMs): a bar's 1 gets a drift mark
 MARKER_EVERY = 0  # app hook (Grid setting): 0 = drift markers only (8-bar max); N = a marker on the 1 every N beats
 LIVE_BAR = 0  # app hook (Andy 15:17 Dec 15, feel Live tempo): beats per bar; a warp marker on EVERY bar's 1 that follows the drummer
 LIVE_AUTO = False  # app hook: Live tempo came from a loose count, not Andy's pick, so test a straight grid first
-BAR1_HITS = None  # app hook (Andy 18:41 Dec 18): fn(song, 'drm'|'ton') -> hit seconds; Bar 1 lands on the hit
-BAR1_FILES = None  # app hook (Andy 20:24 Dec 18): fn(song) -> Full + stem audio files, for the zero-line nudge
+BAR1_PLACE = None  # app hook: fn(song, markers, checks) -> markers with Bar 1 placed (hit snap + zero line, app/bar1.py)
 INTRO_MUSIC = None  # app hook (Andy 06:30 Dec 18): fn(song, Bar 1 s) -> True/False/None, does the intro have music
 LIVE_DRM = None  # app hook: the drum stem's path, so Live tempo markers land on the drum attack
 ANCHOR_TON = None  # app hook (Andy 08:03 Dec 18): the tonal stem's path; its low end times the markers when there are no drums

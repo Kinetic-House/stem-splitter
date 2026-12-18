@@ -599,7 +599,7 @@ function dragBar1(e) {
       const mv = (m) => { if (Math.abs(m.clientX - x0) < 3 && !S.drag111) return; creepDrag(m, mv); keep.p0 += S.p0 - (keep.p0 - lastD); back();  // keeps a creepDrag scroll
         const t = hitNear(m.clientX, m.altKey); S.drag111 = { t }; lastD = 0; draw(); };  // Andy 17:06 Dec 18: only the 1 moves while held; the grid is rebuilt once on release
       const up = () => { el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); const dg = S.drag111; S.drag111 = null; keep.p0 += S.p0 - (keep.p0 - lastD); back();
-        if (!dg || Math.abs(dg.t - S.warp[k][1]) < 0.0005) return draw(); const zt = zeroSnap(dg.t), d = shiftOf(zt); move111(zt); S.p0 = keep.p0 - d; draw(); };
+        if (!dg || Math.abs(dg.t - S.warp[k][1]) < 0.0005) return draw(); const zt = dg.t, d = shiftOf(zt); move111(zt);  /* the server nudges it to the zero line on save (app/bar1.py) */ S.p0 = keep.p0 - d; draw(); };
       el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); draw(); return;
     }
   { // Shift-drag the Groove: its beat stays 0, the audio slides under it (Live's Shift-drag)
@@ -759,22 +759,6 @@ function labelMarker(k) {
   if (S.warp[k][0] === 0) return toast('This is Bar 1. Make another marker Bar 1 first.');
   S.edit.intro_time = S.warp[k][1]; S.edit.intro = 'downbeat';  // the Pickup is gone (Andy 05:22 Dec 15): a label is the Intro
   S.dirty = true; S.sel = 'w' + k; draw(); updateHdr();
-}
-// Andy 20:24 Dec 18: Bar 1 nudges by under 1 ms to the spot where Full, Drums, Tonal and Vocals are all closest to the
-// zero line (each wave scaled by its own loudness around the 1), so no clip starts with a click. Same as Scan's zero_snap.
-function zeroSnap(t) {
-  const bufs = [S.full, ...['drm', 'ton', 'vox'].map((k) => S.stemAudio && S.stemAudio[k])].filter((a) => a && a.ab).map((a) => a.ab);
-  const ws = [];
-  for (const ab of bufs) { const sr = ab.sampleRate, a = Math.max(0, Math.floor((t - 0.005) * sr)), n = Math.min(ab.length - a, Math.floor(0.01 * sr)); if (n < 8) continue;
-    const y = new Float32Array(n), cs = []; for (let c = 0; c < ab.numberOfChannels; c++) cs.push(ab.getChannelData(c));
-    let sq = 0; for (let i = 0; i < n; i++) { let v = 0; for (const d of cs) v += d[a + i]; v /= cs.length; y[i] = v; sq += v * v; }
-    const sc = Math.sqrt(sq / n); if (sc < 1e-5) continue; ws.push({ y, sr, t0: a / sr, sc }); }
-  if (!ws.length) return t;
-  let best = t, bc = Infinity;
-  for (let k = -96; k <= 96; k++) { const c0 = t + k / 96000; let cost = 0;
-    for (const w of ws) { const x = (c0 - w.t0) * w.sr, i = Math.floor(x), f = x - i; if (i < 0 || i + 1 >= w.y.length) continue; cost += Math.abs(w.y[i] * (1 - f) + w.y[i + 1] * f) / w.sc; }
-    cost += 1e-4 * Math.abs(k) / 96; if (cost < bc) { bc = cost; best = c0; } }
-  return Math.round(best * 1e5) / 1e5;
 }
 function move111(t) { // Groove to time t: that spot becomes a warp marker and the new One
   let i = S.warp.findIndex((q) => Math.abs(q[1] - t) < 0.002);

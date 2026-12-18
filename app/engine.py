@@ -1941,8 +1941,9 @@ def song_is_live(song: Path) -> str:
         return ""
 
 
-def write_full_warp(song: Path, drop_t: float | None, half: bool, why: str = "the app's Drop"):
-    """Full-song .asd from Beat This + the Drop. Called by the batch only when no .asd exists yet (ADR 0069)."""
+def write_full_warp(song: Path, drop_t: float | None, half: bool, why: str = "the app's Drop", by_hand: bool = False):
+    """Full-song .asd from Beat This + the Drop. Called by the batch only when no .asd exists yet (ADR 0069).
+    by_hand: drop_t is where Andy put Bar 1, so it isn't snapped to a hit (bar1.place)."""
     aps = _aps()
     aps.CLIP_FOR = lambda typ, base: clip_settings(song.parent, song.stem, typ)
     st = settings(song.parent)
@@ -1954,8 +1955,9 @@ def write_full_warp(song: Path, drop_t: float | None, half: bool, why: str = "th
     aps.LIVE_AUTO = live == "auto"
     aps.STRAIGHT_FIT = 0.0 if live == "pick" else straight_fit_learned()  # Andy 23:55 Dec 15: learned from his grid fixes
     aps.INTRO_MUSIC = lambda p, t: intro_has_music(Path(p), t)  # Andy 06:30 Dec 18: non-musical intro = no music, no pattern
-    aps.BAR1_FILES = lambda p: [Path(p)] + [f for f in (stem_path(Path(p), k) for k in ("drm", "ton", "vox")) if f and "Silent stems" not in str(f.parent)]
-    aps.BAR1_HITS = lambda p, kind: stem_hits(Path(p), kind)  # Andy 18:41 Dec 18: Bar 1 on the Drums' hit, else the Tonal's
+    import bar1
+    aps.BAR1_PLACE = lambda p, mk, checks: bar1.place(mk, bar1.files(Path(p)), by_hand=by_hand and drop_t is not None,
+                                                      hits_for=lambda kind: stem_hits(Path(p), kind), checks=checks)
     dj = None
     if drop_t is not None:
         dj = aps.undo_dir(song.parent) / f"drop-{abs(hash(song.name))}.json"
@@ -1968,8 +1970,7 @@ def write_full_warp(song: Path, drop_t: float | None, half: bool, why: str = "th
     finally:
         fp.song_beats = orig
         aps.LIVE_BAR, aps.LIVE_DRM, aps.LIVE_AUTO, aps.STRAIGHT_FIT, aps.INTRO_MUSIC = 0, None, False, 0.0, None
-        aps.BAR1_HITS = None
-        aps.BAR1_FILES = None
+        aps.BAR1_PLACE = None
         aps.ANCHOR_TON = None
         if dj and dj.exists():
             dj.unlink()
@@ -2133,23 +2134,9 @@ def bar1_move_only(edit: dict, refit=None) -> bool:
 
 
 def move_bar1_markers(mk, drop: float):
-    """Andy 21:16 Dec 18 (Message to Michael): moving the 1 must not redraw warp markers that already sit on the music.
-    Only the Bar 1 marker moves to the new time, and every beat is renumbered when the 1 lands on another beat; the markers
-    keep their times, so the audio between stretches a little. mk: sorted [beat, seconds]. Returns the new markers,
-    or None when it can't be done (no markers, the 1 is outside them, or it would cross a neighbouring marker)."""
-    import numpy as np
-    mk = sorted([float(b), float(t)] for b, t in (mk or []))
-    if len(mk) < 3:
-        return None
-    bs, ts = np.array([m[0] for m in mk]), np.array([m[1] for m in mk])
-    if not (ts[0] < drop < ts[-1]):
-        return None
-    n = round(float(np.interp(drop, ts, bs)))  # which of the song's beats the new 1 is
-    out = [[b - n, t] for b, t in mk if abs(b - n) > 1e-6] + [[0.0, float(drop)]]
-    out.sort()
-    if any(out[i][1] >= out[i + 1][1] for i in range(len(out) - 1)):
-        return None
-    return out
+    """Andy moves the 1 to drop: only the Bar 1 marker moves (bar1.move). Returns the new markers or None."""
+    import bar1
+    return bar1.move(mk, drop)[0]
 
 
 def _save_song(rel: str, edit: dict):
@@ -2218,23 +2205,17 @@ def _save_song(rel: str, edit: dict):
             edit["regrid"] = True
     if bar1_move_only(edit, refit) and asd.exists() and mark.get("drop") is not None:
         try:  # Andy 21:16 Dec 18: moving the 1 moves only the Bar 1 marker; the warp markers already on the music stay
-            mk1 = move_bar1_markers((read_asd(song) or {}).get("markers"), float(mark["drop"]))
+            import bar1
+            mk1, n = bar1.move((read_asd(song) or {}).get("markers"), float(mark["drop"]))
             if mk1:
-                aps = _aps()
-                try:
-                    mk1 = aps.snap_bar1(mk1, lambda kind: stem_hits(song, kind))
-                    z = next(i for i, m in enumerate(mk1) if abs(m[0]) < 1e-6)
-                    mk1[z][1] = aps.zero_snap(float(mk1[z][1]), [song] + [f for f in (stem_path(song, k) for k in ("drm", "ton", "vox")) if f])
+                try:  # Andy's card 22:52 Dec 18: his 1 stays where he put it; only the zero-line nudge (no hit snap)
+                    mk1 = bar1.place(mk1, bar1.files(song), by_hand=True)
                 except Exception as e:  # noqa: BLE001
-                    _log(f"{song.name}: Bar 1 not snapped to a hit ({e})")
+                    _log(f"{song.name}: Bar 1 not nudged to the zero line ({e})")
                 edit = dict(edit, markers=mk1)
                 sc = mark.get("section")
-                if isinstance(sc, list) and len(sc) == 2 and "section" not in edit:  # the Section is counted from Bar 1: renumber with the markers
-                    import numpy as np
-                    old_mk = (read_asd(song) or {}).get("markers") or []
-                    n = round(float(np.interp(float(mark["drop"]), [float(t) for _, t in sorted(old_mk, key=lambda m: m[1])], [float(b) for b, _ in sorted(old_mk, key=lambda m: m[1])])))
-                    if n:
-                        save_mark(song, section=[float(sc[0]) - n, sc[1]])
+                if isinstance(sc, list) and len(sc) == 2 and "section" not in edit and n:  # the Section is counted from Bar 1
+                    save_mark(song, section=[float(sc[0]) - n, sc[1]])
                 _log(f"{song.name}: Bar 1 moved to {float(mark['drop']):.3f}s; its warp markers kept")
         except Exception as e:  # noqa: BLE001
             _log(f"{song.name}: Bar 1 marker move skipped ({e})")
@@ -2256,7 +2237,7 @@ def _save_song(rel: str, edit: dict):
                 grid_for_drop(song, float(mark["drop"]))
             except Exception as e:  # noqa: BLE001
                 _log(f"{song.name}: grid not re-tracked for the new Bar 1 ({e})")
-        write_full_warp(song, mark.get("drop"), bool(edit.get("half")), why="marked by Andy")
+        write_full_warp(song, mark.get("drop"), bool(edit.get("half")), why="marked by Andy", by_hand=True)
     if any(k in edit for k in ("intro_time", "intro_beat", "pickup_time", "pickup_beat", "markers", "regrid", "drop", "half")):
         pin_marks(song, mark)
     if (edit.get("markers") or edit.get("regrid") or "drop" in edit or "half" in edit) and any(k in edit for k in ("parts", "loops", "secA_t", "secB_t")):
