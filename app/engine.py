@@ -706,6 +706,19 @@ def tray_step(rel, step, val):
 
 
 # ---------- beats ----------
+def drum_hits(song: Path):
+    """Hit times (s) heard in the Drums stem, for the warp strip's hit marks and snapping. Only from a stem already
+    listened to (no new decode here); None when there is no drum stem or it hasn't been heard."""
+    f = stem_path(song, "drm")
+    if not f or "Silent stems" in str(f.parent):
+        return None
+    h = _hear()
+    if not h.heard(f):
+        return None
+    from drums import _env_onsets
+    return [round(float(t), 3) for t in _env_onsets(h.env(f))]
+
+
 def beats_for(song: Path):
     """Beat This beats + downbeats and the tempo note, kept in the song's notebook (tracked once)."""
     g = _nb().grid(song)
@@ -1530,6 +1543,12 @@ def song_info(rel: str, compute_beats: bool = True):
             out["beats"] = [round(float(x), 4) for x in b]
             out["downs"] = [round(float(x), 4) for x in d]
             out["tempo_note"] = note
+            try:  # Andy 17:23 Dec 18: where the Drums stem plays, the warp strip's hit marks come from it (not Beat This's beats)
+                dh = drum_hits(song)
+                if dh:
+                    out["drum_hits"] = dh
+            except Exception as e:  # noqa: BLE001
+                out["drum_hits_error"] = f"{type(e).__name__}: {e}"
             if full is None or "markers" not in (full or {}):
                 t, how, flat = suggest_drop(song, b, d)
                 out["suggested"] = {"t": round(t, 4), "how": how}
