@@ -126,8 +126,22 @@ function lvIntoSongbar() { if (!S.lvEls) S.lvEls = [$('#lvvol'), $('#lvmet')];  
 function shellHint(h) { let el = $('#rlhint'); const ww = $('#wavewrap');
   if (!h && ww && S.tab === 'learn' && learnAllDone()) h = DONE_H;  // nothing left to learn here: say so (Andy 18:45)
   if (!h || !ww || S.tab !== 'learn') { if (el) el.remove(); for (const id of ['#rlflash']) { const x = $(id); if (x) x.remove(); } return; }
-  if (!el || el.parentElement !== ww) { if (el) el.remove(); el = document.createElement('div'); el.id = 'rlhint'; el.className = 'bubble'; ww.append(el); }
+  if (!el || !el.classList.contains('bubble')) { if (el) el.remove(); el = document.createElement('div'); el.id = 'rlhint'; el.className = 'bubble'; }
+  hintPlace(el);
   if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = bubbleHtml(h); } bubblePlace(); }
+// Andy 16:19 Dec 18 (thread "Move the pop-up questions into the Tests panel"): while checking, the question box sits in
+// the left panel under the step it asks about (the "now" row of This song), and the "Next: … Continue / Stay" box takes
+// the Checking button's place. Without the steps list (no panel room) they fall back to floating over the waveform.
+function hintPlace(el) { const s = S.tab === 'learn' && $('#rptop .scsong'), ww = $('#wavewrap');
+  if (s) { const cur = s.querySelector('.scrow.cur'); el.classList.add('inpanel');
+    if (cur) { if (el.previousElementSibling !== cur) cur.after(el); } else if (el.parentElement !== s || el.nextElementSibling) s.append(el); return; }
+  el.classList.remove('inpanel'); if (ww && el.parentElement !== ww) ww.append(el); }
+function batchPlace(el) { const t = $('#rptop .tcheck'), ww = $('#wavewrap');
+  if (t) { t.style.display = 'none'; el.classList.add('inpanel'); if (el.previousElementSibling !== t) t.after(el); requestAnimationFrame(() => el.scrollIntoView({ block: 'nearest' })); return; }
+  el.classList.remove('inpanel'); if (ww && el.parentElement !== ww) ww.append(el); }
+// the left panel is rebuilt from HTML: the two boxes are lifted out first and put back after
+function panelBoxesKeep(top) { return ['#rlhint', '#rlbatch'].map((q) => $(q)).filter((x) => x && top.contains(x)).map((x) => (x.remove(), x)); }
+function panelBoxesBack(els) { for (const x of els) { if (x.id === 'rlhint') hintPlace(x); else if (RL.batchAsk) batchPlace(x); else ($('#wavewrap') || document.body).append(x); } }
 function setTab(k, init) {
   const prev = S.tab; S.tab = k; localStorage.setItem('stemapp.tab', k); document.body.dataset.tab = k;
   if (k !== 'learn') { S.panel = k; localStorage.setItem('stemapp.panel', k); }
@@ -249,7 +263,7 @@ function rpRender(force) {
   const top = $('#rptop'), body = learn ? songScoreHtml() + (S.panel === 'tests' ? testsHtml() : '') : S.panel === 'tests' ? testsHtml() : S.panel === 'home' ? homeHtml() : exportHtml();
   RES.render();
   if (!force && top.dataset.h === body) return; if (top.contains(document.activeElement) && document.activeElement.matches('input')) return;  // not while he types a setting
-  top.dataset.h = body; top.innerHTML = body;
+  const kept = panelBoxesKeep(top); top.dataset.h = body; top.innerHTML = body; panelBoxesBack(kept);
 }
 // #proc (the scoreboard: process.js) is moved between its hidden holder and the scores panel's slot
 function procHold() { const pr = $('#proc'); if (pr) parkEl(pr); return pr; }
@@ -406,7 +420,8 @@ function bubblePlace() {
   // Andy 05:31 Dec 18: the box docks at the bottom left of the library panel, just above the waveform's toolbar, so it
   // never covers the waveform (was top left over the waveform, Andy 06:44 Dec 17)
   const tr = $('#tray'), sb = $('#songbar'), tl = tr && tr.offsetParent ? tr.getBoundingClientRect() : null, st = sb ? sb.getBoundingClientRect() : null;
-  if (tl && st) { el.classList.add('dock'); el.style.left = (tl.left + 12) + 'px'; el.style.top = 'auto'; el.style.bottom = (innerHeight - st.top + 12) + 'px'; }
+  if (el.classList.contains('inpanel')) { el.classList.remove('dock'); el.style.left = el.style.top = el.style.bottom = ''; }
+  else if (tl && st) { el.classList.add('dock'); el.style.left = (tl.left + 12) + 'px'; el.style.top = 'auto'; el.style.bottom = (innerHeight - st.top + 12) + 'px'; }
   else { el.classList.remove('dock'); el.style.left = (off + 12) + 'px'; el.style.top = (top + 16) + 'px'; el.style.bottom = ''; }
   const lit = el.dataset.h === DONE_H ? null : bubbleLit();  // Andy 23:47: no dark overlay; only the flash below
   // Andy 23:44: on each new question the thing it asks about flashes 3 times: the line (The One, Intro, a part's start,

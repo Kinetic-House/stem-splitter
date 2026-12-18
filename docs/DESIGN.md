@@ -444,3 +444,10 @@ Andy picked one fixed stacking order for the whole app (pop-ups always on top of
 ## 24. Names for messages (2026-12-18)
 
 Andy: the dark note over the waveform about the open song (toast() in core.js) is called a **waveform pop-up**. App-wide messages sit in the **status line** (the footer). Notes Andy writes on a song no longer exist.
+
+## 25. Check's questions live in the left panel (2026-12-18)
+
+- **The question box sits under the step it asks** (Andy 16:24, card, thread "Move the pop-up questions into the Tests panel"): while checking, the box (question, choice buttons, Next, Skip song) opens inside the left panel right under the "now" row of This song (Beats, Bar 1, Parts…). The rows below move down. It no longer floats over the song list or the waveform; it falls back to floating only when the panel has no steps list.
+- **The "Next: … Continue / Stay" box takes the Checking button's place** in the test box, and the panel scrolls to show it. While checking, the left panel scrolls rather than cutting anything off.
+- Both are part of the panel, not boxes (Andy 16:35 "make them look like part of the panel"): no edge, no own background, no shadow. The question reads as the open part of its step row (indented to the step name, one row line under it); the Continue line sits in the test box with a full-width orange Continue like the Checking button, Stay grey beside it.
+- **Balance while checking** (Andy 16:36 "check for balance and hierarchy"): the question's Next is the one orange thing, so the Checking button goes quiet grey (bulb stays orange) and the question dims while the Continue line asks. The test's "what it's for" text hides while checking (shown outside Check). Nothing in the scrolling panel squashes.
