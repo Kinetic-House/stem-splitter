@@ -256,7 +256,7 @@ function wpGet(a, pts, mode = wpMode(a)) {  // mode: given for a song loaded ahe
   const base = old && old.ready && old.ab && old.st && old.tl && old.sig.split('|')[0] === mode && old.ab.length === Math.max(1, Math.ceil(tl.len * a.sr)) ? old : (old && old.base) || null;
   c.base = base;  // kept until this copy is made, so a quick second move still builds on a finished copy
   const chans = a.data.map((d) => d.slice());  // a copy the worker can own (handed over, not copied again)
-  const near = [Math.max(0, tl.uOfBeat(-8)), Math.min(tl.len, tl.uOfBeat(48))];  // 2 bars before Bar 1 to 12 after
+  const near = [Math.max(0, tl.uOfBeat(WP_NEAR[0])), Math.min(tl.len, tl.uOfBeat(WP_NEAR[1]))];
   let gotNear; c.pn = new Promise((res) => { gotNear = res; });
   c.p = new Promise((res) => { const id = ++WP.seq;
     WP.jobs.set(id, (r) => { if (!r || !r.near) return res(r);
@@ -273,11 +273,27 @@ function wpGet(a, pts, mode = wpMode(a)) {  // mode: given for a song loaded ahe
       c.ready = true; c.base = null; c.near = null; gotNear(c); return c; });
   WP.cache.set(a, c); return c;
 }
+// ---------- GETTING A SONG READY TO PLAY (Dec 18 architecture idea 4) ----------
+// One place for the warm-up: which files a song plays from, warping them ahead (the open song after a move, the next
+// Check song while he works), and when a copy is far enough along to start playing. wpGet above makes one copy.
+const WP_NEAR = [-8, 48];  // beats around Bar 1 that are warped first, so Play can start before the whole copy is made (2 bars before to 12 after)
+const WP_PLAY_AHEAD = 8;   // seconds a not-yet-whole copy must hold past the play point (when not looping)
+// the open song's audio, [[tag, audio], ...]: the full song first, then its stems (Play waits for the ones that sound together)
+function wpSongAudio() { return [['ful', S.full], ...Object.entries(S.stemAudio || {})].filter(([, a]) => a); }
+// warp each [tag, audio] to the map pts; inTurn: one after another (a song loaded ahead must not hold up the open one)
+async function wpWarm(list, pts, inTurn) { const out = [];
+  for (const [tag, a] of list) { const c = wpGet(a, pts, wpModeOf(tag)); out.push(c); if (inTurn) await c.p; }
+  return Promise.all(out.map((c) => c.p)); }
+// a copy can play from t0 (seconds in the file), looping L when given, once it is whole, or once the part around Bar 1
+// is there and the play point (and the loop) sit inside it
+function wpPlayable(x, t0, L) { if (!x || x.ready) return true; if (!x.near) return false;
+  const u = x.tl.u(t0), end = L ? x.tl.u(L[1]) : u + WP_PLAY_AHEAD;
+  return u >= x.near.u0 - 0.01 && end <= x.near.u1 && (!L || x.tl.u(L[0]) >= x.near.u0 - 0.01); }
 // make the warped copies soon after the warp map settles (a regrid remakes them all), so Play starts at once: Play
 // waits for the full song and the stems that sound with it, not only the selected one
 function wpPrewarm() {
-  const pts = wpPts(); if (!pts) return; const all = [S.full, ...Object.values(S.stemAudio || {})].filter(Boolean), sig = wpSig(pts);
-  if (all.every((a) => { const c = WP.cache.get(a); return c && c.sig === wpMode(a) + '|' + sig; })) return;
-  clearTimeout(WP.preT); const go = () => { if (ptrDown) { WP.preT = setTimeout(go, 250); return; } const p2 = wpPts(); if (p2 && !S.playing) for (const a of all) wpGet(a, p2); };  // never while a marker is being dragged
+  const pts = wpPts(); if (!pts) return; const all = wpSongAudio(), sig = wpSig(pts);
+  if (all.every(([tag, a]) => { const c = WP.cache.get(a); return c && c.sig === wpModeOf(tag) + '|' + sig; })) return;
+  clearTimeout(WP.preT); const go = () => { if (ptrDown) { WP.preT = setTimeout(go, 250); return; } const p2 = wpPts(); if (p2 && !S.playing) wpWarm(wpSongAudio(), p2); };  // never while a marker is being dragged
   WP.preT = setTimeout(go, 120);
 }
