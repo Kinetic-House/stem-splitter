@@ -422,3 +422,21 @@ Andy picked one fixed stacking order for the whole app (pop-ups always on top of
 
 - **Floating look:** every floating box has a 1px dark edge (`--line-float`) and one soft shadow (`--shadow-pop`). The Check batch box keeps its orange edge.
 - **Grey-out:** windows grey the app with one dim, `--dim` (black at 55%).
+
+## 20. Tests panel and the Check button (2026-12-18)
+- Check is a full-width orange button inside the test box, under its progress bar: "Check next song · <title>  N left". It
+  lights ("Checking · Esc to stop") while checking. The corner lightbulb is gone on Tests; elsewhere it shows only while
+  checking, as the stop button.
+- Test box at the top of the panel, All songs pinned to the bottom.
+- On Tests the library gets a Scan column (after Song): 4 thin lines, Bar 1 · Intro · Parts · Drums, green = Scan right,
+  orange = Scan missed, grey = not scored; empty for songs not set yet. Sorts most-right first.
+- While checking, the song's steps are one plain line each ("3 of 10 right", "done", "now", "to check", "no stem", same
+  words as the Results view); the one-box-per-marker detail lives only in Results. The run's 4 score boxes hide while checking.
+
+### 20b. Tests redesign (Andy 02:29-03:05 Dec 18, "concise and large")
+- Panel: test name (small caps, ▾; click opens the Scan page) · big "2 of 36" (56px) + "songs done" · progress bar ·
+  "Scan right so far" with 4 bar rows (Bar 1 · Intro · Parts · Drums, 15px) · Check (40px) under them. No All songs row,
+  no earlier runs, no Scores button on the panel. While checking: steps on top, then name · "2 of 36 songs done" · bar · Check.
+- Scan page (bottom right, where Scores opened; Esc / Close): left, one row per score (Bar 1, Intro, Parts, Drums, Next
+  part, Tempo, Fills) with this test next to all songs and the trend line, then Lanes; right, Tests (click one to show it,
+  "+ Make the next test" once the open one is finished), What Scan learned (no Learn now), songs learned from, Fix songs.

@@ -80,6 +80,13 @@ def _done(x: dict | None, rec: dict) -> bool:
     return status.status_of(x, rec)["finished"]
 
 
+def _marks(rel: str, rec: dict) -> dict:
+    """What Scan got right on one set song, for the library's Scan column (Andy 01:52 Dec 18):
+    {"one"|"intro"|"parts"|"drums": "ok" | "fix" | None (not scored on this song)}."""
+    sc = train.score({rel: {**rec, "confirmed_at": 1}})
+    return {k: (None if not o else "ok" if r == o else "fix") for k, (r, o) in ((k, sc[k]) for k in ("one", "intro", "parts", "drums"))}
+
+
 def view() -> dict:
     """Every run, newest first: songs, done, the live score; "current" is the newest run not finished yet."""
     tray = E.tray()
@@ -95,7 +102,8 @@ def view() -> dict:
         done = [r for r in rels if _done(by.get(r), T.get(r) or {})]
         sc = train.score({r: {**(T.get(r) or {}), "confirmed_at": 1} for r in done})  # set any way (padlock, Confirm) counts
         out.append({"id": run["id"], "name": run["name"], "made": run.get("made"), "rels": rels,
-                    "done": done, "score": {k: sc[k] for k in ("one", "intro", "parts", "drums")}})
+                    "done": done, "score": {k: sc[k] for k in ("one", "intro", "parts", "drums")},
+                    "marks": {r: _marks(r, T.get(r) or {}) for r in done}})
     cur = next((r["id"] for r in out if len(r["done"]) < len(r["rels"])), None)
     return {"runs": out, "current": cur, "size": RUN_SIZE}
 
