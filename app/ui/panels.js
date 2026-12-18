@@ -153,7 +153,7 @@ function renderSettings() {
       <label>Songs at once${sel('parallel', ['1', '2', '3', '4'], String(s.parallel || 2))}</label><p>Songs scanned side by side. Each needs ~1.5 GB; the app waits if memory runs low. 2 is safe on 16 GB with Live open.</p>
       <label>Split as songs land${sel('streamSplit', ['On', 'Off'], s.streamSplit === true || s.streamSplit === 'On' ? 'On' : 'Off')}</label><p>On: each song is split as soon as it passes Check, and scanned when its stems are back. Off: songs go up in groups of 20.</p>
       <label>Keep finished songs${sel('keepDone', ['On', 'Off'], s.keepDone || 'On')}</label><p>On: Start skips songs with stems and a warp. Off: Start redoes them, deleting their warp and Bar 1 (no backup).</p>
-      <h4>Learn</h4>
+      <h4>Check</h4>
       <label>→ skips to likely changes${sel('railsSkip', ['On', 'Off'], s.railsSkip || 'On')}</label><p>While you tap parts, → jumps to 2 bars before the next likely change.</p>
       <label>Show likely-change marks${sel('railsTicks', ['Off', 'On'], s.railsTicks || 'Off')}</label><p>Orange ticks at likely changes while you tap parts. Off so they don't sway you.</p></div>
   </div>`;

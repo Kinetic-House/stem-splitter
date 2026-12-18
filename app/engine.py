@@ -2481,7 +2481,7 @@ def _chords_fn(song: Path):
     if not ton:
         return None
     try:
-        import essentia.standard as es
+        import essentia.standard as es  # noqa: F401  (no Essentia = no chords)
     except Exception:  # noqa: BLE001
         return None
     import numpy as np
@@ -2621,7 +2621,6 @@ def cut_part_loops(song: Path) -> list:
     from the 1.1.1). Each is cut from ITS row's stem, e.g. "<name> (drm Chorus 1).flac", with the full song's warp
     map cut to the piece and that stem's clip settings, looping its bars. Files of loops that were removed go."""
     import soundfile as sf
-    import numpy as np
     g = read_asd(song)
     m = mark_of(song)
     if not g or len(g.get("markers") or []) < 2 or not m.get("confirmed"):
@@ -4856,9 +4855,3 @@ def _beat_map(s: Path):
     from warpmap import WarpMap
     wm = WarpMap.of(s)
     return (wm.beat, wm.time) if wm else None
-
-
-def set_chord_block(rel: str, b0: float, chord: str | None, b1: float | None = None, draft: bool = False) -> dict:
-    """Andy picks a chord block's chord (right-click, best guesses first). None/"" = back to the app's."""
-    import lanes
-    return lanes.set_chord(rel, b0, chord, b1, draft)

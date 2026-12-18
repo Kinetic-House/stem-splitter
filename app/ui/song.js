@@ -49,7 +49,7 @@ async function decode1(rel) {
 // Andy 00:33 Dec 15 (card): switching to a folder the open song isn't in closes the song (empty waveform)
 function closeSong() { if (!S.song) return; stop(); if (S.pv) pvStop(); clearTimeout(S.tfT);
   S.song = null; S.info = null; S.full = null; S.warp = null; S.edit = {}; S.dirty = false; S.undo = []; S.redo = []; S.selRange = null; S.sel = null; S.cursor = null; S.version = null; S.pred = null; S.tg = null;
-  pvlvPark(); $('#trhold').append(TR_A, TR_B); $('#track').classList.remove('loading'); $('#track').innerHTML = '<div class="empty">Click a song to see its waveform.</div>';
+  $('#trhold').append(TR_B); $('#track').classList.remove('loading'); $('#track').innerHTML = '<div class="empty">Click a song to see its waveform.</div>';
   renderFiles(); if (typeof PUSH !== 'undefined') PUSH.leds(); }
 function songInFolder(song, folder) { return !folder || song === folder || song.startsWith(folder + '/'); }
 // Andy 18:04: leaving a song with changes asks first: Select (Push) / Enter = Confirm it, Shift = leave without saving, Esc = stay
@@ -143,7 +143,7 @@ async function openSong(rel, keepView, force) {
     api('/api/song?rel=' + encodeURIComponent(rel)).then((i2) => { if (S.song !== rel || S.info !== info) return;
       for (const k of ['beats', 'downs', 'suggested', 'tempo_note', 'beats_error']) if (i2[k] !== undefined) info[k] = i2[k];
       if (pvInfo[rel] && i2.beats) pvFromBeats(pvInfo[rel], i2); draw(); }).catch(() => {});
-  } catch (x) { pvlvPark(); $('#trhold').append(TR_A, TR_B); $('#track').classList.remove('loading'); $('#track').innerHTML = `<div class="empty">Couldn't open this song: ${esc(x.message)}</div>`; }
+  } catch (x) { $('#trhold').append(TR_B); $('#track').classList.remove('loading'); $('#track').innerHTML = `<div class="empty">Couldn't open this song: ${esc(x.message)}</div>`; }
   $('#title').textContent = (S.info && S.info.name) || 'Stem app';
 }
 // beat <-> seconds: the full song's warp map when there is one, otherwise Beat This counted from the Drop
@@ -189,7 +189,6 @@ function buildTrack() {
     <div class="kopts">${(kc.options || []).map((o) => `<button class="kopt ${i.key === o.key ? 'on' : ''}" data-key="${esc(o.key)}" title="${esc(o.label)}"><b>${esc(o.key)}</b><small>${esc(short(o.label))}</small></button>`).join('')}</div>
     <div class="kf" title="${esc(kc.why)} · Keysh ${(+kc.conf).toFixed(2)} sure · ${Math.round(kc.share * 100)}% of the song · feels ${kc.major_p >= 0.5 ? 'major' : 'minor'} ${(+kc.major_p).toFixed(2)}">Space to listen · happy = major, sad = minor</div></div>` : '';
   const keybar = '';  // the song's question lives in the footer row (Andy 22:24: no empty strip, no jump)
-  pvlvPark();
   $('#track').innerHTML = `${keybar}<div id="songbar">
     <span class="sbside left"><span style="position:relative;display:inline-flex"><button class="settag off" id="lockbtn"></button><div id="chglist"></div></span><button class="tb" id="histbtn" title="History: every change to this song (open an earlier version)" aria-label="History">${ic('history')}</button><span class="nm" title="${esc(i.name)} · right-click: History">${esc(songTitle(i.name).replace(/^.*? - /, ''))}</span><button class="tb" id="nextbtn" title="Set &amp; next: set this song (only this song) and open the next one (Enter)">Set ›</button><span id="trslot" class="grp"></span>
     <span class="grp">
@@ -207,10 +206,9 @@ function buildTrack() {
     ${i.beats_error ? `<span style="color:#ff9b9b">Beats: ${esc(i.beats_error)}</span>` : ''}</span>
     </div>
     <div id="tbody"><div id="stemcol"></div><div id="wavewrap"><div id="secrow" aria-hidden="true"></div><div id="ruler" title="Click to set the play point"></div><div id="partsband" title="Lane: shows what the picked stem does. Full: song parts (click a part to pick it; right-click to rename, move or remove its start, or start a new part). Tonal: every chord (right-click to change it). Drums: the groove. Vocals: who sings."></div><div id="loopband" data-name="Loops" title="Loops. Each block is a loop on a part; the icons say which stems it is cut from (hover to add one). Right-click an empty spot to add a loop."></div><div id="fillband" data-name="Fills" title="Drum fills. Each block leads into the part it names. Right-click an empty spot to add a fill."></div><div id="clipm" title="Each clip's Start ▷ and End ◁, one row per stem. Click a flag to show and play that stem; drag to move (whole beats)."></div><canvas id="cv" tabindex="0" aria-label="Waveform. Double-click in the marker lane at the top adds a warp marker; drag an orange tab to warp; Delete removes it."></canvas></div></div>`;
-  $('#trslot').append(TR_A, TR_B); // the transport sits in the waveform header (Andy, 2026-12-11)
+  $('#trslot').append(TR_B); // the transport sits in the waveform header (Andy, 2026-12-11)
   { const mid = document.createElement('span'); mid.id = 'sbmid'; const kg = $('#keybtn') ? $('#keybtn').closest('.grp') : $('#tfbtn').closest('.grp');  // Andy 05:58 Dec 15: Confirm and the tools sit in the middle of the bar
     mid.append($('#nextbtn'), $('#trslot'), kg, $('#seltxt')); $('#songbar .sbside.right').before(mid); }
-  pvlvHome();  // Andy 16:10 Dec 15: preview + click levels sit at the song bar's right end (no bottom row)
   $('#songbar').addEventListener('click', onSongbar);
   if ($('#followbtn')) $('#followbtn').addEventListener('click', async (e) => { const on = !followOn(), b = e.currentTarget; S.settings.follow = on ? 'On' : 'Off'; S.followPaused = false; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
     try { S.settings = await api('/api/settings', { follow: S.settings.follow }); } catch (x) {} });
@@ -851,15 +849,6 @@ function renumberFrom(d, k) { S.wfSkip = true;  /* its own shift of parts/loops 
   for (const id of ['secA', 'secB']) if (Array.isArray(mm[id]) && mm[id].length === 2) S.edit[id] = [r3(mm[id][0]), r3(mm[id][1])];
   S.p0 -= d; if (S.cursor != null) S.cursor = Math.abs(S.cursor) < 0.01 ? 0 : r3(S.cursor);  /* Andy 01:49: a play-from line on the Groove moves with it */ if (S.lastPlayed != null) S.lastPlayed = r3(S.lastPlayed); if (S.selRange) S.selRange = [r3(S.selRange[0]), r3(S.selRange[1])];
 }
-// Warp From Here (Straight) / Warp N BPM From Here: one tempo from this marker to the end
-// Warp From Here: re-warp right of this marker from the detected beats, one marker per bar (as Live's auto-warp)
-function warpFromHere(k) {
-  const w = S.warp, b0 = w[k][0], t0 = w[k][1], bs = (S.info.beats || []).filter((t) => t > t0 + 0.05);
-  if (bs.length < 4) return toast('Not enough detected beats after this marker.');
-  const add = []; let n = 0; for (const t of bs) { n++; const b = b0 + n; if (onOne(b)) add.push([b, t]); }
-  const lastT = bs[bs.length - 1]; if (!add.length || add[add.length - 1][1] < lastT - 0.01) add.push([b0 + n, lastT]);
-  S.warp = w.slice(0, k + 1).concat(add); S.edit.markers = true; S.dirty = true; draw(); updateHdr(); toast(`Warped from here: ${add.length} markers`);
-}
 // Live's arrow keys: a warp marker or Start/End moves by the grid; the loop brace nudges by the grid,
 // up/down shifts it by its own length, Cmd+left/right resizes it, Cmd+up/down doubles/halves it
 function arrowKey(e) {
@@ -876,10 +865,6 @@ function arrowKey(e) {
     const both = e.altKey, d = dir * g; if (both) { const so = Object.assign({}, M().starts || {}), eo = Object.assign({}, M().ends || {}); so[S.clip] = clipStart(S.clip) + d; eo[S.clip] = clipEnd(S.clip) + d; S.edit.starts = so; S.edit.ends = eo; }
     else { o[S.clip] = (S.sel === 'start' ? clipStart(S.clip) : clipEnd(S.clip)) + d; S.edit[key] = o; }
     S.dirty = true; renderStemCol(); draw(); updateHdr(); return true; }
-  if (S.sel === 'loop' && false) { const lr = [...(loopRange() || [0, 32])], len = lr[1] - lr[0];
-    if (e.metaKey || e.ctrlKey) { if (horiz) lr[1] = Math.max(lr[0] + g, lr[1] + dir * g); else lr[1] = lr[0] + Math.max(g, dir > 0 ? len * 2 : len / 2); }
-    else if (horiz) { lr[0] += dir * g; lr[1] += dir * g; } else { lr[0] += dir * len; lr[1] += dir * len; }
-    S.edit.loop = lr; S.dirty = true; draw(); updateHdr(); return true; }
   return false;
 }
 function loopSelection() { // Cmd+L: loop the selection; again (same section, loop on) turns the loop off

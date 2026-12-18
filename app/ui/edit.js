@@ -152,20 +152,8 @@ async function tfKeep() { const o = S.tf; if (!o) return; const b = tfBase(); tf
   if (o.feel !== b.feel) S.triplet = o.feel === 'slow128';  // Andy 05:46 Dec 16: kept Triplet stays on the triplet grid (tfClear put the old grid back)
   if (o.feel !== b.feel || !!o.live !== b.live) { const x = trayOf(S.song), body = { rel: S.song, live: !!o.live }; if (o.feel !== b.feel) body.feel = o.feel;  // live is sent with a feel too, so it stays as shown
     try { await api('/api/song/feel', body); if (x) { x.feel = o.feel; x.live = !!o.live; } S.dirty = true; } catch (y) { toast(y.message); } } }
-function tfMenu(b) { const m = $('#ctx'), cur = tfCur(), base = tfBase(), l = tfList(), mus = [0.5, 1, 2].map((x) => x * base.mult);
-  /* Andy 02:06 Dec 15: "more readable and concise": one small grid, a row per feel, a column per tempo (half / as now / double).
-     Blue = what's on now (tried or kept), outline = the song's saved count, the likely ones bright, the rest dim. */
-  const bpm = (mu) => Math.round(tfRaw() / (S.edit.half ? 0.5 : S.edit.double ? 2 : 1) * mu);
-  const cell = (mu, f) => { const o = { mult: mu, feel: f, live: cur.live }, on = tfSame(o, cur), now = tfSame(o, base), lik = l.some((y) => tfSame(y, o));
-    return `<button data-tf="${mu}|${f}" class="tfc${on ? ' on' : ''}${now ? ' now' : ''}${lik ? '' : ' dim'}" title="${esc(tfLabel(o))}${now ? ' (saved now)' : ''}">${bpm(mu)}</button>`; };
-  m.innerHTML = '<div class="ctxh">Tempo + feel <span style="text-transform:none;letter-spacing:0;font-weight:400">· click to try, Set keeps it</span></div><div class="tfg">'
-    + TF_FEELS.map((f) => `<span class="tff">${esc(FEELS[f] || f)}</span>` + mus.map((mu) => cell(mu, f)).join('')).join('') + '</div>'
-    + `<button data-tflive class="${cur.live ? 'on' : ''}" title="The grid follows the drummer, a flag on every bar's 1, on top of the feel">${cur.live ? ic('check', 12) + ' ' : ''}Live tempo</button>`;
-  const r = b.getBoundingClientRect(); m.style.left = r.left + 'px'; m.style.top = r.bottom + 4 + 'px'; m.style.display = 'block';
-  m.onclick = (e) => { if (e.target.closest('[data-tflive]')) { m.style.display = 'none'; m.onclick = null; return tfPick({ ...cur, live: !cur.live }); }
-    const t = e.target.closest('[data-tf]'); if (!t) return; m.style.display = 'none'; m.onclick = null; const [mu, f] = t.dataset.tf.split('|'); tfPick({ mult: +mu, feel: f, live: cur.live }); }; }
 function tfBpm(o) { return tfRaw() / (S.edit.half ? 0.5 : S.edit.double ? 2 : 1) * o.mult; }
-/* Andy 05:11 Dec 17: tempo and feel are two boxes, each opening a short plain list like Live's key menu (the grid menu above is kept for the Push/More path) */
+/* Andy 05:11 Dec 17: tempo and feel are two boxes, each opening a short plain list like Live's key menu */
 function tfList2(b, items) { let m = $('#lvlist'); if (m && m.dataset.for === b.id) return m.remove();  // a second click on the box closes it, as in Live
   if (m) m.remove(); m = document.createElement('div'); m.id = 'lvlist'; m.dataset.for = b.id; m.setAttribute('role', 'listbox');
   m.innerHTML = items.map((x, i) => (x.sep ? '<div class="lvsep" role="separator"></div>' : '') + `<button data-i="${i}" role="option" aria-selected="${!!x.on}" class="${x.on ? 'on' : ''}">${esc(x.t)}</button>`).join('');
@@ -281,7 +269,7 @@ addEventListener('beforeunload', (e) => { if (S.dirty) { e.preventDefault(); e.r
   try { S.tune = await api('/api/tuning'); } catch (x) {}
   await refreshTray();
   try { await loadTree(); } catch (x) { $('#crumbs').innerHTML = `<span class="empty">${esc(x.message)}</span>`; }
-  pvlvPark(); $('#trhold').append(TR_A, TR_B); $('#track').innerHTML = '<div class="empty">Click a song to see its waveform.</div>';
+  $('#trhold').append(TR_B); $('#track').innerHTML = '<div class="empty">Click a song to see its waveform.</div>';
 })();
 addEventListener('resize', () => placeLoopsBtn());
 

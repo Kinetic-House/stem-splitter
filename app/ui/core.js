@@ -225,7 +225,6 @@ function onPartsDown(e) { if (e.button !== 0 || !S.warp || S.locked) return; con
 function nudgePart(i, d) { const p = partsNow()[i]; if (!p || !S.warp) return false; BAR_FUL.pick(p.b); return barNudge(BAR_FUL, d); }
 function onPartsDbl(e) { if (!S.warp || e.target.closest('.si[data-st]')) return; e.preventDefault(); if (S.locked) return toast(VER_MSG, 3000, VER_TIP);
   const host = $('#partsband'), raw = xToBeat(e.clientX, host); barAdd(BAR_FUL, barBeat(raw), e.clientX, host.getBoundingClientRect().bottom); }
-function nameRow(b, x, y) { barNameRow(BAR_FUL, b, x, y); }
 // Andy 2026-12-14 00:27-00:29 local (cards): number keys 1-8 = the part types in name-row order (4 = Chorus).
 // With a selection: the selection becomes that part (its start AND end; the part after it starts at the selection's end
 // with the name it had there). Otherwise it works at the play line: renames a part starting there, else starts one there.
