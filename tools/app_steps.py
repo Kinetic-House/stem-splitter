@@ -27,17 +27,6 @@ STATE = Path(os.environ["STEMAPP_UNDO"]) if os.environ.get("STEMAPP_UNDO") else 
 SILENT_DIR = None  # set by the app: where a song folder's silent stems go (Stem App/Silent stems/...)
 
 
-def _song_marks(full, folder, base):
-    """The full song's marks from its notebook (ADR 0086), or None. The app sets where the notebooks are."""
-    try:
-        import notebook
-        f = full if full is not None else next((folder / (base + x) for x in (".flac", ".wav", ".aif", ".aiff")
-                                                if (folder / (base + x)).exists()), None)
-        return (notebook.read(f) or None) if f is not None else None
-    except Exception:  # noqa: BLE001  no notebooks set up (stand-alone use): no marks
-        return None
-
-
 def undo_dir(folder):
     import hashlib
     folder = Path(folder).resolve()
@@ -728,8 +717,7 @@ INTRO_MUSIC = None  # app hook (Andy 06:30 Dec 18): fn(song, Bar 1 s) -> True/Fa
 LIVE_DRM = None  # app hook: the drum stem's path, so Live tempo markers land on the drum attack
 STRAIGHT_FIT = 0.0  # app hook (learned, Andy 23:55 Dec 15): share of drum hits on a straight 16th grid above which the grid is straight from The One; 0 = off
 CLIP_FOR = None  # app hook: fn(stem type, song stem) -> clip settings for the .asd (loop brace, launch)
-PICKUP_BEATS = 3.0  # a first sound this many beats or more into a bar is a pickup: the clip starts on the next 1 (tunable)
-START_DB = {"drm": -20.0, "fill": -20.0, "perc": -20.0, "vox": -40.0, "ton": -40.0}  # Preset 1 [stems].start_db
+START_DB = {"drm": -20.0, "fill": -20.0, "perc": -20.0, "vox": -40.0, "ton": -40.0}  # first-sound level per stem type (silent-stem check, name offset)
 
 
 def _peak50(path):
@@ -755,29 +743,17 @@ def stem_first_sound(stem, full, thr_db, min_s=None, bleed_db=20.0):
     return None
 
 
-def _part_beat(mark: dict, want: str):
-    """The start (beats from 1.1.1) of the part labelled `want` ("Chorus 1") in the song's parts, else None."""
-    n = {}
-    for p in sorted((mark or {}).get("parts") or [], key=lambda p: p["b"]):
-        n[p["name"]] = n.get(p["name"], 0) + 1
-        lab = p["name"] if p["name"] in ("Intro", "Outro") else f"{p['name']} {n[p['name']]}"
-        if lab == want:
-            return float(p["b"])
-    return None
-
-
-def warp_stems(folder, only=None, drm_from="drop", vt_from="first", pickup="next", bases=None, files=None, from_parts=None,
-               clip_for=None, pickup_beats=None, start_db=None):
+def warp_stems(folder, only=None, bases=None, files=None, clip_for=None, start_db=None):
     """Steps 6/7 (Andy 22:42): every stem in FOLDER/Stems is the WHOLE song split, so it takes the full song's
-    saved .asd markers unchanged. Its clip start (preview + drag) is the half beat nearest its first sound over the
-    stem type's level (drums -20 dB, vox/ton -40 dB), never after the first sound by more than 60 ms. Drums are
-    Beats mode with dense transients, vox/ton Complex Pro. Audio is not touched."""
+    saved .asd markers unchanged. Every stem clip starts on Bar 1 (1.1.1): there are no clip starts any more (Andy
+    06:26 Dec 18, the rack pads' clips start at their sections). The stem's first sound (over the stem type's level:
+    drums -20 dB, vox/ton -40 dB) is still found, only to set a stem with nothing but bleed aside and for the
+    name's beat offset. Drums are Beats mode with dense transients, vox/ton Complex Pro. Audio is not touched."""
     sys.path.insert(0, str(Path(__file__).parent))
     import format_proof as fp
     folder = Path(folder)
     # per-call settings (the batch writes several songs' clips at once on threads; module globals are the fallback)
     clip_for = clip_for if clip_for is not None else CLIP_FOR
-    pickup_beats = float(pickup_beats if pickup_beats is not None else PICKUP_BEATS)
     sdb = dict(start_db) if start_db is not None else START_DB
     ledger_f, ledger = _asd_ledger(folder)
     log = []
@@ -806,15 +782,11 @@ def warp_stems(folder, only=None, drm_from="drop", vt_from="first", pickup="next
         if sasd.exists() and fp.live_saved(sasd) and ledger.get("Stems/" + stem.name) != _sha(sasd):
             print(f"keep hand-saved warp: {stem.name}")
             continue
-        mark = _song_marks(full, folder, base)
         g = fp.tool("read", fasd)
         mk = g["markers"]
         bs, ts = np.array([m[0] for m in mk], float), np.array([m[1] for m in mk], float)
-        thr = float(((mark or {}).get("start_db") or {}).get(typ, sdb[typ]))
+        thr = float(sdb[typ])
         t0 = stem_first_sound(stem, full, thr)
-        # Clip start (Andy 23:22): always on a bar's 1. Drums: the 1 of the main groove (the song's 1.1.1), or the
-        # first bar after it if the drums only come in later. Vox/ton: the 1 of the bar holding the first sound; a
-        # pickup (first sound in the last beat of a bar) starts on the next 1. Audio before stays in the file.
         drums = typ in ("drm", "fill", "perc")
         if t0 is None:
             # nothing but bleed (Green Onions vox, Andy 00:24): set aside for a listen, never deleted
@@ -826,43 +798,8 @@ def warp_stems(folder, only=None, drm_from="drop", vt_from="first", pickup="next
             print(f"{stem.name}: no sound over {thr:g} dB -> {dest}")
             log.append({"stem": stem.name, "silent": True})
             continue
-        else:
-            b0 = float(np.interp(t0, ts, bs)) + 0.06 / max(1e-3, float(np.median(np.diff(ts) / np.diff(bs))))
-            bar = float(np.floor(b0 / 4) * 4)
-            start = bar + 4 if (b0 - bar >= pickup_beats and (mark or {}).get("pickup", pickup) == "next") else bar
-            m = mark or {}
-            it = None  # Andy 07:36 Dec 16: the Intro is just a part; clips start/end from sections, never from an Intro mark
-            if m.get("intro") == "pickup":  # ADR 0083: an old-shape mark kept the Pickup in the Intro's slot
-                it = None
-            # ADR 0083 rule 5: the Intro sits on its real first hit (any whole beat), not rounded to a bar
-            ib = float(round(float(np.interp(it, ts, bs)))) if it is not None and m.get("intro") not in (None, "none") else None
-            # Where clips start (ADR 0070): the batch answers, or the song's own setting from the app.
-            # drums: "drop" (default, the main groove's 1), "intro" (the Intro's bar) or "first" (first hit's bar).
-            # vox/ton: "first" (default, bar of the first sound), "drop" or "intro".
-            how = m.get("drums_from", drm_from) if drums else m.get("vt_from", vt_from)
-            if how == "drop":
-                start = 0.0
-            elif how == "intro":
-                start = ib if ib is not None else (0.0 if drums else max(start, 0.0))
-            elif not drums and mark:  # "first": the bar of the first sound; with an Intro marked, sound before it is bleed
-                kind = "none" if it is None else (mark.get("intro") or "none")
-                if kind == "none" or it is None:
-                    pass  # no Intro: the first sound decides (an unconfirmed batch mark must not pull it to 1.1.1)
-                elif start < 0:  # nothing of the stem starts before the Intro (earlier sound is bleed)
-                    ib2 = float(np.interp(it, ts, bs))
-                    start = max(start, round(ib2) if kind == "downbeat" else float(np.ceil((ib2 - 0.01) / 4) * 4))
-            start = max(start, float(np.ceil(bs[0] / 4) * 4) if bs[0] % 4 else float(bs[0]))
-            # Andy 18:39: a stem can start at a named part ("vocals start at Chorus 1"), the song's own pick first,
-            # then the folder's; a song without that part keeps the rule above
-            pf = (m.get("from") or {}).get(typ) or (from_parts or {}).get(typ)
-            if pf and str(pf).startswith("part:"):
-                pb = _part_beat(m, str(pf)[5:])
-                if pb is not None:
-                    start = pb
-        mm = mark or {}
-        start = 0.0  # Andy 07:43 Dec 16: no per-stem start any more (racks take each section's region): every stem clip starts on the Groove; old from/starts/drums_from stay as data
-        end = (mm.get("ends") or {}).get(typ, (mm.get("ends") or {}).get("ful"))
-        end = float(end) if end is not None else float(bs[-1])
+        start = 0.0  # every stem clip starts on Bar 1 (old from/starts/ends/drums_from/start_db in a song's marks are ignored)
+        end = float(bs[-1])  # the whole stem to the last marker: no clip end either (Andy 06:51 Dec 18)
         fp.write_one(stem, mk, "Beats" if drums else "ComplexPro", start, max(end, start + 1), clip=clip_for(typ, base) if clip_for else None,
                      detect={"delta": 0.005, "gap_ms": 20.0, "k": 4} if drums else None)
         ledger["Stems/" + stem.name] = _sha(sasd)

@@ -4,7 +4,7 @@ const QS = {
   start: [  // Andy 03:34: no preset question; a new folder starts from everything learned so far (answers.from = 'all')
   ],
   _old: [
-    ['from', 'Start from which preset?', 'A preset holds clip starts, felt tempo, grid and Scan’s beat numbers. This folder gets its own copy. The closest folder is pre-selected.', [['default', 'Default']]],
+    ['from', 'Start from which preset?', 'A preset holds felt tempo, grid and Scan’s beat numbers. This folder gets its own copy. The closest folder is pre-selected.', [['default', 'Default']]],
   ],
   export: [
     ['live', 'Write Live browser tags?', 'Close Live first. Tags (Key, e.g. Key|A#m, and stem type) go on after the rename.', [['yes', 'Yes'], ['no', 'No']]],
@@ -80,7 +80,6 @@ function nameExample(s) {
 // ---------- Beat finder: tunable numbers, scored live against the songs Andy teaches it with ----------
 const TUNE_LABELS = { drop: ['Bar 1', { kick: 'Kick', bass: 'Bass', other: 'Keys, guitars, horns', drm: 'Whole kit', dens: 'Whole band' }],
   intro: ['Groove intro', { sim: 'Sounds like the groove', run: 'Lasts at least', loud: 'Loud enough', spread: 'Tempo steady within' }],
-  start: ['Clip Starts', { drm: 'Drums level dB', ton: 'Tonal level dB', vox: 'Vocal level dB' }],
   fill: ['Drum fill', { on: 'Find drum fills', ratio: 'Busier than a normal bar by', shortest: 'Fill is at least', longest: 'Fill is at most' }] };
 const TUNE_HINTS = { drop: 'Where the whole band kicks in (vocals ignored): each part\'s level vs the main groove. Ones too early? Turn up. Too late? Turn down.',
   intro: 'A grooving intro (drum break, bass riff) gets an Intro marker. Turn up for fewer Intros.',
@@ -163,7 +162,6 @@ function renderSettings() {
       <h4>Launch</h4>
       ${['ful', 'drm', 'ton', 'vox', 'fill'].map((t) => `<label><span>${stemB(t)}</span>${psel('settings.launch.' + t, LAUNCH, (ps.launch || {})[t] || (t === 'fill' ? 'Gate' : 'Trigger'))}</label>`).join('')}
       <h4>Playing</h4>
-      <label>Loop${psel('settings.loopOn', ['On', 'Off'], ps.loopOn || 'On')}</label>
       <label>Quantize${psel('settings.quant', QUANT, ps.quant || 'Global')}</label>
       <label>Velocity${pct('settings.velocity', ps.velocity ?? 0)}</label><p>How much a hit's strength changes the clip's volume in Live. A song's own Velocity from the song view still wins.</p>
       <h4>Fills</h4>

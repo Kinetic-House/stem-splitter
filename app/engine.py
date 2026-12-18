@@ -33,7 +33,7 @@ STEM_TAG = re.compile(r" \((drm|vox|ton|loop1|loop2|tonA|tonB|ful|fill|perc|bgv)
 TYPES = ("drm", "ton", "vox", "fill")
 LOCK = threading.RLock()
 
-DEFAULT_ANSWERS = {"drm": "drop", "vt": "first", "pick": "next", "feel": "auto"}
+DEFAULT_ANSWERS = {"feel": "auto"}  # clip starts and the pickup went (every clip starts on Bar 1, Andy 06:26 Dec 18)
 DEFAULT_SETTINGS = {
     "nOrder": "BPM_Key Artist - Song (tag)", "nKey": "A#m", "nBpm": "Whole (118)", "nOff": "On (+1)", "nClash": "V2",
     "nArt": "Plain (no apostrophes/accents)", "keepDone": "On",
@@ -45,27 +45,25 @@ DEFAULT_SETTINGS = {
     # Andy 2026-12-12 (ADR 0071): drift tolerance (a bar's 1 gets a marker when the band is further than this off the
     # straight line) and the only grid flag: the markers miss the drum hits by more than offDrumsMs
     "driftMs": 30, "offDrumsMs": 20,
-    "loopOn": "On",
     # Andy 2026-12-12 (ADR 0073): (tonA)/(tonB) section loops from the tonal stem, this many bars long
     "sections": "On", "sectionBars": 8,
     "launch": {"ful": "Trigger", "drm": "Trigger", "ton": "Trigger", "vox": "Trigger", "fill": "Gate"},
     "quant": "Global", "velocity": 0,
-    # Andy 2026-12-12: where clips start, the pickup and the felt tempo are part of a folder's preset, not batch questions
-    "answers": {"drm": "drop", "vt": "first", "pick": "next", "feel": "auto"},
+    # Andy 2026-12-12: the felt tempo is part of a folder's preset, not a batch question
+    "answers": {"feel": "auto"},
 }
 LAUNCH_MODES = ["Trigger", "Gate", "Toggle", "Repeat"]
 QUANTS = ["Global", "None", "8 Bars", "4 Bars", "2 Bars", "1 Bar", "1/2", "1/2T", "1/4", "1/4T", "1/8", "1/8T", "1/16", "1/16T", "1/32"]
 
 
 def clip_settings(folder: Path, base: str, typ: str) -> dict:
-    """Loop on/off + launch settings for one clip's .asd: the song's own choices from the track view, else the
-    folder defaults from Settings (loop on, fills off; Live's default launch; fills Gate). The loop is the clip's Start..End."""
+    """Launch settings for one clip's .asd: the song's own choices from the track view, else the folder defaults
+    from Settings (Live's default launch; fills Gate). The clip itself never loops: only the rack pads loop a section."""
     s = settings(folder)
     m = next((mark_of(folder / (base + x)) for x in (".flac", ".wav", ".aif", ".aiff") if (folder / (base + x)).exists()), {})
     out = {}
-    # Andy 2026-12-11: a clip's loop is its own Start..End (asdtool's default when no brace is given), on or off
-    # Andy 2026-12-12: loop ON by default for the full song and its stems; (fill) one-shots stay off
-    out["loop_on"] = bool(m["loop_on"]) if "loop_on" in m else (typ != "fill" and s.get("loopOn", "On") == "On")
+    # Andy 06:51 Dec 18: no start, end or loop on the whole song or a stem; only the rack pads loop their section
+    out["loop_on"] = False
     mode = (m.get("launch") or {}).get(typ) or (s.get("launch") or {}).get(typ) or ("Gate" if typ == "fill" else "Trigger")
     if typ == "fill":  # Andy 2026-12-11: fills launch Gate, quantize None, velocity 100% unless he sets them
         quant = (m.get("quant") or {}).get("fill") or s.get("fillQuant") or "None"
@@ -180,7 +178,7 @@ def _write(f: Path, obj):
     tmp.replace(f)
 
 
-PRESET_KEYS = ("typeLearned", "answers", "markerEvery", "driftMs", "offDrumsMs", "gainWarnDb", "loopOn", "launch", "quant", "velocity", "fillQuant", "fillVelocity", "sections", "sectionBars", "export")
+PRESET_KEYS = ("typeLearned", "answers", "markerEvery", "driftMs", "offDrumsMs", "gainWarnDb", "launch", "quant", "velocity", "fillQuant", "fillVelocity", "sections", "sectionBars", "export")
 
 
 def settings(folder: Path | None = None):
@@ -596,7 +594,7 @@ def set_nobeat(rel: str) -> dict:
     hit = np.flatnonzero(e >= 10 ** (-30 / 20))  # first moment within 30 dB of the loudest part
     t0 = round(float(hit[0]) * 0.01 if len(hit) else 0.0, 3)
     save_mark(song, feel="nobeat")
-    out = save_song(rel, {"drop": t0, "intro": "none", "section": None, "fills": [], "drums_from": "drop", "vt_from": "drop"})
+    out = save_song(rel, {"drop": t0, "intro": "none", "section": None, "fills": []})
     tray_update(rel, pile="nobeat", pile_why=[f"No beat: marked by Andy, starts at the first sound ({t0:.2f} s)"], reviewed=True)
     out["first_sound"] = t0
     return out
@@ -1915,7 +1913,7 @@ def write_full_warp(song: Path, drop_t: float | None, half: bool, why: str = "th
 
 
 def folder_answers(folder: Path, base: dict | None = None) -> dict:
-    """The batch answers for a folder: its preset's clip starts, pickup and felt tempo (ADR 0072)."""
+    """The batch answers for a folder: its preset's felt tempo (ADR 0072)."""
     a = dict(DEFAULT_ANSWERS)
     a.update(base or {})
     a.update(settings(folder).get("answers") or {})
@@ -1948,25 +1946,16 @@ def batch_preview(rels: list, rescan: bool = False) -> dict:
 
 
 def clips(song: Path, answers: dict):
+    """Write the stems' .asd: each takes the full song's warp and starts on Bar 1 (no clip starts, Andy 06:26 Dec 18)."""
     aps = _aps()
-    if any(answers.get("from_" + t) for t in ("drm", "ton", "vox")) and mark_of(song).get("parts") is None:
-        try:  # a stem starts at a named part: the song needs its parts first
-            song_parts(path_to_rel(song))
-        except Exception as e:  # noqa: BLE001
-            _log(f"{song.name}: parts not found ({e})")
     files = {f: (song, t) for t in ("drm", "ton", "vox") if (f := stem_path(song, t)) and "Silent stems" not in str(f.parent)}
     import tuning
     tp = tuning.current(song)
-    # ADR 0072: start levels live once, in the preset's Beat finder numbers. Passed per call, not through module
-    # globals, because the batch writes several songs' clips at once on writer threads (timing test 2026-12-13).
+    # The first-sound levels (silent-stem check) live once, in the preset's Beat finder numbers. Passed per call, not
+    # through module globals, because the batch writes several songs' clips at once on writer threads (2026-12-13).
     sdb = dict(aps.START_DB)
     sdb.update({k: float(tp["start"][k]) for k in ("drm", "ton", "vox")}); sdb["fill"] = sdb["drm"]
-    aps.warp_stems(song.parent, drm_from=answers.get("drm", "drop"), vt_from=answers.get("vt", "first"),
-                   pickup="next", files=files,
-                   from_parts={t: pre_name(answers.get("from_" + t)) for t in ("drm", "ton", "vox") if answers.get("from_" + t)},
-                   clip_for=lambda typ, base: clip_settings(song.parent, song.stem, typ),
-                   pickup_beats=PICKUP_FROM,  # Andy 2026-12-12 05:20: the app picks the pickup itself (no setting)
-                   start_db=sdb)
+    aps.warp_stems(song.parent, files=files, clip_for=lambda typ, base: clip_settings(song.parent, song.stem, typ), start_db=sdb)
 
 
 ANSWERS = STATE / "answer-key.json"
@@ -2077,8 +2066,8 @@ def _save_song(rel: str, edit: dict):
     the stems then get the new copy."""
     song = rel_to_path(rel)
     asd = song.with_name(song.name + ".asd")
-    fields = {k: edit[k] for k in ("intro", "intro_time", "intro_beat", "pickup_time", "pickup_beat", "starts", "ends", "drums_from", "vt_from", "pickup", "start_db", "fill",
-                                   "loop", "loop_on", "launch", "quant", "quant_all", "velocity", "secA", "secB", "section", "fills", "parts", "from", "loops") if k in edit}
+    fields = {k: edit[k] for k in ("intro", "intro_time", "intro_beat", "pickup_time", "pickup_beat", "fill",
+                                   "launch", "quant", "quant_all", "velocity", "secA", "secB", "section", "fills", "parts", "loops") if k in edit}
     if "loops" in edit:
         fields["cut_at"] = None  # new or moved part loops wait for the one-button cut again
     if "parts" in edit:  # parts that only moved with the music (a warp marker moved, Andy 02:26 Dec 15) stay the app's own
@@ -2136,11 +2125,11 @@ def _save_song(rel: str, edit: dict):
         if refit:
             edit = {k: v for k, v in edit.items() if k != "markers"}
             edit["regrid"] = True
-    clip_only = any(k in edit for k in ("loop", "loop_on", "launch", "quant", "quant_all", "velocity"))
+    clip_only = any(k in edit for k in ("launch", "quant", "quant_all", "velocity"))
     if edit.get("markers") or (clip_only and asd.exists() and not (edit.get("regrid") or "drop" in edit or "half" in edit)):
         if edit.get("markers"):
             mk = sorted([[float(b), float(t)] for b, t in edit["markers"]])
-        else:  # same map, new loop brace / launch settings
+        else:  # same map, new launch settings
             mk = (read_asd(song) or {}).get("markers") or []
         if len(mk) < 2:
             raise ValueError("a warp needs at least two markers")
@@ -2150,8 +2139,6 @@ def _save_song(rel: str, edit: dict):
         if asd.exists():
             asd.unlink()  # Andy asked for a new grid: drop the old map (a copy is kept in the history folder)
         write_full_warp(song, mark.get("drop"), bool(edit.get("half")), why="marked by Andy")
-        if (mark.get("starts") or {}).get("ful") is not None or (mark.get("ends") or {}).get("ful") is not None:
-            full_range(song)
     if any(k in edit for k in ("intro_time", "intro_beat", "pickup_time", "pickup_beat", "markers", "regrid", "drop", "half")):
         pin_marks(song, mark)
     if (edit.get("markers") or edit.get("regrid") or "drop" in edit or "half" in edit) and any(k in edit for k in ("parts", "loops", "secA_t", "secB_t")):
@@ -2159,8 +2146,6 @@ def _save_song(rel: str, edit: dict):
             parts_follow_audio(song, edit)
         except Exception as e:  # noqa: BLE001
             _log(f"{song.name}: parts didn't follow the new grid ({e})")
-    if ("starts" in edit or "ends" in edit) and not (edit.get("markers") or edit.get("regrid") or "drop" in edit or "half" in edit):
-        full_range(song)  # Start/End moved on the full song: same map, new clip range
     if not (edit.get("stems_later") and edit.get("grid_only")):  # the live Groove rebuild does these after answering (save_song)
         clips(song, folder_answers(song.parent))
     if not edit.get("grid_only"):  # Andy 05:42: fill and tonA/tonB come after the grid is confirmed, never before
@@ -2235,20 +2220,9 @@ def grid_undo(rel: str):
 
 
 def ful_range(song: Path, mk) -> tuple[float, float]:
-    """The full song's Start and End markers (beats): Andy's from the track view, else 1.1.1 to the last marker."""
-    m = mark_of(song)
-    st, en = (m.get("starts") or {}).get("ful"), (m.get("ends") or {}).get("ful")
-    a = float(st) if st is not None else 0.0
-    b = float(en) if en is not None else float(mk[-1][0])
-    return a, max(b, a + 1)
-
-
-def full_range(song: Path):
-    g = read_asd(song)
-    if g and len(g.get("markers") or []) >= 2:
-        mk = g["markers"]
-        _fp().write_one(song, mk, "ComplexPro", *ful_range(song, mk), clip=clip_settings(song.parent, song.stem, "ful"))
-        _ledger_mark(song, song.name, song.with_name(song.name + ".asd"))
+    """The full song's clip range (beats): the whole song from Bar 1 to the last marker. No clip start or end of its
+    own (Andy 06:26 + 06:51 Dec 18): only the rack pads cut and loop sections."""
+    return 0.0, max(float(mk[-1][0]), 1.0)
 
 
 def pin_intro(song: Path, beat: float, t: float):
@@ -4454,7 +4428,6 @@ def _auto_intro(s, beats, drop_t, downs=None):
     _log(f"{s.name}: Intro at {t:.2f}s ({ib:+g} beats), {how}")
 
 
-PICKUP_FROM = 2.5  # a stem's first sound from the & of 3 on starts its clip on the next 1 (Andy 2026-12-12 05:20)
 
 
 def _stem_flags(s, levels=None):
