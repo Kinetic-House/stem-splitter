@@ -1193,7 +1193,7 @@ body.shell #songbar{z-index:var(--z-bar)}  /* above the ruler + slide-outs so th
    the open part of the step row, the Continue box as the test box's own line + button */
 #rptop #rlbatch.inpanel{position:static;transform:none;margin:var(--sp-1) 0 2px;padding:0;background:none;border:0;border-radius:0;box-shadow:none;gap:var(--sp-2)}
 #rptop #rlbatch.inpanel .bq{font-size:var(--fs-body);color:var(--grey-0)}
-#rptop #rlbatch.inpanel .bf .tb{height:32px}#rptop #rlbatch.inpanel .bf .tb.go{flex:1 1 auto;justify-content:center}
+#rptop #rlbatch.inpanel .bf .tb{height:28px}#rptop #rlbatch.inpanel .bf .tb.go{flex:1 1 auto;justify-content:center}
 body[data-tab=learn] #rptop{overflow-y:auto}  /* the question box can push the test box below the fold: scroll, never cut */
 #rptop .scrow.cur:has(+ #rlhint.inpanel){border-bottom:0}
 /* Andy 16:36 Dec 18 "check for balance and hierarchy" (questions in the panel):
@@ -1206,3 +1206,10 @@ body[data-tab=learn] #rptop>*,#rptop .rpbody>*{flex-shrink:0}
 .tnew.tsmall .tcheck.lit:hover{background:var(--btn-hover);filter:none}
 .tnew.tsmall .tfor{display:none}
 #rptop:has(#rlbatch.inpanel[style*="flex"]) #rlhint.inpanel{opacity:.4;pointer-events:none}
+/* Andy 16:46 Dec 18: while checking on Tests, the whole test sits on top (name, N of M, Checking / Continue) and
+   everything about this song (title, steps, the question) sits at the bottom of the panel */
+body[data-tab=learn] #rptop>.rpbody.tnew+.scsong{margin-top:auto;border-top:1px solid var(--line-row,#262626)}
+/* Andy 16:58 Dec 18: fit the MacBook Pro's panel (about 340px tall while checking): steps Check won't ask aren't
+   listed, the Checking button is 28px, and the song block drops its "This song" caps (its name says it) */
+#rptop .rpbody.tnew.tsmall{padding-bottom:8px}.tnew.tsmall .tcheck{height:28px}
+body[data-tab=learn] #rptop>.rpbody.tnew+.scsong{padding-top:8px}body[data-tab=learn] #rptop>.rpbody.tnew+.scsong .schd{display:none}
