@@ -21,6 +21,12 @@ import train
 FILE = E.STATE / "test-runs.json"
 SEED_FOLDER = "Test Mixed 4"
 RUN_SIZE = 50  # Andy 04:11 Dec 18: a fresh test of ~50 songs, spread across his folders
+# Andy 04:28-04:30 Dec 18: name each test after what it is for, with a one-line overview. The Dec 18 plan: set songs
+# score ready-made AI tools (SongFormer, Beat This, a listening model for drums, chords and key) before anything learns.
+AI_NAME = "AI tools test"
+AI_FOR = ("Scores the AI tools on Bar 1, parts, drums (grooves and fills), chords and key. "
+          "Set each song under today's rules; nothing learns from these songs.")
+SEED_FOR = "The first test (Dec 16): songs set under the old rules. Kept for its old scores."
 _LOCK = threading.Lock()
 
 
@@ -94,6 +100,8 @@ def view() -> dict:
         d = _read()
         if _seed(d, tray):
             _write(d)
+        if _name_old(d):
+            _write(d)
     by = {x["rel"]: x for x in tray if x.get("rel")}
     T = train._read()["songs"]
     out = []
@@ -101,11 +109,55 @@ def view() -> dict:
         rels = [r for r in run["rels"] if r in by]  # a song removed from the library leaves its run
         done = [r for r in rels if _done(by.get(r), T.get(r) or {})]
         sc = train.score({r: {**(T.get(r) or {}), "confirmed_at": 1} for r in done})  # set any way (padlock, Confirm) counts
-        out.append({"id": run["id"], "name": run["name"], "made": run.get("made"), "rels": rels,
+        out.append({"id": run["id"], "name": run["name"], "for": run.get("for", ""), "made": run.get("made"), "rels": rels,
                     "done": done, "score": {k: sc[k] for k in ("one", "intro", "parts", "drums")},
                     "marks": {r: _marks(r, T.get(r) or {}) for r in done}})
     cur = next((r["id"] for r in out if len(r["done"]) < len(r["rels"])), None)
     return {"runs": out, "current": cur, "size": RUN_SIZE}
+
+
+def _name_old(d: dict) -> bool:
+    """Tests made before they had names: the first keeps its folder name; a later "Test run N" made for the AI tools
+    (Dec 18, PR 242) takes the AI name. Andy can rename any test."""
+    hit = False
+    for run in d["runs"]:
+        if run.get("for"):
+            continue
+        if run["id"] == 1:
+            run["for"] = SEED_FOR
+        else:
+            if run["name"] == f"Test run {run['id']}":
+                run["name"] = _free_name(d, AI_NAME)
+            run["for"] = AI_FOR
+        hit = True
+    return hit
+
+
+def _free_name(d: dict, base: str) -> str:
+    names = {r["name"] for r in d["runs"]}
+    if base not in names:
+        return base
+    k = 2
+    while f"{base} {k}" in names:
+        k += 1
+    return f"{base} {k}"
+
+
+def rename_run(run_id: int, name: str, what: str | None = None) -> dict:
+    """Andy renames a test (and its one-line overview) by clicking its name on the Scan page."""
+    name = " ".join(str(name or "").split())[:60]
+    if not name:
+        raise ValueError("A test needs a name.")
+    with _LOCK:
+        d = _read()
+        run = next((r for r in d["runs"] if r["id"] == int(run_id)), None)
+        if not run:
+            raise ValueError("No such test.")
+        run["name"] = name
+        if what is not None:
+            run["for"] = " ".join(str(what).split())[:240]
+        _write(d)
+    return view()
 
 
 def _candidates(tray: list, taken: set) -> list:
@@ -200,7 +252,8 @@ def next_run(n: int = RUN_SIZE) -> dict:
     with _LOCK:
         d = _read()
         rid = max([r["id"] for r in d["runs"]] or [0]) + 1
-        d["runs"].append({"id": rid, "name": f"Test run {rid}", "made": time.strftime("%Y-%m-%d %H:%M"), "rels": rels})
+        d["runs"].append({"id": rid, "name": _free_name(d, AI_NAME), "for": AI_FOR, "made": time.strftime("%Y-%m-%d %H:%M"),
+                          "rels": rels})
         _write(d)
     _tag(rels, rid)
     return view()

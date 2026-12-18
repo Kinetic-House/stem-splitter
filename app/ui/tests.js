@@ -49,14 +49,15 @@ function testsHtml() {
   testsLoad();
   const T = S.tests; if (!T) return '<div class="rpbody"><div class="hnote">Loading the tests…</div></div>';
   const run = testsShownRun(), cur = testRun(), learn = S.tab === 'learn';
-  const name = `<button class="tname" data-sh="scores" title="Scan: every score, your tests (switch or make the next one) and what Scan learned">${esc(run ? run.name : 'Tests')} ${ic('down', 12)}</button>`;
+  const name = `<button class="tname" data-sh="scores" title="Scan: this test's scores and your tests (switch, rename or make the next one)">${esc(run ? run.name : 'Tests')} ${ic('down', 12)}</button>`;
   const left = cur ? cur.rels.length - cur.done.length : 0;
-  if (!run) return `<div class="rpbody tnew">${name}<div class="hnote">No tests yet. Check makes the first one: ${T.size} songs Scan is least sure of, a mix of kinds.</div>${checkBtnHtml(0)}</div>`;
+  const what = run && run.for ? `<div class="tfor">${esc(run.for)}</div>` : '';  // Andy 04:30 Dec 18: what the test is for
+  if (!run) return `<div class="rpbody tnew">${name}<div class="hnote">No tests yet. Check makes the first one: ${T.size} songs with stems, spread across your folders.</div>${checkBtnHtml(0)}</div>`;
   const n = run.rels.length, d = run.done.length, bar = `<div class="tbar" aria-hidden="true"><i style="width:${n ? Math.round(100 * d / n) : 0}%"></i></div>`;
-  if (learn) return `<div class="rpbody tnew tsmall">${name}<div class="tline"><span>${d} of ${n} songs done</span></div>${bar}${checkBtnHtml(left)}</div>`;  // while checking the song's steps take the room
+  if (learn) return `<div class="rpbody tnew tsmall">${name}${what}<div class="tline"><span>${d} of ${n} songs done</span></div>${bar}${checkBtnHtml(left)}</div>`;  // while checking the song's steps take the room
   const rows = SCAN_ROWS.map(([k, l]) => { const v = run.score[k] || [0, 0], p = testPct(v), c = pctCls(p);
     return `<div class="tsrow" title="${v[1] ? `Scan was right on ${v[0]} of ${v[1]} songs you set` : 'Nothing set yet'}"><span>${l}</span><span class="tsb"><i class="${c}" style="width:${p || 0}%"></i></span><b class="${c}">${p == null ? '–' : p + '%'}</b></div>`; }).join('');
-  return `<div class="rpbody tnew">${name}<div class="tbig"><b>${d}</b><span class="of">of ${n}</span><span class="lb">songs done</span></div>${bar}
+  return `<div class="rpbody tnew">${name}${what}<div class="tbig"><b>${d}</b><span class="of">of ${n}</span><span class="lb">songs done</span></div>${bar}
     <div class="tlab">Scan right so far</div>${rows}${checkBtnHtml(run === cur ? left : 0)}</div>`;
 }
 // ---------- the Scan page (Andy 02:41-03:05 Dec 18: "unify what Scan learned and all tests"): opens over the waveform
@@ -64,25 +65,22 @@ function testsHtml() {
 // it, or make the next) and what Scan learned. No Learn now (thread "Merge the app's steps into fewer": every set song teaches).
 const BOARD_NAME = { one: 'Bar 1', next: 'Next part', intro: 'Intro', tempo: 'Tempo', parts: 'Parts', fills: 'Fills' };
 function scanPageHtml() {
-  const Tn = S.tuning, B = Tn && Tn.board, L = Tn && Tn.learner, run = testsShownRun(), T = S.tests || { runs: [] };
-  if (!Tn && S.folder != null && typeof loadTuning === 'function') loadTuning();
-  const pc = (v) => (v && v[1] ? Math.round(100 * v[0] / v[1]) : null), col = (p) => (p == null ? 'var(--grey-500)' : p >= 80 ? 'var(--ring-done)' : 'var(--needs)');
+  const run = testsShownRun(), T = S.tests || { runs: [] };
+  const pc = (v) => (v && v[1] ? Math.round(100 * v[0] / v[1]) : null);
   const cell = (v, big) => { const p = pc(v); return `<span class="${pctCls(p)} ${big ? 'big' : ''}">${p == null ? '–' : p + '%'}</span>${v && v[1] ? `<small>${v[0]}/${v[1]}</small>` : '<small></small>'}`; };
-  const all = { drums: typeof pSure === 'function' ? pSure(1) : [0, 0] };
-  for (const mk of BOARD_ORDER) { const x = B && (B.markers || {})[mk]; if (x) all[mk] = [x.right, x.of]; }
-  const keys = ['one', 'intro', 'parts', 'drums', 'next', 'tempo', 'fills'];
-  let left = `<div class="sph"><b>Scan</b><span class="mut">how often Scan's guess matched yours</span><button class="tlink" data-lhist="0" title="Back to the waveform (Esc)">Close</button></div>
-    <div class="spg"><span></span><span class="spc">${esc(run ? run.name : 'This test')}</span><span class="spc">All songs</span><span></span>`;
-  for (const k of keys) { const tv = run && run.score[k], av = all[k], tr = B && (B.trend || {})[k];
-    left += `<span class="spn">${BOARD_NAME[k] || 'Drums'}</span><span class="spv">${tv ? cell(tv, true) : '<span class="mu">·</span>'}</span><span class="spv">${cell(av, true)}</span><span>${tr ? spark(tr, col(pc(av))) : ''}</span>`; }
-  left += `</div>${B ? `<div class="sph2"><span class="mut">All songs: ${B.songs || 0} answers</span><button class="tlink" id="bdcheck" ${B.running ? 'disabled' : ''} title="Runs Scan again on all your answers (nothing on your songs changes). Takes a while.">${B.running ? 'Checking…' : 'Check now'}</button></div>` : '<div class="trsub">Loading…</div>'}${laneRowsHtml()}`;
+  // Andy 04:29 Dec 18 "hide the data in the test results we don't use any more": the Dec 18 plan scores the AI tools on
+  // the test's own set songs, so the All songs column (older answers, some set under old rules), its trend, Next part,
+  // Tempo, Fills, Check now, the lanes and what Scan learned in the app are hidden. Fix songs stays.
+  let left = `<div class="sph"><b>${esc(run ? run.name : 'Scan')}</b><span class="mut">how often Scan matched the songs you set</span><button class="tlink" data-lhist="0" title="Back to the waveform (Esc)">Close</button></div>`
+    + (run && run.for ? `<div class="spfor">${esc(run.for)}</div>` : '') + `<div class="spg">`;
+  for (const k of ['one', 'intro', 'parts', 'drums']) { const tv = run && run.score[k];
+    left += `<span class="spn">${BOARD_NAME[k] || 'Drums'}</span><span class="spv">${tv && tv[1] ? cell(tv, true) : '<span class="mu">–</span><small>nothing set yet</small>'}</span>`; }
+  left += `</div>`;
   const runs = (T.runs || []).map((r) => { const p = runPct(r), on = run && r.id === run.id;
-    return `<div class="sptest ${on ? 'on' : ''}" data-tpick="${r.id}" title="Show this test (made ${esc(r.made || '')})"><span>${on ? ic('check', 12) : ''}</span><span class="nm">${esc(r.name)}</span><span class="mut">${r.done.length} of ${r.rels.length}</span><span class="${pctCls(p)}">${p == null ? '–' : p + '%'}</span></div>`; }).join('');
+    if (S.tRenaming === r.id) return `<div class="sptest on"><span></span><input class="tren" data-tren="${r.id}" value="${esc(r.name)}" maxlength="60" aria-label="Test name" spellcheck="false"><span class="mut">Enter saves</span><span></span></div>`;
+    return `<div class="sptest ${on ? 'on' : ''}" data-tpick="${r.id}" title="Show this test (made ${esc(r.made || '')}). Click again to rename"><span>${on ? ic('check', 12) : ''}</span><span class="nm">${esc(r.name)}</span><span class="mut">${r.done.length} of ${r.rels.length}</span><span class="${pctCls(p)}">${p == null ? '–' : p + '%'}</span></div>`; }).join('');
   const busy = S.testsMaking ? 'disabled' : '', unfinished = !!testRun();
   let right = rcap('Tests') + (runs || '<div class="trsub">No tests yet.</div>') + `<button class="tlink spnext" data-tnext ${busy} title="${T.size || 50} new songs with stems, spread across your folders (a mix of tempos, feels and openings)${unfinished ? '. The open test stays in the list' : ''}">+ Make the next test</button>`;
-  if (L) right += rcap('What Scan learned') + learnerHtml(L).replace(/<button class="tb" id="lnnow"[^>]*>[^<]*<\/button>/, '');
-  const pre = (S.folder || '').replace(/\/?$/, '/'), bulk = S.bulkSet || new Set(), taught = (S.tray || []).filter((x) => x.reviewed && x.reviewed_at && x.rel.startsWith(pre) && !bulk.has(x.rel)).sort((a, b) => b.reviewed_at - a.reviewed_at);
-  if (taught.length) right += rcap('Songs Scan learned from') + taught.slice(0, S.taughtAll ? 400 : 6).map((x) => `<div class="bdsong" data-bdrel="${esc(x.rel)}">${songName(x.rel)}</div>`).join('') + (taught.length > 6 && !S.taughtAll ? `<button class="tlink" data-taughtall>Show all ${taught.length}</button>` : '');
   const tc = toolCounts(), pl = (k) => `${k} song${k === 1 ? '' : 's'}`;
   right += rcap('Fix songs') + `<div class="fixtools">`
     + `<button class="tlink" data-fix="update" ${tc.run || !tc.old ? 'disabled' : ''} title="Songs scanned by an older Scan get today's Bar 1, parts and warp (old warps are kept; set songs never change)">Update ${pl(tc.old)} to today's Bar 1</button>`
@@ -91,10 +89,23 @@ function scanPageHtml() {
   return `<div class="scanpage"><div class="spl tuning">${left}</div><div class="spr">${right}</div></div>`;
 }
 // Scan page clicks: a test shows that test (its songs in the library, its numbers in the panel); + makes the next one
+// Andy 04:28 Dec 18: a new test spread across his folders showed an empty library, because the library only lists the
+// open folder's songs. After making or picking a test, open the folder that holds all its songs (the whole library
+// when they sit in different genre folders), the same way switching to Tests does (shell.js).
+function testsOpenRun() { const run = testsShownRun(); if (!run || !run.rels.length) return;
+  const f = testFolder(run); if (!run.rels.every((r) => (S.lib || []).some((d) => d.rel === r)) && S.folder !== f) openFolder(f); }
+function testRenameStart(id) { S.tRenaming = id; procRender(true); const i = document.querySelector('.tren'); if (i) { i.focus(); i.select(); } }
+async function testRenameSave(i) { const id = +i.dataset.tren, name = i.value.trim(); S.tRenaming = null;
+  if (name) { try { S.tests = await api('/api/tests/rename', { id, name }); S.testsAt = Date.now(); } catch (x) { status(x.message, 4000); } }
+  procRender(true); shellRender(true); }
+document.addEventListener('keydown', (e) => { const i = e.target.closest && e.target.closest('.tren'); if (!i) return; e.stopPropagation();
+  if (e.key === 'Enter') { e.preventDefault(); testRenameSave(i); } else if (e.key === 'Escape') { e.preventDefault(); S.tRenaming = null; procRender(true); } }, true);
+document.addEventListener('focusout', (e) => { const i = e.target.closest && e.target.closest('.tren'); if (i && S.tRenaming === +i.dataset.tren) testRenameSave(i); });
 document.addEventListener('click', async (e) => {
-  const tp = e.target.closest('[data-tpick]'); if (tp) { S.testPick = +tp.dataset.tpick; S.testTodoKey = null; listChanged(); renderTray(); shellRender(true); return procRender(true); }
+  const tp = e.target.closest('[data-tpick]'); if (tp && tp.classList.contains('on')) return testRenameStart(+tp.dataset.tpick);  // click the shown test again to rename it (Andy 04:28 Dec 18)
+  if (tp) { S.testPick = +tp.dataset.tpick; S.testTodoKey = null; listChanged(); renderTray(); shellRender(true); testsOpenRun(); return procRender(true); }
   const nx = e.target.closest('[data-tnext]'); if (!nx || nx.disabled) return; S.testsMaking = true; procRender(true);
-  try { S.tests = await api('/api/tests/next', {}); S.testsAt = Date.now(); S.testPick = null; const r = testRun(); status(r ? `${r.name}: ${r.rels.length} songs ready` : 'Made', 3500); listChanged(); renderTray(); }
+  try { S.tests = await api('/api/tests/next', {}); S.testsAt = Date.now(); S.testPick = null; const r = testRun(); status(r ? `${r.name}: ${r.rels.length} songs ready` : 'Made', 3500); listChanged(); renderTray(); testsOpenRun(); }
   catch (x) { status(x.message, 5000); } finally { S.testsMaking = false; } shellRender(true); procRender(true); });
 // Andy 01:47 Dec 18: the Check button sits in the test box (was the corner lightbulb), naming the next song
 function checkBtnHtml(left) {
@@ -124,7 +135,7 @@ async function testsLearn() {
 async function testsClick(e) {
   const b = e.target.closest('[data-ts]'); if (!b) return false;
   if (b.dataset.ts === 'next') { b.disabled = true;
-    try { S.tests = await api('/api/tests/next', {}); S.testsAt = Date.now(); const r = testRun(); status(r ? `${r.name}: ${r.rels.length} songs ready` : 'Made', 3500); listChanged(); renderTray(); }
+    try { S.tests = await api('/api/tests/next', {}); S.testsAt = Date.now(); const r = testRun(); status(r ? `${r.name}: ${r.rels.length} songs ready` : 'Made', 3500); listChanged(); renderTray(); testsOpenRun(); }
     catch (x) { status(x.message, 5000); }
     shellRender(true); }
   return true;
