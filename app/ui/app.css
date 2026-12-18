@@ -1113,3 +1113,10 @@ body.shell #footbar:has(#jobline:empty){display:flex}
 #statusmsg .tb{min-height:20px;height:20px;padding:0 8px;margin-left:8px;font-size:11px}
 body.shell #jobline{padding:0;flex:1 1 auto;font-size:13px}body.shell #jobline:empty{display:none}
 @media (prefers-reduced-motion:reduce){#statusmsg.fresh{animation:none}}
+/* Footer, one look (Andy 00:09 Dec 18 "unify these"): every word in one grey, only a problem in amber; every button the same
+   plain text button on the right, Log always last; the bar is the only colour while a job runs. */
+body.shell #jobline{color:var(--grey-150)}body.shell #jobline .jtxt{color:var(--grey-150);flex:0 1 auto;max-width:none}body.shell #jobline .jwarn{color:var(--needs-soft)}
+body.shell #jobline>.jtxt,body.shell #jobline>span:first-child{order:1}body.shell #jobline>.bar{order:2}body.shell #jobline>div[style*="flex:1"]{order:3}body.shell #jobline>.tb,body.shell #jobline>.mut{order:4}body.shell #jobline>#logbtn{order:9}
+body.shell #footbar .tb{background:transparent;border:0;color:var(--grey-300);min-height:20px;height:20px;padding:0 8px;font-size:12px;border-radius:var(--radius)}
+body.shell #footbar .tb:hover{background:var(--grey-750);color:var(--grey-0)}
+body.shell #statusmsg:not(:empty)+#jobline:not(:empty){border-left:1px solid var(--grey-750);padding-left:var(--sp-3)}
