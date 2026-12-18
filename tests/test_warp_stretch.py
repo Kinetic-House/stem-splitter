@@ -37,3 +37,41 @@ def test_stretch_stays_on_grid_and_clean():
     assert r["peak"] < 1.0  # the overlap never pushes the level up
     assert abs(r["len"] - r["want"]) < 0.01
     assert r["diff"] < 1e-5  # no stretch needed = the original, sample for sample (past the first 10 ms fade-in)
+
+
+# Andy 05:52 Dec 18 "why after i set a warp marker it takes a moment to playback?": a moved marker re-stretches only the
+# frames around it and joins back onto the old copy, so playback is ready in a fraction of the time.
+PART = r"""
+const W = require(process.argv[1]);
+const sr = 48000, n = sr * 60, L = new Float32Array(n), R = new Float32Array(n);
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+for (let i = 0; i < n; i++) { const t = i / sr; L[i] = R[i] = 0.1 * Math.sin(2 * Math.PI * 220 * t) + 0.03 * (rnd() - 0.5); }
+const m = []; let s = 0.5; for (let b = 0; s < 59; b++) { m.push([b, s]); s += 0.46 * (1 + 0.04 * Math.sin(b * 1.7)); }
+for (const [, t] of m) { const i = Math.round(t * sr); for (let k = 0; k < 300; k++) { const z = 0.8 * (rnd() - 0.5) * Math.exp(-k / 40); L[i + k] += z; R[i + k] += z; } }
+const m2 = m.map((p) => p.slice()); m2[60][1] += 0.05;  // one marker in the middle moved 50 ms
+const tl = W.wpTimeline(m, n / sr), tl2 = W.wpTimeline(m2, n / sr), res = {};
+for (const [name, full, part, key] of [["tones", W.wpStretch, W.wpStretchPart, "pos"], ["beats", W.wpBeats, W.wpBeatsPart, "cuts"]]) {
+  const old = full([L, R], sr, tl), p = part([L, R], sr, tl2, tl, old[key]), out = old[0].slice(); out.set(p.out[0], p.r0);
+  const ref = full([L, R], sr, tl2)[0];
+  // before the redone part: exactly the full re-stretch (after it, the old copy it rejoins)
+  let same = 0; for (let i = 0; i < p.r0; i++) same = Math.max(same, Math.abs(out[i] - ref[i]));
+  const offs = (y) => m2.slice(1, -1).map(([b]) => { const j = Math.round(tl2.uOfBeat(b) * sr); let best = 0, at = 0;
+    for (let d = -1200; d < 1200; d++) { const v = Math.abs(y[j + d] - y[j + d - 1]); if (v > best) { best = v; at = d; } } return Math.abs(at) / sr * 1000; });
+  const off = offs(out), offRef = offs(ref);
+  let peak = 0; for (const v of out) peak = Math.max(peak, Math.abs(v));
+  res[name] = { same, off: Math.max(...off), offRef: Math.max(...offRef), peak, region: p.out[0].length / sr, r0: p.r0 / sr, moved: tl2.uOfBeat(60) };
+}
+console.log(JSON.stringify(res));
+"""
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs node")
+def test_moved_marker_redoes_only_its_part():
+    r = json.loads(subprocess.run(["node", "-e", PART, str(WARP_JS)], capture_output=True, text=True, check=True).stdout)
+    for name in ("tones", "beats"):
+        x = r[name]
+        assert x["same"] < 1e-6, (name, x)  # up to the redone part it is the same as stretching the whole song
+        assert x["off"] <= max(x["offRef"], 8) + 1, (name, x)  # hits as close to the grid as a whole-song stretch puts them
+        assert x["peak"] < 1.5, (name, x)
+        assert x["region"] < 5, (name, x)  # only the two stretches beside the marker (plus the rejoin), not the whole song
+        assert x["r0"] < x["moved"] < x["r0"] + x["region"], (name, x)
