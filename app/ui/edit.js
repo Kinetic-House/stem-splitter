@@ -124,10 +124,10 @@ addEventListener('click', (ev) => { if (ev.target.closest('#revertbtn')) revertS
 // last pick the grid redraws that way and plays from The One. Confirm (Push Select) keeps it, Revert goes back. Nothing saved before.
 const TF_FEELS = ['straight', 'swung', 'slow128'];  // Andy 05:41 Dec 16: Live tempo is a switch on top (o.live), not a feel  // Andy 02:13 Dec 15: no In 3 (a waltz is Triplet)
 function tfRaw() { if (!S.tfOrig) return tempoNow(); const w = S.warp; S.warp = S.tfOrig; const t = tempoNow(); S.warp = w; return t; }  // the tempo before any try-on
-function tfBase() { const x = trayOf(S.song); return { mult: S.edit.half ? 0.5 : S.edit.double ? 2 : 1, feel: (x && x.feel === 'in3' ? 'slow128' : x && TF_FEELS.includes(x.feel) && x.feel) || 'straight', live: !!(x && (x.live || x.feel === 'live')) }; }
+function tfBase() { const x = trayOf(S.song); return { mult: S.edit.half ? 0.5 : S.edit.double ? 2 : 1, feel: (x && x.feel === 'in3' ? 'slow128' : x && TF_FEELS.includes(x.feel) && x.feel) || 'straight', live: false }; }  // Andy 08:27 Dec 18: no Live tempo (warp markers already follow the drums)
 function tfCur() { return S.tf || tfBase(); }
 const tfSame = (a, b) => a && b && a.mult === b.mult && a.feel === b.feel && !!a.live === !!b.live;
-function tfLabel(o) { const bpm = tfRaw() / (S.edit.half ? 0.5 : S.edit.double ? 2 : 1) * o.mult; return `${Math.round(bpm)} · ${FEELS[o.feel] || o.feel}${o.live ? ' · Live' : ''}`; }
+function tfLabel(o) { const bpm = tfRaw() / (S.edit.half ? 0.5 : S.edit.double ? 2 : 1) * o.mult; return `${Math.round(bpm)} · ${FEELS[o.feel] || o.feel}`; }
 function tfList() {  // the likely ones, best first (scan's pick, its other tempo, the other swing, slow 12/8 when slow enough)
   const b = tfBase(), raw = tfRaw() / b.mult, q = S.q && S.q.rel === S.song && S.q.topic === 'tempo' ? S.q : null, out = [b];
   const alt = q ? (q.alt === 'half' ? 0.5 : 2) : raw >= 100 ? 0.5 : 2; out.push({ mult: alt, feel: b.feel, live: b.live });
@@ -161,7 +161,6 @@ function tfMenuTempo(b) { const cur = tfCur(), base = tfBase();
   tfList2(b, [0.5, 1, 2].map((x) => x * base.mult).map((mu) => ({ t: wpBpmTxt(tfBpm({ mult: mu })), on: mu === cur.mult, go: () => tfPick({ ...cur, mult: mu }) }))); }
 function tfMenuFeel(b) { const cur = tfCur(), tm = timeNow();
   tfList2(b, TF_FEELS.map((f) => ({ t: FEELS[f] || f, on: f === cur.feel, go: () => tfPick({ ...cur, feel: f }) }))
-    .concat([{ t: (cur.live ? '✓ ' : '') + 'Live tempo', on: false, go: () => tfPick({ ...cur, live: !cur.live }) }])
     .concat(TIMES.map((x, i) => ({ t: x, on: x === tm, sep: i === 0, go: () => timePick(x) })))); }
 // Time = beats in a bar, a Live tag only (Andy 20:28 Dec 17): the grid stays 4/4. His pick, else Scan's (grooves.time_sig).
 const TIMES = ['4/4', '3/4', '6/8', '12/8'];

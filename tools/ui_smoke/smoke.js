@@ -194,11 +194,11 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
     return { mid, after: { busy: document.body.classList.contains('rlbusy'), txt: b2 && b2.textContent } }; });
   ok('I1 a slow save shows Saving… and dims the question box', sv.skip ? false : sv.mid.txt === 'Saving…' && sv.mid.busy && sv.mid.op < 1, sv);
   ok('I2 it clears once the save is done', sv.skip ? false : !sv.after.busy && sv.after.txt !== 'Saving…', sv.after);
-  // ---- J. Live tempo is a switch on top of the feel; Triplet shows the triplet grid (Andy 2026-12-16 05:41, 05:46)
+  // ---- J. No Live tempo (Andy 2026-12-18 08:27); Triplet shows the triplet grid (Andy 2026-12-16 05:46)
   const lv = await p.evaluate(() => { if (!S.song || typeof tfPick !== 'function') return { skip: 1 }; const c = tfCur();
-    tfPick({ ...c, feel: 'slow128' }); tfPick({ ...tfCur(), live: !c.live }); clearTimeout(S.tfT); tfPreview(); stop();
-    const r = { feel: tfCur().feel, live: tfCur().live, was: c.live, trip: S.triplet, lab: tfLabel(tfCur()), grid: gridLabel() }; tfClear(); return r; });
-  ok('J1 Triplet + Live can both be on', !lv.skip && lv.feel === 'slow128' && lv.live === !lv.was, lv);
+    tfPick({ ...c, feel: 'slow128' }); clearTimeout(S.tfT); tfPreview(); stop();
+    const r = { feel: tfCur().feel, base: tfBase().live, trip: S.triplet, lab: tfLabel(tfCur()), grid: gridLabel() }; tfClear(); return r; });
+  ok('J1 no Live tempo: the label has no Live', !lv.skip && lv.feel === 'slow128' && lv.base === false && !/Live/.test(lv.lab), lv);
   ok('J2 a Triplet feel shows the triplet grid', !lv.skip && lv.trip === true && /T$|Off/.test(lv.grid), lv);
   // ---- K. No help text in the question box (Andy 2026-12-16 06:25: it made Next jump)
   ok('K1 no "Not right" help text in the question box', !(await p.$('#rlhint .rlfix, #rlhint .bfix')), 'fix line found');
