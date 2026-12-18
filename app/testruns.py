@@ -20,7 +20,7 @@ import train
 
 FILE = E.STATE / "test-runs.json"
 SEED_FOLDER = "Test Mixed 4"
-RUN_SIZE = 36
+RUN_SIZE = 50  # Andy 04:11 Dec 18: a fresh test of ~50 songs, spread across his folders
 _LOCK = threading.Lock()
 
 
@@ -109,43 +109,91 @@ def view() -> dict:
 
 
 def _candidates(tray: list, taken: set) -> list:
-    """Songs the scan has been through, not set yet, with a beat, never in a run."""
+    """Songs the scan has been through, with stems, never set (Andy 04:11 Dec 18: none of his set songs), with a beat,
+    never in a run."""
     T = train._read()["songs"]
-    return [x for x in tray if x.get("st") == "done" and not x.get("reviewed") and x.get("pile") != "nobeat"
-            and x.get("rel") not in taken and not (T.get(x["rel"]) or {}).get("confirmed_at") and "/Stems/" not in x["rel"]]
+    try:
+        answered = set(E.answer_key())
+    except Exception:  # noqa: BLE001
+        answered = set()
+    out = []
+    for x in tray:
+        r = x.get("rel") or ""
+        if (x.get("st") != "done" or x.get("reviewed") or x.get("pile") == "nobeat" or r in taken or r in answered
+                or (T.get(r) or {}).get("confirmed_at") or "/Stems/" in r or r.startswith("@")):
+            continue
+        try:
+            if not E.song_status(E.rel_to_path(r)):
+                continue  # no stems yet
+        except Exception:  # noqa: BLE001
+            continue
+        out.append(x)
+    return out
 
 
-def pick(n: int = RUN_SIZE) -> list:
-    """The next run: the songs the app is least sure of, taking turns across kinds of song (how it starts + feel)
-    so no one kind fills the run. Hard before Check before Easy within each kind."""
+def folder_of(rel: str) -> str:
+    """The genre folder a song sits in: the first folder under Music Stems."""
+    return rel.split("/", 1)[0] if "/" in rel else ""
+
+
+def _tempo_band(x: dict) -> str:
+    """Slow / mid / fast from the BPM in the file name (slow songs are named at half-time)."""
+    try:
+        bpm = float((E.parse_song_name(E.rel_to_path(x["rel"]).stem) or {}).get("bpm_name") or 0)
+    except Exception:  # noqa: BLE001
+        bpm = 0.0
+    return "?" if not bpm else "slow" if bpm < 95 else "mid" if bpm < 120 else "fast"
+
+
+def _mix(items: list, n: int) -> list:
+    """Up to n of items, taking turns across kinds (how it opens + feel + tempo band), in a fixed shuffled order."""
+    import hashlib
     import earn
-    tray = E.tray()
-    taken = {r for run in _read()["runs"] for r in run["rels"]}
-    rank = {"hard": 0, "check": 1}
     by: dict[str, list] = {}
-    for x in _candidates(tray, taken):
+    for x in sorted(items, key=lambda x: hashlib.sha1(x["rel"].encode()).hexdigest()):
         try:
             k = earn.kind_of(x)
         except Exception:  # noqa: BLE001
             k = "other"
-        by.setdefault(k, []).append(x)
-    qs = [sorted(v, key=lambda x: (rank.get(x.get("pile"), 2), x["rel"])) for v in by.values()]
-    qs.sort(key=lambda q: (rank.get(q[0].get("pile"), 2), -len(q)))
-    out: list = []
-    i = 0
+        by.setdefault(f"{k}|{_tempo_band(x)}", []).append(x)
+    qs = sorted(by.values(), key=lambda q: -len(q))
+    out, i = [], 0
     while len(out) < n and any(i < len(q) for q in qs):
         for q in qs:
             if i < len(q) and len(out) < n:
-                out.append(q[i]["rel"])
+                out.append(q[i])
         i += 1
     return out
 
 
+def pick(n: int = RUN_SIZE) -> list:
+    """The next test (Andy 04:11 Dec 18, "Spread across your folders"): n songs shared out evenly across the genre
+    folders (a folder with fewer songs gives all it has and the rest go to the others), and within each folder a mix
+    of how songs open, their feel and their tempo. Not "least sure first" any more: the test should look like the
+    library he samples from, so every new AI model is judged fairly."""
+    tray = E.tray()
+    taken = {r for run in _read()["runs"] for r in run["rels"]}
+    by: dict[str, list] = {}
+    for x in _candidates(tray, taken):
+        by.setdefault(folder_of(x["rel"]), []).append(x)
+    if not by:
+        return []
+    share = {f: 0 for f in by}
+    left = min(n, sum(len(v) for v in by.values()))
+    while left > 0:  # deal one place at a time to folders that still have songs
+        for f in sorted(by, key=lambda f: (share[f], f)):
+            if left and share[f] < len(by[f]):
+                share[f] += 1
+                left -= 1
+    out = []
+    for f in sorted(by):
+        out += [x["rel"] for x in _mix(by[f], share[f])]
+    return out
+
+
 def next_run(n: int = RUN_SIZE) -> dict:
-    """Make the next run (only once the current one is finished, so two runs never share the top of the list)."""
-    v = view()
-    if v["current"] is not None:
-        raise ValueError("Finish the current test run first.")
+    """Make the next run. Andy 04:11 Dec 18: a fresh test may start while an older one is unfinished (Test Mixed 4);
+    the newest unfinished run is the current one, and the older one keeps what was done."""
     rels = pick(int(n))
     if not rels:
         raise ValueError("No songs left to test: every scanned song is set or already in a run.")
