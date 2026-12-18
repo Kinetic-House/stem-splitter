@@ -485,7 +485,7 @@ function songScoreHtml() { const rel = S.song; if (!rel) return '<div class="scs
   const order = typeof TORDER !== 'undefined' ? TORDER : [0, 7, 2, 1, 4, 5];
   // Andy 01:59 Dec 18: one plain line per step, the same words as the song's Results view ("3 of 10 right"); the
   // one-box-per-marker detail lives only in Results (results.js)
-  order.forEach((i, n) => { const st = r.steps.find((x) => x.step === i); if (!st || (i === 5 && typeof tTestSong === 'function' && tTestSong())) return;  /* a test song has no Vocals step (Andy 05:04 Dec 18) */ const cur = S.tstep === i, cls = st.done ? 'ok' : cur ? 'cur' : st.none ? 'off' : '';
+  order.forEach((i, n) => { const st = r.steps.find((x) => x.step === i); if (!st || (i === 5 && typeof tTestSong === 'function' && tTestSong())) return; if (typeof tSkip === 'function' && tSkip(i) && !st.done && S.tstep !== i) return;  /* Andy 16:58 Dec 18 (compact panel): steps Check won't ask (warp first: only Beats + Bar 1 on test songs) aren't listed */  /* a test song has no Vocals step (Andy 05:04 Dec 18) */ const cur = S.tstep === i, cls = st.done ? 'ok' : cur ? 'cur' : st.none ? 'off' : '';
     const ok = st.boxes.filter((b) => b.s === 'ok').length, fx = st.boxes.filter((b) => b.s === 'fix').length;
     const sum = st.none ? '<span class="td">no stem</span>' : ok + fx ? `<span class="${fx ? 'fx' : 'ok'}">${ok} of ${ok + fx} right</span>` : st.done ? '<span class="ok">done</span>' : `<span class="td">${cur ? 'now' : 'to check'}</span>`;
     h += `<div class="scrow ${cls}"><span class="scn">${n + 1}</span><span class="scl">${esc(st.name === 'Start' ? 'Bar 1' : st.name)}</span><span class="scv">${sum}</span></div>`; });
