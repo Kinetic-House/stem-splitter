@@ -292,14 +292,20 @@ def _tags(plan, answers):
         if e["key"]:
             kw.append(f"Key|{e['key']}")
         kw.append(f"Stem|{TYPE_TAG.get(e['tag'], e['tag'])}")
-        if e["tag"] not in ("drm", "fill") and e.get("song"):  # chord tags (Andy 19:35 Dec 16) on the songs with chords
+        if e.get("song"):  # chord tags (Andy 19:35 Dec 16); every file gets every tag (Andy 08:03 Dec 18)
             if e["song"] not in chord_kw:
                 chord_kw[e["song"]] = E.chord_tags(e["song"])
             kw += [k for k in chord_kw[e["song"]] if k not in kw]
-        if e.get("song") and e["tag"] != "fill":  # Time / Feel / Groove / Tempo (Andy 20:28 Dec 17, grooves.py)
+        if e.get("song"):  # Time / Feel / Groove / Tempo (grooves.py): on every file, stems and fills too (Andy 08:03 Dec 18)
             if e["song"] not in groove_kw:
                 groove_kw[e["song"]] = rhythm_tags(e["song"])
-            kw += [k for k in groove_kw[e["song"]][e["tag"] in ("drm", "ful")] if k not in kw]
+            kw += [k for k in groove_kw[e["song"]][1] if k not in kw]
+            for m in E.mark_of(E.rel_to_path(e["song"])).get("mood") or []:  # Mood and Parts as on the rack (Andy 08:03 Dec 18)
+                if f"Mood|{m}" not in kw:
+                    kw.append(f"Mood|{m}")
+            for nm in sorted({p.get("name") for p in E.mark_of(E.rel_to_path(e["song"])).get("parts") or [] if isinstance(p, dict) and p.get("name")}):
+                if f"Parts|{nm}" not in kw:
+                    kw.append(f"Parts|{nm}")
         by_folder.setdefault(str(to.parent), []).append({"file": to.name, "keywords": kw})
     for folder, assigns in by_folder.items():
         with tempfile.TemporaryDirectory() as td:
@@ -310,8 +316,8 @@ def _tags(plan, answers):
 
 
 def rhythm_tags(rel: str) -> tuple[list, list]:
-    """(tags for the tonal and vocal stems, tags for the drum stem and the full song): Time + Tempo on every stem;
-    Feel and one Groove per rhythm on the drums and the full song too (Andy 20:28 UTC Dec 17)."""
+    """(Time + Tempo, the whole set: Time, Tempo, Feel and one Groove per rhythm). Since Andy 08:03 UTC Dec 18 every
+    file and every rack gets the whole set ([1]); [0] is kept for callers that want only the common pair."""
     import grooves as G
     import rack
     song = E.rel_to_path(rel)
