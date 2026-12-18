@@ -1231,6 +1231,17 @@ body:not([data-tab=learn]) .tnew:not(.tmine):not(.tsmall) .tbig b{font-size:40px
 body:not([data-tab=learn]) .tnew:not(.tmine):not(.tsmall) .tsrow{min-height:22px}body:not([data-tab=learn]) .tnew:not(.tmine):not(.tsmall) .tcheck{height:32px;margin-top:var(--sp-1)}
 body:not([data-tab=learn]) .tnew:not(.tmine):not(.tsmall) .tsrow{font-size:14px;padding:1px 0}
 
+/* click a score bar: its details open in the same left panel (Andy 20:00 Dec 18) */
+button.tsrow{width:100%;background:none;border:0;border-radius:var(--radius);padding:3px 4px;margin:0 -4px;cursor:pointer;text-align:left;font-family:inherit}
+button.tsrow:hover{background:var(--btn-hover)}
+.tback{align-self:flex-start;display:inline-flex;align-items:center;gap:var(--sp-1);background:none;border:0;padding:2px 0;color:var(--grey-300);font-size:var(--fs-body);cursor:pointer}.tback:hover{color:var(--grey-0)}
+.tstitle{display:flex;align-items:baseline;gap:var(--sp-3);margin:var(--sp-2) 0 var(--sp-1)}.tstitle b{font-weight:400;font-size:24px;color:var(--grey-150)}.tstitle .tsv{font-size:20px}
+.stdep,.tstep .std{color:var(--grey-350);font-size:var(--fs-body);line-height:1.4}
+.stp{display:flex;gap:var(--sp-3);padding:5px 0}.stp .stn{flex:none;width:20px;height:20px;border-radius:10px;background:var(--grey-700);color:var(--grey-200);display:flex;align-items:center;justify-content:center;font-size:var(--fs-label)}
+.stp .stt{color:var(--grey-150);font-size:var(--fs-body)}.stp .stl{margin-left:var(--sp-2);color:var(--lock);font-size:var(--fs-label)}
+.tstep{overflow:auto}
+.tstep{align-items:stretch;text-align:left;overflow-y:auto;min-height:0;gap:0}.tstep .tlab,.tstep .stdep,.tstep .trsub{text-align:left;align-self:stretch}
+.stp{align-items:flex-start}.stp>div{min-width:0;flex:1}.stp{padding:3px 0}.tstep .std{font-size:12px}
 /* Walkthrough fixes (Andy Dec 18) */
 .tmine .tcheck.grey{background:var(--btn);color:var(--grey-150)}.tmine .tcheck.grey:hover{background:var(--btn-hover,var(--grey-700))}
 #ruler .bar1.flash{box-shadow:inset 0 0 0 1px var(--grey-0)}  /* the new 1: the real Bar 1 box with a thin white edge */
@@ -1240,3 +1251,10 @@ body:not([data-tab=learn]) .tnew:not(.tmine):not(.tsmall) .tsrow{font-size:14px;
 #leaveask .la-card b{font-size:14px;font-weight:600}#leaveask .la-card span{font-size:12px;opacity:.8;line-height:15px}
 #leaveask .la-card:hover{background:var(--btn-hover)}#leaveask .la-card.pri{background:var(--needs);color:var(--grey-950)}#leaveask .la-card.pri:hover{filter:brightness(1.08)}
 #leaveask .la-hint{margin-top:10px;font-size:12px}
+
+/* Andy 20:18 Dec 18: the status strip sits at the far left of the footer, plain words, no box */
+body.shell #footbar #rpstrip{display:flex;flex:0 0 auto;flex-direction:row;gap:var(--sp-3);padding:0;margin-right:var(--sp-3);align-self:stretch;align-items:center;max-width:55%}
+body.shell #footbar #rpstrip[hidden]{display:none}
+#footbar .strow{min-height:0;height:100%;padding:0;background:none;border-left:0;border-radius:0;font-size:13px;color:var(--grey-150);overflow:hidden}
+#footbar .strow .stbar{bottom:0;height:2px}
+#footbar .strow .tlink{flex:0 0 auto}
