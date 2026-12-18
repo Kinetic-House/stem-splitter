@@ -149,3 +149,20 @@ def test_set_song_marks_follow_an_earlier_bar1():
     assert s["secA"] == [104, 136] and s["section"] == [24, 24.0]
     assert [q["b"] for q in s["parts"]] == [0, 8]
     assert s["note_tags"] == {"w:4": ["Drum fill"], "p:3": ["x"]}
+
+
+def test_set_song_bar1_counts_on_its_warp_map(monkeypatch, tmp_path):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+    import bar1_music_move as B
+    import engine as E
+    mk = [[float(b), 20.0 + 0.5 * b] for b in range(-40, 200, 8)]  # 120 BPM map, Bar 1 at 20 s, reaches back to 0 s
+    monkeypatch.setattr(E, "read_asd", lambda s: {"markers": mk})
+    monkeypatch.setattr(E, "first_instrument", lambda s, t: 5.3)
+    bars, t1, new = B.plan(tmp_path / "x.flac", {"drop": 20.0})
+    assert (bars, t1) == (7, 6.0)  # bar lines every 2 s back from 20: 6.0 is the first at/after 5.3
+    assert [0.0, 6.0] in new and [28.0, 20.0] in new
+    # the map starts at 10 s: the count goes on along Beat This's beats
+    monkeypatch.setattr(E, "read_asd", lambda s: {"markers": [q for q in mk if q[1] >= 10]})
+    monkeypatch.setattr(E, "beats_for", lambda s: ([0.5 * i for i in range(400)], None, ""))
+    bars, t1, new = B.plan(tmp_path / "x.flac", {"drop": 20.0})
+    assert (bars, t1) == (7, 6.0) and new[0] == [0.0, 6.0]
