@@ -59,3 +59,19 @@ def test_mix_inside_a_folder(monkeypatch):
     rows = {x["rel"]: x for x in _tray()}
     kinds = {(rows[r]["opening"], rows[r]["feel"]) for r in got}
     assert len(kinds) >= 4  # openings x feels are mixed, not one kind
+
+
+def test_old_runs_get_names_and_rename(monkeypatch, tmp_path):
+    """Andy 04:28-04:30 Dec 18: each test is named after what it is for, with a one-line overview, and can be renamed."""
+    monkeypatch.setattr(testruns, "FILE", tmp_path / "test-runs.json")
+    testruns._write({"runs": [{"id": 1, "name": "Test Mixed 4", "rels": []}, {"id": 2, "name": "Test run 2", "rels": []}]})
+    d = testruns._read()
+    assert testruns._name_old(d)
+    assert d["runs"][0]["name"] == "Test Mixed 4" and d["runs"][0]["for"] == testruns.SEED_FOR
+    assert d["runs"][1]["name"] == testruns.AI_NAME and d["runs"][1]["for"] == testruns.AI_FOR
+    assert not testruns._name_old(d)  # once only
+    assert testruns._free_name(d, testruns.AI_NAME) == testruns.AI_NAME + " 2"
+    testruns._write(d)
+    monkeypatch.setattr(testruns, "view", lambda: testruns._read())
+    out = testruns.rename_run(2, "  Bar 1 +   parts ")
+    assert out["runs"][1]["name"] == "Bar 1 + parts" and out["runs"][1]["for"] == testruns.AI_FOR

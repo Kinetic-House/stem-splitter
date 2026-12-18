@@ -306,6 +306,12 @@ class H(BaseHTTPRequestHandler):
                     except Exception as e:  # noqa: BLE001
                         E._log(f"padlock: questions not answered ({e})")
                 self._json(out)
+            elif u.path == "/api/tests/rename":  # Andy 04:28 Dec 18: a test named after what it is for
+                import testruns
+                try:
+                    self._json(testruns.rename_run(body["id"], body.get("name"), body.get("for")))
+                except ValueError as e:
+                    self._json({"error": str(e)}, 400)
             elif u.path == "/api/tests/next":  # the Tests tab: make the next test run
                 import testruns
                 self._json(testruns.next_run(int(body.get("n") or testruns.RUN_SIZE)))

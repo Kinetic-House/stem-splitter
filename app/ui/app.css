@@ -1170,6 +1170,7 @@ body.shell #songbar{z-index:var(--z-bar)}  /* above the ruler + slide-outs so th
 #rptop .rpbody.tnew{display:flex;flex-direction:column;gap:var(--sp-2);padding:12px 16px 14px}
 .tname{align-self:flex-start;display:inline-flex;align-items:center;gap:var(--sp-1);background:none;border:0;padding:2px 0;color:var(--grey-150);font-size:var(--fs-label);letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
 .tname:hover{color:var(--grey-0)}
+.tfor{color:var(--grey-350);font-size:12px;line-height:1.4;margin:2px 0 var(--sp-2)}  /* Andy 04:30 Dec 18: what the test is for */
 .tbig{display:flex;align-items:baseline;gap:var(--sp-2);margin-top:2px}
 .tbig b{font-weight:400;font-size:56px;line-height:1;color:var(--grey-150);font-variant-numeric:tabular-nums}
 .tbig .of{font-size:20px;color:var(--grey-400)}.tbig .lb{margin-left:auto;font-size:14px;color:var(--grey-350)}
@@ -1185,7 +1186,9 @@ body.shell #songbar{z-index:var(--z-bar)}  /* above the ruler + slide-outs so th
 /* the Scan page (bottom right, where Scores opened) */
 .scanpage{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:28px;padding:12px 16px;color:var(--grey-200);font-size:var(--fs-body)}
 .sph{display:flex;align-items:baseline;gap:var(--sp-3);margin-bottom:var(--sp-2)}.sph b{font-weight:400;font-size:18px;color:var(--grey-150)}.sph .tlink{margin-left:auto}
-.spg{display:grid;grid-template-columns:90px 110px 110px 70px;gap:6px var(--sp-3);align-items:center}
+.spfor{color:var(--grey-350);font-size:12px;line-height:1.4;max-width:520px;margin:0 0 var(--sp-3)}
+.tren{font:inherit;color:var(--grey-0);background:var(--grey-750);border:0;border-radius:var(--radius);padding:2px 6px;min-width:0}
+.spg{display:grid;grid-template-columns:90px 160px;gap:6px var(--sp-3);align-items:center}
 .spg .spc{font-size:var(--fs-label);letter-spacing:.08em;text-transform:uppercase;color:var(--grey-400);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .spg .spn{font-size:14px}.spg .spv{display:flex;align-items:baseline;gap:6px;font-variant-numeric:tabular-nums}.spg .big{font-size:16px}
 .spg small{color:var(--grey-500);font-size:var(--fs-label)}
