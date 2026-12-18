@@ -31,12 +31,17 @@ function testFolder(run) { const dirs = run.rels.map((r) => r.split('/').slice(0
   const out = []; for (let i = 0; dirs.every((d) => i < d.length && d[i] === dirs[0][i]); i++) out.push(dirs[0][i]); return out.join('/'); }
 // Andy 17:37 Dec 16: "make the button start the tests and go down the list": the panel's list keeps one fixed order
 // (set songs stay in place with a ✓) and Learn walks it top to bottom; a song skipped "for now" comes after the rest
+// THE CHECK QUEUE (Dec 18 architecture idea 2): one rule for "is this test song done for now" (testDone) and one for
+// "which test song is next" (testNextRel). Next, a reload (shell.js checkResume) and the song loaded ahead (song.js
+// preloadNext) all ask these, so they can't disagree (a reload used to reopen a set test song that Next skipped).
+const DONE_BAR1 = 7;  // the Bar 1 step's tick in a song's Check record (S.train.songs[rel].done)
+// warp first (Andy 16:33 Dec 18): a song whose Bar 1 he checked is done for now, and a set song (padlock) has his
+// Beats and Bar 1 already, so Check doesn't reopen it for Drums (Jimmy Lewis, 16:44 Dec 18)
+function testDone(r) { if (!(typeof WARP_FIRST !== 'undefined' && WARP_FIRST)) return false;
+  const T = (S.train && S.train.songs) || {};
+  return !!((T[r] || {}).done || [])[DONE_BAR1] || !!((S.lib || []).find((d) => d.rel === r) || {}).locked; }
 function testNextRel(cur) { const run = testsShownRun(); if (!run) return null; const T = (S.train && S.train.songs) || {};
-  // warp first (Andy 16:33 Dec 18): a song whose Bar 1 he checked is done for now, and a set song (padlock) has his
-  // Beats and Bar 1 already, so Check doesn't reopen it for Drums (Jimmy Lewis, 16:44 Dec 18)
-  const wf = typeof WARP_FIRST !== 'undefined' && WARP_FIRST, locked = (r) => !!((S.lib || []).find((d) => d.rel === r) || {}).locked;
-  const b1 = (r) => wf && (!!((T[r] || {}).done || [])[7] || locked(r));
-  const left = run.rels.filter((r) => r !== cur && inTestRun(r) && !b1(r)), sk = (r) => (T[r] || {}).skipped_at || 0;
+  const left = run.rels.filter((r) => r !== cur && inTestRun(r) && !testDone(r)), sk = (r) => (T[r] || {}).skipped_at || 0;
   return left.find((r) => !sk(r)) || left.sort((a, b) => sk(a) - sk(b))[0] || null; }
 function testPct([r, o]) { return o ? Math.round(100 * r / o) : null; }
 function testScoreHtml(run, big) {
