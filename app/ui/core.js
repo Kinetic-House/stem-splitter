@@ -30,7 +30,7 @@ let toastT = 0;
 function toastShow(t) { t.style.display = 'block'; const cv = $('#cv'), r = cv && cv.offsetParent ? cv.getBoundingClientRect() : null;
   if (r && r.width > 0) { t.style.left = (r.left + r.width / 2) + 'px'; t.style.top = 'auto'; t.style.bottom = Math.max(8, innerHeight - r.bottom + 16) + 'px'; }
   else { t.style.left = '50%'; t.style.top = 'auto'; t.style.bottom = '16px'; } }
-// Andy 2026-12-17 23:43: two kinds of note. A note about the open song = toast(): a dark note over the waveform,
+// Andy 2026-12-17 23:43: two kinds of note. A note about the open song = toast(), the "waveform pop-up" (Andy's name, 08:12 Dec 18): a dark note over the waveform,
 // white words, its tip (3rd argument) only shows while the mouse is on the note, and it stays a little longer (2.5-6 s, held while hovered).
 // An app-wide note (folders, scans, export, Push, presets) = status(): the strip along the bottom, like Live's status bar.
 function toastHide() { $('#toast').style.display = 'none'; }

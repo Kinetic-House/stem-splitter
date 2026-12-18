@@ -100,6 +100,7 @@ The screen words changed several times; the code kept its first names so saved s
 | Preferences | `settings` | |
 | Refresh folders | `rescanDrive()` | Was "Rescan drive". |
 | Non-musical intro | `intro_has_music` is false | Was "loose" / "free-time" intro. |
+| Waveform pop-up | `toast()` (`#toast`) | The dark message over the waveform about the open song. App-wide messages go to the status line (`status()`, `#footbar`). |
 | Tonal | `ton` | Never "keys": only 4 tracks (Full, Drums, Tonal, Vocals). |
 
 The Warping terms above (Drop, Drum start, Pickup clip starts, tonA/tonB) are history: clips now all start on Bar 1 and run whole; only rack pads loop.
