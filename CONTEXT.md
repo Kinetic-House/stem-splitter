@@ -82,6 +82,28 @@ One word per idea, used in every label, tooltip and message.
 - **Learn**: Only Scan getting better from set songs (the old "training", "teach", "lessons", "tuning"). A lit bulb means Scan learns from that song. "Scan learned from 12 songs", "Learn now".
 - **Refresh folders**: Re-read the drive's folder list (the old "Rescan drive"). Nothing is analysed.
 
+### Screen words vs code words (2026-12-18)
+
+The screen words changed several times; the code kept its first names so saved songs still open. Full glossary for Andy: https://claude.ai/artifact/B8ncsbNxSph8hbg9mfGxmL
+
+| On screen | In the code | Note |
+| --- | --- | --- |
+| Bar 1 | `drop` (saved marks), `one` (Check step, `place_one`, `music_bar1`) | Was Drop, The One, Groove. Since 2026-12-18: the first bar line where Drums or Tonal plays. |
+| Check | `learn` (checking mode, `S.tab === 'learn'`), step `answer`, `train` / `rails` | The code's "learn" is Andy checking, not Scan learning. Check steps: Beats = `start`, Fills = `loops`, Bar 1 = `one`. |
+| Learn | `learner.py` (`lessons`, `on_confirm`, `autoLessons`), `tuning`, `earn` | Scan getting better from set songs. |
+| Set | `confirmed` or `locked` | Was Confirm, then Lock. |
+| Waiting | state `waiting`, step `listen` | |
+| To check | piles `easy` / `check` / `hard`, state `answer` | One list on screen. |
+| Song list | `tray` | Export tray is `#fixtray`. |
+| Drums / Tonal / Vocals bars | `lanes` (`lane_cuts`) | Was "Lane". |
+| Shuffle / Triplet / No beat | `swung` / `slow128`, `in3` / `nobeat` | |
+| Preferences | `settings` | |
+| Refresh folders | `rescanDrive()` | Was "Rescan drive". |
+| Non-musical intro | `intro_has_music` is false | Was "loose" / "free-time" intro. |
+| Tonal | `ton` | Never "keys": only 4 tracks (Full, Drums, Tonal, Vocals). |
+
+The Warping terms above (Drop, Drum start, Pickup clip starts, tonA/tonB) are history: clips now all start on Bar 1 and run whole; only rack pads loop.
+
 ### App screens (ADR 0094)
 
 - **Song status**: Where a song is, from one rule set (`app/ui/status.js`): its step (Waiting, Check, Export or Problems), and whether it is set, exported, or ready to export.
