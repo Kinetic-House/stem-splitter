@@ -1141,3 +1141,5 @@ body.shell #songbar{z-index:var(--z-bar)}  /* above the ruler + slide-outs so th
 #settings .card h3{margin-bottom:var(--sp-2)}
 #settings .card .ex{margin-top:var(--sp-2)}
 #settings .card label input.sel,#settings .card label select.sel{background:var(--grey-900)}
+/* Home / Tests / Export tabs: no white focus box (it showed as two white edges around a clicked tab, Andy 01:41 Dec 18); a focused tab brightens its icon instead, the white underline marks the open one */
+.rptabs button:focus-visible{outline:0;color:var(--grey-0)}.rptabs button:not(.on):focus-visible{background:var(--grey-750)}
