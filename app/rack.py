@@ -179,34 +179,18 @@ def _macros(dev, names: list, keymidi: dict | None = None):
     _set(dev, "ChainSelector/Timeable/Manual", 0)
 
 
-def zero_offset(files: dict, info: dict, tags: list, beat: float, win=0.001, ctx=0.005) -> float:
+def zero_offset(files: dict, info: dict, tags: list, beat: float) -> float:
     """Andy 20:33 Dec 18: a pad's start nudges by under 1 ms (returned as seconds) to where the stems it plays are all closest
-    to the zero line, so a pad hit doesn't click. Each file is read at its own time for this beat and scaled by its own
-    loudness. The parts on screen stay on the beat; only the pad's start time in the rack moves. 0.0 when nothing is readable."""
-    import numpy as np
-    import soundfile as sf
-    ws = []
+    to the zero line, so a pad hit doesn't click. Each file is read at its own time for this beat; the nudge itself is
+    Bar 1's (bar1.zero_offset). The parts on screen stay on the beat; only the pad's start time in the rack moves."""
+    import bar1
+    reads = []
     for t in tags:
         try:
-            sr, _, mk = info[t]
-            t0 = _interp(mk, beat, 0, 1)
-            with sf.SoundFile(str(files[t])) as fh:
-                a = max(0, int((t0 - ctx) * sr)); fh.seek(a)
-                y = fh.read(int(2 * ctx * sr), always_2d=True)
+            reads.append((files[t], _interp(info[t][2], beat, 0, 1)))
         except Exception:  # noqa: BLE001
             continue
-        if not len(y):
-            continue
-        y = y.mean(axis=1); sc = float(np.sqrt(np.mean(y ** 2)))
-        if sc >= 1e-5:
-            ws.append((y / sc, sr, (a / sr) - t0))
-    if not ws:
-        return 0.0
-    cand = np.arange(-win, win + 1e-9, 1 / 96000)
-    cost = np.zeros(len(cand))
-    for y, sr, off in ws:
-        cost += np.abs(np.interp(cand, off + np.arange(len(y)) / sr, y))
-    return float(cand[int(np.argmin(cost + 1e-4 * np.abs(cand) / win))])
+    return bar1.zero_offset(reads)
 
 
 def _simpler(adp, f: Path, info, beat: float, st: dict, dz: float = 0.0):
