@@ -1196,3 +1196,4 @@ body.shell #songbar{z-index:var(--z-bar)}  /* above the ruler + slide-outs so th
 .sptest{display:grid;grid-template-columns:16px 1fr 70px 44px;gap:var(--sp-2);align-items:center;padding:5px 4px;border-radius:var(--radius);cursor:pointer}
 .sptest:hover{background:var(--grey-750)}.sptest.on .nm{color:var(--grey-0)}.sptest .mut{font-size:var(--fs-label)}.sptest>span:last-child{text-align:right}
 .spnext{margin:var(--sp-1) 0 var(--sp-2)}
+#wavewrap>#rlhint.bubble.dock{position:fixed}  /* Andy 05:31 Dec 18: docked bottom left of the library, above the waveform toolbar */

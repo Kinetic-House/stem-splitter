@@ -97,7 +97,7 @@ function rlLoop() { const q = rlQ(); if (!railsOn() || RL.play || !q || !S.full 
   zoomTo(s.a - barLen(), (s.b - s.a + 2 * barLen()) / rlRoom()); S.cursor = s.at; RL.sig = rlSig(); play(null, a, [a, b]); }
 // Andy 06:28-06:30 Dec 16: in Learn the play-from line always sits left of the question box. rlRoom = the share of the
 // waveform left of the box (the loop fits there); rlKeepLeft scrolls the view when the line lands under the box.
-function rlBox() { const bx = $('#wavewrap>#rlhint.bubble'), cv = $('#cv'); if (!bx || !cv || !cv.clientWidth) return null; const L = bx.offsetLeft - cv.offsetLeft;
+function rlBox() { const bx = $('#wavewrap>#rlhint.bubble'), cv = $('#cv'); if (!bx || !cv || !cv.clientWidth || bx.classList.contains('dock')) return null; const L = bx.offsetLeft - cv.offsetLeft;
   return L > cv.clientWidth / 2 ? { L, W: cv.clientWidth } : null; }  // a box on the left edge leaves the line alone
 function rlRoom() { const b = rlBox(); return b ? Math.max(0.3, (b.L - 40) / b.W) : 1; }
 function rlKeepLeft() { if (!railsOn() || S.playing || S.cursor == null || !S.span) return; const b = rlBox(); if (!b) return;
