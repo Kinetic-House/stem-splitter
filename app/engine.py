@@ -706,11 +706,10 @@ def tray_step(rel, step, val):
 
 
 # ---------- beats ----------
-def drum_hits(song: Path):
-    """Hit times (s) heard in the Drums stem, for the warp strip's hit marks and snapping (spectral flux, so a hihat over a
-    steady bed of hats still shows). Found once per stem and saved in STATE/hits/ (rebuilt when the file changes); None
-    when there is no drum stem."""
-    f = stem_path(song, "drm")
+def stem_hits(song: Path, tag: str = "drm"):
+    """Hit times (s) heard in one stem (spectral flux, so a hihat over a steady bed of hats still shows). Found once per
+    stem file and saved in STATE/hits/ (rebuilt when the file changes); None when the song has no such stem."""
+    f = stem_path(song, tag)
     if not f or "Silent stems" in str(f.parent) or not Path(f).exists():
         return None
     import hashlib
@@ -727,6 +726,11 @@ def drum_hits(song: Path):
     hits = flux_hits(f)
     _write_bytes(cf, json.dumps(hits).encode())
     return hits
+
+
+def drum_hits(song: Path):
+    """The Drums stem's hits, for the warp strip's hit marks and snapping (Andy 17:23 Dec 18)."""
+    return stem_hits(song, "drm")
 
 
 def beats_for(song: Path):
@@ -1938,6 +1942,7 @@ def write_full_warp(song: Path, drop_t: float | None, half: bool, why: str = "th
     aps.LIVE_AUTO = live == "auto"
     aps.STRAIGHT_FIT = 0.0 if live == "pick" else straight_fit_learned()  # Andy 23:55 Dec 15: learned from his grid fixes
     aps.INTRO_MUSIC = lambda p, t: intro_has_music(Path(p), t)  # Andy 06:30 Dec 18: non-musical intro = no music, no pattern
+    aps.BAR1_HITS = lambda p, kind: stem_hits(Path(p), kind)  # Andy 18:41 Dec 18: Bar 1 on the Drums' hit, else the Tonal's
     dj = None
     if drop_t is not None:
         dj = aps.undo_dir(song.parent) / f"drop-{abs(hash(song.name))}.json"
@@ -1950,6 +1955,7 @@ def write_full_warp(song: Path, drop_t: float | None, half: bool, why: str = "th
     finally:
         fp.song_beats = orig
         aps.LIVE_BAR, aps.LIVE_DRM, aps.LIVE_AUTO, aps.STRAIGHT_FIT, aps.INTRO_MUSIC = 0, None, False, 0.0, None
+        aps.BAR1_HITS = None
         aps.ANCHOR_TON = None
         if dj and dj.exists():
             dj.unlink()
