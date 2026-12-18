@@ -105,7 +105,10 @@ def set_step(rel: str, step: int, done: bool | None = None, at: int | None = Non
         d = _read()
         x = _rec(d, rel)
         if done is not None:
+            ck = set(x.get("checked") or [])  # Andy 19:09-19:10 Dec 18: only steps he walks in Check teach Scan
             x["done"][int(step)] = bool(done)
+            (ck.add if done else ck.discard)(int(step))
+            x["checked"] = sorted(ck)
         x["step"] = int(at if at is not None else step)
         x["at"] = time.time()
         _write(d)
@@ -134,6 +137,7 @@ def finish(rel: str, how: str) -> dict:
         d = _read()
         x = _rec(d, rel)
         if how == "confirm":
+            x["checked"] = sorted(set(x.get("checked") or []) | {int(x.get("step") or 0)})  # the last step, set at the end of Check
             x["done"] = [True] * NSTEPS
             x.pop("left_open", None)
             x["confirmed_at"] = time.time()
@@ -481,3 +485,16 @@ def import_lab(files: list | None = None) -> dict:
         _write(d)
     got["missing"] = sorted({m for m in got["missing"] if m})[:50]
     return got
+
+
+def checked_steps() -> dict:
+    """Andy 19:09-19:10 Dec 18: Scan learns only from what he checked in Check, step by step: a full Check teaches every
+    step, a Beats + Bar 1 test check teaches Beats and Bar 1. rel -> set of steps (0 Beats, 7 Bar 1, 2 Parts, 1 Drums,
+    4 Chords + key). A Set elsewhere (padlock) ticks every step done but teaches nothing. Older records count nothing:
+    their done flags also came from imports and Sets (37 "Beats done" songs on the Mac, Dec 18), so they start clean."""
+    out = {}
+    for rel, x in (_read().get("songs") or {}).items():
+        ck = x.get("checked")
+        if ck:
+            out[rel] = set(int(i) for i in ck)
+    return out

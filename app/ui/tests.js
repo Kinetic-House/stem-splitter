@@ -68,6 +68,18 @@ function testsHtml() {
 // like Scores did. Left: each score, this test next to all songs (with its trend). Right: the tests (click one to show
 // it, or make the next) and what Scan learned. No Learn now (thread "Merge the app's steps into fewer": every set song teaches).
 const BOARD_NAME = { one: 'Bar 1', next: 'Next part', intro: 'Intro', tempo: 'Tempo', parts: 'Parts', fills: 'Fills' };
+// Andy 19:09-19:10 Dec 18: Scan learns from what he checked, only when he presses Teach Scan. A full Check teaches every
+// step; a Beats + Bar 1 test check teaches Beats and Bar 1. A song set elsewhere (padlock) teaches nothing.
+function teachHtml() {
+  const L = S.tuning && S.tuning.learner; if (!L) { if (!S.tuning && typeof loadTuning === 'function' && !S.teachLoad) { S.teachLoad = 1; loadTuning().then(() => procRender(true)); } return rcap('Teach Scan') + '<div class="trsub">Loading…</div>'; }
+  const run = L.run || {}, r = L.ready || {}, n = (r.beats || 0) + (r.bar1 || 0) + (r.parts || 0), last = (L.lessons || [])[0];
+  if (run.running && !S.teachPoll) S.teachPoll = setTimeout(() => { S.teachPoll = null; loadTuning().then(() => procRender(true)); }, 5000);
+  const what = `Checked songs to learn from: Beats ${r.beats || 0} · Bar 1 ${r.bar1 || 0} · Parts ${r.parts || 0}`;
+  return rcap('Teach Scan') + `<div class="trsub">${run.running ? esc(run.step || 'Scan is learning…') : what}</div>`
+    + (run.error ? `<div class="trsub" style="color:var(--needs)">Last time it stopped: ${esc(run.error)}</div>` : '')
+    + (last ? `<div class="trsub">Last taught ${esc((last.at || '').slice(5, 16))}: ${last.undone ? 'undone' : last.changed ? `changed ${last.changed} song${last.changed === 1 ? '' : 's'}` : 'nothing helped yet'}</div>` : '')
+    + `<button class="tlink spnext" data-teach ${run.running || !n ? 'disabled' : ''} title="Scan tries new numbers on the steps you checked, keeps only what gets more of your answers right, then redoes the songs you haven't set">Teach Scan</button>`;
+}
 function scanPageHtml() {
   const run = testsShownRun(), T = S.tests || { runs: [] };
   const pc = (v) => (v && v[1] ? Math.round(100 * v[0] / v[1]) : null);
@@ -86,6 +98,7 @@ function scanPageHtml() {
   const busy = S.testsMaking ? 'disabled' : '', unfinished = !!testRun();
   let right = rcap('Tests') + (runs || '<div class="trsub">No tests yet.</div>') + `<button class="tlink spnext" data-tnext ${busy} title="${T.size || 50} new songs with stems, spread across your folders (a mix of tempos, feels and openings)${unfinished ? '. The open test stays in the list' : ''}">+ Make the next test</button>`;
   const tc = toolCounts(), pl = (k) => `${k} song${k === 1 ? '' : 's'}`;
+  right += teachHtml();
   right += rcap('Fix songs') + `<div class="fixtools">`
     + `<button class="tlink" data-fix="update" ${tc.run || !tc.old ? 'disabled' : ''} title="Songs scanned by an older Scan get today's Bar 1, parts and warp (old warps are kept; set songs never change)">Update ${pl(tc.old)} to today's Bar 1</button>`
     + `<button class="tlink" data-fix="keys" ${tc.run || !tc.fin ? 'disabled' : ''} title="Read the keys again (names change only at Export)">Check keys (${pl(tc.fin)})</button>`
@@ -106,6 +119,7 @@ document.addEventListener('keydown', (e) => { const i = e.target.closest && e.ta
   if (e.key === 'Enter') { e.preventDefault(); testRenameSave(i); } else if (e.key === 'Escape') { e.preventDefault(); S.tRenaming = null; procRender(true); } }, true);
 document.addEventListener('focusout', (e) => { const i = e.target.closest && e.target.closest('.tren'); if (i && S.tRenaming === +i.dataset.tren) testRenameSave(i); });
 document.addEventListener('click', async (e) => {
+  if (e.target.closest('[data-teach]')) { try { const x = await api('/api/learner/start', {}); status(x.started ? 'Scan is learning from your checked songs…' : `Not started: ${x.why}`, 5000); } catch (y) { status(y.message, 4000); } setTimeout(() => loadTuning().then(() => procRender(true)), 1200); return; }
   const tp = e.target.closest('[data-tpick]'); if (tp && tp.classList.contains('on')) return testRenameStart(+tp.dataset.tpick);  // click the shown test again to rename it (Andy 04:28 Dec 18)
   if (tp) { S.testPick = +tp.dataset.tpick; S.testTodoKey = null; listChanged(); renderTray(); shellRender(true); testsOpenRun(); return procRender(true); }
   const nx = e.target.closest('[data-tnext]'); if (!nx || nx.disabled) return; S.testsMaking = true; procRender(true);
