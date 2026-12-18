@@ -30,7 +30,9 @@ function wpMainTempo(pts) {  // the most-used tempo, or null when the song doesn
     if (n > bestN) { bestN = n; best = 60 * n / pile.reduce((a, x) => a + 60 * x.beats / x.bpm, 0); } }
   return best && sc.some((s) => s.beats >= 16 && Math.abs(s.bpm / best - 1) > 0.06) ? best : null;
 }
-function wpSongTempo(pts) { const n = pts.length; return wpMainTempo(pts) || 60 * (pts[n - 1][0] - pts[0][0]) / ((pts[n - 1][1] - pts[0][1]) || 1); }
+// Andy 06:48 Dec 18: "the app stretches the song to the nearest whole number": the song plays at its tempo rounded
+function wpSongTempo(pts) { const n = pts.length, t = wpMainTempo(pts) || 60 * (pts[n - 1][0] - pts[0][0]) / ((pts[n - 1][1] - pts[0][1]) || 1); return Math.round(t) || t; }
+function wpBpmTxt(x) { return String(+(+x).toFixed(2)); }  // 118 stays "118"; a half-time 58.5 stays "58.5"
 // the warped timeline for a map: the song's own tempo (wpSongTempo) and where beat B0 sits
 function wpTimeline(pts, dur) {
   const bpm = wpSongTempo(pts);

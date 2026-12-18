@@ -392,7 +392,8 @@ def _folder_bpms(folder: Path):
                 if len(bb) > 8:  # on the same walked beats the warp markers sit on (a tracker slip can't fake a change)
                     rb, _k = _fp().regular_beats(bb, float(bb[0]))
                     m = main_tempo([[float(i), float(t)] for i, t in enumerate(rb) if i % 4 == 0])
-                out[name] = round(float(m if m is not None else fit(bb)), 2)
+                t = float(m if m is not None else fit(bb))
+                out[name] = float(round(t)) or round(t, 2)  # Andy 06:48 Dec 18: songs play at a whole-number tempo
             except Exception:  # noqa: BLE001
                 pass
     except Exception:  # noqa: BLE001
