@@ -4366,7 +4366,7 @@ def first_instrument(s, until_t):
     return min(starts) if starts else None
 
 
-BAR1_MODE = "downbeat"  # "downbeat": Beat This's own bar lines (Dec 18 fix); "groove": count back from the groove
+BAR1_MODE = "groove"  # "groove": count back from the groove (27 of 46 set songs); "downbeat": Beat This's bar lines (23 of 46, Dec 18 test)
 
 
 def _grid_back(bt, t_from):
@@ -4388,10 +4388,10 @@ def music_bar1(s, beats, groove_t, tol=0.12, downs=None, mode=None):
     """Andy 06:28 + 06:54 Dec 18: Bar 1 goes on the first bar line where the Drums or Tonal stem plays (an intro
     starting on an upbeat gets the next downbeat). A non-musical intro (no Drums or Tonal before the groove) keeps
     Bar 1 at the groove. Returns seconds.
-    mode "downbeat" (Dec 18 07:3x fix): the first of Beat This's bar lines at or after the first instrument, its bar
-    lines carried back to the song's start; Bar 1 snaps onto a beat of the grid. The count-back from the groove landed
-    1-3 beats off his bar on 16 of 17 misses, because the groove guess wasn't on his bar.
-    mode "groove": counts back from the groove in whole bars (the groove stays on a 1)."""
+    mode "groove" (default): counts back from the groove in whole bars (the groove stays on a 1), the beat grid
+    carried back to the song's start (Beat This often starts a beat or two after the music).
+    mode "downbeat": the first of Beat This's bar lines at or after the first instrument. Tested Dec 18 on 46 set
+    songs: 23 right vs 27 for "groove" (Beat This's bar lines sit a beat off his bar on songs the groove gets right)."""
     import numpy as np
     mode = mode or BAR1_MODE
     bt = np.asarray(beats, float)
