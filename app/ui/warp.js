@@ -151,6 +151,17 @@ function wpOnsets(chans, sr) {
 // the drum pieces: cut points (samples in the original), and where each piece starts and ends in the output
 function wpCuts(chans, sr) { return [0].concat(wpOnsets(chans, sr).filter((x) => x > 0)).concat([chans[0].length]); }
 const wpPieces = (cuts, sr, tl, nOut) => cuts.slice(0, -1).map((a, s) => [Math.round(tl.u(a / sr) * sr), Math.min(nOut, Math.round(tl.u(cuts[s + 1] / sr) * sr))]);
+// where the tail loop of a drum piece [a, b) starts: within the last 25-90 ms, the spot whose first XF samples best match the last XF samples
+// of the piece (so the jump back from b to there is seamless), preferring a short loop; a short piece loops its second half as before
+function wpTailLoop(c, a, b, XF, sr) {
+  const len = b - a, minL = Math.round(sr * 0.025), maxL = Math.min(len >> 1, Math.round(sr * 0.09));
+  if (maxL < minL) return a + (len >> 1);
+  const e0 = b - XF; let ee = 1e-9; for (let i = 0; i < XF; i++) ee += c[e0 + i] * c[e0 + i];
+  let best = -Infinity, bl = maxL;
+  for (let L = minL; L <= maxL; L += 2) { const s0 = b - L; let xy = 0, yy = 1e-9; for (let i = 0; i < XF; i += 2) { const x = c[e0 + i], y = c[s0 + i]; xy += x * y; yy += y * y; }
+    const sc = xy / Math.sqrt(yy * ee) - 0.15 * (L - minL) / (maxL - minL || 1); if (sc > best) { best = sc; bl = L; } }
+  return b - bl;
+}
 // lay the pieces from..to (indexes) into output samples r0..r1 (each piece writes only its own o0..o1)
 function wpBeatsRender(chans, sr, cuts, pcs, from, to, r0, r1) {
   const C = chans.length, XF = Math.round(sr * 0.004), out = chans.map(() => new Float32Array(r1 - r0));
@@ -162,7 +173,10 @@ function wpBeatsRender(chans, sr, cuts, pcs, from, to, r0, r1) {
         for (let i = 0; i < need; i++) { const k = o0 + i - r0; if (k < 0 || o0 + i < 0) continue; const f = i > need - XF ? (need - i) / XF : 1; dst[k] += src[a + i] * f; } }
       else { // slower: the whole piece, then its second half again and again (crossfaded) until the next hit
         for (let i = 0; i < len; i++) { const k = o0 + i; if (k >= 0) dst[k - r0] += src[a + i] * (i >= len - XF ? (len - i) / XF : 1); }
-        const L0 = a + (len >> 1), Ll = b - L0; let pos = o0 + len - XF;
+        // Andy 22:02 Dec 18 "the drums stutter when it crosses a warp marker": the tail used to repeat the piece's SECOND HALF (a jump
+        // back of 100 ms or more, heard as a stutter on every slowed stretch). Now the loop is only the last few tens of ms, at the
+        // spot where the end of the piece matches best (wpTailLoop), so the extra time is filled with the sound's own sustain.
+        const L0 = wpTailLoop(chans[0], a, b, XF, sr), Ll = b - L0; let pos = o0 + len - XF;
         if (Ll > 4 * XF) while (pos < o1) { for (let i = 0; i < Ll && pos + i < o1; i++) { const k = pos + i; if (k < 0) continue; const fi = i < XF ? i / XF : 1, fo = i >= Ll - XF ? (Ll - i) / XF : 1, end = o1 - k < XF ? (o1 - k) / XF : 1; dst[k - r0] += src[L0 + i] * fi * fo * end; } pos += Ll - XF; }
       } }
   }
@@ -183,7 +197,7 @@ function wpBeatsPart(chans, sr, tl, oldTl, cuts) {
   const r0 = Math.max(0, Math.min(pcs[f][0], old[f][0])), r1 = Math.min(nOut, Math.max(pcs[t - 1][1], old[t - 1][1]));
   return { r0, out: wpBeatsRender(chans, sr, cuts, pcs, f, t, r0, r1), cuts };
 }
-if (typeof module !== 'undefined') module.exports = { wpInterp, wpTimeline, wpIsStraight, wpStretch, wpStretchPart, wpOnsets, wpBeats, wpBeatsPart };
+if (typeof module !== 'undefined') module.exports = { wpInterp, wpTimeline, wpIsStraight, wpStretch, wpStretchPart, wpOnsets, wpBeats, wpBeatsPart, wpTailLoop };
 
 // ---------- in the page: one warped copy per audio (full song or a stem), made in the background ----------
 if (typeof window !== 'undefined') {
@@ -195,7 +209,7 @@ const wpSig = (pts) => pts.map((p) => (+p[0]).toFixed(4) + ':' + (+p[1]).toFixed
 function wpPts() { if (!S.warp || S.warp.length < 2 || S.version) return null; const p = mapPts(); return p && p.length >= 2 ? p : null; }
 function wpWorker() {
   if (WP.worker) return WP.worker;
-  const code = [wpInterp, wpSections, wpMainTempo, wpSongTempo, wpTimeline, wpPlan, wpPick, wpFit, wpRender, wpStretch, wpStretchPart, wpOnsets, wpCuts, wpBeatsRender, wpBeats, wpBeatsPart].map(String).join('\n') +
+  const code = [wpInterp, wpSections, wpMainTempo, wpSongTempo, wpTimeline, wpPlan, wpPick, wpFit, wpRender, wpStretch, wpStretchPart, wpOnsets, wpCuts, wpTailLoop, wpBeatsRender, wpBeats, wpBeatsPart].map(String).join('\n') +
     '\nconst wpWant = ' + String(wpWant) + ', wpPieces = ' + String(wpPieces) + ';' +
     // a job: the whole stretch, or (old map + its saved state given) only the part that changed; null part = do the whole
     '\nonmessage = (e) => { const { id, pts, oldPts, st, dur, sr, chans, mode } = e.data, tl = wpTimeline(pts, dur), beats = mode === "beats";' +
