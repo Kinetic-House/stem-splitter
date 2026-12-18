@@ -70,3 +70,7 @@ def test_the_pages_dragged_one_counts_as_a_bar1_move():
     assert not E.bar1_move_only({"drop": 1.63, "anchor": [8, 7.3]})
     assert not E.bar1_move_only({"drop": 1.63}, refit="x")
     assert not E.bar1_move_only({"regrid": True})
+
+
+def test_regrid_from_this_one_rebuilds():
+    assert not E.bar1_move_only({"drop": 1.63, "regrid": True, "rebuild": True})

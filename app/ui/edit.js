@@ -42,7 +42,7 @@ async function gridRebuild() {
   const GL = 'Rebuilding the grid from your Bar 1…', cov = setTimeout(() => { SAVING.push(GL); savingSet(); }, 150);
   try {
     S.edit.stems_later = true;  // the server answers once the song's grid is written; the stems follow (Andy 20:51)
-    await draftBegin(rel); S.lastSaved = null; const ok = await saveSong(true, true, true, true); delete S.edit.stems_later; if (!ok || S.song !== rel) return;
+    await draftBegin(rel); S.lastSaved = null; const ok = await saveSong(true, true, true, true); delete S.edit.stems_later; delete S.edit.rebuild; if (!ok || S.song !== rel) return;
     const info = S.lastSaved && S.lastSaved.rel === rel && S.lastSaved.warp ? S.lastSaved : await api('/api/song?fast=1&rel=' + encodeURIComponent(rel)); if (S.song !== rel) return;
     if (gen !== S.autoGen) { S.autoAgain = true; return; }  // moved again meanwhile: the next run takes it
     if (drop !== undefined) { S.grooveMoved = { rel, t: +drop }; S.flash1 = { rel, until: Date.now() + 2200, oldT: oldDrop }; setTimeout(() => { if (S.flash1 && Date.now() >= S.flash1.until - 20) { S.flash1 = null; if (S.song === rel) draw(); } }, 2300); }

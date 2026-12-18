@@ -2114,9 +2114,10 @@ def save_song(rel: str, edit: dict, bulk: bool = False):
 
 def bar1_move_only(edit: dict, refit=None) -> bool:
     """True when the save is only a new Bar 1. The page always adds regrid=True to a dragged 1 (edit.js autoGrid), so
-    regrid alone doesn't mean a rebuild; a tempo change (half/double), the Fix button, an anchor or his own markers do."""
+    regrid alone doesn't mean a rebuild; a tempo change (half/double), the Fix button, an anchor, his own markers or
+    "Regrid from this 1" (right-click the ruler's 1, rebuild=True) do."""
     return ("drop" in edit and edit.get("drop") is not None and not refit
-            and not any(edit.get(k) for k in ("markers", "half", "double", "anchor", "fit_intro")))
+            and not any(edit.get(k) for k in ("markers", "half", "double", "anchor", "fit_intro", "rebuild")))
 
 
 def move_bar1_markers(mk, drop: float):
