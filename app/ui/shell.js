@@ -237,7 +237,7 @@ function rpRender(force) {
   const go = $('#rpgo');
   // Andy 16:59 Dec 16: the corner button follows the tab: the lightbulb on Tests (lit while learning), Export on
   // Export, none on Home
-  const xp = !learn && S.panel === 'export', bulb = learn || S.panel === 'tests';
+  const xp = !learn && S.panel === 'export', bulb = learn && S.panel !== 'tests';  // Andy 01:47 Dec 18: on Tests, Check is in the test box (tests.js checkBtnHtml); the corner bulb is only the stop button while checking elsewhere
   go.hidden = !xp && !bulb; go.classList.toggle('lit', learn);  // on Export, 'lit' = settings open (set below)
   // Andy 20:09 Dec 16: on Export the button is an export icon, the same place and style as the lightbulb
   if (xp) { const n = batchGoing().length, busy = S.rkBusy, lab = busy ? 'Exporting…' : `Export ${n} rack${n === 1 ? '' : 's'}`; go.innerHTML = ICON.exp; go.dataset.sh = 'xset'; go.disabled = !n && !S.rpSetOpen && !busy;  /* Andy 15:29 Dec 17 (audit 16): grey until the tray has songs */ go.classList.toggle('lit', !!S.rpSetOpen);
@@ -453,10 +453,13 @@ function songScoreHtml() { const rel = S.song; if (!rel) return '<div class="scs
   let h = `<div class="scsong"><div class="schd">This song</div><div class="scname" title="${esc(rel)}">${esc(nm)}</div>`;
   if (!r) return h + '<div class="trsub">Loading…</div></div>';
   const order = typeof TORDER !== 'undefined' ? TORDER : [0, 2, 1, 4, 5];
+  // Andy 01:59 Dec 18: one plain line per step, the same words as the song's Results view ("3 of 10 right"); the
+  // one-box-per-marker detail lives only in Results (results.js)
   order.forEach((i, n) => { const st = r.steps.find((x) => x.step === i); if (!st) return; const cur = S.tstep === i, cls = st.done ? 'ok' : cur ? 'cur' : st.none ? 'off' : '';
-    const bx = st.none ? '<span class="trsub">no stem</span>' : st.boxes.map((b) => `<i class="scb ${b.s}" title="${esc(b.tip)}"></i>`).join('');
-    h += `<div class="scrow ${cls}"><span class="scn">${n + 1}</span><span class="scl">${esc(st.name)}</span><span class="scbx">${bx}</span></div>`; });
-  return h + '<div class="sckey"><i class="scb ok"></i>Scan was right <i class="scb fix"></i>you fixed <i class="scb todo"></i>to check</div></div>'; }
+    const ok = st.boxes.filter((b) => b.s === 'ok').length, fx = st.boxes.filter((b) => b.s === 'fix').length;
+    const sum = st.none ? '<span class="td">no stem</span>' : ok + fx ? `<span class="${fx ? 'fx' : 'ok'}">${ok} of ${ok + fx} right</span>` : st.done ? '<span class="ok">done</span>' : `<span class="td">${cur ? 'now' : 'to check'}</span>`;
+    h += `<div class="scrow ${cls}"><span class="scn">${n + 1}</span><span class="scl">${esc(st.name === 'Start' ? 'Bar 1' : st.name)}</span><span class="scv">${sum}</span></div>`; });
+  return h + '</div>'; }
 
 // Andy 23:30 Dec 17: the panel header's gear became ⋯, one menu holding the watched-folder settings and Preferences
 // (it replaces the set-folder icon that sat next to it on Home, and Preferences > Folders' "Watched folders start").

@@ -46,16 +46,29 @@ function testsHtml() {
   let top;
   if (cur) { const n = cur.rels.length, d = cur.done.length;
     top = `<div class="trun cur"><div class="trh"><b>${esc(cur.name)}</b><span class="mut">${d} of ${n} done</span></div>
-      <div class="tbar" aria-hidden="true"><i style="width:${n ? Math.round(100 * d / n) : 0}%"></i></div>${testScoreHtml(cur, true)}
+      <div class="tbar" aria-hidden="true"><i style="width:${n ? Math.round(100 * d / n) : 0}%"></i></div>${checkBtnHtml(n - d)}${S.tab === 'learn' ? '' : testScoreHtml(cur, true)/* Andy 01:59 Dec 18: while checking, the song's steps take the room */}
 </div>`; }  // Andy 06:11 Dec 17: the run's songs are listed in the library only, not here
   // Andy 01:49 Dec 17: "wouldnt make the next run and the lightbulb icon do the same thing?": one button, the lightbulb
-  else top = `<div class="trun cur"><div class="trh"><b>No test running</b></div><div class="hnote">${(T.runs || []).length ? 'The last run is finished.' : 'No test runs yet.'} The lightbulb makes the next run (${T.size} songs the app is least sure of, a mix of kinds) and starts it.</div></div>`;
+  else top = `<div class="trun cur"><div class="trh"><b>No test running</b></div><div class="hnote">${(T.runs || []).length ? 'The last run is finished.' : 'No test runs yet.'} Check makes the next run (${T.size} songs Scan is least sure of, a mix of kinds) and starts it.</div>${checkBtnHtml(0)}</div>`;
   const rows = past.map((r) => `<div class="trow" title="Made ${esc(r.made || '')}"><span class="nm">${esc(r.name)}</span><span class="mut">${r.done.length}/${r.rels.length}</span>${testScoreHtml(r, false)}</div>`).join('');
   // the learner's overall score on all his answers, with Scores ▸ (was the song bar's right end; Andy 01:28 Dec 17)
   const all = `<div class="tall" title="All the songs you've set, not just this run"><span class="tph">All songs</span>${statHtml()}</div>`;
   return `<div class="rpbody tbot">${top}${rows ? `<div class="tpast"><div class="tph">Earlier runs</div>${rows}</div>` : ''}${all}</div>`;
 }
-// the lightbulb on Tests: open the run's songs, then Learn (on the run's first song still to do)
+// Andy 01:47 Dec 18: the Check button sits in the test box (was the corner lightbulb), naming the next song
+function checkBtnHtml(left) {
+  const on = S.tab === 'learn', nx = !on && left ? testNextRel(null) : null, ld = nx && (S.lib || []).find((y) => y.rel === nx), nm = nx ? (ld && ld.title) || shortName(nx).split(' – ').pop() : '';
+  const lab = on ? 'Checking' : left ? `Check next song${nm ? ' · ' : ''}<span class="nm">${esc(nm)}</span>` : 'Check: make the next test run';
+  return `<button class="tcheck ${on ? 'lit' : ''}" data-sh="${on ? 'learnoff' : 'learn'}" aria-pressed="${on}" title="${on ? 'Click to stop checking (Esc)' : left ? 'Open the next song still to check, one question at a time' : 'Make the next test run and start it'}">${ICON.bulb}<span class="nm">${lab}</span>${on ? '<span class="n">Esc to stop</span>' : left ? `<span class="n">${left} left</span>` : ''}</button>`; }
+// Andy 01:52 Dec 18: "make what scan actually got right a column in the library": on Tests, each set test song shows
+// 4 lines (Bar 1 · Intro · Parts · Drums): green Scan right, orange Scan missed, grey not scored. Server: testruns._marks.
+const SCAN_KEYS = [['one', 'Bar 1'], ['intro', 'Intro'], ['parts', 'Parts'], ['drums', 'Drums']];
+function scanMarks(rel) { if (!testsOnly()) return null; const r = testsShownRun(); return (r && r.marks && r.marks[rel]) || null; }
+function scanRank(rel) { const m = scanMarks(rel); return m ? -SCAN_KEYS.filter(([k]) => m[k] === 'ok').length : 1; }  // most right on top, unset songs last
+function scanCellHtml(rel) { const m = scanMarks(rel); if (!m) return '';
+  const tip = SCAN_KEYS.map(([k, l]) => `${l}: ${m[k] === 'ok' ? 'Scan right' : m[k] === 'fix' ? 'Scan missed' : 'not scored'}`).join(' · ');
+  return `<span class="scanm" title="${tip}">${SCAN_KEYS.map(([k]) => `<i class="${m[k] || ''}"></i>`).join('')}</span>`; }
+// the Check button on Tests: open the run's songs, then Learn (on the run's first song still to do)
 async function testsLearn() {
   let run = testRun();
   if (!run && S.tests) { if (S.testsMaking) return; S.testsMaking = true;  // no run open: make the next one, then start it

@@ -29,11 +29,11 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   ok('A2 opens on Home', s.tab === 'home', s.tab);
   await shot('a-home');
   await p.click('#rphd [data-rp=tests]'); await wait(1200);
-  ok('T1 Tests shows the lightbulb in the corner', await p.$eval('#rpgo', (e) => !e.hidden && e.dataset.sh === 'learn'));
-  await p.click('#rpgo'); await wait(3000); s = await st();
+  ok('T1 Tests: no corner bulb; the Check button sits in the test box (Andy 01:47 Dec 18)', await p.evaluate(() => document.getElementById('rpgo').hidden && !!document.querySelector('#rptop .trun.cur .tcheck[data-sh=learn]')));
+  await p.click('.tcheck'); await wait(3000); s = await st();
   ok('A3 the lightbulb starts Learn with a song open', s.tab === 'learn' && !!s.song, s);
   ok('A4 the question bubble shows', !!s.hint, s.hint);
-  ok('A5 the lightbulb is lit while learning', await p.$eval('#rpgo', (e) => e.classList.contains('lit')));
+  ok('A5 the Check button is lit while checking', await p.$eval('.tcheck', (e) => e.classList.contains('lit') && e.dataset.sh === 'learnoff'));
   ok('A6 the status footer runs the full width of the window, under everything (Andy 23:44 Dec 17)', await p.$eval('#footbar', (e) => { const r = e.getBoundingClientRect(); return getComputedStyle(e).display !== 'none' && r.left === 0 && Math.abs(r.width - innerWidth) < 1 && Math.abs(r.bottom - innerHeight) < 1; }));
   ok('A6b a song note sits over the waveform; an app note goes in the footer', await p.evaluate(() => { toast('x', 1000, 'tip'); status('y'); const t = document.querySelector('#toast'); return t.style.display === 'block' && t.querySelector('.tip') && document.querySelector('#statusmsg').textContent === 'y'; }));
   await shot('a-learn');
@@ -52,7 +52,7 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   const n0 = await p.evaluate(() => ((S.info && S.info.mark && S.info.mark.parts) || []).length);
   await p.keyboard.press('Escape'); await wait(800);
   { const n = await p.evaluate(() => partsNow().length); ok('M3 Esc before any tap keeps the app\'s parts', n === n0, { n0, n }); }
-  await p.click('#rpgo'); await wait(1500);
+  await p.click('.tcheck'); await wait(1500);
   const back = await st();
   ok('A9 Esc then the lightbulb comes back to the same song and question', back.song === s.song && !!back.hint, back);
   // ---- B. answer questions until two songs are set
@@ -170,7 +170,7 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   ok('F9 written songs left the tray, and the panel is back on the tray', s.batch === 0 && !!(await p.$('#xbatch')), s.batch);
 
   // ---- G. Learn again: no stuck state, nothing thrown anywhere
-  await p.click('#rphd [data-rp=tests]'); await wait(500); await p.click('#rpgo'); await wait(2000); s = await st();
+  await p.click('#rphd [data-rp=tests]'); await wait(500); await p.click('.tcheck'); await wait(2000); s = await st();
   ok('G1 Learn opens a song or says all learned', !!s.song || !!(await p.$('#ldone')), s);
   const agree = await p.evaluate(() => { const c = statusCounts(); return { learned: [c.learned, learnCounts().done], toExport: [c.toExport, exportRels().length], homeRows: [c.n, libShown.call ? (S.tab = 'home', libShown().length) : -1] }; });
   await p.evaluate(() => { S.tab = 'learn'; });
@@ -282,7 +282,7 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
       const wv = await p.evaluate(() => ({ res: !!document.querySelector('#resview:not([hidden])'), mem: localStorage.getItem('stemapp.wview') }));
       ok('T9 the switch flips back to the waveform and remembers it', !wv.res && wv.mem === 'wave', wv);
       await p.click('#wvsw [data-wv=res]'); await wait(300);
-      await p.click('#rpgo'); await wait(2500); s = await st();
+      await p.click('.tcheck'); await wait(2500); s = await st();
       ok('T4 the lightbulb on Tests opens the TOP song of the Tests list in Learn', s.tab === 'learn' && s.song === T.rels[0], s);
       { // Andy 20:44: moving the Groove rebuilds the grid in the background: saved, no reload, nothing left unsaved
         const g = await p.evaluate(() => { window.__full = S.full; const t = +(dropTime() + 2 * barLen() * 60 / tempoNow()).toFixed(3); move111(t); return { t, busyAfterMove: !!S.autoT }; });
@@ -321,7 +321,7 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
     ok('U1 the header\'s ⋯ menu holds the watched folder, its start switch, Refresh and Preferences; a second click closes it', fh.gone && mm.open && /^Watched folder/.test(mm.items[0] || '') && mm.items.some((t) => /start by themselves/.test(t)) && mm.items.some((t) => /^Preferences/.test(t)) && mc, { fh, mm, mc });
     await p.click('#rphd [data-rp=tests]'); await wait(800);
     const th = await p.evaluate(() => ({ hid: true, libH: document.getElementById('panes').offsetHeight }));
-    await p.click('#rpgo'); await wait(2500);
+    await p.click('.tcheck'); await wait(2500);
     const lh = await p.evaluate(() => ({ learn: S.tab === 'learn', libH: document.getElementById('panes').offsetHeight }));
     await p.evaluate(() => { if (S.tab === 'learn') setTab('tests'); }); await p.click('#rphd [data-rp=export]'); await wait(800);
     const xh = await p.evaluate(() => document.getElementById('panes').offsetHeight);
