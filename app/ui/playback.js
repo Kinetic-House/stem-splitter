@@ -186,6 +186,7 @@ function miniMarks(R) {
   for (const f of fl) if (f && f.t && !f.removed) out.push(['f' + f.kind, fillTag(f.kind), '#ff7aa2', +f.t[0], +f.t[1]]);
   return out.filter((x) => x[3] != null && isFinite(x[3]));
 }
+function miniB(R, k) { const c = '_b' + k; if (R[c]) return R[c]; const b = atob(R[k]), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return (R[c] = a); }
 function miniRange(R) {
   const pk = miniPk(R), hop = R.hop || 0.1, dur = R.dur || (pk ? pk.length * hop : 0), m = miniM(R), bar = miniBar(R);
   let t0 = 0; if (pk) { let mx = 0; for (const v of pk) mx = Math.max(mx, v); const i = pk.findIndex((v) => v > mx * 0.12); t0 = Math.max(0, i * hop - 0.5); }
@@ -204,7 +205,11 @@ function drawMini(cv) {
   for (const [id, , c, a, b, gs] of miniMarks(R)) if (b != null) { g.fillStyle = c + (gs ? '22' : '40'); g.fillRect(X(a), 0, Math.max(1, X(b) - X(a)), H);
     if (gs) { g.strokeStyle = c; g.lineWidth = dpr; g.setLineDash([3 * dpr, 3 * dpr]); g.strokeRect(X(a) + .5, .5, Math.max(1, X(b) - X(a)) - 1, H - 1); g.setLineDash([]); } }
   if (m.length >= 2) { const b0 = Math.ceil(pvBeat(m, t0) / bar) * bar, b1 = pvBeat(m, t1); if ((X(pvSec(m, b0 + bar)) - X(pvSec(m, b0))) > 3 * dpr) { g.fillStyle = '#ffffff1c'; for (let b = b0; b <= b1; b += bar) g.fillRect(Math.round(X(pvSec(m, b))), 0, 1, H); } }
-  if (pk) { g.fillStyle = '#2f86ff'; const amp = (H / 2 - 1.5 * dpr); for (let x = 0; x < W; x++) { const a = Math.floor((t0 + (x / W) * (t1 - t0)) / hop), z = Math.max(a + 1, Math.floor((t0 + ((x + 1) / W) * (t1 - t0)) / hop)); let v = 0; for (let i = a; i < z && i < pk.length; i++) v = Math.max(v, pk[i]); const lv = v / 255, h = lv * lv * amp;  /* the saved bytes are square-root scaled; squared back = the file's real (linear) level, like the song view */ g.fillRect(x, mid - h, 1, Math.max(1, 2 * h)); } }
+  if (R.lo && R.hi) { g.fillStyle = '#2f86ff'; const lo = miniB(R, 'lo'), hi = miniB(R, 'hi'), xh = R.xhop || 0.05, amp = (H / 2 - 1.5 * dpr);  // the file's real lowest and highest sample in every 50 ms, linear (Andy 20:00 Dec 18: 1:1 with the file)
+    for (let x = 0; x < W; x++) { const a = Math.floor((t0 + (x / W) * (t1 - t0)) / xh), z = Math.max(a + 1, Math.ceil((t0 + ((x + 1) / W) * (t1 - t0)) / xh)); let l = 255, h2 = 0;
+      for (let i = Math.max(0, a); i < z && i < lo.length; i++) { if (lo[i] < l) l = lo[i]; if (hi[i] > h2) h2 = hi[i]; } if (h2 < l) continue;
+      const top = mid - (h2 / 127.5 - 1) * amp, bot = mid - (l / 127.5 - 1) * amp; g.fillRect(x, top, 1, Math.max(1, bot - top)); } }
+  else if (pk) { g.fillStyle = '#2f86ff'; const amp = (H / 2 - 1.5 * dpr); for (let x = 0; x < W; x++) { const a = Math.floor((t0 + (x / W) * (t1 - t0)) / hop), z = Math.max(a + 1, Math.floor((t0 + ((x + 1) / W) * (t1 - t0)) / hop)); let v = 0; for (let i = a; i < z && i < pk.length; i++) v = Math.max(v, pk[i]); const lv = v / 255, h = lv * lv * amp; g.fillRect(x, mid - h, 1, Math.max(1, 2 * h)); } }
   for (const [id, , c, a, b] of miniMarks(R)) { if (b != null) continue; const x = Math.round(X(a)); g.fillStyle = c; g.fillRect(x - dpr, 0, 2 * dpr, H); g.fillRect(x - dpr, 0, 6 * dpr, 4 * dpr); g.strokeStyle = '#cfcfcf'; g.lineWidth = 1; g.strokeRect(x - dpr + 0.5, 0.5, 6 * dpr, 4 * dpr); }
   { const fx = S.fixMap && S.fixMap[rel]; if (fx && typeof fx.new === 'number' && fx.unit !== 'BPM') { const x = Math.round(Math.min(W - 3 * dpr, Math.max(0, X(fx.new)))); // where Fix them puts it (off the strip: pinned to its edge)
     g.fillStyle = '#e0e0e0'; for (let y = 0; y < H; y += 4 * dpr) g.fillRect(x - dpr, y, 2 * dpr, 2 * dpr); g.fillRect(x - dpr, H - 4 * dpr, 6 * dpr, 4 * dpr); } }

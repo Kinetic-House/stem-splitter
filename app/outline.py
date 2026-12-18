@@ -14,6 +14,7 @@ from pathlib import Path
 import numpy as np
 
 HOP = 0.1
+EXACT_HOP = 0.05
 _Q: deque = deque()
 _BUSY: set = set()
 _LOCK = threading.Lock()
@@ -47,36 +48,48 @@ def cached(f) -> dict | None:
     return None
 
 
-def make(f) -> dict:
+def exact(d: dict | None) -> bool:
+    """Has the true top and bottom of the wave (version 2); older outlines only had the peak."""
+    return bool(d) and "lo" in d
+
+
+def _q(x: np.ndarray) -> bytes:
+    """-1..1 -> 0..255 (0 dB = the file's real sample value, linear, no scaling tricks)."""
+    return np.clip(np.round((x + 1.0) * 127.5), 0, 255).astype(np.uint8).tobytes()
+
+
+def make(f, upgrade: bool = False) -> dict:
     f = Path(f)
     d = cached(f)
-    if d:
+    if d and (exact(d) or not upgrade):
         return d
-    pk = None
-    try:  # the listening cache already has 50 ms peaks for files the batch heard: no decode needed
-        import hear
-        cf = hear._cache_file(f)
-        if cf.exists():
-            with np.load(cf, allow_pickle=False) as z:
-                if (int(z["size"]), int(z["mtime"])) == tuple(_sig(f)) and "peak" in z.files:
-                    p = z["peak"].astype(np.float32)
-                    n = len(p) // 2
-                    pk = p[: n * 2].reshape(n, 2).max(axis=1)
-    except Exception:  # noqa: BLE001
-        pk = None
-    if pk is None:
-        import soundfile as sf
-        y, sr = sf.read(str(f), dtype="float32", always_2d=True)
-        a = np.abs(y).max(axis=1)
-        del y
-        hop = int(HOP * sr)
-        n = len(a) // hop
-        pk = a[: n * hop].reshape(n, hop).max(axis=1) if n else np.zeros(1, np.float32)
-        dur = len(a) / sr
-    else:
-        dur = len(pk) * HOP
-    q = np.clip(np.sqrt(np.clip(pk, 0, 1)) * 255, 0, 255).astype(np.uint8)
-    d = {"sig": _sig(f), "dur": round(float(dur), 3), "hop": HOP, "pk": base64.b64encode(q.tobytes()).decode()}
+    import soundfile as sf
+    # one pass, a block at a time: the file's real lowest and highest sample in every 50 ms (all channels)
+    info = sf.info(str(f))
+    sr = info.samplerate
+    hop = int(round(EXACT_HOP * sr))
+    lo_l, hi_l, carry = [], [], None
+    for blk in sf.blocks(str(f), blocksize=hop * 400, dtype="float32", always_2d=True):
+        m = blk.shape[0]
+        k = m // hop
+        if k:
+            r = blk[: k * hop].reshape(k, hop, -1)
+            lo_l.append(r.min(axis=(1, 2)))
+            hi_l.append(r.max(axis=(1, 2)))
+        if m - k * hop:  # the short tail (end of the file)
+            t = blk[k * hop:]
+            lo_l.append(np.array([t.min()], np.float32))
+            hi_l.append(np.array([t.max()], np.float32))
+    lo = np.concatenate(lo_l) if lo_l else np.zeros(1, np.float32)
+    hi = np.concatenate(hi_l) if hi_l else np.zeros(1, np.float32)
+    dur = info.frames / sr
+    # the old fields stay (sqrt peak per 100 ms) for the steps that find where sound starts
+    pk = np.maximum(np.abs(lo), np.abs(hi))
+    n2 = len(pk) // 2
+    p2 = pk[: n2 * 2].reshape(n2, 2).max(axis=1) if n2 else pk[:1]
+    q = np.clip(np.sqrt(np.clip(p2, 0, 1)) * 255, 0, 255).astype(np.uint8)
+    d = {"sig": _sig(f), "dur": round(float(dur), 4), "hop": HOP, "pk": base64.b64encode(q.tobytes()).decode(),
+         "xhop": EXACT_HOP, "lo": base64.b64encode(_q(lo)).decode(), "hi": base64.b64encode(_q(hi)).decode()}
     tmp = _file(f).with_suffix(f".{os.getpid()}.tmp")
     tmp.write_text(json.dumps(d))
     tmp.replace(_file(f))
@@ -91,7 +104,7 @@ def _worker():
                 return
             f = _Q.popleft()
         try:
-            make(f)
+            make(f, upgrade=True)
         except Exception:  # noqa: BLE001  damaged file: the row just shows no strip
             pass
         with _LOCK:

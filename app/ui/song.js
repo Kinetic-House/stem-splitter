@@ -995,18 +995,13 @@ function draw() {
     g.globalAlpha = alpha; g.fillStyle = color; g.strokeStyle = color;
     const spp = (secAt(S.p0 + S.span) - secAt(S.p0)) * a.sr / W;  // samples per pixel
     if (spp < 3) { g.beginPath(); for (let x = 0; x < W; x++) { const t = secAt(S.p0 + x * bpp), i = Math.floor(t * a.sr); let v = 0; if (i >= 0 && i < a.n) for (const d of a.data) if (Math.abs(d[i]) > Math.abs(v)) v = d[i]; const yy = y0 + h / 2 - v * h / 2; x ? g.lineTo(x, yy) : g.moveTo(x, yy); } g.stroke(); }
-    else if (spp < a.B) for (let x = 0; x < W; x++) {  // closer than one summary step: read the real samples, every channel (a summary step smeared hits ~5 ms)
-      const t0 = secAt(S.p0 + x * bpp), t1 = secAt(S.p0 + (x + 1) * bpp); if (t1 <= 0 || t0 * a.sr >= a.n) continue;
-      const i0 = Math.max(0, Math.floor(t0 * a.sr)), i1 = Math.min(a.n, Math.max(i0 + 1, Math.ceil(t1 * a.sr)));
-      let lo = 1, hi = -1; for (const d of a.data) for (let i = i0; i < i1; i++) { const v = d[i]; if (v < lo) lo = v; if (v > hi) hi = v; }
+    else for (let x = 0; x < W; x++) {  // every column = the file's real lowest and highest sample in its time span: whole summary steps inside, real samples at the two ragged edges (no overreach)
+      const t0 = secAt(S.p0 + x * bpp), t1 = secAt(S.p0 + (x + 1) * bpp); if (t1 <= 0 || t0 * a.sr >= a.n) continue;  /* Andy 06:47: nothing before the file's start or after its end (was a solid block) */
+      const s0 = Math.max(0, Math.floor(t0 * a.sr)), s1 = Math.min(a.n, Math.max(s0 + 1, Math.ceil(t1 * a.sr))), b0 = Math.ceil(s0 / a.B), b1 = Math.floor(s1 / a.B);
+      let lo = 1, hi = -1;
+      const raw = (u, v) => { for (const d of a.data) for (let i = u; i < v; i++) { const y = d[i]; if (y < lo) lo = y; if (y > hi) hi = y; } };
+      if (b1 <= b0) raw(s0, s1); else { raw(s0, b0 * a.B); raw(b1 * a.B, s1); for (let i = b0; i < b1; i++) { if (a.mn[i] < lo) lo = a.mn[i]; if (a.mx[i] > hi) hi = a.mx[i]; } }
       if (hi < lo) continue;
-      if (half) { const pk = Math.max(Math.abs(lo), Math.abs(hi)); g.fillRect(x, y0 + h - pk * h, 1, Math.max(1, pk * h)); }
-      else g.fillRect(x, y0 + h / 2 - hi * h / 2, 1, Math.max(1, (hi - lo) * h / 2));
-    }
-    else for (let x = 0; x < W; x++) {
-      const t0 = secAt(S.p0 + x * bpp), t1 = secAt(S.p0 + (x + 1) * bpp); if (t1 <= 0 || t0 * a.sr >= a.n) continue;  /* Andy 06:47: nothing before the file's start or after its end (was a solid block) */ let i0 = Math.max(0, Math.floor(t0 * a.sr / a.B)), i1 = Math.min(a.mn.length, Math.ceil(t1 * a.sr / a.B));
-      if (i1 <= i0) { if (i0 >= a.mn.length) continue; i1 = i0 + 1; }
-      let lo = 1, hi = -1; for (let i = i0; i < i1; i++) { if (a.mn[i] < lo) lo = a.mn[i]; if (a.mx[i] > hi) hi = a.mx[i]; }
       if (half) { const pk = Math.max(Math.abs(lo), Math.abs(hi)); g.fillRect(x, y0 + h - pk * h, 1, Math.max(1, pk * h)); }  /* one-sided: peaks grow up from the bottom */
       else g.fillRect(x, y0 + h / 2 - hi * h / 2, 1, Math.max(1, (hi - lo) * h / 2));
     }
