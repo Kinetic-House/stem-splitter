@@ -1,0 +1,40 @@
+"""Andy 18:41 Dec 18: Bar 1 lands on the Drums' hit when the drums play in Bar 1, else on the Tonal's hit when it plays."""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import app_steps as A  # noqa: E402
+
+MK = [[-4.0, 8.0], [0.0, 10.0], [16.0, 18.0]]  # 0.5 s a beat
+
+
+def test_drums_win_when_they_play_in_bar_1():
+    hits = {"drm": [9.97, 10.5, 11.0], "ton": [10.02, 11.0]}
+    c = []
+    out = A.snap_bar1(MK, hits.get, c)
+    assert out[1] == [0.0, 9.97] and out[0] == MK[0] and "Drums" in c[0]
+
+
+def test_tonal_when_no_drums_in_bar_1():
+    hits = {"drm": [30.0, 30.5], "ton": [10.03, 10.5, 11.5]}
+    assert A.snap_bar1(MK, hits.get)[1] == [0.0, 10.03]
+
+
+def test_stays_without_a_close_hit_or_any_music():
+    assert A.snap_bar1(MK, {"drm": [10.2, 10.5, 11.0]}.get)[1] == [0.0, 10.0]  # 200 ms off: too far
+    assert A.snap_bar1(MK, {"ton": [10.01]}.get)[1] == [0.0, 10.0]  # one hit isn't music playing
+    assert A.snap_bar1(MK, lambda k: None) == MK
+
+
+def test_bar1_moves_to_where_the_music_starts_when_nothing_plays_in_it(monkeypatch):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
+    import engine as E
+    beats = [0.5 * k for k in range(80)]
+    hits = {"drm": [12.02, 12.5, 13.0, 13.5], "ton": [8.0, 8.5, 9.0, 10.0, 11.0]}
+    monkeypatch.setattr(E, "stem_hits", lambda s, tag: hits.get(tag))
+    assert E.bar1_on_music(Path("s"), 2.0, beats) == 8.0  # the Tonal starts playing music first, at 8 s
+    hits["ton"] = [8.0, 30.0]  # one stray Tonal hit isn't music: the drums start first
+    assert E.bar1_on_music(Path("s"), 2.0, beats) == 12.0
+    assert E.bar1_on_music(Path("s"), 12.0, beats) == 12.0  # drums play in Bar 1: stays
+    monkeypatch.setattr(E, "stem_hits", lambda s, tag: None)
+    assert E.bar1_on_music(Path("s"), 2.0, beats) == 2.0
