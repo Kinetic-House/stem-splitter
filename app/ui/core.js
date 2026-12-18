@@ -30,7 +30,7 @@ let toastT = 0;
 function toastShow(t) { t.style.display = 'block'; const cv = $('#cv'), r = cv && cv.offsetParent ? cv.getBoundingClientRect() : null;
   if (r && r.width > 0) { t.style.left = (r.left + r.width / 2) + 'px'; t.style.top = 'auto'; t.style.bottom = Math.max(8, innerHeight - r.bottom + 16) + 'px'; }
   else { t.style.left = '50%'; t.style.top = 'auto'; t.style.bottom = '16px'; } }
-// Andy 2026-12-17 23:43: two kinds of note. A note about the open song = toast(): a dark note over the waveform,
+// Andy 2026-12-17 23:43: two kinds of note. A note about the open song = toast(), the "waveform pop-up" (Andy's name, 08:12 Dec 18): a dark note over the waveform,
 // white words, its tip (3rd argument) only shows while the mouse is on the note, and it stays a little longer (2.5-6 s, held while hovered).
 // An app-wide note (folders, scans, export, Push, presets) = status(): the strip along the bottom, like Live's status bar.
 function toastHide() { $('#toast').style.display = 'none'; }
@@ -275,12 +275,16 @@ addEventListener('keydown', (e) => {
    re-set to the highlight); no highlight = a fill from the play line to the next bar's 1 (playing: where you are now). */
 addEventListener('keydown', (e) => {
   if ((e.key !== 'f' && e.key !== 'F') || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || !S.info || !S.warp || S.pv || e.target.matches('input,select,textarea') || $('#overlay').style.display === 'flex') return;
-  e.preventDefault(); e.stopImmediatePropagation(); if (isLocked()) return toast(VER_MSG, 3000, VER_TIP);
+  e.preventDefault(); e.stopImmediatePropagation(); makeFill();
+}, true);
+// Andy 08:03 Dec 18: a fill is also set from the waveform's right-click menu on a highlight (song.js onWaveMenu)
+function makeFill() {
+  if (isLocked()) return toast(VER_MSG, 3000, VER_TIP);
   const bl = barLen(), sr = S.selRange && S.selRange[1] - S.selRange[0] > 0.01 ? S.selRange : null, picked = S.sel === 'rg' && S.selRegion && S.selRegion[0] === 'f' ? S.selRegion : null;
   let a0, a1; if (sr) { a0 = sr[0]; a1 = sr[1]; } else { const at = S.playing && S.playBeat != null ? S.playBeat : S.cursor; if (at == null) return toast('Highlight the fill or set the play line first', 3000, 'Drag on the waveform or click it, then press F.'); a0 = snapGrid(at); a1 = (Math.floor(a0 / bl + 1e-6) + 1) * bl; }
   partUndo(); const nid = setRegion(picked || 'fnew', a0, a1); S.sel = 'rg'; S.selRegion = nid; S.selRange = null; draw(); updateHdr();
   toast(`${picked ? 'Fill moved' : 'Fill'}: ${fmtBeat(a0)} to ${fmtBeat(a1)}`, 1400);
-}, true);
+}
 // Andy 2026-12-14 00:43 local: click a part, loop or fill in the bands, then Delete (or right-click > Remove) takes it out.
 function removePicked() { if (!S.warp) return false; if (S.locked) { toast(VER_MSG, 3000, VER_TIP); return true; }
   if (S.sel === 'part' && S.selPart != null) return partsNow()[S.selPart] ? barRemove(BAR_FUL) : false;  // Andy 00:44: a removed part leaves a blank space; Delete on a blank joins it
