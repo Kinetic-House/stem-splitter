@@ -27,3 +27,8 @@ def test_tapped_65_on_a_195_grid_is_a_third():
     assert E.tempo_ratio(b, 65) == 1 / 3
     assert E.tempo_ratio(b, 97.5) == 1 / 2
     assert abs(E.tempo_ratio(b, 170) - 170 / 195) < 1e-9  # not near a simple ratio: exact
+
+
+def test_a_tapped_65_on_100_stays_65():
+    b = np.arange(300) * 0.6
+    assert abs(E.tempo_ratio(b, 65) - 0.65) < 1e-9
