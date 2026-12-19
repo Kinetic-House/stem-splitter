@@ -266,6 +266,10 @@ def _run_export(rels, answers):
         for r in rels:
             E.tray_update(r, exported=True)
             E.tray_step(r, "name", "ok")
+            try:  # Andy card 21:50 Dec 19: exporting to Live moves the song's Date Modified
+                E.save_mark(E.rel_to_path(r), exported_at=time.strftime("%Y-%m-%d %H:%M:%S"))
+            except Exception as e:  # noqa: BLE001
+                E._log(f"{r}: export date not kept ({e})")
             if answers.get("full") != "yes":  # Andy 2026-12-11: after its stems export, the full song ends in (ful)
                 rename_full(E.rel_to_path(r), ful_undo)
             E.JOB["done"] += 1

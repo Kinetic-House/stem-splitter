@@ -50,3 +50,15 @@ def test_opening_a_song_saves_no_parts_guess(drive, monkeypatch):
     assert len(calls) == 1  # worked out once, kept in memory
     E.song_parts("x", save=True)  # Set
     assert nb.read(s)["parts"] == [{"b": 0.0, "name": "Intro"}] and len(nb.history(s)) == n + 1
+
+
+def test_export_moves_the_date(drive, monkeypatch):
+    root, nb = drive
+    monkeypatch.setattr(E, "_nb", lambda: nb)
+    s = write(root / "Motown" / "Song.flac", song_audio())
+    nb.update(s, by="andy", locked=True, confirmed=True)
+    _at(nb, s, 0, "2026-12-18 10:00:00")
+    nb.update(s, by="app", exported_at="2026-12-19 15:00:00")
+    _at(nb, s, 1, "2026-12-19 15:00:00")
+    t, why = E.last_change(s)
+    assert why == "Exported to Live" and t == int(__import__("time").mktime((2026, 12, 19, 15, 0, 0, 0, 0, -1)))

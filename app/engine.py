@@ -1642,7 +1642,8 @@ def set_lock(rel: str, on: bool, train: bool | None = None) -> dict:
 WHAT_WORDS = {"drop": "Bar 1", "section": "Next part", "parts": "Parts", "fills": "Fills", "secA": "Loops", "secB": "Loops",
               "loops": "Loops", "intro": "Intro", "intro_time": "Intro", "intro_beat": "Intro", "pickup_time": "Pickup",
               "pickup_beat": "Pickup", "confirmed": "Confirmed", "locked": "Confirmed", "meter": "Feel", "restarts": "1 moved",
-              "notes": "Notes", "type": "Start type", "from": "Stem starts"}
+              "notes": "Notes", "type": "Start type", "from": "Stem starts",
+              "exported_at": "Exported to Live", "rack_exported": "Exported to Live"}  # Andy card 21:50 Dec 19: exports move Date Modified
 QUIET_KEYS = {"relearned", "earn_scored", "app_guess", "drop_how", "sec_app", "sec_by_andy", "parts_by_andy", "fill_checked"}
 
 
@@ -1658,8 +1659,8 @@ def _quiet(e: dict) -> bool:
 
 
 def last_change(song: Path) -> tuple:
-    """Andy 21:35 Dec 19: Date Modified = the last time the song was scanned, set or changed (the newest change in
-    its notebook; opening a song never moves it). A song with no changes yet keeps the file's own date.
+    """Andy 21:35 Dec 19: Date Modified = the last time the song was scanned, set, changed or exported to Live (the
+    newest change in its notebook, card 21:50; opening a song never moves it). A song with no changes yet keeps the file's own date.
     Returns (unix seconds, what changed in a few words) or (None, "")."""
     try:
         e = _nb().last_change(song, skip=_quiet)
@@ -1669,6 +1670,8 @@ def last_change(song: Path) -> tuple:
         try:
             t = int(time.mktime(time.strptime(e["at"], "%Y-%m-%d %H:%M:%S")))
             what = ", ".join(_what(e)) or "Changes"
+            if what == "Exported to Live":
+                return t, what
             return t, f"{what} by {'you' if e.get('by') == 'andy' else 'Scan'}"
         except ValueError:
             pass
