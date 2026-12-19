@@ -987,6 +987,13 @@ def tempo_ratio(beats, bpm: float) -> float:
     return near if abs(np.log(r / near)) <= np.log(1.015) else r
 
 
+def andy_tempo(note: str):
+    """The BPM Andy set by hand, from a grid note "tempo x… by Andy (133.00; was …)", else None."""
+    import re
+    m = re.match(r"tempo x[\d.e+-]+ by Andy \(([\d.]+);", note or "")
+    return float(m.group(1)) if m else None
+
+
 def store_beats(song: Path, b, d, note: str):
     with LOCK:
         _nb().set_grid(song, b, d, note, by=who(), why="grid")
@@ -2293,9 +2300,17 @@ def _save_song(rel: str, edit: dict):
         if isinstance(sc, list) and len(sc) == 2:  # [beats from the Drop, seconds]: same time, twice the beats
             fields["section"] = [float(sc[0]) * 2, sc[1]]
         edit["regrid"], edit["half"] = True, False
+    if edit.get("rebuild") and not edit.get("tempo"):  # Andy Dec 19 (He's Mine): "Regrid from this 1" starts from the
+        set_bpm = andy_tempo(beats_for(song)[2])  # tracker's first listen, keeping a tempo he set before
+        if set_bpm:
+            edit["tempo"] = set_bpm
+        else:
+            fg = _nb().first_grid(song)
+            if fg is not None:
+                store_beats(song, fg[0], fg[1], fg[2])
     if edit.get("tempo"):  # Andy 14:00 Dec 19: a tapped tempo like 65 for a 97.5 song: the BPM he hears, made from the beats
         import numpy as np
-        ob, od, onote = beats_for(song)
+        ob, od, onote = _nb().first_grid(song) or beats_for(song)  # the tracker's own beats, not a grid re-tracked from old marks (He's Mine)
         b1 = fields.get("drop", before.get("drop"))
         fb = tempo_beats(ob, float(edit["tempo"]), b1)
         ob_ = np.asarray(ob, float)

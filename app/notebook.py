@@ -348,6 +348,21 @@ def grid(song: Path):
     return np.asarray(g["beats"], float), np.asarray(g["downs"], float), g.get("note", "")
 
 
+def first_grid(song: Path):
+    """The grid as the beat tracker first heard it (the oldest one in the history, else today's): (beats, downs, note)
+    or None. Andy Dec 19 (He's Mine): a regrid must start from the song, not from a grid re-tracked from old marks."""
+    sid = id_of(song)
+    if not sid:
+        return None
+    with _LOCK:
+        d = _load(sid)
+    g = next((e["grid_was"] for e in d.get("history") or [] if e.get("grid_was")), None) or d.get("grid")
+    if not g:
+        return None
+    import numpy as np
+    return np.asarray(g["beats"], float), np.asarray(g["downs"], float), g.get("note", "")
+
+
 def set_grid(song: Path, beats, downs, note: str = "", by: str = "app", why: str = ""):
     g = {"beats": [round(float(x), 5) for x in beats], "downs": [round(float(x), 5) for x in downs], "note": note or ""}
     with _LOCK:
