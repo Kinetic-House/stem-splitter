@@ -953,6 +953,16 @@ def ratio_beats(beats, r: float, bar1=None):
     return np.interp(at, idx, ob)
 
 
+def tempo_ratio(beats, bpm: float) -> float:
+    """How many new beats per tracked beat give this BPM: a simple ratio (1/3 ... 4) when within 3%, else the exact one."""
+    import numpy as np
+    now = 60 / float(np.median(np.diff(np.asarray(beats, float))))
+    r = bpm / now
+    simple = [1 / 4, 1 / 3, 1 / 2, 2 / 3, 3 / 4, 1, 4 / 3, 3 / 2, 2, 3, 4]
+    near = min(simple, key=lambda x: abs(np.log(r / x)))
+    return near if abs(np.log(r / near)) <= np.log(1.03) else r
+
+
 def store_beats(song: Path, b, d, note: str):
     with LOCK:
         _nb().set_grid(song, b, d, note, by=who(), why="grid")
@@ -2147,7 +2157,7 @@ def bar1_move_only(edit: dict, refit=None) -> bool:
     regrid alone doesn't mean a rebuild; a tempo change (half/double), the Fix button, an anchor, his own markers or
     "Regrid from this 1" (right-click the ruler's 1, rebuild=True) do."""
     return ("drop" in edit and edit.get("drop") is not None and not refit
-            and not any(edit.get(k) for k in ("markers", "half", "double", "ratio", "anchor", "fit_intro", "rebuild")))
+            and not any(edit.get(k) for k in ("markers", "half", "double", "tempo", "anchor", "fit_intro", "rebuild")))
 
 
 def move_bar1_markers(mk, drop: float):
@@ -2224,10 +2234,10 @@ def _save_song(rel: str, edit: dict):
         if isinstance(sc, list) and len(sc) == 2:  # [beats from the Drop, seconds]: same time, twice the beats
             fields["section"] = [float(sc[0]) * 2, sc[1]]
         edit["regrid"], edit["half"] = True, False
-    if edit.get("ratio") and abs(float(edit["ratio"]) - 1) > 1e-6:  # Andy 14:00 Dec 19: a tapped tempo like 65 for "97 · Triplet" (2/3)
+    if edit.get("tempo"):  # Andy 14:00 Dec 19: a tapped tempo like 65 for a 97.5 song: the BPM he hears, made from the beats
         import numpy as np
-        r = float(edit["ratio"])
         ob, od, onote = beats_for(song)
+        r = tempo_ratio(ob, float(edit["tempo"]))
         b1 = fields.get("drop", before.get("drop"))
         fb = ratio_beats(ob, r, b1)
         k1 = int(np.argmin(abs(fb - float(b1)))) if b1 is not None else 0

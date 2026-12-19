@@ -89,7 +89,7 @@ async function saveSong(silent, auto, noReload, draft) {  // draft: a Learn step
   if (!S.song) return false;
   if (isLocked()) { if (!silent && !auto) toast(VER_MSG, 3000, VER_TIP); return false; }
   if (!auto && !draft) { S.answeredHere = (S.answeredHere || []).filter((r) => r !== S.song).concat([S.song]); const t0 = openTopics(trayOf(S.song))[0]; if (t0) (S.answeredQ = S.answeredQ || {})[S.song] = { drop: 'Bar 1', section: 'Section', intro: 'Intro', tempo: 'Tempo', meter: 'Feel', key: 'Key' }[t0] || ''; }  // ticked in the Analyze tray's answer list
-  const edit = Object.assign({}, S.edit);
+  const edit = Object.assign({}, S.edit); delete edit.tempoMult;  // tempoMult is only for the page's tempo box
   if (auto) { edit.grid_only = true; edit.snapshot = true; } if (draft) edit.draft = true;
   // the Intro is a warp marker too: pin its hit to its whole beat before the Drop (counted on the screen's grid)
   const mi = M(); if (mi.intro && mi.intro !== 'none' && mi.intro_time != null) { const ib = beatAt(mi.intro_time) - beatAt(dropTime()); edit.intro_beat = edit.fit_intro ? Math.round(ib / barLen()) * barLen() : Math.round(ib); }  // ADR 0083: an Intro on any whole beat; Fix (Andy 02:32 Dec 15) = on a 1
@@ -98,7 +98,7 @@ async function saveSong(silent, auto, noReload, draft) {  // draft: a Learn step
   if (edit.markers) edit.markers = S.warp;
   /* Andy 01:29 Dec 15: parts and loops warp with the audio: send where each sits in seconds, so a new grid from Confirm puts them back on the same hit */
   if (edit.fit_intro) { const mk = S.info.mark || {}; if (!edit.parts && (mk.parts || []).length) { edit.parts = mk.parts.map((p) => Object.assign({}, p)); edit.parts_follow = true; } if (!edit.loops && (mk.loops || []).length) edit.loops = mk.loops.map((l) => Object.assign({}, l)); }  // Fix re-tracks the grid: everything in beats goes along
-  if (edit.markers || edit.regrid || edit.drop !== undefined || edit.half || edit.double || edit.ratio || edit.fit_intro) { for (const k of ['parts', 'loops']) if (Array.isArray(edit[k])) edit[k] = edit[k].map((q) => ({ ...q, t: Math.round(secAt(q.b) * 10000) / 10000 }));
+  if (edit.markers || edit.regrid || edit.drop !== undefined || edit.half || edit.double || edit.tempo || edit.fit_intro) { for (const k of ['parts', 'loops']) if (Array.isArray(edit[k])) edit[k] = edit[k].map((q) => ({ ...q, t: Math.round(secAt(q.b) * 10000) / 10000 }));
     if (edit.fit_intro && mi.intro_time != null && Array.isArray(edit.parts)) edit.parts = edit.parts.map((q) => (q.name === 'Intro' && q.b < -0.01 ? { ...q, t: +mi.intro_time } : q));  // the Intro part lands on the Intro's hit
     for (const k of ['secA', 'secB']) { const v = M()[k]; if (Array.isArray(v)) edit[k + '_t'] = v.map((b) => Math.round(secAt(b) * 10000) / 10000); } }  // loop1/loop2 stay on their music (Andy 02:41 Dec 15)
   // Andy 2026-12-12 05:09: Drop + one warp marker dragged onto a later 1 → the app rebuilds the grid from those two
@@ -143,7 +143,7 @@ addEventListener('click', (ev) => { if (ev.target.closest('#revertbtn')) revertS
 // last pick the grid redraws that way and plays from The One. Confirm (Push Select) keeps it, Revert goes back. Nothing saved before.
 const TF_FEELS = ['straight', 'swung', 'slow128'];  // Andy 05:41 Dec 16: Live tempo is a switch on top (o.live), not a feel  // Andy 02:13 Dec 15: no In 3 (a waltz is Triplet)
 function tfRaw() { if (!S.tfOrig) return tempoNow(); const w = S.warp; S.warp = S.tfOrig; const t = tempoNow(); S.warp = w; return t; }  // the tempo before any try-on
-const tfPend = () => (S.edit.half ? 0.5 : S.edit.double ? 2 : S.edit.ratio || 1);  // a tempo change waiting for Set
+const tfPend = () => (S.edit.half ? 0.5 : S.edit.double ? 2 : S.edit.tempoMult || 1);  // a tempo change waiting for Set
 function tfBase() { const x = trayOf(S.song); return { mult: tfPend(), feel: (x && x.feel === 'in3' ? 'slow128' : x && TF_FEELS.includes(x.feel) && x.feel) || 'straight', live: false }; }  // Andy 08:27 Dec 18: no Live tempo (warp markers already follow the drums)
 function tfCur() { return S.tf || tfBase(); }
 const tfSame = (a, b) => a && b && a.mult === b.mult && a.feel === b.feel && !!a.live === !!b.live;
@@ -163,8 +163,8 @@ function tfPreview() { if (!S.info || !S.warp) return; tfUndoView(); const o = S
     S.tfTrip = S.triplet; S.triplet = o.feel === 'slow128'; S.tfMeter = null; }
   buildTrack(); draw(); updateHdr(); if (o) play(null, secAt(0)); }
 function tfClear() { clearTimeout(S.tfT); S.tf = null; tfUndoView(); }
-async function tfKeep() { const o = S.tf; if (!o) return; const b = tfBase(); tfClear();  // the try-on becomes real edits; the grid is rebuilt by the save
-  if (o.mult !== b.mult) { delete S.edit.half; delete S.edit.double; delete S.edit.ratio; if (o.mult === 0.5) S.edit.half = true; else if (o.mult === 2) S.edit.double = true; else if (o.mult !== 1) S.edit.ratio = o.mult; S.edit.regrid = true; S.dirty = true; }
+async function tfKeep() { const o = S.tf; if (!o) return; const b = tfBase(), bpm = tfBpm(o); tfClear();  // the try-on becomes real edits; the grid is rebuilt by the save
+  if (o.mult !== b.mult) { delete S.edit.half; delete S.edit.double; delete S.edit.tempo; delete S.edit.tempoMult; if (o.mult === 0.5) S.edit.half = true; else if (o.mult === 2) S.edit.double = true; else if (o.mult !== 1) { S.edit.tempo = Math.round(bpm * 100) / 100; S.edit.tempoMult = o.mult; } /* any other tempo: the BPM he hears; the server works out the ratio */ S.edit.regrid = true; S.dirty = true; }
   if (o.feel !== b.feel) S.triplet = o.feel === 'slow128';  // Andy 05:46 Dec 16: kept Triplet stays on the triplet grid (tfClear put the old grid back)
   if (o.feel !== b.feel || !!o.live !== b.live) { const x = trayOf(S.song), body = { rel: S.song, live: !!o.live }; if (o.feel !== b.feel) body.feel = o.feel;  // live is sent with a feel too, so it stays as shown
     try { await api('/api/song/feel', body); if (x) { x.feel = o.feel; x.live = !!o.live; } S.dirty = true; } catch (y) { toast(y.message); } } }
@@ -190,12 +190,13 @@ async function timePick(t) { if (!S.info) return; try { const r = await api('/ap
   toast(`Time: ${r.time}`, 2200, "A tag for Live's browser. The grid stays 4/4."); updateHdr(); } catch (y) { toast(y.message); } }
 let tfTaps = [];
 function tfTap() { if (!S.info) return; const t = performance.now(); if (tfTaps.length && t - tfTaps[tfTaps.length - 1] > 2000) tfTaps = []; tfTaps = tfTaps.slice(-8).concat([t]);  /* a 2 s gap starts over, so slow half-time taps count */ if (tfTaps.length < 4) return toast(`Tap ${tfTaps.length}…`, 800);
-  const bpm = 60000 / ((tfTaps[tfTaps.length - 1] - tfTaps[0]) / (tfTaps.length - 1)), b = tfBase(), raw = tfRaw() / b.mult;
+  const bpm = 60000 / ((tfTaps[tfTaps.length - 1] - tfTaps[0]) / (tfTaps.length - 1)), cur = tfCur(), shown = tfBpm(cur);
   // Andy 14:00 Dec 19: tapping 65 on a "97 · Triplet" song gave "closest is 97". Half / as is / double first; when none is
   // within 4%, the tapped tempo itself as a simple ratio of the song's (2/3, 3/4, 4/3, 3/2), so 97 -> 65 works.
-  const dist = (m) => Math.abs(Math.log(bpm / (raw * m))), near = (l) => l.slice().sort((p, q) => dist(p) - dist(q))[0];
-  let mult = near([0.5, 1, 2]); if (dist(mult) > Math.log(1.04)) mult = near([0.5, 2 / 3, 0.75, 1, 4 / 3, 1.5, 2]);
-  const off = Math.abs(bpm / (raw * mult) - 1), word = off <= 0.03 ? 'matches' : 'closest is';  /* walkthrough: 108 tapped vs 116 isn't a match */
+  // Andy 20:43: always against the tempo the box SHOWS (a halved try-on of 195 shows 97.5), not the saved one.
+  const dist = (m) => Math.abs(Math.log(bpm / (shown * m))), near = (l) => l.slice().sort((p, q) => dist(p) - dist(q))[0];
+  let r = near([0.5, 1, 2]); if (dist(r) > Math.log(1.04)) r = near([0.5, 2 / 3, 0.75, 1, 4 / 3, 1.5, 2]);
+  const mult = cur.mult * r, off = Math.abs(bpm / (shown * r) - 1), word = off <= 0.03 ? 'matches' : 'closest is';  /* walkthrough: 108 tapped vs 116 isn't a match */
   if (tfSame({ mult, feel: tfCur().feel, live: tfCur().live }, tfCur())) return toast(`Tapped ${bpm.toFixed(0)} BPM: ${word} ${tfLabel(tfCur())}`, 2500);
   tfPick({ mult, feel: tfCur().feel, live: tfCur().live }); }
 addEventListener('keydown', (e) => { if (e.key !== 't' || e.metaKey || e.ctrlKey || e.altKey || !S.info || e.target.matches('input,select,textarea')) return; e.preventDefault(); tfTap(); });
@@ -208,7 +209,7 @@ document.addEventListener('click', async (e) => {
   const cur = S.song, wasCheck = isCheckSong(cur), name = (rel) => { const d = (S.lib || []).find((y) => y.rel === rel); return d && d.artist ? `${d.artist} – ${d.title}` : qName(rel); };
   // Andy 07:23: Confirm shows it's working (Saving… → ✓ Confirmed), ticks the tray, then opens the next song with a line saying so
   // Andy 07:34: tick at once, save in the background, open the next song straight away
-  const tempoChanged = !!(S.edit.double || S.edit.ratio || S.edit.half !== undefined);  // read before saveSong clears the edits
+  const tempoChanged = !!(S.edit.double || S.edit.tempo || S.edit.half !== undefined);  // read before saveSong clears the edits
   const locked = isLocked() || (isSet() && !S.dirty), save = locked ? Promise.resolve(true) : saveSong(true, false, true);  // saveSong reads the song's edits before its first await
   S.learnKey = null; learnTray();  // the tray ticks this song now (saveSong marked it answered)
   let nx = null;  // a check song leads to the next check song; otherwise the next song in To answer (ADR 0077: biggest song type first)
