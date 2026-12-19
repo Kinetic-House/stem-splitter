@@ -132,5 +132,10 @@ let pass = 0, fail = 0; const ok = (n, c, x) => { if (c) pass++; else fail++; co
     ok('C5 after Set the parts read his Tonal chords (tags too)', p0.by === 'andy' && (p0.heard || []).join(' ').startsWith('A A#m7'), sc.parts);
     ok('C6 the page reloads the parts\' chords', await ev(() => !!(S.chords && S.chords.parts && S.chords.parts.some((q) => q.by === 'andy'))));
   }
+  { await ev(() => { S.p0 = -4; S.span = 40; setRulerTime(true); }); await p.waitForTimeout(300);  // Andy 13:10 Dec 19: the ruler in minutes and seconds
+    const r = await ev(() => ({ txt: [...document.querySelectorAll('#ruler > span:not(.bar1)')].map((e) => e.textContent), b1: !!document.querySelector('#ruler [data-b1]'), corner: document.querySelector('#stemhd [data-b="ruler"]').textContent, keep: localStorage.getItem('rulerTime') }));
+    ok('R1 the ruler shows m:ss, keeps Bar 1\'s box, corner says Time, remembered', r.txt.length > 1 && r.txt.every((t) => /^\d+:\d\d(\.\d+)?$/.test(t)) && r.b1 && r.corner === 'Time' && r.keep === '1', r);
+    await ev(() => document.querySelector('#stemhd [data-b="ruler"]').click()); await p.waitForTimeout(200);
+    ok('R2 clicking the corner goes back to bars', await ev(() => !rulerTime() && [...document.querySelectorAll('#ruler > span:not(.bar1)')].every((e) => !/:/.test(e.textContent)) && document.querySelector('#stemhd [data-b="ruler"]').textContent === 'Bars')); }
   ok('G1 no page errors', !p.errs.length, p.errs);
   console.log(`${pass}/${pass + fail} bar editor checks passed`); await b.close(); process.exit(fail ? 1 : 0); })();
