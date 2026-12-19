@@ -50,7 +50,8 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   ok('A7 screen hooks run in their set order (draw: train, frame, rails, results)', JSON.stringify(hl.draw) === JSON.stringify(['after 10 train', 'after 30 shell', 'after 40 rails', 'after 50 results']), hl.draw);
   const other = await p.evaluate(() => (S.lib || []).map((d) => d.rel).find((r) => r !== S.song));
   await p.click(`#tray .lrow[data-rel="${other}"] span:nth-of-type(4)`, { force: true }).catch(() => {}); await wait(800);
-  ok('A8 Learn stays on its song when another row is clicked', (await st()).song === s.song);
+  ok('A8 another library row opens when clicked in Learn (Andy Dec 19: rows stay clickable)', (await st()).song === other);
+  await p.evaluate((r) => openSong(r, false, true), s.song); await wait(1500);  // back to the Learn song for the steps below
   const n0 = await p.evaluate(() => ((S.info && S.info.mark && S.info.mark.parts) || []).length);
   await p.keyboard.press('Escape'); await wait(800);
   { const n = await p.evaluate(() => partsNow().length); ok('M3 Esc before any tap keeps the app\'s parts', n === n0, { n0, n }); }
