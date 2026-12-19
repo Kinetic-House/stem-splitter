@@ -2316,7 +2316,9 @@ def _save_song(rel: str, edit: dict):
         fields["confirmed"] = True
         fields["locked"] = True  # Andy 23:52: Confirm also locks
         fields["train"] = True  # Andy 03:01 Dec 18: every set song teaches Scan
-    if edit.get("markers") or edit.get("rebuild"):  # which markers are his: a regrid puts those back
+    if edit.get("drop_mine"):  # Andy 22:13 Dec 19: "Regrid and drop my markers" starts clean on the new grid
+        fields["my_markers"] = []
+    elif edit.get("markers") or edit.get("rebuild"):  # which markers are his: a regrid puts those back
         was = (read_asd(song) or {}).get("markers") or []
         fields["my_markers"] = his_marks(was, edit.get("markers") or was, before.get("my_markers"))
     if edit.get("rebuild"):  # "Regrid from this 1": markers he had moved but not saved are recorded above, then rebuilt around
