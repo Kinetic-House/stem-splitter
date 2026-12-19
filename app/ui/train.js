@@ -24,8 +24,9 @@ const tTestSong = () => !!(S.song && typeof testRun === 'function' && testRun() 
 // Andy 16:33 Dec 18: warp first. On the open test's songs Check asks only Beats and Bar 1 for now (Parts, Drums and
 // Chords + key wait until Scan's warp is reliable); the last Enter keeps his answers and opens the next test song (no Set)
 const WARP_FIRST = true;
-const tWarpOnly = () => WARP_FIRST && tTestSong() && !tSetSong();
-const tSkip = (i) => i === 3 || i === 6 || (tWarpOnly() && (i === 1 || i === 2 || i === 4)) || (tSetSong() && (i === 0 || i === 2 || i === 7)) || (i !== 2 && tRegionsOnly()) || (i === 5 && tTestSong())
+// Andy 23:37 Dec 18 ("make sure Beat This and auto warping work first"): every song he hasn't set asks only Beats + Bar 1, his own too
+const tWarpOnly = () => WARP_FIRST && !tSetSong();
+const tSkip = (i) => i === 3 || i === 6 || (tWarpOnly() && (i === 1 || i === 2 || i === 4 || i === 5)) || (tSetSong() && (i === 0 || i === 2 || i === 7)) || (i !== 2 && tRegionsOnly()) || (i === 5 && tTestSong())
   || (i === 1 && (!tStemOk('drm') || !!(S.info && S.info.mark && S.info.mark.no_drums) || (tSetSong() && !!trec(S.song).done[6])))
   || (i === 4 && (!tStemOk('ton') || (tSetSong() && !!trec(S.song).done[4])))
   || (i === 5 && (!tStemOk('vox') || (tSetSong() && !!trec(S.song).done[5])));
@@ -69,7 +70,7 @@ function trainRows(lib, sub = S.tsub) {
   const T = (S.train && S.train.songs) || {}, open = sub === 'open';
   if (sub === 'bulk') { const B = S.bulkSet || new Set(); return lib.filter((d) => B.has(d.rel)); }  // Andy 06:32: Confirm tab = songs passed with Confirm all
   const laneLeft = (d) => !!(d.locked && (d.lanes_left || []).length);  // Andy 21:37: set songs come back for the new Drums / Chords / Vocals steps only
-  const pick = lib.filter((d) => { const r = T[d.rel] || {}; if (open) return !!r.left_open; if (r.left_open) return false; if (laneLeft(d)) return true; const x = trayOf(d.rel); if (r.confirmed_at && !(x && x.fills_open)) return false; return stepKeyOf(d.rel) === 'answer'; });  // Andy 2026-12-15: Check types, Fills, Loops fold in
+  const pick = lib.filter((d) => { const r = T[d.rel] || {}; if (open) return !!r.left_open; if (r.left_open) return false; if (WARP_FIRST && typeof testDone === 'function' && testDone(d.rel)) return false; if (laneLeft(d)) return true; const x = trayOf(d.rel); if (r.confirmed_at && !(x && x.fills_open)) return false; return stepKeyOf(d.rel) === 'answer'; });  // Andy 2026-12-15: Check types, Fills, Loops fold in
   const ix = Object.fromEntries(((S.qs && S.qs.order) || []).map((r, i) => [r, i])), by = {};
   for (const d of pick) { const k = kindOf(trayOf(d.rel)); (by[k] = by[k] || []).push(d); }
   const qs = Object.values(by).map((a) => a.sort((p, q) => (ix[p.rel] ?? 1e9) - (ix[q.rel] ?? 1e9)));
@@ -254,7 +255,9 @@ async function trainWarpDone(i) { const rel = S.song; if (!rel) return;  // warp
   try { await api('/api/train/step', { rel, step: i, done: true, at: 2 }); } catch (y) { return toast('Not saved: ' + y.message, 3000); }
   const p = rlPos(); delete p[rel]; localStorage.setItem('stemapp.railsPos', JSON.stringify(p));
   const nx = typeof rlNext === 'function' ? rlNext(rel) : null; listChanged(); renderTray();
-  if (nx && nx !== rel) { toast(`Beats and Bar 1 kept · next: ${rlName(nx)}`, 2200); rlOpen(nx); } else toast('Beats and Bar 1 kept. No more test songs to check.', 4000); }
+  if (nx && nx !== rel) { toast(`Beats and Bar 1 kept · next: ${rlName(nx)}`, 2200); rlOpen(nx); }
+  else if (!S.checkMine && typeof checkMine === 'function' && typeof testsOnly === 'function' && testsOnly()) { toast('Beats and Bar 1 kept · the test is done, now your own songs', 3000); checkMine(); }  // one Check: the test, then his songs (Andy 23:32 Dec 18)
+  else toast('Beats and Bar 1 kept. Nothing left to check here.', 4000); }
 async function trainConfirm() { const rel = S.song; if (!rel) return; if (S.tstep === 1) await saveGroove();
   S.tLoopsDone = trec(rel).done[3] || trec(rel).done[2] || S.tstep === 2 || S.tstep === 3 ? rel : null;  // Loops + fills was looked at: Confirm checks them too
   try { const x = await api('/api/train/finish', { rel, how: 'confirm' }); trecSet(rel, x); } catch (y) { return toast(y.message); }

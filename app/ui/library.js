@@ -19,7 +19,7 @@ async function rescanDrive() { status('Refreshing folders…', 2000); const keep
 // Andy 15:42 Dec 18: in Check only the test's songs are read; leaving Check reads the whole folder (setTab)
 async function libFetch(rel) {
   let run = null;
-  if (S.tab === 'learn' && S.panel === 'tests' && typeof testsShownRun === 'function') {
+  if (S.tab === 'learn' && S.panel === 'tests' && !S.checkMine && typeof testsShownRun === 'function') {
     if (!S.tests) { try { S.tests = await api('/api/tests'); S.testsAt = Date.now(); } catch (x) { /* the whole folder then */ } }
     run = testsShownRun();
   }
