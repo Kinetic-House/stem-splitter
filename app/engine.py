@@ -4599,7 +4599,9 @@ def grid_for_drop(song: Path, drop: float, fresh=None) -> str | None:
         return None
     rb, rd, rn = fresh if fresh is not None else _fp().song_beats(song)
     rb, rd = np.asarray(rb, float), np.asarray(rd, float)
-    if len(rb) >= 4 and float(np.min(abs(_grid_back(rb, drop - P) - drop))) <= tol:
+    same_tempo = len(rb) >= 4 and abs(np.log(float(np.median(np.diff(rb))) / P)) <= np.log(1.03)  # Andy 21:30 Dec 19: a tapped
+    # tempo (65 on a 97.5 song) is its own grid: moving Bar 1 must not swap Beat This's old tempo back in
+    if same_tempo and float(np.min(abs(_grid_back(rb, drop - P) - drop))) <= tol:
         store_beats(song, _grid_back(rb, drop - P), _grid_back(rd, drop - 4 * P), rn)
         _log(f"{song.name}: Bar 1 at {drop:.2f}s sat between the grid's beats: Beat This's grid again")
         return "beat this"
