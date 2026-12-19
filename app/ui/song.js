@@ -262,6 +262,8 @@ function buildTrack() {
     if (S.warp && onBar1(e)) {  // Andy 21:30 Dec 18: right-click the 1 = redraw the grid from it (a plain drag only moves the 1)
       return showCtx([['Regrid from this 1', () => { if (isLocked()) return toast(VER_MSG, 3000, VER_TIP); S.edit.drop = dropTime(); S.edit.regrid = true; S.edit.rebuild = true; S.dirty = true; autoGrid(); }]], e); }
     showCtx([[`<span style="opacity:.6">Grid now: ${esc(gridLabel())} (follows zoom)</span>`, () => {}], null,
+      [`${rulerTime() ? '' : ic('check', 12) + ' '}Show bars and beats`, () => setRulerTime(false)],
+      [`${rulerTime() ? ic('check', 12) + ' ' : ''}Show minutes and seconds`, () => setRulerTime(true)], null,
       [`${S.triplet ? ic('check', 12) + ' ' : ''}Triplet grid &nbsp;<span style="opacity:.6">⌘3</span>`, () => { S.triplet = !S.triplet; draw(); }],
       [`${S.snap !== false ? ic('check', 12) + ' ' : ''}Snap to grid &nbsp;<span style="opacity:.6">⌘4</span>`, () => { S.snap = S.snap === false; draw(); }]], e); });
   $('#ruler').addEventListener('pointerdown', (e) => {
@@ -297,7 +299,7 @@ function layoutStemCol() { const hd = $('#stemhd'), bx = $('#stembox'), cv = $('
 function renderStemCol() {
   const i = S.info, m = Object.assign({}, i.mark || {}, S.edit);
   const rows = [{ tag: 'ful', rel: i.rel }].concat(i.stems.filter((st) => st.tag !== 'fill'));  // Andy 08:03 Dec 18: fills are rack pads cut from the drums, not a stem row
-  $('#stemcol').innerHTML = '<div id="stemhd"><div data-b="ruler">Bars</div><div data-b="secrow" title="Song parts: click a name to pick the part">Parts</div><div data-b="warplane" title="The warp marker ticks along the top of the waveform">Warp</div></div><div id="stembox">' + rows.map((st) => {
+  $('#stemcol').innerHTML = '<div id="stemhd"><div data-b="ruler" title="Click to switch the ruler between bars and minutes:seconds" style="cursor:pointer" onclick="setRulerTime(!rulerTime())">' + (rulerTime() ? 'Time' : 'Bars') + '</div><div data-b="secrow" title="Song parts: click a name to pick the part">Parts</div><div data-b="warplane" title="The warp marker ticks along the top of the waveform">Warp</div></div><div id="stembox">' + rows.map((st) => {
     const show = st.tag === 'ful' ? S.view === 'Full' || S.view === 'Lanes' : S.view !== 'Full';
     return `<div class="stem ${S.clip === st.tag ? 'on' : ''}" data-clip="${st.tag}" title="${({ ful: 'Full song', drm: 'Drums', ton: 'Tonal', vox: 'Vocals', fill: 'Fills' })[st.tag] || st.tag} · click: show and hear it · right-click: its settings" style="border-left-color:${TAGC[st.tag] || COLORS[st.tag]};opacity:${show ? 1 : .55}">
       <div class="h"><b style="color:${TXTC[st.tag] || TAGC[st.tag] || COLORS[st.tag]};display:inline-flex;align-items:center;gap:4px">${STEM_SVG[st.tag] ? `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="${TAGC[st.tag]}" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter" style="color:${TAGC[st.tag]}">${STEM_SVG[st.tag]}</svg>` : ''}${st.tag}</b>${S.clip === st.tag && S.mix === 'solo' && st.tag !== 'ful' ? '<span class="flag" title="Only this stem plays · click it again: the others back at half">solo</span>' : ''}${st.silent ? '<span class="flag" title="Moved to Stem App/Silent stems">silent</span>' : ''}
@@ -848,6 +850,19 @@ function rulerLabel(b, st) {
   if (st >= barLen() || (beat === 1 && s16 === 1)) return String(bar);
   return s16 === 1 ? `${bar}.${beat}` : `${bar}.${beat}.${s16}`;
 }
+// Andy 13:10 Dec 19: the ruler in minutes and seconds (time in the song file; Bar 1's box stays as its handle). Right-click the ruler or click its corner name to switch.
+const rulerTime = () => localStorage.getItem('rulerTime') === '1';
+function setRulerTime(on) { localStorage.setItem('rulerTime', on ? '1' : '0'); const c = document.querySelector('#stemhd [data-b="ruler"]'); if (c) c.textContent = on ? 'Time' : 'Bars'; draw(); }
+function fmtTime(t, st) { const neg = t < 0; t = Math.abs(t); const d = st < 0.5 ? 2 : st < 1 ? 1 : 0, m = Math.floor(t / 60 + 1e-9), s = t - m * 60;
+  const ss = d ? s.toFixed(d).padStart(3 + d, '0') : String(Math.round(s)).padStart(2, '0'); return (neg ? '-' : '') + m + ':' + ss; }
+function timeRulerHtml(W) {
+  const t0 = secAt(S.p0), t1 = secAt(S.p0 + S.span); if (!(t1 > t0)) return '';
+  const pps = W / (t1 - t0); let st = 600; for (const c of [0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300]) if (c * pps >= 56) { st = c; break; }
+  const b1x = S.warp ? beatToX(0, W) : null; let html = '';
+  for (let n = Math.ceil(Math.max(0, t0) / st); n * st < t1; n++) { const t = n * st, x = beatToX(beatAt(t), W); if (x > W - 40) continue;
+    if (b1x != null && x > b1x - 34 && x < b1x + 18) continue;  // leave room for Bar 1's box
+    html += `<span style="position:absolute;top:1px;left:${x}px;padding-left:3px;font-size:11px;line-height:13px;color:#fff;white-space:nowrap"><i style="position:absolute;left:0;top:1px;bottom:-3px;border-left:1px solid #d6d6d6"></i>${fmtTime(t, st)}</span>`; }
+  return html; }
 function barsBeats(n) { // Andy: bars.beats, e.g. 10 beats = "2.2 bars", 64 beats = "16 bars"
   const b = Math.max(0, Math.round(n)), br = Math.floor(b / barLen()), bt = b % barLen();
   return `${br}${bt ? '.' + bt : ''} bars`;
@@ -1085,7 +1100,8 @@ function draw() {
   // Andy 03:44 Dec 17: no stem Start/End lines through the waves (a stem's start is a setting in its stem settings)
   // ruler
   const ru = $('#ruler'); const lstep = rulerStep(W); let html = '';
-  for (const b of gridSteps(S.p0, S.p0 + S.span, lstep)) {  // like Live: every number has a line from its top to the ruler's foot (Andy 06:54 Dec 16)
+  if (rulerTime()) html = timeRulerHtml(W);  // Andy 13:10 Dec 19: the ruler can show minutes:seconds instead of bars
+  for (const b of rulerTime() ? (S.warp ? [0] : []) : gridSteps(S.p0, S.p0 + S.span, lstep)) {  // like Live: every number has a line from its top to the ruler's foot (Andy 06:54 Dec 16)
     if (beatToX(b, W) > W - 30) continue;  // no number cut off at the right edge
     if (Math.abs(b) < 1e-6 && S.warp && S.drag111) continue;  // held: the 1 is drawn at the held spot below
     if (Math.abs(b) < 1e-6 && S.warp) { const fl = S.flash1 && S.flash1.rel === S.song && Date.now() < S.flash1.until;  // Andy Dec 18: after dropping the 1, flash it and leave a dashed "1 was here" at the old spot
