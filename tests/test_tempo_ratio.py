@@ -20,3 +20,10 @@ def test_follows_a_drifting_band():
     b = np.cumsum(np.linspace(0.60, 0.64, 300))
     nb = E.ratio_beats(b, 1.5, None)
     assert np.allclose(nb[::3], b[: len(nb[::3]) * 2 : 2])  # every 3rd new beat = every 2nd old beat
+
+
+def test_tapped_65_on_a_195_grid_is_a_third():
+    b = np.arange(400) * 60 / 195
+    assert E.tempo_ratio(b, 65) == 1 / 3
+    assert E.tempo_ratio(b, 97.5) == 1 / 2
+    assert abs(E.tempo_ratio(b, 170) - 170 / 195) < 1e-9  # not near a simple ratio: exact

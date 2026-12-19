@@ -432,7 +432,7 @@ body.rails #tray{pointer-events:none}body.rails #tray .lbody{pointer-events:auto
 body.rails #tray .lrow.cur{opacity:1;pointer-events:auto}
 
 body.rails #sbmid > :not(#tqbar):not(.rlon):not(.rlup){opacity:.3}
-body.rails #sbmid .rlon{opacity:1;outline:1px solid var(--needs);outline-offset:1px;border-radius:var(--radius)}
+body.rails #songbar #sbmid .rlon{opacity:1;outline:none;box-shadow:inset 0 0 0 1px var(--needs)}  /* Andy 20:45 Dec 19: drawn inside the button, so the bar never clips it */
 #rlhint{flex:0 0 auto;display:flex;align-items:center;justify-content:center;gap:var(--sp-2);height:34px;padding:0 12px;background:var(--needs-wash);border-bottom:1px solid var(--line-panel);border-top:2px solid var(--needs);white-space:nowrap;overflow:hidden}
 body.rlbusy #rlhint{opacity:.55;pointer-events:none;transition:opacity .15s}body.rlbusy #rlhint .tb.go{opacity:1}
 #saveov{position:absolute;inset:0;background:rgba(10,10,10,.55);display:flex;align-items:center;justify-content:center;color:var(--grey-0);font-size:14px;font-weight:400;cursor:progress}/* Andy 06:33 Dec 16: greyed out while saving */
