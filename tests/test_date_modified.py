@@ -31,3 +31,22 @@ def test_last_change_drives_the_date(drive, monkeypatch):
     nb.update(s, by="app", why="parts: app guess on open", parts=[[0, 4, "Intro"]])  # tidy-up on open
     nb.update(s, by="app", relearned=True)  # bookkeeping only
     assert E.last_change(s) == (t2, "Set by you")
+
+
+def test_opening_a_song_saves_no_parts_guess(drive, monkeypatch):
+    """Andy 21:45 Dec 19 "ask me first before the app changes anything": showing Scan's parts guess saves nothing."""
+    root, nb = drive
+    monkeypatch.setattr(E, "_nb", lambda: nb)
+    s = write(root / "Motown" / "Song.flac", song_audio())
+    nb.update(s, by="app", drop=1.0)
+    monkeypatch.setattr(E, "rel_to_path", lambda rel: s)
+    monkeypatch.setattr(E, "has_warp", lambda song: True)
+    calls = []
+    monkeypatch.setattr(E, "_guess_parts", lambda song, m: calls.append(1) or [{"b": 0.0, "name": "Intro"}])
+    n = len(nb.history(s))
+    r = E.song_parts("x")
+    assert r["parts"] == [{"b": 0.0, "name": "Intro"}] and r["guess"] and len(nb.history(s)) == n
+    E.song_parts("x")
+    assert len(calls) == 1  # worked out once, kept in memory
+    E.song_parts("x", save=True)  # Set
+    assert nb.read(s)["parts"] == [{"b": 0.0, "name": "Intro"}] and len(nb.history(s)) == n + 1

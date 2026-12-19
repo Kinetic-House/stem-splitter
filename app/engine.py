@@ -2684,7 +2684,7 @@ def find_after_confirm(song: Path) -> None:
         if m.get("drop") is not None and stem_path(song, "drm"):
             if m.get("parts") is None:
                 try:
-                    song_parts(path_to_rel(song))
+                    song_parts(path_to_rel(song), save=True)  # Set is his say-so: Scan's parts guess is kept
                 except Exception as e:  # noqa: BLE001
                     _log(f"{song.name}: parts not found ({e})")
             b, d, _ = beats_for(song)
@@ -2739,15 +2739,42 @@ def part_times(song: Path) -> list | None:
     return [wm.time(float(p["b"])) for p in ps if float(p["b"]) > 0]
 
 
-def song_parts(rel: str, again: bool = False) -> dict:
-    """The song's parts (Andy 18:23-18:58): his own when he set them, else the app's guess (worked out once, kept in
-    marks "parts" as [{b: beats from the 1.1.1, name}], and kept as the app's guess for scoring)."""
+_PART_GUESS: dict = {}  # rel -> (what the guess was worked out from, parts): Scan's parts guess, not saved
+
+
+def song_parts(rel: str, again: bool = False, save: bool = False) -> dict:
+    """The song's parts (Andy 18:23-18:58): his own when he set them, else the app's guess
+    ([{b: beats from the 1.1.1, name}]).
+    Andy 21:45 Dec 19 "ask me first before the app changes anything": just opening or showing a song never saves the
+    guess; it is kept in memory and only saved (marks "parts" + the app's guess for scoring) when save=True: he asked
+    for a new guess, or he Set the song. Saving the song with his own parts saves those as usual."""
     s = rel_to_path(rel)
     m = mark_of(s)
     if m.get("parts") is not None and not again:
         return {"parts": m["parts"], "by": "andy" if m.get("parts_by_andy") else "app"}
     if m.get("drop") is None or not has_warp(s):
         return {"parts": [], "by": None}
+    sig = json.dumps([m.get(k) for k in ("drop", "section", "intro", "intro_time", "groove_at")], default=str)
+    try:
+        sig += str(s.with_name(s.name + ".asd").stat().st_mtime_ns)
+    except OSError:
+        pass
+    hit = _PART_GUESS.get(rel)
+    if hit and hit[0] == sig and not again:
+        out = hit[1]
+    else:
+        out = _guess_parts(s, m)
+        _PART_GUESS[rel] = (sig, out)
+    if save or again:
+        g = dict(m.get("app_guess") or {})
+        g["parts"] = out
+        with LOCK:  # the app's own guess (history says "app" even when his press asked for it)
+            _nb().update(s, by="app", why="parts: app guess", parts=out, parts_by_andy=False, app_guess=g)
+    return {"parts": out, "by": "app", "guess": not (save or again)}
+
+
+def _guess_parts(s: Path, m: dict) -> list:
+    """Scan's parts for a song with a Bar 1 and a warp (nothing saved)."""
     import parts as PT
     b, _, _ = beats_for(s)
     sec = m.get("section")
@@ -2777,11 +2804,7 @@ def song_parts(rel: str, again: bool = False) -> dict:
     import sources as SRC
     for p in out:  # what found it, for the hover (Andy 05:24 Dec 18)
         p["src"] = SRC.part_src(p["b"])
-    g = dict(m.get("app_guess") or {})
-    g["parts"] = out
-    with LOCK:  # the app's own guess, even when opening the song in the page asked for it (history said "andy")
-        _nb().update(s, by="app", why="parts: app guess on open", parts=out, parts_by_andy=False, app_guess=g)
-    return {"parts": out, "by": "app"}
+    return out
 
 
 def cut_regions(song: Path) -> None:
