@@ -940,6 +940,19 @@ def _analyze_song_(sp: str, need_drop: bool, keys_too: bool = True) -> dict:
     return out
 
 
+def ratio_beats(beats, r: float, bar1=None):
+    """Beats at r times the tempo (2/3, 3/2, 4/3 ...) that follow the old beats' timing, one of them on Bar 1 (or the
+    first old beat). Old beat k sits at index k; new beat j sits at index i0 + j / r."""
+    import numpy as np
+    ob = np.asarray(beats, float)
+    idx = np.arange(len(ob), dtype=float)
+    i0 = float(np.interp(float(bar1), ob, idx)) if bar1 is not None and ob[0] <= float(bar1) <= ob[-1] else 0.0
+    step = 1.0 / r
+    k0, k1 = -int(np.floor(i0 / step)), int(np.floor((len(ob) - 1 - i0) / step))
+    at = i0 + np.arange(k0, k1 + 1) * step
+    return np.interp(at, idx, ob)
+
+
 def store_beats(song: Path, b, d, note: str):
     with LOCK:
         _nb().set_grid(song, b, d, note, by=who(), why="grid")
@@ -2134,7 +2147,7 @@ def bar1_move_only(edit: dict, refit=None) -> bool:
     regrid alone doesn't mean a rebuild; a tempo change (half/double), the Fix button, an anchor, his own markers or
     "Regrid from this 1" (right-click the ruler's 1, rebuild=True) do."""
     return ("drop" in edit and edit.get("drop") is not None and not refit
-            and not any(edit.get(k) for k in ("markers", "half", "double", "anchor", "fit_intro", "rebuild")))
+            and not any(edit.get(k) for k in ("markers", "half", "double", "ratio", "anchor", "fit_intro", "rebuild")))
 
 
 def move_bar1_markers(mk, drop: float):
@@ -2210,6 +2223,23 @@ def _save_song(rel: str, edit: dict):
         sc = fields.get("section", before.get("section"))
         if isinstance(sc, list) and len(sc) == 2:  # [beats from the Drop, seconds]: same time, twice the beats
             fields["section"] = [float(sc[0]) * 2, sc[1]]
+        edit["regrid"], edit["half"] = True, False
+    if edit.get("ratio") and abs(float(edit["ratio"]) - 1) > 1e-6:  # Andy 14:00 Dec 19: a tapped tempo like 65 for "97 · Triplet" (2/3)
+        import numpy as np
+        r = float(edit["ratio"])
+        ob, od, onote = beats_for(song)
+        b1 = fields.get("drop", before.get("drop"))
+        fb = ratio_beats(ob, r, b1)
+        k1 = int(np.argmin(abs(fb - float(b1)))) if b1 is not None else 0
+        od = fb[k1 % 4::4]  # bar lines every 4 new beats, one on Bar 1 (the old ones fall between beats at 2/3, 3/4 ...)
+        store_beats(song, fb, od, f"tempo x{r:.3g} by Andy ({60 / float(np.median(np.diff(fb))):.2f}; was {onote})")
+        for k in ("intro_beat", "pickup_beat"):  # the same times, counted in the new beats
+            v = fields.get(k, before.get(k))
+            if v is not None:
+                fields[k] = float(v) * r
+        sc = fields.get("section", before.get("section"))
+        if isinstance(sc, list) and len(sc) == 2:
+            fields["section"] = [float(sc[0]) * r, sc[1]]
         edit["regrid"], edit["half"] = True, False
     if not edit.get("grid_only") and not edit.get("draft"):  # Andy 05:25: the instant grid rebuild after a Drop/Section move doesn't confirm; a Learn step save (Andy 07:44 Dec 15) doesn't either
         fields["confirmed"] = True

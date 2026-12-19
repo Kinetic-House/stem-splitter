@@ -1,0 +1,22 @@
+"""Andy 14:00 Dec 19: a tapped 65 on a 97 BPM song regrids at 2/3 the tempo, one beat staying on Bar 1."""
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
+import engine as E  # noqa: E402
+
+
+def test_two_thirds_keeps_bar1():
+    b = 0.3 + np.arange(200) * 60 / 97
+    nb = E.ratio_beats(b, 2 / 3, b[20])
+    assert abs(60 / np.median(np.diff(nb)) - 97 * 2 / 3) < 0.01
+    assert np.min(np.abs(nb - b[20])) < 1e-9
+    assert nb[0] >= b[0] - 1e-9 and nb[-1] <= b[-1] + 1e-9
+
+
+def test_follows_a_drifting_band():
+    b = np.cumsum(np.linspace(0.60, 0.64, 300))
+    nb = E.ratio_beats(b, 1.5, None)
+    assert np.allclose(nb[::3], b[: len(nb[::3]) * 2 : 2])  # every 3rd new beat = every 2nd old beat
