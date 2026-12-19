@@ -33,6 +33,12 @@ async function draftDiscard(rel) {
   if (d.i != null) { try { await api('/api/song/version/use', { rel, i: d.i }); } catch (x) { /* nothing newer to undo */ } }
   S.gridUndo = null; S.flash1 = null;
 }
+// Andy 22:13 Dec 19: a regrid leaves out his warp markers that sit between the new grid's beats; say which ones
+function leftOutNote(undo) {
+  const ts = (S.lastSaved && S.lastSaved.left_out) || []; if (!ts.length) return false;
+  const at = ts.slice(0, 3).map((t) => `${fmtTime(t, 1)} (bar ${barNo(beatAt(t))})`).join(', ') + (ts.length > 3 ? ` and ${ts.length - 3} more` : '');
+  toast(`Left out ${ts.length} of your warp markers: ${at}`, 6000, 'Between beats on the new grid.' + (undo ? ' ⌘Z puts the old grid back.' : '')); return true;  // Set keeps no ⌘Z step
+}
 async function gridRebuild() {
   S.autoT = null; if (S.autoBusy) { S.autoAgain = true; return; }
   const rel = S.song, gen = S.autoGen, drop = S.edit.drop; if (!rel) return;
@@ -51,7 +57,7 @@ async function gridRebuild() {
     (S.gridSteps = S.gridSteps || []).push(Date.now());
     S.edit = {}; S.dirty = false; S.undo = []; S.gridUndo = rel;
     S.info.mark = info.mark; S.info.warp = info.warp; if (info.warp && info.warp.markers) S.warp = info.warp.markers.map((m) => [m[0], m[1]]);
-    buildTrack(); draw(); updateHdr();
+    buildTrack(); draw(); updateHdr(); leftOutNote(true);
   } catch (x) { toast('Grid not rebuilt: ' + x.message, 5000); }
   finally { clearTimeout(cov); const k = SAVING.lastIndexOf(GL); if (k >= 0) { const o = document.getElementById('saveov'), w = o && o.cloneNode(true);  // the cover wipes off left to right over the new grid (Andy 20:51)
       SAVING.splice(k, 1); savingSet(); if (w && document.getElementById('wavewrap')) { w.id = 'gridwipe'; w.textContent = ''; document.getElementById('wavewrap').append(w); setTimeout(() => w.remove(), 400); } } S.autoBusy = false; document.body.classList.remove('gridbusy'); if (S.autoAgain) { S.autoAgain = false; gridRebuild(); } }
@@ -79,7 +85,7 @@ function showLock() { const b = $('#lockbtn'); if (!b) return; const ch = S.dirt
 const LOCK_SVG = () => ic('save', 16);  // Set = arrow down onto a line: grey not set, orange unsaved changes, yellow set
 async function setSong(force) {  // the orange tag / Enter: save the edits and mark the song Set (force: the grey lock, nothing changed)
   if (!S.song || S.version) return; if (S.tf) await tfKeep(); if (!S.dirty && !force) return showLock();
-  const ok = await saveSong(true); if (ok) toast('Set', 1600); }
+  const ok = await saveSong(true); if (ok && !leftOutNote()) toast('Set', 1600); }
 addEventListener('click', (e) => { if (!e.target.closest('#lockbtn')) return; if (S.version) return useVersion(false); const b = $('#lockbtn'); if (b.classList.contains('chg')) setSong(); else if (b.classList.contains('off') && S.song && !(typeof railsOn === 'function' && railsOn())) setSong(true); });
 addEventListener('contextmenu', (e) => { if (!e.target.closest || !e.target.closest('#lockbtn')) return; e.preventDefault(); e.stopPropagation(); const c = $('#chglist'); if (c && $('#lockbtn').classList.contains('chg')) c.classList.toggle('open'); }, true);
 addEventListener('keydown', (e) => {  // Enter on a Set song with edits = Set song (not Confirm & next)

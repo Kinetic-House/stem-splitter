@@ -18,3 +18,12 @@ def test_keep_marks():
     assert E.keep_marks(grid, [10.1]) == [[0.0, 2.0], [8.0, 6.0], [16.0, 10.1], [24.0, 14.0]]
     assert E.keep_marks(grid, [7.1]) == [[0.0, 2.0], [10.0, 7.1], [16.0, 10.0], [24.0, 14.0]]  # 2 beats from 8: it goes
     assert E.keep_marks(grid, [2.05]) == grid  # on Bar 1: the 1 wins
+
+
+def test_marks_between_beats_are_left_out():
+    """Andy 22:13 Dec 19: markers made on a 195 grid, regridded at 65: only every third hit is a beat."""
+    p = 60 / 65
+    grid = [[0.0, 10.0], [160.0, 10 + 160 * p]]
+    on, push, third, half = 10 + 40 * p, 10 + 50.1 * p, 10 + (60 + 1 / 3) * p, 10 + 70.5 * p
+    assert E.off_beat_marks(grid, [half, on, third, push]) == [third, half]
+    assert E.off_beat_marks(grid, None) == []

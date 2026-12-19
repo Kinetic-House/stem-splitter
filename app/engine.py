@@ -2247,6 +2247,17 @@ def keep_marks(mk, times):
     return sorted(rest + mine)
 
 
+OFF_BEAT = 0.22  # of a beat: just under a 16th (0.25), so a small push onto a hit still counts as on the beat
+
+
+def off_beat_marks(mk, times) -> list:
+    """Andy 22:13 Dec 19: his markers made on a wrong grid can sit between the new grid's beats (195 -> 65: two hits in
+    three). Pinned to the nearest beat they would bend the music, so a regrid leaves these times out and tells him."""
+    from warpmap import WarpMap
+    wm = WarpMap(mk)
+    return [float(t) for t in sorted(times or []) if abs(wm.beat(t) - round(wm.beat(t))) > OFF_BEAT]
+
+
 def _save_song(rel: str, edit: dict):
     """Andy's edits from the track view. The only path that rewrites an existing full-song warp (ADR 0069);
     the stems then get the new copy."""
@@ -2319,6 +2330,7 @@ def _save_song(rel: str, edit: dict):
     if edit.get("markers") or edit.get("rebuild"):  # which markers are his: a regrid puts those back
         was = (read_asd(song) or {}).get("markers") or []
         fields["my_markers"] = his_marks(was, edit.get("markers") or was, before.get("my_markers"))
+    left_out = []  # his markers a regrid didn't put back
     if edit.get("rebuild"):  # "Regrid from this 1": markers he had moved but not saved are recorded above, then rebuilt around
         edit = {k: v for k, v in edit.items() if k != "markers"}
     mark = save_mark(song, **fields)
@@ -2373,7 +2385,8 @@ def _save_song(rel: str, edit: dict):
         if edit.get("rebuild") and mark.get("my_markers"):
             mk = (read_asd(song) or {}).get("markers") or []
             if len(mk) >= 2:
-                mk = keep_marks(mk, mark["my_markers"])
+                left_out = off_beat_marks(mk, mark["my_markers"])
+                mk = keep_marks(mk, [t for t in mark["my_markers"] if t not in left_out])
                 _fp().write_one(song, mk, "ComplexPro", *ful_range(song, mk), clip=clip_settings(song.parent, song.stem, "ful"))
                 _ledger_mark(song, song.name, asd)
     if any(k in edit for k in ("intro_time", "intro_beat", "pickup_time", "pickup_beat", "markers", "regrid", "drop", "half")):
@@ -2405,6 +2418,8 @@ def _save_song(rel: str, edit: dict):
     out = song_info(rel, compute_beats=False)
     if refit:
         out["refit"] = refit
+    if left_out:
+        out["left_out"] = left_out
     return out
 
 
