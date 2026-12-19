@@ -5,6 +5,7 @@ Resumable: a track is skipped when its stems are already recorded in the state f
 
 from __future__ import annotations
 
+import re
 import json
 import subprocess
 from collections.abc import Callable, Iterable, Iterator
@@ -45,7 +46,11 @@ def same_folder(folder: Path, out_dir: Path) -> bool:
     return folder.resolve() == out_dir.resolve()
 
 
-def full_songs(folder: Path) -> list[Path]:
+# "Key - Artist - Song" (MIK) or "Artist - Song - Key" (Andy's Motown names, 2026-12-10).
+_MIK_KEY_ONLY = re.compile(r"^[A-G][#b♯♭]?m? - |\s-\s[A-G][#b♯♭]?m?$")
+
+
+def full_songs(folder: Path, require_bpm: bool = True) -> list[Path]:
     """Same-folder mode (ADR 0026): full songs in the folder and its album folders. Stems
     sitting beside them, '_' folders and songs without a key and BPM (unscanned) are left out."""
     found = []
@@ -54,16 +59,20 @@ def full_songs(folder: Path) -> list[Path]:
         if not p.is_file() or p.suffix.lower() not in AUDIO_EXTENSIONS or any(x.startswith((".", "_")) for x in rel):
             continue
         first = p.name.split(" ", 1)[0].lower()
-        if first in STEM_LABELS or is_stem_name(p.stem) or parse_source(p) is None:
+        if first in STEM_LABELS or is_stem_name(p.stem):
+            continue
+        # Warp-first (one-app test, 2026-12-10): MIK now names files "Key - Artist - Song" with no BPM; the tempo
+        # comes from Beat This, so a key alone is enough there.
+        if parse_source(p) is None and (require_bpm or not _MIK_KEY_ONLY.search(p.stem)):
             continue
         found.append(p)
     return found
 
 
-def pending_tracks(folder: Path, out_dir: Path, limit: int | None = None) -> list[Path]:
+def pending_tracks(folder: Path, out_dir: Path, limit: int | None = None, require_bpm: bool = True) -> list[Path]:
     out_dir.mkdir(parents=True, exist_ok=True)
     state = BatchState(out_dir)
-    files = full_songs(folder) if same_folder(folder, out_dir) else audio_files(folder)
+    files = full_songs(folder, require_bpm) if same_folder(folder, out_dir) else audio_files(folder)
     todo = [t for t in files if not state.is_done(t) and not is_blank_file(t)]
     return todo[:limit] if limit else todo
 

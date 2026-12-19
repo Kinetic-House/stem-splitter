@@ -1,0 +1,387 @@
+#nullable enable
+AbleKit.Analysis.AnalysisFile
+AbleKit.Analysis.AnalysisFile.<Clone>$() -> AbleKit.Analysis.AnalysisFile!
+AbleKit.Analysis.AnalysisFile.AnalysisFile() -> void
+AbleKit.Analysis.AnalysisFile.Audio.get -> AbleKit.Analysis.AudioAnalysis!
+AbleKit.Analysis.AnalysisFile.Audio.init -> void
+AbleKit.Analysis.AnalysisFile.Clip.get -> AbleKit.Analysis.Clip!
+AbleKit.Analysis.AnalysisFile.Clip.init -> void
+AbleKit.Analysis.AnalysisFile.DefaultClip.get -> AbleKit.Analysis.DefaultClip?
+AbleKit.Analysis.AnalysisFile.Equals(AbleKit.Analysis.AnalysisFile? other) -> bool
+AbleKit.Analysis.AnalysisFile.IsDefaultClipSaved.get -> bool
+AbleKit.Analysis.AnalysisFile.IsDefaultClipSaved.init -> void
+AbleKit.Analysis.AnalysisFile.ToBytes() -> byte[]!
+AbleKit.Analysis.AnalysisFile.Warp.get -> AbleKit.Analysis.Warp!
+AbleKit.Analysis.AnalysisFile.Warp.init -> void
+AbleKit.Analysis.AnalysisFile.Write(string! path) -> void
+AbleKit.Analysis.AudioAnalysis
+AbleKit.Analysis.AudioAnalysis.<Clone>$() -> AbleKit.Analysis.AudioAnalysis!
+AbleKit.Analysis.AudioAnalysis.AudioAnalysis() -> void
+AbleKit.Analysis.AudioAnalysis.Equals(AbleKit.Analysis.AudioAnalysis? other) -> bool
+AbleKit.Analysis.AudioAnalysis.ExtraLength.get -> int
+AbleKit.Analysis.AudioAnalysis.ExtraLength.init -> void
+AbleKit.Analysis.AudioAnalysis.HasUserOnsets.get -> bool
+AbleKit.Analysis.AudioAnalysis.HasUserOnsets.init -> void
+AbleKit.Analysis.AudioAnalysis.HeadTable.get -> System.Collections.Generic.IReadOnlyList<int>!
+AbleKit.Analysis.AudioAnalysis.HeadTable.init -> void
+AbleKit.Analysis.AudioAnalysis.OriginalFileSize.get -> int
+AbleKit.Analysis.AudioAnalysis.OriginalFileSize.init -> void
+AbleKit.Analysis.AudioAnalysis.Overview.get -> AbleKit.Analysis.SampleOverview!
+AbleKit.Analysis.AudioAnalysis.Overview.init -> void
+AbleKit.Analysis.AudioAnalysis.TempoEstimate.get -> AbleKit.Analysis.TempoEstimate?
+AbleKit.Analysis.AudioAnalysis.TempoEstimate.init -> void
+AbleKit.Analysis.AudioAnalysis.Transients.get -> System.Collections.Generic.IReadOnlyList<AbleKit.Analysis.Transient>!
+AbleKit.Analysis.AudioAnalysis.Transients.init -> void
+AbleKit.Analysis.AudioAnalysis.TransientsVersion.get -> int
+AbleKit.Analysis.AudioAnalysis.TransientsVersion.init -> void
+AbleKit.Analysis.AudioAnalysis.UserOnsets.get -> System.Collections.Generic.IReadOnlyList<AbleKit.Analysis.UserOnset>!
+AbleKit.Analysis.AudioAnalysis.UserOnsets.init -> void
+AbleKit.Analysis.Clip
+AbleKit.Analysis.Clip.<Clone>$() -> AbleKit.Analysis.Clip!
+AbleKit.Analysis.Clip.Clip() -> void
+AbleKit.Analysis.Clip.Color.get -> AbleKit.Analysis.ClipColor
+AbleKit.Analysis.Clip.Color.init -> void
+AbleKit.Analysis.Clip.Equals(AbleKit.Analysis.Clip? other) -> bool
+AbleKit.Analysis.Clip.Fade.get -> bool
+AbleKit.Analysis.Clip.Fade.init -> void
+AbleKit.Analysis.Clip.HiQ.get -> bool
+AbleKit.Analysis.Clip.HiQ.init -> void
+AbleKit.Analysis.Clip.HiddenLoopEnd.get -> double
+AbleKit.Analysis.Clip.HiddenLoopEnd.init -> void
+AbleKit.Analysis.Clip.HiddenLoopStart.get -> double
+AbleKit.Analysis.Clip.HiddenLoopStart.init -> void
+AbleKit.Analysis.Clip.LaunchMode.get -> int
+AbleKit.Analysis.Clip.LaunchMode.init -> void
+AbleKit.Analysis.Clip.LaunchQuantization.get -> int
+AbleKit.Analysis.Clip.LaunchQuantization.init -> void
+AbleKit.Analysis.Clip.LoopEnd.get -> double
+AbleKit.Analysis.Clip.LoopEnd.init -> void
+AbleKit.Analysis.Clip.LoopOn.get -> bool
+AbleKit.Analysis.Clip.LoopOn.init -> void
+AbleKit.Analysis.Clip.LoopStart.get -> double
+AbleKit.Analysis.Clip.LoopStart.init -> void
+AbleKit.Analysis.Clip.OutMarker.get -> double
+AbleKit.Analysis.Clip.OutMarker.init -> void
+AbleKit.Analysis.Clip.PitchCoarse.get -> float
+AbleKit.Analysis.Clip.PitchCoarse.init -> void
+AbleKit.Analysis.Clip.PitchFine.get -> float
+AbleKit.Analysis.Clip.PitchFine.init -> void
+AbleKit.Analysis.Clip.SampleOffset.get -> double
+AbleKit.Analysis.Clip.SampleOffset.init -> void
+AbleKit.Analysis.Clip.SampleVolume.get -> float
+AbleKit.Analysis.Clip.SampleVolume.init -> void
+AbleKit.Analysis.Clip.Sync.get -> bool
+AbleKit.Analysis.Clip.Sync.init -> void
+AbleKit.Analysis.Clip.VelocityAmount.get -> float
+AbleKit.Analysis.Clip.VelocityAmount.init -> void
+AbleKit.Analysis.ClipColor
+AbleKit.Analysis.ClipColor.ClipColor() -> void
+AbleKit.Analysis.ClipColor.Equals(AbleKit.Analysis.ClipColor other) -> bool
+AbleKit.Analysis.ClipColor.Index.get -> int
+AbleKit.Analysis.DefaultClip
+AbleKit.Analysis.DefaultClip.<Clone>$() -> AbleKit.Analysis.DefaultClip!
+AbleKit.Analysis.DefaultClip.Deconstruct(out double Start, out double End) -> void
+AbleKit.Analysis.DefaultClip.DefaultClip(double Start, double End) -> void
+AbleKit.Analysis.DefaultClip.End.get -> double
+AbleKit.Analysis.DefaultClip.End.init -> void
+AbleKit.Analysis.DefaultClip.Equals(AbleKit.Analysis.DefaultClip? other) -> bool
+AbleKit.Analysis.DefaultClip.Start.get -> double
+AbleKit.Analysis.DefaultClip.Start.init -> void
+AbleKit.Analysis.SampleOverview
+AbleKit.Analysis.SampleOverview.<Clone>$() -> AbleKit.Analysis.SampleOverview!
+AbleKit.Analysis.SampleOverview.BinCount.get -> int
+AbleKit.Analysis.SampleOverview.ChannelCount.get -> int
+AbleKit.Analysis.SampleOverview.ChannelCount.init -> void
+AbleKit.Analysis.SampleOverview.Equals(AbleKit.Analysis.SampleOverview? other) -> bool
+AbleKit.Analysis.SampleOverview.FirstLevelId.get -> int
+AbleKit.Analysis.SampleOverview.FirstLevelId.init -> void
+AbleKit.Analysis.SampleOverview.Levels.get -> System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<System.Half>>!
+AbleKit.Analysis.SampleOverview.Levels.init -> void
+AbleKit.Analysis.SampleOverview.PeakBetween(long fromSample, long toSample) -> float
+AbleKit.Analysis.SampleOverview.SampleOverview() -> void
+AbleKit.Analysis.SampleOverview.SamplesPerBin.get -> int
+AbleKit.Analysis.SampleOverview.SamplesPerBinLog2.get -> int
+AbleKit.Analysis.SampleOverview.SamplesPerBinLog2.init -> void
+AbleKit.Analysis.TempoEstimate
+AbleKit.Analysis.TempoEstimate.<Clone>$() -> AbleKit.Analysis.TempoEstimate!
+AbleKit.Analysis.TempoEstimate.Bpm.get -> double
+AbleKit.Analysis.TempoEstimate.Bpm.init -> void
+AbleKit.Analysis.TempoEstimate.Deconstruct(out System.ReadOnlyMemory<byte> PreprocessedData, out double Bpm) -> void
+AbleKit.Analysis.TempoEstimate.Equals(AbleKit.Analysis.TempoEstimate? other) -> bool
+AbleKit.Analysis.TempoEstimate.PreprocessedData.get -> System.ReadOnlyMemory<byte>
+AbleKit.Analysis.TempoEstimate.PreprocessedData.init -> void
+AbleKit.Analysis.TempoEstimate.TempoEstimate(System.ReadOnlyMemory<byte> PreprocessedData, double Bpm) -> void
+AbleKit.Analysis.TimeSignature
+AbleKit.Analysis.TimeSignature.Deconstruct(out int Numerator, out int Denominator, out double Time) -> void
+AbleKit.Analysis.TimeSignature.Denominator.get -> int
+AbleKit.Analysis.TimeSignature.Denominator.init -> void
+AbleKit.Analysis.TimeSignature.Equals(AbleKit.Analysis.TimeSignature other) -> bool
+AbleKit.Analysis.TimeSignature.Numerator.get -> int
+AbleKit.Analysis.TimeSignature.Numerator.init -> void
+AbleKit.Analysis.TimeSignature.Time.get -> double
+AbleKit.Analysis.TimeSignature.Time.init -> void
+AbleKit.Analysis.TimeSignature.TimeSignature() -> void
+AbleKit.Analysis.TimeSignature.TimeSignature(int Numerator, int Denominator, double Time = 0) -> void
+AbleKit.Analysis.Transient
+AbleKit.Analysis.Transient.Deconstruct(out int Position, out float Energy) -> void
+AbleKit.Analysis.Transient.Energy.get -> float
+AbleKit.Analysis.Transient.Energy.init -> void
+AbleKit.Analysis.Transient.Equals(AbleKit.Analysis.Transient other) -> bool
+AbleKit.Analysis.Transient.Position.get -> int
+AbleKit.Analysis.Transient.Position.init -> void
+AbleKit.Analysis.Transient.Transient() -> void
+AbleKit.Analysis.Transient.Transient(int Position, float Energy) -> void
+AbleKit.Analysis.UserOnset
+AbleKit.Analysis.UserOnset.Deconstruct(out double Time, out double Energy, out bool IsVolatile) -> void
+AbleKit.Analysis.UserOnset.Energy.get -> double
+AbleKit.Analysis.UserOnset.Energy.init -> void
+AbleKit.Analysis.UserOnset.Equals(AbleKit.Analysis.UserOnset other) -> bool
+AbleKit.Analysis.UserOnset.IsVolatile.get -> bool
+AbleKit.Analysis.UserOnset.IsVolatile.init -> void
+AbleKit.Analysis.UserOnset.Time.get -> double
+AbleKit.Analysis.UserOnset.Time.init -> void
+AbleKit.Analysis.UserOnset.UserOnset() -> void
+AbleKit.Analysis.UserOnset.UserOnset(double Time, double Energy, bool IsVolatile) -> void
+AbleKit.Analysis.Warp
+AbleKit.Analysis.Warp.<Clone>$() -> AbleKit.Analysis.Warp!
+AbleKit.Analysis.Warp.ComplexProEnvelope.get -> float
+AbleKit.Analysis.Warp.ComplexProEnvelope.init -> void
+AbleKit.Analysis.Warp.ComplexProFormants.get -> float
+AbleKit.Analysis.Warp.ComplexProFormants.init -> void
+AbleKit.Analysis.Warp.Equals(AbleKit.Analysis.Warp? other) -> bool
+AbleKit.Analysis.Warp.FluctuationTexture.get -> float
+AbleKit.Analysis.Warp.FluctuationTexture.init -> void
+AbleKit.Analysis.Warp.GranularityTexture.get -> float
+AbleKit.Analysis.Warp.GranularityTexture.init -> void
+static AbleKit.Analysis.Warp.Off(double clipStart, double tempo = 120) -> AbleKit.Analysis.Warp!
+AbleKit.Analysis.Warp.GranularityTones.get -> float
+AbleKit.Analysis.Warp.GranularityTones.init -> void
+AbleKit.Analysis.Warp.HasValidMarkerIds.get -> bool
+AbleKit.Analysis.Warp.IsWarped.get -> bool
+AbleKit.Analysis.Warp.IsWarped.init -> void
+AbleKit.Analysis.Warp.Markers.get -> System.Collections.Generic.IReadOnlyList<AbleKit.Analysis.WarpMarker>!
+AbleKit.Analysis.Warp.Markers.init -> void
+AbleKit.Analysis.Warp.MarkersGenerated.get -> bool
+AbleKit.Analysis.Warp.MarkersGenerated.init -> void
+AbleKit.Analysis.Warp.Mode.get -> AbleKit.Analysis.WarpMode
+AbleKit.Analysis.Warp.Mode.init -> void
+AbleKit.Analysis.Warp.NextMarkerId.get -> int?
+AbleKit.Analysis.Warp.NextMarkerId.init -> void
+AbleKit.Analysis.Warp.SecondsAt(double beat) -> double?
+AbleKit.Analysis.Warp.TempoAt(double seconds) -> double?
+AbleKit.Analysis.Warp.TimeSignature.get -> AbleKit.Analysis.TimeSignature
+AbleKit.Analysis.Warp.TimeSignature.init -> void
+AbleKit.Analysis.Warp.TransientEnvelope.get -> float
+AbleKit.Analysis.Warp.TransientEnvelope.init -> void
+AbleKit.Analysis.Warp.TransientLoopMode.get -> int
+AbleKit.Analysis.Warp.TransientLoopMode.init -> void
+AbleKit.Analysis.Warp.TransientResolution.get -> int
+AbleKit.Analysis.Warp.TransientResolution.init -> void
+AbleKit.Analysis.Warp.Warp() -> void
+AbleKit.Analysis.WarpMarker
+AbleKit.Analysis.WarpMarker.Beat.get -> double
+AbleKit.Analysis.WarpMarker.Beat.init -> void
+AbleKit.Analysis.WarpMarker.Deconstruct(out double Seconds, out double Beat, out int? Id) -> void
+AbleKit.Analysis.WarpMarker.Equals(AbleKit.Analysis.WarpMarker other) -> bool
+AbleKit.Analysis.WarpMarker.Id.get -> int?
+AbleKit.Analysis.WarpMarker.Id.init -> void
+AbleKit.Analysis.WarpMarker.SamePositionAs(AbleKit.Analysis.WarpMarker other) -> bool
+AbleKit.Analysis.WarpMarker.Seconds.get -> double
+AbleKit.Analysis.WarpMarker.Seconds.init -> void
+AbleKit.Analysis.WarpMarker.WarpMarker() -> void
+AbleKit.Analysis.WarpMarker.WarpMarker(double Seconds, double Beat, int? Id = null) -> void
+AbleKit.Analysis.WarpMode
+AbleKit.Analysis.WarpMode.Beats = 0 -> AbleKit.Analysis.WarpMode
+AbleKit.Analysis.WarpMode.Complex = 4 -> AbleKit.Analysis.WarpMode
+AbleKit.Analysis.WarpMode.ComplexPro = 6 -> AbleKit.Analysis.WarpMode
+AbleKit.Analysis.WarpMode.RePitch = 3 -> AbleKit.Analysis.WarpMode
+AbleKit.Analysis.WarpMode.Rex = 5 -> AbleKit.Analysis.WarpMode
+AbleKit.Analysis.WarpMode.Texture = 2 -> AbleKit.Analysis.WarpMode
+AbleKit.Analysis.WarpMode.Tones = 1 -> AbleKit.Analysis.WarpMode
+AbleKit.Sets.LiveSets
+AbleKit.Sets.LiveSets.LiveSets(string! projectsRoot, System.TimeProvider? time = null) -> void
+AbleKit.Sets.LiveSets.Relink(System.Collections.Generic.IReadOnlyList<AbleKit.Sets.SampleMove!>! moves, string! backupLabel) -> AbleKit.Sets.SetRelinkResult!
+AbleKit.Sets.LiveSets.Using(System.Collections.Generic.IReadOnlyCollection<string!>! samples) -> System.Collections.Generic.IReadOnlyList<string!>!
+AbleKit.Sets.SampleMove
+AbleKit.Sets.SampleMove.<Clone>$() -> AbleKit.Sets.SampleMove!
+AbleKit.Sets.SampleMove.Deconstruct(out string! From, out string! To) -> void
+AbleKit.Sets.SampleMove.Equals(AbleKit.Sets.SampleMove? other) -> bool
+AbleKit.Sets.SampleMove.From.get -> string!
+AbleKit.Sets.SampleMove.From.init -> void
+AbleKit.Sets.SampleMove.SampleMove(string! From, string! To) -> void
+AbleKit.Sets.SampleMove.To.get -> string!
+AbleKit.Sets.SampleMove.To.init -> void
+AbleKit.Sets.SetRelinkFailure
+AbleKit.Sets.SetRelinkFailure.<Clone>$() -> AbleKit.Sets.SetRelinkFailure!
+AbleKit.Sets.SetRelinkFailure.Deconstruct(out string! Set, out string! Error) -> void
+AbleKit.Sets.SetRelinkFailure.Equals(AbleKit.Sets.SetRelinkFailure? other) -> bool
+AbleKit.Sets.SetRelinkFailure.Error.get -> string!
+AbleKit.Sets.SetRelinkFailure.Error.init -> void
+AbleKit.Sets.SetRelinkFailure.Set.get -> string!
+AbleKit.Sets.SetRelinkFailure.Set.init -> void
+AbleKit.Sets.SetRelinkFailure.SetRelinkFailure(string! Set, string! Error) -> void
+AbleKit.Sets.SetRelinkResult
+AbleKit.Sets.SetRelinkResult.<Clone>$() -> AbleKit.Sets.SetRelinkResult!
+AbleKit.Sets.SetRelinkResult.Deconstruct(out System.Collections.Generic.IReadOnlyList<string!>! Relinked, out System.Collections.Generic.IReadOnlyList<AbleKit.Sets.SetRelinkFailure!>! Failed) -> void
+AbleKit.Sets.SetRelinkResult.Equals(AbleKit.Sets.SetRelinkResult? other) -> bool
+AbleKit.Sets.SetRelinkResult.Failed.get -> System.Collections.Generic.IReadOnlyList<AbleKit.Sets.SetRelinkFailure!>!
+AbleKit.Sets.SetRelinkResult.Failed.init -> void
+AbleKit.Sets.SetRelinkResult.Relinked.get -> System.Collections.Generic.IReadOnlyList<string!>!
+AbleKit.Sets.SetRelinkResult.Relinked.init -> void
+AbleKit.Sets.SetRelinkResult.SetRelinkResult(System.Collections.Generic.IReadOnlyList<string!>! Relinked, System.Collections.Generic.IReadOnlyList<AbleKit.Sets.SetRelinkFailure!>! Failed) -> void
+AbleKit.Tags.FileIndexReader
+AbleKit.Tags.FileIndexReader.FileIndexReader(string! indexFolder) -> void
+AbleKit.Tags.FileIndexReader.Read(string! folder) -> AbleKit.Tags.FolderInfo!
+AbleKit.Tags.FileIndexReader.ReadKnownKeywords() -> System.Collections.Generic.IReadOnlySet<string!>!
+AbleKit.Tags.FileTags
+AbleKit.Tags.FileTags.<Clone>$() -> AbleKit.Tags.FileTags!
+AbleKit.Tags.FileTags.Collections.get -> System.Collections.Generic.IReadOnlyList<int>!
+AbleKit.Tags.FileTags.Collections.init -> void
+AbleKit.Tags.FileTags.Equals(AbleKit.Tags.FileTags? other) -> bool
+AbleKit.Tags.FileTags.FileTags() -> void
+AbleKit.Tags.FileTags.HiddenKeywords.get -> System.Collections.Generic.IReadOnlyList<string!>!
+AbleKit.Tags.FileTags.HiddenKeywords.init -> void
+AbleKit.Tags.FileTags.Keywords.get -> System.Collections.Generic.IReadOnlyList<string!>!
+AbleKit.Tags.FileTags.Keywords.init -> void
+AbleKit.Tags.FileTags.RelativePath.get -> string!
+AbleKit.Tags.FileTags.RelativePath.init -> void
+AbleKit.Tags.FolderInfo
+AbleKit.Tags.FolderInfo.Entries.get -> System.Collections.Generic.IReadOnlyList<AbleKit.Tags.FileTags!>!
+AbleKit.Tags.FolderInfo.Folder.get -> string!
+AbleKit.Tags.FolderInfo.FolderInfo(string! folder, System.Collections.Generic.IReadOnlyList<AbleKit.Tags.FileTags!>! entries) -> void
+AbleKit.Tags.FolderInfo.TryGet(string! path, out AbleKit.Tags.FileTags? tags) -> bool
+AbleKit.Tags.FolderInfoReader
+AbleKit.Tags.FolderInfoReader.FolderInfoReader() -> void
+AbleKit.Tags.FolderInfoReader.Read(string! folder) -> AbleKit.Tags.FolderInfo!
+AbleKit.Tags.FolderInfoWriter
+AbleKit.Tags.FolderInfoWriter.Apply(string! folder, System.Collections.Generic.IReadOnlyList<AbleKit.Tags.TagAssignment!>! assignments) -> int
+AbleKit.Tags.FolderInfoWriter.FolderInfoWriter() -> void
+AbleKit.Tags.FolderInfoWriter.Rename(string! folder, System.Collections.Generic.IReadOnlyList<AbleKit.Tags.TagRename!>! renames) -> int
+AbleKit.Tags.KeyTags
+AbleKit.Tags.TagAssignment
+AbleKit.Tags.TagAssignment.<Clone>$() -> AbleKit.Tags.TagAssignment!
+AbleKit.Tags.TagAssignment.Collections.get -> System.Collections.Generic.IReadOnlyList<int>?
+AbleKit.Tags.TagAssignment.Collections.init -> void
+AbleKit.Tags.TagAssignment.Equals(AbleKit.Tags.TagAssignment? other) -> bool
+AbleKit.Tags.TagAssignment.Keywords.get -> System.Collections.Generic.IReadOnlyList<string!>?
+AbleKit.Tags.TagAssignment.Keywords.init -> void
+AbleKit.Tags.TagAssignment.RelativePath.get -> string!
+AbleKit.Tags.TagAssignment.RelativePath.init -> void
+AbleKit.Tags.TagAssignment.TagAssignment() -> void
+AbleKit.Tags.TagRename
+AbleKit.Tags.TagRename.<Clone>$() -> AbleKit.Tags.TagRename!
+AbleKit.Tags.TagRename.Equals(AbleKit.Tags.TagRename? other) -> bool
+AbleKit.Tags.TagRename.From.get -> string!
+AbleKit.Tags.TagRename.From.init -> void
+AbleKit.Tags.TagRename.TagRename() -> void
+AbleKit.Tags.TagRename.To.get -> string!
+AbleKit.Tags.TagRename.To.init -> void
+AbleKit.Tags.TagStoreChangedException
+AbleKit.Tags.TagStoreChangedException.TagStoreChangedException() -> void
+AbleKit.Tags.TagStoreChangedException.TagStoreChangedException(string! message) -> void
+AbleKit.Tags.TagStoreChangedException.TagStoreChangedException(string! message, System.Exception! innerException) -> void
+override AbleKit.Analysis.AnalysisFile.Equals(object? obj) -> bool
+override AbleKit.Analysis.AnalysisFile.GetHashCode() -> int
+override AbleKit.Analysis.AnalysisFile.ToString() -> string!
+override AbleKit.Analysis.AudioAnalysis.Equals(object? obj) -> bool
+override AbleKit.Analysis.AudioAnalysis.GetHashCode() -> int
+override AbleKit.Analysis.AudioAnalysis.ToString() -> string!
+override AbleKit.Analysis.Clip.Equals(object? obj) -> bool
+override AbleKit.Analysis.Clip.GetHashCode() -> int
+override AbleKit.Analysis.Clip.ToString() -> string!
+override AbleKit.Analysis.ClipColor.GetHashCode() -> int
+~override AbleKit.Analysis.ClipColor.Equals(object obj) -> bool
+~override AbleKit.Analysis.ClipColor.ToString() -> string
+override AbleKit.Analysis.DefaultClip.Equals(object? obj) -> bool
+override AbleKit.Analysis.DefaultClip.GetHashCode() -> int
+override AbleKit.Analysis.DefaultClip.ToString() -> string!
+override AbleKit.Analysis.SampleOverview.Equals(object? obj) -> bool
+override AbleKit.Analysis.SampleOverview.GetHashCode() -> int
+override AbleKit.Analysis.SampleOverview.ToString() -> string!
+override AbleKit.Analysis.TempoEstimate.Equals(object? obj) -> bool
+override AbleKit.Analysis.TempoEstimate.GetHashCode() -> int
+override AbleKit.Analysis.TempoEstimate.ToString() -> string!
+override AbleKit.Analysis.TimeSignature.GetHashCode() -> int
+override AbleKit.Analysis.Transient.GetHashCode() -> int
+override AbleKit.Analysis.UserOnset.GetHashCode() -> int
+override AbleKit.Analysis.Warp.Equals(object? obj) -> bool
+override AbleKit.Analysis.Warp.GetHashCode() -> int
+override AbleKit.Analysis.Warp.ToString() -> string!
+override AbleKit.Analysis.WarpMarker.GetHashCode() -> int
+override AbleKit.Sets.SampleMove.Equals(object? obj) -> bool
+override AbleKit.Sets.SampleMove.GetHashCode() -> int
+override AbleKit.Sets.SampleMove.ToString() -> string!
+override AbleKit.Sets.SetRelinkFailure.Equals(object? obj) -> bool
+override AbleKit.Sets.SetRelinkFailure.GetHashCode() -> int
+override AbleKit.Sets.SetRelinkFailure.ToString() -> string!
+override AbleKit.Sets.SetRelinkResult.Equals(object? obj) -> bool
+override AbleKit.Sets.SetRelinkResult.GetHashCode() -> int
+override AbleKit.Sets.SetRelinkResult.ToString() -> string!
+override AbleKit.Tags.FileTags.Equals(object? obj) -> bool
+override AbleKit.Tags.FileTags.GetHashCode() -> int
+override AbleKit.Tags.FileTags.ToString() -> string!
+override AbleKit.Tags.TagAssignment.Equals(object? obj) -> bool
+override AbleKit.Tags.TagAssignment.GetHashCode() -> int
+override AbleKit.Tags.TagAssignment.ToString() -> string!
+override AbleKit.Tags.TagRename.Equals(object? obj) -> bool
+override AbleKit.Tags.TagRename.GetHashCode() -> int
+override AbleKit.Tags.TagRename.ToString() -> string!
+static AbleKit.Analysis.AnalysisFile.Parse(System.ReadOnlySpan<byte> asd) -> AbleKit.Analysis.AnalysisFile!
+static AbleKit.Analysis.AnalysisFile.Read(string! path) -> AbleKit.Analysis.AnalysisFile!
+static AbleKit.Analysis.AnalysisFile.TryParse(System.ReadOnlySpan<byte> asd, out AbleKit.Analysis.AnalysisFile? analysis) -> bool
+static AbleKit.Analysis.AnalysisFile.TryRead(string! path, out AbleKit.Analysis.AnalysisFile? analysis) -> bool
+static AbleKit.Analysis.AnalysisFile.operator !=(AbleKit.Analysis.AnalysisFile? left, AbleKit.Analysis.AnalysisFile? right) -> bool
+static AbleKit.Analysis.AnalysisFile.operator ==(AbleKit.Analysis.AnalysisFile? left, AbleKit.Analysis.AnalysisFile? right) -> bool
+static AbleKit.Analysis.AudioAnalysis.FromSamples(System.ReadOnlySpan<float> samples, int channelCount, System.Collections.Generic.IReadOnlyList<AbleKit.Analysis.Transient>! transients, long fileSize) -> AbleKit.Analysis.AudioAnalysis!
+static AbleKit.Analysis.AudioAnalysis.operator !=(AbleKit.Analysis.AudioAnalysis? left, AbleKit.Analysis.AudioAnalysis? right) -> bool
+static AbleKit.Analysis.AudioAnalysis.operator ==(AbleKit.Analysis.AudioAnalysis? left, AbleKit.Analysis.AudioAnalysis? right) -> bool
+static AbleKit.Analysis.Clip.operator !=(AbleKit.Analysis.Clip? left, AbleKit.Analysis.Clip? right) -> bool
+static AbleKit.Analysis.Clip.operator ==(AbleKit.Analysis.Clip? left, AbleKit.Analysis.Clip? right) -> bool
+static AbleKit.Analysis.ClipColor.At(int row, int column) -> AbleKit.Analysis.ClipColor
+static AbleKit.Analysis.ClipColor.FromIndex(int index) -> AbleKit.Analysis.ClipColor
+static AbleKit.Analysis.ClipColor.operator !=(AbleKit.Analysis.ClipColor left, AbleKit.Analysis.ClipColor right) -> bool
+static AbleKit.Analysis.ClipColor.operator ==(AbleKit.Analysis.ClipColor left, AbleKit.Analysis.ClipColor right) -> bool
+static AbleKit.Analysis.ClipColor.Unset.get -> AbleKit.Analysis.ClipColor
+static AbleKit.Analysis.DefaultClip.operator !=(AbleKit.Analysis.DefaultClip? left, AbleKit.Analysis.DefaultClip? right) -> bool
+static AbleKit.Analysis.DefaultClip.operator ==(AbleKit.Analysis.DefaultClip? left, AbleKit.Analysis.DefaultClip? right) -> bool
+static AbleKit.Analysis.SampleOverview.FromSamples(System.ReadOnlySpan<float> samples, int channelCount) -> AbleKit.Analysis.SampleOverview!
+static AbleKit.Analysis.SampleOverview.operator !=(AbleKit.Analysis.SampleOverview? left, AbleKit.Analysis.SampleOverview? right) -> bool
+static AbleKit.Analysis.SampleOverview.operator ==(AbleKit.Analysis.SampleOverview? left, AbleKit.Analysis.SampleOverview? right) -> bool
+static AbleKit.Analysis.TempoEstimate.operator !=(AbleKit.Analysis.TempoEstimate? left, AbleKit.Analysis.TempoEstimate? right) -> bool
+static AbleKit.Analysis.TempoEstimate.operator ==(AbleKit.Analysis.TempoEstimate? left, AbleKit.Analysis.TempoEstimate? right) -> bool
+static AbleKit.Analysis.TimeSignature.operator !=(AbleKit.Analysis.TimeSignature left, AbleKit.Analysis.TimeSignature right) -> bool
+static AbleKit.Analysis.TimeSignature.operator ==(AbleKit.Analysis.TimeSignature left, AbleKit.Analysis.TimeSignature right) -> bool
+static AbleKit.Analysis.Transient.operator !=(AbleKit.Analysis.Transient left, AbleKit.Analysis.Transient right) -> bool
+static AbleKit.Analysis.Transient.operator ==(AbleKit.Analysis.Transient left, AbleKit.Analysis.Transient right) -> bool
+static AbleKit.Analysis.UserOnset.operator !=(AbleKit.Analysis.UserOnset left, AbleKit.Analysis.UserOnset right) -> bool
+static AbleKit.Analysis.UserOnset.operator ==(AbleKit.Analysis.UserOnset left, AbleKit.Analysis.UserOnset right) -> bool
+static AbleKit.Analysis.Warp.operator !=(AbleKit.Analysis.Warp? left, AbleKit.Analysis.Warp? right) -> bool
+static AbleKit.Analysis.Warp.operator ==(AbleKit.Analysis.Warp? left, AbleKit.Analysis.Warp? right) -> bool
+static AbleKit.Analysis.WarpMarker.operator !=(AbleKit.Analysis.WarpMarker left, AbleKit.Analysis.WarpMarker right) -> bool
+static AbleKit.Analysis.WarpMarker.operator ==(AbleKit.Analysis.WarpMarker left, AbleKit.Analysis.WarpMarker right) -> bool
+static AbleKit.Sets.SampleMove.operator !=(AbleKit.Sets.SampleMove? left, AbleKit.Sets.SampleMove? right) -> bool
+static AbleKit.Sets.SampleMove.operator ==(AbleKit.Sets.SampleMove? left, AbleKit.Sets.SampleMove? right) -> bool
+static AbleKit.Sets.SetRelinkFailure.operator !=(AbleKit.Sets.SetRelinkFailure? left, AbleKit.Sets.SetRelinkFailure? right) -> bool
+static AbleKit.Sets.SetRelinkFailure.operator ==(AbleKit.Sets.SetRelinkFailure? left, AbleKit.Sets.SetRelinkFailure? right) -> bool
+static AbleKit.Sets.SetRelinkResult.operator !=(AbleKit.Sets.SetRelinkResult? left, AbleKit.Sets.SetRelinkResult? right) -> bool
+static AbleKit.Sets.SetRelinkResult.operator ==(AbleKit.Sets.SetRelinkResult? left, AbleKit.Sets.SetRelinkResult? right) -> bool
+static AbleKit.Tags.FileIndexReader.DefaultFolder.get -> string!
+static AbleKit.Tags.FileTags.operator !=(AbleKit.Tags.FileTags? left, AbleKit.Tags.FileTags? right) -> bool
+static AbleKit.Tags.FileTags.operator ==(AbleKit.Tags.FileTags? left, AbleKit.Tags.FileTags? right) -> bool
+static AbleKit.Tags.FolderInfo.Empty(string! folder) -> AbleKit.Tags.FolderInfo!
+static AbleKit.Tags.FolderInfoWriter.IsCollection(int collection) -> bool
+static AbleKit.Tags.FolderInfoWriter.IsWellFormed(string! keyword) -> bool
+static AbleKit.Tags.TagAssignment.operator !=(AbleKit.Tags.TagAssignment? left, AbleKit.Tags.TagAssignment? right) -> bool
+static AbleKit.Tags.TagAssignment.operator ==(AbleKit.Tags.TagAssignment? left, AbleKit.Tags.TagAssignment? right) -> bool
+static AbleKit.Tags.TagRename.operator !=(AbleKit.Tags.TagRename? left, AbleKit.Tags.TagRename? right) -> bool
+static AbleKit.Tags.TagRename.operator ==(AbleKit.Tags.TagRename? left, AbleKit.Tags.TagRename? right) -> bool
+static readonly AbleKit.Tags.KeyTags.Modes -> System.Collections.Generic.IReadOnlySet<string!>!
+static readonly AbleKit.Tags.KeyTags.Tonics -> System.Collections.Generic.IReadOnlySet<string!>!
+~override AbleKit.Analysis.TimeSignature.Equals(object obj) -> bool
+~override AbleKit.Analysis.TimeSignature.ToString() -> string
+~override AbleKit.Analysis.Transient.Equals(object obj) -> bool
+~override AbleKit.Analysis.Transient.ToString() -> string
+~override AbleKit.Analysis.UserOnset.Equals(object obj) -> bool
+~override AbleKit.Analysis.UserOnset.ToString() -> string
+~override AbleKit.Analysis.WarpMarker.Equals(object obj) -> bool
+~override AbleKit.Analysis.WarpMarker.ToString() -> string

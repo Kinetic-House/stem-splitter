@@ -1,0 +1,20 @@
+// Rules for "where is this song" (app/ui/status.js). Run: node tools/ui_smoke/status.test.js
+const assert = require('assert');
+const { statusOf } = require('../../app/ui/status.js');
+const T = (name, got, want) => { for (const k of Object.keys(want)) assert.deepStrictEqual(got[k], want[k], `${name}: ${k} = ${JSON.stringify(got[k])}, want ${JSON.stringify(want[k])}`); console.log('ok  ', name); };
+const done = (o) => Object.assign({ st: 'done', reviewed: true }, o);
+T('not in the tray yet = Listen', statusOf(null), { state: 'waiting', step: 'listen', finished: false, toExport: false });
+T('scanning = Listen', statusOf({ st: 'running' }), { stage: 'listen', step: 'listen' });
+T('damaged file = problem', statusOf({ st: 'failed', flags: ["can't decode"] }), { problem: 'damaged', step: 'problems' });
+T('scan crashed = problem', statusOf({ st: 'failed', flags: [] }), { problem: 'failed', step: 'problems' });
+T('no beat = problem', statusOf({ st: 'done', pile: 'nobeat' }), { problem: 'nobeat', step: 'problems' });
+T('scanned, not checked = Learn', statusOf({ st: 'done', pile: 'hard' }), { state: 'answer', step: 'answer', learned: false });
+T('easy pile still goes through Learn', statusOf({ st: 'done', pile: 'easy' }), { stage: 'easy', step: 'answer' });
+T('set (reviewed) = finished, ready to export', statusOf(done()), { step: 'ready', learned: true, finished: true, toExport: true });
+T('left open mid-Learn stays in Learn', statusOf(done(), { left_open: true }), { step: 'answer', leftOpen: true, finished: false, toExport: false });
+T('added to Learn, not confirmed = Learn', statusOf(done(), { added: true }), { step: 'answer', toExport: false });
+T('added and confirmed = finished', statusOf(done(), { added: true, confirmed_at: 1 }), { step: 'ready', finished: true });
+T('fills still to check = Learn', statusOf(done({ fills_open: true })), { stage: 'fills', step: 'answer' });
+T('first song of its kind = Learn', statusOf(done(), {}, true), { stage: 'check', step: 'answer' });
+T('exported = finished, not to export again', statusOf(done({ exported: true })), { exported: true, finished: true, toExport: false });
+console.log('all status rules pass');

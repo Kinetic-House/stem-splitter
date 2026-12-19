@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stem app</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="ui/app.css">
+</head>
+<body>
+<div id="app">
+<header>
+  <h1 id="title">Stem app</h1>
+  <span id="hdrinfo" style="color:var(--text-quiet)"></span>
+  <!-- transport (Play, Stop) lives in the waveform header; it is moved there when a song opens -->
+  <div id="trhold" style="display:none"><span class="transport" id="trB"><button class="tp" id="playbtn" title="Play (Space)" aria-label="Play"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5v11l9.5-5.5z" fill="currentColor"/></svg></button><button class="tp" id="stopbtn" title="Stop (Space)" aria-label="Stop"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="2.5" y="2.5" width="9" height="9" fill="currentColor"/></svg></button></span></div>
+  <div style="flex:1 1 20px"></div>
+</header>
+<button class="tb" id="cog" aria-label="Settings" title="Settings"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="2.4"/><path d="M8 1.2v2M8 12.8v2M1.2 8h2M12.8 8h2M3.2 3.2l1.4 1.4M11.4 11.4l1.4 1.4M3.2 12.8l1.4-1.4M11.4 4.6l1.4-1.4" stroke-linecap="round"/><circle cx="8" cy="8" r="5" /></svg><span>Settings</span></button>
+<div id="settings"></div>
+<main>
+  <section id="lib" class="pane" aria-label="Library">
+    <div id="crumbs"></div>
+    <div id="panes" style="height:230px">
+      <div id="files" style="display:none"></div>
+      <div class="vsplit" data-k="filesW" role="separator" aria-orientation="vertical" style="display:none"></div>
+      <div id="tray"></div><div id="traycol"><aside id="fixtray" aria-label="Analyze tray"></aside></div>
+    </div>
+    <pre id="log"></pre>
+  </section>
+  <div class="hsplit" id="hsplit" aria-hidden="true"></div>
+  <section id="track" class="pane" aria-label="Track"></section>
+  <div id="footbar"><span id="statusmsg" role="status"></span><div id="jobline"></div></div>
+</main>
+</div>
+<div id="overlay"><div class="dialog" role="dialog" aria-modal="true" id="dialog"></div></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="ctx" role="menu"></div>
+<script src="ui/zoom.js"></script>
+<script src="ui/icons.js"></script>
+<script src="ui/hooks.js"></script>
+<script src="ui/view.js"></script>
+<script src="ui/rails.js"></script>
+<script src="ui/train.js"></script>
+<script src="ui/core.js"></script>
+<script src="ui/library.js"></script>
+<script src="ui/status.js"></script>
+<script src="ui/tray.js"></script>
+<script src="ui/panels.js"></script>
+<script src="ui/song.js"></script>
+<script src="ui/warp.js"></script>
+<script src="ui/playback.js"></script>
+<script src="ui/edit.js"></script>
+<script src="ui/bars.js"></script>
+<script src="ui/stembar.js"></script>
+<script src="ui/push.js"></script>
+<script src="ui/rings.js"></script>
+<script src="ui/process.js"></script>
+<script src="ui/shell.js"></script>
+<script src="ui/rack.js"></script>
+<script src="ui/results.js"></script>
+<script src="ui/tests.js"></script>
+</body>
+</html>

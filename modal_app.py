@@ -105,7 +105,7 @@ def inbox_key(track: Path) -> str:
 @app.local_entrypoint()
 def main(
     folder: str, out: str = "", limit: int = 0, fmt: str = "", dry_run: bool = False, cap: float = 0.0,
-    warp_first: bool = False, gpus: int = 0,
+    warp_first: bool = False, gpus: int = 0, stream: bool = False, checked: bool = False,
 ):
     from stemsplit import batch, cost
 
@@ -115,7 +115,9 @@ def main(
     threshold_db, fade_ms, recipes = settings.trim.threshold_db, settings.trim.fade_ms, settings.stems.recipes
     # Warp-first stems sit beside their full track, untrimmed, under its MIK name (ADR 0035, 0041).
     out_dir = src if warp_first else (Path(out).expanduser() if out else src / "Stems")
-    tracks = batch.pending_tracks(src, out_dir, limit or None)
+    tracks = batch.pending_tracks(src, out_dir, limit or None, require_bpm=not warp_first)
+    if stream:  # the app adds songs as they pass its Check; one long run, each song split as it lands
+        return _stream(src, out_dir, fmt, recipes, threshold_db, fade_ms, settings, gpus)
     if not tracks:
         print("nothing to do")
         return
@@ -129,8 +131,11 @@ def main(
         print("stopped: no room left under the monthly cap. Raise [cost] monthly_cap or pass --cap to go over.")
         return
     tracks = tracks[: b.allowed]
-    print(f"checking {len(tracks)} files can be decoded...")
-    tracks, unreadable = batch.split_unreadable(tracks)
+    if checked:  # the app already decoded every file in full (its Check step)
+        unreadable = []
+    else:
+        print(f"checking {len(tracks)} files can be decoded...")
+        tracks, unreadable = batch.split_unreadable(tracks)
     splitter = Splitter.with_options(max_containers=gpus)() if gpus else Splitter()
     if warp_first:
         upload(tracks)
@@ -174,7 +179,7 @@ def main(
         for f in summary["failed"]:
             name, _, why = f.partition(": ")
             failed[name] = why
-        remaining = [t for t in batch.pending_tracks(src, out_dir) if t.name in allowed and t.name not in failed and t not in unreadable]
+        remaining = [t for t in batch.pending_tracks(src, out_dir, require_bpm=not warp_first) if t.name in allowed and t.name not in failed and t not in unreadable]
         if len(remaining) == len(tracks):
             break  # no progress
         tracks = remaining
@@ -199,3 +204,119 @@ def upload(tracks: list[Path]) -> None:
         with inbox.batch_upload() as b:  # one file per batch, so a stop loses at most one file
             b.put_file(str(t), "/" + inbox_key(t))
         print(f"  uploaded {i}/{len(todo)} {t.name}", flush=True)
+
+
+def _pack(track: Path):
+    """Lossless packing (speed review, Andy 2026-12-12 19:36): a 16/24-bit WAV goes up as FLAC (about half the
+    bytes, the same samples). Returns (file to upload, suffix the GPU decodes it as, temp file to delete or None)."""
+    import tempfile
+
+    if track.suffix.lower() != ".wav":
+        return track, track.suffix.lower(), None
+    try:
+        import soundfile as sf
+
+        info = sf.info(str(track))
+        if info.subtype not in ("PCM_16", "PCM_24"):
+            return track, ".wav", None
+        y, sr = sf.read(str(track), dtype="int32", always_2d=True)
+        tmp = Path(tempfile.mkstemp(suffix=".flac")[1])
+        sf.write(str(tmp), y, sr, subtype=info.subtype, format="FLAC")
+        return tmp, ".flac", tmp
+    except Exception as e:  # noqa: BLE001
+        print(f"  (sent {track.name} as WAV: {e})")
+        return track, ".wav", None
+
+
+def _stream(src: Path, out_dir: Path, fmt, recipes, threshold_db, fade_ms, settings, gpus):
+    """Stream mode (speed review): songs appear in `src` (links the app adds as they pass Check); each is uploaded
+    and its split started at once, and its stems are written as soon as they come back. The app moves them out
+    as they land, so a song counts as done from the state file, not from its stems still being here. The run ends
+    when the app writes `.end` and every song is back."""
+    import queue
+    import threading
+    import time
+
+    from stemsplit import batch
+
+    splitter = Splitter.with_options(max_containers=gpus)() if gpus else Splitter()
+    state = batch.BatchState(out_dir)
+    have = {e.path.rsplit("/", 1)[-1] for e in inbox.listdir("/")}
+    q: queue.Queue = queue.Queue()
+    sent: set[str] = set()
+    end = src / ".end"
+
+    def feeder():
+        while True:
+            fresh = [t for t in batch.pending_tracks(src, out_dir, require_bpm=False)
+                     if t.name not in sent and not state.data["done"].get(state.key(t))]
+            for t in fresh:
+                sent.add(t.name)
+                t0 = time.time()
+                packed = t.suffix.lower() == ".wav" and _pack_ok(t)
+                key = inbox_key(t) + (".flac" if packed else "")  # a packed WAV has its own name on the Volume
+                suffix = ".flac" if packed else t.suffix.lower()
+                if key not in have:
+                    f, suffix, tmp = _pack(t) if packed else (t, suffix, None)
+                    if suffix != ".flac" and packed:  # packing failed: send the WAV under its plain name
+                        key = inbox_key(t)
+                    with inbox.batch_upload() as b:
+                        b.put_file(str(f), "/" + key)
+                    if tmp:
+                        tmp.unlink(missing_ok=True)
+                print(f"  uploaded {t.name} ({time.time() - t0:.1f} s)", flush=True)
+                q.put((t, suffix, key))
+            if end.exists() and not fresh:
+                q.put(None)
+                return
+            time.sleep(2)
+
+    threading.Thread(target=feeder, daemon=True).start()
+    order: list[Path] = []
+
+    def results(_ts):
+        calls, ended, started = {}, False, {}
+        while not ended or calls:
+            while True:
+                try:
+                    x = q.get_nowait()
+                except queue.Empty:
+                    break
+                if x is None:
+                    ended = True
+                    break
+                t, suffix, key = x
+                order.append(t)
+                fc = splitter.split_inbox.spawn(len(order) - 1, key, fmt, suffix, recipes, threshold_db, fade_ms)
+                calls[fc.object_id] = (fc, t, key)
+                started[t.name] = time.time()
+            for k, (fc, t, key) in list(calls.items()):
+                try:
+                    _, result = fc.get(timeout=0)
+                except TimeoutError:
+                    continue
+                except Exception as e:  # noqa: BLE001
+                    result = f"{type(e).__name__}: {e}"
+                del calls[k]
+                if not isinstance(result, str):
+                    try:
+                        inbox.remove_file(key)
+                    except Exception:  # noqa: BLE001
+                        pass
+                print(f"  split {t.name} in {time.time() - started[t.name]:.1f} s", flush=True)
+                yield t, RuntimeError(result) if isinstance(result, str) else result
+            time.sleep(1)
+
+    summary = batch.run(order, out_dir, results, settings=settings, warp_first=True)
+    print(f"done: {summary['ok']} ok, {len(summary['failed'])} failed")
+    for f in summary["failed"]:
+        print("  failed:", f[:200])
+
+
+def _pack_ok(track: Path) -> bool:
+    try:
+        import soundfile as sf
+
+        return sf.info(str(track)).subtype in ("PCM_16", "PCM_24")
+    except Exception:  # noqa: BLE001
+        return False
