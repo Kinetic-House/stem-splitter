@@ -950,6 +950,32 @@ def ratio_beats(beats, r: float, bar1=None):
     return np.interp(at, idx, ob)
 
 
+def tempo_beats(beats, bpm: float, bar1=None):
+    """Andy 21:51 Dec 19 (Stop Doggin' Me): an even grid at the tempo he set, following the tracked beats. Beat This
+    there counts 195 for a while, then 65 (the same music three times slower), then 195 again; one ratio of its median
+    gave 67 and 22 BPM. Walks out from Bar 1 one beat at a time (the last 8 gaps' median, kept within 10% of his
+    tempo) and takes a tracked beat within 15% of a beat of where the next one should be, so every switch stays in step."""
+    import numpy as np
+    ob = np.sort(np.asarray(beats, float))
+    P0 = 60.0 / float(bpm)
+    start = float(bar1) if bar1 is not None else float(ob[0])
+    lo, hi = max(0.0, float(ob[0]) - P0), float(ob[-1]) + 0.15 * P0
+
+    def walk(d):
+        out, gaps, t = [], [P0] * 8, start
+        while True:
+            spb = min(max(float(np.median(gaps[-8:])), P0 * 0.9), P0 * 1.1)
+            want = t + d * spb
+            if (d > 0 and want > hi) or (d < 0 and want < lo):
+                return out
+            j = int(np.argmin(abs(ob - want)))
+            got = float(ob[j]) if abs(ob[j] - want) <= 0.15 * spb else want
+            gaps.append(abs(got - t))
+            out.append(got)
+            t = got
+    return np.array(walk(-1)[::-1] + [start] + walk(1))
+
+
 def tempo_ratio(beats, bpm: float) -> float:
     """How many new beats per tracked beat give this BPM: a simple ratio (1/3 ... 4) when within 1.5% (tapping wobbles
     that much), else the exact one, so a tapped 65 on a 100 grid stays 65 (Andy 21:07 Dec 19)."""
@@ -2270,9 +2296,11 @@ def _save_song(rel: str, edit: dict):
     if edit.get("tempo"):  # Andy 14:00 Dec 19: a tapped tempo like 65 for a 97.5 song: the BPM he hears, made from the beats
         import numpy as np
         ob, od, onote = beats_for(song)
-        r = tempo_ratio(ob, float(edit["tempo"]))
         b1 = fields.get("drop", before.get("drop"))
-        fb = ratio_beats(ob, r, b1)
+        fb = tempo_beats(ob, float(edit["tempo"]), b1)
+        ob_ = np.asarray(ob, float)
+        k0 = int(np.argmin(abs(ob_ - float(b1)))) if b1 is not None else 0
+        r = float(np.median(np.diff(ob_[k0:k0 + 17]))) / (60 / float(edit["tempo"]))  # beats here: old count -> new count
         k1 = int(np.argmin(abs(fb - float(b1)))) if b1 is not None else 0
         od = fb[k1 % 4::4]  # bar lines every 4 new beats, one on Bar 1 (the old ones fall between beats at 2/3, 3/4 ...)
         store_beats(song, fb, od, f"tempo x{r:.3g} by Andy ({60 / float(np.median(np.diff(fb))):.2f}; was {onote})")

@@ -32,3 +32,16 @@ def test_tapped_65_on_a_195_grid_is_a_third():
 def test_a_tapped_65_on_100_stays_65():
     b = np.arange(300) * 0.6
     assert abs(E.tempo_ratio(b, 65) - 0.65) < 1e-9
+
+
+def test_stop_doggin_me_switching_count_gives_one_even_65_grid():
+    """Beat This counts 195, then 65 (same music, 3x slower), then 195 again. Set to 65: every beat on the music."""
+    P = 60 / 65
+    true = 1.0 + P * np.arange(250)  # the real 65 beats
+    fast = lambda a, b: np.arange(a, b, P / 3)
+    tracked = np.sort(np.r_[fast(true[0], true[30]), true[30:110], fast(true[110], true[140]), true[140:]])
+    tracked = tracked + np.random.default_rng(1).normal(0, 0.004, len(tracked))
+    nb = E.tempo_beats(tracked, 65, true[10])
+    assert abs(60 / np.median(np.diff(nb)) - 65) < 0.3
+    on = [np.min(abs(nb - t)) for t in true[1:249]]
+    assert max(on) < 0.02  # never a beat out, through all three switches
