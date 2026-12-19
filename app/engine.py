@@ -954,13 +954,14 @@ def ratio_beats(beats, r: float, bar1=None):
 
 
 def tempo_ratio(beats, bpm: float) -> float:
-    """How many new beats per tracked beat give this BPM: a simple ratio (1/3 ... 4) when within 3%, else the exact one."""
+    """How many new beats per tracked beat give this BPM: a simple ratio (1/3 ... 4) when within 1.5% (tapping wobbles
+    that much), else the exact one, so a tapped 65 on a 100 grid stays 65 (Andy 21:07 Dec 19)."""
     import numpy as np
     now = 60 / float(np.median(np.diff(np.asarray(beats, float))))
     r = bpm / now
     simple = [1 / 4, 1 / 3, 1 / 2, 2 / 3, 3 / 4, 1, 4 / 3, 3 / 2, 2, 3, 4]
     near = min(simple, key=lambda x: abs(np.log(r / x)))
-    return near if abs(np.log(r / near)) <= np.log(1.03) else r
+    return near if abs(np.log(r / near)) <= np.log(1.015) else r
 
 
 def store_beats(song: Path, b, d, note: str):
