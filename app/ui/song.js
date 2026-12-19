@@ -70,7 +70,7 @@ function closeSong() { if (!S.song) return; stop(); if (S.pv) pvStop(); clearTim
   renderFiles(); if (typeof PUSH !== 'undefined') PUSH.leds(); }
 function songInFolder(song, folder) { return !folder || song === folder || song.startsWith(folder + '/'); }
 // Andy 18:04: leaving a song with changes asks first: Select (Push) / Enter = Confirm it, Shift = leave without saving, Esc = stay
-function leaveAsk(rel, opt) { S.leave = Object.assign({ to: rel }, opt || {}); let el = $('#leaveask'); if (!el) { el = document.createElement('div'); el.id = 'leaveask'; document.body.appendChild(el); }
+function leaveAsk(rel, opt) { S.leave = Object.assign({ to: rel }, opt || {}); let el = $('#leaveask'); if (!el) { el = document.createElement('div'); el.id = 'leaveask'; el.className = 'waveask'; document.body.appendChild(el); }
   const d = (S.lib || []).find((y) => y.rel === S.song), nm = d && d.artist ? `${d.artist} – ${d.title}` : qName(S.song).replace(/^[A-G][#b]?m? - [\d.]+ - /, "").replace(/^[\d.]+_[A-G#bmx]+ /, "");
   // Andy Dec 18 (walkthrough): your moves are a draft; three cards say what each button does; nothing keeps by a key (Enter / Esc = keep editing)
   const card = (id, t, dsc, cls) => `<button class="la-card ${cls || ''}" id="${id}"><b>${t}</b><span>${dsc}</span></button>`;
@@ -205,14 +205,16 @@ function buildTrack() {
   const mk = i.mark || {}, kc = mk.key_check, keyAsk = kc && S.keyOpen; // ADR 0081: an unsure key is asked in the question strip like every other question; the pop-up only opens from the key button
   // Andy 2026-12-12: a small pop-up on the key button with just the choices (opens by itself when the key is unsure)
   const short = (l) => /^Mixed/i.test(l) ? 'MIK' : /runner/i.test(l) ? 'Keysh 2nd' : /^Keysh/i.test(l) ? 'Keysh' : /relative/i.test(l) ? 'relative' : l;
-  const keypop = keyAsk && !S.keyShut ? `<div id="keypop" role="dialog" aria-label="Which key?"><div class="kh"><b>Which key?</b><button class="kx" id="keyshut" aria-label="Close">${ic('x')}</button></div>
-    <div class="kopts">${(kc.options || []).map((o) => `<button class="kopt ${i.key === o.key ? 'on' : ''}" data-key="${esc(o.key)}" title="${esc(o.label)}"><b>${esc(o.key)}</b><small>${esc(short(o.label))}</small></button>`).join('')}</div>
-    <div class="kf" title="${esc(kc.why)} · Keysh ${(+kc.conf).toFixed(2)} sure · ${Math.round(kc.share * 100)}% of the song · feels ${kc.major_p >= 0.5 ? 'major' : 'minor'} ${(+kc.major_p).toFixed(2)}">Space to listen · happy = major, sad = minor</div></div>` : '';
+  // Andy 21:16 Dec 19: every question over the waveform uses the black overlay with the question on it (like "You moved things")
+  const kcard = (o) => `<button class="la-card ${i.key === o.key ? 'pri' : ''}" data-key="${esc(o.key)}" title="${esc(o.label)}"><b>${esc(o.key)}</b><span>${esc(short(o.label))}</span></button>`;
+  const keypop = keyAsk && !S.keyShut ? `<div id="keypop" class="waveask" role="dialog" aria-label="Which key?"><div class="la-box"><div class="la-q">Which key?</div>
+    <div class="la-b">${(kc.options || []).map(kcard).join('')}<button class="la-card" id="keyshut"><b>Close</b><span>Keep ${esc(i.key || '')}</span></button></div>
+    <div class="mut la-hint" title="${esc(kc.why)} · Keysh ${(+kc.conf).toFixed(2)} sure · ${Math.round(kc.share * 100)}% of the song · feels ${kc.major_p >= 0.5 ? 'major' : 'minor'} ${(+kc.major_p).toFixed(2)}">Space to listen · happy = major, sad = minor · Esc closes</div></div></div>` : '';
   const keybar = '';  // the song's question lives in the footer row (Andy 22:24: no empty strip, no jump)
-  $('#track').innerHTML = `${keybar}<div id="songbar">
+  $('#track').innerHTML = `${keybar}${keypop}<div id="songbar">
     <span class="sbside left"><span style="position:relative;display:inline-flex"><button class="settag off" id="lockbtn"></button><div id="chglist"></div></span><button class="tb" id="histbtn" title="History: every change to this song (open an earlier version)" aria-label="History">${ic('history')}</button><span class="nm" title="${esc(i.name)} · right-click: History">${esc(songTitle(i.name).replace(/^.*? - /, ''))}</span><button class="tb" id="nextbtn" title="Set &amp; next: set this song (only this song) and open the next one (Enter)">Set ›</button><span id="trslot" class="grp"></span>
     <span class="grp">
-      ${i.key ? `<span style="position:relative;display:inline-flex">${keypop}<button class="tb q ${keyAsk && !S.keyShut ? 'on' : ''}" id="keybtn" title="${kc ? 'Key used in names and tags. Click to see the key check and change it' : 'Key from Mixed In Key (no key check yet)'}" ${kc ? '' : 'disabled'}>${esc(i.key)}${mk.key_by_andy ? ' ✓' : ''}</button></span>` : ''}
+      ${i.key ? `<span style="position:relative;display:inline-flex"><button class="tb q ${keyAsk && !S.keyShut ? 'on' : ''}" id="keybtn" title="${kc ? 'Key used in names and tags. Click to see the key check and change it' : 'Key from Mixed In Key (no key check yet)'}" ${kc ? '' : 'disabled'}>${esc(i.key)}${mk.key_by_andy ? ' ✓' : ''}</button></span>` : ''}
       <span id="tempotxt" class="mut"></span>
       <span class="seg"><button class="tb q" id="tfprev" title="Previous tempo + feel option" aria-label="Previous option">${ic('left', 12)}</button><button class="tb q" id="tfbtn" title="Tempo: click for half, as is or double. A new pick is tried on (grid redraws in a moment); Set keeps it, Revert goes back">–</button><button class="tb q" id="feelbox" title="Feel: Straight, Shuffle or Triplet, and Live tempo. A new pick is tried on; Set keeps it, Revert goes back">–</button><button class="tb q" id="tfnext" title="Next tempo + feel option" aria-label="Next option">${ic('right', 12)}</button><button class="tb q" id="tftap" title="Tap the beat (or T, 4+ taps): the closest tempo is tried on">Tap</button></span>
       <span class="sep"></span>
@@ -385,6 +387,9 @@ function songLaunchRows() {
       <label class="lr" title="Velocity for every clip of this song">Velocity<select class="sel" data-pl="vel">${[0, 25, 50, 75, 100].map((x) => `<option value="${x}" ${+v === x ? 'selected' : ''}>${x}%</option>`).join('')}</select></label>`;
 }
 $('#track').addEventListener('click', async (e) => {
+  const w = e.target.closest('#rv-yes,#rv-no,#keyshut');  // questions on the black overlay (Andy 21:16 Dec 19)
+  if (w && w.id === 'keyshut') { S.keyOpen = false; S.keyShut = true; buildTrack(); draw(); return; }
+  if (w) { $('#revask') && $('#revask').remove(); if (w.id === 'rv-yes') revertSong(true); return; }
   const k = e.target.closest('[data-key]');
   if (k) { try { const m = await api('/api/song/key', { rel: S.song, key: k.dataset.key }); S.info.mark = m; S.info.key = m.key; S.info.flags = (S.info.flags || []).filter((f) => !f.startsWith('key:')); S.keyOpen = false; S.keyShut = true; buildTrack(); draw(); refreshTray(); toast(`Key set to ${m.key}: used in names and tags at Export.`); } catch (x) { toast(x.message); } }
 });

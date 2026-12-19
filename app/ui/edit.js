@@ -83,7 +83,7 @@ async function setSong(force) {  // the orange tag / Enter: save the edits and m
 addEventListener('click', (e) => { if (!e.target.closest('#lockbtn')) return; if (S.version) return useVersion(false); const b = $('#lockbtn'); if (b.classList.contains('chg')) setSong(); else if (b.classList.contains('off') && S.song && !(typeof railsOn === 'function' && railsOn())) setSong(true); });
 addEventListener('contextmenu', (e) => { if (!e.target.closest || !e.target.closest('#lockbtn')) return; e.preventDefault(); e.stopPropagation(); const c = $('#chglist'); if (c && $('#lockbtn').classList.contains('chg')) c.classList.toggle('open'); }, true);
 addEventListener('keydown', (e) => {  // Enter on a Set song with edits = Set song (not Confirm & next)
-  if (e.key !== 'Enter' || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || !S.song || !isSet() || !(S.dirty || S.tf) || S.leave || e.target.matches('input,select,textarea')) return;
+  if (e.key !== 'Enter' || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || !S.song || !isSet() || !(S.dirty || S.tf) || S.leave || $('.waveask:not(#leaveask)') || e.target.matches('input,select,textarea')) return;
   e.preventDefault(); e.stopImmediatePropagation(); setSong(); }, true);
 async function saveSong(silent, auto, noReload, draft) {  // draft: a Learn step's save (Andy 07:44 Dec 15): kept on the song, not confirmed, not locked, not scored  // returns true when saved (noReload: Confirm opens the next song, so don't reload this one)
   if (!S.song) return false;
@@ -190,19 +190,28 @@ async function timePick(t) { if (!S.info) return; try { const r = await api('/ap
   toast(`Time: ${r.time}`, 2200, "A tag for Live's browser. The grid stays 4/4."); updateHdr(); } catch (y) { toast(y.message); } }
 let tfTaps = [];
 function tfTap() { if (!S.info) return; const t = performance.now(); if (tfTaps.length && t - tfTaps[tfTaps.length - 1] > 2000) tfTaps = []; tfTaps = tfTaps.slice(-8).concat([t]);  /* a 2 s gap starts over, so slow half-time taps count */ if (tfTaps.length < 4) return toast(`Tap ${tfTaps.length}…`, 800);
-  const bpm = 60000 / ((tfTaps[tfTaps.length - 1] - tfTaps[0]) / (tfTaps.length - 1)), cur = tfCur(), shown = tfBpm(cur);
-  // Andy 14:00 Dec 19: tapping 65 on a "97 · Triplet" song gave "closest is 97". Half / as is / double first; when none is
-  // within 4%, the tapped tempo itself as a simple ratio of the song's (2/3, 3/4, 4/3, 3/2), so 97 -> 65 works.
-  // Andy 20:43: always against the tempo the box SHOWS (a halved try-on of 195 shows 97.5), not the saved one.
-  const dist = (m) => Math.abs(Math.log(bpm / (shown * m))), near = (l) => l.slice().sort((p, q) => dist(p) - dist(q))[0];
-  let r = near([0.5, 1, 2]); if (dist(r) > Math.log(1.04)) r = near([0.5, 2 / 3, 0.75, 1, 4 / 3, 1.5, 2]);
-  const mult = cur.mult * r, off = Math.abs(bpm / (shown * r) - 1), word = off <= 0.03 ? 'matches' : 'closest is';  /* walkthrough: 108 tapped vs 116 isn't a match */
-  if (tfSame({ mult, feel: tfCur().feel, live: tfCur().live }, tfCur())) return toast(`Tapped ${bpm.toFixed(0)} BPM: ${word} ${tfLabel(tfCur())}`, 2500);
-  tfPick({ mult, feel: tfCur().feel, live: tfCur().live }); }
+  const bpm = 60000 / ((tfTaps[tfTaps.length - 1] - tfTaps[0]) / (tfTaps.length - 1)), shown = tfBpm(tfCur()), want = Math.round(bpm);
+  // Andy 21:07 Dec 19: Tap tells him what he tapped and asks, in a pop-up under Tap, whether to set the song to that tempo.
+  // (Before: it snapped to the nearest of half / as is / double, so 65 on a 97.5 song said "closest is 98".)
+  if (Math.abs(Math.log(bpm / shown)) <= Math.log(1.03)) { tapPopClose(); return toast(`Tapped ${want} BPM: matches ${wpBpmTxt(shown)}`, 2500); }
+  tapPop(want, shown); }
+function tapPopClose() { const m = $('#tappop'); if (m) m.remove(); }
+function tapPop(want, shown) { let m = $('#tappop'), tr = $('#track'); if (!tr) return;
+  if (!m) { m = document.createElement('div'); m.id = 'tappop'; m.className = 'waveask'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Set the tapped tempo?'); tr.append(m); }
+  m.dataset.bpm = want;  // Andy 21:16 Dec 19: on the black overlay over the waveform, like "You moved things"
+  m.innerHTML = `<div class="la-box"><div class="la-q">You tapped <b>${want} BPM</b></div><div class="la-b"><button class="la-card pri" data-tp="yes"><b>Set to ${want}</b><span>Redraws the grid at ${want}. Enter</span></button><button class="la-card" data-tp="no"><b>Keep ${wpBpmTxt(shown)}</b><span>Nothing changes. Esc</span></button></div><div class="mut la-hint">Keep tapping to change it. Set saves the new tempo.</div></div>`;
+  m.onclick = (e) => { const b = e.target.closest('[data-tp]'); if (b) tapPopAnswer(b.dataset.tp === 'yes'); else if (!e.target.closest('.la-box')) tapPopAnswer(false); }; }
+function tapPopAnswer(yes) { const m = $('#tappop'); if (!m) return; const want = +m.dataset.bpm; tapPopClose(); tfTaps = []; if (!yes || !S.info) return;
+  const cur = tfCur(); tfPick({ ...cur, mult: want * tfPend() / tfRaw() }); }  // tfBpm of this = want; Set sends it as edit.tempo
+addEventListener('keydown', (e) => { const k = $('#keypop'), r = $('#revask'); if ((!k && !r) || !['Enter', 'Escape'].includes(e.key)) return; e.preventDefault(); e.stopImmediatePropagation();
+  if (r) r.remove(); if (k) { S.keyOpen = false; S.keyShut = true; buildTrack(); draw(); } }, true);
+addEventListener('keydown', (e) => { if (!$('#tappop') || !['Enter', 'Escape'].includes(e.key)) return; e.preventDefault(); e.stopImmediatePropagation(); tapPopAnswer(e.key === 'Enter'); }, true);
 addEventListener('keydown', (e) => { if (e.key !== 't' || e.metaKey || e.ctrlKey || e.altKey || !S.info || e.target.matches('input,select,textarea')) return; e.preventDefault(); tfTap(); });
-function revertSong() { if (!S.tf && !S.dirty) return toast('Nothing to revert.'); if (S.tf) { tfClear(); buildTrack(); draw(); updateHdr(); if (typeof PUSH !== 'undefined') PUSH.leds(); return toast('Back to ' + tfLabel(tfBase())); } if (!S.song) return; /* walkthrough: no browser dialog (the Push can't answer it); press Revert again within 3 s to throw the changes away */
-  if (S.revArm && Date.now() - S.revArm < 3000) { S.revArm = 0; S.dirty = false; openSong(S.song, true); return toast('Changes thrown away.'); }
-  S.revArm = Date.now(); toast('Press Revert again to throw away your changes.', 3000); };
+function revertSong(sure) { if (!S.tf && !S.dirty) return toast('Nothing to revert.'); if (S.tf) { tfClear(); buildTrack(); draw(); updateHdr(); if (typeof PUSH !== 'undefined') PUSH.leds(); return toast('Back to ' + tfLabel(tfBase())); } if (!S.song) return; /* walkthrough: no browser dialog (the Push can't answer it); press Revert again within 3 s to throw the changes away */
+  if (sure || $('#revask')) { const q = $('#revask'); if (q) q.remove(); S.dirty = false; openSong(S.song, true); return toast('Changes thrown away.'); }  // Revert again (Push) = yes
+  const tr = $('#track'); if (!tr) return; const m = document.createElement('div'); m.id = 'revask'; m.className = 'waveask'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Throw away your changes?');  // Andy 21:16 Dec 19: asked on the black overlay
+  m.innerHTML = `<div class="la-box"><div class="la-q">Throw away your changes?</div><div class="la-b"><button class="la-card" id="rv-yes"><b>Throw away</b><span>Goes back to how it was.</span></button><button class="la-card pri" id="rv-no"><b>Keep editing</b><span>Stay on this song. Esc</span></button></div></div>`;
+  tr.append(m); };
 document.addEventListener('click', async (e) => {
   const btn = e.target.closest('#nextbtn'); if (!btn || !S.song) return;
   if (S.tf) await tfKeep();  // Andy 18:40: Confirm (Push Select) keeps a tried-on tempo + feel
