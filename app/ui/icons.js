@@ -52,7 +52,7 @@ const IC = {
   list: '<path d="M4 6h2M9 6h11M4 12h2M9 12h11M4 18h2M9 18h11" />',  // scan results: Live-style list rows, one per step (Andy 17:36 Dec 17)
   wave: '<path d="M3 12h1M7 9v6M10 5v14M13 8v8M16 10v4M19 7v10M21 12h0" />',  // waveform view: Live's clip waveform, open bars, no box (Andy 17:36 Dec 17)
 };
-IC.lock = IC.save; IC.unlock = IC.save;  // the old padlock names still work: Set is the floppy now
+IC.lock = IC.save; IC.unlock = IC.save;  // the old padlock names still work: Set is the arrow-onto-line now
 const IC_FILL = new Set(['play', 'stop', 'record']);
 function ic(name, size = 14, cls = '') { const fill = IC_FILL.has(name);
   return `<svg class="ic${cls ? ' ' + cls : ''}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="${fill ? 'currentColor' : 'none'}" ${IC_ATTR} aria-hidden="true">${IC[name] || ''}</svg>`; }
