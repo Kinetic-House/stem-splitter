@@ -20,7 +20,7 @@ def test_walk_stays_on_a_tracker_that_counts_a_third_as_fast():
     assert max(float(np.min(abs(rb - x))) for x in slow) < 0.03
     late = b[b > 179]
     assert max(float(np.min(abs(rb - x))) for x in late) < 0.03
-    assert 0.27 < float(np.min(np.diff(rb))) and float(np.max(np.diff(rb))) < 0.35  # no doubled or skipped beats
+    assert 0.25 < float(np.min(np.diff(rb))) and float(np.max(np.diff(rb))) < 0.37  # no doubled (0.15) or skipped (0.6) beats
 
 
 def test_half_speed_stretch_is_split_in_two():
@@ -28,3 +28,10 @@ def test_half_speed_stretch_is_split_in_two():
     b = np.r_[fast, np.arange(20, 40, 1.0), np.arange(40, 60, 0.5)]
     rb, _ = F.regular_beats(b, 10.0)
     assert np.allclose(np.diff(rb), 0.5, atol=0.01)
+
+
+def test_one_long_gap_is_not_a_slow_count():
+    """A single missed run of tracked beats (one 3-beat gap) keeps the walk's own beat length (D'Angelo's Alright got
+    worse when one gap was enough, Dec 19)."""
+    b = np.r_[np.arange(0, 10, 0.5), 10.0 + 1.62, np.arange(11.62 + 0.5, 30, 0.5)]
+    assert F._slow_tracker(b, 10.0, 1, 0.5) is None
