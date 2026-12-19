@@ -461,3 +461,15 @@ Andy: the dark note over the waveform about the open song (toast() in core.js) i
 ## Draft moves and the "Keep your moves" question (Andy, Dec 18 2026)
 Bar 1 moves, markers and auto markers are a draft: they show as they will look but nothing is confirmed until Next song / Set. Leaving a song (or Esc in Check) with moves opens `#leaveask`: three click-only cards, `Keep my moves` (orange, `--needs`), `Throw away`, `Keep editing` (grey, `--btn`). Enter and Esc = Keep editing; no key keeps or throws away. After the 1 is dropped, the new 1 gets a white outline for ~2.2 s and a dashed `1 was here` ghost marks the old spot (`.bar1.flash`, `.bar1.ghost`). One ⌘Z undoes the 1 and its auto markers together.
 - Size (Andy 20:28 Dec 18, bigger monitor): the page's text scales with the window (clamp(13px, min(.95vw, 1.7vh), 20px), everything else in em), and on windows 1000px or taller the left panel grows to 60% of the window height while a step page is open (the pads shrink). The last line fades while there is more to scroll. Checked at 1512x820, 1920x1080 and 2560x1440.
+
+## 26. One Check, Scan learns when you say (Andy, Dec 18 2026, thread "Simplify how Scan, Check and Teach work")
+- The loop is Scan guesses, you Check, Scan learns. The Lab tab has ONE Check block: label "Check", a big count of every song
+  to check, one grey line ("2 test songs first, then 4 of yours"), the test's progress bar, one orange "Check next song ·
+  name · N left" button. No test-name menu on the panel (switch tests on the Scores page) and no "Your songs" block.
+- Check walks the open test's songs first, then his own unsure songs in the open folder, always on the Lab tab.
+- Every song he hasn't set asks only Beats and Bar 1 (warp first). The last Enter keeps his answers and opens the next
+  song; it never Sets. Set stays a hand action (the song strip's Set button).
+- "Scan right so far" row: Teach Scan (orange text, "· N new" = checked songs since Scan last learned; grey when none)
+  then "Scores and past tests ›". Teach Scan is not on the Scores page any more.
+- Library row icon: a yellow tick = Beats and Bar 1 checked, not set (grey bulb = to check, yellow Set icon = set).
+- §19's Results view and its Waveform | Results switch are gone: the Lab tab always shows the waveform.

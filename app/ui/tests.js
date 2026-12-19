@@ -22,7 +22,7 @@ function testTodo() { const r = testRun(); if (!r) return new Set(); const d = n
 function inTestRun(rel) { if (!S.testTodoKey || S.testTodoKey !== S.testsAt) { S.testTodoKey = S.testsAt; S.testTodoSet = testTodo(); } return S.testTodoSet.has(rel); }
 // Andy 17:19 Dec 16: "just show the songs that are in test in test panel, when in test dont show songs in the library":
 // replaced Andy 02:47 Dec 17 ("make the test songs show in the library"): with Tests open the library lists the run's songs (libShown in tray.js)
-function testsOnly() { return S.panel === 'tests' && !!(S.tests && (testRun() || (S.tests.runs || [])[0])); }
+function testsOnly() { return S.panel === 'tests' && !S.checkMine && !!(S.tests && (testRun() || (S.tests.runs || [])[0])); }
 function testsShownRun() { const R = (S.tests && S.tests.runs) || []; return (S.testPick != null && R.find((r) => r.id === S.testPick)) || testRun() || R[0] || null; }  // a test picked on the Scan page wins (Andy 02:38 Dec 18)
 const testsKeep = (rel) => !rel || !testsOnly() || testsShownRun().rels.includes(rel);
 const testFirst = (rows) => rows.filter((d) => inTestRun(d.rel)).concat(rows.filter((d) => !inTestRun(d.rel)));
@@ -54,22 +54,33 @@ function testScoreHtml(run, big) {
 const SCAN_ROWS = [['one', 'Bar 1'], ['intro', 'Intro'], ['parts', 'Parts'], ['drums', 'Drums']];
 function runPct(run) { let r = 0, o = 0; for (const [k] of SCAN_ROWS) { const v = run.score[k] || [0, 0]; r += v[0]; o += v[1]; } return o ? Math.round(100 * r / o) : null; }
 const pctCls = (p) => (p == null ? 'mu' : p >= 80 ? 'ok' : 'no');
+// Andy 23:32 Dec 18 (thread "Simplify how Scan, Check and Teach work"): ONE Check on the Lab tab. One count of every song
+// to check (the test's songs first, then his own), one orange button, then "Scan right so far" with Teach Scan (Andy
+// 23:33: the button sits by the scores) and Scores. Andy 23:37: every song asks Beats + Bar 1 (warp first).
 function testsHtml() {
   testsLoad();
   const T = S.tests; if (!T) return '<div class="rpbody"><div class="hnote">Loading the tests…</div></div>';
   const run = testsShownRun(), cur = testRun(), learn = S.tab === 'learn';
-  const name = `<button class="tname" data-sh="scores" title="${run ? esc((run.for || 'A scored Check') + ' Scores Scan.') : 'Scan: this test'}">Check: ${esc(run ? run.name : 'test')} ${ic('down', 12)}</button>`;  // Andy 18:42 Dec 18: one word, Check; a test is a scored Check
-  const left = cur ? cur.rels.length - cur.done.length : 0;
-  const what = '';  // the "Scores Scan" note is the name's hover (below); the Lab tab is short on room  // Andy 18:42 Dec 18: says it is a scored Check
-  if (!run) return `${mineHtml()}<div class="rpbody tnew">${name}<div class="hnote">No test yet. Check makes the first one: ${T.size} songs with stems, spread across your folders.</div>${checkBtnHtml(0)}</div>`;
-  const n = run.rels.length, d = run.done.length, bar = `<div class="tbar" aria-hidden="true"><i style="width:${n ? Math.round(100 * d / n) : 0}%"></i></div>`;
-  if (learn) return `<div class="rpbody tnew tsmall">${name}${what}<div class="tline"><span>${d} of ${n} songs checked</span></div>${bar}${checkBtnHtml(left)}</div>`;  // while checking the song's steps take the room
+  const tLeft = cur ? cur.rels.filter((r) => !testDone(r)).length : 0, mine = mineCount(), total = tLeft + (mine || 0);
+  const bar = run ? `<div class="tbar" aria-hidden="true"><i style="width:${run.rels.length ? Math.round(100 * run.done.length / run.rels.length) : 0}%"></i></div>` : '';
+  if (learn) { const line = S.checkMine ? `Your songs · ${plN(mine || 0, 'song')} left` : run ? `${esc(run.name)} · ${run.done.length} of ${run.rels.length} checked` : '';
+    return `<div class="rpbody tnew tsmall"><div class="tlab" style="margin-top:0">Check</div><div class="tline"><span>${line}</span></div>${S.checkMine ? '' : bar}${checkBtnHtml(total)}</div>`; }  // while checking the song's steps take the room
   if (S.stepOpen && STEP_INFO[S.stepOpen]) return stepHtml(S.stepOpen, run);  // Andy 20:00 Dec 18: a bar opens its details in this same panel, back arrow on top
-  const rows = SCAN_ROWS.map(([k, l]) => { const v = run.score[k] || [0, 0], p = testPct(v), c = pctCls(p);
+  const wait = mine == null, sub = !cur ? `No test yet. Check makes one first: ${T.size} songs with stems, spread across your folders.`
+    : tLeft && mine ? `${plN(tLeft, 'test song')} first, then ${mine} of yours` : tLeft ? `${plN(tLeft, 'test song')}${wait ? '' : ', none of yours'}` : mine ? `${plN(mine, 'song')} of yours (the test is done)` : 'All checked. Check makes the next test.';
+  const rows = SCAN_ROWS.map(([k, l]) => { const v = (run && run.score[k]) || [0, 0], p = testPct(v), c = pctCls(p);
     return `<button class="tsrow" data-step="${k}" title="${v[1] ? `Scan was right on ${v[0]} of ${v[1]} songs you set. ` : 'Nothing set yet. '}Click to see how Scan finds ${l}"><span>${l}</span><span class="tsb"><i class="${c}" style="width:${p || 0}%"></i></span><b class="${c}">${p == null ? '–' : p + '%'}</b></button>`; }).join('');
-  return `${mineHtml()}<div class="rpbody tnew">${name}${what}<div class="tbig"><b>${d}</b><span class="of">of ${n}</span><span class="lb">songs checked</span></div>${bar}
-    <div class="tlab tlabrow"><span>Scan right so far</span><button class="tscores" data-sh="scores" title="How often Scan was right, your tests, and fixes for old songs">Scores and past tests ${ic('right', 12)}</button></div>${rows}${checkBtnHtml(run === cur ? left : 0)}</div>`;
+  return `<div class="rpbody tnew"><div class="tlab" style="margin-top:0">Check</div><div class="tbig"><b>${wait ? '…' : total}</b><span class="of">${total === 1 ? 'song' : 'songs'} to check</span></div><div class="tsub">${sub}</div>${bar}${checkBtnHtml(total)}
+    <div class="tlab tlabrow"><span>Scan right so far</span>${teachLinkHtml()}<button class="tscores" data-sh="scores" title="How often Scan was right, your past tests, and fixes for old songs">Scores and past tests ${ic('right', 12)}</button></div>${rows}</div>`;
 }
+const plN = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+// Teach Scan, by the scores (Andy 23:33 Dec 18): how many checked songs came in since Scan last learned (learner.due)
+function teachLinkHtml() {
+  const L = S.tuning && S.tuning.learner; if (!L) { if (!S.tuning && typeof loadTuning === 'function' && !S.teachLoad) { S.teachLoad = 1; loadTuning().then(() => shellRender(true)); } return ''; }
+  const run = L.run || {}, n = L.due || 0;
+  if (run.running && !S.teachPoll) S.teachPoll = setTimeout(() => { S.teachPoll = null; loadTuning().then(() => shellRender(true)); }, 5000);
+  if (run.running) return `<span class="tteach on" title="${esc(run.step || '')}">Scan is learning…</span>`;
+  return `<button class="tteach" data-teach ${n ? '' : 'disabled'} title="${n ? `Scan learns from the Check steps you walked on ${plN(n, 'new song')}: it tries new numbers, keeps only what gets more of your answers right, then redoes the songs you haven't set` : 'Nothing new to learn from: check a song first'}${run.error ? `. Last time it stopped: ${esc(run.error)}` : ''}">Teach Scan${n ? ` · ${n} new` : ''}</button>`; }
 // ---------- the Scan page (Andy 02:41-03:05 Dec 18: "unify what Scan learned and all tests"): opens over the waveform
 // like Scores did. Left: each score, this test next to all songs (with its trend). Right: the tests (click one to show
 // it, or make the next) and what Scan learned. No Learn now (thread "Merge the app's steps into fewer": every set song teaches).
@@ -109,18 +120,7 @@ function stepHtml(k, run) {
     <div class="tlab">What Scan has learned</div>${stepLearned(info)}
     <div class="tlab">How Scan decides, in order</div>${steps}</div>`; }
 const BOARD_NAME = { one: 'Bar 1', next: 'Next part', intro: 'Intro', tempo: 'Tempo', parts: 'Parts', fills: 'Fills' };
-// Andy 19:09-19:10 Dec 18: Scan learns from what he checked, only when he presses Teach Scan. A full Check teaches every
-// step; a Beats + Bar 1 test check teaches Beats and Bar 1. A song set elsewhere (padlock) teaches nothing.
-function teachHtml() {
-  const L = S.tuning && S.tuning.learner; if (!L) { if (!S.tuning && typeof loadTuning === 'function' && !S.teachLoad) { S.teachLoad = 1; loadTuning().then(() => procRender(true)); } return rcap('Teach Scan') + '<div class="trsub">Loading…</div>'; }
-  const run = L.run || {}, r = L.ready || {}, n = (r.beats || 0) + (r.bar1 || 0) + (r.parts || 0), last = (L.lessons || [])[0];
-  if (run.running && !S.teachPoll) S.teachPoll = setTimeout(() => { S.teachPoll = null; loadTuning().then(() => procRender(true)); }, 5000);
-  const what = `Checked songs to learn from: Beats ${r.beats || 0} · Bar 1 ${r.bar1 || 0} · Parts ${r.parts || 0}`;
-  return rcap('Teach Scan') + `<div class="trsub">${run.running ? esc(run.step || 'Scan is learning…') : what}</div>`
-    + (run.error ? `<div class="trsub" style="color:var(--needs)">Last time it stopped: ${esc(run.error)}</div>` : '')
-    + (last ? `<div class="trsub">Last taught ${esc((last.at || '').slice(5, 16))}: ${last.undone ? 'undone' : last.changed ? `changed ${last.changed} song${last.changed === 1 ? '' : 's'}` : 'nothing helped yet'}</div>` : '')
-    + `<button class="tlink spnext" data-teach ${run.running || !n ? 'disabled' : ''} title="Scan tries new numbers on the steps you checked, keeps only what gets more of your answers right, then redoes the songs you haven't set">Teach Scan</button>`;
-}
+// Teach Scan moved by the Lab tab's scores (teachLinkHtml; Andy 23:33 Dec 18). It learns only from the Check steps he walked.
 function scanPageHtml() {
   const run = testsShownRun(), T = S.tests || { runs: [] };
   const pc = (v) => (v && v[1] ? Math.round(100 * v[0] / v[1]) : null);
@@ -139,7 +139,6 @@ function scanPageHtml() {
   const busy = S.testsMaking ? 'disabled' : '', unfinished = !!testRun();
   let right = rcap('Tests') + (runs || '<div class="trsub">No tests yet.</div>') + `<button class="tlink spnext" data-tnext ${busy} title="${T.size || 50} new songs with stems, spread across your folders (a mix of tempos, feels and openings)${unfinished ? '. The open test stays in the list' : ''}">+ Make the next test</button>`;
   const tc = toolCounts(), pl = (k) => `${k} song${k === 1 ? '' : 's'}`;
-  right += teachHtml();
   right += rcap('Fix songs') + `<div class="fixtools">`
     + `<button class="tlink" data-fix="update" ${tc.run || !tc.old ? 'disabled' : ''} title="Songs scanned by an older Scan get today's Bar 1, parts and warp (old warps are kept; set songs never change)">Update ${pl(tc.old)} to today's Bar 1</button>`
     + `<button class="tlink" data-fix="keys" ${tc.run || !tc.fin ? 'disabled' : ''} title="Read the keys again (names change only at Export)">Check keys (${pl(tc.fin)})</button>`
@@ -160,26 +159,24 @@ document.addEventListener('keydown', (e) => { const i = e.target.closest && e.ta
   if (e.key === 'Enter') { e.preventDefault(); testRenameSave(i); } else if (e.key === 'Escape') { e.preventDefault(); S.tRenaming = null; procRender(true); } }, true);
 document.addEventListener('focusout', (e) => { const i = e.target.closest && e.target.closest('.tren'); if (i && S.tRenaming === +i.dataset.tren) testRenameSave(i); });
 document.addEventListener('click', async (e) => {
-  if (e.target.closest('[data-teach]')) { try { const x = await api('/api/learner/start', {}); status(x.started ? 'Scan is learning from your checked songs…' : `Not started: ${x.why}`, 5000); } catch (y) { status(y.message, 4000); } setTimeout(() => loadTuning().then(() => procRender(true)), 1200); return; }
+  if (e.target.closest('[data-teach]')) { try { const x = await api('/api/learner/start', {}); status(x.started ? 'Scan is learning from your checked songs…' : `Not started: ${x.why}`, 5000); } catch (y) { status(y.message, 4000); } setTimeout(() => loadTuning().then(() => { procRender(true); shellRender(true); }), 1200); return; }
   const st = e.target.closest('[data-step]'); if (st) { S.stepOpen = st.dataset.step || null; shellRender(true); if (typeof rpFit === 'function') rpFit(); return; }
   const tp = e.target.closest('[data-tpick]'); if (tp && tp.classList.contains('on')) return testRenameStart(+tp.dataset.tpick);  // click the shown test again to rename it (Andy 04:28 Dec 18)
   if (tp) { S.testPick = +tp.dataset.tpick; S.testTodoKey = null; listChanged(); renderTray(); shellRender(true); testsOpenRun(); return procRender(true); }
   const nx = e.target.closest('[data-tnext]'); if (!nx || nx.disabled) return; S.testsMaking = true; procRender(true);
   try { S.tests = await api('/api/tests/next', {}); S.testsAt = Date.now(); S.testPick = null; const r = testRun(); status(r ? `${r.name}: ${r.rels.length} songs ready` : 'Made', 3500); listChanged(); renderTray(); testsOpenRun(); }
   catch (x) { status(x.message, 5000); } finally { S.testsMaking = false; } shellRender(true); procRender(true); });
-// Andy 18:46 Dec 18: the Lab tab's top block, "Your songs": how many of his own songs Scan isn't sure of (not the test's), and a
-// Check button that walks them (shAct 'mine'). The scored test sits under it.
-function mineCount() { const t = new Set((testShown => testShown ? testShown.rels : [])(testsShownRun())); let n = 0;
-  for (const d of S.lib || []) if (!t.has(d.rel) && songStatus(d.rel).step === 'answer') n++; return n; }
-function mineHtml() { if (S.tab === 'learn') return ''; const wait = !!S.libLoading || !!S.libOnly || !(S.lib || []).length, n = wait ? 0 : mineCount();  // no 0 flash while the folder loads (walkthrough Dec 18)
-  return `<div class="rpbody tnew tmine"><div class="tlab tlabrow" style="margin-top:0"><span>Your songs</span><span class="tmn">${wait ? '…' : n + ' to check'}</span></div>
-    <button class="tcheck grey ${n ? '' : 'quiet'}" data-sh="mine" ${n ? '' : 'disabled'} title="Go through the songs Scan isn't sure of, one question at a time">${ICON.bulb}<span class="nm">Check my own songs</span>${n ? '<span class="n">Set one and it goes to Live</span>' : ''}</button>
-</div>`; }
+// Andy 23:32 Dec 18: his own songs come after the test, in the same Check. Count = the songs Check would walk now (Bar 1
+// not checked yet, not set), outside the test; null while the folder is still loading or only the test's songs are read.
+function mineRels() { if (S.libLoading || S.libOnly || !(S.lib || []).length) return null; const t = new Set((testRun() || { rels: [] }).rels);
+  const rows = typeof trainRows === 'function' && S.train ? trainRows(S.lib, 'open').concat(trainRows(S.lib, 'todo')).map((d) => d.rel) : (S.lib || []).filter((d) => songStatus(d.rel).step === 'answer').map((d) => d.rel);
+  return rows.filter((r) => !t.has(r) && !testDone(r)); }
+function mineCount() { if (S.checkMine && S.tab === 'learn') return trainRows(S.lib || [], 'open').concat(trainRows(S.lib || [], 'todo')).filter((d) => !testDone(d.rel)).length; const m = mineRels(); return m && m.length; }
 // Andy 01:47 Dec 18: the Check button sits in the test box (was the corner lightbulb), naming the next song
 function checkBtnHtml(left) {
-  const on = S.tab === 'learn', nx = !on && left ? testNextRel(null) : null, ld = nx && (S.lib || []).find((y) => y.rel === nx), nm = nx ? (ld && ld.title) || shortName(nx).split(' – ').pop() : '';
-  const lab = on ? 'Checking' : left ? `Check next song${nm ? ' · ' : ''}<span class="nm">${esc(nm)}</span>` : 'Check: make the next test run';
-  return `<button class="tcheck ${on ? 'lit' : ''}" data-sh="${on ? 'learnoff' : 'learn'}" aria-pressed="${on}" title="${on ? 'Click to stop checking (Esc)' : left ? 'Open the next song still to check, one question at a time' : 'Make the next test run and start it'}">${ICON.bulb}<span class="nm">${lab}</span>${on ? '<span class="n">Esc to stop</span>' : left ? `<span class="n">${left} left</span>` : ''}</button>`; }
+  const on = S.tab === 'learn', tn = !on && testRun() ? testNextRel(null) : null, nx = on ? null : tn || ((mineRels() || [])[0] || null), ld = nx && (S.lib || []).find((y) => y.rel === nx), nm = nx ? (ld && ld.title) || shortName(nx).split(' – ').pop() : '';
+  const make = !on && (!testRun() || (!nx && !(left > 0))), lab = on ? 'Checking' : make ? 'Check: make the next test run' : `Check next song${nm ? ' · ' : ''}<span class="nm">${esc(nm)}</span>`;
+  return `<button class="tcheck ${on ? 'lit' : ''}" data-sh="${on ? 'learnoff' : 'learn'}" aria-pressed="${on}" title="${on ? 'Click to stop checking (Esc)' : make ? 'Make the next test run and start it' : 'Open the next song to check: Beats, then Bar 1'}">${ICON.bulb}<span class="nm">${lab}</span>${on ? '<span class="n">Esc to stop</span>' : !make && left ? `<span class="n">${left} left</span>` : ''}</button>`; }
 // Andy 01:52 Dec 18: "make what scan actually got right a column in the library": on Tests, each set test song shows
 // 4 lines (Bar 1 · Intro · Parts · Drums): green Scan right, orange Scan missed, grey not scored. Server: testruns._marks.
 const SCAN_KEYS = [['one', 'Bar 1'], ['intro', 'Intro'], ['parts', 'Parts'], ['drums', 'Drums']];
@@ -195,10 +192,22 @@ async function testsLearn() {
     try { S.tests = await api('/api/tests/next', {}); S.testsAt = Date.now(); run = testRun(); if (run) status(`${run.name}: ${run.rels.length} songs`, 3000); listChanged(); renderTray(); }
     catch (x) { status(x.message, 5000); } finally { S.testsMaking = false; } shellRender(true); }
   if (!run) return setTab('learn');
-  const f = testFolder(run); if (S.folder !== f) await openFolder(f);
+  S.checkMine = false; localStorage.removeItem('stemapp.checkMine');
   const first = testNextRel(null);
+  if (!first && (mineRels() || []).length) return checkMine();  // the test is done: his own songs next, same Check
+  const f = testFolder(run); if (S.folder !== f) await openFolder(f);
   if (first) { S.autoOpenFor = S.folder; return openInLearn(first); }
   return setTab('learn');
+}
+// Andy 23:32 Dec 18: one Check. After the test's songs it walks his own songs (Beats + Bar 1), staying on the Lab tab.
+async function checkMine() {
+  S.checkMine = true; localStorage.setItem('stemapp.checkMine', '1');
+  if (S.libOnly) await reloadLib();  // Check read only the test's songs; his own need the whole folder
+  if (typeof trainLoad === 'function' && !S.train) await trainLoad();
+  const first = trainNextAfter(null);
+  if (!first) { S.checkMine = false; localStorage.removeItem('stemapp.checkMine'); status('Nothing left to check in this folder.', 4000); return shellRender(true); }
+  S.autoOpenFor = S.folder; if (typeof RL !== 'undefined') RL.batchOk = first;  // the note says it; no Continue box between the test and his songs
+  status('Test songs done · now your own songs', 3000); return openInLearn(first);
 }
 async function testsClick(e) {
   const b = e.target.closest('[data-ts]'); if (!b) return false;
@@ -209,6 +218,7 @@ async function testsClick(e) {
   return true;
 }
 function testsInit() {
+  S.checkMine = localStorage.getItem('stemapp.checkMine') === '1';  // a reload in Check stays on his own songs
   testsLoad(true);
   // live: the done count and score follow every song he sets
   setInterval(() => { if (S.panel === 'tests' || S.tab === 'learn') testsLoad(); }, 5000);

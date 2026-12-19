@@ -2143,6 +2143,28 @@ def move_bar1_markers(mk, drop: float):
     return bar1.move(mk, drop)[0]
 
 
+def his_marks(old, new, before) -> list:
+    """Times of the warp markers Andy placed or moved himself: those this save brings that weren't there, plus the
+    earlier ones still there. Renumbering keeps a marker's time, so it doesn't count; Bar 1 has its own field."""
+    had = lambda t, ts: any(abs(t - x) < 0.001 for x in ts)
+    was = [float(t) for _, t in old or []]
+    return sorted(round(float(t), 4) for b, t in new if float(b) != 0 and (not had(float(t), was) or had(float(t), before or [])))
+
+
+def keep_marks(mk, times):
+    """A rebuilt grid with Andy's own markers put back (Andy Dec 18: regrid replaces the scan's markers, not his).
+    Each keeps its time on the nearest whole beat; the app's markers within a bar of it, or out of order with it, go."""
+    from warpmap import WarpMap
+    wm, t0 = WarpMap(mk), next((t for b, t in mk if b == 0), None)
+    mine = []
+    for t in sorted(times or []):
+        b = float(round(wm.beat(t)))
+        if b and (t0 is None or b * (t - t0) > 0) and (not mine or b > mine[-1][0]):
+            mine.append([b, float(t)])
+    rest = [m for m in mk if m[0] == 0 or all(abs(m[0] - b) >= 4 and (m[0] - b) * (m[1] - t) > 0 for b, t in mine)]
+    return sorted(rest + mine)
+
+
 def _save_song(rel: str, edit: dict):
     """Andy's edits from the track view. The only path that rewrites an existing full-song warp (ADR 0069);
     the stems then get the new copy."""
@@ -2193,6 +2215,11 @@ def _save_song(rel: str, edit: dict):
         fields["confirmed"] = True
         fields["locked"] = True  # Andy 23:52: Confirm also locks
         fields["train"] = True  # Andy 03:01 Dec 18: every set song teaches Scan
+    if edit.get("markers") or edit.get("rebuild"):  # which markers are his: a regrid puts those back
+        was = (read_asd(song) or {}).get("markers") or []
+        fields["my_markers"] = his_marks(was, edit.get("markers") or was, before.get("my_markers"))
+    if edit.get("rebuild"):  # "Regrid from this 1": markers he had moved but not saved are recorded above, then rebuilt around
+        edit = {k: v for k, v in edit.items() if k != "markers"}
     mark = save_mark(song, **fields)
     if asd.exists() and (edit.get("markers") or edit.get("regrid") or "drop" in edit or "half" in edit):
         backup = _aps().undo_dir(song.parent) / "asd-history"  # every warp edit keeps the old map
@@ -2242,6 +2269,12 @@ def _save_song(rel: str, edit: dict):
             except Exception as e:  # noqa: BLE001
                 _log(f"{song.name}: grid not re-tracked for the new Bar 1 ({e})")
         write_full_warp(song, mark.get("drop"), bool(edit.get("half")), why="marked by Andy", by_hand=True)
+        if edit.get("rebuild") and mark.get("my_markers"):
+            mk = (read_asd(song) or {}).get("markers") or []
+            if len(mk) >= 2:
+                mk = keep_marks(mk, mark["my_markers"])
+                _fp().write_one(song, mk, "ComplexPro", *ful_range(song, mk), clip=clip_settings(song.parent, song.stem, "ful"))
+                _ledger_mark(song, song.name, asd)
     if any(k in edit for k in ("intro_time", "intro_beat", "pickup_time", "pickup_beat", "markers", "regrid", "drop", "half")):
         pin_marks(song, mark)
     if (edit.get("markers") or edit.get("regrid") or "drop" in edit or "half" in edit) and any(k in edit for k in ("parts", "loops", "secA_t", "secB_t")):

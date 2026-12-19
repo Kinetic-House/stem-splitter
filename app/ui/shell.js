@@ -285,7 +285,7 @@ function stripHtml() {
       body = own ? `<b>Scan</b> is running: ${esc(txt.replace(/^\w+\s*/, ''))}` : esc(txt);
     rows.push(`<div class="strow"><span class="stx" title="${esc((j.folder ? j.folder.split('/').pop() + ' · ' : '') + (j.step || '') + ' · ' + (j.song || ''))}">${body}</span>${j.folder && j.folder !== (S.folder || '').replace(/\/$/, '') ? `<button class="tlink" id="jobopen" data-fo="${esc(j.folder)}" title="Open the folder this run is working on">Open folder</button>` : ''}${j.kind === 'export' ? '' : j.step === 'Stopping' ? '<span class="mut">Stopping…</span>' : `<button class="tlink" data-sh="pause" title="Stop now. Songs not finished go back to Waiting (nothing is left half written); Start picks them up." aria-label="Stop">Stop</button>`}<i class="stbar" style="width:${pct}%"></i></div>`); }
   if (S.tab === 'learn') { const r = S.panel === 'tests' && typeof testsShownRun === 'function' ? testsShownRun() : null;
-    rows.push(`<div class="strow"><span class="stx"><b>Checking</b>: ${r ? `${esc(r.name)}, song ${Math.min(r.rels.length, r.done.length + 1)} of ${r.rels.length}` : 'songs Scan isn\'t sure of'}</span></div>`); }
+    rows.push(`<div class="strow"><span class="stx"><b>Checking</b>: ${S.checkMine ? 'your songs' : r ? `${esc(r.name)}, song ${Math.min(r.rels.length, r.done.length + 1)} of ${r.rels.length}` : 'songs Scan isn\'t sure of'}</span></div>`); }
   return rows.join('');
 }
 function stripRender() { const el = $('#rpstrip'); if (!el) return; const h = stripHtml(); if (el.dataset.h === h) return; el.dataset.h = h; el.innerHTML = h; el.hidden = !h; }
@@ -387,8 +387,8 @@ async function shAct(k) {
   if (k === 'pause') { try { const r = await api('/api/job/stop', {}); if (!r.ok) status(r.why || 'Nothing to stop', 4000); } catch (x) { status(x.message, 4000); } return refreshTray(); }
   if (k === 'scores') { S.scores = !S.scores; S.lhist = S.scores; if (S.scores) S.laneScores = null; if (S.scores && !S.tuning && typeof loadTuning === 'function') loadTuning(); procRender(true); return shellRender(true); }
   if (k === 'learn') return S.panel === 'tests' && typeof testsLearn === 'function' ? testsLearn() : setTab('learn');
-  if (k === 'mine') { S.mineFrom = S.panel; S.panel = 'home'; return setTab('learn'); }  // Andy 18:46 Dec 18: the Lab tab's "Your songs" Check walks his own songs, not the test
-  if (k === 'learnoff') { const back = S.mineFrom; S.mineFrom = null; if (back) S.panel = back; if (typeof railsLeave === 'function' && typeof railsOn === 'function' && railsOn()) railsLeave(); return setTab(S.panel); }
+  if (k === 'mine') { if (S.panel !== 'tests') setTab('tests'); return checkMine(); }  // Andy 23:32 Dec 18: one Check; his own songs come after the test, on the Lab tab
+  if (k === 'learnoff') { S.checkMine = false; localStorage.removeItem('stemapp.checkMine'); if (typeof railsLeave === 'function' && typeof railsOn === 'function' && railsOn()) railsLeave(); return setTab(S.panel); }
   if (k === 'probs') { S.showProb = !S.showProb; return shellRender(true); }
   if (k === 'xset') { S.rpSetOpen = !S.rpSetOpen; return shellRender(true); }
   if (k === 'sendold') { const rels = unsentRels(); if (!rels.length) return; try { const r = await api('/api/rack/send', { rels }); status(`Sending ${r.queued} song${r.queued === 1 ? '' : 's'} to Live…`, 3000); } catch (x) { status(x.message, 6000); } return sentLoad(true); }
