@@ -1011,6 +1011,16 @@ def kept_ratio_tempo(saved, first, b1, tol=0.03):
     return None
 
 
+def faster_ratio(first, bpm, b1, tol=0.03):
+    """bpm as a simple multiple above the first listen's tempo at Bar 1 (2, 3, 4, 3:2, 4:3, within 3%), else None."""
+    import numpy as np
+    fs = np.asarray(first, float)
+    if len(fs) < 9 or b1 is None:
+        return None
+    q = float(bpm) * float(np.median(np.diff(fs[int(np.argmin(abs(fs - float(b1)))):][:17]))) / 60
+    return next((r for r in (2, 3, 4, 1.5, 4 / 3) if abs(q / r - 1) <= tol), None)
+
+
 def recount_beats(fields, before, old, new, b1):
     """Intro, Pickup and the Section are counted in beats from Bar 1: when the beats change, count the same moments
     in the new ones (Dec 19: one ratio slipped the Section closer to Bar 1 on every regrid)."""
@@ -1034,13 +1044,14 @@ def recount_beats(fields, before, old, new, b1):
         return float(np.interp(t, new, np.arange(len(new))))
     ko, kn = float(np.interp(float(b1), old, np.arange(len(old)))), k_of(float(b1))
     move = lambda v: round(k_of(t_of(ko + float(v))) - kn, 4)
-    for k in ("intro_beat", "pickup_beat"):
-        v = fields.get(k, before.get(k))
+    at = lambda t: round(k_of(float(t)) - kn, 4)  # a moment saved in seconds is counted straight from its time
+    for k, tk in (("intro_beat", "intro_time"), ("pickup_beat", "pickup_time")):
+        v, t = fields.get(k, before.get(k)), fields.get(tk, before.get(tk))
         if v is not None:
-            fields[k] = move(v)
+            fields[k] = at(t) if t is not None else move(v)
     sc = fields.get("section", before.get("section"))
     if isinstance(sc, list) and len(sc) == 2:
-        fields["section"] = [move(sc[0]), sc[1]]
+        fields["section"] = [at(sc[1]) if sc[1] is not None else move(sc[0]), sc[1]]
 
 
 def store_beats(song: Path, b, d, note: str):
@@ -2363,13 +2374,14 @@ def _save_song(rel: str, edit: dict):
             recount_beats(fields, before, sb, fg[0], b1)
     if edit.get("tempo"):  # Andy 14:00 Dec 19: a tapped tempo like 65 for a 97.5 song: the BPM he hears, made from the beats
         ob, od, onote = _nb().first_grid(song) or beats_for(song)  # the tracker's own beats, not a grid re-tracked from old marks (He's Mine)
-        fb = tempo_beats(ob, float(edit["tempo"]), b1)
         ob_ = np.asarray(ob, float)
+        q = faster_ratio(ob_, float(edit["tempo"]), b1)
+        fb = ratio_beats(ob_, q, b1) if q else tempo_beats(ob, float(edit["tempo"]), b1)  # ×2 etc: split every tracked beat (the walk's window is too narrow at 250)
         k0 = int(np.argmin(abs(ob_ - float(b1)))) if b1 is not None else 0
         r = float(np.median(np.diff(ob_[k0:k0 + 17]))) / (60 / float(edit["tempo"]))  # beats here: tracker's count -> new count
         k1 = int(np.argmin(abs(fb - float(b1)))) if b1 is not None else 0
         od = fb[k1 % 4::4]  # bar lines every 4 new beats, one on Bar 1 (the old ones fall between beats at 2/3, 3/4 ...)
-        store_beats(song, fb, od, f"tempo x{r:.3g} by Andy ({60 / float(np.median(np.diff(fb))):.2f}; was {onote})")
+        store_beats(song, fb, od, f"tempo x{r:.3g} by Andy ({float(edit['tempo']):.2f}; was {onote})")  # the BPM he chose, kept by a later Regrid
         recount_beats(fields, before, sb, fb, b1)  # the same times, counted in the new beats (the saved grid may not be the tracker's)
         edit["regrid"], edit["half"] = True, False
     if not edit.get("grid_only") and not edit.get("draft"):  # Andy 05:25: the instant grid rebuild after a Drop/Section move doesn't confirm; a Learn step save (Andy 07:44 Dec 15) doesn't either
