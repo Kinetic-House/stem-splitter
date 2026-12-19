@@ -466,11 +466,8 @@ def library(rel: str, run: int | None = None):
         mk = mark_of(p)
         inst = ["Instrumental"] if mk.get("instrumental") else []
         cs = mk.get("chord_sum") or {}
-        try:
-            mt = int(p.stat().st_mtime)  # Andy 16:16 Dec 18: a Date Modified column like Finder's (the song file's own date)
-        except OSError:
-            mt = None
-        out.append({"rel": r, "name": p.name, **d, "bpm": bpm, "mtime": mt, "tags": gsong.get(r, []) + inst, **list_cols(r, mk, cs), "fill": bool(mk.get("fill")), "locked": bool(mk.get("locked")), "train": bool(mk.get("locked")), "lanes_left": train.lanes_left(r, T.get(r)) if train and mk.get("locked") else [], "relearned": mk.get("relearned") if not mk.get("confirmed") else None})
+        mt, mwhy = last_change(p)
+        out.append({"rel": r, "name": p.name, **d, "bpm": bpm, "mtime": mt, "mwhy": mwhy, "tags": gsong.get(r, []) + inst, **list_cols(r, mk, cs), "fill": bool(mk.get("fill")), "locked": bool(mk.get("locked")), "train": bool(mk.get("locked")), "lanes_left": train.lanes_left(r, T.get(r)) if train and mk.get("locked") else [], "relearned": mk.get("relearned") if not mk.get("confirmed") else None})
     return {"rel": rel, "songs": out, "bytes": folder_bytes(rel) if run is None else None}  # sizing walks the whole folder
 
 
@@ -1647,6 +1644,38 @@ WHAT_WORDS = {"drop": "Bar 1", "section": "Next part", "parts": "Parts", "fills"
               "pickup_beat": "Pickup", "confirmed": "Confirmed", "locked": "Confirmed", "meter": "Feel", "restarts": "1 moved",
               "notes": "Notes", "type": "Start type", "from": "Stem starts"}
 QUIET_KEYS = {"relearned", "earn_scored", "app_guess", "drop_how", "sec_app", "sec_by_andy", "parts_by_andy", "fill_checked"}
+
+
+QUIET_WHYS = {"parts: app guess on open"}  # the app tidying a song just because he opened it
+
+
+def _quiet(e: dict) -> bool:
+    """A change that shouldn't move Date Modified: only bookkeeping keys, or the app's own tidy-up on open."""
+    if e.get("why") in QUIET_WHYS:
+        return True
+    keys = set((e.get("was") or {}).keys()) | set(e.get("new_keys") or [])
+    return "grid_was" not in e and "answer_was" not in e and keys <= QUIET_KEYS
+
+
+def last_change(song: Path) -> tuple:
+    """Andy 21:35 Dec 19: Date Modified = the last time the song was scanned, set or changed (the newest change in
+    its notebook; opening a song never moves it). A song with no changes yet keeps the file's own date.
+    Returns (unix seconds, what changed in a few words) or (None, "")."""
+    try:
+        e = _nb().last_change(song, skip=_quiet)
+    except Exception:  # noqa: BLE001
+        e = None
+    if e and e.get("at"):
+        try:
+            t = int(time.mktime(time.strptime(e["at"], "%Y-%m-%d %H:%M:%S")))
+            what = ", ".join(_what(e)) or "Changes"
+            return t, f"{what} by {'you' if e.get('by') == 'andy' else 'Scan'}"
+        except ValueError:
+            pass
+    try:
+        return int(song.stat().st_mtime), "Added"
+    except OSError:
+        return None, ""
 
 
 def _what(e: dict) -> list:
