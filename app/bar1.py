@@ -134,17 +134,22 @@ def move(mk, drop: float):
     """Andy moves the 1 to time drop (Andy 21:16 Dec 18, Message to Michael): only the Bar 1 marker moves; the markers
     already on the music keep their times, and every beat is renumbered when the 1 lands on another beat (the audio
     between stretches a little). mk: [beat, seconds]. Returns (new markers, n) where n is the old beat number the new 1
-    sits on (whole beats; what the Section and anything else counted from Bar 1 shift by), or (None, 0) when it can't
-    be done (no markers, the 1 is outside them, or it would cross a neighbouring marker)."""
+    sits on (whole beats; what the Section and anything else counted from Bar 1 shift by), or (None, 0) when there is
+    no map to move it in (fewer than 2 markers).
+    Andy 23:49 Dec 18 "moving the bar 1 is still regridding": a 1 dragged before the first marker (a map that starts on
+    Bar 1) or after the last one used to give up here, and the save rebuilt the whole grid. Now the beat is counted on
+    past the ends at the end markers' tempo, and a marker the 1 would cross (one that sat between it and its beat) is
+    dropped, so a plain drag never falls back to a rebuild."""
     mk = sorted([float(b), float(t)] for b, t in (mk or []))
-    if len(mk) < 3:
+    if len(mk) < 2 or drop is None or float(drop) < 0:
         return None, 0
     from warpmap import WarpMap
-    if not (mk[0][1] < drop < mk[-1][1]):
-        return None, 0
+    drop = float(drop)
     n = round(WarpMap(mk).beat(drop))
-    out = sorted([[b - n, t] for b, t in mk if abs(b - n) > 1e-6] + [[0.0, float(drop)]])
-    if any(out[i][1] >= out[i + 1][1] for i in range(len(out) - 1)):
+    out = [[b - n, t] for b, t in mk if abs(b - n) > 1e-6 and abs(t - drop) > 1e-3]
+    out = [m for m in out if (m[0] < 0) == (m[1] < drop)]  # nothing may cross the new 1
+    out = sorted(out + [[0.0, drop]])
+    if len(out) < 2 or any(out[i][1] >= out[i + 1][1] or out[i][0] >= out[i + 1][0] for i in range(len(out) - 1)):
         return None, 0
     return out, n
 
