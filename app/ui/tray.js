@@ -746,7 +746,7 @@ addEventListener('keydown', (e) => {
   e.preventDefault(); e.stopImmediatePropagation(); b._pick = true; b.click();
 }, true);
 addEventListener('keydown', async (e) => {
-  if (!S.info || S.leave || S.pv || document.getElementById('tappop') /* the Tap pop-up answers its own Enter / Esc */ ||  /* audit Dec 15: with the leave box up, Enter also pressed Next here (confirm + open a different song) */ e.metaKey || e.ctrlKey || e.altKey || e.target.matches('input,select,textarea') || $('#overlay').style.display === 'flex') return;
+  if (!S.info || S.leave || S.pv || document.querySelector('#track .waveask') /* a question on the waveform answers its own Enter / Esc */ ||  /* audit Dec 15: with the leave box up, Enter also pressed Next here (confirm + open a different song) */ e.metaKey || e.ctrlKey || e.altKey || e.target.matches('input,select,textarea') || $('#overlay').style.display === 'flex') return;
   const k = e.key;
   if (S.q && S.q.rel === S.song) {
     if (k === 'Enter') { e.preventDefault(); return qEnter(); }

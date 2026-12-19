@@ -97,16 +97,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .pdot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:middle;background:var(--needs)}.pdot.hard{background:var(--bad)}
 .lrow .why{font-size:12px;color:var(--needs)}.lrow .why.bad{color:var(--bad)}.lrow .why.fill{color:var(--grey-350)}
 .lrow input{margin:0;accent-color:var(--needs)}
-#keypop{position:absolute;top:calc(100% + 6px);left:0;background:var(--grey-900);border:1px solid var(--line-box);border-radius:var(--radius);padding:8px 10px;box-shadow:var(--shadow-pop);width:max-content}
-#keypop .kh{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:6px;font-size:12px;color:var(--grey-200)}#keypop .kx{background:none;border:0;color:var(--grey-350);cursor:pointer;font-size:12px}
-#keypop .kopts{display:flex;gap:var(--sp-2)}#keypop .kopt{display:flex;flex-direction:column;align-items:center;min-width:52px;padding:4px 8px;border:1px solid var(--line-box);border-radius:var(--radius);background:var(--grey-800);color:var(--grey-150);cursor:pointer}
-#keypop .kopt b{font-size:14px}#keypop .kopt small{font-size:10px;color:var(--grey-350)}#keypop .kopt:hover{border-color:var(--grey-400)}#keypop .kopt.on{background:var(--needs);border-color:var(--needs);color:var(--grey-950)}#keypop .kopt.on small{color:var(--needs-wash)}
-#keypop .kf{margin-top:6px;font-size:10px;color:var(--grey-500)}
-#tappop{position:fixed;background:var(--grey-900);border:1px solid var(--line-box);border-radius:var(--radius);padding:8px 10px;width:max-content}  /* Andy 21:07 Dec 19: "you tapped N, set it?" under Tap, styled like the key pop-up */
-#tappop .kh{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:6px;font-size:12px;color:var(--grey-200)}#tappop .kx{background:none;border:0;color:var(--grey-350);cursor:pointer;font-size:12px}
-#tappop .kopts{display:flex;gap:var(--sp-2)}#tappop .kopt{display:flex;flex-direction:column;align-items:center;min-width:72px;padding:4px 8px;border:1px solid var(--line-box);border-radius:var(--radius);background:var(--grey-800);color:var(--grey-150);cursor:pointer}
-#tappop .kopt b{font-size:14px;font-weight:400}#tappop .kopt small{font-size:10px;color:var(--grey-350)}#tappop .kopt:hover{border-color:var(--grey-400)}#tappop .kopt.on{background:var(--needs);border-color:var(--needs);color:var(--grey-950)}#tappop .kopt.on small{color:var(--needs-wash)}
-#tappop .kf{margin-top:6px;font-size:10px;color:var(--grey-500)}
+#track>.waveask{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:var(--dim);z-index:var(--z-pop)}  /* Andy 21:16 Dec 19: questions over the waveform (Key, Tap, Revert) black it out like "You moved things" */
 .pvc{display:flex;gap:var(--sp-2);align-items:center}#lib,#track{position:relative}#track.loading>*{opacity:.45;pointer-events:none;transition:opacity .12s ease-out .08s}.pactive::after{content:'';position:absolute;inset:0;border:1px solid var(--line-box);border-radius:inherit;pointer-events:none;}canvas.mini{flex:1 1 auto;min-width:120px;height:24px;display:block;cursor:pointer;background:var(--grey-900);border-radius:var(--radius)}.pvin{width:258px;display:flex;gap:var(--sp-1);align-items:center;position:relative}#tbar>#loopsbtn{position:absolute;top:50%;transform:translateY(-50%);padding:2px 5px;min-width:0;line-height:0;background:transparent;border-color:transparent;color:var(--grey-200)}#tbar>#loopsbtn:hover:not(:disabled){border-color:var(--grey-500);color:var(--grey-0)}.lrow>.pvc,.lhead>.pvh{position:sticky;right:0;z-index:1;background:var(--grey-800);align-self:stretch;display:flex;align-items:center;justify-content:flex-end;padding-left:6px}.lhead>.pvh{background:var(--grey-850);z-index:2}.lrow:hover>.pvc{background:var(--grey-800)}.lrow.cur>.pvc{background:var(--grey-700)}.lrow.pvrow>.pvc{background:var(--grey-700)}.lrow:not(.lhead):not(.cur):not(:hover):not(:focus-within):not(.pvrow)>.pvc .pvin::before{content:'';position:absolute;left:4px;top:50%;margin-top:-5px;border-left:8px solid var(--grey-500);border-top:5px solid transparent;border-bottom:5px solid transparent}.lrow:not(.cur):not(:hover):not(:focus-within):not(.pvrow)>.pvc{box-shadow:none}.lrow.pvrow{background:var(--grey-700)}
 .steps{display:inline-flex;gap:2px;align-items:center}.steps i{width:10px;height:5px;border-radius:1px;background:var(--grey-700)}.steps i.ok{background:var(--grey-150)}.steps i.bad{background:var(--bad)}.steps i.run{background:var(--grey-350)}
 .sc{font-size:12px;text-align:center;color:var(--grey-500);align-self:center;justify-self:center}.lhead>.sh{text-align:center;justify-self:center;letter-spacing:0}.sc.ok{color:var(--grey-200)}.sc.bad{color:var(--bad)}.sc.run{color:var(--grey-350)}
@@ -241,7 +232,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .lct{flex:1;border:0;background:transparent;color:var(--grey-350);font:400 12px var(--font);padding:3px 0;border-radius:10px;cursor:pointer}.lct:hover{color:var(--grey-150);background:var(--grey-750)}.lct.on{background:var(--grey-650);color:var(--grey-0)}
 
 #cdown{display:none;position:fixed;background:rgba(0,0,0,.55);flex-direction:column;align-items:center;justify-content:center;pointer-events:none;color:var(--grey-0);text-align:center}#cdown .cd-what{font-size:14px}#cdown .cd-n{font-size:72px;font-weight:400;line-height:1.1;margin:6px 0}#cdown .cd-hint{font-size:12px;color:var(--grey-350)}
-#leaveask{display:none;position:fixed;background:rgba(0,0,0,.78);align-items:center;justify-content:center}#leaveask .la-box{background:var(--grey-800);border:1px solid var(--line-box);border-radius:var(--radius);padding:16px 18px;box-shadow:var(--shadow-pop);font-size:14px}#leaveask .la-q{margin-bottom:12px}#leaveask .la-b{display:flex;gap:var(--sp-2)}
+#leaveask{display:none;position:fixed;background:rgba(0,0,0,.78);align-items:center;justify-content:center}#leaveask .la-box,.waveask .la-box{background:var(--grey-800);border:1px solid var(--line-box);border-radius:var(--radius);padding:16px 18px;box-shadow:var(--shadow-pop);font-size:14px}.waveask .la-q{margin-bottom:12px}.waveask .la-b{display:flex;gap:var(--sp-2)}
 
 /* DESIGN.md §8: library step tabs */
 #tbar .ltab{border-radius:0;padding:0 10px;min-height:30px;color:var(--grey-200);display:inline-flex;align-items:center;gap:0}#tbar .ltab:hover{background:var(--grey-800)}#tbar .ltab.on{background:var(--grey-700);color:var(--grey-0);box-shadow:inset 0 -2px 0 var(--grey-0)}#tbar .ltab .sn{font-style:normal;color:var(--grey-350);margin-right:5px;font-variant-numeric:tabular-nums}#tbar .ltab.done{color:var(--grey-350)}#tbar .ltab b{background:var(--grey-600);color:var(--grey-0);border-radius:9px;padding:0 6px;margin-left:6px;font-size:10px;line-height:16px;font-weight:400}#tbar .ltab b.need{background:var(--needs);color:var(--grey-950)}#tbar .ltab b.z{background:transparent;color:var(--grey-500);padding:0 2px}#tbar .ltab.bad b{background:transparent;color:var(--bad)}#tbar .lsep{display:inline-block;width:1px;height:18px;background:var(--grey-600);margin:0 6px;flex:none}
@@ -1121,12 +1112,12 @@ body.shell #statusmsg:not(:empty)+#jobline:not(:empty){border-left:1px solid var
 .pactive::after,#wavewrap>#rlhint.bubble,#rlflash{z-index:var(--z-float)}  /* the Check question bubble and its flash */
 body.shell #songbar{z-index:var(--z-bar)}  /* above the ruler + slide-outs so the volume/metronome sliders and key list hang over them */
 #traycol{z-index:var(--z-panel)}  /* the floating Export tray */
-#histpop,#keypop,#tappop,#chglist,.pop,#ctx,#stembox .sset.open,#rlbatch,.lvpop,#cdmenu,#rkstem,#lvlist{z-index:var(--z-pop)}  /* menus and pop-ups */
+#histpop,#chglist,.pop,#ctx,#stembox .sset.open,#rlbatch,.lvpop,#cdmenu,#rkstem,#lvlist{z-index:var(--z-pop)}  /* menus and pop-ups */
 #renbox,#namerow,#rlskipm,#chordbox{z-index:var(--z-pop-2)}  /* opened from another pop-up */
 #toast,.tq:hover::after,.tq:focus::after{z-index:var(--z-note)}  /* notes and hover tips */
 #overlay,#settings,#cdown,#leaveask,#rlpause{z-index:var(--z-window)}#tipbox{z-index:var(--z-window-tip)}  /* windows that grey the app out; Preferences' ⓘ tip sits on its window */
 /* Floating boxes (Andy 01:23 Dec 18): one soft shadow + one dark edge everywhere; one grey-out behind windows */
-#histpop,#keypop,#tappop,#chglist,.pop,#ctx,#stembox .sset.open,.lvpop,#cdmenu,#rkstem,#lvlist,#renbox,#namerow,#rlskipm,#chordbox,#tipbox,#leaveask .la-box,#traycol,#wavewrap>#rlhint.bubble,#rlhint.bubble .bfix{border-color:var(--line-float);box-shadow:var(--shadow-pop)}
+#histpop,#chglist,.pop,#ctx,#stembox .sset.open,.lvpop,#cdmenu,#rkstem,#lvlist,#renbox,#namerow,#rlskipm,#chordbox,#tipbox,#leaveask .la-box,.waveask .la-box,#traycol,#wavewrap>#rlhint.bubble,#rlhint.bubble .bfix{border-color:var(--line-float);box-shadow:var(--shadow-pop)}
 .tq:hover::after,.tq:focus::after{border:1px solid var(--line-float);box-shadow:var(--shadow-pop)}
 #rlbatch,#wavewrap>#pads,#wavewrap>#drumrows,#toast{box-shadow:var(--shadow-pop)}  /* the Check batch box keeps its orange edge */
 #settings{border-color:var(--line-float);box-shadow:0 0 0 100vmax var(--dim),var(--shadow-pop)}
@@ -1257,11 +1248,11 @@ button.tsrow:hover{background:var(--btn-hover)}
 /* Walkthrough fixes (Andy Dec 18) */
 #ruler .bar1.flash{box-shadow:inset 0 0 0 1px var(--grey-0)}  /* the new 1: the real Bar 1 box with a thin white edge */
 #ruler .bar1.ghost{background:transparent;box-shadow:inset 0 0 0 1px var(--grey-300);pointer-events:none;cursor:default}#ruler .bar1.ghost b{color:var(--grey-300)}  /* the old spot: the same box, skeleton only (outline + number) */
-#leaveask .la-b{gap:var(--sp-2)}
-#leaveask .la-card{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:150px;padding:10px 12px;text-align:left;border-radius:var(--radius);background:var(--btn);color:var(--grey-150);border:0;cursor:pointer}
-#leaveask .la-card b{font-size:14px;font-weight:600}#leaveask .la-card span{font-size:12px;opacity:.8;line-height:15px}
-#leaveask .la-card:hover{background:var(--btn-hover)}#leaveask .la-card.pri{background:var(--needs);color:var(--grey-950)}#leaveask .la-card.pri:hover{filter:brightness(1.08)}
-#leaveask .la-hint{margin-top:10px;font-size:12px}
+.waveask .la-b{gap:var(--sp-2)}
+.waveask .la-card{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:150px;padding:10px 12px;text-align:left;border-radius:var(--radius);background:var(--btn);color:var(--grey-150);border:0;cursor:pointer}
+.waveask .la-card b{font-size:14px;font-weight:600}.waveask .la-card span{font-size:12px;opacity:.8;line-height:15px}
+.waveask .la-card:hover{background:var(--btn-hover)}.waveask .la-card.pri{background:var(--needs);color:var(--grey-950)}.waveask .la-card.pri:hover{filter:brightness(1.08)}
+.waveask .la-hint{margin-top:10px;font-size:12px}
 
 /* readable step pages that scale with the window (Andy 20:28 Dec 18: bigger monitor than the M1) */
 .tstep{font-size:13.5px;padding-bottom:28px;-webkit-mask-image:linear-gradient(#000 calc(100% - 28px),transparent);mask-image:linear-gradient(#000 calc(100% - 28px),transparent)}  /* fades the last line while there is more to scroll */
