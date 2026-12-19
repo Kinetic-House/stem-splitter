@@ -106,7 +106,7 @@ async function saveSong(silent, auto, noReload, draft) {  // draft: a Learn step
   const secRenumbered = edit.drop !== undefined && M().section && edit.section && Math.abs(+M().section[1] - +edit.section[1]) < 0.001;  // Andy 21:22 Dec 18: moving the 1 only renumbers the Section (same hit); that is no reason to rebuild the grid
   if (!edit.anchor && !secRenumbered && edit.section && S.warp) { const w = S.warp.find((m) => m[0] === edit.section[0]); if (w) edit.anchor = edit.section = [w[0], w[1]]; }
   // Andy 21:22 Dec 18: moving the 1 on a song that has a Section only slides the audio under the 1; the Section triggers a rebuild only when he marks or moves it (above)
-  if (edit.regrid && edit.markers) delete edit.markers; // a new One or tempo rebuilds the grid
+  if (edit.regrid && edit.markers && !edit.rebuild) delete edit.markers; // a new One or tempo rebuilds the grid
   const rel = S.song;
   try { const sv = await api('/api/song/save', { rel, edit }); S.lastSaved = sv; if (edit.lane_cuts && typeof stemBarLoad === 'function') Object.keys(edit.lane_cuts).forEach((k) => stemBarLoad(k, rel).catch(() => {}));  // the stem bars' saved starts
   if (edit.lane_cuts && 'ton' in edit.lane_cuts && S.song === rel) loadChords(rel);  // his Tonal chords are the parts' chords now
