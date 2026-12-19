@@ -438,6 +438,21 @@ def history(song: Path) -> list:
     return d["history"] if d else []
 
 
+def last_change(song: Path, skip=None) -> dict | None:
+    """The newest change in the song's history that skip(entry) doesn't pass over (no copy of the whole history:
+    the song list asks this for every song). None when the song has no notebook or no such change."""
+    sid = id_of(song)
+    if not sid:
+        return None
+    with _LOCK:
+        if not (_doc_file(sid).exists() or sid in _DOCS):
+            return None
+        for e in reversed(_load(sid)["history"]):
+            if not (skip and skip(e)):
+                return copy.deepcopy(e)
+    return None
+
+
 def undo(song: Path, to: int | None = None, by: str = "andy") -> dict:
     """Step back. to=None undoes the last change; to=N puts the song back as it was before change N
     (history index), undoing every change after it too. The undo itself is kept in the history."""

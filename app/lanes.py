@@ -798,6 +798,11 @@ def song_score(rel: str, parts: list | None = None) -> dict:
     # Parts: each part he marked, and each part Scan guessed that he took out (partscore.py, the one rule)
     box = []
     ps = m.get("parts") or [] if parts is None else parts
+    if parts is None and m.get("parts") is None:  # Scan's parts guess isn't saved until he asks (Andy 21:45 Dec 19)
+        try:
+            ps = E.song_parts(E.path_to_rel(s)).get("parts") or []
+        except Exception:  # noqa: BLE001
+            ps = []
     mine = bool(m.get("parts_by_andy")) and (done[2] or is_set)
     if mine or (parts is not None and any(p.get("by") == "andy" for p in ps)):  # his edits show at once, before Set (Andy 17:28)
         import partscore

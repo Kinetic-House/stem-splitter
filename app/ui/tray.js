@@ -128,8 +128,9 @@ function libRowHtml(d, tick) { if (d.head) return libHeadHtml(d); const x = tray
     + `<span class="c-inst" title="${esc((d.inst_all || []).join(', '))}">${esc((d.inst || []).join(' · '))}</span>`
     + `<span class="c-vocals">${esc(d.vocals || '')}</span>`
     + `<span class="c-era">${esc(d.era || '')}</span>`
-    + `<span class="c-date mut" title="${d.mtime ? esc(new Date(d.mtime * 1000).toLocaleString()) : ''}">${esc(finderDate(d.mtime))}</span></div>`; }
-// Andy 16:16 Dec 18: "Date Modified" like Finder's: Today / Yesterday with the time, otherwise the date and time
+    + `<span class="c-date mut" title="${d.mtime ? esc([d.mwhy, new Date(d.mtime * 1000).toLocaleString()].filter(Boolean).join(' · ')) : ''}">${esc(finderDate(d.mtime))}</span></div>`; }
+// Andy 16:16 Dec 18: "Date Modified" like Finder's: Today / Yesterday with the time, otherwise the date and time.
+// Andy 21:35 Dec 19: the date is the song's last scan, Set or change (engine.last_change); hover says what changed
 function finderDate(s, now = new Date()) { if (!s) return ''; const t = new Date(s * 1000), day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const dd = Math.round((day(now) - day(t)) / 864e5), hm = t.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
   if (dd === 0) return `Today at ${hm}`; if (dd === 1) return `Yesterday at ${hm}`;
@@ -199,7 +200,7 @@ function renderTray() {
   const tab = (k, label, cls = '') => { if (k === 'problems' && !cnt[k] && F !== k) return ''; const n = cnt[k] || 0, num = STEPN[k], done = !n && scanned && (k === 'listen' || (k === 'check' && !!S.checks));  // a tick only once a scan has run here (review 2026-12-14)
     return `<button title="${esc(TIP[k] || '')}${num ? ` (⌘${num})` : ''}" class="ltab ${cls} ${F === k ? 'on' : ''} ${done ? 'done' : ''}" data-f="${k}" aria-pressed="${F === k}">${num ? `<i class="sn">${done ? ic('check', 10) : num}</i>` : ''}${label}${done ? '' : `<b class="${!n ? 'z' : NEEDS[k] ? 'need' : ''}">${n}</b>`}</button>`; };
   const sep = '<span class="lsep" aria-hidden="true">›</span>', T = (S.qs && S.qs.types) || {}, nReady = Object.keys(T).filter((k) => T[k].status === 'result').length;
-  const key = JSON.stringify([S.fixOpen, S.lq, S.folder, F, S.lorder, S.lsort, S.qs && JSON.stringify([S.qs.busy, S.qs.order, S.easyScore]), JSON.stringify(cnt), scanned, rows.map((d) => d.head ? d.head + d.n : d.rel), rows.map((d) => d.head ? 0 : trayOf(d.rel)), rows.map((d) => d.head ? 0 : [d.locked, d.key, d.keys, d.bpm, d.chords, d.drums, d.inst, d.vocals, d.era, d.mtime, d.relearned, stepColCell(d)]), [...tick], run, S.libLoading]);
+  const key = JSON.stringify([S.fixOpen, S.lq, S.folder, F, S.lorder, S.lsort, S.qs && JSON.stringify([S.qs.busy, S.qs.order, S.easyScore]), JSON.stringify(cnt), scanned, rows.map((d) => d.head ? d.head + d.n : d.rel), rows.map((d) => d.head ? 0 : trayOf(d.rel)), rows.map((d) => d.head ? 0 : [d.locked, d.key, d.keys, d.bpm, d.chords, d.drums, d.inst, d.vocals, d.era, d.mtime, d.mwhy, d.relearned, stepColCell(d)]), [...tick], run, S.libLoading]);
   // Audit Dec 15: opening a song used to rebuild every row (1.2 s on a 1,500-song folder); now only its row's look changes
   learnTray(); if (key === S.trayKey) { markCurRow(); return renderJob(); } S.trayKey = key; S.trayCur = S.song;
   const sc = tray.querySelector('.lbody'), top = sc ? sc.scrollTop : 0, oldMini = {};

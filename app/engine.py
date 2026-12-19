@@ -466,11 +466,8 @@ def library(rel: str, run: int | None = None):
         mk = mark_of(p)
         inst = ["Instrumental"] if mk.get("instrumental") else []
         cs = mk.get("chord_sum") or {}
-        try:
-            mt = int(p.stat().st_mtime)  # Andy 16:16 Dec 18: a Date Modified column like Finder's (the song file's own date)
-        except OSError:
-            mt = None
-        out.append({"rel": r, "name": p.name, **d, "bpm": bpm, "mtime": mt, "tags": gsong.get(r, []) + inst, **list_cols(r, mk, cs), "fill": bool(mk.get("fill")), "locked": bool(mk.get("locked")), "train": bool(mk.get("locked")), "lanes_left": train.lanes_left(r, T.get(r)) if train and mk.get("locked") else [], "relearned": mk.get("relearned") if not mk.get("confirmed") else None})
+        mt, mwhy = last_change(p)
+        out.append({"rel": r, "name": p.name, **d, "bpm": bpm, "mtime": mt, "mwhy": mwhy, "tags": gsong.get(r, []) + inst, **list_cols(r, mk, cs), "fill": bool(mk.get("fill")), "locked": bool(mk.get("locked")), "train": bool(mk.get("locked")), "lanes_left": train.lanes_left(r, T.get(r)) if train and mk.get("locked") else [], "relearned": mk.get("relearned") if not mk.get("confirmed") else None})
     return {"rel": rel, "songs": out, "bytes": folder_bytes(rel) if run is None else None}  # sizing walks the whole folder
 
 
@@ -1645,8 +1642,43 @@ def set_lock(rel: str, on: bool, train: bool | None = None) -> dict:
 WHAT_WORDS = {"drop": "Bar 1", "section": "Next part", "parts": "Parts", "fills": "Fills", "secA": "Loops", "secB": "Loops",
               "loops": "Loops", "intro": "Intro", "intro_time": "Intro", "intro_beat": "Intro", "pickup_time": "Pickup",
               "pickup_beat": "Pickup", "confirmed": "Confirmed", "locked": "Confirmed", "meter": "Feel", "restarts": "1 moved",
-              "notes": "Notes", "type": "Start type", "from": "Stem starts"}
+              "notes": "Notes", "type": "Start type", "from": "Stem starts",
+              "exported_at": "Exported to Live", "rack_exported": "Exported to Live"}  # Andy card 21:50 Dec 19: exports move Date Modified
 QUIET_KEYS = {"relearned", "earn_scored", "app_guess", "drop_how", "sec_app", "sec_by_andy", "parts_by_andy", "fill_checked"}
+
+
+QUIET_WHYS = {"parts: app guess on open"}  # the app tidying a song just because he opened it
+
+
+def _quiet(e: dict) -> bool:
+    """A change that shouldn't move Date Modified: only bookkeeping keys, or the app's own tidy-up on open."""
+    if e.get("why") in QUIET_WHYS:
+        return True
+    keys = set((e.get("was") or {}).keys()) | set(e.get("new_keys") or [])
+    return "grid_was" not in e and "answer_was" not in e and keys <= QUIET_KEYS
+
+
+def last_change(song: Path) -> tuple:
+    """Andy 21:35 Dec 19: Date Modified = the last time the song was scanned, set, changed or exported to Live (the
+    newest change in its notebook, card 21:50; opening a song never moves it). A song with no changes yet keeps the file's own date.
+    Returns (unix seconds, what changed in a few words) or (None, "")."""
+    try:
+        e = _nb().last_change(song, skip=_quiet)
+    except Exception:  # noqa: BLE001
+        e = None
+    if e and e.get("at"):
+        try:
+            t = int(time.mktime(time.strptime(e["at"], "%Y-%m-%d %H:%M:%S")))
+            what = ", ".join(_what(e)) or "Changes"
+            if what == "Exported to Live":
+                return t, what
+            return t, f"{what} by {'you' if e.get('by') == 'andy' else 'Scan'}"
+        except ValueError:
+            pass
+    try:
+        return int(song.stat().st_mtime), "Added"
+    except OSError:
+        return None, ""
 
 
 def _what(e: dict) -> list:
@@ -2655,7 +2687,7 @@ def find_after_confirm(song: Path) -> None:
         if m.get("drop") is not None and stem_path(song, "drm"):
             if m.get("parts") is None:
                 try:
-                    song_parts(path_to_rel(song))
+                    song_parts(path_to_rel(song), save=True)  # Set is his say-so: Scan's parts guess is kept
                 except Exception as e:  # noqa: BLE001
                     _log(f"{song.name}: parts not found ({e})")
             b, d, _ = beats_for(song)
@@ -2710,15 +2742,42 @@ def part_times(song: Path) -> list | None:
     return [wm.time(float(p["b"])) for p in ps if float(p["b"]) > 0]
 
 
-def song_parts(rel: str, again: bool = False) -> dict:
-    """The song's parts (Andy 18:23-18:58): his own when he set them, else the app's guess (worked out once, kept in
-    marks "parts" as [{b: beats from the 1.1.1, name}], and kept as the app's guess for scoring)."""
+_PART_GUESS: dict = {}  # rel -> (what the guess was worked out from, parts): Scan's parts guess, not saved
+
+
+def song_parts(rel: str, again: bool = False, save: bool = False) -> dict:
+    """The song's parts (Andy 18:23-18:58): his own when he set them, else the app's guess
+    ([{b: beats from the 1.1.1, name}]).
+    Andy 21:45 Dec 19 "ask me first before the app changes anything": just opening or showing a song never saves the
+    guess; it is kept in memory and only saved (marks "parts" + the app's guess for scoring) when save=True: he asked
+    for a new guess, or he Set the song. Saving the song with his own parts saves those as usual."""
     s = rel_to_path(rel)
     m = mark_of(s)
     if m.get("parts") is not None and not again:
         return {"parts": m["parts"], "by": "andy" if m.get("parts_by_andy") else "app"}
     if m.get("drop") is None or not has_warp(s):
         return {"parts": [], "by": None}
+    sig = json.dumps([m.get(k) for k in ("drop", "section", "intro", "intro_time", "groove_at")], default=str)
+    try:
+        sig += str(s.with_name(s.name + ".asd").stat().st_mtime_ns)
+    except OSError:
+        pass
+    hit = _PART_GUESS.get(rel)
+    if hit and hit[0] == sig and not again:
+        out = hit[1]
+    else:
+        out = _guess_parts(s, m)
+        _PART_GUESS[rel] = (sig, out)
+    if save or again:
+        g = dict(m.get("app_guess") or {})
+        g["parts"] = out
+        with LOCK:  # the app's own guess (history says "app" even when his press asked for it)
+            _nb().update(s, by="app", why="parts: app guess", parts=out, parts_by_andy=False, app_guess=g)
+    return {"parts": out, "by": "app", "guess": not (save or again)}
+
+
+def _guess_parts(s: Path, m: dict) -> list:
+    """Scan's parts for a song with a Bar 1 and a warp (nothing saved)."""
     import parts as PT
     b, _, _ = beats_for(s)
     sec = m.get("section")
@@ -2748,11 +2807,7 @@ def song_parts(rel: str, again: bool = False) -> dict:
     import sources as SRC
     for p in out:  # what found it, for the hover (Andy 05:24 Dec 18)
         p["src"] = SRC.part_src(p["b"])
-    g = dict(m.get("app_guess") or {})
-    g["parts"] = out
-    with LOCK:  # the app's own guess, even when opening the song in the page asked for it (history said "andy")
-        _nb().update(s, by="app", why="parts: app guess on open", parts=out, parts_by_andy=False, app_guess=g)
-    return {"parts": out, "by": "app"}
+    return out
 
 
 def cut_regions(song: Path) -> None:
