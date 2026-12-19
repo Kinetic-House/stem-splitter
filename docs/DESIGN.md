@@ -475,4 +475,4 @@ Bar 1 moves, markers and auto markers are a draft: they show as they will look b
 - §19's Results view and its Waveform | Results switch are gone: the Lab tab always shows the waveform.
 
 ## 27. Warp button (Andy, Dec 19 2026)
-A **Warp** toggle sits after Tap in the song strip's tempo group (same `.tb.q` cell; `.on` = lit when warped, like a clip's Warp switch in Live). Off plays the song as it was recorded; grid, markers and saves are untouched. Remembered in localStorage `stemapp.warpOff`; a regrid ("Regrid from this 1" / "…and drop my markers") turns it back on.
+A **Warp** toggle sits after Tap in the song strip's tempo group (same `.tb.q` cell; on = yellow words `--lock`, off = grey `--grey-400`, Andy 23:34 Dec 19). Off plays the song as it was recorded; grid, markers and saves are untouched. Remembered in localStorage `stemapp.warpOff`; a regrid ("Regrid from this 1" / "…and drop my markers") turns it back on.
