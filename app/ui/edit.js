@@ -39,7 +39,8 @@ async function gridRebuild() {
   const oldDrop = S.info && S.info.mark ? S.info.mark.drop : null;
   S.autoBusy = true; document.body.classList.add('gridbusy');
   // Andy 20:50 Dec 16: any wait shows a black cover over the waveform (only past 150 ms, so a quick rebuild doesn't flash)
-  const GL = 'Rebuilding the grid from your Bar 1…', cov = setTimeout(() => { SAVING.push(GL); savingSet(); }, 150);
+  const GL = S.edit.rebuild || S.edit.drop === undefined ? 'Rebuilding the grid from your Bar 1…' : 'Moving your Bar 1…',  // Andy 23:49 Dec 18: a plain drag keeps the markers, so it doesn't say rebuilding
+    cov = setTimeout(() => { SAVING.push(GL); savingSet(); }, 150);
   try {
     S.edit.stems_later = true;  // the server answers once the song's grid is written; the stems follow (Andy 20:51)
     await draftBegin(rel); S.lastSaved = null; const ok = await saveSong(true, true, true, true); delete S.edit.stems_later; delete S.edit.rebuild; if (!ok || S.song !== rel) return;
