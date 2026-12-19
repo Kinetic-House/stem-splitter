@@ -829,7 +829,7 @@ body.gridbusy #saveov{background:rgba(0,0,0,.88)}  /* Andy 20:50 Dec 16: black w
 .stg:hover{background:var(--grey-700)}.stg.on{color:var(--lock)}.stg.off{color:#6b6b6b}.stg.bad{color:var(--bad)}.stg.wait{cursor:default}
 /* the song bar's Set lock (Andy 22:08 Dec 16): yellow when set, grey open lock = click to set */
 .settag.lk{display:inline-grid;place-items:center;width:26px;padding:0;border-radius:var(--radius);background:transparent}
-.settag.lk.on{color:var(--lock)}.settag.lk.off{color:#6b6b6b;cursor:pointer}.settag.lk.off:hover{color:var(--grey-300)}.settag.lk,.settag.lk:hover{background:none;box-shadow:none}/* line icon, no box (Andy 17:36 Dec 17) */
+.settag.lk.on{color:var(--lock)}.settag.lk.chg{color:var(--needs);cursor:pointer}.settag.lk.chg:hover{color:var(--needs-soft)}.settag.lk.off{color:#6b6b6b;cursor:pointer}.settag.lk.off:hover{color:var(--grey-300)}.settag.lk,.settag.lk:hover{background:none;box-shadow:none}/* line icon, no box (Andy 17:36 Dec 17) */
 body.rails .settag.lk.off{cursor:default}
 /* Learn: the selected song's score, top right (Andy 21:44-21:51 Dec 16) */
 .scsong{padding:12px 14px 10px}
