@@ -93,7 +93,7 @@ def test_moving_the_one_tells_how_far_the_count_shifted():
     mk = [[-8.0, 6.0], [0.0, 10.0], [8.0, 14.0]]  # 0.5 s a beat
     out, n = A.move(mk, 11.0)  # two beats later
     assert n == 2 and out == [[-10.0, 6.0], [-2.0, 10.0], [0.0, 11.0], [6.0, 14.0]]
-    assert A.move(mk, 20.0) == (None, 0)
+    assert A.move(mk, 20.0) == ([[-28.0, 6.0], [-20.0, 10.0], [-12.0, 14.0], [0.0, 20.0]], 20)  # past the last marker: counted on (Andy 23:49 Dec 18)
 
 
 def test_the_nudge_listens_to_full_and_stems_that_are_not_silent(monkeypatch, tmp_path):
