@@ -35,7 +35,7 @@ async function draftDiscard(rel) {
 }
 async function gridRebuild() {
   S.autoT = null; if (S.autoBusy) { S.autoAgain = true; return; }
-  const rel = S.song, gen = S.autoGen, drop = S.edit.drop; if (!rel) return;
+  const rel = S.song, gen = S.autoGen, drop = S.edit.drop, rebuilt = !!S.edit.rebuild; if (!rel) return;
   const oldDrop = S.info && S.info.mark ? S.info.mark.drop : null;
   S.autoBusy = true; document.body.classList.add('gridbusy');
   // Andy 20:50 Dec 16: any wait shows a black cover over the waveform (only past 150 ms, so a quick rebuild doesn't flash)
@@ -50,7 +50,7 @@ async function gridRebuild() {
     if (drop !== undefined) { S.grooveMoved = { rel, t: +drop }; S.flash1 = { rel, until: Date.now() + 2200, oldT: oldDrop }; setTimeout(() => { if (S.flash1 && Date.now() >= S.flash1.until - 20) { S.flash1 = null; if (S.song === rel) draw(); } }, 2300); }
     if (S.draft && S.draft.rel === rel) S.draft.grids++;
     (S.gridSteps = S.gridSteps || []).push(Date.now());
-    S.edit = {}; S.dirty = false; S.undo = []; S.gridUndo = rel;
+    S.edit = {}; S.dirty = false; S.undo = []; S.gridUndo = rel; if (S.warpOff && rebuilt) toggleWarp();  // a new grid: hear it warped
     S.info.mark = info.mark; S.info.warp = info.warp; if (info.warp && info.warp.markers) S.warp = info.warp.markers.map((m) => [m[0], m[1]]);
     buildTrack(); draw(); updateHdr();
   } catch (x) { toast('Grid not rebuilt: ' + x.message, 5000); }
@@ -98,7 +98,7 @@ async function saveSong(silent, auto, noReload, draft) {  // draft: a Learn step
   const shift = S.dispPts && edit.drop !== undefined ? Math.round(beatAt(edit.drop)) : 0; // keep the same audio on screen after the re-grid
   if (edit.markers) edit.markers = S.warp;
   /* Andy 01:29 Dec 15: parts and loops warp with the audio: send where each sits in seconds, so a new grid from Confirm puts them back on the same hit */
-  if (edit.fit_intro) { const mk = S.info.mark || {}; if (!edit.parts && (mk.parts || []).length) { edit.parts = mk.parts.map((p) => Object.assign({}, p)); edit.parts_follow = true; } if (!edit.loops && (mk.loops || []).length) edit.loops = mk.loops.map((l) => Object.assign({}, l)); }  // Fix re-tracks the grid: everything in beats goes along
+  if (edit.fit_intro || edit.tempo || edit.half || edit.double) { const mk = S.info.mark || {};  /* Andy Dec 19: a Set song keeping a new tempo lost its parts (warpFollow skips Set songs), so they go along like Fix */ if (!edit.parts && (mk.parts || []).length) { edit.parts = mk.parts.map((p) => Object.assign({}, p)); edit.parts_follow = true; } if (!edit.loops && (mk.loops || []).length) edit.loops = mk.loops.map((l) => Object.assign({}, l)); }  // Fix re-tracks the grid: everything in beats goes along
   if (edit.markers || edit.regrid || edit.drop !== undefined || edit.half || edit.double || edit.tempo || edit.fit_intro) { for (const k of ['parts', 'loops']) if (Array.isArray(edit[k])) edit[k] = edit[k].map((q) => ({ ...q, t: Math.round(secAt(q.b) * 10000) / 10000 }));
     if (edit.fit_intro && mi.intro_time != null && Array.isArray(edit.parts)) edit.parts = edit.parts.map((q) => (q.name === 'Intro' && q.b < -0.01 ? { ...q, t: +mi.intro_time } : q));  // the Intro part lands on the Intro's hit
     for (const k of ['secA', 'secB']) { const v = M()[k]; if (Array.isArray(v)) edit[k + '_t'] = v.map((b) => Math.round(secAt(b) * 10000) / 10000); } }  // loop1/loop2 stay on their music (Andy 02:41 Dec 15)
