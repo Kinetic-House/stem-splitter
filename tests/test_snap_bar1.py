@@ -116,3 +116,13 @@ def test_rack_pad_start_nudges_to_the_zero_line(tmp_path):
     d = R.zero_offset({"ful": f}, info, ["ful"], 1.0)
     assert abs(d - 0.0004) < 0.0001
     assert R.zero_offset({"ful": tmp_path / "no.wav"}, info, ["ful"], 1.0) == 0.0
+
+
+def test_tonal_counts_once_it_keeps_time():
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
+    import engine as E
+    beats = [0.5 * k for k in range(120)]
+    pad = [0.3, 2.9, 7.1, 11.4]  # a soft opening: a few swells, no pulse
+    pulse = [20.0 + 0.5 * k + 0.01 for k in range(30)]
+    assert E.pulse_start(pad + pulse, beats) == 20.0
+    assert E.pulse_start(pad, beats) is None

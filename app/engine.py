@@ -4582,7 +4582,7 @@ def music_bar1(s, beats, groove_t, tol=0.12, downs=None, mode=None):
     bt = np.asarray(beats, float)
     if groove_t is None or len(bt) < 8:
         return groove_t
-    t0 = first_instrument(s, groove_t)
+    t0 = music_start(s, bt, groove_t)
     if t0 is None:
         return groove_t
     if mode == "downbeat" and downs is not None and len(downs) >= 2:
@@ -4599,6 +4599,51 @@ def music_bar1(s, beats, groove_t, tol=0.12, downs=None, mode=None):
         k -= 4
     out = float(bt[k]) if k != ig else groove_t
     return bar1_on_music(s, out, bt)
+
+
+TONAL_PULSE = True  # Andy 01:23 Dec 19 ("yes", Another Green World): the Tonal counts as music only once it keeps time
+
+
+def pulse_start(hits, beats, need=5, of=8, w=0.05):
+    """The first beat from which a stem keeps time: `need` of the next `of` beats have a hit within w. Seconds or None."""
+    import numpy as np
+    h = np.asarray(sorted(hits or []), float)
+    bt = np.asarray(beats, float)
+    if len(h) < need or len(bt) < of:
+        return None
+    j = np.searchsorted(h, bt)
+    near = np.minimum(abs(h[np.clip(j, 0, len(h) - 1)] - bt), abs(h[np.clip(j - 1, 0, len(h) - 1)] - bt)) <= w
+    c = np.convolve(near.astype(int), np.ones(of, int), "valid")
+    i = np.flatnonzero(c >= need)
+    if not len(i):
+        return None
+    k = int(i[0])
+    return float(bt[k + int(np.argmax(near[k:k + of]))])  # the first beat in that run with a hit on it
+
+
+def music_start(s, beats, until_t):
+    """Where the music starts for Bar 1: the Drums stem's first sound, or (Andy 01:23 Dec 19) the first beat from which
+    the Tonal keeps time; a soft opening without a pulse (Another Green World) doesn't count. Without the Tonal's
+    hits it falls back to the Tonal's first sound, as before."""
+    try:
+        h = stem_hits(s, "ton") if TONAL_PULSE else None
+    except Exception:  # noqa: BLE001
+        h = None
+    if h is None:  # no Tonal hits (or the rule is off): the Drums or Tonal's first sound, as before
+        return first_instrument(s, until_t)
+    import numpy as np
+    starts = []
+    try:
+        d = first_instrument(s, until_t, kinds=("drm",))
+    except Exception:  # noqa: BLE001
+        d = None
+    if d is not None:
+        starts.append(d)
+    bt = _grid_back(np.asarray(beats, float), 0.0)
+    t = pulse_start([x for x in h if x <= until_t + 4.0], bt[bt <= until_t + 4.0])
+    if t is not None and t <= until_t:
+        starts.append(t)
+    return min(starts) if starts else None
 
 
 def _music_start(h, bar, need):
@@ -4620,8 +4665,8 @@ def bar1_on_music(s, t, beats, w=0.07):
     i = int(np.argmin(abs(bt - t)))
     spb = float(np.median(np.diff(bt[max(0, i - 4):i + 5])))
     bar = 4 * spb
-    try:  # by level: a sustained pad or a soft flute gives few hits, but it is playing (Sledgehammer, dry run 18:5x)
-        fi = first_instrument(s, t + bar)
+    try:  # Drums by level, Tonal once it keeps time (Andy 01:23 Dec 19); a sustained pad without a pulse doesn't hold Bar 1
+        fi = music_start(s, beats, t + bar)
     except Exception:  # noqa: BLE001
         fi = None
     if fi is not None and fi <= t + bar:
