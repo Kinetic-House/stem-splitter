@@ -42,6 +42,7 @@ async function gridRebuild() {
   const GL = S.edit.rebuild || S.edit.drop === undefined ? 'Rebuilding the grid from your Bar 1…' : 'Moving your Bar 1…',  // Andy 23:49 Dec 18: a plain drag keeps the markers, so it doesn't say rebuilding
     cov = setTimeout(() => { SAVING.push(GL); savingSet(); }, 150);
   try {
+    if (S.edit.rebuild && S.tf && S.tf.mult !== tfBase().mult) await tfKeep();  // Andy 22:21 Dec 19: a regrid uses the tempo he's trying out (65), not the saved one
     S.edit.stems_later = true;  // the server answers once the song's grid is written; the stems follow (Andy 20:51)
     await draftBegin(rel); S.lastSaved = null; const ok = await saveSong(true, true, true, true); delete S.edit.stems_later; delete S.edit.rebuild; delete S.edit.drop_mine; if (!ok || S.song !== rel) return;
     const info = S.lastSaved && S.lastSaved.rel === rel && S.lastSaved.warp ? S.lastSaved : await api('/api/song?fast=1&rel=' + encodeURIComponent(rel)); if (S.song !== rel) return;

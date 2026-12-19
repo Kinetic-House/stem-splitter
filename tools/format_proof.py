@@ -748,6 +748,8 @@ def regular_beats(beats, t_drop):
             j = int(np.argmin(abs(beats - want)))
             if abs(beats[j] - want) <= 0.15 * spb:
                 got = float(beats[j])
+            elif (g := _slow_tracker(beats, t, direction, spb)) is not None:
+                got = t + direction * g  # Andy 22:21 Dec 19 (Stop Doggin' Me): the tracker counts this stretch 2-4x slower; split its beat evenly
             elif (g := _tempo_change(beats, t, direction, spb)) is not None:
                 got, gaps = t + direction * g, [g] * 8  # a new tempo section: follow Beat This's new beat length
                 j = int(np.argmin(abs(beats - got)))
@@ -762,6 +764,20 @@ def regular_beats(beats, t_drop):
     back = walk(-1, float(beats[kd]), 0.0)
     fwd = walk(+1, float(beats[kd]), float(beats[-1]) + 0.15 * spb0)
     return np.array(back[::-1] + [float(beats[kd])] + fwd), len(back)
+
+
+def _slow_tracker(beats, t, direction, spb):
+    """The walk's next beat has no tracked beat, but one sits about 2, 3 or 4 beats on (each split beat within 8%): the
+    tracker is counting this stretch at half, a third or a quarter speed (Stop Doggin' Me flips 195/65). Returns the
+    beat length that splits that gap evenly, so the walk stays locked instead of drifting on its old median."""
+    for k in (2, 3, 4):
+        want = t + direction * k * spb
+        j = int(np.argmin(abs(beats - want)))
+        lo, hi = sorted((t, float(beats[j])))
+        empty = not np.any((beats > lo + 0.5 * spb) & (beats < hi - 0.5 * spb))  # a slow count leaves no beats between
+        if empty and abs(beats[j] - want) <= 0.08 * k * spb:  # within 8% of the split beat's length
+            return (hi - lo) / k
+    return None
 
 
 def _tempo_change(beats, t, direction, spb, n=8):
