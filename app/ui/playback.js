@@ -11,6 +11,13 @@ function selBeat() {
 // Andy 2026-12-15 17:34: one volume button (top right) sets the song's level too, not just the list preview's
 function outNode() { if (!S.outG || S.outG.context !== actx) { S.outG = actx.createGain(); S.outG.connect(actx.destination); } S.outG.gain.value = S.pvVol / 100; return S.outG; }
 let playTok = 0;
+// Andy 23:08 Dec 19: the Warp button (song strip, like a clip's Warp switch in Live): off plays the song as it was recorded,
+// to hear it without the warp while checking. Only playback changes; the grid and markers stay as they are.
+S.warpOff = localStorage.getItem('stemapp.warpOff') === '1';
+function toggleWarp() { S.warpOff = !S.warpOff; localStorage.setItem('stemapp.warpOff', S.warpOff ? '1' : '0');
+  const b = $('#warpbtn'); if (b) { b.classList.toggle('on', !S.warpOff); b.setAttribute('aria-pressed', String(!S.warpOff)); }
+  toast(S.warpOff ? 'Warp off: plays as recorded' : 'Warp on: plays at one steady tempo');
+  if (S.playing && S.playBeat != null) play(S.playTag, Math.max(0, secAt(S.playBeat)), S.playLoopArg, 0, S.playMix || undefined); }
 function play(tag, at, loopSecs, pre, mix) {  // pre: seconds of silence first (a count-in before the song's start)
   // mix (a song rack pad, rack.js rkMixFor): all four song files play at once, each through its own level (the pad's Stems knob,
   // as the chain zones do in the exported rack) and high-pass, like the pad in Live
@@ -28,7 +35,7 @@ function play(tag, at, loopSecs, pre, mix) {  // pre: seconds of silence first (
     : tag === S.clip && tag !== 'ful' && typeof mixFront === 'function' && mixFront()
       ? (S.info.stems || []).filter((st) => st.tag !== tag && st.tag !== 'fill' && !st.silent && S.stemAudio[st.tag] && S.stemAudio[st.tag].ab).map((st) => st.tag) : [];
   const mixAs = mixT.map((t) => S.stemAudio[t]);
-  let pts = wpPts(), w = pts ? wpGet(a, pts) : null, mw = pts ? mixAs.map((b) => wpGet(b, pts)) : []; const tok = ++playTok;
+  let pts = S.warpOff ? null : wpPts(), w = pts ? wpGet(a, pts) : null, mw = pts ? mixAs.map((b) => wpGet(b, pts)) : []; const tok = ++playTok;
   // a copy can play once it is whole, or once the part around Bar 1 is there and playback starts (and loops) inside it
   const allReady = () => [w, ...mw].every((x) => wpPlayable(x, t0, L));  // warp.js: when a copy can start
   if (pts && !allReady() && pre > 0) { pts = null; w = null; mw = []; }  // a count-in (drum take) can't wait: the original plays this time

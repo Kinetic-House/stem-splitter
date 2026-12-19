@@ -473,3 +473,6 @@ Bar 1 moves, markers and auto markers are a draft: they show as they will look b
   then "Scores and past tests ›". Teach Scan is not on the Scores page any more.
 - Library row icon: a yellow tick = Beats and Bar 1 checked, not set (grey bulb = to check, yellow Set icon = set).
 - §19's Results view and its Waveform | Results switch are gone: the Lab tab always shows the waveform.
+
+## 27. Warp button (Andy, Dec 19 2026)
+A **Warp** toggle sits after Tap in the song strip's tempo group (same `.tb.q` cell; `.on` = lit when warped, like a clip's Warp switch in Live). Off plays the song as it was recorded; grid, markers and saves are untouched. Remembered in localStorage `stemapp.warpOff`; a regrid ("Regrid from this 1" / "…and drop my markers") turns it back on.

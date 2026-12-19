@@ -35,7 +35,7 @@ async function draftDiscard(rel) {
 }
 async function gridRebuild() {
   S.autoT = null; if (S.autoBusy) { S.autoAgain = true; return; }
-  const rel = S.song, gen = S.autoGen, drop = S.edit.drop; if (!rel) return;
+  const rel = S.song, gen = S.autoGen, drop = S.edit.drop, rebuilt = !!S.edit.rebuild; if (!rel) return;
   const oldDrop = S.info && S.info.mark ? S.info.mark.drop : null;
   S.autoBusy = true; document.body.classList.add('gridbusy');
   // Andy 20:50 Dec 16: any wait shows a black cover over the waveform (only past 150 ms, so a quick rebuild doesn't flash)
@@ -50,7 +50,7 @@ async function gridRebuild() {
     if (drop !== undefined) { S.grooveMoved = { rel, t: +drop }; S.flash1 = { rel, until: Date.now() + 2200, oldT: oldDrop }; setTimeout(() => { if (S.flash1 && Date.now() >= S.flash1.until - 20) { S.flash1 = null; if (S.song === rel) draw(); } }, 2300); }
     if (S.draft && S.draft.rel === rel) S.draft.grids++;
     (S.gridSteps = S.gridSteps || []).push(Date.now());
-    S.edit = {}; S.dirty = false; S.undo = []; S.gridUndo = rel;
+    S.edit = {}; S.dirty = false; S.undo = []; S.gridUndo = rel; if (S.warpOff && rebuilt) toggleWarp();  // a new grid: hear it warped
     S.info.mark = info.mark; S.info.warp = info.warp; if (info.warp && info.warp.markers) S.warp = info.warp.markers.map((m) => [m[0], m[1]]);
     buildTrack(); draw(); updateHdr();
   } catch (x) { toast('Grid not rebuilt: ' + x.message, 5000); }
