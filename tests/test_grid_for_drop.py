@@ -82,3 +82,13 @@ def test_the_pages_dragged_one_counts_as_a_bar1_move():
 
 def test_regrid_from_this_one_rebuilds():
     assert not E.bar1_move_only({"drop": 1.63, "regrid": True, "rebuild": True})
+
+
+def test_a_tapped_tempo_is_kept_when_bar1_moves(monkeypatch):
+    """Andy 21:30 Dec 19: he tapped 65 on a 97.5 song, then moved Bar 1. Beat This's 97.5 grid must not come back."""
+    tapped = 0.3 + (60 / 65) * np.arange(100)
+    saved = _setup(monkeypatch, tapped)
+    bt = 0.3 + (60 / 97.5) * np.arange(150)  # Beat This has a beat right at the new Bar 1
+    drop = float(bt[5])
+    assert E.grid_for_drop(Path("x"), drop, fresh=(bt, bt[::4], "bt")) == "moved"
+    assert abs(60 / np.median(np.diff(saved["b"])) - 65) < 0.01 and np.min(abs(saved["b"] - drop)) < 1e-6
