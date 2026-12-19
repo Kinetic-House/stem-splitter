@@ -262,7 +262,8 @@ function buildTrack() {
   $('#partsband').addEventListener('pointerdown', (e) => (stemBarKind() ? sbDown(e) : onPartsDown(e))); $('#partsband').addEventListener('pointermove', (e) => (stemBarKind() ? sbHover(e) : onPartsHover(e))); $('#partsband').addEventListener('pointerleave', () => document.querySelectorAll('#partsband .pt>b.edgeL,#partsband .pt>b.edgeR').forEach((b) => { b.classList.remove('edgeL', 'edgeR'); b.style.cursor = ''; }));
   $('#ruler').addEventListener('contextmenu', (e) => { e.preventDefault(); if (!S.info) return;  // Andy 00:21 Dec 16: the grid lives here (was the Grid chip)
     if (S.warp && onBar1(e)) {  // Andy 21:30 Dec 18: right-click the 1 = redraw the grid from it (a plain drag only moves the 1)
-      return showCtx([['Regrid from this 1', () => { if (isLocked()) return toast(VER_MSG, 3000, VER_TIP); S.edit.drop = dropTime(); S.edit.regrid = true; S.edit.rebuild = true; S.dirty = true; autoGrid(); }]], e); }
+      const regrid = (clean) => { if (isLocked()) return toast(VER_MSG, 3000, VER_TIP); S.edit.drop = dropTime(); S.edit.regrid = true; S.edit.rebuild = true; if (clean) { S.edit.drop_mine = true; delete S.edit.markers; } S.dirty = true; autoGrid(); };
+      return showCtx([['Regrid from this 1', () => regrid(false)], ['Regrid and drop my markers', () => regrid(true)]], e); }  // Andy 22:13 Dec 19: start clean when his markers sat on a wrong grid
     showCtx([[`<span style="opacity:.6">Grid now: ${esc(gridLabel())} (follows zoom)</span>`, () => {}], null,
       [`${rulerTime() ? '' : ic('check', 12) + ' '}Show bars and beats`, () => setRulerTime(false)],
       [`${rulerTime() ? ic('check', 12) + ' ' : ''}Show minutes and seconds`, () => setRulerTime(true)], null,
