@@ -73,7 +73,7 @@ function mixLevels(mix) { if (!S.rkNodes || !S.playing) return; S.playMix = mix;
 // a warp marker moved (drag released, undo, ÷2 …) while playing: keep playing the old copy until the new one is made,
 // then carry on from the same beat, as Live does
 function wpFollowEdit() {
-  if (ptrDown || !S.pm || S.playWait || S.ttake) return; const pts = wpPts(), sig = pts ? wpSig(pts) : null; if (sig === S.pm.sig) return;
+  if (ptrDown || !S.pm || S.playWait || S.ttake || S.warpOff) return; const pts = wpPts(), sig = pts ? wpSig(pts) : null; if (sig === S.pm.sig) return;
   const a = S.playTag && S.playTag !== 'ful' ? S.stemAudio[S.playTag] : S.full; if (!a) return;
   const tok = playTok, go = () => { if (playTok === tok && S.playing && S.playBeat != null) play(S.playTag, Math.max(0, secAt(S.playBeat)), S.playLoopArg, 0, S.playMix); };
   if (!pts) return go(); const w = wpGet(a, pts); S.pm.sig = sig; if (w.ready) go(); else (w.pn || w.p).then(go);
