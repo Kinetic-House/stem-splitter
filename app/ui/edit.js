@@ -178,7 +178,9 @@ function tfList2(b, items) { let m = $('#lvlist'); if (m && m.dataset.for === b.
 addEventListener('pointerdown', (e) => { const m = $('#lvlist'); if (m && !e.target.closest('#lvlist') && !e.target.closest('#' + m.dataset.for)) m.remove(); });
 addEventListener('keydown', (e) => { const m = $('#lvlist'); if (e.key === 'Escape' && m) { m.remove(); e.stopImmediatePropagation(); } }, true);
 function tfMenuTempo(b) { const cur = tfCur(), base = tfBase();
-  tfList2(b, [0.5, 1, 2].map((x) => x * base.mult).map((mu) => ({ t: wpBpmTxt(tfBpm({ mult: mu })), on: mu === cur.mult, go: () => tfPick({ ...cur, mult: mu }) }))); }
+  // Andy 21:57 Dec 19: thirds and quarters too (195 -> 65, 130), not only half / as is / double; only 40-220 BPM shown
+  const ms = [1 / 3, 0.5, 2 / 3, 0.75, 1, 4 / 3, 1.5, 2, 3].map((x) => x * base.mult).filter((mu) => { const v = tfBpm({ mult: mu }); return Math.abs(mu - base.mult) < 1e-9 || (v >= 40 && v <= 220); });
+  tfList2(b, ms.map((mu) => ({ t: wpBpmTxt(Math.round(tfBpm({ mult: mu }) * 10) / 10), on: Math.abs(mu - cur.mult) < 1e-9, go: () => tfPick({ ...cur, mult: mu }) }))); }
 function tfMenuFeel(b) { const cur = tfCur(), tm = timeNow();
   tfList2(b, TF_FEELS.map((f) => ({ t: FEELS[f] || f, on: f === cur.feel, go: () => tfPick({ ...cur, feel: f }) }))
     .concat(TIMES.map((x, i) => ({ t: x, on: x === tm, sep: i === 0, go: () => timePick(x) })))); }
