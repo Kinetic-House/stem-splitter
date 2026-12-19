@@ -164,7 +164,7 @@ function tfPreview() { if (!S.info || !S.warp) return; tfUndoView(); const o = S
     S.tfTrip = S.triplet; S.triplet = o.feel === 'slow128'; S.tfMeter = null; }
   buildTrack(); draw(); updateHdr(); if (o) play(null, secAt(0)); }
 function tfClear() { clearTimeout(S.tfT); S.tf = null; tfUndoView(); }
-async function tfKeep() { const o = S.tf; if (!o) return; const b = tfBase(), bpm = tfBpm(o); tfClear();  // the try-on becomes real edits; the grid is rebuilt by the save
+async function tfKeep() { const o = S.tf; if (!o) return; const b = tfBase(), bpm = tfBpm(o); tfClear(); if (o.mult !== b.mult) warpFollow();  /* Andy 22:4x Dec 19: tfClear put the old grid back, so parts/loops are re-timed from it before the save (Chorus 2:09 went to 1:03) */  // the try-on becomes real edits; the grid is rebuilt by the save
   if (o.mult !== b.mult) { delete S.edit.half; delete S.edit.double; delete S.edit.tempo; delete S.edit.tempoMult; if (o.mult === 0.5) S.edit.half = true; else if (o.mult === 2) S.edit.double = true; else if (o.mult !== 1) { S.edit.tempo = Math.round(bpm * 100) / 100; S.edit.tempoMult = o.mult; } /* any other tempo: the BPM he hears; the server works out the ratio */ S.edit.regrid = true; S.dirty = true; }
   if (o.feel !== b.feel) S.triplet = o.feel === 'slow128';  // Andy 05:46 Dec 16: kept Triplet stays on the triplet grid (tfClear put the old grid back)
   if (o.feel !== b.feel || !!o.live !== b.live) { const x = trayOf(S.song), body = { rel: S.song, live: !!o.live }; if (o.feel !== b.feel) body.feel = o.feel;  // live is sent with a feel too, so it stays as shown

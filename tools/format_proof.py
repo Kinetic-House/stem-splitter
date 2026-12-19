@@ -766,17 +766,18 @@ def regular_beats(beats, t_drop):
     return np.array(back[::-1] + [float(beats[kd])] + fwd), len(back)
 
 
-def _slow_tracker(beats, t, direction, spb):
-    """The walk's next beat has no tracked beat, but one sits about 2, 3 or 4 beats on (each split beat within 8%): the
-    tracker is counting this stretch at half, a third or a quarter speed (Stop Doggin' Me flips 195/65). Returns the
-    beat length that splits that gap evenly, so the walk stays locked instead of drifting on its old median."""
+def _slow_tracker(beats, t, direction, spb, n=4):
+    """The walk's next beat has no tracked beat, but the tracker's next n gaps are each about 2, 3 or 4 beats long
+    (within 8% of the same multiple): it is counting this stretch at half, a third or a quarter speed (Stop Doggin' Me
+    flips 195/65). Returns the beat length that splits the first gap evenly, so the walk stays locked instead of
+    drifting on its old median. One long gap alone is not enough (made 147 of 3,180 saved grids worse, Dec 19)."""
+    b = beats[beats > t + 0.5 * spb] if direction > 0 else beats[beats < t - 0.5 * spb][::-1]
+    if len(b) < n:
+        return None
+    g = np.abs(np.diff(np.r_[t, b[:n]]))
     for k in (2, 3, 4):
-        want = t + direction * k * spb
-        j = int(np.argmin(abs(beats - want)))
-        lo, hi = sorted((t, float(beats[j])))
-        empty = not np.any((beats > lo + 0.5 * spb) & (beats < hi - 0.5 * spb))  # a slow count leaves no beats between
-        if empty and abs(beats[j] - want) <= 0.08 * k * spb:  # within 8% of the split beat's length
-            return (hi - lo) / k
+        if np.all(np.abs(g / (k * spb) - 1) <= 0.08):
+            return float(g[0]) / k
     return None
 
 
