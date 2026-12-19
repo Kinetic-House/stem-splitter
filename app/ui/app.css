@@ -1177,6 +1177,10 @@ body.shell #songbar{z-index:var(--z-bar)}  /* above the ruler + slide-outs so th
 .tnew .ok,.scanpage .ok{color:var(--ring-done)}.tnew .no,.scanpage .no{color:var(--needs)}.tnew .mu,.scanpage .mu{color:var(--grey-500)}
 .tnew .tcheck{height:40px;font-size:15px;margin-top:var(--sp-3)}
 .tnew.tsmall .tline{font-size:var(--fs-body);color:var(--grey-300)}.tnew.tsmall .tcheck{height:32px;margin-top:var(--sp-1)}
+/* one Check (Andy 23:32 Dec 18): the line under the big count, and Teach Scan by the scores (23:33) */
+.tnew .tsub{color:var(--grey-350);font-size:var(--fs-body);margin-top:-2px}
+.tteach{margin-left:auto;margin-right:var(--sp-3);height:22px;padding:0;border:0;background:none;color:var(--needs);font-size:var(--fs-body);letter-spacing:0;text-transform:none;cursor:pointer}
+.tteach:hover{color:var(--needs-soft)}.tteach:disabled{color:var(--grey-500);cursor:default}.tteach.on{color:var(--grey-300);cursor:default}
 /* the Scan page (bottom right, where Scores opened) */
 .scanpage{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:28px;padding:12px 16px;color:var(--grey-200);font-size:var(--fs-body)}
 .sph{display:flex;align-items:baseline;gap:var(--sp-3);margin-bottom:var(--sp-2)}.sph b{font-weight:400;font-size:18px;color:var(--grey-150)}.sph .tlink{margin-left:auto}
@@ -1226,9 +1230,7 @@ body[data-tab=learn] #rptop>.rpbody.tnew+.scsong{padding-top:8px}body[data-tab=l
 .strow{position:relative;display:flex;align-items:center;gap:var(--sp-2);min-height:30px;padding:0 var(--sp-3);background:var(--grey-900);border-left:3px solid var(--needs);border-radius:var(--radius);color:var(--grey-200);font-size:var(--fs-body);overflow:hidden}
 .strow .stx{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.strow b{font-weight:500;color:var(--grey-150)}
 .strow .stbar{position:absolute;left:0;bottom:0;height:2px;background:var(--needs)}
-#rptop .rpbody.tmine{padding:var(--sp-3) 16px var(--sp-2);gap:var(--sp-1);border-bottom:1px solid var(--line-row)}
-.tlabrow{display:flex;align-items:center;justify-content:space-between}.tlabrow .tmn{color:var(--grey-200);font-size:var(--fs-body);letter-spacing:0;text-transform:none}
-.tmine .tcheck{height:30px;margin:0}.tmine .tcheck.quiet{background:var(--btn);color:var(--grey-350)}
+.tlabrow{display:flex;align-items:center;justify-content:space-between}
 .tscores{display:inline-flex;align-items:center;gap:var(--sp-1);height:22px;padding:0;border:0;background:none;color:var(--grey-300);font-size:var(--fs-body);letter-spacing:0;text-transform:none}
 .tscores:hover{color:var(--grey-0)}
 body:not([data-tab=learn]) #rptop .rpbody.tnew:not(.tsmall):not(.tmine){padding-top:var(--sp-2);gap:var(--sp-1)}
@@ -1248,7 +1250,6 @@ button.tsrow:hover{background:var(--btn-hover)}
 .tstep{align-items:stretch;text-align:left;overflow-y:auto;min-height:0;gap:0}.tstep .tlab,.tstep .stdep,.tstep .trsub{text-align:left;align-self:stretch}
 .stp{align-items:flex-start}.stp>div{min-width:0;flex:1}.stp{padding:3px 0}.tstep .std{font-size:12px}
 /* Walkthrough fixes (Andy Dec 18) */
-.tmine .tcheck.grey{background:var(--btn);color:var(--grey-150)}.tmine .tcheck.grey:hover{background:var(--btn-hover,var(--grey-700))}
 #ruler .bar1.flash{box-shadow:inset 0 0 0 1px var(--grey-0)}  /* the new 1: the real Bar 1 box with a thin white edge */
 #ruler .bar1.ghost{background:transparent;box-shadow:inset 0 0 0 1px var(--grey-300);pointer-events:none;cursor:default}#ruler .bar1.ghost b{color:var(--grey-300)}  /* the old spot: the same box, skeleton only (outline + number) */
 #leaveask .la-b{gap:var(--sp-2)}

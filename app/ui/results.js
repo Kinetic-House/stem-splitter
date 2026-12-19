@@ -19,7 +19,9 @@
 const RES = (() => {
   let cur = null, timer = null, partsKey = null, view = localStorage.getItem('stemapp.wview') === 'wave' ? 'wave' : 'res';
   const scoring = () => S.tab === 'learn' || S.panel === 'tests';  // where the score shows: the Check steps list, or Tests
-  const shown = () => S.panel === 'tests' && S.tab !== 'learn' && !S.scores && !!S.song;  // the switch can show Results
+  // Andy 23:44 Dec 18 (thread "Simplify how Scan, Check and Teach work"): the Results view and its switch are gone; the Lab
+  // tab's score bars, the Scores page and each row's tick carry the score. RES still feeds the Check steps list.
+  const shown = () => false;
   const showing = () => shown() && view === 'res';
   const mine = () => { const m = (S.info && S.info.mark) || {}; return !!m.parts_by_andy || partsNow().some((p) => p.by === 'andy'); };
 
@@ -31,7 +33,7 @@ const RES = (() => {
     return (st && (st.boxes || []).find((x) => x.b != null && Math.abs(x.b - b) < near)) || null; }
   const marking = () => showing() && !!S.info && mine();
 
-  function switchHtml() {
+  function switchHtml() { if (!shown()) return '';
     return `<span id="wvsw" role="tablist" aria-label="Waveform or scan results">${[['wave', 'wave', 'Waveform'], ['res', 'list', "Results: Scan's guesses against your answers"]].map(([k, i, t]) =>
       `<button class="tb ${k === view ? 'on' : ''}" data-wv="${k}" role="tab" aria-selected="${k === view}" title="${t}" aria-label="${t.split(':')[0]}">${ic(i, 16)}</button>`).join('')}</span>`; }
   const STEP = { Start: 'Bar 1' };
@@ -47,7 +49,7 @@ const RES = (() => {
     return h + '<div class="wvk"><span><i class="ok"></i>Scan was right</span><span><i class="fix"></i>you fixed it</span><span><i class="todo"></i>to check</span></div>';
   }
   function render(force) {
-    document.body.classList.toggle('wvsw', S.panel === 'tests' && S.tab !== 'learn' && !S.scores);
+    document.body.classList.toggle('wvsw', shown());
     for (const b of document.querySelectorAll('#wvsw [data-wv]')) { const on = b.dataset.wv === view; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
     const on = showing(), tb = $('#tbody'); if (document.body.classList.contains('wvres') !== on) { document.body.classList.toggle('wvres', on); rkRender(); }  // pads mark Scan's guesses on Results
     let el = $('#resview'); if (!on || !tb) { if (el) el.hidden = true; return; }

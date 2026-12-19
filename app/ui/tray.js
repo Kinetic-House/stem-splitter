@@ -67,15 +67,17 @@ function stepColCell(d) { const k = stepKeyOf(d.rel), x = trayOf(d.rel), r = (S.
 // each row has a play button (from The One) and four segments, Listen, Start, Parts, Export, with no words (hover says).
 const PV_PLAY_SVG = ic('play', 10);
 // ---------- the stage icon (Andy 22:08-22:17 Dec 16): one line icon per song, yellow = done, grey = not yet ----------
-// grey clock = waiting for the scan · grey bulb = to check (click: Check just this song) · yellow set icon = set
+// grey clock = waiting for the scan · grey bulb = to check (click: Check just this song) · yellow tick = Beats + Bar 1
+// checked, not set (Andy 23:41 Dec 18) · yellow set icon = set
 // (Andy 03:01 Dec 18: every set song teaches Scan, so no per-song bulb switch) · yellow arrow = exported.
-const STAGE_SVG = { wait: IC.clock, lock: IC.save, bulb: IC.bulb, out: IC.exp, bad: IC.alert };  // icons.js (Live style)
+const STAGE_SVG = { wait: IC.clock, lock: IC.save, bulb: IC.bulb, tick: IC.check, out: IC.exp, bad: IC.alert };  // icons.js (Live style)
 function stageMark(d) { const k = stepKeyOf(d.rel), x = trayOf(d.rel);
   if (k === 'problems') return ['bad', 'bad', 'A problem: see Problems'];
   if (d.locked) { const left = (d.lanes_left || []).length ? ` · still to learn: ${(d.lanes_left || []).map((i) => ({ 1: 'Drums', 4: 'Chords', 5: 'Vocals' })[i]).join(', ')}` : '';
     if (x && x.exported) return ['out', 'on', 'Exported to Live' + left];
     return ['lock', 'on', 'Set · Scan learns from it' + left]; }
   if (k === 'listen') return ['wait', 'off', 'Waiting for the scan'];
+  if (typeof testDone === 'function' && testDone(d.rel)) return ['tick', 'on', 'Checked: Beats and Bar 1 · not set (Scan can still improve the rest)'];  // Andy 23:41 Dec 18: a yellow tick = checked, not set
   return ['bulb', 'off', 'To check · click: Check just this song']; }
 function stageIcon(d) { const [ic, st, tip] = stageMark(d);
   return `<button class="stg ${st} ${ic}" data-stage="${esc(d.rel)}" title="${esc(tip)}" aria-label="${esc(tip)}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" ${IC_ATTR} aria-hidden="true">${STAGE_SVG[ic]}</svg></button>`; }
