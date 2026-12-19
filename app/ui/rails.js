@@ -504,7 +504,7 @@ function railsInit() {
     if (!railsOn() || !force || !cur || !rel || rel === cur || RL.batchOk === rel || rlBatch(rel) === rlBatch(cur)) { if (RL.batchOk === rel) RL.batchOk = null; return null; }
     rlBatchAsk(rel, cur); return { skip: true }; });
   onBefore('openSong', 'rails', 40, (rel, keepView, force) => {
-    if (railsOn() && S.song && rel && rel !== S.song && !force && !(S.railsNavUntil > Date.now())) { toast('Set or Skip this song to move on', 2500, 'Esc leaves Check.'); return { skip: true }; } });
+    if (railsOn() && S.song && rel && rel !== S.song && !force) S.railsNavUntil = Date.now() + 4000; return null; });  // Andy Dec 19: any library song opens during Check/tests
   onAfter('renderTray', 'rails', 40, () => rlShowRow());  // the Learn song's library row, also on first entry and in long (drawn-in-view) lists
   onAfter('openSong', 'rails', 40, () => setTimeout(rlShowRow, 0));
   if (typeof tfPreview === 'function') onAfter('tfPreview', 'rails', 40, () => { if (railsOn() && rlQ() && rlQ().k === 'count') { rlLoop(); rlBar(); } });
