@@ -107,7 +107,7 @@ const STEP_INFO = {
       ['Pick the feel', 'Straight, Shuffle or Triplet from what the drums do, or No beat for songs with no steady beat.', 1],
       ['Warp markers where it drifts', 'Where the drums drift more than 30 ms off the grid, a warp marker goes on the hit. A marker you add yourself means Scan missed one: the hit under it belongs on a beat.', 1]] },
   one: { name: 'Bar 1', after: 'the beat grid', needs: 'the beat grid and the Drums and Tonal stems', marks: ['one'],
-    steps: [['Find the groove', 'Three finders vote (drums getting busy, a steady groove, the singer); two within half a beat win. A quiet verse 1 with a steady groove moves it there.', 1],
+    steps: [['Find Bar 1', 'Three finders vote (drums getting busy, a steady groove, the singer); two within half a beat win. A quiet verse 1 with a steady groove moves it there.', 1],
       ['Count back to the first music', 'Bar 1 goes on the first bar line where the Drums or Tonal stem plays, counting back from the groove in whole bars. A voice alone or crowd noise does not count.'],
       ['Check the bar has music', 'If neither plays in that bar, it moves to where the Drums or Tonal start.'],
       ['Snap to a hit', 'The marker moves onto the nearest drum hit, else a musical Tonal hit, else it stays. A 1 you move yourself stays where you drop it.'],

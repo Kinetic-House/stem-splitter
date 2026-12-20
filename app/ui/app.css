@@ -1267,7 +1267,9 @@ body.shell #footbar #rpstrip[hidden]{display:none}
 .tundo:hover{color:var(--grey-0)}
 #askbox{display:none;position:fixed;inset:0;background:rgba(0,0,0,.78);align-items:center;justify-content:center;z-index:var(--z-pop)}
 #askbox .ab-box{max-width:460px}
-#askbox .ab-sub{margin:-4px 0 12px;color:var(--grey-300);line-height:1.5}
+#askbox .ab-sub{margin:-4px 0 12px;color:var(--grey-300);line-height:1.5;white-space:pre-line;max-height:50vh;overflow:auto}
+#askbox .ab-in{display:block;width:100%;box-sizing:border-box;margin:0 0 12px;padding:6px 8px;background:var(--grey-950);color:var(--text);border:1px solid var(--line-box);border-radius:var(--radius);font:inherit;font-size:var(--fs-title)}
+#askbox .ab-in:focus{outline:none;border-color:var(--needs)}
 
 /* the one Undo list (Andy's card 17:22 Dec 20, DESIGN.md §32): opens above the footer's Undo… button */
 #undolist{position:fixed;right:8px;width:440px;max-height:min(70vh,560px);overflow:auto;background:var(--grey-850);border:1px solid var(--line-float);border-radius:var(--radius);padding:var(--sp-1) 0;font-size:var(--fs-body);color:var(--text)}

@@ -329,3 +329,13 @@ function askBox(q, yes, yesSub, sub) { return new Promise((done) => {
   el.onclick = (e) => { const b = e.target.closest('button'); if (b) end(b.id === 'ab-yes'); else if (e.target === el) end(false); };
   el.dataset.keys = ''; el._keys = (e) => { if (e.key === 'Escape') { e.preventDefault(); end(false); } else if (e.key === 'Enter' && !e.repeat) { e.preventDefault(); end(e.target.id !== 'ab-no'); } };
   document.body.appendChild(el); el.style.display = 'flex'; el.querySelector('#ab-yes').focus(); }); }
+// The same dark box with a typing line (Andy's card 17:45 Dec 20: no grey browser boxes anywhere): a chord, a preset's
+// name. Resolves the typed words (trimmed), or null for Cancel / Esc / nothing typed.
+function typeBox(q, value, yes, hint) { return new Promise((done) => {
+  const old = $('#askbox'); if (old) old.remove();
+  const el = document.createElement('div'); el.id = 'askbox'; el.className = 'waveask'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', q.replace(/<[^>]+>/g, ''));
+  el.innerHTML = `<div class="la-box ab-box"><div class="la-q">${q}</div><input id="ab-in" class="ab-in" type="text" autocomplete="off" spellcheck="false" placeholder="${esc(hint || '')}" value="${esc(value || '')}"><div class="la-b"><button class="la-card pri" id="ab-yes"><b>${yes || 'OK'}</b><span>Enter</span></button><button class="la-card" id="ab-no"><b>Cancel</b><span>Esc</span></button></div></div>`;
+  const inp = el.querySelector('#ab-in'), end = (ok) => { const v = inp.value.trim(); el.remove(); done(ok && v ? v : null); };
+  el.onclick = (e) => { const b = e.target.closest('button'); if (b) end(b.id === 'ab-yes'); else if (e.target === el) end(false); };
+  el.dataset.keys = ''; el._keys = (e) => { if (e.key === 'Escape') { e.preventDefault(); end(false); } else if (e.key === 'Enter' && !e.repeat) { e.preventDefault(); end(e.target.id !== 'ab-no'); } };
+  document.body.appendChild(el); el.style.display = 'flex'; inp.focus(); inp.select(); }); }

@@ -328,7 +328,7 @@ async function loadPred() { if (!S.song || S.predBusy === S.song || (S.pred && S
 document.addEventListener('click', async (e) => {
   if (!e.target.closest('#easyredo')) return;
   try { const d = await api('/api/easy-redo', { prefix: qPrefix(), dry: true }); if (!d.n) return status('No Set-all songs here');
-    if (!confirm(`Bring ${d.n} song${d.n === 1 ? '' : 's'} you passed with Set all back into Check?\n\nThey unlock for one-by-one checks. Nothing changes until you Set them. Undo is available.`)) return;
+    if (!(await askBox(`Bring ${d.n} song${d.n === 1 ? '' : 's'} you passed with Set all back into Check?`, 'Bring them back', 'Enter', 'They unlock for one-by-one checks. Nothing changes until you Set them. Undo… (bottom right) takes it back.'))) return;
     const r = await api('/api/easy-redo', { prefix: qPrefix() }); listChanged(); S.bulkFor = null;
     status(`${r.n} song${r.n === 1 ? '' : 's'} back in Check · Undo… (bottom right) takes it back`, 8000); undoListRefresh();
     await refreshTray(); } catch (x) { status(x.message, 6000); }
@@ -338,7 +338,7 @@ document.addEventListener('click', async (e) => {
   const b = e.target.closest('#confirmeasy'); if (!b) return;
   const rels = libShown().map((d) => d.rel).filter((r) => songState(trayOf(r)) === 'easy'); // only the shown songs (ADR 0080)
   if (!rels.length) return;
-  if (!confirm(`Set all ${rels.length} Easy song${rels.length === 1 ? '' : 's'}? Their fills get cut.`)) return;
+  if (!(await askBox(`Set all ${rels.length} Easy song${rels.length === 1 ? '' : 's'}?`, 'Set all', 'Enter', 'Their fills get cut.'))) return;
   b.disabled = true; await api('/api/confirm-easy', { rels });
   status(`Setting ${rels.length} Easy song${rels.length === 1 ? '' : 's'}…`, 6000);
   setTimeout(refreshTray, 4000);
