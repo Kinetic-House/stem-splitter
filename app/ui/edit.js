@@ -17,7 +17,7 @@ function movedSection() {
 // moves the 1 alone.
 function bar1Regrid() { if (isLocked()) return; S.edit.drop = dropTime(); S.edit.regrid = true; S.edit.rebuild = true; S.dirty = true; autoGrid(); }
 function autoGrid() {
-  if (!S.song || isLocked() || isSet()) return;  // a Set song saves only when he presses Set song (Dec 16 rule)
+  if (!S.song || isLocked() || isSet() || (typeof handOn === 'function' && handOn())) return;  // By hand: the grid is his, nothing is rebuilt  // a Set song saves only when he presses Set song (Dec 16 rule)
   if (!(S.edit.drop !== undefined || (S.edit.section && S.edit.section.length) || movedSection())) return;
   if (S.edit.drop !== undefined) S.edit.regrid = true;  // rebuilt from the Groove, not just renumbered
   S.autoGen = (S.autoGen || 0) + 1; clearTimeout(S.autoT); S.autoT = setTimeout(gridRebuild, 150);
@@ -113,6 +113,7 @@ async function saveSong(silent, auto, noReload, draft) {  // draft: a Learn step
   if (!edit.anchor && !secRenumbered && edit.section && S.warp) { const w = S.warp.find((m) => m[0] === edit.section[0]); if (w) edit.anchor = edit.section = [w[0], w[1]]; }
   // Andy 21:22 Dec 18: moving the 1 on a song that has a Section only slides the audio under the 1; the Section triggers a rebuild only when he marks or moves it (above)
   if (edit.regrid && edit.markers && !edit.rebuild) delete edit.markers; // a new One or tempo rebuilds the grid
+  if (typeof handEdit === 'function') handEdit(edit);  // By hand (hand.js): his markers saved as they are, nothing rebuilt
   const rel = S.song;
   try { const sv = await api('/api/song/save', { rel, edit }); S.lastSaved = sv; if (edit.lane_cuts && typeof stemBarLoad === 'function') Object.keys(edit.lane_cuts).forEach((k) => stemBarLoad(k, rel).catch(() => {}));  // the stem bars' saved starts
   if (edit.lane_cuts && 'ton' in edit.lane_cuts && S.song === rel) loadChords(rel);  // his Tonal chords are the parts' chords now
@@ -159,7 +160,8 @@ function tfList() {  // the likely ones, best first (scan's pick, its other temp
   out.push({ mult: b.mult, feel: b.feel === 'swung' ? 'straight' : 'swung', live: b.live });
   const slow = [b.mult, alt].find((m) => raw * m >= 45 && raw * m <= 85); if (slow != null) out.push({ mult: slow, feel: 'slow128', live: b.live });
   return out.filter((o, i) => out.findIndex((y) => tfSame(y, o)) === i); }
-function tfPick(o) { S.tf = tfSame(o, tfBase()) ? null : o; updateHdr(); if (typeof PUSH !== 'undefined') PUSH.leds();
+function tfPick(o) { if (typeof handOn === 'function' && handOn() && o.mult !== tfBase().mult) return handSetTempo(Math.round(tfBpm(o) * 100) / 100);  // By hand: Tap / the tempo list set where he starts
+  S.tf = tfSame(o, tfBase()) ? null : o; updateHdr(); if (typeof PUSH !== 'undefined') PUSH.leds();
   toast((S.tf ? 'Trying ' : 'Back to ') + tfLabel(o), 2500, S.tf ? 'Set keeps it, Revert goes back' : ''); clearTimeout(S.tfT); S.tfT = setTimeout(tfPreview, 1500); }
 function tfStep(d) { if (!S.info) return; const l = tfList(), i = l.findIndex((o) => tfSame(o, tfCur())); tfPick(l[((i < 0 ? 0 : i) + d + l.length) % l.length]); }
 function tfUndoView() { if (S.tfOrig) { S.warp = S.tfOrig; S.tfOrig = null; } if (S.tfTrip != null) { S.triplet = S.tfTrip; S.tfTrip = null; } S.tfMeter = null; }

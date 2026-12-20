@@ -22,6 +22,7 @@ node "$HERE/scores.test.js" "http://localhost:$PORT/" || rc=1  # scores on the L
 node "$HERE/rescan.test.js" "http://localhost:$PORT/" || rc=1  # one smart Rescan (Andy 2026-12-20)
 node "$HERE/teach.test.js" "http://localhost:$PORT/" || rc=1  # one way Scan learns (Andy 2026-12-20)
 node "$HERE/bar1one.test.js" "http://localhost:$PORT/" || rc=1  # a new 1 always redraws the grid (Andy 2026-12-20)
+node "$HERE/hand.test.js" "http://localhost:$PORT/" || rc=1  # warp a song by hand, tempo from his markers (Andy 2026-12-20)
 node "$HERE/undo.test.js" "http://localhost:$PORT/" || rc=1  # one Undo list in the footer (Andy 2026-12-20)
 node "$HERE/busy.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # one busy sign while the app loads or works (Andy 2026-12-20)
 node "$HERE/popups.test.js" "http://localhost:$PORT/" || rc=1  # every question in the dark box, no old words (Andy 2026-12-20)

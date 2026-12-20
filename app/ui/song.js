@@ -139,6 +139,7 @@ async function openSong(rel, keepView, force) {
     if (!keepView) { const mk = info.mark || {}, x = trayOf(rel); S.triplet = mk.meter === '12/8' || mk.meter === '3' || ['slow128', 'in3'].includes(mk.feel) || !!(x && ['slow128', 'in3'].includes(x.feel)); }  // Andy 05:46 Dec 16: a Triplet-feel song shows (and snaps to) the triplet grid  // ADR 0078 item 3: a slow 12/8 opens on the triplet grid (⌘3 back)
     pruneAudio([rel, ...info.stems.map((st) => st.rel)]);
     S.warp = info.warp && info.warp.markers ? info.warp.markers.map((m) => [m[0], m[1]]) : null;
+    if (typeof handOpen === 'function') handOpen();
     S.sel = 'drop';
     if (!keepView) { S.p0 = -8; S.span = 40; } S.lastPlayed = null;
     buildTrack(); draw(); showLock(); loadQ(rel).then(() => reviewStart(rel, true));
@@ -173,7 +174,8 @@ function interp(x, pts, xi, yi) {
 }
 const secAt = (beat, pts = mapPts()) => interp(beat, pts, 0, 1);
 const beatAt = (sec, pts = mapPts()) => interp(sec, pts, 1, 0);
-function tempoNow() { let p = mapPts(); const g = p.findIndex((q) => q[0] >= 0); if (g > 0 && g < p.length - 1) p = p.slice(g);  // Andy 07:34 Dec 16: markers before the Groove never count
+function tempoNow() { if (typeof handOn === 'function' && handOn()) return Math.round(handBpm() * 100) / 100;  // By hand (hand.js): his markers' tempo, two decimals
+  let p = mapPts(); const g = p.findIndex((q) => q[0] >= 0); if (g > 0 && g < p.length - 1) p = p.slice(g);  // Andy 07:34 Dec 16: markers before the Groove never count
   return wpSongTempo(p); }  // Andy 05:56 Dec 18: a song that changes tempo reads its most-used tempo
 // The count runs straight on from Bar 1 (Restart removed Dec 17: warp + beat-snapped parts made it unneeded)
 function bpos(b) { const bl = barLen(); return ((b % bl) + bl) % bl; }
@@ -201,7 +203,7 @@ function buildTrack() {
     <span class="grp">
       ${i.key ? `<span style="position:relative;display:inline-flex"><button class="tb q ${keyAsk && !S.keyShut ? 'on' : ''}" id="keybtn" title="${kc ? 'Key used in names and tags. Click to see the key check and change it' : 'Key from Mixed In Key (no key check yet)'}" ${kc ? '' : 'disabled'}>${esc(i.key)}${mk.key_by_andy ? ' ✓' : ''}</button></span>` : ''}
       <span id="tempotxt" class="mut"></span>
-      <span class="seg"><button class="tb q" id="tfprev" title="Previous tempo + feel option" aria-label="Previous option">${ic('left', 12)}</button><button class="tb q" id="tfbtn" title="Tempo: click for other readings (a third, half, two thirds, double …). A new pick is tried on (grid redraws in a moment); Set keeps it, Revert goes back">–</button><button class="tb q" id="feelbox" title="Feel: Straight, Shuffle or Triplet, and Live tempo. A new pick is tried on; Set keeps it, Revert goes back">–</button><button class="tb q" id="tfnext" title="Next tempo + feel option" aria-label="Next option">${ic('right', 12)}</button><button class="tb q" id="tftap" title="Tap the beat (or T, 4+ taps): the closest tempo is tried on">Tap</button><button class="tb q ${S.warpOff ? '' : 'on'}" id="warpbtn" aria-pressed="${!S.warpOff}" title="Warp on: plays at one steady tempo, stretched between warp markers (like Live). Off: plays the song as it was recorded">Warp</button></span>
+      <span class="seg"><button class="tb q" id="tfprev" title="Previous tempo + feel option" aria-label="Previous option">${ic('left', 12)}</button><button class="tb q" id="tfbtn" title="Tempo: click for other readings (a third, half, two thirds, double …). A new pick is tried on (grid redraws in a moment); Set keeps it, Revert goes back">–</button><button class="tb q" id="feelbox" title="Feel: Straight, Shuffle or Triplet, and Live tempo. A new pick is tried on; Set keeps it, Revert goes back">–</button><button class="tb q" id="tfnext" title="Next tempo + feel option" aria-label="Next option">${ic('right', 12)}</button><button class="tb q" id="tftap" title="Tap the beat (or T, 4+ taps): the closest tempo is tried on">Tap</button><button class="tb q ${S.warpOff ? '' : 'on'}" id="warpbtn" aria-pressed="${!S.warpOff}" title="Warp on: plays at one steady tempo, stretched between warp markers (like Live). Off: plays the song as it was recorded">Warp</button><button class="tb q ${typeof handOn === 'function' && handOn() ? 'on' : ''}" id="handbtn" aria-pressed="${typeof handOn === 'function' && handOn()}" title="By hand: clears Scan's warp markers and leaves only Bar 1. Warp each beat in yourself (double-click a hit, drag it onto its beat); the tempo follows your markers. Click again to stop">By hand</button></span>
       <span class="sep"></span>
       <span id="spantxt" class="mut"></span>
     </span>
@@ -392,6 +394,7 @@ async function onSongbar(e) {
   if (b.id === 'feelbox') return tfMenuFeel(b);
   if (b.id === 'tfprev') return tfStep(-1);
   if (b.id === 'warpbtn') return toggleWarp();
+  if (b.id === 'handbtn') return handToggle();
   if (b.id === 'tfnext') return tfStep(1);
   if (b.id === 'tftap') return tfTap();
 }
@@ -827,7 +830,7 @@ function warpAtPlayhead(raw) {
 // own draft. His own markers stay; set songs are never touched. One undo step removes them all. Andy 21:18 Dec 20: they keep
 // coming after he warps by hand too (only in bars without a marker); they are sent as auto_mk so they never count as his.
 function autoMarkers() {
-  if (!S.warp || !S.info || !S.info.drift_markers || S.locked || S.version || (typeof isSet === 'function' && isSet())) return;
+  if (!S.warp || !S.info || !S.info.drift_markers || (typeof handOn === 'function' && handOn()) || S.locked || S.version || (typeof isSet === 'function' && isSet())) return;
   S.autoMk = S.autoMk || new Set(); if (S.autoMk.has(S.song)) return; S.autoMk.add(S.song);  // once per song per visit: undoing them keeps them away
   const add = S.info.drift_markers.filter((m) => !S.warp.some((w) => Math.abs(w[0] - m[0]) < 0.05)); if (!add.length) return;
   partUndo(); S.autoUndoAt = S.undo.length; S.warp = S.warp.concat(add.map((m) => [m[0], m[1]])).sort((a, c) => a[0] - c[0]); S.edit.markers = true; S.edit.auto_mk = add.map((m) => m[1]); draw(); updateHdr();  /* the app's own draft: no 'changes' count and no leave question until he moves something himself (Andy Dec 18) */
@@ -874,7 +877,7 @@ function pickedSpan() {
   return null; }
 function updateHdr() {
   const sb = $('#seltxt'); if (!sb) return;
-  const sel = S.sel.startsWith('w') && S.warp[+S.sel.slice(1)] ? (S.drag111 || S.warp[+S.sel.slice(1)][0] === 0 ? 'Bar 1' : 'Warp marker ' + fmtBeat(S.warp[+S.sel.slice(1)][0])) : '';  // a selected marker is already labelled on the waveform
+  const sel = S.sel.startsWith('w') && S.warp[+S.sel.slice(1)] ? (S.drag111 || S.warp[+S.sel.slice(1)][0] === 0 ? 'Bar 1' : 'Warp marker ' + fmtBeat(S.warp[+S.sel.slice(1)][0])) + (typeof handSegTxt === 'function' ? handSegTxt(+S.sel.slice(1)) : '') : '';  // a selected marker is already labelled on the waveform
   const has = S.selRange && S.sel === 'cursor';
   sb.textContent = has ? '' : sel;
   $('#tempotxt').textContent = wpBpmTxt(tempoNow()) + ' BPM' + (S.edit.half ? ' → ½ on save' : S.edit.half === false ? ' → ×1 on save' : '');
@@ -981,7 +984,7 @@ function introOff() { return false;  // Andy 07:36 Dec 16: the Intro no longer p
 async function introFix() { if (!introOff()) return; if (isLocked()) return toast(VER_MSG, 3000, VER_TIP);
   undoBegin(); S.edit.fit_intro = true; const ok = await saveSong(false, true); delete S.edit.fit_intro; undoEnd(); if (!ok) toast('The grid could not be fitted to your Intro.', 4000); }
 function draw() {
-  const cv = $('#cv'); if (!cv || !S.full) return; warpFollow(); if (typeof wpPrewarm === 'function' && !S.playing) wpPrewarm(); clampView(); renderPads(); renderBands(cv.clientWidth);  // first: a band that grows changes the canvas height
+  const cv = $('#cv'); if (!cv || !S.full) return; if (typeof handFix === 'function') handFix(); warpFollow(); if (typeof wpPrewarm === 'function' && !S.playing) wpPrewarm(); clampView(); renderPads(); renderBands(cv.clientWidth);  // first: a band that grows changes the canvas height
   barCounter();
   const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
   if (cv.width !== W * dpr || cv.height !== H * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
