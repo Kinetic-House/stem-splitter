@@ -124,6 +124,15 @@ def song_tempo(markers) -> float | None:
     return float(math.floor(t + 0.5)) or t
 
 
+def fill_quiet(main, extra, reach: float = 2.0, few: int = 3) -> list[float]:
+    """main's hits, plus extra's hits wherever main is quiet: fewer than `few` main hits within `reach` seconds either
+    side (a stray bleed hit in a drumless intro doesn't count as the drums playing). Sorted."""
+    import bisect
+    M = sorted(float(h) for h in main)
+    keep = [float(h) for h in extra if bisect.bisect_right(M, h + reach) - bisect.bisect_left(M, h - reach) < few]
+    return sorted(M + keep)
+
+
 # ---------- drift markers on open (Andy 18:27 Dec 18 "auto markers") ----------
 def drift_bars(markers, hits, tol: float = 0.03, bar: int = 4) -> list[list[float]]:
     """Where the drums drift off the warp grid (Brain Damage's last 12 bars ran 20-60 ms ahead with no marker), the

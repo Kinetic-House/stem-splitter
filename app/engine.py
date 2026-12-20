@@ -778,7 +778,7 @@ def tray_step(rel, step, val):
 
 
 # ---------- beats ----------
-def stem_hits(song: Path, tag: str = "drm"):
+def stem_hits(song: Path, tag: str = "drm", band=None):
     """Hit times (s) heard in one stem (spectral flux, so a hihat over a steady bed of hats still shows). Found once per
     stem file and saved in STATE/hits/ (rebuilt when the file changes); None when the song has no such stem."""
     f = stem_path(song, tag)
@@ -789,13 +789,14 @@ def stem_hits(song: Path, tag: str = "drm"):
     st = Path(f).stat()
     d = _hear()._dir().parent / "hits"
     d.mkdir(parents=True, exist_ok=True)
-    cf = d / (hashlib.sha1(f"{f}|{st.st_size}|{int(st.st_mtime)}|v1".encode()).hexdigest()[:20] + ".json")
+    key = f"{f}|{st.st_size}|{int(st.st_mtime)}|v1" + ("" if band is None else f"|band{tuple(band)}")
+    cf = d / (hashlib.sha1(key.encode()).hexdigest()[:20] + ".json")
     try:
         return json.loads(cf.read_text())
     except Exception:  # noqa: BLE001
         pass
     from drums import flux_hits
-    hits = flux_hits(f)
+    hits = flux_hits(f) if band is None else flux_hits(f, band=band)
     _write_bytes(cf, json.dumps(hits).encode())
     return hits
 
@@ -803,6 +804,23 @@ def stem_hits(song: Path, tag: str = "drm"):
 def drum_hits(song: Path):
     """The Drums stem's hits, for the warp strip's hit marks and snapping (Andy 17:23 Dec 18)."""
     return stem_hits(song, "drm")
+
+
+LOW_TONAL = (40, 300, 8)  # the low end of the Tonal stem: bass notes, the bottom of guitar and piano chords
+
+
+def warp_hits(song: Path, drums=None):
+    """The hits the drift markers follow (Andy's warp rule, Dec 18: markers from the Drums or the low end of the Tonal
+    stem). Andy 20:50 Dec 20 (Behind Blue Eyes): "there is no drums for the first 73 bars but it is a musical intro that
+    i want auto warp to work on". Drum hits where the drums play; where they don't, the low Tonal stem's hits."""
+    import warpmap as WM
+    dh = drum_hits(song) if drums is None else drums
+    try:
+        th = stem_hits(song, "ton", band=LOW_TONAL)
+    except Exception as e:  # noqa: BLE001
+        _log(f"{song.name}: low Tonal hits skipped ({e})")
+        th = None
+    return WM.fill_quiet(dh or [], th or [])
 
 
 def beats_for(song: Path):
@@ -1751,10 +1769,11 @@ def song_info(rel: str, compute_beats: bool = True):
                 dh = drum_hits(song)
                 if dh:
                     out["drum_hits"] = dh
-                    if full and len(full.get("markers") or []) >= 2:  # where the drums drift off the grid (warpmap.drift_bars)
-                        import warpmap as WM
-                        tol = float(settings(song.parent).get("driftMs", DEFAULT_SETTINGS["driftMs"])) / 1000
-                        out["drift_markers"] = WM.drift_bars(full["markers"], dh, tol, bar_len(song))
+                wh = warp_hits(song, dh)  # drums, and the low Tonal stem where no drums play (Andy 20:50 Dec 20)
+                if wh and full and len(full.get("markers") or []) >= 2:  # where the music drifts off the grid (warpmap.drift_bars)
+                    import warpmap as WM
+                    tol = float(settings(song.parent).get("driftMs", DEFAULT_SETTINGS["driftMs"])) / 1000
+                    out["drift_markers"] = WM.drift_bars(full["markers"], wh, tol, bar_len(song))
             except Exception as e:  # noqa: BLE001
                 out["drum_hits_error"] = f"{type(e).__name__}: {e}"
             if full is None or "markers" not in (full or {}):

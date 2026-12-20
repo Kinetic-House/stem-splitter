@@ -515,7 +515,11 @@ A **Warp** toggle sits after Tap in the song strip's tempo group (same `.tb.q` c
 ## 31. A new 1 always redraws the grid (Andy's card, Dec 20 2026, thread "Find what in the app could be unified")
 - Dropping the ruler's 1, picking guess A/B, taking a Check guess and ⌘⇧←/→ all redraw the grid from the new 1
   (`bar1Regrid()` in edit.js; his hand warp markers stay as hints). Same in Check and outside it.
-- Only ⌥ moves the 1 alone: ⌥-drag (also no snap) and ⌥←/→ (10 ms nudge). Shift-drag still slides the audio.
+- ⌥-drag the 1 (and Shift-drag, as in Live) slides the waveform under it: the 1 keeps beat 0, no regrid (Andy 20:56
+  Dec 20: "dropping the 1 anywhere regrid but option drag moves the waveform underneath it"). ⌥ pressed during a plain
+  drag only turns snapping off; the drop still regrids. ⌥←/→ still nudges only the 1 by 10 ms.
+- Auto warp markers follow the Drums stem, and the low end (40-300 Hz) of the Tonal stem wherever the drums are quiet
+  (Behind Blue Eyes: 73 bars of intro with no drums). `warp_hits()` in engine.py.
 - Right-click the 1 keeps "Regrid from this 1" and "Regrid and drop my markers".
 
 ## 32. One Undo list (Andy's card, 17:22 UTC Dec 20)

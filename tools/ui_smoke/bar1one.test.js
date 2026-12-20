@@ -1,6 +1,6 @@
 // One rule for a new 1 (Andy's card 17:01 Dec 20, thread "Find what in the app could be unified"): dropping the 1, a
-// guess A/B, a Check guess or ⌘⇧←/→ ALWAYS redraws the grid from it (save sends rebuild); ⌥-drag and ⌥←/→ move only
-// the 1.  Usage: node tools/ui_smoke/bar1one.test.js http://localhost:8771/
+// guess A/B, a Check guess or ⌘⇧←/→ ALWAYS redraws the grid from it (save sends rebuild). Andy 20:56 Dec 20: ⌥-drag
+// slides the waveform under the 1 (its beat stays 0, no regrid); ⌥←/→ still nudges only the 1.  Usage: node tools/ui_smoke/bar1one.test.js http://localhost:8771/
 const { chromium } = require('playwright');
 const URL = process.argv[2] || 'http://localhost:8771/';
 (async () => { const b = await chromium.launch(), p = await (await b.newContext({ viewport: { width: +(process.env.VW || 1440), height: +(process.env.VH || 780) } })).newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
@@ -15,8 +15,10 @@ const URL = process.argv[2] || 'http://localhost:8771/';
   ok('B0 the song has a ruler 1 to drag', !!(await p.$('#ruler .bar1')));
   await fresh(); await drag(90, false);
   const s1 = await got(); ok('B1 dropping the 1 (not in Check) redraws the grid from it', s1.some((e) => e.rebuild === true && e.drop != null), s1);
-  await fresh(); await drag(-40, true);
-  const s2 = await got(); ok('B2 ⌥-drag moves only the 1 (no full redraw)', s2.some((e) => e.drop != null) && s2.every((e) => !e.rebuild), s2);
+  await fresh(); const w0 = await p.evaluate(() => S.warp.map((m) => m.slice())); await drag(-40, true);
+  const s2 = await got(), w1 = await p.evaluate(() => S.warp.map((m) => m.slice()));
+  const k0 = w0.findIndex((m) => m[0] === 0), k1 = w1.findIndex((m) => m[0] === 0);
+  ok('B2 ⌥-drag slides the waveform under the 1 (its beat stays 0, no redraw)', s2.every((e) => !e.rebuild) && k0 >= 0 && k1 === k0 && Math.abs(w1[k1][1] - w0[k0][1]) > 0.005 && w1.length === w0.length, { s2, b: w0[k0], a: w1[k1] });
   await fresh(); await p.evaluate(() => { S.sel = 'drop'; }); await p.evaluate(() => lineUpOne(1, false)); await p.waitForTimeout(900);  // ⌘⇧→ in Check
   const s3 = await got(); ok('B3 ⌘⇧→ (moving Bar 1 a beat) redraws the grid from the new 1', s3.some((e) => e.rebuild === true), s3);
   ok('B4 no page errors', errs.length === 0, errs);
