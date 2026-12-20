@@ -1260,3 +1260,11 @@ body.shell #footbar #rpstrip[hidden]{display:none}
 #rescanask .rs-all{display:flex;gap:var(--sp-2);align-items:center;margin:var(--sp-2) 0;color:var(--grey-300);cursor:pointer}
 #rescanask .rs-keep{margin-bottom:12px;color:var(--text-quiet);font-size:12px;line-height:1.5}
 #rescanask .la-card:disabled{opacity:.5;cursor:default;filter:none}
+/* One way Scan learns (Andy's card 16:46 Dec 20, DESIGN.md §30): a lesson line with Undo, and the shared dark ask box */
+.tlesson{display:flex;gap:var(--sp-2);align-items:baseline;margin:-2px var(--sp-3) 6px 0;color:var(--grey-300);font-size:var(--fs-body);line-height:1.45}
+.tlesson>span{flex:1;min-width:0}
+.tundo{flex:none;height:auto;padding:0;border:0;background:none;color:var(--grey-200);font-size:var(--fs-body);text-decoration:underline;cursor:pointer}
+.tundo:hover{color:var(--grey-0)}
+#askbox{display:none;position:fixed;inset:0;background:rgba(0,0,0,.78);align-items:center;justify-content:center;z-index:var(--z-pop)}
+#askbox .ab-box{max-width:460px}
+#askbox .ab-sub{margin:-4px 0 12px;color:var(--grey-300);line-height:1.5}

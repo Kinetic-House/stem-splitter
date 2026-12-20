@@ -78,7 +78,7 @@ function testsHtml() {
   const name = !run ? '' : S.tRenaming === run.id ? `<input class="tren" data-tren="${run.id}" value="${esc(run.name)}" maxlength="60" aria-label="Test name" spellcheck="false">`
     : `<button class="tname" data-tmenu aria-haspopup="menu" title="Your tests: switch, rename or make the next one">${esc(run.name)}${ic('down', 10)}</button>${sub ? ' · ' : ''}`;
   return `<div class="rpbody tnew"><div class="tlab" style="margin-top:0">Check</div><div class="tbig"><b>${wait ? '…' : total}</b><span class="of">${total === 1 ? 'song' : 'songs'} to check</span></div><div class="tsub">${name}${sub}</div>${bar}${checkBtnHtml(total)}
-    <div class="tlab tlabrow"><span>Scan right so far</span>${teachLinkHtml()}</div>${rows}</div>`;
+    <div class="tlab tlabrow"><span>Scan right so far</span>${teachLinkHtml()}</div>${lastLessonHtml()}${rows}</div>`;
 }
 // the newest test made before this one that scored step k (runs come newest first)
 function testPrev(run, k) { const R = (S.tests && S.tests.runs) || [], i = run ? R.findIndex((r) => r.id === run.id) : -1; if (i < 0) return null;
@@ -124,11 +124,35 @@ const STEP_INFO = {
       ['Find fills', 'A fill is where the drums get busier for a bar or two before a part. How much busier, and how short or long, is learned.', 1]] }
 };
 
+// Andy's card 16:46 Dec 20 (thread "Find what in the app could be unified"): Teach Scan is the one way Scan learns. The
+// last lesson shows under it (what it learned, what it changed, Undo); each bar's page lists every lesson for that step,
+// each with Undo. Undo = the lesson's numbers go back and the songs it moved go back (unless he changed them since).
+const VERDICT = { helping: ['Helps', 'var(--done)'], neutral: ['Kept old', 'var(--grey-400)'], worse: ['Making it worse', 'var(--bad-hi)'] };
+const LESSON_WHAT = { one: 'Bar 1', next: 'parts', fills: 'fills' };
+function lessonWhen(at) { const d = (at || '').slice(0, 10), t = (at || '').slice(11, 16); if (!d) return '';
+  const now = new Date(), day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  return d === day ? `today ${t}` : `${new Date(d + 'T12:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} ${t}`; }
+function lessonMoved(ls) { const n = {}; for (const c of ls.changes || []) n[c.marker] = (n[c.marker] || 0) + 1;
+  return Object.entries(n).map(([k, v]) => `moved ${LESSON_WHAT[k] || k} on ${plN(v, 'song')}`).join(', '); }
+const lessonUndoable = (ls) => !!ls.applied && !ls.undone && (ls.changed > 0 || (ls.use || []).length > 0);
+const lessonUndoBtn = (ls) => (lessonUndoable(ls) ? `<button class="tundo" data-lnundo="${ls.id}" title="Scan goes back to its old numbers, and the songs this lesson moved go back (unless you changed them since)">Undo</button>` : '');
+function lastLessonHtml() { const L = S.tuning && S.tuning.learner, ls = L && (L.lessons || [])[0]; if (!ls || !ls.applied || (L.run || {}).running) return '';
+  const kept = (ls.results || []).filter((r) => (ls.use || []).includes(r.id)).map((r) => r.label), moved = lessonMoved(ls);
+  const what = ls.undone ? 'undone' : kept.length ? `better at ${kept.join(', ')}${moved ? `; ${moved}` : '; no songs changed'}` : 'nothing better found, nothing changed';
+  return `<div class="tlesson"><span>Learned ${lessonWhen(ls.at)}: ${esc(what)}</span>${lessonUndoBtn(ls)}</div>`; }
 function stepLearned(info) { const L = S.tuning && S.tuning.learner; if (!L) return '<div class="trsub">Loading…</div>';
-  const res = [], seen = new Set(); for (const ls of L.lessons || []) for (const r of ls.results || []) if (info.marks.includes(r.marker) && !seen.has(r.id)) { seen.add(r.id); res.push([ls, r]); }
+  const res = []; for (const ls of L.lessons || []) for (const r of ls.results || []) if (info.marks.includes(r.marker)) res.push([ls, r]);
   if (!res.length) return `<div class="trsub">Nothing learned for ${info.name} yet. Scan uses its starting numbers.</div>`;
-  return res.slice(0, 4).map(([ls, r]) => { const v = VERDICT[r.verdict] || VERDICT.neutral;
-    return `<div class="trsub"><b style="color:${v[1]}">${v[0]}</b> · ${esc(r.label)}${r.said ? ': ' + esc(r.said) : ''} <span class="mut">${esc((ls.at || '').slice(5, 10))}${ls.undone ? ' · undone' : ''}</span></div>`; }).join(''); }
+  const shown = new Set();
+  return res.slice(0, 6).map(([ls, r]) => { const v = VERDICT[r.verdict] || VERDICT.neutral, moved = (ls.changes || []).filter((c) => info.marks.includes(c.marker)).length;
+    const btn = shown.has(ls.id) ? '' : (shown.add(ls.id), lessonUndoBtn(ls));
+    return `<div class="tlesson"><span><b style="color:${v[1]}">${v[0]}</b> · ${esc(r.label)}${r.said ? ': ' + esc(r.said) : ''}${moved && r.verdict === 'helping' ? `. Moved ${info.name} on ${plN(moved, 'song')}` : ''} <span class="mut">${esc(lessonWhen(ls.at))}${ls.undone ? ' · undone' : ''}</span></span>${btn}</div>`; }).join(''); }
+async function lessonUndo(id) { const L = S.tuning && S.tuning.learner, ls = L && (L.lessons || []).find((x) => String(x.id) === String(id)); if (!ls) return;
+  const n = ls.changed || 0;
+  if (!(await askBox(`Undo what Scan learned ${esc(lessonWhen(ls.at))}?`, 'Undo the lesson', 'Enter', `Scan goes back to its old numbers.${n ? ` The ${plN(n, 'song')} it moved go back too, unless you changed them since.` : ''}`))) return;
+  try { const r = await api('/api/learner/undo', { id: ls.id }); status(`Lesson undone${r.back ? `: ${plN(r.back, 'song')} put back` : ''}${r.left ? `, ${r.left} left as you changed ${r.left === 1 ? 'it' : 'them'}` : ''}`, 5000); }
+  catch (x) { return status(x.message, 5000); }
+  await loadTuning(); shellRender(true); if (typeof listChanged === 'function') listChanged(); }
 function stepHtml(k, run) {
   const info = STEP_INFO[k]; if (!S.tuning && typeof loadTuning === 'function' && !S.teachLoad) { S.teachLoad = 1; loadTuning().then(() => { shellRender(true); }); }
   const v = (run && run.score[k]) || [0, 0], p = testPct(v), c = pctCls(p);
@@ -152,6 +176,7 @@ document.addEventListener('keydown', (e) => { const i = e.target.closest && e.ta
   if (e.key === 'Enter') { e.preventDefault(); testRenameSave(i); } else if (e.key === 'Escape') { e.preventDefault(); S.tRenaming = null; i.blur(); shellRender(true); } }, true);
 document.addEventListener('focusout', (e) => { const i = e.target.closest && e.target.closest('.tren'); if (i && S.tRenaming === +i.dataset.tren) testRenameSave(i); });
 document.addEventListener('click', async (e) => {
+  const un = e.target.closest('[data-lnundo]'); if (un) return lessonUndo(un.dataset.lnundo);
   if (e.target.closest('[data-teach]')) { try { const x = await api('/api/learner/start', {}); status(x.started ? 'Scan is learning from your checked songs…' : `Not started: ${x.why}`, 5000); } catch (y) { status(y.message, 4000); } setTimeout(() => loadTuning().then(() => { procRender(true); shellRender(true); }), 1200); return; }
   const st = e.target.closest('[data-step]'); if (st) { S.stepOpen = st.dataset.step || null; shellRender(true); if (typeof rpFit === 'function') rpFit(); return; }
   const tm = e.target.closest('[data-tmenu]'); if (tm) { e.stopPropagation(); const r = tm.getBoundingClientRect(); return testsMenu({ clientX: r.left, clientY: r.bottom + 2 }); } });

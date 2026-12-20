@@ -568,7 +568,7 @@ function tuneRowsHtml(mks) { const T = S.tuning; if (!T || !T.rows) return ''; l
 function tuningHtml() {
   const T = S.tuning; if (!T) { loadTuning(); return '<div class="trsub">Loading…</div>'; } if (T.error) return `<div class="trsub">Couldn't load the scores: ${esc(T.error)}</div>`;
   const bar = (r, o) => `<span class="tubar" title="${r} right of the last ${o} answers"><i style="width:${o ? Math.round(100 * r / o) : 0}%;background:${o >= T.last && r >= T.need ? '#e0e0e0' : o >= T.last ? '#ffa529' : '#8fb4d8'}"></i></span>`;
-  let h = learnerHtml(T.learner) + boardHtml(T.board) + `<div class="trsub" style="margin-bottom:6px">How often Scan was right on your last ${T.last} songs of each kind. At ${T.need} of ${T.last} it goes Quiet (spot checks only).</div>`;
+  let h = boardHtml(T.board) + `<div class="trsub" style="margin-bottom:6px">How often Scan was right on your last ${T.last} songs of each kind. At ${T.need} of ${T.last} it goes Quiet (spot checks only).</div>`;
   h += tuneRowsHtml(TUNE_ROWS.map((t) => t[0]));
   h += `<div class="trsub" style="margin-top:8px">Tempo/feel, loops and key have no score yet; they ask when unsure.</div>`;
   return h;
@@ -576,35 +576,6 @@ function tuningHtml() {
 // ADR 0089 (Andy 2026-12-14 08:40-09:07): one learner. Every 5 confirmed songs it tries what it can learn and checks
 // each change on the scoreboard: Helping goes in by itself (unconfirmed songs redone, tagged relearned), Neutral and
 // Making it worse are only shown. Each lesson lists the songs it changed and can be undone.
-const VERDICT = { helping: ['Helping', '#9fd49f'], neutral: ['Neutral', '#b0b0b0'], worse: ['Making it worse', '#ff8a7a'] };
-function learnerHtml(L) {
-  if (!L) return '';
-  const run = L.run || {};
-  if (run.running && !S.learnPoll) S.learnPoll = setTimeout(() => { S.learnPoll = null; loadTuning(); }, 5000);
-  let h = `<div class="trhead" style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><b>Learning</b><span class="trsub">${run.running ? esc(run.step || 'Learning…') : `${Math.min(L.due, L.every)} of ${L.every} set songs until Scan learns again`}</span>` + '</div>';  // no Learn now (Andy 03:01 Dec 18): Scan learns by itself every few set songs
-  if (run.error) h += `<div class="trsub" style="color:#ff8a7a">Last learning stopped: ${esc(run.error)}</div>`;
-  if (!(L.lessons || []).length) h += `<div class="trsub" style="margin-bottom:6px">Scan hasn't learned yet. It learns after ${L.every} more songs are set.</div>`;
-  for (const ls of (L.lessons || []).slice(0, 5)) {
-    const open = (S.lessonOpen || {})[ls.id];
-    h += `<div class="turow" data-lnid="${ls.id}"><span class="tuarr">${ls.changed ? ic(open ? 'down' : 'right', 12) : ''}</span><span class="tulab">Learned #${ls.id} <span class="mut">${esc((ls.at || '').slice(5, 16))}</span></span>`
-      + `<span class="trsub" style="margin-left:auto">${ls.undone ? 'undone' : ls.changed ? `Changed ${ls.changed} song${ls.changed === 1 ? '' : 's'}` : ls.applied ? 'no songs changed' : ''}</span></div>`;
-    if (!(ls.results || []).length) h += `<div class="trsub" style="margin:-4px 0 4px 18px">Nothing new to try from your answers.</div>`;
-    for (const r of ls.results || []) { const v = VERDICT[r.verdict] || VERDICT.neutral;
-      h += `<div class="trsub" style="margin:-2px 0 2px 18px"><b style="color:${v[1]}">${v[0]}</b> · ${esc(r.label)}: ${esc(r.said || '')}${r.note ? ` (${esc(r.note)})` : ''}</div>`; }
-    if (open) h += `<div class="tukind">${ls.changed && !ls.undone ? `<div class="tukb"><button class="tb" data-lnundo="${ls.id}" title="Puts back the old numbers and the songs it changed (unless you've edited them since)">Undo what Scan learned</button></div>` : ''}`
-      + (ls.changes || []).map((c) => `<div class="bdsong" data-bdrel="${esc(c.rel)}" style="cursor:pointer;padding:1px 0">${esc(c.name)} <span class="mut">${esc({ one: 'Bar 1', next: 'Next part', loops: 'Loops', fills: 'Fills' }[c.marker] || c.marker)}</span></div>`).join('') + '</div>';
-  }
-  return h + '<div style="height:10px"></div>';
-}
-async function learnerClick(e) {
-  if (e.target.closest('#lnnow')) { try { const x = await api('/api/learner/start', {}); status(x.started ? 'Scan is learning…' : `Not started: ${x.why}`, 5000); } catch (y) { status(y.message); } setTimeout(loadTuning, 1500); return true; }
-  const u = e.target.closest('[data-lnundo]'); if (u) { if (!confirm('Undo what Scan learned here? Its numbers and the songs it changed go back (unless you\'ve edited them since).')) return true;
-    try { const x = await api('/api/learner/undo', { id: +u.dataset.lnundo }); status(`Put back ${x.back} song${x.back === 1 ? '' : 's'}${x.left ? ` · ${x.left} kept as you made them` : ''}`, 6000); refreshTray(); } catch (y) { status(y.message); } loadTuning(); return true; }
-  const r = e.target.closest('[data-lnid]'); if (r) { S.lessonOpen = Object.assign({}, S.lessonOpen, { [r.dataset.lnid]: !(S.lessonOpen || {})[r.dataset.lnid] }); S.learnKey = null; learnTray(); return true; }
-  return false;
-}
-// ADR 0087 (Andy 2026-12-14 05:37): the scoreboard, every marker the app places scored on ALL his answers (same beat;
-// within a bar as a second number). Check now re-scores in the background; a marker's wrong songs open on click.
 const BOARD_ORDER = ['one', 'next', 'intro', 'tempo', 'parts', 'fills'];  // no Pickup / loop1-loop2 rows (Andy 2026-12-15)
 function boardHtml(B) {
   if (!B) return '';
@@ -631,7 +602,6 @@ async function boardClick(e) {
   return false;
 }
 async function tuneClick(e) {
-  if (await learnerClick(e)) return;
   if (await boardClick(e)) return;
   const r = e.target.closest('.turow'); if (r) { S.tuneOpen = Object.assign({}, S.tuneOpen, { [r.dataset.tmk]: !(S.tuneOpen || {})[r.dataset.tmk] }); S.learnKey = null; return learnTray(); }
   const a = e.target.closest('[data-tuask]'); if (a) { const [o, f, mk] = a.dataset.tuask.split('|');

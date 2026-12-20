@@ -319,4 +319,13 @@ const S = {
   song: null, info: null, audio: {}, view: 'Layers', p0: 0, span: 30, sel: 'drop', playing: false,
   edit: {}, warp: null, dirty: false,
 };
-
+// The app's dark question box (Dec 20, thread "Find what in the app could be unified"): one question, an orange card
+// (Enter) and Cancel (Esc). It owns the keyboard while open (hooks.js [data-keys]). Resolves true for the orange card.
+function askBox(q, yes, yesSub, sub) { return new Promise((done) => {
+  const old = $('#askbox'); if (old) old.remove();
+  const el = document.createElement('div'); el.id = 'askbox'; el.className = 'waveask'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', q.replace(/<[^>]+>/g, ''));
+  el.innerHTML = `<div class="la-box ab-box"><div class="la-q">${q}</div>${sub ? `<div class="ab-sub">${sub}</div>` : ''}<div class="la-b"><button class="la-card pri" id="ab-yes"><b>${yes}</b><span>${yesSub || 'Enter'}</span></button><button class="la-card" id="ab-no"><b>Cancel</b><span>Esc</span></button></div></div>`;
+  const end = (v) => { el.remove(); done(v); };
+  el.onclick = (e) => { const b = e.target.closest('button'); if (b) end(b.id === 'ab-yes'); else if (e.target === el) end(false); };
+  el.dataset.keys = ''; el._keys = (e) => { if (e.key === 'Escape') { e.preventDefault(); end(false); } else if (e.key === 'Enter' && !e.repeat) { e.preventDefault(); end(e.target.id !== 'ab-no'); } };
+  document.body.appendChild(el); el.style.display = 'flex'; el.querySelector('#ab-yes').focus(); }); }

@@ -61,7 +61,6 @@ async function procClick(e) {
   if (e.target.closest('#traycol')) return;      // so does the docked pop-out
   const ps = e.target.closest('[data-psure]'); if (ps) { const i = ps.dataset.psure; S.psOpen = Object.assign({}, S.psOpen, { [i]: !(S.psOpen || {})[i] }); if (typeof trainPanel === 'function') trainPanel(); return procRender(true); }
   if (e.target.closest('.tuning')) { await tuneClick(e); if (typeof trainPanel === 'function') trainPanel(); return procRender(true); }
-  if (e.target.closest('#lnnow')) { await learnerClick(e); return procRender(true); }
   const xa = e.target.closest('[data-xall]'); if (xa) { S.batchAll = xa.dataset.xall === '1'; localStorage.setItem('stemapp.batchAll', S.batchAll ? '1' : '0'); procRender(true); return shellRender(true); }
   const xs = e.target.closest('[data-xp][data-v]'); if (xs) return xpSet(xs.dataset.xp, xs.dataset.v);
   if (e.target.closest('#xpexport')) return xpExport();
