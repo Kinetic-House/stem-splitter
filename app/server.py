@@ -317,7 +317,7 @@ class H(BaseHTTPRequestHandler):
                     self._json({"error": str(e)}, 400)
             elif u.path == "/api/tests/next":  # the Tests tab: make the next test run
                 import testruns
-                self._json(testruns.next_run(int(body.get("n") or testruns.RUN_SIZE)))
+                self._json(testruns.next_run(int(body.get("n") or testruns.RUN_SIZE), body.get("name"), body.get("for"), bool(body.get("scan"))))
             elif u.path.startswith("/api/train/"):  # the 4-step training
                 import train
                 act = u.path.rsplit("/", 1)[1]
