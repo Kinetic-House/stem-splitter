@@ -47,6 +47,17 @@ def song_data(rel: str) -> dict | None:
             "vocal": None if v is None else float(v)}
 
 
+def _bar_off(x: dict, t: float, truth: float) -> float:
+    """How far the groove finder's 1 is from a bar line of his grid (seconds). Bar 1 is the first bar line where the
+    Drums or Tonal play (engine.music_bar1 counts back whole bars from the groove), so a groove found a whole number
+    of bars after his Bar 1 lands Bar 1 right: only the bar line matters, not which bar (Andy Dec 19)."""
+    e = float(t - truth)
+    bar = float(np.median(np.diff(x["b"]))) * int(x.get("n", 4) or 4)
+    if bar > 0 and t >= truth - _tol(x["b"]):
+        e -= round(e / bar) * bar
+    return e
+
+
 def decide(x: dict, g: dict) -> float:
     """The Drop this tuning would place: groove finder with numbers g, then the three-way vote."""
     k = E._groove_drop(x["b"], x["d"], x["L"], None, g=g, n=x.get("n", 4))
@@ -61,7 +72,7 @@ def score(data: list, ans: dict, g: dict) -> tuple:
     for x in data:
         truth = ans[x["rel"]]["drop"]
         t = decide(x, g)
-        e = float(t - truth)
+        e = _bar_off(x, t, truth)
         ok = abs(e) <= _tol(x["b"])
         right += ok
         err += min(abs(e), 8.0)
@@ -157,6 +168,12 @@ def redecide(rel: str) -> bool:
     m = E.mark_of(s)
     if m.get("confirmed") or m.get("locked") or not s.is_file():
         return False
+    try:  # Andy Dec 19: a song whose Beats or Bar 1 he checked or fixed keeps them, set or not
+        import train
+        if train.checked_steps().get(rel, set()) & {0, 7}:
+            return False
+    except Exception:  # noqa: BLE001
+        pass
     x = song_data(rel)
     if not x:
         return False
@@ -165,6 +182,10 @@ def redecide(rel: str) -> bool:
     if g:
         t = decide(x, g)
     b, d = x["b"], x["d"]
+    try:  # Bar 1 = the first bar line where the Drums or Tonal play, as a scan places it (engine.place_one)
+        t = float(E.music_bar1(s, b, t, downs=d))
+    except Exception:  # noqa: BLE001
+        pass
     old = m.get("drop")
     k = E._groove_drop(b, d, x["L"], None, g=g, n=x.get("n", 4))
     E.DROP_SEEN[str(s)] = {"groove": None if k is None else float(b[k]), "density": x["density"], "vocal": x["vocal"]}

@@ -135,7 +135,7 @@ function shellHint(h) { let el = $('#rlhint'); const ww = $('#wavewrap');
 // the Checking button's place. Without the steps list (no panel room) they fall back to floating over the waveform.
 function hintPlace(el) { const s = S.tab === 'learn' && $('#rptop .scsong'), ww = $('#wavewrap');
   if (s) { const cur = s.querySelector('.scrow.cur'); el.classList.add('inpanel');
-    if (cur) { if (el.previousElementSibling !== cur) cur.after(el); } else if (el.parentElement !== s || el.nextElementSibling) s.append(el); return; }
+    if (cur) { if (el.previousElementSibling !== cur) { cur.after(el); requestAnimationFrame(() => el.scrollIntoView({ block: 'nearest' })); } } else if (el.parentElement !== s || el.nextElementSibling) s.append(el); return; }
   el.classList.remove('inpanel'); if (ww && el.parentElement !== ww) ww.append(el); }
 function batchPlace(el) { const t = $('#rptop .tcheck'), ww = $('#wavewrap');
   if (t) { t.style.display = 'none'; el.classList.add('inpanel'); if (el.previousElementSibling !== t) t.after(el); requestAnimationFrame(() => el.scrollIntoView({ block: 'nearest' })); return; }
@@ -507,6 +507,7 @@ function songScoreHtml() { const rel = S.song; if (!rel) return '<div class="scs
   const nm = songTitle(rel.split('/').pop()).replace(/\s*\((ful|drm|ton|vox)\)$/, '').replace(/ - /, ' – ');  // same name as the song bar (UI audit Dec 17)
   let h = `<div class="scsong"><div class="schd">This song</div><div class="scname" title="${esc(rel)}">${esc(nm)}</div>`;
   if (!r) return h + '<div class="trsub">Loading…</div></div>';
+  if (typeof tWarpOnly === 'function' && tWarpOnly() && typeof RL !== 'undefined' && RL.rel === rel) return h + warpRowsHtml(rel) + '</div>';
   const order = typeof TORDER !== 'undefined' ? TORDER : [0, 7, 2, 1, 4, 5];
   // Andy 01:59 Dec 18: one plain line per step, the same words as the song's Results view ("3 of 10 right"); the
   // one-box-per-marker detail lives only in Results (results.js)
@@ -515,6 +516,15 @@ function songScoreHtml() { const rel = S.song; if (!rel) return '<div class="scs
     const sum = st.none ? '<span class="td">no stem</span>' : ok + fx ? `<span class="${fx ? 'fx' : 'ok'}">${ok} of ${ok + fx} right</span>` : st.done ? '<span class="ok">done</span>' : `<span class="td">${cur ? 'now' : 'to check'}</span>`;
     h += `<div class="scrow ${cls}"><span class="scn">${n + 1}</span><span class="scl">${esc(st.name === 'Start' ? 'Bar 1' : st.name)}</span><span class="scv">${sum}</span></div>`; });
   return h + '</div>'; }
+
+// Andy's card 23:43 Dec 19: a Beats + Bar 1 check is three questions, one row each, in the order he works: the tempo,
+// Bar 1, then whether the grid Bar 1 rebuilt is still on the beat at the end of the song.
+const WARP_ROWS = [['count', 0, 'Tempo'], ['one', 7, 'Bar 1'], ['end', 7, 'Still on the beat at the end']];
+function warpRowsHtml(rel) { const r = typeof trec === 'function' ? trec(rel) : { done: [] }, q = typeof rlQ === 'function' ? rlQ() : null;
+  const at = q ? WARP_ROWS.findIndex(([k]) => k === q.k) : -1, si = S.tstep || 0;
+  const pos = at >= 0 ? at : r.done[7] ? 3 : si === 7 ? 1 : 0;
+  return WARP_ROWS.map(([k, st, l], n) => { const done = n < pos || (st === 0 && r.done[0] && si === 7) || r.done[7], cur = !done && n === pos;
+    return `<div class="scrow ${done ? 'ok' : cur ? 'cur' : ''}"><span class="scn">${n + 1}</span><span class="scl">${l}</span><span class="scv">${done ? '<span class="ok">done</span>' : `<span class="td">${cur ? 'now' : 'to check'}</span>`}</span></div>`; }).join(''); }
 
 // Andy 23:30 Dec 17: the panel header's gear became ⋯, one menu holding the watched-folder settings and Preferences
 // (it replaces the set-folder icon that sat next to it on Home, and Preferences > Folders' "Watched folders start").

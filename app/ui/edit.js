@@ -192,11 +192,15 @@ function timeNow() { const mk = (S.info && S.info.mark) || {}, x = trayOf(S.song
 async function timePick(t) { if (!S.info) return; try { const r = await api('/api/song/time', { rel: S.song, time: t }); S.info.mark = { ...(S.info.mark || {}), time: t };
   toast(`Time: ${r.time}`, 2200, "A tag for Live's browser. The grid stays 4/4."); updateHdr(); } catch (y) { toast(y.message); } }
 let tfTaps = [];
-function tfTap() { if (!S.info) return; const t = performance.now(); if (tfTaps.length && t - tfTaps[tfTaps.length - 1] > 2000) tfTaps = []; tfTaps = tfTaps.slice(-8).concat([t]);  /* a 2 s gap starts over, so slow half-time taps count */ if (tfTaps.length < 4) return toast(`Tap ${tfTaps.length}…`, 800);
+// Andy's card 23:47 Dec 19: tapping turns Warp off by itself (he hears the song as recorded while he taps); Set to N,
+// Keep, a match, or Next on the tempo question turns it back on.
+function tapWarpOff() { if (!S.warpOff && typeof toggleWarp === 'function') { toggleWarp(); S.tapWarp = true; } }
+function tapWarpBack() { if (S.tapWarp && S.warpOff && typeof toggleWarp === 'function') toggleWarp(); S.tapWarp = false; }
+function tfTap() { if (!S.info) return; tapWarpOff(); const t = performance.now(); if (tfTaps.length && t - tfTaps[tfTaps.length - 1] > 2000) tfTaps = []; tfTaps = tfTaps.slice(-8).concat([t]);  /* a 2 s gap starts over, so slow half-time taps count */ if (tfTaps.length < 4) return toast(`Tap ${tfTaps.length}…`, 800);
   const bpm = 60000 / ((tfTaps[tfTaps.length - 1] - tfTaps[0]) / (tfTaps.length - 1)), shown = tfBpm(tfCur()), want = Math.round(bpm);
   // Andy 21:07 Dec 19: Tap tells him what he tapped and asks, in a pop-up under Tap, whether to set the song to that tempo.
   // (Before: it snapped to the nearest of half / as is / double, so 65 on a 97.5 song said "closest is 98".)
-  if (Math.abs(Math.log(bpm / shown)) <= Math.log(1.03)) { tapPopClose(); return toast(`Tapped ${want} BPM: matches ${wpBpmTxt(shown)}`, 2500); }
+  if (Math.abs(Math.log(bpm / shown)) <= Math.log(1.03)) { tapPopClose(); tapWarpBack(); return toast(`Tapped ${want} BPM: matches ${wpBpmTxt(shown)}`, 2500); }
   tapPop(want, shown); }
 function tapPopClose() { const m = $('#tappop'); if (m) m.remove(); }
 function tapPop(want, shown) { let m = $('#tappop'), tr = $('#track'); if (!tr) return;
@@ -204,7 +208,7 @@ function tapPop(want, shown) { let m = $('#tappop'), tr = $('#track'); if (!tr) 
   m.dataset.bpm = want;  // Andy 21:16 Dec 19: on the black overlay over the waveform, like "You moved things"
   m.innerHTML = `<div class="la-box"><div class="la-q">You tapped <b>${want} BPM</b></div><div class="la-b"><button class="la-card pri" data-tp="yes"><b>Set to ${want}</b><span>Redraws the grid at ${want}. Enter</span></button><button class="la-card" data-tp="no"><b>Keep ${wpBpmTxt(shown)}</b><span>Nothing changes. Esc</span></button></div><div class="mut la-hint">Keep tapping to change it. Set saves the new tempo.</div></div>`;
   m.onclick = (e) => { const b = e.target.closest('[data-tp]'); if (b) tapPopAnswer(b.dataset.tp === 'yes'); else if (!e.target.closest('.la-box')) tapPopAnswer(false); }; }
-function tapPopAnswer(yes) { const m = $('#tappop'); if (!m) return; const want = +m.dataset.bpm; tapPopClose(); tfTaps = []; if (!yes || !S.info) return;
+function tapPopAnswer(yes) { const m = $('#tappop'); if (!m) return; const want = +m.dataset.bpm; tapPopClose(); tfTaps = []; tapWarpBack(); if (!yes || !S.info) return;
   const cur = tfCur(); tfPick({ ...cur, mult: want * tfPend() / tfRaw() }); }  // tfBpm of this = want; Set sends it as edit.tempo
 addEventListener('keydown', (e) => { const k = $('#keypop'), r = $('#revask'); if ((!k && !r) || !['Enter', 'Escape'].includes(e.key)) return; e.preventDefault(); e.stopImmediatePropagation();
   if (r) r.remove(); if (k) { S.keyOpen = false; S.keyShut = true; buildTrack(); draw(); } }, true);

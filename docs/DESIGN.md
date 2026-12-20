@@ -431,7 +431,7 @@ Andy picked one fixed stacking order for the whole app (pop-ups always on top of
 - On Tests the library gets a Scan column (after Song): 4 thin lines, Bar 1 · Intro · Parts · Drums, green = Scan right,
   orange = Scan missed, grey = not scored; empty for songs not set yet. Sorts most-right first.
 - While checking, the song's steps are one plain line each ("3 of 10 right", "done", "now", "to check", "no stem", same
-  words as the Results view); the one-box-per-marker detail lives only in Results. The run's 4 score boxes hide while checking.
+  words as the Results view); the one-box-per-marker detail lives only in Results. The run's 5 score boxes (Beats, Bar 1, Intro, Parts, Drums) hide while checking.
 
 ### 20b. Tests redesign (Andy 02:29-03:05 Dec 18, "concise and large")
 - Panel: test name (small caps, ▾; click opens the Scan page) · big "2 of 36" (56px) + "songs done" · progress bar ·
