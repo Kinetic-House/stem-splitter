@@ -85,7 +85,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .flag{color:var(--needs);font-size:10px}
 /* one song list (Andy 2026-12-12): Artist | Title | Key | BPM | Tags | 5 steps | Reason */
 .lrow{display:grid;grid-template-columns:var(--cols);align-items:center;width:100%;border:0;border-top:1px solid var(--line-row);background:transparent;color:var(--grey-150);text-align:left;padding:0 8px 0 5px;min-height:26px;font-size:12px;cursor:pointer;column-gap:6px;min-width:var(--minw,0)}
-.lrow:hover{background:var(--grey-800)}.lrow{position:relative}.lrow.lsel,.lrow.lsel>.pvc,.lrow.lsel:hover>.pvc{background:var(--grey-650)}.lrow:not(.lhead){min-height:var(--row-h)}.ldbtn{min-height:20px;padding:0 8px;font-size:12px;cursor:pointer;transition:background .08s}.ldbtn:hover{background:var(--btn-hover)}.ldbtn:active{transform:translateY(1px)}.lkcell{display:flex;gap:var(--sp-1);align-items:center}.lrow.cur{background:var(--grey-700)}.relrn{color:var(--grey-350)}#histpop{position:fixed;background:var(--grey-850);border:1px solid var(--line-box);max-height:60vh;overflow:auto;min-width:300px;padding:4px 0;box-shadow:var(--shadow-pop)}#histpop .hrow{padding:4px 10px;cursor:pointer;display:flex;gap:var(--sp-2)}#histpop .hrow:hover{background:var(--grey-700)}#histpop .hrow.now{cursor:default;color:var(--grey-350)}#histpop .hat{color:var(--grey-350);min-width:84px}#histpop .hby{min-width:52px}#verbar{display:flex;gap:var(--sp-2);align-items:center;background:var(--needs-wash-hi);color:var(--needs-soft);padding:3px 10px;font-size:12px}
+.lrow:hover{background:var(--grey-800)}.lrow{position:relative}.lrow.lsel,.lrow.lsel>.pvc,.lrow.lsel:hover>.pvc{background:var(--grey-650)}.lrow:not(.lhead){min-height:var(--row-h)}.ldbtn{min-height:20px;padding:0 8px;font-size:12px;cursor:pointer;transition:background .08s}.ldbtn:hover{background:var(--btn-hover)}.ldbtn:active{transform:translateY(1px)}.lkcell{display:flex;gap:var(--sp-1);align-items:center}.lrow.cur{background:var(--grey-700)}.relrn{color:var(--grey-350)}#verbar{display:flex;gap:var(--sp-2);align-items:center;background:var(--needs-wash-hi);color:var(--needs-soft);padding:3px 10px;font-size:12px}
 .lrow>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lhead{cursor:default;min-height:22px;font-size:12px;color:var(--grey-350);text-transform:uppercase;letter-spacing:.04em;border-top:0;position:sticky;top:0;background:var(--grey-850);z-index:3}.lhead:hover{background:var(--grey-850)}
 .lhead [data-sort]{cursor:pointer}.lhead [data-sort]:hover{color:var(--grey-200)}
@@ -354,7 +354,7 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 #songbar #tfprev,#songbar #tfnext{display:none!important}
 #songbar #barctr{font:400 14px/1 var(--font-mono);padding:5px 10px;border-radius:var(--radius);background:var(--grey-900);min-width:120px;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}#songbar #barctr:empty{display:none}#songbar #spantxt{display:none!important}
 /* Andy 06:05 Dec 15: History = a small arrow joined to the lock (like the metronome's settings arrow) */
-#songbar #histbtn{display:none}
+
 #songbar #barctr{font:400 12px/1 var(--font);padding:0 4px;background:none;min-width:0}  /* Andy 06:08 Dec 15: plain text like before, in the part colour */
 #songbar #barctr{font:400 14px/1 var(--font);padding:0 6px}  /* Andy 06:09 Dec 15: like the old "4 bars" readout */
 
@@ -537,7 +537,7 @@ body.shell:not([data-tab="learn"]) #track{display:none}
 .ubar .tb.q{min-height:24px;padding:0 7px;background:transparent;border:1px solid var(--line-box);color:var(--grey-200);display:inline-flex;align-items:center;border-radius:var(--radius)}
 body.shell #songbar.ubar>.sbside.right{flex:0 0 auto}
 body.shell #songbar.ubar>#tstat{flex:1 1 0}
-body.shell #songbar #histbtn,body.shell #songbar #nextbtn{display:none}
+body.shell #songbar #nextbtn{display:none}
 body.shell #songbar .sbside.left{order:0}body.shell #songbar #sbmid{order:1}body.shell #songbar #qzone{order:2}body.shell #songbar .sbside.right{order:3}body.shell #songbar #tstat{order:4}
 body.shell #songbar #qzone:has(#qstrip:empty),body.shell #songbar #qzone:not(:has(.q)){display:none}
 /* panels */
@@ -1104,12 +1104,12 @@ body.shell #statusmsg:not(:empty)+#jobline:not(:empty){border-left:1px solid var
 .pactive::after,#wavewrap>#rlhint.bubble,#rlflash{z-index:var(--z-float)}  /* the Check question bubble and its flash */
 body.shell #songbar{z-index:var(--z-bar)}  /* above the ruler + slide-outs so the volume/metronome sliders and key list hang over them */
 #traycol{z-index:var(--z-panel)}  /* the floating Export tray */
-#histpop,#chglist,.pop,#ctx,#stembox .sset.open,#rlbatch,.lvpop,#cdmenu,#rkstem,#lvlist{z-index:var(--z-pop)}  /* menus and pop-ups */
+#undolist,#chglist,.pop,#ctx,#stembox .sset.open,#rlbatch,.lvpop,#cdmenu,#rkstem,#lvlist{z-index:var(--z-pop)}  /* menus and pop-ups */
 #renbox,#namerow,#rlskipm,#chordbox{z-index:var(--z-pop-2)}  /* opened from another pop-up */
 #toast,.tq:hover::after,.tq:focus::after{z-index:var(--z-note)}  /* notes and hover tips */
 #overlay,#settings,#cdown,#leaveask,#rlpause{z-index:var(--z-window)}#tipbox{z-index:var(--z-window-tip)}  /* windows that grey the app out; Preferences' ⓘ tip sits on its window */
 /* Floating boxes (Andy 01:23 Dec 18): one soft shadow + one dark edge everywhere; one grey-out behind windows */
-#histpop,#chglist,.pop,#ctx,#stembox .sset.open,.lvpop,#cdmenu,#rkstem,#lvlist,#renbox,#namerow,#rlskipm,#chordbox,#tipbox,#leaveask .la-box,.waveask .la-box,#traycol,#wavewrap>#rlhint.bubble,#rlhint.bubble .bfix{border-color:var(--line-float);box-shadow:var(--shadow-pop)}
+#undolist,#chglist,.pop,#ctx,#stembox .sset.open,.lvpop,#cdmenu,#rkstem,#lvlist,#renbox,#namerow,#rlskipm,#chordbox,#tipbox,#leaveask .la-box,.waveask .la-box,#traycol,#wavewrap>#rlhint.bubble,#rlhint.bubble .bfix{border-color:var(--line-float);box-shadow:var(--shadow-pop)}
 .tq:hover::after,.tq:focus::after{border:1px solid var(--line-float);box-shadow:var(--shadow-pop)}
 #rlbatch,#wavewrap>#pads,#wavewrap>#drumrows,#toast{box-shadow:var(--shadow-pop)}  /* the Check batch box keeps its orange edge */
 #settings{border-color:var(--line-float);box-shadow:0 0 0 100vmax var(--dim),var(--shadow-pop)}
@@ -1268,3 +1268,17 @@ body.shell #footbar #rpstrip[hidden]{display:none}
 #askbox{display:none;position:fixed;inset:0;background:rgba(0,0,0,.78);align-items:center;justify-content:center;z-index:var(--z-pop)}
 #askbox .ab-box{max-width:460px}
 #askbox .ab-sub{margin:-4px 0 12px;color:var(--grey-300);line-height:1.5}
+
+/* the one Undo list (Andy's card 17:22 Dec 20, DESIGN.md §32): opens above the footer's Undo… button */
+#undolist{position:fixed;right:8px;width:440px;max-height:min(70vh,560px);overflow:auto;background:var(--grey-850);border:1px solid var(--line-float);border-radius:var(--radius);padding:var(--sp-1) 0;font-size:var(--fs-body);color:var(--text)}
+#undolist .uh{padding:6px 10px 4px;font-size:var(--fs-label);letter-spacing:.06em;text-transform:uppercase;color:var(--text-quiet)}
+#undolist .ur{display:flex;align-items:center;gap:var(--sp-2);padding:0 10px;min-height:26px}
+#undolist .ur:hover{background:var(--grey-700)}
+#undolist .ut{color:var(--text-quiet);min-width:56px;flex:0 0 auto}
+#undolist .uw{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#undolist .uw[data-look]{cursor:pointer}
+#undolist .ur.done{color:var(--text-faint)}#undolist .ur.done .ut{color:var(--text-faint)}
+#undolist .ur .unow{color:var(--text-quiet)}
+#undolist .ur.chg{color:var(--needs-soft)}
+#undolist .sep{height:1px;background:var(--line-row);margin:var(--sp-1) 0}
+#undolist .unone{padding:4px 10px 6px;color:var(--text-quiet)}

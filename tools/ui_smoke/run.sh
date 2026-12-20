@@ -22,5 +22,6 @@ node "$HERE/scores.test.js" "http://localhost:$PORT/" || rc=1  # scores on the L
 node "$HERE/rescan.test.js" "http://localhost:$PORT/" || rc=1  # one smart Rescan (Andy 2026-12-20)
 node "$HERE/teach.test.js" "http://localhost:$PORT/" || rc=1  # one way Scan learns (Andy 2026-12-20)
 node "$HERE/bar1one.test.js" "http://localhost:$PORT/" || rc=1  # a new 1 always redraws the grid (Andy 2026-12-20)
+node "$HERE/undo.test.js" "http://localhost:$PORT/" || rc=1  # one Undo list in the footer (Andy 2026-12-20)
 node "$HERE/monitor.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # the one big-monitor shot (Andy 2026-12-18)
 pkill -f sandbox_server.py; exit $rc

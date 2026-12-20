@@ -345,7 +345,7 @@ function exportHtml() {
   return `<div class="rpbody"><div class="xshead">Sent to Live${(V.sent || []).length ? ` · ${(V.sent || []).length}` : ''}</div>
     ${rows ? `<div class="xslist">${rows}</div>` : '<div class="xsnone">Nothing sent yet. Songs only go to Live from here.</div>'}
     <p class="xsnote">Songs only go to Live when you press Send.${nWait && V.live_open ? ` Live tags go on ${nWait === 1 ? 'that rack' : `those ${nWait} racks`} once Live is closed.` : ''}</p>
-    <div class="xsbtns">${un.length ? `<button class="tb" data-sh="sendold" title="Write the racks of these set songs into Live\'s folder">Send ${un.length} set song${un.length === 1 ? '' : 's'}</button>` : ''}${(V.sent || []).length ? '<button class="tb" data-sh="undosent" title="Take the newest rack back out of Live\'s folder (the song stays set)">Undo last</button>' : ''}</div></div>`;
+    <div class="xsbtns">${un.length ? `<button class="tb" data-sh="sendold" title="Write the racks of these set songs into Live\'s folder">Send ${un.length} set song${un.length === 1 ? '' : 's'}</button>` : ''}</div></div>`;
 }
 function rpChange(e) { const t = e.target; if (!t.dataset || !t.dataset.xs) return; const k = t.dataset.xs, v = t.value.trim(); if (!S.rkExp) S.rkExp = {}; S.rkExp[k] = v;
   api('/api/settings', { [k]: v }).catch((x) => status(x.message, 4000)); S.namesKey = null; batchNames(); }
@@ -374,7 +374,6 @@ async function shAct(k) {
   if (k === 'probs') { S.showProb = !S.showProb; return shellRender(true); }
   if (k === 'xset') { S.rpSetOpen = !S.rpSetOpen; return shellRender(true); }
   if (k === 'sendold') { const rels = unsentRels(); if (!rels.length) return; try { const r = await api('/api/rack/send', { rels }); status(`Sending ${r.queued} song${r.queued === 1 ? '' : 's'} to Live…`, 3000); } catch (x) { status(x.message, 6000); } return sentLoad(true); }
-  if (k === 'undosent') { try { const r = await api('/api/rack/undo-sent', {}); status(`${shortName(r.rel)}: rack taken back out of Live's folder`, 4000); } catch (x) { status(x.message, 5000); } return sentLoad(true); }
   if (k === 'export') { const rels = batchGoing(); if (!rels.length || run || S.rkBusy) return;  // Andy v21: racks are the only export
     S.rkBusy = true; shellRender(true);
     try { const r = await api('/api/rack/export', { rels, settings: S.rkExp || {} }), ok = (r.done || []).map((d) => d.rel);
@@ -392,8 +391,6 @@ async function shAct(k) {
   if (k === 'toexport') return setTab('export');
   if (k === 'tohome') return setTab('home');
   if (k === 'log') { const l = $('#log'); l.style.display = l.style.display === 'block' ? 'none' : 'block'; l.scrollTop = 1e9; return; }
-  if (k === 'undoexp') { if (run) return status('Wait for the run to finish', 2500); if (!confirm('Undo the last export\'s renames? (Stems, .asd and (ful) names go back.)')) return;
-    try { const r = await api('/api/undo-export', {}); status(`Put back ${r.restored} names.`, 3000); } catch (x) { status(x.message, 5000); } return refreshTray(); }
   if (k === 'damaged') { location.href = '/api/damaged.csv'; return; }
   if (k === 'nobeat') { const r = (S.lib || []).map((d) => d.rel).find((x) => songState(trayOf(x)) === 'nobeat'); if (r) openInLearn(r); return; }
 }
@@ -454,11 +451,10 @@ document.addEventListener('contextmenu', async (e) => { const row = e.target.clo
   if (!rel) return showCtx((run ? [['Pause scan', () => shAct('pause')]] : []).concat(tail.slice(1)), e);
   const name = row.querySelector('.nm') ? row.querySelector('.nm').textContent : rel; let plan = null;
   try { plan = await api('/api/rescan/plan', { prefix: rel }); } catch (x) { return status(x.message, 4000); }
-  const n = rescanRels(plan, false).length, nAll = rescanRels(plan, true).length, last = plan.last && plan.last.stamp, items = [];
+  const n = rescanRels(plan, false).length, nAll = rescanRels(plan, true).length, items = [];
   const nNew = rel === S.folder ? startRels().length : plan.new.length;  // the open folder counts like the old button (ticked songs, songs not listed yet)
   if (run) items.push(['Pause scan', () => shAct('pause')]); else if (nNew) items.push([`Scan ${nNew.toLocaleString()} new…`, () => scanNew(rel)]);
   items.push(run ? ['Rescan this folder (pause the scan first)', () => status('Pause the scan first', 2500)] : [n ? `Rescan this folder (${n.toLocaleString()} out of date)…` : nAll ? 'Rescan this folder (all up to date)…' : 'Rescan this folder (nothing to rescan)', () => rescanFolder(rel, name, plan)]);
-  if (last) items.push([`Undo last rescan (${plan.last.n} song${plan.last.n === 1 ? '' : 's'})`, () => rescanUndo(last)]);
   items.push(...fixItems(rel));  // Fix songs, under Rescan (Andy's card 04:15 Dec 20)
   items.push(...tail);
   showCtx(items, e); }, true);
@@ -479,19 +475,17 @@ async function rescanFolder(rel, name, plan) {
       ${line(plan.settings.length, 'scanned with other Scan settings: done again with this folder\'s settings')}
       ${!plan.new.length && !plan.older.length && !plan.settings.length ? '<li>Every song here is up to date.</li>' : ''}</ul>
       ${plan.fresh.length ? `<label class="rs-all"><input type="checkbox" id="rs-all" ${all ? 'checked' : ''}> Also redo the ${pl(plan.fresh.length)} already up to date (slower)</label>` : ''}
-      <div class="rs-keep">${plan.kept ? `${pl(plan.kept)} you set, answered or checked never change${plan.kept === 1 ? 's' : ''}. ` : ''}Stems are reused. Undo it from this folder's right-click menu.</div>
+      <div class="rs-keep">${plan.kept ? `${pl(plan.kept)} you set, answered or checked never change${plan.kept === 1 ? 's' : ''}. ` : ''}Stems are reused. Undo… (bottom right) takes it back.</div>
       <div class="la-b">${card('rs-go', n ? `Rescan ${pl(n)}` : 'Nothing to rescan', n ? 'Enter' : 'Tick the box to redo them', 'pri')}${card('rs-no', 'Cancel', 'Esc')}</div></div>`;
     const go = el.querySelector('#rs-go'); go.disabled = !n; (n ? go : el.querySelector('#rs-no')).focus(); };
   const close = () => el.remove();  // removed, not hidden: edit.js's Enter-to-Set waits while any .waveask exists
   const run = async () => { const rels = rescanRels(plan, !!el.dataset.all); if (!rels.length) return; close();
     if (S.folder !== rel) await openFolder(rel); if (S.folder !== rel) return;  // unsaved changes: the leave pop-up asks first
-    try { await api('/api/batch', { rels, folder: rel, rescan: true }); status(`Rescanning ${pl(rels.length)}…`, 4000); listChanged(); refreshTray(); } catch (x) { status(x.message, 5000); } };
+    try { await api('/api/batch', { rels, folder: rel, rescan: true }); status(`Rescanning ${pl(rels.length)}…`, 4000); undoListRefresh(); listChanged(); refreshTray(); } catch (x) { status(x.message, 5000); } };
   el.style.display = 'flex'; draw();
   el.onchange = (e) => { if (e.target.id === 'rs-all') { e.target.checked ? (el.dataset.all = '1') : delete el.dataset.all; draw(); } };
   el.onclick = (e) => { const b = e.target.closest('button'); if (b && b.id === 'rs-go') run(); else if ((b && b.id === 'rs-no') || e.target === el) close(); };
   el.dataset.keys = ''; el._keys = (e) => { if (e.key === 'Escape') { e.preventDefault(); close(); } else if (e.key === 'Enter' && !e.repeat) { e.preventDefault(); e.target.id === 'rs-no' ? close() : run(); } }; }  // hooks.js: no app shortcut under it
-async function rescanUndo(stamp) { if (!confirm('Put every song of the last rescan back as it was (grid, warp, markers)?')) return;
-  try { const r = await api('/api/rescan/undo', { stamp }); status(`Put back ${r.n} song${r.n === 1 ? '' : 's'}.`, 4000); listChanged(); refreshTray(); if (S.song) openSong(S.song, true); } catch (x) { status(x.message, 5000); } }
 async function rescanSongs(rels) { if (S.job && S.job.running) return status('Pause the scan first', 2500); rels = rels.filter((r) => { const x = trayOf(r); return !x || !['running', 'queued'].includes(x.st); }); if (!rels.length) return;
   const set = rels.filter((r) => ((S.lib || []).find((d) => d.rel === r) || {}).locked).length, one = rels.length === 1 ? shortName(rels[0]) : `${rels.length} songs`;
   if (!confirm(`Rescan ${one} from scratch?\n\nGrid, warp and markers are done again. Stems are reused (no splitting).${set ? `\n\n${set === rels.length && set === 1 ? 'This song is set' : `${set} of them are set`}: your markers on ${set === 1 ? 'it' : 'them'} are done again too (your answers stay saved, so Scan keeps learning from them).` : ''}\n\nEverything is backed up: right-click the folder > Undo last rescan.`)) return;

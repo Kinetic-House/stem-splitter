@@ -199,8 +199,12 @@ class H(BaseHTTPRequestHandler):
                 self._json(E.remove_songs(list(body.get("rels") or [])))
             elif u.path == "/api/songs/remove/preview":  # Andy 05:42 Dec 18: the confirm box lists what goes
                 self._json(E.remove_preview(list(body.get("rels") or [])))
-            elif u.path == "/api/songs/remove/undo":
-                self._json(E.undo_remove(str(body["stamp"])))
+            elif u.path == "/api/undo/list":  # the one Undo list in the footer (Andy's card 17:22 Dec 20)
+                import undolog
+                self._json({"items": undolog.items()})
+            elif u.path == "/api/undo/run":
+                import undolog
+                self._json(undolog.undo(str(body["id"])))
             elif u.path == "/api/batch":
                 fo, rels = (body.get("folder") or "").strip("/"), body.get("rels") or []
                 if not fo or not rels or any(not r.startswith(fo + "/") for r in rels):  # Andy 05:23: only the folder open in the library runs
@@ -211,9 +215,7 @@ class H(BaseHTTPRequestHandler):
                 E.start_batch(ans, rels, "all" if body.get("rescan") == "all" else bool(body.get("rescan")))
                 self._json({"ok": True})
             elif u.path == "/api/rescan/plan":  # Andy 2026-12-16 08:07: right-click a folder > Rescan this folder
-                self._json(dict(E.rescan_plan(body.get("prefix") or ""), last=E.rescan_last()))
-            elif u.path == "/api/rescan/undo":
-                self._json(E.undo_rescan(str(body.get("stamp") or "")))
+                self._json(E.rescan_plan(body.get("prefix") or ""))
             elif u.path == "/api/job/stop":
                 self._json(E.stop_job())
             elif u.path == "/api/rack":  # Song rack (Andy 2026-12-16 v21): the song's pads + the Default + export settings
@@ -241,9 +243,6 @@ class H(BaseHTTPRequestHandler):
             elif u.path == "/api/rack/send":
                 import rack as RK
                 self._json(RK.send_now(body.get("rels") or []))
-            elif u.path == "/api/rack/undo-sent":
-                import rack as RK
-                self._json(RK.undo_last_sent())
             elif u.path == "/api/rack/export":  # racks are the app's only export now
                 import rack as RK
                 if E.JOB.get("running"):
@@ -268,12 +267,6 @@ class H(BaseHTTPRequestHandler):
                             names_[r_] = Path(pick_["to"]).name
                     out_["names"] = names_
                 self._json(out_)
-            elif u.path == "/api/undo-export-stamp":
-                import export
-                self._json(export.undo_export(body["stamp"]))
-            elif u.path == "/api/undo-export":
-                import export
-                self._json({"restored": export.undo_last_export()})
             elif u.path == "/api/song/grid-undo":
                 self._json(E.grid_undo(body["rel"]))
             elif u.path == "/api/song/save":
@@ -382,9 +375,6 @@ class H(BaseHTTPRequestHandler):
             elif u.path == "/api/tuning/reset":
                 import earn
                 self._json(earn.reset(body.get("prefix", ""), body["kind"], body["marker"]))
-            elif u.path == "/api/tuning/undo":
-                import earn
-                self._json(earn.reset_undo(body["stamp"]))
             elif u.path == "/api/scan-rows":
                 self._json(E.scan_rows(body.get("rels", [])))
             elif u.path == "/api/cut/predict":

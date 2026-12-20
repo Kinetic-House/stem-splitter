@@ -87,19 +87,7 @@ document.addEventListener('click', (e) => { const b = e.target.closest('#leaveas
 addEventListener('keydown', (e) => { if (!S.leave) return; const k = e.key === 'Enter' || e.key === 'Escape' ? 'stay' : null; if (!k) return; e.preventDefault(); e.stopImmediatePropagation(); leaveAnswer(k); }, true);  // never a key that keeps or throws away
 // ---------- history (ADR 0089, Andy 08:50-08:59): every change to a song; an earlier version opens LOCKED to look at
 // and hear; Use this version (or unlocking it) makes it the current one, Back to now goes back
-const WHO_WORD = { andy: 'You', app: 'App', learner: 'Learner' };
-async function showHistory() {
-  const rel = S.song; if (!rel) return; let H;
-  try { H = await api('/api/song/history?rel=' + encodeURIComponent(rel)); } catch (x) { return toast(x.message); }
-  $('#histpop') && $('#histpop').remove();
-  const el = document.createElement('div'); el.id = 'histpop'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'History');
-  const rows = H.rows || [];
-  el.innerHTML = `<div class="trsub" style="padding:2px 10px 6px">History${H.relearned ? ` · redone when Scan learned (#${H.relearned})` : ''} · click a line to open that version (locked)</div>`
-    + (rows.length ? rows.map((r) => `<div class="hrow ${r.i === H.now ? 'now' : ''}" data-hi="${r.i}"><span class="hat">${esc((r.at || '').slice(5, 16))}</span><span class="hby">${esc(WHO_WORD[r.by] || r.by)}</span><span>${esc((r.what || []).join(', ') || 'changed')}${r.i === H.now ? ' · now' : ''}${S.version && S.version.i === r.i ? ' · open' : ''}</span></div>`).join('')
-      : '<div class="trsub" style="padding:4px 10px">No changes yet.</div>');
-  document.body.appendChild(el);
-  const b = ($('#histbtn') && $('#histbtn').offsetParent ? $('#lockbtn') : $('#rksong .nm, #songbar .nm')).getBoundingClientRect(); Object.assign(el.style, { left: b.left + 'px', top: (b.bottom + 4) + 'px' });
-}
+const WHO_WORD = { andy: 'You', app: 'App', learner: 'Teach Scan' };
 async function openVersion(i) {
   const rel = S.song; let V;
   try { V = await api(`/api/song/version?rel=${encodeURIComponent(rel)}&i=${i}`); } catch (x) { return toast(x.message); }
@@ -126,20 +114,17 @@ async function useVersion(unlock) {
   try { await api('/api/song/version/use', { rel: v.rel, i: v.i }); if (unlock) await api('/api/song/lock', { rel: v.rel, on: false }); }
   catch (x) { return toast(x.message); }
   S.version = null; await openSong(v.rel, true, true); refreshTray();
-  toast(unlock ? 'That version is now current, not set. Set locks it.' : 'That version is now current (later ones stay in History).', 5000);
+  toast(unlock ? 'That version is now current, not set. Set locks it.' : 'That version is now current (later ones stay in the Undo list).', 5000);
 }
 function backToNow() { const rel = S.version ? S.version.rel : S.song; S.version = null; openSong(rel, true, true); }
 document.addEventListener('click', (e) => {
-  if (e.target.closest('#histbtn')) { e.stopPropagation(); return $('#histpop') ? $('#histpop').remove() : showHistory(); }
-  const h = e.target.closest('#histpop .hrow[data-hi]'); if (h && !h.classList.contains('now')) { $('#histpop').remove(); return openVersion(+h.dataset.hi); }
   if (e.target.closest('#veruse')) return useVersion(false);
   if (e.target.closest('#vernow')) return backToNow();
-  if ($('#histpop') && !e.target.closest('#histpop')) $('#histpop').remove();
 });
 async function openSong(rel, keepView, force) {
   if (!force && hasMoves() && rel !== S.song && S.info) return leaveAsk(rel);
   stop(); if (S.pv) pvStop();  // a library preview never keeps playing under the opened song
-  S.version = null; $('#histpop') && $('#histpop').remove();  // ADR 0089: an earlier version is only ever shown until the song is opened again
+  S.version = null;  // ADR 0089: an earlier version is only ever shown until the song is opened again
   clearTimeout(S.tfT); S.tf = null; S.tfOrig = null; S.tfTrip = null; S.tfMeter = null; S.song = rel; S.keyOpen = false; S.keyShut = false; S.selRange = null; S.edit = {}; S.wmulti = []; S.dispPts = null; S.clip = 'ful'; S.dirty = false; S.undo = []; S.redo = []; renderFiles(); renderTray();
   setLibSel(rel);  // audit 2026-12-13: the library selection follows the opened song, so L locks the song you see
   { const tr = $('#track'); if (tr.querySelector('#cv')) tr.classList.add('loading'); else tr.innerHTML = '<div class="empty">Loading the song…</div>'; }
@@ -212,7 +197,7 @@ function buildTrack() {
     <div class="mut la-hint" title="${esc(kc.why)} · Keysh ${(+kc.conf).toFixed(2)} sure · ${Math.round(kc.share * 100)}% of the song · feels ${kc.major_p >= 0.5 ? 'major' : 'minor'} ${(+kc.major_p).toFixed(2)}">Space to listen · happy = major, sad = minor · Esc closes</div></div></div>` : '';
   const keybar = '';  // the song's question lives in the footer row (Andy 22:24: no empty strip, no jump)
   $('#track').innerHTML = `${keybar}${keypop}<div id="songbar">
-    <span class="sbside left"><span style="position:relative;display:inline-flex"><button class="settag off" id="lockbtn"></button><div id="chglist"></div></span><button class="tb" id="histbtn" title="History: every change to this song (open an earlier version)" aria-label="History">${ic('history')}</button><span class="nm" title="${esc(i.name)} · right-click: History">${esc(songTitle(i.name).replace(/^.*? - /, ''))}</span><button class="tb" id="nextbtn" title="Set &amp; next: set this song (only this song) and open the next one (Enter)">Set ›</button><span id="trslot" class="grp"></span>
+    <span class="sbside left"><span style="position:relative;display:inline-flex"><button class="settag off" id="lockbtn"></button><div id="chglist"></div></span><span class="nm" title="${esc(i.name)}">${esc(songTitle(i.name).replace(/^.*? - /, ''))}</span><button class="tb" id="nextbtn" title="Set &amp; next: set this song (only this song) and open the next one (Enter)">Set ›</button><span id="trslot" class="grp"></span>
     <span class="grp">
       ${i.key ? `<span style="position:relative;display:inline-flex"><button class="tb q ${keyAsk && !S.keyShut ? 'on' : ''}" id="keybtn" title="${kc ? 'Key used in names and tags. Click to see the key check and change it' : 'Key from Mixed In Key (no key check yet)'}" ${kc ? '' : 'disabled'}>${esc(i.key)}${mk.key_by_andy ? ' ✓' : ''}</button></span>` : ''}
       <span id="tempotxt" class="mut"></span>
@@ -917,7 +902,7 @@ function updateHdr() {
 }
 // Andy 05:49-05:57 Dec 15 (grill): the toolbar shows only what this step needs. Always: lock, name, Confirm (Learn), Play, Stop, key, tempo/feel.
 // Learn · Start adds Tap; Parts/Fills add what's picked; Export adds the file name it will write. A question lights its own tool amber with "?".
-document.addEventListener('contextmenu', (e) => { if (!e.target.closest || !e.target.closest('#songbar .nm, #rksong .nm')) return; e.preventDefault(); e.stopPropagation(); return $('#histpop') ? $('#histpop').remove() : showHistory(); });  // History moved off the bar (Andy 05:53 Dec 15)
+// History moved into the one Undo list in the footer (Andy's card 17:22 Dec 20); right-click on the name no longer opens it
 // Andy 22:33-22:43 Dec 16 (grill "Unify the bar and beat counters"): ONE counter, toolbar only (no tag on the line, no mouse tip).
 // Highlight = its length (light blue) · picked part = its length (part colour) · playing = how far since the line, from 0 ·
 // playing a highlight/picked part = "1.2 of 4 bars" (a highlight restarts each loop; past a part's end = plain count) · else nothing.

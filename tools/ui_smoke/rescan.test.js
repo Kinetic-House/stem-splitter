@@ -33,10 +33,10 @@ const URL = process.argv[2] || 'http://localhost:8771/';
   const setNow = () => ev(() => (S.lib || []).filter((d) => d.locked).map((d) => d.rel).sort().join('|'));
   const set0 = await setNow();
   if (nOut) { await menu(); await p.getByText(/^Rescan this folder/).click(); await p.waitForTimeout(400); await p.keyboard.press('Enter'); await p.waitForTimeout(2500);
-    const after = await ev(() => api('/api/rescan/plan', { prefix: 'R&B' }));
-    ok('R9 Enter runs it, with an undo', !(await p.$('#rescanask')) && after.last && after.last.n > 0, after.last);
+    const after = await ev(() => api('/api/undo/list', {})), rs = (after.items || []).find((x) => x.kind === 'rescan' && !x.undone);
+    ok('R9 Enter runs it, with an undo in the one Undo list', !(await p.$('#rescanask')) && !!rs && /Rescan .*song/.test(rs.what), after.items);
     await ev(() => listChanged()); await p.waitForTimeout(1200);
     ok('R12 Enter in the box never sets the open song', (await setNow()) === set0, [set0, await setNow()]);
-    const fm2 = await menu(); ok('R10 Undo last rescan is on the menu', fm2.some((t) => /^Undo last rescan/.test(t)), fm2); await p.keyboard.press('Escape'); }
+    const fm2 = await menu(); ok('R10 the folder menu has no Undo of its own (it is in Undo…)', !fm2.some((t) => /^Undo/.test(t)), fm2); await p.keyboard.press('Escape'); }
   ok('R11 no page errors', errs.length === 0, errs);
   console.log(`${pass}/${pass + fail} rescan checks passed`); await b.close(); process.exit(fail ? 1 : 0); })();

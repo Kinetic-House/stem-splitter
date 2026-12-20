@@ -543,13 +543,14 @@ def sent_view(prefix: str = "") -> dict:
     return {"sent": rows[:200], "queue": q, "live_open": X.live_running(), "tags": export_settings().get("rackTags") == "On"}
 
 
-def undo_last_sent() -> dict:
-    """Take the newest sent rack out of Live's folder (the song stays set)."""
+def undo_sent(path: str) -> dict:
+    """Take one sent rack back out of Live's folder (the one Undo list, Andy Dec 20); the song stays set."""
     with _SEND_LOCK:
         rows = sent()
-        if not rows:
-            raise RuntimeError("Nothing sent to undo")
-        x = rows.pop()
+        k = next((i for i in range(len(rows) - 1, -1, -1) if rows[i]["path"] == path), None)
+        if k is None:
+            raise RuntimeError("That rack isn't in the sent list any more")
+        x = rows.pop(k)
         p = Path(x["path"])
         if p.exists():
             p.unlink()

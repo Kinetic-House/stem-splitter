@@ -517,3 +517,10 @@ A **Warp** toggle sits after Tap in the song strip's tempo group (same `.tb.q` c
   (`bar1Regrid()` in edit.js; his hand warp markers stay as hints). Same in Check and outside it.
 - Only ⌥ moves the 1 alone: ⌥-drag (also no snap) and ⌥←/→ (10 ms nudge). Shift-drag still slides the audio.
 - Right-click the 1 keeps "Regrid from this 1" and "Regrid and drop my markers".
+
+## 32. One Undo list (Andy's card, 17:22 UTC Dec 20)
+- The footer always ends with **Undo…** then **Log**. Undo… opens one list above the footer, right-aligned, 440px wide, styled like every pop-up (`--grey-850`, `--line-float`, `--shadow-pop`, `--radius`).
+- Top section, when a song is open: its name and "⌘Z steps back". An orange "Not saved yet" row with Revert when there are unsaved changes, then every saved version (You / App / Teach Scan), newest first; the current one says "· now", the others have **Go back**. Clicking a version's words opens it locked to look and listen (the old History pop-up, which is gone, and so is right-click on the song name).
+- "Whole app" section: deleted songs, rescans, Teach Scan lessons, racks sent to Live, export renames, Scan resets and Set-all songs sent back to Check, newest first, kept 30 days (40 at most). Undone ones stay, greyed, with "· undone".
+- Every Undo and Go back asks first in the dark question box (`askBox`), never a browser dialog. Esc or a click outside closes the list.
+- No action shows its own Undo button in the footer any more, and none vanish: the footer message points to "Undo… (bottom right)". The lesson Undo on the Lab tab (§30) stays as a shortcut to the same undo.

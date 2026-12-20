@@ -3683,13 +3683,8 @@ def rescan_start(rels, his_too: bool = False) -> str | None:
         forget_beats(p)
         tray_update(r, st="waiting", steps={}, flags=[], reviewed=False, auto=None, pile=None)
     _write(udir / "songs.json", back)
-    _write(STATE / "undo" / RESCAN_UNDO / "last.json", {"stamp": stamp, "n": len(back), "at": time.time()})
     _log(f"Rescan: {len(back)} song{'s' if len(back) != 1 else ''} reset for a fresh scan (undo {stamp})")
     return stamp
-
-
-def rescan_last() -> dict:
-    return _read(STATE / "undo" / RESCAN_UNDO / "last.json", {}) or {}
 
 
 def undo_rescan(stamp: str) -> dict:
@@ -3715,9 +3710,6 @@ def undo_rescan(stamp: str) -> dict:
         if b.get("tray"):
             row = {k: v for k, v in b["tray"].items() if k != "rel"}
             tray_update(b["rel"], **row)
-    last = rescan_last()
-    if last.get("stamp") == stamp:
-        (STATE / "undo" / RESCAN_UNDO / "last.json").unlink(missing_ok=True)
     _log(f"Undid rescan {stamp}: {len(back)} song{'s' if len(back) != 1 else ''} put back")
     return {"n": len(back), "undone": stamp}
 
