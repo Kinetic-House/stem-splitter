@@ -447,12 +447,39 @@ def fit_tempo(beats, y=None, sr=None, snap=0.02):
 _BT = None
 
 
+BEAT_MODEL = None  # which tracker _beat_this loaded: "md_beat_this run1" or "beat_this final0"
+
+
 def _beat_this():
-    """Beat This, loaded once per process (it used to load the model again for every song)."""
-    global _BT
+    """The beat tracker, loaded once per process (it used to load the model again for every song).
+    Andy 23:41 Dec 20: use md_beat_this (masked diffusion, the Beat This authors' 2026 successor: it settles the whole
+    song's beats together, so downbeats and tempo come out steadier). Same File2Beats call, (beats, downbeats) back.
+    Licence CC BY-NC 4.0: research / non-commercial only, fine for Andy's own library. Falls back to the old Beat This
+    if md_beat_this isn't installed. STEMAPP_BEATS=beat_this forces the old one; STEMAPP_MD_MODELS=1 uses one model
+    of the 3-model ensemble (faster)."""
+    global _BT, BEAT_MODEL
     if _BT is None:
+        import os
+        dev = "mps"
+        try:
+            import torch
+            if not torch.backends.mps.is_available():
+                dev = "cpu"
+        except Exception:  # noqa: BLE001
+            pass
+        if os.environ.get("STEMAPP_BEATS", "md") != "beat_this":
+            try:
+                from md_beat_this.inference import File2Beats as MD
+                n = os.environ.get("STEMAPP_MD_MODELS")
+                _BT = MD(checkpoint_path="run1", device=dev, steps=8, snippets=True,
+                         num_models=int(n) if n else None)
+                BEAT_MODEL = "md_beat_this run1"
+                return _BT
+            except ImportError:
+                pass
         from beat_this.inference import File2Beats
-        _BT = File2Beats(checkpoint_path="final0", device="mps", dbn=False)
+        _BT = File2Beats(checkpoint_path="final0", device=dev, dbn=False)
+        BEAT_MODEL = "beat_this final0"
     return _BT
 
 
