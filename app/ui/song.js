@@ -21,15 +21,15 @@ async function preloadNext(cur) {
   }
   if (!nx || S.song !== cur) return;
   try {
-    const info = preInfo[nx] || (preInfo[nx] = await api('/api/song?fast=1&rel=' + encodeURIComponent(nx)));
+    const info = preInfo[nx] || (preInfo[nx] = await api('/api/song?fast=1&rel=' + encodeURIComponent(nx), undefined, true));
     const files = [nx, ...info.stems.map((st) => st.rel)];
-    for (const r of files) { if (S.song !== cur) return; audioKeep.add(r); await decode(r); }
+    for (const r of files) { if (S.song !== cur) return; audioKeep.add(r); await decode(r, true); }
     // the open song's copies first, so its Play never waits behind the next song's
     const open = wpPts(), ahead = info.warp && info.warp.markers;
     if (open) { await wpWarm(wpSongAudio(), open, true); if (S.song !== cur) return; }  // warp.js: the open song first, so its Play never waits
-    if (ahead && ahead.length >= 2) { const list = []; for (const r of files) { list.push([(info.stems.find((st) => st.rel === r) || {}).tag || 'ful', await decode(r)]); if (S.song !== cur) return; }
+    if (ahead && ahead.length >= 2) { const list = []; for (const r of files) { list.push([(info.stems.find((st) => st.rel === r) || {}).tag || 'ful', await decode(r, true)]); if (S.song !== cur) return; }
       await wpWarm(list, ahead.map((m) => [m[0], m[1]]), true); }
-    if (S.song === cur && !prePred[nx]) prePred[nx] = await api('/api/cut/predict', { rel: nx });
+    if (S.song === cur && !prePred[nx]) prePred[nx] = await api('/api/cut/predict', { rel: nx }, true);
   } catch (x) { delete preInfo[nx]; }
 }
 const audioKeep = new Set();
@@ -39,7 +39,7 @@ function pruneAudio(keep) {
   for (const r of Object.keys(decodeBusy)) if (!audioKeep.has(r)) delete decodeBusy[r];
 }
 const decodeBusy = {};
-function decode(rel) {
+function decode(rel, quiet) {  // quiet: getting the next song ready in the background shows no busy sign
   if (!decodeBusy[rel]) decodeBusy[rel] = (async () => {
     const c = audioCache[rel];
     if (c) { // the file may have been re-made since it was unpacked: the server's size + date must still match
@@ -48,7 +48,7 @@ function decode(rel) {
       delete audioCache[rel]; }
     return decode1(rel);
   })().finally(() => { delete decodeBusy[rel]; });
-  return decodeBusy[rel];
+  return quiet ? decodeBusy[rel] : busyWith(quiet === false ? 'Loading the stems' : 'Loading the audio', () => decodeBusy[rel]);
 }
 async function decode1(rel) {
   actx = actx || new AudioContext();
@@ -144,7 +144,7 @@ async function openSong(rel, keepView, force) {
     buildTrack(); draw(); showLock(); loadQ(rel).then(() => reviewStart(rel, true));
     if (S.warp) api('/api/song/parts', { rel }).then((r) => { if (S.song !== rel || S.info !== info || S.version) return; info.mark = Object.assign(info.mark || {}, { parts: r.parts }); draw(); }).catch(() => {});  // Andy 18:26: parts, names as a guess
     S.chords = null; if (S.warp) loadChords(rel);  // Andy 19:34 Dec 16: chords on each part
-    Promise.allSettled(info.stems.map((st) => decode(st.rel).then((a) => { if (S.song === rel) { S.stemAudio[st.tag] = a; draw(); } }))).then(() => preloadNext(rel));
+    Promise.allSettled(info.stems.map((st) => decode(st.rel, false).then((a) => { if (S.song === rel) { S.stemAudio[st.tag] = a; draw(); } }))).then(() => preloadNext(rel));
     api('/api/song?rel=' + encodeURIComponent(rel)).then((i2) => { if (S.song !== rel || S.info !== info) return;
       for (const k of ['beats', 'downs', 'suggested', 'tempo_note', 'beats_error', 'drum_hits', 'drum_hits_error', 'drift_markers']) if (i2[k] !== undefined) info[k] = i2[k];
       if (pvInfo[rel] && i2.beats) pvFromBeats(pvInfo[rel], i2); autoMarkers(); draw(); }).catch(() => {});

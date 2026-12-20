@@ -493,7 +493,7 @@ addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#undolist') &&
 // 5 answers of a song type the app stops with a fix box (what it learned, every song it would change, Fix them /
 // Keep old). The list is sorted biggest song type first.
 const qPrefix = () => (S.folder ? S.folder.replace(/\/?$/, '/') : '');
-async function refreshQs() { try { S.qs = await api('/api/questions?prefix=' + encodeURIComponent(qPrefix())); S.checks = S.folder ? (await api('/api/checksongs?folder=' + encodeURIComponent(S.folder))).check : []; if ((S.lfilter || 'all') === 'easy') S.easyScore = await api('/api/easy-score?prefix=' + encodeURIComponent(qPrefix())); qNotes(); } catch (x) { /* older server */ } }
+async function refreshQs() { try { S.qs = await api('/api/questions?prefix=' + encodeURIComponent(qPrefix()), undefined, true); S.checks = S.folder ? (await api('/api/checksongs?folder=' + encodeURIComponent(S.folder), undefined, true)).check : []; if ((S.lfilter || 'all') === 'easy') S.easyScore = await api('/api/easy-score?prefix=' + encodeURIComponent(qPrefix()), undefined, true); qNotes(); } catch (x) { /* older server */ } }
 const qName = (r) => r.split('/').pop().replace(/\.(flac|wav)$/i, '').replace(/ - [A-G][#b]?m?( \(ful\))?$/, '');
 const TOPICS_JS = ['meter', 'tempo', 'drop', 'section', 'intro', 'key'];
 function openTopics(x) { // same reading as the server's topics_of, minus what he already answered
@@ -796,7 +796,7 @@ async function refreshTray(poll) {
   try {
     // Dec 15 cleanup: the 2-second poll asks for the list only when it changed (it was 3,001 rows, 2 MB, every 2 s),
     // and the questions every 2 s only while a scan runs (else every 15 s). Calls after an action fetch everything.
-    const r = await api('/api/tray' + (poll && S.trayV != null && S.tray ? '?v=' + S.trayV : ''));
+    const r = await api('/api/tray' + (poll && S.trayV != null && S.tray ? '?v=' + S.trayV : ''), undefined, poll);  // the 2-second check stays quiet (no busy sign)
     const js = JSON.stringify(r.job), wk0 = JSON.stringify(r.watch);
     if (poll && r.same && !r.job.running && !wasRunning && js === jobSig && wk0 === S.watchKey && Date.now() - qsAt < 15000) return;
     jobSig = js; if (!poll || r.job.running || !r.same || Date.now() - qsAt >= 15000) { await refreshQs(); qsAt = Date.now(); }
