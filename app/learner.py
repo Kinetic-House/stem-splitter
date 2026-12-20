@@ -167,8 +167,21 @@ def ready() -> dict:
 
 
 def due() -> int:
-    """Confirmed songs since the last lesson."""
-    return max(0, _confirms() - int(load().get("confirms", 0)))
+    """Checked songs since the last lesson (Teach Scan's "N new"). Andy 02:14 Dec 20: Teach Scan stayed grey after 24
+    new checks: this used to subtract the last lesson's count of CONFIRMED songs (142 on the Mac) from the count of
+    CHECKED songs (47), so it read 0. Now: songs whose Check record changed after the last lesson started."""
+    try:
+        import train
+        songs = train._read().get("songs") or {}
+    except Exception:  # noqa: BLE001
+        return 0
+    last = 0.0
+    for L in lessons()[:1]:
+        try:
+            last = time.mktime(time.strptime(L["at"], "%Y-%m-%d %H:%M:%S"))
+        except Exception:  # noqa: BLE001
+            pass
+    return sum(1 for x in songs.values() if isinstance(x, dict) and x.get("checked") and float(x.get("at") or 0) > last)
 
 
 def on_confirm():
