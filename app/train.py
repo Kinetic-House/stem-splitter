@@ -391,7 +391,9 @@ def score(songs: dict) -> dict:
             out[k][1] += 1
             if (a is None and b is None) or (a is not None and b is not None and abs(float(a) - float(b)) <= tol):
                 out[k][0] += 1
-        if 0 in (x.get("checked") or []) or (x.get("confirmed_at") and not bar1_only):  # Beats (Andy 23:49-23:54 Dec 19)
+        # Beats (Andy 23:49-23:54 Dec 19). Only songs where Scan kept a beat guess: reading the warp file of every
+        # set song made the Lab stick on "Loading test" (Andy 00:27 Dec 20)
+        if ("tempo" in g or "feel" in g) and (0 in (x.get("checked") or []) or (x.get("confirmed_at") and not bar1_only)):
             import earn
             r = earn.beats_right(g, m, earn.beats_now(E.rel_to_path(rel), m))
             if r is not None:

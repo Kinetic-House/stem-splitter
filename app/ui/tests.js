@@ -14,7 +14,8 @@ function testsLoad(force) {
   S.testsBusy = true;
   api('/api/tests').then((r) => { const was = JSON.stringify(S.tests); S.tests = r; S.testsAt = Date.now();
     if (JSON.stringify(r) !== was) { listChanged(); if (typeof renderTray === 'function') renderTray(); shellRender(true); } })
-    .catch(() => {}).finally(() => { S.testsBusy = false; });
+    .catch(() => { setTimeout(() => testsLoad(true), 3000); })  // a load lost to a restart tried again (Andy 00:27 Dec 20: stuck on Loading test)
+    .finally(() => { S.testsBusy = false; });
 }
 function testRun(id) { const T = S.tests; if (!T) return null; const k = id == null ? T.current : id; return (T.runs || []).find((r) => r.id === k) || null; }
 // the open run's songs that still need him: Learn puts these first, the library marks them with a lightbulb
