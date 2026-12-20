@@ -1,5 +1,5 @@
 """Andy 23:24 Dec 20: "instead of using the bpm in filename can we tap in what the tempo is?" A tempo he set by hand
-(the grid note "tempo x… by Andy (N; …)") outranks the file name's BPM for picking Beat This's half/double time."""
+(the grid note "tempo x… by Andy (N; …)") picks Beat This's half/double time; the file name's BPM is never used."""
 import sys
 from pathlib import Path
 
@@ -29,10 +29,11 @@ def test_his_tempo_outranks_the_name(monkeypatch):
     assert _with("tempo x2 by Andy (137.00; was tempo ok)", lambda: E.song_bpm(s), monkeypatch) == 137.0
 
 
-def test_name_when_he_set_none(monkeypatch):
+def test_file_name_bpm_never_used(monkeypatch):
+    """Andy's card 23:50 Dec 20: "Drop it everywhere"."""
     s = Path("/x/Em - 132.54 - The Who - Behind Blue Eyes.flac")
-    assert _with("tempo ok (66.2, name 132.54)", lambda: E.song_bpm(s), monkeypatch) == 132.54
-    assert _with(None, lambda: E.song_bpm(Path("/x/118_A#m Artist - Song.flac")), monkeypatch) == 118.0
+    assert _with("tempo ok (66.2, name 132.54)", lambda: E.song_bpm(s), monkeypatch) is None
+    assert _with(None, lambda: E.song_bpm(Path("/x/118_A#m Artist - Song.flac")), monkeypatch) is None
     assert _with(None, lambda: E.song_bpm(Path("/x/Artist - Song.flac")), monkeypatch) is None
 
 
@@ -42,4 +43,4 @@ def test_beat_this_octave_pick_hears_his_tempo(monkeypatch):
     monkeypatch.setattr(E, "_nb", lambda: _NB("tempo x0.5 by Andy (66.00; was tempo ok)"))
     assert fp.name_bpm(s) == 66.0
     monkeypatch.setattr(E, "_nb", lambda: _NB(None))
-    assert fp.name_bpm(s) == 132.54
+    assert fp.name_bpm(s) is None

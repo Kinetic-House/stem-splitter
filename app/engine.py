@@ -831,7 +831,7 @@ def fill_half(song: Path, b, d, note):
     import numpy as np
     import warpmap as WM
     try:
-        bpm = song_bpm(song)  # his tapped tempo, else the name's BPM
+        bpm = song_bpm(song)  # his tapped tempo, else the median beat
         bb = np.asarray(b, float)
         period = 60 / bpm if bpm else float(np.median(np.diff(bb))) if len(bb) > 2 else None
         # A whole song tracked at half the name's BPM (Behind Blue Eyes: 63 vs 132.54, "TEMPO MISMATCH") is filled too:
@@ -1114,8 +1114,7 @@ def his_tempo_grid(song: Path, bpm: float, fields: dict, before: dict, sb, b1):
 
 def song_bpm(song: Path):
     """The song's tempo for picking Beat This's octave (half/double) and filling half-speed stretches: the tempo Andy
-    set by hand when there is one (Andy 23:24 Dec 20: "instead of the bpm in the filename can we tap in the tempo"),
-    else the file name's BPM (MIK), else None."""
+    set by hand (Andy 23:24 Dec 20: "instead of the bpm in the filename can we tap in the tempo"), else None."""
     try:
         g = _nb().grid(song)
         t = andy_tempo(g[2]) if g is not None else None
@@ -1123,8 +1122,7 @@ def song_bpm(song: Path):
             return t
     except Exception:  # noqa: BLE001
         pass
-    nb = re.match(r"^[A-G][#b]?m? - (\d+(?:\.\d+)?) - ", song.stem) or re.match(r"^(\d+(?:\.\d+)?)_", song.stem)
-    return float(nb[1]) if nb and 40 <= float(nb[1]) <= 250 else None
+    return None  # Andy's card 23:50 Dec 20 ("Drop it everywhere"): the file name's BPM is not used
 
 
 def andy_tempo(note: str):
