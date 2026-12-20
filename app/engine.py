@@ -92,6 +92,7 @@ def _fp():
     if format_proof.FEEL is None:  # ADR 0071: feel detection settles 70 vs 140 and 3:2, from the drum stem when there is one
         import feel
         format_proof.FEEL = lambda p, b, d, bpm: feel.decide(p, b, d, bpm, stem_path(Path(p), "drm"))
+        format_proof.TAPPED = lambda p: andy_tempo((_nb().grid(Path(p)) or (0, 0, ""))[2])  # his tempo outranks the name's
     return format_proof
 
 
@@ -830,8 +831,7 @@ def fill_half(song: Path, b, d, note):
     import numpy as np
     import warpmap as WM
     try:
-        nb = re.match(r"^[A-G][#b]?m? - (\d+(?:\.\d+)?) - ", song.stem) or re.match(r"^(\d+(?:\.\d+)?)_", song.stem)
-        bpm = float(nb[1]) if nb and 40 <= float(nb[1]) <= 250 else None
+        bpm = song_bpm(song)  # his tapped tempo, else the name's BPM
         bb = np.asarray(b, float)
         period = 60 / bpm if bpm else float(np.median(np.diff(bb))) if len(bb) > 2 else None
         # A whole song tracked at half the name's BPM (Behind Blue Eyes: 63 vs 132.54, "TEMPO MISMATCH") is filled too:
@@ -1094,6 +1094,37 @@ def tempo_ratio(beats, bpm: float) -> float:
     simple = [1 / 4, 1 / 3, 1 / 2, 2 / 3, 3 / 4, 1, 4 / 3, 3 / 2, 2, 3, 4]
     near = min(simple, key=lambda x: abs(np.log(r / x)))
     return near if abs(np.log(r / near)) <= np.log(1.015) else r
+
+
+def his_tempo_grid(song: Path, bpm: float, fields: dict, before: dict, sb, b1):
+    """The beat grid at the tempo Andy set (tapped or picked): the tracker's own beats split or merged to his BPM,
+    noted "tempo x… by Andy (N; was …)" so later regrids keep it and Scan's octave pick uses it (song_bpm)."""
+    import numpy as np
+    ob, od, onote = fill_half(song, *(_nb().first_grid(song) or beats_for(song)))  # the tracker's own beats (half-speed stretches filled, Dec 20), not a grid re-tracked from old marks (He's Mine)
+    ob_ = np.asarray(ob, float)
+    q = faster_ratio(ob_, bpm, b1)
+    fb = ratio_beats(ob_, q, b1) if q else tempo_beats(ob, bpm, b1)  # ×2 etc: split every tracked beat (the walk's window is too narrow at 250)
+    k0 = int(np.argmin(abs(ob_ - float(b1)))) if b1 is not None else 0
+    r = float(np.median(np.diff(ob_[k0:k0 + 17]))) / (60 / bpm)  # beats here: tracker's count -> new count
+    k1 = int(np.argmin(abs(fb - float(b1)))) if b1 is not None else 0
+    od = fb[k1 % 4::4]  # bar lines every 4 new beats, one on Bar 1 (the old ones fall between beats at 2/3, 3/4 ...)
+    store_beats(song, fb, od, f"tempo x{r:.3g} by Andy ({bpm:.2f}; was {onote})")  # the BPM he chose, kept by a later Regrid
+    recount_beats(fields, before, sb, fb, b1)  # the same times, counted in the new beats (the saved grid may not be the tracker's)
+
+
+def song_bpm(song: Path):
+    """The song's tempo for picking Beat This's octave (half/double) and filling half-speed stretches: the tempo Andy
+    set by hand when there is one (Andy 23:24 Dec 20: "instead of the bpm in the filename can we tap in the tempo"),
+    else the file name's BPM (MIK), else None."""
+    try:
+        g = _nb().grid(song)
+        t = andy_tempo(g[2]) if g is not None else None
+        if t:
+            return t
+    except Exception:  # noqa: BLE001
+        pass
+    nb = re.match(r"^[A-G][#b]?m? - (\d+(?:\.\d+)?) - ", song.stem) or re.match(r"^(\d+(?:\.\d+)?)_", song.stem)
+    return float(nb[1]) if nb and 40 <= float(nb[1]) <= 250 else None
 
 
 def andy_tempo(note: str):
@@ -2399,7 +2430,7 @@ def _fixed_steps(rel: str, edit: dict, m0: dict):
     tempo, feel or his own warp markers = Beats (0); Bar 1 = Bar 1 (7). (Check's drafts are counted by Check.)"""
     try:
         steps = set()
-        if any(edit.get(k) for k in ("tempo", "double", "meter")) or "half" in edit:
+        if any(edit.get(k) for k in ("tempo", "double", "meter", "hand_bpm")) or "half" in edit:
             steps.add(0)
         m1 = mark_of(rel_to_path(rel))
         if sorted(m1.get("my_markers") or []) != sorted(m0.get("my_markers") or []):  # a hint marker he placed or moved
@@ -2511,17 +2542,15 @@ def _save_song(rel: str, edit: dict):
             store_beats(song, fg[0], fg[1], fg[2])
             recount_beats(fields, before, sb, fg[0], b1)
     if edit.get("tempo"):  # Andy 14:00 Dec 19: a tapped tempo like 65 for a 97.5 song: the BPM he hears, made from the beats
-        ob, od, onote = fill_half(song, *(_nb().first_grid(song) or beats_for(song)))  # the tracker's own beats (half-speed stretches filled, Dec 20), not a grid re-tracked from old marks (He's Mine)
-        ob_ = np.asarray(ob, float)
-        q = faster_ratio(ob_, float(edit["tempo"]), b1)
-        fb = ratio_beats(ob_, q, b1) if q else tempo_beats(ob, float(edit["tempo"]), b1)  # ×2 etc: split every tracked beat (the walk's window is too narrow at 250)
-        k0 = int(np.argmin(abs(ob_ - float(b1)))) if b1 is not None else 0
-        r = float(np.median(np.diff(ob_[k0:k0 + 17]))) / (60 / float(edit["tempo"]))  # beats here: tracker's count -> new count
-        k1 = int(np.argmin(abs(fb - float(b1)))) if b1 is not None else 0
-        od = fb[k1 % 4::4]  # bar lines every 4 new beats, one on Bar 1 (the old ones fall between beats at 2/3, 3/4 ...)
-        store_beats(song, fb, od, f"tempo x{r:.3g} by Andy ({float(edit['tempo']):.2f}; was {onote})")  # the BPM he chose, kept by a later Regrid
-        recount_beats(fields, before, sb, fb, b1)  # the same times, counted in the new beats (the saved grid may not be the tracker's)
+        his_tempo_grid(song, float(edit["tempo"]), fields, before, sb, b1)
         edit["regrid"], edit["half"] = True, False
+    elif edit.get("hand_bpm"):  # Andy 23:24 Dec 20: checking by hand, his TAPPED tempo is the song's beat grid (not the
+        # file name's BPM): later regrids, Scan's half/double pick and Teach Scan use it. His markers stay the warp.
+        hb = float(edit["hand_bpm"])
+        g = beats_for(song)
+        if 40 <= hb <= 250 and andy_tempo(g[2]) != round(hb, 2):
+            b1h = fields.get("drop", before.get("drop"))
+            his_tempo_grid(song, hb, fields, before, np.asarray(g[0], float), b1h)
     if not edit.get("grid_only") and not edit.get("draft"):  # Andy 05:25: the instant grid rebuild after a Drop/Section move doesn't confirm; a Learn step save (Andy 07:44 Dec 15) doesn't either
         fields["confirmed"] = True
         fields["locked"] = True  # Andy 23:52: Confirm also locks

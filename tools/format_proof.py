@@ -395,6 +395,13 @@ def stem_offset(full, stem, sr, path=None):
 
 def name_bpm(path):
     """MIK BPM from the file name: our '101_Am Artist ...' or MIK's own 'Am - 101.12 - Artist ...'."""
+    if TAPPED is not None:  # the app: a tempo Andy set by hand outranks the name (Dec 20)
+        try:
+            t = TAPPED(path)
+            if t:
+                return float(t)
+        except Exception:  # noqa: BLE001
+            pass
     n = Path(path).name
     m = re.match(r"\s*(\d+(?:\.\d+)?)_", n) or re.match(r"\s*[A-G][#b]?m?\s*-\s*(\d+(?:\.\d+)?)\s*-\s", n)
     if m:
@@ -456,6 +463,7 @@ def _beat_this():
     return _BT
 
 
+TAPPED = None  # app hook: fn(path) -> the BPM Andy set by hand, or None
 FEEL = None  # app hook: fn(path, beats, downs, name_bpm) -> (beats, downs, note) or None
 
 

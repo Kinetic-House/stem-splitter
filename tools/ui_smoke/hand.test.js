@@ -58,6 +58,7 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   saves.length = 0; await p.evaluate(() => { S._hob = { w: S.warp, h: hitList(), l: [3, 7] }; }); await p.keyboard.press('Enter'); await p.waitForTimeout(200); await p.keyboard.press('s'); await p.waitForTimeout(1500);
   const sv = saves[saves.length - 1] || {}, dur = await p.evaluate(() => S.full ? S.full.dur : 0);
   ok('H14 S saves his markers as they are, end markers as the app\'s own, no regrid', sv.markers && sv.markers.length > 10 && !sv.regrid && !sv.rebuild && !sv.tempo, { n: (sv.markers || []).length, regrid: sv.regrid, tempo: sv.tempo });
+  ok('H14b the save carries his tapped tempo (the song\'s beat grid, not the file name\'s BPM)', Number.isInteger(sv.hand_bpm) && sv.hand_bpm > 40, { hand_bpm: sv.hand_bpm });
   // By hand outside Check
   ok('H15 a By hand button next to Warp', !!(await p.$('#warpbtn + #handbtn')));
   ok('H16 no page errors', errs.length === 0, errs);

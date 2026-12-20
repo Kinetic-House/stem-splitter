@@ -83,7 +83,8 @@ function handSetTempo(bpm) {
 }
 // opening a song: one he is setting by hand reopens as he left it; an unchecked Check song starts from scratch
 function handOpen() {
-  S.hand = null; if (!S.song || !S.warp) return;
+  S.hand = null; if (S.tapWarp && typeof tapWarpBack === 'function') tapWarpBack();  // Warp went off for the last song's tap: back on
+  if (!S.song || !S.warp) return;
   if (S.handSongs.has(S.song)) {
     const p = S.warp, a = p[0], z = p[p.length - 1], ed = p.length > 1 && (handEdgeAt(a) || handEdgeAt(z));
     const bpm = p.length > 1 ? Math.round(60 * (z[0] - a[0]) / ((z[1] - a[1]) || 1e-9)) : Math.round(tempoNow());
@@ -96,6 +97,7 @@ const handEdgeAt = (m) => { const d = handDur(); return m[0] !== 0 && (Math.abs(
 function handEdit(edit) {
   if (!handOn()) return edit; handFix();
   delete edit.regrid; delete edit.rebuild; delete edit.anchor; delete edit.tempo; delete edit.half; delete edit.double; delete edit.tempoMult;
+  if (S.hand.bpm) edit.hand_bpm = S.hand.bpm; // his tapped tempo: the song's beat grid on the server, outranking the file name's BPM
   edit.markers = S.warp; const t = S.warp.filter(handEdge).map((m) => m[1]); if (t.length) edit.auto_mk = (edit.auto_mk || []).concat(t);
   return edit;
 }

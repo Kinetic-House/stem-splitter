@@ -58,7 +58,11 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   ok('A9 Esc then the lightbulb comes back to the same song and question', back.song === s.song && !!back.hint, back);
   // ---- B. answer questions until two songs are set
   const seen = new Set([s.song]); let sets = 0, steps = 0, last = s.song;
-  while (steps < 40 && sets < 2) { await p.keyboard.press('Enter'); await wait(900); steps++; s = await st(); if (s.song !== last) { sets++; last = s.song; seen.add(s.song); } }
+  const handStep = () => p.evaluate(() => { if (!handOn()) return 'Enter'; if ($('#offask')) return 's'; if (!S.hand.bpm) handSetTempo(100); return 'Enter'; });  // Check by hand (Andy Dec 20): tap first; Next asks once about off-grid bars
+  const fakeSave = (r) => r.fulfill({ json: { ok: true } });  // the sandbox can't write his markers (no asdtool); the walk is what's tested
+  await p.route('**/api/song/save', fakeSave);
+  while (steps < 40 && sets < 2) { await p.keyboard.press(await handStep()); await wait(900); steps++; s = await st(); if (s.song !== last) { sets++; last = s.song; seen.add(s.song); } }
+  await p.unroute('**/api/song/save', fakeSave);
   ok('B1 Enter walks to the next song (2 songs set)', sets >= 2, { steps, songs: seen.size });
   const lockedNow = await p.evaluate(() => (S.lib || []).filter((d) => d.locked).length);
   ok('B2 set songs carry the Set flag', lockedNow >= 2, lockedNow);
