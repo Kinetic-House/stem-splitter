@@ -165,8 +165,8 @@ document.addEventListener('click', (e) => {
   const cy = e.target.closest && e.target.closest('#rpbot .rkcy'); if (cy) { const i = +cy.dataset.cy, n = rkResolve(rkCur().pads[i], rkParts()).length; S.rkCyc[i] = ((S.rkCyc[i] || 0) + 1) % Math.max(1, n); rkK(i).rep = Math.ceil(S.rkCyc[i] * 128 / Math.max(1, n)); return rkRender(); }
   const a = e.target.closest && e.target.closest('[data-rk]'); if (!a || !S.rk || a.disabled) return;
   if (a.dataset.rk === 'setdef') { S.rk.default = JSON.parse(JSON.stringify(S.rk.rack)); api('/api/rack/save', { rel: S.rk.rel, rack: S.rk.default, default: true }).then(() => status('Pad layout used for all songs', 2500)).catch((x) => status(x.message, 4000)); return rkRender(); }
-  if (a.dataset.rk === 'reset') { if (!confirm('Drop this song\'s own pad layout and stem settings? It goes back to the shared layout.')) return;
-    api('/api/rack/save', { rel: S.rk.rel, reset: true }).then((r) => { if (S.rk && r.rack) { S.rk.rack = r.rack; S.rk.own = false; S.rkCyc = {}; rkRender(); if (typeof renderSettings === 'function') renderSettings(); } }).catch((x) => status(x.message, 4000)); }
+  if (a.dataset.rk === 'reset') { const rel = S.rk.rel; askBox('Drop this song\'s own pad layout and stem settings?', 'Drop them', 'Enter', 'It goes back to the shared layout.').then((yes) => { if (!yes || !S.rk || S.rk.rel !== rel) return;
+    api('/api/rack/save', { rel: S.rk.rel, reset: true }).then((r) => { if (S.rk && r.rack) { S.rk.rack = r.rack; S.rk.own = false; S.rkCyc = {}; rkRender(); if (typeof renderSettings === 'function') renderSettings(); } }).catch((x) => status(x.message, 4000)); }); }
 });
 document.addEventListener('contextmenu', (e) => {
   const p = e.target.closest && e.target.closest('#rpbot .rkpad'); if (!p) return; e.preventDefault();

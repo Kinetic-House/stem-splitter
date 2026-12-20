@@ -42,7 +42,7 @@ function renderAsk() {
   box.innerHTML = `<div class="cap">${A.mode === 'start' ? 'Before listening' : 'Rename the files'} · ${n} song${n === 1 ? '' : 's'} · ${Math.min(A.i + 1, Q.length + 1)} of ${Q.length + 1}</div>
     <div class="prog"><div style="width:${Math.round((A.i + 1) / (Q.length + 1) * 100)}%"></div></div>
     <div class="q">${esc(last ? (A.mode === 'start' ? 'Ready to run' : 'Rename the files?') : cur[1])}</div>
-    <div class="help">${esc(last ? (A.mode === 'start' ? 'The scan runs by itself and suggests Bar 1 for every song. Afterwards Check (the lightbulb) walks you through each song, one question at a time. Every 5 songs you set, Scan learns from them and shows whether that is helping.' : 'Renames the stems with their .asd, adds (ful) to the end of each full song\'s name, then writes tags. Nothing changes the warp. Undo rename puts every name back.') : cur[2])}</div>
+    <div class="help">${esc(last ? (A.mode === 'start' ? 'The scan runs by itself and suggests Bar 1 for every song. Afterwards Check on the Lab tab walks you through each song, one question at a time. Teach Scan then learns from your checks and shows whether that is helping.' : 'Renames the stems with their .asd, adds (ful) to the end of each full song\'s name, then writes tags. Nothing changes the warp. Undo rename puts every name back.') : cur[2])}</div>
     ${last && A.mode === 'export' ? `<div class="help" style="line-height:1.6;color:#ddd">${(S.renPrev || []).map((e) => `${esc(e.from)}<br><span class="mut">→</span> <b>${esc(e.to)}</b>`).join('<br>') || '<span class="mut">Working out the new names…</span>'}</div>` : ''}
     ${last && A.mode === 'start' && S.preview ? (() => { const v = S.preview; return `<div class="help" style="line-height:1.7;color:#ddd">${v.songs} song${v.songs === 1 ? '' : 's'}<br>
       ${v.stems ? `${ic('check', 12)} ${v.stems} have stems: reused (no cloud cost)<br>` : ''}${v.warped && !v.redo ? `${ic('check', 12)} ${v.warped} warped: warps kept<br>` : ''}
@@ -92,9 +92,9 @@ function nameExample(s) {
 }
 // ---------- Beat finder: tunable numbers, scored live against the songs Andy teaches it with ----------
 const TUNE_LABELS = { drop: ['Bar 1', { kick: 'Kick', bass: 'Bass', other: 'Keys, guitars, horns', drm: 'Whole kit', dens: 'Whole band' }],
-  intro: ['Groove intro', { sim: 'Sounds like the groove', run: 'Lasts at least', loud: 'Loud enough', spread: 'Tempo steady within' }],
+  intro: ['Intro', { sim: 'Sounds like the main part', run: 'Lasts at least', loud: 'Loud enough', spread: 'Tempo steady within' }],
   fill: ['Drum fill', { on: 'Find drum fills', ratio: 'Busier than a normal bar by', shortest: 'Fill is at least', longest: 'Fill is at most' }] };
-const TUNE_HINTS = { drop: 'Where the whole band kicks in (vocals ignored): each part\'s level vs the main groove. Ones too early? Turn up. Too late? Turn down.',
+const TUNE_HINTS = { drop: 'Where the whole band kicks in (vocals ignored): each part\'s level vs the main part. Bar 1 too early? Turn up. Too late? Turn down.',
   intro: 'A grooving intro (drum break, bass riff) gets an Intro marker. Turn up for fewer Intros.',
   fill: 'The fill into Bar 1 (or the strongest later one) gets its own (fill) clip. False fills? Turn "busier by" up. Missed fills? Turn it down.' };
 // how a Beat finder number reads to a musician: % of the groove, bars, or ± tempo
@@ -215,13 +215,13 @@ $('#settings').addEventListener('change', async (e) => {
   S.settings[k] = v; S.settings = await api('/api/settings', S.settings); renderSettings(); listChanged(); renderTray();
 });
 $('#settings').addEventListener('click', async (e) => {
-  if (e.target.closest('#presaveas')) { const n = prompt('Name this preset (e.g. Motown soul):', ''); if (!n || !n.trim()) return;
-    if ((S.pre.options || []).some(([v]) => v === n.trim()) && !confirm(`"${n.trim()}" already exists. Replace it?`)) return;
+  if (e.target.closest('#presaveas')) { const n = await typeBox('Name this preset', '', 'Save', 'e.g. Motown soul'); if (!n) return;
+    if ((S.pre.options || []).some(([v]) => v === n.trim()) && !(await askBox(`<b>${esc(n.trim())}</b> already exists. Replace it?`, 'Replace', 'Enter'))) return;
     try { S.pre = await api('/api/preset/saveas', { new: n.trim(), params: S.pre.params, folder: curFolder() }); renderSettings(); status(`Saved preset "${n.trim()}".`); } catch (x) { status(String(x.message || x), 5000); } return; }
-  if (e.target.closest('#predel')) { const n = S.pre.name; if (!confirm(`Delete preset "${n}"? Folders keep their copies.`)) return;
+  if (e.target.closest('#predel')) { const n = S.pre.name; if (!(await askBox(`Delete the preset <b>${esc(n)}</b>?`, 'Delete', 'Enter', 'Folders keep their copies.'))) return;
     S.pre = await api('/api/preset/delete', { name: n, folder: curFolder() }); renderSettings(); status(`Deleted "${n}".`); return; }
   if (e.target.closest('#preuse')) { const f = curFolder(), n = S.pre.name, fn = (f || 'Music Stems').split('/').pop();
-    if (!confirm(`Use "${n ? n.replace(/^Folder: /, '') : 'Default'}" for ${fn}?\n\n${fn} gets its own copy, replacing its current settings. Done songs change only when you rescan the folder.`)) return;
+    if (!(await askBox(`Use <b>${esc(n ? n.replace(/^Folder: /, '') : 'Default')}</b> for ${esc(fn)}?`, 'Use it', 'Enter', `${esc(fn)} gets its own copy, replacing its current settings. Done songs change only when you rescan the folder.`))) return;
     S.pre = await api('/api/preset/use', { name: n, folder: f }); renderSettings(); status(`${fn}: copy of "${n ? n.replace(/^Folder: /, '') : 'Default'}"`); return; }
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.shpick != null) { if (typeof shAct === 'function') shAct('pick'); return; }

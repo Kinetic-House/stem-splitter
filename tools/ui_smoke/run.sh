@@ -23,5 +23,6 @@ node "$HERE/rescan.test.js" "http://localhost:$PORT/" || rc=1  # one smart Resca
 node "$HERE/teach.test.js" "http://localhost:$PORT/" || rc=1  # one way Scan learns (Andy 2026-12-20)
 node "$HERE/bar1one.test.js" "http://localhost:$PORT/" || rc=1  # a new 1 always redraws the grid (Andy 2026-12-20)
 node "$HERE/undo.test.js" "http://localhost:$PORT/" || rc=1  # one Undo list in the footer (Andy 2026-12-20)
+node "$HERE/popups.test.js" "http://localhost:$PORT/" || rc=1  # every question in the dark box, no old words (Andy 2026-12-20)
 node "$HERE/monitor.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # the one big-monitor shot (Andy 2026-12-18)
 pkill -f sandbox_server.py; exit $rc

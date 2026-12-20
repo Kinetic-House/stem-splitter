@@ -192,6 +192,41 @@ def rename_run(run_id: int, name: str, what: str | None = None) -> dict:
     return view()
 
 
+MISFIT = "grid won't line up"  # engine.stem_length_flags: a stem shorter or longer than the song (trimmed?)
+
+
+def _misfit(x: dict) -> bool:
+    """Andy 17:59 Dec 20: "skip songs that grids don't line up": a song whose stems aren't the song's length can't be
+    checked fairly (its grid can't line up on them), so it never goes in a test."""
+    return any(MISFIT in str(f) for f in (x.get("flags") or []))
+
+
+def drop_misfits(run_id: int | None = None) -> list:
+    """Take the songs whose grids can't line up out of a test (default: the newest). Returns the songs taken out."""
+    tr = {x.get("rel"): x for x in E.tray()}
+    with _LOCK:
+        d = _read()
+        if not d["runs"]:
+            return []
+        run = next((r for r in d["runs"] if r["id"] == run_id), None) if run_id is not None else d["runs"][-1]
+        if not run:
+            return []
+        out = [r for r in run["rels"] if _misfit(tr.get(r) or {})]
+        if out:
+            run["rels"] = [r for r in run["rels"] if r not in out]
+            run.setdefault("dropped", []).extend(out)
+            _write(d)
+    if out:
+        with train._LOCK:
+            t = train._read()
+            for r in out:
+                x = (t.get("songs") or {}).get(r)
+                if x and x.get("test") == run["id"]:
+                    x.pop("test", None)
+            train._write(t)
+    return out
+
+
 def _candidates(tray: list, taken: set) -> list:
     """Songs the scan has been through, with stems, never set (Andy 04:11 Dec 18: none of his set songs), with a beat,
     never in a run."""
@@ -203,7 +238,7 @@ def _candidates(tray: list, taken: set) -> list:
     out = []
     for x in tray:
         r = x.get("rel") or ""
-        if (x.get("st") != "done" or x.get("reviewed") or x.get("pile") == "nobeat" or r in taken or r in answered
+        if (x.get("st") != "done" or x.get("reviewed") or x.get("pile") == "nobeat" or r in taken or r in answered or _misfit(x)
                 or (T.get(r) or {}).get("confirmed_at") or (T.get(r) or {}).get("checked")  # checked anywhere: his answer already
                 or "/Stems/" in r or r.startswith("@")):
             continue

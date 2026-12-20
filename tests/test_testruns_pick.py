@@ -94,3 +94,23 @@ def test_checked_songs_left_out_and_new_test_scans(monkeypatch):
     run = store["runs"][-1]
     assert run["name"] == "Beats + Bar 1 test" and len(run["rels"]) == 25
     assert got == {"only": run["rels"], "rescan": True}
+
+
+def test_songs_whose_grid_cant_line_up_are_skipped(monkeypatch):
+    """Andy 17:59 Dec 20: "skip songs that grids dont line up" (stems shorter than the song)."""
+    _patch(monkeypatch)
+    bad = "Soul/Album/90_Am Artist - Song 0.flac"
+    rows = _tray()
+    for x in rows:
+        if x["rel"] == bad:
+            x["flags"] = ["drm stem is 3.20 s shorter than the song (trimmed?): its grid won't line up"]
+    monkeypatch.setattr(E, "tray", lambda: rows)
+    assert bad not in testruns.pick(200)
+    store = {"runs": [{"id": 3, "rels": [bad, "Soul/Album/91_Am Artist - Song 1.flac"]}]}
+    monkeypatch.setattr(testruns, "_read", lambda: store)
+    monkeypatch.setattr(testruns, "_write", lambda d: None)
+    t = {"songs": {bad: {"test": 3}}}
+    monkeypatch.setattr(train, "_read", lambda: t)
+    monkeypatch.setattr(train, "_write", lambda d: None)
+    assert testruns.drop_misfits() == [bad]
+    assert store["runs"][0]["rels"] == ["Soul/Album/91_Am Artist - Song 1.flac"] and "test" not in t["songs"][bad]
