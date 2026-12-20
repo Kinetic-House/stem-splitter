@@ -1,15 +1,13 @@
 """Re-deciding songs from what the app already heard (hear.py), and the number search the To answer list uses.
 
 The tuning-round buttons (Find better tuning / Use it) are gone: the To answer list's "fix the rest like this"
-box (questions.py) uses score/_search here, and "Update N to today's Drop" uses replace_unconfirmed. Only
+box (questions.py) uses score/_search here. Only
 unconfirmed songs ever change; the old .asd is kept in asd-history.
 """
 from __future__ import annotations
 
 import random
-import threading
 import time
-from pathlib import Path
 
 import numpy as np
 
@@ -100,64 +98,6 @@ def _search(data, ans, start, rounds=3, seed=0):
         if not moved:
             break
     return best, bs
-
-
-def replace_unconfirmed(prefix: str | None = None, only_off: bool = False, rels=None, sample: int = 0):
-    """Give unconfirmed songs today's Drop, Section and warp (only_off: just those whose saved warp's Drop is
-    off today's pick). Old .asd files go to asd-history; confirmed songs are never touched."""
-    if E.JOB["running"]:
-        return {"error": "a job is running"}
-    todo = [x for x in E.tray() if x.get("st") == "done" and not x.get("reviewed")
-            and (not prefix or x["rel"].startswith(prefix)) and (not only_off or x.get("saved_off"))
-            and (not rels or x["rel"] in rels)]
-    if sample and len(todo) > sample:  # Andy 2026-12-12 20:13: a test on N songs of different types first
-        todo = _spread(todo, sample)
-    E.JOB.update(running=True, kind="retune", step="Re-placing markers", song="", done=0, total=len(todo), error=None)
-
-    def go():
-        moved = 0
-        try:
-            for x in todo:
-                if E.JOB.get("stop"):
-                    E._log("stopped by request (between songs)")
-                    break
-                E.JOB.update(song=Path(x["rel"]).stem)
-                try:
-                    moved += bool(redecide(x["rel"]))
-                except Exception as e:  # noqa: BLE001
-                    E._log(f"{Path(x['rel']).name}: not re-placed ({e})")
-                E.JOB["done"] += 1
-            E._log(f"{moved} unconfirmed song{'s' if moved != 1 else ''} got today's Drop and a new warp "
-                   f"(old warps kept in asd-history)")
-        finally:
-            E.JOB.update(running=False, step="", song="", stop=False)
-    E.JOB["stop"] = False
-    threading.Thread(target=go, daemon=True).start()
-    return {"n": len(todo), "rels": [x["rel"] for x in todo]}
-
-
-def _spread(todo: list, n: int) -> list:
-    """n songs spread over the kinds of song: take turns between (how it opens, first reason), most common first."""
-    groups: dict = {}
-    for x in sorted(todo, key=lambda x: x["rel"]):
-        k = (x.get("opening") or "?", (x.get("pile_why") or ["?"])[0].split(" (")[0][:40])
-        groups.setdefault(k, []).append(x)
-    order = sorted(groups, key=lambda k: -len(groups[k]))
-    out, artists = [], {}
-
-    def artist(x):
-        st = Path(x["rel"]).stem
-        return st.split(" - ")[0].strip().lower()
-    while len(out) < n and any(groups[k] for k in order):
-        for k in order:
-            if groups[k] and len(out) < n:
-                # within a kind, the artist used least so far (Andy 20:2x: 24 of 50 were Barry White)
-                g = groups[k]
-                i = min(range(len(g)), key=lambda j: (artists.get(artist(g[j]), 0), abs(j - len(g) // 2)))
-                x = g.pop(i)
-                artists[artist(x)] = artists.get(artist(x), 0) + 1
-                out.append(x)
-    return out
 
 
 def redecide(rel: str) -> bool:

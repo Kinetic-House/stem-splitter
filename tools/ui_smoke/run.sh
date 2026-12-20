@@ -19,5 +19,6 @@ for i in $(seq 40); do curl -s -o /dev/null "localhost:$PORT/" && break; sleep 0
 node "$HERE/bars.test.js" "http://localhost:$PORT/" || rc=1
 node "$HERE/click.test.js" "http://localhost:$PORT/" || rc=1
 node "$HERE/scores.test.js" "http://localhost:$PORT/" || rc=1  # scores on the Lab tab only (Andy 2026-12-20)
+node "$HERE/rescan.test.js" "http://localhost:$PORT/" || rc=1  # one smart Rescan (Andy 2026-12-20)
 node "$HERE/monitor.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # the one big-monitor shot (Andy 2026-12-18)
 pkill -f sandbox_server.py; exit $rc

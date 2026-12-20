@@ -445,8 +445,8 @@ function bubblePlace() {
 whenReady(shellInit);
 
 
-// Andy 2026-12-16 08:07: right-click a folder in the Home tree: Rescan this folder (from scratch, his set and answered
-// songs kept, with an undo), Undo last rescan, Rescan drive (was in the ⋯ menu). Dec 20: and the Fix songs tools.
+// Andy 2026-12-16 08:07: right-click a folder in the Home tree: Rescan this folder (Dec 20: only what's out of date,
+// his songs kept, with an undo), Undo last rescan, Rescan drive (was in the ⋯ menu). Dec 20: and the Fix songs tools.
 document.addEventListener('contextmenu', async (e) => { const row = e.target.closest && e.target.closest('#rptop .rptr[data-open]'); if (!row) return; e.preventDefault(); e.stopPropagation();
   const rel = row.dataset.open, run = S.job && S.job.running, nP = probCount();
   // Andy 08:15: the footer under the folder tree is gone; its buttons live here (Scan N new, Pause scan, problems, Change folder)
@@ -454,20 +454,42 @@ document.addEventListener('contextmenu', async (e) => { const row = e.target.clo
   if (!rel) return showCtx((run ? [['Pause scan', () => shAct('pause')]] : []).concat(tail.slice(1)), e);
   const name = row.querySelector('.nm') ? row.querySelector('.nm').textContent : rel; let plan = null;
   try { plan = await api('/api/rescan/plan', { prefix: rel }); } catch (x) { return status(x.message, 4000); }
-  const n = plan.redo.length + plan.new.length, last = plan.last && plan.last.stamp, items = [];
+  const n = rescanRels(plan, false).length, nAll = rescanRels(plan, true).length, last = plan.last && plan.last.stamp, items = [];
   const nNew = rel === S.folder ? startRels().length : plan.new.length;  // the open folder counts like the old button (ticked songs, songs not listed yet)
   if (run) items.push(['Pause scan', () => shAct('pause')]); else if (nNew) items.push([`Scan ${nNew.toLocaleString()} new…`, () => scanNew(rel)]);
-  items.push(run ? ['Rescan this folder (pause the scan first)', () => status('Pause the scan first', 2500)] : [n ? `Rescan this folder (${n.toLocaleString()} song${n === 1 ? '' : 's'})…` : 'Rescan this folder (nothing to rescan)', () => rescanFolder(rel, name, plan)]);
+  items.push(run ? ['Rescan this folder (pause the scan first)', () => status('Pause the scan first', 2500)] : [n ? `Rescan this folder (${n.toLocaleString()} out of date)…` : nAll ? 'Rescan this folder (all up to date)…' : 'Rescan this folder (nothing to rescan)', () => rescanFolder(rel, name, plan)]);
   if (last) items.push([`Undo last rescan (${plan.last.n} song${plan.last.n === 1 ? '' : 's'})`, () => rescanUndo(last)]);
   items.push(...fixItems(rel));  // Fix songs, under Rescan (Andy's card 04:15 Dec 20)
   items.push(...tail);
   showCtx(items, e); }, true);
 function probCount() { let n = 0; for (const d of S.lib || []) if (['failed', 'damaged', 'nobeat'].includes(songState(trayOf(d.rel)))) n++; return n; }
 async function scanNew(rel) { if (S.folder !== rel) await openFolder(rel); if (S.folder !== rel) return; S.rescanList = null; S.startList = startRels(); S.drop = null; ask('start'); }
-async function rescanFolder(rel, name, plan) { const n = plan.redo.length + plan.new.length; if (!n) return status(plan.kept ? `Nothing to rescan · all ${plan.kept} songs are set` : 'No scanned songs here yet', 4000);
-  if (!confirm(`Rescan "${name}" from scratch?\n\n${plan.redo.length} finished song${plan.redo.length === 1 ? '' : 's'}: grid, warp and the app's markers are done again.${plan.new.length ? `\n${plan.new.length} not scanned yet: scanned too.` : ''}\n${plan.kept ? `${plan.kept} song${plan.kept === 1 ? '' : 's'} you set or answered: kept as they are.` : ''}\n\nStems are reused (no splitting). Everything is backed up: right-click the folder > Undo last rescan.`)) return;
-  if (S.folder !== rel) await openFolder(rel); if (S.folder !== rel) return;  // unsaved changes: the leave pop-up asks first
-  S.rescanFolder = rel; S.startList = S.rescanList = plan.redo.concat(plan.new); S.rescanAll = false; S.drop = null; ask('start'); }
+// Andy's card 07:25 Dec 20 (one smart Rescan): one pop-up that says what happens to each kind of song, then runs.
+// Redoes only what's out of date (not scanned yet, scanned by an older Scan, scanned with other Scan settings); the box
+// also takes the songs that are up to date. His songs (set, answered, Beats or Bar 1 checked) never change.
+function rescanRels(plan, all) { return plan.new.concat(plan.older, plan.settings, all ? plan.fresh : []); }
+async function rescanFolder(rel, name, plan) {
+  if (!rescanRels(plan, true).length) return status(plan.kept ? `Nothing to rescan · all ${plan.kept.toLocaleString()} songs are yours` : 'No songs here yet', 4000);
+  let el = $('#rescanask'); if (el) el.remove(); { el = document.createElement('div'); el.id = 'rescanask'; el.className = 'waveask'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Rescan this folder'); document.body.appendChild(el); }
+  const pl = (k) => `${k.toLocaleString()} song${k === 1 ? '' : 's'}`, card = (id, t, sub, pri) => `<button class="la-card ${pri || ''}" id="${id}"><b>${t}</b><span>${sub}</span></button>`;
+  const line = (k, what) => (k ? `<li><b>${pl(k)}</b> ${what}</li>` : '');
+  const draw = () => { const all = !!el.dataset.all, n = rescanRels(plan, all).length;
+    el.innerHTML = `<div class="la-box rs-box"><div class="la-q">Rescan <b>${esc(name)}</b>?</div><ul class="rs-list">
+      ${line(plan.new.length, 'not scanned yet: scanned')}${line(plan.older.length, "scanned by an older Scan: today's Bar 1, grid, warp and markers")}
+      ${line(plan.settings.length, 'scanned with other Scan settings: done again with this folder\'s settings')}
+      ${!plan.new.length && !plan.older.length && !plan.settings.length ? '<li>Every song here is up to date.</li>' : ''}</ul>
+      ${plan.fresh.length ? `<label class="rs-all"><input type="checkbox" id="rs-all" ${all ? 'checked' : ''}> Also redo the ${pl(plan.fresh.length)} already up to date (slower)</label>` : ''}
+      <div class="rs-keep">${plan.kept ? `${pl(plan.kept)} you set, answered or checked never change${plan.kept === 1 ? 's' : ''}. ` : ''}Stems are reused. Undo it from this folder's right-click menu.</div>
+      <div class="la-b">${card('rs-go', n ? `Rescan ${pl(n)}` : 'Nothing to rescan', n ? 'Enter' : 'Tick the box to redo them', 'pri')}${card('rs-no', 'Cancel', 'Esc')}</div></div>`;
+    const go = el.querySelector('#rs-go'); go.disabled = !n; (n ? go : el.querySelector('#rs-no')).focus(); };
+  const close = () => el.remove();  // removed, not hidden: edit.js's Enter-to-Set waits while any .waveask exists
+  const run = async () => { const rels = rescanRels(plan, !!el.dataset.all); if (!rels.length) return; close();
+    if (S.folder !== rel) await openFolder(rel); if (S.folder !== rel) return;  // unsaved changes: the leave pop-up asks first
+    try { await api('/api/batch', { rels, folder: rel, rescan: true }); status(`Rescanning ${pl(rels.length)}…`, 4000); listChanged(); refreshTray(); } catch (x) { status(x.message, 5000); } };
+  el.style.display = 'flex'; draw();
+  el.onchange = (e) => { if (e.target.id === 'rs-all') { e.target.checked ? (el.dataset.all = '1') : delete el.dataset.all; draw(); } };
+  el.onclick = (e) => { const b = e.target.closest('button'); if (b && b.id === 'rs-go') run(); else if ((b && b.id === 'rs-no') || e.target === el) close(); };
+  el.dataset.keys = ''; el._keys = (e) => { if (e.key === 'Escape') { e.preventDefault(); close(); } else if (e.key === 'Enter' && !e.repeat) { e.preventDefault(); e.target.id === 'rs-no' ? close() : run(); } }; }  // hooks.js: no app shortcut under it
 async function rescanUndo(stamp) { if (!confirm('Put every song of the last rescan back as it was (grid, warp, markers)?')) return;
   try { const r = await api('/api/rescan/undo', { stamp }); status(`Put back ${r.n} song${r.n === 1 ? '' : 's'}.`, 4000); listChanged(); refreshTray(); if (S.song) openSong(S.song, true); } catch (x) { status(x.message, 5000); } }
 async function rescanSongs(rels) { if (S.job && S.job.running) return status('Pause the scan first', 2500); rels = rels.filter((r) => { const x = trayOf(r); return !x || !['running', 'queued'].includes(x.st); }); if (!rels.length) return;

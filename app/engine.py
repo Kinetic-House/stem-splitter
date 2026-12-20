@@ -36,7 +36,7 @@ LOCK = threading.RLock()
 DEFAULT_ANSWERS = {"feel": "auto"}  # clip starts and the pickup went (every clip starts on Bar 1, Andy 06:26 Dec 18)
 DEFAULT_SETTINGS = {
     "nOrder": "BPM_Key Artist - Song (tag)", "nKey": "A#m", "nBpm": "Whole (118)", "nOff": "On (+1)", "nClash": "V2",
-    "nArt": "Plain (no apostrophes/accents)", "keepDone": "On",
+    "nArt": "Plain (no apostrophes/accents)",
     "streamSplit": False,  # speed review (Andy 19:36): one long Modal run, each song split as it lands; off until tested on a few songs
     "parallel": 2,  # Andy 2026-12-12 11:08 (2 after the 3-at-once sort swapped on the 16 GB Mac): songs listened to at once (worker processes); 1 = one at a time
     "startDb": {"drm": -20, "fill": -20, "vox": -40, "ton": -40},
@@ -2170,11 +2170,11 @@ def batch_preview(rels: list, rescan: bool = False) -> dict:
             stems += 1
         if has_warp(p):
             warped += 1
-            if st and x.get("st") not in ("waiting", "queued", "failed") and settings().get("keepDone", "On") != "Off" and not rescan:
+            if st and x.get("st") not in ("waiting", "queued", "failed") and not rescan:
                 done += 1  # stems and a warp already: Start leaves it alone (tray_add counts it as done)
     split = n - stems - damaged
     return {"songs": n, "stems": stems, "warped": warped, "damaged": damaged, "split": split, "cost": round(split * 0.016, 2),
-            "done": done, "run": n - damaged - done, "redo": warped if settings().get("keepDone", "On") == "Off" or rescan else 0, "rescan": rescan}
+            "done": done, "run": n - damaged - done, "redo": warped if rescan else 0, "rescan": rescan}
 
 
 def clips(song: Path, answers: dict):
@@ -3523,8 +3523,6 @@ def start_batch(answers: dict, only=None, rescan=False):
     rescan: 'Rescan this folder' (Andy 2026-12-16): finished songs that aren't his are reset first (with an undo)."""
     if only and rescan and not JOB["running"]:
         rescan_start(only, his_too=rescan == "all")
-    if only and settings().get("keepDone", "On") == "Off" and not JOB["running"]:
-        redo_done(only)  # Andy 2026-12-12: setting to re-run songs that are already done
     if only:
         tray_add(only)
     with LOCK:
@@ -3552,26 +3550,6 @@ def start_batch(answers: dict, only=None, rescan=False):
     threading.Thread(target=_battery_watch, daemon=True).start()
 
 
-def redo_done(rels):
-    """'Keep finished songs: Off': picked songs that already have stems and a warp run again from Grid. Andy
-    2026-12-12: the old warp is simply removed (no backup); the stems' .asd are rewritten from the new one. Its
-    Drop/Intro marks are cleared so the finders place them again."""
-    tr = {x["rel"]: x for x in tray()}
-    for r in rels:
-        p = rel_to_path(r)
-        x = tr.get(r) or {}
-        if x.get("st") in ("waiting", "queued", "failed", "running") or not (song_status(p) and has_warp(p)):
-            continue
-        asd = p.with_name(p.name + ".asd")
-        if asd.exists():
-            asd.unlink()
-        save_mark(p, drop=None, intro=None, intro_time=None, intro_beat=None, pickup_time=None, pickup_beat=None, confirmed=False)
-        forget_beats(p)  # the grid is tracked again with the current rules
-        if r in tr:
-            tray_update(r, st="waiting", steps={}, flags=[], reviewed=False, auto=None)
-        _log(f"Re-running {p.name} (old warp removed)")
-
-
 RESCAN_UNDO = "rescan"
 
 
@@ -3581,22 +3559,90 @@ def _his_work(rel: str, m: dict, x: dict, ans: dict) -> bool:
                 or m.get("fill_checked") or x.get("reviewed") or rel in ans)
 
 
+# Andy 2026-12-20 (card: one smart Rescan): bump when Scan's own rules change, so Rescan counts every song scanned
+# before as "scanned by an older Scan". 2 = Scan keeps its tempo/feel/marker guesses (PR 321, Dec 20).
+SCAN_VERSION = 2
+SIG_KEYS = ("markerEvery", "driftMs", "offDrumsMs")  # the Preferences > Scan settings that change a scan's result
+
+
+def scan_sig(p: Path) -> str:
+    """The Scan settings a song was scanned with (its folder's preset numbers and Preferences > Scan values)."""
+    import hashlib
+    s = settings(p.parent)
+    try:
+        name = (s.get("folder_tuning") or {}).get(path_to_rel(p.parent))
+    except ValueError:
+        name = None
+    tun = {k: v for k, v in (((s.get("tunings") or {}).get(name) or {}) if name else (s.get("tuning") or {})).items() if k != "settings"}
+    blob = json.dumps([groove_params(), tun, {k: s.get(k) for k in SIG_KEYS}], sort_keys=True, default=str)
+    return hashlib.sha1(blob.encode()).hexdigest()[:12]
+
+
+def _checked_beats(rel: str, ck: dict) -> bool:
+    return bool(ck.get(rel, set()) & {0, 7})  # he checked or fixed its Beats or Bar 1 (train.checked_steps)
+
+
+def keeps(rel: str, m: dict, x: dict, ans: dict, ck: dict) -> bool:
+    """Andy 2026-12-20: the one keep-rule for every redo of Scan. A song he set, answered, or whose Beats or Bar 1 he
+    checked never changes."""
+    return _his_work(rel, m, x, ans) or _checked_beats(rel, ck)
+
+
+def _checked() -> dict:
+    try:
+        import train
+        return train.checked_steps()
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def stale_why(x: dict, m: dict, sigs: dict | None = None) -> str | None:
+    """Why a finished song is out of date: 'older' (scanned by an older Scan) or 'settings' (scanned with other Scan
+    settings than its folder has now). None = up to date."""
+    v = x.get("scan_v")
+    if v is None:
+        g = m.get("app_guess") or {}
+        if "tempo" not in g and "feel" not in g:  # scanned before Scan kept its beat guesses
+            return "older"
+    elif int(v) < SCAN_VERSION:
+        return "older"
+    if x.get("saved_off"):  # Sort into piles found its saved Bar 1 off from today's pick
+        return "older"
+    sg = x.get("scan_sig")
+    if sg:
+        p = rel_to_path(x["rel"])
+        key = str(p.parent)
+        if sigs is not None and key not in sigs:
+            sigs[key] = scan_sig(p)
+        if sg != (sigs[key] if sigs is not None else scan_sig(p)):
+            return "settings"
+    return None
+
+
 def rescan_plan(prefix: str) -> dict:
-    """The songs under a folder (and its subfolders) that 'Rescan this folder' would run again, and the ones it keeps."""
+    """Andy 2026-12-20 (one smart Rescan): the songs under a folder (and its subfolders) by what Rescan does to them.
+    new = not scanned yet, older = scanned by an older Scan, settings = scanned with other Scan settings,
+    fresh = up to date (redone only when he ticks the box), kept = his (set, answered, Beats/Bar 1 checked)."""
     pre = prefix.strip("/") + "/" if prefix.strip("/") else ""
-    ans, redo, new, kept = answer_key(), [], [], []
+    ans, ck, sigs = answer_key(), _checked(), {}
+    out = {"new": [], "older": [], "settings": [], "fresh": [], "kept": 0}
     for x in tray():
         r = x["rel"]
         if not r.startswith(pre) or x.get("st") in ("running", "queued"):
             continue
         if x.get("st") in ("waiting", "failed"):
-            new.append(r)
+            out["new"].append(r)
             continue
         p = rel_to_path(r)
         if not p.exists():
             continue
-        (kept if _his_work(r, mark_of(p), x, ans) else redo).append(r)
-    return {"redo": redo, "new": new, "kept": len(kept)}
+        m = mark_of(p)
+        if keeps(r, m, x, ans, ck):
+            out["kept"] += 1
+            continue
+        out[stale_why(x, m, sigs) or "fresh"].append(r)
+    out["redo"] = out["older"] + out["settings"]
+    return out
 
 
 def rescan_start(rels, his_too: bool = False) -> str | None:
@@ -3605,11 +3651,11 @@ def rescan_start(rels, his_too: bool = False) -> str | None:
     backed up first (marks, grid, the song's and stems' .asd, its tray row): undo_rescan puts it all back."""
     plan_redo = set()
     tr = {x["rel"]: x for x in tray()}
-    ans = answer_key()
+    ans, ck = answer_key(), _checked()
     for r in rels:
         x = tr.get(r) or {}
         p = rel_to_path(r)
-        if x.get("st") in ("waiting", "queued", "failed", "running") or not p.exists() or (not his_too and _his_work(r, mark_of(p), x, ans)):
+        if x.get("st") in ("waiting", "queued", "failed", "running") or not p.exists() or (not his_too and keeps(r, mark_of(p), x, ans, ck)):
             continue  # his_too: songs he picked by hand in the list (Andy 08:09) are redone even if set
         plan_redo.add(r)
     if not plan_redo:
@@ -4215,7 +4261,11 @@ def _after_clips(s, r, answers, pre, flags, b, pile_in, note, t0, t1, took):
             earn.keep_guess(s)
         except Exception as e:  # noqa: BLE001
             _log(f"{s.name}: guesses not kept ({e})")
-        tray_update(r, st="done", flags=flags, reviewed=False, done_at=time.time(), **pile)
+        try:
+            sig = scan_sig(s)
+        except Exception:  # noqa: BLE001
+            sig = None
+        tray_update(r, st="done", flags=flags, reviewed=False, done_at=time.time(), scan_v=SCAN_VERSION, scan_sig=sig, saved_off=0.0, **pile)
         JOB["done"] += 1
         heard = " · ".join(f"{k} {v:.1f}" for k, v in (pre.get("secs") or {}).items())
         _log(f"stopwatch {s.name}: " + (f"listening {heard} · " if heard else "")
