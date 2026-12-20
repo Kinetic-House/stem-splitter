@@ -372,9 +372,9 @@ def bass_entry(y, sr, beats, t_drop, max_bars=4, ratio_db=-6.0):
     return float(beats[kd + 4 * moved]), moved, prof
 
 
-def onset_envelope(y, sr, hop=256, n=1024, fmax=None):
-    """Spectral-flux onset envelope of the full mix (numpy only); fmax = only the bins below fmax Hz (the low end).
-    Returns (env, seconds per frame)."""
+def onset_envelope(y, sr, hop=256, n=1024, fmax=None, fmin=None):
+    """Spectral-flux onset envelope of the full mix (numpy only); fmax = only the bins below fmax Hz (the low end),
+    fmin = only the bins from fmin Hz up. Returns (env, seconds per frame)."""
     mono = y.mean(axis=1).astype(np.float32)
     frames = np.lib.stride_tricks.sliding_window_view(mono, n)[::hop] * np.hanning(n).astype(np.float32)
     env = np.empty(len(frames), np.float32)
@@ -383,6 +383,8 @@ def onset_envelope(y, sr, hop=256, n=1024, fmax=None):
         m = np.log1p(100 * np.abs(np.fft.rfft(frames[i:i + 4096], axis=1)))
         if fmax:
             m = m[:, : max(2, int(fmax * n / sr) + 1)]
+        if fmin:
+            m = m[:, min(m.shape[1] - 2, int(fmin * n / sr)):]
         d = np.diff(m, axis=0, prepend=m[:1] if prev is None else prev[None])
         env[i:i + len(m)] = np.maximum(d, 0).sum(axis=1)
         prev = m[-1]
@@ -638,6 +640,70 @@ def _attacks(path, rb, fmax, win, min_rise):
     return out
 
 
+def lowest_note(src, sr, t0, t1, lo=40.0, hi=400.0, n=8192):
+    """Andy 21:52 Dec 20: "in drumless stretches use the lowest frequency in that section for the tonal stem". The
+    lowest note really played between t0 and t1: the lowest peak of the stretch's average spectrum (lo-hi Hz) that
+    reaches a quarter of the strongest peak there (a rumble or a faint bleed stays under that). Hz, or None."""
+    mono = src.mean(axis=1).astype(np.float32)
+    a, z = int(t0 * sr), min(len(mono), int(t1 * sr))
+    if z - a < n:
+        return None
+    starts = np.linspace(a, z - n, num=min(200, max(1, (z - a) // n)), dtype=int)
+    win = np.hanning(n).astype(np.float32)
+    spec = np.mean([np.abs(np.fft.rfft(mono[i:i + n] * win)) for i in starts], axis=0)
+    f = np.fft.rfftfreq(n, 1 / sr)
+    sel = (f >= lo) & (f <= hi)
+    fs, sp = f[sel], np.convolve(spec[sel], np.ones(3) / 3, mode="same")
+    if not len(sp) or sp.max() <= 0:
+        return None
+    top = sp.max()
+    for i in range(1, len(sp) - 1):
+        if sp[i] >= 0.25 * top and sp[i] >= sp[i - 1] and sp[i] >= sp[i + 1]:
+            return float(fs[i])
+    return None
+
+
+def lowest_note_attacks(path, rb, quiet_k, win=0.06, min_rise=2.0, floor=0.25):
+    """Per beat of rb inside the drumless stretches (quiet_k): the attack of the stretch's lowest note (lowest_note,
+    its band from a third below to an octave and a fifth above), only when it is a clear transient: at least min_rise x
+    the local median AND at least `floor` of the stretch's strong attacks (95th percentile), so stem bleed and rumble
+    don't count. Other beats: None. None when the stem can't be read."""
+    if path is None or "Silent stems" in str(path) or not Path(path).exists():
+        return None
+    try:
+        src, ssr = sf.read(str(path), always_2d=True, dtype="float32")
+    except Exception:  # noqa: BLE001
+        return None
+    out = [None] * len(rb)
+    k = 0
+    while k < len(rb):
+        if not quiet_k[k]:
+            k += 1
+            continue
+        j = k
+        while j < len(rb) and quiet_k[j]:
+            j += 1
+        t0, t1 = float(rb[k]), float(rb[j - 1])
+        f0 = lowest_note(src, ssr, t0, t1)
+        if f0:
+            env, dt = onset_envelope(src, ssr, n=2048, fmin=f0 / 1.25, fmax=f0 * 3.0)
+            ia, iz = int(t0 / dt), min(len(env), int(t1 / dt) + 1)
+            strong = float(np.percentile(env[ia:iz], 95)) if iz > ia else 0.0
+            for q in range(k, j):
+                t = float(rb[q])
+                spb = float(rb[min(q + 1, len(rb) - 1)] - rb[max(q - 1, 0)]) / (2 if 0 < q < len(rb) - 1 else 1)
+                w = min(win, 0.45 * spb / 4)
+                i0, i1 = max(0, int((t - w) / dt)), min(len(env), int((t + w) / dt) + 1)
+                lo, hi = max(0, int((t - spb / 2) / dt)), min(len(env), int((t + spb / 2) / dt))
+                seg = env[i0:i1]
+                if len(seg) > 2 and seg.max() >= min_rise * (np.median(env[lo:hi]) + 1e-9) and seg.max() >= floor * strong:
+                    nt = (i0 + int(np.argmax(seg))) * dt + 0.89 * 2048 / ssr  # where a sharp attack peaks in a 2048 window (measured)
+                    if abs(nt - t) <= w:
+                        out[q] = nt
+        k = j
+    return out
+
+
 def mixed_anchor_markers(rb, kd, drm, ton, fixed_one, tol, win, min_rise, min_share, low_hz, quiet=8):
     """Andy 21:47 Dec 20 (Behind Blue Eyes: 73 bars of acoustic intro, no drums): one song can need both anchors. Each
     beat takes the drum attack; in a stretch where the drums have no attack for `quiet` beats running, it takes the
@@ -662,7 +728,7 @@ def mixed_anchor_markers(rb, kd, drm, ton, fixed_one, tol, win, min_rise, min_sh
             k += 1
     if sum(quiet_k) < 16:
         return None
-    tn = _attacks(ton, rb, low_hz, win, min_rise)
+    tn = lowest_note_attacks(ton, rb, quiet_k, win)
     if tn is None:
         return None
     times = [float(x) for x in rb]
