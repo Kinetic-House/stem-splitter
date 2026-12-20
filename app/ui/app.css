@@ -1284,3 +1284,11 @@ body.shell #footbar #rpstrip[hidden]{display:none}
 #undolist .ur.chg{color:var(--needs-soft)}
 #undolist .sep{height:1px;background:var(--line-row);margin:var(--sp-1) 0}
 #undolist .unone{padding:4px 10px 6px;color:var(--text-quiet)}
+/* Andy 21:21 Dec 20: one busy sign while the app loads or works: a turning ring + what it's doing, at the right end of the footer.
+   The mouse shows the busy arrow too (it still clicks). */
+#busy{flex:0 0 auto;display:flex;align-items:center;gap:var(--sp-2);margin-left:auto;padding-left:var(--sp-3);color:var(--grey-0);font-size:13px;white-space:nowrap}
+#busy[hidden]{display:none}
+#busy .bring{width:11px;height:11px;border-radius:50%;border:2px solid var(--grey-600);border-top-color:var(--grey-0);box-sizing:border-box;animation:busyspin .8s linear infinite}
+@keyframes busyspin{to{transform:rotate(360deg)}}
+body.busywait,body.busywait *{cursor:progress!important}
+@media (prefers-reduced-motion:reduce){#busy .bring{animation:none;border-color:var(--grey-0)}}

@@ -9,10 +9,10 @@
 S.tests = null;
 const TEST_SCORE = [['one', 'Bar 1'], ['intro', 'Intro'], ['parts', 'Parts'], ['drums', 'Drums']];
 const isTestFolder = (name) => /^Test\b/i.test(String(name || ''));
-function testsLoad(force) {
+function testsLoad(force, quiet) {
   if (S.testsBusy || (!force && S.testsAt && Date.now() - S.testsAt < 4000)) return;
   S.testsBusy = true;
-  api('/api/tests').then((r) => { const was = JSON.stringify(S.tests); S.tests = r; S.testsAt = Date.now();
+  api('/api/tests', undefined, quiet).then((r) => { const was = JSON.stringify(S.tests); S.tests = r; S.testsAt = Date.now();
     if (JSON.stringify(r) !== was) { if (was !== undefined && S.tuning && typeof loadTuning === 'function') loadTuning().then(() => shellRender(true));  // a new check: Teach Scan's count (Andy 02:14 Dec 20)
       listChanged(); if (typeof renderTray === 'function') renderTray(); shellRender(true); } })
     .catch(() => { setTimeout(() => testsLoad(true), 3000); })  // a load lost to a restart tried again (Andy 00:27 Dec 20: stuck on Loading test)
@@ -239,6 +239,6 @@ function testsInit() {
   S.checkMine = localStorage.getItem('stemapp.checkMine') === '1';  // a reload in Check stays on his own songs
   testsLoad(true);
   // live: the done count and score follow every song he sets
-  setInterval(() => { if (S.panel === 'tests' || S.tab === 'learn') testsLoad(); }, 5000);
+  setInterval(() => { if (S.panel === 'tests' || S.tab === 'learn') testsLoad(false, true); }, 5000);  // the 5-second refresh stays quiet (no busy sign)
   onAfter('saveSong', 'tests', 40, () => setTimeout(() => testsLoad(true), 400));
 }
