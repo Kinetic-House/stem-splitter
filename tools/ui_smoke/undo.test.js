@@ -1,0 +1,37 @@
+// One Undo list (Andy's card 17:22 Dec 20, thread "Find what in the app could be unified"): footer > Undo… lists the open
+// song's versions and everything app-wide that can be taken back; each Undo asks in the dark box first.
+// Usage: node tools/ui_smoke/undo.test.js http://localhost:8771/
+const { chromium } = require('playwright');
+const URL = process.argv[2] || 'http://localhost:8771/';
+(async () => { const b = await chromium.launch(), p = await (await b.newContext({ viewport: { width: +(process.env.VW || 1440), height: +(process.env.VH || 780) } })).newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+  const now = Date.now() / 1000, runs = [], uses = [];
+  await p.route('**/api/undo/list', (r) => r.fulfill({ json: { items: [
+    { id: 'remove:20261220-110500', kind: 'remove', at: now - 60, what: 'Deleted 2 songs (to the Trash)', how: 'The files come back out of the Trash.', undone: false },
+    { id: 'rescan:20261219-223000', kind: 'rescan', at: now - 86400, what: 'Rescan R&B (12 songs)', how: 'Every song goes back.', undone: true }] } }));
+  await p.route('**/api/undo/run', (r) => { runs.push(JSON.parse(r.request().postData() || '{}')); r.fulfill({ json: { ok: true, said: 'Put back 2 songs' } }); });
+  await p.route('**/api/song/history*', (r) => r.fulfill({ json: { now: 1, rows: [{ i: 1, at: '2026-12-20 11:02:00', by: 'andy', what: ['Bar 1 moved'] }, { i: 0, at: '2026-12-18 04:20:00', by: 'app', what: ['Scan'] }] } }));
+  await p.route('**/api/song/version/use', (r) => { uses.push(JSON.parse(r.request().postData() || '{}')); r.fulfill({ json: { ok: true } }); });
+  await p.goto(URL); await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(3500);
+  let pass = 0, fail = 0; const ok = (n, c, x) => { if (c) pass++; else fail++; console.log((c ? 'ok   ' : 'FAIL ') + n + (c ? '' : '  ' + JSON.stringify(x))); };
+  ok('U1 the footer has one Undo… button, next to Log', (await p.$$('#undolistbtn')).length === 1 && !!(await p.$('#logbtn')));
+  ok('U2 no old vanishing / one-off Undo buttons', !(await p.$('#undobtn, #rmundo, #tuundo, #redoundo, #refixundo, [data-sh="undosent"], [data-sh="undoexp"]')));
+  await p.click('#undolistbtn'); await p.waitForTimeout(700);
+  const txt = await p.$eval('#undolist', (e) => e.innerText).catch(() => '');
+  ok('U3 the list shows the open song and the whole app', /⌘Z steps back/i.test(txt) && /Whole app/i.test(txt) && /Deleted 2 songs/.test(txt) && /Rescan R&B/.test(txt), txt);
+  ok('U4 an undone entry has no Undo button', (await p.$$('#undolist [data-uid]')).length === 1);
+  ok('U5 a saved version shows Go back; the current one says now', (await p.$$('#undolist [data-uver]')).length === 1 && /· now/.test(txt));
+  await p.click('#undolist [data-uid]'); await p.waitForTimeout(400);
+  ok('U6 Undo asks first in the dark box (no browser dialog)', !!(await p.$('#askbox')) && runs.length === 0);
+  await p.keyboard.press('Enter'); await p.waitForTimeout(900);
+  ok('U7 Enter runs that entry\'s undo', runs.length === 1 && runs[0].id === 'remove:20261220-110500', runs);
+  ok('U8 the list stays open after an undo', !!(await p.$('#undolist')));
+  await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+  ok('U9 Esc closes the list', !(await p.$('#undolist')));
+  await p.click('#undolistbtn'); await p.waitForTimeout(700); await p.click('#undolist [data-uver]'); await p.waitForTimeout(400); await p.keyboard.press('Enter'); await p.waitForTimeout(1200);
+  ok('U10 Go back uses that version after asking', uses.length === 1 && uses[0].i === 0, uses);
+  await p.mouse.click(700, 200); await p.waitForTimeout(300);
+  ok('U11 a click outside closes it', !(await p.$('#undolist')));
+  const nm = await p.$('#rksong .nm, #songbar .nm'); if (nm) { await nm.click({ button: 'right' }); await p.waitForTimeout(400); }
+  ok('U12 right-click on the song name no longer opens History', !(await p.$('#histpop')));
+  ok('U13 no page errors', errs.length === 0, errs);
+  console.log(`${pass}/${pass + fail} one Undo list checks passed`); await b.close(); process.exit(fail ? 1 : 0); })();

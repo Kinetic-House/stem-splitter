@@ -330,8 +330,7 @@ document.addEventListener('click', async (e) => {
   try { const d = await api('/api/easy-redo', { prefix: qPrefix(), dry: true }); if (!d.n) return status('No Set-all songs here');
     if (!confirm(`Bring ${d.n} song${d.n === 1 ? '' : 's'} you passed with Set all back into Check?\n\nThey unlock for one-by-one checks. Nothing changes until you Set them. Undo is available.`)) return;
     const r = await api('/api/easy-redo', { prefix: qPrefix() }); listChanged(); S.bulkFor = null;
-    const t = statusHtml(`${r.n} song${r.n === 1 ? '' : 's'} back in Check. <button class="tb" id="redoundo">Undo</button>`); setTimeout(() => { const u = t.querySelector('#redoundo'); if (u) u.remove(); }, 12000);
-    $('#redoundo').onclick = async () => { try { const u = await api('/api/easy-redo', { undo: r.stamp }); status(`Put ${u.n} back as set.`); listChanged(); S.bulkFor = null; await refreshTray(); } catch (y) { status(y.message); } };
+    status(`${r.n} song${r.n === 1 ? '' : 's'} back in Check · Undo… (bottom right) takes it back`, 8000); undoListRefresh();
     await refreshTray(); } catch (x) { status(x.message, 6000); }
 });
 // Confirm every Easy song in the list at once

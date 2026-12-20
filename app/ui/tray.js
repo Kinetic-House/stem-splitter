@@ -339,8 +339,7 @@ async function removeSongs(only) {  // Andy 05:42 Dec 18: "delete it from everyw
   if (!confirm(`Delete ${one ? 'this song' : songs.length + ' songs'} from everywhere?\n\n${list}\n\n${one ? 'Its' : 'Their'} files go to the Trash. ${one ? 'It leaves' : 'They leave'} the library, tests and Scan's answers. You can Undo.`)) return false;
   try { const r = await api('/api/songs/remove', { rels: songs.map((x) => x.rel) });
     if (S.song && rels.includes(S.song)) S.song = null; S.ticked = new Set(); listChanged();
-    const t = statusHtml(`Deleted ${pl(r.songs, 'song')} (${pl(r.files, 'file')} to the Trash). <button class="tb" id="rmundo">Undo</button>`); setTimeout(() => { const u = t.querySelector('#rmundo'); if (u) u.remove(); }, 30000);
-    $('#rmundo').onclick = async () => { try { const u = await api('/api/songs/remove/undo', { stamp: r.stamp }); status(`Put back ${pl(u.songs, 'song')}${u.missing ? ` (${pl(u.missing, 'file')} no longer in the Trash)` : ''}.`, 5000); if (typeof testsLoad === 'function') testsLoad(true); await openFolder(S.folder); } catch (y) { status(y.message); } };
+    status(`Deleted ${pl(r.songs, 'song')} (${pl(r.files, 'file')} to the Trash) · Undo… (bottom right) takes it back`, 8000); undoListRefresh();
     if (typeof testsLoad === 'function') testsLoad(true);
     await openFolder(S.folder); return true; } catch (x) { status(x.message, 6000); return false; } }  // true: deleted (Learn opens the next song)
 function exportRels() { // only the songs the Export tab lists, in the open folder (a bare export renamed every done song on the drive;
@@ -412,17 +411,18 @@ function plainLog(line) { let t = String(line || '').replace(/^\d{1,2}:\d\d(:\d\
   const err = t.search(/\b[A-Z]\w*(Error|Exception)\b|Traceback/);
   if (err > 0) { const parts = t.slice(0, err).replace(/[:\s(]+$/, '').split(/:\s*/); const song = parts.pop(); return `${song}: ${parts.join(' ') || 'scan'} failed`; }
   return t.replace(/\s*\([^()]*\)\.?$/, '').replace(/^skip (.+?): /, '$1 skipped: ').replace(/\.$/, ''); }
+// Andy's card 17:22 Dec 20: one Undo list, always in the footer next to Log (no Undo buttons that vanish)
+const FOOT_TAIL = '<button class="tb" id="undolistbtn" title="Everything you can take back, newest first" aria-haspopup="dialog">Undo…</button><button class="tb" id="logbtn">Log</button>';
 function renderJob() {
   const j = S.job || {};
   const pct = j.total ? Math.round(100 * j.done / j.total) : 0;
   const last = (j.log || []).slice(-1)[0] || '';
   const teach = false;  // ADR 0089: a batch never waits to be taught
   const batt = j.running && j.battery ? '<span class="jwarn" title="The run stops if the battery dies; it picks up again when the app restarts">On battery: plug in the Mac</span>' : '';
-  $('#jobline').innerHTML = teach ? `<span style="color:#7fd1ff">Waiting for you to mark songs so Scan can learn: ${Object.entries(j.teach.groups).map(([g, v]) => esc(g) + ' (' + v.count + ')').join(', ')}. Scan: beats › pick the group › mark 5 songs › Fit › Apply.</span>${batt}<div style="flex:1"></div><button class="tb" id="teachopen">Scan: beats</button><button class="tb" id="teachgo" title="Run these groups' Ones with the current numbers">Continue without it</button><button class="tb" id="logbtn">Log</button>`
-    : j.running ? `<div style="flex:1"></div><button class="tb" id="logbtn">Log</button>`  // Andy 18:44 Dec 18: a running job shows in the strip at the top of the left panel (shell.js stripHtml), not here
-    : j.error ? `<span class="jwarn">Stopped: ${esc(j.error)}</span><div style="flex:1"></div><button class="tb" id="logbtn">Log</button>`
-    : j.refix ? `<span>Re-fixed ${j.refix.n} song${j.refix.n === 1 ? '' : 's'} like ${esc(j.refix.lesson)}.</span><button class="tb" id="refixshow">Show</button><button class="tb" id="refixundo" title="Put those songs back as they were">Undo</button><div style="flex:1"></div><button class="tb" id="logbtn">Log</button>`
-    : (j.log || []).length ? `<span${/\d+ failed|failed$/.test(plainLog(last)) ? ' class="jwarn"' : ''} title="${esc(last)}">${esc(plainLog(last))}</span>${/\d+ failed/.test(last) ? '<button class="tb" id="jobprob" title="Open the Problems tab: failed, damaged and no-beat songs">Show them</button>' : ''}<div style="flex:1"></div><button class="tb" id="logbtn">Log</button>${/undone|nothing to undo|Scan finished|Stopped\./.test((j.log || []).slice(-1)[0] || '') ? '' : '<button class="tb" id="undobtn" title="Put the last rename back: stems, .asd and (ful) names">Undo rename</button>'}` : idleLine();
+  $('#jobline').innerHTML = teach ? `<span style="color:#7fd1ff">Waiting for you to mark songs so Scan can learn: ${Object.entries(j.teach.groups).map(([g, v]) => esc(g) + ' (' + v.count + ')').join(', ')}. Scan: beats › pick the group › mark 5 songs › Fit › Apply.</span>${batt}<div style="flex:1"></div><button class="tb" id="teachopen">Scan: beats</button><button class="tb" id="teachgo" title="Run these groups' Ones with the current numbers">Continue without it</button>${FOOT_TAIL}`
+    : j.running ? `<div style="flex:1"></div>${FOOT_TAIL}`  // Andy 18:44 Dec 18: a running job shows in the strip at the top of the left panel (shell.js stripHtml), not here
+    : j.error ? `<span class="jwarn">Stopped: ${esc(j.error)}</span><div style="flex:1"></div>${FOOT_TAIL}`
+    : (j.log || []).length ? `<span${/\d+ failed|failed$/.test(plainLog(last)) ? ' class="jwarn"' : ''} title="${esc(last)}">${esc(plainLog(last))}</span>${/\d+ failed/.test(last) ? '<button class="tb" id="jobprob" title="Open the Problems tab: failed, damaged and no-beat songs">Show them</button>' : ''}<div style="flex:1"></div>${FOOT_TAIL}` : idleLine() + '<div style="flex:1"></div>' + FOOT_TAIL;
   $('#log').textContent = (j.log || []).join('\n');
   if (typeof stripRender === 'function') stripRender();
 }
@@ -433,8 +433,59 @@ $('#jobline').addEventListener('click', async (e) => {
   if (e.target.id === 'jobprob') { S.lfilter = 'problems'; listChanged(); return renderTray(); }
   if (e.target.id === 'jobopen') { openFolder(e.target.dataset.fo); return; }
   if (e.target.id === 'teachgo') { if (confirm('Run untaught groups with the current numbers?')) { await api('/api/batch/continue', {}); refreshTray(); } return; }
-  if (e.target.id === 'undobtn') { try { const r = await api('/api/undo-export', {}); status(`Put back ${r.restored} names.`); refreshTray(); } catch (x) { status(x.message); } }
+  if (e.target.id === 'undolistbtn') return $('#undolist') ? undoListClose() : undoListOpen();
 });
+
+// ---------- the one Undo list (Andy's card 17:22 Dec 20, thread "Find what in the app could be unified", DESIGN.md §32)
+// Footer > Undo… opens it. Top: the open song (⌘Z still steps back through unsaved edits; Revert; every saved version
+// with Go back, its name opens that version locked to listen). Below: everything app-wide that can be taken back
+// (deleted songs, rescans, Teach Scan lessons, racks sent to Live, export renames, Scan resets), newest first, kept
+// until undone. Nothing here vanishes after a few seconds; every Undo asks first in the dark box (askBox).
+const undoWhen = (t) => { const d = new Date(t), now = new Date(); if (isNaN(d)) return '';
+  return d.toDateString() === now.toDateString() ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : d.toLocaleDateString([], { month: 'short', day: 'numeric' }); };
+const verAt = (a) => new Date(String(a || '').replace(' ', 'T'));
+async function undoListOpen() {
+  let el = $('#undolist'); if (!el) { el = document.createElement('div'); el.id = 'undolist'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Undo'); document.body.appendChild(el); }
+  const ft = $('#footbar') || $('#jobline'); el.style.bottom = (ft ? Math.max(8, innerHeight - ft.getBoundingClientRect().top + 4) : 34) + 'px';
+  el.innerHTML = '<div class="unone">Loading…</div>';
+  const rel = S.song, [H, A] = await Promise.all([rel ? api('/api/song/history?rel=' + encodeURIComponent(rel)).catch(() => null) : null, api('/api/undo/list', {}).catch((x) => ({ error: x.message }))]);
+  if (!$('#undolist')) return;
+  const row = (when, what, btn, cls, attrs) => `<div class="ur ${cls || ''}"><span class="ut">${esc(when)}</span><span class="uw" ${attrs || ''}>${what}</span>${btn || ''}</div>`;
+  let h = '';
+  if (rel) {
+    h += `<div class="uh">${esc(shortName(rel))} · ⌘Z steps back</div>`;
+    if (S.dirty || S.tf) h += row('now', 'Not saved yet', '<button class="tb" data-urevert="1" title="Throw away the unsaved changes">Revert</button>', 'chg');
+    const rows = (H && H.rows) || [];
+    h += rows.length ? rows.slice(0, 12).map((r) => { const now = r.i === H.now, what = `${esc(WHO_WORD[r.by] || r.by || '')}: ${esc((r.what || []).join(', ') || 'changed')}`;
+      return row(undoWhen(verAt(r.at)), now ? `${what} <span class="unow">· now</span>` : what, now ? '' : `<button class="tb" data-uver="${r.i}" title="Make this version the song's current one (later ones stay here)">Go back</button>`, '', now ? '' : `data-look="${r.i}" title="Open this version to look and listen (locked)"`); }).join('')
+      : '<div class="unone">No saved changes yet.</div>';
+    h += '<div class="sep"></div>';
+  }
+  const items = (A && A.items) || [];
+  h += '<div class="uh">Whole app</div>' + (A && A.error ? `<div class="unone">${esc(A.error)}</div>` : items.length
+    ? items.map((x) => row(undoWhen(x.at * 1000), esc(x.what) + (x.undone ? ' <span class="unow">· undone</span>' : ''), x.undone ? '' : `<button class="tb" data-uid="${esc(x.id)}">Undo</button>`, x.undone ? 'done' : '')).join('')
+    : '<div class="unone">Nothing to take back yet.</div>');
+  el.innerHTML = h; el._items = items;
+}
+function undoListClose() { const el = $('#undolist'); if (el) el.remove(); }
+function undoListRefresh() { if ($('#undolist')) undoListOpen(); }
+document.addEventListener('click', async (e) => {
+  const el = $('#undolist'); if (!el) return;
+  if (!e.target.closest('#undolist')) { if (!e.target.closest('#undolistbtn, #askbox')) undoListClose(); return; }
+  const rv = e.target.closest('[data-urevert]'); if (rv) { undoListClose(); return revertSong(); }
+  const lk = e.target.closest('[data-look]'); if (lk) { undoListClose(); return openVersion(+lk.dataset.look); }
+  const v = e.target.closest('[data-uver]'); if (v) { const rel = S.song; if (!rel) return;
+    if (!(await askBox(`Go back to this version of ${esc(shortName(rel))}?`, 'Go back', 'Enter', 'It becomes the current one. The later versions stay in this list, so you can come back.'))) return;
+    try { await api('/api/song/version/use', { rel, i: +v.dataset.uver }); S.dirty = false; await openSong(rel, true, true); refreshTray(); status('Went back to that version', 4000); } catch (x) { status(x.message, 5000); }
+    return undoListRefresh(); }
+  const u = e.target.closest('[data-uid]'); if (!u) return; const x = (el._items || []).find((y) => y.id === u.dataset.uid); if (!x) return;
+  if (!(await askBox(`Undo: ${esc(x.what)}?`, 'Undo', 'Enter', esc(x.how || '')))) return;
+  u.disabled = true;
+  try { const r = await api('/api/undo/run', { id: x.id }); status(r.said || 'Undone', 5000); listChanged(); await refreshTray(); if (typeof testsLoad === 'function') testsLoad(true); if (typeof loadTuning === 'function' && S.tuning) loadTuning(); if (S.song && !S.dirty) openSong(S.song, true, true); }
+  catch (y) { status(y.message, 6000); }
+  undoListRefresh();
+});
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#undolist') && !$('#askbox')) { e.preventDefault(); e.stopImmediatePropagation(); undoListClose(); } }, true);
 
 // One "To answer" list (ADR 0077, Andy 2026-12-12 20:20-20:25, "build it" 22:03): every unsure song (old Hard and
 // Check) asks its own question, shown in the list's Question column and in one bar above the waveform. 1/2/3 hear and
@@ -609,8 +660,7 @@ async function tuneClick(e) {
   const z = e.target.closest('[data-tureset]'); if (z) { const [o, f, mk] = z.dataset.tureset.split('|'), lab = (TUNE_ROWS.find((t) => t[0] === mk) || [])[1];
     if (!confirm(`Reset what Scan learned about the ${lab} on "${kindName(o + '|' + f)}" songs?\n\nIts score and settings go back to default so it asks again. Set songs don't change. Can undo.`)) return;
     try { const x = await api('/api/tuning/reset', { prefix: qPrefix(), kind: o + '|' + f, marker: mk });
-      const t = statusHtml(`Reset the ${esc(lab)} for ${esc(kindName(o + '|' + f))}. <button class="tb" id="tuundo">Undo</button>`); setTimeout(() => { const u = t.querySelector('#tuundo'); if (u) u.remove(); }, 12000);
-      $('#tuundo').onclick = async () => { try { await api('/api/tuning/undo', { stamp: x.undo }); status('Put back.'); loadTuning(); refreshQs(); } catch (y) { status(y.message); } };
+      status(`Reset the ${lab} for ${kindName(o + '|' + f)} · Undo… (bottom right) takes it back`, 8000); undoListRefresh();
       loadTuning(); refreshQs(); } catch (y) { status(y.message); } }
 }
 // Andy 2026-12-13 23:03 (library-unify.md): no right panel. One drop-down over the list: Listen (setup questions / progress),

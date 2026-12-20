@@ -418,34 +418,3 @@ def undo_export(stamp: str) -> dict:
         E._save_tray(t)
     E._log(f"Export {stamp} undone: {back_ful} full songs and {back} stem/.asd files put back")
     return {"full_songs": back_ful, "files": back}
-
-
-def undo_last_export():
-    """The newest export, whole: its (ful) names and its stems (undo_export)."""
-    import re
-    st = sorted({m.group(1) for f in (E.STATE / "exports").glob("export-*.json")
-                 if (m := re.match(r"export-(\d{8}-\d{6})\.json$", f.name))})
-    if st:
-        return undo_export(st[-1])["files"]
-    files = sorted((E.STATE / "exports").glob("export-*.json"))
-    if not files:
-        raise RuntimeError("nothing to undo")
-    moves = E._read(files[-1], [])
-    back = 0
-    for a, b in reversed(moves):
-        if Path(b).exists() and not Path(a).exists():
-            Path(b).rename(a)
-            back += 1
-    files[-1].rename(files[-1].with_suffix(".undone"))
-    with E.LOCK:
-        rn = E.renamed()
-        olds = {b: a for a, b in moves}
-        for song, tags in list(rn.items()):
-            for t, p in list(tags.items()):
-                if p in olds:
-                    del tags[t]
-        E._write(E.STATE / "renamed.json", rn)
-    for x in E.tray():
-        if x.get("exported"):
-            E.tray_update(x["rel"], exported=False)
-    return back
