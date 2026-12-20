@@ -200,14 +200,17 @@ function tfTap() { if (!S.info) return; tapWarpOff(); const t = performance.now(
   const bpm = 60000 / ((tfTaps[tfTaps.length - 1] - tfTaps[0]) / (tfTaps.length - 1)), shown = tfBpm(tfCur()), want = Math.round(bpm);
   // Andy 21:07 Dec 19: Tap tells him what he tapped and asks, in a pop-up under Tap, whether to set the song to that tempo.
   // (Before: it snapped to the nearest of half / as is / double, so 65 on a 97.5 song said "closest is 98".)
-  if (Math.abs(Math.log(bpm / shown)) <= Math.log(1.03)) { tapPopClose(); tapWarpBack(); return toast(`Tapped ${want} BPM: matches ${wpBpmTxt(shown)}`, 2500); }
+  if (!$('#tappop') && Math.abs(Math.log(bpm / shown)) <= Math.log(1.03)) { tapWarpBack(); return toast(`Tapped ${want} BPM: matches ${wpBpmTxt(shown)}`, 2500); }
   tapPop(want, shown); }
 function tapPopClose() { const m = $('#tappop'); if (m) m.remove(); }
 function tapPop(want, shown) { let m = $('#tappop'), tr = $('#track'); if (!tr) return;
   if (!m) { m = document.createElement('div'); m.id = 'tappop'; m.className = 'waveask'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Set the tapped tempo?'); tr.append(m); }
   m.dataset.bpm = want;  // Andy 21:16 Dec 19: on the black overlay over the waveform, like "You moved things"
-  m.innerHTML = `<div class="la-box"><div class="la-q">You tapped <b>${want} BPM</b></div><div class="la-b"><button class="la-card pri" data-tp="yes"><b>Set to ${want}</b><span>Redraws the grid at ${want}. Enter</span></button><button class="la-card" data-tp="no"><b>Keep ${wpBpmTxt(shown)}</b><span>Nothing changes. Esc</span></button></div><div class="mut la-hint">Keep tapping to change it. Set saves the new tempo.</div></div>`;
-  m.onclick = (e) => { const b = e.target.closest('[data-tp]'); if (b) tapPopAnswer(b.dataset.tp === 'yes'); else if (!e.target.closest('.la-box')) tapPopAnswer(false); }; }
+  m.innerHTML = `<div class="la-box"><div class="la-q">You tapped <b>${want} BPM</b></div><div class="la-b"><button class="la-card pri" data-tp="yes"><b>Set to ${want}</b><span>Redraws the grid at ${want}. Enter</span></button><button class="la-card" data-tp="no"><b>Keep ${wpBpmTxt(shown)}</b><span>Nothing changes. Esc</span></button></div><div class="mut la-hint">Keep tapping (T, or click anywhere off this box): the number follows your taps. Set saves the new tempo.</div></div>`;
+  // Andy 00:22 Dec 20: the box went away when he tapped on (the Tap button sits under the cover, so a click there closed it).
+  // A click off the box is now a tap, timed on press; only Set / Keep / Enter / Esc close it.
+  m.onpointerdown = (e) => { if (e.button === 0 && !e.target.closest('.la-box')) { e.preventDefault(); tfTap(); } };
+  m.onclick = (e) => { const b = e.target.closest('[data-tp]'); if (b) tapPopAnswer(b.dataset.tp === 'yes'); }; }
 function tapPopAnswer(yes) { const m = $('#tappop'); if (!m) return; const want = +m.dataset.bpm; tapPopClose(); tfTaps = []; tapWarpBack(); if (!yes || !S.info) return;
   const cur = tfCur(); tfPick({ ...cur, mult: want * tfPend() / tfRaw() }); }  // tfBpm of this = want; Set sends it as edit.tempo
 addEventListener('keydown', (e) => { const k = $('#keypop'), r = $('#revask'); if ((!k && !r) || !['Enter', 'Escape'].includes(e.key)) return; e.preventDefault(); e.stopImmediatePropagation();
