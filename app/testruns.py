@@ -182,7 +182,8 @@ def _candidates(tray: list, taken: set) -> list:
     for x in tray:
         r = x.get("rel") or ""
         if (x.get("st") != "done" or x.get("reviewed") or x.get("pile") == "nobeat" or r in taken or r in answered
-                or (T.get(r) or {}).get("confirmed_at") or "/Stems/" in r or r.startswith("@")):
+                or (T.get(r) or {}).get("confirmed_at") or (T.get(r) or {}).get("checked")  # checked anywhere: his answer already
+                or "/Stems/" in r or r.startswith("@")):
             continue
         try:
             if not E.song_status(E.rel_to_path(r)):
@@ -253,17 +254,26 @@ def pick(n: int = RUN_SIZE) -> list:
     return out
 
 
-def next_run(n: int = RUN_SIZE) -> dict:
+BEATS_NAME = "Beats + Bar 1 test"
+BEATS_FOR = ("Scores Scan's tempo, feel, warp markers and Bar 1 on songs scanned fresh, so its beat guesses are kept "
+             "(Andy 03:03 Dec 20).")
+
+
+def next_run(n: int = RUN_SIZE, name: str | None = None, what: str | None = None, scan: bool = False) -> dict:
     """Make the next run. Andy 04:11 Dec 18: a fresh test may start while an older one is unfinished (Test Mixed 4);
-    the newest unfinished run is the current one, and the older one keeps what was done."""
+    the newest unfinished run is the current one, and the older one keeps what was done.
+    scan: rescan its songs straight away with today's Scan (Andy 03:03 Dec 20, "New test": songs scanned before Dec 19
+    kept no tempo / feel / warp-marker guesses, so their Beats can't score). The rescan has an undo, like any rescan."""
     rels = pick(int(n))
     if not rels:
         raise ValueError("No songs left to test: every scanned song is set or already in a run.")
     with _LOCK:
         d = _read()
         rid = max([r["id"] for r in d["runs"]] or [0]) + 1
-        d["runs"].append({"id": rid, "name": _free_name(d, AI_NAME), "for": AI_FOR, "made": time.strftime("%Y-%m-%d %H:%M"),
-                          "rels": rels})
+        d["runs"].append({"id": rid, "name": _free_name(d, name or AI_NAME), "for": what or AI_FOR,
+                          "made": time.strftime("%Y-%m-%d %H:%M"), "rels": rels})
         _write(d)
     _tag(rels, rid)
+    if scan:
+        E.start_batch(E._read(E.STATE / "last-answers.json", {}), rels, True)
     return view()

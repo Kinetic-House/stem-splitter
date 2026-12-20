@@ -75,3 +75,22 @@ def test_old_runs_get_names_and_rename(monkeypatch, tmp_path):
     monkeypatch.setattr(testruns, "view", lambda: testruns._read())
     out = testruns.rename_run(2, "  Bar 1 +   parts ")
     assert out["runs"][1]["name"] == "Bar 1 + parts" and out["runs"][1]["for"] == testruns.AI_FOR
+
+
+def test_checked_songs_left_out_and_new_test_scans(monkeypatch):
+    """Andy 03:03 Dec 20 "New test": 25 fresh songs, none he checked, rescanned at once so Scan keeps its beat guesses."""
+    _patch(monkeypatch)
+    chk = "Motown/Album/90_Am Artist - Song 0.flac"
+    monkeypatch.setattr(train, "_read", lambda: {"songs": {chk: {"checked": [0, 7]}}})
+    assert chk not in testruns.pick(200)
+    store = {"runs": []}
+    monkeypatch.setattr(testruns, "_read", lambda: store)
+    monkeypatch.setattr(testruns, "_write", lambda d: None)
+    monkeypatch.setattr(testruns, "_tag", lambda rels, rid: None)
+    monkeypatch.setattr(testruns, "view", lambda: {"ok": 1})
+    got = {}
+    monkeypatch.setattr(E, "start_batch", lambda a, only, rescan: got.update(only=only, rescan=rescan))
+    testruns.next_run(25, testruns.BEATS_NAME, testruns.BEATS_FOR, scan=True)
+    run = store["runs"][-1]
+    assert run["name"] == "Beats + Bar 1 test" and len(run["rels"]) == 25
+    assert got == {"only": run["rels"], "rescan": True}
