@@ -824,10 +824,10 @@ function warpAtPlayhead(raw) {
 }
 // Andy 18:27 Dec 18 "auto markers": where the drums drift off the warp grid, the bar's 1 gets a warp marker on the drums.
 // The server works out where (app/warpmap.py drift_bars, sent with the song as drift_markers); the page adds them as its
-// own draft. His own markers stay; set songs are never touched. One undo step removes them all.
+// own draft. His own markers stay; set songs are never touched. One undo step removes them all. Andy 21:18 Dec 20: they keep
+// coming after he warps by hand too (only in bars without a marker); they are sent as auto_mk so they never count as his.
 function autoMarkers() {
   if (!S.warp || !S.info || !S.info.drift_markers || S.locked || S.version || (typeof isSet === 'function' && isSet())) return;
-  if (((S.info.mark || {}).my_markers || []).length) return;  // Andy 21:04 Dec 20 (Behind Blue Eyes): a song he warped by hand gets no app markers
   S.autoMk = S.autoMk || new Set(); if (S.autoMk.has(S.song)) return; S.autoMk.add(S.song);  // once per song per visit: undoing them keeps them away
   const add = S.info.drift_markers.filter((m) => !S.warp.some((w) => Math.abs(w[0] - m[0]) < 0.05)); if (!add.length) return;
   partUndo(); S.autoUndoAt = S.undo.length; S.warp = S.warp.concat(add.map((m) => [m[0], m[1]])).sort((a, c) => a[0] - c[0]); S.edit.markers = true; S.edit.auto_mk = add.map((m) => m[1]); draw(); updateHdr();  /* the app's own draft: no 'changes' count and no leave question until he moves something himself (Andy Dec 18) */

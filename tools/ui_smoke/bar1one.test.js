@@ -22,9 +22,9 @@ const URL = process.argv[2] || 'http://localhost:8771/';
   await fresh(); await p.evaluate(() => { S.sel = 'drop'; }); await p.evaluate(() => lineUpOne(1, false)); await p.waitForTimeout(900);  // ⌘⇧→ in Check
   const s3 = await got(); ok('B3 ⌘⇧→ (moving Bar 1 a beat) redraws the grid from the new 1', s3.some((e) => e.rebuild === true), s3);
   // Andy 21:04 Dec 20 (Behind Blue Eyes): the app's drift markers stay off a song he warped by hand, and are sent as the app's own
-  const am = await p.evaluate(() => { const b = 6, dm = [[b, +(secAt(b) + 0.04).toFixed(3)]], w0 = S.warp.length, m0 = S.info.mark;
-    S.info.drift_markers = dm; S.edit = {}; S.autoMk = new Set(); S.info.mark = Object.assign({}, m0, { my_markers: [secAt(2)] }); autoMarkers(); const hand = S.warp.length - w0;
-    S.info.mark = Object.assign({}, m0, { my_markers: [] }); S.autoMk = new Set(); autoMarkers(); const r = { hand, app: S.warp.length - w0, auto: S.edit.auto_mk }; S.info.mark = m0; return r; });
-  ok('B5 no app drift markers on a song with his own markers; elsewhere they are sent as the app\'s (auto_mk)', am.hand === 0 && am.app === 1 && am.auto && am.auto.length === 1, am);
+  const am = await p.evaluate(() => { const lk = S.locked, vr = S.version; S.locked = false; S.version = null; let b = 5; while (S.warp.some((w) => Math.abs(w[0] - b) < 0.5)) b++; const dm = [[b, +(secAt(b) + 0.04).toFixed(3)]], w0 = S.warp.length, m0 = S.info.mark;
+    S.info.drift_markers = dm; S.edit = {}; S.autoMk = new Set(); S.info.mark = Object.assign({}, m0, { my_markers: [secAt(2)], locked: false }); autoMarkers(); const hand = S.warp.length - w0;
+    S.warp = S.warp.filter((w) => Math.abs(w[0] - b) > 0.05); S.info.mark = Object.assign({}, m0, { my_markers: [], locked: false }); S.autoMk = new Set(); S.edit = {}; autoMarkers(); const r = { hand, app: S.warp.length - w0, auto: S.edit.auto_mk }; S.info.mark = m0; S.locked = lk; S.version = vr; return r; });  // an earlier smoke file may have set the open song
+  ok('B5 app drift markers still come on a song with his own markers, and are sent as the app\'s (auto_mk)', am.hand === 1 && am.app === 1 && am.auto && am.auto.length === 1, am);
   ok('B4 no page errors', errs.length === 0, errs);
   console.log(`${pass}/${pass + fail} one-rule Bar 1 checks passed`); await b.close(); process.exit(fail ? 1 : 0); })();

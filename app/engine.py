@@ -1770,6 +1770,8 @@ def song_info(rel: str, compute_beats: bool = True):
                 if dh:
                     out["drum_hits"] = dh
                 wh = warp_hits(song, dh)  # drums, and the low Tonal stem where no drums play (Andy 20:50 Dec 20)
+                if wh:  # Andy 21:05 Dec 20: "if there is a part of the song with no drums can we use the tonal to put transient
+                    out["drum_hits"] = wh  # markers?": the strip's hit marks and snapping use the low Tonal hits there too
                 if wh and full and len(full.get("markers") or []) >= 2:  # where the music drifts off the grid (warpmap.drift_bars)
                     import warpmap as WM
                     tol = float(settings(song.parent).get("driftMs", DEFAULT_SETTINGS["driftMs"])) / 1000
