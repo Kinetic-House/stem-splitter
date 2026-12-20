@@ -2397,11 +2397,13 @@ def move_bar1_markers(mk, drop: float):
     return bar1.move(mk, drop)[0]
 
 
-def his_marks(old, new, before) -> list:
+def his_marks(old, new, before, auto=None) -> list:
     """Times of the warp markers Andy placed or moved himself: those this save brings that weren't there, plus the
-    earlier ones still there. Renumbering keeps a marker's time, so it doesn't count; Bar 1 has its own field."""
+    earlier ones still there. Renumbering keeps a marker's time, so it doesn't count; Bar 1 has its own field. auto:
+    times of the app's own drift markers (page autoMarkers) still where the app put them: not his (Andy 21:04 Dec 20:
+    his hand warp is what teaches Scan, so the app's markers must not count as his)."""
     had = lambda t, ts: any(abs(t - x) < 0.001 for x in ts)
-    was = [float(t) for _, t in old or []]
+    was = [float(t) for _, t in old or []] + [float(t) for t in auto or []]
     return sorted(round(float(t), 4) for b, t in new if float(b) != 0 and (not had(float(t), was) or had(float(t), before or [])))
 
 
@@ -2497,7 +2499,7 @@ def _save_song(rel: str, edit: dict):
         fields["my_markers"] = []
     elif edit.get("markers") or edit.get("rebuild"):  # which markers are his: a regrid puts those back
         was = (read_asd(song) or {}).get("markers") or []
-        fields["my_markers"] = his_marks(was, edit.get("markers") or was, before.get("my_markers"))
+        fields["my_markers"] = his_marks(was, edit.get("markers") or was, before.get("my_markers"), edit.get("auto_mk"))
     if edit.get("rebuild"):  # "Regrid from this 1": markers he had moved but not saved are recorded above, then rebuilt around
         edit = {k: v for k, v in edit.items() if k != "markers"}
     mark = save_mark(song, **fields)

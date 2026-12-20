@@ -21,5 +21,10 @@ const URL = process.argv[2] || 'http://localhost:8771/';
   ok('B2 ⌥-drag slides the waveform under the 1 (its beat stays 0, no redraw)', s2.every((e) => !e.rebuild) && k0 >= 0 && k1 === k0 && Math.abs(w1[k1][1] - w0[k0][1]) > 0.005 && w1.length === w0.length, { s2, b: w0[k0], a: w1[k1] });
   await fresh(); await p.evaluate(() => { S.sel = 'drop'; }); await p.evaluate(() => lineUpOne(1, false)); await p.waitForTimeout(900);  // ⌘⇧→ in Check
   const s3 = await got(); ok('B3 ⌘⇧→ (moving Bar 1 a beat) redraws the grid from the new 1', s3.some((e) => e.rebuild === true), s3);
+  // Andy 21:04 Dec 20 (Behind Blue Eyes): the app's drift markers stay off a song he warped by hand, and are sent as the app's own
+  const am = await p.evaluate(() => { const b = 6, dm = [[b, +(secAt(b) + 0.04).toFixed(3)]], w0 = S.warp.length, m0 = S.info.mark;
+    S.info.drift_markers = dm; S.edit = {}; S.autoMk = new Set(); S.info.mark = Object.assign({}, m0, { my_markers: [secAt(2)] }); autoMarkers(); const hand = S.warp.length - w0;
+    S.info.mark = Object.assign({}, m0, { my_markers: [] }); S.autoMk = new Set(); autoMarkers(); const r = { hand, app: S.warp.length - w0, auto: S.edit.auto_mk }; S.info.mark = m0; return r; });
+  ok('B5 no app drift markers on a song with his own markers; elsewhere they are sent as the app\'s (auto_mk)', am.hand === 0 && am.app === 1 && am.auto && am.auto.length === 1, am);
   ok('B4 no page errors', errs.length === 0, errs);
   console.log(`${pass}/${pass + fail} one-rule Bar 1 checks passed`); await b.close(); process.exit(fail ? 1 : 0); })();

@@ -827,9 +827,10 @@ function warpAtPlayhead(raw) {
 // own draft. His own markers stay; set songs are never touched. One undo step removes them all.
 function autoMarkers() {
   if (!S.warp || !S.info || !S.info.drift_markers || S.locked || S.version || (typeof isSet === 'function' && isSet())) return;
+  if (((S.info.mark || {}).my_markers || []).length) return;  // Andy 21:04 Dec 20 (Behind Blue Eyes): a song he warped by hand gets no app markers
   S.autoMk = S.autoMk || new Set(); if (S.autoMk.has(S.song)) return; S.autoMk.add(S.song);  // once per song per visit: undoing them keeps them away
   const add = S.info.drift_markers.filter((m) => !S.warp.some((w) => Math.abs(w[0] - m[0]) < 0.05)); if (!add.length) return;
-  partUndo(); S.autoUndoAt = S.undo.length; S.warp = S.warp.concat(add.map((m) => [m[0], m[1]])).sort((a, c) => a[0] - c[0]); S.edit.markers = true; draw(); updateHdr();  /* the app's own draft: no 'changes' count and no leave question until he moves something himself (Andy Dec 18) */
+  partUndo(); S.autoUndoAt = S.undo.length; S.warp = S.warp.concat(add.map((m) => [m[0], m[1]])).sort((a, c) => a[0] - c[0]); S.edit.markers = true; S.edit.auto_mk = add.map((m) => m[1]); draw(); updateHdr();  /* the app's own draft: no 'changes' count and no leave question until he moves something himself (Andy Dec 18) */
   toast(`Added ${add.length} warp marker${add.length > 1 ? 's' : ''} where the drums drift`, 2600, '⌘Z takes them away.');
 }
 function addWarpAt(b) {
