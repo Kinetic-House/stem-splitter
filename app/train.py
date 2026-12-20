@@ -513,6 +513,24 @@ def mark_checked(rel: str, steps) -> None:
         _write(d)
 
 
+def hold_teach(names, on: bool = True) -> list:
+    """Andy 02:20 Dec 20: hold checked songs back from Teach Scan ("no_teach"), by any part of their path. They stay
+    checked (so Teach Scan never redoes them). Returns the songs changed."""
+    got = []
+    with _LOCK:
+        d = _read()
+        for rel, x in (d.get("songs") or {}).items():
+            if isinstance(x, dict) and x.get("checked") and any(n.lower() in rel.lower() for n in names):
+                if on:
+                    x["no_teach"] = True
+                else:
+                    x.pop("no_teach", None)
+                got.append(rel)
+        if got:
+            _write(d)
+    return got
+
+
 def checked_steps() -> dict:
     """Andy 19:09-19:10 Dec 18: Scan learns only from what he checked in Check, step by step: a full Check teaches every
     step, a Beats + Bar 1 test check teaches Beats and Bar 1. rel -> set of steps (0 Beats, 7 Bar 1, 2 Parts, 1 Drums,
