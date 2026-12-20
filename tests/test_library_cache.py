@@ -1,0 +1,51 @@
+"""Andy 17:54 Dec 20: switching song lists is fast; the song list is kept and only changed songs are rebuilt."""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
+from test_notebook import drive, song_audio, write  # noqa: E402,F401
+import engine as E  # noqa: E402
+
+
+def test_list_kept_until_a_song_changes(drive, monkeypatch, tmp_path):
+    root, nb = drive
+    monkeypatch.setattr(E, "_nb", lambda: nb)
+    monkeypatch.setattr(E, "ROOT", root)
+    monkeypatch.setattr(E, "_LIB_ROWS", {})
+    monkeypatch.setattr(E, "_LIB_ALL", {})
+    monkeypatch.setattr(E, "_FOLDER_BYTES", {"": (9e18, 123)})
+    a = write(root / "Motown" / "A - One.flac", song_audio(0))
+    b = write(root / "Motown" / "B - Two.flac", song_audio(1))
+    nb.update(a, by="app", vocals="Male")
+    nb.update(b, by="app", vocals="Female")
+    built = []
+    real = E.mark_of
+    monkeypatch.setattr(E, "mark_of", lambda p: built.append(Path(p).name) or real(p))
+    first = E.library("")
+    assert sorted(built) == ["A - One.flac", "B - Two.flac"] and first["bytes"] == 123
+    built.clear()
+    again = E.library("")
+    assert built == [] and again["songs"] == first["songs"]  # nothing written: the same list, nothing rebuilt
+    import time
+    time.sleep(0.01)
+    nb.update(b, by="andy", vocals="Group")  # one song changes
+    nb._IDX["checked"].clear()
+    third = E.library("")
+    assert built == ["B - Two.flac"]  # only that song is rebuilt
+    assert [s["vocals"] for s in third["songs"]] == ["Male", "Group"]
+    write(root / "Motown" / "C - Three.flac", song_audio(2))  # a new file shows up
+    assert [s["title"] for s in E.library("")["songs"]] == ["One", "Two", "Three"]
+
+
+def test_folder_size_never_waits(monkeypatch, tmp_path):
+    monkeypatch.setattr(E, "ROOT", tmp_path)
+    monkeypatch.setattr(E, "_FOLDER_BYTES", {})
+    (tmp_path / "x.flac").write_bytes(b"12345")
+    assert E.folder_bytes("") is None  # first time: walked behind the list
+    import time
+    for _ in range(100):
+        if E._FOLDER_BYTES[""][1] is not None:
+            break
+        time.sleep(0.02)
+    assert E.folder_bytes("") == 5

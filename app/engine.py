@@ -429,9 +429,32 @@ def list_cols(rel: str, mk: dict, cs: dict) -> dict:
             "inst": fams, "inst_all": [x[1] if isinstance(x, (list, tuple)) and len(x) > 1 else x for x in ins]}
 
 
+_LIB_ROWS: dict = {}  # song rel -> (what it was built from, its row): the song list rebuilds only songs that changed
+_LIB_ALL: dict = {}  # (folder, run) -> (what it was built from, the whole answer)
+
+
+def _mtime(f: Path):
+    try:
+        return f.stat().st_mtime_ns
+    except OSError:
+        return None
+
+
+def _row_sig(p: Path, extra) -> tuple:
+    """What one song's list row is built from: its notebook file and its audio file (a scan, Set or edit moves one)."""
+    nb = _nb()
+    try:
+        sid = nb.id_of(p)
+    except Exception:  # noqa: BLE001
+        sid = None
+    return (sid, _mtime(nb._doc_file(sid)) if sid else None, _mtime(p), extra)
+
+
 def library(rel: str, run: int | None = None):
     """Andy 2026-12-12: one song list per folder (subfolders included) with artist, title, key, BPM and tags.
-    run: only that test run's songs (Andy 15:42 Dec 18, "load the 48": Check read all 4,068 to show them)."""
+    run: only that test run's songs (Andy 15:42 Dec 18, "load the 48": Check read all 4,068 to show them).
+    Andy 17:54 Dec 20 ("make switching library lists feel faster"): the answer is kept. Nothing written since -> the
+    same answer at once; otherwise only the songs whose notebook or file changed are rebuilt (4,067 songs took 3-28 s)."""
     import tuning
     if run is None:
         rels = songs_under(rel)
@@ -439,47 +462,61 @@ def library(rel: str, run: int | None = None):
         import testruns
         want = next((r["rels"] for r in testruns._read()["runs"] if r["id"] == run), [])
         rels = [r for r in want if (not rel or r.startswith(rel + "/")) and rel_to_path(r).is_file()]
+    try:
+        import train
+        tfile = train.FILE
+    except Exception:  # noqa: BLE001
+        train, tfile = None, None
+    sig = (_nb().stamp(), _mtime(tuning.GROUPS), _mtime(tfile) if tfile else None, tuple(rels))
+    hit = _LIB_ALL.get((rel, run))
+    if hit and hit[0] == sig:
+        out = hit[1]
+        return {**out, "bytes": folder_bytes(rel) if run is None else None}
     gdata = _read(tuning.GROUPS, {})
     gsong = {}
     for v in gdata.values():
         for r, t in (v.get("songs") or {}).items():
             if t.get("group") and t.get("group") != "Not measured":
                 gsong[r] = [x.strip() for x in t["group"].split(" · ") if x.strip()]
-    bpms = {}
-    out = []
     try:
-        import train
-        T = train._read()["songs"]
+        T = train._read()["songs"] if train else {}
     except Exception:  # noqa: BLE001
         train, T = None, {}
-    names = {}
-    if run is not None:
-        for r in rels:
-            names.setdefault(rel_to_path(r).parent, []).append(rel_to_path(r).name)
+    rows, todo = {}, []
     for r in rels:
         p = rel_to_path(r)
-        if p.parent not in bpms:
-            bpms[p.parent] = _folder_bpms(p.parent, names.get(p.parent))
+        rs = _row_sig(p, (json.dumps(T.get(r), sort_keys=True, default=str), tuple(gsong.get(r, []))))
+        h = _LIB_ROWS.get(r)
+        if h and h[0] == rs:
+            rows[r] = h[1]
+        else:
+            todo.append((r, p, rs))
+    names = {}
+    for r, p, _rs in todo:
+        names.setdefault(p.parent, []).append(p.name)
+    bpms = {}
+    for folder, ns in names.items():  # one fit per changed song (a whole folder only when all of it changed)
+        bpms[folder] = _folder_bpms(folder, None if len(ns) > 200 and run is None else ns)
+    for r, p, rs in todo:
         d = parse_song_name(p.stem)
-        bpm = bpms[p.parent].get(p.name) or d.pop("bpm_name", None)
+        bpm = bpms.get(p.parent, {}).get(p.name) or d.pop("bpm_name", None)
         d.pop("bpm_name", None)
         mk = mark_of(p)
         inst = ["Instrumental"] if mk.get("instrumental") else []
         cs = mk.get("chord_sum") or {}
         mt, mwhy = last_change(p)
-        out.append({"rel": r, "name": p.name, **d, "bpm": bpm, "mtime": mt, "mwhy": mwhy, "tags": gsong.get(r, []) + inst, **list_cols(r, mk, cs), "fill": bool(mk.get("fill")), "locked": bool(mk.get("locked")), "train": bool(mk.get("locked")), "lanes_left": train.lanes_left(r, T.get(r)) if train and mk.get("locked") else [], "relearned": mk.get("relearned") if not mk.get("confirmed") else None})
-    return {"rel": rel, "songs": out, "bytes": folder_bytes(rel) if run is None else None}  # sizing walks the whole folder
+        row = {"rel": r, "name": p.name, **d, "bpm": bpm, "mtime": mt, "mwhy": mwhy, "tags": gsong.get(r, []) + inst, **list_cols(r, mk, cs), "fill": bool(mk.get("fill")), "locked": bool(mk.get("locked")), "train": bool(mk.get("locked")), "lanes_left": train.lanes_left(r, T.get(r)) if train and mk.get("locked") else [], "relearned": mk.get("relearned") if not mk.get("confirmed") else None}
+        _LIB_ROWS[r] = (rs, row)
+        rows[r] = row
+    out = {"rel": rel, "songs": [rows[r] for r in rels]}
+    _LIB_ALL[(rel, run)] = (sig, out)
+    return {**out, "bytes": folder_bytes(rel) if run is None else None}  # sizing walks the whole folder
 
 
 _FOLDER_BYTES: dict = {}
 
 
-def folder_bytes(rel: str):
-    """The folder's size on disk, everything in it (stems, .asd) included. Remembered for 5 minutes (Andy 02:16)."""
-    k = rel or ""
-    hit = _FOLDER_BYTES.get(k)
-    if hit and time.time() - hit[0] < 300:
-        return hit[1]
+def _walk_bytes(rel: str):
     try:
         root, n = rel_to_path(rel) if rel else ROOT, 0
         for d, _, fs in os.walk(root):
@@ -490,9 +527,21 @@ def folder_bytes(rel: str):
                     except OSError:
                         pass
     except Exception:  # noqa: BLE001
-        return None
-    _FOLDER_BYTES[k] = (time.time(), n)
-    return n
+        n = None
+    _FOLDER_BYTES[rel or ""] = (time.time(), n)
+
+
+def folder_bytes(rel: str):
+    """The folder's size on disk, everything in it (stems, .asd) included. Remembered for 5 minutes (Andy 02:16).
+    Walking every stem on the 4TB took seconds, so the song list never waits for it (Andy 17:54 Dec 20): the last size
+    is given at once and a fresh walk runs behind it (None the very first time)."""
+    k = rel or ""
+    hit = _FOLDER_BYTES.get(k)
+    if not hit or (time.time() - hit[0] >= 300 and not hit[2:]):
+        _FOLDER_BYTES[k] = (hit[0], hit[1], "walking") if hit else (0.0, None, "walking")
+        threading.Thread(target=_walk_bytes, args=(rel,), daemon=True).start()
+        hit = _FOLDER_BYTES[k]
+    return hit[1]
 
 
 # ---------- prep tray ----------
