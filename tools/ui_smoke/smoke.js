@@ -187,7 +187,8 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
     await p.click(sel, { button: 'right', position: { x: 200, y: 8 } }).catch(() => {}); await wait(300);
     const rm = await p.$$eval('#ctx button', (bs) => bs.findIndex((b) => /Delete .* from everywhere/.test(b.textContent)));
     ok('H2 right-click offers Delete from everywhere', rm >= 0, rm);
-    if (rm >= 0) { await p.click(`#ctx button:nth-of-type(${rm + 1})`).catch(() => p.evaluate((i) => document.querySelectorAll('#ctx button')[i].click(), rm)); await wait(3000); }
+    if (rm >= 0) { await p.click(`#ctx button:nth-of-type(${rm + 1})`).catch(() => p.evaluate((i) => document.querySelectorAll('#ctx button')[i].click(), rm)); await wait(600);
+      if (await p.$('#askbox')) await p.keyboard.press('Enter'); await wait(3000); }  // the dark box asks first (Andy's card 17:45 Dec 20)
     s = await st();
     const inLib = await p.evaluate((r) => (S.lib || []).some((d) => d.rel === r), gone);
     ok('H3 the song leaves the library and Learn moves on', !inLib && s.song !== gone && s.tab === 'learn', { gone, s });

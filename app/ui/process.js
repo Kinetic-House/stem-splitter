@@ -3,7 +3,7 @@
 // (Home · Learn · Export, shell.js) own the screen, and the one live element here, #proc, holds only what the bottom
 // panel shows: Export's settings (Export tab) and the scoreboard (Learn › Scores). shell.js moves #proc into the bottom
 // panel's slot; between visits it waits in a hidden holder. The steps (S.lfilter) and their counts (S.pcnt) still live here.
-const PSTEPS = [['listen', 'Listen'], ['answer', 'Learn'], ['ready', 'Export']];
+const PSTEPS = [['listen', 'Waiting'], ['answer', 'Check'], ['ready', 'Export']];  // Dec 16 words: Check (was Learn), Waiting (was Listen)
 function parkEl(el) { let h = $('#tphold'); if (!h) { h = document.createElement('div'); h.id = 'tphold'; h.hidden = true; document.body.appendChild(h); } if (el && el.parentElement !== h) h.appendChild(el); return h; }
 function procInit() {
   if ($('#proc')) return;
@@ -126,7 +126,7 @@ function procExport() {
 }
 async function xpExport() {
   const rels = xpRels(), ans = xpAnswers(); if (!rels.length) return;
-  if (!confirm(`Export ${rels.length} song${rels.length === 1 ? '' : 's'}? Writes clip settings, ${ans.cut === 'yes' ? 'cuts fills and loops, ' : ''}then renames${ans.live === 'yes' ? ' and tags (close Live first)' : ''}. Undo rename puts names back.`)) return;
+  if (!(await askBox(`Export ${rels.length} song${rels.length === 1 ? '' : 's'}?`, 'Export', 'Enter', `Writes clip settings, ${ans.cut === 'yes' ? 'cuts fills and loops, ' : ''}then renames${ans.live === 'yes' ? ' and tags (close Live first)' : ''}. Undo… (bottom right) puts the names back.`))) return;
   localStorage.setItem('ans-export', JSON.stringify(Object.assign(JSON.parse(localStorage.getItem('ans-export') || '{}'), ans)));
   try { await api('/api/export', { answers: ans, rels }); status(`Exporting ${rels.length} song${rels.length === 1 ? '' : 's'}…`, 4000); } catch (x) { status(x.message, 7000); } refreshTray();
 }

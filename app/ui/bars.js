@@ -143,7 +143,7 @@ function barNameRow(bar, b, x, y) { let el = $('#namerow'); if (!el) { el = docu
   el.style.display = 'flex'; el.style.left = Math.max(8, Math.min(x - 20, innerWidth - el.offsetWidth - 8)) + 'px'; el.style.top = (y + 4) + 'px';
   const close = () => { el.style.display = 'none'; document.removeEventListener('keydown', onKey, true); document.removeEventListener('pointerdown', out, true); };
   const pick = (n) => { close(); if (barRename(bar, b, n)) toast(`${n} starts at ${fmtBeat(b)}`, 1200); };
-  const typeChord = () => { close(); const v = prompt('Chord (e.g. Am7, F#, Bbmaj7):', cur || ''); if (v && v.trim()) barRename(bar, b, v.trim()); };
+  const typeChord = async () => { close(); const v = await typeBox('Type the chord', cur || '', 'Use it', 'e.g. Am7, F#, Bbmaj7'); if (v) barRename(bar, b, v); };
   const show = () => el.querySelectorAll('button[data-i]').forEach((bt, i) => bt.classList.toggle('hi', i === hi));
   const onKey = (k) => { if (k.key === 'Escape') { k.preventDefault(); k.stopImmediatePropagation(); return close(); }
     if (k.key === 'Enter') { k.preventDefault(); k.stopImmediatePropagation(); return hi >= 0 ? pick(ns[hi]) : close(); }

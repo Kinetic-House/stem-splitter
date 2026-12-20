@@ -524,3 +524,9 @@ A **Warp** toggle sits after Tap in the song strip's tempo group (same `.tb.q` c
 - "Whole app" section: deleted songs, rescans, Teach Scan lessons, racks sent to Live, export renames, Scan resets and Set-all songs sent back to Check, newest first, kept 30 days (40 at most). Undone ones stay, greyed, with "· undone".
 - Every Undo and Go back asks first in the dark question box (`askBox`), never a browser dialog. Esc or a click outside closes the list.
 - No action shows its own Undo button in the footer any more, and none vanish: the footer message points to "Undo… (bottom right)". The lesson Undo on the Lab tab (§30) stays as a shortcut to the same undo.
+
+## 33. One question box, no browser boxes (Andy's card, 17:45 UTC Dec 20: "All of them")
+- Every yes/no question uses the dark box (`askBox(q, yes, yesSub, sub)` in core.js): the question in words, an orange card for the action (Enter) and Cancel (Esc). Name the action on the orange card ("Delete", "Rescan", "No beat"), never "OK". Extra detail goes in `sub`, which keeps line breaks.
+- Typing a value (a chord, a preset's name) uses `typeBox(q, value, yes, hint)`: the same box with one text line, the old value selected. Enter gives the words back, Esc or a blank line gives nothing.
+- Never `confirm()`, `prompt()` or `alert()`: the grey "localhost says" box breaks the look, and the Push can't answer it. tools/ui_smoke/popups.test.js fails if one comes back.
+- Where an action can be taken back, the question ends "Undo… (bottom right) …" (§32).

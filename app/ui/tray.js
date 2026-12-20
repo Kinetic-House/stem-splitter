@@ -55,7 +55,7 @@ function stageOf(x) { return statusOf(x, null, !!(x && isCheckSong(x.rel))).stag
 // fold into Train (a confirmed song with fills/loops still to check only has Train's Loops + fills step left).
 // Andy 04:42 (thread "Unify training mode and library tabs"): Quick check and Train merge into ONE step, Learn. Every
 // song gets the same checklist; lines the app is sure of come pre-ticked. The key stays 'answer' inside the code.
-const PSTEP_NAME = { listen: 'Listen', easy: 'Learn', answer: 'Learn', ready: 'Export', problems: 'Problems' };
+const PSTEP_NAME = { listen: 'Waiting', easy: 'Check', answer: 'Check', ready: 'Export', problems: 'Problems' };  // Dec 16 words (Andy's card 17:45 Dec 20: the last old ones)
 function stepKeyOf(rel) { return songStatus(rel).step; }  // rules: status.js
 const STEP_RANK = { answer: 0, easy: 1, listen: 2, ready: 3, problems: 4 };
 function stepColCell(d) { const k = stepKeyOf(d.rel), x = trayOf(d.rel), r = (S.train && S.train.songs && S.train.songs[d.rel]) || {};
@@ -298,10 +298,10 @@ const inDir = (x, f) => x.rel.startsWith(dirPre(f));
 function toolCounts(f = S.folder) { const tr = S.tray || [];
   return { run: !!(S.job && S.job.running), fin: tr.filter((x) => x.st === 'done' && inDir(x, f)).length,
     unsorted: tr.filter((x) => x.st === 'done' && !x.reviewed && !x.pile && inDir(x, f)).length }; }
-async function checkKeys(f = S.folder) { if (!confirm('Check keys of this folder\'s finished songs? ~5 s a song; names change only at Export.')) return;
+async function checkKeys(f = S.folder) { if (!(await askBox('Check the keys of this folder\'s finished songs?', 'Check keys', 'Enter', 'About 5 s a song. Names change only at Export.'))) return;
   try { const rels = (S.tray || []).filter((x) => x.st === 'done' && inDir(x, f)).map((x) => x.rel); if (!rels.length) return status('No finished songs here');
     const r = await api('/api/keycheck', { rels });  /* audit Dec 15: only this folder (it ran every finished song on the drive) */ status(`Checking ${r.songs} keys…`, 5000); refreshTray(); } catch (x) { status(x.message); } }
-async function sortPiles(f = S.folder) { const n = toolCounts(f).unsorted; if (!confirm(`Sort ${n} songs finished before the piles into Easy / Check / Hard? Warps and markers don't change.`)) return;
+async function sortPiles(f = S.folder) { const n = toolCounts(f).unsorted; if (!(await askBox(`Sort ${n} songs finished before the piles into Easy / Check / Hard?`, 'Sort them', 'Enter', 'Warps and markers don\'t change.'))) return;
   try { const r = await api('/api/judge-piles', f ? { prefix: dirPre(f) } : {}); status(`Sorting ${r.n} songs…`, 4000); refreshTray(); } catch (x) { status(x.message); } }
 // the Fix songs items for a folder's right-click menu: only the ones with songs to fix, none while a scan runs
 function fixItems(f) { const c = toolCounts(f), pl = (k) => `${k.toLocaleString()} song${k === 1 ? '' : 's'}`; if (c.run) return [];
@@ -336,7 +336,7 @@ async function removeSongs(only) {  // Andy 05:42 Dec 18: "delete it from everyw
     return `• ${qName(x.rel)}\n    ${bits.join(' · ')}`; };
   const list = songs.slice(0, 6).map(line).join('\n') + (songs.length > 6 ? `\n…and ${songs.length - 6} more` : '');
   const one = songs.length === 1;
-  if (!confirm(`Delete ${one ? 'this song' : songs.length + ' songs'} from everywhere?\n\n${list}\n\n${one ? 'Its' : 'Their'} files go to the Trash. ${one ? 'It leaves' : 'They leave'} the library, tests and Scan's answers. You can Undo.`)) return false;
+  if (!(await askBox(`Delete ${one ? 'this song' : songs.length + ' songs'} from everywhere?`, 'Delete', 'Enter', `${esc(list)}\n\n${one ? 'Its' : 'Their'} files go to the Trash. ${one ? 'It leaves' : 'They leave'} the library, tests and Scan's answers. Undo… (bottom right) brings ${one ? 'it' : 'them'} back.`))) return false;
   try { const r = await api('/api/songs/remove', { rels: songs.map((x) => x.rel) });
     if (S.song && rels.includes(S.song)) S.song = null; S.ticked = new Set(); listChanged();
     status(`Deleted ${pl(r.songs, 'song')} (${pl(r.files, 'file')} to the Trash) · Undo… (bottom right) takes it back`, 8000); undoListRefresh();
@@ -432,7 +432,7 @@ $('#jobline').addEventListener('click', async (e) => {
   if (e.target.id === 'logbtn') { const l = $('#log'); l.style.display = l.style.display === 'block' ? 'none' : 'block'; l.scrollTop = 1e9; }
   if (e.target.id === 'jobprob') { S.lfilter = 'problems'; listChanged(); return renderTray(); }
   if (e.target.id === 'jobopen') { openFolder(e.target.dataset.fo); return; }
-  if (e.target.id === 'teachgo') { if (confirm('Run untaught groups with the current numbers?')) { await api('/api/batch/continue', {}); refreshTray(); } return; }
+  if (e.target.id === 'teachgo') { if (await askBox('Run the untaught groups with the current numbers?', 'Run them', 'Enter')) { await api('/api/batch/continue', {}); refreshTray(); } return; }
   if (e.target.id === 'undolistbtn') return $('#undolist') ? undoListClose() : undoListOpen();
 });
 
@@ -658,7 +658,7 @@ async function tuneClick(e) {
   const a = e.target.closest('[data-tuask]'); if (a) { const [o, f, mk] = a.dataset.tuask.split('|');
     try { const x = await api('/api/tuning/ask', { prefix: qPrefix(), kind: o + '|' + f, marker: mk }); status(x.songs.length ? `${x.songs.length} song${x.songs.length === 1 ? '' : 's'} added to Check` : 'No unset songs of this kind left', 5000); await refreshQs(); listChanged(); renderTray(); loadTuning(); } catch (y) { status(y.message); } return; }
   const z = e.target.closest('[data-tureset]'); if (z) { const [o, f, mk] = z.dataset.tureset.split('|'), lab = (TUNE_ROWS.find((t) => t[0] === mk) || [])[1];
-    if (!confirm(`Reset what Scan learned about the ${lab} on "${kindName(o + '|' + f)}" songs?\n\nIts score and settings go back to default so it asks again. Set songs don't change. Can undo.`)) return;
+    if (!(await askBox(`Reset what Scan learned about the ${esc(lab)} on <b>${esc(kindName(o + '|' + f))}</b> songs?`, 'Reset', 'Enter', 'Its score and settings go back to default so it asks again. Set songs don\'t change. Undo… (bottom right) takes it back.'))) return;
     try { const x = await api('/api/tuning/reset', { prefix: qPrefix(), kind: o + '|' + f, marker: mk });
       status(`Reset the ${lab} for ${kindName(o + '|' + f)} · Undo… (bottom right) takes it back`, 8000); undoListRefresh();
       loadTuning(); refreshQs(); } catch (y) { status(y.message); } }

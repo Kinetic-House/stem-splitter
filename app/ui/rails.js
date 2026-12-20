@@ -370,7 +370,7 @@ async function rlSkip(why) { const m = $('#rlskipm'); if (m) m.remove(); const r
     if (!(await removeSongs(rel))) return;
     const p = rlPos(); delete p[rel]; localStorage.setItem('stemapp.railsPos', JSON.stringify(p));
     if (nx && nx !== rel) rlOpen(nx); return; }
-  if (why === 'nobeat' && !confirm('No beat in this song? Every clip will start at the first sound and the song leaves Check.')) return;
+  if (why === 'nobeat' && !(await askBox('No beat in this song?', 'No beat', 'Enter', 'Every clip starts at the first sound and the song leaves Check.'))) return;
   rlEndPlay(true); stop(); rlStopChord();
   if (why === 'later') rlKeepAppParts(); if (S.dirty && !isLocked() && why === 'later') await saveSong(true, false, false, true);  // his answers so far are kept
   try { const x = await api('/api/train/skip', { rel, why }); trecSet(rel, x.rec || {}); } catch (y) { return toast(y.message, 4000); }
@@ -441,7 +441,7 @@ function rlKeepAppParts() { if (RL.cleared !== S.song) return; RL.cleared = null
 function railsLeave(ok) { if (!ok && typeof hasMoves === 'function' && hasMoves() && !S.leave) return leaveAsk(null, { rails: true });  // moves are a draft: ask before leaving Check (Andy Dec 18)
   rlSavePos(); rlEndPlay(true); rlStopChord(); clearTimeout(RL.sigT); clearTimeout(S.tfT); stop(); const rel = S.song;  // pending loop restarts die too (Night and Morning: the loop kept playing after Esc)
   rlKeepAppParts();  // (his moves were kept or thrown away by the question above)
-  S.railsOff = true; rlBody(); setTimeout(() => { if (!railsOn() && S.playing && S.playL) stop(); }, 0); toast('Left Check', 3000, 'The lightbulb brings you back to this song and question.'); }
+  S.railsOff = true; rlBody(); setTimeout(() => { if (!railsOn() && S.playing && S.playL) stop(); }, 0); toast('Left Check', 3000, 'Check on the Lab tab brings you back to this song and question.'); }
 
 // ---------- keys (window, capture, registered before train.js and core.js so these come first) ----------
 // Andy 06:10 Dec 16: the number pad sets parts too. Numpad keys can arrive as Clear/PageDown/End (Num Lock off), so
