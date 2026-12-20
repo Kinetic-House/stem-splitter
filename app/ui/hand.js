@@ -1,71 +1,195 @@
 'use strict';
-// ---------- Warp by hand (Andy 21:58 Dec 20: "a test to have me manually set everything for a song, the tempo updates as
-// beats are warped in"). The "By hand" button next to Warp clears Scan's warp markers and leaves only Bar 1, on a straight
-// grid at the song's tempo. Andy then warps beats in himself (double-click a hit, drag it onto its beat), the way he
-// warps a clip in Live:
-// - the tempo shown is worked out from HIS markers (Bar 1 to the last one, the same most-used-tempo rule as the rest of
-//   the app), with two decimals, and changes as he warps each beat in;
-// - past his last marker the song carries on at that tempo, so the next bar lines move closer to their hits each time;
-//   that carry-on is one hidden marker on the song's last sample (the "tail"), sent as the app's own, never as his;
-// - nothing of Scan's comes back while he works: no drift markers, and dropping the 1 doesn't regrid (the grid is his);
-// - Tap or a tempo pick with only Bar 1 down sets the tempo he starts from; with markers down it starts over at that tempo
-//   (⌘Z brings his markers back).
-// Set / Next saves his markers as his (they teach Scan as a Beats + Bar 1 answer). The button stays on for that song.
-S.hand = null;
+// ---------- Setting a song by hand (Andy, Dec 20 grill, "build it" 22:43 UTC) ----------
+// Every Check song he hasn't checked yet starts from scratch, the way he sets a clip in Live:
+// 1. it opens playing as recorded (Warp off), the tempo box empty, Bar 1 parked on the first Drums or Tonal sound, and
+//    nothing of Scan's (its tempo, Bar 1 and warp markers are still kept on the server for the score);
+// 2. he taps, then sets the tempo (one whole-number tempo per song: the one most of it plays at) and the feel;
+//    the grid STAYS at that tempo while he warps (Live); his markers' own tempo is only a grey hint ("markers: 136.8");
+// 3. he drops Bar 1 on its hit: the grid moves with it, nothing is rebuilt;
+// 4. he warps from Bar 1 on: drags markers onto beats, or highlights a stretch > right-click > Quantize (every beat / bar /
+//    hit), which keeps his markers and fills the rest; free-time intros before Bar 1 are left alone;
+// 5. Next saves his answer (tempo, Bar 1, markers) and the song stays unset.
+// The grid is held at his tempo by two hidden end markers, one on the first sample and one on the last; they are the app's
+// own (sent as auto_mk, so they never count as his) and make the saved map's tempo, first to last, exactly his.
+// The "By hand" button (next to Warp) starts the same thing outside Check.
+S.hand = null;  // { rel, bpm: his whole-number tempo (null until he taps), guess: the grid's tempo until then }
 S.handSongs = new Set((() => { try { return JSON.parse(localStorage.getItem('stemapp.handSongs') || '[]'); } catch (x) { return []; } })());
 const handKeep = () => localStorage.setItem('stemapp.handSongs', JSON.stringify([...S.handSongs].slice(-500)));
+// his tempo per song, so a reopened song keeps it whatever the saved map says
+S.handBpm = (() => { try { return JSON.parse(localStorage.getItem('stemapp.handBpm') || '{}'); } catch (x) { return {}; } })();
+function handBpmKeep(rel, bpm) { S.handBpm[rel] = bpm; const k = Object.keys(S.handBpm); if (k.length > 500) delete S.handBpm[k[0]]; try { localStorage.setItem('stemapp.handBpm', JSON.stringify(S.handBpm)); } catch (x) { /* full: the map's tempo is used */ } }
 const handOn = () => !!(S.hand && S.hand.rel === S.song && S.warp && S.warp.length);
 const handDur = () => (S.full && S.full.dur) || 0;
-const handIsTail = (m) => { const d = handDur(); return !!d && Math.abs(m[1] - d) < 1e-3; };
-const handMine = (w) => (w || []).filter((m) => !handIsTail(m));
-// the tempo his markers give, from Bar 1 on (null while Bar 1 is the only one)
+const hR3 = (x) => Math.round(x * 1000) / 1000;
+// the two hidden end markers (never Bar 1): on the first sample or the last
+const handEdge = (m) => { const d = handDur(); return !!d && m[0] !== 0 && (Math.abs(m[1]) < 1e-4 || Math.abs(m[1] - d) < 1e-3); };
+const handMine = (w) => (w || []).filter((m) => !handEdge(m));
+// the grid's tempo: his, or (until he taps) the tempo the song opened at
+const handGridBpm = () => (S.hand && (S.hand.bpm || S.hand.guess)) || 120;
+// the tempo his own markers give, from Bar 1 on (null with fewer than two): the grey hint
 function handTempoOf(w) {
   const k = w.findIndex((m) => m[0] === 0), p = k >= 0 ? w.slice(k) : w; if (p.length < 2) return null;
   const a = p[0], z = p[p.length - 1]; return wpMainTempo(p) || 60 * (z[0] - a[0]) / ((z[1] - a[1]) || 1e-9);
 }
-function handBpm() { return (S.warp && handTempoOf(handMine(S.warp))) || (S.hand && S.hand.bpm) || 120; }
-// puts the tail back where his markers say: on the last sample, at his tempo (called at the top of every draw and save)
+// puts the end markers back where his tempo says (top of every draw and save): before his first marker and after his
+// last, the song plays straight at his tempo
 function handFix() {
   if (!handOn()) return; const dur = handDur(); if (!dur) return;
-  if (S.hand.bpm == null) { const p = S.warp, a = p[0], z = p[p.length - 1]; S.hand.bpm = p.length > 1 ? 60 * (z[0] - a[0]) / ((z[1] - a[1]) || 1e-9) : tempoNow(); }  // reopened: the tempo it was left at
   const w = handMine(S.warp); if (!w.length) return;
-  const last = w[w.length - 1];
-  if (last[1] < dur - 0.05) w.push([Math.round((last[0] + (dur - last[1]) * handBpm() / 60) * 1000) / 1000, +dur.toFixed(4)]);
+  const k = handGridBpm() / 60, a = w[0], z = w[w.length - 1], h0 = a[0] - k * a[1];
+  if (a[1] > 0.05) w.unshift([hR3(h0), 0]);
+  if (z[1] < dur - 0.05) { let tb = h0 + k * dur; if (tb < z[0] + 0.5) tb = z[0] + k * (dur - z[1]); w.push([hR3(tb), +dur.toFixed(4)]); }
   if (w.length !== S.warp.length || w.some((m, i) => m[0] !== S.warp[i][0] || m[1] !== S.warp[i][1])) S.warp = w;
 }
-// a fresh start: Bar 1 where it is now, a straight grid at bpm (default: the song's tempo now), every other marker gone
-function handStart(bpm) {
+// where Bar 1 is parked on a fresh start: the first Drums or Tonal sound (the stems' first sound, else the first hit)
+function handFirstSound() {
+  const st = ((S.info && S.info.stems) || []).filter((s) => (s.tag === 'drm' || s.tag === 'ton') && !s.silent && s.first_sound != null);
+  let t = st.length ? Math.min(...st.map((s) => +s.first_sound)) : null;
+  const hl = hitList();
+  if (t == null) t = (S.info.drum_hits || [])[0] ?? hl[0] ?? Math.max(0, secAt(tFirstSoundBeat()));
+  const nh = hl.reduce((b, h) => (Math.abs(h - t) < Math.abs(b - t) ? h : b), Infinity);  // onto its hit, if one is that near
+  return hR3(Math.abs(nh - t) < 0.1 ? nh : t);
+}
+// a start from scratch: Bar 1 on the first sound, no other marker, tempo empty, playing as recorded
+function handFresh() {
+  if (!S.song || !S.warp || !handDur()) return;
+  const guess = Math.round(tempoNow()), b1 = handFirstSound();
+  S.hand = { rel: S.song, bpm: null, guess }; S.handSongs.add(S.song); handKeep();
+  S.warp = [[0, b1]]; handFix(); S.wmulti = []; S.edit.markers = true; S.edit.drop = b1;
+  if (typeof tapWarpOff === 'function') tapWarpOff();  // as recorded; Set to N (or Enter on the tempo) turns Warp back on
+}
+// "By hand" (outside Check): Bar 1 where it is now, everything else gone, the grid at the song's tempo
+function handStart() {
   if (!S.song || !S.warp || isLocked()) return; if (!handDur()) return toast('The song is still loading.');
   const b1 = S.warp.find((m) => m[0] === 0); if (!b1) return toast('Set Bar 1 first.');
-  const from = bpm || Math.round(tempoNow()); partUndo();
-  S.hand = { rel: S.song, bpm: from }; S.handSongs.add(S.song); handKeep();
-  S.warp = [[0, b1[1]]]; handFix(); S.wmulti = []; S.edit.markers = true; S.dirty = true; S.sel = 'w0';
+  partUndo(); const bpm = Math.round(tempoNow());
+  S.hand = { rel: S.song, bpm, guess: bpm }; S.handSongs.add(S.song); handKeep();
+  S.warp = [[0, b1[1]]]; handFix(); S.wmulti = []; S.edit.markers = true; S.dirty = true;
   buildTrack(); draw(); updateHdr();
-  if (!bpm) toast(`By hand: only Bar 1, at ${wpBpmTxt(from)} BPM`, 6000, 'Double-click a hit to make a warp marker, drag it onto its beat. The tempo follows your markers. Tap sets where you start.');
+  toast(`By hand: only Bar 1, grid at ${bpm} BPM`, 6000, 'Drag a hit onto its beat, or highlight a stretch, right-click, Quantize. T taps a new tempo.');
 }
 function handStop() {
   S.hand = null; S.handSongs.delete(S.song); handKeep(); buildTrack(); draw(); updateHdr();
   toast('By hand off: the grid stays as you warped it', 5000, 'Right-click the 1 > Regrid from this 1 for Scan\'s grid again.');
 }
 function handToggle() { if (handOn()) handStop(); else handStart(); }
-// a tempo from Tap or the tempo list: the start tempo while only Bar 1 is down, else a fresh start at it
+// a tempo from Tap or the tempo list: the grid's tempo, a whole number; his markers stay where they are
 function handSetTempo(bpm) {
-  if (!handOn() || !(bpm > 0)) return; const mine = handMine(S.warp);
-  if (mine.length <= 1) { partUndo(); S.hand.bpm = bpm; S.edit.markers = true; S.dirty = true; S.warp = mine; handFix(); draw(); updateHdr(); return toast(`Starting from ${wpBpmTxt(bpm)} BPM`, 2500); }
-  handStart(bpm); toast(`Started over at ${wpBpmTxt(bpm)} BPM from Bar 1`, 5000, '⌘Z brings your markers back.');
+  if (!handOn() || !(bpm > 0)) return; bpm = Math.round(bpm); partUndo();
+  S.hand.bpm = bpm; handBpmKeep(S.song, bpm); S.edit.markers = true; S.dirty = true; S.warp = handMine(S.warp); handFix();
+  if (typeof tapWarpBack === 'function') tapWarpBack();
+  buildTrack(); draw(); updateHdr(); if (typeof rlBar === 'function' && typeof railsOn === 'function' && railsOn()) rlBar();
+  toast(`Grid at ${bpm} BPM`, 2500, 'Your warp markers stay where they are.');
 }
-// opening a song he warps by hand: the button stays on, his map is read as it was saved
-function handOpen() { S.hand = S.song && S.handSongs.has(S.song) && S.warp ? { rel: S.song, bpm: null } : null; }
-// the save: his markers as they are, nothing rebuilt; the tail is the app's own
+// opening a song: one he is setting by hand reopens as he left it; an unchecked Check song starts from scratch
+function handOpen() {
+  S.hand = null; if (!S.song || !S.warp) return;
+  if (S.handSongs.has(S.song)) {
+    const p = S.warp, a = p[0], z = p[p.length - 1], ed = p.length > 1 && (handEdgeAt(a) || handEdgeAt(z));
+    const bpm = p.length > 1 ? Math.round(60 * (z[0] - a[0]) / ((z[1] - a[1]) || 1e-9)) : Math.round(tempoNow());
+    const kept = S.handBpm[S.song]; S.hand = { rel: S.song, bpm: kept || (ed ? bpm : Math.round(tempoNow())), guess: kept || bpm }; return;
+  }
+  if (learnActive() && !isSet() && !testDone(S.song)) handFresh();
+}
+const handEdgeAt = (m) => { const d = handDur(); return m[0] !== 0 && (Math.abs(m[1]) < 1e-4 || (!!d && Math.abs(m[1] - d) < 1e-3)); };
+// the save: his markers as they are, nothing rebuilt; the end markers are the app's own
 function handEdit(edit) {
   if (!handOn()) return edit; handFix();
-  delete edit.regrid; delete edit.rebuild; delete edit.anchor; delete edit.tempo; delete edit.half; delete edit.double;
-  edit.markers = S.warp; const t = S.warp.filter(handIsTail).map((m) => m[1]); if (t.length) edit.auto_mk = (edit.auto_mk || []).concat(t);
+  delete edit.regrid; delete edit.rebuild; delete edit.anchor; delete edit.tempo; delete edit.half; delete edit.double; delete edit.tempoMult;
+  edit.markers = S.warp; const t = S.warp.filter(handEdge).map((m) => m[1]); if (t.length) edit.auto_mk = (edit.auto_mk || []).concat(t);
   return edit;
 }
-// the picked marker's own stretch: "137.42 BPM here" (from the marker before it)
-function handSegTxt(k) {
-  if (!handOn() || !S.warp[k] || k < 1 || handIsTail(S.warp[k])) return '';
-  const a = S.warp[k - 1], b = S.warp[k], bpm = 60 * (b[0] - a[0]) / ((b[1] - a[1]) || 1e-9);
-  return ` · ${wpBpmTxt(Math.round(bpm * 100) / 100)} BPM here`;
+// the grey hint by the tempo: what his markers add up to
+function handHint() {
+  if (!handOn()) return ''; const t = handTempoOf(handMine(S.warp));
+  return t ? `markers: ${(Math.round(t * 10) / 10).toFixed(1)}` : '';
 }
+// the picked marker's own stretch: "137.4 BPM here" (from the marker before it)
+function handSegTxt(k) {
+  if (!handOn() || !S.warp[k] || k < 1 || handEdge(S.warp[k]) || handEdge(S.warp[k - 1])) return '';
+  const a = S.warp[k - 1], b = S.warp[k], bpm = 60 * (b[0] - a[0]) / ((b[1] - a[1]) || 1e-9);
+  return ` · ${(Math.round(bpm * 10) / 10).toFixed(1)} BPM here`;
+}
+// dropping Bar 1 by hand: only its own marker moves; the grid moves with it, nothing is rebuilt
+function handMove1(t) {
+  const k = S.warp.findIndex((m) => m[0] === 0); if (k < 0) return;
+  const mine = handMine(S.warp), j = mine.findIndex((m) => m[0] === 0), lo = j > 0 ? mine[j - 1][1] : 0, hi = j < mine.length - 1 ? mine[j + 1][1] : handDur();
+  if (!(t > lo + 0.01 && t < hi - 0.01)) return toast('Bar 1 can\'t pass a warp marker', 3000, 'Move or delete that marker first.');
+  partUndo(); mine[j] = [0, hR3(t)]; S.warp = mine; handFix();
+  S.edit.markers = true; S.edit.drop = hR3(t); S.dirty = true; S.sel = 'w' + S.warp.findIndex((m) => m[0] === 0);
+  buildTrack(); draw(); updateHdr();
+}
+// ---------- Quantize (Andy 22:33-22:42 Dec 20): highlight a stretch > right-click > Quantize > every beat / bar / hit.
+// Each grid spot in the stretch (from Bar 1 on) gets a warp marker on the hit nearest it, if one is within a 16th; his
+// own markers stay, and spots next to one are left to it. Hits are the Drums stem's, or the low Tonal stem's where no
+// drums play. "Every hit" follows the feel: 16ths on Straight, triplets on Shuffle / Triplet. ⌘U repeats the last pick.
+const HQUANT = { beat: 'Every beat', bar: 'Every bar', hit: 'Every hit' };
+function quantStep(kind) {
+  if (kind === 'bar') return barLen(); if (kind === 'beat') return 1;
+  const f = (typeof tfCur === 'function' && tfCur().feel) || 'straight'; return f === 'swung' || f === 'slow128' || S.triplet ? 1 / 3 : 0.25;
+}
+// Quantize's own markers (thin ticks, Andy's card 23:07 Dec 20), by their audio time, kept per song
+S.handQ = (() => { try { return JSON.parse(localStorage.getItem('stemapp.handQ') || '{}'); } catch (x) { return {}; } })();
+const handQSet = () => new Set(S.handQ[S.song] || []);
+function handQKeep(set) { S.handQ[S.song] = [...set]; const k = Object.keys(S.handQ); if (k.length > 300) delete S.handQ[k[0]]; try { localStorage.setItem('stemapp.handQ', JSON.stringify(S.handQ)); } catch (x) { /* full: ticks show as tabs */ } }
+const handThin = (m) => (S.handQ[S.song] || []).some((t) => Math.abs(t - m[1]) < 5e-4);
+function handUnthin(t) { const q = handQSet(); for (const x of q) if (Math.abs(x - t) < 5e-4) q.delete(x); handQKeep(q); }
+const handHidden = (m) => handOn() && handEdge(m);
+function quantize(kind, range) {
+  const sr = range || S.selRange; if (!S.warp || !sr || !(sr[1] - sr[0] > 0.01)) return toast('Highlight a stretch first', 3000, 'Then right-click it > Quantize, or press Q for the whole song.');
+  if (handOn() && !S.hand.bpm) return toast('Tap the tempo first (T)', 3000, 'Quantize pulls hits onto your grid, so it needs your tempo.');
+  S.quantLast = kind; const g = quantStep(kind), win = 0.25 * 60 / handGridBpm(), hits = hitList();
+  if (!hits.length) return toast('No hits heard in this song yet.');
+  const mine = handMine(S.warp), keep = mine.map((m) => m[0]), add = [];
+  // walk the stretch in order, each spot guessed from the last hit found, so a song drifting off the grid is followed
+  const b0 = Math.max(0, Math.ceil((sr[0] - 1e-6) / g) * g);  // free-time intros before Bar 1 are left alone
+  const before = mine.filter((m) => m[0] <= b0).pop(); let prev = before ? [before[0], before[1]] : [b0, secAt(b0)], spb = 60 / handGridBpm();
+  for (let b = b0; b <= sr[1] + 1e-6; b += g) {
+    const B = hR3(Math.round(b / g) * g), own = mine.find((m) => Math.abs(m[0] - B) < 1e-6);
+    if (own) { prev = [own[0], own[1]]; continue; }
+    if (B === 0 || keep.some((x) => Math.abs(x - B) < Math.min(g, 1) / 2 - 1e-6)) continue;  // his markers stay
+    const t = prev[1] + (B - prev[0]) * spb; let lo = 0, hi = hits.length; while (lo < hi) { const m = (lo + hi) >> 1; if (hits[m] < t) lo = m + 1; else hi = m; }
+    const c = [hits[lo - 1], hits[lo]].filter((h) => h != null).sort((p, q) => Math.abs(p - t) - Math.abs(q - t))[0];
+    if (c == null || Math.abs(c - t) > win) continue;  // no hit within a 16th: that spot is skipped
+    if (B - prev[0] >= 0.99) spb = 0.5 * spb + 0.5 * (c - prev[1]) / (B - prev[0]);
+    add.push([B, hR3(c)]); prev = [B, c];
+  }
+  // in order on both sides (beats and seconds), so no stretch runs backwards; a new marker crossing one of his loses
+  const all = mine.map((m) => [m[0], m[1], 1]).concat(add.map((m) => [m[0], m[1], 0])).sort((p, q) => p[0] - q[0]), out = [];
+  for (const m of all) { const prev = out[out.length - 1]; if (prev && m[1] <= prev[1] + 0.01) { if (m[2] && !prev[2]) out.pop(); else continue; } out.push(m); }
+  const n = out.filter((m) => !m[2]).length;
+  if (!n) return toast(`${HQUANT[kind]}: nothing to add`, 3000, 'No hit sits within a 16th of a beat there, or your markers already cover it.');
+  partUndo(); S.warp = out.map((m) => [m[0], m[1]]); if (handOn()) { handFix(); const q = handQSet(); out.forEach((m) => { if (!m[2]) q.add(m[1]); }); handQKeep(q); }
+  S.edit.markers = true; S.dirty = true; buildTrack(); draw(); updateHdr();
+  toast(`Quantized: ${n} warp marker${n > 1 ? 's' : ''} added (${HQUANT[kind].toLowerCase()})`, 3000, '⌘Z undoes it. ⌘U repeats it on another stretch.');
+}
+// Q / Shift-Q on the warp step: the whole song from Bar 1, every beat / every bar (Andy's card 23:06 Dec 20)
+function quantizeWhole(kind) { if (!S.warp || !handDur()) return; quantize(kind, [0, beatAt(handDur()) - 0.01]); }
+// bars still off the grid (Andy's card 23:03 Dec 20): a loud hit more than 20 ms from its grid spot, from Bar 1 on
+function handOffBars() {
+  if (!handOn() || !S.hand.bpm) return []; const hits = hitList(); if (!hits.length) return [];
+  if (S._hob && S._hob.w === S.warp && S._hob.h === hits) return S._hob.l;
+  const g = quantStep('hit'), spb = 60 / handGridBpm(), bl = barLen(), end = beatAt(handDur()), out = new Set();
+  for (const t of hits) { const b = beatAt(t); if (b < -0.25 || b > end) continue; const q = Math.round(b / g) * g; if (Math.abs(b - q) * spb > 0.02) out.add(Math.floor(q / bl + 1e-9)); }
+  const l = [...out].filter((n) => n >= 0).sort((a, b) => a - b); S._hob = { w: S.warp, h: hits, l }; return l;
+}
+function handOffHtml(W) {
+  const l = handOffBars(); if (!l.length) return ''; const bl = barLen();
+  return l.map((n) => { const a = beatToX(n * bl, W), z = beatToX((n + 1) * bl, W); if (z < 0 || a > W) return '';
+    return `<span class="offbar" style="left:${Math.round(a) + 1}px;width:${Math.max(2, Math.round(z - a) - 2)}px" title="Bar ${n + 1}: a hit is more than 20 ms off its beat"></span>`; }).join('');
+}
+// Next on the warp step with bars still off the grid: ask once (Andy's card 23:05 Dec 20). Enter shows the first, S saves.
+function handAskOff(go) {
+  const l = handOffBars(); if (!l.length || S.hand.okOff) return false; const tr = $('#track'); if (!tr) return false;
+  let m = $('#offask'); if (!m) { m = document.createElement('div'); m.id = 'offask'; m.className = 'waveask'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Bars still off the grid'); tr.append(m); }
+  const s = l.slice(0, 4).map((n) => n + 1).join(', ') + (l.length > 4 ? '…' : ''), one = l.length === 1;
+  m.innerHTML = `<div class="la-box"><div class="la-q"><b>${l.length} bar${one ? ' is' : 's are'}</b> still off the grid (bar${one ? '' : 's'} ${s})</div><div class="la-b"><button class="la-card pri" data-oa="show"><b>Show me</b><span>Jumps to the first one. Enter</span></button><button class="la-card" data-oa="save"><b>Save anyway</b><span>Next song. S</span></button></div><div class="mut la-hint">They have the orange line under their bar number.</div></div>`;
+  const close = () => { m.remove(); removeEventListener('keydown', key, true); };
+  const show = () => { close(); const b = l[0] * barLen(); zoomTo(b - barLen(), 4 * barLen()); S.cursor = b; draw(); updateHdr(); };
+  const save = () => { close(); S.hand.okOff = true; go(); };
+  const key = (e) => { if (!$('#offask')) return removeEventListener('keydown', key, true); const k = e.key.toLowerCase(); if (!['enter', 'escape', 's'].includes(k)) return; e.preventDefault(); e.stopImmediatePropagation(); if (k === 's') save(); else show(); };
+  addEventListener('keydown', key, true);
+  m.onclick = (e) => { const b = e.target.closest('[data-oa]'); if (b) (b.dataset.oa === 'save' ? save : show)(); };
+  return true;
+}
+function quantMenuItems(sr) { return Object.entries(HQUANT).map(([k, v]) => [`Quantize: ${v.toLowerCase()}${S.quantLast === k ? ' (⌘U)' : ''}`, () => quantize(k, sr)]); }

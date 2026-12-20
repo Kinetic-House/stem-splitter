@@ -30,7 +30,7 @@
   /* part types (DESIGN.md section 1): parts, loops, fills, pads and Push pads; all read with black text */
   --part-intro:#c49b40;--part-verse:#8dfce8;--part-pre:#96a6f9;--part-chorus:#d45d9e;--part-post:#cbf94f;--part-bridge:#79fbaf;--part-instrumental:#ca72de;--part-break:#a9a9a9;--part-outro:#f2a948;/* Outro (Andy 2026-12-17): orange, next to Intro's gold in the palette's top row *//* from Live's clip colour palette, top row (Andy 2026-12-17: "most cohesive yet contrasting") */
   /* warp-marker labels */
-  --mark-drop:#111111;--mark-intro:#d2b48c;--mark-section:#efe3a0;
+  --mark-warp:#f3b166;/* a plain warp marker tab (by-hand Quantize ticks too) */--mark-drop:#111111;--mark-intro:#d2b48c;--mark-section:#efe3a0;
   /* Andy's later picks (Dec 15) that DESIGN.md doesn't list yet: closed padlock yellow, ring key green for finished */
   --lock:#fcf15e;/* Set = yellow (Andy 17:36 Dec 17, from THE ABLETON COLOR PALETTE row 2; was done green) */--lock-hi:#f7f48d;--ring-done:#5fbf6a;
   /* names used in DESIGN.md */
@@ -1292,3 +1292,6 @@ body.shell #footbar #rpstrip[hidden]{display:none}
 @keyframes busyspin{to{transform:rotate(360deg)}}
 body.busywait,body.busywait *{cursor:progress!important}
 @media (prefers-reduced-motion:reduce){#busy .bring{animation:none;border-color:var(--grey-0)}}
+/* By hand (Andy's card 23:03 Dec 20): an orange line under each bar number whose hits are still more than 20 ms off the grid */
+#ruler .offbar{position:absolute;bottom:0;height:3px;background:var(--needs);pointer-events:auto}
+#handhint{color:var(--text-faint);font-size:var(--fs-label);margin:0 var(--sp-1);white-space:nowrap}

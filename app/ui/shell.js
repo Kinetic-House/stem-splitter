@@ -518,7 +518,7 @@ const WARP_ROWS = [['count', 0, 'Tempo'], ['one', 7, 'Bar 1'], ['end', 7, 'Still
 function warpRowsHtml(rel) { const r = typeof trec === 'function' ? trec(rel) : { done: [] }, q = typeof rlQ === 'function' ? rlQ() : null;
   const at = q ? WARP_ROWS.findIndex(([k]) => k === q.k) : -1, si = S.tstep || 0;
   const pos = at >= 0 ? at : r.done[7] ? 3 : si === 7 ? 1 : 0;
-  return WARP_ROWS.map(([k, st, l], n) => { const done = n < pos || (st === 0 && r.done[0] && si === 7) || r.done[7], cur = !done && n === pos;
+  return WARP_ROWS.map(([k, st, l], n) => { if (k === 'end' && typeof handOn === 'function' && handOn()) l = 'Warp onto the grid'; const done = n < pos || (st === 0 && r.done[0] && si === 7) || r.done[7], cur = !done && n === pos;
     return `<div class="scrow ${done ? 'ok' : cur ? 'cur' : ''}"><span class="scn">${n + 1}</span><span class="scl">${l}</span><span class="scv">${done ? '<span class="ok">done</span>' : `<span class="td">${cur ? 'now' : 'to check'}</span>`}</span></div>`; }).join(''); }
 
 // Andy 23:30 Dec 17: the panel header's gear became ⋯, one menu holding the watched-folder settings and Preferences

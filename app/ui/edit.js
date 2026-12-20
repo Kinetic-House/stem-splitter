@@ -160,7 +160,7 @@ function tfList() {  // the likely ones, best first (scan's pick, its other temp
   out.push({ mult: b.mult, feel: b.feel === 'swung' ? 'straight' : 'swung', live: b.live });
   const slow = [b.mult, alt].find((m) => raw * m >= 45 && raw * m <= 85); if (slow != null) out.push({ mult: slow, feel: 'slow128', live: b.live });
   return out.filter((o, i) => out.findIndex((y) => tfSame(y, o)) === i); }
-function tfPick(o) { if (typeof handOn === 'function' && handOn() && o.mult !== tfBase().mult) return handSetTempo(Math.round(tfBpm(o) * 100) / 100);  // By hand: Tap / the tempo list set where he starts
+function tfPick(o) { if (typeof handOn === 'function' && handOn() && o.mult !== tfBase().mult) { if (o.feel !== tfCur().feel) S.tf = { ...tfBase(), feel: o.feel }; return handSetTempo(tfBpm(o)); }  // by hand: Tap / the tempo list set the grid's tempo
   S.tf = tfSame(o, tfBase()) ? null : o; updateHdr(); if (typeof PUSH !== 'undefined') PUSH.leds();
   toast((S.tf ? 'Trying ' : 'Back to ') + tfLabel(o), 2500, S.tf ? 'Set keeps it, Revert goes back' : ''); clearTimeout(S.tfT); S.tfT = setTimeout(tfPreview, 1500); }
 function tfStep(d) { if (!S.info) return; const l = tfList(), i = l.findIndex((o) => tfSame(o, tfCur())); tfPick(l[((i < 0 ? 0 : i) + d + l.length) % l.length]); }
@@ -206,7 +206,7 @@ function tfTap() { if (!S.info) return; tapWarpOff(); const t = performance.now(
   const bpm = 60000 / ((tfTaps[tfTaps.length - 1] - tfTaps[0]) / (tfTaps.length - 1)), shown = tfBpm(tfCur()), want = Math.round(bpm);
   // Andy 21:07 Dec 19: Tap tells him what he tapped and asks, in a pop-up under Tap, whether to set the song to that tempo.
   // (Before: it snapped to the nearest of half / as is / double, so 65 on a 97.5 song said "closest is 98".)
-  if (!$('#tappop') && Math.abs(Math.log(bpm / shown)) <= Math.log(1.03)) { tapWarpBack(); return toast(`Tapped ${want} BPM: matches ${wpBpmTxt(shown)}`, 2500); }
+  if (!$('#tappop') && !(typeof handOn === 'function' && handOn() && !S.hand.bpm) && Math.abs(Math.log(bpm / shown)) <= Math.log(1.03)) { tapWarpBack(); return toast(`Tapped ${want} BPM: matches ${wpBpmTxt(shown)}`, 2500); }
   tapPop(want, shown); }
 function tapPopClose() { const m = $('#tappop'); if (m) m.remove(); }
 function tapPop(want, shown) { let m = $('#tappop'), tr = $('#track'); if (!tr) return;
@@ -218,6 +218,7 @@ function tapPop(want, shown) { let m = $('#tappop'), tr = $('#track'); if (!tr) 
   m.onpointerdown = (e) => { if (e.button === 0 && !e.target.closest('.la-box')) { e.preventDefault(); tfTap(); } };
   m.onclick = (e) => { const b = e.target.closest('[data-tp]'); if (b) tapPopAnswer(b.dataset.tp === 'yes'); }; }
 function tapPopAnswer(yes) { const m = $('#tappop'); if (!m) return; const want = +m.dataset.bpm; tapPopClose(); tfTaps = []; tapWarpBack(); if (!yes || !S.info) return;
+  if (typeof handOn === 'function' && handOn()) return handSetTempo(want);  // by hand: the grid goes to what he tapped
   const cur = tfCur(); tfPick({ ...cur, mult: want * tfPend() / tfRaw() }); }  // tfBpm of this = want; Set sends it as edit.tempo
 addEventListener('keydown', (e) => { const k = $('#keypop'), r = $('#revask'); if ((!k && !r) || !['Enter', 'Escape'].includes(e.key)) return; e.preventDefault(); e.stopImmediatePropagation();
   if (r) r.remove(); if (k) { S.keyOpen = false; S.keyShut = true; buildTrack(); draw(); } }, true);
@@ -290,7 +291,7 @@ addEventListener('keydown', (e) => {
   if ($('#track').classList.contains('loading') && !e.target.matches('input,select,textarea')) return;  // no edits to the old song while the next one loads
   if (e.target.matches('input,select,textarea') || $('#overlay').style.display === 'flex') { if (e.key === 'Escape') $('#overlay').style.display = 'none'; return; }
   if ((e.metaKey || e.ctrlKey) && ['3', '4'].includes(e.key) && S.info) { e.preventDefault(); if (e.key === '3') { S.triplet = !S.triplet; toast('Triplet grid ' + (S.triplet ? 'on' : 'off')); draw(); } else { S.snap = S.snap === false; toast('Snap ' + (S.snap ? 'on' : 'off')); draw(); } return; }
-  if ((e.metaKey || e.ctrlKey) && (e.key === 'u' || e.key === 'U') && S.warp) { e.preventDefault(); quantizeMarkers(); return; }
+  if ((e.metaKey || e.ctrlKey) && (e.key === 'u' || e.key === 'U') && S.warp) { e.preventDefault(); if (typeof handOn === 'function' && handOn() && S.quantLast) quantize(S.quantLast); else quantizeMarkers(); return; }
   if (!e.metaKey && !e.ctrlKey && e.key === '0' && S.full) { zoomWhole(); return; }
   /* Andy 01:15 Dec 15: the old Q W E R / A S D F / Z X C V pad keys are gone everywhere (pads are click only) */
   if (S.info && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key) && arrowKey(e)) { e.preventDefault(); return; }

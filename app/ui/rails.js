@@ -26,7 +26,7 @@ function rlSet(k, dflt) { const v = (S.settings || {})[k]; return v == null ? df
 const rlSkipOn = () => rlSet('railsSkip', true), rlTicksOn = () => rlSet('railsTicks', false);
 // about 1 in 10 sure lines is asked anyway (the same lines on every visit, so going back doesn't change the list)
 function rlSpot(rel, k) { let h = 2166136261; for (const c of rel + '|' + k) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return ((h >>> 0) % 10) === 0; }
-const rlAsk = (rel, k) => (typeof tTestSong === 'function' && tTestSong()) || !learnSure(rel, k) || rlSpot(rel, k);  // a test song asks everything (Andy 05:04 Dec 18)
+const rlAsk = (rel, k) => (typeof tTestSong === 'function' && tTestSong()) || (typeof handOn === 'function' && handOn()) ||  /* by hand: every step */ !learnSure(rel, k) || rlSpot(rel, k);  // a test song asks everything (Andy 05:04 Dec 18)
 // resume where he left (Esc): per song the step and question, and the last song per folder
 function rlPos() { try { return JSON.parse(localStorage.getItem('stemapp.railsPos') || '{}'); } catch (x) { return {}; } }
 function rlSavePos() { if (!RL.rel) return; const p = rlPos(); p[RL.rel] = { step: RL.step, i: RL.i, rev: RL.review ? RL.review.i : null }; p['folder:' + (S.folder || '')] = RL.rel; localStorage.setItem('stemapp.railsPos', JSON.stringify(p)); }
@@ -93,7 +93,7 @@ function rlSpotOf(q) { const bl = barLen();
   if (q.k === 'lane') return { at: q.b, a: q.b, b: Math.min(q.b1, q.b + 8 * bl) };  // the section from its start, at most 8 bars
   if (q.b != null) return { at: q.b, a: q.b - 2 * bl, b: q.b + 2 * bl };
   return { at: 0, a: -2 * bl, b: 2 * bl }; }
-function rlLoop() { const q = rlQ(); if (!railsOn() || RL.play || !q || !S.full || !S.info) return; const s = rlSpotOf(q), dur = S.full.ab ? S.full.ab.duration : 1e9;
+function rlLoop() { const q = rlQ(); if (!railsOn() || RL.play || !q || !S.full || !S.info) return; if (q.k === 'end' && (typeof handOn === 'function' && handOn())) return;  /* by hand: he plays where he warps */ const s = rlSpotOf(q), dur = S.full.ab ? S.full.ab.duration : 1e9;
   const a = Math.max(0, secAt(s.a)), b = Math.min(dur, secAt(s.b)); if (!(b > a + 0.2)) return;
   zoomTo(s.a - barLen(), (s.b - s.a + 2 * barLen()) / rlRoom()); S.cursor = s.at; RL.sig = rlSig(); RL.loopArr = [a, b]; play(null, a, RL.loopArr); }
 // Andy 23:32 Dec 18: a fix (a warp marker moved, Bar 1 rebuilt) never pulls the playhead or the view back to the question's
@@ -132,6 +132,9 @@ function rlFillNear(b, within = 0.6) { let best = null, d = within; for (const f
 const rlChip = (k, label, on) => [k, label, !!on];
 function rlText(q) { const m = S.info ? M() : {};  // [question, fix line, chips]
   if (!q) return ['', '', []];
+  if ((typeof handOn === 'function' && handOn()) && q.k === 'count' && !S.hand.bpm) return ['Tap the tempo', 'T along with the beat, then Set to N', [...RL_FEELS.map((f, j) => rlChip(String(j + 1), f[1], f[0] === tfCur().feel)), rlChip('t', 'Tap')]];
+  if ((typeof handOn === 'function' && handOn()) && q.k === 'one') return ['Bar 1 on its hit?', 'Drag the 1 onto the first beat\u2019s hit on the bar numbers. The grid moves with it; nothing is rebuilt', []];
+  if ((typeof handOn === 'function' && handOn()) && q.k === 'end') return ['Whole song on the grid?', 'Drag a warp marker onto its beat, or highlight a stretch, right-click, Quantize. Orange under a bar number = still off', [rlChip('q', 'Whole song: every beat'), rlChip('Q', 'every bar (\u21e7Q)')]];
   if (q.k === 'one') return ['Bar 1 right?', 'Not right: drag the 1 onto the hit on the bar numbers. The grid rebuilds from it; your warp markers\u2019 hits stay on beats', []];
   if (q.k === 'count') { const c = typeof tfCur === 'function' ? tfCur() : null, bpm = c ? String(tfLabel(c)).split(' · ')[0] : '';
     const fl = c ? (c.feel === 'in3' ? 'slow128' : c.feel) : null, nm = (RL_FEELS.find((f) => f[0] === fl) || [0, FEELS[fl] || fl || ''])[1];
@@ -184,8 +187,10 @@ async function rlSaving(fn) { if (RL.busy) return; RL.busy = true; const t = set
 function rlYes() { return rlSaving(rlYes_); }
 async function rlYes_() { const q = rlQ(); if (!q) return await trainEnter();
   {
+    if (q.k === 'count' && (typeof handOn === 'function' && handOn()) && !S.hand.bpm) return toast('Tap the tempo first (T)', 2500, 'Then Set to N.');
+    if (q.k === 'end' && (typeof handOn === 'function' && handOn()) && handAskOff(() => rlYes())) return;  // Andy's card 23:05 Dec 20: bars still off the grid, asked once
     if (q.k === 'count') { if (typeof tapWarpBack === 'function') tapWarpBack(); if (S.tf) await tfKeep(); if (RL.clickWas === false && S.click) toggleClick(); RL.clickWas = null; ttick('count'); }
-    if (q.k === 'one') { ttick('one'); await gridSettled(); await rlFeelFromGroove(); }
+    if (q.k === 'one') { ttick('one'); if (!(typeof handOn === 'function' && handOn())) { await gridSettled(); await rlFeelFromGroove(); } }  // by hand: nothing re-heard from Bar 1
     if (q.k === 'intro') ttick('intro');
     if (q.k === 'end') { if (RL.clickWas === false && S.click) toggleClick(); RL.clickWas = null; ttick('end'); }
     if (q.k === 'key') { const o = ((M().key_check || {}).options || [])[RL.keyIdx]; rlStopChord(); if (o && RL.keyPick && RL.keyPick !== S.info.key) { try { const m = await api('/api/song/key', { rel: S.song, key: o.key }); S.info.mark = m; S.info.key = m.key; buildTrack(); draw(); toast(`Key set to ${m.key}`, 1500); } catch (x) { toast(x.message); } } RL.keyPick = null; ttick('key'); }
@@ -451,6 +456,7 @@ addEventListener('keydown', (e) => { const m = /^Numpad([0-9])$/.exec(e.code || 
   e.target.dispatchEvent(new KeyboardEvent('keydown', { key, code: e.code, shiftKey: e.shiftKey, repeat: e.repeat, bubbles: true, cancelable: true })); }, true);
 addEventListener('keydown', (e) => {
   if (typeof S === 'undefined' || !railsOn() || !S.song || !S.info || RL.rel !== S.song || S.leave || S.pv || e.target.matches('input,select,textarea')) return;
+  if (document.querySelector('#track > .waveask')) return;  // a question over the waveform (Tap's Set to N, bars still off) answers its own keys
   const k = e.key, plain = !e.metaKey && !e.ctrlKey && !e.altKey, stop2 = () => { e.preventDefault(); e.stopImmediatePropagation(); }, q = rlQ();
   if ($('#rlpause') && $('#rlpause').style.display === 'flex') { if (k === 'Enter') { stop2(); rlPauseEnd(true); } else if (k === 'Escape') { stop2(); rlPauseEnd(false); } return; }
   const sm = $('#rlskipm'); if (sm) { if (k === 'Enter') { stop2(); return rlSkip('later'); } if (k === 'Escape') { stop2(); return sm.remove(); } }
@@ -458,6 +464,7 @@ addEventListener('keydown', (e) => {
   if (k === 'Enter' && plain) { stop2(); if (e.repeat) return; return e.shiftKey ? rlBack() : rlYes(); }
   if (!q || !plain) return;
   if (q.k === 'count' && /^[1-3]$/.test(k) && !e.shiftKey) { stop2(); const c = tfCur(); tfPick({ ...c, feel: RL_FEELS[+k - 1][0] }); return rlBar(); }  // Andy 08:27 Dec 18: no Live tempo (key 4 gone)
+  if (q.k === 'end' && (typeof handOn === 'function' && handOn()) && (k === 'q' || k === 'Q')) { stop2(); return quantizeWhole(k === 'Q' || e.shiftKey ? 'bar' : 'beat'); }  // Andy's card 23:06 Dec 20
   if (q.k === 'key' && /^[1-9]$/.test(k) && !e.shiftKey) { stop2(); return rlKeyPick(+k - 1); }
   if (q.k === 'intro' && k === '`') { stop2(); return rlIntroTap(); }
   if (q.k === 'one' && k === '`') { stop2(); return toast('The Intro is a part now', 2500, 'Tap ` while the parts play.'); }  // Andy 07:36 Dec 16
