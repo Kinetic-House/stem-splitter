@@ -114,3 +114,13 @@ def test_teach_scan_counts_new_checks(monkeypatch):
     assert L.due() == 1
     monkeypatch.setattr(L, "lessons", lambda: [])
     assert L.due() == 2
+
+
+def test_held_songs_teach_nothing_but_stay_protected(monkeypatch):
+    """Andy 02:20 Dec 20: leave out the songs that gave him trouble; Teach Scan must still never redo them."""
+    d = _store(monkeypatch)
+    d["songs"] = {"a": {"checked": [0, 7], "at": 2000.0}, "b": {"checked": [0, 7], "at": 2000.0, "no_teach": True}}
+    monkeypatch.setattr(L, "lessons", lambda: [])
+    assert L._held() == {"b"}
+    assert L.due() == 1
+    assert set(L._checked()) == {"a", "b"}  # still checked: _free keeps Teach Scan's redo off it

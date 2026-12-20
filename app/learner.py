@@ -150,6 +150,16 @@ def _checked() -> dict:
         return {}
 
 
+def _held() -> set:
+    """Songs Andy held back from teaching (train.json "no_teach": true; Andy 02:20 Dec 20: "except the ones that were
+    causing me trouble"). They still count as checked, so Teach Scan never redoes them; they just teach nothing."""
+    try:
+        import train
+        return {r for r, x in (train._read().get("songs") or {}).items() if isinstance(x, dict) and x.get("no_teach")}
+    except Exception:  # noqa: BLE001
+        return set()
+
+
 def _confirms() -> int:
     """Songs Andy checked in Check (Andy 19:09 Dec 18: only checked steps teach; a Set elsewhere doesn't count)."""
     return len(_checked())
@@ -181,7 +191,7 @@ def due() -> int:
             last = time.mktime(time.strptime(L["at"], "%Y-%m-%d %H:%M:%S"))
         except Exception:  # noqa: BLE001
             pass
-    return sum(1 for x in songs.values() if isinstance(x, dict) and x.get("checked") and float(x.get("at") or 0) > last)
+    return sum(1 for x in songs.values() if isinstance(x, dict) and x.get("checked") and not x.get("no_teach") and float(x.get("at") or 0) > last)
 
 
 def on_confirm():
@@ -561,7 +571,7 @@ def lesson(progress=print, only=None, save=True) -> dict:
     n_conf = _confirms()
     progress("reading your answers")
     rows = SB.truths()
-    ck = _checked()
+    ck = {r: st for r, st in _checked().items() if r not in _held()}  # Andy 02:20 Dec 20: songs he holds back don't teach
     have = {t["rel"] for t in rows}
     for t in rows:  # a song he set AND checked or fixed Bar 1 on: its Bar 1 is an answer, whatever the notebook row says
         if 7 in ck.get(t["rel"], ()):
