@@ -90,7 +90,7 @@ def _marks(rel: str, rec: dict) -> dict:
     """What Scan got right on one set song, for the library's Scan column (Andy 01:52 Dec 18):
     {"one"|"intro"|"parts"|"drums": "ok" | "fix" | None (not scored on this song)}."""
     sc = train.score({rel: {**rec, "confirmed_at": 1}})
-    return {k: (None if not o else "ok" if r == o else "fix") for k, (r, o) in ((k, sc[k]) for k in ("one", "intro", "parts", "drums"))}
+    return {k: (None if not o else "ok" if r == o else "fix") for k, (r, o) in ((k, sc[k]) for k in ("beats", "one", "intro", "parts", "drums"))}
 
 
 def view() -> dict:
@@ -110,15 +110,17 @@ def view() -> dict:
         done = [r for r in rels if _done(by.get(r), T.get(r) or {})]
         sc = train.score({r: {**(T.get(r) or {}), "confirmed_at": 1} for r in done})  # set any way (padlock, Confirm) counts
         # Andy 16:33 Dec 18 (warp first): a song whose Bar 1 he checked counts for Bar 1 before it is set
-        b1 = [r for r in rels if r not in done and len((T.get(r) or {}).get("done") or []) > 7 and (T.get(r) or {})["done"][7]]
+        b1 = [r for r in rels if r not in done and ((len((T.get(r) or {}).get("done") or []) > 7 and (T.get(r) or {})["done"][7]) or 0 in ((T.get(r) or {}).get("checked") or []))]
         s1 = train.score({r: {k: v for k, v in (T.get(r) or {}).items() if k != "confirmed_at"} for r in b1})
-        sc["one"] = [sc["one"][0] + s1["one"][0], sc["one"][1] + s1["one"][1]]
+        for k in ("beats", "one"):  # Beats + Bar 1 checked, not set (Andy 16:33 Dec 18, Beats 23:49 Dec 19)
+            sc[k] = [sc[k][0] + s1[k][0], sc[k][1] + s1[k][1]]
         marks = {r: _marks(r, T.get(r) or {}) for r in done}
         for r in b1:
-            o = train.score({r: {k: v for k, v in (T.get(r) or {}).items() if k != "confirmed_at"}})["one"]
-            marks[r] = {"one": None if not o[1] else "ok" if o[0] == o[1] else "fix", "intro": None, "parts": None, "drums": None}
+            o = train.score({r: {k: v for k, v in (T.get(r) or {}).items() if k != "confirmed_at"}})
+            mk = lambda v: None if not v[1] else "ok" if v[0] == v[1] else "fix"  # noqa: E731
+            marks[r] = {"beats": mk(o["beats"]), "one": mk(o["one"]), "intro": None, "parts": None, "drums": None}
         out.append({"id": run["id"], "name": run["name"], "for": run.get("for", ""), "made": run.get("made"), "rels": rels,
-                    "done": done, "bar1": b1, "score": {k: sc[k] for k in ("one", "intro", "parts", "drums")},
+                    "done": done, "bar1": b1, "score": {k: sc[k] for k in ("beats", "one", "intro", "parts", "drums")},
                     "marks": marks})
     cur = next((r["id"] for r in out if len(r["done"]) < len(r["rels"])), None)
     return {"runs": out, "current": cur, "size": RUN_SIZE}

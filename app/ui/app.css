@@ -1150,7 +1150,7 @@ body.shell #songbar{z-index:var(--z-bar)}  /* above the ruler + slide-outs so th
 .tcheck{margin:var(--sp-1) 0 2px;height:30px;border:0;border-radius:var(--radius);background:var(--needs);color:var(--grey-950);font-size:var(--fs-body);display:flex;align-items:center;justify-content:center;gap:var(--sp-2);cursor:pointer;min-width:0}
 .tcheck:hover{filter:brightness(1.1)}.tcheck .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.tcheck .n{opacity:.55;white-space:nowrap}
 .tcheck.lit{background:#ffd27a;box-shadow:0 0 0 2px var(--grey-0) inset,0 0 10px rgba(255,165,41,.7)}
-.scanm{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;width:100%;align-self:center}
+.scanm{display:grid;grid-template-columns:repeat(5,1fr);gap:2px;width:100%;align-self:center}
 .scanm i{height:3px;border-radius:1px;background:var(--grey-700)}.scanm i.ok{background:var(--ring-done)}.scanm i.fix{background:var(--needs)}
 .scrow .scl{flex:1 1 auto}.scrow .scv{font-size:var(--fs-body);font-variant-numeric:tabular-nums;white-space:nowrap}
 .scrow .scv .ok{color:var(--ring-done)}.scrow .scv .fx{color:var(--needs)}.scrow .scv .td{color:var(--grey-500)}.scrow.cur .scv .td{color:var(--needs)}
