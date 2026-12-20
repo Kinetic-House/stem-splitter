@@ -364,9 +364,6 @@ class H(BaseHTTPRequestHandler):
             elif u.path == "/api/lanes/scores":  # Scores: a row per Lane (Andy 21:42)
                 import lanes
                 self._json(lanes.scores())
-            elif u.path == "/api/song/lane-learn":  # Scores: a Lane's Learn button (keeps it only if it scores better)
-                import lanes
-                self._json(lanes.learn(body["lane"]))
             elif u.path == "/api/song/score":  # the selected song's score, top right (Andy 21:44-21:51)
                 import lanes
                 self._json(lanes.song_score(body["rel"], body.get("parts")))

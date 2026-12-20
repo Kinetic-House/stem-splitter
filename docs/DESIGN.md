@@ -499,3 +499,15 @@ A **Warp** toggle sits after Tap in the song strip's tempo group (same `.tb.q` c
   line per kind with its count (`--grey-300`, counts `--grey-150`), a box "Also redo the N already up to date (slower)",
   a quiet `--text-quiet` 12px line for kept songs + undo, then Rescan N songs (orange, Enter) and Cancel (Esc). It runs
   straight away with the last run's answers (no second Scan pop-up). Undo stays on the folder's right-click menu.
+
+## 30. One way Scan learns (Andy's card, Dec 20 2026, thread "Find what in the app could be unified")
+- Teach Scan (Lab tab, "Scan right so far" row) is the only way Scan learns. The old Chords / Drums / Vocals Learn
+  buttons are gone (what they kept still shapes the scan); the old "Learning" list with its Undo is gone.
+- Under the Teach Scan row, one quiet line for the last lesson (`.tlesson`, `--grey-300`, body size): "Learned today
+  10:52: better at <what helped>; moved Bar 1 on 3 songs" (or "nothing better found, nothing changed", or "undone"),
+  then a plain underlined Undo (`.tundo`, `--grey-200`) when it changed numbers or songs.
+- Each bar's page (click a bar) lists every lesson for that step under "What Scan has learned": Helps / Kept old /
+  Making it worse, what it said, how many songs it moved, when; Undo once per lesson.
+- Undo asks in the app's dark ask box (`askBox()` in core.js, `#askbox`): the lesson's numbers go back and the songs it
+  moved go back, unless he changed them since.
+

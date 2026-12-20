@@ -121,18 +121,11 @@ def test_song_score_boxes_say_what_moved(song, monkeypatch):
     assert ch[0]["s"] == "fix" and "Am → C" in ch[0]["tip"] and all(b["s"] == "todo" for b in ch[1:])
 
 
-def test_vocals_learn_keeps_only_a_better_threshold(song, monkeypatch):
-    raw = [{"b0": float(i * 4), "b1": float(i * 4 + 4), "f0": f, "poly": 0.1} for i, f in enumerate([230, 235, 240, 300, 310, 200])]
-    monkeypatch.setattr(lanes, "_cached", lambda rel, kind, fn: [dict(x) for x in raw] if kind == "vocals" else [])
-    monkeypatch.setattr(E, "answer_key", lambda all_songs=False: {"x": {}})
-    saved = {}
-    monkeypatch.setattr(E, "save_settings", lambda d: saved.update(d))
-    song["parts"] = [{"b": float(i * 4), "name": "Verse", "by": "andy"} for i in range(6)]
-    song["vocal_fix"] = {"0": "Female", "4": "Female", "8": "Female"}  # 230-240 Hz are her
-    song["lane_ok"] = {"vox": [lanes._k(i * 4) for i in range(6)]}
-    r = lanes.learn("vocals")
-    assert r["kept"] and r["after"] > r["before"] and saved["lane_learned"]["vocals"]["hz"] <= 230
-    assert lanes.learn("drums")["kept"] is False  # nothing to learn from
+def test_lane_learn_buttons_gone_but_what_they_kept_still_counts(monkeypatch):
+    # Dec 20: Teach Scan is the one way Scan learns; what the old Learn buttons kept still shapes the scan
+    assert not hasattr(lanes, "learn")
+    monkeypatch.setattr(E, "settings", lambda *a: {"lane_learned": {"drum_examples": [{"name": "Funk", "v": [1.0]}]}})
+    assert lanes.drum_examples() == [("Funk", [1.0])]
 
 
 def test_training_switch_only_on_a_set_song(song):

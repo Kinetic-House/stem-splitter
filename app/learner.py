@@ -684,7 +684,7 @@ def lessons() -> list:
         out.append({"id": L["id"], "at": L["at"], "confirms": L.get("confirms"), "songs": L.get("songs"),
                     "results": [{k: r.get(k) for k in ("id", "label", "marker", "verdict", "said", "note")} for r in L["results"]],
                     "changed": len(L.get("changes") or []), "changes": L.get("changes") or [],
-                    "applied": L.get("applied"), "undone": L.get("undone"), "redo": L.get("redo")})
+                    "applied": L.get("applied"), "undone": L.get("undone"), "redo": L.get("redo"), "use": L.get("use") or []})
     return out
 
 
