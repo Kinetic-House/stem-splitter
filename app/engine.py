@@ -834,8 +834,9 @@ def fill_half(song: Path, b, d, note):
         bpm = float(nb[1]) if nb and 40 <= float(nb[1]) <= 250 else None
         bb = np.asarray(b, float)
         period = 60 / bpm if bpm else float(np.median(np.diff(bb))) if len(bb) > 2 else None
-        if bpm and len(bb) > 2 and float(np.median(np.diff(bb))) > 1.6 * period:
-            return b, d, note  # the whole song at half the name's BPM: a slow song named at double, not a stretch
+        # A whole song tracked at half the name's BPM (Behind Blue Eyes: 63 vs 132.54, "TEMPO MISMATCH") is filled too:
+        # the name's BPM is the one he wants (slow songs are named at half time), and the Tonal check keeps a song
+        # that really is slow as it is.
         try:
             low = stem_hits(song, "ton", band=LOW_TONAL)
         except Exception:  # noqa: BLE001
