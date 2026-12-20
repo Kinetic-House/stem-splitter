@@ -291,20 +291,24 @@ function placeLoopsBtn() { // the preview moved to the left (Andy 23:43): the lo
     const r = rh.getBoundingClientRect(), gw = g.getBoundingClientRect().width; // centred over Reason
     g.style.marginRight = Math.max(0, gr - (r.left + r.width / 2 + gw / 2), gr - sl + 10) + 'px';
     const gb = g.getBoundingClientRect(); btn.style.top = (gb.top + gb.height / 2 - bar.top) + 'px'; } }  // same line as Start, even when the toolbar wraps
-async function replaceSaved() { if (!confirm("Redo these songs with today's Scan? Old warps are kept; set songs don't change.")) return;
-  const r = await api('/api/replace-saved', S.folder ? { prefix: S.folder.replace(/\/?$/, '/') } : {}); if (r.error) return status(r.error, 5000); status(`Updating ${r.n} songs…`, 5000); listChanged(); return refreshTray(); }
-// The ⋯ menu's tools, now in the panels where they're used (Andy 23:35-23:40 Dec 15): Learn › Scores has the Fix songs
-// group (Update to today's One, Check keys, Sort into piles), Export has Clear done songs, Home has Rescan drive and
-// Watch, and Remove songs is on a picked song's right-click menu.
-const inFolder = (x) => x.rel.startsWith(S.folder ? S.folder.replace(/\/?$/, '/') : '');
-function toolCounts() { const tr = S.tray || [];
-  return { run: !!(S.job && S.job.running), old: tr.filter((x) => x.saved_off && !x.reviewed && inFolder(x)).length, fin: tr.filter((x) => x.st === 'done' && inFolder(x)).length,
-    unsorted: tr.filter((x) => x.st === 'done' && !x.reviewed && !x.pile && inFolder(x)).length }; }
-async function checkKeys() { if (!confirm('Check keys of this folder\'s finished songs? ~5 s a song; names change only at Export.')) return;
-  try { const rels = (S.tray || []).filter((x) => x.st === 'done' && inFolder(x)).map((x) => x.rel); if (!rels.length) return status('No finished songs here');
-    const r = await api('/api/keycheck', { rels });  /* audit Dec 15: only the open folder (it ran every finished song on the drive) */ status(`Checking ${r.songs} keys…`, 5000); refreshTray(); } catch (x) { status(x.message); } }
-async function sortPiles() { const n = toolCounts().unsorted; if (!confirm(`Sort ${n} songs finished before the piles into Easy / Check / Hard? Warps and markers don't change.`)) return;
-  try { const r = await api('/api/judge-piles', S.folder ? { prefix: S.folder.replace(/\/?$/, '/') } : {}); status(`Sorting ${r.n} songs…`, 4000); refreshTray(); } catch (x) { status(x.message); } }
+// Fix songs (Andy's card 04:15 Dec 20, thread "Find what in the app could be unified"): on a folder's right-click menu,
+// under Rescan this folder (was the Scores page). Each works on the folder that was right-clicked ('' = the whole drive).
+const dirPre = (f) => (f ? f.replace(/\/?$/, '/') : '');
+const inDir = (x, f) => x.rel.startsWith(dirPre(f));
+function toolCounts(f = S.folder) { const tr = S.tray || [];
+  return { run: !!(S.job && S.job.running), old: tr.filter((x) => x.saved_off && !x.reviewed && inDir(x, f)).length, fin: tr.filter((x) => x.st === 'done' && inDir(x, f)).length,
+    unsorted: tr.filter((x) => x.st === 'done' && !x.reviewed && !x.pile && inDir(x, f)).length }; }
+async function replaceSaved(f = S.folder) { if (!confirm("Redo these songs with today's Scan? Old warps are kept; set songs don't change.")) return;
+  const r = await api('/api/replace-saved', f ? { prefix: dirPre(f) } : {}); if (r.error) return status(r.error, 5000); status(`Updating ${r.n} songs…`, 5000); listChanged(); return refreshTray(); }
+async function checkKeys(f = S.folder) { if (!confirm('Check keys of this folder\'s finished songs? ~5 s a song; names change only at Export.')) return;
+  try { const rels = (S.tray || []).filter((x) => x.st === 'done' && inDir(x, f)).map((x) => x.rel); if (!rels.length) return status('No finished songs here');
+    const r = await api('/api/keycheck', { rels });  /* audit Dec 15: only this folder (it ran every finished song on the drive) */ status(`Checking ${r.songs} keys…`, 5000); refreshTray(); } catch (x) { status(x.message); } }
+async function sortPiles(f = S.folder) { const n = toolCounts(f).unsorted; if (!confirm(`Sort ${n} songs finished before the piles into Easy / Check / Hard? Warps and markers don't change.`)) return;
+  try { const r = await api('/api/judge-piles', f ? { prefix: dirPre(f) } : {}); status(`Sorting ${r.n} songs…`, 4000); refreshTray(); } catch (x) { status(x.message); } }
+// the Fix songs items for a folder's right-click menu: only the ones with songs to fix, none while a scan runs
+function fixItems(f) { const c = toolCounts(f), pl = (k) => `${k.toLocaleString()} song${k === 1 ? '' : 's'}`; if (c.run) return [];
+  return [c.old && [`Update ${pl(c.old)} to today's Bar 1…`, () => replaceSaved(f)], c.fin && [`Check keys (${pl(c.fin)})…`, () => checkKeys(f)],
+    c.unsorted && [`Sort ${pl(c.unsorted)} into piles…`, () => sortPiles(f)]].filter(Boolean); }
 document.addEventListener('input', (e) => { const k = e.target.dataset.lv; if (!k) return; S[k] = +e.target.value; localStorage.setItem('stemapp.' + k, S[k]);
   if (k === 'pvVol' && S.pv && S.pv.a.volume > 0) S.pv.a.volume = pvLevel(); });
 tray.addEventListener('change', (e) => {

@@ -31,7 +31,7 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   await p.click('#rphd [data-rp=tests]'); await wait(1200);
   ok('T1 Tests: no corner bulb; the Check button sits under the score bars (Andy 02:35 Dec 18)', await p.evaluate(() => document.getElementById('rpgo').hidden && !!document.querySelector('#rptop .rpbody .tcheck[data-sh=learn]')));
   const lab = await p.evaluate(() => ({ btns: document.querySelectorAll('#rptop .tcheck').length, big: !!document.querySelector('#rptop .tbig'), sub: (document.querySelector('#rptop .tsub') || {}).textContent, sc: !!document.querySelector('#rptop .tscores'), teach: !!document.querySelector('#rptop .tlabrow .tteach'), idle: document.getElementById('rpstrip').hidden, live: /goes to Live/.test(document.querySelector('#rptop').textContent) }));
-  ok('A1b Lab tab: ONE Check (one button, one count, test songs first), Teach Scan by the scores, quiet strip (Andy 23:32-23:33 Dec 18)', lab.btns === 1 && lab.big && !!lab.sub && lab.sc && lab.teach && lab.idle && !lab.live, lab);
+  ok('A1b Lab tab: ONE Check (one button, one count, test songs first), Teach Scan by the scores, no Scores page button (Andy 04:13 Dec 20), quiet strip (Andy 23:32-23:33 Dec 18)', lab.btns === 1 && lab.big && !!lab.sub && !lab.sc && lab.teach && lab.idle && !lab.live, lab);
   await p.click('.tcheck:not([data-sh=mine])'); await wait(3000); s = await st();
   ok('A3 the lightbulb starts Learn with a song open', s.tab === 'learn' && !!s.song, s);
   ok('A4 the question bubble shows', !!s.hint, s.hint);
@@ -40,11 +40,9 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   ok('A6b a song note sits over the waveform; an app note goes in the footer', await p.evaluate(() => { toast('x', 1000, 'tip'); status('y'); const t = document.querySelector('#toast'); return t.style.display === 'block' && t.querySelector('.tip') && document.querySelector('#statusmsg').textContent === 'y'; }));
   await shot('a-learn');
   ok('P1 in Learn, volume, metronome, Play/Stop and the bar count are not dimmed', await p.evaluate(() => ['#lvvol', '#lvmet', '#trslot', '#barctr'].every((q) => { const e = document.querySelector('#sbmid > ' + q); return !e || getComputedStyle(e).opacity === '1'; })));
-  // ---- M. Audit Dec 16: a Learn song nobody touched shows no "1 change" tag; Esc closes Scores first
+  // ---- M. Audit Dec 16: a Learn song nobody touched shows no "1 change" tag (the Scores page and its Esc went Dec 20)
   { const fresh = await p.evaluate(() => ({ dirty: !!S.dirty, tag: ($('#lockbtn') || {}).textContent || '' }));
-    ok('M1 a fresh Learn song has no change tag', !fresh.dirty && !/change/.test(fresh.tag), fresh);
-    await p.evaluate(() => shAct('scores')); await wait(600); await p.keyboard.press('Escape'); await wait(600);
-    ok('M2 Esc closes Scores and stays in Learn', await p.evaluate(() => !S.scores && S.tab === 'learn')); }
+    ok('M1 a fresh Learn song has no change tag', !fresh.dirty && !/change/.test(fresh.tag), fresh); }
 
   const hl = await p.evaluate(() => hookList());
   ok('A7 screen hooks run in their set order (draw: train, frame, rails, results)', JSON.stringify(hl.draw) === JSON.stringify(['after 10 train', 'after 30 shell', 'after 40 rails', 'after 50 results']), hl.draw);

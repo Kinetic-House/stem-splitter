@@ -416,7 +416,6 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 .tlink.amber{color:var(--needs)}
 .rhd{display:flex;align-items:center;gap:var(--sp-3);margin:0 2px 6px;color:var(--grey-150);font-size:12px}.rhd2{display:flex;align-items:center;justify-content:space-between}.rhd2 .rcap{margin-left:2px}
 .rsc{display:flex;align-items:center;gap:var(--sp-2)}.rsc .tulab{flex:0 0 78px}.rsc .rpct{margin-left:auto;font-size:12px;color:var(--grey-200);width:38px;text-align:right}.rsc .rof{font-size:12px;color:var(--grey-350);width:52px;text-align:right}
-#proc .bdsong{cursor:pointer;padding:2px 2px;font-size:12px;color:var(--grey-200)}#proc .bdsong:hover{color:var(--grey-0)}
 .pfoot{position:sticky;bottom:-10px;margin-top:auto;padding:10px 0 10px;background:var(--grey-850);z-index:2}.pfoot .tb.go{width:100%;min-height:32px;justify-content:center;font-size:12px}.pfoot .tb.go:disabled{opacity:.45}
 .ptslot{flex:0 0 auto}#trainpanel .trings{padding-top:2px}
 .tring.lock{cursor:not-allowed}.tring.lock .trn{color:var(--grey-350)}.tring.later .trn{color:var(--grey-350)}.tring.done .trn{color:var(--grey-200)}.tring.cur .trn{color:var(--grey-0)}
@@ -521,8 +520,6 @@ body.shell #crumbs .csep{color:var(--grey-500)}
 #cdmenu button:hover{background:var(--grey-700)}
 /* which bottom shows */
 body.shell[data-tab="learn"] #bpanel{display:none}
-body.shell[data-tab="learn"].scores #bpanel{display:flex}
-body.shell[data-tab="learn"].scores #track #tbody{display:none}
 body.shell:not([data-tab="learn"]) #track{display:none}
 #bpanel{flex:1 1 auto;display:flex;flex-direction:column;min-height:200px}
 #bbody{flex:1 1 auto;min-height:0;display:flex}
@@ -583,7 +580,6 @@ body.shell #rlhint:not(.bubble){display:none}
 body.shell[data-tab="learn"] #ubar{display:none}
 #wavewrap>#rlhint.bubble{height:auto;overflow:visible;white-space:normal;align-items:stretch;justify-content:flex-start;border-top:1px solid var(--line-box);border-bottom:1px solid var(--line-box)}  /* Andy 2026-12-17 UI audit Q4: calmer, Next is the one orange thing */
 #rlhint.bubble .bf .tb.go{min-height:26px;min-width:84px;justify-content:center;font-weight:400}
-body.shell[data-tab="learn"].scores #track{flex:0 0 auto;min-height:0}
 #bbody #proc .pfoot .tb{width:auto;padding:0 18px}
 /* workflow check fixes (Andy 2026-12-15 18:45) */
 
@@ -676,7 +672,6 @@ body.shell #tleft #crumbs{border:0;background:none;box-shadow:none;padding:0 4px
 /* the waveform is always the bottom; Scores ▸ swaps it for the scoreboard */
 body.shell:not([data-tab="learn"]) #track{display:flex}
 body.shell #bpanel{display:none}
-body.shell.scores #bpanel,body.shell[data-tab="learn"].scores #bpanel{display:flex}  /* audit Dec 17b: Scores during Check showed nothing */body.shell.scores #track #tbody{display:none}body.shell.scores #track{flex:0 0 auto;min-height:0}
 #ubar{display:none!important}
 #tlev .tdiv{display:none}
 /* volume + metronome in the song bar, left of play/stop (the old metronome button goes) */
@@ -744,7 +739,6 @@ body.shell #songbar.ubar>#tstat{flex:0 0 auto}
 /* 7 the open song's key keeps its box */
 .lrow.cur .key,.lrow.lsel .key{background:var(--grey-600)}
 /* 9 Scores › Fix songs: the links get their gaps */
-.fixtools{display:flex;flex-wrap:wrap;gap:8px 16px}
 
 /* Andy 06:16 Dec 16: resize a part from either edge of its name block */
 #wavewrap>#partsband .pt>b.edgeL,#wavewrap>#partsband .sb.edgeL{box-shadow:inset 3px 0 0 var(--grey-0)}
@@ -842,7 +836,6 @@ body.rails .settag.lk.off{cursor:default}
 .scb{display:inline-block;width:11px;height:11px;border-radius:var(--radius);background:#3d3d3d}
 .scb.ok{background:var(--ring-done)}.scb.fix{background:var(--grey-150)}.scb.todo{background:#3d3d3d}
 .scsong .sckey{display:flex;align-items:center;gap:var(--sp-1);margin-top:8px;font-size:12px;color:#9a9a9a}.scsong .sckey .scb{margin-left:6px}
-.lanerow .rpct{min-width:96px}
 
 /* Library song list (thread "Make the library song list easier to read", Dec 16): stage headings, one Song column */
 .lrow.lgh{display:flex;align-items:center;gap:var(--sp-2);min-height:30px!important;padding:0 10px;background:var(--grey-850);border-top:1px solid var(--line-panel);color:var(--grey-150);font-weight:400;cursor:pointer;position:sticky;top:22px;z-index:2}
@@ -1157,8 +1150,6 @@ body.shell #songbar{z-index:var(--z-bar)}  /* above the ruler + slide-outs so th
 /* Tests redesign (Andy 02:29-03:05 Dec 18, DESIGN §20): concise and large. Name (opens the Scan page), big "2 of 36
    songs done", one score as 4 bars, Check under it */
 #rptop .rpbody.tnew{display:flex;flex-direction:column;gap:var(--sp-2);padding:12px 16px 14px}
-.tname{align-self:flex-start;display:inline-flex;align-items:center;gap:var(--sp-1);background:none;border:0;padding:2px 0;color:var(--grey-150);font-size:var(--fs-label);letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
-.tname:hover{color:var(--grey-0)}
 .tfor{color:var(--grey-350);font-size:12px;line-height:1.4;margin:2px 0 var(--sp-2)}  /* Andy 04:30 Dec 18: what the test is for */
 .tbig{display:flex;align-items:baseline;gap:var(--sp-2);margin-top:2px}
 .tbig b{font-weight:400;font-size:56px;line-height:1;color:var(--grey-150);font-variant-numeric:tabular-nums}
@@ -1166,29 +1157,21 @@ body.shell #songbar{z-index:var(--z-bar)}  /* above the ruler + slide-outs so th
 .tnew .tbar{margin:2px 0 6px}
 .tlab{font-size:var(--fs-label);letter-spacing:.08em;text-transform:uppercase;color:var(--grey-400);margin-top:var(--sp-2)}
 .tsrow{display:grid;grid-template-columns:64px 1fr 48px;align-items:center;gap:var(--sp-3);font-size:15px;color:var(--grey-200);padding:3px 0}
-.tsrow .tsb{height:4px;border-radius:2px;background:var(--grey-700);overflow:hidden}.tsrow .tsb i{display:block;height:100%}
+.tsrow .tsb{position:relative;height:4px;border-radius:2px;background:var(--grey-700)}.tsrow .tsb i{display:block;height:100%;border-radius:2px}
+.tsrow .tsb i.tprev{position:absolute;top:-3px;width:2px;height:10px;margin-left:-1px;border-radius:1px;background:var(--grey-300)}  /* the last test's score (Andy 04:13 Dec 20) */
+.tsub .tname{display:inline-flex;align-items:center;gap:2px;background:none;border:0;padding:0;font:inherit;color:var(--grey-200);cursor:pointer}.tsub .tname:hover{color:var(--grey-0)}.tsub .tname svg.ic{color:var(--grey-350)}  /* the test name: opens the past tests (Andy 04:13 Dec 20) */
+.tsub .tren{font:inherit;width:220px}
+#ctx.tmenu{min-width:300px}#ctx.tmenu button{display:grid;grid-template-columns:18px 1fr auto 44px;gap:8px;align-items:center}#ctx.tmenu .mut{margin:0}#ctx.tmenu .tmp{text-align:right;font-variant-numeric:tabular-nums}
 .tsrow .tsb i.ok{background:var(--ring-done)}.tsrow .tsb i.no{background:var(--needs)}
 .tsrow b{font-weight:400;text-align:right;font-variant-numeric:tabular-nums}
-.tnew .ok,.scanpage .ok{color:var(--ring-done)}.tnew .no,.scanpage .no{color:var(--needs)}.tnew .mu,.scanpage .mu{color:var(--grey-500)}
+.tnew .ok{color:var(--ring-done)}.tnew .no{color:var(--needs)}.tnew .mu{color:var(--grey-500)}
 .tnew .tcheck{height:40px;font-size:15px;margin-top:var(--sp-3)}
 .tnew.tsmall .tline{font-size:var(--fs-body);color:var(--grey-300)}.tnew.tsmall .tcheck{height:32px;margin-top:var(--sp-1)}
 /* one Check (Andy 23:32 Dec 18): the line under the big count, and Teach Scan by the scores (23:33) */
 .tnew .tsub{color:var(--grey-350);font-size:var(--fs-body);margin-top:-2px}
 .tteach{margin-left:auto;margin-right:var(--sp-3);height:22px;padding:0;border:0;background:none;color:var(--needs);font-size:var(--fs-body);letter-spacing:0;text-transform:none;cursor:pointer}
 .tteach:hover{color:var(--needs-soft)}.tteach:disabled{color:var(--grey-500);cursor:default}.tteach.on{color:var(--grey-300);cursor:default}
-/* the Scan page (bottom right, where Scores opened) */
-.scanpage{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:28px;padding:12px 16px;color:var(--grey-200);font-size:var(--fs-body)}
-.sph{display:flex;align-items:baseline;gap:var(--sp-3);margin-bottom:var(--sp-2)}.sph b{font-weight:400;font-size:18px;color:var(--grey-150)}.sph .tlink{margin-left:auto}
-.spfor{color:var(--grey-350);font-size:12px;line-height:1.4;max-width:520px;margin:0 0 var(--sp-3)}
 .tren{font:inherit;color:var(--grey-0);background:var(--grey-750);border:0;border-radius:var(--radius);padding:2px 6px;min-width:0}
-.spg{display:grid;grid-template-columns:90px 160px;gap:6px var(--sp-3);align-items:center}
-.spg .spc{font-size:var(--fs-label);letter-spacing:.08em;text-transform:uppercase;color:var(--grey-400);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.spg .spn{font-size:14px}.spg .spv{display:flex;align-items:baseline;gap:6px;font-variant-numeric:tabular-nums}.spg .big{font-size:16px}
-.spg small{color:var(--grey-500);font-size:var(--fs-label)}
-.sph2{display:flex;justify-content:space-between;align-items:center;margin:var(--sp-2) 0}
-.sptest{display:grid;grid-template-columns:16px 1fr 70px 44px;gap:var(--sp-2);align-items:center;padding:5px 4px;border-radius:var(--radius);cursor:pointer}
-.sptest:hover{background:var(--grey-750)}.sptest.on .nm{color:var(--grey-0)}.sptest .mut{font-size:var(--fs-label)}.sptest>span:last-child{text-align:right}
-.spnext{margin:var(--sp-1) 0 var(--sp-2)}
 #wavewrap>#rlhint.bubble.dock{position:fixed}  /* Andy 05:31 Dec 18: docked bottom left of the library, above the waveform toolbar */
 /* Andy 16:19 Dec 18: while checking, the question box sits in the left panel under the step it asks about, and the
    "Next: … Continue / Stay" box takes the Checking button's place (shell.js hintPlace / batchPlace) */

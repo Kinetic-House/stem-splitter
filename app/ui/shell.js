@@ -101,7 +101,6 @@ function wrapHooks() {
   onAfter('closeSong', 'shell', 30, () => { if (typeof rkLoad === 'function') setTimeout(() => rkLoad(), 0); });
   onAfter('setParts', 'shell', 30, () => { if (typeof rkRender === 'function') rkRender(); });
   onAfter('saveSong', 'shell', 30, () => { if (typeof rkRender === 'function') setTimeout(rkRender, 0); });
-  onAfter('procRender', 'shell', 30, () => { if (S.scores && !S.lhist) shellRender(true); else procIntoPanel(); });
   // the old status line along the bottom shows only while a scan or export runs (or stopped with an error); Log and
   // Undo rename moved into Home's Problems and the Export batch (Andy 18:45)
   onAfter('renderJob', 'shell', 30, () => { const j = S.job || {}; document.body.classList.toggle('jobon', !!(j.running || j.error || j.refix)); });
@@ -147,7 +146,7 @@ function setTab(k, init) {
   const prev = S.tab; S.tab = k; localStorage.setItem('stemapp.tab', k); document.body.dataset.tab = k;
   if (k !== 'learn') { S.panel = k; localStorage.setItem('stemapp.panel', k); }
   // leaving a panel stops a song that can't play in the next one (Andy 17:07: only songs in each panel can play)
-  if (!init && prev !== k) { if (S.playing && typeof stop === 'function' && (prev === 'learn' || k === 'learn')) stop(); S.scores = false; }
+  if (!init && prev !== k) { if (S.playing && typeof stop === 'function' && (prev === 'learn' || k === 'learn')) stop(); }
   viewList(TAB_LIST[k][0], TAB_LIST[k][1]);
   if (k !== 'learn' && typeof rlHint === 'function') rlHint(null);
   renderTray(); procRender(true);
@@ -236,23 +235,13 @@ function songBarShape() {
   if (left && mid && mid.parentElement === left) sb.insertBefore(mid, left.nextSibling);
   placeStat();
 }
-// Andy 01:28 Dec 17 ("can we put them into the test panel somehow?"): songs set, the learner's scores and Scores ▸
-// moved from the song bar's right end into the Tests panel (tests.js); #tstat stays in the song bar as an empty spacer
-// so the transport stays centred
-function statHtml() {
-  const L = typeof learnCounts === 'function' ? learnCounts() : { done: 0 }, pc = (i) => { const [r, o] = typeof pSure === 'function' ? pSure(i) : [0, 0]; return o ? Math.round(100 * r / o) : null; }, col = (p) => (p == null ? '' : p >= 80 ? 'ok' : 'need');
-  const s = pc(0), p = pc(2);
-  return `<span><b>${L.done}</b> set</span>${s != null ? `<span>Start <b class="${col(s)}">${s}%</b></span>` : ''}${p != null ? `<span>Parts <b class="${col(p)}">${p}%</b></span>` : ''}<button class="tb ${S.scores ? 'on' : ''}" data-sh="scores" title="What Scan learned: its scores over time and the songs it learned from">Scores ${ic('right', 12)}</button>`;
-}
 function placeStat() { const el = S.tstatEl; if (!el) return; const host = $('#songbar'); if (host && el.parentElement !== host) host.append(el); }
 function shellRender(force) {
-  if (!$('#topbar')) return; if (S.scores && !S.lhist) S.scores = false;  // ‹ Learn in the scoreboard goes back to the waveform
-  document.body.classList.toggle('scores', !!S.scores);
+  if (!$('#topbar')) return;
   placeStat();
-  if (!S.scores && !S.song) { const em = $('#track > .empty'); if (em) { const dn = S.tab === 'learn' && learnAllDone(), h = dn ? `<div id="ldone">${doneHtml()}</div>` : 'Click a song to see its waveform.'; if (em.dataset.h !== h) { em.dataset.h = h; em.innerHTML = h; } } }
-  if (S.tab === 'learn' && !S.scores) { const hn = $('#rlhint'); if ((!hn || hn.dataset.h === DONE_H) && typeof rlHint === 'function') rlHint(null); }
+  if (!S.song) { const em = $('#track > .empty'); if (em) { const dn = S.tab === 'learn' && learnAllDone(), h = dn ? `<div id="ldone">${doneHtml()}</div>` : 'Click a song to see its waveform.'; if (em.dataset.h !== h) { em.dataset.h = h; em.innerHTML = h; } } }
+  if (S.tab === 'learn') { const hn = $('#rlhint'); if ((!hn || hn.dataset.h === DONE_H) && typeof rlHint === 'function') rlHint(null); }
   rpRender(force);
-  if (S.scores) { const body = scoresHtml(), bb = $('#bbody'); if (force || bb.dataset.h !== body) { bb.dataset.h = body; procHold(); bb.innerHTML = body; } procIntoPanel(); }
 }
 // the right panel's header and top half (the bottom half is the song rack: rack.js)
 function rpRender(force) {
@@ -290,9 +279,6 @@ function stripHtml() {
 }
 function stripRender() { const el = $('#rpstrip'); if (!el) return; const h = stripHtml(); if (el.dataset.h === h) return; el.dataset.h = h; el.innerHTML = h; el.hidden = !h; }
 document.addEventListener('click', (e) => { const o = e.target.closest('#rpstrip #jobopen'); if (o) openFolder(o.dataset.fo); });
-// #proc (the scoreboard: process.js) is moved between its hidden holder and the scores panel's slot
-function procHold() { const pr = $('#proc'); if (pr) parkEl(pr); return pr; }
-function procIntoPanel() { const pr = $('#proc'), slot = $('#bbody .procslot'); if (pr && slot && pr.parentElement !== slot) slot.append(pr); }
 
 // ---------- Home ----------
 function folderBars(rel) {  // [songs, listened, learned, exported] under a folder, from the whole tray (rules: status.js)
@@ -364,9 +350,6 @@ function exportHtml() {
 function rpChange(e) { const t = e.target; if (!t.dataset || !t.dataset.xs) return; const k = t.dataset.xs, v = t.value.trim(); if (!S.rkExp) S.rkExp = {}; S.rkExp[k] = v;
   api('/api/settings', { [k]: v }).catch((x) => status(x.message, 4000)); S.namesKey = null; batchNames(); }
 
-// ---------- Learn: scores (Scores ▸ swaps the waveform for the scoreboard) ----------
-function scoresHtml() { return '<div class="cols1"><div class="col"><div class="procslot"></div></div></div>'; }
-
 // ---------- clicks ----------
 async function panelClick(e) {
   const op = e.target.closest('[data-open]'); if (op) return openFolder(op.dataset.open);
@@ -385,7 +368,6 @@ async function shAct(k) {
   if (k === 'stop') { pvStop(); return shellRender(true); }
   if (k === 'scan') { if (A.inTray) { A.inTray = false; return setDrop(null); } S.startList = startRels(); S.drop = null; return ask('start'); }
   if (k === 'pause') { try { const r = await api('/api/job/stop', {}); if (!r.ok) status(r.why || 'Nothing to stop', 4000); } catch (x) { status(x.message, 4000); } return refreshTray(); }
-  if (k === 'scores') { S.scores = !S.scores; S.lhist = S.scores; if (S.scores) S.laneScores = null; if (S.scores && !S.tuning && typeof loadTuning === 'function') loadTuning(); procRender(true); return shellRender(true); }
   if (k === 'learn') return S.panel === 'tests' && typeof testsLearn === 'function' ? testsLearn() : setTab('learn');
   if (k === 'mine') { if (S.panel !== 'tests') setTab('tests'); return checkMine(); }  // Andy 23:32 Dec 18: one Check; his own songs come after the test, on the Lab tab
   if (k === 'learnoff') { S.checkMine = false; localStorage.removeItem('stemapp.checkMine'); if (typeof railsLeave === 'function' && typeof railsOn === 'function' && railsOn()) railsLeave(); return setTab(S.panel); }
@@ -462,13 +444,9 @@ function bubblePlace() {
 }
 whenReady(shellInit);
 
-// audit Dec 16: Esc closes Scores and brings the waveform back (same as ‹ Learn). In Learn, rails.js does this before Esc leaves Learn.
-function scoresClose() { if (!S.scores) return; S.scores = false; S.lhist = false; procRender(true); shellRender(true); }
-addEventListener('keydown', (e) => { if (e.key !== 'Escape' || !S.scores || e.metaKey || e.ctrlKey || e.altKey || e.target.matches('input,select,textarea')) return;
-  if (document.querySelector('#rlskipm') || ($('#ctx') && $('#ctx').style.display === 'block')) return; e.preventDefault(); e.stopImmediatePropagation(); scoresClose(); }, true);
 
 // Andy 2026-12-16 08:07: right-click a folder in the Home tree: Rescan this folder (from scratch, his set and answered
-// songs kept, with an undo), Undo last rescan, Rescan drive (was in the ⋯ menu).
+// songs kept, with an undo), Undo last rescan, Rescan drive (was in the ⋯ menu). Dec 20: and the Fix songs tools.
 document.addEventListener('contextmenu', async (e) => { const row = e.target.closest && e.target.closest('#rptop .rptr[data-open]'); if (!row) return; e.preventDefault(); e.stopPropagation();
   const rel = row.dataset.open, run = S.job && S.job.running, nP = probCount();
   // Andy 08:15: the footer under the folder tree is gone; its buttons live here (Scan N new, Pause scan, problems, Change folder)
@@ -481,6 +459,7 @@ document.addEventListener('contextmenu', async (e) => { const row = e.target.clo
   if (run) items.push(['Pause scan', () => shAct('pause')]); else if (nNew) items.push([`Scan ${nNew.toLocaleString()} new…`, () => scanNew(rel)]);
   items.push(run ? ['Rescan this folder (pause the scan first)', () => status('Pause the scan first', 2500)] : [n ? `Rescan this folder (${n.toLocaleString()} song${n === 1 ? '' : 's'})…` : 'Rescan this folder (nothing to rescan)', () => rescanFolder(rel, name, plan)]);
   if (last) items.push([`Undo last rescan (${plan.last.n} song${plan.last.n === 1 ? '' : 's'})`, () => rescanUndo(last)]);
+  items.push(...fixItems(rel));  // Fix songs, under Rescan (Andy's card 04:15 Dec 20)
   items.push(...tail);
   showCtx(items, e); }, true);
 function probCount() { let n = 0; for (const d of S.lib || []) if (['failed', 'damaged', 'nobeat'].includes(songState(trayOf(d.rel)))) n++; return n; }
