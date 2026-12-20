@@ -95,6 +95,10 @@ def main():
             H = np.asarray(sorted(hs_in), float)
             d = [1000 * float(np.min(abs(H - t))) for t in hand if t0 <= t < td] if len(H) else []
             res["ways"][k]["hand_median_ms"] = round(float(np.median(d)), 1) if d else None
+    fg = E._nb().first_grid(song) or E.beats_for(song)  # what a Regrid would now start from (fill_half, Dec 20)
+    fb, fd, fnote = E.fill_half(song, *fg)
+    res["regrid_fill"] = {"note": fnote, "beats_before": len(fg[0]), "beats_after": len(fb),
+                          "bars_before_drums_after": round(sum(1 for x in fb if x < td) / bl, 1)}
     (out / "hits-compare.json").write_text(json.dumps(res, indent=1))
     svg(out / "hits-compare.svg", song, wm, ways, hand, t0, td, bl, b_start)
     print(json.dumps(res, indent=1))
