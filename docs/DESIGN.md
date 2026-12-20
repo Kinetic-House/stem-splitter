@@ -516,6 +516,9 @@ A **Warp** toggle sits after Tap in the song strip's tempo group (same `.tb.q` c
 - Dropping the ruler's 1, picking guess A/B, taking a Check guess and ⌘⇧←/→ all redraw the grid from the new 1
   (`bar1Regrid()` in edit.js; his hand warp markers stay as hints). Same in Check and outside it.
 - Only ⌥ moves the 1 alone: ⌥-drag (also no snap) and ⌥←/→ (10 ms nudge). Shift-drag still slides the audio.
+- A 1 that lands ON a beat of the grid on screen (within 60 ms, under a quarter beat) keeps that grid: the 1 goes on that
+  beat and only the bars renumber (`gridBeat()` in edit.js, Andy 20:45 Dec 20, Behind Blue Eyes: "the tempo and bars were
+  right but the beat 1 was wrong"). That covers a snapped drag, ⌘⇧←/→ and a guess on a beat. Only a 1 between beats redraws.
 - Right-click the 1 keeps "Regrid from this 1" and "Regrid and drop my markers".
 
 ## 32. One Undo list (Andy's card, 17:22 UTC Dec 20)

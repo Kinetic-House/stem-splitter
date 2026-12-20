@@ -15,7 +15,17 @@ function movedSection() {
 // Andy's card 17:01 Dec 20 (thread "Find what in the app could be unified"): a new 1 ALWAYS redraws the grid from it,
 // wherever it was set (drag, guess A/B, a Check guess, ⌘⇧←/→), his hand markers kept as hints. Only ⌥ (⌥-drag, ⌥←/→)
 // moves the 1 alone.
-function bar1Regrid() { if (isLocked()) return; S.edit.drop = dropTime(); S.edit.regrid = true; S.edit.rebuild = true; S.dirty = true; autoGrid(); }
+// Andy 20:45 Dec 20 (Behind Blue Eyes, speeds up later): "the tempo and bars were right but the beat 1 was wrong, i then
+// move it where it needed to be and now the grid is off". A redraw starts from the tracker's first listen (or an even
+// grid at his set tempo), so a grid that was already right got thrown away. Now a 1 dropped ON a beat of the grid he
+// sees keeps that grid: only the bars renumber. A 1 dropped between beats still redraws it.
+// gridBeat(t, pts): the time of the grid beat t sits on (within 60 ms, under a quarter beat), else null. pts = the map
+// BEFORE the 1 moves.
+function gridBeat(t, pts) {
+  if (!pts || pts.length < 2) return null; const b = Math.round(beatAt(t, pts)), g = secAt(b, pts), q = Math.abs(secAt(b + 1, pts) - g) / 4;
+  return Math.abs(g - t) < Math.min(0.06, q) ? g : null;
+}
+function bar1Regrid(keepGrid) { if (isLocked()) return; S.edit.drop = dropTime(); S.edit.regrid = true; if (keepGrid) delete S.edit.rebuild; else S.edit.rebuild = true; S.dirty = true; autoGrid(); }
 function autoGrid() {
   if (!S.song || isLocked() || isSet()) return;  // a Set song saves only when he presses Set song (Dec 16 rule)
   if (!(S.edit.drop !== undefined || (S.edit.section && S.edit.section.length) || movedSection())) return;

@@ -175,11 +175,12 @@ def _env_onsets(env, rise_db: float = 4.0, floor_db: float = -24.0, fps: int = 1
     return out
 
 
-def flux_hits(f, sr: int = 22050, hop: int = 128, delta: float = 0.07, back: int = 2, lead: int = 1024) -> list:
+def flux_hits(f, sr: int = 22050, hop: int = 128, delta: float = 0.07, back: int = 2, lead: int = 1024, band=None) -> list:
     """Hit times (s) found by spectral flux on the Drums stem file, for the warp strip. Unlike a loudness envelope it sees a
     hihat sitting on a bed of steady hats: a hit is a jump in how much NEW energy shows up across 48 sound bands.
     Same recipe as librosa's onset_detect (normalised flux, picked where it is the local max and clearly over its
-    surroundings), each hit moved back to the start of its rise."""
+    surroundings), each hit moved back to the start of its rise. band=(lo, hi, n): only n bands between lo and hi Hz
+    (the low end of the Tonal stem: bass notes and guitar strums, Andy's warp rule Dec 18)."""
     import soundfile as sf
     from scipy.signal import resample_poly, stft
     x, r = sf.read(str(f), dtype="float32", always_2d=True)
@@ -191,7 +192,7 @@ def flux_hits(f, sr: int = 22050, hop: int = 128, delta: float = 0.07, back: int
         return []
     fr, _, Z = stft(x, sr, nperseg=1024, noverlap=1024 - hop, boundary=None)
     P = np.abs(Z) ** 2
-    edges = np.geomspace(60, 10000, 49)
+    edges = np.geomspace(60, 10000, 49) if band is None else np.geomspace(band[0], band[1], int(band[2]) + 1)
     B = np.array([P[(fr >= a) & (fr < b)].sum(0) for a, b in zip(edges[:-1], edges[1:])])
     L = 10 * np.log10(B + 1e-10)
     L = np.maximum(L, L.max() - 80)  # nothing below 80 dB under the loudest bit

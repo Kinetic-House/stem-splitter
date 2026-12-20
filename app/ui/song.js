@@ -594,8 +594,8 @@ function dragBar1(e) {
       const mv = (m) => { if (Math.abs(m.clientX - x0) < 3 && !S.drag111) return; creepDrag(m, mv); keep.p0 += S.p0 - (keep.p0 - lastD); back();  // keeps a creepDrag scroll
         const t = hitNear(m.clientX, m.altKey); S.drag111 = { t, alt: m.altKey }; lastD = 0; draw(); };  // Andy 17:06 Dec 18: only the 1 moves while held; the grid is rebuilt once on release
       const up = () => { el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); const dg = S.drag111; S.drag111 = null; keep.p0 += S.p0 - (keep.p0 - lastD); back();
-        if (!dg || Math.abs(dg.t - S.warp[k][1]) < 0.0005) return draw(); const zt = dg.t, d = shiftOf(zt); move111(zt);
-        if (!dg.alt) bar1Regrid();  /* Andy's card 17:01 Dec 20: dropping the 1 redraws the grid from it everywhere (was only in Check, card 23:44 Dec 19); ⌥-drag moves only the 1 */  /* the server nudges it to the zero line on save (app/bar1.py) */ S.p0 = keep.p0 - d; draw(); };
+        if (!dg || Math.abs(dg.t - S.warp[k][1]) < 0.0005) return draw(); const on = dg.alt ? null : gridBeat(dg.t, S.warp), zt = on != null ? Math.round(on * 1000) / 1000 : dg.t, d = shiftOf(zt); move111(zt);
+        if (!dg.alt) bar1Regrid(on != null);  /* Andy 20:45 Dec 20: dropped on a beat of a grid that's right = the grid stays, bars renumber */  /* Andy's card 17:01 Dec 20: dropping the 1 redraws the grid from it everywhere (was only in Check, card 23:44 Dec 19); ⌥-drag moves only the 1 */  /* the server nudges it to the zero line on save (app/bar1.py) */ S.p0 = keep.p0 - d; draw(); };
       el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); draw(); return;
     }
   { // Shift-drag the Groove: its beat stays 0, the audio slides under it (Live's Shift-drag)
