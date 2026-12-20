@@ -103,3 +103,24 @@ def test_nobeat_candidate_learns_from_his_answers(monkeypatch):
     r = L._nobeat_candidate({k: {0} for k in songs}, progress=lambda *a: None)
     assert r and r["verdict"] == "helping" and r["fit"][1] == len(songs)
     assert 0.55 < r["all"]["nobeat"]["steady"] <= 0.7
+
+
+def test_teach_scan_counts_new_checks(monkeypatch):
+    """Andy 02:14 Dec 20: Teach Scan was grey after 24 checks (old confirm count 142 > 47 checked songs)."""
+    d = _store(monkeypatch)
+    d["songs"] = {"a": {"checked": [0, 7], "at": 2000.0}, "b": {"checked": [0, 7], "at": 500.0}, "c": {"done": [True], "at": 3000.0}}
+    monkeypatch.setattr(L, "lessons", lambda: [{"at": "1970-01-01 00:16:40"}])  # ~1000 s (local time)
+    monkeypatch.setattr(L.time, "mktime", lambda t: 1000.0)
+    assert L.due() == 1
+    monkeypatch.setattr(L, "lessons", lambda: [])
+    assert L.due() == 2
+
+
+def test_held_songs_teach_nothing_but_stay_protected(monkeypatch):
+    """Andy 02:20 Dec 20: leave out the songs that gave him trouble; Teach Scan must still never redo them."""
+    d = _store(monkeypatch)
+    d["songs"] = {"a": {"checked": [0, 7], "at": 2000.0}, "b": {"checked": [0, 7], "at": 2000.0, "no_teach": True}}
+    monkeypatch.setattr(L, "lessons", lambda: [])
+    assert L._held() == {"b"}
+    assert L.due() == 1
+    assert set(L._checked()) == {"a", "b"}  # still checked: _free keeps Teach Scan's redo off it

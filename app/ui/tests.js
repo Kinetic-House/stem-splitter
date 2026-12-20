@@ -13,7 +13,8 @@ function testsLoad(force) {
   if (S.testsBusy || (!force && S.testsAt && Date.now() - S.testsAt < 4000)) return;
   S.testsBusy = true;
   api('/api/tests').then((r) => { const was = JSON.stringify(S.tests); S.tests = r; S.testsAt = Date.now();
-    if (JSON.stringify(r) !== was) { listChanged(); if (typeof renderTray === 'function') renderTray(); shellRender(true); } })
+    if (JSON.stringify(r) !== was) { if (was !== undefined && S.tuning && typeof loadTuning === 'function') loadTuning().then(() => shellRender(true));  // a new check: Teach Scan's count (Andy 02:14 Dec 20)
+      listChanged(); if (typeof renderTray === 'function') renderTray(); shellRender(true); } })
     .catch(() => { setTimeout(() => testsLoad(true), 3000); })  // a load lost to a restart tried again (Andy 00:27 Dec 20: stuck on Loading test)
     .finally(() => { S.testsBusy = false; });
 }
