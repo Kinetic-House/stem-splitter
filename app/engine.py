@@ -823,11 +823,39 @@ def warp_hits(song: Path, drums=None):
     return WM.fill_quiet(dh or [], th or [])
 
 
+def fill_half(song: Path, b, d, note):
+    """Beat This's beats with any stretch it tracked at half speed filled in (warpmap.fill_half_stretches), checked
+    against the Tonal stem's low end. Andy 21:3x Dec 20, Behind Blue Eyes: the acoustic intro came out at 66 BPM in a
+    132 BPM song. The song's beat is the name's BPM, else the median beat. Returns (b, d, note)."""
+    import numpy as np
+    import warpmap as WM
+    try:
+        nb = re.match(r"^[A-G][#b]?m? - (\d+(?:\.\d+)?) - ", song.stem) or re.match(r"^(\d+(?:\.\d+)?)_", song.stem)
+        bpm = float(nb[1]) if nb and 40 <= float(nb[1]) <= 250 else None
+        bb = np.asarray(b, float)
+        period = 60 / bpm if bpm else float(np.median(np.diff(bb))) if len(bb) > 2 else None
+        # A whole song tracked at half the name's BPM (Behind Blue Eyes: 63 vs 132.54, "TEMPO MISMATCH") is filled too:
+        # the name's BPM is the one he wants (slow songs are named at half time), and the Tonal check keeps a song
+        # that really is slow as it is.
+        try:
+            low = stem_hits(song, "ton", band=LOW_TONAL)
+        except Exception:  # noqa: BLE001
+            low = None
+        nb_, nd, runs = WM.fill_half_stretches(b, d, period, low)
+        if runs:
+            _log(f"{song.name}: half-speed stretch filled {runs}")
+            return nb_, nd, f"{note}; filled half speed {', '.join(f'{a:.0f}-{z:.0f}s' for a, z in runs)}"
+    except Exception as e:  # noqa: BLE001
+        _log(f"{song.name}: half-speed check skipped ({e})")
+    return b, d, note
+
+
 def beats_for(song: Path):
     """Beat This beats + downbeats and the tempo note, kept in the song's notebook (tracked once)."""
     g = _nb().grid(song)
     if g is None:
         b, d, note = _fp().song_beats(song)
+        b, d, note = fill_half(song, b, d, note)
         store_beats(song, b, d, note)
         g = _nb().grid(song)
     return g
@@ -2479,10 +2507,11 @@ def _save_song(rel: str, edit: dict):
         if set_bpm:
             edit["tempo"] = set_bpm
         elif fg is not None:
+            fg = fill_half(song, *fg)  # a stretch the tracker heard at half speed is filled in (Behind Blue Eyes, Dec 20)
             store_beats(song, fg[0], fg[1], fg[2])
             recount_beats(fields, before, sb, fg[0], b1)
     if edit.get("tempo"):  # Andy 14:00 Dec 19: a tapped tempo like 65 for a 97.5 song: the BPM he hears, made from the beats
-        ob, od, onote = _nb().first_grid(song) or beats_for(song)  # the tracker's own beats, not a grid re-tracked from old marks (He's Mine)
+        ob, od, onote = fill_half(song, *(_nb().first_grid(song) or beats_for(song)))  # the tracker's own beats (half-speed stretches filled, Dec 20), not a grid re-tracked from old marks (He's Mine)
         ob_ = np.asarray(ob, float)
         q = faster_ratio(ob_, float(edit["tempo"]), b1)
         fb = ratio_beats(ob_, q, b1) if q else tempo_beats(ob, float(edit["tempo"]), b1)  # ×2 etc: split every tracked beat (the walk's window is too narrow at 250)

@@ -47,3 +47,33 @@ def test_low_band_flux_hits_finds_bass_notes(tmp_path):
     want = np.arange(8) * 0.5
     assert len(h) >= 6
     assert np.median([np.min(np.abs(h - w)) for w in want]) < 0.03
+
+
+def test_drift_bars_also_before_bar1():
+    # Behind Blue Eyes: the music before Bar 1 drifts too; markers there count from Bar 1's bar lines
+    mk = [[-32, 0.0], [32, 32.0]]
+    tonal = [0.5 * i + (0.05 if 8 <= i < 24 else 0) for i in range(64)]
+    add = WM.drift_bars(mk, tonal, 0.03, 4)
+    assert add and add[0][0] == -24 and abs(add[0][1] - 4.05) < 0.005
+
+
+def test_fill_half_stretches_fills_a_half_speed_intro():
+    # 132 BPM song: 40 beats tracked at half speed (an acoustic intro), then 40 at the right speed
+    P = 60 / 132
+    intro = [2 * P * i for i in range(40)]
+    rest = [intro[-1] + P * (i + 1) for i in range(40)]
+    b = intro + rest
+    d = b[0:40:4] + rest[3::4]
+    low = [P * i for i in range(80)]  # strums on every real beat
+    nb, nd, runs = WM.fill_half_stretches(b, d, P, low)
+    assert runs and len(nb) == len(b) + 39
+    assert max(np.diff(nb)) < 1.1 * P
+    assert len(nd) > len(d)
+
+
+def test_fill_half_stretches_leaves_a_slow_part_without_hits_alone():
+    P = 0.5
+    b = [1.0 * i for i in range(20)] + [19 + 0.5 * i for i in range(1, 20)]
+    low = [1.0 * i for i in range(20)]  # nothing between the slow beats
+    nb, nd, runs = WM.fill_half_stretches(b, [], P, low)
+    assert runs == [] and nb == sorted(b)

@@ -156,7 +156,9 @@ def drift_bars(markers, hits, tol: float = 0.03, bar: int = 4) -> list[list[floa
     P = sorted([float(b), float(t)] for b, t in markers)
     add, last = [], P[-1][0]
     wm = WarpMap(P)
-    B = 0.0
+    # Andy 21:3x Dec 20 (Behind Blue Eyes: 73 bars of music before the drums, before Bar 1): bars before Bar 1 count too,
+    # from the first marker's bar (still on Bar 1's bar lines).
+    B = float(math.floor(P[0][0] / bar) * bar) if P[0][0] < 0 else 0.0
     while B + bar <= last + 1e-6:
         if not any(abs(m[0] - B) < 0.05 for m in P):
             offs, one = [], None
@@ -177,3 +179,46 @@ def drift_bars(markers, hits, tol: float = 0.03, bar: int = 4) -> list[list[floa
                     wm = WarpMap(P)
         B += bar
     return add
+
+
+def fill_half_stretches(beats, downs, period, low_hits=None, min_beats: int = 8):
+    """Andy 21:3x Dec 20 (Behind Blue Eyes): Beat This tracked the 73-bar acoustic intro at half speed (66 vs 132 BPM),
+    so the grid gave it 38 bars. Where a run of at least min_beats beats is 1.8-2.2 x `period` (the song's beat) apart,
+    the midpoints are added, and each bar there becomes two (a down between two downs). With low_hits (the Tonal
+    stem's low end), at least half the midpoints must have a hit within an eighth of a beat, or the run is left alone
+    (a slow part that really is slow). Returns (beats, downs, runs added [(t0, t1), ...])."""
+    import bisect
+    b = sorted(float(x) for x in beats)
+    d = sorted(float(x) for x in downs)
+    if len(b) < min_beats + 1 or not period or period <= 0:
+        return b, d, []
+    H = sorted(float(h) for h in low_hits) if low_hits else None
+    gaps = [b[i + 1] - b[i] for i in range(len(b) - 1)]
+    half = [1.8 * period <= g <= 2.2 * period for g in gaps]
+    runs, i = [], 0
+    while i < len(half):
+        if not half[i]:
+            i += 1
+            continue
+        j = i
+        while j < len(half) and half[j]:
+            j += 1
+        if j - i >= min_beats:
+            runs.append((i, j))  # gaps i..j-1, beats i..j
+        i = j
+
+    def near(t, w):
+        k = bisect.bisect_left(H, t)
+        return any(0 <= q < len(H) and abs(H[q] - t) <= w for q in (k - 1, k))
+
+    add_b, add_d, done = [], [], []
+    for i, j in runs:
+        mids = [(b[k] + b[k + 1]) / 2 for k in range(i, j)]
+        if H is not None and sum(near(m, period / 4) for m in mids) < 0.5 * len(mids):
+            continue
+        add_b += mids
+        t0, t1 = b[i], b[j]
+        dd = [x for x in d if t0 - 1e-6 <= x <= t1 + 1e-6]
+        add_d += [(dd[k] + dd[k + 1]) / 2 for k in range(len(dd) - 1)]
+        done.append((round(t0, 3), round(t1, 3)))
+    return sorted(b + add_b), sorted(d + add_d), done
