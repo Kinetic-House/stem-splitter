@@ -511,3 +511,9 @@ A **Warp** toggle sits after Tap in the song strip's tempo group (same `.tb.q` c
 - Undo asks in the app's dark ask box (`askBox()` in core.js, `#askbox`): the lesson's numbers go back and the songs it
   moved go back, unless he changed them since.
 
+
+## 31. A new 1 always redraws the grid (Andy's card, Dec 20 2026, thread "Find what in the app could be unified")
+- Dropping the ruler's 1, picking guess A/B, taking a Check guess and ⌘⇧←/→ all redraw the grid from the new 1
+  (`bar1Regrid()` in edit.js; his hand warp markers stay as hints). Same in Check and outside it.
+- Only ⌥ moves the 1 alone: ⌥-drag (also no snap) and ⌥←/→ (10 ms nudge). Shift-drag still slides the audio.
+- Right-click the 1 keeps "Regrid from this 1" and "Regrid and drop my markers".

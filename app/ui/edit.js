@@ -12,6 +12,10 @@ function movedSection() {
 // 13 Dec). The flag moves at once; 0.15 s after the last move the grid is rebuilt from it on the server, in the
 // background: no reload, playback and the view stay, more moves while it works just run it again. A step save (not
 // a Confirm). ⌘Z puts the grid back (grid-undo).
+// Andy's card 17:01 Dec 20 (thread "Find what in the app could be unified"): a new 1 ALWAYS redraws the grid from it,
+// wherever it was set (drag, guess A/B, a Check guess, ⌘⇧←/→), his hand markers kept as hints. Only ⌥ (⌥-drag, ⌥←/→)
+// moves the 1 alone.
+function bar1Regrid() { if (isLocked()) return; S.edit.drop = dropTime(); S.edit.regrid = true; S.edit.rebuild = true; S.dirty = true; autoGrid(); }
 function autoGrid() {
   if (!S.song || isLocked() || isSet()) return;  // a Set song saves only when he presses Set song (Dec 16 rule)
   if (!(S.edit.drop !== undefined || (S.edit.section && S.edit.section.length) || movedSection())) return;
