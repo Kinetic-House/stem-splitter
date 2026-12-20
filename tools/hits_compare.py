@@ -16,6 +16,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
+sys.path.insert(0, str(Path.cwd()))  # run from the app folder
 import engine as E  # noqa: E402
 from warpmap import WarpMap, drift_bars  # noqa: E402
 
@@ -67,8 +68,12 @@ def main():
     mark = E.mark_of(song) if hasattr(E, "mark_of") else {}
     dh = E.drum_hits(song) or []
     t0 = wm.time(0)
-    td = drums_start([h for h in dh if h > t0 + 1]) or float(E.read_asd(song).get("end", 0) or wm.time(mk[-1][0]))
+    td = drums_start(dh) or wm.time(mk[-1][0])
     b_end = int(np.floor(wm.beat(td)))
+    ton = E.stem_hits(song, "ton") or []
+    ts = min([h for h in ton] + [td])  # the first Tonal sound: the drumless stretch can sit before Bar 1
+    b_start = int(np.floor(wm.beat(ts)))
+    t0 = wm.time(b_start)
     ways = {
         "low": E.stem_hits(song, "ton", band=E.LOW_TONAL) or [],
         "tonal": E.stem_hits(song, "ton") or [],
@@ -77,33 +82,34 @@ def main():
     hand = [float(t) for t in (mark.get("my_markers") or [])]
     tol = float(E.settings(song.parent).get("driftMs", E.DEFAULT_SETTINGS["driftMs"])) / 1000
     bl = E.bar_len(song)
-    res = {"song": song.name, "bar1_s": round(t0, 3), "drums_start_s": round(td, 3), "drumless_bars": round(b_end / bl, 1),
+    res = {"song": song.name, "bar1_s": round(wm.time(0), 3), "drums_start_s": round(td, 3), "drumless_bars": round((b_end - b_start) / bl, 1), "stretch_beats": [b_start, b_end], "stretch_s": [round(t0, 2), round(td, 2)],
            "hand_markers_in_stretch": len([t for t in hand if t0 <= t < td]), "ways": {}}
     inside = lambda hs: [h for h in hs if t0 - 0.2 <= h < td]
     for k, hs in ways.items():
         hs_in = inside(hs)
-        add = [m for m in drift_bars(mk, hs, tol, bl) if m[0] < b_end]
-        res["ways"][k] = dict(hits=len(hs_in), per_bar=round(len(hs_in) / max(1, b_end / bl), 1),
-                              **score(hs_in, wm, 0, b_end), auto_markers=len(add),
-                              auto_marker_bars=[int(m[0] // bl) + 1 for m in add][:40])
+        add = [m for m in drift_bars(mk, hs, tol, bl) if b_start <= m[0] < b_end]
+        res["ways"][k] = dict(hits=len(hs_in), per_bar=round(len(hs_in) / max(1, (b_end - b_start) / bl), 1),
+                              **score(hs_in, wm, b_start, b_end), auto_markers=len(add),
+                              auto_marker_bars=[int(m[0] // bl) + (1 if m[0] >= 0 else 0) for m in add][:60])
         if hand:  # against his hand warp: how far each of his markers is from this way's nearest hit
             H = np.asarray(sorted(hs_in), float)
             d = [1000 * float(np.min(abs(H - t))) for t in hand if t0 <= t < td] if len(H) else []
             res["ways"][k]["hand_median_ms"] = round(float(np.median(d)), 1) if d else None
     (out / "hits-compare.json").write_text(json.dumps(res, indent=1))
-    svg(out / "hits-compare.svg", song, wm, ways, hand, t0, td, bl)
+    svg(out / "hits-compare.svg", song, wm, ways, hand, t0, td, bl, b_start)
     print(json.dumps(res, indent=1))
 
 
-def svg(path, song, wm, ways, hand, t0, td, bl):
+def svg(path, song, wm, ways, hand, t0, td, bl, b_start=0):
     """Two 4-bar windows (start of the drumless stretch, and its middle): the Tonal stem's level, the grid, and a row
     of ticks per way."""
     import soundfile as sf
     f = E.stem_path(song, "ton")
     x, sr = sf.read(str(f), dtype="float32", always_2d=True)
     x = np.abs(x.mean(1))
+    bs = b_start // bl * bl
     b_mid = int(wm.beat((t0 + td) / 2)) // bl * bl
-    wins = [(0, 4 * bl), (b_mid, b_mid + 4 * bl)]
+    wins = [(bs + 2 * bl, bs + 6 * bl), (b_mid, b_mid + 4 * bl)]
     W, rowh, top = 1400, 26, 120
     names = [("bt", "Beat This (full song)", "#8fb7ff"), ("low", "Tonal low end (now)", "#f5a623"),
              ("tonal", "Tonal whole", "#7ed321")] + ([("hand", "Your markers", "#ffffff")] if hand else [])
@@ -114,7 +120,7 @@ def svg(path, song, wm, ways, hand, t0, td, bl):
         y0 = wi * (H1 + 20)
         ta, tb = wm.time(b0), wm.time(b1)
         X = lambda t: 160 + (t - ta) / (tb - ta) * (W - 180)
-        parts.append(f'<text x="10" y="{y0 + 18}" fill="#ddd">Bars {b0 // bl + 1}-{b1 // bl} ({ta:.1f}-{tb:.1f} s)</text>')
+        parts.append(f'<text x="10" y="{y0 + 18}" fill="#ddd">Bars {b0 // bl + (1 if b0 >= 0 else 0)} to {b1 // bl + (1 if b1 > 0 else 0)} ({ta:.1f}-{tb:.1f} s)</text>')
         seg = x[int(ta * sr):int(tb * sr)]
         if len(seg):
             n = W - 180

@@ -156,7 +156,9 @@ def drift_bars(markers, hits, tol: float = 0.03, bar: int = 4) -> list[list[floa
     P = sorted([float(b), float(t)] for b, t in markers)
     add, last = [], P[-1][0]
     wm = WarpMap(P)
-    B = 0.0
+    # Andy 21:3x Dec 20 (Behind Blue Eyes: 73 bars of music before the drums, before Bar 1): bars before Bar 1 count too,
+    # from the first marker's bar (still on Bar 1's bar lines).
+    B = float(math.floor(P[0][0] / bar) * bar) if P[0][0] < 0 else 0.0
     while B + bar <= last + 1e-6:
         if not any(abs(m[0] - B) < 0.05 for m in P):
             offs, one = [], None
