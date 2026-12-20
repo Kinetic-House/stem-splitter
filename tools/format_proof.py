@@ -394,12 +394,17 @@ def stem_offset(full, stem, sr, path=None):
 
 
 def name_bpm(path):
-    """MIK BPM from the file name: our '101_Am Artist ...' or MIK's own 'Am - 101.12 - Artist ...'."""
-    n = Path(path).name
-    m = re.match(r"\s*(\d+(?:\.\d+)?)_", n) or re.match(r"\s*[A-G][#b]?m?\s*-\s*(\d+(?:\.\d+)?)\s*-\s", n)
-    if m:
-        return float(m.group(1))
-    return mik_grid_bpm(path)
+    """The song's tempo for picking Beat This's octave: only a tempo Andy set by hand (the app's TAPPED hook). Andy's card
+    23:50 Dec 20 ("Drop it everywhere"): the BPM in the file name (MIK's) and MIK's beatgrid tag are no longer used, so
+    an untapped song's half/double pick comes from the drums alone (feel.decide)."""
+    if TAPPED is not None:
+        try:
+            t = TAPPED(path)
+            if t:
+                return float(t)
+        except Exception:  # noqa: BLE001
+            pass
+    return None
 
 
 def mik_grid_bpm(path):
@@ -456,6 +461,7 @@ def _beat_this():
     return _BT
 
 
+TAPPED = None  # app hook: fn(path) -> the BPM Andy set by hand, or None
 FEEL = None  # app hook: fn(path, beats, downs, name_bpm) -> (beats, downs, note) or None
 
 

@@ -1,0 +1,65 @@
+// Checking a song by hand (Andy, Dec 20 grill + UI cards): Check opens a song from scratch (Warp off, no tempo, Bar 1 on the
+// first sound, nothing of Scan's), Tap sets the grid's whole-number tempo, the grid stays there while he warps, dropping
+// the 1 moves only the 1, Quantize (right-click / Q) puts markers on hits, off-grid bars get an orange line, Next asks once
+// while bars are off, and the save sends his markers as they are (the end markers as the app's own).
+// Usage: node tools/ui_smoke/hand.test.js http://localhost:8771/ [shots dir]
+const { chromium } = require('playwright');
+const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3] || '';
+(async () => { const b = await chromium.launch(), p = await (await b.newContext({ viewport: { width: +(process.env.VW || 1440), height: +(process.env.VH || 780) }, deviceScaleFactor: SHOTS ? 2 : 1 })).newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message)); if (process.env.DBG) { p.on('console', (m) => console.log('C', m.text().slice(0, 200))); p.on('response', (r) => { if (r.url().includes('/api/song/save')) r.text().then((t) => console.log('SAVE', r.status(), t.slice(0, 300))); }); }
+  const saves = []; await p.route('**/api/song/save', (r) => { try { saves.push(JSON.parse(r.request().postData() || '{}').edit || {}); } catch (x) { saves.push({}); } r.fulfill({ json: { ok: true } }); });
+  // the sandbox can't write .asd files: the song read after a save gets the markers that save sent, as the real server would
+  await p.route(/\/api\/song\?/, async (r) => { const res = await r.fetch(), j = await res.json(); const last = saves.filter((x) => x.markers).pop(); if (last && j.warp) j.warp.markers = last.markers; r.fulfill({ response: res, json: j }); });
+  await p.goto(URL); await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(3500);
+  let pass = 0, fail = 0; const ok = (n, c, x) => { if (c) pass++; else fail++; console.log((c ? 'ok   ' : 'FAIL ') + n + (c ? '' : '  ' + JSON.stringify(x))); };
+  const shot = async (n) => { if (SHOTS) { await p.evaluate(() => { const t = document.querySelector('#toast'); if (t) t.style.display = 'none'; }); await p.screenshot({ path: `${SHOTS}/${n}.png` }); } };
+  await p.click('[data-tab="tests"], #tabtests, button[title*="Lab"]').catch(() => {}); await p.waitForTimeout(1500);
+  const cb = await p.$('.tcheck'); if (cb) { await cb.click(); await p.waitForTimeout(5000); }
+  const s0 = await p.evaluate(() => ({ on: handOn(), bpm: S.hand && S.hand.bpm, warpOff: S.warpOff, mine: handMine(S.warp).length, tf: $('#tfbtn').textContent, q: (rlQ() || {}).k, btn: $('#handbtn').classList.contains('on') }));
+  ok('H1 Check opens from scratch: by hand, Warp off, tempo empty, only Bar 1', s0.on && s0.bpm == null && s0.warpOff && s0.mine === 1 && s0.tf === '–' && s0.q === 'count' && s0.btn, s0);
+  await shot('hand-1-opens');
+  await p.keyboard.press('Enter'); await p.waitForTimeout(200);
+  ok('H2 Enter before tapping stays on the tempo', (await p.evaluate(() => rlQ().k)) === 'count');
+  await p.evaluate(() => { const b0 = S.hand.guess; S.hand.guessWas = b0; });
+  for (let i = 0; i < 6; i++) { await p.keyboard.press('t'); await p.waitForTimeout(600); }
+  await p.waitForTimeout(100); ok('H3 Tap asks "Set to N" even when it matches the empty grid', !!(await p.$('#tappop')));
+  await shot('hand-2-tap');
+  await p.keyboard.press('Enter'); await p.waitForTimeout(300);
+  const s1 = await p.evaluate(() => ({ bpm: S.hand.bpm, t: tempoNow(), warpOff: S.warpOff, tf: $('#tfbtn').textContent, mine: handMine(S.warp).length }));
+  ok('H4 Set to N: grid at a whole-number tempo, Warp back on, markers kept', Number.isInteger(s1.bpm) && Math.abs(s1.bpm - 100) <= 6 && s1.t === s1.bpm && !s1.warpOff && s1.tf === String(s1.bpm) && s1.mine === 1, s1);
+  await p.keyboard.press('Enter'); await p.waitForTimeout(400);
+  await p.waitForTimeout(1500); const s5 = await p.evaluate(() => ({ q: (rlQ() || {}).k, song: S.song, step: S.tstep, qs: RL.qs, hand: S.hand })); ok('H5 Enter goes to Bar 1', s5.q === 'one', s5);
+  // drop the 1 on the first drum hit: only the 1 moves, nothing rebuilt
+  saves.length = 0;
+  const m1 = await p.evaluate(() => { const h = (S.info.drum_hits || hitList()).find((t) => t > 0.5); const before = S.warp.length; handMove1(h); return { h, b1: S.warp.find((m) => m[0] === 0)[1], n: handMine(S.warp).length, ed: S.edit, before }; });
+  ok('H6 dropping the 1 moves only the 1, no regrid', Math.abs(m1.b1 - m1.h) < 0.002 && m1.n === 1 && !m1.ed.regrid && !m1.ed.rebuild, m1);
+  await shot('hand-3-bar1');
+  await p.keyboard.press('Enter'); await p.waitForTimeout(400);
+  ok('H7 Enter goes to the warp step', (await p.evaluate(() => rlQ().k)) === 'end');
+  const off0 = await p.evaluate(() => { buildTrack(); draw(); return { n: handOffBars().length, html: document.querySelectorAll('#ruler .offbar').length }; });
+  if (SHOTS) { await p.evaluate(() => { zoomTo(-2, 40); S.selRange = [16, 32]; S.sel = 'cursor'; draw(); updateHdr(); }); await p.evaluate(() => stop()); await p.waitForTimeout(400); await p.evaluate(() => { zoomTo(-2, 40); S.selRange = [16, 32]; S.sel = 'cursor'; draw(); updateHdr(); }); const bx = await p.evaluate(() => { const r = $('#cv').getBoundingClientRect(); return { x: r.left + beatToX(24, r.width), y: r.top + r.height * 0.5 }; });
+    await p.mouse.click(bx.x, bx.y, { button: 'right' }); await p.waitForTimeout(200); await shot('hand-4a-quantize-menu'); await p.keyboard.press('Escape'); }
+  // Quantize a stretch from the right-click menu
+  const qz = await p.evaluate(() => { S.selRange = [0, 16]; S.sel = 'cursor'; const it = quantMenuItems(S.selRange); it[0][1](); return { n: handMine(S.warp).length, ticks: (S.handQ[S.song] || []).length, last: S.quantLast, labels: it.map((x) => x[0]) }; });
+  ok('H8 right-click Quantize every beat adds markers on hits (thin ticks), ⌘U remembers it', qz.n > 5 && qz.ticks === qz.n - 1 && qz.last === 'beat' && /every beat/.test(qz.labels[0]), qz);
+  await p.evaluate(() => { S.selRange = null; S.sel = 'drop'; }); await p.keyboard.press('q'); await p.waitForTimeout(300);
+  const qw = await p.evaluate(() => ({ n: handMine(S.warp).length, bpm: tempoNow(), off: handOffBars().length, hint: ($('#handhint') || {}).textContent, mono: S.warp.every((m, i) => !i || (m[0] > S.warp[i - 1][0] && m[1] > S.warp[i - 1][1])) }));
+  ok('H9 Q quantizes the whole song; the grid stays at his tempo; markers stay in order', qw.n > qz.n && qw.bpm === s1.bpm && qw.mono, qw);
+  ok('H10 his markers\' own tempo shows as a grey hint', /^markers: \d+\.\d$/.test(qw.hint || ''), qw);
+  ok('H11 off-grid bars get an orange line (fewer after Quantize)', off0.n > 0 ? off0.html > 0 && qw.off <= off0.n : true, { off0, qw });
+  await shot('hand-4-quantized');
+  // Next with bars still off: asked once
+  await p.evaluate(() => stop());
+  const forced = await p.evaluate(() => { S._hob = { w: S.warp, h: hitList(), l: [3, 7] }; return true; });
+  await p.keyboard.press('Enter'); await p.waitForTimeout(300);
+  ok('H12 Next with bars still off asks once', forced && !!(await p.$('#offask')));
+  await shot('hand-5-ask');
+  await p.keyboard.press('Enter'); await p.waitForTimeout(300);
+  ok('H13 Enter = Show me: jumps to the first off bar, stays on the step', !(await p.$('#offask')) && (await p.evaluate(() => rlQ().k === 'end' && Math.abs(S.cursor - 3 * barLen()) < 1e-6)));
+  saves.length = 0; await p.evaluate(() => { S._hob = { w: S.warp, h: hitList(), l: [3, 7] }; }); await p.keyboard.press('Enter'); await p.waitForTimeout(200); await p.keyboard.press('s'); await p.waitForTimeout(1500);
+  const sv = saves[saves.length - 1] || {}, dur = await p.evaluate(() => S.full ? S.full.dur : 0);
+  ok('H14 S saves his markers as they are, end markers as the app\'s own, no regrid', sv.markers && sv.markers.length > 10 && !sv.regrid && !sv.rebuild && !sv.tempo, { n: (sv.markers || []).length, regrid: sv.regrid, tempo: sv.tempo });
+  ok('H14b the save carries his tapped tempo (the song\'s beat grid, not the file name\'s BPM)', Number.isInteger(sv.hand_bpm) && sv.hand_bpm > 40, { hand_bpm: sv.hand_bpm });
+  // By hand outside Check
+  ok('H15 a By hand button next to Warp', !!(await p.$('#warpbtn + #handbtn')));
+  ok('H16 no page errors', errs.length === 0, errs);
+  console.log(`${pass}/${pass + fail} by-hand checks passed`); await b.close(); process.exit(fail ? 1 : 0); })();

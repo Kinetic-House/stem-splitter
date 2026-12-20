@@ -424,7 +424,7 @@ function tTap(n) { tapTick(n); const tk = S.ttake; if (!tk || tk.done || !S.play
 
 // ---------- keys (only while training, with the song framed) ----------
 addEventListener('keydown', (e) => {
-  if (typeof S === 'undefined' || !tSong() || !S.song || !S.info || S.libActive || S.leave || S.pv || e.target.matches('input,select,textarea') || ($('#overlay') && $('#overlay').style.display === 'flex')) return;
+  if (typeof S === 'undefined' || !tSong() || !S.song || !S.info || S.libActive || S.leave || S.pv || e.target.matches('input,select,textarea') || ($('#overlay') && $('#overlay').style.display === 'flex') || $('#track > .waveask')) return;  // a question over the waveform answers its own keys
   const k = e.key, stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
   if (k === 'Enter' && !e.metaKey && !e.ctrlKey && !e.altKey) { stop(); if (e.shiftKey) trainGo(tPrev(S.tstep || 0)); else trainEnter(); return; }
   if ((k === 'g' || k === 'G') && !e.metaKey && !e.ctrlKey && !e.altKey) { stop(); S.tguessHide = !S.tguessHide; toast(S.tguessHide ? 'Guesses hidden' : 'Guesses shown', 1800, S.tguessHide ? 'G shows them' : 'G hides them'); draw(); trainPanel(); return; }
@@ -535,6 +535,8 @@ document.addEventListener('contextmenu', (e) => {
   if (typeof S === 'undefined' || !tSong() || !S.info || !S.full || !e.target.closest || !e.target.closest('#cv')) return;  // every step (Andy 00:52)
   e.preventDefault(); e.stopImmediatePropagation();
   if (isLocked()) return toast(VER_MSG, 3000, VER_TIP);
+  { const sr = S.selRange && S.selRange[1] - S.selRange[0] > 0.01 ? S.selRange.slice() : null, at = xToBeat(e.clientX);  // by hand: right-click a highlight = Quantize (Andy 22:33 Dec 20)
+    if (typeof handOn === 'function' && handOn() && sr && at >= sr[0] && at <= sr[1]) return showCtx([...quantMenuItems(sr), null, ['Fill (F)', () => makeFill()]], e); }
   const cv = $('#cv'), r = cv.getBoundingClientRect(), x = e.clientX - r.left;
   // Andy 01:58 Dec 15: while playing, the line is the moving playhead (frozen where it is at the right-click); stopped = the play-from line.
   // The line wins over any hit within 16 px.
