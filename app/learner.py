@@ -42,7 +42,7 @@ EVERY = 5          # Andy 09:02: a lesson after every 5 confirmed songs
 # judged on songs it did not learn from. His answers are dealt into FOLDS piles; each pile is scored with numbers
 # fitted on the other piles only. It switches by itself only when that held-out score is up by MARGIN or more.
 FOLDS = 4
-ALL_KEY = {"next": "section_w", "fills": "fill", "grid": "grid", "names": "names", "intro": "intro"}
+ALL_KEY = {"nobeat": "nobeat", "next": "section_w", "fills": "fill", "grid": "grid", "names": "names", "intro": "intro"}
 MIN_SONGS = 8      # answers of a kind before its numbers are fitted at all (was 3 to 5)
 MARGIN = 2         # held-out gain needed to count as Helping (was 1, on the same songs it learned from)
 STORE = E.STATE / "learned.json"
@@ -199,6 +199,11 @@ def _one_candidates(rows, need: int = MIN_SONGS) -> list:
     for t in rows:
         if t.get("no_key"):
             continue
+        try:  # a No beat song's Bar 1 is just its first sound: nothing for the groove finder to learn
+            if E.mark_of(E.rel_to_path(t["rel"])).get("feel") == "nobeat":
+                continue
+        except Exception:  # noqa: BLE001
+            pass
         op = _opening(t["rel"])
         if op:
             by.setdefault(op, []).append(t)
@@ -480,6 +485,43 @@ def _held_out(fn, rows, cands, before, progress=print) -> dict:
     return {cid: SB.merge(bs) for cid, bs in parts.items()}
 
 
+def _nobeat_candidate(ck: dict, progress=print, need: int = 3):
+    """The No beat numbers (engine.NOBEAT: shortest beat span, how steady a drumless song must be) that sort most of
+    the songs he checked right: his No beat answers vs the songs he gave a beat. Needs `need` No beat answers."""
+    import numpy as np
+    rows = []
+    for rel, steps in ck.items():
+        if 0 not in steps:
+            continue
+        try:
+            s = E.rel_to_path(rel)
+            m = E.mark_of(s)
+            b, _, _ = E.beats_for(s)
+        except Exception:  # noqa: BLE001
+            continue
+        x = E.tray_row(rel, {}) or {}
+        drm = E.stem_path(s, "drm")
+        rows.append({"nobeat": m.get("feel") == "nobeat", "span": float(b[-1] - b[0]) if len(b) > 1 else 0.0,
+                     "no_drums": drm is None or "Silent stems" in str(drm.parent),
+                     "steady": float((x.get("count_health") or {}).get("steady") or 0)})
+    yes = sum(r["nobeat"] for r in rows)
+    progress(f"    no beat: {yes} of {len(rows)} checked songs")
+    if yes < need or len(rows) - yes < need:
+        return None
+    say = lambda p: sum((r["span"] < p["min_s"] or (r["no_drums"] and r["steady"] < p["steady"])) == r["nobeat"] for r in rows)  # noqa: E731
+    cur = {**E.NOBEAT, **(extra().get("nobeat") or {})}
+    now = say(cur)
+    best = max(({"min_s": a, "steady": round(float(t), 2)} for a in (30.0, 45.0, 60.0, 90.0) for t in np.arange(0.3, 0.91, 0.05)),
+               key=lambda p: (say(p), -abs(p["steady"] - cur["steady"]) - abs(p["min_s"] - cur["min_s"]) / 100))
+    got = say(best)
+    na = copy.deepcopy(extra())
+    na["nobeat"] = best
+    return {"id": "nobeat", "label": f"No beat: under {best['min_s']:.0f} s of beats, or no drums and steadiness under {best['steady']:.2f}",
+            "marker": "nobeat", "kind": None, "verdict": "helping" if got > now else "neutral",
+            "said": f"No beat {now} → {got} of {len(rows)} right", "gate": None, "fit": [now, got, len(rows)], "held_out": False,
+            "kinds": None, "all": na}
+
+
 def _verdict(g: dict, marker: str) -> str:
     if g["ok"] and g["after"].get(marker, 0) - g["before"].get(marker, 0) >= MARGIN:
         return "helping"
@@ -508,6 +550,9 @@ def lesson(progress=print, only=None, save=True) -> dict:
     rows = SB.truths()
     ck = _checked()
     have = {t["rel"] for t in rows}
+    for t in rows:  # a song he set AND checked or fixed Bar 1 on: its Bar 1 is an answer, whatever the notebook row says
+        if 7 in ck.get(t["rel"], ()):
+            t["no_key"] = False
     for rel, steps in ck.items():  # Andy 19:10 Dec 18: a Beats + Bar 1 test check counts too (a draft, not set)
         if rel in have or not (steps & {0, 7}):
             continue
@@ -518,7 +563,7 @@ def lesson(progress=print, only=None, save=True) -> dict:
             continue
         if m.get("drop") is None or not s.is_file():
             continue
-        t = {"rel": rel, "one": float(m["drop"]), "next": None, "intro": None, "bpm": None, "src": "check", "no_key": True}
+        t = {"rel": rel, "one": float(m["drop"]), "next": None, "intro": None, "bpm": None, "src": "check", "no_key": 7 not in steps}  # a Bar 1 he checked or fixed IS an answer (Dec 19: these were never scored or learned from)
         if 0 in steps:
             try:
                 g = SB.grid_truth(s, checked=True)
@@ -584,6 +629,15 @@ def lesson(progress=print, only=None, save=True) -> dict:
     if use and len(use) == 1:
         with trying(use[0].get("kinds"), use[0].get("all")):
             board = SB.check(rows=copy.deepcopy(rows))
+    try:  # Andy's card 23:56 Dec 19: his No beat answers teach Scan to spot songs with no steady beat
+        nb = _nobeat_candidate(ck, progress)
+    except Exception as e:  # noqa: BLE001
+        nb = None
+        progress(f"no beat skipped ({e})")
+    if nb:
+        results.append(nb)
+        if nb["verdict"] == "helping":
+            use = use + [nb]
     out = {"id": lid, "at": time.strftime("%Y-%m-%d %H:%M:%S"), "confirms": n_conf, "songs": len(rows),
            "before": SB.summary(before), "after": SB.summary(board), "results": results,
            "use": [r["id"] for r in use], "applied": False, "changes": []}
@@ -680,9 +734,17 @@ def _todo(op: str | None = None) -> list:
     return out
 
 
-def _free(s: Path) -> bool:
+def _free(s: Path, rel: str | None = None, step: int | None = None, ck: dict | None = None) -> bool:
+    """A song a lesson may redo: not set, and (Andy Dec 19) not checked or fixed by him on the step the lesson
+    redoes: his checked songs stay unset after Check, and their answers must never be overwritten."""
     m = E.mark_of(s)
-    return not (m.get("confirmed") or m.get("locked")) and s.is_file()
+    if m.get("confirmed") or m.get("locked") or not s.is_file():
+        return False
+    if rel is not None:
+        steps = (ck if ck is not None else _checked()).get(rel) or set()
+        if steps and (step is None or step in steps or (step == 7 and 0 in steps)):  # a regridded song keeps its Bar 1 too
+            return False
+    return True
 
 
 def _redo(L: dict, use: list):
@@ -693,6 +755,8 @@ def _redo(L: dict, use: list):
     nb = E._nb()
     plan = []
     for r in use:
+        if r["marker"] == "nobeat":  # new scans use it; nothing to redo on scanned songs
+            continue
         if r["marker"] == "one":
             plan += [(rel, r) for rel in _todo(r["kind"])]
         else:
@@ -700,6 +764,8 @@ def _redo(L: dict, use: list):
     E.JOB.update(running=True, kind="relearn", step=f"Scan learned #{L['id']}: redoing unconfirmed songs", song="", done=0,
                  total=len(plan), error=None, stop=False)
     changes = []
+    ck = _checked()
+    STEP = {"one": 7, "next": 2, "fills": 2}
 
     def go():
         E._WHO.v = "learner"
@@ -710,7 +776,7 @@ def _redo(L: dict, use: list):
                 s = E.rel_to_path(rel)
                 E.JOB.update(song=s.stem)
                 try:
-                    if not _free(s):
+                    if not _free(s, rel, STEP.get(r["marker"]), ck):
                         continue
                     pos = nb.position(s)
                     m = E.mark_of(s)

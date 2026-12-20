@@ -373,9 +373,9 @@ def redo(rel: str, a: dict) -> dict:
 # ---------- score: the app's guess vs his answer, on the songs he trained ----------
 def score(songs: dict) -> dict:
     tol = 0.15
-    out = {k: [0, 0] for k in ("one", "intro", "parts", "drums")}
+    out = {k: [0, 0] for k in ("beats", "one", "intro", "parts", "drums")}
     for rel, x in songs.items():
-        bar1_only = not x.get("confirmed_at") and len(x.get("done") or []) > 7 and bool(x["done"][7])
+        bar1_only = not x.get("confirmed_at") and ((len(x.get("done") or []) > 7 and bool(x["done"][7])) or 0 in (x.get("checked") or []))
         if not x.get("confirmed_at") and not bar1_only:  # Andy 16:33 Dec 18 (warp first): a checked Bar 1 counts unset
             continue
         try:
@@ -385,11 +385,18 @@ def score(songs: dict) -> dict:
         g = m.get("app_guess") or {}
         intro = E.intro_part_t(E.rel_to_path(rel), m) if any(p.get("name") == "Intro" for p in m.get("parts") or []) else (m.get("intro_time") if m.get("intro") not in (None, "none", "pickup") else None)  # Andy 07:36 Dec 16: the Intro part
         for k, a, b in (("one", g.get("drop"), m.get("drop")), ("intro", g.get("intro"), intro)):
-            if ("drop" not in g and k == "one") or (bar1_only and k != "one"):
+            one_ok = x.get("confirmed_at") or (len(x.get("done") or []) > 7 and x["done"][7]) or 7 in (x.get("checked") or [])
+            if ("drop" not in g and k == "one") or (bar1_only and k != "one") or (k == "one" and not one_ok):
                 continue
             out[k][1] += 1
             if (a is None and b is None) or (a is not None and b is not None and abs(float(a) - float(b)) <= tol):
                 out[k][0] += 1
+        if 0 in (x.get("checked") or []) or (x.get("confirmed_at") and not bar1_only):  # Beats (Andy 23:49-23:54 Dec 19)
+            import earn
+            r = earn.beats_right(g, m, earn.beats_now(E.rel_to_path(rel), m))
+            if r is not None:
+                out["beats"][1] += 1
+                out["beats"][0] += int(r)
         if bar1_only:
             continue
         if g.get("parts") is not None and m.get("parts") is not None:
@@ -485,6 +492,23 @@ def import_lab(files: list | None = None) -> dict:
         _write(d)
     got["missing"] = sorted({m for m in got["missing"] if m})[:50]
     return got
+
+
+def mark_checked(rel: str, steps) -> None:
+    """Andy's card 23:51 Dec 19: a fix he makes anywhere (not only in Check) is a checked answer for the step it
+    changed (0 Beats: tempo, feel, warp markers; 7 Bar 1), so it teaches Scan. Steps he never touched teach nothing."""
+    steps = {int(i) for i in steps or ()}
+    if not steps:
+        return
+    with _LOCK:
+        d = _read()
+        x = _rec(d, rel)
+        ck = set(x.get("checked") or [])
+        if steps <= ck:
+            return
+        x["checked"] = sorted(ck | steps)
+        x["at"] = time.time()
+        _write(d)
 
 
 def checked_steps() -> dict:

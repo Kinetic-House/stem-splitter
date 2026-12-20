@@ -92,11 +92,47 @@ def record(kind: str, marker: str, right: bool):
 
 
 def guess_now(song) -> dict:
-    """The app's own markers on a song, kept when the batch finishes it, so his Confirm can be scored against them."""
+    """The app's own markers on a song, kept when the batch finishes it, so his Confirm can be scored against them.
+    Andy Dec 19: the beats too (tempo, feel, warp markers), so his Beats answers score and teach Scan."""
     m = E.mark_of(song)
     return {"drop": m.get("drop"), "section": (m["section"][1] if isinstance(m.get("section"), list) else m.get("section")),
             "intro": m.get("intro_time") if m.get("intro") not in (None, "none", "pickup") else None,
-            "fills": [_fill_start(f) for f in (m.get("fills") or []) if f.get("by") != "andy" and not f.get("removed") and f.get("t") is not None]}
+            "fills": [_fill_start(f) for f in (m.get("fills") or []) if f.get("by") != "andy" and not f.get("removed") and f.get("t") is not None],
+            **beats_now(song, m)}
+
+
+def beats_now(song, m: dict | None = None) -> dict:
+    """The song's beats as they stand: {"tempo": whole BPM it plays at, "feel": Straight / Shuffle / Triplet / No beat,
+    "warp": [[beat, seconds], ...]} (keys left out when there is no warp yet)."""
+    import warpmap
+    m = m if m is not None else E.mark_of(song)
+    out = {}
+    try:
+        mk = (E.read_asd(song) or {}).get("markers") or []
+    except Exception:  # noqa: BLE001
+        mk = []
+    if len(mk) >= 2:
+        out["tempo"] = warpmap.song_tempo(mk)
+        out["warp"] = [[round(float(b), 3), round(float(t), 4)] for b, t in mk]
+    try:
+        out["feel"] = E.song_feel(E.tray_row(E.path_to_rel(song), {}) or {}, m) or "straight"
+    except Exception:  # noqa: BLE001
+        pass
+    return out
+
+
+def beats_right(g: dict, m: dict, now: dict) -> bool | None:
+    """Andy's card 23:54 Dec 19: Scan got the Beats right only when the tempo, the feel AND the warp markers all needed
+    no fix (half or double tempo counts as wrong). None = Scan kept no beat guess on this song (scanned before Dec 19)."""
+    if "tempo" not in g and "feel" not in g:
+        return None
+    if (g.get("feel") or "straight") != (now.get("feel") or "straight"):
+        return False
+    if now.get("feel") == "nobeat":  # No beat: the feel is the whole answer
+        return True
+    if g.get("tempo") is not None and now.get("tempo") is not None and abs(float(g["tempo"]) - float(now["tempo"])) > 0.5:
+        return False
+    return not (m.get("my_markers") or [])  # a warp marker he placed = Scan's markers needed a fix
 
 
 def _fill_start(f) -> float:

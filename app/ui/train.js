@@ -34,7 +34,7 @@ const tTapIn = () => tDrumsAsked() && !tSetSong() && !trec(S.song).done[1];  // 
 // ---------- Learn (Andy 04:42-04:43): Quick check + Train in one step. A checklist line comes PRE-TICKED when the app is
 // sure of it: The One / Intro / Pickup / tempo / key when the song doesn't ask (the scoreboard's 8 of the last 10 songs of
 // that kind, spot checks always ask), parts and fills when that finder is quiet for the kind, loops when the song is sure.
-const LEARN_LINES = { 0: ['count', 'end'], 7: ['one', 'intro'], 4: ['key'],  /* no Pickup line any more (Andy 2026-12-15 05:22) */ 2: ['starts', 'names', 'loops', 'fills'], 3: ['loops', 'fills'] };  /* Parts holds the fills lines now */
+const LEARN_LINES = { 0: ['count'], 7: ['one', 'intro', 'end'],  /* end after Bar 1: Andy's card 23:43 Dec 19 */ 4: ['key'],  /* no Pickup line any more (Andy 2026-12-15 05:22) */ 2: ['starts', 'names', 'loops', 'fills'], 3: ['loops', 'fills'] };  /* Parts holds the fills lines now */
 function quietRow(x, mk) { const T = S.tuning; if (!T || !T.rows || typeof kindOf !== 'function') return false; const k = kindOf(x), r = T.rows.find((q) => q.kind === k && q.marker === mk); return !!(r && r.quiet); }
 function learnSure(rel, k) { const x = typeof trayOf === 'function' ? trayOf(rel) : null; if (!x || x.st !== 'done') return false;
   const tp = (typeof openTopics === 'function' && openTopics(x)) || [];
@@ -106,7 +106,8 @@ function tpanelEl() { let p = S.tpEl || $('#trainpanel'); if (!p) { S.tpEl = nul
 const fmtT = (t) => (t == null ? 'none' : (+t).toFixed(2) + ' s');
 function tchk(k) { const own = S.tchk && S.tchk[S.song] && S.tchk[S.song][k]; if (own != null) return own;  /* true/false = he clicked the line (Andy 00:35 Dec 15: tick what's already right) */ const e = S.edit || {}, i = S.tstep || 0;  // a line also ticks once its marker was moved
   if (i === 7 && (k === 'one' ? e.drop != null : k === 'intro' ? e.intro_time !== undefined : false)) return true;
-  if (i === 0 && (k === 'count' ? !!(e.double || e.half !== undefined || e.meter) : k === 'end' ? !!e.warp : false)) return true;
+  if (i === 0 && k === 'count' && !!(e.double || e.half !== undefined || e.meter || e.tempo)) return true;
+  if (i === 7 && k === 'end' && !!e.warp) return true;
   if (i === 2 && !!e.parts && (k === 'starts' || k === 'names')) return true;
   if ((i === 2 || i === 3) && (k === 'loops' ? !!e.loops : k === 'fills' ? !!(e.fills || e.fill) : false)) return true;
   return !!(i === 0 || i === 7 || i === 2 || i === 3 || i === 4) && (LEARN_LINES[i] || []).includes(k) && learnSure(S.song, k); }
@@ -114,8 +115,8 @@ function tpre(k) { const own = S.tchk && S.tchk[S.song] && S.tchk[S.song][k]; re
 function ttick(k) { if (!S.song) return; ((S.tchk = S.tchk || {})[S.song] = S.tchk[S.song] || {})[k] = true; trainPanel(); }
 function stepItems(i) {
   const m = S.info ? M() : {}, gs = tGuessFlags(), G = (k) => gs.filter((f) => f.k === k).map((f) => ` <span class="tguess">app ${fmtT(f.t)}</span>`).join('');
-  if (i === 0) return [['hear', 'Listen through the start'], ['count', 'Tempo, feel and count right (bars land on the 1s)'], ['end', 'Still on the beat at the end (warp markers where it drifts)']];
-  if (i === 7) return [['one', `Bar 1 · ${fmtT(m.drop != null ? m.drop : dropTime())}${G('drop')}`], ['intro', `Intro · ${introBeat() == null ? 'none' : fmtT(secAt(introBeat()))}${G('intro')}`]];
+  if (i === 0) return [['hear', 'Listen through the start'], ['count', 'Tempo, feel and count right (bars land on the 1s)']];
+  if (i === 7) return [['one', `Bar 1 · ${fmtT(m.drop != null ? m.drop : dropTime())}${G('drop')}`], ['intro', `Intro · ${introBeat() == null ? 'none' : fmtT(secAt(introBeat()))}${G('intro')}`], ['end', 'Still on the beat at the end (warp markers where it drifts)']];
   if (i === 4) return [['key', `Key · ${esc((S.info && S.info.key) || 'none')}`]];
   if (i === 1) return [['hear', 'R: count-in, practice pass, then 2 bars record']].concat(DROWS()).concat([['tags', 'Feel']]);
   const mk = S.info ? M() : {}, fl = [...((mk.loops || []).length ? [['loops', `Part loops · ${mk.loops.length}`]] : []), ['fills', `Fills · ${(mk.fills || []).filter((f) => !f.removed).length}`]];
@@ -321,6 +322,7 @@ function tTake(f) { if (!f || isLocked()) return isLocked() && toast(VER_MSG, 30
     const t = +f.t, b = Math.round(beatAt(t) * 1000) / 1000; let k = S.warp.findIndex((m) => Math.abs(m[1] - t) < 0.002);
     if (k < 0) { S.warp = S.warp.concat([[b, t]]).sort((a, c) => a[0] - c[0]); k = S.warp.findIndex((m) => m[1] === t); }
     if (S.warp[k][0] !== 0) set111(k); else { S.edit.drop = t; S.edit.markers = true; S.dirty = true; }
+    if (typeof bar1Asked === 'function' && bar1Asked()) { S.edit.drop = dropTime(); S.edit.regrid = true; S.edit.rebuild = true; S.dirty = true; autoGrid(); }  // Andy's card 23:44 Dec 19: in Check a new 1 regrids
     S.cursor = 0; S.sel = 'w' + S.warp.findIndex((m) => m[0] === 0); draw(); updateHdr(); trainPanel(); ttick('one'); }
   else if (f.k === 'intro') { const b = f.exact ? Math.round(beatAt(f.t) * 1000) / 1000 : Math.round(beatAt(f.t) * 2) / 2;  // Andy 02:45 Dec 15: beat or &, ⌥ = exact
     const b0 = Math.abs(b) < 0.01 ? 0 : b, ps = partsNow().filter((p) => p.name !== 'Intro' && Math.abs(p.b - b0) >= 0.01); setParts([{ b: b0, name: 'Intro', by: 'andy' }].concat(ps)); ttick('intro'); }

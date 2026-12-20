@@ -272,14 +272,14 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
     // Andy 01:49 Dec 17: no "Make the next run" button; the lightbulb makes the run when none is open (A3 already did)
     ok('T6 no Make the next run button (the lightbulb does it)', !(await p.$('#rptop [data-ts=next]')));
     const T = await p.evaluate(() => { const r = testRun(); return r && { n: r.rels.length, done: r.done.length, rels: r.rels, top: listRels().slice(0, r.rels.length - r.done.length) }; });
-    ok('T2 Check made a run: big songs done number and 4 score bars', !!T && T.n > 0 && !!(await p.$('#rptop .tnew .tbig')) && (await p.$$('#rptop .tnew .tsrow')).length === 4, T);
+    ok('T2 Check made a run: big songs done number and 5 score bars (Beats first)', !!T && T.n > 0 && !!(await p.$('#rptop .tnew .tbig')) && (await p.$$('#rptop .tnew .tsrow')).length === 5, T);
     await shot('t-tests');
     // Andy 20:00 Dec 18: a score bar opens how Scan finds that step in the same left panel; Back returns
     { await p.click('#rptop .tsrow[data-step=one]'); await wait(400);
       const o = await p.evaluate(() => ({ back: !!document.querySelector('#rptop .tback'), steps: document.querySelectorAll('#rptop .tstep .stp').length, bars: document.querySelectorAll('#rptop .tsrow').length }));
       await p.click('#rptop .tback'); await wait(400);
       const b = await p.evaluate(() => ({ bars: document.querySelectorAll('#rptop .tsrow').length, step: !!document.querySelector('#rptop .tstep') }));
-      ok('T10 clicking Bar 1 opens its steps in the left panel; Back returns to the 4 bars', o.back && o.steps >= 4 && o.bars === 0 && b.bars === 4 && !b.step, { o, b }); }
+      ok('T10 clicking Bar 1 opens its steps in the left panel; Back returns to the 5 bars', o.back && o.steps >= 4 && o.bars === 0 && b.bars === 5 && !b.step, { o, b }); }
     if (T && T.n > T.done) {
       const lib = await p.evaluate(() => ({ rels: [...document.querySelectorAll('#tray .lrow[data-rel]')].map((r) => r.dataset.rel), heads: document.querySelectorAll('#tray .lrow.lgh').length }));
       ok('T3 on Tests the library lists the run\'s songs in run order, no To check / Ready to export headings', lib.heads === 0 && JSON.stringify(lib.rels) === JSON.stringify(T.rels), { lib, want: T.rels });

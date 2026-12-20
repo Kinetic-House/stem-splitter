@@ -51,7 +51,7 @@ function testScoreHtml(run, big) {
 // Andy 02:29-03:05 Dec 18 (redesign, "concise and large"): the test's name (click: the Scan page), a big "2 of 36 songs
 // done", one score (Bar 1 · Intro · Parts · Drums as bars), Check under it. The All songs row, earlier runs and the
 // Scores button moved into the one Scan page (scanPageHtml, bottom right).
-const SCAN_ROWS = [['one', 'Bar 1'], ['intro', 'Intro'], ['parts', 'Parts'], ['drums', 'Drums']];
+const SCAN_ROWS = [['beats', 'Beats'], ['one', 'Bar 1'], ['intro', 'Intro'], ['parts', 'Parts'], ['drums', 'Drums']];  /* Beats: Andy 23:49 Dec 19 */
 function runPct(run) { let r = 0, o = 0; for (const [k] of SCAN_ROWS) { const v = run.score[k] || [0, 0]; r += v[0]; o += v[1]; } return o ? Math.round(100 * r / o) : null; }
 const pctCls = (p) => (p == null ? 'mu' : p >= 80 ? 'ok' : 'no');
 // Andy 23:32 Dec 18 (thread "Simplify how Scan, Check and Teach work"): ONE Check on the Lab tab. One count of every song
@@ -87,6 +87,11 @@ function teachLinkHtml() {
 // Andy 20:00 Dec 18: click a score bar = what Scan has learned for that step and how its logic works (the order it decides
 // in, what it needs first). Plain words, from engine.place_one / intro / parts / drum code; the learned lines are the real lessons.
 const STEP_INFO = {
+  beats: { name: 'Beats', after: 'the scan', needs: 'the Full song and the Drums stem', marks: ['grid', 'nobeat'],
+    steps: [['Track the beats', 'Beat This listens to the whole song and marks every beat.'],
+      ['Pick the tempo', 'The most-used tempo, rounded to a whole number. Right only if you didn\u2019t change it (half or double counts as wrong).'],
+      ['Pick the feel', 'Straight, Shuffle or Triplet from what the drums do, or No beat for songs with no steady beat.', 1],
+      ['Warp markers where it drifts', 'Where the drums drift more than 30 ms off the grid, a warp marker goes on the hit. A marker you add yourself means Scan missed one: the hit under it belongs on a beat.', 1]] },
   one: { name: 'Bar 1', after: 'the beat grid', needs: 'the beat grid and the Drums and Tonal stems', marks: ['one'],
     steps: [['Find the groove', 'Three finders vote (drums getting busy, a steady groove, the singer); two within half a beat win. A quiet verse 1 with a steady groove moves it there.', 1],
       ['Count back to the first music', 'Bar 1 goes on the first bar line where the Drums or Tonal stem plays, counting back from the groove in whole bars. A voice alone or crowd noise does not count.'],
@@ -176,10 +181,10 @@ function mineCount() { if (S.checkMine && S.tab === 'learn') return trainRows(S.
 function checkBtnHtml(left) {
   const on = S.tab === 'learn', tn = !on && testRun() ? testNextRel(null) : null, nx = on ? null : tn || ((mineRels() || [])[0] || null), ld = nx && (S.lib || []).find((y) => y.rel === nx), nm = nx ? (ld && ld.title) || shortName(nx).split(' – ').pop() : '';
   const make = !on && (!testRun() || (!nx && !(left > 0))), lab = on ? 'Checking' : make ? 'Check: make the next test run' : `Check next song${nm ? ' · ' : ''}<span class="nm">${esc(nm)}</span>`;
-  return `<button class="tcheck ${on ? 'lit' : ''}" data-sh="${on ? 'learnoff' : 'learn'}" aria-pressed="${on}" title="${on ? 'Click to stop checking (Esc)' : make ? 'Make the next test run and start it' : 'Open the next song to check: Beats, then Bar 1'}">${ICON.bulb}<span class="nm">${lab}</span>${on ? '<span class="n">Esc to stop</span>' : !make && left ? `<span class="n">${left} left</span>` : ''}</button>`; }
+  return `<button class="tcheck ${on ? 'lit' : ''}" data-sh="${on ? 'learnoff' : 'learn'}" aria-pressed="${on}" title="${on ? 'Click to stop checking (Esc)' : make ? 'Make the next test run and start it' : 'Open the next song to check: tempo, Bar 1, then the end of the song'}">${ICON.bulb}<span class="nm">${lab}</span>${on ? '<span class="n">Esc to stop</span>' : !make && left ? `<span class="n">${left} left</span>` : ''}</button>`; }
 // Andy 01:52 Dec 18: "make what scan actually got right a column in the library": on Tests, each set test song shows
 // 4 lines (Bar 1 · Intro · Parts · Drums): green Scan right, orange Scan missed, grey not scored. Server: testruns._marks.
-const SCAN_KEYS = [['one', 'Bar 1'], ['intro', 'Intro'], ['parts', 'Parts'], ['drums', 'Drums']];
+const SCAN_KEYS = [['beats', 'Beats'], ['one', 'Bar 1'], ['intro', 'Intro'], ['parts', 'Parts'], ['drums', 'Drums']];
 function scanMarks(rel) { if (!testsOnly()) return null; const r = testsShownRun(); return (r && r.marks && r.marks[rel]) || null; }
 function scanRank(rel) { const m = scanMarks(rel); return m ? -SCAN_KEYS.filter(([k]) => m[k] === 'ok').length : 1; }  // most right on top, unset songs last
 function scanCellHtml(rel) { const m = scanMarks(rel); if (!m) return '';

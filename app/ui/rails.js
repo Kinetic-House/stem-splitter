@@ -36,11 +36,11 @@ function rlLean(b) { const p = bpos(b); return Math.round((p < 3 ? b - p : b - p
 // ---------- the questions of a step ----------
 function rlBuild(step) {
   const rel = S.song, qs = [];
-  if (step === 0) {  // Beats (Andy 05:04 Dec 18): the tempo first, then the grid still on the drums at the song's end
+  if (step === 0) {  // Beats (Andy 05:04 Dec 18): the tempo first
     if (rlAsk(rel, 'count')) qs.push({ k: 'count' });
-    if (rlAsk(rel, 'end')) qs.push({ k: 'end' });
-  } else if (step === 7) {  // Bar 1, on beats he has just checked
+  } else if (step === 7) {  // Bar 1, on beats he has just checked; then (Andy's card 23:43 Dec 19) the end of the song, on the grid Bar 1 rebuilt
     if (rlAsk(rel, 'one')) qs.push({ k: 'one' });
+    if (rlAsk(rel, 'end')) qs.push({ k: 'end' });
     // the Intro needs room before The One; with less than 2 bars it's asked as the first tap of the Parts play-through
     RL.introInParts = true;  // Andy 07:36 Dec 16: no Intro question; the Intro is a part, tapped in the play-through
     if (!RL.introInParts && rlAsk(rel, 'intro')) qs.push({ k: 'intro' });
@@ -76,6 +76,7 @@ function rlStart(step, at) { if (!railsOn() || !S.song || !S.info) return; rlSto
   rlGo(); }
 const rlQ = () => (RL.review ? RL.review.items[RL.review.i] : RL.qs[RL.i]) || null;
 function rlGo() { const q = rlQ(); if (!q || !railsOn() || S.railsPause) return rlBar(); rlStopChord(); rlSavePos(); rlFocus(q);
+  if (typeof tWarpOnly === 'function' && tWarpOnly() && typeof shellRender === 'function') shellRender(true);  // the Tempo / Bar 1 / end rows follow the question (Andy 23:43 Dec 19)
   if ((q.k === 'count' || q.k === 'end') && !S.click) { RL.clickWas = false; toggleClick(); }
   if (q.k === 'count' && rlIsLive() && (((S.info && S.info.mark) || {}).live === true || ((S.info && S.info.mark) || {}).feel === 'live') && (!RL.follow || RL.follow.rel !== S.song) && S.warp && S.warp.length < 0.5 * ((S.info.beats || []).length / barLen())) rlFollow(true);  // a song he set to Live tempo opens following the drummer (a guessed Live tempo is tested on the server first: Andy 15:50)
   if (q.k === 'drums') { rlBar(); return setTimeout(() => { if (railsOn() && rlQ() === q && S.tstep === 1 && !S.ttake) tRecTake(); }, 400); }
@@ -131,7 +132,7 @@ function rlFillNear(b, within = 0.6) { let best = null, d = within; for (const f
 const rlChip = (k, label, on) => [k, label, !!on];
 function rlText(q) { const m = S.info ? M() : {};  // [question, fix line, chips]
   if (!q) return ['', '', []];
-  if (q.k === 'one') return ['Bar 1 right?', 'Not right: drag the 1 on the bar numbers, or press 1 on the beat', []];
+  if (q.k === 'one') return ['Bar 1 right?', 'Not right: drag the 1 onto the hit on the bar numbers. The grid rebuilds from it; your warp markers\u2019 hits stay on beats', []];
   if (q.k === 'count') { const c = typeof tfCur === 'function' ? tfCur() : null, bpm = c ? String(tfLabel(c)).split(' · ')[0] : '';
     const fl = c ? (c.feel === 'in3' ? 'slow128' : c.feel) : null, nm = (RL_FEELS.find((f) => f[0] === fl) || [0, FEELS[fl] || fl || ''])[1];
     return [`${esc(bpm)} BPM, ${esc(nm)}?`, 'Not right: pick a feel (the click changes), or T to tap the beat',
@@ -183,9 +184,10 @@ async function rlSaving(fn) { if (RL.busy) return; RL.busy = true; const t = set
 function rlYes() { return rlSaving(rlYes_); }
 async function rlYes_() { const q = rlQ(); if (!q) return await trainEnter();
   {
-    if (q.k === 'count') { if (S.tf) await tfKeep(); if (RL.clickWas === false && S.click) toggleClick(); RL.clickWas = null; ttick('count'); }
+    if (q.k === 'count') { if (typeof tapWarpBack === 'function') tapWarpBack(); if (S.tf) await tfKeep(); if (RL.clickWas === false && S.click) toggleClick(); RL.clickWas = null; ttick('count'); }
     if (q.k === 'one') { ttick('one'); await gridSettled(); await rlFeelFromGroove(); }
     if (q.k === 'intro') ttick('intro');
+    if (q.k === 'end') { if (RL.clickWas === false && S.click) toggleClick(); RL.clickWas = null; ttick('end'); }
     if (q.k === 'key') { const o = ((M().key_check || {}).options || [])[RL.keyIdx]; rlStopChord(); if (o && RL.keyPick && RL.keyPick !== S.info.key) { try { const m = await api('/api/song/key', { rel: S.song, key: o.key }); S.info.mark = m; S.info.key = m.key; buildTrack(); draw(); toast(`Key set to ${m.key}`, 1500); } catch (x) { toast(x.message); } } RL.keyPick = null; ttick('key'); }
     if (q.k === 'play') { if (RL.play) return rlEndPlay(); return rlPlayThrough(); }
     if (q.k === 'wait') return;

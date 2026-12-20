@@ -512,6 +512,15 @@ def tray_row(rel: str, default=None):
 
 # ADR 0082 items 12-16: a second label beside the start type. Feel sets up the grid; the start type sets the markers.
 NOBEAT = {"min_s": 45.0, "steady": 0.5}  # beats spanning under 45 s, or no drum stem and an unsteady beat
+
+
+def nobeat_params() -> dict:
+    """NOBEAT, with what Scan learned from his No beat answers (learner._nobeat_candidate, Andy 23:56 Dec 19)."""
+    try:
+        import learner
+        return {**NOBEAT, **((learner.extra().get("nobeat")) or {})}
+    except Exception:  # noqa: BLE001
+        return dict(NOBEAT)
 FEELS = {"straight": "Straight 4", "swung": "Swung", "slow128": "Triplet", "nobeat": "No beat"}  # Andy 02:13 Dec 15: In 3 + Slow 12/8 = one Triplet feel (key kept as slow128)
 # Andy 05:41 Dec 16: Live tempo is its own on/off (mark "live"), on top of the feel; an old feel "live" reads as Straight + Live
 # ADR 0084: more feels. Labels Andy can pick now; each gets its own finder/grid change only after an offline test.
@@ -614,6 +623,11 @@ def set_nobeat(rel: str) -> dict:
     t0 = round(float(hit[0]) * 0.01 if len(hit) else 0.0, 3)
     save_mark(song, feel="nobeat")
     out = save_song(rel, {"drop": t0, "intro": "none", "section": None, "fills": []})
+    try:  # Andy's card 23:56 Dec 19: a No beat answer teaches Scan (Beats: the feel; Bar 1: the first sound)
+        import train
+        train.mark_checked(rel, {0, 7})
+    except Exception as e:  # noqa: BLE001
+        _log(f"{song.name}: No beat not counted for Scan ({e})")
     tray_update(rel, pile="nobeat", pile_why=[f"No beat: marked by Andy, starts at the first sound ({t0:.2f} s)"], reviewed=True)
     out["first_sound"] = t0
     return out
@@ -1575,8 +1589,9 @@ def drop_pile(song: Path, beats, t: float, how: str, flags: list, section) -> di
     try:  # Andy 05:43: a short interlude or a track with no steady beat is set aside with no questions
         span = float(b[-1] - b[0]) if len(b) > 1 else 0.0
         no_drums = stem_path(song, "drm") is None or "Silent stems" in str(stem_path(song, "drm").parent)
-        if span < NOBEAT["min_s"] or (no_drums and float(health.get("steady") or 0) < NOBEAT["steady"]):
-            return {"pile": "nobeat", "pile_why": [f"No beat: {'only ' + format(span, '.0f') + ' s long' if span < NOBEAT['min_s'] else 'no drums and no steady beat'} (interlude?)"],
+        nbp = nobeat_params()
+        if span < nbp["min_s"] or (no_drums and float(health.get("steady") or 0) < nbp["steady"]):
+            return {"pile": "nobeat", "pile_why": [f"No beat: {'only ' + format(span, '.0f') + ' s long' if span < nbp['min_s'] else 'no drums and no steady beat'} (interlude?)"],
                     "choices": choices[:3], "sec_choices": [], "opening": None, "count_health": health, "bar_count": cnt}
     except Exception:  # noqa: BLE001
         pass
@@ -2189,7 +2204,10 @@ def save_song(rel: str, edit: dict, bulk: bool = False):
     lk = _SAVE_LOCKS.setdefault(rel, threading.Lock())
     lk.acquire()
     try:
+        m0 = None if edit.get("draft") or bulk else mark_of(rel_to_path(rel))
         out = _save_song(rel, edit)
+        if m0 is not None:
+            _fixed_steps(rel, edit, m0)
     except BaseException:
         lk.release()
         raise
@@ -2216,6 +2234,25 @@ def save_song(rel: str, edit: dict, bulk: bool = False):
         except Exception as e:  # noqa: BLE001
             _log(f"{Path(rel).name}: answer not kept ({e})")
     return out
+
+
+def _fixed_steps(rel: str, edit: dict, m0: dict):
+    """Andy's card 23:51 Dec 19: a fix he makes outside Check teaches Scan too, only for the step it changed:
+    tempo, feel or his own warp markers = Beats (0); Bar 1 = Bar 1 (7). (Check's drafts are counted by Check.)"""
+    try:
+        steps = set()
+        if any(edit.get(k) for k in ("tempo", "double", "meter")) or "half" in edit:
+            steps.add(0)
+        m1 = mark_of(rel_to_path(rel))
+        if sorted(m1.get("my_markers") or []) != sorted(m0.get("my_markers") or []):  # a hint marker he placed or moved
+            steps.add(0)
+        if m1.get("drop") is not None and (m0.get("drop") is None or abs(float(m1["drop"]) - float(m0["drop"])) > 0.01):
+            steps.add(7)
+        if steps:
+            import train
+            train.mark_checked(rel, steps)
+    except Exception as e:  # noqa: BLE001
+        _log(f"{Path(rel).name}: fix not counted for Scan ({e})")
 
 
 def bar1_move_only(edit: dict, refit=None) -> bool:

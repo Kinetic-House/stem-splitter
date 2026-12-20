@@ -445,6 +445,11 @@ class H(BaseHTTPRequestHandler):
                     return
                 mt = {"slow128": "12/8"}.get(f_)
                 E.save_mark(s_, feel=f_)
+                try:  # Andy's card 23:51 Dec 19: a feel he picks is a Beats answer, in Check or not
+                    import train as TR_
+                    TR_.mark_checked(body["rel"], {0})
+                except Exception:  # noqa: BLE001
+                    pass
                 recount = False
                 if mt:  # the same re-count as answering "in 4, slow 12/8 or 3?" (confirmed/locked songs are left alone)
                     import questions as QU

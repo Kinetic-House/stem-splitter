@@ -586,6 +586,8 @@ function onWavePointer(e) {
    no warp tab under it). Dragging the 1 is what dragging the flag was: it snaps to a hit, the grid rebuilds as it moves,
    Shift slides the audio under it instead. A click without a drag puts the play-from line on bar 1. */
 function onBar1(e) { const h = $('#ruler [data-b1]'); if (!h) return false; const r = h.getBoundingClientRect(); return e.clientX >= r.left - 4 && e.clientX <= r.right + 4 && e.clientY >= r.top - 2 && e.clientY <= r.bottom + 2; }  // the 1's outlined handle (the ruler redraws under the pointer, so e.target is not reliable)
+// Check is asking "Bar 1 right?" on this song (rails.js)
+const bar1Asked = () => typeof railsOn === 'function' && railsOn() && typeof RL !== 'undefined' && RL.rel === S.song && ((typeof rlQ === 'function' && rlQ()) || {}).k === 'one';
 function dragBar1(e) {
   const el = $('#ruler'), r = $('#cv').getBoundingClientRect(), w = r.width, k = S.warp.findIndex((m) => m[0] === 0); if (k < 0) return;
   if (isLocked()) return toast(VER_MSG, 3000, VER_TIP);
@@ -609,7 +611,8 @@ function dragBar1(e) {
       const mv = (m) => { if (Math.abs(m.clientX - x0) < 3 && !S.drag111) return; creepDrag(m, mv); keep.p0 += S.p0 - (keep.p0 - lastD); back();  // keeps a creepDrag scroll
         const t = hitNear(m.clientX, m.altKey); S.drag111 = { t }; lastD = 0; draw(); };  // Andy 17:06 Dec 18: only the 1 moves while held; the grid is rebuilt once on release
       const up = () => { el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); const dg = S.drag111; S.drag111 = null; keep.p0 += S.p0 - (keep.p0 - lastD); back();
-        if (!dg || Math.abs(dg.t - S.warp[k][1]) < 0.0005) return draw(); const zt = dg.t, d = shiftOf(zt); move111(zt);  /* the server nudges it to the zero line on save (app/bar1.py) */ S.p0 = keep.p0 - d; draw(); };
+        if (!dg || Math.abs(dg.t - S.warp[k][1]) < 0.0005) return draw(); const zt = dg.t, d = shiftOf(zt); move111(zt);
+        if (bar1Asked()) { S.edit.drop = dropTime(); S.edit.regrid = true; S.edit.rebuild = true; S.dirty = true; autoGrid(); }  /* Andy's card 23:44 Dec 19: in Check, dropping the 1 = Regrid from this 1 (his hand markers' hits stay on beats) */  /* the server nudges it to the zero line on save (app/bar1.py) */ S.p0 = keep.p0 - d; draw(); };
       el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); draw(); return;
     }
   { // Shift-drag the Groove: its beat stays 0, the audio slides under it (Live's Shift-drag)
