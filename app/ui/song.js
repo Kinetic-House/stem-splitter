@@ -575,7 +575,9 @@ function dragBar1(e) {
   const el = $('#ruler'), r = $('#cv').getBoundingClientRect(), w = r.width, k = S.warp.findIndex((m) => m[0] === 0); if (k < 0) return;
   if (isLocked()) return toast(VER_MSG, 3000, VER_TIP);
   { const x0c = e.clientX; el.addEventListener('pointerup', function cl(u) { el.removeEventListener('pointerup', cl); if (Math.abs(u.clientX - x0c) < 3) { S.sel = 'w' + k; S.cursor = 0; S.selRange = null; if (S.playing) play(); draw(); updateHdr(); } }); }
-  if (!e.shiftKey) { // Live: Groove moves over the still waveform (snapping to a hit); on release that hit becomes the Groove
+  // Andy 20:56 Dec 20: "dropping the 1 anywhere regrid but option drag moves the waveform underneath it": ⌥-drag (and
+  // Shift-drag, as in Live) slides the audio under the 1, which keeps its beat; no regrid.
+  if (!e.shiftKey && !e.altKey) { // Live: Groove moves over the still waveform (snapping to a hit); on release that hit becomes the Groove
       S.sel = 'w' + k; e.preventDefault(); el.setPointerCapture(e.pointerId); const x0 = e.clientX; S.drag111 = null;
       // Andy 03:21: fine control. A hit within 6 px wins, else the grid at this zoom (finer when zoomed in); ⌥ = no snap
       const hitNear = (cx, free) => { if (free) return Math.round(secAt(xToBeat(cx)) * 1000) / 1000; const px = cx - r.left; let best = 6, t = null;
@@ -594,11 +596,11 @@ function dragBar1(e) {
       const mv = (m) => { if (Math.abs(m.clientX - x0) < 3 && !S.drag111) return; creepDrag(m, mv); keep.p0 += S.p0 - (keep.p0 - lastD); back();  // keeps a creepDrag scroll
         const t = hitNear(m.clientX, m.altKey); S.drag111 = { t, alt: m.altKey }; lastD = 0; draw(); };  // Andy 17:06 Dec 18: only the 1 moves while held; the grid is rebuilt once on release
       const up = () => { el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); const dg = S.drag111; S.drag111 = null; keep.p0 += S.p0 - (keep.p0 - lastD); back();
-        if (!dg || Math.abs(dg.t - S.warp[k][1]) < 0.0005) return draw(); const on = dg.alt ? null : gridBeat(dg.t, S.warp), zt = on != null ? Math.round(on * 1000) / 1000 : dg.t, d = shiftOf(zt); move111(zt);
-        if (!dg.alt) bar1Regrid(on != null);  /* Andy 20:45 Dec 20: dropped on a beat of a grid that's right = the grid stays, bars renumber */  /* Andy's card 17:01 Dec 20: dropping the 1 redraws the grid from it everywhere (was only in Check, card 23:44 Dec 19); ⌥-drag moves only the 1 */  /* the server nudges it to the zero line on save (app/bar1.py) */ S.p0 = keep.p0 - d; draw(); };
+        if (!dg || Math.abs(dg.t - S.warp[k][1]) < 0.0005) return draw(); const zt = dg.t, d = shiftOf(zt); move111(zt);
+        bar1Regrid();  /* Andy 20:56 Dec 20: dropping the 1 anywhere redraws the grid from it (⌥ pressed mid-drag only turns snapping off) */  /* the server nudges it to the zero line on save (app/bar1.py) */ S.p0 = keep.p0 - d; draw(); };
       el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); draw(); return;
     }
-  { // Shift-drag the Groove: its beat stays 0, the audio slides under it (Live's Shift-drag)
+  { // ⌥- or Shift-drag the 1: its beat stays 0, the audio slides under it (Live's Shift-drag; ⌥ Andy 20:56 Dec 20)
       S.sel = 'w' + k; e.preventDefault(); el.setPointerCapture(e.pointerId);
       const t0 = S.warp[k][1], x0 = e.clientX, secPerPx = (secAt(S.p0 + S.span) - secAt(S.p0)) / w;
       const lo = k > 0 ? S.warp[k - 1][1] + 0.01 : 0, hi = k < S.warp.length - 1 ? S.warp[k + 1][1] - 0.01 : S.full.dur;
