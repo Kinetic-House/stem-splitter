@@ -573,6 +573,9 @@ def anchor_markers(beats, t_drop, drm=None, ton=None, fixed_one=False, tol=0.03,
     rb, kd = fp.regular_beats(beats, t_drop)
     if len(rb) - kd < 16:
         return None
+    both = mixed_anchor_markers(rb, kd, drm, ton, fixed_one, tol, win, min_rise, min_share, low_hz)
+    if both:
+        return both
     for path, label, fmax in ((drm, "drums", None), (ton, "tonal low end", low_hz)):
         if path is None or "Silent stems" in str(path) or not Path(path).exists():
             continue
@@ -609,6 +612,79 @@ def anchor_markers(beats, t_drop, drm=None, ton=None, fixed_one=False, tol=0.03,
         keep = (fp._dp(pts[:z + 1], tol)[:-1] if z else []) + fp._dp(pts[z:], tol)
         return [[b, t] for b, t in keep], label, share
     return None
+
+
+def _attacks(path, rb, fmax, win, min_rise):
+    """Per beat of rb: the clear attack on this stem within +-win (under half a 16th), or None."""
+    if path is None or "Silent stems" in str(path) or not Path(path).exists():
+        return None
+    try:
+        src, ssr = sf.read(str(path), always_2d=True, dtype="float32")
+    except Exception:  # noqa: BLE001
+        return None
+    env, dt = onset_envelope(src, ssr, fmax=fmax)
+    out = [None] * len(rb)
+    for k in range(len(rb)):
+        t = float(rb[k])
+        spb = float(rb[min(k + 1, len(rb) - 1)] - rb[max(k - 1, 0)]) / (2 if 0 < k < len(rb) - 1 else 1)
+        w = min(win, 0.45 * spb / 4)
+        i0, i1 = max(0, int((t - w) / dt)), min(len(env), int((t + w) / dt) + 1)
+        lo, hi = max(0, int((t - spb / 2) / dt)), min(len(env), int((t + spb / 2) / dt))
+        seg = env[i0:i1]
+        if len(seg) > 2 and seg.max() >= min_rise * (np.median(env[lo:hi]) + 1e-9):
+            nt = (i0 + int(np.argmax(seg))) * dt + 512 / ssr
+            if abs(nt - t) <= w:
+                out[k] = nt
+    return out
+
+
+def mixed_anchor_markers(rb, kd, drm, ton, fixed_one, tol, win, min_rise, min_share, low_hz, quiet=8):
+    """Andy 21:47 Dec 20 (Behind Blue Eyes: 73 bars of acoustic intro, no drums): one song can need both anchors. Each
+    beat takes the drum attack; in a stretch where the drums have no attack for `quiet` beats running, it takes the
+    Tonal stem's low-end attack instead. Used only when the song has both kinds of stretch (a drum song keeps the
+    drums-only rule). Returns (markers, "drums + tonal low end", share) or None."""
+    dr = _attacks(drm, rb, None, win, min_rise)
+    if dr is None or float(np.mean([x is not None for x in dr[kd:]])) < min_share:
+        return None
+    # drumless stretches: runs of `quiet`+ beats with no drum attack
+    quiet_k = [False] * len(rb)
+    k = 0
+    while k < len(rb):
+        if dr[k] is None:
+            j = k
+            while j < len(rb) and dr[j] is None:
+                j += 1
+            if j - k >= quiet:
+                for q in range(k, j):
+                    quiet_k[q] = True
+            k = j
+        else:
+            k += 1
+    if sum(quiet_k) < 16:
+        return None
+    tn = _attacks(ton, rb, low_hz, win, min_rise)
+    if tn is None:
+        return None
+    times = [float(x) for x in rb]
+    hit = [False] * len(rb)
+    for k in range(len(rb)):
+        a = tn[k] if quiet_k[k] else dr[k]
+        if a is not None:
+            times[k], hit[k] = a, True
+    share = float(np.mean(hit))
+    sm = np.r_[smooth_beats(times[:kd], hit[:kd], half=4), smooth_beats(times[kd:], hit[kd:], half=4)]
+    if fixed_one:
+        sm[kd] = float(rb[kd])
+    pts = [[float(k - kd), round(float(sm[k]), 4)] for k in range(len(rb)) if (k - kd) % 4 == 0]
+    if pts[0][0] != float(-kd):
+        pts.insert(0, [float(-kd), round(float(sm[0]), 4)])
+    last = [float(len(rb) - 1 - kd), round(float(sm[-1]), 4)]
+    if pts[-1] != last:
+        pts.append(last)
+    fp = fp_mod()
+    z = next(i for i, q in enumerate(pts) if q[0] == 0.0)
+    keep = (fp._dp(pts[:z + 1], tol)[:-1] if z else []) + fp._dp(pts[z:], tol)
+    return [[b, t] for b, t in keep], "drums + tonal low end", share
 
 
 def live_markers(y, sr, beats, t_drop, bar, fixed_one=False, drm=None, win=0.06, min_rise=1.5):
