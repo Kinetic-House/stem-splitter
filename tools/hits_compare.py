@@ -97,6 +97,10 @@ def main():
             res["ways"][k]["hand_median_ms"] = round(float(np.median(d)), 1) if d else None
     fg = E._nb().first_grid(song) or E.beats_for(song)  # what a Regrid would now start from (fill_half, Dec 20)
     fb, fd, fnote = E.fill_half(song, *fg)
+    sb = E.beats_for(song)
+    res["saved_grid"] = {"beats": len(sb[0]), "note": sb[2], "median_s_after_bar1": round(float(np.median(np.diff([x for x in sb[0] if x >= wm.time(0)][:40]))), 4) if len(sb[0]) > 40 else None,
+                         "median_s_before": round(float(np.median(np.diff([x for x in sb[0] if x < wm.time(0)]))), 4) if sum(1 for x in sb[0] if x < wm.time(0)) > 2 else None,
+                         "warp_bpm_after_bar1": round(60 / (wm.time(1) - wm.time(0)), 2), "warp_bpm_intro": round(60 / (wm.time(-80) - wm.time(-81)), 2)}
     res["regrid_fill"] = {"note": fnote, "beats_before": len(fg[0]), "beats_after": len(fb),
                           "bars_before_drums_after": round(sum(1 for x in fb if x < td) / bl, 1)}
     (out / "hits-compare.json").write_text(json.dumps(res, indent=1))
