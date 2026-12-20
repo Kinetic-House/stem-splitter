@@ -17,14 +17,23 @@ function renderTree() {
 // Rescan + Watch folder moved from the top bar into the library's ⋯ menu (Andy 04:07)
 async function rescanDrive() { status('Refreshing folders…', 2000); const keep = S.folder; await loadTree(); status(keep && keep !== S.folder ? 'Folders refreshed · the open folder moved' : 'Folders refreshed'); }
 // Andy 15:42 Dec 18: in Check only the test's songs are read; leaving Check reads the whole folder (setTab)
-async function libFetch(rel) {
+// Andy 17:54 Dec 20 ("make switching library lists feel faster"): every list read is kept (LIB_KEPT). Going back to a
+// list shows the kept one at once (shown(), before the server answers) and the fresh one replaces it when it comes;
+// the rows only redraw when something changed (renderTray's key). 4,067 songs took 3 s to come back, up to 28 s.
+const LIB_KEPT = new Map();  // 'folder|run id' -> { songs, bytes }
+function libRun() { return S.tab === 'learn' && S.panel === 'tests' && !S.checkMine && typeof testsShownRun === 'function' && S.tests ? testsShownRun() : null; }
+function libKept(rel) { const run = libRun(); return LIB_KEPT.get(rel + '|' + (run ? run.id : '')) || null; }
+async function libFetch(rel, shown) {
   let run = null;
   if (S.tab === 'learn' && S.panel === 'tests' && !S.checkMine && typeof testsShownRun === 'function') {
     if (!S.tests) { try { S.tests = await api('/api/tests'); S.testsAt = Date.now(); } catch (x) { /* the whole folder then */ } }
     run = testsShownRun();
   }
+  const k = rel + '|' + (run ? run.id : ''), kept = LIB_KEPT.get(k);
+  if (kept && S.folder === rel) { S.lib = kept.songs; S.libBytes = kept.bytes; S.libOnly = !!run; if (shown) shown(); }
   const L = await api('/api/library?rel=' + encodeURIComponent(rel) + (run ? '&run=' + run.id : ''));
-  if (S.folder === rel) { S.lib = L.songs; S.libBytes = L.bytes; S.libOnly = !!run; }
+  LIB_KEPT.set(k, { songs: L.songs, bytes: L.bytes ?? (kept && kept.bytes) });
+  if (S.folder === rel) { S.lib = L.songs; S.libBytes = L.bytes ?? (kept && kept.bytes); S.libOnly = !!run; }
 }
 async function openFolder(rel) {
   if (S.song && !songInFolder(S.song, rel)) { if (hasMoves() && S.info) { leaveAsk(null); S.leave.folder = rel; return; } closeSong(); }
@@ -34,10 +43,12 @@ async function openFolder(rel) {
   if (typeof fixClose === 'function' && S.fixOpen) fixClose(); S.fixHidden = null; S.tuning = null; S.drop = null; S.learnKey = null; if (typeof learnTray === 'function') learnTray();
   renderTree();
   S.lfilter = null; S.lorder = null; S.lsort = null;  // a new folder opens on its own best step (Andy 06:2x Dec 15: a paused scan made New R&B open on Listen)
-  S.lib = []; S.libOnly = false; S.ticked = new Set(); S.libLoading = rel != null; listChanged(); renderTray();
+  const kept = rel != null ? libKept(rel) : null;  // a folder seen before shows its kept list at once
+  S.lib = kept ? kept.songs : []; S.libBytes = kept ? kept.bytes : null; S.libOnly = false; S.ticked = new Set(); S.libLoading = rel != null && !kept; listChanged(); renderTray();
+  if (kept) setTimeout(openTopSong, 0);
   const r = await api('/api/ls?rel=' + encodeURIComponent(rel));
   S.files = r.files; renderFiles();
-  if (rel != null) { try { await libFetch(rel); } catch (x) { status(x.message); } }
+  if (rel != null) { try { await libFetch(rel, () => { if (S.folder === rel && S.libLoading) { S.libLoading = false; listChanged(); renderTray(); } }); } catch (x) { status(x.message); } }
   S.libLoading = false; listChanged(); renderTray();
   if (S.folder === rel) setTimeout(openTopSong, 0);  // after the start-up reopen of his last song (shell.js), which wins
 }
@@ -48,7 +59,7 @@ function openTopSong() { if (S.song || S.tab === 'learn' || typeof openSong !== 
 // the sort/filter and the ticked songs. This only refetches the rows and keeps everything else.
 let libReloading = false;
 async function reloadLib() { const rel = S.folder; if (rel == null || libReloading) return; libReloading = true;
-  try { await libFetch(rel); if (S.folder === rel) renderTray(); }
+  try { await libFetch(rel, () => { if (S.folder === rel) renderTray(); }); if (S.folder === rel) renderTray(); }
   catch (x) { /* server busy; the next finished song tries again */ } finally { libReloading = false; } }
 function inTray(rel) { return S.tray.some((x) => x.rel === rel); }
 function renderFiles() {

@@ -93,8 +93,30 @@ def _marks(rel: str, rec: dict) -> dict:
     return {k: (None if not o else "ok" if r == o else "fix") for k, (r, o) in ((k, sc[k]) for k in ("beats", "one", "intro", "parts", "drums"))}
 
 
+_VIEW: dict = {}
+
+
+def _sig():
+    def mt(f):
+        try:
+            return f.stat().st_mtime_ns
+        except OSError:
+            return None
+    return (mt(FILE), mt(E.STATE / "tray.json"), mt(train.FILE), E._nb().stamp())
+
+
 def view() -> dict:
-    """Every run, newest first: songs, done, the live score; "current" is the newest run not finished yet."""
+    """Every run, newest first: songs, done, the live score; "current" is the newest run not finished yet.
+    Kept until the runs, the run list, the answers or a notebook change (Andy 17:54 Dec 20: Lab took 5 s to open)."""
+    k = _sig()
+    if _VIEW.get("sig") == k:
+        return _VIEW["out"]
+    out = _view()
+    _VIEW.update(sig=k, out=out)  # a write meanwhile (or by _view itself) just means one more rebuild
+    return out
+
+
+def _view() -> dict:
     tray = E.tray()
     with _LOCK:
         d = _read()
