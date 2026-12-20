@@ -434,10 +434,10 @@ Andy picked one fixed stacking order for the whole app (pop-ups always on top of
   words as the Results view); the one-box-per-marker detail lives only in Results. The run's 5 score boxes (Beats, Bar 1, Intro, Parts, Drums) hide while checking.
 
 ### 20b. Tests redesign (Andy 02:29-03:05 Dec 18, "concise and large")
-- Panel: test name (small caps, ▾; click opens the Scan page) · big "2 of 36" (56px) + "songs done" · progress bar ·
+- Panel: test name (small caps, ▾; click opens the Scan page; replaced by §28) · big "2 of 36" (56px) + "songs done" · progress bar ·
   "Scan right so far" with 4 bar rows (Bar 1 · Intro · Parts · Drums, 15px) · Check (40px) under them. No All songs row,
   no earlier runs, no Scores button on the panel. While checking: steps on top, then name · "2 of 36 songs done" · bar · Check.
-- Scan page (bottom right, where Scores opened; Esc / Close): left, one row per score (Bar 1, Intro, Parts, Drums, Next
+- Scan page (gone Dec 20, see §28) (bottom right, where Scores opened; Esc / Close): left, one row per score (Bar 1, Intro, Parts, Drums, Next
   part, Tempo, Fills) with this test next to all songs and the trend line, then Lanes; right, Tests (click one to show it,
   "+ Make the next test" once the open one is finished), What Scan learned (no Learn now), songs learned from, Fix songs.
 
@@ -465,14 +465,25 @@ Bar 1 moves, markers and auto markers are a draft: they show as they will look b
 ## 26. One Check, Scan learns when you say (Andy, Dec 18 2026, thread "Simplify how Scan, Check and Teach work")
 - The loop is Scan guesses, you Check, Scan learns. The Lab tab has ONE Check block: label "Check", a big count of every song
   to check, one grey line ("2 test songs first, then 4 of yours"), the test's progress bar, one orange "Check next song ·
-  name · N left" button. No test-name menu on the panel (switch tests on the Scores page) and no "Your songs" block.
+  name · N left" button. No "Your songs" block. (Dec 20: the test name in the grey line is the test menu, §28.)
 - Check walks the open test's songs first, then his own unsure songs in the open folder, always on the Lab tab.
 - Every song he hasn't set asks only Beats and Bar 1 (warp first). The last Enter keeps his answers and opens the next
   song; it never Sets. Set stays a hand action (the song strip's Set button).
 - "Scan right so far" row: Teach Scan (orange text, "· N new" = checked songs since Scan last learned; grey when none)
-  then "Scores and past tests ›". Teach Scan is not on the Scores page any more.
+  ("Scores and past tests ›" went Dec 20, §28.)
 - Library row icon: a yellow tick = Beats and Bar 1 checked, not set (grey bulb = to check, yellow Set icon = set).
 - §19's Results view and its Waveform | Results switch are gone: the Lab tab always shows the waveform.
 
 ## 27. Warp button (Andy, Dec 19 2026)
 A **Warp** toggle sits after Tap in the song strip's tempo group (same `.tb.q` cell; on = yellow words `--lock`, off = grey `--grey-400`, Andy 23:34 Dec 19). Off plays the song as it was recorded; grid, markers and saves are untouched. Remembered in localStorage `stemapp.warpOff`; a regrid ("Regrid from this 1" / "…and drop my markers") turns it back on.
+
+## 28. Scores live on the Lab tab only (Andy, Dec 20 2026, thread "Find what in the app could be unified")
+- No Scores page. The Lab tab's "Scan right so far" bars (Beats, Bar 1, Intro, Parts, Drums) are the one place Scan's
+  scores show. Each bar has a thin `--grey-300` tick (2x10px) at the last earlier test that scored that step; hover says
+  "Last test (name): N%". No tick when no earlier test scored it.
+- The test's name starts the grey line under the big count ("Beats + Bar 1 test ⌄ · 25 test songs first, then 6 of
+  yours", `--grey-200`, body size, no caps). Click = the test menu (the `#ctx` menu, `.tmenu`): each test with a check on
+  the shown one, "N of M" and its overall %, then Rename this test… (the name turns into a box: Enter keeps, Esc drops)
+  and + Make the next test.
+- Fix songs (Update N songs to today's Bar 1…, Check keys…, Sort N songs into piles…) are on a folder's right-click menu,
+  under Rescan this folder, and work on that folder. Only the ones with songs to fix show; none while a scan runs.

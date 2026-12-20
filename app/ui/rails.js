@@ -454,7 +454,6 @@ addEventListener('keydown', (e) => {
   const k = e.key, plain = !e.metaKey && !e.ctrlKey && !e.altKey, stop2 = () => { e.preventDefault(); e.stopImmediatePropagation(); }, q = rlQ();
   if ($('#rlpause') && $('#rlpause').style.display === 'flex') { if (k === 'Enter') { stop2(); rlPauseEnd(true); } else if (k === 'Escape') { stop2(); rlPauseEnd(false); } return; }
   const sm = $('#rlskipm'); if (sm) { if (k === 'Enter') { stop2(); return rlSkip('later'); } if (k === 'Escape') { stop2(); return sm.remove(); } }
-  if (k === 'Escape' && plain && !e.shiftKey && S.scores) { stop2(); return scoresClose(); }  // audit Dec 16: Esc closes Scores first, like ‹ Learn
   if (k === 'Escape' && plain && !e.shiftKey) { const cm = $('#ctx'); if (cm && cm.style.display === 'block') return; if (S.selRange || S.sel === 'part' || S.sel === 'rg') return; stop2(); return railsLeave(); }
   if (k === 'Enter' && plain) { stop2(); if (e.repeat) return; return e.shiftKey ? rlBack() : rlYes(); }
   if (!q || !plain) return;

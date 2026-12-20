@@ -42,10 +42,10 @@ function procRender(force) {
   if (S.folder != null && !S.train && !S.trainLoading && typeof trainLoad === 'function') { S.trainLoading = true; trainLoad().finally(() => { S.trainLoading = false; listChanged(); renderTray(); }); }
   if (S.lib && typeof stepKeyOf === 'function') { S.pcnt = { listen: 0, easy: 0, answer: 0, ready: 0, problems: 0 }; for (const d of S.lib) S.pcnt[stepKeyOf(d.rel)]++; }
   pCur();  // settles the step (S.lfilter) when none is picked yet
-  // only what the bottom panel shows: the scoreboard (Learn › Scores) or Export's settings
-  const body = S.folder == null ? '' : S.lhist ? (typeof scanPageHtml === 'function' ? scanPageHtml() : learnHist()) : S.tab === 'export' ? procExport() : '';
+  // only what the bottom panel shows: Export's settings (the Scores page went, Andy's card 04:13 Dec 20: scores live on the Lab tab)
+  const body = S.folder == null ? '' : S.tab === 'export' ? procExport() : '';
   const h = `<div class="pdock"></div><div class="pbody">${body}</div>`;
-  const key = h + '|' + JSON.stringify([S.psOpen || {}, S.lhist, S.boardOpen || {}, S.lessonOpen || {}]); if (!force && key === S.procKey) return procAttach(); S.procKey = key;
+  const key = h + '|' + JSON.stringify([S.psOpen || {}, S.boardOpen || {}, S.lessonOpen || {}]); if (!force && key === S.procKey) return procAttach(); S.procKey = key;
   const fo = document.activeElement && pr.contains(document.activeElement) && document.activeElement.dataset.xp;  // keep focus on an Export setting while it redraws
   parkEl(); for (const el of [S.tpEl, S.traycolEl]) if (el && pr.contains(el)) parkEl(el);  // keep the live parts while the panel redraws
   const sc = pr.scrollTop; pr.innerHTML = h; procAttach(); pr.scrollTop = sc; if (fo) { const el = pr.querySelector(`[data-xp="${fo}"]`); if (el) el.focus(); }
@@ -61,7 +61,6 @@ async function procClick(e) {
   if (e.target.closest('#traycol')) return;      // so does the docked pop-out
   const ps = e.target.closest('[data-psure]'); if (ps) { const i = ps.dataset.psure; S.psOpen = Object.assign({}, S.psOpen, { [i]: !(S.psOpen || {})[i] }); if (typeof trainPanel === 'function') trainPanel(); return procRender(true); }
   if (e.target.closest('.tuning')) { await tuneClick(e); if (typeof trainPanel === 'function') trainPanel(); return procRender(true); }
-  const lh = e.target.closest('[data-lhist]'); if (lh) { S.lhist = lh.dataset.lhist === '1'; if (S.lhist && !S.tuning && typeof loadTuning === 'function') loadTuning(); return procRender(true); }
   if (e.target.closest('#lnnow')) { await learnerClick(e); return procRender(true); }
   const xa = e.target.closest('[data-xall]'); if (xa) { S.batchAll = xa.dataset.xall === '1'; localStorage.setItem('stemapp.batchAll', S.batchAll ? '1' : '0'); procRender(true); return shellRender(true); }
   const xs = e.target.closest('[data-xp][data-v]'); if (xs) return xpSet(xs.dataset.xp, xs.dataset.v);
