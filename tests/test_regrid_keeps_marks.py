@@ -18,3 +18,11 @@ def test_keep_marks():
     assert E.keep_marks(grid, [10.1]) == [[0.0, 2.0], [8.0, 6.0], [16.0, 10.1], [24.0, 14.0]]
     assert E.keep_marks(grid, [7.1]) == [[0.0, 2.0], [10.0, 7.1], [16.0, 10.0], [24.0, 14.0]]  # 2 beats from 8: it goes
     assert E.keep_marks(grid, [2.05]) == grid  # on Bar 1: the 1 wins
+
+
+def test_his_marks_leaves_out_the_apps_drift_markers():
+    # Andy 21:04 Dec 20 (Behind Blue Eyes): the app's auto markers saved with his edit are not his
+    old = [[0, 0.3], [8, 4.3]]
+    new = [[0, 0.3], [4, 2.31], [8, 4.3], [12, 6.35]]
+    assert E.his_marks(old, new, [], auto=[6.35]) == [2.31]
+    assert E.his_marks(old, new, [], auto=None) == [2.31, 6.35]
