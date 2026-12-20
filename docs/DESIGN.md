@@ -398,7 +398,7 @@ Andy (thread "Unify block borders on every parts bar"): Full, Drums, Tonal and V
 ## 22. One Preferences menu (2026-12-18)
 Andy's picks (thread "Unify the Preferences menu"):
 - Pages grouped by what they change. **App-wide**: Library (watched folder, new songs start by themselves, restart pickup, keep finished songs, songs at once, split as songs land), Waveform (scroll speed; "While you check" keys), Names, Song rack. **This folder**: Scan, Clips.
-- The folder's preset row ("<folder> uses [preset] · Save as… · Use for …") shows only on the folder pages, grey buttons. Orange only for "Re-run N unset songs" (the one next step).
+- The folder's preset row ("<folder> uses [preset] · Save as… · Use for …") shows only on the folder pages, grey buttons. No Re-run button (Dec 20: folded into Rescan this folder, §29).
 - Scan = warp markers, drift, felt tempo + "Flag a song when" (grid misses drums, quiet stem). Clips = Launch per stem, then Loop and Quantize. The clips' start levels are gone (clips follow the marked parts). Clips also has Velocity and a Fills group (Fill quantize, Fill velocity), and Scan's ms/dB sit inside their dropdowns.
 - Song rack page holds the rack export settings (Racks folder, Live tags, Missing part) as well as the Export arrow; same settings, either place. Pad layout buttons under them.
 - No orange words in page titles; section words in 10px caps (h4) as everywhere else.
@@ -485,5 +485,17 @@ A **Warp** toggle sits after Tap in the song strip's tempo group (same `.tb.q` c
   yours", `--grey-200`, body size, no caps). Click = the test menu (the `#ctx` menu, `.tmenu`): each test with a check on
   the shown one, "N of M" and its overall %, then Rename this test… (the name turns into a box: Enter keeps, Esc drops)
   and + Make the next test.
-- Fix songs (Update N songs to today's Bar 1…, Check keys…, Sort N songs into piles…) are on a folder's right-click menu,
+- Fix songs (Check keys…, Sort N songs into piles…) are on a folder's right-click menu,
   under Rescan this folder, and work on that folder. Only the ones with songs to fix show; none while a scan runs.
+
+## 29. One smart Rescan (Andy's card, Dec 20 2026, thread "Find what in the app could be unified")
+- One way to redo Scan: right-click a folder › "Rescan this folder (N out of date)…". "Update N songs to today's
+  Bar 1", Preferences › Scan's "Re-run N unset songs" and Preferences › Library's "Keep finished songs" are gone.
+- Out of date = not scanned yet, scanned by an older Scan (before Scan kept its beat guesses, an older `SCAN_VERSION`,
+  or Sort into piles found its saved Bar 1 off), or scanned with other Scan settings than its folder has now
+  (`scan_sig`). Bump `engine.SCAN_VERSION` when Scan's own rules change.
+- One keep-rule for every redo (`engine.keeps`): a song he set, answered, or whose Beats or Bar 1 he checked never changes.
+- The pop-up is the dark question box (`#rescanask.waveask`, `.la-box`/`.la-card`, max 520px): "Rescan <folder>?", one
+  line per kind with its count (`--grey-300`, counts `--grey-150`), a box "Also redo the N already up to date (slower)",
+  a quiet `--text-quiet` 12px line for kept songs + undo, then Rescan N songs (orange, Enter) and Cancel (Esc). It runs
+  straight away with the last run's answers (no second Scan pop-up). Undo stays on the folder's right-click menu.

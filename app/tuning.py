@@ -240,7 +240,7 @@ def preset_get(folder_rel: str | None = None, name: str | None = None) -> dict:
     sc = {"right": 0, "of": 0, "songs": []}  # ADR 0089: no teaching songs any more (the learner learns from Confirms)
     return {"name": name or "", "params": params, "defaults": DEFAULTS, "ranges": RANGES, "score": sc,
             "options": [["", "Default (app-wide)"]] + [[n, n[8:] if n.startswith("Folder: ") else n] for n in presets()],
-            "folders": preset_folders(name) if name else [], "rerun": len(rerun_rels(name, folder_rel)) if folder_rel is not None else 0,
+            "folders": preset_folders(name) if name else [],
             "folder": folder_rel}
 
 
@@ -283,43 +283,3 @@ def preset_delete(name: str, folder_rel: str | None = None) -> dict:
     return preset_get(folder_rel)
 
 
-def rerun_rels(name: str | None, folder_rel: str | None) -> list:
-    """Finished, unconfirmed songs in the OPEN folder, when it uses this preset (Andy: Motown stays as it is; a re-run
-    never reaches other folders)."""
-    if folder_rel is None:
-        return []
-    ft = E.settings().get("folder_tuning") or {}
-    if (ft.get(folder_rel) or None) != (name or None):
-        return []
-    folders = {folder_rel}
-    out = []
-    for x in E.tray():
-        if x.get("st") != "done" or x.get("reviewed"):
-            continue
-        f = x["rel"].rsplit("/", 1)[0] if "/" in x["rel"] else ""
-        if f in folders:
-            c = E.rel_to_path(x["rel"])
-            if not E.mark_of(c).get("confirmed"):
-                out.append(x["rel"])
-    return out
-
-
-def preset_rerun(name: str, folder_rel: str) -> dict:
-    """Re-run the unconfirmed songs with this preset (old warps kept in the history; confirmed songs untouched)."""
-    import shutil
-    if E.JOB["running"]:
-        raise RuntimeError("wait for the current run to finish")
-    rels = rerun_rels(name or None, folder_rel)
-    for r in rels:
-        c = E.rel_to_path(r)
-        asd = c.with_name(c.name + ".asd")
-        if asd.exists():
-            hist = E._aps().undo_dir(c.parent) / "asd-history"; hist.mkdir(exist_ok=True)
-            shutil.copy2(asd, hist / f"{c.name}.{int(time.time())}.asd")
-            asd.unlink()
-        m = E.mark_of(c) or {}
-        E.save_mark(c, drop=None, intro=None, intro_time=None, intro_beat=None, **({"fill": None, "fill_checked": None} if m.get("fill_how") == "fill finder" else {}))
-        E.tray_update(r, st="waiting", flags=[], reviewed=False, auto=None)
-    if rels:
-        E.start_batch(E._read(E.STATE / "last-answers.json", {}), rels)
-    return {"rerun": len(rels)}

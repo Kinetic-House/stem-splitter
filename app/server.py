@@ -205,7 +205,10 @@ class H(BaseHTTPRequestHandler):
                 fo, rels = (body.get("folder") or "").strip("/"), body.get("rels") or []
                 if not fo or not rels or any(not r.startswith(fo + "/") for r in rels):  # Andy 05:23: only the folder open in the library runs
                     raise ValueError("Open the folder in the library first; Start only runs the open folder's songs")
-                E.start_batch(body.get("answers", {}), rels, "all" if body.get("rescan") == "all" else bool(body.get("rescan")))
+                ans = body.get("answers")
+                if ans is None:  # Rescan this folder (Dec 20): no questions, the last run's answers (never "start from" a preset again)
+                    ans = {k: v for k, v in E._read(E.STATE / "last-answers.json", {}).items() if k != "from"}
+                E.start_batch(ans, rels, "all" if body.get("rescan") == "all" else bool(body.get("rescan")))
                 self._json({"ok": True})
             elif u.path == "/api/rescan/plan":  # Andy 2026-12-16 08:07: right-click a folder > Rescan this folder
                 self._json(dict(E.rescan_plan(body.get("prefix") or ""), last=E.rescan_last()))
@@ -296,8 +299,6 @@ class H(BaseHTTPRequestHandler):
                 self._json(TU.preset_use(body.get("name") or "", body["folder"]))
             elif u.path == "/api/preset/delete":
                 self._json(TU.preset_delete(body.get("name") or "", body.get("folder")))
-            elif u.path == "/api/preset/rerun":
-                self._json(TU.preset_rerun(body.get("name") or "", body.get("folder") or ""))
             elif u.path == "/api/batch/preview":
                 self._json(E.batch_preview(body.get("rels") or [], bool(body.get("rescan"))))
             elif u.path == "/api/song/lock":  # ADR 0089: the padlock is Confirm (closed = confirmed)
@@ -406,10 +407,6 @@ class H(BaseHTTPRequestHandler):
                     self._json(getattr(QU, act)(pre, body["key"]))
                 else:
                     self._json({"error": "unknown"})
-            elif u.path == "/api/replace-saved":
-                import bakeoff
-                self._json(bakeoff.replace_unconfirmed(body.get("prefix") or None, only_off=True, rels=body.get("rels"),
-                                                       sample=int(body.get("sample") or 0)))
             elif u.path == "/api/judge-piles":
                 self._json(E.judge_piles(body.get("rels") or None, prefix=body.get("prefix") or None,
                                                   force=bool(body.get("force"))))

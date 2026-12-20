@@ -33,3 +33,9 @@ const onBefore = (name, who, order, fn) => hookAdd('before', name, who, order, f
 const onFilter = (name, who, order, fn) => hookAdd('filter', name, who, order, fn);
 const onAfter = (name, who, order, fn) => hookAdd('after', name, who, order, fn);
 function hookList() { return Object.fromEntries(Object.entries(HOOK).map(([k, h]) => [k, ['before', 'filter', 'after'].flatMap((t) => h[t].map(([w, o]) => `${t} ${o} ${w}`))])); }
+
+// ---------- A box that owns the keyboard (Dec 20, one smart Rescan) ----------
+// A pop-up with [data-keys] and a ._keys(e) handler gets every key first: no app shortcut fires under it (Enter used
+// to reach Check / Set on the open song). Registered here because this file loads before every screen's own keys.
+addEventListener('keydown', (e) => { const box = document.querySelector('[data-keys]'); if (!box || typeof box._keys !== 'function') return;
+  e.stopImmediatePropagation(); box._keys(e); }, true);

@@ -33,8 +33,8 @@ function renderAsk() {
       <div class="help">Scan guesses Bar 1, parts, drums, chords and key. Songs already scanned are skipped.</div>
       ${none ? '' : `<div class="help mut">${esc(bits.concat('Check them afterwards in the Lab tab').join(' · '))}</div>`}
       ${v && v.damaged ? `<div class="help" style="color:#ff9b9b">${ic('xc', 12)} ${v.damaged} broken: skipped</div>` : ''}
-      ${v && v.done ? `<div class="help" style="color:#ffd27a">${v.done} already done: left as they are (Re-run in Settings redoes them).</div>` : ''}
-      ${v && v.redo ? `<div class="help" style="color:#ffd27a">${ic('redo', 12)} ${v.redo} already warped: run again from scratch${v.rescan ? ' (backed up: right-click the folder › Undo last rescan)' : ', old warps deleted (Keep finished songs is Off)'}</div>` : ''}
+      ${v && v.done ? `<div class="help" style="color:#ffd27a">${v.done} already done: left as they are (right-click the folder › Rescan redoes the out-of-date ones).</div>` : ''}
+      ${v && v.redo ? `<div class="help" style="color:#ffd27a">${ic('redo', 12)} ${v.redo} already warped: run again from scratch${v.rescan ? ' (backed up: right-click the folder › Undo last rescan)' : ''}</div>` : ''}
       <div style="display:flex;gap:8px;margin-top:14px;align-items:center"><div style="flex:1"></div><button class="tb" data-a="cancel">Cancel</button>
       <button class="tb primary" data-a="next" style="min-height:30px;padding:0 14px" ${none ? 'disabled' : ''}>Scan</button></div>`;
     box.querySelector('[data-a="next"]').focus(); return;
@@ -47,8 +47,8 @@ function renderAsk() {
     ${last && A.mode === 'start' && S.preview ? (() => { const v = S.preview; return `<div class="help" style="line-height:1.7;color:#ddd">${v.songs} song${v.songs === 1 ? '' : 's'}<br>
       ${v.stems ? `${ic('check', 12)} ${v.stems} have stems: reused (no cloud cost)<br>` : ''}${v.warped && !v.redo ? `${ic('check', 12)} ${v.warped} warped: warps kept<br>` : ''}
       ${v.damaged ? `<span style="color:#ff9b9b">${ic('xc', 12)} ${v.damaged} broken: skipped</span><br>` : ''}
-      ${v.done ? `<span style="color:#ffd27a">${v.done} already done: left as they are (Re-run in Settings redoes them).</span><br>` : ''}
-      ${v.redo ? `<span style="color:#ffd27a">${ic('redo', 12)} ${v.redo} already warped: run again from scratch${v.rescan ? ' (backed up: right-click the folder › Undo last rescan)' : ', old warps deleted (Keep finished songs is Off)'}</span><br>` : ''}
+      ${v.done ? `<span style="color:#ffd27a">${v.done} already done: left as they are (right-click the folder › Rescan redoes the out-of-date ones).</span><br>` : ''}
+      ${v.redo ? `<span style="color:#ffd27a">${ic('redo', 12)} ${v.redo} already warped: run again from scratch${v.rescan ? ' (backed up: right-click the folder › Undo last rescan)' : ''}</span><br>` : ''}
       ${v.run === 0 ? '<b style="color:#ff9b9b">Nothing to run: all picked songs are done.</b><br>' : ''}
       ${v.split ? `${v.split} to split on Modal: about $${v.cost.toFixed(2)}<br>` : ''}
       <span class="mut">Every file is fully decoded first; broken ones are set aside under Replace these files.</span></div>`; })() : ''}
@@ -107,7 +107,7 @@ async function openPanel(name) {
   S.pre = await api('/api/preset', name === undefined ? { folder: curFolder() } : { name, folder: curFolder() }); renderSettings();
 }
 let preT = 0;
-function presetLater() { clearTimeout(preT); preT = setTimeout(async () => { const n = S.pre.name; const r = await api('/api/preset/save', { name: n, params: S.pre.params, folder: curFolder() }); if (S.pre && S.pre.name === n) { S.pre.score = r.score; S.pre.rerun = r.rerun; renderSettings(); } }, 400); }
+function presetLater() { clearTimeout(preT); preT = setTimeout(async () => { const n = S.pre.name; const r = await api('/api/preset/save', { name: n, params: S.pre.params, folder: curFolder() }); if (S.pre && S.pre.name === n) { S.pre.score = r.score; renderSettings(); } }, 400); }
 // UI audit item 8 (Andy 20:52): a Live-style Preferences window, one section at a time, tabs on the left
 const PREF_SECS = [['library', 'Library'], ['waveform', 'Waveform'], ['names', 'Names'], ['rack', 'Song rack'], ['scan', 'Scan'], ['clips', 'Clips']];
 const PREF_FOLDER = new Set(['scan', 'clips']);  // the folder's preset: the Preset row shows only on these
@@ -139,14 +139,13 @@ function renderSettings() {
       <select class="sel" id="presetpick" title="${esc(used)}">${P.options.map(([v, l]) => `<option value="${esc(v)}" ${v === P.name ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
       <button class="tb" id="presaveas" title="Keep these settings as a named preset, e.g. Motown soul. Any folder can start from it or use it.">Save as…</button>
       ${P.name && !P.name.startsWith('Folder: ') ? '<button class="tb" id="predel" title="Delete this preset (folders keep their copies)">Delete</button>' : ''}
-      ${P.folder != null && P.name !== 'Folder: ' + (P.folder || 'Music Stems') ? `<button class="tb" id="preuse" title="Give ${fname} a copy of this preset. Done songs change only when re-run.">Use for ${fname}</button>` : ''}
+      ${P.folder != null && P.name !== 'Folder: ' + (P.folder || 'Music Stems') ? `<button class="tb" id="preuse" title="Give ${fname} a copy of this preset. Done songs change only when you rescan the folder.">Use for ${fname}</button>` : ''}
       <span style="flex:1"></span>
-      ${P.rerun ? `<button class="tb go" id="prerun" title="Re-run this folder's unset songs with this preset. Set songs and other folders aren't touched; old warps go to History.">Re-run ${P.rerun} unset song${P.rerun === 1 ? '' : 's'}</button>` : ''}</div>
+</div>
     <div class="card" data-sec="library"><h3>Library</h3>
       <label><span>Watched folder</span><span class="pwatch"><span class="mut" title="${esc(wpath)}">${esc(wpath.split('/').filter(Boolean).slice(-2).join(' › ') || 'not set')}</span><button class="tb" data-shpick>Change…</button></span></label>
       <label>New songs start by themselves${sel('watchStart', ['On', 'Off'], s.watchStart === 'Off' ? 'Off' : 'On')}</label><p>On: songs dropped in the watched folder are split and scanned straight away. Off: they wait for you.</p>
       <label>Pick up after a restart${sel('autoResume', ['On', 'Off'], s.autoResume || 'On')}</label>
-      <label>Keep finished songs${sel('keepDone', ['On', 'Off'], s.keepDone || 'On')}</label><p>On: Start skips songs with stems and a warp. Off: Start redoes them, deleting their warp and Bar 1 (no backup).</p>
       <label>Songs at once${sel('parallel', ['1', '2', '3', '4'], String(s.parallel || 2))}</label><p>Songs scanned side by side. Each needs ~1.5 GB; the app waits if memory runs low. 2 is safe on 16 GB with Live open.</p>
       <label>Split as songs land${sel('streamSplit', ['On', 'Off'], s.streamSplit === true || s.streamSplit === 'On' ? 'On' : 'Off')}</label><p>On: each song is split as soon as it passes Check, and scanned when its stems are back. Off: songs go up in groups of 20.</p></div>
     <div class="card" data-sec="waveform"><h3>Waveform</h3>
@@ -222,15 +221,13 @@ $('#settings').addEventListener('click', async (e) => {
   if (e.target.closest('#predel')) { const n = S.pre.name; if (!confirm(`Delete preset "${n}"? Folders keep their copies.`)) return;
     S.pre = await api('/api/preset/delete', { name: n, folder: curFolder() }); renderSettings(); status(`Deleted "${n}".`); return; }
   if (e.target.closest('#preuse')) { const f = curFolder(), n = S.pre.name, fn = (f || 'Music Stems').split('/').pop();
-    if (!confirm(`Use "${n ? n.replace(/^Folder: /, '') : 'Default'}" for ${fn}?\n\n${fn} gets its own copy, replacing its current settings. Done songs change only when re-run.`)) return;
+    if (!confirm(`Use "${n ? n.replace(/^Folder: /, '') : 'Default'}" for ${fn}?\n\n${fn} gets its own copy, replacing its current settings. Done songs change only when you rescan the folder.`)) return;
     S.pre = await api('/api/preset/use', { name: n, folder: f }); renderSettings(); status(`${fn}: copy of "${n ? n.replace(/^Folder: /, '') : 'Default'}"`); return; }
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.shpick != null) { if (typeof shAct === 'function') shAct('pick'); return; }
   if (b.dataset.psec) { S.prefSec = b.dataset.psec; localStorage.setItem('prefSec', S.prefSec); return showPrefSec(); }
   if (b.id === 'setclose') return COG.click();
   if (b.dataset.open) return openSong(b.dataset.open);
-  if (b.id === 'prerun') { if (!confirm(`Re-run ${S.pre.rerun} unset song(s) with these settings? Set songs aren't touched; old warps go to History.`)) return;
-    try { const r = await api('/api/preset/rerun', { name: S.pre.name, folder: curFolder() }); status(`Re-running ${r.rerun} song${r.rerun === 1 ? '' : 's'}…`); refreshTray(); openPanel(S.pre.name); } catch (x) { status(x.message); } }
 });
 COG.onclick = async () => { S.settingsOpen = !S.settingsOpen; if (S.settingsOpen) await openPanel(); $('#settings').style.display = S.settingsOpen ? 'flex' : 'none'; COG.classList.toggle('on', S.settingsOpen); };
 
