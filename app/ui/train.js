@@ -322,7 +322,7 @@ function tTake(f) { if (!f || isLocked()) return isLocked() && toast(VER_MSG, 30
     const t = +f.t, b = Math.round(beatAt(t) * 1000) / 1000; let k = S.warp.findIndex((m) => Math.abs(m[1] - t) < 0.002);
     if (k < 0) { S.warp = S.warp.concat([[b, t]]).sort((a, c) => a[0] - c[0]); k = S.warp.findIndex((m) => m[1] === t); }
     if (S.warp[k][0] !== 0) set111(k); else { S.edit.drop = t; S.edit.markers = true; S.dirty = true; }
-    if (typeof bar1Asked === 'function' && bar1Asked()) { S.edit.drop = dropTime(); S.edit.regrid = true; S.edit.rebuild = true; S.dirty = true; autoGrid(); }  // Andy's card 23:44 Dec 19: in Check a new 1 regrids
+    bar1Regrid();  // Andy's card 17:01 Dec 20: a new 1 redraws the grid, in Check or not
     S.cursor = 0; S.sel = 'w' + S.warp.findIndex((m) => m[0] === 0); draw(); updateHdr(); trainPanel(); ttick('one'); }
   else if (f.k === 'intro') { const b = f.exact ? Math.round(beatAt(f.t) * 1000) / 1000 : Math.round(beatAt(f.t) * 2) / 2;  // Andy 02:45 Dec 15: beat or &, ⌥ = exact
     const b0 = Math.abs(b) < 0.01 ? 0 : b, ps = partsNow().filter((p) => p.name !== 'Intro' && Math.abs(p.b - b0) >= 0.01); setParts([{ b: b0, name: 'Intro', by: 'andy' }].concat(ps)); ttick('intro'); }
@@ -463,7 +463,7 @@ async function lineUpOne(d, fine) {
   if (fine) { if (sel === 'intro' && m.intro_time != null) { S.edit.intro_time = +(+m.intro_time + d * 0.01).toFixed(4); S.edit.intro = 'downbeat'; S.dirty = true; }  // Andy 02:45 Dec 15: fine adjust
     else { S.edit.drop = +((m.drop != null ? +m.drop : dropTime()) + d * 0.01).toFixed(4); S.edit.regrid = true; S.dirty = true; S.cursor = null; await autoGrid(); S.cursor = 0; S.sel = 'drop'; }
     ttick('count'); draw(); updateHdr(); return; }
-  S.edit.drop = +secAt(d).toFixed(4); S.edit.regrid = true; S.dirty = true; S.cursor = null; await autoGrid(); S.cursor = 0; S.sel = 'drop';
+  S.edit.drop = +secAt(d).toFixed(4); S.edit.regrid = true; S.edit.rebuild = true; S.dirty = true; S.cursor = null; await autoGrid();  // ⌘⇧←/→ redraws the grid (card 17:01 Dec 20); ⌥←/→ above nudges only the 1 S.cursor = 0; S.sel = 'drop';
   toast(`Bar 1 moved ${Math.abs(d) === 1 ? 'a beat' : Math.abs(d) + ' beats'} ${d > 0 ? 'later' : 'earlier'}`, 2500);
   ttick('count'); draw(); updateHdr();
 }
