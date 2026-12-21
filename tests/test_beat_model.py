@@ -22,7 +22,7 @@ def test_uses_md_beat_this(monkeypatch):
     monkeypatch.delenv("STEMAPP_BEATS", raising=False)
     monkeypatch.delenv("STEMAPP_MD_MODELS", raising=False)
     fp._beat_this()
-    assert calls[0][0] == "md_beat_this" and calls[0][1]["checkpoint_path"] == "run1"
+    assert calls[0][0] == "md_beat_this" and calls[0][1]["checkpoint_path"] == "run1" and calls[0][1]["num_models"] == 1
     assert fp.BEAT_MODEL == "md_beat_this run1"
 
 

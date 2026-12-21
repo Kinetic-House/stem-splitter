@@ -83,5 +83,5 @@ These settings are written to every .asd. The asdtool helper must be rebuilt for
 ## Key check (Keysh)
 
 The app's Python needs Keysh: `../warp/.venv/bin/pip install keysh` (model weights CC BY-NC-SA, private use).
-Beats come from md_beat_this (masked-diffusion successor to Beat This, CC BY-NC 4.0, research/non-commercial use): `../warp/.venv/bin/python -m pip install https://github.com/fosfrancesco/md_beat_this/archive/main.zip`. Without it the app falls back to Beat This; `STEMAPP_BEATS=beat_this` forces the old one, `STEMAPP_MD_MODELS=1` uses one model of the ensemble (about 3x faster).
+Beats come from md_beat_this (masked-diffusion successor to Beat This, CC BY-NC 4.0, research/non-commercial use): `../warp/.venv/bin/python -m pip install https://github.com/fosfrancesco/md_beat_this/archive/main.zip`. Without it the app falls back to Beat This; `STEMAPP_BEATS=beat_this` forces the old one, it uses one model of the run1 ensemble (12 s a song on Andy's Mac, scored as well as all 3); `STEMAPP_MD_MODELS=3` uses all 3 (31 s).
 Without it the key check is skipped and MIK's key is used. See app/keys.py for the rules.
