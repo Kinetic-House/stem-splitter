@@ -38,7 +38,9 @@ function handFix() {
   const w = handMine(S.warp); if (!w.length) return;
   const k = handGridBpm() / 60, a = w[0], z = w[w.length - 1], h0 = a[0] - k * a[1];
   if (a[1] > 0.05) w.unshift([hR3(h0), 0]);
-  if (z[1] < dur - 0.05) { let tb = h0 + k * dur; if (tb < z[0] + 0.5) tb = z[0] + k * (dur - z[1]); w.push([hR3(tb), +dur.toFixed(4)]); }
+  // past his last marker the song plays on as recorded (Andy 01:07 Dec 21: "at bar 62 the whole play line slows down":
+  // the end was pinned to a straight line from Bar 1, so everything after his last marker was squeezed or stretched)
+  if (z[1] < dur - 0.05) w.push([hR3(z[0] + k * (dur - z[1])), +dur.toFixed(4)]);
   if (w.length !== S.warp.length || w.some((m, i) => m[0] !== S.warp[i][0] || m[1] !== S.warp[i][1])) S.warp = w;
 }
 // where Bar 1 is parked on a fresh start: the first Drums or Tonal sound (the stems' first sound, else the first hit)
