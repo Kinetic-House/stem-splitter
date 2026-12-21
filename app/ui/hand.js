@@ -237,7 +237,7 @@ function handPickupMarks(mine) {
   const I = S.info, one = (mine || []).find((m) => m[0] === 0); if (!I || !I.hits || !one) return [];
   if (mine.some((m) => m[0] < 0 && !handThin(m))) return [];  // he lined the pickup up himself
   const b1 = one[1], spb = 60 / handGridBpm(), H = I.hits, pre = (l) => (l || []).map(Number).filter((t) => t > 0.02 && t < b1 - 0.05).sort((a, b) => a - b);
-  const raw = [H.drm, H.ton, H.vox].map(pre).find((l) => l.length) || [];
+  const raw = [I.drm_all || H.drm, H.ton, H.vox].map(pre).find((l) => l.length) || [];  // every drum onset (drm_all): the pattern-only list drops a fill
   const hits = []; for (const t of raw) if (!hits.length || t - hits[hits.length - 1] > 0.03) hits.push(t);
   if (!hits.length) return [];
   const f = hits[0], near = (t, w) => hits.reduce((c, h) => (Math.abs(h - t) <= w && (c == null || Math.abs(h - t) < Math.abs(c - t)) ? h : c), null);
