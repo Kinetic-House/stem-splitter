@@ -224,6 +224,33 @@ function handClashes() {
     bad.push(d); if (bad.length >= 2) { out.push(bad[0]); flagged = true; bad = []; } }
   S._hcl = { w, d: downs, l: out }; return out;
 }
+// Andy's pickup grill 20:03-20:11 Dec 21 ("if a song starts with a drums, tonal or vocal pickup, can we make the pickup
+// to the grid?"): a lead-in before Bar 1 that keeps time (any length; Isn't She Lovely's 6-bar drum intro too) gets one
+// marker on its first note, on the nearest 16th (pickups can start on the "and", or the "e" before it), and stretches evenly into Bar 1. If its
+// other hits then sit more than PICK_CLOSE off a 1/32 line, each one is lined up to its nearest 1/32. Drums, Tonal and
+// Vocals hits all count here (only before Bar 1). Free-time intros play as recorded; his own markers there win.
+const PICK_CLOSE = 0.025;
+function handPickupMarks(mine) {
+  const I = S.info, one = (mine || []).find((m) => m[0] === 0); if (!I || !I.hits || !one) return [];
+  if (mine.some((m) => m[0] < 0 && !handThin(m))) return [];  // he lined the pickup up himself
+  const b1 = one[1], spb = 60 / handGridBpm(), H = I.hits, raw = [].concat(H.drm || [], H.ton || [], H.vox || []).map(Number).filter((t) => t > 0.02 && t < b1 - 0.05).sort((a, b) => a - b);
+  const hits = []; for (const t of raw) if (!hits.length || t - hits[hits.length - 1] > 0.03) hits.push(t);
+  if (!hits.length) return [];
+  const f = hits[0];
+  if (b1 - f > 2.05 * spb) {  // longer than 2 beats: Scan's beats there must keep time (no free-time intro)
+    const bt = ((I.beats || []).map(Number)).filter((t) => t >= f - 0.1 && t <= b1 + 0.02).sort((a, b) => a - b), iv = bt.slice(1).map((t, i) => t - bt[i]);
+    if (iv.length < 3) return [];
+    const mean = iv.reduce((a, b) => a + b, 0) / iv.length, sd = Math.sqrt(iv.reduce((a, b) => a + (b - mean) ** 2, 0) / iv.length), q = mean / spb;
+    if (sd / mean > 0.08 || ![0.5, 1, 2].some((k) => Math.abs(q / k - 1) < 0.15)) return [];
+  }
+  let Bf = Math.round(4 * (f - b1) / spb) / 4; if (Bf > -0.25) Bf = -0.25;
+  const at = (h) => Bf + (h - f) * (0 - Bf) / (b1 - f), off = (h) => { const x = at(h); return Math.abs(x - Math.round(8 * x) / 8) * (b1 - f) / -Bf; };  // seconds, at the pickup's stretched speed
+  const out = [[Bf, hR3(f)]];
+  if (hits.slice(1).every((h) => off(h) <= PICK_CLOSE)) return out;
+  let last = Bf;
+  for (const h of hits.slice(1)) { const B = Math.round(8 * at(h)) / 8; if (B <= last + 1e-6 || B > -0.125 + 1e-6) continue; out.push([B, hR3(h)]); last = B; }
+  return out;
+}
 function quantize(kind, range, quiet) { handWarpOn();  // quiet: part of another step (one ⌘Z, its own toast)
   const sr = range || S.selRange; if (!S.warp || !sr || !(sr[1] - sr[0] > 0.01)) return toast('Highlight a stretch first', 3000, 'Then right-click it > Quantize, or press Q for the whole song.');
   if (handOn() && !S.hand.bpm) return toast('Tap the tempo first (T)', 3000, 'Quantize pulls hits onto your grid, so it needs your tempo.');
@@ -269,6 +296,7 @@ function quantize(kind, range, quiet) { handWarpOn();  // quiet: part of another
     if (B - prev[0] >= 0.99) spb = clampSpb(0.5 * spb + 0.5 * (c - prev[1]) / (B - prev[0]));
     add.push([B, hR3(c)]); prev = [B, c]; prevHis = false;
   }
+  if (sr[0] <= 1e-6 && handOn()) add.push(...handPickupMarks(mine).filter((m) => !keep.some((x) => Math.abs(x - m[0]) < 1e-6)));  // the lead-in before Bar 1
   // in order on both sides (beats and seconds), so no stretch runs backwards; a new marker crossing one of his loses
   const all = mine.map((m) => [m[0], m[1], 1]).concat(add.map((m) => [m[0], m[1], 0])).sort((p, q) => p[0] - q[0]), out = [];
   for (const m of all) { const prev = out[out.length - 1]; if (prev && m[1] <= prev[1] + 0.01) { if (m[2] && !prev[2]) out.pop(); else continue; } out.push(m); }
