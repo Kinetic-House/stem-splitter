@@ -227,7 +227,7 @@ def drop_misfits(run_id: int | None = None) -> list:
     return out
 
 
-def _candidates(tray: list, taken: set) -> list:
+def _candidates(tray: list, taken: set, md_only: bool = True) -> list:
     """Songs the scan has been through, with stems, never set (Andy 04:11 Dec 18: none of his set songs), with a beat,
     never in a run."""
     T = train._read()["songs"]
@@ -240,7 +240,9 @@ def _candidates(tray: list, taken: set) -> list:
         r = x.get("rel") or ""
         if (x.get("st") != "done" or x.get("reviewed") or x.get("pile") == "nobeat" or r in taken or r in answered or _misfit(x)
                 or (T.get(r) or {}).get("confirmed_at") or (T.get(r) or {}).get("checked")  # checked anywhere: his answer already
-                or "/Stems/" in r or r.startswith("@")):
+                or "/Stems/" in r or r.startswith("@")
+                or (md_only and not str(x.get("beats_by") or "").startswith("md"))):  # Andy 02:06 Dec 21: only songs md_beat_this heard
+            # (a test that rescans its songs straight away re-tracks them with md_beat_this, so any song can go in)
             continue
         try:
             if not E.song_status(E.rel_to_path(r)):
@@ -286,7 +288,7 @@ def _mix(items: list, n: int) -> list:
     return out
 
 
-def pick(n: int = RUN_SIZE) -> list:
+def pick(n: int = RUN_SIZE, md_only: bool = True) -> list:
     """The next test (Andy 04:11 Dec 18, "Spread across your folders"): n songs shared out evenly across the genre
     folders (a folder with fewer songs gives all it has and the rest go to the others), and within each folder a mix
     of how songs open, their feel and their tempo. Not "least sure first" any more: the test should look like the
@@ -294,7 +296,7 @@ def pick(n: int = RUN_SIZE) -> list:
     tray = E.tray()
     taken = {r for run in _read()["runs"] for r in run["rels"]}
     by: dict[str, list] = {}
-    for x in _candidates(tray, taken):
+    for x in _candidates(tray, taken, md_only):
         by.setdefault(folder_of(x["rel"]), []).append(x)
     if not by:
         return []

@@ -114,6 +114,14 @@ def beats_now(song, m: dict | None = None) -> dict:
     if len(mk) >= 2:
         out["tempo"] = warpmap.song_tempo(mk)
         out["warp"] = [[round(float(b), 3), round(float(t), 4)] for b, t in mk]
+    else:  # Scan writes no warp since Dec 21 ("Scan listens, you set timing"): its tempo is md_beat_this's beats
+        try:
+            import numpy as np
+            b = np.asarray(E.beats_for(song)[0], float)
+            if len(b) > 4:
+                out["tempo"] = int(round(60.0 / float(np.median(np.diff(b)))))
+        except Exception:  # noqa: BLE001
+            pass
     try:
         out["feel"] = E.song_feel(E.tray_row(E.path_to_rel(song), {}) or {}, m) or "straight"
     except Exception:  # noqa: BLE001
@@ -122,8 +130,8 @@ def beats_now(song, m: dict | None = None) -> dict:
 
 
 def beats_right(g: dict, m: dict, now: dict) -> bool | None:
-    """Andy's card 23:54 Dec 19: Scan got the Beats right only when the tempo, the feel AND the warp markers all needed
-    no fix (half or double tempo counts as wrong). None = Scan kept no beat guess on this song (scanned before Dec 19)."""
+    """Scan got the Beats right when the tempo (half or double counts as wrong) and the feel needed no fix. (Andy's card
+    23:54 Dec 19 also counted warp markers; dropped Dec 21, see below.) None = Scan kept no beat guess on this song (scanned before Dec 19)."""
     if "tempo" not in g and "feel" not in g:
         return None
     if (g.get("feel") or "straight") != (now.get("feel") or "straight"):
@@ -132,7 +140,9 @@ def beats_right(g: dict, m: dict, now: dict) -> bool | None:
         return True
     if g.get("tempo") is not None and now.get("tempo") is not None and abs(float(g["tempo"]) - float(now["tempo"])) > 0.5:
         return False
-    return not (m.get("my_markers") or [])  # a warp marker he placed = Scan's markers needed a fix
+    # Andy's grill Dec 21 02:10: his checks score md_beat_this's TEMPO (and Bar 1). He warps every song by hand now, so
+    # his own warp markers no longer count against Scan (Dec 19 they did, when Scan wrote the warp).
+    return True
 
 
 def _fill_start(f) -> float:

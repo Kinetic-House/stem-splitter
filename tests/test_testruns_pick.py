@@ -18,7 +18,7 @@ def _tray():
     sizes = {"Motown": 120, "Soul": 40, "Garage": 6, "Rock": 20, "Hip Hop": 15}
     for f, n in sizes.items():
         for i in range(n):
-            rows.append({"rel": f"{f}/Album/{90 + i % 50}_Am Artist - Song {i}.flac", "st": "done", "pile": "easy",
+            rows.append({"rel": f"{f}/Album/{90 + i % 50}_Am Artist - Song {i}.flac", "st": "done", "pile": "easy", "beats_by": "md_beat_this",
                          "opening": ["full", "drums", "band"][i % 3], "feel": ["straight", "swung"][i % 2]})
     rows.append({"rel": "Motown/Album/100_Am Set - Song.flac", "st": "done", "reviewed": True})
     rows.append({"rel": "Motown/Album/100_Am Answered - Song.flac", "st": "done"})

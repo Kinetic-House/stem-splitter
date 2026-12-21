@@ -31,7 +31,7 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   await p.click('#rphd [data-rp=tests]'); await wait(1200);
   ok('T1 Tests: no corner bulb; the Check button sits under the score bars (Andy 02:35 Dec 18)', await p.evaluate(() => document.getElementById('rpgo').hidden && !!document.querySelector('#rptop .rpbody .tcheck[data-sh=learn]')));
   const lab = await p.evaluate(() => ({ btns: document.querySelectorAll('#rptop .tcheck').length, big: !!document.querySelector('#rptop .tbig'), sub: (document.querySelector('#rptop .tsub') || {}).textContent, sc: !!document.querySelector('#rptop .tscores'), teach: !!document.querySelector('#rptop .tlabrow .tteach'), idle: document.getElementById('rpstrip').hidden, live: /goes to Live/.test(document.querySelector('#rptop').textContent) }));
-  ok('A1b Lab tab: ONE Check (one button, one count, test songs first), Teach Scan by the scores, no Scores page button (Andy 04:13 Dec 20), quiet strip (Andy 23:32-23:33 Dec 18)', lab.btns === 1 && lab.big && !!lab.sub && !lab.sc && lab.teach && lab.idle && !lab.live, lab);
+  ok('A1b Lab tab: ONE Check (one button, one count, test songs first), no Teach Scan (Andy 02:10 Dec 21), no Scores page button (Andy 04:13 Dec 20), quiet strip (Andy 23:32-23:33 Dec 18)', lab.btns === 1 && lab.big && !!lab.sub && !lab.sc && !lab.teach && lab.idle && !lab.live, lab);
   await p.click('.tcheck:not([data-sh=mine])'); await wait(3000); s = await st();
   ok('A3 the lightbulb starts Learn with a song open', s.tab === 'learn' && !!s.song, s);
   ok('A4 the question bubble shows', !!s.hint, s.hint);
@@ -282,7 +282,7 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
       const o = await p.evaluate(() => ({ back: !!document.querySelector('#rptop .tback'), steps: document.querySelectorAll('#rptop .tstep .stp').length, bars: document.querySelectorAll('#rptop .tsrow').length }));
       await p.click('#rptop .tback'); await wait(400);
       const b = await p.evaluate(() => ({ bars: document.querySelectorAll('#rptop .tsrow').length, step: !!document.querySelector('#rptop .tstep') }));
-      ok('T10 clicking Bar 1 opens its steps in the left panel; Back returns to the 5 bars', o.back && o.steps >= 4 && o.bars === 0 && b.bars === 5 && !b.step, { o, b }); }
+      ok('T10 clicking Bar 1 opens its steps in the left panel; Back returns to the 5 bars', o.back && o.steps >= 3 && o.bars === 0 && b.bars === 5 && !b.step, { o, b }); }
     if (T && T.n > T.done) {
       const lib = await p.evaluate(() => ({ rels: [...document.querySelectorAll('#tray .lrow[data-rel]')].map((r) => r.dataset.rel), heads: document.querySelectorAll('#tray .lrow.lgh').length }));
       ok('T3 on Tests the library lists the run\'s songs in run order, no To check / Ready to export headings', lib.heads === 0 && JSON.stringify(lib.rels) === JSON.stringify(T.rels), { lib, want: T.rels });

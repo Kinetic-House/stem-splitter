@@ -29,7 +29,7 @@ for i,(a,ti,k) in enumerate(songs):
     sf.write(d/f"{base}.flac", np.c_[full,full], sr)
     song = d/f"{base}.flac"
     b = np.arange(0, dur, beat); dn = b[::4]
-    E.store_beats(song, b, dn, "")
+    E.store_beats(song, b, dn, "", model="md_beat_this")
     rels.append(E.path_to_rel(song))
 E.tray_add(rels)
 for r in rels:
@@ -37,5 +37,5 @@ for r in rels:
         E.save_mark(E.rel_to_path(r), drop=8*beat, intro="none", fills=[], meter="Straight 4",
              parts=[{"b":-8,"name":"Intro"},{"b":0,"name":"Pre"},{"b":16,"name":"Chorus"},{"b":48,"name":"Verse"}])
     except Exception as e: print("save", r, e)
-    E.tray_update(r, st="done")
+    E.tray_update(r, st="done", beats_by="md_beat_this")  # heard by md_beat_this (Check uses only those, Andy Dec 21)
 print(rels)
