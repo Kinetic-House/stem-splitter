@@ -62,6 +62,12 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
     const n = handMine(S.warp).length; S.warp = S.warp.slice(); const r = { b0, bpm: S.hand.bpm, n, ticks: (S.handQ[S.song] || []).length, one2: S.warp.find((m) => m[0] === 0)[1], one, mono: S.warp.every((m, i) => !i || (m[0] > S.warp[i - 1][0] && m[1] > S.warp[i - 1][1])) };
     handSetTempo(b0); handRegrid(false); return r; });
   ok('H10a by hand, Regrid from this 1 warps the whole song again at his tempo from the same 1', rg.bpm === rg.b0 - 2 && rg.n >= 0.8 * qw.n && rg.ticks === rg.n - 1 && rg.one2 === rg.one && rg.mono, { ...rg, qn: qw.n });
+  // Andy 05:17 Dec 21: drum fills play as recorded: Q puts no markers inside a fill, the 1 after it still gets one
+  const fq = await p.evaluate(() => { const keep = fillsNow, b8 = secAt(8 * barLen()), b9 = secAt(9 * barLen()), a = secAt(8 * barLen() + 2);
+    fillsNow = () => [{ kind: 'fill', t: [a, b9], by: 'andy' }]; handRegrid(false); fillsNow = keep;
+    const inside = S.warp.filter((m) => m[1] > a + 0.03 && m[1] < b9 - 0.03).length, after = S.warp.some((m) => Math.abs(m[0] - 9 * barLen()) < 1e-6), start = S.warp.some((m) => Math.abs(m[0] - (8 * barLen() + 2)) < 1e-6);
+    handRegrid(false); return { inside, after, start, b8 }; });
+  ok('H10e Q leaves a drum fill unwarped (no markers inside) and still pins the 1 after it', fq.inside === 0 && fq.after && fq.start, fq);
   // Andy 00:31 Dec 21: "the click bpm changes" while warping; the song and the click play at the BPM he set, not his markers'
   await p.evaluate(() => { S.click = true; play('ful', secAt(8)); }); await p.waitForTimeout(4000);
   const pk = await p.evaluate(() => ({ bpm: S.hand.bpm, step: S.pm ? 60 / (S.pm.ub(13) - S.pm.ub(12)) : null, tls: [S.full].filter(Boolean).map((a) => { const c = wpGet(a, wpPts()); return c.tl && c.tl.bpm; }), hint: handHint() }));
