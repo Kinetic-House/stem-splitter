@@ -44,6 +44,12 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   const off0 = await p.evaluate(() => { buildTrack(); draw(); return { n: handOffBars().length, html: document.querySelectorAll('#ruler .offbar').length }; });
   if (SHOTS) { await p.evaluate(() => { zoomTo(-2, 40); S.selRange = [16, 32]; S.sel = 'cursor'; draw(); updateHdr(); }); await p.evaluate(() => stop()); await p.waitForTimeout(400); await p.evaluate(() => { zoomTo(-2, 40); S.selRange = [16, 32]; S.sel = 'cursor'; draw(); updateHdr(); }); const bx = await p.evaluate(() => { const r = $('#cv').getBoundingClientRect(); return { x: r.left + beatToX(24, r.width), y: r.top + r.height * 0.5 }; });
     await p.mouse.click(bx.x, bx.y, { button: 'right' }); await p.waitForTimeout(200); await shot('hand-4a-quantize-menu'); await p.keyboard.press('Escape'); }
+  // Andy's card 05:1x Dec 21: where the drums are quiet, Q follows Scan's beats (nudged onto a hit within 30 ms), not every note
+  const qh = await p.evaluate(() => { const I = S.info, keep = I.hits; const all = hitList(), cut = (I.beats[Math.floor(I.beats.length / 2)]);
+    I.hits = { ...(keep || {}), drm: all.filter((t) => t > cut) }; const q = quantHits(), early = q.filter((t) => t < cut - 2.5), bts = I.beats.filter((t) => t < cut - 2.5);
+    const ok = early.length === bts.length && early.every((t, i) => Math.abs(t - bts[i]) <= 0.0301); I.hits = keep; delete I._hl;
+    return { ok, n: early.length, beats: bts.length, has: !!(keep && keep.drm) }; });
+  ok('H7b with no drums, Q lines up to Scan\'s beats (a hit only within 30 ms of one)', qh.ok && qh.n > 4, qh);
   // Quantize a stretch from the right-click menu
   const qz = await p.evaluate(() => { S.selRange = [0, 16]; S.sel = 'cursor'; const it = quantMenuItems(S.selRange); it[0][1](); return { n: handMine(S.warp).length, ticks: (S.handQ[S.song] || []).length, last: S.quantLast, labels: it.map((x) => x[0]) }; });
   ok('H8 right-click Quantize every beat adds markers on hits (thin ticks), ⌘U remembers it', qz.n > 5 && qz.ticks === qz.n - 1 && qz.last === 'beat' && /every beat/.test(qz.labels[0]), qz);

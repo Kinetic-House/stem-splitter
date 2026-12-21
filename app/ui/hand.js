@@ -187,10 +187,21 @@ function handQKeep(set) { S.handQ[S.song] = [...set]; const k = Object.keys(S.ha
 const handThin = (m) => (S.handQ[S.song] || []).some((t) => Math.abs(t - m[1]) < 5e-4);
 function handUnthin(t) { const q = handQSet(); for (const x of q) if (Math.abs(x - t) < 5e-4) q.delete(x); handQKeep(q); }
 const handHidden = (m) => handOn() && handEdge(m);
+// Andy's card 05:1x Dec 21 (The Song Is Over: the piano intro's "hits" are every loose piano note, so Q grabbed the wrong
+// ones): where the Drums stem is quiet (no drum hit within 2 s), Q lines beats up to Scan's tracked beats, each moved onto a
+// hit only when one sits within 30 ms of it. Where the drums play, Q uses the hits as before.
+function quantHits() {
+  const I = S.info, hits = hitList(), drm = ((I && I.hits && I.hits.drm) || []).slice().sort((a, b) => a - b), bt = (I && I.beats) || [];
+  if (!drm.length || bt.length < 8) return hits;
+  const near = (arr, t, w) => { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m] < t) lo = m + 1; else hi = m; }
+    const c = [arr[lo - 1], arr[lo]].filter((x) => x != null && Math.abs(x - t) <= w).sort((p, q) => Math.abs(p - t) - Math.abs(q - t)); return c.length ? c[0] : null; };
+  const quiet = (t) => near(drm, t, 2) == null;
+  return hits.filter((t) => !quiet(t)).concat(bt.filter(quiet).map((t) => { const h = near(hits, t, 0.03); return h == null ? t : h; })).sort((a, b) => a - b);
+}
 function quantize(kind, range) { handWarpOn();
   const sr = range || S.selRange; if (!S.warp || !sr || !(sr[1] - sr[0] > 0.01)) return toast('Highlight a stretch first', 3000, 'Then right-click it > Quantize, or press Q for the whole song.');
   if (handOn() && !S.hand.bpm) return toast('Tap the tempo first (T)', 3000, 'Quantize pulls hits onto your grid, so it needs your tempo.');
-  S.quantLast = kind; const g = quantStep(kind), win = 0.25 * 60 / handGridBpm(), hits = hitList();
+  S.quantLast = kind; const g = quantStep(kind), win = 0.25 * 60 / handGridBpm(), hits = quantHits();
   if (!hits.length) return toast('No hits heard in this song yet.');
   const mine = handMine(S.warp), keep = mine.map((m) => m[0]), add = [];
   // walk the stretch in order, each spot guessed from the last hit found, so a song drifting off the grid is followed
