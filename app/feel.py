@@ -231,6 +231,7 @@ def fit_marks(full_path, beats, t_intro, t_drop, is_bar=True, drm_path=None, k_b
     return nb, down, f"re-tracked from {what} ({fp.fit_tempo(nb):.1f}; old grid didn't fit them) [marks]"
 
 
+HALVE_ABOVE = 170.0  # Andy's card 19:36 Dec 21
 AS_HEARD = True  # Andy 02:03 Dec 21: an untapped song keeps the beat tracker's own tempo level
 LEAN_HALF_IN = ("New R&B", "Hip Hop")  # folders whose unclear tempos lean half-time (Andy 07:15)
 HALF_MARGIN = 0.3  # backbeat scores closer than this = the feel isn't clear -> the slower (half-time) level
@@ -272,6 +273,12 @@ def decide(full_path, beats, downs, bpm, drm_path=None):
         o = 0 if k[0::2].mean() >= k[1::2].mean() else 1
         cands.append((found / 2, beats[o::2]))
         cands.append((found * 2, np.sort(np.r_[beats, (beats[:-1] + beats[1:]) / 2])))
+    if len(beats) > 32 and not bpm and AS_HEARD and found > HALVE_ABOVE:
+        # Andy's card 19:36 Dec 21: as heard, except anything above 170 is halved (on his 52 tapped songs: 47 right vs 45,
+        # fixes Eli's Comin' 183 and Love Is Stronger Than Pride 175, breaks none; the snare test fixed none)
+        k = _at(kick, dt, beats)
+        o = 0 if k[0::2].mean() >= k[1::2].mean() else 1
+        cands = [(found / 2, beats[o::2])]
     cands = [(t, b) for t, b in cands if 60 <= t <= 180] or cands[:1]  # Andy's felt range: 60-180 for every song
     sc = sorted(((backbeat(kick, snare, dt, b), t, b) for t, b in cands), key=lambda x: -x[0])
     best = sc[0]
