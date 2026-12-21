@@ -8,6 +8,7 @@ Rules it keeps:
 """
 from __future__ import annotations
 
+import copy
 import glob
 import json
 import os
@@ -555,9 +556,26 @@ def tray_map() -> dict:
     return {x["rel"]: x for x in tray()}
 
 
+_TRAY_ROWS: dict = {"sig": None, "by": {}}
+
+
 def tray_row(rel: str, default=None):
-    """One song's run-list row (a fresh copy each call), or default when the song isn't on the list."""
-    return next((x for x in tray() if x["rel"] == rel), default)
+    """One song's run-list row (a fresh copy each call), or default when the song isn't on the list. The list (2.8 MB)
+    is read once until it changes: Check's song list asked for 47 rows and parsed it 47 times (Andy 18:14 Dec 21)."""
+    f = STATE / "tray.json"
+    try:
+        st = f.stat()
+        sig = (st.st_size, st.st_mtime_ns)
+    except OSError:
+        sig = None
+    if sig is None or sig != _TRAY_ROWS["sig"] or time.time() - st.st_mtime < 2:  # just written: its clock step may hide a rewrite
+        by: dict = {}
+        for x in tray():
+            if x.get("rel"):
+                by.setdefault(x["rel"], x)  # the first row, as before
+        _TRAY_ROWS.update(sig=sig, by=by)
+    x = _TRAY_ROWS["by"].get(rel)
+    return copy.deepcopy(x) if x is not None else default
 
 
 # ADR 0082 items 12-16: a second label beside the start type. Feel sets up the grid; the start type sets the markers.
@@ -1792,16 +1810,32 @@ def has_warp(audio: Path) -> bool:
     return bool(g) and "markers" in g and len(g["markers"] or []) >= 2
 
 
+_ASD_READ: dict = {}  # .asd path -> ((size, mtime_ns), answer): each read starts asdtool (~0.09 s)
+
+
 def read_asd(audio: Path):
+    """The clip's warp as Live saved it. Remembered until the .asd file changes (Andy 18:14 Dec 21, "make it feel more
+    zippy": Check's song list read ~96 .asd files one by one, 8.4 s on every load, and each song open ~0.3 s)."""
     asd = audio.with_name(audio.name + ".asd")
-    if not asd.exists():
+    try:
+        st = asd.stat()
+    except OSError:
+        _ASD_READ.pop(str(asd), None)
         return None
+    sig, kept = (st.st_size, st.st_mtime_ns), _ASD_READ.get(str(asd))
+    if kept and kept[0] == sig:
+        return copy.deepcopy(kept[1])  # callers may change what they get
     try:
         g = _fp().tool("read", asd)
     except BaseException as e:  # noqa: BLE001  (tool raises SystemExit on a bad file)
-        return {"error": str(e)}
-    return {"markers": g["markers"], "mode": g["warp"]["Mode"], "start": g["clip"]["LoopStart"],
-            "end": g["clip"]["LoopEnd"], "loop_on": g["clip"]["LoopOn"], "saved": g["default_clip_saved"]}
+        return {"error": str(e)}  # not kept: a half-written file reads again next time
+    out = {"markers": g["markers"], "mode": g["warp"]["Mode"], "start": g["clip"]["LoopStart"],
+           "end": g["clip"]["LoopEnd"], "loop_on": g["clip"]["LoopOn"], "saved": g["default_clip_saved"]}
+    if len(_ASD_READ) > 20000:
+        _ASD_READ.clear()
+    if time.time() - st.st_mtime > 2:  # a file changed just now may change again within the drive's clock step: read it fresh
+        _ASD_READ[str(asd)] = (sig, copy.deepcopy(out))
+    return out
 
 
 def song_info(rel: str, compute_beats: bool = True):
@@ -1817,6 +1851,10 @@ def song_info(rel: str, compute_beats: bool = True):
     out["warp"] = full
     nb = re.match(r"^[A-G][#b]?m? - (\d+(?:\.\d+)?) - ", song.stem) or re.match(r"^(\d+(?:\.\d+)?)_", song.stem)
     out["name_bpm"] = float(nb[1]) if nb and 40 <= float(nb[1]) <= 250 else None  # an unscanned song's stand-in grid (was always 120)
+    try:  # the page loads the next Check song's beats ahead only once they are found (no second md_beat_this run)
+        out["has_grid"] = _nb().grid(song) is not None
+    except Exception:  # noqa: BLE001
+        out["has_grid"] = False
     if compute_beats:
         try:
             b, d, note = beats_for(song)
@@ -2176,6 +2214,78 @@ def _pred_worker():
     finally:
         if ex is not None:
             ex.shutdown(wait=False)
+
+
+# ---------- test songs' beat grids, found ahead (Andy 18:14 Dec 21: a test song with no grid yet took ~20 s to open in
+# Check, because md_beat_this ran right then). One low-priority worker goes down the open test's songs, oldest first,
+# and finds each missing grid (and the hits that come with it) while he works on another song. Only listening is
+# saved (the same grid opening the song would save); no marks, no warp.
+_AHEAD: dict = {"q": [], "busy": set(), "t": None, "have": set()}  # have: songs already looked at (asked no more)
+_ALOCK = threading.Lock()
+
+
+def _grid_child(rel: str) -> bool:
+    song = rel_to_path(rel)
+    if _nb().grid(song) is not None:
+        return False
+    b, d, _note = beats_for(song)
+    try:
+        import hits as H
+        H.song_hits(song, b, d)
+    except Exception:  # noqa: BLE001  (the page finds them again on open)
+        pass
+    return True
+
+
+def _ahead_worker():
+    ex = None
+    try:
+        while True:
+            while JOB["running"] or time.time() - PAGE_BUSY["t"] < 2:  # a Scan, or Andy opening/playing a song, comes first
+                if JOB["running"] and ex is not None:
+                    ex.shutdown(wait=True)
+                    ex = None
+                time.sleep(1)
+            with _ALOCK:
+                if not _AHEAD["q"]:
+                    _AHEAD["t"] = None
+                    return
+                rel = _AHEAD["q"].pop(0)
+            try:
+                if _nb().grid(rel_to_path(rel)) is None:
+                    if ex is None:
+                        ex = _pred_pool()
+                    if ex.submit(_grid_child, rel).result(timeout=600):
+                        _log(f"{Path(rel).name}: beat grid found ahead for Check")
+            except Exception as e:  # noqa: BLE001
+                if ex is not None:
+                    _stop_pool(ex)
+                    ex = None
+                _log(f"{Path(rel).name}: beat grid ahead failed ({type(e).__name__}: {str(e)[:80]})")
+            finally:
+                with _ALOCK:
+                    _AHEAD["busy"].discard(rel)
+                    _AHEAD["have"].add(rel)  # tried once per run of the app (a damaged song isn't retried every poll)
+    finally:
+        if ex is not None:
+            ex.shutdown(wait=False)
+
+
+def grids_ahead(rels, first: bool = False):
+    """Queue songs for a beat grid in the background. first: these go to the front (the next song in Check)."""
+    with _ALOCK:
+        new = [r for r in rels if r not in _AHEAD["busy"] and r not in _AHEAD["have"]]
+        for r in new:
+            _AHEAD["busy"].add(r)
+        if first:
+            front = [r for r in rels if r in _AHEAD["q"]]
+            _AHEAD["q"] = [r for r in rels if r in front or r in new] + [r for r in _AHEAD["q"] if r not in rels]
+        else:
+            _AHEAD["q"].extend(new)
+        if _AHEAD["t"] is None and _AHEAD["q"]:
+            _AHEAD["t"] = threading.Thread(target=_ahead_worker, daemon=True)
+            _AHEAD["t"].start()
+    return {"queued": len(_AHEAD["q"])}
 
 
 def key_of(stem: str):

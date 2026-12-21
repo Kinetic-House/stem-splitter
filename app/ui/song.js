@@ -7,6 +7,7 @@ const audioCache = {};
 var rowInfo = {}; // rel -> the library strip's outline + warp + markers (Andy 23:26)
 var prePred = {}; // rel -> the next song's fill/loop guesses
 var preInfo = {}; // rel -> the next song's quick details, fetched while Andy works on the current one
+var preFull = {}; // rel -> the next Check song's full details (beats, hits, Scan's Bar 1), asked for ahead (Andy 18:14 Dec 21)
 // When a song with a question opens, quietly load the next song that needs an answer once this one is unpacked (Andy 23:18)
 async function preloadNext(cur) {
   // Andy 15:43 Dec 18: in Check a song took a while to play: the next test song is loaded and warped ahead too
@@ -22,6 +23,10 @@ async function preloadNext(cur) {
   if (!nx || S.song !== cur) return;
   try {
     const info = preInfo[nx] || (preInfo[nx] = await api('/api/song?fast=1&rel=' + encodeURIComponent(nx), undefined, true));
+    // Check: the next test song's beats + hits + Scan's Bar 1 come ahead too, so its guess shows as soon as it opens; a song
+    // with no beat grid yet goes to the front of the server's background queue instead (~20 s of md_beat_this, not on open)
+    if (check && !preFull[nx]) { if (info.has_grid) { const p = api('/api/song?rel=' + encodeURIComponent(nx), undefined, true); p.catch(() => {}); preFull = { [nx]: p }; }
+      else api('/api/grids-ahead', { rels: [nx], first: true }, true).catch(() => {}); }
     const files = [nx, ...info.stems.map((st) => st.rel)];
     for (const r of files) { if (S.song !== cur) return; audioKeep.add(r); await decode(r, true); }
     // the open song's copies first, so its Play never waits behind the next song's
@@ -150,7 +155,8 @@ async function openSong(rel, keepView, force) {
     if (S.warp) api('/api/song/parts', { rel }).then((r) => { if (S.song !== rel || S.info !== info || S.version) return; info.mark = Object.assign(info.mark || {}, { parts: r.parts }); draw(); }).catch(() => {});  // Andy 18:26: parts, names as a guess
     S.chords = null; if (S.warp) loadChords(rel);  // Andy 19:34 Dec 16: chords on each part
     Promise.allSettled(info.stems.map((st) => decode(st.rel, false).then((a) => { if (S.song === rel) { S.stemAudio[st.tag] = a; draw(); } }))).then(() => preloadNext(rel));
-    api('/api/song?rel=' + encodeURIComponent(rel)).then((i2) => { if (S.song !== rel || S.info !== info) return;
+    const fullP = preFull[rel] ? preFull[rel].catch(() => api('/api/song?rel=' + encodeURIComponent(rel))) : api('/api/song?rel=' + encodeURIComponent(rel)); delete preFull[rel];
+    fullP.then((i2) => { if (S.song !== rel || S.info !== info) return;
       for (const k of ['beats', 'downs', 'suggested', 'tempo_note', 'beats_error', 'drum_hits', 'drum_hits_error', 'hits', 'fills_all']) if (i2[k] !== undefined) info[k] = i2[k];
       if (!S.warp && !S.version) { S.warp = startWarp(info); if (S.warp) { if (typeof handOpen === 'function') handOpen(); buildTrack(); updateHdr(); } }  // a song Scan only listened to (no warp yet)
       if (pvInfo[rel] && i2.beats) pvFromBeats(pvInfo[rel], i2); draw(); }).catch(() => {});
