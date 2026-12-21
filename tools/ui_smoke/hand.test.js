@@ -79,10 +79,11 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   const one = await p.evaluate(() => { const bl = barLen(), k = S.warp.findIndex((m) => Math.abs(m[0] - (10 * bl - 1)) < 1e-6); if (k < 0) return { k };
     const t = S.warp[k][1], n0 = S.warp.length; handThisIsOne(k); const m = S.warp.find((x) => Math.abs(x[1] - t) < 1e-6);
     const r = { k, beat: m && m[0], his: m && !handThin(m), mono: S.warp.every((x, i) => !i || (x[0] > S.warp[i - 1][0] && x[1] > S.warp[i - 1][1])), after: S.warp.filter((x) => x[1] > t + 0.01 && handThin(x)).length,
-      next: (S.warp.find((x) => Math.abs(x[0] - (10 * bl + 1)) < 1e-6) || [])[1] };
+      next: (S.warp.find((x) => Math.abs(x[0] - (10 * bl + 1)) < 1e-6) || [])[1], st: handStretches().filter((x) => x.b1 === 10 * bl), b38: !!S.warp.find((x) => Math.abs(x[0] - (10 * bl - 2)) < 1e-6) };
     const dt = r.next != null ? +(r.next - t).toFixed(3) : null; r.dt = dt;
     handRegrid(true); return r; });
   ok('H10f This is a 1 moves a marker on a 4 to the next bar line, his own, and Q warps the bars after it again from there', one.beat === 10 * 4 && one.his && one.mono && one.after > 8 && one.dt > 0.2, one);
+  ok('H10k a 3-beat bar keeps its beats; only its last beat is stretched up to his 1, and the warp strip marks it', one.b38 && one.st.length === 1 && one.st[0].kind === 'Stretched' && one.st[0].b0 === 10 * 4 - 2, one);
   // Andy 06:41 Dec 21: "im not seeing a this is a 1 in the right click of a warp marker"
   const cm = await p.evaluate(() => { const cv = $('#cv'), r = cv.getBoundingClientRect(), k = S.warp.findIndex((m) => m[0] > 20 && handThin(m)), m = S.warp[k];
     const x = r.left + beatToX(m[0], r.width), y = r.top + 4; cv.dispatchEvent(new MouseEvent('contextmenu', { clientX: x, clientY: y, bubbles: true, cancelable: true }));
