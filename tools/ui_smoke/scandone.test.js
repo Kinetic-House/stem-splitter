@@ -18,7 +18,7 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   ok('D4 Next would save it as his answer (unchanged = Scan right)', s.dirty, s);
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/scandone-opens.png` });
   // Andy's grill Dec 21 09:27: Scan's unsure bars get an orange flag; Enter jumps to each, then Enter is Next again
-  const u = await p.evaluate(() => { const bl = barLen(); S.info.unsure = [{ t: secAt(8 * bl), why: 'After a fill' }, { t: secAt(20 * bl + 0.5), why: 'Drums come in' }]; draw(); return { flags: document.querySelectorAll('#ruler .unsure').length, l: handUnsure().map((x) => x.n) }; });
+  const u = await p.evaluate(() => { const bl = barLen(); S.info.unsure = [{ t: secAt(8 * bl), why: 'Tempo moves' }, { t: secAt(20 * bl + 0.5), why: 'Drums come in' }]; draw(); return { flags: document.querySelectorAll('#ruler .unsure').length, l: handUnsure().map((x) => x.n) }; });
   ok('D5 the unsure bars show orange flags at bars 9 and 21', u.l.join() === '8,20', u);
   await p.keyboard.press('Enter'); await p.waitForTimeout(200);
   const u1 = await p.evaluate(() => ({ cur: S.cursor, bl: barLen(), song: S.song, seen: [...(S.hand.useen || [])] }));

@@ -132,8 +132,8 @@ def test_unsure_spots():
     whys = {x["t"]: x["why"] for x in u}
     assert whys[10.0] == "Drums come in"
     assert "3-beat bar" in whys[18.0]
-    assert whys[31.5] == "After a fill"
-    assert len(u) == 3
+    assert 31.5 not in whys  # Andy's card 18:13 Dec 21: no "After a fill" flags
+    assert len(u) == 2
 
 
 def test_bar1_when_band_is_in_the_vocal_stem():
