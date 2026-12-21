@@ -1880,7 +1880,7 @@ def song_info(rel: str, compute_beats: bool = True):
                 lg = {e["stem"]: e for e in _read(_aps().undo_dir(song.parent) / "warp-stems.json", [])}
                 fd = stem_path(song, "drm")
                 dfs = (lg.get(fd.name) or {}).get("first_sound") if fd else None
-                st = drums_settle((out.get("hits") or {}).get("drm") or [], d)  # Andy 19:52 Dec 21: where they play every bar
+                st = drums_settle((out.get("hits") or {}).get("drm"), d)  # Andy 19:52 Dec 21: where they play every bar
                 if st is not None:
                     dfs = st
                 out["unsure"] = unsure_spots(b, d, out.get("fills_all"), dfs, mk0.get("drop"))
@@ -4588,8 +4588,8 @@ def drums_settle(hits, downs, bars: int = 4, per_bar: int = 3):
     """Andy 19:52 Dec 21 (Heartbreaker: one stray drum hit at 7.6 s, the drums really start on his Bar 1 at 10.25 s): the
     first of Scan's 1s after which the drums play in each of the next 4 bars (3+ hits a bar). None if they never do."""
     import bisect
-    h = sorted(float(x) for x in hits or [])
-    dd = [float(x) for x in downs or []]
+    h = sorted(float(x) for x in ([] if hits is None else hits))
+    dd = [float(x) for x in ([] if downs is None else downs)]
     if not h:
         return None
     for i in range(len(dd) - bars):
