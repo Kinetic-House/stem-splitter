@@ -345,12 +345,12 @@ function handAskOff(go) {
   return true;
 }
 function quantMenuItems(sr) { return Object.entries(HQUANT).map(([k, v]) => [`Quantize: ${v.toLowerCase()}${S.quantLast === k ? ' (⌘U)' : ''}`, () => quantize(k, sr)]); }
-// Andy's grill Dec 21 09:27 ("guesses + flag unsure spots"): on a test song that opens with Scan's work done, the bars
+// Andy's grill Dec 21 09:27 ("guesses + flag unsure spots"; his own songs too, card 09:44): once the tempo is set, the bars
 // Scan is unsure of get a small orange flag over their number (engine.unsure_spots: drums coming in, the 1 after a fill,
 // a bar where Scan's 1s hold 3 or 5 beats, the tempo moving). Enter jumps to the next one he hasn't looked at; once
 // every flag is seen, Enter is Next again.
 function handUnsure() {
-  if (!handOn() || !S.hand.scan || !S.info || !Array.isArray(S.info.unsure)) return [];
+  if (!handOn() || !S.hand.bpm || !S.info || !Array.isArray(S.info.unsure)) return [];  // every song, once the tempo is set (Andy's card 09:44 Dec 21)
   const bl = barLen(), out = [], seen = new Set();
   for (const u of S.info.unsure) { const n = Math.floor(beatAt(u.t) / bl + 1e-6); if (n < 0 || seen.has(n)) continue; seen.add(n); out.push({ n, why: u.why }); }
   return out;
