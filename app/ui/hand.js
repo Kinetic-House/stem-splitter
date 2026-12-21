@@ -92,6 +92,24 @@ function handPicks() {
   const g = S.hand && S.hand.guess; if (!(g > 0)) return [];
   const seen = new Set(); return HAND_PICKS.map(([r, l], i) => ({ i, bpm: Math.round(g * r), l })).filter((o) => o.bpm >= 40 && o.bpm <= 250 && !seen.has(o.bpm) && seen.add(o.bpm));
 }
+// Andy 04:45 Dec 21 ("allow me to also pick other tempos from other parts of song the scan finds"): the tempos Scan's beats
+// hold for 8 bars or more in a part of the song, other than the song's main one (The Song Is Over: intro ~91, band ~103).
+// [{bpm (whole number), t0, t1 (seconds), label "91 · 0:00-0:58"}], in song order; one per tempo (3% apart), longest kept.
+const hMSS = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+function handPartTempos(beats, main) {
+  const b = beats || (S.info && S.info.beats) || []; if (b.length < 40) return [];
+  const runs = []; let cur = null;  // a bar's tempo = 8 beats from its first beat; a run ends where a bar is 5% off the run's tempo
+  for (let i = 0; i + 8 < b.length; i += 4) { const bpm = 480 / ((b[i + 8] - b[i]) || 1e-9);
+    if (cur && Math.abs(bpm / cur.bpm - 1) <= 0.05) { cur.n++; cur.sum += bpm; cur.bpm = cur.sum / cur.n; cur.i1 = i + 4; }
+    else { cur = { i0: i, i1: i + 4, n: 1, sum: bpm, bpm }; runs.push(cur); } }
+  const out = [];
+  for (const r of runs.filter((x) => x.n >= 8)) {  // 8 bars or more
+    const bpm = 60 * (r.i1 - r.i0) / ((b[Math.min(r.i1, b.length - 1)] - b[r.i0]) || 1e-9), same = out.find((o) => Math.abs(o.bpm / bpm - 1) <= 0.03);
+    if (same) { if (r.n > same.n) Object.assign(same, { bpm, n: r.n, t0: b[r.i0], t1: b[Math.min(r.i1, b.length - 1)] }); continue; }
+    out.push({ bpm, n: r.n, t0: b[r.i0], t1: b[Math.min(r.i1, b.length - 1)] }); }
+  return out.map((o) => ({ ...o, bpm: Math.round(o.bpm) })).filter((o) => !(main > 0) || Math.abs(o.bpm / main - 1) > 0.03)
+    .sort((x, y) => x.t0 - y.t0).map((o) => ({ ...o, label: `${o.bpm} · ${hMSS(o.t0)}-${hMSS(o.t1)}` }));
+}
 // Andy 01:38 Dec 21: "the grid and click should just be 1 tempo per song", the audio stretching between markers: once
 // he has a tempo, a song he sets by hand plays warped (Warp off plays as recorded, so the click followed his markers)
 function handWarpOn() {
