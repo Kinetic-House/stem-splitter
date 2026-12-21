@@ -148,9 +148,18 @@ async function openSong(rel, keepView, force) {
     Promise.allSettled(info.stems.map((st) => decode(st.rel, false).then((a) => { if (S.song === rel) { S.stemAudio[st.tag] = a; draw(); } }))).then(() => preloadNext(rel));
     api('/api/song?rel=' + encodeURIComponent(rel)).then((i2) => { if (S.song !== rel || S.info !== info) return;
       for (const k of ['beats', 'downs', 'suggested', 'tempo_note', 'beats_error', 'drum_hits', 'drum_hits_error', 'hits']) if (i2[k] !== undefined) info[k] = i2[k];
+      if (!S.warp && !S.version) { S.warp = startWarp(info); if (S.warp) { if (typeof handOpen === 'function') handOpen(); buildTrack(); updateHdr(); } }  // a song Scan only listened to (no warp yet)
       if (pvInfo[rel] && i2.beats) pvFromBeats(pvInfo[rel], i2); draw(); }).catch(() => {});
   } catch (x) { $('#trhold').append(TR_B); $('#track').classList.remove('loading'); $('#track').innerHTML = `<div class="empty">Couldn't open this song: ${esc(x.message)}</div>`; }
   $('#title').textContent = (S.info && S.info.name) || 'Stem app';
+}
+// Andy's Scan rules (Dec 21): Scan writes no warp, so a song it only listened to opens with a straight grid at the tempo
+// it heard, Bar 1 on its guess (two markers: Bar 1 and the last beat). Nothing is saved until he changes something.
+function startWarp(info) {
+  const b = (info && info.beats) || []; if (b.length < 4) return null;
+  const d = b.slice(1).map((t, i) => t - b[i]).sort((p, q) => p - q), spb = d[d.length >> 1]; if (!(spb > 0)) return null;
+  const t1 = info.suggested && info.suggested.t != null ? +info.suggested.t : ((info.downs || [])[0] ?? b[0]);
+  const n = Math.max(4, Math.round((b[b.length - 1] - t1) / spb)); return [[0, +t1.toFixed(4)], [n, +(t1 + n * spb).toFixed(4)]];
 }
 // beat <-> seconds: the full song's warp map when there is one, otherwise Beat This counted from the Drop
 function mapPts() {
