@@ -204,6 +204,10 @@ function quantize(kind, range) { handWarpOn();
   S.quantLast = kind; const g = quantStep(kind), win = 0.25 * 60 / handGridBpm(), hits = quantHits();
   if (!hits.length) return toast('No hits heard in this song yet.');
   const mine = handMine(S.warp), keep = mine.map((m) => m[0]), add = [];
+  // Andy 05:17 Dec 21 "make drum fills not get warped and land on the original song's down beat": no markers inside a fill
+  // (Scan's guesses and his), so it plays as the drummer played it; the 1 after it is pinned to the grid like any beat
+  const fs = typeof fillsNow === 'function' ? fillsNow() : [], gone = fs.filter((f) => f.removed && f.t), over = (a, z) => gone.some((f) => a < +f.t[1] && z > +f.t[0]);
+  const fl = fs.filter((f) => !f.removed && f.t).concat((S.info && S.info.fills_all) || []).map((f) => [+f.t[0], +f.t[1]]).filter(([a, z]) => z > a && !over(a, z));  // every fill Scan hears (Andy 05:20), less any he deleted
   // walk the stretch in order, each spot guessed from the last hit found, so a song drifting off the grid is followed
   const b0 = Math.max(0, Math.ceil((sr[0] - 1e-6) / g) * g);  // free-time intros before Bar 1 are left alone
   const before = mine.filter((m) => m[0] <= b0).pop(); let prev = before ? [before[0], before[1]] : [b0, secAt(b0)], spb = 60 / handGridBpm();
@@ -211,7 +215,8 @@ function quantize(kind, range) { handWarpOn();
     const B = hR3(Math.round(b / g) * g), own = mine.find((m) => Math.abs(m[0] - B) < 1e-6);
     if (own) { prev = [own[0], own[1]]; continue; }
     if (B === 0 || keep.some((x) => Math.abs(x - B) < Math.min(g, 1) / 2 - 1e-6)) continue;  // his markers stay
-    const t = prev[1] + (B - prev[0]) * spb; let lo = 0, hi = hits.length; while (lo < hi) { const m = (lo + hi) >> 1; if (hits[m] < t) lo = m + 1; else hi = m; }
+    const t = prev[1] + (B - prev[0]) * spb; if (fl.some(([a, z]) => t > a + 0.03 && t < z - 0.03)) continue;  // inside a drum fill: it plays as recorded
+    let lo = 0, hi = hits.length; while (lo < hi) { const m = (lo + hi) >> 1; if (hits[m] < t) lo = m + 1; else hi = m; }
     const c = [hits[lo - 1], hits[lo]].filter((h) => h != null).sort((p, q) => Math.abs(p - t) - Math.abs(q - t))[0];
     if (c == null || Math.abs(c - t) > win) continue;  // no hit within a 16th: that spot is skipped
     if (B - prev[0] >= 0.99) spb = 0.5 * spb + 0.5 * (c - prev[1]) / (B - prev[0]);

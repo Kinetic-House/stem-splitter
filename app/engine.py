@@ -1831,6 +1831,10 @@ def song_info(rel: str, compute_beats: bool = True):
                     out["drum_hits"] = sh["ful"]
             except Exception as e:  # noqa: BLE001
                 out["drum_hits_error"] = f"{type(e).__name__}: {e}"
+            try:  # Andy 05:20 Dec 21: every fill the drums play (not one per kind), so Q leaves each one unwarped
+                out["fills_all"] = FL.find(song, b, d, float(d[0]) if len(d) else None, one_per_kind=False)
+            except Exception as e:  # noqa: BLE001
+                out["fills_all_error"] = f"{type(e).__name__}: {e}"
             # No drift_markers any more (Andy's card 02:31 Dec 21): songs open unwarped and Q warps on demand.
             if full is None or "markers" not in (full or {}):
                 g1 = mk0.get("drop") if mk0.get("confirmed") else None

@@ -59,7 +59,7 @@ def _clean(song: Path, t0: float, t1: float) -> float:
 PART_GATE = (-0.1, 1.1, 1.5)
 
 
-def find(song: Path, beats, downs, drop_t, prm=None, part_starts=None) -> list:
+def find(song: Path, beats, downs, drop_t, prm=None, part_starts=None, one_per_kind=True) -> list:
     """Every fill the drums play, one per type (the cleanest). Returns [{t: [start, landing 1], kind, dev, clean}]
     sorted by time. prm = the fill finder's numbers (tuning.current(song)["fill"])."""
     if prm is None:
@@ -113,6 +113,8 @@ def find(song: Path, beats, downs, drop_t, prm=None, part_starts=None) -> list:
         lo_b, hi_b, big = PART_GATE
         cands = [c for c in cands if c["dev"] >= big * ratio
                  or np.any((ps - float(c["t"][1]) >= lo_b * bar) & (ps - float(c["t"][1]) <= hi_b * bar))]
+    if not one_per_kind:  # Andy 05:20 Dec 21: every fill the drums play (Q leaves them all unwarped)
+        return sorted(cands, key=lambda c: c["t"][0])
     for c in cands:
         try:
             c["clean"] = _clean(song, *c["t"])
