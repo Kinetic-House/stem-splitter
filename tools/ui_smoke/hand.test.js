@@ -59,6 +59,11 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   const tail = await p.evaluate(() => { partUndo(); const m = handMine(S.warp).filter((x) => x[1] < handDur() - 0.5), q = m[m.length - 1]; S.warp = m.slice(0, -1).concat([[q[0], q[1] - 0.3]]); handFix();  /* the band sped up: his last marker sits 0.3 s early */
     const w = S.warp, z = w[w.length - 1], y = w[w.length - 2]; const r = { n: w.length, y, z, rate: 60 * (z[0] - y[0]) / (z[1] - y[1]), bpm: S.hand.bpm, edge: handEdge(z) }; undoStep(true); return r; });
   ok('H10c after his last marker the song plays at its own speed (the end isn\'t pinned to a line from Bar 1)', tail.edge && Math.abs(tail.rate - tail.bpm) < 0.05, tail);
+  // Andy 01:38 Dec 21: "the grid and click should just be 1 tempo per song": with Warp off the click followed his markers
+  const wo = await p.evaluate(async () => { if (!S.warpOff) toggleWarp(); const k = S.warp.findIndex((m) => m[0] > 4 && !handEdge(m)); S.dragWarpK = null;
+    handWarpOn(); S.click = true; play('ful', secAt(8)); await new Promise((r) => setTimeout(r, 3000));
+    const r = { off: S.warpOff, bpm: S.hand.bpm, step: S.pm ? 60 / (S.pm.ub(13) - S.pm.ub(12)) : null }; stop(); S.click = false; return r; });
+  ok('H10d warping by hand plays warped even after Warp was off: one click tempo, the audio stretches', !wo.off && wo.step && Math.abs(wo.step - wo.bpm) < 0.01, wo);
   ok('H11 off-grid bars get an orange line (fewer after Quantize)', off0.n > 0 ? off0.html > 0 && qw.off <= off0.n : true, { off0, qw });
   await shot('hand-4-quantized');
   // Next with bars still off: asked once
