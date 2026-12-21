@@ -17,5 +17,14 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   ok('D3 the whole song is warped by Q (markers on its hits)', s.mine > 8, s);
   ok('D4 Next would save it as his answer (unchanged = Scan right)', s.dirty, s);
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/scandone-opens.png` });
-  ok('D5 no page errors', errs.length === 0, errs);
+  // Andy's grill Dec 21 09:27: Scan's unsure bars get an orange flag; Enter jumps to each, then Enter is Next again
+  const u = await p.evaluate(() => { const bl = barLen(); S.info.unsure = [{ t: secAt(8 * bl), why: 'After a fill' }, { t: secAt(20 * bl + 0.5), why: 'Drums come in' }]; draw(); return { flags: document.querySelectorAll('#ruler .unsure').length, l: handUnsure().map((x) => x.n) }; });
+  ok('D5 the unsure bars show orange flags at bars 9 and 21', u.l.join() === '8,20', u);
+  await p.keyboard.press('Enter'); await p.waitForTimeout(200);
+  const u1 = await p.evaluate(() => ({ cur: S.cursor, bl: barLen(), song: S.song, seen: [...(S.hand.useen || [])] }));
+  ok('D6 Enter jumps to the first flagged bar (song stays)', Math.abs(u1.cur - 8 * u1.bl) < 1e-6 && u1.seen.join() === '8', u1);
+  await p.keyboard.press('Enter'); await p.waitForTimeout(200);
+  const u2 = await p.evaluate(() => ({ cur: S.cursor, bl: barLen(), next: handNextUnsure() }));
+  ok('D7 Enter jumps to the next one; after the last, Enter is Next again', Math.abs(u2.cur - 20 * u2.bl) < 1e-6 && u2.next === false, u2);
+  ok('D8 no page errors', errs.length === 0, errs);
   console.log(`${pass}/${pass + fail} test-songs-open-done checks passed`); await b.close(); process.exit(fail ? 1 : 0); })();

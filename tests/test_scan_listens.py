@@ -123,3 +123,22 @@ def test_bar1_after_free_time_intro():
     assert E.scan_bar1(Path("x"), b, d, firsts={"ton": 0.3, "drm": td}) == pytest.approx(band[0])
     assert not E.steady_intro(b, None, 0.3, td)
     assert E.steady_intro(band, None, band[0], band[40])
+
+
+def test_unsure_spots():
+    b = np.arange(0, 200) * 0.5
+    d = list(b[0:40:4]) + list(b[39:200:4])  # a 3-beat bar at 18.0 s (beats 36-38), then 1s every 4 beats from 19.5
+    u = E.unsure_spots(b, np.asarray(d), fills=[{"t": [30.0, 31.5]}], drum_first=10.0, start=0.0)
+    whys = {x["t"]: x["why"] for x in u}
+    assert whys[10.0] == "Drums come in"
+    assert "3-beat bar" in whys[18.0]
+    assert whys[31.5] == "After a fill"
+    assert len(u) == 3
+
+
+def test_bar1_when_band_is_in_the_vocal_stem():
+    # It Won't Be Very Long (Sam Cooke): no drums stem, Tonal silent until 120.5 s, the band in Vocals from 1.9 s
+    b = 1.95 + np.arange(0, 300) * 0.5
+    d = b[::4]
+    assert E.scan_bar1(Path("x"), b, d, firsts={"ton": 120.5, "vox": 1.9}) == pytest.approx(1.95)
+    assert E.scan_bar1(Path("x"), b, d, firsts={"ton": 3.0, "vox": 1.9}) == pytest.approx(3.95)  # vocals alone don't count

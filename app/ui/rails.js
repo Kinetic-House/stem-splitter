@@ -464,7 +464,7 @@ addEventListener('keydown', (e) => {
   if ($('#rlpause') && $('#rlpause').style.display === 'flex') { if (k === 'Enter') { stop2(); rlPauseEnd(true); } else if (k === 'Escape') { stop2(); rlPauseEnd(false); } return; }
   const sm = $('#rlskipm'); if (sm) { if (k === 'Enter') { stop2(); return rlSkip('later'); } if (k === 'Escape') { stop2(); return sm.remove(); } }
   if (k === 'Escape' && plain && !e.shiftKey) { const cm = $('#ctx'); if (cm && cm.style.display === 'block') return; if (S.selRange || S.sel === 'part' || S.sel === 'rg') return; stop2(); return railsLeave(); }
-  if (k === 'Enter' && plain) { stop2(); if (e.repeat) return; return e.shiftKey ? rlBack() : rlYes(); }
+  if (k === 'Enter' && plain) { stop2(); if (e.repeat) return; if (!e.shiftKey && typeof handNextUnsure === 'function' && handNextUnsure()) return; return e.shiftKey ? rlBack() : rlYes(); }
   if (!q || !plain) return;
   if (q.k === 'count' && /^[1-3]$/.test(k) && !e.shiftKey) { stop2(); const c = tfCur(); tfPick({ ...c, feel: RL_FEELS[+k - 1][0] }); return rlBar(); }  // Andy 08:27 Dec 18: no Live tempo (key 4 gone)
   if (q.k === 'count' && (typeof handOn === 'function' && handOn()) && !S.hand.bpm && /^[4-7]$/.test(k)) { const o = handPicks().find((x) => String(x.i + 3) === k); if (o) { stop2(); return handSetTempo(o.bpm); } }
