@@ -192,3 +192,13 @@ def test_drums_come_in_flag_sits_where_they_play_every_bar():
     hits += [4 * 2.4 + k * 0.6 for k in range(0, 32)]  # from bar 5 (9.6 s) on, every beat
     assert E.drums_settle(hits, downs) == 9.6
     assert E.drums_settle([7.62], downs) is None
+
+
+def test_drums_settle_takes_numpy_arrays():
+    # song_info passes the drum hits as a numpy array (Mac, Dec 21: "truth value of an array is ambiguous")
+    import numpy as np
+    from engine import drums_settle
+    downs = np.arange(0, 40, 2.0)
+    hits = np.concatenate([[7.6], np.arange(10, 40, 0.5)])
+    assert drums_settle(hits, downs) == 10.0
+    assert drums_settle(None, downs) is None
