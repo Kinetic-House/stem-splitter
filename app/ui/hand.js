@@ -258,6 +258,9 @@ function quantize(kind, range) { handWarpOn();
   const fs = typeof fillsNow === 'function' ? fillsNow() : [], gone = fs.filter((f) => f.removed && f.t), over = (a, z) => gone.some((f) => a < +f.t[1] && z > +f.t[0]);
   const fl = fs.filter((f) => !f.removed && f.t).concat((S.info && S.info.fills_all) || []).map((f) => [+f.t[0], +f.t[1]]).filter(([a, z]) => z > a && !over(a, z));  // every fill Scan hears (Andy 05:20), less any he deleted
   // walk the stretch in order, each spot guessed from the last hit found, so a song drifting off the grid is followed
+  const downs = (S.info && S.info.downs) || [], bl = barLen();
+  const near = (x, w) => { let lo = 0, hi = hits.length; while (lo < hi) { const m = (lo + hi) >> 1; if (hits[m] < x) lo = m + 1; else hi = m; }
+    const c = [hits[lo - 1], hits[lo]].filter((h) => h != null).sort((p, q) => Math.abs(p - x) - Math.abs(q - x))[0]; return c != null && Math.abs(c - x) <= w ? c : x; };
   const b0 = Math.max(0, Math.ceil((sr[0] - 1e-6) / g) * g);  // free-time intros before Bar 1 are left alone
   const before = mine.filter((m) => m[0] <= b0).pop(); let prev = before ? [before[0], before[1]] : [b0, secAt(b0)], spb = 60 / handGridBpm();
   for (let b = b0; b <= sr[1] + 1e-6; b += g) {
@@ -265,6 +268,16 @@ function quantize(kind, range) { handWarpOn();
     if (own) { prev = [own[0], own[1]]; continue; }
     if (B === 0 || keep.some((x) => Math.abs(x - B) < Math.min(g, 1) / 2 - 1e-6)) continue;  // his markers stay
     const t = prev[1] + (B - prev[0]) * spb; if (fl.some(([a, z]) => t > a + 0.03 && t < z - 0.03)) continue;  // inside a drum fill: it plays as recorded
+    // Andy 06:31 Dec 21 ("after the fill on beat 40 its not on the downbeat"): guessing across a 5-bar fill from the beat
+    // before it lands between beats, and Q then grabbed the off-beat hits. The 1 after a fill is pinned to Scan's heard
+    // 1 at the fill's end (its own bar line, counted in whole bars from the last marker), and the walk goes on from there.
+    const fz = fl.find(([a, z]) => prev[1] < z - 0.03 && t >= z - 0.03);
+    if (fz) { const z = fz[1]; let d = downs.reduce((p, x) => (Math.abs(x - z) < Math.abs(p - z) ? x : p), Infinity); if (!(Math.abs(d - z) <= 0.5 * spb)) d = z;
+      const Bd = prev[0] + (d - prev[1]) / spb, Bb = hR3(Math.round(Bd / bl) * bl), c = near(d, 0.03);
+      if (Bb > prev[0] && Math.abs(Bd - Bb) <= 1.5) {
+        const his = mine.find((m) => Math.abs(m[0] - Bb) < 0.5), p1 = his ? [his[0], his[1]] : [Bb, c]; if (!his) add.push([Bb, hR3(c)]);
+        spb = (p1[1] - prev[1]) / (p1[0] - prev[0]); prev = p1;
+        b = Bb; continue; } }
     let lo = 0, hi = hits.length; while (lo < hi) { const m = (lo + hi) >> 1; if (hits[m] < t) lo = m + 1; else hi = m; }
     const c = [hits[lo - 1], hits[lo]].filter((h) => h != null).sort((p, q) => Math.abs(p - t) - Math.abs(q - t))[0];
     if (c == null || Math.abs(c - t) > win) continue;  // no hit within a 16th: that spot is skipped
