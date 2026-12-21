@@ -49,6 +49,29 @@ def test_tempo_as_heard_without_a_tapped_tempo():
     assert feel.AS_HEARD is True
 
 
+def test_tempo_heard_above_170_is_halved(tmp_path):
+    """Andy's card 19:36 Dec 21: as heard, but anything above 170 is halved; 150 stays 150."""
+    import soundfile as sf
+    import feel
+    import format_proof as fp
+    sr = 22050
+    y = np.zeros(sr * 40)
+    for k, t in enumerate(np.arange(0.5, 39.5, 60 / 90)):  # a 90 BPM groove: kick on 1 and 3, snare on 2 and 4
+        i = int(t * sr)
+        if k % 2 == 0:
+            y[i:i + 400] += np.sin(2 * np.pi * 60 * np.arange(400) / sr) * np.linspace(1, 0, 400)
+        else:
+            y[i:i + 400] += np.random.default_rng(k).normal(0, 0.5, 400) * np.linspace(1, 0, 400)
+    f = tmp_path / "s.wav"
+    sf.write(str(f), y, sr)
+    fast = np.arange(0.5, 39.0, 60 / 180)
+    b, _d, _note = feel.decide(f, fast, fast[::4], None)
+    assert abs(fp.fit_tempo(b) - 90) < 2
+    mid = np.arange(0.5, 39.0, 60 / 150)
+    b2, _d2, _n2 = feel.decide(f, mid, mid[::4], None)
+    assert abs(fp.fit_tempo(b2) - 150) < 2
+
+
 def test_tests_only_use_md_heard_songs(monkeypatch):
     import testruns
     import train
