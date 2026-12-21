@@ -742,6 +742,7 @@ function onWaveMenu(e) {
     const sw = (c) => `<span style="display:inline-block;width:9px;height:9px;margin:0 6px 0 2px;background:${c};border:1px solid #000;vertical-align:-1px"></span>`;
     items.push([dot(null) + sw('#f3b166') + 'None (regular warp marker)', none], [dot('drop') + sw(LABC.drop) + 'Bar 1', () => { set111(k); autoGrid(); }]);
     if (M().intro_time != null && Math.abs(S.warp[k][1] - +M().intro_time) < 0.005 && introOff()) items.push(['↔ Put the Intro on a 1 (⌘Z undoes)', introFix]);
+    if (typeof handOn === 'function' && handOn() && S.hand.bpm) items.push(['This is a 1 (the bars from here renumber)', () => handThisIsOne(k)]);  // Andy's card 05:28 Dec 21
     return showCtx(items, e);  // Andy 22:17 Dec 17: no notes on warp markers
   }
   // Andy 22:20 Dec 17: no waveform menu. A right-click is the ⌘R type box for the stem's bar under the mouse;
