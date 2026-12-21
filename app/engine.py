@@ -2553,7 +2553,14 @@ def _save_song(rel: str, edit: dict):
     if edit.get("tempo"):  # Andy 14:00 Dec 19: a tapped tempo like 65 for a 97.5 song: the BPM he hears, made from the beats
         his_tempo_grid(song, float(edit["tempo"]), fields, before, sb, b1)
         edit["regrid"], edit["half"] = True, False
-    elif edit.get("hand_bpm"):  # Andy 23:24 Dec 20: checking by hand, his TAPPED tempo is the song's beat grid (not the
+    if edit.get("flag_answers"):  # Andy's card 18:12 Dec 21: his answers on Check's orange flags (who was right), kept
+        # with the song for retraining md_beat_this; one per flag spot, the latest answer wins
+        keep = {(round(float(a["t"]), 2), a.get("why")): a for a in (before.get("flag_answers") or []) if isinstance(a, dict) and "t" in a}
+        for a in edit["flag_answers"]:
+            if isinstance(a, dict) and "t" in a and a.get("pick") in ("mine", "scan"):
+                keep[(round(float(a["t"]), 2), a.get("why"))] = {"t": round(float(a["t"]), 3), "why": str(a.get("why") or ""), "pick": a["pick"]}
+        fields["flag_answers"] = sorted(keep.values(), key=lambda a: a["t"])
+    if edit.get("hand_bpm") and not edit.get("tempo"):  # Andy 23:24 Dec 20: checking by hand, his TAPPED tempo is the song's beat grid (not the
         # file name's BPM): later regrids, Scan's half/double pick and Teach Scan use it. His markers stay the warp.
         hb = float(edit["hand_bpm"])
         g = beats_for(song)
@@ -4423,7 +4430,7 @@ def scan_bar1(song: Path, b, d, firsts: dict | None = None, hits=None, early: fl
 
 def unsure_spots(b, d, fills=None, drum_first=None, start=None) -> list:
     """The bars worth a listen in Check (Andy's grill Dec 21 09:27: Scan's guesses + orange flags on unsure bars).
-    Returns [{t, why}] by time, one per bar: where the drums come in, the 1 after each fill, a bar where the tracker's 1s
+    Returns [{t, why}] by time, one per bar: where the drums come in, a bar where the tracker's 1s
     hold more or fewer than 4 beats (a short or long bar, or its 1s slipping), and where the tempo moves 4%+."""
     import numpy as np
     bb, dd = np.asarray(b, float), np.asarray(d, float)
@@ -4434,10 +4441,8 @@ def unsure_spots(b, d, fills=None, drum_first=None, start=None) -> list:
     out = []
     if drum_first is not None and float(drum_first) > t0 + 2 * spb:
         out.append((float(drum_first), "Drums come in"))
-    for f in fills or []:
-        z = f["t"][1] if isinstance(f.get("t"), (list, tuple)) else None
-        if z is not None and float(z) > t0:
-            out.append((float(z), "After a fill"))
+    # Andy's card 18:13 Dec 21: no "After a fill" flags (they sat on most bars); the page flags "Scan hears a 1 here"
+    # where Scan's 1s and his bars disagree, which is where a fill throws the count off. (fills kept for callers.)
     for a, z in zip(dd[:-1], dd[1:]):
         if a < t0 - 0.05:
             continue

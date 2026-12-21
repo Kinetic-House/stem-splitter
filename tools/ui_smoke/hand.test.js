@@ -74,7 +74,7 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
     fillsNow = () => [{ kind: 'fill', t: [a, z], by: 'andy' }]; handRegrid(true); fillsNow = keep;
     const m = S.warp.find((x) => Math.abs(x[0] - 13 * bl) < 1e-6), nx = S.warp.find((x) => Math.abs(x[0] - (13 * bl + 1)) < 1e-6);
     const r = { pin: m && +(m[1] - z).toFixed(3), next: nx && +(nx[1] - secAt(13 * bl + 1)).toFixed(3) }; I.downs = kd; handRegrid(true); return r; });
-  ok('H10i after a 5-bar fill the next 1 sits on Scan\'s 1 and the beats after it stay on the beat', fp.pin != null && Math.abs(fp.pin) < 0.035 && (fp.next == null || Math.abs(fp.next) < 0.06), fp);
+  ok('H10i after a 5-bar fill the next 1 is counted at his tempo and lands on the bar line; the beats after it stay on the beat', fp.pin != null && Math.abs(fp.pin) < 0.035 && (fp.next == null || Math.abs(fp.next) < 0.06), fp);
   // Andy's card 05:28 Dec 21: right-click a warp marker > This is a 1, and Q checks its bars against Scan's 1s
   const one = await p.evaluate(() => { const bl = barLen(), k = S.warp.findIndex((m) => Math.abs(m[0] - (10 * bl - 1)) < 1e-6); if (k < 0) return { k };
     const t = S.warp[k][1], n0 = S.warp.length; handThisIsOne(k); const m = S.warp.find((x) => Math.abs(x[1] - t) < 1e-6);
@@ -84,7 +84,7 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
     handRegrid(true); return r; });
   ok('H10f This is a 1 moves a marker on a 4 to the next bar line, his own, and Q warps the bars after it again from there', one.beat === 10 * 4 && one.his && one.mono && one.after > 8 && one.dt > 0.2, one);
   ok('H10k a 3-beat bar keeps its beats; only its last beat is stretched up to his 1, and the warp strip marks it', one.b38 && one.st.length === 1 && one.st[0].kind === 'Stretched' && one.st[0].b0 === 10 * 4 - 2, one);
-  const own = await p.evaluate(() => { const bl = barLen(); S.info.unsure = [{ t: secAt(6 * bl), why: 'After a fill' }]; draw(); return { scan: !!S.hand.scan, l: handUnsure().map((x) => x.n), flags: document.querySelectorAll('#ruler .unsure').length }; });
+  const own = await p.evaluate(() => { const bl = barLen(); S.info.unsure = [{ t: secAt(6 * bl), why: 'Tempo moves' }]; draw(); return { scan: !!S.hand.scan, l: handUnsure().map((x) => x.n), flags: document.querySelectorAll('#ruler .unsure').length }; });
   ok('H10l his own song (from scratch) shows Scan\'s unsure flags too once the tempo is set', !own.scan && own.l.join() === '6', own);
   await p.evaluate(() => { S.info.unsure = []; draw(); });
   // Andy 16:39 Dec 21 (Sealand: no snare, steady 8ths): Q drifted onto the "and"s and its beat length crept up until every beat
@@ -103,17 +103,21 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
     const x = r.left + beatToX(m[0], r.width), y = r.top + 4; cv.dispatchEvent(new MouseEvent('contextmenu', { clientX: x, clientY: y, bubbles: true, cancelable: true }));
     const c = $('#ctx'), txt = c && c.style.display === 'block' ? c.textContent : ''; if (c) c.style.display = 'none'; return { k, txt: txt.slice(0, 200) }; });
   ok('H10j right-click on one of Q\'s thin ticks offers This is a 1', /This is a 1/.test(cm.txt), cm);
-  // Andy 05:53 Dec 21: "at 5:30 a bunch of warp markers are cluttered super fast": the bar check only fixes a real lost beat
-  const bc = await p.evaluate(() => { const I = S.info, keep = I.downs, bl = barLen(), spb = 60 / handGridBpm(), a = (k) => +(10 + k * spb).toFixed(3);
-    const lost = []; for (let k = 0; k <= 80; k++) if (k !== 30) lost.push([k < 30 ? k : k - 1, a(k), 0]);  // Q skipped the beat at 30: one marker spans 2 beats
-    const steady = []; for (let k = 0; k <= 80; k++) steady.push([k, a(k), 0]);
-    I.downs = []; for (let k = 0; k <= 80; k += bl) I.downs.push(a(k));
-    const f1 = handBarCheck(lost), gaps1 = lost.slice(1).map((m, i) => +((m[1] - lost[i][1]) / (m[0] - lost[i][0]) / spb).toFixed(2));
-    I.downs = I.downs.map((d, i) => (i < 8 ? d : +(d + spb).toFixed(3)));  // Scan's 1s sit a beat late from bar 9, but the band is steady
-    const n0 = steady.length, f2 = handBarCheck(steady), same = steady.length === n0 && steady.every((m, k) => m[0] === k);
-    I.downs = keep; return { f1, even: gaps1.every((r) => r > 0.9 && r < 1.1), f2, same }; });
-  ok('H10g Q puts a lost beat back where Scan\'s 1s say the bars slipped', bc.f1 >= 1 && bc.even, bc);
-  ok('H10h when Scan\'s 1s disagree with a steady band, Q adds no beats (no bunched markers)', bc.f2 === 0 && bc.same, bc);
+  // Andy's grill 18:10-18:13 Dec 21: Q never bends his bars to Scan's 1s; where they start to disagree an orange
+  // "Scan hears a 1 here" flag asks him: Enter = his count, 1 = Scan's (This is a 1 there). Answers go with the save.
+  const cl = await p.evaluate(() => { const I = S.info, keep = { downs: I.downs, unsure: I.unsure }, w0 = S.warp.map((m) => m.slice()), bl = barLen(), spb = 60 / handGridBpm();
+    I.unsure = []; I.downs = []; for (let n = 1; n < 30; n++) I.downs.push(+(secAt(n * bl) + (n >= 12 ? spb : 0)).toFixed(4));  // Scan's 1s a beat late from bar 13
+    S._hcl = null; handRegrid(true); const n0 = S.warp.length, mono = S.warp.every((x, i) => !i || x[0] > S.warp[i - 1][0]);
+    const gaps = S.warp.slice(1).map((m, i) => (m[1] - S.warp[i][1]) / (m[0] - S.warp[i][0]) / spb).filter((r) => r < 0.75 || r > 1.33).length;
+    const fl = handUnsure().filter((u) => u.why === 'Scan hears a 1 here').map((u) => u.n);
+    S.hand.useen = new Set(); S.hand.flag = null; S.hand.answers = []; handNextUnsure(); const at = S.hand.flag && S.hand.flag.n;
+    handNextUnsure(); const a1 = S.hand.answers.map((x) => x.pick).join();
+    S.hand.useen = new Set(); S.hand.flag = null; handNextUnsure(); const t = S.hand.flag.t; document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '1', bubbles: true, cancelable: true }));
+    const m = S.warp.find((x) => Math.abs(x[1] - t) < 0.04), ed = handEdit({});
+    const r = { fl, at, a1, one: m && m[0] / bl, his: m && !handThin(m), picks: S.hand.answers.map((x) => x.pick).join(), saved: (ed.flag_answers || []).length, gaps, mono };
+    Object.assign(I, keep); S._hcl = null; S.hand.answers = []; S.hand.flag = null; S.warp = w0; handRegrid(true); return r; });
+  ok('H10g Scan\'s 1s a beat off his bars: Q keeps counting at his tempo (no beat stretched) and one orange flag says "Scan hears a 1 here"', cl.fl.join() === '12' && cl.gaps === 0 && cl.mono, cl);
+  ok('H10h Enter on that flag = his count is right; key 1 = Scan\'s right: its spot becomes the 1, and both answers go with the save', cl.at === 12 && cl.a1 === 'mine' && cl.one === Math.round(cl.one) && cl.his && cl.picks === 'mine,scan' && cl.saved === 2, cl);
   // Andy 00:31 Dec 21: "the click bpm changes" while warping; the song and the click play at the BPM he set, not his markers'
   await p.evaluate(() => { S.click = true; play('ful', secAt(8)); }); await p.waitForTimeout(4000);
   const pk = await p.evaluate(() => ({ bpm: S.hand.bpm, step: S.pm ? 60 / (S.pm.ub(13) - S.pm.ub(12)) : null, tls: [S.full].filter(Boolean).map((a) => { const c = wpGet(a, wpPts()); return c.tl && c.tl.bpm; }), hint: handHint() }));

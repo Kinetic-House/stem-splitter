@@ -93,3 +93,18 @@ def test_learn_draft_save_does_not_send_the_song_to_export(tmp_path, monkeypatch
     assert not E.mark_of(s).get("confirmed")
     E.save_song(rel, {"parts": [{"b": 8, "name": "Verse", "by": "andy"}]})
     assert next(y for y in E.tray() if y["rel"] == rel).get("reviewed") and E.mark_of(s).get("confirmed")
+
+
+def test_flag_answers_are_kept_with_the_song(tmp_path, monkeypatch):
+    """Andy's card 18:12 Dec 21: his answers on Check's orange flags (Enter = his count, 1 = Scan's) are kept with the
+    song for retraining; a later save adds to them, and a new answer on the same flag replaces the old one."""
+    root, notebook, E, L = setup(tmp_path, monkeypatch)
+    s = root / "Motown" / "Am - 100 - Artist - Song.flac"
+    write(s, song_audio(1))
+    rel = "Motown/Am - 100 - Artist - Song.flac"
+    E._save_tray([{"rel": rel, "name": s.name, "st": "done", "flags": [], "steps": {}}])
+    E.store_beats(s, [0.6 * i for i in range(40)], [2.4 * i for i in range(10)], "test")
+    E.save_song(rel, {"flag_answers": [{"t": 9.6, "why": "Scan hears a 1 here", "pick": "mine"}, {"t": 2.4, "why": "Drums come in", "pick": "bad"}], "draft": True})
+    assert E.mark_of(s)["flag_answers"] == [{"t": 9.6, "why": "Scan hears a 1 here", "pick": "mine"}]
+    E.save_song(rel, {"flag_answers": [{"t": 9.6, "why": "Scan hears a 1 here", "pick": "scan"}, {"t": 4.8, "why": "Tempo moves", "pick": "mine"}], "draft": True})
+    assert [(a["t"], a["pick"]) for a in E.mark_of(s)["flag_answers"]] == [(4.8, "mine"), (9.6, "scan")]
