@@ -68,6 +68,13 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
     const inside = S.warp.filter((m) => m[1] > a + 0.03 && m[1] < b9 - 0.03).length, after = S.warp.some((m) => Math.abs(m[0] - 9 * barLen()) < 1e-6), start = S.warp.some((m) => Math.abs(m[0] - (8 * barLen() + 2)) < 1e-6);
     handRegrid(false); return { inside, after, start, b8 }; });
   ok('H10e Q leaves a drum fill unwarped (no markers inside) and still pins the 1 after it', fq.inside === 0 && fq.after && fq.start, fq);
+  // Andy 06:31 Dec 21: "after the fill on beat 40 its not on the downbeat": the 1 after a long fill is pinned to Scan's 1 there
+  const fp = await p.evaluate(() => { const keep = fillsNow, I = S.info, kd = I.downs, bl = barLen(), a = secAt(8 * bl), z = secAt(13 * bl);
+    I.downs = []; for (let n = 1; n < 20; n++) I.downs.push(+secAt(n * bl).toFixed(4));
+    fillsNow = () => [{ kind: 'fill', t: [a, z], by: 'andy' }]; handRegrid(true); fillsNow = keep;
+    const m = S.warp.find((x) => Math.abs(x[0] - 13 * bl) < 1e-6), nx = S.warp.find((x) => Math.abs(x[0] - (13 * bl + 1)) < 1e-6);
+    const r = { pin: m && +(m[1] - z).toFixed(3), next: nx && +(nx[1] - secAt(13 * bl + 1)).toFixed(3) }; I.downs = kd; handRegrid(true); return r; });
+  ok('H10i after a 5-bar fill the next 1 sits on Scan\'s 1 and the beats after it stay on the beat', fp.pin != null && Math.abs(fp.pin) < 0.035 && (fp.next == null || Math.abs(fp.next) < 0.06), fp);
   // Andy's card 05:28 Dec 21: right-click a warp marker > This is a 1, and Q checks its bars against Scan's 1s
   const one = await p.evaluate(() => { const bl = barLen(), k = S.warp.findIndex((m) => Math.abs(m[0] - (10 * bl - 1)) < 1e-6); if (k < 0) return { k };
     const t = S.warp[k][1], n0 = S.warp.length; handThisIsOne(k); const m = S.warp.find((x) => Math.abs(x[1] - t) < 1e-6);
