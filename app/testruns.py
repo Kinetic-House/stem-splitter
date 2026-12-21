@@ -323,7 +323,7 @@ def next_run(n: int = RUN_SIZE, name: str | None = None, what: str | None = None
     the newest unfinished run is the current one, and the older one keeps what was done.
     scan: rescan its songs straight away with today's Scan (Andy 03:03 Dec 20, "New test": songs scanned before Dec 19
     kept no tempo / feel / warp-marker guesses, so their Beats can't score). The rescan has an undo, like any rescan."""
-    rels = pick(int(n))
+    rels = pick(int(n), md_only=not scan)  # a test rescanned straight away re-tracks its songs with md_beat_this, so any song can go in
     if not rels:
         raise ValueError("No songs left to test: every scanned song is set or already in a run.")
     with _LOCK:
