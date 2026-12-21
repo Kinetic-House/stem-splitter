@@ -1880,6 +1880,9 @@ def song_info(rel: str, compute_beats: bool = True):
                 lg = {e["stem"]: e for e in _read(_aps().undo_dir(song.parent) / "warp-stems.json", [])}
                 fd = stem_path(song, "drm")
                 dfs = (lg.get(fd.name) or {}).get("first_sound") if fd else None
+                st = drums_settle((out.get("hits") or {}).get("drm") or [], d)  # Andy 19:52 Dec 21: where they play every bar
+                if st is not None:
+                    dfs = st
                 out["unsure"] = unsure_spots(b, d, out.get("fills_all"), dfs, mk0.get("drop"))
             except Exception as e:  # noqa: BLE001
                 out["unsure_error"] = f"{type(e).__name__}: {e}"
@@ -4579,6 +4582,20 @@ def unsure_spots(b, d, fills=None, drum_first=None, start=None) -> list:
             continue
         keep.append({"t": round(t, 3), "why": why})
     return keep
+
+
+def drums_settle(hits, downs, bars: int = 4, per_bar: int = 3):
+    """Andy 19:52 Dec 21 (Heartbreaker: one stray drum hit at 7.6 s, the drums really start on his Bar 1 at 10.25 s): the
+    first of Scan's 1s after which the drums play in each of the next 4 bars (3+ hits a bar). None if they never do."""
+    import bisect
+    h = sorted(float(x) for x in hits or [])
+    dd = [float(x) for x in downs or []]
+    if not h:
+        return None
+    for i in range(len(dd) - bars):
+        if all(bisect.bisect_left(h, dd[j + 1] - 0.03) - bisect.bisect_left(h, dd[j] - 0.03) >= per_bar for j in range(i, i + bars)):
+            return dd[i]
+    return None
 
 
 PICKUP_BARS = 2  # Andy's card 09:38 UTC Dec 21: a lead-in up to 2 bars is skipped as a pickup
