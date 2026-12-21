@@ -258,8 +258,11 @@ def _candidates(tray: list, taken: set, md_only: bool = True) -> list:
             # (a test that rescans its songs straight away re-tracks them with md_beat_this, so any song can go in)
             continue
         try:
-            if not E.song_status(E.rel_to_path(r)):
+            p = E.rel_to_path(r)
+            if not E.song_status(p):
                 continue  # no stems yet
+            if E._his_work(r, E.mark_of(p) or {}, x, {}):  # Dec 21: set (confirmed/locked) in old tests, or his parts/fills
+                continue
         except Exception:  # noqa: BLE001
             continue
         out.append(x)

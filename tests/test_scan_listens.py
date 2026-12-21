@@ -202,3 +202,17 @@ def test_drums_settle_takes_numpy_arrays():
     hits = np.concatenate([[7.6], np.arange(10, 40, 0.5)])
     assert drums_settle(hits, downs) == 10.0
     assert drums_settle(None, downs) is None
+
+
+def test_new_test_run_skips_songs_he_set_or_worked_on(monkeypatch):
+    # Dec 21 (test 3): Make next test picked 7 songs set in old Dec 13-16 tests (confirmed + locked in their marks)
+    import engine as E
+    import testruns
+    monkeypatch.setattr(testruns.train, "_read", lambda: {"songs": {}})
+    monkeypatch.setattr(E, "answer_key", lambda: {})
+    monkeypatch.setattr(E, "song_status", lambda p: {"ok": 1})
+    monkeypatch.setattr(E, "rel_to_path", lambda r: r)
+    marks = {"A/set": {"confirmed": True, "locked": True}, "A/fills": {"fill_checked": True}, "A/free": {}}
+    monkeypatch.setattr(E, "mark_of", lambda p: marks[p])
+    tray = [{"rel": r, "st": "done", "beats_by": "md"} for r in marks]
+    assert [x["rel"] for x in testruns._candidates(tray, set())] == ["A/free"]
