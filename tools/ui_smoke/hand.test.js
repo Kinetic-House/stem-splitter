@@ -78,9 +78,16 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   // Andy's card 05:28 Dec 21: right-click a warp marker > This is a 1, and Q checks its bars against Scan's 1s
   const one = await p.evaluate(() => { const bl = barLen(), k = S.warp.findIndex((m) => Math.abs(m[0] - (10 * bl - 1)) < 1e-6); if (k < 0) return { k };
     const t = S.warp[k][1], n0 = S.warp.length; handThisIsOne(k); const m = S.warp.find((x) => Math.abs(x[1] - t) < 1e-6);
-    const r = { k, beat: m && m[0], his: m && !handThin(m), mono: S.warp.every((x, i) => !i || (x[0] > S.warp[i - 1][0] && x[1] > S.warp[i - 1][1])), fewer: S.warp.length < n0 };
+    const r = { k, beat: m && m[0], his: m && !handThin(m), mono: S.warp.every((x, i) => !i || (x[0] > S.warp[i - 1][0] && x[1] > S.warp[i - 1][1])), after: S.warp.filter((x) => x[1] > t + 0.01 && handThin(x)).length,
+      next: (S.warp.find((x) => Math.abs(x[0] - (10 * bl + 1)) < 1e-6) || [])[1] };
+    const dt = r.next != null ? +(r.next - t).toFixed(3) : null; r.dt = dt;
     handRegrid(true); return r; });
-  ok('H10f This is a 1 moves a marker on a 4 to the next bar line, his own, the bar before takes it up', one.beat === 10 * 4 && one.his && one.mono && one.fewer, one);
+  ok('H10f This is a 1 moves a marker on a 4 to the next bar line, his own, and Q warps the bars after it again from there', one.beat === 10 * 4 && one.his && one.mono && one.after > 8 && one.dt > 0.2, one);
+  // Andy 06:41 Dec 21: "im not seeing a this is a 1 in the right click of a warp marker"
+  const cm = await p.evaluate(() => { const cv = $('#cv'), r = cv.getBoundingClientRect(), k = S.warp.findIndex((m) => m[0] > 20 && handThin(m)), m = S.warp[k];
+    const x = r.left + beatToX(m[0], r.width), y = r.top + 4; cv.dispatchEvent(new MouseEvent('contextmenu', { clientX: x, clientY: y, bubbles: true, cancelable: true }));
+    const c = $('#ctx'), txt = c && c.style.display === 'block' ? c.textContent : ''; if (c) c.style.display = 'none'; return { k, txt: txt.slice(0, 200) }; });
+  ok('H10j right-click on one of Q\'s thin ticks offers This is a 1', /This is a 1/.test(cm.txt), cm);
   // Andy 05:53 Dec 21: "at 5:30 a bunch of warp markers are cluttered super fast": the bar check only fixes a real lost beat
   const bc = await p.evaluate(() => { const I = S.info, keep = I.downs, bl = barLen(), spb = 60 / handGridBpm(), a = (k) => +(10 + k * spb).toFixed(3);
     const lost = []; for (let k = 0; k <= 80; k++) if (k !== 30) lost.push([k < 30 ? k : k - 1, a(k), 0]);  // Q skipped the beat at 30: one marker spans 2 beats

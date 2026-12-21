@@ -552,5 +552,9 @@ document.addEventListener('contextmenu', (e) => {
   // Andy 02:45 Dec 15: the Intro locks to the nearest beat or & (half beat) of the grid; Option = exactly where clicked (fine)
   const rawB = onLine ? lineB : xToBeat(e.clientX), tIntro = Math.max(0, +secAt(e.altKey ? rawB : Math.round(rawB * 2) / 2).toFixed(4));
   const tOne = lineB != null ? Math.max(0, secAt(lineB)) : t, whereOne = lineB != null ? (S.playing ? ' on the playhead' : ' on the play-to line') : ' here' + where;
-  showCtx([[sw(LABC.drop) + 'Set Bar 1' + whereOne, () => tTake({ k: 'drop', t: tOne })], [sw(LABC.intro) + 'Set the Intro here' + (e.altKey ? ' (exactly, no snap)' : ' (on the nearest beat or &)'), () => tTake({ k: 'intro', t: tIntro, exact: e.altKey })]].concat(S.warp && partsNow().length ? [null, ...partMenuItems(xToBeat(e.clientX))].filter((x, j, a) => x || (j && a[j - 1])) : []), e);  // the parts band went: its menu lives on the waveform (Andy 05:33 Dec 15)
+  // Andy 06:41 Dec 21 ("im not seeing a this is a 1 in the right click of a warp marker"): in Check this menu took over the
+  // waveform's right-click, so the warp marker's own menu never showed. By hand, a warp marker under the mouse offers it here.
+  const wk = typeof handOn === 'function' && handOn() && S.warp ? S.warp.findIndex((m) => m[0] !== 0 && !handHidden(m) && Math.abs(beatToX(m[0], r.width) - x) < 7) : -1;
+  const one = wk >= 0 ? [['This is a 1 (the grid fixes from here)', () => handThisIsOne(wk)], null] : [];
+  showCtx([...one, [sw(LABC.drop) + 'Set Bar 1' + whereOne, () => tTake({ k: 'drop', t: tOne })], [sw(LABC.intro) + 'Set the Intro here' + (e.altKey ? ' (exactly, no snap)' : ' (on the nearest beat or &)'), () => tTake({ k: 'intro', t: tIntro, exact: e.altKey })]].concat(S.warp && partsNow().length ? [null, ...partMenuItems(xToBeat(e.clientX))].filter((x, j, a) => x || (j && a[j - 1])) : []), e);  // the parts band went: its menu lives on the waveform (Andy 05:33 Dec 15)
 }, true);

@@ -203,12 +203,16 @@ function quantHits() {
 // before it come off so that bar takes up the difference (what he did by hand). The marker becomes his own.
 function handThisIsOne(k) {
   if (!handOn() || !S.warp || !S.warp[k]) return; const bl = barLen(), m = S.warp[k], B = m[0], T = Math.round(B / bl) * bl, t0 = m[1];
-  if (Math.abs(B - T) < 1e-6) return toast('That marker is already on a 1', 2500);
   const d = hR3(T - B); partUndo();
   let w = S.warp.filter((x) => !(x[0] !== 0 && x[1] < t0 - 1e-6 && x[0] > Math.min(B, T) - bl - 1e-6 && handThin(x)));
   w = w.map((x) => (x[0] !== 0 && x[1] >= t0 - 1e-6 ? [hR3(x[0] + d), x[1]] : x)).filter((x) => x[1] >= t0 - 1e-6 || x[0] < T - 1e-6);
-  S.warp = w; handUnthin(t0); handFix(); S.edit.markers = true; S.dirty = true; buildTrack(); draw(); updateHdr();
-  toast(`Bar ${Math.round(T / bl) + 1} starts here`, 3000, 'The bars after it renumbered; the bar before it takes up the difference. ⌘Z undoes it.');
+  // Andy 06:40 Dec 21: "right click a warp marker to mark it as a downbeat and the grid fixes from there": Q's ticks after his
+  // 1 are cleared and Q runs again from it to the end (his own tabs stay), so every bar after counts from his 1
+  w = w.filter((x) => !(x[1] > t0 + 1e-6 && handThin(x)));
+  S.warp = w; handUnthin(t0); handFix();
+  const n = S.hand.bpm ? quantize('beat', [T, beatAt(handDur()) - 0.01], true) : 0;
+  S.edit.markers = true; S.dirty = true; buildTrack(); draw(); updateHdr();
+  toast(`Bar ${Math.round(T / bl) + 1} starts here`, 3000, (Math.abs(d) > 1e-6 ? 'The bars after it renumbered and' : 'The bars after it') + ' were warped again from your 1. ⌘Z undoes it.');
 }
 // Andy's card 05:28 Dec 21 ("Both"): after Q, its bar lines are checked against the 1s Scan heard. Where they agreed and then
 // two of Scan's 1s in a row land a beat off, Q lost or gained a beat in between: the beat goes back in (or out) at the
@@ -247,7 +251,7 @@ function handBarCheck(out) {
   }
   return fixes;
 }
-function quantize(kind, range) { handWarpOn();
+function quantize(kind, range, quiet) { handWarpOn();  // quiet: part of another step (one ⌘Z, its own toast)
   const sr = range || S.selRange; if (!S.warp || !sr || !(sr[1] - sr[0] > 0.01)) return toast('Highlight a stretch first', 3000, 'Then right-click it > Quantize, or press Q for the whole song.');
   if (handOn() && !S.hand.bpm) return toast('Tap the tempo first (T)', 3000, 'Quantize pulls hits onto your grid, so it needs your tempo.');
   S.quantLast = kind; const g = quantStep(kind), win = 0.25 * 60 / handGridBpm(), hits = quantHits();
@@ -289,9 +293,9 @@ function quantize(kind, range) { handWarpOn();
   for (const m of all) { const prev = out[out.length - 1]; if (prev && m[1] <= prev[1] + 0.01) { if (m[2] && !prev[2]) out.pop(); else continue; } out.push(m); }
   const slips = handBarCheck(out);
   const n = out.filter((m) => !m[2]).length;
-  if (!n) return toast(`${HQUANT[kind]}: nothing to add`, 3000, 'No hit sits within a 16th of a beat there, or your markers already cover it.');
-  partUndo(); S.warp = out.map((m) => [m[0], m[1]]); if (handOn()) { handFix(); const q = handQSet(); out.forEach((m) => { if (!m[2]) q.add(m[1]); }); handQKeep(q); }
-  S.edit.markers = true; S.dirty = true; buildTrack(); draw(); updateHdr();
+  if (!n) return quiet ? 0 : toast(`${HQUANT[kind]}: nothing to add`, 3000, 'No hit sits within a 16th of a beat there, or your markers already cover it.');
+  if (!quiet) partUndo(); S.warp = out.map((m) => [m[0], m[1]]); if (handOn()) { handFix(); const q = handQSet(); out.forEach((m) => { if (!m[2]) q.add(m[1]); }); handQKeep(q); }
+  S.edit.markers = true; S.dirty = true; if (quiet) return n; buildTrack(); draw(); updateHdr();
   toast(`Quantized: ${n} warp marker${n > 1 ? 's' : ''} added (${HQUANT[kind].toLowerCase()})` + (slips ? `; ${slips} lost beat${slips > 1 ? 's' : ''} put back by Scan\u2019s 1s` : ''), 3000, '⌘Z undoes it. ⌘U repeats it on another stretch.');
 }
 // Q / Shift-Q on the warp step: the whole song from Bar 1, every beat / every bar (Andy's card 23:06 Dec 20)
