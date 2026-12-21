@@ -297,33 +297,8 @@ function handRegrid(clean) {
   quantizeWhole('beat');
 }
 function quantizeWhole(kind) { if (!S.warp || !handDur()) return; quantize(kind, [0, beatAt(handDur()) - 0.01]); }
-// bars still off the grid (Andy's card 23:03 Dec 20): a loud hit more than 20 ms from its grid spot, from Bar 1 on
-function handOffBars() {
-  if (!handOn() || !S.hand.bpm) return []; const hits = hitList(); if (!hits.length) return [];
-  if (S._hob && S._hob.w === S.warp && S._hob.h === hits) return S._hob.l;
-  const g = quantStep('hit'), spb = 60 / handGridBpm(), bl = barLen(), end = beatAt(handDur()), out = new Set();
-  for (const t of hits) { const b = beatAt(t); if (b < -0.25 || b > end) continue; const q = Math.round(b / g) * g; if (Math.abs(b - q) * spb > 0.02) out.add(Math.floor(q / bl + 1e-9)); }
-  const l = [...out].filter((n) => n >= 0).sort((a, b) => a - b); S._hob = { w: S.warp, h: hits, l }; return l;
-}
-function handOffHtml(W) {
-  const l = handOffBars(); if (!l.length) return ''; const bl = barLen();
-  return l.map((n) => { const a = beatToX(n * bl, W), z = beatToX((n + 1) * bl, W); if (z < 0 || a > W) return '';
-    return `<span class="offbar" style="left:${Math.round(a) + 1}px;width:${Math.max(2, Math.round(z - a) - 2)}px" title="Bar ${n + 1}: a hit is more than 20 ms off its beat"></span>`; }).join('');
-}
-// Next on the warp step with bars still off the grid: ask once (Andy's card 23:05 Dec 20). Enter shows the first, S saves.
-function handAskOff(go) {
-  const l = handOffBars(); if (!l.length || S.hand.okOff) return false; const tr = $('#track'); if (!tr) return false;
-  let m = $('#offask'); if (!m) { m = document.createElement('div'); m.id = 'offask'; m.className = 'waveask'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Bars still off the grid'); tr.append(m); }
-  const s = l.slice(0, 4).map((n) => n + 1).join(', ') + (l.length > 4 ? '…' : ''), one = l.length === 1;
-  m.innerHTML = `<div class="la-box"><div class="la-q"><b>${l.length} bar${one ? ' is' : 's are'}</b> still off the grid (bar${one ? '' : 's'} ${s})</div><div class="la-b"><button class="la-card pri" data-oa="show"><b>Show me</b><span>Jumps to the first one. Enter</span></button><button class="la-card" data-oa="save"><b>Save anyway</b><span>Next song. S</span></button></div><div class="mut la-hint">They have the orange line under their bar number.</div></div>`;
-  const close = () => { m.remove(); removeEventListener('keydown', key, true); };
-  const show = () => { close(); const b = l[0] * barLen(); zoomTo(b - barLen(), 4 * barLen()); S.cursor = b; draw(); updateHdr(); };
-  const save = () => { close(); S.hand.okOff = true; go(); };
-  const key = (e) => { if (!$('#offask')) return removeEventListener('keydown', key, true); const k = e.key.toLowerCase(); if (!['enter', 'escape', 's'].includes(k)) return; e.preventDefault(); e.stopImmediatePropagation(); if (k === 's') save(); else show(); };
-  addEventListener('keydown', key, true);
-  m.onclick = (e) => { const b = e.target.closest('[data-oa]'); if (b) (b.dataset.oa === 'save' ? save : show)(); };
-  return true;
-}
+// (the orange off-grid bar line and Next's "bars still off" ask were removed: Andy 18:52 Dec 21, they flagged in-between
+// notes Q never moves; the stretch % along the waveform's bottom shows the warping instead)
 function quantMenuItems(sr) { return Object.entries(HQUANT).map(([k, v]) => [`Quantize: ${v.toLowerCase()}${S.quantLast === k ? ' (⌘U)' : ''}`, () => quantize(k, sr)]); }
 // Andy's grill Dec 21 09:27 ("guesses + flag unsure spots"; his own songs too, card 09:44): once the tempo is set, the bars
 // Scan is unsure of get a small orange flag over their number (engine.unsure_spots: drums coming in, the 1 after a fill,
