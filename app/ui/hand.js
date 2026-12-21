@@ -206,7 +206,8 @@ function quantize(kind, range) { handWarpOn();
   const mine = handMine(S.warp), keep = mine.map((m) => m[0]), add = [];
   // Andy 05:17 Dec 21 "make drum fills not get warped and land on the original song's down beat": no markers inside a fill
   // (Scan's guesses and his), so it plays as the drummer played it; the 1 after it is pinned to the grid like any beat
-  const fl = (typeof fillsNow === 'function' ? fillsNow() : []).filter((f) => !f.removed && f.t).map((f) => [+f.t[0], +f.t[1]]);
+  const fs = typeof fillsNow === 'function' ? fillsNow() : [], gone = fs.filter((f) => f.removed && f.t), over = (a, z) => gone.some((f) => a < +f.t[1] && z > +f.t[0]);
+  const fl = fs.filter((f) => !f.removed && f.t).concat((S.info && S.info.fills_all) || []).map((f) => [+f.t[0], +f.t[1]]).filter(([a, z]) => z > a && !over(a, z));  // every fill Scan hears (Andy 05:20), less any he deleted
   // walk the stretch in order, each spot guessed from the last hit found, so a song drifting off the grid is followed
   const b0 = Math.max(0, Math.ceil((sr[0] - 1e-6) / g) * g);  // free-time intros before Bar 1 are left alone
   const before = mine.filter((m) => m[0] <= b0).pop(); let prev = before ? [before[0], before[1]] : [b0, secAt(b0)], spb = 60 / handGridBpm();
