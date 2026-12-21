@@ -21,7 +21,7 @@ import numpy as np
 
 import engine as E
 
-VERSION = 4
+VERSION = 5
 TONAL_RANGES = ((40, 150), (150, 400), (400, 1000), (1000, 2500), (2500, 6000))
 REPEAT_MIN = 0.35   # how alike neighbouring bars' attack patterns must be for an instrument to count as repeating
 WINDOW_BARS = 8     # the repeating instrument is picked per 8 bars, so it can change from verse to chorus
@@ -83,14 +83,22 @@ def drum_kinds(song: Path) -> dict | None:
     return _cache(song, "drumkinds", make)
 
 
-def drum_rule(kinds: dict | None, bar: float) -> list:
-    """Kick and snare, plus the other drum hits only where no kick or snare plays within a bar (Andy 02:26 Dec 21)."""
+def drum_rule(kinds: dict | None, bar: float, beats=None, win: float = 0.06) -> list:
+    """Kick and snare, plus the other drum hits only where no kick or snare plays within a bar (Andy 02:26 Dec 21).
+    With beats: a beat that no kick or snare lands on (within `win` s) also takes the other drum hit nearest it, so
+    songs carried by sleigh bells, wood blocks or light percussion (God Only Knows, Dec 21) get a mark on every beat."""
     if not kinds:
         return []
     main = sorted(kinds.get("kick", []) + kinds.get("snare", []))
-    keep = [t for t in kinds.get("other", [])
-            if bisect.bisect_right(main, t + bar) - bisect.bisect_left(main, t - bar) == 0]
-    return sorted(main + keep)
+    oth = sorted(kinds.get("other", []))
+    keep = {t for t in oth if bisect.bisect_right(main, t + bar) - bisect.bisect_left(main, t - bar) == 0}
+    for b in beats or []:
+        if bisect.bisect_right(main, b + win) - bisect.bisect_left(main, b - win):
+            continue
+        lo, hi = bisect.bisect_left(oth, b - win), bisect.bisect_right(oth, b + win)
+        if hi > lo:
+            keep.add(min(oth[lo:hi], key=lambda t: abs(t - b)))
+    return sorted(main + list(keep))
 
 
 def _pattern(hits, downs, a: float, z: float, slots: int = 16):
@@ -187,7 +195,7 @@ def song_hits(song: Path, beats=None, downs=None) -> dict:
         import soundfile as sf
         dur = sf.info(str(song)).duration
         bar = _bar_len(beats)
-        drm = drum_rule(drum_kinds(song), bar)
+        drm = drum_rule(drum_kinds(song), bar, beats)
         ton_whole = tonal_repeating(song, beats, downs, [(0.0, dur)])
         quiet = drumless_spans(drm, dur) if drm else [(0.0, dur)]
         ton_quiet = [t for t in ton_whole if any(a <= t < z for a, z in quiet)]
