@@ -10,6 +10,8 @@ const IC = {
   stop: '<path d="M5 5h14v14H5z" />',
   bulb: '<path d="M9 16v-2.5C7.2 12.4 6 10.4 6 8.5a6 6 0 0 1 12 0c0 1.9-1.2 3.9-3 5V16z" /><path d="M9 19h6M10 22h4" />',
   fold: '<path d="M3 5h7l2 2h9v12H3z" /><path d="M3 9h18" />',  // Live's browser folder
+  padsin: '<path d="M3 4h18v16H3zM9 4v16" /><path d="m16 9-3 3 3 3" />',  // fold the pads away (Andy 2026-12-21)
+  padsout: '<path d="M3 4h18v16H3zM9 4v16" /><path d="m13 9 3 3-3 3" />',  // bring the pads back
   home: '<path d="M4 20V10l8-6 8 6v10z" /><path d="M10 20v-6h4v6" />',
   tests: '<path d="M9 3v6l-5 11h16l-5-11V3" /><path d="M8 3h8M6.5 15h11" />',  // squared flask (Andy: not a tick box, ticks mean Check)
   exp: '<path d="M12 3v12" /><path d="m7 8 5-5 5 5" /><path d="M4 15v5h16v-5" />',  // square up-arrow (Andy 05:55)
