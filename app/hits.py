@@ -21,7 +21,7 @@ import numpy as np
 
 import engine as E
 
-VERSION = 3
+VERSION = 4
 TONAL_RANGES = ((40, 150), (150, 400), (400, 1000), (1000, 2500), (2500, 6000))
 REPEAT_MIN = 0.35   # how alike neighbouring bars' attack patterns must be for an instrument to count as repeating
 WINDOW_BARS = 8     # the repeating instrument is picked per 8 bars, so it can change from verse to chorus
@@ -72,9 +72,9 @@ def drum_kinds(song: Path) -> dict | None:
                      + [(x, "other") for x in k.get("hat", [])])
         ts = [x for x, _ in lab]
         out = {"kick": [], "snare": [], "other": []}
-        for t in allh:  # each flux hit takes the kind of the sorter's nearest peak (its frames sit ~23 ms early)
+        for t in allh:  # each flux hit takes the kind of the sorter's nearest peak (its frames sit ~23 ms before flux's time, ~35 ms before the transient)
             i = bisect.bisect_left(ts, t)
-            js = [j for j in (i - 1, i) if 0 <= j < len(ts) and abs(ts[j] - t) <= 0.04]
+            js = [j for j in (i - 1, i) if 0 <= j < len(ts) and abs(ts[j] - t) <= 0.05]
             kind = lab[min(js, key=lambda j: abs(ts[j] - t))][1] if js else "other"
             out[kind].append(t)
         if not k:  # no sorter: every hit is a main hit (the old way)
