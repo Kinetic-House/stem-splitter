@@ -56,11 +56,15 @@ async function decode1(rel) {
   const ab = await actx.decodeAudioData(buf);
   const ch = ab.numberOfChannels, n = ab.length, data = [];
   for (let c = 0; c < ch; c++) data.push(ab.getChannelData(c));
-  const B = 256, nb = Math.ceil(n / B), mn = new Float32Array(nb), mx = new Float32Array(nb);
-  for (let i = 0; i < nb; i++) { let lo = 1, hi = -1; const a = i * B, z = Math.min(n, a + B); for (let c = 0; c < ch; c++) { const d = data[c]; for (let j = a; j < z; j++) { const v = d[j]; if (v < lo) lo = v; if (v > hi) hi = v; } } mn[i] = lo; mx[i] = hi; }
-  const mnc = [], mxc = [];
-  if (ch > 1) for (let c = 0; c < 2; c++) { const a0 = new Float32Array(nb), a1 = new Float32Array(nb), d = data[c]; for (let i = 0; i < nb; i++) { let lo = 1, hi = -1; const s0 = i * B, z = Math.min(n, s0 + B); for (let j = s0; j < z; j++) { const v = d[j]; if (v < lo) lo = v; if (v > hi) hi = v; } a0[i] = lo; a1[i] = hi; } mnc.push(a0); mxc.push(a1); }
-  const r = { ab, sr: ab.sampleRate, n, data, B, mn, mx, mnc: ch > 1 ? mnc : null, mxc: ch > 1 ? mxc : null, dur: ab.duration, sig };
+  // the waveform's summaries: every 32 samples' lowest and highest (fine), and every 256 (B), for all channels and for each
+  // of the first two (Live's L/R view); the fine level keeps the per-column edge scan short while the song plays
+  const B = 256, F = 32, sumOf = (chs) => { const nf = Math.ceil(n / F), fmn = new Float32Array(nf), fmx = new Float32Array(nf);
+    for (let i = 0; i < nf; i++) { let lo = 1, hi = -1; const a = i * F, z = Math.min(n, a + F); for (const d of chs) for (let j = a; j < z; j++) { const v = d[j]; if (v < lo) lo = v; if (v > hi) hi = v; } fmn[i] = lo; fmx[i] = hi; }
+    const k = B / F, nb = Math.ceil(n / B), mn = new Float32Array(nb), mx = new Float32Array(nb);
+    for (let i = 0; i < nb; i++) { let lo = 1, hi = -1; for (let j = i * k, z = Math.min(nf, j + k); j < z; j++) { if (fmn[j] < lo) lo = fmn[j]; if (fmx[j] > hi) hi = fmx[j]; } mn[i] = lo; mx[i] = hi; }
+    return { mn, mx, fmn, fmx }; };
+  const all = sumOf(data), per = ch > 1 ? [sumOf([data[0]]), sumOf([data[1]])] : null;
+  const r = { ab, sr: ab.sampleRate, n, data, B, F, mn: all.mn, mx: all.mx, fmn: all.fmn, fmx: all.fmx, per, mnc: per ? per.map((x) => x.mn) : null, mxc: per ? per.map((x) => x.mx) : null, dur: ab.duration, sig };
   if (!audioKeep.size || audioKeep.has(rel)) audioCache[rel] = r; return r;
 }
 // Andy 00:33 Dec 15 (card): switching to a folder the open song isn't in closes the song (empty waveform)
@@ -178,7 +182,10 @@ function dropTime() {
 }
 function interp(x, pts, xi, yi) {
   if (pts.length < 2) return x;
-  let k = 0; while (k < pts.length - 2 && pts[k + 1][xi] < x) k++;
+  // the stretch x falls in, found by halving (the same stretch the old one-by-one walk found): a song Quantized every
+  // beat has ~400 markers and the waveform asks this twice per pixel column on every frame while it plays
+  let lo = 1, hi = pts.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (pts[m][xi] < x) lo = m + 1; else hi = m; }
+  const k = lo - 1;
   const a = pts[k], b = pts[k + 1]; return a[yi] + (x - a[xi]) * (b[yi] - a[yi]) / ((b[xi] - a[xi]) || 1e-9);
 }
 const secAt = (beat, pts = mapPts()) => interp(beat, pts, 0, 1);
@@ -991,6 +998,15 @@ function introOff() { return false;  // Andy 07:36 Dec 16: the Intro no longer p
   const p = bpos(b); return Math.min(p, barLen() - p) > 0.25; }
 async function introFix() { if (!introOff()) return; if (isLocked()) return toast(VER_MSG, 3000, VER_TIP);
   undoBegin(); S.edit.fit_intro = true; const ok = await saveSong(false, true); delete S.edit.fit_intro; undoEnd(); if (!ok) toast('The grid could not be fitted to your Intro.', 4000); }
+// the lowest and highest sample of audio a in samples [u, v), into WPK: whole 32-sample summaries inside, real samples at the
+// two ragged ends (the same answer as reading every sample, a fraction of the work)
+const WPK = new Float32Array(2);
+function wavePeak(a, u, v) {
+  let lo = 1, hi = -1; const F = a.F, f0 = F ? Math.ceil(u / F) : 0, f1 = F ? Math.floor(v / F) : 0;
+  const raw = (x, y) => { for (const d of a.data) for (let i = x; i < y; i++) { const s = d[i]; if (s < lo) lo = s; if (s > hi) hi = s; } };
+  if (!a.fmn || f1 <= f0) raw(u, v); else { raw(u, f0 * F); raw(f1 * F, v); for (let i = f0; i < f1; i++) { if (a.fmn[i] < lo) lo = a.fmn[i]; if (a.fmx[i] > hi) hi = a.fmx[i]; } }
+  WPK[0] = lo; WPK[1] = hi;
+}
 function draw() {
   const cv = $('#cv'); if (!cv || !S.full) return; if (typeof handFix === 'function') handFix(); warpFollow(); if (typeof wpPrewarm === 'function' && !S.playing) wpPrewarm(); clampView(); renderPads(); renderBands(cv.clientWidth);  // first: a band that grows changes the canvas height
   barCounter();
@@ -1018,8 +1034,8 @@ function draw() {
       const t0 = secAt(S.p0 + x * bpp), t1 = secAt(S.p0 + (x + 1) * bpp); if (t1 <= 0 || t0 * a.sr >= a.n) continue;  /* Andy 06:47: nothing before the file's start or after its end (was a solid block) */
       const s0 = Math.max(0, Math.floor(t0 * a.sr)), s1 = Math.min(a.n, Math.max(s0 + 1, Math.ceil(t1 * a.sr))), b0 = Math.ceil(s0 / a.B), b1 = Math.floor(s1 / a.B);
       let lo = 1, hi = -1;
-      const raw = (u, v) => { for (const d of a.data) for (let i = u; i < v; i++) { const y = d[i]; if (y < lo) lo = y; if (y > hi) hi = y; } };
-      if (b1 <= b0) raw(s0, s1); else { raw(s0, b0 * a.B); raw(b1 * a.B, s1); for (let i = b0; i < b1; i++) { if (a.mn[i] < lo) lo = a.mn[i]; if (a.mx[i] > hi) hi = a.mx[i]; } }
+      if (b1 <= b0) { wavePeak(a, s0, s1); lo = WPK[0]; hi = WPK[1]; } else { wavePeak(a, s0, b0 * a.B); lo = WPK[0]; hi = WPK[1]; wavePeak(a, b1 * a.B, s1); if (WPK[0] < lo) lo = WPK[0]; if (WPK[1] > hi) hi = WPK[1];
+        for (let i = b0; i < b1; i++) { if (a.mn[i] < lo) lo = a.mn[i]; if (a.mx[i] > hi) hi = a.mx[i]; } }
       if (hi < lo) continue;
       if (half) { const pk = Math.max(Math.abs(lo), Math.abs(hi)); g.fillRect(x, y0 + h - pk * h, 1, Math.max(1, pk * h)); }  /* one-sided: peaks grow up from the bottom */
       else g.fillRect(x, y0 + h / 2 - hi * h / 2, 1, Math.max(1, (hi - lo) * h / 2));
@@ -1031,7 +1047,7 @@ function draw() {
     if (ws === 'mono') return drawWave(a, color, 25, H - 25, 1);
     if (ws === 'half') return drawWave(a, color, 25, H - 25 - 4, 1, true);
     if (a.data.length < 2) return drawWave(a, color, 25, H - 25, 1);
-    const one = (ch) => Object.assign({}, a, { data: [a.data[ch]], mn: a.mnc ? a.mnc[ch] : a.mn, mx: a.mxc ? a.mxc[ch] : a.mx });
+    const one = (ch) => Object.assign({}, a, { data: [a.data[ch]], mn: a.mnc ? a.mnc[ch] : a.mn, mx: a.mxc ? a.mxc[ch] : a.mx, fmn: a.per ? a.per[ch].fmn : a.fmn, fmx: a.per ? a.per[ch].fmx : a.fmx });
     const h = (H - 25) / 2; drawWave(one(0), color, 25, h, 1); drawWave(one(1), color, 25 + h, h, 1);
   }
   if (lanes && lanes.length) { const lh = H / lanes.length; lanes.forEach(([t, a], k) => { drawWave(a, COLORS[t], k * lh, lh, t === S.clip ? .95 : .35); g.fillStyle = '#111'; g.fillRect(0, (k + 1) * lh - 1, W, 1); }); }
@@ -1120,7 +1136,7 @@ function draw() {
   if (S.q && S.q.topic === 'drop') for (const [, t] of qFlags()) { const bx = beatToX(beatAt(t), W); if (bx < -10 || bx > W - 30) continue; html += `<span class="bar1 guess" style="left:${Math.round(bx)}px" title="Scan's Bar 1 guess"><b>1</b></span>`; }  // Andy 16:52 Dec 18: the guess looks like Bar 1, outline only
   { const pb = $('#partsband'), cvh = $('#cv'); if (pb && cvh) { const sr = $('#secrow'), t0 = sr ? sr.offsetTop : cvh.offsetTop + WARP_LANE, lift = cvh.offsetTop + WARP_LANE - t0;  /* Andy 16:39 Dec 15: part names = a full-width bar above the bar numbers; the part spans reach down over the waveform */
     pb.style.top = t0 + 'px'; pb.style.height = Math.max(0, cvh.offsetHeight - WARP_LANE + lift) + 'px'; pb.style.setProperty('--lift', lift + 'px'); } }
-  if (S.playing && S.playBeat != null) { const x = Math.round(beatToX(S.playBeat, W)); g.fillStyle = '#ffffff'; g.fillRect(x - 1, 0, 2, H); }  // real-time playhead: full height, in front (Andy 06:53 Dec 16)
+  // the real-time playhead (full height, in front, Andy 06:53 Dec 16) is drawn after everything else: playback.js playLine
   { const pb = $('#partsband'); if (pb) { const ps = S.warp ? partsNow() : [], labs = partLabels(ps);  // UI audit item 3: parts under the bar numbers, like Live's locators
     pb.innerHTML = ps.map((p, i) => { const a = beatToX(p.b, W), z = i + 1 < ps.length ? beatToX(ps[i + 1].b, W) : partEndX(W); if (z < 0 || a > W) return '';
       const gs = partGuess(p), lab = labs[i];  /* no "?": the thin edges say it's Scan's guess (Andy 2026-12-17) */
@@ -1138,6 +1154,7 @@ function draw() {
   layoutStemCol();
   if (typeof handOffHtml === 'function') html += handOffHtml(W);  // by hand: bars still off the grid (Andy's card 23:03 Dec 20)
   ru.innerHTML = html;  // part borders on top of the bar numbers (Andy 07:47 Dec 16)  // Andy 00:21 Dec 16: no Grid chip; right-click the bar numbers for the grid (rulerMenu)
-  updateHdr();
+  // while it plays, the header and its question box follow a few times a second, not on every frame (playback.js drawPlaying)
+  if (!S.tickDraw || !(performance.now() - (S.hdrT || 0) < 250)) { S.hdrT = performance.now(); updateHdr(); }
 }
 
