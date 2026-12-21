@@ -87,6 +87,17 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   const own = await p.evaluate(() => { const bl = barLen(); S.info.unsure = [{ t: secAt(6 * bl), why: 'After a fill' }]; draw(); return { scan: !!S.hand.scan, l: handUnsure().map((x) => x.n), flags: document.querySelectorAll('#ruler .unsure').length }; });
   ok('H10l his own song (from scratch) shows Scan\'s unsure flags too once the tempo is set', !own.scan && own.l.join() === '6', own);
   await p.evaluate(() => { S.info.unsure = []; draw(); });
+  // Andy 16:39 Dec 21 (Sealand: no snare, steady 8ths): Q drifted onto the "and"s and its beat length crept up until every beat
+  // after his 1 was Squeezed. Q now comes back onto Scan's beats in a steady stretch and never makes a beat over 1.33x / under 0.75x.
+  const sea = await p.evaluate(() => { const I = S.info, keep = { hits: I.hits, beats: I.beats, fills: I.fills_all }, bl = barLen(), spb = 60 / handGridBpm(), w0 = S.warp.map((m) => m.slice()), q0 = [...handQSet()];
+    const t0 = secAt(0), e8 = []; for (let k = 0; k < 2 * 200; k++) e8.push(+(t0 + k * spb / 2).toFixed(4));
+    I.hits = Object.assign({}, I.hits, { drm: e8, ful: e8 }); I.beats = e8.filter((x, k) => k % 2 === 0); I.fills_all = []; S._hob = null;
+    const off = +(secAt(6 * bl) + spb / 2).toFixed(4); S.warp = [[0, t0], [6 * bl, off]]; handQKeep(new Set([off])); handFix();
+    quantize('beat', [6 * bl, 20 * bl], true);
+    const after = S.warp.filter((m) => m[0] >= 7 * bl && m[0] <= 20 * bl), onBeat = after.filter((m) => I.beats.some((b) => Math.abs(b - m[1]) < 0.04)).length;
+    const r = { n: after.length, onBeat, st: handStretches().length };
+    Object.assign(I, { hits: keep.hits, beats: keep.beats, fills_all: keep.fills }); S._hob = null; S.warp = w0; handQKeep(new Set(q0)); handFix(); return r; });
+  ok('H10m steady 8ths, no snare: Q comes back onto Scan\'s beats and no beat is Squeezed or Stretched', sea.n > 40 && sea.onBeat >= sea.n - 2 && sea.st === 0, sea);
   // Andy 06:41 Dec 21: "im not seeing a this is a 1 in the right click of a warp marker"
   const cm = await p.evaluate(() => { const cv = $('#cv'), r = cv.getBoundingClientRect(), k = S.warp.findIndex((m) => m[0] > 20 && handThin(m)), m = S.warp[k];
     const x = r.left + beatToX(m[0], r.width), y = r.top + 4; cv.dispatchEvent(new MouseEvent('contextmenu', { clientX: x, clientY: y, bubbles: true, cancelable: true }));

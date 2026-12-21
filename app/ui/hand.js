@@ -275,10 +275,18 @@ function quantize(kind, range, quiet) { handWarpOn();  // quiet: part of another
   const near = (x, w) => { let lo = 0, hi = hits.length; while (lo < hi) { const m = (lo + hi) >> 1; if (hits[m] < x) lo = m + 1; else hi = m; }
     const c = [hits[lo - 1], hits[lo]].filter((h) => h != null).sort((p, q) => Math.abs(p - x) - Math.abs(q - x))[0]; return c != null && Math.abs(c - x) <= w ? c : x; };
   const b0 = Math.max(0, Math.ceil((sr[0] - 1e-6) / g) * g);  // free-time intros before Bar 1 are left alone
-  const before = mine.filter((m) => m[0] <= b0).pop(); let prev = before ? [before[0], before[1]] : [b0, secAt(b0)], spb = 60 / handGridBpm();
+  const before = mine.filter((m) => m[0] <= b0).pop(); let prev = before ? [before[0], before[1]] : [b0, secAt(b0)];
+  // Andy 16:39 Dec 21 (Sealand, no snare, steady 8ths): the beat length Q follows could creep up a 16th at a time until each
+  // beat took 3 eighths of audio, and every beat after his 1 came out "Squeezed". The beat length now stays within 15% of
+  // his tempo, a hit that would make a beat play under 0.75x or over 1.33x is skipped, and where Scan heard a beat the hit
+  // on Scan's beat wins over an off-beat one (with 8ths everywhere Q drifted onto the "and"s).
+  const grid = 60 / handGridBpm(), clampSpb = (x) => Math.min(1.15 * grid, Math.max(grid / 1.15, x)); let spb = grid, prevHis = !!before && !handThin(before);
+  const sbt = ((S.info && S.info.beats) || []).slice().sort((a, b) => a - b);
+  const nearIn = (arr, x, w) => { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m] < x) lo = m + 1; else hi = m; }
+    const c = [arr[lo - 1], arr[lo]].filter((h) => h != null).sort((p, q) => Math.abs(p - x) - Math.abs(q - x))[0]; return c != null && Math.abs(c - x) <= w ? c : null; };
   for (let b = b0; b <= sr[1] + 1e-6; b += g) {
     const B = hR3(Math.round(b / g) * g), own = mine.find((m) => Math.abs(m[0] - B) < 1e-6);
-    if (own) { prev = [own[0], own[1]]; continue; }
+    if (own) { prev = [own[0], own[1]]; prevHis = !handThin(own); spb = grid; continue; }  // each marker already there starts the guess afresh at his tempo
     if (B === 0 || keep.some((x) => Math.abs(x - B) < Math.min(g, 1) / 2 - 1e-6)) continue;  // his markers stay
     const t = prev[1] + (B - prev[0]) * spb; if (fl.some(([a, z]) => t > a + 0.03 && t < z - 0.03)) continue;  // inside a drum fill: it plays as recorded
     // Andy 06:31 Dec 21 ("after the fill on beat 40 its not on the downbeat"): guessing across a 5-bar fill from the beat
@@ -289,13 +297,19 @@ function quantize(kind, range, quiet) { handWarpOn();  // quiet: part of another
       const Bd = prev[0] + (d - prev[1]) / spb, Bb = hR3(Math.round(Bd / bl) * bl), c = near(d, 0.03);
       if (Bb > prev[0] && Math.abs(Bd - Bb) <= 1.5) {
         const his = mine.find((m) => Math.abs(m[0] - Bb) < 0.5), p1 = his ? [his[0], his[1]] : [Bb, c]; if (!his) add.push([Bb, hR3(c)]);
-        spb = (p1[1] - prev[1]) / (p1[0] - prev[0]); prev = p1;
+        spb = clampSpb((p1[1] - prev[1]) / (p1[0] - prev[0])); prev = p1;
         b = Bb; continue; } }
     let lo = 0, hi = hits.length; while (lo < hi) { const m = (lo + hi) >> 1; if (hits[m] < t) lo = m + 1; else hi = m; }
-    const c = [hits[lo - 1], hits[lo]].filter((h) => h != null).sort((p, q) => Math.abs(p - t) - Math.abs(q - t))[0];
+    let c = [hits[lo - 1], hits[lo]].filter((h) => h != null).sort((p, q) => Math.abs(p - t) - Math.abs(q - t))[0];
     if (c == null || Math.abs(c - t) > win) continue;  // no hit within a 16th: that spot is skipped
-    if (B - prev[0] >= 0.99) spb = 0.5 * spb + 0.5 * (c - prev[1]) / (B - prev[0]);
-    add.push([B, hR3(c)]); prev = [B, c];
+    // a beat Scan heard within half a beat, with a hit right on it and on Scan's 2 beats before it (a steady stretch), wins:
+    // Q comes back off the "and"s after a loose breakdown. Not right after one of his own markers that disagrees with Scan.
+    if (Math.abs(B - Math.round(B)) < 1e-6) { const sb = nearIn(sbt, t, 0.5 * spb), i = sb == null ? -1 : sbt.indexOf(sb);
+      const onIt = (k) => k >= 0 && nearIn(hits, sbt[k], 0.04) != null, hisOff = prevHis && nearIn(sbt, prev[1], win) == null;
+      if (i >= 2 && onIt(i) && onIt(i - 1) && onIt(i - 2) && !hisOff) c = nearIn(hits, sb, 0.04); }
+    const rr = (c - prev[1]) / (B - prev[0]) / grid; if (B - prev[0] <= 2.01 && (rr < 0.75 || rr > 1.33)) continue;
+    if (B - prev[0] >= 0.99) spb = clampSpb(0.5 * spb + 0.5 * (c - prev[1]) / (B - prev[0]));
+    add.push([B, hR3(c)]); prev = [B, c]; prevHis = false;
   }
   // in order on both sides (beats and seconds), so no stretch runs backwards; a new marker crossing one of his loses
   const all = mine.map((m) => [m[0], m[1], 1]).concat(add.map((m) => [m[0], m[1], 0])).sort((p, q) => p[0] - q[0]), out = [];
