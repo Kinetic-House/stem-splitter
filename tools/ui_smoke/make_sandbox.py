@@ -8,12 +8,13 @@ R = SB / "Music Stems"; S = SB / "state"
 os.environ.update(STEMAPP_ROOT=str(R), STEMAPP_STATE=str(S), STEMAPP_HOME=str(SB / "Stem App"), STEMAPP_NOTEBOOKS=str(SB / "nb"))
 sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[2] / "app"))
 import engine as E
-sr = 22050; bpm = 100.0; beat = 60/bpm
+sr = int(os.environ.get("SANDBOX_SR", 22050)); bpm = 100.0; beat = 60/bpm
 songs = [("Alina Baraz","Night and Morning","A#m"),("Alina Baraz","Electric Khalid","A#m"),("Ariana Grande","Break Up With Your Girlfriend Im Bored","Am"),("Billie Eilish","Getting Older","G"),("FKA twigs","Glass & Patron","F#m"),("Janet Jackson","When I Think Of You","C")]
 d = R/"R&B"/"New R&B"; (d/"Stems").mkdir(parents=True, exist_ok=True)
 (R/"Classic Rock & Pop"/"70's").mkdir(parents=True, exist_ok=True)
 rng = np.random.default_rng(1)
-dur = 90.0; n = int(dur*sr); t = np.arange(n)/sr
+dur = float(os.environ.get("SANDBOX_DUR", 90.0));  # SANDBOX_DUR/SANDBOX_SR: longer, real-rate songs for tools/ui_smoke/warpspeed.js
+n = int(dur*sr); t = np.arange(n)/sr
 rels=[]
 for i,(a,ti,k) in enumerate(songs):
     base = f"{a} - {ti} - {k}"

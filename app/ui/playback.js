@@ -56,7 +56,7 @@ function play(tag, at, loopSecs, pre, mix) {  // pre: seconds of silence first (
   const tick = () => { if (!S.playing) return; let u = u0 + actx.currentTime - c0; if (LU && u >= LU[1]) u = LU[0] + ((u - LU[0]) % (LU[1] - LU[0])); S.playBeat = S.pm.beat(u);
     if (followOn() && !S.followPaused && !ptrDown && !creep) { const pb = S.playBeat; // ADR 0079 item 5: turn one page at the right edge, jump if off screen
       if (pb < S.p0 || pb > S.p0 + S.span) S.p0 = pb - S.span * 0.25; else if (pb > S.p0 + S.span * 0.75) S.p0 = pb - S.span * 0.75; }  /* Andy 19:54: scroll smoothly once the playhead passes 3/4 of the screen, so it never reaches the edge */
-    wpFollowEdit(); draw(); rafId = requestAnimationFrame(tick); };
+    wpFollowEdit(); drawPlaying(); rafId = requestAnimationFrame(tick); };
   const me = src; src.onended = () => { if (S.playing && src === me) stop(); }; tick(); // an old source ending must not stop the new one
   startClicks(u0, c0, LU);
   // playing the part around Bar 1: move onto the whole copy, from where it is, as soon as that is made
@@ -64,6 +64,26 @@ function play(tag, at, loopSecs, pre, mix) {  // pre: seconds of silence first (
   if (tl && part.length) Promise.all(part.map((x) => x.p)).then(() => { if (playTok !== tok || !S.playing) return; let u = u0 + Math.max(0, actx.currentTime - c0); if (LU && u >= LU[1]) u = LU[0] + ((u - LU[0]) % (LU[1] - LU[0]));  // the clock, not the last drawn frame
     play(tag, Math.max(0, secAt(S.pm.beat(u))), loopSecs, 0, mix); });
 }
+// Andy 04:45 Dec 21 "why when I warp and play back it's very sluggish": every frame while a song played used to draw the whole
+// song view again (waveform, ruler, parts, the header and its question box), over half of each frame. Now the play line
+// moves over a saved picture of the view; the view itself is drawn again when it scrolls or changes, and every 100 ms.
+const PLAY_REDRAW_MS = 100;
+const PV = { snap: null, k: '', t: 0 };
+function drawPlaying() {
+  const cv = $('#cv'); if (!cv) return draw();
+  const k = S.p0 + '|' + S.span + '|' + cv.width + '|' + cv.height + '|' + (S.view || '');
+  if (!PV.snap || PV.k !== k || !(performance.now() - PV.t < PLAY_REDRAW_MS)) { S.tickDraw = true; try { draw(); } finally { S.tickDraw = false; } return; }
+  const g = cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(PV.snap, 0, 0); playLine(cv); barCounter();
+}
+// the play line, full height, in front of everything (Andy 06:53 Dec 16)
+function playLine(cv) { if (!S.playing || S.playBeat == null) return; const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight, g = cv.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); const x = Math.round(beatToX(S.playBeat, W)); g.fillStyle = '#ffffff'; g.fillRect(x - 1, 0, 2, H); }
+// after every whole draw (and the screens' own layers on top of it): keep a picture of the view while playing, then the play line
+onAfter('draw', 'playline', 99, () => { const cv = $('#cv'); if (!cv || !S.full) return;
+  if (S.playing) { if (!PV.snap) PV.snap = document.createElement('canvas'); const c = PV.snap; if (c.width !== cv.width || c.height !== cv.height) { c.width = cv.width; c.height = cv.height; }
+    const g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height); g.drawImage(cv, 0, 0); PV.k = S.p0 + '|' + S.span + '|' + cv.width + '|' + cv.height + '|' + (S.view || ''); PV.t = performance.now(); }
+  else PV.snap = null;
+  playLine(cv); });
 // one song file's way out when a rack pad plays: high-pass (24 dB, as the rack's Clean filter) > level > out. S.rkNodes[tag] is the level.
 function mixNode(tag, mix) { const m = mix[tag] || { g: 0 }, g = actx.createGain(); g.gain.value = m.g; g.connect(outNode()); let head = g;
   if (m.hp > 0) for (let k = 0; k < 2; k++) { const f = actx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = m.hp; f.Q.value = 0.707; f.connect(head); head = f; }
