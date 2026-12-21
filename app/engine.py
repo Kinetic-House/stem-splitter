@@ -1865,6 +1865,12 @@ def song_info(rel: str, compute_beats: bool = True):
                 import hits as H
                 sh = H.song_hits(song, b, d)
                 out["hits"] = {k: sh[k] for k in ("ful", "drm", "ton", "vox")}
+                try:  # Andy 20:23 Dec 21 (Barry White): every drum onset, fills included, for lining up a pickup before Bar 1
+                    ra = stem_hits(song, "drm")  # (hits["drm"] keeps only the main pattern, which dropped the fill into Bar 1)
+                    if ra is not None:
+                        out["drm_all"] = [round(float(t), 4) for t in ra]
+                except Exception as e:  # noqa: BLE001
+                    out["drm_all_error"] = f"{type(e).__name__}: {e}"
                 if sh["ful"]:
                     out["drum_hits"] = sh["ful"]
                 dk = H.drum_kinds(song)  # Andy 19:01 Dec 21: where the snare sits tells half-time / double time

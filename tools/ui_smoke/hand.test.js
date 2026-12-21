@@ -110,12 +110,12 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   ok('H10n a 68 opening in a song set at 90: Q puts one marker per played beat (beat 64 = the 64th hit), none made up', boy.n > 120 && boy.onBeat >= boy.n - 2 && Math.abs(boy.at64 - boy.want) < 0.03, boy);
   // Andy's pickup grill 20:06-20:11 Dec 21: a lead-in before Bar 1 gets one marker on its first note (nearest 16th); if its
   // other hits then sit off, each is lined up to its nearest 1/32
-  const pu = await p.evaluate(() => { const I = S.info, keep = I.hits, w0 = S.warp.map((m) => m.slice()), spb = 60 / handGridBpm(), b1 = secAt(0);
+  const pu = await p.evaluate(() => { const I = S.info, keep = I.hits, keepAll = I.drm_all, w0 = S.warp.map((m) => m.slice()), spb = 60 / handGridBpm(), b1 = secAt(0);
     const run = (offs) => { I.hits = Object.assign({}, keep, { vox: [], ton: [], drm: offs.map(([b, e]) => +(b1 + b * spb + e).toFixed(4)).concat((keep.drm || []).filter((t) => t > b1 - 0.01)) });
-      S.warp = w0.map((m) => m.slice()); handRegrid(true); return S.warp.filter((m) => m[0] < 0 && !handEdge(m)).map((m) => [m[0], +m[1].toFixed(3)]); };
+      I.drm_all = I.hits.drm; S.warp = w0.map((m) => m.slice()); handRegrid(true); return S.warp.filter((m) => m[0] < 0 && !handEdge(m)).map((m) => [m[0], +m[1].toFixed(3)]); };
     const tight = run([[-0.75, -0.02], [-0.5, -0.015], [-0.25, -0.02]]);
     const loose = run([[-0.75, -0.02], [-0.5, 0.05], [-0.25, -0.06]]);
-    I.hits = keep; S.warp = w0; handRegrid(true); return { tight, loose, b1 }; });
+    I.hits = keep; I.drm_all = keepAll; S.warp = w0; handRegrid(true); return { tight, loose, b1 }; });
   ok('H10p a pickup into Bar 1: one marker on its first note (16th), and each hit lined up to its 1/32 only when they sit off', pu.tight.length === 1 && pu.tight[0][0] === -0.75 && pu.loose.length >= 2 && pu.loose.every((m) => Math.abs(8 * m[0] - Math.round(8 * m[0])) < 1e-6), pu);
   // Andy 06:41 Dec 21: "im not seeing a this is a 1 in the right click of a warp marker"
   const cm = await p.evaluate(() => { const cv = $('#cv'), r = cv.getBoundingClientRect(), k = S.warp.findIndex((m) => m[0] > 20 && handThin(m)), m = S.warp[k];
