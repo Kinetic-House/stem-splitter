@@ -6,9 +6,10 @@ rest held back, and switch only if the new model scores better on songs it never
 Answers come from his warp markers ([beat, sec] in each song's .asd, Bar 1 = beat 0): every whole beat from Bar 1 to his
 last marker, read off the warp map, is a beat; every 4th from Bar 1 is a 1. Free-time intros before Bar 1 are left out.
 
-  python tools/md_retrain/retrain.py gather   # list his songs, split, write answers (no audio work)
+  python tools/md_retrain/retrain.py prep     # on the Mac: his songs, the split, answers + spectrograms (read-only)
   python tools/md_retrain/retrain.py base     # score today's model on the held-back songs
   python tools/md_retrain/retrain.py train    # fine-tune, scoring the held-back songs as it goes; keeps the best
+Andy 18:37 Dec 21: base + train run on Modal (modal run tools/md_retrain/modal_train.py), from prep's spectrograms.
 Nothing in the app or the library changes; output goes to OUT (default ~/Documents/Stem Extractor/md-retrain).
 """
 import hashlib
@@ -77,10 +78,25 @@ def gather():
     rows.sort(key=lambda x: hashlib.md5(x["rel"].encode()).hexdigest())  # a fixed split, not chosen by hand
     for i, x in enumerate(rows):
         x["held_back"] = i < HOLD
-    OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / "songs.json").write_text(json.dumps(rows, indent=1))
+    write_spects(rows)
     log(f"{len(rows)} hand-checked songs with answers: {len(rows) - HOLD} to learn from, {HOLD} held back -> {OUT / 'songs.json'}")
     return rows
+
+
+def write_spects(rows):
+    OUT.mkdir(parents=True, exist_ok=True)
+    (OUT / "spects").mkdir(exist_ok=True)
+    import torch
+    from md_beat_this.preprocessing import LogMelSpect, load_audio, prepare_signal, rms_trim_bounds, SAMPLE_RATE
+    mel = LogMelSpect(device="cpu")
+    for i, x in enumerate(rows):  # trimmed like the app's tracker (File2Beats), so times = frame / 50 + offset
+        sig, sr = load_audio(x["path"]); sig = prepare_signal(sig, sr); a, z = rms_trim_bounds(sig)
+        with torch.inference_mode():
+            S = mel(torch.tensor(sig[a:z])).numpy().astype(np.float16)
+        x["spect"], x["offset"] = f"{i:03d}.npy", a / SAMPLE_RATE
+        np.save(OUT / "spects" / x["spect"], S)
+        log(f"{i + 1}/{len(rows)} {Path(x['path']).name}")
+    (OUT / "songs.json").write_text(json.dumps(rows, indent=1))
 
 
 # ---------- model ----------
@@ -89,16 +105,14 @@ def device():
     return "mps" if torch.backends.mps.is_available() else ("cuda" if torch.cuda.is_available() else "cpu")
 
 
-def spect_of(path, dev):
+def spect_of(x, dev):
     import torch
-    from md_beat_this.preprocessing import LogMelSpect, load_audio
-    sig, sr = load_audio(path)
-    return LogMelSpect(device=dev)(torch.tensor(sig, device=dev)).float()  # (frames at 50 fps, 128)
+    return torch.from_numpy(np.load(OUT / "spects" / x["spect"]).astype(np.float32)).to(dev)  # (frames at 50 fps, 128)
 
 
 def tracker(ckpt, dev):
-    from md_beat_this.inference import File2Beats
-    return File2Beats(checkpoint_path=ckpt, device=dev, steps=8, snippets=True, num_models=1)
+    from md_beat_this.inference import Spect2Frames
+    return Spect2Frames(checkpoint_path=ckpt, device=dev, steps=8, snippets=True, num_models=1)
 
 
 def score_song(pred_b, pred_d, ans_b, ans_d):
@@ -129,7 +143,9 @@ def evaluate(ckpt, rows, dev, tag):
     tr = tracker(ckpt, dev)
     out = []
     for x in rows:
-        b, d = tr(x["path"])
+        fb, fd = tr(spect_of(x, dev))
+        fr = fb.nonzero()[:, 0].cpu()
+        b = (fr.float() / FPS + x["offset"]).numpy(); d = b[fd.cpu()[fr].numpy()]
         s = score_song(list(b), list(d), x["beats"], x["downs"]); s["rel"] = x["rel"]; out.append(s)
     tot = {"beat_f": round(float(np.mean([s["beat_f"] for s in out])), 3), "one_f": round(float(np.mean([s["one_f"] for s in out])), 3),
            "ms": round(float(np.median([s["ms"] for s in out if s["ms"] is not None])), 1), "tempo_ok": sum(s["tempo_ok"] for s in out), "n": len(out)}
@@ -157,12 +173,12 @@ def train(epochs=int(os.environ.get("MDR_EPOCHS") or 12), steps=int(os.environ.g
     log(f"device {dev}; spectrograms for {len(learn)} songs")
     data = []
     for x in learn:
-        S = spect_of(x["path"], dev)
-        n = S.shape[0]
-        a = max(0, int((x["beats"][0] - 0.2) * FPS)); z = min(n, int((x["beats"][-1] + 0.2) * FPS))
+        S = spect_of(x, dev)
+        n, o = S.shape[0], x["offset"]
+        a = max(0, int((x["beats"][0] - o - 0.2) * FPS)); z = min(n, int((x["beats"][-1] - o + 0.2) * FPS))
         if z - a < 400:
             continue
-        data.append((S, frame_targets(x["beats"], n), frame_targets(x["downs"], n), a, z))
+        data.append((S, frame_targets([t - o for t in x["beats"]], n), frame_targets([t - o for t in x["downs"]], n), a, z))
     model = load_models("run1", dev, num_models=1)[0].train()
     opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=0.1, betas=(0.9, 0.95))
     pool = torch.nn.MaxPool1d(7, 1, 3)  # Beat This's shift tolerance: a hit 3 frames off still counts
@@ -221,4 +237,4 @@ def base():
 
 
 if __name__ == "__main__":
-    {"gather": gather, "base": base, "train": train}[sys.argv[1]]()
+    {"prep": gather, "base": base, "train": train}[sys.argv[1]]()
