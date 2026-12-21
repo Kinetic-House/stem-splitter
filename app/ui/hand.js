@@ -62,21 +62,6 @@ function handFresh() {
   S.warp = [[0, b1]]; handFix(); S.wmulti = []; S.edit.markers = true; S.edit.drop = b1;
   if (typeof tapWarpOff === 'function') tapWarpOff();  // as recorded; Set to N (or Enter on the tempo) turns Warp back on
 }
-// "By hand" (outside Check): Bar 1 where it is now, everything else gone, the grid at the song's tempo
-function handStart() {
-  if (!S.song || !S.warp || isLocked()) return; if (!handDur()) return toast('The song is still loading.');
-  const b1 = S.warp.find((m) => m[0] === 0); if (!b1) return toast('Set Bar 1 first.');
-  partUndo(); const bpm = Math.round(tempoNow());
-  S.hand = { rel: S.song, bpm, guess: bpm }; S.handSongs.add(S.song); handKeep();
-  S.warp = [[0, b1[1]]]; handFix(); S.wmulti = []; S.edit.markers = true; S.dirty = true;
-  buildTrack(); draw(); updateHdr();
-  toast(`By hand: only Bar 1, grid at ${bpm} BPM`, 6000, 'Drag a hit onto its beat, or highlight a stretch, right-click, Quantize. T taps a new tempo.');
-}
-function handStop() {
-  S.hand = null; S.handSongs.delete(S.song); handKeep(); buildTrack(); draw(); updateHdr();
-  toast('By hand off: the grid stays as you warped it', 5000, 'Right-click the 1 > Regrid from this 1 for Scan\'s grid again.');
-}
-function handToggle() { if (handOn()) handStop(); else handStart(); }
 // a tempo from Tap or the tempo list: the grid's tempo, a whole number; his markers stay where they are
 function handSetTempo(bpm) {
   if (!handOn() || !(bpm > 0)) return; bpm = Math.round(bpm); partUndo();

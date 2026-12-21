@@ -11,11 +11,10 @@ function selBeat() {
 // Andy 2026-12-15 17:34: one volume button (top right) sets the song's level too, not just the list preview's
 function outNode() { if (!S.outG || S.outG.context !== actx) { S.outG = actx.createGain(); S.outG.connect(actx.destination); } S.outG.gain.value = S.pvVol / 100; return S.outG; }
 let playTok = 0;
-// Andy 23:08 Dec 19: the Warp button (song strip, like a clip's Warp switch in Live): off plays the song as it was recorded,
+// Warp off plays the song as it was recorded,
 // to hear it without the warp while checking. Only playback changes; the grid and markers stay as they are.
-S.warpOff = localStorage.getItem('stemapp.warpOff') === '1';
-function toggleWarp() { S.warpOff = !S.warpOff; localStorage.setItem('stemapp.warpOff', S.warpOff ? '1' : '0');
-  const b = $('#warpbtn'); if (b) { b.classList.toggle('on', !S.warpOff); b.setAttribute('aria-pressed', String(!S.warpOff)); }
+S.warpOff = false;  // no button any more (Andy Dec 21): Tap turns it off, Set to N / Next back on
+function toggleWarp() { S.warpOff = !S.warpOff;
   toast(S.warpOff ? 'Warp off: plays as recorded' : 'Warp on: plays at one steady tempo');
   if (S.playing && S.playBeat != null) play(S.playTag, Math.max(0, secAt(S.playBeat)), S.playLoopArg, 0, S.playMix || undefined); }
 function play(tag, at, loopSecs, pre, mix) {  // pre: seconds of silence first (a count-in before the song's start)

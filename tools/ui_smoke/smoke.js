@@ -94,10 +94,10 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   await p.keyboard.press(' '); await wait(500);
   ok('D3 Space again stops it', !(await p.evaluate(() => S.playing)));
   { // Andy 23:08 Dec 19: Warp off plays the song as recorded; turning it off while playing must not restart playback on every frame
-    await p.keyboard.press(' '); await wait(800); const t0 = await p.evaluate(() => playTok); await p.click('#warpbtn'); await wait(1000);
-    const w = await p.evaluate(() => ({ n: playTok, playing: S.playing, off: S.warpOff, pressed: document.getElementById('warpbtn').getAttribute('aria-pressed') }));
-    await p.keyboard.press(' '); await wait(300); await p.click('#warpbtn'); await wait(300);
-    ok('D3b Warp off while playing plays on (one restart, not one per frame)', w.playing && w.off && w.pressed === 'false' && w.n - t0 <= 2, { restarts: w.n - t0, ...w }); }
+    await p.keyboard.press(' '); await wait(800); const t0 = await p.evaluate(() => playTok); await p.evaluate(() => toggleWarp()); await wait(1000);
+    const w = await p.evaluate(() => ({ n: playTok, playing: S.playing, off: S.warpOff, gone: !document.getElementById('warpbtn') && !document.getElementById('handbtn') }));
+    await p.keyboard.press(' '); await wait(300); await p.evaluate(() => toggleWarp()); await wait(300);
+    ok('D3b Warp off while playing (no Warp / By hand buttons) plays on (one restart, not one per frame)', w.playing && w.off && w.gone && w.n - t0 <= 2, { restarts: w.n - t0, ...w }); }
 
   // ---- R. the song rack
   ok('R1 16 square pads', await p.$$eval('#rpbot .rkpad', (ps) => ps.length === 16 && ps.every((e) => Math.abs(e.offsetWidth - e.offsetHeight) <= 1)));
