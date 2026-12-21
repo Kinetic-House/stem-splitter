@@ -215,8 +215,16 @@ function handThisIsOne(k) {
 // stretch in between that is most out of tempo, and the markers after it renumber. Scan's 1s that never agreed with his
 // Bar 1 (a pickup) change nothing. out: [[beat, sec, his], ...] by beat; returns how many slips it fixed.
 function handBarCheck(out) {
+  // Andy 05:53 Dec 21: the old check could keep adding beats into one spot (12 passes) and bunch markers.
+  // Now a fix is tried on a copy and kept only if more of Scan's 1s line up AND no beat ends up much
+  // faster or slower than the grid tempo. At most 4 fixes per run.
   const downs = (S.info && S.info.downs) || [], bl = barLen(); if (downs.length < 4 || out.length < 3) return 0; let fixes = 0;
-  for (let pass = 0; pass < 12; pass++) {
+  const spb = 60 / handGridBpm();
+  const agree = (arr) => { const pts = arr.map((m) => [m[0], m[1]]), s0 = pts[0][1], s1 = pts[pts.length - 1][1]; let n = 0;
+    for (const d of downs) { if (d < s0 + 0.01 || d > s1) continue; const b = wpInterp(d, pts, 1, 0); if (Math.abs(b - bl * Math.round(b / bl)) < 0.35) n++; } return n; };
+  const odd = (arr) => { let n = 0; for (let k = 1; k < arr.length; k++) { const g = arr[k][0] - arr[k - 1][0]; if (g <= 1e-6) { n++; continue; }
+    const r = (arr[k][1] - arr[k - 1][1]) / g / spb; if (r < 0.75 || r > 1.33) n++; } return n; };
+  for (let pass = 0; pass < 4; pass++) {
     const pts = out.map((m) => [m[0], m[1]]), s0 = pts[0][1], s1 = pts[pts.length - 1][1]; let good = null, bad = [], found = null;
     for (const d of downs) { if (d < s0 + 0.01 || d > s1) continue;
       const b = wpInterp(d, pts, 1, 0), r = b - bl * Math.round(b / bl);
@@ -225,15 +233,17 @@ function handBarCheck(out) {
       if (bad.length && bad[0].off !== off) bad = [];
       bad.push({ d, off }); if (bad.length >= 2) { found = { from: good, to: bad[0].d, delta: -off }; break; } }
     if (!found) break;
-    const rate = (i) => (out[i][1] - out[i - 1][1]) / ((out[i][0] - out[i - 1][0]) || 1e-9);
-    let idx = []; for (let i = 1; i < out.length; i++) if (out[i - 1][1] >= found.from - 1e-6 && out[i][1] <= found.to + 1e-6) idx.push(i);
-    if (!idx.length) { const i = out.findIndex((m) => m[1] > found.to - 1e-6); if (i < 1) break; idx = [i]; }
+    const t = out.map((m) => m.slice());
+    const rate = (i) => (t[i][1] - t[i - 1][1]) / ((t[i][0] - t[i - 1][0]) || 1e-9);
+    let idx = []; for (let i = 1; i < t.length; i++) if (t[i - 1][1] >= found.from - 1e-6 && t[i][1] <= found.to + 1e-6) idx.push(i);
+    if (!idx.length) { const i = t.findIndex((m) => m[1] > found.to - 1e-6); if (i < 1) break; idx = [i]; }
     const i = idx.sort((a, b) => (found.delta > 0 ? rate(b) - rate(a) : rate(a) - rate(b)))[0];
-    if (found.delta < 0 && out[i][0] - out[i - 1][0] < 1.5) { if (out[i][2]) break; out.splice(i, 1); }
-    let stop = out.length; for (let j = i; j < out.length; j++) if (out[j][2]) { stop = j; break; }  // his own markers stay as he set them
-    for (let j = i; j < stop; j++) out[j][0] = hR3(out[j][0] + found.delta);
-    for (let j = stop; j < out.length && j > 0; ) { if (out[j][0] <= out[j - 1][0] + 1e-6) { out.splice(j - 1, 1); j--; } else break; }
-    fixes++;
+    if (found.delta < 0 && t[i][0] - t[i - 1][0] < 1.5) { if (t[i][2]) break; t.splice(i, 1); }
+    let stop = t.length; for (let j = i; j < t.length; j++) if (t[j][2]) { stop = j; break; }  // his own markers stay as he set them
+    for (let j = i; j < stop; j++) t[j][0] = hR3(t[j][0] + found.delta);
+    for (let j = stop; j < t.length && j > 0; ) { if (t[j][0] <= t[j - 1][0] + 1e-6) { t.splice(j - 1, 1); j--; } else break; }
+    if (agree(t) < agree(out) + 2 || odd(t) > odd(out)) break;  // not clearly better, or it squeezes/stretches a beat: leave it
+    out.splice(0, out.length, ...t); fixes++;
   }
   return fixes;
 }
