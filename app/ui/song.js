@@ -151,7 +151,7 @@ async function openSong(rel, keepView, force) {
     S.chords = null; if (S.warp) loadChords(rel);  // Andy 19:34 Dec 16: chords on each part
     Promise.allSettled(info.stems.map((st) => decode(st.rel, false).then((a) => { if (S.song === rel) { S.stemAudio[st.tag] = a; draw(); } }))).then(() => preloadNext(rel));
     api('/api/song?rel=' + encodeURIComponent(rel)).then((i2) => { if (S.song !== rel || S.info !== info) return;
-      for (const k of ['beats', 'downs', 'suggested', 'tempo_note', 'beats_error', 'drum_hits', 'drum_hits_error', 'hits']) if (i2[k] !== undefined) info[k] = i2[k];
+      for (const k of ['beats', 'downs', 'suggested', 'tempo_note', 'beats_error', 'drum_hits', 'drum_hits_error', 'hits', 'fills_all']) if (i2[k] !== undefined) info[k] = i2[k];
       if (!S.warp && !S.version) { S.warp = startWarp(info); if (S.warp) { if (typeof handOpen === 'function') handOpen(); buildTrack(); updateHdr(); } }  // a song Scan only listened to (no warp yet)
       if (pvInfo[rel] && i2.beats) pvFromBeats(pvInfo[rel], i2); draw(); }).catch(() => {});
   } catch (x) { $('#trhold').append(TR_B); $('#track').classList.remove('loading'); $('#track').innerHTML = `<div class="empty">Couldn't open this song: ${esc(x.message)}</div>`; }
@@ -265,7 +265,7 @@ function buildTrack() {
   $('#partsband').addEventListener('pointerdown', (e) => (stemBarKind() ? sbDown(e) : onPartsDown(e))); $('#partsband').addEventListener('pointermove', (e) => (stemBarKind() ? sbHover(e) : onPartsHover(e))); $('#partsband').addEventListener('pointerleave', () => document.querySelectorAll('#partsband .pt>b.edgeL,#partsband .pt>b.edgeR').forEach((b) => { b.classList.remove('edgeL', 'edgeR'); b.style.cursor = ''; }));
   $('#ruler').addEventListener('contextmenu', (e) => { e.preventDefault(); if (!S.info) return;  // Andy 00:21 Dec 16: the grid lives here (was the Grid chip)
     if (S.warp && onBar1(e)) {  // Andy 21:30 Dec 18: right-click the 1 = redraw the grid from it (a plain drag only moves the 1)
-      const regrid = (clean) => { if (isLocked()) return toast(VER_MSG, 3000, VER_TIP); S.edit.drop = dropTime(); S.edit.regrid = true; S.edit.rebuild = true; if (clean) { S.edit.drop_mine = true; delete S.edit.markers; } S.dirty = true; autoGrid(); };
+      const regrid = (clean) => { if (isLocked()) return toast(VER_MSG, 3000, VER_TIP); if (typeof handOn === 'function' && handOn()) return handRegrid(clean); S.edit.drop = dropTime(); S.edit.regrid = true; S.edit.rebuild = true; if (clean) { S.edit.drop_mine = true; delete S.edit.markers; } S.dirty = true; autoGrid(); };
       return showCtx([['Regrid from this 1', () => regrid(false)], ['Regrid and drop my markers', () => regrid(true)]], e); }  // Andy 22:13 Dec 19: start clean when his markers sat on a wrong grid
     showCtx([[`<span style="opacity:.6">Grid now: ${esc(gridLabel())} (follows zoom)</span>`, () => {}], null,
       [`${rulerTime() ? '' : ic('check', 12) + ' '}Show bars and beats`, () => setRulerTime(false)],
@@ -749,6 +749,7 @@ function onWaveMenu(e) {
     const sw = (c) => `<span style="display:inline-block;width:9px;height:9px;margin:0 6px 0 2px;background:${c};border:1px solid #000;vertical-align:-1px"></span>`;
     items.push([dot(null) + sw('#f3b166') + 'None (regular warp marker)', none], [dot('drop') + sw(LABC.drop) + 'Bar 1', () => { set111(k); autoGrid(); }]);
     if (M().intro_time != null && Math.abs(S.warp[k][1] - +M().intro_time) < 0.005 && introOff()) items.push(['↔ Put the Intro on a 1 (⌘Z undoes)', introFix]);
+    if (typeof handOn === 'function' && handOn() && S.hand.bpm) items.push(['This is a 1 (the bars from here renumber)', () => handThisIsOne(k)]);  // Andy's card 05:28 Dec 21
     return showCtx(items, e);  // Andy 22:17 Dec 17: no notes on warp markers
   }
   // Andy 22:20 Dec 17: no waveform menu. A right-click is the ⌘R type box for the stem's bar under the mouse;

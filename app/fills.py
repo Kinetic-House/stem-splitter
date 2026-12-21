@@ -59,7 +59,7 @@ def _clean(song: Path, t0: float, t1: float) -> float:
 PART_GATE = (-0.1, 1.1, 1.5)
 
 
-def find(song: Path, beats, downs, drop_t, prm=None, part_starts=None) -> list:
+def find(song: Path, beats, downs, drop_t, prm=None, part_starts=None, one_per_kind=True) -> list:
     """Every fill the drums play, one per type (the cleanest). Returns [{t: [start, landing 1], kind, dev, clean}]
     sorted by time. prm = the fill finder's numbers (tuning.current(song)["fill"])."""
     if prm is None:
@@ -113,6 +113,8 @@ def find(song: Path, beats, downs, drop_t, prm=None, part_starts=None) -> list:
         lo_b, hi_b, big = PART_GATE
         cands = [c for c in cands if c["dev"] >= big * ratio
                  or np.any((ps - float(c["t"][1]) >= lo_b * bar) & (ps - float(c["t"][1]) <= hi_b * bar))]
+    if not one_per_kind:  # Andy 05:20 Dec 21: every fill the drums play (Q leaves them all unwarped)
+        return sorted(cands + long_fills(R, ref, d, ratio, cands), key=lambda c: c["t"][0])
     for c in cands:
         try:
             c["clean"] = _clean(song, *c["t"])
@@ -215,3 +217,35 @@ def add_pins(song: Path, new: list) -> int:
         shutil.copy2(asd, bk / f"{song.name}.{int(_t.time())}.asd")
         E._fp().write_one(song, mk, "ComplexPro", *E.ful_range(song, mk), clip=E.clip_settings(song.parent, song.stem, "ful"))
     return n
+
+
+def long_fills(R, ref, d, ratio: float = 0.8, short=(), most: int = 8) -> list:
+    """Fills of a whole bar or more (Andy 05:38 Dec 21, "long fills": The Song Is Over's 5-bar fill slipped past the
+    1-4 beat finder). A run of 1..`most` bars, each busier than the groove by `ratio` (the same yardstick as a short
+    fill) or clearly off its pattern, with the groove back in the bar after it. Runs a short fill already covers are
+    left to it. R = drum energy per 16th per bar (drum16), ref = the groove bar, d = downbeats (s)."""
+    import numpy as np
+    R = np.asarray(R, float)
+    ref = np.asarray(ref, float)
+    m = float(np.mean(ref)) or 1e-9
+    busy = [float(np.mean(np.maximum(r - ref, 0)) / m) for r in R]
+    off = [float(np.mean(np.abs(r - ref)) / m) for r in R]
+    usual = float(np.median(off)) if off else 0.0
+    loud = [float(np.mean(r)) >= 0.5 * m for r in R]  # real drums play it (not a drumless intro or a break)
+    wild = [loud[k] and (busy[k] >= ratio or off[k] >= max(2 * usual, ratio)) for k in range(len(R))]
+    out, k = [], 0
+    while k < len(R):
+        if not wild[k] or (k > 0 and wild[k - 1]):
+            k += 1
+            continue
+        j = k
+        while j + 1 < len(R) and wild[j + 1]:
+            j += 1
+        back = j + 1 < len(R) and off[j + 1] <= max(1.5 * usual, ratio / 2)  # the groove comes back after it
+        if back and 1 <= j - k + 1 <= most and k > 0 and j + 1 < len(d):
+            t0, t1 = float(d[k]), float(d[j + 1])
+            if not any(c["t"][0] >= t0 - 0.05 and c["t"][1] <= t1 + 0.05 for c in short):
+                out.append({"t": [round(t0, 3), round(t1, 3)], "kind": "long", "bars": j - k + 1,
+                            "dev": round(float(np.mean(busy[k:j + 1])), 3)})
+        k = j + 1
+    return out

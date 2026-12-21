@@ -44,6 +44,12 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   const off0 = await p.evaluate(() => { buildTrack(); draw(); return { n: handOffBars().length, html: document.querySelectorAll('#ruler .offbar').length }; });
   if (SHOTS) { await p.evaluate(() => { zoomTo(-2, 40); S.selRange = [16, 32]; S.sel = 'cursor'; draw(); updateHdr(); }); await p.evaluate(() => stop()); await p.waitForTimeout(400); await p.evaluate(() => { zoomTo(-2, 40); S.selRange = [16, 32]; S.sel = 'cursor'; draw(); updateHdr(); }); const bx = await p.evaluate(() => { const r = $('#cv').getBoundingClientRect(); return { x: r.left + beatToX(24, r.width), y: r.top + r.height * 0.5 }; });
     await p.mouse.click(bx.x, bx.y, { button: 'right' }); await p.waitForTimeout(200); await shot('hand-4a-quantize-menu'); await p.keyboard.press('Escape'); }
+  // Andy's card 05:1x Dec 21: where the drums are quiet, Q follows Scan's beats (nudged onto a hit within 30 ms), not every note
+  const qh = await p.evaluate(() => { const I = S.info, keep = I.hits; const all = hitList(), cut = (I.beats[Math.floor(I.beats.length / 2)]);
+    I.hits = { ...(keep || {}), drm: all.filter((t) => t > cut) }; const q = quantHits(), early = q.filter((t) => t < cut - 2.5), bts = I.beats.filter((t) => t < cut - 2.5);
+    const ok = early.length === bts.length && early.every((t, i) => Math.abs(t - bts[i]) <= 0.0301); I.hits = keep; delete I._hl;
+    return { ok, n: early.length, beats: bts.length, has: !!(keep && keep.drm) }; });
+  ok('H7b with no drums, Q lines up to Scan\'s beats (a hit only within 30 ms of one)', qh.ok && qh.n > 4, qh);
   // Quantize a stretch from the right-click menu
   const qz = await p.evaluate(() => { S.selRange = [0, 16]; S.sel = 'cursor'; const it = quantMenuItems(S.selRange); it[0][1](); return { n: handMine(S.warp).length, ticks: (S.handQ[S.song] || []).length, last: S.quantLast, labels: it.map((x) => x[0]) }; });
   ok('H8 right-click Quantize every beat adds markers on hits (thin ticks), ⌘U remembers it', qz.n > 5 && qz.ticks === qz.n - 1 && qz.last === 'beat' && /every beat/.test(qz.labels[0]), qz);
@@ -51,6 +57,29 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   const qw = await p.evaluate(() => ({ n: handMine(S.warp).length, bpm: tempoNow(), off: handOffBars().length, hint: ($('#handhint') || {}).textContent, mono: S.warp.every((m, i) => !i || (m[0] > S.warp[i - 1][0] && m[1] > S.warp[i - 1][1])) }));
   ok('H9 Q quantizes the whole song; the grid stays at his tempo; markers stay in order', qw.n > qz.n && qw.bpm === s1.bpm && qw.mono, qw);
   ok('H10 his markers\' own tempo shows as a grey hint', /^markers: \d+\.\d$/.test(qw.hint || ''), qw);
+  // Andy 04:57 Dec 21: "i chose 101 and regrid from this 1" and the intro stayed off: by hand, Regrid re-warps the whole song onto his grid
+  const rg = await p.evaluate(() => { const b0 = S.hand.bpm, one = S.warp.find((m) => m[0] === 0)[1]; handSetTempo(b0 - 2); S.warp = S.warp.filter((m, i) => m[0] === 0 || i % 3); handRegrid(false);
+    const n = handMine(S.warp).length; S.warp = S.warp.slice(); const r = { b0, bpm: S.hand.bpm, n, ticks: (S.handQ[S.song] || []).length, one2: S.warp.find((m) => m[0] === 0)[1], one, mono: S.warp.every((m, i) => !i || (m[0] > S.warp[i - 1][0] && m[1] > S.warp[i - 1][1])) };
+    handSetTempo(b0); handRegrid(false); return r; });
+  ok('H10a by hand, Regrid from this 1 warps the whole song again at his tempo from the same 1', rg.bpm === rg.b0 - 2 && rg.n >= 0.8 * qw.n && rg.ticks === rg.n - 1 && rg.one2 === rg.one && rg.mono, { ...rg, qn: qw.n });
+  // Andy 05:17 Dec 21: drum fills play as recorded: Q puts no markers inside a fill, the 1 after it still gets one
+  const fq = await p.evaluate(() => { const keep = fillsNow, b8 = secAt(8 * barLen()), b9 = secAt(9 * barLen()), a = secAt(8 * barLen() + 2);
+    fillsNow = () => [{ kind: 'fill', t: [a, b9], by: 'andy' }]; handRegrid(false); fillsNow = keep;
+    const inside = S.warp.filter((m) => m[1] > a + 0.03 && m[1] < b9 - 0.03).length, after = S.warp.some((m) => Math.abs(m[0] - 9 * barLen()) < 1e-6), start = S.warp.some((m) => Math.abs(m[0] - (8 * barLen() + 2)) < 1e-6);
+    handRegrid(false); return { inside, after, start, b8 }; });
+  ok('H10e Q leaves a drum fill unwarped (no markers inside) and still pins the 1 after it', fq.inside === 0 && fq.after && fq.start, fq);
+  // Andy's card 05:28 Dec 21: right-click a warp marker > This is a 1, and Q checks its bars against Scan's 1s
+  const one = await p.evaluate(() => { const bl = barLen(), k = S.warp.findIndex((m) => Math.abs(m[0] - (10 * bl - 1)) < 1e-6); if (k < 0) return { k };
+    const t = S.warp[k][1], n0 = S.warp.length; handThisIsOne(k); const m = S.warp.find((x) => Math.abs(x[1] - t) < 1e-6);
+    const r = { k, beat: m && m[0], his: m && !handThin(m), mono: S.warp.every((x, i) => !i || (x[0] > S.warp[i - 1][0] && x[1] > S.warp[i - 1][1])), fewer: S.warp.length < n0 };
+    handRegrid(true); return r; });
+  ok('H10f This is a 1 moves a marker on a 4 to the next bar line, his own, the bar before takes it up', one.beat === 10 * 4 && one.his && one.mono && one.fewer, one);
+  const bc = await p.evaluate(() => { const I = S.info, keep = I.downs, bl = barLen(), end = Math.floor(beatAt(handDur()) / bl) - 2;
+    const real = []; for (let n = 1; n < end; n++) real.push(secAt(n * bl));
+    I.downs = real.map((t, i) => (i < 8 ? t : secAt((i + 1) * bl + 1)));  // Scan's 1s agree for 8 bars, then sit a beat later (Q lost a beat)
+    handRegrid(true); const off = I.downs.slice(10, 14).map((d) => { const b = beatAt(d); return +(b - bl * Math.round(b / bl)).toFixed(2); });
+    I.downs = keep; handRegrid(true); return { off }; });
+  ok('H10g Q puts a lost beat back where Scan\'s 1s say the bars slipped', bc.off.every((r) => Math.abs(r) < 0.35), bc);
   // Andy 00:31 Dec 21: "the click bpm changes" while warping; the song and the click play at the BPM he set, not his markers'
   await p.evaluate(() => { S.click = true; play('ful', secAt(8)); }); await p.waitForTimeout(4000);
   const pk = await p.evaluate(() => ({ bpm: S.hand.bpm, step: S.pm ? 60 / (S.pm.ub(13) - S.pm.ub(12)) : null, tls: [S.full].filter(Boolean).map((a) => { const c = wpGet(a, wpPts()); return c.tl && c.tl.bpm; }), hint: handHint() }));

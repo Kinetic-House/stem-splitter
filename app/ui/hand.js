@@ -92,6 +92,24 @@ function handPicks() {
   const g = S.hand && S.hand.guess; if (!(g > 0)) return [];
   const seen = new Set(); return HAND_PICKS.map(([r, l], i) => ({ i, bpm: Math.round(g * r), l })).filter((o) => o.bpm >= 40 && o.bpm <= 250 && !seen.has(o.bpm) && seen.add(o.bpm));
 }
+// Andy 04:45 Dec 21 ("allow me to also pick other tempos from other parts of song the scan finds"): the tempos Scan's beats
+// hold for 8 bars or more in a part of the song, other than the song's main one (The Song Is Over: intro ~91, band ~103).
+// [{bpm (whole number), t0, t1 (seconds), label "91 · 0:00-0:58"}], in song order; one per tempo (3% apart), longest kept.
+const hMSS = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+function handPartTempos(beats, main) {
+  const b = beats || (S.info && S.info.beats) || []; if (b.length < 40) return [];
+  const runs = []; let cur = null;  // a bar's tempo = 8 beats from its first beat; a run ends where a bar is 5% off the run's tempo
+  for (let i = 0; i + 8 < b.length; i += 4) { const bpm = 480 / ((b[i + 8] - b[i]) || 1e-9);
+    if (cur && Math.abs(bpm / cur.bpm - 1) <= 0.05) { cur.n++; cur.sum += bpm; cur.bpm = cur.sum / cur.n; cur.i1 = i + 4; }
+    else { cur = { i0: i, i1: i + 4, n: 1, sum: bpm, bpm }; runs.push(cur); } }
+  const out = [];
+  for (const r of runs.filter((x) => x.n >= 8)) {  // 8 bars or more
+    const bpm = 60 * (r.i1 - r.i0) / ((b[Math.min(r.i1, b.length - 1)] - b[r.i0]) || 1e-9), same = out.find((o) => Math.abs(o.bpm / bpm - 1) <= 0.03);
+    if (same) { if (r.n > same.n) Object.assign(same, { bpm, n: r.n, t0: b[r.i0], t1: b[Math.min(r.i1, b.length - 1)] }); continue; }
+    out.push({ bpm, n: r.n, t0: b[r.i0], t1: b[Math.min(r.i1, b.length - 1)] }); }
+  return out.map((o) => ({ ...o, bpm: Math.round(o.bpm) })).filter((o) => !(main > 0) || Math.abs(o.bpm / main - 1) > 0.03)
+    .sort((x, y) => x.t0 - y.t0).map((o) => ({ ...o, label: `${o.bpm} · ${hMSS(o.t0)}-${hMSS(o.t1)}` }));
+}
 // Andy 01:38 Dec 21: "the grid and click should just be 1 tempo per song", the audio stretching between markers: once
 // he has a tempo, a song he sets by hand plays warped (Warp off plays as recorded, so the click followed his markers)
 function handWarpOn() {
@@ -169,12 +187,66 @@ function handQKeep(set) { S.handQ[S.song] = [...set]; const k = Object.keys(S.ha
 const handThin = (m) => (S.handQ[S.song] || []).some((t) => Math.abs(t - m[1]) < 5e-4);
 function handUnthin(t) { const q = handQSet(); for (const x of q) if (Math.abs(x - t) < 5e-4) q.delete(x); handQKeep(q); }
 const handHidden = (m) => handOn() && handEdge(m);
+// Andy's card 05:1x Dec 21 (The Song Is Over: the piano intro's "hits" are every loose piano note, so Q grabbed the wrong
+// ones): where the Drums stem is quiet (no drum hit within 2 s), Q lines beats up to Scan's tracked beats, each moved onto a
+// hit only when one sits within 30 ms of it. Where the drums play, Q uses the hits as before.
+function quantHits() {
+  const I = S.info, hits = hitList(), drm = ((I && I.hits && I.hits.drm) || []).slice().sort((a, b) => a - b), bt = (I && I.beats) || [];
+  if (!drm.length || bt.length < 8) return hits;
+  const near = (arr, t, w) => { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m] < t) lo = m + 1; else hi = m; }
+    const c = [arr[lo - 1], arr[lo]].filter((x) => x != null && Math.abs(x - t) <= w).sort((p, q) => Math.abs(p - t) - Math.abs(q - t)); return c.length ? c[0] : null; };
+  const quiet = (t) => near(drm, t, 2) == null;
+  return hits.filter((t) => !quiet(t)).concat(bt.filter(quiet).map((t) => { const h = near(hits, t, 0.03); return h == null ? t : h; })).sort((a, b) => a - b);
+}
+// Andy's card 05:28 Dec 21 (The Song Is Over: a 5-bar fill Scan never marked put the band's 1 on 39.4): a right-click on a
+// warp marker > "This is a 1" moves it to the nearest bar line, renumbering every bar after it, and Q's markers in the bar
+// before it come off so that bar takes up the difference (what he did by hand). The marker becomes his own.
+function handThisIsOne(k) {
+  if (!handOn() || !S.warp || !S.warp[k]) return; const bl = barLen(), m = S.warp[k], B = m[0], T = Math.round(B / bl) * bl, t0 = m[1];
+  if (Math.abs(B - T) < 1e-6) return toast('That marker is already on a 1', 2500);
+  const d = hR3(T - B); partUndo();
+  let w = S.warp.filter((x) => !(x[0] !== 0 && x[1] < t0 - 1e-6 && x[0] > Math.min(B, T) - bl - 1e-6 && handThin(x)));
+  w = w.map((x) => (x[0] !== 0 && x[1] >= t0 - 1e-6 ? [hR3(x[0] + d), x[1]] : x)).filter((x) => x[1] >= t0 - 1e-6 || x[0] < T - 1e-6);
+  S.warp = w; handUnthin(t0); handFix(); S.edit.markers = true; S.dirty = true; buildTrack(); draw(); updateHdr();
+  toast(`Bar ${Math.round(T / bl) + 1} starts here`, 3000, 'The bars after it renumbered; the bar before it takes up the difference. ⌘Z undoes it.');
+}
+// Andy's card 05:28 Dec 21 ("Both"): after Q, its bar lines are checked against the 1s Scan heard. Where they agreed and then
+// two of Scan's 1s in a row land a beat off, Q lost or gained a beat in between: the beat goes back in (or out) at the
+// stretch in between that is most out of tempo, and the markers after it renumber. Scan's 1s that never agreed with his
+// Bar 1 (a pickup) change nothing. out: [[beat, sec, his], ...] by beat; returns how many slips it fixed.
+function handBarCheck(out) {
+  const downs = (S.info && S.info.downs) || [], bl = barLen(); if (downs.length < 4 || out.length < 3) return 0; let fixes = 0;
+  for (let pass = 0; pass < 12; pass++) {
+    const pts = out.map((m) => [m[0], m[1]]), s0 = pts[0][1], s1 = pts[pts.length - 1][1]; let good = null, bad = [], found = null;
+    for (const d of downs) { if (d < s0 + 0.01 || d > s1) continue;
+      const b = wpInterp(d, pts, 1, 0), r = b - bl * Math.round(b / bl);
+      if (Math.abs(r) < 0.35) { good = d; bad = []; continue; }
+      const off = Math.round(r); if (good == null || Math.abs(r - off) > 0.35 || Math.abs(off) !== 1) { bad = []; continue; }
+      if (bad.length && bad[0].off !== off) bad = [];
+      bad.push({ d, off }); if (bad.length >= 2) { found = { from: good, to: bad[0].d, delta: -off }; break; } }
+    if (!found) break;
+    const rate = (i) => (out[i][1] - out[i - 1][1]) / ((out[i][0] - out[i - 1][0]) || 1e-9);
+    let idx = []; for (let i = 1; i < out.length; i++) if (out[i - 1][1] >= found.from - 1e-6 && out[i][1] <= found.to + 1e-6) idx.push(i);
+    if (!idx.length) { const i = out.findIndex((m) => m[1] > found.to - 1e-6); if (i < 1) break; idx = [i]; }
+    const i = idx.sort((a, b) => (found.delta > 0 ? rate(b) - rate(a) : rate(a) - rate(b)))[0];
+    if (found.delta < 0 && out[i][0] - out[i - 1][0] < 1.5) { if (out[i][2]) break; out.splice(i, 1); }
+    let stop = out.length; for (let j = i; j < out.length; j++) if (out[j][2]) { stop = j; break; }  // his own markers stay as he set them
+    for (let j = i; j < stop; j++) out[j][0] = hR3(out[j][0] + found.delta);
+    for (let j = stop; j < out.length && j > 0; ) { if (out[j][0] <= out[j - 1][0] + 1e-6) { out.splice(j - 1, 1); j--; } else break; }
+    fixes++;
+  }
+  return fixes;
+}
 function quantize(kind, range) { handWarpOn();
   const sr = range || S.selRange; if (!S.warp || !sr || !(sr[1] - sr[0] > 0.01)) return toast('Highlight a stretch first', 3000, 'Then right-click it > Quantize, or press Q for the whole song.');
   if (handOn() && !S.hand.bpm) return toast('Tap the tempo first (T)', 3000, 'Quantize pulls hits onto your grid, so it needs your tempo.');
-  S.quantLast = kind; const g = quantStep(kind), win = 0.25 * 60 / handGridBpm(), hits = hitList();
+  S.quantLast = kind; const g = quantStep(kind), win = 0.25 * 60 / handGridBpm(), hits = quantHits();
   if (!hits.length) return toast('No hits heard in this song yet.');
   const mine = handMine(S.warp), keep = mine.map((m) => m[0]), add = [];
+  // Andy 05:17 Dec 21 "make drum fills not get warped and land on the original song's down beat": no markers inside a fill
+  // (Scan's guesses and his), so it plays as the drummer played it; the 1 after it is pinned to the grid like any beat
+  const fs = typeof fillsNow === 'function' ? fillsNow() : [], gone = fs.filter((f) => f.removed && f.t), over = (a, z) => gone.some((f) => a < +f.t[1] && z > +f.t[0]);
+  const fl = fs.filter((f) => !f.removed && f.t).concat((S.info && S.info.fills_all) || []).map((f) => [+f.t[0], +f.t[1]]).filter(([a, z]) => z > a && !over(a, z));  // every fill Scan hears (Andy 05:20), less any he deleted
   // walk the stretch in order, each spot guessed from the last hit found, so a song drifting off the grid is followed
   const b0 = Math.max(0, Math.ceil((sr[0] - 1e-6) / g) * g);  // free-time intros before Bar 1 are left alone
   const before = mine.filter((m) => m[0] <= b0).pop(); let prev = before ? [before[0], before[1]] : [b0, secAt(b0)], spb = 60 / handGridBpm();
@@ -182,7 +254,8 @@ function quantize(kind, range) { handWarpOn();
     const B = hR3(Math.round(b / g) * g), own = mine.find((m) => Math.abs(m[0] - B) < 1e-6);
     if (own) { prev = [own[0], own[1]]; continue; }
     if (B === 0 || keep.some((x) => Math.abs(x - B) < Math.min(g, 1) / 2 - 1e-6)) continue;  // his markers stay
-    const t = prev[1] + (B - prev[0]) * spb; let lo = 0, hi = hits.length; while (lo < hi) { const m = (lo + hi) >> 1; if (hits[m] < t) lo = m + 1; else hi = m; }
+    const t = prev[1] + (B - prev[0]) * spb; if (fl.some(([a, z]) => t > a + 0.03 && t < z - 0.03)) continue;  // inside a drum fill: it plays as recorded
+    let lo = 0, hi = hits.length; while (lo < hi) { const m = (lo + hi) >> 1; if (hits[m] < t) lo = m + 1; else hi = m; }
     const c = [hits[lo - 1], hits[lo]].filter((h) => h != null).sort((p, q) => Math.abs(p - t) - Math.abs(q - t))[0];
     if (c == null || Math.abs(c - t) > win) continue;  // no hit within a 16th: that spot is skipped
     if (B - prev[0] >= 0.99) spb = 0.5 * spb + 0.5 * (c - prev[1]) / (B - prev[0]);
@@ -191,13 +264,22 @@ function quantize(kind, range) { handWarpOn();
   // in order on both sides (beats and seconds), so no stretch runs backwards; a new marker crossing one of his loses
   const all = mine.map((m) => [m[0], m[1], 1]).concat(add.map((m) => [m[0], m[1], 0])).sort((p, q) => p[0] - q[0]), out = [];
   for (const m of all) { const prev = out[out.length - 1]; if (prev && m[1] <= prev[1] + 0.01) { if (m[2] && !prev[2]) out.pop(); else continue; } out.push(m); }
+  const slips = handBarCheck(out);
   const n = out.filter((m) => !m[2]).length;
   if (!n) return toast(`${HQUANT[kind]}: nothing to add`, 3000, 'No hit sits within a 16th of a beat there, or your markers already cover it.');
   partUndo(); S.warp = out.map((m) => [m[0], m[1]]); if (handOn()) { handFix(); const q = handQSet(); out.forEach((m) => { if (!m[2]) q.add(m[1]); }); handQKeep(q); }
   S.edit.markers = true; S.dirty = true; buildTrack(); draw(); updateHdr();
-  toast(`Quantized: ${n} warp marker${n > 1 ? 's' : ''} added (${HQUANT[kind].toLowerCase()})`, 3000, '⌘Z undoes it. ⌘U repeats it on another stretch.');
+  toast(`Quantized: ${n} warp marker${n > 1 ? 's' : ''} added (${HQUANT[kind].toLowerCase()})` + (slips ? `; ${slips} lost beat${slips > 1 ? 's' : ''} put back by Scan\u2019s 1s` : ''), 3000, '⌘Z undoes it. ⌘U repeats it on another stretch.');
 }
 // Q / Shift-Q on the warp step: the whole song from Bar 1, every beat / every bar (Andy's card 23:06 Dec 20)
+// Andy 04:57 Dec 21 ("i chose 101 and regrid from this 1" and the intro stayed off): by hand the grid is his, so Regrid
+// used to do nothing. Now it warps the whole song again onto his grid from the 1: Quantize's ticks are cleared and Q runs
+// from Bar 1 at his tempo (his own tabs stay; "drop my markers" clears those too).
+function handRegrid(clean) {
+  if (!handOn() || !S.warp) return; if (!S.hand.bpm) return toast('Set the tempo first', 3000, 'Pick one from the tempo box, or Tap (T).');
+  partUndo(); S.warp = S.warp.filter((m) => m[0] === 0 || (!clean && !handThin(m) && !handEdge(m))); handQKeep(new Set()); handFix();
+  quantizeWhole('beat');
+}
 function quantizeWhole(kind) { if (!S.warp || !handDur()) return; quantize(kind, [0, beatAt(handDur()) - 0.01]); }
 // bars still off the grid (Andy's card 23:03 Dec 20): a loud hit more than 20 ms from its grid spot, from Bar 1 on
 function handOffBars() {
