@@ -1,3 +1,4 @@
+import pytest
 """Andy's Scan rules (grill "Settle the rules for how Scan works", Dec 21 2026): Scan listens only, md_beat_this's
 tempo as heard, Bar 1 guess = md's first 1 where Drums or Tonal plays, hits = kick + snare (hats only with no kick or
 snare within a bar), drumless stretches use the Tonal instrument that repeats."""
@@ -93,10 +94,32 @@ def test_md_redo_moves_only_scan_made_warps(monkeypatch, tmp_path):
     assert ours.read_bytes() == b"scan"
 
 
-def test_bar1_on_first_note_when_no_drums():
-    # The Song Is Over (Mac numbers): piano from 0.25 s, drums at 75 s, the tracker's first 1 at 2.30 s (a bar late)
+def test_bar1_skips_pickup_in_steady_drumless_intro():
+    # The Song Is Over (Mac numbers): piano from 0.25 s on beat 2 (a pickup), drums at 75 s, the tracker's 1 at 2.30 s.
+    # Andy 09:3x Dec 21: a steady drumless intro starts Bar 1, on the first strong 1 after the pickup.
     b = np.r_[0.32, 0.98, 1.64, 2.30 + np.arange(0, 60) * 0.66]
     d = b[3::4]
-    assert E.scan_bar1(Path("x"), b, d, firsts={"ton": 0.25, "drm": 75.4}) == 0.32  # the tracked beat at the first note
-    assert E.scan_bar1(Path("x"), b, d, firsts={"ton": 0.25, "drm": 75.4}, hits=[0.273, 0.459]) == 0.273
+    assert E.scan_bar1(Path("x"), b, d, firsts={"ton": 0.25, "drm": 75.4}) == 2.30
+    assert E.scan_bar1(Path("x"), b, d, firsts={"ton": 0.25, "drm": 75.4}, hits=list(b + 0.01)) == pytest.approx(2.31)
     assert E.scan_bar1(Path("x"), b, d, firsts={"ton": 0.25, "drm": 0.3}) == 2.30  # drums from the start: the tracker's 1
+
+
+def test_bar1_skips_lead_in_up_to_two_bars():
+    # Andy's card 09:38 Dec 21: a steady lead-in of up to 2 bars before the drums is a pickup; Bar 1 where drums start
+    b = np.arange(0, 100) * 0.5
+    d = b[::4]
+    assert E.scan_bar1(Path("x"), b, d, firsts={"ton": 0.0, "drm": 3.98}) == 4.0  # 2 bars of guitar, then drums
+    assert E.scan_bar1(Path("x"), b, d, firsts={"ton": 0.0, "drm": 5.98}) == 0.0  # 3 bars: a steady intro, Bar 1
+
+
+def test_bar1_after_free_time_intro():
+    # Andy 09:32 Dec 21: a free-time intro (uneven, no steady hits) sits before Bar 1; Bar 1 is where the drums start
+    rng = np.random.default_rng(1)
+    free = np.cumsum(rng.uniform(0.4, 1.1, 20))
+    band = free[-1] + 0.6 + np.arange(0, 80) * 0.6
+    b = np.r_[free, band]
+    d = band[::4]
+    td = float(band[0]) - 0.02
+    assert E.scan_bar1(Path("x"), b, d, firsts={"ton": 0.3, "drm": td}) == pytest.approx(band[0])
+    assert not E.steady_intro(b, None, 0.3, td)
+    assert E.steady_intro(band, None, band[0], band[40])

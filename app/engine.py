@@ -4310,7 +4310,7 @@ def _drop_and_clips(s, r, marks, answers, pre=None, writer=None):
 
 
 BAR1_GUESS_HOW = "md_beat_this's first 1 with music"
-BAR1_GUESS_V = 2  # 2: a song that starts without drums: the first note (Andy's card 04:21 UTC Dec 21)  # how Scan's Bar 1 guess is saved (drop_how) since Dec 21
+BAR1_GUESS_V = 3  # 3: Bar 1 where the steady beat starts, pickups skipped (Andy 09:3x Dec 21). 2: a song that starts without drums: the first note (Andy's card 04:21 UTC Dec 21)  # how Scan's Bar 1 guess is saved (drop_how) since Dec 21
 
 
 def set_aside_silent(song: Path) -> dict:
@@ -4384,21 +4384,49 @@ def scan_bar1(song: Path, b, d, firsts: dict | None = None, hits=None, early: fl
         dd = bb[::4]
     while len(dd) and dd[0] - bar >= t0 - early and dd[0] - bar > -0.05:  # carry back to the music's start
         dd = np.r_[dd[0] - bar, dd]
+    td, tt = firsts.get("drm"), firsts.get("ton")
+    if tt is not None and td is not None and td > tt + early and (td <= tt + PICKUP_BARS * bar
+                                                                   or not steady_intro(bb, hits, tt, td)):
+        # Andy's card 09:38 Dec 21: a lead-in of up to 2 bars before the drums is a pickup, skipped. Andy 09:32: a
+        # free-time intro of any length sits before Bar 1. Either way Bar 1 is where the beat (the drums) starts.
+        t0 = float(td)
+    # Bar 1 = the first strong 1 (the tracker's downbeat) at or after the start, so a few notes before it are skipped
+    # too (replaces the Dec 21 04:21 "first note" rule: The Song Is Over's first piano note is a pickup on beat 2).
     later = dd[dd >= t0 - early]
     t = float(later[0]) if len(later) else float(t0)
-    td = firsts.get("drm")
-    if firsts.get("ton") is not None and (td is None or td > firsts["ton"] + bar):
-        # Andy's card 04:21 UTC Dec 21: a song that starts without drums puts Bar 1 on its first note (the tracker's
-        # 1 is a guess with no drums: The Song Is Over got it a bar late). On the tracked beat at that note, if one is.
-        tt = float(firsts["ton"])
-        k = int(np.argmin(np.abs(bb - tt))) if len(bb) else -1
-        t = float(bb[k]) if k >= 0 and abs(bb[k] - tt) <= early else tt
     if hits:
         H = np.asarray(hits, float)
         j = int(np.argmin(np.abs(H - t))) if len(H) else -1
         if j >= 0 and abs(H[j] - t) <= snap:
             t = float(H[j])
     return max(0.0, t)
+
+
+PICKUP_BARS = 2  # Andy's card 09:38 UTC Dec 21: a lead-in up to 2 bars is skipped as a pickup
+
+
+def steady_intro(b, hits, start: float, end: float, win: float = 0.05) -> bool:
+    """Does a drumless intro keep a steady beat (Andy 09:30 Dec 21: a steady piano or guitar counts as the beat
+    starting; a free-time intro doesn't)? Steady = the tracker's beats there stay even (spread under 8%) and, when hits
+    are known, at least half of them have a band hit within `win` s. An intro under two bars counts as steady (the
+    pickup rule covers it)."""
+    import numpy as np
+    bb = np.asarray(b, float)
+    bb = bb[(bb >= start - win) & (bb < end)]
+    if len(bb) < 8:
+        return True
+    g = np.diff(bb)
+    if float(np.std(g) / max(np.median(g), 1e-6)) > 0.08:
+        return False
+    if hits:
+        H = np.sort(np.asarray(hits, float))
+        H = H[(H >= start - win) & (H < end)]
+        if len(H) == 0:
+            return False
+        i = np.clip(np.searchsorted(H, bb), 1, len(H) - 1) if len(H) > 1 else np.zeros(len(bb), int)
+        near = np.minimum(np.abs(H[i] - bb), np.abs(H[np.maximum(i - 1, 0)] - bb))
+        return float(np.mean(near <= win)) >= 0.5
+    return True
 
 
 def beats_off_hits_ms(b, hits, start=None):

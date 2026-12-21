@@ -24,6 +24,8 @@ def test_beats_right_rules():
     assert earn.beats_right(g, {}, {"tempo": 98.0, "feel": "straight"}) is True
     assert earn.beats_right(g, {}, {"tempo": 49.0, "feel": "straight"}) is False  # half = wrong (card 23:54)
     assert earn.beats_right(g, {}, {"tempo": 98.0, "feel": "swung"}) is False
+    assert earn.beats_right(g, {}, {"tempo": 96.0, "feel": "straight"}) is True  # within 3% (Dec 21 09:3x)
+    assert earn.beats_right(g, {}, {"tempo": 94.0, "feel": "straight"}) is False
     assert earn.beats_right(g, {"my_markers": [12.3]}, {"tempo": 98.0, "feel": "straight"}) is True  # Dec 21: his hand markers no longer count against Scan
     assert earn.beats_right({"feel": "nobeat"}, {}, {"feel": "nobeat"}) is True
     assert earn.beats_right({"drop": 1.0}, {}, {"tempo": 98.0}) is None  # scanned before guesses were kept: not scored
