@@ -35,8 +35,8 @@ function wpMainTempo(pts) {  // the most-used tempo, or null when the song doesn
 function wpSongTempo(pts) { const n = pts.length, t = wpMainTempo(pts) || 60 * (pts[n - 1][0] - pts[0][0]) / ((pts[n - 1][1] - pts[0][1]) || 1); return Math.round(t) || t; }
 function wpBpmTxt(x) { return String(+(+x).toFixed(2)); }  // 118 stays "118"; a half-time 58.5 stays "58.5"
 // the warped timeline for a map: the song's own tempo (wpSongTempo) and where beat B0 sits
-function wpTimeline(pts, dur) {
-  const bpm = wpSongTempo(pts);
+function wpTimeline(pts, dur, setBpm) {  // setBpm: a song checked by hand plays at the tempo he set, whatever his markers add up to (Andy 00:31 Dec 21)
+  const bpm = setBpm || wpSongTempo(pts);
   const B0 = wpInterp(0, pts, 1, 0), B1 = wpInterp(dur, pts, 1, 0), spb = 60 / bpm;
   return { pts, bpm, B0, B1, spb, len: (B1 - B0) * spb,
     u: (sec) => (wpInterp(sec, pts, 1, 0) - B0) * spb,  // original second -> warped second
@@ -225,6 +225,8 @@ if (typeof window !== 'undefined') {
 }
 const wpSig = (pts) => pts.map((p) => (+p[0]).toFixed(4) + ':' + (+p[1]).toFixed(5)).join(',');
 // the map playback warps to: the full song's warp markers (all stems share them), or none
+const wpHandBpm = () => (typeof handOn === 'function' && handOn() && S.hand.bpm) || 0;
+const wpSigH = (pts) => wpSig(pts) + (wpHandBpm() ? '|' + wpHandBpm() : '');  // the map plus the BPM he set (by hand)
 function wpPts() { if (!S.warp || S.warp.length < 2 || S.version) return null; const p = mapPts(); return p && p.length >= 2 ? p : null; }
 // Andy 15:44 Dec 18: after a regrid Play waited while one worker warped the song's files in turn: four now, one per file
 function wpWorker() {
@@ -233,8 +235,8 @@ function wpWorker() {
   const code = [wpInterp, wpSections, wpMainTempo, wpSongTempo, wpTimeline, wpPlan, wpPick, wpFit, wpRender, wpStretch, wpStretchPart, wpOnsets, wpCuts, wpTailLoop, wpBeatsRender, wpBeats, wpBeatsPart, wpNear].map(String).join('\n') +
     '\nconst wpWant = ' + String(wpWant) + ', wpPieces = ' + String(wpPieces) + ';' +
     // a job: the whole stretch, or (old map + its saved state given) only the part that changed; null part = do the whole
-    '\nonmessage = (e) => { const { id, pts, oldPts, st, dur, sr, chans, mode, near } = e.data, tl = wpTimeline(pts, dur), beats = mode === "beats";' +
-    ' let part = oldPts && st ? (beats ? wpBeatsPart : wpStretchPart)(chans, sr, tl, wpTimeline(oldPts, dur), st) : null, r0 = 0, out, nst;' +
+    '\nonmessage = (e) => { const { id, pts, oldPts, st, dur, sr, chans, mode, near, bpm, oldBpm } = e.data, tl = wpTimeline(pts, dur, bpm), beats = mode === "beats";' +
+    ' let part = oldPts && st ? (beats ? wpBeatsPart : wpStretchPart)(chans, sr, tl, wpTimeline(oldPts, dur, oldBpm), st) : null, r0 = 0, out, nst;' +
     ' const nr = !part && near ? wpNear(chans, sr, tl, near[0], near[1], beats) : null; if (nr) postMessage({ id, near: true, out: nr.out, r0: nr.r0 }, nr.out.map((d) => d.buffer));' +
     ' if (part) { r0 = part.r0; out = part.out; nst = beats ? part.cuts : part.pos; }' +
     ' else { out = (beats ? wpBeats : wpStretch)(chans, sr, tl); nst = beats ? out.cuts : out.pos; out = out.map((d) => d.slice()); }' +
@@ -249,8 +251,9 @@ function wpWorker() {
 const wpModeOf = (tag) => (tag === 'drm' ? 'beats' : 'tones');
 const wpMode = (a) => wpModeOf(S.stemAudio && a === S.stemAudio.drm ? 'drm' : '');  // the drum stem warps like Live's Beats mode
 function wpGet(a, pts, mode = wpMode(a)) {  // mode: given for a song loaded ahead (not in S.stemAudio yet)
-  const sig = mode + '|' + wpSig(pts), old = WP.cache.get(a); if (old && old.sig === sig) return old;
-  const tl = wpTimeline(pts.map((q) => [+q[0], +q[1]]), a.dur), c = { sig, tl, ab: null, st: null, ready: false };
+  const hb = wpHandBpm();  // by hand: one grid at his set BPM
+  const sig = mode + '|' + wpSigH(pts), old = WP.cache.get(a); if (old && old.sig === sig) return old;
+  const tl = wpTimeline(pts.map((q) => [+q[0], +q[1]]), a.dur, hb), c = { sig, tl, ab: null, st: null, ready: false };
   if (wpIsStraight(tl)) { c.ready = true; c.p = Promise.resolve(c); WP.cache.set(a, c); return c; }
   // build on the last finished copy of this audio (same mode, same length): only the stretch around the moved marker is redone
   const base = old && old.ready && old.ab && old.st && old.tl && old.sig.split('|')[0] === mode && old.ab.length === Math.max(1, Math.ceil(tl.len * a.sr)) ? old : (old && old.base) || null;
@@ -262,7 +265,7 @@ function wpGet(a, pts, mode = wpMode(a)) {  // mode: given for a song loaded ahe
     WP.jobs.set(id, (r) => { if (!r || !r.near) return res(r);
       const ab = actx.createBuffer(r.out.length, Math.max(1, Math.ceil(tl.len * a.sr)), a.sr); r.out.forEach((d, k) => ab.copyToChannel(d, k, r.r0));
       c.near = { ab, u0: r.r0 / a.sr, u1: (r.r0 + r.out[0].length) / a.sr }; gotNear(c); });
-    wpWorker().postMessage({ id, mode, near: base ? null : near, pts: tl.pts, oldPts: base ? base.tl.pts : null, st: base ? base.st : null, dur: a.dur, sr: a.sr, chans }, chans.map((d) => d.buffer)); })
+    wpWorker().postMessage({ id, mode, near: base ? null : near, pts: tl.pts, bpm: tl.bpm, oldPts: base ? base.tl.pts : null, oldBpm: base ? base.tl.bpm : null, st: base ? base.st : null, dur: a.dur, sr: a.sr, chans }, chans.map((d) => d.buffer)); })
     .then((r) => {
       const out = r && r.out;
       if (out && out.length) {
@@ -292,7 +295,7 @@ function wpPlayable(x, t0, L) { if (!x || x.ready) return true; if (!x.near) ret
 // make the warped copies soon after the warp map settles (a regrid remakes them all), so Play starts at once: Play
 // waits for the full song and the stems that sound with it, not only the selected one
 function wpPrewarm() {
-  const pts = wpPts(); if (!pts) return; const all = wpSongAudio(), sig = wpSig(pts);
+  const pts = wpPts(); if (!pts) return; const all = wpSongAudio(), sig = wpSigH(pts);
   if (all.every(([tag, a]) => { const c = WP.cache.get(a); return c && c.sig === wpModeOf(tag) + '|' + sig; })) return;
   clearTimeout(WP.preT); const go = () => { if (ptrDown) { WP.preT = setTimeout(go, 250); return; } const p2 = wpPts(); if (p2 && !S.playing) wpWarm(wpSongAudio(), p2); };  // never while a marker is being dragged
   WP.preT = setTimeout(go, 120);

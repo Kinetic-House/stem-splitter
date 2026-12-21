@@ -45,6 +45,11 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   const qw = await p.evaluate(() => ({ n: handMine(S.warp).length, bpm: tempoNow(), off: handOffBars().length, hint: ($('#handhint') || {}).textContent, mono: S.warp.every((m, i) => !i || (m[0] > S.warp[i - 1][0] && m[1] > S.warp[i - 1][1])) }));
   ok('H9 Q quantizes the whole song; the grid stays at his tempo; markers stay in order', qw.n > qz.n && qw.bpm === s1.bpm && qw.mono, qw);
   ok('H10 his markers\' own tempo shows as a grey hint', /^markers: \d+\.\d$/.test(qw.hint || ''), qw);
+  // Andy 00:31 Dec 21: "the click bpm changes" while warping; the song and the click play at the BPM he set, not his markers'
+  await p.evaluate(() => { S.click = true; play('ful', secAt(8)); }); await p.waitForTimeout(4000);
+  const pk = await p.evaluate(() => ({ bpm: S.hand.bpm, step: S.pm ? 60 / (S.pm.ub(13) - S.pm.ub(12)) : null, tls: [S.full].filter(Boolean).map((a) => { const c = wpGet(a, wpPts()); return c.tl && c.tl.bpm; }), hint: handHint() }));
+  await p.evaluate(() => { stop(); S.click = false; });
+  ok('H10b playback and the click run at his set BPM while his markers add up to another', pk.step && Math.abs(pk.step - pk.bpm) < 0.01 && pk.tls.length && pk.tls.every((t) => t === pk.bpm), pk);
   ok('H11 off-grid bars get an orange line (fewer after Quantize)', off0.n > 0 ? off0.html > 0 && qw.off <= off0.n : true, { off0, qw });
   await shot('hand-4-quantized');
   // Next with bars still off: asked once
