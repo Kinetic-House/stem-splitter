@@ -26,6 +26,7 @@ pkill -f sandbox_server.py; sleep 0.5; rm -rf "$SB"; tar xzf "$BASE" -C "$(dirna
 ( export STEMAPP_ROOT="$SB/Music Stems" STEMAPP_STATE="$SB/state" STEMAPP_HOME="$SB/Stem App" STEMAPP_NOTEBOOKS="$SB/nb" STEMAPP_PORT=$PORT
   cd "$HERE/../../app" && exec python3 "$HERE/sandbox_server.py" > "$SB/server.log" 2>&1 ) &
 for i in $(seq 40); do curl -s -o /dev/null "localhost:$PORT/" && break; sleep 0.5; done
+node "$HERE/scandone.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # test songs open with Scan's work done (Andy 2026-12-21)
 node "$HERE/hand.test.js" "http://localhost:$PORT/" || rc=1  # warp a song by hand, tempo from his markers (Andy 2026-12-20)
 node "$HERE/undo.test.js" "http://localhost:$PORT/" || rc=1  # one Undo list in the footer (Andy 2026-12-20)
 node "$HERE/busy.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # one busy sign while the app loads or works (Andy 2026-12-20)

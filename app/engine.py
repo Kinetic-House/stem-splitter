@@ -4356,6 +4356,16 @@ def scan_bar1(song: Path, b, d, firsts: dict | None = None, hits=None, early: fl
             f = stem_path(song, typ)
             if f and "Silent stems" not in str(f.parent) and log.get(f.name, {}).get("first_sound") is not None:
                 firsts[typ] = float(log[f.name]["first_sound"])
+            elif f and "Silent stems" not in str(f.parent) and not log.get(f.name, {}).get("silent"):
+                try:  # not heard yet (scanned before Dec 21): listen for it now, nothing saved
+                    import tuning
+                    sdb = dict(_aps().START_DB)
+                    sdb.update({k: float(tuning.current(song)["start"][k]) for k in ("drm", "ton", "vox")})
+                    t0 = _aps().stem_first_sound(f, song, float(sdb[typ]))
+                    if t0 is not None:
+                        firsts[typ] = float(t0)
+                except Exception:  # noqa: BLE001
+                    pass
     ts = [firsts[k] for k in ("drm", "ton") if firsts.get(k) is not None]
     if not ts:
         return None
