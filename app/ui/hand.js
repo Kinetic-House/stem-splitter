@@ -107,7 +107,22 @@ function handOpen() {
     const bpm = p.length > 1 ? Math.round(60 * (z[0] - a[0]) / ((z[1] - a[1]) || 1e-9)) : Math.round(tempoNow());
     const kept = S.handBpm[S.song]; S.hand = { rel: S.song, bpm: kept || (ed ? bpm : Math.round(tempoNow())), guess: kept || bpm }; handWarpOn(); return;
   }
-  if (learnActive() && !isSet() && !testDone(S.song)) handFresh();
+  if (learnActive() && !isSet() && !testDone(S.song)) { handFresh(); if (HAND_SCAN_FIRST && typeof inTestRun === 'function' && inTestRun(S.song)) handScanDone(); }
+}
+// Andy 21:43-21:44 Chicago Dec 20 ("just check the beat 1 and auto warping is correct ... for the test songs"): a test
+// song opens with Scan's work done: the grid at Scan's tempo, the 1 on Scan's guess, the whole song warped by Q. He
+// fixes only what's wrong; any fix counts against Scan (a new tempo or a moved 1), untouched = Scan was right.
+var HAND_SCAN_FIRST = true;  // false = test songs start from scratch too (the by-hand test turns it off)
+function handScanDone(tries = 0) {
+  if (!handOn() || !(S.hand.guess > 0)) return;
+  if (!hitList().length || !(S.info && S.info.hits)) {  // the hits come with the song's beats, a moment after it opens
+    const rel = S.song; if (tries < 40) setTimeout(() => { if (S.song === rel && S.hand && !S.hand.scan) handScanDone(tries + 1); }, 250); return;
+  }
+  const sg = S.info.suggested && S.info.suggested.t, b1 = S.warp.find((m) => m[0] === 0);  // the 1 on Scan's guess (it may come late too)
+  if (sg != null && b1 && Math.abs(b1[1] - sg) > 5e-4) { S.warp = S.warp.map((m) => (m[0] === 0 ? [0, hR3(+sg)] : m)); S.edit.drop = hR3(+sg); }
+  S.hand.bpm = S.hand.guess; S.hand.scan = true; handBpmKeep(S.song, S.hand.bpm); handFix(); handWarpOn();
+  quantizeWhole('beat');  // Next saves it as his answer: unchanged = Scan was right
+  buildTrack(); draw(); updateHdr();
 }
 const handEdgeAt = (m) => { const d = handDur(); return m[0] !== 0 && (Math.abs(m[1]) < 1e-4 || (!!d && Math.abs(m[1] - d) < 1e-3)); };
 // the save: his markers as they are, nothing rebuilt; the end markers are the app's own
