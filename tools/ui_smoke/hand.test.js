@@ -98,6 +98,16 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
     const r = { n: after.length, onBeat, st: handStretches().length };
     Object.assign(I, { hits: keep.hits, beats: keep.beats, fills_all: keep.fills }); S._hob = null; S.warp = w0; handQKeep(new Set(q0)); handFix(); return r; });
   ok('H10m steady 8ths, no snare: Q comes back onto Scan\'s beats and no beat is Squeezed or Stretched', sea.n > 40 && sea.onBeat >= sea.n - 2 && sea.st === 0, sea);
+  // Andy 19:3x Dec 21 (My Boy: opening at 68, then 90, all set at 90): where Scan hears a steady stretch at another speed,
+  // Q follows it (one marker per beat played) instead of adding beats that aren't there
+  const boy = await p.evaluate(() => { const I = S.info, keep = { hits: I.hits, beats: I.beats, fills: I.fills_all }, w0 = S.warp.map((m) => m.slice()), q0 = [...handQSet()], bpm0 = S.hand.bpm;
+    S.hand.bpm = 90; const t0 = secAt(0), bt = []; let t = t0; for (let k = 0; k < 160; k++) { bt.push(+t.toFixed(4)); t += k < 64 ? 60 / 68 : 60 / 90; }
+    I.hits = Object.assign({}, I.hits, { drm: bt, ful: bt }); I.beats = bt; I.fills_all = []; S._hob = null;
+    S.warp = [[0, t0]]; handQKeep(new Set()); handFix(); quantize('beat', [0, 150], true);
+    const m = S.warp.filter((x) => x[0] >= 1 && x[0] <= 140), onBeat = m.filter((x) => bt.some((b) => Math.abs(b - x[1]) < 0.03)).length;
+    const at64 = (S.warp.find((x) => Math.abs(x[0] - 64) < 1e-6) || [])[1], r = { n: m.length, onBeat, at64, want: bt[64] };
+    Object.assign(I, { hits: keep.hits, beats: keep.beats, fills_all: keep.fills }); S.hand.bpm = bpm0; S._hob = null; S.warp = w0; handQKeep(new Set(q0)); handFix(); return r; });
+  ok('H10n a 68 opening in a song set at 90: Q puts one marker per played beat (beat 64 = the 64th hit), none made up', boy.n > 120 && boy.onBeat >= boy.n - 2 && Math.abs(boy.at64 - boy.want) < 0.03, boy);
   // Andy 06:41 Dec 21: "im not seeing a this is a 1 in the right click of a warp marker"
   const cm = await p.evaluate(() => { const cv = $('#cv'), r = cv.getBoundingClientRect(), k = S.warp.findIndex((m) => m[0] > 20 && handThin(m)), m = S.warp[k];
     const x = r.left + beatToX(m[0], r.width), y = r.top + 4; cv.dispatchEvent(new MouseEvent('contextmenu', { clientX: x, clientY: y, bubbles: true, cancelable: true }));
