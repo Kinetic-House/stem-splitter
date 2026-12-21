@@ -225,23 +225,31 @@ function handClashes() {
   S._hcl = { w, d: downs, l: out }; return out;
 }
 // Andy's pickup grill 20:03-20:11 Dec 21 ("if a song starts with a drums, tonal or vocal pickup, can we make the pickup
-// to the grid?"): a lead-in before Bar 1 that keeps time (any length; Isn't She Lovely's 6-bar drum intro too) gets one
-// marker on its first note, on the nearest 16th (pickups can start on the "and", or the "e" before it), and stretches evenly into Bar 1. If its
-// other hits then sit more than PICK_CLOSE off a 1/32 line, each one is lined up to its nearest 1/32. Drums, Tonal and
-// Vocals hits all count here (only before Bar 1). Free-time intros play as recorded; his own markers there win.
+// to the grid?"): a lead-in before Bar 1 that keeps time (any length; Isn't She Lovely's 6-bar drum intro too) is lined up.
+// A pickup (up to 2 bars) gets one marker on its first note, on the nearest 16th (pickups can start on the "and" or the
+// "e"), and stretches evenly into Bar 1; only if its other hits then sit more than PICK_CLOSE off a 1/32 line is each one
+// lined up to its nearest 1/32. The hits are the Drums stem's, else Tonal's, else Vocals' (a sung count-in): mixing them
+// made grace notes and sung syllables add markers his one drag didn't need (Barry White, 20:2x). A longer lead-in is
+// counted back on Scan's beats, one marker a beat (Q every beat), since it can run a little faster or slower than his
+// tempo (Slut's intro is 9% quicker), and its first note is pinned to its 16th. His own markers there win.
 const PICK_CLOSE = 0.025;
 function handPickupMarks(mine) {
   const I = S.info, one = (mine || []).find((m) => m[0] === 0); if (!I || !I.hits || !one) return [];
   if (mine.some((m) => m[0] < 0 && !handThin(m))) return [];  // he lined the pickup up himself
-  const b1 = one[1], spb = 60 / handGridBpm(), H = I.hits, raw = [].concat(H.drm || [], H.ton || [], H.vox || []).map(Number).filter((t) => t > 0.02 && t < b1 - 0.05).sort((a, b) => a - b);
+  const b1 = one[1], spb = 60 / handGridBpm(), H = I.hits, pre = (l) => (l || []).map(Number).filter((t) => t > 0.02 && t < b1 - 0.05).sort((a, b) => a - b);
+  const raw = [H.drm, H.ton, H.vox].map(pre).find((l) => l.length) || [];
   const hits = []; for (const t of raw) if (!hits.length || t - hits[hits.length - 1] > 0.03) hits.push(t);
   if (!hits.length) return [];
-  const f = hits[0];
-  if (b1 - f > 2.05 * spb) {  // longer than 2 beats: Scan's beats there must keep time (no free-time intro)
-    const bt = ((I.beats || []).map(Number)).filter((t) => t >= f - 0.1 && t <= b1 + 0.02).sort((a, b) => a - b), iv = bt.slice(1).map((t, i) => t - bt[i]);
-    if (iv.length < 3) return [];
+  const f = hits[0], near = (t, w) => hits.reduce((c, h) => (Math.abs(h - t) <= w && (c == null || Math.abs(h - t) < Math.abs(c - t)) ? h : c), null);
+  if (b1 - f > 8.05 * spb) {  // longer than 2 bars: counted back on Scan's beats, which must keep time (no free-time intro)
+    const bt = ((I.beats || []).map(Number)).filter((t) => t >= f - 0.1 && t < b1 - 0.3 * spb).sort((a, b) => a - b), iv = bt.slice(1).map((t, i) => t - bt[i]).concat(bt.length ? [b1 - bt[bt.length - 1]] : []);
+    if (iv.length < 4) return [];
     const mean = iv.reduce((a, b) => a + b, 0) / iv.length, sd = Math.sqrt(iv.reduce((a, b) => a + (b - mean) ** 2, 0) / iv.length), q = mean / spb;
-    if (sd / mean > 0.08 || ![0.5, 1, 2].some((k) => Math.abs(q / k - 1) < 0.15)) return [];
+    if (sd / mean > 0.08 || Math.abs(q - 1) > 0.18) return [];  // a half/double reading or free time: as recorded
+    const out = []; let k = 0;
+    for (let i = bt.length - 1; i >= 0; i--) { k++; const h = near(bt[i], 0.03); out.unshift([-k, hR3(h == null ? bt[i] : h)]); }
+    if (f < bt[0] - 0.05) { const B = -k + Math.round(4 * (f - bt[0]) / mean) / 4; if (B < -k - 1e-6) out.unshift([B, hR3(f)]); }
+    return out;
   }
   let Bf = Math.round(4 * (f - b1) / spb) / 4; if (Bf > -0.25) Bf = -0.25;
   const at = (h) => Bf + (h - f) * (0 - Bf) / (b1 - f), off = (h) => { const x = at(h); return Math.abs(x - Math.round(8 * x) / 8) * (b1 - f) / -Bf; };  // seconds, at the pickup's stretched speed
