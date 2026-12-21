@@ -248,4 +248,30 @@ def long_fills(R, ref, d, ratio: float = 0.8, short=(), most: int = 8) -> list:
                 out.append({"t": [round(t0, 3), round(t1, 3)], "kind": "long", "bars": j - k + 1,
                             "dev": round(float(np.mean(busy[k:j + 1])), 3)})
         k = j + 1
-    return out
+    # Andy 05:45 Dec 21 (The Song Is Over, 1:32-1:44): in a song that builds up, the groove of its busy second half hides
+    # a fill early on, so each bar is also measured against the 8 bars before it (how far they stray from the groove)
+    n = len(R)
+    k = 1
+    while k < n:
+        base = [off[i] for i in range(max(0, k - 8), k) if loud[i]]
+        if len(base) < 4 or not loud[k]:
+            k += 1
+            continue
+        u = float(np.median(base))
+        thr = max(1.3 * u, u + 0.08)
+        if off[k] < thr:
+            k += 1
+            continue
+        j = k
+        while j + 1 < n and loud[j + 1] and off[j + 1] >= thr:
+            j += 1
+        back = j + 1 < n and off[j + 1] <= max(1.25 * u, u + 0.08)
+        if back and j - k + 1 <= most and j + 1 < len(d):
+            t0, t1 = float(d[k]), float(d[j + 1])
+            inside = [c for c in out if c["t"][0] >= t0 - 0.05 and c["t"][1] <= t1 + 0.05]  # a longer run wins
+            out = [c for c in out if c not in inside]
+            if not any(c["t"][0] < t1 - 0.05 and c["t"][1] > t0 + 0.05 for c in list(short) + out):
+                out.append({"t": [round(t0, 3), round(t1, 3)], "kind": "long", "bars": j - k + 1,
+                            "dev": round(float(np.mean(busy[k:j + 1])), 3)})
+        k = j + 1
+    return sorted(out, key=lambda c: c["t"][0])
