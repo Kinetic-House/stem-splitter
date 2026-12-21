@@ -1163,7 +1163,8 @@ function draw() {
   { const fb = $('#fillband'), cvh = $('#cv'), sr = $('#secrow'); if (fb && cvh) { const onBar = stemBarKind() === 'drm' && !!sr, t0 = onBar ? sr.offsetTop : cvh.offsetTop + WARP_LANE;  /* Andy 04:20 Dec 17: Scan's fill guesses sit on the parts bar, only while the drum stem is open (never inside the waveform) */
     fb.classList.toggle('onbar', onBar); fb.style.top = t0 + 'px'; fb.style.height = Math.max(0, cvh.offsetTop + cvh.offsetHeight - t0) + 'px';  /* Andy 07:41: his fills sit just above the part-name row; Andy 08:02: the app's guessed fills are small labels under the warp strip */ } }  // Andy 05:38 Dec 15: fills = small labels along the bottom of the wave
   layoutStemCol();
-  if (typeof handUnsureHtml === 'function') html += handUnsureHtml(W);  // Scan's unsure bars (Andy's grill 09:27 Dec 21)  // by hand: bars still off the grid (Andy's card 23:03 Dec 20)
+  if (typeof handUnsureHtml === 'function') html += handUnsureHtml(W);
+  if (typeof handChangeHtml === 'function') html += handChangeHtml(W);  // where the band really speeds up, slows down or goes half/double time (Andy 19:01 Dec 21)  // Scan's unsure bars (Andy's grill 09:27 Dec 21)  // by hand: bars still off the grid (Andy's card 23:03 Dec 20)
   ru.innerHTML = html;  // part borders on top of the bar numbers (Andy 07:47 Dec 16)  // Andy 00:21 Dec 16: no Grid chip; right-click the bar numbers for the grid (rulerMenu)
   // while it plays, the header and its question box follow a few times a second, not on every frame (playback.js drawPlaying)
   if (!S.tickDraw || !(performance.now() - (S.hdrT || 0) < 250)) { S.hdrT = performance.now(); updateHdr(); }

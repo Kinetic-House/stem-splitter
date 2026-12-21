@@ -1867,6 +1867,9 @@ def song_info(rel: str, compute_beats: bool = True):
                 out["hits"] = {k: sh[k] for k in ("ful", "drm", "ton", "vox")}
                 if sh["ful"]:
                     out["drum_hits"] = sh["ful"]
+                dk = H.drum_kinds(song)  # Andy 19:01 Dec 21: where the snare sits tells half-time / double time
+                if dk and dk.get("snare"):
+                    out["snares"] = [round(float(t), 3) for t in dk["snare"]]
             except Exception as e:  # noqa: BLE001
                 out["drum_hits_error"] = f"{type(e).__name__}: {e}"
             try:  # Andy 05:20 Dec 21: every fill the drums play (not one per kind), so Q leaves each one unwarped
