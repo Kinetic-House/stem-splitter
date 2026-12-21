@@ -245,7 +245,7 @@ function handPickupMarks(mine) {
     const bt = ((I.beats || []).map(Number)).filter((t) => t >= f - 0.1 && t < b1 - 0.3 * spb).sort((a, b) => a - b), iv = bt.slice(1).map((t, i) => t - bt[i]).concat(bt.length ? [b1 - bt[bt.length - 1]] : []);
     if (iv.length < 4) return [];
     const mean = iv.reduce((a, b) => a + b, 0) / iv.length, sd = Math.sqrt(iv.reduce((a, b) => a + (b - mean) ** 2, 0) / iv.length), q = mean / spb;
-    if (sd / mean > 0.08 || Math.abs(q - 1) > 0.18) return [];  // a half/double reading or free time: as recorded
+    if (sd / mean > 0.08 || Math.abs(q - 1) > 0.05) return [];  // free time, or Scan hears it 5%+ off his tempo (Slut 9%: its beats there landed a third of a beat off his count-in): as recorded
     const out = []; let k = 0;
     for (let i = bt.length - 1; i >= 0; i--) { k++; const h = near(bt[i], 0.03); out.unshift([-k, hR3(h == null ? bt[i] : h)]); }
     if (f < bt[0] - 0.05) { const B = -k + Math.round(4 * (f - bt[0]) / mean) / 4; if (B < -k - 1e-6) out.unshift([B, hR3(f)]); }
