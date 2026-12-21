@@ -1250,8 +1250,6 @@ body.shell #footbar #rpstrip[hidden]{display:none}
 #footbar .strow .stbar{bottom:0;height:2px}
 #footbar .strow .tlink{flex:0 0 auto}
 /* Andy 23:34 Dec 19: the Warp button reads on/off at a glance: yellow words when on (Live's lit Warp), grey when off */
-#songbar #sbmid #warpbtn{color:var(--grey-400);background:var(--tool-cell)}
-#songbar #sbmid #warpbtn.on{color:var(--lock);background:var(--tool-cell)}
 /* One smart Rescan (Andy's card 07:25 Dec 20, DESIGN.md §29): the folder's dark question box */
 #rescanask{display:none;position:fixed;inset:0;background:rgba(0,0,0,.78);align-items:center;justify-content:center;z-index:var(--z-pop)}
 #rescanask .rs-box{max-width:520px}

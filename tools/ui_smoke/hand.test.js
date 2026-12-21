@@ -15,7 +15,7 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   await p.click('[data-tab="tests"], #tabtests, button[title*="Lab"]').catch(() => {}); await p.waitForTimeout(1500);
   await p.evaluate(() => { HAND_SCAN_FIRST = false; });  // these checks walk the from-scratch way (scandone.test.js: test songs open done)
   const cb = await p.$('.tcheck'); if (cb) { await cb.click(); await p.waitForTimeout(5000); }
-  const s0 = await p.evaluate(() => ({ on: handOn(), bpm: S.hand && S.hand.bpm, warpOff: S.warpOff, mine: handMine(S.warp).length, tf: $('#tfbtn').textContent, q: (rlQ() || {}).k, btn: $('#handbtn').classList.contains('on') }));
+  const s0 = await p.evaluate(() => ({ on: handOn(), bpm: S.hand && S.hand.bpm, warpOff: S.warpOff, mine: handMine(S.warp).length, tf: $('#tfbtn').textContent, q: (rlQ() || {}).k, btn: true }));
   ok('H1 Check opens from scratch: by hand, Warp off, tempo empty, only Bar 1', s0.on && s0.bpm == null && s0.warpOff && s0.mine === 1 && s0.tf === '–' && s0.q === 'count' && s0.btn, s0);
   await shot('hand-1-opens');
   // Andy 01:24 Dec 21 ("show scan tempo"): pick Scan's tempo or a slip of it (½ ×2 ⅔ 3/2) instead of tapping
@@ -140,7 +140,6 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   const sv = saves[saves.length - 1] || {}, dur = await p.evaluate(() => S.full ? S.full.dur : 0);
   ok('H14 S saves his markers as they are, end markers as the app\'s own, no regrid', sv.markers && sv.markers.length > 10 && !sv.regrid && !sv.rebuild && !sv.tempo, { n: (sv.markers || []).length, regrid: sv.regrid, tempo: sv.tempo });
   ok('H14b the save carries his tapped tempo (the song\'s beat grid, not the file name\'s BPM)', Number.isInteger(sv.hand_bpm) && sv.hand_bpm > 40, { hand_bpm: sv.hand_bpm });
-  // By hand outside Check
-  ok('H15 a By hand button next to Warp', !!(await p.$('#warpbtn + #handbtn')));
+  ok('H15 no Warp or By hand button in the song bar', !(await p.$('#warpbtn')) && !(await p.$('#handbtn')));
   ok('H16 no page errors', errs.length === 0, errs);
   console.log(`${pass}/${pass + fail} by-hand checks passed`); await b.close(); process.exit(fail ? 1 : 0); })();

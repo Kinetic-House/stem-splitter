@@ -225,7 +225,7 @@ function buildTrack() {
     <span class="grp">
       ${i.key ? `<span style="position:relative;display:inline-flex"><button class="tb q ${keyAsk && !S.keyShut ? 'on' : ''}" id="keybtn" title="${kc ? 'Key used in names and tags. Click to see the key check and change it' : 'Key from Mixed In Key (no key check yet)'}" ${kc ? '' : 'disabled'}>${esc(i.key)}${mk.key_by_andy ? ' ✓' : ''}</button></span>` : ''}
       <span id="tempotxt" class="mut"></span>
-      <span class="seg"><button class="tb q" id="tfprev" title="Previous tempo + feel option" aria-label="Previous option">${ic('left', 12)}</button><button class="tb q" id="tfbtn" title="Tempo: click for other readings (a third, half, two thirds, double …). A new pick is tried on (grid redraws in a moment); Set keeps it, Revert goes back">–</button><button class="tb q" id="feelbox" title="Feel: Straight, Shuffle or Triplet, and Live tempo. A new pick is tried on; Set keeps it, Revert goes back">–</button><button class="tb q" id="tfnext" title="Next tempo + feel option" aria-label="Next option">${ic('right', 12)}</button><button class="tb q" id="tftap" title="Tap the beat (or T, 4+ taps): the closest tempo is tried on">Tap</button><button class="tb q ${S.warpOff ? '' : 'on'}" id="warpbtn" aria-pressed="${!S.warpOff}" title="Warp on: plays at one steady tempo, stretched between warp markers (like Live). Off: plays the song as it was recorded">Warp</button><button class="tb q ${typeof handOn === 'function' && handOn() ? 'on' : ''}" id="handbtn" aria-pressed="${typeof handOn === 'function' && handOn()}" title="By hand: clears Scan's warp markers and leaves only Bar 1. Warp each beat in yourself (double-click a hit, drag it onto its beat); the tempo follows your markers. Click again to stop">By hand</button></span>
+      <span class="seg"><button class="tb q" id="tfprev" title="Previous tempo + feel option" aria-label="Previous option">${ic('left', 12)}</button><button class="tb q" id="tfbtn" title="Tempo: click for other readings (a third, half, two thirds, double …). A new pick is tried on (grid redraws in a moment); Set keeps it, Revert goes back">–</button><button class="tb q" id="feelbox" title="Feel: Straight, Shuffle or Triplet, and Live tempo. A new pick is tried on; Set keeps it, Revert goes back">–</button><button class="tb q" id="tfnext" title="Next tempo + feel option" aria-label="Next option">${ic('right', 12)}</button><button class="tb q" id="tftap" title="Tap the beat (or T, 4+ taps): the closest tempo is tried on">Tap</button></span>
       <span class="sep"></span>
       <span id="spantxt" class="mut"></span>
     </span>
@@ -415,8 +415,6 @@ async function onSongbar(e) {
   if (b.id === 'tfbtn') return tfMenuTempo(b);
   if (b.id === 'feelbox') return tfMenuFeel(b);
   if (b.id === 'tfprev') return tfStep(-1);
-  if (b.id === 'warpbtn') return toggleWarp();
-  if (b.id === 'handbtn') return handToggle();
   if (b.id === 'tfnext') return tfStep(1);
   if (b.id === 'tftap') return tfTap();
 }
@@ -901,7 +899,7 @@ function updateHdr() {
   sb.textContent = has ? '' : sel;
   $('#tempotxt').textContent = wpBpmTxt(tempoNow()) + ' BPM' + (S.edit.half ? ' → ½ on save' : S.edit.half === false ? ' → ×1 on save' : '');
   { const t = $('#tfbtn'), f = $('#feelbox'), o = tfCur(), b0 = tfBase();  // Andy 05:11 Dec 17: tempo and feel are two Live-style boxes
-    { const hon = typeof handOn === 'function' && handOn(); let h = $('#handhint'); { const hb = $('#handbtn'); if (hb) { hb.classList.toggle('on', hon); hb.setAttribute('aria-pressed', String(hon)); } }  // by hand: his markers' own tempo, a grey hint by the tempo box (Andy's Q2 22:32 Dec 20)
+    { const hon = typeof handOn === 'function' && handOn(); let h = $('#handhint');   // by hand: his markers' own tempo, a grey hint by the tempo box (Andy's Q2 22:32 Dec 20)
       if (!h && t && hon) { h = document.createElement('span'); h.id = 'handhint'; t.closest('.seg').after(h); }
       if (h) { h.textContent = hon ? handHint() : ''; h.title = hon ? `The tempo your warp markers add up to, Bar 1 to the last one. The grid stays at ${S.hand.bpm || '–'}.` : ''; } }
     if (t) { t.textContent = typeof handOn === 'function' && handOn() && !S.hand.bpm ? '–' : wpBpmTxt(tfBpm(o)); t.classList.toggle('on', !!S.tf && o.mult !== b0.mult);
