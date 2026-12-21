@@ -130,11 +130,12 @@ function rlFillNear(b, within = 0.6) { let best = null, d = within; for (const f
 // One layout for every question: a short question, its choices as buttons (key shown, a click = the key), a "Not right:"
 // line shown only on hover, then Next (Set song on the last, as it saves) and a small Skip song link. No progress line.
 const rlChip = (k, label, on) => [k, label, !!on];
+const rlPartPicks = () => (typeof handPartTempos === 'function' && S.hand ? handPartTempos(null, S.hand.guess).filter((o) => !handPicks().some((x) => x.bpm === o.bpm)).slice(0, 2) : []);  // keys 8, 9: tempos of other parts (Andy 04:45 Dec 21)
 function rlText(q) { const m = S.info ? M() : {};  // [question, fix line, chips]
   if (!q) return ['', '', []];
   if ((typeof handOn === 'function' && handOn()) && q.k === 'count' && !S.hand.bpm) { const pk = handPicks();  // Andy 01:24 Dec 21: pick from Scan's tempo, Tap if none fits
-    return [pk.length ? `Tempo: Scan hears ${pk[0].bpm}` : 'Tap the tempo', pk.length ? 'Enter takes it; or pick half, double, ⅔, 3/2, or Tap (T)' : 'T along with the beat, then Set to N',
-      [...pk.slice(1).map((o) => rlChip(String(o.i + 3), `${o.l} ${o.bpm}`)), rlChip('t', 'Tap'), ...RL_FEELS.map((f, j) => rlChip(String(j + 1), f[1], f[0] === tfCur().feel))]]; }
+    return [pk.length ? `Tempo: Scan hears ${pk[0].bpm}` : 'Tap the tempo', pk.length ? 'Enter takes it; or pick half, double, ⅔, 3/2, another part\u2019s tempo, or Tap (T)' : 'T along with the beat, then Set to N',
+      [...pk.slice(1).map((o) => rlChip(String(o.i + 3), `${o.l} ${o.bpm}`)), ...rlPartPicks().map((o, j) => rlChip(String(j + 8), o.label)), rlChip('t', 'Tap'), ...RL_FEELS.map((f, j) => rlChip(String(j + 1), f[1], f[0] === tfCur().feel))]]; }
   if ((typeof handOn === 'function' && handOn()) && q.k === 'one') return ['Bar 1 on its hit?', 'Drag the 1 onto the first beat\u2019s hit on the bar numbers. The grid moves with it; nothing is rebuilt', []];
   if ((typeof handOn === 'function' && handOn()) && q.k === 'end') return ['Whole song on the grid?', 'Drag a warp marker onto its beat, or highlight a stretch, right-click, Quantize. Orange under a bar number = still off', [rlChip('q', 'Whole song: every beat'), rlChip('Q', 'every bar (\u21e7Q)')]];
   if (q.k === 'one') return ['Bar 1 right?', 'Not right: drag the 1 onto the hit on the bar numbers. The grid rebuilds from it; your warp markers\u2019 hits stay on beats', []];
@@ -467,6 +468,7 @@ addEventListener('keydown', (e) => {
   if (!q || !plain) return;
   if (q.k === 'count' && /^[1-3]$/.test(k) && !e.shiftKey) { stop2(); const c = tfCur(); tfPick({ ...c, feel: RL_FEELS[+k - 1][0] }); return rlBar(); }  // Andy 08:27 Dec 18: no Live tempo (key 4 gone)
   if (q.k === 'count' && (typeof handOn === 'function' && handOn()) && !S.hand.bpm && /^[4-7]$/.test(k)) { const o = handPicks().find((x) => String(x.i + 3) === k); if (o) { stop2(); return handSetTempo(o.bpm); } }
+  if (q.k === 'count' && (typeof handOn === 'function' && handOn()) && !S.hand.bpm && /^[89]$/.test(k)) { const o = rlPartPicks()[+k - 8]; if (o) { stop2(); return handSetTempo(o.bpm); } }
   if (q.k === 'end' && (typeof handOn === 'function' && handOn()) && (k === 'q' || k === 'Q')) { stop2(); return quantizeWhole(k === 'Q' || e.shiftKey ? 'bar' : 'beat'); }  // Andy's card 23:06 Dec 20
   if (q.k === 'key' && /^[1-9]$/.test(k) && !e.shiftKey) { stop2(); return rlKeyPick(+k - 1); }
   if (q.k === 'intro' && k === '`') { stop2(); return rlIntroTap(); }

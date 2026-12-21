@@ -187,7 +187,11 @@ addEventListener('keydown', (e) => { const m = $('#lvlist'); if (e.key === 'Esca
 function tfMenuTempo(b) { const cur = tfCur(), base = tfBase();
   // Andy 21:57 Dec 19: thirds and quarters too (195 -> 65, 130), not only half / as is / double; only 40-220 BPM shown
   const ms = [1 / 3, 0.5, 2 / 3, 0.75, 1, 4 / 3, 1.5, 2, 3].map((x) => x * base.mult).filter((mu) => { const v = tfBpm({ mult: mu }); return Math.abs(mu - base.mult) < 1e-9 || (v >= 40 && v <= 220); });
-  tfList2(b, ms.map((mu) => ({ t: wpBpmTxt(Math.round(tfBpm({ mult: mu }) * 10) / 10), on: Math.abs(mu - cur.mult) < 1e-9, go: () => tfPick({ ...cur, mult: mu }) }))); }
+  const items = ms.map((mu) => ({ t: wpBpmTxt(Math.round(tfBpm({ mult: mu }) * 10) / 10), on: Math.abs(mu - cur.mult) < 1e-9, go: () => tfPick({ ...cur, mult: mu }) }));
+  // Andy 04:45 Dec 21: the tempos Scan hears in other parts of the song, with where they play
+  const pt = typeof handPartTempos === 'function' ? handPartTempos(null, tfBpm(cur)) : [];
+  pt.forEach((o, i) => items.push({ sep: i === 0, t: o.label, on: false, go: () => (typeof handOn === 'function' && handOn() ? handSetTempo(o.bpm) : tfPick({ ...cur, mult: o.bpm / (tfRaw() / tfPend()) })) }));
+  tfList2(b, items); }
 function tfMenuFeel(b) { const cur = tfCur(), tm = timeNow();
   tfList2(b, TF_FEELS.map((f) => ({ t: FEELS[f] || f, on: f === cur.feel, go: () => tfPick({ ...cur, feel: f }) }))
     .concat(TIMES.map((x, i) => ({ t: x, on: x === tm, sep: i === 0, go: () => timePick(x) })))); }
