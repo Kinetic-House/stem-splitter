@@ -74,12 +74,17 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
     const r = { k, beat: m && m[0], his: m && !handThin(m), mono: S.warp.every((x, i) => !i || (x[0] > S.warp[i - 1][0] && x[1] > S.warp[i - 1][1])), fewer: S.warp.length < n0 };
     handRegrid(true); return r; });
   ok('H10f This is a 1 moves a marker on a 4 to the next bar line, his own, the bar before takes it up', one.beat === 10 * 4 && one.his && one.mono && one.fewer, one);
-  const bc = await p.evaluate(() => { const I = S.info, keep = I.downs, bl = barLen(), end = Math.floor(beatAt(handDur()) / bl) - 2;
-    const real = []; for (let n = 1; n < end; n++) real.push(secAt(n * bl));
-    I.downs = real.map((t, i) => (i < 8 ? t : secAt((i + 1) * bl + 1)));  // Scan's 1s agree for 8 bars, then sit a beat later (Q lost a beat)
-    handRegrid(true); const off = I.downs.slice(10, 14).map((d) => { const b = beatAt(d); return +(b - bl * Math.round(b / bl)).toFixed(2); });
-    I.downs = keep; handRegrid(true); return { off }; });
-  ok('H10g Q puts a lost beat back where Scan\'s 1s say the bars slipped', bc.off.every((r) => Math.abs(r) < 0.35), bc);
+  // Andy 05:53 Dec 21: "at 5:30 a bunch of warp markers are cluttered super fast": the bar check only fixes a real lost beat
+  const bc = await p.evaluate(() => { const I = S.info, keep = I.downs, bl = barLen(), spb = 60 / handGridBpm(), a = (k) => +(10 + k * spb).toFixed(3);
+    const lost = []; for (let k = 0; k <= 80; k++) if (k !== 30) lost.push([k < 30 ? k : k - 1, a(k), 0]);  // Q skipped the beat at 30: one marker spans 2 beats
+    const steady = []; for (let k = 0; k <= 80; k++) steady.push([k, a(k), 0]);
+    I.downs = []; for (let k = 0; k <= 80; k += bl) I.downs.push(a(k));
+    const f1 = handBarCheck(lost), gaps1 = lost.slice(1).map((m, i) => +((m[1] - lost[i][1]) / (m[0] - lost[i][0]) / spb).toFixed(2));
+    I.downs = I.downs.map((d, i) => (i < 8 ? d : +(d + spb).toFixed(3)));  // Scan's 1s sit a beat late from bar 9, but the band is steady
+    const n0 = steady.length, f2 = handBarCheck(steady), same = steady.length === n0 && steady.every((m, k) => m[0] === k);
+    I.downs = keep; return { f1, even: gaps1.every((r) => r > 0.9 && r < 1.1), f2, same }; });
+  ok('H10g Q puts a lost beat back where Scan\'s 1s say the bars slipped', bc.f1 >= 1 && bc.even, bc);
+  ok('H10h when Scan\'s 1s disagree with a steady band, Q adds no beats (no bunched markers)', bc.f2 === 0 && bc.same, bc);
   // Andy 00:31 Dec 21: "the click bpm changes" while warping; the song and the click play at the BPM he set, not his markers'
   await p.evaluate(() => { S.click = true; play('ful', secAt(8)); }); await p.waitForTimeout(4000);
   const pk = await p.evaluate(() => ({ bpm: S.hand.bpm, step: S.pm ? 60 / (S.pm.ub(13) - S.pm.ub(12)) : null, tls: [S.full].filter(Boolean).map((a) => { const c = wpGet(a, wpPts()); return c.tl && c.tl.bpm; }), hint: handHint() }));
