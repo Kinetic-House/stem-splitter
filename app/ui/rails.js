@@ -132,7 +132,9 @@ function rlFillNear(b, within = 0.6) { let best = null, d = within; for (const f
 const rlChip = (k, label, on) => [k, label, !!on];
 function rlText(q) { const m = S.info ? M() : {};  // [question, fix line, chips]
   if (!q) return ['', '', []];
-  if ((typeof handOn === 'function' && handOn()) && q.k === 'count' && !S.hand.bpm) return ['Tap the tempo', 'T along with the beat, then Set to N', [...RL_FEELS.map((f, j) => rlChip(String(j + 1), f[1], f[0] === tfCur().feel)), rlChip('t', 'Tap')]];
+  if ((typeof handOn === 'function' && handOn()) && q.k === 'count' && !S.hand.bpm) { const pk = handPicks();  // Andy 01:24 Dec 21: pick from Scan's tempo, Tap if none fits
+    return [pk.length ? `Tempo: Scan hears ${pk[0].bpm}` : 'Tap the tempo', pk.length ? 'Enter takes it; or pick half, double, ⅔, 3/2, or Tap (T)' : 'T along with the beat, then Set to N',
+      [...pk.slice(1).map((o) => rlChip(String(o.i + 3), `${o.l} ${o.bpm}`)), rlChip('t', 'Tap'), ...RL_FEELS.map((f, j) => rlChip(String(j + 1), f[1], f[0] === tfCur().feel))]]; }
   if ((typeof handOn === 'function' && handOn()) && q.k === 'one') return ['Bar 1 on its hit?', 'Drag the 1 onto the first beat\u2019s hit on the bar numbers. The grid moves with it; nothing is rebuilt', []];
   if ((typeof handOn === 'function' && handOn()) && q.k === 'end') return ['Whole song on the grid?', 'Drag a warp marker onto its beat, or highlight a stretch, right-click, Quantize. Orange under a bar number = still off', [rlChip('q', 'Whole song: every beat'), rlChip('Q', 'every bar (\u21e7Q)')]];
   if (q.k === 'one') return ['Bar 1 right?', 'Not right: drag the 1 onto the hit on the bar numbers. The grid rebuilds from it; your warp markers\u2019 hits stay on beats', []];
@@ -187,7 +189,7 @@ async function rlSaving(fn) { if (RL.busy) return; RL.busy = true; const t = set
 function rlYes() { return rlSaving(rlYes_); }
 async function rlYes_() { const q = rlQ(); if (!q) return await trainEnter();
   {
-    if (q.k === 'count' && (typeof handOn === 'function' && handOn()) && !S.hand.bpm) return toast('Tap the tempo first (T)', 2500, 'Then Set to N.');
+    if (q.k === 'count' && (typeof handOn === 'function' && handOn()) && !S.hand.bpm) { const pk = handPicks(); if (!pk.length) return toast('Tap the tempo first (T)', 2500, 'Then Set to N.'); return handSetTempo(pk[0].bpm); }  // Enter = Scan's tempo; he hears it on the grid, then Enter again
     if (q.k === 'end' && (typeof handOn === 'function' && handOn()) && handAskOff(() => rlYes())) return;  // Andy's card 23:05 Dec 20: bars still off the grid, asked once
     if (q.k === 'count') { if (typeof tapWarpBack === 'function') tapWarpBack(); if (S.tf) await tfKeep(); if (RL.clickWas === false && S.click) toggleClick(); RL.clickWas = null; ttick('count'); }
     if (q.k === 'one') { ttick('one'); if (!(typeof handOn === 'function' && handOn())) { await gridSettled(); await rlFeelFromGroove(); } }  // by hand: nothing re-heard from Bar 1
@@ -464,6 +466,7 @@ addEventListener('keydown', (e) => {
   if (k === 'Enter' && plain) { stop2(); if (e.repeat) return; return e.shiftKey ? rlBack() : rlYes(); }
   if (!q || !plain) return;
   if (q.k === 'count' && /^[1-3]$/.test(k) && !e.shiftKey) { stop2(); const c = tfCur(); tfPick({ ...c, feel: RL_FEELS[+k - 1][0] }); return rlBar(); }  // Andy 08:27 Dec 18: no Live tempo (key 4 gone)
+  if (q.k === 'count' && (typeof handOn === 'function' && handOn()) && !S.hand.bpm && /^[4-7]$/.test(k)) { const o = handPicks().find((x) => String(x.i + 3) === k); if (o) { stop2(); return handSetTempo(o.bpm); } }
   if (q.k === 'end' && (typeof handOn === 'function' && handOn()) && (k === 'q' || k === 'Q')) { stop2(); return quantizeWhole(k === 'Q' || e.shiftKey ? 'bar' : 'beat'); }  // Andy's card 23:06 Dec 20
   if (q.k === 'key' && /^[1-9]$/.test(k) && !e.shiftKey) { stop2(); return rlKeyPick(+k - 1); }
   if (q.k === 'intro' && k === '`') { stop2(); return rlIntroTap(); }
