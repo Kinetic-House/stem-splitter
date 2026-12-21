@@ -1833,8 +1833,8 @@ def song_info(rel: str, compute_beats: bool = True):
                 out["drum_hits_error"] = f"{type(e).__name__}: {e}"
             # No drift_markers any more (Andy's card 02:31 Dec 21): songs open unwarped and Q warps on demand.
             if full is None or "markers" not in (full or {}):
-                g1 = mk0.get("drop") if (mk0.get("confirmed") or mk0.get("drop_how") == BAR1_GUESS_HOW) else None
-                if g1 is None:  # not scanned under the Dec 21 rules yet: the same guess, worked out now (nothing saved)
+                g1 = mk0.get("drop") if mk0.get("confirmed") else None
+                if g1 is None:  # Scan's guess under today's rule, worked out now (nothing saved)
                     g1 = scan_bar1(song, b, d, hits=out.get("drum_hits"))
                 if g1 is not None:
                     out["suggested"] = {"t": round(float(g1), 4), "how": "md_beat_this's first 1 with music"}
@@ -4305,7 +4305,8 @@ def _drop_and_clips(s, r, marks, answers, pre=None, writer=None):
     return None
 
 
-BAR1_GUESS_HOW = "md_beat_this's first 1 with music"  # how Scan's Bar 1 guess is saved (drop_how) since Dec 21
+BAR1_GUESS_HOW = "md_beat_this's first 1 with music"
+BAR1_GUESS_V = 2  # 2: a song that starts without drums: the first note (Andy's card 04:21 UTC Dec 21)  # how Scan's Bar 1 guess is saved (drop_how) since Dec 21
 
 
 def set_aside_silent(song: Path) -> dict:
@@ -4381,6 +4382,13 @@ def scan_bar1(song: Path, b, d, firsts: dict | None = None, hits=None, early: fl
         dd = np.r_[dd[0] - bar, dd]
     later = dd[dd >= t0 - early]
     t = float(later[0]) if len(later) else float(t0)
+    td = firsts.get("drm")
+    if firsts.get("ton") is not None and (td is None or td > firsts["ton"] + bar):
+        # Andy's card 04:21 UTC Dec 21: a song that starts without drums puts Bar 1 on its first note (the tracker's
+        # 1 is a guess with no drums: The Song Is Over got it a bar late). On the tracked beat at that note, if one is.
+        tt = float(firsts["ton"])
+        k = int(np.argmin(np.abs(bb - tt))) if len(bb) else -1
+        t = float(bb[k]) if k >= 0 and abs(bb[k] - tt) <= early else tt
     if hits:
         H = np.asarray(hits, float)
         j = int(np.argmin(np.abs(H - t))) if len(H) else -1

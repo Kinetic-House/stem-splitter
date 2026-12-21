@@ -91,3 +91,12 @@ def test_md_redo_moves_only_scan_made_warps(monkeypatch, tmp_path):
     monkeypatch.setattr(E, "store_beats", lambda *a, **k: None)
     E.undo_rescan(stamp)
     assert ours.read_bytes() == b"scan"
+
+
+def test_bar1_on_first_note_when_no_drums():
+    # The Song Is Over (Mac numbers): piano from 0.25 s, drums at 75 s, the tracker's first 1 at 2.30 s (a bar late)
+    b = np.r_[0.32, 0.98, 1.64, 2.30 + np.arange(0, 60) * 0.66]
+    d = b[3::4]
+    assert E.scan_bar1(Path("x"), b, d, firsts={"ton": 0.25, "drm": 75.4}) == 0.32  # the tracked beat at the first note
+    assert E.scan_bar1(Path("x"), b, d, firsts={"ton": 0.25, "drm": 75.4}, hits=[0.273, 0.459]) == 0.273
+    assert E.scan_bar1(Path("x"), b, d, firsts={"ton": 0.25, "drm": 0.3}) == 2.30  # drums from the start: the tracker's 1
