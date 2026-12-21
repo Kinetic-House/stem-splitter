@@ -1295,3 +1295,13 @@ body.busywait,body.busywait *{cursor:progress!important}
 /* By hand (Andy's card 23:03 Dec 20): an orange line under each bar number whose hits are still more than 20 ms off the grid */
 #ruler .offbar{position:absolute;bottom:0;height:3px;background:var(--needs);pointer-events:auto}
 #handhint{color:var(--text-faint);font-size:var(--fs-label);margin:0 var(--sp-1);white-space:nowrap}
+/* Andy 01:08 Dec 21: fold the pads away and the waveform runs the whole width of the window (#padsfold, shell.js padsFold).
+   The left panel keeps its top half (folders, Lab, Export); the song panel reaches under it to the window's left edge. */
+body.padsfold #rpbot{display:none}
+body.padsfold #track{margin-left:calc(-1 * (var(--rpw, 420px) + var(--panel-gap)))}
+#padsfold{height:20px;padding:0 4px;display:inline-flex;align-items:center;color:var(--grey-350);background:transparent;border:0}
+#padsfold:hover{color:var(--grey-0)}
+#songbar .sbside.left #padsfold{margin-right:var(--sp-1)}
+body.padsfold #songbar .sbside.left .nm{font-size:var(--fs-body);font-weight:400;color:var(--grey-150);line-height:20px}
+body.padsfold #songbar #lockbtn{height:20px}
+body.padsfold #songbar .sbside.left #padsfold{margin-left:4px}

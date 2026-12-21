@@ -49,7 +49,7 @@ function shellInit() {
   main.parentElement.insertBefore(frame, main); lcol.append(tb, main);
   const rp = document.createElement('aside'); rp.id = 'rpanel'; rp.setAttribute('aria-label', 'Home, Lab, Export and the song rack');
   rp.innerHTML = `<div id="rphd"><span class="rptabs" role="tablist">${[['home', 'Home', 'home'], ['tests', 'Lab', 'tests'], ['export', 'Export', 'exp']].map(([k, l, i]) => `<button data-rp="${k}" role="tab" title="${l}" aria-label="${l}">${ic(i, 16)}</button>`).join('')}</span><span style="flex:1"></span><button id="rppref" class="rpico" title="More: watched folder, Preferences (⌘,)" aria-label="More" aria-haspopup="menu" aria-expanded="false">${ic('more', 16)}</button><button id="rpgo" class="go"></button></div><div id="rptop"></div><div id="rpbot"></div>`;
-  frame.append(rp, lcol);
+  frame.append(rp, lcol); document.body.classList.toggle('padsfold', S.padsFold); requestAnimationFrame(padsFoldWidth);
   const fb = $('#footbar'); if (fb) { frame.after(fb); const sp = document.createElement('div'); sp.id = 'rpstrip'; sp.hidden = true; fb.prepend(sp); }  /* Andy 20:18 Dec 18: the Checking / Scan strip lives at the far left of the footer */  // Andy 23:44 Dec 17: app-wide notes + scan progress in a thin footer the full width of the window, like Live's status bar
   if (typeof applySizes === 'function') requestAnimationFrame(applySizes);  // Andy 06:37 Dec 16: the lower panel fits the rack's 2 rows (needs the panel's width)
   // the path heads the song list (it was moved into the left panel)
@@ -69,7 +69,7 @@ function shellInit() {
   batchLoad(); addEventListener('focus', batchLoad);
   rp.addEventListener('dblclick', (e) => { const r = e.target.closest('[data-brel]'); if (r) openInLearn(r.dataset.brel); });
   // the panel's top half ends level with the library/waveform split
-  if (window.ResizeObserver) new ResizeObserver(rpFit).observe($('#lib')); addEventListener('resize', () => setTimeout(() => { rpFit(); sbCentre(); }, 70));
+  if (window.ResizeObserver) new ResizeObserver(rpFit).observe($('#lib')); addEventListener('resize', () => setTimeout(() => { padsFoldWidth(); rpFit(); sbCentre(); }, 70));
   wrapHooks();
   if (S.tab !== 'learn') S.tab = S.panel;
   setTab(S.tab, true);
@@ -77,7 +77,7 @@ function shellInit() {
   if (typeof testsInit === 'function') testsInit();
 }
 function rpFit() { const lib = $('#lib'), tb = $('#topbar'), hd = $('#rphd'), top = $('#rptop'); if (!lib || !tb || !hd || !top) return;
-  const tall = S.stepOpen && S.panel === 'tests' && S.tab !== 'learn' && innerHeight >= 1000 ? Math.round(0.6 * innerHeight - $('#rphd').offsetHeight) : 0;  // Andy 20:28 Dec 18: a score bar's page gets a taller panel on a big monitor (the pads shrink)
+  const tall = !S.padsFold && S.stepOpen && S.panel === 'tests' && S.tab !== 'learn' && innerHeight >= 1000 ? Math.round(0.6 * innerHeight - $('#rphd').offsetHeight) : 0;  // Andy 20:28 Dec 18: a score bar's page gets a taller panel on a big monitor (the pads shrink)
   hd.style.height = tb.offsetHeight + 'px'; top.style.height = Math.max(120, tall, lib.offsetHeight) + 'px'; if (typeof rkFit === 'function') rkFit(); }
 function wrapHooks() {
   // hooks into the other screens (hooks.js; the frame is order 30: after train and process, before rails)
@@ -214,11 +214,28 @@ document.addEventListener('click', (e) => { const b = e.target.closest('#cdropbt
 // name sit on its left end, over the pads. Kept by reference: rkRender rebuilds the rack's strip, buildTrack the song bar.
 function sbIntoRack() {
   const sb = $('#songbar'), lk = sb && sb.querySelector('#lockbtn'), nm = sb && sb.querySelector('.nm');
-  if (lk && nm) S.sbEls = [lk.parentElement, nm]; else if (!sb) S.sbEls = null;
-  const slot = $('#rksong'); if (!slot) return;
-  if (!S.sbEls) { slot.textContent = ''; return; }
-  if (S.sbEls.some((e, i) => slot.children[i] !== e) || slot.children.length !== S.sbEls.length) slot.replaceChildren(...S.sbEls);
+  if (lk && nm) S.sbEls = [padsFoldBtn(), lk.parentElement, nm]; else if (!sb) S.sbEls = null;
+  // pads folded: the fold button, save icon and name go back to the song bar's left end (the waveform runs the full width)
+  const left = S.padsFold && sb && sb.querySelector('.sbside.left'), slot = left || $('#rksong'); if (!slot) return;
+  if (!S.sbEls) { slot.textContent = ''; slot.append(padsFoldBtn()); return; }
+  if (S.sbEls.some((e, i) => slot.children[i] !== e)) { if (left) left.prepend(...S.sbEls); else slot.replaceChildren(...S.sbEls); }
 }
+// Andy 01:08 Dec 21: a button folds the pads away and the waveform runs the whole width of the window, left to right.
+// The pick is remembered. ⌘⌥B toggles it too (Live's key for folding its browser).
+S.padsFold = localStorage.getItem('stemapp.padsFold') === '1';
+function padsFoldBtn() {
+  let b = S.padsFoldEl; if (!b) { b = S.padsFoldEl = document.createElement('button'); b.id = 'padsfold'; b.className = 'tb'; b.addEventListener('click', (e) => { e.stopPropagation(); padsFold(!S.padsFold); }); }
+  const t = S.padsFold ? 'Show the pads (⌘⌥B)' : 'Fold the pads away: the waveform fills the window (⌘⌥B)';
+  if (b.dataset.on !== String(S.padsFold)) { b.dataset.on = String(S.padsFold); b.innerHTML = ic(S.padsFold ? 'padsout' : 'padsin', 16); b.title = t; b.setAttribute('aria-label', S.padsFold ? 'Show the pads' : 'Fold the pads'); b.setAttribute('aria-pressed', String(S.padsFold)); }
+  return b;
+}
+function padsFoldWidth() { const rp = $('#rpanel'); if (rp) document.body.style.setProperty('--rpw', rp.offsetWidth + 'px'); }
+function padsFold(on) {
+  S.padsFold = !!on; localStorage.setItem('stemapp.padsFold', on ? '1' : '0');
+  padsFoldWidth(); document.body.classList.toggle('padsfold', S.padsFold); padsFoldBtn(); sbIntoRack();
+  rpFit(); requestAnimationFrame(() => { sbCentre(); if (typeof draw === 'function' && S.info) draw(); });
+}
+addEventListener('keydown', (e) => { if (e.code === 'KeyB' && (e.metaKey || e.ctrlKey) && e.altKey && !e.shiftKey) { e.preventDefault(); padsFold(!S.padsFold); } });
 // Andy 16:46 Dec 17 (bar grill Q1 + "center it from the bar counter"): the transport group is placed so the bar
 // counter sits at the middle of the whole page, not of the waveform; it never slides under the song bar's left edge.
 function sbCentre() {
