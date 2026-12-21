@@ -190,3 +190,25 @@ def test_complex_stretch_stays_on_grid():
     assert r["partLen"] < 5, r  # a moved marker redoes a few seconds, not the song
     assert r["diff"] < 1.5, r  # dB, per 50 ms
     assert r["jobs"] == ["near", "ss"], r
+
+
+CUTS = r"""
+const W = require(process.argv[1]);
+const sr = 48000, n = sr * 12, x = new Float32Array(n);
+// a loud hit at 1 s and 8 s; in between, a soft sound with a slow fade-in (no attack the onset finder sees) starting at 3 s
+for (let k = 0; k < 480; k++) { x[sr + k] = Math.exp(-k / 40); x[8 * sr + k] = Math.exp(-k / 40); }
+for (let i = 3 * sr; i < 3.5 * sr; i++) x[i] += 0.3 * Math.sin(2 * Math.PI * 200 * i / sr) * Math.min(1, (i / sr - 3) / 0.08);
+const pts = [[0, 0], [2, 1.0], [4, 3.0], [8, 8.0]];  // a marker at 3.0 s: 1-3 s squeezed into 2 beats
+const tl = W.wpTimeline(pts, n / sr, 60), cuts = W.wpCuts([x], sr), cm = W.wpCutsAt(cuts, sr, tl);
+const out = W.wpBeats([x], sr, tl)[0], want = tl.u(3.0);
+let at = -1; for (let i = Math.round((tl.u(1.0) + 0.2) * sr); i < out.length; i++) if (Math.abs(out[i]) > 0.05) { at = i / sr; break; }
+console.log(JSON.stringify({ hasMarker: cm.includes(3 * sr), inBase: cuts.includes(3 * sr), off: Math.abs(at - want) * 1000 }));
+"""
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs node")
+def test_drum_pieces_are_cut_at_warp_markers():
+    """Andy 19:55 Dec 21 (Heartbreaker): a drum piece spanning a warp marker can't follow the squeeze there."""
+    r = json.loads(subprocess.run(["node", "-e", CUTS, str(WARP_JS)], capture_output=True, text=True, check=True).stdout)
+    assert r["hasMarker"] and not r["inBase"], r
+    assert r["off"] < 60, r  # the sound after the marker starts where the map puts the marker

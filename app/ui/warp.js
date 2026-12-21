@@ -153,6 +153,17 @@ function wpOnsets(chans, sr) {
 }
 // the drum pieces: cut points (samples in the original), and where each piece starts and ends in the output
 function wpCuts(chans, sr) { return [0].concat(wpOnsets(chans, sr).filter((x) => x > 0)).concat([chans[0].length]); }
+// Andy 19:55 Dec 21 (Heartbreaker: soloed drums 0.39 s late for 2 bars after Bar 1): a drum piece plays at its own speed, so
+// one that spans a warp marker can't follow the squeeze or stretch there (the onsets missed Bar 1's soft kick, and one piece
+// ran 7.6-11.9 s across his "let's go" marker). Every warp marker's spot in the audio is a cut too.
+function wpCutsAt(cuts, sr, ...tls) {
+  const n = cuts[cuts.length - 1], gap = Math.round(sr * 0.005), add = [];
+  for (const tl of tls) for (const p of (tl && tl.pts) || []) { const x = Math.round(p[1] * sr); if (x > gap && x < n - gap) add.push(x); }
+  if (!add.length) return cuts;
+  const all = cuts.concat(add).sort((a, b) => a - b), out = [all[0]];
+  for (const x of all.slice(1)) if (x - out[out.length - 1] >= gap || x === n) { if (x === n && n - out[out.length - 1] < gap && out.length > 1) out.pop(); out.push(x); }
+  return out;
+}
 const wpPieces = (cuts, sr, tl, nOut) => cuts.slice(0, -1).map((a, s) => [Math.round(tl.u(a / sr) * sr), Math.min(nOut, Math.round(tl.u(cuts[s + 1] / sr) * sr))]);
 // where the tail loop of a drum piece [a, b) starts: within the last 25-90 ms, the spot whose first XF samples best match the last XF samples
 // of the piece (so the jump back from b to there is seamless), preferring a short loop; a short piece loops its second half as before
@@ -186,19 +197,19 @@ function wpBeatsRender(chans, sr, cuts, pcs, from, to, r0, r1) {
   return out;
 }
 function wpBeats(chans, sr, tl, cuts) {
-  const nOut = Math.max(1, Math.ceil(tl.len * sr)); cuts = cuts || wpCuts(chans, sr);
-  const pcs = wpPieces(cuts, sr, tl, nOut), out = wpBeatsRender(chans, sr, cuts, pcs, 0, pcs.length, 0, nOut); out.cuts = cuts; return out;
+  const nOut = Math.max(1, Math.ceil(tl.len * sr)); cuts = cuts || wpCuts(chans, sr); const cm = wpCutsAt(cuts, sr, tl);
+  const pcs = wpPieces(cm, sr, tl, nOut), out = wpBeatsRender(chans, sr, cm, pcs, 0, pcs.length, 0, nOut); out.cuts = cuts; return out;
 }
 // after a marker moved: only the pieces that land somewhere new are laid again (same length song), the rest stay as they were
 function wpBeatsPart(chans, sr, tl, oldTl, cuts) {
   const nOut = Math.max(1, Math.ceil(tl.len * sr));
   if (!cuts || Math.abs(oldTl.len - tl.len) * sr > 0.5) return null;
-  const pcs = wpPieces(cuts, sr, tl, nOut), old = wpPieces(cuts, sr, oldTl, nOut);
+  const cm = wpCutsAt(cuts, sr, tl, oldTl), pcs = wpPieces(cm, sr, tl, nOut), old = wpPieces(cm, sr, oldTl, nOut);
   let f = -1, t = -1; for (let s = 0; s < pcs.length; s++) if (pcs[s][0] !== old[s][0] || pcs[s][1] !== old[s][1]) { if (f < 0) f = s; t = s + 1; }
   if (f < 0) return { r0: 0, out: chans.map(() => new Float32Array(0)), cuts };
   // the old and new pieces f..t-1 cover the same stretch of output from end to end (the pieces either side didn't move)
   const r0 = Math.max(0, Math.min(pcs[f][0], old[f][0])), r1 = Math.min(nOut, Math.max(pcs[t - 1][1], old[t - 1][1]));
-  return { r0, out: wpBeatsRender(chans, sr, cuts, pcs, f, t, r0, r1), cuts };
+  return { r0, out: wpBeatsRender(chans, sr, cm, pcs, f, t, r0, r1), cuts };
 }
 // Andy 15:45 Dec 18 "prioritize what's around the beat 1 first then populate outwards": only warped seconds u0..u1, made
 // first so Play can start there while the whole song is stretched. Returns { r0 (first sample), out }.
@@ -207,7 +218,7 @@ function wpNear(chans, sr, tl, u0, u1, beats, pre) {  // pre: the worker's kept 
   let r0 = Math.max(0, Math.round(u0 * sr)), r1 = Math.min(nOut, Math.round(u1 * sr));
   if (r1 <= r0) return null;
   if (beats) {
-    const cuts = pre || wpCuts(chans, sr), pcs = wpPieces(cuts, sr, tl, nOut);
+    const cuts = wpCutsAt(pre || wpCuts(chans, sr), sr, tl), pcs = wpPieces(cuts, sr, tl, nOut);
     let f = 0; while (f < pcs.length - 1 && pcs[f][1] <= r0) f++;
     let t = f + 1; while (t < pcs.length && pcs[t][0] < r1) t++;
     r0 = Math.max(0, Math.min(r0, pcs[f][0])); r1 = Math.min(nOut, Math.max(r1, pcs[t - 1][1]));
@@ -286,7 +297,7 @@ function wpJobs(post, ssMod = () => null) {  // ssMod: the Signalsmith module on
     post({ id, out, r0, part: !!part, st: nst }, out.map((x) => x.buffer));
   };
 }
-if (typeof module !== 'undefined') module.exports = { wpSSRender, wpSSPart, wpJobs, wpPlan, wpCuts, wpInterp, wpTimeline, wpIsStraight, wpStretch, wpStretchPart, wpOnsets, wpBeats, wpBeatsPart, wpNear, wpTailLoop };
+if (typeof module !== 'undefined') module.exports = { wpSSRender, wpSSPart, wpJobs, wpPlan, wpCuts, wpCutsAt, wpInterp, wpTimeline, wpIsStraight, wpStretch, wpStretchPart, wpOnsets, wpBeats, wpBeatsPart, wpNear, wpTailLoop };
 
 // ---------- in the page: one warped copy per audio (full song or a stem), made in the background ----------
 if (typeof window !== 'undefined') {
@@ -304,7 +315,7 @@ function wpPts() { if (!S.warp || S.warp.length < 2 || S.version) return null; c
 const WP_AHEAD = 4;
 function wpWorker(i) {
   if (WP.workers[i]) return WP.workers[i];
-  const code = [wpInterp, wpSections, wpMainTempo, wpSongTempo, wpTimeline, wpPlan, wpPick, wpFit, wpRender, wpStretch, wpStretchPart, wpOnsets, wpCuts, wpTailLoop, wpBeatsRender, wpBeats, wpBeatsPart, wpNear, wpSSRender, wpSSPart, wpJobs].map(String).join('\n') +
+  const code = [wpInterp, wpSections, wpMainTempo, wpSongTempo, wpTimeline, wpPlan, wpPick, wpFit, wpRender, wpStretch, wpStretchPart, wpOnsets, wpCuts, wpCutsAt, wpTailLoop, wpBeatsRender, wpBeats, wpBeatsPart, wpNear, wpSSRender, wpSSPart, wpJobs].map(String).join('\n') +
     '\nconst wpWant = ' + String(wpWant) + ', wpPieces = ' + String(wpPieces) + ', WP_KEEP = ' + (i === WP_AHEAD ? 1 : WP_KEEP) + ', WP_SS_BLOCK = ' + WP_SS_BLOCK + ', WP_SS_XF = ' + WP_SS_XF + ';' +
     // Signalsmith loads once per worker; jobs wait for it in turn (if it can't load, WSOLA does the job as before)
     '\nlet SSM = null, q = Promise.resolve();' + (WP_COMPLEX ? ' try { importScripts(' + JSON.stringify(new URL('ui/signalsmith-stretch.js', location.href).href) + '); q = SignalsmithStretch().then((m) => { SSM = m; }).catch(() => {}); } catch (x) {}' : '') +
@@ -323,7 +334,9 @@ function wpSend(a, msg, onReply, ahead) {
 }
 // {sig, tl, ab (null = play the original as it is), st (frame spots / drum cuts, to redo only a part next time), p (promise), ready,
 //  near {ab, u0, u1} (the part around Bar 1, there first; the rest of ab is silent), pn (promise: near or all of it is there)}
-const wpModeOf = (tag) => (tag === 'drm' ? 'beats' : 'tones');
+// Andy 19:55 Dec 21 (Heartbreaker: soloed drums sounded off, 0.39 s late after Bar 1): the drum stem plays with the same stretch
+// as everything else (every hit within ~1 ms of the full track). localStorage stemapp.drumBeats = '1' brings back Beats mode.
+const wpModeOf = (tag) => (tag === 'drm' && localStorage.getItem('stemapp.drumBeats') === '1' ? 'beats' : 'tones');
 const wpMode = (a) => wpModeOf(S.stemAudio && a === S.stemAudio.drm ? 'drm' : '');  // the drum stem warps like Live's Beats mode
 function wpGet(a, pts, mode = wpMode(a)) {  // mode: given for a song loaded ahead (not in S.stemAudio yet)
   const hb = wpHandBpm();  // by hand: one grid at his set BPM
