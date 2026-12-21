@@ -51,6 +51,11 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   const qw = await p.evaluate(() => ({ n: handMine(S.warp).length, bpm: tempoNow(), off: handOffBars().length, hint: ($('#handhint') || {}).textContent, mono: S.warp.every((m, i) => !i || (m[0] > S.warp[i - 1][0] && m[1] > S.warp[i - 1][1])) }));
   ok('H9 Q quantizes the whole song; the grid stays at his tempo; markers stay in order', qw.n > qz.n && qw.bpm === s1.bpm && qw.mono, qw);
   ok('H10 his markers\' own tempo shows as a grey hint', /^markers: \d+\.\d$/.test(qw.hint || ''), qw);
+  // Andy 04:57 Dec 21: "i chose 101 and regrid from this 1" and the intro stayed off: by hand, Regrid re-warps the whole song onto his grid
+  const rg = await p.evaluate(() => { const b0 = S.hand.bpm, one = S.warp.find((m) => m[0] === 0)[1]; handSetTempo(b0 - 2); S.warp = S.warp.filter((m, i) => m[0] === 0 || i % 3); handRegrid(false);
+    const n = handMine(S.warp).length; S.warp = S.warp.slice(); const r = { b0, bpm: S.hand.bpm, n, ticks: (S.handQ[S.song] || []).length, one2: S.warp.find((m) => m[0] === 0)[1], one, mono: S.warp.every((m, i) => !i || (m[0] > S.warp[i - 1][0] && m[1] > S.warp[i - 1][1])) };
+    handSetTempo(b0); handRegrid(false); return r; });
+  ok('H10a by hand, Regrid from this 1 warps the whole song again at his tempo from the same 1', rg.bpm === rg.b0 - 2 && rg.n >= 0.8 * qw.n && rg.ticks === rg.n - 1 && rg.one2 === rg.one && rg.mono, { ...rg, qn: qw.n });
   // Andy 00:31 Dec 21: "the click bpm changes" while warping; the song and the click play at the BPM he set, not his markers'
   await p.evaluate(() => { S.click = true; play('ful', secAt(8)); }); await p.waitForTimeout(4000);
   const pk = await p.evaluate(() => ({ bpm: S.hand.bpm, step: S.pm ? 60 / (S.pm.ub(13) - S.pm.ub(12)) : null, tls: [S.full].filter(Boolean).map((a) => { const c = wpGet(a, wpPts()); return c.tl && c.tl.bpm; }), hint: handHint() }));
