@@ -44,7 +44,7 @@ function play(tag, at, loopSecs, pre, mix) {  // pre: seconds of silence first (
   const buf = (x) => (x && x.tl ? x.ab || (!x.ready && x.near && x.near.ab) || null : null);
   const tl = buf(w) ? w.tl : null;
   // u = seconds of what's playing: the warped copy's own time, or the original's when it plays as it is
-  S.pm = tl ? { u: tl.u, beat: tl.beat, ub: tl.uOfBeat, sig: wpSig(pts) } : { u: (x) => x, beat: (u) => beatAt(u), ub: (b) => secAt(b), sig: pts ? wpSig(pts) : null };  // sig: the warp map it was made for
+  S.pm = tl ? { u: tl.u, beat: tl.beat, ub: tl.uOfBeat, sig: wpSigH(pts) } : { u: (x) => x, beat: (u) => beatAt(u), ub: (b) => secAt(b), sig: pts ? wpSigH(pts) : null };  // sig: the warp map it was made for
   const u0 = S.pm.u(t0), LU = L ? [S.pm.u(L[0]), S.pm.u(L[1])] : null;
   actx.resume(); src = actx.createBufferSource(); src.buffer = tl ? buf(w) : a.ab; S.rkNodes = mix ? {} : null; src.connect(mix ? mixNode('ful', mix) : outNode());
   if (LU) { src.loop = true; src.loopStart = LU[0]; src.loopEnd = LU[1]; }
@@ -73,7 +73,7 @@ function mixLevels(mix) { if (!S.rkNodes || !S.playing) return; S.playMix = mix;
 // a warp marker moved (drag released, undo, ÷2 …) while playing: keep playing the old copy until the new one is made,
 // then carry on from the same beat, as Live does
 function wpFollowEdit() {
-  if (ptrDown || !S.pm || S.playWait || S.ttake || S.warpOff) return; const pts = wpPts(), sig = pts ? wpSig(pts) : null; if (sig === S.pm.sig) return;
+  if (ptrDown || !S.pm || S.playWait || S.ttake || S.warpOff) return; const pts = wpPts(), sig = pts ? wpSigH(pts) : null; if (sig === S.pm.sig) return;
   const a = S.playTag && S.playTag !== 'ful' ? S.stemAudio[S.playTag] : S.full; if (!a) return;
   const tok = playTok, go = () => { if (playTok === tok && S.playing && S.playBeat != null) play(S.playTag, Math.max(0, secAt(S.playBeat)), S.playLoopArg, 0, S.playMix); };
   if (!pts) return go(); const w = wpGet(a, pts); S.pm.sig = sig; if (w.ready) go(); else (w.pn || w.p).then(go);
