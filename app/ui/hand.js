@@ -230,24 +230,26 @@ function handClashes() {
 // "e"), and stretches evenly into Bar 1; only if its other hits then sit more than PICK_CLOSE off a 1/32 line is each one
 // lined up to its nearest 1/32. The hits are the Drums stem's, else Tonal's, else Vocals' (a sung count-in): mixing them
 // made grace notes and sung syllables add markers his one drag didn't need (Barry White, 20:2x). A longer lead-in is
-// counted back on Scan's beats, one marker a beat (Q every beat), since it can run a little faster or slower than his
+// counted back on Scan's beats, one marker a beat (Q every beat; between his own markers there too), since it can run a little faster or slower than his
 // tempo (Slut's intro is 9% quicker), and its first note is pinned to its 16th. His own markers there win.
 const PICK_CLOSE = 0.025;
 function handPickupMarks(mine) {
   const I = S.info, one = (mine || []).find((m) => m[0] === 0); if (!I || !I.hits || !one) return [];
-  if (mine.some((m) => m[0] < 0 && !handThin(m))) return [];  // he lined the pickup up himself
+  const his = mine.filter((m) => m[0] < 0 && !handThin(m)).map((m) => m[0]);  // his own markers before Bar 1 stay; a short pickup he marked is his
   const b1 = one[1], spb = 60 / handGridBpm(), H = I.hits, pre = (l) => (l || []).map(Number).filter((t) => t > 0.02 && t < b1 - 0.05).sort((a, b) => a - b);
   const raw = [I.drm_all || H.drm, H.ton, H.vox].map(pre).find((l) => l.length >= 3) || [];  // a stem needs 3+ hits there: 1-2 stray drum hits (Heartbreaker 7.62 s) don't beat a sung pickup  // every drum onset (drm_all): the pattern-only list drops a fill
   const hits = []; for (const t of raw) if (!hits.length || t - hits[hits.length - 1] > 0.03) hits.push(t);
   if (!hits.length) return [];
   const f = hits[0], near = (t, w) => hits.reduce((c, h) => (Math.abs(h - t) <= w && (c == null || Math.abs(h - t) < Math.abs(c - t)) ? h : c), null);
+  if (b1 - f <= 8.05 * spb && his.length) return [];
   if (b1 - f > 8.05 * spb) {  // longer than 2 bars: counted back on Scan's beats, which must keep time (no free-time intro)
     const bt = ((I.beats || []).map(Number)).filter((t) => t >= f - 0.1 && t < b1 - 0.3 * spb).sort((a, b) => a - b), iv = bt.slice(1).map((t, i) => t - bt[i]).concat(bt.length ? [b1 - bt[bt.length - 1]] : []);
     if (iv.length < 4) return [];
     const mean = iv.reduce((a, b) => a + b, 0) / iv.length, sd = Math.sqrt(iv.reduce((a, b) => a + (b - mean) ** 2, 0) / iv.length), q = mean / spb;
     if (sd / mean > 0.08 || Math.abs(q - 1) > 0.05) return [];  // free time, or Scan hears it 5%+ off his tempo (Slut 9%: its beats there landed a third of a beat off his count-in): as recorded
     const out = []; let k = 0;
-    for (let i = bt.length - 1; i >= 0; i--) { k++; const h = near(bt[i], 0.03); out.unshift([-k, hR3(h == null ? bt[i] : h)]); }
+    for (let i = bt.length - 1; i >= 0; i--) { k++; const h = near(bt[i], 0.125 * mean);  /* an 8th of a beat: Scan's beats in Isn't She Lovely's drum intro ran 37-53 ms late */ out.unshift([-k, hR3(h == null ? bt[i] : h)]); }
+    if (his.length) return out.filter((m) => !his.some((x) => Math.abs(x - m[0]) < 0.5));  // Andy 20:4x (Isn't She Lovely): fill the beats between his markers, like Q after Bar 1
     if (f < bt[0] - 0.05) { const B = -k + Math.round(4 * (f - bt[0]) / mean) / 4; if (B < -k - 1e-6) out.unshift([B, hR3(f)]); }
     return out;
   }
