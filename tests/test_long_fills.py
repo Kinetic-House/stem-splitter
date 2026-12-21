@@ -36,3 +36,17 @@ def test_drumless_intro_and_steady_song_are_not_fills():
 def test_short_fill_already_covering_it_is_left_alone():
     R, ref, d = _song(fill_bars=(20,))
     assert FL.long_fills(R, ref, d, short=[{"t": [48.0, 50.4]}]) == []
+
+
+def test_song_is_over_numbers_find_the_early_fill():
+    """Andy 05:45 Dec 21: the measured 'off' per bar of The Song Is Over (bars 26-47); the fill he fixed by hand at
+    1:32-1:44 (bars 34-38) sits under the song-wide yardstick (0.844) but well above the bars around it."""
+    off = [1.0, .51, .32, .30, .24, .26, .33, .38, .42, .55, .56, .83, .51, .30, .26, .24, .29, .32, .53, .61, .78, .69]
+    loud = [0.0] + [1.0] * (len(off) - 1)
+    d = [72.12, 74.86, 77.4, 79.9, 82.36, 84.8, 87.26, 89.68, 92.1, 94.56, 96.98, 99.36, 101.7, 104.06, 106.46, 108.82,
+         111.2, 113.58, 115.94, 118.32, 120.72, 123.04, 125.4]
+    ref = np.ones(16)
+    R = [ref * l + o * (1 if i % 2 else -1) * 0 for i, (o, l) in enumerate(zip(off, loud))]
+    R = [np.r_[np.full(8, l * (1 + o)), np.full(8, l * (1 - o))] if l else np.zeros(16) for o, l in zip(off, loud)]
+    got = FL.long_fills(R, ref, d)
+    assert any(abs(g["t"][0] - 92.1) < 0.01 and abs(g["t"][1] - 104.06) < 0.01 for g in got), got
