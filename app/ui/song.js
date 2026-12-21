@@ -624,7 +624,7 @@ function dragWarp(e, k) {
     const up2 = () => { cv.removeEventListener('pointermove', mv2); cv.removeEventListener('pointerup', up2); autoGrid(); };
     cv.addEventListener('pointermove', mv2); cv.addEventListener('pointerup', up2); draw(); return;
   }
-  S.dragWarpK = k; if (typeof handOn === 'function' && handOn()) handUnthin(S.warp[k][1]);  // dragged by hand: a tab, his own
+  S.dragWarpK = k; if (typeof handOn === 'function' && handOn()) { handUnthin(S.warp[k][1]); handWarpOn(); }  // dragged by hand: a tab, his own
   const grp = [...wSelSet()].filter((i) => base[i][0] !== 0);
   if (grp.length > 1 && grp.includes(k)) { // several picked (⌘-click): they all move by the same amount, the Groove stays (Live)
     const [dlo, dhi] = wGroupRange(base, grp), x0b = xToBeat(e.clientX);

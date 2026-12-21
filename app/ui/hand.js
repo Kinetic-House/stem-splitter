@@ -79,7 +79,7 @@ function handToggle() { if (handOn()) handStop(); else handStart(); }
 function handSetTempo(bpm) {
   if (!handOn() || !(bpm > 0)) return; bpm = Math.round(bpm); partUndo();
   S.hand.bpm = bpm; handBpmKeep(S.song, bpm); S.edit.markers = true; S.dirty = true; S.warp = handMine(S.warp); handFix();
-  if (typeof tapWarpBack === 'function') tapWarpBack();
+  handWarpOn();
   buildTrack(); draw(); updateHdr(); if (typeof rlBar === 'function' && typeof railsOn === 'function' && railsOn()) rlBar();
   toast(`Grid at ${bpm} BPM`, 2500, 'Your warp markers stay where they are.');
 }
@@ -90,6 +90,12 @@ function handPicks() {
   const g = S.hand && S.hand.guess; if (!(g > 0)) return [];
   const seen = new Set(); return HAND_PICKS.map(([r, l], i) => ({ i, bpm: Math.round(g * r), l })).filter((o) => o.bpm >= 40 && o.bpm <= 250 && !seen.has(o.bpm) && seen.add(o.bpm));
 }
+// Andy 01:38 Dec 21: "the grid and click should just be 1 tempo per song", the audio stretching between markers: once
+// he has a tempo, a song he sets by hand plays warped (Warp off plays as recorded, so the click followed his markers)
+function handWarpOn() {
+  if (!handOn() || !S.hand.bpm) return; S.tapWarp = false;
+  if (S.warpOff && typeof toggleWarp === 'function') toggleWarp();
+}
 // opening a song: one he is setting by hand reopens as he left it; an unchecked Check song starts from scratch
 function handOpen() {
   S.hand = null; if (S.tapWarp && typeof tapWarpBack === 'function') tapWarpBack();  // Warp went off for the last song's tap: back on
@@ -97,7 +103,7 @@ function handOpen() {
   if (S.handSongs.has(S.song)) {
     const p = S.warp, a = p[0], z = p[p.length - 1], ed = p.length > 1 && (handEdgeAt(a) || handEdgeAt(z));
     const bpm = p.length > 1 ? Math.round(60 * (z[0] - a[0]) / ((z[1] - a[1]) || 1e-9)) : Math.round(tempoNow());
-    const kept = S.handBpm[S.song]; S.hand = { rel: S.song, bpm: kept || (ed ? bpm : Math.round(tempoNow())), guess: kept || bpm }; return;
+    const kept = S.handBpm[S.song]; S.hand = { rel: S.song, bpm: kept || (ed ? bpm : Math.round(tempoNow())), guess: kept || bpm }; handWarpOn(); return;
   }
   if (learnActive() && !isSet() && !testDone(S.song)) handFresh();
 }
@@ -146,7 +152,7 @@ function handQKeep(set) { S.handQ[S.song] = [...set]; const k = Object.keys(S.ha
 const handThin = (m) => (S.handQ[S.song] || []).some((t) => Math.abs(t - m[1]) < 5e-4);
 function handUnthin(t) { const q = handQSet(); for (const x of q) if (Math.abs(x - t) < 5e-4) q.delete(x); handQKeep(q); }
 const handHidden = (m) => handOn() && handEdge(m);
-function quantize(kind, range) {
+function quantize(kind, range) { handWarpOn();
   const sr = range || S.selRange; if (!S.warp || !sr || !(sr[1] - sr[0] > 0.01)) return toast('Highlight a stretch first', 3000, 'Then right-click it > Quantize, or press Q for the whole song.');
   if (handOn() && !S.hand.bpm) return toast('Tap the tempo first (T)', 3000, 'Quantize pulls hits onto your grid, so it needs your tempo.');
   S.quantLast = kind; const g = quantStep(kind), win = 0.25 * 60 / handGridBpm(), hits = hitList();
