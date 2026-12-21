@@ -45,7 +45,7 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
     ok('M1 a fresh Learn song has no change tag', !fresh.dirty && !/change/.test(fresh.tag), fresh); }
 
   const hl = await p.evaluate(() => hookList());
-  ok('A7 screen hooks run in their set order (draw: train, frame, rails, results)', JSON.stringify(hl.draw) === JSON.stringify(['after 10 train', 'after 30 shell', 'after 40 rails', 'after 50 results']), hl.draw);
+  ok('A7 screen hooks run in their set order (draw: train, frame, rails, results, play line)', JSON.stringify(hl.draw) === JSON.stringify(['after 10 train', 'after 30 shell', 'after 40 rails', 'after 50 results', 'after 99 playline']), hl.draw);
   const other = await p.evaluate(() => (S.lib || []).map((d) => d.rel).find((r) => r !== S.song));
   await p.click(`#tray .lrow[data-rel="${other}"] span:nth-of-type(4)`, { force: true }).catch(() => {}); await wait(800);
   ok('A8 another library row opens when clicked in Learn (Andy Dec 19: rows stay clickable)', (await st()).song === other);
