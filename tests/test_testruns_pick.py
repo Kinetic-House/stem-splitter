@@ -114,3 +114,20 @@ def test_songs_whose_grid_cant_line_up_are_skipped(monkeypatch):
     monkeypatch.setattr(train, "_write", lambda d: None)
     assert testruns.drop_misfits() == [bad]
     assert store["runs"][0]["rels"] == ["Soul/Album/91_Am Artist - Song 1.flac"] and "test" not in t["songs"][bad]
+
+
+def test_a_rescanned_test_takes_songs_not_yet_heard_by_md(monkeypatch):
+    """Andy 09:23 Dec 21 ("should we add some more to the check?"): only the test songs were md-tracked, so a new test
+    that is rescanned straight away (md_beat_this re-tracks it) picks from every unset song."""
+    _patch(monkeypatch)
+    rows = [{**x, "beats_by": "beat_this"} for x in _tray()]
+    monkeypatch.setattr(E, "tray", lambda: rows)
+    store = {"runs": []}
+    monkeypatch.setattr(testruns, "_read", lambda: store)
+    monkeypatch.setattr(testruns, "_write", lambda d: None)
+    monkeypatch.setattr(testruns, "_tag", lambda rels, rid: None)
+    monkeypatch.setattr(testruns, "view", lambda: {"ok": 1})
+    monkeypatch.setattr(E, "start_batch", lambda a, only, rescan: None)
+    assert testruns.pick(25) == []
+    testruns.next_run(25, "Next", "x", scan=True)
+    assert len(store["runs"][-1]["rels"]) == 25
