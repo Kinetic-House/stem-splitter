@@ -216,6 +216,14 @@ function quantize(kind, range) { handWarpOn();
   toast(`Quantized: ${n} warp marker${n > 1 ? 's' : ''} added (${HQUANT[kind].toLowerCase()})`, 3000, '⌘Z undoes it. ⌘U repeats it on another stretch.');
 }
 // Q / Shift-Q on the warp step: the whole song from Bar 1, every beat / every bar (Andy's card 23:06 Dec 20)
+// Andy 04:57 Dec 21 ("i chose 101 and regrid from this 1" and the intro stayed off): by hand the grid is his, so Regrid
+// used to do nothing. Now it warps the whole song again onto his grid from the 1: Quantize's ticks are cleared and Q runs
+// from Bar 1 at his tempo (his own tabs stay; "drop my markers" clears those too).
+function handRegrid(clean) {
+  if (!handOn() || !S.warp) return; if (!S.hand.bpm) return toast('Set the tempo first', 3000, 'Pick one from the tempo box, or Tap (T).');
+  partUndo(); S.warp = S.warp.filter((m) => m[0] === 0 || (!clean && !handThin(m) && !handEdge(m))); handQKeep(new Set()); handFix();
+  quantizeWhole('beat');
+}
 function quantizeWhole(kind) { if (!S.warp || !handDur()) return; quantize(kind, [0, beatAt(handDur()) - 0.01]); }
 // bars still off the grid (Andy's card 23:03 Dec 20): a loud hit more than 20 ms from its grid spot, from Bar 1 on
 function handOffBars() {
