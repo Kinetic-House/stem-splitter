@@ -183,3 +183,12 @@ def test_groove_turnarounds_are_not_fills():
     out = F.groove_repeats(fl, downs)
     assert [f["t"] for f in out] == [[100.0, 102.0]]
     assert F.groove_repeats(fl[:3] + fl[-1:], downs) == fl[:3] + fl[-1:]  # 3 in a row can be real fills
+
+
+def test_drums_come_in_flag_sits_where_they_play_every_bar():
+    """Andy 19:52 Dec 21: one stray hit before the drums start doesn't count; the flag goes where they play every bar."""
+    downs = [i * 2.4 for i in range(12)]
+    hits = [7.62] + [10 * 2.4 + k * 0.6 for k in range(0)]  # stray hit in bar 4
+    hits += [4 * 2.4 + k * 0.6 for k in range(0, 32)]  # from bar 5 (9.6 s) on, every beat
+    assert E.drums_settle(hits, downs) == 9.6
+    assert E.drums_settle([7.62], downs) is None
