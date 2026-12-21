@@ -59,6 +59,30 @@ def _clean(song: Path, t0: float, t1: float) -> float:
 PART_GATE = (-0.1, 1.1, 1.5)
 
 
+def groove_repeats(fills: list, downs, run: int = 4) -> list:
+    """Drops "fills" that come back at the same spot every 1, 2 or 4 bars, 4+ times in a row: that's the groove's own
+    turnaround, not a fill (Genius of Love, Dec 21: 31 such "fills", one every two bars, so Q left them all unwarped)."""
+    d = np.asarray(downs, float)
+    if len(fills) < run or len(d) < 2:
+        return fills
+    bar = float(np.median(np.diff(d)))
+
+    def at(f):
+        t = float(f["t"][0])
+        i = int(np.searchsorted(d, t, side="right")) - 1
+        return (i, (t - d[i]) / bar if i >= 0 else 0.0)
+    pos = [at(f) for f in fills]
+    drop, i = set(), 0
+    while i < len(fills):
+        j = i
+        while j + 1 < len(fills) and (pos[j + 1][0] - pos[j][0]) in (1, 2, 4) and abs(pos[j + 1][1] - pos[j][1]) < 0.3:
+            j += 1
+        if j - i + 1 >= run:
+            drop.update(range(i, j + 1))
+        i = j + 1
+    return [f for k, f in enumerate(fills) if k not in drop]
+
+
 def find(song: Path, beats, downs, drop_t, prm=None, part_starts=None, one_per_kind=True) -> list:
     """Every fill the drums play, one per type (the cleanest). Returns [{t: [start, landing 1], kind, dev, clean}]
     sorted by time. prm = the fill finder's numbers (tuning.current(song)["fill"])."""
@@ -114,7 +138,7 @@ def find(song: Path, beats, downs, drop_t, prm=None, part_starts=None, one_per_k
         cands = [c for c in cands if c["dev"] >= big * ratio
                  or np.any((ps - float(c["t"][1]) >= lo_b * bar) & (ps - float(c["t"][1]) <= hi_b * bar))]
     if not one_per_kind:  # Andy 05:20 Dec 21: every fill the drums play (Q leaves them all unwarped)
-        return sorted(cands + long_fills(R, ref, d, ratio, cands), key=lambda c: c["t"][0])
+        return groove_repeats(sorted(cands + long_fills(R, ref, d, ratio, cands), key=lambda c: c["t"][0]), d)
     for c in cands:
         try:
             c["clean"] = _clean(song, *c["t"])

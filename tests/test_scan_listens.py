@@ -150,3 +150,13 @@ def test_light_percussion_fills_empty_beats():
     beats = [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0]
     got = H.drum_rule(kinds, bar=2.0, beats=beats)
     assert got == [0.0, 0.52, 1.49, 2.03, 3.0, 4.0]  # off-beat 0.77 and hits beside a kick stay out
+
+
+def test_groove_turnarounds_are_not_fills():
+    # Genius of Love (Dec 21): the groove's own turnaround every two bars was found as 31 fills; real ones stay
+    import fills as F
+    downs = np.arange(0, 120) * 2.0
+    fl = [{"t": [2 * b + 1.6, 2 * b + 2.0]} for b in range(10, 26, 2)] + [{"t": [100.0, 102.0]}]
+    out = F.groove_repeats(fl, downs)
+    assert [f["t"] for f in out] == [[100.0, 102.0]]
+    assert F.groove_repeats(fl[:3] + fl[-1:], downs) == fl[:3] + fl[-1:]  # 3 in a row can be real fills
