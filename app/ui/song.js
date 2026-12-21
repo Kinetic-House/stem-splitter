@@ -272,7 +272,7 @@ function buildTrack() {
   $('#ruler').addEventListener('contextmenu', (e) => { e.preventDefault(); if (!S.info) return;  // Andy 00:21 Dec 16: the grid lives here (was the Grid chip)
     if (S.warp && onBar1(e)) {  // Andy 21:30 Dec 18: right-click the 1 = redraw the grid from it (a plain drag only moves the 1)
       const regrid = (clean) => { if (isLocked()) return toast(VER_MSG, 3000, VER_TIP); if (typeof handOn === 'function' && handOn()) return handRegrid(clean); S.edit.drop = dropTime(); S.edit.regrid = true; S.edit.rebuild = true; if (clean) { S.edit.drop_mine = true; delete S.edit.markers; } S.dirty = true; autoGrid(); };
-      return showCtx([['Regrid from this 1', () => regrid(false)], ['Regrid and drop my markers', () => regrid(true)]], e); }  // Andy 22:13 Dec 19: start clean when his markers sat on a wrong grid
+      const bp = Math.round(tempoNow());  /* Andy 19:47 Dec 21: show the BPM the grid will be set to */ return showCtx([[`Regrid from this 1 at ${bp} BPM`, () => regrid(false)], [`Regrid at ${bp} BPM and drop my markers`, () => regrid(true)]], e); }  // Andy 22:13 Dec 19: start clean when his markers sat on a wrong grid
     showCtx([[`<span style="opacity:.6">Grid now: ${esc(gridLabel())} (follows zoom)</span>`, () => {}], null,
       [`${rulerTime() ? '' : ic('check', 12) + ' '}Show bars and beats`, () => setRulerTime(false)],
       [`${rulerTime() ? ic('check', 12) + ' ' : ''}Show minutes and seconds`, () => setRulerTime(true)], null,
@@ -753,7 +753,7 @@ function onWaveMenu(e) {
     const sw = (c) => `<span style="display:inline-block;width:9px;height:9px;margin:0 6px 0 2px;background:${c};border:1px solid #000;vertical-align:-1px"></span>`;
     items.push([dot(null) + sw('#f3b166') + 'None (regular warp marker)', none], [dot('drop') + sw(LABC.drop) + 'Bar 1', () => { set111(k); autoGrid(); }]);
     if (M().intro_time != null && Math.abs(S.warp[k][1] - +M().intro_time) < 0.005 && introOff()) items.push(['↔ Put the Intro on a 1 (⌘Z undoes)', introFix]);
-    if (typeof handOn === 'function' && handOn()) items.push(['This is a 1 (the grid fixes from here)', () => handThisIsOne(k)]);  // Andy's card 05:28 Dec 21
+    if (typeof handOn === 'function' && handOn()) items.push([`This is a 1 (the grid fixes from here at ${Math.round(handGridBpm())} BPM)`, () => handThisIsOne(k)]);  // Andy's card 05:28 Dec 21
     return showCtx(items, e);  // Andy 22:17 Dec 17: no notes on warp markers
   }
   // Andy 22:20 Dec 17: no waveform menu. A right-click is the ⌘R type box for the stem's bar under the mouse;

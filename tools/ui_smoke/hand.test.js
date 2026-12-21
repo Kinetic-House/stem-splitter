@@ -112,7 +112,7 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   const cm = await p.evaluate(() => { const cv = $('#cv'), r = cv.getBoundingClientRect(), k = S.warp.findIndex((m) => m[0] > 20 && handThin(m)), m = S.warp[k];
     const x = r.left + beatToX(m[0], r.width), y = r.top + 4; cv.dispatchEvent(new MouseEvent('contextmenu', { clientX: x, clientY: y, bubbles: true, cancelable: true }));
     const c = $('#ctx'), txt = c && c.style.display === 'block' ? c.textContent : ''; if (c) c.style.display = 'none'; return { k, txt: txt.slice(0, 200) }; });
-  ok('H10j right-click on one of Q\'s thin ticks offers This is a 1', /This is a 1/.test(cm.txt), cm);
+  ok('H10j right-click on one of Q\'s thin ticks offers This is a 1, with the BPM it sets', /This is a 1 .*at \d+ BPM/.test(cm.txt), cm);
   // Andy's grill 18:10-18:13 Dec 21: Q never bends his bars to Scan's 1s; where they start to disagree an orange
   // "Scan hears a 1 here" flag asks him: Enter = his count, 1 = Scan's (This is a 1 there). Answers go with the save.
   const cl = await p.evaluate(() => { const I = S.info, keep = { downs: I.downs, unsure: I.unsure }, w0 = S.warp.map((m) => m.slice()), bl = barLen(), spb = 60 / handGridBpm();
