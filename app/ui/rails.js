@@ -191,7 +191,6 @@ function rlYes() { return rlSaving(rlYes_); }
 async function rlYes_() { const q = rlQ(); if (!q) return await trainEnter();
   {
     if (q.k === 'count' && (typeof handOn === 'function' && handOn()) && !S.hand.bpm) { const pk = handPicks(); if (!pk.length) return toast('Tap the tempo first (T)', 2500, 'Then Set to N.'); return handSetTempo(pk[0].bpm); }  // Enter = Scan's tempo; he hears it on the grid, then Enter again
-    if (q.k === 'end' && (typeof handOn === 'function' && handOn()) && handAskOff(() => rlYes())) return;  // Andy's card 23:05 Dec 20: bars still off the grid, asked once
     if (q.k === 'count') { if (typeof tapWarpBack === 'function') tapWarpBack(); if (S.tf) await tfKeep(); if (RL.clickWas === false && S.click) toggleClick(); RL.clickWas = null; ttick('count'); }
     if (q.k === 'one') { ttick('one'); if (!(typeof handOn === 'function' && handOn())) { await gridSettled(); await rlFeelFromGroove(); } }  // by hand: nothing re-heard from Bar 1
     if (q.k === 'intro') ttick('intro');

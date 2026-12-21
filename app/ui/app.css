@@ -1295,7 +1295,6 @@ body.busywait,body.busywait *{cursor:progress!important}
 /* By hand (Andy's card 23:03 Dec 20): an orange line under each bar number whose hits are still more than 20 ms off the grid */
 #ruler .unsure{position:absolute;top:1px;width:0;height:0;border-left:7px solid var(--needs);border-bottom:5px solid transparent;pointer-events:auto;cursor:help}
 #ruler .unsure.seen{opacity:.35}
-#ruler .offbar{position:absolute;bottom:0;height:3px;background:var(--needs);pointer-events:auto}
 #handhint{color:var(--text-faint);font-size:var(--fs-label);margin:0 var(--sp-1);white-space:nowrap}
 /* Andy 01:08 Dec 21: fold the pads away and the waveform runs the whole width of the window (#padsfold, shell.js padsFold).
    The left panel keeps its top half (folders, Lab, Export); the song panel reaches under it to the window's left edge. */

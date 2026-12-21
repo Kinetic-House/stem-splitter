@@ -1084,11 +1084,13 @@ function draw() {
   // warp markers (yellow dots on the centre line) + stretch shading
   if (S.warp) {
     const w = S.warp, avg = (w[w.length - 1][1] - w[0][1]) / ((w[w.length - 1][0] - w[0][0]) || 1);
-    const wk = S.dragWarpK ?? S.hoverWarp ?? -1;
-    for (let k = 0; k < w.length - 1; k++) { if (wk < 0 || (k !== wk && k !== wk - 1)) continue; // ADR 0079: only either side of the marker you're on
-      const spb = (w[k + 1][1] - w[k][1]) / ((w[k + 1][0] - w[k][0]) || 1), r = avg / spb;
-      if (Math.abs(r - 1) > 0.004) { const a = beatToX(w[k][0], W), b = beatToX(w[k + 1][0], W); g.fillStyle = r < 1 ? 'rgba(80,140,255,.10)' : 'rgba(255,150,60,.10)'; g.fillRect(a, H - 14, b - a, 14); if (b - a > 50) { g.fillStyle = r < 1 ? '#2f86ff' : '#ffb27a'; g.font = `10px ${FONT}`; g.fillText((r > 1 ? '+' : '') + ((r - 1) * 100).toFixed(1) + '%', (a + b) / 2 - 16, H - 4); } }
-    }
+    // Andy 18:52 Dec 21: along the bottom of the waveform, how much each stretch between two warp markers is sped up (+)
+    // or slowed down (-) to sit on the grid (his set tempo when checking by hand, else the song's average)
+    const tgt = (typeof handOn === 'function' && handOn() && S.hand.bpm) ? 60 / handGridBpm() : avg; g.font = `10px ${FONT}`;
+    for (let k = 0; k < w.length - 1; k++) { const a = beatToX(w[k][0], W), b = beatToX(w[k + 1][0], W); if (b < 0 || a > W) continue;
+      const pct = (((w[k + 1][1] - w[k][1]) / ((w[k + 1][0] - w[k][0]) || 1)) / tgt - 1) * 100; if (Math.abs(pct) < 0.5) continue;
+      g.fillStyle = pct < 0 ? 'rgba(80,140,255,.12)' : 'rgba(255,150,60,.12)'; g.fillRect(a, H - 14, b - a, 14);
+      if (b - a > 34) { const t = (pct > 0 ? '+' : '') + pct.toFixed(Math.abs(pct) < 10 ? 1 : 0) + '%'; g.fillStyle = pct < 0 ? '#6fa8ff' : '#ffb27a'; g.fillText(t, (a + b) / 2 - g.measureText(t).width / 2, H - 4); } }
     // Live's look: orange tabs on their own strip, a line down through the wave when selected
     const wsl = wSelSet(); w.forEach((mk, k) => { const x = beatToX(mk[0], W); if (x < -8 || x > W + 8) return; const on = wsl.has(k), dr = S.dragWarpK === k;
       if (!on && !dr) return;  // Andy 06:45 Dec 15: a marker's line shows only while it's picked or being set
@@ -1161,7 +1163,6 @@ function draw() {
   { const fb = $('#fillband'), cvh = $('#cv'), sr = $('#secrow'); if (fb && cvh) { const onBar = stemBarKind() === 'drm' && !!sr, t0 = onBar ? sr.offsetTop : cvh.offsetTop + WARP_LANE;  /* Andy 04:20 Dec 17: Scan's fill guesses sit on the parts bar, only while the drum stem is open (never inside the waveform) */
     fb.classList.toggle('onbar', onBar); fb.style.top = t0 + 'px'; fb.style.height = Math.max(0, cvh.offsetTop + cvh.offsetHeight - t0) + 'px';  /* Andy 07:41: his fills sit just above the part-name row; Andy 08:02: the app's guessed fills are small labels under the warp strip */ } }  // Andy 05:38 Dec 15: fills = small labels along the bottom of the wave
   layoutStemCol();
-  if (typeof handOffHtml === 'function') html += handOffHtml(W);
   if (typeof handUnsureHtml === 'function') html += handUnsureHtml(W);  // Scan's unsure bars (Andy's grill 09:27 Dec 21)  // by hand: bars still off the grid (Andy's card 23:03 Dec 20)
   ru.innerHTML = html;  // part borders on top of the bar numbers (Andy 07:47 Dec 16)  // Andy 00:21 Dec 16: no Grid chip; right-click the bar numbers for the grid (rulerMenu)
   // while it plays, the header and its question box follow a few times a second, not on every frame (playback.js drawPlaying)
