@@ -4,7 +4,7 @@ import engine as E
 def fake_asd(audio):
     from pathlib import Path
     a = Path(audio)
-    if a.suffix.lower() != ".flac": return None
+    if a.suffix.lower() != ".flac" or __import__("os").environ.get("SANDBOX_NO_ASD"): return None  # NO_ASD: songs Scan only listened to (Dec 21)
     b = 0.6; return {"markers": [[-8, 0.0], [0, 8*b], [140, 8*b + 140*b]], "start": 0}
 E.read_asd = fake_asd
 sys.argv = ["server.py"]
