@@ -217,7 +217,34 @@ def flux_hits(f, sr: int = 22050, hop: int = 128, delta: float = 0.07, back: int
             j -= 1
         out.append(j)
         last = i
-    return [round((j * hop + lead) / sr, 3) for j in out]  # lead = the right edge of the frame window, where a hit first shows
+    ts = [(j * hop + lead) / sr for j in out]  # lead = the right edge of the frame window, where a hit first shows
+    return [round(t, 3) for t in to_attacks(x, sr, ts)]
+
+
+def to_attacks(x, sr: int, ts, before: float = 0.015, after: float = 0.05, drop_db: float = 15.0) -> list:
+    """Each flux hit moved onto its transient (Andy 06:00 Dec 21: "the hits could be tighter to the transients"). Flux
+    frames see a hit 10-15 ms before its sound jumps up; this finds the first millisecond whose peak level gets within
+    `drop_db` of the hit's own loudest bit (looked for up to `after` s on, never past the next hit). Where nothing
+    rises clearly (a soft swell) the hit stays where flux put it."""
+    a = np.abs(np.asarray(x, dtype=np.float32))
+    w = max(1, int(sr * 0.001))
+    out = []
+    for k, t in enumerate(ts):
+        nxt = ts[k + 1] - 0.005 if k + 1 < len(ts) else t + after
+        i0, i1 = max(0, int((t - before) * sr)), min(len(a), int(min(t + after, max(nxt, t + 0.01)) * sr))
+        n = (i1 - i0) // w
+        if n < 3:
+            out.append(t)
+            continue
+        pk = a[i0:i0 + n * w].reshape(n, w).max(1)
+        db = 20 * np.log10(pk + 1e-9)
+        top = int(np.argmax(db))
+        if db[top] - db[:max(1, top)].min() < 6:  # no clear jump: keep flux's time
+            out.append(t)
+            continue
+        hit = int(np.argmax(db[:top + 1] >= db[top] - drop_db))
+        out.append((i0 + hit * w) / sr)
+    return out
 
 
 # ---------- the cheap sorter (lab hits14 v1 + v2, on the window only) ----------

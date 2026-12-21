@@ -790,7 +790,7 @@ def stem_hits(song: Path, tag: str = "drm", band=None):
     st = Path(f).stat()
     d = _hear()._dir().parent / "hits"
     d.mkdir(parents=True, exist_ok=True)
-    key = f"{f}|{st.st_size}|{int(st.st_mtime)}|v1" + ("" if band is None else f"|band{tuple(band)}")
+    key = f"{f}|{st.st_size}|{int(st.st_mtime)}|v2" + ("" if band is None else f"|band{tuple(band)}")
     cf = d / (hashlib.sha1(key.encode()).hexdigest()[:20] + ".json")
     try:
         return json.loads(cf.read_text())
