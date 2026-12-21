@@ -50,6 +50,10 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   const pk = await p.evaluate(() => ({ bpm: S.hand.bpm, step: S.pm ? 60 / (S.pm.ub(13) - S.pm.ub(12)) : null, tls: [S.full].filter(Boolean).map((a) => { const c = wpGet(a, wpPts()); return c.tl && c.tl.bpm; }), hint: handHint() }));
   await p.evaluate(() => { stop(); S.click = false; });
   ok('H10b playback and the click run at his set BPM while his markers add up to another', pk.step && Math.abs(pk.step - pk.bpm) < 0.01 && pk.tls.length && pk.tls.every((t) => t === pk.bpm), pk);
+  // Andy 01:07 Dec 21: "at bar 62 the whole play line slows down": past his last marker the song plays on as recorded
+  const tail = await p.evaluate(() => { partUndo(); const m = handMine(S.warp).filter((x) => x[1] < handDur() - 0.5), q = m[m.length - 1]; S.warp = m.slice(0, -1).concat([[q[0], q[1] - 0.3]]); handFix();  /* the band sped up: his last marker sits 0.3 s early */
+    const w = S.warp, z = w[w.length - 1], y = w[w.length - 2]; const r = { n: w.length, y, z, rate: 60 * (z[0] - y[0]) / (z[1] - y[1]), bpm: S.hand.bpm, edge: handEdge(z) }; undoStep(true); return r; });
+  ok('H10c after his last marker the song plays at its own speed (the end isn\'t pinned to a line from Bar 1)', tail.edge && Math.abs(tail.rate - tail.bpm) < 0.05, tail);
   ok('H11 off-grid bars get an orange line (fewer after Quantize)', off0.n > 0 ? off0.html > 0 && qw.off <= off0.n : true, { off0, qw });
   await shot('hand-4-quantized');
   // Next with bars still off: asked once
