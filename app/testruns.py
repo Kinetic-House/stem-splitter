@@ -110,10 +110,23 @@ def view() -> dict:
     Kept until the runs, the run list, the answers or a notebook change (Andy 17:54 Dec 20: Lab took 5 s to open)."""
     k = _sig()
     if _VIEW.get("sig") == k:
-        return _VIEW["out"]
-    out = _view()
-    _VIEW.update(sig=k, out=out)  # a write meanwhile (or by _view itself) just means one more rebuild
+        out = _VIEW["out"]
+    else:
+        out = _view()
+        _VIEW.update(sig=k, out=out)  # a write meanwhile (or by _view itself) just means one more rebuild
+    _ahead(out)
     return out
+
+
+def _ahead(out: dict):
+    """Andy 18:14 Dec 21: the open test's songs get their beat grids found in the background, so none of them takes
+    ~20 s to open in Check (engine.grids_ahead; the songs already looked at are skipped at once)."""
+    run = next((r for r in out.get("runs") or [] if r["id"] == out.get("current")), None)
+    if run:
+        try:
+            E.grids_ahead([r for r in run["rels"] if r not in set(run["done"])])
+        except Exception:  # noqa: BLE001
+            pass
 
 
 def _view() -> dict:

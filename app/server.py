@@ -377,6 +377,8 @@ class H(BaseHTTPRequestHandler):
             elif u.path == "/api/tuning/reset":
                 import earn
                 self._json(earn.reset(body.get("prefix", ""), body["kind"], body["marker"]))
+            elif u.path == "/api/grids-ahead":  # Andy 18:14 Dec 21: the next Check song's beat grid, found before he gets there
+                self._json(E.grids_ahead(body.get("rels", []), first=bool(body.get("first"))))
             elif u.path == "/api/scan-rows":
                 self._json(E.scan_rows(body.get("rels", [])))
             elif u.path == "/api/cut/predict":
