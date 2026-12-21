@@ -65,15 +65,17 @@ def _removed() -> list:
 
 
 def _rescans() -> list:
-    d = E.STATE / "undo" / E.RESCAN_UNDO
     out = []
-    for f in d.glob("*/songs.json") if d.exists() else []:
+    fs = [(f, False) for f in (E.STATE / "undo" / E.RESCAN_UNDO).glob("*/songs.json")]
+    fs += [(f, True) for f in (E.app_home() / "Undo" / E.MD_REDO_UNDO).glob("*/songs.json")]  # the overnight redo
+    for f, redo in fs:
         stamp = f.parent.name
         back = E._read(f, []) or []
         rels = [b.get("rel", "") for b in back]
         fo = _folder(rels)
         out.append({"id": f"rescan:{stamp}", "kind": "rescan", "at": _stamp_t(stamp),
-                    "what": f"Rescan{' ' + fo if fo else ''} ({_pl(len(rels), 'song')})",
+                    "what": (f"Redo with the newer Beat This ({_pl(len(rels), 'song')})" if redo
+                             else f"Rescan{' ' + fo if fo else ''} ({_pl(len(rels), 'song')})"),
                     "how": "Every song of that rescan goes back as it was: grid, warp and markers."})
     return out
 

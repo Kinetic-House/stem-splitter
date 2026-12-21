@@ -214,6 +214,8 @@ class H(BaseHTTPRequestHandler):
                     ans = {k: v for k, v in E._read(E.STATE / "last-answers.json", {}).items() if k != "from"}
                 E.start_batch(ans, rels, "all" if body.get("rescan") == "all" else bool(body.get("rescan")))
                 self._json({"ok": True})
+            elif u.path == "/api/md-redo":  # Andy Dec 21: overnight redo with md_beat_this; runs only when he says go
+                self._json(E.md_redo_start() if body.get("go") else {"n": len(E.md_redo_rels())})
             elif u.path == "/api/rescan/plan":  # Andy 2026-12-16 08:07: right-click a folder > Rescan this folder
                 self._json(E.rescan_plan(body.get("prefix") or ""))
             elif u.path == "/api/job/stop":

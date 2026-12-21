@@ -1,0 +1,93 @@
+"""Andy's Scan rules (grill "Settle the rules for how Scan works", Dec 21 2026): Scan listens only, md_beat_this's
+tempo as heard, Bar 1 guess = md's first 1 where Drums or Tonal plays, hits = kick + snare (hats only with no kick or
+snare within a bar), drumless stretches use the Tonal instrument that repeats."""
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
+import engine as E  # noqa: E402
+import hits as H  # noqa: E402
+
+
+def test_hats_count_only_with_no_kick_or_snare_within_a_bar():
+    kinds = {"kick": [10.0, 12.0], "snare": [11.0], "other": [0.5, 1.0, 10.5, 30.0]}
+    got = H.drum_rule(kinds, bar=2.0)
+    assert got == [0.5, 1.0, 10.0, 11.0, 12.0, 30.0]  # 10.5 sits among kicks and snares: gone
+    assert H.drum_rule(None, 2.0) == []
+
+
+def test_repeat_score_finds_the_repeating_figure():
+    downs = [float(i * 2) for i in range(9)]
+    same = sorted(d + s for d in downs[:-1] for s in (0.0, 0.5, 1.0, 1.5))  # 4 attacks every bar, same slots
+    assert H.repeat_score(H._pattern(same, downs, 0, 16)) == 1.0
+    rng = np.random.default_rng(1)
+    loose = sorted(rng.uniform(0, 16, 20))
+    assert H.repeat_score(H._pattern(list(loose), downs, 0, 16)) < H.REPEAT_MIN
+
+
+def test_drumless_spans():
+    drums = [float(t) for t in np.arange(10, 30, 0.5)]
+    sp = H.drumless_spans(drums, 40.0)
+    assert sp[0][0] == 0.0 and 7.0 <= sp[0][1] <= 9.0
+    assert sp[-1][1] >= 39.5 and 30.0 <= sp[-1][0] <= 32.0
+
+
+def test_bar1_guess_is_mds_first_one_with_music():
+    b = np.arange(0.0, 60.0, 0.5)
+    d = b[8::4]  # tracker's first 1 at 4.0 s
+    assert E.scan_bar1(Path("x"), b, d, firsts={"drm": 6.05, "ton": 9.0}) == 6.0  # its 1 at 6.0 (within early)
+    assert E.scan_bar1(Path("x"), b, d, firsts={"ton": 0.02}) == 0.0  # carried back to the music's start
+    assert E.scan_bar1(Path("x"), b, d, firsts={"drm": 6.05}, hits=[6.03]) == 6.03  # lands on a band hit
+    assert E.scan_bar1(Path("x"), b, d, firsts={}) is None
+
+
+def test_tempo_as_heard_without_a_tapped_tempo():
+    import feel
+    assert feel.AS_HEARD is True
+
+
+def test_tests_only_use_md_heard_songs(monkeypatch):
+    import testruns
+    import train
+    monkeypatch.setattr(train, "_read", lambda: {"songs": {}})
+    monkeypatch.setattr(E, "answer_key", lambda: {})
+    monkeypatch.setattr(E, "song_status", lambda p: True)
+    monkeypatch.setattr(E, "rel_to_path", lambda r: Path(r))
+    rows = [{"rel": "A/x.flac", "st": "done", "beats_by": "md_beat_this"}, {"rel": "A/y.flac", "st": "done"}]
+    assert [x["rel"] for x in testruns._candidates(rows, set())] == ["A/x.flac"]
+    assert len(testruns._candidates(rows, set(), md_only=False)) == 2  # a test that rescans re-tracks with md
+
+
+def test_md_redo_moves_only_scan_made_warps(monkeypatch, tmp_path):
+    import json
+    song = tmp_path / "F" / "a.flac"
+    (song.parent / "Stems").mkdir(parents=True)
+    song.write_bytes(b"x")
+    stem = song.parent / "Stems" / "a (drm).flac"
+    stem.write_bytes(b"x")
+    ours, his = song.with_name("a.flac.asd"), stem.with_name("a (drm).flac.asd")
+    ours.write_bytes(b"scan"); his.write_bytes(b"live")
+    aps = E._aps()
+    monkeypatch.setattr(aps, "_asd_ledger", lambda folder: (None, {"a.flac": aps._sha(ours), "Stems/a (drm).flac": "other"}))
+    monkeypatch.setattr(E, "app_home", lambda: tmp_path / "Stem App")
+    monkeypatch.setattr(E, "STATE", tmp_path / "state")
+    monkeypatch.setattr(E, "tray", lambda: [{"rel": "F/a.flac", "st": "done"}])
+    monkeypatch.setattr(E, "rel_to_path", lambda r: song)
+    monkeypatch.setattr(E, "stem_path", lambda p, t: stem if t == "drm" else None)
+    monkeypatch.setattr(E, "mark_of", lambda p: {})
+    monkeypatch.setattr(E, "keeps", lambda *a: False)
+    monkeypatch.setattr(E, "answer_key", lambda: {})
+    monkeypatch.setattr(E, "_checked", lambda: {})
+    monkeypatch.setattr(E, "forget_beats", lambda p: None)
+    monkeypatch.setattr(E, "tray_update", lambda *a, **k: None)
+    monkeypatch.setattr(E, "_nb", lambda: type("N", (), {"grid": staticmethod(lambda p: None), "put": staticmethod(lambda *a, **k: None)}))
+    assert E.md_redo_rels() == ["F/a.flac"]
+    stamp = E.rescan_start(["F/a.flac"], md_redo=True)
+    assert not ours.exists() and his.exists()  # Scan's warp moved, his Live-saved one never touched
+    back = json.loads((tmp_path / "Stem App" / "Undo" / "md-redo" / stamp / "songs.json").read_text())
+    assert [Path(a).name for a, _ in back[0]["files"]] == ["a.flac.asd"]
+    monkeypatch.setattr(E, "store_beats", lambda *a, **k: None)
+    E.undo_rescan(stamp)
+    assert ours.read_bytes() == b"scan"

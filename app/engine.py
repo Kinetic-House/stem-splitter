@@ -856,7 +856,7 @@ def beats_for(song: Path):
     if g is None:
         b, d, note = _fp().song_beats(song)
         b, d, note = fill_half(song, b, d, note)
-        store_beats(song, b, d, note)
+        store_beats(song, b, d, note, model=_fp().BEAT_MODEL)
         g = _nb().grid(song)
     return g
 
@@ -998,6 +998,7 @@ def _analyze_song_(sp: str, need_drop: bool, keys_too: bool = True) -> dict:
     if got is None:
         b, d, note = _fp().song_beats(s)
         out["new_beats"] = True
+        out["beat_model"] = _fp().BEAT_MODEL
     else:
         b, d, note = got
     b, d = np.asarray(b, float), np.asarray(d, float)
@@ -1192,9 +1193,9 @@ def recount_beats(fields, before, old, new, b1):
         fields["section"] = [at(sc[1]) if sc[1] is not None else move(sc[0]), sc[1]]
 
 
-def store_beats(song: Path, b, d, note: str):
+def store_beats(song: Path, b, d, note: str, model: str | None = None):
     with LOCK:
-        _nb().set_grid(song, b, d, note, by=who(), why="grid")
+        _nb().set_grid(song, b, d, note, by=who(), why="grid", model=model)
 
 
 def refit_from_anchor(song: Path, drop_t: float, anchor):
@@ -1822,22 +1823,21 @@ def song_info(rel: str, compute_beats: bool = True):
             out["beats"] = [round(float(x), 4) for x in b]
             out["downs"] = [round(float(x), 4) for x in d]
             out["tempo_note"] = note
-            try:  # Andy 17:23 Dec 18: where the Drums stem plays, the warp strip's hit marks come from it (not Beat This's beats)
-                dh = drum_hits(song)
-                if dh:
-                    out["drum_hits"] = dh
-                wh = warp_hits(song, dh)  # drums, and the low Tonal stem where no drums play (Andy 20:50 Dec 20)
-                if wh:  # Andy 21:05 Dec 20: "if there is a part of the song with no drums can we use the tonal to put transient
-                    out["drum_hits"] = wh  # markers?": the strip's hit marks and snapping use the low Tonal hits there too
-                if wh and full and len(full.get("markers") or []) >= 2:  # where the music drifts off the grid (warpmap.drift_bars)
-                    import warpmap as WM
-                    tol = float(settings(song.parent).get("driftMs", DEFAULT_SETTINGS["driftMs"])) / 1000
-                    out["drift_markers"] = WM.drift_bars(full["markers"], wh, tol, bar_len(song))
+            try:  # Andy's grill Dec 21: the hits each stem shows (hits.py); drum_hits = the band's, for snapping and Q
+                import hits as H
+                sh = H.song_hits(song, b, d)
+                out["hits"] = {k: sh[k] for k in ("ful", "drm", "ton", "vox")}
+                if sh["ful"]:
+                    out["drum_hits"] = sh["ful"]
             except Exception as e:  # noqa: BLE001
                 out["drum_hits_error"] = f"{type(e).__name__}: {e}"
+            # No drift_markers any more (Andy's card 02:31 Dec 21): songs open unwarped and Q warps on demand.
             if full is None or "markers" not in (full or {}):
-                t, how, flat = suggest_drop(song, b, d)
-                out["suggested"] = {"t": round(t, 4), "how": how}
+                g1 = mk0.get("drop") if (mk0.get("confirmed") or mk0.get("drop_how") == BAR1_GUESS_HOW) else None
+                if g1 is None:  # not scanned under the Dec 21 rules yet: the same guess, worked out now (nothing saved)
+                    g1 = scan_bar1(song, b, d, hits=out.get("drum_hits"))
+                if g1 is not None:
+                    out["suggested"] = {"t": round(float(g1), 4), "how": "md_beat_this's first 1 with music"}
         except Exception as e:  # shown in the page
             out["beats_error"] = f"{type(e).__name__}: {e}"
     log = {e["stem"]: e for e in _read(_aps().undo_dir(song.parent) / "warp-stems.json", [])}
@@ -3773,7 +3773,46 @@ def rescan_plan(prefix: str) -> dict:
     return out
 
 
-def rescan_start(rels, his_too: bool = False) -> str | None:
+MD_REDO_UNDO = "md-redo"
+
+
+def md_redo_rels() -> list:
+    """The overnight redo (Andy's cards 02:06 + 02:32 Dec 21): every finished song md_beat_this hasn't heard yet that
+    isn't his work (keeps): it is re-tracked with md_beat_this and heard again under the Dec 21 rules."""
+    ans, ck = answer_key(), _checked()
+    out = []
+    for x in tray():
+        r = x.get("rel") or ""
+        if x.get("st") != "done" or str(x.get("beats_by") or "").startswith("md") or "/Stems/" in r or r.startswith("@"):
+            continue
+        p = rel_to_path(r)
+        if p.exists() and not keeps(r, mark_of(p), x, ans, ck):
+            out.append(r)
+    return out
+
+
+def md_redo_start(answers: dict | None = None) -> dict:
+    """Starts the overnight redo. Not run by itself: only when Andy says go."""
+    rels = md_redo_rels()
+    if not rels:
+        return {"n": 0}
+    stamp = rescan_start(rels, md_redo=True)
+    a = answers if answers is not None else {k: v for k, v in _read(STATE / "last-answers.json", {}).items() if k != "from"}
+    start_batch(a, rels)
+    return {"n": len(rels), "undo": stamp}
+
+
+def _scan_made(song: Path, asd: Path) -> bool:
+    """An .asd the app wrote and nobody re-saved in Live (its hash is still in the app's ledger)."""
+    try:
+        _, led = _aps()._asd_ledger(song.parent)
+        key = str(asd.with_name(asd.name[:-4]).relative_to(song.parent))
+        return led.get(key) == _aps()._sha(asd)
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def rescan_start(rels, his_too: bool = False, md_redo: bool = False) -> str | None:
     """Andy 2026-12-16 08:07: 'Rescan this folder' (right-click a folder). Each picked finished song that isn't his
     (see _his_work) loses its grid, warp and the app's markers so the scan does it from scratch. Everything is
     backed up first (marks, grid, the song's and stems' .asd, its tray row): undo_rescan puts it all back."""
@@ -3789,7 +3828,8 @@ def rescan_start(rels, his_too: bool = False) -> str | None:
     if not plan_redo:
         return None
     stamp = time.strftime("%Y%m%d-%H%M%S")
-    udir = STATE / "undo" / RESCAN_UNDO / stamp
+    # md_redo: the undo folder lives in Stem App (Andy's card 02:32 Dec 21)
+    udir = (app_home() / "Undo" / MD_REDO_UNDO if md_redo else STATE / "undo" / RESCAN_UNDO) / stamp
     udir.mkdir(parents=True, exist_ok=True)
     back = []
     for i, r in enumerate(sorted(plan_redo)):
@@ -3798,14 +3838,17 @@ def rescan_start(rels, his_too: bool = False) -> str | None:
         files = []
         for f in [p] + [stem_path(p, t) for t in ("drm", "ton", "vox")]:
             a = f.with_name(f.name + ".asd") if f else None
-            if a and a.exists():
+            if a and a.exists() and (not md_redo or _scan_made(p, a)):  # md_redo: only Scan-made .asd, never Live-saved
                 c = udir / f"{i}-{len(files)}.asd"
                 shutil.copy2(a, c)
                 files.append([str(a), c.name])
         back.append({"rel": r, "marks": mark_of(p), "grid": [list(map(float, g[0])), list(map(float, g[1])), g[2]] if g else None,
                      "files": files, "tray": tr.get(r)})
         main = p.with_name(p.name + ".asd")
-        if main.exists():
+        if md_redo:  # the song's and stems' Scan-made warps move to the undo folder (copied above)
+            for a, _ in files:
+                Path(a).unlink(missing_ok=True)
+        elif main.exists():
             main.unlink()
         _nb().put(p, {k: v for k, v in mark_of(p).items() if k in ("notes", "note_tags")}, by=who(), why="rescan this folder")
         forget_beats(p)
@@ -3822,6 +3865,8 @@ def undo_rescan(stamp: str) -> dict:
     if not re.fullmatch(r"[0-9-]+", stamp or ""):
         raise ValueError("bad undo stamp")
     udir = STATE / "undo" / RESCAN_UNDO / stamp
+    if not udir.exists():  # the overnight redo keeps its undo in Stem App
+        udir = app_home() / "Undo" / MD_REDO_UNDO / stamp
     back = _read(udir / "songs.json", None)
     if back is None:
         raise ValueError("nothing to undo for " + stamp)
@@ -4090,7 +4135,7 @@ def _parallel_listen(folder: Path, pending: list, answers: dict, par: int, split
                 if not song_status(s):
                     tray_update(r, st="failed", flags=[SPLIT_BUSY.get(str(folder)) or "split failed (see Log)"])
                     continue
-                need = not has_warp(s) and not mark_of(s).get("confirmed")
+                need = False  # Andy Dec 21: Scan no longer runs the Bar 1 finders, section or fill guesses
                 try:
                     inflight[ex.submit(_analyze_song, str(s), need)] = s
                     names[str(s)] = s.stem
@@ -4205,103 +4250,153 @@ def _worker_init(root: str, state: str):
 
 
 def _drop_and_clips(s, r, marks, answers, pre=None, writer=None):
-    """pre: what _analyze_song heard on this song in a worker process (None = listen here).
-    writer: a thread pool. With it the stems' clips are written on a writer thread and this returns
-    (future, finish): call finish() on this thread once the future is done (timing test 2026-12-13: writing one
-    song at a time set the pace at 4 songs at once). Without it everything happens here, as before."""
+    """One song's Scan once its beats and stems are in (Andy's grill, Dec 21 01:53-02:32 UTC: "Scan listens, you set
+    timing"). Scan hears the song and keeps what it heard; it writes no Bar 1 marker into a warp, no warp markers and
+    no .asd (song or stems): the song opens unwarped and he sets tempo, Bar 1 and warp when he checks it.
+    Kept: md_beat_this's beats (its tempo as it hears it, half-speed stretches filled), the hits, Scan's Bar 1 guess
+    (md_beat_this's first 1 where Drums or Tonal plays; parked there on open, only scored in the Lab), silent stems set
+    aside, key check and every flag (the Problem mark). A set song is never touched.
+    writer is accepted for the old call shape and not used (there are no clips to write)."""
     import numpy as np
     pre = pre or {}
     t0 = time.time()
-    if True:
-        JOB.update(step="Groove + warp", song=s.name)
-        asd = s.with_name(s.name + ".asd")
-        flags = []
-        if pre.get("new_beats"):
-            store_beats(s, np.asarray(pre["b"], float), np.asarray(pre["d"], float), pre["note"])
-        b, d, note = beats_for(s)
-        if len(b) < 4:  # overnight scan 2026-12-13: 4 songs with no beat at all crashed here ("warp failed")
-            save_mark(s, feel="nobeat")
-            tray_update(r, st="done", flags=[], pile="nobeat", reviewed=True, done_at=time.time(),
-                        pile_why=["No beat: Scan found no beat (voice, ambient or spoken track?). No warp written."])
-            _log(f"{s.name}: no beat found; set aside as No beat (no warp written)")
-            return None
-        if not has_warp(s):
-            if asd.exists():  # Live's own analysis file (no saved warp): keep a copy, then write ours
-                bk = _aps().undo_dir(s.parent) / "asd-history"; bk.mkdir(exist_ok=True)
-                shutil.copy2(asd, bk / f"{s.name}.{int(time.time())}.analysis.asd")
-                asd.unlink()
-            m = marks.get(s.stem, {})
-            sec = None
-            if m.get("confirmed") and m.get("drop") is not None:
-                t, how, flat = float(m["drop"]), "marked by Andy", False
-            else:
-                one = place_one(s, b, d, pre)
-                t, how, flat = one["t"], one["how"], one["flat"]
-                DROP_SEEN[str(s)] = one["seen"]
-                if one.get("verse1") is not None:
-                    _log(f"{s.name}: verse 1 holds steady from {one['verse1']:.2f}s -> Drop (pick was {one['voted']:.2f}s)")
-                for w in one["skipped"]:
-                    _log(f"{s.name}: {w}")
-                flat = False  # Andy 2026-12-12 06:00: the band grooving from the start IS the Drop; no "no clear 1.1.1" flag
-                if "t" in pre:
-                    sec = pre.get("sec")
-                    SECTION_SEEN[str(s)] = dict(pre.get("sec_clues") or {})
-                    if pre.get("sec_err"):
-                        _log(f"{s.name}: section finder skipped ({pre['sec_err']})")
-                else:
-                    try:  # Andy 2026-12-12 07:47: the Section = the first 1 after the Drop where the singing comes in OR the band's part changes
-                        sec = find_section(s, b, d, t)
-                    except Exception as e:  # noqa: BLE001
-                        sec = None
-                        _log(f"{s.name}: section finder skipped ({e})")
-                # Andy 08:03 Dec 18: where the groove kicks in (the Intro runs from Bar 1 to it) and a pickup on the "and"
-                extra = {"groove_at": one.get("groove"), **(one.get("pickup") or {"pickup_time": None, "pickup_beat": None})}
-                if extra.get("pickup_time") is not None:
-                    extra["pickup_how"] = "first sound on the and"
-                save_mark(s, drop=round(t, 4), drop_how=how, confirmed=False, **extra)
-                _save_fill_guesses(s, pre.get("fills"))
-                if len(b) and t < float(b[0]) - 0.05:  # Dec 18: Bar 1 on music that starts before Beat This's first beat
-                    b, d = _grid_back(b, t - 0.05), _grid_back(d, t - 0.05)  # carry the grid back so the warp has a beat there
-                    store_beats(s, b, d, note)
-                    _log(f"{s.name}: beat grid carried back to Bar 1 at {t:.2f}s (the beat finder started later)")
-            try:  # Andy 2026-12-12 05:38: a sparse intro that throws the beat finder is gridded straight back from the Drop
-                sb = straight_before_drop(b, t)
-                if sb is not None and intro_has_music(s, t):
-                    sb = None  # Andy 06:30 Dec 18: an intro with music follows its own beats; only a non-musical one goes straight
-                    _log(f"{s.name}: intro has music, so it keeps its own beats (not gridded straight)")
-                if sb is not None:
-                    b, d = sb
-                    import feel
-                    if "TEMPO JUMP" in note and feel.level_jump(b) is None:
-                        note = "tempo ok (intro gridded straight back from the Groove)"
-                    else:
-                        note = note + "; intro gridded straight back from the Groove"
-                    store_beats(s, b, d, note)
-                    _log(f"{s.name}: intro gridded straight back from the 1.1.1 (the beat finder wandered there)")
-            except Exception as e:  # noqa: BLE001
-                _log(f"{s.name}: straight intro skipped ({e})")
-            half = answers.get("feel") == "half"
-            write_full_warp(s, t, half)
-            if not (m.get("confirmed") and m.get("drop") is not None) and sec is not None:
-                _auto_section(s, b, t, sec)
-            flags += _drop_flags(s, b, d, t, how, flat, pre.get("pre"))
-            pile_in = (t, how, sec, bool(m.get("confirmed") and m.get("drop") is not None))
-        else:
-            _log(f"keep existing warp: {s.name}")
-            pile_in = None
-        if "MISMATCH" in note or "TEMPO OFF" in note or "TEMPO JUMP" in note:  # folds aren't flags (ADR 0071): feel decides 70 vs 140
-            flags.append("tempo: " + note.split(" (")[0].lower())
-        tray_step(r, "drop", "ok")
-        t1 = time.time()
-        JOB.update(step="Clips", song=s.name)
-        if writer is not None:
-            def timed():
-                a = time.time()
-                clips(s, answers)
-                return time.time() - a
-            return writer.submit(timed), lambda took: _after_clips(s, r, answers, pre, flags, b, pile_in, note, t0, t1, took)
-        clips(s, answers)
-        _after_clips(s, r, answers, pre, flags, b, pile_in, note, t0, t1, time.time() - t1)
+    m = marks.get(s.stem) or mark_of(s) or {}
+    if m.get("confirmed") or m.get("locked"):  # Andy's rule: Scan never changes a set song
+        _log(f"{s.name}: set song, Scan leaves it alone")
+        tray_update(r, st="done", done_at=time.time())
+        JOB["done"] = JOB.get("done", 0) + 1
+        return None
+    JOB.update(step="Listening", song=s.name)
+    if pre.get("new_beats"):
+        b, d, note = fill_half(s, np.asarray(pre["b"], float), np.asarray(pre["d"], float), pre["note"])
+        store_beats(s, b, d, note, model=pre.get("beat_model"))
+    b, d, note = beats_for(s)
+    try:
+        tray_update(r, beats_by=_nb().grid_model(s))  # tests and Check use only songs md_beat_this heard (Andy 02:06 Dec 21)
+    except Exception:  # noqa: BLE001
+        pass
+    if len(b) < 4:  # overnight scan 2026-12-13: songs with no beat at all
+        save_mark(s, feel="nobeat")
+        tray_update(r, st="done", flags=["no beat found"], pile="nobeat", reviewed=True, done_at=time.time(),
+                    pile_why=["No beat: Scan found no beat (voice, ambient or spoken track?)."])
+        _log(f"{s.name}: no beat found; set aside as No beat")
+        return None
+    tray_step(r, "grid", "ok")
+    firsts = set_aside_silent(s)
+    flags = []
+    try:
+        import hits as H
+        band = H.band_hits(s, b, d)
+    except Exception as e:  # noqa: BLE001
+        band = []
+        _log(f"{s.name}: hits skipped ({e})")
+    t = scan_bar1(s, b, d, firsts, band)
+    if t is not None:
+        save_mark(s, drop=round(t, 4), drop_how=BAR1_GUESS_HOW, confirmed=False)
+    if "MISMATCH" in note or "TEMPO OFF" in note or "TEMPO JUMP" in note:
+        flags.append("tempo: " + note.split(" (")[0].lower())
+    off = beats_off_hits_ms(b, band, t)
+    lim = float(settings(s.parent).get("offDrumsMs", 20))
+    if off is not None and off > lim:
+        flags.append(f"beats off the drums by {off:.0f} ms")
+    tray_step(r, "drop", "ok")
+    t1 = time.time()
+    _after_clips(s, r, answers, pre, flags, b, None, note, t0, t1, 0.0)
+    return None
+
+
+BAR1_GUESS_HOW = "md_beat_this's first 1 with music"  # how Scan's Bar 1 guess is saved (drop_how) since Dec 21
+
+
+def set_aside_silent(song: Path) -> dict:
+    """Each stem's first sound over its level (drums -20 dB, Tonal/Vocals -40 dB); a stem with nothing but bleed is
+    set aside in Stem App/Silent stems for a listen (never deleted), as the clip step did before Scan stopped writing
+    clips. Kept in the folder's warp-stems log (song_info reads first_sound from it). Returns {tag: first sound s}."""
+    aps = _aps()
+    import tuning
+    tp = tuning.current(song)
+    sdb = dict(aps.START_DB)
+    sdb.update({k: float(tp["start"][k]) for k in ("drm", "ton", "vox")})
+    out, log = {}, []
+    for typ in ("drm", "ton", "vox"):
+        f = stem_path(song, typ)
+        if not f or "Silent stems" in str(f.parent):
+            continue
+        t0 = aps.stem_first_sound(f, song, float(sdb[typ]))
+        if t0 is None:
+            dest = silent_dir(song.parent)
+            dest.mkdir(parents=True, exist_ok=True)
+            f.rename(dest / f.name)
+            _log(f"{f.name}: no sound over {sdb[typ]:g} dB -> {dest}")
+            log.append({"stem": f.name, "silent": True})
+            continue
+        out[typ] = float(t0)
+        log.append({"stem": f.name, "first_sound": float(t0)})
+    lf = aps.undo_dir(song.parent) / "warp-stems.json"
+    with aps.LEDGER_LOCK:
+        old = {e["stem"]: e for e in (json.loads(lf.read_text()) if lf.exists() else [])}
+        old.update({e["stem"]: e for e in log})
+        tmp = lf.with_name(lf.name + f".{threading.get_ident()}.tmp")
+        tmp.write_text(json.dumps(list(old.values()), indent=1))
+        os.replace(tmp, lf)
+    return out
+
+
+def scan_bar1(song: Path, b, d, firsts: dict | None = None, hits=None, early: float = 0.12, snap: float = 0.07):
+    """Scan's Bar 1 guess (Andy 01:58 Dec 21, "can we just use md beat this for this?"): md_beat_this's first 1 (its
+    downbeat) where the Drums or Tonal stem plays (his Dec 18 Bar 1 rule; any drum sound counts, a hats-only intro
+    too, Andy 02:23). A downbeat up to `early` s before the first sound still counts (the hit lands just after the
+    line). Downbeats are carried back in whole bars when the music starts before the tracker's first one. The guess
+    lands on a band hit within `snap` s. None when neither stem plays."""
+    import numpy as np
+    if firsts is None:
+        log = {e["stem"]: e for e in _read(_aps().undo_dir(song.parent) / "warp-stems.json", [])}
+        firsts = {}
+        for typ in ("drm", "ton"):
+            f = stem_path(song, typ)
+            if f and "Silent stems" not in str(f.parent) and log.get(f.name, {}).get("first_sound") is not None:
+                firsts[typ] = float(log[f.name]["first_sound"])
+    ts = [firsts[k] for k in ("drm", "ton") if firsts.get(k) is not None]
+    if not ts:
+        return None
+    t0 = min(ts)
+    bb = np.asarray(b, float)
+    dd = np.asarray(d, float)
+    bar = 4 * float(np.median(np.diff(bb))) if len(bb) > 2 else 2.0
+    if len(dd) >= 2:
+        bar = float(np.median(np.diff(dd)))
+    elif len(dd) == 0:
+        dd = bb[::4]
+    while len(dd) and dd[0] - bar >= t0 - early and dd[0] - bar > -0.05:  # carry back to the music's start
+        dd = np.r_[dd[0] - bar, dd]
+    later = dd[dd >= t0 - early]
+    t = float(later[0]) if len(later) else float(t0)
+    if hits:
+        H = np.asarray(hits, float)
+        j = int(np.argmin(np.abs(H - t))) if len(H) else -1
+        if j >= 0 and abs(H[j] - t) <= snap:
+            t = float(H[j])
+    return max(0.0, t)
+
+
+def beats_off_hits_ms(b, hits, start=None):
+    """Median distance (ms) from each beat (from Bar 1 on) to its nearest band hit, over beats that have one within a
+    quarter of a beat. None with too few."""
+    import numpy as np
+    if not hits or len(b) < 8:
+        return None
+    H = np.sort(np.asarray(hits, float))
+    bb = np.asarray(b, float)
+    if start is not None:
+        bb = bb[bb >= start - 0.05]
+    q = float(np.median(np.diff(np.asarray(b, float)))) / 4
+    ds = []
+    for x in bb:
+        i = int(np.searchsorted(H, x))
+        best = min((abs(H[k] - x) for k in (i - 1, i) if 0 <= k < len(H)), default=None)
+        if best is not None and best <= q:
+            ds.append(best)
+    return float(np.median(ds)) * 1000 if len(ds) >= 16 else None
 
 
 def place_one(s, b, d, pre=None) -> dict:
@@ -4372,8 +4467,9 @@ def _after_clips(s, r, answers, pre, flags, b, pile_in, note, t0, t1, took):
             if pile_in and not pile_in[3]:
                 pile = drop_pile(s, b, pile_in[0], pile_in[1], flags, pile_in[2])
             else:
-                pile = {"pile": "hard" if any("drop" in f.lower() or "1.1.1" in f or "the one" in f.lower() or "groove" in f.lower() or f.lower().startswith("tempo") for f in flags)
-                        else "check" if flags else "easy", "pile_why": list(flags), "choices": []}
+                # Andy's grill Dec 21 02:05-02:08: no Easy/Check/Hard piles; every flag is a Problem mark with its reason
+                # (kept as pile "hard" so old lists still sort it first), no flag = no mark
+                pile = {"pile": "hard" if flags else "easy", "pile_why": list(flags), "choices": []}
         except Exception as e:  # noqa: BLE001
             _log(f"{s.name}: pile skipped ({e})")
         try:  # the app's own markers, so his Confirm can score them (earn it by score, Andy 18:14)

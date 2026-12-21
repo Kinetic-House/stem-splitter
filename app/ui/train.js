@@ -70,7 +70,7 @@ function trainRows(lib, sub = S.tsub) {
   const T = (S.train && S.train.songs) || {}, open = sub === 'open';
   if (sub === 'bulk') { const B = S.bulkSet || new Set(); return lib.filter((d) => B.has(d.rel)); }  // Andy 06:32: Confirm tab = songs passed with Confirm all
   const laneLeft = (d) => !!(d.locked && (d.lanes_left || []).length);  // Andy 21:37: set songs come back for the new Drums / Chords / Vocals steps only
-  const pick = lib.filter((d) => { const r = T[d.rel] || {}; if (open) return !!r.left_open; if (r.left_open) return false; if (WARP_FIRST && typeof testDone === 'function' && testDone(d.rel)) return false; if (laneLeft(d)) return true; const x = trayOf(d.rel); if (r.confirmed_at && !(x && x.fills_open)) return false; return stepKeyOf(d.rel) === 'answer'; });  // Andy 2026-12-15: Check types, Fills, Loops fold in
+  const pick = lib.filter((d) => { const r = T[d.rel] || {}; if (open) return !!r.left_open; if (r.left_open) return false; if (WARP_FIRST && typeof testDone === 'function' && testDone(d.rel)) return false; if (laneLeft(d)) return true; const x = trayOf(d.rel); if (!(x && String(x.beats_by || '').startsWith('md'))) return false;  /* Andy 02:06 Dec 21: Check uses only songs md_beat_this heard */ if (r.confirmed_at && !(x && x.fills_open)) return false; return stepKeyOf(d.rel) === 'answer'; });  // Andy 2026-12-15: Check types, Fills, Loops fold in
   const ix = Object.fromEntries(((S.qs && S.qs.order) || []).map((r, i) => [r, i])), by = {};
   for (const d of pick) { const k = kindOf(trayOf(d.rel)); (by[k] = by[k] || []).push(d); }
   const qs = Object.values(by).map((a) => a.sort((p, q) => (ix[p.rel] ?? 1e9) - (ix[q.rel] ?? 1e9)));

@@ -348,6 +348,16 @@ def grid(song: Path):
     return np.asarray(g["beats"], float), np.asarray(g["downs"], float), g.get("note", "")
 
 
+def grid_model(song: Path) -> str | None:
+    """The beat tracker that heard the song's current grid (None for grids kept before Dec 21)."""
+    sid = id_of(song)
+    if not sid:
+        return None
+    with _LOCK:
+        g = _load(sid).get("grid")
+    return (g or {}).get("model")
+
+
 def first_grid(song: Path):
     """The grid as the beat tracker first heard it (the oldest one in the history, else today's): (beats, downs, note)
     or None. Andy Dec 19 (He's Mine): a regrid must start from the song, not from a grid re-tracked from old marks."""
@@ -363,8 +373,10 @@ def first_grid(song: Path):
     return np.asarray(g["beats"], float), np.asarray(g["downs"], float), g.get("note", "")
 
 
-def set_grid(song: Path, beats, downs, note: str = "", by: str = "app", why: str = ""):
+def set_grid(song: Path, beats, downs, note: str = "", by: str = "app", why: str = "", model: str | None = None):
     g = {"beats": [round(float(x), 5) for x in beats], "downs": [round(float(x), 5) for x in downs], "note": note or ""}
+    if model:  # which beat tracker heard it (Dec 21: tests and Check use only songs md_beat_this heard)
+        g["model"] = model
     with _LOCK:
         d = _open_for_write(song)
         if d.get("grid") == g:

@@ -231,6 +231,7 @@ def fit_marks(full_path, beats, t_intro, t_drop, is_bar=True, drm_path=None, k_b
     return nb, down, f"re-tracked from {what} ({fp.fit_tempo(nb):.1f}; old grid didn't fit them) [marks]"
 
 
+AS_HEARD = True  # Andy 02:03 Dec 21: an untapped song keeps the beat tracker's own tempo level
 LEAN_HALF_IN = ("New R&B", "Hip Hop")  # folders whose unclear tempos lean half-time (Andy 07:15)
 HALF_MARGIN = 0.3  # backbeat scores closer than this = the feel isn't clear -> the slower (half-time) level
 
@@ -262,9 +263,11 @@ def decide(full_path, beats, downs, bpm, drm_path=None):
                 notes.append(f"kept Beat This {found:.1f} over the name's {bpm:g} (feel {a:.2f} vs {b:.2f})")
             else:
                 return beats, downs, f"TEMPO MISMATCH: Beat This {found:.1f} vs name {bpm:g}, feel can't tell (listen list)"
-    # octave (70 vs 140): the tempo whose bars carry the backbeat
+    # octave (70 vs 140): the tempo whose bars carry the backbeat. Andy's card 02:03 Dec 21 ("use md beat this for now
+    # and then do a check to refine this later"): with no tempo of his, Scan keeps md_beat_this's tempo as it hears it
+    # (no backbeat pick, no 60-180 range, no R&B/Hip Hop lean); the octave pick runs only on a tempo he tapped.
     cands = [(found, beats)]
-    if len(beats) > 32:
+    if len(beats) > 32 and (bpm or not AS_HEARD):
         k = _at(kick, dt, beats)
         o = 0 if k[0::2].mean() >= k[1::2].mean() else 1
         cands.append((found / 2, beats[o::2]))
@@ -274,7 +277,7 @@ def decide(full_path, beats, downs, bpm, drm_path=None):
     best = sc[0]
     # Andy 07:09: when the feel isn't clear, it still decides, leaning half-time ("usually R&B is halftime"; 5 of his
     # 6 New R&B re-tracks went to the slower level). No tempo question for half vs double any more.
-    modern = any(k in str(full_path) for k in LEAN_HALF_IN)  # Andy 07:15: only modern R&B and Hip Hop lean half-time
+    modern = bool(bpm or not AS_HEARD) and any(k in str(full_path) for k in LEAN_HALF_IN)  # Andy 07:15: only modern R&B and Hip Hop lean half-time
     close = [x for x in sc if best[0] - x[0] < HALF_MARGIN] if modern else []
     oct_unsure = not modern and len(sc) > 1 and best[0] - sc[1][0] < 0.1 and not bpm and abs(np.log(sc[1][1] / best[1])) > 0.5
     if not modern and len(sc) > 1 and best[0] - sc[1][0] < 0.1 and bpm:  # feel can't tell: the octave nearest the name

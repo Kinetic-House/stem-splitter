@@ -91,27 +91,19 @@ function testsMenu(e) { const R = (S.tests && S.tests.runs) || [], run = testsSh
   if (!S.testsMaking) items.push(['<span class="tmck"></span>+ Make the next test', () => testsMakeNext()]);
   showCtx(items, e); const m = $('#ctx'); if (m) m.classList.add('tmenu'); }
 const plN = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-// Teach Scan, by the scores (Andy 23:33 Dec 18): how many checked songs came in since Scan last learned (learner.due)
-function teachLinkHtml() {
-  const L = S.tuning && S.tuning.learner; if (!L) { if (!S.tuning && typeof loadTuning === 'function' && !S.teachLoad) { S.teachLoad = 1; loadTuning().then(() => shellRender(true)); } return ''; }
-  const run = L.run || {}, n = L.due || 0;
-  if (run.running && !S.teachPoll) S.teachPoll = setTimeout(() => { S.teachPoll = null; loadTuning().then(() => shellRender(true)); }, 5000);
-  if (run.running) return `<span class="tteach on" title="${esc(run.step || '')}">Scan is learning…</span>`;
-  return `<button class="tteach" data-teach ${n ? '' : 'disabled'} title="${n ? `Scan learns from the Check steps you walked on ${plN(n, 'new song')}: it tries new numbers, keeps only what gets more of your answers right, then redoes the songs you haven't set` : 'Nothing new to learn from: check a song first'}${run.error ? `. Last time it stopped: ${esc(run.error)}` : ''}">Teach Scan${n ? ` · ${n} new` : ''}</button>`; }
+// Teach Scan is gone (Andy's card 02:10 Dec 21): his checks only score md_beat_this's tempo and Bar 1.
+function teachLinkHtml() { return ''; }
 // Andy 20:00 Dec 18: click a score bar = what Scan has learned for that step and how its logic works (the order it decides
 // in, what it needs first). Plain words, from engine.place_one / intro / parts / drum code; the learned lines are the real lessons.
 const STEP_INFO = {
-  beats: { name: 'Beats', after: 'the scan', needs: 'the Full song and the Drums stem', marks: ['grid', 'nobeat'],
-    steps: [['Track the beats', 'Beat This listens to the whole song and marks every beat.'],
-      ['Pick the tempo', 'The most-used tempo, rounded to a whole number. Right only if you didn\u2019t change it (half or double counts as wrong).'],
-      ['Pick the feel', 'Straight, Shuffle or Triplet from what the drums do, or No beat for songs with no steady beat.', 1],
-      ['Warp markers where it drifts', 'Where the drums drift more than 30 ms off the grid, a warp marker goes on the hit. A marker you add yourself means Scan missed one: the hit under it belongs on a beat.', 1]] },
+  beats: { name: 'Beats', after: 'the scan', needs: 'the Full song', marks: ['grid', 'nobeat'],
+    steps: [['Track the beats', 'md_beat_this listens to the whole song and marks every beat and every 1.'],
+      ['Keep its tempo', 'The tempo md_beat_this hears, as it hears it (no half or double pick). A stretch it hears at half speed is filled in when the Tonal hits agree. Right only if you didn\u2019t change the tempo (half or double counts as wrong).'],
+      ['Pick the feel', 'Straight, Shuffle or Triplet from what the drums do, or No beat for songs with no steady beat.', 1]] },
   one: { name: 'Bar 1', after: 'the beat grid', needs: 'the beat grid and the Drums and Tonal stems', marks: ['one'],
-    steps: [['Find Bar 1', 'Three finders vote (drums getting busy, a steady groove, the singer); two within half a beat win. A quiet verse 1 with a steady groove moves it there.', 1],
-      ['Count back to the first music', 'Bar 1 goes on the first bar line where the Drums or Tonal stem plays, counting back from the groove in whole bars. A voice alone or crowd noise does not count.'],
-      ['Check the bar has music', 'If neither plays in that bar, it moves to where the Drums or Tonal start.'],
-      ['Snap to a hit', 'The marker moves onto the nearest drum hit, else a musical Tonal hit, else it stays. A 1 you move yourself stays where you drop it.'],
-      ['Nudge to the zero line', 'Last, Bar 1 moves by less than a thousandth of a second to where the Full song, Drums, Tonal and Vocals are all closest to silent between waves, so no clip starts with a click. You get the same nudge however you move the 1, and the rack pad starts get it too.']] },
+    steps: [['First 1 with music', 'Bar 1 is md_beat_this\u2019s first 1 where the Drums or Tonal stem plays. Any drum sound counts, hats too. A voice alone does not.'],
+      ['Snap to a hit', 'It moves onto a band hit within 70 ms: kick or snare, hats where there\u2019s no kick or snare, or the repeating Tonal instrument where there are no drums.'],
+      ['Parked, not warped', 'Scan writes no warp. The 1 waits there when you open the song; you set tempo, Bar 1 and warp yourself.']] },
   intro: { name: 'Intro', after: 'Bar 1', needs: 'Bar 1 and the beat grid', marks: ['intro'],
     steps: [['Everything before Bar 1', 'The Intro is the part before Bar 1, so it follows whatever Bar 1 says.'],
       ['At least 2 bars', 'One bar before Bar 1 is a fill or a pickup, not an Intro.'], ['How loud counts as music', 'The loudness an instrument needs to count as having come in is learned from the songs you set.', 1]] },

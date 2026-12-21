@@ -45,6 +45,8 @@ function handFix() {
 }
 // where Bar 1 is parked on a fresh start: the first Drums or Tonal sound (the stems' first sound, else the first hit)
 function handFirstSound() {
+  // Andy 01:58 Dec 21: Scan's Bar 1 guess = md_beat_this's first 1 where Drums or Tonal plays (sent as suggested)
+  const sg = S.info && S.info.suggested && S.info.suggested.t; if (sg != null && isFinite(sg)) return hR3(+sg);
   const st = ((S.info && S.info.stems) || []).filter((s) => (s.tag === 'drm' || s.tag === 'ton') && !s.silent && s.first_sound != null);
   let t = st.length ? Math.min(...st.map((s) => +s.first_sound)) : null;
   const hl = hitList();

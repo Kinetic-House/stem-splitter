@@ -147,8 +147,8 @@ async function openSong(rel, keepView, force) {
     S.chords = null; if (S.warp) loadChords(rel);  // Andy 19:34 Dec 16: chords on each part
     Promise.allSettled(info.stems.map((st) => decode(st.rel, false).then((a) => { if (S.song === rel) { S.stemAudio[st.tag] = a; draw(); } }))).then(() => preloadNext(rel));
     api('/api/song?rel=' + encodeURIComponent(rel)).then((i2) => { if (S.song !== rel || S.info !== info) return;
-      for (const k of ['beats', 'downs', 'suggested', 'tempo_note', 'beats_error', 'drum_hits', 'drum_hits_error', 'drift_markers']) if (i2[k] !== undefined) info[k] = i2[k];
-      if (pvInfo[rel] && i2.beats) pvFromBeats(pvInfo[rel], i2); autoMarkers(); draw(); }).catch(() => {});
+      for (const k of ['beats', 'downs', 'suggested', 'tempo_note', 'beats_error', 'drum_hits', 'drum_hits_error', 'hits']) if (i2[k] !== undefined) info[k] = i2[k];
+      if (pvInfo[rel] && i2.beats) pvFromBeats(pvInfo[rel], i2); draw(); }).catch(() => {});
   } catch (x) { $('#trhold').append(TR_B); $('#track').classList.remove('loading'); $('#track').innerHTML = `<div class="empty">Couldn't open this song: ${esc(x.message)}</div>`; }
   $('#title').textContent = (S.info && S.info.name) || 'Stem app';
 }
@@ -693,12 +693,18 @@ function zoomSound() { const sp = soundSpan(); if (!sp) return; if (S._zs && S._
 function zoomWhole() { S.zoomStack = (S.zoomStack || []).concat([[S.p0, S.span]]); zoomTo(-1e9, 1e9); }  /* zoomTo caps it at the sound */
 // Andy 17:23 Dec 18: the hit marks on the warp strip (and what a marker snaps to). Where the Drums stem plays they are its hits
 // (drum_hits, heard from the stem); where nothing plays on the drums, Beat This's beats as before.
-function hitList() { const I = S.info; if (!I) return []; if (I._hl && I._hl.b === I.beats && I._hl.d === I.drum_hits) return I._hl.l;
-  const bt = I.beats || [], dh = (I.drum_hits || []).slice().sort((a, b) => a - b); let l = bt;
-  if (dh.length >= 8 && bt.length > 2) { const w = 2 * (bt[Math.min(bt.length - 1, 8)] - bt[7]) / 1 || 1;  // two beats' reach: a beat with no drum hit this near is outside the drums
+// Hits (Andy's grill Dec 21): what snapping and Q use follows the picked stem: Drums = its hits, Tonal = the repeating
+// Tonal instrument, Full (and Vocals: the warp follows the band, never the singer) = the band's hits (I.drum_hits).
+function hitSrc(I, tag) { const h = I.hits || {}; return (tag === 'drm' || tag === 'ton') && h[tag] && h[tag].length ? h[tag] : I.drum_hits; }
+// what the grey triangles show: the picked stem's hits (Vocals = sung words, shown only)
+function hitShown() { const I = S.info; if (!I) return []; const v = I.hits && I.hits.vox; return S.clip === 'vox' && v ? v : hitList(); }
+function hitList() { const I = S.info; if (!I) return []; const src = hitSrc(I, S.clip); if (I._hl && I._hl.b === I.beats && I._hl.d === src) return I._hl.l;
+  const bt = I.beats || [], dh = (src || []).slice().sort((a, b) => a - b); let l = bt;
+  if (I.hits) l = dh;  /* Andy's grill Dec 21: only real hits; a free-time stretch with nothing repeating has none */
+  else if (dh.length >= 8 && bt.length > 2) { const w = 2 * (bt[Math.min(bt.length - 1, 8)] - bt[7]) / 1 || 1;  // two beats' reach: a beat with no drum hit this near is outside the drums
     const near = (t) => { let lo = 0, hi = dh.length; while (lo < hi) { const m = (lo + hi) >> 1; if (dh[m] < t) lo = m + 1; else hi = m; } return (lo < dh.length && dh[lo] - t < w) || (lo > 0 && t - dh[lo - 1] < w); };
     l = dh.concat(bt.filter((t) => !near(t))).sort((a, b) => a - b); }
-  I._hl = { b: I.beats, d: I.drum_hits, l }; return l; }
+  I._hl = { b: I.beats, d: src, l }; return l; }
 // hover marker: over the warp marker strip (as in Live), the nearest transient within a few pixels shows a ghost marker
 function onWaveHover(e) {
   const cv = $('#cv'), r = cv.getBoundingClientRect(), y = e.clientY - r.top, x = e.clientX - r.left; let g = null;
@@ -825,17 +831,7 @@ function warpAtPlayhead(raw) {
   let b = b0; if (!raw) { const t0 = secAt(b0); let best = 0.08, bt = null; for (const t of hitList()) { const d = Math.abs(t - t0); if (d < best) { best = d; bt = t; } } if (bt != null) b = beatAt(bt); }
   addWarpAt(b);
 }
-// Andy 18:27 Dec 18 "auto markers": where the drums drift off the warp grid, the bar's 1 gets a warp marker on the drums.
-// The server works out where (app/warpmap.py drift_bars, sent with the song as drift_markers); the page adds them as its
-// own draft. His own markers stay; set songs are never touched. One undo step removes them all. Andy 21:18 Dec 20: they keep
-// coming after he warps by hand too (only in bars without a marker); they are sent as auto_mk so they never count as his.
-function autoMarkers() {
-  if (!S.warp || !S.info || !S.info.drift_markers || (typeof handOn === 'function' && handOn()) || S.locked || S.version || (typeof isSet === 'function' && isSet())) return;
-  S.autoMk = S.autoMk || new Set(); if (S.autoMk.has(S.song)) return; S.autoMk.add(S.song);  // once per song per visit: undoing them keeps them away
-  const add = S.info.drift_markers.filter((m) => !S.warp.some((w) => Math.abs(w[0] - m[0]) < 0.05)); if (!add.length) return;
-  partUndo(); S.autoUndoAt = S.undo.length; S.warp = S.warp.concat(add.map((m) => [m[0], m[1]])).sort((a, c) => a[0] - c[0]); S.edit.markers = true; S.edit.auto_mk = add.map((m) => m[1]); draw(); updateHdr();  /* the app's own draft: no 'changes' count and no leave question until he moves something himself (Andy Dec 18) */
-  toast(`Added ${add.length} warp marker${add.length > 1 ? 's' : ''} where the drums drift`, 2600, '⌘Z takes them away.');
-}
+// (Automatic drift markers on open were removed Dec 21, Andy's card 02:31: songs open unwarped; Q warps on demand.)
 function addWarpAt(b) {
   const t = secAt(b);
   if (S.warp.some((m) => Math.abs(m[0] - b) < 0.05)) return;
@@ -1069,7 +1065,7 @@ function draw() {
   { // warp strip + transient ticks (drawn over the top of the waves)
     g.fillStyle = 'rgba(60,60,60,.2)'; g.fillRect(0, 0, W, WARP_LANE);  /* Andy 06:14: see-through so the grid lines show */ g.fillStyle = '#2a2a2a'; g.fillRect(0, WARP_LANE, W, 1);  // Andy 06:12 Dec 15: like Live's warp strip (bar lines run through it, light hit ticks)
     { const bs = Math.max(gridNow(), S.span / W * 3); for (const b of gridSteps(S.p0, S.p0 + S.span, bs)) { const x = Math.round(beatToX(b, W)) + .5; g.strokeStyle = onOne(b) ? 'rgba(0,0,0,.35)' : 'rgba(0,0,0,.15)'; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, WARP_LANE); g.stroke(); } }
-    g.fillStyle = '#7a7a7a'; { const tri = rulerStep(W) < barLen();  /* Live: small down-triangles once zoomed in to beats, tiny ticks further out */ const flagX = (S.warp || []).filter((m, k) => markLabel(k)).map((m) => beatToX(m[0], W)); if (tri) for (const t of hitList()) { const x = beatToX(beatAt(t), W);  /* Andy 03:42 Dec 17: hit marks only when zoomed in to beats */ if (x < 0 || x > W || flagX.some((f) => Math.abs(f - x) < 4)) continue;  /* no hit tick under a flag (Andy 07:26 Dec 16) */ if (tri) { g.beginPath(); g.moveTo(x - 3, 13); g.lineTo(x + 3, 13); g.lineTo(x, 16.5); g.closePath(); g.fill(); }  /* Live 13: small grey down-triangle at the foot of the strip */ else g.fillRect(Math.round(x), 14, 2, 3); } }
+    g.fillStyle = '#7a7a7a'; { const tri = rulerStep(W) < barLen();  /* Live: small down-triangles once zoomed in to beats, tiny ticks further out */ const flagX = (S.warp || []).filter((m, k) => markLabel(k)).map((m) => beatToX(m[0], W)); if (tri) for (const t of hitShown()) { const x = beatToX(beatAt(t), W);  /* Andy 03:42 Dec 17: hit marks only when zoomed in to beats */ if (x < 0 || x > W || flagX.some((f) => Math.abs(f - x) < 4)) continue;  /* no hit tick under a flag (Andy 07:26 Dec 16) */ if (tri) { g.beginPath(); g.moveTo(x - 3, 13); g.lineTo(x + 3, 13); g.lineTo(x, 16.5); g.closePath(); g.fill(); }  /* Live 13: small grey down-triangle at the foot of the strip */ else g.fillRect(Math.round(x), 14, 2, 3); } }
     /* Andy 08:06 Dec 16: parts have NO lines in the waveform (or warp strip / bar numbers), just their colour wash */
     // play point and playhead go under the tabs and never above a tab's top edge (Andy 2026-12-11)
     // Andy 2026-12-16 06:53 (Live's look): the play-from line is a thin solid white line through the waves only (not the warp strip);
