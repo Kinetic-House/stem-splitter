@@ -345,3 +345,26 @@ function handAskOff(go) {
   return true;
 }
 function quantMenuItems(sr) { return Object.entries(HQUANT).map(([k, v]) => [`Quantize: ${v.toLowerCase()}${S.quantLast === k ? ' (⌘U)' : ''}`, () => quantize(k, sr)]); }
+// Andy's grill Dec 21 09:27 ("guesses + flag unsure spots"): on a test song that opens with Scan's work done, the bars
+// Scan is unsure of get a small orange flag over their number (engine.unsure_spots: drums coming in, the 1 after a fill,
+// a bar where Scan's 1s hold 3 or 5 beats, the tempo moving). Enter jumps to the next one he hasn't looked at; once
+// every flag is seen, Enter is Next again.
+function handUnsure() {
+  if (!handOn() || !S.hand.scan || !S.info || !Array.isArray(S.info.unsure)) return [];
+  const bl = barLen(), out = [], seen = new Set();
+  for (const u of S.info.unsure) { const n = Math.floor(beatAt(u.t) / bl + 1e-6); if (n < 0 || seen.has(n)) continue; seen.add(n); out.push({ n, why: u.why }); }
+  return out;
+}
+function handUnsureHtml(W) {
+  const l = handUnsure(); if (!l.length) return ''; const bl = barLen(), done = S.hand.useen || new Set();
+  return l.map((u) => { const a = beatToX(u.n * bl, W); if (a < -8 || a > W) return '';
+    return `<span class="unsure${done.has(u.n) ? ' seen' : ''}" style="left:${Math.round(a) + 2}px" title="Bar ${u.n + 1}: ${esc(u.why)}. Enter jumps to the next flag"></span>`; }).join('');
+}
+function handNextUnsure() {
+  const l = handUnsure(); if (!l.length) return false; const done = S.hand.useen || (S.hand.useen = new Set());
+  const u = l.find((x) => !done.has(x.n)); if (!u) return false; done.add(u.n);
+  const bl = barLen(), b = u.n * bl; zoomTo(b - bl, 4 * bl); S.cursor = b; draw(); updateHdr();
+  const left = l.filter((x) => !done.has(x.n)).length;
+  toast(`Bar ${u.n + 1}: ${u.why}`, 4000, left ? `Enter: next flag (${left} left)` : 'That was the last flag. Enter: Next song');
+  return true;
+}

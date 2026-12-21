@@ -1835,6 +1835,13 @@ def song_info(rel: str, compute_beats: bool = True):
                 out["fills_all"] = FL.find(song, b, d, float(d[0]) if len(d) else None, one_per_kind=False)
             except Exception as e:  # noqa: BLE001
                 out["fills_all_error"] = f"{type(e).__name__}: {e}"
+            try:  # Andy's grill Dec 21 09:27: Check flags the bars where Scan is unsure (orange, Enter jumps to each)
+                lg = {e["stem"]: e for e in _read(_aps().undo_dir(song.parent) / "warp-stems.json", [])}
+                fd = stem_path(song, "drm")
+                dfs = (lg.get(fd.name) or {}).get("first_sound") if fd else None
+                out["unsure"] = unsure_spots(b, d, out.get("fills_all"), dfs, mk0.get("drop"))
+            except Exception as e:  # noqa: BLE001
+                out["unsure_error"] = f"{type(e).__name__}: {e}"
             # No drift_markers any more (Andy's card 02:31 Dec 21): songs open unwarped and Q warps on demand.
             if full is None or "markers" not in (full or {}):
                 g1 = mk0.get("drop") if mk0.get("confirmed") else None
@@ -4310,7 +4317,7 @@ def _drop_and_clips(s, r, marks, answers, pre=None, writer=None):
 
 
 BAR1_GUESS_HOW = "md_beat_this's first 1 with music"
-BAR1_GUESS_V = 2  # 2: a song that starts without drums: the first note (Andy's card 04:21 UTC Dec 21)  # how Scan's Bar 1 guess is saved (drop_how) since Dec 21
+BAR1_GUESS_V = 3  # 3: Bar 1 where the steady beat starts, pickups skipped (Andy 09:3x Dec 21). 2: a song that starts without drums: the first note (Andy's card 04:21 UTC Dec 21)  # how Scan's Bar 1 guess is saved (drop_how) since Dec 21
 
 
 def set_aside_silent(song: Path) -> dict:
@@ -4357,8 +4364,12 @@ def scan_bar1(song: Path, b, d, firsts: dict | None = None, hits=None, early: fl
     if firsts is None:
         log = {e["stem"]: e for e in _read(_aps().undo_dir(song.parent) / "warp-stems.json", [])}
         firsts = {}
-        for typ in ("drm", "ton"):
+        for typ in ("drm", "ton", "vox"):
             f = stem_path(song, typ)
+            if typ == "vox":  # only what was already heard (no listening for vocals on open)
+                if f and log.get(f.name, {}).get("first_sound") is not None:
+                    firsts[typ] = float(log[f.name]["first_sound"])
+                continue
             if f and "Silent stems" not in str(f.parent) and log.get(f.name, {}).get("first_sound") is not None:
                 firsts[typ] = float(log[f.name]["first_sound"])
             elif f and "Silent stems" not in str(f.parent) and not log.get(f.name, {}).get("silent"):
@@ -4376,6 +4387,14 @@ def scan_bar1(song: Path, b, d, firsts: dict | None = None, hits=None, early: fl
         return None
     t0 = min(ts)
     bb = np.asarray(b, float)
+    tv = firsts.get("vox")
+    if tv is not None and len(bb) > 2 and t0 > float(tv) + 8 * 4 * float(np.median(np.diff(bb))):
+        # It Won't Be Very Long (Sam Cooke, Dec 21): no drums stem and the whole band split into Vocals, so Tonal is
+        # near silent until 120 s. Drums and Tonal quiet for 8+ bars after the vocal stem plays = the band is in the
+        # vocal stem: the music starts where it does.
+        firsts = {"ton": float(tv)}
+        ts = [float(tv)]
+        t0 = float(tv)
     dd = np.asarray(d, float)
     bar = 4 * float(np.median(np.diff(bb))) if len(bb) > 2 else 2.0
     if len(dd) >= 2:
@@ -4384,21 +4403,91 @@ def scan_bar1(song: Path, b, d, firsts: dict | None = None, hits=None, early: fl
         dd = bb[::4]
     while len(dd) and dd[0] - bar >= t0 - early and dd[0] - bar > -0.05:  # carry back to the music's start
         dd = np.r_[dd[0] - bar, dd]
+    td, tt = firsts.get("drm"), firsts.get("ton")
+    if tt is not None and td is not None and td > tt + early and (td <= tt + PICKUP_BARS * bar
+                                                                   or not steady_intro(bb, hits, tt, td)):
+        # Andy's card 09:38 Dec 21: a lead-in of up to 2 bars before the drums is a pickup, skipped. Andy 09:32: a
+        # free-time intro of any length sits before Bar 1. Either way Bar 1 is where the beat (the drums) starts.
+        t0 = float(td)
+    # Bar 1 = the first strong 1 (the tracker's downbeat) at or after the start, so a few notes before it are skipped
+    # too (replaces the Dec 21 04:21 "first note" rule: The Song Is Over's first piano note is a pickup on beat 2).
     later = dd[dd >= t0 - early]
     t = float(later[0]) if len(later) else float(t0)
-    td = firsts.get("drm")
-    if firsts.get("ton") is not None and (td is None or td > firsts["ton"] + bar):
-        # Andy's card 04:21 UTC Dec 21: a song that starts without drums puts Bar 1 on its first note (the tracker's
-        # 1 is a guess with no drums: The Song Is Over got it a bar late). On the tracked beat at that note, if one is.
-        tt = float(firsts["ton"])
-        k = int(np.argmin(np.abs(bb - tt))) if len(bb) else -1
-        t = float(bb[k]) if k >= 0 and abs(bb[k] - tt) <= early else tt
     if hits:
         H = np.asarray(hits, float)
         j = int(np.argmin(np.abs(H - t))) if len(H) else -1
         if j >= 0 and abs(H[j] - t) <= snap:
             t = float(H[j])
     return max(0.0, t)
+
+
+def unsure_spots(b, d, fills=None, drum_first=None, start=None) -> list:
+    """The bars worth a listen in Check (Andy's grill Dec 21 09:27: Scan's guesses + orange flags on unsure bars).
+    Returns [{t, why}] by time, one per bar: where the drums come in, the 1 after each fill, a bar where the tracker's 1s
+    hold more or fewer than 4 beats (a short or long bar, or its 1s slipping), and where the tempo moves 4%+."""
+    import numpy as np
+    bb, dd = np.asarray(b, float), np.asarray(d, float)
+    if len(bb) < 8:
+        return []
+    spb = float(np.median(np.diff(bb)))
+    t0 = float(start) if start is not None else (float(dd[0]) if len(dd) else float(bb[0]))
+    out = []
+    if drum_first is not None and float(drum_first) > t0 + 2 * spb:
+        out.append((float(drum_first), "Drums come in"))
+    for f in fills or []:
+        z = f["t"][1] if isinstance(f.get("t"), (list, tuple)) else None
+        if z is not None and float(z) > t0:
+            out.append((float(z), "After a fill"))
+    for a, z in zip(dd[:-1], dd[1:]):
+        if a < t0 - 0.05:
+            continue
+        n = int(np.sum((bb > a + 0.05 * spb) & (bb < z - 0.05 * spb))) + 1
+        if n != 4:
+            out.append((float(a), f"Scan hears a {n}-beat bar"))
+    k = 8
+    for i in range(k, len(bb) - k, k):
+        if bb[i] < t0:
+            continue
+        x, y = np.median(np.diff(bb[i - k:i + 1])), np.median(np.diff(bb[i:i + k + 1]))
+        if abs(y - x) / x >= 0.04:
+            out.append((float(bb[i]), "Tempo moves"))
+    out.sort()
+    bar = 4 * spb
+    keep = []
+    for t, why in out:  # one flag per bar
+        if keep and t - keep[-1]["t"] < bar * 0.9:
+            if why not in keep[-1]["why"]:
+                keep[-1]["why"] += " · " + why
+            continue
+        keep.append({"t": round(t, 3), "why": why})
+    return keep
+
+
+PICKUP_BARS = 2  # Andy's card 09:38 UTC Dec 21: a lead-in up to 2 bars is skipped as a pickup
+
+
+def steady_intro(b, hits, start: float, end: float, win: float = 0.05) -> bool:
+    """Does a drumless intro keep a steady beat (Andy 09:30 Dec 21: a steady piano or guitar counts as the beat
+    starting; a free-time intro doesn't)? Steady = the tracker's beats there stay even (spread under 8%) and, when hits
+    are known, at least half of them have a band hit within `win` s. An intro under two bars counts as steady (the
+    pickup rule covers it)."""
+    import numpy as np
+    bb = np.asarray(b, float)
+    bb = bb[(bb >= start - win) & (bb < end)]
+    if len(bb) < 8:
+        return True
+    g = np.diff(bb)
+    if float(np.std(g) / max(np.median(g), 1e-6)) > 0.08:
+        return False
+    if hits:
+        H = np.sort(np.asarray(hits, float))
+        H = H[(H >= start - win) & (H < end)]
+        if len(H) == 0:
+            return False
+        i = np.clip(np.searchsorted(H, bb), 1, len(H) - 1) if len(H) > 1 else np.zeros(len(bb), int)
+        near = np.minimum(np.abs(H[i] - bb), np.abs(H[np.maximum(i - 1, 0)] - bb))
+        return float(np.mean(near <= win)) >= 0.5
+    return True
 
 
 def beats_off_hits_ms(b, hits, start=None):

@@ -138,11 +138,21 @@ def beats_right(g: dict, m: dict, now: dict) -> bool | None:
         return False
     if now.get("feel") == "nobeat":  # No beat: the feel is the whole answer
         return True
-    if g.get("tempo") is not None and now.get("tempo") is not None and abs(float(g["tempo"]) - float(now["tempo"])) > 0.5:
+    if g.get("tempo") is not None and now.get("tempo") is not None and not tempo_close(g["tempo"], now["tempo"]):
         return False
     # Andy's grill Dec 21 02:10: his checks score md_beat_this's TEMPO (and Bar 1). He warps every song by hand now, so
     # his own warp markers no longer count against Scan (Dec 19 they did, when Scan wrote the warp).
     return True
+
+
+TEMPO_TOL = 0.03
+
+
+def tempo_close(a, b, tol: float = TEMPO_TOL) -> bool:
+    """Scan's tempo counts as right within 3% of Andy's (Dec 21 09:3x: 17 of 18 checks were 1-3 BPM off because he
+    rounds to the band's feel); half or double is always wrong."""
+    a, b = float(a), float(b)
+    return b > 0 and abs(a - b) / b <= tol
 
 
 def _fill_start(f) -> float:
