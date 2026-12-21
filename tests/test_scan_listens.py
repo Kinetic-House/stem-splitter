@@ -142,3 +142,11 @@ def test_bar1_when_band_is_in_the_vocal_stem():
     d = b[::4]
     assert E.scan_bar1(Path("x"), b, d, firsts={"ton": 120.5, "vox": 1.9}) == pytest.approx(1.95)
     assert E.scan_bar1(Path("x"), b, d, firsts={"ton": 3.0, "vox": 1.9}) == pytest.approx(3.95)  # vocals alone don't count
+
+
+def test_light_percussion_fills_empty_beats():
+    # God Only Knows (Dec 21): kicks now and then, sleigh bells / wood blocks on the beats; every beat gets a mark
+    kinds = {"kick": [0.0, 4.0], "snare": [], "other": [0.01, 0.52, 0.77, 1.49, 2.03, 3.0, 4.02]}
+    beats = [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0]
+    got = H.drum_rule(kinds, bar=2.0, beats=beats)
+    assert got == [0.0, 0.52, 1.49, 2.03, 3.0, 4.0]  # off-beat 0.77 and hits beside a kick stay out
