@@ -203,16 +203,25 @@ function quantHits() {
 // before it come off so that bar takes up the difference (what he did by hand). The marker becomes his own.
 function handThisIsOne(k) {
   if (!handOn() || !S.warp || !S.warp[k]) return; const bl = barLen(), m = S.warp[k], B = m[0], T = Math.round(B / bl) * bl, t0 = m[1];
-  const d = hR3(T - B); partUndo();
-  let w = S.warp.filter((x) => !(x[0] !== 0 && x[1] < t0 - 1e-6 && x[0] > Math.min(B, T) - bl - 1e-6 && handThin(x)));
+  const d = hR3(T - B), s0 = T - bl; partUndo();
+  // Andy 06:40 Dec 21: "the grid fixes from there": Q's ticks from the bar before on are cleared and Q runs again from that
+  // bar's 1 (his own tabs stay, shifted with the bars after). Andy 07:43 Dec 21 ("stretch the last hit so the bar is 4/4"):
+  // a short (3-beat) or long (5-beat) bar keeps its beats at their own speed and only its LAST beat is stretched (or
+  // squeezed) up to his 1; the warp strip marks that beat (handStretches).
+  let w = S.warp.filter((x) => !(x[0] !== 0 && x[0] > s0 + 1e-6 && handThin(x) && Math.abs(x[1] - t0) > 1e-6));
   w = w.map((x) => (x[0] !== 0 && x[1] >= t0 - 1e-6 ? [hR3(x[0] + d), x[1]] : x)).filter((x) => x[1] >= t0 - 1e-6 || x[0] < T - 1e-6);
-  // Andy 06:40 Dec 21: "right click a warp marker to mark it as a downbeat and the grid fixes from there": Q's ticks after his
-  // 1 are cleared and Q runs again from it to the end (his own tabs stay), so every bar after counts from his 1
-  w = w.filter((x) => !(x[1] > t0 + 1e-6 && handThin(x)));
   S.warp = w; handUnthin(t0); handFix();
-  const n = S.hand.bpm ? quantize('beat', [T, beatAt(handDur()) - 0.01], true) : 0;
+  if (S.hand.bpm) quantize('beat', [Math.max(0, s0), beatAt(handDur()) - 0.01], true);
   S.edit.markers = true; S.dirty = true; buildTrack(); draw(); updateHdr();
-  toast(`Bar ${Math.round(T / bl) + 1} starts here`, 3000, (Math.abs(d) > 1e-6 ? 'The bars after it renumbered and' : 'The bars after it') + ' were warped again from your 1. ⌘Z undoes it.');
+  toast(`Bar ${Math.round(T / bl) + 1} starts here`, 3000, (d > 0 ? 'The bar before is short: its last beat is stretched. ' : d < 0 ? 'The bar before is long: its last beat is squeezed. ' : '') + 'The bars after it were warped again from your 1. ⌘Z undoes it.');
+}
+// Andy 07:43 Dec 21: "mark the stretch something in warp bar": a beat between two warp markers that plays much slower or
+// faster than his tempo (a short or long bar's last beat after This is a 1). Fills have no markers inside, so they don't show.
+function handStretches() {
+  if (!handOn() || !S.hand.bpm || !S.warp) return []; const spb = 60 / S.hand.bpm, out = [];
+  for (let i = 1; i < S.warp.length; i++) { const a = S.warp[i - 1], b = S.warp[i], g = b[0] - a[0]; if (g <= 0 || g > 2.01 || handEdge(a) || handEdge(b)) continue;
+    const r = (b[1] - a[1]) / g / spb; if (r < 0.7) out.push({ b0: a[0], b1: b[0], kind: 'Stretched' }); else if (r > 1.4) out.push({ b0: a[0], b1: b[0], kind: 'Squeezed' }); }
+  return out;
 }
 // Andy's card 05:28 Dec 21 ("Both"): after Q, its bar lines are checked against the 1s Scan heard. Where they agreed and then
 // two of Scan's 1s in a row land a beat off, Q lost or gained a beat in between: the beat goes back in (or out) at the
