@@ -284,6 +284,48 @@ function handRegrid(clean) {
 function quantizeWhole(kind) { if (!S.warp || !handDur()) return; quantize(kind, [0, beatAt(handDur()) - 0.01]); }
 // (the orange off-grid bar line and Next's "bars still off" ask were removed: Andy 18:52 Dec 21, they flagged in-between
 // notes Q never moves; the stretch % along the waveform's bottom shows the warping instead)
+// Andy 19:01 Dec 21: a small label on the ruler where the band really changes: "Speeds up · 108", "Slows down · 92"
+// (8+ bars of Scan's beats at a tempo 3%+ off the run before), "Half-time" / "Double time" (4+ bars with the snare on 3,
+// or on the "and"s, where the song's backbeat is on 2 and 4), and "Back to 100" / "Normal time" where it returns.
+// For information only: nothing is re-warped.
+function handTempoRuns(b) {
+  const runs = []; let cur = null;
+  for (let i = 0; i + 8 < b.length; i += 4) { const bpm = 480 / ((b[i + 8] - b[i]) || 1e-9);
+    if (cur && Math.abs(bpm / cur.bpm - 1) <= 0.05) { cur.n++; cur.sum += bpm; cur.bpm = cur.sum / cur.n; cur.i1 = i + 4; }
+    else { cur = { i0: i, i1: i + 4, n: 1, sum: bpm, bpm }; runs.push(cur); } }
+  return runs.filter((r) => r.n >= 8).map((r) => ({ t0: b[r.i0], bpm: 60 * (r.i1 - r.i0) / ((b[Math.min(r.i1, b.length - 1)] - b[r.i0]) || 1e-9) }));
+}
+function handFeelBars(sn) {  // each bar on his grid: 'back' (snare on 2 and 4), 'half' (on 3 only), 'dbl' (on the "and"s), or null
+  const bars = new Map();
+  for (const t of sn) { const x = beatAt(t); if (!(x >= 0)) continue; const n = Math.floor(x / 4 + 1e-9), p = x - 4 * n, r = p - Math.round(p);
+    const c = bars.get(n) || { b24: 0, b3: 0, and: 0 }; if (Math.abs(r) <= 0.15) { const k = ((Math.round(p) % 4) + 4) % 4; if (k === 1 || k === 3) c.b24++; else if (k === 2) c.b3++; }
+    else if (Math.abs(Math.abs(r) - 0.5) <= 0.12) c.and++; bars.set(n, c); }
+  const out = new Map(); for (const [n, c] of bars) out.set(n, c.b24 >= 1 && c.b24 >= c.and ? 'back' : c.b3 >= 1 && !c.b24 ? 'half' : c.and >= 2 && c.and > c.b24 ? 'dbl' : null);
+  return out;
+}
+function handChanges() {
+  const I = S.info; if (!I || !S.warp || !S.warp.length) return [];
+  const key = [S.warp, I.beats, I.snares, S.hand && S.hand.bpm].map((x) => x && (x.length || x)).join('|') + S.warp.map((m) => m[1]).join();
+  if (S._hch && S._hch.k === key) return S._hch.l;
+  const out = [], main = (handOn() && S.hand.bpm) || null, tr = handTempoRuns(I.beats || []);
+  let prev = main || (tr[0] && tr[0].bpm);
+  for (const r of tr) { const q = r.bpm / prev; if (Math.abs(q - 1) <= 0.03) continue;
+    const t = Math.abs(q - 2) < 0.12 ? 'Double time' : Math.abs(q - 0.5) < 0.03 ? 'Half-time' : main && Math.abs(r.bpm / main - 1) <= 0.03 ? `Back to ${Math.round(main)}` : `${q > 1 ? 'Speeds up' : 'Slows down'} · ${Math.round(r.bpm)}`;
+    out.push({ b: beatAt(r.t0), t }); prev = r.bpm; }
+  const fb = handFeelBars(I.snares || []), kinds = [...fb.values()].filter(Boolean), cnt = (k) => kinds.filter((x) => x === k).length;
+  if (kinds.length >= 8 && cnt('back') >= kinds.length / 2) {
+    const ns = [...fb.keys()].sort((a, b) => a - b); let run = null, inRun = false; const NAME = { half: 'Half-time', dbl: 'Double time' };
+    const close = () => { if (run && run.n >= 4) { out.push({ b: run.a * 4, t: NAME[run.k] }); inRun = run; } run = null; };
+    for (const n of ns) { const k = fb.get(n); if (!k) continue;
+      if (k === 'back') { close(); if (inRun && n > inRun.z) { out.push({ b: n * 4, t: 'Normal time' }); inRun = false; } continue; }
+      if (run && run.k === k && n - run.z <= 2) { run.z = n; run.n++; } else { close(); run = { k, a: n, z: n, n: 1 }; } }
+    close(); }
+  const l = out.filter((o) => o.b > 0.5).sort((a, b) => a.b - b.b); S._hch = { k: key, l }; return l;
+}
+function handChangeHtml(W) {
+  return handChanges().map((o) => { const x = beatToX(o.b, W); if (x < -120 || x > W) return '';
+    return `<span class="tchg" style="left:${Math.round(x) + 1}px" title="The band changes here (for information; nothing is re-warped)">${Math.abs(o.b / 4 - Math.round(o.b / 4)) < 0.02 ? Math.round(o.b / 4) + 1 + ' · ' : ''}${esc(o.t)}</span>`; }).join('');  // keeps the bar number it covers
+}
 function quantMenuItems(sr) { return Object.entries(HQUANT).map(([k, v]) => [`Quantize: ${v.toLowerCase()}${S.quantLast === k ? ' (⌘U)' : ''}`, () => quantize(k, sr)]); }
 // Andy's grill Dec 21 09:27 ("guesses + flag unsure spots"; his own songs too, card 09:44): once the tempo is set, the bars
 // Scan is unsure of get a small orange flag over their number (engine.unsure_spots: drums coming in, the 1 after a fill,

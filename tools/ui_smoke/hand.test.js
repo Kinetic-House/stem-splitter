@@ -141,5 +141,15 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   ok('H14 S saves his markers as they are, end markers as the app\'s own, no regrid', sv.markers && sv.markers.length > 10 && !sv.regrid && !sv.rebuild && !sv.tempo, { n: (sv.markers || []).length, regrid: sv.regrid, tempo: sv.tempo });
   ok('H14b the save carries his tapped tempo (the song\'s beat grid, not the file name\'s BPM)', Number.isInteger(sv.hand_bpm) && sv.hand_bpm > 40, { hand_bpm: sv.hand_bpm });
   ok('H15 no Warp or By hand button in the song bar', !(await p.$('#warpbtn')) && !(await p.$('#handbtn')));
+  // Andy 19:01 Dec 21: labels where the band really changes (speed, half-time / double time)
+  const ch = await p.evaluate(() => { const keep = { b: S.info.beats, s: S.info.snares }, sn = [];
+    for (let n = 0; n < 40; n++) { const half = n >= 16 && n < 24; for (const k of half ? [2] : [1, 3]) sn.push(secAt(n * 4 + k)); }
+    const bt = []; let t = secAt(0); for (let i = 0; i < 200; i++) { bt.push(t); t += i < 100 ? 0.6 : 0.5; }  // 100 BPM, then 120
+    S.info.snares = sn; S.info.beats = bt; S._hch = null; const l = handChanges().map((o) => o.t); buildTrack(); draw(); const html = document.querySelectorAll('#ruler .tchg').length;
+    S._keep = keep; return { l, html }; });
+  ch.shown = await p.evaluate(() => { zoomTo(56, 48); S._hch = null; draw(); return document.querySelectorAll('#ruler .tchg').length; });
+  await p.evaluate(() => { stop(); zoomTo(56, 48); S._hch = null; draw(); }); await shot('hand-6-changes');
+  await p.evaluate(() => { S.info.beats = S._keep.b; S.info.snares = S._keep.s; S._hch = null; draw(); });
+  ok('H17 the ruler labels where the band goes half-time, back, and speeds up', ch.l.includes('Half-time') && ch.l.includes('Normal time') && ch.l.some((x) => /^Speeds up · 12\d/.test(x)) && ch.shown > 0, ch);
   ok('H16 no page errors', errs.length === 0, errs);
   console.log(`${pass}/${pass + fail} by-hand checks passed`); await b.close(); process.exit(fail ? 1 : 0); })();
