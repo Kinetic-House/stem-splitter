@@ -241,13 +241,19 @@ function quantize(kind, range, quiet) { handWarpOn();  // quiet: part of another
   // beat took 3 eighths of audio, and every beat after his 1 came out "Squeezed". The beat length now stays within 15% of
   // his tempo, a hit that would make a beat play under 0.75x or over 1.33x is skipped, and where Scan heard a beat the hit
   // on Scan's beat wins over an off-beat one (with 8ths everywhere Q drifted onto the "and"s).
-  const grid = 60 / handGridBpm(), clampSpb = (x) => Math.min(1.15 * grid, Math.max(grid / 1.15, x)); let spb = grid, prevHis = !!before && !handThin(before);
+  // Andy 19:3x Dec 21 (My Boy: a 68 opening, then 90; all set at 90): where Scan hears 8+ bars at a really different speed
+  // (3%+ off his tempo, not a half/double reading), Q follows that speed there, so it doesn't add beats that aren't played
+  const main = 60 / handGridBpm(), runs = handTempoRuns(((S.info && S.info.beats) || []).slice().sort((a, b) => a - b))
+    .filter((r) => { const q = r.bpm * main / 60; return Math.abs(q - 1) > 0.03 && q > 0.6 && q < 1.6; });
+  const gAt = (sec) => { const r = runs.find((x) => sec >= x.t0 - 0.05 && sec < x.t1); return r ? 60 / r.bpm : main; };
+  let grid = gAt(prev[1]); const clampSpb = (x) => Math.min(1.15 * grid, Math.max(grid / 1.15, x)); let spb = grid, prevHis = !!before && !handThin(before);
   const sbt = ((S.info && S.info.beats) || []).slice().sort((a, b) => a - b);
   const nearIn = (arr, x, w) => { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m] < x) lo = m + 1; else hi = m; }
     const c = [arr[lo - 1], arr[lo]].filter((h) => h != null).sort((p, q) => Math.abs(p - x) - Math.abs(q - x))[0]; return c != null && Math.abs(c - x) <= w ? c : null; };
   for (let b = b0; b <= sr[1] + 1e-6; b += g) {
     const B = hR3(Math.round(b / g) * g), own = mine.find((m) => Math.abs(m[0] - B) < 1e-6);
-    if (own) { prev = [own[0], own[1]]; prevHis = !handThin(own); spb = grid; continue; }  // each marker already there starts the guess afresh at his tempo
+    { const G = gAt(prev[1]); if (Math.abs(G - grid) > 1e-9) { grid = G; spb = G; } }  // a stretch Scan hears at its own speed starts or ends
+    if (own) { prev = [own[0], own[1]]; prevHis = !handThin(own); grid = gAt(own[1]); spb = grid; continue; }  // each marker already there starts the guess afresh at his tempo
     if (B === 0 || keep.some((x) => Math.abs(x - B) < Math.min(g, 1) / 2 - 1e-6)) continue;  // his markers stay
     const t = prev[1] + (B - prev[0]) * spb; if (fl.some(([a, z]) => t > a + 0.03 && t < z - 0.03)) continue;  // inside a drum fill: it plays as recorded
     // Andy 18:10 Dec 21: the 1 after a fill is counted at his tempo like any beat (no pin to Scan's 1); a clash gets a flag
@@ -293,7 +299,7 @@ function handTempoRuns(b) {
   for (let i = 0; i + 8 < b.length; i += 4) { const bpm = 480 / ((b[i + 8] - b[i]) || 1e-9);
     if (cur && Math.abs(bpm / cur.bpm - 1) <= 0.05) { cur.n++; cur.sum += bpm; cur.bpm = cur.sum / cur.n; cur.i1 = i + 4; }
     else { cur = { i0: i, i1: i + 4, n: 1, sum: bpm, bpm }; runs.push(cur); } }
-  return runs.filter((r) => r.n >= 8).map((r) => ({ t0: b[r.i0], bpm: 60 * (r.i1 - r.i0) / ((b[Math.min(r.i1, b.length - 1)] - b[r.i0]) || 1e-9) }));
+  return runs.filter((r) => r.n >= 8).map((r) => ({ t0: b[r.i0], t1: b[Math.min(r.i1 + 4, b.length - 1)], bpm: 60 * (r.i1 - r.i0) / ((b[Math.min(r.i1, b.length - 1)] - b[r.i0]) || 1e-9) }));
 }
 function handFeelBars(sn) {  // each bar on his grid: 'back' (snare on 2 and 4), 'half' (on 3 only), 'dbl' (on the "and"s), or null
   const bars = new Map();
