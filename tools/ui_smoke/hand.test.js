@@ -17,8 +17,13 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   const s0 = await p.evaluate(() => ({ on: handOn(), bpm: S.hand && S.hand.bpm, warpOff: S.warpOff, mine: handMine(S.warp).length, tf: $('#tfbtn').textContent, q: (rlQ() || {}).k, btn: $('#handbtn').classList.contains('on') }));
   ok('H1 Check opens from scratch: by hand, Warp off, tempo empty, only Bar 1', s0.on && s0.bpm == null && s0.warpOff && s0.mine === 1 && s0.tf === '–' && s0.q === 'count' && s0.btn, s0);
   await shot('hand-1-opens');
-  await p.keyboard.press('Enter'); await p.waitForTimeout(200);
-  ok('H2 Enter before tapping stays on the tempo', (await p.evaluate(() => rlQ().k)) === 'count');
+  // Andy 01:24 Dec 21 ("show scan tempo"): pick Scan's tempo or a slip of it (½ ×2 ⅔ 3/2) instead of tapping
+  const sp = await p.evaluate(() => ({ g: S.hand.guess, picks: handPicks(), hint: ($('#rlhint') || {}).innerText || '' }));
+  ok('H2 the tempo step offers Scan\'s tempo, half, double, 2/3 and 3/2, plus Tap', sp.picks.length >= 4 && sp.picks[0].bpm === sp.g && sp.hint.includes(`Scan hears ${sp.g}`) && /½/.test(sp.hint) && /Tap/.test(sp.hint), sp);
+  await p.keyboard.press('4'); await p.waitForTimeout(300);
+  const h2b = await p.evaluate(() => ({ bpm: S.hand.bpm, warpOff: S.warpOff, q: rlQ().k }));
+  ok('H2b a pick (4 = half) sets the grid there, Warp on, still on the tempo step', h2b.bpm === Math.round(sp.g / 2) && !h2b.warpOff && h2b.q === 'count', h2b);
+  await p.evaluate(() => { S.hand.bpm = null; handBpmKeep(S.song, null); tapWarpOff(); rlBar(); });  // back to no tempo for the Tap checks below
   await p.evaluate(() => { const b0 = S.hand.guess; S.hand.guessWas = b0; });
   for (let i = 0; i < 6; i++) { await p.keyboard.press('t'); await p.waitForTimeout(600); }
   await p.waitForTimeout(100); ok('H3 Tap asks "Set to N" even when it matches the empty grid', !!(await p.$('#tappop')));

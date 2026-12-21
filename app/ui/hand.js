@@ -83,6 +83,13 @@ function handSetTempo(bpm) {
   buildTrack(); draw(); updateHdr(); if (typeof rlBar === 'function' && typeof railsOn === 'function' && railsOn()) rlBar();
   toast(`Grid at ${bpm} BPM`, 2500, 'Your warp markers stay where they are.');
 }
+// Andy 01:24 Dec 21 ("show scan tempo"): instead of tapping, pick Scan's tempo or the usual slips of it (half, double,
+// 2/3, 3/2 for swung notes counted as beats); a pick sets the grid from Bar 1 like a tap. Whole numbers, 40-250, no repeats.
+const HAND_PICKS = [[1, ''], [0.5, '½'], [2, '×2'], [2 / 3, '⅔'], [1.5, '3/2']];
+function handPicks() {
+  const g = S.hand && S.hand.guess; if (!(g > 0)) return [];
+  const seen = new Set(); return HAND_PICKS.map(([r, l], i) => ({ i, bpm: Math.round(g * r), l })).filter((o) => o.bpm >= 40 && o.bpm <= 250 && !seen.has(o.bpm) && seen.add(o.bpm));
+}
 // opening a song: one he is setting by hand reopens as he left it; an unchecked Check song starts from scratch
 function handOpen() {
   S.hand = null; if (S.tapWarp && typeof tapWarpBack === 'function') tapWarpBack();  // Warp went off for the last song's tap: back on
