@@ -16,7 +16,7 @@ from collections import Counter
 
 import numpy as np
 
-VERSION = 3  # saved readings carry this; a different number means "read again"
+VERSION = 4  # saved readings carry this; a different number means "read again" (4 = lv-chordia, Dec 22)
 NAMES = ["A", "Bb", "B", "C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab"]  # NNLSChroma bins start at A
 PC = {"C": 0, "B#": 0, "C#": 1, "Db": 1, "D": 2, "D#": 3, "Eb": 3, "E": 4, "Fb": 4, "F": 5, "E#": 5, "F#": 6, "Gb": 6,
       "G": 7, "G#": 8, "Ab": 8, "A": 9, "A#": 10, "Bb": 10, "B": 11, "Cb": 11}
@@ -112,9 +112,79 @@ def decode(bass, treb, k: float = K, stay: float = STAY, quiet: float = 0.03, ba
 
 
 def read(path) -> tuple[list, np.ndarray]:
-    """Chord label per frame (e.g. "Bbm7", "N" for none) and frame times, for one audio file."""
+    """Chord label per frame (e.g. "Bbm7", "N" for none) and frame times, for one audio file. The listening model
+    (lv-chordia) when it is installed, else the Essentia reader below."""
+    if lv_ready():
+        return read_lv(path)
     b, tr, t = chroma(path)
     return decode(b, tr), t
+
+
+# ---- lv-chordia, the listening model (Andy 07:25 UTC Dec 22, thread "Find a better chord model for Scan") ----------
+# A trained chord model (Music X Lab, ISMIR 2019 large-vocabulary chords; pip lv-chordia, MIT). Tested on the Tonal
+# stems of the 35 songs music experts wrote chords for: 85% of chords right (major/minor) against 71% for the Essentia
+# reader, 74% vs 56% counting 7ths; better on 34 of 35 songs. Tsumugi-Chords scored 84% / 71% and needs a GPU.
+HOP_S = 2048 / 44100  # same frame step as chroma(), so cached readings and chord_at() work the same
+LV_Q = {"maj": "", "min": "m", "7": "7", "maj7": "maj7", "min7": "m7", "dim": "dim", "aug": "aug", "maj6": "",
+        "min6": "m", "9": "7", "11": "7", "13": "7", "maj9": "maj7", "min9": "m7", "min11": "m7", "sus4(b7)": "7",
+        "sus4": "", "sus2": "", "hdim7": "dim", "dim7": "dim", "minmaj7": "m", "5": "", "1": ""}
+
+
+def lv_ready() -> bool:
+    try:
+        import importlib.util
+        return importlib.util.find_spec("lv_chordia") is not None
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def lv_label(harte: str) -> str:
+    """lv-chordia's Harte label ('A:min7', 'C:maj/3', 'D:sus4(b7)') -> the app's ('Am7', 'C', 'D7'); 'N' for none."""
+    if not harte or harte in ("N", "X"):
+        return "N"
+    root, _, q = str(harte).partition(":")
+    if root not in PC:
+        return "N"
+    q = (q or "maj").split("/")[0]
+    q = LV_Q.get(q, "m" if q.startswith("min") else "")
+    return NAMES[(PC[root] - 9) % 12] + q
+
+
+def lv_segments(path) -> list:
+    """[(start, end, Harte label)] from lv-chordia. Its checkpoints are pre-2019 pickles that the newer torch.load
+    refuses by default, so they are loaded with weights_only off just for this call (they ship inside the package)."""
+    import contextlib
+    import io
+    import torch
+    from lv_chordia import chord_recognition
+    real = torch.load
+
+    def load(*a, **k):
+        k["weights_only"] = False
+        return real(*a, **k)
+    torch.load = load
+    try:
+        with contextlib.redirect_stderr(io.StringIO()):
+            segs = chord_recognition(str(path))
+    finally:
+        torch.load = real
+    return [(float(x["start_time"]), float(x["end_time"]), str(x["chord"])) for x in segs]
+
+
+def frames_from_segments(segs: list, hop: float = HOP_S) -> tuple[list, np.ndarray]:
+    """Segments -> one app label per frame (hop seconds apart), like read()."""
+    end = max((b for _, b, _ in segs), default=0.0)
+    t = np.arange(0.0, end, hop) + hop / 2
+    ch = ["N"] * len(t)
+    for a, b, lab in segs:
+        name = lv_label(lab)
+        for i in range(int(np.searchsorted(t, a)), int(np.searchsorted(t, b))):
+            ch[i] = name
+    return ch, t
+
+
+def read_lv(path) -> tuple[list, np.ndarray]:
+    return frames_from_segments(lv_segments(path))
 
 
 
@@ -195,6 +265,10 @@ def chart_key(chart: str, shift: int = 0) -> str | None:
 
 def read_with_chart(path, chart: str) -> tuple[list, np.ndarray, dict]:
     """read(), then read again favouring the chart's chords when the chart fits. Returns (ch, t, info)."""
+    if lv_ready():  # the listening model beats the chart hint (85% alone vs 80% for Essentia + chart); the chart
+        ch, t = read_lv(path)  # still gives its fit and key for the key check
+        k, o = chart_fit(chart, ch)
+        return ch, t, {"shift": k, "overlap": o, "used": o >= CHART_MIN_OVERLAP, "key": chart_key(chart, k)}
     b, tr, t = chroma(path)
     ch = decode(b, tr)
     bonus, info = chart_bonus(chart, ch)
