@@ -25,6 +25,7 @@ import json
 import math
 
 import pickup
+import parttypes as PT
 from pathlib import Path
 
 import engine as E
@@ -111,11 +112,8 @@ def to_parts(segments, beat_of, bar: int = 4, lead_of=None) -> list:
                 out[-1] = r
             continue
         out.append(r)
-    for i, r in enumerate(out):  # the place rules
-        if r["name"] == "Intro" and i > 0:
-            r["name"] = "Instrumental"
-        if r["name"] == "Outro" and any(q["name"] != "Outro" for q in out[i + 1:]):
-            r["name"] = "Instrumental"
+    for r, nm in zip(out, PT.put_in_place([r["name"] for r in out])):  # the place rules (parttypes.py)
+        r["name"] = nm
     while len(out) > 1 and out[-1]["name"] == "Outro" and out[-2]["name"] == "Outro":
         out.pop()  # one Outro: the last part
     return [{"b": r["b"], "name": r["name"], "src": "songformer", "at": round(r["at"], 3),

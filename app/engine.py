@@ -2644,6 +2644,11 @@ def _save_song(rel: str, edit: dict):
     asd = song.with_name(song.name + ".asd")
     from warpmap import WarpMap
     old_map = WarpMap.of(song)  # the grid before this save: whatever he placed is counted on it (onaudio.follow below)
+    import parttypes as PT
+    if isinstance(edit.get("parts"), list):  # Intro first, Outro last: the page refuses these, and so does a save
+        bad = PT.why_misplaced([p.get("name") for p in sorted(edit["parts"], key=lambda p: float(p["b"]))])
+        if bad:
+            raise ValueError(bad)
     lane_cuts = edit.pop("lane_cuts", None)
     if lane_cuts:  # his stem bar starts, counted on the old grid like the rest, so they are saved first and follow too
         import lanes
@@ -2668,7 +2673,9 @@ def _save_song(rel: str, edit: dict):
             hit = next((p for p in ps if abs(float(p["b"]) - float(old[0])) < 0.5), None) or next((p for p in ps if float(p["b"]) > 0), None)
             if hit:
                 hit["b"] = float(edit["section"][0])
-                fields["parts"] = sorted(ps, key=lambda p: p["b"])
+                ps = sorted(ps, key=lambda p: p["b"])
+                if not PT.misplaced([p.get("name") for p in ps]):  # a Section moved past the Outro leaves the parts as they were
+                    fields["parts"] = ps
     if "pickup_time" in edit and edit["pickup_time"] is None:
         fields["pickup_beat"] = None
     if "intro" in edit and edit["intro"] in (None, "none"):
