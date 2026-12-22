@@ -348,7 +348,11 @@ function wpGet(a, pts, mode = wpMode(a)) {  // mode: given for a song loaded ahe
   c.base = base;  // kept until this copy is made, so a quick second move still builds on a finished copy
   // made first: the part around where Play will start (the play line while it plays, else the cursor, else Bar 1)
   const own = a === S.full || Object.values(S.stemAudio || {}).includes(a), at = own ? (S.playing && S.playBeat != null ? S.playBeat : S.cursor != null ? S.cursor : 0) : 0;
-  const near = [Math.max(0, tl.uOfBeat(at) + WP_NEAR[0]), Math.min(tl.len, tl.uOfBeat(at) + WP_NEAR[1])];
+  // looping (Check's parts loop, a highlight): start the first part at the loop's start, so the whole loop is in it and Play
+  // goes on at once after a marker move, instead of waiting for every file to be warped end to end (Andy 2026-12-22)
+  const lp = own && S.playing && S.playL && S.playL[1] - S.playL[0] < WP_NEAR[1] - WP_NEAR[0] - 1 ? tl.u(S.playL[0]) : null;
+  const c0 = lp != null ? lp + 1 : tl.uOfBeat(at);
+  const near = [Math.max(0, c0 + WP_NEAR[0]), Math.min(tl.len, c0 + WP_NEAR[1])];
   let gotNear; c.pn = new Promise((res) => { gotNear = res; });
   c.p = new Promise((res) => { const id = ++WP.seq;
     wpSend(a, { id, mode, near, pts: tl.pts, bpm: tl.bpm, oldPts: base ? base.tl.pts : null, oldBpm: base ? base.tl.bpm : null, st: base ? base.st : null, dur: a.dur, sr: a.sr }, (r) => { if (!r || !r.near) return res(r);
