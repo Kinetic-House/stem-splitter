@@ -201,7 +201,7 @@ const PART_NUDGE_SHIFT_BAR = false;  // false: plain ← → = 1 bar, ⇧ = 1 be
 function partUndo() { if (S.info) { const n = snapNow(); if (S.undo[S.undo.length - 1] !== n) S.undo.push(n); S.redo = []; } }  // the pointer/key auto-undo may record the same state: keep one step
 // Andy 05:30-05:37 Dec 15: no parts band. The waveform is washed in each part's colour (the app's unchecked guesses much fainter, name + "?"),
 // the name sits top-left, a start moves by dragging its colour line in the bottom half (or highlight + its number), double-click picks a part.
-const partGuess = (p) => !!p && !(S.info && S.info.mark && S.info.mark.parts_by_andy) && p.by !== 'andy' && !(typeof isSet === 'function' && isSet());
+const partGuess = (p) => !!p && p.by !== 'andy' && !(typeof isSet === 'function' && isSet());  // each part says whose it is (partowner.py, Dec 22)
 const partEndX = (W) => (soundBeats() ? beatToX(soundBeats()[3], W) : W + 20);  // the last part ends where the sound ends
 // Andy 07:45-07:51 Dec 16: each set part gets a 2 px border in its own colour around the whole part, growing inward, running up over
 // the warp strip and the bar numbers. Where two parts meet there is ONE shared line: the colour of the picked part, else the part
@@ -331,7 +331,7 @@ function setParts(ps) { ps = ps.slice().sort((a, b) => a.b - b.b);
   ps = ps.reduce((o, p) => { const q = o[o.length - 1]; if (q && Math.abs(q.b - p.b) < 0.01) { if (!!p.name >= !!q.name) o[o.length - 1] = p; } else o.push(p); return o; }, []);  // Dec 15: one part per beat (a blank left on a named start stacked up), named wins
   { const bad = ps.find((p, i) => { const t = PART_TYPE[p.name]; return !!t && (t.place === 'first' ? i > 0 : t.place === 'last' && ps.slice(i + 1).some((q) => q.name)); });  // Intro always first (Andy 2026-12-14), Outro always last (2026-12-17): parttypes.misplaced
     if (bad) { const t = PART_TYPE[bad.name]; toast(t.place === 'last' ? `${t.name} is always the last part` : `The ${t.name} is always the first part`, 2600, t.place === 'last' ? `Press ${t.key} on the last part.` : ''); S.partNo = true; setTimeout(() => { S.partNo = false; }, 0); if (S.undo && S.undo.length) S.undo.pop(); return false; } }
-  S.edit.parts = ps; delete S.edit.parts_follow; S.dirty = true; syncIntro(ps);
+  S.edit.parts = ps; S.edit.parts_mine = true; S.dirty = true;  /* he changed the parts himself (partowner.py) */ syncIntro(ps);
   const nx = ps.find((p) => p.b > 0); if (nx && S.warp) { const cur = M().section; if (!cur || Math.abs(+cur[0] - nx.b) > 0.01) S.edit.section = [nx.b, secAt(nx.b)]; }  // the part after the Groove pins the grid (old Section)
   draw(); updateHdr(); }
 const COLORS = { ful: tok('ful-ink'), drm: tok('drm'), ton: tok('ton'), vox: tok('vox'), fill: tok('drm') }; // vox green (Andy 2026-12-11)

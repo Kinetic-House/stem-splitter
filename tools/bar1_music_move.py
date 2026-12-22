@@ -143,8 +143,6 @@ def run(write: bool):
         if extra:
             E.save_mark(song, **extra)
         edit = {"drop": round(t1, 4), "markers": mk, **sh}
-        if "parts" in edit and not m.get("parts_by_andy"):
-            edit["parts_follow"] = True  # Scan's parts that only moved stay Scan's
         E.save_song(rel, edit)
         done.append(rel)
     if write:  # Set sends each rack on a background thread: let it finish before the script ends
