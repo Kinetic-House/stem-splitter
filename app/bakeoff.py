@@ -110,7 +110,8 @@ def redecide(rel: str) -> bool:
         return False
     try:  # Andy Dec 19: a song whose Beats or Bar 1 he checked or fixed keeps them, set or not
         import train
-        if train.checked_steps().get(rel, set()) & {0, 7}:
+        import hiswork
+        if (lambda w: w.walked("beats") or w.walked("bar1"))(hiswork.Work(None, {"checked": train.checked_steps().get(rel) or ()})):
             return False
     except Exception:  # noqa: BLE001
         pass

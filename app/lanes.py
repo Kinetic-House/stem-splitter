@@ -772,18 +772,19 @@ def song_score(rel: str, parts: list | None = None) -> dict:
     import train
     s = E.rel_to_path(rel)
     m = E.mark_of(s)
+    import hiswork
     rec = train._read()["songs"].get(rel) or {}
-    done = list(rec.get("done") or []) + [False] * 8
-    is_set = bool(m.get("confirmed"))
+    w = hiswork.Work(m, rec)  # the steps by name: done = ticked in Check, walked, or Set (hiswork.py)
+    is_set = w.set
     g = m.get("app_guess") or {}
     bm = E._beat_map(s)
     steps = []
     # Beats (Andy 05:04 Dec 18: the first step, before Bar 1): Scan keeps no tempo guess to score against, so the step
     # shows done or to check; the beat test scores Beat This against his grids
-    steps.append({"step": 0, "name": "Beats", "boxes": [] if (done[0] or is_set) else [{"s": "todo", "tip": "Beats: to check"}],
-                  "done": bool(done[0] or is_set)})
-    # Bar 1 (step 7; songs checked before Dec 18 did it in step 0)
-    b1_done = bool(done[7] or done[0] or is_set)
+    steps.append({"step": 0, "name": "Beats", "boxes": [] if w.done("beats") else [{"s": "todo", "tip": "Beats: to check"}],
+                  "done": w.done("beats")})
+    # Bar 1 (step 7). Andy's card Dec 22: an old Beats tick is not a Bar 1 check (some came from imports and Sets)
+    b1_done = w.done("bar1")
     box = []
     if g.get("drop") is not None and m.get("drop") is not None and b1_done:
         d = float(m["drop"]) - float(g["drop"])
@@ -803,7 +804,7 @@ def song_score(rel: str, parts: list | None = None) -> dict:
             ps = E.song_parts(E.path_to_rel(s)).get("parts") or []
         except Exception:  # noqa: BLE001
             ps = []
-    mine = bool(m.get("parts_by_andy")) and (done[2] or is_set)
+    mine = bool(m.get("parts_by_andy")) and (w.ticked("parts") or is_set)
     if mine or (parts is not None and any(p.get("by") == "andy" for p in ps)):  # his edits show at once, before Set (Andy 17:28)
         import partscore
         r = partscore.for_song(s, ps)
@@ -815,12 +816,12 @@ def song_score(rel: str, parts: list | None = None) -> dict:
             box.sort(key=lambda b: b["b"])
     if not box:
         box.append({"s": "todo", "tip": "Parts: to check"})
-    steps.append({"step": 2, "name": "Parts", "boxes": box, "done": bool(done[2] or (is_set and m.get("parts_by_andy")))})
+    steps.append({"step": 2, "name": "Parts", "boxes": box, "done": bool(w.ticked("parts") or (is_set and m.get("parts_by_andy")))})
     for i, nm in ((1, "Drums"), (4, "Chords"), (5, "Vocals")):
         stem = LANE_OF[i]
         has = E.stem_path(s, stem) is not None
         b = _lane_boxes(rel, stem, drafts=True) if has else []
-        steps.append({"step": i, "name": "Chords + key" if i == 4 else nm, "boxes": b, "done": bool(done[6] if i == 1 else done[i]), "none": not b})
+        steps.append({"step": i, "name": "Chords + key" if i == 4 else nm, "boxes": b, "done": w.ticked({1: "drums", 4: "chords", 5: "vocals"}[i]), "none": not b})
     return {"rel": rel, "steps": steps, "set": is_set, "train": is_set}
 
 

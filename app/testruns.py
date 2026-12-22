@@ -155,7 +155,8 @@ def _view() -> dict:
         done = [r for r in rels if _done(by.get(r), T.get(r) or {})]
         sc = train.score({r: {**(T.get(r) or {}), "confirmed_at": 1} for r in done})  # set any way (padlock, Confirm) counts
         # Andy 16:33 Dec 18 (warp first): a song whose Bar 1 he checked counts for Bar 1 before it is set
-        b1 = [r for r in rels if r not in done and ((len((T.get(r) or {}).get("done") or []) > 7 and (T.get(r) or {})["done"][7]) or 0 in ((T.get(r) or {}).get("checked") or []))]
+        import hiswork
+        b1 = [r for r in rels if r not in done and (lambda w: w.ticked("bar1") or w.walked("bar1") or w.walked("beats"))(hiswork.Work(None, T.get(r)))]
         s1 = train.score({r: {k: v for k, v in (T.get(r) or {}).items() if k != "confirmed_at"} for r in b1})
         for k in ("beats", "one"):  # Beats + Bar 1 checked, not set (Andy 16:33 Dec 18, Beats 23:49 Dec 19)
             sc[k] = [sc[k][0] + s1[k][0], sc[k][1] + s1[k][1]]
@@ -172,7 +173,9 @@ def _view() -> dict:
 
 
 def _parts_done(rec: dict) -> bool:
-    return (len(rec.get("done") or []) > 2 and bool(rec["done"][2])) or 2 in (rec.get("checked") or [])
+    import hiswork
+    w = hiswork.Work(None, rec)
+    return w.ticked("parts") or w.walked("parts")
 
 
 PARTS_NAME = "Parts test"
@@ -196,7 +199,7 @@ def parts_run(run_ids: list | None = None, rels: list | None = None, name: str |
                 m = E.mark_of(E.rel_to_path(r)) or {}
             except Exception:  # noqa: BLE001
                 continue
-            if m.get("locked") or m.get("parts_by_andy") or _parts_done(T.get(r) or {}):
+            if m.get("locked") or m.get("confirmed") or m.get("parts_by_andy") or _parts_done(T.get(r) or {}):
                 continue
             keep.append(r)
         if not keep:

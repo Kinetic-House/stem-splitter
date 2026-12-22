@@ -375,9 +375,11 @@ def score(songs: dict) -> dict:
     tol = 0.15
     out = {k: [0, 0] for k in ("beats", "one", "intro", "parts", "drums", "part_lines")}
     for rel, x in songs.items():
-        bar1_only = not x.get("confirmed_at") and ((len(x.get("done") or []) > 7 and bool(x["done"][7])) or 0 in (x.get("checked") or []))
+        import hiswork
+        w = hiswork.Work(None, x)  # the steps by name (hiswork.py)
+        bar1_only = not x.get("confirmed_at") and (w.ticked("bar1") or w.walked("bar1") or w.walked("beats"))  # a Beats + Bar 1 check
         # Andy 2026-12-22 (parts grill): parts he walked in a Parts test count before the song is set
-        parts_ok = bool(x.get("confirmed_at")) or (len(x.get("done") or []) > 2 and bool(x["done"][2])) or 2 in (x.get("checked") or [])
+        parts_ok = bool(x.get("confirmed_at")) or w.ticked("parts") or w.walked("parts")
         if not x.get("confirmed_at") and not bar1_only and not parts_ok:  # Andy 16:33 Dec 18 (warp first): a checked Bar 1 counts unset
             continue
         try:
@@ -387,7 +389,7 @@ def score(songs: dict) -> dict:
         g = m.get("app_guess") or {}
         intro = E.intro_part_t(E.rel_to_path(rel), m) if any(p.get("name") == "Intro" for p in m.get("parts") or []) else (m.get("intro_time") if m.get("intro") not in (None, "none", "pickup") else None)  # Andy 07:36 Dec 16: the Intro part
         for k, a, b in (("one", g.get("drop"), m.get("drop")), ("intro", g.get("intro"), intro)):
-            one_ok = x.get("confirmed_at") or (len(x.get("done") or []) > 7 and x["done"][7]) or 7 in (x.get("checked") or [])
+            one_ok = x.get("confirmed_at") or w.ticked("bar1") or w.walked("bar1")
             if ("drop" not in g and k == "one") or (bar1_only and k != "one") or (k == "one" and not one_ok):
                 continue
             out[k][1] += 1
@@ -395,7 +397,7 @@ def score(songs: dict) -> dict:
                 out[k][0] += 1
         # Beats (Andy 23:49-23:54 Dec 19). Only songs where Scan kept a beat guess: reading the warp file of every
         # set song made the Lab stick on "Loading test" (Andy 00:27 Dec 20)
-        if ("tempo" in g or "feel" in g) and (0 in (x.get("checked") or []) or (x.get("confirmed_at") and not bar1_only)):
+        if ("tempo" in g or "feel" in g) and (w.walked("beats") or (x.get("confirmed_at") and not bar1_only)):
             import earn
             r = earn.beats_right(g, m, earn.beats_now(E.rel_to_path(rel), m))
             if r is not None:
