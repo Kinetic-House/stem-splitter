@@ -3160,6 +3160,14 @@ def song_parts(rel: str, again: bool = False, save: bool = False) -> dict:
     for a new guess, or he Set the song. Saving the song with his own parts saves those as usual."""
     s = rel_to_path(rel)
     m = mark_of(s)
+    if not m.get("parts_by_andy"):
+        # Andy 2026-12-22: songs SongFormer was run on (his test songs first) take its parts, on his bars
+        import songformer as SF
+        sf = SF.parts_for(s, rel)
+        if sf is not None:
+            if save or again:
+                keep_part_guess(rel, sf, also_parts=True)
+            return {"parts": sf, "by": "app", "guess": not (save or again), "src": "songformer"}
     if m.get("parts") is not None and not again:
         return {"parts": m["parts"], "by": "andy" if m.get("parts_by_andy") else "app"}
     if m.get("drop") is None or not has_warp(s):
@@ -3181,6 +3189,28 @@ def song_parts(rel: str, again: bool = False, save: bool = False) -> dict:
         with LOCK:  # the app's own guess (history says "app" even when his press asked for it)
             _nb().update(s, by="app", why="parts: app guess", parts=out, parts_by_andy=False, app_guess=g)
     return {"parts": out, "by": "app", "guess": not (save or again)}
+
+
+def keep_part_guess(rel: str, parts: list | None = None, also_parts: bool = False) -> list:
+    """Keep Scan's parts guess on the song for scoring (marks app_guess.parts; quiet, not one of his changes).
+    parts None = SongFormer's (or nothing when it has none). also_parts: the song's parts become the guess too (Set
+    with no parts of his)."""
+    s = rel_to_path(rel)
+    if parts is None:
+        import songformer as SF
+        parts = SF.parts_for(s, rel)
+    if parts is None:
+        return []
+    guess = [{k: p[k] for k in ("b", "name", "src", "unsure", "at") if k in p} for p in parts]
+    m = mark_of(s)
+    g = dict(m.get("app_guess") or {})
+    g["parts"] = guess
+    with LOCK:
+        if also_parts:
+            _nb().update(s, by="app", why="parts: app guess", parts=guess, parts_by_andy=False, app_guess=g)
+        else:
+            _nb().update(s, by="app", why="parts: Scan's guess kept for the score", app_guess=g)
+    return guess
 
 
 def _guess_parts(s: Path, m: dict) -> list:

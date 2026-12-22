@@ -39,15 +39,18 @@ function testFolder(run) { const dirs = run.rels.map((r) => r.split('/').slice(0
 const DONE_BAR1 = 7;  // the Bar 1 step's tick in a song's Check record (S.train.songs[rel].done)
 // warp first (Andy 16:33 Dec 18): a song whose Bar 1 he checked is done for now, and a set song (padlock) has his
 // Beats and Bar 1 already, so Check doesn't reopen it for Drums (Jimmy Lewis, 16:44 Dec 18)
-function testDone(r) { if (!(typeof WARP_FIRST !== 'undefined' && WARP_FIRST)) return false;
-  const T = (S.train && S.train.songs) || {};
+// Andy 2026-12-22: a Parts test (kind "parts") asks only Parts; a song is done once its parts were walked
+function testPartsRun() { const r = testsShownRun(); return r && r.kind === 'parts' ? r : null; }
+function testDone(r) { const T = (S.train && S.train.songs) || {};
+  { const pr = testPartsRun(); if (pr && pr.rels.includes(r)) return !!((T[r] || {}).done || [])[2] || pr.done.includes(r); }
+  if (!(typeof WARP_FIRST !== 'undefined' && WARP_FIRST)) return false;
   return !!((T[r] || {}).done || [])[DONE_BAR1] || !!((S.lib || []).find((d) => d.rel === r) || {}).locked; }
 function testNextRel(cur) { const run = testsShownRun(); if (!run) return null; const T = (S.train && S.train.songs) || {};
   const left = run.rels.filter((r) => r !== cur && inTestRun(r) && !testDone(r)), sk = (r) => (T[r] || {}).skipped_at || 0;
   return left.find((r) => !sk(r)) || left.sort((a, b) => sk(a) - sk(b))[0] || null; }
 function testPct([r, o]) { return o ? Math.round(100 * r / o) : null; }
 function testScoreHtml(run, big) {
-  const cells = TEST_SCORE.map(([k, l]) => { const v = run.score[k] || [0, 0], p = testPct(v);
+  const cells = (run.kind === 'parts' ? [['part_lines', 'Parts']] : TEST_SCORE).map(([k, l]) => { const v = run.score[k] || [0, 0], p = testPct(v);
     return `<span class="tsc" title="${l}: the app's guess was right on ${v[0]} of ${v[1]} songs you set">${l} <b class="${p == null ? 'mut' : p >= 80 ? 'ok' : 'need'}">${p == null ? '–' : p + '%'}</b>${big && v[1] ? `<small>${v[0]}/${v[1]}</small>` : ''}</span>`; }).join('');
   return `<div class="tscore ${big ? 'big' : ''}">${cells}</div>`; }
 // Andy 02:29-03:05 Dec 18 (redesign, "concise and large"): the test's name (click: the past tests), a big "2 of 36 songs
@@ -109,7 +112,7 @@ const STEP_INFO = {
       ['At least 2 bars', 'One bar before Bar 1 is a fill or a pickup, not an Intro.'], ['How loud counts as music', 'The loudness an instrument needs to count as having come in is learned from the songs you set.', 1]] },
   parts: { name: 'Parts', after: 'Bar 1', needs: 'Bar 1 and the beat grid', marks: ['next', 'names'],
     steps: [['Cut into bars', 'Bars are counted from Bar 1.'], ['Where each part starts', 'Twelve clues per bar (changes in the drums, bass, chords, voice and loudness, and the 4 or 8 bar phrase) score every bar for starting a part, one part after another from Bar 1.', 1],
-      ['Name each part', 'Verse, Pre, Chorus, Post, Bridge, Instrumental, Break or Outro, from how much the voice sings, the energy, the drum pattern and which parts sound alike. Outro is only a new ending.', 1]] },
+      ['Name each part', 'Verse, Pre, Chorus, Bridge, Instrumental or Outro, from how much the voice sings, the energy, the drum pattern and which parts sound alike. Outro is only a new ending.', 1]] },
   drums: { name: 'Drums', after: 'Parts', needs: 'the parts and the Drums stem', marks: ['fills'],
     steps: [['Read each part’s drums', 'Its kick, snare and hat pattern is compared with example grooves: written patterns, the Groove MIDI Dataset, and drum parts you set yourself.'],
       ['Name the closest groove', 'Rock, Motown, Funk, Four on the floor and so on. The closest name is Scan’s guess.'],

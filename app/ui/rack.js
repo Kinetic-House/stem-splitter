@@ -16,7 +16,7 @@ const RK_SLOTS = 4;
 const RK_KEYS = ['z', 'x', 'c', 'v', 'a', 's', 'd', 'f', 'q', 'w', 'e', 'r'];
 const RK_STEMS = ['ful', 'drm', 'ton', 'vox'];
 const RK_WARP = ['Beats', 'Tones', 'Texture', 'Re-Pitch', 'Complex', 'Complex Pro'];
-const RK_COL = Object.assign({}, typeof PARTC !== 'undefined' ? PARTC : {}, { Intro: '#a6a6a6', Outro: '#a6a6a6', Fills: '#f0474f', Break: '#8c8c8c' });
+const RK_COL = Object.assign({}, typeof PARTC !== 'undefined' ? PARTC : {}, { Intro: '#a6a6a6', Outro: '#a6a6a6', Fills: '#f0474f' });
 S.rk = null; S.rkView = 'song'; S.rkCyc = {}; S.rkKnob = {}; S.rkPick = null;
 
 async function rkLoad(force) {

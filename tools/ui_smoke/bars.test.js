@@ -18,7 +18,7 @@ let pass = 0, fail = 0; const ok = (n, c, x) => { if (c) pass++; else fail++; co
   ok('F3 Delete leaves a blank', await ev(() => partsNow().find((q) => q.b === 16).name === ''));
   await key('Delete'); ok('F4 Delete again joins it', await ev(() => !partsNow().some((q) => q.b === 16)));
   await key('Meta+z'); await key('Meta+z'); ok('F5 two ⌘Z bring the Chorus back', await ev(() => (partsNow().find((q) => q.b === 16) || {}).name === 'Chorus'));
-  await ev(() => { S.cursor = 32; S.sel = 'cursor'; }); await key('5'); ok('F6 a number on Full sets a part at the play line', await ev(() => (partsNow().find((q) => q.b === 32) || {}).name === 'Post'), await ev(() => partsNow()));
+  await ev(() => { S.cursor = 32; S.sel = 'cursor'; }); await key('5'); ok('F6 a number on Full sets a part at the play line', await ev(() => (partsNow().find((q) => q.b === 32) || {}).name === 'Bridge'), await ev(() => partsNow()));
   { await ev(() => { S.p0 = -4; S.span = 30; draw(); }); await p.waitForTimeout(300);
     const pb = async (b) => ev((b) => { const i = partsNow().findIndex((q) => Math.abs(q.b - b) < 0.01), el = document.querySelector(`#partsband .pt[data-pi="${i}"]>b`), r = el.getBoundingClientRect(); return { x: r.left, y: r.top + r.height / 2, w: r.width }; }, b);
     const bx = (b) => ev((b) => { const h = $('#partsband'), r = h.getBoundingClientRect(); return r.left + beatToX(b, r.width); }, b);
@@ -32,7 +32,7 @@ let pass = 0, fail = 0; const ok = (n, c, x) => { if (c) pass++; else fail++; co
     ok('U1 Full\'s right-click menu: names with keys, new / move / remove', /^Chorus 1\|/.test(txt) && /Rename…⌘R/.test(txt) && /Chorus4/.test(txt) && /Start a new part here/.test(txt) && /Move the start here/.test(txt) && /Remove Chorus 1/.test(txt), txt); }
   { await ev(() => { const h = $('#partsband'), r = h.getBoundingClientRect(); h.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: (r.left + beatToX(21, r.width)) * UIZ.z, clientY: (r.top + 10) * UIZ.z })); });
     const t = await ev(() => ({ open: $('#renbox').style.display === 'block', focus: document.activeElement === $('#renbox input'), rows: [...document.querySelectorAll('#renbox .rl button')].length, extra: document.querySelectorAll('#renbox .ac, #ctx button').length && $('#ctx').style.display === 'block', parts: partsNow().map((q) => [q.b, q.name]) }));
-    ok('U3 right-click opens the same type box as ⌘R, only the types', t.open && t.focus && t.rows >= 9 && !t.extra, t);
+    ok('U3 right-click opens the same type box as ⌘R, only the types', t.open && t.focus && t.rows >= 7 && !t.extra, t);
     await p.keyboard.type('bri'); await key('Enter');
     const pb = t.parts.filter((q) => q[0] <= 21).pop()[0];
     ok('U4 typing "bri" + Enter makes that part a Bridge', await ev((pb) => (partsNow().find((q) => Math.abs(q.b - pb) < 0.01) || {}).name === 'Bridge', pb), await ev(() => partsNow()));
@@ -85,7 +85,7 @@ let pass = 0, fail = 0; const ok = (n, c, x) => { if (c) pass++; else fail++; co
     await key('Meta+z'); await ev(() => { S.sel = 'cursor'; S.sbPick = null; S.selRange = null; }); }
   { await ev(() => { pickClip('ful'); const ps = partsNow(); S.edit.parts = ps.map((q, i) => (i === 2 ? { ...q, name: 'Bridge', by: 'app' } : q)); S.sel = 'part'; S.selPart = 2; draw(); }); await key('Meta+r');
     const lst = await ev(() => [...document.querySelectorAll('#renbox .rl button')].map((x) => x.textContent));
-    ok('K4 Full ⌘R lists Scan\'s guess first, then what usually comes next', /^Bridge\s*Scan/.test(lst[0] || '') && lst.length >= 9, lst);
+    ok('K4 Full ⌘R lists Scan\'s guess first, then what usually comes next', /^Bridge\s*Scan/.test(lst[0] || '') && lst.length >= 7, lst);
     await key('Escape'); await ev(() => { S.sel = 'cursor'; S.selPart = null; }); }
   { const ends = await ev(() => { const ps = partsNow(), last = ps[ps.length - 1].b; S.sel = 'cursor'; S.selPart = null; S.selRange = [last - 8, last - 4]; draw(); return [last - 8, last - 4]; });
     await key('Meta+r'); const open = await ev(() => $('#renbox').style.display === 'block'); await p.keyboard.type('bri'); await key('Enter');

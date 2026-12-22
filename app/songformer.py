@@ -1,0 +1,131 @@
+"""SongFormer's parts as Scan's parts guess (Andy 2026-12-22, parts grill in thread "Settle the rules for how Scan works").
+
+SongFormer (github ASLP-lab/SongFormer, an AI trained on songs with their parts written down) is run outside the app,
+on the Mac (tools/songformer_run.py), and leaves one file per song here: STATE/songformer/<key>.json =
+{"rel": ..., "model": "SongFormer", "segments": [[start s, end s, label], ...]}. Only the songs it was run on have a
+file, so only they get its parts (Andy's card: the 67 test songs first, the rest keep the old guesses until it's scored).
+
+Andy's rules, turning its segments into parts on his bars:
+- Names: SongFormer's 7 (Intro, Verse, Pre, Chorus, Bridge, Instrumental, Outro). "silence" is no part: the part
+  before it runs on. An Intro anywhere but first and an Outro with a named part after it become Instrumental (the
+  app's place rules: Intro always first, Outro always last).
+- Starts: every part starts on a bar's 1 (snapped to the nearest bar line of his grid). A pickup stays in the part
+  before.
+- Music before Bar 1: 2 bars or less is a pickup (no part: the part that plays across Bar 1 starts on Bar 1). Longer is
+  an Intro that starts on the first 1 counted back from Bar 1 (a beat of slack, so a hit just late still counts).
+- A start that had to move more than a beat to reach a 1 is "unsure" (drawn orange; Check stops on every line anyway).
+
+to_parts() is pure (no audio, no files); parts_for() reads a song's file and its warp.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+from pathlib import Path
+
+import engine as E
+
+DIR = E.STATE / "songformer"
+LABELS = {"intro": "Intro", "verse": "Verse", "pre-chorus": "Pre", "prechorus": "Pre", "pre_chorus": "Pre", "pre": "Pre",
+          "chorus": "Chorus", "bridge": "Bridge", "inst": "Instrumental", "instrumental": "Instrumental",
+          "outro": "Outro", "silence": None, "end": None}
+PICKUP_BARS = 2      # Andy's card: music before Bar 1 of 2 bars or less is a pickup, longer is an Intro
+LATE_SLACK = 1.0     # beats: an Intro's first sound up to a beat after a bar line still starts on that line
+UNSURE_BEATS = 1.0   # beats: a start moved further than this to reach a 1 is drawn orange
+
+
+def key_of(rel: str) -> str:
+    return hashlib.sha1(rel.encode("utf-8")).hexdigest()[:20]
+
+
+def path_for(rel: str) -> Path:
+    return DIR / (key_of(rel) + ".json")
+
+
+def save(rel: str, segments, model: str = "SongFormer") -> Path:
+    """Keep SongFormer's raw segments for a song (the runner calls this)."""
+    DIR.mkdir(parents=True, exist_ok=True)
+    p = path_for(rel)
+    segs = [[round(float(a), 3), round(float(b), 3), str(lab)] for a, b, lab in segments]
+    tmp = p.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"rel": rel, "model": model, "segments": segs}, indent=1))
+    tmp.replace(p)
+    return p
+
+
+def load(rel: str) -> list | None:
+    """The song's raw segments [(start, end, label)], or None when SongFormer wasn't run on it."""
+    try:
+        d = json.loads(path_for(rel).read_text())
+    except (OSError, ValueError):
+        return None
+    if d.get("rel") not in (None, rel):
+        return None
+    return [(float(a), float(b), str(lab)) for a, b, lab in d.get("segments") or []]
+
+
+def name_of(label: str) -> str | None:
+    lab = str(label or "").strip().lower()
+    return LABELS.get(lab, LABELS.get(lab.split()[0] if lab else "", "Instrumental"))
+
+
+def to_parts(segments, beat_of, bar: int = 4) -> list:
+    """SongFormer's segments -> Scan's parts [{b, name, src, unsure, at}] on his bars.
+    segments: [(start s, end s, label)]; beat_of: seconds -> beats from Bar 1 (0 = Bar 1); bar: beats in a bar.
+    "at" is SongFormer's own start in beats (before snapping), for the hover and the score."""
+    segs = sorted(((float(a), float(z), name_of(lab)) for a, z, lab in segments or []), key=lambda s: s[0])
+    segs = [s for s in segs if s[2]]  # silence is no part: the part before runs on
+    if not segs:
+        return []
+    raw = [{"at": float(beat_of(a)), "name": nm} for a, _, nm in segs]
+    first = raw[0]["at"]
+    if first < -0.01 and -first <= PICKUP_BARS * bar + 0.5:
+        # a pickup: no part before Bar 1, the part that plays across Bar 1 starts on it
+        across = [r for r in raw if r["at"] <= 0.01]
+        keep = across[-1]
+        raw = [{**keep, "b": 0.0}] + [r for r in raw if r["at"] > 0.01]
+        if raw[0]["name"] == "Intro" and len(raw) > 1 and raw[1]["at"] < bar * 0.5:
+            raw = raw[1:]
+            raw[0]["b"] = 0.0
+    elif first < -0.01:
+        # a lead-in longer than 2 bars: an Intro from the first 1 counted back from Bar 1
+        raw[0]["b"] = float(math.ceil((first - LATE_SLACK) / bar) * bar)
+        raw[0]["name"] = "Intro"
+    for r in raw:
+        if "b" not in r:
+            r["b"] = float(round(r["at"] / bar) * bar)
+    if raw[0]["b"] > 0 and raw[0]["b"] <= bar:  # music starts on Bar 1 (or just after): the first part starts there
+        raw[0]["b"] = 0.0
+    out = []
+    for r in raw:  # one part per bar line, in order: two starts on one line keep the one that moved least
+        if out and r["b"] <= out[-1]["b"] + 1e-6:
+            if r["b"] < out[-1]["b"] - 1e-6:
+                continue
+            if abs(r["at"] - r["b"]) < abs(out[-1]["at"] - out[-1]["b"]):
+                out[-1] = r
+            continue
+        out.append(r)
+    for i, r in enumerate(out):  # the place rules
+        if r["name"] == "Intro" and i > 0:
+            r["name"] = "Instrumental"
+        if r["name"] == "Outro" and any(q["name"] != "Outro" for q in out[i + 1:]):
+            r["name"] = "Instrumental"
+    while len(out) > 1 and out[-1]["name"] == "Outro" and out[-2]["name"] == "Outro":
+        out.pop()  # one Outro: the last part
+    return [{"b": r["b"], "name": r["name"], "src": "songformer", "at": round(r["at"], 3),
+             "unsure": abs(r["at"] - r["b"]) > UNSURE_BEATS and not (r is out[0] and r["b"] == 0.0 and r["at"] < 0)}
+            for r in out]
+
+
+def parts_for(song: Path, rel: str | None = None) -> list | None:
+    """Scan's parts for a song from SongFormer's file, on its warp; None when there is no file or no warp yet."""
+    from warpmap import WarpMap
+    rel = rel or E.path_to_rel(song)
+    segs = load(rel)
+    if segs is None:
+        return None
+    wm = WarpMap.of(song)
+    if wm is None:
+        return None
+    return to_parts(segs, wm.beat, E.bar_len(song))

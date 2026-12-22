@@ -1,0 +1,39 @@
+// A Parts test (Andy's parts grill, 2026-12-22): SongFormer's parts on his bars, Check stops on every part change.
+// Usage: node tools/ui_smoke/parts.test.js http://localhost:8771/ [shots dir]   (run.sh / parts_only.sh seed the songs)
+const { chromium } = require('playwright');
+const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3] || '';
+(async () => { const b = await chromium.launch(), p = await (await b.newContext({ viewport: { width: +(process.env.VW || 1440), height: +(process.env.VH || 780) }, deviceScaleFactor: SHOTS ? 2 : 1 })).newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+  let pass = 0, fail = 0; const ok = (n, c, x) => { if (c) pass++; else fail++; console.log((c ? 'ok   ' : 'FAIL ') + n + (c ? '' : '  ' + JSON.stringify(x))); };
+  await p.goto(URL); await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(3500);
+  await p.click('[data-tab="tests"], #tabtests, button[title*="Lab"]').catch(() => {}); await p.waitForTimeout(1500);
+  const cb = await p.$('.tcheck'); if (cb) { await cb.click(); await p.waitForTimeout(5000); }
+  await p.waitForFunction(() => S.partsFor === S.song && rlQ() && rlQ().k === 'pline', null, { timeout: 15000 }).catch(() => {});
+  const s = await p.evaluate(() => ({ run: (testPartsRun() || {}).name, step: S.tstep, q: (rlQ() || {}).k, n: RL.qs.length, ps: partsNow().map((x) => [x.b, x.name, !!x.unsure]),
+    warp: (S.warp || []).length, hand: !!(S.hand && S.hand.scan), unsure: document.querySelectorAll('#partsband .pt.unsure').length }));
+  ok('P1 the Parts test opens on Parts only, one stop per part change', s.run === 'Parts test' && s.step === 2 && s.q === 'pline' && s.n === s.ps.length, s);
+  ok('P2 SongFormer\'s parts on his bars: 2-bar lead-in is a pickup, starts on the 1s', JSON.stringify(s.ps.map((x) => [x[0], x[1]])) === JSON.stringify([[0, 'Verse'], [16, 'Chorus'], [32, 'Bridge'], [48, 'Outro']]), s.ps);
+  ok('P3 the start that moved more than a beat is orange', s.ps[2] && s.ps[2][2] && !s.ps[1][2], s);
+  ok('P4 his checked warp is kept (no fresh by-hand start, no Q)', !s.hand && s.warp >= 2, s);
+  const t = await p.evaluate(() => ({ txt: ($('#rlhint .bq') || $('#rlhint .rlhq') || {}).textContent, loop: RL.loopArr, a: secAt(-barLen()), playing: S.playing }));
+  ok('P5 it asks "Verse 1 starts here?" and plays from a bar before the line', /Verse 1 starts here\?/.test(t.txt || '') && t.playing && t.loop && Math.abs(t.loop[0] - Math.max(0, t.a)) < 0.01, t);
+  if (SHOTS) await p.screenshot({ path: `${SHOTS}/parts-walk.png` });
+  await p.keyboard.press('Enter'); await p.waitForTimeout(300);
+  const e1 = await p.evaluate(() => ({ i: RL.i, b: rlQ().b, first: partsNow()[0] }));
+  ok('P6 Enter keeps the line (now his) and jumps to the next part change', e1.i === 1 && e1.b === 16 && e1.first.by === 'andy' && !('src' in e1.first), e1);
+  await p.keyboard.press('5'); await p.waitForTimeout(300);
+  const e2 = await p.evaluate(() => partsNow()[1]);
+  ok('P7 a number renames the part on the line (5 = Bridge), his', e2.name === 'Bridge' && e2.by === 'andy', e2);
+  await p.keyboard.press('Enter'); await p.waitForTimeout(400);
+  const e3 = await p.evaluate(() => ({ b: rlQ().b, txt: ($('#rlhint .bq') || $('#rlhint .rlhq') || {}).textContent, orange: document.querySelectorAll('#partsband .pt.unsure').length }));
+  ok('P3b on the orange line it says Scan isn\'t sure, and its edge is orange', e3.b === 32 && /isn.t sure/.test(e3.txt || '') && e3.orange === 1, e3);
+  const rel = await p.evaluate(() => S.song);
+  await p.evaluate(() => { window._toasts = []; const o = window.toast; window.toast = (...a) => { window._toasts.push(a[0]); return o(...a); }; });
+  for (let i = 0; i < 2; i++) { await p.keyboard.press('Enter'); await p.waitForTimeout(400); }
+  await p.waitForFunction((r) => S.song !== r, rel, { timeout: 20000 }).catch(() => {});
+  if (SHOTS) await p.screenshot({ path: `${SHOTS}/parts-next.png` });
+  const d = await p.evaluate(async (r) => { const m = await api('/api/song?fast=1&rel=' + encodeURIComponent(r)); return { ov: ($("#overlay") || {}).innerText, dirty: S.dirty, toasts: window._toasts, now: S.song, mk: m.mark.parts, by: m.mark.parts_by_andy, g: (m.mark.app_guess || {}).parts, done: ((S.train.songs[r] || {}).done || [])[2] }; }, rel);
+  ok('P8 the last Enter keeps his parts and Scan\'s guess, opens the next song', d.now !== rel && d.by && d.done && d.g && d.g.length === 4 && d.mk.map((x) => x.name).join() === 'Verse,Bridge,Bridge,Outro', d);
+  const sc = await p.evaluate(async () => { const T = await api('/api/tests'); const r = T.runs.find((x) => x.kind === 'parts'); return { done: r.done.length, sc: r.score.part_lines }; });
+  ok('P9 the Parts test scores each line: same bar + same name (3 of 4 right)', sc.done === 1 && sc.sc[0] === 3 && sc.sc[1] === 4, sc);
+  ok('P10 no page errors', errs.length === 0, errs);
+  console.log(`${pass}/${pass + fail} parts-test checks passed`); await b.close(); process.exit(fail ? 1 : 0); })();
