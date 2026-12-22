@@ -500,7 +500,12 @@ function rlIntroTap() { if (isLocked()) return toast(VER_MSG, 3000, VER_TIP); co
     setParts(k >= 0 ? ps.map((p, j) => (j === k ? { ...p, name: 'Intro', by: 'andy' } : p)) : ps.concat([{ b: 0, name: 'Intro', by: 'andy' }])); toast('Intro starts on Bar 1', 1200); }
   else { tTake({ k: 'intro', t: secAt(b), exact: true }); toast(`Intro starts at bar ${barNo(b)}`, 1200); }
   ttick('intro'); RL.sig = null; setTimeout(() => { if (railsOn() && rlQ() && rlQ().k === 'intro') { rlLoop(); rlBar(); } }, 150); }
-function rlRename(nm) { const q = rlQ(), ps = partsNow(), j = ps.findIndex((p) => Math.abs(p.b - q.b) < 0.6); if (j < 0) return; if (isLocked()) return toast(VER_MSG, 3000, VER_TIP);
+// the part a number key names: while playing, the one under the play line (Andy 2026-12-22: the loop starts a bar before
+// the line, so in that bar the play line is still in the part before), else the part at the stop's line
+function rlRenameIdx(q, ps) {
+  if (S.playing && S.playBeat != null) { let j = -1; ps.forEach((p, i) => { if (p.name && p.b <= S.playBeat + 0.01) j = i; }); if (j >= 0) return j; }
+  return ps.findIndex((p) => Math.abs(p.b - q.b) < 0.6); }
+function rlRename(nm) { const q = rlQ(), ps = partsNow(), j = rlRenameIdx(q, ps); if (j < 0) return; if (isLocked()) return toast(VER_MSG, 3000, VER_TIP);
   partUndo(); const { unsure, at, src, ...pj } = ps[j]; if (setParts(ps.map((p, i) => (i === j ? { ...pj, name: nm, by: 'andy' } : p))) === false) return; draw(); updateHdr(); rlBar(); toast(partLabels(partsNow())[j] || nm, 900); }
 
 // ---------- hooks into the other screens (after every screen has loaded and hooked its own) ----------
