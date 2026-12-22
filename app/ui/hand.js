@@ -151,9 +151,13 @@ function handSegTxt(k) {
 // dropping Bar 1 by hand: only its own marker moves; the grid moves with it, nothing is rebuilt
 function handMove1(t) {
   const k = S.warp.findIndex((m) => m[0] === 0); if (k < 0) return;
-  const mine = handMine(S.warp), j = mine.findIndex((m) => m[0] === 0), lo = j > 0 ? mine[j - 1][1] : 0, hi = j < mine.length - 1 ? mine[j + 1][1] : handDur();
-  if (!(t > lo + 0.01 && t < hi - 0.01)) return toast('Bar 1 can\'t pass a warp marker', 3000, 'Move or delete that marker first.');
-  partUndo(); mine[j] = [0, hR3(t)]; S.warp = mine; handFix();
+  if (!(t > 0.01 && t < handDur() - 0.01)) return;
+  // Andy 2026-12-22 "let it pass": Bar 1 may cross warp markers; the ones it crosses (and any within 10 ms of the new 1)
+  // go, the rest keep their beats. One ⌘Z brings them back.
+  const mine = handMine(S.warp), t0 = mine.find((m) => m[0] === 0)[1], a = Math.min(t0, t) - 0.01, b = Math.max(t0, t) + 0.01;
+  const kept = mine.filter((m) => m[0] !== 0 && !(m[1] > a && m[1] < b)), n = mine.length - 1 - kept.length;
+  partUndo(); S.warp = kept.concat([[0, hR3(t)]]).sort((x, y) => x[1] - y[1]); handFix();
+  if (n) toast(`Bar 1 moved past ${n} warp marker${n > 1 ? 's' : ''}: removed`, 2500, '⌘Z brings them back.');
   S.edit.markers = true; S.edit.drop = hR3(t); S.dirty = true; S.sel = 'w' + S.warp.findIndex((m) => m[0] === 0);
   buildTrack(); draw(); updateHdr();
 }
