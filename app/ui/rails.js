@@ -45,6 +45,10 @@ function rlBuild(step) {
     RL.introInParts = true;  // Andy 07:36 Dec 16: no Intro question; the Intro is a part, tapped in the play-through
     if (!RL.introInParts && rlAsk(rel, 'intro')) qs.push({ k: 'intro' });
   } else if (step === 2) {
+    // Andy 2026-12-22 (parts grill): in a Parts test Check stops on every part change Scan (SongFormer) put down:
+    // it plays from a bar before the line, Enter keeps it, a number renames it, drag moves it
+    if (typeof tPartsOnly === 'function' && tPartsOnly()) { if (S.partsFor !== rel) return [{ k: 'wait' }];
+      const ps = partsNow().filter((p) => p.name); if (ps.length) return ps.map((p) => ({ k: 'pline', kind: 'part', b: p.b })); }
     if (['starts', 'names', 'fills'].some((k) => rlAsk(rel, k)) || (RL.introInParts && rlAsk(rel, 'intro'))) qs.push({ k: 'play' });
   } else if (LANE_STEP[step]) {  // Drums / Chords / Vocals: one question per section of the Lane (Andy 21:34-21:35)
     const st = LANE_STEP[step], d = SB[st];
@@ -62,6 +66,7 @@ function rlBuild(step) {
   return qs;
 }
 // the Lane changed (a fix, or a section finished): the open lane question keeps its place, the text follows
+function rlPartsArrived(rel) { if (railsOn() && S.song === rel && RL.rel === rel && RL.step === 2 && RL.qs.some((q) => q.k === 'wait')) rlStart(2); }
 function rlLaneChanged(k) { const q = rlQ(); if (!railsOn() || !q || q.k !== 'lane' || q.st !== k) return; for (const x of RL.qs) if (x.k === 'lane') x.done = sbOk(k, x.b); rlBar(); }
 const LANE_Q = { drm: 'Drum groove right?', ton: 'Chords right?', vox: 'Voices right?' };
 function rlStart(step, at) { if (!railsOn() || !S.song || !S.info) return; rlStopChord(); rlEndPlay(true); clearTimeout(RL.sigT); RL.sig = null; RL.laneFrom = null;
@@ -90,7 +95,8 @@ function rlSpotOf(q) { const bl = barLen();
   if (q.k === 'end') { const dur = S.full && S.full.ab ? S.full.ab.duration : null, last = typeof tLastSoundBeat === 'function' ? tLastSoundBeat() : (dur ? beatAt(dur) : 16 * bl);
     const e = Math.floor(last / bl) * bl, a = Math.max(0, e - 4 * bl); return { at: a, a, b: e }; }  // the last 4 bars with sound
   if (q.k === 'intro') { const f = Math.floor(tFirstSoundBeat() / bl) * bl; return { at: introBeat() ?? f, a: f, b: bl }; }  // the opening, up to a bar after Bar 1
-  if (q.k === 'lane') return { at: q.b, a: q.b, b: Math.min(q.b1, q.b + 8 * bl) };  // the section from its start, at most 8 bars
+  if (q.k === 'lane') return { at: q.b, a: q.b, b: Math.min(q.b1, q.b + 8 * bl) };
+  if (q.k === 'pline') return { at: q.b, a: q.b - bl, b: q.b + 3 * bl };  // from a bar before the line (Andy's card 2026-12-22)  // the section from its start, at most 8 bars
   if (q.b != null) return { at: q.b, a: q.b - 2 * bl, b: q.b + 2 * bl };
   return { at: 0, a: -2 * bl, b: 2 * bl }; }
 function rlLoop() { const q = rlQ(); if (!railsOn() || RL.play || !q || !S.full || !S.info) return; if (q.k === 'end' && (typeof handOn === 'function' && handOn())) return;  /* by hand: he plays where he warps */ const s = rlSpotOf(q), dur = S.full.ab ? S.full.ab.duration : 1e9;
@@ -151,6 +157,10 @@ function rlText(q) { const m = S.info ? M() : {};  // [question, fix line, chips
     return [`Key: ${o.map((x) => esc(x.key)).join(' or ')}?`, 'A key plays its chord over the loop', o.map((x, j) => rlChip(String(j + 1), esc(x.key), x.key === cur))]; }
   if (q.k === 'play') return ['Tap each part', rlSkipOn() ? '→ skips ahead' : '',
     [...PART_TYPES.slice(1).map((t) => rlChip(t.key, t.short)), ...(RL.introInParts ? [rlChip('`', 'Intro')] : []), rlChip('f', 'Fill'), rlChip('d', 'Drift')]];
+  if (q.k === 'pline') { const ps = partsNow(), j = ps.findIndex((p) => Math.abs(p.b - q.b) < 0.6), p = ps[j], n = RL.qs.filter((x) => x.k === 'pline'), i = n.indexOf(q);
+    const lab = p ? partLabels(ps)[j] || p.name : 'Part', kept = p && p.by === 'andy', un = p && p.unsure && !kept;
+    return [`${esc(lab)} starts here?${kept ? ' ✓' : ''} <span class="mut">${i + 1} of ${n.length}${un ? ' · Scan isn’t sure of this one' : ''}</span>`, 'Enter keeps it · a number renames it · drag its line to move it · ⇧Delete joins it to the part before',
+      PART_TYPES.filter((t) => t.key !== '1').map((t) => rlChip(t.key, t.short, p && p.name === t.name))]; }
   if (q.kind === 'part') { const ps = partsNow(), j = ps.findIndex((p) => Math.abs(p.b - q.b) < 0.6), lab = j >= 0 ? partLabels(ps)[j] || 'Blank' : 'Part'; return [`${esc(lab)} here?`, 'Not right: drag its edge, or a number renames it', []]; }
   if (q.kind === 'fill') return ['Fill right?', 'Not right: drag its edges, highlight + F to re-set it, or Delete', []];
   if (q.kind === 'drift') return ['Grid on the drums?', 'Not right: drag the warp flag onto the hit (dashed = old grid)', []];
@@ -168,11 +178,11 @@ function rlHint(h) { let el = $('#rlhint'); const sb = $('#songbar');
 function rlBar() { const el = $('#tqbar'); if (!el || !railsOn() || !S.song || RL.rel !== S.song) return rlHint(null);
   const q = rlQ(), [t, fix, chips] = rlText(q), last = !RL.review && RL.i >= RL.qs.length - 1 && typeof tNext === 'function' && tNext(S.tstep || 0) == null && !(q && q.k === 'play');
   const lastRev = RL.review && RL.review.i >= RL.review.items.length - 1 && tNext(S.tstep || 0) == null, set = !!(last || lastRev);
-  const wo = set && typeof tWarpOnly === 'function' && tWarpOnly();  // warp first (Andy 16:33 Dec 18): the last Enter opens the next test song, no Set
+  const po = set && typeof tPartsOnly === 'function' && tPartsOnly(), wo = po || (set && typeof tWarpOnly === 'function' && tWarpOnly());  // warp first (Andy 16:33 Dec 18) / a Parts test (Dec 22): the last Enter opens the next test song, no Set
   RL.panelQ = { btn: wo ? 'Next song' : set ? 'Set song' : 'Next', set };
   if (typeof learnFoot === 'function') learnFoot();
   // Andy 22:57: Next everywhere, Set song on the last (it saves the song); 22:58: Skip = a small grey link
-  const h = `<button class="tb go" data-rl="yes" title="${wo ? 'Keeps your Beats and Bar 1 answers and opens the next test song' : set ? 'Saves and sets this song, Scan learns from it, opens the next song' : 'Next question'} (Enter)">${document.body.classList.contains('rlbusy') ? 'Saving…' : `${wo ? 'Next song' : set ? 'Set song' : 'Next'} ↵`}</button><button class="rlskip" data-rl="skip" title="Not now, Bad file or No beat">Skip song</button>`;
+  const h = `<button class="tb go" data-rl="yes" title="${po ? 'Keeps your parts and opens the next song of the Parts test' : wo ? 'Keeps your Beats and Bar 1 answers and opens the next test song' : set ? 'Saves and sets this song, Scan learns from it, opens the next song' : 'Next question'} (Enter)">${document.body.classList.contains('rlbusy') ? 'Saving…' : `${wo ? 'Next song' : set ? 'Set song' : 'Next'} ↵`}</button><button class="rlskip" data-rl="skip" title="Not now, Bad file or No beat">Skip song</button>`;
   const ch = chips.map(([k, l, on]) => `<button class="rlchip${on ? ' on' : ''}" data-rlpress="${esc(k)}" title="Press ${k === '`' ? '`' : k.toUpperCase()}"><b>${k === '`' ? '`' : esc(k.toUpperCase())}</b>${l}</button>`).join('');
   /* Andy 06:25 Dec 16: no "Not right: …" help text in the question box (it made Next jump) */ rlHint(`<span class="rlhq">${t}</span>${ch ? `<span class="rlch">${ch}</span>` : ''}<span class="rlgo">${h}</span>`);
   if (el.innerHTML !== '') el.innerHTML = ''; }
@@ -198,6 +208,9 @@ async function rlYes_() { const q = rlQ(); if (!q) return await trainEnter();
     if (q.k === 'key') { const o = ((M().key_check || {}).options || [])[RL.keyIdx]; rlStopChord(); if (o && RL.keyPick && RL.keyPick !== S.info.key) { try { const m = await api('/api/song/key', { rel: S.song, key: o.key }); S.info.mark = m; S.info.key = m.key; buildTrack(); draw(); toast(`Key set to ${m.key}`, 1500); } catch (x) { toast(x.message); } } RL.keyPick = null; ttick('key'); }
     if (q.k === 'play') { if (RL.play) return rlEndPlay(); return rlPlayThrough(); }
     if (q.k === 'wait') return;
+    if (q.k === 'pline') { const ps = partsNow(), j = ps.findIndex((p) => Math.abs(p.b - q.b) < 0.6);  // Enter keeps Scan's line: it is his answer now
+      if (j >= 0 && ps[j].by !== 'andy' && !isLocked()) { partUndo(); const { unsure, at, src, ...p } = ps[j]; setParts(ps.map((x, i) => (i === j ? { ...p, by: 'andy' } : x))); }
+      ttick('starts'); ttick('names'); }
     if (q.k === 'lane') { const rel = S.song;  // Enter finishes the section: its untouched blocks count as right; the rest of the song is heard again with his fixes
       try { const r = await api('/api/song/lane-section', { rel, stem: q.st, b0: q.b, draft: true }); q.done = true; if (S.song === rel) sbPut(q.st, rel, r); } catch (x) { return toast('Not saved: ' + x.message, 3000); } }
     if (RL.review) { if (RL.review.i < RL.review.items.length - 1) { RL.review.i++; return rlGo(); } RL.review = null; ['starts', 'names', 'fills'].forEach((k) => ttick(k)); stop(); return await trainEnter(); }
@@ -480,7 +493,7 @@ addEventListener('keydown', (e) => {
     if ((k === 'd' || k === 'D') && !e.shiftKey) { stop2(); return rlDrift(); }
     if (k === 'ArrowRight' && !e.shiftKey && rlSkipOn()) { stop2(); return rlSkipAhead(); }
     return; }
-  if (RL.review && q.kind === 'part' && (/^[2-9]$/.test(k) || k === '`') && !e.shiftKey) { stop2(); return rlRename(partForKey(k)); }
+  if ((RL.review || q.k === 'pline') && q.kind === 'part' && (/^[2-9]$/.test(k) || k === '`') && !e.shiftKey && partForKey(k)) { stop2(); return rlRename(partForKey(k)); }
 }, true);
 function rlIntroTap() { if (isLocked()) return toast(VER_MSG, 3000, VER_TIP); const at = S.playing && S.playBeat != null ? S.playBeat : S.cursor; if (at == null) return;
   const b = rlLean(at); if (b >= -0.01) { const ps = partsNow().filter((p) => p.name !== 'Intro' || Math.abs(p.b) < 0.01), k = ps.findIndex((p) => Math.abs(p.b) < 0.01); partUndo();  // Andy 10:18: the Intro can start on the Groove
@@ -488,7 +501,7 @@ function rlIntroTap() { if (isLocked()) return toast(VER_MSG, 3000, VER_TIP); co
   else { tTake({ k: 'intro', t: secAt(b), exact: true }); toast(`Intro starts at bar ${barNo(b)}`, 1200); }
   ttick('intro'); RL.sig = null; setTimeout(() => { if (railsOn() && rlQ() && rlQ().k === 'intro') { rlLoop(); rlBar(); } }, 150); }
 function rlRename(nm) { const q = rlQ(), ps = partsNow(), j = ps.findIndex((p) => Math.abs(p.b - q.b) < 0.6); if (j < 0) return; if (isLocked()) return toast(VER_MSG, 3000, VER_TIP);
-  partUndo(); if (setParts(ps.map((p, i) => (i === j ? { ...p, name: nm, by: 'andy' } : p))) === false) return; draw(); updateHdr(); rlBar(); toast(partLabels(partsNow())[j] || nm, 900); }
+  partUndo(); const { unsure, at, src, ...pj } = ps[j]; if (setParts(ps.map((p, i) => (i === j ? { ...pj, name: nm, by: 'andy' } : p))) === false) return; draw(); updateHdr(); rlBar(); toast(partLabels(partsNow())[j] || nm, 900); }
 
 // ---------- hooks into the other screens (after every screen has loaded and hooked its own) ----------
 function railsInit() {

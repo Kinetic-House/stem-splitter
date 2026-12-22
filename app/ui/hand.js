@@ -110,7 +110,7 @@ function handOpen() {
     const bpm = p.length > 1 ? Math.round(60 * (z[0] - a[0]) / ((z[1] - a[1]) || 1e-9)) : Math.round(tempoNow());
     const kept = S.handBpm[S.song]; S.hand = { rel: S.song, bpm: kept || (ed ? bpm : Math.round(tempoNow())), guess: kept || bpm }; handWarpOn(); return;
   }
-  if (learnActive() && !isSet() && !testDone(S.song)) { handFresh(); if (HAND_SCAN_FIRST && typeof inTestRun === 'function' && inTestRun(S.song)) handScanDone(); }
+  if (learnActive() && !isSet() && !testDone(S.song) && !(typeof tPartsOnly === 'function' && tPartsOnly())) {  /* a Parts test keeps his checked warp (Dec 22) */ handFresh(); if (HAND_SCAN_FIRST && typeof inTestRun === 'function' && inTestRun(S.song)) handScanDone(); }
 }
 // Andy 21:43-21:44 Chicago Dec 20 ("just check the beat 1 and auto warping is correct ... for the test songs"): a test
 // song opens with Scan's work done: the grid at Scan's tempo, the 1 on Scan's guess, the whole song warped by Q. He

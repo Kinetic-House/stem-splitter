@@ -8,27 +8,28 @@ Order matters: it is the order of every part menu, and the number keys follow it
 """
 from __future__ import annotations
 
+# Andy 2026-12-22 (parts grill): SongFormer's 7 names. Post became Chorus and Break became Instrumental, on every song
+# (names only, never timing), so Scan's parts and his use the same words.
 # name, short (chips), numbered (Verse 1, Verse 2 ...), place ("first"/"last": where it must sit in the song)
 TYPES = (
     {"name": "Intro", "short": "Intro", "numbered": False, "place": "first"},   # Andy 2026-12-14
     {"name": "Verse", "short": "Verse", "numbered": True, "place": None},
     {"name": "Pre", "short": "Pre", "numbered": True, "place": None},
     {"name": "Chorus", "short": "Chorus", "numbered": True, "place": None},
-    {"name": "Post", "short": "Post", "numbered": True, "place": None},
     {"name": "Bridge", "short": "Bridge", "numbered": True, "place": None},
     {"name": "Instrumental", "short": "Instr", "numbered": True, "place": None},
-    {"name": "Break", "short": "Break", "numbered": True, "place": None},
     {"name": "Outro", "short": "Outro", "numbered": False, "place": "last"},    # Andy 2026-12-17: back, only a new ending part
 )
 for i, t in enumerate(TYPES):
-    t["key"] = "`" if i == 0 else str(i + 1)  # ` Intro, 2 Verse ... 9 Outro (1 is Bar 1)
+    t["key"] = "`" if i == 0 else str(i + 1)  # ` Intro, 2 Verse ... 7 Outro (1 is Bar 1)
 
 NAMES = tuple(t["name"] for t in TYPES)
 BY_NAME = {t["name"]: t for t in TYPES}
 
 # Old names in saved answers -> today's types (Andy 2026-12-14 00:19 local: Pre-chorus = Pre, Build-up = Pre, ...).
-OLD_NAMES = (("Pre-chorus", "Pre"), ("Post-chorus", "Post"), ("Build-up", "Pre"), ("Breakdown", "Break"), ("Groove A", "Instrumental"),
-             ("Groove B", "Instrumental"), ("Groove C", "Instrumental"))
+# Andy 2026-12-22: Post reads as Chorus, Break as Instrumental (SongFormer's names).
+OLD_NAMES = (("Pre-chorus", "Pre"), ("Post-chorus", "Chorus"), ("Build-up", "Pre"), ("Breakdown", "Instrumental"), ("Groove A", "Instrumental"),
+             ("Groove B", "Instrumental"), ("Groove C", "Instrumental"), ("Post", "Chorus"), ("Break", "Instrumental"))
 
 
 def labels(names) -> list:

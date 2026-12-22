@@ -373,10 +373,12 @@ def redo(rel: str, a: dict) -> dict:
 # ---------- score: the app's guess vs his answer, on the songs he trained ----------
 def score(songs: dict) -> dict:
     tol = 0.15
-    out = {k: [0, 0] for k in ("beats", "one", "intro", "parts", "drums")}
+    out = {k: [0, 0] for k in ("beats", "one", "intro", "parts", "drums", "part_lines")}
     for rel, x in songs.items():
         bar1_only = not x.get("confirmed_at") and ((len(x.get("done") or []) > 7 and bool(x["done"][7])) or 0 in (x.get("checked") or []))
-        if not x.get("confirmed_at") and not bar1_only:  # Andy 16:33 Dec 18 (warp first): a checked Bar 1 counts unset
+        # Andy 2026-12-22 (parts grill): parts he walked in a Parts test count before the song is set
+        parts_ok = bool(x.get("confirmed_at")) or (len(x.get("done") or []) > 2 and bool(x["done"][2])) or 2 in (x.get("checked") or [])
+        if not x.get("confirmed_at") and not bar1_only and not parts_ok:  # Andy 16:33 Dec 18 (warp first): a checked Bar 1 counts unset
             continue
         try:
             m = E.mark_of(E.rel_to_path(rel)) or {}
@@ -399,13 +401,16 @@ def score(songs: dict) -> dict:
             if r is not None:
                 out["beats"][1] += 1
                 out["beats"][0] += int(r)
-        if bar1_only:
-            continue
-        if g.get("parts") is not None and m.get("parts") is not None:
+        if parts_ok and g.get("parts") is not None and m.get("parts") is not None:
             pa, pb = g["parts"], m["parts"]
-            out["parts"][1] += 1
             import partscore
-            out["parts"][0] += int(partscore.for_song(E.rel_to_path(rel), pb, pa)["all_right"])  # one rule for parts (partscore.py)
+            c = partscore.for_song(E.rel_to_path(rel), pb, pa)  # one rule for parts (partscore.py): same bar, same name
+            out["parts"][1] += 1
+            out["parts"][0] += int(c["all_right"])
+            out["part_lines"][0] += c["right"]  # Andy's card 2026-12-22: each part line right or not
+            out["part_lines"][1] += c["of"]
+        if bar1_only and not x.get("confirmed_at"):
+            continue
         gr = m.get("groove") or {}
         if gr.get("guess_rows"):
             same = all(gr["guess_rows"].get(r) == gr["rows"].get(r) for r in ("kick", "snare", "hat"))

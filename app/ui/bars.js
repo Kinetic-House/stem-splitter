@@ -52,8 +52,8 @@ const BAR_FUL = {
     return [...new Set([sc, ...((prev && FUL_NEXT[prev.n]) || []), ...PART_NAMES].filter((n) => n && PART_NAMES.includes(n)))]; },
 };
 // What usually comes next in a song (pop/soul/funk forms), for ⌘R's order only; keys and the name row never reorder
-const FUL_NEXT = { Intro: ['Verse', 'Chorus'], Verse: ['Pre', 'Chorus', 'Verse'], Pre: ['Chorus'], Chorus: ['Post', 'Verse', 'Bridge', 'Outro'],
-  Post: ['Verse', 'Bridge', 'Chorus'], Bridge: ['Chorus', 'Break', 'Instrumental'], Instrumental: ['Verse', 'Chorus', 'Bridge'], Break: ['Chorus', 'Verse'] };
+const FUL_NEXT = { Intro: ['Verse', 'Chorus'], Verse: ['Pre', 'Chorus', 'Verse'], Pre: ['Chorus'], Chorus: ['Verse', 'Bridge', 'Instrumental', 'Outro'],
+  Bridge: ['Chorus', 'Instrumental'], Instrumental: ['Verse', 'Chorus', 'Bridge'] };  /* SongFormer's 7 names (Andy 2026-12-22) */
 // Scan's own name for the part starting at b: from the judged test-song boxes, else a part Scan placed that he hasn't touched
 function fulScanAt(b) { const bx = RES.box(2, b, BAR_SAME); if (bx && bx.scan) return bx.scan;
   const p = partsNow().find((q) => Math.abs(q.b - b) < BAR_SAME); return p && p.name && p.by && p.by !== 'andy' ? p.name : null; }

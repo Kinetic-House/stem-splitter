@@ -9,7 +9,8 @@ follow from the parts. This first version:
            4/8-bar phrase from the part's start). Before 1.1.1 is the Intro.
   names    rules from Andy's definitions (part-name list below), from vocal share, energy, drum pattern and which
            parts sound alike. A guess: he renames, and names learn later.
-Part names (Andy 2026-12-14, 8 types): Intro, Verse, Pre, Chorus, Post, Bridge, Instrumental, Break; Andy 2026-12-17 brought
+Part names (Andy 2026-12-22, SongFormer's 7): Intro, Verse, Pre, Chorus, Bridge, Instrumental, Outro (Post reads as Chorus,
+Break as Instrumental). Before: 8 types (Andy 2026-12-14); Andy 2026-12-17 brought
 Outro back as a 9th: only a NEW ending part (a vamp or tag that plays only at the end). A chorus repeating to the fade
 stays Chorus, and an ending that sounds like an earlier part keeps that part's kind of name.
 Tracks with no singing get Instrumental parts (was Groove A/B/C), a rising lift is Pre (was Build-up), a strip-down is
@@ -28,8 +29,8 @@ import parttypes as PT
 import section_learn as SL
 
 from parttypes import NAMES  # noqa: E402  (the part-type table)
-_NEW = {"Post-chorus": "Post", "Build-up": "Pre", "Breakdown": "Break", "Groove A": "Instrumental", "Groove B": "Instrumental",
-        "Groove C": "Instrumental"}  # the finder's inner names (kept so part starts and merges don't move) -> the 9 types
+_NEW = {"Post-chorus": "Chorus", "Build-up": "Pre", "Breakdown": "Instrumental", "Groove A": "Instrumental", "Groove B": "Instrumental",
+        "Groove C": "Instrumental"}  # the finder's inner names (kept so part starts and merges don't move) -> the 7 types (Andy 2026-12-22)
 FEAT_DIR = E.STATE / "part-features"
 FEAT_VERSION = 1
 MIN_BARS, MAX_BARS, WINDOW = 4, 32, 16  # Dec 13 lab: 2-bar parts over-cut (88 of 440 parts were 1-3 bars)

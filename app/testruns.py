@@ -142,6 +142,16 @@ def _view() -> dict:
     out = []
     for run in reversed(d["runs"]):
         rels = [r for r in run["rels"] if r in by]  # a song removed from the library leaves its run
+        if run.get("kind") == "parts":  # a Parts test: a song is done once he walked its parts (Andy 2026-12-22)
+            pd = [r for r in rels if _parts_done(T.get(r) or {})]
+            sc = train.score({r: {k: v for k, v in (T.get(r) or {}).items() if k != "confirmed_at"} for r in pd})
+            out.append({"id": run["id"], "name": run["name"], "for": run.get("for", ""), "made": run.get("made"), "rels": rels,
+                        "kind": "parts", "done": pd, "bar1": [], "score": {k: sc[k] for k in ("beats", "one", "intro", "parts", "drums", "part_lines")},
+                        "marks": {r: {"beats": None, "one": None, "intro": None, "drums": None,
+                                      "parts": (lambda v: None if not v[1] else "ok" if v[0] == v[1] else "fix")(
+                                          train.score({r: {k: v for k, v in (T.get(r) or {}).items() if k != "confirmed_at"}})["part_lines"])}
+                                  for r in pd}})
+            continue
         done = [r for r in rels if _done(by.get(r), T.get(r) or {})]
         sc = train.score({r: {**(T.get(r) or {}), "confirmed_at": 1} for r in done})  # set any way (padlock, Confirm) counts
         # Andy 16:33 Dec 18 (warp first): a song whose Bar 1 he checked counts for Bar 1 before it is set
@@ -159,6 +169,43 @@ def _view() -> dict:
                     "marks": marks})
     cur = next((r["id"] for r in out if len(r["done"]) < len(r["rels"])), None)
     return {"runs": out, "current": cur, "size": RUN_SIZE}
+
+
+def _parts_done(rec: dict) -> bool:
+    return (len(rec.get("done") or []) > 2 and bool(rec["done"][2])) or 2 in (rec.get("checked") or [])
+
+
+PARTS_NAME = "Parts test"
+PARTS_FOR = ("SongFormer's parts on your tested songs, snapped to your bars. Check stops on every part change: "
+             "Enter keeps it, a number renames it, drag moves it. A part is right on the same bar with the same name.")
+
+
+def parts_run(run_ids: list | None = None, rels: list | None = None, name: str | None = None) -> dict:
+    """Andy 2026-12-22 (parts grill): a Parts test on songs he already checked for Beats and Bar 1 (the songs of the
+    runs run_ids, or rels). Songs he set, or whose parts he set himself, stay out (they score SongFormer as they are).
+    The songs keep their earlier runs' answers; this run only asks Parts."""
+    with _LOCK:
+        d = _read()
+        if rels is None:
+            ids = {int(i) for i in run_ids or []}
+            rels = [r for run in d["runs"] if run["id"] in ids for r in run.get("rels") or []]
+        T = train._read()["songs"]
+        keep = []
+        for r in dict.fromkeys(rels):
+            try:
+                m = E.mark_of(E.rel_to_path(r)) or {}
+            except Exception:  # noqa: BLE001
+                continue
+            if m.get("locked") or m.get("parts_by_andy") or _parts_done(T.get(r) or {}):
+                continue
+            keep.append(r)
+        if not keep:
+            raise ValueError("No songs for a Parts test: every one is set or has your parts.")
+        rid = max([r["id"] for r in d["runs"]] or [0]) + 1
+        d["runs"].append({"id": rid, "name": _free_name(d, name or PARTS_NAME), "for": PARTS_FOR, "kind": "parts",
+                          "made": time.strftime("%Y-%m-%d %H:%M"), "rels": keep})
+        _write(d)
+    return {"id": rid, "rels": keep, "view": view()}
 
 
 def _name_old(d: dict) -> bool:
