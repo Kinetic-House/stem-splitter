@@ -98,6 +98,12 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
     const r = { n: after.length, onBeat, st: handStretches().length };
     Object.assign(I, { hits: keep.hits, beats: keep.beats, fills_all: keep.fills }); S._hob = null; S.warp = w0; handQKeep(new Set(q0)); handFix(); return r; });
   ok('H10m steady 8ths, no snare: Q comes back onto Scan\'s beats and no beat is Squeezed or Stretched', sea.n > 40 && sea.onBeat >= sea.n - 2 && sea.st === 0, sea);
+  // Andy 2026-12-22 "let it pass": Bar 1 dragged past his markers removes the ones it crosses, ⌘Z brings them back
+  const pass1 = await p.evaluate(() => { const w0 = S.warp.map((m) => m.slice()), q0 = [...handQSet()], u0 = S.undo.length, b1 = S.warp.find((m) => m[0] === 0)[1], spb = 60 / S.hand.bpm;
+    S.warp = handMine(S.warp).filter((m) => m[0] <= 0).concat([[4, +(b1 + 4 * spb).toFixed(3)], [8, +(b1 + 8 * spb).toFixed(3)], [16, +(b1 + 16 * spb).toFixed(3)]]).sort((x, y) => x[1] - y[1]);
+    handMove1(b1 + 9 * spb); const after = handMine(S.warp).map((m) => m[0]), one = S.warp.find((m) => m[0] === 0)[1], undo = S.undo.length > u0;
+    S.warp = w0; handQKeep(new Set(q0)); return { after, one, want: b1 + 9 * spb, undo }; });
+  ok('H10o Bar 1 can pass warp markers: the 2 it crosses go, the one after stays, one undo', Math.abs(pass1.one - pass1.want) < 0.002 && pass1.after.filter((b) => b > 0).length === 1 && pass1.undo, pass1);
   // Andy 19:3x Dec 21 (My Boy: opening at 68, then 90, all set at 90): where Scan hears a steady stretch at another speed,
   // Q follows it (one marker per beat played) instead of adding beats that aren't there
   const boy = await p.evaluate(() => { const I = S.info, keep = { hits: I.hits, beats: I.beats, fills: I.fills_all }, w0 = S.warp.map((m) => m.slice()), q0 = [...handQSet()], bpm0 = S.hand.bpm;
