@@ -27,7 +27,9 @@ function busyLabel() { if (SAVING.length) return SAVING[SAVING.length - 1].repla
 function busyPaint() { clearTimeout(busyT); const l = busyLabel();
   if (busyOn) busyT = setTimeout(() => busyShow(busyLabel()), l ? 0 : 150);  // a chain of calls keeps one steady sign
   else if (l) busyT = setTimeout(() => busyShow(busyLabel()), 200); }
-function busyShow(l) { busyOn = !!l; document.body.classList.toggle('busywait', busyOn); let b = document.getElementById('busy');
+// a label the page can be used through (Play works while the beats are found): the sign shows, the mouse keeps its normal arrow
+const BUSY_SOFT = 'Finding the beats';
+function busyShow(l) { busyOn = !!l; document.body.classList.toggle('busywait', busyOn && l !== BUSY_SOFT); let b = document.getElementById('busy');
   if (!b) { const fb = document.getElementById('footbar'); if (!fb) return; b = document.createElement('span'); b.id = 'busy'; b.setAttribute('role', 'status'); b.setAttribute('aria-live', 'polite'); b.innerHTML = '<i class="bring" aria-hidden="true"></i><span class="btx"></span>'; fb.append(b); }
   b.hidden = !l; if (l) b.querySelector('.btx').textContent = l + '…'; }
 // what the sign says for a server call; a call the list doesn't know says Loading (asks) or Working (changes)
@@ -35,7 +37,11 @@ const BUSY_WORDS = [[/^\/api\/library|^\/api\/ls\b|^\/api\/tree/, 'Loading the s
   [/^\/api\/song(\?|$)/, 'Loading the song'], [/^\/api\/song\/(lane|stem)/, 'Loading the stems'], [/^\/api\/tests|^\/api\/tuning|^\/api\/scoreboard/, 'Loading the Lab'],
   [/^\/api\/(rack|preset)/, 'Loading the rack'], [/^\/api\/export/, 'Getting the export ready'], [/^\/api\/(cut|sections|questions)/, 'Working out the parts'],
   [/^\/api\/undo/, 'Loading the undo list'], [/^\/api\/settings/, 'Loading Preferences'], [/^\/api\/songs\/remove/, 'Removing songs']];
-function busyWords(path, body) { const w = BUSY_WORDS.find(([re]) => re.test(path)); return w ? (body !== undefined && w[1].startsWith('Loading') ? 'Saving' : w[1]) : body !== undefined ? 'Working' : 'Loading'; }
+// Andy 22:33 Dec 22: calls that send a request but only read (the Export tab's rack/settings, a song's parts and chords) say what they load, never "Saving"
+const BUSY_READS = [[/^\/api\/(rack|rack\/names|rack\/sent|preset)$/, 'Loading the rack'], [/^\/api\/export-batch$/, 'Loading the export list'],
+  [/^\/api\/song\/(parts|chords)$/, 'Loading the parts'], [/^\/api\/song\/heard/, 'Loading what Scan heard']];
+function busyWords(path, body) { const rd = BUSY_READS.find(([re]) => re.test(path)); if (rd) return path === '/api/export-batch' && body && body.rels ? 'Saving the export list' : rd[1];
+  const w = BUSY_WORDS.find(([re]) => re.test(path)); return w ? (body !== undefined && w[1].startsWith('Loading') ? 'Saving' : w[1]) : body !== undefined ? 'Working' : 'Loading'; }
 const api = (path, body, quiet) => (body && path === '/api/song/key' ? withSaving('Saving key…', () => api0(path, body)) : quiet ? api0(path, body) : busyWith(busyWords(path, body), () => api0(path, body)));
 const api0 = async (path, body) => {
   if (body !== undefined && body && body.rel && /^\/api\/song\/save/.test(path)) { if (rowInfo[body.rel]) rowInfo[body.rel].stale = true; delete pvInfo[body.rel]; }

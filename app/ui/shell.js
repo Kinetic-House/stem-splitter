@@ -305,13 +305,15 @@ function folderBars(rel) {  // [songs, listened, learned, exported] under a fold
   if (rel != null) { const kids = (S.tree || []).filter((t) => t.rel !== rel && (rel ? t.rel.startsWith(rel + '/') : t.rel) && !t.rel.slice(rel ? rel.length + 1 : 0).includes('/') && !isTestFolder(t.name));  // a folder holds at least what its subfolders hold (audit Dec 17b: R&B said 789, Old R&B alone 789)
     if (kids.length) all = Math.max(all, kids.reduce((a, k) => a + folderBars(k.rel)[0], 0)); }
   return [all || n, sc, le, ex]; }
+const TREE_X = new Map();  // folder -> its subfolders shown (true) or hidden (false) by its arrow, over the usual open-path rule
 function homeHtml() {  // Andy v21: the folder tree with song counts and how many are set; problems behind their count
   if (typeof folderStats === 'function') folderStats();
   const home = homeRel(), cur = S.folder || '', homeName = home ? home.split('/').pop() : (S.rootName || '').split('/').pop() || 'Music Stems';
   const kidsOf = (rel) => (S.tree || []).filter((f) => f.rel !== rel && (rel ? f.rel.startsWith(rel + '/') : f.rel) && !f.rel.slice(rel ? rel.length + 1 : 0).includes('/') && !isTestFolder(f.name));  // test folders show only on Tests (Andy 16:34 Dec 16)
-  const open = (rel) => rel === home || cur === rel || cur.startsWith(rel + '/');
+  // Andy 22:33 Dec 22 (speed): the arrow shows or hides a folder's subfolders without opening (loading) it; the name opens it
+  const open = (rel) => TREE_X.has(rel) ? TREE_X.get(rel) : rel === home || cur === rel || cur.startsWith(rel + '/');
   const row = (rel, name, d) => { const b = folderBars(rel), kids = kidsOf(rel), o = open(rel) && kids.length;
-    return `<button class="rptr ${rel === cur ? 'cur' : ''}" data-open="${esc(rel)}" style="padding-left:${10 + d * 14}px" title="Open ${esc(name)}"><i>${kids.length ? ic(o ? 'down' : 'right', 12) : ''}</i><span class="nm">${esc(name)}</span><span class="n">${b[0].toLocaleString()}</span><span class="st ${b[2] ? 'ok' : ''}">${b[2] ? b[2].toLocaleString() + ' set' : ''}</span></button>`
+    return `<button class="rptr ${rel === cur ? 'cur' : ''}" data-open="${esc(rel)}" style="padding-left:${10 + d * 14}px" title="Open ${esc(name)}"><i ${kids.length ? `data-tx="${esc(rel)}" data-o="${o ? 1 : 0}" title="${o ? 'Hide' : 'Show'} the folders in ${esc(name)}"` : ''}>${kids.length ? ic(o ? 'down' : 'right', 12) : ''}</i><span class="nm">${esc(name)}</span><span class="n">${b[0].toLocaleString()}</span><span class="st ${b[2] ? 'ok' : ''}">${b[2] ? b[2].toLocaleString() + ' set' : ''}</span></button>`
       + (o ? kids.map((k) => row(k.rel, k.name, d + 1)).join('') : ''); };
   // problems, grouped by what's wrong, one fix per group (Andy 17:01)
   const g = { failed: [], damaged: [], nobeat: [] }; for (const d of S.lib || []) { const x = trayOf(d.rel), s = songState(x); if (g[s]) g[s].push(d.rel); }
@@ -369,7 +371,8 @@ function rpChange(e) { const t = e.target; if (!t.dataset || !t.dataset.xs) retu
 
 // ---------- clicks ----------
 async function panelClick(e) {
-  const op = e.target.closest('[data-open]'); if (op) return openFolder(op.dataset.open);
+  const tx = e.target.closest('[data-tx]'); if (tx) { e.stopPropagation(); TREE_X.set(tx.dataset.tx, tx.dataset.o !== '1'); shellRender(true); return; }
+  const op = e.target.closest('[data-open]'); if (op) { const r = op.dataset.open; for (const k of [...TREE_X.keys()]) if (r === k || r.startsWith(k + '/')) TREE_X.delete(k); return openFolder(r); }
   const pf = e.target.closest('[data-pref]'); if (pf) { S.prefSec = pf.dataset.pref; localStorage.setItem('prefSec', pf.dataset.pref); if (!S.settingsOpen) COG.onclick(); else if (typeof showPrefSec === 'function') showPrefSec(); return; }
   const rpb = e.target.closest('[data-rp]'); if (rpb) { if (S.tab === 'learn' && rpb.dataset.rp === S.panel) return; return setTab(rpb.dataset.rp); }
   if (S.panel === 'tests' && typeof testsClick === 'function' && await testsClick(e)) return;

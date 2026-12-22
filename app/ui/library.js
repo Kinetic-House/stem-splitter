@@ -1,12 +1,23 @@
 'use strict';
 // ---------- library ----------
+// Andy 22:33 Dec 22 (speed): walking the whole 4TB for the folder list took 0.4-5 s on every reload. The last list is kept
+// in the browser and shown at once; the fresh walk runs at the same time and quietly replaces it when a folder changed.
 async function loadTree() {
-  const t = await api('/api/tree');
-  S.tree = t.folders; S.online = t.online; S.rootName = t.root;
-  if (!t.online) { $('#crumbs').innerHTML = '<span class="empty">The drive isn\'t connected: ' + esc(t.root) + '</span>'; return; }
-  if (!S.tree.some((f) => f.rel === S.folder)) S.folder = '';
+  let kept = null; try { kept = JSON.parse(localStorage.getItem('stemapp.tree') || 'null'); } catch (x) { kept = null; }
+  const fresh = api('/api/tree', undefined, !!kept);
+  if (kept && kept.online && (kept.folders || []).length) {
+    treeTake(kept); renderTree(); const open = openFolder(S.folder);
+    fresh.then((t) => { const was = JSON.stringify(kept.folders); localStorage.setItem('stemapp.tree', JSON.stringify(t));
+      if (JSON.stringify(t.folders) === was) return; const f0 = S.folder; treeTake(t); renderTree(); if (t.online && S.folder !== f0) openFolder(S.folder); }).catch(() => {});
+    return open;
+  }
+  const t = await fresh; localStorage.setItem('stemapp.tree', JSON.stringify(t)); treeTake(t);
+  if (!t.online) return;
   renderTree(); await openFolder(S.folder);
 }
+function treeTake(t) { S.tree = t.folders; S.online = t.online; S.rootName = t.root;
+  if (!t.online) { $('#crumbs').innerHTML = '<span class="empty">The drive isn\'t connected: ' + esc(t.root) + '</span>'; return; }
+  if (!S.tree.some((f) => f.rel === S.folder)) S.folder = ''; }
 function renderTree() {
   const parts = S.folder ? S.folder.split('/') : [];
   const crumbs = [['Volumes', null], [S.rootName.split('/').slice(-2, -1)[0] || '', null], [S.rootName.split('/').pop(), '']].concat(parts.map((p, i) => [p, parts.slice(0, i + 1).join('/')]));
@@ -15,7 +26,7 @@ function renderTree() {
     + (on ? '<span class="cwatch" title="Watching this folder: new songs dropped in start by themselves (⋯ menu to stop)">' + ic('eye', 12) + '</span>' : '');
 }
 // Rescan + Watch folder moved from the top bar into the library's ⋯ menu (Andy 04:07)
-async function rescanDrive() { status('Refreshing folders…', 2000); const keep = S.folder; await loadTree(); status(keep && keep !== S.folder ? 'Folders refreshed · the open folder moved' : 'Folders refreshed'); }
+async function rescanDrive() { status('Refreshing folders…', 2000); const keep = S.folder; localStorage.removeItem('stemapp.tree'); await loadTree(); status(keep && keep !== S.folder ? 'Folders refreshed · the open folder moved' : 'Folders refreshed'); }
 // Andy 15:42 Dec 18: in Check only the test's songs are read; leaving Check reads the whole folder (setTab)
 // Andy 17:54 Dec 20 ("make switching library lists feel faster"): every list read is kept (LIB_KEPT). Going back to a
 // list shows the kept one at once (shown(), before the server answers) and the fresh one replaces it when it comes;
@@ -46,12 +57,23 @@ async function openFolder(rel) {
   const kept = rel != null ? libKept(rel) : null;  // a folder seen before shows its kept list at once
   S.lib = kept ? kept.songs : []; S.libBytes = kept ? kept.bytes : null; S.libOnly = false; S.ticked = new Set(); S.libLoading = rel != null && !kept; listChanged(); renderTray();
   if (kept) setTimeout(openTopSong, 0);
-  const r = await api('/api/ls?rel=' + encodeURIComponent(rel));
-  S.files = r.files; renderFiles();
+  // Andy 22:33 Dec 22 (speed): the hidden file list (#files, never shown) is no longer read: it held up the song list 0.1-3.3 s a folder
+  S.files = []; renderFiles();
   if (rel != null) { try { await libFetch(rel, () => { if (S.folder === rel && S.libLoading) { S.libLoading = false; listChanged(); renderTray(); } }); } catch (x) { status(x.message); } }
   S.libLoading = false; listChanged(); renderTray();
   if (S.folder === rel) setTimeout(openTopSong, 0);  // after the start-up reopen of his last song (shell.js), which wins
+  setTimeout(libWarm, 1500);
 }
+// Andy 22:33 Dec 22 (speed): a big folder's first visit took 1.2-2 s. Once the open list is in, the lists of the folders next to it
+// (its subfolders, its parent's other subfolders) are read quietly one at a time, so clicking one shows it at once.
+let libWarming = false;
+async function libWarm() { if (libWarming || S.folder == null || libRun()) return; libWarming = true;
+  try { const cur = S.folder, up = cur.includes('/') ? cur.slice(0, cur.lastIndexOf('/')) : '';
+    const kids = (p) => (S.tree || []).filter((f) => f.rel !== p && (p ? f.rel.startsWith(p + '/') : f.rel) && !f.rel.slice(p ? p.length + 1 : 0).includes('/')).map((f) => f.rel);
+    const want = [...new Set([...kids(cur), ...kids(up), up])].filter((r) => r !== cur && !LIB_KEPT.has(r + '|'));
+    for (const r of want) { if (S.folder !== cur) break;
+      try { const L = await api('/api/library?rel=' + encodeURIComponent(r), undefined, true); LIB_KEPT.set(r + '|', { songs: L.songs, bytes: L.bytes }); } catch (x) { break; } }
+  } finally { libWarming = false; } }
 // Andy 15:21 Dec 17 (audit 9): the bottom half is never empty: open the lit row, else the top song of the list, without playing it
 function openTopSong() { if (S.song || S.tab === 'learn' || typeof openSong !== 'function') return; const rr = (S.rowRels || []).filter((x) => (S.lib || []).some((d) => d.rel === x));  // rows of THIS folder's list only
   const r = S.libRel && rr.includes(S.libRel) ? S.libRel : rr[0]; if (r) { setLibSel(r); openSong(r); } }

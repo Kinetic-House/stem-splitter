@@ -12,9 +12,10 @@ var preFull = {}; // rel -> the next Check song's full details (beats, hits, Sca
 async function preloadNext(cur) {
   // Andy 15:43 Dec 18: in Check a song took a while to play: the next test song is loaded and warped ahead too
   const check = S.tab === 'learn' && typeof testsOnly === 'function' && testsOnly();
-  if (S.song !== cur || (!check && !unsure(trayOf(cur)))) return;
-  let nx;
+  if (S.song !== cur) return;
+  let nx, home = false;
   if (check) nx = testNextRel(cur);
+  else if (!unsure(trayOf(cur))) { if (S.tab === 'learn') return; home = true; const rr = S.rowRels || [], i = rr.indexOf(cur); nx = i >= 0 ? rr[i + 1] : null; }  // Andy 22:33 Dec 22: Home gets the next row's audio ready too (only the audio)
   else {
     if (!S.qs) await refreshQs().catch(() => {});
     const order = (S.qs && S.qs.order) || [], i = order.indexOf(cur);
@@ -29,6 +30,7 @@ async function preloadNext(cur) {
       else api('/api/grids-ahead', { rels: [nx], first: true }, true).catch(() => {}); }
     const files = [nx, ...info.stems.map((st) => st.rel)];
     for (const r of files) { if (S.song !== cur) return; audioKeep.add(r); await decode(r, true); }
+    if (home) return;  // a plain Home row: no warp copies or parts guess ahead
     // the open song's copies first, so its Play never waits behind the next song's
     const open = wpPts(), ahead = info.warp && info.warp.markers;
     if (open) { await wpWarm(wpSongAudio(), open, true); if (S.song !== cur) return; }  // warp.js: the open song first, so its Play never waits
@@ -37,6 +39,18 @@ async function preloadNext(cur) {
     if (S.song === cur && !prePred[nx]) prePred[nx] = await api('/api/cut/predict', { rel: nx }, true);
   } catch (x) { delete preInfo[nx]; }
 }
+// Andy 22:33 Dec 22 (speed): resting the mouse on a song row for a moment gets that song (quick details, audio, stems) ready,
+// so the click shows the waveform and stems at once. Only the last hovered song is kept; it never asks for beats or saves.
+let hoverRel = null, hoverFiles = [], hoverT = 0;
+function preHover(rel) { clearTimeout(hoverT); if (!rel || rel === S.song || rel === hoverRel) return;
+  hoverT = setTimeout(async () => {
+    for (const r of hoverFiles) if (!(S.info && (r === S.song || (S.info.stems || []).some((st) => st.rel === r)))) { audioKeep.delete(r); delete audioCache[r]; }
+    hoverRel = rel; hoverFiles = [];
+    try { const info = preInfo[rel] || (preInfo[rel] = await api('/api/song?fast=1&rel=' + encodeURIComponent(rel), undefined, true));
+      for (const r of [rel, ...(info.stems || []).map((st) => st.rel)]) { if (hoverRel !== rel || S.song === rel) return; hoverFiles.push(r); audioKeep.add(r); await decode(r, true); }
+    } catch (x) { delete preInfo[rel]; }
+  }, 350); }
+document.addEventListener('mouseover', (e) => { const row = e.target.closest && e.target.closest('.lrow[data-rel]'); if (row) preHover(row.dataset.rel); });
 const audioKeep = new Set();
 function pruneAudio(keep) {
   audioKeep.clear(); for (const r of keep) audioKeep.add(r);
@@ -142,7 +156,10 @@ async function openSong(rel, keepView, force) {
     // (and a suggested Drop on a song the batch hasn't reached, ~5 s) follow and redraw (Andy 2026-12-12 02:40)
     audioKeep.add(rel);
     const pre = preInfo[rel]; delete preInfo[rel];
-    const [info, full] = await Promise.all([pre ? Promise.resolve(pre) : api('/api/song?fast=1&rel=' + encodeURIComponent(rel)), decode(rel)]);
+    const infoP = pre ? Promise.resolve(pre) : api('/api/song?fast=1&rel=' + encodeURIComponent(rel));
+    // Andy 22:33 Dec 22 (speed): the stems start unpacking as soon as the quick details name them, not after the full song is unpacked
+    infoP.then((i0) => { if (S.song !== rel) return; for (const st of i0.stems || []) { audioKeep.add(st.rel); decode(st.rel, true); } }).catch(() => {});
+    const [info, full] = await Promise.all([infoP, decode(rel)]);
     if (S.song !== rel) return;
     S.info = info; S.infoRel = rel; S.full = full; S.stemAudio = {};
     if (!keepView) { const mk = info.mark || {}, x = trayOf(rel); S.triplet = mk.meter === '12/8' || mk.meter === '3' || ['slow128', 'in3'].includes(mk.feel) || !!(x && ['slow128', 'in3'].includes(x.feel)); }  // Andy 05:46 Dec 16: a Triplet-feel song shows (and snaps to) the triplet grid  // ADR 0078 item 3: a slow 12/8 opens on the triplet grid (⌘3 back)
@@ -155,7 +172,10 @@ async function openSong(rel, keepView, force) {
     S.partsFor = null; if (S.warp) api('/api/song/parts', { rel }).then((r) => { if (S.song !== rel || S.info !== info || S.version) return; info.mark = Object.assign(info.mark || {}, { parts: r.parts }); S.partsFor = rel; draw(); if (typeof rlPartsArrived === 'function') rlPartsArrived(rel); }).catch(() => { S.partsFor = rel; });  // Andy 18:26: parts, names as a guess
     S.chords = null; if (S.warp) loadChords(rel);  // Andy 19:34 Dec 16: chords on each part
     Promise.allSettled(info.stems.map((st) => decode(st.rel, false).then((a) => { if (S.song === rel) { S.stemAudio[st.tag] = a; draw(); } }))).then(() => preloadNext(rel));
-    const heardP = preFull[rel] ? preFull[rel].catch(() => api('/api/song/heard?rel=' + encodeURIComponent(rel))) : api('/api/song/heard?rel=' + encodeURIComponent(rel)); delete preFull[rel];
+    // Andy 23:08 Dec 22: "can I just play the waveform and the scan happens in the background?" A song with no beat grid yet
+    // (~14 s to find) says "Finding the beats" with no busy pointer, so it's clear Play works now; the bars redraw when they come.
+    const heard1 = () => info.has_grid ? api('/api/song/heard?rel=' + encodeURIComponent(rel)) : busyWith(BUSY_SOFT, () => api('/api/song/heard?rel=' + encodeURIComponent(rel), undefined, true));
+    const heardP = preFull[rel] ? preFull[rel].catch(heard1) : heard1(); delete preFull[rel];
     heardP.then((i2) => { if (S.song !== rel || S.info !== info) return;
       Object.assign(info, i2);  // everything Scan heard (engine.heard): no hand-kept list of keys
       if (!S.warp && !S.version) { S.warp = startWarp(info); if (S.warp) { if (typeof handOpen === 'function') handOpen(); buildTrack(); updateHdr(); } }  // a song Scan only listened to (no warp yet)
