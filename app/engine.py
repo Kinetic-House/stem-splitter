@@ -1940,7 +1940,7 @@ WHAT_WORDS = {"drop": "Bar 1", "section": "Next part", "parts": "Parts", "fills"
               "pickup_beat": "Pickup", "confirmed": "Confirmed", "locked": "Confirmed", "meter": "Feel", "restarts": "1 moved",
               "notes": "Notes", "type": "Start type", "from": "Stem starts",
               "exported_at": "Exported to Live", "rack_exported": "Exported to Live"}  # Andy card 21:50 Dec 19: exports move Date Modified
-QUIET_KEYS = {"relearned", "earn_scored", "app_guess", "drop_how", "sec_app", "sec_by_andy", "parts_by_andy", "fill_checked"}
+QUIET_KEYS = {"relearned", "earn_scored", "app_guess", "drop_how", "sec_app", "sec_by_andy", "parts_by_andy", "parts_kept", "fill_checked"}
 
 
 QUIET_WHYS = {"parts: app guess on open"}  # the app tidying a song just because he opened it
@@ -2624,6 +2624,7 @@ def _save_song(rel: str, edit: dict):
         fields["cut_at"] = None  # new or moved part loops wait for the one-button cut again
     if "parts" in edit:  # parts that only moved with the music (a warp marker moved, Andy 02:26 Dec 15) stay the app's own
         fields["parts_by_andy"] = True if not edit.get("parts_follow") else bool(mark_of(song).get("parts_by_andy"))
+        fields["parts_kept"] = True  # Andy 2026-12-22 04:48: parts that followed their audio stay put (SongFormer's aren't re-snapped)
     elif "drop" in edit and not mark_of(song).get("parts_by_andy"):
         fields["parts"] = None  # a new 1.1.1: the app's parts (counted from it) are guessed again
     elif "section" in edit and isinstance(edit["section"], list):  # the Section is the start of the part after 1.1.1: that part follows it
@@ -3160,8 +3161,9 @@ def song_parts(rel: str, again: bool = False, save: bool = False) -> dict:
     for a new guess, or he Set the song. Saving the song with his own parts saves those as usual."""
     s = rel_to_path(rel)
     m = mark_of(s)
-    if not m.get("parts_by_andy"):
-        # Andy 2026-12-22: songs SongFormer was run on (his test songs first) take its parts, on his bars
+    if not m.get("parts_by_andy") and not (m.get("parts_kept") and m.get("parts") and not again):
+        # Andy 2026-12-22: songs SongFormer was run on (his test songs first) take its parts, on his bars, until saved
+        # parts exist (a Bar 1 move keeps Scan's parts on their audio: they are not snapped to the new bars again)
         import songformer as SF
         sf = SF.parts_for(s, rel)
         if sf is not None:

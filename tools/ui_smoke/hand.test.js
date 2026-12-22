@@ -103,6 +103,10 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
     S.warp = handMine(S.warp).filter((m) => m[0] <= 0).concat([[4, +(b1 + 4 * spb).toFixed(3)], [8, +(b1 + 8 * spb).toFixed(3)], [16, +(b1 + 16 * spb).toFixed(3)]]).sort((x, y) => x[1] - y[1]);
     handMove1(b1 + 9 * spb); const after = handMine(S.warp).map((m) => m[0]), one = S.warp.find((m) => m[0] === 0)[1], undo = S.undo.length > u0;
     S.warp = w0; handQKeep(new Set(q0)); return { after, one, want: b1 + 9 * spb, undo }; });
+  const stay = await p.evaluate(() => { const w0 = S.warp.map((m) => m.slice()), e0 = S.edit.parts, b1 = S.warp.find((m) => m[0] === 0)[1], spb = 60 / S.hand.bpm;
+    S.warp = [[0, b1], [200, +(b1 + 200 * spb).toFixed(3)]]; handFix(); S.edit.parts = [{ b: 0, name: 'Intro' }, { b: 16, name: 'Verse' }, { b: 48, name: 'Chorus' }]; S.wfSkip = true; draw();
+    const t0 = partsNow().map((q) => secAt(q.b)); handMove1(b1 + 3 * spb); draw(); const t1 = partsNow().map((q) => secAt(q.b)); S.warp = w0; S.edit.parts = e0; delete S.edit.parts_follow; S.wfSkip = true; draw(); return { t0, t1 }; });
+  ok('H10q by hand, moving Bar 1 leaves every part on its audio (the one on Bar 1 too)', stay.t1.length === 3 && stay.t1.every((t, i) => Math.abs(t - stay.t0[i]) < 0.6), stay);
   ok('H10o Bar 1 can pass warp markers: the 2 it crosses go, the one after stays, one undo', Math.abs(pass1.one - pass1.want) < 0.002 && pass1.after.filter((b) => b > 0).length === 1 && pass1.undo, pass1);
   // Andy 19:3x Dec 21 (My Boy: opening at 68, then 90, all set at 90): where Scan hears a steady stretch at another speed,
   // Q follows it (one marker per beat played) instead of adding beats that aren't there

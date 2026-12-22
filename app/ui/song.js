@@ -349,7 +349,7 @@ const M = () => Object.assign({}, S.info.mark || {}, S.edit);
 const FILL_NAMES = { 1: 'fill1', 2: 'fill2', 3: 'fill3', 4: 'fill4', off: 'fill16' };
 const fillTag = (k) => (S.info && S.info.fill_names || FILL_NAMES)[k] || 'fill';
 const fillKind = (b0) => { const bl = barLen(), j = ((Math.round(bpos(b0) * 4) % (bl * 4)) + bl * 4) % (bl * 4); return j % 4 === 0 ? String(j / 4 + 1) : 'off'; };
-function barLen() { return 4; }  // Andy 02:13 Dec 15: always 4/4, like Live (a waltz is one waltz bar per beat)
+function barLen() { return 4; }
 const fillsNew = () => !!(S.info && S.info.fill_names);  // a server without ADR 0076 keeps the one Fill box
 function fillsNow() { const m = M(); if (!fillsNew()) return m.fill ? [{ kind: fillKind(beatAt(+m.fill[0])), t: m.fill, by: m.fill_how === 'fill finder' && !('fill' in S.edit) ? 'app' : 'andy' }] : []; if (m.fills) return m.fills; const p = S.pred && S.pred.rel === S.song ? S.pred.fills : null; return (p || []).map((f) => Object.assign({}, f, { by: 'app' })); }
 function regions() {
@@ -807,11 +807,10 @@ function renumberFrom(d, k) { S.wfSkip = true;  /* its own shift of parts/loops 
   if (!d || !S.warp) return; const r3 = (x) => Math.round((x - d) * 1000) / 1000;
   S.warp = S.warp.map((m, i) => [i === k ? 0 : r3(m[0]), m[1]]);
   const mm = M(), sh = (o) => Object.fromEntries(Object.entries(o || {}).map(([t, b]) => [t, b - d]));
-  /* Andy 01:48 Dec 15: the part (and loop) that started on the Groove moves with it, unless another part start lies between */
-  const lo = Math.min(0, d), hi = Math.max(0, d), between = (mm.parts || []).some((q) => Math.abs(q.b) > 0.01 && q.b >= lo - 0.01 && q.b <= hi + 0.01);  /* a part start between, or on the new spot */
-  const onOne = (q) => Math.abs(q.b) < 0.01 && !between;
-  if ((mm.parts || []).length) S.edit.parts = mm.parts.map((q) => ({ ...q, b: onOne(q) ? 0 : r3(q.b) }));
-  if ((mm.loops || []).length) S.edit.loops = mm.loops.map((q) => ({ ...q, b: onOne(q) ? 0 : r3(q.b) }));
+  /* Andy 2026-12-22 04:48 "keep the parts with their audio, Bar 1 independent": every part and loop, the one on the 1 too, stays on its music */
+  if ((mm.parts || []).length && !(mm.parts_by_andy || (S.info.mark && S.info.mark.parts_by_andy))) S.edit.parts_follow = true;  // Scan's parts stay Scan's (scored as guesses)
+  if ((mm.parts || []).length) S.edit.parts = mm.parts.map((q) => ({ ...q, b: r3(q.b) }));
+  if ((mm.loops || []).length) S.edit.loops = mm.loops.map((q) => ({ ...q, b: r3(q.b) }));
   if (mm.section && mm.section[0] != null) S.edit.section = [r3(+mm.section[0]), mm.section[1]];
   for (const id of ['secA', 'secB']) if (Array.isArray(mm[id]) && mm[id].length === 2) S.edit[id] = [r3(mm[id][0]), r3(mm[id][1])];
   S.p0 -= d; if (S.cursor != null) S.cursor = Math.abs(S.cursor) < 0.01 ? 0 : r3(S.cursor);  /* Andy 01:49: a play-from line on the Groove moves with it */ if (S.lastPlayed != null) S.lastPlayed = r3(S.lastPlayed); if (S.selRange) S.selRange = [r3(S.selRange[0]), r3(S.selRange[1])];
