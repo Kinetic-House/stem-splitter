@@ -60,5 +60,11 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   await p.evaluate(() => { S.selRange = [0, 8]; draw(); }); await p.keyboard.press('1'); await p.waitForTimeout(600);
   const in1 = await p.evaluate(() => ({ b1: S.warp.find((m) => m[0] === 0)[1], ps: partsNow().map((x) => [x.b, x.name]) }));
   ok('P12 naming a highlight Intro never moves Bar 1', Math.abs(in1.b1 - in0) < 0.001 && in1.ps.some((x) => x[0] === 0 && x[1] === 'Intro'), { in0, in1 });
+  // Andy 2026-12-22 06:03: his highlight over Scan's guesses always takes, and the walk's stops follow
+  await p.evaluate(() => { setParts([{ b: 0, name: 'Verse', src: 'songformer' }, { b: 16, name: 'Chorus', src: 'songformer' }, { b: 32, name: 'Bridge', src: 'songformer' }, { b: 48, name: 'Outro', src: 'songformer' }]); rlPartsEdited(); });
+  await p.evaluate(() => { S.selRange = [-4, 8]; draw(); }); await p.keyboard.press('2'); await p.waitForTimeout(300);
+  await p.evaluate(() => { S.selRange = [40, 52]; draw(); }); await p.keyboard.press('8'); await p.waitForTimeout(300);
+  const ov = await p.evaluate(() => ({ ps: partsNow().map((x) => [x.b, x.name]), stops: RL.qs.filter((q) => q.k === 'pline').map((q) => q.b) }));
+  ok('P13 a highlight over Scan\'s parts always takes (across Bar 1, an Outro before Scan\'s), and the stops follow', JSON.stringify(ov.ps) === JSON.stringify([[-4, 'Verse'], [8, 'Verse'], [16, 'Chorus'], [32, 'Bridge'], [40, 'Outro']]) && JSON.stringify(ov.stops) === JSON.stringify([-4, 8, 16, 32, 40]), ov);
   ok('P10 no page errors', errs.length === 0, errs);
   console.log(`${pass}/${pass + fail} parts-test checks passed`); await b.close(); process.exit(fail ? 1 : 0); })();

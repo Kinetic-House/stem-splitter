@@ -66,6 +66,10 @@ function rlBuild(step) {
   return qs;
 }
 // the Lane changed (a fix, or a section finished): the open lane question keeps its place, the text follows
+// his own part over Scan's (Andy 2026-12-22 06:03): the Parts test's stops are rebuilt from the parts as they are now, and
+// the walk goes on from the line it was on (or the next one), so it never stops on a line that has gone
+function rlPartsEdited() { const q = rlQ(); if (!railsOn() || RL.step !== 2 || !(typeof tPartsOnly === 'function' && tPartsOnly()) || !q || q.k !== 'pline') return;
+  RL.qs = rlBuild(2); const j = RL.qs.findIndex((x) => x.b >= q.b - 0.6); RL.i = j < 0 ? Math.max(0, RL.qs.length - 1) : j; rlBar(); }
 function rlPartsArrived(rel) { if (railsOn() && S.song === rel && RL.rel === rel && RL.step === 2 && RL.qs.some((q) => q.k === 'wait')) rlStart(2); }
 function rlLaneChanged(k) { const q = rlQ(); if (!railsOn() || !q || q.k !== 'lane' || q.st !== k) return; for (const x of RL.qs) if (x.k === 'lane') x.done = sbOk(k, x.b); rlBar(); }
 const LANE_Q = { drm: 'Drum groove right?', ton: 'Chords right?', vox: 'Voices right?' };

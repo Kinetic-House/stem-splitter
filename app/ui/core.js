@@ -261,11 +261,17 @@ function selToPart(a, b, nm) {
   /* Andy 2026-12-22 05:03: naming a highlight Intro never moves Bar 1 (parts and Bar 1 are independent; replaces Dec 15's
      "where the intro highlight ends is Bar 1") */
   const ps0 = partsNow(), bl = barLen();
-  const atEnd = ps0.filter((p) => p.b <= b + 0.01).pop(), keep = ps0.filter((p) => (p.b < a - 0.01 && nm !== 'Intro') || p.b > b + 0.01 || Math.abs(p.b) < 0.01 && Math.abs(a) > 0.01 && Math.abs(b) > 0.01);  // the Intro is first: parts before it go
-  const out = keep.filter((p) => Math.abs(p.b - a) > 0.01 && Math.abs(p.b - b) > 0.01).concat([{ b: a, name: nm, by: 'andy' }]);
+  // Andy 2026-12-22 06:03 "put a section over guesses, sometimes it doesn't let me and jumps around": his highlight replaces
+  // every part under it (Bar 1 is no exception now); the part under its end carries on after it (an Outro over an Outro is just one Outro);
+  // a GUESSED Intro left after his part, or a guessed Outro left before one, becomes Instrumental instead of blocking him
+  const atEnd = ps0.filter((p) => p.b <= b + 0.01).pop(), keep = ps0.filter((p) => (p.b < a - 0.01 && nm !== 'Intro') || p.b > b + 0.01);  // the Intro is first: parts before it go
+  let out = keep.filter((p) => Math.abs(p.b - a) > 0.01 && Math.abs(p.b - b) > 0.01).concat([{ b: a, name: nm, by: 'andy' }]);
   const endP = ps0.find((p) => Math.abs(p.b - b) < 0.01);
-  if (endP) out.push(endP); else if (atEnd && b < beatAt(S.full.dur) - bl / 2) out.push({ b, name: atEnd.name, by: 'andy' });
-  partUndo(); setParts(out); S.selRange = null; S.sel = 'part'; S.selPart = partsNow().findIndex((p) => Math.abs(p.b - a) < 0.01);
+  if (endP) out.push(endP); else if (atEnd && !(atEnd.name === nm && (PART_TYPE[nm] || {}).place === 'last') && b < beatAt(S.full.dur) - bl / 2) out.push({ b, name: atEnd.name, by: 'andy' });
+  out.sort((x, y) => x.b - y.b);
+  out = out.map((p, i) => { const t = PART_TYPE[p.name], mine = p.by === 'andy'; if (!t || mine) return p;
+    const off = t.place === 'first' ? i > 0 : t.place === 'last' && out.slice(i + 1).some((q) => q.name); return off ? { ...p, name: 'Instrumental' } : p; });
+  partUndo(); if (setParts(out) === false) return; if (typeof rlPartsEdited === 'function') rlPartsEdited(); S.selRange = null; S.sel = 'part'; S.selPart = partsNow().findIndex((p) => Math.abs(p.b - a) < 0.01);
   const L = Math.round((b - a) / bl * 10) / 10; draw(); updateHdr(); toast(`${nm}: ${fmtBeat(a)} to ${fmtBeat(b)} (${L} bar${L === 1 ? '' : 's'})`, 1500); }
 /* Andy 06:10 Dec 16: click the waveform while it plays, then a number = that part starts where you CLICKED (playback
    carries on). The click spot holds for 2 bars of play; after that, or with no click, a key lands at the playhead. */
