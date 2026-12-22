@@ -6,7 +6,8 @@ on the Mac (tools/songformer_run.py), and leaves one file per song here: STATE/s
 file, so only they get its parts (Andy's card: the 67 test songs first, the rest keep the old guesses until it's scored).
 
 Andy's rules, turning its segments into parts on his bars:
-- Names: SongFormer's 7 (Intro, Verse, Pre, Chorus, Bridge, Instrumental, Outro). "silence" is no part: the part
+- Names: SongFormer's 7 (Intro, Verse, Pre, Chorus, Bridge, Instrumental, Outro). Post (his 8th, back by his card the
+  same night) is never guessed: SongFormer has no post-chorus; his Post parts teach a later add-on. "silence" is no part: the part
   before it runs on. An Intro anywhere but first and an Outro with a named part after it become Instrumental (the
   app's place rules: Intro always first, Outro always last).
 - Starts: every part starts on a bar's 1 (snapped to the nearest bar line of his grid). A pickup stays in the part
