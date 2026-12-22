@@ -3872,9 +3872,9 @@ RESCAN_UNDO = "rescan"
 
 
 def _his_work(rel: str, m: dict, x: dict, ans: dict) -> bool:
-    """Andy 2026-12-16 08:07: 'Rescan this folder' never touches a song he set or answered."""
-    return bool(m.get("locked") or m.get("confirmed") or m.get("parts_by_andy") or m.get("sec_by_andy")
-                or m.get("fill_checked") or x.get("reviewed") or rel in ans)
+    """Andy 2026-12-16 08:07: 'Rescan this folder' never touches a song he set or answered (hiswork.Work)."""
+    import hiswork
+    return hiswork.Work(m, None, x, rel in ans).his_work
 
 
 # Andy 2026-12-20 (card: one smart Rescan): bump when Scan's own rules change, so Rescan counts every song scanned
@@ -3896,14 +3896,11 @@ def scan_sig(p: Path) -> str:
     return hashlib.sha1(blob.encode()).hexdigest()[:12]
 
 
-def _checked_beats(rel: str, ck: dict) -> bool:
-    return bool(ck.get(rel, set()) & {0, 7})  # he checked or fixed its Beats or Bar 1 (train.checked_steps)
-
-
 def keeps(rel: str, m: dict, x: dict, ans: dict, ck: dict) -> bool:
     """Andy 2026-12-20: the one keep-rule for every redo of Scan. A song he set, answered, or whose Beats or Bar 1 he
-    checked never changes."""
-    return _his_work(rel, m, x, ans) or _checked_beats(rel, ck)
+    checked never changes (hiswork.Work.keeps; ck = train.checked_steps())."""
+    import hiswork
+    return hiswork.Work(m, {"checked": ck.get(rel) or ()}, x, rel in ans).keeps
 
 
 def _checked() -> dict:
