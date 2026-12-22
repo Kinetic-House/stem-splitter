@@ -267,7 +267,7 @@ function selToPart(a, b, nm) {
   const atEnd = ps0.filter((p) => p.b <= b + 0.01).pop(), keep = ps0.filter((p) => (p.b < a - 0.01 && nm !== 'Intro') || p.b > b + 0.01);  // the Intro is first: parts before it go
   let out = keep.filter((p) => Math.abs(p.b - a) > 0.01 && Math.abs(p.b - b) > 0.01).concat([{ b: a, name: nm, by: 'andy' }]);
   const endP = ps0.find((p) => Math.abs(p.b - b) < 0.01);
-  if (endP) out.push(endP); else if (atEnd && !(atEnd.name === nm && (PART_TYPE[nm] || {}).place === 'last') && b < beatAt(S.full.dur) - bl / 2) out.push({ b, name: atEnd.name, by: 'andy' });
+  if (endP) out.push(endP); else if (atEnd && !(atEnd.name === nm && (PART_TYPE[nm] || {}).place === 'last') && b < beatAt(S.full.dur) - bl / 2) out.push(atEnd.by === 'andy' ? { b, name: atEnd.name, by: 'andy' } : { ...atEnd, b });  // a guess carried on stays Scan's (so a guessed Intro there becomes Instrumental, not a block)
   out.sort((x, y) => x.b - y.b);
   out = out.map((p, i) => { const t = PART_TYPE[p.name], mine = p.by === 'andy'; if (!t || mine) return p;
     const off = t.place === 'first' ? i > 0 : t.place === 'last' && out.slice(i + 1).some((q) => q.name); return off ? { ...p, name: 'Instrumental' } : p; });
