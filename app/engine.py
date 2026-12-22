@@ -252,8 +252,10 @@ def norm_mark(e: dict) -> dict:
 
 
 def mark_of(song: Path) -> dict:
-    """One song's marks from its notebook (a copy; {} when it has none)."""
-    return _nb().read(Path(song))
+    """One song's marks from its notebook (a copy; {} when it has none). His old parts, saved before parts said who
+    made them, come with "by": "andy" (partowner.stamped)."""
+    import partowner
+    return partowner.stamped(_nb().read(Path(song)))
 
 
 def load_marks(folder: Path) -> dict:
@@ -266,7 +268,8 @@ def load_marks(folder: Path) -> dict:
     for k in kids:
         m = nb.read(k)
         if m:
-            out[k.stem] = m
+            import partowner
+            out[k.stem] = partowner.stamped(m)
     return out
 
 
@@ -2637,8 +2640,9 @@ def _save_song(rel: str, edit: dict):
                                    "launch", "quant", "quant_all", "velocity", "secA", "secB", "section", "fills", "parts", "loops") if k in edit}
     if "loops" in edit:
         fields["cut_at"] = None  # new or moved part loops wait for the one-button cut again
-    if "parts" in edit:  # parts that only moved with the music (a warp marker moved, Andy 02:26 Dec 15) stay the app's own
-        fields["parts_by_andy"] = True if not edit.get("parts_follow") else bool(mark_of(song).get("parts_by_andy"))
+    if "parts" in edit:  # whose each part is comes with the part (app/partowner.py); the song flag is made from them
+        import partowner
+        fields.update(partowner.save_fields(fields["parts"], mark_of(song), bool(edit.get("parts_mine"))))
         fields["parts_kept"] = True  # Andy 2026-12-22 04:48: parts that followed their audio stay put (SongFormer's aren't re-snapped)
     elif "drop" in edit and not mark_of(song).get("parts_by_andy"):
         fields["parts"] = None  # a new 1.1.1: the app's parts (counted from it) are guessed again

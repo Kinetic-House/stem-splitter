@@ -52,9 +52,15 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   const g0 = await p.evaluate(() => partsNow().map((x) => secAt(x.b)));
   const bx = await p.evaluate(() => { const r = $('#ruler').getBoundingClientRect(), w = $('#cv').getBoundingClientRect(); return { x: w.left + beatToX(0, w.width), y: r.top + r.height / 2, x2: w.left + beatToX(2, w.width) }; });
   await p.mouse.move(bx.x, bx.y); await p.mouse.down(); await p.mouse.move(bx.x + 10, bx.y, { steps: 3 }); await p.mouse.move(bx.x2, bx.y, { steps: 8 }); await p.mouse.up(); await p.waitForTimeout(3000);
-  const g1 = await p.evaluate(() => ({ t: partsNow().map((x) => secAt(x.b)), bs: partsNow().map((x) => x.b), b1: S.warp.find((m) => m[0] === 0)[1], follow: !!S.edit.parts_follow }));
+  const g1 = await p.evaluate(() => ({ t: partsNow().map((x) => secAt(x.b)), bs: partsNow().map((x) => x.b), b1: S.warp.find((m) => m[0] === 0)[1], follow: !S.edit.parts_mine && partsNow().every((x) => x.by !== 'andy') }));
   const srv = await p.evaluate(async () => (await api('/api/song/parts', { rel: S.song })).parts.map((q) => q.b));
   ok('P11 moving Bar 1 leaves every part on its audio, the one on Bar 1 too, and the server keeps them (Scan\'s stay Scan\'s)', g0.length > 1 && g1.t.length === g0.length && g1.t.every((t, i) => Math.abs(t - g0[i]) < 0.02) && g1.follow && JSON.stringify(srv) === JSON.stringify(g1.bs), { g0, g1, srv });
+  // Dec 22 idea 2: a part he names, then Bar 1 dragged before Set: the save keeps it his (it was saved as Scan's)
+  await p.evaluate(() => { const ps = partsNow(); setParts(ps.map((q, i) => (i === 1 ? { ...q, name: 'Bridge', by: 'andy' } : q))); });
+  { const c = await p.evaluate(() => { const r = $('#ruler').getBoundingClientRect(), w = $('#cv').getBoundingClientRect(); return { x: w.left + beatToX(0, w.width), y: r.top + r.height / 2, x2: w.left + beatToX(-2, w.width) }; });
+    await p.mouse.move(c.x, c.y); await p.mouse.down(); await p.mouse.move(c.x - 10, c.y, { steps: 3 }); await p.mouse.move(c.x2, c.y, { steps: 8 }); await p.mouse.up(); await p.waitForTimeout(3000); }
+  const own = await p.evaluate(async () => { const r = await api('/api/song/parts', { rel: S.song }); return { by: r.by, his: r.parts.filter((q) => q.by === 'andy').map((q) => q.name) }; });
+  ok('P11b a part he named, then Bar 1 dragged before Set: the server keeps it his', own.by === 'andy' && own.his.includes('Bridge'), own);
   // Andy 2026-12-22 05:03: highlight the opening and press 1 (Intro): Bar 1 stays where it is
   const in0 = await p.evaluate(() => S.warp.find((m) => m[0] === 0)[1]);
   await p.evaluate(() => { S.selRange = [0, 8]; draw(); }); await p.keyboard.press('1'); await p.waitForTimeout(600);

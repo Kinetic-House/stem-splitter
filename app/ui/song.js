@@ -808,7 +808,6 @@ function renumberFrom(d, k) { S.wfSkip = true;  /* its own shift of parts/loops 
   S.warp = S.warp.map((m, i) => [i === k ? 0 : r3(m[0]), m[1]]);
   const mm = M(), sh = (o) => Object.fromEntries(Object.entries(o || {}).map(([t, b]) => [t, b - d]));
   /* Andy 2026-12-22 04:48 "keep the parts with their audio, Bar 1 independent": every part and loop, the one on the 1 too, stays on its music */
-  if ((mm.parts || []).length && !(mm.parts_by_andy || (S.info.mark && S.info.mark.parts_by_andy))) S.edit.parts_follow = true;  // Scan's parts stay Scan's (scored as guesses)
   if ((mm.parts || []).length) S.edit.parts = mm.parts.map((q) => ({ ...q, b: r3(q.b) }));
   if ((mm.loops || []).length) S.edit.loops = mm.loops.map((q) => ({ ...q, b: r3(q.b) }));
   if (mm.section && mm.section[0] != null) S.edit.section = [r3(+mm.section[0]), mm.section[1]];
@@ -974,7 +973,7 @@ function wfItems() { const out = [], m = M();
   const g = S.tg && S.tg.marks && S.tg.marks.parts; if (g) g.forEach((p, i) => p.b != null && out.push({ k: 'gparts', i, b: +p.b }));
   for (const x of out) x.t = secAt(x.b); return out; }
 function wfSet(x, b) { b = Math.round(b * 1000) / 1000; if (Math.abs(b - x.b) < 1e-4) return false;
-  if (x.k === 'parts') { if (!S.edit.parts) { S.edit.parts = ((S.info.mark && S.info.mark.parts) || []).map((p) => Object.assign({}, p)); S.edit.parts_follow = true; } S.edit.parts[x.i].b = b; }
+  if (x.k === 'parts') { if (!S.edit.parts) { S.edit.parts = ((S.info.mark && S.info.mark.parts) || []).map((p) => Object.assign({}, p)); } S.edit.parts[x.i].b = b; }
   else if (x.k === 'loops') { if (!S.edit.loops) S.edit.loops = ((S.info.mark && S.info.mark.loops) || []).map((l) => Object.assign({}, l)); S.edit.loops[x.i].b = b; }
   else if (x.k === 'secA' || x.k === 'secB') { if (!S.edit[x.k]) { if (!Array.isArray(M()[x.k])) return false; S.edit[x.k] = M()[x.k].slice(); } S.edit[x.k][x.i] = b; }
   else if (x.k === 'gparts') S.tg.marks.parts[x.i].b = b;
