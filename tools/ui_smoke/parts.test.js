@@ -47,5 +47,13 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   ok('P8 the last Enter keeps his parts and Scan\'s guess, opens the next song', d.now !== rel && d.by && d.done && d.g && d.g.length === 4 && d.mk.map((x) => x.name).join() === 'Verse,Bridge,Post,Bridge,Bridge,Outro', d);
   const sc = await p.evaluate(async () => { const T = await api('/api/tests'); const r = T.runs.find((x) => x.kind === 'parts'); return { done: r.done.length, sc: r.score.part_lines }; });
   ok('P9 the Parts test scores each line: same bar + same name (3 of his 6 right: his Post counts too)', sc.done === 1 && sc.sc[0] === 3 && sc.sc[1] === 6, sc);
+  // Andy 2026-12-22 04:48: dragging Bar 1 leaves every part on its audio, the one on Bar 1 too
+  await p.waitForFunction(() => S.partsFor === S.song && partsNow().length > 1, null, { timeout: 15000 }).catch(() => {});
+  const g0 = await p.evaluate(() => partsNow().map((x) => secAt(x.b)));
+  const bx = await p.evaluate(() => { const r = $('#ruler').getBoundingClientRect(), w = $('#cv').getBoundingClientRect(); return { x: w.left + beatToX(0, w.width), y: r.top + r.height / 2, x2: w.left + beatToX(2, w.width) }; });
+  await p.mouse.move(bx.x, bx.y); await p.mouse.down(); await p.mouse.move(bx.x + 10, bx.y, { steps: 3 }); await p.mouse.move(bx.x2, bx.y, { steps: 8 }); await p.mouse.up(); await p.waitForTimeout(3000);
+  const g1 = await p.evaluate(() => ({ t: partsNow().map((x) => secAt(x.b)), bs: partsNow().map((x) => x.b), b1: S.warp.find((m) => m[0] === 0)[1], follow: !!S.edit.parts_follow }));
+  const srv = await p.evaluate(async () => (await api('/api/song/parts', { rel: S.song })).parts.map((q) => q.b));
+  ok('P11 moving Bar 1 leaves every part on its audio, the one on Bar 1 too, and the server keeps them (Scan\'s stay Scan\'s)', g0.length > 1 && g1.t.length === g0.length && g1.t.every((t, i) => Math.abs(t - g0[i]) < 0.02) && g1.follow && JSON.stringify(srv) === JSON.stringify(g1.bs), { g0, g1, srv });
   ok('P10 no page errors', errs.length === 0, errs);
   console.log(`${pass}/${pass + fail} parts-test checks passed`); await b.close(); process.exit(fail ? 1 : 0); })();
