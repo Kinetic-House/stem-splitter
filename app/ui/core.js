@@ -115,7 +115,8 @@ const SB = { ton: null, busy: {} };
 // Andy 21:55 Dec 16: in Learn a Lane fix is a draft until the step is saved; outside Learn it saves at once
 const laneDraft = () => typeof railsOn === 'function' && railsOn();
 function sbPut(k, rel, r) { SB[k] = { rel, v: r.blocks, scan: r.scan || null, names: r.names, ok: r.ok || [], sections: r.sections || [], draft: !!r.draft, cuts: r.cuts || null }; if (S.song === rel) draw(); return SB[k]; }  // rails and Results follow it with hooks
-function stemBarKind() { return S.warp && ['ton', 'drm', 'vox'].includes(S.clip) ? S.clip : null; }
+function stemBarKind() { if (typeof tPartsOnly === 'function' && tPartsOnly()) return null;  /* the Parts test keeps the parts bar whatever stem plays (Andy 2026-12-22) */
+  return S.warp && ['ton', 'drm', 'vox'].includes(S.clip) ? S.clip : null; }
 function stemBarLoad(k, rel = S.song) { return api('/api/song/lane', { rel, stem: k }).then((r) => sbPut(k, rel, r)); }
 function stemBarData(k) { const d = SB[k]; if (d && d.rel === S.song) return typeof sbView === 'function' ? sbView(k, d) : d.v;  // his unsaved starts first (stembar.js)
   if (!SB.busy[k + S.song]) { const rel = S.song; SB.busy[k + rel] = 1; stemBarLoad(k, rel).catch(() => {}).finally(() => { delete SB.busy[k + rel]; }); }
