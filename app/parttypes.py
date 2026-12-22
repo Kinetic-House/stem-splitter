@@ -19,17 +19,18 @@ TYPES = (
     {"name": "Bridge", "short": "Bridge", "numbered": True, "place": None},
     {"name": "Instrumental", "short": "Instr", "numbered": True, "place": None},
     {"name": "Outro", "short": "Outro", "numbered": False, "place": "last"},    # Andy 2026-12-17: back, only a new ending part
+    {"name": "Post", "short": "Post", "numbered": True, "place": None},  # Andy's card 2026-12-22: back as the 8th, so his post-choruses teach a later add-on (SongFormer has none)
 )
 for i, t in enumerate(TYPES):
-    t["key"] = "`" if i == 0 else str(i + 1)  # ` Intro, 2 Verse ... 7 Outro (1 is Bar 1)
+    t["key"] = "`" if i == 0 else str(i + 1)  # ` Intro, 2 Verse ... 7 Outro, 8 Post (1 is Bar 1)
 
 NAMES = tuple(t["name"] for t in TYPES)
 BY_NAME = {t["name"]: t for t in TYPES}
 
 # Old names in saved answers -> today's types (Andy 2026-12-14 00:19 local: Pre-chorus = Pre, Build-up = Pre, ...).
-# Andy 2026-12-22: Post reads as Chorus, Break as Instrumental (SongFormer's names).
-OLD_NAMES = (("Pre-chorus", "Pre"), ("Post-chorus", "Chorus"), ("Build-up", "Pre"), ("Breakdown", "Instrumental"), ("Groove A", "Instrumental"),
-             ("Groove B", "Instrumental"), ("Groove C", "Instrumental"), ("Post", "Chorus"), ("Break", "Instrumental"))
+# Andy 2026-12-22: Break reads as Instrumental (SongFormer's names); Post stays Post (his card, same night).
+OLD_NAMES = (("Pre-chorus", "Pre"), ("Post-chorus", "Post"), ("Build-up", "Pre"), ("Breakdown", "Instrumental"), ("Groove A", "Instrumental"),
+             ("Groove B", "Instrumental"), ("Groove C", "Instrumental"), ("Break", "Instrumental"))
 
 
 def labels(names) -> list:

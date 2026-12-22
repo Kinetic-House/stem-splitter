@@ -28,7 +28,7 @@
   --ful:#2f86ff;--drm:#ff2b2b;--ton:#ffd500;--vox:#22e05a;--drm-soft:#ff9a9a;--drm-pale:#ffd0d0;--fill-label:#ff7aa2;
   --ful-ink:#0a0a0a;/* the main waveform stays black on the grey bars */--ful-text:#6aa6ff;--drm-text:#ff8080;
   /* part types (DESIGN.md section 1): parts, loops, fills, pads and Push pads; all read with black text */
-  --part-intro:#c49b40;--part-verse:#8dfce8;--part-pre:#96a6f9;--part-chorus:#d45d9e;--part-bridge:#79fbaf;--part-instrumental:#ca72de;--part-outro:#f2a948;/* Outro (Andy 2026-12-17): orange, next to Intro's gold in the palette's top row *//* from Live's clip colour palette, top row (Andy 2026-12-17: "most cohesive yet contrasting") */
+  --part-intro:#c49b40;--part-verse:#8dfce8;--part-pre:#96a6f9;--part-chorus:#d45d9e;--part-post:#cbf94f;--part-bridge:#79fbaf;--part-instrumental:#ca72de;--part-outro:#f2a948;/* Outro (Andy 2026-12-17): orange, next to Intro's gold in the palette's top row *//* from Live's clip colour palette, top row (Andy 2026-12-17: "most cohesive yet contrasting") */
   /* warp-marker labels */
   --mark-warp:#f3b166;/* a plain warp marker tab (by-hand Quantize ticks too) */--mark-drop:#111111;--mark-intro:#d2b48c;--mark-section:#efe3a0;
   /* Andy's later picks (Dec 15) that DESIGN.md doesn't list yet: closed padlock yellow, ring key green for finished */

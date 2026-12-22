@@ -27,13 +27,13 @@ STEMS = ["ful", "drm", "ton", "vox"]
 CHAIN = {"Full": "ful", "Drums": "drm", "Tonal": "ton", "Vocal": "vox"}
 WARP = {"Beats": 0, "Tones": 1, "Texture": 2, "Re-Pitch": 3, "Complex": 4, "Complex Pro": 6}
 PADS = 16
-OLD_TYPE = {"Post": "Chorus", "Break": "Instrumental"}  # part types renamed Dec 22 (parttypes.OLD_NAMES)
+OLD_TYPE = {"Break": "Instrumental"}  # part types renamed Dec 22 (parttypes.OLD_NAMES)
 MAX_SLOTS = 4
 FADE = 18  # Stems knob crossfade width between two stems that aren't priority (Andy's template: 16-22)
 DEFAULT_STEM = {"vol": -12.0, "hp": 0, "warp": "Complex Pro", "play": "Gate", "prio": False}
 DEFAULT_RACK = {
-    "pads": [["Intro", "Outro"], ["Verse"], ["Pre"], ["Chorus"], ["Bridge"], ["Instrumental"], ["Fills"]]
-    + [[] for _ in range(9)],
+    "pads": [["Intro", "Outro"], ["Verse"], ["Pre"], ["Chorus"], ["Post"], ["Bridge"], ["Instrumental"], ["Fills"]]
+    + [[] for _ in range(8)],
     "stems": {"ful": dict(DEFAULT_STEM, prio=True), "drm": dict(DEFAULT_STEM, warp="Beats"), "ton": dict(DEFAULT_STEM), "vox": dict(DEFAULT_STEM)},
 }
 DEFAULT_EXPORT = {"rackFolder": "", "rackTags": "On", "rackMissing": "Empty"}
@@ -45,7 +45,7 @@ def clean(rack: dict | None) -> dict:
     rack = rack if isinstance(rack, dict) else {}
     pads = list(rack.get("pads") or [])[:PADS]
     pads = [[str(s)[:40] for s in (p or [])[:MAX_SLOTS] if str(s).strip()] for p in pads] + [[] for _ in range(PADS - len(pads))]
-    # Andy 2026-12-22: Post is Chorus now and Break is Instrumental. A pad naming the old type takes the new name,
+    # Andy 2026-12-22: Break is Instrumental now (Post stayed, his card). A pad naming the old type takes the new name,
     # unless a pad before it already holds that name (then the slot goes, so a part never plays from two pads).
     seen, out = set(), []
     for p in pads:

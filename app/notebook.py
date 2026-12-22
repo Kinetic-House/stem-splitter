@@ -606,8 +606,8 @@ from parttypes import OLD_NAMES as OLD_PART_NAMES  # noqa: E402  (the part-type 
 
 def pre_name(v):
     """Andy 2026-12-13 23:21: "Pre-chorus" is called "Pre" across the whole app (old saved names read as Pre).
-    2026-12-14: Build-up reads as Pre, Groove A/B/C as Instrumental. 2026-12-22 (SongFormer's 7 names): Post and
-    Post-chorus read as Chorus, Break and Breakdown as Instrumental."""
+    2026-12-14: Build-up reads as Pre, Groove A/B/C as Instrumental. 2026-12-22 (SongFormer's 7 names + Post, his card):
+    Post-chorus reads as Post, Break and Breakdown as Instrumental."""
     if not isinstance(v, str):
         return v
     for a, b in OLD_PART_NAMES:
