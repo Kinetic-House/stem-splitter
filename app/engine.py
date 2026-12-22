@@ -1057,6 +1057,13 @@ def _analyze_song_(sp: str, need_drop: bool, keys_too: bool = True) -> dict:
     except Exception:  # noqa: BLE001  no Keysh, or it failed: the parent runs the key check itself
         pass
     tick("key")
+    try:  # Andy 09:39 Dec 22: chords are read here, 4 songs at once, and saved (chords4) for the parent to find
+        ton = stem_path(s, "ton")
+        if ton:
+            _chord_frames(ton, s)
+    except Exception as e:  # noqa: BLE001  the parent reads them itself
+        out["chords_err"] = str(e)[:200]
+    tick("chords")
     try:
         out["pre"] = _pre_checks(s, b, d, out.get("voted"), need_drop and out.get("voted") is not None)
     except Exception as e:  # noqa: BLE001
