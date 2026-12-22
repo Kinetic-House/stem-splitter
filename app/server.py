@@ -273,15 +273,10 @@ class H(BaseHTTPRequestHandler):
                 self._json(E.grid_undo(body["rel"]))
             elif u.path == "/api/song/save":
                 ed = dict(body.get("edit") or {})
-                lc = ed.pop("lane_cuts", None)  # the stem bars' starts wait for Set too (Andy 19:43 Dec 17)
-                if lc:
-                    import lanes
-                    lanes.check_cuts(lc)  # a bad name refuses the whole save, before anything is written
-                r = E.save_song(body["rel"], ed)
-                if lc:
-                    for k, v in lc.items():
-                        lanes.set_cuts(body["rel"], k, v, bool(ed.get("draft")))
-                self._json(r)
+                if ed.get("lane_cuts"):  # the stem bars' starts wait for Set too (Andy 19:43 Dec 17); save_song writes
+                    import lanes  # them and keeps them on their audio (onaudio)
+                    lanes.check_cuts(ed["lane_cuts"])  # a bad name refuses the whole save, before anything is written
+                self._json(E.save_song(body["rel"], ed))
             elif u.path == "/api/settings":
                 self._json(E.save_settings(body))
             elif u.path == "/api/preset":
