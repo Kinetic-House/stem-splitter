@@ -176,10 +176,17 @@ def _lv_models():
     try:
         with importlib.resources.path("lv_chordia.data", "submission_chord_list.txt") as f:
             hmm = R.XHMMDecoder(template_file=str(f))
-        nets = [R.NetworkInterface(R.ChordNet(None), n, load_checkpoint=False) for n in R.MODEL_NAMES]
+        nets = [R.NetworkInterface(R.ChordNet(None), n, load_checkpoint=False).net for n in R.MODEL_NAMES]
     finally:
         torch.load = real
-    _LV.update(R=R, hmm=hmm, nets=nets)
+    # Andy 09:39 Dec 22 ("do 1 and 2"): on the Mac's GPU (MPS). The package only knows CUDA, so it ran on the CPU;
+    # on 3 R&B songs the MPS segments were identical to the stock call's, ~3x faster.
+    dev = "mps" if torch.backends.mps.is_available() else "cpu"
+    for n in nets:
+        n.to(dev).eval()
+        # its LSTM start state is made on the CPU (or CUDA); make it on the models' device
+        n.init_hidden = lambda b, h, d=dev: (torch.zeros(2, b, h // 2, device=d), torch.zeros(2, b, h // 2, device=d))
+    _LV.update(R=R, hmm=hmm, nets=nets, dev=dev, torch=torch)
     return _LV
 
 
@@ -193,7 +200,10 @@ def lv_segments(path) -> list:
     entry.prop.set("hop_length", R.DEFAULT_HOP_LENGTH)
     entry.append_file(str(path), R.io.MusicIO, "music")
     entry.append_extractor(R.CQTV2, "cqt")
-    probs = [net.inference(entry.cqt) for net in L["nets"]]
+    torch = L["torch"]
+    x = torch.tensor(entry.cqt, dtype=torch.float, device=L["dev"])
+    with torch.no_grad():  # the nets themselves: NetworkInterface.inference would move them back to the CPU
+        probs = [net.inference(x) for net in L["nets"]]
     probs = [np.mean([p[i] for p in probs], axis=0) for i in range(len(probs[0]))]
     lab = L["hmm"].decode_to_chordlab(entry, probs, False)
     return [(float(f"{x[0]:.2f}"), float(f"{x[1]:.2f}"), str(x[2])) for x in lab]
