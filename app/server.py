@@ -64,8 +64,10 @@ class H(BaseHTTPRequestHandler):
         try:
             if u.path in ("/", "/index.html"):
                 import parttypes
-                b = (HERE / "index.html").read_bytes().replace(b'<script src="ui/icons.js">',  # the part-type table, before any screen reads it
-                    b"<script>const PART_TYPES = " + json.dumps(parttypes.for_page()).encode() + b';</script>\n<script src="ui/icons.js">', 1)
+                import pickup
+                b = (HERE / "index.html").read_bytes().replace(b'<script src="ui/icons.js">',  # the part-type table and the pickup rule, before any screen reads them
+                    b"<script>const PART_TYPES = " + json.dumps(parttypes.for_page()).encode() + b"; const PICKUP = "
+                    + json.dumps(pickup.for_page()).encode() + b';</script>\n<script src="ui/icons.js">', 1)
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Cache-Control", "no-store")

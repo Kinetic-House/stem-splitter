@@ -229,24 +229,33 @@ function handClashes() {
   S._hcl = { w, d: downs, l: out }; return out;
 }
 // Andy's pickup grill 20:03-20:11 Dec 21 ("if a song starts with a drums, tonal or vocal pickup, can we make the pickup
-// to the grid?"): a lead-in before Bar 1 that keeps time (any length; Isn't She Lovely's 6-bar drum intro too) is lined up.
+// to the grid?"): music before Bar 1 that keeps time (any length; Isn't She Lovely's 6-bar drum intro too) is lined up.
 // A pickup (up to 2 bars) gets one marker on its first note, on the nearest 16th (pickups can start on the "and" or the
 // "e"), and stretches evenly into Bar 1; only if its other hits then sit more than PICK_CLOSE off a 1/32 line is each one
 // lined up to its nearest 1/32. The hits are the Drums stem's, else Tonal's, else Vocals' (a sung count-in): mixing them
-// made grace notes and sung syllables add markers his one drag didn't need (Barry White, 20:2x). A longer lead-in is
+// made grace notes and sung syllables add markers his one drag didn't need (Barry White, 20:2x). Music before Bar 1 longer than a pickup is
 // counted back on Scan's beats, one marker a beat (Q every beat; between his own markers there too), since it can run a little faster or slower than his
 // tempo (Slut's intro is 9% quicker), and its first note is pinned to its 16th. His own markers there win.
 const PICK_CLOSE = 0.025;
+// Andy Dec 22: music before Bar 1 can be slower or faster than the song, so its length is counted in the beats Scan heard
+// there; fewer than 2 heard beats (free time, one note): at his tempo. The same count as pickup.lead_beats (tests/test_pickup.py).
+function pickupBeats(f, b1, beats, spb) { if (b1 <= f) return 0;
+  const bt = (beats || []).map(Number).sort((a, b) => a - b), inside = bt.filter((t) => t > f + 0.02 && t < b1 - 0.02);
+  if (inside.length < 2 || bt.length < 2) return (b1 - f) / spb;
+  const at = (t) => { if (t <= bt[0]) return (t - bt[0]) / (bt[1] - bt[0]); const n = bt.length; if (t >= bt[n - 1]) return n - 1 + (t - bt[n - 1]) / (bt[n - 1] - bt[n - 2]);
+    let i = 0; while (bt[i + 1] < t) i++; return i + (t - bt[i]) / (bt[i + 1] - bt[i]); };
+  return at(b1) - at(f); }
 function handPickupMarks(mine) {
   const I = S.info, one = (mine || []).find((m) => m[0] === 0); if (!I || !I.hits || !one) return [];
   const his = mine.filter((m) => m[0] < 0 && !handThin(m)).map((m) => m[0]);  // his own markers before Bar 1 stay; a short pickup he marked is his
   const b1 = one[1], spb = 60 / handGridBpm(), H = I.hits, pre = (l) => (l || []).map(Number).filter((t) => t > 0.02 && t < b1 - 0.05).sort((a, b) => a - b);
-  const raw = [I.drm_all || H.drm, H.ton, H.vox].map(pre).find((l) => l.length >= 3) || [];  // a stem needs 3+ hits there: 1-2 stray drum hits (Heartbreaker 7.62 s) don't beat a sung pickup  // every drum onset (drm_all): the pattern-only list drops a fill
+  const raw = PICKUP.stems.map((k) => (k === 'drm' ? I.drm_all || H.drm : H[k])).map(pre).find((l) => l.length >= PICKUP.minHits) || [];  // pickup.py  // a stem needs 3+ hits there: 1-2 stray drum hits (Heartbreaker 7.62 s) don't beat a sung pickup  // every drum onset (drm_all): the pattern-only list drops a fill
   const hits = []; for (const t of raw) if (!hits.length || t - hits[hits.length - 1] > 0.03) hits.push(t);
   if (!hits.length) return [];
   const f = hits[0], near = (t, w) => hits.reduce((c, h) => (Math.abs(h - t) <= w && (c == null || Math.abs(h - t) < Math.abs(c - t)) ? h : c), null);
-  if (b1 - f <= 8.05 * spb && his.length) return [];
-  if (b1 - f > 8.05 * spb) {  // longer than 2 bars: counted back on Scan's beats, which must keep time (no free-time intro)
+  const isPick = pickupBeats(f, b1, I.beats, spb) <= PICKUP.bars * 4 + PICKUP.slack;  // pickup.py, in its own heard beats (Andy Dec 22)
+  if (isPick && his.length) return [];
+  if (!isPick) {  // longer than 2 bars: counted back on Scan's beats, which must keep time (no free-time intro)
     const bt = ((I.beats || []).map(Number)).filter((t) => t >= f - 0.1 && t < b1 - 0.3 * spb).sort((a, b) => a - b), iv = bt.slice(1).map((t, i) => t - bt[i]).concat(bt.length ? [b1 - bt[bt.length - 1]] : []);
     if (iv.length < 4) return [];
     const mean = iv.reduce((a, b) => a + b, 0) / iv.length, sd = Math.sqrt(iv.reduce((a, b) => a + (b - mean) ** 2, 0) / iv.length), q = mean / spb;
@@ -310,7 +319,7 @@ function quantize(kind, range, quiet) { handWarpOn();  // quiet: part of another
     if (B - prev[0] >= 0.99) spb = clampSpb(0.5 * spb + 0.5 * (c - prev[1]) / (B - prev[0]));
     add.push([B, hR3(c)]); prev = [B, c]; prevHis = false;
   }
-  if (sr[0] <= 1e-6 && handOn()) add.push(...handPickupMarks(mine).filter((m) => !keep.some((x) => Math.abs(x - m[0]) < 1e-6)));  // the lead-in before Bar 1
+  if (sr[0] <= 1e-6 && handOn()) add.push(...handPickupMarks(mine).filter((m) => !keep.some((x) => Math.abs(x - m[0]) < 1e-6)));  // the music before Bar 1 (pickup or longer)
   // in order on both sides (beats and seconds), so no stretch runs backwards; a new marker crossing one of his loses
   const all = mine.map((m) => [m[0], m[1], 1]).concat(add.map((m) => [m[0], m[1], 0])).sort((p, q) => p[0] - q[0]), out = [];
   for (const m of all) { const prev = out[out.length - 1]; if (prev && m[1] <= prev[1] + 0.01) { if (m[2] && !prev[2]) out.pop(); else continue; } out.push(m); }

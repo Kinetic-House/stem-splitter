@@ -1285,7 +1285,7 @@ def _refine_drop(song, beats, t, reach=4):
     """The bar finder can count bars from the wrong beat (Crosscut Saw, Love and Happiness: 2 beats off). Within
     `reach` beats either side of its bar, the Drop is the EARLIEST beat from which the kick and the bass both play
     on 3 of the next 4 beats at >= half their groove level, with a kick hit on that beat itself. A pickup before it
-    (bass on the up, a drum lead-in) doesn't count, since the kick and bass aren't both in and staying yet."""
+    (bass on the up, a drum pickup) doesn't count, since the kick and bass aren't both in and staying yet."""
     import numpy as np
     drm, ton = stem_path(song, "drm"), stem_path(song, "ton")
     if not drm or not ton:
@@ -1382,7 +1382,7 @@ OPENINGS = {"full": "Band from the start", "drums": "Drum intro", "band": "Band 
             "nodrums": "No drums"}
 OLD_OPENINGS = {"cold": "Cold start", "pickup": "Pickup start", "groove": "Grooving intro"}  # types before 2026-12-13
 # ADR 0084: more starts (labels for now, same rule: a finder only after an offline test on Andy's marks)
-OPENINGS_MORE = {"leadin": "Pickup / lead-in", "countin": "Count-in", "acappella": "A cappella intro", "fadein": "Fade-in / live crowd",
+OPENINGS_MORE = {"leadin": "Pickup", "countin": "Count-in", "acappella": "A cappella intro", "fadein": "Fade-in / live crowd",
                  "djintro": "DJ intro", "build": "Build and drop", "spoken": "Spoken / skit intro", "freetime": "Free-time intro"}
 OPENINGS.update(OPENINGS_MORE)
 OPENINGS_ALL = {**OLD_OPENINGS, **OPENINGS}
@@ -1495,7 +1495,7 @@ def _groove_drop(beats, downs, L, phase=None, every=False, g=None, n=4):
         if K[k] < g["kick_on"] or D[k] < g["drums_on"]:
             continue
         # the bass lands with it; if it doesn't and the hit half a bar later is the real start (kick, drums and bass),
-        # this one is a drum lead-in (Sho' You Right). A sparse groove whose bass comes late in the bar counts (Dr. Feelgood)
+        # this one is a drum pickup (Sho' You Right). A sparse groove whose bass comes late in the bar counts (Dr. Feelgood)
         if B[k] < 0.15 and B[k + 1] >= 0.8 and K[k + 1] >= 0.4:
             continue  # the bass lands on the next beat: this kick is a pickup hit (Woke Up)
         if bpb == 4 and N == 4 and not bass_on(k) and k + 34 <= n and K[k + 2] >= 0.4 and D[k + 2] >= 0.3 and bass_on(k + 2):
@@ -4580,9 +4580,10 @@ def scan_bar1(song: Path, b, d, firsts: dict | None = None, hits=None, early: fl
     while len(dd) and dd[0] - bar >= t0 - early and dd[0] - bar > -0.05:  # carry back to the music's start
         dd = np.r_[dd[0] - bar, dd]
     td, tt = firsts.get("drm"), firsts.get("ton")
-    if tt is not None and td is not None and td > tt + early and (td <= tt + PICKUP_BARS * bar
+    import pickup
+    if tt is not None and td is not None and td > tt + early and (pickup.is_pickup(pickup.lead_beats(tt, td, bb, bar / 4))
                                                                    or not steady_intro(bb, hits, tt, td)):
-        # Andy's card 09:38 Dec 21: a lead-in of up to 2 bars before the drums is a pickup, skipped. Andy 09:32: a
+        # Andy's card 09:38 Dec 21: music of up to 2 bars before the drums is a pickup, skipped. Andy 09:32: a
         # free-time intro of any length sits before Bar 1. Either way Bar 1 is where the beat (the drums) starts.
         t0 = float(td)
     # Bar 1 = the first strong 1 (the tracker's downbeat) at or after the start, so a few notes before it are skipped
@@ -4651,7 +4652,6 @@ def drums_settle(hits, downs, bars: int = 4, per_bar: int = 3):
     return None
 
 
-PICKUP_BARS = 2  # Andy's card 09:38 UTC Dec 21: a lead-in up to 2 bars is skipped as a pickup
 
 
 def steady_intro(b, hits, start: float, end: float, win: float = 0.05) -> bool:
@@ -4979,7 +4979,7 @@ def vocal_drop(s, beats, downs, lead_beats=2.0, after=None):
                    and sum(1 for i in range(j, min(j + 3, len(held))) if lv[i] >= 0.3 and held[i] >= 0.20) >= 2), None)
         # no clearly held singing later either: a gliding singer (Al Green), not talk; keep the first entry
         k = k2 if k2 is not None else k
-    # where the line starts: its first sound from the bar before on (a lead-in), else the bar itself
+    # where the line starts: its first sound from the bar before on (a pickup), else the bar itself
     pk = _hear().peak50(f)
     thr = 10 ** (aps.START_DB.get("vox", -40.0) / 20)
     a0 = dn[k - 1] if k > 0 else dn[k]
@@ -5451,7 +5451,7 @@ def bar1_on_music(s, t, beats, w=0.07):
 
 
 def find_pickup(s, beats, bar1_t, lo=0.75, hi=0.2):
-    """Andy 08:03 Dec 18: a pickup is a lead-in that starts on the "and" just before Bar 1 (a bass going into the 1,
+    """Andy 08:03 Dec 18: the shortest pickup: one that starts on the "and" just before Bar 1 (a bass going into the 1,
     or a voice that starts the song). Scan's guess: the first sound on any stem (Drums, Tonal or Vocals) lands
     between 3/4 and 1/5 of a beat before Bar 1. Returns {pickup_time, pickup_beat: -0.5} or None."""
     import numpy as np

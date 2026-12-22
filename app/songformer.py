@@ -23,6 +23,8 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+
+import pickup
 from pathlib import Path
 
 import engine as E
@@ -31,7 +33,6 @@ DIR = E.STATE / "songformer"
 LABELS = {"intro": "Intro", "verse": "Verse", "pre-chorus": "Pre", "prechorus": "Pre", "pre_chorus": "Pre", "pre": "Pre",
           "chorus": "Chorus", "bridge": "Bridge", "inst": "Instrumental", "instrumental": "Instrumental",
           "outro": "Outro", "silence": None, "end": None}
-PICKUP_BARS = 2      # Andy's card: music before Bar 1 of 2 bars or less is a pickup, longer is an Intro
 LATE_SLACK = 1.0     # beats: an Intro's first sound up to a beat after a bar line still starts on that line
 UNSURE_BEATS = 1.0   # beats: a start moved further than this to reach a 1 is drawn orange
 
@@ -71,17 +72,20 @@ def name_of(label: str) -> str | None:
     return LABELS.get(lab, LABELS.get(lab.split()[0] if lab else "", "Instrumental"))
 
 
-def to_parts(segments, beat_of, bar: int = 4) -> list:
+def to_parts(segments, beat_of, bar: int = 4, lead_of=None) -> list:
     """SongFormer's segments -> Scan's parts [{b, name, src, unsure, at}] on his bars.
     segments: [(start s, end s, label)]; beat_of: seconds -> beats from Bar 1 (0 = Bar 1); bar: beats in a bar.
-    "at" is SongFormer's own start in beats (before snapping), for the hover and the score."""
+    "at" is SongFormer's own start in beats (before snapping), for the hover and the score.
+    lead_of: seconds of the first part -> how long the music before Bar 1 is in its own beats (pickup.lead_beats);
+    by default counted on beat_of (his grid)."""
     segs = sorted(((float(a), float(z), name_of(lab)) for a, z, lab in segments or []), key=lambda s: s[0])
     segs = [s for s in segs if s[2]]  # silence is no part: the part before runs on
     if not segs:
         return []
     raw = [{"at": float(beat_of(a)), "name": nm} for a, _, nm in segs]
     first = raw[0]["at"]
-    if first < -0.01 and -first <= PICKUP_BARS * bar + 0.5:
+    lead = float(lead_of(segs[0][0])) if lead_of is not None and first < -0.01 else -first
+    if first < -0.01 and pickup.is_pickup(lead, bar):  # pickup.py: 2 bars and half a beat
         # a pickup: no part before Bar 1, the part that plays across Bar 1 starts on it
         across = [r for r in raw if r["at"] <= 0.01]
         keep = across[-1]
@@ -90,7 +94,7 @@ def to_parts(segments, beat_of, bar: int = 4) -> list:
             raw = raw[1:]
             raw[0]["b"] = 0.0
     elif first < -0.01:
-        # a lead-in longer than 2 bars: an Intro from the first 1 counted back from Bar 1
+        # music before Bar 1 longer than a pickup: an Intro from the first 1 counted back from Bar 1
         raw[0]["b"] = float(math.ceil((first - LATE_SLACK) / bar) * bar)
         raw[0]["name"] = "Intro"
     for r in raw:
@@ -129,4 +133,10 @@ def parts_for(song: Path, rel: str | None = None) -> list | None:
     wm = WarpMap.of(song)
     if wm is None:
         return None
-    return to_parts(segs, wm.beat, E.bar_len(song))
+    try:  # the music before Bar 1 is counted in its own heard beats (Andy Dec 22: it can be slower or faster)
+        heard = E.beats_for(song)[0]
+        b1t = float(wm.time(0))
+        lead_of = lambda t: pickup.lead_beats(t, b1t, heard)  # noqa: E731
+    except Exception:  # noqa: BLE001
+        lead_of = None
+    return to_parts(segs, wm.beat, E.bar_len(song), lead_of)
