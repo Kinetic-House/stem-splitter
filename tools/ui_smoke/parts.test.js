@@ -20,11 +20,11 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   await p.keyboard.press('Enter'); await p.waitForTimeout(300);
   const e1 = await p.evaluate(() => ({ i: RL.i, b: rlQ().b, first: partsNow()[0] }));
   ok('P6 Enter keeps the line (now his) and jumps to the next part change', e1.i === 1 && e1.b === 16 && e1.first.by === 'andy' && !('src' in e1.first), e1);
-  // the key names the part under the play line: in the bar before the line that is still the part before (Andy 2026-12-22)
+  // the key names the part at the question's line, even while the play line is still in the bar before it (Andy 2026-12-22 04:12)
   const e1b = await p.evaluate(() => { const was = [S.playing, S.playBeat], q = rlQ(), ps = partsNow(); S.playing = true;
     S.playBeat = q.b - 2; const before = rlRenameIdx(q, ps); S.playBeat = q.b + 1; const after = rlRenameIdx(q, ps); [S.playing, S.playBeat] = was; return { before, after }; });
-  ok('P6b a number key names the part the play line is in (bar before the line = the part before)', e1b.before === 0 && e1b.after === 1, e1b);
-  await p.waitForFunction(() => S.playing && S.playBeat > rlQ().b + 0.5 && S.playBeat < rlQ().b + 3, null, { timeout: 15000 });
+  ok('P6b a number key names the part at the line asked about, even in the bar before it', e1b.before === 1 && e1b.after === 1, e1b);
+  await p.waitForFunction(() => S.playing && S.playBeat < rlQ().b - 0.5, null, { timeout: 15000 });  // in the bar before the line, as Andy pressed it
   await p.keyboard.press('6'); await p.waitForTimeout(300);
   const e2 = await p.evaluate(() => partsNow()[1]);
   ok('P7 a number renames the part on the line (6 = Bridge), his', e2.name === 'Bridge' && e2.by === 'andy', e2);
