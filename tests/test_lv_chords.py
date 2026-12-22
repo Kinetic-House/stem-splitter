@@ -31,3 +31,19 @@ def test_falls_back_to_essentia_without_lv(monkeypatch):
     monkeypatch.setattr(CH, "decode", lambda b, tr: [])
     CH.read("x.flac")
     assert "chroma" in called
+
+
+def test_set_songs_keep_their_old_reading(monkeypatch):
+    import numpy as np
+    import engine as E
+    monkeypatch.setattr(E, "_song_of_ton", lambda ton: Path("/x/Song.flac"))
+    monkeypatch.setattr(E, "path_to_rel", lambda p: "x/Song.flac")
+    monkeypatch.setattr(E, "mark_of", lambda p: {"locked": True})
+    monkeypatch.setattr(E, "tray_row", lambda rel, d=None: {})
+    monkeypatch.setattr(E, "answer_key", lambda: {})
+    monkeypatch.setattr(E, "_checked", lambda: {})
+    monkeypatch.setattr(E, "_saved", lambda f, name: {"ch": np.array(["Am", "F"]), "t": np.array([0.0, 0.05])} if name == "chords3" else None)
+    ch, t = E._kept_reading("/x/Song (ton).flac")
+    assert ch == ["Am", "F"]
+    monkeypatch.setattr(E, "mark_of", lambda p: {})
+    assert E._kept_reading("/x/Song (ton).flac") is None

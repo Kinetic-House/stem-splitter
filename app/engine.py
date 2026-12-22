@@ -3022,6 +3022,11 @@ def _chord_frames(ton, song=None):
         if chart and "info" in seen:
             CHART_INFO[str(ton)] = json.loads(str(seen["info"]))
         return _CHORD_CACHE[key]
+    old = _kept_reading(ton, song)
+    if old is not None:  # Andy 08:58 UTC Dec 22: a set or checked song keeps the chords it was read with
+        _CHORD_CACHE.clear()
+        _CHORD_CACHE[key] = old
+        return old
     if chart:
         ch, t, info = CH.read_with_chart(ton, chart)
         CHART_INFO[str(ton)] = info
@@ -3033,6 +3038,26 @@ def _chord_frames(ton, song=None):
     _CHORD_CACHE.clear()
     _CHORD_CACHE[key] = (list(ch), np.asarray(t, float))
     return _CHORD_CACHE[key]
+
+
+def _kept_reading(ton, song=None):
+    """The older chord reading (Essentia reader, chords3) of a song Andy set, answered or checked: a new chord model
+    never re-reads his songs (Andy 08:58 UTC Dec 22). None when the song isn't his or has no older reading."""
+    import numpy as np
+    try:
+        s = song if song is not None else _song_of_ton(ton)
+        if s is None:
+            return None
+        rel = path_to_rel(Path(s))
+        if not keeps(rel, mark_of(Path(s)), tray_row(rel, {}) or {}, answer_key(), _checked()):
+            return None
+    except Exception:  # noqa: BLE001
+        return None
+    for name in ("chords3c", "chords3"):
+        seen = _saved(ton, name)
+        if seen is not None and "ch" in seen:
+            return [str(c) for c in seen["ch"]], np.asarray(seen["t"], float)
+    return None
 
 
 def _chord_phase(song: Path, beats):
