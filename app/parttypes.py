@@ -54,5 +54,25 @@ def misplaced(names) -> str | None:
     return None
 
 
+def why_misplaced(names) -> str | None:
+    """The words the page shows when it refuses a part order (setParts), or None when every part is in place."""
+    nm = misplaced(names)
+    if nm is None:
+        return None
+    return f"{nm} is always the last part" if BY_NAME[nm]["place"] == "last" else f"The {nm} is always the first part"
+
+
+def put_in_place(names) -> list:
+    """Scan's parts: a part whose type can't sit where it is becomes Instrumental (an Intro after the first part, an
+    Outro with a different named part after it), so Scan never saves an order the page would refuse. Repeated
+    Outros at the end are left for the caller to fold into one."""
+    out = list(names)
+    for i, nm in enumerate(out):
+        place = BY_NAME.get(nm, {}).get("place") if nm else None
+        if (place == "first" and i > 0) or (place == "last" and any(q and q != nm for q in out[i + 1:])):
+            out[i] = "Instrumental"
+    return out
+
+
 def for_page() -> list:
     return [dict(t) for t in TYPES]
