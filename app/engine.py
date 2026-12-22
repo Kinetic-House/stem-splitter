@@ -2625,6 +2625,14 @@ def _save_song(rel: str, edit: dict):
     the stems then get the new copy."""
     song = rel_to_path(rel)
     asd = song.with_name(song.name + ".asd")
+    from warpmap import WarpMap
+    old_map = WarpMap.of(song)  # the grid before this save: whatever he placed is counted on it (onaudio.follow below)
+    lane_cuts = edit.pop("lane_cuts", None)
+    if lane_cuts:  # his stem bar starts, counted on the old grid like the rest, so they are saved first and follow too
+        import lanes
+        lanes.check_cuts(lane_cuts)
+        for k, v in lane_cuts.items():
+            lanes.set_cuts(rel, k, v, bool(edit.get("draft")))
     fields = {k: edit[k] for k in ("intro", "intro_time", "intro_beat", "pickup_time", "pickup_beat", "fill",
                                    "launch", "quant", "quant_all", "velocity", "secA", "secB", "section", "fills", "parts", "loops") if k in edit}
     if "loops" in edit:
@@ -2765,11 +2773,15 @@ def _save_song(rel: str, edit: dict):
                 _ledger_mark(song, song.name, asd)
     if any(k in edit for k in ("intro_time", "intro_beat", "pickup_time", "pickup_beat", "markers", "regrid", "drop", "half")):
         pin_marks(song, mark)
-    if (edit.get("markers") or edit.get("regrid") or "drop" in edit or "half" in edit) and any(k in edit for k in ("parts", "loops", "secA_t", "secB_t")):
-        try:
-            parts_follow_audio(song, edit)
+    if edit.get("markers") or edit.get("regrid") or "drop" in edit or "half" in edit:
+        try:  # Andy's card 20:32 Dec 22: everything he placed stays on its audio on every grid change (app/onaudio.py)
+            import onaudio
+            from warpmap import WarpMap
+            moved = onaudio.follow(old_map, WarpMap.of(song), mark_of(song), edit)
+            if moved:
+                save_mark(song, **moved)
         except Exception as e:  # noqa: BLE001
-            _log(f"{song.name}: parts didn't follow the new grid ({e})")
+            _log(f"{song.name}: parts, chords and stem bars didn't follow the new grid ({e})")
     if not (edit.get("stems_later") and edit.get("grid_only")):  # the live Groove rebuild does these after answering (save_song)
         clips(song, folder_answers(song.parent))
     if not edit.get("grid_only"):  # Andy 05:42: fill and tonA/tonB come after the grid is confirmed, never before
@@ -2869,36 +2881,6 @@ def pin_marks(song: Path, mark: dict):
                 pin_intro(song, float(b), float(t))
             except Exception as e:  # noqa: BLE001
                 _log(f"{song.name}: pin skipped ({e})")
-
-
-def parts_follow_audio(song: Path, edit: dict):
-    """Andy 2026-12-15 01:27-01:29: parts and loops warp with the audio. The page sends each start's time ("t"); once the
-    new grid is written, each start goes back onto the same spot in the audio, on the nearest beat (always: Andy 02:33 Dec 15)."""
-    from warpmap import WarpMap
-    wm = WarpMap.of(song)
-    if wm is None:
-        return
-    beat_at = wm.beat
-    out = {}
-    for k in ("parts", "loops"):
-        items = edit.get(k)
-        if not isinstance(items, list) or not any(isinstance(q, dict) and q.get("t") is not None for q in items):
-            continue
-        new = []
-        for q in items:
-            q = dict(q)
-            t = q.pop("t", None)
-            if t is not None:
-                b = beat_at(float(t))
-                q["b"] = float(round(b * 2) / 2) if q.get("name") == "Intro" else float(round(b))  # the Intro may sit on an &
-            new.append(q)
-        out[k] = sorted(new, key=lambda q: q["b"]) if k == "parts" else new
-    for k in ("secA", "secB"):  # loop1/loop2 too (Andy 02:41 Dec 15: everything in beats stays on its music)
-        tt = edit.get(k + "_t")
-        if isinstance(tt, list) and len(tt) == 2:
-            out[k] = [float(round(beat_at(float(tt[0])))), float(round(beat_at(float(tt[1]))))]
-    if out:
-        save_mark(song, **out)
 
 
 def fill_span(song: Path, fill):
