@@ -113,7 +113,7 @@ async function pvLoad(rel) {
   const fl = (i.mark || {}).fill; if (fl && src.drm) src.fill = { rel: src.drm.rel, m: src.drm.m, fill: fl.map(Number) };  // the Fill box on the drum stem
   const I = (pvInfo[rel] = { m, src, mark: i.mark || {} });
   // no grid yet (the batch hasn't reached this song): find the beats in the background and click on them once found
-  if (m.length < 2) api('/api/song?rel=' + encodeURIComponent(rel)).then((i2) => pvFromBeats(I, i2)).catch(() => {});
+  if (m.length < 2) api('/api/song/heard?rel=' + encodeURIComponent(rel)).then((i2) => pvFromBeats(I, i2)).catch(() => {});
   return I;
 }
 // a grid from Beat This beats, counted from the suggested Drop (or the first downbeat) as the 1

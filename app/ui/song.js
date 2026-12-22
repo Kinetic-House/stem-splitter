@@ -25,7 +25,7 @@ async function preloadNext(cur) {
     const info = preInfo[nx] || (preInfo[nx] = await api('/api/song?fast=1&rel=' + encodeURIComponent(nx), undefined, true));
     // Check: the next test song's beats + hits + Scan's Bar 1 come ahead too, so its guess shows as soon as it opens; a song
     // with no beat grid yet goes to the front of the server's background queue instead (~20 s of md_beat_this, not on open)
-    if (check && !preFull[nx]) { if (info.has_grid) { const p = api('/api/song?rel=' + encodeURIComponent(nx), undefined, true); p.catch(() => {}); preFull = { [nx]: p }; }
+    if (check && !preFull[nx]) { if (info.has_grid) { const p = api('/api/song/heard?rel=' + encodeURIComponent(nx), undefined, true); p.catch(() => {}); preFull = { [nx]: p }; }
       else api('/api/grids-ahead', { rels: [nx], first: true }, true).catch(() => {}); }
     const files = [nx, ...info.stems.map((st) => st.rel)];
     for (const r of files) { if (S.song !== cur) return; audioKeep.add(r); await decode(r, true); }
@@ -155,9 +155,9 @@ async function openSong(rel, keepView, force) {
     S.partsFor = null; if (S.warp) api('/api/song/parts', { rel }).then((r) => { if (S.song !== rel || S.info !== info || S.version) return; info.mark = Object.assign(info.mark || {}, { parts: r.parts }); S.partsFor = rel; draw(); if (typeof rlPartsArrived === 'function') rlPartsArrived(rel); }).catch(() => { S.partsFor = rel; });  // Andy 18:26: parts, names as a guess
     S.chords = null; if (S.warp) loadChords(rel);  // Andy 19:34 Dec 16: chords on each part
     Promise.allSettled(info.stems.map((st) => decode(st.rel, false).then((a) => { if (S.song === rel) { S.stemAudio[st.tag] = a; draw(); } }))).then(() => preloadNext(rel));
-    const fullP = preFull[rel] ? preFull[rel].catch(() => api('/api/song?rel=' + encodeURIComponent(rel))) : api('/api/song?rel=' + encodeURIComponent(rel)); delete preFull[rel];
-    fullP.then((i2) => { if (S.song !== rel || S.info !== info) return;
-      for (const k of ['beats', 'downs', 'suggested', 'tempo_note', 'beats_error', 'drum_hits', 'drum_hits_error', 'hits', 'fills_all', 'drm_all', 'snares', 'unsure']) if (i2[k] !== undefined) info[k] = i2[k];
+    const heardP = preFull[rel] ? preFull[rel].catch(() => api('/api/song/heard?rel=' + encodeURIComponent(rel))) : api('/api/song/heard?rel=' + encodeURIComponent(rel)); delete preFull[rel];
+    heardP.then((i2) => { if (S.song !== rel || S.info !== info) return;
+      Object.assign(info, i2);  // everything Scan heard (engine.heard): no hand-kept list of keys
       if (!S.warp && !S.version) { S.warp = startWarp(info); if (S.warp) { if (typeof handOpen === 'function') handOpen(); buildTrack(); updateHdr(); } }  // a song Scan only listened to (no warp yet)
       if (pvInfo[rel] && i2.beats) pvFromBeats(pvInfo[rel], i2); draw(); }).catch(() => {});
   } catch (x) { $('#trhold').append(TR_B); $('#track').classList.remove('loading'); $('#track').innerHTML = `<div class="empty">Couldn't open this song: ${esc(x.message)}</div>`; }

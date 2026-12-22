@@ -1848,6 +1848,64 @@ def read_asd(audio: Path):
     return out
 
 
+def heard(rel: str) -> dict:
+    """Everything Scan heard in a song, for the page: beats, downs, tempo_note, hits, drum_hits, drm_all, snares,
+    fills_all, unsure, suggested (Scan's Bar 1 when the song has no warp yet), and an <name>_error for each part that
+    failed. Slow (finds beats when they aren't kept); the page asks for it after the quick song details and adds every
+    key to the song it opened (/api/song/heard), so a new heard fact needs no change on the page."""
+    song = rel_to_path(rel)
+    mk0 = mark_of(song)
+    full = read_asd(song)
+    import fills as FL
+    out: dict = {}
+    try:
+        b, d, note = beats_for(song)
+        out["beats"] = [round(float(x), 4) for x in b]
+        out["downs"] = [round(float(x), 4) for x in d]
+        out["tempo_note"] = note
+        try:  # Andy's grill Dec 21: the hits each stem shows (hits.py); drum_hits = the band's, for snapping and Q
+            import hits as H
+            sh = H.song_hits(song, b, d)
+            out["hits"] = {k: sh[k] for k in ("ful", "drm", "ton", "vox")}
+            try:  # Andy 20:23 Dec 21 (Barry White): every drum onset, fills included, for lining up a pickup before Bar 1
+                ra = stem_hits(song, "drm")  # (hits["drm"] keeps only the main pattern, which dropped the fill into Bar 1)
+                if ra is not None:
+                    out["drm_all"] = [round(float(t), 4) for t in ra]
+            except Exception as e:  # noqa: BLE001
+                out["drm_all_error"] = f"{type(e).__name__}: {e}"
+            if sh["ful"]:
+                out["drum_hits"] = sh["ful"]
+            dk = H.drum_kinds(song)  # Andy 19:01 Dec 21: where the snare sits tells half-time / double time
+            if dk and dk.get("snare"):
+                out["snares"] = [round(float(t), 3) for t in dk["snare"]]
+        except Exception as e:  # noqa: BLE001
+            out["drum_hits_error"] = f"{type(e).__name__}: {e}"
+        try:  # Andy 05:20 Dec 21: every fill the drums play (not one per kind), so Q leaves each one unwarped
+            out["fills_all"] = FL.find(song, b, d, float(d[0]) if len(d) else None, one_per_kind=False)
+        except Exception as e:  # noqa: BLE001
+            out["fills_all_error"] = f"{type(e).__name__}: {e}"
+        try:  # Andy's grill Dec 21 09:27: Check flags the bars where Scan is unsure (orange, Enter jumps to each)
+            lg = {e["stem"]: e for e in _read(_aps().undo_dir(song.parent) / "warp-stems.json", [])}
+            fd = stem_path(song, "drm")
+            dfs = (lg.get(fd.name) or {}).get("first_sound") if fd else None
+            st = drums_settle((out.get("hits") or {}).get("drm"), d)  # Andy 19:52 Dec 21: where they play every bar
+            if st is not None:
+                dfs = st
+            out["unsure"] = unsure_spots(b, d, out.get("fills_all"), dfs, mk0.get("drop"))
+        except Exception as e:  # noqa: BLE001
+            out["unsure_error"] = f"{type(e).__name__}: {e}"
+        # No drift_markers any more (Andy's card 02:31 Dec 21): songs open unwarped and Q warps on demand.
+        if full is None or "markers" not in (full or {}):
+            g1 = mk0.get("drop") if mk0.get("confirmed") else None
+            if g1 is None:  # Scan's guess under today's rule, worked out now (nothing saved)
+                g1 = scan_bar1(song, b, d, hits=out.get("drum_hits"))
+            if g1 is not None:
+                out["suggested"] = {"t": round(float(g1), 4), "how": "md_beat_this's first 1 with music"}
+    except Exception as e:  # shown in the page
+        out["beats_error"] = f"{type(e).__name__}: {e}"
+    return out
+
+
 def song_info(rel: str, compute_beats: bool = True):
     song = rel_to_path(rel)
     mk0 = mark_of(song)
@@ -1866,51 +1924,7 @@ def song_info(rel: str, compute_beats: bool = True):
     except Exception:  # noqa: BLE001
         out["has_grid"] = False
     if compute_beats:
-        try:
-            b, d, note = beats_for(song)
-            out["beats"] = [round(float(x), 4) for x in b]
-            out["downs"] = [round(float(x), 4) for x in d]
-            out["tempo_note"] = note
-            try:  # Andy's grill Dec 21: the hits each stem shows (hits.py); drum_hits = the band's, for snapping and Q
-                import hits as H
-                sh = H.song_hits(song, b, d)
-                out["hits"] = {k: sh[k] for k in ("ful", "drm", "ton", "vox")}
-                try:  # Andy 20:23 Dec 21 (Barry White): every drum onset, fills included, for lining up a pickup before Bar 1
-                    ra = stem_hits(song, "drm")  # (hits["drm"] keeps only the main pattern, which dropped the fill into Bar 1)
-                    if ra is not None:
-                        out["drm_all"] = [round(float(t), 4) for t in ra]
-                except Exception as e:  # noqa: BLE001
-                    out["drm_all_error"] = f"{type(e).__name__}: {e}"
-                if sh["ful"]:
-                    out["drum_hits"] = sh["ful"]
-                dk = H.drum_kinds(song)  # Andy 19:01 Dec 21: where the snare sits tells half-time / double time
-                if dk and dk.get("snare"):
-                    out["snares"] = [round(float(t), 3) for t in dk["snare"]]
-            except Exception as e:  # noqa: BLE001
-                out["drum_hits_error"] = f"{type(e).__name__}: {e}"
-            try:  # Andy 05:20 Dec 21: every fill the drums play (not one per kind), so Q leaves each one unwarped
-                out["fills_all"] = FL.find(song, b, d, float(d[0]) if len(d) else None, one_per_kind=False)
-            except Exception as e:  # noqa: BLE001
-                out["fills_all_error"] = f"{type(e).__name__}: {e}"
-            try:  # Andy's grill Dec 21 09:27: Check flags the bars where Scan is unsure (orange, Enter jumps to each)
-                lg = {e["stem"]: e for e in _read(_aps().undo_dir(song.parent) / "warp-stems.json", [])}
-                fd = stem_path(song, "drm")
-                dfs = (lg.get(fd.name) or {}).get("first_sound") if fd else None
-                st = drums_settle((out.get("hits") or {}).get("drm"), d)  # Andy 19:52 Dec 21: where they play every bar
-                if st is not None:
-                    dfs = st
-                out["unsure"] = unsure_spots(b, d, out.get("fills_all"), dfs, mk0.get("drop"))
-            except Exception as e:  # noqa: BLE001
-                out["unsure_error"] = f"{type(e).__name__}: {e}"
-            # No drift_markers any more (Andy's card 02:31 Dec 21): songs open unwarped and Q warps on demand.
-            if full is None or "markers" not in (full or {}):
-                g1 = mk0.get("drop") if mk0.get("confirmed") else None
-                if g1 is None:  # Scan's guess under today's rule, worked out now (nothing saved)
-                    g1 = scan_bar1(song, b, d, hits=out.get("drum_hits"))
-                if g1 is not None:
-                    out["suggested"] = {"t": round(float(g1), 4), "how": "md_beat_this's first 1 with music"}
-        except Exception as e:  # shown in the page
-            out["beats_error"] = f"{type(e).__name__}: {e}"
+        out.update(heard(rel))
     log = {e["stem"]: e for e in _read(_aps().undo_dir(song.parent) / "warp-stems.json", [])}
     for typ in TYPES:
         f = stem_path(song, typ)
