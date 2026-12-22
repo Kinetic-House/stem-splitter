@@ -123,6 +123,9 @@ class H(BaseHTTPRequestHandler):
                 self._json(E.song_version(q["rel"], int(q["i"])))
             elif u.path == "/api/checksongs":
                 self._json({"check": E.check_songs(q.get("folder", ""))})
+            elif u.path == "/api/song/heard":  # what Scan heard (slow part of a song's details)
+                E.page_busy()
+                self._json(E.heard(q["rel"]))
             elif u.path == "/api/song":
                 E.page_busy()
                 self._json(E.song_info(q["rel"], compute_beats=q.get("fast") != "1"))

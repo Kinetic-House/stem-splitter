@@ -57,6 +57,6 @@ def test_next_check_song_full_details_come_ahead():
     """Andy 18:14 Dec 21: the next test song's beats, hits and Scan's Bar 1 are asked for ahead; a song with no beat
     grid yet goes to the front of the server's background queue instead (no second md_beat_this run)."""
     r = _preload(True)
-    assert r["calls"][:2] == ["/api/song?fast=1&rel=b", "/api/song?rel=b"] and r["kept"] == ["b"]
+    assert r["calls"][:2] == ["/api/song?fast=1&rel=b", "/api/song/heard?rel=b"] and r["kept"] == ["b"]
     r = _preload(False)
     assert r["calls"][:2] == ["/api/song?fast=1&rel=b", '/api/grids-ahead {"rels":["b"],"first":true}'] and r["kept"] == []
