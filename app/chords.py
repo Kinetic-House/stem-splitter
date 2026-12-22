@@ -150,13 +150,23 @@ def lv_label(harte: str) -> str:
     return NAMES[(PC[root] - 9) % 12] + q
 
 
-def lv_segments(path) -> list:
-    """[(start, end, Harte label)] from lv-chordia. Its checkpoints are pre-2019 pickles that the newer torch.load
-    refuses by default, so they are loaded with weights_only off just for this call (they ship inside the package)."""
-    import contextlib
-    import io
+_LV: dict = {}  # the 5 lv-chordia models and its chord decoder, loaded once per process (speed, Andy 09:39 Dec 22)
+
+
+def _lv_models():
+    """lv-chordia's 5 models + decoder, built once. Its checkpoints are pre-2019 pickles that the newer torch.load
+    refuses by default, so they are loaded with weights_only off just while building (they ship inside the package)."""
+    if _LV:
+        return _LV
+    import importlib.resources
+    import multiprocessing
+    import os
     import torch
-    from lv_chordia import chord_recognition
+    if multiprocessing.parent_process() is not None:  # a song worker: 4 run at once, so each takes a share of the cores
+        torch.set_num_threads(max(1, (os.cpu_count() or 4) // 4))
+    import sys
+    import lv_chordia  # noqa: F401  (the package's chord_recognition name is the function; the module is in sys.modules)
+    R = sys.modules["lv_chordia.chord_recognition"]
     real = torch.load
 
     def load(*a, **k):
@@ -164,11 +174,29 @@ def lv_segments(path) -> list:
         return real(*a, **k)
     torch.load = load
     try:
-        with contextlib.redirect_stderr(io.StringIO()):
-            segs = chord_recognition(str(path))
+        with importlib.resources.path("lv_chordia.data", "submission_chord_list.txt") as f:
+            hmm = R.XHMMDecoder(template_file=str(f))
+        nets = [R.NetworkInterface(R.ChordNet(None), n, load_checkpoint=False) for n in R.MODEL_NAMES]
     finally:
         torch.load = real
-    return [(float(x["start_time"]), float(x["end_time"]), str(x["chord"])) for x in segs]
+    _LV.update(R=R, hmm=hmm, nets=nets)
+    return _LV
+
+
+def lv_segments(path) -> list:
+    """[(start, end, Harte label)] from lv-chordia: the same steps as lv_chordia.chord_recognition (CQT, the 5
+    models averaged, the HMM decoder), with the models kept loaded between songs."""
+    L = _lv_models()
+    R = L["R"]
+    entry = R.DataEntry()
+    entry.prop.set("sr", R.DEFAULT_SR)
+    entry.prop.set("hop_length", R.DEFAULT_HOP_LENGTH)
+    entry.append_file(str(path), R.io.MusicIO, "music")
+    entry.append_extractor(R.CQTV2, "cqt")
+    probs = [net.inference(entry.cqt) for net in L["nets"]]
+    probs = [np.mean([p[i] for p in probs], axis=0) for i in range(len(probs[0]))]
+    lab = L["hmm"].decode_to_chordlab(entry, probs, False)
+    return [(float(f"{x[0]:.2f}"), float(f"{x[1]:.2f}"), str(x[2])) for x in lab]
 
 
 def frames_from_segments(segs: list, hop: float = HOP_S) -> tuple[list, np.ndarray]:
