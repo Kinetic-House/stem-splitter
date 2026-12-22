@@ -275,13 +275,12 @@ function tapSpot() { const c = S.tapClick; if (S.playing && S.playBeat != null) 
   return S.cursor == null ? null : { b: S.cursor }; }
 addEventListener('keydown', () => { S.ptLastClick = null; }, true);  // a key between two clicks means they weren't a double-click
 addEventListener('keydown', (e) => {
-  if (!/^[1-9`]$/.test(e.key) || e.metaKey || e.ctrlKey || e.altKey || !S.info || !S.warp || S.pv || S.libActive || e.target.matches('input,select,textarea') || $('#overlay').style.display === 'flex') return;
-  if (e.key === '1' && !S.locked && typeof handFlagKey === 'function' && handFlagKey()) { e.preventDefault(); e.stopImmediatePropagation(); return; }  // on an orange flag Enter jumped to: Scan's right (Andy's card 18:12 Dec 21), whatever stem is picked
+  if (!/^[1-9`\\]$/.test(e.key) || e.metaKey || e.ctrlKey || e.altKey || !S.info || !S.warp || S.pv || S.libActive || e.target.matches('input,select,textarea') || $('#overlay').style.display === 'flex') return;
+  if (e.key === '\\' && !S.locked && typeof handFlagKey === 'function' && handFlagKey()) { e.preventDefault(); e.stopImmediatePropagation(); return; }  // on an orange flag Enter jumped to: Scan's right (Andy's card 18:12 Dec 21), whatever stem is picked
   if (typeof trainOn === 'function' && trainOn() && S.tstep === 1 && /^[1-5]$/.test(e.key)) return;  // the Drums step keeps 1-5 for its rows
   if (stemBarKind()) return;  // Andy 19:46 Dec 17: on a Drums / Tonal / Vocals bar the numbers are that bar's names (stembar.js)
-  // Andy 05:41 Dec 15: ` = Intro, 1 = The One (on the play line), 2-7 = Verse, Pre, Chorus, Bridge, Instrumental, Outro (SongFormer's 7 names, Andy 2026-12-22), 8 = Post (his card, same night)
-  if (e.key === '1') { e.preventDefault(); e.stopImmediatePropagation(); if (S.locked) return toast(VER_MSG, 3000, VER_TIP);
-    const ts = tapSpot(); if (!ts) return toast('Set the play line first.'); const at = ts.b; return tTake({ k: 'drop', t: Math.max(0, secAt(at)) }); }
+  // Andy 2026-12-22: 1-8 = Intro, Verse, Pre, Chorus, Post, Bridge, Instrumental, Outro. 1 no longer sets Bar 1 (drag the
+  // ruler's 1); \ on an orange flag takes Scan's 1
   const nm = partForKey(e.key), sr = S.selRange && S.selRange[1] - S.selRange[0] > 0.01 ? S.selRange : null; if (!nm) return;
   e.preventDefault(); e.stopImmediatePropagation(); if (S.locked) return toast(VER_MSG, 3000, VER_TIP);
   if (sr) return selToPart(sr[0], sr[1], nm);

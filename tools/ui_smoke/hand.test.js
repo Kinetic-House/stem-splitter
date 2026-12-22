@@ -131,12 +131,12 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
     const fl = handUnsure().filter((u) => u.why === 'Scan hears a 1 here').map((u) => u.n);
     S.hand.useen = new Set(); S.hand.flag = null; S.hand.answers = []; handNextUnsure(); const at = S.hand.flag && S.hand.flag.n;
     handNextUnsure(); const a1 = S.hand.answers.map((x) => x.pick).join();
-    S.hand.useen = new Set(); S.hand.flag = null; handNextUnsure(); const t = S.hand.flag.t; document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '1', bubbles: true, cancelable: true }));
+    S.hand.useen = new Set(); S.hand.flag = null; handNextUnsure(); const t = S.hand.flag.t; document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '\\', bubbles: true, cancelable: true }));
     const m = S.warp.find((x) => Math.abs(x[1] - t) < 0.04), ed = handEdit({});
     const r = { fl, at, a1, one: m && m[0] / bl, his: m && !handThin(m), picks: S.hand.answers.map((x) => x.pick).join(), saved: (ed.flag_answers || []).length, gaps, mono };
     Object.assign(I, keep); S._hcl = null; S.hand.answers = []; S.hand.flag = null; S.warp = w0; handRegrid(true); return r; });
   ok('H10g Scan\'s 1s a beat off his bars: Q keeps counting at his tempo (no beat stretched) and one orange flag says "Scan hears a 1 here"', cl.fl.join() === '12' && cl.gaps === 0 && cl.mono, cl);
-  ok('H10h Enter on that flag = his count is right; key 1 = Scan\'s right: its spot becomes the 1, and both answers go with the save', cl.at === 12 && cl.a1 === 'mine' && cl.one === Math.round(cl.one) && cl.his && cl.picks === 'mine,scan' && cl.saved === 2, cl);
+  ok('H10h Enter on that flag = his count is right; \\ = Scan\'s right: its spot becomes the 1, and both answers go with the save', cl.at === 12 && cl.a1 === 'mine' && cl.one === Math.round(cl.one) && cl.his && cl.picks === 'mine,scan' && cl.saved === 2, cl);
   // Andy 00:31 Dec 21: "the click bpm changes" while warping; the song and the click play at the BPM he set, not his markers'
   await p.evaluate(() => { S.click = true; play('ful', secAt(8)); }); await p.waitForTimeout(4000);
   const pk = await p.evaluate(() => ({ bpm: S.hand.bpm, step: S.pm ? 60 / (S.pm.ub(13) - S.pm.ub(12)) : null, tls: [S.full].filter(Boolean).map((a) => { const c = wpGet(a, wpPts()); return c.tl && c.tl.bpm; }), hint: handHint() }));

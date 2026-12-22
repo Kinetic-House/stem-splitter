@@ -114,7 +114,7 @@ function barNudge(bar, d) { const b0 = bar.picked(); if (b0 == null) return fals
 function barRemove(bar) { const b = bar.picked(); if (b == null) return false; if (barLocked()) return true; const list = bar.list(), i = barAt(list, b); if (i < 0) return true;
   const c = list[i], lab = bar.label(list, i);
   if (c.n) { list[i] = { ...c, n: '', by: 'andy' }; barUndoMark(); if (bar.put(list)) toast(`Removed ${lab}`, 3000, 'A number or double-click names the gap, Delete joins it'); }
-  else if (bar.pinned(c)) toast("Bar 1's part can't be joined away", 3000, 'Name it with ` or 2-9, or move Bar 1.');
+  else if (bar.pinned(c)) toast("Bar 1's part can't be joined away", 3000, 'Name it with 1-8, or move Bar 1.');
   else { list.splice(i, 1); barUndoMark(); if (bar.put(list)) { bar.unpick(); toast(`Blank space joined to the ${bar.word} before`, 1500); } }
   draw(); updateHdr(); return true; }
 // double-click: a new start on the nearest grid line with the name of the block it splits, then the name row

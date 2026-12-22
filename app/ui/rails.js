@@ -10,7 +10,7 @@
 // - Start: The One, then tempo + feel (1 Straight, 2 Shuffle, 3 Triplet change the click; T taps), then the Intro (the
 //   opening plays, ` where the Intro starts, Enter = none; it can start on The One), then the key only when unsure
 //   (1 / 2 play each key's chord over the loop).
-// - Parts: one play-through of the whole song from The One with the click on: 2-9 tap parts, F a fill into the 1,
+// - Parts: one play-through of the whole song from The One with the click on: 1-8 tap parts, F a fill into the 1,
 //   D where the click drifts off; → jumps to 2 bars before the next likely change; Enter stops early. Taps lean back:
 //   1 beat early to 2 beats late (a close call too) lands on that bar's 1. Then a review loops each tap, fill and drift
 //   mark: a number renames, drag moves, Enter next.
@@ -151,16 +151,16 @@ function rlText(q) { const m = S.info ? M() : {};  // [question, fix line, chips
       [...RL_FEELS.map((f, j) => rlChip(String(j + 1), f[1], f[0] === fl)), rlChip('t', 'Tap')]]; }
   if (q.k === 'end') return ['Still on the beat at the end?', 'Not right: drag a warp flag onto the hit where it drifts. To clear flags: highlight the waveform, drag up into the flag strip, press Delete', []];
   if (q.k === 'intro') { const ib = introBeat(), on = partsNow().some((p) => Math.abs(p.b) < 0.01 && p.name === 'Intro'), has = ib != null || on;
-    return [has ? 'Intro here?' : 'No Intro?', has ? 'Not right: press ` where it starts (near Bar 1 = on Bar 1)' : 'Not right: press ` where the Intro starts', [rlChip('`', 'Intro')]]; }
+    return [has ? 'Intro here?' : 'No Intro?', has ? 'Not right: press 1 where it starts (near Bar 1 = on Bar 1)' : 'Not right: press 1 where the Intro starts', [rlChip('1', 'Intro')]]; }
   if (q.k === 'key' && !((m.key_check || {}).options || []).length) return [`Key: ${esc(S.info.key || 'none')} right?`, 'Not right: click the key in the toolbar', []];  // a test song asks even when Scan had one key
   if (q.k === 'key') { const o = ((m.key_check || {}).options || []), cur = RL.keyPick != null ? RL.keyPick : S.info.key;
     return [`Key: ${o.map((x) => esc(x.key)).join(' or ')}?`, 'A key plays its chord over the loop', o.map((x, j) => rlChip(String(j + 1), esc(x.key), x.key === cur))]; }
   if (q.k === 'play') return ['Tap each part', rlSkipOn() ? '→ skips ahead' : '',
-    [...PART_TYPES.slice(1).map((t) => rlChip(t.key, t.short)), ...(RL.introInParts ? [rlChip('`', 'Intro')] : []), rlChip('f', 'Fill'), rlChip('d', 'Drift')]];
+    [...PART_TYPES.slice(1).map((t) => rlChip(t.key, t.short)), ...(RL.introInParts ? [rlChip('1', 'Intro')] : []), rlChip('f', 'Fill'), rlChip('d', 'Drift')]];
   if (q.k === 'pline') { const ps = partsNow(), j = ps.findIndex((p) => Math.abs(p.b - q.b) < 0.6), p = ps[j], n = RL.qs.filter((x) => x.k === 'pline'), i = n.indexOf(q);
     const lab = p ? partLabels(ps)[j] || p.name : 'Part', kept = p && p.by === 'andy', un = p && p.unsure && !kept;
     return [`${esc(lab)} starts here?${kept ? ' ✓' : ''} <span class="mut">${i + 1} of ${n.length}${un ? ' · Scan isn’t sure of this one' : ''}</span>`, 'Enter keeps it · a number renames it · drag its line to move it · ⇧Delete joins it to the part before',
-      PART_TYPES.filter((t) => t.key !== '1').map((t) => rlChip(t.key, t.short, p && p.name === t.name))]; }
+      PART_TYPES.map((t) => rlChip(t.key, t.short, p && p.name === t.name))]; }
   if (q.kind === 'part') { const ps = partsNow(), j = ps.findIndex((p) => Math.abs(p.b - q.b) < 0.6), lab = j >= 0 ? partLabels(ps)[j] || 'Blank' : 'Part'; return [`${esc(lab)} here?`, 'Not right: drag its edge, or a number renames it', []]; }
   if (q.kind === 'fill') return ['Fill right?', 'Not right: drag its edges, highlight + F to re-set it, or Delete', []];
   if (q.kind === 'drift') return ['Grid on the drums?', 'Not right: drag the warp flag onto the hit (dashed = old grid)', []];
@@ -210,7 +210,9 @@ async function rlYes_() { const q = rlQ(); if (!q) return await trainEnter();
     if (q.k === 'wait') return;
     if (q.k === 'pline') { const ps = partsNow(), j = ps.findIndex((p) => Math.abs(p.b - q.b) < 0.6);  // Enter keeps Scan's line: it is his answer now
       if (j >= 0 && ps[j].by !== 'andy' && !isLocked()) { partUndo(); const { unsure, at, src, ...p } = ps[j]; setParts(ps.map((x, i) => (i === j ? { ...p, by: 'andy' } : x))); }
-      ttick('starts'); ttick('names'); }
+      ttick('starts'); ttick('names');
+      for (const p of partsNow()) if (p.name && p.b > q.b + 0.6 && !RL.qs.some((x) => x.k === 'pline' && Math.abs(x.b - p.b) < 0.6)) RL.qs.push({ k: 'pline', kind: 'part', b: p.b });  // a part he added on the way gets its own stop
+      RL.qs.sort((a, c) => (a.k === 'pline' && c.k === 'pline' ? a.b - c.b : 0)); RL.i = RL.qs.indexOf(q); }
     if (q.k === 'lane') { const rel = S.song;  // Enter finishes the section: its untouched blocks count as right; the rest of the song is heard again with his fixes
       try { const r = await api('/api/song/lane-section', { rel, stem: q.st, b0: q.b, draft: true }); q.done = true; if (S.song === rel) sbPut(q.st, rel, r); } catch (x) { return toast('Not saved: ' + x.message, 3000); } }
     if (RL.review) { if (RL.review.i < RL.review.items.length - 1) { RL.review.i++; return rlGo(); } RL.review = null; ['starts', 'names', 'fills'].forEach((k) => ttick(k)); stop(); return await trainEnter(); }
@@ -467,7 +469,7 @@ function railsLeave(ok) { if (!ok && typeof hasMoves === 'function' && hasMoves(
 // Andy 06:10 Dec 16: the number pad sets parts too. Numpad keys can arrive as Clear/PageDown/End (Num Lock off), so
 // they're re-sent as plain digits; Numpad 0 = ` (Intro), since the pad has no ` key.
 addEventListener('keydown', (e) => { const m = /^Numpad([0-9])$/.exec(e.code || ''); if (!m || e.isTrusted === false || e.metaKey || e.ctrlKey || e.altKey || e.target.matches('input,select,textarea')) return;
-  const key = m[1] === '0' ? '`' : m[1]; e.preventDefault(); e.stopImmediatePropagation();
+  const key = m[1];  /* Dec 22: Numpad 1 = Intro now (was 0 = `) */ e.preventDefault(); e.stopImmediatePropagation();
   e.target.dispatchEvent(new KeyboardEvent('keydown', { key, code: e.code, shiftKey: e.shiftKey, repeat: e.repeat, bubbles: true, cancelable: true })); }, true);
 addEventListener('keydown', (e) => {
   if (typeof S === 'undefined' || !railsOn() || !S.song || !S.info || RL.rel !== S.song || S.leave || S.pv || e.target.matches('input,select,textarea')) return;
@@ -483,17 +485,15 @@ addEventListener('keydown', (e) => {
   if (q.k === 'count' && (typeof handOn === 'function' && handOn()) && !S.hand.bpm && /^[89]$/.test(k)) { const o = rlPartPicks()[+k - 8]; if (o) { stop2(); return handSetTempo(o.bpm); } }
   if (q.k === 'end' && (typeof handOn === 'function' && handOn()) && (k === 'q' || k === 'Q')) { stop2(); return quantizeWhole(k === 'Q' || e.shiftKey ? 'bar' : 'beat'); }  // Andy's card 23:06 Dec 20
   if (q.k === 'key' && /^[1-9]$/.test(k) && !e.shiftKey) { stop2(); return rlKeyPick(+k - 1); }
-  if (q.k === 'intro' && k === '`') { stop2(); return rlIntroTap(); }
-  if (q.k === 'one' && k === '`') { stop2(); return toast('The Intro is a part now', 2500, 'Tap ` while the parts play.'); }  // Andy 07:36 Dec 16
+  if (q.k === 'intro' && k === '1') { stop2(); return rlIntroTap(); }
   if (q.k === 'play' && RL.play) {
-    if (/^[2-9]$/.test(k) && !e.shiftKey) { stop2(); return rlTapPart(partForKey(k)); }
-    if (k === '`') { stop2(); return rlTapPart('Intro'); }
-    if (k === '1') { stop2(); return toast('Bar 1 is set in Start', 1800, 'Shift+Enter goes back.'); }
+    if (/^[1-8]$/.test(k) && !e.shiftKey && partForKey(k)) { stop2(); return rlTapPart(partForKey(k)); }  // 1-8 = the parts (Andy 2026-12-22)
     if ((k === 'f' || k === 'F') && !e.shiftKey) { stop2(); return rlTapFill(); }
     if ((k === 'd' || k === 'D') && !e.shiftKey) { stop2(); return rlDrift(); }
     if (k === 'ArrowRight' && !e.shiftKey && rlSkipOn()) { stop2(); return rlSkipAhead(); }
     return; }
-  if ((RL.review || q.k === 'pline') && q.kind === 'part' && (/^[2-9]$/.test(k) || k === '`') && !e.shiftKey && partForKey(k)) { stop2(); return rlRename(partForKey(k)); }
+  // a highlight + a number in the Parts test makes a new part there (a post-chorus Scan missed: highlight, 8); else it renames the line
+  if ((RL.review || q.k === 'pline') && q.kind === 'part' && /^[1-8]$/.test(k) && !e.shiftKey && partForKey(k) && !(q.k === 'pline' && S.selRange && S.selRange[1] - S.selRange[0] > 0.01)) { stop2(); return rlRename(partForKey(k)); }
 }, true);
 function rlIntroTap() { if (isLocked()) return toast(VER_MSG, 3000, VER_TIP); const at = S.playing && S.playBeat != null ? S.playBeat : S.cursor; if (at == null) return;
   const b = rlLean(at); if (b >= -0.01) { const ps = partsNow().filter((p) => p.name !== 'Intro' || Math.abs(p.b) < 0.01), k = ps.findIndex((p) => Math.abs(p.b) < 0.01); partUndo();  // Andy 10:18: the Intro can start on the Groove

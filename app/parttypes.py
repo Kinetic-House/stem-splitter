@@ -3,8 +3,7 @@ it in the page as PART_TYPES, so names, number keys, labels and the first/last r
 
 A new part type is one row here (plus its colour token --part-<name> in app/ui/app.css, DESIGN.md §1).
 
-Order matters: it is the order of every part menu, and the number keys follow it (` for the first, then 2, 3 ...;
-1 is Bar 1).
+Order matters: it is the order of every part menu, and the number keys follow it (1 for the first, then 2, 3 ...).
 """
 from __future__ import annotations
 
@@ -16,13 +15,13 @@ TYPES = (
     {"name": "Verse", "short": "Verse", "numbered": True, "place": None},
     {"name": "Pre", "short": "Pre", "numbered": True, "place": None},
     {"name": "Chorus", "short": "Chorus", "numbered": True, "place": None},
+    {"name": "Post", "short": "Post", "numbered": True, "place": None},  # Andy's card 2026-12-22: back, so his post-choruses teach a later add-on (SongFormer has none)
     {"name": "Bridge", "short": "Bridge", "numbered": True, "place": None},
     {"name": "Instrumental", "short": "Instr", "numbered": True, "place": None},
     {"name": "Outro", "short": "Outro", "numbered": False, "place": "last"},    # Andy 2026-12-17: back, only a new ending part
-    {"name": "Post", "short": "Post", "numbered": True, "place": None},  # Andy's card 2026-12-22: back as the 8th, so his post-choruses teach a later add-on (SongFormer has none)
 )
 for i, t in enumerate(TYPES):
-    t["key"] = "`" if i == 0 else str(i + 1)  # ` Intro, 2 Verse ... 7 Outro, 8 Post (1 is Bar 1)
+    t["key"] = str(i + 1)  # Andy 2026-12-22: 1 Intro, 2 Verse, 3 Pre, 4 Chorus, 5 Post, 6 Bridge, 7 Instrumental, 8 Outro (1 no longer sets Bar 1)
 
 NAMES = tuple(t["name"] for t in TYPES)
 BY_NAME = {t["name"]: t for t in TYPES}

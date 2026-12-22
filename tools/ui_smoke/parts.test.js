@@ -20,10 +20,17 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   await p.keyboard.press('Enter'); await p.waitForTimeout(300);
   const e1 = await p.evaluate(() => ({ i: RL.i, b: rlQ().b, first: partsNow()[0] }));
   ok('P6 Enter keeps the line (now his) and jumps to the next part change', e1.i === 1 && e1.b === 16 && e1.first.by === 'andy' && !('src' in e1.first), e1);
-  await p.keyboard.press('5'); await p.waitForTimeout(300);
+  await p.keyboard.press('6'); await p.waitForTimeout(300);
   const e2 = await p.evaluate(() => partsNow()[1]);
-  ok('P7 a number renames the part on the line (5 = Bridge), his', e2.name === 'Bridge' && e2.by === 'andy', e2);
-  await p.keyboard.press('Enter'); await p.waitForTimeout(400);
+  ok('P7 a number renames the part on the line (6 = Bridge), his', e2.name === 'Bridge' && e2.by === 'andy', e2);
+  // a post-chorus Scan missed: highlight bars 25-28 and press 8 = a new Post part, and the walk stops on it next
+  await p.evaluate(() => { S.selRange = [24, 28]; draw(); }); await p.keyboard.press('5'); await p.waitForTimeout(300);
+  const e2b = await p.evaluate(() => ({ ps: partsNow().map((x) => [x.b, x.name]) }));
+  ok('P7b a highlight + 5 adds a Post part where Scan had none', e2b.ps.some((x) => x[0] === 24 && x[1] === 'Post'), e2b);
+  await p.evaluate(() => { S.selRange = null; }); await p.keyboard.press('Enter'); await p.waitForTimeout(400);
+  const e2c = await p.evaluate(() => rlQ().b);
+  ok('P7c Enter goes on to the Post he added', e2c === 24, e2c);
+  await p.keyboard.press('Enter'); await p.waitForTimeout(400); await p.keyboard.press('Enter'); await p.waitForTimeout(400);  // the Bridge resuming after it (bar 29)
   const e3 = await p.evaluate(() => ({ b: rlQ().b, txt: ($('#rlhint .bq') || $('#rlhint .rlhq') || {}).textContent, orange: document.querySelectorAll('#partsband .pt.unsure').length }));
   ok('P3b on the orange line it says Scan isn\'t sure, and its edge is orange', e3.b === 32 && /isn.t sure/.test(e3.txt || '') && e3.orange === 1, e3);
   const rel = await p.evaluate(() => S.song);
@@ -32,8 +39,8 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   await p.waitForFunction((r) => S.song !== r, rel, { timeout: 20000 }).catch(() => {});
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/parts-next.png` });
   const d = await p.evaluate(async (r) => { const m = await api('/api/song?fast=1&rel=' + encodeURIComponent(r)); return { ov: ($("#overlay") || {}).innerText, dirty: S.dirty, toasts: window._toasts, now: S.song, mk: m.mark.parts, by: m.mark.parts_by_andy, g: (m.mark.app_guess || {}).parts, done: ((S.train.songs[r] || {}).done || [])[2] }; }, rel);
-  ok('P8 the last Enter keeps his parts and Scan\'s guess, opens the next song', d.now !== rel && d.by && d.done && d.g && d.g.length === 4 && d.mk.map((x) => x.name).join() === 'Verse,Bridge,Bridge,Outro', d);
+  ok('P8 the last Enter keeps his parts and Scan\'s guess, opens the next song', d.now !== rel && d.by && d.done && d.g && d.g.length === 4 && d.mk.map((x) => x.name).join() === 'Verse,Bridge,Post,Bridge,Bridge,Outro', d);
   const sc = await p.evaluate(async () => { const T = await api('/api/tests'); const r = T.runs.find((x) => x.kind === 'parts'); return { done: r.done.length, sc: r.score.part_lines }; });
-  ok('P9 the Parts test scores each line: same bar + same name (3 of 4 right)', sc.done === 1 && sc.sc[0] === 3 && sc.sc[1] === 4, sc);
+  ok('P9 the Parts test scores each line: same bar + same name (3 of his 6 right: his Post counts too)', sc.done === 1 && sc.sc[0] === 3 && sc.sc[1] === 6, sc);
   ok('P10 no page errors', errs.length === 0, errs);
   console.log(`${pass}/${pass + fail} parts-test checks passed`); await b.close(); process.exit(fail ? 1 : 0); })();

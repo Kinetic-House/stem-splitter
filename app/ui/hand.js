@@ -391,7 +391,7 @@ function handUnsureHtml(W) {
 }
 // Andy's card 18:12 Dec 21: on a flag, Enter = his count is right (and on to the next flag), key 1 = Scan's right. Every
 // answer is kept with the song (flag_answers) so Scan can learn from his checks when md_beat_this is retrained.
-const HFLAG_KEY = { 'Scan hears a 1 here': '1: Scan\u2019s right, make this the 1', 'Drums come in': '1: Bar 1 goes where the drums come in' };
+const HFLAG_KEY = { 'Scan hears a 1 here': '\\: Scan\u2019s right, make this the 1', 'Drums come in': '\\: Bar 1 goes where the drums come in' };  // \ = take Scan's guess (1 is the Intro since Dec 22)
 function handAnswer(f, pick) {
   if (!f || f.answered) return; f.answered = true; const a = S.hand.answers || (S.hand.answers = []);
   a.push({ t: +f.t.toFixed(3), why: f.why, pick }); S.edit.markers = true; S.dirty = true;
@@ -405,7 +405,7 @@ function handNextUnsure() {
   toast(`Bar ${u.n + 1}: ${u.why}`, 4000, (k ? `Enter: my count is right \u00b7 ${k}. ` : '') + (left ? `Enter: next flag (${left} left)` : 'That was the last flag. Enter: Next song'));
   return true;
 }
-// key 1 on a flag Enter jumped to (the play line still there): Scan was right
+// key \ (was 1 until Dec 22) on a flag Enter jumped to (the play line still there): Scan was right
 function handFlagKey() {
   const f = S.hand && S.hand.flag; if (!f || S.cursor !== f.cur || !HFLAG_KEY[f.why]) return false; handAnswer(f, 'scan'); S.hand.flag = null;
   if (f.why === 'Drums come in') { if (typeof tTake === 'function') tTake({ k: 'drop', t: Math.max(0, f.t) }); return true; }

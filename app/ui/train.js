@@ -143,11 +143,11 @@ function drumsPanel() {
 const TQUESTION = { 0: 'Are the beats right, start to end?', 7: 'Is Bar 1 right?', 2: 'Are the parts and fills right?', 1: 'Are the drum grooves right?', 4: 'Are the key and chords right?', 5: 'Are the voices right?' };
 const THINT = {
   hear: 'Space plays. [ ] app guesses, \\ takes one, G hides them.',
-  one: '1 = Bar 1 at the play line. Right-click = set Bar 1 / Intro. Drag the 1 on the bar numbers; ⌥← → nudges.',
-  intro: '` = Intro at the highlight or play line. Right-click it > Put the Intro on a 1.',
+  one: 'Right-click = set Bar 1 / Intro. Drag the 1 on the bar numbers; ⌥← → nudges.',
+  intro: '1 = Intro at the highlight or play line. Right-click it > Put the Intro on a 1.',
   count: 'Tempo button = feel grid. ⌘⇧← → shifts the 1 by a beat from the selected flag (none = whole song).',
   key: 'Key button = pick another key.',
-  starts: 'Highlight + 2-9 names a part; press again to move its start. Drag the colour line to adjust. S splits, ⇧Delete joins.',
+  starts: 'Highlight + 1-8 names a part; press again to move its start. Drag the colour line to adjust. S splits, ⇧Delete joins.',
   names: 'Double-click a part, then a number renames it. Delete blanks it.',
   fills: 'F = fill on the highlight (or play line to next 1). Pick a fill: F re-sets, Delete removes.',
   loops: 'Your part loops. Pick to hear; Delete removes.',
@@ -302,7 +302,7 @@ function tPartAt(b) { const ps = partsNow(); let k = -1; ps.forEach((p, j) => { 
 function tSplit() { if (isLocked()) return toast(VER_MSG, 3000, VER_TIP); const at = S.playing && S.playBeat != null ? Math.round(S.playBeat) : S.cursor; if (at == null) return toast('Set the play line first', 3000, 'Click the waveform, then S splits there.');
   const b = S.playing ? at : snapGrid(at), ps = partsNow(); if (ps.some((p) => Math.abs(p.b - b) < 0.01)) return toast('A part already starts here.', 1500);
   const k = tPartAt(b), nm = k >= 0 ? ps[k].name : 'Intro'; partUndo(); if (setParts(ps.concat([{ b, name: nm, by: 'andy' }]).sort((x, y) => x.b - y.b)) === false) return;
-  S.sel = 'part'; S.selPart = partsNow().findIndex((p) => Math.abs(p.b - b) < 0.01); ttick('starts'); draw(); updateHdr(); toast(`Split at ${fmtBeat(b)}`, 2000, 'Press ` or 2-9 to name the new part'); }
+  S.sel = 'part'; S.selPart = partsNow().findIndex((p) => Math.abs(p.b - b) < 0.01); ttick('starts'); draw(); updateHdr(); toast(`Split at ${fmtBeat(b)}`, 2000, 'Press 1-8 to name the new part'); }
 function tJoin(k) { const ps = partsNow(), p = ps[k]; if (!p) return; if (Math.abs(p.b) < 0.01) return toast("Bar 1's part can't be joined.", 2000); if (isLocked()) return toast(VER_MSG, 3000, VER_TIP);
   partUndo(); setParts(ps.filter((_, j) => j !== k)); S.sel = 'cursor'; S.selPart = null; ttick('starts'); draw(); updateHdr(); toast(`Removed ${p.name || 'blank'}: joined to the part before`, 1500); }
 function tJoinTiny() { const ps = partsNow(), bl = barLen(), end = tLastSoundBeat(), tiny = [];
@@ -466,7 +466,7 @@ addEventListener('keydown', (e) => {
   if (S.tstep === 1 && /^[1-9]$/.test(k) && !e.metaKey && !e.ctrlKey && !e.altKey) { stop(); return; }
   const plain = !e.metaKey && !e.ctrlKey && !e.altKey;
   if (plain && !e.shiftKey && (k === ']' || k === '[')) { stop(); return tStepGuess(k === ']' ? 1 : -1); }  // Andy 00:42: [ ] hear the app's guesses
-  if (plain && !e.shiftKey && k === '\\') { stop(); return tTakeCur(); }
+  if (plain && !e.shiftKey && k === '\\') { if (!S.locked && typeof handFlagKey === 'function' && handFlagKey()) { e.preventDefault(); return; }  /* on Scan's orange 1 flag: Scan's right (Dec 22, was key 1) */ stop(); return tTakeCur(); }
   if (plain && !e.shiftKey && (k === 'o' || k === 'O')) { stop(); return trainLeave(); }
   if (plain && !e.shiftKey && (k === 's' || k === 'S')) { stop(); return tSplit(); }
   if (plain && e.shiftKey && (k === 'Delete' || k === 'Backspace')) { stop(); const j = S.sel === 'part' && S.selPart != null ? S.selPart : tPartAt(S.playing && S.playBeat != null ? S.playBeat : S.cursor ?? -1); if (j < 0) return toast('Pick a part first.', 2000); return tJoin(j); }  // Andy 00:44: O = Leave open, Cmd+Enter = Confirm now
