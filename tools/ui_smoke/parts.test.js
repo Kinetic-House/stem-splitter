@@ -63,6 +63,9 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   // Andy 2026-12-22 06:03: his highlight over Scan's guesses always takes, and the walk's stops follow
   await p.evaluate(() => { setParts([{ b: 0, name: 'Verse', src: 'songformer' }, { b: 16, name: 'Chorus', src: 'songformer' }, { b: 32, name: 'Bridge', src: 'songformer' }, { b: 48, name: 'Outro', src: 'songformer' }]); rlPartsEdited(); });
   await p.evaluate(() => { S.selRange = [-4, 8]; draw(); }); await p.keyboard.press('2'); await p.waitForTimeout(300);
+  const iv = await p.evaluate(() => { const was = partsNow(); setParts([{ b: 0, name: 'Intro', src: 'songformer' }, { b: 16, name: 'Verse', src: 'songformer' }]); S.selRange = [-4, 8]; selToPart(-4, 8, 'Verse');
+    const ps = partsNow().map((x) => [x.b, x.name]); setParts(was); return ps; });
+  ok('P13b a Verse over Bar 1 and Scan\'s Intro takes; the rest of Scan\'s Intro becomes Instrumental', JSON.stringify(iv) === JSON.stringify([[-4, 'Verse'], [8, 'Instrumental'], [16, 'Verse']]), iv);
   await p.evaluate(() => { S.selRange = [40, 52]; draw(); }); await p.keyboard.press('8'); await p.waitForTimeout(300);
   const ov = await p.evaluate(() => ({ ps: partsNow().map((x) => [x.b, x.name]), stops: RL.qs.filter((q) => q.k === 'pline').map((q) => q.b) }));
   ok('P13 a highlight over Scan\'s parts always takes (across Bar 1, an Outro before Scan\'s), and the stops follow', JSON.stringify(ov.ps) === JSON.stringify([[-4, 'Verse'], [8, 'Verse'], [16, 'Chorus'], [32, 'Bridge'], [40, 'Outro']]) && JSON.stringify(ov.stops) === JSON.stringify([-4, 8, 16, 32, 40]), ov);
