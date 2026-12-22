@@ -55,5 +55,10 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   const g1 = await p.evaluate(() => ({ t: partsNow().map((x) => secAt(x.b)), bs: partsNow().map((x) => x.b), b1: S.warp.find((m) => m[0] === 0)[1], follow: !!S.edit.parts_follow }));
   const srv = await p.evaluate(async () => (await api('/api/song/parts', { rel: S.song })).parts.map((q) => q.b));
   ok('P11 moving Bar 1 leaves every part on its audio, the one on Bar 1 too, and the server keeps them (Scan\'s stay Scan\'s)', g0.length > 1 && g1.t.length === g0.length && g1.t.every((t, i) => Math.abs(t - g0[i]) < 0.02) && g1.follow && JSON.stringify(srv) === JSON.stringify(g1.bs), { g0, g1, srv });
+  // Andy 2026-12-22 05:03: highlight the opening and press 1 (Intro): Bar 1 stays where it is
+  const in0 = await p.evaluate(() => S.warp.find((m) => m[0] === 0)[1]);
+  await p.evaluate(() => { S.selRange = [0, 8]; draw(); }); await p.keyboard.press('1'); await p.waitForTimeout(600);
+  const in1 = await p.evaluate(() => ({ b1: S.warp.find((m) => m[0] === 0)[1], ps: partsNow().map((x) => [x.b, x.name]) }));
+  ok('P12 naming a highlight Intro never moves Bar 1', Math.abs(in1.b1 - in0) < 0.001 && in1.ps.some((x) => x[0] === 0 && x[1] === 'Intro'), { in0, in1 });
   ok('P10 no page errors', errs.length === 0, errs);
   console.log(`${pass}/${pass + fail} parts-test checks passed`); await b.close(); process.exit(fail ? 1 : 0); })();

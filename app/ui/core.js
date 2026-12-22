@@ -258,12 +258,9 @@ function onPartsDbl(e) { if (!S.warp || e.target.closest('.si[data-st]')) return
 // with the name it had there). Otherwise it works at the play line: renames a part starting there, else starts one there.
 // The question's guesses moved to the A / B keys (Andy 00:30; while a question is up, A no longer plays the loop1 pad).
 function selToPart(a, b, nm) {
-  /* Andy 08:35 Dec 15: highlight the intro and press ` : the highlight is the Intro, and where it ends is Bar 1.
-     So a highlight ending after Bar 1 moves Bar 1 to its end (as 1 does), then the Intro fills the highlight. */
-  if (nm === 'Intro' && b > 0.01) { if (typeof tTake !== 'function') return; const ta = secAt(a), tb = secAt(b); partUndo(); tTake({ k: 'drop', t: tb });
-    a = Math.round(beatAt(ta) * 2) / 2; b = 0; if (a > -0.01) return toast('Highlight from where the intro starts.'); }
+  /* Andy 2026-12-22 05:03: naming a highlight Intro never moves Bar 1 (parts and Bar 1 are independent; replaces Dec 15's
+     "where the intro highlight ends is Bar 1") */
   const ps0 = partsNow(), bl = barLen();
-  if (a < -0.01 && b > 0.01) return toast("A part can't cover Bar 1", 3000, 'Start the selection at Bar 1 or end it there.');
   const atEnd = ps0.filter((p) => p.b <= b + 0.01).pop(), keep = ps0.filter((p) => (p.b < a - 0.01 && nm !== 'Intro') || p.b > b + 0.01 || Math.abs(p.b) < 0.01 && Math.abs(a) > 0.01 && Math.abs(b) > 0.01);  // the Intro is first: parts before it go
   const out = keep.filter((p) => Math.abs(p.b - a) > 0.01 && Math.abs(p.b - b) > 0.01).concat([{ b: a, name: nm, by: 'andy' }]);
   const endP = ps0.find((p) => Math.abs(p.b - b) < 0.01);
