@@ -7,8 +7,8 @@ import parttypes as PT  # noqa: E402
 
 
 def test_keys_follow_the_menu_order():
-    assert [(t["name"], t["key"]) for t in PT.TYPES] == [("Intro", "`"), ("Verse", "2"), ("Pre", "3"), ("Chorus", "4"),
-                                                          ("Bridge", "5"), ("Instrumental", "6"), ("Outro", "7"), ("Post", "8")]
+    assert [(t["name"], t["key"]) for t in PT.TYPES] == [("Intro", "1"), ("Verse", "2"), ("Pre", "3"), ("Chorus", "4"),
+                                                          ("Post", "5"), ("Bridge", "6"), ("Instrumental", "7"), ("Outro", "8")]
 
 
 def test_labels_number_all_but_intro_and_outro():

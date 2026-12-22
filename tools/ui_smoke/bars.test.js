@@ -18,7 +18,7 @@ let pass = 0, fail = 0; const ok = (n, c, x) => { if (c) pass++; else fail++; co
   ok('F3 Delete leaves a blank', await ev(() => partsNow().find((q) => q.b === 16).name === ''));
   await key('Delete'); ok('F4 Delete again joins it', await ev(() => !partsNow().some((q) => q.b === 16)));
   await key('Meta+z'); await key('Meta+z'); ok('F5 two ⌘Z bring the Chorus back', await ev(() => (partsNow().find((q) => q.b === 16) || {}).name === 'Chorus'));
-  await ev(() => { S.cursor = 32; S.sel = 'cursor'; }); await key('5'); ok('F6 a number on Full sets a part at the play line', await ev(() => (partsNow().find((q) => q.b === 32) || {}).name === 'Bridge'), await ev(() => partsNow()));
+  await ev(() => { S.cursor = 32; S.sel = 'cursor'; }); await key('6'); ok('F6 a number on Full sets a part at the play line', await ev(() => (partsNow().find((q) => q.b === 32) || {}).name === 'Bridge'), await ev(() => partsNow()));
   { await ev(() => { S.p0 = -4; S.span = 30; draw(); }); await p.waitForTimeout(300);
     const pb = async (b) => ev((b) => { const i = partsNow().findIndex((q) => Math.abs(q.b - b) < 0.01), el = document.querySelector(`#partsband .pt[data-pi="${i}"]>b`), r = el.getBoundingClientRect(); return { x: r.left, y: r.top + r.height / 2, w: r.width }; }, b);
     const bx = (b) => ev((b) => { const h = $('#partsband'), r = h.getBoundingClientRect(); return r.left + beatToX(b, r.width); }, b);
