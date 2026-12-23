@@ -354,9 +354,9 @@ async function loadPred() { if (!S.song || S.predBusy === S.song || (S.pred && S
 document.addEventListener('click', async (e) => {
   if (!e.target.closest('#easyredo')) return;
   try { const d = await api('/api/easy-redo', { prefix: qPrefix(), dry: true }); if (!d.n) return status('No Set-all songs here');
-    if (!(await askBox(`Bring ${d.n} song${d.n === 1 ? '' : 's'} you passed with Set all back into Check?`, 'Bring them back', 'Enter', 'They unlock for one-by-one checks. Nothing changes until you Set them. Undo… (bottom right) takes it back.'))) return;
+    if (!(await askBox(`Bring ${d.n} song${d.n === 1 ? '' : 's'} you passed with Set all back into Check?`, 'Bring them back', 'Enter', 'They unlock for one-by-one checks. Nothing changes until you Set them. You can undo it in History.'))) return;
     const r = await api('/api/easy-redo', { prefix: qPrefix() }); listChanged(); S.bulkFor = null;
-    status(`${r.n} song${r.n === 1 ? '' : 's'} back in Check · Undo… (bottom right) takes it back`, 8000); undoListRefresh();
+    status(`${r.n} song${r.n === 1 ? '' : 's'} back in Check`, 8000); undoListRefresh();
     await refreshTray(); } catch (x) { status(x.message, 6000); }
 });
 // Confirm every Easy song in the list at once

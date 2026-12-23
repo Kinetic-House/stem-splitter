@@ -18,10 +18,10 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   p.evaluate(() => openFolder(S.folder)).catch(() => {});
   await p.waitForTimeout(500);
   const t = await shown();
-  ok('B2 a slow song list shows the busy sign with its words', /Loading the song list…/.test(t), t);
+  ok('B2 a slow song list shows the busy sign with its words', /Loading songs…/.test(t), t);
   ok('B3 the mouse shows the busy arrow', await p.evaluate(() => document.body.classList.contains('busywait') && getComputedStyle(document.body).cursor === 'progress'));
-  ok('B4 the sign sits at the right end of the footer', await p.evaluate(() => { const f = document.getElementById('footbar').getBoundingClientRect(), e = document.getElementById('busy').getBoundingClientRect(); return e.right > f.right - 40 && e.top >= f.top - 1 && e.bottom <= f.bottom + 1; }));
-  if (SHOTS) { await p.screenshot({ path: SHOTS + '/busy-full.png' }); const bb = await (await p.$('#footbar')).boundingBox(); await p.screenshot({ path: SHOTS + '/busy-footer.png', clip: { x: bb.x + bb.width - 560, y: bb.y - 30, width: 560, height: bb.height + 30 } }); }
+  ok('B4 the sign sits at the left end of the footer (Andy Dec 23)', await p.evaluate(() => { const f = document.getElementById('footbar').getBoundingClientRect(), e = document.getElementById('busy').getBoundingClientRect(); return e.left < f.left + 40 && e.top >= f.top - 1 && e.bottom <= f.bottom + 1; }));
+  if (SHOTS) { await p.screenshot({ path: SHOTS + '/busy-full.png' }); const bb = await (await p.$('#footbar')).boundingBox(); await p.screenshot({ path: SHOTS + '/busy-footer.png', clip: { x: bb.x, y: bb.y - 30, width: 560, height: bb.height + 30 } }); }
   await p.waitForTimeout(2200);
   ok('B5 the sign goes once it has loaded', !(await shown()) && !(await p.evaluate(() => document.body.classList.contains('busywait'))));
   await p.unroute('**/api/library*');

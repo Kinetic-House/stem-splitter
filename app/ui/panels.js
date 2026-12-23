@@ -239,7 +239,7 @@ document.addEventListener('mouseover', (e) => { const i = e.target.closest && e.
 $('#settings').addEventListener('change', async (e) => {
   const el = e.target;
   if (el.dataset.presetpick != null) return openPanel(el.value);
-  if (el.dataset.discogs != null) { const v = el.value.trim(); if (!v) return; try { await api('/api/discogs/key', { key: v }); status('Discogs key saved on your drive', 3000); } catch (x) { return status(x.message, 5000); } return prefsLoad(true); }
+  if (el.dataset.discogs != null) { const v = el.value.trim(); if (!v) return; try { await api('/api/discogs/key', { key: v }); status('Discogs key saved', 3000); } catch (x) { return status(x.message, 5000); } return prefsLoad(true); }
   if (el.dataset.p) { const v = el.type === 'checkbox' ? (el.checked ? 1 : 0) : /^-?\d+(\.\d+)?$/.test(el.value) ? +el.value : el.value; setPre(el.dataset.p, v); presetLater(); return; }
   if (el.dataset.rkx) { const k = el.dataset.rkx, v = el.value.trim(); S.rkExp = Object.assign({}, S.rkExp, { [k]: v }); try { await api('/api/settings', { [k]: v }); } catch (x) { status(x.message, 4000); } S.namesKey = null; if (typeof shellRender === 'function') shellRender(true); return; }
   const k = el.dataset.k; if (!k) return;
@@ -250,8 +250,8 @@ $('#settings').addEventListener('change', async (e) => {
 async function setSetting(o) { try { S.settings = await api('/api/settings', o); } catch (x) { return status(x.message, 4000); } renderSettings(); }
 async function settingsClick(e) {
   const t = e.target.closest('button'); if (!t) return false; const d = t.dataset;
-  if (d.autofile) { const on = d.autofile === 'on'; try { await api('/api/downloads/auto', { on }); } catch (x) { status(x.message, 4000); } status(on ? 'Finished downloads now rename and file themselves' : 'Downloads stay in Soulseek’s folder', 3500); prefsLoad(true); if (typeof dlLoad === 'function') dlLoad(true); return true; }
-  if (d.autonew) { const on = d.autonew === 'on'; try { await api('/api/auto-new', { on }); } catch (x) { status(x.message, 4000); } status(on ? 'New songs split and scan by themselves' : 'New songs wait for you to press Scan', 3500); S.settings = await api('/api/settings'); prefsLoad(true); return true; }
+  if (d.autofile) { const on = d.autofile === 'on'; try { await api('/api/downloads/auto', { on }); } catch (x) { status(x.message, 4000); } status(on ? 'Downloads file themselves' : 'Downloads stay in Soulseek', 3500); prefsLoad(true); if (typeof dlLoad === 'function') dlLoad(true); return true; }
+  if (d.autonew) { const on = d.autonew === 'on'; try { await api('/api/auto-new', { on }); } catch (x) { status(x.message, 4000); } status(on ? 'New songs split and scan themselves' : 'New songs wait for Scan', 3500); S.settings = await api('/api/settings'); prefsLoad(true); return true; }
   if (d.stream) { await setSetting({ streamSplit: d.stream === 'on' }); return true; }
   if (d.lossless) { await setSetting({ losslessCheck: d.lossless === 'on' ? 'On' : 'Off' }); return true; }
   if (d.look) { await setSetting({ [d.look]: S.settings[d.look] === 'Off' ? 'On' : 'Off' }); return true; }
@@ -289,9 +289,9 @@ $('#settings').addEventListener('click', async (e) => {
   if (await settingsClick(e)) return;
   if (e.target.closest('[data-preset="saveas"]')) { const n = await typeBox('Name this preset', '', 'Save', 'e.g. Motown soul'); if (!n) return;
     if ((S.pre.options || []).some(([v]) => v === n.trim()) && !(await askBox(`<b>${esc(n.trim())}</b> already exists. Replace it?`, 'Replace', 'Enter'))) return;
-    try { S.pre = await api('/api/preset/saveas', { new: n.trim(), params: S.pre.params, folder: curFolder() }); renderSettings(); status(`Saved preset "${n.trim()}".`); } catch (x) { status(String(x.message || x), 5000); } return; }
+    try { S.pre = await api('/api/preset/saveas', { new: n.trim(), params: S.pre.params, folder: curFolder() }); renderSettings(); status(`Preset saved · ${n.trim()}`); } catch (x) { status(String(x.message || x), 5000); } return; }
   if (e.target.closest('[data-preset="del"]')) { const n = S.pre.name; if (!(await askBox(`Delete the preset <b>${esc(n)}</b>?`, 'Delete', 'Enter', 'Folders keep their copies.'))) return;
-    S.pre = await api('/api/preset/delete', { name: n, folder: curFolder() }); renderSettings(); status(`Deleted "${n}".`); return; }
+    S.pre = await api('/api/preset/delete', { name: n, folder: curFolder() }); renderSettings(); status(`Preset deleted · ${n}`); return; }
   if (e.target.closest('[data-preset="use"]')) { const f = curFolder(), n = S.pre.name, fn = (f || 'Music Stems').split('/').pop();
     if (!(await askBox(`Use <b>${esc(n ? n.replace(/^Folder: /, '') : 'Default')}</b> for ${esc(fn)}?`, 'Use it', 'Enter', `${esc(fn)} gets its own copy, replacing its current settings. Done songs change only when you rescan the folder.`))) return;
     S.pre = await api('/api/preset/use', { name: n, folder: f }); renderSettings(); status(`${fn}: copy of "${n ? n.replace(/^Folder: /, '') : 'Default'}"`); return; }

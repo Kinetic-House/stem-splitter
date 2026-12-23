@@ -126,7 +126,7 @@ function procExport() {
 }
 async function xpExport() {
   const rels = xpRels(), ans = xpAnswers(); if (!rels.length) return;
-  if (!(await askBox(`Export ${rels.length} song${rels.length === 1 ? '' : 's'}?`, 'Export', 'Enter', `Writes clip settings, ${ans.cut === 'yes' ? 'cuts fills and loops, ' : ''}then renames${ans.live === 'yes' ? ' and tags (close Live first)' : ''}. Undo… (bottom right) puts the names back.`))) return;
+  if (!(await askBox(`Export ${rels.length} song${rels.length === 1 ? '' : 's'}?`, 'Export', 'Enter', `Writes clip settings, ${ans.cut === 'yes' ? 'cuts fills and loops, ' : ''}then renames${ans.live === 'yes' ? ' and tags (close Live first)' : ''}. You can undo it in History.`))) return;
   localStorage.setItem('ans-export', JSON.stringify(Object.assign(JSON.parse(localStorage.getItem('ans-export') || '{}'), ans)));
   try { await api('/api/export', { answers: ans, rels }); status(`Exporting ${rels.length} song${rels.length === 1 ? '' : 's'}…`, 4000); } catch (x) { status(x.message, 7000); } refreshTray();
 }

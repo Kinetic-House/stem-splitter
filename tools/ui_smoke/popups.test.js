@@ -17,7 +17,7 @@ const URL = process.argv[2] || 'http://localhost:8771/';
   const rel = await p.evaluate(() => (S.lib || [])[0] && S.lib[0].rel);
   const del = p.evaluate((r) => removeSongs(r), rel); await p.waitForTimeout(600);
   const q = await p.$eval('#askbox', (e) => e.innerText).catch(() => '');
-  ok('P3 delete asks in the dark box', /Delete this song from everywhere\?/.test(q) && /Undo…/.test(q), q);
+  ok('P3 delete asks in the dark box', /Delete this song from everywhere\?/.test(q) && /History/.test(q), q);
   await p.keyboard.press('Escape'); ok('P4 Esc cancels and nothing is deleted', (await del) === false && !(await p.$('#askbox')));
   const t = p.evaluate(() => typeBox('Type the chord', 'Am', 'Use it', 'e.g. Am7')); await p.waitForTimeout(300);
   ok('P5 typing opens the dark box with the old value picked', await p.$eval('#ab-in', (e) => e.value === 'Am' && document.activeElement === e).catch(() => false));

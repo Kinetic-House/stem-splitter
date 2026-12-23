@@ -172,7 +172,7 @@ document.addEventListener('keydown', (e) => { const i = e.target.closest && e.ta
 document.addEventListener('focusout', (e) => { const i = e.target.closest && e.target.closest('.tren'); if (i && S.tRenaming === +i.dataset.tren) testRenameSave(i); });
 document.addEventListener('click', async (e) => {
   const un = e.target.closest('[data-lnundo]'); if (un) return lessonUndo(un.dataset.lnundo);
-  if (e.target.closest('[data-teach]')) { try { const x = await api('/api/learner/start', {}); status(x.started ? 'Scan is learning from your checked songs…' : `Not started: ${x.why}`, 5000); } catch (y) { status(y.message, 4000); } setTimeout(() => loadTuning().then(() => { procRender(true); shellRender(true); }), 1200); return; }
+  if (e.target.closest('[data-teach]')) { try { const x = await api('/api/learner/start', {}); status(x.started ? 'Scan is learning…' : `Not started: ${x.why}`, 5000); } catch (y) { status(y.message, 4000); } setTimeout(() => loadTuning().then(() => { procRender(true); shellRender(true); }), 1200); return; }
   const st = e.target.closest('[data-step]'); if (st) { S.stepOpen = st.dataset.step || null; shellRender(true); if (typeof rpFit === 'function') rpFit(); return; }
   const tm = e.target.closest('[data-tmenu]'); if (tm) { e.stopPropagation(); const r = tm.getBoundingClientRect(); return testsMenu({ clientX: r.left, clientY: r.bottom + 2 }); } });
 function testsPick(id) { S.testPick = id; S.testTodoKey = null; S.stepOpen = null; listChanged(); renderTray(); shellRender(true); testsOpenRun(); procRender(true); }
@@ -220,7 +220,7 @@ async function checkMine() {
   const first = trainNextAfter(null);
   if (!first) { S.checkMine = false; localStorage.removeItem('stemapp.checkMine'); status('Nothing left to check in this folder.', 4000); return shellRender(true); }
   S.autoOpenFor = S.folder; if (typeof RL !== 'undefined') RL.batchOk = first;  // the note says it; no Continue box between the test and his songs
-  status('Test songs done · now your own songs', 3000); return openInLearn(first);
+  status('Test done · now your songs', 3000); return openInLearn(first);
 }
 async function testsClick(e) {
   const b = e.target.closest('[data-ts]'); if (!b) return false;
