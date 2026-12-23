@@ -52,7 +52,9 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   ok('W10 Lab opens from the ⋯ menu and shows as a fourth tab while open', lab.panel === 'tests' && lab.tabs === 'Downloads|Library|Exports|Lab', lab);
   // Andy 04:24 Dec 23: with filing off, a file Soulseek finished stays put and shows as Processing ("filing is off")
   await p.evaluate(() => setTab('downloads')); await p.waitForTimeout(800);
-  await p.click('#rppref'); await p.waitForTimeout(300); await p.click('#ctx button:has-text("File downloads by themselves")'); await p.waitForTimeout(600);
+  // the switch lives in Settings › General since Andy's grill Dec 23 (one Settings window)
+  await p.keyboard.press('Meta+,'); await p.waitForTimeout(1200); await p.click('#settings .pnb[data-psec=general]'); await p.waitForTimeout(300);
+  await p.click('#settings [data-autofile=off]'); await p.waitForTimeout(800); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
   const fs = require('fs'), path = require('path'), done = await p.evaluate(() => S.dl.complete);
   const f = path.join(done, 'newuser', 'Al Green - Call Me (1973)', '01 - Call Me.flac'); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, Buffer.alloc(2000));
   const old = new Date(Date.now() - 120000); fs.utimesSync(f, old, old);

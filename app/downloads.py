@@ -23,12 +23,12 @@ import engine as E
 FILE = E.STATE / "downloads.json"
 EVERY = 15  # seconds between looks at Soulseek's folder
 STEPS = ["Downloading", "Downloaded", "Renamed", "Split", "Scanned", "Set"]
-def _genres() -> list:
-    import catalog as C
-    return list(C.GENRES)  # one list: the catalog's (Andy 08:36 Dec 23: Soul merges into R&B)
+def genres() -> list:
+    """Settings > Downloads > Genres (the catalog's list until Andy edits it)."""
+    import filing
+    return filing.genre_list()
 
 
-GENRES = _genres()
 AUDIO = {".flac", ".wav", ".mp3", ".m4a", ".aac", ".ogg", ".opus", ".aif", ".aiff", ".wma", ".alac"}
 STATE = {"looked": 0.0, "busy": False, "last": None, "error": None}
 _VIEW: dict = {"at": 0.0, "sig": None, "out": None}
@@ -119,6 +119,55 @@ def set_auto(on: bool) -> dict:
 
 # Andy 16:20 Dec 23 ("add the switch"): splitting + scanning filed downloads is its own ⋯ switch, OFF until he turns it
 # on, and it can skip Electronic ("dont do electronic"). Off = filed songs just wait (Processing) until he presses Scan.
+def auto_new_on() -> bool:
+    """Settings > General > "Split and scan new songs": one switch for the watched folder's new songs and filed
+    downloads (Andy's grill Dec 23 merged the two; it starts Off)."""
+    return scan_on() and E.settings().get("watchStart", "On") != "Off"
+
+
+def set_auto_new(on: bool) -> dict:
+    E.save_settings({"watchStart": "On" if on else "Off", "autoNewSet": True})
+    set_scan(bool(on))
+    return {"autoNew": auto_new_on()}
+
+
+def migrate_settings():
+    """Once: the merged switch starts Off (Andy, Dec 23: "Start Off")."""
+    if not E.settings().get("autoNewSet"):
+        set_auto_new(False)
+
+
+def discogs_key_file() -> Path:
+    return E.app_home() / "Catalog" / "discogs-token.txt"
+
+
+def set_discogs_key(key: str) -> dict:
+    """Settings > Downloads > Discogs key: kept only on Andy's drive (Stem App/Catalog), never in the repo or the
+    settings file; the app never sends it back to the page."""
+    key = (key or "").strip()
+    f = discogs_key_file()
+    if key:
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(key + "\n")
+        os.environ["DISCOGS_TOKEN"] = key
+    else:
+        f.unlink(missing_ok=True)
+        os.environ.pop("DISCOGS_TOKEN", None)
+    return {"hasKey": bool(key)}
+
+
+def has_discogs_key() -> bool:
+    return bool(os.environ.get("DISCOGS_TOKEN")) or discogs_key_file().exists()
+
+
+def prefs() -> dict:
+    """What the Settings window shows that isn't a plain setting (Andy's grill Dec 23)."""
+    dd = dirs()
+    return {"autoNew": auto_new_on(), "autoFile": auto_on(), "hasDiscogsKey": has_discogs_key(), "genres": genres(),
+            "complete": str(dd["complete"]), "incomplete": str(dd["incomplete"]), "found": dd["complete"].is_dir(),
+            "root": str(E.ROOT)}
+
+
 def scan_on() -> bool:
     return bool(E.settings().get("autoScan", False))
 
@@ -197,7 +246,7 @@ def file_now(paths=None, genres: dict | None = None) -> dict:
     import lossless
     for p in paths:
         p = Path(p)
-        if p.exists() and not os.environ.get("STEMAPP_NO_LOSSLESS"):
+        if p.exists() and not os.environ.get("STEMAPP_NO_LOSSLESS") and E.settings().get("losslessCheck") != "Off":
             lc = lossless.check(p)
             if not lc["ok"]:  # a FLAC made from an MP3 (its top end cut off like a wall)
                 to_problems(p, "not lossless")
@@ -273,34 +322,40 @@ def start_pending():
 
 
 def _genre_of(rel: str) -> str:
-    """Music Stems/<Era>/<Genre>/...: the genre is the second folder."""
+    """Music Stems/<Era>/<Genre>/...: the genre is the second folder (or, after Andy reorders the folders in
+    Settings > Downloads > Renaming, whichever of the first three is a genre)."""
     parts = rel.split("/")
-    return parts[1] if len(parts) > 2 else ""
+    g = set(genres())
+    hit = next((x for x in parts[:3] if x in g), None)
+    return hit or (parts[1] if len(parts) > 2 else "")
 
 
 def pick_genre(path: str, genre: str) -> dict:
     """Right-click > genre on a song under "Needs a genre": it files at once with his pick."""
-    if genre not in GENRES:
-        raise ValueError(f"pick one of {', '.join(GENRES)}")
+    if genre not in genres():
+        raise ValueError(f"pick one of {', '.join(genres())}")
     d = _read()
     d["skipped"].pop(path, None)
     _write(d)
     return file_now([path], genres={path: genre})
 
 
-def pick_folder() -> dict:
-    """⋯ > Soulseek folder: the Mac's own folder picker, for the folder Soulseek puts finished downloads in."""
+def pick_folder(which: str = "complete") -> dict:
+    """Settings > Downloads > Completed / Downloading folder: the Mac's own folder picker, for the folders Soulseek
+    puts finished downloads ("complete") and downloads still coming ("incomplete") in."""
     import subprocess
     import sys
     if sys.platform != "darwin":
         raise RuntimeError("The folder picker only works on the Mac.")
-    cur = dirs()["complete"]
-    script = f'POSIX path of (choose folder with prompt "Pick the folder Soulseek saves finished downloads in" default location POSIX file "{cur if cur.is_dir() else Path.home()}")'
+    which = "incomplete" if which == "incomplete" else "complete"
+    cur = dirs()[which]
+    what = "downloads still coming in" if which == "incomplete" else "finished downloads"
+    script = f'POSIX path of (choose folder with prompt "Pick the folder Soulseek saves {what} in" default location POSIX file "{cur if cur.is_dir() else Path.home()}")'
     r = subprocess.run(["osascript", "-e", script], capture_output=True, text=True, timeout=600)
     if r.returncode != 0:
         return {"cancelled": True}
     p = Path(r.stdout.strip()).resolve()
-    E.save_settings({"downloads": str(p)})
+    E.save_settings({"downloads" if which == "complete" else "downloadsIncomplete": str(p)})
     _VIEW["at"] = 0.0
     threading.Thread(target=file_now, daemon=True).start()
     return {"folder": str(p)}
@@ -378,7 +433,7 @@ def view() -> dict:
                 _VLOCK.release()
         threading.Thread(target=run, daemon=True).start()
     if _VIEW["out"] is None:  # the first list after a restart takes a while on his Mac (~2 min while filing runs)
-        return {"loading": True, "rows": [], "counts": {}, "statuses": STATUS, "auto": auto_on(), "scan": scan_on(), "skipElectronic": "Electronic" in scan_skip(), "genres": GENRES,
+        return {"loading": True, "rows": [], "counts": {}, "statuses": STATUS, "auto": auto_on(), "scan": scan_on(),  "skipElectronic": "Electronic" in scan_skip(), "genres": genres(),
                 "complete": str(dirs()["complete"]), "found": True}
     return _VIEW["out"]
 
@@ -443,7 +498,7 @@ def _view_now() -> dict:
             rows.append(_row("song", "Processing", name, where, rel=r, new=new, why=why))
     counts = {k: sum(1 for x in rows if x["status"] == k) for k in STATUS}
     out = {"complete": str(dd["complete"]), "incomplete": str(dd["incomplete"]), "found": dd["complete"].is_dir(),
-           "rows": rows, "counts": counts, "statuses": STATUS, "auto": auto, "scan": scan_on(), "skipElectronic": "Electronic" in scan_skip(), "genres": GENRES,
+           "rows": rows, "counts": counts, "statuses": STATUS, "auto": auto, "scan": scan_on(),  "skipElectronic": "Electronic" in scan_skip(), "genres": genres(),
            "busy": STATE["busy"], "looked": STATE["looked"]}
     _VIEW.update(at=time.time(), sig=sig, out=out)
     return out

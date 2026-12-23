@@ -164,10 +164,12 @@ document.addEventListener('pointerdown', (e) => {
 document.addEventListener('click', (e) => {
   const cy = e.target.closest && e.target.closest('#rpbot .rkcy'); if (cy) { const i = +cy.dataset.cy, n = rkResolve(rkCur().pads[i], rkParts()).length; S.rkCyc[i] = ((S.rkCyc[i] || 0) + 1) % Math.max(1, n); rkK(i).rep = Math.ceil(S.rkCyc[i] * 128 / Math.max(1, n)); return rkRender(); }
   const a = e.target.closest && e.target.closest('[data-rk]'); if (!a || !S.rk || a.disabled) return;
-  if (a.dataset.rk === 'setdef') { S.rk.default = JSON.parse(JSON.stringify(S.rk.rack)); api('/api/rack/save', { rel: S.rk.rel, rack: S.rk.default, default: true }).then(() => status('Pad layout used for all songs', 2500)).catch((x) => status(x.message, 4000)); return rkRender(); }
-  if (a.dataset.rk === 'reset') { const rel = S.rk.rel; askBox('Drop this song\'s own pad layout and stem settings?', 'Drop them', 'Enter', 'It goes back to the shared layout.').then((yes) => { if (!yes || !S.rk || S.rk.rel !== rel) return;
-    api('/api/rack/save', { rel: S.rk.rel, reset: true }).then((r) => { if (S.rk && r.rack) { S.rk.rack = r.rack; S.rk.own = false; S.rkCyc = {}; rkRender(); if (typeof renderSettings === 'function') renderSettings(); } }).catch((x) => status(x.message, 4000)); }); }
+  if (a.dataset.rk === 'setdef') return rkSetDefault();
+  if (a.dataset.rk === 'reset') return rkResetOwn();
 });
+function rkSetDefault() { if (!S.rk || !S.rk.rack) return; S.rk.default = JSON.parse(JSON.stringify(S.rk.rack)); api('/api/rack/save', { rel: S.rk.rel, rack: S.rk.default, default: true }).then(() => status('Pad layout used for all songs', 2500)).catch((x) => status(x.message, 4000)); rkRender(); }
+function rkResetOwn() { if (!S.rk) return; const rel = S.rk.rel; askBox('Drop this song\'s own pad layout and stem settings?', 'Drop them', 'Enter', 'It goes back to the shared layout.').then((yes) => { if (!yes || !S.rk || S.rk.rel !== rel) return;
+    api('/api/rack/save', { rel: S.rk.rel, reset: true }).then((r) => { if (S.rk && r.rack) { S.rk.rack = r.rack; S.rk.own = false; S.rkCyc = {}; rkRender(); if (typeof renderSettings === 'function') renderSettings(); } }).catch((x) => status(x.message, 4000)); }); }
 document.addEventListener('contextmenu', (e) => {
   const p = e.target.closest && e.target.closest('#rpbot .rkpad'); if (!p) return; e.preventDefault();
   const i = +p.dataset.pad, rack = rkCur(); if (!rack) return; const sl = rack.pads[i] = rack.pads[i] || [], parts = rkParts();
@@ -185,6 +187,10 @@ document.addEventListener('contextmenu', (e) => {
     for (const q of parts) if (!sl.includes(q.lb) && parts.filter((x) => x.nm === q.nm).length > 1) items.push([`+ ${esc(q.lb)} only`, () => rkAddSlot(i, q.lb)]);
   }
   if (sl.length) { items.push(null); items.push(['Clear pad', () => { rack.pads[i] = []; S.rkCyc[i] = 0; rkSave(); }]); }
+  // the pad layout's two buttons moved here from Settings (Andy's grill Dec 23): they belong to the pads
+  items.push(null);
+  if (S.rk && S.rk.rack) items.push(['Use this pad layout for all songs', rkSetDefault]);
+  if (S.rk && S.rk.own) items.push(['Put this song back on the shared layout', rkResetOwn]);
   showCtx(items, e);
 });
 // keys: Z X C V (pads 1-4), A S D F (5-8), Q W E R (9-12); not while learning or typing

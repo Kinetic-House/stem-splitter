@@ -297,8 +297,42 @@ def _known_artists() -> frozenset:
     return _KNOWN["a"]
 
 
-def _dest(song: Path, f: dict, taken: set, files: list | None = None, join: bool = False) -> tuple[Path, list]:
+# Settings > Downloads > Renaming (Andy's grill Dec 23): the blocks a new download's file name and folders are built
+# from, in his order. The song's own folder always comes last (its stems sit beside it).
+FOLDER_BLOCKS = ("Era", "Genre", "Artist", "Album")
+NAME_BLOCKS = ("Artist", "Song", "Tempo", "Key", "Year", "Album")
+
+
+def clash_word(style: str, n: int) -> str:
+    """The second copy of a name: "V2" (default), "Alt 2" or "(2)"."""
+    return {"Alt 2": f"Alt {n}", "(2)": f"({n})"}.get(style or "V2", f"V{n}")
+
+
+def name_base(blocks, f: dict, title: str, plain: bool = False) -> str:
+    """A file's name from the blocks, joined by " - " ("Al Green - Love and Happiness"); empty blocks are left out
+    (a download has a tempo or key only when its file info carries one)."""
+    from stemsplit import naming
+    artist = f.get("artist") or ""
+    if plain and artist:
+        artist = naming.plain_part(artist, artist=True)
+    tempo = f.get("bpm")
+    try:
+        tempo = str(int(round(float(tempo)))) if tempo not in (None, "") else ""
+    except (TypeError, ValueError):
+        tempo = ""
+    val = {"Artist": artist, "Song": title, "Tempo": tempo, "Key": str(f.get("key") or "").strip(),
+           "Year": str(f.get("year") or ""), "Album": "" if f.get("album") in (None, "Singles") else f["album"]}
+    got = [val[b] for b in blocks if b in val and val[b]]
+    if "Song" not in blocks:
+        got.append(title)  # a file always says which song it is
+    return C.clean(" - ".join(got))
+
+
+def _dest(song: Path, f: dict, taken: set, files: list | None = None, join: bool = False,
+          naming: dict | None = None) -> tuple[Path, list]:
     """The song's new folder and its [old, new] file moves. A name already used gets " V2", " V3".
+    naming (new downloads only): {"blocks": file name blocks, "folders": folder blocks, "clash": "V2"|"Alt 2"|"(2)",
+    "plain": bool}; None = the catalog's fixed layout.
     Era: Singles by the song's own first year; an album folder by the album's year, so an album is never split
     across two eras (Thundercat's King of the Hill 2018 stays with It Is What It Is 2020)."""
     single = f["album"] == "Singles"
@@ -307,7 +341,8 @@ def _dest(song: Path, f: dict, taken: set, files: list | None = None, join: bool
     top = _top_era(song)
     if top:  # Andy Dec 23 16:43: "anything in 2010's is already the year of the folder name same for 2020's"
         era = top
-    home = None if single or not join else _album_home({**f, "artist": fa})
+    folders = [b for b in (naming or {}).get("folders", FOLDER_BLOCKS) if b in FOLDER_BLOCKS]
+    home = None if single or not join or "Album" not in folders else _album_home({**f, "artist": fa})
     # Andy Dec 23 17:57: Era / Genre / Artist / "Album (year)" / Song; songs not on an album: Artist / Singles / Song
     if f["album"] == "Singles":
         albumf = "Singles"
@@ -315,18 +350,22 @@ def _dest(song: Path, f: dict, taken: set, files: list | None = None, join: bool
         albumf = C.clean(f["album"] + (f" ({f['album_year']})" if f["album_year"] else ""))
     title = C.clean(f["title"])
     base_title, n = title, 1
-    dest = E.ROOT / era / f["genre"] / C.clean(fa) / albumf / title
+    part = {"Era": era, "Genre": f["genre"], "Artist": C.clean(fa), "Album": albumf}
+    dest = E.ROOT.joinpath(*[part[b] for b in folders]) / title
     if home is not None and top and home.relative_to(E.ROOT).parts[0] != top:
         home = None  # a 2010's/2020's song never joins an album folder in another era (Ariana, Dec 23)
     if home is not None:
         era, dest = home.relative_to(E.ROOT).parts[0], home / title
     while str(dest) in taken or (dest != song.parent and dest.exists() and any(dest.iterdir())):  # its own folder is fine
         n += 1
-        title = f"{base_title} V{n}"
+        title = f"{base_title} {clash_word((naming or {}).get('clash'), n)}"
         dest = dest.parent / title
     taken.add(str(dest))
     f["era"] = era
-    base = C.clean(f"{f['artist']} - {title}")
+    if naming:
+        base = name_base(naming.get("blocks") or ("Artist", "Song"), f, title, bool(naming.get("plain")))
+    else:
+        base = C.clean(f"{f['artist']} - {title}")
     moves = []
     for old in (files if files is not None else E._song_files(song)):
         name = _new_name(old, song, base)

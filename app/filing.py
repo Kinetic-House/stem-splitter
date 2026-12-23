@@ -82,7 +82,7 @@ def _library_artists() -> dict:
     and the old genre folders (Motown, Old R&B...) by the artist in each song's name. Most songs wins."""
     votes = {}
     for era in (d for d in E.ROOT.iterdir() if d.is_dir() and C.era_of_folder(d.name)):
-        for g in (d for d in era.iterdir() if d.is_dir() and (d.name in C.GENRES or d.name == "Soul")):
+        for g in (d for d in era.iterdir() if d.is_dir() and (d.name in C.GENRES or d.name in genre_list() or d.name == "Soul")):
             for a in (d for d in g.iterdir() if d.is_dir()):
                 name = a.name.split(" - ")[0] if " - " in a.name else a.name  # "Artist - Album (year)"
                 gname = "R&B" if g.name == "Soul" else g.name
@@ -127,6 +127,20 @@ def _library_songs() -> set:
     return out
 
 
+def genre_list(st: dict | None = None) -> list:
+    """Settings > Downloads > Genres: the genres new songs file under (Andy's grill Dec 23). Until Andy edits the list
+    it is the catalog's own (catalog.GENRES)."""
+    st = st if st is not None else E.settings()
+    g = [str(x).strip() for x in (st.get("genres") or []) if str(x).strip()]
+    return g or list(C.GENRES)
+
+
+def naming_of(st: dict) -> dict:
+    """Settings > Downloads > Renaming, for catalog_move._dest (new downloads only)."""
+    return {"blocks": st.get("fBlocks") or ["Artist", "Song"], "folders": st.get("fFolders") or list(M.FOLDER_BLOCKS),
+            "clash": st.get("fClash") or "V2", "plain": str(st.get("fArt") or "").startswith("Plain")}
+
+
 def _guess_genre(t: dict, artist: str, lib: dict, online: bool, cache: dict) -> tuple[dict, str]:
     """Andy, Dec 23: the file's genre tag; else the same artist already in the library; else MusicBrainz's genre
     for the artist. ({"genre", "styles"}, where it came from)."""
@@ -157,6 +171,12 @@ def file_songs(paths, online: bool = True, settings: dict | None = None, genres:
     lib, have = None, None
     cache = E._read(M._mb_cache_file(), {})
     C.load_keys(E.app_home())
+    st = E.settings()  # Settings > Downloads (Andy's grill Dec 23): genres, lookups, renaming
+    allowed = genre_list(st)
+    custom = {x.lower(): x for x in allowed if x not in C.GENRES}
+    C.LOOKUP_OFF.clear()
+    C.LOOKUP_OFF.update(k for k, sk in (("discogs", "lookDiscogs"), ("deezer", "lookDeezer")) if st.get(sk) == "Off")
+    naming = naming_of(st)
     dupes = []
     ready = []  # the slow part (online lookups, FLAC copies) runs without the app's lock, so the app stays quick
     for raw in paths:
@@ -173,6 +193,9 @@ def file_songs(paths, online: bool = True, settings: dict | None = None, genres:
             if lib is None and not C.genre_from_tag(t.get("genre", ""))["genre"]:
                 lib = library_artists()
             g, gfrom = _guess_genre(t, artist, lib or {}, online, cache)
+            tag = str(t.get("genre") or "").strip().lower()
+            if tag in custom:  # a genre Andy added: a file whose genre tag says it exactly
+                g, gfrom = {"genre": custom[tag], "styles": g["styles"]}, "file info"
         title = (t.get("title") or E.parse_song_name(p.stem).get("title") or "").strip()
         if have is None:
             have = library_songs()
@@ -181,6 +204,8 @@ def file_songs(paths, online: bool = True, settings: dict | None = None, genres:
             dupes.append((p, row))  # Andy Dec 23 (card): the Soulseek copy goes to Removed songs, so complete empties
             continue
         f = M._facts(p, online, cache, folder={**g, "decade": None}, prefer_tags=True)
+        if f["genre"] and f["genre"] not in allowed:  # a genre Andy took off the list: he picks one
+            f["genre"] = None
         if not f["genre"]:
             row["skipped"] = "no genre"
             continue
@@ -188,6 +213,7 @@ def file_songs(paths, online: bool = True, settings: dict | None = None, genres:
             f["year"], f["year_from"] = M.NO_YEAR, M.NO_YEAR_FROM
         elif not f["year"]:
             f["year_from"] = "none"
+        f["bpm"], f["key"] = t.get("bpm") or t.get("tbpm"), t.get("initialkey") or t.get("key")
         flac = None
         if p.suffix.lower() != ".flac":
             flac = M.logs_dir() / "making" / f"{stamp}-{len(ready)}.flac"
@@ -217,7 +243,7 @@ def file_songs(paths, online: bool = True, settings: dict | None = None, genres:
                 if flac:
                     flac.unlink(missing_ok=True)
                 continue
-            dest, moves = M._dest(p, f, taken, files=[p], join=True)
+            dest, moves = M._dest(p, f, taken, files=[p], join=True, naming=naming)
             new = Path(moves[0][1])
             new.parent.mkdir(parents=True, exist_ok=True)
             if flac:
