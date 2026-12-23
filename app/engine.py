@@ -4923,6 +4923,11 @@ def _after_clips(s, r, answers, pre, flags, b, pile_in, note, t0, t1, took):
             sig = None
         tray_update(r, st="done", flags=flags, reviewed=False, done_at=time.time(), scan_v=SCAN_VERSION, scan_sig=sig, saved_off=0.0, **pile)
         JOB["done"] += 1
+        try:  # Andy Dec 23 23:04-23:05: a scanned song is named "Artist - Song [Key BPM] (stem)"
+            import keyname
+            keyname.after_scan(s)
+        except Exception as e:  # noqa: BLE001
+            _log(f"{s.name}: [Key BPM] name skipped ({e})")
         heard = " · ".join(f"{k} {v:.1f}" for k, v in (pre.get("secs") or {}).items())
         _log(f"stopwatch {s.name}: " + (f"listening {heard} · " if heard else "")
              + f"warp+flags {t1 - t0:.1f} · clips {took:.1f} · checks+pile {time.time() - t2:.1f} s")
