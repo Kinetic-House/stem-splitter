@@ -45,6 +45,18 @@ def dirs() -> dict:
     return C.downloads_dirs(E.settings())
 
 
+def auto_on() -> bool:
+    """Filing by itself is a switch in the ⋯ menu. Andy set the library sorting aside on Dec 23 (04:18 UTC), so it
+    starts off: until he turns it on, the tab only shows what Soulseek is downloading and what it has finished."""
+    return bool(E.settings().get("autoFile"))
+
+
+def set_auto(on: bool) -> dict:
+    E.save_settings({"autoFile": bool(on)})
+    _VIEW["at"] = 0.0
+    return {"autoFile": auto_on()}
+
+
 def md_heard(x: dict | None) -> bool:
     return bool(x) and x.get("st") == "done" and str(x.get("beats_by") or "").startswith("md")
 
@@ -63,7 +75,7 @@ def _audio_files(root: Path) -> list[Path]:
     if not root.is_dir():
         return out
     for dp, dns, fns in os.walk(root):
-        dns[:] = [n for n in dns if not n.startswith(".")]
+        dns[:] = [n for n in dns if not n.startswith((".", "@"))]  # Finder/NAS litter (.DS_Store, @eaDir)
         for n in fns:
             if not n.startswith(".") and Path(n).suffix.lower() in AUDIO:
                 out.append(Path(dp) / n)
@@ -209,10 +221,21 @@ def view() -> dict:
             continue  # Andy 02:55 Dec 23: a song leaves Downloads when he sets it
         i, word = step_of(r, x, m)
         songs.append({"rel": r, "step": i, "word": word, "new": new, "running": (x or {}).get("st") == "running"})
-    coming, needs, cant = [], [], []
-    for p in _audio_files(dd["incomplete"]):
-        coming.append({"path": str(p), "name": p.name})
+    coming, needs, cant, got = [], [], [], []
+    auto = auto_on()
+    if dd["incomplete"] != dd["complete"]:
+        for p in _audio_files(dd["incomplete"]):
+            coming.append({"path": str(p), "name": p.name})
     for p in _audio_files(dd["complete"]):
+        if p.name.upper().startswith("INCOMPLETE"):
+            coming.append({"path": str(p), "name": p.name})
+            continue
+        if not auto:  # Andy 04:24 Dec 23: Downloading = what Soulseek is getting now, Downloaded = what it finished
+            if _settled(p):
+                got.append({"path": str(p), "name": p.name, "rel": str(p.relative_to(dd["complete"]))})
+            else:
+                coming.append({"path": str(p), "name": p.name})
+            continue
         s = d["skipped"].get(str(p))
         if not _settled(p) or not s:
             if not _settled(p):
@@ -222,7 +245,7 @@ def view() -> dict:
             continue
         (needs if s["why"] == "no genre" else cant).append({"path": str(p), "name": p.name, "why": s["why"]})
     out = {"complete": str(dd["complete"]), "incomplete": str(dd["incomplete"]), "found": dd["complete"].is_dir(),
-           "coming": coming, "needs": needs, "cant": cant, "songs": songs, "steps": STEPS, "genres": GENRES,
+           "coming": coming, "needs": needs, "cant": cant, "got": got, "auto": auto, "songs": songs, "steps": STEPS, "genres": GENRES,
            "busy": STATE["busy"], "looked": STATE["looked"]}
     _VIEW.update(at=time.time(), sig=sig, out=out)
     return out
@@ -234,7 +257,8 @@ def start_loop():
         while True:
             STATE["busy"] = True
             try:
-                file_now()
+                if auto_on():
+                    file_now()
                 STATE["error"] = None
             except Exception as e:  # noqa: BLE001
                 STATE["error"] = str(e)

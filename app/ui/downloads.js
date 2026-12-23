@@ -22,12 +22,13 @@ function dlDots(i, set) { return `<span class="dldots" aria-hidden="true">${[0, 
 function dlCounts() {
   const d = S.dl || {}, c = { coming: (d.coming || []).length, needs: (d.needs || []).length, cant: (d.cant || []).length };
   for (const s of d.songs || []) { const k = dlStepOf(s); c[k] = (c[k] || 0) + 1; }
+  c.downloaded = (c.downloaded || 0) + (d.got || []).length;
   return c;
 }
 // the left panel: one row per step with its count (click = only those songs)
 function downloadsHtml() {
   const d = S.dl; if (!d) return '<div class="rpbody"><div class="hnote">Looking at Soulseek’s folder…</div></div>';
-  const c = dlCounts(), all = (d.songs || []).length + c.coming + c.needs + c.cant;
+  const c = dlCounts(), all = (d.songs || []).length + c.coming + c.needs + c.cant + (d.got || []).length;
   const row = (k, label, n, i) => `<button class="rptr ${S.dlStep === k ? 'cur' : ''}" data-dlstep="${k}" title="${k ? 'Show only: ' + label : 'Show every song on its way'}"><i>${i == null ? '' : dlDots(i)}</i><span class="nm">${label}</span><span class="n">${(n || 0).toLocaleString()}</span><span class="st"></span></button>`;
   const where = d.complete.split('/').filter(Boolean).slice(-2).join(' › ');
   return `<div class="rpbody dlside"><div class="rptr rphead"><i></i><span class="nm">Step</span><span class="n">Songs</span><span class="st"></span></div>`
@@ -35,11 +36,12 @@ function downloadsHtml() {
     + row('coming', 'Downloading', c.coming, 0)
     + (c.needs ? row('needs', 'Needs a genre', c.needs, 1) : '')
     + (c.cant ? row('cant', 'Couldn’t file', c.cant, 1) : '')
-    + row('downloaded', 'Downloaded, not filed yet', c.downloaded, 1)
+    + row('downloaded', 'Downloaded', c.downloaded, 1)
     + row('renamed', 'Renamed and filed', c.renamed, 2)
     + row('split', 'Split', c.split, 3)
     + row('scanned', 'Scanned, ready to check', c.scanned, 4)
-    + `<div class="dlwhere ${d.found ? '' : 'bad'}" title="${esc(d.complete)}">${d.found ? `Soulseek folder: ${esc(where)}` : `Can’t find Soulseek’s folder (${esc(where)}). Set it in ⋯`}</div></div>`;
+    + `<div class="dlwhere ${d.found ? '' : 'bad'}" title="${esc(d.complete)}">${d.found ? `Soulseek folder: ${esc(where)}` : `Can’t find Soulseek’s folder (${esc(where)}). Set it in ⋯`}</div>`
+    + (d.auto ? '' : `<div class="dlwhere">Filing is off: songs stay in Soulseek’s folder. Turn it on in ⋯</div>`) + `</div>`;
 }
 // the song list's place: the tree
 function dlTreeHtml() {
@@ -50,6 +52,7 @@ function dlTreeHtml() {
     out.push(`<div class="dlrow dlfold" data-dlfold="#${key}" data-o="${open ? 1 : 0}" style="--d:0"><span><i>${ic(open ? 'down' : 'right', 12)}</i>${esc(name)} <span class="q">${items.length}</span></span><span></span></div>`);
     if (open) for (const x of items) out.push(rowFn(x)); };
   grp('coming', 'Still downloading', d.coming || [], (x) => `<div class="dlrow" style="--d:1" title="${esc(x.path)}"><span>${esc(dlName(x.name))}</span><span>${dlDots(x.filing ? 1 : 0)}<span class="dlw">${x.filing ? 'Downloaded, filing next' : 'Downloading'}</span></span></div>`);
+  dlGotTree(d.got || [], show('downloaded'), out);
   grp('needs', 'Needs a genre', d.needs || [], (x) => `<div class="dlrow needs" data-dlneeds="${esc(x.path)}" style="--d:1" title="Right-click to pick its genre"><span>${esc(dlName(x.name))} <span class="q">· ${esc(x.path.split('/').slice(-2, -1)[0] || '')}</span></span><span>${dlDots(1)}<span class="dlw">Needs a genre · right-click</span></span></div>`);
   grp('cant', 'Couldn’t file', d.cant || [], (x) => `<div class="dlrow" style="--d:1" title="${esc(x.path)}"><span>${esc(dlName(x.name))}</span><span>${dlDots(1)}<span class="dlw bad">${esc(x.why)}</span></span></div>`);
   // the filed songs, in their folders
@@ -71,6 +74,25 @@ function dlTreeHtml() {
   if (!out.length) out.push(`<div class="hnote">${f ? 'No songs at this step.' : 'Nothing on its way. New Soulseek downloads show up here.'}</div>`);
   return head + out.join('');
 }
+// Andy 04:24 Dec 23: "Downloaded" = what Soulseek has finished, in its own folders (album folders start shut)
+function dlGotTree(got, on, out) {
+  if (!got.length || !on) return;
+  const open0 = !S.dlShut.has('#got');
+  out.push(`<div class="dlrow dlfold" data-dlfold="#got" data-o="${open0 ? 1 : 0}" style="--d:0"><span><i>${ic(open0 ? 'down' : 'right', 12)}</i>Downloaded in Soulseek <span class="q">${got.length.toLocaleString()}</span></span><span></span></div>`);
+  if (!open0) return;
+  const tree = { kids: new Map(), files: [], n: 0 };
+  for (const g of got) { const parts = g.rel.split('/'); let t = tree;
+    for (const p of parts.slice(0, -1)) { if (!t.kids.has(p)) t.kids.set(p, { kids: new Map(), files: [], n: 0 }); t = t.kids.get(p); t.n++; }
+    t.files.push(g); }
+  const row = (g, depth) => `<div class="dlrow" style="--d:${depth}" title="${esc(g.path)}"><span>${esc(dlName(g.name))}</span><span>${dlDots(1)}<span class="dlw">Downloaded</span></span></div>`;
+  const walk = (t, key, depth) => {
+    for (const [name, k] of [...t.kids].sort((a, b) => a[0].localeCompare(b[0]))) {
+      const rel = key + '/' + name, open = S.dlOpen.has(rel);
+      out.push(`<div class="dlrow dlfold" data-dlfold="${esc(rel)}" data-o="${open ? 1 : 0}" style="--d:${depth}"><span><i>${ic(open ? 'down' : 'right', 12)}</i>${esc(name)} <span class="q">${k.n.toLocaleString()}</span></span><span></span></div>`);
+      if (open) walk(k, rel, depth + 1); }
+    for (const g of t.files.sort((a, b) => a.name.localeCompare(b.name))) out.push(row(g, depth)); };
+  walk(tree, '#got', 1);
+}
 function dlRender() {
   const panes = $('#panes'); if (!panes) return; let v = $('#dlview');
   if (!v) { v = document.createElement('div'); v.id = 'dlview'; v.setAttribute('role', 'tree'); v.setAttribute('aria-label', 'Songs on their way'); panes.append(v);
@@ -80,7 +102,7 @@ function dlRender() {
 }
 function dlClick(e) {
   const f = e.target.closest('[data-dlfold]'); if (f) { const k = f.dataset.dlfold, open = f.dataset.o === '1';
-    if (open) { S.dlOpen.delete(k); S.dlShut.add(k); } else { S.dlShut.delete(k); if (!k.startsWith('#')) S.dlOpen.add(k); } DL_KEEP(); return dlRender(); }
+    if (open) { S.dlOpen.delete(k); S.dlShut.add(k); } else { S.dlShut.delete(k); if (!/^#[^/]*$/.test(k)) S.dlOpen.add(k); } DL_KEEP(); return dlRender(); }
   const s = e.target.closest('[data-dlrel]'); if (s) { openSong(s.dataset.dlrel); setTimeout(dlRender, 0); }
 }
 function dlMenu(e) {

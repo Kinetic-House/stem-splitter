@@ -21,7 +21,8 @@ def _setup(tmp_path, monkeypatch):
     monkeypatch.setattr(D, "FILE", state / "downloads.json")
     monkeypatch.setenv("STEMAPP_FILING_OFFLINE", "1")
     dl = tmp_path / "dl" / "complete"
-    (state / "settings.json").write_text(json.dumps({"downloads": str(dl), "downloadsIncomplete": str(tmp_path / "dl" / "incomplete")}))
+    (state / "settings.json").write_text(json.dumps({"downloads": str(dl), "downloadsIncomplete": str(tmp_path / "dl" / "incomplete"),
+                                                       "autoFile": True}))
     started = []
     monkeypatch.setattr(E, "start_batch", lambda a, only=None, rescan=False: started.append(list(only or [])))
     monkeypatch.setattr(E, "set_rels", lambda: set())
@@ -53,3 +54,26 @@ def test_library_is_md_heard_or_set():
     assert D.in_library("a", {"st": "done", "beats_by": "md_beat_this"}, {})
     assert not D.in_library("a", {"st": "done", "beats_by": "beat_this"}, {})
     assert D.in_library("a", {"st": "waiting"}, {"locked": True})
+
+
+def test_filing_off_lists_soulseek_files(tmp_path, monkeypatch):
+    """Andy 04:24 Dec 23 (filing set aside): Downloading = what Soulseek is getting now, Downloaded = what it
+    finished, in its own folders. Nothing moves."""
+    import os
+    import time
+    E, D, dl, started = _setup(tmp_path, monkeypatch)
+    E.save_settings({"autoFile": False})
+    a = dl / "user" / "Album (1972)" / "01 - Song.flac"
+    _song(a, artist="Al Green", title="Song", genre="Soul")
+    old = time.time() - 120
+    os.utime(a, (old, old))
+    b = dl / "02 - Still Coming.flac"
+    _song(b, artist="X", title="Y")
+    os.utime(b, None)  # written just now: still coming in
+    (dl / "@eaDir").mkdir()
+    (dl / "@eaDir" / "x.flac").write_bytes(b"0")
+    v = D.view()
+    assert not v["auto"]
+    assert [g["rel"] for g in v["got"]] == ["user/Album (1972)/01 - Song.flac"]
+    assert [c["name"] for c in v["coming"]] == ["02 - Still Coming.flac"]
+    assert a.exists() and not started
