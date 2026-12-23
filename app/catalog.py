@@ -229,9 +229,16 @@ _MB_LOCK = threading.Lock()
 _MB_LAST = [0.0]
 
 
+SOUND_OFF = True  # no new AcoustID sound matching (saved matches still used)
+MB_OFF = True  # Andy Dec 23 15:48: "musicbrainz is slow can we just use discogs?" Saved answers are still used.
+MB_WAITS, MB_TIMEOUT = (0, 5, 15, 40), 20  # the catalog plan sets (0,), 8: MusicBrainz is only a last try there
+
+
 def _get(url: str) -> dict:
     """One MusicBrainz answer; a busy server (503) is asked again after a pause."""
-    for wait in (0, 5, 15, 40):
+    if MB_OFF:
+        raise RuntimeError("MusicBrainz is switched off")
+    for wait in MB_WAITS:
         if wait:
             time.sleep(wait)
         with _MB_LOCK:  # MusicBrainz asks for one request a second
@@ -241,11 +248,13 @@ def _get(url: str) -> dict:
             _MB_LAST[0] = time.time()
         req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
         try:
-            with urllib.request.urlopen(req, timeout=20) as r:
+            with urllib.request.urlopen(req, timeout=MB_TIMEOUT) as r:
                 return json.loads(r.read().decode())
         except urllib.error.HTTPError as e:
-            if e.code not in (503, 429, 502):
+            if e.code not in (503, 429, 502, 504):
                 raise
+        except (urllib.error.URLError, TimeoutError, OSError):  # a slow or dropped answer: ask again after a pause
+            pass
     raise RuntimeError("MusicBrainz is busy")
 
 
@@ -284,12 +293,19 @@ def _pick(recs: list, artist: str, title: str) -> dict | None:
     return {"year": year, "album": album}
 
 
+def cached_lookup(artist: str, title: str, mbid: str = "", cache: dict | None = None) -> dict | None:
+    """A MusicBrainz answer already in the cache (no network), or None."""
+    return (cache or {}).get(f"v2|{mbid}|{_norm(artist)}|{_norm(title)}")
+
+
 def lookup(artist: str, title: str, mbid: str = "", cache: dict | None = None) -> dict | None:
     """{"year", "album"} for a song from MusicBrainz (None when nothing matches). cache: {key: answer} kept by the caller."""
     k = f"v2|{mbid}|{_norm(artist)}|{_norm(title)}"
     if cache is not None and k in cache:
         return cache[k]
     out = None
+    if MB_OFF:
+        return None
     for attempt in (0, 1):
         try:
             out = _lookup(artist, title, mbid)
@@ -437,8 +453,10 @@ def artist_genre(artist: str, cache: dict | None = None) -> str | None:
 
 
 def fingerprint(p: Path, cache: dict | None = None) -> dict | None:
-    """Who a recording really is, by its sound (AcoustID; Andy Dec 23: "is there a way to search that?"):
-    {"artist", "title", "mbid", "score"} or None. Needs fpcalc (brew install chromaprint), pyacoustid and the
+    """Who a recording really is, by its sound (AcoustID; Andy Dec 23: "is there a way to search that?"), and when it
+    first came out: {"artist", "title", "mbid", "score", "year", "album", "album_year", "single"} or None.
+    AcoustID's own answer carries the release groups and release dates, so no MusicBrainz call is needed
+    (Andy Dec 23 15:42: "can we use something other than musicbrainz?"). Needs fpcalc, pyacoustid and the
     ACOUSTID_API_KEY env var; quietly None without them. Cached by file size + date."""
     key = os.environ.get("ACOUSTID_API_KEY")
     if not key:
@@ -448,20 +466,68 @@ def fingerprint(p: Path, cache: dict | None = None) -> dict | None:
         st = Path(p).stat()
     except OSError:
         return None
-    ck = f"fp|{p}|{st.st_size}|{int(st.st_mtime)}"
+    ck = f"fp2|{p}|{st.st_size}|{int(st.st_mtime)}"
     if ck in cache:
         return cache[ck]
+    if SOUND_OFF:  # Andy Dec 23 16:08: "lets not use soundmatching just use the artist and song title"
+        return None
     try:
         import acoustid
-        best = None
-        with _MB_LOCK:  # AcoustID allows ~3 a second; share MusicBrainz's pacing
-            for score, rid, title, artist in acoustid.match(key, str(p)):
-                if title and artist and score >= 0.8 and (best is None or score > best["score"]):
-                    best = {"artist": artist, "title": title, "mbid": rid, "score": round(float(score), 3)}
-            time.sleep(0.34)
-    except Exception:  # noqa: BLE001  no fpcalc / offline / not recognised
+        dur, fp = acoustid.fingerprint_file(str(p))
+        with _AC_LOCK:  # AcoustID allows 3 a second
+            wait = 0.34 - (time.time() - _AC_LAST[0])
+            if wait > 0:
+                time.sleep(wait)
+            _AC_LAST[0] = time.time()
+            r = acoustid.lookup(key, fp, dur, meta="recordings releasegroups releases")
+    except Exception:  # noqa: BLE001  no fpcalc / offline / not recognised: not cached, tried again next time
         return None
+    best = acoustid_best(r)
     cache[ck] = best
+    return best
+
+
+_AC_LOCK = threading.Lock()
+_AC_LAST = [0.0]
+
+
+def _rel_year(rel: dict):
+    d = rel.get("date")
+    return _year(d.get("year") if isinstance(d, dict) else d)
+
+
+def acoustid_best(r: dict) -> dict | None:
+    """The best AcoustID result (score >= 0.8) with its earliest release year and original album."""
+    best = None
+    for res in (r or {}).get("results") or []:
+        score = float(res.get("score") or 0)
+        if score < 0.8:
+            continue
+        for rec in res.get("recordings") or []:
+            artists = rec.get("artists") or []
+            if not rec.get("title") or not artists:
+                continue
+            groups = rec.get("releasegroups") or []
+            years, albums = [], []
+            for g in groups:
+                secondary = g.get("secondarytypes") or []
+                ys = [y for y in (_rel_year(x) for x in g.get("releases") or []) if y]
+                if not ys:
+                    continue
+                if "Compilation" in secondary or "Live" in secondary:
+                    continue
+                years.append(min(ys))
+                albums.append((min(ys), g.get("type") or "", clean_album(g.get("title") or "")))
+            cand = {"artist": "".join(a.get("name", "") + (a.get("joinphrase") or "") for a in artists).strip(),
+                    "title": rec["title"], "mbid": rec.get("id", ""), "score": round(score, 3),
+                    "year": min(years) if years else None, "album": None, "album_year": None, "single": False}
+            lps = sorted(x for x in albums if x[1] in ("Album", "EP"))
+            if lps:
+                cand["album_year"], _t, cand["album"] = lps[0]
+            elif albums:
+                cand["single"] = True
+            if best is None or (score, bool(cand["year"])) > (best["score"], bool(best["year"])):
+                best = cand
     return best
 
 
@@ -507,3 +573,64 @@ def deezer_lookup(artist: str, title: str, secs: float | None = None, cache: dic
     if cache is not None:
         cache[k] = best
     return best
+
+
+# ---------- Discogs: original years for vinyl-era and white-label records (Andy Dec 23 15:46) ----------
+DISCOGS = "https://api.discogs.com"
+_DG_LOCK = threading.Lock()
+_DG_LAST = [0.0]
+
+
+def load_keys(home: Path):
+    """Andy's AcoustID key and Discogs token live only on his drive (Stem App/Catalog), never in the repo."""
+    for env, name in (("ACOUSTID_API_KEY", "acoustid-key.txt"), ("DISCOGS_TOKEN", "discogs-token.txt")):
+        f = Path(home) / "Catalog" / name
+        if not os.environ.get(env) and f.exists():
+            os.environ[env] = f.read_text().strip()
+
+
+def discogs_lookup(artist: str, title: str, cache: dict | None = None) -> dict | None:
+    """{"year", "album", "single"}: the earliest non-compilation release that lists this track, by this artist.
+    Needs DISCOGS_TOKEN; quietly None without it. Discogs allows 60 requests a minute."""
+    token = os.environ.get("DISCOGS_TOKEN")
+    if not token:
+        return None
+    k = f"dg1|{_norm(artist)}|{_norm(title)}"
+    if cache is not None and k in cache:
+        return cache[k]
+    q = urllib.parse.urlencode({"artist": artist, "track": title, "type": "release", "per_page": 50})
+    try:
+        with _DG_LOCK:
+            wait = 1.05 - (time.time() - _DG_LAST[0])
+            if wait > 0:
+                time.sleep(wait)
+            _DG_LAST[0] = time.time()
+        req = urllib.request.Request(f"{DISCOGS}/database/search?{q}",
+                                     headers={"User-Agent": UA, "Authorization": f"Discogs token={token}"})
+        with urllib.request.urlopen(req, timeout=15) as r:
+            res = json.loads(r.read().decode()).get("results") or []
+    except Exception:  # noqa: BLE001  offline / rate limited: nothing learned, not cached
+        return None
+    best = discogs_best(res, artist)
+    if cache is not None:
+        cache[k] = best
+    return best
+
+
+def discogs_best(results: list, artist: str) -> dict | None:
+    want = _norm(artist)
+    picks = []
+    for x in results:
+        fmts = " ".join(x.get("format") or []).lower()
+        y = _year(x.get("year"))
+        name = x.get("title") or ""  # "Artist - Release"
+        a, _, rel = name.partition(" - ")
+        if not y or "compilation" in fmts or (want and _norm(a.replace("*", "")) != want):
+            continue
+        single = not any(w in fmts for w in ("album", "lp")) or any(w in fmts for w in ('7"', "single"))
+        picks.append((y, single, clean_album(rel)))
+    if not picks:
+        return None
+    y = min(p[0] for p in picks)
+    lps = sorted(p for p in picks if not p[1])
+    return {"year": y, "album": lps[0][2] if lps and lps[0][0] <= y + 1 else None, "single": not lps or lps[0][0] > y + 1}

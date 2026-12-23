@@ -41,6 +41,19 @@ def logs_dir() -> Path:
     return d
 
 
+def save_cache(cache: dict):
+    """Merge this process's lookups into the shared cache file (the plan and the app's filer both write it; a plain
+    write let each erase the other's new answers). Locked, re-read, merged, written whole."""
+    import fcntl
+    f = _mb_cache_file()
+    with open(f.with_suffix(".lock"), "w") as lk:
+        fcntl.flock(lk, fcntl.LOCK_EX)
+        disk = E._read(f, {})
+        disk.update(dict(cache))  # a copy: lookup workers may be adding answers meanwhile
+        E._write(f, disk)
+        cache.update(disk)
+
+
 def _mb_cache_file() -> Path:
     d = E.app_home() / "Catalog"
     d.mkdir(parents=True, exist_ok=True)
@@ -103,28 +116,63 @@ def _facts(song: Path, online: bool, cache: dict, folder: dict | None = None, pr
     if not comp:
         years["file date"] = C._year(t.get("date") or t.get("year"))
     mb, ay = None, None
-    if online:
-        mb = C.lookup(artist, C.lookup_title(title), t.get("musicbrainz_trackid", ""), cache)
-        years["MusicBrainz"] = (mb or {}).get("year")
-        if album:
-            ay = C.album_year(artist, album, cache)
-            years["album's first year"] = ay
-        if not mb:  # MusicBrainz doesn't know the name (garbled, or an odd spelling): ask by the sound instead
-            fp = C.fingerprint(song, cache)
-            if fp:
-                if name_from == "file name" or C._norm(fp["artist"]) != C._norm(artist):
-                    if not differs and name_from == "file name":
-                        name_artist, name_title, differs = artist, title, True
-                    artist, title, name_from = fp["artist"], fp["title"], "sound (AcoustID)"
-                mb = C.lookup(artist, C.lookup_title(title), fp["mbid"], cache)
-                years["MusicBrainz"] = (mb or {}).get("year")
-        if not mb:  # still unknown (white labels, SoundCloud-era UKG): Deezer's catalogue, a fallback only
-            dz = C.deezer_lookup(artist, C.lookup_title(title), _secs(song), cache)
-            if dz:
-                years["Deezer"] = dz["year"]
+    # Andy's Q2 rule (Dec 23): the file's ORIGINAL-date tag first, MusicBrainz only when it's missing. Songs whose
+    # file already has its original year and album skip the slow lookups (MusicBrainz is 1 request a second).
+    known = bool(years["file info"]) and bool(album) and name_from == "file info"
+    # Andy Dec 23 15:50: once one song of an album is found, its album-mates reuse the answer (the album folder's era
+    # is the album's year anyway). Only for tagged, non-compilation albums, keyed by artist + album.
+    akey = f"albumyr|{C._norm(artist)}|{C._norm(album)}" if album and name_from == "file info" else None
+    if akey and not known and cache.get(akey):
+        ay = cache[akey]
+        years["album's first year"] = ay
+        known = True
+    if online and not known:
+        # Andy Dec 23 15:42: "can we use something other than musicbrainz?" -> the sound (AcoustID, whose answer has
+        # the release dates) and Deezer first; MusicBrainz only as a quick last try when neither gave a year.
+        hit = C.cached_lookup(artist, C.lookup_title(title), t.get("musicbrainz_trackid", ""), cache)
+        if hit and hit.get("year"):  # answered by MusicBrainz on an earlier run: free
+            mb = hit
+            years["MusicBrainz"] = hit["year"]
+            if album:
+                ay = cache.get(f"album|{C._norm(artist)}|{C._norm(album)}")
+                years["album's first year"] = ay
+        fp = None if mb else C.fingerprint(song, cache)
+        if fp:
+            if name_from == "file name" or C._norm(fp["artist"]) != C._norm(artist):
+                if not differs and name_from == "file name":
+                    name_artist, name_title, differs = artist, title, True
+                artist, title, name_from = fp["artist"], fp["title"], "sound (AcoustID)"
+            if fp.get("year"):
+                mb = {"year": fp["year"], "album": None if fp.get("single") else fp.get("album")}
+            years["AcoustID"] = fp.get("year")
+            if album is None and fp.get("album"):
+                album, ay = fp["album"], fp.get("album_year")
+            elif album and fp.get("album") and C._norm(fp["album"]) == C._norm(album):
+                ay = fp.get("album_year")
+                years["album's first year"] = ay
+            elif album is None and fp.get("single"):
+                album = "Singles"
+        if not mb:  # Discogs: original pressings (vinyl-era, white labels); counts as a real source
+            dg = C.discogs_lookup(artist, C.lookup_title(title), cache)
+            if dg:
+                years["Discogs"] = dg["year"]
+                mb = {"year": dg["year"], "album": dg["album"]}
                 if album is None:
-                    album = "Singles" if dz["single"] else dz["album"]
-                    ay = None if dz["single"] else dz["year"]
+                    album = "Singles" if dg["single"] or not dg["album"] else dg["album"]
+                    ay = None if album == "Singles" else dg["year"]
+        dz = None if mb else C.deezer_lookup(artist, C.lookup_title(title), _secs(song), cache)
+        if dz:
+            years["Deezer"] = dz["year"]
+            if album is None:
+                album = "Singles" if dz["single"] else dz["album"]
+                ay = None if dz["single"] else dz["year"]
+        if not mb and not any(v for k, v in years.items() if k != "Deezer"):  # nothing but Deezer (or nothing): MusicBrainz
+            got = C.lookup(artist, C.lookup_title(title), (fp or {}).get("mbid") or t.get("musicbrainz_trackid", ""), cache)
+            if got:
+                mb = got
+                years["MusicBrainz"] = got.get("year")
+    if akey and ay and not cache.get(akey):
+        cache[akey] = ay
     found = {k: v for k, v in years.items() if v}
     year = min(found.values()) if found else None
     src = min(found, key=found.get) if found else "none"
@@ -338,14 +386,19 @@ def _no_full_dir() -> Path:
 
 
 def plan(src_rel: str, online: bool = True) -> Path:
+    C.MB_WAITS, C.MB_TIMEOUT = (0,), 8  # MusicBrainz is a quick last try here (it was timing out Dec 23)
     songs = [E.rel_to_path(r) for r in E.songs_under(src_rel)]
     cache = E._read(_mb_cache_file(), {})
+    # Andy Dec 23 15:51 "any other ideas to go faster?": 4 songs at a time. Each service keeps its own pace (locks in
+    # catalog), and the slow part, hearing a song for AcoustID, runs on the Mac's other cores.
+    from concurrent.futures import ThreadPoolExecutor
     facts = []
-    for i, song in enumerate(songs):
-        facts.append((song, _facts(song, online, cache)))
-        if i % 25 == 0:
-            E._write(_mb_cache_file(), cache)
-            print(f"{i}/{len(songs)} {song.name}", flush=True)
+    with ThreadPoolExecutor(max_workers=int(os.environ.get("CATALOG_WORKERS", "4"))) as pool:
+        for i, (song, f) in enumerate(zip(songs, pool.map(lambda s: _facts(s, online, cache), songs))):
+            facts.append((song, f))
+            if i % 25 == 0:
+                save_cache(cache)
+                print(f"{i}/{len(songs)} {song.name}", flush=True)
     _artist_guess([f for _s, f in facts])
     for song, f in facts:  # Andy Dec 23 09:20-09:21: SoundCloud-style songs in Music Stems/Electronic go in 2020's
         if not f.get("year") and _in_electronic(song):
@@ -364,7 +417,7 @@ def plan(src_rel: str, online: bool = True) -> Path:
         rows.append({"song": str(song), "to": str(dest), **f, "moves": moves, "stems": _stems_state(song),
                      "scanned": _scanned(song)})
     rows += _orphan_rows(E.rel_to_path(src_rel), rows)
-    E._write(_mb_cache_file(), cache)
+    save_cache(cache)
     stamp = time.strftime("%Y%m%d-%H%M%S")
     slug = C.clean(src_rel).replace(" ", "-") or "library"
     out = logs_dir() / f"plan-{slug}-{stamp}.json"
@@ -528,11 +581,67 @@ def _genre_rows(rows: list, genre: str | None) -> list:
     return out
 
 
-def apply(plan_file: Path, force_server: bool = False, genre: str | None = None) -> Path:
+HOLD_KINDS = {"year", "who it is"}
+# Andy's Q2 rule is the EARLIEST year. When that came from a real release record, a later year elsewhere is a
+# reissue or compilation date, not a doubt (Motown Dec 23: 596 of 1,255 were held only for that).
+FIRM_YEARS = {"file info", "Discogs", "MusicBrainz", "AcoustID", "album's first year"}
+
+
+def _sure_rows(rows: list) -> tuple[list, list]:
+    """(sure, held). Held = a song with a doubt about its year or who it is (Andy's morning cards), plus its duplicates.
+    Andy's own rules are not doubts: an era from today's folder or the artist's other songs (Q7), a split artist (his
+    folder wins), stems to re-split, V2 names."""
+    import catalog_review as R
+    songs = [r for r in rows if not r.get("duplicate_of") and not r.get("orphan")]
+    lib = R.library_reasons(songs)
+    held = set()
+    for r in songs:
+        if r.get("answered"):
+            continue
+        firm = r.get("year_from") in FIRM_YEARS  # the earliest year came from a real release record
+        why = [x for x in R.reasons(r) + lib.get(r["song"], [])
+               if not x.startswith(("era is a guess (today's folder", "era is a guess (artist's other songs"))
+               and not (firm and x.startswith("years found disagree"))]
+        if any(R.kind(x) in HOLD_KINDS for x in why):
+            held.add(r["song"])
+    sure = [r for r in rows if r["song"] not in held and r.get("duplicate_of") not in held]
+    return sure, [r for r in rows if r not in sure]
+
+
+def _use_answers(rows: list, answers: dict) -> int:
+    """Andy Dec 23 16:22: unsure songs are settled by a web search where it gives a clear answer. answers =
+    {song path: {"year", "album" (or "Singles"), "artist"?, "title"?, "source"}}. The row gets that year and album,
+    its folder is worked out again (joining an album folder already in the library), and it counts as sure."""
+    taken = {r.get("to") for r in rows if r.get("to")}
+    n = 0
+    for r in rows:
+        a = answers.get(r["song"])
+        if not a or r.get("duplicate_of") or r.get("orphan") or not a.get("year"):
+            continue
+        taken.discard(r.get("to"))
+        f = {k: r.get(k) for k in ("artist", "title", "album", "album_year", "genre", "styles", "key", "bpm")}
+        f.update({k: a[k] for k in ("artist", "title") if a.get(k)})
+        f["year"], f["album"] = int(a["year"]), a.get("album") or "Singles"
+        f["album_year"] = None if f["album"] == "Singles" else int(a.get("album_year") or a["year"])
+        dest, moves = _dest(Path(r["song"]), f, taken, join=True)
+        r.update(f, to=str(dest), moves=moves, era=f["era"], year_from="web search",
+                 years={**(r.get("years") or {}), "web search": f["year"]}, answered=a.get("source") or True,
+                 name_was=r.get("name_was") if not a.get("artist") else "")
+        n += 1
+    return n
+
+
+def apply(plan_file: Path, force_server: bool = False, genre: str | None = None, sure_only: bool = False,
+          answers: Path | None = None) -> Path:
     if _server_up() and not force_server:
         raise SystemExit("The app is running on :8770. Stop it first (launchctl), then apply.")
     P = E._read(plan_file, None)
     rows = _genre_rows([r for r in P["rows"] if not r.get("skip")], genre)
+    if answers:
+        print(f"settled by web search: {_use_answers(rows, json.loads(Path(answers).read_text()))}")
+    if sure_only:
+        rows, held = _sure_rows(rows)
+        print(f"holding {len(held)} unsure songs (and their duplicates) for Andy; moving {len(rows)}")
     src = E.rel_to_path(P["src"])
     if any(d.name == "Ableton Folder Info" for d in [src, *src.rglob("Ableton Folder Info")]):
         print("note: Live browser tags in this folder are NOT carried over yet (the app writes them again at Export)")
@@ -661,16 +770,16 @@ def main(argv=None):
     p = sub.add_parser("plan"); p.add_argument("folder"); p.add_argument("--offline", action="store_true")
     a = sub.add_parser("apply"); a.add_argument("plan"); a.add_argument("--force", action="store_true")
     a.add_argument("--genre", help="only this genre (R&B, Pop, Rock, Electronic, Hip Hop) or Removed")
+    a.add_argument("--sure-only", action="store_true", help="leave songs with a year or who-it-is doubt in place")
+    a.add_argument("--answers", help="JSON of web-search answers for unsure songs {song: {year, album, ...}}")
     u = sub.add_parser("undo"); u.add_argument("undo"); u.add_argument("--force", action="store_true")
     ns = ap.parse_args(argv)
     E._nb()
-    key_file = E.app_home() / "Catalog" / "acoustid-key.txt"  # Andy's AcoustID key lives only on his drive
-    if not os.environ.get("ACOUSTID_API_KEY") and key_file.exists():
-        os.environ["ACOUSTID_API_KEY"] = key_file.read_text().strip()
+    C.load_keys(E.app_home())  # Andy's AcoustID key + Discogs token live only on his drive
     if ns.cmd == "plan":
         plan(ns.folder, online=not ns.offline)
     elif ns.cmd == "apply":
-        apply(Path(ns.plan), ns.force, ns.genre)
+        apply(Path(ns.plan), ns.force, ns.genre, ns.sure_only, Path(ns.answers) if ns.answers else None)
     else:
         undo(Path(ns.undo), ns.force)
 

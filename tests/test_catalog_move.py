@@ -185,7 +185,7 @@ def test_sound_lookup_fixes_an_untagged_garbled_name(tmp_path, monkeypatch):
     p.parent.mkdir(parents=True)
     p.write_bytes(b"RIFF")
     monkeypatch.setattr(C, "lookup", lambda a, t, mbid="", cache=None: {"year": 1999, "album": "The Slim Shady LP"} if mbid else None)
-    monkeypatch.setattr(C, "fingerprint", lambda p, cache=None: {"artist": "Eminem", "title": "My Name Is", "mbid": "x", "score": .95})
+    monkeypatch.setattr(C, "fingerprint", lambda p, cache=None: {"artist": "Eminem", "title": "My Name Is", "mbid": "x", "score": .95, "year": 1999, "album": "The Slim Shady LP", "album_year": 1999, "single": False})
     r = M._facts(p, True, {})
     assert (r["artist"], r["title"], r["name_from"], r["year"]) == ("Eminem", "My Name Is", "sound (AcoustID)", 1999)
     assert r["name_was"] == "Shady - My Ne Is" and r["album"] == "The Slim Shady LP"
@@ -290,3 +290,132 @@ def test_electronic_songs_nothing_can_place_go_in_2020s(tmp_path, monkeypatch):
     root, E, M = _world(tmp_path, monkeypatch)
     assert M._in_electronic(root / "Electronic" / "UKG" / "x.flac")
     assert not M._in_electronic(root / "Old R&B" / "x.flac")
+
+
+def test_sure_only_holds_unsure_songs_and_their_duplicates():
+    import catalog_move as M
+    ok = {"song": "a", "artist": "Al Green", "title": "Tired", "year": 1972, "year_from": "MusicBrainz",
+          "years": {"MusicBrainz": 1972}, "genre": "R&B", "to": "/x/Tired", "name_from": "file info", "stems": "ok"}
+    folder = {**ok, "song": "b", "title": "Belle", "year_from": "today's folder", "years": {}}
+    unsure = {**ok, "song": "c", "title": "Simply Beautiful", "year_from": "none", "year": None, "years": {}}
+    dup = {"song": "d", "duplicate_of": "c"}
+    sure, held = M._sure_rows([ok, folder, unsure, dup])
+    assert [r["song"] for r in sure] == ["a", "b"] and [r["song"] for r in held] == ["c", "d"]
+
+
+def test_new_layout_stems_go_beside_the_song(tmp_path, monkeypatch):
+    root, E, M = _world(tmp_path, monkeypatch)
+    song = root / "70's" / "R&B" / "Al Green - Call Me (1973)" / "Tired" / "Al Green - Tired (ful).flac"
+    old = root / "Old R&B" / "Al Green - Tired.flac"
+    assert E.stems_dir(song) == song.parent and E.stems_dir(old) == old.parent / "Stems"
+    link = tmp_path / "link"
+    (link / "x").mkdir(parents=True)
+    (link / "x" / "Al Green - Tired (drm).flac").write_bytes(b"1")
+    (link / ".stemsplit-state.json").write_text(json.dumps({"done": {"a": {"files": ["x/Al Green - Tired (drm).flac"]}}}))
+    song.parent.mkdir(parents=True)
+    assert E._move_stems(link, tmp_path / "wrong", {"Al Green - Tired": song.parent}) == 1
+    assert (song.parent / "Al Green - Tired (drm).flac").exists()
+
+
+def test_split_library_finds_filed_songs_without_stems(tmp_path, monkeypatch):
+    root, E, M = _world(tmp_path, monkeypatch)
+    import split_library as S
+    d = root / "70's" / "R&B" / "Al Green - Call Me (1973)" / "Tired"
+    song = _flac(d / "Al Green - Tired (ful).flac", 1)
+    _flac(root / "Old R&B" / "Al Green - Other.flac", 2)
+    got = S.needs("R&B")
+    assert [(s, st) for s, st in got] == [(song, "no stems")]
+    called = []
+    monkeypatch.setattr(E, "_split", lambda folder, songs: called.append(songs))
+    S.run("R&B")
+    assert called == [[song]]
+
+
+def test_cache_writes_merge(tmp_path, monkeypatch):
+    root, E, M = _world(tmp_path, monkeypatch)
+    a, b = {"x": 1}, {"y": 2}
+    M.save_cache(a)
+    M.save_cache(b)  # b never saw x: it must not erase it
+    assert E._read(M._mb_cache_file(), {}) == {"x": 1, "y": 2} and b == {"x": 1, "y": 2}
+
+
+def test_original_year_tag_skips_the_slow_lookups(tmp_path, monkeypatch):
+    root, E, M = _world(tmp_path, monkeypatch)
+    import catalog as C
+    song = _flac(root / "Motown" / "Al Green - Tired.flac", 1, artist="Al Green", title="Tired", album="Call Me",
+                 originaldate="1973")
+    monkeypatch.setattr(C, "lookup", lambda *a, **k: (_ for _ in ()).throw(AssertionError("looked up")))
+    f = M._facts(song, True, {})
+    assert f["year"] == 1973 and f["album"] == "Call Me"
+
+
+def test_acoustid_answer_gives_year_and_original_album():
+    import catalog as C
+    r = {"results": [{"score": 0.95, "recordings": [{"id": "r1", "title": "Tired of Being Alone",
+          "artists": [{"name": "Al Green"}], "releasegroups": [
+              {"title": "Greatest Hits", "type": "Album", "secondarytypes": ["Compilation"], "releases": [{"date": {"year": 1975}}]},
+              {"title": "Al Green Gets Next to You", "type": "Album", "releases": [{"date": {"year": 1971}}, {"date": {"year": 2003}}]},
+              {"title": "Tired of Being Alone", "type": "Single", "releases": [{"date": {"year": 1971}}]}]}]}]}
+    b = C.acoustid_best(r)
+    assert b["year"] == 1971 and b["album"] == "Al Green Gets Next to You" and b["album_year"] == 1971 and not b["single"]
+    assert C.acoustid_best({"results": [{"score": 0.5, "recordings": []}]}) is None
+
+
+def test_lookup_order_sound_then_deezer_then_musicbrainz(tmp_path, monkeypatch):
+    root, E, M = _world(tmp_path, monkeypatch)
+    import catalog as C
+    song = _flac(root / "Electronic" / "MJ Cole - Sincere.flac", 1)
+    calls = []
+    monkeypatch.setattr(C, "fingerprint", lambda p, c: calls.append("fp") or None)
+    monkeypatch.setattr(C, "deezer_lookup", lambda *a: calls.append("dz") or {"year": 2018, "album": "Sincere", "single": True})
+    monkeypatch.setattr(C, "lookup", lambda *a: calls.append("mb") or None)
+    f = M._facts(song, True, {})
+    assert calls == ["fp", "dz", "mb"] and f["year"] == 2018 and f["year_from"] == "Deezer" and f["album"] == "Singles"
+
+
+def test_discogs_takes_the_original_pressing():
+    import catalog as C
+    res = [{"title": "MJ Cole - Sincere", "year": "1998", "format": ["Vinyl", '12"', "White Label"]},
+           {"title": "MJ Cole - Sincere", "year": "2000", "format": ["CD", "Album"]},
+           {"title": "Various - Ministry Of Sound", "year": "1999", "format": ["CD", "Compilation"]},
+           {"title": "MJ Cole - Sincere (Remastered)", "year": "2010", "format": ["File", "Album"]}]
+    b = C.discogs_best(res, "MJ Cole")
+    assert b["year"] == 1998 and b["single"] and b["album"] is None
+    assert C.discogs_best([], "x") is None
+
+
+def test_album_mates_reuse_the_album_answer(tmp_path, monkeypatch):
+    root, E, M = _world(tmp_path, monkeypatch)
+    import catalog as C
+    a = _flac(root / "Motown" / "B.B. King - Three.flac", 1, artist="B.B. King", title="Three", album="Singin' the Blues")
+    b = _flac(root / "Motown" / "B.B. King - Bad Luck.flac", 2, artist="B.B. King", title="Bad Luck", album="Singin' the Blues")
+    calls = []
+    monkeypatch.setattr(C, "fingerprint", lambda p, c: calls.append(p) or {"artist": "B.B. King", "title": "Three",
+                        "mbid": "", "score": .98, "year": 1951, "album": "Singin' the Blues", "album_year": 1957, "single": False})
+    cache = {}
+    fa = M._facts(a, True, cache)
+    fb = M._facts(b, True, cache)
+    assert len(calls) == 1 and fb["album_year"] == 1957 and fa["year"] == 1951
+
+
+def test_reissue_years_are_not_a_doubt_when_the_earliest_is_firm():
+    import catalog_move as M
+    base = {"artist": "Al Green", "title": "Tired", "genre": "R&B", "to": "/x/Tired", "name_from": "file info", "stems": "ok"}
+    firm = {**base, "song": "a", "year": 1971, "year_from": "Discogs", "years": {"Discogs": 1971, "file date": 2003}}
+    loose = {**base, "song": "b", "title": "Belle", "year": 1977, "year_from": "file date", "years": {"file date": 1977, "Deezer": 2010}}
+    sure, held = M._sure_rows([firm, loose])
+    assert [r["song"] for r in sure] == ["a"] and [r["song"] for r in held] == ["b"]
+
+
+def test_web_answers_settle_unsure_songs(tmp_path, monkeypatch):
+    root, E, M = _world(tmp_path, monkeypatch)
+    song = _flac(root / "Motown" / "The Falcons - You're So Fine.flac", 1)
+    row = {"song": str(song), "artist": "The Falcons", "title": "You're So Fine", "album": "Singles", "album_year": None,
+           "genre": "R&B", "styles": [], "key": "", "bpm": None, "year": None, "year_from": "none", "years": {},
+           "to": str(root / "Unknown era" / "x"), "name_from": "file name", "stems": "ok"}
+    assert M._sure_rows([dict(row)])[0] == []
+    rows = [row]
+    assert M._use_answers(rows, {str(song): {"year": 1959, "album": "Singles", "source": "https://example.org"}}) == 1
+    assert rows[0]["era"] == "50's" and "50's/R&B/The Falcons - Singles/You're So Fine" in rows[0]["to"]
+    sure, held = M._sure_rows(rows)
+    assert len(sure) == 1 and not held
