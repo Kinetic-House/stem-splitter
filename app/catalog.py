@@ -229,6 +229,7 @@ _MB_LOCK = threading.Lock()
 _MB_LAST = [0.0]
 
 
+SOUND_OFF = True  # no new AcoustID sound matching (saved matches still used)
 MB_OFF = True  # Andy Dec 23 15:48: "musicbrainz is slow can we just use discogs?" Saved answers are still used.
 MB_WAITS, MB_TIMEOUT = (0, 5, 15, 40), 20  # the catalog plan sets (0,), 8: MusicBrainz is only a last try there
 
@@ -468,6 +469,8 @@ def fingerprint(p: Path, cache: dict | None = None) -> dict | None:
     ck = f"fp2|{p}|{st.st_size}|{int(st.st_mtime)}"
     if ck in cache:
         return cache[ck]
+    if SOUND_OFF:  # Andy Dec 23 16:08: "lets not use soundmatching just use the artist and song title"
+        return None
     try:
         import acoustid
         dur, fp = acoustid.fingerprint_file(str(p))
