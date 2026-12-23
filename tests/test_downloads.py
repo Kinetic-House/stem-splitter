@@ -38,7 +38,7 @@ def test_files_queues_and_lists(tmp_path, monkeypatch):
     r = D.file_now()
     assert len(r["filed"]) == 1 and r["filed"][0].startswith("70's/Soul/Al Green/")
     assert started == [r["filed"]]  # new downloads split and scan by themselves
-    v = D.view()
+    v = D._view_now()
     needs = [x for x in v["rows"] if x.get("needs")]
     assert [x["title"] for x in needs] == ["Thing"] and needs[0]["status"] == "Problem"
     song = next(s for s in v["rows"] if s.get("rel") == r["filed"][0])
@@ -73,7 +73,7 @@ def test_filing_off_lists_soulseek_files(tmp_path, monkeypatch):
     os.utime(b, None)  # written just now: still coming in
     (dl / "@eaDir").mkdir()
     (dl / "@eaDir" / "x.flac").write_bytes(b"0")
-    v = D.view()
+    v = D._view_now()
     assert not v["auto"]
     got = [x for x in v["rows"] if x["status"] == "Processing"]
     assert [(g["title"], g["where"], g["why"]) for g in got] == [("Song", "Soulseek › complete › user", "filing is off")]
@@ -107,7 +107,7 @@ def test_downloading_folder_and_problems(tmp_path, monkeypatch):
     D.file_now()
     assert not fake.exists() and (tmp_path / "Stem App" / "Problems" / "Not lossless" / fake.name).exists()
     D._VIEW.update(at=0.0, sig=None, out=None)
-    v = D.view()
+    v = D._view_now()
     st = {(r["title"], r["status"]) for r in v["rows"]}
     assert ("Coming", "Downloading") in st and ("Fake", "Problem") in st
     pr = next(r for r in v["rows"] if r["title"] == "Fake")

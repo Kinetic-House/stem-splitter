@@ -14,7 +14,7 @@ async function dlLoad(quiet) {
 const DL_ORDER = { Downloading: 0, Processing: 1, Completed: 2, Problem: 3 };
 function downloadsHtml() { return '<div class="rpbody"></div>'; }
 function dlTreeHtml() {
-  const d = S.dl; if (!d) return '<div class="hnote">Looking at Soulseek’s folder…</div>';
+  const d = S.dl; if (!d || d.loading) return '<div class="hnote">Looking at Soulseek’s folder and the library… (a minute or two after the app starts)</div>';
   const c = d.counts || {}, f = S.dlStep && DL_ORDER[S.dlStep] != null ? S.dlStep : '';
   const chip = (k, l, n) => `<button class="dlchip ${f === k ? 'on' : ''}" data-dlstep="${k}" title="${k ? 'Show only: ' + l : 'Show every song on its way'}">${l} <span class="q">${(n || 0).toLocaleString()}</span></button>`;
   const all = (d.rows || []).length, where = d.complete.split('/').filter(Boolean).slice(-2).join(' › ');
