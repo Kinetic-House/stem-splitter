@@ -275,21 +275,42 @@ def _album_home(f: dict) -> Path | None:
     return None
 
 
+_KNOWN = {}
+
+
+def _known_artists() -> frozenset:
+    """Artists with a folder of their own in the library ("Artist - Album" / "Artist - Singles"), lower-cased."""
+    if "a" not in _KNOWN:
+        names = set()
+        try:
+            for era in E.ROOT.iterdir():
+                if not (era.is_dir() and C.era_of_folder(era.name)):
+                    continue
+                for g in era.iterdir():
+                    if g.is_dir():
+                        names.update(d.name.split(" - ", 1)[0].strip().lower() for d in g.iterdir() if " - " in d.name)
+        except OSError:
+            pass
+        _KNOWN["a"] = frozenset(names)
+    return _KNOWN["a"]
+
+
 def _dest(song: Path, f: dict, taken: set, files: list | None = None, join: bool = False) -> tuple[Path, list]:
     """The song's new folder and its [old, new] file moves. A name already used gets " V2", " V3".
     Era: Singles by the song's own first year; an album folder by the album's year, so an album is never split
     across two eras (Thundercat's King of the Hill 2018 stays with It Is What It Is 2020)."""
     single = f["album"] == "Singles"
+    fa = C.main_artist(f["artist"], _known_artists())  # Andy Dec 23 17:36: duets/features file under the main artist
     era = C.era_of(f["year"] if single else (f.get("album_year") or f["year"])) or "Unknown era"
     top = _top_era(song)
     if top:  # Andy Dec 23 16:43: "anything in 2010's is already the year of the folder name same for 2020's"
         era = top
-    home = None if single or not join else _album_home(f)
+    home = None if single or not join else _album_home({**f, "artist": fa})
     # Andy Dec 23 08:36: Era / Genre / "Artist - Album (year)" / Song (no separate artist folder); "Artist - Singles"
     if f["album"] == "Singles":
-        albumf = C.clean(f"{f['artist']} - Singles")
+        albumf = C.clean(f"{fa} - Singles")
     else:
-        albumf = C.clean(f"{f['artist']} - {f['album']}" + (f" ({f['album_year']})" if f["album_year"] else ""))
+        albumf = C.clean(f"{fa} - {f['album']}" + (f" ({f['album_year']})" if f["album_year"] else ""))
     title = C.clean(f["title"])
     base_title, n = title, 1
     dest = E.ROOT / era / f["genre"] / albumf / title
