@@ -258,7 +258,7 @@ def step_of(rel: str, x: dict | None, m: dict) -> tuple[int, str]:
         return 4, "Scanned, ready to check"
     p = E.rel_to_path(rel)
     st = (x or {}).get("st")
-    split = bool(E.stem_path(p, "drm") or E.stem_path(p, "ton") or E.stem_path(p, "vox"))
+    split = _split(p, rel)
     renamed = C.era_of_folder(Path(rel).parts[0]) if Path(rel).parts else False
     if split:
         return 3, "Scanning" if st in ("running", "queued") else "Split, waiting for scan"
@@ -304,12 +304,39 @@ def _row(kind: str, status: str, name: str, where: str, **kw) -> dict:
     return {"kind": kind, "status": status, "artist": artist, "title": title, "where": where, **kw}
 
 
+_SPLIT: set = set()  # songs seen with stems (stems never go away by themselves: no need to look again)
+_VLOCK = threading.Lock()
+
+
 def view() -> dict:
-    """Every song on its way, one row each, for the Downloads tab. Kept 15 s (it walks the whole library)."""
+    """Every song on its way, one row each, for the Downloads tab. On Andy's Mac (~2,200 rows on a 4TB drive) working
+    it out takes up to ~50 s, so the tab gets the last list at once and a fresh one is worked out behind it."""
+    if _VIEW["out"] is None:
+        return _view_now()
+    if time.time() - _VIEW["at"] >= EVERY and _VLOCK.acquire(blocking=False):
+        def run():
+            try:
+                _view_now()
+            except Exception as e:  # noqa: BLE001
+                E._log(f"Downloads: list failed ({e})")
+            finally:
+                _VLOCK.release()
+        threading.Thread(target=run, daemon=True).start()
+    return _VIEW["out"]
+
+
+def _split(p: Path, rel: str) -> bool:
+    if rel in _SPLIT:
+        return True
+    if E.stem_path(p, "drm") or E.stem_path(p, "ton") or E.stem_path(p, "vox"):
+        _SPLIT.add(rel)
+        return True
+    return False
+
+
+def _view_now() -> dict:
     tray_sig = _mt(E.STATE / "tray.json")
-    sig = (E._nb().stamp(), tray_sig, _mt(FILE))
-    if _VIEW["out"] is not None and _VIEW["sig"] == sig and time.time() - _VIEW["at"] < EVERY:
-        return _VIEW["out"]
+    sig = (tray_sig, _mt(FILE))
     d = _read()
     dd = dirs()
     tm = E.tray_map()
@@ -340,7 +367,7 @@ def view() -> dict:
         new = r in d["songs"]
         if md_heard(x):
             continue  # Ready: in the Library (Andy 05:33 Dec 23)
-        m = E.mark_of(E.rel_to_path(r)) if new else {"locked": r in sets}  # every notebook read is slow: kept list
+        m = {"locked": r in sets}  # every notebook read is slow: the kept list (Dec 23 install: 25-50 s with them)
         if is_set(m):
             continue
         name = Path(r).name

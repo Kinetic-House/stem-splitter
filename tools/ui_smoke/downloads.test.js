@@ -29,8 +29,9 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   await p.click('#dlview .dlrow.needs', { button: 'right' }); await p.waitForTimeout(300);
   const menu = await p.$$eval('#ctx button', (bs) => bs.map((x) => x.textContent.trim()));
   ok('W7 right-click on a song with no genre offers the six genres', ['Soul', 'R&B', 'Pop', 'Rock', 'Electronic', 'Hip Hop'].every((g) => menu.includes(g)), menu);
-  await p.click('#ctx button:has-text("Rock")'); await p.waitForTimeout(3000); await p.evaluate(() => dlLoad(true)); await p.waitForTimeout(800);
-  const after = await p.evaluate(() => ({ needs: S.dl.rows.filter((r) => r.needs).length, rock: S.dl.rows.some((s) => (s.rel || '').startsWith("70's/Rock/Zzyzx")) }));
+  await p.click('#ctx button:has-text("Rock")'); let after = {};
+  for (let i = 0; i < 12 && !after.rock; i++) { await p.waitForTimeout(1000); await p.evaluate(() => dlLoad(true)); await p.waitForTimeout(300);  // the list is worked out behind the tab (Dec 23: 25-50 s on his Mac)
+    after = await p.evaluate(() => ({ needs: S.dl.rows.filter((r) => r.needs).length, rock: S.dl.rows.some((s) => (s.rel || '').startsWith("70's/Rock/Zzyzx")) })); }
   ok('W8 his pick files it at once (70\'s › Rock)', after.needs === 0 && after.rock, after);
   await p.click('#rphd [data-rp=home]'); await p.waitForTimeout(2000);
   const lib = await p.evaluate(() => (S.lib || []).map((d) => d.rel)), lh = await p.$$eval('#tray .lhead [data-sort]', (xs) => xs.filter((x) => x.offsetParent).map((x) => x.textContent.trim()));
@@ -54,8 +55,9 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   const fs = require('fs'), path = require('path'), done = await p.evaluate(() => S.dl.complete);
   const f = path.join(done, 'newuser', 'Al Green - Call Me (1973)', '01 - Call Me.flac'); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, Buffer.alloc(2000));
   const old = new Date(Date.now() - 120000); fs.utimesSync(f, old, old);
-  await p.evaluate(() => dlLoad(true)); await p.waitForTimeout(16000); await p.evaluate(() => dlLoad(true)); await p.waitForTimeout(800);
-  const off = await p.evaluate(() => ({ auto: S.dl.auto, row: S.dl.rows.find((r) => r.title === 'Call Me'), bar: $('#dlview .dlbar').textContent }));
+  let off = {};
+  for (let i = 0; i < 25 && !off.row; i++) { await p.evaluate(() => dlLoad(true)); await p.waitForTimeout(1000);
+    off = await p.evaluate(() => ({ auto: S.dl.auto, row: S.dl.rows.find((r) => r.title === 'Call Me'), bar: $('#dlview .dlbar').textContent })); }
   ok('W12 filing off: a finished Soulseek file shows as Processing (filing is off), by Al Green, and stays put', off.auto === false && off.row && off.row.status === 'Processing' && off.row.artist === 'Al Green' && /filing is off/.test(off.bar) && fs.existsSync(f), off);
   ok('W11 no page errors', errs.length === 0, errs);
   console.log(`${pass}/${pass + fail} downloads checks passed`); await b.close(); process.exit(fail ? 1 : 0); })();
