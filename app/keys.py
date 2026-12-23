@@ -116,8 +116,8 @@ def decide(mik: str, ks: dict) -> dict:
     out = {"key": mik, "unsure": False, "why": "", "relation": rel, "options": opts}
     if rel == "same":
         out["why"] = "MIK and Keysh agree"
-    elif not mik:  # no key in the name: Keysh's is the only one, and Andy checks it
-        out.update(key=ks["key"], unsure=True, why=f"no Mixed In Key key; Keysh says {ks['key']}")
+    elif not mik:  # Andy card Dec 23: no Mixed In Key key yet (new downloads): Keysh's is used, no question
+        out.update(key=ks["key"], why=f"no Mixed In Key key yet; Keysh's {ks['key']} used until Mixed In Key reads it")
     elif rel in ("relative", "fifth"):  # Andy 2026-12-12 05:32: relative keys and fifths mix fine: MIK kept, no flag
         out["why"] = f"{rel} keys (Keysh {ks['key']}); MIK's {mik} kept"
     else:  # only real clashes (unrelated keys, major vs minor on the same root) need Andy's ear
