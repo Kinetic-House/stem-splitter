@@ -3,7 +3,7 @@
 may not have stems yet, split those too", "can we split as we organize?").
 
     split_library.py list  <genre>     how many songs need a split, and the rough cost
-    split_library.py run   <genre>     move bad stems to Stem App/Removed songs/Old stems, then split (Modal, warp-first,
+    split_library.py run   <genre>     move bad stems to Music Stems (set aside), then split (Modal, warp-first,
                                        FLAC); each song's stems land beside it in its own song folder
 
 Only songs already in the new layout (Era / Genre / Artist - Album / Song /) are looked at. A log of what was split
@@ -40,7 +40,7 @@ def needs(genre: str) -> list[tuple[Path, str]]:
 
 
 def old_stems_dir() -> Path:
-    return E.app_home() / "Removed songs" / "Old stems"
+    return E.set_aside_dir()  # Andy Dec 23 20:40: old stems go to Music Stems (set aside), at their library path
 
 
 def run(genre: str, dry: bool = False) -> dict:

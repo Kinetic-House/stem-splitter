@@ -394,10 +394,14 @@ def _scanned(song: Path) -> bool:
 
 
 def _removed_dir() -> Path:
-    return E.app_home() / "Removed songs" / "Duplicates"
+    return E.set_aside_dir()  # Andy Dec 23 20:36: spare copies go to Music Stems (set aside), at their library path
 
 
 def _rel_or_name(p: Path) -> str:
+    try:
+        return str(Path(p).relative_to(E.set_aside_dir()))  # already set aside: keep its library path
+    except ValueError:
+        pass
     try:
         return E.path_to_rel(p).lstrip("@")
     except ValueError:
@@ -482,7 +486,7 @@ def _orphan_rows(src: Path, rows: list) -> list:
 
 
 def _no_full_dir() -> Path:
-    return E.app_home() / "Removed songs" / "No full song"
+    return E.set_aside_dir()  # Andy Dec 23 20:40: stems with no full song too
 
 
 def plan(src_rel: str, online: bool = True) -> Path:
@@ -529,9 +533,9 @@ def plan(src_rel: str, online: bool = True) -> Path:
             if r.get("skip"):
                 w.writerow([r["song"], "SKIPPED: " + r["skip"]])
             elif r.get("orphan"):
-                w.writerow([E.path_to_rel(Path(r["song"])), "NO FULL SONG -> Stem App/Removed songs/No full song"])
+                w.writerow([E.path_to_rel(Path(r["song"])), "NO FULL SONG -> Music Stems (set aside)"])
             elif r.get("duplicate_of"):
-                w.writerow([E.path_to_rel(Path(r["song"])), "DUPLICATE -> Stem App/Removed songs (keeping " +
+                w.writerow([E.path_to_rel(Path(r["song"])), "DUPLICATE -> Music Stems (set aside) (keeping " +
                             E.path_to_rel(Path(r["duplicate_of"])) + ")"])
             else:
                 w.writerow([E.path_to_rel(Path(r["song"])), E.path_to_rel(Path(r["to"])) if Path(r["to"]).is_relative_to(E.ROOT) else r["to"],

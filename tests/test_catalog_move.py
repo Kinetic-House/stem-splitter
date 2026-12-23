@@ -94,7 +94,7 @@ def test_clashing_titles_get_v2(tmp_path, monkeypatch):
     _flac(root / "Motown" / "A - Song - D.flac", 2, album="LP", originaldate="1965")
     P = json.loads(M.plan("Motown", online=False).read_text())
     tos = sorted(Path(r["to"]).name for r in P["rows"])
-    assert tos == ["Duplicates", "Song"]  # same artist, title and length: one copy (Andy Dec 23)
+    assert tos == ["Music Stems (set aside)", "Song"]  # same artist, title and length: one copy (Andy Dec 23)
     assert all("/60's/R&B/A/LP (1965)/" in r["to"] for r in P["rows"] if not r.get("duplicate_of"))
 
 
@@ -211,7 +211,7 @@ def test_duplicate_keeps_the_copy_with_stems(tmp_path, monkeypatch):
     dup = [r for r in P["rows"] if r.get("duplicate_of")]
     assert len(dup) == 1 and dup[0]["song"] == str(b) and dup[0]["duplicate_of"] == str(a)
     undo = M.apply(plan)
-    gone = tmp_path / "Stem App" / "Removed songs" / "Duplicates" / "R&B" / "Old R&B" / "Al Green - Belle.flac"
+    gone = root / "Music Stems (set aside)" / "R&B" / "Old R&B" / "Al Green - Belle.flac"  # Andy Dec 23 20:36
     assert gone.exists() and not b.exists()
     assert (root / "70's" / "R&B" / "Al Green" / "Singles" / "Belle" / "Al Green - Belle (ful).flac").exists()
     M.undo(undo)
@@ -228,7 +228,7 @@ def test_stems_with_no_full_song_go_to_removed(tmp_path, monkeypatch):
     orph = sorted(Path(r["song"]).name for r in P["rows"] if r.get("orphan"))
     assert orph == ["UGK - Int'l Players (drm).flac", "UGK - Int'l Players (drm).flac.asd"]
     undo = M.apply(plan)
-    gone = tmp_path / "Stem App" / "Removed songs" / "No full song" / "Hip Hop" / "2000's" / "Stems" / lone.name
+    gone = root / "Music Stems (set aside)" / "Hip Hop" / "2000's" / "Stems" / lone.name  # Andy Dec 23 20:40
     assert gone.exists() and not lone.exists()
     M.undo(undo)
     assert lone.exists()
