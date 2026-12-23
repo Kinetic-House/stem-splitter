@@ -463,3 +463,47 @@ def fingerprint(p: Path, cache: dict | None = None) -> dict | None:
         return None
     cache[ck] = best
     return best
+
+
+# ---------- Deezer: a second opinion for songs MusicBrainz doesn't know (Andy Dec 23: "can we search other places?") ----------
+DEEZER = "https://api.deezer.com"
+_DZ_LOCK = threading.Lock()
+_DZ_LAST = [0.0]
+
+
+def _dz(url: str) -> dict:
+    with _DZ_LOCK:  # Deezer allows 50 requests / 5 s; stay well under
+        wait = 0.2 - (time.time() - _DZ_LAST[0])
+        if wait > 0:
+            time.sleep(wait)
+        _DZ_LAST[0] = time.time()
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return json.loads(r.read().decode())
+
+
+def deezer_lookup(artist: str, title: str, secs: float | None = None, cache: dict | None = None) -> dict | None:
+    """{"year", "album", "single"} from Deezer's catalogue, only when the artist and title both match (and the length
+    is within 5 s when known). The earliest release wins. A fallback only: never used over a MusicBrainz answer."""
+    k = f"dz1|{_norm(artist)}|{_norm(title)}"
+    if cache is not None and k in cache:
+        return cache[k]
+    try:
+        hits = _dz(f"{DEEZER}/search?q={urllib.parse.quote(f'{artist} {title}')}&limit=25").get("data") or []
+        want_a, want_t = _norm(artist), _norm(title)
+        good = [h for h in hits if _norm(h.get("artist", {}).get("name", "")) == want_a
+                and _norm(h.get("title_short") or h.get("title", "")) == want_t
+                and (not secs or not h.get("duration") or abs(h["duration"] - secs) <= 5)
+                and not re.search(r"remix|\bmix\b|\bdub\b|\bvip\b|\bedit\b|live|instrumental|acapella",
+                                  (h.get("title_version") or "").lower())]
+        best = None
+        for h in good[:5]:
+            al = _dz(f"{DEEZER}/album/{h['album']['id']}")
+            y = _year(al.get("release_date"))
+            if y and (best is None or y < best["year"]):
+                best = {"year": y, "album": clean_title(al.get("title", "")), "single": al.get("record_type") == "single"}
+    except Exception:  # noqa: BLE001  offline or a bad answer: nothing learned, not cached
+        return None
+    if cache is not None:
+        cache[k] = best
+    return best
