@@ -23,7 +23,7 @@ import engine as E
 FILE = E.STATE / "downloads.json"
 EVERY = 15  # seconds between looks at Soulseek's folder
 STEPS = ["Downloading", "Downloaded", "Renamed", "Split", "Scanned", "Set"]
-GENRES = ["Soul", "R&B", "Pop", "Rock", "Electronic", "Hip Hop"]
+GENRES = ["R&B", "Pop", "Rock", "Electronic", "Hip Hop"]  # Andy Dec 23 08:36: Soul merged into R&B (catalog.GENRES)
 AUDIO = {".flac", ".wav", ".mp3", ".m4a", ".aac", ".ogg", ".opus", ".aif", ".aiff", ".wma", ".alac"}
 STATE = {"looked": 0.0, "busy": False, "last": None, "error": None}
 _VIEW: dict = {"at": 0.0, "sig": None, "out": None}

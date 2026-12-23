@@ -24,11 +24,11 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-GENRES = ("Soul", "R&B", "Pop", "Rock", "Electronic", "Hip Hop")
+GENRES = ("R&B", "Pop", "Rock", "Electronic", "Hip Hop")  # Andy Dec 23 08:36: Soul is R&B (kept as a style tag)
 
 # today's folder (library path, first match wins) -> (genre, style tag or None, decade the folder stands for or None)
 FOLDER_GENRE = [
-    ("Motown", "Soul", None, None),
+    ("Motown", "R&B", "Soul", None),
     ("R&B/Old R&B/90's-00's", "R&B", None, 1990),
     ("R&B/Old R&B", "R&B", None, None),
     ("R&B/New R&B", "R&B", None, None),
@@ -384,12 +384,12 @@ GENRE_WORDS = [  # a download's genre tag -> one of the six (first match wins)
     ("Hip Hop", r"hip.?hop|rap|trap|boom.?bap|g.?funk"),
     ("Electronic", r"electr|house|techno|jungle|drum\s*(?:n|&|and|\x27n\x27)?\s*bass|dnb|garage|2.?step|dubstep|ambient|idm|trance|"
                    r"breakbeat|downtempo|edm|dance|synth|chillwave|lo.?fi"),
-    ("Soul", r"soul|funk|motown|disco|gospel|blues|northern|stax"),
+    ("R&B", r"soul|funk|motown|disco|gospel|blues|northern|stax"),  # Soul is R&B (Andy Dec 23)
     ("R&B", r"r\s*&\s*b|rnb|r'n'b|rhythm and blues|neo.?soul|new jack"),
     ("Rock", r"rock|metal|punk|grunge|psychedel|prog|indie|alternative|shoegaze|surf|garage rock"),
     ("Pop", r"pop|singer.?songwriter|easy listening|vocal|folk|country|adult contemporary"),
 ]
-STYLE_WORDS = {"Jungle": r"jungle|drum\s*(?:n|&|and|\x27n\x27)?\s*bass|dnb", "Garage": r"garage|2.?step", "Soft Rock": r"soft rock|yacht",
+STYLE_WORDS = {"Soul": r"soul|motown|northern|stax", "Funk": r"funk", "Disco": r"disco", "Jungle": r"jungle|drum\s*(?:n|&|and|\x27n\x27)?\s*bass|dnb", "Garage": r"garage|2.?step", "Soft Rock": r"soft rock|yacht",
                "Hard Rock": r"hard rock|metal", "Indie Electronic": r"indie electr|chillwave|lo.?fi"}
 
 

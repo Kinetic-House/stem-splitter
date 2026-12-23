@@ -50,11 +50,11 @@ def test_file_and_undo(tmp_path, monkeypatch):
     assert by["Song.flac"]["skipped"] == "still downloading"
     assert by["cover.jpg"]["skipped"] == "not audio"
     new = Path(by["01 - Love and Happiness.flac"]["new"])
-    assert new == root / "70's" / "Soul" / "Al Green" / "I'm Still in Love with You (1972)" / "Love and Happiness" / \
+    assert new == root / "70's" / "R&B" / "Al Green - I'm Still in Love with You (1972)" / "Love and Happiness" / \
         "Al Green - Love and Happiness (ful).flac"
     assert new.exists() and not good.exists()
     from mutagen.flac import FLAC
-    assert FLAC(str(new))["GENRE"] == ["Soul"] and FLAC(str(new))["ORIGINALYEAR"] == ["1972"]
+    assert FLAC(str(new))["GENRE"] == ["R&B"] and FLAC(str(new))["ORIGINALYEAR"] == ["1972"]
     assert F.undo(r["undo"])["back"] == 1
     assert good.exists() and not new.exists() and not (root / "70's").exists()
     assert M.logs_dir().is_relative_to(home)
@@ -105,7 +105,7 @@ def test_no_genre_tag_uses_artist_in_library_or_your_pick(tmp_path, monkeypatch)
     import engine as E
     import filing as F
     root, home = tmp_path / "Music Stems", tmp_path / "Stem App"
-    (root / "70's" / "Soul" / "Al Green" / "Singles" / "Tired").mkdir(parents=True)
+    (root / "70's" / "R&B" / "Al Green - Singles" / "Tired").mkdir(parents=True)
     _song(root / "Motown" / "Marvin Gaye - Mercy Mercy Me (ful).flac", artist="Marvin Gaye")
     monkeypatch.setattr(E, "ROOT", root)
     monkeypatch.setattr(E, "app_home", lambda: home)
@@ -121,8 +121,8 @@ def test_no_genre_tag_uses_artist_in_library_or_your_pick(tmp_path, monkeypatch)
     _song(d, artist="Nobody Else", title="Tune", date="1995")
     r = F.file_songs([a, b, c, d], online=False, settings={"downloads": str(dl)}, genres={str(d): "Rock"})
     by = {Path(x["old"]).name: x for x in r["songs"]}
-    assert by["a.flac"]["genre"] == "Soul" and by["a.flac"]["genre_from"] == "artist in the library"
-    assert by["b.flac"]["genre"] == "Soul"  # Motown folder -> Soul
+    assert by["a.flac"]["genre"] == "R&B" and by["a.flac"]["genre_from"] == "artist in the library"
+    assert by["b.flac"]["genre"] == "R&B"  # Motown folder -> R&B
     assert by["c.flac"]["skipped"] == "no genre"
     assert by["d.flac"]["genre"] == "Rock" and by["d.flac"]["genre_from"] == "you"
 

@@ -36,7 +36,7 @@ def test_files_queues_and_lists(tmp_path, monkeypatch):
           album="I'm Still in Love with You", date="1972", genre="Soul")
     _song(dl / "u" / "02 - Thing.flac", artist="Zzyzx Nobody", title="Thing", date="1974")
     r = D.file_now()
-    assert len(r["filed"]) == 1 and r["filed"][0].startswith("70's/Soul/Al Green/")
+    assert len(r["filed"]) == 1 and r["filed"][0].startswith("70's/R&B/Al Green - ")
     assert started == [r["filed"]]  # new downloads split and scan by themselves
     v = D._view_now()
     needs = [x for x in v["rows"] if x.get("needs")]
