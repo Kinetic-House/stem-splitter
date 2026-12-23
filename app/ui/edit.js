@@ -83,7 +83,7 @@ function showLock() { const b = $('#lockbtn'); if (!b) return; const ch = S.dirt
   const c = $('#chglist'); if (c) { if (!n) c.classList.remove('open'); else c.innerHTML = '<b>Not saved yet</b>' + ch.map((x) => `<div>• ${esc(x)}</div>`).join('') + (S.tf ? '<div>• tempo + time</div>' : '') + '<button class="tb" id="revertbtn" title="Throw away the unsaved changes">Revert</button>'; } }
 const LOCK_SVG = () => ic('save', 16);  // Set = arrow down onto a line: grey not set, orange unsaved changes, yellow set
 async function setSong(force) {  // the orange tag / Enter: save the edits and mark the song Set (force: the grey lock, nothing changed)
-  if (!S.song || S.version) return; if (S.tf) await tfKeep(); if (!S.dirty && !force) return showLock();
+  if (!S.song || S.version || S.plain) return; if (S.tf) await tfKeep(); if (!S.dirty && !force) return showLock();  // plain playback (Downloads) saves nothing
   const ok = await saveSong(true); if (ok) toast('Set', 1600); }
 addEventListener('click', (e) => { if (!e.target.closest('#lockbtn')) return; if (S.version) return useVersion(false); const b = $('#lockbtn'); if (b.classList.contains('chg')) setSong(); else if (b.classList.contains('off') && S.song && !(typeof railsOn === 'function' && railsOn())) setSong(true); });
 addEventListener('contextmenu', (e) => { if (!e.target.closest || !e.target.closest('#lockbtn')) return; e.preventDefault(); e.stopPropagation(); const c = $('#chglist'); if (c && $('#lockbtn').classList.contains('chg')) c.classList.toggle('open'); }, true);
@@ -91,7 +91,7 @@ addEventListener('keydown', (e) => {  // Enter on a Set song with edits = Set so
   if (e.key !== 'Enter' || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || !S.song || !isSet() || !(S.dirty || S.tf) || S.leave || $('.waveask:not(#leaveask)') || e.target.matches('input,select,textarea')) return;
   e.preventDefault(); e.stopImmediatePropagation(); setSong(); }, true);
 async function saveSong(silent, auto, noReload, draft) {  // draft: a Learn step's save (Andy 07:44 Dec 15): kept on the song, not confirmed, not locked, not scored  // returns true when saved (noReload: Confirm opens the next song, so don't reload this one)
-  if (!S.song) return false;
+  if (!S.song || S.plain) return false;  // plain playback (Downloads) saves nothing
   if (isLocked()) { if (!silent && !auto) toast(VER_MSG, 3000, VER_TIP); return false; }
   if (!auto && !draft) { S.answeredHere = (S.answeredHere || []).filter((r) => r !== S.song).concat([S.song]); const t0 = openTopics(trayOf(S.song))[0]; if (t0) (S.answeredQ = S.answeredQ || {})[S.song] = { drop: 'Bar 1', section: 'Section', intro: 'Intro', tempo: 'Tempo', meter: 'Feel', key: 'Key' }[t0] || ''; }  // ticked in the Analyze tray's answer list
   const edit = Object.assign({}, S.edit); delete edit.tempoMult;  // tempoMult is only for the page's tempo box

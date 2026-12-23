@@ -408,7 +408,40 @@ def _split_name(name: str, folder: str = "") -> tuple[str, str]:
     return "", n
 
 
+_QUAL: dict = {}  # path -> (mtime, "FLAC 24 · 96k"): the header read is quick, but ~2,200 rows on his 4TB add up
+
+
+def quality(p: Path) -> str:
+    """ "FLAC 16 · 44.1k" from the file's header (Andy's grill Dec 23 19:39: a Quality column on Downloads). """
+    try:
+        mt = p.stat().st_mtime
+    except OSError:
+        return ""
+    k = str(p)
+    if k in _QUAL and _QUAL[k][0] == mt:
+        return _QUAL[k][1]
+    q = ""
+    try:
+        import soundfile as sf
+        i = sf.info(str(p))
+        bits = {"PCM_16": "16", "PCM_24": "24", "PCM_32": "32", "PCM_S8": "8", "PCM_U8": "8", "FLOAT": "32f", "DOUBLE": "64f"}.get(i.subtype, "")
+        sr = i.samplerate / 1000
+        q = " · ".join(x for x in [f"{i.format} {bits}".strip(), f"{sr:g}k"] if x)
+    except Exception:  # noqa: BLE001  (MP3s, damaged or half-written files: the type from the name)
+        q = p.suffix.lstrip(".").upper()
+    _QUAL[k] = (mt, q)
+    return q
+
+
 def _row(kind: str, status: str, name: str, where: str, **kw) -> dict:
+    """One Downloads row. Andy's grill Dec 23 19:26-20:03 (thread "Unify the Downloads, Library and Exports song
+    lists"): Status, Progress (why), Quality, Soulseek folder, then Song · Artist, Era, Genre, Date Modified."""
+    p = Path(kw["path"]) if kw.get("path") else (E.rel_to_path(kw["rel"]) if kw.get("rel") else None)
+    if p is not None:
+        kw.setdefault("quality", "Not lossless" if kw.get("why") == "not lossless" or "Not lossless" in p.parts else quality(p))
+        kw.setdefault("mtime", _mt(p))
+    if kw.get("path") and str(where).startswith("Soulseek › "):
+        kw.setdefault("from", where.split(" › ", 1)[1])
     artist, title = _split_name(name, kw.pop("folder", ""))
     parts = Path(kw.get("rel") or "").parts
     if not artist and len(parts) > 3 and re.match(r"^(\d0's|\d{4}'?s|Unknown)$", parts[0]):

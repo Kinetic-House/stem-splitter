@@ -1319,7 +1319,7 @@ body.padsfold #songbar .sbside.left #padsfold{margin-left:4px}
 /* Downloads tab (Andy's grill Dec 23): one Finder-style tree of every song on its way, 6 step dots + one word */
 #dlview{display:none}
 body[data-tab=downloads] #tray,body[data-tab=downloads] #traycol{display:none!important}
-body[data-tab=downloads] #dlview{display:block;flex:1 1 auto;min-width:0;overflow:auto;font-size:var(--fs-body)}
+body[data-tab=downloads] #dlview{display:flex;flex-direction:column;flex:1 1 auto;min-width:0;overflow:hidden;font-size:var(--fs-body)}
 .dlrow{display:grid;grid-template-columns:minmax(0,1fr) 280px;align-items:center;min-height:var(--row-h);border-top:1px solid var(--line-row);color:var(--grey-150);padding-right:var(--sp-3)}
 .dlrow>span:first-child{padding-left:calc(12px + var(--d,0) * 18px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dlrow>span:last-child{display:flex;align-items:center}
@@ -1344,7 +1344,7 @@ body.wide:not(.xsetopen) #rptop .rpbody{display:none}
 body.wide:not(.xsetopen) #lib{margin-left:calc(-1 * (var(--rpw, 420px) + var(--panel-gap)));z-index:2;background:var(--grey-800)}
 #xview{display:none}
 body[data-tab=export] #tray,body[data-tab=export] #traycol{display:none!important}
-body[data-tab=export] #xview{display:block;flex:1 1 auto;min-width:0;overflow:auto;font-size:var(--fs-body)}
+body[data-tab=export] #xview{display:flex;flex-direction:column;flex:1 1 auto;min-width:0;overflow:hidden;font-size:var(--fs-body)}
 .xvrow,.dlrow.dlcols{display:grid;grid-template-columns:minmax(160px,2fr) minmax(120px,1.2fr) minmax(140px,1.2fr) 120px minmax(0,1.4fr);align-items:center;gap:var(--sp-3);min-height:var(--row-h);border-top:1px solid var(--line-row);color:var(--grey-150);padding:0 var(--sp-3) 0 12px}
 .xvrow>span,.dlrow.dlcols>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:0}
 .xvrow .ar,.xvrow .wh,.dlrow.dlcols .ar,.dlrow.dlcols .wh{color:var(--grey-300)}
@@ -1407,3 +1407,18 @@ body[data-tab=export] #xview{display:block;flex:1 1 auto;min-width:0;overflow:au
 #settings .psect .sel{width:auto;max-width:180px}
 #settings .pdiv{margin:32px 0 var(--sp-2);padding-top:18px;border-top:1px solid var(--grey-500)}
 #topbar #rppref{position:absolute;right:var(--sp-2);top:50%;transform:translateY(-50%)}  /* Andy 19:38 Dec 23: settings gear at the very right of the top bar */
+
+/* One song list look (Andy's grill Dec 23 19:26-20:03, songlist.js): the tab's own columns at the far left, Status first,
+   one block the same width on every tab, in a slightly different shade (grey-750 on the list's grey-800, no line or heading) */
+.lbody .lrow:not(.lgh):not(.lhead){background-image:linear-gradient(to right,var(--grey-750) 0 var(--shadex,0),transparent var(--shadex,0))}
+.lbody .lrow.cur:not(.lgh):not(.lhead),.lbody .lrow.lsel:not(.lgh):not(.lhead){background-image:none}
+.slist{flex:1 1 auto;overflow:auto;min-height:0}
+.slist .lrow.nosong{cursor:default}
+.slist .lrow.needs .c-prog{color:var(--needs-soft)}
+.lrow .c-qual.fake{color:var(--needs)}
+.lhead .sthd{cursor:pointer}.lhead .sthd:hover{color:var(--grey-200)}.lhead .sthd b{font-weight:400;color:var(--grey-150)}
+.dlfoot .dlwhere{padding:0}
+/* Plain playback (Andy's grill Dec 23 20:01): a download opened from the Downloads tab only plays. No Set, key, tempo,
+   parts, loops or Bar 1; the ruler is minutes:seconds */
+body.plainsong #lockbtn,body.plainsong #nextbtn,body.plainsong #sbmid>.grp:not(#trslot),body.plainsong #seltxt,body.plainsong #qzone,body.plainsong #xname,
+body.plainsong #partsband,body.plainsong #loopband,body.plainsong #fillband,body.plainsong #ruler .bar1{display:none!important}

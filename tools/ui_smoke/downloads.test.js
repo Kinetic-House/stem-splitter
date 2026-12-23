@@ -9,24 +9,37 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   const tabs = await p.$$eval('#rphd [data-rp]', (bs) => bs.map((x) => x.textContent.trim()).join('|'));
   ok('W1 three word tabs: Downloads | Library | Exports', tabs === 'Downloads|Library|Exports', tabs);
   await p.click('#rphd [data-rp=downloads]'); await p.waitForTimeout(2500);
-  // Andy's grill 2 (Dec 23 05:06-05:44): one wide list, columns Song · Artist · Where · Status; no left step panel
-  const t = await p.evaluate(() => ({ rows: [...document.querySelectorAll('#dlview .dlrow:not(.dlhead)')].map((r) => [...r.children].map((c) => c.textContent.trim())), head: [...document.querySelectorAll('#dlview .dlhead span')].map((x) => x.textContent.trim()).filter(Boolean).join('|'),
-    tray: getComputedStyle(document.querySelector('#tray')).display, side: getComputedStyle(document.querySelector('#rptop .rpbody')).display, wide: document.querySelector('#dlview').getBoundingClientRect().left }));
-  const row = (title) => t.rows.find((r) => r[0] === title) || [];
-  ok('W2 one wide list (Song|Artist|Where|Status), no left panel list', t.head === 'Song|Artist|Where|Status' && t.tray === 'none' && t.side === 'none' && t.wide < 40, { head: t.head, side: t.side, wide: t.wide });
-  ok('W3 status words: Downloading, Processing (filed, splitting next), Completed (older song), Problem (needs a genre)',
-    row('Use Me')[3] === 'Downloading' && row('Inner City Blues')[3] === 'Processing' && row('Inner City Blues')[1] === 'Marvin Gaye' && row('Inner City Blues')[2] === "70's › R&B" && row('When I Think Of You')[3] === 'Completed' && row('Lost Tape')[3] === 'Problem', t.rows);
+  // Andy's grill Dec 23 19:26-20:03 (thread "Unify the Downloads, Library and Exports song lists"): one list look on every
+  // tab: [Status + the tab's own columns, same width, shaded] | ▶ | Song · Artist | Era | Genre | Date Modified
+  const t = await p.evaluate(() => ({ rows: [...document.querySelectorAll('#dlview .lrow:not(.lhead)')].map((r) => Object.fromEntries([...r.children].map((c) => [c.className.split(' ')[0], c.textContent.trim()]))),
+    head: [...document.querySelectorAll('#dlview .lhead>span')].map((x) => x.textContent.trim()).filter(Boolean).join('|'),
+    tray: getComputedStyle(document.querySelector('#tray')).display, side: getComputedStyle(document.querySelector('#rptop .rpbody')).display, wide: document.querySelector('#dlview').getBoundingClientRect().left,
+    songX: document.querySelector('#dlview .lhead .c-song').getBoundingClientRect().left, chips: document.querySelectorAll('#dlview [data-dlstep]').length,
+    foot: (document.querySelector('#dlview .dlfoot') || {}).textContent || '', pads: document.body.classList.contains('padsfold') }));
+  const row = (title) => t.rows.find((r) => (r['c-song'] || '').split(' · ')[0] === title) || {};
+  ok('W2 one wide list: Status|Progress|Quality|Soulseek folder | Song · Artist|Era|Genre|Date Modified; no status buttons; folder note in the footer', t.head === 'Status|Progress|Quality|Soulseek folder|Song · Artist|Era|Genre|Date Modified' && t.tray === 'none' && t.side === 'none' && t.wide < 40 && !t.chips && /Soulseek folder/.test(t.foot), t);
+  ok('W3 status words + progress + quality: Downloading, Processing (filed, splitting next), Completed (older song), Problem (needs a genre)',
+    row('Use Me')['c-status'] === 'Downloading' && row('Inner City Blues')['c-status'] === 'Processing' && row('Inner City Blues')['c-prog'] === 'filed, splitting next' && /^FLAC 16 · /.test(row('Inner City Blues')['c-qual']) && row('Inner City Blues')['c-song'] === 'Inner City Blues · Marvin Gaye' && row('Inner City Blues')['c-era'] === "70's" && row('Inner City Blues')['c-genre'] === 'R&B' && row('When I Think Of You')['c-status'] === 'Completed' && row('Lost Tape')['c-status'] === 'Problem' && /needs a genre/.test(row('Lost Tape')['c-prog']), t.rows);
+  ok('W4 process order: Downloading on top, Problem last', t.rows[0]['c-status'] === 'Downloading' && t.rows[t.rows.length - 1]['c-status'] === 'Problem', t.rows.map((r) => r['c-status']));
+  ok('W15 pads start closed on Downloads', t.pads, t.pads);
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/downloads.png` });
-  const chips = await p.$$eval('#dlview [data-dlstep]', (bs) => bs.map((x) => x.textContent.replace(/\s+/g, ' ').trim()));
-  ok('W4 the bar counts each status', chips.includes('Processing 3') && chips.includes('Problem 1') && chips.includes('Downloading 2'), chips);
-  await p.click('#dlview [data-dlstep=Processing]'); await p.waitForTimeout(300);
-  const only = await p.$$eval('#dlview .dlrow.song', (rs) => rs.length);
-  ok('W5 clicking a status shows only those songs', only === 3, only);
-  await p.click('#dlview [data-dlstep=""]'); await p.waitForTimeout(300);
-  await p.click('#dlview .dlrow.song'); await p.waitForTimeout(2500);
-  const open = await p.evaluate(() => S.song);
-  ok('W6 clicking a song opens it below', /^70's\//.test(open || ''), open);
-  await p.click('#dlview .dlrow.needs', { button: 'right' }); await p.waitForTimeout(300);
+  await p.click('#dlview .lhead [data-sthd]'); await p.waitForTimeout(300);
+  const top = await p.evaluate(() => ({ head: document.querySelector('#dlview .lhead .c-status').textContent.trim(), first: document.querySelector('#dlview .lrow:not(.lhead) .c-status').textContent }));
+  await p.click('#dlview .lhead [data-sthd]'); await p.waitForTimeout(300);
+  const top2 = await p.evaluate(() => document.querySelector('#dlview .lrow:not(.lhead) .c-status').textContent);
+  await p.click('#dlview .lhead [data-sthd]'); await p.click('#dlview .lhead [data-sthd]'); await p.waitForTimeout(300);
+  const back = await p.evaluate(() => document.querySelector('#dlview .lhead .c-status').textContent.trim());
+  ok('W5 the Status heading brings the next status to the top (Processing, Completed, Problem, then back)', /Processing/.test(top.head) && top.first === 'Processing' && top2 === 'Completed' && back === 'Status', { top, top2, back });
+  await p.click('#dlview .lhead [data-sort=title]'); await p.waitForTimeout(300);
+  const az = await p.$$eval('#dlview .lrow:not(.lhead) .c-song b', (xs) => xs.map((x) => x.textContent));
+  ok('W16 a heading click sorts (Song A-Z)', az.join() === az.slice().sort((x, y) => x.localeCompare(y)).join(), az);
+  await p.click('#dlview .lhead [data-sort=title]'); await p.click('#dlview .lhead [data-sort=title]'); await p.waitForTimeout(300);
+  await p.click('#dlview .lrow[data-dlrel] .c-song'); await p.waitForTimeout(2500);
+  const open = await p.evaluate(() => ({ song: S.song, plain: S.plain, ruler: rulerTime(), lock: getComputedStyle(document.querySelector('#lockbtn')).display, play: !!document.querySelector('#trslot') && getComputedStyle(document.querySelector('#trslot')).display !== 'none', warp: S.warp }));
+  ok('W6 clicking a Processing/Completed song opens it below for plain playback (minutes:seconds, play, no Set, no grid)', /^70's\//.test(open.song || '') && open.plain && open.ruler && open.lock === 'none' && open.play && !open.warp, open);
+  const nodl = await p.$$eval('#dlview .lrow:not(.lhead)', (rs) => rs.filter((r) => /Downloading|Problem/.test(r.querySelector('.c-status').textContent) && r.dataset.dlrel).length);
+  ok('W17 Downloading and Problem rows do not open', nodl === 0, nodl);
+  await p.click('#dlview .lrow.needs', { button: 'right' }); await p.waitForTimeout(300);
   const menu = await p.$$eval('#ctx button', (bs) => bs.map((x) => x.textContent.trim()));
   const gs = await p.evaluate(() => S.dl.genres);
   ok('W7 right-click on a song with no genre offers the catalog\'s genres', !gs.includes('Soul') && gs.includes('R&B') && gs.every((g) => menu.includes(g)), { menu, gs });
@@ -35,8 +48,10 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
     after = await p.evaluate(() => ({ needs: S.dl.rows.filter((r) => r.needs).length, rock: S.dl.rows.some((s) => (s.rel || '').startsWith("70's/Rock/Zzyzx")) })); }
   ok('W8 his pick files it at once (70\'s › Rock)', after.needs === 0 && after.rock, after);
   await p.click('#rphd [data-rp=home]'); await p.waitForTimeout(2000);
-  const lib = await p.evaluate(() => (S.lib || []).map((d) => d.rel)), lh = await p.$$eval('#tray .lhead [data-sort]', (xs) => xs.filter((x) => x.offsetParent).map((x) => x.textContent.trim()));
+  const lib = await p.evaluate(() => (S.lib || []).map((d) => d.rel)), lh = await p.$$eval('#tray .lhead [data-sort], #tray .lhead [data-sthd]', (xs) => xs.filter((x) => x.offsetParent).map((x) => x.textContent.trim()));
   ok('W9 the Library is the whole library, songs heard by md_beat_this only, with Genre and Status columns', lib.length === 5 && !lib.some((r) => r.includes('When I Think Of You') || r.startsWith("70's")) && lh.includes('Genre') && lh.includes('Status') && await p.evaluate(() => S.folder === ''), { lib, lh });
+  const lx = await p.evaluate(() => ({ x: document.querySelector('#tray .lhead .c-song').getBoundingClientRect().left, first: [...document.querySelectorAll('#tray .lhead>span')].map((x) => x.textContent.trim()).filter(Boolean)[0], plain: S.plain, pads: document.body.classList.contains('padsfold') }));
+  ok('W18 the song name sits at the same place as on Downloads; Status is the first column; pads back to his pick', Math.abs(lx.x - t.songX) < 2 && lx.first === 'Status' && !lx.pads, { lx, dl: t.songX });
   const st = await p.$$eval('#tray .lrow[data-rel] .c-status', (xs) => xs.map((x) => x.textContent));
   ok('W13 Library status words are Ready / Set / Exported / Problem', st.length && st.every((x) => ['Ready', 'Set', 'Exported', 'Problem'].includes(x)), st);
   // Q4: drop a song on the Exports tab = send to Live now; an unset song says "Set it first"
@@ -60,7 +75,7 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   const old = new Date(Date.now() - 120000); fs.utimesSync(f, old, old);
   let off = {};
   for (let i = 0; i < 25 && !off.row; i++) { await p.evaluate(() => dlLoad(true)); await p.waitForTimeout(1000);
-    off = await p.evaluate(() => ({ auto: S.dl.auto, row: S.dl.rows.find((r) => r.title === 'Call Me'), bar: $('#dlview .dlbar').textContent })); }
+    off = await p.evaluate(() => ({ auto: S.dl.auto, row: S.dl.rows.find((r) => r.title === 'Call Me'), bar: $('#dlview .dlfoot').textContent })); }
   ok('W12 filing off: a finished Soulseek file shows as Processing (filing is off), by Al Green, and stays put', off.auto === false && off.row && off.row.status === 'Processing' && off.row.artist === 'Al Green' && /filing is off/.test(off.bar) && fs.existsSync(f), off);
   ok('W11 no page errors', errs.length === 0, errs);
   console.log(`${pass}/${pass + fail} downloads checks passed`); await b.close(); process.exit(fail ? 1 : 0); })();

@@ -546,3 +546,15 @@ Andy's grill (thread "Unify the app's settings into one menu"). Replaces section
 - **Folder preset sections** start with "<Section> for this folder: <name>" and "uses [preset]" with Save as… / Delete / Use for …. Under Exports they sit below a 1px `--grey-500` divider.
 - The yellow Exports arrow shows the rack settings, then asks "Send N set songs to Live?" (Cancel / Send).
 - Pad layout buttons moved to the pads' right-click menu.
+
+## 34. One song list look: Downloads, Library, Exports (Andy's grill, Dec 23 2026)
+
+- Every tab's list: [the tab's own block] | ▶ | Song · Artist | Era | Genre | Date Modified (app/ui/songlist.js).
+- The own block is at the far left, Status first, and adds up to the same width on every tab (`SL_BLOCK_W`), so the song
+  name never moves when you switch tabs. It is shaded `--grey-750` on the list's `--grey-800`, with no line or heading.
+  Library: Status, BPM, Key, Time, Chords, Drums, Vocals (Instruments on hover of the song). Downloads: Status, Progress,
+  Quality, Soulseek folder. Exports: Status, Rack name in Live, Live tags.
+- No status buttons. Lists run in process order (earliest step on top, Problem last); each click on the Status heading
+  brings the next status to the top. Every other heading sorts on click; every heading edge drags to resize (one saved set).
+- A Completed or Processing download opens below for plain playback only: minutes:seconds ruler, play/stop, no grid,
+  parts, key, tempo or Set, nothing saved. The pads always start closed on Downloads.
